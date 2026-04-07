@@ -794,6 +794,7 @@ a:hover { text-decoration: underline; }
   <button id="btn-export-all" style="background:linear-gradient(135deg,#b45309,#f59e0b);color:#fff;border:none;border-radius:6px;padding:6px 16px;font-weight:700;font-size:12px;cursor:pointer;letter-spacing:0.5px;text-transform:uppercase;margin-left:4px;" title="Export all picks (active + closed) to CSV">Export All (CSV)</button>
   <button id="btn-smart-picks" onclick="applySmartPicks()" style="background:linear-gradient(135deg,#f59e0b,#ef4444);color:#fff;border:none;border-radius:6px;padding:6px 14px;font-size:12px;font-weight:700;cursor:pointer;box-shadow:0 0 12px rgba(245,158,11,0.4);margin-left:4px" title="Filter Active Picks down to the same curated basket used by the Smart Picks tab.">&#x1F9E0; SMART PICKS</button>
   <button id="btn-verified-alpha" style="background:linear-gradient(135deg,#22d3ee,#0ea5e9);color:#04111f;border:none;border-radius:6px;padding:6px 14px;font-size:12px;font-weight:700;cursor:pointer;box-shadow:0 0 12px rgba(34,211,238,0.25);margin-left:4px" title="Filter Active Picks down to verified prediction-market and auditable pro-trader rows.">Verified Alpha</button>
+  <button id="btn-wins-playbook" style="background:linear-gradient(135deg,#a3e635,#22c55e);color:#052e16;border:none;border-radius:6px;padding:6px 14px;font-size:12px;font-weight:700;cursor:pointer;box-shadow:0 0 12px rgba(34,197,94,0.25);margin-left:4px" title="Operational preset: CRYPTO + Verified Alpha + top score quartile on current book + 24h quote volume at least tier4 ($10M USDT) when Binance data is present.">Wins: Crypto+VA</button>
   <label style="display:inline-flex;align-items:center;gap:4px;margin-left:8px;font-size:12px;color:var(--text-dim);cursor:pointer"><input type="checkbox" id="f-hide-no-price" checked onchange="if(typeof onFilterChange==='function')onFilterChange()">Hide No-Price</label>
   <button id="btn-clear-filters" style="background:var(--card);color:var(--text-dim);border:1px solid var(--border);border-radius:6px;padding:6px 12px;font-size:12px;cursor:pointer;margin-left:4px;">Clear All</button>
   <span id="active-filter-tags" style="display:none;margin-left:8px;font-size:11px;color:var(--purple);"></span>
@@ -2736,7 +2737,7 @@ function _appendLivePnlCards(apiName) {
   const livePicks = picks.filter(p => p._livePrice).filter(p => typeof matchFilter === 'function' ? matchFilter(p, f) : true);
   // Also apply score tier filter
   const scoreTier = (el('f-score-tier') || {}).value || '';
-  const filteredLive = livePicks.filter(p => {
+  let filteredLive = livePicks.filter(p => {
     const s = p.score || 0;
     if (scoreTier === 'noise') return s < 30;
     if (scoreTier === 'paper') return s >= 30 && s < 50;
@@ -2744,6 +2745,9 @@ function _appendLivePnlCards(apiName) {
     if (scoreTier === 'conviction') return s >= 70;
     return true;
   });
+  if (window._winsPlaybookFilter && typeof isWinsPlaybookPick === 'function') {
+    filteredLive = filteredLive.filter(isWinsPlaybookPick);
+  }
   const activePnls = filteredLive.map(p => p.pnl_pct || 0);
   if (activePnls.length > 0) {
     const avgActivePnl = activePnls.reduce((a,b) => a+b, 0) / activePnls.length;
@@ -3113,6 +3117,8 @@ function resetPickFilters() {
   window._provenOnlyFilter = false;
   window._scoreGateFilter = false;
   window._verifiedAlphaFilter = false;
+  window._winsPlaybookFilter = false;
+  window._winsPlaybookScoreMin = null;
   window._showTpHitPicks = false;
   window._showAllPicks = false;
   window._tradeWorthyFilter = false;
@@ -3179,7 +3185,7 @@ function renderSummary() {
   const purgedCount = cm.purged_count || 0;
   const f = typeof getFilters === 'function' ? getFilters() : {};
   const scoreTierVal = (el('f-score-tier') || {}).value || '';
-  const hasFilters = f.asset || f.system || f.status || f.dir || f.search || f.pnl || f.conf || f.age || f.tpRem || f.conflicts || window._scoreGateFilter || window._verifiedAlphaFilter || window._provenEdgeMode || scoreTierVal;
+  const hasFilters = f.asset || f.system || f.status || f.dir || f.search || f.pnl || f.conf || f.age || f.tpRem || f.conflicts || window._scoreGateFilter || window._verifiedAlphaFilter || window._winsPlaybookFilter || window._provenEdgeMode || scoreTierVal;
   const showFilterIndicator = hasFilters || !trustBookNarrowed();
 
   // When filters active, recompute stats from filtered picks
@@ -3220,6 +3226,9 @@ function renderSummary() {
     activePicks = activePicks.filter(isVerifiedAlphaPick);
     closedPicks = closedPicks.filter(isVerifiedAlphaPick);
   }
+  if (window._winsPlaybookFilter) {
+    activePicks = activePicks.filter(isWinsPlaybookPick);
+  }
   // Proven Edge Mode: filter summary stats to match the proven-edge view
   if (window._provenEdgeMode && !window._showAllPicks) {
     activePicks = activePicks.filter(isProvenEdgePick);
@@ -3240,6 +3249,7 @@ function renderSummary() {
   else if (summaryScoreTier === 'trade') smartRows = smartRows.filter(p => (p.score || 0) >= 50);
   else if (summaryScoreTier === 'conviction') smartRows = smartRows.filter(p => (p.score || 0) >= 70);
   if (window._verifiedAlphaFilter) smartRows = smartRows.filter(isVerifiedAlphaPick);
+  if (window._winsPlaybookFilter) smartRows = smartRows.filter(isWinsPlaybookPick);
 
   // Compute filtered stats using the same win/loss/flat treatment as the backend.
   const totalActive = activePicks.length;
@@ -3662,6 +3672,7 @@ function renderSummary() {
       if (window._scoreGateFilter) tags.push('<span class="filter-tag" style="background:#a78bfa;color:#000">Score &ge; 24</span>');
       if (window._provenEdgeMode) tags.push('<span class="filter-tag" style="background:#22c55e;color:#04111f">Proven Edge</span>');
       if (window._verifiedAlphaFilter) tags.push('<span class="filter-tag" style="background:#22d3ee;color:#04111f">Verified Alpha</span>');
+  if (window._winsPlaybookFilter) tags.push('<span class="filter-tag" style="background:#84cc16;color:#052e16">Wins: Crypto+VA</span>');
       if (f.timeframe) tags.push('<span class="filter-tag">TF=' + f.timeframe + '</span>');
       if (f.asset) tags.push('<span class="filter-tag">' + f.asset + '</span>');
       if (f.system) tags.push('<span class="filter-tag">' + f.system.replace(/_/g,' ') + '</span>');
@@ -4457,6 +4468,22 @@ function pickMatchesAssetFilter(pick, wantAsset) {
   if (want === 'CRYPTO') return symbolLooksLikeCryptoPair(pick.symbol || '');
   return false;
 }
+/** Cross-asset wins preset: CRYPTO + VA + top quartile of scores on current book + Kimi tier4+ liquidity when qv known. */
+function isWinsPlaybookPick(pick) {
+  if (!window._winsPlaybookFilter) return true;
+  if (!pick || !pickMatchesAssetFilter(pick, 'CRYPTO')) return false;
+  var rc = String(pick.research_cohort || '').toLowerCase();
+  var vaOk = (rc === 'verified_alpha') || isVerifiedAlphaPick(pick);
+  if (!vaOk) return false;
+  var minS = window._winsPlaybookScoreMin;
+  if (minS != null && minS !== '' && !isNaN(minS)) {
+    if ((parseFloat(pick.score) || 0) < minS) return false;
+  }
+  var qv = parseFloat(pick.quote_volume_24h);
+  if (isFinite(qv) && qv > 0 && qv < 10000000) return false;
+  return true;
+}
+
 function matchFilter(pick, f) {
   if (_smartPickState.active && _smartPickState.keySet && !_smartPickState.keySet.has(smartPickKey(pick)) && !_smartPickState.keySet.has(smartPickLooseKey(pick))) return false;
   if (f.timeframe && (pick.trade_timeframe||'').toUpperCase() !== f.timeframe) return false;
@@ -6637,6 +6664,9 @@ function renderPicks() {
   }
   if (window._verifiedAlphaFilter) {
     activePicks = activePicks.filter(isVerifiedAlphaPick);
+  }
+  if (window._winsPlaybookFilter) {
+    activePicks = activePicks.filter(isWinsPlaybookPick);
   }
   // Proven Edge Mode (default ON): only show SMART + Verified Alpha + Gold Standard picks
   if (window._provenEdgeMode && !_showAll) {
@@ -9462,6 +9492,32 @@ el('btn-verified-alpha').addEventListener('click', () => {
   resetPickFilters();
   el('f-sort').value = 'score_desc';
   window._verifiedAlphaFilter = true;
+  document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+  document.querySelectorAll('.tab-content').forEach(c => c.classList.remove('active'));
+  document.querySelector('[data-tab="active"]').classList.add('active');
+  el('tab-active').classList.add('active');
+  renderSummary();
+  renderPicks();
+  renderVerifiedAlpha();
+});
+
+el('btn-wins-playbook').addEventListener('click', () => {
+  resetPickFilters();
+  var actives = ((D.picks || {}).active || []).slice();
+  var scores = [];
+  for (var i = 0; i < actives.length; i++) {
+    var p = actives[i];
+    if (!pickMatchesAssetFilter(p, 'CRYPTO')) continue;
+    scores.push(parseFloat(p.score) || 0);
+  }
+  scores.sort(function(a, b) { return a - b; });
+  var n = scores.length;
+  var qIdx = n ? Math.min(n - 1, Math.floor((n - 1) * 0.75)) : 0;
+  window._winsPlaybookScoreMin = n ? scores[qIdx] : 50;
+  el('f-asset').value = 'CRYPTO';
+  el('f-sort').value = 'score_desc';
+  window._provenEdgeMode = false;
+  window._winsPlaybookFilter = true;
   document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
   document.querySelectorAll('.tab-content').forEach(c => c.classList.remove('active'));
   document.querySelector('[data-tab="active"]').classList.add('active');

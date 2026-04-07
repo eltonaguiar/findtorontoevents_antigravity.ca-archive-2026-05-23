@@ -1,5 +1,6 @@
 from datetime import datetime, timezone
 
+from alpha_engine.smart_picks_engine import score_pick
 from audit_trail.quality_gates import calculate_smart_score, passes_active_gate, passes_smart_gate
 
 
@@ -168,7 +169,7 @@ def test_smart_score_prefers_audited_pm_consensus_over_raw_kalshi_signal() -> No
     assert calculate_smart_score(consensus) > calculate_smart_score(kalshi)
 
 
-def test_audited_pm_consensus_can_pass_score_floor_with_strong_history() -> None:
+def test_audited_pm_consensus_still_respects_crypto_sandbox_block() -> None:
     pick = _base_pick(
         source_system="prediction_market_consensus",
         strategy="prediction_market_consensus",
@@ -177,12 +178,13 @@ def test_audited_pm_consensus_can_pass_score_floor_with_strong_history() -> None
         confidence=0.87,
         history_wr_bayes=0.94,
         history_trades=45,
+        research_cohort="verified_alpha",
         source_count=2,
         pm_source_systems=["copy_trader_polymarket", "kalshi"],
     )
 
     assert passes_active_gate(pick) is True
-    assert passes_smart_gate(pick) is True
+    assert passes_smart_gate(pick) is False
 
 
 def test_smart_score_penalizes_concentrated_track_records() -> None:
@@ -252,3 +254,38 @@ def test_smart_gate_blocks_highly_concentrated_non_verified_strategy() -> None:
 
     assert passes_active_gate(pick) is True
     assert passes_smart_gate(pick) is False
+
+
+def test_smart_picks_engine_emits_canonical_trade_fields() -> None:
+    now = datetime.now(timezone.utc)
+    pick = {
+        "symbol": "BTCUSDT",
+        "direction": "LONG",
+        "asset_class": "CRYPTO",
+        "source_system": "super_signals",
+        "source": "super_signals",
+        "strategy": "super_signal_trend",
+        "entry_price": 100.0,
+        "take_profit": 110.0,
+        "stop_loss": 95.0,
+        "confidence": 0.75,
+        "trust_score": 6,
+        "trust_label": "MODERATE",
+        "trust_tier": "PROVEN",
+        "score": 68,
+        "timestamp": now.isoformat(),
+    }
+
+    scored = score_pick(pick, live_price=102.0, regime_data={}, now=now, fear_greed=50)
+
+    assert scored is not None
+    assert scored["entry"] == 100.0
+    assert scored["tp"] == 110.0
+    assert scored["sl"] == 95.0
+    assert scored["entry_price"] == 100.0
+    assert scored["current_price"] == 102.0
+    assert scored["take_profit"] == 110.0
+    assert scored["stop_loss"] == 95.0
+    assert scored["confidence"] == 0.75
+    assert scored["trust_score"] == 6
+    assert scored["score"] == 68

@@ -423,6 +423,7 @@ def fetch_equity_momentum() -> dict[str, dict]:
         "AAPL", "NVDA", "TSLA", "AMD", "MSFT", "AMZN", "META", "GOOGL",
         "PLTR", "SOFI", "COIN", "MARA", "RIOT", "MSTR", "HOOD", "UPST",
         "GME", "AMC", "DJT", "RDDT", "ARM", "AVGO", "SMCI", "VRT",
+        "SIDU", "RKLB", "LUNR",
     ]
 
     log.info("[EQUITY] Scanning %d tickers for momentum spikes...", len(discovery_list))

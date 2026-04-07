@@ -4048,7 +4048,7 @@ def _is_verified_alpha_pick(pick: dict) -> bool:
     Verified Alpha includes:
     - Prediction market signals (Kalshi, Polymarket, consensus)
     - Copy trader signals with verified track records
-    - High-score and consensus copy trader picks
+    - A small evidence-based exception set with materially stronger samples
     """
     source = str((pick or {}).get("source_system", "") or "").strip().lower()
     strategy = str((pick or {}).get("strategy", "") or "").strip().lower()
@@ -4072,74 +4072,58 @@ def _is_verified_alpha_pick(pick: dict) -> bool:
     ):
         return True
 
-    # Picks with verified trader labels or strong forward track records
-    # Normalize WR: could be stored as 0.60 (60%) or 60 (60%)
-    forward_wr = _float((pick or {}).get("forward_wr"))
-    if forward_wr > 1.5:  # Stored as percentage (e.g., 60 = 60%)
-        forward_wr = forward_wr / 100.0
-    forward_trades = int(_float((pick or {}).get("forward_trades", 0)))
-    if forward_wr >= 0.55 and forward_trades >= 5:
-        return True
-
-    # v102: Expanded verified-alpha gates
-    # Systems with history WR >= 55% on 20+ closed trades
-    history_wr = _float((pick or {}).get("history_wr"))
-    if history_wr > 1.5:
-        history_wr = history_wr / 100.0
-    history_trades = int(_float((pick or {}).get("history_trades", 0)))
-    # 2026-04-05 (tweak #1): Add rolling freshness check. Stale history_wr was letting
-    # alpha_engine (1094 closed picks, 34.5% realized WR) flood VA cohort and drag
-    # realized WR from 55%+ down to 44%. Now require rolling_90d_wr or recent live
-    # performance to confirm history is still applicable.
-    if history_wr >= 0.55 and history_trades >= 20:
-        _rolling_90d_wr = _float((pick or {}).get("rolling_90d_wr"))
-        if _rolling_90d_wr > 1.5: _rolling_90d_wr = _rolling_90d_wr / 100.0
-        _recent_wr = _float((pick or {}).get("strat_last10_wr") or (pick or {}).get("fwd_last10_wr") or 0)
-        if _recent_wr > 1.5: _recent_wr = _recent_wr / 100.0
-        # If we have recent data, it must still show edge (>=0.50). If no recent data,
-        # fall through to other gates rather than promoting on stale history alone.
-        if (_rolling_90d_wr >= 0.50) or (_recent_wr >= 0.50):
-            return True
-        if _rolling_90d_wr == 0 and _recent_wr == 0:
-            # No recent data available — use history with caution, keep old behavior
-            return True
-
-    # Walk-forward validated picks (p-value < 0.05)
-    wf_p = _float((pick or {}).get("wf_p_value"))
-    if 0 < wf_p < 0.05:
-        return True
-
-    # v102: Robustness - check strat_fwd_wr fields if primary forward_wr is missing
-    fwd_wr = _float(pick.get("strat_fwd_wr", pick.get("forward_wr")))
-    if fwd_wr > 1.5:
-        fwd_wr = fwd_wr / 100.0
-    fwd_trades = int(_float(pick.get("strat_fwd_trades", pick.get("forward_trades", 0))))
-    if fwd_wr >= 0.55 and fwd_trades >= 5:
-        return True
-
-    # High-score + high-trust picks (score >= 80, trust_score >= 6)
-    score = _float((pick or {}).get("score", 0))
-    trust = _float((pick or {}).get("trust_score", 0))
-    if score >= 80 and trust >= 6:
-        return True
-
-    # High-conviction consensus with decent history
-    agreement = int(_float(pick.get("agreement_count", 0)))
-    if agreement >= 3 and fwd_wr >= 0.50 and fwd_trades >= 3:
-        return True
-
-    # 2026-04-05 (tweak #2): Explicit REALIZED ALPHA exemption.
-    # Sources with >=100 closed picks at realized WR >=55% are auto-promoted to VA.
-    # This whitelist was computed from 3500 closed picks: claude_gainer_st (540 closed,
-    # 63.0% WR, +248% cum), kimi_riseoftheclaw (54, 57.4%, +37%), signal_validation
-    # (21, 76.2%, +29%). Prevents under-representation of proven winners - previously
-    # claude_gainer_st had only 2/35 VA slots despite being the best-realized source.
+    # Explicit realized-alpha whitelist from closed-book review.
+    # These sources have enough realized evidence to earn the VA bypass.
     _REALIZED_ALPHA_SOURCES = {
         "claude_gainer_st",       # 540 closed, 63.0% WR, +248% cum
         "signal_validation",      # 21 closed, 76.2% WR, +29% cum
         "dna_winner_picks",       # 57 closed, 56.1% WR, +42% cum
     }
     if source in _REALIZED_ALPHA_SOURCES:
+        return True
+
+    # Narrow evidence-based exception.
+    # Important: VA is not just a badge. CRYPTO VA rows bypass the Smart Picks
+    # anti-overfit gate, so this must be materially stricter than generic
+    # "looks good" heuristics.
+    def _wr_ratio(value) -> float:
+        wr = _float(value)
+        if wr > 1.5:
+            wr = wr / 100.0
+        return wr
+
+    forward_wr = max(
+        _wr_ratio((pick or {}).get("forward_wr")),
+        _wr_ratio((pick or {}).get("strat_fwd_wr")),
+    )
+    forward_trades = max(
+        int(_float((pick or {}).get("forward_trades", 0))),
+        int(_float((pick or {}).get("strat_fwd_trades", 0))),
+    )
+    history_wr = _float((pick or {}).get("history_wr"))
+    if history_wr > 1.5:
+        history_wr = history_wr / 100.0
+    history_trades = int(_float((pick or {}).get("history_trades", 0)))
+    history_wr_bayes = _wr_ratio((pick or {}).get("history_wr_bayes"))
+    profile_crypto_wr_bayes = _wr_ratio((pick or {}).get("profile_crypto_wr_bayes"))
+    audited_wr = max(history_wr, history_wr_bayes, profile_crypto_wr_bayes)
+
+    rolling_90d_wr = _wr_ratio((pick or {}).get("rolling_90d_wr"))
+    recent_wr = _wr_ratio(
+        (pick or {}).get("strat_last10_wr") or (pick or {}).get("fwd_last10_wr") or 0
+    )
+    freshness_ok = (
+        (rolling_90d_wr > 0 and rolling_90d_wr >= 0.55)
+        or (recent_wr > 0 and recent_wr >= 0.55)
+        or (rolling_90d_wr <= 0 and recent_wr <= 0)
+    )
+
+    wf_p = _float((pick or {}).get("wf_p_value"))
+    wf_strong = 0 < wf_p < 0.05
+
+    if audited_wr >= 0.60 and history_trades >= 30 and freshness_ok:
+        return True
+    if forward_wr >= 0.60 and forward_trades >= 15 and wf_strong:
         return True
 
     return False
@@ -10900,9 +10884,11 @@ def generate():
             "quality_stats": {
                 "total_active_before_gates": len(active),
                 "active_after_gates": total_active_final,
-                "smart_picks_count": sum(1 for p in active if passes_smart_gate(p)),
+                "smart_picks_count": sum(
+                    1 for p in final_active_picks if passes_smart_gate(p)
+                ),
                 "smart_picks_percentage": round(
-                    sum(1 for p in active if passes_smart_gate(p))
+                    sum(1 for p in final_active_picks if passes_smart_gate(p))
                     / max(total_active_final, 1)
                     * 100,
                     1,
@@ -10961,6 +10947,10 @@ def generate():
         ),
         "smart_picks_feed": smart_picks_feed,
         "smart_picks_snapshot_summary": smart_picks_snapshot_summary,
+        "hf_weekly_audit": _safe_json(
+            ROOT / "alpha_engine" / "data" / "hf_weekly_audit_report.json"
+        )
+        or None,
         "verified_alpha": verified_alpha_summary,
         "research_reports": research_reports,
     }
@@ -11346,6 +11336,16 @@ def generate():
                 )
         except Exception as _e:  # noqa: BLE001
             log.warning("cross_asset_confluence computation failed (non-fatal): %s", _e)
+
+        # Kimi liquidity: attach Binance 24h quote volume + % change before score penalties
+        try:
+            from audit_trail.kimi_crypto_liquidity import enrich_picks_with_binance_24h
+
+            _kimi_n = enrich_picks_with_binance_24h(payload["picks"]["active"])
+            if _kimi_n:
+                log.info("kimi_liquidity: enriched %d active picks (Binance 24h)", _kimi_n)
+        except Exception as _kimi_exc:
+            log.warning("kimi_liquidity enrichment failed (non-fatal): %s", _kimi_exc)
 
         # CAPTURE pre-gate snapshot for "Show All Picks" toggle (2026-04-05 user ask)
         # picks.active_raw preserves EVERY pick that survived dedup + normalization,

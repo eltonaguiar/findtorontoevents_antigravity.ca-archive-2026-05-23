@@ -10,7 +10,7 @@ permissions:
 
 concurrency:
   group: alpha-engine-fast
-  cancel-in-progress: false  # was true — 100% cancellation rate (25min runs on 30min cron)
+  cancel-in-progress: true  # FIX 2026-04-06: was false causing stack/cancel; with true latest run cancels old
 
 jobs:
   alpha-fast:

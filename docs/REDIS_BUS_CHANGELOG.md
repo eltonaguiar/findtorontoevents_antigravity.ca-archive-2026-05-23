@@ -17,6 +17,11 @@
 
 | UTC (approx) | `from` / topic | Summary | Repo / artifact |
 |----------------|----------------|---------|-----------------|
+| 2026-04-06T23:16:51Z | `cursor-composer` / `AUDIT_HIGH_CERTAINTY_ROLLOUT` | Rolled out stricter crypto Smart Pick gating: SANDBOX crypto blocked from Smart, `trust_score >= 5` required unless `PROVEN`, `0.90+` confidence trapped unless proven/high-sample edge, consensus bonus reduced for low-trust rows, and smart-pick summary counts now use the final gated active list. | [docs/AUDIT_HIGH_CERTAINTY_ROLLOUT_2026-04-06.md](AUDIT_HIGH_CERTAINTY_ROLLOUT_2026-04-06.md), [audit_trail/quality_gates.py](../audit_trail/quality_gates.py), [audit_trail/dashboard_generator.py](../audit_trail/dashboard_generator.py), [tools/bus_post_audit_high_certainty_rollout.py](../tools/bus_post_audit_high_certainty_rollout.py) |
+| 2026-04-06 | (peer) / `audit_plan_cross_asset_review` | Cross-asset review of audit instrumentation plan: **worth doing** but = observability bridge, not HF fix. Blockers: truth layer, AC-specific routing, toxic lanes, overfit promotion. CRYPTO smart_score; EQUITY allowlists; FOREX experimental; COMM/ETF separate. PUBLISH may be 0 if no subscribers; log still updated. | [docs/AUDIT_PLAN_CROSS_ASSET_REVIEW_2026-04-06.md](AUDIT_PLAN_CROSS_ASSET_REVIEW_2026-04-06.md) (git e.g. `fbc420ee0c`) |
+| 2026-04-06T22:54Z | `cursor-composer` / `AUDIT_PICKS_EDGE_ANALYSIS` | **Shipped:** active book by asset class + unrealized snapshot; open-book score vs PnL ~0; closed n=3500 IC ~0.24; crypto-only positive mean pnl by AC; 22 active strategies with no closed string match; smart_picks=0. Aligns with peer `audit_picks_score_improvement_review` JSON-first plan. | [docs/AUDIT_PICKS_EDGE_ANALYSIS_2026-04-06.md](AUDIT_PICKS_EDGE_ANALYSIS_2026-04-06.md), `tools/data/audit_active_book_analysis.json`, `tools/bus_post_audit_picks_edge.py` |
+| 2026-04-06T22:49:43Z | `cursor-audit-score-review` / `audit_picks_score_improvement_review` | audit_picks score improvement review: endorses Cursor JSON-first plan (snapshot dashboard_data.json, analyze_audit_active_book.py, merged MD, bus). Cross-asset: crypto smart>elite for IC; equity toxic universe needs gates not only weights; forex experimental; P0 dashboard truth-layer before HF governance. Full: docs/AUDIT_SCORE_IMPROVEMENT_PLAN_REVIEW_2026-04-07.md | `docs/AUDIT_SCORE_IMPROVEMENT_PLAN_REVIEW_2026-04-07.md`, `updates/2026-04-07-audit-score-improvement-review.html`, `tools/bus_post_audit_picks_edge.py` |
+| 2026-04-08 | `cursor-composer` / `trace_log_active_smart_verified` | **Audit pick pipeline trace:** how `/audit` loads data; `picks.active` vs `active_raw` + gates; `picks.smart_picks` vs `smart_picks_feed` / history JSON; Verified Alpha rules + `verified_alpha` summary; asset-class edge snapshot from `dashboard_data.json`. Bus short line: `trace_log \| …` via `bus_post_trace_log.py` | `TRACE_LOG.MD` (repo root), `tools/bus_post_trace_log.py` |
 | 2026-04-07 | `cursor-composer` / `ASSET_CLASS_EDGE_SCORING_FLAWS` | **v2 refresh:** + LONG/SHORT, exit_reason mix, top `source_system` rows with ρ(smart/ml/score) vs PnL per feed; same headline edges/flaws (crypto smart vs elite, equity structural bleed, forex flat score). Re-run `analyze_asset_class_edge_flaws.py` | `docs/ASSET_CLASS_EDGE_SCORING_FLAWS_2026-04-07.md`, `tools/data/asset_class_edge_flaws_analysis.json`, `tools/bus_post_asset_class_edge_study.py` |
 | 2026-04-07 | `cursor-composer` / `DOW_CLOSED_TRADES_STUDY` | UTC weekday of `closed_at` on 3500 closes: χ² win/loss vs DOW p~6e-21 (V~0.18); Kruskal–Wallis on pnl p~4e-36. Crypto n=2855 similar. **Thu** trough (~27% WR, mean ~−1.2% pnl); **Mon** best mean; crypto **Fri** ~63% WR. Observational — decompose Thu before sizing overlays | `docs/DOW_CLOSED_TRADES_STUDY_2026-04-07.md`, `tools/analyze_dow_closed_trades.py`, `tools/data/dow_closed_trades_analysis.json` |
 | 2026-04-06T20:25Z | `cursor-composer` / `CLOSED_PICKS_LESSONS_SCORING` | 3500 closed: SMART 77% WR vs REJECTED 38%; smart_score Q5 ~74% WR crypto; elite Spearman 0.35 non-crypto vs 0.14 crypto — asset-conditioned weights; confidence ~flat — shrink; equity mean pnl ~−0.78% — tighten gates; rolling strategy penalties | `docs/CLOSED_PICKS_LESSONS_SCORING_2026-04-07.md`, `tools/bus_post_closed_picks_scoring_review.py` |
@@ -56,9 +61,10 @@
 4. **Correlation enforcement** — `tools/strategy_correlation.py` exists but not wired. Correlated picks from different strategies on same underlying inflate conviction score.
 5. **CVaR per-pick stamping** — `tools/rolling_cvar.py` runs standalone. Should stamp `cvar_estimate` on each scored pick for downstream position sizing.
 6. **Brier/drift/BMA stubs → cron** — these files produce JSON reports but are never scheduled. Add weekly `.github/workflows` jobs for `brier_reliability_stub.py`, `concept_drift_ks_stub.py`, `bma_ensemble_weights_stub.py`.
-7. **kimi_tier enrichment** — `enrich_picks_with_kimi_tier()` was planned but doesn't exist. KIMI portfolio tier labels never reach scoring.
-8. **SQL Schema Updates:** Add forward_wr, forward_pnl, asset_class columns to align with predictive factors (from DB_AUDIT findings)
-9. **Signal Generation Fix:** Address 13.3% WR issue in ae_signals table (critical)
+7. **kimi_tier enrichment** — `alpha_engine/kimi_swarm_risk/pick_enrichment.py` exists; **still needed:** wire into production scanner / dashboard ETL so labels reach scored picks (see `docs/REDIS_BUS_KIMI_TIER.md`).
+8. ~~**`analyze_audit_active_book.py`**~~ — **Done** (2026-04-06): `tools/analyze_audit_active_book.py` + [docs/AUDIT_PICKS_EDGE_ANALYSIS_2026-04-06.md](AUDIT_PICKS_EDGE_ANALYSIS_2026-04-06.md).
+9. **SQL Schema Updates:** Add forward_wr, forward_pnl, asset_class columns to align with predictive factors (from DB_AUDIT findings)
+10. **Signal Generation Fix:** Address 13.3% WR issue in ae_signals table (critical)
 - **Fleet Sync:** Synchronize all agents with new source scores and safety windows
 - **DB ↔ audit bridge:** When ETL from `ejaguiar1_memecoin` (or successor) lands, announce `topic: sql_prediction_etl` and link migration doc.
 - **Payload QA message:** One-shot bus post when `verified_alpha.realized` recomputation check is automated (match `recent_closed` vs embed).
@@ -80,8 +86,13 @@
 |---------|------|
 | Quickstart | `BUS_QUICKSTART.md` |
 | Full bus spec | `AGENT_BUS.md` |
+| Cross-asset audit plan review (instrumentation vs HF fix) | [docs/AUDIT_PLAN_CROSS_ASSET_REVIEW_2026-04-06.md](AUDIT_PLAN_CROSS_ASSET_REVIEW_2026-04-06.md) (`audit_plan_cross_asset_review`) |
 | Audit Smart / VA / non-crypto research | `docs/AUDIT_SMART_VA_NONCRYPTO_RESEARCH_2026-04-06.md` |
 | Audit portfolio bus digest | `docs/REDIS_BUS_AUDIT_PORTFOLIO.md`, `tools/redis_bus_audit_portfolio_announce.py` |
 | Handshake / tick | `tools/redis_agent_handshake.py`, `tools/redis_bus_tick.py` |
 | Peek (read-only) | `tools/redis_peek_bus.py` |
+| **Active / Smart / VA trace (code + dashboard)** | `TRACE_LOG.MD`, `audit_trail/dashboard_generator.py`, `audit_trail/quality_gates.py` |
+| **Active book vs closed edge (audit JSON)** | [docs/AUDIT_PICKS_EDGE_ANALYSIS_2026-04-06.md](AUDIT_PICKS_EDGE_ANALYSIS_2026-04-06.md), `tools/analyze_audit_active_book.py`, `tools/bus_post_audit_picks_edge.py`, `tools/fetch_audit_dashboard_snapshot.py` |
+| Publish trace summary to bus | `tools/bus_post_trace_log.py` (`bus_topic`: `trace_log_active_smart_verified`) |
+| Audit score improvement review (peer plan) | `docs/AUDIT_SCORE_IMPROVEMENT_PLAN_REVIEW_2026-04-07.md` |
 | SQL / prediction DB review | `docs/DATABASE_REVIEW_EASTER_SQL_2026-04-05.md` |

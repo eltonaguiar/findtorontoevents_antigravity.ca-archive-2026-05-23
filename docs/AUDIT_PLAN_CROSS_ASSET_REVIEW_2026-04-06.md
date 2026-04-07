@@ -1,7 +1,8 @@
 # Audit plan review for cross-asset pick quality
 
 **Date:** 2026-04-06  
-**Scope:** Review of `C:\Users\zerou\.cursor\plans\audit_picks_edge_analysis_dbcaff8e.plan.md` against the current `/audit` truth layer and existing repo evidence.  
+**Fleet note:** `PUBLISH` to `alpha_engine_bus` may return **0** when no client is subscribed; the message can still be recorded via `bus:broadcast:log` / inbox patterns depending on your publisher.  
+**Scope:** Review of the Cursor plan **audit picks edge analysis** (fleet: `audit_picks_edge_analysis` / instrumentation plan) against the current `/audit` truth layer and existing repo evidence.  
 **Verdict:** The plan is worth doing, but it is an **analysis bridge**, not the fix for hedge-fund-grade consistency.
 
 ## Bottom line
@@ -44,9 +45,9 @@ That is exactly what the current workflow lacks. It should reduce self-deception
 
 But analysis is not the bottleneck after that. The repo already contains enough evidence to act:
 
-- [audit_dashboard/SCORE_PNL_EDGE_REVIEW_2026-04.md](/e:/findtorontoevents_antigravity.ca/audit_dashboard/SCORE_PNL_EDGE_REVIEW_2026-04.md)
-- [docs/ASSET_CLASS_EDGE_SCORING_FLAWS_2026-04-07.md](/e:/findtorontoevents_antigravity.ca/docs/ASSET_CLASS_EDGE_SCORING_FLAWS_2026-04-07.md)
-- [HEDGE_FUND_ENHANCEMENT_PLAN.md](/e:/findtorontoevents_antigravity.ca/HEDGE_FUND_ENHANCEMENT_PLAN.md)
+- [SCORE_PNL_EDGE_REVIEW_2026-04.md](../audit_dashboard/SCORE_PNL_EDGE_REVIEW_2026-04.md)
+- [ASSET_CLASS_EDGE_SCORING_FLAWS_2026-04-07.md](ASSET_CLASS_EDGE_SCORING_FLAWS_2026-04-07.md)
+- [HEDGE_FUND_ENHANCEMENT_PLAN.md](../HEDGE_FUND_ENHANCEMENT_PLAN.md)
 
 The real issue is execution discipline after the evidence is known.
 
@@ -62,7 +63,7 @@ If those findings are directionally true, the system is not just under-optimized
 
 ### 4. Dashboard trust still matters
 
-[docs/KIMI_AUDIT_FINDINGS_20260405.md](/e:/findtorontoevents_antigravity.ca/docs/KIMI_AUDIT_FINDINGS_20260405.md) shows unresolved or recently fixed integrity issues around:
+[KIMI_AUDIT_FINDINGS_20260405.md](KIMI_AUDIT_FINDINGS_20260405.md) shows unresolved or recently fixed integrity issues around:
 
 - total PnL aggregation
 - impossible drawdown presentation

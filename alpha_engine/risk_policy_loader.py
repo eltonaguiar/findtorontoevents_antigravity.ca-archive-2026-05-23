@@ -21,6 +21,12 @@ _FALLBACK: dict[str, Any] = {
         "max_portfolios_same_symbol_direction": 2,
         "per_trade_cap_pct": 5,
     },
+    "hf_portfolio": {
+        "max_daily_var_pct_cap": 5,
+        "max_exposure_pct_per_asset_class": 10,
+        "max_exposure_pct_per_symbol": 5,
+        "atr_stop_multiplier": 2.0,
+    },
     "sports": {"max_stake_pct_bankroll": 5},
 }
 
@@ -39,6 +45,18 @@ def load_risk_policy(path: Path | None = None) -> dict[str, Any]:
                 out["crypto"] = {**_FALLBACK["crypto"], **raw["crypto"]}
             if isinstance(raw.get("sports"), dict):
                 out["sports"] = {**_FALLBACK["sports"], **raw["sports"]}
+            if isinstance(raw.get("hf_portfolio"), dict):
+                out["hf_portfolio"] = {**_FALLBACK["hf_portfolio"], **raw["hf_portfolio"]}
     except (json.JSONDecodeError, OSError, TypeError):
         pass
     return out
+
+
+def get_atr_stop_multiplier(policy: dict[str, Any] | None = None) -> float:
+    """ATR multiple for dynamic stops from ``hf_portfolio.atr_stop_multiplier`` (default 2.0)."""
+    p = policy or load_risk_policy()
+    hf = p.get("hf_portfolio") or {}
+    try:
+        return float(hf.get("atr_stop_multiplier", 2.0))
+    except (TypeError, ValueError):
+        return 2.0

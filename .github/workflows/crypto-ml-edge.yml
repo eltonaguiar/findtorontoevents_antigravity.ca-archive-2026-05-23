@@ -16,7 +16,9 @@ permissions:
 
 concurrency:
   group: crypto-ml-edge-scan
-  cancel-in-progress: false
+  # FIX 2026-04-06: was false — multiple runs stack and ALL get cancelled
+  # Set true so latest run cancels old one, ensuring at least one completes
+  cancel-in-progress: true
 
 jobs:
   scan:

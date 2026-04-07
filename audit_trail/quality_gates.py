@@ -85,15 +85,6 @@ except ImportError:
     def _get_anti_overfit_score_adjustment(strategy_name: str):
         return (0, "")
 
-try:
-    from audit_trail.kimi_crypto_liquidity import kimi_score_adjust_liquidity
-    _KIMI_LIQUIDITY_AVAILABLE = True
-except ImportError:
-    _KIMI_LIQUIDITY_AVAILABLE = False
-
-    def kimi_score_adjust_liquidity(quote_vol_usd: float):
-        return (0, "")
-
 logger = logging.getLogger(__name__)
 _TECH_ALIGN_RE = re.compile(r"(?P<aligned>\d+)\s*/\s*(?P<total>\d+)\s*(?P<bias>BUY|SELL)", re.I)
 # ── SUPER STRATEGY: Multi-symbol robustness tiers (cached at module load) ──
@@ -1022,8 +1013,6 @@ BLOCKED_SYMBOLS = {
     "APEUSDT",     # <$2M 24h volume — illiquid altcoin
     "INJUSDT",     # <$2M 24h volume — illiquid altcoin
     "DYDXUSDT",    # <$2M 24h volume — illiquid altcoin
-    # 2026-04-08 Kimi executive summary: critical low quote volume
-    "JTOUSDT",
 }
 
 # ── Dashboard Visibility Filters: Hard-rejects that suppress picks ──
@@ -1580,54 +1569,6 @@ def is_profitable_short_strategy(pick: Dict[str, Any]) -> bool:
     return strategy in PROFITABLE_SHORT_STRATEGIES
 
 
-def _check_trust_tier_demotion(pick: Dict[str, Any]) -> None:
-    """Auto-demote trust tiers that underperform their label.
-
-    HF Enhancement Plan finding: PROVEN tier (32.3% WR) UNDERPERFORMS
-    WATCH tier (61.5% WR). This corrects tier before bonuses are applied
-    so that tier-based scoring uses the real forward performance.
-    """
-    trust_tier = str(pick.get("trust_tier", "") or "").upper()
-    strat_fwd_wr = max(
-        _ratio(pick.get("strat_fwd_wr")),
-        _ratio(pick.get("strategy_fwd_wr")),
-        _ratio(pick.get("forward_wr")),
-    )
-    strat_fwd_trades = max(
-        _float(pick.get("strat_fwd_trades", 0)),
-        _float(pick.get("strategy_fwd_trades", 0)),
-        _float(pick.get("forward_trades", 0)),
-    )
-    strat_fwd_pf = _float(pick.get("strat_fwd_pf", 0) or 0)
-
-    # Rule 1: PROVEN with >=30 trades and <40% WR -> demote to WATCH
-    if trust_tier == "PROVEN" and strat_fwd_trades >= 30 and strat_fwd_wr < 0.40:
-        pick["trust_tier"] = "WATCH"
-        pick.setdefault("_demotion_penalties", []).append(
-            f"proven_demotion(wr={strat_fwd_wr:.0%}<40%,n={strat_fwd_trades:.0f}):-15"
-        )
-        pick["_demotion_score_adj"] = pick.get("_demotion_score_adj", 0) - 15
-
-    # Rule 2: WATCH with >=15 trades and <35% WR -> demote to PROBATION
-    elif trust_tier == "WATCH" and strat_fwd_trades >= 15 and strat_fwd_wr < 0.35:
-        pick["trust_tier"] = "PROBATION"
-        pick.setdefault("_demotion_penalties", []).append(
-            f"watch_demotion(wr={strat_fwd_wr:.0%}<35%,n={strat_fwd_trades:.0f}):-10"
-        )
-        pick["_demotion_score_adj"] = pick.get("_demotion_score_adj", 0) - 10
-
-    # Rule 3: ANY tier with >=20 trades and PF < 0.70 -> demote to SANDBOX
-    # Re-read tier after possible rule 1/2 demotion
-    trust_tier = str(pick.get("trust_tier", "") or "").upper()
-    if (strat_fwd_trades >= 20 and strat_fwd_pf > 0 and strat_fwd_pf < 0.70
-            and trust_tier not in ("SANDBOX", "BANNED")):
-        pick["trust_tier"] = "SANDBOX"
-        pick.setdefault("_demotion_penalties", []).append(
-            f"pf_demotion(pf={strat_fwd_pf:.2f}<0.70,n={strat_fwd_trades:.0f}):-20"
-        )
-        pick["_demotion_score_adj"] = pick.get("_demotion_score_adj", 0) - 20
-
-
 def _apply_score_penalties(pick: Dict[str, Any]) -> None:
     """
     Apply score penalties/bonuses to a pick based on quality signals.
@@ -1642,21 +1583,10 @@ def _apply_score_penalties(pick: Dict[str, Any]) -> None:
     if pick.get("_penalties") is not None:
         return  # Already scored — skip second application
 
-    # ── TRUST TIER AUTO-DEMOTION (before any bonuses use tier) ──
-    # HF Enhancement Plan: PROVEN 32.3% WR < WATCH 61.5% WR. Correct tier first.
-    _check_trust_tier_demotion(pick)
-
     penalties = []
     score, has_score = _extract_final_score(pick)
     if not has_score:
         score = 50.0  # Default baseline for unscored picks
-
-    # Apply any demotion penalties from trust tier auto-demotion
-    _demotion_adj = pick.pop("_demotion_score_adj", 0)
-    _demotion_pens = pick.pop("_demotion_penalties", [])
-    if _demotion_adj != 0:
-        score += _demotion_adj
-        penalties.extend(_demotion_pens)
 
     strategy = pick.get("strategy", "")
 
@@ -1692,20 +1622,6 @@ def _apply_score_penalties(pick: Dict[str, Any]) -> None:
     if _asset_class in BLOCKED_ASSET_CLASSES:
         score -= 60
         penalties.append(f"blocked_asset_class({_asset_class}):-60")
-
-    # Kimi / Binance 24h: quote volume tier + extreme pump chase (enriched in dashboard_generator)
-    if _asset_class == "CRYPTO" and _KIMI_LIQUIDITY_AVAILABLE:
-        _qv_k = _float(pick.get("quote_volume_24h", 0) or 0)
-        if _qv_k > 0:
-            adj_k, msg_k = kimi_score_adjust_liquidity(_qv_k)
-            if adj_k != 0:
-                score += adj_k
-                penalties.append(msg_k)
-        _dir_kimi = str(pick.get("direction") or pick.get("signal_type") or "").upper()
-        _pc24 = _float(pick.get("price_change_pct_24h", 0) or 0)
-        if _qv_k > 0 and _dir_kimi in ("LONG", "BUY") and _pc24 >= 45.0:
-            score -= 14
-            penalties.append(f"kimi_extreme_24h_pump_long(+{_pc24:.1f}%):-14")
 
     # CONFIDENCE TRAP — DATA 2026-04-03 (1952 closed picks):
     #   conf >= 0.65 AND elite_score < 40 = 581 trades at 9% WR
@@ -2106,10 +2022,6 @@ def _apply_score_penalties(pick: Dict[str, Any]) -> None:
     elif trust_tier == "AVOID":
         score -= 15
         penalties.append("tier_AVOID:-15")
-    elif trust_tier == "WATCH":
-        # HF Enhancement Plan: WATCH tier is best-performing at 61.5% WR
-        score += 5
-        penalties.append("tier_WATCH_best_performer:+5")
 
     # Blocked asset/strategy pairs get penalty
     asset_class = str(pick.get("asset_class", "CRYPTO")).upper()
@@ -2467,19 +2379,6 @@ def _apply_score_penalties(pick: Dict[str, Any]) -> None:
     elif mode == "SWING":
         score += 5
         penalties.append("swing_mode:+5")
-
-    # 8b. SWING SL CALIBRATION AWARENESS — HF Enhancement Plan finding:
-    # TIME_EXIT wins 68.9% WR, SL_HIT is biggest loss category (-2.87% avg).
-    # SWING picks with < 2% SL are getting stopped out before the edge plays out
-    # (66-69% would have expired as winners). Penalize tight SL on SWING, reward adequate.
-    if mode == "SWING":
-        _stop_dist = _float(pick.get("stop_distance_pct", 0) or 0)
-        if _stop_dist > 0 and _stop_dist < 2.0:
-            score -= 5
-            penalties.append(f"swing_sl_too_tight(sl={_stop_dist:.1f}%<2%):-5")
-        elif _stop_dist >= 3.0:
-            score += 3
-            penalties.append(f"swing_sl_adequate(sl={_stop_dist:.1f}%>=3%):+3")
 
     # 9. STRATEGY FORWARD WR — BOOSTED 2026-04-06 (Score Calibration Audit)
     # forward_wr is THE BEST predictor of actual PnL (r=+0.242, 1st of all components).

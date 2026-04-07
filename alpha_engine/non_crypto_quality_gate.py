@@ -94,6 +94,7 @@ PROBATION_STRATEGIES: frozenset[str] = frozenset({
     "quality_value_composite",
     "intermarket_risk_on",
     "support_resistance_bounce",
+    "equity_catalyst_volume_long",  # RVOL + big up-day; probation until 50+ trades @ 40%+ WR
 })
 
 # Strategies that are EXEMPT from VIX hard-block (they trade because of high VIX):

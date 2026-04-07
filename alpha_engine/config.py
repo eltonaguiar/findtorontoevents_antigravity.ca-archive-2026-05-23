@@ -492,12 +492,23 @@ EQUITY_SYMBOLS: dict[str, dict] = {
     "LCID": {"name": "Lucid",     "cat": "penny"},
     "NIO":  {"name": "NIO",       "cat": "penny"},
     "SNDL": {"name": "Sundial",   "cat": "penny"},
+    # Space / speculative small caps (catalyst + RVOL scanner; yfinance daily)
+    "SIDU": {"name": "Sidus Space", "cat": "penny"},
+    "RKLB": {"name": "Rocket Lab", "cat": "penny"},
+    "LUNR": {"name": "Intuitive Machines", "cat": "penny"},
     # Meme
     "GME":  {"name": "GameStop",  "cat": "meme"},
     "AMC":  {"name": "AMC",       "cat": "meme"},
     "COIN": {"name": "Coinbase",  "cat": "stock"},
     "MSTR": {"name": "MicroStrategy","cat": "stock"},
 }
+
+# Extra tickers for equity_catalyst_volume_long (union with penny/meme from EQUITY_SYMBOLS)
+EQUITY_CATALYST_WATCHLIST: frozenset[str] = frozenset({
+    "SIDU",
+    "RKLB",
+    "LUNR",
+})
 
 # -- Commodities (yfinance tickers) --
 COMMODITY_SYMBOLS: dict[str, dict] = {
@@ -1345,6 +1356,7 @@ STRATEGY_FAMILIES: dict[str, str] = {
     "turn_of_month_scanner":            "sentiment",
     "earnings_gap_reversal_scanner":    "volatility",
     "gap_reversal_tech_stocks":         "volatility",
+    "equity_catalyst_volume_long":      "volume",
 
     # -----------------------------------------------------------------------
     # Proven strategies -- Wave 20 (proven_scanner_strategies.py)

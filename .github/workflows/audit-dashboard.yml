@@ -18,7 +18,8 @@ name: Unified Audit Dashboard
 
 concurrency:
   group: dashboard-publish
-  cancel-in-progress: false  # queue new runs instead of cancelling — cancellation was preventing completion
+  # 2026-04-08: true supersedes stale runs (false let queues stack → repo-wide cancellations).
+  cancel-in-progress: true
 
 permissions:
   contents: write

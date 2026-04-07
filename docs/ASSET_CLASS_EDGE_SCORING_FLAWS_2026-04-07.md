@@ -1,7 +1,7 @@
 # Asset class edge & scoring flaws — deep dive
 
 **Generated:** see `tools/analyze_asset_class_edge_flaws.py`
-**Data:** `E:/findtorontoevents_antigravity.ca/audit_dashboard/data/dashboard_data.json`
+**Data:** `e:/findtorontoevents_antigravity.ca/tools/data/snapshots/dashboard_data_2026-04-06T225846Z.json`
 **Closed picks analyzed:** 3500
 
 Machine-readable: `tools/data/asset_class_edge_flaws_analysis.json`

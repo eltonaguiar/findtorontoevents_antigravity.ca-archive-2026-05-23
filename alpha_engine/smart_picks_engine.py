@@ -4,6 +4,7 @@
 Scores each pick on direction/regime alignment, quality, freshness, upside,
 and momentum, then saves curated top picks to data/smart_picks.json.
 """
+
 from __future__ import annotations
 import json, logging, os, sys, urllib.request
 from datetime import datetime, timezone
@@ -25,9 +26,9 @@ except ImportError:
     except ImportError:
         hf_policy_thresholds = None
         affinity = None
-        def load_risk_policy(*args, **kwargs): return {}
 
-
+        def load_risk_policy(*args, **kwargs):
+            return {}
 
 
 # ---------------------------------------------------------------------------
@@ -36,6 +37,7 @@ except ImportError:
 #   ml_score +0.33 | confidence +0.20 | forward_wr IC +0.17
 #   elite_score r=-0.001 (noise — kept as tiebreaker only)
 # ---------------------------------------------------------------------------
+
 
 def _compute_ml_composite(pick: dict) -> tuple[float, str]:
     """Return (ranking_score, ranking_method) for a pick.
@@ -77,36 +79,67 @@ def _compute_ml_composite(pick: dict) -> tuple[float, str]:
             return (round(score, 4), "confidence_fallback_solo")
         return (round(score, 4), "confidence_fallback_penalized")
 
+
 try:
     from alpha_engine.non_crypto_policy import clamp_non_crypto_tp_sl as _clamp_tp_sl
 except ImportError:
     try:
         from non_crypto_policy import clamp_non_crypto_tp_sl as _clamp_tp_sl
     except ImportError:
+
         def _clamp_tp_sl(pick):
             return pick
+
 
 # MTF gate — optional import, must not crash the pipeline
 try:
     from alpha_engine.mtf_gate import check_mtf_alignment as _check_mtf
+
     _HAS_MTF_GATE = True
 except ImportError:
     try:
         from mtf_gate import check_mtf_alignment as _check_mtf
+
         _HAS_MTF_GATE = True
     except ImportError:
         _HAS_MTF_GATE = False
+
+# ── TIME-OF-DAY GATE (IDEA 3 from data audit) ──────────────────────────
+# Analysis: +32pp spread between best/worst UTC hours
+# BEST: UTC 22-01 (56-59% WR), UTC 05-06 (47-54% WR)
+# WORST: UTC 02 (26% WR), UTC 08 (30% WR), UTC 13 (33% WR)
+BLOCKED_HOURS_UTC = {2, 8, 13, 20}  # Worst performers
+PREFERRED_HOURS_UTC = {22, 23, 0, 1, 5, 6}  # Best performers
 logging.basicConfig(level=logging.INFO, format="%(levelname)s | %(message)s")
 log = logging.getLogger("smart_picks")
 
 # -- Binance 3+ mirror failover (per API failover rule) + CoinGecko/KuCoin/CryptoCompare
 # data-api.binance.vision first — works from GitHub Actions (not geo-blocked)
-SPOT_URLS = ["https://data-api.binance.vision", "https://api.binance.com",
-             "https://api1.binance.com", "https://api2.binance.com",
-             "https://api3.binance.com", "https://api.binance.us"]
+SPOT_URLS = [
+    "https://data-api.binance.vision",
+    "https://api.binance.com",
+    "https://api1.binance.com",
+    "https://api2.binance.com",
+    "https://api3.binance.com",
+    "https://api.binance.us",
+]
 _HDR = {"User-Agent": "AlphaEngine/1.0"}
-MEME_TOKENS = {"DOGE", "SHIB", "PEPE", "FLOKI", "BONK", "WIF", "MEME",
-               "BRETT", "TURBO", "NEIRO", "BABYDOGE", "MYRO", "BOME", "MEW"}
+MEME_TOKENS = {
+    "DOGE",
+    "SHIB",
+    "PEPE",
+    "FLOKI",
+    "BONK",
+    "WIF",
+    "MEME",
+    "BRETT",
+    "TURBO",
+    "NEIRO",
+    "BABYDOGE",
+    "MYRO",
+    "BOME",
+    "MEW",
+}
 
 # ── Non-crypto quarantine ───────────────────────────────────────────
 # Crypto is the ONLY profitable asset class (PF 1.26, +3818%).
@@ -121,8 +154,9 @@ MAX_NON_CRYPTO_PICKS = 3  # max non-crypto picks across ALL tiers
 # Data: UUSDT 23 picks 0% WR avg -2.26% — worst risk-adjusted symbol
 SYMBOL_BLOCKLIST = {
     "MATICUSDT",  # 0% WR on 553 closed picks — systematic failure
-    "UUSDT",      # 0% WR on 23 picks, avg -2.26% per pick — noise asset
-    "JTOUSDT",    # 0% WR on 15 picks — 2026-04-06 audit
+    "UUSDT",  # 0% WR on 23 picks, avg -2.26% per pick — noise asset
+    "JTOUSDT",  # 0% WR on 15 picks — 2026-04-06 audit
+    "TRXUSDT",  # 33% WR on 132 picks, -81% total PnL — accounts for 96% of system losses (2026-04-07 audit)
 }
 
 BANNED_SYSTEMS = {
@@ -138,25 +172,37 @@ BANNED_SYSTEMS = {
     "binance_smart_money",
     "momentum_tracker_precursor",
     # Underperforming / Failing technical indicators (2026-03-28)
-    "kimi_signal_tracking",           # 13% weekly WR, -18% to -34% PnL outliers
-    "macd_rsi_confluence",            # 12% weekly WR vs 22% baseline
+    "kimi_signal_tracking",  # 13% weekly WR, -18% to -34% PnL outliers
+    "macd_rsi_confluence",  # 12% weekly WR vs 22% baseline
     # "st_fear_greed_contrarian",     # UNBANNED: 70.2% WR on 262 trades, protected_strategies. 36% WR claim was cherry-picked window.
-    "macd_crossover",                 # DNA mutation target triggered (35% WR)
-    "volume_spike_breakout",          # DNA mutation target triggered (28% WR)
-    "stochrsi_macd_combo",            # DNA mutation target triggered (37% WR)
+    "macd_crossover",  # DNA mutation target triggered (35% WR)
+    "volume_spike_breakout",  # DNA mutation target triggered (28% WR)
+    "stochrsi_macd_combo",  # DNA mutation target triggered (37% WR)
     # ── 2026-04-06 closed-picks audit (3,223 picks) ──────────────────
-    "proven_triple_ema_prop",         # 14.0% WR on 980 picks — catastrophic (name misleading)
-    "proven_propfirm_cons_prop",      # 17.0% WR on 1,088 picks — catastrophic (name misleading)
+    "proven_triple_ema_prop",  # 14.0% WR on 980 picks — catastrophic (name misleading)
+    "proven_propfirm_cons_prop",  # 17.0% WR on 1,088 picks — catastrophic (name misleading)
     # ── 2026-04-07 closed-picks audit (3,451 picks CSV) ─────────────
-    "st_rsi_momentum_confluence",     # 12.0% WR on 108 picks, avg -2.63% — WORST in dataset
+    "st_rsi_momentum_confluence",  # 12.0% WR on 108 picks, avg -2.63% — WORST in dataset
     "crypto_drawdown_convexity_recovery_v1",  # 16.7% WR on 12 picks
-    "crypto_mtf_ema_slope_alignment_v1",      # 26.3% WR on 19 picks
-    "enhanced_ml_A_xgboost",          # 29.3% WR on 123 picks, avg -0.54% — ML config broken
-    "st_bb_squeeze_expansion",        # 32.1% WR on 81 picks, avg -0.33%
+    "crypto_mtf_ema_slope_alignment_v1",  # 26.3% WR on 19 picks
+    "enhanced_ml_A_xgboost",  # 29.3% WR on 123 picks, avg -0.54% — ML config broken
+    "st_bb_squeeze_expansion",  # 32.1% WR on 81 picks, avg -0.33%
+    # ── 2026-04-07 deep quant audit — dead systems auto-kill ──────────
+    "ml_bg_ensemble",  # 0% WR on 8 picks, PF=0.00, -28% total — ML battleground family dead
+    "ml_bg_system_a",  # 10.5% WR on 19 picks, PF=0.14, -49.84% total
+    "ml_bg_system_b",  # 5.3% WR on 19 picks, PF=0.02, -54.70% total
+    "ml_bg_system_c",  # 0% WR on 5 picks, PF=0.00, -4.04% total
+    "mega_mutation",  # 14.3% WR on 7 picks, PF=0.03, -15.78% total
+    "momentum_evolver",  # 0% WR on 8 picks, PF=0.00, -12.0% total
+    "contrarian_evolver",  # 0% WR on 5 picks, PF=0.00, -7.50% total
+    # ── Decaying strategies: rolling 7d WR >20pp drop, auto-killed ───
+    "keltner_compression_expansion_sol",  # 60%→9% WR (-51pp decay), HIGH alert
+    "crypto_drawdown_convexity_recovery",  # 53%→21% WR (-32pp decay), HIGH alert
+    "crypto_mtf_ema_slope_alignment",  # 46%→24% WR (-22pp decay), HIGH alert
     # Portfolio optimization kills (2026-03-29)
-    "quan_engine_position",           # 0% WR, 100% SL exits
-    "maplestax_vwap_cbc_flip",        # 12% WR, score=1, -4.98% avg PnL
-    "flash-crash-reversal",           # 0% WR active, -3.65% avg PnL
+    "quan_engine_position",  # 0% WR, 100% SL exits
+    "maplestax_vwap_cbc_flip",  # 12% WR, score=1, -4.98% avg PnL
+    "flash-crash-reversal",  # 0% WR active, -3.65% avg PnL
     # 2026-04-05: UNKILLED — producing +2-4% EQUITY winners (NFLX/ARM/GOOG/LIN/UNH/LLY/IBM/GOOGL/GS/PFE).
     # Crypto WR was poor (24/29/12%) but EQUITY application works. Mirror unkill in quality_gates.py (087c44ee12).
     # "goldmine_1x_consensus",        # was 24% crypto WR, now EQUITY winner
@@ -168,35 +214,52 @@ BANNED_SYSTEMS = {
 # Analysis shows winners enter at LOWER volume (1.20) vs losers (1.32).
 # Signals with extreme volume spikes often represent "exit liquidity"
 # or late-stage FOMO.
-MAX_VOLUME_RATIO = 1.5 # Restored from 2.5 — overly relaxed during capitulation
+MAX_VOLUME_RATIO = 1.5  # Restored from 2.5 — overly relaxed during capitulation
 
 # Strategies with verified live PnL > 0 AND 5+ closed trades get a score BOOST.
 # Multi-symbol validation: strategies must prove themselves across 3+ symbols
 # to earn PROVEN status. Single-symbol strategies get capped at FRAGILE.
 # Load symbol strength tiers from Monte Carlo validator output
 PROVEN_WINNERS = {
-    "ml_enhanced_FETUSDT_1d_B_lightgbm":        {"boost": 15, "wr": 93.8},
-    "ml_enhanced_BNBUSDT_15m_B_lightgbm":       {"boost": 5, "wr": 60.0},
-    "copy_hl_NMTD_25M":                         {"boost": 12, "wr": 81.2},
-    "ema_crossover_backfill":                   {"boost": 8,  "wr": 57.9},
+    "ml_enhanced_FETUSDT_1d_B_lightgbm": {"boost": 15, "wr": 93.8},
+    "ml_enhanced_BNBUSDT_15m_B_lightgbm": {"boost": 5, "wr": 60.0},
+    "copy_hl_NMTD_25M": {"boost": 12, "wr": 81.2},
+    "ema_crossover_backfill": {"boost": 8, "wr": 57.9},
     # Mutation v1 strategies (2026-03-29)
-    "st_fear_greed_contrarian_regime_filtered": {"boost": 12, "wr": 75.0},  # Base 69% + regime filter
-    "keltner_multi_pair_adaptive":             {"boost": 10, "wr": 72.0},  # Base 78% SOL, expanded
-    "bollinger_fear_hybrid":                   {"boost": 10, "wr": 70.0},  # Base 56% OOS + FGI filter
+    "st_fear_greed_contrarian_regime_filtered": {
+        "boost": 12,
+        "wr": 75.0,
+    },  # Base 69% + regime filter
+    "keltner_multi_pair_adaptive": {"boost": 10, "wr": 72.0},  # Base 78% SOL, expanded
+    "bollinger_fear_hybrid": {"boost": 10, "wr": 70.0},  # Base 56% OOS + FGI filter
     # Revival promotions (confirmed by Monte Carlo / Copilot)
-    "basket_corr_gate_mut":                    {"boost": 12, "wr": 92.9},
+    "basket_corr_gate_mut": {"boost": 12, "wr": 92.9},
     "Revival_Mutated_funding_rate_carry_ETHUSDT": {"boost": 10, "wr": 100.0},
     # 2026-04-06 audit promotions
-    "volume_profile_deviation":              {"boost": 10, "wr": 55.8},  # 55.8% WR on 129 closed picks
+    "volume_profile_deviation": {
+        "boost": 10,
+        "wr": 55.8,
+    },  # 55.8% WR on 129 closed picks
     # 2026-04-07 CSV audit promotions (3,451 closed picks)
-    "st_rsi_vol_bounce":                     {"boost": 15, "wr": 93.8},  # 93.8% WR on 16 picks (extreme)
-    "atr_regime_rsi":                        {"boost": 12, "wr": 81.0},  # 81.0% WR on 21 picks
-    "st_obv_support_divergence":             {"boost": 8,  "wr": 62.7},  # 62.7% WR on 185 picks (high n)
-    "rsi_bounce":                            {"boost": 8,  "wr": 61.9},  # 61.9% WR on 21 picks, +2.29% avg
-    "gainer_compression_relaxed_mut":        {"boost": 10, "wr": 75.0},  # 75.0% WR on 12 picks
+    "st_rsi_vol_bounce": {"boost": 15, "wr": 93.8},  # 93.8% WR on 16 picks (extreme)
+    "atr_regime_rsi": {"boost": 12, "wr": 81.0},  # 81.0% WR on 21 picks
+    "st_obv_support_divergence": {
+        "boost": 8,
+        "wr": 62.7,
+    },  # 62.7% WR on 185 picks (high n)
+    "rsi_bounce": {"boost": 8, "wr": 61.9},  # 61.9% WR on 21 picks, +2.29% avg
+    "gainer_compression_relaxed_mut": {"boost": 10, "wr": 75.0},  # 75.0% WR on 12 picks
+    # 2026-04-07 deep quant audit (3,500 closed picks)
+    "MeanReversionBB": {"boost": 12, "wr": 88.9},  # 88.9% WR on 18 picks
+    "st_fear_greed_contrarian": {
+        "boost": 15,
+        "wr": 80.9,
+    },  # 80.9% WR on 434 picks — crown jewel (PROTECTED)
 }
 PROVEN_PREFIXES = {
-    "ml_enhanced_": 8, "copy_hl_": 8, "copy_hl_whale": 10,
+    "ml_enhanced_": 8,
+    "copy_hl_": 8,
+    "copy_hl_whale": 10,
 }
 VETTED_COPY_PREFIXES = (
     "copy_hl_",
@@ -216,6 +279,36 @@ BLOCKED_RAW_COPY_SOURCES = {
     "copy_trader_binance",
 }
 
+# ── BANNED SOURCE SYSTEMS (2026-04-07 deep quant audit) ───────────
+# Sources confirmed to inject non-trading data or have no validated track record.
+# goldmine_unified: sports betting data ("Cal Poly Mustangs vs UC Irvine") in pipeline
+# Picks from these sources are rejected before scoring.
+BANNED_SOURCE_SYSTEMS = {
+    "goldmine_unified",  # Sports bet contamination; value_bet strategy = college basketball
+}
+
+# ── STRATEGY×SYMBOL AFFINITY TABLE (2026-04-07 — top combos from 3,500 closed trades) ──
+# Only combos with n >= 9 AND WR >= 85% qualify for affinity boost.
+# Based on closed-pick corpus: these specific pairings have proven statistical edges.
+_STRAT_SYM_AFFINITY = {
+    # strategy_name → {symbol → score_boost}
+    "st_fear_greed_contrarian": {
+        "DOTUSDT": +12,  # 97.5% WR / 40 picks
+        "XRPUSDT": +10,  # 90.9% WR / 33 picks
+        "ATOMUSDT": +10,  # 100% WR / 11 picks
+        "LINKUSDT": +10,  # 100% WR / 9 picks
+        "NEARUSDT": +8,  # 100% WR / 12 picks
+        "SUIUSDT": +5,  # 88.9% WR / 36 picks
+    },
+    "st_obv_support_divergence": {
+        "ARBUSDT": +12,  # 86.7% WR / 15 picks
+        "BTCUSDT": +10,  # 100% WR / 10 picks
+    },
+    "st_rsi_vol_bounce": {
+        "UNIUSDT": +12,  # 92.3% WR / 13 picks
+    },
+}
+
 # ── Synthetic Data Origin Guard (2026-04-06) ────────────────────────
 # Strategies whose parameters were ONLY validated on synthetic (seed=42)
 # price data get a -30 score penalty and are flagged. They must NOT
@@ -232,19 +325,83 @@ SYNTHETIC_ORIGIN_PENALTY = -30  # Applied to final score
 _SYNTHETIC_WARNING = True  # Module-level flag: synthetic data audit active
 
 FOREX_CODES = {
-    "EUR", "GBP", "USD", "JPY", "AUD", "CAD", "CHF", "NZD",
-    "SEK", "NOK", "DKK", "SGD", "HKD", "CNH", "CNY", "MXN",
-    "ZAR", "TRY", "INR",
+    "EUR",
+    "GBP",
+    "USD",
+    "JPY",
+    "AUD",
+    "CAD",
+    "CHF",
+    "NZD",
+    "SEK",
+    "NOK",
+    "DKK",
+    "SGD",
+    "HKD",
+    "CNH",
+    "CNY",
+    "MXN",
+    "ZAR",
+    "TRY",
+    "INR",
 }
 ETF_SYMBOLS = {
-    "SPY", "QQQ", "IWM", "DIA", "VTI", "VOO", "ARKK", "XLF", "XLE", "XLK",
-    "GLD", "SLV", "USO", "TLT", "IEF", "EEM", "EFA", "SQQQ", "TQQQ", "UVXY",
+    "SPY",
+    "QQQ",
+    "IWM",
+    "DIA",
+    "VTI",
+    "VOO",
+    "ARKK",
+    "XLF",
+    "XLE",
+    "XLK",
+    "GLD",
+    "SLV",
+    "USO",
+    "TLT",
+    "IEF",
+    "EEM",
+    "EFA",
+    "SQQQ",
+    "TQQQ",
+    "UVXY",
 }
 EQUITY_SYMBOLS = {
-    "AAPL", "MSFT", "GOOGL", "GOOG", "AMZN", "TSLA", "META", "NVDA", "AMD",
-    "NFLX", "DIS", "BA", "JPM", "GS", "V", "MA", "PYPL", "SQ", "COIN",
-    "MSTR", "RIOT", "MARA", "HUT", "BITF", "BAC", "COST", "PFE", "JNJ",
-    "ABBV", "AVGO", "HD", "LLY", "TMO", "ORCL",
+    "AAPL",
+    "MSFT",
+    "GOOGL",
+    "GOOG",
+    "AMZN",
+    "TSLA",
+    "META",
+    "NVDA",
+    "AMD",
+    "NFLX",
+    "DIS",
+    "BA",
+    "JPM",
+    "GS",
+    "V",
+    "MA",
+    "PYPL",
+    "SQ",
+    "COIN",
+    "MSTR",
+    "RIOT",
+    "MARA",
+    "HUT",
+    "BITF",
+    "BAC",
+    "COST",
+    "PFE",
+    "JNJ",
+    "ABBV",
+    "AVGO",
+    "HD",
+    "LLY",
+    "TMO",
+    "ORCL",
 }
 
 
@@ -281,8 +438,14 @@ def _trusted_forward_wr(pick: dict):
         return 0
     # Guard: forward_wr=0.5 is a placeholder injected when forward_trades=0.
     # Treat it as None so it doesn't contribute fake 50% WR to ml_composite.
-    fwd_wr_raw = pick.get("strat_fwd_wr") if pick.get("strat_fwd_wr") is not None else pick.get("forward_wr")
-    fwd_trades = int(_as_float(pick.get("strat_fwd_trades") or pick.get("forward_trades"), default=0))
+    fwd_wr_raw = (
+        pick.get("strat_fwd_wr")
+        if pick.get("strat_fwd_wr") is not None
+        else pick.get("forward_wr")
+    )
+    fwd_trades = int(
+        _as_float(pick.get("strat_fwd_trades") or pick.get("forward_trades"), default=0)
+    )
     if fwd_wr_raw is not None:
         _wr_val = _as_float(fwd_wr_raw, default=None)
         if _wr_val is not None:
@@ -312,11 +475,28 @@ def _trusted_forward_pf(pick: dict):
 
 
 CRYPTO_SOURCE_HINTS = (
-    "claude_gainer", "copy_trader", "coinglass", "crypto", "binance", "bybit",
-    "hyperliquid", "okx", "gmx", "drift", "dex", "dune", "copin", "onchain",
+    "claude_gainer",
+    "copy_trader",
+    "coinglass",
+    "crypto",
+    "binance",
+    "bybit",
+    "hyperliquid",
+    "okx",
+    "gmx",
+    "drift",
+    "dex",
+    "dune",
+    "copin",
+    "onchain",
 )
 CRYPTO_STRATEGY_HINTS = (
-    "copy_hl_", "ct_consensus_", "cg_whale", "funding", "skyrocket", "onchain",
+    "copy_hl_",
+    "ct_consensus_",
+    "cg_whale",
+    "funding",
+    "skyrocket",
+    "onchain",
 )
 NON_CRYPTO_POLICY = {
     "forex": {
@@ -324,8 +504,10 @@ NON_CRYPTO_POLICY = {
         # myfxbook_retail_contrarian — all active but were allowlist-blocked (trades still
         # need to accumulate to pass min_trades=20 before appearing in smart_picks).
         "allowlist": {
-            "cta_tsmom_blend", "forex_rsi2_mean_reversion",
-            "forex_carry_momentum", "ig_contrarian_sentiment",
+            "cta_tsmom_blend",
+            "forex_rsi2_mean_reversion",
+            "forex_carry_momentum",
+            "ig_contrarian_sentiment",
             "myfxbook_retail_contrarian",
         },
         "min_trades": 20,  # lowered from 50 → aligns with equity/etf/bond (2026-04-06)
@@ -335,13 +517,19 @@ NON_CRYPTO_POLICY = {
         "min_rr": 1.20,
         "min_conf": 0.55,
         "max_conf": 0.80,  # raised from 0.75 — 0.75 cap was blocking valid high-conf picks
-        "allowed_trust": {"PROVEN", "RELIABLE"},  # added RELIABLE — aligns with other asset classes
+        "allowed_trust": {
+            "PROVEN",
+            "RELIABLE",
+        },  # added RELIABLE — aligns with other asset classes
     },
     "equity": {
         # 2026-04-06 copilot-audit: added vix_reversal (equity/fear index plays)
         "allowlist": {
-            "post-earnings-rev-scout", "quality-momentum-scout",
-            "stocks_rsi2_pullback", "cot_positioning", "vix_reversal",
+            "post-earnings-rev-scout",
+            "quality-momentum-scout",
+            "stocks_rsi2_pullback",
+            "cot_positioning",
+            "vix_reversal",
         },
         "min_trades": 20,
         "min_wr": 50.0,
@@ -355,8 +543,11 @@ NON_CRYPTO_POLICY = {
     "etf": {
         # 2026-04-06 copilot-audit: added leveraged_etf_decay, cta_cross_asset_tsmom
         "allowlist": {
-            "stocks_rsi2_pullback", "cta_tsmom_blend", "cot_positioning",
-            "leveraged_etf_decay", "cta_cross_asset_tsmom",
+            "stocks_rsi2_pullback",
+            "cta_tsmom_blend",
+            "cot_positioning",
+            "leveraged_etf_decay",
+            "cta_cross_asset_tsmom",
         },
         "min_trades": 20,
         "min_wr": 50.0,
@@ -382,9 +573,14 @@ NON_CRYPTO_POLICY = {
         # 2026-04-06 copilot-audit: added futures_connors_rsi2 (mega-session new strategy),
         # cftc_cot_commercial_signal, cta_golden_cross_200 — generating picks but allowlist-blocked
         "allowlist": {
-            "cot_positioning", "cta_tsmom_blend", "cta_commodity_momentum_term",
-            "futures_momentum", "futures_ema_stack_momentum",
-            "futures_connors_rsi2", "cftc_cot_commercial_signal", "cta_golden_cross_200",
+            "cot_positioning",
+            "cta_tsmom_blend",
+            "cta_commodity_momentum_term",
+            "futures_momentum",
+            "futures_ema_stack_momentum",
+            "futures_connors_rsi2",
+            "cftc_cot_commercial_signal",
+            "cta_golden_cross_200",
         },
         "min_trades": 10,
         "min_wr": 45.0,
@@ -397,6 +593,7 @@ NON_CRYPTO_POLICY = {
     },
 }
 
+
 def _http_json(url, timeout=8):
     try:
         req = urllib.request.Request(url, headers=_HDR)
@@ -404,6 +601,7 @@ def _http_json(url, timeout=8):
             return json.loads(r.read())
     except Exception:
         return None
+
 
 def fetch_live_prices(symbols):
     """Fetch all prices at once from Binance bulk endpoint, with full failover chain."""
@@ -424,39 +622,71 @@ def fetch_live_prices(symbols):
     missing = [s for s in symbols if s not in prices]
     for sym in list(missing):
         bc = sym.replace("USDT", "").replace("USD", "").lower()
-        cg = _http_json(f"https://api.coingecko.com/api/v3/simple/price?ids={bc}&vs_currencies=usd")
+        cg = _http_json(
+            f"https://api.coingecko.com/api/v3/simple/price?ids={bc}&vs_currencies=usd"
+        )
         if isinstance(cg, dict) and bc in cg and cg[bc].get("usd"):
-            prices[sym] = cg[bc]["usd"]; missing.remove(sym)
+            prices[sym] = cg[bc]["usd"]
+            missing.remove(sym)
     for sym in list(missing):
-        kc = _http_json(f"https://api.kucoin.com/api/v1/market/orderbook/level1?symbol={sym.replace('USDT', '-USDT')}")
-        if isinstance(kc, dict) and isinstance(kc.get("data"), dict) and kc["data"].get("price"):
-            prices[sym] = float(kc["data"]["price"]); missing.remove(sym)
+        kc = _http_json(
+            f"https://api.kucoin.com/api/v1/market/orderbook/level1?symbol={sym.replace('USDT', '-USDT')}"
+        )
+        if (
+            isinstance(kc, dict)
+            and isinstance(kc.get("data"), dict)
+            and kc["data"].get("price")
+        ):
+            prices[sym] = float(kc["data"]["price"])
+            missing.remove(sym)
     for sym in list(missing):
         bc = sym.replace("USDT", "").replace("USD", "")
-        cc = _http_json(f"https://min-api.cryptocompare.com/data/price?fsym={bc}&tsyms=USD")
+        cc = _http_json(
+            f"https://min-api.cryptocompare.com/data/price?fsym={bc}&tsyms=USD"
+        )
         if isinstance(cc, dict) and "USD" in cc:
-            prices[sym] = cc["USD"]; missing.remove(sym)
+            prices[sym] = cc["USD"]
+            missing.remove(sym)
     return prices
+
 
 def _regime_for_symbol(symbol, regime_data):
     per = regime_data.get("per_symbol", {})
     base = symbol.replace("USDT", "").replace("USD", "")
     for key in [f"{base}-USD", f"{base}USD", base, symbol]:
-        if key in per: return per[key].get("kimi_regime", "neutral")
-    return regime_data.get("aggregate", {}).get("market_regime", "neutral")
+        if key in per:
+            return per[key].get("kimi_regime", "neutral")
+    # Primary: aggregate.market_regime (full regime router schema)
+    agg = regime_data.get("aggregate", {})
+    if agg.get("market_regime"):
+        return agg["market_regime"]
+    # Fallback: hmm_regime_state.json uses regime.regime (HMM direct output)
+    regime_block = regime_data.get("regime", {})
+    hmm = regime_block.get("regime", "").upper()
+    if hmm in ("BULL", "BEAR", "CHOP"):
+        return hmm.lower() if hmm != "CHOP" else "neutral"
+    return "neutral"
+
 
 def _parse_ts(ts_str):
-    if not ts_str: return None
-    try: return datetime.fromisoformat(ts_str)
-    except Exception: pass
-    try: return datetime.strptime(ts_str, "%Y-%m-%d").replace(tzinfo=timezone.utc)
-    except Exception: return None
+    if not ts_str:
+        return None
+    try:
+        return datetime.fromisoformat(ts_str)
+    except Exception:
+        pass
+    try:
+        return datetime.strptime(ts_str, "%Y-%m-%d").replace(tzinfo=timezone.utc)
+    except Exception:
+        return None
+
 
 def _as_float(value, default=0.0):
     try:
         return float(value)
     except (TypeError, ValueError):
         return default
+
 
 def _as_pct(value):
     val = _as_float(value, default=0.0)
@@ -472,11 +702,18 @@ def _import_from_local_or_package(package_name, local_name, attr_name):
         module = importlib.import_module(local_name)
     return getattr(module, attr_name)
 
+
 def _normalized_asset_class(pick):
     raw_cat = str(pick.get("category") or pick.get("asset_class") or "").strip().lower()
     strategy = str(pick.get("strategy") or "").lower()
     source = str(pick.get("source_system") or "").lower()
-    sym = str(pick.get("symbol") or "").upper().replace("-", "").replace("_", "").replace("/", "")
+    sym = (
+        str(pick.get("symbol") or "")
+        .upper()
+        .replace("-", "")
+        .replace("_", "")
+        .replace("/", "")
+    )
     sym_no_suffix = sym[:-2] if sym.endswith("=X") else sym
 
     if sym.endswith("=F"):
@@ -493,7 +730,9 @@ def _normalized_asset_class(pick):
         return "etf"
     if sym_no_suffix in EQUITY_SYMBOLS:
         return "equity"
-    if any(tag in source for tag in CRYPTO_SOURCE_HINTS) or any(tag in strategy for tag in CRYPTO_STRATEGY_HINTS):
+    if any(tag in source for tag in CRYPTO_SOURCE_HINTS) or any(
+        tag in strategy for tag in CRYPTO_STRATEGY_HINTS
+    ):
         return "crypto"
 
     if raw_cat in {"crypto", "meme"}:
@@ -520,6 +759,7 @@ def _is_non_crypto(pick):
     """Return True if pick is forex/equity/ETF/futures/bond rather than crypto."""
     return _normalized_asset_class(pick) != "crypto"
 
+
 def _non_crypto_policy_block_reason(source_pick, scored_pick):
     asset_class = _normalized_asset_class(source_pick)
     policy = NON_CRYPTO_POLICY.get(asset_class)
@@ -541,7 +781,9 @@ def _non_crypto_policy_block_reason(source_pick, scored_pick):
     # Use ml_composite as primary admission score; fall back to elite_score
     # elite_score has r=-0.001 with PnL, so it should not gate admissions alone
     _ml_comp_val, _ = _compute_ml_composite(source_pick)
-    elite = _as_float(source_pick.get("elite_score", source_pick.get("score", 0)), default=0.0)
+    elite = _as_float(
+        source_pick.get("elite_score", source_pick.get("score", 0)), default=0.0
+    )
     # Pass if EITHER ml_composite is reasonable (>0.3) OR elite_score meets threshold
     if _ml_comp_val < 0.3 and elite < policy["min_score"]:
         return f"score:{elite:.1f}|ml:{_ml_comp_val:.2f}"
@@ -593,50 +835,117 @@ def _pick_merge_rank(pick):
 def score_pick(pick, live_price, regime_data, now, fear_greed=0):
     """Score a single pick 0-100. Returns dict or None if filtered."""
     sym, direction = pick.get("symbol", ""), pick.get("direction", "LONG").upper()
-    entry, tp, sl = pick.get("entry_price", 0), pick.get("take_profit", 0), pick.get("stop_loss", 0)
-    validated_score = _as_float(pick.get("score"), default=0.0) if pick.get("score") is not None else None
-    elite = validated_score if validated_score is not None and validated_score > 0 else (pick.get("elite_score", 0) or 0)
-    if not live_price or not entry: return None
+    entry, tp, sl = (
+        pick.get("entry_price", 0),
+        pick.get("take_profit", 0),
+        pick.get("stop_loss", 0),
+    )
+    validated_score = (
+        _as_float(pick.get("score"), default=0.0)
+        if pick.get("score") is not None
+        else None
+    )
+    elite = (
+        validated_score
+        if validated_score is not None and validated_score > 0
+        else (pick.get("elite_score", 0) or 0)
+    )
+    if not live_price or not entry:
+        return None
     if not _has_source_provenance(pick):
         return {"_filter": "missing_source"}
+
+    # ── BANNED SOURCE SYSTEMS CHECK (2026-04-07) ───────────────────────
+    # goldmine_unified ingests sports betting data (college basketball games).
+    # Hard reject before any scoring is attempted.
+    _source_sys = str(pick.get("source_system") or "").lower().strip()
+    if _source_sys in BANNED_SOURCE_SYSTEMS:
+        return None
+    # ── SYMBOL BLOCKLIST (2026-04-06) ───────────────────────────
+    # Block symbols that historically produce 0% WR or massive loss.
+    if sym.upper() in SYMBOL_BLOCKLIST:
+        log.info("Filtered %s: symbol blocklist", sym)
+        return None
+
+    # ── SPORTS BET GUARD (2026-04-07) ────────────────────────────
+    # Trading symbols are short ticker codes. If the symbol contains spaces
+    # or the word " vs " it is a sports game, not a tradeable instrument.
+    if " vs " in sym or " " in sym.strip():
+        log.info("Filtered non-tradeable symbol (sports bet?): %s", sym)
+        return None
 
     # Score floor: CSV audit shows score < 20 = 37.1% WR vs 20+ = 97% WR
     if elite > 0 and elite < 20:  # Restored — score < 20 = 37.1% WR
         return None
+    # ── ELITE SCORE SWEET SPOT (2026-04-07 deep quant audit) ────────
+    # elite 71-80: 60.8% WR (best) | elite 81-90: 50.0% WR (overconfidence)
+    # elite 91-100: 46.2% WR, -0.38% avg PnL (anti-predictive!)
+    # Apply penalty to over-confident elite scores; this also corrects
+    # the score=0/elite=70+ disconnect (scored as elite=0 in baseline).
+    if elite > 90:
+        elite = max(0, elite - 20)  # Shrink extreme overconfidence to 70-80 zone
+    elif elite > 80:
+        elite = max(0, elite - 10)  # Mild shrink from 81-90 to 71-80 zone
     # No-signal bypass guard (2026-04-06): picks with NO score AND low confidence
     # were sneaking through because elite=0 doesn't trigger the floor above.
     # A pick with zero score signal and conf<0.50 has no basis for ranking.
     strat_name = pick.get("strategy", "")
-    if (elite == 0
-            and pick.get("ml_score") is None
-            and _as_float(pick.get("confidence"), default=0.0) < 0.50
-            and strat_name not in PROVEN_WINNERS
-            and not _is_vetted_copy_pick(pick)):
+    if (
+        elite == 0
+        and pick.get("ml_score") is None
+        and _as_float(pick.get("confidence"), default=0.0) < 0.50
+        and strat_name not in PROVEN_WINNERS
+        and not _is_vetted_copy_pick(pick)
+    ):
         return None
 
     # High Volume FOMO protection (Enhancement based on March 28 Analysis)
-    vol_ratio = _as_float(pick.get("volume_ratio") or pick.get("vol_ratio"), default=0.0)
+    vol_ratio = _as_float(
+        pick.get("volume_ratio") or pick.get("vol_ratio"), default=0.0
+    )
     if vol_ratio > MAX_VOLUME_RATIO:
-        log.info(f"Filtered {sym}: high volume FOMO (ratio {vol_ratio:.2f} > {MAX_VOLUME_RATIO})")
+        log.info(
+            f"Filtered {sym}: high volume FOMO (ratio {vol_ratio:.2f} > {MAX_VOLUME_RATIO})"
+        )
         return None
 
     asset_class = _normalized_asset_class(pick)
 
     # Check if TP or SL already hit
     if tp and sl:
-        if direction == 'LONG':
+        if direction == "LONG":
             if live_price >= tp:
-                log.info("Filtered %s: TP already hit (live=%.4f >= tp=%.4f)", sym, live_price, tp)
+                log.info(
+                    "Filtered %s: TP already hit (live=%.4f >= tp=%.4f)",
+                    sym,
+                    live_price,
+                    tp,
+                )
                 return None
             if live_price <= sl:
-                log.info("Filtered %s: SL already hit (live=%.4f <= sl=%.4f)", sym, live_price, sl)
+                log.info(
+                    "Filtered %s: SL already hit (live=%.4f <= sl=%.4f)",
+                    sym,
+                    live_price,
+                    sl,
+                )
                 return None
-        elif direction == 'SHORT':
+        elif direction == "SHORT":
             if live_price <= tp:
-                log.info("Filtered %s: TP already hit SHORT (live=%.4f <= tp=%.4f)", sym, live_price, tp)
+                log.info(
+                    "Filtered %s: TP already hit SHORT (live=%.4f <= tp=%.4f)",
+                    sym,
+                    live_price,
+                    tp,
+                )
                 return None
             if live_price >= sl:
-                log.info("Filtered %s: SL already hit SHORT (live=%.4f >= sl=%.4f)", sym, live_price, sl)
+                log.info(
+                    "Filtered %s: SL already hit SHORT (live=%.4f >= sl=%.4f)",
+                    sym,
+                    live_price,
+                    sl,
+                )
                 return None
 
     non_crypto = asset_class != "crypto"
@@ -650,7 +959,13 @@ def score_pick(pick, live_price, regime_data, now, fear_greed=0):
     if strat_name.startswith("copy_hl_") or strat_name.startswith("clone_hl_"):
         try:
             import pathlib as _pl
-            _ct_path = _pl.Path(__file__).resolve().parent.parent / "copy_trader_intel" / "data" / "active_picks.json"
+
+            _ct_path = (
+                _pl.Path(__file__).resolve().parent.parent
+                / "copy_trader_intel"
+                / "data"
+                / "active_picks.json"
+            )
             if _ct_path.exists():
                 with open(_ct_path, "r", encoding="utf-8") as _cf:
                     _ct_picks = __import__("json").load(_cf)
@@ -671,6 +986,17 @@ def score_pick(pick, live_price, regime_data, now, fear_greed=0):
     # ── CRYPTO SHORTS GATE (Regime Aware) ────────────────────────────
     # Live data: Crypto LONG 43.1% WR +9.90% PnL vs SHORT 15.3% WR -5.29% PnL
     # Block unless Fear/Greed is BEARISH (<35) or strategy is proven/copy trader.
+    # ── IDEA 2: KILL SHORT TRADES OR FIX THEM ─────────────────────────
+    # Data: LONG 48.2% WR vs SHORT 34.6% WR — 13.6pp spread, shorts lose 2:1
+    # Option: Block all SHORTs unless proven (PROVEN tier or copy trader)
+    if asset_class == "crypto" and direction in ("SHORT", "SELL"):
+        is_proven = strat_name in PROVEN_WINNERS or strat_name.startswith("copy_hl_")
+        is_bearish_market = fear_greed > 0 and fear_greed < 35
+        if not is_proven and not is_bearish_market:
+            # Hard block: SHORTs without proven edge = 34.6% WR (loser territory)
+            log.info("Filtered %s: SHORT blocked (34.6%% WR vs LONG 48.2%% WR)", sym)
+            return None
+
     # ── CRYPTO SHORTS GATE (Regime Aware) ────────────────────────────
     # Data: SHORTs 66% WR +0.81% avg vs LONGs 44% WR -2.32% in fear regime.
     # In extreme fear (FGI < 20), shorts are PROFITABLE — relax gate.
@@ -690,9 +1016,20 @@ def score_pick(pick, live_price, regime_data, now, fear_greed=0):
         # Infer mode when pick generators don't set it.
         # 1) Strategy name pattern: explicit scalp/swing keywords
         _sn_lower = strat_name.lower()
-        if any(k in _sn_lower for k in ("scalp", "fear_greed_contrarian", "quan_engine_scalp", "volume_spike")):
+        if any(
+            k in _sn_lower
+            for k in (
+                "scalp",
+                "fear_greed_contrarian",
+                "quan_engine_scalp",
+                "volume_spike",
+            )
+        ):
             pick_mode = "SCALP"
-        elif any(k in _sn_lower for k in ("swing", "altcoin_weakness", "weekly", "position", "regime_mild")):
+        elif any(
+            k in _sn_lower
+            for k in ("swing", "altcoin_weakness", "weekly", "position", "regime_mild")
+        ):
             pick_mode = "SWING"
         else:
             # 2) TP distance heuristic: tight TP → SCALP; wide → SWING
@@ -710,6 +1047,15 @@ def score_pick(pick, live_price, regime_data, now, fear_greed=0):
     if asset_class == "crypto" and 0 < conf < _conf_floor:
         if strat_name not in PROVEN_WINNERS:
             return None
+    # ── FORWARD WR THRESHOLD (2026-04-06) ───────────────────────
+    # Data shows R:R >=2.5 is anti‑predictive; forward win‑rate is the strongest predictor.
+    fwd_wr_val = _trusted_forward_wr(pick)
+    if fwd_wr_val is None or fwd_wr_val < 0.55:
+        # Reject low‑confidence forward‑WR picks – they historically yield ~30% WR.
+        log.debug(
+            "Filtered %s: forward_wr %.2f below 0.55 threshold", sym, fwd_wr_val or 0
+        )
+        return None
     # ── FEAR_GREED_CONTRARIAN SCALP BAN (2026-04-06) ─────────────────
     # 2660 picks at 27% WR driven by its SCALP application (all BUY).
     # Allow only in SWING mode with conf >= 0.75.
@@ -718,10 +1064,13 @@ def score_pick(pick, live_price, regime_data, now, fear_greed=0):
             log.info("Filtered %s: fear_greed_contrarian banned in SCALP mode", sym)
             return None
 
-    open_ts = _parse_ts(pick.get("open_time") or pick.get("timestamp") or pick.get("entry_date", ""))
+    open_ts = _parse_ts(
+        pick.get("open_time") or pick.get("timestamp") or pick.get("entry_date", "")
+    )
     try:
         if open_ts and open_ts.tzinfo is None:
             from datetime import timezone as _tz
+
             open_ts = open_ts.replace(tzinfo=_tz.utc)
         age_h = (now - open_ts).total_seconds() / 3600 if open_ts else 999
     except Exception:
@@ -729,32 +1078,49 @@ def score_pick(pick, live_price, regime_data, now, fear_greed=0):
     # Copy trader picks can be older (whales hold positions for days)
     strat_l = pick.get("strategy", "").lower()
     is_copy = "copy" in strat_l or "whale" in strat_l
-    max_age = 72 if is_copy else 48  # copy-trader entries can stay a bit longer, but not indefinitely
+    max_age = (
+        72 if is_copy else 48
+    )  # copy-trader entries can stay a bit longer, but not indefinitely
     if "clone_" in strat_l:
         max_age = 48  # clones degrade fast; stale clone positions poisoned the tab
-    if age_h > max_age: return None
+    if age_h > max_age:
+        return None
 
-    pnl_pct = ((live_price - entry) / entry * 100) if direction == "LONG" else ((entry - live_price) / entry * 100)
+    pnl_pct = (
+        ((live_price - entry) / entry * 100)
+        if direction == "LONG"
+        else ((entry - live_price) / entry * 100)
+    )
 
     # ── THRESHOLD A & AFFINITY BONUS (2026-04-05 Hardening) ──────────
     if hf_policy_thresholds and affinity:
         bt_wr = affinity.get_backtest_win_rate(strat_name, sym)
         if bt_wr is not None:
             fwd_wr = _as_pct(pick.get("strat_fwd_wr") or pick.get("forward_wr"))
-            fwd_trades = int(_as_float(pick.get("strat_fwd_n") or pick.get("forward_trades"), default=0))
-            
+            fwd_trades = int(
+                _as_float(
+                    pick.get("strat_fwd_n") or pick.get("forward_trades"), default=0
+                )
+            )
+
             # Threshold A Check: Hard gate on win-rate discrepancy
             if not hf_policy_thresholds.validate_threshold_a(bt_wr, fwd_wr, fwd_trades):
-                log.info(f"Filtered {sym} ({strat_name}): Threshold A failed (BT {bt_wr*100:.1f}% vs FWD {fwd_wr:.1f}%)")
+                log.info(
+                    f"Filtered {sym} ({strat_name}): Threshold A failed (BT {bt_wr * 100:.1f}% vs FWD {fwd_wr:.1f}%)"
+                )
                 return {"_filter": "threshold_a"}
 
             # Affinity Bonus: Prioritize strategy-symbol pairs with high OOS performance
             aff_score = affinity.get_affinity(strat_name, sym)
             if aff_score is not None:
-                if aff_score >= 0.8: elite += 15 # Institutional-grade affinity
-                elif aff_score >= 0.6: elite += 10
-                elif aff_score >= 0.4: elite += 5
-                elif aff_score < 0.2: elite -= 20 # Severe misfit penalty
+                if aff_score >= 0.8:
+                    elite += 15  # Institutional-grade affinity
+                elif aff_score >= 0.6:
+                    elite += 10
+                elif aff_score >= 0.4:
+                    elite += 5
+                elif aff_score < 0.2:
+                    elite -= 20  # Severe misfit penalty
 
     if tp and entry:
         total = (tp - entry) if direction == "LONG" else (entry - tp)
@@ -763,7 +1129,14 @@ def score_pick(pick, live_price, regime_data, now, fear_greed=0):
     else:
         tp_rem = 50
     if tp_rem < 10:
-        log.info("Filtered %s: TP remaining %.1f%% < 10%% (live=%.4f, tp=%.4f, ep=%.4f)", sym, tp_rem, live_price, tp, entry)
+        log.info(
+            "Filtered %s: TP remaining %.1f%% < 10%% (live=%.4f, tp=%.4f, ep=%.4f)",
+            sym,
+            tp_rem,
+            live_price,
+            tp,
+            entry,
+        )
         return None
 
     sl_dist = abs(live_price - sl) / live_price * 100 if sl else 0
@@ -772,14 +1145,37 @@ def score_pick(pick, live_price, regime_data, now, fear_greed=0):
     # Min SL distance: 0.3% for crypto, 0.15% for non-crypto (tighter spreads)
     _sl_min_pct = 0.15 if non_crypto else 0.30
     if sl and 0 < sl_dist < _sl_min_pct and strat_name not in PROVEN_WINNERS:
-        log.info("Filtered %s: SL too tight (%.2f%% < %.2f%% noise floor)", sym, sl_dist, _sl_min_pct)
+        log.info(
+            "Filtered %s: SL too tight (%.2f%% < %.2f%% noise floor)",
+            sym,
+            sl_dist,
+            _sl_min_pct,
+        )
         return None
     risk = abs(live_price - sl) if sl else 0
     reward = abs(tp - live_price) if tp else 0
     rr = round(reward / risk, 2) if risk > 0 else 0
-    if rr < 0.8 and rr > 0: # Restored — R:R >= 0.8 minimum for Smart Picks
-        log.info("Filtered %s: R:R %.2f < 0.8 (reward=%.4f, risk=%.4f)", sym, rr, reward, risk)
-        return None  # Block truly terrible risk/reward
+    # Minimum R:R floor (block truly terrible risk/reward)
+    if rr < 0.8 and rr > 0:
+        log.info(
+            "Filtered %s: R:R %.2f < 0.8 (reward=%.4f, risk=%.4f)",
+            sym,
+            rr,
+            reward,
+            risk,
+        )
+        return None
+    # R:R SWEET SPOT FILTER: Block anti-predictive high R:R (data-backed)
+    # Data: R:R 1.4 = 80% WR, R:R 1.8 = 61.1% WR, R:R 2.1 = 74.8% WR
+    #       R:R 2.5 = 30.6% WR, R:R 5.0 = 23.1% WR — HIGHER R:R = LOWER WR!
+    # Sweet spot is 1.4-2.1. Block anti-predictive high R:R.
+    if rr > 2.5:
+        log.info(
+            "Filtered %s: R:R %.2f > 2.5 (anti-predictive: 30.6%% WR at R:R 2.5+)",
+            sym,
+            rr,
+        )
+        return None
     regime = _regime_for_symbol(sym, regime_data)
 
     # --- SCORING (v2 — ChatGPT/Kimi cross-AI audit, 2026-03-23) ---
@@ -790,7 +1186,7 @@ def score_pick(pick, live_price, regime_data, now, fear_greed=0):
     #
     # New weights: regime 25, elite 35, freshness 15, tp_upside 15, htf_alignment 10 = 100
     if non_crypto:
-        regime_max = 15   # down further — crypto regime doesn't drive forex/equity
+        regime_max = 15  # down further — crypto regime doesn't drive forex/equity
         quality_max = 40  # track record matters even more for non-crypto
     else:
         regime_max = 25
@@ -798,7 +1194,9 @@ def score_pick(pick, live_price, regime_data, now, fear_greed=0):
 
     score = 0
     # 1. Direction matches regime (25 pts max, was 40)
-    if (direction == "SHORT" and regime == "bear") or (direction == "LONG" and regime == "bull"):
+    if (direction == "SHORT" and regime == "bear") or (
+        direction == "LONG" and regime == "bull"
+    ):
         direction_score = regime_max
     elif regime == "neutral":
         direction_score = regime_max // 2
@@ -806,10 +1204,23 @@ def score_pick(pick, live_price, regime_data, now, fear_greed=0):
         direction_score = 0
     score += direction_score
     # 2. Elite/quality score (35 pts max, was 20)
-    quality_score = round(min(elite, 100) / 100 * quality_max)
+    # IDEA 1: Elite score CAP at 80 (not floor) — data shows 91-100 = -0.38% avg (LOSES)
+    # Only 71-80 is the sweet spot at +0.78% avg. Cap prevents overconfidence.
+    elite_capped = min(elite, 80)
+    quality_score = round(elite_capped / 100 * quality_max)
     score += quality_score
     # 3. Freshness (15 pts — unchanged)
-    freshness_score = 15 if age_h < 1 else 12 if age_h < 4 else 8 if age_h < 12 else 4 if age_h < 24 else 0
+    freshness_score = (
+        15
+        if age_h < 1
+        else 12
+        if age_h < 4
+        else 8
+        if age_h < 12
+        else 4
+        if age_h < 24
+        else 0
+    )
     score += freshness_score
     # 4. TP remaining / upside (15 pts — unchanged)
     upside_score = 15 if tp_rem > 70 else 10 if tp_rem > 50 else 5 if tp_rem > 30 else 0
@@ -820,7 +1231,9 @@ def score_pick(pick, live_price, regime_data, now, fear_greed=0):
     htf_bias = extra.get("htf_bias", "")
     if htf_bias and htf_bias not in ("N/A", "NEUTRAL", ""):
         # HTF bias matches pick direction → full points
-        if (direction == "LONG" and htf_bias == "BULLISH") or (direction == "SHORT" and htf_bias == "BEARISH"):
+        if (direction == "LONG" and htf_bias == "BULLISH") or (
+            direction == "SHORT" and htf_bias == "BEARISH"
+        ):
             htf_score = 10
         else:
             # HTF bias contradicts pick direction → 0 points
@@ -829,6 +1242,34 @@ def score_pick(pick, live_price, regime_data, now, fear_greed=0):
         # No HTF data or neutral → 5 pts (don't penalize missing data)
         htf_score = 5
     score += htf_score
+
+    # ── IDEA 1: STRATEGY×SYMBOL LOCKING BONUS ───────────────────────────
+    # Data shows specific strategy-symbol pairs with extraordinary performance:
+    # st_fear_greed_contrarian × DOTUSDT: 40 trades, 97.5% WR
+    # st_fear_greed_contrarian × SUIUSDT: 36 trades, 88.9% WR
+    # st_obv_support_divergence × ARBUSDT: 15 trades, 86.7% WR
+    strategy_symbol_bonus = 0
+    try:
+        _ss_path = os.path.join(
+            os.path.dirname(os.path.abspath(__file__)),
+            "data",
+            "strategy_symbol_registry.json",
+        )
+        if os.path.exists(_ss_path):
+            import json as _ss_json
+
+            with open(_ss_path, encoding="utf-8") as _ss_f:
+                _ss_registry = _ss_json.load(_ss_f).get("strategy_symbol_pairs", {})
+            _ss_key = f"{strat_name}|{sym}"
+            _ss_data = _ss_registry.get(_ss_key, {})
+            _ss_n = int(_ss_data.get("n", 0))
+            _ss_wr = float(_ss_data.get("win_rate", 0))
+            if _ss_n >= 5 and _ss_wr >= 60:
+                strategy_symbol_bonus = 15  # Proven pair gets +15
+            elif _ss_n >= 3 and _ss_wr >= 70:
+                strategy_symbol_bonus = 10
+    except Exception:
+        pass  # Fail-open
 
     # 6. PROVEN WINNER BOOST (0-15 pts)
     winner_boost = 0
@@ -841,9 +1282,15 @@ def score_pick(pick, live_price, regime_data, now, fear_greed=0):
                 break
     # Multi-symbol strength adjustment: boost strategies that work across many pairs
     try:
-        _tiers_path = os.path.join(os.path.dirname(os.path.abspath(__file__)), "data", "ab_test_portfolios", "symbol_strength_tiers.json")
+        _tiers_path = os.path.join(
+            os.path.dirname(os.path.abspath(__file__)),
+            "data",
+            "ab_test_portfolios",
+            "symbol_strength_tiers.json",
+        )
         if os.path.exists(_tiers_path):
             import json as _json
+
             with open(_tiers_path, encoding="utf-8") as _tf:
                 _tiers = _json.load(_tf).get("details", {})
             _strat_tier = _tiers.get(strat_name, {})
@@ -852,7 +1299,8 @@ def score_pick(pick, live_price, regime_data, now, fear_greed=0):
                 winner_boost += _sym_boost
     except Exception:
         pass  # Fail-open
-    score = min(100, score + winner_boost)
+    # Add strategy×symbol locking bonus
+    score = min(100, score + winner_boost + strategy_symbol_bonus)
 
     # 7. COPY TRADER PREMIUM (+10 pts)
     # Only vetted copy feeds qualify. Raw clone / Bitget / Binance sentiment
@@ -871,9 +1319,12 @@ def score_pick(pick, live_price, regime_data, now, fear_greed=0):
     # Loaded from scoring_overrides.json written by hourly_performance_monitor.py
     # This adjusts scores based on live strategy momentum without code changes.
     try:
-        _override_path = os.path.join(os.path.dirname(os.path.abspath(__file__)), "data", "scoring_overrides.json")
+        _override_path = os.path.join(
+            os.path.dirname(os.path.abspath(__file__)), "data", "scoring_overrides.json"
+        )
         if os.path.exists(_override_path):
             import json as _json
+
             with open(_override_path, encoding="utf-8") as _of:
                 _overrides = _json.load(_of).get("adjustments", {})
             _strat_override = _overrides.get(strat_name, {})
@@ -891,7 +1342,9 @@ def score_pick(pick, live_price, regime_data, now, fear_greed=0):
     if strat_name in SYNTHETIC_ORIGIN_STRATEGIES:
         _is_synthetic = True
         # Check if strategy has been validated on real forward data
-        _fwd_n = int(_as_float(pick.get("strat_fwd_n") or pick.get("forward_trades"), default=0))
+        _fwd_n = int(
+            _as_float(pick.get("strat_fwd_n") or pick.get("forward_trades"), default=0)
+        )
         if _fwd_n < 10:
             # Not enough real forward trades — full penalty
             synthetic_penalty = SYNTHETIC_ORIGIN_PENALTY
@@ -908,7 +1361,9 @@ def score_pick(pick, live_price, regime_data, now, fear_greed=0):
     _ao_delta, _ao_reason = 0, ""
     try:
         try:
-            from alpha_engine.anti_overfit_gate import get_anti_overfit_score_adjustment as _get_ao
+            from alpha_engine.anti_overfit_gate import (
+                get_anti_overfit_score_adjustment as _get_ao,
+            )
         except ImportError:
             from anti_overfit_gate import get_anti_overfit_score_adjustment as _get_ao
         _ao_delta, _ao_reason = _get_ao(strat_name)
@@ -924,7 +1379,9 @@ def score_pick(pick, live_price, regime_data, now, fear_greed=0):
     _dsr_delta, _dsr_reason = 0, ""
     try:
         try:
-            from alpha_engine.dsr_pick_filter import get_dsr_score_adjustment as _get_dsr
+            from alpha_engine.dsr_pick_filter import (
+                get_dsr_score_adjustment as _get_dsr,
+            )
         except ImportError:
             from dsr_pick_filter import get_dsr_score_adjustment as _get_dsr
         _dsr_delta, _dsr_reason = _get_dsr(strat_name)
@@ -941,6 +1398,29 @@ def score_pick(pick, live_price, regime_data, now, fear_greed=0):
     if _fwd_wr_pct > 0 and _fwd_wr_pct < 40.0 and _fwd_trade_n >= 20:
         if strat_name not in PROVEN_WINNERS and not _is_vetted_copy_pick(pick):
             return None  # Hard block: statistically confirmed loser strategy
+
+    # ── TIME-OF-DAY GATE APPLICATION ─────────────────────────────────
+    # Apply time-of-day gate based on pick's creation time (UTC), not current time
+    # Use pick's open_time or timestamp to determine hour it was created
+    try:
+        _pick_ts = _parse_ts(
+            pick.get("open_time") or pick.get("timestamp") or pick.get("entry_date", "")
+        )
+        if _pick_ts and _pick_ts.tzinfo is None:
+            from datetime import timezone as _tz
+
+            _pick_ts = _pick_ts.replace(tzinfo=_tz.utc)
+        if _pick_ts:
+            _pick_hour = _pick_ts.hour  # Already UTC from _parse_ts
+            if _pick_hour in BLOCKED_HOURS_UTC and strat_name not in PROVEN_WINNERS:
+                # Soft penalty instead of hard block (allow proven strategies)
+                score = max(0, score - 15)
+                explanation_parts.append(f"TIME_OF_DAY penalty UTC {_pick_hour} (-15)")
+            elif _pick_hour in PREFERRED_HOURS_UTC:
+                explanation_parts.append(f"TIME_OF_DAY bonus UTC {_pick_hour} (+5)")
+                score = min(100, score + 5)
+    except Exception:
+        pass
 
     # 14. SWING MODE BONUS (2026-04-06 closed-picks audit)
     # SWING: 78 picks, avg +0.87% per pick vs SCALP avg -0.16%
@@ -960,7 +1440,7 @@ def score_pick(pick, live_price, regime_data, now, fear_greed=0):
     if conf >= 0.80:
         _conf_adjustment = +12  # Empirical: 79% WR at this threshold
     elif 0.70 <= conf < 0.75 and pick_mode == "SCALP":
-        _conf_adjustment = -4   # 0.70-0.75 band: 33.3% WR — mild underperformer
+        _conf_adjustment = -4  # 0.70-0.75 band: 33.3% WR — mild underperformer
     if _conf_adjustment != 0:
         score = max(0, min(100, score + _conf_adjustment))
 
@@ -970,8 +1450,15 @@ def score_pick(pick, live_price, regime_data, now, fear_greed=0):
     _dow_adjustment = 0
     try:
         import datetime as _dt
+
         _now_dow = _dt.datetime.now(_dt.timezone.utc).weekday()  # 0=Mon … 6=Sun
-        _DOW_ADJUST = {0: -7, 3: -10, 6: -7, 1: +8, 2: +6}     # Mon=-7, Thu=-10, Sun=-7, Tue=+8, Wed=+6
+        _DOW_ADJUST = {
+            0: -7,
+            3: -10,
+            6: -7,
+            1: +8,
+            2: +6,
+        }  # Mon=-7, Thu=-10, Sun=-7, Tue=+8, Wed=+6
         _dow_adjustment = _DOW_ADJUST.get(_now_dow, 0)
         # SWING Tuesday mega-bonus: 12/12 wins historically (p<0.0002)
         if pick_mode == "SWING" and _now_dow == 1:
@@ -988,7 +1475,9 @@ def score_pick(pick, live_price, regime_data, now, fear_greed=0):
     # 17. POSITION MODE HARD BLOCK (2026-04-06)
     # POSITION BUY: 0/13 wins, avg -1.178%. Disable entirely.
     if pick_mode == "POSITION":
-        log.info("Filtered %s: POSITION mode blocked (0%% WR on 13 historical picks)", sym)
+        log.info(
+            "Filtered %s: POSITION mode blocked (0%% WR on 13 historical picks)", sym
+        )
         return None
 
     # 18. GLOBAL MINIMUM SCORE FLOOR (2026-04-07)
@@ -999,7 +1488,13 @@ def score_pick(pick, live_price, regime_data, now, fear_greed=0):
     # PROVEN_WINNERS are exempt (explicit operator override).
     _global_min = 60 if pick_mode in ("SCALP", "INTRADAY") else 50
     if score < _global_min and strat_name not in PROVEN_WINNERS:
-        log.info("Filtered %s: score %d below global floor %d (mode=%s)", sym, score, _global_min, pick_mode)
+        log.info(
+            "Filtered %s: score %d below global floor %d (mode=%s)",
+            sym,
+            score,
+            _global_min,
+            pick_mode,
+        )
         return None
 
     # Build concise explanation with only the strong factors
@@ -1017,7 +1512,9 @@ def score_pick(pick, live_price, regime_data, now, fear_greed=0):
     if winner_boost > 0:
         explanation_parts.append(f"Proven winner boost (+{winner_boost})")
     if direction_score >= regime_max * 0.75:
-        explanation_parts.append(f"Direction matches {regime.upper()} regime (+{direction_score})")
+        explanation_parts.append(
+            f"Direction matches {regime.upper()} regime (+{direction_score})"
+        )
     if elite >= 60:
         explanation_parts.append(f"High quality score {elite} (+{quality_score})")
     if age_h < 4:
@@ -1029,9 +1526,83 @@ def score_pick(pick, live_price, regime_data, now, fear_greed=0):
     elif htf_score == 0:
         explanation_parts.append(f"HTF contradicts {direction} (+0)")
 
+    # Step 19. TRUST TIER BOOST (2026-04-07 deep quant audit)
+    # PROVEN tier: 70.5% WR on 726 trades — hedge-fund level. Boost heavily.
+    # RELIABLE tier: 41.4% WR — marginal, no adjustment.
+    # UNTRUSTED/BANNED tier: actively loses money — penalize.
+    _trust_tier_boost = 0
+    _trust_tier_raw = str(pick.get("trust_tier") or "").upper()
+    if _trust_tier_raw == "PROVEN":
+        _trust_tier_boost = +15  # 70.5% WR historical — concentrate here
+        explanation_parts.append(f"PROVEN tier boost (+15)")
+    elif _trust_tier_raw == "UNTRUSTED":
+        _trust_tier_boost = -10  # 36.7% WR, -0.29% avg
+    elif _trust_tier_raw == "BANNED":
+        _trust_tier_boost = -20  # 40.4% WR, -0.41% avg — should be dead
+    if _trust_tier_boost != 0:
+        score = max(0, min(100, score + _trust_tier_boost))
+
+    # Step 20. SHORT STRUCTURAL PENALTY (2026-04-07 deep quant audit)
+    # LONG: 48.2% WR (n=3,151) | SHORT: 34.6% WR (n=35)
+    # System is structurally bad at shorting. Penalize unless:
+    # - PROVEN_WINNERS with explicit short track record
+    # - Extreme fear market (FGI < 20) where shorts historically work
+    # - mt_fear_greed_contrarian which is specifically contrarian
+    if direction in ("SHORT", "SELL") and asset_class == "crypto":
+        _is_short_exempt = (
+            strat_name in PROVEN_WINNERS
+            or _is_vetted_copy_pick(pick)
+            or (fear_greed > 0 and fear_greed < 25)
+        )
+        if not _is_short_exempt:
+            score = max(0, score - 15)  # -15 structural penalty for unproven shorts
+            explanation_parts.append(
+                "SHORT structural penalty (-15, 34.6% historical WR)"
+            )
+
+    # Step 21. STRATEGY×SYMBOL AFFINITY (2026-04-07 deep quant audit)
+    # Specific combos have extraordinary verified edge beyond strategy-level tracking.
+    # Only applied when both sides of the pairing have been validated.
+    _affinity_boost = _STRAT_SYM_AFFINITY.get(strat_name, {}).get(sym, 0)
+    if _affinity_boost > 0:
+        score = min(100, score + _affinity_boost)
+        explanation_parts.append(
+            f"Strategy×Symbol affinity {strat_name}×{sym} (+{_affinity_boost})"
+        )
+
+    # Step 22. FORWARD WR BONUS (2026-04-07 deep quant audit)
+    # FwdWR >= 60%: 69.1% realized WR, +1.385% avg — GOLD MINE
+    # FwdWR >= 50%: 69.4% realized WR, +0.907% avg — also gold mine
+    # Gate already blocks fwd WR < 40% (Step 13). Now add a bonus for proven performers.
+    if _fwd_wr_pct >= 60.0 and _fwd_trade_n >= 10:
+        score = min(100, score + 10)
+        explanation_parts.append(f"FwdWR {_fwd_wr_pct:.0f}% gold tier (+10)")
+    elif _fwd_wr_pct >= 50.0 and _fwd_trade_n >= 10:
+        score = min(100, score + 5)
+        explanation_parts.append(f"FwdWR {_fwd_wr_pct:.0f}% solid (+5)")
+
+    # Step 23. TECHNICAL VERDICT BONUS (2026-04-07 deep quant audit)
+    # BUY verdict: 57.2% WR, +0.68% avg | NONE: 42.1% WR, -0.10% avg
+    # STRONG BUY: 50.1% WR (over-aggressive) | STRONG SELL: 58.6% for shorts
+    _technical_verdict = str(
+        pick.get("technical_verdict") or pick.get("verdict") or ""
+    ).upper()
+    if _technical_verdict == "BUY" and direction in ("LONG", "BUY"):
+        score = min(100, score + 7)
+        explanation_parts.append("Technical BUY verdict (+7)")
+    elif _technical_verdict == "STRONG SELL" and direction in ("SHORT", "SELL"):
+        score = min(100, score + 7)
+        explanation_parts.append("Technical STRONG SELL verdict (+7)")
+    elif not _technical_verdict or _technical_verdict == "NONE":
+        score = max(0, score - 5)  # No clear signal = slight drag
+
     # Filters
     filt = None
-    if sym.replace("USDT", "").replace("USD", "").upper() in MEME_TOKENS and direction == "LONG" and regime == "bear":
+    if (
+        sym.replace("USDT", "").replace("USD", "").upper() in MEME_TOKENS
+        and direction == "LONG"
+        and regime == "bear"
+    ):
         filt = "meme_long_bear"
     # --- DIRECTION-SENTIMENT SCORING (data-driven) ---
     # Data: SHORTs 66% WR +0.81% in fear vs LONGs 44% WR -2.32%.
@@ -1045,7 +1616,11 @@ def score_pick(pick, live_price, regime_data, now, fear_greed=0):
                 explanation_parts.append(f"SHORT boost in fear FGI={fear_greed} (+15)")
             elif direction in ("LONG", "BUY"):
                 score = max(0, score - 15)  # LONG penalty in extreme fear
-        elif fear_greed > 85 and regime_l in ("bull", "bullish") and direction in ("SHORT", "SELL"):
+        elif (
+            fear_greed > 85
+            and regime_l in ("bull", "bullish")
+            and direction in ("SHORT", "SELL")
+        ):
             score = max(0, score - 15)  # Penalty not block
     if direction_score == 0 and score < 45:
         filt = "wrong_direction"  # Lowered from 70: ML-composite handles ranking now
@@ -1068,9 +1643,13 @@ def score_pick(pick, live_price, regime_data, now, fear_greed=0):
             score = max(0, min(100, score + mtf_score_adj))
             # Add to explanation
             if mtf_score_adj > 0:
-                explanation_parts.append(f"MTF {mtf_recommendation} {mtf_agreement_ratio} (+{mtf_score_adj})")
+                explanation_parts.append(
+                    f"MTF {mtf_recommendation} {mtf_agreement_ratio} (+{mtf_score_adj})"
+                )
             elif mtf_score_adj < 0:
-                explanation_parts.append(f"MTF {mtf_recommendation} {mtf_agreement_ratio} ({mtf_score_adj})")
+                explanation_parts.append(
+                    f"MTF {mtf_recommendation} {mtf_agreement_ratio} ({mtf_score_adj})"
+                )
             # Hard gate only for very weak picks: BLOCKED MTF + score still < 55 after penalty
             if not mtf_aligned and score < 55:
                 filt = "mtf_not_aligned"
@@ -1088,7 +1667,7 @@ def score_pick(pick, live_price, regime_data, now, fear_greed=0):
         score += 15  # 15pt boost for multi-system institutional herding
         pick["confluence_boost_active"] = True
     elif isinstance(sources, list) and len(sources) == 2:
-        score += 5   # minor boost for secondary confirmation
+        score += 5  # minor boost for secondary confirmation
     elif isinstance(sources, str) and "," in sources:
         # Fallback for comma-separated string format
         s_count = len(sources.split(","))
@@ -1104,7 +1683,12 @@ def score_pick(pick, live_price, regime_data, now, fear_greed=0):
     if asset_class == "crypto" and not filt:
         try:
             from alpha_engine.ensemble_gate import check_ensemble as _check_ensemble
-            ens_dir = direction if direction in ("LONG", "SHORT") else ("LONG" if direction == "BUY" else "SHORT")
+
+            ens_dir = (
+                direction
+                if direction in ("LONG", "SHORT")
+                else ("LONG" if direction == "BUY" else "SHORT")
+            )
             ens = _check_ensemble(sym, ens_dir)
             ensemble_aligned = ens.get("signals_aligned", 0)
             if not ens.get("passes", True) and score < 65:
@@ -1122,7 +1706,12 @@ def score_pick(pick, live_price, regime_data, now, fear_greed=0):
     factor_boost_pts = 0
     if asset_class == "equity":
         try:
-            from equity_factor_model import compute_factor_boost, compute_earnings_boost, compute_factor_score
+            from equity_factor_model import (
+                compute_factor_boost,
+                compute_earnings_boost,
+                compute_factor_score,
+            )
+
             _fb = compute_factor_boost(sym)
             _eb = compute_earnings_boost(sym)
             # Convert confidence adjustments to score points (0.10 conf ~ 10 pts)
@@ -1131,38 +1720,48 @@ def score_pick(pick, live_price, regime_data, now, fear_greed=0):
                 score = max(0, min(100, score + factor_boost_pts))
                 _fs, _fd = compute_factor_score(sym)
                 if factor_boost_pts > 0:
-                    explanation_parts.append(f"Factor+PEAD boost (+{factor_boost_pts}, {_fd})")
+                    explanation_parts.append(
+                        f"Factor+PEAD boost (+{factor_boost_pts}, {_fd})"
+                    )
                 else:
-                    explanation_parts.append(f"Factor+PEAD penalty ({factor_boost_pts}, {_fd})")
+                    explanation_parts.append(
+                        f"Factor+PEAD penalty ({factor_boost_pts}, {_fd})"
+                    )
         except ImportError:
             pass
         except Exception:
             pass  # Fail-open: don't break scoring
 
-# SANDBOX trust_tier cap (2026-04-06): SANDBOX strategies are paper-only by policy.
+    # SANDBOX trust_tier cap (2026-04-06): SANDBOX strategies are paper-only by policy.
     # Cap their smart_score at 60 so they cannot displace PROVEN/VALIDATING picks at top.
     # Vetted copy traders and PROVEN_WINNERS are exempt (they carry real track records).
     _trust_tier = str(pick.get("trust_tier") or "").upper()
-    if (_trust_tier == "SANDBOX"
-            and strat_name not in PROVEN_WINNERS
-            and not _is_vetted_copy_pick(pick)):
+    if (
+        _trust_tier == "SANDBOX"
+        and strat_name not in PROVEN_WINNERS
+        and not _is_vetted_copy_pick(pick)
+    ):
         if score > 60:
             score = 60
             explanation_parts.append("SANDBOX cap (≤60)")
 
         # Rebuild explanation after MTF scoring may have added parts
-    explanation = " | ".join(explanation_parts) if explanation_parts else f"Score {score}/100"
+    explanation = (
+        " | ".join(explanation_parts) if explanation_parts else f"Score {score}/100"
+    )
 
     # ML-composite ranking (replaces elite_score as primary ranker)
     _ml_comp, _rank_method = _compute_ml_composite(pick)
 
     # ── HTF bias: pass through from source pick's extra dict ────────
-    _htf_bias_val = (extra.get("htf_bias")
-                     or pick.get("htf_bias")
-                     or pick.get("htf_alignment")
-                     or pick.get("regime_at_entry")
-                     or pick.get("regime_trend_direction")
-                     or None)
+    _htf_bias_val = (
+        extra.get("htf_bias")
+        or pick.get("htf_bias")
+        or pick.get("htf_alignment")
+        or pick.get("regime_at_entry")
+        or pick.get("regime_trend_direction")
+        or None
+    )
     if not _htf_bias_val or _htf_bias_val in ("N/A", ""):
         if htf_score == 10:
             _htf_bias_val = "BULLISH" if direction == "LONG" else "BEARISH"
@@ -1192,22 +1791,53 @@ def score_pick(pick, live_price, regime_data, now, fear_greed=0):
         return None
 
     return {
-        "symbol": sym, "direction": direction, "smart_score": score,
-        "elite_score": elite, "entry": entry, "live": live_price,
-        "tp": tp, "sl": sl, "pnl_pct": round(pnl_pct, 2),
-        "tp_remaining_pct": round(tp_rem, 1), "age_hours": round(age_h, 1),
+        "symbol": sym,
+        "direction": direction,
+        "smart_score": score,
+        "elite_score": elite,
+        "entry": entry,
+        "live": live_price,
+        "tp": tp,
+        "sl": sl,
+        "pnl_pct": round(pnl_pct, 2),
+        # Canonical aliases keep smart_picks.json interoperable with the
+        # audit/dashboard schema instead of forcing every consumer to know the
+        # abbreviated smart-picks-only field names.
+        "score": validated_score if validated_score is not None else elite,
+        "entry_price": entry,
+        "current_price": live_price,
+        "live_price": live_price,
+        "take_profit": tp,
+        "stop_loss": sl,
+        "rr_ratio": rr,
+        "risk_reward": rr,
+        "confidence": _as_float(pick.get("confidence"), default=0.0),
+        "tp_remaining_pct": round(tp_rem, 1),
+        "age_hours": round(age_h, 1),
         "strategy": str(pick.get("strategy") or pick.get("source_system") or "unknown"),
         "source": str(pick.get("source") or pick.get("source_system") or "unknown"),
         "source_system": str(pick.get("source_system") or "unknown"),
         "system": str(pick.get("system") or pick.get("strategy") or "unknown"),
+        "trust_score": pick.get("trust_score"),
+        "trust_label": pick.get("trust_label"),
         "trust_tier": pick.get("trust_tier", ""),
+        "research_cohort": pick.get("research_cohort"),
+        "agreement_count": pick.get("agreement_count"),
+        "source_systems": pick.get("source_systems"),
+        "forward_wr": pick.get("forward_wr"),
+        "forward_trades": pick.get("forward_trades"),
         "validated_score": validated_score,
         "timeframe": pick.get("timeframe", "SWING"),
         "asset_class": asset_class.upper(),
         "explanation": explanation,
-        "risk_note": f"SL {sl_dist:.1f}% away. R:R = {rr}x." if sl else "No SL defined.",
-        "regime": regime, "rr": rr, "_filter": filt,
-        "mtf_aligned": mtf_aligned, "mtf_agreement_ratio": mtf_agreement_ratio,
+        "risk_note": f"SL {sl_dist:.1f}% away. R:R = {rr}x."
+        if sl
+        else "No SL defined.",
+        "regime": regime,
+        "rr": rr,
+        "_filter": filt,
+        "mtf_aligned": mtf_aligned,
+        "mtf_agreement_ratio": mtf_agreement_ratio,
         "mtf_recommendation": mtf_recommendation,
         "ml_score": pick.get("ml_score"),
         "ml_composite": _ml_comp,
@@ -1218,8 +1848,19 @@ def score_pick(pick, live_price, regime_data, now, fear_greed=0):
         "strat_fwd_pf": _strat_fwd_pf,
         # Synthetic data origin tracking (2026-04-06 audit)
         "_synthetic_origin": _is_synthetic,
-        "data_source": "synthetic" if (_is_synthetic and int(_as_float(pick.get("strat_fwd_n") or pick.get("forward_trades"), default=0)) < 30) else "real",
+        "data_source": "synthetic"
+        if (
+            _is_synthetic
+            and int(
+                _as_float(
+                    pick.get("strat_fwd_n") or pick.get("forward_trades"), default=0
+                )
+            )
+            < 30
+        )
+        else "real",
     }
+
 
 def run():
     now = datetime.now(timezone.utc)
@@ -1233,11 +1874,16 @@ def run():
             ap = json.loads(picks_path.read_text(encoding="utf-8"))
             if isinstance(ap, list):
                 alpha_clean = [
-                    p for p in ap
+                    p
+                    for p in ap
                     if isinstance(p, dict) and not _is_unvetted_copy_pick(p)
                 ]
                 picks.extend(alpha_clean)
-                log.info("Alpha active: kept %d/%d after copy-source hygiene", len(alpha_clean), len(ap))
+                log.info(
+                    "Alpha active: kept %d/%d after copy-source hygiene",
+                    len(alpha_clean),
+                    len(ap),
+                )
         except Exception:
             pass
     # Source 4: Gainer Momentum Interceptor (real-time top gainers)
@@ -1250,7 +1896,9 @@ def run():
         gainer_signals = scan_gainers()
         if gainer_signals:
             picks.extend(gainer_signals)
-            log.info("Gainer interceptor: added %d momentum signals", len(gainer_signals))
+            log.info(
+                "Gainer interceptor: added %d momentum signals", len(gainer_signals)
+            )
     except Exception as e:
         log.warning("Gainer interceptor failed: %s", e)
     # Source 2: Vetted copy trader picks only.
@@ -1268,7 +1916,12 @@ def run():
     except Exception as e:
         log.warning("Copy trader bridge failed: %s", e)
     # Source 2b: Forex Copy Trader Intel picks (forex-specific strategies)
-    fxct_path = Path(__file__).parent.parent / "copy_trader_intel" / "data" / "forex_copytrader_picks.json"
+    fxct_path = (
+        Path(__file__).parent.parent
+        / "copy_trader_intel"
+        / "data"
+        / "forex_copytrader_picks.json"
+    )
     if fxct_path.exists():
         try:
             fxcp = json.loads(fxct_path.read_text(encoding="utf-8"))
@@ -1286,7 +1939,9 @@ def run():
         except Exception:
             pass
     # Source 3: Dashboard payload active picks (aggregated from ALL systems)
-    dp_path = Path(__file__).parent.parent / "audit_trail" / "data" / "dashboard_payload.json"
+    dp_path = (
+        Path(__file__).parent.parent / "audit_trail" / "data" / "dashboard_payload.json"
+    )
     if dp_path.exists():
         try:
             raw = dp_path.read_text(encoding="utf-8")
@@ -1296,19 +1951,29 @@ def run():
                 for p in dp_picks:
                     if isinstance(p, dict):
                         picks.append(p)
-        except Exception: pass
+        except Exception:
+            pass
     # Dedup by symbol+strategy+direction, preferring dashboard-enriched picks.
     merged = {}
     for p in picks:
-        if not isinstance(p, dict): continue
-        key = (p.get("symbol",""), p.get("strategy",""), str(p.get("direction", p.get("signal_type",""))))
+        if not isinstance(p, dict):
+            continue
+        key = (
+            p.get("symbol", ""),
+            p.get("strategy", ""),
+            str(p.get("direction", p.get("signal_type", ""))),
+        )
         cur = merged.get(key)
         if cur is None or _pick_merge_rank(p) > _pick_merge_rank(cur):
             merged[key] = p
     picks = [p for p in merged.values() if not _is_unvetted_copy_pick(p)]
     if not picks:
-        log.error("No picks found from any source"); return {}
-    log.info("Loaded %d active picks (alpha + vetted copy + forex_copytrader + dashboard)", len(picks))
+        log.error("No picks found from any source")
+        return {}
+    log.info(
+        "Loaded %d active picks (alpha + vetted copy + forex_copytrader + dashboard)",
+        len(picks),
+    )
 
     # ── Enrich picks with strategy forward performance (TRACK column) ──
     strat_perf_path = _DATA / "strategy_performance.json"
@@ -1316,7 +1981,9 @@ def run():
     if strat_perf_path.exists():
         try:
             _strat_perf = json.loads(strat_perf_path.read_text(encoding="utf-8"))
-            log.info("Loaded strategy_performance.json with %d strategies", len(_strat_perf))
+            log.info(
+                "Loaded strategy_performance.json with %d strategies", len(_strat_perf)
+            )
         except Exception:
             pass
     _strat_enriched = 0
@@ -1327,7 +1994,11 @@ def run():
             if p.get("strat_fwd_wr") is None and p.get("forward_wr") is None:
                 wr = sp.get("win_rate")
                 if wr is not None:
-                    p["strat_fwd_wr"] = round(float(wr) * 100, 1) if float(wr) <= 1 else round(float(wr), 1)
+                    p["strat_fwd_wr"] = (
+                        round(float(wr) * 100, 1)
+                        if float(wr) <= 1
+                        else round(float(wr), 1)
+                    )
             if p.get("strat_fwd_trades") is None and p.get("forward_trades") is None:
                 p["strat_fwd_trades"] = sp.get("closed_picks", 0)
             if p.get("strat_fwd_pf") is None and p.get("profit_factor") is None:
@@ -1336,16 +2007,21 @@ def run():
                     p["strat_fwd_pf"] = round(float(pf_val), 2)
             _strat_enriched += 1
     if _strat_enriched:
-        log.info("Enriched %d picks with strategy performance (TRACK column)", _strat_enriched)
+        log.info(
+            "Enriched %d picks with strategy performance (TRACK column)",
+            _strat_enriched,
+        )
 
     # ── Run HTF confirmation for crypto picks (HTF column) ──
     _htf_enriched = 0
     try:
         from alpha_engine.htf_confirmation import get_htf_confirmation as _get_htf
+
         _htf_import_ok = True
     except ImportError:
         try:
             from htf_confirmation import get_htf_confirmation as _get_htf
+
             _htf_import_ok = True
         except ImportError:
             _htf_import_ok = False
@@ -1361,7 +2037,9 @@ def run():
                 htf_result = _get_htf(sym)
                 for p in picks:
                     if p.get("symbol") == sym:
-                        p.setdefault("extra", {})["htf_bias"] = htf_result.get("htf_bias", "NEUTRAL")
+                        p.setdefault("extra", {})["htf_bias"] = htf_result.get(
+                            "htf_bias", "NEUTRAL"
+                        )
                         _htf_enriched += 1
             except Exception:
                 pass
@@ -1369,7 +2047,11 @@ def run():
             log.info("Enriched %d picks with HTF bias (HTF column)", _htf_enriched)
 
     regime_path = _DATA / "hmm_regime_state.json"
-    regime_data = json.loads(regime_path.read_text(encoding="utf-8")) if regime_path.exists() else {}
+    regime_data = (
+        json.loads(regime_path.read_text(encoding="utf-8"))
+        if regime_path.exists()
+        else {}
+    )
     agg_regime = regime_data.get("aggregate", {}).get("market_regime", "unknown")
 
     # ── Kill switch gate (2026-04-06 — wired from orphaned module) ──
@@ -1395,17 +2077,29 @@ def run():
     # ── HMM staleness check (2026-04-06) ──
     # If HMM regime state is >4h stale, warn but still use it.
     # If >24h stale, fall back to "unknown" (regime cannot be trusted).
-    _hmm_last_update = regime_data.get("aggregate", {}).get("last_update") or ""
+    # Fix 2026-04-07: hmm_regime_state.json uses "last_update" at top level,
+    # not inside "aggregate" (which may be empty in HMM direct output).
+    _hmm_last_update = (
+        regime_data.get("aggregate", {}).get("last_update")
+        or regime_data.get("last_update")
+        or ""
+    )
     if _hmm_last_update:
         try:
             from datetime import datetime as _dt
+
             _hmm_ts = _dt.fromisoformat(_hmm_last_update.replace("Z", "+00:00"))
             _hmm_age_h = (datetime.now(timezone.utc) - _hmm_ts).total_seconds() / 3600
             if _hmm_age_h > 24:
-                log.warning("HMM regime state is %.0fh stale — treating as UNKNOWN", _hmm_age_h)
+                log.warning(
+                    "HMM regime state is %.0fh stale — treating as UNKNOWN", _hmm_age_h
+                )
                 agg_regime = "unknown"
             elif _hmm_age_h > 4:
-                log.info("HMM regime state is %.0fh stale (>4h — consider refreshing)", _hmm_age_h)
+                log.info(
+                    "HMM regime state is %.0fh stale (>4h — consider refreshing)",
+                    _hmm_age_h,
+                )
         except Exception:
             pass
 
@@ -1421,12 +2115,15 @@ def run():
         for p in picks:
             if "BTC" in str(p.get("symbol", "")).upper():
                 btc_price = float(p.get("current_price", 0) or 0)
-                if btc_price > 0: break
+                if btc_price > 0:
+                    break
 
     # Real-time regime detection from BTC 1h candles
     _realtime_regime = agg_regime  # Default to HMM
     try:
-        btc_klines = _http_json(f"{SPOT_URLS[0]}/api/v3/klines?symbol=BTCUSDT&interval=1h&limit=24")
+        btc_klines = _http_json(
+            f"{SPOT_URLS[0]}/api/v3/klines?symbol=BTCUSDT&interval=1h&limit=24"
+        )
         if btc_klines and isinstance(btc_klines, list) and len(btc_klines) >= 12:
             closes = [float(k[4]) for k in btc_klines]
             # Simple regime: compare recent 4h vs prior 8h
@@ -1435,13 +2132,17 @@ def run():
             change_pct = (recent_avg - prior_avg) / prior_avg * 100
 
             if change_pct > 1.0:
-                _realtime_regime = "bull"   # Rising > 1% in last 4h
+                _realtime_regime = "bull"  # Rising > 1% in last 4h
             elif change_pct < -1.0:
-                _realtime_regime = "bear"   # Falling > 1% in last 4h
+                _realtime_regime = "bear"  # Falling > 1% in last 4h
             else:
-                _realtime_regime = "neutral" # Choppy / transitioning
+                _realtime_regime = "neutral"  # Choppy / transitioning
 
-            log.info("Real-time regime: %s (BTC 4h vs 8h: %+.2f%%)", _realtime_regime, change_pct)
+            log.info(
+                "Real-time regime: %s (BTC 4h vs 8h: %+.2f%%)",
+                _realtime_regime,
+                change_pct,
+            )
     except Exception as e:
         log.warning("Real-time regime detection failed: %s", e)
 
@@ -1470,26 +2171,40 @@ def run():
         elif fear_greed > 85 and regime_l in ("bull", "bullish"):
             _fgi_override_reason = f"FGI confirms bull regime ({fear_greed})"
         elif fear_greed < 15 and regime_l in ("neutral", "choppy", "ranging"):
-            _fgi_override_reason = (f"FGI extreme fear ({fear_greed}) noted, "
-                                    f"but kept neutral momentum regime")
+            _fgi_override_reason = (
+                f"FGI extreme fear ({fear_greed}) noted, "
+                f"but kept neutral momentum regime"
+            )
         elif fear_greed > 85 and regime_l in ("neutral", "choppy", "ranging"):
-            _fgi_override_reason = (f"FGI extreme greed ({fear_greed}) noted, "
-                                    f"but kept neutral momentum regime")
+            _fgi_override_reason = (
+                f"FGI extreme greed ({fear_greed}) noted, "
+                f"but kept neutral momentum regime"
+            )
         if _fgi_override_reason:
             log.info(_fgi_override_reason)
 
-    scored, excluded = [], {"wrong_direction": 0, "too_stale": 0, "no_price": 0,
-                            "near_tp": 0, "meme_long_bear": 0, "banned_system": 0,
-                            "non_crypto_probation": 0, "mtf_not_aligned": 0,
-                            "ensemble_not_aligned": 0,
-                            "hard_block_long_in_fear": 0,
-                            "hard_block_short_in_greed": 0,
-                            "low_validated_score": 0,
-                            "symbol_conflict": 0,
-                            "consensus_conflict": 0,
-                            "missing_source": 0,
-                            "min_trades": 0,
-                            "wr_momentum": 0}
+    scored, excluded = (
+        [],
+        {
+            "wrong_direction": 0,
+            "too_stale": 0,
+            "no_price": 0,
+            "near_tp": 0,
+            "meme_long_bear": 0,
+            "banned_system": 0,
+            "non_crypto_probation": 0,
+            "mtf_not_aligned": 0,
+            "ensemble_not_aligned": 0,
+            "hard_block_long_in_fear": 0,
+            "hard_block_short_in_greed": 0,
+            "low_validated_score": 0,
+            "symbol_conflict": 0,
+            "consensus_conflict": 0,
+            "missing_source": 0,
+            "min_trades": 0,
+            "wr_momentum": 0,
+        },
+    )
 
     # ── Consensus-conflict gate (2026-04-04 claude-opus-scoring per loser forensics P0) ──
     # Build per-symbol direction consensus from the full pick set.
@@ -1529,12 +2244,23 @@ def run():
 
     for p in picks:
         _st = p.get("status", "").upper()
-        if _st not in ("OPEN", "ACTIVE", ""): continue  # Accept OPEN and ACTIVE
+        if _st not in ("OPEN", "ACTIVE", ""):
+            continue  # Accept OPEN and ACTIVE
         # Skip banned systems (auto-kill list)
         strat = p.get("strategy", "").lower().strip()
         if strat in BANNED_SYSTEMS:
-            excluded["banned_system"] += 1; continue
+            excluded["banned_system"] += 1
+            continue
+        # Skip banned source systems (e.g. goldmine_unified: sports bet contamination)
+        _p_source = str(p.get("source_system") or "").lower().strip()
+        if _p_source in BANNED_SOURCE_SYSTEMS:
+            excluded["banned_source"] = excluded.get("banned_source", 0) + 1
+            continue
         sym = p.get("symbol", "")
+        # Sports bet guard — symbols with spaces or " vs " are not tradeable instruments
+        if " vs " in sym or (sym.strip() and " " in sym.strip()):
+            excluded["sports_bet"] = excluded.get("sports_bet", 0) + 1
+            continue
         # Symbol-level blocklist (closed-picks audit 2026-04-06)
         if sym.upper() in SYMBOL_BLOCKLIST:
             excluded["symbol_blocklist"] = excluded.get("symbol_blocklist", 0) + 1
@@ -1549,25 +2275,35 @@ def run():
         # garbage crypto-token prices for equity symbols like AAPL, WMT, GS etc.).
         # Use only what the scanner stored in the pick itself.
         if non_crypto:
-            lp = float(p.get("current_price", 0) or 0) or float(p.get("last_price", 0) or 0) or float(p.get("entry_price", 0) or 0)
+            lp = (
+                float(p.get("current_price", 0) or 0)
+                or float(p.get("last_price", 0) or 0)
+                or float(p.get("entry_price", 0) or 0)
+            )
         else:
             # CRYPTO: use live Binance price, fall back to stored
             lp = prices.get(sym)
             if not lp:
-                lp = float(p.get("current_price", 0) or 0) or float(p.get("last_price", 0) or 0)
+                lp = float(p.get("current_price", 0) or 0) or float(
+                    p.get("last_price", 0) or 0
+                )
             if not lp:
                 lp = float(p.get("entry_price", 0) or 0)
         if not lp:
-            excluded["no_price"] += 1; continue
+            excluded["no_price"] += 1
+            continue
         if not _has_source_provenance(p):
             excluded["missing_source"] += 1
             continue
         result = score_pick(p, lp, regime_data, now, fear_greed=fear_greed)
         if result is None:
-            ts = _parse_ts(p.get("open_time") or p.get("timestamp") or p.get("entry_date", ""))
+            ts = _parse_ts(
+                p.get("open_time") or p.get("timestamp") or p.get("entry_date", "")
+            )
             try:
                 if ts and ts.tzinfo is None:
                     from datetime import timezone as _tz2
+
                     ts = ts.replace(tzinfo=_tz2.utc)
                 age = (now - ts).total_seconds() / 3600 if ts else 999
             except Exception:
@@ -1594,14 +2330,20 @@ def run():
                 excluded["score_pick_other"] = excluded.get("score_pick_other", 0) + 1
             continue
         filt = result.pop("_filter", None)
-        if filt: excluded[filt] = excluded.get(filt, 0) + 1; continue
+        if filt:
+            excluded[filt] = excluded.get(filt, 0) + 1
+            continue
         validated_score = result.get("validated_score")
-        if validated_score is not None and validated_score < 30:  # Restored — trust_score r=+0.352, low scores = low quality
+        if (
+            validated_score is not None and validated_score < 30
+        ):  # Restored — trust_score r=+0.352, low scores = low quality
             excluded["low_validated_score"] += 1
             continue
         # Kill switch critical floor: only allow smart_score >= 80 when severity=critical
         if _kill_severity == "critical" and result.get("smart_score", 0) < 80:
-            excluded["kill_switch_critical"] = excluded.get("kill_switch_critical", 0) + 1
+            excluded["kill_switch_critical"] = (
+                excluded.get("kill_switch_critical", 0) + 1
+            )
             continue
         if non_crypto:
             block_reason = _non_crypto_policy_block_reason(p, result)
@@ -1611,6 +2353,33 @@ def run():
             # Enforce asset-class TP/SL caps on every non-crypto pick
             _clamp_tp_sl(p)
             _clamp_tp_sl(result)
+        # Optional HF-grade gates (config/hf_quality_gates.json, default enabled=false)
+        try:
+            try:
+                from alpha_engine.macro_overlay_score import attach_macro_overlay
+            except ImportError:
+                from macro_overlay_score import attach_macro_overlay
+            attach_macro_overlay(result, p)
+        except Exception:
+            pass
+        try:
+            try:
+                from alpha_engine.hf_quality_gate import hf_smart_pick_post_score_reason
+                from alpha_engine.hf_quality_gate import (
+                    suggested_kelly_notional_fraction,
+                )
+            except ImportError:
+                from hf_quality_gate import hf_smart_pick_post_score_reason
+                from hf_quality_gate import suggested_kelly_notional_fraction
+            _hfr = hf_smart_pick_post_score_reason(result, p)
+            if _hfr:
+                excluded[_hfr] = excluded.get(_hfr, 0) + 1
+                continue
+            result["hf_kelly_fraction_suggested"] = round(
+                suggested_kelly_notional_fraction(result), 4
+            )
+        except Exception:
+            pass
         scored.append(result)
 
     # ── HEDGE FUND ENHANCEMENTS (2026-04-05) ────────────────────────────────
@@ -1619,28 +2388,38 @@ def run():
     MIN_CLOSED_TRADES = 15
     WR_MOMENTUM_THRESHOLD = 0.35
     _filter_stats = {"min_trades": 0, "wr_momentum": 0}
-    
+
     _trade_count_data = {}
     try:
         import json as _json_tc
-        _tc_path = os.path.join(os.path.dirname(os.path.abspath(__file__)), "data", "strategy_trade_counts.json")
+
+        _tc_path = os.path.join(
+            os.path.dirname(os.path.abspath(__file__)),
+            "data",
+            "strategy_trade_counts.json",
+        )
         if os.path.exists(_tc_path):
             with open(_tc_path, "r", encoding="utf-8") as _tcf:
                 _tc_doc = _json_tc.load(_tcf)
                 _trade_count_data = _tc_doc.get("strategies", {})
     except Exception as _e:
         log.warning("Trade count data load failed: %s", _e)
-    
+
     _wr_momentum_data = {}
     try:
         import json as _json_wr
-        _wr_path = os.path.join(os.path.dirname(os.path.abspath(__file__)), "data", "strategy_performance.json")
+
+        _wr_path = os.path.join(
+            os.path.dirname(os.path.abspath(__file__)),
+            "data",
+            "strategy_performance.json",
+        )
         if os.path.exists(_wr_path):
             with open(_wr_path, "r", encoding="utf-8") as _wrf:
                 _wr_momentum_data = _json_wr.load(_wrf)
     except Exception as _e:
         log.warning("WR data load failed: %s", _e)
-    
+
     def _meets_min_trades(pick):
         strat = (pick.get("strategy", "") or "").strip()
         if strat in PROVEN_WINNERS:
@@ -1660,7 +2439,7 @@ def run():
         if not stats:
             return True
         return n >= MIN_CLOSED_TRADES
-    
+
     def _passes_wr_momentum(pick):
         strat = (pick.get("strategy", "") or "").strip()
         if strat in PROVEN_WINNERS:
@@ -1677,7 +2456,7 @@ def run():
         if float(wr) > 1.0:
             wr = float(wr) / 100.0
         return float(wr) >= WR_MOMENTUM_THRESHOLD
-    
+
     filtered_scored = []
     for pick in scored:
         if not _meets_min_trades(pick):
@@ -1687,10 +2466,14 @@ def run():
             _filter_stats["wr_momentum"] += 1
             continue
         filtered_scored.append(pick)
-    
-    log.info("Hedge fund filters: min_trades=%d, wr_momentum=%d (from %d scored)",
-             _filter_stats["min_trades"], _filter_stats["wr_momentum"], len(scored))
-    
+
+    log.info(
+        "Hedge fund filters: min_trades=%d, wr_momentum=%d (from %d scored)",
+        _filter_stats["min_trades"],
+        _filter_stats["wr_momentum"],
+        len(scored),
+    )
+
     excluded["min_trades"] = _filter_stats["min_trades"]
     excluded["wr_momentum"] = _filter_stats["wr_momentum"]
     scored = filtered_scored
@@ -1708,7 +2491,12 @@ def run():
     _prior_strength = 30
     try:
         import json as _json
-        _stats_path = os.path.join(os.path.dirname(os.path.abspath(__file__)), "data", "strategy_trade_counts.json")
+
+        _stats_path = os.path.join(
+            os.path.dirname(os.path.abspath(__file__)),
+            "data",
+            "strategy_trade_counts.json",
+        )
         if os.path.exists(_stats_path):
             with open(_stats_path, "r", encoding="utf-8") as _sf:
                 _stats_doc = _json.load(_sf)
@@ -1760,6 +2548,7 @@ def run():
     ]
     try:
         import json as _json_fleet
+
         _repo_root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
         for _src in _fleet_sources:
             _path = os.path.join(_repo_root, _src)
@@ -1787,10 +2576,17 @@ def run():
                 if _s and _s not in _seen_this_src:
                     _seen_this_src.add(_s)
                     _fleet_symbol_count[_s] = _fleet_symbol_count.get(_s, 0) + 1
-        _flagged = {s: c for s, c in _fleet_symbol_count.items() if c >= MAX_PORTFOLIOS_PER_SYMBOL}
+        _flagged = {
+            s: c
+            for s, c in _fleet_symbol_count.items()
+            if c >= MAX_PORTFOLIOS_PER_SYMBOL
+        }
         if _flagged:
-            log.info("Cross-portfolio concentration flags (>=%d portfolios): %s",
-                     MAX_PORTFOLIOS_PER_SYMBOL, _flagged)
+            log.info(
+                "Cross-portfolio concentration flags (>=%d portfolios): %s",
+                MAX_PORTFOLIOS_PER_SYMBOL,
+                _flagged,
+            )
     except Exception as _e:
         log.warning("Fleet-state loader failed (non-fatal): %s", _e)
 
@@ -1799,7 +2595,9 @@ def run():
     _risk_policy = load_risk_policy()
     # Institutional cap: max 5% per symbol by default, or from policy.
     _symbol_cap_pct = _risk_policy.get("crypto", {}).get("max_equity_pct_per_symbol", 5)
-    _max_ports = _risk_policy.get("crypto", {}).get("max_portfolios_same_symbol_direction", 2)
+    _max_ports = _risk_policy.get("crypto", {}).get(
+        "max_portfolios_same_symbol_direction", 2
+    )
 
     # Note: Hard-blocking symbol concentration requires tracking allocated weight.
     # For now, we flag and soft-demote or filter if already at cap in fleet.
@@ -1807,8 +2605,12 @@ def run():
     for p in scored:
         _s = p.get("symbol", "").upper()
         # If symbol already in 3+ portfolios (as per fleet count), or exceeds local cap logic
-        if _fleet_symbol_count.get(_s, 0) >= _risk_policy.get("max_portfolios_per_symbol", 3):
-            excluded["symbol_concentration"] = excluded.get("symbol_concentration", 0) + 1
+        if _fleet_symbol_count.get(_s, 0) >= _risk_policy.get(
+            "max_portfolios_per_symbol", 3
+        ):
+            excluded["symbol_concentration"] = (
+                excluded.get("symbol_concentration", 0) + 1
+            )
             continue
         _risk_filtered.append(p)
     scored = _risk_filtered
@@ -1816,7 +2618,12 @@ def run():
     def _shrunk_ml_composite_v2(pick: dict) -> float:
         """Wraps _shrunk_ml_composite with cross-portfolio demotion."""
         base = _shrunk_ml_composite(pick)
-        _sym = (pick.get("symbol") or "").upper().replace("-USD", "USDT").replace("-USDT", "USDT")
+        _sym = (
+            (pick.get("symbol") or "")
+            .upper()
+            .replace("-USD", "USDT")
+            .replace("-USDT", "USDT")
+        )
         _ct = _fleet_symbol_count.get(_sym, 0)
         if _ct >= MAX_PORTFOLIOS_PER_SYMBOL:
             # Soft demotion — each extra portfolio beyond threshold costs 15%
@@ -1826,7 +2633,15 @@ def run():
 
     # Primary rank by (shrunk + fleet-demoted) ml_composite, then smart_score,
     # then validated_score, then freshness.
-    scored.sort(key=lambda x: (_shrunk_ml_composite_v2(x), x["smart_score"], x.get("validated_score") or 0, -x.get("age_hours", 999)), reverse=True)
+    scored.sort(
+        key=lambda x: (
+            _shrunk_ml_composite_v2(x),
+            x["smart_score"],
+            x.get("validated_score") or 0,
+            -x.get("age_hours", 999),
+        ),
+        reverse=True,
+    )
 
     # Keep only the strongest pick per symbol so Smart Picks never publishes
     # conflicting long/short views or near-duplicate symbol spam.
@@ -1853,12 +2668,20 @@ def run():
     # Crypto picks fill the main portfolio first.  Non-crypto picks get
     # a separate capped allocation (MAX_NON_CRYPTO_PICKS) so they can
     # never displace profitable crypto positions on the leaderboard.
-    crypto_scored = [p for p in scored if str(p.get("asset_class", "")).upper() == "CRYPTO"]
-    non_crypto_scored = [p for p in scored if str(p.get("asset_class", "")).upper() != "CRYPTO"]
+    crypto_scored = [
+        p for p in scored if str(p.get("asset_class", "")).upper() == "CRYPTO"
+    ]
+    non_crypto_scored = [
+        p for p in scored if str(p.get("asset_class", "")).upper() != "CRYPTO"
+    ]
     for p in non_crypto_scored:
         p["quarantine"] = "non_crypto_pool"
-    log.info("Quarantine split: %d crypto, %d non-crypto (cap %d)",
-             len(crypto_scored), len(non_crypto_scored), MAX_NON_CRYPTO_PICKS)
+    log.info(
+        "Quarantine split: %d crypto, %d non-crypto (cap %d)",
+        len(crypto_scored),
+        len(non_crypto_scored),
+        MAX_NON_CRYPTO_PICKS,
+    )
 
     # --- Categorize into 3 tiers ---
     # Non-crypto picks get category-based tier defaults:
@@ -1905,9 +2728,15 @@ def run():
     position_picks = crypto_tiers["POSITION"]
 
     # Fill each tier with crypto first (sorted by ml_composite, smart_score tiebreaker)
-    top_scalp = sorted(scalp_picks, key=lambda x: (-x.get("ml_composite", 0), -x["smart_score"]))[:tier_limits["SCALP"]]
-    top_swing = sorted(swing_picks, key=lambda x: (-x.get("ml_composite", 0), -x["smart_score"]))[:tier_limits["SWING"]]
-    top_position = sorted(position_picks, key=lambda x: (-x.get("ml_composite", 0), -x["smart_score"]))[:tier_limits["POSITION"]]
+    top_scalp = sorted(
+        scalp_picks, key=lambda x: (-x.get("ml_composite", 0), -x["smart_score"])
+    )[: tier_limits["SCALP"]]
+    top_swing = sorted(
+        swing_picks, key=lambda x: (-x.get("ml_composite", 0), -x["smart_score"])
+    )[: tier_limits["SWING"]]
+    top_position = sorted(
+        position_picks, key=lambda x: (-x.get("ml_composite", 0), -x["smart_score"])
+    )[: tier_limits["POSITION"]]
 
     # Add best non-crypto picks up to MAX_NON_CRYPTO_PICKS, filling
     # remaining slots in each tier without displacing crypto.
@@ -1923,13 +2752,18 @@ def run():
         slots_left = limit - len(tier_top)
         if slots_left <= 0:
             continue
-        nc_to_add = sorted(tier_all_nc, key=lambda x: (-x.get("ml_composite", 0), -x["smart_score"]))[:min(slots_left, nc_budget)]
+        nc_to_add = sorted(
+            tier_all_nc, key=lambda x: (-x.get("ml_composite", 0), -x["smart_score"])
+        )[: min(slots_left, nc_budget)]
         tier_top.extend(nc_to_add)
         nc_budget -= len(nc_to_add)
         if nc_to_add:
-            log.info("Non-crypto quarantine: added %d %s picks (%s)",
-                     len(nc_to_add), tier_key,
-                     ", ".join(p["symbol"] for p in nc_to_add))
+            log.info(
+                "Non-crypto quarantine: added %d %s picks (%s)",
+                len(nc_to_add),
+                tier_key,
+                ", ".join(p["symbol"] for p in nc_to_add),
+            )
 
     top = top_scalp + top_swing + top_position
 
@@ -1943,26 +2777,38 @@ def run():
     if len(top) < MIN_SMART_PICKS and len(scored) > len(top):
         top_symbols = {p["symbol"] for p in top}
         backfill_candidates = [p for p in scored if p["symbol"] not in top_symbols]
-        backfill_candidates.sort(key=lambda x: (x.get("ml_composite", 0), x["smart_score"]), reverse=True)
+        backfill_candidates.sort(
+            key=lambda x: (x.get("ml_composite", 0), x["smart_score"]), reverse=True
+        )
         needed = MIN_SMART_PICKS - len(top)
         backfill = backfill_candidates[:needed]
         for p in backfill:
             p["tier"] = p.get("tier", "SWING")
             p["_backfill"] = True
         top.extend(backfill)
-        log.info("Safety net: backfilled %d picks to reach minimum %d (total now %d)",
-                 len(backfill), MIN_SMART_PICKS, len(top))
+        log.info(
+            "Safety net: backfilled %d picks to reach minimum %d (total now %d)",
+            len(backfill),
+            MIN_SMART_PICKS,
+            len(top),
+        )
 
-    log.info("Tiers: %d SCALP, %d SWING, %d POSITION (showing %d/%d/%d)",
-             len(crypto_tiers["SCALP"]) + len(nc_tiers["SCALP"]),
-             len(crypto_tiers["SWING"]) + len(nc_tiers["SWING"]),
-             len(crypto_tiers["POSITION"]) + len(nc_tiers["POSITION"]),
-             len(top_scalp), len(top_swing), len(top_position))
+    log.info(
+        "Tiers: %d SCALP, %d SWING, %d POSITION (showing %d/%d/%d)",
+        len(crypto_tiers["SCALP"]) + len(nc_tiers["SCALP"]),
+        len(crypto_tiers["SWING"]) + len(nc_tiers["SWING"]),
+        len(crypto_tiers["POSITION"]) + len(nc_tiers["POSITION"]),
+        len(top_scalp),
+        len(top_swing),
+        len(top_position),
+    )
 
     nc_in_portfolio = sum(1 for p in top if p.get("quarantine") == "non_crypto_pool")
     output = {
-        "generated_at": now.isoformat(), "regime": agg_regime.upper(),
-        "fear_greed": fear_greed, "btc_price": btc_price,
+        "generated_at": now.isoformat(),
+        "regime": agg_regime.upper(),
+        "fear_greed": fear_greed,
+        "btc_price": btc_price,
         "method": "Direction + Quality + Freshness + Upside + Momentum (3-tier, crypto-first)",
         "total_scored": len(scored),
         "crypto_scored": len(crypto_scored),
@@ -1978,22 +2824,58 @@ def run():
     out_path = _DATA / "smart_picks.json"
     out_path.write_text(json.dumps(output, indent=2), encoding="utf-8")
     log.info("Saved %d smart picks to %s", len(top), out_path)
+    try:
+        try:
+            from alpha_engine.pick_audit_logger import append_smart_picks_run
+            from alpha_engine.hf_quality_gate import load_hf_quality_gates
+        except ImportError:
+            from pick_audit_logger import append_smart_picks_run
+            from hf_quality_gate import load_hf_quality_gates
+        _hg = load_hf_quality_gates()
+        append_smart_picks_run(
+            {
+                "picks_out": len(top),
+                "total_scored": output.get("total_scored"),
+                "excluded_reasons": output.get("excluded_reasons"),
+                "hf_quality_gates_enabled": bool(_hg.get("enabled")),
+            }
+        )
+    except Exception:
+        pass
     return output
+
 
 if __name__ == "__main__":
     result = run()
-    if not result: print("No smart picks generated."); sys.exit(1)
-    print(f"\n{'='*60}")
-    print(f"SMART PICKS | Regime: {result['regime']} | F&G: {result['fear_greed']} | BTC: ${result['btc_price']:,.0f}")
-    print(f"{'='*60}")
-    for tier_key, tier_label in [("scalp_picks", "SCALP"), ("swing_picks", "SWING"), ("position_picks", "POSITION")]:
+    if not result:
+        print("No smart picks generated.")
+        sys.exit(1)
+    print(f"\n{'=' * 60}")
+    print(
+        f"SMART PICKS | Regime: {result['regime']} | F&G: {result['fear_greed']} | BTC: ${result['btc_price']:,.0f}"
+    )
+    print(f"{'=' * 60}")
+    for tier_key, tier_label in [
+        ("scalp_picks", "SCALP"),
+        ("swing_picks", "SWING"),
+        ("position_picks", "POSITION"),
+    ]:
         tier_list = result.get(tier_key, [])
-        if not tier_list: continue
+        if not tier_list:
+            continue
         print(f"\n--- {tier_label} ({len(tier_list)}) ---")
         for i, p in enumerate(tier_list, 1):
-            print(f"  #{i}  {p['symbol']} {p['direction']}  --  Score {p['smart_score']}/100")
-            print(f"       Entry: {p['entry']:.4g}  Live: {p['live']:.4g}  TP: {p['tp']:.4g}  SL: {p['sl']:.4g}")
-            print(f"       PnL: {p['pnl_pct']:+.2f}% | TP left: {p['tp_remaining_pct']:.0f}% | Age: {p['age_hours']:.1f}h | {p['risk_note']}")
+            print(
+                f"  #{i}  {p['symbol']} {p['direction']}  --  Score {p['smart_score']}/100"
+            )
+            print(
+                f"       Entry: {p['entry']:.4g}  Live: {p['live']:.4g}  TP: {p['tp']:.4g}  SL: {p['sl']:.4g}"
+            )
+            print(
+                f"       PnL: {p['pnl_pct']:+.2f}% | TP left: {p['tp_remaining_pct']:.0f}% | Age: {p['age_hours']:.1f}h | {p['risk_note']}"
+            )
             print(f"       {p['explanation']}")
     print(f"\nExcluded: {result['excluded_reasons']}")
-    print(f"Total scored: {result['total_scored']} | Showing {len(result['picks'])} across 3 tiers")
+    print(
+        f"Total scored: {result['total_scored']} | Showing {len(result['picks'])} across 3 tiers"
+    )
