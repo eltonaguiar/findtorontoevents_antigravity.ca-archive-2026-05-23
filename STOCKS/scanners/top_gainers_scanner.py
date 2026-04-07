@@ -8,11 +8,13 @@ Runs every 30 min during US market hours via GitHub Actions.
 Usage:
     python top_gainers_scanner.py            # Full run, writes picks to JSON
     python top_gainers_scanner.py --dry-run  # Print picks, no file writes
+    python top_gainers_scanner.py --force    # Run outside market hours (testing)
 """
 
 import argparse
 import json
 import logging
+import os
 import sys
 import time
 from datetime import datetime, timezone, timedelta
@@ -68,11 +70,51 @@ def market_is_open() -> bool:
 # Scoring constants
 # ---------------------------------------------------------------------------
 MIN_SCORE_FOR_PICK = 60
-# SEC/industry definition: penny stock = price under $5; we use $10 to also catch
-# micro-cap runners that have already gapped but remain low-float candidates.
-MAX_PENNY_PRICE = 10.0
 TP_PCT = 0.40   # +40% take profit
 SL_PCT = 0.15   # -15% stop loss (wider for penny runners)
+
+# Penny runner profile — pre-filter before scoring
+RUNNER_PROFILE = {
+    "max_price": 20.0,   # Under $20 (penny/micro-cap)
+    "min_price": 0.10,   # Above $0.10 (avoid sub-penny)
+    "min_vol_surge": 2.0,  # At least 200% of avg volume
+    "min_day_gain": 0.05,  # At least 5% up on the day
+}
+
+
+# ---------------------------------------------------------------------------
+# Seed watchlist — 120+ tickers focused on known runner sectors
+# (biotech, mining, cannabis, EV, meme stocks, micro-caps)
+# ---------------------------------------------------------------------------
+_SEED_WATCHLIST = [
+    # Historical runners / frequently active micro-caps
+    "SIDU", "CTRM", "INDO", "IMPP", "PROG", "MULN", "BBIG", "ATER",
+    "SPRT", "ESSC", "IRNT", "OPAD", "GFAI", "TTOO", "MRIN", "TNXP",
+    "RLMD", "EXPR", "GME", "AMC", "KOSS", "NAKD", "AGTC", "NKLA",
+    "FFIE", "MMAT", "PHUN", "GREE", "EBON", "ANY", "IDEX", "OBSV",
+    "CLOV", "WISH", "WKHS", "RIDE", "SKLZ", "SPCE", "SENS", "OCGN",
+    "SHIP", "SEEL", "HOFV", "ZEST", "ABIO", "CRIS", "DBVT", "GTHX",
+    "NLST", "PALI", "RELI", "SURF", "TPVG", "VERB", "WKSP", "XSPA",
+    "ZOM", "BNGO", "CIDM", "CLPS", "DGLY", "ENSG", "EYES", "FCEL",
+    "GNUS", "HYLN", "INPX", "JAGX", "KBNT", "LODE", "MGNI", "NNDM",
+    "OPK", "PRTS", "QFIN", "RSSS", "SNDL", "TORC", "UVXY", "VVPR",
+    # Added: known meme / short-squeeze candidates
+    "OUST", "ILUS", "HLBZ", "CLOV", "MMAT",
+    # Added: EV / cannabis / micro-cap runners
+    "MULN", "FFIE", "IDEX",
+    # Added: frequently halted biotech/micro-caps
+    "ABOS", "ADTX", "ADXN", "AEYE", "AGLE", "AIOT",
+    # Added: additional runner candidates
+    "AYRO", "BFRI", "BFRL", "BNXG", "BRQS", "CENN", "CIAN", "CLEU",
+    "DPRO", "DRTS", "ECOR", "EFTR", "EVOK", "FATH", "FMST", "GGAL",
+    "GHRS", "GNLN", "GOVX", "GTBP", "HPNN", "HZAC", "ILUS", "IMVT",
+    "JFIN", "JUPW", "KALA", "KPLT", "LFLY", "LIDR", "LPCN", "MANU",
+    "MNMD", "MOXC", "NEPT", "NFYS", "NRGV", "OPEN", "OPTT", "PNTM",
+    "PSTV", "RCAT", "RKLY", "RSLS", "SGTX", "SIGA", "SINT", "SNAX",
+    "SOBR", "STEP", "STIX", "SXTC", "THCA", "TIRX", "TLGA", "TMCI",
+    "TNON", "TPST", "TRKA", "TTNP", "TURN", "TYRA", "UAVS", "VCNX",
+    "VNET", "VNRX", "VRME", "VVOS", "WISA", "XBIO", "XELA", "YGMZ",
+]
 
 
 # ---------------------------------------------------------------------------
@@ -81,37 +123,23 @@ SL_PCT = 0.15   # -15% stop loss (wider for penny runners)
 
 def _fetch_yfinance_gainers() -> list[str]:
     """
-    Pull a broad watchlist of penny/small-cap tickers and return those that
-    are up significantly today.  yfinance doesn't expose a live screener, so
-    we maintain a seed list of known runners / micro-cap universe and filter.
+    Pull the seed watchlist via yfinance and return tickers up ≥5% today.
+    Handles partial failures and DNS errors gracefully.
     """
     import yfinance as yf
 
-    # Seed watchlist: well-known volatile small-caps + common runner tickers
-    seed = [
-        # Historical runners / frequently active micro-caps
-        "SIDU", "CTRM", "INDO", "IMPP", "PROG", "MULN", "BBIG", "ATER",
-        "SPRT", "ESSC", "IRNT", "OPAD", "GFAI", "TTOO", "MRIN", "TNXP",
-        "RLMD", "EXPR", "GME", "AMC", "KOSS", "NAKD", "AGTC", "NKLA",
-        "FFIE", "MMAT", "PHUN", "GREE", "EBON", "ANY", "IDEX", "OBSV",
-        "CLOV", "WISH", "WKHS", "RIDE", "SKLZ", "SPCE", "SENS", "OCGN",
-        "SHIP", "SEEL", "HOFV", "ZEST", "ABIO", "CRIS", "DBVT", "GTHX",
-        "NLST", "PALI", "RELI", "SURF", "TPVG", "VERB", "WKSP", "XSPA",
-        "ZOM", "BNGO", "CIDM", "CLPS", "DGLY", "ENSG", "EYES", "FCEL",
-        "GNUS", "HYLN", "INPX", "JAGX", "KBNT", "LODE", "MGNI", "NNDM",
-        "OPK", "PRTS", "QFIN", "RSSS", "SNDL", "TORC", "UVXY", "VVPR",
-        # Add more via environment variable GAINER_WATCHLIST if needed
-    ]
+    seed = list(dict.fromkeys(_SEED_WATCHLIST))  # deduplicate, preserve order
 
-    import os
     extra = os.environ.get("GAINER_WATCHLIST", "")
     if extra:
-        seed += [t.strip().upper() for t in extra.split(",") if t.strip()]
+        for t in extra.split(","):
+            t = t.strip().upper()
+            if t and t not in seed:
+                seed.append(t)
 
-    gainers: list[str] = []
     log.info(f"Checking {len(seed)} seed tickers via yfinance …")
+    gainers: list[str] = []
 
-    # Batch download 1-day data
     try:
         data = yf.download(
             seed,
@@ -122,19 +150,29 @@ def _fetch_yfinance_gainers() -> list[str]:
             threads=True,
         )
         if data.empty:
+            log.info("yfinance returned empty data")
             return gainers
 
-        closes = data["Close"]
+        # Multi-ticker download returns MultiIndex columns; handle both shapes
+        if isinstance(data.columns, pd.MultiIndex):
+            closes = data["Close"] if "Close" in data.columns.get_level_values(0) else None
+        else:
+            closes = data[["Close"]] if "Close" in data.columns else None
+
+        if closes is None or closes.empty:
+            return gainers
+
         if isinstance(closes, pd.Series):
             closes = closes.to_frame()
 
         if len(closes) < 2:
+            log.info("Not enough history rows for day-over-day comparison")
             return gainers
 
         prev_close = closes.iloc[-2]
         today_close = closes.iloc[-1]
         pct_change = ((today_close - prev_close) / prev_close * 100).dropna()
-        gainers = list(pct_change[pct_change >= 5].index)
+        gainers = [str(t) for t in pct_change[pct_change >= 5].index]
         log.info(f"yfinance: {len(gainers)} tickers up ≥5% today from seed list")
     except Exception as exc:
         log.warning(f"yfinance batch download failed: {exc}")
@@ -194,7 +232,10 @@ def get_gainer_candidates() -> list[str]:
 
 def _safe_float(val, default: float = 0.0) -> float:
     try:
-        return float(val) if val is not None and not (isinstance(val, float) and np.isnan(val)) else default
+        if val is None:
+            return default
+        f = float(val)
+        return default if np.isnan(f) or np.isinf(f) else f
     except Exception:
         return default
 
@@ -229,6 +270,12 @@ def enrich_ticker(symbol: str) -> dict | None:
         price_vs_open = ((current_price - open_price) / open_price * 100) if open_price > 0 else 0.0
         gap_pct = ((open_price - prev_close) / prev_close * 100) if prev_close > 0 else 0.0
 
+        # Pre-market gap (same as gap_pct but named for clarity)
+        premarket_gap_pct = gap_pct
+
+        # Intraday range as fraction of open
+        intraday_range_pct = ((day_high - day_low) / open_price * 100) if open_price > 0 else 0.0
+
         # News freshness: check most recent news headline date
         news_age_days = _get_news_age(ticker)
 
@@ -247,6 +294,8 @@ def enrich_ticker(symbol: str) -> dict | None:
             "vol_ratio": vol_ratio,
             "price_vs_open": price_vs_open,
             "gap_pct": gap_pct,
+            "premarket_gap_pct": premarket_gap_pct,
+            "intraday_range_pct": intraday_range_pct,
             "news_age_days": news_age_days,
         }
     except Exception as exc:
@@ -278,17 +327,28 @@ def _get_news_age(ticker) -> float:
 def score_ticker(data: dict) -> tuple[int, dict]:
     """
     Score a ticker on SIDU-style spike criteria.
-    Returns (total_score 0-100, breakdown_dict).
+    Returns (total_score, breakdown_dict).
+
+    Base scores (max ~100):
+      vol_surge          0-25 pts
+      price_momentum     0-25 pts
+      float_quality      0-20 pts
+      gap_continuation   0-15 pts
+      catalyst_freshness 0-15 pts
+
+    Bonus signals (can push score above 100):
+      premarket_gap      +10 or +15 pts
+      halt_resume_proxy  +10 pts
     """
     breakdown: dict[str, int] = {}
 
     # 1. Volume surge (0-25 pts)
     vr = data["vol_ratio"]
-    if vr >= 5.0:        # >500%
+    if vr >= 5.0:
         vs = 25
-    elif vr >= 2.0:      # 200-500%
+    elif vr >= 2.0:
         vs = 15
-    elif vr >= 1.0:      # 100-200%
+    elif vr >= 1.0:
         vs = 8
     else:
         vs = 0
@@ -324,9 +384,9 @@ def score_ticker(data: dict) -> tuple[int, dict]:
 
     # 4. Gap continuation — price vs open (0-15 pts)
     pvo = data["price_vs_open"]
-    if pvo >= 0:         # still at or above open
+    if pvo >= 0:
         gc = 15
-    elif pvo >= -5:      # slight fade but holding
+    elif pvo >= -5:
         gc = 5
     else:
         gc = 0
@@ -334,13 +394,32 @@ def score_ticker(data: dict) -> tuple[int, dict]:
 
     # 5. Catalyst freshness — news age (0-15 pts)
     na = data["news_age_days"]
-    if na < 1:           # today
+    if na < 1:
         cf = 15
-    elif na < 2:         # yesterday
+    elif na < 2:
         cf = 8
     else:
         cf = 0
     breakdown["catalyst_freshness"] = cf
+
+    # --- Bonus signals ---
+
+    # 6. Pre-market gap detection
+    gap = data["premarket_gap_pct"]
+    if gap > 50:
+        breakdown["premarket_gap_bonus"] = 15   # massive gap = halt candidate
+    elif gap > 20:
+        breakdown["premarket_gap_bonus"] = 10   # strong pre-market catalyst
+    else:
+        breakdown["premarket_gap_bonus"] = 0
+
+    # 7. Halt/resume detection proxy:
+    #    intraday range > 30% of open AND volume > 300% avg ⟹ likely halted+resumed
+    ir = data["intraday_range_pct"]
+    if ir > 30 and vr > 3.0:
+        breakdown["halt_resume_proxy"] = 10
+    else:
+        breakdown["halt_resume_proxy"] = 0
 
     total = sum(breakdown.values())
     return total, breakdown
@@ -352,48 +431,73 @@ def score_ticker(data: dict) -> tuple[int, dict]:
 
 def build_pick(data: dict, score: int, breakdown: dict) -> dict:
     entry = data["current_price"]
-    take_profit = round(entry * (1 + TP_PCT), 4)
-    stop_loss = round(entry * (1 - SL_PCT), 4)
+    tp_price = round(entry * (1 + TP_PCT), 4)
+    sl_price = round(entry * (1 - SL_PCT), 4)
     risk_reward = round(TP_PCT / SL_PCT, 2)
-    confidence = round(score / 100, 4)
+    # score normalised to 0-1 for confidence field (may exceed 1.0 with bonuses)
+    confidence = round(min(score / 100, 1.0), 4)
 
-    float_str = (
-        f"{data['float_shares'] / 1_000_000:.1f}M"
-        if data["float_shares"] > 0
-        else "unknown"
+    today = datetime.now(timezone.utc).strftime("%Y-%m-%d")
+    now_et_str = _now_et().strftime("%Y-%m-%d %H:%M:%S %Z") if _TZ_ET else (
+        datetime.now(timezone(timedelta(hours=-4))).strftime("%Y-%m-%d %H:%M:%S EDT")
     )
+    expiry = (datetime.now(timezone.utc) + timedelta(days=2)).strftime("%Y-%m-%d")
+
+    float_shares = data["float_shares"]
+    float_str = f"{float_shares / 1_000_000:.1f}M" if float_shares > 0 else "unknown"
     vol_surge_str = f"{data['vol_ratio'] * 100:.0f}%" if data["vol_ratio"] > 0 else "n/a"
     day_gain_str = f"{data['day_change_pct']:.1f}%"
 
-    now_utc = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+    reasons: dict = {
+        "vol_surge": vol_surge_str,
+        "float": float_str,
+        "day_gain": day_gain_str,
+        "gap_pct": f"{data['gap_pct']:.1f}%",
+        "price_vs_open": f"{data['price_vs_open']:.1f}%",
+    }
+
+    # Short squeeze fuel flag — low float = elevated squeeze potential
+    if 0 < float_shares < 10_000_000:
+        reasons["squeeze_potential"] = "HIGH — float < 10M shares"
+
+    if data["intraday_range_pct"] > 30 and data["vol_ratio"] > 3.0:
+        reasons["halt_resume"] = f"Likely halted+resumed (range {data['intraday_range_pct']:.0f}%)"
+
+    if data["premarket_gap_pct"] > 20:
+        reasons["premarket_gap"] = f"{data['premarket_gap_pct']:.1f}% gap at open"
+
+    pick_id = f"top_gainers_momentum_penny_stocks_{data['symbol']}_{today}"
 
     return {
-        "symbol": data["symbol"],
-        "strategy": "top_gainers_momentum",
-        "direction": "LONG",
+        # Schema aligned with forward_picks.json
+        "id": pick_id,
+        "algorithm": "Top Gainers Momentum",
+        "algo_type": "Momentum",
+        "asset_class": "penny_stocks",
+        "asset_label": "Penny / Micro-Cap Stocks",
+        "ticker": data["symbol"],
+        "action": "BUY",
         "entry_price": round(entry, 4),
-        "take_profit": take_profit,
-        "stop_loss": stop_loss,
-        "confidence": confidence,
-        "risk_reward": risk_reward,
-        "score": score,
+        "tp_price": tp_price,
+        "sl_price": sl_price,
+        "tp_pct": round(TP_PCT * 100, 1),
+        "sl_pct": round(SL_PCT * 100, 1),
+        "score": confidence,
+        "score_raw": score,
         "score_breakdown": breakdown,
-        "reasons": {
-            "vol_surge": vol_surge_str,
-            "float": float_str,
-            "day_gain": day_gain_str,
-            "gap_pct": f"{data['gap_pct']:.1f}%",
-            "price_vs_open": f"{data['price_vs_open']:.1f}%",
-        },
-        "asset_class": "EQUITY",
-        "category": "penny_stocks",
-        "hold_days": 1,
-        "timestamp": now_utc,
+        "reasons": reasons,
+        "generated_at": now_et_str,
+        "generated_date": today,
+        "expiry_date": expiry,
+        "hold_days_max": 2,
         "status": "OPEN",
-        # Extra context for resolution tracking
+        "risk_reward": risk_reward,
+        # Extra context preserved for resolution tracking
         "prev_close": data["prev_close"],
         "market_cap": data["market_cap"],
-        "float_shares": data["float_shares"],
+        "float_shares": float_shares,
+        "day_change_pct": round(data["day_change_pct"], 2),
+        "vol_ratio": round(data["vol_ratio"], 2),
     }
 
 
@@ -415,19 +519,15 @@ def _save_forward_picks(payload: dict) -> None:
 
 
 def append_to_forward_picks(picks: list[dict]) -> int:
-    """Append new picks to forward_picks.json; skip duplicates. Returns count added."""
+    """Append new picks to forward_picks.json; skip duplicates by id. Returns count added."""
     payload = _load_forward_picks()
-    existing_keys: set[str] = {
-        p.get("symbol", "") + "_" + p.get("strategy", "") + "_" + p.get("timestamp", "")[:10]
-        for p in payload.get("picks", [])
-    }
-    today = datetime.now(timezone.utc).strftime("%Y-%m-%d")
+    existing_ids: set[str] = {p.get("id", "") for p in payload.get("picks", [])}
     added = 0
     for pick in picks:
-        key = f"{pick['symbol']}_top_gainers_momentum_{today}"
-        if key not in existing_keys:
+        pick_id = pick.get("id", "")
+        if pick_id and pick_id not in existing_ids:
             payload["picks"].append(pick)
-            existing_keys.add(key)
+            existing_ids.add(pick_id)
             added += 1
     if added:
         _save_forward_picks(payload)
@@ -438,6 +538,19 @@ def append_to_forward_picks(picks: list[dict]) -> int:
 # Main scan logic
 # ---------------------------------------------------------------------------
 
+def _write_picks_file(picks: list[dict]) -> None:
+    """Write picks to PICKS_FILE (always, even when empty)."""
+    DATA_DIR.mkdir(parents=True, exist_ok=True)
+    scan_output = {
+        "scan_time": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
+        "picks_count": len(picks),
+        "picks": picks,
+    }
+    with open(PICKS_FILE, "w", encoding="utf-8") as f:
+        json.dump(scan_output, f, indent=2)
+    log.info(f"Saved {len(picks)} picks → {PICKS_FILE}")
+
+
 def run_scan(dry_run: bool = False) -> list[dict]:
     """
     Run a full top-gainers scan.
@@ -446,6 +559,8 @@ def run_scan(dry_run: bool = False) -> list[dict]:
     candidates = get_gainer_candidates()
     if not candidates:
         log.warning("No gainer candidates found — nothing to score.")
+        if not dry_run:
+            _write_picks_file([])
         return []
 
     log.info(f"Enriching {len(candidates)} candidates …")
@@ -456,62 +571,64 @@ def run_scan(dry_run: bool = False) -> list[dict]:
         if data is None:
             continue
 
-        # Pre-filter: must be a genuine penny/micro-cap (see MAX_PENNY_PRICE constant)
-        if data["current_price"] > MAX_PENNY_PRICE:
-            log.debug(f"{symbol}: price ${data['current_price']:.2f} > $10, skipping")
-            continue
+        price = data["current_price"]
+        vol_ratio = data["vol_ratio"]
+        day_gain = data["day_change_pct"] / 100  # as fraction
 
-        # Must be up at least 5% today
-        if data["day_change_pct"] < 5:
+        # Runner profile pre-filter
+        if price > RUNNER_PROFILE["max_price"]:
+            log.debug(f"{symbol}: price ${price:.2f} > ${RUNNER_PROFILE['max_price']}, skipping")
+            continue
+        if price < RUNNER_PROFILE["min_price"]:
+            log.debug(f"{symbol}: price ${price:.4f} < ${RUNNER_PROFILE['min_price']}, skipping")
+            continue
+        if vol_ratio < RUNNER_PROFILE["min_vol_surge"]:
+            log.debug(f"{symbol}: vol_ratio {vol_ratio:.1f}x < {RUNNER_PROFILE['min_vol_surge']}x, skipping")
+            continue
+        if day_gain < RUNNER_PROFILE["min_day_gain"]:
+            log.debug(f"{symbol}: day_gain {day_gain*100:.1f}% < {RUNNER_PROFILE['min_day_gain']*100:.0f}%, skipping")
             continue
 
         score, breakdown = score_ticker(data)
+        float_m = data["float_shares"] / 1e6 if data["float_shares"] > 0 else 0.0
         log.info(
             f"{symbol}: score={score} | "
-            f"vol={data['vol_ratio']:.1f}x | "
+            f"vol={vol_ratio:.1f}x | "
             f"day={data['day_change_pct']:.1f}% | "
-            f"float={data['float_shares']/1e6:.1f}M | "
-            f"price=${data['current_price']:.2f}"
+            f"float={float_m:.1f}M | "
+            f"price=${price:.2f} | "
+            f"gap={data['premarket_gap_pct']:.1f}%"
         )
 
         if score >= MIN_SCORE_FOR_PICK:
             pick = build_pick(data, score, breakdown)
             picks.append(pick)
 
-    picks.sort(key=lambda p: p["score"], reverse=True)
+    picks.sort(key=lambda p: p["score_raw"], reverse=True)
 
-    if not picks:
+    if picks:
+        log.info(f"\n{'='*60}")
+        log.info(f"TOP GAINERS PICKS ({len(picks)} found, min score {MIN_SCORE_FOR_PICK})")
+        log.info("="*60)
+        for p in picks:
+            log.info(
+                f"  {p['ticker']:8s} score={p['score_raw']:3d} | "
+                f"entry=${p['entry_price']:.2f} | "
+                f"TP=${p['tp_price']:.2f} | "
+                f"SL=${p['sl_price']:.2f} | "
+                f"vol={p['reasons']['vol_surge']} | "
+                f"float={p['reasons']['float']} | "
+                f"day={p['reasons']['day_gain']}"
+            )
+    else:
         log.info("No picks met the minimum score threshold.")
-        return []
-
-    log.info(f"\n{'='*60}")
-    log.info(f"TOP GAINERS PICKS ({len(picks)} found, min score {MIN_SCORE_FOR_PICK})")
-    log.info("="*60)
-    for p in picks:
-        log.info(
-            f"  {p['symbol']:8s} score={p['score']:3d} | "
-            f"entry=${p['entry_price']:.2f} | "
-            f"TP=${p['take_profit']:.2f} | "
-            f"SL=${p['stop_loss']:.2f} | "
-            f"vol={p['reasons']['vol_surge']} | "
-            f"float={p['reasons']['float']} | "
-            f"day={p['reasons']['day_gain']}"
-        )
 
     if dry_run:
         log.info("[DRY RUN] Not writing any files.")
         return picks
 
-    # Save current scan results
-    DATA_DIR.mkdir(parents=True, exist_ok=True)
-    scan_output = {
-        "scan_time": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
-        "picks_count": len(picks),
-        "picks": picks,
-    }
-    with open(PICKS_FILE, "w", encoding="utf-8") as f:
-        json.dump(scan_output, f, indent=2)
-    log.info(f"Saved {len(picks)} picks → {PICKS_FILE}")
+    # Always write the picks file (even 0 picks) so downstream jobs can rely on its existence
+    _write_picks_file(picks)
 
     # Append to forward picks if file exists
     if FORWARD_PICKS_FILE.exists():

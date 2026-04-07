@@ -3313,6 +3313,8 @@ JSON_PICK_SOURCES = [
         "audit_dashboard/data/ai_challenge_scanner_active_picks.json",
         None,
     ),
+    # ── Top Gainers Scanner — daily top-gainer momentum picks from STOCKS scanner ──
+    ("top_gainers_scanner", "audit_dashboard/data/top_gainers_active_picks.json", None),
     # ── Smart Money Intelligence — Wall Street analyst ratings + insider sentiment for equities ──
     ("smart_money", "smart_money/data/active_picks.json", None),
     # ── Orphaned systems wired 2026-03-18: 12 previously untracked sources ──

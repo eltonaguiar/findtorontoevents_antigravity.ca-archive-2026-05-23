@@ -153,6 +153,13 @@ jobs:
         run: python -m alpha_engine.walkforward_validator || echo "Walk-forward validation warning (non-fatal)"
         continue-on-error: true
 
+      - name: Merge top gainers picks into dashboard
+        env:
+          PYTHONPATH: ${{ github.workspace }}
+        run: |
+          python STOCKS/scanners/merge_top_gainers.py || echo "Top gainers merge skipped (non-fatal)"
+        continue-on-error: true
+
       - name: Stamp pick quality (HF conviction tiers, trust tiers, missing fields)
         env:
           PYTHONPATH: ${{ github.workspace }}
