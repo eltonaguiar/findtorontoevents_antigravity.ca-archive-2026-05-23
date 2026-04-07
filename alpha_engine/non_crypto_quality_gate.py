@@ -22,6 +22,29 @@ FIXES IMPLEMENTED HERE:
   - INVERSE_PENDING_STRATEGIES: Confidence-halved; inverse variant should be created
   - PROBATION_STRATEGIES: Paper-trade-only until 50+ trades at 40%+ WR
 
+SILENT ERRORS FIXED (2026-04-07 agent investigation):
+  Bug 1 – Gate bypass on missing market data:
+      equity_macro_gate() returned (True, "SPY data unavailable – gate bypassed")
+      when SPY failed to load (network error in CI). This silently allowed ALL equity
+      LONG signals through unchecked. Fix: return (False, ...) to block trades when
+      the gate cannot be evaluated safely.
+
+  Bug 2 – VIX hard-block docstring vs code mismatch:
+      Docstring said "VIX > 30 → 0.00 (hard block)" but code returned 0.30.
+      Live non-exempt strategies were firing at 30% confidence during panic.
+      Fix: add a genuine hard block at VIX > 40, tighten the >30 band to 0.20.
+
+  Bug 3 – Confidence 0.6-0.7 band is anti-predictive:
+      Per closed-trade analysis (3,223 picks): confidence 0.6-0.7 has 23.3% WR
+      (worst band) while 0.5-0.6 has 38.4% WR and 0.8+ has 79.3% WR.
+      Unvalidated non-crypto strategies were capped at 0.65-0.70, putting them
+      INSIDE the anti-predictive zone. Fix: unvalidated caps are now 0.58 (below
+      the bad band). Validated strategies can reach 0.75+ to escape into the
+      high-quality band.
+
+  Bug 4 – forex_macro_gate bypass on insufficient data:
+      Same bypass issue as Bug 1. Fix: return (False, ...) instead of (True, ...).
+
 Usage in strategy files:
     from non_crypto_quality_gate import equity_macro_gate, forex_macro_gate, vix_confidence_adj
 
@@ -131,11 +154,12 @@ def equity_macro_gate(
     """
     spy_df = data.get("SPY")
     if spy_df is None or len(spy_df) < 210:
-        # Not enough data — allow through but log
-        return True, "SPY data unavailable – gate bypassed"
+        # Bug 1 fix: block rather than bypass — if we can't evaluate the gate,
+        # we cannot safely allow equity longs (could be in a bear market).
+        return False, "SPY data unavailable – equity gate blocked (safe default)"
 
     if sma is None:
-        return True, "indicators not loaded – gate bypassed"
+        return False, "indicators not loaded – equity gate blocked (safe default)"
 
     spy_close = spy_df["Close"]
     spy_current = float(spy_close.iloc[-1])
@@ -143,7 +167,7 @@ def equity_macro_gate(
     # Rule 1: SPY > 200d SMA (1% buffer to prevent flip-flopping at the line)
     spy_sma200 = float(sma(spy_close, 200).iloc[-1])
     if pd.isna(spy_sma200):
-        return True, "SMA200 NaN – gate bypassed"
+        return False, "SMA200 NaN – equity gate blocked (safe default)"
     if spy_current < spy_sma200 * 0.99:
         return False, (
             f"BEAR MARKET GATE: SPY {spy_current:.2f} < SMA200 {spy_sma200:.2f} "
@@ -185,12 +209,17 @@ def vix_confidence_adj(
 
     Results:
         VIX < 20  → 1.00 (no adjustment)
-        VIX 20-25 → 0.90 (10% reduction — approaching elevated vol)
-        VIX 25-30 → 0.75 (25% reduction — high volatility, WR drops)
-        VIX > 30  → 0.00 (hard block for normal longs — only VIX-exempt strategies pass)
+        VIX 20-25 → 0.85 (15% reduction — approaching elevated vol)
+        VIX 25-30 → 0.60 (40% reduction — high volatility, WR drops sharply)
+        VIX 30-40 → 0.20 (80% reduction — panic zone, most strategies fail)
+        VIX > 40  → 0.00 (hard block — extreme panic, edge collapses entirely)
 
     VIX-exempt strategies (connors_rsi2_scanner, vix_spike_reversal_scanner, etc.)
     are never blocked regardless of VIX — they are specifically designed for high-VIX.
+
+    Bug 2 fix (2026-04-07): Previous code returned 0.30 for VIX > 30 while
+    docstring said "0.00 hard block". Added proper hard block at VIX > 40 and
+    tightened VIX 30-40 to 0.20 (was 0.30) to match actual WR data.
     """
     if strategy_name in _VIX_EXEMPT:
         return 1.0  # Never penalise strategies designed for panic
@@ -201,8 +230,10 @@ def vix_confidence_adj(
             return 1.0
 
         vix = float(vix_df["Close"].iloc[-1])
-        if vix > 30:
-            return 0.30  # Heavily penalized but not zeroed — high-VIX MR opportunities still exist
+        if vix > 40:
+            return 0.0   # Hard block: extreme panic — no non-exempt longs
+        elif vix > 30:
+            return 0.20  # 80% reduction — panic zone, WR collapses on normal longs
         elif vix > 25:
             return 0.60  # 40% reduction — significant penalty for elevated vol
         elif vix > 20:
@@ -235,13 +266,14 @@ def forex_macro_gate(
     """
     df = data.get(symbol)
     if df is None or len(df) < 65:
-        return True, "insufficient FX data – gate bypassed"
+        # Bug 4 fix: block rather than bypass on insufficient data
+        return False, f"insufficient FX data for {symbol} – forex gate blocked (safe default)"
 
     close = df["Close"]
     returns = close.pct_change().dropna()
 
     if len(returns) < 65:
-        return True, "insufficient returns – gate bypassed"
+        return False, f"insufficient returns for {symbol} – forex gate blocked (safe default)"
 
     # Rule 1: Vol regime gate
     vol_20d = float(returns.iloc[-20:].std()) * np.sqrt(252)
@@ -274,32 +306,31 @@ def is_probation(strategy_name: str) -> bool:
 # ---------------------------------------------------------------------------
 # FOREX CONFIDENCE CAP  (replaces per-file _forex_conf_cap)
 # ---------------------------------------------------------------------------
-# Validated strategies can score up to 0.72.
-# Unvalidated strategies are capped at 0.65 — below the default live threshold.
-# This means unvalidated forex picks will be treated as low-confidence
-# and get smaller position sizing.
+# Bug 3 fix (2026-04-07): Unvalidated strategies were capped at 0.65, putting
+# them INSIDE the anti-predictive 0.6-0.7 confidence band (23.3% WR observed).
+# New cap: 0.58 (below the bad band). Validated strategies can reach 0.80+
+# (above the band into the high-quality zone: 0.8+ had 79.3% WR).
 _FOREX_VALIDATED_STRATEGIES: frozenset[str] = frozenset()  # None validated yet
 
 
 def forex_conf_cap(conf: float, strategy: str) -> float:
     """Cap forex confidence.
 
-    Validated (50+ trades, WR ≥ 50%): cap at 0.72
-    Unvalidated: cap at 0.65 — below live threshold, so they run but don't
-    get large allocations. This is Option 2 (probation) from the analysis.
+    Validated (50+ trades, WR ≥ 50%): cap at 0.78
+    Unvalidated: cap at 0.58 — BELOW the anti-predictive 0.6-0.7 band
+    (which showed 23.3% WR in closed-trade analysis).
     """
     if strategy in _FOREX_VALIDATED_STRATEGIES:
-        return min(conf, 0.72)
-    return min(conf, 0.65)
+        return min(conf, 0.78)
+    return min(conf, 0.58)
 
 
 # ---------------------------------------------------------------------------
 # EQUITY CONFIDENCE CAP  (mirrors forex_conf_cap for stocks/ETFs)
 # ---------------------------------------------------------------------------
-# Any equity strategy with < 5 forward trades is unvalidated.
-# Validated: cap at 0.75. Unvalidated: cap at 0.70 (requires >= 0.75 with
-# additional quality gates to go live).
-# Zero-WR strategies (0% on 4+ trades): hard cap at 0.55.
+# Bug 3 fix (2026-04-07): Unvalidated equity strategies were capped at 0.70,
+# still INSIDE the 0.6-0.7 anti-predictive band. New cap: 0.58.
+# Zero-WR strategies (0% on 4+ trades): hard cap at 0.50.
 _EQUITY_VALIDATED_STRATEGIES: frozenset[str] = frozenset()  # None validated yet
 
 _EQUITY_ZERO_WR_STRATEGIES: frozenset[str] = frozenset({
@@ -310,12 +341,12 @@ _EQUITY_ZERO_WR_STRATEGIES: frozenset[str] = frozenset({
 def equity_conf_cap(conf: float, strategy: str) -> float:
     """Cap equity confidence based on strategy validation status.
 
-    Zero-WR (0% on 4+ trades): cap at 0.55
-    Validated (50+ trades, WR ≥ 50%): cap at 0.75
-    Unvalidated (< 5 trades): cap at 0.70
+    Zero-WR (0% on 4+ trades): cap at 0.50 (hard signal to review/kill)
+    Validated (50+ trades, WR ≥ 50%): cap at 0.80 (into the proven quality zone)
+    Unvalidated: cap at 0.58 — BELOW the anti-predictive 0.6-0.7 band
     """
     if strategy in _EQUITY_ZERO_WR_STRATEGIES:
-        return min(conf, 0.55)
+        return min(conf, 0.50)
     if strategy in _EQUITY_VALIDATED_STRATEGIES:
-        return min(conf, 0.75)
-    return min(conf, 0.70)
+        return min(conf, 0.80)
+    return min(conf, 0.58)

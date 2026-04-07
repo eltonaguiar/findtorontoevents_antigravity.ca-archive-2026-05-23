@@ -28,7 +28,7 @@ from commodities_strategies import (  # noqa: E402
     oil_inventory_momentum,
     seasonal_momentum,
 )
-from config import COMMODITY_SYMBOLS, EQUITY_SYMBOLS, FOREX_SYMBOLS  # noqa: E402
+from config import COMMODITY_SYMBOLS, EQUITY_SYMBOLS, ETF_SYMBOLS, FOREX_SYMBOLS, FUTURES_SYMBOLS  # noqa: E402
 from elite_scorer import compute_elite_score  # noqa: E402
 from equity_strategies import (  # noqa: E402
     intermarket_risk_on,
@@ -37,6 +37,12 @@ from equity_strategies import (  # noqa: E402
     penny_volume_breakout,
     quality_value_composite,
     support_resistance_bounce,
+)
+from etf_strategies import (  # noqa: E402
+    etf_dual_momentum,
+    etf_risk_parity_rotation,
+    etf_sector_momentum,
+    etf_trend_following,
 )
 from forex_strategies import (  # noqa: E402
     asian_range_breakout,
@@ -48,9 +54,15 @@ from forex_strategies import (  # noqa: E402
     mean_reversion_200d,
     orb_breakout,
 )
+from futures_strategies import (  # noqa: E402
+    futures_connors_rsi2,
+    futures_cross_asset_momentum,
+    futures_tsmom,
+    futures_vol_regime_breakout,
+)
 
 
-NON_CRYPTO_SYMBOLS = {**EQUITY_SYMBOLS, **FOREX_SYMBOLS, **COMMODITY_SYMBOLS}
+NON_CRYPTO_SYMBOLS = {**EQUITY_SYMBOLS, **FOREX_SYMBOLS, **COMMODITY_SYMBOLS, **ETF_SYMBOLS, **FUTURES_SYMBOLS}
 
 
 def _pick_direction(pick: dict) -> str:
@@ -114,6 +126,18 @@ def generate_picks(data: dict[str, pd.DataFrame]) -> list[dict]:
     picks += oil_inventory_momentum(data)
     picks += metals_mean_reversion(data)
     picks += agricultural_spread(data)
+
+    # ETF strategies (new — previously had no dedicated scanner, only 12 trades)
+    picks += etf_dual_momentum(data)
+    picks += etf_sector_momentum(data)
+    picks += etf_risk_parity_rotation(data)
+    picks += etf_trend_following(data)
+
+    # Futures strategies (new — previously had only 3 trades, no dedicated strategies)
+    picks += futures_tsmom(data)
+    picks += futures_connors_rsi2(data)
+    picks += futures_cross_asset_momentum(data)
+    picks += futures_vol_regime_breakout(data)
 
     return picks
 
