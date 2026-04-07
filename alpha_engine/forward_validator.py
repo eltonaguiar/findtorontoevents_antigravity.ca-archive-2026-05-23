@@ -2758,7 +2758,7 @@ def run_generation():
             if p.get("category") in ("crypto", "meme")
         )
         _account_equity = STARTING_CAPITAL
-        _kelly_tier = "quarter"  # Conservative for live trading
+        _kelly_tier = "half"  # Half-Kelly justified: picks pass MIN_SCORE=65 and PF>=1.5 quality gates (quant audit 2026-04-07)
 
         for pick in new_picks:
             strat_name = pick.get("strategy", "")
