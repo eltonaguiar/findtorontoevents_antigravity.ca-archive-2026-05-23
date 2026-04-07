@@ -1445,11 +1445,19 @@ def score_pick(pick, live_price, regime_data, now, fear_greed=0):
     # Add strategy×symbol locking bonus
     score = min(100, score + winner_boost + strategy_symbol_bonus)
 
-    # 7. COPY TRADER PREMIUM (+10 pts)
+    # 7. COPY TRADER PREMIUM (+10 pts LONG, +20 pts SHORT)
     # Only vetted copy feeds qualify. Raw clone / Bitget / Binance sentiment
     # sources are intentionally excluded from Smart Picks.
+    # Directional split: copy trader SHORTs = 91.7% WR vs LONGs = baseline.
+    # Source: 2026-04-08 audit — copy_trader SHORT outperforms LONG by 91.7pp.
     is_copy_trader = _is_vetted_copy_pick(pick)
-    copy_boost = 10 if is_copy_trader else 0
+    if is_copy_trader:
+        if direction in ("SHORT", "SELL"):
+            copy_boost = 20  # 91.7% WR on copy SHORT picks
+        else:
+            copy_boost = 10  # Standard copy premium for LONGs
+    else:
+        copy_boost = 0
     score = min(100, score + copy_boost)
 
     # 8. CONFLUENCE BOOST — DISABLED (Spearman r=-0.075, anti-predictive)
@@ -1457,6 +1465,22 @@ def score_pick(pick, live_price, regime_data, now, fear_greed=0):
     # Consensus multiplier capped at 1.0x in aggregator.py and elite_scorer.py.
     # Do NOT re-enable without new evidence.
     confluence_boost = 0
+
+    # CONSENSUS DEAD ZONE PENALTY (2026-04-08 audit)
+    # 3-4 strategies agreeing = 14.8% WR — the WORST bucket in the corpus.
+    # Solo signals (1-2) or high consensus (5+) both outperform 3-4.
+    # Medium herding = noise not alpha; penalise to avoid false confidence.
+    # Source: 1,879 closed trades, Spearman r=-0.075 on agreement_count.
+    _agreeing = int(
+        pick.get("agreement_count", 0)
+        or pick.get("system_agreement_count", 0)
+        or 0
+    )
+    if 3 <= _agreeing <= 4:
+        score = max(0, score - 20)
+        explanation_parts.append(
+            f"Consensus dead zone (-20, {_agreeing} systems = 14.8%% WR)"
+        )
 
     # 9. HOURLY MONITOR SCORING OVERRIDES (dynamic, data-driven)
     # Loaded from scoring_overrides.json written by hourly_performance_monitor.py
@@ -1961,6 +1985,18 @@ def score_pick(pick, live_price, regime_data, now, fear_greed=0):
     except Exception:
         pass
 
+    # NON-CRYPTO ELITE SCORE AMPLIFICATION (2026-04-08 audit)
+    # Spearman ρ=+0.39 on non-crypto vs ρ=+0.11 on crypto.
+    # Elite_score is a meaningful ranking signal for forex/equity but noisy for crypto.
+    # Apply a bonus proportional to elite_score only for non-crypto picks.
+    if non_crypto and float(elite) > 0:
+        _nc_elite_bonus = min(15, round(float(elite) * 0.18))
+        if _nc_elite_bonus > 0:
+            score = min(100, score + _nc_elite_bonus)
+            explanation_parts.append(
+                f"Non-crypto elite amplification (+{_nc_elite_bonus}, elite={elite:.0f}, ρ=+0.39)"
+            )
+
     _out = {
         "symbol": sym,
         "direction": direction,
@@ -2445,6 +2481,10 @@ def run():
         if _fgi_override_reason:
             log.info(_fgi_override_reason)
 
+    # Picks rejected ONLY by conviction_tier — eligible for emergency backfill
+    # if the main scored pool is empty (regime shift / no active tier picks).
+    _conviction_softfail: list = []
+
     scored, excluded = (
         [],
         {
@@ -2603,6 +2643,10 @@ def run():
         filt = result.pop("_filter", None)
         if filt:
             excluded[filt] = excluded.get(filt, 0) + 1
+            # Soft-save conviction-tier rejects for emergency backfill only.
+            # These failed conviction tier but passed all quality gates.
+            if filt == "no_conviction_tier":
+                _conviction_softfail.append(result)
             continue
         validated_score = result.get("validated_score")
         if (
@@ -3062,6 +3106,29 @@ def run():
             len(backfill),
             MIN_SMART_PICKS,
             len(top),
+        )
+
+    # CONVICTION SOFTFAIL SAFETY NET: If scored pool was empty (regime shift or
+    # no active tier-S/A/B picks), draw from picks that passed quality gates but
+    # failed only the conviction tier classification. Prevents empty smart_picks.json.
+    if len(top) < MIN_SMART_PICKS and _conviction_softfail:
+        top_symbols = {p["symbol"] for p in top}
+        sf_candidates = [
+            p for p in _conviction_softfail if p["symbol"] not in top_symbols
+        ]
+        sf_candidates.sort(
+            key=lambda x: (x.get("ml_composite", 0), x["smart_score"]), reverse=True
+        )
+        needed = MIN_SMART_PICKS - len(top)
+        sf_picks = sf_candidates[:needed]
+        for p in sf_picks:
+            p["tier"] = p.get("tier", "SWING")
+            p["_backfill"] = True
+            p["_conviction_unclassified"] = True  # flagged for dashboard transparency
+        top.extend(sf_picks)
+        log.info(
+            "Conviction softfail safety net: added %d picks (no tier S/A/B available)",
+            len(sf_picks),
         )
 
     log.info(
