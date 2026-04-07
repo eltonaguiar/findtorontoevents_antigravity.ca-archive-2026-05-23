@@ -597,17 +597,28 @@ def taker_buy_sell_imbalance(data: dict[str, pd.DataFrame],
 
 
 # =====================================================================
-# STRATEGY 6: SOPR Ratio Proxy (Glassnode)
+# STRATEGY 6: Price Momentum Dip (formerly "SOPR Ratio Proxy")
 # =====================================================================
-# Realized price proxy = SMA(90) of closing price. When close/SMA90 > 1.08
-# (market is "in profit"), AND RSI(7) < 40 (short-term oversold dip within
-# a profit zone), that's a high-conviction BUY for the bounce.
-# Reference: Glassnode Spent Output Profit Ratio (SOPR).
+# Uses price / SMA(90) as a MOMENTUM PROXY -- NOT actual SOPR.
+# Real SOPR requires UTXO data (Glassnode/CryptoQuant API).
+# This ratio measures whether price is elevated above its 90-day
+# mean (momentum regime) and then looks for short-term dips (RSI7<40)
+# within that uptrend for mean-reversion entries.
+#
+# Signal weight is reduced from the original (confidence capped at 0.70
+# instead of 0.80) because this is a price-only proxy, not an on-chain
+# signal with the predictive power of real SOPR data.
 # =====================================================================
 
 def sopr_ratio_proxy(data: dict[str, pd.DataFrame],
                      context: Optional[dict] = None) -> list[dict]:
-    """Realized-price proxy + RSI(7) oversold dip = high-conviction BUY."""
+    """Price momentum dip: price/SMA90 elevated + RSI(7) oversold = BUY.
+
+    NOTE: Despite the function name (kept for backward compatibility),
+    this does NOT compute actual SOPR.  It is a price momentum proxy.
+    For real SOPR signals, see alpha_engine/onchain_strategies.py:sopr_dip_buy_proxy
+    which fetches STH-SOPR from the Coin Metrics Community API.
+    """
     signals = []
 
     for symbol in CRYPTO_SYMBOLS:
@@ -620,17 +631,18 @@ def sopr_ratio_proxy(data: dict[str, pd.DataFrame],
             high = df["High"]
             low = df["Low"]
 
-            # Realized price proxy = 90-day SMA
+            # Price momentum ratio = price / SMA(90)
+            # This is NOT "realized price" -- it is a simple moving average.
             sma90 = sma(close, 90)
-            realized_price = float(sma90.iloc[-1])
-            if realized_price <= 0:
+            sma90_val = float(sma90.iloc[-1])
+            if sma90_val <= 0:
                 continue
 
             price = float(close.iloc[-1])
-            sopr_proxy = price / realized_price
+            momentum_ratio = price / sma90_val
 
-            # Must be in profit zone (> 1.08)
-            if sopr_proxy <= 1.08:
+            # Must be in elevated momentum zone (> 1.08)
+            if momentum_ratio <= 1.08:
                 continue
 
             # RSI(7) must be oversold (< 40) for a dip opportunity
@@ -650,8 +662,10 @@ def sopr_ratio_proxy(data: dict[str, pd.DataFrame],
             if rr < MIN_RR:
                 continue
 
-            profit_buffer = sopr_proxy - 1.08
-            confidence = min(0.80, 0.60 + profit_buffer * 0.50 + (40 - current_rsi7) * 0.004)
+            momentum_buffer = momentum_ratio - 1.08
+            # Reduced confidence cap: 0.70 (was 0.80) because this is a price-
+            # only proxy, not real on-chain SOPR data.
+            confidence = min(0.70, 0.55 + momentum_buffer * 0.40 + (40 - current_rsi7) * 0.003)
 
             signals.append({
                 "strategy": "sopr_ratio_proxy",
@@ -664,9 +678,9 @@ def sopr_ratio_proxy(data: dict[str, pd.DataFrame],
                 "confidence": round(confidence, 3),
                 "risk_reward": round(rr, 2),
                 "reason": (
-                    f"SOPR proxy: price={price:.4f} / SMA90={realized_price:.4f} = "
-                    f"{sopr_proxy:.3f} (in-profit zone >1.08). RSI7={current_rsi7:.1f} "
-                    f"(<40 oversold dip). High-conviction buy-the-dip."
+                    f"Price momentum dip: price={price:.4f} / SMA90={sma90_val:.4f} = "
+                    f"{momentum_ratio:.3f} (elevated >1.08). RSI7={current_rsi7:.1f} "
+                    f"(<40 oversold dip). NOTE: price-only proxy, not real SOPR."
                 ),
                 "timeframe": "1h",
                 "timestamp": _now_iso(),
