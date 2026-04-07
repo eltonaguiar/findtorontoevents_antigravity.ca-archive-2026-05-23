@@ -179,9 +179,9 @@ VETTED_COPY_PREFIXES = (
     "copy_bybit_",
     "copy_bingx_",
     "copy_pm_",
+    "clone_hl_",  # Re-applied: Hyperliquid whale trackers (91.7% WR SHORTs)
 )
 BLOCKED_RAW_COPY_PREFIXES = (
-    "clone_hl_",
     "bitget_copy",
     "binance_smart",
 )
@@ -728,6 +728,13 @@ def score_pick(pick, live_price, regime_data, now, fear_greed=0):
     is_copy_trader = _is_vetted_copy_pick(pick)
     copy_boost = 10 if is_copy_trader else 0
     score = min(100, score + copy_boost)
+
+    # 7b. INSTITUTIONAL SWEET SPOT (+10 pts)
+    # Rationale: Confidence (0.60-0.70) + ML Score (>= 0.65) = strongest predictive edge.
+    ml_val = _as_float(pick.get("ml_score"), default=0.0)
+    if ml_val >= 0.65 and 0.60 <= conf <= 0.70:
+        score = min(100, score + 10)
+        explanation_parts.append(f"Institutional Sweet Spot boost (+10)")
 
     # 8. CONFLUENCE BOOST — DISABLED (Spearman r=-0.075, anti-predictive)
     # Data from 1,879 closed trades: high agreement_count = WORSE outcomes.
