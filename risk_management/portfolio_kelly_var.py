@@ -22,10 +22,25 @@ class KellyVaRConfig:
     kelly_fraction: float = 0.25  # Quarter-Kelly for safety
     max_position_pct: float = 0.10  # Max 10% per position
     min_position_pct: float = 0.01  # Min 1% per position
-    portfolio_var_limit: float = 0.02  # 2% daily VaR limit
-    per_symbol_var_limit: float = 0.01  # 1% daily VaR per symbol
+    portfolio_var_limit: float = 0.02  # 2% daily VaR limit base
+    per_symbol_var_limit: float = 0.01  # 1% daily VaR per symbol base
     confidence_level: float = 0.95  # 95% VaR
     correlation_decay: float = 0.94  # EWMA decay for correlations
+    
+    # Regime-based risk multipliers (Institutional standard)
+    regime_multipliers: Dict[str, float] = None
+    
+    def __post_init__(self):
+        if self.regime_multipliers is None:
+            self.regime_multipliers = {
+                "STRONG_BULL": 1.75,   # High risk budget in clear bull
+                "BULL": 1.50,
+                "LEANING_BULL": 1.00,
+                "CHOP": 0.50,          # Preserved capital in chop
+                "LEANING_BEAR": 0.35,
+                "BEAR": 0.20,          # Defensive in bear
+                "STRONG_BEAR": 0.15
+            }
 
 
 class PortfolioKellyVaR:
@@ -226,7 +241,8 @@ class PortfolioKellyVaR:
         avg_win: float,
         avg_loss: float,
         current_equity: float,
-        existing_positions: Dict[str, float] = None
+        existing_positions: Dict[str, float] = None,
+        regime: str = "LEANING_BULL"
     ) -> Dict:
         """
         Compute optimal position size with all constraints.
@@ -238,11 +254,17 @@ class PortfolioKellyVaR:
             avg_loss: Average loss %
             current_equity: Total equity
             existing_positions: Current positions {symbol: value}
+            regime: Current market regime (e.g., BULL, CHOP)
         
         Returns:
             Sizing recommendation with all constraints applied
         """
         existing_positions = existing_positions or {}
+        
+        # Step 0: Apply regime multiplier to limits
+        multiplier = self.config.regime_multipliers.get(regime, 1.0)
+        p_var_limit = self.config.portfolio_var_limit * multiplier
+        s_var_limit = self.config.per_symbol_var_limit * multiplier
         
         # Step 1: Kelly sizing
         kelly = self.compute_kelly_size(win_rate, avg_win, avg_loss, current_equity)
@@ -253,7 +275,7 @@ class PortfolioKellyVaR:
         symbol_var = self.compute_var(returns)
         
         # Max position based on VaR limit
-        max_var_position = self.config.per_symbol_var_limit / max(symbol_var, 0.001)
+        max_var_position = s_var_limit / max(symbol_var, 0.001)
         position_pct = min(position_pct, max_var_position)
         
         # Step 3: Portfolio VaR constraint
@@ -265,11 +287,11 @@ class PortfolioKellyVaR:
         
         portfolio_var = self.compute_portfolio_var(new_weights, all_symbols)
         
-        if portfolio_var > self.config.portfolio_var_limit:
+        if portfolio_var > p_var_limit:
             # Scale down to meet portfolio limit
-            scale_factor = self.config.portfolio_var_limit / portfolio_var
+            scale_factor = p_var_limit / portfolio_var
             position_pct *= scale_factor
-            logger.info(f"Portfolio VaR limit applied: scaled by {scale_factor:.2f}")
+            logger.info(f"Portfolio VaR limit applied ({regime}): scaled by {scale_factor:.2f}")
         
         # Step 4: Apply bounds
         position_pct = np.clip(

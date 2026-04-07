@@ -155,7 +155,8 @@ SMART_PICKS_MIN_SCORE_BOND = 40   # NEW 2026-04-05: only 8 closed bonds — cons
 SMART_PICKS_MIN_SCORE_FUTURES = 60  # NEW 2026-04-05: only 5 futures closed (4 losers + 1 phantom 100x-bug from e146c4da13 fix)
                                     # Conservative floor until FUTURES-REVIVAL Phase 2 TSMOM strategy lands + 60-day validation
 SMART_PICKS_MIN_SCORE_ETF = 40    # NEW 2026-04-05: only 4 closed ETFs (3 wins 1 loss) — moderate default
-SMART_PICKS_MIN_CONFIDENCE = 0.60  # Raised slightly for quality
+SMART_PICKS_MIN_CONFIDENCE = 0.60  # Sweet spot: 0.60-0.70 = 61% WR per decile test
+SMART_PICKS_MIN_ML_SCORE = 0.60   # ml_score >= 0.60 required (IC=+0.33)
 
 # ── PREFERRED STRATEGY-SYMBOL PAIRS (HF-P0 §2.4, 2026-04-05 claude-noncrypto-drilldown) ──
 # Whitelist of empirically vetted (asset_class, strategy, symbol, timeframe) combos from
@@ -365,8 +366,7 @@ def _compute_cross_asset_confluence(all_picks: List[Dict[str, Any]]) -> Dict[str
 SMART_PICKS_MAX_CONFIDENCE = 0.95  # Cap overconfident picks
 ACTIVE_PICKS_MIN_RR = 1.0
 SMART_PICKS_MIN_RR = 1.5
-SMART_PICKS_MAX_RR = 3.5       # R:R ceiling — widened: docstring golden combo is R:R 2.0-3.0, old 1.75 was too narrow
-SMART_PICKS_MIN_ML_SCORE = 0.0  # Disabled - ML scores not currently populated
+SMART_PICKS_MAX_RR = 3.5       # R:R ceiling — widened: golden combo is R:R 2.0-3.0
 SMART_PICKS_MIN_TRUST_SCORE = 5  # Exclude LOW/AVOID smart picks
 ACTIVE_NON_CRYPTO_MIN_TRUST_SCORE = 5  # Keep weak non-crypto rows out of active
 BLOCKED_ACTIVE_TRUST_LABELS = {"AVOID", "BANNED"}
@@ -2840,8 +2840,13 @@ def passes_smart_gate(pick: Dict[str, Any]) -> bool:
     if strat_fwd_wr > 0 and strat_fwd_wr < 0.35 and strat_fwd_trades >= 10:
         return False
 
-    # Consensus rows need real edge, not just many agreeing sources.
-    if _is_consensus_pick(pick) and edge_trades >= 10 and edge_wr < 0.45:
+    # Forward Validation Gate (Institutional Grade)
+    # REQUIREMENT: Strategy must have min 15 forward trades AND min 45% win rate
+    if strat_fwd_trades < 15:
+        logger.debug(f"Smart gate: insufficient forward sample ({strat_fwd_trades}<15)")
+        return False
+    if strat_fwd_wr < 0.45:
+        logger.debug(f"Smart gate: poor forward WR ({strat_fwd_wr:.1%}<45%)")
         return False
 
     return True
