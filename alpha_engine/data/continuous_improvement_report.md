@@ -1,22 +1,23 @@
 # Continuous Improvement Report
 
-Generated: 2026-04-07T15:02:51.891839+00:00
+Generated: 2026-04-07T17:00:08.477379+00:00
 
 ## Topline
-- Open positions: 98
-- Price coverage: 90.82%
-- Open average PnL: 5.6578%
-- Directional correctness: 43.82%
-- Regime: CHOPPY
+- Open positions: 88
+- Price coverage: 70.45%
+- Open average PnL: 8.9675%
+- Directional correctness: 54.84%
+- Regime: BEARISH
 
 ## Alerts
 - [CRITICAL] PORTFOLIO_DRAWDOWN_BREACH: Paper portfolio derivatives hit 10.15% drawdown
-- [HIGH] PEER_STALE: alpha_engine data is stale (17448.8m old)
-- [HIGH] PEER_STALE: copy_trader_intel data is stale (93.2m old)
-- [HIGH] PEER_STALE: paper_trading data is stale (45741.9m old)
-- [HIGH] REGIME_SHIFT: Regime changed BULLISH -> CHOPPY while open PnL fell from 37.79% to 5.66%
+- [HIGH] PEER_STALE: alpha_engine data is stale (17566.1m old)
+- [HIGH] PEER_STALE: copy_trader_intel data is stale (91.2m old)
+- [HIGH] PEER_STALE: paper_trading data is stale (45859.2m old)
+- [HIGH] PRICE_COVERAGE_GAP: Price coverage dropped to 70.5%
 - [HIGH] STRATEGY_DECAY: forex_rsi2_mean_reversion is a rehabilitation candidate (WR 0.0%, PF 99.99, Sharpe 0.0)
-- [MEDIUM] PEER_DIRECTION_CONFLICT: Peer systems disagree on BTCUSDT ({'LONG': 4, 'SHORT': 4})
+- [MEDIUM] PEER_DIRECTION_CONFLICT: Peer systems disagree on XRPUSDT ({'LONG': 3, 'SHORT': 3})
+- [MEDIUM] REGIME_SHIFT: Regime changed CHOPPY -> BEARISH
 
 ## Recommendations
 - tighten_risk_and_reduce_gross_exposure: Choppy regime or drawdown breach warrants smaller sizing and tighter review cadence.
