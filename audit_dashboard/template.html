@@ -7451,6 +7451,70 @@ function toxicConcBadgeHtml(s) {
   return '<span style="display:inline-block;margin-left:4px;padding:1px 6px;border-radius:4px;font-size:9px;font-weight:700;background:rgba(239,68,68,0.22);color:#fecaca;border:1px solid rgba(239,68,68,0.5);cursor:help;vertical-align:middle" title="' + tip + '">TOXIC ' + sym + '</span>';
 }
 
+// Hedge-fund conviction tiers (S / A / B) — payload: extreme_conviction + hf_conviction_tier on picks
+function buildHedgeFundConvictionSection() {
+  var act = (D.picks && D.picks.active) ? D.picks.active : [];
+  var ec = D.extreme_conviction || {};
+  var counts = ec.counts_visible_active || { S: 0, A: 0, B: 0 };
+
+  function esc(t) {
+    return String(t || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+  }
+
+  function rowHtml(p, tierLabel) {
+    var sym = esc(p.symbol || '');
+    var strat = esc(String(p.strategy || '').replace(/_/g, ' '));
+    var dir = esc(p.direction || '');
+    var el = p.elite_score != null ? fmt(p.elite_score, 0) : '\u2014';
+    var wrRaw = p.strat_fwd_wr != null ? p.strat_fwd_wr : p.forward_wr;
+    var wr = wrRaw != null ? fmt(wrRaw, 1) + '%' : '\u2014';
+    var rs = (p.hf_conviction_reasons && p.hf_conviction_reasons.length) ? esc(p.hf_conviction_reasons.join(', ')) : '';
+    var regime = esc([p.btc_regime, p.regime_at_entry, p.regime].filter(Boolean).join(' / ') || '\u2014');
+    var tc = tierLabel === 'S' ? '#fbbf24' : tierLabel === 'A' ? '#22d3ee' : '#a78bfa';
+    var shortR = rs.length > 48 ? rs.slice(0, 48) + '\u2026' : rs;
+    return '<tr><td><span style="font-weight:800;color:' + tc + '">' + tierLabel + '</span></td>' +
+      '<td style="font-weight:700">' + sym + '</td><td>' + dir + '</td><td style="font-size:11px;max-width:220px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap" title="' + strat + '">' + strat + '</td>' +
+      '<td class="num">' + el + '</td><td class="num">' + wr + '</td><td style="font-size:10px;color:var(--text-dim);max-width:140px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap" title="' + regime + '">' + regime + '</td>' +
+      '<td style="font-size:10px;color:var(--text-dim);max-width:160px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap" title="' + rs + '">' + shortR + '</td></tr>';
+  }
+
+  var sRows = act.filter(function(p) { return p.hf_conviction_tier === 'S'; }).map(function(p) { return rowHtml(p, 'S'); }).join('');
+  var aRows = act.filter(function(p) { return p.hf_conviction_tier === 'A'; }).map(function(p) { return rowHtml(p, 'A'); }).join('');
+  var bRows = act.filter(function(p) { return p.hf_conviction_tier === 'B'; }).map(function(p) { return rowHtml(p, 'B'); }).join('');
+
+  var disclaimer = '<p style="font-size:11px;color:var(--text-dim);margin:0 0 10px;line-height:1.45"><strong>Not financial advice.</strong> Tiers are <em>rule-based tags</em> from internal research (fear/greed \u00d7 symbol, forward WR, trust tier, regime text, elite band). <strong>No guarantee</strong> of future performance. Tier S/A LONG requires bull/neutral regime text on the pick\u2014many rows have no regime field yet.</p>';
+
+  var criteria = '<ul style="font-size:11px;color:#cbd5e1;margin:0 0 12px;padding-left:18px;line-height:1.5">' +
+    '<li><strong style="color:#fbbf24">Tier S</strong>: st_fear_greed_contrarian, core symbols (DOT/SUI/LTC/NEAR/XRP), PROVEN, LONG, fwd WR \u2265 55%, \u2265 5 trades, elite 41\u201380, bull/neutral regime.</li>' +
+    '<li><strong style="color:#22d3ee">Tier A</strong>: same logic on expanded symbols (+LINK/ATOM/AVAX/SOL/ADA/BNB) with PROVEN or WATCH; <em>or</em> listed alt SHORT in bear-tagged regime.</li>' +
+    '<li><strong style="color:#a78bfa">Tier B</strong>: BTC/ETH LONG + PROVEN; <em>or</em> INTRADAY + BUY technical verdict.</li>' +
+    '</ul>';
+
+  var fp = ec.counts_full_pool || {};
+  var countLine = '<div style="display:flex;gap:14px;flex-wrap:wrap;margin-bottom:10px;font-size:12px;align-items:center">' +
+    '<span><strong style="color:#fbbf24">S</strong> ' + (counts.S || 0) + '</span>' +
+    '<span><strong style="color:#22d3ee">A</strong> ' + (counts.A || 0) + '</span>' +
+    '<span><strong style="color:#a78bfa">B</strong> ' + (counts.B || 0) + '</span>' +
+    '<span style="color:var(--text-dim);font-size:11px">full pool: ' + (fp.S || 0) + ' / ' + (fp.A || 0) + ' / ' + (fp.B || 0) + '</span>' +
+    '</div>';
+
+  var head = '<div style="margin:0 0 24px;padding:16px;background:linear-gradient(135deg,rgba(251,191,36,0.08),rgba(34,211,238,0.06));border:1px solid rgba(251,191,36,0.35);border-radius:12px">';
+  var title = '<h2 style="margin:0 0 8px;font-size:17px;background:linear-gradient(90deg,#fbbf24,#22d3ee);-webkit-background-clip:text;-webkit-text-fill-color:transparent;background-clip:text;font-weight:800">Extremely high conviction (HF tiers)</h2>';
+  var sub = '<p style="font-size:12px;color:#94a3b8;margin:0 0 10px">Distinct from <strong>Smart Picks</strong> and <strong>Verified Alpha</strong>. Config: <code style="font-size:10px">config/hf_conviction_tiers.json</code></p>';
+
+  var openActiveBtn = '<button type="button" style="margin-top:12px;background:var(--card);color:var(--cyan);border:1px solid var(--cyan);border-radius:6px;padding:8px 14px;font-size:12px;cursor:pointer;font-weight:600" onclick="document.querySelectorAll(\'.tab-btn\').forEach(function(b){b.classList.remove(\'active\');});document.querySelectorAll(\'.tab-content\').forEach(function(c){c.classList.remove(\'active\');});var _tb=document.querySelector(\'[data-tab=&quot;active&quot;]\');if(_tb)_tb.classList.add(\'active\');var _ta=document.getElementById(\'tab-active\');if(_ta)_ta.classList.add(\'active\');if(typeof renderSummary===\'function\')renderSummary();if(typeof renderPicks===\'function\')renderPicks();if(typeof renderVerifiedAlpha===\'function\')renderVerifiedAlpha();">Open Active Picks tab</button>';
+
+  if (!sRows && !aRows && !bRows) {
+    return head + title + sub + disclaimer + criteria + countLine +
+      '<p style="font-size:12px;color:var(--orange);margin:0">No <em>visible</em> active picks match Tier S/A/B right now. Typical causes: missing regime fields, forward WR/trades below thresholds, or non-matching strategies. Compare &ldquo;full pool&rdquo; counts after enabling &ldquo;Show all picks&rdquo; on Active.</p>' + openActiveBtn + '</div>';
+  }
+
+  var tableHead = '<thead><tr><th>Tier</th><th>Symbol</th><th>Dir</th><th>Strategy</th><th class="num">Elite</th><th class="num">Fwd WR</th><th>Regime</th><th>Rule tag</th></tr></thead>';
+  return head + title + sub + disclaimer + criteria + countLine +
+    '<div style="overflow-x:auto"><table class="data-table" style="margin:0">' + tableHead + '<tbody>' + sRows + aRows + bRows + '</tbody></table></div>' +
+    openActiveBtn + '</div>';
+}
+
 // ?? Overview tab ??
 function renderOverview() {
   const ac = D.performance?.by_asset_class || {};
@@ -7863,7 +7927,8 @@ function renderOverview() {
     </div>`;
   }
 
-  el('tab-overview').innerHTML = researchOverviewHTML + breakdownHTML + activePositiveHTML + `
+  var hfConvictionSectionHTML = buildHedgeFundConvictionSection();
+  el('tab-overview').innerHTML = researchOverviewHTML + hfConvictionSectionHTML + breakdownHTML + activePositiveHTML + `
     <div style="cursor:pointer;display:flex;align-items:center;gap:8px;margin-bottom:8px" onclick="var t=document.getElementById('ov-ac-body');t.style.display=t.style.display==='none'?'block':'none';this.querySelector('.ov-arrow').textContent=t.style.display==='none'?'\u25B6':'\u25BC'">
       <span class="ov-arrow" style="font-size:12px;color:var(--text-dim)">\u25BC</span>
       <h2 style="margin:0">Asset Class Breakdown</h2>

@@ -137,6 +137,22 @@ def calculate_position_size(conviction, win_rate, avg_win, avg_loss, current_dra
 
 ---
 
+## Extremely high conviction — Tier S / A / B (encoded)
+
+The **narrative** “95% / 80–90% / 60–70% expected WR” comes from **historical dashboard + feedback**, not a live forecast. The repo **tags** picks that satisfy the rules below (no performance guarantee).
+
+| Tier | Your criteria (summary) | Code |
+|------|-------------------------|------|
+| **S** | `st_fear_greed_contrarian`, DOT/SUI/LTC/NEAR/XRP, PROVEN, LONG, fwd WR ≥ 55% & ≥ 5 trades, elite 41–80, **bull/neutral regime text** on pick | `config/hf_conviction_tiers.json` + `classify_hf_conviction_tier()` in `alpha_engine/conviction_stack.py` |
+| **A** | Same as S on **expanded** LONG symbols (LINK, ATOM, AVAX, SOL, ADA, BNB) with **PROVEN or WATCH**; **or** alt SHORT (DOGE/SHIB/PEPE/SOL variants) with **bear** regime text | same |
+| **B** | BTC/ETH LONG + **PROVEN** (any strategy); **or** INTRADAY + **BUY** technical verdict | same |
+
+**Audit UI:** Overview tab section **“Extremely high conviction (HF tiers)”** in `audit_dashboard/template.html`; payload keys `extreme_conviction`, per-pick `hf_conviction_tier` / `hf_conviction_reasons` from `audit_trail/dashboard_generator.py` (after final score resort).
+
+**Operational note:** If `btc_regime` / `regime_at_entry` / `regime` are blank, **S and A LONG paths do not fire** — populate regime on picks to surface those tiers.
+
+---
+
 ## ✅ FINAL ONE PAGE SUMMARY
 
 ```

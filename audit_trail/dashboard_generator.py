@@ -121,11 +121,14 @@ _SYMBOL_ATR_PCT: dict[str, float] = {
 }
 
 # tier -> (tp_pct, sl_pct, atr_tp_mult, atr_sl_mult)
+# 2026-04-07: SL widened by 50% (sl_pct 2.1% -> 3.15%, atr_sl_mult 1.0 -> 1.5).
+# MIMOCLAW2 audit: 78.9% of exits are SL hits — wider SL reduces wick-hunting
+# losses while adaptive ATR multipliers preserve R:R per volatility tier.
 _VOL_TIER_DEFAULTS: dict[str, tuple[float, float, float, float]] = {
-    "LOW":     (0.020, 0.021, 1.0, 1.0),
-    "MID":     (0.028, 0.021, 1.4, 1.0),
-    "HIGH":    (0.035, 0.021, 1.6, 1.0),
-    "DEFAULT": (0.025, 0.021, 1.5, 1.0),
+    "LOW":     (0.020, 0.0315, 1.0, 1.5),
+    "MID":     (0.028, 0.0315, 1.4, 1.5),
+    "HIGH":    (0.035, 0.0315, 1.6, 1.5),
+    "DEFAULT": (0.025, 0.0315, 1.5, 1.5),
 }
 
 _SYMBOL_VOL_TIER: dict[str, str] = {}
