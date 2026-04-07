@@ -11343,6 +11343,17 @@ def generate():
     except Exception as e:
         log.warning("Score booster failed (non-fatal): %s", e)
 
+    # ── MISSING FIELD BACKFILLER (2026-04-07 PR #28) ──────────────────
+    # 70-90% of active picks miss ml_score, risk_reward, elite_score.
+    # Backfill proxy values BEFORE quality gates evaluate so gates actually fire.
+    try:
+        from audit_trail.missing_field_backfiller import backfill_picks
+        payload["picks"]["active"], _bf_stats = backfill_picks(payload["picks"]["active"])
+        log.info("  Backfiller: filled %d fields across %d picks",
+                 _bf_stats.get("total_filled", 0), len(payload["picks"]["active"]))
+    except Exception as _bf_e:
+        log.warning("Missing field backfiller skipped: %s", _bf_e)
+
     # Score boosting and downstream penalties can change a pick's final score
     # after the first active-gate pass. Re-apply the active gates here so the
     # published active feed reflects the final scored state, not the pre-boost
