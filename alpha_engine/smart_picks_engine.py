@@ -298,6 +298,11 @@ BLOCKED_RAW_COPY_SOURCES = {
 # Picks from these sources are rejected before scoring.
 BANNED_SOURCE_SYSTEMS = {
     "goldmine_unified",  # Sports bet contamination; value_bet strategy = college basketball
+    # ── 2026-04-07 deep quant audit: 69% of losing picks from these two sources ──
+    "alpha_engine",      # Gainer interceptor — anti-predictive (complexity ≠ edge)
+    "claude_gainer",     # claude_gainer_ml: 402 picks, 0% WON/LOST (all zombie ACTIVE)
+    "claude_gainer_st",  # Short-term variant — same zero-validated-outcome problem
+    "claude_gainer_ml",  # ML variant — model trained on in-sample, fails out-of-sample
 }
 
 # ── BLOCKED STRATEGY×SYMBOL COMBOS (2026-04-07 — persistent losers from 3,500 closed trades) ──
@@ -811,7 +816,16 @@ def _is_non_crypto(pick):
 
 
 def _non_crypto_policy_block_reason(source_pick, scored_pick):
+    # ── 2026-04-07 deep quant audit: Block COMMODITY + ETF entirely (8.3% WR) ──
+    raw_cat = str(source_pick.get("category") or source_pick.get("asset_class") or "").strip().lower()
+    if raw_cat in {"commodity", "etf"}:
+        return f"blocked_asset_class:{raw_cat}"
+
     asset_class = _normalized_asset_class(source_pick)
+    # Also block ETF-normalised class
+    if asset_class == "etf":
+        return "blocked_asset_class:etf"
+
     policy = NON_CRYPTO_POLICY.get(asset_class)
     if not policy:
         return f"unsupported_asset_class:{asset_class}"

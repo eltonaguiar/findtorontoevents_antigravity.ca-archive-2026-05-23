@@ -181,8 +181,9 @@ async function generateStockPicks(): Promise<StockPick[]> {
   console.log("\n🔍 Running CAN SLIM Growth Screener (Long-term)...");
   for (const data of stockData) {
     const score = scoreCANSLIM(data);
-    if (score && score.score >= 30) {
-      // RELAXED: Lower threshold from 40 to 30 to generate more picks (goal: 5-20 picks/day)
+    if (score && score.score >= 65) {
+      // QUANT AUDIT 2026-04-07: Raised from 30 to 65 — scores >=65 → +0.69% avg PnL,
+      // below 65 have negative expected value. Stop trading to generate volume.
       picks.push(score);
       algorithmStats[score.algorithm] =
         (algorithmStats[score.algorithm] || 0) + 1;
@@ -198,8 +199,9 @@ async function generateStockPicks(): Promise<StockPick[]> {
     console.log(`\n🔍 Running Technical Momentum Screener (${timeframe})...`);
     for (const data of stockData) {
       const score = scoreTechnicalMomentum(data, timeframe);
-      if (score && score.score >= 35) {
-        // RELAXED: Lower threshold from 45 to 35 to generate more trades (goal: 20+ trades/day)
+      if (score && score.score >= 65) {
+        // QUANT AUDIT 2026-04-07: Raised from 35 to 65 — trades-volume goal removed.
+        // Only high-conviction signals pass.
         picks.push(score);
         algorithmStats[`Technical Momentum (${timeframe})`] =
           (algorithmStats[`Technical Momentum (${timeframe})`] || 0) + 1;
@@ -214,8 +216,8 @@ async function generateStockPicks(): Promise<StockPick[]> {
   console.log("\n🔍 Running Composite Rating Engine (Medium-term)...");
   for (const data of stockData) {
     const score = scoreComposite(data);
-    if (score && score.score >= 50) {
-      // Keep threshold for quality
+    if (score && score.score >= 65) {
+      // QUANT AUDIT 2026-04-07: Raised from 50 to 65 — unified MIN_SCORE across all screeners.
       picks.push(score);
       algorithmStats[score.algorithm] =
         (algorithmStats[score.algorithm] || 0) + 1;
@@ -275,8 +277,8 @@ async function generateStockPicks(): Promise<StockPick[]> {
     return b.score - a.score;
   });
 
-  // Return top picks (increased limit to show more variety)
-  return finalPicks.slice(0, 30);
+  // Return top picks — quality over quantity (5-8 per deep quant audit 2026-04-07)
+  return finalPicks.slice(0, 8);
 }
 
 async function main() {

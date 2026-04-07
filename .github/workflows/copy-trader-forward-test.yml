@@ -15,7 +15,7 @@ concurrency:
 jobs:
   forward-test:
     runs-on: ${{ vars.ACTIONS_RUNNER_LABEL || 'ubuntu-latest' }}
-    timeout-minutes: 15
+    timeout-minutes: 30  # Raised from 15 → 30: NMTD_25M and whale copy trackers need full cycle
 
     steps:
       - name: Checkout repository

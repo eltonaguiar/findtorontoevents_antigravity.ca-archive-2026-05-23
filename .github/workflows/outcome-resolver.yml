@@ -59,6 +59,17 @@ jobs:
             python alpha_engine/outcome_resolver.py
           fi
 
+      - name: Resolve Copy Trader Active Picks
+        env:
+          PYTHONPATH: ${{ github.workspace }}
+        run: |
+          echo "============================================"
+          echo "  COPY TRADER OUTCOME RESOLVER - Active Picks"
+          echo "  (Issue #7 fix: resolver was never wired to active picks)"
+          echo "  $(date -u '+%Y-%m-%d %H:%M:%S UTC')"
+          echo "============================================"
+          python copy_trader_intel/outcome_resolver.py
+
       - name: Commit resolved picks
         if: ${{ github.event_name != 'workflow_dispatch' || inputs.dry_run != 'true' }}
         env:
@@ -70,6 +81,7 @@ jobs:
           git add rapid_fire_data/closed_picks.json rapid_fire_data/now_picks.json 2>/dev/null || true
           git add quan_engine/data/active_signals.json quan_engine/data/quan_engine.db 2>/dev/null || true
           git add claude_gainer_ml/tracker/claude_live_picks.json 2>/dev/null || true
+          git add copy_trader_intel/data/ 2>/dev/null || true
           if git diff --cached --quiet; then
             echo "No changes to commit"
             exit 0
