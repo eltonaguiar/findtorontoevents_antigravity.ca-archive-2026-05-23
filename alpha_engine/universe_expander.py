@@ -36,15 +36,8 @@ import ssl
 import sys
 import time
 import urllib.request
-import threading
 from datetime import datetime, timezone, timedelta
 from pathlib import Path
-
-try:
-    import yfinance as yf
-    _HAS_YFINANCE = True
-except ImportError:
-    _HAS_YFINANCE = False
 
 # ---------------------------------------------------------------------------
 # Windows UTF-8 fix
@@ -402,75 +395,6 @@ def fetch_top_gainers_24h(limit: int = 50) -> list[str]:
 
 
 # ---------------------------------------------------------------------------
-# 3b. Fetch Stock/ETF Momentum (Non-Crypto)
-# ---------------------------------------------------------------------------
-def fetch_equity_momentum() -> dict[str, dict]:
-    """Fetch high-momentum/volume-spike stocks & ETFs using yfinance.
-
-    Scans major ETFs, index components, and trending tickers for:
-    1. Volume spikes (> 2.0x 20-day average)
-    2. Price momentum (> 2.5% intraday or 24h)
-
-    Returns:
-        dict mapping symbol -> metadata
-    """
-    if not _HAS_YFINANCE:
-        return {}
-
-    # Define a set of "discovery" tickers (broad ETFs + high-beta names)
-    discovery_list = [
-        "SPY", "QQQ", "IWM", "DIA", "XBI", "SMH", "ARKK", "KRE", "GDX", "TLT",
-        "AAPL", "NVDA", "TSLA", "AMD", "MSFT", "AMZN", "META", "GOOGL",
-        "PLTR", "SOFI", "COIN", "MARA", "RIOT", "MSTR", "HOOD", "UPST",
-        "GME", "AMC", "DJT", "RDDT", "ARM", "AVGO", "SMCI", "VRT",
-        "SIDU", "RKLB", "LUNR",
-    ]
-
-    log.info("[EQUITY] Scanning %d tickers for momentum spikes...", len(discovery_list))
-
-    discovered = {}
-    try:
-        # Fetch current data
-        # We use a small period to be fast
-        df = yf.download(discovery_list, period="5d", interval="1d", group_by="ticker", progress=False)
-
-        for ticker in discovery_list:
-            try:
-                ticker_df = df[ticker]
-                if ticker_df.empty or len(ticker_df) < 2:
-                    continue
-
-                # Calculate volume spike
-                avg_vol = ticker_df["Volume"].iloc[:-1].mean()
-                cur_vol = ticker_df["Volume"].iloc[-1]
-                vol_ratio = cur_vol / avg_vol if avg_vol > 0 else 0
-
-                # Calculate price change
-                prev_close = ticker_df["Close"].iloc[-2]
-                cur_price = ticker_df["Close"].iloc[-1]
-                change_pct = (cur_price / prev_close - 1) * 100 if prev_close > 0 else 0
-
-                # Thresholds: >10% volume spike OR >3% price move
-                if vol_ratio > 1.5 or abs(change_pct) > 3.0:
-                    discovered[ticker] = {
-                        "name": ticker,
-                        "cat": "etf" if ticker in ("SPY", "QQQ", "IWM", "DIA", "XBI", "SMH", "ARKK", "KRE", "GDX", "TLT") else "stock",
-                        "volume_ratio": round(vol_ratio, 2),
-                        "change_pct": round(change_pct, 2),
-                        "price": round(cur_price, 2),
-                        "is_etf": ticker in ("SPY", "QQQ", "IWM")
-                    }
-                    log.info("  [EQUITY] Spiker: %s (vol=%.2fx, change=%.2f%%)", ticker, vol_ratio, change_pct)
-            except Exception:
-                continue
-
-    except Exception as e:
-        log.warning("[EQUITY] Momentum scan failed: %s", e)
-
-    return discovered
-
-
-# ---------------------------------------------------------------------------
 # 4. Expand universe -- combine all sources, deduplicate
 # ---------------------------------------------------------------------------
 def expand_universe(current: list[str]) -> dict:
@@ -511,51 +435,32 @@ def expand_universe(current: list[str]) -> dict:
     # Deduplicate against current universe
     new_symbols = [sym for sym in all_discovered if sym not in current_set]
 
-    # -- STOCK/ETF EXPANSION (Non-Crypto) --
-    new_equities = {}
-    if _HAS_YFINANCE:
-        try:
-            equity_candidates = fetch_equity_momentum()
-            for sym, meta in equity_candidates.items():
-                if sym not in current_set:
-                    new_equities[sym] = meta
-        except Exception as e:
-            log.warning("[EQUITY] Failed to fetch momentum: %s", e)
-
     # Sort by number of sources (multi-source = higher conviction), then alphabetically
     new_symbols.sort(key=lambda s: (-len(all_discovered[s]["sources"]), s))
 
     metadata = {sym: all_discovered[sym] for sym in new_symbols}
-    # Merge equity metadata
-    for sym, meta in new_equities.items():
-        metadata[sym] = {"sources": ["equity_momentum"], "equity_meta": meta}
-        if sym not in new_symbols:
-            new_symbols.append(sym)
 
-    n_trending = len([s for s in new_symbols if "trending" in all_discovered.get(s, {}).get("sources", [])])
-    n_gainers = len([s for s in new_symbols if "top_gainer" in all_discovered.get(s, {}).get("sources", [])])
-    n_new = len([s for s in new_symbols if "new_listing" in all_discovered.get(s, {}).get("sources", [])])
-    n_equity = len(new_equities)
+    n_trending = len([s for s in new_symbols if "trending" in all_discovered[s]["sources"]])
+    n_gainers = len([s for s in new_symbols if "top_gainer" in all_discovered[s]["sources"]])
+    n_new = len([s for s in new_symbols if "new_listing" in all_discovered[s]["sources"]])
 
-    log.info("[UNIVERSE EXPANDER] Expanded by %d symbols (%d trending, %d new listings, %d gainers, %d equity)",
-             len(new_symbols), n_trending, n_new, n_gainers, n_equity)
+    log.info("[UNIVERSE EXPANDER] Expanded by %d symbols (%d trending, %d new listings, %d gainers)",
+             len(new_symbols), n_trending, n_new, n_gainers)
 
     result = {
         "new_symbols": new_symbols,
         "trending": [s for s in trending if s not in current_set],
         "new_listings": [s for s in new_listings if s not in current_set],
         "top_gainers": [s for s in top_gainers if s not in current_set],
-        "new_equities": list(new_equities.keys()),
         "metadata": metadata,
         "stats": {
             "current_universe_size": len(current_set),
-            "total_discovered": len(all_discovered) + n_equity,
+            "total_discovered": len(all_discovered),
             "new_unique": len(new_symbols),
-            "already_covered": (len(all_discovered) + n_equity) - len(new_symbols),
+            "already_covered": len(all_discovered) - len(new_symbols),
             "trending_new": n_trending,
             "new_listings_new": n_new,
             "gainers_new": n_gainers,
-            "equity_new": n_equity,
         },
         "expanded_at": datetime.now(timezone.utc).isoformat(),
     }
@@ -717,49 +622,31 @@ def get_expansion_for_scanner(current_binance_symbols: list[str],
         pass
 
     symbols_to_add = {}
-    for sym_key in new_syms:
-        meta = expansion.get("metadata", {}).get(sym_key, {})
+    for binance_sym in new_syms:
+        base = binance_sym.replace("USDT", "")
+        yf_ticker = f"{base}-USD"
+        meta = expansion.get("metadata", {}).get(binance_sym, {})
         sources = meta.get("sources", ["expansion"])
-        
-        # Check if it's an equity symbol
-        if "equity_momentum" in sources:
-            equity_meta = meta.get("equity_meta", {})
-            symbols_to_add[sym_key] = {
-                "name": sym_key,
-                "tier": "dynamic_expansion",
-                "cat": equity_meta.get("cat", "stock"),
-                "dynamic": True,
-                "expansion_sources": sources,
-                "change_pct_24h": equity_meta.get("change_pct", 0),
-                "volume_ratio": equity_meta.get("volume_ratio", 0),
-                "is_etf": equity_meta.get("is_etf", False)
-            }
-        else:
-            # Crypto handling
-            binance_sym = sym_key
-            base = binance_sym.replace("USDT", "")
-            yf_ticker = f"{base}-USD"
-            cand = candidates_map.get(binance_sym, {})
+        cand = candidates_map.get(binance_sym, {})
 
-            symbols_to_add[yf_ticker] = {
-                "name": base,
-                "tier": "dynamic_expansion",
-                "cat": "crypto",
-                "binance": binance_sym,
-                "dynamic": True,
-                "expansion_sources": sources,
-                "change_pct_24h": cand.get("change_pct", 0),
-                "volume_usd_24h": cand.get("volume_usd", 0),
-            }
+        symbols_to_add[yf_ticker] = {
+            "name": base,
+            "tier": "dynamic_expansion",
+            "cat": "crypto",
+            "binance": binance_sym,
+            "dynamic": True,
+            "expansion_sources": sources,
+            "change_pct_24h": cand.get("change_pct", 0),
+            "volume_usd_24h": cand.get("volume_usd", 0),
+        }
 
     stats = expansion.get("stats", {})
     n_trending = stats.get("trending_new", 0)
     n_new = stats.get("new_listings_new", 0)
     n_gainers = stats.get("gainers_new", 0)
-    n_equity = stats.get("equity_new", 0)
 
     msg = (f"[UNIVERSE] Expanded by {len(symbols_to_add)} symbols "
-           f"({n_trending} trending, {n_new} new listings, {n_gainers} gainers, {n_equity} equity)")
+           f"({n_trending} trending, {n_new} new listings, {n_gainers} gainers)")
 
     return symbols_to_add, msg
 

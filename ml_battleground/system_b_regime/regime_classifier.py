@@ -399,45 +399,40 @@ def _adaptive_statistical_regime(df: pd.DataFrame) -> Optional[str]:
 
 def _adx_fallback_label(df: pd.DataFrame) -> str:
     """
-    ADX + DI-based regime detection with lowered threshold (15) for crypto markets.
-
-    Previous version required BOTH ADX>15 AND higher_highs/lower_lows on the
-    last bar, which was too strict -- during sustained trends most bars do NOT
-    make new 5-bar highs, causing almost everything to fall through to
-    range_bound.  Fixed to use DI spread (plus_di vs minus_di) as the primary
-    directional signal, with ADX confirming trend strength.
+    ADX-based regime detection with lowered threshold (15) for crypto markets.
+    Original used 25 which was too strict - crypto ADX often sits at 15-20 during
+    clear trends due to higher baseline volatility.
     """
     close = df["Close"]
     high = df["High"]
     low = df["Low"]
 
-    # ADX, +DI, -DI
-    adx_val, plus_di, minus_di = ind.adx(high, low, close, 14)
+    # ADX
+    adx_val, _, _ = ind.adx(high, low, close, 14)
     adx_now = float(adx_val.iloc[-1]) if not np.isnan(adx_val.iloc[-1]) else 20.0
-    pdi_now = float(plus_di.iloc[-1]) if not np.isnan(plus_di.iloc[-1]) else 25.0
-    mdi_now = float(minus_di.iloc[-1]) if not np.isnan(minus_di.iloc[-1]) else 25.0
 
     # EMA50
     ema50 = ind.ema(close, 50)
     ema50_now = float(ema50.iloc[-1]) if not np.isnan(ema50.iloc[-1]) else float(close.iloc[-1])
     price_now = float(close.iloc[-1])
 
-    # DI spread: how far apart +DI and -DI are (directional conviction)
-    di_spread = pdi_now - mdi_now
+    # Higher highs / lower lows over last 5 bars
+    if len(high) >= 6:
+        curr_high = float(high.iloc[-1])
+        prev_max_high = float(high.iloc[-6:-1].max())
+        curr_low = float(low.iloc[-1])
+        prev_min_low = float(low.iloc[-6:-1].min())
+        higher_highs = curr_high > prev_max_high
+        lower_lows = curr_low < prev_min_low
+    else:
+        higher_highs = False
+        lower_lows = False
 
-    # Trending up: ADX > 15 (trend exists) AND +DI > -DI (bullish direction)
-    # AND price above EMA50 (structural uptrend confirmation)
-    if adx_now > 15 and di_spread > 5 and price_now > ema50_now:
+    # Lowered ADX threshold from 25 to 15 for crypto
+    if adx_now > 15 and price_now > ema50_now and higher_highs:
         return "trending_up"
 
-    # Trending down: ADX > 15 AND -DI > +DI AND price below EMA50
-    if adx_now > 15 and di_spread < -5 and price_now < ema50_now:
-        return "trending_down"
-
-    # Weak trend: ADX > 20 with strong DI spread (even without EMA confirmation)
-    if adx_now > 20 and di_spread > 10:
-        return "trending_up"
-    if adx_now > 20 and di_spread < -10:
+    if adx_now > 15 and price_now < ema50_now and lower_lows:
         return "trending_down"
 
     return "range_bound"

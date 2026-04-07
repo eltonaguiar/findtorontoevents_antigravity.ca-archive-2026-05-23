@@ -44,8 +44,6 @@ def _create_tables(conn: sqlite3.Connection) -> None:
             display_name TEXT DEFAULT '',
             profile_url TEXT,
             total_predictions INTEGER DEFAULT 0,
-            valid_predictions INTEGER DEFAULT 0,
-            invalid_predictions INTEGER DEFAULT 0,
             wins INTEGER DEFAULT 0,
             losses INTEGER DEFAULT 0,
             win_rate REAL DEFAULT 0.0,
@@ -77,23 +75,12 @@ def _create_tables(conn: sqlite3.Connection) -> None:
         ("event_id", "TEXT"),  # For prediction market tracking
         ("resolution_date", "TEXT"),  # When prediction resolves
         ("asset_class", "TEXT"),  # crypto | equity | etf | forex | futures
-        ("is_invalid_execution", "INTEGER DEFAULT 0"),
-        ("quality_flags", "TEXT"),
-        ("quality_reviewed_at", "TEXT"),
     ]:
         for table in ["predictions", "predictors"]:
             try:
                 conn.execute(f"ALTER TABLE {table} ADD COLUMN {col} {typedef}")
             except sqlite3.OperationalError:
                 pass  # column already exists
-    for col, typedef in [
-        ("valid_predictions", "INTEGER DEFAULT 0"),
-        ("invalid_predictions", "INTEGER DEFAULT 0"),
-    ]:
-        try:
-            conn.execute(f"ALTER TABLE predictors ADD COLUMN {col} {typedef}")
-        except sqlite3.OperationalError:
-            pass
     # KOL performance tracking columns on predictors table
     for col, typedef in [
         ("calibration_score", "REAL"),
@@ -277,26 +264,14 @@ def backfill_predictors(conn: sqlite3.Connection) -> int:
             total_predictions = (
                 SELECT COUNT(*) FROM predictions p WHERE p.predictor_id = predictors.predictor_id
             ),
-            valid_predictions = (
-                SELECT COUNT(*) FROM predictions p
-                WHERE p.predictor_id = predictors.predictor_id
-                  AND COALESCE(p.is_invalid_execution, 0) = 0
-            ),
-            invalid_predictions = (
-                SELECT COUNT(*) FROM predictions p
-                WHERE p.predictor_id = predictors.predictor_id
-                  AND COALESCE(p.is_invalid_execution, 0) = 1
-            ),
             wins = (
                 SELECT COUNT(*) FROM predictions p
                 WHERE p.predictor_id = predictors.predictor_id
-                  AND COALESCE(p.is_invalid_execution, 0) = 0
                   AND p.status IN ('TP_HIT', 'EXPIRED_WIN')
             ),
             losses = (
                 SELECT COUNT(*) FROM predictions p
                 WHERE p.predictor_id = predictors.predictor_id
-                  AND COALESCE(p.is_invalid_execution, 0) = 0
                   AND p.status IN ('SL_HIT', 'EXPIRED_LOSS')
             ),
             last_active = (
@@ -305,37 +280,34 @@ def backfill_predictors(conn: sqlite3.Connection) -> int:
             avg_pnl_pct = (
                 SELECT AVG(outcome_pnl_pct) FROM predictions p
                 WHERE p.predictor_id = predictors.predictor_id
-                  AND COALESCE(p.is_invalid_execution, 0) = 0
                   AND p.outcome_pnl_pct IS NOT NULL
             ),
             best_pick_pnl = (
                 SELECT MAX(outcome_pnl_pct) FROM predictions p
                 WHERE p.predictor_id = predictors.predictor_id
-                  AND COALESCE(p.is_invalid_execution, 0) = 0
                   AND p.outcome_pnl_pct IS NOT NULL
             ),
             worst_pick_pnl = (
                 SELECT MIN(outcome_pnl_pct) FROM predictions p
                 WHERE p.predictor_id = predictors.predictor_id
-                  AND COALESCE(p.is_invalid_execution, 0) = 0
                   AND p.outcome_pnl_pct IS NOT NULL
             )
     """)
     # Recompute win_rate from actual wins/total
     conn.execute("""
         UPDATE predictors SET
-            win_rate = CASE WHEN valid_predictions > 0
-                THEN CAST(wins AS REAL) / valid_predictions
+            win_rate = CASE WHEN total_predictions > 0
+                THEN CAST(wins AS REAL) / total_predictions
                 ELSE 0.0 END
     """)
     # Recompute tiers
     conn.execute("""
         UPDATE predictors SET tier = CASE
-            WHEN valid_predictions < 5 THEN 'UNRANKED'
-            WHEN valid_predictions >= 50 AND win_rate >= 0.65 THEN 'ELITE'
-            WHEN valid_predictions >= 25 AND win_rate >= 0.55 THEN 'PROVEN'
-            WHEN valid_predictions >= 5  AND win_rate >= 0.45 THEN 'MIXED'
-            WHEN valid_predictions >= 5 THEN 'LOSING'
+            WHEN total_predictions < 5 THEN 'UNRANKED'
+            WHEN total_predictions >= 50 AND win_rate >= 0.65 THEN 'ELITE'
+            WHEN total_predictions >= 25 AND win_rate >= 0.55 THEN 'PROVEN'
+            WHEN total_predictions >= 5  AND win_rate >= 0.45 THEN 'MIXED'
+            WHEN total_predictions >= 5 THEN 'LOSING'
             ELSE 'UNRANKED'
         END
     """)

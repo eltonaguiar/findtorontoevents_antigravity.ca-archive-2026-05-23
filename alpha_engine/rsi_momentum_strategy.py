@@ -133,8 +133,6 @@ def simple_backtest(df: pd.DataFrame, initial_equity: float = 100000.0,
         'trades': trades
     }
 
-_SYNTHETIC_WARNING = True  # WARNING: This function generates FAKE price data (seed=42). Results are NOT valid for live trading decisions. See SYNTHETIC_DATA_AUDIT_2026-04-06.md
-
 def generate_synthetic_data(n_bars: int = 2000, seed: int = 42, base_price: float = 40000.0) -> pd.DataFrame:
     np.random.seed(seed)
     t = np.linspace(0, 12 * np.pi, n_bars)

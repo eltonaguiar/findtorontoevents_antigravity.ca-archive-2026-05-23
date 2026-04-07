@@ -492,23 +492,12 @@ EQUITY_SYMBOLS: dict[str, dict] = {
     "LCID": {"name": "Lucid",     "cat": "penny"},
     "NIO":  {"name": "NIO",       "cat": "penny"},
     "SNDL": {"name": "Sundial",   "cat": "penny"},
-    # Space / speculative small caps (catalyst + RVOL scanner; yfinance daily)
-    "SIDU": {"name": "Sidus Space", "cat": "penny"},
-    "RKLB": {"name": "Rocket Lab", "cat": "penny"},
-    "LUNR": {"name": "Intuitive Machines", "cat": "penny"},
     # Meme
     "GME":  {"name": "GameStop",  "cat": "meme"},
     "AMC":  {"name": "AMC",       "cat": "meme"},
     "COIN": {"name": "Coinbase",  "cat": "stock"},
     "MSTR": {"name": "MicroStrategy","cat": "stock"},
 }
-
-# Extra tickers for equity_catalyst_volume_long (union with penny/meme from EQUITY_SYMBOLS)
-EQUITY_CATALYST_WATCHLIST: frozenset[str] = frozenset({
-    "SIDU",
-    "RKLB",
-    "LUNR",
-})
 
 # -- Commodities (yfinance tickers) --
 COMMODITY_SYMBOLS: dict[str, dict] = {
@@ -1080,12 +1069,6 @@ STRATEGY_FAMILIES: dict[str, str] = {
     "vwap_sd_mean_reversion":           "volume",
     "cmf_zero_line_cross":              "volume",
     "mfi_smart_money_detection":        "volume",
-    "crypto_rvol_1h_momentum_scanner":  "volume",
-    "unique_edge_lsr":                "structure",
-    "unique_edge_obb":                "structure",
-    "unique_edge_vdr":                "volume",
-    "unique_edge_vrm":                "volatility",
-    "unique_edge_smc":                "structure",
     # Wave 2 -- Millionaire trader / quant / SMC
     "swing_failure_pattern":            "structure",
     "break_of_structure":               "structure",
@@ -1332,7 +1315,6 @@ STRATEGY_FAMILIES: dict[str, str] = {
     # FOREX_STRATEGIES -- core (forex_strategies.py)
     # -----------------------------------------------------------------------
     "carry_trade_momentum":             "sentiment",
-    "forex_carry_unwind_jpy_short":     "sentiment",
     "forex_mean_reversion_200d":        "trend",
     "jpy_risk_off":                     "sentiment",
     "dxy_correlation_regime":           "trend",
@@ -1358,12 +1340,9 @@ STRATEGY_FAMILIES: dict[str, str] = {
     "connors_rsi2_scanner":             "momentum",
     "triple_rsi_scanner":               "momentum",
     "vix_spike_reversal_scanner":       "sentiment",
-    "vix_reversal":                     "sentiment",   # structural edge: buy VIX spikes + crypto fear capitulation
-    "leveraged_etf_decay":              "structure",   # structural edge: short 3x bear ETFs (volatility drag)
     "turn_of_month_scanner":            "sentiment",
     "earnings_gap_reversal_scanner":    "volatility",
     "gap_reversal_tech_stocks":         "volatility",
-    "equity_catalyst_volume_long":      "volume",
 
     # -----------------------------------------------------------------------
     # Proven strategies -- Wave 20 (proven_scanner_strategies.py)

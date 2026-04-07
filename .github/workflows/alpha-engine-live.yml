@@ -199,60 +199,6 @@ jobs:
         continue-on-error: true
         timeout-minutes: 3
 
-      #  Connors RSI-2: mean-reversion (75.7% WR on SPY, p=0.000006)
-      - name: Connors RSI-2 scanner
-        if: steps.mode.outputs.mode == 'full-cycle' || steps.mode.outputs.mode == 'validate-only'
-        env:
-          PYTHONPATH: ${{ github.workspace }}
-        run: python alpha_engine/strategies/connors_rsi2.py || echo "Connors RSI-2 failed (non-fatal)"
-        continue-on-error: true
-        timeout-minutes: 3
-
-      #  MEGA Strategies Forward Runner: 20 crypto strategies from DNA mutation lab
-      - name: MEGA Strategies scanner
-        if: steps.mode.outputs.mode == 'full-cycle' || steps.mode.outputs.mode == 'validate-only'
-        env:
-          PYTHONPATH: ${{ github.workspace }}
-        run: python genome/mutation_lab/mega_forward_runner.py || echo "MEGA scanner failed (non-fatal)"
-        continue-on-error: true
-        timeout-minutes: 5
-
-      #  VIX Spike Reversal: structural edge — buy panic (72% WR, Sharpe 6.20)
-      - name: VIX Spike Reversal (structural edge)
-        if: steps.mode.outputs.mode == 'full-cycle' || steps.mode.outputs.mode == 'validate-only'
-        env:
-          PYTHONPATH: ${{ github.workspace }}
-        run: python alpha_engine/strategies/vix_reversal.py || echo "VIX reversal failed (non-fatal)"
-        continue-on-error: true
-        timeout-minutes: 3
-
-      #  Leveraged ETF Decay Shorts: structural edge — harvest volatility drag (77% WR LABD)
-      - name: Leveraged ETF Decay Shorts (structural edge)
-        if: steps.mode.outputs.mode == 'full-cycle' || steps.mode.outputs.mode == 'validate-only'
-        env:
-          PYTHONPATH: ${{ github.workspace }}
-        run: python alpha_engine/strategies/etf_decay_shorts.py || echo "ETF decay shorts failed (non-fatal)"
-        continue-on-error: true
-        timeout-minutes: 3
-
-      #  Altcoin Weakness: SHORT alts that underperform BTC by >15% (beta>1 structural edge)
-      - name: Altcoin Weakness scanner
-        if: steps.mode.outputs.mode == 'full-cycle' || steps.mode.outputs.mode == 'validate-only'
-        env:
-          PYTHONPATH: ${{ github.workspace }}
-        run: python alpha_engine/strategies/altcoin_weakness.py || echo "Altcoin weakness scanner failed (non-fatal)"
-        continue-on-error: true
-        timeout-minutes: 3
-
-      #  Funding Rate + Open Interest signals from Binance Futures
-      - name: Funding Rate + OI signals
-        if: steps.mode.outputs.mode == 'full-cycle' || steps.mode.outputs.mode == 'validate-only'
-        env:
-          PYTHONPATH: ${{ github.workspace }}
-        run: python alpha_engine/funding_rate_signal.py || echo "Funding rate signals failed (non-fatal)"
-        continue-on-error: true
-        timeout-minutes: 3
-
       #  Universal Price Enricher: fetch live prices for ALL picks (crypto + forex + stocks)
       - name: Universal Price Enricher
         if: steps.mode.outputs.mode == 'full-cycle' || steps.mode.outputs.mode == 'validate-only'
@@ -672,40 +618,6 @@ jobs:
         run: |
           cd alpha_engine
           python cycle_metrics_runner.py || echo "Cycle metrics runner failed (non-fatal)"
-        continue-on-error: true
-
-      #  Anti-Overfit Registry Gate: log approved vs blocked strategy counts
-      - name: Anti-Overfit Registry Gate
-        if: steps.mode.outputs.mode == 'full-cycle' || steps.mode.outputs.mode == 'validate-only'
-        env:
-          PYTHONPATH: ${{ github.workspace }}
-        run: |
-          python -c "
-          import json, sys
-          sys.path.insert(0, '.')
-          from alpha_engine.anti_overfit_gate import get_registry_stats, audit_active_picks_against_registry
-
-          # 1. Registry stats
-          stats = get_registry_stats()
-          print(f'[ANTI-OVERFIT] Registry: {stats[\"approved\"]} approved, {stats[\"gold_standard\"]} gold-standard')
-
-          # 2. Audit active picks
-          audit = audit_active_picks_against_registry()
-          total = audit['total_picks']
-          ok = audit['approved']
-          blocked = audit['unapproved']
-          print(f'[ANTI-OVERFIT] Active picks: {ok}/{total} from approved strategies, {blocked} from unapproved')
-
-          if audit['unapproved_strategies']:
-              strats = sorted(audit['unapproved_strategies'])
-              print(f'[ANTI-OVERFIT] WARNING: {len(strats)} unapproved strategies in research pool (blocked from Smart Picks):')
-              for s in strats[:20]:
-                  print(f'  - {s}')
-              if len(strats) > 20:
-                  print(f'  ... and {len(strats)-20} more')
-          else:
-              print('[ANTI-OVERFIT] All active strategies are registry-approved.')
-          " || echo "Anti-overfit gate check failed (non-fatal)"
         continue-on-error: true
 
       - name: Verify audit sources staleness

@@ -86,7 +86,6 @@ PROBATION_STRATEGIES: frozenset[str] = frozenset({
     "forex_tsmom_12m",
     "cot_positioning",
     "london_session_breakout",
-    "forex_carry_unwind_jpy_short",
     "forex_mean_reversion_200d",
     # Equity — sub-40% WR strategies
     "momentum_factor_12m",
@@ -95,7 +94,6 @@ PROBATION_STRATEGIES: frozenset[str] = frozenset({
     "quality_value_composite",
     "intermarket_risk_on",
     "support_resistance_bounce",
-    "equity_catalyst_volume_long",  # RVOL + big up-day; probation until 50+ trades @ 40%+ WR
 })
 
 # Strategies that are EXEMPT from VIX hard-block (they trade because of high VIX):
@@ -105,7 +103,6 @@ _VIX_EXEMPT: frozenset[str] = frozenset({
     "triple_rsi_scanner",
     "earnings_gap_reversal_scanner",
     "gap_reversal_tech_stocks",
-    "forex_carry_unwind_jpy_short",  # activates when VIX > 20 by design
 })
 
 

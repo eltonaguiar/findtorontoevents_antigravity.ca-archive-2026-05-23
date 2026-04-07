@@ -344,12 +344,6 @@ def backtest_genome(candles: list, genes: Dict) -> List[TradeResult]:
                 pnl = (px - exit_px) / px * 100
             bars_held = exit_bar - i
 
-        # Deduct round-trip transaction costs (0.35% = 0.20% fees + 0.15% slippage)
-        # Without this, backtests overstate profitability by ~10x on high-frequency
-        # genomes that trade frequently on noisy signals.
-        ROUND_TRIP_COST_PCT = 0.35  # percent
-        pnl -= ROUND_TRIP_COST_PCT
-
         # Apply position scale to P/L
         pnl *= position_scale
 

@@ -747,7 +747,6 @@ a:hover { text-decoration: underline; }
 <div id="perf-alerts-toggle" class="perf-alerts-toggle" style="display:none" onclick="togglePerfAlerts()"></div>
 <div class="summary-row" id="summary-cards"></div>
 <div id="audit-integrity-warning"></div>
-<div id="crypto-pipeline-panel"></div>
 <div id="non-crypto-panel"></div>
 <div id="filter-active-indicator"></div>
 
@@ -793,13 +792,7 @@ a:hover { text-decoration: underline; }
   <button id="btn-export-closed" style="background:linear-gradient(135deg,#4a2176,#7c3aed);color:#fff;border:none;border-radius:6px;padding:6px 16px;font-weight:700;font-size:12px;cursor:pointer;letter-spacing:0.5px;text-transform:uppercase;margin-left:4px;" title="Export filtered closed/resolved picks to CSV">Export Closed (CSV)</button>
   <button id="btn-export-all" style="background:linear-gradient(135deg,#b45309,#f59e0b);color:#fff;border:none;border-radius:6px;padding:6px 16px;font-weight:700;font-size:12px;cursor:pointer;letter-spacing:0.5px;text-transform:uppercase;margin-left:4px;" title="Export all picks (active + closed) to CSV">Export All (CSV)</button>
   <button id="btn-smart-picks" onclick="applySmartPicks()" style="background:linear-gradient(135deg,#f59e0b,#ef4444);color:#fff;border:none;border-radius:6px;padding:6px 14px;font-size:12px;font-weight:700;cursor:pointer;box-shadow:0 0 12px rgba(245,158,11,0.4);margin-left:4px" title="Filter Active Picks down to the same curated basket used by the Smart Picks tab.">&#x1F9E0; SMART PICKS</button>
-  <button id="btn-tier-s" onclick="applyConvictionFilter('S')" style="background:#f59e0b;color:#fff;border:none;border-radius:6px;padding:6px 10px;font-size:11px;font-weight:700;cursor:pointer;margin-left:4px;opacity:0.6" title="Show only Tier S picks (95%+ expected WR)">TIER S</button>
-  <button id="btn-tier-a" onclick="applyConvictionFilter('A+')" style="background:#22c55e;color:#fff;border:none;border-radius:6px;padding:6px 10px;font-size:11px;font-weight:700;cursor:pointer;margin-left:2px;opacity:0.6" title="Show Tier S + A picks (80%+ expected WR)">TIER A+</button>
-  <button id="btn-tier-all" onclick="applyConvictionFilter('ALL')" style="background:#3b82f6;color:#fff;border:none;border-radius:6px;padding:6px 10px;font-size:11px;font-weight:700;cursor:pointer;margin-left:2px;opacity:0.6" title="Show all tiered picks (S + A + B)">ALL TIERS</button>
   <button id="btn-verified-alpha" style="background:linear-gradient(135deg,#22d3ee,#0ea5e9);color:#04111f;border:none;border-radius:6px;padding:6px 14px;font-size:12px;font-weight:700;cursor:pointer;box-shadow:0 0 12px rgba(34,211,238,0.25);margin-left:4px" title="Filter Active Picks down to verified prediction-market and auditable pro-trader rows.">Verified Alpha</button>
-  <button id="btn-wins-playbook" style="background:linear-gradient(135deg,#a3e635,#22c55e);color:#052e16;border:none;border-radius:6px;padding:6px 14px;font-size:12px;font-weight:700;cursor:pointer;box-shadow:0 0 12px rgba(34,197,94,0.25);margin-left:4px" title="Operational preset: CRYPTO + Verified Alpha + top score quartile on current book + 24h quote volume at least tier4 ($10M USDT) when Binance data is present.">Wins: Crypto+VA</button>
-  <button id="btn-conviction-picks" style="background:linear-gradient(135deg,#a855f7,#ec4899);color:#fff;border:none;border-radius:8px;padding:8px 20px;font-size:14px;font-weight:800;cursor:pointer;box-shadow:0 0 18px rgba(168,85,247,0.5),0 0 40px rgba(236,72,153,0.2);margin-left:6px;letter-spacing:0.5px;animation:pulse-glow 2s infinite;position:relative" title="RECOMMENDED: Show picks where strategy x symbol affinity is proven (90%+ WR combos: fear_greed x DOT/SUI/LTC/XRP/NEAR). These are the picks with verified statistical edge from 3,500+ closed trades.">&#x1F525; HIGH CONVICTION &#x2B50;</button>
-  <style>@keyframes pulse-glow{0%,100%{box-shadow:0 0 18px rgba(168,85,247,0.5),0 0 40px rgba(236,72,153,0.2)}50%{box-shadow:0 0 24px rgba(168,85,247,0.7),0 0 50px rgba(236,72,153,0.35)}}</style>
   <label style="display:inline-flex;align-items:center;gap:4px;margin-left:8px;font-size:12px;color:var(--text-dim);cursor:pointer"><input type="checkbox" id="f-hide-no-price" checked onchange="if(typeof onFilterChange==='function')onFilterChange()">Hide No-Price</label>
   <button id="btn-clear-filters" style="background:var(--card);color:var(--text-dim);border:1px solid var(--border);border-radius:6px;padding:6px 12px;font-size:12px;cursor:pointer;margin-left:4px;">Clear All</button>
   <span id="active-filter-tags" style="display:none;margin-left:8px;font-size:11px;color:var(--purple);"></span>
@@ -905,7 +898,6 @@ a:hover { text-decoration: underline; }
       Direction matches regime (25%), Elite score quality (35%), Freshness (15%), TP upside remaining (15%), HTF alignment (10%), <strong style="color:#22c55e">Proven Winner Boost (+8-15pts)</strong>.
       <br><strong style="color:#ef4444">NEW GATES:</strong> Crypto shorts blocked (15.3% WR live), Confidence floor at 0.70 (below = 23% WR), 14 banned systems auto-excluded.
       <strong style="color:#22c55e">NEW SOURCE:</strong> Gainer Momentum Interceptor &mdash; intercepts top 24h gainers with confirmed momentum continuation.
-      <br><span style="color:var(--text-dim);font-size:11px"><strong>Verified Alpha</strong> uses a different gate (PM / audited copy / forward history). <strong>Zero overlap</strong> between Smart and VA is possible &mdash; both can be correct.</span>
       <span id="smart-picks-regime-info"></span>
     </div>
     <div id="smart-picks-conflict-check" style="display:none;background:rgba(59,130,246,0.08);border:1px solid rgba(59,130,246,0.28);border-radius:8px;padding:10px 14px;margin-bottom:12px;font-size:12px;color:#bfdbfe"></div>
@@ -1459,7 +1451,7 @@ function showStrategyPopup(iconElem, strategyName) {
   popup.style.top = (rect.bottom + window.scrollY) + 'px';
   popup.style.left = (rect.left + window.scrollX) + 'px';
 }
-// Data too large to embed (22MB). Loading from data/dashboard_data.json instead.
+// Data too large to embed (18MB). Loading from data/dashboard_data.json instead.
 // External data/dashboard_data.json is loaded in init() via async fetch only.
 // Sync XHR was removed: it blocked the main thread for seconds on large JSON (mobile "page unresponsive").
 let D = window.DASHBOARD_DATA || {};
@@ -1608,40 +1600,6 @@ function isVerifiedAlphaPick(pick) {
   var agreementCount = parseInt((pick || {}).agreement_count || 0, 10);
   if (agreementCount >= 3 && strat_fwd_wr >= 0.50 && strat_fwd_trades >= 3) return true;
 
-  return false;
-}
-
-/** Proven Edge filter: SMART picks OR Verified Alpha OR Gold Standard strategies.
- *  This is the default institutional surface — only shows picks we're confident in. */
-const _GOLD_STANDARD_STRATEGIES = [
-  'st_fear_greed_contrarian', 'st_rsi_vol_bounce', 'atr_regime_rsi',
-  'st_obv_support_divergence', 'quan_engine'
-];
-function isProvenEdgePick(pick) {
-  if (!pick) return false;
-  // 1. Smart pick (in the curated SMART PICKS feed)
-  if (_smartPickState.active && _smartPickState.keySet) {
-    if (_smartPickState.keySet.has(smartPickKey(pick)) || _smartPickState.keySet.has(smartPickLooseKey(pick))) return true;
-  } else {
-    // When smart picks state not loaded yet, check via embedded feed
-    var spFeed = getEmbeddedSmartPicksFeed();
-    if (spFeed && spFeed.picks) {
-      var pk = (pick.symbol || '').toUpperCase() + '|' + ((pick.direction || pick.signal_type || '').toUpperCase() === 'SELL' ? 'SHORT' : (pick.direction || pick.signal_type || '').toUpperCase() === 'BUY' ? 'LONG' : (pick.direction || pick.signal_type || '').toUpperCase());
-      if (spFeed.picks.some(function(sp) {
-        var spDir = (sp.direction || sp.signal_type || '').toUpperCase();
-        if (spDir === 'BUY') spDir = 'LONG'; if (spDir === 'SELL') spDir = 'SHORT';
-        return (sp.symbol || '').toUpperCase() + '|' + spDir === pk;
-      })) return true;
-    }
-  }
-  // 2. Verified Alpha pick
-  if (isVerifiedAlphaPick(pick)) return true;
-  // 3. Gold Standard strategy (DSR+FDR validated)
-  var strat = (pick.strategy || '').toLowerCase();
-  if (_GOLD_STANDARD_STRATEGIES.indexOf(strat) !== -1) return true;
-  // 4. DSR status = VALIDATED
-  var dsr = (pick.dsr_status || '').toUpperCase();
-  if (dsr === 'VALIDATED') return true;
   return false;
 }
 
@@ -2742,7 +2700,7 @@ function _appendLivePnlCards(apiName) {
   const livePicks = picks.filter(p => p._livePrice).filter(p => typeof matchFilter === 'function' ? matchFilter(p, f) : true);
   // Also apply score tier filter
   const scoreTier = (el('f-score-tier') || {}).value || '';
-  let filteredLive = livePicks.filter(p => {
+  const filteredLive = livePicks.filter(p => {
     const s = p.score || 0;
     if (scoreTier === 'noise') return s < 30;
     if (scoreTier === 'paper') return s >= 30 && s < 50;
@@ -2750,9 +2708,6 @@ function _appendLivePnlCards(apiName) {
     if (scoreTier === 'conviction') return s >= 70;
     return true;
   });
-  if (window._winsPlaybookFilter && typeof isWinsPlaybookPick === 'function') {
-    filteredLive = filteredLive.filter(isWinsPlaybookPick);
-  }
   const activePnls = filteredLive.map(p => p.pnl_pct || 0);
   if (activePnls.length > 0) {
     const avgActivePnl = activePnls.reduce((a,b) => a+b, 0) / activePnls.length;
@@ -2977,48 +2932,6 @@ function getBaseVisibleClosedPicks() {
   return (D.picks?.recent_closed || []).filter(p => !isBlockedSystem(p.source_system));
 }
 
-function renderCryptoPipelinePanel(D) {
-  const panel = el('crypto-pipeline-panel');
-  if (!panel || !D || !D.summary) return;
-  const h = D.summary.crypto_pipeline_health;
-  const r = D.summary.portfolio_rubric;
-  const digest = D.summary.redis_bus_digest;
-  if (!h && !r && !digest) {
-    panel.innerHTML = '';
-    panel.style.display = 'none';
-    return;
-  }
-  const esc = function (s) {
-    return String(s || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
-  };
-  const parts = [];
-  if (h) {
-    parts.push('<div style="font-size:12px;margin:8px 0;padding:10px 12px;background:rgba(34,211,238,0.07);border-radius:10px;border:1px solid rgba(34,211,238,0.22);line-height:1.45">');
-    parts.push('<b style="color:var(--cyan)">Crypto book (post-gate)</b> ');
-    parts.push(String(h.active_crypto_count || 0) + ' rows · mean trust <b>' + String(h.mean_trust_score || 0) + '</b> · ');
-    parts.push(String(h.pct_with_forward_wr || 0) + '% with forward WR · ');
-    parts.push('<b>' + String(h.count_rr_ge_2 || 0) + '</b> with R:R≥2');
-    if (h.top_source_systems && h.top_source_systems.length) {
-      const top = h.top_source_systems.slice(0, 8).map(function (x) { return x.source + '(' + x.count + ')'; }).join(', ');
-      parts.push('<div style="margin-top:6px;font-size:11px;color:var(--text-dim)">Sources: ' + esc(top) + '</div>');
-    }
-    if (digest && digest.picks_tv_edge_boost_total != null) {
-      parts.push('<div style="margin-top:4px;font-size:11px;color:var(--text-dim)">TV rule-edge boosts (active+recent closed): <b>' + String(digest.picks_tv_edge_boost_total) + '</b> · bus topic <code style="font-size:10px">' + esc(digest.bus_topic || '') + '</code></div>');
-    }
-    parts.push('</div>');
-  }
-  if (r && r.criteria && r.criteria.length) {
-    parts.push('<details style="font-size:11px;margin:4px 0 10px;color:var(--text-dim)"><summary style="cursor:pointer;color:var(--cyan)">Why backtest ≠ portfolio science</summary>');
-    parts.push('<p style="margin:6px 0">' + esc(r.why_backtest_not_enough || '') + '</p><ul style="margin:4px 0;padding-left:18px">');
-    for (let i = 0; i < r.criteria.length; i++) {
-      parts.push('<li>' + esc((r.criteria[i] && r.criteria[i].text) || '') + '</li>');
-    }
-    parts.push('</ul></details>');
-  }
-  panel.innerHTML = parts.join('');
-  panel.style.display = parts.length ? 'block' : 'none';
-}
-
 function renderAuditIntegrityWarning(opts) {
   const box = el('audit-integrity-warning');
   if (!box) return;
@@ -3122,22 +3035,15 @@ function resetPickFilters() {
   window._provenOnlyFilter = false;
   window._scoreGateFilter = false;
   window._verifiedAlphaFilter = false;
-  window._winsPlaybookFilter = false;
-  window._convictionOnlyFilter = false;
-  window._winsPlaybookScoreMin = null;
   window._showTpHitPicks = false;
   window._showAllPicks = false;
   window._tradeWorthyFilter = false;
   window._leverageWorthyFilter = false;
-  // Proven Edge Mode: DEFAULT ON — institutional surface shows only SMART + Verified Alpha + Gold Standard
-  window._provenEdgeMode = true;
   _smartPickState.active = false;
   _smartPickState.keySet = null;
   _smartPickState.liveRows = [];
   _smartPickState.rowMap = null;
   _smartPickState.raw = null;
-  window._convictionFilter = null;
-  ['btn-tier-s','btn-tier-a','btn-tier-all'].forEach(id => { const b = document.getElementById(id); if (b) b.style.opacity = '0.6'; });
 
   const scoreTier = el('f-score-tier');
   if (scoreTier) scoreTier.value = '';
@@ -3193,7 +3099,7 @@ function renderSummary() {
   const purgedCount = cm.purged_count || 0;
   const f = typeof getFilters === 'function' ? getFilters() : {};
   const scoreTierVal = (el('f-score-tier') || {}).value || '';
-  const hasFilters = f.asset || f.system || f.status || f.dir || f.search || f.pnl || f.conf || f.age || f.tpRem || f.conflicts || window._scoreGateFilter || window._verifiedAlphaFilter || window._winsPlaybookFilter || window._convictionOnlyFilter || window._provenEdgeMode || scoreTierVal;
+  const hasFilters = f.asset || f.system || f.status || f.dir || f.search || f.pnl || f.conf || f.age || f.tpRem || f.conflicts || window._scoreGateFilter || window._verifiedAlphaFilter || scoreTierVal;
   const showFilterIndicator = hasFilters || !trustBookNarrowed();
 
   // When filters active, recompute stats from filtered picks
@@ -3234,34 +3140,6 @@ function renderSummary() {
     activePicks = activePicks.filter(isVerifiedAlphaPick);
     closedPicks = closedPicks.filter(isVerifiedAlphaPick);
   }
-  if (window._winsPlaybookFilter) {
-    activePicks = activePicks.filter(isWinsPlaybookPick);
-  }
-  // HIGH CONVICTION filter: only picks with conviction tier S/A/B or proven strat×symbol combos
-  if (window._convictionOnlyFilter) {
-    var _hcEliteSyms = ['DOTUSDT','SUIUSDT','LTCUSDT','XRPUSDT','NEARUSDT','LINKUSDT','ATOMUSDT','SOLUSDT','BNBUSDT','ADAUSDT','DOGEUSDT','ETHUSDT','BTCUSDT'];
-    var _hcEliteStrats = ['fear_greed_contrarian','keltner','obv_support_divergence','drawdown_recovery_rsi'];
-    activePicks = activePicks.filter(function(p) {
-      // Pass if has conviction tier S/A/B
-      if (p.hf_conviction_tier === 'S' || p.hf_conviction_tier === 'A' || p.hf_conviction_tier === 'B') return true;
-      if (p.conviction_tier === 'S' || p.conviction_tier === 'A' || p.conviction_tier === 'B') return true;
-      // Pass if proven strat×symbol combo
-      var sym = (p.symbol || '').toUpperCase();
-      var strat = (p.strategy || '').toLowerCase();
-      if (_hcEliteSyms.indexOf(sym) !== -1 && _hcEliteStrats.some(function(s) { return strat.indexOf(s) !== -1; })) return true;
-      // Pass if trust >= 6 AND forward WR >= 55%
-      var trust = Number(p.trust_score) || 0;
-      var fwdWr = Number(p.strat_fwd_wr || p.forward_wr) || 0;
-      if (fwdWr > 1.5) fwdWr = fwdWr / 100;
-      if (trust >= 6 && fwdWr >= 0.55) return true;
-      return false;
-    });
-  }
-  // Proven Edge Mode: filter summary stats to match the proven-edge view
-  if (window._provenEdgeMode && !window._showAllPicks) {
-    activePicks = activePicks.filter(isProvenEdgePick);
-    closedPicks = closedPicks.filter(isProvenEdgePick);
-  }
 
   let smartRows = (D.picks?.smart_picks || []).slice();
   if (hasFilters) smartRows = smartRows.filter(p => matchFilter(p, f));
@@ -3277,7 +3155,6 @@ function renderSummary() {
   else if (summaryScoreTier === 'trade') smartRows = smartRows.filter(p => (p.score || 0) >= 50);
   else if (summaryScoreTier === 'conviction') smartRows = smartRows.filter(p => (p.score || 0) >= 70);
   if (window._verifiedAlphaFilter) smartRows = smartRows.filter(isVerifiedAlphaPick);
-  if (window._winsPlaybookFilter) smartRows = smartRows.filter(isWinsPlaybookPick);
 
   // Compute filtered stats using the same win/loss/flat treatment as the backend.
   const totalActive = activePicks.length;
@@ -3673,7 +3550,6 @@ function renderSummary() {
       ? mismatchParts.join(' ') + ' All-assets should not collapse this hard without an explicit filter; treat this as an audit integrity issue until the visibility rules and runtime data source are re-checked.'
       : ''
   });
-  renderCryptoPipelinePanel(D);
   el('last-updated').textContent = D.generated_at ? new Date(D.generated_at).toLocaleString('en-US', { timeZone: 'America/New_York' }) + ' EST' : 'unknown';
   const tvEdge = D.summary && D.summary.tv_crypto_edge;
   const tvEl = el('tv-edge-meta');
@@ -3698,10 +3574,7 @@ function renderSummary() {
       if (!trustBookNarrowed()) tags.push('<span class="filter-tag" style="background:#0ea5e9;color:#04111f">All trust tiers</span>');
       if (window._provenOnlyFilter) tags.push('<span class="filter-tag" style="background:#22c55e;color:#000">Proven preset</span>');
       if (window._scoreGateFilter) tags.push('<span class="filter-tag" style="background:#a78bfa;color:#000">Score &ge; 24</span>');
-      if (window._provenEdgeMode) tags.push('<span class="filter-tag" style="background:#22c55e;color:#04111f">Proven Edge</span>');
       if (window._verifiedAlphaFilter) tags.push('<span class="filter-tag" style="background:#22d3ee;color:#04111f">Verified Alpha</span>');
-  if (window._winsPlaybookFilter) tags.push('<span class="filter-tag" style="background:#84cc16;color:#052e16">Wins: Crypto+VA</span>');
-  if (window._convictionOnlyFilter) tags.push('<span class="filter-tag" style="background:#a855f7;color:#fff">HIGH CONVICTION</span>');
       if (f.timeframe) tags.push('<span class="filter-tag">TF=' + f.timeframe + '</span>');
       if (f.asset) tags.push('<span class="filter-tag">' + f.asset + '</span>');
       if (f.system) tags.push('<span class="filter-tag">' + f.system.replace(/_/g,' ') + '</span>');
@@ -4406,10 +4279,8 @@ function populateFilters() {
   // Preferred order
   var assetOrder = ['CRYPTO','EQUITY','FOREX','COMMODITY','FUTURES','ETF'];
   var assetSel = el('f-asset');
-  // 2026-04-06: Clear existing options first to prevent duplicates (dropdown was
-  // being populated twice, causing every option to appear 2x). Keep only the "All" default.
+  // Clear existing options to prevent duplicates (keep "All" default)
   while (assetSel.options.length > 1) assetSel.remove(1);
-  // Blocklist: asset classes that shouldn't appear in trading dropdown
   var assetBlocklist = {'SPORTS': true, 'SPORT': true, 'BETTING': true};
   assetOrder.forEach(function(k) {
     if (assetSet[k] && !assetBlocklist[k]) {
@@ -4497,22 +4368,6 @@ function pickMatchesAssetFilter(pick, wantAsset) {
   if (want === 'CRYPTO') return symbolLooksLikeCryptoPair(pick.symbol || '');
   return false;
 }
-/** Cross-asset wins preset: CRYPTO + VA + top quartile of scores on current book + Kimi tier4+ liquidity when qv known. */
-function isWinsPlaybookPick(pick) {
-  if (!window._winsPlaybookFilter) return true;
-  if (!pick || !pickMatchesAssetFilter(pick, 'CRYPTO')) return false;
-  var rc = String(pick.research_cohort || '').toLowerCase();
-  var vaOk = (rc === 'verified_alpha') || isVerifiedAlphaPick(pick);
-  if (!vaOk) return false;
-  var minS = window._winsPlaybookScoreMin;
-  if (minS != null && minS !== '' && !isNaN(minS)) {
-    if ((parseFloat(pick.score) || 0) < minS) return false;
-  }
-  var qv = parseFloat(pick.quote_volume_24h);
-  if (isFinite(qv) && qv > 0 && qv < 10000000) return false;
-  return true;
-}
-
 function matchFilter(pick, f) {
   if (_smartPickState.active && _smartPickState.keySet && !_smartPickState.keySet.has(smartPickKey(pick)) && !_smartPickState.keySet.has(smartPickLooseKey(pick))) return false;
   if (f.timeframe && (pick.trade_timeframe||'').toUpperCase() !== f.timeframe) return false;
@@ -4533,13 +4388,6 @@ function matchFilter(pick, f) {
   // Conflict filter
   if (f.conflicts === 'no-conflict' && _conflictSymbols.has(pick.symbol)) return false;
   if (f.conflicts === 'conflict-only' && !_conflictSymbols.has(pick.symbol)) return false;
-  // Conviction tier filter
-  if (window._convictionFilter) {
-    const ct = classifyConvictionTier(pick);
-    if (window._convictionFilter === 'S' && ct !== 'S') return false;
-    if (window._convictionFilter === 'A+' && ct !== 'S' && ct !== 'A') return false;
-    if (window._convictionFilter === 'ALL' && ct !== 'S' && ct !== 'A' && ct !== 'B') return false;
-  }
   return true;
 }
 
@@ -5178,13 +5026,6 @@ function _picksTableInner(picks, cols) {
         const safeBadge = p.antigravity_safe ? ' <span style="font-size:8px;background:#22c55e33;color:#22c55e;border-radius:3px;padding:0 3px;margin-left:2px;font-weight:700" title="Institutional Proof: ML Confidence \u2265 80, Whale Index \u2265 60">SAFE</span>' : '';
         return `<td class="num" style="text-align:center"><span style="display:inline-block;min-width:32px;padding:3px 8px;border-radius:10px;font-weight:700;color:#fff;background:${color};font-size:11px;cursor:help;box-shadow:0 0 5px ${color}44" title="${tip}">${as}${safeBadge}</span></td>`;
       }
-      if (c.key === 'conviction_tier') {
-        const ct = classifyConvictionTier(p);
-        if (!ct) return `<td style="text-align:center"><span style="display:inline-block;min-width:20px;padding:2px 6px;border-radius:6px;font-weight:700;font-size:10px;color:#9ca3af;background:#374151;cursor:help" title="No Trade: Does not meet any conviction tier criteria. Low expected edge.">--</span></td>`;
-        const ctCfg = {S:{bg:'#f59e0b',label:'S',tip:'TIER S: Extremely High Conviction (95%+ expected WR). Fear-greed contrarian / RSI-vol-bounce on proven symbols.'},A:{bg:'#22c55e',label:'A',tip:'TIER A: High Conviction (80-90% expected WR). Expanded symbols, alt shorts in bear, WATCH strategies with fwd WR 55%+, or ejaguiar1 KING.'},B:{bg:'#3b82f6',label:'B',tip:'TIER B: Moderate Conviction (60-70% expected WR). Major-cap LONGs, high score+trust, or backtest-validated strategies.'}};
-        const cfg = ctCfg[ct];
-        return `<td style="text-align:center"><span style="display:inline-block;min-width:20px;padding:2px 6px;border-radius:6px;font-weight:700;font-size:11px;color:#fff;background:${cfg.bg};cursor:help;box-shadow:0 0 4px ${cfg.bg}66" title="${cfg.tip}">${cfg.label}</span></td>`;
-      }
       if (c.key === 'trust_score') {
         const ts = p.trust_score;
         if (ts == null) return `<td class="num" style="color:var(--text-dim)">\u2014</td>`;
@@ -5703,129 +5544,9 @@ function _picksTableInner(picks, cols) {
   return `<table class="data-table"><thead><tr>${hdrs}</tr></thead><tbody>${rows}</tbody></table>`;
 }
 
-// ========================================================================
-// Conviction Tier Classification System (2026-04-08)
-// ========================================================================
-// LEGACY Smart Picks (pre-2026-04-08):
-// - Backend score_pick() computed smart_score from 6 weighted dimensions:
-//   Direction matches regime (25%), Elite Score Quality (35%),
-//   Freshness (15%), TP upside remaining (15%), HTF alignment (10%),
-//   Proven Winner Boost (+8-15 pts)
-// - passes_smart_gate() required score >= per-asset floor
-//   (CRYPTO>=60, EQUITY>=50, FOREX>=75, COMMODITY>=60)
-// - Hard filters: no crypto shorts (15.3% WR), confidence >= 0.70,
-//   14 banned systems, R:R >= 1.2, TP remaining >= 10%
-//
-// NEW Conviction Tier System (2026-04-08):
-// - Data-driven from 3,484 closed picks + 27K ejaguiar1 backtests
-// - Tier S: st_fear_greed_contrarian on proven symbols (96% WR historical)
-// - Tier A: Alt SHORTs in bear + high-forward-WR WATCH strategies
-// - Tier B: Major-cap + proven strategies with adequate score
-// - Based on: SHARP_TOOLS_EDGE_MAP, FACTOR_RANKING_BY_ASSET_CLASS,
-//   EJAGUIAR1_STOCKS_BACKTEST_EDGE, TV_PORTFOLIO_LOSS_AUTOPSY
-// ========================================================================
-function classifyConvictionTier(pick) {
-  const sym = (pick.symbol || '').toUpperCase();
-  const dir = (pick.direction || '').toUpperCase();
-  const strat = (pick.strategy || pick.signal_type || '').toLowerCase();
-  const trustTier = (pick.trust_tier || '').toUpperCase();
-  const trustScore = parseFloat(pick.trust_score) || 0;
-  const score = parseFloat(pick.score) || 0;
-  const regime = (window._marketRegime || '').toUpperCase();
-
-  // Parse forward_wr with auto-scale (>1.5 means percentage, divide by 100)
-  let fwdWr = parseFloat(pick.forward_wr || pick.strat_fwd_wr || 0);
-  if (fwdWr > 1.5) fwdWr = fwdWr / 100.0;
-  const hasFwdWr = (pick.forward_wr != null || pick.strat_fwd_wr != null);
-
-  // === TIER S: "Extremely High Conviction" (95%+ expected WR) ===
-  // Fix 2026-04-07: strategy-specific symbol sets (UNIUSDT is 33% WR for fear_greed — NOT Tier S)
-  // TRXUSDT moved to Tier A (84.6% WR < 95% threshold)
-  const fearGreedCoreSyms = new Set(['DOTUSDT','SUIUSDT','LTCUSDT','NEARUSDT','XRPUSDT','BNBUSDT','LINKUSDT']);
-  const rsiVolBounceCoreSyms = new Set(['UNIUSDT','NEARUSDT']);
-  const isFearGreed = strat.includes('st_fear_greed_contrarian');
-  const isRsiVolBounce = strat.includes('st_rsi_vol_bounce');
-  // hasTierSStrat now combines strategy check AND symbol check
-  const hasTierSStrat = (isFearGreed && fearGreedCoreSyms.has(sym)) || (isRsiVolBounce && rsiVolBounceCoreSyms.has(sym));
-  const hasTierSTrust = trustTier === 'PROVEN' || trustScore >= 7;
-  const hasTierSFwdWr = !hasFwdWr || fwdWr >= 0.55;
-  const isLong = dir === 'LONG';
-  const notBear = !regime.includes('BEAR');
-
-  if (hasTierSStrat && hasTierSTrust && hasTierSFwdWr && isLong && notBear) {
-    return 'S';
-  }
-
-  // === TIER A: "High Conviction" (80-90% expected WR) ===
-  const hasFearGreedOrRsiStrat = isFearGreed || isRsiVolBounce; // for Tier A path 1
-  const tierAExpandedSyms = new Set(['LINKUSDT','ATOMUSDT','AVAXUSDT','SOLUSDT','ADAUSDT','BNBUSDT','ETHUSDT',
-    'DOTUSDT','SUIUSDT','LTCUSDT','NEARUSDT','XRPUSDT','TRXUSDT','UNIUSDT']);
-  const altShortSyms = new Set(['PEPEUSDT','DOGEUSDT','SHIBUSDT','SOLUSDT','KITEUSDT','BERAUSDT']);
-  const isBearOrChoppy = regime.includes('BEAR') || regime.includes('CHOPPY');
-
-  // A-path 1: fear_greed/rsi_vol_bounce on expanded symbols (includes TRXUSDT @84.6% WR)
-  if (hasFearGreedOrRsiStrat && tierAExpandedSyms.has(sym) && hasTierSTrust && hasTierSFwdWr && isLong && notBear) {
-    return 'A';
-  }
-  // A-path 2: SHORT on alt-short set in BEAR/CHOPPY
-  if (dir === 'SHORT' && altShortSyms.has(sym) && isBearOrChoppy) {
-    return 'A';
-  }
-  // A-path 3: WATCH tier with strong forward WR and decent score
-  if (trustTier === 'WATCH' && hasFwdWr && fwdWr >= 0.55 && score >= 50) {
-    return 'A';
-  }
-  // A-path 4: ejaguiar1 KING strategy (74% WR, 3550 trades)
-  if (strat.includes('justin_breakout_volume')) {
-    return 'A';
-  }
-  // A-path 5: obv_support_divergence on ARBUSDT (86.7% WR / 15 picks, forward-validated)
-  if (strat.includes('obv_support_divergence') && sym === 'ARBUSDT' && isLong) {
-    return 'A';
-  }
-
-  // === TIER B: "Moderate Conviction" (60-70% expected WR) ===
-  const majorCaps = new Set(['BTCUSDT','ETHUSDT']);
-  // btValidated: forward-tested strategies with 60-70% WR and 50+ trades (BLUEPRINT Tier 1/2)
-  const btValidated = ['keltner_compression','multi_period_rsi','vwap_deviation','drawdown_recovery_rsi',
-    'rsi_whaleconfirmed','soc_orderflow','orderflow_absorption','obv_support_divergence'];
-
-  // B-path 1: Major-cap LONG with proven strategy + score >= 40
-  if (majorCaps.has(sym) && isLong && (trustTier === 'PROVEN' || trustScore >= 5) && score >= 40) {
-    return 'B';
-  }
-  // B-path 2: High score + decent trust
-  if (score >= 60 && trustScore >= 5) {
-    return 'B';
-  }
-  // B-path 3: Backtest-validated strategy
-  if (btValidated.some(s => strat.includes(s))) {
-    return 'B';
-  }
-
-  return null; // No Trade
-}
-
-// Conviction tier state for filter buttons
-window._convictionFilter = null; // null = off, 'S' = S only, 'A+' = S+A, 'ALL' = S+A+B
-
-function applyConvictionFilter(level) {
-  window._convictionFilter = (window._convictionFilter === level) ? null : level;
-  // Update button active states
-  ['btn-tier-s','btn-tier-a','btn-tier-all'].forEach(id => {
-    const b = document.getElementById(id);
-    if (b) b.style.opacity = '0.6';
-  });
-  if (window._convictionFilter === 'S') { const b = document.getElementById('btn-tier-s'); if (b) b.style.opacity = '1'; }
-  if (window._convictionFilter === 'A+') { const b = document.getElementById('btn-tier-a'); if (b) b.style.opacity = '1'; }
-  if (window._convictionFilter === 'ALL') { const b = document.getElementById('btn-tier-all'); if (b) b.style.opacity = '1'; }
-  if (typeof onFilterChange === 'function') onFilterChange();
-}
-
 // All available columns - user can toggle visibility via gear icon
 const allActiveCols = [
   {key:'antigravity_score',label:'AGV', default:true, tip:'Antigravity Safe Trading Score (0-100). Institutional-grade safety metric. Incorporates Whale Intensity (WCI), ML Win Confidence, and Strategy Track Record.'},
-  {key:'conviction_tier',label:'CONV', default:true, tip:'Conviction Tier (S/A/B). S = 95%+ expected WR (fear-greed contrarian on proven symbols). A = 80-90% (alt shorts in bear, WATCH strategies with fwd WR 55%+). B = 60-70% (major-cap LONGs, high score). Data-driven from 3,484 closed picks.'},
   {key:'score',label:'Score', default:true},
   {key:'trust_score',label:'Trust', default:true, tip:'Trust Score (0-10). Combines: tier weight (0-7), freshness (+1), strategy edge (+1.5), regime alignment (+0.5). 8+ = HIGH (proven edge), 5-7 = MEDIUM (promising), 3-5 = LOW (early data). Prefer picks with Trust >= 5.'},
   {key:'_ic_regime',label:'Regime', default:true, tip:'Market regime at entry. BULL/BEAR/CHOPPY. Picks aligned with regime direction win more often.'},
@@ -6828,13 +6549,6 @@ function renderPicks() {
   if (window._verifiedAlphaFilter) {
     activePicks = activePicks.filter(isVerifiedAlphaPick);
   }
-  if (window._winsPlaybookFilter) {
-    activePicks = activePicks.filter(isWinsPlaybookPick);
-  }
-  // Proven Edge Mode (default ON): only show SMART + Verified Alpha + Gold Standard picks
-  if (window._provenEdgeMode && !_showAll) {
-    activePicks = activePicks.filter(isProvenEdgePick);
-  }
   // Auto-hide rapid_fire picks with score < 10 (v98.2: 212 picks avg score 8, pure noise)
   // Bypass when _showAllPicks is ON (show all rapid_fire picks including low-score)
   if (!_showAll) {
@@ -7161,7 +6875,6 @@ function renderPicks() {
   if (f.system) activeFilters.push({name: 'System', val: f.system.replace(/_/g,' ')});
   if (f.conflicts && f.conflicts !== '') activeFilters.push({name: 'Conflicts', val: f.conflicts});
   if (trustBookNarrowed()) activeFilters.push({name: 'Trust', val: window._provenOnlyFilter ? 'Proven preset' : 'HF book', tip: window._provenOnlyFilter ? 'Proven preset: only picks from systems explicitly tagged PROVEN in the trust registry.' : 'HF book (Hedge-Fund book): only picks with trust_tier = PROVEN or DEVELOPING. Filters out WATCH/UNPROVEN/PROBATION/SANDBOX/DEMOTED tiers. This is the default high-quality view. Click Show All Picks to turn off.'});
-  if (window._provenEdgeMode) activeFilters.push({name: 'View', val: 'Proven Edge', tip: 'Proven Edge Mode (default): showing only SMART Picks + Verified Alpha + Gold Standard strategies. Click the green button to see all picks.'});
   if (_smartPickState.active) activeFilters.push({name: 'Mode', val: 'Smart Picks'});
   if (window._scoreGateFilter) activeFilters.push({name: 'Gate', val: 'Score \u2265 24'});
   const _scoreTierV = (el('f-score-tier') || {}).value || '';
@@ -7233,7 +6946,7 @@ function renderPicks() {
     warningSection = `<div style="margin-bottom:8px;font-size:12px;color:#ef4444;cursor:pointer" onclick="document.querySelectorAll('.tab-btn').forEach(b=>b.classList.remove('active'));document.querySelectorAll('.tab-content').forEach(c=>c.classList.remove('active'));document.getElementById('tab-btn-warnings').classList.add('active');document.getElementById('tab-warnings').classList.add('active');">\u26a0\ufe0f ${warnCount} warning${warnCount!==1?'s':''} (conflicts & correlated exposure) \u2014 <u>view Warnings tab</u></div>`;
   }
   // Integrity check: warn if visible count is very low with no user filters active
-  const _hasUserFilters = !!(getFilters().asset || getFilters().system || getFilters().status || getFilters().dir || getFilters().search || getFilters().pnl || getFilters().conf || getFilters().age || _smartPickState.active || trustBookNarrowed() || window._provenEdgeMode);
+  const _hasUserFilters = !!(getFilters().asset || getFilters().system || getFilters().status || getFilters().dir || getFilters().search || getFilters().pnl || getFilters().conf || getFilters().age || _smartPickState.active || trustBookNarrowed());
   const _backendActiveCount = ((D.picks && D.picks.active) || []).length;
   if (!_hasUserFilters && activePicks.length < 20 && _backendActiveCount > 50) {
     warningSection = `<div style="margin-bottom:12px;padding:10px 14px;background:rgba(239,68,68,0.12);border:2px solid #ef4444;border-radius:8px;font-size:13px;color:#fca5a5">\u26a0\ufe0f <strong>DATA INTEGRITY WARNING:</strong> Only ${activePicks.length} picks are visible with no filters applied, but the backend has ${_backendActiveCount} active picks. This is likely a stale-embedded-data issue (page loaded with old HTML before fresh JSON arrived). <strong>Hard-refresh the page (Ctrl+Shift+R)</strong> to reload the latest data.</div>` + warningSection;
@@ -7288,18 +7001,6 @@ function renderPicks() {
   const _showAllLabel = window._showAllPicks ? `Hide Filtered (${_activeCount})` : `Show All Picks (${_allRawCount})`;
   const _showAllBtn = ` <button id="btn-show-all-picks" style="background:${window._showAllPicks ? 'linear-gradient(135deg,#f59e0b,#b45309)' : 'linear-gradient(135deg,#374151,#1f2937)'};color:#fff;border:none;border-radius:6px;padding:4px 12px;font-weight:600;font-size:11px;cursor:pointer;vertical-align:middle;margin-left:6px" title="Toggle between quality-gated view (hides BANNED/UNTRUSTED trust tiers, blocked systems, stale picks, low-score rapid_fire) and FULL candidate pool. Entry-price sanity check is always applied.">${_showAllLabel}</button>`;
   const _resolvedNote = (_tpHitCount + _slHitCount) > 0 ? ` <span style="font-size:11px;color:#6b7280;margin-left:4px">(${_tpHitCount} TP + ${_slHitCount} SL resolved, hidden)</span>` : '';
-  // Proven Edge Mode toggle button and badge count
-  const _totalBeforeProvenEdge = (() => {
-    const src = D.picks?.active || [];
-    return src.filter(p => { const e = parseFloat(p.entry_price) || 0; return e > 0 && e < 1000000; }).length;
-  })();
-  const _provenEdgeLabel = window._provenEdgeMode
-    ? `Proven Edge (${activePicks.length} of ${_totalBeforeProvenEdge})`
-    : `Show Proven Edge Only`;
-  const _provenEdgeBtn = ` <button id="btn-proven-edge" style="background:${window._provenEdgeMode ? 'linear-gradient(135deg,#22c55e,#059669)' : 'linear-gradient(135deg,#374151,#1f2937)'};color:#fff;border:none;border-radius:6px;padding:4px 12px;font-weight:700;font-size:11px;cursor:pointer;vertical-align:middle;margin-left:6px;box-shadow:${window._provenEdgeMode ? '0 0 8px rgba(34,197,94,0.4)' : 'none'}" title="Toggle Proven Edge view: shows only SMART Picks + Verified Alpha + Gold Standard strategies (DSR-validated). Default ON for institutional quality.">${window._provenEdgeMode ? '\u{1F3AF} ' : ''}${_provenEdgeLabel}</button>`;
-  const _provenEdgeBadge = window._provenEdgeMode
-    ? ` <span style="font-size:11px;color:#22c55e;margin-left:6px;font-weight:600;background:rgba(34,197,94,0.1);padding:2px 8px;border-radius:4px;border:1px solid rgba(34,197,94,0.3)">Showing ${activePicks.length} proven picks (${_totalBeforeProvenEdge} total available)</span>`
-    : '';
   // ?? IC Winner Predictor Summary Stats ??
   const _icRegimeAligned = activePicks.filter(p => {
     const dir = (p.direction || p.signal_type || '').toUpperCase();
@@ -7400,193 +7101,20 @@ function renderPicks() {
     consensusTierHtml += `<div style="margin-top:8px;font-size:10px;color:#6b7280;font-style:italic">Based on ${_consensusPicks.length} picks across ${_cList.length} consensus groups. Bonuses applied: ULTRA +15 elite/+3 trust, STRONG +10/+2, MODERATE +5/+1.</div>`;
     consensusTierHtml += `</div>`;
   }
-  // === ENHANCEMENT 1: Score vs PnL Correlation Widget ===
-  let _scorePnlWidget = '';
-  {
-    const _spPicks = activePicks.filter(p => p.score != null && p.pnl_pct != null);
-    const _buckets = [{lo:0,hi:19,label:'0-19'},{lo:20,hi:39,label:'20-39'},{lo:40,hi:59,label:'40-59'},{lo:60,hi:79,label:'60-79'},{lo:80,hi:999,label:'80+'}];
-    let _bucketRows = '';
-    _buckets.forEach(b => {
-      const bp = _spPicks.filter(p => (p.score||0) >= b.lo && (p.score||0) <= b.hi);
-      const cnt = bp.length;
-      const avgPnl = cnt > 0 ? (bp.reduce((s,p) => s + (p.pnl_pct||0), 0) / cnt).toFixed(2) : '—';
-      const greenPct = cnt > 0 ? ((bp.filter(p => (p.pnl_pct||0) > 0).length / cnt) * 100).toFixed(0) : '—';
-      const pnlColor = cnt > 0 ? (parseFloat(avgPnl) >= 0 ? '#22c55e' : '#ef4444') : '#6b7280';
-      _bucketRows += `<tr style="border-bottom:1px solid rgba(255,255,255,0.04)"><td style="padding:4px 8px;color:#e2e8f0;font-size:11px">${b.label}</td><td style="padding:4px 8px;text-align:center;color:#94a3b8;font-size:11px">${cnt}</td><td style="padding:4px 8px;text-align:center;color:${pnlColor};font-size:11px;font-weight:600">${avgPnl}%</td><td style="padding:4px 8px;text-align:center;color:${cnt > 0 && parseFloat(greenPct) >= 50 ? '#22c55e' : '#ef4444'};font-size:11px">${greenPct}${cnt > 0 ? '%' : ''}</td></tr>`;
-    });
-    // Spearman rank correlation
-    let _corrVal = 0, _corrLabel = 'n/a', _corrColor = '#6b7280';
-    if (_spPicks.length >= 5) {
-      const _rankArr = (arr) => { const sorted = arr.map((v,i) => ({v,i})).sort((a,b) => a.v - b.v); const ranks = new Array(arr.length); sorted.forEach((o,r) => { ranks[o.i] = r + 1; }); return ranks; };
-      const rS = _rankArr(_spPicks.map(p => p.score||0));
-      const rP = _rankArr(_spPicks.map(p => p.pnl_pct||0));
-      const n = _spPicks.length;
-      const d2 = rS.reduce((s,v,i) => s + Math.pow(v - rP[i], 2), 0);
-      _corrVal = (1 - (6 * d2) / (n * (n * n - 1))).toFixed(3);
-      if (parseFloat(_corrVal) > 0.15) { _corrLabel = 'strong'; _corrColor = '#22c55e'; }
-      else if (parseFloat(_corrVal) >= 0) { _corrLabel = 'weak'; _corrColor = '#fbbf24'; }
-      else { _corrLabel = 'inverted'; _corrColor = '#ef4444'; }
-    }
-    _scorePnlWidget = `<div style="margin:12px 0;border:1px solid #334155;border-radius:8px;background:#0f172a;overflow:hidden">` +
-      `<div onclick="this.nextElementSibling.style.display=this.nextElementSibling.style.display==='none'?'block':'none';this.querySelector('.spw-arrow').textContent=this.nextElementSibling.style.display==='none'?'\u25B6':'\u25BC'" style="padding:10px 14px;cursor:pointer;display:flex;align-items:center;gap:8px;background:rgba(255,255,255,0.03)">` +
-      `<span class="spw-arrow" style="font-size:10px;color:#94a3b8">\u25B6</span>` +
-      `<span style="font-size:13px;font-weight:600;color:#e2e8f0">Score vs Live PnL (correlation check)</span>` +
-      `<span style="margin-left:auto;font-size:11px;color:${_corrColor};font-weight:600">r = ${_corrVal} (${_corrLabel})</span>` +
-      `</div>` +
-      `<div style="display:none;padding:12px 14px">` +
-      `<table style="width:100%;border-collapse:collapse;margin-bottom:8px"><thead><tr style="border-bottom:1px solid #334155"><th style="text-align:left;padding:4px 8px;color:#6b7280;font-size:10px;text-transform:uppercase">Score</th><th style="text-align:center;padding:4px 8px;color:#6b7280;font-size:10px;text-transform:uppercase">Count</th><th style="text-align:center;padding:4px 8px;color:#6b7280;font-size:10px;text-transform:uppercase">Avg PnL</th><th style="text-align:center;padding:4px 8px;color:#6b7280;font-size:10px;text-transform:uppercase">Green%</th></tr></thead><tbody>${_bucketRows}</tbody></table>` +
-      `<div style="font-size:10px;color:#6b7280;font-style:italic">Based on ${_spPicks.length} picks with both score and live PnL data. Spearman rank correlation: green (>0.15) = scoring works, yellow (0-0.15) = weak, red (<0) = anti-predictive.</div>` +
-      `</div></div>`;
-  }
-
-  // === ENHANCEMENT 2 & 3: Shadow Track + What-If Gate Simulator ===
-  let _shadowTrackHtml = '';
-  let _whatIfGateHtml = '';
-  {
-    const _rawPool = (D.picks?.active_raw && D.picks.active_raw.length) ? D.picks.active_raw : [];
-    const _activeIds = new Set(activePicks.map(p => (p.symbol||'') + '|' + (p.strategy||'') + '|' + (p.direction||p.signal_type||'')));
-    const _shadowPicks = _rawPool.filter(p => !_activeIds.has((p.symbol||'') + '|' + (p.strategy||'') + '|' + (p.direction||p.signal_type||'')));
-
-    // --- What-If Gate Simulator (Enhancement 3) ---
-    const _gatePresets = {
-      hf_strict: { label: 'HF Strict (current)', scoreCrypto: 60, scoreEquity: 50, blockBanned: true, blockUntrusted: true, dirConflict: true, staleness: 72, trustMin: 0, confMin: 0, maxPerSymbol: 999 },
-      loose: { label: 'Loose', scoreCrypto: 30, scoreEquity: 30, blockBanned: true, blockUntrusted: false, dirConflict: false, staleness: 96, trustMin: 0, confMin: 0, maxPerSymbol: 999 },
-      ultra_strict: { label: 'Ultra-Strict', scoreCrypto: 70, scoreEquity: 70, blockBanned: true, blockUntrusted: true, dirConflict: true, staleness: 72, trustMin: 6, confMin: 0.70, maxPerSymbol: 3 }
-    };
-    const _applyGate = (picks, cfg) => {
-      const _isCrypto = (p) => { const s = (p.symbol||'').toUpperCase(); return s.endsWith('USDT') || s.endsWith('BTC') || s.endsWith('USD') || s.includes('BINANCE') || (p.asset_class||'').toLowerCase() === 'crypto'; };
-      let filtered = picks.filter(p => {
-        const score = p.score || 0;
-        const minScore = _isCrypto(p) ? cfg.scoreCrypto : cfg.scoreEquity;
-        if (score < minScore) return false;
-        const tier = (p.trust_tier||'').toUpperCase();
-        if (cfg.blockBanned && tier === 'BANNED') return false;
-        if (cfg.blockUntrusted && (tier === 'UNTRUSTED' || tier === 'WATCH')) return false;
-        if (cfg.trustMin > 0 && (parseFloat(p.trust_score)||0) < cfg.trustMin) return false;
-        if (cfg.confMin > 0 && (parseFloat(p.confidence)||0) < cfg.confMin) return false;
-        return true;
-      });
-      if (cfg.maxPerSymbol < 999) {
-        const symCount = {};
-        filtered = filtered.filter(p => {
-          const sym = p.symbol||'?';
-          symCount[sym] = (symCount[sym]||0) + 1;
-          return symCount[sym] <= cfg.maxPerSymbol;
-        });
-      }
-      return filtered;
-    };
-    const _gateStats = (picks) => {
-      const cnt = picks.length;
-      const avgScore = cnt > 0 ? (picks.reduce((s,p) => s + (p.score||0), 0) / cnt).toFixed(1) : '—';
-      const avgPnl = cnt > 0 ? (picks.reduce((s,p) => s + (p.pnl_pct||0), 0) / cnt).toFixed(2) : '—';
-      const wr = cnt > 0 ? ((picks.filter(p => (p.pnl_pct||0) > 0).length / cnt) * 100).toFixed(0) : '—';
-      return { cnt, avgScore, avgPnl, wr };
-    };
-    if (_rawPool.length > 0) {
-      let _wifRows = '';
-      Object.entries(_gatePresets).forEach(([key, cfg]) => {
-        const gp = _applyGate(_rawPool, cfg);
-        const st = _gateStats(gp);
-        const pnlColor = st.cnt > 0 ? (parseFloat(st.avgPnl) >= 0 ? '#22c55e' : '#ef4444') : '#6b7280';
-        const isCurrent = key === 'hf_strict';
-        _wifRows += `<tr style="border-bottom:1px solid rgba(255,255,255,0.04);${isCurrent ? 'background:rgba(34,197,94,0.06)' : ''}"><td style="padding:5px 8px;color:#e2e8f0;font-size:11px;font-weight:${isCurrent?700:400}">${cfg.label}</td><td style="padding:5px 8px;text-align:center;color:#94a3b8;font-size:11px">${st.cnt}</td><td style="padding:5px 8px;text-align:center;color:#94a3b8;font-size:11px">${st.avgScore}</td><td style="padding:5px 8px;text-align:center;color:${pnlColor};font-size:11px;font-weight:600">${st.avgPnl}%</td><td style="padding:5px 8px;text-align:center;color:${st.cnt > 0 && parseFloat(st.wr) >= 50 ? '#22c55e' : '#ef4444'};font-size:11px">${st.wr}%</td></tr>`;
-      });
-      _whatIfGateHtml = `<div style="margin:12px 0;border:1px solid #334155;border-radius:8px;background:#0f172a;overflow:hidden">` +
-        `<div onclick="this.nextElementSibling.style.display=this.nextElementSibling.style.display==='none'?'block':'none';this.querySelector('.wig-arrow').textContent=this.nextElementSibling.style.display==='none'?'\u25B6':'\u25BC'" style="padding:10px 14px;cursor:pointer;display:flex;align-items:center;gap:8px;background:rgba(255,255,255,0.03)">` +
-        `<span class="wig-arrow" style="font-size:10px;color:#94a3b8">\u25B6</span>` +
-        `<span style="font-size:13px;font-weight:600;color:#e2e8f0">What-If Gate Simulator</span>` +
-        `<span style="margin-left:auto;font-size:10px;color:#6b7280">${_rawPool.length} raw candidates</span>` +
-        `</div>` +
-        `<div style="display:none;padding:12px 14px">` +
-        `<div style="font-size:10px;color:#6b7280;margin-bottom:8px">Side-by-side comparison of gate presets applied to full raw pool (${_rawPool.length} picks):</div>` +
-        `<table style="width:100%;border-collapse:collapse;margin-bottom:8px"><thead><tr style="border-bottom:1px solid #334155"><th style="text-align:left;padding:4px 8px;color:#6b7280;font-size:10px;text-transform:uppercase">Preset</th><th style="text-align:center;padding:4px 8px;color:#6b7280;font-size:10px;text-transform:uppercase">Picks</th><th style="text-align:center;padding:4px 8px;color:#6b7280;font-size:10px;text-transform:uppercase">Avg Score</th><th style="text-align:center;padding:4px 8px;color:#6b7280;font-size:10px;text-transform:uppercase">Avg PnL</th><th style="text-align:center;padding:4px 8px;color:#6b7280;font-size:10px;text-transform:uppercase">WR%</th></tr></thead><tbody>${_wifRows}</tbody></table>` +
-        `<div style="font-size:10px;color:#6b7280"><b>HF Strict:</b> score\u226560 crypto/\u226550 equity, BANNED+UNTRUSTED blocked, direction conflict killed. <b>Loose:</b> score\u226530, only BANNED blocked, staleness 96h. <b>Ultra-Strict:</b> score\u226570, trust\u22656, conf\u22650.70, max 3/symbol.</div>` +
-        `</div></div>`;
-    }
-
-    // --- Shadow Track Panel (Enhancement 2) ---
-    if (_shadowPicks.length > 0) {
-      const _shCnt = _shadowPicks.length;
-      const _shAvgPnl = (_shadowPicks.reduce((s,p) => s + (p.pnl_pct||0), 0) / _shCnt).toFixed(2);
-      const _shWr = ((_shadowPicks.filter(p => (p.pnl_pct||0) > 0).length / _shCnt) * 100).toFixed(0);
-      const _acCnt = activePicks.length;
-      const _acAvgPnl = _acCnt > 0 ? (activePicks.reduce((s,p) => s + (p.pnl_pct||0), 0) / _acCnt).toFixed(2) : '0.00';
-      const _delta = (parseFloat(_shAvgPnl) - parseFloat(_acAvgPnl)).toFixed(2);
-      const _deltaColor = parseFloat(_delta) > 0 ? '#ef4444' : '#22c55e';
-      const _shWarning = parseFloat(_shAvgPnl) > parseFloat(_acAvgPnl) ? `<div style="margin-top:8px;padding:8px 12px;border-radius:6px;background:rgba(239,68,68,0.12);border:1px solid rgba(239,68,68,0.3);font-size:11px;color:#fca5a5;font-weight:600">\u26A0 Gates may be filtering alpha — shadow pool outperforms active pool by ${Math.abs(parseFloat(_delta))}pp. Review quality_gates.py thresholds.</div>` : '';
-      let _shRows = '';
-      const _shTop = _shadowPicks.sort((a,b) => Math.abs(b.pnl_pct||0) - Math.abs(a.pnl_pct||0)).slice(0, 25);
-      _shTop.forEach(p => {
-        const dir = (p.direction||p.signal_type||'').toUpperCase();
-        const dirC = dir.includes('LONG') ? '#22c55e' : '#ef4444';
-        const pnl = (p.pnl_pct||0).toFixed(2);
-        const pnlC = parseFloat(pnl) >= 0 ? '#22c55e' : '#ef4444';
-        const entry = parseFloat(p.entry_price||0).toPrecision(6);
-        const cur = parseFloat(p.current_price||p._livePrice||0).toPrecision(6);
-        _shRows += `<tr style="border-bottom:1px solid rgba(255,255,255,0.04)"><td style="padding:4px 8px;color:#e2e8f0;font-size:11px;font-weight:600">${p.symbol||'?'}</td><td style="padding:4px 8px;color:${dirC};font-size:11px">${dir.includes('LONG')?'LONG':'SHORT'}</td><td style="padding:4px 8px;color:#94a3b8;font-size:10px" title="${p.source_system||''}">${(p.strategy||'').substring(0,20)}</td><td style="padding:4px 8px;color:#94a3b8;font-size:10px">${entry}</td><td style="padding:4px 8px;color:#94a3b8;font-size:10px">${cur}</td><td style="padding:4px 8px;color:${pnlC};font-size:11px;font-weight:600">${parseFloat(pnl)>=0?'+':''}${pnl}%</td><td style="padding:4px 8px;color:#6b7280;font-size:10px">${(p.score||0).toFixed(0)}</td></tr>`;
-      });
-      _shadowTrackHtml = `<div style="margin:12px 0;border:1px solid #334155;border-radius:8px;background:#0f172a;overflow:hidden">` +
-        `<div onclick="this.nextElementSibling.style.display=this.nextElementSibling.style.display==='none'?'block':'none';this.querySelector('.st-arrow').textContent=this.nextElementSibling.style.display==='none'?'\u25B6':'\u25BC'" style="padding:10px 14px;cursor:pointer;display:flex;align-items:center;gap:8px;background:rgba(255,255,255,0.03)">` +
-        `<span class="st-arrow" style="font-size:10px;color:#94a3b8">\u25B6</span>` +
-        `<span style="font-size:13px;font-weight:600;color:#e2e8f0">Shadow Track \u2014 What Gated-Out Picks Would Have Done</span>` +
-        `<span style="margin-left:auto;font-size:10px;color:#6b7280">${_shCnt} shadow picks</span>` +
-        `</div>` +
-        `<div style="display:none;padding:12px 14px">` +
-        `<div style="display:flex;gap:16px;margin-bottom:10px;flex-wrap:wrap">` +
-        `<div style="padding:8px 14px;border-radius:6px;background:rgba(255,255,255,0.04);border:1px solid #334155;font-size:11px"><span style="color:#6b7280">Gated pool:</span> <span style="color:#e2e8f0;font-weight:600">${_shCnt} picks</span>, avg PnL <span style="color:${parseFloat(_shAvgPnl)>=0?'#22c55e':'#ef4444'};font-weight:600">${_shAvgPnl}%</span>, WR <span style="font-weight:600">${_shWr}%</span></div>` +
-        `<div style="padding:8px 14px;border-radius:6px;background:rgba(34,197,94,0.06);border:1px solid rgba(34,197,94,0.2);font-size:11px"><span style="color:#6b7280">Active pool:</span> <span style="color:#e2e8f0;font-weight:600">${_acCnt} picks</span>, avg PnL <span style="color:${parseFloat(_acAvgPnl)>=0?'#22c55e':'#ef4444'};font-weight:600">${_acAvgPnl}%</span></div>` +
-        `<div style="padding:8px 14px;border-radius:6px;background:rgba(255,255,255,0.04);border:1px solid ${_deltaColor}44;font-size:11px"><span style="color:#6b7280">Delta:</span> <span style="color:${_deltaColor};font-weight:700">${parseFloat(_delta)>=0?'+':''}${_delta}pp</span></div>` +
-        `</div>` +
-        _shWarning +
-        `<table style="width:100%;border-collapse:collapse;margin-top:8px"><thead><tr style="border-bottom:1px solid #334155"><th style="text-align:left;padding:4px 8px;color:#6b7280;font-size:10px;text-transform:uppercase">Symbol</th><th style="text-align:left;padding:4px 8px;color:#6b7280;font-size:10px;text-transform:uppercase">Dir</th><th style="text-align:left;padding:4px 8px;color:#6b7280;font-size:10px;text-transform:uppercase">Strategy</th><th style="text-align:left;padding:4px 8px;color:#6b7280;font-size:10px;text-transform:uppercase">Entry</th><th style="text-align:left;padding:4px 8px;color:#6b7280;font-size:10px;text-transform:uppercase">Current</th><th style="text-align:center;padding:4px 8px;color:#6b7280;font-size:10px;text-transform:uppercase">PnL</th><th style="text-align:center;padding:4px 8px;color:#6b7280;font-size:10px;text-transform:uppercase">Score</th></tr></thead><tbody>${_shRows}</tbody></table>` +
-        `<div style="margin-top:6px;font-size:10px;color:#6b7280;font-style:italic">Showing top ${Math.min(25, _shCnt)} of ${_shCnt} gated-out picks by absolute PnL. These picks exist in active_raw but were filtered by quality gates.</div>` +
-        `</div></div>`;
-    }
-  }
-
-  // Conviction tier summary banner
-  let _convTierBanner = '';
-  if (window._convictionFilter || _smartPickState.active) {
-    const _ctCounts = {S:0,A:0,B:0,none:0};
-    activePicks.forEach(p => { const ct = classifyConvictionTier(p); if (ct === 'S') _ctCounts.S++; else if (ct === 'A') _ctCounts.A++; else if (ct === 'B') _ctCounts.B++; else _ctCounts.none++; });
-    _convTierBanner = `<div style="display:flex;align-items:center;gap:8px;padding:8px 12px;margin-bottom:8px;background:#0f172a;border:1px solid #334155;border-radius:8px;font-size:12px">` +
-      `<span style="color:#94a3b8;font-weight:600">Conviction:</span>` +
-      `<span style="background:#f59e0b;color:#fff;padding:2px 8px;border-radius:4px;font-weight:700">S: ${_ctCounts.S}</span>` +
-      `<span style="background:#22c55e;color:#fff;padding:2px 8px;border-radius:4px;font-weight:700">A: ${_ctCounts.A}</span>` +
-      `<span style="background:#3b82f6;color:#fff;padding:2px 8px;border-radius:4px;font-weight:700">B: ${_ctCounts.B}</span>` +
-      `<span style="background:#374151;color:#9ca3af;padding:2px 8px;border-radius:4px;font-weight:700">No Trade: ${_ctCounts.none}</span>` +
-      `</div>`;
-  }
-
-  el('tab-active').innerHTML = regimeBanner + warningSection + consensusTierHtml + `<h2 style="margin-bottom:12px">Active Picks (${activePicks.length})${filterNote}${_provenEdgeBtn}${_provenEdgeBadge}${_tpHitBtn}${_showAllBtn}${_resolvedNote}</h2>` + _convTierBanner + icSummaryBar + _scorePnlWidget + picksTable(activePicks, activeCols) + _whatIfGateHtml + _shadowTrackHtml;
-  // Wire Proven Edge toggle button
-  const _provenEdgeBtnEl = document.getElementById('btn-proven-edge');
-  if (_provenEdgeBtnEl) _provenEdgeBtnEl.addEventListener('click', () => {
-    window._provenEdgeMode = !window._provenEdgeMode;
-    // When turning OFF proven edge, re-enable trust book as a milder filter
-    if (!window._provenEdgeMode) {
-      window._hfTrustBook = true;
-    }
-    if (typeof syncTrustBookUi === 'function') syncTrustBookUi();
-    renderSummary();
-    renderPicks();
-    if (typeof renderVerifiedAlpha === 'function') renderVerifiedAlpha();
-  });
+  el('tab-active').innerHTML = regimeBanner + warningSection + consensusTierHtml + `<h2 style="margin-bottom:12px">Active Picks (${activePicks.length})${filterNote}${_tpHitBtn}${_showAllBtn}${_resolvedNote}</h2>` + icSummaryBar + picksTable(activePicks, activeCols);
   // Wire TP HIT toggle button
   const _tpBtn = document.getElementById('btn-tp-hit-toggle');
   if (_tpBtn) _tpBtn.addEventListener('click', () => { window._showTpHitPicks = !window._showTpHitPicks; renderSummary(); renderPicks(); });
   const _showAllBtnEl = document.getElementById('btn-show-all-picks');
   if (_showAllBtnEl) _showAllBtnEl.addEventListener('click', () => {
     window._showAllPicks = !window._showAllPicks;
-    // When toggling to "Show All", also drop ALL quality filters including proven edge.
+    // When toggling to "Show All", also drop HF-book trust narrowing and proven-only.
+    // Without this, renderPicks() still filters by trustBookNarrowed() and user sees no change.
     if (window._showAllPicks) {
       window._hfTrustBook = false;
       window._provenOnlyFilter = false;
-      window._provenEdgeMode = false;
     } else {
-      // Restore proven edge as default when going back to filtered view
-      window._provenEdgeMode = true;
+      window._hfTrustBook = true;
     }
     if (typeof syncTrustBookUi === 'function') syncTrustBookUi();
     renderSummary();
@@ -7626,70 +7154,6 @@ function toxicConcBadgeHtml(s) {
     ' of abs(per-symbol PnL) mass. Headline system PnL can be misleading.'
   );
   return '<span style="display:inline-block;margin-left:4px;padding:1px 6px;border-radius:4px;font-size:9px;font-weight:700;background:rgba(239,68,68,0.22);color:#fecaca;border:1px solid rgba(239,68,68,0.5);cursor:help;vertical-align:middle" title="' + tip + '">TOXIC ' + sym + '</span>';
-}
-
-// Hedge-fund conviction tiers (S / A / B) — payload: extreme_conviction + per-pick hf_conviction_tier
-function buildHedgeFundConvictionSection() {
-  var act = (D.picks && D.picks.active) ? D.picks.active : [];
-  var ec = D.extreme_conviction || {};
-  var counts = ec.counts_visible_active || { S: 0, A: 0, B: 0 };
-
-  function esc(t) {
-    return String(t || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
-  }
-
-  function rowHtml(p, tierLabel) {
-    var sym = esc(p.symbol || '');
-    var strat = esc(String(p.strategy || '').replace(/_/g, ' '));
-    var dir = esc(p.direction || '');
-    var el = p.elite_score != null ? fmt(p.elite_score, 0) : '\u2014';
-    var wrRaw = p.strat_fwd_wr != null ? p.strat_fwd_wr : p.forward_wr;
-    var wr = wrRaw != null ? fmt(wrRaw, 1) + '%' : '\u2014';
-    var rs = (p.hf_conviction_reasons && p.hf_conviction_reasons.length) ? esc(p.hf_conviction_reasons.join(', ')) : '';
-    var regime = esc([p.btc_regime, p.regime_at_entry, p.regime].filter(Boolean).join(' / ') || '\u2014');
-    var tc = tierLabel === 'S' ? '#fbbf24' : tierLabel === 'A' ? '#22d3ee' : '#a78bfa';
-    var shortR = rs.length > 48 ? rs.slice(0, 48) + '\u2026' : rs;
-    return '<tr><td><span style="font-weight:800;color:' + tc + '">' + tierLabel + '</span></td>' +
-      '<td style="font-weight:700">' + sym + '</td><td>' + dir + '</td><td style="font-size:11px;max-width:220px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap" title="' + strat + '">' + strat + '</td>' +
-      '<td class="num">' + el + '</td><td class="num">' + wr + '</td><td style="font-size:10px;color:var(--text-dim);max-width:140px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap" title="' + regime + '">' + regime + '</td>' +
-      '<td style="font-size:10px;color:var(--text-dim);max-width:160px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap" title="' + rs + '">' + shortR + '</td></tr>';
-  }
-
-  var sRows = act.filter(function(p) { return p.hf_conviction_tier === 'S'; }).map(function(p) { return rowHtml(p, 'S'); }).join('');
-  var aRows = act.filter(function(p) { return p.hf_conviction_tier === 'A'; }).map(function(p) { return rowHtml(p, 'A'); }).join('');
-  var bRows = act.filter(function(p) { return p.hf_conviction_tier === 'B'; }).map(function(p) { return rowHtml(p, 'B'); }).join('');
-
-  var disclaimer = '<p style="font-size:11px;color:var(--text-dim);margin:0 0 10px;line-height:1.45"><strong>Not financial advice.</strong> Tiers are <em>rule-based tags</em> from internal research (fear/greed \u00d7 symbol, forward WR, trust tier, regime text, elite band). <strong>No guarantee</strong> of future performance. Tier S/A LONG requires bull/neutral regime text on the pick\u2014many rows have no regime field yet.</p>';
-
-  var criteria = '<ul style="font-size:11px;color:#cbd5e1;margin:0 0 12px;padding-left:18px;line-height:1.5">' +
-    '<li><strong style="color:#fbbf24">Tier S</strong>: st_fear_greed_contrarian, core symbols (DOT/SUI/LTC/NEAR/XRP), PROVEN, LONG, fwd WR \u2265 55%, \u2265 5 trades, elite 41\u201380, bull/neutral regime.</li>' +
-    '<li><strong style="color:#22d3ee">Tier A</strong>: same logic on expanded symbols (+LINK/ATOM/AVAX/SOL/ADA/BNB) with PROVEN or WATCH; <em>or</em> listed alt SHORT in bear-tagged regime.</li>' +
-    '<li><strong style="color:#a78bfa">Tier B</strong>: BTC/ETH LONG + PROVEN; <em>or</em> INTRADAY + BUY technical verdict.</li>' +
-    '</ul>';
-
-  var fp = ec.counts_full_pool || {};
-  var countLine = '<div style="display:flex;gap:14px;flex-wrap:wrap;margin-bottom:10px;font-size:12px;align-items:center">' +
-    '<span><strong style="color:#fbbf24">S</strong> ' + (counts.S || 0) + '</span>' +
-    '<span><strong style="color:#22d3ee">A</strong> ' + (counts.A || 0) + '</span>' +
-    '<span><strong style="color:#a78bfa">B</strong> ' + (counts.B || 0) + '</span>' +
-    '<span style="color:var(--text-dim);font-size:11px">full pool: ' + (fp.S || 0) + ' / ' + (fp.A || 0) + ' / ' + (fp.B || 0) + '</span>' +
-    '</div>';
-
-  var head = '<div style="margin:0 0 24px;padding:16px;background:linear-gradient(135deg,rgba(251,191,36,0.08),rgba(34,211,238,0.06));border:1px solid rgba(251,191,36,0.35);border-radius:12px">';
-  var title = '<h2 style="margin:0 0 8px;font-size:17px;background:linear-gradient(90deg,#fbbf24,#22d3ee);-webkit-background-clip:text;-webkit-text-fill-color:transparent;background-clip:text;font-weight:800">Extremely high conviction (HF tiers)</h2>';
-  var sub = '<p style="font-size:12px;color:#94a3b8;margin:0 0 10px">Distinct from <strong>Smart Picks</strong> and <strong>Verified Alpha</strong>. Config: <code style="font-size:10px">config/hf_conviction_tiers.json</code></p>';
-
-  var openActiveBtn = '<button type="button" class="hf-tier-open-active" style="margin-top:12px;background:var(--card);color:var(--cyan);border:1px solid var(--cyan);border-radius:6px;padding:8px 14px;font-size:12px;cursor:pointer;font-weight:600" onclick="document.querySelectorAll(\'.tab-btn\').forEach(function(b){b.classList.remove(\'active\');});document.querySelectorAll(\'.tab-content\').forEach(function(c){c.classList.remove(\'active\');});var _tb=document.querySelector(\'[data-tab=&quot;active&quot;]\');if(_tb)_tb.classList.add(\'active\');var _ta=document.getElementById(\'tab-active\');if(_ta)_ta.classList.add(\'active\');if(typeof renderSummary===\'function\')renderSummary();if(typeof renderPicks===\'function\')renderPicks();if(typeof renderVerifiedAlpha===\'function\')renderVerifiedAlpha();">Open Active Picks tab</button>';
-
-  if (!sRows && !aRows && !bRows) {
-    return head + title + sub + disclaimer + criteria + countLine +
-      '<p style="font-size:12px;color:var(--orange);margin:0">No <em>visible</em> active picks match Tier S/A/B right now. Typical causes: missing regime fields, forward WR/trades below thresholds, or non-matching strategies. Compare &ldquo;full pool&rdquo; counts after enabling &ldquo;Show all picks&rdquo; on Active.</p>' + openActiveBtn + '</div>';
-  }
-
-  var tableHead = '<thead><tr><th>Tier</th><th>Symbol</th><th>Dir</th><th>Strategy</th><th class="num">Elite</th><th class="num">Fwd WR</th><th>Regime</th><th>Rule tag</th></tr></thead>';
-  return head + title + sub + disclaimer + criteria + countLine +
-    '<div style="overflow-x:auto"><table class="data-table" style="margin:0">' + tableHead + '<tbody>' + sRows + aRows + bRows + '</tbody></table></div>' +
-    openActiveBtn + '</div>';
 }
 
 // ?? Overview tab ??
@@ -8104,8 +7568,7 @@ function renderOverview() {
     </div>`;
   }
 
-  var hfConvictionSectionHTML = buildHedgeFundConvictionSection();
-  el('tab-overview').innerHTML = researchOverviewHTML + hfConvictionSectionHTML + breakdownHTML + activePositiveHTML + `
+  el('tab-overview').innerHTML = researchOverviewHTML + breakdownHTML + activePositiveHTML + `
     <div style="cursor:pointer;display:flex;align-items:center;gap:8px;margin-bottom:8px" onclick="var t=document.getElementById('ov-ac-body');t.style.display=t.style.display==='none'?'block':'none';this.querySelector('.ov-arrow').textContent=t.style.display==='none'?'\u25B6':'\u25BC'">
       <span class="ov-arrow" style="font-size:12px;color:var(--text-dim)">\u25BC</span>
       <h2 style="margin:0">Asset Class Breakdown</h2>
@@ -9174,29 +8637,11 @@ function applySmartPicks() {
 
   if (typeof onFilterChange === 'function') onFilterChange();
 
-  // Classify all visible active picks into conviction tiers for summary
-  var allActive = getBaseVisibleActivePicks({ showTpHits: false });
-  var tierCounts = {S:0, A:0, B:0, none:0};
-  allActive.forEach(function(p) {
-    var ct = classifyConvictionTier(p);
-    if (ct === 'S') tierCounts.S++;
-    else if (ct === 'A') tierCounts.A++;
-    else if (ct === 'B') tierCounts.B++;
-    else tierCounts.none++;
-  });
-
   var toast = document.createElement('div');
-  toast.style.cssText = 'position:fixed;top:20px;right:20px;background:linear-gradient(135deg,#0f172a,#1e293b);color:#fff;padding:14px 22px;border-radius:10px;font-weight:600;z-index:9999;font-size:13px;box-shadow:0 4px 16px rgba(0,0,0,0.5);border:1px solid #334155;max-width:420px';
-  toast.innerHTML = '<div style="font-size:15px;font-weight:700;margin-bottom:6px">\u{1F9E0} Smart Picks + Conviction Tiers</div>' +
-    '<div style="display:flex;gap:10px;margin-bottom:6px">' +
-    '<span style="background:#f59e0b;color:#fff;padding:2px 8px;border-radius:4px;font-weight:700;font-size:12px">S: ' + tierCounts.S + '</span>' +
-    '<span style="background:#22c55e;color:#fff;padding:2px 8px;border-radius:4px;font-weight:700;font-size:12px">A: ' + tierCounts.A + '</span>' +
-    '<span style="background:#3b82f6;color:#fff;padding:2px 8px;border-radius:4px;font-weight:700;font-size:12px">B: ' + tierCounts.B + '</span>' +
-    '<span style="background:#374151;color:#9ca3af;padding:2px 8px;border-radius:4px;font-weight:700;font-size:12px">No Trade: ' + tierCounts.none + '</span>' +
-    '</div>' +
-    '<div style="font-size:11px;color:#94a3b8">Showing ' + resolved.liveRows.length + ' smart picks' + (resolved.staleRows.length ? ' (' + resolved.staleRows.length + ' stale hidden)' : '') + '. Use TIER buttons to filter by conviction.</div>';
+  toast.style.cssText = 'position:fixed;top:20px;right:20px;background:linear-gradient(135deg,#f59e0b,#ef4444);color:#fff;padding:12px 20px;border-radius:8px;font-weight:700;z-index:9999;font-size:14px;box-shadow:0 4px 12px rgba(0,0,0,0.3)';
+  toast.textContent = '\u{1F9E0} Smart Picks: showing ' + resolved.liveRows.length + ' live curated picks in Active Picks' + (resolved.staleRows.length ? ' (' + resolved.staleRows.length + ' stale hidden)' : '');
   document.body.appendChild(toast);
-  setTimeout(function() { toast.remove(); }, 5000);
+  setTimeout(function() { toast.remove(); }, 4000);
 }
 
 function renderVerifiedAlpha() {
@@ -9759,70 +9204,6 @@ el('btn-verified-alpha').addEventListener('click', () => {
   renderSummary();
   renderPicks();
   renderVerifiedAlpha();
-});
-
-el('btn-wins-playbook').addEventListener('click', () => {
-  resetPickFilters();
-  var actives = ((D.picks || {}).active || []).slice();
-  var scores = [];
-  for (var i = 0; i < actives.length; i++) {
-    var p = actives[i];
-    if (!pickMatchesAssetFilter(p, 'CRYPTO')) continue;
-    scores.push(parseFloat(p.score) || 0);
-  }
-  scores.sort(function(a, b) { return a - b; });
-  var n = scores.length;
-  var qIdx = n ? Math.min(n - 1, Math.floor((n - 1) * 0.75)) : 0;
-  window._winsPlaybookScoreMin = n ? scores[qIdx] : 50;
-  el('f-asset').value = 'CRYPTO';
-  el('f-sort').value = 'score_desc';
-  window._provenEdgeMode = false;
-  window._winsPlaybookFilter = true;
-  document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
-  document.querySelectorAll('.tab-content').forEach(c => c.classList.remove('active'));
-  document.querySelector('[data-tab="active"]').classList.add('active');
-  el('tab-active').classList.add('active');
-  renderSummary();
-  renderPicks();
-  renderVerifiedAlpha();
-});
-
-// 🔥 HIGH CONVICTION button — filters to ONLY conviction-tiered picks (S/A/B) or
-// proven strategy×symbol combos. KEEPS Proven Edge ON (don't expand, narrow down).
-el('btn-conviction-picks').addEventListener('click', () => {
-  resetPickFilters();
-  el('f-asset').value = 'CRYPTO';
-  el('f-sort').value = 'score_desc';
-  // KEEP proven edge ON — we want FEWER picks, not more
-  window._provenEdgeMode = true;
-  window._winsPlaybookFilter = false;
-  // Set conviction-only filter: only show picks with hf_conviction_tier S/A/B
-  // OR picks matching proven strategy×symbol affinity combos
-  window._convictionOnlyFilter = true;
-  // Switch to Active Picks tab
-  document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
-  document.querySelectorAll('.tab-content').forEach(c => c.classList.remove('active'));
-  document.querySelector('[data-tab="active"]').classList.add('active');
-  el('tab-active').classList.add('active');
-  renderSummary();
-  renderPicks();
-  renderVerifiedAlpha();
-  // Highlight conviction picks with purple glow
-  const eliteSymbols = ['DOTUSDT','SUIUSDT','LTCUSDT','XRPUSDT','NEARUSDT','LINKUSDT','ATOMUSDT','SOLUSDT','BNBUSDT','ADAUSDT','DOGEUSDT'];
-  const eliteStrategies = ['fear_greed_contrarian','keltner','obv_support_divergence','drawdown_recovery_rsi'];
-  setTimeout(() => {
-    document.querySelectorAll('#tab-active .data-table tbody tr').forEach(row => {
-      const symCell = row.querySelector('td[data-field="symbol"], td:nth-child(2)');
-      const stratCell = row.querySelector('td[data-field="strategy"], td[data-field="source"]');
-      const sym = (symCell?.textContent || '').trim().toUpperCase();
-      const strat = (stratCell?.textContent || '').toLowerCase();
-      if (eliteSymbols.includes(sym) && eliteStrategies.some(s => strat.includes(s))) {
-        row.style.background = 'rgba(168,85,247,0.15)';
-        row.style.outline = '2px solid rgba(168,85,247,0.6)';
-        row.style.boxShadow = '0 0 8px rgba(168,85,247,0.3)';
-      }
-    });
-  }, 150);
 });
 
 // ?? TP HIT toggle - show/hide picks that already hit take profit ??
@@ -12014,21 +11395,14 @@ function renderAgreementMatrix() {
   }
 
   // ?? Weighted Composite Pick Score (per audit assessment) ??
-  // 2026-04-06: reweighted using tools/analyze_audit_scores_vs_pnl.py on recent_closed —
-  // confidence had ~0 Pearson IC vs pnl; elite_score had strongest Spearman (~0.20 all, ~0.39 non-crypto).
-  // When elite_score present: 0.5*ml + 0.1*conf + 0.08*confl + 0.22*(elite/100). Else legacy-ish: 0.62*ml + 0.18*conf + 0.1*confl.
+  // composite = 0.6*ml_score + 0.3*confidence + 0.1*confluence_score
   // with risk-reward boost: *= (1 + min(rr/5, 0.2))
   // with forward-validation penalty: *= 0.9 if forward_trades < 5
   function computePickScore(p) {
     const conf = parseFloat(p.confidence) || 0;
     const ml = parseFloat(p.ml_score) || conf; // fallback to confidence if no ml_score
     const confl = parseFloat(p.confluence_score) || 0;
-    const eliteRaw = parseFloat(p.elite_score);
-    const hasElite = Number.isFinite(eliteRaw) && eliteRaw > 0;
-    const eliteN = hasElite ? Math.min(eliteRaw / 100, 1) : 0;
-    let composite = hasElite
-      ? (0.5 * ml + 0.1 * conf + 0.08 * confl + 0.22 * eliteN)
-      : (0.62 * ml + 0.18 * conf + 0.1 * confl);
+    let composite = 0.6 * ml + 0.3 * conf + 0.1 * confl;
     // Risk-reward boost (capped at 20%)
     const rr = parseFloat(p.risk_reward) || 0;
     if (rr > 0) composite *= (1 + Math.min(rr / 5, 0.2));
@@ -12043,103 +11417,6 @@ function renderAgreementMatrix() {
     return Math.min(composite, 1.0);
   }
 
-  // Supplementary 0–100 boost model (mirrors alpha_engine/scoring_enhancement.py). Server also sends enhanced_score.
-  // Keep computePickScore() as the 0–1 agreement-matrix signal — do not replace it.
-  function computeEnhancedDashboardScore(p) {
-    const cfgPrior = 0.45;
-    const shrinkK = 20;
-    let fwd = parseFloat(p.strat_fwd_wr != null ? p.strat_fwd_wr : p.forward_wr);
-    let fwdN = parseInt(p.strat_fwd_trades || p.forward_trades || 0, 10) || 0;
-    let shrunken = cfgPrior;
-    if (Number.isFinite(fwd) && fwd > 0 && fwdN > 0) {
-      const wr = fwd > 1 ? fwd / 100 : fwd;
-      shrunken = fwdN >= shrinkK ? wr : (wr * fwdN + cfgPrior * shrinkK) / (fwdN + shrinkK);
-    } else {
-      const hw = parseFloat(p.history_wr_bayes != null ? p.history_wr_bayes : p.history_wr);
-      if (Number.isFinite(hw) && hw > 0) {
-        const w = hw > 1 ? hw / 100 : hw;
-        shrunken = w * 0.3 + cfgPrior * 0.7;
-      }
-    }
-    let fwScore = 0;
-    if (shrunken >= 0.7) fwScore = 30;
-    else if (shrunken >= 0.65) fwScore = 25 + (shrunken - 0.65) * 100;
-    else if (shrunken >= 0.55) fwScore = 18 + (shrunken - 0.55) * 70;
-    else if (shrunken >= 0.5) fwScore = 10 + (shrunken - 0.5) * 160;
-    else if (shrunken >= 0.4) fwScore = 3 + (shrunken - 0.4) * 70;
-    else fwScore = Math.max(0, shrunken * 7.5);
-
-    const AFF = [
-      ['fear_greed_contrarian', 'DOTUSDT', 25], ['fear_greed_contrarian', 'SUIUSDT', 22],
-      ['fear_greed_contrarian', 'LTCUSDT', 22], ['fear_greed_contrarian', 'XRPUSDT', 20],
-      ['fear_greed_contrarian', 'NEARUSDT', 20], ['obv_support_divergence', 'ARBUSDT', 18],
-      ['rsi_vol_bounce', 'UNIUSDT', 18], ['keltner', 'BTCUSDT', 15]
-    ];
-    const st = (p.strategy || '').toLowerCase();
-    const sy = (p.symbol || '').toUpperCase();
-    let affScore = 0;
-    for (let i = 0; i < AFF.length; i++) {
-      if (st.indexOf(AFF[i][0]) >= 0 && sy === AFF[i][1]) { affScore = AFF[i][2]; break; }
-    }
-
-    const dir = (p.direction || 'LONG').toUpperCase();
-    const reg = ((p.regime || p.btc_regime || 'neutral') + '').toLowerCase();
-    let regScore = 8;
-    if (/bull|uptrend|trending_up|strong_bull/.test(reg)) regScore = (dir === 'LONG' || dir === 'BUY') ? 20 : 5;
-    else if (/bear|downtrend|trending_down|strong_bear/.test(reg)) regScore = (dir === 'SHORT' || dir === 'SELL') ? 20 : 5;
-    else if (/neutral|ranging|chop|sideways/.test(reg)) regScore = 10;
-
-    const priors = { fear_greed_contrarian: 0.7, keltner: 0.6, obv_support: 0.58, default: 0.45 };
-    let prior = priors.default;
-    if (st.indexOf('fear_greed_contrarian') >= 0) prior = priors.fear_greed_contrarian;
-    else if (st.indexOf('keltner') >= 0) prior = priors.keltner;
-    else if (st.indexOf('obv') >= 0) prior = priors.obv_support;
-
-    let ht = parseFloat(p.history_wr_bayes != null ? p.history_wr_bayes : p.history_wr);
-    let htN = parseInt(p.history_trades || 0, 10) || 0;
-    let sh = prior;
-    if (Number.isFinite(ht) && ht > 0 && htN > 0) {
-      const w = ht > 1 ? ht / 100 : ht;
-      sh = htN >= 15 ? w : (w * htN + prior * 15) / (htN + 15);
-    }
-    const trScore = Math.max(0, Math.min(15, (sh - 0.3) * 60));
-
-    const conf = parseFloat(p.confidence) || 0;
-    const dev = (conf - 0.67) / 0.67;
-    const confScore = Math.max(0, Math.min(15, (1 - dev * dev) * 15));
-
-    let freshScore = 3;
-    const age = p.age_hours;
-    if (age != null && Number.isFinite(parseFloat(age))) {
-      const a = parseFloat(age);
-      if (a < 1) freshScore = 10; else if (a < 4) freshScore = 8; else if (a < 12) freshScore = 6;
-      else if (a < 24) freshScore = 4; else if (a < 48) freshScore = 2; else freshScore = 1;
-    }
-
-    let agree = parseInt(p.agreement_count || p.agreeing_systems_count || p.source_count || 1, 10) || 1;
-    let consScore = 0;
-    if (agree >= 2 && agree <= 3) consScore = 5; else if (agree >= 4 && agree <= 6) consScore = 3; else if (agree >= 7) consScore = 1;
-
-    const h = new Date().getUTCHours();
-    const bestH = { 22:1, 23:1, 0:1, 1:1, 5:1, 6:1 };
-    const worstH = { 2:1, 8:1, 13:1, 20:1 };
-    let todScore = 1;
-    if (bestH[h]) todScore = 5; else if (worstH[h]) todScore = -3;
-
-    let total = fwScore + affScore + regScore + trScore + confScore + freshScore + consScore + todScore;
-    total = Math.min(100, Math.max(0, total));
-    const elite = parseFloat(p.elite_score);
-    if (Number.isFinite(elite) && elite > 0) total = Math.round((total * 0.9 + Math.min(100, elite) * 0.1) * 10) / 10;
-
-    let tier = 'SPECULATIVE';
-    if (total >= 80) tier = 'ELITE';
-    else if (total >= 65) tier = 'HIGH';
-    else if (total >= 45) tier = 'STANDARD';
-    else if (total >= 25) tier = 'LOW';
-
-    return { score: total, quality_tier: tier, breakdown: { forward_wr: fwScore, affinity: affScore, regime: regScore, track: trScore, conf: confScore, fresh: freshScore, consensus: consScore, tod: todScore } };
-  }
-
   // ?? Build map: system -> symbol -> [{direction, strategy, entry, tp, sl, confidence, pickScore, ...}] ??
   const sysMap = {};
   let totalRawPicks = 0;
@@ -12149,10 +11426,6 @@ function renderAgreementMatrix() {
     const sys = p.source_system || 'unknown';
     const dir = (p.direction || '').toUpperCase();
     if (dir !== 'LONG' && dir !== 'SHORT') continue;
-    const _enhSrv = parseFloat(p.enhanced_score);
-    const _enh = (Number.isFinite(_enhSrv))
-      ? { score: _enhSrv, quality_tier: p.quality_tier_label || '' }
-      : computeEnhancedDashboardScore(p);
     if (!sysMap[sys]) sysMap[sys] = {};
     if (!sysMap[sys][sym]) sysMap[sys][sym] = [];
     sysMap[sys][sym].push({
@@ -12173,9 +11446,7 @@ function renderAgreementMatrix() {
       ensemble_only: p.ensemble_only,
       tv_edge_score: p.tv_edge_score,
       tv_edge_bonus: p.tv_edge_bonus,
-      pickScore: computePickScore(p),
-      enhancedScore: _enh.score,
-      enhancedTier: _enh.quality_tier || p.quality_tier_label || ''
+      pickScore: computePickScore(p)
     });
     totalRawPicks++;
   }
@@ -12793,11 +12064,11 @@ function renderPerformance() {
   s6Html += '<label style="font-size:12px;color:var(--text-dim)">Confidence:</label><select id="pf-conf" style="background:var(--bg);color:var(--text);border:1px solid var(--border);border-radius:4px;padding:4px 8px;font-size:12px"><option value="">All</option><option value="0.4">&gt; 0.4</option><option value="0.6">&gt; 0.6</option><option value="0.8">&gt; 0.8</option></select>';
   s6Html += '<label style="font-size:12px;color:var(--text-dim)">Direction:</label><select id="pf-dir" style="background:var(--bg);color:var(--text);border:1px solid var(--border);border-radius:4px;padding:4px 8px;font-size:12px"><option value="">All</option><option value="LONG">LONG</option><option value="SHORT">SHORT</option></select>';
     var pfAssetOpts = '<option value="">All</option>';
-  var pfAssetOrder = ['CRYPTO','EQUITY','FOREX','COMMODITY','FUTURES','ETF'];
+  var pfAssetOrder = ['CRYPTO','EQUITY','FOREX','COMMODITY','FUTURES','ETF','SPORTS'];
   var pfAssetSeen = {};
-  closed.concat(D.picks && D.picks.active || []).forEach(function(p) { var ac = (p.asset_class||'').toUpperCase(); if (ac && ac !== 'STOCK' && ac !== 'SPORTS') pfAssetSeen[ac] = true; });
+  closed.concat(D.picks && D.picks.active || []).forEach(function(p) { var ac = (p.asset_class||'').toUpperCase(); if (ac && ac !== 'STOCK') pfAssetSeen[ac] = true; });
   pfAssetOrder.forEach(function(k) { if (pfAssetSeen[k]) pfAssetOpts += '<option value="'+k+'">'+k+'</option>'; });
-  Object.keys(pfAssetSeen).forEach(function(k) { if (pfAssetOrder.indexOf(k) === -1 && k !== 'SPORTS') pfAssetOpts += '<option value="'+k+'">'+k+'</option>'; });
+  Object.keys(pfAssetSeen).forEach(function(k) { if (pfAssetOrder.indexOf(k) === -1) pfAssetOpts += '<option value="'+k+'">'+k+'</option>'; });
   s6Html += '<label style="font-size:12px;color:var(--text-dim)">Asset:</label><select id="pf-asset" style="background:var(--bg);color:var(--text);border:1px solid var(--border);border-radius:4px;padding:4px 8px;font-size:12px">'+pfAssetOpts+'</select>';
   s6Html += '<label style="font-size:12px;color:var(--text-dim)">System:</label><select id="pf-sys" style="background:var(--bg);color:var(--text);border:1px solid var(--border);border-radius:4px;padding:4px 8px;font-size:12px"><option value="">All</option>';
   const allSystems6 = [...new Set(closed.map(p => p.source_system || 'unknown'))].sort();

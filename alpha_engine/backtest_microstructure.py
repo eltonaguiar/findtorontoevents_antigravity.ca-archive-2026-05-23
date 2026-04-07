@@ -472,7 +472,7 @@ def backtest_order_book_imbalance() -> dict:
         pnl_list = []
         HOLD_HOURS = 4
         TP_PCT = 0.02   # 2% TP (tighter microstructure trade)
-        SL_PCT = 0.021  # 2.1% SL (PF-optimized from 1.5%)
+        SL_PCT = 0.015  # 1.5% SL
 
         for i in range(20, len(close) - HOLD_HOURS - 1):
             vol_i = float(volume.iloc[i])

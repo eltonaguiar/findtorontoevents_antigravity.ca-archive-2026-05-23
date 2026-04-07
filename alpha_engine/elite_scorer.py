@@ -60,9 +60,7 @@ OUTLIER_SYMBOLS: set[str] = {"FETUSDT", "RENDERUSDT"}
 # overpromote unrelated symbols into the active/smart baskets.
 # ---------------------------------------------------------------------------
 SOURCE_CORE_SYMBOLS: dict[str, set[str]] = {
-    # TAOUSDT already banned in quality_gates.py - serial killer
-    # HYPEUSDT: suspicious 100% PnL - removed pending validation
-    "quan_engine": {"TRXUSDT"},
+    "quan_engine": {"TAOUSDT", "HYPEUSDT", "TRXUSDT"},
 }
 
 # ---------------------------------------------------------------------------
@@ -72,191 +70,17 @@ SOURCE_CORE_SYMBOLS: dict[str, set[str]] = {
 # Tier 1 = top 20 by mcap, Tier 2 = top 50.
 # ---------------------------------------------------------------------------
 TIER1_COINS: set[str] = {
-    "BTCUSDT",
-    "ETHUSDT",
-    "BNBUSDT",
-    "SOLUSDT",
-    "XRPUSDT",
-    "DOGEUSDT",
-    "ADAUSDT",
-    "TRXUSDT",
-    "AVAXUSDT",
-    "DOTUSDT",
-    "LINKUSDT",
-    "SHIBUSDT",
-    "LTCUSDT",
-    "BCHUSDT",
-    "NEARUSDT",
-    "UNIUSDT",
-    "APTUSDT",
-    "RENDERUSDT",
-    "FETUSDT",
-    "ATOMUSDT",
+    'BTCUSDT', 'ETHUSDT', 'BNBUSDT', 'SOLUSDT', 'XRPUSDT', 'DOGEUSDT',
+    'ADAUSDT', 'TRXUSDT', 'AVAXUSDT', 'DOTUSDT', 'LINKUSDT', 'SHIBUSDT',
+    'LTCUSDT', 'BCHUSDT', 'NEARUSDT', 'UNIUSDT', 'APTUSDT', 'RENDERUSDT',
+    'FETUSDT', 'ATOMUSDT',
 }  # top 20 by mcap
 
 TIER2_COINS: set[str] = {
-    "AAVEUSDT",
-    "INJUSDT",
-    "SUIUSDT",
-    "ARBUSDT",
-    "OPUSDT",
-    "FILUSDT",
-    "IMXUSDT",
-    "GRTUSDT",
-    "AXSUSDT",
-    "SANDUSDT",
-    "MANAUSDT",
-    "ENAUSDT",
-    "ZECUSDT",
-    "QNTUSDT",
-    "TAOUSDT",
-    "RUNEUSDT",
-    "PENDLEUSDT",
-    "WIFUSDT",
+    'AAVEUSDT', 'INJUSDT', 'SUIUSDT', 'ARBUSDT', 'OPUSDT', 'FILUSDT',
+    'IMXUSDT', 'GRTUSDT', 'AXSUSDT', 'SANDUSDT', 'MANAUSDT', 'ENAUSDT',
+    'ZECUSDT', 'QNTUSDT', 'TAOUSDT', 'RUNEUSDT', 'PENDLEUSDT', 'WIFUSDT',
 }  # top 50
-
-# ---------------------------------------------------------------------------
-# Score component calibration (config/score_component_calibration.json)
-# ---------------------------------------------------------------------------
-_CACHED_SCORE_CALIB: dict | None = None
-_EDGE_REGISTRY_CACHE: dict | None = None
-_EDGE_REGISTRY_MTIME: float = 0.0
-
-
-def _load_score_component_calibration() -> dict:
-    global _CACHED_SCORE_CALIB
-    if _CACHED_SCORE_CALIB is not None:
-        return _CACHED_SCORE_CALIB
-    default = {
-        "version": 1,
-        "ml_score_elite_max_points": 0,
-        "regime_bonus_enabled": False,
-        "strategy_symbol_edge_enabled": True,
-        "strategy_symbol_edge_cap": 25,
-        "strategy_symbol_edge_min_trades": 5,
-    }
-    p = (
-        Path(__file__).resolve().parents[1]
-        / "config"
-        / "score_component_calibration.json"
-    )
-    out = dict(default)
-    if p.is_file():
-        try:
-            raw = json.loads(p.read_text(encoding="utf-8", errors="replace"))
-            if isinstance(raw, dict):
-                out.update(raw)
-        except (json.JSONDecodeError, OSError, TypeError):
-            pass
-    _CACHED_SCORE_CALIB = out
-    return out
-
-
-def _normalize_symbol_edge(symbol: str) -> str:
-    return (
-        (symbol or "")
-        .strip()
-        .upper()
-        .replace("-", "")
-        .replace("/", "")
-        .replace("_", "")
-    )
-
-
-def _load_edge_registry_pairs() -> dict:
-    global _EDGE_REGISTRY_CACHE, _EDGE_REGISTRY_MTIME
-    cal = _load_score_component_calibration()
-    rel = str(cal.get("strategy_symbol_edge_registry") or "")
-    if rel.startswith("alpha_engine/"):
-        path = Path(__file__).resolve().parents[1] / rel
-    else:
-        path = (
-            Path(__file__).resolve().parent
-            / "data"
-            / "strategy_symbol_edge_registry.json"
-        )
-    if not path.is_file():
-        return {}
-    try:
-        mtime = path.stat().st_mtime
-        if _EDGE_REGISTRY_CACHE is not None and mtime == _EDGE_REGISTRY_MTIME:
-            return _EDGE_REGISTRY_CACHE
-        blob = json.loads(path.read_text(encoding="utf-8", errors="replace"))
-        pairs = blob.get("pairs") if isinstance(blob, dict) else {}
-        if not isinstance(pairs, dict):
-            pairs = {}
-        _EDGE_REGISTRY_CACHE = pairs
-        _EDGE_REGISTRY_MTIME = mtime
-        return pairs
-    except (json.JSONDecodeError, OSError, TypeError):
-        return {}
-
-
-def _strategy_symbol_edge_points(
-    strategy_name: str,
-    symbol: str,
-    strategy_perf: dict | None,
-    cap: int,
-    min_n: int,
-) -> tuple[float, dict]:
-    """Points from closed-book (strategy×symbol) WR; separates DOT vs UNI on same strategy."""
-    sym = _normalize_symbol_edge(symbol)
-    strat = (strategy_name or "").strip()
-    meta: dict = {"strategy": strat, "symbol": sym}
-    n, wr = 0, 0.0
-    source = "none"
-
-    if strategy_perf and strat in strategy_perf:
-        bs = strategy_perf[strat].get("by_symbol") or {}
-        row = bs.get(sym)
-        if row is None:
-            for k, v in bs.items():
-                if _normalize_symbol_edge(str(k)) == sym:
-                    row = v
-                    break
-        if isinstance(row, dict):
-            w = float(row.get("wins", 0) or 0)
-            l = float(row.get("losses", 0) or 0)
-            nt = int(w + l)
-            if nt > 0:
-                n = nt
-                wr = w / nt
-                source = "strategy_performance.by_symbol"
-
-    reg_all = _load_edge_registry_pairs()
-    rkey = "%s|%s" % (strat, sym)
-    if rkey in reg_all:
-        ent = reg_all[rkey]
-        if isinstance(ent, dict):
-            n2 = int(ent.get("n", 0) or 0)
-            wr2 = float(ent.get("wr", 0) or 0)
-            if wr2 > 1.0:
-                wr2 /= 100.0
-            if n2 >= min_n and n2 >= n:
-                n, wr = n2, wr2
-                source = "strategy_symbol_edge_registry"
-
-    meta["source"] = source
-    meta["n"] = n
-    if n < min_n:
-        return 0.0, meta
-
-    pts = 0.0
-    if wr >= 0.80:
-        pts = float(min(cap, 25))
-    elif wr >= 0.65:
-        pts = float(min(cap, 15))
-    elif wr >= 0.50:
-        pts = float(min(cap, 5))
-    elif wr < 0.40 and n >= 10:
-        pts = -20.0
-    elif wr < 0.50:
-        pts = -10.0
-
-    meta["wr"] = round(wr, 4)
-    meta["points"] = pts
-    return pts, meta
-
 
 # ---------------------------------------------------------------------------
 # KOL consensus alignment cache.
@@ -278,17 +102,12 @@ def _check_kol_alignment(symbol: str, direction: str) -> dict | None:
     now = time.time()
     if _KOL_CONSENSUS_CACHE is None or (now - _KOL_CACHE_TIME) > 300:
         _KOL_CONSENSUS_CACHE = {}
-        kol_path = (
-            Path(__file__).parent.parent
-            / "predictions"
-            / "data"
-            / "kol_consensus_picks.json"
-        )
+        kol_path = Path(__file__).parent.parent / "predictions" / "data" / "kol_consensus_picks.json"
         if kol_path.exists():
             try:
                 with open(kol_path) as f:
                     picks = json.load(f)
-                for p in picks if isinstance(picks, list) else []:
+                for p in (picks if isinstance(picks, list) else []):
                     sym = (p.get("symbol") or "").upper()
                     d = (p.get("direction") or "").upper()
                     if sym and d:
@@ -331,15 +150,15 @@ def market_cap_tier_score(symbol: str, category: str = "") -> int:
     # Exempt non-crypto asset classes from this crypto-specific penalty
     _cat = (category or "").lower()
     if _cat in ("forex", "commodity", "equity", "bond", "futures", "etf", "stock"):
-        return 0  # neutral — no crypto market-cap concept applies
+        return 0   # neutral — no crypto market-cap concept applies
     # Forex symbols identifiable by =X suffix or / separator even without explicit category
     if "=X" in symbol or ("/" in symbol and len(symbol) <= 8):
-        return 0  # neutral for forex pairs
+        return 0   # neutral for forex pairs
     if symbol in TIER1_COINS:
-        return 10  # large cap bonus
+        return 10   # large cap bonus
     if symbol in TIER2_COINS:
-        return 5  # mid cap bonus
-    return -5  # small/micro cap penalty (crypto altcoins only)
+        return 5    # mid cap bonus
+    return -5       # small/micro cap penalty (crypto altcoins only)
 
 
 def volatility_predictability_score(
@@ -368,14 +187,14 @@ def volatility_predictability_score(
     if category == "forex":
         # Forex thresholds (lower volatility asset class)
         if change > 1.0:
-            return 10  # Very volatile forex = very predictable
+            return 10   # Very volatile forex = very predictable
         if change > 0.5:
             return 7
         if change > 0.3:
             return 3
         if change > 0.1:
             return 0
-        return -10  # Dead forex pair
+        return -10      # Dead forex pair
     elif category in ("stock", "equity", "etf"):
         # Equity thresholds
         if change > 3.0:
@@ -386,18 +205,18 @@ def volatility_predictability_score(
             return 3
         if change > 0.3:
             return 0
-        return -10  # Dead stock
+        return -10      # Dead stock
     else:
         # Crypto (default) — needs more volatility to be meaningful
         if change > 5.0:
-            return 10  # Very volatile = very predictable
+            return 10   # Very volatile = very predictable
         if change > 3.0:
             return 7
         if change > 1.0:
             return 3
         if change > 0.5:
             return 0
-        return -10  # Dead market
+        return -10      # Dead market
 
 
 # ---------------------------------------------------------------------------
@@ -406,13 +225,13 @@ def volatility_predictability_score(
 # ensure proven ML strategies get scores commensurate with their track record.
 # ---------------------------------------------------------------------------
 ML_PROVEN_STRATEGIES: dict[str, float] = {
-    "ml_enhanced_BNBUSDT_15m_B_lightgbm": 94.1,
-    "ml_enhanced_FETUSDT_1d_B_lightgbm": 93.8,
-    "ml_enhanced_RENDERUSDT_1h_D_ensemble_stack": 87.5,
-    "ml_enhanced_RENDERUSDT_4h_D_ensemble_stack": 87.5,
-    "copy_hl_NMTD_25M": 81.3,
-    "quan_engine_swing": 88.0,
-    "quan_engine_scalp": 86.0,
+    'ml_enhanced_BNBUSDT_15m_B_lightgbm': 94.1,
+    'ml_enhanced_FETUSDT_1d_B_lightgbm': 93.8,
+    'ml_enhanced_RENDERUSDT_1h_D_ensemble_stack': 87.5,
+    'ml_enhanced_RENDERUSDT_4h_D_ensemble_stack': 87.5,
+    'copy_hl_NMTD_25M': 81.3,
+    'quan_engine_swing': 88.0,
+    'quan_engine_scalp': 86.0,
 }
 
 # ---------------------------------------------------------------------------
@@ -422,7 +241,6 @@ ML_PROVEN_STRATEGIES: dict[str, float] = {
 _RISK_WARNING_SYMBOLS: dict[str, str] = {}
 try:
     from config import CRYPTO_SYMBOLS
-
     for _key, _meta in CRYPTO_SYMBOLS.items():
         _rw = _meta.get("risk_warning", "")
         if _rw:
@@ -475,9 +293,7 @@ def load_indicator_predictive_power(data_dir: Optional[str | Path] = None) -> di
     return _indicator_pp_cache
 
 
-def compute_technical_confirmation_score(
-    pick: dict, pp_data: Optional[dict] = None
-) -> tuple[int, dict]:
+def compute_technical_confirmation_score(pick: dict, pp_data: Optional[dict] = None) -> tuple[int, dict]:
     """
     Compute technical confirmation score from indicator correlation findings.
 
@@ -493,9 +309,7 @@ def compute_technical_confirmation_score(
     detail: dict = {}
     extra = pick.get("extra", {}) or {}
     # Also check top-level keys (some enrichers write directly to pick)
-    direction = str(
-        pick.get("direction", "") or pick.get("signal_type", "") or ""
-    ).upper()
+    direction = str(pick.get("direction", "") or pick.get("signal_type", "") or "").upper()
 
     fixed_pts = 0
 
@@ -678,51 +492,51 @@ def compute_ml_replacement_score(pick: dict) -> int:
 
     # --- Confidence (source-specific calibration) ---
     conf = float(pick.get("confidence", 0) or 0)
-
+    
     # QUAN_ENGINE CONFIDENCE INVERSION FIX (2026-03-26)
     # Investigation: quan_engine conf 0.50-0.59 has 36.7% WR (BEST)
     #                quan_engine conf 0.60-0.69 has 19.8% WR (WORST)
     # Standard scoring assumes 0.60-0.70 is best — INVERTED for quan_engine
     if _source == "quan_engine":
         if 0.50 <= conf < 0.60:
-            score += 8  # BEST band for quan_engine: 36.7% WR
+            score += 8    # BEST band for quan_engine: 36.7% WR
         elif 0.60 <= conf < 0.70:
-            score += 2  # WORST band for quan_engine: 19.8% WR
+            score += 2    # WORST band for quan_engine: 19.8% WR
         elif 0.70 <= conf < 0.75:
-            score += 5  # Good band: winners cluster at 0.70-0.73
+            score += 5    # Good band: winners cluster at 0.70-0.73
         elif conf >= 0.75:
-            score += 3  # Overconfident
+            score += 3    # Overconfident
         elif conf >= 0.45:
-            score += 3  # Below best but acceptable
+            score += 3    # Below best but acceptable
     else:
         # Standard confidence scoring for other sources
         if 0.60 <= conf < 0.70:
-            score += 8  # Sweet spot: 61% WR -- best empirical range
+            score += 8    # Sweet spot: 61% WR -- best empirical range
         elif 0.55 <= conf < 0.60:
-            score += 5  # Near sweet spot, still decent
+            score += 5    # Near sweet spot, still decent
         elif conf >= 0.70:
-            score += 3  # Overconfident -- WR drops above 0.70
+            score += 3    # Overconfident -- WR drops above 0.70
         elif conf >= 0.50:
-            score += 2  # Below sweet spot
+            score += 2    # Below sweet spot
     # conf < 0.50 => 0 pts (underconfident -- nearly worthless)
 
     # --- Kelly fraction (winners avg 0.367 vs losers 0.086) ---
     kelly = float(pick.get("kelly_fraction", 0) or 0)
     if kelly >= 0.35:
-        score += 5  # Strong Kelly = high edge (halved from 10)
+        score += 5    # Strong Kelly = high edge (halved from 10)
     elif kelly >= 0.20:
-        score += 3  # (halved from 6)
+        score += 3    # (halved from 6)
     elif kelly >= 0.10:
-        score += 2  # (halved from 3)
+        score += 2    # (halved from 3)
 
     # --- Strategy reputation (forward win rate) ---
     strat_wr = float(pick.get("strategy_win_rate", 0) or 0)
     if strat_wr >= 0.65:
-        score += 5  # (halved from 10)
+        score += 5    # (halved from 10)
     elif strat_wr >= 0.55:
-        score += 3  # (halved from 6)
+        score += 3    # (halved from 6)
     elif strat_wr >= 0.45:
-        score += 2  # (halved from 3)
+        score += 2    # (halved from 3)
 
     return min(score, 18)  # Cap at 18 (halved from 35, Method 4 backtest)
 
@@ -781,9 +595,7 @@ def load_strategy_performance(data_dir: Optional[str | Path] = None) -> dict:
     return {}
 
 
-def rebuild_strategy_performance(
-    closed_picks_path: Optional[str | Path] = None,
-) -> dict:
+def rebuild_strategy_performance(closed_picks_path: Optional[str | Path] = None) -> dict:
     """
     Build strategy_performance.json from closed_picks.json.
 
@@ -792,9 +604,7 @@ def rebuild_strategy_performance(
     Saves the result to strategy_performance.json and returns it.
     """
     if closed_picks_path is None:
-        closed_picks_path = (
-            Path(__file__).resolve().parent / "data" / "closed_picks.json"
-        )
+        closed_picks_path = Path(__file__).resolve().parent / "data" / "closed_picks.json"
     else:
         closed_picks_path = Path(closed_picks_path)
 
@@ -817,16 +627,12 @@ def rebuild_strategy_performance(
     external_paths = [
         repo_root / "audit_trail" / "data" / "universal_resolved_picks.json",
         repo_root / "battleground" / "data" / "luxalgo_closed_picks.json",
-        repo_root
-        / "ml_crypto_predictor"
-        / "enhanced_models"
-        / "live_picks"
-        / "closed_picks.json",
+        repo_root / "ml_crypto_predictor" / "enhanced_models" / "live_picks" / "closed_picks.json",
         repo_root / "rapid_fire_data" / "now_picks.json",
         repo_root / "alpha_engine" / "data" / "closed_picks_fast.json",
-        repo_root / "claude_gainer_ml" / "tracker" / "short_term_closed.json",
+        repo_root / "claude_gainer_ml" / "tracker" / "short_term_closed.json"
     ]
-
+    
     for ext_path in external_paths:
         if ext_path.exists():
             try:
@@ -853,10 +659,7 @@ def rebuild_strategy_performance(
         symbol = str(pick.get("symbol", "") or "").upper()
         status = pick.get("status", "")
         try:
-            pnl = float(
-                pick.get("pnl_pct", pick.get("final_pnl", pick.get("current_pnl", 0)))
-                or 0
-            )
+            pnl = float(pick.get("pnl_pct", pick.get("final_pnl", pick.get("current_pnl", 0))) or 0)
         except (ValueError, TypeError):
             continue
         strategy_pnls.setdefault(strat, []).append(pnl)
@@ -873,11 +676,7 @@ def rebuild_strategy_performance(
         losses = [p for p in pnls if p <= 0]
         gross_profit = sum(wins) if wins else 0.0
         gross_loss = abs(sum(losses)) if losses else 0.0
-        profit_factor = (
-            (gross_profit / gross_loss)
-            if gross_loss > 0
-            else (10.0 if gross_profit > 0 else 0.0)
-        )
+        profit_factor = (gross_profit / gross_loss) if gross_loss > 0 else (10.0 if gross_profit > 0 else 0.0)
         # Compute win/loss streak from ordered outcomes
         outcomes = strategy_outcomes.get(strat, [])
         last_outcome = outcomes[-1] if outcomes else ""
@@ -888,27 +687,19 @@ def rebuild_strategy_performance(
             else:
                 break
 
-        distinct_symbols = len(
-            {
-                str((row or {}).get("symbol", "") or "").upper()
-                for row in strategy_rows.get(strat, [])
-                if str((row or {}).get("symbol", "") or "").strip()
-            }
-        )
+        distinct_symbols = len({
+            str((row or {}).get("symbol", "") or "").upper()
+            for row in strategy_rows.get(strat, [])
+            if str((row or {}).get("symbol", "") or "").strip()
+        })
 
         clean_metrics = {}
         try:
             try:
-                from alpha_engine.stats_cleaner import (
-                    compute_clean_metrics as _compute_clean_metrics,
-                )
+                from alpha_engine.stats_cleaner import compute_clean_metrics as _compute_clean_metrics
             except ImportError:
-                from stats_cleaner import (
-                    compute_clean_metrics as _compute_clean_metrics,
-                )
-            clean_metrics = (
-                _compute_clean_metrics(strategy_rows.get(strat, []), cap_pct=10.0) or {}
-            )
+                from stats_cleaner import compute_clean_metrics as _compute_clean_metrics
+            clean_metrics = _compute_clean_metrics(strategy_rows.get(strat, []), cap_pct=10.0) or {}
         except Exception:
             clean_metrics = {}
 
@@ -918,20 +709,12 @@ def rebuild_strategy_performance(
             if not sym:
                 continue
             try:
-                row_pnl = float(
-                    (row or {}).get(
-                        "pnl_pct",
-                        (row or {}).get("final_pnl", (row or {}).get("current_pnl", 0)),
-                    )
-                    or 0
-                )
+                row_pnl = float((row or {}).get("pnl_pct", (row or {}).get("final_pnl", (row or {}).get("current_pnl", 0))) or 0)
             except (ValueError, TypeError):
                 continue
             symbol_pnls[sym] = symbol_pnls.get(sym, 0.0) + row_pnl
         total_pnl = sum(pnls)
-        concentration = _compute_concentration_metrics(
-            symbol_pnls, total_pnl, len(pnls)
-        )
+        concentration = _compute_concentration_metrics(symbol_pnls, total_pnl, len(pnls))
 
         performance[strat] = {
             "closed_picks": len(pnls),
@@ -942,26 +725,12 @@ def rebuild_strategy_performance(
             "last_outcome": last_outcome,
             "win_streak": win_streak,
             "distinct_symbols": distinct_symbols,
-            "top_symbol": concentration.get("top_symbol")
-            or clean_metrics.get("top_symbol", ""),
-            "top_symbol_pnl_pct": round(
-                float(
-                    concentration.get(
-                        "top_symbol_pnl_pct", clean_metrics.get("top_symbol_pnl_pct", 0)
-                    )
-                    or 0
-                ),
-                1,
-            ),
-            "pnl_ex_top_symbol": round(
-                float(concentration.get("pnl_ex_top_symbol", total_pnl) or 0), 4
-            ),
-            "concentration_penalty": round(
-                float(concentration.get("concentration_penalty", 0) or 0), 1
-            ),
+            "top_symbol": concentration.get("top_symbol") or clean_metrics.get("top_symbol", ""),
+            "top_symbol_pnl_pct": round(float(concentration.get("top_symbol_pnl_pct", clean_metrics.get("top_symbol_pnl_pct", 0)) or 0), 1),
+            "pnl_ex_top_symbol": round(float(concentration.get("pnl_ex_top_symbol", total_pnl) or 0), 4),
+            "concentration_penalty": round(float(concentration.get("concentration_penalty", 0) or 0), 1),
             "concentration_level": concentration.get("concentration_level", "NONE"),
-            "concentration_warning": concentration.get("concentration_warning")
-            or clean_metrics.get("concentration_warning"),
+            "concentration_warning": concentration.get("concentration_warning") or clean_metrics.get("concentration_warning"),
         }
 
     # Save
@@ -984,7 +753,7 @@ def _extract_copytrader_label(strategy_name: str) -> str:
     lower = strategy_name.lower()
     for prefix in ("clone_hl_copy_", "copy_hl_", "hs_"):
         if lower.startswith(prefix):
-            return strategy_name[len(prefix) :]
+            return strategy_name[len(prefix):]
     return strategy_name
 
 
@@ -1082,20 +851,13 @@ def _enrich_strategy_performance_concentration(perf: dict) -> dict:
                 symbol_pnls[str(sym).upper()] = total_pnl
 
         if "distinct_symbols" not in row:
-            row["distinct_symbols"] = (
-                len(symbol_pnls)
-                if symbol_pnls
-                else int(row.get("distinct_symbols", 0) or 0)
-            )
+            row["distinct_symbols"] = len(symbol_pnls) if symbol_pnls else int(row.get("distinct_symbols", 0) or 0)
 
         try:
             total_pnl = float(
                 row.get("total_pnl")
                 or row.get("total_pnl_pct")
-                or (
-                    float(row.get("avg_pnl", row.get("avg_pnl_pct", 0)) or 0)
-                    * float(row.get("closed_picks", 0) or 0)
-                )
+                or (float(row.get("avg_pnl", row.get("avg_pnl_pct", 0)) or 0) * float(row.get("closed_picks", 0) or 0))
             )
         except (ValueError, TypeError):
             total_pnl = 0.0
@@ -1137,24 +899,18 @@ def _get_strategy_concentration_profile(
     stored_penalty = int(round(float(stats.get("concentration_penalty", 0) or 0)))
     stored_level = str(stats.get("concentration_level", "NONE") or "NONE").upper()
 
-    profile.update(
-        {
-            "strategy_top_symbol": str(stats.get("top_symbol") or ""),
-            "strategy_top_symbol_pnl_pct": round(top_symbol_pnl_pct, 1),
-            "strategy_distinct_symbols": distinct_symbols,
-            "strategy_concentration_warning": str(
-                stats.get("concentration_warning") or ""
-            ),
-        }
-    )
+    profile.update({
+        "strategy_top_symbol": str(stats.get("top_symbol") or ""),
+        "strategy_top_symbol_pnl_pct": round(top_symbol_pnl_pct, 1),
+        "strategy_distinct_symbols": distinct_symbols,
+        "strategy_concentration_warning": str(stats.get("concentration_warning") or ""),
+    })
 
     if closed_picks < 5 or top_symbol_pnl_pct <= 0:
         return profile
 
     if stored_penalty > 0:
-        profile["strategy_concentration_risk"] = (
-            stored_level if stored_level in {"MODERATE", "HIGH"} else "MODERATE"
-        )
+        profile["strategy_concentration_risk"] = stored_level if stored_level in {"MODERATE", "HIGH"} else "MODERATE"
         profile["strategy_concentration_penalty"] = -stored_penalty
         if stored_penalty >= 12:
             multiplier = 0.25
@@ -1249,9 +1005,7 @@ def load_copy_trader_scorebook(root_dir: Optional[str | Path] = None) -> dict:
                     type_pnls.setdefault(type_key, []).append(pnl)
 
             scorebook["by_strategy"] = {
-                key: _summarize_pnls(pnls)
-                for key, pnls in strategy_pnls.items()
-                if pnls
+                key: _summarize_pnls(pnls) for key, pnls in strategy_pnls.items() if pnls
             }
             scorebook["by_trader"] = {
                 key: _summarize_pnls(pnls) for key, pnls in trader_pnls.items() if pnls
@@ -1286,9 +1040,7 @@ def load_copy_trader_scorebook(root_dir: Optional[str | Path] = None) -> dict:
     return scorebook
 
 
-def _lookup_copy_trader_history(
-    pick: dict, scorebook: dict
-) -> tuple[Optional[dict], Optional[str]]:
+def _lookup_copy_trader_history(pick: dict, scorebook: dict) -> tuple[Optional[dict], Optional[str]]:
     """Prefer exact strategy history, then trader, then family history."""
     if not scorebook:
         return None, None
@@ -1297,14 +1049,13 @@ def _lookup_copy_trader_history(
     source_sys = str(pick.get("source_system", "") or "").lower()
     strategy_key = _normalize_copytrader_key(strategy_name)
     trader_key = _normalize_copytrader_key(
-        pick.get("trader_label") or _extract_copytrader_label(strategy_name)
+        pick.get("trader_label")
+        or _extract_copytrader_label(strategy_name)
     )
 
     type_label = _normalize_copytrader_key(pick.get("type_label"))
     if not type_label:
-        if "copy_trader_clones" in source_sys or strategy_name.lower().startswith(
-            "clone_"
-        ):
+        if "copy_trader_clones" in source_sys or strategy_name.lower().startswith("clone_"):
             type_label = "our clone"
         else:
             type_label = "their pick"
@@ -1378,7 +1129,7 @@ SECTOR_ALLOCATION: dict[str, dict] = {
     "ENERGY": {
         "symbols": ["XOM", "CVX", "SLB", "COP", "EOG", "MPC", "PSX", "VLO", "OXY"],
         "default_alloc": 15,
-        "low_vix_alloc": 25,  # VIX < 15: expand to 25%
+        "low_vix_alloc": 25,   # VIX < 15: expand to 25%
         "high_vix_alloc": 10,  # VIX > 25: reduce
         "win_rate_range": (70, 82),
     },
@@ -1397,20 +1148,10 @@ SECTOR_ALLOCATION: dict[str, dict] = {
         "win_rate_range": (55, 65),
     },
     "TECH": {
-        "symbols": [
-            "NVDA",
-            "MSFT",
-            "AAPL",
-            "META",
-            "GOOGL",
-            "AMZN",
-            "TSLA",
-            "AVGO",
-            "ORCL",
-        ],
+        "symbols": ["NVDA", "MSFT", "AAPL", "META", "GOOGL", "AMZN", "TSLA", "AVGO", "ORCL"],
         "default_alloc": 10,
         "low_vix_alloc": 15,
-        "high_vix_alloc": 5,  # High VIX: reduce tech exposure
+        "high_vix_alloc": 5,   # High VIX: reduce tech exposure
         "win_rate_range": (40, 50),
         "exclude": ["INTC", "AMD", "CRM", "CSCO", "IBM", "QCOM", "TXN"],  # Kill weak
     },
@@ -1433,10 +1174,10 @@ SECTOR_ALLOCATION: dict[str, dict] = {
 
 def get_sector_allocation(vix_level: float = 20.0) -> dict[str, int]:
     """Get sector allocation percentages based on VIX level.
-
+    
     Args:
         vix_level: Current VIX level (default 20.0 = neutral)
-
+        
     Returns:
         dict mapping sector_name -> allocation percentage
     """
@@ -1485,50 +1226,48 @@ for sec_name, sec_data in SECTOR_ALLOCATION.items():
 def compute_sector_rotation_bonus(pick: dict, vix_level: float = 20.0) -> int:
     """
     Compute sector rotation bonus for equity/stock picks based on VIX level.
-
+    
     Logic:
     - If pick's sector is OVERWEIGHTED for current VIX: +5 bonus
     - If pick's sector is UNDERWEIGHTED for current VIX: -3 penalty
     - If pick is in TECH exclude list (INTC/AMD/CRM): -8 penalty
     - If pick is in ENERGY and VIX < 15: +5 bonus (low VIX edge)
-
+    
     Returns:
         int: sector rotation adjustment (-8 to +5)
     """
-    symbol = (
-        (pick.get("symbol", "") or "").upper().replace("-USD", "").replace("USDT", "")
-    )
+    symbol = (pick.get("symbol", "") or "").upper().replace("-USD", "").replace("USDT", "")
     sector = pick.get("sector", pick.get("asset_class", ""))
-
+    
     # Default: check symbol against known sector lists (using pre-computed lookup)
     if not sector:
         sector = SYMBOL_TO_SECTOR.get(symbol, "")
-
+    
     if not sector:
         return 0  # Unknown sector, no adjustment
-
+    
     # TECH exclude list penalty (Kill weak TECH: INTC, AMD, CRM, etc.)
     if sector == "TECH":
         excluded = SECTOR_ALLOCATION["TECH"].get("exclude", [])
         if symbol in excluded:
             return -8  # Kill weak TECH
-
+    
     # ENERGY low VIX bonus (70-82% WR edge)
     if sector == "ENERGY" and vix_level < 15:
         return +5  # Low VIX = expand ENERGY
-
+    
     # High VIX defensive sectors
     if vix_level > 25:
         if sector in ("HEALTHCARE", "UTILITIES", "CONSUMER_STAPLES"):
             return +3  # Defensive sectors in high VIX
         if sector == "TECH":
             return -3  # Reduce tech in high VIX
-
+    
     # Low VIX aggressive sectors
     if vix_level < 15:
         if sector in ("ENERGY", "TECH"):
             return +3  # Expand risk-on sectors
-
+    
     return 0  # Neutral allocation for current VIX
 
 
@@ -1568,27 +1307,25 @@ def _get_strategy_forward_wr(pick: dict, strategy_perf: Optional[dict] = None) -
     return max(0.0, min(1.0, fw_wr))
 
 
-def _get_strategy_forward_pnl(
-    pick: dict, strategy_perf: Optional[dict] = None
-) -> float:
+def _get_strategy_forward_pnl(pick: dict, strategy_perf: Optional[dict] = None) -> float:
     """Get forward-validated avg PnL for a pick's strategy.
-
+    
     Top crypto factor (rank 4):
     - Edge Score: +20.17
     - Winner Avg: 26.73
     - Loser Avg: 6.56
     - Coverage: 88%
-
+    
     Returns avg PnL per trade (e.g., 0.05 = 5% avg profit per trade).
     """
     strategy_name = pick.get("strategy", "")
     fw_pnl = float(pick.get("forward_pnl", 0) or 0)
     fw_trades = int(pick.get("forward_trades", 0) or 0)
-
+    
     # Normalize: forward_pnl may be stored as percentage (26.73) or decimal (0.2673)
     if fw_pnl > 1.0:
         fw_pnl = fw_pnl / 100.0
-
+    
     # Check strategy_performance.json for real data
     if strategy_perf and strategy_name in strategy_perf:
         sp = strategy_perf[strategy_name]
@@ -1598,7 +1335,7 @@ def _get_strategy_forward_pnl(
         if sp_trades >= fw_trades and sp_trades >= 3:
             fw_pnl = sp_pnl
             fw_trades = sp_trades
-
+    
     # Require minimum trades for reliability
     if fw_trades < 3:
         return 0.0  # neutral default for unproven strategies
@@ -1607,59 +1344,24 @@ def _get_strategy_forward_pnl(
 
 def _check_regime_alignment(pick: dict) -> bool:
     """Check if pick direction aligns with current market regime."""
-    direction = str(
-        pick.get("direction", "") or pick.get("signal_type", "") or ""
-    ).upper()
-    regime = (
-        (
-            pick.get("regime_at_entry")
-            or pick.get("regime_trend_direction")
-            or pick.get("regime_at_signal")
-            or pick.get("btc_regime")
-            or pick.get("hmm_regime")
-            or pick.get("market_regime")
-            or ""
-        )
-        .lower()
-        .strip()
-    )
+    direction = str(pick.get("direction", "") or pick.get("signal_type", "") or "").upper()
+    regime = (pick.get("regime_at_entry") or pick.get("regime_trend_direction") or
+              pick.get("regime_at_signal") or pick.get("btc_regime") or
+              pick.get("hmm_regime") or pick.get("market_regime") or "").lower().strip()
 
     # Map non-standard regime values
-    regime_map = {
-        "momentum": "trending",
-        "accumulation": "bullish",
-        "distribution": "bearish",
-        "recovery": "bullish",
-        "correction": "bearish",
-        "breakout": "trending",
-        "consolidation": "ranging",
-        "range": "ranging",
-        "mean_reverting": "ranging",
-    }
+    regime_map = {"momentum": "trending", "accumulation": "bullish", "distribution": "bearish",
+                  "recovery": "bullish", "correction": "bearish", "breakout": "trending",
+                  "consolidation": "ranging", "range": "ranging", "mean_reverting": "ranging"}
     regime = regime_map.get(regime, regime)
 
     if not regime:
         return False  # No regime data = not aligned
 
     if direction in ("LONG", "BUY"):
-        return regime in (
-            "bull",
-            "trending",
-            "bullish",
-            "uptrend",
-            "ranging",
-            "sideways",
-        )
+        return regime in ("bull", "trending", "bullish", "uptrend", "ranging", "sideways")
     elif direction in ("SHORT", "SELL"):
-        return regime in (
-            "bear",
-            "bearish",
-            "downtrend",
-            "crash",
-            "crisis",
-            "ranging",
-            "sideways",
-        )
+        return regime in ("bear", "bearish", "downtrend", "crash", "crisis", "ranging", "sideways")
     return False
 
 
@@ -1703,10 +1405,7 @@ def compute_method_c_score(pick: dict, strategy_perf: Optional[dict] = None) -> 
         strategy_perf,
     )
     fwr_pts = round(
-        fwr_pts_raw
-        * float(
-            concentration_profile.get("strategy_concentration_multiplier", 1.0) or 1.0
-        ),
+        fwr_pts_raw * float(concentration_profile.get("strategy_concentration_multiplier", 1.0) or 1.0),
         1,
     )
     breakdown["forward_wr"] = fwr_pts
@@ -1746,7 +1445,7 @@ def compute_method_c_score(pick: dict, strategy_perf: Optional[dict] = None) -> 
     elif 0.60 <= conf < 0.70:
         conf_pts = 9
     elif conf >= 0.90:
-        conf_pts = 8  # Overfit penalty (0.90+ historically 36.1% WR)
+        conf_pts = 8   # Overfit penalty (0.90+ historically 36.1% WR)
     else:
         conf_pts = min(6, int(conf * 10))
     breakdown["confidence"] = conf_pts
@@ -1758,9 +1457,7 @@ def compute_method_c_score(pick: dict, strategy_perf: Optional[dict] = None) -> 
 
     # ── 5. Technical alignment (10% weight, 0-10 points) ──
     tech_pts = 0
-    direction = str(
-        pick.get("direction", "") or pick.get("signal_type", "") or ""
-    ).upper()
+    direction = str(pick.get("direction", "") or pick.get("signal_type", "") or "").upper()
     # Check HTF bias from extra dict
     htf_bias = (pick.get("extra", {}) or {}).get("htf_bias", "")
     tech_alignment = pick.get("technical_alignment")
@@ -1768,16 +1465,12 @@ def compute_method_c_score(pick: dict, strategy_perf: Optional[dict] = None) -> 
     if tech_alignment is True:
         tech_pts = 10  # Full alignment confirmed
     elif tech_alignment is False:
-        tech_pts = 0  # Misaligned = no points
+        tech_pts = 0   # Misaligned = no points
     elif htf_bias:
         htf_bias = str(htf_bias).lower()
         if direction in ("LONG", "BUY") and htf_bias in ("bullish", "long", "buy"):
             tech_pts = 10
-        elif direction in ("SHORT", "SELL") and htf_bias in (
-            "bearish",
-            "short",
-            "sell",
-        ):
+        elif direction in ("SHORT", "SELL") and htf_bias in ("bearish", "short", "sell"):
             tech_pts = 10
         elif htf_bias == "neutral":
             tech_pts = 5
@@ -1801,9 +1494,7 @@ def compute_method_c_score(pick: dict, strategy_perf: Optional[dict] = None) -> 
 
     # ── Total (0-100) ──
     # Updated 2026-04-05: Added forward_pnl (10 pts weight) + sector_rotation
-    total = (
-        fwr_pts + fw_pnl_pts + ml_pts + conf_pts + regime_pts + tech_pts + sector_bonus
-    )
+    total = fwr_pts + fw_pnl_pts + ml_pts + conf_pts + regime_pts + tech_pts + sector_bonus
     # Inject source-level concentration guards and symbol overrides.
     # quan_engine has proven edge, but current live evidence is concentrated in
     # TAO / HYPE / TRX. Do not let that source-level reputation lift unrelated
@@ -1828,27 +1519,15 @@ def compute_method_c_score(pick: dict, strategy_perf: Optional[dict] = None) -> 
         total += 15
         breakdown["proven_symbol_TRX"] = 15
 
-    concentration_penalty = int(
-        concentration_profile.get("strategy_concentration_penalty", 0) or 0
-    )
+    concentration_penalty = int(concentration_profile.get("strategy_concentration_penalty", 0) or 0)
     if concentration_penalty:
         total += concentration_penalty
     breakdown["strategy_concentration_penalty"] = concentration_penalty
-    breakdown["_strategy_top_symbol"] = concentration_profile.get(
-        "strategy_top_symbol", ""
-    )
-    breakdown["_strategy_top_symbol_pnl_pct"] = concentration_profile.get(
-        "strategy_top_symbol_pnl_pct", 0.0
-    )
-    breakdown["_strategy_distinct_symbols"] = concentration_profile.get(
-        "strategy_distinct_symbols", 0
-    )
-    breakdown["_strategy_concentration_risk"] = concentration_profile.get(
-        "strategy_concentration_risk", "NONE"
-    )
-    breakdown["_strategy_concentration_multiplier"] = concentration_profile.get(
-        "strategy_concentration_multiplier", 1.0
-    )
+    breakdown["_strategy_top_symbol"] = concentration_profile.get("strategy_top_symbol", "")
+    breakdown["_strategy_top_symbol_pnl_pct"] = concentration_profile.get("strategy_top_symbol_pnl_pct", 0.0)
+    breakdown["_strategy_distinct_symbols"] = concentration_profile.get("strategy_distinct_symbols", 0)
+    breakdown["_strategy_concentration_risk"] = concentration_profile.get("strategy_concentration_risk", "NONE")
+    breakdown["_strategy_concentration_multiplier"] = concentration_profile.get("strategy_concentration_multiplier", 1.0)
 
     total = max(0, min(100, total))
 
@@ -1936,7 +1615,6 @@ def compute_elite_score(
 
     # Flatten extra_json so all fields are accessible uniformly
     pick = _flatten_extra_json(pick)
-    calib = _load_score_component_calibration()
 
     score = 0.0
     breakdown = {}
@@ -1951,27 +1629,12 @@ def compute_elite_score(
     # =========================================================================
     _ct_strategy = (pick.get("strategy") or "").lower()
     _ct_source = (pick.get("source_system") or "").lower()
-    _is_copy_pick = (
-        any(
-            tag in _ct_strategy
-            for tag in [
-                "copy_hl_",
-                "copy_trader",
-                "clone_hl_",
-                "bitget_copy",
-                "okx_copy",
-                "okx_futures_",
-                "hs_",
-                "binance_smart",
-                "multi_asset_",
-                "cta_",
-                "dna_clone_",
-            ]
-        )
-        or "copy_trader" in _ct_source
-        or "copy_trader" in _ct_strategy
-        or _ct_source.startswith("multi_asset_")
-    )
+    _is_copy_pick = any(tag in _ct_strategy for tag in [
+        "copy_hl_", "copy_trader", "clone_hl_", "bitget_copy",
+        "okx_copy", "okx_futures_", "hs_", "binance_smart",
+        "multi_asset_", "cta_", "dna_clone_",
+    ]) or "copy_trader" in _ct_source or "copy_trader" in _ct_strategy \
+       or _ct_source.startswith("multi_asset_")
     if _is_copy_pick:
         raw_conf = float(pick.get("confidence", 0) or 0)
         # Cap copy trader confidence at 0.60 — "moderate" tier, not "proven"
@@ -2001,25 +1664,11 @@ def compute_elite_score(
         breakdown["_ml_proven_override"] = f"{_strategy_name_for_ml} WR={_proven_wr}%"
     else:
         ml_pts = compute_ml_replacement_score(pick)
-        # 2026-04-06: CAPPED from 25→12 pts. Score Calibration Audit (3500 picks):
-        # ml_score r=-0.012 (noise), Winners avg=4.48 vs Losers avg=4.74 (Δ=-0.26).
-        # The +0.337 Spearman was from a smaller sample; larger dataset shows no edge.
-        # Keep non-zero (zeroing caused inversion per decile_test) but reduce max.
-        ml_pts = min(12, ml_pts)
+        # RESTORED from 9→25 pts — ml_score is strongest predictor (Spearman +0.337)
+        ml_pts = min(25, ml_pts)
 
     breakdown["ml_score"] = ml_pts
-    _ml_cap = int(calib.get("ml_score_elite_max_points", 25))
-    if _ml_cap <= 0:
-        ml_pts = 0
-        breakdown["ml_score"] = 0
-        breakdown["_ml_score_zeroed_calibration"] = True
-    else:
-        ml_pts = min(_ml_cap, ml_pts)
-        # ZEROED: 3,500-pick audit shows ml_score is anti-predictive
-    # Winners avg=4.48 vs Losers avg=4.74 (Δ=-0.26) — higher score = more losers
-    ml_pts = 0
-    breakdown["ml_score"] = ml_pts
-    # score += ml_pts  # intentionally skipped — anti-predictive
+    score += ml_pts
 
     # =========================================================================
     # 2. Strategy forward-validated win rate (0-30 points) -- 2nd best predictor
@@ -2047,26 +1696,12 @@ def compute_elite_score(
     # the trader's self-reported stats, NOT our verified forward performance.
     # Fix: cap copy trader forward credit and flag as unverified.
     # =========================================================================
-    _is_copy_trader = (
-        any(
-            tag in strategy_name.lower()
-            for tag in [
-                "copy_hl_",
-                "copy_trader",
-                "clone_hl_",
-                "bitget_copy",
-                "okx_copy",
-                "okx_futures_",
-                "hs_",
-                "binance_smart",
-                "multi_asset_",
-                "cta_",
-                "dna_clone_",
-            ]
-        )
-        or "copy_trader" in (pick.get("source_system") or "").lower()
-        or (pick.get("source_system") or "").lower().startswith("multi_asset_")
-    )
+    _is_copy_trader = any(tag in strategy_name.lower() for tag in [
+        "copy_hl_", "copy_trader", "clone_hl_", "bitget_copy",
+        "okx_copy", "okx_futures_", "hs_", "binance_smart",
+        "multi_asset_", "cta_", "dna_clone_",
+    ]) or "copy_trader" in (pick.get("source_system") or "").lower() \
+       or (pick.get("source_system") or "").lower().startswith("multi_asset_")
 
     if _is_copy_trader:
         # Trader-reported stats are NOT forward-validated system performance.
@@ -2114,10 +1749,8 @@ def compute_elite_score(
         strat_symbol = parts[0] if parts else ""
         for sp_name, sp_data in strategy_perf.items():
             # Only match if same symbol prefix AND enough data
-            if (
-                sp_name.startswith(f"ml_enhanced_{strat_symbol}")
-                and sp_data.get("closed_picks", 0) >= 10
-            ):
+            if (sp_name.startswith(f"ml_enhanced_{strat_symbol}")
+                    and sp_data.get("closed_picks", 0) >= 10):
                 fw_trades = sp_data.get("closed_picks", 0)
                 fw_wr = sp_data.get("win_rate", 0)
                 profit_factor = sp_data.get("profit_factor", 0) or 0
@@ -2150,21 +1783,17 @@ def compute_elite_score(
             if _trader_trades >= 50:
                 fwd_pts = 15  # Verified copy trader with deep track record (15/30)
             else:
-                fwd_pts = 5  # Unverified/new copy trader -- standard baseline (5/30)
+                fwd_pts = 5   # Unverified/new copy trader -- standard baseline (5/30)
         else:
             fwd_pts = 5  # Baseline for unproven -- better than 0, less than proven (30)
     elif fw_trades < 10:
         fwd_pts = max(fwd_pts, 5)  # At least 5 pts even with few trades
         fwd_pts = min(fwd_pts, 10)  # Cap at 10 until 10+ trades
 
-    concentration_profile = _get_strategy_concentration_profile(
-        strategy_name, strategy_perf
-    )
+    concentration_profile = _get_strategy_concentration_profile(strategy_name, strategy_perf)
     fwd_pts_pre_concentration = fwd_pts
     if fwd_pts > 0:
-        fwd_pts *= float(
-            concentration_profile.get("strategy_concentration_multiplier", 1.0) or 1.0
-        )
+        fwd_pts *= float(concentration_profile.get("strategy_concentration_multiplier", 1.0) or 1.0)
 
     # =========================================================================
     # MERGED: Track Record into Forward WR (2026-03-24)
@@ -2184,23 +1813,17 @@ def compute_elite_score(
         if _sp_closed >= 5:
             _track_basis = "strategy"
             if _sp_wr > 0.55:
-                _track_adj = (
-                    10  # Proven winner bonus (folded from old track_record 20 -> 10)
-                )
+                _track_adj = 10   # Proven winner bonus (folded from old track_record 20 -> 10)
             elif _sp_wr > 0.45:
-                _track_adj = (
-                    5  # Decent track record (folded from old track_record 10 -> 5)
-                )
+                _track_adj = 5    # Decent track record (folded from old track_record 10 -> 5)
             elif _sp_wr < 0.25 and _sp_closed >= 20:
-                _track_adj = -5  # Extreme loser penalty
+                _track_adj = -5   # Extreme loser penalty
             elif _sp_wr < 0.35 and _sp_closed >= 10:
-                _track_adj = -4  # Proven loser penalty
+                _track_adj = -4   # Proven loser penalty
     # Fallback: system-level proxy (partial credit)
     if _track_adj == 0 and _track_basis == "none":
         _sys_wr = float(pick.get("system_win_rate", pick.get("win_rate", 0)) or 0)
-        _sys_closed = int(
-            pick.get("system_closed_picks", pick.get("closed_picks", 0)) or 0
-        )
+        _sys_closed = int(pick.get("system_closed_picks", pick.get("closed_picks", 0)) or 0)
         if _sys_wr > 0 and _sys_closed >= 5:
             _track_basis = "system"
             if _sys_wr > 0.55:
@@ -2225,66 +1848,33 @@ def compute_elite_score(
     score += fwd_pts
 
     # =========================================================================
-    # 2a. Strategy × symbol edge (closed-book WR) — fixes identical elite scores
-    #     for e.g. st_fear_greed_contrarian on DOT (97.5% WR) vs UNI (33.3% WR).
-    #     Sources: strategy_performance.by_symbol + strategy_symbol_edge_registry.json
-    # =========================================================================
-    if calib.get("strategy_symbol_edge_enabled", True):
-        _secap = int(calib.get("strategy_symbol_edge_cap", 25))
-        _semin = int(calib.get("strategy_symbol_edge_min_trades", 5))
-        sym_edge_pts, sym_meta = _strategy_symbol_edge_points(
-            strategy_name,
-            pick.get("symbol") or "",
-            strategy_perf,
-            _secap,
-            _semin,
-        )
-        breakdown["strategy_symbol_edge"] = round(sym_edge_pts, 1)
-        breakdown["_strategy_symbol_edge_meta"] = sym_meta
-        score += sym_edge_pts
-    else:
-        breakdown["strategy_symbol_edge"] = 0.0
-
-    # =========================================================================
     # 2b. Source System Tier — HALVED from IC analysis (v2)
     #     Zeroing caused inversion. See decile_test.py.
     #     Was 0-20 pts, now 0-10 pts (halved). Provides counterbalance to regime_bonus.
     # =========================================================================
     SYSTEM_TIERS = {
         # TIER 1: Proven winners (60%+ WR, 20+ trades) — halved from 20/18
-        "alpha_engine": 10,
-        "super_signals": 10,
-        "multi_asset_copytrader": 10,
-        "cta_replicator": 9,
-        "claude_gainer_st": 9,
-        "claude_gainer": 9,
+        "alpha_engine": 10, "super_signals": 10,
+        "multi_asset_copytrader": 10, "cta_replicator": 9,
+        "claude_gainer_st": 9, "claude_gainer": 9,
         # TIER 2: Reliable (50-60% WR, 20+ trades) — halved from 15/12
-        "battleground": 8,
-        "baby_strats_forward": 6,
-        "aggregated_picks": 6,
-        "mercury2": 6,
+        "battleground": 8, "baby_strats_forward": 6,
+        "aggregated_picks": 6, "mercury2": 6,
         # TIER 3: Unproven but active — halved from 8/5/3
-        "kimi_riseoftheclaw": 4,
-        "luxalgo_filters": 4,
+        "kimi_riseoftheclaw": 4, "luxalgo_filters": 4,
         "kimi_signal_tracking": 4,
         # TIER 2b: Proven alpha sources — quan_engine has +27% PnL on TAO, +42% on HYPE
         "quan_engine": 7,  # Boosted from 3: proven fat-tail winner source
-        "coinglass": 3,
-        "rapid_fire": 2,
+        "coinglass": 3, "rapid_fire": 2,
         # TIER 3a: KOL consensus — multi-platform analyst agreement
         "kol_consensus": 6,  # WATCH tier, forward_test_only; promote after 30+ closed trades
         # TIER 3b: Copy trader systems — halved from 5-10
-        "copy_trader_intel": 3,
-        "copy_trader_bitget": 3,
-        "copy_trader_okx": 3,
-        "copy_trader_clones": 3,
-        "copy_trader_highscore": 4,
-        "copy_trader_consensus": 5,
-        "copy_trader_variations": 2,
-        "okx_futures_leaderboard": 3,
+        "copy_trader_intel": 3, "copy_trader_bitget": 3,
+        "copy_trader_okx": 3, "copy_trader_clones": 3,
+        "copy_trader_highscore": 4, "copy_trader_consensus": 5,
+        "copy_trader_variations": 2, "okx_futures_leaderboard": 3,
         # TIER 4: Known losers
-        "alpha_engine_fast": 0,
-        "stocks_competition": 0,
+        "alpha_engine_fast": 0, "stocks_competition": 0,
         "claude_gainer_ml_perf": 0,
     }
     source_sys = (pick.get("source_system") or "").lower().strip()
@@ -2294,12 +1884,7 @@ def compute_elite_score(
             sys_pts = pts
             break
     # Unknown systems get 2 pts (halved from 3)
-    if (
-        sys_pts == 0
-        and source_sys
-        and source_sys
-        not in ("alpha_engine_fast", "stocks_competition", "claude_gainer_ml_perf")
-    ):
+    if sys_pts == 0 and source_sys and source_sys not in ("alpha_engine_fast", "stocks_competition", "claude_gainer_ml_perf"):
         sys_pts = 2
     # HALVED from IC analysis (v2) — zeroing caused inversion. See decile_test.py
     sys_pts = min(10, sys_pts)
@@ -2325,9 +1910,9 @@ def compute_elite_score(
     elif _agreement >= 5:
         confl_pts = -10  # Heavy herding -- 34.8% WR empirically
     elif _agreement == 4:
-        confl_pts = 0  # Neutral -- starting to herd, no bonus
+        confl_pts = 0    # Neutral -- starting to herd, no bonus
     elif _agreement >= 2:
-        confl_pts = 0  # 42% WR = least bad, but still sub-50% -- no bonus warranted
+        confl_pts = 0    # 42% WR = least bad, but still sub-50% -- no bonus warranted
     # Solo picks (0-1 strategies) get 0 -- no data edge either way
 
     breakdown["confluence"] = round(confl_pts, 1)
@@ -2353,9 +1938,9 @@ def compute_elite_score(
         if kol_count >= 5 and kol_diversity >= 3:
             kol_pts = 12  # ULTRA: 5+ KOLs from 3+ categories
         elif kol_count >= 3 and kol_diversity >= 2:
-            kol_pts = 8  # STRONG: 3-4 KOLs from 2+ categories
+            kol_pts = 8   # STRONG: 3-4 KOLs from 2+ categories
         elif kol_count >= 2:
-            kol_pts = 4  # MODERATE: 2 KOLs
+            kol_pts = 4   # MODERATE: 2 KOLs
         # Track record bonus
         if kol_avg_wr >= 0.60:
             kol_pts += 3
@@ -2390,49 +1975,28 @@ def compute_elite_score(
     score += pos_pts
 
     # =========================================================================
-    # 3c. Regime bonus — toggled by config/score_component_calibration.json
-    #     2026-04-07: closed-book audit showed inverted correlation when active
-    #     (winners lower regime_bonus than losers). Off until regime path is recalibrated.
+    # 3c. Regime bonus -- IC=+0.19 (BEST predictor per ic_weighted_selector)
+    #     BOOSTED: max increased from 15 to 20 pts.
+    #     Picks that match market regime direction get a bonus:
+    #     LONG in bull/trending = +5, SHORT in bear = +5
+    #     Ranging regime = +20 (was 15, boosted per IC findings)
+    #     Transition = +1
     # =========================================================================
     regime_bonus = 0
-    # DEFAULT: False — 3,500-pick audit: winners avg regime_bonus=2.73, losers=4.38 (INVERTED)
-    # Re-enable only after regime_path is recalibrated (set regime_bonus_enabled=true in calib JSON)
-    regime_bonus_on = bool(calib.get("regime_bonus_enabled", False))
-    if not regime_bonus_on:
-        breakdown["regime_bonus"] = 0
-        breakdown["_regime_bonus_disabled"] = True
-    _regime = (
-        (
-            pick.get("regime_at_entry")
-            or pick.get("regime_trend_direction")
-            or pick.get("regime_at_signal")
-            or pick.get("btc_regime")
-            or pick.get("hmm_regime")
-            or pick.get("market_regime")
-            or ""
-        )
-        .lower()
-        .strip()
-    )
+    _regime = (pick.get("regime_at_entry") or pick.get("regime_trend_direction") or
+               pick.get("regime_at_signal") or pick.get("btc_regime") or
+               pick.get("hmm_regime") or pick.get("market_regime") or "").lower().strip()
     # LIVE REGIME LOOKUP: if pick has no regime data, read from hmm_regime.json
     if not _regime:
         try:
             import os as _os
-
-            _hmm_path = _os.path.join(
-                _os.path.dirname(__file__), "data", "hmm_regime.json"
-            )
+            _hmm_path = _os.path.join(_os.path.dirname(__file__), "data", "hmm_regime.json")
             if _os.path.exists(_hmm_path):
                 import json as _json
-
                 with open(_hmm_path, encoding="utf-8") as _hf:
                     _hmm = _json.load(_hf)
                 _agg = _hmm.get("aggregate", {})
-                _regime = (
-                    str(_agg.get("market_regime", _hmm.get("market_regime", "")))
-                    .lower()
-                    .strip()
-                )
+                _regime = str(_agg.get("market_regime", _hmm.get("market_regime", ""))).lower().strip()
                 if not _regime:
                     _overview = _hmm.get("market_overview", {})
                     _n_bear = _overview.get("bear_count", _hmm.get("n_bear", 0))
@@ -2444,17 +2008,9 @@ def compute_elite_score(
         except Exception:
             pass
     # Map non-standard regime values
-    _regime_map = {
-        "momentum": "trending",
-        "accumulation": "bullish",
-        "distribution": "bearish",
-        "recovery": "bullish",
-        "correction": "bearish",
-        "breakout": "trending",
-        "consolidation": "ranging",
-        "range": "ranging",
-        "mean_reverting": "ranging",
-    }
+    _regime_map = {"momentum": "trending", "accumulation": "bullish", "distribution": "bearish",
+                   "recovery": "bullish", "correction": "bearish", "breakout": "trending",
+                   "consolidation": "ranging", "range": "ranging", "mean_reverting": "ranging"}
     _regime = _regime_map.get(_regime, _regime)
     _fg = float(pick.get("fear_greed_index", 50) or 50)
     # If no regime AND no F&G, try to infer from regime_compatible
@@ -2473,33 +2029,20 @@ def compute_elite_score(
     #      Give these assets a neutral regime baseline (10 pts) to prevent
     #      inadvertent suppression by crypto-centric filters.
     # =========================================================================
-    _asset_class = (
-        (pick.get("asset_class") or pick.get("category") or "crypto").strip().lower()
-    )
-    is_non_crypto = any(
-        t in _asset_class
-        for t in (
-            "forex",
-            "fx",
-            "futures",
-            "stock",
-            "equity",
-            "commodity",
-            "etf",
-            "bond",
-        )
-    )
+    _asset_class = (pick.get("asset_class") or pick.get("category") or "crypto").strip().lower()
+    is_non_crypto = any(t in _asset_class for t in ["forex", "futures", "stock", "equity", "commodity"])
 
-    if regime_bonus_on and is_non_crypto:
+    if is_non_crypto:
         regime_bonus = 10
+        breakdown["regime_bonus"] = regime_bonus
         breakdown["_regime_neutral_macro"] = True
         score += regime_bonus
         # Skip direction-aware crypto regime scoring below
-    elif regime_bonus_on:
+    else:
         # Direction-aware scoring (best predictor when direction matches regime)
         if _direction in ("LONG", "BUY"):
             if _regime in ("bull", "trending", "bullish", "uptrend"):
-                regime_bonus = 5  # LONG in bull market = strong alignment
+                regime_bonus = 5   # LONG in bull market = strong alignment
             elif _regime in ("ranging", "sideways", "range"):
                 regime_bonus = 15  # Ranging regime = 92.3% WR (best regime)
             elif _regime in ("bear", "bearish", "downtrend", "crash", "crisis"):
@@ -2508,36 +2051,32 @@ def compute_elite_score(
                     regime_bonus = 15  # Extreme fear = capitulation = bottoming process
                     breakdown["_contrarian_bounce_bonus"] = True
                 else:
-                    regime_bonus = 0  # LONG in bear = counter-trend, no bonus
+                    regime_bonus = 0   # LONG in bear = counter-trend, no bonus
             elif _regime in ("neutral",) and _fg > 50:
-                regime_bonus = 2  # Neutral but sentiment positive
+                regime_bonus = 2   # Neutral but sentiment positive
             elif _regime in ("choppy", "neutral"):
                 regime_bonus = 0
             elif _regime in ("transition", "transitional"):
                 regime_bonus = 1
             elif not _regime and _fg > 60:
-                regime_bonus = 2  # No regime data but sentiment is greedy
+                regime_bonus = 2   # No regime data but sentiment is greedy
             elif not _regime and _fg < 25:
-                regime_bonus = 0  # Extreme fear
+                regime_bonus = 0   # Extreme fear
         elif _direction in ("SHORT", "SELL"):
             if _regime in ("bear", "bearish", "downtrend", "crash", "crisis"):
-                regime_bonus = (
-                    20  # SHORT in bear = strong alignment -- BOOSTED per IC=+0.19
-                )
+                regime_bonus = 20  # SHORT in bear = strong alignment -- BOOSTED per IC=+0.19
             elif _regime in ("ranging", "sideways", "range"):
                 regime_bonus = 20  # Ranging regime = 92.3% WR (best regime) -- BOOSTED per IC=+0.19
             elif _regime in ("bull", "trending", "bullish", "uptrend"):
-                regime_bonus = (
-                    -30
-                )  # SELL in non-bearish regime: penalize (30.1% WR for SELL overall)
+                regime_bonus = -30  # SELL in non-bearish regime: penalize (30.1% WR for SELL overall)
             elif _regime in ("neutral",) and _fg < 50:
-                regime_bonus = 2  # Neutral but sentiment fearful = good for shorts
+                regime_bonus = 2   # Neutral but sentiment fearful = good for shorts
             elif _regime in ("choppy", "neutral"):
                 regime_bonus = 0
             elif _regime in ("transition", "transitional"):
                 regime_bonus = 1
             elif not _regime and _fg < 25:
-                regime_bonus = 2  # No regime data but extreme fear = good for shorts
+                regime_bonus = 2   # No regime data but extreme fear = good for shorts
         else:
             # No direction info -- fall back to generic regime bonus
             if _regime in ("ranging", "sideways", "range"):
@@ -2545,23 +2084,21 @@ def compute_elite_score(
             elif _regime in ("trending", "bull", "bullish"):
                 regime_bonus = 3
             elif _regime in ("neutral",) and _fg > 50:
-                regime_bonus = 2  # Neutral but sentiment positive
+                regime_bonus = 2   # Neutral but sentiment positive
             elif _regime in ("choppy", "neutral"):
                 regime_bonus = 0
             elif _regime in ("bearish", "bear", "crash", "crisis"):
-                regime_bonus = 0  # No bonus in bearish
+                regime_bonus = 0   # No bonus in bearish
             elif _regime in ("transition", "transitional"):
                 regime_bonus = 1
             elif not _regime and _fg > 60:
-                regime_bonus = 2  # No regime data but sentiment is greedy
+                regime_bonus = 2   # No regime data but sentiment is greedy
             elif not _regime and _fg < 25:
-                regime_bonus = 0  # Extreme fear
-
-    if regime_bonus_on and not is_non_crypto:
-        score += regime_bonus
-    # Always set breakdown key so downstream consumers never get KeyError
-    if regime_bonus_on:
+                regime_bonus = 0   # Extreme fear
+    
+    if not is_non_crypto:
         breakdown["regime_bonus"] = regime_bonus
+        score += regime_bonus
 
     # =========================================================================
     # Session bonus -- DISABLED per cross-AI consensus (Kimi audit: no edge)
@@ -2580,22 +2117,21 @@ def compute_elite_score(
         _ts = pick.get("timestamp", pick.get("generated_at", ""))
         if _ts:
             from datetime import datetime, timezone
-
             _dt = datetime.fromisoformat(str(_ts).replace("Z", "+00:00"))
             _age_h = (datetime.now(timezone.utc) - _dt).total_seconds() / 3600
 
             if _age_h < 1:
-                age_pts = 2  # Very fresh (< 1h) — halved from 5
+                age_pts = 2    # Very fresh (< 1h) — halved from 5
             elif _age_h < 4:
-                age_pts = 1  # Fresh (1-4h) — halved from 3
+                age_pts = 1    # Fresh (1-4h) — halved from 3
             elif _age_h < 12:
-                age_pts = 0  # Moderate (4-12h) — neutral
+                age_pts = 0    # Moderate (4-12h) — neutral
             elif _age_h < 24:
-                age_pts = 0  # Getting stale (12-24h) — neutral
+                age_pts = 0    # Getting stale (12-24h) — neutral
             elif _age_h < 48:
-                age_pts = -1  # Stale (24-48h) — halved from -3
+                age_pts = -1   # Stale (24-48h) — halved from -3
             else:
-                age_pts = -2  # Very stale (>48h) — halved from -5
+                age_pts = -2   # Very stale (>48h) — halved from -5
 
             # Age immunity for long-duration strategies (swing, position)
             _tf = str(pick.get("timeframe", "")).upper()
@@ -2628,23 +2164,18 @@ def compute_elite_score(
     # Profitable symbols: FET (84% WR), RENDER (95%), BNB (79%),
     # FARTCOIN (83%), ANKR (47%), LINK (50%), TRX (67%)
     _PROVEN_PROFITABLE_SYMBOLS = {
-        "FETUSDT": 5,  # 84% WR, +631% PnL — crown jewel
-        "RENDERUSDT": 5,  # 95% WR, +258% PnL
-        "TAOUSDT": 5,  # 36% WR BUT +27% PnL on 107 trades in quan_engine — fat tail winner
-        "DOTUSDT": 5,  # fear_greed×DOT = 97.5% WR / 40 picks — #1 combo in corpus
-        "SUIUSDT": 4,  # fear_greed×SUI = 88.9% WR / 36 picks
-        "LTCUSDT": 4,  # fear_greed×LTC = 100% WR / 23 picks
-        "NEARUSDT": 4,  # fear_greed×NEAR = 100% WR / 12 picks
-        "BNBUSDT": 3,  # 79% WR, +82% PnL; fear_greed×BNB=92.6% WR/27 picks
-        "HYPEUSDT": 3,  # quan_engine: +42% PnL — consistent winner
-        "FARTCOINUSDT": 3,  # 83% WR, +8% PnL (small sample)
-        # TRXUSDT REMOVED: now in SYMBOL_BLOCKLIST — 33% WR, -81% total PnL
-        "LINKUSDT": 2,  # 50% WR, +23% PnL; fear_greed×LINK=100% WR/9 picks
-        "ANKRUSDT": 1,  # 47% WR, +25% PnL (borderline)
+        "FETUSDT": 5,      # 84% WR, +631% PnL — crown jewel
+        "RENDERUSDT": 5,   # 95% WR, +258% PnL
+        "TAOUSDT": 5,      # 36% WR BUT +27% PnL on 107 trades in quan_engine — fat tail winner
+        "BNBUSDT": 3,      # 79% WR, +82% PnL
+        "HYPEUSDT": 3,     # quan_engine: +42% PnL — consistent winner
+        "FARTCOINUSDT": 3, # 83% WR, +8% PnL (small sample)
+        "TRXUSDT": 3,      # 55% WR in quan_engine (103 trades) — most consistent
+        "LINKUSDT": 2,     # 50% WR, +23% PnL
+        "ANKRUSDT": 1,     # 47% WR, +25% PnL (borderline)
     }
     sym_edge_pts = _PROVEN_PROFITABLE_SYMBOLS.get(_sym, 0)
-    # Renamed — do not clobber strategy_symbol_edge (closed-book pair WR).
-    breakdown["symbol_whitelist_bonus"] = sym_edge_pts
+    breakdown["symbol_edge"] = sym_edge_pts
     score += sym_edge_pts
 
     # =========================================================================
@@ -2670,16 +2201,16 @@ def compute_elite_score(
         _exp_trades = _sp_exp.get("closed_picks", 0)
         _exp_avg_pnl = _sp_exp.get("avg_pnl", 0) or 0
         if _exp_trades >= 10:
-            if _exp_avg_pnl >= 0.02:  # +2% avg PnL per trade
-                _exp_pts = 8  # Strong money maker
-            elif _exp_avg_pnl >= 0.005:  # +0.5% avg PnL
-                _exp_pts = 5  # Solid positive expectancy
-            elif _exp_avg_pnl >= 0:  # Breakeven
-                _exp_pts = 2  # At least not losing
-            elif _exp_avg_pnl >= -0.005:  # Small losses
-                _exp_pts = -2  # Mild penalty
-            else:  # Losing > 0.5% per trade
-                _exp_pts = -5  # Proven money loser
+            if _exp_avg_pnl >= 0.02:       # +2% avg PnL per trade
+                _exp_pts = 8               # Strong money maker
+            elif _exp_avg_pnl >= 0.005:    # +0.5% avg PnL
+                _exp_pts = 5               # Solid positive expectancy
+            elif _exp_avg_pnl >= 0:        # Breakeven
+                _exp_pts = 2               # At least not losing
+            elif _exp_avg_pnl >= -0.005:   # Small losses
+                _exp_pts = -2              # Mild penalty
+            else:                          # Losing > 0.5% per trade
+                _exp_pts = -5              # Proven money loser
         elif _exp_trades >= 5:
             if _exp_avg_pnl >= 0.01:
                 _exp_pts = 4
@@ -2696,9 +2227,7 @@ def compute_elite_score(
     #       Apply direction penalty for BUY picks from this source.
     # =========================================================================
     _source = (pick.get("source_system") or "").lower()
-    _direction_for_source = (
-        pick.get("direction") or pick.get("signal_type") or ""
-    ).upper()
+    _direction_for_source = (pick.get("direction") or pick.get("signal_type") or "").upper()
     _source_adj = 0
     if _source == "quan_engine":
         if _direction_for_source in ("BUY", "LONG"):
@@ -2715,35 +2244,18 @@ def compute_elite_score(
             _source_adj = -6  # 36.4% WR LONG bias on 948 trades — penalize
             # 2026-04-05 what-if: on red BTC days, 11/11 alpha_engine LONGs bled (-2.40% avg).
             # Double the penalty when BTC regime is bearish to auto-reject from smart picks.
-            _btc_reg_a = (
-                pick.get("btc_regime") or pick.get("regime_at_entry") or ""
-            ).upper()
-            if (
-                "BEAR" in _btc_reg_a
-                or "DOWN" in _btc_reg_a
-                or _btc_reg_a == "BEARISH"
-                or pick.get("btc_below_200ma")
-            ):
+            _btc_reg_a = (pick.get("btc_regime") or pick.get("regime_at_entry") or "").upper()
+            if "BEAR" in _btc_reg_a or "DOWN" in _btc_reg_a or _btc_reg_a == "BEARISH" or pick.get("btc_below_200ma"):
                 _source_adj -= 8  # total -14 on alpha_engine LONG in BEAR regime
         elif _direction_for_source in ("SELL", "SHORT"):
             _source_adj = +4  # 66.7% WR SHORT (n=9) — small reward
     elif _source == "ml_crypto_pred" and _direction_for_source in ("BUY", "LONG"):
         _source_adj = -5  # 31.3% WR LONG (n=112), -0.44% avg PnL
         # Also amplify in BEAR regime (same rationale)
-        _btc_reg_m = (
-            pick.get("btc_regime") or pick.get("regime_at_entry") or ""
-        ).upper()
-        if (
-            "BEAR" in _btc_reg_m
-            or "DOWN" in _btc_reg_m
-            or _btc_reg_m == "BEARISH"
-            or pick.get("btc_below_200ma")
-        ):
+        _btc_reg_m = (pick.get("btc_regime") or pick.get("regime_at_entry") or "").upper()
+        if "BEAR" in _btc_reg_m or "DOWN" in _btc_reg_m or _btc_reg_m == "BEARISH" or pick.get("btc_below_200ma"):
             _source_adj -= 6  # total -11
-    elif _source == "fast_stocks_competition" and _direction_for_source in (
-        "BUY",
-        "LONG",
-    ):
+    elif _source == "fast_stocks_competition" and _direction_for_source in ("BUY", "LONG"):
         _source_adj = -6  # 14.3% WR LONG (n=21), -1.95% avg PnL
     elif _source == "tsmom_strategy" and _direction_for_source in ("SELL", "SHORT"):
         _source_adj = +5  # Live edge: 3/3 SHORTs won +6.13% avg 2026-04-05
@@ -2759,14 +2271,10 @@ def compute_elite_score(
         _pick_mom = pick.get("momentum_pct") or pick.get("momentum_14d")
         _pick_vol = pick.get("realized_vol_ann") or pick.get("volatility")
         _btc_regime = (pick.get("btc_regime") or pick.get("regime") or "").upper()
-        if (
-            _direction_for_source in ("SELL", "SHORT")
-            and _pick_mom is not None
-            and float(_pick_mom) <= -15
-            and _pick_vol is not None
-            and float(_pick_vol) >= 100
-            and ("BEAR" in _btc_regime or "CHOP" in _btc_regime)
-        ):
+        if (_direction_for_source in ("SELL", "SHORT")
+            and _pick_mom is not None and float(_pick_mom) <= -15
+            and _pick_vol is not None and float(_pick_vol) >= 100
+            and ("BEAR" in _btc_regime or "CHOP" in _btc_regime)):
             breakdown["distribution_cascade_boost"] = +4
             score += 4
     except (TypeError, ValueError):
@@ -2786,8 +2294,7 @@ def compute_elite_score(
         try:
             _vol_change = abs(float(_vol_change))
             _vol_pts = volatility_predictability_score(
-                _sym,
-                _vol_change,
+                _sym, _vol_change,
                 category=(pick.get("category") or "").lower(),
             )
         except (ValueError, TypeError):
@@ -2818,18 +2325,10 @@ def compute_elite_score(
     #     Based on 500 closed picks by entry hour.
     # =========================================================================
     from datetime import datetime, timezone
-
     _now_hour = datetime.now(timezone.utc).hour
     _HOUR_BONUS = {
-        1: 3,
-        2: 2,
-        7: 2,
-        14: 2,
-        16: 2,  # Best hours (60-80% WR)
-        21: -2,
-        19: -2,
-        10: -2,
-        15: -1,  # Worst hours (0-17% WR)
+        1: 3, 2: 2, 7: 2, 14: 2, 16: 2,   # Best hours (60-80% WR)
+        21: -2, 19: -2, 10: -2, 15: -1,     # Worst hours (0-17% WR)
     }
     hour_pts = _HOUR_BONUS.get(_now_hour, 0)
     breakdown["time_of_day"] = hour_pts
@@ -2859,13 +2358,13 @@ def compute_elite_score(
     if entry > 0 and sl_price > 0:
         stop_pct = abs(entry - sl_price) / entry
         if 0.015 <= stop_pct <= 0.030:
-            lev_pts += 5  # 1.5-3% stop -- sweet spot (halved from 10)
+            lev_pts += 5    # 1.5-3% stop -- sweet spot (halved from 10)
         elif 0.010 <= stop_pct < 0.015:
-            lev_pts += 3  # 1-1.5% -- tight but ok (halved from 6)
+            lev_pts += 3    # 1-1.5% -- tight but ok (halved from 6)
         elif 0.030 < stop_pct <= 0.040:
-            lev_pts += 2  # 3-4% -- wider but still safe (halved from 4)
+            lev_pts += 2    # 3-4% -- wider but still safe (halved from 4)
         elif stop_pct < 0.010:
-            lev_pts += 1  # Too tight -- gets shaken out (halved from 2)
+            lev_pts += 1    # Too tight -- gets shaken out (halved from 2)
 
     # High ML confidence bonus (halved)
     if ml_score >= 0.80:
@@ -2891,15 +2390,15 @@ def compute_elite_score(
     vr = float(pick.get("volume_ratio", 0) or 0)
     # Audit finding: volume_ratio < 5.0 = better WR than extreme spikes
     if vr >= 5.0:
-        vol_pts = -8  # Extreme volume spike -- penalize (proportional to +5 max)
+        vol_pts = -8   # Extreme volume spike -- penalize (proportional to +5 max)
     elif vr >= 3.0:
-        vol_pts = 2  # High volume -- mild positive
+        vol_pts = 2   # High volume -- mild positive
     elif vr >= 1.5:
-        vol_pts = 5  # Normal-elevated volume -- best zone
+        vol_pts = 5   # Normal-elevated volume -- best zone
     elif vr >= 1.0:
-        vol_pts = 3  # Normal volume -- good
+        vol_pts = 3   # Normal volume -- good
     elif vr > 0:
-        vol_pts = 1  # Below average but present
+        vol_pts = 1   # Below average but present
     breakdown["volume"] = vol_pts
     score += vol_pts
 
@@ -2913,9 +2412,9 @@ def compute_elite_score(
         try:
             pw = float(pattern_wr)
             if pw >= 0.65:
-                sq_pts += 5  # golden pattern
+                sq_pts += 5   # golden pattern
             elif pw <= 0.30:
-                sq_pts -= 5  # danger pattern
+                sq_pts -= 5   # danger pattern
         except (ValueError, TypeError):
             pass
 
@@ -2925,9 +2424,9 @@ def compute_elite_score(
         try:
             ez = float(ez_score)
             if ez >= 70:
-                sq_pts += 3  # strong entry zone
+                sq_pts += 3   # strong entry zone
             elif ez < 30:
-                sq_pts -= 3  # weak entry zone
+                sq_pts -= 3   # weak entry zone
         except (ValueError, TypeError):
             pass
 
@@ -2936,7 +2435,7 @@ def compute_elite_score(
     if net_edge is not None:
         try:
             if float(net_edge) >= 20:
-                sq_pts += 2  # clearly profitable after costs
+                sq_pts += 2   # clearly profitable after costs
         except (ValueError, TypeError):
             pass
 
@@ -3008,31 +2507,22 @@ def compute_elite_score(
         #   4+ traders agreeing  = 34.8% WR (herding, anti-predictive)
         consensus_count = int(pick.get("consensus_count", 0) or 0)
         if consensus_count >= 7:
-            ct_edge_pts -= 6  # Extreme herding
+            ct_edge_pts -= 6   # Extreme herding
         elif consensus_count >= 5:
-            ct_edge_pts -= 4  # Heavy herding
+            ct_edge_pts -= 4   # Heavy herding
         elif consensus_count == 4:
-            ct_edge_pts += 0  # Neutral -- starting to herd
+            ct_edge_pts += 0   # Neutral -- starting to herd
         elif consensus_count == 3:
-            ct_edge_pts += (
-                0  # Was +2 — capped at 0 (consensus r=-0.075 on 1,879 trades)
-            )
+            ct_edge_pts += 0   # Was +2 — capped at 0 (consensus r=-0.075 on 1,879 trades)
         elif consensus_count == 2:
-            ct_edge_pts += (
-                0  # Was +1 — capped at 0 (consensus r=-0.075 on 1,879 trades)
-            )
+            ct_edge_pts += 0   # Was +1 — capped at 0 (consensus r=-0.075 on 1,879 trades)
 
-        if "copy_trader_variations" in source_sys or strategy_name.lower().startswith(
-            "variation_"
-        ):
+        if "copy_trader_variations" in source_sys or strategy_name.lower().startswith("variation_"):
             variation_stats = copy_trader_scorebook.get("variation", {}).get(
                 _normalize_copytrader_key(strategy_name)
             )
             if variation_stats and variation_stats.get("trades", 0) >= 10:
-                if (
-                    variation_stats.get("win_rate", 0) >= 0.60
-                    and variation_stats.get("pnl_pct", 0) > 0
-                ):
+                if variation_stats.get("win_rate", 0) >= 0.60 and variation_stats.get("pnl_pct", 0) > 0:
                     ct_edge_pts += 4
                 elif variation_stats.get("win_rate", 0) < 0.40:
                     ct_edge_pts -= 3
@@ -3078,7 +2568,7 @@ def compute_elite_score(
     tech_alignment = pick.get("technical_alignment")
     tech_pts = 0
     if tech_alignment is True:
-        tech_pts = 5  # Technicals confirm direction (2/3+ TFs agree)
+        tech_pts = 5   # Technicals confirm direction (2/3+ TFs agree)
     elif tech_alignment is False:
         # Tiered penalty based on how many timeframes agree with direction
         _buy_tfs = int(pick.get("technical_buy_tfs", 0) or 0)
@@ -3091,15 +2581,11 @@ def compute_elite_score(
         else:
             _agreeing_tfs = max(_buy_tfs, _sell_tfs)  # best guess
         if _agreeing_tfs == 0:
-            tech_pts = (
-                -30
-            )  # 0/3 TFs agree -- catastrophic misalignment (BOOSTED per IC=+0.16)
+            tech_pts = -30  # 0/3 TFs agree -- catastrophic misalignment (BOOSTED per IC=+0.16)
         elif _agreeing_tfs == 1:
-            tech_pts = (
-                -20
-            )  # 1/3 TFs agree -- strong misalignment (BOOSTED per IC=+0.16)
+            tech_pts = -20  # 1/3 TFs agree -- strong misalignment (BOOSTED per IC=+0.16)
         else:
-            tech_pts = -5  # 2/3 TFs agree but still flagged misaligned
+            tech_pts = -5   # 2/3 TFs agree but still flagged misaligned
         breakdown["_technical_agreeing_tfs"] = _agreeing_tfs
     # else: no technical data available, no adjustment
     score += tech_pts
@@ -3116,9 +2602,7 @@ def compute_elite_score(
     # =========================================================================
     if indicator_pp is None:
         indicator_pp = load_indicator_predictive_power()
-    tech_conf_pts, tech_conf_detail = compute_technical_confirmation_score(
-        pick, indicator_pp
-    )
+    tech_conf_pts, tech_conf_detail = compute_technical_confirmation_score(pick, indicator_pp)
     score += tech_conf_pts
     breakdown["technical_confirmation"] = tech_conf_pts
     if tech_conf_detail:
@@ -3150,7 +2634,6 @@ def compute_elite_score(
     uncertainty_adj = 0
     try:
         from model_calibration import get_uncertainty_elite_adjustment
-
         uncertainty_adj = get_uncertainty_elite_adjustment(pick)
     except ImportError:
         pass
@@ -3179,9 +2662,7 @@ def compute_elite_score(
     # This prevents the score from collapsing to noise when data is sparse.
     # =========================================================================
     _simple_wr_factor = min(1.0, fw_wr) if fw_wr > 0 and fw_trades >= 3 else 0.3
-    _simple_regime_factor = (
-        1.0 if regime_bonus >= 5 else (0.5 if regime_bonus > 0 else 0.0)
-    )
+    _simple_regime_factor = 1.0 if regime_bonus >= 5 else (0.5 if regime_bonus > 0 else 0.0)
     _rr_raw = pick.get("risk_reward", 0) or 0
     if _rr_raw == 0:
         _entry = float(pick.get("entry_price", 0) or 0)
@@ -3190,14 +2671,7 @@ def compute_elite_score(
         if _entry > 0 and _tp > 0 and _sl > 0 and abs(_entry - _sl) > 0:
             _rr_raw = abs(_tp - _entry) / abs(_entry - _sl)
     _simple_rr_factor = min(1.0, _rr_raw / 2.0) if _rr_raw > 0 else 0.3
-    simple_score = round(
-        (
-            _simple_wr_factor * 0.6
-            + _simple_regime_factor * 0.3
-            + _simple_rr_factor * 0.1
-        )
-        * 100
-    )
+    simple_score = round((_simple_wr_factor * 0.6 + _simple_regime_factor * 0.3 + _simple_rr_factor * 0.1) * 100)
     simple_score = max(0, min(100, simple_score))
     breakdown["_simple_fallback_score"] = simple_score
 
@@ -3214,7 +2688,7 @@ def compute_elite_score(
     if _source == "quan_engine":
         final_score += 45
         breakdown["quan_engine_tier_boost"] = +45
-
+        
     proven_sym = str(pick.get("symbol", "")).upper()
     if proven_sym == "TAOUSDT":
         final_score += 15
@@ -3225,7 +2699,7 @@ def compute_elite_score(
     elif proven_sym == "TRXUSDT":
         final_score += 15
         breakdown["proven_symbol_TRX"] = 15
-
+    
     final_score = max(0, min(100, final_score))
 
     # Use simple fallback if full scorer collapses (all active components near 0)
@@ -3249,9 +2723,7 @@ def compute_elite_score(
     if final_score > 85 and _strat_closed < 10:
         final_score = min(final_score, 60)
         breakdown["_overconfidence_capped"] = True
-        breakdown["_overconfidence_reason"] = (
-            f"score {final_score} but only {_strat_closed} closed trades"
-        )
+        breakdown["_overconfidence_reason"] = f"score {final_score} but only {_strat_closed} closed trades"
 
     # =========================================================================
     # Super-signal score cap
@@ -3284,20 +2756,12 @@ def compute_elite_score(
     if tech_alignment is False:
         _regime_cap_applied = False
         if _direction in ("LONG", "BUY") and _regime in (
-            "choppy",
-            "bear",
-            "bearish",
-            "downtrend",
-            "crash",
-            "crisis",
+            "choppy", "bear", "bearish", "downtrend", "crash", "crisis"
         ):
             final_score = min(final_score, 65)
             _regime_cap_applied = True
         elif _direction in ("SHORT", "SELL") and _regime in (
-            "bull",
-            "bullish",
-            "trending",
-            "uptrend",
+            "bull", "bullish", "trending", "uptrend"
         ):
             final_score = min(final_score, 65)
             _regime_cap_applied = True
@@ -3332,22 +2796,13 @@ def compute_elite_score(
     # — this gate was designed for micro-cap crypto, not for EURUSD or S&P500 futures.
     # =========================================================================
     _asset_class_upper = (pick.get("asset_class", "") or "").upper()
-    _is_non_crypto_class = _asset_class_upper in (
-        "FOREX",
-        "EQUITY",
-        "COMMODITY",
-        "FUTURES",
-        "BOND",
-        "ETF",
-    )
+    _is_non_crypto_class = _asset_class_upper in ("FOREX", "EQUITY", "COMMODITY", "FUTURES", "BOND", "ETF")
     if not _is_non_crypto_class and _sym not in TIER1_COINS and _sym not in TIER2_COINS:
         _raw_conf = float(pick.get("confidence", 0) or 0)
         if _raw_conf < 0.80:
             final_score = min(final_score, 45)
             breakdown["_mcap_gate_applied"] = True
-            breakdown["_mcap_gate_reason"] = (
-                f"non-tier1/2 symbol with conf={_raw_conf:.2f} < 0.80"
-            )
+            breakdown["_mcap_gate_reason"] = f"non-tier1/2 symbol with conf={_raw_conf:.2f} < 0.80"
 
     # =========================================================================
     # ML Proven Strategy Override (2026-03-24 scoring fix)
@@ -3364,31 +2819,17 @@ def compute_elite_score(
             breakdown["_ml_proven_pre_override_score"] = final_score
             final_score = min_score
 
-    concentration_profile = _get_strategy_concentration_profile(
-        strategy_name, strategy_perf
-    )
-    concentration_penalty = int(
-        concentration_profile.get("strategy_concentration_penalty", 0) or 0
-    )
+    concentration_profile = _get_strategy_concentration_profile(strategy_name, strategy_perf)
+    concentration_penalty = int(concentration_profile.get("strategy_concentration_penalty", 0) or 0)
     if concentration_penalty:
         final_score += concentration_penalty
         final_score = max(0, min(100, final_score))
     breakdown["strategy_concentration_penalty"] = concentration_penalty
-    breakdown["_strategy_top_symbol"] = concentration_profile.get(
-        "strategy_top_symbol", ""
-    )
-    breakdown["_strategy_top_symbol_pnl_pct"] = concentration_profile.get(
-        "strategy_top_symbol_pnl_pct", 0.0
-    )
-    breakdown["_strategy_distinct_symbols"] = concentration_profile.get(
-        "strategy_distinct_symbols", 0
-    )
-    breakdown["_strategy_concentration_risk"] = concentration_profile.get(
-        "strategy_concentration_risk", "NONE"
-    )
-    breakdown["_strategy_concentration_multiplier"] = concentration_profile.get(
-        "strategy_concentration_multiplier", 1.0
-    )
+    breakdown["_strategy_top_symbol"] = concentration_profile.get("strategy_top_symbol", "")
+    breakdown["_strategy_top_symbol_pnl_pct"] = concentration_profile.get("strategy_top_symbol_pnl_pct", 0.0)
+    breakdown["_strategy_distinct_symbols"] = concentration_profile.get("strategy_distinct_symbols", 0)
+    breakdown["_strategy_concentration_risk"] = concentration_profile.get("strategy_concentration_risk", "NONE")
+    breakdown["_strategy_concentration_multiplier"] = concentration_profile.get("strategy_concentration_multiplier", 1.0)
 
     # Grade thresholds on 0-100 normalized scale:
     # S (90+), A (75+), B (55+), C (40+), D (25+), F (<25)
@@ -3484,9 +2925,7 @@ def enrich_picks_with_elite_score(
                     pick["risk_reward"] = _computed_rr
                     rr_computed += 1
 
-            result = compute_elite_score(
-                pick, mc_results, strat_perf, copy_trader_scorebook
-            )
+            result = compute_elite_score(pick, mc_results, strat_perf, copy_trader_scorebook)
             # Method C is PRIMARY — use it for elite_score (48% separation vs 26% for Method A)
             if "ml_composite_score" in result:
                 pick["elite_score"] = result["ml_composite_score"]
@@ -3523,16 +2962,12 @@ def enrich_picks_with_elite_score(
             pick["elite_grade"] = "D"
             _sym = pick.get("symbol", "?")
             _strat = pick.get("strategy", "?")
-            print(
-                f"  [ELITE] ERROR scoring {_sym} ({_strat}): {_score_err} -- assigned fallback score 25"
-            )
+            print(f"  [ELITE] ERROR scoring {_sym} ({_strat}): {_score_err} -- assigned fallback score 25")
     if error_count > 0:
         print(f"  [ELITE] {error_count} picks failed scoring and got fallback score 25")
 
     if rr_computed > 0:
-        print(
-            f"  [ELITE] Computed missing risk_reward for {rr_computed} picks from TP/SL/entry"
-        )
+        print(f"  [ELITE] Computed missing risk_reward for {rr_computed} picks from TP/SL/entry")
 
     # =========================================================================
     # Directional diversity penalty (-5 pts)
@@ -3558,9 +2993,7 @@ def enrich_picks_with_elite_score(
                 _bd["_concentration_penalty"] = -5
                 _bd["_concentration_dir"] = _conc_dir
                 p["elite_breakdown"] = _bd
-            print(
-                f"  [ELITE] Concentration penalty: all {len(_dirs)} picks are {_conc_dir}, -5 applied"
-            )
+            print(f"  [ELITE] Concentration penalty: all {len(_dirs)} picks are {_conc_dir}, -5 applied")
 
     if scored_count > 0:
         # Sort by elite_score descending
@@ -3569,20 +3002,16 @@ def enrich_picks_with_elite_score(
         top = picks[0]
         top_score = top.get("elite_score", 0)
         top_grade = top.get("elite_grade", "?")
-        print(
-            f"  [ELITE] Scored {scored_count} picks. "
-            f"Top: {top.get('symbol', '?')} ({top.get('strategy', '?')}) "
-            f"= {top_score}/183 [{top_grade}]"
-        )
+        print(f"  [ELITE] Scored {scored_count} picks. "
+              f"Top: {top.get('symbol', '?')} ({top.get('strategy', '?')}) "
+              f"= {top_score}/183 [{top_grade}]")
 
         # Distribution summary
         s_count = sum(1 for p in picks if p.get("elite_grade") == "S")
         a_count = sum(1 for p in picks if p.get("elite_grade") == "A")
         b_count = sum(1 for p in picks if p.get("elite_grade") == "B")
         rest = scored_count - s_count - a_count - b_count
-        print(
-            f"  [ELITE] Distribution: {s_count}S / {a_count}A / {b_count}B / {rest} other"
-        )
+        print(f"  [ELITE] Distribution: {s_count}S / {a_count}A / {b_count}B / {rest} other")
 
     return picks
 
@@ -3619,9 +3048,7 @@ if __name__ == "__main__":
     print(f"\nMethod A score: {result['elite_score']}/100 [{result['elite_grade']}]")
     print(f"Breakdown: {json.dumps(result['elite_breakdown'], indent=2)}")
     if "ml_composite_score" in result:
-        print(
-            f"\nMethod C score: {result['ml_composite_score']}/100 [{result['ml_composite_grade']}]"
-        )
+        print(f"\nMethod C score: {result['ml_composite_score']}/100 [{result['ml_composite_grade']}]")
         print(f"Breakdown: {json.dumps(result['ml_composite_breakdown'], indent=2)}")
 
     # Test with a weak pick
@@ -3641,7 +3068,5 @@ if __name__ == "__main__":
     result2 = compute_elite_score(weak_pick, mc, sp)
     print(f"\nWeak pick score: {result2['elite_score']}/183 [{result2['elite_grade']}]")
     print(f"Breakdown: {json.dumps(result2['elite_breakdown'], indent=2)}")
-    print(
-        f"\nElite scoring differentiates: {result['elite_score']} vs {result2['elite_score']} "
-        f"(delta={result['elite_score'] - result2['elite_score']})"
-    )
+    print(f"\nElite scoring differentiates: {result['elite_score']} vs {result2['elite_score']} "
+          f"(delta={result['elite_score'] - result2['elite_score']})")

@@ -13,7 +13,6 @@ Pipeline:
 
 Run: python -m ml_battleground.system_b_regime.scanner
 """
-
 import os
 import sys
 import json
@@ -22,53 +21,21 @@ from datetime import datetime, timezone, timedelta
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
-from shared.data_fetcher import (
-    fetch_ohlcv,
-    fetch_fear_greed,
-    fetch_funding_rates,
-    fetch_fear_greed_history,
-    fear_greed_persistence,
-    PAIRS,
-)
+from shared.data_fetcher import fetch_ohlcv, fetch_fear_greed, fetch_funding_rates, fetch_fear_greed_history, fear_greed_persistence, PAIRS
 from shared import indicators as ind
-from shared.risk_manager import (
-    can_open_trade,
-    calculate_drawdown,
-    position_size,
-    should_trade,
-)
+from shared.risk_manager import can_open_trade, calculate_drawdown, position_size, should_trade
 from shared.cost_model import round_trip_cost
-from shared.validator import (
-    validate_picks,
-    save_picks,
-    load_active,
-    load_closed,
-    passes_validation_gate,
-)
+from shared.validator import validate_picks, save_picks, load_active, load_closed, passes_validation_gate
 from shared.performance import compute_stats
 from shared.discord_notify import send_system_status, send_pick_alert, send_pick_exit
-from shared.market_health import (
-    check_market_health,
-    apply_health_gate,
-    MarketHealth,
-    dynamic_sl_multiplier,
-)
-from shared.trade_filters import (
-    adaptive_threshold,
-    atr_percentile_filter,
-    volume_confirmation,
-    reversal_confirmation,
-)
+from shared.market_health import check_market_health, apply_health_gate, MarketHealth, dynamic_sl_multiplier
+from shared.trade_filters import adaptive_threshold, atr_percentile_filter, volume_confirmation, reversal_confirmation
 from shared.cost_model import round_trip_cost
 from shared.strategy_health import filter_signals_by_health
 from shared.symbol_lock import filter_signals_by_lock
 from shared.revision_marker import check_revision
 from shared.meta_labeler import filter_signals_batch as meta_label_filter
-from shared.external_signals import (
-    fetch_external_signals,
-    apply_external_confluence_batch,
-    log_external_signals_summary,
-)
+from shared.external_signals import fetch_external_signals, apply_external_confluence_batch, log_external_signals_summary
 
 from system_b_regime.regime_classifier import classify
 from system_b_regime.strategy_router import route, get_regime_config
@@ -104,7 +71,7 @@ def _check_candle_gate(reference_df) -> bool:
             pass
     # Update state
     os.makedirs(os.path.dirname(SCAN_STATE_PATH), exist_ok=True)
-    with open(SCAN_STATE_PATH, "w") as f:
+    with open(SCAN_STATE_PATH, 'w') as f:
         json.dump({"last_candle_close": latest_close}, f)
     return True
 
@@ -117,7 +84,6 @@ def scan():
 
     # Check for revision reset (archives pre-revision data, resets tracking)
     from pathlib import Path
-
     check_revision(SYSTEM_NAME, Path(DATA_DIR))
 
     # -------------------------------------------------------------------------
@@ -135,9 +101,8 @@ def scan():
 
     print(f"  Loaded: {len(active)} active, {len(closed)} closed")
 
-    active, newly_closed = validate_picks(
-        active, SYSTEM_NAME, DATA_DIR, fear_greed=fear_greed
-    )
+    active, newly_closed = validate_picks(active, SYSTEM_NAME, DATA_DIR,
+                                          fear_greed=fear_greed)
 
     if newly_closed:
         closed_symbols = [p["symbol"] for p in newly_closed]
@@ -189,13 +154,9 @@ def scan():
         print(f"[System B] Scan complete (no new candle).")
         return
 
-    health, health_details = check_market_health(
-        fear_greed, btc_df_health, funding_rates
-    )
-    print(
-        f"  Market Health: {health.value} | F&G={fear_greed}, BTC trend={health_details.get('btc_trend', '?')}, "
-        f"BTC 24h={health_details.get('btc_24h_change', '?')}%, volatility={health_details.get('volatility', '?')}"
-    )
+    health, health_details = check_market_health(fear_greed, btc_df_health, funding_rates)
+    print(f"  Market Health: {health.value} | F&G={fear_greed}, BTC trend={health_details.get('btc_trend','?')}, "
+          f"BTC 24h={health_details.get('btc_24h_change','?')}%, volatility={health_details.get('volatility','?')}")
 
     if health == MarketHealth.PANIC:
         print(f"  *** PANIC MODE: scanning for SELL-only opportunities ***")
@@ -204,9 +165,7 @@ def scan():
     fg_history = fetch_fear_greed_history(7)
     fg_persist = fear_greed_persistence(fg_history)
     if fg_persist["persistent"]:
-        print(
-            f"  F&G PERSISTENT: {fg_persist['direction']} ({fg_persist['fear_days']}d fear, {fg_persist['greed_days']}d greed)"
-        )
+        print(f"  F&G PERSISTENT: {fg_persist['direction']} ({fg_persist['fear_days']}d fear, {fg_persist['greed_days']}d greed)")
 
     # --- F&G Directional Filter (HARD BLOCK — same logic as System A) ---
     # Extreme fear = SELL only (market crashing), extreme greed = BUY only
@@ -215,39 +174,21 @@ def scan():
     if fear_greed < 15:
         # P0 BOUNCE DETECTOR: F&G < 15 = capitulation bottom 70-80% of historical cases
         fg_direction = None
-        print(
-            f"  F&G BOUNCE ZONE: F&G={fear_greed} < 15, extreme capitulation — bounce detector active (no forced SELL)"
-        )
+        print(f"  F&G BOUNCE ZONE: F&G={fear_greed} < 15, extreme capitulation — bounce detector active (no forced SELL)")
     elif fear_greed < 25:
         fg_direction = "SELL"
-        print(
-            f"  F&G HARD BLOCK: SELL only (F&G={fear_greed} < 25, extreme fear — no BUYs)"
-        )
+        print(f"  F&G HARD BLOCK: SELL only (F&G={fear_greed} < 25, extreme fear — no BUYs)")
     elif fear_greed > 85:
         fg_direction = "BUY"
-        print(
-            f"  F&G HARD BLOCK: BUY only (F&G={fear_greed} > 85, parabolic greed — no SHORTs)"
-        )
-    elif (
-        fg_persist["persistent"]
-        and fg_persist["direction"] == "SELL"
-        and fear_greed <= 35
-    ):
+        print(f"  F&G HARD BLOCK: BUY only (F&G={fear_greed} > 85, parabolic greed — no SHORTs)")
+    elif fg_persist["persistent"] and fg_persist["direction"] == "SELL" and fear_greed <= 35:
         fg_direction = "SELL"
         fg_confidence_boost = 0.10
-        print(
-            f"  F&G PERSISTENT FEAR: SELL only ({fg_persist['fear_days']}d consecutive fear, F&G={fear_greed})"
-        )
-    elif (
-        fg_persist["persistent"]
-        and fg_persist["direction"] == "BUY"
-        and fear_greed >= 75
-    ):
+        print(f"  F&G PERSISTENT FEAR: SELL only ({fg_persist['fear_days']}d consecutive fear, F&G={fear_greed})")
+    elif fg_persist["persistent"] and fg_persist["direction"] == "BUY" and fear_greed >= 75:
         fg_direction = "BUY"
         fg_confidence_boost = 0.10
-        print(
-            f"  F&G PERSISTENT GREED: BUY only ({fg_persist['greed_days']}d consecutive greed, F&G={fear_greed})"
-        )
+        print(f"  F&G PERSISTENT GREED: BUY only ({fg_persist['greed_days']}d consecutive greed, F&G={fear_greed})")
     else:
         print(f"  F&G: {fear_greed} (no directional filter)")
 
@@ -276,26 +217,12 @@ def scan():
 
             # Classify regime using 1h data preferentially
             # (for 15m, we still classify but use 1h regime if available)
-            # FIX: Use rule_based_classify when model unavailable instead of hardcoded range_bound
             try:
-                regime, regime_confidence, regime_duration = classify(
-                    df, fear_greed=float(fear_greed)
-                )
-                print(
-                    f"  {pair}: regime={regime} conf={regime_confidence:.2f} duration={regime_duration} bars"
-                )
+                regime, regime_confidence, regime_duration = classify(df, fear_greed=float(fear_greed))
+                print(f"  {pair}: regime={regime} conf={regime_confidence:.2f} duration={regime_duration} bars")
             except Exception as e:
-                print(
-                    f"  [WARN] Regime classification failed for {pair}: {e}, using rule-based"
-                )
-                from system_b_regime.regime_classifier import rule_based_label
-                from system_b_regime.strategy_router import (
-                    regime_classifier as rc_module,
-                )
-
-                regime = rule_based_label(df)
-                regime_confidence = 0.30
-                regime_duration = 0
+                print(f"  [WARN] Regime classification failed for {pair}: {e}")
+                regime, regime_confidence, regime_duration = "range_bound", 0.40, 0
 
             # Track regime for dashboard
             if pair not in regime_summary or interval == "1h":
@@ -312,9 +239,7 @@ def scan():
             atr_vals = ind.atr(df["High"], df["Low"], df["Close"], 14)
             if len(atr_vals) >= 50 and not atr_percentile_filter(atr_vals.values):
                 if fg_direction == "SELL" and fear_greed < 25:
-                    print(
-                        f"    [exempt] {pair}: ATR filter bypassed for SELL in PANIC (F&G={fear_greed})"
-                    )
+                    print(f"    [exempt] {pair}: ATR filter bypassed for SELL in PANIC (F&G={fear_greed})")
                 else:
                     print(f"    [filtered] {pair}: ATR outside 40-95th percentile")
                     continue
@@ -325,9 +250,7 @@ def scan():
             vol_ok, vol_ratio = volume_confirmation(df[vol_col].values)
             if not vol_ok:
                 if fg_direction == "SELL" and fear_greed < 25:
-                    print(
-                        f"    [exempt] {pair}: volume filter bypassed for SELL in PANIC (ratio={vol_ratio:.2f})"
-                    )
+                    print(f"    [exempt] {pair}: volume filter bypassed for SELL in PANIC (ratio={vol_ratio:.2f})")
                 else:
                     print(f"    [filtered] {pair}: volume ratio {vol_ratio:.2f} < 0.7")
                     continue
@@ -362,23 +285,11 @@ def scan():
                 # The regime classifier correctly identifies direction but route()
                 # still returns counter-trend signals. Block them here.
                 sig_dir = sig.get("signal_type", "BUY")
-                if (
-                    regime == "trending_down"
-                    and regime_confidence >= 0.85
-                    and sig_dir == "BUY"
-                ):
-                    print(
-                        f"    [filtered] {pair}: BUY blocked (regime=trending_down, conf={regime_confidence:.0%})"
-                    )
+                if regime == "trending_down" and regime_confidence >= 0.85 and sig_dir == "BUY":
+                    print(f"    [filtered] {pair}: BUY blocked (regime=trending_down, conf={regime_confidence:.0%})")
                     continue
-                if (
-                    regime == "trending_up"
-                    and regime_confidence >= 0.70
-                    and sig_dir == "SELL"
-                ):
-                    print(
-                        f"    [filtered] {pair}: SELL blocked (regime=trending_up, conf={regime_confidence:.0%})"
-                    )
+                if regime == "trending_up" and regime_confidence >= 0.70 and sig_dir == "SELL":
+                    print(f"    [filtered] {pair}: SELL blocked (regime=trending_up, conf={regime_confidence:.0%})")
                     continue
 
                 # Reversal confirmation: price action must confirm signal direction
@@ -388,15 +299,11 @@ def scan():
                     rev_ok, rev_reason = True, "bypassed_sell_panic"
                 else:
                     rev_ok, rev_reason = reversal_confirmation(
-                        _rev_closes,
-                        _rev_highs,
-                        _rev_lows,
+                        _rev_closes, _rev_highs, _rev_lows,
                         signal_type=sig_dir,
                     )
                 if not rev_ok:
-                    print(
-                        f"    [filtered] {pair}: reversal not confirmed ({rev_reason})"
-                    )
+                    print(f"    [filtered] {pair}: reversal not confirmed ({rev_reason})")
                     continue
 
                 # F&G directional filter
@@ -406,12 +313,7 @@ def scan():
                 # Dynamic SL widening based on market health
                 # Skip for SELL in PANIC: shorts benefit from volatility expanding downward
                 health_sl_mult = dynamic_sl_multiplier(health, base_mult=1.0)
-                if (
-                    health_sl_mult > 1.0
-                    and "stop_loss" in sig
-                    and "entry_price" in sig
-                    and not (sig_dir == "SELL" and fear_greed < 25)
-                ):
+                if health_sl_mult > 1.0 and "stop_loss" in sig and "entry_price" in sig and not (sig_dir == "SELL" and fear_greed < 25):
                     entry = sig["entry_price"]
                     sl = sig["stop_loss"]
                     tp = sig["take_profit"]
@@ -425,9 +327,7 @@ def scan():
                     risk = abs(entry - sl)
                     reward = abs(tp - entry)
                     sig["risk_reward"] = round(reward / risk, 2) if risk > 0 else 0
-                    print(
-                        f"  [health={health.value}] Widening SL for {pair}: {health_sl_mult:.1f}x"
-                    )
+                    print(f"  [health={health.value}] Widening SL for {pair}: {health_sl_mult:.1f}x")
 
                 # --- Minimum SL floor: never closer than 1.5% ---
                 entry = sig["entry_price"]
@@ -447,9 +347,7 @@ def scan():
 
                 # --- Expected return pre-filter (Kimi/Lopez de Prado) ---
                 cost = round_trip_cost(pair)
-                tp_dist_pct = (
-                    abs(sig["take_profit"] - entry) / entry if entry > 0 else 0
-                )
+                tp_dist_pct = abs(sig["take_profit"] - entry) / entry if entry > 0 else 0
                 sl_dist_pct = abs(sig["stop_loss"] - entry) / entry if entry > 0 else 0
                 conf = sig.get("confidence", 0.5)
                 # For SELL in PANIC: use max of ML and strategy confidence
@@ -464,63 +362,43 @@ def scan():
                 else:
                     min_er = max(cost * 3, 0.003)  # at least 30 bps
                 if expected_return < min_er:
-                    print(
-                        f"    [filtered] {pair}: E[R]={expected_return:.4f} < min {min_er:.4f} (3x cost rule)"
-                    )
+                    print(f"    [filtered] {pair}: E[R]={expected_return:.4f} < min {min_er:.4f} (3x cost rule)")
                     continue
 
                 # Adaptive threshold: cost-aware breakeven (Kissell 2020)
-                min_conf = adaptive_threshold(
-                    tp_dist_pct, sl_dist_pct, cost, regime=regime
-                )
+                min_conf = adaptive_threshold(tp_dist_pct, sl_dist_pct, cost, regime=regime)
                 # Hard confidence floor: never open below MIN_CONFIDENCE
                 effective_min = max(min_conf, MIN_CONFIDENCE)
                 if conf < effective_min:
-                    print(
-                        f"    [filtered] {pair}: confidence {conf:.3f} < threshold {effective_min:.3f}"
-                    )
+                    print(f"    [filtered] {pair}: confidence {conf:.3f} < threshold {effective_min:.3f}")
                     continue
 
                 # Attach system metadata
-                sig.update(
-                    {
-                        "system": SYSTEM_NAME,
-                        "market_health": health.value,
-                        "version": VERSION,
-                        "timestamp": now.isoformat(),
-                        "fear_greed": fear_greed,
-                        "funding_rate": funding_rates.get(pair, 0.0),
-                        "regime_duration": regime_duration,
-                        "category": "crypto",
-                        "timestamp_est": now.astimezone(EST).strftime(
-                            "%Y-%m-%d %I:%M %p EST"
-                        ),
-                        "pick_reason": (
-                            f"{sig.get('strategy', '?')} signal on {sig.get('timeframe', interval)} "
-                            f"| Regime: {sig.get('regime', regime)} ({sig.get('regime_confidence', regime_confidence):.0%} conf) "
-                            f"| Confidence {sig.get('confidence', 0):.2f} | R:R {sig.get('risk_reward', 0):.1f} "
-                            f"| F&G={fear_greed} | Funding={funding_rates.get(pair, 0.0):.4f}"
-                        ),
-                    }
-                )
+                sig.update({
+                    "system": SYSTEM_NAME,
+                    "market_health": health.value,
+                    "version": VERSION,
+                    "timestamp": now.isoformat(),
+                    "fear_greed": fear_greed,
+                    "funding_rate": funding_rates.get(pair, 0.0),
+                    "regime_duration": regime_duration,
+                    "category": "crypto",
+                    "timestamp_est": now.astimezone(EST).strftime("%Y-%m-%d %I:%M %p EST"),
+                    "pick_reason": (
+                        f"{sig.get('strategy', '?')} signal on {sig.get('timeframe', interval)} "
+                        f"| Regime: {sig.get('regime', regime)} ({sig.get('regime_confidence', regime_confidence):.0%} conf) "
+                        f"| Confidence {sig.get('confidence', 0):.2f} | R:R {sig.get('risk_reward', 0):.1f} "
+                        f"| F&G={fear_greed} | Funding={funding_rates.get(pair, 0.0):.4f}"
+                    ),
+                })
 
                 # Calculate initial unrealized P&L from latest close
-                current_price = (
-                    float(df["close"].iloc[-1])
-                    if "close" in df.columns
-                    else float(df["Close"].iloc[-1])
-                )
+                current_price = float(df["close"].iloc[-1]) if "close" in df.columns else float(df["Close"].iloc[-1])
                 sig["current_price"] = current_price
                 if sig.get("signal_type", "BUY") == "BUY":
-                    sig["unrealized_pnl_pct"] = round(
-                        (current_price - sig["entry_price"]) / sig["entry_price"] * 100,
-                        4,
-                    )
+                    sig["unrealized_pnl_pct"] = round((current_price - sig["entry_price"]) / sig["entry_price"] * 100, 4)
                 else:
-                    sig["unrealized_pnl_pct"] = round(
-                        (sig["entry_price"] - current_price) / sig["entry_price"] * 100,
-                        4,
-                    )
+                    sig["unrealized_pnl_pct"] = round((sig["entry_price"] - current_price) / sig["entry_price"] * 100, 4)
 
                 new_signals.append(sig)
 
@@ -539,9 +417,7 @@ def scan():
     raw_count = len(new_signals)
     new_signals = apply_health_gate(health, new_signals)
     if raw_count > 0 and len(new_signals) < raw_count:
-        print(
-            f"  Health gate ({health.value}): {raw_count} -> {len(new_signals)} signals"
-        )
+        print(f"  Health gate ({health.value}): {raw_count} -> {len(new_signals)} signals")
 
     # --- Strategy Health Gate: disable consistently losing strategies ---
     new_signals = filter_signals_by_health(new_signals, closed)
@@ -593,13 +469,11 @@ def scan():
             r = info["regime"]
             regime_counts[r] = regime_counts.get(r, 0) + 1
         dominant_regime = max(regime_counts, key=regime_counts.get)
-        dominant_conf = np.mean(
-            [
-                info["confidence"]
-                for info in regime_summary.values()
-                if info["regime"] == dominant_regime
-            ]
-        )
+        dominant_conf = np.mean([
+            info["confidence"]
+            for info in regime_summary.values()
+            if info["regime"] == dominant_regime
+        ])
     else:
         dominant_regime = "range_bound"
         dominant_conf = 0.50
@@ -608,16 +482,12 @@ def scan():
     # 7. Save and report
     # -------------------------------------------------------------------------
     save_picks(active, newly_closed, DATA_DIR)
-    _write_dashboard_data(
-        active, closed, stats, dominant_regime, dominant_conf, regime_summary
-    )
+    _write_dashboard_data(active, closed, stats, dominant_regime, dominant_conf, regime_summary)
 
     # Check DSR validation status
     _dsr_validated = False
     try:
-        _vr_path = os.path.join(
-            os.path.dirname(__file__), "models", "validation_report.json"
-        )
+        _vr_path = os.path.join(os.path.dirname(__file__), "models", "validation_report.json")
         if os.path.exists(_vr_path):
             with open(_vr_path) as _vf:
                 _dsr_validated = bool(json.load(_vf).get("passed", False))
@@ -644,9 +514,7 @@ def scan():
 
     print(f"\n  Active: {len(active)} | Closed: {len(closed)} | New: {added}")
     print(f"  Dominant regime: {dominant_regime} ({dominant_conf:.0%})")
-    print(
-        f"  Stats: WR={stats.get('win_rate', 0):.1%} Sharpe={stats.get('sharpe', 0):.2f} DD={dd:.1%}"
-    )
+    print(f"  Stats: WR={stats.get('win_rate', 0):.1%} Sharpe={stats.get('sharpe', 0):.2f} DD={dd:.1%}")
 
     # Send Discord status
     _send_status(active, closed, stats, dominant_regime, dominant_conf)
@@ -693,12 +561,7 @@ def _write_dashboard_data(
     # Per-regime stats
     regime_stats = {}
     if closed:
-        for regime_name in [
-            "trending_up",
-            "trending_down",
-            "range_bound",
-            "high_volatility",
-        ]:
+        for regime_name in ["trending_up", "trending_down", "range_bound", "high_volatility"]:
             regime_picks = [p for p in closed if p.get("regime") == regime_name]
             if regime_picks:
                 pnls = [p.get("net_pnl_pct", 0) for p in regime_picks]
@@ -736,54 +599,18 @@ def _write_dashboard_data(
 
     # Strategy inception registry — when each strategy was first added to System B
     STRATEGY_INCEPTION = {
-        "supertrend_follow": {
-            "inception": "2026-02-23T01:00:00Z",
-            "last_code_update": "2026-02-23T01:00:00Z",
-        },
-        "connors_rsi2": {
-            "inception": "2026-02-23T01:00:00Z",
-            "last_code_update": "2026-02-23T01:00:00Z",
-        },
-        "bollinger_keltner_squeeze": {
-            "inception": "2026-02-23T01:00:00Z",
-            "last_code_update": "2026-02-23T01:00:00Z",
-        },
-        "rsi_macd_confluence": {
-            "inception": "2026-02-23T01:00:00Z",
-            "last_code_update": "2026-02-23T01:00:00Z",
-        },
-        "ema_stack": {
-            "inception": "2026-02-23T01:00:00Z",
-            "last_code_update": "2026-02-23T01:00:00Z",
-        },
-        "volume_climax_reversal": {
-            "inception": "2026-02-23T01:00:00Z",
-            "last_code_update": "2026-02-24T05:00:00Z",
-        },
-        "swing_failure_pattern": {
-            "inception": "2026-02-23T01:00:00Z",
-            "last_code_update": "2026-02-23T01:00:00Z",
-        },
-        "ornstein_uhlenbeck": {
-            "inception": "2026-02-23T01:00:00Z",
-            "last_code_update": "2026-02-23T01:00:00Z",
-        },
-        "narrative_sniper": {
-            "inception": "2026-02-23T01:00:00Z",
-            "last_code_update": "2026-02-23T01:00:00Z",
-        },
-        "rsi_bb_macd_confluence": {
-            "inception": "2026-02-24T12:00:00Z",
-            "last_code_update": "2026-02-24T12:00:00Z",
-        },
-        "supertrend_volume_confirmed": {
-            "inception": "2026-02-24T12:00:00Z",
-            "last_code_update": "2026-02-24T12:00:00Z",
-        },
-        "funding_rate_extreme": {
-            "inception": "2026-02-24T12:00:00Z",
-            "last_code_update": "2026-02-24T12:00:00Z",
-        },
+        "supertrend_follow":          {"inception": "2026-02-23T01:00:00Z", "last_code_update": "2026-02-23T01:00:00Z"},
+        "connors_rsi2":               {"inception": "2026-02-23T01:00:00Z", "last_code_update": "2026-02-23T01:00:00Z"},
+        "bollinger_keltner_squeeze":  {"inception": "2026-02-23T01:00:00Z", "last_code_update": "2026-02-23T01:00:00Z"},
+        "rsi_macd_confluence":        {"inception": "2026-02-23T01:00:00Z", "last_code_update": "2026-02-23T01:00:00Z"},
+        "ema_stack":                  {"inception": "2026-02-23T01:00:00Z", "last_code_update": "2026-02-23T01:00:00Z"},
+        "volume_climax_reversal":     {"inception": "2026-02-23T01:00:00Z", "last_code_update": "2026-02-24T05:00:00Z"},
+        "swing_failure_pattern":      {"inception": "2026-02-23T01:00:00Z", "last_code_update": "2026-02-23T01:00:00Z"},
+        "ornstein_uhlenbeck":         {"inception": "2026-02-23T01:00:00Z", "last_code_update": "2026-02-23T01:00:00Z"},
+        "narrative_sniper":           {"inception": "2026-02-23T01:00:00Z", "last_code_update": "2026-02-23T01:00:00Z"},
+        "rsi_bb_macd_confluence":     {"inception": "2026-02-24T12:00:00Z", "last_code_update": "2026-02-24T12:00:00Z"},
+        "supertrend_volume_confirmed":{"inception": "2026-02-24T12:00:00Z", "last_code_update": "2026-02-24T12:00:00Z"},
+        "funding_rate_extreme":       {"inception": "2026-02-24T12:00:00Z", "last_code_update": "2026-02-24T12:00:00Z"},
     }
 
     # Enrich strategy_stats with inception metadata
@@ -797,9 +624,7 @@ def _write_dashboard_data(
         strat = trade.get("strategy", "")
         if strat in STRATEGY_INCEPTION:
             trade["strategy_inception"] = STRATEGY_INCEPTION[strat]["inception"]
-            trade["strategy_last_code_update"] = STRATEGY_INCEPTION[strat][
-                "last_code_update"
-            ]
+            trade["strategy_last_code_update"] = STRATEGY_INCEPTION[strat]["last_code_update"]
 
     dashboard_data = {
         "system": SYSTEM_LABEL,

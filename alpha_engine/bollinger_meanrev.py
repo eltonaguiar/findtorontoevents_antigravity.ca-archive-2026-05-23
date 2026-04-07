@@ -58,8 +58,6 @@ class BBMeanRevTrader:
         unreal = self.position * (close - self.entry_price) if abs(self.position) > 1e-8 else 0.0
         return self.cash + unreal
 
-_SYNTHETIC_WARNING = True  # WARNING: This function generates FAKE price data (seed=42). Results are NOT valid for live trading decisions. See SYNTHETIC_DATA_AUDIT_2026-04-06.md
-
 def generate_synthetic_data(n_bars=2000, start_price=100, volatility=0.01):
     np.random.seed(42)
     returns = np.random.normal(0, volatility, n_bars)

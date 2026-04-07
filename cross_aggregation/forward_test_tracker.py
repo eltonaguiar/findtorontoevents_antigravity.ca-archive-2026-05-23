@@ -42,12 +42,6 @@ AGGREGATED_PICKS = REPO_ROOT / "data" / "aggregated_picks.json"
 SUPER_SIGNALS = REPO_ROOT / "cross_aggregation" / "data" / "super_signals.json"
 RESULTS_FILE = REPO_ROOT / "cross_aggregation" / "data" / "forward_test_results.json"
 
-try:
-    from audit_trail.forward_test_gates import forward_pick_passes_gates
-except ImportError:
-    def forward_pick_passes_gates(pick: Dict) -> Tuple[bool, str]:
-        return True, "ok"
-
 # ---------------------------------------------------------------------------
 # Constants
 # ---------------------------------------------------------------------------
@@ -376,9 +370,6 @@ def _normalize_raw(pick: Dict, source: str) -> Optional[Dict]:
         "consensus_tier": pick.get("consensus_tier", pick.get("signal_tier", "MODERATE")),
         "source": source,
         "generated_at": generated_at,
-        "strategy": str(pick.get("strategy", "") or "").strip(),
-        "ml_score": pick.get("ml_score"),
-        "strat_closed_n": pick.get("strat_closed_n"),
     }
 
 
@@ -405,9 +396,6 @@ def ingest_new_picks(results: Dict) -> int:
             candidates.append(norm)
 
     for norm in candidates:
-        ok_gate, gate_reason = forward_pick_passes_gates(norm)
-        if not ok_gate:
-            continue
         key = _pick_key(norm["symbol"], norm["direction"], norm["entry_price"])
         if key in existing_keys:
             continue

@@ -21,43 +21,22 @@ FINETUNE_EPOCHS = 5
 FINETUNE_LR_DIVISOR = 10
 
 
-_WARM_START_DEFAULTS = {
-    "learning_rate": 0.05,
-    "max_depth": 4,
-    "reg_alpha": 0.1,
-    "reg_lambda": 1.0,
-    "min_child_weight": 5,
-    "subsample": 0.8,
-    "colsample_bytree": 0.8,
-    "eval_metric": "logloss",
-    "random_state": 42,
-}
-
-
 def warm_start_xgboost(existing_model, X_new, y_new, params: dict = None):
     """Continue training XGBoost from existing model.
     Caps total trees at MAX_XGB_TREES by removing oldest boosters.
-
-    When params is None (the common case from retrain_on_live.py), we apply
-    conservative defaults instead of XGBoost's aggressive out-of-box settings
-    (lr=0.3, depth=6, no regularisation) which cause severe overfitting on
-    the small incremental datasets typical of warm-start retraining.
     """
     import xgboost as xgb
 
-    merged = dict(_WARM_START_DEFAULTS)
-    if params:
-        merged.update(params)
-
+    params = params or {}
     n_existing = existing_model.n_estimators if hasattr(existing_model, "n_estimators") else 0
-    n_new = min(merged.get("n_estimators", 100), MAX_XGB_TREES - n_existing)
+    n_new = min(params.get("n_estimators", 100), MAX_XGB_TREES - n_existing)
     if n_new <= 0:
         # At cap -- retrain with only recent trees
         n_new = 100
         log.info(f"XGBoost at {n_existing} trees (cap={MAX_XGB_TREES}), adding {n_new} fresh")
 
-    merged["n_estimators"] = n_new
-    new_model = xgb.XGBClassifier(**merged)
+    params["n_estimators"] = n_new
+    new_model = xgb.XGBClassifier(**params)
     new_model.fit(X_new, y_new, xgb_model=existing_model)
     return new_model
 

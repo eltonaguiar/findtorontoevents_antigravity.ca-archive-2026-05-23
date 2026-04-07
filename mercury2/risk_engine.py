@@ -10,38 +10,6 @@ from .config import (
 log = logging.getLogger("mercury2.risk")
 
 
-def kelly_position_fraction(
-    win_rate: float,
-    avg_win_pct: float,
-    avg_loss_pct: float,
-    *,
-    half_kelly: bool = True,
-    max_fraction: float = 0.25,
-) -> float:
-    """Kelly stake fraction (capped). win_rate in (0,1); win/loss as positive pct magnitudes."""
-    if win_rate <= 0 or win_rate >= 1 or max_fraction <= 0:
-        return 0.0
-    al = max(float(avg_loss_pct), 1e-9)
-    aw = max(float(avg_win_pct), 0.0)
-    b = aw / al
-    if b <= 0:
-        return 0.0
-    p, q = float(win_rate), 1.0 - float(win_rate)
-    k = (p * b - q) / b
-    if k <= 0:
-        return 0.0
-    if half_kelly:
-        k *= 0.5
-    return min(k, max_fraction)
-
-
-def _cross_book_size_multiplier(count: object) -> float:
-    try:
-        c = int(count)
-    except (TypeError, ValueError):
-        return 1.0
-    return (1.0 / float(c)) if c > 1 else 1.0
-
 
 def evaluate_signal(symbol: str, price: float, atr_val: float,
                     prob: float, rsi: float, sma_200: float,
@@ -49,11 +17,7 @@ def evaluate_signal(symbol: str, price: float, atr_val: float,
                     strategy: str = "ensemble",
                     atr_avg_30: float = 0.0,
                     vol_ratio: float = 1.0,
-                    daily_trend_up: int = -1,
-                    correlated_book_count: int = 1,
-                    kelly_win_rate: float | None = None,
-                    kelly_avg_win_pct: float | None = None,
-                    kelly_avg_loss_pct: float | None = None) -> dict | None:
+                    daily_trend_up: int = -1) -> dict | None:
     """Apply all risk guards and return a trade dict or None.
     
     Guards include trend filter (Price > 200 SMA or F&G < 20) and 
@@ -125,27 +89,6 @@ def evaluate_signal(symbol: str, price: float, atr_val: float,
         size *= pos_mult
         reasons_passed.append("high_ATR_guard→size_halved")
 
-    _cb = _cross_book_size_multiplier(correlated_book_count)
-    if _cb < 1.0:
-        size *= _cb
-        pos_mult *= _cb
-        reasons_passed.append(f"cross_book_exposure×{_cb:.2f}")
-
-    if (
-        kelly_win_rate is not None
-        and kelly_avg_win_pct is not None
-        and kelly_avg_loss_pct is not None
-    ):
-        kf = kelly_position_fraction(
-            float(kelly_win_rate),
-            float(kelly_avg_win_pct),
-            float(kelly_avg_loss_pct),
-        )
-        if kf > 0:
-            size *= kf
-            pos_mult *= kf
-            reasons_passed.append(f"kelly_frac×{kf:.3f}")
-
     # ── R:R ratio ──
     tp_dist = abs(tp - price)
     rr = round(tp_dist / sl_dist, 2) if sl_dist > 0 else 0
@@ -158,11 +101,8 @@ def evaluate_signal(symbol: str, price: float, atr_val: float,
         "take_profit_2": tp2,
         "stop_loss": sl,
         "size": round(size, 4),
-        "position_multiplier": round(pos_mult, 6),
-        "sizing_multiplier": round(pos_mult, 6),
-        "correlated_book_count": int(correlated_book_count)
-        if correlated_book_count
-        else 1,
+        "position_multiplier": pos_mult,
+        "sizing_multiplier": pos_mult,
         "confidence": round(prob, 4),
         "risk_reward": rr,
         "atr": round(atr_val, 8),

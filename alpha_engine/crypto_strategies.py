@@ -4002,20 +4002,6 @@ try:
 except ImportError:
     pass
 
-# Research desk scanners (RVOL 1H + taker buy ratio, Binance live)
-try:
-    from research_edge_scanners import RESEARCH_EDGE_SCANNERS
-    CRYPTO_STRATEGIES.update(RESEARCH_EDGE_SCANNERS)
-except ImportError:
-    pass
-
-# Unique Edge (LSR / OBB / VDR / VRM / SMC) — 45-pair real-data backtest universe
-try:
-    from unique_edge_live import UNIQUE_EDGE_CRYPTO_STRATEGIES
-    CRYPTO_STRATEGIES.update(UNIQUE_EDGE_CRYPTO_STRATEGIES)
-except ImportError:
-    pass
-
 # Merge advanced strategies (VRP, D&M Momentum, GoPlus Sniper, Alt Dip Amplifier,
 # Enhanced Unlock Scoring, Cascade Volume, DVOL Extreme, Sector Momentum 7d)
 try:
@@ -4415,11 +4401,5 @@ except ImportError:
 try:
     from confluence_strategies import CONFLUENCE_STRATEGIES
     CRYPTO_STRATEGIES.update(CONFLUENCE_STRATEGIES)
-except ImportError:
-    pass
-# Merge Wave 24 -- 20 New Research Strategies (crypto)
-try:
-    from new_crypto_strategies_20 import NEW_CRYPTO_STRATEGIES_20
-    CRYPTO_STRATEGIES.update(NEW_CRYPTO_STRATEGIES_20)
 except ImportError:
     pass

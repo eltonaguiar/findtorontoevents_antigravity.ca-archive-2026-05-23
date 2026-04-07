@@ -16,7 +16,7 @@ from typing import Optional
 import numpy as np
 import pandas as pd
 
-from config import EQUITY_SYMBOLS, CATEGORY_RISK, EQUITY_CATALYST_WATCHLIST
+from config import EQUITY_SYMBOLS, CATEGORY_RISK
 from community_strategies import COMMUNITY_EQUITY_STRATEGIES
 from indicators import (
     sma, ema, rsi, atr, adx, macd, bollinger_bands,
@@ -222,113 +222,6 @@ def penny_volume_breakout(data: dict[str, pd.DataFrame]) -> list[dict]:
             "volume_ratio": round(vol_r, 2),
             "timestamp": _now_iso(),
         })
-    return signals
-
-
-# =========================================================================
-# STRATEGY 2b: Catalyst + Relative Volume Long (speculative equities)
-# =========================================================================
-# Motivation: SIDUS (SIDU) +47% on 2026-04-02 with ~8x 20d RVOL after FY2025
-# earnings (2026-04-01) and elevated options flow — catchable on daily bars as
-# "bullish wide-range day + flow". Not fundamental quality; strict macro gate.
-# Backtest: scripts/backtest_equity_catalyst_momentum.py (basket edge probationary).
-# =========================================================================
-
-def equity_catalyst_volume_long(data: dict[str, pd.DataFrame]) -> list[dict]:
-    """BUY when yesterday's completed bar is a large up day on elevated RVOL.
-
-    Uses last *closed* daily bar (scanner runs EOD or pre-open with prior close).
-    Universe: EQUITY_CATALYST_WATCHLIST ∪ penny ∪ meme from EQUITY_SYMBOLS.
-    """
-    signals = []
-
-    gate_ok, _reason = equity_macro_gate(data)
-    if not gate_ok:
-        return []
-    vix_adj = vix_confidence_adj(data, "equity_catalyst_volume_long")
-    if vix_adj == 0.0:
-        return []
-
-    universe = set(EQUITY_CATALYST_WATCHLIST)
-    for sym, meta in EQUITY_SYMBOLS.items():
-        if meta.get("cat") in ("penny", "meme"):
-            universe.add(sym)
-
-    min_rvol = 2.2
-    min_day_ret = 0.06
-    min_price = 0.25
-    max_price = 500.0
-
-    for symbol in sorted(universe):
-        df = data.get(symbol)
-        if df is None or len(df) < 22:
-            continue
-
-        close = df["Close"]
-        open_ = df["Open"]
-        high = df["High"]
-        low = df["Low"]
-        volume = df["Volume"]
-
-        cur = float(close.iloc[-1])
-        prev_c = float(close.iloc[-2])
-        if not np.isfinite(cur) or cur <= 0 or not np.isfinite(prev_c) or prev_c <= 0:
-            continue
-        if cur < min_price or cur > max_price:
-            continue
-
-        day_ret = cur / prev_c - 1.0
-        if day_ret < min_day_ret:
-            continue
-
-        o0 = float(open_.iloc[-1])
-        if cur < o0:
-            continue
-
-        avg_vol = float(volume.iloc[-21:-1].mean())
-        if avg_vol <= 0:
-            continue
-        rvol = float(volume.iloc[-1]) / avg_vol
-        if rvol < min_rvol:
-            continue
-
-        rsi_val = float(rsi(close, 14).iloc[-1])
-        if rsi_val > 92:
-            continue
-
-        cat = _get_cat(symbol)
-        atr_val = float(atr(high, low, close).iloc[-1])
-        tp = cur + 3.5 * atr_val
-        sl = cur - 2.0 * atr_val
-        rr = (tp - cur) / (cur - sl) if cur > sl else 0
-        if rr < 1.0:
-            continue
-
-        base_conf = 0.48 + min(day_ret, 0.35) * 0.35 + min(rvol - min_rvol, 6.0) * 0.02
-        signals.append({
-            "strategy": "equity_catalyst_volume_long",
-            "symbol": symbol,
-            "category": cat,
-            "signal_type": "BUY",
-            "entry_price": round(cur, 4),
-            "take_profit": round(tp, 4),
-            "stop_loss": round(sl, 4),
-            "confidence": round(min(0.64, base_conf) * vix_adj, 2),
-            "risk_reward": round(rr, 2),
-            "reason": (
-                f"Catalyst-style surge: +{day_ret*100:.1f}% day, RVOL {rvol:.1f}x vs 20d, "
-                f"RSI={rsi_val:.0f}. Daily bar — confirm liquidity next session."
-            ),
-            "timeframe": "1d",
-            "rsi_at_entry": round(rsi_val, 1),
-            "extra": {
-                "day_ret_pct": round(day_ret * 100, 2),
-                "rvol_20d": round(rvol, 2),
-                "watchlist": symbol in EQUITY_CATALYST_WATCHLIST,
-            },
-            "timestamp": _now_iso(),
-        })
-
     return signals
 
 
@@ -1253,7 +1146,6 @@ _RAW_EQUITY_STRATEGIES = {
     "turn_of_month_scanner":          turn_of_month_scanner,
     "earnings_gap_reversal_scanner":  earnings_gap_reversal_scanner,
     "gap_reversal_tech_stocks":       gap_reversal_tech_stocks,
-    "equity_catalyst_volume_long":    equity_catalyst_volume_long,
     **COMMUNITY_EQUITY_STRATEGIES,
 }
 
@@ -1262,14 +1154,3 @@ EQUITY_STRATEGIES = {
     name: _wrap_with_factor_model(fn) for name, fn in _RAW_EQUITY_STRATEGIES.items()
 }
 
-
-# Merge 20 New Equity & Commodity Research Strategies
-try:
-    from new_equity_commodity_strategies_20 import NEW_EQUITY_COMMODITY_STRATEGIES_20
-    _RAW_EQUITY_STRATEGIES.update(NEW_EQUITY_COMMODITY_STRATEGIES_20)
-    EQUITY_STRATEGIES.update({
-        name: _wrap_with_factor_model(fn)
-        for name, fn in NEW_EQUITY_COMMODITY_STRATEGIES_20.items()
-    })
-except ImportError:
-    pass

@@ -1060,9 +1060,8 @@ def random_genome(rng=None):
 
 
 # ═════════════════════════════════════════════════════════════════════════
-# SYNTHETIC DATA GENERATOR (for benchmarking ONLY — NOT for strategy validation)
+# SYNTHETIC DATA GENERATOR (for benchmarking)
 # ═════════════════════════════════════════════════════════════════════════
-_SYNTHETIC_WARNING = True  # WARNING: generate_synthetic_candles produces FAKE data. Production callers (run_massive_mutations.py) must supply REAL Binance candles. See SYNTHETIC_DATA_AUDIT_2026-04-06.md
 
 def generate_synthetic_candles(n_bars, base_price=50000.0, volatility=0.02,
                                seed=42):

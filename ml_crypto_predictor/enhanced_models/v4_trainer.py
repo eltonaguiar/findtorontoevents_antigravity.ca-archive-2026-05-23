@@ -25,7 +25,6 @@ from dataclasses import dataclass, field
 from typing import Dict, List, Tuple, Optional
 from datetime import datetime, timezone
 from sklearn.preprocessing import StandardScaler
-from sklearn.model_selection import TimeSeriesSplit
 from sklearn.metrics import roc_auc_score, matthews_corrcoef, f1_score
 
 from .config import (
@@ -247,12 +246,7 @@ def build_model_v4(variant: str, n_features: int = 95):
                                               learning_rate=0.02, random_state=42)),
         ]
         meta = LogisticRegression(C=1.0, class_weight="balanced", max_iter=1000, random_state=42)
-        return StackingClassifier(
-            estimators=base,
-            final_estimator=meta,
-            cv=TimeSeriesSplit(n_splits=3),
-            n_jobs=-1,
-        )
+        return StackingClassifier(estimators=base, final_estimator=meta, cv=3, n_jobs=-1)
     else:
         from xgboost import XGBClassifier
         return XGBClassifier(n_estimators=300, max_depth=6, learning_rate=0.01,

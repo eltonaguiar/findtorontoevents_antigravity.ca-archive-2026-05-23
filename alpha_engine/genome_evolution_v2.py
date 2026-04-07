@@ -57,7 +57,6 @@ MIN_TOTAL_TRADES = 30     # Minimum trades across ALL folds
 SYMBOLS = ["BTCUSDT", "ETHUSDT", "SOLUSDT", "BNBUSDT", "XRPUSDT", "DOGEUSDT", "AVAXUSDT"]
 CANDLE_LIMIT = 1000       # 1000 x 1h = ~42 days (more data for walk-forward)
 SLIPPAGE_PCT = 0.05       # 0.05% slippage per trade (round-trip = 0.1%)
-COMMISSION_PCT = 0.10     # 0.10% maker/taker fee per trade (round-trip = 0.20%)
 ENSEMBLE_MAX_CORR = 0.7   # Max signal correlation for ensemble diversity
 
 # --- Gene Definitions (same 14 parameters as v1) ------------------------
@@ -448,11 +447,6 @@ def backtest_genome(candles: list, genes: Dict) -> List[TradeResult]:
                 exit_px += slippage
                 pnl = (entry_px - exit_px) / entry_px * 100
             bars_held = exit_bar - i
-
-        # Deduct round-trip commission (entry + exit exchange fees)
-        # Slippage is already baked into entry_px/exit_px above; this adds
-        # the maker/taker fee component that was previously missing.
-        pnl -= COMMISSION_PCT * 2  # 0.10% per side = 0.20% round-trip
 
         pnl *= position_scale
         trades.append(TradeResult(direction, entry_px, exit_px, pnl, bars_held, i))

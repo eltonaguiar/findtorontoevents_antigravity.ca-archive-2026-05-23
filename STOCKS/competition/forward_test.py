@@ -133,72 +133,11 @@ ALGO_CONFIGS = {
     "Quality Compounders":  {"type": "Quality",        "hold_days": 63, "tp": 0.12, "sl": 0.06},
     "Value + Quality":      {"type": "Value",          "hold_days": 42, "tp": 0.10, "sl": 0.05},
     "Dividend Aristocrats": {"type": "Dividend",       "hold_days": 63, "tp": 0.10, "sl": 0.06},
-    "Earnings Drift":       {"type": "Anomaly",        "hold_days": 42, "tp": 0.10, "sl": 0.05,
-                             # PEAD signal thresholds (Post-Earnings Announcement Drift)
-                             "pead_min_ret_21d": 0.07,   # Minimum 7% 21d surge to qualify
-                             "pead_rsi_max": 80,          # RSI ceiling — avoid chasing exhausted
-                             },
+    "Earnings Drift":       {"type": "Anomaly",        "hold_days": 42, "tp": 0.08, "sl": 0.04},
     "Consecutive Beats":    {"type": "Earnings",       "hold_days": 42, "tp": 0.08, "sl": 0.04},
     "ML Ranker":            {"type": "ML",             "hold_days": 14, "tp": 0.06, "sl": 0.03},
     "Meta Learner":         {"type": "Ensemble",       "hold_days": 21, "tp": 0.08, "sl": 0.04},
 }
-
-# ---------------------------------------------------------------------------
-# Quality gate: per-algo minimum score threshold derived from forward-test WR.
-# Only algos with empirically observed >40% WR are included; the rest require a
-# higher score bar before a pick is accepted.  This replaces the single flat
-# score > 0.3 threshold that produced the observed 34% WR on unfiltered picks.
-#
-# Empirical WR from 665 closed forward picks (2024-2026):
-#   Classic Momentum 59% | Trend Following 54% | Breakout Momentum 50%
-#   Bollinger MR 49%     | Short-Term Reversal 39% | ML Ranker 36%
-#   Meta Learner 33%     | Quality Compounders 39% | Value + Quality 13%
-#   Earnings Drift 10%   | Consecutive Beats 23%   | Dividend Aristocrats 0%
-# ---------------------------------------------------------------------------
-_ALGO_MIN_SCORE: dict[str, float] = {
-    "Classic Momentum":     0.40,   # 59% WR — low bar, it earns it
-    "Trend Following":      0.40,   # 54% WR
-    "Breakout Momentum":    0.45,   # 50% WR
-    "Bollinger MR":         0.45,   # 49% WR
-    "Short-Term Reversal":  0.55,   # 39% WR — only high-confidence entries
-    "Quality Compounders":  0.55,   # 39% WR
-    "ML Ranker":            0.50,   # 36% WR
-    "Meta Learner":         0.55,   # 33% WR — needs multiple agreeing algos
-    "Value + Quality":      0.65,   # 13% WR — very high bar
-    "Consecutive Beats":    0.60,   # 23% WR — needs strong consecutive evidence
-    "Earnings Drift":       0.55,   # 10% WR — improved signal, still elevated bar
-    "Dividend Aristocrats": 0.70,   # 0% WR — effectively paused until evidence
-}
-
-# Macro gate: SPY relative to its 200-day SMA.  For LONG stock/ETF picks we
-# only enter when the benchmark is in an uptrend.  This avoids the equity bear
-# market scenario that drove equity WR to ~10%.
-_MACRO_LONG_OK_AC = {"stocks", "penny_stocks"}   # asset classes that need the macro gate
-
-
-def _check_macro_gate(ac_key: str, close_df, indicators, today) -> bool:
-    """Return True if macro conditions allow LONG entry for this asset class."""
-    if ac_key not in _MACRO_LONG_OK_AC:
-        return True  # Crypto, forex, ETF: skip the SPY gate
-    spy_close = indicators.get("ma200")
-    if spy_close is None:
-        return True  # Can't check — allow through rather than block good signals
-    try:
-        if "SPY" not in close_df.columns:
-            return True
-        spy_today = close_df.loc[today, "SPY"] if today in close_df.index else None
-        spy_sma200 = indicators["ma200"].get("SPY", {}).get(today) if isinstance(indicators["ma200"], dict) else None
-        # Fallback: use last available row
-        if spy_today is None or np.isnan(spy_today):
-            spy_today = close_df["SPY"].dropna().iloc[-1] if "SPY" in close_df else None
-        if spy_sma200 is None or (hasattr(spy_sma200, '__float__') and np.isnan(spy_sma200)):
-            ma200_series = close_df["SPY"].rolling(200).mean()
-            spy_sma200 = ma200_series.dropna().iloc[-1] if not ma200_series.dropna().empty else None
-        if spy_today is not None and spy_sma200 is not None:
-            return float(spy_today) > float(spy_sma200)
-    except Exception:
-        pass
-    return True  # Default: allow (fail-open to not block legitimate signals)
 
 
 def generate_signals(algo_name, date, close_df, indicators, universe):
@@ -206,13 +145,6 @@ def generate_signals(algo_name, date, close_df, indicators, universe):
     cfg = ALGO_CONFIGS[algo_name]
     signals = []
     today = close_df.index[-1]
-
-    # Derive asset class from the universe context (best-effort: check if we're
-    # called inside an asset-class loop; callers pass ac_key via the universe arg
-    # when it's a list of tickers, so we infer from the algo type instead).
-    algo_type = cfg.get("type", "")
-    is_equity_long = algo_type in ("Momentum", "Trend", "Breakout", "Quality", "Value",
-                                   "Dividend", "Anomaly", "Earnings", "ML", "Ensemble")
 
     for ticker in universe:
         try:
@@ -282,43 +214,12 @@ def generate_signals(algo_name, date, close_df, indicators, universe):
                     reasons = {"is_aristocrat": True}
 
             elif algo_name == "Earnings Drift":
-                # PEAD (Post-Earnings Announcement Drift) — enhanced multi-factor scoring.
-                # The original single-feature proxy (21d ret > 5% + MACD > 0) scored
-                # only 10% WR on 69 closed trades.  The new approach requires stronger
-                # multi-period momentum confluence consistent with post-earnings drift:
-                #   1. Strong 21d momentum (>7%) — post-earnings pop has settled
-                #   2. Acceleration: 5d > 0 AND 10d > 0 — drift is continuing, not fading
-                #   3. MACD histogram positive — trend confirmation
-                #   4. NOT severely overbought (RSI < 80) — avoid chasing exhausted moves
-                #   5. Price above 50-day MA — in an uptrend context
-                r5  = _safe_get(indicators, 'ret_5d',  today, ticker)
-                r10 = _safe_get(indicators, 'ret_10d', today, ticker)
                 r21 = _safe_get(indicators, 'ret_21d', today, ticker)
-                r63 = _safe_get(indicators, 'ret_63d', today, ticker)
-                mh  = _safe_get(indicators, 'macd_hist', today, ticker)
-                rsi_v = _safe_get(indicators, 'rsi_14', today, ticker)
-                pvm50 = _safe_get(indicators, 'price_vs_ma50', today, ticker)
-
-                if (r21 is not None and r21 > cfg.get("pead_min_ret_21d", 0.07)   # Minimum 21d surge
-                        and (r5 or 0) > 0                    # Recent momentum still positive
-                        and (r10 or 0) > 0                   # 10d positive (drift continuing)
-                        and (mh or 0) > 0                    # MACD confirms uptrend
-                        and (rsi_v is None or rsi_v < cfg.get("pead_rsi_max", 80))):  # Not overbought
-                    # PEAD score: magnitude of surprise proxy + confirmation factors
-                    base_score = min(r21 * 2.5, 0.50)                         # 21d return (0→0.5)
-                    accel_bonus = min((r5 or 0) * 3 + (r10 or 0) * 1.5, 0.20) # Short-term accel
-                    trend_bonus = min((r63 or 0) * 1.0, 0.10) if (r63 or 0) > 0 else 0  # 63d trend
-                    macd_bonus  = min((mh or 0) * 15, 0.10)                   # MACD strength
-                    ma_bonus    = 0.05 if (pvm50 or 0) > 0 else 0             # Above 50d MA
-                    score = base_score + accel_bonus + trend_bonus + macd_bonus + ma_bonus
-                    score = min(score, 0.95)
-                    reasons = {
-                        "21d_ret_pct": round(r21 * 100, 2),
-                        "5d_ret_pct":  round((r5 or 0) * 100, 2),
-                        "10d_ret_pct": round((r10 or 0) * 100, 2),
-                        "macd_hist":   round((mh or 0) * 100, 4),
-                        "rsi":         round(rsi_v or 50, 1),
-                    }
+                mh = _safe_get(indicators, 'macd_hist', today, ticker)
+                r5 = _safe_get(indicators, 'ret_5d', today, ticker)
+                if r21 is not None and r21 > 0.05 and (mh or 0) > 0 and (r5 or 0) > 0:
+                    score = min(r21 * 3, 0.6) + min((mh or 0) * 20, 0.2)
+                    reasons = {"21d_ret_pct": round(r21*100, 2), "macd_hist": round((mh or 0)*100, 4)}
 
             elif algo_name == "Consecutive Beats":
                 beats = 0
@@ -359,13 +260,7 @@ def generate_signals(algo_name, date, close_df, indicators, universe):
                     score = composite / n
                     reasons = {"n_agreeing_algos": n, "avg_score": round(score, 4)}
 
-            # -----------------------------------------------------------------
-            # Quality gate: apply per-algo minimum score threshold derived from
-            # empirical forward-test win rates.  The old flat threshold of 0.3
-            # admitted too many low-quality signals (observed 34% WR).
-            # -----------------------------------------------------------------
-            min_score = _ALGO_MIN_SCORE.get(algo_name, 0.45)
-            if score > min_score:
+            if score > 0.3:
                 tp_price = round(price * (1 + cfg['tp']), 4)
                 sl_price = round(price * (1 - cfg['sl']), 4)
                 expiry = (datetime.now() + timedelta(days=cfg['hold_days'])).strftime('%Y-%m-%d')
@@ -468,12 +363,6 @@ def cmd_generate():
 
         for algo_name in ALGO_CONFIGS:
             try:
-                # Macro gate: skip LONG equity picks when SPY is below its 200d SMA
-                # (bear-market regime) — this was the primary driver of 10% equity WR.
-                if ac_key in _MACRO_LONG_OK_AC and not _check_macro_gate(ac_key, close_df, indicators, close_df.index[-1]):
-                    print(f"    {algo_name}: MACRO GATE blocked (SPY < SMA200 — bear regime)")
-                    continue
-
                 signals = generate_signals(algo_name, today, close_df, indicators, available)
                 for sig in signals[:3]:  # Top 3 per algo per asset class
                     pick = {

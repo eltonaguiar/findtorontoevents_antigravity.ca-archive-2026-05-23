@@ -404,7 +404,7 @@ def backtest_volume_spike(candles, symbol):
     entry_price = 0
     entry_idx = 0
     tp_pct = 0.03
-    sl_pct = 0.021  # PF-optimized from 0.015
+    sl_pct = 0.015
 
     for i in range(20, len(candles)):
         if vol_sma20[i] is None or vol_sma20[i] == 0:

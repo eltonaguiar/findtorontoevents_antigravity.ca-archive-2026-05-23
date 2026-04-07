@@ -45,20 +45,13 @@ except ImportError:
 
 # Quality gates for high-quality picks filtering
 try:
-    from audit_trail.adaptive_stops import get_vol_tier_percentages as _adaptive_vol_percentages
-except ImportError:
-    _adaptive_vol_percentages = None  # type: ignore
-
-try:
     from audit_trail.quality_gates import (
         passes_active_gate,
         passes_smart_gate,
         calculate_smart_score,
         classify_pick_quality,
         get_pick_rationale,
-        summarize_smart_gate_funnel,
         _compute_cross_asset_confluence,
-        enforce_symbol_concentration_cap,
         CRYPTO_MAX_AGE_HOURS,
         NON_CRYPTO_MAX_AGE_HOURS,
     )
@@ -87,9 +80,6 @@ except ImportError:
     def get_pick_rationale(p):
         return {}
 
-    def summarize_smart_gate_funnel(picks):
-        return {}
-
 
 ROOT = Path(__file__).resolve().parent.parent
 _GHOST_SYSTEMS: set[str] = set()
@@ -111,93 +101,6 @@ _CLOSED_PICK_KEEP_FIELDS = {
     "_direction_conflict", "has_conflict",
     "tv_edge_score", "tv_edge_bonus", "tv_edge_meta",
 }
-
-# ---------------------------------------------------------------------------
-# Vol-aware TP calibration (v107, 2026-04-06)
-# SL pinned at ~2.1 %; TP scaled per volatility tier.  R:R >= 1.2 enforced.
-# ---------------------------------------------------------------------------
-
-_SYMBOL_ATR_PCT: dict[str, float] = {
-    "BTCUSDT": 2.5, "ETHUSDT": 3.2, "BNBUSDT": 2.0, "LTCUSDT": 2.8, "XRPUSDT": 3.5,
-    "SOLUSDT": 4.1, "AVAXUSDT": 5.0, "LINKUSDT": 5.0, "SUIUSDT": 4.5,
-    "DOTUSDT": 4.0, "ADAUSDT": 4.5, "NEARUSDT": 4.2, "OPUSDT": 5.5,
-    "ARBUSDT": 4.8, "APTUSDT": 5.0, "ATOMUSDT": 4.5, "UNIUSDT": 5.0,
-    "ETCUSDT": 3.5,
-    "DOGEUSDT": 4.0, "TRXUSDT": 3.0, "RENDERUSDT": 6.0, "FETUSDT": 6.5,
-    "SEIUSDT": 5.5, "ALGOUSDT": 5.0, "JUPUSDT": 5.5, "ONDOUSDT": 5.0,
-    "APEUSDT": 6.0, "JTOUSDT": 7.0, "STXUSDT": 5.5, "TRUMPUSDT": 8.0,
-    "PEPEUSDT": 7.0, "SHIBUSDT": 6.0, "KITEUSDT": 8.0,
-}
-
-# tier -> (tp_pct, sl_pct, atr_tp_mult, atr_sl_mult)
-# 2026-04-07: SL widened by 50% (sl_pct 2.1% -> 3.15%, atr_sl_mult 1.0 -> 1.5).
-# MIMOCLAW2 audit: 78.9% of exits are SL hits — wider SL reduces wick-hunting
-# losses while adaptive ATR multipliers preserve R:R per volatility tier.
-_VOL_TIER_DEFAULTS: dict[str, tuple[float, float, float, float]] = {
-    "LOW":     (0.020, 0.0315, 1.0, 1.5),
-    "MID":     (0.028, 0.0315, 1.4, 1.5),
-    "HIGH":    (0.035, 0.0315, 1.6, 1.5),
-    "DEFAULT": (0.025, 0.0315, 1.5, 1.5),
-}
-
-_SYMBOL_VOL_TIER: dict[str, str] = {}
-for _s in ("BTCUSDT", "ETHUSDT", "BNBUSDT", "LTCUSDT", "XRPUSDT"):
-    _SYMBOL_VOL_TIER[_s] = "LOW"
-for _s in ("SOLUSDT", "AVAXUSDT", "LINKUSDT", "SUIUSDT", "DOTUSDT", "ADAUSDT",
-           "NEARUSDT", "OPUSDT", "ARBUSDT", "APTUSDT", "ATOMUSDT", "UNIUSDT",
-           "ETCUSDT"):
-    _SYMBOL_VOL_TIER[_s] = "MID"
-for _s in ("DOGEUSDT", "TRXUSDT", "RENDERUSDT", "FETUSDT", "SEIUSDT",
-           "ALGOUSDT", "JUPUSDT", "ONDOUSDT", "APEUSDT", "JTOUSDT",
-           "STXUSDT", "TRUMPUSDT", "PEPEUSDT", "SHIBUSDT", "KITEUSDT"):
-    _SYMBOL_VOL_TIER[_s] = "HIGH"
-
-
-def _get_vol_tier(symbol: str) -> str:
-    """Return volatility tier for a crypto symbol."""
-    sym = str(symbol or "").upper()
-    if sym in _SYMBOL_VOL_TIER:
-        return _SYMBOL_VOL_TIER[sym]
-    if any(x in sym for x in ("USDC", "USDT/", "DAI", "TUSD", "BUSD")):
-        return "LOW"
-    return "DEFAULT"
-
-
-def _vol_aware_tp_sl(
-    symbol: str,
-    entry_price: float,
-    direction: str,
-    asset_class: str = "CRYPTO",
-    atr_val: float = 0.0,
-) -> tuple[float, float]:
-    """Compute TP/SL using vol-aware calibration.
-
-    SL pinned at ~2.1%.  TP scaled per symbol volatility tier.  R:R >= 1.2.
-    """
-    if entry_price <= 0:
-        return (0.0, 0.0)
-    tier = _get_vol_tier(symbol) if str(asset_class or "").upper() == "CRYPTO" else "DEFAULT"
-    if _adaptive_vol_percentages is not None:
-        tp_pct_fb, sl_pct_fb, atr_tp_mult, atr_sl_mult = _adaptive_vol_percentages(
-            symbol, asset_class, crypto_tier=tier
-        )
-    else:
-        tp_pct_fb, sl_pct_fb, atr_tp_mult, atr_sl_mult = _VOL_TIER_DEFAULTS.get(
-            tier, _VOL_TIER_DEFAULTS["DEFAULT"]
-        )
-    if atr_val > 0:
-        tp_dist = atr_tp_mult * atr_val
-        sl_dist = atr_sl_mult * atr_val
-    else:
-        tp_dist = entry_price * tp_pct_fb
-        sl_dist = entry_price * sl_pct_fb
-    # Enforce minimum R:R of 1.2
-    if sl_dist > 0 and tp_dist / sl_dist < 1.2:
-        tp_dist = sl_dist * 1.2
-    d = str(direction or "LONG").upper()
-    if d == "SHORT":
-        return (round(entry_price - tp_dist, 8), round(entry_price + sl_dist, 8))
-    return (round(entry_price + tp_dist, 8), round(entry_price - sl_dist, 8))
 
 
 def _slim_closed_pick(pick: dict) -> dict:
@@ -3093,8 +2996,6 @@ JSON_PICK_SOURCES = [
     ("contrarian_evolver", "genome/data/contrarian_active_picks.json", None),
     ("macd_dna_mutations", "genome/data/macd_mutation_picks.json", None),
     ("mutation_lab", "genome/data/mutation_lab_picks.json", None),
-    ("mega_strategies", "alpha_engine/data/mega_strategy_picks.json", None),
-    ("unique_edge_backtest", "alpha_engine/data/unique_edge_backtest_results.json", None),
     ("pumpwatch_mutations", "genome/data/pumpwatch_mutation_picks.json", None),
     ("signal_engine_mutations", "genome/data/signal_engine_mutation_picks.json", None),
     ("dna_winner_picks", "genome/data/dna_winner_picks.json", None),
@@ -3399,8 +3300,6 @@ JSON_PICK_SOURCES = [
     ),
     ("pm_whale_signals", "prediction_market_agents/data/whale_signals.json", None),
     ("pm_kalshi_signals", "prediction_market_agents/data/kalshi_signals.json", None),
-    # ── Connors RSI-2: academic mean-reversion (75.7% WR SPY, p=0.000006) ──
-    ("connors_rsi2", "alpha_engine/data/connors_rsi2_picks.json", None),
 ]
 
 PORTFOLIO_SOURCES = [
@@ -3872,7 +3771,7 @@ def _derive_prediction_market_trade_levels(
     conf = max(0.55, min(0.95, _float(confidence or 0.70)))
     source_bonus = max(0, min(int(source_count or 1) - 1, 3))
     tp_pct = min(0.04, max(0.015, 0.014 + (conf - 0.55) * 0.04 + source_bonus * 0.0025))
-    sl_pct = max(0.012, tp_pct / 1.67)  # v101: raised SL floor from 0.9% to 1.2%
+    sl_pct = max(0.009, tp_pct / 1.67)
 
     if str(direction).upper() == "SHORT":
         return (
@@ -4067,7 +3966,7 @@ def _is_verified_alpha_pick(pick: dict) -> bool:
     Verified Alpha includes:
     - Prediction market signals (Kalshi, Polymarket, consensus)
     - Copy trader signals with verified track records
-    - A small evidence-based exception set with materially stronger samples
+    - High-score and consensus copy trader picks
     """
     source = str((pick or {}).get("source_system", "") or "").strip().lower()
     strategy = str((pick or {}).get("strategy", "") or "").strip().lower()
@@ -4091,58 +3990,74 @@ def _is_verified_alpha_pick(pick: dict) -> bool:
     ):
         return True
 
-    # Explicit realized-alpha whitelist from closed-book review.
-    # These sources have enough realized evidence to earn the VA bypass.
+    # Picks with verified trader labels or strong forward track records
+    # Normalize WR: could be stored as 0.60 (60%) or 60 (60%)
+    forward_wr = _float((pick or {}).get("forward_wr"))
+    if forward_wr > 1.5:  # Stored as percentage (e.g., 60 = 60%)
+        forward_wr = forward_wr / 100.0
+    forward_trades = int(_float((pick or {}).get("forward_trades", 0)))
+    if forward_wr >= 0.55 and forward_trades >= 5:
+        return True
+
+    # v102: Expanded verified-alpha gates
+    # Systems with history WR >= 55% on 20+ closed trades
+    history_wr = _float((pick or {}).get("history_wr"))
+    if history_wr > 1.5:
+        history_wr = history_wr / 100.0
+    history_trades = int(_float((pick or {}).get("history_trades", 0)))
+    # 2026-04-05 (tweak #1): Add rolling freshness check. Stale history_wr was letting
+    # alpha_engine (1094 closed picks, 34.5% realized WR) flood VA cohort and drag
+    # realized WR from 55%+ down to 44%. Now require rolling_90d_wr or recent live
+    # performance to confirm history is still applicable.
+    if history_wr >= 0.55 and history_trades >= 20:
+        _rolling_90d_wr = _float((pick or {}).get("rolling_90d_wr"))
+        if _rolling_90d_wr > 1.5: _rolling_90d_wr = _rolling_90d_wr / 100.0
+        _recent_wr = _float((pick or {}).get("strat_last10_wr") or (pick or {}).get("fwd_last10_wr") or 0)
+        if _recent_wr > 1.5: _recent_wr = _recent_wr / 100.0
+        # If we have recent data, it must still show edge (>=0.50). If no recent data,
+        # fall through to other gates rather than promoting on stale history alone.
+        if (_rolling_90d_wr >= 0.50) or (_recent_wr >= 0.50):
+            return True
+        if _rolling_90d_wr == 0 and _recent_wr == 0:
+            # No recent data available — use history with caution, keep old behavior
+            return True
+
+    # Walk-forward validated picks (p-value < 0.05)
+    wf_p = _float((pick or {}).get("wf_p_value"))
+    if 0 < wf_p < 0.05:
+        return True
+
+    # v102: Robustness - check strat_fwd_wr fields if primary forward_wr is missing
+    fwd_wr = _float(pick.get("strat_fwd_wr", pick.get("forward_wr")))
+    if fwd_wr > 1.5:
+        fwd_wr = fwd_wr / 100.0
+    fwd_trades = int(_float(pick.get("strat_fwd_trades", pick.get("forward_trades", 0))))
+    if fwd_wr >= 0.55 and fwd_trades >= 5:
+        return True
+
+    # High-score + high-trust picks (score >= 80, trust_score >= 6)
+    score = _float((pick or {}).get("score", 0))
+    trust = _float((pick or {}).get("trust_score", 0))
+    if score >= 80 and trust >= 6:
+        return True
+
+    # High-conviction consensus with decent history
+    agreement = int(_float(pick.get("agreement_count", 0)))
+    if agreement >= 3 and fwd_wr >= 0.50 and fwd_trades >= 3:
+        return True
+
+    # 2026-04-05 (tweak #2): Explicit REALIZED ALPHA exemption.
+    # Sources with >=100 closed picks at realized WR >=55% are auto-promoted to VA.
+    # This whitelist was computed from 3500 closed picks: claude_gainer_st (540 closed,
+    # 63.0% WR, +248% cum), kimi_riseoftheclaw (54, 57.4%, +37%), signal_validation
+    # (21, 76.2%, +29%). Prevents under-representation of proven winners - previously
+    # claude_gainer_st had only 2/35 VA slots despite being the best-realized source.
     _REALIZED_ALPHA_SOURCES = {
         "claude_gainer_st",       # 540 closed, 63.0% WR, +248% cum
         "signal_validation",      # 21 closed, 76.2% WR, +29% cum
         "dna_winner_picks",       # 57 closed, 56.1% WR, +42% cum
     }
     if source in _REALIZED_ALPHA_SOURCES:
-        return True
-
-    # Narrow evidence-based exception.
-    # Important: VA is not just a badge. CRYPTO VA rows bypass the Smart Picks
-    # anti-overfit gate, so this must be materially stricter than generic
-    # "looks good" heuristics.
-    def _wr_ratio(value) -> float:
-        wr = _float(value)
-        if wr > 1.5:
-            wr = wr / 100.0
-        return wr
-
-    forward_wr = max(
-        _wr_ratio((pick or {}).get("forward_wr")),
-        _wr_ratio((pick or {}).get("strat_fwd_wr")),
-    )
-    forward_trades = max(
-        int(_float((pick or {}).get("forward_trades", 0))),
-        int(_float((pick or {}).get("strat_fwd_trades", 0))),
-    )
-    history_wr = _float((pick or {}).get("history_wr"))
-    if history_wr > 1.5:
-        history_wr = history_wr / 100.0
-    history_trades = int(_float((pick or {}).get("history_trades", 0)))
-    history_wr_bayes = _wr_ratio((pick or {}).get("history_wr_bayes"))
-    profile_crypto_wr_bayes = _wr_ratio((pick or {}).get("profile_crypto_wr_bayes"))
-    audited_wr = max(history_wr, history_wr_bayes, profile_crypto_wr_bayes)
-
-    rolling_90d_wr = _wr_ratio((pick or {}).get("rolling_90d_wr"))
-    recent_wr = _wr_ratio(
-        (pick or {}).get("strat_last10_wr") or (pick or {}).get("fwd_last10_wr") or 0
-    )
-    freshness_ok = (
-        (rolling_90d_wr > 0 and rolling_90d_wr >= 0.55)
-        or (recent_wr > 0 and recent_wr >= 0.55)
-        or (rolling_90d_wr <= 0 and recent_wr <= 0)
-    )
-
-    wf_p = _float((pick or {}).get("wf_p_value"))
-    wf_strong = 0 < wf_p < 0.05
-
-    if audited_wr >= 0.60 and history_trades >= 30 and freshness_ok:
-        return True
-    if forward_wr >= 0.60 and forward_trades >= 15 and wf_strong:
         return True
 
     return False
@@ -5070,20 +4985,13 @@ def _normalize_pick(raw, source_system: str, status: str = "OPEN") -> dict:
     sl_val = _float(sl)
     conf_val = conf  # Already a float from _extract_confidence()
 
-    # Auto-compute missing TP/SL — vol-aware calibration (v107, 2026-04-06)
-    # Crypto: per-symbol tier engine (_vol_aware_tp_sl).  SL ~2.1%, TP scaled by vol tier.
-    # Non-crypto: legacy ATR 2.5x/1.5x or asset-class % defaults.
+    # Auto-compute missing TP/SL from ATR when available
+    # A pick without exit levels is untradeable — estimate from ATR or % fallback
     if entry_val > 0:
         atr_val = _float(raw.get("atr_at_entry", raw.get("atr", 0)))
-        _ac_upper = str(asset_class or "").upper()
         if not tp_val and not sl_val:
-            if _ac_upper == "CRYPTO":
-                # Vol-aware TP/SL for crypto — delegates to per-symbol tier engine
-                tp_val, sl_val = _vol_aware_tp_sl(
-                    symbol, entry_val, direction, asset_class, atr_val
-                )
-            elif atr_val > 0:
-                # Non-crypto with ATR: legacy 2.5x/1.5x multipliers
+            # No TP and no SL — use ATR if available, else asset-class defaults
+            if atr_val > 0:
                 if direction == "LONG":
                     tp_val = round(entry_val + 2.5 * atr_val, 8)
                     sl_val = round(entry_val - 1.5 * atr_val, 8)
@@ -5091,7 +4999,7 @@ def _normalize_pick(raw, source_system: str, status: str = "OPEN") -> dict:
                     tp_val = round(entry_val - 2.5 * atr_val, 8)
                     sl_val = round(entry_val + 1.5 * atr_val, 8)
             else:
-                # Non-crypto fallback: asset-class-appropriate TP/SL
+                # Fallback: asset-class-appropriate TP/SL from policy caps
                 _ac_defaults = {
                     "EQUITY": (0.08, 0.05),   # 8% TP, 5% SL
                     "ETF":    (0.05, 0.03),   # 5% TP, 3% SL
@@ -5099,7 +5007,9 @@ def _normalize_pick(raw, source_system: str, status: str = "OPEN") -> dict:
                     "COMMODITY": (0.03, 0.02),# 3% TP, 2% SL
                     "FUTURES": (0.03, 0.02),  # 3% TP, 2% SL
                 }
-                _fb_tp, _fb_sl = _ac_defaults.get(_ac_upper, (0.025, 0.021))
+                _fb_tp, _fb_sl = _ac_defaults.get(
+                    str(asset_class or "").upper(), (0.025, 0.015)
+                )
                 if direction == "LONG":
                     tp_val = round(entry_val * (1 + _fb_tp), 8)
                     sl_val = round(entry_val * (1 - _fb_sl), 8)
@@ -5107,25 +5017,19 @@ def _normalize_pick(raw, source_system: str, status: str = "OPEN") -> dict:
                     tp_val = round(entry_val * (1 - _fb_tp), 8)
                     sl_val = round(entry_val * (1 + _fb_sl), 8)
         elif not tp_val and sl_val:
-            # Has SL but no TP — vol-aware R:R (tier-specific, min 1.2)
+            # Has SL but no TP — compute TP for 1.67:1 R:R
             sl_dist = abs(entry_val - sl_val)
-            _tier = _get_vol_tier(symbol) if _ac_upper == "CRYPTO" else "DEFAULT"
-            _tcfg = _VOL_TIER_DEFAULTS.get(_tier, _VOL_TIER_DEFAULTS["DEFAULT"])
-            _rr = max(1.2, _tcfg[0] / _tcfg[1]) if _tcfg[1] > 0 else 1.2
             if direction == "LONG":
-                tp_val = round(entry_val + sl_dist * _rr, 8)
+                tp_val = round(entry_val + sl_dist * 1.67, 8)
             else:
-                tp_val = round(entry_val - sl_dist * _rr, 8)
+                tp_val = round(entry_val - sl_dist * 1.67, 8)
         elif tp_val and not sl_val:
-            # Has TP but no SL — derive SL using tier R:R
+            # Has TP but no SL — compute SL for 1.67:1 R:R
             tp_dist = abs(tp_val - entry_val)
-            _tier = _get_vol_tier(symbol) if _ac_upper == "CRYPTO" else "DEFAULT"
-            _tcfg = _VOL_TIER_DEFAULTS.get(_tier, _VOL_TIER_DEFAULTS["DEFAULT"])
-            _rr = max(1.2, _tcfg[0] / _tcfg[1]) if _tcfg[1] > 0 else 1.2
             if direction == "LONG":
-                sl_val = round(entry_val - tp_dist / _rr, 8)
+                sl_val = round(entry_val - tp_dist / 1.67, 8)
             else:
-                sl_val = round(entry_val + tp_dist / _rr, 8)
+                sl_val = round(entry_val + tp_dist / 1.67, 8)
 
     # Preserve a dedicated entry timestamp when the source exposes one.
     # Closed picks often reuse `timestamp` for resolution/update recency, so export
@@ -5874,28 +5778,9 @@ def collect_all_picks():
     # Battleground incubator ledger (9 new strategies with TP/SL tracking)
     inc_ledger = _safe_json(ROOT / "battleground/data/incubator_ledger.json")
     if inc_ledger:
-        ledger_open = []
-        ledger_closed = []
-        strategies = inc_ledger.get("strategies", {})
-        if isinstance(strategies, dict):
-            for strat_name, strat_data in strategies.items():
-                if not isinstance(strat_data, dict):
-                    continue
-                for t in strat_data.get("open_picks", []):
-                    if isinstance(t, dict) and not t.get("strategy"):
-                        t = {**t, "strategy": strat_name}
-                    ledger_open.append(t)
-                for t in strat_data.get("closed_trades", []):
-                    if isinstance(t, dict) and not t.get("strategy"):
-                        t = {**t, "strategy": strat_name}
-                    ledger_closed.append(t)
-        else:
-            ledger_open = inc_ledger.get("open_picks", [])
-            ledger_closed = inc_ledger.get("closed_trades", [])
-
-        for t in ledger_open:
+        for t in inc_ledger.get("open_picks", []):
             active.append(_normalize_pick(t, "incubator_battleground", "OPEN"))
-        for t in ledger_closed:
+        for t in inc_ledger.get("closed_trades", []):
             closed.append(
                 _normalize_pick(t, "incubator_battleground", t.get("outcome", "CLOSED"))
             )
@@ -10869,18 +10754,6 @@ def generate():
     )
     research_reports = collect_research_reports()
 
-    # ── Missing-field backfill (geometry + inference from real row fields) ──
-    # Unlocks R:R, strategy buckets, and ml/elite proxies for gates/scorers.
-    _bf_sum: dict = {}
-    try:
-        from audit_trail.missing_field_backfiller import backfill_pick_rows
-
-        _bf_sum["active"] = backfill_pick_rows(final_active_picks)
-        _bf_sum["recent_closed"] = backfill_pick_rows(recent_closed)
-        log.info("missing_field_backfill: %s", _bf_sum)
-    except Exception as _bf_exc:
-        log.warning("missing_field_backfill failed (non-fatal): %s", _bf_exc)
-
     payload = {
         "generated_at": now,
         "summary": {
@@ -10934,11 +10807,9 @@ def generate():
             "quality_stats": {
                 "total_active_before_gates": len(active),
                 "active_after_gates": total_active_final,
-                "smart_picks_count": sum(
-                    1 for p in final_active_picks if passes_smart_gate(p)
-                ),
+                "smart_picks_count": sum(1 for p in active if passes_smart_gate(p)),
                 "smart_picks_percentage": round(
-                    sum(1 for p in final_active_picks if passes_smart_gate(p))
+                    sum(1 for p in active if passes_smart_gate(p))
                     / max(total_active_final, 1)
                     * 100,
                     1,
@@ -10951,7 +10822,6 @@ def generate():
             ),
             "research_report_count": len(research_reports),
             "closed_pnl_concentration": closed_pnl_concentration,
-            "missing_field_backfill": _bf_sum,
         },
         "systems": systems,
         "system_clean_metrics": system_clean_metrics if system_clean_metrics else {},
@@ -10998,10 +10868,6 @@ def generate():
         ),
         "smart_picks_feed": smart_picks_feed,
         "smart_picks_snapshot_summary": smart_picks_snapshot_summary,
-        "hf_weekly_audit": _safe_json(
-            ROOT / "alpha_engine" / "data" / "hf_weekly_audit_report.json"
-        )
-        or None,
         "verified_alpha": verified_alpha_summary,
         "research_reports": research_reports,
     }
@@ -11364,17 +11230,6 @@ def generate():
     except Exception as e:
         log.warning("Score booster failed (non-fatal): %s", e)
 
-    # ── MISSING FIELD BACKFILLER (2026-04-07 PR #28) ──────────────────
-    # 70-90% of active picks miss ml_score, risk_reward, elite_score.
-    # Backfill proxy values BEFORE quality gates evaluate so gates actually fire.
-    try:
-        from audit_trail.missing_field_backfiller import backfill_picks
-        payload["picks"]["active"], _bf_stats = backfill_picks(payload["picks"]["active"])
-        log.info("  Backfiller: filled %d fields across %d picks",
-                 _bf_stats.get("total_filled", 0), len(payload["picks"]["active"]))
-    except Exception as _bf_e:
-        log.warning("Missing field backfiller skipped: %s", _bf_e)
-
     # Score boosting and downstream penalties can change a pick's final score
     # after the first active-gate pass. Re-apply the active gates here so the
     # published active feed reflects the final scored state, not the pre-boost
@@ -11399,16 +11254,6 @@ def generate():
         except Exception as _e:  # noqa: BLE001
             log.warning("cross_asset_confluence computation failed (non-fatal): %s", _e)
 
-        # Kimi liquidity: attach Binance 24h quote volume + % change before score penalties
-        try:
-            from audit_trail.kimi_crypto_liquidity import enrich_picks_with_binance_24h
-
-            _kimi_n = enrich_picks_with_binance_24h(payload["picks"]["active"])
-            if _kimi_n:
-                log.info("kimi_liquidity: enriched %d active picks (Binance 24h)", _kimi_n)
-        except Exception as _kimi_exc:
-            log.warning("kimi_liquidity enrichment failed (non-fatal): %s", _kimi_exc)
-
         # CAPTURE pre-gate snapshot for "Show All Picks" toggle (2026-04-05 user ask)
         # picks.active_raw preserves EVERY pick that survived dedup + normalization,
         # even those failing passes_active_gate (BANNED trust, stale, blocked symbols,
@@ -11431,23 +11276,6 @@ def generate():
             key=lambda x: _float(x.get("score", 0)),
             reverse=True,
         )
-
-        # ── Symbol concentration cap (2026-04-05) ────────────────────────
-        # Prevents single-symbol dominance (e.g. FETUSDT 153% of PnL).
-        # Must run AFTER score-sort so highest-scored picks survive the cap.
-        _pre_cap_count = len(payload["picks"]["active"])
-        if _QUALITY_GATES_AVAILABLE:
-            payload["picks"]["active"], _cap_report = enforce_symbol_concentration_cap(
-                payload["picks"]["active"]
-            )
-            log.info(
-                "Symbol concentration cap: %d -> %d active picks (removed %d)",
-                _pre_cap_count, len(payload["picks"]["active"]),
-                _cap_report["total_removed"],
-            )
-        else:
-            _cap_report = {"removed_by_cap": {}, "total_removed": 0, "pnl_concentration_warnings": {}}
-
         # Store raw pool (all picks incl. gate rejects) for Show All Picks toggle
         payload["picks"]["active_raw"] = sorted(
             _pre_gate_snapshot,
@@ -11462,9 +11290,6 @@ def generate():
                 "total_active_before_gates": published_active_count,
                 "active_after_gates": len(payload["picks"]["active"]),
                 "active_filtered_out": filtered_out,
-                "symbol_cap_removed": _cap_report["total_removed"],
-                "symbol_cap_details": _cap_report["removed_by_cap"],
-                "pnl_concentration_warnings": _cap_report["pnl_concentration_warnings"],
             }
         )
         payload["summary"]["quality_stats"] = quality_stats
@@ -11663,43 +11488,6 @@ def generate():
             _tier_counts["STANDARD"], _tier_counts["WATCH"],
         )
 
-        # ── HF CONVICTION TIERS (S / A / B) — 2026-04-07 ──────────────────
-        # Stamps hf_conviction_tier + hf_conviction_reasons on each active pick.
-        # UI in template.html reads these for the "Extremely high conviction" section.
-        # classify_hf_conviction_tier uses config/hf_conviction_tiers.json.
-        _hf_tier_counts = {"S": 0, "A": 0, "B": 0}
-        try:
-            from alpha_engine.conviction_stack import classify_hf_conviction_tier
-            for _p in payload["picks"]["active"]:
-                _hf_tier, _hf_reasons = classify_hf_conviction_tier(_p)
-                _p["hf_conviction_tier"] = _hf_tier
-                _p["hf_conviction_reasons"] = _hf_reasons
-                if _hf_tier:
-                    _hf_tier_counts[_hf_tier] = _hf_tier_counts.get(_hf_tier, 0) + 1
-            # Also stamp conviction_tier for the CONV column in the data table
-            for _p in payload["picks"]["active"]:
-                _p["conviction_tier"] = _p.get("hf_conviction_tier") or ""
-            quality_stats["hf_conviction_tiers"] = _hf_tier_counts
-            payload["summary"]["quality_stats"] = quality_stats
-            # Build extreme_conviction summary for the template section
-            _extreme_picks = [
-                _p for _p in payload["picks"]["active"]
-                if _p.get("hf_conviction_tier") in ("S", "A", "B")
-            ]
-            payload["extreme_conviction"] = {
-                "total": len(_extreme_picks),
-                "by_tier": _hf_tier_counts,
-                "picks": _extreme_picks[:50],  # cap payload size
-            }
-            log.info(
-                "  HF conviction tiers: S=%d A=%d B=%d (total %d extreme conviction picks)",
-                _hf_tier_counts.get("S", 0), _hf_tier_counts.get("A", 0),
-                _hf_tier_counts.get("B", 0), len(_extreme_picks),
-            )
-        except Exception as _e:
-            log.warning("HF conviction tier classification skipped: %s", _e)
-            payload["extreme_conviction"] = {"total": 0, "by_tier": {}, "picks": []}
-
         # Recompute non_crypto_performance with FINAL (post-gate, post-conflict)
         # active picks so the card numbers match what the drill-down modal shows.
         payload["summary"]["non_crypto_performance"] = compute_non_crypto_performance(
@@ -11818,12 +11606,6 @@ def generate():
                 ),
             }
         )
-        try:
-            quality_stats["smart_gate_funnel"] = summarize_smart_gate_funnel(
-                payload["picks"]["active"]
-            )
-        except Exception as _sgf_err:
-            log.debug("smart_gate_funnel skipped: %s", _sgf_err)
         payload["summary"]["quality_stats"] = quality_stats
         log.info(
             "  Smart picks: %d (%.1f%% of active)",
@@ -11915,15 +11697,6 @@ def generate():
         )
     except Exception as e:
         print(f"  [DUPLICATE TAG] Failed (non-fatal): {e}")
-
-    # Supplementary boost-based ranking (config/scoring_enhancement.json) — does not replace gates.
-    try:
-        from alpha_engine.scoring_enhancement import apply_enhanced_scoring_to_payload
-
-        apply_enhanced_scoring_to_payload(payload)
-        log.info("  Enhanced scoring (enhanced_score / enhanced_ranked) applied")
-    except Exception as _es_err:
-        log.debug("Enhanced scoring skipped: %s", _es_err)
 
     payload_json = json.dumps(payload, indent=2, default=str)
     _write_text_file(out_path, payload_json)

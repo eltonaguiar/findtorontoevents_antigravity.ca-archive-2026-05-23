@@ -7,7 +7,6 @@ split, saves model and scaler.
 
 Run: python -m ml_battleground.system_b_regime.train_regime
 """
-
 import os
 import sys
 import numpy as np
@@ -77,7 +76,7 @@ def build_training_data(
             if label is None or pd.isna(label):
                 continue
 
-            slice_df = df.iloc[: i + 1]
+            slice_df = df.iloc[:i + 1]
             try:
                 features = compute_regime_features(slice_df, fear_greed=50.0)
                 # Check for NaN features
@@ -123,7 +122,7 @@ def train():
     print(f"\nTraining on {len(X)} samples across {len(REGIMES)} classes")
 
     # Purged walk-forward CV (Lopez de Prado: purge + embargo prevents leakage)
-    PURGE_BARS = 50  # ~2 days on 1h data
+    PURGE_BARS = 50   # ~2 days on 1h data
     EMBARGO_BARS = 25  # ~1 day on 1h data
     n_folds = 5
     fold_size = len(X) // n_folds
@@ -151,14 +150,10 @@ def train():
         """Compute sample weights based on inverse class frequency."""
         classes, counts = np.unique(y_arr, return_counts=True)
         total = len(y_arr)
-        weight_map = {
-            c: total / (len(classes) * cnt) for c, cnt in zip(classes, counts)
-        }
+        weight_map = {c: total / (len(classes) * cnt) for c, cnt in zip(classes, counts)}
         return np.array([weight_map[yi] for yi in y_arr])
 
-    print(
-        f"\nPurged walk-forward CV: {len(_cv_splits)} folds (purge={PURGE_BARS}, embargo={EMBARGO_BARS})"
-    )
+    print(f"\nPurged walk-forward CV: {len(_cv_splits)} folds (purge={PURGE_BARS}, embargo={EMBARGO_BARS})")
     for fold, (train_idx, val_idx) in enumerate(_cv_splits):
         # Fit scaler on train only to prevent data leakage
         fold_scaler = StandardScaler()
@@ -170,25 +165,21 @@ def train():
         train_weights = _compute_sample_weights(y_train)
 
         model = XGBClassifier(
-            n_estimators=300,
-            max_depth=3,
-            learning_rate=0.01,
-            subsample=0.7,
-            colsample_bytree=0.7,
-            reg_alpha=0.5,
-            reg_lambda=2.0,
-            min_child_weight=3,
-            gamma=0.1,
+            n_estimators=200,
+            max_depth=5,
+            learning_rate=0.05,
+            subsample=0.8,
+            colsample_bytree=0.8,
+            reg_alpha=0.3,
+            reg_lambda=1.5,
             objective="multi:softprob",
             num_class=len(REGIMES),
             eval_metric="mlogloss",
-            early_stopping_rounds=30,
             random_state=42,
             verbosity=0,
         )
         model.fit(
-            X_train,
-            y_train,
+            X_train, y_train,
             sample_weight=train_weights,
             eval_set=[(X_val, y_val)],
             verbose=False,
@@ -212,15 +203,13 @@ def train():
     full_weights = _compute_sample_weights(y)
 
     final_model = XGBClassifier(
-        n_estimators=400,
-        max_depth=3,
-        learning_rate=0.01,
-        subsample=0.7,
-        colsample_bytree=0.7,
-        reg_alpha=0.5,
-        reg_lambda=2.0,
-        min_child_weight=3,
-        gamma=0.1,
+        n_estimators=250,
+        max_depth=5,
+        learning_rate=0.05,
+        subsample=0.8,
+        colsample_bytree=0.8,
+        reg_alpha=0.3,
+        reg_lambda=1.5,
         objective="multi:softprob",
         num_class=len(REGIMES),
         eval_metric="mlogloss",
@@ -232,7 +221,6 @@ def train():
     # Feature importance
     importances = final_model.feature_importances_
     from system_b_regime.regime_classifier import FEATURE_NAMES
-
     sorted_idx = np.argsort(importances)[::-1]
     print("\nTop 10 feature importances:")
     for i in sorted_idx[:10]:
@@ -246,7 +234,6 @@ def train():
 
     # DSR/PSR hard validation gate
     import json
-
     os.makedirs(MODEL_DIR, exist_ok=True)
     candidate_model_path = os.path.join(MODEL_DIR, "regime_xgb_candidate.joblib")
     candidate_scaler_path = os.path.join(MODEL_DIR, "regime_scaler_candidate.joblib")
@@ -259,16 +246,13 @@ def train():
     dsr_passed = False
     try:
         from cross_aggregation.dsr_gate import validate_model_for_deployment
-
         y_proba_final = final_model.predict_proba(X_scaled)
         max_proba = y_proba_final.max(axis=1)
         pseudo_returns = max_proba - (1.0 / len(REGIMES))
         dsr_result = validate_model_for_deployment(pseudo_returns, n_trials=10)
         dsr_passed = dsr_result["passed"]
         if dsr_passed:
-            print(
-                f"DSR Gate: PASSED (DSR={dsr_result['dsr_pvalue']:.3f}, PSR={dsr_result['psr_pvalue']:.3f})"
-            )
+            print(f"DSR Gate: PASSED (DSR={dsr_result['dsr_pvalue']:.3f}, PSR={dsr_result['psr_pvalue']:.3f})")
         else:
             print(f"DSR Gate: FAILED -- {dsr_result['reason']}")
         report_path = os.path.join(MODEL_DIR, "validation_report.json")
@@ -292,9 +276,7 @@ def train():
     else:
         os.replace(candidate_model_path, MODEL_PATH)
         os.replace(candidate_scaler_path, SCALER_PATH)
-        print(
-            f"Validation FAILED but no previous model -- deploying candidate (bootstrap)"
-        )
+        print(f"Validation FAILED but no previous model -- deploying candidate (bootstrap)")
 
     print(f"\nScaler saved to: {SCALER_PATH}")
     print(f"Training complete. Mean CV accuracy: {mean_acc:.3f}")

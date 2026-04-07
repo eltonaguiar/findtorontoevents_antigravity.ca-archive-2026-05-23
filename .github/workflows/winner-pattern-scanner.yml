@@ -2,8 +2,8 @@ name: Winner Pattern Precursor Scanner
 
 on:
   schedule:
-    # Every 30 min at :23/:53 — stagger from :00/:15/:30 cluster; timeout 15m below
-    - cron: '23,53 * * * *'
+    # Every 30 minutes, staggered away from :00/:30 mega-cluster
+    - cron: '18,48 * * * *'
   workflow_dispatch:
     inputs:
       top_n:
@@ -22,7 +22,7 @@ permissions:
 jobs:
   winner-pattern-scan:
     runs-on: ${{ vars.ACTIONS_RUNNER_LABEL || 'ubuntu-latest' }}
-    timeout-minutes: 15  # runs ~10m15s+ under load; 10m caused hard timeouts
+    timeout-minutes: 10
 
     steps:
       - name: Checkout repository

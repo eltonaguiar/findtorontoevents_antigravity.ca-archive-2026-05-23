@@ -13,32 +13,8 @@ import json
 import sys
 import time
 from datetime import datetime, timezone
-from pathlib import Path
 
 import redis
-
-_REPO = Path(__file__).resolve().parents[1]
-_HF_RISK_JSON = _REPO / "alpha_engine" / "data" / "hedge_fund_risk_snapshot.json"
-
-
-def _hf_risk_snapshot_suffix(max_len: int = 400) -> str:
-    """Append real summary fields from hedge_fund_risk_snapshot.json if present."""
-    if not _HF_RISK_JSON.is_file():
-        return ""
-    try:
-        blob = json.loads(_HF_RISK_JSON.read_text(encoding="utf-8", errors="replace"))
-    except (json.JSONDecodeError, OSError):
-        return ""
-    if not isinstance(blob, dict):
-        return ""
-    parts = []
-    for k in ("generated_at", "portfolio_var_95_pct", "cvar_95_pct", "note"):
-        if k in blob and blob[k] is not None:
-            parts.append("%s=%s" % (k, blob[k]))
-    if not parts:
-        return ""
-    s = " | HF_RISK:" + ";".join(parts)
-    return s if len(s) <= max_len else s[: max_len - 3] + "..."
 
 DEFAULT_AGENT_ID = "cursor-audit-quant"
 DEFAULT_SUMMARY = (
@@ -121,11 +97,6 @@ def main() -> int:
         action="store_true",
         help="List all agent:*:status hashes",
     )
-    p.add_argument(
-        "--attach-hf-risk",
-        action="store_true",
-        help="Append hedge_fund_risk_snapshot.json fields to summary when file exists",
-    )
     args = p.parse_args()
 
     try:
@@ -136,14 +107,8 @@ def main() -> int:
         print(f"Redis unavailable: {e}", file=sys.stderr)
         return 2
 
-    summary = args.summary
-    if args.attach_hf_risk:
-        sfx = _hf_risk_snapshot_suffix()
-        if sfx:
-            summary = (summary + sfx)[:1400]
-
     if args.interval_sec <= 0:
-        tick(r, args.agent_id, summary, args.peers)
+        tick(r, args.agent_id, args.summary, args.peers)
         return 0
 
     print(
@@ -152,7 +117,7 @@ def main() -> int:
         flush=True,
     )
     while True:
-        tick(r, args.agent_id, summary, args.peers)
+        tick(r, args.agent_id, args.summary, args.peers)
         time.sleep(args.interval_sec)
 
 
