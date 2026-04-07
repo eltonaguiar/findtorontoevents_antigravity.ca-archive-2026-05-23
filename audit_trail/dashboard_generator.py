@@ -45,6 +45,11 @@ except ImportError:
 
 # Quality gates for high-quality picks filtering
 try:
+    from audit_trail.adaptive_stops import get_vol_tier_percentages as _adaptive_vol_percentages
+except ImportError:
+    _adaptive_vol_percentages = None  # type: ignore
+
+try:
     from audit_trail.quality_gates import (
         passes_active_gate,
         passes_smart_gate,
@@ -172,9 +177,14 @@ def _vol_aware_tp_sl(
     if entry_price <= 0:
         return (0.0, 0.0)
     tier = _get_vol_tier(symbol) if str(asset_class or "").upper() == "CRYPTO" else "DEFAULT"
-    tp_pct_fb, sl_pct_fb, atr_tp_mult, atr_sl_mult = _VOL_TIER_DEFAULTS.get(
-        tier, _VOL_TIER_DEFAULTS["DEFAULT"]
-    )
+    if _adaptive_vol_percentages is not None:
+        tp_pct_fb, sl_pct_fb, atr_tp_mult, atr_sl_mult = _adaptive_vol_percentages(
+            symbol, asset_class, crypto_tier=tier
+        )
+    else:
+        tp_pct_fb, sl_pct_fb, atr_tp_mult, atr_sl_mult = _VOL_TIER_DEFAULTS.get(
+            tier, _VOL_TIER_DEFAULTS["DEFAULT"]
+        )
     if atr_val > 0:
         tp_dist = atr_tp_mult * atr_val
         sl_dist = atr_sl_mult * atr_val
