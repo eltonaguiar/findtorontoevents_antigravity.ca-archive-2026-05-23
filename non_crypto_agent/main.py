@@ -28,7 +28,7 @@ from commodities_strategies import (  # noqa: E402
     oil_inventory_momentum,
     seasonal_momentum,
 )
-from config import COMMODITY_SYMBOLS, EQUITY_SYMBOLS, FOREX_SYMBOLS  # noqa: E402
+from config import COMMODITY_SYMBOLS, EQUITY_SYMBOLS, ETF_SYMBOLS, FOREX_SYMBOLS, FUTURES_SYMBOLS  # noqa: E402
 from elite_scorer import compute_elite_score  # noqa: E402
 from equity_strategies import (  # noqa: E402
     intermarket_risk_on,
@@ -37,6 +37,12 @@ from equity_strategies import (  # noqa: E402
     penny_volume_breakout,
     quality_value_composite,
     support_resistance_bounce,
+)
+from etf_strategies import (  # noqa: E402
+    etf_dual_momentum,
+    etf_risk_parity_rotation,
+    etf_sector_momentum,
+    etf_trend_following,
 )
 from forex_strategies import (  # noqa: E402
     asian_range_breakout,
@@ -48,9 +54,15 @@ from forex_strategies import (  # noqa: E402
     mean_reversion_200d,
     orb_breakout,
 )
+from futures_strategies import (  # noqa: E402
+    futures_connors_rsi2,
+    futures_cross_asset_momentum,
+    futures_tsmom,
+    futures_vol_regime_breakout,
+)
 
 
-NON_CRYPTO_SYMBOLS = {**EQUITY_SYMBOLS, **FOREX_SYMBOLS, **COMMODITY_SYMBOLS}
+NON_CRYPTO_SYMBOLS = {**EQUITY_SYMBOLS, **FOREX_SYMBOLS, **COMMODITY_SYMBOLS, **ETF_SYMBOLS, **FUTURES_SYMBOLS}
 
 
 def _pick_direction(pick: dict) -> str:
@@ -76,9 +88,19 @@ def _min_rr_for_pick(pick: dict) -> float:
 
 
 def fetch_data(symbols: dict[str, dict], period: str = "1y") -> dict[str, pd.DataFrame]:
-    """Fetch OHLCV data for non-crypto symbols."""
+    """Fetch OHLCV data for non-crypto symbols.
+
+    Also fetches ^VIX and SPY if not already in symbols — both are required by
+    non_crypto_quality_gate.equity_macro_gate() and vix_confidence_adj().
+    Without them the gate falls through to its safe-default block (False).
+    """
     data: dict[str, pd.DataFrame] = {}
-    for sym in symbols:
+    all_syms = list(symbols.keys())
+    # Ensure gate dependencies are always fetched
+    for extra in ("^VIX", "SPY"):
+        if extra not in all_syms:
+            all_syms.append(extra)
+    for sym in all_syms:
         try:
             ticker = yf.Ticker(sym)
             df = ticker.history(period=period)
@@ -115,11 +137,43 @@ def generate_picks(data: dict[str, pd.DataFrame]) -> list[dict]:
     picks += metals_mean_reversion(data)
     picks += agricultural_spread(data)
 
+    # ETF strategies (new — previously had no dedicated scanner, only 12 trades)
+    picks += etf_dual_momentum(data)
+    picks += etf_sector_momentum(data)
+    picks += etf_risk_parity_rotation(data)
+    picks += etf_trend_following(data)
+
+    # Futures strategies (new — previously had only 3 trades, no dedicated strategies)
+    picks += futures_tsmom(data)
+    picks += futures_connors_rsi2(data)
+    picks += futures_cross_asset_momentum(data)
+    picks += futures_vol_regime_breakout(data)
+
     return picks
 
 
 def curate_quality_picks(picks: list[dict]) -> tuple[list[dict], dict]:
-    """Keep only paper-trade-worthy non-crypto picks and remove conflicts."""
+    """Keep only paper-trade-worthy non-crypto picks and remove conflicts.
+
+    Confidence floor by category:
+      - forex / etf / futures / commodity: 0.50  (unvalidated strategies capped at
+        0.58 by quality gate — keeping them below the anti-predictive 0.6-0.7 band)
+      - equity / stock: 0.55  (equity gate already hard-blocks bear market picks)
+      - default: 0.55
+
+    This is intentionally LOWER than the live-trade threshold (0.70+).
+    All picks produced here are paper_trade=True only.
+    """
+    _LOW_CONF_FLOOR = {
+        "forex": 0.50,
+        "etf": 0.50,
+        "futures": 0.50,
+        "commodity": 0.50,
+        "equity": 0.55,
+        "stock": 0.55,
+    }
+    _DEFAULT_CONF_FLOOR = 0.55
+
     filtered: list[dict] = []
     rejected = {
         "low_confidence": 0,
@@ -130,10 +184,13 @@ def curate_quality_picks(picks: list[dict]) -> tuple[list[dict], dict]:
     }
 
     for pick in picks:
+        category = str(pick.get("category", "")).lower()
+        conf_floor = _LOW_CONF_FLOOR.get(category, _DEFAULT_CONF_FLOOR)
+
         confidence = float(pick.get("confidence", 0) or 0)
         rr = float(pick.get("risk_reward", 0) or 0)
         elite = float(pick.get("elite_score", 0) or 0)
-        if confidence < 0.60:
+        if confidence < conf_floor:
             rejected["low_confidence"] += 1
             continue
         if rr < _min_rr_for_pick(pick):
@@ -150,14 +207,23 @@ def curate_quality_picks(picks: list[dict]) -> tuple[list[dict], dict]:
         grouped.setdefault(str(pick.get("symbol", "")), []).append(pick)
 
     curated: list[dict] = []
-    for group in grouped.values():
+    for sym, group in grouped.items():
         directions = {_pick_direction(pick) for pick in group}
         if len(directions) > 1:
-            rejected["direction_conflicts"] += len(group)
-            continue
-        group.sort(key=_quality_rank, reverse=True)
-        curated.append(group[0])
-        rejected["duplicates"] += max(0, len(group) - 1)
+            # Direction conflict: keep the highest-scoring pick from the
+            # majority direction instead of discarding all picks for that symbol.
+            long_picks = [p for p in group if _pick_direction(p) == "LONG"]
+            short_picks = [p for p in group if _pick_direction(p) == "SHORT"]
+            majority = long_picks if len(long_picks) >= len(short_picks) else short_picks
+            minority_count = len(group) - len(majority)
+            rejected["direction_conflicts"] += minority_count
+            majority.sort(key=_quality_rank, reverse=True)
+            curated.append(majority[0])
+            rejected["duplicates"] += max(0, len(majority) - 1)
+        else:
+            group.sort(key=_quality_rank, reverse=True)
+            curated.append(group[0])
+            rejected["duplicates"] += max(0, len(group) - 1)
 
     curated.sort(key=_quality_rank, reverse=True)
     return curated, rejected
@@ -178,11 +244,23 @@ def main() -> int:
         pick.update(compute_elite_score(pick))
 
     quality_picks, rejected = curate_quality_picks(picks)
+
+    # Per-asset-class breakdown for audit visibility
+    by_category: dict[str, dict] = {}
+    for pick in quality_picks:
+        cat = str(pick.get("category", "unknown")).lower()
+        entry = by_category.setdefault(cat, {"count": 0, "symbols": []})
+        entry["count"] += 1
+        sym = pick.get("symbol", "")
+        if sym not in entry["symbols"]:
+            entry["symbols"].append(sym)
+
     output = {
         "timestamp": pd.Timestamp.now().isoformat(),
         "total_raw_picks": len(picks),
         "quality_picks": len(quality_picks),
         "rejected_counts": rejected,
+        "by_category": by_category,
         "picks": quality_picks,
     }
 
@@ -190,10 +268,11 @@ def main() -> int:
         json.dump(output, f, indent=2, default=str)
 
     print(f"Generated {len(quality_picks)} quality non-crypto picks -> {output_path.name}")
+    print("By category:", {k: v["count"] for k, v in by_category.items()})
     print("Top 5 by elite_score:")
     for pick in quality_picks[:5]:
         print(
-            f"  {pick['symbol']} {pick['signal_type']} "
+            f"  {pick['symbol']} [{pick.get('category','?')}] {pick['signal_type']} "
             f"({pick['confidence']:.2f} conf, {pick['elite_score']:.0f} elite)"
         )
 
