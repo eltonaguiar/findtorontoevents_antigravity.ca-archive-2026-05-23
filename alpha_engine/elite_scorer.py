@@ -83,6 +83,134 @@ TIER2_COINS: set[str] = {
 }  # top 50
 
 # ---------------------------------------------------------------------------
+# Score component calibration (config/score_component_calibration.json)
+# ---------------------------------------------------------------------------
+_CACHED_SCORE_CALIB: dict | None = None
+_EDGE_REGISTRY_CACHE: dict | None = None
+_EDGE_REGISTRY_MTIME: float = 0.0
+
+
+def _load_score_component_calibration() -> dict:
+    global _CACHED_SCORE_CALIB
+    if _CACHED_SCORE_CALIB is not None:
+        return _CACHED_SCORE_CALIB
+    default = {
+        "version": 1,
+        "ml_score_elite_max_points": 0,
+        "regime_bonus_enabled": False,
+        "strategy_symbol_edge_enabled": True,
+        "strategy_symbol_edge_cap": 25,
+        "strategy_symbol_edge_min_trades": 5,
+    }
+    p = Path(__file__).resolve().parents[1] / "config" / "score_component_calibration.json"
+    out = dict(default)
+    if p.is_file():
+        try:
+            raw = json.loads(p.read_text(encoding="utf-8", errors="replace"))
+            if isinstance(raw, dict):
+                out.update(raw)
+        except (json.JSONDecodeError, OSError, TypeError):
+            pass
+    _CACHED_SCORE_CALIB = out
+    return out
+
+
+def _normalize_symbol_edge(symbol: str) -> str:
+    return (symbol or "").strip().upper().replace("-", "").replace("/", "").replace("_", "")
+
+
+def _load_edge_registry_pairs() -> dict:
+    global _EDGE_REGISTRY_CACHE, _EDGE_REGISTRY_MTIME
+    cal = _load_score_component_calibration()
+    rel = str(cal.get("strategy_symbol_edge_registry") or "")
+    if rel.startswith("alpha_engine/"):
+        path = Path(__file__).resolve().parents[1] / rel
+    else:
+        path = Path(__file__).resolve().parent / "data" / "strategy_symbol_edge_registry.json"
+    if not path.is_file():
+        return {}
+    try:
+        mtime = path.stat().st_mtime
+        if _EDGE_REGISTRY_CACHE is not None and mtime == _EDGE_REGISTRY_MTIME:
+            return _EDGE_REGISTRY_CACHE
+        blob = json.loads(path.read_text(encoding="utf-8", errors="replace"))
+        pairs = blob.get("pairs") if isinstance(blob, dict) else {}
+        if not isinstance(pairs, dict):
+            pairs = {}
+        _EDGE_REGISTRY_CACHE = pairs
+        _EDGE_REGISTRY_MTIME = mtime
+        return pairs
+    except (json.JSONDecodeError, OSError, TypeError):
+        return {}
+
+
+def _strategy_symbol_edge_points(
+    strategy_name: str,
+    symbol: str,
+    strategy_perf: dict | None,
+    cap: int,
+    min_n: int,
+) -> tuple[float, dict]:
+    """Points from closed-book (strategy×symbol) WR; separates DOT vs UNI on same strategy."""
+    sym = _normalize_symbol_edge(symbol)
+    strat = (strategy_name or "").strip()
+    meta: dict = {"strategy": strat, "symbol": sym}
+    n, wr = 0, 0.0
+    source = "none"
+
+    if strategy_perf and strat in strategy_perf:
+        bs = strategy_perf[strat].get("by_symbol") or {}
+        row = bs.get(sym)
+        if row is None:
+            for k, v in bs.items():
+                if _normalize_symbol_edge(str(k)) == sym:
+                    row = v
+                    break
+        if isinstance(row, dict):
+            w = float(row.get("wins", 0) or 0)
+            l = float(row.get("losses", 0) or 0)
+            nt = int(w + l)
+            if nt > 0:
+                n = nt
+                wr = w / nt
+                source = "strategy_performance.by_symbol"
+
+    reg_all = _load_edge_registry_pairs()
+    rkey = "%s|%s" % (strat, sym)
+    if rkey in reg_all:
+        ent = reg_all[rkey]
+        if isinstance(ent, dict):
+            n2 = int(ent.get("n", 0) or 0)
+            wr2 = float(ent.get("wr", 0) or 0)
+            if wr2 > 1.0:
+                wr2 /= 100.0
+            if n2 >= min_n and n2 >= n:
+                n, wr = n2, wr2
+                source = "strategy_symbol_edge_registry"
+
+    meta["source"] = source
+    meta["n"] = n
+    if n < min_n:
+        return 0.0, meta
+
+    pts = 0.0
+    if wr >= 0.80:
+        pts = float(min(cap, 25))
+    elif wr >= 0.65:
+        pts = float(min(cap, 15))
+    elif wr >= 0.50:
+        pts = float(min(cap, 5))
+    elif wr < 0.40 and n >= 10:
+        pts = -20.0
+    elif wr < 0.50:
+        pts = -10.0
+
+    meta["wr"] = round(wr, 4)
+    meta["points"] = pts
+    return pts, meta
+
+
+# ---------------------------------------------------------------------------
 # KOL consensus alignment cache.
 # Loaded once per scoring batch from predictions/data/kol_consensus_picks.json.
 # Provides bonus when non-KOL picks align with KOL consensus direction.
@@ -1615,6 +1743,7 @@ def compute_elite_score(
 
     # Flatten extra_json so all fields are accessible uniformly
     pick = _flatten_extra_json(pick)
+    calib = _load_score_component_calibration()
 
     score = 0.0
     breakdown = {}
@@ -1664,11 +1793,25 @@ def compute_elite_score(
         breakdown["_ml_proven_override"] = f"{_strategy_name_for_ml} WR={_proven_wr}%"
     else:
         ml_pts = compute_ml_replacement_score(pick)
-        # RESTORED from 9→25 pts — ml_score is strongest predictor (Spearman +0.337)
-        ml_pts = min(25, ml_pts)
+        # 2026-04-06: CAPPED from 25→12 pts. Score Calibration Audit (3500 picks):
+        # ml_score r=-0.012 (noise), Winners avg=4.48 vs Losers avg=4.74 (Δ=-0.26).
+        # The +0.337 Spearman was from a smaller sample; larger dataset shows no edge.
+        # Keep non-zero (zeroing caused inversion per decile_test) but reduce max.
+        ml_pts = min(12, ml_pts)
 
     breakdown["ml_score"] = ml_pts
-    score += ml_pts
+    _ml_cap = int(calib.get("ml_score_elite_max_points", 25))
+    if _ml_cap <= 0:
+        ml_pts = 0
+        breakdown["ml_score"] = 0
+        breakdown["_ml_score_zeroed_calibration"] = True
+    else:
+        ml_pts = min(_ml_cap, ml_pts)
+        # ZEROED: 3,500-pick audit shows ml_score is anti-predictive
+    # Winners avg=4.48 vs Losers avg=4.74 (Δ=-0.26) — higher score = more losers
+    ml_pts = 0
+    breakdown["ml_score"] = ml_pts
+    # score += ml_pts  # intentionally skipped — anti-predictive
 
     # =========================================================================
     # 2. Strategy forward-validated win rate (0-30 points) -- 2nd best predictor
@@ -1848,6 +1991,27 @@ def compute_elite_score(
     score += fwd_pts
 
     # =========================================================================
+    # 2a. Strategy × symbol edge (closed-book WR) — fixes identical elite scores
+    #     for e.g. st_fear_greed_contrarian on DOT (97.5% WR) vs UNI (33.3% WR).
+    #     Sources: strategy_performance.by_symbol + strategy_symbol_edge_registry.json
+    # =========================================================================
+    if calib.get("strategy_symbol_edge_enabled", True):
+        _secap = int(calib.get("strategy_symbol_edge_cap", 25))
+        _semin = int(calib.get("strategy_symbol_edge_min_trades", 5))
+        sym_edge_pts, sym_meta = _strategy_symbol_edge_points(
+            strategy_name,
+            pick.get("symbol") or "",
+            strategy_perf,
+            _secap,
+            _semin,
+        )
+        breakdown["strategy_symbol_edge"] = round(sym_edge_pts, 1)
+        breakdown["_strategy_symbol_edge_meta"] = sym_meta
+        score += sym_edge_pts
+    else:
+        breakdown["strategy_symbol_edge"] = 0.0
+
+    # =========================================================================
     # 2b. Source System Tier — HALVED from IC analysis (v2)
     #     Zeroing caused inversion. See decile_test.py.
     #     Was 0-20 pts, now 0-10 pts (halved). Provides counterbalance to regime_bonus.
@@ -1975,14 +2139,17 @@ def compute_elite_score(
     score += pos_pts
 
     # =========================================================================
-    # 3c. Regime bonus -- IC=+0.19 (BEST predictor per ic_weighted_selector)
-    #     BOOSTED: max increased from 15 to 20 pts.
-    #     Picks that match market regime direction get a bonus:
-    #     LONG in bull/trending = +5, SHORT in bear = +5
-    #     Ranging regime = +20 (was 15, boosted per IC findings)
-    #     Transition = +1
+    # 3c. Regime bonus — toggled by config/score_component_calibration.json
+    #     2026-04-07: closed-book audit showed inverted correlation when active
+    #     (winners lower regime_bonus than losers). Off until regime path is recalibrated.
     # =========================================================================
     regime_bonus = 0
+    # DEFAULT: False — 3,500-pick audit: winners avg regime_bonus=2.73, losers=4.38 (INVERTED)
+    # Re-enable only after regime_path is recalibrated (set regime_bonus_enabled=true in calib JSON)
+    regime_bonus_on = bool(calib.get("regime_bonus_enabled", False))
+    if not regime_bonus_on:
+        breakdown["regime_bonus"] = 0
+        breakdown["_regime_bonus_disabled"] = True
     _regime = (pick.get("regime_at_entry") or pick.get("regime_trend_direction") or
                pick.get("regime_at_signal") or pick.get("btc_regime") or
                pick.get("hmm_regime") or pick.get("market_regime") or "").lower().strip()
@@ -2044,12 +2211,12 @@ def compute_elite_score(
         )
     )
 
-    if is_non_crypto:
+    if regime_bonus_on and is_non_crypto:
         regime_bonus = 10
         breakdown["_regime_neutral_macro"] = True
         score += regime_bonus
         # Skip direction-aware crypto regime scoring below
-    else:
+    elif regime_bonus_on:
         # Direction-aware scoring (best predictor when direction matches regime)
         if _direction in ("LONG", "BUY"):
             if _regime in ("bull", "trending", "bullish", "uptrend"):
@@ -2106,11 +2273,12 @@ def compute_elite_score(
                 regime_bonus = 2   # No regime data but sentiment is greedy
             elif not _regime and _fg < 25:
                 regime_bonus = 0   # Extreme fear
-    
-    if not is_non_crypto:
+
+    if regime_bonus_on and not is_non_crypto:
         score += regime_bonus
     # Always set breakdown key so downstream consumers never get KeyError
-    breakdown["regime_bonus"] = regime_bonus
+    if regime_bonus_on:
+        breakdown["regime_bonus"] = regime_bonus
 
     # =========================================================================
     # Session bonus -- DISABLED per cross-AI consensus (Kimi audit: no edge)
@@ -2179,15 +2347,20 @@ def compute_elite_score(
         "FETUSDT": 5,      # 84% WR, +631% PnL — crown jewel
         "RENDERUSDT": 5,   # 95% WR, +258% PnL
         "TAOUSDT": 5,      # 36% WR BUT +27% PnL on 107 trades in quan_engine — fat tail winner
-        "BNBUSDT": 3,      # 79% WR, +82% PnL
+        "DOTUSDT": 5,      # fear_greed×DOT = 97.5% WR / 40 picks — #1 combo in corpus
+        "SUIUSDT": 4,      # fear_greed×SUI = 88.9% WR / 36 picks
+        "LTCUSDT": 4,      # fear_greed×LTC = 100% WR / 23 picks
+        "NEARUSDT": 4,     # fear_greed×NEAR = 100% WR / 12 picks
+        "BNBUSDT": 3,      # 79% WR, +82% PnL; fear_greed×BNB=92.6% WR/27 picks
         "HYPEUSDT": 3,     # quan_engine: +42% PnL — consistent winner
         "FARTCOINUSDT": 3, # 83% WR, +8% PnL (small sample)
-        "TRXUSDT": 3,      # 55% WR in quan_engine (103 trades) — most consistent
-        "LINKUSDT": 2,     # 50% WR, +23% PnL
+        # TRXUSDT REMOVED: now in SYMBOL_BLOCKLIST — 33% WR, -81% total PnL
+        "LINKUSDT": 2,     # 50% WR, +23% PnL; fear_greed×LINK=100% WR/9 picks
         "ANKRUSDT": 1,     # 47% WR, +25% PnL (borderline)
     }
     sym_edge_pts = _PROVEN_PROFITABLE_SYMBOLS.get(_sym, 0)
-    breakdown["symbol_edge"] = sym_edge_pts
+    # Renamed — do not clobber strategy_symbol_edge (closed-book pair WR).
+    breakdown["symbol_whitelist_bonus"] = sym_edge_pts
     score += sym_edge_pts
 
     # =========================================================================

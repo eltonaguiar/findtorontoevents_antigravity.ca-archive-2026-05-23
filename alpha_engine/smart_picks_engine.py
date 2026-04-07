@@ -152,11 +152,16 @@ MAX_NON_CRYPTO_PICKS = 3  # max non-crypto picks across ALL tiers
 # ── Symbol-level blocklist (2026-04-06 closed-picks audit) ────────
 # Data: MATICUSDT 553 picks 0% WR (fear_greed_contrarian+triple_ema BUY trio)
 # Data: UUSDT 23 picks 0% WR avg -2.26% — worst risk-adjusted symbol
+# 2026-04-08: Added Symbol Danger List from feedback (DYDX, JTO, TAO, STRK)
 SYMBOL_BLOCKLIST = {
     "MATICUSDT",  # 0% WR on 553 closed picks — systematic failure
     "UUSDT",  # 0% WR on 23 picks, avg -2.26% per pick — noise asset
     "JTOUSDT",  # 0% WR on 15 picks — 2026-04-06 audit
     "TRXUSDT",  # 33% WR on 132 picks, -81% total PnL — accounts for 96% of system losses (2026-04-07 audit)
+    # Symbol Danger List (feedback + dashboard combined):
+    "DYDXUSDT",  # 33.3% WR, -9.55% avg (serial killer across multiple books)
+    "TAOUSDT",  # 32.1% WR, -3.6% avg (systematic loser)
+    "STRKUSDT",  # Low volume + losing (block)
 }
 
 BANNED_SYSTEMS = {
@@ -287,6 +292,13 @@ BANNED_SOURCE_SYSTEMS = {
     "goldmine_unified",  # Sports bet contamination; value_bet strategy = college basketball
 }
 
+# ── BLOCKED STRATEGY×SYMBOL COMBOS (2026-04-07 — persistent losers from 3,500 closed trades) ──
+# Hard-reject combos with ≥20 closed trades AND WR < 40% — statistically confirmed losers.
+# These escape the forward_wr gate because the bad WR is symbol-specific, not strategy-level.
+BLOCKED_COMBOS: dict[tuple[str, str], dict] = {
+    ("st_fear_greed_contrarian", "UNIUSDT"): {"wr": 33.3, "n": 45, "reason": "persistent_loser"},
+}
+
 # ── STRATEGY×SYMBOL AFFINITY TABLE (2026-04-07 — top combos from 3,500 closed trades) ──
 # Only combos with n >= 9 AND WR >= 85% qualify for affinity boost.
 # Based on closed-pick corpus: these specific pairings have proven statistical edges.
@@ -295,10 +307,17 @@ _STRAT_SYM_AFFINITY = {
     "st_fear_greed_contrarian": {
         "DOTUSDT": +12,  # 97.5% WR / 40 picks
         "XRPUSDT": +10,  # 90.9% WR / 33 picks
+        "LTCUSDT": +10,  # 100% WR / 23 picks (closed-book)
         "ATOMUSDT": +10,  # 100% WR / 11 picks
         "LINKUSDT": +10,  # 100% WR / 9 picks
-        "NEARUSDT": +8,  # 100% WR / 12 picks
-        "SUIUSDT": +5,  # 88.9% WR / 36 picks
+        "NEARUSDT": +8,  # strong edge / 12 picks
+        "SUIUSDT": +8,  # 88.9% WR / 36 picks
+        "SOLUSDT": +8,  # 85.1% WR / 47 picks
+        "ADAUSDT": +8,  # 89.5% WR / 19 picks
+        "BNBUSDT": +8,  # 92.6% WR / 27 picks
+        "DOGEUSDT": +8,  # 100% WR / 11 picks
+        "ETHUSDT": +6,  # high WR / small n
+        "BTCUSDT": +6,  # high WR / small n
     },
     "st_obv_support_divergence": {
         "ARBUSDT": +12,  # 86.7% WR / 15 picks
@@ -443,9 +462,13 @@ def _trusted_forward_wr(pick: dict):
         if pick.get("strat_fwd_wr") is not None
         else pick.get("forward_wr")
     )
+    if fwd_wr_raw is None and pick.get("history_wr") is not None:
+        fwd_wr_raw = pick.get("history_wr")
     fwd_trades = int(
         _as_float(pick.get("strat_fwd_trades") or pick.get("forward_trades"), default=0)
     )
+    if fwd_trades == 0:
+        fwd_trades = int(_as_float(pick.get("history_trades"), default=0))
     if fwd_wr_raw is not None:
         _wr_val = _as_float(fwd_wr_raw, default=None)
         if _wr_val is not None:
@@ -867,6 +890,18 @@ def score_pick(pick, live_price, regime_data, now, fear_greed=0):
         log.info("Filtered %s: symbol blocklist", sym)
         return None
 
+    # ── FEAR/GREED CONTRARIAN × SYMBOL DENYLIST (2026-04-07 conviction stack) ──
+    # Closed-book: UNI/OP/APT × fear_greed_contrarian are structural losers; other
+    # strategies (e.g. st_rsi_vol_bounce × UNI) are unaffected.
+    try:
+        from alpha_engine.conviction_stack import fear_greed_loser_symbol_reject
+
+        if fear_greed_loser_symbol_reject(str(pick.get("strategy") or ""), sym):
+            log.info("Filtered %s: fear_greed_contrarian loser symbol (UNI/OP/APT)", sym)
+            return None
+    except Exception:
+        pass
+
     # ── SPORTS BET GUARD (2026-04-07) ────────────────────────────
     # Trading symbols are short ticker codes. If the symbol contains spaces
     # or the word " vs " it is a sports game, not a tradeable instrument.
@@ -1176,7 +1211,44 @@ def score_pick(pick, live_price, regime_data, now, fear_greed=0):
             rr,
         )
         return None
+
+    # ── OPTIONAL INSTITUTIONAL CONVICTION STACK (config/hf_conviction_stack.json) ──
+    try:
+        from alpha_engine.conviction_stack import (
+            institutional_filter_reason,
+            load_conviction_stack_config,
+        )
+
+        _cstack = load_conviction_stack_config()
+        _inst_r = institutional_filter_reason(
+            pick,
+            rr=rr,
+            pick_mode=pick_mode,
+            asset_class=asset_class,
+            now=now,
+            cfg=_cstack,
+        )
+        if _inst_r:
+            log.info("Filtered %s: conviction_stack %s", sym, _inst_r)
+            return None
+    except Exception:
+        pass
+
     regime = _regime_for_symbol(sym, regime_data)
+
+    # ── REGIME-DIRECTION GATE (2026-04-08 feedback reconciliation) ─────
+    # Feedback: In BEAR/WEAK regime, mid-cap LONGs are catastrophic (10% WR)
+    # while SHORTs on mid-caps work (71% WR in current weak regime)
+    # Block mid-cap LONGs in BEAR/WEAK/RANGING regime unless PROVEN tier
+    MAJORS = {"BTCUSDT", "ETHUSDT", "SOLUSDT", "BNBUSDT", "XRPUSDT", "ADAUSDT"}
+    is_major = sym.upper() in MAJORS
+    regime_l = str(regime).lower()
+    if regime_l in ("bear", "weak", "ranging") and direction in ("LONG", "BUY") and not is_major:
+        # Allow if PROVEN tier or has proven strategy×symbol combo (affinity > 0)
+        has_affinity = _STRAT_SYM_AFFINITY.get(strat_name, {}).get(sym, None)
+        if strat_name not in PROVEN_WINNERS and (has_affinity is None or has_affinity <= 0):
+            log.info("Filtered %s: Mid-cap LONG blocked in %s regime", sym, regime)
+            return None
 
     # --- SCORING (v2 — ChatGPT/Kimi cross-AI audit, 2026-03-23) ---
     # Removed "currently_winning" (survivorship bias / positive feedback loop).
@@ -1560,6 +1632,18 @@ def score_pick(pick, live_price, regime_data, now, fear_greed=0):
                 "SHORT structural penalty (-15, 34.6% historical WR)"
             )
 
+    # Step 20b. REGIME-DIRECTION GATE (2026-04-07 portfolio feedback)
+    # In BEAR/WEAK regime, mid-cap LONGs are catastrophic: 10% WR, -3.19% avg.
+    # Only major LONGs (BTC/ETH/SOL/BNB/XRP) are allowed in bear regime.
+    # SHORTs on mid-caps work in bear (71% WR per feedback) — bonus applied.
+    if asset_class == "crypto" and regime in ("bear", "bearish", "downtrend", "crash", "weak"):
+        if direction in ("LONG", "BUY") and sym not in MAJOR_SYMBOLS:
+            score = max(0, score - 25)  # Mid-cap LONG in bear: -25 penalty
+            explanation_parts.append(f"BEAR regime mid-cap LONG penalty (-25, 10% WR)")
+        elif direction in ("SHORT", "SELL") and sym not in MAJOR_SYMBOLS:
+            score = min(100, score + 10)  # Mid-cap SHORT in bear: +10 bonus
+            explanation_parts.append(f"BEAR regime mid-cap SHORT bonus (+10, 71% WR)")
+
     # Step 21. STRATEGY×SYMBOL AFFINITY (2026-04-07 deep quant audit)
     # Specific combos have extraordinary verified edge beyond strategy-level tracking.
     # Only applied when both sides of the pairing have been validated.
@@ -1790,7 +1874,16 @@ def score_pick(pick, live_price, regime_data, now, fear_greed=0):
     if abs(entry - live_price) / live_price > 0.4:
         return None
 
-    return {
+    try:
+        from alpha_engine.conviction_stack import forward_track_record_score_boost
+
+        _fextra = forward_track_record_score_boost(pick)
+        if _fextra:
+            score = min(100, score + _fextra)
+    except Exception:
+        pass
+
+    _out = {
         "symbol": sym,
         "direction": direction,
         "smart_score": score,
@@ -1860,6 +1953,24 @@ def score_pick(pick, live_price, regime_data, now, fear_greed=0):
         )
         else "real",
     }
+    try:
+        from alpha_engine.conviction_stack import compute_conviction_score, load_conviction_stack_config
+
+        _ccfg = load_conviction_stack_config()
+        if _ccfg.get("stamp_conviction_on_output", True):
+            _part = {
+                "elite_score": float(elite),
+                "trust_tier": pick.get("trust_tier", ""),
+            }
+            _cs, _cb = compute_conviction_score(pick, _part)
+            _out["conviction_score"] = _cs
+            _out["conviction_breakdown"] = _cb
+            _out["conviction_trade_eligible"] = _cs >= int(
+                _ccfg.get("conviction_min_trade_pts", 40)
+            )
+    except Exception:
+        pass
+    return _out
 
 
 def run():
