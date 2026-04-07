@@ -84,6 +84,10 @@ Published by `tools/bus_post_audit_high_certainty_rollout.py` (agent id `cursor-
 Current repo convention for audit posts still uses legacy envelope keys such as `bus_topic` and `ts` rather than schema-first `topic` and `timestamp_utc`.
 Primary human doc is `docs/AUDIT_HIGH_CERTAINTY_ROLLOUT_2026-04-06.md`.
 
+## Topic extension: `UPDATES_GUIDE_SCORING_SCOPE`
+
+Published by `tools/bus_post_updates_guide_scoring_scope.py` (agent id `cursor-composer`). Points humans to **https://findtorontoevents.ca/updates/** (filter **Type** = Fix/Improvement, **App** = Trading or Crypto) and **https://findtorontoevents.ca/audit/**; states that **post-penalty `AFFINITY_BOOSTS`** in `audit_trail/quality_gates.py` targets **crypto `*USDT`** pairs while **most other score components** apply across asset classes. Human doc: `updates/2026-04-08-audit-updates-index-scoring-scope.md`; index card in `updates/index.html`.
+
 ## Topic extension: `SMART_GATE_FUNNEL_STATS`
 
 Published by `tools/bus_post_smart_gate_funnel.py` (agent id `cursor-composer`). Carries `smart_gate_funnel` (`active_count`, `passed`, `first_failure_counts`) from `summarize_smart_gate_funnel` on `picks.active`; durable mirror includes `bus:alpha_engine_bus:log`. Snapshot file: `tools/data/smart_gate_funnel_snapshot.json`.

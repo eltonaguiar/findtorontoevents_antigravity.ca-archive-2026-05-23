@@ -117,6 +117,28 @@
   <div class="no-results" id="noResults">No updates match the selected filters.</div>
 
   <div class="container" id="updatesContainer">
+    <!-- Update: April 8, 2026 - Where to find audit/scoring notes on this page + asset-class scope -->
+    <div class="update-entry" style="--dot-color: #c084fc;" data-tags="audit,updates-index,scoring,crypto,forex,equity,trading,documentation,redis-bus,fix" data-category="trading" data-types="fix,improvement">
+      <div class="update-date">Apr 8, 2026 &mdash; <strong style="color:#c084fc;">Audit scoring changes: where to read about them</strong> (Updates index + crypto vs all assets)</div>
+      <div class="update-badges">
+        <span class="badge badge-fix" style="background:#450a0a;border-color:#ef4444;color:#fecaca;">NOT FINANCIAL ADVICE</span>
+        <span class="badge badge-fix">Fix</span>
+        <span class="badge badge-improvement">Docs</span>
+      </div>
+      <h4 style="color:#e9d5ff;margin:10px 0 8px;font-size:0.95em">Where to go on the site</h4>
+      <p style="color:#e0e0e0;font-size:0.92em;line-height:1.65">Open <strong><a href="https://findtorontoevents.ca/updates/" style="color:#c084fc">https://findtorontoevents.ca/updates/</a></strong> (this page). New and recent audit/scoring posts are in the <strong>first cards</strong> below the filter bar. For the live book, use <strong><a href="https://findtorontoevents.ca/audit/" style="color:#22c55e">/audit/</a></strong> (Active Picks, Smart Picks, Verified Alpha).</p>
+      <h4 style="color:#e9d5ff;margin:10px 0 8px;font-size:0.95em">How to filter this page</h4>
+      <ol style="color:#d1d5db;font-size:0.88em;line-height:1.65;margin:0 0 10px;padding-left:20px;">
+        <li><strong>Type</strong> &rarr; choose <strong>Fix</strong> or <strong>Improvement</strong> to hide unrelated &ldquo;New&rdquo; product posts.</li>
+        <li><strong>App</strong> &rarr; choose <strong>Trading</strong> for audit, scoring, Redis/fleet notes. Choose <strong>Crypto</strong> if you only want crypto-tagged entries.</li>
+        <li><strong>Date</strong> &rarr; leave <strong>All</strong> unless a month chip appears for the current month (then use it to narrow).</li>
+      </ol>
+      <p style="color:#94a3b8;font-size:0.85em;margin:0">Related entries on this same page: <em>Conviction Tier System</em>, <em>17 Scoring Fixes</em>, <em>Audit picks edge / tooling</em>. Markdown mirror: <a href="https://github.com/eltonaguiar/findtorontoevents_antigravity.ca/blob/main/updates/2026-04-08-audit-updates-index-scoring-scope.md" target="_blank" rel="noopener" style="color:#a78bfa">updates/2026-04-08-audit-updates-index-scoring-scope.md</a></p>
+      <h4 style="color:#fbbf24;margin:12px 0 8px;font-size:0.95em">Are recent score fixes only for crypto?</h4>
+      <p style="color:#e0e0e0;font-size:0.92em;line-height:1.65"><strong>Post-penalty strategy&times;symbol affinity</strong> (<code>fear_greed_contrarian</code>, <code>keltner</code>, etc. on <code>*USDT</code> pairs) in <code>audit_trail/quality_gates.py</code> applies to <strong>those crypto-style symbols</strong> only. <strong>Most other dashboard score penalties and bonuses</strong> in the same pipeline (confidence bands, elite caps, day-of-week / time-of-day when a timestamp exists, equity US-open window, forex London&ndash;NY overlap, morning-noise for non-equity, super-strategy tiers, etc.) apply to <strong>all asset classes</strong> that flow through that scorer. Smart Picks <strong>floors</strong> still differ by asset (e.g. crypto vs forex vs equity) in the Smart engine &mdash; see conviction-tier and Smart Picks update cards above.</p>
+      <p style="color:#94a3b8;font-size:0.85em;margin-top:8px"><strong>UI fix:</strong> Removed stray git merge markers in <code>audit_dashboard/template.html</code> inside <code>buildHedgeFundConvictionSection</code> so the HF conviction block parses in the browser. Regenerate/deploy audit HTML from template per project workflow.</p>
+    </div>
+
     <!-- Update: April 8, 2026 - Conviction Tier System (S/A/B) -->
     <div class="update-entry" style="--dot-color: #f59e0b;" data-tags="conviction,smart-picks,tier-s,tier-a,edge,scoring,hedge-fund" data-category="trading" data-types="milestone,feature">
       <div class="update-date">Apr 8, 2026 &mdash; <strong style="color:#f59e0b;">Conviction Tier System</strong>: Smart Picks upgraded from flat score threshold to S/A/B conviction tiers</div>
