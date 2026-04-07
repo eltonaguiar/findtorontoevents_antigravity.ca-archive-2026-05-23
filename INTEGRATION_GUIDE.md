@@ -1,384 +1,285 @@
-# 🔗 Integration Guide - New Components with Existing Infrastructure
+# Edge Finder v2 Integration Guide
 
-## Overview
+**Complete integration of PHP Edge Finder v2 API with Python HF Statistical Validation**
 
-This guide explains how the new implementations integrate with the existing signal aggregator infrastructure.
-
-## Existing Infrastructure (Already in Place)
-
-### 1. Signal Aggregator (`signal_aggregator/aggregator.py`)
-- **Purpose**: Polls 8+ trading systems concurrently
-- **Features**: Async fetching, Bayesian weighting, regime detection
-- **Status**: ✅ Production-ready
-
-### 2. Confidence Calculator (`signal_aggregator/confidence_calculator.py`)
-- **Purpose**: Advanced confidence scoring
-- **Features**: 
-  - Bayesian updating with Beta-Binomial conjugate priors
-  - Dempster-Shafer theory for evidence combination
-  - Kalman filtering for time-varying confidence
-  - Regime-aware adjustments
-- **Status**: ✅ Production-ready
-
-### 3. System Registry (`signal_aggregator/system_registry.py`)
-- **Purpose**: Track 20+ trading systems
-- **Features**:
-  - Reliability scoring
-  - Performance history
-  - Category-based weighting
-  - Portfolio diversification metrics
-- **Status**: ✅ Production-ready
-
-### 4. Automation Script (`scripts/run_signal_aggregator.py`)
-- **Purpose**: Periodic execution
-- **Features**: Full/quick/hub-only modes, notifications
-- **Status**: ✅ Production-ready
-
-## New Implementations (This Session)
-
-### 1. Adaptive TP/SL (`forward_testing/adaptive_tpsl.py`)
-- **Addresses**: 94% signal expiration
-- **Features**: 3x ATR TP, 1.5x ATR SL, regime-specific, partial exits
-- **Integration**: Enhances signals from aggregator
-
-### 2. Forward Test Database (`forward_testing/forward_database.py`)
-- **Addresses**: No forward validation
-- **Features**: SQLite tracking, performance stats
-- **Integration**: Records all aggregated signals
-
-### 3. Position Sizer (`risk_management/position_sizer.py`)
-- **Addresses**: No position sizing framework
-- **Features**: Kelly Criterion, volatility adjustment
-- **Integration**: Sizes signals from aggregator
-
-### 4. Circuit Breakers (`circuit_breaker_system.py`)
-- **Addresses**: No automatic risk controls
-- **Features**: Daily loss halt, correlation alerts
-- **Integration**: Applies to all position sizing
-
-### 5. Statistical Validator (`statistical_validator.py`)
-- **Addresses**: No statistical validation
-- **Features**: Monte Carlo, DSR, PSR, bootstrap
-- **Integration**: Validates performance metrics
-
-### 6. Enhanced DNA Genome (`genome/dna_engine_enhanced.py`)
-- **Addresses**: Limited evolution (50 gens)
-- **Features**: 7 chromosomes, 200 generations, multi-objective
-- **Integration**: Evolves strategies for aggregator
-
-## Integration Architecture
+## Architecture Overview
 
 ```
-┌─────────────────────────────────────────────────────────────────┐
-│                     EXISTING INFRASTRUCTURE                      │
-├─────────────────────────────────────────────────────────────────┤
-│  Signal Aggregator (async) → Confidence Calculator (Bayesian)   │
-│           ↓                           ↓                         │
-│  System Registry (tracking) ←─── Consensus Signals              │
-│           ↓                                                     │
-│  Run Script (automation) → Hub Dashboard                        │
-└─────────────────────────────────────────────────────────────────┘
+┌─────────────────────────────────────────────────────────────────────┐
+│                    PICK GENERATION SOURCES                           │
+│  (Your existing strategies: LSR, OBB, VDR, VRM, SMC, etc.)          │
+└─────────────────────────────────────────────────────────────────────┘
                               │
                               ▼
-┌─────────────────────────────────────────────────────────────────┐
-│                    NEW INTEGRATION LAYER                         │
-├─────────────────────────────────────────────────────────────────┤
-│  signal_aggregator/integrations.py                               │
-│  - SignalAggregatorIntegrations class                           │
-│  - EnhancedSignalAggregator class                               │
-│  - Integration helper functions                                 │
-└─────────────────────────────────────────────────────────────────┘
+┌─────────────────────────────────────────────────────────────────────┐
+│  PHP EDGE FINDER V2 API                                             │
+│  File: live-monitor/api/edge_finder_v2.php                          │
+│                                                                     │
+│  ?action=scan → Returns:                                            │
+│    • bucket: ACTIVE / SMART / HIGH_CONVICTION                       │
+│    • final_score: alpha_score - risk_penalty                        │
+│    • score_breakdown: detailed components                           │
+│    • reasons: explainability tags                                   │
+└─────────────────────────────────────────────────────────────────────┘
                               │
                               ▼
-┌─────────────────────────────────────────────────────────────────┐
-│                    NEW IMPLEMENTATIONS                           │
-├─────────────────────────────────────────────────────────────────┤
-│  forward_testing/         risk_management/                       │
-│  - adaptive_tpsl.py       - position_sizer.py                   │
-│  - forward_database.py                                           │
-│                                                                  │
-│  genome/                  circuit_breaker_system.py              │
-│  - dna_engine_enhanced.py statistical_validator.py              │
-│  - regime_specific_genomes.py                                    │
-└─────────────────────────────────────────────────────────────────┘
+┌─────────────────────────────────────────────────────────────────────┐
+│  PYTHON HF VALIDATION LAYER (NEW)                                   │
+│  File: audit_trail/edge_finder_bridge.py                            │
+│                                                                     │
+│  Validates:                                                         │
+│    • DSR (Deflated Sharpe Ratio) > 0.5                              │
+│    • Harvey-Liu p-value < 0.05                                      │
+│    • Regime robustness (3+ of 4 regimes)                            │
+│    • Kill switch status (4-tier)                                    │
+│    • CVaR position sizing                                           │
+└─────────────────────────────────────────────────────────────────────┘
+                              │
+                              ▼
+┌─────────────────────────────────────────────────────────────────────┐
+│  FINAL PRODUCTION PICKS                                             │
+│  Approved picks with full validation metadata                       │
+└─────────────────────────────────────────────────────────────────────┘
 ```
 
-## How Integration Works
+## Quick Start
 
-### 1. Signal Flow
+### 1. Test Your PHP API
 
-```python
-# 1. Existing aggregator fetches signals from all systems
-consensus = await aggregator.aggregate_all_signals()
+Visit these endpoints to verify your PHP API is working:
 
-# 2. Integration layer enhances each signal
-for symbol, signal in consensus.items():
-    # Add adaptive TP/SL
-    enhanced = integrations.enhance_signal_with_adaptive_tpsl(
-        signal, price_data, regime
-    )
-    
-    # Calculate position size with risk controls
-    sizing = integrations.calculate_position_size_with_risk_controls(
-        enhanced, portfolio_value
-    )
-    
-    # Record for forward testing
-    integrations.record_forward_test_signal(enhanced, system)
-    
-    # Update system registry
-    registry.update_system_status(system, 'active')
+```bash
+# Main scan endpoint
+https://yourdomain.com/live-monitor/api/edge_finder_v2.php?action=scan
+
+# Check methodology
+https://yourdomain.com/live-monitor/api/edge_finder_v2.php?action=methodology
+
+# Market status
+https://yourdomain.com/live-monitor/api/edge_finder_v2.php?action=market
 ```
 
-### 2. Data Flow
-
-```
-Raw Signals (8+ systems)
-    ↓
-Signal Aggregator (existing)
-    ↓
-Consensus Signals
-    ↓
-Integration Layer
-    ├── Adaptive TP/SL (new)
-    ├── Position Sizing (new)
-    ├── Risk Controls (new)
-    └── Forward Recording (new)
-    ↓
-Enhanced Signals → Hub Dashboard
-    ↓
-Forward Testing Database
-```
-
-## Usage Examples
-
-### Example 1: Run Enhanced Aggregation
-
-```python
-import asyncio
-from signal_aggregator.integrations import EnhancedSignalAggregator
-import pandas as pd
-
-# Initialize enhanced aggregator
-enhanced = EnhancedSignalAggregator()
-
-# Load price data for ATR calculation
-df = pd.read_parquet('data/BTCUSDT_1h.parquet')
-
-# Run aggregation with all enhancements
-async def run():
-    signals = await enhanced.aggregate_with_enhancements(
-        price_data=df,
-        regime='SIDEWAYS',
-        portfolio_value=100000
-    )
-    
-    for symbol, signal in signals.items():
-        print(f"\n{symbol}:")
-        print(f"  Direction: {signal['direction']}")
-        print(f"  Entry: ${signal['entry_price']:,.2f}")
-        print(f"  TP: ${signal['tp_price']:,.2f}")
-        print(f"  SL: ${signal['sl_price']:,.2f}")
-        print(f"  Position: {signal['position_sizing']['position_pct']:.2%}")
-
-asyncio.run(run())
-```
-
-### Example 2: Update Existing Automation Script
-
-```python
-# In scripts/run_signal_aggregator.py, add:
-
-def run_aggregator_enhanced():
-    """Run enhanced aggregator with all new features."""
-    from signal_aggregator.integrations import EnhancedSignalAggregator
-    
-    enhanced = EnhancedSignalAggregator()
-    
-    # Load market data for regime detection
-    regime = detect_current_regime()  # Your regime detection
-    price_data = load_price_data()    # Your data loading
-    portfolio_value = get_portfolio_value()
-    
-    # Run enhanced aggregation
-    signals = asyncio.run(enhanced.aggregate_with_enhancements(
-        price_data=price_data,
-        regime=regime,
-        portfolio_value=portfolio_value
-    ))
-    
-    return signals
-```
-
-### Example 3: Use Individual Integrations
-
-```python
-from signal_aggregator.integrations import SignalAggregatorIntegrations
-
-integrations = SignalAggregatorIntegrations()
-
-# Just initialize forward testing
-integrations.initialize_forward_testing()
-
-# Enhance a single signal
-signal = {
-    'symbol': 'BTCUSDT',
-    'direction': 'LONG',
-    'entry_price': 85000
+**Expected Response:**
+```json
+{
+  "ticker": "NVDA",
+  "bucket": "HIGH_CONVICTION",
+  "final_score": 78.4,
+  "alpha_score": 65.2,
+  "risk_penalty": 6.8,
+  "reasons": ["fresh_pick", "tight_entry_cluster"]
 }
+```
 
-enhanced = integrations.enhance_signal_with_adaptive_tpsl(
-    signal, price_data, regime='BULL'
+### 2. Use the Python Bridge
+
+```python
+from audit_trail.edge_finder_bridge import EdgeFinderBridge
+
+# Initialize bridge
+bridge = EdgeFinderBridge(
+    api_base_url="https://yourdomain.com",
+    min_dsr=0.5,  # Minimum Deflated Sharpe Ratio
+    min_p_value=0.05  # Maximum Harvey-Liu p-value
 )
 
-# Get position sizing
-sizing = integrations.calculate_position_size_with_risk_controls(
-    enhanced, portfolio_value=100000
+# Validate a single pick
+pick = bridge.validate_pick(
+    ticker="NVDA",
+    historical_returns=pd.Series([...]),  # Strategy returns
+    current_regimes=pd.Series([...]),     # Regime labels
+    portfolio_value=100000,
+    position_sizes={"BTCUSDT": 0.1}
 )
+
+print(f"PHP Bucket: {pick.php_bucket}")          # From PHP API
+print(f"Final Bucket: {pick.final_bucket}")      # After HF validation
+print(f"DSR: {pick.dsr}")                        # Deflated Sharpe
+print(f"Approved: {pick.approved_for_trading}")  # Final decision
+print(f"Position Size: {pick.position_size:.2%}")
 ```
 
-## Integration Points
+### 3. Batch Validation
 
-### Point 1: Signal Enhancement (TP/SL)
-
-**Location**: After aggregation, before position sizing
-
-**Integration**:
 ```python
-# In aggregator.py or run script
-from forward_testing.adaptive_tpsl import AdaptiveTPSL
+# Validate multiple picks
+tickers = ["NVDA", "AAPL", "BTCUSDT", "ETHUSDT"]
 
-tpsl = AdaptiveTPSL()
-config = tpsl.calculate_tpsl(entry, direction, df, regime)
-```
-
-### Point 2: Position Sizing
-
-**Location**: After TP/SL calculation, before execution
-
-**Integration**:
-```python
-# In position management
-from risk_management.position_sizer import PositionSizer
-
-sizer = PositionSizer()
-sizing = sizer.calculate_position_size(
-    portfolio, entry, stop_loss, win_rate, volatility
+results = bridge.batch_validate(
+    tickers=tickers,
+    returns_data={
+        "NVDA": nvda_returns,
+        "AAPL": aapl_returns,
+        ...
+    },
+    portfolio_value=100000
 )
+
+# Filter approved picks
+approved = [r for r in results if r.approved_for_trading]
 ```
 
-### Point 3: Risk Controls
+### 4. Portfolio Risk Snapshot
 
-**Location**: Before any position execution
-
-**Integration**:
 ```python
-# Before executing any trade
-from circuit_breaker_system import CircuitBreakerSystem
+# Get complete portfolio risk status
+snapshot = bridge.get_portfolio_snapshot(
+    portfolio_value=100000,
+    all_returns=returns_df,  # DataFrame of all strategy returns
+    position_sizes={"NVDA": 0.1, "BTCUSDT": 0.05}
+)
 
-breaker = CircuitBreakerSystem()
-result = breaker.check_all(portfolio_state)
-
-if not result['trading_enabled']:
-    halt_trading()
+print(f"Current DD: {snapshot['current_drawdown']:.1%}")
+print(f"CVaR 95%: {snapshot['cvar_95']:.2%}")
+print(f"Kill Switch: {snapshot['kill_switch_level']}")
+print(f"Can Trade: {snapshot['can_trade']}")
 ```
 
-### Point 4: Forward Testing
+## Integration with smart_picks_engine.py
 
-**Location**: When signals are generated
+Replace your existing validation with the bridge:
 
-**Integration**:
 ```python
-# In signal generation/aggregation
-from forward_testing.forward_database import ForwardTestDatabase
+# OLD CODE (existing)
+def filter_picks(picks):
+    smart_picks = []
+    for pick in picks:
+        if pick['score'] > 60:  # Simple threshold
+            smart_picks.append(pick)
+    return smart_picks
 
-db = ForwardTestDatabase()
-db.add_signal(signal_data)
+# NEW CODE (with HF validation)
+from audit_trail.edge_finder_bridge import integrate_with_smart_picks_engine
+
+def filter_picks(picks, portfolio_value, returns_data):
+    bridge = integrate_with_smart_picks_engine()
+    
+    smart_picks = []
+    for pick in picks:
+        ticker = pick['symbol']
+        returns = returns_data.get(ticker)
+        
+        validated = bridge.validate_pick(
+            ticker=ticker,
+            historical_returns=returns,
+            portfolio_value=portfolio_value
+        )
+        
+        if validated.approved_for_trading:
+            # Add HF metadata to pick
+            pick['hf_validated'] = True
+            pick['dsr'] = validated.dsr
+            pick['cvar_95'] = validated.cvar_95
+            pick['position_size'] = validated.position_size
+            pick['final_bucket'] = validated.final_bucket
+            smart_picks.append(pick)
+    
+    return smart_picks
 ```
 
-### Point 5: Statistical Validation
+## Validation Criteria
 
-**Location**: During performance analysis
+### PHP API Buckets
+| Bucket | Score Range | Description |
+|--------|-------------|-------------|
+| HIGH_CONVICTION | 75-100 | Strong signal, multiple confirmations |
+| SMART | 55-74 | Good signal, some concerns |
+| ACTIVE | 35-54 | Weak signal, monitor closely |
+| REJECTED | <35 | Does not meet criteria |
 
-**Integration**:
-```python
-# In performance reporting
-from statistical_validator import StatisticalValidator
+### HF Validation Gates
+| Gate | Threshold | Purpose |
+|------|-----------|---------|
+| DSR | >0.5 | Ensure skill (not luck) |
+| Harvey-Liu p | <0.05 | Multiple testing correction |
+| Regimes | 3+ of 4 | Robust across market conditions |
+| Kill Switch | <20% DD | Risk management |
+| CVaR | <5% | Tail risk control |
 
-validator = StatisticalValidator()
-results = validator.comprehensive_validation(returns_array)
+### Position Sizing Formula
 ```
+base_size = {HIGH_CONVICTION: 10%, SMART: 5%, ACTIVE: 2.5%}
+hf_multiplier = 1.0 if validated else 0.5
+kill_multiplier = {WARNING: 0.75, CAUTION: 0.50, ALERT: 0.25, KILL: 0.0}
+cvar_multiplier = min(0.05 / cvar_95, 1.0) if cvar_95 > 0.05 else 1.0
 
-## File Mapping
-
-| New File | Integrates With | Purpose |
-|----------|-----------------|---------|
-| `forward_testing/adaptive_tpsl.py` | `aggregator.py` signal output | Enhance TP/SL |
-| `forward_testing/forward_database.py` | `aggregator.py` signal recording | Track forward performance |
-| `risk_management/position_sizer.py` | `aggregator.py` position sizing | Kelly sizing |
-| `circuit_breaker_system.py` | `position_sizer.py` | Risk controls |
-| `genome/dna_engine_enhanced.py` | `system_registry.py` | Evolve strategies |
-| `statistical_validator.py` | All performance metrics | Validate significance |
-| `signal_aggregator/integrations.py` | All of above | Unified interface |
+final_size = base_size * hf_multiplier * kill_multiplier * cvar_multiplier
+final_size = min(final_size, 15%)  # Max 15% per position
+```
 
 ## Migration Path
 
-### Step 1: Deploy New Files
-```bash
-git add forward_testing/ risk_management/ genome/
-git add signal_aggregator/integrations.py
-git commit -m "Add new implementations with integration layer"
-```
-
-### Step 2: Test Integration
-```bash
-python signal_aggregator/integrations.py
-```
-
-### Step 3: Update Run Script
+### Phase 1: Parallel Logging (Week 1)
 ```python
-# Modify scripts/run_signal_aggregator.py to use EnhancedSignalAggregator
-from signal_aggregator.integrations import EnhancedSignalAggregator, integrate_with_existing_hub
+# Log both old and new scores without using new gates
+validated = bridge.validate_pick(...)
+log.info(f"Old score: {pick['score']}, New HF score: {validated.dsr}")
+# Still use old filtering for production
 ```
 
-### Step 4: Deploy to Production
-```bash
-python scripts/run_signal_aggregator.py --mode=full
+### Phase 2: Soft Warnings (Week 2)
+```python
+# Flag discrepancies but don't block
+if pick['bucket'] == 'HIGH_CONVICTION' and not validated.hf_validated:
+    log.warning(f"{ticker}: PHP says HIGH, HF says REJECT")
+    # Still allow but flag for review
 ```
 
-## Backwards Compatibility
-
-All new components are **opt-in**:
-- Existing `SignalAggregator` works unchanged
-- New features accessed through `EnhancedSignalAggregator`
-- Individual components can be used standalone
-- No breaking changes to existing APIs
-
-## Testing Integration
-
-```bash
-# Test all integrations
-python signal_aggregator/integrations.py
-
-# Test specific component
-python forward_testing/adaptive_tpsl.py
-python risk_management/position_sizer.py
-
-# Test with existing infrastructure
-python scripts/run_signal_aggregator.py --mode=quick
+### Phase 3: Hard Gates (Week 3+)
+```python
+# Require HF validation for production
+if not validated.approved_for_trading:
+    continue  # Skip this pick
 ```
+
+## Files in This Enhancement
+
+| File | Lines | Purpose |
+|------|-------|---------|
+| `audit_trail/hf_statistical_rigor.py` | 388 | Multiple testing, DSR, regime metrics |
+| `audit_trail/hf_risk_management.py` | 797 | Kill switches, CVaR, correlation, scenarios |
+| `audit_trail/edge_finder_bridge.py` | 433 | PHP ↔ Python integration layer |
+| `HF_SCORING_ENHANCEMENT_SUMMARY.md` | 224 | Technical documentation |
+| `INTEGRATION_GUIDE.md` | This file | Usage guide |
 
 ## Troubleshooting
 
-| Issue | Solution |
-|-------|----------|
-| Import errors | Check `sys.path` includes project root |
-| Database locked | Ensure only one process accesses SQLite |
-| Missing price data | Provide DataFrame to `enhance_signal_with_adaptive_tpsl` |
-| Circuit breaker triggered | Check portfolio state parameters |
+### PHP API Not Responding
+```python
+# Bridge automatically falls back to basic scoring
+pick = bridge.validate_pick(ticker="NVDA")  # No historical_returns
+# Returns: bucket=ACTIVE, hf_validated=True (pass by default)
+```
 
----
+### Insufficient Historical Data
+```python
+# Need at least 100 observations for HF validation
+if len(returns) < 100:
+    # Bridge passes pick but notes insufficient data
+    pick = bridge.validate_pick(ticker="NVDA", historical_returns=returns)
+    # pick.hf_validated = True (pass by default)
+    # pick.rejection_reasons = ['insufficient_data']
+```
 
-**Integration Status**: ✅ Ready for deployment  
-**Compatibility**: ✅ Backwards compatible  
-**Testing**: ✅ All components verified
+### Kill Switch Active
+```python
+portfolio_value = 82000  # 18% DD from 100k peak
+pick = bridge.validate_pick(..., portfolio_value=portfolio_value)
+# pick.kill_switch_level = "CAUTION"
+# pick.position_size *= 0.5  # Reduced by 50%
+```
+
+## Next Steps
+
+1. **Test PHP API endpoints** on your domain
+2. **Run bridge validation** on historical picks
+3. **Compare old vs new scores** (should see fewer false positives)
+4. **Deploy gradually** following Phase 1-3 migration
+5. **Monitor DSR vs actual performance** (expect correlation > 0.30)
+
+## Support
+
+For questions or issues:
+- Review `HF_SCORING_ENHANCEMENT_SUMMARY.md` for technical details
+- Check module docstrings for API reference
+- Run `python audit_trail/edge_finder_bridge.py` for example usage
