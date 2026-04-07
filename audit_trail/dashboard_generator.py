@@ -2996,6 +2996,7 @@ JSON_PICK_SOURCES = [
     ("contrarian_evolver", "genome/data/contrarian_active_picks.json", None),
     ("macd_dna_mutations", "genome/data/macd_mutation_picks.json", None),
     ("mutation_lab", "genome/data/mutation_lab_picks.json", None),
+    ("mega_strategies", "alpha_engine/data/mega_strategy_picks.json", None),
     ("pumpwatch_mutations", "genome/data/pumpwatch_mutation_picks.json", None),
     ("signal_engine_mutations", "genome/data/signal_engine_mutation_picks.json", None),
     ("dna_winner_picks", "genome/data/dna_winner_picks.json", None),
@@ -11230,6 +11231,14 @@ def generate():
     except Exception as e:
         log.warning("Score booster failed (non-fatal): %s", e)
 
+    # ── MISSING FIELD BACKFILLER (re-applied — lost in concurrent rebase) ──
+    try:
+        from audit_trail.missing_field_backfiller import backfill_picks
+        payload["picks"]["active"], _bf_stats = backfill_picks(payload["picks"]["active"])
+        log.info("  Backfiller: filled %d fields", _bf_stats.get("total_filled", 0))
+    except Exception as _bf_e:
+        log.warning("Backfiller skipped: %s", _bf_e)
+
     # Score boosting and downstream penalties can change a pick's final score
     # after the first active-gate pass. Re-apply the active gates here so the
     # published active feed reflects the final scored state, not the pre-boost
@@ -11487,6 +11496,29 @@ def generate():
             _tier_counts["ELITE"], _tier_counts["PREMIUM"],
             _tier_counts["STANDARD"], _tier_counts["WATCH"],
         )
+
+        # ── HF CONVICTION TIERS (re-applied — lost in concurrent rebase) ──
+        _hf_tier_counts = {"S": 0, "A": 0, "B": 0}
+        try:
+            from alpha_engine.conviction_stack import classify_hf_conviction_tier
+            for _p in payload["picks"]["active"]:
+                _hf_tier, _hf_reasons = classify_hf_conviction_tier(_p)
+                _p["hf_conviction_tier"] = _hf_tier
+                _p["hf_conviction_reasons"] = _hf_reasons
+                _p["conviction_tier"] = _hf_tier or ""
+                if _hf_tier:
+                    _hf_tier_counts[_hf_tier] = _hf_tier_counts.get(_hf_tier, 0) + 1
+            quality_stats["hf_conviction_tiers"] = _hf_tier_counts
+            payload["summary"]["quality_stats"] = quality_stats
+            payload["extreme_conviction"] = {
+                "total": sum(_hf_tier_counts.values()),
+                "by_tier": _hf_tier_counts,
+                "picks": [p for p in payload["picks"]["active"] if p.get("hf_conviction_tier") in ("S","A","B")][:50],
+            }
+            log.info("  HF conviction: S=%d A=%d B=%d", _hf_tier_counts.get("S",0), _hf_tier_counts.get("A",0), _hf_tier_counts.get("B",0))
+        except Exception as _e:
+            log.warning("HF conviction skipped: %s", _e)
+            payload["extreme_conviction"] = {"total": 0, "by_tier": {}, "picks": []}
 
         # Recompute non_crypto_performance with FINAL (post-gate, post-conflict)
         # active picks so the card numbers match what the drill-down modal shows.
