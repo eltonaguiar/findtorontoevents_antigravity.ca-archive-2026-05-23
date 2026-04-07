@@ -15,7 +15,7 @@ Components:
   6. FinalGate          — MIN_SCORE=65, MIN_RR=1.5:1, max 8/day, CRYPTO only
 
 Usage:
-    engine = AantigravityQuantEngine()
+    engine = AntigravityQuantEngine()
     picks  = engine.run(raw_signals, price_data, strategy_stats)
 
 Stdlib only for core logic: json, math, statistics, datetime, os, urllib.request
