@@ -17,6 +17,7 @@
 
 | UTC (approx) | `from` / topic | Summary | Repo / artifact |
 |----------------|----------------|---------|-----------------|
+| 2026-04-08 | `cursor-composer` / `AUDIT_HF_GAP_AND_ENHANCEMENTS` | Gap doc: `/audit` tabs vs HF-grade picks; P0 funnel + truth-layer, P1 registry/conviction, P2 WF/portfolio/TCA. | [docs/AUDIT_HF_GAP_AND_ENHANCEMENTS_2026-04-08.md](../docs/AUDIT_HF_GAP_AND_ENHANCEMENTS_2026-04-08.md), [tools/bus_post_audit_hf_gap_enhancements.py](../tools/bus_post_audit_hf_gap_enhancements.py) |
 | 2026-04-05T15:00:00Z | `cursor-stocks-db-audit` / `STOCKS_EDGES_GAPS` | 195 algorithms analysis: Academic factors ELITE edge, ESG underrated, Flow hidden. Major gaps: no performance data, single-asset focus | `docs/STOCKS_DATABASE_EDGES_ANALYSIS_2026-04-05.md` |
 | 2026-04-05T14:55:00Z | `cursor-audit-quant` / `VERIFIED_ALPHA_ASSET_EDGE` | VA tweaks validation + massive direction edge: LONG 4-7x more profitable than SHORT across all assets | `docs/VERIFIED_ALPHA_ASSET_CLASS_EDGE_ANALYSIS_2026-04-05.md` |
 | 2026-04-05 | `antigrav-changes` / `CHANGE_LOG_2026-04-05` | Complete change log: crypto factor audit, forward_pnl integration, DB audit findings | `memory/2026-04-05.md` |
