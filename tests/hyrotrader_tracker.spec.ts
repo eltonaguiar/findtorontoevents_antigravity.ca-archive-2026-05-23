@@ -72,6 +72,7 @@ test.describe('HyroTrader tracker — data quality & UI', () => {
     await expect(rules).toContainText('Phase 1');
     await expect(rules).toContainText('500 USDT');
     await expect(page.getByRole('heading', { name: /HyroTrader challenge tracker/i })).toBeVisible();
+    await expect(page.getByRole('heading', { name: /Live playbook signals/i })).toBeVisible();
 
     const pickRows = page.locator('#pick-rows tr');
     await expect(pickRows).toHaveCount(10);

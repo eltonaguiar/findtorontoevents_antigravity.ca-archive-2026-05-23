@@ -56,8 +56,13 @@ tr:last-child td { border-bottom: none; }
 .bar-fill.green { background: var(--green); }
 .bar-fill.red { background: var(--red); }
 .bar-fill.amber { background: var(--amber); }
+.live-yes { color: var(--green); font-weight: 600; }
+.live-no { color: var(--dim); }
+.live-warn { color: var(--amber); font-size: 0.78rem; }
+.live-actions { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; margin-bottom: 12px; }
 footer { margin-top: 32px; padding-top: 20px; border-top: 1px solid var(--border); font-size: 0.8rem; color: var(--dim); }
 </style>
+<script src="hyro_live_signals.js"></script>
 </head>
 <body>
 <div class="wrap">
@@ -154,6 +159,31 @@ footer { margin-top: 32px; padding-top: 20px; border-top: 1px solid var(--border
         </table>
       </div>
       <p id="journal-empty" style="font-size:0.85rem;color:var(--dim)">No closed trades logged yet.</p>
+    </div>
+  </div>
+
+  <div class="card" style="margin-bottom:16px" id="live-signals-card">
+    <h2 style="font-size:0.75rem;text-transform:uppercase;letter-spacing:0.08em;color:var(--dim);margin:0 0 10px 0">Live playbook signals (1h)</h2>
+    <p class="live-warn" style="margin-bottom:10px;line-height:1.5">
+      Pulls recent <strong>closed</strong> 1h candles from Binance public API (mirror failover in your browser). A &quot;valid&quot; row means the <strong>last completed hourly bar</strong> matched the same rules as <span class="mono">tools/hyro_backtest.py</span> (research stack). This is <strong>not</strong> a guarantee Hyro will fill you — confirm on chart and Hyro terminal. Config: <span class="mono">audit_dashboard/data/hyro_live_strategies.json</span>.
+    </p>
+    <div class="live-actions">
+      <button type="button" class="calc-btn" id="live-refresh-btn">Refresh live checks</button>
+      <span id="live-signals-status" class="mono" style="font-size:0.8rem;color:var(--dim)">Not loaded yet.</span>
+    </div>
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>Symbol</th>
+            <th>Strategy</th>
+            <th>As of (UTC bar)</th>
+            <th>Setup</th>
+            <th>Levels (hint)</th>
+          </tr>
+        </thead>
+        <tbody id="live-signal-rows"></tbody>
+      </table>
     </div>
   </div>
 
@@ -262,6 +292,227 @@ footer { margin-top: 32px; padding-top: 20px; border-top: 1px solid var(--border
       return path.slice(0, idx) + "/data/";
     }
     return "/audit/data/";
+  }
+
+  var DEFAULT_LIVE_CONFIG = {
+    interval: "1h",
+    klines_limit: 300,
+    binance_bases: [
+      "https://data-api.binance.vision",
+      "https://api.binance.com",
+      "https://api1.binance.com",
+      "https://api2.binance.com",
+      "https://api3.binance.com",
+    ],
+    symbols: ["BTCUSDT", "ETHUSDT", "SOLUSDT", "BNBUSDT"],
+    strategies: [
+      {
+        id: "rsi2_long",
+        label: "RSI(2) + 200 SMA (LONG)",
+        strategy: "rsi2",
+        long_only: true,
+        params: { rsi_period: 2, rsi_long: 12, rsi_short: 88, sma_filter: 200, sma_tp: 20, atr_period: 14 },
+      },
+      {
+        id: "volume_long",
+        label: "Volume breakout (LONG)",
+        strategy: "volume",
+        long_only: true,
+        params: { lookback: 20, vol_mult: 2, atr_period: 14, tp_r: 2, sl_atr_mult: 1.5 },
+      },
+      {
+        id: "bollinger_mr",
+        label: "Bollinger MR",
+        strategy: "bollinger",
+        long_only: false,
+        params: { bb_period: 20, bb_std_mult: 2, rsi_period: 14, rsi_long: 35, rsi_short: 65, atr_period: 14 },
+      },
+      {
+        id: "sr_bounce",
+        label: "S/R bounce",
+        strategy: "sr",
+        long_only: false,
+        params: { pivot_lookback: 5, sr_lookback: 50, atr_period: 14, touch_tolerance_atr: 0.5, tp_r: 2 },
+      },
+    ],
+  };
+
+  function fetchLiveConfigJson(base) {
+    var url = base + "hyro_live_strategies.json";
+    return fetch(url, { cache: "no-store" }).then(function (r) {
+      if (!r.ok) throw new Error("config " + r.status);
+      return r.json();
+    });
+  }
+
+  function fetchKlinesOne(base, symbol, interval, limit) {
+    var q =
+      "/api/v3/klines?symbol=" +
+      encodeURIComponent(symbol) +
+      "&interval=" +
+      encodeURIComponent(interval) +
+      "&limit=" +
+      String(limit);
+    return fetch(base + q, { cache: "no-store" }).then(function (r) {
+      if (!r.ok) throw new Error(String(r.status));
+      return r.json();
+    });
+  }
+
+  function fetchKlinesWithFailover(cfg, symbol) {
+    var bases = cfg.binance_bases && cfg.binance_bases.length ? cfg.binance_bases : DEFAULT_LIVE_CONFIG.binance_bases;
+    var interval = cfg.interval || "1h";
+    var limit = cfg.klines_limit || 300;
+    var i = 0;
+    function tryNext() {
+      if (i >= bases.length) return Promise.reject(new Error("All Binance mirrors failed"));
+      var b = bases[i++];
+      return fetchKlinesOne(b, symbol, interval, limit).catch(tryNext);
+    }
+    return tryNext();
+  }
+
+  function klinesToClosedCandles(rows) {
+    if (!rows || !rows.length) return [];
+    var now = Date.now();
+    var closed = rows.filter(function (k) {
+      return Number(k[6]) <= now;
+    });
+    if (closed.length < 2) return [];
+    closed = closed.slice(0, closed.length - 1);
+    return closed.map(function (k) {
+      return {
+        open_time: k[0],
+        open: parseFloat(k[1]),
+        high: parseFloat(k[2]),
+        low: parseFloat(k[3]),
+        close: parseFloat(k[4]),
+        volume: parseFloat(k[5]),
+        close_time: k[6],
+      };
+    });
+  }
+
+  function runLiveSignalsScan() {
+    var statusEl = document.getElementById("live-signals-status");
+    var tbody = document.getElementById("live-signal-rows");
+    var HLS = window.HyroLiveSignals;
+    if (!HLS || typeof HLS.evaluateLastBar !== "function") {
+      statusEl.textContent = "hyro_live_signals.js not loaded.";
+      return;
+    }
+    statusEl.textContent = "Loading config + klines...";
+    tbody.innerHTML = "";
+    var base = dataBaseUrl();
+    fetchLiveConfigJson(base)
+      .catch(function () {
+        return DEFAULT_LIVE_CONFIG;
+      })
+      .then(function (cfg) {
+        var symbols = cfg.symbols && cfg.symbols.length ? cfg.symbols : DEFAULT_LIVE_CONFIG.symbols;
+        var strategies = cfg.strategies && cfg.strategies.length ? cfg.strategies : DEFAULT_LIVE_CONFIG.strategies;
+        var fetchSyms = symbols.slice();
+        strategies.forEach(function (st) {
+          if (st.symbols && st.symbols.length) {
+            st.symbols.forEach(function (s) {
+              if (fetchSyms.indexOf(s) < 0) fetchSyms.push(s);
+            });
+          }
+        });
+        var cache = {};
+        fetchSyms.forEach(function (sym) {
+          cache[sym] = fetchKlinesWithFailover(cfg, sym).then(klinesToClosedCandles);
+        });
+        return Promise.all(
+          strategies.map(function (st) {
+            var useSyms = st.symbols && st.symbols.length ? st.symbols : symbols;
+            return Promise.all(
+              useSyms.map(function (sym) {
+                return cache[sym]
+                  .then(function (candles) {
+                    var sig = HLS.evaluateLastBar(candles, st.strategy, st.params || {});
+                    if (st.long_only && sig && sig.direction !== "LONG") sig = null;
+                    var lastBar = candles.length ? candles[candles.length - 1] : null;
+                    var tUtc = lastBar
+                      ? new Date(lastBar.open_time).toISOString().slice(0, 16).replace("T", " ") + " UTC"
+                      : "—";
+                    return { st: st, sym: sym, candles: candles, sig: sig, tUtc: tUtc, err: null };
+                  })
+                  .catch(function (e) {
+                    return {
+                      st: st,
+                      sym: sym,
+                      candles: [],
+                      sig: null,
+                      tUtc: "—",
+                      err: e && e.message ? e.message : String(e),
+                    };
+                  });
+              })
+            );
+          })
+        ).then(function (nested) {
+          var flat = [];
+          nested.forEach(function (row) {
+            row.forEach(function (x) {
+              flat.push(x);
+            });
+          });
+          statusEl.textContent =
+            "Updated " + new Date().toISOString().slice(0, 19).replace("T", " ") + " UTC · bars exclude in-progress 1h candle.";
+          tbody.innerHTML = flat
+            .map(function (x) {
+              if (x.err) {
+                return (
+                  "<tr><td class=\"mono\">" +
+                  escHtml(x.sym) +
+                  "</td><td>" +
+                  escHtml(x.st.label || x.st.id) +
+                  "</td><td>—</td><td><span class=\"live-warn\">Klines error</span></td><td class=\"mono\" style=\"font-size:0.76rem\">" +
+                  escHtml(x.err) +
+                  "</td></tr>"
+                );
+              }
+              var valid = x.sig && x.sig.direction;
+              var setup = valid
+                ? '<span class="live-yes">Valid ' + escHtml(x.sig.direction) + "</span>"
+                : '<span class="live-no">No setup</span>';
+              var lvls = "—";
+              if (valid) {
+                lvls =
+                  "E " +
+                  x.sig.entry +
+                  " · SL " +
+                  x.sig.sl +
+                  " · TP " +
+                  x.sig.tp +
+                  " · R:R " +
+                  (x.sig.rr != null ? x.sig.rr : "—");
+              } else if (!x.candles || x.candles.length < 50) {
+                lvls = "Not enough closed bars.";
+              } else {
+                lvls = "Rules not met on last closed bar.";
+              }
+              return (
+                "<tr><td class=\"mono\">" +
+                escHtml(x.sym) +
+                "</td><td>" +
+                escHtml(x.st.label || x.st.id) +
+                "</td><td class=\"mono\">" +
+                escHtml(x.tUtc) +
+                "</td><td>" +
+                setup +
+                "</td><td class=\"mono\" style=\"font-size:0.76rem\">" +
+                escHtml(lvls) +
+                "</td></tr>"
+              );
+            })
+            .join("");
+        });
+      })
+      .catch(function (e) {
+        statusEl.textContent = "Live scan failed: " + (e && e.message ? e.message : String(e));
+      });
   }
 
   function fetchPicks() {
@@ -707,6 +958,10 @@ footer { margin-top: 32px; padding-top: 20px; border-top: 1px solid var(--border
           })
           .join("");
       }
+
+      runLiveSignalsScan();
+      var liveBtn = document.getElementById("live-refresh-btn");
+      if (liveBtn) liveBtn.addEventListener("click", runLiveSignalsScan);
     })
     .catch(function (e) {
       showErr(
