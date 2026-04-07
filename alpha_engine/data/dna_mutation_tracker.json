@@ -1,5 +1,5 @@
 {
-  "updated_at": "2026-04-07T13:01:03.603490+00:00",
+  "updated_at": "2026-04-07T22:53:40.885124+00:00",
   "mutation_stats": {
     "inverse_winner_pattern_precursor_tight": {
       "trades": 2,
@@ -65,24 +65,35 @@
       "parent_strategy": "MeanReversionBB"
     },
     "inverse_ml_enhanced_RENDERUSDT_1h_D": {
-      "trades": 4,
-      "wins": 0,
-      "losses": 4,
-      "pnl": -8.0,
-      "status": "ACTIVE",
+      "trades": 8,
+      "wins": 1,
+      "losses": 7,
+      "pnl": -10.5,
+      "status": "KILLED",
       "first_seen": "",
-      "parent_strategy": "inverse_ml_enhanced_RENDERUSDT_1h_D"
+      "parent_strategy": "inverse_ml_enhanced_RENDERUSDT_1h_D",
+      "killed_at": "2026-04-07T22:53:40.879402+00:00",
+      "kill_reason": "WR=12.5% PnL=-10.50% after 8 trades"
     },
     "inverse_ml_enhanced_ADAUSDT_15m_D": {
-      "trades": 6,
-      "wins": 1,
-      "losses": 5,
-      "pnl": -2.5,
+      "trades": 10,
+      "wins": 3,
+      "losses": 7,
+      "pnl": 0.5,
       "status": "KILLED",
       "first_seen": "",
       "parent_strategy": "inverse_ml_enhanced_ADAUSDT_15m_D",
       "killed_at": "2026-04-07T13:01:03.603188+00:00",
       "kill_reason": "WR=16.7% PnL=-2.50% after 6 trades"
+    },
+    "inverse_ml_enhanced_BTCUSDT_15m_D": {
+      "trades": 2,
+      "wins": 0,
+      "losses": 2,
+      "pnl": -2.0,
+      "status": "ACTIVE",
+      "first_seen": "",
+      "parent_strategy": "inverse_ml_enhanced_BTCUSDT_15m_D"
     }
   },
   "auto_kill_rules": {
@@ -93,7 +104,8 @@
     "promote_pnl_threshold": 5.0
   },
   "killed_mutations": [
-    "inverse_ml_enhanced_ADAUSDT_15m_D"
+    "inverse_ml_enhanced_ADAUSDT_15m_D",
+    "inverse_ml_enhanced_RENDERUSDT_1h_D"
   ],
   "promoted_mutations": []
 }
