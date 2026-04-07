@@ -5739,27 +5739,32 @@ function classifyConvictionTier(pick) {
   const hasFwdWr = (pick.forward_wr != null || pick.strat_fwd_wr != null);
 
   // === TIER S: "Extremely High Conviction" (95%+ expected WR) ===
-  const tierSStrategies = ['st_fear_greed_contrarian', 'st_rsi_vol_bounce'];
-  const tierSSymbols = new Set(['DOTUSDT','SUIUSDT','LTCUSDT','NEARUSDT','XRPUSDT','BNBUSDT','LINKUSDT','TRXUSDT','UNIUSDT']);
-  const hasTierSStrat = tierSStrategies.some(s => strat.includes(s));
-  const hasTierSSym = tierSSymbols.has(sym);
+  // Fix 2026-04-07: strategy-specific symbol sets (UNIUSDT is 33% WR for fear_greed — NOT Tier S)
+  // TRXUSDT moved to Tier A (84.6% WR < 95% threshold)
+  const fearGreedCoreSyms = new Set(['DOTUSDT','SUIUSDT','LTCUSDT','NEARUSDT','XRPUSDT','BNBUSDT','LINKUSDT']);
+  const rsiVolBounceCoreSyms = new Set(['UNIUSDT','NEARUSDT']);
+  const isFearGreed = strat.includes('st_fear_greed_contrarian');
+  const isRsiVolBounce = strat.includes('st_rsi_vol_bounce');
+  // hasTierSStrat now combines strategy check AND symbol check
+  const hasTierSStrat = (isFearGreed && fearGreedCoreSyms.has(sym)) || (isRsiVolBounce && rsiVolBounceCoreSyms.has(sym));
   const hasTierSTrust = trustTier === 'PROVEN' || trustScore >= 7;
   const hasTierSFwdWr = !hasFwdWr || fwdWr >= 0.55;
   const isLong = dir === 'LONG';
   const notBear = !regime.includes('BEAR');
 
-  if (hasTierSStrat && hasTierSSym && hasTierSTrust && hasTierSFwdWr && isLong && notBear) {
+  if (hasTierSStrat && hasTierSTrust && hasTierSFwdWr && isLong && notBear) {
     return 'S';
   }
 
   // === TIER A: "High Conviction" (80-90% expected WR) ===
+  const hasFearGreedOrRsiStrat = isFearGreed || isRsiVolBounce; // for Tier A path 1
   const tierAExpandedSyms = new Set(['LINKUSDT','ATOMUSDT','AVAXUSDT','SOLUSDT','ADAUSDT','BNBUSDT','ETHUSDT',
     'DOTUSDT','SUIUSDT','LTCUSDT','NEARUSDT','XRPUSDT','TRXUSDT','UNIUSDT']);
   const altShortSyms = new Set(['PEPEUSDT','DOGEUSDT','SHIBUSDT','SOLUSDT','KITEUSDT','BERAUSDT']);
   const isBearOrChoppy = regime.includes('BEAR') || regime.includes('CHOPPY');
 
-  // A-path 1: Tier S criteria on expanded symbols
-  if (hasTierSStrat && tierAExpandedSyms.has(sym) && hasTierSTrust && hasTierSFwdWr && isLong && notBear) {
+  // A-path 1: fear_greed/rsi_vol_bounce on expanded symbols (includes TRXUSDT @84.6% WR)
+  if (hasFearGreedOrRsiStrat && tierAExpandedSyms.has(sym) && hasTierSTrust && hasTierSFwdWr && isLong && notBear) {
     return 'A';
   }
   // A-path 2: SHORT on alt-short set in BEAR/CHOPPY
@@ -5774,10 +5779,16 @@ function classifyConvictionTier(pick) {
   if (strat.includes('justin_breakout_volume')) {
     return 'A';
   }
+  // A-path 5: obv_support_divergence on ARBUSDT (86.7% WR / 15 picks, forward-validated)
+  if (strat.includes('obv_support_divergence') && sym === 'ARBUSDT' && isLong) {
+    return 'A';
+  }
 
   // === TIER B: "Moderate Conviction" (60-70% expected WR) ===
   const majorCaps = new Set(['BTCUSDT','ETHUSDT']);
-  const btValidated = ['keltner_compression','multi_period_rsi','vwap_deviation','drawdown_recovery_rsi'];
+  // btValidated: forward-tested strategies with 60-70% WR and 50+ trades (BLUEPRINT Tier 1/2)
+  const btValidated = ['keltner_compression','multi_period_rsi','vwap_deviation','drawdown_recovery_rsi',
+    'rsi_whaleconfirmed','soc_orderflow','orderflow_absorption','obv_support_divergence'];
 
   // B-path 1: Major-cap LONG with proven strategy + score >= 40
   if (majorCaps.has(sym) && isLong && (trustTier === 'PROVEN' || trustScore >= 5) && score >= 40) {

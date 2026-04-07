@@ -2445,6 +2445,13 @@ def _apply_score_penalties(pick: Dict[str, Any]) -> None:
     # PROVEN HIGH-WR COMBOS from DEFINITIVE_HEDGE_FUND_PIPELINE.md
     # Verified on 3500+ closed trades, 70-100% WR
     AFFINITY_BOOSTS = {
+        # ── DECAY PENALTIES (specific key first, before generic overlaps) ──
+        # 2026-04-07: rolling 7d WR dropped >20% below baseline — penalize hard
+        ("keltner_compression_expansion_sol", "SOLUSDT"): -18,  # 0% 7d WR vs 60% baseline
+        ("bayesian_regime_transition", ""): -15,  # 35% 7d WR vs 55% baseline
+        ("vwap_deviation_reversion_xrp", "XRPUSDT"): -15,  # 27% 7d WR vs 41% baseline
+        ("rsi_overbought", ""): -14,  # 38% 7d WR vs 78% baseline
+        # ── CROWN JEWEL: st_fear_greed_contrarian per-symbol WR ──
         ("fear_greed_contrarian", "DOTUSDT"): 25,  # 97.5% WR / 40 picks
         ("fear_greed_contrarian", "LTCUSDT"): 22,  # 100% WR / 23 picks
         ("fear_greed_contrarian", "XRPUSDT"): 20,  # 90.9% WR / 33 picks
@@ -2459,9 +2466,18 @@ def _apply_score_penalties(pick: Dict[str, Any]) -> None:
         ("fear_greed_contrarian", "AVAXUSDT"): 14,  # 80.0% WR / 10 picks
         ("fear_greed_contrarian", "ETHUSDT"): 12,  # 75.0% WR / 8 picks
         ("fear_greed_contrarian", "BTCUSDT"): 12,  # 75.0% WR / 8 picks
+        # ── BLUEPRINT Tier 1 forward-validated strategies (50-106 trades, 60-68% WR) ──
+        ("rsi_whaleconfirmed", "BTCUSDT"): 18,  # crypto_rsi_whaleconfirmed_v1: 67.9% WR / 106t
+        ("multi_period_rsi", "ETHUSDT"): 15,  # multi_period_rsi_confluence: 60-64% WR / 76t
+        ("multi_period_rsi", "XRPUSDT"): 15,  # same — ETH+XRP asset lock
+        ("drawdown_recovery_rsi", "ETHUSDT"): 14,  # 61.5% WR / 52 trades
+        ("drawdown_recovery_rsi", "BTCUSDT"): 14,  # same
+        ("soc_orderflow", "BTCUSDT"): 13,  # crypto_soc_orderflow_absorption: 60.3% WR / 58t
+        ("vwap_deviation_reversion_vol", "BTCUSDT"): 13,  # 62.1% WR / 58t BTC only
+        # ── Other proven strategy×symbol edges ──
         ("obv_support_divergence", "ARBUSDT"): 18,  # 86.7% WR / 15 picks
         ("obv_support_divergence", "BTCUSDT"): 15,  # 100% WR / 10 picks
-        ("keltner", "BTCUSDT"): 15,  # 78.0% WR / 18 picks
+        ("keltner", "BTCUSDT"): 15,  # 72.9% WR / 96t BTC (BLUEPRINT Tier 1)
         ("rsi_vol_bounce", "UNIUSDT"): 18,  # 92.3% WR / 13 picks
     }
 
