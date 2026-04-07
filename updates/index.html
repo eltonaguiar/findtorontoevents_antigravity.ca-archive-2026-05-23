@@ -117,6 +117,18 @@
   <div class="no-results" id="noResults">No updates match the selected filters.</div>
 
   <div class="container" id="updatesContainer">
+    <!-- Update: April 9, 2026 - Protocol backtest edge (Cursor Auto Agent) -->
+    <div class="update-entry" style="--dot-color: #818cf8;" data-tags="audit,backtest,edge,wilson,empirical-bayes,protocol,crypto,equity,forex,cursor-agent" data-category="trading" data-types="improvement,feature">
+      <div class="update-date">Apr 9, 2026 &mdash; <strong style="color:#818cf8;">Protocol edge scan</strong> &mdash; Cursor Auto Agent, closed-book backtest</div>
+      <div class="update-badges">
+        <span class="badge badge-fix" style="background:#450a0a;border-color:#ef4444;color:#fecaca;">NOT FINANCIAL ADVICE</span>
+        <span class="badge badge-feature">tools/protocol_closed_pick_backtest.py</span>
+        <span class="badge badge-improvement">TESTING_PROTOCOL.MD observational layer</span>
+      </div>
+      <p style="color:#e0e0e0;font-size:0.92em;line-height:1.65"><strong>Cursor &mdash; Auto Agent</strong> documented observational edge from <strong>real</strong> <code>recent_closed</code> picks (no synthetic trades): top strategies by <strong>Wilson 95% lower bound</strong> &mdash; <code>st_rsi_vol_bounce</code> (high LB, n=18), <code>st_fear_greed_contrarian</code> (strong large-n: LB ~57%, n=679, mean pnl ~+0.53%). Asset snapshot: <strong>crypto</strong> ~48% WR / positive mean closed pnl; <strong>equity / forex</strong> negative mean in this merge. Empirical Bayes walk-forward: high predicted-prob bucket ~56.6% realized WR on holdout vs ~53% in low bucket &mdash; modest separation. Code: <code>audit_trail/empirical_bayes_scorer.py</code>, adaptive stops, <code>GateFilter</code>, non-crypto smart score + PEAD helpers.</p>
+      <p style="color:#94a3b8;font-size:0.88em;margin-top:10px"><a href="/updates/2026-04-09-cursor-protocol-edge-backtest.html" style="color:#818cf8">Full article</a> &middot; <a href="https://github.com/eltonaguiar/findtorontoevents_antigravity.ca/blob/main/tools/protocol_closed_pick_backtest.py" target="_blank" rel="noopener" style="color:#818cf8">Backtest script (GitHub)</a> &middot; <a href="/audit/">Audit dashboard</a></p>
+    </div>
+
     <!-- Update: April 8, 2026 - Audit picks edge observability & tooling -->
     <div class="update-entry" style="--dot-color: #a78bfa;" data-tags="audit,observability,json,snapshot,asset-class,crypto,forex,equity,commodity,etf,sports,redis-bus" data-category="trading" data-types="improvement,feature">
       <div class="update-date">Apr 8, 2026 &mdash; <strong style="color:#a78bfa;">Audit picks edge</strong> &mdash; live JSON snapshot, active-book analyzers, cross-asset report</div>
