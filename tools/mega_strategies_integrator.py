@@ -169,20 +169,18 @@ INTEGRATION_CONFIG = {
 
 
 def load_integration_config():
-    """Load config from file or create default."""
-    config_path = os.path.join(
-        os.path.dirname(__file__), "config", "mega_strategies_integration.json"
-    )
+    """Load config from repo ``config/mega_strategies_integration.json``."""
+    config_path = os.path.join(REPO_DIR, "config", "mega_strategies_integration.json")
     os.makedirs(os.path.dirname(config_path), exist_ok=True)
 
     if os.path.exists(config_path):
-        with open(config_path, "r") as f:
+        with open(config_path, "r", encoding="utf-8") as f:
             return json.load(f)
 
-    with open(config_path, "w") as f:
+    with open(config_path, "w", encoding="utf-8") as f:
         json.dump(INTEGRATION_CONFIG, f, indent=2)
 
-    logger.info(f"Created integration config: {config_path}")
+    logger.info("Created integration config: %s", config_path)
     return INTEGRATION_CONFIG
 
 
@@ -260,16 +258,16 @@ def main():
             wired["forward_test_ready"] = True
         wired_signals.append(wired)
 
-    # Save to picks file
-    picks_path = os.path.join(
-        os.path.dirname(__file__), "alpha_engine", "data", "mega_strategies_picks.json"
-    )
+    # Save to same artifact as forward runner (dashboard + smart_picks)
+    picks_path = os.path.join(REPO_DIR, "alpha_engine", "data", "mega_strategy_picks.json")
     os.makedirs(os.path.dirname(picks_path), exist_ok=True)
 
-    with open(picks_path, "w") as f:
+    _ts = datetime.utcnow().isoformat() + "Z"
+    with open(picks_path, "w", encoding="utf-8") as f:
         json.dump(
             {
-                "timestamp": datetime.utcnow().isoformat() + "Z",
+                "generated_at": _ts,
+                "picks": wired_signals,
                 "signals": wired_signals,
                 "config": config,
             },
@@ -277,7 +275,7 @@ def main():
             indent=2,
         )
 
-    logger.info(f"Saved {len(wired_signals)} signals to {picks_path}")
+    logger.info("Saved %d signals to %s", len(wired_signals), picks_path)
 
     # Post to redis bus
     try:
