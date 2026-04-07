@@ -3694,9 +3694,27 @@ def passes_smart_gate(pick: Dict[str, Any]) -> bool:
     # Anti-Overfit Gate: block strategies that haven't passed the 8-check
     # walk-forward validation suite. This is the root cause fix for the -0.91
     # backtest-forward correlation — overfit strategies must NOT reach Smart Picks.
+    # 2026-04-07: SOFTENED — strategies with sufficient forward trade history
+    # (>= 10 trades, forward WR >= 40%) bypass the registry check.  Forward WR
+    # IS real-world validation; the registry only has 40 strategies while the
+    # active book uses 28+ unique strats (only 4 matched), leaving smart_picks
+    # permanently empty.  MIMOCLAW2 audit flagged this as critical.
     if _ANTI_OVERFIT_AVAILABLE and _strat and not _has_passed_anti_overfit(_strat):
-        logger.debug("Smart gate: anti-overfit BLOCKED (strategy %s not in registry)", _strat)
-        return False
+        _fwd_trades = max(
+            _float(pick.get("strat_fwd_trades", 0)),
+            _float(pick.get("strategy_fwd_trades", 0)),
+            _float(pick.get("forward_trades", 0)),
+        )
+        _fwd_wr_ao = max(
+            _ratio(pick.get("strat_fwd_wr")),
+            _ratio(pick.get("strategy_fwd_wr")),
+            _ratio(pick.get("forward_wr")),
+        )
+        _has_forward_evidence = _fwd_trades >= 10 and _fwd_wr_ao >= 0.40
+        if not _has_forward_evidence:
+            logger.debug("Smart gate: anti-overfit BLOCKED (strategy %s not in registry, no fwd evidence)", _strat)
+            return False
+        logger.debug("Smart gate: anti-overfit BYPASSED via forward evidence (strategy %s, fwd_trades=%.0f, fwd_wr=%.2f)", _strat, _fwd_trades, _fwd_wr_ao)
 
     if not _has_source_provenance(pick):
         logger.debug("Smart gate: missing source provenance")

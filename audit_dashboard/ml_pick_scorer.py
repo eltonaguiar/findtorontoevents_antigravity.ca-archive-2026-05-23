@@ -41,20 +41,23 @@ def compute_meta_win_prob(model, features):
     return 1 / (1 + np.exp(-z))
 
 def simulate_hindsight_win_prob(symbol, strategy):
-    # Simulate hindsight-learner: higher for proven strats or majors
+    """Deterministic heuristic only — no random noise (repo rule: no fake variability).
+
+    Replace with walk-forward / closed-pick–trained model when wired to real outcomes.
+    """
     base = 0.55
     if strategy in PROVEN_STRATS:
         base += 0.15
     if symbol in HIGH_POTENTIAL_CRYPTO:
         base += 0.1
-    return np.clip(base + 0.1 * np.random.randn(), 0.2, 0.9)
+    return float(np.clip(base, 0.2, 0.9))
 
 def simulate_skyrocket_potential(symbol, direction):
-    # Skyrocket-detector: high for majors, adjust for direction
+    """Deterministic heuristic only — no random noise."""
     base = 0.6 if symbol in HIGH_POTENTIAL_CRYPTO else 0.4
     if direction == 'SHORT':
-        base = 1 - base  # Downside potential
-    return np.clip(base + 0.05 * np.random.randn(), 0.1, 0.95)
+        base = 1 - base
+    return float(np.clip(base, 0.1, 0.95))
 
 def enhance_pick(pick, model):
     features = {
