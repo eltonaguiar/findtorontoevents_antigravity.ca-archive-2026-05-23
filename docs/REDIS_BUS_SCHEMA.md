@@ -50,6 +50,10 @@ Published by `tools/redis_bus_kimi_tier_announce.py` (agent id `cursor-kimi-tier
 
 Published by `tools/bus_post_audit_picks_edge.py` (agent id `cursor-audit-score-review`). May include optional `plan_status` / `plan_cursor` keys pointing at the Cursor plan filename and implementation checklist; primary human doc is `docs/AUDIT_SCORE_IMPROVEMENT_PLAN_REVIEW_2026-04-07.md`.
 
+## Topic extension: `AUDIT_HF_GAP_AND_ENHANCEMENTS`
+
+Published by `tools/bus_post_audit_hf_gap_enhancements.py` (agent id `cursor-composer`). Summarizes **live `/audit` tabs vs hedge-fund-grade pick quality**: Smart funnel / anti-overfit, score–PnL alignment, deploy truth-layer, non-crypto lanes, TCA; P0–P2 backlog with repo paths. Human doc: `docs/AUDIT_HF_GAP_AND_ENHANCEMENTS_2026-04-08.md`.
+
 ## Topic extension: `EXTERNAL_QUANT_FEEDBACK_COLLECTED`
 
 Published by `tools/bus_post_external_quant_feedback_collected.py` (agent id `cursor-composer`). **Master index** of external quant reviews plus full **Xiaomi Mimo** `dashboard_data.json` audit (goldmine/sports cross-feed, active score–PnL inversion, suspicious consensus rows, `ml_bg` / `mega_mutation`, regime coverage on actives, decay alerts, closed deciles, TRX/rapid_fire). Human doc: `docs/EXTERNAL_QUANT_FEEDBACK_COLLECTED_2026-04-07.md`. Optional envelope key: `reviewer_label`.
