@@ -85,9 +85,15 @@ def _compute_rr(pick: Dict[str, Any]) -> float:
     if entry <= 0 or tp <= 0 or sl <= 0:
         return 0.0
     if direction in ("LONG", "BUY"):
+        # For LONG: TP must be above entry, SL must be below entry
+        if tp <= entry or sl >= entry:
+            return 0.0
         reward = tp - entry
         risk = entry - sl
     else:
+        # For SHORT: TP must be below entry, SL must be above entry
+        if tp >= entry or sl <= entry:
+            return 0.0
         reward = entry - tp
         risk = sl - entry
     if risk <= 0:
