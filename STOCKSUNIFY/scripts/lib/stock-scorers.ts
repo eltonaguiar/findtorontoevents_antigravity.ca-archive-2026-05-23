@@ -59,8 +59,8 @@ export function scoreCANSLIM(data: StockData, marketData?: StockData): StockPick
     else rsRating = 50;
   }
   
-  // RELAXED: Accept RS Rating >= 75 (was 90)
-  if (rsRating < 75) return null;
+  // Quality gate: require RS Rating >= 90 (O'Neil standard — relaxed threshold generated garbage)
+  if (rsRating < 90) return null;
   
   // Stage-2 Uptrend check
   const stage2 = isStage2Uptrend(prices);
@@ -79,11 +79,10 @@ export function scoreCANSLIM(data: StockData, marketData?: StockData): StockPick
   // Scoring
   let score = 0;
   
-  // RS Rating (40 pts) - relaxed scoring
+  // RS Rating (40 pts) - full O'Neil standard
   if (rsRating >= 90) score += 40;
   else if (rsRating >= 85) score += 35;
   else if (rsRating >= 80) score += 30;
-  else if (rsRating >= 75) score += 25; // RELAXED: was 20
   
   // Stage-2 Uptrend (30 pts)
   if (stage2) score += 30;
@@ -112,8 +111,8 @@ export function scoreCANSLIM(data: StockData, marketData?: StockData): StockPick
   else if (score >= 40) rating = "HOLD";
   else rating = "SELL";
   
-  // RELAXED: Lower threshold from 50 to 30 to generate more picks
-  if (score < 30) return null;
+  // Quality gate: min score 50 (restoring original O'Neil standard)
+  if (score < 50) return null;
   
   return {
     symbol: data.symbol,
@@ -266,8 +265,8 @@ export function scoreTechnicalMomentum(
   else if (score >= 30) rating = "HOLD";
   else rating = "SELL";
   
-  // RELAXED: Lower threshold from 45 to 35 to generate more picks
-  if (score < 35) return null;
+  // Quality gate: min score 45 (restoring original threshold — 35 was too permissive)
+  if (score < 45) return null;
   
   return {
     symbol: data.symbol,
@@ -323,8 +322,13 @@ export function scoreComposite(data: StockData): StockPick | null {
   if (data.pe && data.pe > 0 && data.pe < 30) fundamentalScore += 10;
   if (data.marketCap && data.marketCap > 1_000_000_000) fundamentalScore += 10;
   
-  // Regime Adjustment (20 pts)
-  let regimeScore = 20; // Default neutral
+  // Regime Adjustment (20 pts) — dynamic SMA-trend detection
+  // Bull: SMA20 > SMA50 AND price > SMA20 → 20 pts
+  // Neutral: price > SMA50 but not full bull trend → 10 pts
+  // Bear: price below both SMAs → 0 pts
+  let regimeScore = 0;
+  if (currentPrice > sma20 && sma20 > sma50) regimeScore = 20;
+  else if (currentPrice > sma50) regimeScore = 10;
   
   const totalScore = technicalScore + volumeScore + fundamentalScore + regimeScore;
   

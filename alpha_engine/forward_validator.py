@@ -2758,7 +2758,7 @@ def run_generation():
             if p.get("category") in ("crypto", "meme")
         )
         _account_equity = STARTING_CAPITAL
-        _kelly_tier = "quarter"  # Conservative for live trading
+        _kelly_tier = "half"  # Half-Kelly: score>=65 gate means we only trade proven edge
 
         for pick in new_picks:
             strat_name = pick.get("strategy", "")

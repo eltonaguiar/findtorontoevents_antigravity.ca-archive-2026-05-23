@@ -147,6 +147,13 @@ MEME_TOKENS = {
 # picks. They get a separate capped pool for learning/testing only.
 MAX_NON_CRYPTO_PICKS = 3  # max non-crypto picks across ALL tiers
 
+# ── Crypto quality gates (2026-04-07 quant audit) ───────────────────
+# Score-PnL correlation = 0.19 overall, but scores >=65 → +0.69% avg PnL.
+# Enforcing floor at 65 eliminates the noise band that costs money.
+MIN_CRYPTO_SCORE = 65       # smart_score floor — below this we lose money on average
+MIN_CRYPTO_PF = 1.5         # profit factor floor — PF<1.5 systems are net losers
+MIN_CRYPTO_PF_TRADES = 10   # min trades before PF gate applies (avoid small-n noise)
+
 # Banned systems — auto-kill list. Picks from these strategies are always excluded.
 # Cross-AI consensus (ChatGPT + Kimi + internal audit) flagged these as harmful.
 # ── Symbol-level blocklist (2026-04-06 closed-picks audit) ────────
@@ -2650,6 +2657,31 @@ def run():
             # Enforce asset-class TP/SL caps on every non-crypto pick
             _clamp_tp_sl(p)
             _clamp_tp_sl(result)
+        else:
+            # ── Crypto quality gates (2026-04-07 quant audit) ──────────────
+            # Gate 1: smart_score >= 65 — scores below this are net losers on average.
+            _crypto_smart_score = result.get("smart_score", 0) or 0
+            if _crypto_smart_score < MIN_CRYPTO_SCORE:
+                excluded["crypto_low_score"] = excluded.get("crypto_low_score", 0) + 1
+                continue
+            # Gate 2: PF >= 1.5 when strategy has >= 10 trades.
+            # Auto-suspends any system with PF < 1.0 that has proven itself a loser.
+            _crypto_pf = max(
+                _as_float(p.get("strat_fwd_pf"), default=0.0),
+                _as_float(p.get("profit_factor"), default=0.0),
+                _as_float(p.get("bt_profit_factor"), default=0.0),
+            )
+            _crypto_trades = max(
+                int(_as_float(p.get("strat_fwd_trades"), default=0)),
+                int(_as_float(p.get("forward_trades"), default=0)),
+                int(_as_float(p.get("history_trades"), default=0)),
+            )
+            if _crypto_pf > 0 and _crypto_trades >= MIN_CRYPTO_PF_TRADES:
+                if _crypto_pf < MIN_CRYPTO_PF:
+                    _gate = "crypto_low_pf" if _crypto_pf >= 1.0 else "crypto_pf_loser_suspended"
+                    excluded[_gate] = excluded.get(_gate, 0) + 1
+                    continue
+
         # Optional HF-grade gates (config/hf_quality_gates.json, default enabled=false)
         try:
             try:
@@ -3019,7 +3051,9 @@ def run():
         tier = _assign_tier(pick)
         nc_tiers[tier].append(pick)
 
-    tier_limits = {"SCALP": 4, "SWING": 4, "POSITION": 3}
+    # Tier limits: 3+3+2 = 8 max crypto picks (quality over quantity).
+    # 30 mediocre picks → 8 high-conviction picks (Renaissance model).
+    tier_limits = {"SCALP": 3, "SWING": 3, "POSITION": 2}
     scalp_picks = crypto_tiers["SCALP"]
     swing_picks = crypto_tiers["SWING"]
     position_picks = crypto_tiers["POSITION"]
@@ -3064,13 +3098,12 @@ def run():
 
     top = top_scalp + top_swing + top_position
 
-    # ── SAFETY NET: Always output 5-11 picks ──────────────────────────
+    # ── SAFETY NET: Always output 5-8 picks ───────────────────────────
     # If tier-based selection yields fewer than 5 picks, fill from the
     # full scored pool (best by ml_composite) regardless of tier assignment.
-    # This prevents the dashboard from showing 0-1 picks when filters are
-    # too aggressive or when most picks land in the same tier.
+    # Upper cap is 8: quality over quantity (30 picks → 8 high-conviction).
     MIN_SMART_PICKS = 5
-    MAX_SMART_PICKS = 11
+    MAX_SMART_PICKS = 8
     if len(top) < MIN_SMART_PICKS and len(scored) > len(top):
         top_symbols = {p["symbol"] for p in top}
         backfill_candidates = [p for p in scored if p["symbol"] not in top_symbols]
@@ -3112,6 +3145,13 @@ def run():
             "Conviction softfail safety net: added %d picks (no tier S/A/B available)",
             len(sf_picks),
         )
+
+    # Hard cap at MAX_SMART_PICKS (quality over quantity: 8 max)
+    if len(top) > MAX_SMART_PICKS:
+        top = sorted(
+            top, key=lambda x: (-x.get("ml_composite", 0), -x["smart_score"])
+        )[:MAX_SMART_PICKS]
+        log.info("Hard cap: trimmed to %d picks (MAX_SMART_PICKS=%d)", len(top), MAX_SMART_PICKS)
 
     log.info(
         "Tiers: %d SCALP, %d SWING, %d POSITION (showing %d/%d/%d)",
