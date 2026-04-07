@@ -81,7 +81,8 @@ footer { margin-top: 32px; padding-top: 20px; border-top: 1px solid var(--border
       <p><a href="https://github.com/eltonaguiar/findtorontoevents_antigravity.ca/blob/main/docs/HYROTRADER_CHALLENGE_STRATEGY.md">HYROTRADER_CHALLENGE_STRATEGY.md</a></p>
       <p style="margin-top:8px"><a href="https://github.com/eltonaguiar/findtorontoevents_antigravity.ca/blob/main/docs/HYROTRADER_POSITION_SIZES.md">HYROTRADER_POSITION_SIZES.md</a> (5K 2-step + formula)</p>
       <p style="margin-top:8px"><a href="https://github.com/eltonaguiar/findtorontoevents_antigravity.ca/blob/main/docs/HYROTRADER_5K_TWO_STEP_RULES.md">HYROTRADER_5K_TWO_STEP_RULES.md</a> (evaluation table + Hyro-specific notes)</p>
-      <p style="margin-top:10px;font-size:0.88rem;color:var(--dim)">Multi-asset thesis list:</p>
+      <p style="margin-top:10px;font-size:0.88rem;color:var(--dim)">Hyro is <strong>crypto futures/perps only</strong> — picks below are USDT-style hints; match symbols in the Hyro terminal.</p>
+      <p style="margin-top:8px;font-size:0.88rem;color:var(--dim)">Optional macro / multi-asset context (not tradable on Hyro):</p>
       <p><a href="https://github.com/eltonaguiar/findtorontoevents_antigravity.ca/blob/main/docs/PROP_BET_CHALLENGE_PICKS_APRIL2026.md">PROP_BET_CHALLENGE_PICKS_APRIL2026.md</a></p>
       <div id="playbook-extra" style="margin-top:12px;font-size:0.85rem;color:var(--dim)"></div>
     </div>
@@ -334,6 +335,9 @@ footer { margin-top: 32px; padding-top: 20px; border-top: 1px solid var(--border
 
       var pb = data.playbook || {};
       var extra = "";
+      if (pb.multi_asset_note) {
+        extra += "<p style=\"margin-top:8px;font-size:0.82rem\">" + String(pb.multi_asset_note) + "</p>";
+      }
       if (pb.risk_per_trade_pct_account != null) {
         extra += "<p><span class=\"badge\">~" + pb.risk_per_trade_pct_account + "% risk / trade</span> (see strategy doc)</p>";
       }

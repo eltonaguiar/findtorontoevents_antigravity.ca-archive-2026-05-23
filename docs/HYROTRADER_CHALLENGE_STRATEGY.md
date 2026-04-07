@@ -25,7 +25,7 @@ A **later funded / step-2** phase may show different profit steps—re-read Hyro
 
 **Related in this repo**
 
-- Multi-asset **thesis list** (gold, oil, indices, FX, crypto): [`PROP_BET_CHALLENGE_PICKS_APRIL2026.md`](./PROP_BET_CHALLENGE_PICKS_APRIL2026.md)
+- **Macro / multi-asset thesis** (gold, oil, indices, FX + crypto) — context only; **Hyro lists crypto perps/futures only:** [`PROP_BET_CHALLENGE_PICKS_APRIL2026.md`](./PROP_BET_CHALLENGE_PICKS_APRIL2026.md)
 - **Live tracker + JSON:** [findtorontoevents.ca/audit/hyrotrader/](https://findtorontoevents.ca/audit/hyrotrader/) · `audit_dashboard/data/hyrotrader_picks.json`
 
 ---

@@ -72,7 +72,7 @@ test.describe('HyroTrader tracker — data quality & UI', () => {
     await expect(pickRows).toHaveCount(10);
 
     const firstRow = pickRows.first();
-    await expect(firstRow).toContainText(/Gold|Bitcoin|LONG|SHORT/i);
+    await expect(firstRow).toContainText(/Bitcoin|BTC|LONG|SHORT/i);
 
     await expect(page.getByText('Position size', { exact: false })).toBeVisible();
     await expect(page.getByText('Budget snapshot', { exact: false })).toBeVisible();
