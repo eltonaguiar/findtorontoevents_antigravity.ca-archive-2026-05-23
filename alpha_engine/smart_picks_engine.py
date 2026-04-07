@@ -2073,6 +2073,47 @@ def score_pick(pick, live_price, regime_data, now, fear_greed=0):
     return _out
 
 
+_MEGA_WEIGHTS_CACHE: dict[str, float] | None = None
+
+
+def _load_mega_strategy_weights() -> dict[str, float]:
+    """MEGA backtest tier multipliers from config/mega_strategies_integration.json."""
+    global _MEGA_WEIGHTS_CACHE
+    if _MEGA_WEIGHTS_CACHE is not None:
+        return _MEGA_WEIGHTS_CACHE
+    cfgp = Path(__file__).resolve().parent.parent / "config" / "mega_strategies_integration.json"
+    if not cfgp.is_file():
+        _MEGA_WEIGHTS_CACHE = {}
+        return _MEGA_WEIGHTS_CACHE
+    try:
+        cfg = json.loads(cfgp.read_text(encoding="utf-8"))
+        raw = cfg.get("strategy_weights") or {}
+        _MEGA_WEIGHTS_CACHE = {str(k): float(v) for k, v in raw.items()}
+    except Exception:
+        _MEGA_WEIGHTS_CACHE = {}
+    return _MEGA_WEIGHTS_CACHE
+
+
+def _apply_mega_scoring_weights(picks: list) -> None:
+    """Boost confidence for MEGA forward-test picks using research tier weights."""
+    mw = _load_mega_strategy_weights()
+    if not mw:
+        return
+    for p in picks:
+        if not isinstance(p, dict):
+            continue
+        st = str(p.get("strategy") or "")
+        if st not in mw:
+            continue
+        src = str(p.get("source_system") or "").lower().strip()
+        if src != "mega_strategies" and not p.get("_mega_strategy"):
+            continue
+        c = _as_float(p.get("confidence"), default=0.5)
+        mult = float(mw[st])
+        p["confidence"] = min(0.99, c * mult)
+        p["mega_scoring_weight"] = mult
+
+
 def run():
     now = datetime.now(timezone.utc)
     # Load picks from MULTIPLE sources to maximize coverage
@@ -2164,6 +2205,33 @@ def run():
                         picks.append(p)
         except Exception:
             pass
+    # Source 2c: MEGA crypto forward runner (4h signals → mega_strategy_picks.json)
+    mega_path = _DATA / "mega_strategy_picks.json"
+    if mega_path.exists():
+        try:
+            mega_blob = json.loads(mega_path.read_text(encoding="utf-8"))
+            mega_rows = mega_blob.get("picks")
+            if isinstance(mega_rows, list):
+                _mega_added = 0
+                for p in mega_rows:
+                    if not isinstance(p, dict):
+                        continue
+                    p.setdefault("source_system", "mega_strategies")
+                    p.setdefault("category", "crypto")
+                    p.setdefault("asset_class", "CRYPTO")
+                    p.setdefault("_mega_strategy", True)
+                    if not p.get("direction"):
+                        _st = str(p.get("signal_type", "")).upper()
+                        if _st in ("BUY", "LONG"):
+                            p["direction"] = "LONG"
+                        elif _st in ("SELL", "SHORT"):
+                            p["direction"] = "SHORT"
+                    picks.append(p)
+                    _mega_added += 1
+                if _mega_added:
+                    log.info("MEGA forward runner: added %d picks", _mega_added)
+        except Exception as _mega_err:
+            log.warning("MEGA mega_strategy_picks.json load failed: %s", _mega_err)
     # Dedup by symbol+strategy+direction, preferring dashboard-enriched picks.
     merged = {}
     for p in picks:
@@ -2178,6 +2246,7 @@ def run():
         if cur is None or _pick_merge_rank(p) > _pick_merge_rank(cur):
             merged[key] = p
     picks = [p for p in merged.values() if not _is_unvetted_copy_pick(p)]
+    _apply_mega_scoring_weights(picks)
     if not picks:
         log.error("No picks found from any source")
         return {}
