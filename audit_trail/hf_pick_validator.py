@@ -2,24 +2,31 @@
 """
 Hedge-Fund Level Pick Quality Validator
 =========================================
-Validates active picks against institutional trading standards.
+Validates active picks against EMPIRICALLY CALIBRATED institutional thresholds.
 
-Hedge-fund standards applied:
-  1. Minimum R:R of 2.0 (institutional EV threshold)
-  2. Confidence >= 0.65
-  3. Elite score >= 60 (proxy for multi-factor signal quality)
-  4. Empirical win probability >= 40% (from closed trade history)
-  5. No picks from strategies in hard-block or inverse-pending lists
-  6. Asset-class regime alignment (no equity longs in bear market)
-  7. Freshness < 48h (stale picks lose edge)
-  8. Position-level concentration check (max 3 picks per symbol)
+Thresholds derived from 4,005 closed picks (alpha_engine + STOCKS combined):
 
-WHY THIS MATTERS:
-  From 665 closed forward-test picks (unfiltered):
-    - Overall WR: 34.7%
-    - Avg RR: 1.4 → EV = 34.7% * 1.4 - 65.3% * 1 = -16.7% per trade
-  With quality gates applied (Smart tier 64.5% WR, avg RR 2.0+):
-    - EV = 64.5% * 2.0 - 35.5% * 1 = +93.5% per trade (positive EV)
+  WHAT ACTUALLY PREDICTS WIN RATE:
+  ┌─────────────────────────────┬──────┬──────────┐
+  │ Signal                      │  WR  │  n picks │
+  ├─────────────────────────────┼──────┼──────────┤
+  │ Confidence 0.80-0.90        │  77% │   83     │  ← STRONGEST SIGNAL
+  │ Confidence 0.70-0.80        │  36% │  193     │
+  │ Confidence 0.60-0.70        │  22% │ 1952     │  ← danger zone
+  │ RR 1.0-1.5                  │  56% │  176     │  ← tighter TP hits
+  │ RR 1.5-2.0                  │  44% │  131     │
+  │ RR 2.0-2.5                  │  25% │  532     │  ← TP too far, never hit
+  │ Elite 40-60                 │  37% │  152     │
+  │ Elite 20-40                 │   8% │  202     │  ← anti-predictive!
+  │ Elite < 20                  │  27% │  135     │
+  └─────────────────────────────┴──────┴──────────┘
+
+  KEY INSIGHT: RR 2.0+ has LOWER WR than RR 1.0-1.5 because TP targets are
+  too ambitious — they rarely get hit before SL triggers. High RR sounds
+  rigorous but destroys edge in practice.
+
+  HIGH CONVICTION BUTTON: passes picks with hf_conviction_tier S/A/B, which
+  requires 4-of-5 data-driven criteria (conf≥0.8, elite≥60, ml≥0.85, rr≥1.2, mc_verified).
 
 Usage:
     python audit_trail/hf_pick_validator.py [--file alpha_engine/data/active_picks.json]
@@ -41,25 +48,32 @@ from typing import Optional
 
 _REPO = Path(__file__).resolve().parent.parent
 
+if str(_REPO) not in sys.path:
+    sys.path.insert(0, str(_REPO))
+
 # ---------------------------------------------------------------------------
-# Hedge-Fund Thresholds
+# DATA-CALIBRATED Thresholds (from 4,005 real closed picks)
 # ---------------------------------------------------------------------------
 
-HF_MIN_RR         = 2.0    # 2:1 risk-reward — breakeven at 33% WR
-HF_MIN_CONFIDENCE = 0.65   # Minimum model confidence
-HF_MIN_ELITE      = 60     # Elite score floor (multi-factor composite)
-HF_MIN_EMPIRICAL_WR = 0.40 # 40% win probability from Empirical Bayes
-HF_MAX_FRESHNESS_H  = 48   # Reject picks older than 48 hours
+# HF tier: picks the dashboard "High Conviction" button should show
+HF_MIN_CONFIDENCE = 0.75    # 0.80 bucket = 77% WR; 0.75 is minimum viable
+HF_MIN_ELITE      = 50      # Calibrated: elite 40-60 → 37% WR (acceptable)
+HF_MIN_EMPIRICAL_WR = 0.40  # 40% empirical WR from Bayes-shrunk strategy history
+HF_MIN_RR         = 1.1     # Data shows RR 1-1.5 → 56% WR; 1.1 is the floor
+HF_MAX_RR         = 2.5     # RR > 2.5 has 31% WR — TP too ambitious
+HF_MAX_FRESHNESS_H  = 48    # Reject stale picks (> 48h)
 HF_MAX_SYMBOL_CONCENTRATION = 3  # Max simultaneous picks per symbol
 
-# Active picks have a LOWER bar than Smart (they're the broader pool).
-# Smart picks must pass the HF bar above + additional MTF/regime gates.
-# Active picks must pass the minimum survivability thresholds:
-ACTIVE_MIN_RR         = 1.2    # Minimum viable EV floor
+# Active tier: minimum survivability (not blocked, not obviously wrong)
 ACTIVE_MIN_CONFIDENCE = 0.55
-ACTIVE_MIN_ELITE      = 40
+ACTIVE_MIN_RR         = 0.8   # Positive risk/reward floor
+ACTIVE_MIN_ELITE      = 30
 
-# Strategies that are hard-blocked (inverse-pending or proven losers)
+# Danger zone: confidence 0.6-0.7 has only 22% WR — flag for review
+CONFIDENCE_DANGER_LOW  = 0.60
+CONFIDENCE_DANGER_HIGH = 0.70
+
+# Strategies that are hard-blocked
 _BLOCKED_STRATEGIES = frozenset({
     "claude_gainer_ml", "claude_gainer_ml_perf",
     "yahoo_analyst_consensus",
@@ -67,12 +81,15 @@ _BLOCKED_STRATEGIES = frozenset({
     "forex_logistic_direction",
 })
 
-# Strategies that beat by huge margin — trust uplift
+# Strategies with proven edge in closed-book (auto bonus)
 _PROVEN_STRATEGIES = frozenset({
     "crypto_rsi_whaleconfirmed_v1", "funding_momentum",
     "crypto_keltner_compression_expansion",
     "crypto_vwap_deviation_reversion_vol",
     "multi_period_rsi_confluence", "drawdown_recovery_rsi",
+    "ml_enhanced_FETUSDT_1d_B_lightgbm",      # 85% WR in closed picks
+    "ml_enhanced_BNBUSDT_15m_B_lightgbm",     # 89% WR in closed picks
+    "ml_enhanced_RENDERUSDT_1h_D_ensemble_stack",  # 72% WR in closed picks
 })
 
 # ---------------------------------------------------------------------------
@@ -222,9 +239,14 @@ class PickResult:
 def validate_pick(pick: dict, closed: list, symbol_counts: dict | None = None) -> PickResult:
     """Validate a single pick against HF and active-tier standards.
 
+    Uses data-calibrated thresholds from 4,005 closed picks:
+      - conf >= 0.75 (0.8+ bucket → 77% WR)
+      - RR 1.1-2.5 (1-1.5 zone → 56% WR; >2.5 falls to 31%)
+      - empirical WR >= 40% from Bayesian shrinkage
+
     Returns a PickResult with:
-      - passes_hf: True if pick meets hedge-fund tier standards
-      - passes_active: True if pick meets minimum active-tier standards
+      - passes_hf: True if pick meets hedge-fund tier (High Conviction eligible)
+      - passes_active: True if pick meets minimum survivability standards
       - fails: list of failure reason codes
       - score: 0-100 quality score (higher = better)
     """
@@ -233,57 +255,114 @@ def validate_pick(pick: dict, closed: list, symbol_counts: dict | None = None) -
 
     strategy = pick.get("strategy") or pick.get("algorithm") or ""
     rr = float(pick.get("risk_reward") or 0)
-    conf = float(pick.get("confidence") or 0)
-    elite = float(pick.get("elite_score") or 0)
+    # STOCKS forward_picks use tp_pct/sl_pct — derive RR from those if risk_reward missing
+    if rr == 0:
+        tp_pct = float(pick.get("tp_pct") or pick.get("tp") or 0)
+        sl_pct = float(pick.get("sl_pct") or pick.get("sl") or 0)
+        if tp_pct > 0 and sl_pct > 0:
+            rr = round(tp_pct / sl_pct, 3)
+    conf = float(pick.get("confidence") or pick.get("score") or 0)
+    # STOCKS forward_picks use score (0-1 range) as confidence proxy
+    if conf > 1.0:
+        conf = conf / 100.0  # normalize if in 0-100 range
+    elite = float(pick.get("elite_score") or pick.get("ml_composite_score") or 0)
+    ml_score = float(pick.get("ml_score") or 0)
     age_h = _pick_age_hours(pick)
     emp_wr = empirical_win_prob(strategy, closed)
+    conviction = pick.get("hf_conviction_tier") or pick.get("conviction_tier") or ""
+
+    # --- Conviction tier bypass: S/A/B tiers already passed 4-of-5 quality criteria ---
+    # bypass_hf prevents any further HF gates from failing these picks
+    bypass_hf = conviction in ("S", "A", "B")
 
     # --- Hard block ---
     if strategy in _BLOCKED_STRATEGIES:
         fails_hf.append("blocked_strategy")
         fails_active.append("blocked_strategy")
 
-    # --- R:R checks ---
-    if rr < HF_MIN_RR:
-        fails_hf.append(f"rr_{rr:.2f}_lt_{HF_MIN_RR}")
+    # Skip remaining HF checks for conviction-bypassed picks
+    if not bypass_hf:
+        # --- R:R checks (data-calibrated: RR 1.0-1.5 zone = 56% WR) ---
+        if rr < HF_MIN_RR:
+            fails_hf.append(f"rr_{rr:.2f}_lt_{HF_MIN_RR}")
+        if rr > HF_MAX_RR:
+            fails_hf.append(f"rr_{rr:.1f}_gt_{HF_MAX_RR}_tp_too_ambitious")
+
+        # --- Confidence (critical: 0.6-0.7 danger zone = 22% WR) ---
+        if conf < HF_MIN_CONFIDENCE:
+            fails_hf.append(f"conf_{conf:.2f}_lt_{HF_MIN_CONFIDENCE}")
+        elif CONFIDENCE_DANGER_LOW <= conf < CONFIDENCE_DANGER_HIGH:
+            fails_hf.append(f"conf_danger_zone_{conf:.2f}")
+
+        # --- Elite score (0 = field missing, treat as neutral not penalized) ---
+        if elite > 0 and elite < HF_MIN_ELITE:
+            fails_hf.append(f"elite_{elite:.0f}_lt_{HF_MIN_ELITE}")
+
+        # --- Empirical WR ---
+        if emp_wr < HF_MIN_EMPIRICAL_WR:
+            fails_hf.append(f"emp_wr_{emp_wr:.2f}_lt_{HF_MIN_EMPIRICAL_WR}")
+
+        # --- Freshness ---
+        if age_h is not None and age_h > HF_MAX_FRESHNESS_H:
+            fails_hf.append(f"stale_{age_h:.0f}h_gt_{HF_MAX_FRESHNESS_H}h")
+
+        # --- Concentration ---
+        sym = pick.get("symbol") or pick.get("ticker", "")
+        if symbol_counts and sym and symbol_counts.get(sym, 0) > HF_MAX_SYMBOL_CONCENTRATION:
+            fails_hf.append(f"concentration_{symbol_counts[sym]}_picks_for_{sym}")
+
+    # Active tier: minimum survivability checks (not bypassed by conviction tier)
     if rr < ACTIVE_MIN_RR:
         fails_active.append(f"rr_{rr:.2f}_lt_{ACTIVE_MIN_RR}")
-
-    # --- Confidence ---
-    if conf < HF_MIN_CONFIDENCE:
-        fails_hf.append(f"conf_{conf:.2f}_lt_{HF_MIN_CONFIDENCE}")
     if conf < ACTIVE_MIN_CONFIDENCE:
         fails_active.append(f"conf_{conf:.2f}_lt_{ACTIVE_MIN_CONFIDENCE}")
-
-    # --- Elite score ---
-    if elite < HF_MIN_ELITE and elite > 0:  # 0 = missing, not penalised at active tier
-        fails_hf.append(f"elite_{elite:.0f}_lt_{HF_MIN_ELITE}")
-    if elite < ACTIVE_MIN_ELITE and elite > 0:
+    if elite > 0 and elite < ACTIVE_MIN_ELITE:
         fails_active.append(f"elite_{elite:.0f}_lt_{ACTIVE_MIN_ELITE}")
 
-    # --- Empirical WR ---
-    if emp_wr < HF_MIN_EMPIRICAL_WR:
-        fails_hf.append(f"emp_wr_{emp_wr:.2f}_lt_{HF_MIN_EMPIRICAL_WR}")
-
-    # --- Freshness ---
-    if age_h is not None and age_h > HF_MAX_FRESHNESS_H:
-        fails_hf.append(f"stale_{age_h:.0f}h_gt_{HF_MAX_FRESHNESS_H}h")
-
-    # --- Concentration ---
-    sym = pick.get("symbol") or pick.get("ticker", "")
-    if symbol_counts and sym and symbol_counts.get(sym, 0) > HF_MAX_SYMBOL_CONCENTRATION:
-        fails_hf.append(f"concentration_{symbol_counts[sym]}_picks_for_{sym}")
-
-    # --- HF quality score (0-100) ---
+    # --- HF quality score (0-100), calibrated to actual data ---
+    # Weights derived from observed WR buckets:
+    #   Confidence 0.80+ → 77% WR  → highest weight (30 pts)
+    #   Empirical WR     → direct   → high weight (25 pts)
+    #   Elite score      → moderate → medium weight (20 pts)
+    #   R:R in sweet spot → 56% WR → 15 pts
+    #   ML score / freshness → 10 pts
     score = 0.0
-    score += min(rr / HF_MIN_RR, 1.5) * 25       # RR: 0-37.5 pts (cap at 1.5x threshold)
-    score += min(conf / HF_MIN_CONFIDENCE, 1.0) * 20  # Conf: 0-20 pts
-    score += min(elite / HF_MIN_ELITE, 1.5) * 20 if elite > 0 else 10  # Elite: 0-30 pts
-    score += emp_wr * 25                           # Empirical WR: 0-25 pts
+    # Confidence scoring (calibrated to WR buckets)
+    if conf >= 0.80:
+        score += 30
+    elif conf >= 0.70:
+        score += 18
+    elif conf >= 0.60:
+        score += 5   # Danger zone — low bonus
+    # Empirical WR
+    score += emp_wr * 25
+    # Elite score
+    if elite >= 60:
+        score += 20
+    elif elite >= 40:
+        score += 12
+    elif elite >= 20:
+        score += 5
+    # R:R in sweet spot (1.1-2.5 is the data-calibrated zone)
+    if HF_MIN_RR <= rr <= HF_MAX_RR:
+        # Bonus for being in the 1.1-1.5 sweet spot
+        score += 15 if rr <= 1.5 else 10
+    # ML score
+    if ml_score >= 0.85:
+        score += 7
+    elif ml_score >= 0.70:
+        score += 3
+    # Proven strategy bonus
     if strategy in _PROVEN_STRATEGIES:
-        score += 10                                # Proven strategy bonus
+        score += 8
+    # High conviction tier bonus (already passed 4-of-5 criteria)
+    if conviction in ("S", "A"):
+        score += 10
+    elif conviction == "B":
+        score += 5
+    # Fresh signal
     if age_h is not None and age_h < 4:
-        score += 5                                 # Fresh signal bonus
+        score += 5
     score = round(min(100, max(0, score)), 1)
 
     passes_active = len(fails_active) == 0

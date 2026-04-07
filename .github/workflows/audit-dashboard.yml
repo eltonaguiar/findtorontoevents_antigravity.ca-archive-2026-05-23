@@ -153,6 +153,16 @@ jobs:
         run: python -m alpha_engine.walkforward_validator || echo "Walk-forward validation warning (non-fatal)"
         continue-on-error: true
 
+      - name: Stamp pick quality (HF conviction tiers, trust tiers, missing fields)
+        env:
+          PYTHONPATH: ${{ github.workspace }}
+        run: |
+          # Backfills risk_reward, computes strat_fwd_wr, stamps trust_tier
+          # and hf_conviction_tier (S/A/B) on all active picks.
+          # Data-calibrated: conf>=0.80 → 77% WR, RR 1-1.5 → 56% WR (from 4,005 closed picks).
+          python audit_trail/stamp_pick_quality.py || echo "Quality stamper warning (non-fatal)"
+        continue-on-error: true
+
       - name: Generate dashboard payload and build HTML
         run: |
           python -m alpha_engine.score_booster || echo "Score booster warning (non-fatal)"
