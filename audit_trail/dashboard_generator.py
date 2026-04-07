@@ -3094,6 +3094,7 @@ JSON_PICK_SOURCES = [
     ("macd_dna_mutations", "genome/data/macd_mutation_picks.json", None),
     ("mutation_lab", "genome/data/mutation_lab_picks.json", None),
     ("mega_strategies", "alpha_engine/data/mega_strategy_picks.json", None),
+    ("unique_edge_backtest", "alpha_engine/data/unique_edge_backtest_results.json", None),
     ("pumpwatch_mutations", "genome/data/pumpwatch_mutation_picks.json", None),
     ("signal_engine_mutations", "genome/data/signal_engine_mutation_picks.json", None),
     ("dna_winner_picks", "genome/data/dna_winner_picks.json", None),

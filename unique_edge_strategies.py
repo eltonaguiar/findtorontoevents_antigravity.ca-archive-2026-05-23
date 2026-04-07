@@ -6,13 +6,14 @@ UNIQUE EDGE STRATEGIES - Proprietary Trading Algorithms
 All backtests use REAL data from Binance/KuCoin/OKX APIs.
 """
 
-import json, time, statistics
+import json, os, time, statistics
 from datetime import datetime
 from urllib.request import urlopen, Request
 
 BINANCE_MIRRORS = [
+    "https://data-api.binance.vision",
     "https://api.binance.com",
-    "https://api1.binance.com", 
+    "https://api1.binance.com",
     "https://api2.binance.com",
     "https://api3.binance.com",
 ]
@@ -306,11 +307,13 @@ def strategy_smart_money_confluence(candles_15m, candles_1h, candles_4h):
         if volumes[i] > avg_vol * 1.2: alignment_score, reasons = alignment_score + 25, reasons + ["vol_confirm"]
         if alignment_score >= 75 and atr[i] is not None:
             if trend_1h_bull and rsi[i] < 70:
-                entry, sl = closes[i], entry - atr[i] * 1.5
+                entry = closes[i]
+                sl = entry - atr[i] * 1.5
                 signals.append({"type": "LONG", "index": i, "entry": entry, "sl": sl, "tp": entry + atr[i] * 3.0, "rr": 2.0,
                                "reason": f"SMC {alignment_score}/100: {', '.join(reasons)}"})
             elif trend_1h_bear and rsi[i] > 30:
-                entry, sl = closes[i], entry + atr[i] * 1.5
+                entry = closes[i]
+                sl = entry + atr[i] * 1.5
                 signals.append({"type": "SHORT", "index": i, "entry": entry, "sl": sl, "tp": entry - atr[i] * 3.0, "rr": 2.0,
                                "reason": f"SMC {alignment_score}/100: {', '.join(reasons)}"})
     return signals
@@ -392,8 +395,11 @@ def run_extensive_backtests():
                             "total_trades": sum([r["trades"] for r in all_results]),
                             "best_strategy": max(all_results, key=lambda x: x["sharpe"])["strategy"] if all_results else None,
                             "best_symbol": max(all_results, key=lambda x: x["profit_factor"])["symbol"] if all_results else None}}
-    output_path = "e:/findtorontoevents_antigravity.ca/unique_edge_backtest_results.json"
-    with open(output_path, "w") as f: json.dump(summary, f, indent=2)
+    _repo = __file__.replace("\\", "/").rsplit("/", 1)[0]
+    output_path = os.path.join(_repo, "alpha_engine", "data", "unique_edge_backtest_results.json")
+    os.makedirs(os.path.dirname(output_path), exist_ok=True)
+    with open(output_path, "w", encoding="utf-8") as f:
+        json.dump(summary, f, indent=2)
     print("\n" + "=" * 80)
     print("BACKTEST COMPLETE")
     print("=" * 80)

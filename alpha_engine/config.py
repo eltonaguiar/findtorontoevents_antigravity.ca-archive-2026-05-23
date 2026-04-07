@@ -1081,6 +1081,11 @@ STRATEGY_FAMILIES: dict[str, str] = {
     "cmf_zero_line_cross":              "volume",
     "mfi_smart_money_detection":        "volume",
     "crypto_rvol_1h_momentum_scanner":  "volume",
+    "unique_edge_lsr":                "structure",
+    "unique_edge_obb":                "structure",
+    "unique_edge_vdr":                "volume",
+    "unique_edge_vrm":                "volatility",
+    "unique_edge_smc":                "structure",
     # Wave 2 -- Millionaire trader / quant / SMC
     "swing_failure_pattern":            "structure",
     "break_of_structure":               "structure",

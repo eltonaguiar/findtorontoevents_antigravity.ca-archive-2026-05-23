@@ -4009,6 +4009,13 @@ try:
 except ImportError:
     pass
 
+# Unique Edge (LSR / OBB / VDR / VRM / SMC) — 45-pair real-data backtest universe
+try:
+    from unique_edge_live import UNIQUE_EDGE_CRYPTO_STRATEGIES
+    CRYPTO_STRATEGIES.update(UNIQUE_EDGE_CRYPTO_STRATEGIES)
+except ImportError:
+    pass
+
 # Merge advanced strategies (VRP, D&M Momentum, GoPlus Sniper, Alt Dip Amplifier,
 # Enhanced Unlock Scoring, Cascade Volume, DVOL Extreme, Sector Momentum 7d)
 try:
