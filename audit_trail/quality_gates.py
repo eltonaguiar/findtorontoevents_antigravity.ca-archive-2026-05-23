@@ -155,6 +155,44 @@ def _load_streak_cache() -> Dict[str, int]:
 _STREAK_CACHE = _load_streak_cache()
 
 
+# ── DYNAMIC STRATEGY×SYMBOL WR REGISTRY (2026-04-06 ChatGPT enhancement) ──
+# Computes per-(strategy, symbol) WR from closed picks at module load.
+# This fills the gap that STRATEGY_SYMBOL_BONUSES only covers hardcoded pairs.
+# Requires min_trades to avoid overfitting on small samples.
+_STRAT_SYM_WR_CACHE: Dict[tuple, Dict[str, float]] = {}
+
+def _load_strat_sym_wr_cache(min_trades: int = 8) -> Dict[tuple, Dict[str, float]]:
+    """Build {(strategy, symbol): {'wr': float, 'n': int, 'avg_pnl': float}} from closed picks."""
+    cache: Dict[tuple, Dict[str, float]] = {}
+    _path = os.path.join(os.path.dirname(os.path.abspath(__file__)),
+                         "..", "alpha_engine", "data", "closed_picks.json")
+    try:
+        with open(_path, "r", encoding="utf-8") as f:
+            picks = json.load(f)
+    except (FileNotFoundError, json.JSONDecodeError, OSError):
+        return cache
+    from collections import defaultdict
+    grouped: Dict[tuple, list] = defaultdict(list)
+    for p in picks:
+        strat = (p.get("strategy") or "").strip()
+        sym = (p.get("symbol") or "").upper().strip()
+        pnl = float(p.get("pnl_pct") or 0)
+        if strat and sym:
+            grouped[(strat, sym)].append(pnl)
+    for key, pnls in grouped.items():
+        n = len(pnls)
+        if n >= min_trades:
+            wins = sum(1 for x in pnls if x > 0)
+            cache[key] = {
+                "wr": wins / n,
+                "n": n,
+                "avg_pnl": sum(pnls) / n,
+            }
+    return cache
+
+_STRAT_SYM_WR_CACHE = _load_strat_sym_wr_cache()
+
+
 # ── FUNDING RATE SIGNALS: module-level cache (loaded once per scoring run) ──
 _FUNDING_RATE_CACHE: Optional[Dict[str, Any]] = None
 
@@ -990,8 +1028,9 @@ ASSET_CLASS_BONUSES = {
     "FOREX": 4,       # 55.7% WR, +3.1% PnL, PF 2.12, 61 trades
     "CRYPTO": 0,      # 49.8% WR baseline, 1000 trades
     "COMMODITY": -3,  # 52.5% WR, -0.6% PnL, PF 0.97, 61 trades (break-even)
-    # Soft caution vs old -60 hard block; lets multi_asset futures feed surface on /audit
-    "FUTURES": -12,
+    # 2026-04-06: HARDENED from -12 to -30. Comprehensive audit confirms 0% WR on futures.
+    # Still visible on /audit (not in BLOCKED_ASSET_CLASSES) but heavily penalized.
+    "FUTURES": -30,
 }
 
 # Broken/delisted symbols generating phantom trades — HARD BLOCK (2026-04-03 data mining)
@@ -1013,6 +1052,9 @@ BLOCKED_SYMBOLS = {
     "APEUSDT",     # <$2M 24h volume — illiquid altcoin
     "INJUSDT",     # <$2M 24h volume — illiquid altcoin
     "DYDXUSDT",    # <$2M 24h volume — illiquid altcoin
+    # 2026-04-06: Feedback portfolio serial killers — persistent LONG losers
+    "JTOUSDT",     # 32.1% WR LONG, -3.3% avg PnL — serial killer across books
+    "TAOUSDT",     # 32.1% WR LONG, -3.6% avg PnL — serial killer across books
 }
 
 # ── Dashboard Visibility Filters: Hard-rejects that suppress picks ──
@@ -1858,6 +1900,17 @@ def _apply_score_penalties(pick: Dict[str, Any]) -> None:
         score -= 3
         penalties.append(f"conf_low({conf:.2f}):-3")
 
+    # 2026-04-06: ELITE SCORE OVERCONFIDENCE CAP (ChatGPT verified)
+    # elite 71-80 = 60.8% WR (BEST bucket), elite 91-100 = 46.2% WR
+    # Scores above 80 correlate with WORSE outcomes — overconfidence effect.
+    _elite_sc = _float(pick.get("elite_score") or 0)
+    if _elite_sc > 90:
+        score -= 8
+        penalties.append(f"elite_overconfidence({_elite_sc:.0f}):-8")
+    elif _elite_sc > 80:
+        score -= 4
+        penalties.append(f"elite_high_cap({_elite_sc:.0f}):-4")
+
     edge_wr = _effective_forward_wr_ratio(pick)
     edge_trades = _effective_forward_trades(pick)
     if conf > SMART_PICKS_MAX_CONFIDENCE:
@@ -2143,6 +2196,31 @@ def _apply_score_penalties(pick: Dict[str, Any]) -> None:
         score += strat_sym_bonus
         penalties.append(f"strat_sym({strategy[:20]}_{symbol}):{strat_sym_bonus:+d}")
 
+    # 6b. DYNAMIC STRATEGY×SYMBOL WR — 2026-04-06 (ChatGPT enhancement)
+    # Fills the gap where STRATEGY_SYMBOL_BONUSES only covers ~25 hardcoded pairs.
+    # Uses closed_picks.json to compute per-(strategy, symbol) WR dynamically.
+    # Only fires if the hardcoded table didn't already score this pair.
+    if strat_sym_bonus == 0 and _STRAT_SYM_WR_CACHE:
+        _dyn = _STRAT_SYM_WR_CACHE.get(strat_sym_key)
+        if _dyn and _dyn["n"] >= 8:
+            _dyn_wr = _dyn["wr"]
+            _dyn_n = _dyn["n"]
+            if _dyn_wr >= 0.85 and _dyn_n >= 15:
+                score += 20
+                penalties.append(f"dyn_strat_sym_gold({strategy[:15]}×{symbol},wr={_dyn_wr:.0%},n={_dyn_n}):+20")
+            elif _dyn_wr >= 0.70 and _dyn_n >= 10:
+                score += 12
+                penalties.append(f"dyn_strat_sym_strong({strategy[:15]}×{symbol},wr={_dyn_wr:.0%},n={_dyn_n}):+12")
+            elif _dyn_wr >= 0.55:
+                score += 5
+                penalties.append(f"dyn_strat_sym_decent({strategy[:15]}×{symbol},wr={_dyn_wr:.0%},n={_dyn_n}):+5")
+            elif _dyn_wr < 0.35:
+                score -= 15
+                penalties.append(f"dyn_strat_sym_loser({strategy[:15]}×{symbol},wr={_dyn_wr:.0%},n={_dyn_n}):-15")
+            elif _dyn_wr < 0.45:
+                score -= 8
+                penalties.append(f"dyn_strat_sym_weak({strategy[:15]}×{symbol},wr={_dyn_wr:.0%},n={_dyn_n}):-8")
+
     # 7. REGIME DRIFT DETECTION — DATA 2026-04-04 (regime analysis):
     #    ml_enhanced_stack: BTC 14% WR vs ALT 51% WR (37pp gap) → block BTC
     #    ml_enhanced_lightgbm: LONG 49% vs SHORT 68% (19pp gap) → prefer SHORT
@@ -2277,6 +2355,26 @@ def _apply_score_penalties(pick: Dict[str, Any]) -> None:
             score -= 8
             penalties.append(f"null_ml_dual_source:-8")
         # n_sources >= 3 with null ml: confluence carries, no extra penalty
+
+    # 4c. ML_SCORE DAMPENING — 2026-04-06 (ChatGPT + Score Calibration Audit)
+    # ml_score r=-0.012 (noise) in quality_gates pipeline. ChatGPT delta analysis:
+    # Winners avg ml_score=4.48 vs Losers avg=4.74 (Δ=-0.26 — anti-predictive).
+    # elite_scorer.py gives ml_score 0-25 pts, which inflates composite scores
+    # without adding predictive power. Apply a dampener: if ml_score contribution
+    # is high (>= 15 pts in elite_scorer) but forward_wr is weak, penalize.
+    # This doesn't zero ml_score (too risky) but clips its upside influence.
+    _ml_raw = _float(pick.get("ml_score") or 0)
+    _ml_comp_raw = _float(pick.get("ml_composite_score") or 0)
+    _elite_raw = _float(pick.get("elite_score") or 0)
+    if _ml_raw > 0 or _ml_comp_raw > 0:
+        _best_ml = max(_ml_raw, _ml_comp_raw)
+        # If ml is high but forward evidence is weak, clip the ml inflation
+        if _best_ml >= 70 and strat_fwd_wr < 0.45 and strat_fwd_trades >= 5:
+            score -= 8
+            penalties.append(f"ml_overfit_damper(ml={_best_ml:.0f},fwd_wr={strat_fwd_wr:.0%}):-8")
+        elif _best_ml >= 80 and strat_fwd_wr < 0.50:
+            score -= 5
+            penalties.append(f"ml_mild_damper(ml={_best_ml:.0f},fwd_wr={strat_fwd_wr:.0%}):-5")
 
     # 5. TECHNICAL BIAS ALIGNMENT (58.8% WR aligned vs 43.1% misaligned)
     direction = str(pick.get("direction", pick.get("signal_type", "")) or "").upper()
@@ -2640,6 +2738,32 @@ def _apply_score_penalties(pick: Dict[str, Any]) -> None:
         if _regime_src_penalty:
             score += _regime_src_penalty
             penalties.append(f"regime_killswitch_bear_long({source}):{_regime_src_penalty}")
+
+    # Q5d. REGIME-DIRECTION GATE FOR MID-CAPS — 2026-04-06 (reconciliation feedback)
+    # Dashboard+feedback reconciliation: mid-cap LONGs die in BEAR regime (10% WR, -3.19% avg)
+    # but mid-cap SHORTs thrive (71% WR, +1.70%). Majors (BTC/ETH/SOL/BNB/XRP) still OK for LONG.
+    # This gate fires on BEAR/WEAK regime data and penalizes mid-cap LONGs / boosts alt SHORTs.
+    _MAJOR_SYMBOLS = {"BTCUSDT", "ETHUSDT", "SOLUSDT", "BNBUSDT", "XRPUSDT"}
+    _PROVEN_SHORT_ALTS = {"PEPEUSDT", "DOGEUSDT", "SHIBUSDT", "FETUSDT", "MANTAUSDT"}
+    _is_weak_regime = (
+        _is_bear_regime
+        or "WEAK" in _regime_at_entry
+        or "RANGING" in _regime_at_entry
+        or "CHOP" in _regime_at_entry
+    )
+    if _is_weak_regime and _symbol not in _MAJOR_SYMBOLS:
+        if direction in ("LONG", "BUY"):
+            # Mid-cap LONGs in BEAR = 10% WR per feedback portfolio — heavy penalty
+            score -= 18
+            penalties.append(f"regime_midcap_long_block({_symbol},bear):-18")
+        elif direction in ("SHORT", "SELL") and _symbol in _PROVEN_SHORT_ALTS:
+            # Alt SHORTs work in BEAR regime: 71% WR per feedback
+            score += 12
+            penalties.append(f"regime_alt_short_proven({_symbol},bear):+12")
+        elif direction in ("SHORT", "SELL"):
+            # Other SHORTs in bear also get mild boost (general bear SHORT edge)
+            score += 5
+            penalties.append(f"regime_short_bear({_symbol}):+5")
 
     # Q6. MOMENTUM GAINER PATTERN BONUS (paradigm shift discovery 2026-04-01)
     # Peer analysis of 18 top crypto gainers revealed pumps are preceded by:
@@ -3190,13 +3314,28 @@ SYMBOL_DIRECTION_BONUSES: Dict[tuple, int] = {
 
 # Strategy+Symbol combos with extreme edge (5+ trades)
 STRATEGY_SYMBOL_BONUSES: Dict[tuple, int] = {
-    ("st_fear_greed_contrarian", "AVAXUSDT"): 10,
-    ("st_fear_greed_contrarian", "LTCUSDT"): 10,
-    ("st_fear_greed_contrarian", "NEARUSDT"): 8,
-    ("st_fear_greed_contrarian", "LINKUSDT"): 8,
-    ("st_fear_greed_contrarian", "DOTUSDT"): 8,
-    ("st_fear_greed_contrarian", "UNIUSDT"): -15,  # STRENGTHENED: 0/4 WR, all SL/expired losses
-    ("st_fear_greed_contrarian", "SOLUSDT"): -5,
+    # ── st_fear_greed_contrarian: CROWN JEWEL per-symbol WR (ChatGPT verified 3500 picks) ──
+    # GOLD MINE tier (WR >= 90%, n >= 10)
+    ("st_fear_greed_contrarian", "DOTUSDT"): 25,   # 97.5% WR, n=40, +2.64% avg
+    ("st_fear_greed_contrarian", "LTCUSDT"): 25,   # 100% WR, n=23, +1.70% avg
+    ("st_fear_greed_contrarian", "NEARUSDT"): 25,   # 100% WR, n=12, +2.46% avg
+    ("st_fear_greed_contrarian", "LINKUSDT"): 20,   # 100% WR, n=9, +2.39% avg (small n)
+    ("st_fear_greed_contrarian", "ATOMUSDT"): 20,   # 100% WR, n=11, +2.20% avg
+    ("st_fear_greed_contrarian", "DOGEUSDT"): 20,   # 100% WR, n=11, +1.58% avg
+    ("st_fear_greed_contrarian", "XRPUSDT"): 20,   # 90.9% WR, n=33, +1.72% avg
+    ("st_fear_greed_contrarian", "SUIUSDT"): 18,   # 88.9% WR, n=36, +3.17% avg (best avg PnL!)
+    ("st_fear_greed_contrarian", "BNBUSDT"): 15,   # 92.6% WR, n=27, +1.16% avg
+    ("st_fear_greed_contrarian", "ADAUSDT"): 15,   # 89.5% WR, n=19, +1.45% avg
+    ("st_fear_greed_contrarian", "AVAXUSDT"): 15,   # 100% WR, n=1 (small but perfect)
+    ("st_fear_greed_contrarian", "SOLUSDT"): 10,   # 85.1% WR, n=47, +1.20% avg
+    ("st_fear_greed_contrarian", "ETHUSDT"): 10,   # 100% WR, n=5, small sample
+    ("st_fear_greed_contrarian", "BTCUSDT"): 8,    # 100% WR, n=6, small sample
+    # MARGINAL/WEAK tier (WR < 65% or high drawdown)
+    ("st_fear_greed_contrarian", "TRXUSDT"): -3,   # 84.6% WR but only +0.67% avg — marginal
+    ("st_fear_greed_contrarian", "OPUSDT"): -10,   # 61.9% WR, n=21 — below threshold
+    ("st_fear_greed_contrarian", "APTUSDT"): -12,  # 60.3% WR, n=58 — large sample, still weak
+    ("st_fear_greed_contrarian", "UNIUSDT"): -20,  # 33.3% WR, n=45, -1.04% avg — BLOCK
+    # ── Other strategy×symbol edges ──
     ("claude_gainer_1h", "XMR"): -25,
     ("enhanced_ml_A_xgboost", "TRXUSDT"): -20,
     ("quan_engine_scalp", "BTCUSDT"): -15,
@@ -3535,7 +3674,11 @@ def passes_smart_gate(pick: Dict[str, Any]) -> bool:
     if not passes_active_gate(pick):
         return False
 
-    # ── THREE-TIER SYSTEM GATE (Kimi adaptation, 2026-04-05) ──
+    # 2026-04-06: Fear-greed hard block for proven losing symbols
+    if is_fear_greed_blocked(pick):
+        return False
+
+    # -- THREE-TIER SYSTEM GATE (Kimi adaptation, 2026-04-05) --
     # SANDBOX strategies need score >= 75 to qualify for Smart Picks.
     # VALIDATING strategies use the normal per-asset-class floor.
     # PROVEN strategies get a -10 score floor discount (they've earned it).
@@ -3726,6 +3869,17 @@ def passes_smart_gate(pick: Dict[str, Any]) -> bool:
         ):
             logger.debug("Smart gate: crypto consensus lacks trusted edge")
             return False
+
+    # Fear/greed × loser symbols + optional Tier-1 institutional rules (config/hf_conviction_stack.json)
+    try:
+        from alpha_engine.conviction_stack import audit_smart_gate_institutional_fail
+
+        _cstack_fail = audit_smart_gate_institutional_fail(pick)
+        if _cstack_fail:
+            logger.debug("Smart gate: conviction_stack (%s)", _cstack_fail)
+            return False
+    except Exception:
+        pass
 
     return True
 
@@ -4029,5 +4183,114 @@ def get_pick_rationale(pick: Dict[str, Any]) -> Dict[str, Any]:
     
     rationale["checks"] = checks
     rationale["passed_all"] = all(checks.values())
-    
+
     return rationale
+
+
+# ── KELLY POSITION SIZING (2026-04-06 — biggest missing piece per ChatGPT audit) ──
+# Wires dynamic_kelly_sizer math into the scoring pipeline.
+# Picks get a recommended_position_pct field for TV paper trading.
+
+# Fear-greed symbol gate: hard block (not just penalty) for proven losers
+_FEAR_GREED_BLOCKED_SYMBOLS = {"UNIUSDT", "APTUSDT", "OPUSDT"}
+
+def is_fear_greed_blocked(pick: Dict[str, Any]) -> bool:
+    """Return True if this is a fear_greed pick on a blocked symbol — hard reject."""
+    strat = (pick.get("strategy") or "").lower()
+    sym = (pick.get("symbol") or "").upper()
+    if "fear_greed" in strat and sym in _FEAR_GREED_BLOCKED_SYMBOLS:
+        return True
+    return False
+
+
+def calculate_kelly_position_pct(
+    pick: Dict[str, Any],
+    portfolio_dd_pct: float = 0.0,
+    kelly_fraction: float = 0.25,
+) -> float:
+    """Calculate recommended position size % using half/quarter-Kelly with conviction scaling.
+
+    Returns a percentage of portfolio balance (e.g. 3.5 = 3.5%).
+
+    Formula:
+        kelly_raw = (p * b - q) / b
+        where p = win_rate, q = 1-p, b = avg_win / avg_loss
+        position = kelly_raw * kelly_fraction * conviction_mult * dd_mult
+
+    Conviction multiplier (from final score):
+        score >= 70: 1.0x (full size)
+        score 50-69: 0.6x (moderate)
+        score 30-49: 0.3x (small)
+        score < 30:  0.0x (don't trade)
+
+    Drawdown multiplier:
+        DD < 5%:   1.0x
+        DD 5-10%:  0.75x
+        DD 10-15%: 0.50x
+        DD > 15%:  0.25x (survival mode)
+    """
+    MIN_SIZE = 0.5    # Floor: 0.5% of portfolio
+    MAX_SIZE = 10.0   # Ceiling: 10% of portfolio
+    DEFAULT_SIZE = 2.0
+
+    # Hard block
+    if is_fear_greed_blocked(pick):
+        return 0.0
+
+    # Get strategy×symbol WR from dynamic registry or forward_wr
+    strat = (pick.get("strategy") or "").strip()
+    sym = (pick.get("symbol") or "").upper().strip()
+    _dyn = _STRAT_SYM_WR_CACHE.get((strat, sym))
+
+    if _dyn and _dyn["n"] >= 10:
+        wr = _dyn["wr"]
+        avg_pnl = _dyn["avg_pnl"]
+    else:
+        wr = _effective_forward_wr_ratio(pick)
+        avg_pnl = 0.0  # Unknown, use default
+
+    if wr <= 0 or wr >= 1.0:
+        return DEFAULT_SIZE
+
+    # Estimate avg_win and avg_loss from WR and avg_pnl
+    # If we have strat×sym data with avg_pnl, use that for direction
+    # Otherwise fall back to generic R:R ratio
+    rr = _trade_rr(pick)
+    if rr <= 0:
+        rr = 1.5  # default
+
+    # Kelly formula: f* = (p * b - q) / b
+    p = wr
+    q = 1.0 - p
+    b = rr  # approximate avg_win/avg_loss ratio
+    kelly_raw = (p * b - q) / b if b > 0 else 0.0
+
+    if kelly_raw <= 0:
+        return MIN_SIZE  # No edge detected — minimum position
+
+    # Apply kelly fraction (quarter-Kelly = institutional standard)
+    kelly_sized = kelly_raw * kelly_fraction * 100.0  # Convert to percentage
+
+    # Conviction multiplier from final score
+    score = _float(pick.get("score") or pick.get("elite_score") or 0)
+    if score >= 70:
+        conv_mult = 1.0
+    elif score >= 50:
+        conv_mult = 0.6
+    elif score >= 30:
+        conv_mult = 0.3
+    else:
+        return 0.0  # Don't trade low-conviction picks
+
+    # Drawdown multiplier
+    if portfolio_dd_pct < 5.0:
+        dd_mult = 1.0
+    elif portfolio_dd_pct < 10.0:
+        dd_mult = 0.75
+    elif portfolio_dd_pct < 15.0:
+        dd_mult = 0.50
+    else:
+        dd_mult = 0.25
+
+    position_pct = kelly_sized * conv_mult * dd_mult
+    return max(MIN_SIZE, min(MAX_SIZE, round(position_pct, 2)))
