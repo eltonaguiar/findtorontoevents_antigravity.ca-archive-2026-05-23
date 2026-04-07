@@ -11824,6 +11824,15 @@ def generate():
     except Exception as e:
         print(f"  [DUPLICATE TAG] Failed (non-fatal): {e}")
 
+    # Supplementary boost-based ranking (config/scoring_enhancement.json) — does not replace gates.
+    try:
+        from alpha_engine.scoring_enhancement import apply_enhanced_scoring_to_payload
+
+        apply_enhanced_scoring_to_payload(payload)
+        log.info("  Enhanced scoring (enhanced_score / enhanced_ranked) applied")
+    except Exception as _es_err:
+        log.debug("Enhanced scoring skipped: %s", _es_err)
+
     payload_json = json.dumps(payload, indent=2, default=str)
     _write_text_file(out_path, payload_json)
 

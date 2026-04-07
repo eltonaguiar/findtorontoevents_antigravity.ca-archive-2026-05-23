@@ -169,25 +169,6 @@ MAJOR_SYMBOLS = {
     "ADAUSDT", "AVAXUSDT", "DOGEUSDT", "SHIBUSDT", "LTCUSDT",
 }
 
-# ── CONVICTION TIER SYMBOL SETS (2026-04-08 final answer framework) ──────────
-# Derived from: 3,500-pick closed corpus + portfolio feedback (dashboard vs live).
-# TIER S: st_fear_greed_contrarian on these 5 symbols = 95%+ expected WR
-# TIER A path 1: same strategy, expanded winning symbols = 80-90% expected WR
-# TIER A path 2: alt SHORTs on these 4 in BEAR regime = 71%+ WR (feedback)
-CONV_TIER_S_SYMBOLS = frozenset({
-    "DOTUSDT",   # fear_greed×DOT = 97.5% WR / 40 picks
-    "SUIUSDT",   # fear_greed×SUI = 88.9% WR / 36 picks
-    "LTCUSDT",   # fear_greed×LTC = 100% WR / 23 picks
-    "NEARUSDT",  # fear_greed×NEAR = 100% WR / 12 picks
-    "XRPUSDT",   # fear_greed×XRP — top-5 proven symbols
-})
-CONV_TIER_A_LONG_SYMBOLS = frozenset({
-    "LINKUSDT", "ATOMUSDT", "AVAXUSDT", "SOLUSDT", "ADAUSDT", "BNBUSDT",
-})
-CONV_TIER_A_BEAR_SHORT_SYMBOLS = frozenset({
-    "PEPEUSDT", "DOGEUSDT", "SHIBUSDT", "SOLUSDT",  # 71% WR SHORTs in BEAR (feedback)
-})
-
 BANNED_SYSTEMS = {
     "volume_spike_backfill",
     "winner_pattern_precursor",
@@ -2084,79 +2065,6 @@ def score_pick(pick, live_price, regime_data, now, fear_greed=0):
             )
     except Exception:
         pass
-
-    # ── CONVICTION TIER CLASSIFICATION (2026-04-08 final answer framework) ──────
-    # Based on dashboard audit + live portfolio feedback reconciliation.
-    # Only picks qualifying for Tier S, A, or B are propagated as smart picks.
-    # "EVERYTHING ELSE: Don't trade it." — hard filter, not just a label.
-    #
-    # TIER S (95%+ expected WR): st_fear_greed_contrarian × proven symbols
-    #   + PROVEN_WINNERS + FWD_WR>=55% + LONG + bull/neutral + elite 41-80
-    # TIER A (80-90% WR):  same strategy + expanded symbols OR bear SHORTs
-    # TIER B (60-70% WR):  BTC/ETH LONGs with PROVEN strategy, or INTRADAY BUY
-    _sym_u = sym.upper()
-    _is_fg_strat = "fear_greed_contrarian" in str(strat_name).lower()
-    _is_proven_strat = strat_name in PROVEN_WINNERS
-    _regime_lower = str(regime).lower()
-    _is_bull_neutral = _regime_lower in ("bull", "bullish", "neutral", "ranging", "sideways")
-    _is_bear_regime = _regime_lower in ("bear", "bearish", "weak", "downtrend", "crash")
-    _cvt_long = direction in ("LONG", "BUY")
-    _cvt_short = direction in ("SHORT", "SELL")
-    _fwd_ok = _fwd_wr_pct >= 55.0
-    _elite_sweet = 41 <= elite <= 80
-
-    conviction_tier = None
-
-    # TIER S: st_fear_greed_contrarian × {DOT/SUI/LTC/NEAR/XRP} — crown jewel
-    if (
-        _is_fg_strat
-        and _sym_u in CONV_TIER_S_SYMBOLS
-        and _is_proven_strat
-        and _fwd_ok
-        and _cvt_long
-        and _is_bull_neutral
-        and _elite_sweet
-    ):
-        conviction_tier = "S"
-
-    # TIER A path 1: same strategy, expanded winning symbols
-    elif (
-        _is_fg_strat
-        and _sym_u in CONV_TIER_A_LONG_SYMBOLS
-        and (_is_proven_strat or _fwd_ok)
-        and _cvt_long
-        and _is_bull_neutral
-        and _elite_sweet
-    ):
-        conviction_tier = "A"
-
-    # TIER A path 2: alt SHORTs (PEPE/DOGE/SHIB/SOL) in BEAR regime only
-    elif (
-        _cvt_short
-        and _sym_u in CONV_TIER_A_BEAR_SHORT_SYMBOLS
-        and _is_bear_regime
-        and _fwd_ok
-    ):
-        conviction_tier = "A"
-
-    # TIER B path 1: BTC or ETH LONG with any PROVEN strategy
-    elif _cvt_long and _sym_u in {"BTCUSDT", "ETHUSDT"} and _is_proven_strat:
-        conviction_tier = "B"
-
-    # TIER B path 2: INTRADAY (SCALP) pick with BUY technical verdict
-    elif (
-        pick_mode in ("SCALP", "INTRADAY")
-        and _technical_verdict == "BUY"
-        and _cvt_long
-    ):
-        conviction_tier = "B"
-
-    _out["conviction_tier"] = conviction_tier
-
-    # Hard gate: unclassified picks are NOT smart picks
-    if conviction_tier is None and not _out["_filter"]:
-        _out["_filter"] = "no_conviction_tier"
-
     return _out
 
 

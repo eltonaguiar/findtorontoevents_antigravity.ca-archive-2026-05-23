@@ -7451,7 +7451,11 @@ function toxicConcBadgeHtml(s) {
   return '<span style="display:inline-block;margin-left:4px;padding:1px 6px;border-radius:4px;font-size:9px;font-weight:700;background:rgba(239,68,68,0.22);color:#fecaca;border:1px solid rgba(239,68,68,0.5);cursor:help;vertical-align:middle" title="' + tip + '">TOXIC ' + sym + '</span>';
 }
 
+<<<<<<< Updated upstream
 // Hedge-fund conviction tiers (S / A / B) — payload: extreme_conviction + hf_conviction_tier on picks
+=======
+// Hedge-fund conviction tiers (S / A / B) — data from payload extreme_conviction + per-pick hf_conviction_tier
+>>>>>>> Stashed changes
 function buildHedgeFundConvictionSection() {
   var act = (D.picks && D.picks.active) ? D.picks.active : [];
   var ec = D.extreme_conviction || {};
@@ -7502,17 +7506,28 @@ function buildHedgeFundConvictionSection() {
   var title = '<h2 style="margin:0 0 8px;font-size:17px;background:linear-gradient(90deg,#fbbf24,#22d3ee);-webkit-background-clip:text;-webkit-text-fill-color:transparent;background-clip:text;font-weight:800">Extremely high conviction (HF tiers)</h2>';
   var sub = '<p style="font-size:12px;color:#94a3b8;margin:0 0 10px">Distinct from <strong>Smart Picks</strong> and <strong>Verified Alpha</strong>. Config: <code style="font-size:10px">config/hf_conviction_tiers.json</code></p>';
 
+<<<<<<< Updated upstream
   var openActiveBtn = '<button type="button" style="margin-top:12px;background:var(--card);color:var(--cyan);border:1px solid var(--cyan);border-radius:6px;padding:8px 14px;font-size:12px;cursor:pointer;font-weight:600" onclick="document.querySelectorAll(\'.tab-btn\').forEach(function(b){b.classList.remove(\'active\');});document.querySelectorAll(\'.tab-content\').forEach(function(c){c.classList.remove(\'active\');});var _tb=document.querySelector(\'[data-tab=&quot;active&quot;]\');if(_tb)_tb.classList.add(\'active\');var _ta=document.getElementById(\'tab-active\');if(_ta)_ta.classList.add(\'active\');if(typeof renderSummary===\'function\')renderSummary();if(typeof renderPicks===\'function\')renderPicks();if(typeof renderVerifiedAlpha===\'function\')renderVerifiedAlpha();">Open Active Picks tab</button>';
 
   if (!sRows && !aRows && !bRows) {
     return head + title + sub + disclaimer + criteria + countLine +
       '<p style="font-size:12px;color:var(--orange);margin:0">No <em>visible</em> active picks match Tier S/A/B right now. Typical causes: missing regime fields, forward WR/trades below thresholds, or non-matching strategies. Compare &ldquo;full pool&rdquo; counts after enabling &ldquo;Show all picks&rdquo; on Active.</p>' + openActiveBtn + '</div>';
+=======
+  if (!sRows && !aRows && !bRows) {
+    return head + title + sub + disclaimer + criteria + countLine +
+      '<p style="font-size:12px;color:var(--orange);margin:0">No <em>visible</em> active picks match Tier S/A/B right now. Typical causes: missing regime fields, forward WR/trades below thresholds, or non-matching strategies. Use counts above (full pool) after enabling &ldquo;Show all picks&rdquo; on Active if needed.</p></div>';
+>>>>>>> Stashed changes
   }
 
   var tableHead = '<thead><tr><th>Tier</th><th>Symbol</th><th>Dir</th><th>Strategy</th><th class="num">Elite</th><th class="num">Fwd WR</th><th>Regime</th><th>Rule tag</th></tr></thead>';
   return head + title + sub + disclaimer + criteria + countLine +
     '<div style="overflow-x:auto"><table class="data-table" style="margin:0">' + tableHead + '<tbody>' + sRows + aRows + bRows + '</tbody></table></div>' +
+<<<<<<< Updated upstream
     openActiveBtn + '</div>';
+=======
+    '<button type="button" class="hf-tier-open-active" style="margin-top:12px;background:var(--card);color:var(--cyan);border:1px solid var(--cyan);border-radius:6px;padding:8px 14px;font-size:12px;cursor:pointer;font-weight:600">Open Active Picks tab</button>' +
+    '</div>';
+>>>>>>> Stashed changes
 }
 
 // ?? Overview tab ??
@@ -11810,6 +11825,103 @@ function renderAgreementMatrix() {
     return Math.min(composite, 1.0);
   }
 
+  // Supplementary 0–100 boost model (mirrors alpha_engine/scoring_enhancement.py). Server also sends enhanced_score.
+  // Keep computePickScore() as the 0–1 agreement-matrix signal — do not replace it.
+  function computeEnhancedDashboardScore(p) {
+    const cfgPrior = 0.45;
+    const shrinkK = 20;
+    let fwd = parseFloat(p.strat_fwd_wr != null ? p.strat_fwd_wr : p.forward_wr);
+    let fwdN = parseInt(p.strat_fwd_trades || p.forward_trades || 0, 10) || 0;
+    let shrunken = cfgPrior;
+    if (Number.isFinite(fwd) && fwd > 0 && fwdN > 0) {
+      const wr = fwd > 1 ? fwd / 100 : fwd;
+      shrunken = fwdN >= shrinkK ? wr : (wr * fwdN + cfgPrior * shrinkK) / (fwdN + shrinkK);
+    } else {
+      const hw = parseFloat(p.history_wr_bayes != null ? p.history_wr_bayes : p.history_wr);
+      if (Number.isFinite(hw) && hw > 0) {
+        const w = hw > 1 ? hw / 100 : hw;
+        shrunken = w * 0.3 + cfgPrior * 0.7;
+      }
+    }
+    let fwScore = 0;
+    if (shrunken >= 0.7) fwScore = 30;
+    else if (shrunken >= 0.65) fwScore = 25 + (shrunken - 0.65) * 100;
+    else if (shrunken >= 0.55) fwScore = 18 + (shrunken - 0.55) * 70;
+    else if (shrunken >= 0.5) fwScore = 10 + (shrunken - 0.5) * 160;
+    else if (shrunken >= 0.4) fwScore = 3 + (shrunken - 0.4) * 70;
+    else fwScore = Math.max(0, shrunken * 7.5);
+
+    const AFF = [
+      ['fear_greed_contrarian', 'DOTUSDT', 25], ['fear_greed_contrarian', 'SUIUSDT', 22],
+      ['fear_greed_contrarian', 'LTCUSDT', 22], ['fear_greed_contrarian', 'XRPUSDT', 20],
+      ['fear_greed_contrarian', 'NEARUSDT', 20], ['obv_support_divergence', 'ARBUSDT', 18],
+      ['rsi_vol_bounce', 'UNIUSDT', 18], ['keltner', 'BTCUSDT', 15]
+    ];
+    const st = (p.strategy || '').toLowerCase();
+    const sy = (p.symbol || '').toUpperCase();
+    let affScore = 0;
+    for (let i = 0; i < AFF.length; i++) {
+      if (st.indexOf(AFF[i][0]) >= 0 && sy === AFF[i][1]) { affScore = AFF[i][2]; break; }
+    }
+
+    const dir = (p.direction || 'LONG').toUpperCase();
+    const reg = ((p.regime || p.btc_regime || 'neutral') + '').toLowerCase();
+    let regScore = 8;
+    if (/bull|uptrend|trending_up|strong_bull/.test(reg)) regScore = (dir === 'LONG' || dir === 'BUY') ? 20 : 5;
+    else if (/bear|downtrend|trending_down|strong_bear/.test(reg)) regScore = (dir === 'SHORT' || dir === 'SELL') ? 20 : 5;
+    else if (/neutral|ranging|chop|sideways/.test(reg)) regScore = 10;
+
+    const priors = { fear_greed_contrarian: 0.7, keltner: 0.6, obv_support: 0.58, default: 0.45 };
+    let prior = priors.default;
+    if (st.indexOf('fear_greed_contrarian') >= 0) prior = priors.fear_greed_contrarian;
+    else if (st.indexOf('keltner') >= 0) prior = priors.keltner;
+    else if (st.indexOf('obv') >= 0) prior = priors.obv_support;
+
+    let ht = parseFloat(p.history_wr_bayes != null ? p.history_wr_bayes : p.history_wr);
+    let htN = parseInt(p.history_trades || 0, 10) || 0;
+    let sh = prior;
+    if (Number.isFinite(ht) && ht > 0 && htN > 0) {
+      const w = ht > 1 ? ht / 100 : ht;
+      sh = htN >= 15 ? w : (w * htN + prior * 15) / (htN + 15);
+    }
+    const trScore = Math.max(0, Math.min(15, (sh - 0.3) * 60));
+
+    const conf = parseFloat(p.confidence) || 0;
+    const dev = (conf - 0.67) / 0.67;
+    const confScore = Math.max(0, Math.min(15, (1 - dev * dev) * 15));
+
+    let freshScore = 3;
+    const age = p.age_hours;
+    if (age != null && Number.isFinite(parseFloat(age))) {
+      const a = parseFloat(age);
+      if (a < 1) freshScore = 10; else if (a < 4) freshScore = 8; else if (a < 12) freshScore = 6;
+      else if (a < 24) freshScore = 4; else if (a < 48) freshScore = 2; else freshScore = 1;
+    }
+
+    let agree = parseInt(p.agreement_count || p.agreeing_systems_count || p.source_count || 1, 10) || 1;
+    let consScore = 0;
+    if (agree >= 2 && agree <= 3) consScore = 5; else if (agree >= 4 && agree <= 6) consScore = 3; else if (agree >= 7) consScore = 1;
+
+    const h = new Date().getUTCHours();
+    const bestH = { 22:1, 23:1, 0:1, 1:1, 5:1, 6:1 };
+    const worstH = { 2:1, 8:1, 13:1, 20:1 };
+    let todScore = 1;
+    if (bestH[h]) todScore = 5; else if (worstH[h]) todScore = -3;
+
+    let total = fwScore + affScore + regScore + trScore + confScore + freshScore + consScore + todScore;
+    total = Math.min(100, Math.max(0, total));
+    const elite = parseFloat(p.elite_score);
+    if (Number.isFinite(elite) && elite > 0) total = Math.round((total * 0.9 + Math.min(100, elite) * 0.1) * 10) / 10;
+
+    let tier = 'SPECULATIVE';
+    if (total >= 80) tier = 'ELITE';
+    else if (total >= 65) tier = 'HIGH';
+    else if (total >= 45) tier = 'STANDARD';
+    else if (total >= 25) tier = 'LOW';
+
+    return { score: total, quality_tier: tier, breakdown: { forward_wr: fwScore, affinity: affScore, regime: regScore, track: trScore, conf: confScore, fresh: freshScore, consensus: consScore, tod: todScore } };
+  }
+
   // ?? Build map: system -> symbol -> [{direction, strategy, entry, tp, sl, confidence, pickScore, ...}] ??
   const sysMap = {};
   let totalRawPicks = 0;
@@ -11819,6 +11931,10 @@ function renderAgreementMatrix() {
     const sys = p.source_system || 'unknown';
     const dir = (p.direction || '').toUpperCase();
     if (dir !== 'LONG' && dir !== 'SHORT') continue;
+    const _enhSrv = parseFloat(p.enhanced_score);
+    const _enh = (Number.isFinite(_enhSrv))
+      ? { score: _enhSrv, quality_tier: p.quality_tier_label || '' }
+      : computeEnhancedDashboardScore(p);
     if (!sysMap[sys]) sysMap[sys] = {};
     if (!sysMap[sys][sym]) sysMap[sys][sym] = [];
     sysMap[sys][sym].push({
@@ -11839,7 +11955,9 @@ function renderAgreementMatrix() {
       ensemble_only: p.ensemble_only,
       tv_edge_score: p.tv_edge_score,
       tv_edge_bonus: p.tv_edge_bonus,
-      pickScore: computePickScore(p)
+      pickScore: computePickScore(p),
+      enhancedScore: _enh.score,
+      enhancedTier: _enh.quality_tier || p.quality_tier_label || ''
     });
     totalRawPicks++;
   }

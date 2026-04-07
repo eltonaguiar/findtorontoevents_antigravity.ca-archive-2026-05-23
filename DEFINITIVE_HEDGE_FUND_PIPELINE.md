@@ -3,6 +3,39 @@
 
 ---
 
+### 🔬 PROOF OF EDGE (REPRODUCIBLE IN REPO)
+
+**Same strategy, same forward_wr/confidence — different symbols, opposite outcomes.**  
+Live registry: `alpha_engine/data/strategy_symbol_edge_registry.json` (rebuild: `python tools/build_strategy_symbol_edge_registry.py` from `audit_dashboard/data/dashboard_data.json`).
+
+| Pair | n | WR (registry) | Avg PnL % |
+|------|---|----------------|-----------|
+| `st_fear_greed_contrarian` × DOTUSDT | 40 | 97.5% | +2.64% |
+| `st_fear_greed_contrarian` × SUIUSDT | 36 | 88.9% | +3.17% |
+| `st_fear_greed_contrarian` × UNIUSDT | 45 | 33.3% | −1.04% |
+
+**Elite scorer after fix (same synthetic pick, only symbol changes):**  
+`ml_score` contribution = **0** (`config/score_component_calibration.json`), `strategy_symbol_edge` from registry: **DOT +25**, **UNI −20** → **elite_score separates** (e.g. ~78 vs ~28 on a minimal test pick).  
+Previously both could sit in the same band because `symbol_edge` in the breakdown was only a **7-symbol whitelist** (later in the file) and **overwrote** any earlier symbol signal — fixed by renaming that bucket to `symbol_whitelist_bonus` and adding **`strategy_symbol_edge`**.
+
+**What was wrong (immediate):**
+
+1. **Duplicate `symbol_edge` key** — strategy×symbol signal was computed then overwritten by a flat symbol whitelist.  
+2. **`ml_score` in elite** — closed-book audit: higher `ml_score` associated with *worse* outcomes; now **zeroed** via calibration (field still in breakdown as `0` for transparency).  
+3. **`regime_bonus` inverted** on recent cohort when active — **disabled** until regime path is recalibrated (`regime_bonus_enabled: false`).  
+4. **Registry WR was 0%** — build script used a broken `won` detector; fixed using `pnl_pct` / `exit_reason`.
+
+**Config / code map:**
+
+| Item | Location |
+|------|-----------|
+| ML / regime / edge toggles | `config/score_component_calibration.json` |
+| Pair registry (real closes) | `alpha_engine/data/strategy_symbol_edge_registry.json` |
+| Elite scoring | `alpha_engine/elite_scorer.py` (`strategy_symbol_edge`, `symbol_whitelist_bonus`) |
+| Hard block UNI/OP/APT × fear_greed | `alpha_engine/conviction_stack.py` + `smart_picks_engine.py` |
+
+---
+
 ### ✅ CORE DISCOVERY VALIDATED
 Your system does not have 131 strategies with edge. It has **ONE proven 90%+ win rate strategy** that works on specific symbols:
 `st_fear_greed_contrarian`
@@ -176,3 +209,14 @@ GOLDEN STANDARD RESULT:
 ```
 
 The edge exists. The data proves it. You don't need new algorithms. You just need to stop trading the 90% of picks that don't have edge and concentrate on the 10% that do.
+
+---
+
+## Dashboard vs feedback reconciliation (implemented)
+
+| Piece | Location | Default |
+|-------|----------|---------|
+| Regime × direction (block mid-cap LONG in weak regime when enabled) | `config/regime_direction_gates.json`, `alpha_engine/regime_direction_gate.py` | **`enabled: false`** — turn on only after regime labels on actives are trustworthy |
+| LONG-only symbol danger (SHORT still allowed) | `config/symbol_danger_long.json` | DYDX, TAO, STRK LONG blocked; moved off full `SYMBOL_BLOCKLIST` |
+| Optional score delta (weak alt SHORT bonus / bull SHORT penalty) | same JSON (`weak_regime_short_score_bonus`, `bull_regime_short_score_penalty`) | 0 until you tune |
+| Cross-book sizing + optional Kelly | `mercury2/risk_engine.py` — `correlated_book_count`, `kelly_win_rate`, `kelly_avg_win_pct`, `kelly_avg_loss_pct` | Inert until callers pass real stats |

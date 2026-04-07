@@ -29,7 +29,8 @@ def test_elite_and_rr_when_enabled(tmp_path: Path):
     cfg = {
         "enabled": True,
         "min_elite_score": 80,
-        "min_risk_reward": 2.5,
+        "min_risk_reward": 0.8,
+        "max_risk_reward": 2.5,
         "max_signal_age_hours": 4,
         "max_signal_age_hours_copy_trader": 24,
         "min_mtf_agree_numerator": 2,
@@ -41,7 +42,7 @@ def test_elite_and_rr_when_enabled(tmp_path: Path):
     }
     base = {
         "elite_score": 85,
-        "rr_ratio": 3.0,
+        "rr_ratio": 2.0,
         "age_hours": 2,
         "trust_tier": "PROVEN",
         "mtf_agreement_ratio": "3/3",
@@ -49,7 +50,8 @@ def test_elite_and_rr_when_enabled(tmp_path: Path):
     }
     assert hf_smart_pick_post_score_reason(dict(base), {}, cfg=cfg) is None
     assert hf_smart_pick_post_score_reason({**base, "elite_score": 50}, {}, cfg=cfg) == "hf_gate_elite"
-    assert hf_smart_pick_post_score_reason({**base, "rr_ratio": 1.0}, {}, cfg=cfg) == "hf_gate_rr"
+    assert hf_smart_pick_post_score_reason({**base, "rr_ratio": 0.5}, {}, cfg=cfg) == "hf_gate_rr_low"
+    assert hf_smart_pick_post_score_reason({**base, "rr_ratio": 3.0}, {}, cfg=cfg) == "hf_gate_rr_high"
 
 
 def test_mtf_ratio_fail():

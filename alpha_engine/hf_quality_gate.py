@@ -21,7 +21,8 @@ _FALLBACK: dict[str, Any] = {
     "version": 1,
     "enabled": False,
     "min_elite_score": 80,
-    "min_risk_reward": 2.5,
+    "min_risk_reward": 0.8,
+    "max_risk_reward": 2.5,
     "max_signal_age_hours": 4,
     "max_signal_age_hours_copy_trader": 24,
     "min_mtf_agree_numerator": 2,
@@ -101,8 +102,12 @@ def hf_smart_pick_post_score_reason(
         return "hf_gate_elite"
 
     rr = float(scored.get("rr_ratio") or scored.get("risk_reward") or scored.get("rr") or 0)
-    if rr > 0 and rr < float(cfg.get("min_risk_reward", 2.5)):
-        return "hf_gate_rr"
+    min_rr = cfg.get("min_risk_reward", 0.8)
+    max_rr = cfg.get("max_risk_reward")
+    if rr > 0 and float(min_rr) > 0 and rr < float(min_rr):
+        return "hf_gate_rr_low"
+    if max_rr is not None and rr > float(max_rr) > 0:
+        return "hf_gate_rr_high"
 
     age = float(scored.get("age_hours") or 999)
     max_age = float(
