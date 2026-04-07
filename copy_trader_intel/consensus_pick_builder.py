@@ -204,11 +204,23 @@ def run():
     print("=" * 70)
 
     # ── Load all CT source files ──
+    # 2026-04-07: EXPANDED to include individual platform files.
+    # Previously only read aggregated files — missed Bybit (9 fresh picks),
+    # Coinglass (3 whale signals), CTA (10 academic picks), Dune (8 funding signals).
     sources = [
         ("copy_trader_intel", DATA_DIR / "active_picks.json"),
         ("copy_trader_highscore", DATA_DIR / "highscore_active_picks.json"),
         ("copy_trader_clones", DATA_DIR / "clone_active_picks.json"),
         ("copy_trader_variations", DATA_DIR / "variation_active_picks.json"),
+        # Individual platform files (the ones actually producing fresh data)
+        ("copy_trader_bybit", DATA_DIR / "bybit_picks.json"),
+        ("copy_trader_okx", DATA_DIR / "okx_picks.json"),
+        ("coinglass_sentiment", DATA_DIR / "coinglass_picks.json"),
+        ("cta_replicator", DATA_DIR / "cta_picks.json"),
+        ("copy_trader_dune", DATA_DIR / "dune_picks.json"),
+        ("copy_trader_gmx", DATA_DIR / "gmx_picks.json"),
+        ("copy_trader_dex", DATA_DIR / "dex_picks.json"),
+        ("copy_trader_scored", DATA_DIR / "scored_picks.json"),
     ]
 
     all_ct_picks = {}
