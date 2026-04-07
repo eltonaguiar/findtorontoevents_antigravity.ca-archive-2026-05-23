@@ -79,6 +79,7 @@ test.describe('HyroTrader tracker — data quality & UI', () => {
     const firstRow = pickRows.first();
     await expect(firstRow).toContainText(/Bitcoin|BTC|LONG|SHORT/i);
     await expect(page.locator('#pick-rows')).toContainText('Hyro SL');
+    await expect(page.getByRole('heading', { name: /Progress & limits/i })).toBeVisible();
 
     await expect(page.getByRole('heading', { name: /Position size \(Hyro cap\)/i })).toBeVisible();
     await expect(page.getByRole('heading', { name: /Budget snapshot/i })).toBeVisible();

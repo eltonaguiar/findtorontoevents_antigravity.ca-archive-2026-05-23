@@ -36,14 +36,18 @@
     "notes": "Official-style 5K 2-step: P1 +$500 / P2 +$250; max daily loss $250; max overall $500; min 10 trading days per phase. Hyro cap: 3% = $150 risk/trade + SL within ~5 min. 40% consistency: cap ~$200/day in P1 and ~$100/day in P2 toward targets — verify exact Hyro wording. Hyro is crypto futures/perps only — use symbols exactly as shown on their platform (USDT pairs below are hints)."
   },
   "account_snapshot": {
-    "equity_usdt": 5000,
+    "hyro_phase_label": "2-Step · Phase 1",
+    "eval_phase": 1,
+    "challenge_start_equity_usdt": 5000,
+    "equity_usdt": 4929.34,
     "day_start_equity_usdt": 5000,
-    "high_water_equity_usdt": null,
+    "high_water_equity_usdt": 5070.3,
     "trading_days_logged": 0,
-    "cumulative_pnl_usdt": 0,
+    "cumulative_pnl_usdt": -70.66,
+    "largest_single_day_profit_usdt": null,
     "last_session_date": "2026-04-08",
-    "note": "Template for $5K evaluation: update equity_usdt, day_start_equity_usdt after each session; set high_water_equity_usdt to session peak if you want overall DD room on the tracker. Do not commit Hyro/Cleo account IDs.",
-    "instruction": "After each session: set equity_usdt, day_start_equity_usdt (session open), trading_days_logged, cumulative_pnl_usdt. Hyro counts trading days per their UI."
+    "note": "Snapshot from Hyro UI (Apr 2026): balance 4929.34, profit −70.66, overall DD used ~140.96/500 → high-water ≈ 5070.3. Adjust day_start_equity_usdt each morning; increment trading_days_logged when Hyro counts a day. Do not commit account IDs.",
+    "instruction": "After each session: equity_usdt, day_start_equity_usdt, cumulative_pnl_usdt, high_water_equity_usdt (session peak), optional largest_single_day_profit_usdt for consistency bar."
   },
   "playbook": {
     "crypto_execution_md": "docs/HYROTRADER_CHALLENGE_STRATEGY.md",

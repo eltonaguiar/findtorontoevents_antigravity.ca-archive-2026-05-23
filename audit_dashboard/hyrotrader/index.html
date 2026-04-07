@@ -50,6 +50,12 @@ tr:last-child td { border-bottom: none; }
 .tool-row input, .tool-row select { width: 100%; margin-top: 4px; padding: 8px 10px; border-radius: 8px; border: 1px solid var(--border); background: #0a0a0e; color: var(--text); font-family: inherit; }
 .calc-btn { margin-top: 12px; padding: 8px 14px; border-radius: 8px; border: 1px solid var(--cyan); background: transparent; color: var(--cyan); cursor: pointer; font-family: inherit; }
 .calc-btn:hover { background: rgba(34, 211, 238, 0.1); }
+.bar-track { height: 10px; background: #2a2a38; border-radius: 5px; overflow: hidden; margin: 6px 0 14px; }
+.bar-fill { height: 100%; border-radius: 5px; max-width: 100%; transition: width 0.2s; }
+.bar-fill.cyan { background: var(--cyan); }
+.bar-fill.green { background: var(--green); }
+.bar-fill.red { background: var(--red); }
+.bar-fill.amber { background: var(--amber); }
 footer { margin-top: 32px; padding-top: 20px; border-top: 1px solid var(--border); font-size: 0.8rem; color: var(--dim); }
 </style>
 </head>
@@ -86,6 +92,13 @@ footer { margin-top: 32px; padding-top: 20px; border-top: 1px solid var(--border
       <p><a href="https://github.com/eltonaguiar/findtorontoevents_antigravity.ca/blob/main/docs/PROP_BET_CHALLENGE_PICKS_APRIL2026.md">PROP_BET_CHALLENGE_PICKS_APRIL2026.md</a></p>
       <div id="playbook-extra" style="margin-top:12px;font-size:0.85rem;color:var(--dim)"></div>
     </div>
+  </div>
+
+  <div class="card" id="progress-card" style="display:none;margin-bottom:16px">
+    <h2>Progress &amp; limits (from JSON)</h2>
+    <p id="progress-lead" style="font-size:0.82rem;color:var(--dim);margin-bottom:12px"></p>
+    <div id="progress-bars"></div>
+    <p id="consistency-line" style="font-size:0.8rem;color:var(--dim);margin-top:8px;line-height:1.45"></p>
   </div>
 
   <div class="card" style="margin-bottom:20px;display:none" id="dd-card">
@@ -242,15 +255,26 @@ footer { margin-top: 32px; padding-top: 20px; border-top: 1px solid var(--border
     return bits.join("");
   }
 
+  function dataBaseUrl() {
+    var path = location.pathname || "";
+    var idx = path.indexOf("/hyrotrader");
+    if (idx >= 0) {
+      return path.slice(0, idx) + "/data/";
+    }
+    return "/audit/data/";
+  }
+
   function fetchPicks() {
-    return fetch("../data/hyrotrader_picks.json", { cache: "no-store" }).then(function (r) {
-      if (!r.ok) throw new Error("picks HTTP " + r.status);
+    var url = dataBaseUrl() + "hyrotrader_picks.json";
+    return fetch(url, { cache: "no-store" }).then(function (r) {
+      if (!r.ok) throw new Error("picks HTTP " + r.status + " (" + url + ")");
       return r.json();
     });
   }
 
   function fetchJournal() {
-    return fetch("../data/hyrotrader_journal.json", { cache: "no-store" }).then(function (r) {
+    var url = dataBaseUrl() + "hyrotrader_journal.json";
+    return fetch(url, { cache: "no-store" }).then(function (r) {
       if (!r.ok) return null;
       return r.json();
     });
@@ -382,11 +406,105 @@ footer { margin-top: 32px; padding-top: 20px; border-top: 1px solid var(--border
 
       var snap = data.account_snapshot || {};
       var snapLines = "";
-      snapLines += "<div class=\"rule-row\"><span>Equity</span><span>" + fmtNum(snap.equity_usdt) + "</span></div>";
+      if (snap.hyro_phase_label) {
+        snapLines += "<div class=\"rule-row\"><span>Hyro phase</span><span>" + escHtml(snap.hyro_phase_label) + "</span></div>";
+      }
+      if (snap.eval_phase != null) {
+        snapLines += "<div class=\"rule-row\"><span>Eval phase #</span><span>" + fmtNum(snap.eval_phase) + "</span></div>";
+      }
+      snapLines += "<div class=\"rule-row\"><span>Challenge start eq.</span><span>" + fmtNum(snap.challenge_start_equity_usdt != null ? snap.challenge_start_equity_usdt : ch.account_size_usdt) + "</span></div>";
+      snapLines += "<div class=\"rule-row\"><span>Equity (now)</span><span>" + fmtNum(snap.equity_usdt) + "</span></div>";
       snapLines += "<div class=\"rule-row\"><span>Day start equity</span><span>" + fmtNum(snap.day_start_equity_usdt) + "</span></div>";
+      snapLines += "<div class=\"rule-row\"><span>High-water (peak)</span><span>" + fmtNum(snap.high_water_equity_usdt) + "</span></div>";
       snapLines += "<div class=\"rule-row\"><span>Trading days logged</span><span>" + fmtNum(snap.trading_days_logged) + "</span></div>";
       snapLines += "<div class=\"rule-row\"><span>Cum. PnL USDT</span><span>" + fmtNum(snap.cumulative_pnl_usdt) + "</span></div>";
       document.getElementById("account-snap").innerHTML = snapLines;
+
+      function clampPct(n) {
+        if (isNaN(n) || n < 0) return 0;
+        if (n > 100) return 100;
+        return n;
+      }
+      function barRow(label, sub, pct, klass) {
+        pct = clampPct(pct);
+        return (
+          '<div style="margin-bottom:2px;font-size:0.85rem"><strong>' +
+          label +
+          '</strong> <span style="color:var(--dim);font-size:0.78rem">' +
+          sub +
+          '</span></div><div class="bar-track"><div class="bar-fill ' +
+          klass +
+          '" style="width:' +
+          pct +
+          '%"></div></div>'
+        );
+      }
+      var startEqN = snap.challenge_start_equity_usdt != null ? Number(snap.challenge_start_equity_usdt) : Number(ch.account_size_usdt);
+      var eqN = snap.equity_usdt != null ? Number(snap.equity_usdt) : NaN;
+      var day0N = snap.day_start_equity_usdt != null ? Number(snap.day_start_equity_usdt) : NaN;
+      var evalPh = snap.eval_phase != null ? Number(snap.eval_phase) : 1;
+      var pTarget = evalPh === 2 ? Number(ch.phase2_profit_target_usdt) || 250 : Number(ch.phase1_profit_target_usdt) || 500;
+      var profitSoFar = !isNaN(eqN) && !isNaN(startEqN) ? eqN - startEqN : NaN;
+      var phaseBarPct = !isNaN(profitSoFar) && pTarget > 0 && profitSoFar > 0 ? clampPct((profitSoFar / pTarget) * 100) : 0;
+      var dailyUsedAmt = !isNaN(eqN) && !isNaN(day0N) ? Math.max(0, day0N - eqN) : 0;
+      var dailyBarPct = !isNaN(dailyCap) && dailyCap > 0 ? clampPct((dailyUsedAmt / dailyCap) * 100) : 0;
+      var peakN = snap.high_water_equity_usdt != null ? Number(snap.high_water_equity_usdt) : NaN;
+      if (isNaN(peakN) && !isNaN(eqN)) peakN = eqN;
+      var ddFromPeak = !isNaN(peakN) && !isNaN(eqN) ? Math.max(0, peakN - eqN) : 0;
+      var overallBarPct = !isNaN(overallCap) && overallCap > 0 ? clampPct((ddFromPeak / overallCap) * 100) : 0;
+      var progCard = document.getElementById("progress-card");
+      var progBars = document.getElementById("progress-bars");
+      var progLead = document.getElementById("progress-lead");
+      if (!isNaN(eqN)) {
+        progCard.style.display = "block";
+        progLead.textContent =
+          "Phase " +
+          evalPh +
+          (snap.hyro_phase_label ? " — " + snap.hyro_phase_label : "") +
+          ". Bars use your JSON snapshot; confirm all limits on Hyro.";
+        var pbHtml = "";
+        pbHtml += barRow(
+          "Profit toward phase target",
+          (!isNaN(profitSoFar) ? profitSoFar.toFixed(2) : "—") + " / " + pTarget + " USDT (from challenge start eq.)",
+          phaseBarPct,
+          "cyan"
+        );
+        pbHtml += barRow(
+          "Daily loss used vs day-start",
+          dailyUsedAmt.toFixed(2) + " / " + (!isNaN(dailyCap) ? dailyCap : "—") + " USDT",
+          dailyBarPct,
+          "red"
+        );
+        pbHtml += barRow(
+          "Overall DD used vs high-water",
+          ddFromPeak.toFixed(2) + " / " + (!isNaN(overallCap) ? overallCap : "—") + " USDT",
+          overallBarPct,
+          "amber"
+        );
+        progBars.innerHTML = pbHtml;
+      }
+      var consEl = document.getElementById("consistency-line");
+      var consCapU = evalPh === 2 ? ch.consistency_max_profit_day_phase2_usdt : ch.consistency_max_profit_day_phase1_usdt;
+      var bestDayU = snap.largest_single_day_profit_usdt;
+      if (consEl) {
+        if (bestDayU != null && consCapU != null) {
+          var okC = Number(bestDayU) <= Number(consCapU);
+          consEl.innerHTML =
+            "Best single green day (you log): <strong>" +
+            escHtml(String(bestDayU)) +
+            "</strong> USDT vs guide cap <strong>" +
+            escHtml(String(consCapU)) +
+            "</strong> — " +
+            (okC ? "under guide." : "over guide — verify Hyro.");
+        } else {
+          consEl.textContent =
+            "Consistency: set largest_single_day_profit_usdt in account_snapshot when you know your best eval day; guide ~" +
+            fmtNum(ch.consistency_max_profit_day_phase1_usdt) +
+            " / " +
+            fmtNum(ch.consistency_max_profit_day_phase2_usdt) +
+            " USDT (P1/P2).";
+        }
+      }
 
       var pb = data.playbook || {};
       var extra = "";
@@ -544,44 +662,51 @@ footer { margin-top: 32px; padding-top: 20px; border-top: 1px solid var(--border
 
       var picks = data.picks || [];
       var tbody = document.getElementById("pick-rows");
-      tbody.innerHTML = picks
-        .map(function (p) {
-          var dir = (p.direction || "").toUpperCase();
-          var dirClass = dir === "SHORT" ? "short" : "long";
-          var levelsHtml = formatLevelsCell(p);
-          var st = (p.status || "planned").toLowerCase();
-          return (
-            "<tr>" +
-            "<td>" + fmtNum(p.rank) + "</td>" +
-            "<td><strong>" +
-            (p.label || "") +
-            "</strong><br><span class=\"mono\" style=\"color:var(--dim);font-size:0.75rem\">" +
-            (p.asset_class || "") +
-            "</span></td>" +
-            '<td class="' +
-            dirClass +
-            '">' +
-            dir +
-            "</td>" +
-            "<td>" +
-            fmtNum(p.confidence_pct) +
-            "%</td>" +
-            "<td class=\"mono\">" +
-            (p.symbol_hint || "") +
-            "</td>" +
-            "<td style=\"max-width:340px\">" +
-            levelsHtml +
-            "</td>" +
-            '<td class="' +
-            (st === "planned" ? "planned" : "") +
-            '">' +
-            st +
-            (p.sl_confirmed ? " · SL✓" : "") +
-            "</td>" +
-            "</tr>"
-          );
-        })
-        .join("");
+      if (!picks.length) {
+        tbody.innerHTML =
+          '<tr><td colspan="7" style="color:var(--amber);padding:16px">No <span class="mono">picks</span> array in JSON (or empty). Expected 10 rows from <span class="mono">' +
+          dataBaseUrl() +
+          'hyrotrader_picks.json</span> — check Network tab for 404.</td></tr>';
+      } else {
+        tbody.innerHTML = picks
+          .map(function (p) {
+            var dir = (p.direction || "").toUpperCase();
+            var dirClass = dir === "SHORT" ? "short" : "long";
+            var levelsHtml = formatLevelsCell(p);
+            var st = (p.status || "planned").toLowerCase();
+            return (
+              "<tr>" +
+              "<td>" + fmtNum(p.rank) + "</td>" +
+              "<td><strong>" +
+              (p.label || "") +
+              "</strong><br><span class=\"mono\" style=\"color:var(--dim);font-size:0.75rem\">" +
+              (p.asset_class || "") +
+              "</span></td>" +
+              '<td class="' +
+              dirClass +
+              '">' +
+              dir +
+              "</td>" +
+              "<td>" +
+              fmtNum(p.confidence_pct) +
+              "%</td>" +
+              "<td class=\"mono\">" +
+              (p.symbol_hint || "") +
+              "</td>" +
+              "<td style=\"max-width:340px\">" +
+              levelsHtml +
+              "</td>" +
+              '<td class="' +
+              (st === "planned" ? "planned" : "") +
+              '">' +
+              st +
+              (p.sl_confirmed ? " · SL✓" : "") +
+              "</td>" +
+              "</tr>"
+            );
+          })
+          .join("");
+      }
     })
     .catch(function (e) {
       showErr(
