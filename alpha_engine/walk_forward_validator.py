@@ -16,6 +16,16 @@ from datetime import datetime, timezone
 from collections import defaultdict
 from pathlib import Path
 
+try:
+    from alpha_engine.statistical_tests import run_all_tests as run_statistical_tests
+    HAS_STAT_TESTS = True
+except ImportError:
+    try:
+        from statistical_tests import run_all_tests as run_statistical_tests
+        HAS_STAT_TESTS = True
+    except ImportError:
+        HAS_STAT_TESTS = False
+
 # Windows UTF-8 fix
 if sys.platform == "win32":
     os.environ.setdefault("PYTHONIOENCODING", "utf-8")
@@ -343,6 +353,7 @@ def run():
         window_size = n // NUM_WINDOWS
         remainder = n % NUM_WINDOWS
         windows = []
+        window_pnl_arrays = []
         idx = 0
         for w in range(NUM_WINDOWS):
             sz = window_size + (1 if w < remainder else 0)
@@ -358,6 +369,7 @@ def run():
                 window_trades[-1]["ts"], tz=timezone.utc
             ).strftime("%Y-%m-%d %H:%M")
             windows.append(metrics)
+            window_pnl_arrays.append([t["pnl_pct"] for t in window_trades])
             idx += sz
 
         # Consistency score
@@ -372,6 +384,15 @@ def run():
         # Overall metrics
         overall = compute_window_metrics(trades)
 
+        # Statistical validation tests
+        stat_tests = None
+        if HAS_STAT_TESTS and len(window_pnl_arrays) >= 2:
+            all_pnls = [t["pnl_pct"] for t in trades]
+            try:
+                stat_tests = run_statistical_tests(all_pnls, window_pnl_arrays)
+            except Exception:
+                stat_tests = None
+
         # Verdict
         verdict = determine_verdict(consistency, decay, regime, n)
 
@@ -383,6 +404,7 @@ def run():
             "windows": windows,
             "edge_decay": decay,
             "regime_robustness": regime,
+            "statistical_tests": stat_tests,
             "leaderboard_wr": lb_entry.get("fwd_wr"),
             "leaderboard_pf": lb_entry.get("fwd_pf"),
             "leaderboard_health": lb_entry.get("health"),
@@ -465,6 +487,24 @@ def run():
                   f"AvgPnL={fh['avg_pnl']:.3f}%")
             print(f"    2nd half: WR={sh['wr']:.1f}%  PF={sh['pf']:.2f}  "
                   f"AvgPnL={sh['avg_pnl']:.3f}%")
+        print()
+
+    # Statistical test results
+    stat_tested = [r for r in results if r.get("statistical_tests")]
+    if stat_tested:
+        print("--- Statistical Validation Tests ---")
+        for r in stat_tested:
+            st = r["statistical_tests"]
+            shapiro_p = st.get("shapiro_wilk", {}).get("p_value", "N/A")
+            levene_p = st.get("levenes", {}).get("p_value", "N/A")
+            rec_test = st.get("recommended_test", "?")
+            rec_pass = st.get("recommended_result")
+            overall = st.get("overall_pass")
+            status = "PASS" if overall else ("FAIL" if overall is False else "N/A")
+            normal_str = "yes" if st.get("shapiro_wilk", {}).get("normal") else "no"
+            eqvar_str = "yes" if st.get("levenes", {}).get("equal_variance") else "no"
+            print(f"  {r['strategy']:<45} normal={normal_str:>3}  eq_var={eqvar_str:>3}  "
+                  f"recommended={rec_test:<15} overall={status}")
         print()
 
     # Save results

@@ -33,6 +33,16 @@ from typing import Optional
 
 _log = logging.getLogger("alpha_engine.walk_forward_backtester")
 
+try:
+    from alpha_engine.statistical_tests import run_all_tests as run_statistical_tests
+    _HAS_STAT_TESTS = True
+except ImportError:
+    try:
+        from statistical_tests import run_all_tests as run_statistical_tests
+        _HAS_STAT_TESTS = True
+    except ImportError:
+        _HAS_STAT_TESTS = False
+
 # ---------------------------------------------------------------------------
 # Windows UTF-8 fix
 # ---------------------------------------------------------------------------
@@ -623,6 +633,21 @@ def walk_forward_test(
     aggregate_oos = _aggregate_metrics([w["out_of_sample"] for w in windows])
     aggregate_is = _aggregate_metrics([w["in_sample"] for w in windows])
 
+    # Statistical validation on OOS trade PnLs across windows
+    stat_tests = None
+    if _HAS_STAT_TESTS:
+        oos_window_pnls = [
+            w["out_of_sample"].get("trades_pnl", [])
+            for w in windows
+        ]
+        oos_window_pnls = [wp for wp in oos_window_pnls if wp]
+        all_oos_pnls = [p for wp in oos_window_pnls for p in wp]
+        if len(oos_window_pnls) >= 2 and len(all_oos_pnls) >= 8:
+            try:
+                stat_tests = run_statistical_tests(all_oos_pnls, oos_window_pnls)
+            except Exception:
+                stat_tests = None
+
     return {
         "symbol": symbol,
         "interval": interval,
@@ -634,6 +659,7 @@ def walk_forward_test(
         "windows": windows,
         "aggregate_oos": aggregate_oos,
         "aggregate_is": aggregate_is,
+        "statistical_tests": stat_tests,
     }
 
 
@@ -689,7 +715,7 @@ def _evaluate_signals(signals: list, ohlcv: list) -> dict:
         return {
             "total_trades": 0, "win_rate": 0.0, "profit_factor": 0.0,
             "avg_pnl_pct": 0.0, "max_drawdown_pct": 0.0, "sharpe": 0.0,
-            "total_pnl_pct": 0.0,
+            "total_pnl_pct": 0.0, "trades_pnl": [],
         }
 
     wins = [t for t in trades if t > 0]
@@ -738,6 +764,7 @@ def _evaluate_signals(signals: list, ohlcv: list) -> dict:
         "max_drawdown_pct": round(max_dd, 4),
         "sharpe": round(sharpe, 3),
         "total_pnl_pct": round(total_pnl, 4),
+        "trades_pnl": [round(t, 4) for t in trades],
     }
 
 
@@ -834,6 +861,31 @@ def backtest_single_strategy(
     if combined_is and combined_oos:
         overfit_report = compute_anti_overfit_metrics(combined_is, combined_oos)
 
+    # Aggregate statistical tests across all symbols' OOS trades
+    aggregate_stat_tests = None
+    if _HAS_STAT_TESTS:
+        all_oos_pnls_combined = []
+        oos_window_pnls_combined = []
+        for sym_result in results_per_symbol.values():
+            for w in sym_result.get("windows", []):
+                oos_pnls = w.get("out_of_sample", {}).get("trades_pnl", [])
+                if oos_pnls:
+                    all_oos_pnls_combined.extend(oos_pnls)
+                    oos_window_pnls_combined.append(oos_pnls)
+        if len(oos_window_pnls_combined) >= 2 and len(all_oos_pnls_combined) >= 8:
+            try:
+                aggregate_stat_tests = run_statistical_tests(
+                    all_oos_pnls_combined, oos_window_pnls_combined
+                )
+            except Exception:
+                aggregate_stat_tests = None
+
+    # Strip trades_pnl from windows to avoid bloating serialized JSON
+    for sym_result in results_per_symbol.values():
+        for w in sym_result.get("windows", []):
+            w.get("in_sample", {}).pop("trades_pnl", None)
+            w.get("out_of_sample", {}).pop("trades_pnl", None)
+
     return {
         "strategy": strategy_name,
         "symbols_tested": test_symbols,
@@ -841,6 +893,7 @@ def backtest_single_strategy(
         "aggregate_oos": combined_oos,
         "aggregate_is": combined_is,
         "anti_overfit": overfit_report,
+        "statistical_tests": aggregate_stat_tests,
         "timestamp": datetime.now(timezone.utc).isoformat(),
     }
 
