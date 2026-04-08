@@ -399,6 +399,204 @@ LEVEL 7 — "Can I trust the conviction scores?"
 - **Walk-forward validators**: `alpha_engine/walk_forward_validator.py`, `tools/walk_forward_validate.py`
 - **Backtest engines**: 271 backtest files available in alpha_engine/, genome/, multi_asset/
 
+---
+
+## Part 1: Top Quant Firms and Their Approaches
+
+### Tier 1: The Legendary Quant Funds
+
+| Firm | AUM | Key Approach | Our Alignment |
+|------|-----|--------------|---------------|
+| **Renaissance (Medallion)** | ~$110B | Vast arrays of unconventional signals + math | Signal diversity (271 strategies) |
+| **Two Sigma** | ~$60B | Crowdsourcing, technology-first, ML | ML systems (ml_crypto_pred) |
+| **D.E. Shaw** | Pioneer | Systematic/computational investing | Backtest infrastructure (271 files) |
+
+### Tier 2: Market Makers & HFT
+
+| Firm | Specialization | Risk Approach | Our Implementation |
+|------|----------------|---------------|-------------------|
+| **Citadel Securities** | Equities, options | Automated risk at scale | Position limits per account |
+| **Virtu Financial** | Market making | Near-zero losing days | High WR strategies prioritized |
+| **Jump Trading** | HFT, ML | Low-latency + ML risk | Forward WR validation |
+| **DRW Trading** | Multi-asset | Cross-asset integration | Asset-class filters |
+
+---
+
+## Part 2: Institutional-Grade Validation Stack
+
+Our system maps to this 7-layer framework:
+
+```
+╔══════════════════════════════════════════════════════════════╗
+║         INSTITUTIONAL QUANT VALIDATION STACK                 ║
+╠══════════════════════════════════════════════════════════════╣
+║  LAYER 1: DATA QUALITY                                       ║
+║  ─────────────────────                                       ║
+║  • Survivorship bias correction      ✓ Closed picks analysis ║
+║  • Corporate actions adjustment      ✓ Normalization in code ║
+║  • Missing data imputation           ⚠️ Partial (price fill)  ║
+║  • Real-time data feed reliability   ✓ Hyro price validation  ║
+║  • Alternative data integration      ✓ Regime, sentiment      ║
+║                                                              ║
+║  LAYER 2: MODEL DEVELOPMENT                                  ║
+║  ──────────────────────────                                   ║
+║  • Feature engineering               ✓ Score breakdown        ║
+║  • Multiple model types:                                         ║
+║    - Statistical (GARCH, cointegration) ✓ Fear-greed, RSI    ║
+║    - ML (ensemble, deep learning)     ✓ ml_crypto_pred       ║
+║    - Reinforcement Learning           ⚠️ Research phase       ║
+║  • Bayesian optimization              ❌ Not implemented       ║
+║  • Cross-validation (time-aware)      ✓ Walk-forward          ║
+║                                                              ║
+║  LAYER 3: BACKTESTING                                         ║
+║  ─────────────────────                                        ║
+║  • In-sample development              ✓ Strategy development  ║
+║  • Out-of-sample validation           ✓ fwd_wr validation     ║
+║  • Walk-forward analysis              ✓ Implemented           ║
+║  • Walk-forward efficiency (WFE>0.7)  ⚠️ Target not tracked   ║
+║  • Transaction cost modeling          ✓ Slippage estimates    ║
+║  • Five-way decomposition             ❌ Not implemented       ║
+║                                                              ║
+║  LAYER 4: STATISTICAL VALIDATION                              ║
+║  ───────────────────────────────                              ║
+║  • Shapiro-Wilk (normality)           ❌ Not implemented       ║
+║  • Levene's test (variance)           ❌ Not implemented       ║
+║  • ANOVA / Welch's ANOVA              ❌ Not implemented       ║
+║  • Kruskal-Wallis (non-parametric)    ❌ Not implemented       ║
+║  • Bootstrap significance testing     ❌ Not implemented       ║
+║  • CV Sharpe < 0.5 (low overfitting)  ⚠️ Need to track        ║
+║                                                              ║
+║  LAYER 5: RISK MANAGEMENT                                     ║
+║  ────────────────────────                                     ║
+║  • Ledoit-Wolf shrinkage              ❌ Not implemented       ║
+║  • VaR / CVaR calculation             ⚠️ Max loss only         ║
+║  • Stress testing (historical)        ⚠️ Regime filter         ║
+║  • Regime detection & adaptation      ✓ Implemented           ║
+║  • Position sizing (Kelly, risk par)  ⚠️ Fixed % only         ║
+║  • Drawdown control                   ✓ Trailing stops        ║
+║  • Correlation monitoring             ✓ _conflictDetails      ║
+║                                                              ║
+║  LAYER 6: PORTFOLIO CONSTRUCTION                              ║
+║  ───────────────────────────────                              ║
+║  • Markowitz optimization             ❌ Not implemented       ║
+║  • Black-Litterman                    ❌ Not implemented       ║
+║  • Risk parity                        ❌ Not implemented       ║
+║  • Constrained QP with limits         ✓ Per-account limits    ║
+║  • Rebalancing optimization           ⚠️ Manual               ║
+║                                                              ║
+║  LAYER 7: LIVE MONITORING                                     ║
+║  ─────────────────────────                                    ║
+║  • Real-time P&L tracking             ✓ Hyro dashboard        ║
+║  • Live vs backtest comparison        ⚠️ Manual review        ║
+║  • Regime change detection            ⚠️ VIX-based            ║
+║  • Automated kill switches            ❌ Not implemented       ║
+║  • Performance attribution            ❌ Not implemented       ║
+╚══════════════════════════════════════════════════════════════╝
+```
+
+---
+
+## Part 3: Key Insights from Top Firms
+
+### 1. The "Alpha Is Beta" Trap
+
+> *Most strategies that look like they generate alpha are actually just expressing higher beta to known factors.*
+
+**Our defense:**
+- `_conflictDetails` tracks opposing positions (momentum vs mean-reversion)
+- System-level analysis shows which factors drive returns
+- Trust tier classifies quality vs beta exposure
+
+### 2. The Overfitting Epidemic
+
+> *CV Sharpe < 0.5 is the target for low overfitting. Most retail strategies fail this test.*
+
+**Our approach:**
+- Walk-forward via `fwd_wr` tracking
+- Trust score updates prevent stale optimization
+- Out-of-sample via live paper trading
+
+### 3. Regime Awareness
+
+> *By 2024-2025, expanding windows were dominated by a regime that no longer exists (negative equity-bond correlations pre-2022).*
+
+**Our integration:**
+- `regime_alignment` field - picks aligned with current regime get boost
+- VIX-based regime filters available
+- Rolling covariance via `_conflictDetails`
+
+### 4. Transaction Costs Kill Alpha
+
+> *10 bps round-trip for liquid equities, higher for less liquid.*
+
+**Our implementation:**
+- Slippage estimates by asset class: Crypto ~0.1%, Stocks ~0.03%, Forex ~0.003%
+- `hyrotrader_setup_check.py` validates execution quality
+- Position sizing limits reduce impact
+
+### 5. The Human Element
+
+> *Two Sigma employs two-thirds in R&D, ~250 PhDs. Validation isn't just automated — it's a culture of rigorous scientific inquiry.*
+
+**Our parallel:**
+- 271 backtest files for rigorous validation
+- Multi-system consensus (agreement_count)
+- Trust tier peer review process
+
+---
+
+## Part 4: Practical Implementation Roadmap
+
+### Phase 1: Foundation (Weeks 1-4)
+```
+□ Build backtesting engine with transaction costs
+□ Implement walk-forward analysis
+□ Add Sharpe, Sortino, MAR ratios
+□ Implement Ledoit-Wolf covariance shrinkage
+□ Add regime detection (VIX-based)
+```
+
+### Phase 2: Statistical Rigor (Weeks 5-8)
+```
+□ Add Shapiro-Wilk, Levene's, ANOVA tests
+□ Implement bootstrap significance testing
+□ Add Monte Carlo simulation
+□ Build CV Sharpe tracking (target < 0.5)
+□ Implement five-way decomposition
+```
+
+### Phase 3: Risk Management (Weeks 9-12)
+```
+□ Add VaR / CVaR calculation
+□ Implement stress testing scenarios
+□ Build drawdown monitoring and alerts
+□ Add position sizing (Kelly criterion)
+□ Implement correlation regime monitoring
+```
+
+### Phase 4: Live Infrastructure (Weeks 13-16)
+```
+□ Paper trading with realistic execution
+□ Live vs. backtest comparison dashboard
+□ Automated kill switches
+□ Performance attribution engine
+□ Compliance reporting
+```
+
+---
+
+## Gap Analysis Summary
+
+| Layer | Status | Priority |
+|-------|--------|----------|
+| Layer 1: Data Quality | ⚠️ Partial | Low |
+| Layer 2: Model Development | ✓ Good | Maintain |
+| Layer 3: Backtesting | ⚠️ Partial | Medium |
+| Layer 4: Statistical Validation | ❌ Gaps | High |
+| Layer 5: Risk Management | ⚠️ Partial | Medium |
+| Layer 6: Portfolio Construction | ⚠️ Basic | Low |
+| Layer 7: Live Monitoring | ⚠️ Partial | High |
+
 ## See Also
 
 - [TRADINGVIEW_MCP_GUIDE.md](./TRADINGVIEW_MCP_GUIDE.md) - Paper trading execution
