@@ -177,6 +177,220 @@ OPERATIONAL
 4. **Live results will ALWAYS be worse than backtest** - We use conservative position sizing
 5. **Kill it if it degrades** - Trust score updates provide automatic degradation detection
 
+---
+
+## Category 1: Risk-Adjusted Returns (Beyond Sharpe)
+
+Our existing metrics map to these quant-grade measures:
+
+| Metric | Threshold | Our Implementation |
+|--------|-----------|-------------------|
+| **Sortino** | > 1.0 acceptable, > 2.5 elite | Use downside deviation of closed trades |
+| **Calmar** | > 1.0 good, > 2.0 elite | Annualized return / max drawdown |
+| **Omega** | > 1.5 good, > 2.5 elite | Gains vs losses above threshold |
+| **Ulcer Index** | < 8 good, < 4 elite | RMS of drawdowns |
+| **Tail Ratio** | > 1.0 good, > 1.5 elite | 95th percentile gain / 95th percentile loss |
+| **Gain/Pain** | > 1.5 good, > 2.5 elite | Sum of gains / sum of losses |
+| **K-Ratio** | > 2.0 good, > 3.0 elite | Slope of equity curve / std error |
+
+**Implementation in our system:**
+- `portfolio_manager.py` tracks drawdowns via `max_drawdown_pct`
+- Profit factor derived from `profit_factor` in portfolio stats
+- Trust score serves as proxy for risk-adjusted quality
+
+---
+
+## Category 2: Tail Risk & Distribution Shape
+
+Critical for understanding blowup risk:
+
+| Metric | Danger Threshold | Our Monitoring |
+|--------|-----------------|----------------|
+| **Skewness** | < -0.5 (negative = occasional large losses) | Track via closed trade distribution |
+| **Kurtosis (Excess)** | > 3.0 (fat tails) | Monitor extreme events |
+| **VaR (5%)** | -3% or worse | Max single-trade loss |
+| **CVaR** | > 2.5x VaR ratio | Average of worst 5% |
+| **Max Consecutive Losses** | > 7 | Psychology breaker |
+| **Max DD Duration** | > 200 days | Recovery time tracking |
+
+**Our integration:**
+- `_trail_active` and `_trail_metadata` track trailing stop behavior
+- `largest_single_day_profit_usdt` captures tail events
+- Drawdown tracking via `high_water_equity_usdt` vs current equity
+
+---
+
+## Category 3: Signal Quality & Alpha Metrics
+
+Measures whether conviction scores have **actual predictive power**:
+
+| Metric | Target | Our Implementation |
+|--------|--------|-------------------|
+| **Information Coefficient (IC)** | > 0.05 decent, > 0.10 strong | Correlation between score and PnL |
+| **IC Information Ratio (ICIR)** | > 0.5 good, > 1.0 excellent | Mean IC / StdDev of IC |
+| **Hit Rate by Conviction Bucket** | Monotonic increase | 90%+ conviction should win more than 60% |
+| **Alpha Decay** | IC drops < 50% by day 5 | Optimal holding period analysis |
+| **Turnover** | < 200%/year ideal | Portfolio position turnover |
+| **Jensen's Alpha** | > 0 (positive) | Strategy return vs benchmark |
+
+**Our implementation:**
+- Score tiers (noise/paper/trade/conviction) provide bucket analysis
+- `_scoreBreakdown` provides transparency into score components
+- System trust tier correlates with forward performance
+
+---
+
+## Category 4: Regime & Market Condition Analysis
+
+Signals perform differently in different environments:
+
+| Regime | Description | Our Filter |
+|--------|-------------|------------|
+| Bull Low Vol | Price > 200MA, VIX < 20 | Most strategies work |
+| Bull High Vol | Price > 200MA, VIX >= 20 | Moderate degradation |
+| Bear Low Vol | Price < 200MA, VIX < 20 | Use with caution |
+| Bear High Vol | Price < 200MA, VIX >= 20 | Consider pausing |
+| Sideways | Price within 2% of 200MA | Mean-reversion strategies |
+
+**Our integration:**
+- `regime_alignment` field - picks aligned with current regime get boost
+- `passesXiaomiMimoEntryPick()` requires regime alignment
+- VIX-based filters available via market data
+
+---
+
+## Category 5: Capacity & Liquidity
+
+Can the strategy handle real money at scale?
+
+| Metric | Threshold | Our Implementation |
+|--------|-----------|-------------------|
+| **Market Impact** | < 5% of daily volume | Position sizing rules |
+| **Strategy Capacity** | Based on avg daily volume | Max position limits per account |
+
+**Our implementation:**
+- SCALPER: ~$2K balance, 4% position size → minimal impact
+- HYROTRADER: User balance (typically $5K) → moderate capacity
+- Per-symbol max positions prevent concentration
+
+---
+
+## Category 6: Factor Exposure Decomposition
+
+What's actually driving returns? If just riding momentum/beta, not real alpha.
+
+| Factor | What It Means | Our Tracking |
+|--------|---------------|--------------|
+| Market (Beta) | Overall market exposure | System-level correlation |
+| Size | Small/large cap tilt | Asset class filters |
+| Momentum | Momentum exposure | Trend-following strategies |
+| Quality | Quality exposure | Trust score as proxy |
+| Volatility | Low-vol factor | Regime-based filtering |
+
+**Our approach:**
+- `_conflictDetails` tracks opposing positions (momentum vs mean-reversion)
+- System-level analysis shows which factors drive returns
+- Trust tier classification provides quality factor
+
+---
+
+## Category 7: Execution Quality Metrics
+
+The REAL cost of trading signals:
+
+| Metric | Our Implementation |
+|--------|-------------------|
+| **Implementation Shortfall** | Decision price vs fill price difference |
+| **Fill Rate** | Orders successfully executed |
+| **Slippage Distribution** | Mean, median, p95, p99 tracking |
+
+**Our integration:**
+- Paper trading via TradingView MCP tracks fill behavior
+- Slippage estimates by asset class: Crypto ~0.1%, Stocks ~0.03%, Forex ~0.003%
+- `hyrotrader_setup_check.py` validates execution quality
+
+---
+
+## The Complete Quant Validation Dashboard
+
+```
+╔══════════════════════════════════════════════════════════════════╗
+║              QUANT VALIDATION REPORT — Current                   ║
+╠══════════════════════════════════════════════════════════════════╣
+║                                                                  ║
+║  RETURN METRICS              RISK METRICS                        ║
+║  ─────────────               ────────────                        ║
+║  Sharpe Ratio     (via trust) ✅   Max Drawdown    (tracked) ✅  ║
+║  Sortino Ratio    (partial)   ⚠️   Ulcer Index     (not impl)    ║
+║  Calmar Ratio     (partial)   ⚠️   VaR (5%)        (max loss) ✅ ║
+║  Omega Ratio      (not impl)    ❌   CVaR (5%)        (not impl) ❌
+║  K-Ratio          (not impl)    ❌   Skewness        (not impl) ❌
+║  Gain/Pain        (profit factor)✅ Kurtosis         (not impl) ❌
+║  Tail Ratio       (not impl)    ❌   Max Consec Loss (tracked) ✅ ║
+║                                              DD Duration (track) ⚠️  ║
+║                                                                  ║
+║  ALPHA METRICS                 EXECUTION                         ║
+║  ─────────────                 ─────────                         ║
+║  Information Coeff  (score-PnL)⚠️   Avg Slippage   (est) ✅      ║
+║  ICIR              (not impl)    ❌   Fill Rate      (TV paper) ✅
+║  Jensen Alpha      (not impl)    ❌   Impl Shortfall (partial) ⚠️  
+║  Info Ratio        (not impl)    ❌   Turnover       (partial) ⚠️  
+║  R-Squared         (not impl)    ❌   Est. Cost      (per asset)✅  ║
+║                                                                  ║
+║  REGIME ANALYSIS               CONVICTION BUCKETS                ║
+║  ───────────────               ──────────────────                ║
+║  Bull Low Vol    (regime filter)✅     Score 70+ (HC filter) ✅  
+║  Bull High Vol   (partial)     ⚠️     Score 50-69 (trade tier) ✅
+║  Bear Low Vol    (partial)     ⚠️     Score < 50   (noise tier) ✅
+║  Bear High Vol   (not impl)    ❌     < 60: near coin-flip       
+║  Sideways        (mean-rev)    ✅                                  ║
+║                                                                  ║
+║  ⚠️ GAPS TO FILL:                                                ║
+║  • Sortino, Calmar, Omega, Ulcer Index, K-Ratio                  ║
+║  • Skewness, Kurtosis, CVaR tail risk metrics                    ║
+║  • IC, ICIR, Jensen Alpha, Factor decomposition                  ║
+║  • Full regime analysis with VIX breakpoints                     ║
+║  • Conviction bucket hit rate validation                         ║
+║                                                                  ║
+╚══════════════════════════════════════════════════════════════════╝
+```
+
+---
+
+## The Quant Hierarchy of Validation
+
+```
+LEVEL 1 — "Does it make money?"
+  ✓ Win rate, profit factor, total return
+  → Implemented via portfolio stats
+
+LEVEL 2 — "Is it risk-adjusted?"
+  ⚠️ Sharpe (via trust), Max DD (partial)
+  → Need: Sortino, Calmar, Omega, Ulcer Index
+
+LEVEL 3 — "Is it real or lucky?"
+  ✓ Walk-forward (fwd_wr), Trust updates
+  → Need: Bootstrap p-value, OOS gap analysis
+
+LEVEL 4 — "What's the actual alpha?"
+  ❌ Not implemented
+  → Need: IC, ICIR, factor regression, Jensen's alpha
+
+LEVEL 5 — "Will it survive real trading?"
+  ⚠️ Slippage estimates, position limits
+  → Need: Full turnover tracking, fill rate monitoring
+
+LEVEL 6 — "When does it break?"
+  ⚠️ Regime filter available
+  → Need: VIX breakpoints, alpha decay analysis, tail risk
+
+LEVEL 7 — "Can I trust the conviction scores?"
+  ⚠️ Score tiers implemented
+  → Need: Hit rate by bucket monotonicity test
+```
+
+**Status:** Our system covers Levels 1-3, with partial Level 5-6. Levels 4 and 7 require additional implementation.
+
 ## Related Components
 
 - **BLUEPRINT.md**: Documents filter as an active filter preset
