@@ -1,5 +1,5 @@
 {
-  "generated_at": "2026-04-08T14:58:08.105622+00:00",
+  "generated_at": "2026-04-08T16:01:28.061215+00:00",
   "market_regime": "BULL",
   "btc_price": 0.0,
   "fear_greed": 17,
@@ -16,7 +16,7 @@
         "tp": 2.02975,
         "sl": 1.86560714,
         "rr": 1.4,
-        "size_pct": 12.4,
+        "size_pct": 21.4,
         "conviction": "MEDIUM",
         "strategy": "ml_enhanced_RENDERUSDT_1h_D_ensemble_stack",
         "group": "ai_infra",
@@ -24,20 +24,20 @@
       },
       {
         "symbol": "BTCUSDT",
-        "direction": "SHORT",
-        "score": 57.0,
+        "direction": "LONG",
+        "score": 60.0,
         "grade": "B",
-        "entry": 71935.25,
+        "entry": 71251.77,
         "live": 0,
         "pnl_pct": 0.0,
-        "tp": 70136.86875,
-        "sl": 73014.27875,
-        "rr": 1.67,
-        "size_pct": 29.2,
+        "tp": 73745.58195,
+        "sl": 69470.47575,
+        "rr": 1.4,
+        "size_pct": 30.2,
         "conviction": "MEDIUM",
-        "strategy": "prediction_market_consensus",
+        "strategy": "cg_whale_divergence",
         "group": "large_cap",
-        "reason": "Prediction market consensus: 2 sources agree SHORT BTCUSDT (score: 0.66, HIGH CONVICTION). Sources: kalshi_signal_agent,"
+        "reason": "CONSENSUS (4 traders, 3 sources) | Whales 83.0% long vs crowd 51.7% (divergence 31.3%) -> follow whales LONG"
       },
       {
         "symbol": "ETHUSDT",
@@ -50,35 +50,35 @@
         "tp": 2187.20775,
         "sl": 2276.93935,
         "rr": 1.67,
-        "size_pct": 29.2,
+        "size_pct": 43.0,
         "conviction": "MEDIUM",
         "strategy": "prediction_market_consensus",
         "group": "large_cap",
         "reason": "Prediction market consensus: 2 sources agree SHORT ETHUSDT (score: 0.29, moderate). Sources: kalshi_signal_agent, polyma"
       },
       {
-        "symbol": "XRPUSDT",
+        "symbol": "INJUSDT",
         "direction": "LONG",
-        "score": 55.0,
-        "grade": "B",
-        "entry": 1.3786,
+        "score": 52.0,
+        "grade": "C",
+        "entry": 2.868,
         "live": 0,
         "pnl_pct": 0.0,
-        "tp": 1.413065,
-        "sl": 1.357921,
+        "tp": 3.52764286,
+        "sl": 2.47221429,
         "rr": 1.67,
-        "size_pct": 29.2,
+        "size_pct": 5.5,
         "conviction": "MEDIUM",
-        "strategy": "prediction_market_consensus",
-        "group": "other_XRP",
-        "reason": "Prediction market consensus: 1 sources agree LONG XRPUSDT (score: 0.19, moderate). Sources: kalshi_signal_agent"
+        "strategy": "ml_enhanced_INJUSDT_1d_B_lightgbm",
+        "group": "other_INJ",
+        "reason": "ML INJUSDT_1d_B_lightgbm | TF=1d | prob=0.688"
       }
     ],
     "hedge": null,
     "diversification": "B",
     "correlation": 0.25,
-    "long_pct": 41.6,
-    "short_pct": 58.4
+    "long_pct": 57.1,
+    "short_pct": 43.0
   },
   "watchlist": [
     {
@@ -89,15 +89,6 @@
       "rr": 1.67,
       "conviction": "MEDIUM",
       "reason": "ML FETUSDT_1d_B_lightgbm | TF=1d | prob=0.850"
-    },
-    {
-      "symbol": "INJUSDT",
-      "score": 52.0,
-      "grade": "C",
-      "direction": "LONG",
-      "rr": 1.67,
-      "conviction": "MEDIUM",
-      "reason": "ML INJUSDT_1d_B_lightgbm | TF=1d | prob=0.688"
     },
     {
       "symbol": "POLUSDT",
@@ -125,6 +116,15 @@
       "rr": 1.67,
       "conviction": "LOW",
       "reason": "ML JTOUSDT_1d_B_lightgbm | TF=1d | prob=0.608"
+    },
+    {
+      "symbol": "EURGBP=X",
+      "score": 25,
+      "grade": "D",
+      "direction": "SHORT",
+      "rr": 1.5,
+      "conviction": "LOW",
+      "reason": "Myfxbook contrarian (proxy): RSI(14)=66>65 + price above 50 SMA; Retail likely LONG => contrarian SH"
     }
   ],
   "warnings": [
