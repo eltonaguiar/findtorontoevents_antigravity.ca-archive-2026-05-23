@@ -1,6 +1,6 @@
 # Autonomous Trading Bot - Performance Report
 
-**Last Updated:** 2026-04-08 12:34:02 UTC
+**Last Updated:** 2026-04-08 16:40:17 UTC
 
 ## Portfolio Summary
 
@@ -21,7 +21,7 @@
 
 | Symbol | Direction | Entry Price | Stop Loss | Take Profit | Strategy |
 |--------|-----------|-------------|-----------|-------------|----------|
-| BTC-USD | LONG | $71,762.00 | $70,326.76 | $76,067.72 | MomentumStrategy |
+| BTC-USD | LONG | $71,361.00 | $69,933.78 | $75,642.66 | MomentumStrategy |
 
 ---
 
