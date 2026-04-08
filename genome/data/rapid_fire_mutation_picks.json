@@ -1,21 +1,103 @@
 {
   "metadata": {
-    "timestamp": "2026-04-08T18:49:05.113611+00:00",
+    "timestamp": "2026-04-08T21:39:14.923278+00:00",
     "total_mutations": 5,
-    "total_picks": 0,
-    "mutations_triggered": 0,
-    "mutations_silent": 5,
+    "total_picks": 3,
+    "mutations_triggered": 3,
+    "mutations_silent": 2,
     "symbols_scanned": 26,
     "interval": "1h",
     "system": "dna_rapid_fire_mutations"
   },
-  "picks": [],
-  "mutations_triggered": [],
+  "picks": [
+    {
+      "strategy": "rapid_trend_only_mut",
+      "symbol": "BTCUSDT",
+      "signal_type": "BUY",
+      "direction": "BUY",
+      "entry_price": 71640.0,
+      "take_profit": 72692.39,
+      "stop_loss": 70850.7,
+      "confidence": 0.5087,
+      "risk_reward": 1.33,
+      "reason": "RapidFire trend-only: BUY with 200-EMA trend, price above EMA200=$68599.2173 (4.43% distance) \u2014 no counter-trend trades",
+      "timestamp": "2026-04-08T21:39:14.894490+00:00",
+      "category": "crypto",
+      "source_system": "genome",
+      "trust_tier": "SANDBOX",
+      "trust_weight": 0.3,
+      "parent_system": "rapid_fire",
+      "mutation_type": "trend_filter",
+      "ema_200": 68599.22,
+      "trend_distance": 0.0443,
+      "timeframe": "1h"
+    },
+    {
+      "strategy": "rapid_top10_only_mut",
+      "symbol": "BTCUSDT",
+      "signal_type": "BUY",
+      "direction": "BUY",
+      "entry_price": 71640.0,
+      "take_profit": 72692.39,
+      "stop_loss": 70850.7,
+      "confidence": 0.4957,
+      "risk_reward": 1.33,
+      "reason": "RapidFire top-10: BUY on BTCUSDT (top-10 mktcap), RSI=57.1 \u2014 liquid large-cap only",
+      "timestamp": "2026-04-08T21:39:14.913820+00:00",
+      "category": "crypto",
+      "source_system": "genome",
+      "trust_tier": "SANDBOX",
+      "trust_weight": 0.3,
+      "parent_system": "rapid_fire",
+      "mutation_type": "top10_filter",
+      "rsi_14": 57.1,
+      "is_top10": true,
+      "timeframe": "1h"
+    },
+    {
+      "strategy": "rapid_rsi_filter_mut",
+      "symbol": "BTCUSDT",
+      "signal_type": "BUY",
+      "direction": "BUY",
+      "entry_price": 71640.0,
+      "take_profit": 72692.39,
+      "stop_loss": 70850.7,
+      "confidence": 0.4591,
+      "risk_reward": 1.33,
+      "reason": "RapidFire RSI-filtered: BUY, RSI=57.1 (<60 room to run) \u2014 not chasing extremes",
+      "timestamp": "2026-04-08T21:39:14.918494+00:00",
+      "category": "crypto",
+      "source_system": "genome",
+      "trust_tier": "SANDBOX",
+      "trust_weight": 0.3,
+      "parent_system": "rapid_fire",
+      "mutation_type": "rsi_filter",
+      "rsi_14": 57.1,
+      "timeframe": "1h"
+    }
+  ],
+  "mutations_triggered": [
+    {
+      "strategy": "rapid_trend_only_mut",
+      "parent": "rapid_fire",
+      "mutation": "trend_filter",
+      "picks": 1
+    },
+    {
+      "strategy": "rapid_top10_only_mut",
+      "parent": "rapid_fire",
+      "mutation": "top10_filter",
+      "picks": 1
+    },
+    {
+      "strategy": "rapid_rsi_filter_mut",
+      "parent": "rapid_fire",
+      "mutation": "rsi_filter",
+      "picks": 1
+    }
+  ],
   "mutations_silent": [
-    "rapid_trend_only_mut",
     "rapid_momentum_filter_mut",
-    "rapid_volume_gate_mut",
-    "rapid_top10_only_mut",
-    "rapid_rsi_filter_mut"
+    "rapid_volume_gate_mut"
   ]
 }
