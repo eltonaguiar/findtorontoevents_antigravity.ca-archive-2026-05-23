@@ -443,8 +443,9 @@ def run_all_tests(
         recommended_result = kruskal
 
     # Count passes (excluding Shapiro-Wilk which is informational)
+    # Use bool() to handle numpy.bool_ from scipy comparisons
     tests_with_verdict = [levene, recommended_result]
-    passes = sum(1 for t in tests_with_verdict if t.get("pass") is True)
+    passes = sum(1 for t in tests_with_verdict if t.get("pass") is not None and bool(t["pass"]))
     total = sum(1 for t in tests_with_verdict if t.get("pass") is not None)
     overall_pass = passes == total if total > 0 else None
 
@@ -455,7 +456,7 @@ def run_all_tests(
         "welch_anova": welch,
         "kruskal_wallis": kruskal,
         "recommended_test": recommended_test,
-        "recommended_result": recommended_result.get("pass"),
+        "recommended_result": bool(recommended_result["pass"]) if recommended_result.get("pass") is not None else None,
         "overall_pass": overall_pass,
         "passes": passes,
         "total_tests": total,
