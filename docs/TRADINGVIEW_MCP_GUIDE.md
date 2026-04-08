@@ -1,37 +1,65 @@
 # TradingView MCP Guide
 
-**Server:** `tradingview-mcp` (Node.js, CDP port 9222)
-**78 tools** for reading and controlling a live TradingView Desktop chart.
+**Upstream:** [tradesdontlie/tradingview-mcp](https://github.com/tradesdontlie/tradingview-mcp) (installed from this repo as `npm` dependency `github:tradesdontlie/tradingview-mcp`).
+
+**Server:** Node.js MCP stdio → **Chrome DevTools Protocol** to TradingView Desktop (**port `9222`** is hardcoded in the package’s `src/connection.js`; launch TV on that port).
+
+**~78 tools** for chart read/write, Pine, data, UI automation (including paper trading via DOM — see `.claude/skills/tv-paper-trade/SKILL.md`).
 
 ---
 
 ## Setup
 
-### 1. Launch TradingView Desktop with CDP enabled
-```bash
-# Auto-detect and launch:
-mcp__tradingview-desktop__tv_launch()
+### 0. Install the MCP package (repo root)
 
-# Or manually:
-TradingView.exe --remote-debugging-port=9222
+```bash
+npm install
 ```
 
-### 2. MCP config (`.cursor/mcp.json`)
+This installs `node_modules/tradingview-mcp` from GitHub. Smoke-test stdio server (will wait for MCP client; Ctrl+C to exit):
+
+```bash
+npm run mcp:tradingview
+```
+
+### 1. Launch TradingView Desktop with CDP enabled
+
+```bash
+# From MCP once connected (recommended):
+# tool: tv_launch  (optional port; package defaults to 9222)
+
+# Or manually (Windows Store build example):
+"…\TradingView.exe" --remote-debugging-port=9222
+```
+
+### 2. MCP config (Cursor)
+
+This repo includes **`.cursor/mcp.json`** registering the server as **`tradingview-desktop`**.
+
 ```json
 {
-  "tradingview-desktop": {
-    "command": "node",
-    "args": ["node_modules/tradingview-mcp/src/server.js"],
-    "env": { "TV_DEBUG_PORT": "9222" }
+  "mcpServers": {
+    "tradingview-desktop": {
+      "command": "node",
+      "args": ["${workspaceFolder}/node_modules/tradingview-mcp/src/server.js"]
+    }
   }
 }
 ```
 
+**Claude Code** can merge the same `tradingview-desktop` block into **`~/.claude/.mcp.json`** or project **`.mcp.json`** (this repo’s root `.mcp.json` is kept in sync for that).
+
+If `${workspaceFolder}` is not expanded by your client, replace it with the absolute path to this repo (e.g. `E:/findtorontoevents_antigravity.ca`).
+
+**Restart the IDE / Claude Code** after changing MCP config so the server loads.
+
 ### 3. Verify connection
-```
-mcp__tradingview-desktop__tv_health_check()
-```
-Returns: symbol, timeframe, chart type, CDP status.
+
+In the agent, call tool **`tv_health_check`** on server **`tradingview-desktop`**.
+
+Expected: `cdp_connected: true`, chart symbol/resolution when a chart tab is open.
+
+**Note:** The MCP host only appears in Cursor’s tool list after the server is enabled and connected; if tools are missing, confirm `npm install` ran and the config path points at `node_modules/tradingview-mcp/src/server.js`.
 
 ---
 
@@ -335,6 +363,85 @@ capture_screenshot(region="strategy_tester", filename="backtest_results")
 
 Paper trading uses DOM automation through `ui_evaluate` since there's no dedicated API.
 
+### Portfolio routing (be deliberate)
+
+| Picks | TV paper account |
+|-------|------------------|
+| `hyrotrader_picks.json` → **`tv_paper_portfolios.HYROTRADER`** (same picks as legacy **`tv_paper_portfolio`**) | **HYROTRADER** |
+| `hyrotrader_picks.json` → **`tv_paper_portfolios.HYROTRADER2`** | **HYROTRADER2** |
+| Phase7 / dashboard **SCALP**-only slice | **SCALPER** |
+| Phase7 **TESTER** slice | **TESTER** |
+| Phase7 **TRUSTOURSCORE** slice (non-Hyro) | **TRUSTOURSCORE** |
+
+Switch account and **verify** `span.accountName-…` **before** `chart_set_symbol` or order clicks. See `.claude/skills/tv-paper-trade/SKILL.md`.
+
+### Take profit / Stop loss: toggles first
+
+If **TP/SL switches are off** (sliders inactive), typing prices **does not attach** to the order — you get a **naked market fill**.
+
+1. Open **Trade**, order type **Market**, side **Buy/Sell**.
+2. **Exits is a toggle** — do **not** blindly `ui_click(Exits)`; that **collapses** an already-open section. Use **safe expand Exits** below first.
+3. Run the **enable exits** snippet below (or manually turn ON Take profit / Stop loss).
+4. Only then set TP/SL **price** fields (prefer matching parents that contain the text **`Take profit, price`** and **`Stop loss, price`**).
+5. Confirm return string starts with **`OK:`** before clicking **Buy … MARKET**.
+
+**Safe expand Exits (only if TP/SL rows are hidden):**
+
+```javascript
+ui_evaluate(`(function() {
+  function tpSlPriceInputsVisible() {
+    var inputs = document.querySelectorAll('input');
+    var tp = false, sl = false;
+    for (var i = 0; i < inputs.length; i++) {
+      var el = inputs[i];
+      if (!el.offsetParent || el.id === 'quantity-field' || el.disabled) continue;
+      if (el.type !== 'text' && el.type !== 'number') continue;
+      var okTp = false, okSl = false, p = el;
+      for (var d = 0; d < 14 && p; d++, p = p.parentElement) {
+        var t = p.innerText || '';
+        if (t.indexOf('Take profit') !== -1 && t.indexOf('price') !== -1) okTp = true;
+        if (t.indexOf('Stop loss') !== -1 && t.indexOf('price') !== -1) okSl = true;
+      }
+      if (okTp) tp = true;
+      if (okSl) sl = true;
+    }
+    return tp && sl;
+  }
+  if (tpSlPriceInputsVisible()) return 'SKIP: already expanded';
+  var btns = document.querySelectorAll('button');
+  for (var j = 0; j < btns.length; j++) {
+    var b = btns[j];
+    if (!b.offsetParent) continue;
+    var txt = (b.innerText || '').replace(/\s+/g, ' ').trim();
+    if (txt !== 'Exits' && txt.indexOf('Exits') !== 0) continue;
+    if (b.getAttribute('aria-expanded') === 'true') return 'SKIP: would collapse';
+    b.click();
+    return 'OK: expanded Exits';
+  }
+  return 'WARN: Exits button not found';
+})()`)
+```
+
+**Enable exits (toggle/switch on):**
+
+```javascript
+ui_evaluate(`(function() {
+  var n = 0;
+  document.querySelectorAll('[role="switch"]').forEach(function(sw) {
+    if (!sw.offsetParent) return;
+    var ctx = (sw.getAttribute('aria-label') || '') + ' ' + ((sw.closest('div') && sw.closest('div').innerText) || '');
+    if (!/take profit|stop loss|tp|sl/i.test(ctx)) return;
+    if (sw.getAttribute('aria-checked') === 'false') { sw.click(); n++; }
+  });
+  document.querySelectorAll('input[type="checkbox"]').forEach(function(cb) {
+    if (!cb.offsetParent || cb.checked) return;
+    var ctx = (cb.closest('div') && cb.closest('div').innerText) || '';
+    if (/take profit|stop loss/i.test(ctx)) { cb.click(); n++; }
+  });
+  return 'exits_toggles_clicked=' + n;
+})()`)
+```
+
 ### Switch Account
 ```javascript
 // Step 1: Open dropdown
@@ -344,7 +451,7 @@ ui_evaluate(`document.querySelector('button.dropdownButton-dm1wtgNn').click(); '
 ui_evaluate(`(function(){
   var divs = document.querySelectorAll('div.middle-RDCgMoEQ.hasTitle-RDCgMoEQ');
   for (var i=0; i<divs.length; i++) {
-    if (divs[i].textContent.trim() === 'TRUSTOURSCORE') { divs[i].click(); return 'clicked'; }
+    if (divs[i].textContent.trim() === 'HYROTRADER') { divs[i].click(); return 'clicked'; }
   }
   return 'not found';
 })()`)
@@ -352,7 +459,7 @@ ui_evaluate(`(function(){
 // Step 3: VERIFY (mandatory)
 ui_evaluate(`document.querySelector('span.accountName-dm1wtgNn').textContent.trim()`)
 ```
-Account names: `THEWINNERS`, `SCALPER`, `TESTER`, `TRUSTOURSCORE`, `BROKIE`, `zerounderscore`
+Account names: **`HYROTRADER`**, **`HYROTRADER2`**, `THEWINNERS`, `SCALPER`, `TESTER`, `TRUSTOURSCORE`, `BROKIE`, `zerounderscore`
 
 ### Read Positions
 ```javascript
@@ -374,45 +481,43 @@ ui_evaluate(`(function() {
 
 ### Place a Trade
 ```javascript
+// 0. Switch account + verify (see above), then:
 // 1. Set symbol
 chart_set_symbol(symbol="BINANCE:ETHUSDT")
 
-// 2. Click Buy button
-ui_evaluate(`(function() {
-  var qb = document.querySelectorAll('[data-name*="buy"]');
-  if (qb.length > 0) { qb[0].click(); return 'buy opened'; }
-  return 'not found';
-})()`)
+// 2. Open Trade / Market / Buy or Sell (ui_click side-control-buy etc.)
 
-// 3. Switch to Market order
-ui_evaluate(`(function() {
-  var btns = document.querySelectorAll('button');
-  for (var i = 0; i < btns.length; i++) {
-    if (btns[i].textContent.trim() === 'Market') { btns[i].click(); return 'Market'; }
-  }
-  return 'nf';
-})()`)
+// 3. Safe expand Exits + ENABLE toggles (see guide — do NOT blind ui_click Exits)
+// … run safe expand Exits ui_evaluate, then enable exits snippet …
 
-// 4. Set TP and SL (CRITICAL — never skip)
+// 4. Set TP/SL by hint (replace literals; must return OK:)
 ui_evaluate(`(function() {
   var nativeSet = Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype, 'value').set;
-  var inputs = document.querySelectorAll('input');
-  var visible = [];
-  for (var i = 0; i < inputs.length; i++) {
-    if (inputs[i].offsetParent !== null && inputs[i].id !== 'quantity-field' && inputs[i].type === 'text')
-      visible.push(inputs[i]);
+  function setPrice(needle, priceStr) {
+    var inputs = document.querySelectorAll('input');
+    for (var i = 0; i < inputs.length; i++) {
+      var el = inputs[i];
+      if (!el.offsetParent || el.id === 'quantity-field' || el.disabled) continue;
+      if (el.type !== 'text' && el.type !== 'number') continue;
+      var p = el, ok = false;
+      for (var d = 0; d < 12 && p; d++, p = p.parentElement) {
+        if ((p.innerText || '').indexOf(needle) !== -1) { ok = true; break; }
+      }
+      if (!ok) continue;
+      nativeSet.call(el, priceStr);
+      el.dispatchEvent(new Event('input', {bubbles: true}));
+      el.dispatchEvent(new Event('change', {bubbles: true}));
+      return el.value;
+    }
+    return null;
   }
-  if (visible.length >= 2) {
-    visible[0].focus(); nativeSet.call(visible[0], 'TP_PRICE');
-    visible[0].dispatchEvent(new Event('input', {bubbles: true}));
-    visible[1].focus(); nativeSet.call(visible[1], 'SL_PRICE');
-    visible[1].dispatchEvent(new Event('input', {bubbles: true}));
-    return 'OK: TP=' + visible[0].value + ' SL=' + visible[1].value;
-  }
-  return 'FAIL: ' + visible.length + ' inputs';
+  var tp = setPrice('Take profit, price', '123.45');
+  var sl = setPrice('Stop loss, price', '120.00');
+  if (tp && sl) return 'OK: TP=' + tp + ' SL=' + sl;
+  return 'BLOCKER_FAIL: toggles off or fields missing';
 })()`)
 
-// 5. Execute (ONLY if step 4 returned "OK:")
+// 5. Execute ONLY if step 4 started with OK:
 ui_evaluate(`(function() {
   var btns = document.querySelectorAll('button');
   for (var i = 0; i < btns.length; i++) {
@@ -475,6 +580,100 @@ ui_evaluate(`(function() {
 })()`)
 ```
 
+### Fix ALL Positions Missing TP/SL (Batch Audit + Repair)
+
+This is the most common problem — positions opened without TP/SL due to toggles being off, concurrent agent issues, or the `BLOCKER_FAIL` being ignored. Run this audit on every account after placing trades.
+
+**Step 1: Scan for unprotected positions**
+```javascript
+ui_evaluate(`(function() {
+  var rows = document.querySelectorAll('table tr');
+  var issues = [];
+  for (var j = 0; j < rows.length; j++) {
+    var cells = rows[j].querySelectorAll('td');
+    if (cells.length > 5) {
+      var sym = cells[0] ? cells[0].textContent.trim() : '';
+      if (sym.includes(':')) {
+        var tp = cells[4] ? cells[4].textContent.trim() : '';
+        var sl = cells[5] ? cells[5].textContent.trim() : '';
+        if (!tp || !sl) issues.push(sym + ' tp=' + (tp||'MISSING') + ' sl=' + (sl||'MISSING'));
+      }
+    }
+  }
+  return issues.length > 0 ? 'NEEDS FIX:\\n' + issues.join('\\n') : 'All positions have TP/SL';
+})()`)
+```
+
+**Step 2: For each unprotected position, edit and add TP/SL**
+
+Replace `SYMBOL` with the actual symbol (e.g., `LTCUSDT`), and `TP_PRICE`/`SL_PRICE` with actual numbers:
+
+```javascript
+// 2a. Click edit button on the position row
+ui_evaluate(`(function() {
+  var rows = document.querySelectorAll('table tr');
+  for (var i = 0; i < rows.length; i++) {
+    var cells = rows[i].querySelectorAll('td');
+    if (cells.length > 3 && cells[0].textContent.includes('SYMBOL')) {
+      var btns = rows[i].querySelectorAll('button');
+      for (var j = 0; j < btns.length; j++) {
+        var al = btns[j].getAttribute('aria-label') || '';
+        if (al.includes('Edit') || al.includes('Protect')) {
+          btns[j].click(); return 'Editing SYMBOL';
+        }
+      }
+      // Fallback: click first SVG button (pencil icon)
+      for (var k = 0; k < btns.length; k++) {
+        if (btns[k].querySelector('svg') && !btns[k].textContent.includes('Close')) {
+          btns[k].click(); return 'Icon click SYMBOL';
+        }
+      }
+    }
+  }
+  return 'SYMBOL not found in table';
+})()`)
+
+// 2b. Enable TP/SL toggles (they're OFF by default in edit dialog)
+// Run the "enable exits" snippet from above
+
+// 2c. Set TP/SL prices using the hint-based setter from step 4 above
+// Replace 'TP_PRICE' and 'SL_PRICE' with actual values
+
+// 2d. Click Confirm
+ui_evaluate(`(function() {
+  var btns = document.querySelectorAll('button');
+  for (var i = 0; i < btns.length; i++) {
+    if (btns[i].textContent.trim() === 'Confirm' && btns[i].offsetParent !== null) {
+      btns[i].click(); return 'Confirmed';
+    }
+  }
+  return 'No confirm button';
+})()`)
+```
+
+**Step 3: Re-run the audit scan to verify all positions are now protected.**
+
+> **Rule: NEVER leave a session without running the audit scan on every active account.** Unprotected positions accumulate runaway losses. The `tools/tv_paper_tpsl_audit.py` watchdog broadcasts violations to Redis bus — don't be the agent that trips it.
+
+### TP/SL Quick Reference by Symbol Tier
+
+Use these defaults when you don't have pick-specific TP/SL from the dashboard:
+
+| Tier | Symbols | TP % | SL % | R:R |
+|------|---------|------|------|-----|
+| LOW vol | BTC, ETH, BNB, LTC, XRP | +2.0% | -2.1% | ~1.0 |
+| MID vol | SOL, AVAX, LINK, SUI, DOT, ADA | +2.8% | -2.1% | ~1.3 |
+| HIGH vol | DOGE, PEPE, SHIB, RENDER, FET | +3.5% | -2.1% | ~1.7 |
+| Penny/Small | SIDU, GME, AMC, etc. | +40% | -15% | ~2.7 |
+| Stocks | AAPL, NVDA, SPY, etc. | +3% | -2% | ~1.5 |
+| Forex | EURUSD, GBPJPY, etc. | +0.5% | -0.3% | ~1.7 |
+
+For **SHORT** positions: TP is BELOW entry, SL is ABOVE entry. Always sanity-check:
+- LONG: `TP > entry > SL`
+- SHORT: `SL > entry > TP`
+
+If this check fails, **DO NOT EXECUTE** — the TP/SL is inverted and will instantly stop out.
+
 ---
 
 ## Tabs & Layouts
@@ -531,11 +730,12 @@ batch_run(
 ### Portfolio Maintenance
 ```
 1. tv_health_check()                    # Verify connection
-2. Switch to account (DOM click)
-3. Read positions (table scrape)
-4. Close losers (click Close buttons)
-5. Place new picks (Buy + TP/SL)
-6. Verify all positions have TP/SL
+2. Pick source → account (hyro `tv_paper_portfolios` → **HYROTRADER** / **HYROTRADER2**; SCALP slice → SCALPER; etc.)
+3. Switch to account (DOM click) + verify account name span
+4. Read positions (table scrape)
+5. Close losers (click Close buttons)
+6. Place new picks: safe expand Exits (if needed) → enable TP/SL toggles → set prices → OK: → then Market submit
+7. Verify all positions have TP/SL columns populated; else Protect Position
 ```
 
 ---
@@ -548,6 +748,6 @@ batch_run(
 | Symbol not found | Use full format: `EXCHANGE:SYMBOL` (e.g., `BINANCE:BTCUSDT`) |
 | Indicator add fails | Use FULL names: `"Relative Strength Index"` not `"RSI"` |
 | Pine compile errors | Run `pine_analyze()` first for offline lint |
-| Paper trade no TP/SL inputs | Click "Exits" or toggle TP/SL checkboxes before setting values |
+| Paper trade no TP/SL inputs | Use **safe expand Exits** (not blind Exits click); then toggle TP/SL on before setting values |
 | Account switch fails | Verify with `accountName-dm1wtgNn` span after clicking |
 | DOM selectors break | TV updates CSS classes periodically — check current DOM |
