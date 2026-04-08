@@ -91,7 +91,7 @@ Multi-portfolio, multi-system trading architecture **preparing for live deployme
 | Momentum Riders | Trend following | Highest unrealized PnL picks | Dormant |
 | Contrarian | Counter-trend | SHORT in bull, LONG in bear | Empty by design (rare signals) |
 | Regime Aligned | Regime match | Direction matches market regime | Active |
-| High Conviction | Confidence | conf >= 0.60, WR >= 45%, R:R >= 1.3 | Active |
+| High Conviction | Multi-asset filter | CRYPTO: conf>=0.75+score>=60 or trust>=6+fwdWR>=55% | EQUITY: score>=65 or trust>=4+fwdWR>=40% or winning strats/symbols | FOREX: Bollinger strats or trust>=4+fwdWR>=35% or score>=70 | ETF: score>=65 or trust>=5+fwdWR>=45% | COMMODITY: GLD/SLV/USO symbols or trust>=6+fwdWR>=50%+score>=75 | FUTURES: very strict (trust>=7+fwdWR>=60%+score>=80) | Active |
 | R:R Kings | Risk/reward | R:R >= 1.8 (fallback 1.5) | Active |
 | Consensus Plays | Agreement | Highest multi-system agreement | Active |
 | Fresh Signals | Recency | Age < 4 hours, WR >= 45% | Active |
