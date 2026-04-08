@@ -1,7 +1,7 @@
 {
   "title": "Antigravity AI - Crypto Gainer ML Predictions",
   "agent": "Antigravity",
-  "last_run": "2026-04-08T05:42:36.552316+00:00",
+  "last_run": "2026-04-08T06:17:03.458399+00:00",
   "model_version": "v3.1-production",
   "forward_scorecard": {
     "forward_total_picks": 2,
@@ -125,56 +125,7 @@
       "backtest_max_dd": 16.5
     }
   },
-  "active_picks": [
-    {
-      "coin": "xrp",
-      "symbol": "XRP",
-      "entry": 1.38365,
-      "tp": 1.41384857,
-      "sl": 1.36855071,
-      "score": 49,
-      "signals": [
-        "VOL_COMPRESSION",
-        "ALL_TF_BULLISH"
-      ],
-      "picked_at": "2026-04-08T05:42:30.978834+00:00",
-      "unrealized_pnl": 0.0,
-      "current_price": 1.38365,
-      "confidence": "BUY",
-      "regime": "SIDEWAYS",
-      "htf_alignment": 3,
-      "backtest_validation": {
-        "backtest_win_rate": 0.5,
-        "backtest_profit_factor": 2.0,
-        "backtest_n_trades": 24,
-        "backtest_sharpe": 5.292
-      }
-    },
-    {
-      "coin": "fet",
-      "symbol": "FET",
-      "entry": 0.2519,
-      "tp": 0.26182857,
-      "sl": 0.24693571,
-      "score": 26,
-      "signals": [
-        "VOL_COMPRESSION",
-        "ALL_TF_BULLISH"
-      ],
-      "picked_at": "2026-04-08T05:42:30.978834+00:00",
-      "unrealized_pnl": 0.0,
-      "current_price": 0.2519,
-      "confidence": "WATCH",
-      "regime": "SIDEWAYS",
-      "htf_alignment": 3,
-      "backtest_validation": {
-        "backtest_win_rate": 0.4118,
-        "backtest_profit_factor": 1.4,
-        "backtest_n_trades": 17,
-        "backtest_sharpe": 2.53
-      }
-    }
-  ],
+  "active_picks": [],
   "strategy_summary": {
     "approach": "Ensemble (RF+GBT+XGBoost) with calibration + purged walk-forward + regime detection",
     "features": "80+ production features (OHLCV + regime + HTF + F&G + on-chain, corr filtered)",
@@ -199,5 +150,17 @@
     "backtest_profitable_pairs": 3,
     "backtest_total_pairs": 14
   },
-  "strategy_per_pair": {}
+  "strategy_per_pair": {},
+  "scorecard": {
+    "total_picks": 166,
+    "tp_hits": 63,
+    "sl_hits": 103,
+    "expired": 81,
+    "win_rate": 37.95,
+    "total_pnl_pct": -140.13,
+    "profit_factor": 0.78,
+    "avg_win_pct": 7.83,
+    "avg_loss_pct": -6.15,
+    "sharpe_ratio": -1.11
+  }
 }
