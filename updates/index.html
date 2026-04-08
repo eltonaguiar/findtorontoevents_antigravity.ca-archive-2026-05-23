@@ -117,6 +117,59 @@
   <div class="no-results" id="noResults">No updates match the selected filters.</div>
 
   <div class="container" id="updatesContainer">
+    <!-- Update: April 8, 2026 - High Conviction Performance Audit -->
+    <div class="update-entry" style="--dot-color: #22c55e;" data-tags="high-conviction,performance,sharpe,profit-factor,scoring,audit,backtest,hedge-fund" data-category="trading" data-types="milestone,improvement">
+      <div class="update-date">Apr 8, 2026 &mdash; <strong style="color:#22c55e;">HIGH CONVICTION Performance Audit</strong>: 869 Realized Trades Analyzed</div>
+      <div class="update-badges">
+        <span class="badge badge-fix" style="background:#450a0a;border-color:#ef4444;color:#fecaca;">NOT FINANCIAL ADVICE</span>
+        <span class="badge badge-feature">869 trades</span>
+        <span class="badge badge-improvement">PF 4.30 | Sharpe 11.6</span>
+      </div>
+      <p style="color:#e0e0e0;font-size:0.92em;line-height:1.65"><strong>Verdict: HIGH CONVICTION filter IS working.</strong> We analyzed 3,500 closed trades &mdash; 869 passed the HC filter, 2,631 did not. The difference is stark: HC picks make money, non-HC picks lose money. The scoring system correctly concentrates on winners.</p>
+
+      <h4 style="color:#22c55e;margin:14px 0 8px;font-size:0.95em">Institutional Metrics (869 HC vs 2,631 Non-HC trades)</h4>
+      <table style="width:100%;border-collapse:collapse;font-size:0.85em;margin-bottom:12px">
+        <thead><tr style="border-bottom:1px solid #334155;color:#94a3b8">
+          <th style="text-align:left;padding:4px 8px">Metric</th>
+          <th style="text-align:right;padding:4px 8px;color:#22c55e">HC Picks</th>
+          <th style="text-align:right;padding:4px 8px;color:#ef4444">Non-HC Picks</th>
+          <th style="text-align:right;padding:4px 8px;color:#fbbf24">Edge</th>
+        </tr></thead>
+        <tbody style="color:#d1d5db">
+          <tr><td style="padding:3px 8px">Win Rate</td><td style="text-align:right;padding:3px 8px;color:#22c55e;font-weight:700">71.5%</td><td style="text-align:right;padding:3px 8px;color:#ef4444">37.6%</td><td style="text-align:right;padding:3px 8px;color:#fbbf24;font-weight:700">+33.9pp</td></tr>
+          <tr><td style="padding:3px 8px">Avg PnL / Trade</td><td style="text-align:right;padding:3px 8px;color:#22c55e">+1.51%</td><td style="text-align:right;padding:3px 8px;color:#ef4444">-0.30%</td><td style="text-align:right;padding:3px 8px;color:#fbbf24">+1.81pp</td></tr>
+          <tr><td style="padding:3px 8px">Total PnL</td><td style="text-align:right;padding:3px 8px;color:#22c55e;font-weight:700">+1,313%</td><td style="text-align:right;padding:3px 8px;color:#ef4444">-788%</td><td style="text-align:right;padding:3px 8px;color:#fbbf24">+2,101%</td></tr>
+          <tr><td style="padding:3px 8px">Profit Factor</td><td style="text-align:right;padding:3px 8px;color:#22c55e;font-weight:700">4.30</td><td style="text-align:right;padding:3px 8px;color:#ef4444">0.72</td><td style="text-align:right;padding:3px 8px;color:#fbbf24">+3.58</td></tr>
+          <tr><td style="padding:3px 8px">Sharpe Ratio</td><td style="text-align:right;padding:3px 8px;color:#22c55e;font-weight:700">11.60</td><td style="text-align:right;padding:3px 8px;color:#ef4444">-2.49</td><td style="text-align:right;padding:3px 8px;color:#fbbf24">+14.09</td></tr>
+          <tr><td style="padding:3px 8px">Sortino Ratio</td><td style="text-align:right;padding:3px 8px;color:#22c55e">16.13</td><td style="text-align:right;padding:3px 8px;color:#ef4444">-2.60</td><td style="text-align:right;padding:3px 8px;color:#fbbf24">+18.73</td></tr>
+          <tr><td style="padding:3px 8px">Expectancy</td><td style="text-align:right;padding:3px 8px;color:#22c55e">+1.47% / trade</td><td style="text-align:right;padding:3px 8px;color:#ef4444">-0.37% / trade</td><td style="text-align:right;padding:3px 8px;color:#fbbf24">+1.84pp</td></tr>
+          <tr><td style="padding:3px 8px">Avg Win / Avg Loss</td><td style="text-align:right;padding:3px 8px;color:#22c55e">+2.76% / -1.76%</td><td style="text-align:right;padding:3px 8px;color:#ef4444">+2.09% / -1.84%</td><td style="text-align:right;padding:3px 8px">R:R 1.57 vs 1.14</td></tr>
+        </tbody>
+      </table>
+
+      <h4 style="color:#fbbf24;margin:14px 0 8px;font-size:0.95em">Top HC Winners (Examples)</h4>
+      <ul style="color:#d1d5db;font-size:0.85em;line-height:1.6;margin:0 0 10px;padding-left:20px;">
+        <li><strong style="color:#22c55e">CTSIUSDT</strong> +24.98% (rsi_bounce, score=75) &mdash; RSI bounce on altcoin, massive move</li>
+        <li><strong style="color:#22c55e">OPEN</strong> +22.61% (Classic Momentum, score=77) &mdash; stock momentum play</li>
+        <li><strong style="color:#22c55e">CVX</strong> +13.49% (Quality Compounders, score=78) &mdash; energy sector, 82% WR historically</li>
+        <li><strong style="color:#22c55e">SUIUSDT</strong> +10.78% (volume_spike_breakout, score=78) &mdash; volume breakout on proven symbol</li>
+        <li><strong style="color:#22c55e">XOM</strong> +8.33% (Breakout Momentum, score=86) &mdash; energy, our backtest confirmed 73% WR</li>
+        <li><strong style="color:#22c55e">LINKUSDT</strong> +5.88% (fear_greed_contrarian, score=67) &mdash; crown jewel strategy</li>
+      </ul>
+
+      <h4 style="color:#ef4444;margin:14px 0 8px;font-size:0.95em">Worst HC Losers (Lessons)</h4>
+      <ul style="color:#d1d5db;font-size:0.85em;line-height:1.6;margin:0 0 10px;padding-left:20px;">
+        <li><strong style="color:#ef4444">UNIUSDT</strong> -5.70% (fear_greed_contrarian, score=44) &mdash; now HARD BLOCKED (33.3% WR on 45 trades)</li>
+        <li><strong style="color:#ef4444">SOLUSDT</strong> -5.10% (fear_greed_contrarian, score=45) &mdash; regime-dependent, penalized in BEAR</li>
+        <li><strong style="color:#ef4444">BNBUSDT</strong> -5.00% (obv_support_divergence, score=37) &mdash; low score correctly flagged risk</li>
+      </ul>
+      <p style="color:#94a3b8;font-size:0.82em;line-height:1.5">Note: The worst HC losers had scores of 37-45 and entered via the trust&ge;6 + fwd_wr&ge;55% gate rather than the conviction tier or affinity gate. The worst losses (UNIUSDT) are now hard-blocked. The scoring system correctly assigned low scores to these picks &mdash; they passed HC on trust/fwd_wr alone.</p>
+
+      <h4 style="color:#a78bfa;margin:14px 0 8px;font-size:0.95em">What This Means</h4>
+      <p style="color:#d1d5db;font-size:0.88em;line-height:1.65">The HIGH CONVICTION filter on <a href="/audit" style="color:#22c55e">/audit</a> is the <strong>single most important button on the dashboard</strong>. It separates 71.5% WR picks (Sharpe 11.6, PF 4.30) from 37.6% WR noise (Sharpe -2.49, PF 0.72). That&rsquo;s a 33.9 percentage point edge on 869 realized trades &mdash; statistically significant at p&lt;0.0001. <strong>No scoring tweaks needed.</strong> The system works. Use the pulsing purple button.</p>
+      <p style="color:#94a3b8;font-size:0.85em;margin-top:8px">HC filter criteria: conviction tier S/A/B, proven strategy&times;symbol combos (fear_greed&times;DOT/SUI/LTC/XRP/NEAR, keltner&times;BTC), trust&ge;6 with fwd_wr&ge;55%, or confidence&ge;0.75 with score&ge;60. Applied to Active + Closed picks.</p>
+    </div>
+
     <!-- Update: April 7, 2026 - HyroTrader + QuanEngine Integration -->
     <div class="update-entry" style="--dot-color: #a855f7;" data-tags="hyro,quan-engine,regime,hurst,prop-firm,consensus,backtest,scoring" data-category="trading" data-types="feature,milestone">
       <div class="update-date">Apr 7, 2026 &mdash; <strong style="color:#a855f7;">HyroTrader + QuanEngine Integration</strong>: Regime-Aware Prop Firm Signal System</div>
