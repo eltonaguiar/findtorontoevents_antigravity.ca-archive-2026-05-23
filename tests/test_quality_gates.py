@@ -252,3 +252,49 @@ def test_smart_gate_blocks_highly_concentrated_non_verified_strategy() -> None:
 
     assert passes_active_gate(pick) is True
     assert passes_smart_gate(pick) is False
+
+
+def test_smart_score_penalizes_forward_test_only_futures_without_validated_sample() -> None:
+    provisional = _base_pick(
+        symbol="MES=F",
+        asset_class="FUTURES",
+        category="futures",
+        source_system="multi_asset_copytrader",
+        strategy="futures_momentum",
+        direction="SHORT",
+        score=65,
+        confidence=0.75,
+        trust_score=6,
+        forward_test_only=True,
+        forward_validated=False,
+        forward_trades=0,
+        strat_fwd_trades=0,
+        forward_wr=0.0,
+        strat_fwd_wr=0.0,
+        entry_price=5000.0,
+        take_profit=4900.0,
+        stop_loss=5060.0,
+    )
+    validated = _base_pick(
+        symbol="MES=F",
+        asset_class="FUTURES",
+        category="futures",
+        source_system="multi_asset_copytrader",
+        strategy="futures_momentum",
+        direction="SHORT",
+        score=65,
+        confidence=0.75,
+        trust_score=6,
+        forward_test_only=False,
+        forward_validated=True,
+        forward_trades=12,
+        strat_fwd_trades=12,
+        forward_wr=0.58,
+        strat_fwd_wr=0.58,
+        entry_price=5000.0,
+        take_profit=4900.0,
+        stop_loss=5060.0,
+    )
+
+    assert calculate_smart_score(provisional) < calculate_smart_score(validated)
+
