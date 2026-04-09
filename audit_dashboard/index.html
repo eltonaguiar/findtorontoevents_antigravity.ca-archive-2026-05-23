@@ -20115,16 +20115,19 @@ function _deriveForwardWR(p) {
     } catch (e) { /* ignore parse errors */ }
   }
 
+  // Check extra_json FIRST (including nested paths), then top-level fields
   const candidates = [
 
+    // Check extra_json first (including nested ml_features_at_entry)
+    extraJson?.forward_wr,
+    extraJson?.ml_features_at_entry?.forward_wr,
+    
+    // Then top-level fields
     p.forward_wr,
 
     p.forward_win_rate,
 
     p.strat_fwd_wr,
-
-    // FIX: Add extra_json source
-    extraJson?.forward_wr,
 
     p.history_wr,
 
@@ -20172,16 +20175,19 @@ function _deriveForwardTrades(p) {
     } catch (e) { /* ignore parse errors */ }
   }
 
+  // Check extra_json FIRST (including nested paths), then top-level fields
   const candidates = [
 
+    // Check extra_json first (including nested ml_features_at_entry)
+    extraJson?.forward_trades,
+    extraJson?.ml_features_at_entry?.forward_trades,
+    
+    // Then top-level fields
     p.forward_trades,
 
     p.forward_trade_count,
 
     p.strat_fwd_trades,
-
-    // FIX: Add extra_json source
-    extraJson?.forward_trades,
 
     p.history_trades,
 

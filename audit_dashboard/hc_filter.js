@@ -1,9 +1,7 @@
 /**
- * HIGH CONVICTION preset filter v3 — 9 hard gates, no loose fallbacks.
- * Backtest validated: 94.9% train WR / 91.9% test WR on 3,429 closed trades.
- *
- * Thresholds: config/hc_gate_params.json (Node loads at require time; browser uses embedded defaults).
- * Optional override: window.__HC_GATE_PARAMS__ (shallow merge) before first filter call.
+ * HIGH CONVICTION preset filter v3 — shared hard gates + stamped HF tier / per-class contract.
+ * Node: loads config/hc_gate_params.json at require time. Browser: fetches same JSON on init (see initHcGateParamsForAudit).
+ * Optional override: window.__HC_GATE_PARAMS__ (shallow merge).
  */
 /* eslint-disable no-var */
 
@@ -26,7 +24,7 @@ var HC_GATE_PARAMS_EMBEDDED = {
   scoreAbsoluteFloor: 40,
   scoreCompoundFloor: 50,
   scoreCompoundTrustMin: 8,
-  trustTierBlacklist: ['SANDBOX', 'UNPROVEN', 'DEMOTED'],
+  trustTierBlacklist: ['SANDBOX', 'UNPROVEN', 'PROBATION', 'DEMOTED'],
   trustScoreMinCrypto: 6,
   trustScoreMinOther: 5,
   forwardTradesMin: 5,
@@ -42,7 +40,7 @@ var HC_GATE_PARAMS_EMBEDDED = {
   shortInBullRequiresProven: true,
   rejectWalkForwardFailing: true,
   independentGroupsMin: 3,
-  tierSABypassIndependentConsensus: false,
+  tierSABypassIndependentConsensus: true,
   signalGroups: {
     ml_engine: [
       'alpha_engine', 'alpha_engine_fast', 'ml_crypto_pred', 'ml_crypto_pred_v12',
@@ -71,7 +69,6 @@ var HC_GATE_PARAMS_EMBEDDED = {
       'pead_earnings_drift', 'quality_minus_junk', 'quality_value', 'earnings_drift',
     ],
   },
-  /** Same-direction correlated pairs blocked when both qualify in one ordered pass (Gate 9). */
   corrPairs: {
     ETHUSDT: ['SOLUSDT', 'AVAXUSDT', 'NEARUSDT'],
     SOLUSDT: ['ETHUSDT', 'AVAXUSDT', 'NEARUSDT'],
@@ -80,6 +77,18 @@ var HC_GATE_PARAMS_EMBEDDED = {
     AVAXUSDT: ['ETHUSDT', 'SOLUSDT'],
     NEARUSDT: ['ETHUSDT', 'SOLUSDT'],
   },
+};
+
+/** Mirrors config/hf_conviction_tiers.json — stamped-tier contract (per-class). */
+var HF_TIER_CONTRACT = {
+  fearGreedSubstrings: ['fear_greed_contrarian'],
+  tierSSymbols: ['DOTUSDT', 'SUIUSDT', 'LTCUSDT', 'NEARUSDT', 'XRPUSDT'],
+  tierAExtraSymbols: ['LINKUSDT', 'ATOMUSDT', 'AVAXUSDT', 'SOLUSDT', 'ADAUSDT', 'BNBUSDT'],
+  tierBMajors: ['BTCUSDT', 'ETHUSDT'],
+  nonCryptoTierAStrats: ['pead_earnings_drift', 'quality_value'],
+  nonCryptoTierBStrats: [
+    'pead_earnings_drift', 'quality_minus_junk', 'quality_value', 'earnings_drift',
+  ],
 };
 
 var _HC_PARAMS_CACHE = null;
@@ -114,14 +123,103 @@ function getHcGateParams() {
   return merged;
 }
 
-/** Count independent signal groups from pick's source_systems. */
+/**
+ * Browser: fetch deployed config/hc_gate_params.json and merge into runtime params.
+ * Tries URL relative to current page (audit_dashboard/index.html -> ../config/...).
+ */
+function initHcGateParamsForAudit() {
+  if (typeof window === 'undefined' || !window.fetch) return;
+  var path = window.location.pathname || '/';
+  var urlA = new URL('../config/hc_gate_params.json', window.location.origin + path).toString();
+  var urlB = new URL('config/hc_gate_params.json', window.location.origin + path).toString();
+  var urls = [urlA, urlB];
+  var idx = 0;
+  function tryNext() {
+    if (idx >= urls.length) return;
+    var u = urls[idx++];
+    window
+      .fetch(u, { credentials: 'same-origin' })
+      .then(function (r) {
+        if (!r.ok) throw new Error('bad status');
+        return r.json();
+      })
+      .then(function (j) {
+        if (!j || typeof j !== 'object') throw new Error('bad json');
+        delete j._doc;
+        window.__HC_GATE_PARAMS__ = hcMergeShallow(window.__HC_GATE_PARAMS__ || {}, j);
+        resetHcGateParamsCache();
+      })
+      .catch(function () {
+        tryNext();
+      });
+  }
+  tryNext();
+}
+
+function _normalizeAssetClass(pick) {
+  var assetClass = String(pick.asset_class || pick.asset_class_type || '').toUpperCase();
+  if (assetClass === 'STOCKS' || assetClass === 'PENNY_STOCK' || assetClass === 'EQUITIES') assetClass = 'EQUITY';
+  if (assetClass === 'COMMODITIES') assetClass = 'COMMODITY';
+  if (!assetClass) assetClass = 'CRYPTO';
+  return assetClass;
+}
+
+/**
+ * Stamped hf_conviction_tier (S/A/B) must match per-class contract (aligns with conviction_stack classify).
+ */
+function passesPerAssetTierContract(pick) {
+  var tier = String(pick.hf_conviction_tier || '').toUpperCase();
+  if (tier !== 'S' && tier !== 'A' && tier !== 'B') return false;
+  var ac = _normalizeAssetClass(pick);
+  var sym = String(pick.symbol || '').toUpperCase();
+  var strat = String(pick.strategy || '').toLowerCase();
+  var C = HF_TIER_CONTRACT;
+  if (ac !== 'CRYPTO') {
+    var frags = tier === 'A' ? C.nonCryptoTierAStrats : C.nonCryptoTierBStrats;
+    if (tier === 'A' || tier === 'B') {
+      for (var i = 0; i < frags.length; i++) {
+        if (strat.indexOf(frags[i]) !== -1) return true;
+      }
+    }
+    return false;
+  }
+  var fear = false;
+  var fi;
+  for (fi = 0; fi < C.fearGreedSubstrings.length; fi++) {
+    if (strat.indexOf(C.fearGreedSubstrings[fi]) !== -1) {
+      fear = true;
+      break;
+    }
+  }
+  if (tier === 'S' && fear && C.tierSSymbols.indexOf(sym) !== -1) return true;
+  if (
+    tier === 'A' &&
+    fear &&
+    (C.tierSSymbols.indexOf(sym) !== -1 || C.tierAExtraSymbols.indexOf(sym) !== -1)
+  ) {
+    return true;
+  }
+  if (tier === 'B' && C.tierBMajors.indexOf(sym) !== -1) return true;
+  if (tier === 'B' && String(pick.trade_timeframe || pick.timeframe || '').toUpperCase() === 'INTRADAY') {
+    return true;
+  }
+  return false;
+}
+
 function countIndependentGroups(pick, groups) {
   var raw = pick.source_systems || pick.agreeing_sources || '';
   var sources;
   if (Array.isArray(raw)) {
-    sources = raw.map(function (s) { return s.trim().toLowerCase().replace(/_(standalone|live_signals|signal_tracking)$/, ''); });
+    sources = raw.map(function (s) {
+      return s.trim().toLowerCase().replace(/_(standalone|live_signals|signal_tracking)$/, '');
+    });
   } else {
-    sources = String(raw).split(/[,;|]/).map(function (s) { return s.trim().toLowerCase(); }).filter(Boolean);
+    sources = String(raw)
+      .split(/[,;|]/)
+      .map(function (s) {
+        return s.trim().toLowerCase();
+      })
+      .filter(Boolean);
   }
   if (sources.length === 0) return 0;
   var seen = {};
@@ -145,55 +243,50 @@ function countIndependentGroups(pick, groups) {
 }
 
 /**
- * v3 High Conviction filter — 9 sequential hard gates (use filterHighConvictionOrdered for lists so Gate 9 applies).
- * A pick must pass ALL gates to qualify.  No tier auto-pass, no asset-class fallbacks.
+ * Shared gates 1–9. If opt.skipIndependentConsensus, Gate 8 is skipped (stamped S/A/B tier path).
  */
-function passesHighConvictionPick(p) {
-  var pick = p || {};
+function evaluateHcGates1to9(pick, opt) {
+  opt = opt || {};
+  var skipIndependentConsensus = !!opt.skipIndependentConsensus;
+  var p = pick || {};
   var params = getHcGateParams();
 
-  var sc = Number(pick.score || 0);
-  var trust = Number(pick.trust_score || pick.trust_score_1 || 0);
-  var trustTier = String(pick.trust_tier || '').toUpperCase();
+  var sc = Number(p.score || 0);
+  var trust = Number(p.trust_score || p.trust_score_1 || 0);
+  var trustTier = String(p.trust_tier || '').toUpperCase();
   if (!trustTier && typeof getTrustTier === 'function') {
-    trustTier = String(getTrustTier(pick).tier || '').toUpperCase();
+    trustTier = String(getTrustTier(p).tier || '').toUpperCase();
   }
-  var fwdWr = Number(pick.strat_fwd_wr || pick.forward_wr || 0);
+  var fwdWr = Number(p.strat_fwd_wr || p.forward_wr || 0);
   if (fwdWr > 1.5) fwdWr = fwdWr / 100;
-  var fwdN = parseInt(String(
-    pick.strat_fwd_trades != null ? pick.strat_fwd_trades : (pick.forward_trades || 0)
-  ), 10) || 0;
-  var cf = Number(pick.confidence || 0);
+  var fwdN = parseInt(
+    String(p.strat_fwd_trades != null ? p.strat_fwd_trades : p.forward_trades || 0),
+    10
+  ) || 0;
+  var cf = Number(p.confidence || 0);
   if (cf > 1) cf = cf / 100;
-  var direction = String(pick.direction || pick.signal_type || 'LONG').toUpperCase();
-  var regime = String(pick.regime_at_entry || pick.market_regime || pick.regime || '').toLowerCase();
-  var assetClass = String(pick.asset_class || pick.asset_class_type || '').toUpperCase();
-  if (assetClass === 'STOCKS' || assetClass === 'PENNY_STOCK' || assetClass === 'EQUITIES') assetClass = 'EQUITY';
-  if (assetClass === 'COMMODITIES') assetClass = 'COMMODITY';
-  if (!assetClass) assetClass = 'CRYPTO';
+  var direction = String(p.direction || p.signal_type || 'LONG').toUpperCase();
+  var regime = String(p.regime_at_entry || p.market_regime || p.regime || '').toLowerCase();
+  var assetClass = _normalizeAssetClass(p);
 
-  // GATE 1: Compound grade gate
   if (sc < (params.scoreAbsoluteFloor || 40)) return false;
   if (sc < (params.scoreCompoundFloor || 50) && trust < (params.scoreCompoundTrustMin || 8)) return false;
 
-  // GATE 2: Trust tier blacklist
   var ttu = trustTier;
   var bl = params.trustTierBlacklist || [];
   for (var i = 0; i < bl.length; i++) {
     if (ttu === String(bl[i] || '').toUpperCase()) return false;
   }
 
-  // GATE 3: Forward validation
   if (fwdN < (params.forwardTradesMin || 5)) return false;
   if (fwdWr < (Number(params.forwardWRMinPct) || 45) / 100) return false;
 
-  // GATE 4: Trust score minimum (asset-class aware)
-  var trustFloor = (assetClass === 'CRYPTO')
-    ? (params.trustScoreMinCrypto || 6)
-    : (params.trustScoreMinOther || 5);
+  var trustFloor =
+    assetClass === 'CRYPTO'
+      ? params.trustScoreMinCrypto || 6
+      : params.trustScoreMinOther || 5;
   if (trust < trustFloor) return false;
 
-  // GATE 5: Overconfidence kill (graduated)
   var cxMax = params.confidenceExtremeMax || 0.95;
   var cxFwd = params.confidenceExtremeFwdTradesMax || 30;
   if (cf > cxMax && fwdN < cxFwd) return false;
@@ -201,7 +294,6 @@ function passesHighConvictionPick(p) {
   var cFwd = params.confidenceFwdTradesMax || 20;
   if (cf > cMax && fwdN < cFwd) return false;
 
-  // GATE 6: Direction x regime alignment
   var bearList = params.bearRegimes || ['bear', 'trending_down', 'crash', 'distribution'];
   var bullList = params.bullRegimes || ['bull', 'trending_up', 'strong_bull'];
   if (params.longBlockedInBear && direction === 'LONG') {
@@ -217,24 +309,21 @@ function passesHighConvictionPick(p) {
     }
   }
 
-  // GATE 7: Walk-forward FAILING block
-  var wf = String(pick.wf_verdict || pick.wf_verdict_class || pick.walk_forward_verdict || '').toUpperCase();
+  var wf = String(p.wf_verdict || p.wf_verdict_class || p.walk_forward_verdict || '').toUpperCase();
   if (params.rejectWalkForwardFailing && wf === 'FAILING') return false;
 
-  // GATE 8: Independent consensus
   var igMin = Number(params.independentGroupsMin) || 0;
-  if (igMin > 0) {
-    var sources = pick.source_systems || pick.agreeing_sources || '';
+  if (!skipIndependentConsensus && igMin > 0) {
+    var sources = p.source_systems || p.agreeing_sources || '';
     var hasSources = Array.isArray(sources) ? sources.length > 0 : String(sources).trim().length > 0;
     if (hasSources) {
-      var ngrp = countIndependentGroups(pick, params.signalGroups || {});
+      var ngrp = countIndependentGroups(p, params.signalGroups || {});
       if (ngrp < igMin) return false;
     }
   }
 
-  // GATE 9: Correlated pairs — block if an earlier pass in this batch already took a neighbor same direction
   var corrPairs = params.corrPairs || {};
-  var symU = String(pick.symbol || '').toUpperCase();
+  var symU = String(p.symbol || '').toUpperCase();
   var reg =
     typeof globalThis !== 'undefined' &&
     globalThis._hcPassedSyms &&
@@ -251,14 +340,30 @@ function passesHighConvictionPick(p) {
     }
   }
 
-  // All 9 gates passed — pick qualifies as High Conviction
   return true;
 }
 
 /**
- * Ordered High Conviction filter: Gate 9 needs prior passes in the same list.
- * Resets globalThis._hcPassedSyms, then for each pick in order registers symbol→direction after a pass.
+ * Stamped HF tier path: backend attach_hf_conviction_tiers_to_picks + per-class contract;
+ * may skip Gate 8 when tierSABypassIndependentConsensus (see hc_gate_params.json).
  */
+function passesStampedTierSupplementalPath(pick) {
+  var p = pick || {};
+  var tier = String(p.hf_conviction_tier || '').toUpperCase();
+  if (tier !== 'S' && tier !== 'A' && tier !== 'B') return false;
+  if (!passesPerAssetTierContract(p)) return false;
+  var params = getHcGateParams();
+  var bypass = !!params.tierSABypassIndependentConsensus;
+  var skip8 = bypass && (tier === 'S' || tier === 'A');
+  if (tier === 'B') skip8 = false;
+  return evaluateHcGates1to9(p, { skipIndependentConsensus: skip8 });
+}
+
+function passesHighConvictionPick(p) {
+  if (evaluateHcGates1to9(p, {})) return true;
+  return passesStampedTierSupplementalPath(p);
+}
+
 function filterHighConvictionOrdered(picks) {
   if (typeof globalThis !== 'undefined') {
     globalThis._hcPassedSyms = {};
@@ -282,10 +387,22 @@ function filterHighConvictionOrdered(picks) {
   return out;
 }
 
+if (typeof window !== 'undefined' && typeof document !== 'undefined') {
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', initHcGateParamsForAudit);
+  } else {
+    initHcGateParamsForAudit();
+  }
+}
+
 if (typeof module !== 'undefined' && module.exports) {
   module.exports = {
     passesHighConvictionPick: passesHighConvictionPick,
     filterHighConvictionOrdered: filterHighConvictionOrdered,
+    evaluateHcGates1to9: evaluateHcGates1to9,
+    passesStampedTierSupplementalPath: passesStampedTierSupplementalPath,
+    passesPerAssetTierContract: passesPerAssetTierContract,
+    initHcGateParamsForAudit: initHcGateParamsForAudit,
     getHcGateParams: getHcGateParams,
     resetHcGateParamsCache: resetHcGateParamsCache,
     countIndependentGroups: countIndependentGroups,
