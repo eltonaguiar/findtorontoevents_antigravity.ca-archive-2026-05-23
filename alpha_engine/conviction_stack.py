@@ -199,6 +199,26 @@ def _forward_trades_n(pick: dict) -> int:
             return max(int(float(v)), 0)
         except (TypeError, ValueError):
             continue
+    
+    # CRITICAL FIX: Fallback to strategy_performance.json for trade count
+    strategy_name = pick.get("strategy", "")
+    if strategy_name:
+        strat_perf = _get_strategy_performance()
+        if strategy_name in strat_perf:
+            trades = strat_perf[strategy_name].get("closed_picks", 0)
+            if trades > 0:
+                return trades
+        
+        # Also try base strategy name for ml_enhanced_*
+        if strategy_name.startswith("ml_enhanced_"):
+            parts = strategy_name.replace("ml_enhanced_", "").split("_")
+            if parts:
+                base = f"ml_enhanced_{parts[0]}"
+                if base in strat_perf:
+                    trades = strat_perf[base].get("closed_picks", 0)
+                    if trades > 0:
+                        return trades
+    
     return 0
 
 
@@ -698,6 +718,11 @@ def classify_hf_conviction_tier(
     emax = float(cfg.get("elite_max", 80))
 
     is_crypto = _is_crypto_pick(pick, sym)
+
+    # GATE: Require minimum forward_trades for ANY HC tier
+    if n < min_n:
+        return None, [f"insufficient_forward_trades_for_hc ({n}<{min_n})"]
+
     tier_s_syms = frozenset(_norm_sym(x) for x in (cfg.get("tier_s_symbols") or []))
     tier_a_extra = frozenset(_norm_sym(x) for x in (cfg.get("tier_a_extra_symbols") or []))
     tier_a_long_syms = tier_s_syms | tier_a_extra
