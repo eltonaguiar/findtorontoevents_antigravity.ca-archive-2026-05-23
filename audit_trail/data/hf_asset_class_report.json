@@ -1,0 +1,111 @@
+{
+  "tiers": {
+    "S": {
+      "w": 0,
+      "n": 0,
+      "wr_pct": 0.0
+    },
+    "A": {
+      "w": 0,
+      "n": 2,
+      "wr_pct": 0.0
+    },
+    "B": {
+      "w": 24,
+      "n": 33,
+      "wr_pct": 72.7
+    }
+  },
+  "baseline_by_asset_class": {
+    "CRYPTO": {
+      "w": 1006,
+      "n": 3164,
+      "wr_pct": 31.8
+    },
+    "FOREX": {
+      "w": 2,
+      "n": 8,
+      "wr_pct": 25.0
+    },
+    "FUTURES": {
+      "w": 0,
+      "n": 4,
+      "wr_pct": 0.0
+    },
+    "EQUITY": {
+      "w": 0,
+      "n": 1,
+      "wr_pct": 0.0
+    }
+  },
+  "hf_vs_baseline_z": {
+    "CRYPTO": {
+      "z": 4.6982,
+      "p_value_two_sided": 3e-06,
+      "hf_wr": 0.6857,
+      "non_hf_wr": 0.3138,
+      "n_hf": 35,
+      "n_non_hf": 3129
+    },
+    "FOREX": {
+      "skipped": "insufficient_n",
+      "n_hf": 0,
+      "n_non_hf": 8
+    },
+    "FUTURES": {
+      "skipped": "insufficient_n",
+      "n_hf": 0,
+      "n_non_hf": 4
+    },
+    "EQUITY": {
+      "skipped": "insufficient_n",
+      "n_hf": 0,
+      "n_non_hf": 1
+    }
+  },
+  "tier_bootstrap_wr_ci": {
+    "A": {
+      "low": 0.0,
+      "high": 0.0
+    },
+    "B": {
+      "low": 0.5758,
+      "high": 0.8485
+    }
+  },
+  "tier_pnl_metrics": {
+    "A": {
+      "profit_factor": 0.0,
+      "sortino_like": -0.9621,
+      "n_pnl": 2
+    },
+    "B": {
+      "profit_factor": 11.9163,
+      "sortino_like": 2.4376,
+      "n_pnl": 33
+    }
+  },
+  "cells_min_n": {
+    "CRYPTO|B": {
+      "w": 24,
+      "n": 33,
+      "wr_pct": 72.7
+    }
+  },
+  "strategy_slices": [
+    {
+      "asset_class": "CRYPTO",
+      "tier": "B",
+      "strategy": "ml_enhanced_RENDERUSDT_1h_D_ensemble_stack",
+      "w": 22,
+      "n": 30,
+      "wr_pct": 73.3
+    }
+  ],
+  "notes": [
+    "Non-crypto tiers need larger N for significance; z-test compares HF-labelled vs non-HF within each asset class.",
+    "Bootstrap CI uses boolean wins only; pnl-based PF/Sortino are descriptive on closed pnl_pct."
+  ],
+  "source_file": "E:\\findtorontoevents_antigravity.ca\\alpha_engine\\data\\closed_picks.json",
+  "config_version": 2
+}
