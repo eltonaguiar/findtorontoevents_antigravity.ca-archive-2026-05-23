@@ -878,6 +878,14 @@ def _effective_forward_trades(pick: Dict[str, Any]) -> int:
     )
 
 
+def _is_futures_contract_pick(pick: Dict[str, Any]) -> bool:
+    """Return True for futures contracts, including commodity/index futures aliases."""
+    asset_class = str(pick.get("asset_class", "") or "").upper()
+    symbol = str(pick.get("symbol", "") or "").upper().strip()
+    category = str(pick.get("category", "") or "").lower().strip()
+    return symbol.endswith("=F") or asset_class == "FUTURES" or category == "futures"
+
+
 def _is_consensus_pick(pick: Dict[str, Any]) -> bool:
     """Return True for consensus/super-signal style picks."""
     source = str(pick.get("source_system", "") or "").lower()
@@ -1261,6 +1269,24 @@ def _apply_score_penalties(pick: Dict[str, Any]) -> None:
     if _asset_class in BLOCKED_ASSET_CLASSES:
         score -= 60
         penalties.append(f"blocked_asset_class({_asset_class}):-60")
+
+    # Futures probation: pipeline support exists, but the live cohort is still thin,
+    # mostly forward-test-only, and recent realized outcomes are poor. Keep these rows
+    # visible but force them below premium ranks until they earn real sample support.
+    if _is_futures_contract_pick(pick):
+        _forward_test_only = bool(pick.get("forward_test_only"))
+        _forward_validated = bool(pick.get("forward_validated"))
+        _edge_trades = _effective_forward_trades(pick)
+        _edge_wr = _effective_forward_wr_ratio(pick)
+        if _forward_test_only and not _forward_validated:
+            if _edge_trades <= 0:
+                score -= 20
+                penalties.append("futures_forward_test_only_no_sample:-20")
+            elif _edge_trades < 5 or _edge_wr < 0.45:
+                score -= 12
+                penalties.append(
+                    f"futures_forward_test_only_thin_sample(wr={_edge_wr:.0%},n={_edge_trades}):-12"
+                )
 
     # CONFIDENCE TRAP — DATA 2026-04-03 (1952 closed picks):
     #   conf >= 0.65 AND elite_score < 40 = 581 trades at 9% WR
