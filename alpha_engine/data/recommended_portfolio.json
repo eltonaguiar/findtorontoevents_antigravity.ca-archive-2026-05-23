@@ -1,26 +1,60 @@
 {
-  "generated_at": "2026-04-09T08:03:08.429415+00:00",
-  "market_regime": "NEUTRAL",
+  "generated_at": "2026-04-09T08:55:41.217020+00:00",
+  "market_regime": "BULL",
   "btc_price": 0.0,
   "fear_greed": 14,
   "portfolio": {
     "positions": [
       {
-        "symbol": "ETHUSDT",
+        "symbol": "BTCUSDT",
         "direction": "SHORT",
-        "score": 56.0,
+        "score": 57.0,
         "grade": "B",
-        "entry": 2177.46,
+        "entry": 71262.68,
         "live": 0,
         "pnl_pct": 0.0,
-        "tp": 2123.0235,
-        "sl": 2210.1219,
+        "tp": 69481.113,
+        "sl": 72331.6202,
         "rr": 1.67,
-        "size_pct": 13.9,
+        "size_pct": 25.0,
         "conviction": "MEDIUM",
         "strategy": "prediction_market_consensus",
         "group": "large_cap",
-        "reason": "Prediction market consensus: 2 sources agree SHORT ETHUSDT (score: 0.26, moderate). Sources: kalshi_signal_agent, polyma"
+        "reason": "Prediction market consensus: 2 sources agree SHORT BTCUSDT (score: 1.33, HIGH CONVICTION). Sources: kalshi_signal_agent,"
+      },
+      {
+        "symbol": "XRPUSDT",
+        "direction": "LONG",
+        "score": 57.0,
+        "grade": "B",
+        "entry": 1.3347,
+        "live": 0,
+        "pnl_pct": 0.0,
+        "tp": 1.3680675,
+        "sl": 1.3146795,
+        "rr": 1.67,
+        "size_pct": 25.0,
+        "conviction": "MEDIUM",
+        "strategy": "prediction_market_consensus",
+        "group": "other_XRP",
+        "reason": "Prediction market consensus: 2 sources agree LONG XRPUSDT (score: 0.30, moderate). Sources: kalshi_signal_agent, polymar"
+      },
+      {
+        "symbol": "ETHUSDT",
+        "direction": "LONG",
+        "score": 57.0,
+        "grade": "B",
+        "entry": 2186.77,
+        "live": 0,
+        "pnl_pct": 0.0,
+        "tp": 2241.43925,
+        "sl": 2153.96845,
+        "rr": 1.67,
+        "size_pct": 25.0,
+        "conviction": "MEDIUM",
+        "strategy": "prediction_market_consensus",
+        "group": "large_cap",
+        "reason": "Prediction market consensus: 1 sources agree LONG ETHUSDT (score: 0.27, moderate). Sources: polymarket_whale_tracker"
       },
       {
         "symbol": "SOLUSDT",
@@ -33,54 +67,38 @@
         "tp": 84.132,
         "sl": 80.8488,
         "rr": 1.67,
-        "size_pct": 13.9,
+        "size_pct": 25.0,
         "conviction": "MEDIUM",
         "strategy": "prediction_market_consensus",
         "group": "alt_l1",
         "reason": "Prediction market consensus: 1 sources agree LONG SOLUSDT (score: 0.18, moderate). Sources: kalshi_signal_agent"
-      },
-      {
-        "symbol": "DOGEUSDT",
-        "direction": "SHORT",
-        "score": 51.0,
-        "grade": "C",
-        "entry": 0.09114,
-        "live": 0,
-        "pnl_pct": 0.0,
-        "tp": 0.0888615,
-        "sl": 0.0925071,
-        "rr": 1.67,
-        "size_pct": 13.9,
-        "conviction": "MEDIUM",
-        "strategy": "prediction_market_consensus",
-        "group": "meme",
-        "reason": "Prediction market consensus: 1 sources agree SHORT DOGEUSDT (score: 0.15, moderate). Sources: kalshi_signal_agent"
-      },
-      {
-        "symbol": "EURJPY=X",
-        "direction": "SHORT",
-        "score": 25,
-        "grade": "D",
-        "entry": 185.153,
-        "live": 0,
-        "pnl_pct": 0.0,
-        "tp": 184.597541,
-        "sl": 185.523306,
-        "rr": 1.5,
-        "size_pct": 58.3,
-        "conviction": "LOW",
-        "strategy": "myfxbook_retail_contrarian",
-        "group": "other_EURJPY=X",
-        "reason": "Myfxbook contrarian (proxy): RSI(14)=69>65 + price above 50 SMA; Retail likely LONG => contrarian SHORT (proxy). EUR/JPY"
       }
     ],
     "hedge": null,
-    "diversification": "A",
-    "correlation": 0.0,
-    "long_pct": 13.9,
-    "short_pct": 86.1
+    "diversification": "B",
+    "correlation": 0.25,
+    "long_pct": 75.0,
+    "short_pct": 25.0
   },
   "watchlist": [
+    {
+      "symbol": "DOGEUSDT",
+      "score": 51.0,
+      "grade": "C",
+      "direction": "SHORT",
+      "rr": 1.67,
+      "conviction": "MEDIUM",
+      "reason": "Prediction market consensus: 1 sources agree SHORT DOGEUSDT (score: 0.15, moderate). Sources: kalshi"
+    },
+    {
+      "symbol": "EURJPY=X",
+      "score": 25,
+      "grade": "D",
+      "direction": "SHORT",
+      "rr": 1.5,
+      "conviction": "LOW",
+      "reason": "Myfxbook contrarian (proxy): RSI(14)=69>65 + price above 50 SMA; Retail likely LONG => contrarian SH"
+    },
     {
       "symbol": "EURGBP=X",
       "score": 25,
@@ -94,10 +112,10 @@
       "symbol": "GBPJPY=X",
       "score": 25,
       "grade": "D",
-      "direction": "LONG",
-      "rr": 1.41,
+      "direction": "SHORT",
+      "rr": 1.43,
       "conviction": "LOW",
-      "reason": "Carry yield diff=4.8%, 20d momentum=0.09%, vol_ratio=0.70. Burnside et al. (2011): Sharpe 0.9-1.2."
+      "reason": "RSI(2)=100.0 overbought, RSI(14)=55.6. Backtest: 57.6% WR, +32% PnL on 118 trades."
     },
     {
       "symbol": "GC=F",
@@ -106,25 +124,7 @@
       "direction": "SHORT",
       "rr": 1.67,
       "conviction": "LOW",
-      "reason": "20d momentum=-7.5%, below 50d SMA, volume 4.8x avg. Gold."
-    },
-    {
-      "symbol": "SI=F",
-      "score": 25,
-      "grade": "D",
-      "direction": "SHORT",
-      "rr": 1.67,
-      "conviction": "LOW",
-      "reason": "20d momentum=-12.7%, below 50d SMA, volume 12.8x avg. Silver."
-    },
-    {
-      "symbol": "PL=F",
-      "score": 25,
-      "grade": "D",
-      "direction": "SHORT",
-      "rr": 1.67,
-      "conviction": "LOW",
-      "reason": "20d momentum=-6.7%, below 50d SMA, volume 4.7x avg. Platinum."
+      "reason": "20d momentum=-7.3%, below 50d SMA, volume 5.9x avg. Gold."
     }
   ],
   "warnings": [
