@@ -97,6 +97,53 @@ def test_independent_groups_min_three(monkeypatch):
     )
 
 
+def test_stamped_tier_a_path_bypasses_gate8_when_contract_matches(monkeypatch):
+    import dashboard_hc_rules as mod
+
+    base = mod.get_hc_gate_params()
+    p = dict(base)
+    p["independentGroupsMin"] = 3
+    p["tierSABypassIndependentConsensus"] = True
+    monkeypatch.setattr(mod, "get_hc_gate_params", lambda: p)
+
+    assert mod.passes_high_conviction_pick(
+        _base(
+            symbol="LINKUSDT",
+            strategy="st_fear_greed_contrarian_v1",
+            hf_conviction_tier="A",
+            source_systems="alpha_engine",
+        )
+    )
+
+
+def test_stamped_tier_b_path_still_requires_gate8_consensus(monkeypatch):
+    import dashboard_hc_rules as mod
+
+    base = mod.get_hc_gate_params()
+    p = dict(base)
+    p["independentGroupsMin"] = 3
+    p["tierSABypassIndependentConsensus"] = True
+    monkeypatch.setattr(mod, "get_hc_gate_params", lambda: p)
+
+    assert not mod.passes_high_conviction_pick(
+        _base(
+            symbol="BTCUSDT",
+            hf_conviction_tier="B",
+            source_systems="alpha_engine",
+        )
+    )
+
+
+def test_stamped_tier_b_bypass_reason_is_accepted_outside_legacy_contract():
+    assert passes_high_conviction_pick(
+        _base(
+            symbol="ARBUSDT",
+            hf_conviction_tier="B",
+            hf_conviction_reasons=["bypass_tier_b_3of5_criteria_conf0.82"],
+        )
+    )
+
+
 def test_gate9_correlation_registry():
     reg: dict[str, str] = {}
     eth = _base(symbol="ETHUSDT", trust_tier="PROVEN")

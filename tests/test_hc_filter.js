@@ -174,6 +174,54 @@ test('independentGroupsMin=3 when source_systems present', () => {
   resetHcGateParamsCache();
 });
 
+test('stamped tier A path bypasses Gate 8 independent consensus when contract matches', () => {
+  global.window = { __HC_GATE_PARAMS__: { independentGroupsMin: 3, tierSABypassIndependentConsensus: true } };
+  resetHcGateParamsCache();
+  assert.strictEqual(
+    passesHighConvictionPick(
+      basePick({
+        symbol: 'LINKUSDT',
+        strategy: 'st_fear_greed_contrarian_v1',
+        hf_conviction_tier: 'A',
+        source_systems: 'alpha_engine',
+      })
+    ),
+    true
+  );
+  delete global.window;
+  resetHcGateParamsCache();
+});
+
+test('stamped tier B path still enforces Gate 8 independent consensus', () => {
+  global.window = { __HC_GATE_PARAMS__: { independentGroupsMin: 3, tierSABypassIndependentConsensus: true } };
+  resetHcGateParamsCache();
+  assert.strictEqual(
+    passesHighConvictionPick(
+      basePick({
+        symbol: 'BTCUSDT',
+        hf_conviction_tier: 'B',
+        source_systems: 'alpha_engine',
+      })
+    ),
+    false
+  );
+  delete global.window;
+  resetHcGateParamsCache();
+});
+
+test('stamped tier B bypass reason is accepted even when symbol is not in legacy contract list', () => {
+  assert.strictEqual(
+    passesHighConvictionPick(
+      basePick({
+        symbol: 'ARBUSDT',
+        hf_conviction_tier: 'B',
+        hf_conviction_reasons: ['bypass_tier_b_3of5_criteria_conf0.82'],
+      })
+    ),
+    true
+  );
+});
+
 test('GATE 9: second correlated LONG blocked after first passes (registry)', () => {
   globalThis._hcPassedSyms = {};
   const eth = basePick({ symbol: 'ETHUSDT', trust_tier: 'PROVEN' });

@@ -12,16 +12,16 @@ Implementation: `audit_dashboard/hc_filter.js` (browser + Node), thresholds in `
 
 **Pre-checks (config-driven):**
 
-1. **Grade floor:** `max(score, elite) >= gradeEffectiveMin` (default 50) — not a raw `score >= 60` only; preserves high-trust / tier paths when score is modest but elite or tier carries grade.
+1. **Score floors:** reject `score < 40`; require `score >= 50` unless `trust_score >= 8` (config: `scoreAbsoluteFloor`, `scoreCompoundFloor`, `scoreCompoundTrustMin`).
 2. **Trust tier blocklist** (e.g. SANDBOX, UNPROVEN, PROBATION, DEMOTED).
-3. **Forward validation:** `forwardTrades >= forwardTradesMin`, forward WR `>= forwardWRMinPct` (default 50%% as fraction 0.50; tune in JSON if pick count is too low).
-4. **Trust score** `>= trustScoreMin` (default 6).
+3. **Forward validation:** `forwardTrades >= forwardTradesMin`, forward WR `>= forwardWRMinPct` (default 45% as fraction 0.45; tune in JSON if pick count is too low).
+4. **Trust score:** crypto `>= trustScoreMinCrypto` (default 6); non-crypto `>= trustScoreMinOther` (default 5).
 5. **Overconfidence:** `confidence > confidenceMax` with `forwardTrades < confidenceFwdTradesMax` → reject.
 6. **Regime × direction:** e.g. SHORT blocked in bull / empty regime (flags in JSON); optional LONG-in-bear, SHORT-in-choppy rules.
 7. **Walk-forward:** `wf_verdict === FAILING` rejected when `rejectWalkForwardFailing` is true.
 8. **Independent consensus (optional):** if `independentGroupsMin > 0`, require N distinct signal groups from `source_systems` / `agreeing_sources`; S/A + PROVEN may bypass per `tierSABypassIndependentConsensus`.
 
-**Then** HF tier short-circuits (S/A + trust, B + trust/WR) and asset-class heuristics (crypto / equity / forex / ETF / commodity / futures).
+**Then** stamped HF tier support applies through either the per-asset tier contract or backend bypass-tier reasons already attached to the pick, followed by the shared gates (with optional Gate 8 bypass for S/A when configured).
 
 **Not in the current file:** graduated confidence bands (0.60–0.85), tier-B-only score floor, or a full 6-state regime taxonomy as **hard-coded extra blocks** — those appeared in an alternate branch write-up; do not assume they ship unless present in `hc_filter.js`.
 

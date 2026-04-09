@@ -75,7 +75,7 @@ def main() -> int:
     for pick in data:
         if not isinstance(pick, dict):
             continue
-        tier, _ = classify_hf_conviction_tier(pick, cfg)
+        tier, reasons = classify_hf_conviction_tier(pick, cfg)
         py_tier = tier in ("S", "A", "B")
 
         js_raw = passes_high_conviction_pick(pick)
@@ -116,7 +116,7 @@ def main() -> int:
                     }
                 )
 
-        js_stamp = passes_high_conviction_with_stamped_tier(pick, tier)
+        js_stamp = passes_high_conviction_with_stamped_tier(pick, tier, reasons)
         if py_tier == js_stamp:
             s_agree += 1
         else:

@@ -206,6 +206,18 @@ function passesPerAssetTierContract(pick) {
   return false;
 }
 
+function hasBypassTierReason(pick) {
+  var raw = pick && pick.hf_conviction_reasons;
+  var reasons = Array.isArray(raw) ? raw : raw ? [raw] : [];
+  for (var i = 0; i < reasons.length; i++) {
+    var reason = String(reasons[i] || '').toLowerCase();
+    if (reason.indexOf('bypass_tier_a_') === 0 || reason.indexOf('bypass_tier_b_') === 0) {
+      return true;
+    }
+  }
+  return false;
+}
+
 function countIndependentGroups(pick, groups) {
   var raw = pick.source_systems || pick.agreeing_sources || '';
   var sources;
@@ -351,7 +363,7 @@ function passesStampedTierSupplementalPath(pick) {
   var p = pick || {};
   var tier = String(p.hf_conviction_tier || '').toUpperCase();
   if (tier !== 'S' && tier !== 'A' && tier !== 'B') return false;
-  if (!passesPerAssetTierContract(p)) return false;
+  if (!passesPerAssetTierContract(p) && !hasBypassTierReason(p)) return false;
   var params = getHcGateParams();
   var bypass = !!params.tierSABypassIndependentConsensus;
   var skip8 = bypass && (tier === 'S' || tier === 'A');

@@ -156,6 +156,16 @@ def passes_per_asset_tier_contract(pick: Mapping[str, Any]) -> bool:
     return False
 
 
+def has_bypass_tier_reason(pick: Mapping[str, Any]) -> bool:
+    raw = pick.get("hf_conviction_reasons")
+    reasons = raw if isinstance(raw, list) else ([raw] if raw else [])
+    for reason in reasons:
+        text = str(reason or "").lower()
+        if text.startswith("bypass_tier_a_") or text.startswith("bypass_tier_b_"):
+            return True
+    return False
+
+
 def _corr_same_direction_blocked(
     symbol: str,
     direction: str,
@@ -299,7 +309,7 @@ def passes_stamped_tier_supplemental_path(
     tier = str(p.get("hf_conviction_tier") or "").upper()
     if tier not in ("S", "A", "B"):
         return False
-    if not passes_per_asset_tier_contract(p):
+    if not passes_per_asset_tier_contract(p) and not has_bypass_tier_reason(p):
         return False
     params = get_hc_gate_params()
     bypass = bool(params.get("tierSABypassIndependentConsensus"))
@@ -349,10 +359,12 @@ def passes_high_conviction_heuristics_only(pick: Mapping[str, Any] | None) -> bo
 
 
 def passes_high_conviction_with_stamped_tier(
-    pick: Mapping[str, Any] | None, tier: str | None
+    pick: Mapping[str, Any] | None, tier: str | None, reasons: list[str] | None = None
 ) -> bool:
     """Dashboard behavior if hf_conviction_tier were set from the classifier output."""
     p = dict(pick or {})
     if tier in ("S", "A", "B"):
         p["hf_conviction_tier"] = tier
+    if reasons:
+        p["hf_conviction_reasons"] = list(reasons)
     return passes_high_conviction_pick(p)
