@@ -60,47 +60,73 @@ class HMMRegimeDetector:
             logger.warning("Not enough data for HMM (%d rows)", len(X))
             return 'sideways', 0.5, 50
 
-        model = GaussianHMM(
-            n_components=self.n_states,
-            covariance_type="full",
-            n_iter=200,
-            random_state=42,
-            tol=0.01
-        )
+        # Try progressively safer configs when covariance becomes non-PD.
+        # We keep a deterministic fallback so the workflow degrades gracefully.
+        candidate_cfgs = [
+            {"covariance_type": "full", "tol": 0.01, "min_covar": 1e-3, "random_state": 42},
+            {"covariance_type": "diag", "tol": 0.01, "min_covar": 1e-3, "random_state": 43},
+            {"covariance_type": "diag", "tol": 0.02, "min_covar": 1e-2, "random_state": 44},
+        ]
 
-        try:
-            model.fit(X)
-        except Exception as e:
-            logger.error("HMM fit failed: %s", e)
-            return 'sideways', 0.5, 50
+        last_err = None
+        for idx, cfg in enumerate(candidate_cfgs, start=1):
+            model = GaussianHMM(
+                n_components=self.n_states,
+                covariance_type=cfg["covariance_type"],
+                n_iter=200,
+                random_state=cfg["random_state"],
+                tol=cfg["tol"],
+                min_covar=cfg["min_covar"],
+            )
 
-        self.model = model
+            try:
+                model.fit(X)
 
-        # Label states by mean return (descending)
-        means = model.means_[:, 0]
-        state_order = np.argsort(means)[::-1]
-        labels = ['bull', 'sideways', 'bear']
-        self.regime_map = {state_order[i]: labels[i] for i in range(self.n_states)}
+                # Label states by mean return (descending)
+                means = model.means_[:, 0]
+                state_order = np.argsort(means)[::-1]
+                labels = ['bull', 'sideways', 'bear']
+                self.regime_map = {state_order[i]: labels[i] for i in range(self.n_states)}
 
-        # Predict current state
-        X_recent = X[-5:]  # Use last 5 days for smoother prediction
-        states = model.predict(X_recent)
-        probs = model.predict_proba(X_recent)
+                # Predict current state
+                X_recent = X[-5:]  # Use last 5 days for smoother prediction
+                states = model.predict(X_recent)
+                probs = model.predict_proba(X_recent)
 
-        current_state = states[-1]
-        current_prob = float(probs[-1].max())
-        regime_label = self.regime_map.get(current_state, 'sideways')
+                current_state = int(states[-1])
+                current_prob = float(probs[-1].max())
+                regime_label = self.regime_map.get(current_state, 'sideways')
 
-        # Transition probabilities (useful for detecting regime changes)
-        trans_mat = model.transmat_
-        persistence = float(trans_mat[current_state, current_state])
+                # Transition probabilities (useful for detecting regime changes)
+                trans_mat = model.transmat_
+                persistence = float(trans_mat[current_state, current_state])
 
-        logger.info("HMM regime: %s (confidence=%.2f, persistence=%.2f)",
-                     regime_label, current_prob, persistence)
-        logger.info("HMM state means: %s", {self.regime_map[i]: round(float(means[i]) * 100, 3)
-                                              for i in range(self.n_states)})
+                self.model = model
+                logger.info(
+                    "HMM regime: %s (confidence=%.2f, persistence=%.2f) [cfg=%s try=%d]",
+                    regime_label,
+                    current_prob,
+                    persistence,
+                    cfg["covariance_type"],
+                    idx,
+                )
+                logger.info(
+                    "HMM state means: %s",
+                    {self.regime_map[i]: round(float(means[i]) * 100, 3) for i in range(self.n_states)},
+                )
+                return regime_label, current_prob, persistence
+            except Exception as e:
+                last_err = e
+                logger.warning(
+                    "HMM attempt %d failed (covariance=%s, min_covar=%s): %s",
+                    idx,
+                    cfg["covariance_type"],
+                    cfg["min_covar"],
+                    e,
+                )
 
-        return regime_label, current_prob, persistence
+        logger.error("All HMM attempts failed, falling back to sideways regime: %s", last_err)
+        return 'sideways', 0.35, 0.50
 
 
 # ---------------------------------------------------------------------------

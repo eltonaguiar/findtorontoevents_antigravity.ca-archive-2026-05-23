@@ -55,11 +55,13 @@ jobs:
           python -m prediction_market_agents.orchestrator || echo "Prediction market agents failed (non-fatal)"
 
       - name: Resolve active picks (TP/SL/time exits) across all systems
+        id: resolve_active_picks
         run: python -m audit_trail.universal_pick_resolver
         timeout-minutes: 8
         continue-on-error: true
 
       - name: Fetch stock prices (server-side)
+        id: fetch_stock_prices
         run: |
           # Quick batch fetch  dashboard_generator also fetches equity prices,
           # but this pre-populates data/stock_prices.json for other consumers.
@@ -133,22 +135,27 @@ jobs:
           PYEOF
 
       - name: Run technical analyzer
+        id: technical_analyzer
         run: python copy_trader_intel/technical_analyzer.py || echo "Technical analyzer warning (non-fatal)"
         continue-on-error: true
 
       - name: Run non-crypto consensus engine
+        id: non_crypto_consensus
         run: python -m copy_trader_intel.non_crypto_consensus || echo "Non-crypto consensus warning (non-fatal)"
         continue-on-error: true
 
       - name: Enhance non-crypto picks with TA + whale validation
+        id: non_crypto_quality
         run: python copy_trader_intel/non_crypto_quality_enhancer.py || echo "Non-crypto quality enhancer warning (non-fatal)"
         continue-on-error: true
 
       - name: Run contrarian consensus scanner
+        id: contrarian_consensus
         run: python alpha_engine/contrarian_consensus.py || echo "Contrarian consensus warning (non-fatal)"
         continue-on-error: true
 
       - name: Run walk-forward validation
+        id: walkforward_validation
         run: python -m alpha_engine.walkforward_validator || echo "Walk-forward validation warning (non-fatal)"
         continue-on-error: true
 
@@ -159,6 +166,7 @@ jobs:
           python -m audit_dashboard.blueprint_generator
 
       - name: Non-crypto pick class audit (counts + mirror diff)
+        id: non_crypto_pick_audit
         env:
           MULTI_ASSET_MIRROR: multi_asset/data/active_picks.json
           # Optional: STRICT_PICK_CLASS_COUNTS=1 and PICK_COUNT_MIN_* to fail the job
@@ -166,6 +174,7 @@ jobs:
         continue-on-error: true
 
       - name: Sync portfolio data to MySQL (ejaguiar1_stocks)
+        id: mysql_sync
         continue-on-error: true
         env:
           MYSQL_HOST: ${{ secrets.DB_HOST }}
@@ -177,8 +186,88 @@ jobs:
           python alpha_engine/audit_sync.py 2>&1 || echo "Audit sync failed (non-fatal)"
 
       - name: Run system trend detector
+        id: system_trend_detector
         run: python alpha_engine/system_trend_detector.py
         continue-on-error: true
+
+      - name: Build pipeline health report (soft-fail visibility)
+        if: always()
+        env:
+          RESOLVE_ACTIVE_PICKS_OUTCOME: ${{ steps.resolve_active_picks.outcome }}
+          FETCH_STOCK_PRICES_OUTCOME: ${{ steps.fetch_stock_prices.outcome }}
+          REGIME_CHECK_OUTCOME: ${{ steps.regime_check.outcome }}
+          TECHNICAL_ANALYZER_OUTCOME: ${{ steps.technical_analyzer.outcome }}
+          NON_CRYPTO_CONSENSUS_OUTCOME: ${{ steps.non_crypto_consensus.outcome }}
+          NON_CRYPTO_QUALITY_OUTCOME: ${{ steps.non_crypto_quality.outcome }}
+          CONTRARIAN_CONSENSUS_OUTCOME: ${{ steps.contrarian_consensus.outcome }}
+          WALKFORWARD_VALIDATION_OUTCOME: ${{ steps.walkforward_validation.outcome }}
+          NON_CRYPTO_PICK_AUDIT_OUTCOME: ${{ steps.non_crypto_pick_audit.outcome }}
+          MYSQL_SYNC_OUTCOME: ${{ steps.mysql_sync.outcome }}
+          SYSTEM_TREND_DETECTOR_OUTCOME: ${{ steps.system_trend_detector.outcome }}
+        run: |
+          python3 - <<'PYEOF'
+          import json
+          import os
+          from datetime import datetime, timezone
+          from pathlib import Path
+
+          outcomes = {
+              "resolve_active_picks": os.getenv("RESOLVE_ACTIVE_PICKS_OUTCOME", "unknown"),
+              "fetch_stock_prices": os.getenv("FETCH_STOCK_PRICES_OUTCOME", "unknown"),
+              "regime_check": os.getenv("REGIME_CHECK_OUTCOME", "unknown"),
+              "technical_analyzer": os.getenv("TECHNICAL_ANALYZER_OUTCOME", "unknown"),
+              "non_crypto_consensus": os.getenv("NON_CRYPTO_CONSENSUS_OUTCOME", "unknown"),
+              "non_crypto_quality": os.getenv("NON_CRYPTO_QUALITY_OUTCOME", "unknown"),
+              "contrarian_consensus": os.getenv("CONTRARIAN_CONSENSUS_OUTCOME", "unknown"),
+              "walkforward_validation": os.getenv("WALKFORWARD_VALIDATION_OUTCOME", "unknown"),
+              "non_crypto_pick_audit": os.getenv("NON_CRYPTO_PICK_AUDIT_OUTCOME", "unknown"),
+              "mysql_sync": os.getenv("MYSQL_SYNC_OUTCOME", "unknown"),
+              "system_trend_detector": os.getenv("SYSTEM_TREND_DETECTOR_OUTCOME", "unknown"),
+          }
+
+          degraded = sorted([k for k, v in outcomes.items() if v != "success"])
+
+          payload_path = Path("audit_trail/data/dashboard_payload.json")
+          freshness = {}
+          if payload_path.exists():
+              try:
+                  payload = json.loads(payload_path.read_text(encoding="utf-8"))
+                  freshness = payload.get("data_freshness") or {}
+              except Exception:
+                  freshness = {"stale_warning": True, "error": "payload parse failed"}
+          else:
+              freshness = {"stale_warning": True, "error": "payload missing"}
+
+          report = {
+              "generated_at": datetime.now(timezone.utc).isoformat(),
+              "status": "degraded" if degraded else "healthy",
+              "degraded_steps": degraded,
+              "step_outcomes": outcomes,
+              "data_freshness": freshness,
+          }
+
+          out = Path("audit_trail/data/pipeline_health.json")
+          out.parent.mkdir(parents=True, exist_ok=True)
+          out.write_text(json.dumps(report, indent=2), encoding="utf-8")
+
+          lines = [
+              "## Audit Pipeline Health",
+              f"- status: **{report['status']}**",
+              f"- degraded_steps: {len(degraded)}",
+              f"- data_freshness.stale_warning: {freshness.get('stale_warning')}",
+              f"- data_freshness.age_hours: {freshness.get('age_hours', 'n/a')}",
+              "",
+              "### Step outcomes",
+          ]
+          for key, value in outcomes.items():
+              lines.append(f"- `{key}`: `{value}`")
+          summary_path = os.getenv("GITHUB_STEP_SUMMARY")
+          if summary_path:
+              with open(summary_path, "a", encoding="utf-8") as f:
+                  f.write("\n".join(lines) + "\n")
+
+          print(json.dumps(report, indent=2))
+          PYEOF
 
       - name: Validate JavaScript in dashboard HTML (Node.js)
         run: |
@@ -224,7 +313,7 @@ jobs:
           git config --global protocol.version 2
           # Unshallow if needed (fetch-depth: 1 saves clone time but rebase needs history)
           git fetch --unshallow 2>/dev/null || true
-          for f in audit_trail/data/dashboard_payload.json audit_trail/data/non_crypto_pick_audit.json audit_trail/data/universal_resolved_picks.json audit_trail/data/stock_prices.json audit_dashboard/index.html audit_dashboard/data/dashboard_data.json audit_dashboard/trading_blueprint.html audit_dashboard/data/ai_challenge_*.json alpha_engine/data/active_picks.json alpha_engine/data/polymarket_signals.json alpha_engine/data/kalshi_signals.json alpha_engine/data/prediction_market_picks.json alpha_engine/data/system_trends.json alpha_engine/data/funding_rate_picks.json alpha_engine/data/btc_breakout_picks.json alpha_engine/data/regime_report.json alpha_engine/data/regime_flip_alert.json copy_trader_intel/data/technical_analysis.json copy_trader_intel/data/polymarket_trader_profiles.json copy_trader_intel/data/polymarket_picks.json copy_trader_intel/data/non_crypto_consensus_picks.json copy_trader_intel/data/non_crypto_enhanced_picks.json prediction_market_agents/data/*.json; do
+          for f in audit_trail/data/dashboard_payload.json audit_trail/data/non_crypto_pick_audit.json audit_trail/data/universal_resolved_picks.json audit_trail/data/stock_prices.json audit_trail/data/pipeline_health.json audit_dashboard/index.html audit_dashboard/data/dashboard_data.json audit_dashboard/trading_blueprint.html audit_dashboard/data/ai_challenge_*.json alpha_engine/data/active_picks.json alpha_engine/data/polymarket_signals.json alpha_engine/data/kalshi_signals.json alpha_engine/data/prediction_market_picks.json alpha_engine/data/system_trends.json alpha_engine/data/funding_rate_picks.json alpha_engine/data/btc_breakout_picks.json alpha_engine/data/regime_report.json alpha_engine/data/regime_flip_alert.json copy_trader_intel/data/technical_analysis.json copy_trader_intel/data/polymarket_trader_profiles.json copy_trader_intel/data/polymarket_picks.json copy_trader_intel/data/non_crypto_consensus_picks.json copy_trader_intel/data/non_crypto_enhanced_picks.json prediction_market_agents/data/*.json; do
             git add "$f" 2>/dev/null || true
           done
           git diff --cached --quiet && echo "No changes to commit" && exit 0
@@ -314,7 +403,7 @@ jobs:
                 echo "Changes lost during conflict resolution, re-generating"
                 python -m audit_trail.dashboard_generator 2>/dev/null || true
                 python -m audit_dashboard.blueprint_generator 2>/dev/null || true
-                for f in audit_trail/data/dashboard_payload.json audit_trail/data/non_crypto_pick_audit.json audit_trail/data/universal_resolved_picks.json audit_trail/data/stock_prices.json audit_dashboard/index.html audit_dashboard/data/dashboard_data.json audit_dashboard/trading_blueprint.html audit_dashboard/data/ai_challenge_*.json alpha_engine/data/active_picks.json alpha_engine/data/polymarket_signals.json alpha_engine/data/kalshi_signals.json alpha_engine/data/prediction_market_picks.json alpha_engine/data/system_trends.json alpha_engine/data/funding_rate_picks.json alpha_engine/data/btc_breakout_picks.json alpha_engine/data/regime_report.json alpha_engine/data/regime_flip_alert.json copy_trader_intel/data/technical_analysis.json copy_trader_intel/data/polymarket_trader_profiles.json copy_trader_intel/data/polymarket_picks.json copy_trader_intel/data/non_crypto_consensus_picks.json copy_trader_intel/data/non_crypto_enhanced_picks.json prediction_market_agents/data/*.json; do
+                for f in audit_trail/data/dashboard_payload.json audit_trail/data/non_crypto_pick_audit.json audit_trail/data/universal_resolved_picks.json audit_trail/data/stock_prices.json audit_trail/data/pipeline_health.json audit_dashboard/index.html audit_dashboard/data/dashboard_data.json audit_dashboard/trading_blueprint.html audit_dashboard/data/ai_challenge_*.json alpha_engine/data/active_picks.json alpha_engine/data/polymarket_signals.json alpha_engine/data/kalshi_signals.json alpha_engine/data/prediction_market_picks.json alpha_engine/data/system_trends.json alpha_engine/data/funding_rate_picks.json alpha_engine/data/btc_breakout_picks.json alpha_engine/data/regime_report.json alpha_engine/data/regime_flip_alert.json copy_trader_intel/data/technical_analysis.json copy_trader_intel/data/polymarket_trader_profiles.json copy_trader_intel/data/polymarket_picks.json copy_trader_intel/data/non_crypto_consensus_picks.json copy_trader_intel/data/non_crypto_enhanced_picks.json prediction_market_agents/data/*.json; do
                   git add "$f" 2>/dev/null || true
                 done
                 git diff --cached --quiet && echo "No changes to recommit" && push_ok=true && break

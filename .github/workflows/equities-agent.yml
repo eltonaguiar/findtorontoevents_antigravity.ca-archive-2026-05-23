@@ -61,7 +61,7 @@ jobs:
               momentum_factor_12m, penny_volume_breakout, meme_social_velocity,
               quality_value_composite, intermarket_risk_on, support_resistance_bounce,
               connors_rsi2_scanner, triple_rsi_scanner, vix_spike_reversal_scanner,
-              turn_of_month_scanner, gap_reversal_tech_stocks, equity_catalyst_volume_long,
+              turn_of_month_scanner, gap_reversal_tech_stocks, earnings_gap_reversal_scanner,
           )
           from elite_scorer import compute_elite_score
 
@@ -80,12 +80,13 @@ jobs:
 
           # ── run strategies ────────────────────────────────────────────────
           picks = []
-          for fn in [
+          strategy_fns = [
               momentum_factor_12m, penny_volume_breakout, meme_social_velocity,
               quality_value_composite, intermarket_risk_on, support_resistance_bounce,
               connors_rsi2_scanner, triple_rsi_scanner, vix_spike_reversal_scanner,
-              turn_of_month_scanner, gap_reversal_tech_stocks, equity_catalyst_volume_long,
-          ]:
+              turn_of_month_scanner, gap_reversal_tech_stocks, earnings_gap_reversal_scanner,
+          ]
+          for fn in strategy_fns:
               try:
                   picks += fn(data)
               except Exception as e:
@@ -110,7 +111,7 @@ jobs:
               "total_raw": len(picks),
               "quality": len(quality),
               "symbols_tracked": len(EQUITY_SYMBOLS),
-              "strategies_run": 12,
+              "strategies_run": len(strategy_fns),
               "picks": quality,
           }
           Path("non_crypto_agent/data").mkdir(parents=True, exist_ok=True)

@@ -36,6 +36,8 @@ jobs:
           FAILURE_GUARD_PAGES: "6"
           FAILURE_GUARD_PER_PAGE: "100"
           FAILURE_GUARD_MAX_AGE_HOURS: "72"
+          FAILURE_GUARD_WORKFLOW_STALE_HOURS: "168"
+          FAILURE_GUARD_WORKFLOW_PAGES: "6"
           DISCORD_WEBHOOK_URL: ${{ secrets.DISCORD_WEBHOOK_URL }}
         run: |
           python scripts/actions_failure_guardian.py

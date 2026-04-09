@@ -28,7 +28,12 @@ jobs:
       - name: Fetch analyst ratings + price targets
         run: |
           echo "Fetching Finnhub analyst ratings for 12 stocks..."
-          RESULT=$(curl -s --max-time 120 "https://findtorontoevents.ca/live-monitor/api/smart_money.php?action=fetch_analyst&key=livetrader2026")
+          RESULT=$(curl -s --retry 3 --retry-all-errors --connect-timeout 10 --max-time 120 "https://findtorontoevents.ca/live-monitor/api/smart_money.php?action=fetch_analyst&key=livetrader2026" || true)
+          if [ -z "$RESULT" ]; then
+            echo "  WARN: Finnhub analyst fetch returned empty/transport failure (degraded mode)"
+            echo "FINNHUB_DEGRADED=1" >> "$GITHUB_ENV"
+            exit 0
+          fi
           echo "$RESULT" | python3 -c "
           import sys, json
           try:
@@ -38,13 +43,19 @@ jobs:
                   print(f'  Targets fetched: {d.get(\"targets_fetched\", 0)}')
               else:
                   print(f'  Error: {d.get(\"error\",\"unknown\")}')
+                  print('  WARN: keeping pipeline alive in degraded mode')
           except: print('  Parse error')
           " || echo "  Analyst fetch: $RESULT"
 
       - name: Fetch insider sentiment (MSPR)
         run: |
           echo "Fetching Finnhub insider sentiment for 12 stocks..."
-          RESULT=$(curl -s --max-time 90 "https://findtorontoevents.ca/live-monitor/api/smart_money.php?action=fetch_sentiment&key=livetrader2026")
+          RESULT=$(curl -s --retry 3 --retry-all-errors --connect-timeout 10 --max-time 90 "https://findtorontoevents.ca/live-monitor/api/smart_money.php?action=fetch_sentiment&key=livetrader2026" || true)
+          if [ -z "$RESULT" ]; then
+            echo "  WARN: Finnhub sentiment fetch returned empty/transport failure (degraded mode)"
+            echo "FINNHUB_DEGRADED=1" >> "$GITHUB_ENV"
+            exit 0
+          fi
           echo "$RESULT" | python3 -c "
           import sys, json
           try:
@@ -145,6 +156,14 @@ jobs:
     needs: [finnhub-data]
     if: always() && (needs.finnhub-data.result == 'success' || needs.finnhub-data.result == 'skipped')
     steps:
+      - name: Consensus mode note
+        run: |
+          if [ "${{ needs.finnhub-data.result }}" != "success" ]; then
+            echo "Running consensus in degraded mode because finnhub-data did not fully succeed."
+          else
+            echo "Running consensus in normal mode."
+          fi
+
       - name: Calculate consensus scores
         run: |
           echo "Calculating Smart Consensus scores for all 12 tickers..."
