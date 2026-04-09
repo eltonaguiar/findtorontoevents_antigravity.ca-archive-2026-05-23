@@ -47,6 +47,27 @@ _FALLBACK: dict[str, Any] = {
     "forex": {
         "max_active_picks": 2,
     },
+    "non_crypto": {
+        "max_total_picks": 3,
+        "min_trades_overrides": {},
+        "goldmine_min_score": 25,
+        "goldmine_min_conf": 0.60,
+        "goldmine_min_trades_to_relax": 30,
+        "last_policy_change_at": None,
+    },
+    "policy_flags": {
+        "enable_non_crypto_throughput_v2": False,
+        "enable_direction_aware_conviction_v2": False,
+        "enable_asset_class_ml_composite_v2": False,
+        "enable_goldmine_floor_v2": False,
+        "disable_non_crypto_ml_null_penalty_v2": False,
+        "enable_concentration_probation_v2": False,
+    },
+    "concentration_controls": {
+        "mode": "tag",
+        "max_symbol_strategy_exposure": 2,
+        "max_strategy_system_exposure": 3,
+    },
     "sports": {"max_stake_pct_bankroll": 5},
 }
 
@@ -84,6 +105,15 @@ def load_risk_policy(path: Path | None = None) -> dict[str, Any]:
                 out["equity"] = {**_FALLBACK["equity"], **raw["equity"]}
             if isinstance(raw.get("forex"), dict):
                 out["forex"] = {**_FALLBACK["forex"], **raw["forex"]}
+            if isinstance(raw.get("non_crypto"), dict):
+                out["non_crypto"] = {**_FALLBACK["non_crypto"], **raw["non_crypto"]}
+            if isinstance(raw.get("policy_flags"), dict):
+                out["policy_flags"] = {**_FALLBACK["policy_flags"], **raw["policy_flags"]}
+            if isinstance(raw.get("concentration_controls"), dict):
+                out["concentration_controls"] = {
+                    **_FALLBACK["concentration_controls"],
+                    **raw["concentration_controls"],
+                }
     except (json.JSONDecodeError, OSError, TypeError):
         pass
     return out

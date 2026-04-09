@@ -3008,6 +3008,7 @@
 
   // State
   let showMultiDayEvents = false;
+  let showTBDEvents = false;
   let userLocation = null;
   let maxDistance = 10; // km
   let filterActive = false;
@@ -3189,9 +3190,16 @@
     thumbnailBtn.id = 'thumbnail-toggle';
     thumbnailBtn.innerHTML = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" style="flex-shrink:0"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><path d="m21 15-5-5L5 21"/></svg> Thumbnails';
 
+    // TBD Events Toggle Button (hidden by default)
+    const tbdBtn = document.createElement('button');
+    tbdBtn.className = 'filter-toggle-btn';
+    tbdBtn.id = 'tbd-toggle';
+    tbdBtn.innerHTML = '🔲 Show TBD Events';
+
     container.appendChild(nearMePanel);
     container.appendChild(nearMeBtn);
     container.appendChild(multiDayBtn);
+    container.appendChild(tbdBtn);
     container.appendChild(thumbnailBtn);
 
     document.body.appendChild(container);
@@ -3205,6 +3213,13 @@
       showMultiDayEvents = !showMultiDayEvents;
       multiDayBtn.classList.toggle('active', showMultiDayEvents);
       multiDayBtn.innerHTML = showMultiDayEvents ? '📅 Hide Multi-Day Events' : '📅 Show Multi-Day Events';
+      applyFilters();
+    });
+
+    tbdBtn.addEventListener('click', function() {
+      showTBDEvents = !showTBDEvents;
+      tbdBtn.classList.toggle('active', showTBDEvents);
+      tbdBtn.innerHTML = showTBDEvents ? '✅ Showing TBD Events' : '🔲 Show TBD Events';
       applyFilters();
     });
 
@@ -3323,6 +3338,33 @@
       }
       
       let shouldShow = true;
+
+      // TBD / Date Unavailable filter — hide events with no valid date by default
+      if (!showTBDEvents) {
+        var _isTBD = false;
+        if (eventData) {
+          if (!eventData.date) {
+            _isTBD = true;
+          } else {
+            var _parsed = new Date(eventData.date);
+            if (isNaN(_parsed.getTime())) _isTBD = true;
+          }
+        }
+        var cardText = (card.textContent || '').toLowerCase();
+        if (cardText.includes('date unavailable') || cardText.includes('date tbd') || cardText.includes('tbd')) {
+          _isTBD = true;
+        }
+        if (_isTBD) {
+          shouldShow = false;
+          if (!card.querySelector('.tbd-indicator')) {
+            var tbdTag = document.createElement('span');
+            tbdTag.className = 'tbd-indicator';
+            tbdTag.style.cssText = 'display:inline-block;background:rgba(245,158,11,0.2);color:#fbbf24;font-size:11px;padding:2px 8px;border-radius:12px;margin-left:8px;font-weight:600;';
+            tbdTag.textContent = 'TBD';
+            titleEl.appendChild(tbdTag);
+          }
+        }
+      }
       
       // Multi-day filter
       if (!showMultiDayEvents) {

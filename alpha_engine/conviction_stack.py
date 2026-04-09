@@ -44,6 +44,12 @@ _FALLBACK: dict[str, Any] = {
     "strat_pf_boost_points": 5,
     "stamp_conviction_on_output": True,
     "conviction_min_trade_pts": 40,
+    # Safe-rollout flags for scoring behavior updates.
+    "enable_direction_aware_conviction_v2": False,
+    "long_direction_bonus": 5,
+    "short_direction_penalty_crypto": -15,
+    "short_direction_penalty_non_crypto": -5,
+    "bear_regime_short_relief_points": 10,
 }
 
 # Always-on: UNI/OP/APT × fear_greed_contrarian underperform (closed-book).
@@ -392,6 +398,7 @@ def compute_conviction_score(pick: dict, scored: Optional[dict[str, Any]] = None
     Returns (total, breakdown dict).
     """
     scored = scored or {}
+    cfg = load_conviction_stack_config()
     b: dict[str, int] = {}
     tier = str(pick.get("trust_tier") or scored.get("trust_tier") or "").upper()
     if tier == "PROVEN":
@@ -421,18 +428,55 @@ def compute_conviction_score(pick: dict, scored: Optional[dict[str, Any]] = None
     else:
         b["elite"] = 0
 
-    toks = _technical_verdict_tokens(pick)
-    if "STRONG BUY" in toks:
-        b["technical"] = 10
-    elif "BUY" in toks:
-        b["technical"] = 7
-    elif "STRONG SELL" in toks:
-        b["technical"] = 5
-    else:
-        b["technical"] = 0
-
     d = str(pick.get("direction") or "LONG").upper()
-    b["direction"] = 5 if d in ("LONG", "BUY") else -15
+    toks = _technical_verdict_tokens(pick)
+    ac = str(pick.get("asset_class") or pick.get("category") or "").upper().strip()
+    is_crypto = ac == "CRYPTO" or _norm_sym(str(pick.get("symbol") or "")).endswith(("USDT", "USDC"))
+    regime = _pick_regime_blob(pick).lower()
+    direction_aware = bool(cfg.get("enable_direction_aware_conviction_v2"))
+
+    if direction_aware:
+        if d in ("SHORT", "SELL"):
+            if "STRONG SELL" in toks:
+                b["technical"] = 10
+            elif "SELL" in toks:
+                b["technical"] = 7
+            elif "STRONG BUY" in toks:
+                b["technical"] = -5
+            else:
+                b["technical"] = 0
+        else:
+            if "STRONG BUY" in toks:
+                b["technical"] = 10
+            elif "BUY" in toks:
+                b["technical"] = 7
+            elif "STRONG SELL" in toks:
+                b["technical"] = 0
+            else:
+                b["technical"] = 0
+
+        if d in ("LONG", "BUY"):
+            b["direction"] = int(cfg.get("long_direction_bonus", 5))
+        else:
+            short_penalty = int(
+                cfg.get(
+                    "short_direction_penalty_crypto" if is_crypto else "short_direction_penalty_non_crypto",
+                    -15 if is_crypto else -5,
+                )
+            )
+            if "bear" in regime:
+                short_penalty += int(cfg.get("bear_regime_short_relief_points", 10))
+            b["direction"] = short_penalty
+    else:
+        if "STRONG BUY" in toks:
+            b["technical"] = 10
+        elif "BUY" in toks:
+            b["technical"] = 7
+        elif "STRONG SELL" in toks:
+            b["technical"] = 5
+        else:
+            b["technical"] = 0
+        b["direction"] = 5 if d in ("LONG", "BUY") else -15
 
     mode = str(pick.get("timeframe") or pick.get("trade_timeframe") or "SWING").upper()
     if mode == "INTRADAY":
