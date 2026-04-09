@@ -1,12 +1,12 @@
 {
-  "generated_at": "2026-04-09T21:51:20.150940+00:00",
+  "generated_at": "2026-04-09T22:22:44.067523+00:00",
   "metrics": {
     "total_non_crypto": 51,
     "flagged_count": 2,
     "pass_count": 49,
     "pass_rate": 96.1,
-    "avg_confidence": 0.705,
-    "avg_risk_reward": 1.56,
+    "avg_confidence": 0.689,
+    "avg_risk_reward": 1.54,
     "direction_balance": {
       "long": 22,
       "short": 29,
@@ -15,32 +15,33 @@
     },
     "freshness_hours": 0.0,
     "coverage": {
-      "forex": 25,
+      "forex": 26,
       "stocks": 6,
       "equity": 6,
-      "commodity": 14
+      "commodity": 12,
+      "index": 1
     }
   },
   "flagged_picks": [
     {
-      "id": "cta_commodity_momentum_term::SI=F::2026-04-09_2151",
-      "symbol": "SI=F",
-      "category": "commodity",
-      "strategy": "cta_commodity_momentum_term",
-      "direction": "LONG",
-      "issues": [
-        "SL distance 10.2% exceeds commodity max 10.0%"
-      ]
-    },
-    {
-      "id": "multi_asset_cftc_cot_commercial_signal::CL=F::2026-04-09_2151",
+      "id": "multi_asset_cftc_cot_commercial_signal::CL=F::2026-04-09_2222",
       "symbol": "CL=F",
       "category": "commodity",
       "strategy": "cftc_cot_commercial_signal",
       "direction": "SHORT",
       "issues": [
-        "TP distance 19.4% exceeds commodity max 15.0%",
-        "SL distance 14.6% exceeds commodity max 10.0%"
+        "TP distance 18.8% exceeds commodity max 15.0%",
+        "SL distance 14.1% exceeds commodity max 10.0%"
+      ]
+    },
+    {
+      "id": "multi_asset_futures_bb_mean_reversion::YM=F::2026-04-09_2222",
+      "symbol": "YM=F",
+      "category": "index",
+      "strategy": "futures_bb_mean_reversion",
+      "direction": "SHORT",
+      "issues": [
+        "confidence 0.08 < 0.50 minimum"
       ]
     }
   ],
@@ -73,6 +74,6 @@
   "multi_asset_mirror": {
     "path": "/home/runner/work/findtorontoevents_antigravity.ca/findtorontoevents_antigravity.ca/multi_asset/data/active_picks.json",
     "total_picks": 31,
-    "commodity_class_count": 14
+    "commodity_class_count": 12
   }
 }
