@@ -1,94 +1,53 @@
 {
-  "checked_at": "2026-04-09T16:26:46Z",
-  "edge_picks_found": [
-    {
-      "tier": "A",
-      "symbol": "DOTUSDT",
-      "direction": "LONG",
-      "strategy": "st_fear_greed_contrarian",
-      "source_system": "claude_gainer_st",
-      "confidence": 0.75,
-      "reason": "fear_greed LONG DOTUSDT (78% WR n=37)",
-      "pick_id": "claude_gainer_st_DOTUSDT_LONG_st_fear_greed_contrarian_20260409 133826",
-      "entry_price": 1.241,
-      "tp": 1.27311754167536,
-      "sl": 1.22494122916232
-    },
-    {
-      "tier": "B",
-      "symbol": "ETHUSDT",
-      "direction": "LONG",
-      "strategy": "st_fear_greed_contrarian",
-      "source_system": "claude_gainer_st",
-      "confidence": 0.75,
-      "reason": "claude_gainer_st LONG (59% WR n=919)",
-      "pick_id": "claude_gainer_st_ETHUSDT_LONG_st_fear_greed_contrarian_20260409 133826",
-      "entry_price": 2168.39,
-      "tp": 2217.145493180061,
-      "sl": 2144.012253409969
-    },
-    {
-      "tier": "B",
-      "symbol": "OPUSDT",
-      "direction": "LONG",
-      "strategy": "st_fear_greed_contrarian",
-      "source_system": "claude_gainer_st",
-      "confidence": 0.75,
-      "reason": "claude_gainer_st LONG (59% WR n=919)",
-      "pick_id": "claude_gainer_st_OPUSDT_LONG_st_fear_greed_contrarian_20260409 133826",
-      "entry_price": 0.1113,
-      "tp": 0.11455778392770942,
-      "sl": 0.10967110803614528
-    }
-  ],
+  "checked_at": "2026-04-09T17:07:05Z",
+  "edge_picks_found": [],
   "data_freshness": {
-    "copy_trader_intel/data/okx_picks.json": {
-      "last_modified": "2026-04-09T16:25:52Z",
-      "age_seconds": 54,
+    "okx_picks.json": {
+      "last_modified": "2026-04-09T16:26:08Z",
+      "age_hours": 0.68,
       "stale": false
     },
-    "copy_trader_intel/data/bybit_picks.json": {
-      "last_modified": "2026-04-09T16:25:52Z",
-      "age_seconds": 54,
+    "bybit_picks.json": {
+      "last_modified": "2026-04-09T16:26:08Z",
+      "age_hours": 0.68,
       "stale": false
     },
-    "copy_trader_intel/data/bitget_picks.json": {
-      "last_modified": "2026-04-09T16:25:52Z",
-      "age_seconds": 54,
+    "bitget_picks.json": {
+      "last_modified": "2026-04-09T16:26:08Z",
+      "age_hours": 0.68,
       "stale": false
     },
-    "copy_trader_intel/data/polymarket_picks.json": {
-      "last_modified": "2026-04-09T16:25:52Z",
-      "age_seconds": 54,
+    "polymarket_picks.json": {
+      "last_modified": "2026-04-09T16:26:08Z",
+      "age_hours": 0.68,
       "stale": false
     },
-    "copy_trader_intel/data/highscore_active_picks.json": {
-      "last_modified": "2026-04-09T16:25:52Z",
-      "age_seconds": 54,
+    "highscore_active_picks.json": {
+      "last_modified": "2026-04-09T16:26:08Z",
+      "age_hours": 0.68,
       "stale": false
     },
-    "alpha_engine/data/polymarket_signals.json": {
-      "last_modified": "2026-04-09T16:25:51Z",
-      "age_seconds": 55,
+    "polymarket_signals.json": {
+      "last_modified": "2026-04-09T17:05:57Z",
+      "age_hours": 0.02,
       "stale": false
     },
-    "alpha_engine/data/kalshi_signals.json": {
-      "last_modified": "2026-04-09T16:25:51Z",
-      "age_seconds": 55,
+    "kalshi_signals.json": {
+      "last_modified": "2026-04-09T17:05:57Z",
+      "age_hours": 0.02,
       "stale": false
     },
-    "alpha_engine/data/prediction_market_whales.json": {
-      "last_modified": "2026-04-09T16:25:51Z",
-      "age_seconds": 55,
+    "prediction_market_whales.json": {
+      "last_modified": "2026-04-09T16:26:06Z",
+      "age_hours": 0.68,
       "stale": false
     }
   },
-  "summary": {
-    "total_active_picks": 106,
-    "edge_picks_count": 3,
-    "tier_a_count": 1,
-    "tier_b_count": 2,
-    "all_pipeline_fresh": true
+  "scan_notes": {
+    "active_picks_scanned": 115,
+    "tier_a_fear_greed": "No Tier A symbols (LTC/BNB/TRX/XRP/DOT/LINK) have fear_greed picks. Only fear_greed active is UNIUSDT via alpha_engine (blocked source, alpha_engine LONG 37% WR).",
+    "tier_b_claude_gainer_st": "claude_gainer_st picks surfaced via super_signals source_system with confidence=0.99 (>=0.90 danger zone, blocked). aggregated_picks has claude_gainer_st in strategy but source_system is not claude_gainer_st.",
+    "tier_b_dna_winner": "3 dna_winner_picks active (DOGEUSDT, ADAUSDT, ETHUSDT) but all LONG direction \u2014 edge requires SHORT. Not eligible."
   },
-  "recommendation": "TRADE"
+  "recommendation": "WAIT"
 }
