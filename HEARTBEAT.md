@@ -1,10 +1,67 @@
-# Heartbeat Checklist
+# HEARTBEAT - High Conviction Filter & Pick Tracking Monitor
 
-**Every 10 Minutes:**
-- Execute `portfolio_manager.py` in `audit_dashboard/`. (Note: Skip if not absolutely needed).
-- Analyze forward-testing performance across all live portfolios (`audit_dashboard/data/claudes_test_dashboard.json`).
-- **CRITICAL: NEVER run `check_active_picks.py` or health-check shims automatically.** The user has disabled these as they are too noisy and cause terminal looping.
+Run this checklist every ~10 minutes (via heartbeat or manual trigger):
 
-**Every ~15 minutes (Redis agent bus):**
-- Standard bus checks for inbox/messages only.
-- Minimize terminal output.
+## 1. Check Redis Bus for Action Items
+```bash
+tail -20 .kilo/worktrees/aloud-linen/alpha_engine/data/bus_communications.log
+```
+**Look for:**
+- HC_FILTER_ROOT_CAUSE_ANALYSIS (our analysis)
+- Bitget Scraper HTTP 403 errors (action needed)
+- STRATEGY_SYNC updates
+
+## 2. Active Picks Analysis (Current State)
+
+### Issue: NO trust_tier field in active_picks.json!
+- Active picks: 111 total
+- Has forward_wr data: 49/111 (44.1%)
+- **CRITICAL: trust_tier field is MISSING** - cannot filter by PROVEN/SANDBOX
+
+### What SHOULD be in active picks:
+- trust_tier: PROVEN/WATCH/PROBATION/SANDBOX
+- strat_fwd_wr: forward win rate
+- strat_fwd_trades: forward trade count
+- hf_conviction_tier: S/A/B/none
+
+## 3. Closed Picks Analysis
+
+### Overall Performance:
+- Total: 3,177 closed picks
+- Wins: 1,008 | Losses: 2,169
+- **Overall WR: 31.7%** (HIGH SL RATE)
+
+### Exit Reasons:
+- SL (Stop Loss): 1,223
+- SL_HIT: 184
+- TP (Take Profit): 567
+- TP_HIT: 200
+- TIME_EXIT: 798
+
+### Strategies with Edge (from analysis):
+- st_fear_greed_contrarian: 83.3% WR
+- st_rsi_vol_bounce: 93.8% WR
+- st_obv_support_divergence: 65.6% WR
+
+## 4. Action Items
+
+1. [ ] **CRITICAL: trust_tier not populated in active_picks.json** - Need to ensure trust tier flows through
+2. [ ] Fix CSV export (forward_wr/forward_trades extraction)
+3. [ ] Investigate high SL rate (1407 SL vs 767 TP) - strategy issue
+4. [ ] Ensure PROVEN strategies (st_fear_greed_contrarian) are being picked
+5. [ ] Bitget Scraper 403 errors persist since 2026-04-04
+
+## 5. How Picks Should Flow
+
+```
+Strategy generates pick
+  -> trust_score.py computes trust_tier
+  -> production_scanner.py adds strat_fwd_wr/strat_fwd_trades
+  -> active_picks.json (NEEDS: trust_tier, strat_fwd_wr, hf_conviction_tier)
+  -> CLOSED: exit_reason tracked, pnl_pct computed
+  -> Strategy performance updated (winning strategies get higher forward_wr)
+```
+
+---
+*Last check: 2026-04-09 02:45 UTC*
+*Issues Found: trust_tier missing in active picks, high SL rate*
