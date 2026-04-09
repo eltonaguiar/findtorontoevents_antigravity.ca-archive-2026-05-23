@@ -84,6 +84,25 @@ def _norm_sym(symbol: str) -> str:
     return (symbol or "").upper().replace("-", "").replace("/", "").replace("_", "")
 
 
+_STRATEGY_PERF_CACHE: dict | None = None
+
+def _get_strategy_performance() -> dict:
+    """Load and cache strategy_performance.json"""
+    global _STRATEGY_PERF_CACHE
+    if _STRATEGY_PERF_CACHE is not None:
+        return _STRATEGY_PERF_CACHE
+    try:
+        import json
+        from pathlib import Path
+        perf_path = Path(__file__).parent / "data" / "strategy_performance.json"
+        if perf_path.exists():
+            with open(perf_path) as f:
+                _STRATEGY_PERF_CACHE = json.load(f)
+    except Exception:
+        pass
+    return _STRATEGY_PERF_CACHE or {}
+
+
 def _forward_wr_pct(pick: dict) -> float:
     # FIX: Check extra_json if not at top level
     extra = pick.get("extra_json")
@@ -119,6 +138,29 @@ def _forward_wr_pct(pick: dict) -> float:
             return f
         except (TypeError, ValueError):
             continue
+    
+    # CRITICAL FIX: Fallback to strategy_performance.json for strategies with track record
+    strategy_name = pick.get("strategy", "")
+    if strategy_name:
+        strat_perf = _get_strategy_performance()
+        if strategy_name in strat_perf:
+            wr = strat_perf[strategy_name].get("win_rate", 0)
+            trades = strat_perf[strategy_name].get("closed_picks", 0)
+            # Only use if we have enough trades for reliability
+            if trades >= 3 and wr > 0:
+                return wr * 100.0
+        
+        # Also try base strategy name (e.g., ml_enhanced_FETUSDT_1d_B_lightgbm -> ml_enhanced_FETUSDT)
+        if strategy_name.startswith("ml_enhanced_"):
+            parts = strategy_name.replace("ml_enhanced_", "").split("_")
+            if parts:
+                base = f"ml_enhanced_{parts[0]}"
+                if base in strat_perf:
+                    wr = strat_perf[base].get("win_rate", 0)
+                    trades = strat_perf[base].get("closed_picks", 0)
+                    if trades >= 5 and wr > 0:
+                        return wr * 100.0
+    
     return 0.0
 
 
