@@ -1618,6 +1618,7 @@ def compute_elite_score(
 
     score = 0.0
     breakdown = {}
+    source_sys = str(pick.get("source_system", "") or "").lower()
 
     # =========================================================================
     # 0. Copy trader confidence deflation (2026-03-19 scoring audit)
@@ -1628,7 +1629,7 @@ def compute_elite_score(
     # Deflate to avoid gaming the ML replacement score component.
     # =========================================================================
     _ct_strategy = (pick.get("strategy") or "").lower()
-    _ct_source = (pick.get("source_system") or "").lower()
+    _ct_source = source_sys
     _is_copy_pick = any(tag in _ct_strategy for tag in [
         "copy_hl_", "copy_trader", "clone_hl_", "bitget_copy",
         "okx_copy", "okx_futures_", "hs_", "binance_smart",
