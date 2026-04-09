@@ -327,7 +327,14 @@ def compute_conviction_score(pick: dict, scored: Optional[dict[str, Any]] = None
         b["technical"] = 0
 
     d = str(pick.get("direction") or "LONG").upper()
-    b["direction"] = 5 if d in ("LONG", "BUY") else -15
+    # Regime-aware direction scoring
+    regime_blob = _pick_regime_blob(pick)
+    if cfg and cfg.get("direction_penalty_regime_aware") and _regime_bearish(regime_blob, cfg):
+        b["direction"] = 5 if d in ("SHORT", "SELL") else int(cfg.get("long_bonus_bear", -5))
+    elif cfg and cfg.get("direction_penalty_regime_aware") and _regime_bull_neutral(regime_blob, cfg):
+        b["direction"] = 5 if d in ("LONG", "BUY") else int(cfg.get("short_penalty_bull", -15))
+    else:
+        b["direction"] = 5 if d in ("LONG", "BUY") else int(cfg.get("short_penalty_neutral", -5)) if cfg else -5
 
     mode = str(pick.get("timeframe") or pick.get("trade_timeframe") or "SWING").upper()
     if mode == "INTRADAY":
@@ -669,6 +676,29 @@ def classify_hf_conviction_tier(
         # Three-of-five with minimum confidence — Tier B
         reasons = [f"bypass_tier_b_3of5_criteria_conf{conf_val:.2f}"]
         return "B", reasons
+
+    # ── Non-Crypto HF Tiers (config-flagged) ────────────────────────────
+    if not is_crypto and cfg and cfg.get("non_crypto_enabled"):
+        ac = (pick.get("asset_class") or pick.get("category") or "").lower()
+        allowed_ac = set(cfg.get("non_crypto_asset_classes", []))
+        if ac in allowed_ac or (not ac and not sym.endswith(("USDT", "USDC"))):
+            strat_lower = strat.lower()
+            trust_ok = trust in set(cfg.get("non_crypto_trust_tiers", ["PROVEN"]))
+            n_ok = n >= int(cfg.get("non_crypto_min_forward_trades", 10))
+            wr_ok = wr >= float(cfg.get("non_crypto_min_forward_wr_pct", 50.0))
+            conf_val_nc = float(pick.get("confidence") or 0)
+
+            tier_a_strats = {s.lower() for s in cfg.get("non_crypto_tier_a_strategies", [])}
+            a_conf_min = float(cfg.get("non_crypto_tier_a_confidence_threshold", 0.82))
+            if strat_lower in tier_a_strats and conf_val_nc >= a_conf_min and trust_ok:
+                if n_ok and wr_ok:
+                    return "A", [f"non_crypto_tier_a_{strat}"]
+
+            tier_b_strats = {s.lower() for s in cfg.get("non_crypto_tier_b_strategies", [])}
+            b_conf_min = float(cfg.get("non_crypto_tier_b_confidence_threshold", 0.70))
+            if strat_lower in tier_b_strats and conf_val_nc >= b_conf_min and trust_ok:
+                if n_ok and wr_ok:
+                    return "B", [f"non_crypto_tier_b_{strat}"]
 
     return None, []
 
