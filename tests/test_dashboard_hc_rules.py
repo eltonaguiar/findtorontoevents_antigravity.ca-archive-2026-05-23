@@ -41,6 +41,10 @@ def test_sandbox_blocked():
     assert not passes_high_conviction_pick(_base(trust_tier="SANDBOX"))
 
 
+def test_probation_blocked_matches_backend():
+    assert not passes_high_conviction_pick(_base(trust_tier="PROBATION"))
+
+
 def test_crypto_sym_strat():
     assert passes_high_conviction_pick(
         _base(

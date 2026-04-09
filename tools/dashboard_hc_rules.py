@@ -1,7 +1,6 @@
 """
-Python mirror of audit_dashboard/hc_filter.js — v3 9-gate High Conviction filter.
+Python mirror of audit_dashboard/hc_filter.js — v3 shared gates + stamped HF tier / per-class contract.
 
-Backtest validated: 94.9% train WR / 91.9% test WR on 3,429 closed trades.
 Keep in sync when JS changes — run `python tools/validate_dashboard_parity.py`.
 """
 from __future__ import annotations
@@ -20,7 +19,7 @@ _EMBEDDED_DEFAULTS: dict[str, Any] = {
     "scoreAbsoluteFloor": 40,
     "scoreCompoundFloor": 50,
     "scoreCompoundTrustMin": 8,
-    "trustTierBlacklist": ["SANDBOX", "UNPROVEN", "DEMOTED"],
+    "trustTierBlacklist": ["SANDBOX", "UNPROVEN", "PROBATION", "DEMOTED"],
     "trustScoreMinCrypto": 6,
     "trustScoreMinOther": 5,
     "forwardTradesMin": 5,
@@ -36,7 +35,7 @@ _EMBEDDED_DEFAULTS: dict[str, Any] = {
     "shortInBullRequiresProven": True,
     "rejectWalkForwardFailing": True,
     "independentGroupsMin": 3,
-    "tierSABypassIndependentConsensus": False,
+    "tierSABypassIndependentConsensus": True,
     "signalGroups": {
         "ml_engine": [
             "alpha_engine", "alpha_engine_fast", "ml_crypto_pred", "ml_crypto_pred_v12",
@@ -75,6 +74,21 @@ _EMBEDDED_DEFAULTS: dict[str, Any] = {
     },
 }
 
+# Mirrors config/hf_conviction_tiers.json (subset for dashboard contract).
+_HF_TIER_CONTRACT: dict[str, Any] = {
+    "fearGreedSubstrings": ["fear_greed_contrarian"],
+    "tierSSymbols": ["DOTUSDT", "SUIUSDT", "LTCUSDT", "NEARUSDT", "XRPUSDT"],
+    "tierAExtraSymbols": ["LINKUSDT", "ATOMUSDT", "AVAXUSDT", "SOLUSDT", "ADAUSDT", "BNBUSDT"],
+    "tierBMajors": ["BTCUSDT", "ETHUSDT"],
+    "nonCryptoTierAStrats": ["pead_earnings_drift", "quality_value"],
+    "nonCryptoTierBStrats": [
+        "pead_earnings_drift",
+        "quality_minus_junk",
+        "quality_value",
+        "earnings_drift",
+    ],
+}
+
 
 def _num(x: Any, default: float = 0.0) -> float:
     try:
@@ -102,6 +116,44 @@ def get_hc_gate_params() -> dict[str, Any]:
             pass
     _PARAMS_CACHE = merged
     return merged
+
+
+def _normalize_asset_class(pick: Mapping[str, Any]) -> str:
+    asset_class = str(pick.get("asset_class") or pick.get("asset_class_type") or "").upper()
+    if asset_class in ("STOCKS", "PENNY_STOCK", "EQUITIES"):
+        asset_class = "EQUITY"
+    if asset_class == "COMMODITIES":
+        asset_class = "COMMODITY"
+    if not asset_class:
+        asset_class = "CRYPTO"
+    return asset_class
+
+
+def passes_per_asset_tier_contract(pick: Mapping[str, Any]) -> bool:
+    tier = str(pick.get("hf_conviction_tier") or "").upper()
+    if tier not in ("S", "A", "B"):
+        return False
+    ac = _normalize_asset_class(pick)
+    sym = str(pick.get("symbol") or "").upper()
+    strat = str(pick.get("strategy") or "").lower()
+    c = _HF_TIER_CONTRACT
+    if ac != "CRYPTO":
+        frags = c["nonCryptoTierAStrats"] if tier == "A" else c["nonCryptoTierBStrats"]
+        if tier in ("A", "B"):
+            for frag in frags:
+                if frag in strat:
+                    return True
+        return False
+    fear = any(fs in strat for fs in c["fearGreedSubstrings"])
+    if tier == "S" and fear and sym in c["tierSSymbols"]:
+        return True
+    if tier == "A" and fear and (sym in c["tierSSymbols"] or sym in c["tierAExtraSymbols"]):
+        return True
+    if tier == "B" and sym in c["tierBMajors"]:
+        return True
+    if tier == "B" and str(pick.get("trade_timeframe") or pick.get("timeframe") or "").upper() == "INTRADAY":
+        return True
+    return False
 
 
 def _corr_same_direction_blocked(
@@ -143,16 +195,12 @@ def count_independent_groups(pick: Mapping[str, Any], groups: dict[str, list[str
     return len(seen)
 
 
-def passes_high_conviction_pick(
+def evaluate_hc_gates_1_to_9(
     pick: Mapping[str, Any] | None,
     *,
     passed_registry: dict[str, str] | None = None,
+    skip_independent_consensus: bool = False,
 ) -> bool:
-    """Same logic as passesHighConvictionPick() in audit_dashboard/hc_filter.js (v3).
-
-    If ``passed_registry`` is set (symbol UPPER -> direction UPPER), Gate 9 correlation runs.
-    If ``None`` (default), Gate 9 is skipped — matches JS when globalThis._hcPassedSyms is unset.
-    """
     p = pick or {}
     params = get_hc_gate_params()
 
@@ -171,37 +219,30 @@ def passes_high_conviction_pick(
     regime = str(
         p.get("regime_at_entry") or p.get("market_regime") or p.get("regime") or ""
     ).lower()
-    asset_class = str(p.get("asset_class") or p.get("asset_class_type") or "").upper()
-    if asset_class in ("STOCKS", "PENNY_STOCK", "EQUITIES"):
-        asset_class = "EQUITY"
-    if asset_class == "COMMODITIES":
-        asset_class = "COMMODITY"
-    if not asset_class:
-        asset_class = "CRYPTO"
+    asset_class = _normalize_asset_class(p)
 
-    # GATE 1
     if sc < params.get("scoreAbsoluteFloor", 40):
         return False
     if sc < params.get("scoreCompoundFloor", 50) and trust < params.get("scoreCompoundTrustMin", 8):
         return False
 
-    # GATE 2
     bl = [s.upper() for s in (params.get("trustTierBlacklist") or [])]
     if trust_tier in bl:
         return False
 
-    # GATE 3
     if fwd_n < params.get("forwardTradesMin", 5):
         return False
     if fwd_wr < (params.get("forwardWRMinPct", 45) / 100.0):
         return False
 
-    # GATE 4
-    trust_floor = params.get("trustScoreMinCrypto", 6) if asset_class == "CRYPTO" else params.get("trustScoreMinOther", 5)
+    trust_floor = (
+        params.get("trustScoreMinCrypto", 6)
+        if asset_class == "CRYPTO"
+        else params.get("trustScoreMinOther", 5)
+    )
     if trust < trust_floor:
         return False
 
-    # GATE 5
     cx_max = params.get("confidenceExtremeMax", 0.95)
     cx_fwd = params.get("confidenceExtremeFwdTradesMax", 30)
     if cf > cx_max and fwd_n < cx_fwd:
@@ -211,7 +252,6 @@ def passes_high_conviction_pick(
     if cf > c_max and fwd_n < c_fwd:
         return False
 
-    # GATE 6
     bear_list = params.get("bearRegimes", ["bear", "trending_down", "crash", "distribution"])
     bull_list = params.get("bullRegimes", ["bull", "trending_up", "strong_bull"])
     if params.get("longBlockedInBear") and direction == "LONG":
@@ -224,14 +264,12 @@ def passes_high_conviction_pick(
                 if params.get("shortInBullRequiresProven") and trust_tier != "PROVEN":
                     return False
 
-    # GATE 7
     wf = str(p.get("wf_verdict") or p.get("wf_verdict_class") or p.get("walk_forward_verdict") or "").upper()
     if params.get("rejectWalkForwardFailing") and wf == "FAILING":
         return False
 
-    # GATE 8
     ig_min = int(params.get("independentGroupsMin", 0))
-    if ig_min > 0:
+    if not skip_independent_consensus and ig_min > 0:
         raw_src = p.get("source_systems") or p.get("agreeing_sources") or ""
         has_sources = (isinstance(raw_src, list) and len(raw_src) > 0) or (
             isinstance(raw_src, str) and raw_src.strip()
@@ -241,7 +279,6 @@ def passes_high_conviction_pick(
             if ngrp < ig_min:
                 return False
 
-    # GATE 9
     if passed_registry is not None:
         sym_u = str(p.get("symbol") or "").upper()
         cp = params.get("corrPairs") or {}
@@ -251,6 +288,40 @@ def passes_high_conviction_pick(
             return False
 
     return True
+
+
+def passes_stamped_tier_supplemental_path(
+    pick: Mapping[str, Any] | None,
+    *,
+    passed_registry: dict[str, str] | None = None,
+) -> bool:
+    p = pick or {}
+    tier = str(p.get("hf_conviction_tier") or "").upper()
+    if tier not in ("S", "A", "B"):
+        return False
+    if not passes_per_asset_tier_contract(p):
+        return False
+    params = get_hc_gate_params()
+    bypass = bool(params.get("tierSABypassIndependentConsensus"))
+    skip8 = bypass and tier in ("S", "A")
+    if tier == "B":
+        skip8 = False
+    return evaluate_hc_gates_1_to_9(
+        p,
+        passed_registry=passed_registry,
+        skip_independent_consensus=skip8,
+    )
+
+
+def passes_high_conviction_pick(
+    pick: Mapping[str, Any] | None,
+    *,
+    passed_registry: dict[str, str] | None = None,
+) -> bool:
+    """Same logic as passesHighConvictionPick() in audit_dashboard/hc_filter.js (v3)."""
+    if evaluate_hc_gates_1_to_9(pick, passed_registry=passed_registry):
+        return True
+    return passes_stamped_tier_supplemental_path(pick, passed_registry=passed_registry)
 
 
 def filter_high_conviction_ordered(
@@ -273,7 +344,7 @@ def filter_high_conviction_ordered(
 
 
 def passes_high_conviction_heuristics_only(pick: Mapping[str, Any] | None) -> bool:
-    """Alias for v3 — all logic is gate-based now, no tier shortcut."""
+    """Full dashboard HC predicate (shared gates + stamped tier path)."""
     return passes_high_conviction_pick(pick)
 
 
