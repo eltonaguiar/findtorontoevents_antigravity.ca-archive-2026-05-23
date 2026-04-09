@@ -1652,8 +1652,8 @@ function passesHighConvictionPick(p) {
     if (_hcEquitySyms.some(function(s) { return sym.indexOf(s) !== -1; })) return true;
     // Trust score threshold for equity (based on data: >=4 correlates with positive returns)
     if (trust >= 4.0 && fwdWr >= 0.40) return true;
-    // Score-based for equity
-    if (sc >= 65) return true;
+    // Score-only path: require trust or forward-history support (score-alone was too loose vs baseline)
+    if (sc >= 65 && (trust >= 4.0 || fwdWr >= 0.38)) return true;
   }
   
   // === FOREX - based on 139 trades analysis ===
@@ -1662,20 +1662,20 @@ function passesHighConvictionPick(p) {
     if (strat.indexOf('bollinger') !== -1) return true;
     // Trust score for forex
     if (trust >= 4.0 && fwdWr >= 0.35) return true;
-    // High score threshold for forex
-    if (sc >= 70) return true;
+    // High score: align with trust or proven bollinger family (score-alone underperformed in book)
+    if (sc >= 70 && (trust >= 4.0 || strat.indexOf('bollinger') !== -1)) return true;
   }
   
   // === ETF ===
   if (assetClass === 'ETF') {
     if (trust >= 5.0 && fwdWr >= 0.45) return true;
-    if (sc >= 65) return true;
+    if (sc >= 65 && trust >= 4.0) return true;
   }
   
   // === COMMODITY (8 trades, 12.5% WR - very limited data, strict criteria) ===
   if (assetClass === 'COMMODITY') {
     // Winning commodity symbols from limited data
-    var _hcCommoditySyms = ['GLD','SLV','USO','UNG','DBC','DBE','PDBC',' GOLD','SILVER','OIL','NATURAL'];
+    var _hcCommoditySyms = ['GLD','SLV','USO','UNG','DBC','DBE','PDBC','GOLD','SILVER','OIL','NATURAL'];
     if (_hcCommoditySyms.some(function(s) { return sym.indexOf(s) !== -1; })) return true;
     if (trust >= 6.0 && fwdWr >= 0.50 && sc >= 75) return true;
   }

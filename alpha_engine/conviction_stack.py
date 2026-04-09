@@ -448,6 +448,15 @@ _TIERS_FALLBACK: dict[str, Any] = {
         "choppy",
     ],
     "bear_regime_substrings": ["bear", "weak", "crash", "down", "downtrend"],
+    "non_crypto_tier_a_strategies": ["pead_earnings_drift", "quality_value"],
+    "non_crypto_tier_b_strategies": [
+        "pead_earnings_drift",
+        "quality_minus_junk",
+        "quality_value",
+        "earnings_drift",
+    ],
+    "non_crypto_tier_a_confidence_threshold": 0.82,
+    "non_crypto_tier_b_confidence_threshold": 0.75,
 }
 
 
@@ -537,6 +546,46 @@ def _is_crypto_pick(pick: dict, sym: str) -> bool:
     if ac == "CRYPTO":
         return True
     return sym.endswith("USDT") or sym.endswith("USDC")
+
+
+def _non_crypto_strategy_match(strategy: str, fragments: list[str]) -> bool:
+    s = (strategy or "").lower()
+    for frag in fragments or []:
+        if frag and str(frag).lower() in s:
+            return True
+    return False
+
+
+def _classify_non_crypto_hf_tier(
+    pick: dict, cfg: dict[str, Any]
+) -> tuple[Optional[str], list[str]]:
+    """
+    PEAD / quality-style non-crypto names — config-driven substring lists.
+    Tier A: tier_a strategies + high confidence + bull/neutral regime blob.
+    Tier B: tier_b strategies + confidence floor (no regime gate).
+    """
+    sym = _norm_sym(str(pick.get("symbol") or ""))
+    if _is_crypto_pick(pick, sym):
+        return None, []
+    direction = str(pick.get("direction") or "LONG").upper()
+    if direction not in ("LONG", "BUY"):
+        return None, []
+    strat = str(pick.get("strategy") or "")
+    conf = float(pick.get("confidence") or 0)
+    if conf > 1.0:
+        conf = conf / 100.0
+    regime = _pick_regime_blob(pick)
+    a_frags = list(cfg.get("non_crypto_tier_a_strategies") or [])
+    b_frags = list(cfg.get("non_crypto_tier_b_strategies") or [])
+    a_thr = float(cfg.get("non_crypto_tier_a_confidence_threshold", 0.82))
+    b_thr = float(cfg.get("non_crypto_tier_b_confidence_threshold", 0.75))
+
+    if _non_crypto_strategy_match(strat, a_frags) and conf >= a_thr:
+        if _regime_bull_neutral(regime, cfg):
+            return "A", ["non_crypto_pead_quality_high_conf"]
+    if _non_crypto_strategy_match(strat, b_frags) and conf >= b_thr:
+        return "B", ["non_crypto_proven_strategy_conf"]
+    return None, []
 
 
 def classify_hf_conviction_tier(
@@ -669,6 +718,11 @@ def classify_hf_conviction_tier(
         # Three-of-five with minimum confidence — Tier B
         reasons = [f"bypass_tier_b_3of5_criteria_conf{conf_val:.2f}"]
         return "B", reasons
+
+    # Non-crypto: PEAD / quality strategies (dashboard parity; sparse forward stats)
+    nc_tier, nc_reasons = _classify_non_crypto_hf_tier(pick, cfg)
+    if nc_tier:
+        return nc_tier, nc_reasons
 
     return None, []
 
