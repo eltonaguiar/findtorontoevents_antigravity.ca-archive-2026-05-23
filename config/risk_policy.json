@@ -6,6 +6,32 @@
     "max_portfolios_same_symbol_direction": 2,
     "per_trade_cap_pct": 5
   },
+  "asset_class_budget_pct": {
+    "CRYPTO": 0.70,
+    "EQUITY": 0.20,
+    "FOREX": 0.05,
+    "COMMODITY": 0.03,
+    "ETF": 0.02
+  },
+  "non_crypto_absolute_caps": {
+    "EQUITY": 2,
+    "FOREX": 2,
+    "COMMODITY": 1,
+    "ETF": 1,
+    "FUTURES": 1
+  },
+  "trust_tier_policy": {
+    "conviction_blacklist": ["SANDBOX", "PROBATION", "UNPROVEN", "DEMOTED"],
+    "conviction_min_score": 50,
+    "testing_allowlist": ["WATCH", "DEVELOPING", "PROVEN"]
+  },
+  "equity": {
+    "max_single_system_picks": 2,
+    "max_single_system_share_pct": 0.60
+  },
+  "forex": {
+    "max_active_picks": 2
+  },
   "sports": {
     "max_stake_pct_bankroll": 5,
     "note": "Align with HF threshold B; live-monitor PHP consumers optional"

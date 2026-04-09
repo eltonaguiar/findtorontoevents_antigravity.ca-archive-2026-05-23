@@ -21,6 +21,32 @@ _FALLBACK: dict[str, Any] = {
         "max_portfolios_same_symbol_direction": 2,
         "per_trade_cap_pct": 5,
     },
+    "asset_class_budget_pct": {
+        "CRYPTO": 0.70,
+        "EQUITY": 0.20,
+        "FOREX": 0.05,
+        "COMMODITY": 0.03,
+        "ETF": 0.02,
+    },
+    "non_crypto_absolute_caps": {
+        "EQUITY": 2,
+        "FOREX": 2,
+        "COMMODITY": 1,
+        "ETF": 1,
+        "FUTURES": 1,
+    },
+    "trust_tier_policy": {
+        "conviction_blacklist": ["SANDBOX", "PROBATION", "UNPROVEN", "DEMOTED"],
+        "conviction_min_score": 50,
+        "testing_allowlist": ["WATCH", "DEVELOPING", "PROVEN"],
+    },
+    "equity": {
+        "max_single_system_picks": 2,
+        "max_single_system_share_pct": 0.60,
+    },
+    "forex": {
+        "max_active_picks": 2,
+    },
     "sports": {"max_stake_pct_bankroll": 5},
 }
 
@@ -39,6 +65,25 @@ def load_risk_policy(path: Path | None = None) -> dict[str, Any]:
                 out["crypto"] = {**_FALLBACK["crypto"], **raw["crypto"]}
             if isinstance(raw.get("sports"), dict):
                 out["sports"] = {**_FALLBACK["sports"], **raw["sports"]}
+            if isinstance(raw.get("asset_class_budget_pct"), dict):
+                out["asset_class_budget_pct"] = {
+                    **_FALLBACK["asset_class_budget_pct"],
+                    **raw["asset_class_budget_pct"],
+                }
+            if isinstance(raw.get("non_crypto_absolute_caps"), dict):
+                out["non_crypto_absolute_caps"] = {
+                    **_FALLBACK["non_crypto_absolute_caps"],
+                    **raw["non_crypto_absolute_caps"],
+                }
+            if isinstance(raw.get("trust_tier_policy"), dict):
+                out["trust_tier_policy"] = {
+                    **_FALLBACK["trust_tier_policy"],
+                    **raw["trust_tier_policy"],
+                }
+            if isinstance(raw.get("equity"), dict):
+                out["equity"] = {**_FALLBACK["equity"], **raw["equity"]}
+            if isinstance(raw.get("forex"), dict):
+                out["forex"] = {**_FALLBACK["forex"], **raw["forex"]}
     except (json.JSONDecodeError, OSError, TypeError):
         pass
     return out

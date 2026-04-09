@@ -119,6 +119,48 @@ def _make_ssl_ctx() -> ssl.SSLContext:
 _SSL_CTX = _make_ssl_ctx()
 
 
+def _to_cc_symbol(symbol: str) -> Tuple[str, str]:
+    s = symbol.upper().replace("-", "").replace("_", "").replace("/", "")
+    if s.endswith("USDT"):
+        return s[:-4], "USDT"
+    if s.endswith("USDC"):
+        return s[:-4], "USDC"
+    if s.endswith("USD"):
+        return s[:-3], "USD"
+    return s[:3], s[3:] if len(s) > 3 else "USD"
+
+
+def _fetch_klines_fallback(symbol: str, interval: str, limit: int = 50) -> list:
+    """Fallback OHLCV from CryptoCompare when Binance is unavailable."""
+    fsym, tsym = _to_cc_symbol(symbol)
+    if interval in ("1h", "4h"):
+        endpoint = "https://min-api.cryptocompare.com/data/v2/histohour"
+        aggregate = 1 if interval == "1h" else 4
+    else:
+        endpoint = "https://min-api.cryptocompare.com/data/v2/histoday"
+        aggregate = 1
+    url = (
+        f"{endpoint}?fsym={fsym}&tsym={tsym}&limit={max(20, limit)}"
+        f"&aggregate={aggregate}&e=CCCAGG"
+    )
+    try:
+        req = urllib.request.Request(url, headers={"User-Agent": "AlphaEngine/1.0"})
+        with urllib.request.urlopen(req, timeout=10, context=_SSL_CTX) as resp:
+            payload = json.loads(resp.read().decode("utf-8"))
+        rows = (((payload or {}).get("Data") or {}).get("Data")) or []
+        out = []
+        for r in rows:
+            close = r.get("close")
+            if close is None:
+                continue
+            ts = int(r.get("time", 0)) * 1000
+            # Binance-compatible minimal kline shape: close at index 4.
+            out.append([ts, 0, 0, 0, str(close), str(r.get("volumefrom", 0))])
+        return out[-limit:] if out else []
+    except Exception:
+        return []
+
+
 # ---------------------------------------------------------------------------
 # Fetch klines with 5-mirror failover
 # ---------------------------------------------------------------------------
@@ -382,6 +424,12 @@ def check_mtf_alignment(symbol: str, direction: str) -> dict:
     klines_1h = _fetch_klines(symbol, "1h", limit=50)
     klines_4h = _fetch_klines(symbol, "4h", limit=50)
     klines_1d = _fetch_klines(symbol, "1d", limit=30)
+    if not klines_1h:
+        klines_1h = _fetch_klines_fallback(symbol, "1h", limit=50)
+    if not klines_4h:
+        klines_4h = _fetch_klines_fallback(symbol, "4h", limit=50)
+    if not klines_1d:
+        klines_1d = _fetch_klines_fallback(symbol, "1d", limit=30)
 
     closes_1h = _parse_closes(klines_1h)
     closes_4h = _parse_closes(klines_4h)

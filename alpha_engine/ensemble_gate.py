@@ -403,6 +403,33 @@ def _check_volume_spike(symbol: str, direction: str) -> Optional[bool]:
     return latest_vol >= avg_vol * 1.5
 
 
+def _check_spot_proxy(symbol: str, direction: str) -> Optional[bool]:
+    """Fallback proxy when Binance fapi funding/OI are unavailable."""
+    data = _fetch_json(
+        BINANCE_SPOT_MIRRORS,
+        "/api/v3/ticker/24hr",
+        f"symbol={symbol.upper()}",
+        cache_key=f"spot_proxy_{symbol}",
+    )
+    if not data or not isinstance(data, dict):
+        return None
+    try:
+        pct = float(data.get("priceChangePercent", 0))
+        quote_vol = float(data.get("quoteVolume", 0))
+    except (TypeError, ValueError):
+        return None
+    if quote_vol <= 0:
+        return None
+    dir_up = direction.upper()
+    if abs(pct) < 0.2:
+        return None
+    if dir_up == "LONG":
+        return pct > 0
+    if dir_up == "SHORT":
+        return pct < 0
+    return None
+
+
 def _check_market_structure(symbol: str, direction: str) -> Dict[str, Any]:
     """
     Market structure signal passes if at least ONE sub-signal confirms:
@@ -430,6 +457,12 @@ def _check_market_structure(symbol: str, direction: str) -> Dict[str, Any]:
     sub_signals["volume_spike"] = vol_result
     if vol_result is True:
         agrees = True
+    # Fallback proxy for regions where Binance futures endpoints are blocked.
+    if fr_result is None and oi_result is None:
+        proxy_result = _check_spot_proxy(symbol, direction)
+        sub_signals["spot_proxy"] = proxy_result
+        if proxy_result is True:
+            agrees = True
 
     # Build reason
     confirmed = [k for k, v in sub_signals.items() if v is True]
