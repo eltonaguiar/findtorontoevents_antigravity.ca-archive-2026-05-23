@@ -46,7 +46,7 @@
 <h1>Crypto Trading Blueprint</h1>
 <div class="header-meta">
   <p>Comprehensive analysis of our algorithmic crypto trading systems for external review.</p>
-  <p>Generated: 2026-04-09 06:03 EST | Data snapshot: 2026-04-09T10:51:14 UTC | 120 systems | 65 active crypto picks</p>
+  <p>Generated: 2026-04-09 06:19 EST | Data snapshot: 2026-04-09T11:16:53 UTC | 120 systems | 69 active crypto picks</p>
   <p><b>Purpose:</b> Provide enough context for another AI or human trader to evaluate our system, identify weaknesses, and suggest improvements.</p>
 </div>
 
@@ -116,7 +116,7 @@ AUDIT DASHBOARD: tracks all picks, monitors TP/SL resolution, computes performan
         <tr><td>Funding rate</td><td>Not included</td><td>Perpetual swap funding can be +/- 0.01-0.10% per 8h. Material for holds &gt;24h.</td></tr>
         <tr><td>PnL calculation</td><td>Entry vs TP/SL hit</td><td>Does NOT include fees. Actual returns ~0.20-0.40% worse than shown per trade.</td></tr>
         <tr><td>Price source</td><td>Binance spot API</td><td>Live prices fetched on page load. During outages, falls back to CoinGecko.</td></tr>
-        <tr><td>Avg hold time</td><td>5h (0.2 days)</td><td>Computed from current active picks. Historical may differ.</td></tr>
+        <tr><td>Avg hold time</td><td>4h (0.2 days)</td><td>Computed from current active picks. Historical may differ.</td></tr>
       </tbody></table>
 
       <h3>System Lifecycle</h3>
@@ -126,7 +126,7 @@ AUDIT DASHBOARD: tracks all picks, monitors TP/SL resolution, computes performan
         <tr><td>PROVEN</td><td>50+ closed trades, WR ≥ 50%, PF ≥ 1.0, documented forward results.</td><td>0.8−1.0x</td></tr>
         <tr><td>PROBATION</td><td>Documented poor performance: broken risk mgmt, consistently losing, or system errors.</td><td>0.10−0.15x</td></tr>
         <tr><td>DEMOTED</td><td>Strategy works on some assets but fails on others (asset-specific demotion).</td><td>0.25x</td></tr>
-        <tr><td>Killed</td><td>Auto-kill when criteria met (see below). 15 of 97 systems are grade F.</td><td>0x (disabled)</td></tr>
+        <tr><td>Killed</td><td>Auto-kill when criteria met (see below). 16 of 98 systems are grade F.</td><td>0x (disabled)</td></tr>
       </tbody></table>
 
       <h3>Kill Criteria (Mercury AI Recommended)</h3>
@@ -138,18 +138,18 @@ AUDIT DASHBOARD: tracks all picks, monitors TP/SL resolution, computes performan
         <br>• <b>Max Drawdown &gt; 30%</b> on $100 position sizing — unacceptable risk
         <br>• <b>No trades generated</b> in 14+ days — dormant/broken system
         <br>• <b>3 consecutive losing months</b> — persistent underperformance
-        <br><br>⚠️ <b>Current status:</b> Kill mechanism is NOT yet implemented. 15/97 grade-F systems remain active, generating noise and diluting signal quality.
+        <br><br>⚠️ <b>Current status:</b> Kill mechanism is NOT yet implemented. 16/98 grade-F systems remain active, generating noise and diluting signal quality.
       </div>
     </div></div>
 <div id="s1">
     <div class="section">
       <h2>1. Executive Summary — Crypto Portfolio</h2>
-      <p class="dim">Generated 2026-04-09 06:03 EST from 120 crypto systems producing 65 active picks.</p>
+      <p class="dim">Generated 2026-04-09 06:19 EST from 120 crypto systems producing 69 active picks.</p>
       <div class="card-grid">
-        <div class="card"><div class="card-label">Active Picks</div><div class="card-val">152</div></div>
-        <div class="card"><div class="card-label">Closed Picks</div><div class="card-val">13,930</div></div>
+        <div class="card"><div class="card-label">Active Picks</div><div class="card-val">155</div></div>
+        <div class="card"><div class="card-label">Closed Picks</div><div class="card-val">13,931</div></div>
         <div class="card"><div class="card-label">Win Rate</div><div class="card-val" style="color:#ef4444">43.8%</div></div>
-        <div class="card"><div class="card-label">Total PnL (Realized)</div><div class="card-val" style="color:#ef4444">-20143.09%</div></div>
+        <div class="card"><div class="card-label">Total PnL (Realized)</div><div class="card-val" style="color:#ef4444">-20137.08%</div></div>
         <div class="card"><div class="card-label">Profit Factor</div><div class="card-val" style="color:#ef4444">0.51</div></div>
         <div class="card"><div class="card-label">Expectancy / Trade</div><div class="card-val" style="color:#ef4444">-1.47%</div></div>
         <div class="card"><div class="card-label">Avg Win</div><div class="card-val" style="color:#22c55e">+3.55%</div></div>
@@ -165,7 +165,7 @@ AUDIT DASHBOARD: tracks all picks, monitors TP/SL resolution, computes performan
     </div></div>
 <div id="s2">
     <div class="section">
-      <h2>2. System-by-System Breakdown (97 crypto systems with data)</h2>
+      <h2>2. System-by-System Breakdown (98 crypto systems with data)</h2>
       <p class="dim">Grade: A = proven profitable (WR≥55, PF≥1.5, 20+ trades), B = positive edge, C = marginal, D = insufficient data, F = unprofitable</p>
       <div class="table-wrap">
       <table><thead><tr>
@@ -199,11 +199,11 @@ AUDIT DASHBOARD: tracks all picks, monitors TP/SL resolution, computes performan
           <td><b>claude gainer st</b><br><span class="dim" style="font-size:11px">Claude Gainer Short-Term. 1h/4h variant of ML Gainer for faster trades. Tighter TP/SL for intraday holds.</span></td>
           <td style="text-align:center;color:#86efac;font-weight:700;font-size:18px">B</td>
           <td class="num">3</td>
-          <td class="num">1577</td>
-          <td class="num">853</td><td class="num">708</td>
-          <td class="num" style="color:#22c55e">54.6%</td>
-          <td class="num" style="color:#22c55e">+231.73%</td>
-          <td class="num" style="color:#22c55e">1.15</td>
+          <td class="num">1578</td>
+          <td class="num">855</td><td class="num">707</td>
+          <td class="num" style="color:#22c55e">54.7%</td>
+          <td class="num" style="color:#22c55e">+237.05%</td>
+          <td class="num" style="color:#22c55e">1.16</td>
           <td class="num" style="color:#22c55e">+0.15%</td>
           <td class="num">+2.0%</td>
           <td class="num">-2.1%</td>
@@ -226,15 +226,15 @@ AUDIT DASHBOARD: tracks all picks, monitors TP/SL resolution, computes performan
           <td class="num">107</td>
           <td class="num">35</td><td class="num">47</td>
           <td class="num" style="color:#ef4444">42.7%</td>
-          <td class="num" style="color:#22c55e">+70.36%</td>
+          <td class="num" style="color:#22c55e">+70.71%</td>
           <td class="num" style="color:#22c55e">1.37</td>
           <td class="num" style="color:#22c55e">+0.86%</td>
           <td class="num">+7.5%</td>
-          <td class="num">-4.1%</td>
+          <td class="num">-4.0%</td>
         </tr><tr>
           <td><b>battleground</b><br><span class="dim" style="font-size:11px">Forward-testing arena. Runs proven winners (VWAP Deviation +332%, RSI ETH +291%) against live market. Gold standard for </span></td>
           <td style="text-align:center;color:#86efac;font-weight:700;font-size:18px">B</td>
-          <td class="num">2</td>
+          <td class="num">1</td>
           <td class="num">191</td>
           <td class="num">102</td><td class="num">88</td>
           <td class="num" style="color:#22c55e">53.4%</td>
@@ -366,7 +366,7 @@ AUDIT DASHBOARD: tracks all picks, monitors TP/SL resolution, computes performan
         </tr><tr>
           <td><b>super signals</b><br><span class="dim" style="font-size:11px">Cross-system consensus super signals. Only fires when multiple independent systems agree on direction + symbol. High-con</span></td>
           <td style="text-align:center;color:#f59e0b;font-weight:700;font-size:18px">C</td>
-          <td class="num">23</td>
+          <td class="num">25</td>
           <td class="num">151</td>
           <td class="num">58</td><td class="num">91</td>
           <td class="num" style="color:#ef4444">38.9%</td>
@@ -676,6 +676,18 @@ AUDIT DASHBOARD: tracks all picks, monitors TP/SL resolution, computes performan
           <td class="num">+0.0%</td>
           <td class="num">-0.0%</td>
         </tr><tr>
+          <td><b>goldmine meme</b><br><span class="dim" style="font-size:11px">Goldmine Meme. Meme coin picks from the Goldmine scanner.</span></td>
+          <td style="text-align:center;color:#888;font-weight:700;font-size:18px">F</td>
+          <td class="num">1</td>
+          <td class="num">0</td>
+          <td class="num">0</td><td class="num">0</td>
+          <td class="num" style="color:#ef4444">0.0%</td>
+          <td class="num" style="color:#888">+0.00%</td>
+          <td class="num" style="color:#ef4444">0.00</td>
+          <td class="num" style="color:#888">+0.00%</td>
+          <td class="num">+0.0%</td>
+          <td class="num">-0.0%</td>
+        </tr><tr>
           <td><b>hyperparam dna</b><br><span class="dim" style="font-size:11px">DARWIN Hyperparameter DNA. Evolves optimal indicator parameters (RSI period, EMA length, ATR multiplier) using genetic a</span></td>
           <td style="text-align:center;color:#ef4444;font-weight:700;font-size:18px">D</td>
           <td class="num">0</td>
@@ -870,7 +882,7 @@ AUDIT DASHBOARD: tracks all picks, monitors TP/SL resolution, computes performan
         </tr><tr>
           <td><b>fc crypto pro</b><br><span class="dim" style="font-size:11px">FC Crypto Pro. Professional crypto signal feed with curated picks.</span></td>
           <td style="text-align:center;color:#888;font-weight:700;font-size:18px">F</td>
-          <td class="num">0</td>
+          <td class="num">1</td>
           <td class="num">1</td>
           <td class="num">0</td><td class="num">1</td>
           <td class="num" style="color:#ef4444">0.0%</td>
@@ -1254,7 +1266,7 @@ AUDIT DASHBOARD: tracks all picks, monitors TP/SL resolution, computes performan
         </tr><tr>
           <td><b>alpha engine</b><br><span class="dim" style="font-size:11px">Proven Underdog Portfolio. 100 statistically-validated strategies (Connors RSI-2 75% WR, VIX Spike 72% WR). Scans crypto</span></td>
           <td style="text-align:center;color:#f59e0b;font-weight:700;font-size:18px">C</td>
-          <td class="num">27</td>
+          <td class="num">29</td>
           <td class="num">3205</td>
           <td class="num">929</td><td class="num">1636</td>
           <td class="num" style="color:#ef4444">36.1%</td>
@@ -1282,7 +1294,7 @@ AUDIT DASHBOARD: tracks all picks, monitors TP/SL resolution, computes performan
           <td class="num">488</td>
           <td class="num">186</td><td class="num">286</td>
           <td class="num" style="color:#ef4444">38.8%</td>
-          <td class="num" style="color:#ef4444">-228.71%</td>
+          <td class="num" style="color:#ef4444">-228.24%</td>
           <td class="num" style="color:#ef4444">0.80</td>
           <td class="num" style="color:#ef4444">-0.48%</td>
           <td class="num">+4.9%</td>
@@ -1351,28 +1363,28 @@ AUDIT DASHBOARD: tracks all picks, monitors TP/SL resolution, computes performan
           <td><b>enhanced_ml_A_xgboost</b></td>
           <td class="num">16</td>
           <td class="num">LONG:16</td>
-          <td class="num" style="font-size:11px">AAVE, ADA, ALGO, APE, BTC, DOGE, DYDX, ETH +8 more</td>
+          <td class="num" style="font-size:11px">AAVE, ADA, ALGO, BTC, CHZ, DYDX, ETH, LINK +8 more</td>
           <td class="num">n/a</td>
           <td class="num" style="color:#ef4444">36.1%</td>
           <td class="num">291</td>
           <td class="num" style="color:#ef4444">0.85</td>
           <td class="num">0.78</td>
           <td class="num">1.5</td>
-          <td class="num" style="color:#ef4444">-0.10%</td>
+          <td class="num" style="color:#ef4444">-0.27%</td>
           <td class="num">healthy:16</td>
         </tr><tr>
           <td><b>super signal (strong) via ml_crypto_pred</b></td>
-          <td class="num">6</td>
-          <td class="num">LONG:6</td>
-          <td class="num" style="font-size:11px">APE, APT, DYDX, JTO, TON, W</td>
+          <td class="num">11</td>
+          <td class="num">LONG:11</td>
+          <td class="num" style="font-size:11px">AAVE, ALGO, APE, DYDX, JTO, SHIB, STRK, TON +3 more</td>
           <td class="num">n/a</td>
           <td class="num" style="color:#ef4444">35.0%</td>
           <td class="num">20</td>
           <td class="num" style="color:#ef4444">0.00</td>
-          <td class="num">0.82</td>
+          <td class="num">0.85</td>
           <td class="num">1.5</td>
-          <td class="num" style="color:#ef4444">-0.08%</td>
-          <td class="num">None:6</td>
+          <td class="num" style="color:#ef4444">-0.21%</td>
+          <td class="num">None:11</td>
         </tr><tr>
           <td><b>super signal (super) via kimi</b></td>
           <td class="num">6</td>
@@ -1384,7 +1396,7 @@ AUDIT DASHBOARD: tracks all picks, monitors TP/SL resolution, computes performan
           <td class="num" style="color:#ef4444">0.00</td>
           <td class="num">0.99</td>
           <td class="num">1.6</td>
-          <td class="num" style="color:#ef4444">-0.01%</td>
+          <td class="num" style="color:#ef4444">-0.04%</td>
           <td class="num">None:6</td>
         </tr><tr>
           <td><b>breakout_b_ml</b></td>
@@ -1401,95 +1413,69 @@ AUDIT DASHBOARD: tracks all picks, monitors TP/SL resolution, computes performan
           <td class="num">None:6</td>
         </tr><tr>
           <td><b>tsmom_volscaled</b></td>
-          <td class="num">5</td>
-          <td class="num">LONG:5</td>
-          <td class="num" style="font-size:11px">ENJ, NEAR, PAXG, STO, ZEC</td>
-          <td class="num">n/a</td>
-          <td class="num" style="color:#ef4444">0.0%</td>
-          <td class="num">0</td>
-          <td class="num" style="color:#ef4444">0.00</td>
-          <td class="num">0.78</td>
-          <td class="num">2.0</td>
-          <td class="num" style="color:#ef4444">-1.44%</td>
-          <td class="num">None:5</td>
-        </tr><tr>
-          <td><b>st_fear_greed_contrarian</b></td>
           <td class="num">4</td>
           <td class="num">LONG:4</td>
-          <td class="num" style="font-size:11px">DOGE, DOT, OP, UNI</td>
-          <td class="num">n/a</td>
-          <td class="num" style="color:#22c55e">68.4%</td>
-          <td class="num">791</td>
-          <td class="num" style="color:#22c55e">2.52</td>
-          <td class="num">0.73</td>
-          <td class="num">2.0</td>
-          <td class="num" style="color:#22c55e">+0.22%</td>
-          <td class="num">healthy:4</td>
-        </tr><tr>
-          <td><b>super signal (super) via claude_gainer_s</b></td>
-          <td class="num">3</td>
-          <td class="num">LONG:3</td>
-          <td class="num" style="font-size:11px">DOGE, DOT, OP</td>
-          <td class="num">n/a</td>
-          <td class="num" style="color:#ef4444">35.0%</td>
-          <td class="num">20</td>
-          <td class="num" style="color:#ef4444">0.00</td>
-          <td class="num">0.99</td>
-          <td class="num">1.7</td>
-          <td class="num" style="color:#22c55e">+0.21%</td>
-          <td class="num">None:3</td>
-        </tr><tr>
-          <td><b>kalshi_mtf_consensus</b></td>
-          <td class="num">2</td>
-          <td class="num">LONG:1, SHORT:1</td>
-          <td class="num" style="font-size:11px">BNB, BTC</td>
+          <td class="num" style="font-size:11px">ENJ, PAXG, STO, ZEC</td>
           <td class="num">n/a</td>
           <td class="num" style="color:#ef4444">0.0%</td>
           <td class="num">0</td>
           <td class="num" style="color:#ef4444">0.00</td>
-          <td class="num">0.92</td>
+          <td class="num">0.79</td>
+          <td class="num">2.0</td>
+          <td class="num" style="color:#ef4444">-1.28%</td>
+          <td class="num">None:4</td>
+        </tr><tr>
+          <td><b>kalshi_mtf_consensus</b></td>
+          <td class="num">3</td>
+          <td class="num">LONG:2, SHORT:1</td>
+          <td class="num" style="font-size:11px">BNB, BTC, ETH</td>
+          <td class="num">n/a</td>
+          <td class="num" style="color:#ef4444">0.0%</td>
+          <td class="num">0</td>
+          <td class="num" style="color:#ef4444">0.00</td>
+          <td class="num">0.91</td>
           <td class="num">0.0</td>
           <td class="num" style="color:#888">+0.00%</td>
-          <td class="num">None:2</td>
+          <td class="num">None:3</td>
         </tr><tr>
-          <td><b>drawdown_recovery_rsi_eth</b></td>
-          <td class="num">1</td>
-          <td class="num">LONG:1</td>
-          <td class="num" style="font-size:11px">ETH</td>
+          <td><b>st_fear_greed_contrarian</b></td>
+          <td class="num">3</td>
+          <td class="num">LONG:3</td>
+          <td class="num" style="font-size:11px">LTC, OP, UNI</td>
           <td class="num">n/a</td>
-          <td class="num" style="color:#22c55e">66.2%</td>
-          <td class="num">68</td>
-          <td class="num" style="color:#22c55e">3.39</td>
-          <td class="num">0.73</td>
-          <td class="num">1.7</td>
-          <td class="num" style="color:#22c55e">+0.47%</td>
-          <td class="num">healthy:1</td>
+          <td class="num" style="color:#22c55e">68.6%</td>
+          <td class="num">790</td>
+          <td class="num" style="color:#22c55e">2.55</td>
+          <td class="num">0.75</td>
+          <td class="num">2.0</td>
+          <td class="num" style="color:#22c55e">+0.09%</td>
+          <td class="num">healthy:3</td>
         </tr><tr>
-          <td><b>crypto_rsi_whaleconfirmed_v1</b></td>
-          <td class="num">1</td>
-          <td class="num">SHORT:1</td>
-          <td class="num" style="font-size:11px">BTC</td>
-          <td class="num">40.0%</td>
-          <td class="num" style="color:#22c55e">57.0%</td>
-          <td class="num">142</td>
-          <td class="num" style="color:#22c55e">1.89</td>
-          <td class="num">0.57</td>
-          <td class="num">1.1</td>
-          <td class="num" style="color:#ef4444">-0.15%</td>
-          <td class="num">healthy:1</td>
-        </tr><tr>
-          <td><b>super signal (strong) via claude_gainer_</b></td>
-          <td class="num">1</td>
-          <td class="num">LONG:1</td>
-          <td class="num" style="font-size:11px">LTC</td>
+          <td><b>prediction_market_consensus</b></td>
+          <td class="num">2</td>
+          <td class="num">LONG:1, SHORT:1</td>
+          <td class="num" style="font-size:11px">DOGE, ETH</td>
           <td class="num">n/a</td>
-          <td class="num" style="color:#ef4444">35.0%</td>
-          <td class="num">20</td>
+          <td class="num" style="color:#ef4444">0.0%</td>
+          <td class="num">2</td>
           <td class="num" style="color:#ef4444">0.00</td>
-          <td class="num">0.99</td>
+          <td class="num">0.79</td>
           <td class="num">1.7</td>
-          <td class="num" style="color:#ef4444">-0.19%</td>
-          <td class="num">None:1</td>
+          <td class="num" style="color:#22c55e">+0.10%</td>
+          <td class="num">watch:2</td>
+        </tr><tr>
+          <td><b>battleground_rsi_no_regime_mut</b></td>
+          <td class="num">1</td>
+          <td class="num">LONG:1</td>
+          <td class="num" style="font-size:11px">APT</td>
+          <td class="num">n/a</td>
+          <td class="num" style="color:#22c55e">66.7%</td>
+          <td class="num">9</td>
+          <td class="num" style="color:#22c55e">3.61</td>
+          <td class="num">0.53</td>
+          <td class="num">1.3</td>
+          <td class="num" style="color:#ef4444">-0.36%</td>
+          <td class="num">healthy:1</td>
         </tr><tr>
           <td><b>ml_enhanced_CHZUSDT</b></td>
           <td class="num">1</td>
@@ -1504,17 +1490,30 @@ AUDIT DASHBOARD: tracks all picks, monitors TP/SL resolution, computes performan
           <td class="num" style="color:#22c55e">+0.03%</td>
           <td class="num">healthy:1</td>
         </tr><tr>
-          <td><b>super signal (strong) via alpha_engine</b></td>
+          <td><b>super signal (super) via ml_crypto_pred</b></td>
           <td class="num">1</td>
           <td class="num">LONG:1</td>
-          <td class="num" style="font-size:11px">INJ</td>
+          <td class="num" style="font-size:11px">SUI</td>
           <td class="num">n/a</td>
           <td class="num" style="color:#ef4444">35.0%</td>
           <td class="num">20</td>
           <td class="num" style="color:#ef4444">0.00</td>
-          <td class="num">0.65</td>
+          <td class="num">0.87</td>
           <td class="num">1.5</td>
-          <td class="num" style="color:#22c55e">+1.05%</td>
+          <td class="num" style="color:#ef4444">-0.50%</td>
+          <td class="num">None:1</td>
+        </tr><tr>
+          <td><b>super signal (strong) via alpha_engine</b></td>
+          <td class="num">1</td>
+          <td class="num">LONG:1</td>
+          <td class="num" style="font-size:11px">FET</td>
+          <td class="num">n/a</td>
+          <td class="num" style="color:#ef4444">35.0%</td>
+          <td class="num">20</td>
+          <td class="num" style="color:#ef4444">0.00</td>
+          <td class="num">0.92</td>
+          <td class="num">1.4</td>
+          <td class="num" style="color:#22c55e">+4.03%</td>
           <td class="num">None:1</td>
         </tr><tr>
           <td><b>Multi-Timeframe Trend Alignment</b></td>
@@ -1527,46 +1526,72 @@ AUDIT DASHBOARD: tracks all picks, monitors TP/SL resolution, computes performan
           <td class="num" style="color:#ef4444">0.00</td>
           <td class="num">0.67</td>
           <td class="num">1.7</td>
-          <td class="num" style="color:#22c55e">+0.47%</td>
+          <td class="num" style="color:#22c55e">+0.01%</td>
           <td class="num">healthy:1</td>
         </tr><tr>
-          <td><b>ml_enhanced_FILUSDT</b></td>
+          <td><b>pm_whale_0xeee92f</b></td>
           <td class="num">1</td>
           <td class="num">LONG:1</td>
-          <td class="num" style="font-size:11px">FIL</td>
+          <td class="num" style="font-size:11px">ETH</td>
           <td class="num">n/a</td>
           <td class="num" style="color:#ef4444">0.0%</td>
-          <td class="num">2</td>
+          <td class="num">0</td>
           <td class="num" style="color:#ef4444">0.00</td>
-          <td class="num">0.50</td>
-          <td class="num">1.5</td>
-          <td class="num" style="color:#ef4444">-0.14%</td>
-          <td class="num">watch:1</td>
+          <td class="num">0.91</td>
+          <td class="num">1.7</td>
+          <td class="num" style="color:#ef4444">-0.04%</td>
+          <td class="num">None:1</td>
         </tr><tr>
-          <td><b>quan_engine</b></td>
+          <td><b>super signal (strong) via claude_gainer_</b></td>
           <td class="num">1</td>
           <td class="num">LONG:1</td>
-          <td class="num" style="font-size:11px">HYPE</td>
+          <td class="num" style="font-size:11px">LTC</td>
           <td class="num">n/a</td>
-          <td class="num" style="color:#ef4444">39.4%</td>
-          <td class="num">1873</td>
-          <td class="num" style="color:#22c55e">1.27</td>
-          <td class="num">0.61</td>
-          <td class="num">2.0</td>
-          <td class="num" style="color:#22c55e">+0.89%</td>
+          <td class="num" style="color:#ef4444">35.0%</td>
+          <td class="num">20</td>
+          <td class="num" style="color:#ef4444">0.00</td>
+          <td class="num">0.99</td>
+          <td class="num">1.7</td>
+          <td class="num" style="color:#ef4444">-0.17%</td>
+          <td class="num">None:1</td>
+        </tr><tr>
+          <td><b>super signal (super) via claude_gainer_s</b></td>
+          <td class="num">1</td>
+          <td class="num">LONG:1</td>
+          <td class="num" style="font-size:11px">OP</td>
+          <td class="num">n/a</td>
+          <td class="num" style="color:#ef4444">35.0%</td>
+          <td class="num">20</td>
+          <td class="num" style="color:#ef4444">0.00</td>
+          <td class="num">0.99</td>
+          <td class="num">1.7</td>
+          <td class="num" style="color:#22c55e">+0.80%</td>
+          <td class="num">None:1</td>
+        </tr><tr>
+          <td><b>drawdown_recovery_rsi_eth</b></td>
+          <td class="num">1</td>
+          <td class="num">LONG:1</td>
+          <td class="num" style="font-size:11px">ETH</td>
+          <td class="num">n/a</td>
+          <td class="num" style="color:#22c55e">66.2%</td>
+          <td class="num">68</td>
+          <td class="num" style="color:#22c55e">3.39</td>
+          <td class="num">0.73</td>
+          <td class="num">1.7</td>
+          <td class="num" style="color:#22c55e">+0.01%</td>
           <td class="num">healthy:1</td>
         </tr><tr>
-          <td><b>battleground_rsi_no_regime_mut</b></td>
+          <td><b>crypto_rsi_whaleconfirmed_v1</b></td>
           <td class="num">1</td>
-          <td class="num">LONG:1</td>
-          <td class="num" style="font-size:11px">APT</td>
-          <td class="num">n/a</td>
-          <td class="num" style="color:#22c55e">66.7%</td>
-          <td class="num">9</td>
-          <td class="num" style="color:#22c55e">3.61</td>
-          <td class="num">0.53</td>
-          <td class="num">1.3</td>
-          <td class="num" style="color:#ef4444">-0.12%</td>
+          <td class="num">SHORT:1</td>
+          <td class="num" style="font-size:11px">BTC</td>
+          <td class="num">40.0%</td>
+          <td class="num" style="color:#22c55e">57.0%</td>
+          <td class="num">142</td>
+          <td class="num" style="color:#22c55e">1.89</td>
+          <td class="num">0.57</td>
+          <td class="num">1.1</td>
+          <td class="num" style="color:#22c55e">+0.17%</td>
           <td class="num">healthy:1</td>
         </tr><tr>
           <td><b>contrarian_consensus_flip</b></td>
@@ -1592,8 +1617,21 @@ AUDIT DASHBOARD: tracks all picks, monitors TP/SL resolution, computes performan
           <td class="num" style="color:#ef4444">0.00</td>
           <td class="num">0.50</td>
           <td class="num">1.5</td>
-          <td class="num" style="color:#ef4444">-0.04%</td>
+          <td class="num" style="color:#ef4444">-0.20%</td>
           <td class="num">watch:1</td>
+        </tr><tr>
+          <td><b>ml_enhanced_WLDUSDT</b></td>
+          <td class="num">1</td>
+          <td class="num">LONG:1</td>
+          <td class="num" style="font-size:11px">WLD</td>
+          <td class="num">n/a</td>
+          <td class="num" style="color:#ef4444">20.0%</td>
+          <td class="num">5</td>
+          <td class="num" style="color:#ef4444">0.29</td>
+          <td class="num">0.50</td>
+          <td class="num">1.5</td>
+          <td class="num" style="color:#22c55e">+1.23%</td>
+          <td class="num">healthy:1</td>
         </tr><tr>
           <td><b>confluence_keltner_vwap_combo_btc</b></td>
           <td class="num">1</td>
@@ -1608,19 +1646,6 @@ AUDIT DASHBOARD: tracks all picks, monitors TP/SL resolution, computes performan
           <td class="num" style="color:#ef4444">-0.10%</td>
           <td class="num">None:1</td>
         </tr><tr>
-          <td><b>BTC 4H RSI+MACD Confluence</b></td>
-          <td class="num">1</td>
-          <td class="num">LONG:1</td>
-          <td class="num" style="font-size:11px">BNB</td>
-          <td class="num">n/a</td>
-          <td class="num" style="color:#ef4444">20.0%</td>
-          <td class="num">10</td>
-          <td class="num" style="color:#ef4444">0.38</td>
-          <td class="num">0.67</td>
-          <td class="num">1.5</td>
-          <td class="num" style="color:#22c55e">+3.27%</td>
-          <td class="num">healthy:1</td>
-        </tr><tr>
           <td><b>btc-4h-rsi-macd-scout</b></td>
           <td class="num">1</td>
           <td class="num">LONG:1</td>
@@ -1631,7 +1656,7 @@ AUDIT DASHBOARD: tracks all picks, monitors TP/SL resolution, computes performan
           <td class="num" style="color:#22c55e">1.43</td>
           <td class="num">0.35</td>
           <td class="num">1.5</td>
-          <td class="num" style="color:#22c55e">+0.03%</td>
+          <td class="num" style="color:#22c55e">+0.20%</td>
           <td class="num">healthy:1</td>
         </tr><tr>
           <td><b>ml_enhanced_BTCUSDT</b></td>
@@ -1657,21 +1682,21 @@ AUDIT DASHBOARD: tracks all picks, monitors TP/SL resolution, computes performan
           <td class="num" style="color:#ef4444">0.00</td>
           <td class="num">0.50</td>
           <td class="num">1.5</td>
-          <td class="num" style="color:#ef4444">-1.41%</td>
+          <td class="num" style="color:#ef4444">-1.34%</td>
           <td class="num">watch:1</td>
         </tr><tr>
-          <td><b>ml_enhanced_INJUSDT_1d_B_lightgbm</b></td>
+          <td><b>ml_enhanced_FETUSDT_1d_B_lightgbm</b></td>
           <td class="num">1</td>
           <td class="num">LONG:1</td>
-          <td class="num" style="font-size:11px">INJ</td>
+          <td class="num" style="font-size:11px">FET</td>
           <td class="num">n/a</td>
-          <td class="num" style="color:#ef4444">0.7%</td>
-          <td class="num">10</td>
-          <td class="num" style="color:#ef4444">0.00</td>
-          <td class="num">0.57</td>
-          <td class="num">1.5</td>
-          <td class="num" style="color:#22c55e">+1.05%</td>
-          <td class="num">None:1</td>
+          <td class="num" style="color:#ef4444">33.3%</td>
+          <td class="num">3</td>
+          <td class="num" style="color:#22c55e">6.37</td>
+          <td class="num">0.84</td>
+          <td class="num">1.4</td>
+          <td class="num" style="color:#22c55e">+4.03%</td>
+          <td class="num">healthy:1</td>
         </tr></tbody></table>
       </div>
     </div></div>
@@ -1681,7 +1706,7 @@ AUDIT DASHBOARD: tracks all picks, monitors TP/SL resolution, computes performan
       <p class="dim">For an external reviewer to evaluate signal quality, they need to know the actual entry/exit rules, not just names. Strategies marked with "No documented rules" are a transparency gap.</p>
       <div class="table-wrap">
       <table><thead><tr><th style="min-width:180px">Strategy</th><th>Active</th><th>FWD WR/Trades</th><th>Entry/Exit Logic & Parameters</th></tr></thead>
-      <tbody><tr><td><b>enhanced_ml_A_xgboost</b></td><td class="num">16</td><td class="num" style="color:#ef4444">36%/291t</td><td style="font-size:12px">XGBoost gradient-boosted tree. Features: 100+ technical indicators (RSI, MACD, BB, OBV, ATR, etc.). Trained on 6mo rolling window. Output: probability of +3% move within 48h.</td></tr><tr><td><b>super signal (strong) via ml_crypto_pred</b></td><td class="num">6</td><td class="num" style="color:#ef4444">35%/20t</td><td style="font-size:12px"><i>No documented entry/exit rules. Strategy logic needs documentation.</i></td></tr><tr><td><b>super signal (super) via kimi</b></td><td class="num">6</td><td class="num" style="color:#ef4444">35%/20t</td><td style="font-size:12px"><i>No documented entry/exit rules. Strategy logic needs documentation.</i></td></tr><tr><td><b>breakout_b_ml</b></td><td class="num">6</td><td class="num" style="color:#22c55e">64%/14t</td><td style="font-size:12px"><i>No documented entry/exit rules. Strategy logic needs documentation.</i></td></tr><tr><td><b>tsmom_volscaled</b></td><td class="num">5</td><td class="num" style="color:#ef4444">0%/0t</td><td style="font-size:12px"><i>No documented entry/exit rules. Strategy logic needs documentation.</i></td></tr><tr><td><b>st_fear_greed_contrarian</b></td><td class="num">4</td><td class="num" style="color:#22c55e">68%/791t</td><td style="font-size:12px"><i>No documented entry/exit rules. Strategy logic needs documentation.</i></td></tr><tr><td><b>super signal (super) via claude_gainer_st</b></td><td class="num">3</td><td class="num" style="color:#ef4444">35%/20t</td><td style="font-size:12px"><i>No documented entry/exit rules. Strategy logic needs documentation.</i></td></tr><tr><td><b>kalshi_mtf_consensus</b></td><td class="num">2</td><td class="num" style="color:#ef4444">0%/0t</td><td style="font-size:12px"><i>No documented entry/exit rules. Strategy logic needs documentation.</i></td></tr><tr><td><b>drawdown_recovery_rsi_eth</b></td><td class="num">1</td><td class="num" style="color:#22c55e">66%/68t</td><td style="font-size:12px">RSI Recovery on ETH. Entry: RSI(14)<30 after >15% drawdown from local high. ETH-specific. PROVEN: 72.7% WR, +291%. Timeframe: 4H.</td></tr><tr><td><b>crypto_rsi_whaleconfirmed_v1</b></td><td class="num">1</td><td class="num" style="color:#22c55e">57%/142t</td><td style="font-size:12px"><i>No documented entry/exit rules. Strategy logic needs documentation.</i></td></tr><tr><td><b>super signal (strong) via claude_gainer_st</b></td><td class="num">1</td><td class="num" style="color:#ef4444">35%/20t</td><td style="font-size:12px"><i>No documented entry/exit rules. Strategy logic needs documentation.</i></td></tr><tr><td><b>ml_enhanced_CHZUSDT</b></td><td class="num">1</td><td class="num" style="color:#888">50%/6t</td><td style="font-size:12px"><i>No documented entry/exit rules. Strategy logic needs documentation.</i></td></tr><tr><td><b>super signal (strong) via alpha_engine</b></td><td class="num">1</td><td class="num" style="color:#ef4444">35%/20t</td><td style="font-size:12px"><i>No documented entry/exit rules. Strategy logic needs documentation.</i></td></tr><tr><td><b>Multi-Timeframe Trend Alignment</b></td><td class="num">1</td><td class="num" style="color:#22c55e">100%/3t</td><td style="font-size:12px"><i>No documented entry/exit rules. Strategy logic needs documentation.</i></td></tr><tr><td><b>ml_enhanced_FILUSDT</b></td><td class="num">1</td><td class="num" style="color:#ef4444">0%/2t</td><td style="font-size:12px"><i>No documented entry/exit rules. Strategy logic needs documentation.</i></td></tr><tr><td><b>quan_engine</b></td><td class="num">1</td><td class="num" style="color:#ef4444">39%/1873t</td><td style="font-size:12px"><i>No documented entry/exit rules. Strategy logic needs documentation.</i></td></tr><tr><td><b>battleground_rsi_no_regime_mut</b></td><td class="num">1</td><td class="num" style="color:#22c55e">67%/9t</td><td style="font-size:12px"><i>No documented entry/exit rules. Strategy logic needs documentation.</i></td></tr><tr><td><b>contrarian_consensus_flip</b></td><td class="num">1</td><td class="num" style="color:#ef4444">0%/0t</td><td style="font-size:12px"><i>No documented entry/exit rules. Strategy logic needs documentation.</i></td></tr><tr><td><b>ml_enhanced_DOGEUSDT</b></td><td class="num">1</td><td class="num" style="color:#ef4444">0%/1t</td><td style="font-size:12px"><i>No documented entry/exit rules. Strategy logic needs documentation.</i></td></tr><tr><td><b>confluence_keltner_vwap_combo_btc</b></td><td class="num">1</td><td class="num" style="color:#ef4444">0%/0t</td><td style="font-size:12px"><i>No documented entry/exit rules. Strategy logic needs documentation.</i></td></tr><tr><td><b>BTC 4H RSI+MACD Confluence</b></td><td class="num">1</td><td class="num" style="color:#ef4444">20%/10t</td><td style="font-size:12px"><i>No documented entry/exit rules. Strategy logic needs documentation.</i></td></tr><tr><td><b>btc-4h-rsi-macd-scout</b></td><td class="num">1</td><td class="num" style="color:#888">50%/4t</td><td style="font-size:12px"><i>No documented entry/exit rules. Strategy logic needs documentation.</i></td></tr><tr><td><b>ml_enhanced_BTCUSDT</b></td><td class="num">1</td><td class="num" style="color:#ef4444">0%/1t</td><td style="font-size:12px"><i>No documented entry/exit rules. Strategy logic needs documentation.</i></td></tr><tr><td><b>ml_enhanced_NEARUSDT</b></td><td class="num">1</td><td class="num" style="color:#ef4444">0%/1t</td><td style="font-size:12px"><i>No documented entry/exit rules. Strategy logic needs documentation.</i></td></tr><tr><td><b>ml_enhanced_INJUSDT_1d_B_lightgbm</b></td><td class="num">1</td><td class="num" style="color:#ef4444">1%/10t</td><td style="font-size:12px"><i>No documented entry/exit rules. Strategy logic needs documentation.</i></td></tr></tbody></table>
+      <tbody><tr><td><b>enhanced_ml_A_xgboost</b></td><td class="num">16</td><td class="num" style="color:#ef4444">36%/291t</td><td style="font-size:12px">XGBoost gradient-boosted tree. Features: 100+ technical indicators (RSI, MACD, BB, OBV, ATR, etc.). Trained on 6mo rolling window. Output: probability of +3% move within 48h.</td></tr><tr><td><b>super signal (strong) via ml_crypto_pred</b></td><td class="num">11</td><td class="num" style="color:#ef4444">35%/20t</td><td style="font-size:12px"><i>No documented entry/exit rules. Strategy logic needs documentation.</i></td></tr><tr><td><b>super signal (super) via kimi</b></td><td class="num">6</td><td class="num" style="color:#ef4444">35%/20t</td><td style="font-size:12px"><i>No documented entry/exit rules. Strategy logic needs documentation.</i></td></tr><tr><td><b>breakout_b_ml</b></td><td class="num">6</td><td class="num" style="color:#22c55e">64%/14t</td><td style="font-size:12px"><i>No documented entry/exit rules. Strategy logic needs documentation.</i></td></tr><tr><td><b>tsmom_volscaled</b></td><td class="num">4</td><td class="num" style="color:#ef4444">0%/0t</td><td style="font-size:12px"><i>No documented entry/exit rules. Strategy logic needs documentation.</i></td></tr><tr><td><b>kalshi_mtf_consensus</b></td><td class="num">3</td><td class="num" style="color:#ef4444">0%/0t</td><td style="font-size:12px"><i>No documented entry/exit rules. Strategy logic needs documentation.</i></td></tr><tr><td><b>st_fear_greed_contrarian</b></td><td class="num">3</td><td class="num" style="color:#22c55e">69%/790t</td><td style="font-size:12px"><i>No documented entry/exit rules. Strategy logic needs documentation.</i></td></tr><tr><td><b>prediction_market_consensus</b></td><td class="num">2</td><td class="num" style="color:#ef4444">0%/2t</td><td style="font-size:12px"><i>No documented entry/exit rules. Strategy logic needs documentation.</i></td></tr><tr><td><b>battleground_rsi_no_regime_mut</b></td><td class="num">1</td><td class="num" style="color:#22c55e">67%/9t</td><td style="font-size:12px"><i>No documented entry/exit rules. Strategy logic needs documentation.</i></td></tr><tr><td><b>ml_enhanced_CHZUSDT</b></td><td class="num">1</td><td class="num" style="color:#888">50%/6t</td><td style="font-size:12px"><i>No documented entry/exit rules. Strategy logic needs documentation.</i></td></tr><tr><td><b>super signal (super) via ml_crypto_pred</b></td><td class="num">1</td><td class="num" style="color:#ef4444">35%/20t</td><td style="font-size:12px"><i>No documented entry/exit rules. Strategy logic needs documentation.</i></td></tr><tr><td><b>super signal (strong) via alpha_engine</b></td><td class="num">1</td><td class="num" style="color:#ef4444">35%/20t</td><td style="font-size:12px"><i>No documented entry/exit rules. Strategy logic needs documentation.</i></td></tr><tr><td><b>Multi-Timeframe Trend Alignment</b></td><td class="num">1</td><td class="num" style="color:#22c55e">100%/3t</td><td style="font-size:12px"><i>No documented entry/exit rules. Strategy logic needs documentation.</i></td></tr><tr><td><b>pm_whale_0xeee92f</b></td><td class="num">1</td><td class="num" style="color:#ef4444">0%/0t</td><td style="font-size:12px"><i>No documented entry/exit rules. Strategy logic needs documentation.</i></td></tr><tr><td><b>super signal (strong) via claude_gainer_st</b></td><td class="num">1</td><td class="num" style="color:#ef4444">35%/20t</td><td style="font-size:12px"><i>No documented entry/exit rules. Strategy logic needs documentation.</i></td></tr><tr><td><b>super signal (super) via claude_gainer_st</b></td><td class="num">1</td><td class="num" style="color:#ef4444">35%/20t</td><td style="font-size:12px"><i>No documented entry/exit rules. Strategy logic needs documentation.</i></td></tr><tr><td><b>drawdown_recovery_rsi_eth</b></td><td class="num">1</td><td class="num" style="color:#22c55e">66%/68t</td><td style="font-size:12px">RSI Recovery on ETH. Entry: RSI(14)<30 after >15% drawdown from local high. ETH-specific. PROVEN: 72.7% WR, +291%. Timeframe: 4H.</td></tr><tr><td><b>crypto_rsi_whaleconfirmed_v1</b></td><td class="num">1</td><td class="num" style="color:#22c55e">57%/142t</td><td style="font-size:12px"><i>No documented entry/exit rules. Strategy logic needs documentation.</i></td></tr><tr><td><b>contrarian_consensus_flip</b></td><td class="num">1</td><td class="num" style="color:#ef4444">0%/0t</td><td style="font-size:12px"><i>No documented entry/exit rules. Strategy logic needs documentation.</i></td></tr><tr><td><b>ml_enhanced_DOGEUSDT</b></td><td class="num">1</td><td class="num" style="color:#ef4444">0%/1t</td><td style="font-size:12px"><i>No documented entry/exit rules. Strategy logic needs documentation.</i></td></tr><tr><td><b>ml_enhanced_WLDUSDT</b></td><td class="num">1</td><td class="num" style="color:#ef4444">20%/5t</td><td style="font-size:12px"><i>No documented entry/exit rules. Strategy logic needs documentation.</i></td></tr><tr><td><b>confluence_keltner_vwap_combo_btc</b></td><td class="num">1</td><td class="num" style="color:#ef4444">0%/0t</td><td style="font-size:12px"><i>No documented entry/exit rules. Strategy logic needs documentation.</i></td></tr><tr><td><b>btc-4h-rsi-macd-scout</b></td><td class="num">1</td><td class="num" style="color:#888">50%/4t</td><td style="font-size:12px"><i>No documented entry/exit rules. Strategy logic needs documentation.</i></td></tr><tr><td><b>ml_enhanced_BTCUSDT</b></td><td class="num">1</td><td class="num" style="color:#ef4444">0%/1t</td><td style="font-size:12px"><i>No documented entry/exit rules. Strategy logic needs documentation.</i></td></tr><tr><td><b>ml_enhanced_NEARUSDT</b></td><td class="num">1</td><td class="num" style="color:#ef4444">0%/1t</td><td style="font-size:12px"><i>No documented entry/exit rules. Strategy logic needs documentation.</i></td></tr><tr><td><b>ml_enhanced_FETUSDT_1d_B_lightgbm</b></td><td class="num">1</td><td class="num" style="color:#ef4444">33%/3t</td><td style="font-size:12px"><i>No documented entry/exit rules. Strategy logic needs documentation.</i></td></tr></tbody></table>
       </div>
       <div class="verdict-box neutral">
         <b>Transparency gap:</b> Many strategies lack documented entry/exit rules. This makes external review impossible for those strategies.
@@ -1926,24 +1951,24 @@ AUDIT DASHBOARD: tracks all picks, monitors TP/SL resolution, computes performan
       <table><thead><tr>
         <th>Date</th><th>Picks</th><th>Directions</th><th>Top Symbols</th><th>Top Systems</th>
       </tr></thead><tbody><tr>
-          <td>2026-04-09</td><td class="num">58</td>
-          <td class="dim">LONG:55, SHORT:3</td>
-          <td style="font-size:11px">BTC(7), ETH(4), NEAR(4), DOGE(4), BNB(3)</td>
-          <td style="font-size:11px">super_signals(17), ml_crypto_pred(16), tsmom_strategy(5)</td>
+          <td>2026-04-09</td><td class="num">63</td>
+          <td class="dim">LONG:59, SHORT:4</td>
+          <td style="font-size:11px">BTC(7), ETH(7), NEAR(3), OP(3), CHZ(2)</td>
+          <td style="font-size:11px">super_signals(21), ml_crypto_pred(16), alpha_engine(8)</td>
         </tr><tr>
           <td>2026-04-08</td><td class="num">4</td>
           <td class="dim">LONG:3, SHORT:1</td>
           <td style="font-size:11px">BTC(1), XRP(1), BNB(1), SOL(1)</td>
           <td style="font-size:11px">breakout_b_ml(4)</td>
         </tr><tr>
-          <td>2026-04-07</td><td class="num">3</td>
-          <td class="dim">SHORT:2, LONG:1</td>
-          <td style="font-size:11px">LINK(1), INJ(1), AVAX(1)</td>
-          <td style="font-size:11px">breakout_b_ml(2), alpha_engine(1)</td>
+          <td>2026-04-07</td><td class="num">2</td>
+          <td class="dim">SHORT:2</td>
+          <td style="font-size:11px">LINK(1), AVAX(1)</td>
+          <td style="font-size:11px">breakout_b_ml(2)</td>
         </tr></tbody></table>
       <div class="verdict-box neutral">
-        <b>Volume Analysis:</b> The system generates 65 crypto picks over 7 days
-        (avg 21/day).
+        <b>Volume Analysis:</b> The system generates 69 crypto picks over 7 days
+        (avg 23/day).
         Volume is manageable but may miss opportunities if too conservative.
       </div>
     </div></div>
@@ -1964,79 +1989,68 @@ health_multiplier: healthy=1.0, degrading=0.7, other=0.5
         <div class="sim-summary">
           <span><b>10</b> picks</span>
           <span>WR: <b style="color:#888">50.0%</b></span>
-          <span>Total PnL: <b style="color:#22c55e">+1.62%</b> (unrealized)</span>
-          <span>PF: <b style="color:#22c55e">3.89</b></span>
-          <span>Avg PnL: <b style="color:#22c55e">+0.16%</b></span>
-          <span>Worst pick: <b style="color:var(--red)">-0.15%</b></span>
+          <span>Total PnL: <b style="color:#22c55e">+0.52%</b> (unrealized)</span>
+          <span>PF: <b style="color:#22c55e">1.43</b></span>
+          <span>Avg PnL: <b style="color:#22c55e">+0.05%</b></span>
+          <span>Worst pick: <b style="color:var(--red)">-0.36%</b></span>
           <span>7 symbols</span>
           <span>{'LONG': 9, 'SHORT': 1}</span>
           <span>Hold: avg 1h, max 2h</span>
-          <span style="color:var(--yellow)">Overlap: Top 20 Score: 8 shared; Top 20 Vetted (FWD WR≥55%, Trades≥10): 6 shared; Top 20 High Agreement (≥3 systems): 7 shared; Mercury Top 20 (FWD-weighted): 8 shared; Mercury Strict (FWD≥30t, WR≥55%, PF≥1.2): 6 shared; Grok Top 20 (Hard-gated + Normalized): 6 shared</span>
+          <span style="color:var(--yellow)">Overlap: Top 20 Score: 8 shared; Top 20 Vetted (FWD WR≥55%, Trades≥10): 5 shared; Top 20 High Agreement (≥3 systems): 5 shared; Mercury Top 20 (FWD-weighted): 8 shared; Mercury Strict (FWD≥30t, WR≥55%, PF≥1.2): 5 shared; Grok Top 20 (Hard-gated + Normalized): 5 shared</span>
         </div>
         <table><thead><tr>
           <th>Symbol</th><th>Dir</th><th>Entry</th><th>TP</th><th>SL</th><th>PnL (unreal.)</th>
           <th>Age(h)</th><th>Conf</th><th>R:R</th><th>FWD WR</th><th>Agree</th><th>Strategy</th><th>System</th>
         </tr></thead><tbody><tr>
+              <td>OP</td>
+              <td style="color:#22c55e">LONG</td>
+              <td class="num">0.1126</td><td class="num">0.11600485178365605</td><td class="num">0.11089757410817198</td>
+              <td class="num" style="color:#22c55e">+0.80%</td>
+              <td class="num">0h</td>
+              <td class="num">0.75</td><td class="num">2.0</td>
+              <td class="num" style="color:#22c55e">69%</td>
+              <td class="num">3</td>
+              <td class="dim" style="font-size:11px">st_fear_greed_contrarian</td>
+              <td class="dim" style="font-size:11px">claude_gainer_st</td>
+            </tr><tr>
               <td>ETH</td>
               <td style="color:#22c55e">LONG</td>
-              <td class="num">2181.82</td><td class="num">2207.2</td><td class="num">2166.59</td>
-              <td class="num" style="color:#22c55e">+0.47%</td>
-              <td class="num">2h</td>
+              <td class="num">2191.4</td><td class="num">2216.89</td><td class="num">2176.1</td>
+              <td class="num" style="color:#22c55e">+0.01%</td>
+              <td class="num">1h</td>
               <td class="num">0.73</td><td class="num">1.7</td>
               <td class="num" style="color:#22c55e">66%</td>
               <td class="num">11</td>
               <td class="dim" style="font-size:11px">drawdown_recovery_rsi_eth</td>
-              <td class="dim" style="font-size:11px">battleground</td>
+              <td class="dim" style="font-size:11px">fc_crypto_pro</td>
             </tr><tr>
-              <td>DOT</td>
+              <td>LTC</td>
               <td style="color:#22c55e">LONG</td>
-              <td class="num">1.254</td><td class="num">1.2852919386229171</td><td class="num">1.2383540306885414</td>
-              <td class="num" style="color:#22c55e">+0.08%</td>
+              <td class="num">53.82</td><td class="num">54.55567460252541</td><td class="num">53.4521626987373</td>
+              <td class="num" style="color:#ef4444">-0.17%</td>
               <td class="num">0h</td>
               <td class="num">0.75</td><td class="num">2.0</td>
-              <td class="num" style="color:#22c55e">68%</td>
-              <td class="num">3</td>
+              <td class="num" style="color:#22c55e">69%</td>
+              <td class="num">1</td>
               <td class="dim" style="font-size:11px">st_fear_greed_contrarian</td>
               <td class="dim" style="font-size:11px">claude_gainer_st</td>
-            </tr><tr>
-              <td>OP</td>
-              <td style="color:#22c55e">LONG</td>
-              <td class="num">0.1127</td><td class="num">0.11608342321222746</td><td class="num">0.11100828839388625</td>
-              <td class="num" style="color:#22c55e">+0.71%</td>
-              <td class="num">0h</td>
-              <td class="num">0.75</td><td class="num">2.0</td>
-              <td class="num" style="color:#22c55e">68%</td>
-              <td class="num">3</td>
-              <td class="dim" style="font-size:11px">st_fear_greed_contrarian</td>
-              <td class="dim" style="font-size:11px">claude_gainer_st</td>
-            </tr><tr>
-              <td>DOGE</td>
-              <td style="color:#22c55e">LONG</td>
-              <td class="num">0.0916</td><td class="num">0.09349168011026221</td><td class="num">0.09065415994486889</td>
-              <td class="num" style="color:#22c55e">+0.21%</td>
-              <td class="num">1h</td>
-              <td class="num">0.67</td><td class="num">2.0</td>
-              <td class="num" style="color:#22c55e">68%</td>
-              <td class="num">6</td>
-              <td class="dim" style="font-size:11px">st_fear_greed_contrarian</td>
-              <td class="dim" style="font-size:11px">aggregated_picks</td>
             </tr><tr>
               <td>UNI</td>
               <td style="color:#22c55e">LONG</td>
-              <td class="num">3.084</td><td class="num">3.1636345632189817</td><td class="num">3.044182718390509</td>
-              <td class="num" style="color:#ef4444">-0.10%</td>
+              <td class="num">3.083</td><td class="num">3.1628488489332676</td><td class="num">3.0430755755333663</td>
+              <td class="num" style="color:#ef4444">-0.36%</td>
               <td class="num">0h</td>
               <td class="num">0.75</td><td class="num">2.0</td>
-              <td class="num" style="color:#22c55e">68%</td>
+              <td class="num" style="color:#22c55e">69%</td>
               <td class="num">0</td>
               <td class="dim" style="font-size:11px">st_fear_greed_contrarian</td>
               <td class="dim" style="font-size:11px">claude_gainer_st</td>
             </tr><tr>
               <td>BTC</td>
               <td style="color:#ef4444">SHORT</td>
-              <td class="num">71141.0</td><td class="num">70420.62</td><td class="num">71774.44</td>
-              <td class="num" style="color:#ef4444">-0.15%</td>
-              <td class="num">2h</td>
+              <td class="num">71365.0</td><td class="num">70642.35</td><td class="num">72000.44</td>
+              <td class="num" style="color:#22c55e">+0.17%</td>
+              <td class="num">1h</td>
               <td class="num">0.57</td><td class="num">1.1</td>
               <td class="num" style="color:#22c55e">57%</td>
               <td class="num">7</td>
@@ -2046,11 +2060,11 @@ health_multiplier: healthy=1.0, degrading=0.7, other=0.5
               <td>APT</td>
               <td style="color:#22c55e">LONG</td>
               <td class="num">0.827</td><td class="num">0.843301</td><td class="num">0.814774</td>
-              <td class="num" style="color:#ef4444">-0.12%</td>
-              <td class="num">1h</td>
+              <td class="num" style="color:#ef4444">-0.36%</td>
+              <td class="num">2h</td>
               <td class="num">0.53</td><td class="num">1.3</td>
               <td class="num" style="color:#22c55e">67%</td>
-              <td class="num">3</td>
+              <td class="num">2</td>
               <td class="dim" style="font-size:11px">battleground_rsi_no_regim</td>
               <td class="dim" style="font-size:11px">dna_winner_picks</td>
             </tr><tr>
@@ -2058,21 +2072,10 @@ health_multiplier: healthy=1.0, degrading=0.7, other=0.5
               <td style="color:#22c55e">LONG</td>
               <td class="num">0.1127</td><td class="num">0.116081</td><td class="num">0.110446</td>
               <td class="num" style="color:#22c55e">+0.71%</td>
-              <td class="num">0h</td>
+              <td class="num">1h</td>
               <td class="num">0.83</td><td class="num">1.5</td>
               <td class="num" style="color:#ef4444">36%</td>
               <td class="num">3</td>
-              <td class="dim" style="font-size:11px">enhanced_ml_A_xgboost</td>
-              <td class="dim" style="font-size:11px">ml_crypto_pred</td>
-            </tr><tr>
-              <td>DOGE</td>
-              <td style="color:#22c55e">LONG</td>
-              <td class="num">0.09183</td><td class="num">0.0945849</td><td class="num">0.0899934</td>
-              <td class="num" style="color:#ef4444">-0.04%</td>
-              <td class="num">0h</td>
-              <td class="num">0.83</td><td class="num">1.5</td>
-              <td class="num" style="color:#ef4444">36%</td>
-              <td class="num">6</td>
               <td class="dim" style="font-size:11px">enhanced_ml_A_xgboost</td>
               <td class="dim" style="font-size:11px">ml_crypto_pred</td>
             </tr><tr>
@@ -2080,136 +2083,7 @@ health_multiplier: healthy=1.0, degrading=0.7, other=0.5
               <td style="color:#22c55e">LONG</td>
               <td class="num">71353.4</td><td class="num">73494.002</td><td class="num">69926.332</td>
               <td class="num" style="color:#ef4444">-0.15%</td>
-              <td class="num">0h</td>
-              <td class="num">0.79</td><td class="num">1.5</td>
-              <td class="num" style="color:#ef4444">36%</td>
-              <td class="num">9</td>
-              <td class="dim" style="font-size:11px">enhanced_ml_A_xgboost</td>
-              <td class="dim" style="font-size:11px">ml_crypto_pred</td>
-            </tr></tbody></table>
-
-      <h3>B) Top 20 by Score</h3>
-      
-        <div class="sim-summary">
-          <span><b>20</b> picks</span>
-          <span>WR: <b style="color:#888">50.0%</b></span>
-          <span>Total PnL: <b style="color:#22c55e">+2.10%</b> (unrealized)</span>
-          <span>PF: <b style="color:#22c55e">2.24</b></span>
-          <span>Avg PnL: <b style="color:#22c55e">+0.11%</b></span>
-          <span>Worst pick: <b style="color:var(--red)">-0.50%</b></span>
-          <span>15 symbols</span>
-          <span>{'LONG': 19, 'SHORT': 1}</span>
-          <span>Hold: avg 1h, max 3h</span>
-          <span style="color:var(--yellow)">Overlap: Top 10 Score: 8 shared; Top 20 Vetted (FWD WR≥55%, Trades≥10): 6 shared; Top 20 High Agreement (≥3 systems): 9 shared; Mercury Top 20 (FWD-weighted): 10 shared; Mercury Strict (FWD≥30t, WR≥55%, PF≥1.2): 6 shared; Grok Top 20 (Hard-gated + Normalized): 6 shared</span>
-        </div>
-        <table><thead><tr>
-          <th>Symbol</th><th>Dir</th><th>Entry</th><th>TP</th><th>SL</th><th>PnL (unreal.)</th>
-          <th>Age(h)</th><th>Conf</th><th>R:R</th><th>FWD WR</th><th>Agree</th><th>Strategy</th><th>System</th>
-        </tr></thead><tbody><tr>
-              <td>ETH</td>
-              <td style="color:#22c55e">LONG</td>
-              <td class="num">2181.82</td><td class="num">2207.2</td><td class="num">2166.59</td>
-              <td class="num" style="color:#22c55e">+0.47%</td>
-              <td class="num">2h</td>
-              <td class="num">0.73</td><td class="num">1.7</td>
-              <td class="num" style="color:#22c55e">66%</td>
-              <td class="num">11</td>
-              <td class="dim" style="font-size:11px">drawdown_recovery_rsi_eth</td>
-              <td class="dim" style="font-size:11px">battleground</td>
-            </tr><tr>
-              <td>DOT</td>
-              <td style="color:#22c55e">LONG</td>
-              <td class="num">1.254</td><td class="num">1.2852919386229171</td><td class="num">1.2383540306885414</td>
-              <td class="num" style="color:#22c55e">+0.08%</td>
-              <td class="num">0h</td>
-              <td class="num">0.75</td><td class="num">2.0</td>
-              <td class="num" style="color:#22c55e">68%</td>
-              <td class="num">3</td>
-              <td class="dim" style="font-size:11px">st_fear_greed_contrarian</td>
-              <td class="dim" style="font-size:11px">claude_gainer_st</td>
-            </tr><tr>
-              <td>OP</td>
-              <td style="color:#22c55e">LONG</td>
-              <td class="num">0.1127</td><td class="num">0.11608342321222746</td><td class="num">0.11100828839388625</td>
-              <td class="num" style="color:#22c55e">+0.71%</td>
-              <td class="num">0h</td>
-              <td class="num">0.75</td><td class="num">2.0</td>
-              <td class="num" style="color:#22c55e">68%</td>
-              <td class="num">3</td>
-              <td class="dim" style="font-size:11px">st_fear_greed_contrarian</td>
-              <td class="dim" style="font-size:11px">claude_gainer_st</td>
-            </tr><tr>
-              <td>DOGE</td>
-              <td style="color:#22c55e">LONG</td>
-              <td class="num">0.0916</td><td class="num">0.09349168011026221</td><td class="num">0.09065415994486889</td>
-              <td class="num" style="color:#22c55e">+0.21%</td>
               <td class="num">1h</td>
-              <td class="num">0.67</td><td class="num">2.0</td>
-              <td class="num" style="color:#22c55e">68%</td>
-              <td class="num">6</td>
-              <td class="dim" style="font-size:11px">st_fear_greed_contrarian</td>
-              <td class="dim" style="font-size:11px">aggregated_picks</td>
-            </tr><tr>
-              <td>UNI</td>
-              <td style="color:#22c55e">LONG</td>
-              <td class="num">3.084</td><td class="num">3.1636345632189817</td><td class="num">3.044182718390509</td>
-              <td class="num" style="color:#ef4444">-0.10%</td>
-              <td class="num">0h</td>
-              <td class="num">0.75</td><td class="num">2.0</td>
-              <td class="num" style="color:#22c55e">68%</td>
-              <td class="num">0</td>
-              <td class="dim" style="font-size:11px">st_fear_greed_contrarian</td>
-              <td class="dim" style="font-size:11px">claude_gainer_st</td>
-            </tr><tr>
-              <td>BTC</td>
-              <td style="color:#ef4444">SHORT</td>
-              <td class="num">71141.0</td><td class="num">70420.62</td><td class="num">71774.44</td>
-              <td class="num" style="color:#ef4444">-0.15%</td>
-              <td class="num">2h</td>
-              <td class="num">0.57</td><td class="num">1.1</td>
-              <td class="num" style="color:#22c55e">57%</td>
-              <td class="num">7</td>
-              <td class="dim" style="font-size:11px">crypto_rsi_whaleconfirmed</td>
-              <td class="dim" style="font-size:11px">battleground</td>
-            </tr><tr>
-              <td>APT</td>
-              <td style="color:#22c55e">LONG</td>
-              <td class="num">0.827</td><td class="num">0.843301</td><td class="num">0.814774</td>
-              <td class="num" style="color:#ef4444">-0.12%</td>
-              <td class="num">1h</td>
-              <td class="num">0.53</td><td class="num">1.3</td>
-              <td class="num" style="color:#22c55e">67%</td>
-              <td class="num">3</td>
-              <td class="dim" style="font-size:11px">battleground_rsi_no_regim</td>
-              <td class="dim" style="font-size:11px">dna_winner_picks</td>
-            </tr><tr>
-              <td>OP</td>
-              <td style="color:#22c55e">LONG</td>
-              <td class="num">0.1127</td><td class="num">0.116081</td><td class="num">0.110446</td>
-              <td class="num" style="color:#22c55e">+0.71%</td>
-              <td class="num">0h</td>
-              <td class="num">0.83</td><td class="num">1.5</td>
-              <td class="num" style="color:#ef4444">36%</td>
-              <td class="num">3</td>
-              <td class="dim" style="font-size:11px">enhanced_ml_A_xgboost</td>
-              <td class="dim" style="font-size:11px">ml_crypto_pred</td>
-            </tr><tr>
-              <td>DOGE</td>
-              <td style="color:#22c55e">LONG</td>
-              <td class="num">0.09183</td><td class="num">0.0945849</td><td class="num">0.0899934</td>
-              <td class="num" style="color:#ef4444">-0.04%</td>
-              <td class="num">0h</td>
-              <td class="num">0.83</td><td class="num">1.5</td>
-              <td class="num" style="color:#ef4444">36%</td>
-              <td class="num">6</td>
-              <td class="dim" style="font-size:11px">enhanced_ml_A_xgboost</td>
-              <td class="dim" style="font-size:11px">ml_crypto_pred</td>
-            </tr><tr>
-              <td>BTC</td>
-              <td style="color:#22c55e">LONG</td>
-              <td class="num">71353.4</td><td class="num">73494.002</td><td class="num">69926.332</td>
-              <td class="num" style="color:#ef4444">-0.15%</td>
-              <td class="num">0h</td>
               <td class="num">0.79</td><td class="num">1.5</td>
               <td class="num" style="color:#ef4444">36%</td>
               <td class="num">9</td>
@@ -2219,8 +2093,8 @@ health_multiplier: healthy=1.0, degrading=0.7, other=0.5
               <td>ETH</td>
               <td style="color:#22c55e">LONG</td>
               <td class="num">2190.94</td><td class="num">2256.6682</td><td class="num">2147.1212</td>
-              <td class="num" style="color:#22c55e">+0.05%</td>
-              <td class="num">0h</td>
+              <td class="num" style="color:#22c55e">+0.03%</td>
+              <td class="num">1h</td>
               <td class="num">0.79</td><td class="num">1.5</td>
               <td class="num" style="color:#ef4444">36%</td>
               <td class="num">11</td>
@@ -2230,19 +2104,170 @@ health_multiplier: healthy=1.0, degrading=0.7, other=0.5
               <td>ADA</td>
               <td style="color:#22c55e">LONG</td>
               <td class="num">0.2511</td><td class="num">0.258633</td><td class="num">0.246078</td>
-              <td class="num" style="color:#ef4444">-0.04%</td>
+              <td class="num" style="color:#ef4444">-0.16%</td>
+              <td class="num">1h</td>
+              <td class="num">0.79</td><td class="num">1.5</td>
+              <td class="num" style="color:#ef4444">36%</td>
+              <td class="num">4</td>
+              <td class="dim" style="font-size:11px">enhanced_ml_A_xgboost</td>
+              <td class="dim" style="font-size:11px">ml_crypto_pred</td>
+            </tr></tbody></table>
+
+      <h3>B) Top 20 by Score</h3>
+      
+        <div class="sim-summary">
+          <span><b>20</b> picks</span>
+          <span>WR: <b style="color:#ef4444">35.0%</b></span>
+          <span>Total PnL: <b style="color:#22c55e">+0.86%</b> (unrealized)</span>
+          <span>PF: <b style="color:#22c55e">1.18</b></span>
+          <span>Avg PnL: <b style="color:#22c55e">+0.04%</b></span>
+          <span>Worst pick: <b style="color:var(--red)">-1.88%</b></span>
+          <span>16 symbols</span>
+          <span>{'LONG': 19, 'SHORT': 1}</span>
+          <span>Hold: avg 1h, max 6h</span>
+          <span style="color:var(--yellow)">Overlap: Top 10 Score: 8 shared; Top 20 Vetted (FWD WR≥55%, Trades≥10): 5 shared; Top 20 High Agreement (≥3 systems): 7 shared; Mercury Top 20 (FWD-weighted): 11 shared; Mercury Strict (FWD≥30t, WR≥55%, PF≥1.2): 5 shared; Grok Top 20 (Hard-gated + Normalized): 5 shared</span>
+        </div>
+        <table><thead><tr>
+          <th>Symbol</th><th>Dir</th><th>Entry</th><th>TP</th><th>SL</th><th>PnL (unreal.)</th>
+          <th>Age(h)</th><th>Conf</th><th>R:R</th><th>FWD WR</th><th>Agree</th><th>Strategy</th><th>System</th>
+        </tr></thead><tbody><tr>
+              <td>OP</td>
+              <td style="color:#22c55e">LONG</td>
+              <td class="num">0.1126</td><td class="num">0.11600485178365605</td><td class="num">0.11089757410817198</td>
+              <td class="num" style="color:#22c55e">+0.80%</td>
               <td class="num">0h</td>
+              <td class="num">0.75</td><td class="num">2.0</td>
+              <td class="num" style="color:#22c55e">69%</td>
+              <td class="num">3</td>
+              <td class="dim" style="font-size:11px">st_fear_greed_contrarian</td>
+              <td class="dim" style="font-size:11px">claude_gainer_st</td>
+            </tr><tr>
+              <td>ETH</td>
+              <td style="color:#22c55e">LONG</td>
+              <td class="num">2191.4</td><td class="num">2216.89</td><td class="num">2176.1</td>
+              <td class="num" style="color:#22c55e">+0.01%</td>
+              <td class="num">1h</td>
+              <td class="num">0.73</td><td class="num">1.7</td>
+              <td class="num" style="color:#22c55e">66%</td>
+              <td class="num">11</td>
+              <td class="dim" style="font-size:11px">drawdown_recovery_rsi_eth</td>
+              <td class="dim" style="font-size:11px">fc_crypto_pro</td>
+            </tr><tr>
+              <td>LTC</td>
+              <td style="color:#22c55e">LONG</td>
+              <td class="num">53.82</td><td class="num">54.55567460252541</td><td class="num">53.4521626987373</td>
+              <td class="num" style="color:#ef4444">-0.17%</td>
+              <td class="num">0h</td>
+              <td class="num">0.75</td><td class="num">2.0</td>
+              <td class="num" style="color:#22c55e">69%</td>
+              <td class="num">1</td>
+              <td class="dim" style="font-size:11px">st_fear_greed_contrarian</td>
+              <td class="dim" style="font-size:11px">claude_gainer_st</td>
+            </tr><tr>
+              <td>UNI</td>
+              <td style="color:#22c55e">LONG</td>
+              <td class="num">3.083</td><td class="num">3.1628488489332676</td><td class="num">3.0430755755333663</td>
+              <td class="num" style="color:#ef4444">-0.36%</td>
+              <td class="num">0h</td>
+              <td class="num">0.75</td><td class="num">2.0</td>
+              <td class="num" style="color:#22c55e">69%</td>
+              <td class="num">0</td>
+              <td class="dim" style="font-size:11px">st_fear_greed_contrarian</td>
+              <td class="dim" style="font-size:11px">claude_gainer_st</td>
+            </tr><tr>
+              <td>BTC</td>
+              <td style="color:#ef4444">SHORT</td>
+              <td class="num">71365.0</td><td class="num">70642.35</td><td class="num">72000.44</td>
+              <td class="num" style="color:#22c55e">+0.17%</td>
+              <td class="num">1h</td>
+              <td class="num">0.57</td><td class="num">1.1</td>
+              <td class="num" style="color:#22c55e">57%</td>
+              <td class="num">7</td>
+              <td class="dim" style="font-size:11px">crypto_rsi_whaleconfirmed</td>
+              <td class="dim" style="font-size:11px">battleground</td>
+            </tr><tr>
+              <td>APT</td>
+              <td style="color:#22c55e">LONG</td>
+              <td class="num">0.827</td><td class="num">0.843301</td><td class="num">0.814774</td>
+              <td class="num" style="color:#ef4444">-0.36%</td>
+              <td class="num">2h</td>
+              <td class="num">0.53</td><td class="num">1.3</td>
+              <td class="num" style="color:#22c55e">67%</td>
+              <td class="num">2</td>
+              <td class="dim" style="font-size:11px">battleground_rsi_no_regim</td>
+              <td class="dim" style="font-size:11px">dna_winner_picks</td>
+            </tr><tr>
+              <td>OP</td>
+              <td style="color:#22c55e">LONG</td>
+              <td class="num">0.1127</td><td class="num">0.116081</td><td class="num">0.110446</td>
+              <td class="num" style="color:#22c55e">+0.71%</td>
+              <td class="num">1h</td>
+              <td class="num">0.83</td><td class="num">1.5</td>
+              <td class="num" style="color:#ef4444">36%</td>
+              <td class="num">3</td>
+              <td class="dim" style="font-size:11px">enhanced_ml_A_xgboost</td>
+              <td class="dim" style="font-size:11px">ml_crypto_pred</td>
+            </tr><tr>
+              <td>BTC</td>
+              <td style="color:#22c55e">LONG</td>
+              <td class="num">71353.4</td><td class="num">73494.002</td><td class="num">69926.332</td>
+              <td class="num" style="color:#ef4444">-0.15%</td>
+              <td class="num">1h</td>
+              <td class="num">0.79</td><td class="num">1.5</td>
+              <td class="num" style="color:#ef4444">36%</td>
+              <td class="num">9</td>
+              <td class="dim" style="font-size:11px">enhanced_ml_A_xgboost</td>
+              <td class="dim" style="font-size:11px">ml_crypto_pred</td>
+            </tr><tr>
+              <td>ETH</td>
+              <td style="color:#22c55e">LONG</td>
+              <td class="num">2190.94</td><td class="num">2256.6682</td><td class="num">2147.1212</td>
+              <td class="num" style="color:#22c55e">+0.03%</td>
+              <td class="num">1h</td>
+              <td class="num">0.79</td><td class="num">1.5</td>
+              <td class="num" style="color:#ef4444">36%</td>
+              <td class="num">11</td>
+              <td class="dim" style="font-size:11px">enhanced_ml_A_xgboost</td>
+              <td class="dim" style="font-size:11px">ml_crypto_pred</td>
+            </tr><tr>
+              <td>ADA</td>
+              <td style="color:#22c55e">LONG</td>
+              <td class="num">0.2511</td><td class="num">0.258633</td><td class="num">0.246078</td>
+              <td class="num" style="color:#ef4444">-0.16%</td>
+              <td class="num">1h</td>
               <td class="num">0.79</td><td class="num">1.5</td>
               <td class="num" style="color:#ef4444">36%</td>
               <td class="num">4</td>
               <td class="dim" style="font-size:11px">enhanced_ml_A_xgboost</td>
               <td class="dim" style="font-size:11px">ml_crypto_pred</td>
             </tr><tr>
+              <td>LINK</td>
+              <td style="color:#22c55e">LONG</td>
+              <td class="num">8.785</td><td class="num">9.04855</td><td class="num">8.6093</td>
+              <td class="num" style="color:#ef4444">-1.88%</td>
+              <td class="num">1h</td>
+              <td class="num">0.79</td><td class="num">1.5</td>
+              <td class="num" style="color:#ef4444">36%</td>
+              <td class="num">3</td>
+              <td class="dim" style="font-size:11px">enhanced_ml_A_xgboost</td>
+              <td class="dim" style="font-size:11px">ml_crypto_pred</td>
+            </tr><tr>
+              <td>FET</td>
+              <td style="color:#22c55e">LONG</td>
+              <td class="num">0.2331</td><td class="num">0.25641</td><td class="num">0.216783</td>
+              <td class="num" style="color:#22c55e">+4.03%</td>
+              <td class="num">6h</td>
+              <td class="num">0.84</td><td class="num">1.4</td>
+              <td class="num" style="color:#ef4444">33%</td>
+              <td class="num">2</td>
+              <td class="dim" style="font-size:11px">ml_enhanced_FETUSDT_1d_B_</td>
+              <td class="dim" style="font-size:11px">alpha_engine</td>
+            </tr><tr>
               <td>ETH</td>
               <td style="color:#22c55e">LONG</td>
-              <td class="num">2181.82</td><td class="num">2207.2</td><td class="num">2166.59</td>
-              <td class="num" style="color:#22c55e">+0.47%</td>
-              <td class="num">1h</td>
+              <td class="num">2191.4</td><td class="num">2216.89</td><td class="num">2176.1</td>
+              <td class="num" style="color:#22c55e">+0.01%</td>
+              <td class="num">0h</td>
               <td class="num">0.67</td><td class="num">1.7</td>
               <td class="num" style="color:#22c55e">100%</td>
               <td class="num">11</td>
@@ -2252,8 +2277,8 @@ health_multiplier: healthy=1.0, degrading=0.7, other=0.5
               <td>NEAR</td>
               <td style="color:#22c55e">LONG</td>
               <td class="num">1.333</td><td class="num">1.37299</td><td class="num">1.30634</td>
-              <td class="num" style="color:#ef4444">-0.38%</td>
-              <td class="num">0h</td>
+              <td class="num" style="color:#ef4444">-0.30%</td>
+              <td class="num">1h</td>
               <td class="num">0.78</td><td class="num">1.5</td>
               <td class="num" style="color:#ef4444">36%</td>
               <td class="num">4</td>
@@ -2263,19 +2288,52 @@ health_multiplier: healthy=1.0, degrading=0.7, other=0.5
               <td>DYDX</td>
               <td style="color:#22c55e">LONG</td>
               <td class="num">0.09896</td><td class="num">0.1019288</td><td class="num">0.0969808</td>
-              <td class="num" style="color:#22c55e">+0.04%</td>
-              <td class="num">0h</td>
+              <td class="num" style="color:#ef4444">-0.16%</td>
+              <td class="num">1h</td>
               <td class="num">0.82</td><td class="num">1.5</td>
               <td class="num" style="color:#ef4444">36%</td>
               <td class="num">2</td>
               <td class="dim" style="font-size:11px">enhanced_ml_A_xgboost</td>
               <td class="dim" style="font-size:11px">ml_crypto_pred</td>
             </tr><tr>
-              <td>APE</td>
+              <td>SHIB</td>
               <td style="color:#22c55e">LONG</td>
-              <td class="num">0.08855</td><td class="num">0.0912065</td><td class="num">0.086779</td>
-              <td class="num" style="color:#22c55e">+0.17%</td>
-              <td class="num">0h</td>
+              <td class="num">5.878e-06</td><td class="num">6.05e-06</td><td class="num">5.76e-06</td>
+              <td class="num" style="color:#ef4444">-0.31%</td>
+              <td class="num">1h</td>
+              <td class="num">0.80</td><td class="num">1.5</td>
+              <td class="num" style="color:#ef4444">36%</td>
+              <td class="num">2</td>
+              <td class="dim" style="font-size:11px">enhanced_ml_A_xgboost</td>
+              <td class="dim" style="font-size:11px">ml_crypto_pred</td>
+            </tr><tr>
+              <td>ZRO</td>
+              <td style="color:#22c55e">LONG</td>
+              <td class="num">1.916</td><td class="num">1.97348</td><td class="num">1.87768</td>
+              <td class="num" style="color:#ef4444">-0.16%</td>
+              <td class="num">1h</td>
+              <td class="num">0.78</td><td class="num">1.5</td>
+              <td class="num" style="color:#ef4444">36%</td>
+              <td class="num">2</td>
+              <td class="dim" style="font-size:11px">enhanced_ml_A_xgboost</td>
+              <td class="dim" style="font-size:11px">ml_crypto_pred</td>
+            </tr><tr>
+              <td>W</td>
+              <td style="color:#22c55e">LONG</td>
+              <td class="num">0.01312</td><td class="num">0.0135136</td><td class="num">0.0128576</td>
+              <td class="num" style="color:#ef4444">-0.15%</td>
+              <td class="num">1h</td>
+              <td class="num">0.78</td><td class="num">1.5</td>
+              <td class="num" style="color:#ef4444">36%</td>
+              <td class="num">2</td>
+              <td class="dim" style="font-size:11px">enhanced_ml_A_xgboost</td>
+              <td class="dim" style="font-size:11px">ml_crypto_pred</td>
+            </tr><tr>
+              <td>AAVE</td>
+              <td style="color:#22c55e">LONG</td>
+              <td class="num">90.02</td><td class="num">92.7206</td><td class="num">88.2196</td>
+              <td class="num" style="color:#ef4444">-0.17%</td>
+              <td class="num">1h</td>
               <td class="num">0.77</td><td class="num">1.5</td>
               <td class="num" style="color:#ef4444">36%</td>
               <td class="num">2</td>
@@ -2285,44 +2343,11 @@ health_multiplier: healthy=1.0, degrading=0.7, other=0.5
               <td>TON</td>
               <td style="color:#22c55e">LONG</td>
               <td class="num">1.22</td><td class="num">1.2566</td><td class="num">1.1956</td>
-              <td class="num" style="color:#ef4444">-0.08%</td>
-              <td class="num">0h</td>
+              <td class="num" style="color:#ef4444">-0.57%</td>
+              <td class="num">1h</td>
               <td class="num">0.77</td><td class="num">1.5</td>
               <td class="num" style="color:#ef4444">36%</td>
               <td class="num">2</td>
-              <td class="dim" style="font-size:11px">enhanced_ml_A_xgboost</td>
-              <td class="dim" style="font-size:11px">ml_crypto_pred</td>
-            </tr><tr>
-              <td>SUI</td>
-              <td style="color:#22c55e">LONG</td>
-              <td class="num">0.9119</td><td class="num">0.939257</td><td class="num">0.893662</td>
-              <td class="num" style="color:#ef4444">-0.50%</td>
-              <td class="num">0h</td>
-              <td class="num">0.74</td><td class="num">1.5</td>
-              <td class="num" style="color:#ef4444">36%</td>
-              <td class="num">2</td>
-              <td class="dim" style="font-size:11px">enhanced_ml_A_xgboost</td>
-              <td class="dim" style="font-size:11px">ml_crypto_pred</td>
-            </tr><tr>
-              <td>HYPE</td>
-              <td style="color:#22c55e">LONG</td>
-              <td class="num">38.76643372</td><td class="num">39.3256885</td><td class="num">38.48680632</td>
-              <td class="num" style="color:#22c55e">+0.89%</td>
-              <td class="num">3h</td>
-              <td class="num">0.61</td><td class="num">2.0</td>
-              <td class="num" style="color:#ef4444">39%</td>
-              <td class="num">1</td>
-              <td class="dim" style="font-size:11px">quan_engine</td>
-              <td class="dim" style="font-size:11px">quan_engine</td>
-            </tr><tr>
-              <td>SHIB</td>
-              <td style="color:#22c55e">LONG</td>
-              <td class="num">5.878e-06</td><td class="num">6.05e-06</td><td class="num">5.76e-06</td>
-              <td class="num" style="color:#ef4444">-0.14%</td>
-              <td class="num">0h</td>
-              <td class="num">0.80</td><td class="num">1.5</td>
-              <td class="num" style="color:#ef4444">36%</td>
-              <td class="num">1</td>
               <td class="dim" style="font-size:11px">enhanced_ml_A_xgboost</td>
               <td class="dim" style="font-size:11px">ml_crypto_pred</td>
             </tr></tbody></table>
@@ -2330,81 +2355,70 @@ health_multiplier: healthy=1.0, degrading=0.7, other=0.5
       <h3>C) Top 20 Vetted Only (Forward WR ≥ 55%, Forward Trades ≥ 10)</h3>
       
         <div class="sim-summary">
-          <span><b>12</b> picks</span>
-          <span>WR: <b style="color:#22c55e">66.7%</b></span>
-          <span>Total PnL: <b style="color:#22c55e">+1.22%</b> (unrealized)</span>
-          <span>PF: <b style="color:#22c55e">5.88</b></span>
-          <span>Avg PnL: <b style="color:#22c55e">+0.10%</b></span>
-          <span>Worst pick: <b style="color:var(--red)">-0.15%</b></span>
-          <span>11 symbols</span>
-          <span>{'LONG': 8, 'SHORT': 4}</span>
-          <span>Hold: avg 17h, max 42h</span>
-          <span style="color:var(--yellow)">Overlap: Top 10 Score: 6 shared; Top 20 Score: 6 shared; Top 20 High Agreement (≥3 systems): 7 shared; Mercury Top 20 (FWD-weighted): 9 shared; Mercury Strict (FWD≥30t, WR≥55%, PF≥1.2): 6 shared; Grok Top 20 (Hard-gated + Normalized): 6 shared</span>
+          <span><b>11</b> picks</span>
+          <span>WR: <b style="color:#22c55e">60.0%</b></span>
+          <span>Total PnL: <b style="color:#22c55e">+0.45%</b> (unrealized)</span>
+          <span>PF: <b style="color:#22c55e">1.85</b></span>
+          <span>Avg PnL: <b style="color:#22c55e">+0.04%</b></span>
+          <span>Worst pick: <b style="color:var(--red)">-0.36%</b></span>
+          <span>10 symbols</span>
+          <span>{'LONG': 7, 'SHORT': 4}</span>
+          <span>Hold: avg 19h, max 43h</span>
+          <span style="color:var(--yellow)">Overlap: Top 10 Score: 5 shared; Top 20 Score: 5 shared; Top 20 High Agreement (≥3 systems): 6 shared; Mercury Top 20 (FWD-weighted): 8 shared; Mercury Strict (FWD≥30t, WR≥55%, PF≥1.2): 5 shared; Grok Top 20 (Hard-gated + Normalized): 5 shared</span>
         </div>
         <table><thead><tr>
           <th>Symbol</th><th>Dir</th><th>Entry</th><th>TP</th><th>SL</th><th>PnL (unreal.)</th>
           <th>Age(h)</th><th>Conf</th><th>R:R</th><th>FWD WR</th><th>Agree</th><th>Strategy</th><th>System</th>
         </tr></thead><tbody><tr>
+              <td>OP</td>
+              <td style="color:#22c55e">LONG</td>
+              <td class="num">0.1126</td><td class="num">0.11600485178365605</td><td class="num">0.11089757410817198</td>
+              <td class="num" style="color:#22c55e">+0.80%</td>
+              <td class="num">0h</td>
+              <td class="num">0.75</td><td class="num">2.0</td>
+              <td class="num" style="color:#22c55e">69%</td>
+              <td class="num">3</td>
+              <td class="dim" style="font-size:11px">st_fear_greed_contrarian</td>
+              <td class="dim" style="font-size:11px">claude_gainer_st</td>
+            </tr><tr>
               <td>ETH</td>
               <td style="color:#22c55e">LONG</td>
-              <td class="num">2181.82</td><td class="num">2207.2</td><td class="num">2166.59</td>
-              <td class="num" style="color:#22c55e">+0.47%</td>
-              <td class="num">2h</td>
+              <td class="num">2191.4</td><td class="num">2216.89</td><td class="num">2176.1</td>
+              <td class="num" style="color:#22c55e">+0.01%</td>
+              <td class="num">1h</td>
               <td class="num">0.73</td><td class="num">1.7</td>
               <td class="num" style="color:#22c55e">66%</td>
               <td class="num">11</td>
               <td class="dim" style="font-size:11px">drawdown_recovery_rsi_eth</td>
-              <td class="dim" style="font-size:11px">battleground</td>
+              <td class="dim" style="font-size:11px">fc_crypto_pro</td>
             </tr><tr>
-              <td>DOT</td>
+              <td>LTC</td>
               <td style="color:#22c55e">LONG</td>
-              <td class="num">1.254</td><td class="num">1.2852919386229171</td><td class="num">1.2383540306885414</td>
-              <td class="num" style="color:#22c55e">+0.08%</td>
+              <td class="num">53.82</td><td class="num">54.55567460252541</td><td class="num">53.4521626987373</td>
+              <td class="num" style="color:#ef4444">-0.17%</td>
               <td class="num">0h</td>
               <td class="num">0.75</td><td class="num">2.0</td>
-              <td class="num" style="color:#22c55e">68%</td>
-              <td class="num">3</td>
+              <td class="num" style="color:#22c55e">69%</td>
+              <td class="num">1</td>
               <td class="dim" style="font-size:11px">st_fear_greed_contrarian</td>
               <td class="dim" style="font-size:11px">claude_gainer_st</td>
-            </tr><tr>
-              <td>OP</td>
-              <td style="color:#22c55e">LONG</td>
-              <td class="num">0.1127</td><td class="num">0.11608342321222746</td><td class="num">0.11100828839388625</td>
-              <td class="num" style="color:#22c55e">+0.71%</td>
-              <td class="num">0h</td>
-              <td class="num">0.75</td><td class="num">2.0</td>
-              <td class="num" style="color:#22c55e">68%</td>
-              <td class="num">3</td>
-              <td class="dim" style="font-size:11px">st_fear_greed_contrarian</td>
-              <td class="dim" style="font-size:11px">claude_gainer_st</td>
-            </tr><tr>
-              <td>DOGE</td>
-              <td style="color:#22c55e">LONG</td>
-              <td class="num">0.0916</td><td class="num">0.09349168011026221</td><td class="num">0.09065415994486889</td>
-              <td class="num" style="color:#22c55e">+0.21%</td>
-              <td class="num">1h</td>
-              <td class="num">0.67</td><td class="num">2.0</td>
-              <td class="num" style="color:#22c55e">68%</td>
-              <td class="num">6</td>
-              <td class="dim" style="font-size:11px">st_fear_greed_contrarian</td>
-              <td class="dim" style="font-size:11px">aggregated_picks</td>
             </tr><tr>
               <td>UNI</td>
               <td style="color:#22c55e">LONG</td>
-              <td class="num">3.084</td><td class="num">3.1636345632189817</td><td class="num">3.044182718390509</td>
-              <td class="num" style="color:#ef4444">-0.10%</td>
+              <td class="num">3.083</td><td class="num">3.1628488489332676</td><td class="num">3.0430755755333663</td>
+              <td class="num" style="color:#ef4444">-0.36%</td>
               <td class="num">0h</td>
               <td class="num">0.75</td><td class="num">2.0</td>
-              <td class="num" style="color:#22c55e">68%</td>
+              <td class="num" style="color:#22c55e">69%</td>
               <td class="num">0</td>
               <td class="dim" style="font-size:11px">st_fear_greed_contrarian</td>
               <td class="dim" style="font-size:11px">claude_gainer_st</td>
             </tr><tr>
               <td>BTC</td>
               <td style="color:#ef4444">SHORT</td>
-              <td class="num">71141.0</td><td class="num">70420.62</td><td class="num">71774.44</td>
-              <td class="num" style="color:#ef4444">-0.15%</td>
-              <td class="num">2h</td>
+              <td class="num">71365.0</td><td class="num">70642.35</td><td class="num">72000.44</td>
+              <td class="num" style="color:#22c55e">+0.17%</td>
+              <td class="num">1h</td>
               <td class="num">0.57</td><td class="num">1.1</td>
               <td class="num" style="color:#22c55e">57%</td>
               <td class="num">7</td>
@@ -2426,7 +2440,7 @@ health_multiplier: healthy=1.0, degrading=0.7, other=0.5
               <td style="color:#ef4444">SHORT</td>
               <td class="num">71246.0</td><td class="num">68303.74194445</td><td class="num">73027.15</td>
               <td class="num" style="color:#888">+0.00%</td>
-              <td class="num">19h</td>
+              <td class="num">20h</td>
               <td class="num">0.75</td><td class="num">1.6</td>
               <td class="num" style="color:#22c55e">64%</td>
               <td class="num">7</td>
@@ -2440,7 +2454,7 @@ health_multiplier: healthy=1.0, degrading=0.7, other=0.5
               <td class="num">34h</td>
               <td class="num">0.75</td><td class="num">1.5</td>
               <td class="num" style="color:#22c55e">64%</td>
-              <td class="num">7</td>
+              <td class="num">6</td>
               <td class="dim" style="font-size:11px">breakout_b_ml</td>
               <td class="dim" style="font-size:11px">breakout_b_ml</td>
             </tr><tr>
@@ -2448,7 +2462,7 @@ health_multiplier: healthy=1.0, degrading=0.7, other=0.5
               <td style="color:#ef4444">SHORT</td>
               <td class="num">8.59</td><td class="num">8.00692417</td><td class="num">8.9203551</td>
               <td class="num" style="color:#888">+0.00%</td>
-              <td class="num">42h</td>
+              <td class="num">43h</td>
               <td class="num">0.75</td><td class="num">1.8</td>
               <td class="num" style="color:#22c55e">64%</td>
               <td class="num">1</td>
@@ -2482,105 +2496,61 @@ health_multiplier: healthy=1.0, degrading=0.7, other=0.5
       
         <div class="sim-summary">
           <span><b>20</b> picks</span>
-          <span>WR: <b style="color:#22c55e">61.1%</b></span>
-          <span>Total PnL: <b style="color:#22c55e">+4.09%</b> (unrealized)</span>
-          <span>PF: <b style="color:#22c55e">2.63</b></span>
-          <span>Avg PnL: <b style="color:#22c55e">+0.20%</b></span>
-          <span>Worst pick: <b style="color:var(--red)">-1.63%</b></span>
-          <span>10 symbols</span>
+          <span>WR: <b style="color:#22c55e">56.2%</b></span>
+          <span>Total PnL: <b style="color:#ef4444">-0.51%</b> (unrealized)</span>
+          <span>PF: <b style="color:#ef4444">0.93</b></span>
+          <span>Avg PnL: <b style="color:#ef4444">-0.03%</b></span>
+          <span>Worst pick: <b style="color:var(--red)">-1.88%</b></span>
+          <span>9 symbols</span>
           <span>{'LONG': 18, 'SHORT': 2}</span>
-          <span>Hold: avg 4h, max 34h</span>
-          <span style="color:var(--yellow)">Overlap: Top 10 Score: 7 shared; Top 20 Score: 9 shared; Top 20 Vetted (FWD WR≥55%, Trades≥10): 7 shared; Mercury Top 20 (FWD-weighted): 11 shared; Mercury Strict (FWD≥30t, WR≥55%, PF≥1.2): 5 shared; Grok Top 20 (Hard-gated + Normalized): 5 shared</span>
+          <span>Hold: avg 6h, max 34h</span>
+          <span style="color:var(--yellow)">Overlap: Top 10 Score: 5 shared; Top 20 Score: 7 shared; Top 20 Vetted (FWD WR≥55%, Trades≥10): 6 shared; Mercury Top 20 (FWD-weighted): 10 shared; Mercury Strict (FWD≥30t, WR≥55%, PF≥1.2): 3 shared; Grok Top 20 (Hard-gated + Normalized): 3 shared</span>
         </div>
         <table><thead><tr>
           <th>Symbol</th><th>Dir</th><th>Entry</th><th>TP</th><th>SL</th><th>PnL (unreal.)</th>
           <th>Age(h)</th><th>Conf</th><th>R:R</th><th>FWD WR</th><th>Agree</th><th>Strategy</th><th>System</th>
         </tr></thead><tbody><tr>
+              <td>OP</td>
+              <td style="color:#22c55e">LONG</td>
+              <td class="num">0.1126</td><td class="num">0.11600485178365605</td><td class="num">0.11089757410817198</td>
+              <td class="num" style="color:#22c55e">+0.80%</td>
+              <td class="num">0h</td>
+              <td class="num">0.75</td><td class="num">2.0</td>
+              <td class="num" style="color:#22c55e">69%</td>
+              <td class="num">3</td>
+              <td class="dim" style="font-size:11px">st_fear_greed_contrarian</td>
+              <td class="dim" style="font-size:11px">claude_gainer_st</td>
+            </tr><tr>
               <td>ETH</td>
               <td style="color:#22c55e">LONG</td>
-              <td class="num">2181.82</td><td class="num">2207.2</td><td class="num">2166.59</td>
-              <td class="num" style="color:#22c55e">+0.47%</td>
-              <td class="num">2h</td>
+              <td class="num">2191.4</td><td class="num">2216.89</td><td class="num">2176.1</td>
+              <td class="num" style="color:#22c55e">+0.01%</td>
+              <td class="num">1h</td>
               <td class="num">0.73</td><td class="num">1.7</td>
               <td class="num" style="color:#22c55e">66%</td>
               <td class="num">11</td>
               <td class="dim" style="font-size:11px">drawdown_recovery_rsi_eth</td>
-              <td class="dim" style="font-size:11px">battleground</td>
-            </tr><tr>
-              <td>DOT</td>
-              <td style="color:#22c55e">LONG</td>
-              <td class="num">1.254</td><td class="num">1.2852919386229171</td><td class="num">1.2383540306885414</td>
-              <td class="num" style="color:#22c55e">+0.08%</td>
-              <td class="num">0h</td>
-              <td class="num">0.75</td><td class="num">2.0</td>
-              <td class="num" style="color:#22c55e">68%</td>
-              <td class="num">3</td>
-              <td class="dim" style="font-size:11px">st_fear_greed_contrarian</td>
-              <td class="dim" style="font-size:11px">claude_gainer_st</td>
-            </tr><tr>
-              <td>OP</td>
-              <td style="color:#22c55e">LONG</td>
-              <td class="num">0.1127</td><td class="num">0.11608342321222746</td><td class="num">0.11100828839388625</td>
-              <td class="num" style="color:#22c55e">+0.71%</td>
-              <td class="num">0h</td>
-              <td class="num">0.75</td><td class="num">2.0</td>
-              <td class="num" style="color:#22c55e">68%</td>
-              <td class="num">3</td>
-              <td class="dim" style="font-size:11px">st_fear_greed_contrarian</td>
-              <td class="dim" style="font-size:11px">claude_gainer_st</td>
-            </tr><tr>
-              <td>DOGE</td>
-              <td style="color:#22c55e">LONG</td>
-              <td class="num">0.0916</td><td class="num">0.09349168011026221</td><td class="num">0.09065415994486889</td>
-              <td class="num" style="color:#22c55e">+0.21%</td>
-              <td class="num">1h</td>
-              <td class="num">0.67</td><td class="num">2.0</td>
-              <td class="num" style="color:#22c55e">68%</td>
-              <td class="num">6</td>
-              <td class="dim" style="font-size:11px">st_fear_greed_contrarian</td>
-              <td class="dim" style="font-size:11px">aggregated_picks</td>
+              <td class="dim" style="font-size:11px">fc_crypto_pro</td>
             </tr><tr>
               <td>BTC</td>
               <td style="color:#ef4444">SHORT</td>
-              <td class="num">71141.0</td><td class="num">70420.62</td><td class="num">71774.44</td>
-              <td class="num" style="color:#ef4444">-0.15%</td>
-              <td class="num">2h</td>
+              <td class="num">71365.0</td><td class="num">70642.35</td><td class="num">72000.44</td>
+              <td class="num" style="color:#22c55e">+0.17%</td>
+              <td class="num">1h</td>
               <td class="num">0.57</td><td class="num">1.1</td>
               <td class="num" style="color:#22c55e">57%</td>
               <td class="num">7</td>
               <td class="dim" style="font-size:11px">crypto_rsi_whaleconfirmed</td>
               <td class="dim" style="font-size:11px">battleground</td>
             </tr><tr>
-              <td>APT</td>
-              <td style="color:#22c55e">LONG</td>
-              <td class="num">0.827</td><td class="num">0.843301</td><td class="num">0.814774</td>
-              <td class="num" style="color:#ef4444">-0.12%</td>
-              <td class="num">1h</td>
-              <td class="num">0.53</td><td class="num">1.3</td>
-              <td class="num" style="color:#22c55e">67%</td>
-              <td class="num">3</td>
-              <td class="dim" style="font-size:11px">battleground_rsi_no_regim</td>
-              <td class="dim" style="font-size:11px">dna_winner_picks</td>
-            </tr><tr>
               <td>OP</td>
               <td style="color:#22c55e">LONG</td>
               <td class="num">0.1127</td><td class="num">0.116081</td><td class="num">0.110446</td>
               <td class="num" style="color:#22c55e">+0.71%</td>
-              <td class="num">0h</td>
+              <td class="num">1h</td>
               <td class="num">0.83</td><td class="num">1.5</td>
               <td class="num" style="color:#ef4444">36%</td>
               <td class="num">3</td>
-              <td class="dim" style="font-size:11px">enhanced_ml_A_xgboost</td>
-              <td class="dim" style="font-size:11px">ml_crypto_pred</td>
-            </tr><tr>
-              <td>DOGE</td>
-              <td style="color:#22c55e">LONG</td>
-              <td class="num">0.09183</td><td class="num">0.0945849</td><td class="num">0.0899934</td>
-              <td class="num" style="color:#ef4444">-0.04%</td>
-              <td class="num">0h</td>
-              <td class="num">0.83</td><td class="num">1.5</td>
-              <td class="num" style="color:#ef4444">36%</td>
-              <td class="num">6</td>
               <td class="dim" style="font-size:11px">enhanced_ml_A_xgboost</td>
               <td class="dim" style="font-size:11px">ml_crypto_pred</td>
             </tr><tr>
@@ -2588,7 +2558,7 @@ health_multiplier: healthy=1.0, degrading=0.7, other=0.5
               <td style="color:#22c55e">LONG</td>
               <td class="num">71353.4</td><td class="num">73494.002</td><td class="num">69926.332</td>
               <td class="num" style="color:#ef4444">-0.15%</td>
-              <td class="num">0h</td>
+              <td class="num">1h</td>
               <td class="num">0.79</td><td class="num">1.5</td>
               <td class="num" style="color:#ef4444">36%</td>
               <td class="num">9</td>
@@ -2598,8 +2568,8 @@ health_multiplier: healthy=1.0, degrading=0.7, other=0.5
               <td>ETH</td>
               <td style="color:#22c55e">LONG</td>
               <td class="num">2190.94</td><td class="num">2256.6682</td><td class="num">2147.1212</td>
-              <td class="num" style="color:#22c55e">+0.05%</td>
-              <td class="num">0h</td>
+              <td class="num" style="color:#22c55e">+0.03%</td>
+              <td class="num">1h</td>
               <td class="num">0.79</td><td class="num">1.5</td>
               <td class="num" style="color:#ef4444">36%</td>
               <td class="num">11</td>
@@ -2609,19 +2579,30 @@ health_multiplier: healthy=1.0, degrading=0.7, other=0.5
               <td>ADA</td>
               <td style="color:#22c55e">LONG</td>
               <td class="num">0.2511</td><td class="num">0.258633</td><td class="num">0.246078</td>
-              <td class="num" style="color:#ef4444">-0.04%</td>
-              <td class="num">0h</td>
+              <td class="num" style="color:#ef4444">-0.16%</td>
+              <td class="num">1h</td>
               <td class="num">0.79</td><td class="num">1.5</td>
               <td class="num" style="color:#ef4444">36%</td>
               <td class="num">4</td>
               <td class="dim" style="font-size:11px">enhanced_ml_A_xgboost</td>
               <td class="dim" style="font-size:11px">ml_crypto_pred</td>
             </tr><tr>
+              <td>LINK</td>
+              <td style="color:#22c55e">LONG</td>
+              <td class="num">8.785</td><td class="num">9.04855</td><td class="num">8.6093</td>
+              <td class="num" style="color:#ef4444">-1.88%</td>
+              <td class="num">1h</td>
+              <td class="num">0.79</td><td class="num">1.5</td>
+              <td class="num" style="color:#ef4444">36%</td>
+              <td class="num">3</td>
+              <td class="dim" style="font-size:11px">enhanced_ml_A_xgboost</td>
+              <td class="dim" style="font-size:11px">ml_crypto_pred</td>
+            </tr><tr>
               <td>ETH</td>
               <td style="color:#22c55e">LONG</td>
-              <td class="num">2181.82</td><td class="num">2207.2</td><td class="num">2166.59</td>
-              <td class="num" style="color:#22c55e">+0.47%</td>
-              <td class="num">1h</td>
+              <td class="num">2191.4</td><td class="num">2216.89</td><td class="num">2176.1</td>
+              <td class="num" style="color:#22c55e">+0.01%</td>
+              <td class="num">0h</td>
               <td class="num">0.67</td><td class="num">1.7</td>
               <td class="num" style="color:#22c55e">100%</td>
               <td class="num">11</td>
@@ -2631,30 +2612,19 @@ health_multiplier: healthy=1.0, degrading=0.7, other=0.5
               <td>NEAR</td>
               <td style="color:#22c55e">LONG</td>
               <td class="num">1.333</td><td class="num">1.37299</td><td class="num">1.30634</td>
-              <td class="num" style="color:#ef4444">-0.38%</td>
-              <td class="num">0h</td>
+              <td class="num" style="color:#ef4444">-0.30%</td>
+              <td class="num">1h</td>
               <td class="num">0.78</td><td class="num">1.5</td>
               <td class="num" style="color:#ef4444">36%</td>
               <td class="num">4</td>
               <td class="dim" style="font-size:11px">enhanced_ml_A_xgboost</td>
               <td class="dim" style="font-size:11px">ml_crypto_pred</td>
             </tr><tr>
-              <td>BNB</td>
-              <td style="color:#22c55e">LONG</td>
-              <td class="num">600.45</td><td class="num">627.83196429</td><td class="num">582.19535714</td>
-              <td class="num" style="color:#22c55e">+3.27%</td>
-              <td class="num">1h</td>
-              <td class="num">0.67</td><td class="num">1.5</td>
-              <td class="num" style="color:#ef4444">20%</td>
-              <td class="num">7</td>
-              <td class="dim" style="font-size:11px">BTC 4H RSI+MACD Confluenc</td>
-              <td class="dim" style="font-size:11px">aggregated_picks</td>
-            </tr><tr>
               <td>NEAR</td>
               <td style="color:#22c55e">LONG</td>
               <td class="num">1.35</td><td class="num">1.43152286</td><td class="num">1.30923857</td>
-              <td class="num" style="color:#ef4444">-1.63%</td>
-              <td class="num">1h</td>
+              <td class="num" style="color:#ef4444">-1.56%</td>
+              <td class="num">0h</td>
               <td class="num">0.99</td><td class="num">2.0</td>
               <td class="num" style="color:#ef4444">35%</td>
               <td class="num">4</td>
@@ -2676,45 +2646,89 @@ health_multiplier: healthy=1.0, degrading=0.7, other=0.5
               <td style="color:#ef4444">SHORT</td>
               <td class="num">71246.0</td><td class="num">68303.74194445</td><td class="num">73027.15</td>
               <td class="num" style="color:#888">+0.00%</td>
-              <td class="num">19h</td>
+              <td class="num">20h</td>
               <td class="num">0.75</td><td class="num">1.6</td>
               <td class="num" style="color:#22c55e">64%</td>
               <td class="num">7</td>
               <td class="dim" style="font-size:11px">breakout_b_ml</td>
               <td class="dim" style="font-size:11px">breakout_b_ml</td>
             </tr><tr>
-              <td>DOGE</td>
+              <td>OP</td>
               <td style="color:#22c55e">LONG</td>
-              <td class="num">0.0916</td><td class="num">0.09317955</td><td class="num">0.09065415994486889</td>
-              <td class="num" style="color:#22c55e">+0.21%</td>
-              <td class="num">1h</td>
+              <td class="num">0.1126</td><td class="num">0.11544305</td><td class="num">0.11089757410817198</td>
+              <td class="num" style="color:#22c55e">+0.80%</td>
+              <td class="num">0h</td>
               <td class="num">0.99</td><td class="num">1.7</td>
+              <td class="num" style="color:#ef4444">35%</td>
+              <td class="num">3</td>
+              <td class="dim" style="font-size:11px">super signal (super) via </td>
+              <td class="dim" style="font-size:11px">super_signals</td>
+            </tr><tr>
+              <td>BNB</td>
+              <td style="color:#22c55e">LONG</td>
+              <td class="num">620.1</td><td class="num">643.35375</td><td class="num">604.5975</td>
+              <td class="num" style="color:#888">+0.00%</td>
+              <td class="num">34h</td>
+              <td class="num">0.75</td><td class="num">1.5</td>
+              <td class="num" style="color:#22c55e">64%</td>
+              <td class="num">6</td>
+              <td class="dim" style="font-size:11px">breakout_b_ml</td>
+              <td class="dim" style="font-size:11px">breakout_b_ml</td>
+            </tr><tr>
+              <td>BTC</td>
+              <td style="color:#22c55e">LONG</td>
+              <td class="num">71970.6</td><td class="num">75376.78928571</td><td class="num">69699.80714286</td>
+              <td class="num" style="color:#ef4444">-1.01%</td>
+              <td class="num">0h</td>
+              <td class="num">0.99</td><td class="num">1.5</td>
+              <td class="num" style="color:#ef4444">35%</td>
+              <td class="num">9</td>
+              <td class="dim" style="font-size:11px">super signal (super) via </td>
+              <td class="dim" style="font-size:11px">super_signals</td>
+            </tr><tr>
+              <td>BNB</td>
+              <td style="color:#22c55e">LONG</td>
+              <td class="num">600.45</td><td class="num">627.83196429</td><td class="num">582.19535714</td>
+              <td class="num" style="color:#22c55e">+3.27%</td>
+              <td class="num">0h</td>
+              <td class="num">0.99</td><td class="num">1.5</td>
               <td class="num" style="color:#ef4444">35%</td>
               <td class="num">6</td>
               <td class="dim" style="font-size:11px">super signal (super) via </td>
               <td class="dim" style="font-size:11px">super_signals</td>
             </tr><tr>
-              <td>DOT</td>
+              <td>SOL</td>
               <td style="color:#22c55e">LONG</td>
-              <td class="num">1.252</td><td class="num">1.27881735</td><td class="num">1.235941704135804</td>
-              <td class="num" style="color:#22c55e">+0.24%</td>
-              <td class="num">1h</td>
-              <td class="num">0.99</td><td class="num">1.7</td>
+              <td class="num">85.06</td><td class="num">91.29785714</td><td class="num">80.90142857</td>
+              <td class="num" style="color:#22c55e">+0.59%</td>
+              <td class="num">0h</td>
+              <td class="num">0.99</td><td class="num">1.5</td>
               <td class="num" style="color:#ef4444">35%</td>
-              <td class="num">3</td>
+              <td class="num">10</td>
               <td class="dim" style="font-size:11px">super signal (super) via </td>
               <td class="dim" style="font-size:11px">super_signals</td>
             </tr><tr>
-              <td>OP</td>
+              <td>ETH</td>
               <td style="color:#22c55e">LONG</td>
-              <td class="num">0.1133</td><td class="num">0.11622686</td><td class="num">0.11154738758785818</td>
-              <td class="num" style="color:#22c55e">+0.18%</td>
-              <td class="num">1h</td>
-              <td class="num">0.99</td><td class="num">1.7</td>
+              <td class="num">2232.7</td><td class="num">2382.7225</td><td class="num">2132.685</td>
+              <td class="num" style="color:#ef4444">-1.84%</td>
+              <td class="num">0h</td>
+              <td class="num">0.99</td><td class="num">1.5</td>
               <td class="num" style="color:#ef4444">35%</td>
-              <td class="num">3</td>
+              <td class="num">11</td>
               <td class="dim" style="font-size:11px">super signal (super) via </td>
               <td class="dim" style="font-size:11px">super_signals</td>
+            </tr><tr>
+              <td>SOL</td>
+              <td style="color:#22c55e">LONG</td>
+              <td class="num">85.56</td><td class="num">91.2957</td><td class="num">81.7362</td>
+              <td class="num" style="color:#888">+0.00%</td>
+              <td class="num">34h</td>
+              <td class="num">0.65</td><td class="num">1.5</td>
+              <td class="num" style="color:#22c55e">64%</td>
+              <td class="num">10</td>
+              <td class="dim" style="font-size:11px">breakout_b_ml</td>
+              <td class="dim" style="font-size:11px">breakout_b_ml</td>
             </tr></tbody></table>
 
       <h3>E) Mercury AI Recommended Scoring (FWD-weighted)</h3>
@@ -2727,91 +2741,91 @@ Key change: FWD WR weight increased from 0.25→0.30, R:R removed, trust tier ad
       
         <div class="sim-summary">
           <span><b>20</b> picks</span>
-          <span>WR: <b style="color:#888">50.0%</b></span>
-          <span>Total PnL: <b style="color:#22c55e">+0.68%</b> (unrealized)</span>
-          <span>PF: <b style="color:#22c55e">1.26</b></span>
-          <span>Avg PnL: <b style="color:#22c55e">+0.03%</b></span>
-          <span>Worst pick: <b style="color:var(--red)">-1.63%</b></span>
-          <span>12 symbols</span>
+          <span>WR: <b style="color:#ef4444">43.8%</b></span>
+          <span>Total PnL: <b style="color:#ef4444">-0.19%</b> (unrealized)</span>
+          <span>PF: <b style="color:#ef4444">0.97</b></span>
+          <span>Avg PnL: <b style="color:#ef4444">-0.01%</b></span>
+          <span>Worst pick: <b style="color:var(--red)">-1.88%</b></span>
+          <span>13 symbols</span>
           <span>{'LONG': 18, 'SHORT': 2}</span>
           <span>Hold: avg 7h, max 34h</span>
-          <span style="color:var(--yellow)">Overlap: Top 10 Score: 8 shared; Top 20 Score: 10 shared; Top 20 Vetted (FWD WR≥55%, Trades≥10): 9 shared; Top 20 High Agreement (≥3 systems): 11 shared; Mercury Strict (FWD≥30t, WR≥55%, PF≥1.2): 6 shared; Grok Top 20 (Hard-gated + Normalized): 6 shared</span>
+          <span style="color:var(--yellow)">Overlap: Top 10 Score: 8 shared; Top 20 Score: 11 shared; Top 20 Vetted (FWD WR≥55%, Trades≥10): 8 shared; Top 20 High Agreement (≥3 systems): 10 shared; Mercury Strict (FWD≥30t, WR≥55%, PF≥1.2): 5 shared; Grok Top 20 (Hard-gated + Normalized): 5 shared</span>
         </div>
         <table><thead><tr>
           <th>Symbol</th><th>Dir</th><th>Entry</th><th>TP</th><th>SL</th><th>PnL (unreal.)</th>
           <th>Age(h)</th><th>Conf</th><th>R:R</th><th>FWD WR</th><th>Agree</th><th>Strategy</th><th>System</th>
         </tr></thead><tbody><tr>
-              <td>DOT</td>
-              <td style="color:#22c55e">LONG</td>
-              <td class="num">1.254</td><td class="num">1.2852919386229171</td><td class="num">1.2383540306885414</td>
-              <td class="num" style="color:#22c55e">+0.08%</td>
-              <td class="num">0h</td>
-              <td class="num">0.75</td><td class="num">2.0</td>
-              <td class="num" style="color:#22c55e">68%</td>
-              <td class="num">3</td>
-              <td class="dim" style="font-size:11px">st_fear_greed_contrarian</td>
-              <td class="dim" style="font-size:11px">claude_gainer_st</td>
-            </tr><tr>
               <td>OP</td>
               <td style="color:#22c55e">LONG</td>
-              <td class="num">0.1127</td><td class="num">0.11608342321222746</td><td class="num">0.11100828839388625</td>
-              <td class="num" style="color:#22c55e">+0.71%</td>
+              <td class="num">0.1126</td><td class="num">0.11600485178365605</td><td class="num">0.11089757410817198</td>
+              <td class="num" style="color:#22c55e">+0.80%</td>
               <td class="num">0h</td>
               <td class="num">0.75</td><td class="num">2.0</td>
-              <td class="num" style="color:#22c55e">68%</td>
+              <td class="num" style="color:#22c55e">69%</td>
               <td class="num">3</td>
               <td class="dim" style="font-size:11px">st_fear_greed_contrarian</td>
               <td class="dim" style="font-size:11px">claude_gainer_st</td>
             </tr><tr>
               <td>ETH</td>
               <td style="color:#22c55e">LONG</td>
-              <td class="num">2181.82</td><td class="num">2207.2</td><td class="num">2166.59</td>
-              <td class="num" style="color:#22c55e">+0.47%</td>
-              <td class="num">2h</td>
+              <td class="num">2191.4</td><td class="num">2216.89</td><td class="num">2176.1</td>
+              <td class="num" style="color:#22c55e">+0.01%</td>
+              <td class="num">1h</td>
               <td class="num">0.73</td><td class="num">1.7</td>
               <td class="num" style="color:#22c55e">66%</td>
               <td class="num">11</td>
               <td class="dim" style="font-size:11px">drawdown_recovery_rsi_eth</td>
-              <td class="dim" style="font-size:11px">battleground</td>
+              <td class="dim" style="font-size:11px">fc_crypto_pro</td>
+            </tr><tr>
+              <td>LTC</td>
+              <td style="color:#22c55e">LONG</td>
+              <td class="num">53.82</td><td class="num">54.55567460252541</td><td class="num">53.4521626987373</td>
+              <td class="num" style="color:#ef4444">-0.17%</td>
+              <td class="num">0h</td>
+              <td class="num">0.75</td><td class="num">2.0</td>
+              <td class="num" style="color:#22c55e">69%</td>
+              <td class="num">1</td>
+              <td class="dim" style="font-size:11px">st_fear_greed_contrarian</td>
+              <td class="dim" style="font-size:11px">claude_gainer_st</td>
             </tr><tr>
               <td>APT</td>
               <td style="color:#22c55e">LONG</td>
               <td class="num">0.827</td><td class="num">0.843301</td><td class="num">0.814774</td>
-              <td class="num" style="color:#ef4444">-0.12%</td>
-              <td class="num">1h</td>
+              <td class="num" style="color:#ef4444">-0.36%</td>
+              <td class="num">2h</td>
               <td class="num">0.53</td><td class="num">1.3</td>
               <td class="num" style="color:#22c55e">67%</td>
-              <td class="num">3</td>
+              <td class="num">2</td>
               <td class="dim" style="font-size:11px">battleground_rsi_no_regim</td>
               <td class="dim" style="font-size:11px">dna_winner_picks</td>
             </tr><tr>
-              <td>DOGE</td>
-              <td style="color:#22c55e">LONG</td>
-              <td class="num">0.0916</td><td class="num">0.09349168011026221</td><td class="num">0.09065415994486889</td>
-              <td class="num" style="color:#22c55e">+0.21%</td>
-              <td class="num">1h</td>
-              <td class="num">0.67</td><td class="num">2.0</td>
-              <td class="num" style="color:#22c55e">68%</td>
-              <td class="num">6</td>
-              <td class="dim" style="font-size:11px">st_fear_greed_contrarian</td>
-              <td class="dim" style="font-size:11px">aggregated_picks</td>
-            </tr><tr>
               <td>UNI</td>
               <td style="color:#22c55e">LONG</td>
-              <td class="num">3.084</td><td class="num">3.1636345632189817</td><td class="num">3.044182718390509</td>
-              <td class="num" style="color:#ef4444">-0.10%</td>
+              <td class="num">3.083</td><td class="num">3.1628488489332676</td><td class="num">3.0430755755333663</td>
+              <td class="num" style="color:#ef4444">-0.36%</td>
               <td class="num">0h</td>
               <td class="num">0.75</td><td class="num">2.0</td>
-              <td class="num" style="color:#22c55e">68%</td>
+              <td class="num" style="color:#22c55e">69%</td>
               <td class="num">0</td>
               <td class="dim" style="font-size:11px">st_fear_greed_contrarian</td>
               <td class="dim" style="font-size:11px">claude_gainer_st</td>
             </tr><tr>
+              <td>FET</td>
+              <td style="color:#22c55e">LONG</td>
+              <td class="num">0.2331</td><td class="num">0.25641</td><td class="num">0.216783</td>
+              <td class="num" style="color:#22c55e">+4.03%</td>
+              <td class="num">6h</td>
+              <td class="num">0.84</td><td class="num">1.4</td>
+              <td class="num" style="color:#ef4444">33%</td>
+              <td class="num">2</td>
+              <td class="dim" style="font-size:11px">ml_enhanced_FETUSDT_1d_B_</td>
+              <td class="dim" style="font-size:11px">alpha_engine</td>
+            </tr><tr>
               <td>BTC</td>
               <td style="color:#ef4444">SHORT</td>
-              <td class="num">71141.0</td><td class="num">70420.62</td><td class="num">71774.44</td>
-              <td class="num" style="color:#ef4444">-0.15%</td>
-              <td class="num">2h</td>
+              <td class="num">71365.0</td><td class="num">70642.35</td><td class="num">72000.44</td>
+              <td class="num" style="color:#22c55e">+0.17%</td>
+              <td class="num">1h</td>
               <td class="num">0.57</td><td class="num">1.1</td>
               <td class="num" style="color:#22c55e">57%</td>
               <td class="num">7</td>
@@ -2820,9 +2834,9 @@ Key change: FWD WR weight increased from 0.25→0.30, R:R removed, trust tier ad
             </tr><tr>
               <td>ETH</td>
               <td style="color:#22c55e">LONG</td>
-              <td class="num">2181.82</td><td class="num">2207.2</td><td class="num">2166.59</td>
-              <td class="num" style="color:#22c55e">+0.47%</td>
-              <td class="num">1h</td>
+              <td class="num">2191.4</td><td class="num">2216.89</td><td class="num">2176.1</td>
+              <td class="num" style="color:#22c55e">+0.01%</td>
+              <td class="num">0h</td>
               <td class="num">0.67</td><td class="num">1.7</td>
               <td class="num" style="color:#22c55e">100%</td>
               <td class="num">11</td>
@@ -2844,21 +2858,10 @@ Key change: FWD WR weight increased from 0.25→0.30, R:R removed, trust tier ad
               <td style="color:#22c55e">LONG</td>
               <td class="num">0.1127</td><td class="num">0.116081</td><td class="num">0.110446</td>
               <td class="num" style="color:#22c55e">+0.71%</td>
-              <td class="num">0h</td>
+              <td class="num">1h</td>
               <td class="num">0.83</td><td class="num">1.5</td>
               <td class="num" style="color:#ef4444">36%</td>
               <td class="num">3</td>
-              <td class="dim" style="font-size:11px">enhanced_ml_A_xgboost</td>
-              <td class="dim" style="font-size:11px">ml_crypto_pred</td>
-            </tr><tr>
-              <td>DOGE</td>
-              <td style="color:#22c55e">LONG</td>
-              <td class="num">0.09183</td><td class="num">0.0945849</td><td class="num">0.0899934</td>
-              <td class="num" style="color:#ef4444">-0.04%</td>
-              <td class="num">0h</td>
-              <td class="num">0.83</td><td class="num">1.5</td>
-              <td class="num" style="color:#ef4444">36%</td>
-              <td class="num">6</td>
               <td class="dim" style="font-size:11px">enhanced_ml_A_xgboost</td>
               <td class="dim" style="font-size:11px">ml_crypto_pred</td>
             </tr><tr>
@@ -2866,7 +2869,7 @@ Key change: FWD WR weight increased from 0.25→0.30, R:R removed, trust tier ad
               <td style="color:#ef4444">SHORT</td>
               <td class="num">71246.0</td><td class="num">68303.74194445</td><td class="num">73027.15</td>
               <td class="num" style="color:#888">+0.00%</td>
-              <td class="num">19h</td>
+              <td class="num">20h</td>
               <td class="num">0.75</td><td class="num">1.6</td>
               <td class="num" style="color:#22c55e">64%</td>
               <td class="num">7</td>
@@ -2880,7 +2883,7 @@ Key change: FWD WR weight increased from 0.25→0.30, R:R removed, trust tier ad
               <td class="num">34h</td>
               <td class="num">0.75</td><td class="num">1.5</td>
               <td class="num" style="color:#22c55e">64%</td>
-              <td class="num">7</td>
+              <td class="num">6</td>
               <td class="dim" style="font-size:11px">breakout_b_ml</td>
               <td class="dim" style="font-size:11px">breakout_b_ml</td>
             </tr><tr>
@@ -2888,7 +2891,7 @@ Key change: FWD WR weight increased from 0.25→0.30, R:R removed, trust tier ad
               <td style="color:#22c55e">LONG</td>
               <td class="num">71353.4</td><td class="num">73494.002</td><td class="num">69926.332</td>
               <td class="num" style="color:#ef4444">-0.15%</td>
-              <td class="num">0h</td>
+              <td class="num">1h</td>
               <td class="num">0.79</td><td class="num">1.5</td>
               <td class="num" style="color:#ef4444">36%</td>
               <td class="num">9</td>
@@ -2898,8 +2901,8 @@ Key change: FWD WR weight increased from 0.25→0.30, R:R removed, trust tier ad
               <td>ETH</td>
               <td style="color:#22c55e">LONG</td>
               <td class="num">2190.94</td><td class="num">2256.6682</td><td class="num">2147.1212</td>
-              <td class="num" style="color:#22c55e">+0.05%</td>
-              <td class="num">0h</td>
+              <td class="num" style="color:#22c55e">+0.03%</td>
+              <td class="num">1h</td>
               <td class="num">0.79</td><td class="num">1.5</td>
               <td class="num" style="color:#ef4444">36%</td>
               <td class="num">11</td>
@@ -2909,19 +2912,30 @@ Key change: FWD WR weight increased from 0.25→0.30, R:R removed, trust tier ad
               <td>ADA</td>
               <td style="color:#22c55e">LONG</td>
               <td class="num">0.2511</td><td class="num">0.258633</td><td class="num">0.246078</td>
-              <td class="num" style="color:#ef4444">-0.04%</td>
-              <td class="num">0h</td>
+              <td class="num" style="color:#ef4444">-0.16%</td>
+              <td class="num">1h</td>
               <td class="num">0.79</td><td class="num">1.5</td>
               <td class="num" style="color:#ef4444">36%</td>
               <td class="num">4</td>
               <td class="dim" style="font-size:11px">enhanced_ml_A_xgboost</td>
               <td class="dim" style="font-size:11px">ml_crypto_pred</td>
             </tr><tr>
+              <td>LINK</td>
+              <td style="color:#22c55e">LONG</td>
+              <td class="num">8.785</td><td class="num">9.04855</td><td class="num">8.6093</td>
+              <td class="num" style="color:#ef4444">-1.88%</td>
+              <td class="num">1h</td>
+              <td class="num">0.79</td><td class="num">1.5</td>
+              <td class="num" style="color:#ef4444">36%</td>
+              <td class="num">3</td>
+              <td class="dim" style="font-size:11px">enhanced_ml_A_xgboost</td>
+              <td class="dim" style="font-size:11px">ml_crypto_pred</td>
+            </tr><tr>
               <td>NEAR</td>
               <td style="color:#22c55e">LONG</td>
               <td class="num">1.333</td><td class="num">1.37299</td><td class="num">1.30634</td>
-              <td class="num" style="color:#ef4444">-0.38%</td>
-              <td class="num">0h</td>
+              <td class="num" style="color:#ef4444">-0.30%</td>
+              <td class="num">1h</td>
               <td class="num">0.78</td><td class="num">1.5</td>
               <td class="num" style="color:#ef4444">36%</td>
               <td class="num">4</td>
@@ -2942,22 +2956,22 @@ Key change: FWD WR weight increased from 0.25→0.30, R:R removed, trust tier ad
               <td>NEAR</td>
               <td style="color:#22c55e">LONG</td>
               <td class="num">1.35</td><td class="num">1.43152286</td><td class="num">1.30923857</td>
-              <td class="num" style="color:#ef4444">-1.63%</td>
-              <td class="num">1h</td>
+              <td class="num" style="color:#ef4444">-1.56%</td>
+              <td class="num">0h</td>
               <td class="num">0.99</td><td class="num">2.0</td>
               <td class="num" style="color:#ef4444">35%</td>
               <td class="num">4</td>
               <td class="dim" style="font-size:11px">super signal (super) via </td>
               <td class="dim" style="font-size:11px">super_signals</td>
             </tr><tr>
-              <td>SOL</td>
+              <td>BTC</td>
               <td style="color:#22c55e">LONG</td>
-              <td class="num">85.06</td><td class="num">91.29785714</td><td class="num">80.90142857</td>
-              <td class="num" style="color:#22c55e">+0.59%</td>
-              <td class="num">1h</td>
+              <td class="num">71970.6</td><td class="num">75376.78928571</td><td class="num">69699.80714286</td>
+              <td class="num" style="color:#ef4444">-1.01%</td>
+              <td class="num">0h</td>
               <td class="num">0.99</td><td class="num">1.5</td>
               <td class="num" style="color:#ef4444">35%</td>
-              <td class="num">10</td>
+              <td class="num">9</td>
               <td class="dim" style="font-size:11px">super signal (super) via </td>
               <td class="dim" style="font-size:11px">super_signals</td>
             </tr></tbody></table>
@@ -2966,81 +2980,70 @@ Key change: FWD WR weight increased from 0.25→0.30, R:R removed, trust tier ad
       <p class="dim">Only strategies with substantial forward validation and proven profitability. This is the most conservative filter.</p>
       
         <div class="sim-summary">
-          <span><b>6</b> picks</span>
-          <span>WR: <b style="color:#22c55e">66.7%</b></span>
-          <span>Total PnL: <b style="color:#22c55e">+1.22%</b> (unrealized)</span>
-          <span>PF: <b style="color:#22c55e">5.88</b></span>
-          <span>Avg PnL: <b style="color:#22c55e">+0.20%</b></span>
-          <span>Worst pick: <b style="color:var(--red)">-0.15%</b></span>
-          <span>6 symbols</span>
-          <span>{'LONG': 5, 'SHORT': 1}</span>
-          <span>Hold: avg 1h, max 2h</span>
-          <span style="color:var(--yellow)">Overlap: Top 10 Score: 6 shared; Top 20 Score: 6 shared; Top 20 Vetted (FWD WR≥55%, Trades≥10): 6 shared; Top 20 High Agreement (≥3 systems): 5 shared; Mercury Top 20 (FWD-weighted): 6 shared; Grok Top 20 (Hard-gated + Normalized): 6 shared</span>
+          <span><b>5</b> picks</span>
+          <span>WR: <b style="color:#22c55e">60.0%</b></span>
+          <span>Total PnL: <b style="color:#22c55e">+0.45%</b> (unrealized)</span>
+          <span>PF: <b style="color:#22c55e">1.85</b></span>
+          <span>Avg PnL: <b style="color:#22c55e">+0.09%</b></span>
+          <span>Worst pick: <b style="color:var(--red)">-0.36%</b></span>
+          <span>5 symbols</span>
+          <span>{'LONG': 4, 'SHORT': 1}</span>
+          <span>Hold: avg 0h, max 1h</span>
+          <span style="color:var(--yellow)">Overlap: Top 10 Score: 5 shared; Top 20 Score: 5 shared; Top 20 Vetted (FWD WR≥55%, Trades≥10): 5 shared; Top 20 High Agreement (≥3 systems): 3 shared; Mercury Top 20 (FWD-weighted): 5 shared; Grok Top 20 (Hard-gated + Normalized): 5 shared</span>
         </div>
         <table><thead><tr>
           <th>Symbol</th><th>Dir</th><th>Entry</th><th>TP</th><th>SL</th><th>PnL (unreal.)</th>
           <th>Age(h)</th><th>Conf</th><th>R:R</th><th>FWD WR</th><th>Agree</th><th>Strategy</th><th>System</th>
         </tr></thead><tbody><tr>
-              <td>DOT</td>
-              <td style="color:#22c55e">LONG</td>
-              <td class="num">1.254</td><td class="num">1.2852919386229171</td><td class="num">1.2383540306885414</td>
-              <td class="num" style="color:#22c55e">+0.08%</td>
-              <td class="num">0h</td>
-              <td class="num">0.75</td><td class="num">2.0</td>
-              <td class="num" style="color:#22c55e">68%</td>
-              <td class="num">3</td>
-              <td class="dim" style="font-size:11px">st_fear_greed_contrarian</td>
-              <td class="dim" style="font-size:11px">claude_gainer_st</td>
-            </tr><tr>
               <td>OP</td>
               <td style="color:#22c55e">LONG</td>
-              <td class="num">0.1127</td><td class="num">0.11608342321222746</td><td class="num">0.11100828839388625</td>
-              <td class="num" style="color:#22c55e">+0.71%</td>
+              <td class="num">0.1126</td><td class="num">0.11600485178365605</td><td class="num">0.11089757410817198</td>
+              <td class="num" style="color:#22c55e">+0.80%</td>
               <td class="num">0h</td>
               <td class="num">0.75</td><td class="num">2.0</td>
-              <td class="num" style="color:#22c55e">68%</td>
+              <td class="num" style="color:#22c55e">69%</td>
               <td class="num">3</td>
               <td class="dim" style="font-size:11px">st_fear_greed_contrarian</td>
               <td class="dim" style="font-size:11px">claude_gainer_st</td>
             </tr><tr>
               <td>ETH</td>
               <td style="color:#22c55e">LONG</td>
-              <td class="num">2181.82</td><td class="num">2207.2</td><td class="num">2166.59</td>
-              <td class="num" style="color:#22c55e">+0.47%</td>
-              <td class="num">2h</td>
+              <td class="num">2191.4</td><td class="num">2216.89</td><td class="num">2176.1</td>
+              <td class="num" style="color:#22c55e">+0.01%</td>
+              <td class="num">1h</td>
               <td class="num">0.73</td><td class="num">1.7</td>
               <td class="num" style="color:#22c55e">66%</td>
               <td class="num">11</td>
               <td class="dim" style="font-size:11px">drawdown_recovery_rsi_eth</td>
-              <td class="dim" style="font-size:11px">battleground</td>
+              <td class="dim" style="font-size:11px">fc_crypto_pro</td>
             </tr><tr>
-              <td>DOGE</td>
+              <td>LTC</td>
               <td style="color:#22c55e">LONG</td>
-              <td class="num">0.0916</td><td class="num">0.09349168011026221</td><td class="num">0.09065415994486889</td>
-              <td class="num" style="color:#22c55e">+0.21%</td>
-              <td class="num">1h</td>
-              <td class="num">0.67</td><td class="num">2.0</td>
-              <td class="num" style="color:#22c55e">68%</td>
-              <td class="num">6</td>
+              <td class="num">53.82</td><td class="num">54.55567460252541</td><td class="num">53.4521626987373</td>
+              <td class="num" style="color:#ef4444">-0.17%</td>
+              <td class="num">0h</td>
+              <td class="num">0.75</td><td class="num">2.0</td>
+              <td class="num" style="color:#22c55e">69%</td>
+              <td class="num">1</td>
               <td class="dim" style="font-size:11px">st_fear_greed_contrarian</td>
-              <td class="dim" style="font-size:11px">aggregated_picks</td>
+              <td class="dim" style="font-size:11px">claude_gainer_st</td>
             </tr><tr>
               <td>UNI</td>
               <td style="color:#22c55e">LONG</td>
-              <td class="num">3.084</td><td class="num">3.1636345632189817</td><td class="num">3.044182718390509</td>
-              <td class="num" style="color:#ef4444">-0.10%</td>
+              <td class="num">3.083</td><td class="num">3.1628488489332676</td><td class="num">3.0430755755333663</td>
+              <td class="num" style="color:#ef4444">-0.36%</td>
               <td class="num">0h</td>
               <td class="num">0.75</td><td class="num">2.0</td>
-              <td class="num" style="color:#22c55e">68%</td>
+              <td class="num" style="color:#22c55e">69%</td>
               <td class="num">0</td>
               <td class="dim" style="font-size:11px">st_fear_greed_contrarian</td>
               <td class="dim" style="font-size:11px">claude_gainer_st</td>
             </tr><tr>
               <td>BTC</td>
               <td style="color:#ef4444">SHORT</td>
-              <td class="num">71141.0</td><td class="num">70420.62</td><td class="num">71774.44</td>
-              <td class="num" style="color:#ef4444">-0.15%</td>
-              <td class="num">2h</td>
+              <td class="num">71365.0</td><td class="num">70642.35</td><td class="num">72000.44</td>
+              <td class="num" style="color:#22c55e">+0.17%</td>
+              <td class="num">1h</td>
               <td class="num">0.57</td><td class="num">1.1</td>
               <td class="num" style="color:#22c55e">57%</td>
               <td class="num">7</td>
@@ -3060,16 +3063,16 @@ score = 0.30 × norm_wr + 0.25 × norm_pf + 0.20 × confidence + 0.15 × (agreem
       </div>
       
         <div class="sim-summary">
-          <span><b>6</b> picks</span>
-          <span>WR: <b style="color:#22c55e">66.7%</b></span>
-          <span>Total PnL: <b style="color:#22c55e">+1.22%</b> (unrealized)</span>
-          <span>PF: <b style="color:#22c55e">5.88</b></span>
-          <span>Avg PnL: <b style="color:#22c55e">+0.20%</b></span>
-          <span>Worst pick: <b style="color:var(--red)">-0.15%</b></span>
-          <span>6 symbols</span>
-          <span>{'LONG': 5, 'SHORT': 1}</span>
-          <span>Hold: avg 1h, max 2h</span>
-          <span style="color:var(--yellow)">Overlap: Top 10 Score: 6 shared; Top 20 Score: 6 shared; Top 20 Vetted (FWD WR≥55%, Trades≥10): 6 shared; Top 20 High Agreement (≥3 systems): 5 shared; Mercury Top 20 (FWD-weighted): 6 shared; Mercury Strict (FWD≥30t, WR≥55%, PF≥1.2): 6 shared</span>
+          <span><b>5</b> picks</span>
+          <span>WR: <b style="color:#22c55e">60.0%</b></span>
+          <span>Total PnL: <b style="color:#22c55e">+0.45%</b> (unrealized)</span>
+          <span>PF: <b style="color:#22c55e">1.85</b></span>
+          <span>Avg PnL: <b style="color:#22c55e">+0.09%</b></span>
+          <span>Worst pick: <b style="color:var(--red)">-0.36%</b></span>
+          <span>5 symbols</span>
+          <span>{'LONG': 4, 'SHORT': 1}</span>
+          <span>Hold: avg 0h, max 1h</span>
+          <span style="color:var(--yellow)">Overlap: Top 10 Score: 5 shared; Top 20 Score: 5 shared; Top 20 Vetted (FWD WR≥55%, Trades≥10): 5 shared; Top 20 High Agreement (≥3 systems): 3 shared; Mercury Top 20 (FWD-weighted): 5 shared; Mercury Strict (FWD≥30t, WR≥55%, PF≥1.2): 5 shared</span>
         </div>
         <table><thead><tr>
           <th>Symbol</th><th>Dir</th><th>Entry</th><th>TP</th><th>SL</th><th>PnL (unreal.)</th>
@@ -3077,64 +3080,53 @@ score = 0.30 × norm_wr + 0.25 × norm_pf + 0.20 × confidence + 0.15 × (agreem
         </tr></thead><tbody><tr>
               <td>ETH</td>
               <td style="color:#22c55e">LONG</td>
-              <td class="num">2181.82</td><td class="num">2207.2</td><td class="num">2166.59</td>
-              <td class="num" style="color:#22c55e">+0.47%</td>
-              <td class="num">2h</td>
+              <td class="num">2191.4</td><td class="num">2216.89</td><td class="num">2176.1</td>
+              <td class="num" style="color:#22c55e">+0.01%</td>
+              <td class="num">1h</td>
               <td class="num">0.73</td><td class="num">1.7</td>
               <td class="num" style="color:#22c55e">66%</td>
               <td class="num">11</td>
               <td class="dim" style="font-size:11px">drawdown_recovery_rsi_eth</td>
-              <td class="dim" style="font-size:11px">battleground</td>
-            </tr><tr>
-              <td>DOT</td>
-              <td style="color:#22c55e">LONG</td>
-              <td class="num">1.254</td><td class="num">1.2852919386229171</td><td class="num">1.2383540306885414</td>
-              <td class="num" style="color:#22c55e">+0.08%</td>
-              <td class="num">0h</td>
-              <td class="num">0.75</td><td class="num">2.0</td>
-              <td class="num" style="color:#22c55e">68%</td>
-              <td class="num">3</td>
-              <td class="dim" style="font-size:11px">st_fear_greed_contrarian</td>
-              <td class="dim" style="font-size:11px">claude_gainer_st</td>
+              <td class="dim" style="font-size:11px">fc_crypto_pro</td>
             </tr><tr>
               <td>OP</td>
               <td style="color:#22c55e">LONG</td>
-              <td class="num">0.1127</td><td class="num">0.11608342321222746</td><td class="num">0.11100828839388625</td>
-              <td class="num" style="color:#22c55e">+0.71%</td>
+              <td class="num">0.1126</td><td class="num">0.11600485178365605</td><td class="num">0.11089757410817198</td>
+              <td class="num" style="color:#22c55e">+0.80%</td>
               <td class="num">0h</td>
               <td class="num">0.75</td><td class="num">2.0</td>
-              <td class="num" style="color:#22c55e">68%</td>
+              <td class="num" style="color:#22c55e">69%</td>
               <td class="num">3</td>
               <td class="dim" style="font-size:11px">st_fear_greed_contrarian</td>
               <td class="dim" style="font-size:11px">claude_gainer_st</td>
             </tr><tr>
-              <td>DOGE</td>
+              <td>LTC</td>
               <td style="color:#22c55e">LONG</td>
-              <td class="num">0.0916</td><td class="num">0.09349168011026221</td><td class="num">0.09065415994486889</td>
-              <td class="num" style="color:#22c55e">+0.21%</td>
-              <td class="num">1h</td>
-              <td class="num">0.67</td><td class="num">2.0</td>
-              <td class="num" style="color:#22c55e">68%</td>
-              <td class="num">6</td>
+              <td class="num">53.82</td><td class="num">54.55567460252541</td><td class="num">53.4521626987373</td>
+              <td class="num" style="color:#ef4444">-0.17%</td>
+              <td class="num">0h</td>
+              <td class="num">0.75</td><td class="num">2.0</td>
+              <td class="num" style="color:#22c55e">69%</td>
+              <td class="num">1</td>
               <td class="dim" style="font-size:11px">st_fear_greed_contrarian</td>
-              <td class="dim" style="font-size:11px">aggregated_picks</td>
+              <td class="dim" style="font-size:11px">claude_gainer_st</td>
             </tr><tr>
               <td>UNI</td>
               <td style="color:#22c55e">LONG</td>
-              <td class="num">3.084</td><td class="num">3.1636345632189817</td><td class="num">3.044182718390509</td>
-              <td class="num" style="color:#ef4444">-0.10%</td>
+              <td class="num">3.083</td><td class="num">3.1628488489332676</td><td class="num">3.0430755755333663</td>
+              <td class="num" style="color:#ef4444">-0.36%</td>
               <td class="num">0h</td>
               <td class="num">0.75</td><td class="num">2.0</td>
-              <td class="num" style="color:#22c55e">68%</td>
+              <td class="num" style="color:#22c55e">69%</td>
               <td class="num">0</td>
               <td class="dim" style="font-size:11px">st_fear_greed_contrarian</td>
               <td class="dim" style="font-size:11px">claude_gainer_st</td>
             </tr><tr>
               <td>BTC</td>
               <td style="color:#ef4444">SHORT</td>
-              <td class="num">71141.0</td><td class="num">70420.62</td><td class="num">71774.44</td>
-              <td class="num" style="color:#ef4444">-0.15%</td>
-              <td class="num">2h</td>
+              <td class="num">71365.0</td><td class="num">70642.35</td><td class="num">72000.44</td>
+              <td class="num" style="color:#22c55e">+0.17%</td>
+              <td class="num">1h</td>
               <td class="num">0.57</td><td class="num">1.1</td>
               <td class="num" style="color:#22c55e">57%</td>
               <td class="num">7</td>
@@ -3182,16 +3174,16 @@ score = 0.30 × norm_wr + 0.25 × norm_pf + 0.20 × confidence + 0.15 × (agreem
           <td class="num">0.0%</td><td class="num">0</td><td class="num">0.00</td>
           <td class="num" style="color:#22c55e">75.7%</td>
           <td class="num">526</td>
-          <td class="num" style="color:#22c55e">+802.78%</td>
+          <td class="num" style="color:#22c55e">+803.26%</td>
           <td class="num" style="color:#ef4444">-75.7%</td>
         </tr><tr>
           <td><b>st_fear_greed_contrarian</b></td>
           <td class="dim" style="font-size:11px">aggregated_picks, claude_gainer_st</td>
           <td class="num">0.0%</td><td class="num">0</td><td class="num">0.00</td>
-          <td class="num" style="color:#22c55e">68.4%</td>
-          <td class="num">791</td>
-          <td class="num" style="color:#22c55e">+714.99%</td>
-          <td class="num" style="color:#ef4444">-68.4%</td>
+          <td class="num" style="color:#22c55e">68.6%</td>
+          <td class="num">790</td>
+          <td class="num" style="color:#22c55e">+720.87%</td>
+          <td class="num" style="color:#ef4444">-68.6%</td>
         </tr><tr>
           <td><b>copy_hl_lb_None</b></td>
           <td class="dim" style="font-size:11px">alpha_engine, copy_trader_intel</td>
@@ -3212,10 +3204,10 @@ score = 0.30 × norm_wr + 0.25 × norm_pf + 0.20 × confidence + 0.15 × (agreem
           <td><b>st_obv_support_divergence</b></td>
           <td class="dim" style="font-size:11px">aggregated_picks, claude_gainer_st</td>
           <td class="num">0.0%</td><td class="num">0</td><td class="num">0.00</td>
-          <td class="num" style="color:#22c55e">58.9%</td>
-          <td class="num">326</td>
-          <td class="num" style="color:#22c55e">+164.08%</td>
-          <td class="num" style="color:#ef4444">-58.9%</td>
+          <td class="num" style="color:#22c55e">58.7%</td>
+          <td class="num">327</td>
+          <td class="num" style="color:#22c55e">+163.42%</td>
+          <td class="num" style="color:#ef4444">-58.7%</td>
         </tr><tr>
           <td><b>ensemble</b></td>
           <td class="dim" style="font-size:11px">mercury2</td>
