@@ -85,6 +85,29 @@ def _norm_sym(symbol: str) -> str:
 
 
 def _forward_wr_pct(pick: dict) -> float:
+    # FIX: Check extra_json if not at top level
+    extra = pick.get("extra_json")
+    if extra:
+        if isinstance(extra, str):
+            try:
+                import json
+                extra = json.loads(extra)
+            except (json.JSONDecodeError, TypeError):
+                extra = None
+        if isinstance(extra, dict):
+            for key in ("forward_wr", "strat_fwd_wr"):
+                v = extra.get(key)
+                if v is None:
+                    continue
+                try:
+                    f = float(v)
+                    if 0 < f <= 1.0:
+                        f *= 100.0
+                    return f
+                except (TypeError, ValueError):
+                    continue
+    
+    # Check top-level fields
     for key in ("strat_fwd_wr", "forward_wr"):
         v = pick.get(key)
         if v is None:
@@ -100,6 +123,26 @@ def _forward_wr_pct(pick: dict) -> float:
 
 
 def _forward_trades_n(pick: dict) -> int:
+    # FIX: Check extra_json if not at top level
+    extra = pick.get("extra_json")
+    if extra:
+        if isinstance(extra, str):
+            try:
+                import json
+                extra = json.loads(extra)
+            except (json.JSONDecodeError, TypeError):
+                extra = None
+        if isinstance(extra, dict):
+            for key in ("forward_trades", "strat_fwd_trades"):
+                v = extra.get(key)
+                if v is None:
+                    continue
+                try:
+                    return max(int(float(v)), 0)
+                except (TypeError, ValueError):
+                    continue
+    
+    # Check top-level fields
     for key in (
         "strat_fwd_trades",
         "forward_trades",
@@ -624,6 +667,38 @@ def classify_hf_conviction_tier(
     )
 
     def _wr_elite_ok() -> bool:
+        """
+        Strict WR/elite check with hard quality gates.
+        
+        QUANT TEAM FIX (2026-04-09): Added additional gates to filter out
+        unvalidated noise that was causing high-conviction picks to perform
+        at coin-toss levels (47-52% WR).
+        
+        Gates added:
+        1. No SANDBOX/UNPROVEN/PROBATION/DEMOTED trust tiers
+        2. Kill overconfidence (conf > 0.90 with < 20 trades = anti-predictive)
+        """
+        # GATE 1: Check trust tier - no unvalidated systems in high conviction
+        if trust in ("SANDBOX", "UNPROVEN", "PROBATION", "DEMOTED"):
+            return False
+        
+        # GATE 2: Kill overconfidence - per quant analysis, extreme confidence is anti-predictive
+        conf = pick.get("confidence", 0)
+        if conf:
+            conf_val = float(conf)
+            if conf_val > 1:
+                conf_val = conf_val / 100
+            # Overconfident with insufficient track record
+            fwd_trades = pick.get("forward_trades", pick.get("strat_fwd_trades", 0))
+            try:
+                fwd_trades_val = int(fwd_trades)
+            except (TypeError, ValueError):
+                fwd_trades_val = 0
+            
+            if conf_val > 0.90 and fwd_trades_val < 20:
+                return False
+        
+        # Main gate: n, wr, elite thresholds
         return n >= min_n and wr >= min_wr and emin <= elite <= emax
 
     # Tier S — fear/greed core symbols, PROVEN, LONG, bull/neutral regime
@@ -662,13 +737,31 @@ def classify_hf_conviction_tier(
         return "A", ["tier_a_alt_short_bear_regime"]
 
     # Tier B — major LONG + PROVEN
+    # QUANT TEAM FIX: Add overconfidence and trust tier gates to this bypass path
     if (
         is_crypto
         and sym in tier_b_majors
         and direction in ("LONG", "BUY")
         and trust == "PROVEN"
     ):
-        return "B", ["tier_b_major_long_proven"]
+        # Apply hard gates before allowing Tier B
+        if trust in ("SANDBOX", "UNPROVEN", "PROBATION", "DEMOTED"):
+            pass  # Fall through to None
+        else:
+            # Check overconfidence
+            conf = pick.get("confidence", 0)
+            if conf:
+                conf_val = float(conf)
+                if conf_val > 1:
+                    conf_val = conf_val / 100
+                fwd_trades_val = n  # Use the already-parsed n
+                if conf_val > 0.90 and fwd_trades_val < 20:
+                    pass  # Fall through to None
+                else:
+                    return "B", ["tier_b_major_long_proven"]
+            else:
+                return "B", ["tier_b_major_long_proven"]
+    # End of Tier B major path
 
     # Tier B — INTRADAY + BUY technical
     tf = str(pick.get("trade_timeframe") or pick.get("timeframe") or "").upper()
@@ -701,6 +794,7 @@ def classify_hf_conviction_tier(
     mc_ok = bool(pick.get("mc_verified"))
 
     # Score criteria against data-driven thresholds
+    # QUANT TEAM FIX: Apply hard gates to bypass paths too
     bypass_criteria_met = sum([
         conf_val >= 0.80,       # Confidence 0.80+ → 77% WR in closed picks
         elite_val >= 60,        # Elite composite quality floor
@@ -709,12 +803,24 @@ def classify_hf_conviction_tier(
         mc_ok,                  # Monte Carlo verified edge
     ])
 
-    if bypass_criteria_met >= 4:
+    # Hard gates apply to bypass paths too - don't let unvalidated noise through
+    def _bypass_allowed() -> bool:
+        # GATE: No SANDBOX/UNPROVEN/PROBATION/DEMOTED in high conviction
+        if trust in ("SANDBOX", "UNPROVEN", "PROBATION", "DEMOTED"):
+            return False
+        # GATE: Kill overconfidence (anti-predictive per quant analysis)
+        if conf_val > 0.90 and n < 20:
+            return False
+        return True
+
+    if not _bypass_allowed():
+        # Fall through to check non-crypto or return None
+        pass
+    elif bypass_criteria_met >= 4:
         # ALL four-of-five: premium quality — Tier A
         reasons = ["bypass_tier_a_4of5_quality_criteria"]
         return "A", reasons
-
-    if bypass_criteria_met >= 3 and conf_val >= 0.75:
+    elif bypass_criteria_met >= 3 and conf_val >= 0.75:
         # Three-of-five with minimum confidence — Tier B
         reasons = [f"bypass_tier_b_3of5_criteria_conf{conf_val:.2f}"]
         return "B", reasons
