@@ -1,29 +1,30 @@
 {
-  "generated_at": "2026-04-10T00:49:32.280179+00:00",
+  "generated_at": "2026-04-10T01:44:16.657322+00:00",
   "metrics": {
-    "total_non_crypto": 29,
-    "flagged_count": 1,
-    "pass_count": 28,
-    "pass_rate": 96.6,
-    "avg_confidence": 0.671,
-    "avg_risk_reward": 1.53,
+    "total_non_crypto": 34,
+    "flagged_count": 3,
+    "pass_count": 31,
+    "pass_rate": 91.2,
+    "avg_confidence": 0.636,
+    "avg_risk_reward": 1.52,
     "direction_balance": {
       "long": 17,
-      "short": 12,
-      "ratio": "17L/12S",
-      "pct_long": 58.6
+      "short": 17,
+      "ratio": "17L/17S",
+      "pct_long": 50.0
     },
     "freshness_hours": 0.0,
     "coverage": {
       "stocks": 4,
-      "forex": 7,
+      "forex": 8,
       "equity": 6,
-      "commodity": 12
+      "commodity": 15,
+      "index": 1
     }
   },
   "flagged_picks": [
     {
-      "id": "multi_asset_cftc_cot_commercial_signal::CL=F::2026-04-10_0049",
+      "id": "multi_asset_cftc_cot_commercial_signal::CL=F::2026-04-10_0144",
       "symbol": "CL=F",
       "category": "commodity",
       "strategy": "cftc_cot_commercial_signal",
@@ -31,6 +32,26 @@
       "issues": [
         "TP distance 18.8% exceeds commodity max 15.0%",
         "SL distance 14.1% exceeds commodity max 10.0%"
+      ]
+    },
+    {
+      "id": "multi_asset_futures_bb_mean_reversion::CT=F::2026-04-10_0143",
+      "symbol": "CT=F",
+      "category": "commodity",
+      "strategy": "futures_bb_mean_reversion",
+      "direction": "SHORT",
+      "issues": [
+        "confidence 0.11 < 0.50 minimum"
+      ]
+    },
+    {
+      "id": "multi_asset_futures_bb_mean_reversion::YM=F::2026-04-10_0143",
+      "symbol": "YM=F",
+      "category": "index",
+      "strategy": "futures_bb_mean_reversion",
+      "direction": "SHORT",
+      "issues": [
+        "confidence 0.08 < 0.50 minimum"
       ]
     }
   ],
@@ -62,7 +83,7 @@
   },
   "multi_asset_mirror": {
     "path": "/home/runner/work/findtorontoevents_antigravity.ca/findtorontoevents_antigravity.ca/multi_asset/data/active_picks.json",
-    "total_picks": 25,
-    "commodity_class_count": 12
+    "total_picks": 30,
+    "commodity_class_count": 15
   }
 }
