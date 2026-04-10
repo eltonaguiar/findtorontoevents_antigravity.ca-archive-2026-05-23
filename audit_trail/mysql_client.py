@@ -34,6 +34,7 @@ from datetime import datetime, timezone
 from typing import Any, Dict, Optional
 
 logger = logging.getLogger("audit_trail.mysql")
+from audit_trail.asset_classification import resolve_asset_class
 
 # ── Configuration ────────────────────────────────────────────────────────────
 
@@ -146,39 +147,8 @@ def _execute_with_retry(sql: str, params: tuple = (), retries: int = MAX_RETRIES
 # ── Helpers ──────────────────────────────────────────────────────────────────
 
 def _derive_asset_class(symbol: str) -> str:
-    """Derive asset class from symbol name."""
-    s = symbol.upper().replace("-", "").split(".")[0]
-    equity_syms = {"SPY", "QQQ", "IWM", "TLT", "GLD", "SLV", "COPX", "VIX", "DIA", "AAPL", "MSFT", "TSLA", "NVDA", "AMZN", "META", "GOOG"}
-    memecoins = {"DOGE", "SHIB", "PEPE", "BONK", "FLOKI", "WIF", "BOME", "MEME", "TURBO", "BABYDOGE"}
-    commodity_syms = {"XAUUSD", "XAGUSD", "XPTUSD", "XPDUSD", "USOIL", "UKOIL", "CL", "CRUDE",
-                      "WTIUSD", "NATGAS", "NG", "GOLD", "SILVER", "WHEATUSD", "CORNUSD"}
-    forex_bases = {"EUR", "GBP", "JPY", "AUD", "NZD", "CAD", "CHF", "USD",
-                   "SEK", "NOK", "DKK", "SGD", "HKD", "MXN", "ZAR", "TRY"}
-    forex_quotes = {"USD", "EUR", "JPY", "GBP", "CHF", "CAD", "AUD", "NZD"}
-
-    if any(s.startswith(e) for e in equity_syms) or s in equity_syms:
-        return "EQUITY"
-    # Commodities before forex (XAUUSD starts with XAU, not a forex base)
-    if s in commodity_syms:
-        return "COMMODITY"
-    # Forex: =X suffix, slash-separated, or 6-char CCY1CCY2 (no USDT/BTC suffix)
-    _crypto_sfx = ("USDT", "BTC", "ETH", "BUSD", "USDC")
-    if s.endswith("=X"):
-        return "FOREX"
-    if "/" in s:
-        parts = s.split("/")
-        if len(parts) == 2 and parts[0] in forex_bases and parts[1] in forex_quotes:
-            return "FOREX"
-    if len(s) == 6 and not any(s.endswith(sfx) for sfx in _crypto_sfx):
-        base3, quote3 = s[:3], s[3:]
-        if base3 in forex_bases and quote3 in forex_quotes:
-            return "FOREX"
-    for mc in memecoins:
-        if mc in s:
-            return "MEMECOIN"
-    if any(s.endswith(sfx) for sfx in _crypto_sfx):
-        return "CRYPTO"
-    return "UNKNOWN"
+    """Derive asset class from symbol name using canonical resolver."""
+    return resolve_asset_class(symbol, raw={}, source_system="mysql_client", strategy="")
 
 
 def _json_dumps(obj: Any) -> Optional[str]:
@@ -552,6 +522,77 @@ def mysql_record_filter(
         _derive_asset_class(symbol) if symbol else "UNKNOWN",
         filter_reason, (details[:500] if details else None), now,
     ))
+
+
+def mysql_close_trade(
+    symbol: str,
+    direction: str,
+    exit_price: Optional[float],
+    exit_reason: Optional[str],
+    pnl_pct: Optional[float] = None,
+    closed_at: Optional[str] = None,
+) -> Optional[int]:
+    """Close latest OPEN trade in trading_picks for symbol+direction.
+
+    This provides a canonical write path for terminal trade updates so
+    closure semantics are consistent across bots/resolvers/sync utilities.
+    """
+    if not symbol or not direction:
+        return None
+
+    _dir = str(direction).upper().strip()
+    if _dir in ("BUY",):
+        _dir = "LONG"
+    elif _dir in ("SELL",):
+        _dir = "SHORT"
+
+    _exit = _safe_float(exit_price)
+    _pnl = _safe_float(pnl_pct)
+    _reason = str(exit_reason or "").upper().strip()
+
+    # Canonical terminal status mapping.
+    if _reason in ("TP", "TP_HIT", "TP_HIT_RESOLVED", "TP1_HIT", "TP2_HIT"):
+        _status = "WON"
+    elif _reason in ("SL", "SL_HIT", "SL_HIT_RESOLVED", "STOP_LOSS", "ATR_TRAIL", "TRAIL", "TRAIL_SL"):
+        _status = "LOST"
+    elif _reason in ("TIME_EXIT", "MAX_HOLD", "EXPIRED", "FORCE_CLOSED_TOXIC"):
+        _status = "EXPIRED"
+    else:
+        if (_pnl or 0) > 0:
+            _status = "WON"
+        elif (_pnl or 0) < 0:
+            _status = "LOST"
+        else:
+            _status = "EXPIRED"
+
+    _closed_at = closed_at
+    if isinstance(_closed_at, str) and "T" in _closed_at:
+        try:
+            _closed_at = datetime.fromisoformat(
+                _closed_at.replace("Z", "+00:00")
+            ).strftime("%Y-%m-%d %H:%M:%S")
+        except Exception:
+            _closed_at = None
+    if not _closed_at:
+        _closed_at = datetime.now(tz=timezone.utc).strftime("%Y-%m-%d %H:%M:%S")
+
+    sql = """
+        UPDATE trading_picks
+        SET status=%s,
+            exit_price=%s,
+            pnl_pct=%s,
+            closed_at=%s,
+            exit_reason=%s
+        WHERE symbol=%s
+          AND direction=%s
+          AND status IN ('OPEN','ACTIVE','CLOSED','FLAT')
+        ORDER BY created_at DESC
+        LIMIT 1
+    """
+    return _execute_with_retry(
+        sql,
+        (_status, _exit, _pnl, _closed_at, (_reason or None), symbol, _dir),
+    )
 
 
 def mysql_fetch_closed_non_crypto(

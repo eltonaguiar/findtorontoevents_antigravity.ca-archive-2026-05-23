@@ -999,6 +999,128 @@ def _save_claude_gainer_ml_picks(data: dict, resolved_count: int) -> None:
         log.error("Failed to save claude_gainer_ml live picks: %s", e)
 
 
+def _sync_resolved_to_mysql_trading_picks(resolved_picks: list[dict]) -> int:
+    """Write resolved outcomes back to trading_picks table."""
+    if not resolved_picks:
+        return 0
+
+    # Prefer canonical close API when available.
+    try:
+        from audit_trail.mysql_client import mysql_close_trade as _mysql_close_trade
+    except Exception:
+        _mysql_close_trade = None
+
+    if _mysql_close_trade is not None:
+        updated = 0
+        for pick in resolved_picks:
+            symbol = str(pick.get("symbol", "") or "")
+            direction = str(pick.get("direction", "LONG") or "LONG")
+            if not symbol:
+                continue
+            affected = _mysql_close_trade(
+                symbol=symbol,
+                direction=direction,
+                exit_price=pick.get("exit_price"),
+                exit_reason=pick.get("exit_reason"),
+                pnl_pct=pick.get("pnl_pct"),
+                closed_at=(pick.get("closed_at") or pick.get("exit_date")),
+            )
+            if affected and affected > 0:
+                updated += 1
+        return updated
+
+    try:
+        import pymysql
+    except ImportError:
+        log.warning("pymysql missing; skipping trading_picks MySQL sync")
+        return 0
+
+    db_pass = (
+        os.environ.get("DB_PASS")
+        or os.environ.get("AUDIT_DB_PASS")
+        or os.environ.get("MYSQL_PASSWORD")
+        or "stocks"
+    )
+    try:
+        conn = pymysql.connect(
+            host=os.environ.get("DB_HOST", "mysql.50webs.com"),
+            port=int(os.environ.get("DB_PORT", "3306")),
+            user=os.environ.get("DB_USER", "ejaguiar1_stocks"),
+            password=db_pass,
+            database=os.environ.get("DB_NAME", "ejaguiar1_stocks"),
+            connect_timeout=10,
+            autocommit=True,
+            charset="utf8mb4",
+        )
+    except Exception as e:
+        log.warning("MySQL connect failed for trading_picks sync: %s", e)
+        return 0
+
+    def _canonical_status(pick: dict) -> str:
+        exit_reason = str(pick.get("exit_reason", "") or "").upper()
+        pnl_raw = pick.get("pnl_pct", 0) or 0
+        try:
+            pnl_val = float(pnl_raw)
+        except (ValueError, TypeError):
+            pnl_val = 0.0
+
+        if exit_reason in ("TP", "TP_HIT", "TP_HIT_RESOLVED", "TP2_HIT", "TP1_HIT"):
+            return "WON"
+        if exit_reason in ("SL", "SL_HIT", "SL_HIT_RESOLVED", "STOP_LOSS", "ATR_TRAIL", "TRAIL", "TRAIL_SL"):
+            return "LOST"
+        if exit_reason in ("TIME_EXIT", "MAX_HOLD", "EXPIRED", "FORCE_CLOSED_TOXIC"):
+            return "EXPIRED"
+        if pnl_val > 0:
+            return "WON"
+        if pnl_val < 0:
+            return "LOST"
+        return "EXPIRED"
+
+    cur = conn.cursor()
+    updated = 0
+    for pick in resolved_picks:
+        pick_id = str(pick.get("id", "") or "")[:100]
+        if not pick_id:
+            continue
+
+        exit_reason = str(pick.get("exit_reason", "") or "").upper()
+        closed_at_raw = pick.get("closed_at") or pick.get("exit_date")
+        closed_at = closed_at_raw
+        if isinstance(closed_at_raw, str) and "T" in closed_at_raw:
+            try:
+                closed_at = datetime.fromisoformat(
+                    closed_at_raw.replace("Z", "+00:00")
+                ).strftime("%Y-%m-%d %H:%M:%S")
+            except Exception:
+                closed_at = None
+
+        pnl_raw = pick.get("pnl_pct", 0) or 0
+        try:
+            pnl = round(float(pnl_raw), 4)
+        except (ValueError, TypeError):
+            pnl = 0.0
+
+        try:
+            exit_price_raw = pick.get("exit_price")
+            try:
+                exit_price = float(exit_price_raw) if exit_price_raw is not None else None
+            except (ValueError, TypeError):
+                exit_price = None
+            cur.execute(
+                """UPDATE trading_picks
+                   SET status=%s, pnl_pct=%s, exit_price=%s, exit_reason=%s, closed_at=%s
+                   WHERE id=%s AND status NOT IN ('WON','LOST','EXPIRED')""",
+                (_canonical_status(pick), pnl, exit_price, exit_reason, closed_at, pick_id),
+            )
+            if cur.rowcount > 0:
+                updated += 1
+        except Exception as e:
+            log.debug("trading_picks update failed for %s: %s", pick_id, e)
+
+    conn.close()
+    return updated
+
+
 # ---------------------------------------------------------------------------
 # Full run
 # ---------------------------------------------------------------------------
@@ -1330,6 +1452,11 @@ def run_outcome_resolver(dry_run: bool = False) -> dict:
             json.dump(log_entries, f, indent=2)
     except Exception as e:
         log.warning("Could not save resolver log: %s", e)
+
+    if not dry_run and resolved:
+        report["trading_picks_mysql_updates"] = _sync_resolved_to_mysql_trading_picks(resolved)
+    else:
+        report["trading_picks_mysql_updates"] = 0
 
     return report
 

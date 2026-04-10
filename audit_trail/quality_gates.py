@@ -88,6 +88,23 @@ except ImportError:
     def apply_sandbox_experiment_relabels(pick):  # type: ignore
         pass
 
+# Trade geometry validation for ALL asset classes (fixes non-crypto bypass bug)
+try:
+    from audit_trail.trade_geometry import has_valid_trade_geometry
+    _TRADE_GEOMETRY_AVAILABLE = True
+except ImportError:
+    _TRADE_GEOMETRY_AVAILABLE = False
+
+try:
+    from audit_trail.score_calibration import apply_score_calibration
+except ImportError:
+    apply_score_calibration = None  # type: ignore
+
+try:
+    from audit_trail.strategy_governance import apply_governance_score_adjustment
+except ImportError:
+    apply_governance_score_adjustment = None  # type: ignore
+
 
 logger = logging.getLogger(__name__)
 _TECH_ALIGN_RE = re.compile(
@@ -999,11 +1016,16 @@ def _pick_sanity_gate_exempt(pick: Dict[str, Any]) -> bool:
 
 
 def _has_valid_trade_geometry(pick: Dict[str, Any]) -> bool:
-    """Return True when entry/TP/SL form a valid directional trade."""
-    asset_class = str(pick.get("asset_class", "CRYPTO") or "CRYPTO").upper()
-    if asset_class != "CRYPTO":
-        return True
-
+    """Return True when entry/TP/SL form a valid directional trade.
+    
+    FIXED 2026-04-10: Now applies validation to ALL asset classes (CRYPTO, FOREX,
+    EQUITY, COMMODITY, FUTURES) - previously non-CRYPTO assets skipped validation.
+    """
+    # Use unified trade_geometry module if available (applies to ALL asset classes)
+    if _TRADE_GEOMETRY_AVAILABLE:
+        return has_valid_trade_geometry(pick)
+    
+    # Fallback to inline validation (CRYPTO only) if module not available
     if _pick_sanity_gate_exempt(pick):
         return True
 
@@ -1287,6 +1309,34 @@ def _apply_score_penalties(pick: Dict[str, Any]) -> None:
                 penalties.append(
                     f"futures_forward_test_only_thin_sample(wr={_edge_wr:.0%},n={_edge_trades}):-12"
                 )
+
+    # Non-crypto probation: keep weak-evidence classes visible but de-prioritized.
+    # This mirrors the futures probation stance from edge-review docs:
+    # - FOREX often shows weak score discrimination unless validated sample exists.
+    # - COMMODITY / ETF / BOND are usually thin-sample lanes.
+    _forward_test_only = bool(pick.get("forward_test_only"))
+    _forward_validated = bool(pick.get("forward_validated"))
+    _edge_trades = _effective_forward_trades(pick)
+    _edge_wr = _effective_forward_wr_ratio(pick)
+    if _asset_class in {"FOREX", "COMMODITY", "ETF", "BOND"} and _forward_test_only and not _forward_validated:
+        if _edge_trades <= 0:
+            score -= 16
+            penalties.append(f"{_asset_class.lower()}_forward_test_only_no_sample:-16")
+        elif _edge_trades < 5 or _edge_wr < 0.50:
+            score -= 10
+            penalties.append(
+                f"{_asset_class.lower()}_forward_test_only_thin_sample(wr={_edge_wr:.0%},n={_edge_trades}):-10"
+            )
+
+    # Forex-specific confidence calibration guard:
+    # high confidence with weak sample should not rank as premium by default.
+    if _asset_class == "FOREX":
+        _fx_conf = _float(pick.get("confidence", 0))
+        if _fx_conf >= 0.75 and (_edge_trades < 10 or _edge_wr < 0.52):
+            score -= 8
+            penalties.append(
+                f"forex_confidence_uncalibrated(conf={_fx_conf:.2f},wr={_edge_wr:.0%},n={_edge_trades}):-8"
+            )
 
     # CONFIDENCE TRAP — DATA 2026-04-03 (1952 closed picks):
     #   conf >= 0.65 AND elite_score < 40 = 581 trades at 9% WR
@@ -2472,6 +2522,41 @@ def _apply_score_penalties(pick: Dict[str, Any]) -> None:
             f"cross_asset_confluence(n={int(_confluence_n)}):+{CROSS_ASSET_CONFLUENCE_BONUS}"
         )
 
+    # Strategy-governance adjustment (kill/deprioritize/probation/overweight).
+    if apply_governance_score_adjustment is not None:
+        _pf = _float(
+            pick.get("strategy_fwd_pf", pick.get("strat_fwd_pf", pick.get("profit_factor", 1.0)))
+        )
+        _trades = int(
+            _float(
+                pick.get(
+                    "strategy_fwd_trades",
+                    pick.get("strat_fwd_trades", pick.get("forward_trades", 0)),
+                )
+            )
+        )
+        _new_score, _gov_reason = apply_governance_score_adjustment(
+            strategy=strategy,
+            score=score,
+            trades=_trades,
+            profit_factor=_pf if _pf > 0 else 1.0,
+        )
+        if _new_score != score:
+            penalties.append(f"governance({_gov_reason}):{_new_score - score:+.0f}")
+            score = _new_score
+
+    # Calibration guardrails (net-loser cap, WR divergence caps, direction-aware trim).
+    if apply_score_calibration is not None:
+        _cal = apply_score_calibration(pick, score)
+        if _cal.adjusted_score != score:
+            penalties.append(
+                f"calibration({_cal.score_cap_reason or 'adjust'}):{_cal.adjusted_score - score:+.0f}"
+            )
+            score = _cal.adjusted_score
+        pick["score_cap_reason"] = _cal.score_cap_reason
+        pick["wr_divergence_flag"] = bool(_cal.wr_divergence_flag)
+        pick["calibration_conflict"] = bool(_cal.calibration_conflict)
+
     # Clamp to 0-120 (scores above 100 = SUPER_PICK — rare, high-conviction)
     score = max(0.0, min(120.0, score))
 
@@ -3141,6 +3226,28 @@ def passes_smart_gate(pick: Dict[str, Any]) -> bool:
     # Consensus rows need real edge, not just many agreeing sources.
     if _is_consensus_pick(pick) and edge_trades >= 10 and edge_wr < 0.45:
         return False
+
+    # Trust/high-conviction rework:
+    # require minimum realized evidence for non-verified sources and block
+    # drifted picks currently underperforming in live window.
+    if not _is_verified_pm_or_copy_pick(pick):
+        if edge_trades < 5:
+            return False
+        if edge_wr < 0.45:
+            return False
+
+    _age_h = _float(pick.get("age_hours") or 0)
+    _live_pnl = _float(pick.get("pnl_pct") or pick.get("unrealized_pnl_pct") or 0)
+    if _age_h >= 1.0 and _live_pnl <= -2.0:
+        return False
+
+    pick["high_conviction_gate_passed"] = bool(
+        edge_trades >= 10
+        and edge_wr >= 0.55
+        and score >= (_min_score + 8)
+        and not _has_direction_conflict(pick)
+        and wf_verdict in {"VIABLE", "STRONG", "ELITE"}
+    )
 
     return True
 

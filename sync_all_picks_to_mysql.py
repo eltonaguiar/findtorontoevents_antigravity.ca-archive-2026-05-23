@@ -364,12 +364,15 @@ class PickSyncer:
         self.dry_run = dry_run
         self.conn = None
         self.run_id = str(uuid.uuid4())
-        self._seen_dedup_hashes = set()  # In-memory guard: skip picks already processed this cycle
+        # In-memory dedup state: dedup_hash -> best seen rank (OPEN=0, CLOSED-like=1)
+        # This allows OPEN -> CLOSED progression within the same sync run.
+        self._seen_dedup_state = {}
         self._recent_inserts = {}  # Rate limit: {(symbol,direction,source) -> last_insert_time}
         self._RATE_LIMIT_SECONDS = 3600  # Max 1 insert per symbol+direction+source per hour
         self.stats = {
             "json_active_inserted": 0,
             "json_closed_inserted": 0,
+            "json_closed_updated": 0,
             "sqlite_inserted": 0,
             "bt_trades_inserted": 0,
             "dupes_skipped": 0,
@@ -425,10 +428,26 @@ class PickSyncer:
             (_now(), total, self.stats["sources_processed"], self.run_id)
         )
 
+    def _fail_run(self, reason: str = ""):
+        """Mark run as failed if an unrecoverable exception occurred."""
+        if self.dry_run:
+            return
+        try:
+            cur = self.conn.cursor()
+            cur.execute(
+                "UPDATE at_aggregation_runs SET finished_at=%s, status='FAILED' "
+                "WHERE run_id=%s AND status='RUNNING'",
+                (_now(), self.run_id),
+            )
+            if reason:
+                print(f"[WARN] Marked run FAILED: {reason}")
+        except Exception as e:
+            print(f"[WARN] Could not mark run FAILED: {e}")
+
     def _insert_raw_pick(self, source_system, symbol, asset_class, direction,
                          entry, tp, sl, confidence, strategy, signal_ts,
                          status, exit_price, pnl_pct, exit_reason, payload=None):
-        """Insert a pick into at_raw_picks. Returns True if inserted, False if dupe."""
+        """Upsert a pick into at_raw_picks. Returns True if inserted/updated."""
         if not symbol or not direction:
             return False
 
@@ -437,11 +456,14 @@ class PickSyncer:
         rr = _compute_rr(direction, entry, tp, sl)
         parsed_ts = _parse_ts(signal_ts)
 
-        # ── Guard 1: In-memory dedup — skip if we already processed this hash this cycle
-        if dedup in self._seen_dedup_hashes:
+        # ── Guard 1: In-memory dedup with status precedence (OPEN < CLOSED-like)
+        # Allow OPEN -> CLOSED progression in the same run; reject only same/lower precedence dupes.
+        status_rank = 0 if status == "OPEN" else 1
+        seen_rank = self._seen_dedup_state.get(dedup, -1)
+        if seen_rank >= status_rank:
             self.stats["dupes_skipped"] += 1
             return False
-        self._seen_dedup_hashes.add(dedup)
+        self._seen_dedup_state[dedup] = status_rank
 
         # ── Guard 2: Rate limit — max 1 insert per symbol+direction+source per hour
         rate_key = (symbol, direction, source_system)
@@ -465,7 +487,7 @@ class PickSyncer:
                     self.stats["dupes_skipped"] += 1
                     return False
             except Exception:
-                pass  # If check fails, proceed with INSERT IGNORE as fallback
+                pass  # If check fails, proceed with UPSERT as fallback
 
         if self.dry_run:
             self.stats["json_active_inserted" if status == "OPEN" else "json_closed_inserted"] += 1
@@ -474,12 +496,40 @@ class PickSyncer:
         try:
             cur = self.conn.cursor()
             cur.execute(
-                "INSERT IGNORE INTO at_raw_picks "
+                "INSERT INTO at_raw_picks "
                 "(id, aggregation_run_id, source_system, symbol, asset_class, direction, "
                 "entry_price, take_profit, stop_loss, risk_reward, confidence, strategy, "
                 "raw_payload, signal_timestamp, recorded_at, dedup_hash, created_by, "
                 "status, exit_price, pnl_pct, exit_reason) "
-                "VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s)",
+                "VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s) "
+                "ON DUPLICATE KEY UPDATE "
+                "aggregation_run_id = VALUES(aggregation_run_id), "
+                "recorded_at = VALUES(recorded_at), "
+                "raw_payload = COALESCE(VALUES(raw_payload), raw_payload), "
+                "confidence = COALESCE(VALUES(confidence), confidence), "
+                "risk_reward = COALESCE(VALUES(risk_reward), risk_reward), "
+                "take_profit = COALESCE(VALUES(take_profit), take_profit), "
+                "stop_loss = COALESCE(VALUES(stop_loss), stop_loss), "
+                "status = CASE "
+                "  WHEN VALUES(status) <> 'OPEN' THEN VALUES(status) "
+                "  ELSE status "
+                "END, "
+                "exit_price = CASE "
+                "  WHEN VALUES(status) <> 'OPEN' AND VALUES(exit_price) IS NOT NULL THEN VALUES(exit_price) "
+                "  ELSE exit_price "
+                "END, "
+                "pnl_pct = CASE "
+                "  WHEN VALUES(status) <> 'OPEN' AND VALUES(pnl_pct) IS NOT NULL THEN VALUES(pnl_pct) "
+                "  ELSE pnl_pct "
+                "END, "
+                "exit_reason = CASE "
+                "  WHEN VALUES(status) <> 'OPEN' AND NULLIF(VALUES(exit_reason), '') IS NOT NULL THEN VALUES(exit_reason) "
+                "  ELSE exit_reason "
+                "END, "
+                "closed_at = CASE "
+                "  WHEN VALUES(status) <> 'OPEN' THEN COALESCE(closed_at, VALUES(recorded_at)) "
+                "  ELSE closed_at "
+                "END",
                 (pick_id, self.run_id, source_system, symbol, asset_class, direction,
                  _safe_float(entry), _safe_float(tp), _safe_float(sl), _safe_float(rr),
                  _safe_float(confidence), strategy,
@@ -491,7 +541,10 @@ class PickSyncer:
                 if status == "OPEN":
                     self.stats["json_active_inserted"] += 1
                 else:
-                    self.stats["json_closed_inserted"] += 1
+                    if cur.rowcount == 1:
+                        self.stats["json_closed_inserted"] += 1
+                    else:
+                        self.stats["json_closed_updated"] += 1
                 # Track insert time for rate limiting
                 self._recent_inserts[rate_key] = now_epoch
                 return True
@@ -919,48 +972,54 @@ class PickSyncer:
         print(f"Started: {_now()}")
         print("=" * 60)
 
-        if not self.dry_run:
-            self.connect()
-            self._register_run()
+        try:
+            if not self.dry_run:
+                self.connect()
+                self._register_run()
 
-        # 1. JSON sources
-        print("\n--- JSON Pick Sources ---")
-        processed_json_paths = set()
-        for directory, source in JSON_SOURCES:
-            self.process_json_source(directory, source, processed_json_paths)
+            # 1. JSON sources
+            print("\n--- JSON Pick Sources ---")
+            processed_json_paths = set()
+            for directory, source in JSON_SOURCES:
+                self.process_json_source(directory, source, processed_json_paths)
 
-        if DASHBOARD_JSON_FILE_SOURCES:
-            print("\n--- Dashboard-Registered JSON Pick Files ---")
-            for rel_path, source_system, is_closed in DASHBOARD_JSON_FILE_SOURCES:
-                self.process_dashboard_json_file(
-                    rel_path,
-                    source_system,
-                    is_closed,
-                    processed_json_paths,
-                )
+            if DASHBOARD_JSON_FILE_SOURCES:
+                print("\n--- Dashboard-Registered JSON Pick Files ---")
+                for rel_path, source_system, is_closed in DASHBOARD_JSON_FILE_SOURCES:
+                    self.process_dashboard_json_file(
+                        rel_path,
+                        source_system,
+                        is_closed,
+                        processed_json_paths,
+                    )
 
-        # 2. SQLite databases
-        print("\n--- SQLite Databases ---")
-        for db_path, source in SQLITE_SOURCES:
-            self.process_sqlite_source(db_path, source)
+            # 2. SQLite databases
+            print("\n--- SQLite Databases ---")
+            for db_path, source in SQLITE_SOURCES:
+                self.process_sqlite_source(db_path, source)
 
-        # 3. Portfolio state
-        print("\n--- Portfolio State ---")
-        self.process_portfolio_state()
+            # 3. Portfolio state
+            print("\n--- Portfolio State ---")
+            self.process_portfolio_state()
 
-        # 4. Discord sent tracking
-        print("\n--- Discord Sent Tracking ---")
-        self.process_discord_sent()
+            # 4. Discord sent tracking
+            print("\n--- Discord Sent Tracking ---")
+            self.process_discord_sent()
 
-        # Finish
-        if not self.dry_run:
-            self._finish_run()
+            # Finish success
+            if not self.dry_run:
+                self._finish_run()
+        except Exception as e:
+            self.stats["errors"] += 1
+            self._fail_run(str(e))
+            raise
 
         print("\n" + "=" * 60)
         print("SYNC COMPLETE")
         print("=" * 60)
         print(f"  Active picks inserted:  {self.stats['json_active_inserted']}")
         print(f"  Closed picks inserted:  {self.stats['json_closed_inserted']}")
+        print(f"  Closed picks updated:   {self.stats['json_closed_updated']}")
         print(f"  SQLite picks inserted:  {self.stats['sqlite_inserted']}")
         print(f"  BT trades inserted:     {self.stats['bt_trades_inserted']}")
         print(f"  Dupes skipped:          {self.stats['dupes_skipped']}")
