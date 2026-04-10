@@ -1,64 +1,63 @@
 {
-  "checked_at": "2026-04-10T00:17:09+00:00",
+  "checked_at": "2026-04-10T01:28:24Z",
   "edge_picks_found": [],
+  "filter_summary": {
+    "total_active_picks_scanned": 75,
+    "blocked_confidence_gte_0_90": 10,
+    "blocked_alpha_engine_long": 1,
+    "notes": [
+      "10 super_signals picks via claude_gainer_st strategy ALL blocked: confidence=0.99 (danger zone >=0.90). Symbols: ARBUSDT, NEARUSDT, SUIUSDT, LTCUSDT, DOTUSDT, APTUSDT, LINKUSDT, DOGEUSDT, XRPUSDT, SOLUSDT",
+      "1 alpha_engine fear_greed pick (UNIUSDT LONG) blocked: alpha_engine LONG source blocked (37% WR) + symbol not in Tier A set",
+      "0 dna_winner SHORT picks present in active",
+      "0 source_system=claude_gainer_st picks present (wrapped by super_signals with conf=0.99)"
+    ]
+  },
   "data_freshness": {
     "copy_trader_intel/data/okx_picks.json": {
-      "last_modified": "2026-04-10T00:15:48+00:00",
-      "age_seconds": 81,
+      "last_modified": "2026-04-10T01:25:08Z",
+      "age_hours": 0.0,
       "stale": false
     },
     "copy_trader_intel/data/bybit_picks.json": {
-      "last_modified": "2026-04-10T00:15:48+00:00",
-      "age_seconds": 81,
+      "last_modified": "2026-04-10T01:25:08Z",
+      "age_hours": 0.0,
       "stale": false
     },
     "copy_trader_intel/data/bitget_picks.json": {
-      "last_modified": "2026-04-09T16:26:08+00:00",
-      "age_seconds": 28261,
+      "last_modified": "2026-04-09T16:26:08Z",
+      "age_hours": 9.0,
       "stale": true
     },
     "copy_trader_intel/data/polymarket_picks.json": {
-      "last_modified": "2026-04-09T16:26:08+00:00",
-      "age_seconds": 28261,
+      "last_modified": "2026-04-09T16:26:08Z",
+      "age_hours": 9.0,
       "stale": true
     },
     "copy_trader_intel/data/highscore_active_picks.json": {
-      "last_modified": "2026-04-10T00:15:48+00:00",
-      "age_seconds": 81,
+      "last_modified": "2026-04-10T01:25:08Z",
+      "age_hours": 0.0,
       "stale": false
     },
     "alpha_engine/data/polymarket_signals.json": {
-      "last_modified": "2026-04-10T00:15:47+00:00",
-      "age_seconds": 82,
+      "last_modified": "2026-04-10T01:25:08Z",
+      "age_hours": 0.0,
       "stale": false
     },
     "alpha_engine/data/kalshi_signals.json": {
-      "last_modified": "2026-04-10T00:15:47+00:00",
-      "age_seconds": 82,
+      "last_modified": "2026-04-10T01:25:08Z",
+      "age_hours": 0.0,
       "stale": false
     },
     "alpha_engine/data/prediction_market_whales.json": {
-      "last_modified": "2026-04-10T00:15:47+00:00",
-      "age_seconds": 82,
+      "last_modified": "2026-04-10T01:25:08Z",
+      "age_hours": 0.0,
       "stale": false
-    }
-  },
-  "active_picks_summary": {
-    "total_active": 75,
-    "tier_a_matches": 0,
-    "tier_b_matches": 0,
-    "excluded_picks_present": {
-      "alpha_engine_long": 9,
-      "prediction_market_consensus": 2,
-      "tsmom_strategy": 5,
-      "confidence_gte_0_90": 23,
-      "battleground": 2
     }
   },
   "stale_files": [
     "copy_trader_intel/data/bitget_picks.json",
     "copy_trader_intel/data/polymarket_picks.json"
   ],
-  "recommendation": "WAIT",
-  "reason": "No Tier A (fear_greed+LONG on target symbols) or Tier B (claude_gainer_st LONG / dna_winner SHORT) picks found among 75 active picks. bitget and polymarket copy-trader feeds are stale (~7.85h). All active picks are from excluded sources."
+  "recommendation": "STALE_DATA",
+  "reason": "No Tier A or Tier B edge picks pass filters (75 scanned). All claude_gainer_st-routed picks blocked by conf=0.99 danger zone. bitget + polymarket feeds stale 9.0h. 6/8 pipeline files fresh."
 }
