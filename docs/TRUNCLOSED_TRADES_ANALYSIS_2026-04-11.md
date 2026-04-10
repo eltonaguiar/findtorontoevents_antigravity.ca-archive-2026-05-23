@@ -1,8 +1,8 @@
-# Why 84% of Trades Are Stuck as OPEN in ejaguiar1_stocks
+# Why 84% of Trades Were Stuck as OPEN in ejaguiar1_stocks
 
 **Date:** 2026-04-11
 **Author:** OpenClaw Analysis
-**Status:** CRITICAL — affects all forward-test data quality
+**Status:** CRITICAL historical incident analysis (snapshot-based)
 
 ---
 
@@ -10,7 +10,7 @@
 
 The `ejaguiar1_stocks` database on `mysql.50webs.com` has **1,718 out of 2,162 (79.5%) picks stuck in OPEN status** that should have been closed. Only 444 picks (20.5%) have been settled (WON/LOST/EXPIRED/CLOSED).
 
-This is not a market issue — it's a **code bug in the sync pipeline** that prevents OPEN picks from ever being updated to CLOSED status in MySQL.
+This is not a market issue — it was a **sync pipeline bug** that prevented OPEN picks from being updated to CLOSED status in MySQL at the time of this snapshot.
 
 ---
 
@@ -47,7 +47,7 @@ This is not a market issue — it's a **code bug in the sync pipeline** that pre
 
 ---
 
-## Root Cause: INSERT IGNORE Never Updates OPEN -> CLOSED
+## Root Cause (Historical): INSERT IGNORE Never Updates OPEN -> CLOSED
 
 ### The Bug (sync_all_picks_to_mysql.py)
 
@@ -72,14 +72,14 @@ cur.execute(
 
 The `dedup_hash` is computed from `(symbol, direction, entry_price, rounded_5min_timestamp)` — identical for both the OPEN and CLOSED versions of the same pick.
 
-### There Is Zero UPDATE Logic
+### There Was Zero UPDATE Logic In The Affected Snapshot
 
-Searched the entire `sync_all_picks_to_mysql.py`:
+In the affected snapshot of `sync_all_picks_to_mysql.py`:
 
 - No `UPDATE at_raw_picks SET status=` anywhere
 - No `ON DUPLICATE KEY UPDATE` clause
 - No post-sync reconciliation pass
-- The `_insert_raw_pick()` method only does `INSERT IGNORE` — it never modifies existing rows
+- The `_insert_raw_pick()` method only did `INSERT IGNORE` and did not modify existing rows
 
 ### The MySQL Check Is Circular
 
@@ -142,7 +142,7 @@ The sync script reads from **25+ JSON source directories** and **20+ SQLite data
 
 ### Required Change in sync_all_picks_to_mysql.py
 
-Replace `INSERT IGNORE` with `ON DUPLICATE KEY UPDATE`:
+Replace `INSERT IGNORE` with `ON DUPLICATE KEY UPDATE` (syntax-correct example):
 
 ```python
 cur.execute(
@@ -153,12 +153,12 @@ cur.execute(
         status, exit_price, pnl_pct, exit_reason)
        VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s)
        ON DUPLICATE KEY UPDATE
-         status = IF(VALUES('status') IN ('WON','LOST','EXPIRED','CLOSED'),
-                     VALUES('status'), status),
+         status = IF(VALUES(status) IN ('WON','LOST','EXPIRED','CLOSED'),
+                     VALUES(status), status),
          exit_price = COALESCE(VALUES(exit_price), exit_price),
          pnl_pct = COALESCE(VALUES(pnl_pct), pnl_pct),
          exit_reason = COALESCE(VALUES(exit_reason), exit_reason),
-         closed_at = IF(VALUES('status') IN ('WON','LOST','EXPIRED','CLOSED'),
+         closed_at = IF(VALUES(status) IN ('WON','LOST','EXPIRED','CLOSED'),
                         NOW(), closed_at)""",
     (pick_id, self.run_id, source_system, symbol, ...)
 )
@@ -207,7 +207,7 @@ Conservative: only marks picks EXPIRED if >48h old (double the 24h max hold).
 
 ## Related Files
 
-- `sync_all_picks_to_mysql.py` — the broken sync script
+- `sync_all_picks_to_mysql.py` — script analyzed in snapshot
 - `rapid_fire_data/pick_tracker.py` — local trade closer (works, sync doesn't pick up closes)
 - `audit_trail/mysql_schema.sql` — table definitions
 - `audit_trail/queries.sql` — query library
