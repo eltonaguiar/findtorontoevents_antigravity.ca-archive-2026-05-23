@@ -247,7 +247,7 @@
     "worst_portfolio": "derivatives"
   },
   "copytrader": {
-    "generated_at": "2026-04-10T16:18:38.826400+00:00",
+    "generated_at": "2026-04-10T18:15:32.587754+00:00",
     "portfolio_count": 2,
     "open_trades": 1,
     "avg_portfolio_win_rate_pct": 60.2
@@ -301,7 +301,7 @@
   },
   "by_asset_class": {
     "commodities": {
-      "count": 1,
+      "count": 17,
       "priced_count": 1,
       "gross_allocation_usd": 0.0,
       "avg_pnl_pct": -33.92,
@@ -315,7 +315,11 @@
       "long_count": 1,
       "short_count": 0,
       "top_symbols": [
-        "ZC=F"
+        "SI=F",
+        "GC=F",
+        "ZS=F",
+        "CT=F",
+        "HG=F"
       ]
     },
     "crypto": {
@@ -387,7 +391,7 @@
   },
   "by_monitor_bucket": {
     "commodities": {
-      "count": 1,
+      "count": 17,
       "priced_count": 1,
       "gross_allocation_usd": 0.0,
       "avg_pnl_pct": -33.92,
@@ -401,7 +405,11 @@
       "long_count": 1,
       "short_count": 0,
       "top_symbols": [
-        "ZC=F"
+        "SI=F",
+        "GC=F",
+        "ZS=F",
+        "CT=F",
+        "HG=F"
       ]
     },
     "crypto": {
@@ -442,6 +450,28 @@
       "short_count": 0,
       "top_symbols": [
         "ETHUSDT"
+      ]
+    },
+    "derivatives": {
+      "count": 50,
+      "priced_count": 47,
+      "gross_allocation_usd": 10000.0,
+      "avg_pnl_pct": 43.0582,
+      "median_pnl_pct": -5.2895,
+      "best_pnl_pct": 493.19,
+      "worst_pnl_pct": -447.97,
+      "directional_correctness_pct": 48.94,
+      "avg_confidence": 0.6948,
+      "avg_distance_to_tp_pct": 1.1078,
+      "avg_distance_to_sl_pct": 1.1358,
+      "long_count": 32,
+      "short_count": 18,
+      "top_symbols": [
+        "RENDERUSDT",
+        "ONDOUSDT",
+        "BTCUSDT",
+        "AVAXUSDT",
+        "LINKUSDT"
       ]
     },
     "equities": {
@@ -573,16 +603,15 @@
       "long_count": 15,
       "short_count": 14,
       "top_symbols": [
-        "ETHUSDT",
-        "BTCUSDT",
         "SOLUSDT",
+        "BTCUSDT",
         "BNBUSDT",
         "USDCAD=X"
       ]
     },
     "LOW": {
-      "count": 8,
-      "priced_count": 8,
+      "count": 27,
+      "priced_count": 16,
       "gross_allocation_usd": 1000.0,
       "avg_pnl_pct": -19.7219,
       "median_pnl_pct": -18.735,
@@ -617,16 +646,73 @@
       "long_count": 22,
       "short_count": 10,
       "top_symbols": [
+        "RENDERUSDT",
+        "ONDOUSDT",
         "XRPUSDT",
-        "ADAUSDT",
-        "SOLUSDT",
-        "DOTUSDT",
-        "WIFUSDT"
+        "BTCUSDT",
+        "BNBUSDT"
       ]
     }
   },
   "peer_consensus": {
     "conflicts": [
+      {
+        "symbol": "BTCUSDT",
+        "peers": [
+          "alpha_engine",
+          "paper_trading"
+        ],
+        "direction_counts": {
+          "SHORT": 4,
+          "LONG": 5
+        },
+        "strategies": [
+          "academic_tsmom_28_5",
+          "clone_hl_copy_ABC_41M",
+          "clone_hl_copy_Auros_66M",
+          "clone_hl_copy_PensionFund_24M",
+          "clone_hl_copy_lb_None",
+          "leap_elliott_impulse"
+        ]
+      },
+      {
+        "symbol": "BNBUSDT",
+        "peers": [
+          "alpha_engine",
+          "paper_trading"
+        ],
+        "direction_counts": {
+          "SHORT": 4,
+          "LONG": 4
+        },
+        "strategies": [
+          "clone_hl_copy_Auros_66M",
+          "clone_hl_copy_PensionFund_24M",
+          "clone_hl_copy_lb_None",
+          "corr_vwap_reversion",
+          "irb_hoffman",
+          "kimi_vol_momentum_blend"
+        ]
+      },
+      {
+        "symbol": "AVAXUSDT",
+        "peers": [
+          "alpha_engine",
+          "paper_trading"
+        ],
+        "direction_counts": {
+          "LONG": 4,
+          "SHORT": 3
+        },
+        "strategies": [
+          "clone_hl_copy_Auros_66M",
+          "clone_hl_copy_PensionFund_24M",
+          "clone_hl_copy_lb_None",
+          "corr_kama_adaptive",
+          "irb_hoffman",
+          "leap_elliott_impulse"
+        ]
+      },
       {
         "symbol": "SOLUSDT",
         "peers": [
@@ -638,6 +724,7 @@
           "SHORT": 5
         },
         "strategies": [
+          "clone_hl_copy_lb_None",
           "corr_kama_adaptive",
           "irb_hoffman",
           "keltner_compression_expansion_sol_v1",
@@ -654,10 +741,11 @@
         ],
         "direction_counts": {
           "LONG": 2,
-          "SHORT": 3
+          "SHORT": 4
         },
         "strategies": [
           "alpha_risk_parity",
+          "clone_hl_copy_lb_None",
           "corr_kama_adaptive",
           "irb_hoffman",
           "leap_elliott_impulse",
@@ -665,18 +753,36 @@
         ]
       },
       {
-        "symbol": "ETHUSDT",
+        "symbol": "LINKUSDT",
         "peers": [
           "alpha_engine",
-          "copy_trader_intel",
           "paper_trading"
         ],
         "direction_counts": {
-          "LONG": 2,
+          "LONG": 4,
           "SHORT": 2
         },
         "strategies": [
-          "cg_whale_divergence",
+          "clone_hl_copy_Auros_66M",
+          "clone_hl_copy_PensionFund_24M",
+          "clone_hl_copy_lb_None",
+          "corr_zscore_extreme",
+          "leap_elliott_impulse"
+        ]
+      },
+      {
+        "symbol": "ETHUSDT",
+        "peers": [
+          "alpha_engine",
+          "paper_trading"
+        ],
+        "direction_counts": {
+          "LONG": 1,
+          "SHORT": 4
+        },
+        "strategies": [
+          "clone_hl_copy_lb_None",
+          "clone_hl_copy_whale_13M_new",
           "irb_hoffman",
           "kimi_lgbm_features",
           "prediction_market_consensus"
@@ -752,17 +858,18 @@
     ],
     "aligned": [
       {
-        "symbol": "EURJPY=X",
+        "symbol": "DOGEUSDT",
         "peers": [
           "alpha_engine",
-          "copy_trader_intel"
+          "paper_trading"
         ],
         "direction_counts": {
-          "SHORT": 2
+          "SHORT": 3
         },
         "strategies": [
-          "ig_contrarian_sentiment",
-          "myfxbook_retail_contrarian"
+          "clone_hl_copy_lb_None",
+          "kimi_lgbm_features",
+          "prediction_market_consensus"
         ],
         "consensus_direction": "SHORT"
       },
@@ -808,6 +915,61 @@
         "sharpe": 3.069,
         "max_drawdown_pct": -86.6423,
         "mutation_action": "alpha_mutation_scan"
+      },
+      {
+        "strategy": "ml_enhanced_POLUSDT_1d_B_lightgbm",
+        "peer": "alpha_engine",
+        "open_positions": 1,
+        "closed_picks": 12,
+        "win_rate_pct": 25.0,
+        "profit_factor": 0.096,
+        "sharpe": -15.077,
+        "max_drawdown_pct": -34.3589,
+        "mutation_action": "alpha_mutation_scan"
+      },
+      {
+        "strategy": "ml_enhanced_HBARUSDT_1d_D_ensemble_stack",
+        "peer": "alpha_engine",
+        "open_positions": 1,
+        "closed_picks": 13,
+        "win_rate_pct": 23.08,
+        "profit_factor": 0.1,
+        "sharpe": -13.307,
+        "max_drawdown_pct": -43.1533,
+        "mutation_action": "alpha_mutation_scan"
+      },
+      {
+        "strategy": "ml_enhanced_ALGOUSDT_15m_B_lightgbm",
+        "peer": "alpha_engine",
+        "open_positions": 1,
+        "closed_picks": 14,
+        "win_rate_pct": 64.29,
+        "profit_factor": 0.504,
+        "sharpe": -4.119,
+        "max_drawdown_pct": -39.5859,
+        "mutation_action": "alpha_mutation_scan"
+      },
+      {
+        "strategy": "ml_enhanced_TONUSDT_4h_D_ensemble_stack",
+        "peer": "alpha_engine",
+        "open_positions": 1,
+        "closed_picks": 7,
+        "win_rate_pct": 57.14,
+        "profit_factor": 0.913,
+        "sharpe": -0.686,
+        "max_drawdown_pct": -3.3734,
+        "mutation_action": "alpha_mutation_scan"
+      },
+      {
+        "strategy": "futures_momentum",
+        "peer": "alpha_engine",
+        "open_positions": 4,
+        "closed_picks": 5,
+        "win_rate_pct": 20.0,
+        "profit_factor": 10.411,
+        "sharpe": 6.978,
+        "max_drawdown_pct": -0.0718,
+        "mutation_action": "alpha_mutation_scan"
       }
     ],
     "leaders": []
@@ -819,6 +981,15 @@
       "summary": "Paper portfolio derivatives hit 10.15% drawdown",
       "details": {
         "drawdown_pct": 10.15
+      }
+    },
+    {
+      "severity": "HIGH",
+      "code": "CONFIDENCE_INVERSION",
+      "summary": "High-confidence picks are underperforming low-confidence picks (70.4% vs 81.2%)",
+      "details": {
+        "high_conf_pct": 70.37,
+        "low_conf_pct": 81.25
       }
     },
     {
@@ -869,7 +1040,7 @@
       "code": "PEER_DIRECTION_CONFLICT",
       "summary": "Peer systems disagree on SOLUSDT ({'LONG': 1, 'SHORT': 5})",
       "details": {
-        "symbol": "SOLUSDT",
+        "symbol": "BTCUSDT",
         "peers": [
           "alpha_engine",
           "paper_trading"
@@ -903,6 +1074,12 @@
       "command": "refresh_kpis"
     },
     {
+      "category": "model",
+      "action": "audit_confidence_calibration",
+      "rationale": "High-confidence picks are not earning their weight; calibration likely drifted.",
+      "command": "refresh_pick_quality"
+    },
+    {
       "category": "rehabilitation",
       "action": "route_quan_engine_scalp_to_mutation_or_inverse",
       "rationale": "quan_engine_scalp is under threshold. Follow the repo policy: mutate or invert instead of disabling.",
@@ -912,6 +1089,18 @@
       "category": "rehabilitation",
       "action": "route_quan_engine_swing_to_mutation_or_inverse",
       "rationale": "quan_engine_swing is under threshold. Follow the repo policy: mutate or invert instead of disabling.",
+      "command": "alpha_mutation_scan"
+    },
+    {
+      "category": "rehabilitation",
+      "action": "route_ml_enhanced_POLUSDT_1d_B_lightgbm_to_mutation_or_inverse",
+      "rationale": "ml_enhanced_POLUSDT_1d_B_lightgbm is under threshold. Follow the repo policy: mutate or invert instead of disabling.",
+      "command": "alpha_mutation_scan"
+    },
+    {
+      "category": "rehabilitation",
+      "action": "route_ml_enhanced_HBARUSDT_1d_D_ensemble_stack_to_mutation_or_inverse",
+      "rationale": "ml_enhanced_HBARUSDT_1d_D_ensemble_stack is under threshold. Follow the repo policy: mutate or invert instead of disabling.",
       "command": "alpha_mutation_scan"
     },
     {
