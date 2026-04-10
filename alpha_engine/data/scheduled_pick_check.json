@@ -1,5 +1,5 @@
 {
-  "checked_at": "2026-04-10T11:05:27Z",
+  "checked_at": "2026-04-10T12:40:01+00:00",
   "edge_picks_found": [
     {
       "tier": "B",
@@ -7,79 +7,58 @@
       "direction": "LONG",
       "strategy": "st_rsi_momentum_confluence_symbol_locked",
       "source_system": "claude_gainer_st",
-      "confidence": 0.7303,
-      "reason": "claude_gainer_st LONG (59% WR n=919, +300% cum)",
-      "entry_price": 2194.86,
-      "tp": 2235.94,
-      "sl": 2170.21,
-      "id": "claude_gainer_st_ETHUSDT_LONG_st_rsi_momentum_confluence_20260410 100220",
-      "created_at": "2026-04-10T10:02:20"
-    },
-    {
-      "tier": "B",
-      "symbol": "UNIUSDT",
-      "direction": "LONG",
-      "strategy": "st_rsi_momentum_confluence_symbol_locked",
-      "source_system": "claude_gainer_st",
-      "confidence": 0.6963,
-      "reason": "claude_gainer_st LONG (59% WR n=919, +300% cum)",
-      "entry_price": 3.121,
-      "tp": 3.1919,
-      "sl": 3.0785,
-      "id": "claude_gainer_st_UNIUSDT_LONG_st_rsi_momentum_confluence_20260410 100220",
-      "created_at": "2026-04-10T10:02:20"
+      "confidence": 0.7307,
+      "entry": 2197.11,
+      "tp": 2239.152763739736,
+      "sl": 2171.8843417561584,
+      "id": "claude_gainer_st_ETHUSDT_LONG_st_rsi_momentum_confluence_20260410 105357",
+      "wr_backtest": "59% WR n=919 +300% cum",
+      "notes": "Tier B: claude_gainer_st LONG. Source data fresh. confidence 0.73 (<0.90 OK)."
     }
   ],
   "data_freshness": {
-    "copy_trader_intel/data/okx_picks.json": {
-      "last_modified": "2026-04-10T11:05:01Z",
-      "age_hours": 0.0,
+    "okx_picks": {
+      "last_modified": "2026-04-10T12:39:45+00:00",
+      "age_seconds": 16,
       "stale": false
     },
-    "copy_trader_intel/data/bybit_picks.json": {
-      "last_modified": "2026-04-10T11:05:01Z",
-      "age_hours": 0.0,
+    "bybit_picks": {
+      "last_modified": "2026-04-10T12:39:45+00:00",
+      "age_seconds": 16,
       "stale": false
     },
-    "copy_trader_intel/data/bitget_picks.json": {
-      "last_modified": "2026-04-09T16:26:08Z",
-      "age_hours": 18.65,
+    "bitget_picks": {
+      "last_modified": "2026-04-09T16:26:08+00:00",
+      "age_seconds": 72833,
       "stale": true
     },
-    "copy_trader_intel/data/polymarket_picks.json": {
-      "last_modified": "2026-04-09T16:26:08Z",
-      "age_hours": 18.65,
+    "polymarket_picks": {
+      "last_modified": "2026-04-09T16:26:08+00:00",
+      "age_seconds": 72833,
       "stale": true
     },
-    "copy_trader_intel/data/highscore_active_picks.json": {
-      "last_modified": "2026-04-10T11:05:01Z",
-      "age_hours": 0.0,
+    "highscore_active_picks": {
+      "last_modified": "2026-04-10T12:39:45+00:00",
+      "age_seconds": 16,
       "stale": false
     },
-    "alpha_engine/data/polymarket_signals.json": {
-      "last_modified": "2026-04-10T11:05:00Z",
-      "age_hours": 0.0,
+    "polymarket_signals": {
+      "last_modified": "2026-04-10T12:39:44+00:00",
+      "age_seconds": 17,
       "stale": false
     },
-    "alpha_engine/data/kalshi_signals.json": {
-      "last_modified": "2026-04-10T11:05:00Z",
-      "age_hours": 0.0,
+    "kalshi_signals": {
+      "last_modified": "2026-04-10T12:39:44+00:00",
+      "age_seconds": 17,
       "stale": false
     },
-    "alpha_engine/data/prediction_market_whales.json": {
-      "last_modified": "2026-04-10T11:05:00Z",
-      "age_hours": 0.0,
+    "prediction_market_whales": {
+      "last_modified": "2026-04-10T12:39:44+00:00",
+      "age_seconds": 17,
       "stale": false
     }
   },
-  "summary": {
-    "total_active_picks_scanned": 84,
-    "tier_a_found": 0,
-    "tier_b_found": 2,
-    "stale_files": [
-      "copy_trader_intel/data/bitget_picks.json",
-      "copy_trader_intel/data/polymarket_picks.json"
-    ]
-  },
-  "recommendation": "TRADE"
+  "stale_file_count": 2,
+  "recommendation": "TRADE",
+  "notes": "bitget_picks and polymarket_picks stale (~20h). Edge pick from claude_gainer_st uses fresh pipeline. Proceed with caution on polymarket-derived signals."
 }
