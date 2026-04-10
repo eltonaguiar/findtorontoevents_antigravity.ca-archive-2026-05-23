@@ -150,7 +150,17 @@ MEME_TOKENS = {"DOGE", "SHIB", "PEPE", "FLOKI", "BONK", "WIF", "MEME",
 # Crypto is the ONLY profitable asset class (PF 1.26, +3818%).
 # Non-crypto (forex PF 0.53, equity PF 0.63) must NOT displace crypto
 # picks. They get a separate capped pool for learning/testing only.
-MAX_NON_CRYPTO_PICKS = 3  # max non-crypto picks across ALL tiers
+# Dynamic non-crypto cap: proportional to active non-crypto count, floor at 3
+MAX_NON_CRYPTO_PICKS = 3  # fallback when dynamic cap disabled
+
+def _dynamic_non_crypto_cap(active_non_crypto_count: int, cfg: dict = None) -> int:
+    """Return proportional cap: max(floor, int(ratio * active_count))."""
+    cfg = cfg or {}
+    if not cfg.get("dynamic_non_crypto_cap_enabled", False):
+        return MAX_NON_CRYPTO_PICKS
+    floor = int(cfg.get("non_crypto_cap_floor", 3))
+    ratio = float(cfg.get("non_crypto_cap_ratio", 0.05))
+    return max(floor, int(ratio * active_non_crypto_count))
 
 # Banned systems — auto-kill list. Picks from these strategies are always excluded.
 # Cross-AI consensus (ChatGPT + Kimi + internal audit) flagged these as harmful.
@@ -645,6 +655,17 @@ def score_pick(pick, live_price, regime_data, now, fear_greed=0):
     # Score floor: CSV audit shows score < 20 = 37.1% WR vs 20+ = 97% WR
     if elite > 0 and elite < 20:  # Restored — score < 20 = 37.1% WR
         return None
+
+    # Goldmine score floor — enforce until closed_n >= 30
+    if "goldmine" in _strategy_name(pick):
+        goldmine_min_score = 25
+        goldmine_min_conf = 0.60
+        if elite > 0 and elite < goldmine_min_score:
+            log.info(f"Filtered {sym}: goldmine score {elite} < {goldmine_min_score}")
+            return None
+        if conf < goldmine_min_conf:
+            log.info(f"Filtered {sym}: goldmine conf {conf:.2f} < {goldmine_min_conf}")
+            return None
 
     # High Volume FOMO protection (Enhancement based on March 28 Analysis)
     vol_ratio = _as_float(pick.get("volume_ratio") or pick.get("vol_ratio"), default=0.0)
@@ -1758,7 +1779,7 @@ def run():
     for p in non_crypto_scored:
         p["quarantine"] = "non_crypto_pool"
     log.info("Quarantine split: %d crypto, %d non-crypto (cap %d)",
-             len(crypto_scored), len(non_crypto_scored), MAX_NON_CRYPTO_PICKS)
+             len(crypto_scored), len(non_crypto_scored), nc_cap)
 
     # --- Categorize into 3 tiers ---
     # Non-crypto picks get category-based tier defaults:

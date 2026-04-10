@@ -2918,6 +2918,13 @@ def passes_active_gate(pick: Dict[str, Any]) -> bool:
     # Apply score penalties (quality signals adjust score, not visibility)
     _apply_score_penalties(pick)
 
+    # Strict-mode copy-trade verification hard reject (opt-in). When
+    # COPYTRADE_VERIFICATION_STRICT=1 and verify_copy_pick returned FAIL inside
+    # _apply_score_penalties, the pick is flagged and must be dropped.
+    if pick.get("_copytrade_verification_rejected"):
+        logger.debug("Pick rejected: copytrade verification FAIL (strict mode)")
+        return False
+
     asset_class = str(pick.get("asset_class", "CRYPTO")).upper()
     source_sys = str(pick.get("source_system", pick.get("source", "")) or "")
 

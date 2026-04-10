@@ -557,6 +557,20 @@ class PortfolioManager:
             'strategy': pos['strategy'],
             'exit_reason': reason
         }
+
+        # Persist closure to MySQL so OPEN rows do not remain stale between runs.
+        try:
+            from audit_trail.mysql_client import mysql_close_trade
+            mysql_close_trade(
+                symbol=symbol,
+                direction=pos['direction'],
+                exit_price=exit_price,
+                exit_reason=reason,
+                pnl_pct=trade_record['pnl_pct'],
+                closed_at=trade_record['exit_time'],
+            )
+        except Exception as e:
+            logger.error(f"Failed to persist closure to MySQL for {symbol}: {e}")
         
         self.trade_history.append(trade_record)
         
