@@ -322,6 +322,41 @@ Before sending any response, you MUST check for these patterns:
 - Use subagents for parallel tasks instead of sequential processing
 - Set TODO checkpoints for complex workflows
 
+## Cursor Cloud specific instructions
+
+### Services overview
+
+| Service | Command | Port | Notes |
+|---------|---------|------|-------|
+| Local dev server | `python tools/serve_local.py` | 5173 | Mimics PHP proxy for JS chunks; serves main site + FavCreators (`/fc/`) + Audit Dashboard (`/audit/`) |
+| Playwright tests | `npx playwright test tests/<spec>.spec.ts --project="Desktop Chrome"` | — | Uses `webServer` config to auto-start `serve_local.py` if not running |
+
+### Running the local dev server
+
+- Always use `python tools/serve_local.py` — never `python -m http.server` (breaks JS chunk proxying).
+- The root `/` shows a directory listing because `index.html` lives on the remote FTP server, not in the repo. This is expected.
+- Sub-apps that work locally: `/fc/` (FavCreators), `/audit/` (Audit Dashboard), `/audit/hyrotrader/`.
+- Mock APIs: FavCreators API endpoints (`/fc/api/*`) are mocked in `serve_local.py` with JSON responses. Login mock: email=`admin`, password=`admin`.
+- To proxy to real MySQL on the live site: `FAVCREATORS_API_PROXY=https://findtorontoevents.ca python tools/serve_local.py`.
+
+### Running tests
+
+- Core test: `npx playwright test tests/no_js_errors.spec.ts --project="Desktop Chrome"` — requires the Next.js chunk file `next/_next/static/chunks/a2ac3a6616d60872.js` which only exists on the remote server. This test will fail locally unless that chunk is present in the repo.
+- FavCreators guest test: `npx playwright test tests/favcreators-guest-9000.spec.ts --project="Desktop Chrome"` — tests FavCreators app loading.
+- Full test suite: `npx playwright test --project="Desktop Chrome"` — runs all configured specs.
+
+### Tools referenced in workspace rules but NOT in repo
+
+- `tools/check_syntax.js` (acorn JS syntax checker) — referenced in `.cursor/rules/` but does not exist in the repo.
+- `tools/validate_php52.py` (PHP 5.2 compatibility validator) — referenced in `.cursor/rules/` but does not exist in the repo.
+- `tools/deploy_to_ftp.py` — exists; requires `FTP_SERVER`, `FTP_USER`, `FTP_PASS` env vars.
+
+### Gotchas
+
+- The `no_js_errors.spec.ts` test expects the Next.js chunk at `/next/_next/static/chunks/a2ac3a6616d60872.js` to be served locally. This file is not in the repo (deployed via FTP). The test is designed primarily for CI or post-deploy verification, not clean local dev.
+- Python dependencies from `requirements.txt` install to `~/.local/bin` — ensure that's on PATH or use `python -m` prefix.
+- No Docker, no container orchestration. Everything is static files + Python local server + Playwright tests.
+
 ## Make It Yours
 
 This is a starting point. Add your own conventions, style, and rules as you figure out what works.
