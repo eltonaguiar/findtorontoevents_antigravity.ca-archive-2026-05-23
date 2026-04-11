@@ -799,14 +799,22 @@ BLOCKED_SOURCE_SYSTEMS = {
     # actual equity-side losses. Full-population data shows clear negative edge.
     "stocks_competition",
     "fast_stocks_competition",
-    "kimi_signal_tracking",  # 22 trades, 18.2% WR, -126% PnL, PF 0.20
+    # 2026-04-11 cross-check: kimi_signal_tracking and signal_validation REMOVED
+    # from this block. Stale ban (Mar 2026) said 18.2% / 0% WR. tools/audit_named_vs_unknown_wr.py
+    # methodology applied to last 7d closed picks shows:
+    #   kimi_signal_tracking: 11 trades 81.8% WR +4.15% avg
+    #   signal_validation:    17 trades 64.7% WR +1.29% avg (3d: 87.5% / 8 trades)
+    # Both numbers exact-match an external cross-check report and the
+    # _SOURCE_SYSTEM_SCORES at L2848-2849 already gave them positive scores
+    # (12 and 10) with comments "50.9% WR" and "56.6% WR", which the
+    # BLOCKED_SOURCE_SYSTEMS set was contradicting. Removing the ban
+    # restores consistency and unblocks two recovered winners.
     "ml_bg_system_a",  # 19 trades, 10.5% WR, -50% PnL, PF 0.14
     "ml_bg_system_b",  # 19 trades, 5.6% WR, -55% PnL, PF 0.02
     "ml_crypto_pred_v12",  # 117 trades, 36.8% WR, -32% PnL, PF 0.55
     "crypto_winners",  # 48 trades, 39.6% WR, PF 0.30
     "ml_bg_system_c",  # 5 trades, 0% WR
     "ml_bg_ensemble",  # 8 trades, 0% WR, -33% PnL
-    "signal_validation",  # 10 trades, 0% WR, -18.4% PnL
     "ml_bg_system_f",  # 7 trades, 0% WR, -37.8% PnL
     "rocket_scanner",  # 2026-04-05: 5 active picks, 0% WR, -0.81% avg — kimi + noncrypto-drilldown live audit
     # 2026-04-04: MUTATION CANDIDATES — NOT blocked, moved to inverse pipeline
