@@ -115,6 +115,45 @@ def drop_fixed_exit_strategies(
     return out, dropped
 
 
+def normalize_pnl_units(picks: Iterable[dict]) -> tuple[list[dict], int]:
+    """Normalize pnl_pct unit convention across picks.
+
+    2026-04-11 finding: closed_picks.json has two conflicting conventions:
+
+        Fraction form: pnl_pct = 0.02  for a 2% gain
+        Percent form:  pnl_pct = 2.5   for a 2.5% gain (wrong — should be 0.025)
+
+    The fraction form can include fees / funding / slippage costs so it
+    will often differ from the naive (exit/entry - 1) computation by small
+    amounts (typically < 0.5%). That is NOT a unit bug, just realized-vs-gross
+    divergence. We do not normalize those rows.
+
+    The percent form is unambiguous: any `pnl_pct` with absolute value > 1.0
+    is claiming > 100% return, which for crypto spot is vanishingly rare
+    compared to the 471 TAOUSDT / HYPEUSDT / RENDERUSDT / KASUSDT rows that
+    clearly have values 1.5..4.0 (ie 1.5..4.0 fraction = 150..400% — impossible).
+
+    Rule: if |stored pnl_pct| > 1.0, treat as percent form and divide by 100.
+    Leave everything else alone.
+
+    Returns (picks_with_normalized_pnl, num_normalized).
+    """
+    picks_list = list(picks)
+    normalized = 0
+    for p in picks_list:
+        try:
+            stored = float(p.get("pnl_pct") or p.get("pnl") or 0)
+        except (TypeError, ValueError):
+            continue
+        if abs(stored) <= 1.0:
+            continue  # already in fraction form (or zero)
+        # Rows with |pnl| > 1.0 are in percent form — convert to fraction
+        p["pnl_pct_raw"] = stored
+        p["pnl_pct"] = round(stored / 100.0, 6)
+        normalized += 1
+    return picks_list, normalized
+
+
 def is_maticusdt_ghost(pick: dict) -> bool:
     """Narrow MATICUSDT-style placeholder check — kept for backward-compat
     tests that explicitly target the MATIC pattern. Prefer

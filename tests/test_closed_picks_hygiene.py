@@ -7,6 +7,7 @@ from audit_trail.closed_picks_hygiene import (
     dedupe_picks_by_fingerprint,
     drop_fixed_exit_strategies,
     is_maticusdt_ghost,
+    normalize_pnl_units,
 )
 
 
@@ -161,3 +162,41 @@ def test_drop_fixed_exit_ignores_varied_exits():
     out, dropped = drop_fixed_exit_strategies(picks)
     assert dropped == 0
     assert len(out) == 15
+
+
+def test_normalize_pnl_percent_form_to_fraction():
+    """|stored| > 1.0 means percent form — divide by 100."""
+    picks = [{"symbol": "BTC", "pnl_pct": 10.0}]
+    out, n = normalize_pnl_units(picks)
+    assert n == 1
+    assert out[0]["pnl_pct"] == 0.1
+    assert out[0]["pnl_pct_raw"] == 10.0
+
+
+def test_normalize_pnl_leaves_fraction_form_alone():
+    """|stored| <= 1.0 means fraction form (possibly including fees) — untouched."""
+    picks = [{"symbol": "BTC", "pnl_pct": 0.1}]
+    out, n = normalize_pnl_units(picks)
+    assert n == 0
+    assert out[0]["pnl_pct"] == 0.1
+
+
+def test_normalize_pnl_handles_negative_percent():
+    picks = [{"symbol": "BTC", "pnl_pct": -2.5}]  # −250% fraction = impossible, so percent form
+    out, n = normalize_pnl_units(picks)
+    assert n == 1
+    assert out[0]["pnl_pct"] == -0.025
+
+
+def test_normalize_pnl_boundary_exactly_one():
+    """|stored| == 1.0 is ambiguous — treat as fraction (100% gain/loss)."""
+    picks = [{"symbol": "BTC", "pnl_pct": 1.0}]
+    out, n = normalize_pnl_units(picks)
+    assert n == 0
+    assert out[0]["pnl_pct"] == 1.0
+
+
+def test_normalize_pnl_zero_unchanged():
+    picks = [{"symbol": "BTC", "pnl_pct": 0.0}]
+    out, n = normalize_pnl_units(picks)
+    assert n == 0

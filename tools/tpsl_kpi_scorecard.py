@@ -47,10 +47,12 @@ try:
     from audit_trail.closed_picks_hygiene import (
         dedupe_picks_by_fingerprint,
         drop_fixed_exit_strategies,
+        normalize_pnl_units,
     )
 except ImportError:
     dedupe_picks_by_fingerprint = None  # type: ignore
     drop_fixed_exit_strategies = None  # type: ignore
+    normalize_pnl_units = None  # type: ignore
 
 
 def _parse_ts(ts_str: Any) -> datetime | None:
@@ -169,15 +171,19 @@ def build_scorecard(closed_picks_path: Path, weeks: int = 1) -> dict:
         return {"error": "closed picks store did not yield a list",
                 "closed_picks_path": str(closed_picks_path)}
 
-    # Two-pass hygiene: fingerprint dedup (MATICUSDT/FETUSDT/BNBUSDT ghosts)
-    # then fixed-exit strategy drop (TRXUSDT resolver bug).
+    # Three-pass hygiene: fingerprint dedup (MATICUSDT/FETUSDT/BNBUSDT ghosts)
+    # + fixed-exit strategy drop (TRXUSDT) + pnl_pct unit normalization
+    # (471 rows in percent form vs fraction form, different conventions).
     placeholders_skipped = 0
+    pnl_normalized = 0
     if dedupe_picks_by_fingerprint is not None:
         picks, d1 = dedupe_picks_by_fingerprint(picks)
         placeholders_skipped += d1
     if drop_fixed_exit_strategies is not None:
         picks, d2 = drop_fixed_exit_strategies(picks)
         placeholders_skipped += d2
+    if normalize_pnl_units is not None:
+        picks, pnl_normalized = normalize_pnl_units(picks)
 
     now = datetime.now(timezone.utc)
     period = timedelta(days=7 * weeks)
@@ -233,6 +239,7 @@ def build_scorecard(closed_picks_path: Path, weeks: int = 1) -> dict:
             "prior_start": cutoff_prior.isoformat(),
         },
         "placeholders_skipped": placeholders_skipped,
+        "pnl_normalized": pnl_normalized,
         "current": current,
         "prior": prior,
         "deltas": deltas,

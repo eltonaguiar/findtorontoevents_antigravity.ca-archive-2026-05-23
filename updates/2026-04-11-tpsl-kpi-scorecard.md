@@ -1,6 +1,6 @@
 # TP/SL KPI Scorecard
 
-Generated: 2026-04-11T05:30:33.489318+00:00
+Generated: 2026-04-11T05:41:21.593341+00:00
 Window: 1w current vs prior
 Pass: 1/5 targets
 

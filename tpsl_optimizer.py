@@ -88,22 +88,22 @@ class TPSLCalibrator:
             picks = json.load(f)
 
         dropped_total = 0
+        normalized = 0
         try:
             from audit_trail.closed_picks_hygiene import (
                 dedupe_picks_by_fingerprint,
                 drop_fixed_exit_strategies,
+                normalize_pnl_units,
             )
             picks, d1 = dedupe_picks_by_fingerprint(picks)
             picks, d2 = drop_fixed_exit_strategies(picks)
+            picks, normalized = normalize_pnl_units(picks)
             dropped_total = d1 + d2
         except ImportError:
             pass
 
         self.closed_picks = picks[:limit] if limit else picks
-        if dropped_total:
-            print(f"Loaded {len(self.closed_picks)} closed picks ({dropped_total} ghosts/dupes filtered)")
-        else:
-            print(f"Loaded {len(self.closed_picks)} closed picks")
+        print(f"Loaded {len(self.closed_picks)} closed picks ({dropped_total} filtered, {normalized} pnl normalized)")
         return self.closed_picks
 
     def analyze_tpsl_performance(self) -> Dict:
