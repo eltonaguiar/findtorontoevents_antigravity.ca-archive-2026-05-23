@@ -26,7 +26,7 @@ function basePick(overrides) {
       direction: 'LONG',
       regime: 'neutral',
       confidence: 0.80,
-      score: 55,
+      score: 75,  // post-hygiene Gate 10: scoreEliteFloor=70 (the only edge filter)
     },
     overrides || {}
   );
@@ -256,96 +256,89 @@ test('filterHighConvictionOrdered drops second correlated same-direction pick', 
   assert.strictEqual(out[0].symbol, 'ETHUSDT');
 });
 
-// ── GATE 10 — Edge field requirement (2026-04-11) ──
-// Clear correlated-pair registry from prior tests
+// ── GATE 10 v3.2 — Score-only edge filter (2026-04-11 post-hygiene) ──
+// After 3-pass closed_picks_hygiene, only score>=70 has PF>1.4 on the live
+// ledger. confidence>=0.75 (PF 1.00) and elite_score>=60 (PF 1.13) had no
+// real edge, so eliteScoreFloor and confidenceEdgeFloor are now 0 by default.
 delete globalThis._hcPassedSyms;
 
-test('GATE 10: confidence>=0.75 AND elite_score<40 passes (confidence path)', () => {
+test('GATE 10 v3.2: score>=70 passes (the only edge filter post-hygiene)', () => {
   delete globalThis._hcPassedSyms;
   assert.strictEqual(
     passesHighConvictionPick(
       basePick({
-        symbol: 'DOGEUSDT',  // not in corrPairs to avoid prior-test pollution
-        confidence: 0.80,
-        elite_score: 0,
-      })
-    ),
-    true
-  );
-});
-
-test('GATE 10: elite_score>=60 AND confidence<0.75 passes (elite path)', () => {
-  delete globalThis._hcPassedSyms;
-  assert.strictEqual(
-    passesHighConvictionPick(
-      basePick({
-        symbol: 'DOGEUSDT',
-        confidence: 0.50,
-        elite_score: 65,
-      })
-    ),
-    true
-  );
-});
-
-test('GATE 10: confidence<0.75 AND elite_score<40 FAILS', () => {
-  delete globalThis._hcPassedSyms;
-  assert.strictEqual(
-    passesHighConvictionPick(
-      basePick({
-        symbol: 'DOGEUSDT',
-        confidence: 0.50,
-        elite_score: 0,
-      })
-    ),
-    false
-  );
-});
-
-test('GATE 10: confidence=0.74 just below floor FAILS', () => {
-  delete globalThis._hcPassedSyms;
-  assert.strictEqual(
-    passesHighConvictionPick(
-      basePick({
-        symbol: 'DOGEUSDT',
-        confidence: 0.74,
-        elite_score: 0,
-      })
-    ),
-    false
-  );
-});
-
-test('GATE 10: elite_score=59 just below floor FAILS', () => {
-  delete globalThis._hcPassedSyms;
-  assert.strictEqual(
-    passesHighConvictionPick(
-      basePick({
-        symbol: 'DOGEUSDT',
-        confidence: 0.50,
-        elite_score: 59,
-      })
-    ),
-    false
-  );
-});
-
-test('GATE 10: score>=70 alone passes (score path - strongest filter, +40pp lift)', () => {
-  delete globalThis._hcPassedSyms;
-  assert.strictEqual(
-    passesHighConvictionPick(
-      basePick({
-        symbol: 'DOGEUSDT',
-        confidence: 0.50,
-        elite_score: 0,
+        symbol: 'DOGEUSDT',  // not in corrPairs
         score: 75,
+        confidence: 0.50,
+        elite_score: 0,
       })
     ),
     true
   );
 });
 
-test('GATE 10: disabled when all three floors=0 in config (override)', () => {
+test('GATE 10 v3.2: score<70 FAILS even with high confidence (post-hygiene: conf has no edge)', () => {
+  delete globalThis._hcPassedSyms;
+  assert.strictEqual(
+    passesHighConvictionPick(
+      basePick({
+        symbol: 'DOGEUSDT',
+        score: 65,
+        confidence: 0.90,
+        elite_score: 100,
+      })
+    ),
+    false
+  );
+});
+
+test('GATE 10 v3.2: score=69 just below floor FAILS', () => {
+  delete globalThis._hcPassedSyms;
+  assert.strictEqual(
+    passesHighConvictionPick(
+      basePick({
+        symbol: 'DOGEUSDT',
+        score: 69,
+      })
+    ),
+    false
+  );
+});
+
+test('GATE 10 v3.2: score=70 exactly at floor PASSES', () => {
+  delete globalThis._hcPassedSyms;
+  assert.strictEqual(
+    passesHighConvictionPick(
+      basePick({
+        symbol: 'DOGEUSDT',
+        score: 70,
+      })
+    ),
+    true
+  );
+});
+
+test('GATE 10 v3.2: legacy paths can still be enabled via config override', () => {
+  delete globalThis._hcPassedSyms;
+  // Re-enable confidence path for backwards-compat scenarios
+  global.window = { __HC_GATE_PARAMS__: { confidenceEdgeFloor: 0.75, scoreEliteFloor: 0 } };
+  resetHcGateParamsCache();
+  assert.strictEqual(
+    passesHighConvictionPick(
+      basePick({
+        symbol: 'DOGEUSDT',
+        score: 60,
+        confidence: 0.85,
+        elite_score: 0,
+      })
+    ),
+    true
+  );
+  delete global.window;
+  resetHcGateParamsCache();
+});
+
+test('GATE 10 v3.2: disabled when all three floors=0 in config', () => {
   delete globalThis._hcPassedSyms;
   global.window = { __HC_GATE_PARAMS__: { eliteScoreFloor: 0, confidenceEdgeFloor: 0, scoreEliteFloor: 0 } };
   resetHcGateParamsCache();
@@ -353,6 +346,7 @@ test('GATE 10: disabled when all three floors=0 in config (override)', () => {
     passesHighConvictionPick(
       basePick({
         symbol: 'DOGEUSDT',
+        score: 60,
         confidence: 0.50,
         elite_score: 0,
       })

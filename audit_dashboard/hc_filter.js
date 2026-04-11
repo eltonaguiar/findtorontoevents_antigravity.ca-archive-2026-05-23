@@ -77,8 +77,11 @@ var HC_GATE_PARAMS_EMBEDDED = {
     AVAXUSDT: ['ETHUSDT', 'SOLUSDT'],
     NEARUSDT: ['ETHUSDT', 'SOLUSDT'],
   },
-  eliteScoreFloor: 60,
-  confidenceEdgeFloor: 0.75,
+  // 2026-04-11 v3.2 post-hygiene: confidence>=0.75 (PF 1.00) and elite>=60
+  // (PF 1.13) had no real edge after dedupe + normalize_pnl_units. Only
+  // score>=70 (PF 1.59) survives hygiene. See GATE10_POST_HYGIENE_CORRECTION
+  eliteScoreFloor: 0,
+  confidenceEdgeFloor: 0,
   scoreEliteFloor: 70,
 };
 
