@@ -32,6 +32,88 @@ DEFAULT_OUTPUT = WORKSPACE / "audit_dashboard" / "data" / "hyrotrader_picks.json
 DEFAULT_DASHBOARD_LOCAL = WORKSPACE / "audit_dashboard" / "data" / "dashboard_data.json"
 MERGE_DEFAULTS_JSON = Path(__file__).resolve().parent / "hyrotrader_merge_defaults.json"
 
+# 2026-04-11: mirror of alpha_engine/smart_picks_engine._apply_winrate_filter.
+# Hyrotrader picks should get the same label normalization + confidence gate
+# + blacklist treatment as the smart_picks pool. Config lives in
+# alpha_engine/data/winrate_filter_config.json.
+_WINRATE_CFG_PATH = WORKSPACE / "alpha_engine" / "data" / "winrate_filter_config.json"
+_WINRATE_FILTER_MODE = os.environ.get("WINRATE_FILTER_MODE", "shadow").lower()
+
+
+def _load_winrate_cfg() -> dict:
+    try:
+        return json.loads(_WINRATE_CFG_PATH.read_text(encoding="utf-8"))
+    except (FileNotFoundError, json.JSONDecodeError, OSError):
+        return {}
+
+
+_HYRO_WINRATE_CFG = _load_winrate_cfg()
+
+
+def _apply_hyro_winrate_filter(picks: list) -> tuple[list, dict]:
+    """Mirror of smart_picks_engine._apply_winrate_filter for hyrotrader picks.
+
+    Always applies BUY->LONG / SELL->SHORT normalization (data bug fix).
+    In strict mode also rejects picks failing min_confidence, strategy
+    blacklist, or symbol blacklist.
+    """
+    if not _HYRO_WINRATE_CFG:
+        return picks, {"mode": "disabled", "reason": "no_config_file"}
+
+    thresholds = _HYRO_WINRATE_CFG.get("thresholds", {}) or {}
+    min_conf = float(thresholds.get("min_confidence", 0.0))
+    strat_blacklist = set(_HYRO_WINRATE_CFG.get("strategy_blacklist", []) or [])
+    symbol_blacklist = set(_HYRO_WINRATE_CFG.get("symbol_blacklist", []) or [])
+
+    label_normalized = 0
+    rejected_low_conf = 0
+    rejected_blacklist = 0
+    admitted: list = []
+
+    for p in picks:
+        direction_raw = str(p.get("direction") or p.get("side") or "").upper()
+        if direction_raw == "BUY":
+            p["direction"] = "LONG"
+            label_normalized += 1
+        elif direction_raw == "SELL":
+            p["direction"] = "SHORT"
+            label_normalized += 1
+
+        conf = float(p.get("confidence") or p.get("conf") or 0)
+        strat = str(p.get("strategy") or p.get("source_system") or "").strip()
+        sym = str(p.get("symbol") or "").strip().upper()
+        sym_bare = sym.split(":")[-1] if ":" in sym else sym
+
+        if conf < min_conf:
+            rejected_low_conf += 1
+            if _WINRATE_FILTER_MODE != "strict":
+                admitted.append(p)
+            continue
+        if strat in strat_blacklist:
+            rejected_blacklist += 1
+            if _WINRATE_FILTER_MODE != "strict":
+                admitted.append(p)
+            continue
+        if sym_bare in symbol_blacklist:
+            rejected_blacklist += 1
+            if _WINRATE_FILTER_MODE != "strict":
+                admitted.append(p)
+            continue
+        admitted.append(p)
+
+    stats = {
+        "mode": _WINRATE_FILTER_MODE,
+        "min_confidence": min_conf,
+        "strategy_blacklist_size": len(strat_blacklist),
+        "symbol_blacklist_size": len(symbol_blacklist),
+        "total_in": len(picks),
+        "label_normalized": label_normalized,
+        "would_reject_low_conf": rejected_low_conf,
+        "would_reject_blacklist": rejected_blacklist,
+        "admitted": len(admitted),
+    }
+    return admitted, stats
+
 HYRO_DEFAULTS = {
     "account_size": 5000,
     "max_risk_pct": 3,
@@ -534,6 +616,21 @@ def main() -> int:
         print_summary(results, rejected, scanned, args)
 
     out = build_output(results, args, merge_base, dashboard_url)
+
+    # 2026-04-11: apply winrate filter (label normalization + conf gate +
+    # blacklists) to hyrotrader picks before writing. Shadow by default; flip
+    # with WINRATE_FILTER_MODE=strict in the workflow/scheduler.
+    if isinstance(out.get("picks"), list):
+        out["picks"], wr_stats = _apply_hyro_winrate_filter(out["picks"])
+        out["winrate_filter_stats"] = wr_stats
+        if not args.json_only:
+            print(
+                f"  winrate_filter mode={wr_stats.get('mode')} "
+                f"normalized={wr_stats.get('label_normalized', 0)} "
+                f"would_reject_conf={wr_stats.get('would_reject_low_conf', 0)} "
+                f"would_reject_blacklist={wr_stats.get('would_reject_blacklist', 0)} "
+                f"admitted={wr_stats.get('admitted', 0)}/{wr_stats.get('total_in', 0)}"
+            )
 
     if args.json_only:
         print(json.dumps(out, indent=2))
