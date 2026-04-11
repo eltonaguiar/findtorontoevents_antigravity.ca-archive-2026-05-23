@@ -1,17 +1,19 @@
-# Daily Hyro tooling: refresh filtered picks JSON + run prop-constrained backtests.
-# Artifacts only (no auto-commit) — download from the workflow run if needed.
-name: Hyro daily (filter + backtest)
+# Hyro tooling: refresh filtered picks JSON + enrich + QuanEngine bridge + backtest.
+# 2026-04-11: upgraded from artifacts-only daily to 4x/day auto-commit. Prior
+# architecture left hyrotrader_*.json files manually-committed and stale for days;
+# users saw Apr 7 signals against Apr 11 prices, instantly stopped out at entry.
+name: Hyro refresh (filter + enrich + quan + backtest)
 
 'on':
   schedule:
-    - cron: '35 13 * * *'  # ~08:35 ET
+    - cron: '5 */4 * * *'  # every 4h at :05 (00:05, 04:05, 08:05, 12:05, 16:05, 20:05 UTC)
   workflow_dispatch:
 
 permissions:
-  contents: read
+  contents: write  # needs write for auto-commit of refreshed JSON
 
 concurrency:
-  group: hyro-daily
+  group: hyro-refresh
   cancel-in-progress: true
 
 jobs:
@@ -21,12 +23,19 @@ jobs:
 
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
 
       - uses: actions/setup-python@v5
         with:
           python-version: '3.11'
 
-      - name: Hyro filter (live dashboard → hyrotrader_picks.json)
+      - name: Install minimal deps
+        run: |
+          python -m pip install --upgrade pip
+          pip install requests numpy pandas || true
+
+      - name: Hyro filter (live dashboard -> hyrotrader_picks.json)
         env:
           GITHUB_ACTIONS: 'true'
         run: |
@@ -50,7 +59,14 @@ jobs:
             --input audit_dashboard/data/hyrotrader_picks.json \
             --output audit_dashboard/data/hyrotrader_regime_picks.json
 
-      - name: Hyro backtest (4 symbols × strategies, LONG-only)
+      - name: Hyro QuanEngine bridge (Hurst + 18-strategy consensus)
+        env:
+          GITHUB_ACTIONS: 'true'
+        run: |
+          python tools/hyro_quan_bridge.py --save \
+            --output audit_dashboard/data/hyro_quan_bridge.json
+
+      - name: Hyro backtest (4 symbols x strategies, LONG-only)
         env:
           GITHUB_ACTIONS: 'true'
         run: |
@@ -59,7 +75,7 @@ jobs:
             --rsi2-long 12 --rsi2-short 88 \
             --save --output audit_dashboard/data/hyro_backtest_results.json --quiet
 
-      - name: Upload Hyro JSON artifacts
+      - name: Upload artifacts (always, even on commit failure)
         uses: actions/upload-artifact@v4
         if: always()
         with:
@@ -68,5 +84,27 @@ jobs:
             audit_dashboard/data/hyrotrader_picks.json
             audit_dashboard/data/hyrotrader_enhanced_picks.json
             audit_dashboard/data/hyrotrader_regime_picks.json
+            audit_dashboard/data/hyro_quan_bridge.json
             audit_dashboard/data/hyro_backtest_results.json
           if-no-files-found: warn
+
+      - name: Commit refreshed JSON back to branch
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git add audit_dashboard/data/hyrotrader_picks.json \
+                  audit_dashboard/data/hyrotrader_enhanced_picks.json \
+                  audit_dashboard/data/hyrotrader_regime_picks.json \
+                  audit_dashboard/data/hyro_quan_bridge.json \
+                  audit_dashboard/data/hyro_backtest_results.json 2>/dev/null || true
+          if git diff --cached --quiet; then
+            echo "No hyro data changes to commit"
+          else
+            git commit -m "Hyro refresh: $(date -u +'%Y-%m-%d %H:%M UTC') [skip ci]"
+            git pull --rebase origin ${{ github.ref_name }} || true
+            if [ -f .github/scripts/safe_push.sh ]; then
+              bash .github/scripts/safe_push.sh
+            else
+              git push origin HEAD:${{ github.ref_name }}
+            fi
+          fi
