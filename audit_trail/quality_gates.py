@@ -3136,6 +3136,30 @@ def passes_active_gate(pick: Dict[str, Any]) -> bool:
         logger.debug(f"Pick rejected: blocked symbol {symbol} (data quality issue)")
         return False
 
+    # ── HARD REJECT: PERMANENTLY_KILLED_STRATEGIES at publish boundary ──
+    # 2026-04-11 smoke test (tools/verify_runtime_gates.py) found that the
+    # existing -40 score penalty path captures raw_active_score BEFORE
+    # penalties, so a killed strategy with score=80 still cleared the floor
+    # of 40. The kill list was effectively a rank penalty, not a hard block.
+    _strategy_for_kill_check = str(pick.get("strategy", "") or "")
+    if _strategy_for_kill_check.lower() in _KILLED_STRATEGIES_LOWER:
+        logger.debug(
+            f"Pick rejected: PERMANENTLY_KILLED_STRATEGIES "
+            f"(strategy={_strategy_for_kill_check}, symbol={symbol})"
+        )
+        return False
+
+    # ── HARD REJECT: BLOCKED_ASSET_CLASSES at publish boundary ──
+    # Same root cause. FUTURES blocked per QUANT_FORENSIC_REVIEW Phase 1
+    # (n=15, 6.7% WR, -94% PnL).
+    _asset_class_for_kill_check = str(pick.get("asset_class", "") or "").upper()
+    if _asset_class_for_kill_check in BLOCKED_ASSET_CLASSES:
+        logger.debug(
+            f"Pick rejected: BLOCKED_ASSET_CLASSES "
+            f"(asset_class={_asset_class_for_kill_check}, symbol={symbol})"
+        )
+        return False
+
     # Block specific strategy+symbol pairs with proven 0% WR
     strategy = str(pick.get("strategy", "") or "")
     # Raw dashboard score before penalties (elite_score must not satisfy min-score tests)
