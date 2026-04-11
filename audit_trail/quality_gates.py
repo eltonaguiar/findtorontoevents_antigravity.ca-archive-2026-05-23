@@ -627,6 +627,9 @@ PERMANENTLY_KILLED_STRATEGIES = {
     "Earnings Drift",  # n=31 WR 12.9% PF 0.25 PnL -102.54 — leaderboard cull 2026-04-11 (last10 20.0%)
     "st_bb_squeeze_expansion",  # n=104 WR 31.7% PF 0.33 PnL -43.27 — leaderboard cull 2026-04-11 (last10 0.0%)
     "ML Ranker",  # n=46 WR 30.4% PF 0.57 PnL -39.27 — leaderboard cull 2026-04-11 (last10 30.0%)
+    # 2026-04-11 user-flagged non-crypto drain fix:
+    "Dividend Aristocrats",  # n=8 WR 0.0% PF 0.00 PnL -49.6 — EQUITY drain (dashboard_data 3500)
+    "futures_mean_reversion",  # n=2 WR 0.0% PnL -88.8 — FUTURES catastrophic tail risk (small n but single pick -84%)
 }
 
 # FIX: Case-insensitive kill check. Picks arrive as lowercase but kill list has mixed case.

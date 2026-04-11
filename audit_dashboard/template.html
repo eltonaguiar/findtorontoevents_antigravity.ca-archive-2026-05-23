@@ -3727,6 +3727,36 @@ function renderSummary() {
 }
 
 // ?? Non-Crypto Performance Panel ??
+// 2026-04-11: kill-list-aware view. User flagged -302% aggregate drain but
+// that number includes historical picks from now-killed strategies (Value+Quality,
+// Consecutive Beats, Earnings Drift, Dividend Aristocrats, ML Ranker, etc).
+// With the toggle ON (default), the panel shows a FORWARD-LOOKING view that
+// excludes those picks so users see what the system would publish today.
+// Toggle OFF reverts to full historical stats from the server-computed payload.
+var _NC_EXCLUDE_KILLED = true;  // default: show forward-looking view
+// Keep in sync with audit_trail/quality_gates.py PERMANENTLY_KILLED_STRATEGIES.
+// We match LOWERCASE. Any strategy with this exact name (case-insensitive) gets
+// filtered out of the client-side recomputation.
+var _NC_KILLED_STRATEGIES = new Set([
+  'value + quality',
+  'volume_spike_breakout',
+  'consecutive beats',
+  'earnings drift',
+  'st_bb_squeeze_expansion',
+  'ml ranker',
+  'dividend aristocrats',       // 2026-04-11: n=8 0% WR -49.6% (this PR)
+  'futures_mean_reversion',     // 2026-04-11: n=2 -88.8% tail (this PR)
+  'claude_gainer_1h',           // peer ban
+  'stochrsi_macd_combo',
+  'quan_engine_position',
+  'macd_crossover',             // peer regression test
+  'quan_engine_scalp',
+  'enhanced_ml_a_xgboost',
+]);
+function _isKilledNcStrat(p) {
+  var s = String(p.strategy || p.source || '').toLowerCase().trim();
+  return _NC_KILLED_STRATEGIES.has(s);
+}
 function renderNonCryptoPanel() {
   var container = el('non-crypto-panel');
   if (!container) return;
@@ -3743,6 +3773,14 @@ function renderNonCryptoPanel() {
   // Filter out blocked systems
   activePicks = activePicks.filter(function(p) { return !isBlockedSystem(p.source_system); });
   closedPicks = closedPicks.filter(function(p) { return !isBlockedSystem(p.source_system); });
+
+  // 2026-04-11 kill-list filter — exclude picks from now-killed strategies so
+  // the displayed drain reflects FORWARD-LOOKING expectations, not historical
+  // damage from strategies that have been banned since.
+  if (_NC_EXCLUDE_KILLED) {
+    closedPicks = closedPicks.filter(function(p) { return !_isKilledNcStrat(p); });
+    activePicks = activePicks.filter(function(p) { return !_isKilledNcStrat(p); });
+  }
 
   // Define non-crypto asset categories (only categories with real data)
   var categories = [
@@ -3796,14 +3834,36 @@ function renderNonCryptoPanel() {
     var catActive = activePicks.filter(function(p) { return matchCategory(p, cat.key); });
     var catClosed = closedPicks.filter(function(p) { return matchCategory(p, cat.key); });
 
-    var wins = serverCat.wins || 0;
-    var losses = serverCat.losses || 0;
-    var flat = serverCat.flat || 0;
-    var resolved = serverCat.resolved || 0;
-    var wr = serverCat.win_rate != null ? serverCat.win_rate : null;
-    var totalPnl = serverCat.total_pnl_pct || 0;
-    var serverActiveCount = serverCat.active || catActive.length;
-    var serverClosedCount = serverCat.closed || catClosed.length;
+    var wins, losses, flat, resolved, wr, totalPnl, serverActiveCount, serverClosedCount;
+
+    if (_NC_EXCLUDE_KILLED) {
+      // 2026-04-11: recompute stats from client-side filtered list so
+      // the displayed WR / PnL / PF reflect ONLY surviving strategies
+      // (not historical drain from now-killed ones).
+      wins = 0; losses = 0; flat = 0;
+      totalPnl = 0;
+      catClosed.forEach(function(p) {
+        var pnl = Number(p.pnl_pct || 0);
+        var capped = Math.max(-500, Math.min(500, pnl));
+        totalPnl += capped;
+        if (pnl > 0) wins++;
+        else if (pnl < 0) losses++;
+        else flat++;
+      });
+      resolved = wins + losses + flat;
+      wr = resolved > 0 ? Math.round(wins / resolved * 1000) / 10 : null;
+      serverActiveCount = catActive.length;
+      serverClosedCount = catClosed.length;
+    } else {
+      wins = serverCat.wins || 0;
+      losses = serverCat.losses || 0;
+      flat = serverCat.flat || 0;
+      resolved = serverCat.resolved || 0;
+      wr = serverCat.win_rate != null ? serverCat.win_rate : null;
+      totalPnl = serverCat.total_pnl_pct || 0;
+      serverActiveCount = serverCat.active || catActive.length;
+      serverClosedCount = serverCat.closed || catClosed.length;
+    }
 
     if (serverActiveCount === 0 && serverClosedCount === 0) continue;
     hasAnyData = true;
@@ -3876,16 +3936,47 @@ function renderNonCryptoPanel() {
   }
 
   // Use server-computed aggregate stats (from full resolved_closed, not capped arrays)
-  var ncResolved = ncAggregate.resolved || 0;
-  var ncWr = ncAggregate.win_rate != null ? ncAggregate.win_rate : null;
-  var ncPnl = ncAggregate.total_pnl_pct || 0;
-  var ncActiveTotal = ncAggregate.active || 0;
-  var ncClosedTotal = ncAggregate.closed || 0;
+  var ncResolved, ncWr, ncPnl, ncActiveTotal, ncClosedTotal;
+  if (_NC_EXCLUDE_KILLED) {
+    // Recompute aggregate from filtered client-side picks (sum across non-crypto cats)
+    var ncWins = 0, ncLosses = 0, ncFlat = 0;
+    ncPnl = 0;
+    closedPicks.forEach(function(p) {
+      var ac = String(p.asset_class || p.category || '').toUpperCase();
+      if (ac === 'CRYPTO' || ac === '' || ac === 'SPORTS') return;
+      var pnl = Number(p.pnl_pct || 0);
+      var capped = Math.max(-500, Math.min(500, pnl));
+      ncPnl += capped;
+      if (pnl > 0) ncWins++;
+      else if (pnl < 0) ncLosses++;
+      else ncFlat++;
+    });
+    ncResolved = ncWins + ncLosses + ncFlat;
+    ncWr = ncResolved > 0 ? Math.round(ncWins / ncResolved * 1000) / 10 : null;
+    ncActiveTotal = activePicks.filter(function(p) {
+      var ac = String(p.asset_class || p.category || '').toUpperCase();
+      return ac !== 'CRYPTO' && ac !== '' && ac !== 'SPORTS';
+    }).length;
+    ncClosedTotal = ncResolved;
+  } else {
+    ncResolved = ncAggregate.resolved || 0;
+    ncWr = ncAggregate.win_rate != null ? ncAggregate.win_rate : null;
+    ncPnl = ncAggregate.total_pnl_pct || 0;
+    ncActiveTotal = ncAggregate.active || 0;
+    ncClosedTotal = ncAggregate.closed || 0;
+  }
   var ncWrColor = ncWr === null ? 'var(--text-dim)' : ncWr > 50 ? 'var(--green)' : ncWr >= 40 ? 'var(--yellow)' : 'var(--red)';
 
   var headerStats = '';
   if (ncResolved > 0) {
-    headerStats = '<span style="font-size:12px;color:var(--text-dim);font-weight:400;margin-left:auto">';
+    headerStats = '<span style="font-size:12px;color:var(--text-dim);font-weight:400;margin-left:auto;display:flex;align-items:center;gap:8px">';
+    // Toggle button for kill-list filter
+    var toggleLbl = _NC_EXCLUDE_KILLED ? '\u2713 Ex-killed' : 'All-time';
+    var toggleColor = _NC_EXCLUDE_KILLED ? 'var(--green)' : 'var(--text-dim)';
+    var toggleTitle = _NC_EXCLUDE_KILLED
+      ? 'Forward-looking view: picks from PERMANENTLY_KILLED_STRATEGIES are excluded (click to show all-time historical including pre-ban drain)'
+      : 'All-time historical view: includes picks from now-banned strategies (click to switch to forward-looking)';
+    headerStats += '<button id="nc-toggle-killed" title="' + toggleTitle + '" style="background:rgba(255,255,255,0.05);border:1px solid ' + toggleColor + ';color:' + toggleColor + ';cursor:pointer;border-radius:4px;padding:2px 8px;font-size:11px;font-weight:600">' + toggleLbl + '</button>';
     headerStats += 'Aggregate: <span style="color:' + ncWrColor + ';font-weight:600">' + fmt(ncWr, 1) + '% WR</span>';
     headerStats += ' | <span style="color:' + (ncPnl >= 0 ? 'var(--green)' : 'var(--red)') + ';font-weight:600">' + fmtPct(ncPnl) + ' PnL</span>';
     headerStats += ' | ' + ncActiveTotal + ' active, ' + ncClosedTotal + ' closed';
@@ -3908,6 +3999,16 @@ function renderNonCryptoPanel() {
       showNcDrillDown(btn.getAttribute('data-catkey'));
     });
   });
+
+  // 2026-04-11: Wire kill-list toggle button
+  var toggleBtn = document.getElementById('nc-toggle-killed');
+  if (toggleBtn) {
+    toggleBtn.addEventListener('click', function(e) {
+      e.stopPropagation();
+      _NC_EXCLUDE_KILLED = !_NC_EXCLUDE_KILLED;
+      renderNonCryptoPanel();
+    });
+  }
 }
 
 // ?? Non-Crypto Drill-Down Modal ??
