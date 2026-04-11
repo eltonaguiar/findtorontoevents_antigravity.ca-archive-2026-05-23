@@ -111,6 +111,20 @@ def _load_proven_counts_by_asset_class(
     return dict(counts)
 
 
+def _load_tpsl_proof(
+    proof_path: _PWPath = _PWPath("audit_dashboard/data/tpsl_proof_web.json"),
+) -> dict:
+    """Read the TP/SL proof artifact produced by tpsl_proof.py.
+
+    Missing/malformed file returns an empty dict so the dashboard never
+    crashes on first-run before tpsl_proof has been executed.
+    """
+    try:
+        return _pwjson.loads(proof_path.read_text(encoding="utf-8"))
+    except (FileNotFoundError, _pwjson.JSONDecodeError, OSError):
+        return {}
+
+
 ROOT = Path(__file__).resolve().parent.parent
 _GHOST_SYSTEMS: set[str] = set()
 LOCK_FILE = ROOT / "audit_trail" / "data" / ".generator.lock"
@@ -10257,12 +10271,14 @@ def generate():
         timeframe_stats = {}
         system_clean_metrics = {}
 
-    # Asset class breakdown
+    # Asset class breakdown — use deduped resolved_closed for CLOSED stats (parity with
+    # headline WR/PnL); raw `closed` still carries mirror dupes and invalid rows.
+    # Active counts come only from `active` OPEN picks.
     ac_breakdown = {}
-    for p in active + closed:
-        ac = p["asset_class"]
-        if ac not in ac_breakdown:
-            ac_breakdown[ac] = {
+
+    def _ac_row(ac_key: str) -> dict:
+        if ac_key not in ac_breakdown:
+            ac_breakdown[ac_key] = {
                 "active": 0,
                 "closed": 0,
                 "wins": 0,
@@ -10271,21 +10287,32 @@ def generate():
                 "win_pnl": 0.0,
                 "loss_pnl": 0.0,
             }
-        b = ac_breakdown[ac]
-        if p["status"] == "OPEN":
+        return ac_breakdown[ac_key]
+
+    for p in active:
+        ac = str(p.get("asset_class") or "UNKNOWN").strip() or "UNKNOWN"
+        b = _ac_row(ac)
+        if p.get("status") == "OPEN":
             b["active"] += 1
-        else:
-            b["closed"] += 1
-            if not _is_valid_resolved_pick(p):
-                continue  # Skip stale/snapshot closures from asset class stats
-            pnl = float(p.get("pnl_pct", 0) or 0)
-            b["pnl"] += pnl
-            if pnl > 0:
-                b["wins"] += 1
-                b["win_pnl"] += pnl
-            elif pnl < 0:
-                b["losses"] += 1
-                b["loss_pnl"] += pnl
+    for p in resolved_closed:
+        ac = str(p.get("asset_class") or "UNKNOWN").strip() or "UNKNOWN"
+        b = _ac_row(ac)
+        b["closed"] += 1
+        if not _is_valid_resolved_pick(p):
+            continue  # Defensive: should already be filtered in resolved_closed
+        pnl = float(p.get("pnl_pct", 0) or 0)
+        b["pnl"] += pnl
+        if pnl > 0:
+            b["wins"] += 1
+            b["win_pnl"] += pnl
+        elif pnl < 0:
+            b["losses"] += 1
+            b["loss_pnl"] += pnl
+
+    log.info(
+        "  Asset class breakdown: active from open picks; closed from deduped resolved_closed (%d rows)",
+        len(resolved_closed),
+    )
 
     for ac, b in ac_breakdown.items():
         total = b["wins"] + b["losses"]
@@ -11964,6 +11991,7 @@ def generate():
         print(f"  [DUPLICATE TAG] Failed (non-fatal): {e}")
 
     payload["proven_counts_by_asset_class"] = _load_proven_counts_by_asset_class()
+    payload["tpsl_proof"] = _load_tpsl_proof()
 
     payload_json = json.dumps(payload, indent=2, default=str)
     _write_text_file(out_path, payload_json)

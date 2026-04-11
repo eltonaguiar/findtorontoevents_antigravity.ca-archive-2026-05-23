@@ -745,6 +745,67 @@ a:hover { text-decoration: underline; }
 
 <div id="perf-alerts-container" class="perf-alerts"></div>
 <div id="perf-alerts-toggle" class="perf-alerts-toggle" style="display:none" onclick="togglePerfAlerts()"></div>
+
+<!-- TP/SL Proof block — populated from window.D.tpsl_proof (2026-04-11) -->
+<div id="tpsl-proof-block" style="display:none;margin:14px 0;padding:14px 18px;background:linear-gradient(135deg,rgba(34,197,94,0.08),rgba(14,165,233,0.06));border:1px solid rgba(34,197,94,0.3);border-radius:10px;">
+  <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px;">
+    <div style="font-weight:700;color:#22c55e;font-size:14px;letter-spacing:0.5px;">&#x1F4CA; TP/SL CALIBRATION PROOF</div>
+    <div style="font-size:11px;opacity:0.6;" id="tpsl-proof-updated"></div>
+  </div>
+  <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:10px;margin-top:10px;font-size:12px;">
+    <div><div style="opacity:0.65;font-size:10px;">Total Trades</div><div id="tpsl-proof-n" style="font-size:16px;font-weight:700;">&mdash;</div></div>
+    <div><div style="opacity:0.65;font-size:10px;">Win Rate</div><div id="tpsl-proof-wr" style="font-size:16px;font-weight:700;">&mdash;</div></div>
+    <div><div style="opacity:0.65;font-size:10px;">TP Hit Rate</div><div id="tpsl-proof-tp" style="font-size:16px;font-weight:700;color:#22c55e;">&mdash;</div></div>
+    <div><div style="opacity:0.65;font-size:10px;">SL Hit Rate</div><div id="tpsl-proof-sl" style="font-size:16px;font-weight:700;color:#ef4444;">&mdash;</div></div>
+    <div><div style="opacity:0.65;font-size:10px;">Profit Factor</div><div id="tpsl-proof-pf" style="font-size:16px;font-weight:700;">&mdash;</div></div>
+    <div><div style="opacity:0.65;font-size:10px;">Recommended R:R</div><div id="tpsl-proof-rr" style="font-size:16px;font-weight:700;color:#0ea5e9;">&mdash;</div></div>
+  </div>
+  <div style="margin-top:10px;padding-top:10px;border-top:1px solid rgba(34,197,94,0.2);font-size:11px;opacity:0.85;">
+    <span style="color:#22c55e;font-weight:600;">Best:</span> <span id="tpsl-proof-best-strat">&mdash;</span>
+    &nbsp;&middot;&nbsp;
+    <span id="tpsl-proof-narrative" style="opacity:0.75;">&mdash;</span>
+  </div>
+</div>
+<script>
+  (function renderTpslProof() {
+    function paint() {
+      try {
+        var D = window.D || window.dashboardData || {};
+        var p = D.tpsl_proof;
+        if (!p || typeof p !== 'object') return;
+        var keys = Object.keys(p);
+        if (keys.length === 0) return;
+        var block = document.getElementById('tpsl-proof-block');
+        if (!block) return;
+        block.style.display = 'block';
+        var set = function(id, v) { var el = document.getElementById(id); if (el) el.textContent = v; };
+        var fmt = function(v, suf) { return (v === undefined || v === null) ? '—' : (typeof v === 'number' ? v.toFixed(2) + (suf || '') : v + (suf || '')); };
+        // Accept both the web-export shape (proof, last_updated) and the
+        // dashboard_data.json integrated shape (proof_narrative, generated_at).
+        set('tpsl-proof-n', (p.total_trades || 0).toLocaleString());
+        set('tpsl-proof-wr', fmt(p.win_rate, '%'));
+        set('tpsl-proof-tp', fmt(p.tp_hit_rate, '%'));
+        set('tpsl-proof-sl', fmt(p.sl_hit_rate, '%'));
+        set('tpsl-proof-pf', fmt(p.profit_factor));
+        set('tpsl-proof-rr', fmt(p.recommended_rr) + ':1');
+        set('tpsl-proof-best-strat', (p.best_strategy || '—') + (p.best_strategy_wr ? ' (' + p.best_strategy_wr.toFixed(1) + '% WR)' : ''));
+        set('tpsl-proof-narrative', p.proof || p.proof_narrative || '');
+        var ts = p.last_updated || p.generated_at || '';
+        set('tpsl-proof-updated', ts ? 'Updated ' + ts.substring(0, 10) : '');
+      } catch (e) { console.warn('[tpsl-proof] render failed:', e); }
+    }
+    // Paint after main data load — try multiple times in case D loads late
+    if (document.readyState === 'loading') {
+      document.addEventListener('DOMContentLoaded', paint);
+    } else {
+      paint();
+    }
+    setTimeout(paint, 500);
+    setTimeout(paint, 2000);
+    setTimeout(paint, 5000);
+  })();
+</script>
+
 <div class="summary-row" id="summary-cards"></div>
 <div id="audit-integrity-warning"></div>
 <div id="non-crypto-panel"></div>
