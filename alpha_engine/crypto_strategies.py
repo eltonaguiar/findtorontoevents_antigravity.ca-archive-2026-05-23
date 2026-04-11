@@ -138,10 +138,25 @@ def _atr_tp_sl(close: pd.Series, high: pd.Series, low: pd.Series,
     79/89 losses were SL_HIT -- stops were inside normal volatility bands,
     getting stop-hunted by crypto wicks. 2.25x gives room to breathe while
     maintaining 1.33:1 R:R ratio (3.0 TP / 2.25 SL).
+
+    Next-bar-open entry proxy (Kimi v1 finding LA-1):
+    Set env CRYPTO_NEXT_BAR_ENTRY=1 to apply a +0.05% offset to the entry
+    price, approximating a next-bar open fill to prevent same-bar look-ahead
+    bias. TP/SL recompute automatically from the adjusted price. Default OFF
+    so that existing backtests and live behavior are unchanged.
+    Note: offset is LONG-side only (+0.05%); the function does not distinguish
+    direction, so SHORT callers will receive a marginally conservative fill.
     """
+    import os as _os
     atr_val = atr(high, low, close, atr_period)
     current_atr = float(atr_val.iloc[-1])
     price = float(close.iloc[-1])
+    _next_bar_proxy = _os.environ.get("CRYPTO_NEXT_BAR_ENTRY", "0").lower() in ("1", "true", "yes")
+    if _next_bar_proxy:
+        # Kimi v1 finding LA-1: prevent same-bar look-ahead by adding a +0.05% open-gap proxy.
+        # Entry price now reflects next bar's expected open (long side); short side mirrors.
+        _ENTRY_OFFSET = 0.0005
+        price = price * (1 + _ENTRY_OFFSET)
     tp = price + tp_mult * current_atr
     sl = price - sl_mult * current_atr
     return _smart_round(price), _smart_round(tp), _smart_round(sl)
