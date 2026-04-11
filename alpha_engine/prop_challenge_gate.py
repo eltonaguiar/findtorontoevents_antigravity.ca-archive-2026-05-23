@@ -59,26 +59,41 @@ def _f(value: Any, default: float = 0.0) -> float:
         return default
 
 
-def _pick_risk_usdt(pick: dict, account_equity: float) -> float:
+def _pick_risk_usdt(pick: dict, account_equity: float, conservative: bool = True) -> float:
     """Compute the USDT at risk for a single pick.
 
-    Priority: use explicit position_size_usdt if set, else derive from
-    entry/stop_loss/percent-of-equity.
+    Priority chain:
+      1. position_size_conservative.risk_amount_usdt (hyrotrader pipeline field,
+         pre-calibrated to the 0.75% conservative cap) if conservative=True
+      2. position_size_max.risk_amount_usdt (pre-calibrated to 3% hyro_max cap)
+         if conservative=False
+      3. explicit position_size_usdt field × |entry-sl|/entry
+      4. account_equity × |entry-sl|/entry (fallback)
     """
+    # Tier 1: hyrotrader pre-calibrated fields
+    cons = pick.get("position_size_conservative")
+    max_size = pick.get("position_size_max")
+    if conservative and isinstance(cons, dict):
+        risk = _f(cons.get("risk_amount_usdt"))
+        if risk > 0:
+            return risk
+    if not conservative and isinstance(max_size, dict):
+        risk = _f(max_size.get("risk_amount_usdt"))
+        if risk > 0:
+            return risk
+
+    # Tier 2: explicit position_size_usdt (treated as direct USD at risk,
+    # matches legacy test fixtures and simple caller interface)
     explicit = _f(pick.get("position_size_usdt"))
     if explicit > 0:
         return explicit
 
+    # Tier 3: fall back to account equity × price risk %
     entry = _f(pick.get("entry_price"))
     sl = _f(pick.get("stop_loss"))
     if entry <= 0 or sl <= 0:
         return 0.0
-
-    # Risk per contract = |entry - sl|
-    risk_per_unit = abs(entry - sl)
-    risk_pct = risk_per_unit / entry
-    # Without explicit size, assume max recommended position = equity * risk_pct_cap
-    # We don't know the actual size yet, so use the % as a proxy × equity
+    risk_pct = abs(entry - sl) / entry
     return account_equity * risk_pct
 
 
@@ -150,7 +165,7 @@ def prop_challenge_gate(
             continue
 
         # Rule 2: per-trade risk cap
-        pick_risk = _pick_risk_usdt(pick, equity or 5000.0)
+        pick_risk = _pick_risk_usdt(pick, equity or 5000.0, conservative=conservative)
         if pick_risk > max_risk:
             result.rejected.append({
                 "pick_id": pick.get("id", pick.get("symbol", "?")),

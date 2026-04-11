@@ -86,9 +86,23 @@ def _apply_hyro_winrate_filter(picks: list) -> tuple[list, dict]:
             p["direction"] = "SHORT"
             label_normalized += 1
 
-        conf = float(p.get("confidence") or p.get("conf") or 0)
+        # Hyrotrader picks use confidence_pct (0-100) not confidence (0-1).
+        # Normalize: if confidence missing but confidence_pct present, divide by 100.
+        raw_conf = p.get("confidence")
+        if raw_conf is None and p.get("confidence_pct") is not None:
+            try:
+                raw_conf = float(p.get("confidence_pct")) / 100.0
+            except (TypeError, ValueError):
+                raw_conf = 0
+        try:
+            conf = float(raw_conf or 0)
+        except (TypeError, ValueError):
+            conf = 0.0
+
         strat = str(p.get("strategy") or p.get("source_system") or "").strip()
-        sym = str(p.get("symbol") or "").strip().upper()
+        # Hyrotrader uses symbol_hint; fall back to that if symbol is None.
+        sym_raw = p.get("symbol") or p.get("symbol_hint") or ""
+        sym = str(sym_raw).strip().upper()
         sym_bare = sym.split(":")[-1] if ":" in sym else sym
 
         if conf < min_conf:
