@@ -973,6 +973,14 @@ BLOCKED_STRATEGY_SYMBOL_PAIRS = {
     # Losers:
     ("claude_ml_moderate_mut", "IMXUSDT"),  # 1/7 WR (12%), -10.1% PnL — worst
     ("claude_ml_moderate_mut", "TIAUSDT"),  # 0/3 WR, -4.2% PnL
+    # 2026-04-11 added by tools/audit_strategy_symbol_pair_bleed.py SURGICAL sweep —
+    # All 4 pairs verified: parent strategy is net-positive on OTHER symbols AND
+    # parent symbol is net-positive with OTHER strategies. Only the COMBO is toxic.
+    # This is the right surface (vs banning the whole strategy or whole symbol).
+    ("Breakout Momentum", "JNJ"),       # n=6 0% WR -16.65% PnL  (strategy +30.6% on 53 other; symbol +2.0% with 8 other)
+    ("strong consensus (alpha_engine, ml_crypto_pred)", "SEIUSDT"),   # n=6 0% WR -8.07%  (strategy +90.3% on 108 other; symbol +34.4% with 19 other)
+    ("strong consensus (alpha_engine, ml_crypto_pred)", "ALGOUSDT"),  # n=11 18.2% WR -7.17% (strategy +89.4% on 103 other; symbol +3.5% with 11 other)
+    ("quan_engine", "XLMUSDT"),         # n=12 0% WR -5.56%  (strategy +66.0% on 566 other; symbol +6.2% with 3 other)
 }
 
 # Symbols with known data quality issues (token redenomination, bad price feeds)

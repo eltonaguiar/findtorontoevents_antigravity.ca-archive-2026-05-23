@@ -455,4 +455,49 @@ test('GATE 10 v3.5: non-whitelist strategy still gated by score/elite/conf', () 
   resetHcGateParamsCache();
 });
 
+// ── GATE 10 v3.6 — conf-path drain exclusion ──
+test('GATE 10 v3.6: drain strategy with high conf is BLOCKED from conf path', () => {
+  delete globalThis._hcPassedSyms;
+  global.window = {
+    __HC_GATE_PARAMS__: { confidenceEdgeExcludeStrategies: ['ML Ranker'] },
+  };
+  resetHcGateParamsCache();
+  assert.strictEqual(
+    passesHighConvictionPick(
+      basePick({
+        symbol: 'DOGEUSDT',
+        strategy: 'ML Ranker',
+        score: 60,
+        confidence: 0.85,
+        elite_score: 0,
+      })
+    ),
+    false
+  );
+  delete global.window;
+  resetHcGateParamsCache();
+});
+
+test('GATE 10 v3.6: drain strategy can still pass via score>=70 path', () => {
+  delete globalThis._hcPassedSyms;
+  global.window = {
+    __HC_GATE_PARAMS__: { confidenceEdgeExcludeStrategies: ['ML Ranker'] },
+  };
+  resetHcGateParamsCache();
+  assert.strictEqual(
+    passesHighConvictionPick(
+      basePick({
+        symbol: 'DOGEUSDT',
+        strategy: 'ML Ranker',
+        score: 75,           // passes scoreEliteFloor
+        confidence: 0.85,    // would pass confEdge but excluded
+        elite_score: 0,
+      })
+    ),
+    true
+  );
+  delete global.window;
+  resetHcGateParamsCache();
+});
+
 console.log('\nAll HC filter regression tests passed.');

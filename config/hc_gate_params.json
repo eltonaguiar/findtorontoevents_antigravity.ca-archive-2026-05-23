@@ -10,6 +10,14 @@
     "strong consensus (alpha_engine, ml_crypto_pred)",
     "quality-minus-junk"
   ],
+  "_gate10_v36_doc": "Gate 10 v3.6 (2026-04-11): adds conf-path drain exclusion. Peer agent:opus-hc-audit:confidence-inversion-SOLVED found 5 strategies (ML Ranker, claude_gainer_1h, extreme_oversold_bounce, connors_rsi2, hyperopt_connors_rsi2) are admitted EXCLUSIVELY via the conf>=0.75 path. Excluding from this path drops 62 picks (5.7% of bucket), recovers +109% PnL +1.35pp WR. Drains can still pass via score/elite/method_a if they qualify.",
+  "confidenceEdgeExcludeStrategies": [
+    "ML Ranker",
+    "claude_gainer_1h",
+    "extreme_oversold_bounce",
+    "connors_rsi2",
+    "hyperopt_connors_rsi2"
+  ],
   "_gate10_v34_doc": "Gate 10 v3.4 (2026-04-11): adds 4th OR path for recent-proven strategies. HC closed picks WR 81.2% PF 7.83 but only 3/82 active picks pass the 3-path filter. The 4th path admits picks whose strategy is in recentProvenStrategies AND whose strat_fwd_last10_wr >= recentProvenMinLast10Wr, strat_fwd_pf >= recentProvenMinPf, strat_fwd_trades >= recentProvenMinTrades. List is rebuilt nightly from dashboard_data.json.leaderboard. recentProvenMinTrades floored at 10 (not 30) to surface 10 leaderboard-proven candidates that the 3-path filter currently misses.",
   "recentProvenMinLast10Wr": 60,
   "recentProvenMinPf": 3,

@@ -111,6 +111,18 @@ var HC_GATE_PARAMS_EMBEDDED = {
     'strong consensus (alpha_engine, ml_crypto_pred)',
     'quality-minus-junk',
   ],
+  // 2026-04-11 Gate 10 v3.6 — drain exclusion for conf-only path.
+  // Peer agent:opus-hc-audit:confidence-inversion-SOLVED found these 5
+  // strategies are admitted EXCLUSIVELY via conf>=0.75 (none pass score
+  // /elite/method_a). They drag the conf bucket WR by ~1.35pp and -109%
+  // PnL. Excluding from conf path doesn't affect the goldmines.
+  confidenceEdgeExcludeStrategies: [
+    'ML Ranker',
+    'claude_gainer_1h',
+    'extreme_oversold_bounce',
+    'connors_rsi2',
+    'hyperopt_connors_rsi2',
+  ],
 };
 
 /** Mirrors config/hf_conviction_tiers.json — stamped-tier contract (per-class). */
@@ -454,10 +466,30 @@ function evaluateHcGates1to9(pick, opt) {
     }
   }
 
+  // Gate 10 v3.6 — confidence-path drain exclusion (2026-04-11).
+  // Peer agent:opus-hc-audit:confidence-inversion-SOLVED found 5 drain
+  // strategies dominate the conf>=0.85 inverted-edge bucket and ALL of
+  // them are admitted EXCLUSIVELY via the conf>=0.75 path (none pass
+  // score>=70 / elite>=60 / method_a>=70). Excluding them from the conf
+  // path drops 62 picks (5.7% of bucket) and recovers +109% PnL +1.35pp
+  // WR. Drains can still pass via score/elite/method_a if they qualify.
+  // See: tools/audit_confidence_inversion.py + commit 2147214506
+  var confExcludeList = params.confidenceEdgeExcludeStrategies || [];
+  var stratForConfPath = String(p.strategy || '');
+  var confPathExcluded = false;
+  if (Array.isArray(confExcludeList) && confExcludeList.length > 0) {
+    for (var ci = 0; ci < confExcludeList.length; ci++) {
+      if (String(confExcludeList[ci]) === stratForConfPath) {
+        confPathExcluded = true;
+        break;
+      }
+    }
+  }
+
   if (eliteFloor > 0 || confEdgeFloor > 0 || scoreEliteFloor > 0 || passesProven || passesDiversification) {
     var passesScore = scoreEliteFloor > 0 && rawScore >= scoreEliteFloor;
     var passesElite = eliteFloor > 0 && elite >= eliteFloor;
-    var passesConf = confEdgeFloor > 0 && cf >= confEdgeFloor;
+    var passesConf = confEdgeFloor > 0 && cf >= confEdgeFloor && !confPathExcluded;
     if (!passesScore && !passesElite && !passesConf && !passesProven && !passesDiversification) return false;
   }
 
