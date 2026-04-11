@@ -528,9 +528,13 @@ def main():
         current_price = indicators.get("current_price", 0) if indicators else 0
         direction = pick.get("direction", "LONG")
         
-        # Use 2% stop loss, 4% take profit (2:1 R:R)
-        backtest_result = run_backtest(symbol, direction, current_price, 
-                                        stop_loss_pct=0.02, take_profit_pct=0.04,
+        # ATR-scaled stops (widened 2026-04-11 after 50h sim: bar-4 stop-outs on -2.5%
+        # dips that fully recovered). atr_pct fallback 0.02 if unavailable.
+        _atr_pct = float(indicators.get("atr_pct") or 0.02) if indicators else 0.02
+        _sl = max(0.01, _atr_pct * SL_ATR_MULT)
+        _tp = max(0.015, _atr_pct * TP_ATR_MULT)
+        backtest_result = run_backtest(symbol, direction, current_price,
+                                        stop_loss_pct=_sl, take_profit_pct=_tp,
                                         klines=klines_1h)
         
         # Create enhanced pick
