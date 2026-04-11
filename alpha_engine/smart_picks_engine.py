@@ -154,6 +154,18 @@ BANNED_SYSTEMS = {
     # "goldmine_1x_consensus",        # was 24% crypto WR, now EQUITY winner
     # "goldmine_2x_consensus",        # was 29% crypto WR, now EQUITY winner
     # "goldmine_3x_consensus",        # was 12% crypto WR, now EQUITY winner
+    # 2026-04-11: Scoring optimization audit — forward-test data proves these are net destroyers.
+    # Each has 20+ trades, sub-35% WR, and deep negative PnL. Combined: -1820% across 1064 trades.
+    "claude_gainer_1h",               # 29.8% WR, 315 trades, -852% PnL, PF 0.29
+    "st_rsi_momentum_confluence",     # 32.1% WR, 318 trades, -366% PnL, PF 0.35
+    "Value + Quality",                # 7.8% WR, 51 trades, -251% PnL, PF 0.15
+    "Consecutive Beats",              # 20.3% WR, 59 trades, -137% PnL, PF 0.43
+    "Earnings Drift",                 # 12.9% WR, 31 trades, -103% PnL, PF 0.25
+    "st_bb_squeeze_expansion",        # 31.7% WR, 104 trades, -43% PnL, PF 0.33
+    "ML Ranker",                      # 30.4% WR, 46 trades, -39% PnL, PF 0.57
+    "lower_wick_absorption",          # 34.7% WR, 98 trades, -16% PnL, PF 0.58
+    "crypto_adx_pullback_trendresume_v1",  # 32.6% WR, 43 trades, -11% PnL, PF 0.60
+    "Dividend Aristocrats",               # 0% WR, 8 trades, -50% PnL — zero edge on equity div plays
 }
 
 # ── High Volume FOMO Protection ─────────────────────────────────────
@@ -178,6 +190,16 @@ PROVEN_WINNERS = {
     # Revival promotions (confirmed by Monte Carlo / Copilot)
     "basket_corr_gate_mut":                    {"boost": 12, "wr": 92.9},
     "Revival_Mutated_funding_rate_carry_ETHUSDT": {"boost": 10, "wr": 100.0},
+    # 2026-04-11: Promoted from leaderboard audit (high WR + high PF + 20+ trades)
+    "st_obv_support_divergence":               {"boost": 10, "wr": 61.5},   # 327 trades, PF 2.10, +202% PnL
+    "drawdown_recovery_rsi_eth":               {"boost": 8,  "wr": 65.2},   # 69 trades, PF 3.20, +38% PnL
+    "drawdown_recovery_rsi_sol":               {"boost": 8,  "wr": 55.6},   # 27 trades, PF 3.99, +27% PnL
+    "crypto_keltner_compression_expansion_v1": {"boost": 8,  "wr": 57.9},   # 95 trades, PF 2.77, +25% PnL
+    "crypto_rsi_whaleconfirmed_v1":            {"boost": 5,  "wr": 57.6},   # 144 trades, PF 1.91, +28% PnL
+    "stocks_rsi2_pullback":                    {"boost": 10, "wr": 88.9},   # 9 trades, +13% PnL — small but 88.9% WR
+    "rs-breakout-scout":                       {"boost": 8,  "wr": 69.2},   # 13 trades, PF 4.90, +26% PnL
+    "Breakout Momentum":                       {"boost": 5,  "wr": 54.5},   # 33 trades, +32% PnL
+    "quality-minus-junk":                      {"boost": 8,  "wr": 63.6},   # 22 trades, PF 1.64, +15% PnL
 }
 PROVEN_PREFIXES = {
     "ml_enhanced_": 8, "copy_hl_": 8, "copy_hl_whale": 10,
@@ -289,7 +311,12 @@ NON_CRYPTO_POLICY = {
         "allowed_trust": {"PROVEN"},
     },
     "equity": {
-        "allowlist": {"post-earnings-rev-scout", "quality-momentum-scout", "stocks_rsi2_pullback", "cot_positioning"},
+        "allowlist": {
+            "post-earnings-rev-scout", "quality-momentum-scout", "stocks_rsi2_pullback",
+            "cot_positioning", "rs-breakout-scout", "Breakout Momentum", "Classic Momentum",
+            "quality-minus-junk", "Bollinger MR", "Meta Learner", "vwap-reversion-scout",
+            "rsi-divergence-scout", "markov_zone_transition",
+        },
         "min_trades": 20,
         "min_wr": 50.0,
         "min_pf": 1.10,
@@ -703,6 +730,18 @@ def score_pick(pick, live_price, regime_data, now, fear_greed=0):
     # 4. TP remaining / upside (15 pts — unchanged)
     upside_score = 15 if tp_rem > 70 else 10 if tp_rem > 50 else 5 if tp_rem > 30 else 0
     score += upside_score
+    # 4b. REGIME PENALTY (2026-04-11): Data shows RANGING=10% WR, TRENDING_DOWN=16.7% WR.
+    # Long-only picks in these regimes are near-guaranteed losers.
+    # Penalize heavily; only proven contrarian/recovery strategies survive.
+    _regime_penalty = 0
+    _regime_exempt = strat_name in PROVEN_WINNERS or "fear_greed" in strat_name or "drawdown_recovery" in strat_name or "contrarian" in strat_name
+    if not _regime_exempt and not non_crypto:
+        if regime == "bear" and direction == "LONG":
+            _regime_penalty = 20  # TRENDING_DOWN: 16.7% WR for longs, harsh penalty
+        elif regime == "neutral":
+            _regime_penalty = 8   # RANGING: 10% WR, moderate penalty
+    score = max(0, score - _regime_penalty)
+
     # 5. HTF alignment (10 pts — replaces currently_winning)
     # Uses htf_bias from htf_confirmation.py stored in pick's extra dict.
     extra = pick.get("extra", {})
@@ -753,9 +792,10 @@ def score_pick(pick, live_price, regime_data, now, fear_greed=0):
     # 7b. INSTITUTIONAL SWEET SPOT (+10 pts)
     # Rationale: Confidence (0.60-0.70) + ML Score (>= 0.65) = strongest predictive edge.
     ml_val = _as_float(pick.get("ml_score"), default=0.0)
+    _inst_sweet_spot = False
     if ml_val >= 0.65 and 0.60 <= conf <= 0.70:
         score = min(100, score + 10)
-        explanation_parts.append(f"Institutional Sweet Spot boost (+10)")
+        _inst_sweet_spot = True
 
     # 8. CONFLUENCE BOOST — DISABLED (Spearman r=-0.075, anti-predictive)
     # Data from 1,879 closed trades: high agreement_count = WORSE outcomes.
@@ -787,6 +827,10 @@ def score_pick(pick, live_price, regime_data, now, fear_greed=0):
         explanation_parts.append(f"Copy trader premium (+{copy_boost})")
     if winner_boost > 0:
         explanation_parts.append(f"Proven winner boost (+{winner_boost})")
+    if _inst_sweet_spot:
+        explanation_parts.append(f"Institutional Sweet Spot boost (+10)")
+    if _regime_penalty > 0:
+        explanation_parts.append(f"Regime penalty {regime.upper()} (-{_regime_penalty})")
     if direction_score >= regime_max * 0.75:
         explanation_parts.append(f"Direction matches {regime.upper()} regime (+{direction_score})")
     if elite >= 60:
