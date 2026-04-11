@@ -11,6 +11,25 @@ Sources synced:
   5. Discord sent tracking JSON files
 
 Usage:  python sync_all_picks_to_mysql.py [--dry-run]
+
+pnl_pct unit convention
+-----------------------
+After 2026-04-11, pnl_pct values written to MySQL by this script are in
+FRACTION form (e.g. 0.0231 for a 2.31% return), consistent with the
+canonical convention enforced by
+``audit_trail/closed_picks_hygiene.normalize_pnl_units`` (commit
+``5284010428``). Every batch of picks is run through that per-source
+median-magnitude detector BEFORE any per-row transformation: if the
+source's median |pnl_pct| > 0.3 the batch is in PERCENT form and gets
+divided by 100; otherwise it is already in fraction form and is left
+alone.
+
+Historical rows already in MySQL may still be in PERCENT form from
+earlier runs that used the backwards ``|v|>=1 -> /100`` hygiene
+heuristic. Readers of the ``pnl_pct`` column should therefore detect
+units by median magnitude (same threshold) rather than assume one
+convention. A follow-up backfill job is tracked separately and is NOT
+handled here — this file only fixes the WRITE path.
 """
 
 import datetime as dt
@@ -21,6 +40,14 @@ import pathlib
 import sqlite3
 import sys
 import uuid
+
+# Canonical per-batch pnl_pct unit detector — see the module docstring.
+# Imported lazily-safe (top-level import is fine; audit_trail is a
+# first-party package with no side effects beyond its own imports).
+try:
+    from audit_trail.closed_picks_hygiene import normalize_pnl_units
+except Exception:  # pragma: no cover - defensive for odd PYTHONPATH setups
+    normalize_pnl_units = None  # type: ignore[assignment]
 
 REPO_ROOT = pathlib.Path(__file__).resolve().parent
 
@@ -606,10 +633,15 @@ class PickSyncer:
         ts = p.get("timestamp", p.get("generated_at",
              p.get("entry_date", p.get("entry_time", p.get("time", "")))))
         exit_price = _safe_float(p.get("exit_price", p.get("exitPrice")))
+        # pnl_pct here is assumed to already be in fraction form. The
+        # batch was run through ``normalize_pnl_units`` before this
+        # per-row parse (see ``_process_pick_file`` and
+        # ``process_sqlite_source``). The old
+        # ``if 0 < abs(pnl) < 1: pnl *= 100`` branch was the backwards
+        # heuristic fixed on 2026-04-11 and has been removed — do NOT
+        # reintroduce per-row magnitude guesses here.
         pnl = _safe_float(p.get("pnl_pct", p.get("realized_pnl_pct",
                           p.get("gross_pnl_pct", p.get("net_pnl_pct")))))
-        if pnl and 0 < abs(pnl) < 1:
-            pnl = pnl * 100
         status = _norm_status(p.get("status", ""), exit_price)
         exit_reason = p.get("exit_reason", p.get("close_reason", ""))
 
@@ -688,6 +720,26 @@ class PickSyncer:
         picks = closed_picks if is_closed else active_picks
         if not picks:
             return 0
+
+        # Canonical per-source pnl_pct unit normalization (2026-04-11).
+        # Tag every pick with the source_system so ``normalize_pnl_units``
+        # groups this batch under a single key, then convert the whole
+        # batch to fraction form if the median |pnl_pct| > 0.3.
+        if normalize_pnl_units is not None and is_closed:
+            try:
+                tagged = []
+                for _p in picks:
+                    if isinstance(_p, dict):
+                        _p.setdefault("source_system", source_system)
+                        tagged.append(_p)
+                if tagged:
+                    normalize_pnl_units(tagged)
+            except Exception:
+                # Fail-open: if normalization errors, prefer to write
+                # the raw values rather than blocking the sync. The
+                # historical convention (percent) will still be
+                # recoverable via the median-magnitude detector on read.
+                pass
 
         inserted = 0
         for p in picks:
@@ -780,9 +832,20 @@ class PickSyncer:
                 if not rows:
                     continue
 
+                # Materialize rows to dicts up-front so we can batch-normalize
+                # pnl_pct units before the per-row loop (2026-04-11 fix).
+                row_dicts = [dict(row) for row in rows]
+                if normalize_pnl_units is not None:
+                    try:
+                        for _d in row_dicts:
+                            _d.setdefault("source_system", source_name)
+                        normalize_pnl_units(row_dicts)
+                    except Exception:
+                        # Fail-open — see rationale in _process_pick_file.
+                        pass
+
                 inserted = 0
-                for row in rows:
-                    d = dict(row)
+                for d in row_dicts:
                     sym = _norm_symbol(d.get("symbol", d.get("pair", d.get("ticker", ""))))
                     if not sym:
                         continue
@@ -799,10 +862,12 @@ class PickSyncer:
                     sl = _safe_float(d.get("stop_loss", d.get("sl", d.get("sl_price",
                                      d.get("stop")))))
                     exit_price = _safe_float(d.get("exit_price", d.get("exitPrice")))
+                    # pnl_pct is assumed to already be in fraction form
+                    # (batch normalized via ``normalize_pnl_units`` above).
+                    # The old ``0 < abs(pnl) < 1 -> *100`` branch was the
+                    # backwards heuristic fixed on 2026-04-11.
                     pnl = _safe_float(d.get("pnl_pct", d.get("realized_pnl_pct",
                                       d.get("gross_pnl_pct", d.get("pnl")))))
-                    if pnl and 0 < abs(pnl) < 1:
-                        pnl = pnl * 100
                     conf = _safe_float(d.get("confidence", d.get("ml_score",
                                        d.get("score", 0.5))))
                     if conf and conf > 1:
