@@ -298,3 +298,40 @@ def test_smart_score_penalizes_forward_test_only_futures_without_validated_sampl
 
     assert calculate_smart_score(provisional) < calculate_smart_score(validated)
 
+
+def test_active_gate_hard_blocks_crypto_short() -> None:
+    """CRYPTO SHORT hard gate: n=243 WR 35.4% PF 0.57 -126% PnL (2026-04-11).
+
+    A matched CRYPTO LONG with identical metadata must pass, proving the
+    reject is direction-specific and not caused by unrelated gate logic.
+    """
+    short_pick = _base_pick(
+        source_system="alpha_engine",
+        asset_class="CRYPTO",
+        strategy="generic_momentum_crypto",
+        symbol="ETHUSDT",
+        direction="SHORT",
+        entry_price=3000.0,
+        take_profit=2850.0,
+        stop_loss=3060.0,
+        score=72,
+        trust_score=6,
+        trust_label="MODERATE",
+    )
+    long_pick = _base_pick(
+        source_system="alpha_engine",
+        asset_class="CRYPTO",
+        strategy="generic_momentum_crypto",
+        symbol="ETHUSDT",
+        direction="LONG",
+        entry_price=3000.0,
+        take_profit=3150.0,
+        stop_loss=2940.0,
+        score=72,
+        trust_score=6,
+        trust_label="MODERATE",
+    )
+
+    assert passes_active_gate(short_pick) is False
+    assert passes_active_gate(long_pick) is True
+

@@ -597,7 +597,8 @@ PERMANENTLY_KILLED_STRATEGIES = {
     # 2026-04-04: MUTATION CANDIDATES — NOT killed, moved to inverse/symbol-lock pipeline
     # Per user policy: oppose killing strategies, prefer inverse/DNA mutation/symbol-lock/TP-SL tweak
     # "claude_gainer_1h",         # 14.3% WR LONG → inverse_claude_gainer_1h = 85.7% WR (VALIDATED)
-    # "enhanced_ml_A_xgboost",   # 30.8% WR LONG → symbol-lock SEI/ALGO/JTO = 67%+ WR; drop TRX(0%)
+    "enhanced_ml_A_xgboost",  # n=152, 30.9% WR, -69% PnL (QUANT_FORENSIC_REVIEW 2026-04-11 App A) — hard kill
+
     # "widened_tp_momentum_carry",# 22.2% WR → try tighter TP/SL or inverse
     # "Extreme Fear Contrarian Buy",# 20% WR → distinct from st_fear_greed_contrarian(87.7%!), try inverse
     # "crypto_adx_pullback_trendresume_v1", # 14.3% WR → try inverse or different symbols
@@ -674,6 +675,8 @@ BLOCKED_SYMBOLS = {
     # Data quality / redenomination blocks (merged from second definition)
     "KATUSDT",  # Token redenomination: entry 0.0108 -> live 0.1408 (13x jump)
     "TRXUSDT",  # -10,064% PnL (103% of ALL negative crypto PnL). Blacklisted 2026-04-02.
+    "JTOUSDT",  # n=41, 22.0% WR, -31% PnL (QUANT_FORENSIC_REVIEW 2026-04-11 Appendix A)
+    "SHIBUSDT",  # n=7, 0% WR, -10% PnL (QUANT_FORENSIC_REVIEW 2026-04-11 Appendix A)
 }
 
 # ── Dashboard Visibility Filters: Hard-rejects that suppress picks ──
@@ -3072,6 +3075,24 @@ def passes_active_gate(pick: Dict[str, Any]) -> bool:
     # hard-gate rejected 96% of picks (364 → 14), starving the dashboard.
     # Only hard-reject picks with proven catastrophic symbol-level failure.
     if asset_class == "CRYPTO":
+        # ── HARD GATE: CRYPTO SHORT block ──
+        # n=243 WR 35.4% PF 0.57 -126% PnL — verified 2026-04-11 from picks.recent_closed
+        # (docs/QUANT_FORENSIC_REVIEW_2026-04-11.md Phase 1). A -15 score penalty
+        # (ASSET_DIRECTION_LOSERS) proved insufficient: picks with strong source signal
+        # still cleared downstream floors and published. This is a hard reject at the
+        # publish boundary. Exemption: PROFITABLE_SHORT_STRATEGIES allowlist (tsmom,
+        # funding_momentum, SOC suites, etc.) — strategies with independently proven
+        # crypto-short edge keep publishing.
+        _direction_up = str(pick.get("direction", "") or "").upper()
+        if _direction_up in ("SHORT", "SELL"):
+            if strategy not in PROFITABLE_SHORT_STRATEGIES:
+                logger.debug(
+                    f"Pick rejected: CRYPTO SHORT hard gate "
+                    f"(strategy={strategy}, symbol={symbol}) — "
+                    f"n=243 WR 35.4% PF 0.57 -126% PnL"
+                )
+                return False
+
         sym_track_wr = _float(pick.get("sym_track_wr", 0))
         sym_track_total = _int(pick.get("sym_track_total", 0))
         # Only hard-reject: proven 0% WR on this specific strategy+symbol with enough data
