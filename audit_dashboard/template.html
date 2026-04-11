@@ -841,7 +841,8 @@ a:hover { text-decoration: underline; }
   <button id="btn-proven-picks" style="background:linear-gradient(135deg,#22c55e,#059669);color:#fff;border:none;border-radius:6px;padding:6px 16px;font-weight:700;font-size:12px;cursor:pointer;letter-spacing:0.5px;text-transform:uppercase;margin-left:4px;" title="Show only picks from PROVEN systems (battleground, alpha_engine, luxalgo, etc.) sorted by score">Proven Only</button>
   <button id="btn-strong-picks" style="background:linear-gradient(135deg,#4caf50,#22d3ee);color:#000;border:none;border-radius:6px;padding:6px 16px;font-weight:700;font-size:12px;cursor:pointer;letter-spacing:0.5px;text-transform:uppercase;margin-left:4px;" title="Currently profitable picks moving toward target">In Profit</button>
   <!-- Removed duplicate High Conviction button (kept hero version at btn-conviction-picks-hero) -->
-  <button id="btn-xiaomi-mimo-entry" type="button" style="background:linear-gradient(135deg,#64748b,#0f172a);color:#e2e8f0;border:1px solid #475569;border-radius:8px;padding:6px 12px;font-size:11px;font-weight:800;cursor:pointer;margin-left:4px;letter-spacing:0.3px;" title="Entry-time filter only (no live PnL in criteria). Requires: regime_alignment = aligned; forward strategy WR &ge; 5% with &ge; 3 validated trades; technical alignment 3/3 (or buy/sell TF count &ge; 3); confluence agreement_count 2&#8211;4; trust tier WATCH, PROVEN, or DEVELOPING; timeframe INTRADAY or SWING; excludes UUSDT, ONDOUSDT, XLMUSDT, IMXUSDT. Active + Closed. Typically a small cohort.">&#x1F4F1; Mimo entry QC</button>
+  <!-- Mimo entry QC button removed 2026-04-11 per user request. Filter logic + handler retained for backward compat (no-op without the button). -->
+
   <select id="f-score-tier" style="background:linear-gradient(135deg,#1e1e3f,#12122a);color:#e0e0e0;border:1px solid #a78bfa;border-radius:6px;padding:6px 12px;font-weight:700;font-size:12px;cursor:pointer;margin-left:4px;min-width:240px;" title="Score-based pick filter - tiers backed by real performance data from closed trades">
     <option value="" selected>All Scores (no filter)</option>
     <option value="noise">Below 30 - Do Not Trade (19-35% WR)</option>
@@ -7838,7 +7839,33 @@ function renderOverview() {
     for (var bi = 0; bi < NUM_BUCKETS; bi++) {
       var bEnd = new Date(refNow.getTime() - bi * BUCKET_MS);
       var bStart = new Date(bEnd.getTime() - BUCKET_MS);
-      buckets.push({ start: bStart, end: bEnd, opened: {}, closed: {}, openTotal: 0, closeTotal: 0, openWins: 0, closedPnlSum: 0 });
+      buckets.push({
+        start: bStart, end: bEnd,
+        opened: {}, closed: {},
+        openTotal: 0, closeTotal: 0,
+        openWins: 0, closedPnlSum: 0,
+        // 2026-04-11: HC subset breakdown (Gate 10 v3.5 OR-path filter)
+        hcOpen: 0, hcClose: 0, hcWins: 0, hcPnlSum: 0,
+        // LONG/SHORT direction split on closed picks
+        longClose: 0, longWins: 0, longPnlSum: 0,
+        shortClose: 0, shortWins: 0, shortPnlSum: 0,
+      });
+    }
+
+    // HC predicate: prefer the canonical hc_filter.js evaluator. Falls back to
+    // the score>=70 OR elite>=60 OR conf>=0.75 baseline if hc_filter.js hasn't
+    // loaded (e.g., embedded contexts). Either way, the subset is the picks
+    // that would surface as HIGH CONVICTION on the live /audit toggle.
+    function isHcPick(p) {
+      try {
+        if (typeof passesHighConvictionPick === 'function') {
+          return !!passesHighConvictionPick(p);
+        }
+      } catch (e) { /* fall through to baseline */ }
+      var s = Number(p && p.score) || 0;
+      var e = Number(p && p.elite_score) || 0;
+      var c = Number(p && p.confidence) || 0;
+      return s >= 70 || e >= 60 || c >= 0.75;
     }
 
     allActive.forEach(function(p) {
@@ -7849,6 +7876,7 @@ function renderOverview() {
           var ac = p.asset_class || 'OTHER';
           buckets[i].opened[ac] = (buckets[i].opened[ac] || 0) + 1;
           buckets[i].openTotal++;
+          if (isHcPick(p)) buckets[i].hcOpen++;
           break;
         }
       }
@@ -7862,9 +7890,27 @@ function renderOverview() {
           var ac = p.asset_class || 'OTHER';
           buckets[i].closed[ac] = (buckets[i].closed[ac] || 0) + 1;
           buckets[i].closeTotal++;
+          var _isWin = p.pnl_pct != null && p.pnl_pct > 0;
           if (p.pnl_pct != null) {
-            if (p.pnl_pct > 0) buckets[i].openWins++;
+            if (_isWin) buckets[i].openWins++;
             buckets[i].closedPnlSum += p.pnl_pct;
+          }
+          // HC subset
+          if (isHcPick(p)) {
+            buckets[i].hcClose++;
+            if (_isWin) buckets[i].hcWins++;
+            if (p.pnl_pct != null) buckets[i].hcPnlSum += p.pnl_pct;
+          }
+          // LONG/SHORT split
+          var _dir = String((p && (p.direction || p.signal_type)) || '').toUpperCase();
+          if (_dir === 'LONG' || _dir === 'BUY') {
+            buckets[i].longClose++;
+            if (_isWin) buckets[i].longWins++;
+            if (p.pnl_pct != null) buckets[i].longPnlSum += p.pnl_pct;
+          } else if (_dir === 'SHORT' || _dir === 'SELL') {
+            buckets[i].shortClose++;
+            if (_isWin) buckets[i].shortWins++;
+            if (p.pnl_pct != null) buckets[i].shortPnlSum += p.pnl_pct;
           }
           break;
         }
@@ -7891,6 +7937,19 @@ function renderOverview() {
       if (b.closeTotal > maxBarVal) maxBarVal = b.closeTotal;
     });
 
+    function _fmtPnl(sum, n) {
+      if (!n) return { txt: '\u2014', color: 'var(--text-dim)' };
+      var avg = sum / n;
+      return {
+        txt: (avg >= 0 ? '+' : '') + avg.toFixed(2) + '%',
+        color: avg >= 0 ? 'var(--green)' : 'var(--red)'
+      };
+    }
+    function _fmtWR(wins, n) {
+      if (!n) return '\u2014';
+      return (wins / n * 100).toFixed(0) + '%';
+    }
+
     var tRows = '';
     buckets.forEach(function(b, idx) {
       var label = fmtBucketTime(b.start) + ' \u2192 ' + fmtBucketTime(b.end) + ' UTC';
@@ -7902,10 +7961,24 @@ function renderOverview() {
         var n = b.closed[ac] || 0;
         return n > 0 ? '<span style="background:'+((acColors[ac]||'#666'))+'33;color:'+(acColors[ac]||'#ccc')+';padding:1px 5px;border-radius:3px;font-size:11px;margin:1px">'+ac+':'+n+'</span>' : '';
       }).filter(Boolean).join(' ');
-      var closedWR = b.closeTotal > 0 && b.openWins != null ? (b.openWins / b.closeTotal * 100).toFixed(0) + '%' : '\u2014';
+      var closedWR = _fmtWR(b.openWins, b.closeTotal);
       var closedAvgPnl = b.closeTotal > 0 ? (b.closedPnlSum / b.closeTotal) : null;
       var pnlStr = closedAvgPnl != null ? (closedAvgPnl >= 0 ? '+' : '') + closedAvgPnl.toFixed(2) + '%' : '\u2014';
       var pnlColor = closedAvgPnl != null ? (closedAvgPnl >= 0 ? 'var(--green)' : 'var(--red)') : 'var(--text-dim)';
+      // HC subset cells
+      var hcCloseStr = b.hcClose > 0
+        ? '<span style="color:#a855f7;font-weight:700">'+b.hcClose+'</span>'
+        : '<span style="color:var(--text-dim)">0</span>';
+      var hcOpenStr = b.hcOpen > 0
+        ? '<span style="color:#a855f7;font-weight:700">'+b.hcOpen+'</span>'
+        : '<span style="color:var(--text-dim)">0</span>';
+      var hcWR = _fmtWR(b.hcWins, b.hcClose);
+      var hcPnl = _fmtPnl(b.hcPnlSum, b.hcClose);
+      // LONG/SHORT cells
+      var longWR = _fmtWR(b.longWins, b.longClose);
+      var longPnl = _fmtPnl(b.longPnlSum, b.longClose);
+      var shortWR = _fmtWR(b.shortWins, b.shortClose);
+      var shortPnl = _fmtPnl(b.shortPnlSum, b.shortClose);
       var openBarW = maxBarVal > 0 ? Math.round(b.openTotal / maxBarVal * 100) : 0;
       var closeBarW = maxBarVal > 0 ? Math.round(b.closeTotal / maxBarVal * 100) : 0;
       var recency = idx === 0 ? ' \u2728' : '';
@@ -7917,6 +7990,11 @@ function renderOverview() {
         + '<td style="font-size:11px">' + (closeParts || '<span style="color:var(--text-dim)">\u2014</span>') + '</td>'
         + '<td class="num" style="color:' + pnlColor + ';font-weight:600">' + pnlStr + '</td>'
         + '<td class="num" style="color:var(--text-dim)">' + closedWR + '</td>'
+        + '<td class="num" title="High Conviction subset (Gate 10 v3.5)">' + hcOpenStr + '/' + hcCloseStr + '</td>'
+        + '<td class="num" style="color:' + hcPnl.color + ';font-weight:600" title="HC closed avg PnL">' + hcPnl.txt + '</td>'
+        + '<td class="num" style="color:#a855f7" title="HC closed WR">' + hcWR + '</td>'
+        + '<td class="num" style="color:' + longPnl.color + '" title="LONG closed avg PnL (n=' + b.longClose + ')">' + longPnl.txt + '<br><span style="font-size:10px;color:var(--text-dim)">' + longWR + ' WR</span></td>'
+        + '<td class="num" style="color:' + shortPnl.color + '" title="SHORT closed avg PnL (n=' + b.shortClose + ')">' + shortPnl.txt + '<br><span style="font-size:10px;color:var(--text-dim)">' + shortWR + ' WR</span></td>'
         + '</tr>';
     });
 
@@ -7926,6 +8004,24 @@ function renderOverview() {
     var totalClosedPnl = buckets.reduce(function(a,b){ return a + b.closedPnlSum; }, 0);
     var overallWR = totalClosed > 0 ? (totalClosedWins / totalClosed * 100).toFixed(1) + '%' : '\u2014';
     var overallAvgPnl = totalClosed > 0 ? totalClosedPnl / totalClosed : 0;
+    // HC totals
+    var totalHcOpen = buckets.reduce(function(a,b){ return a + b.hcOpen; }, 0);
+    var totalHcClose = buckets.reduce(function(a,b){ return a + b.hcClose; }, 0);
+    var totalHcWins = buckets.reduce(function(a,b){ return a + b.hcWins; }, 0);
+    var totalHcPnl = buckets.reduce(function(a,b){ return a + b.hcPnlSum; }, 0);
+    var hcOverallWR = totalHcClose > 0 ? (totalHcWins / totalHcClose * 100).toFixed(1) + '%' : '\u2014';
+    var hcOverallAvgPnl = totalHcClose > 0 ? totalHcPnl / totalHcClose : 0;
+    // LONG/SHORT totals
+    var totalLongClose = buckets.reduce(function(a,b){ return a + b.longClose; }, 0);
+    var totalLongWins = buckets.reduce(function(a,b){ return a + b.longWins; }, 0);
+    var totalLongPnl = buckets.reduce(function(a,b){ return a + b.longPnlSum; }, 0);
+    var totalShortClose = buckets.reduce(function(a,b){ return a + b.shortClose; }, 0);
+    var totalShortWins = buckets.reduce(function(a,b){ return a + b.shortWins; }, 0);
+    var totalShortPnl = buckets.reduce(function(a,b){ return a + b.shortPnlSum; }, 0);
+    var longWR = totalLongClose > 0 ? (totalLongWins / totalLongClose * 100).toFixed(1) + '%' : '\u2014';
+    var shortWR = totalShortClose > 0 ? (totalShortWins / totalShortClose * 100).toFixed(1) + '%' : '\u2014';
+    var longAvgPnl = totalLongClose > 0 ? totalLongPnl / totalLongClose : 0;
+    var shortAvgPnl = totalShortClose > 0 ? totalShortPnl / totalShortClose : 0;
 
     var summaryAC = {};
     buckets.forEach(function(b) {
@@ -7949,24 +8045,32 @@ function renderOverview() {
     el('tab-overview').innerHTML += '\n'
       + '<div style="cursor:pointer;display:flex;align-items:center;gap:8px;margin:24px 0 8px" onclick="var t=document.getElementById(\'ov-2h-body\');t.style.display=t.style.display===\'none\'?\'block\':\'none\';this.querySelector(\'.ov-arrow\').textContent=t.style.display===\'none\'?\'\u25B6\':\'\u25BC\'">'
       + '<span class="ov-arrow" style="font-size:12px;color:var(--text-dim)">\u25BC</span>'
-      + '<h2 style="margin:0">\u23F1 2-Hour Timeframe Stats <span style="font-size:12px;color:var(--text-dim);font-weight:400">-- Opened vs Closed by Asset Class (last 24h)</span></h2>'
+      + '<h2 style="margin:0">\u23F1 2-Hour Timeframe Stats <span style="font-size:12px;color:var(--text-dim);font-weight:400">-- ALL picks (HC and non-HC) by Asset Class (last 24h)</span></h2>'
       + '</div>'
       + '<div id="ov-2h-body">'
-      + '<p style="color:var(--text-dim);font-size:12px;margin:0 0 8px">Pick activity in 2-hour windows. Shows how many picks were <span style="color:var(--cyan)">opened</span> vs <span style="color:var(--yellow)">closed</span> in each interval, broken down by asset class. Closed-pick WR and avg PnL per window help identify hot/cold trading periods.</p>'
+      + '<p style="color:var(--text-dim);font-size:12px;margin:0 0 8px">Pick activity in 2-hour windows from <b>ALL picks</b> (not just High Conviction). Shows how many picks were <span style="color:var(--cyan)">opened</span> vs <span style="color:var(--yellow)">closed</span> in each interval, broken down by asset class. The <span style="color:#a855f7">HC O/C</span> column shows the High Conviction subset opened/closed (Gate 10 v3.5: score>=70 OR elite>=60 OR conf>=0.75 OR recentProvenStrategies OR diversificationStrategies). LONG/SHORT columns show direction-split avg PnL with WR underneath.</p>'
       + '<div style="display:flex;gap:12px;margin-bottom:12px;flex-wrap:wrap">'
       + '<span style="font-size:12px;padding:4px 10px;background:rgba(6,182,212,0.1);border-radius:4px;color:var(--cyan)">\u2197 ' + totalOpened + ' opened</span>'
       + '<span style="font-size:12px;padding:4px 10px;background:rgba(245,158,11,0.1);border-radius:4px;color:var(--yellow)">\u2198 ' + totalClosed + ' closed</span>'
       + '<span style="font-size:12px;padding:4px 10px;background:var(--card);border-radius:4px;color:var(--text-dim)">WR: ' + overallWR + '</span>'
       + '<span style="font-size:12px;padding:4px 10px;background:var(--card);border-radius:4px;color:' + (overallAvgPnl >= 0 ? 'var(--green)' : 'var(--red)') + '">Avg PnL: ' + (overallAvgPnl >= 0 ? '+' : '') + overallAvgPnl.toFixed(2) + '%</span>'
+      + '<span style="font-size:12px;padding:4px 10px;background:rgba(168,85,247,0.12);border-radius:4px;color:#a855f7;font-weight:600" title="High Conviction subset (Gate 10 v3.5)">HC: ' + totalHcOpen + 'O/' + totalHcClose + 'C, WR ' + hcOverallWR + ', PnL ' + (hcOverallAvgPnl >= 0 ? '+' : '') + hcOverallAvgPnl.toFixed(2) + '%</span>'
+      + '<span style="font-size:12px;padding:4px 10px;background:rgba(34,197,94,0.08);border-radius:4px;color:var(--green)" title="LONG closed picks">LONG: ' + totalLongClose + 'C, WR ' + longWR + ', PnL ' + (longAvgPnl >= 0 ? '+' : '') + longAvgPnl.toFixed(2) + '%</span>'
+      + '<span style="font-size:12px;padding:4px 10px;background:rgba(239,68,68,0.08);border-radius:4px;color:var(--red)" title="SHORT closed picks">SHORT: ' + totalShortClose + 'C, WR ' + shortWR + ', PnL ' + (shortAvgPnl >= 0 ? '+' : '') + shortAvgPnl.toFixed(2) + '%</span>'
       + '</div>'
       + '<div style="display:flex;gap:20px;flex-wrap:wrap;margin-bottom:16px">'
       + '<div style="flex:1;min-width:300px">'
       + '<h3 style="margin:0 0 6px;font-size:13px;color:var(--text-bright)">Timeline</h3>'
       + '<table class="data-table" style="font-size:12px"><thead><tr>'
       + '<th style="min-width:160px">Window (UTC)</th>'
-      + '<th class="num" style="color:var(--cyan)">Opened</th><th>By Asset</th>'
-      + '<th class="num" style="color:var(--yellow)">Closed</th><th>By Asset</th>'
-      + '<th class="num">Avg PnL</th><th class="num">WR</th>'
+      + '<th class="num" style="color:var(--cyan)" title="Total picks opened in this window">Opened</th><th>By Asset</th>'
+      + '<th class="num" style="color:var(--yellow)" title="Total picks closed in this window">Closed</th><th>By Asset</th>'
+      + '<th class="num" title="Avg PnL across ALL closed picks">Avg PnL</th><th class="num" title="WR across ALL closed picks">WR</th>'
+      + '<th class="num" style="color:#a855f7" title="High Conviction subset: opened / closed">HC O/C</th>'
+      + '<th class="num" style="color:#a855f7" title="HC closed avg PnL">HC PnL</th>'
+      + '<th class="num" style="color:#a855f7" title="HC closed WR">HC WR</th>'
+      + '<th class="num" style="color:var(--green)" title="LONG closed avg PnL + WR">LONG</th>'
+      + '<th class="num" style="color:var(--red)" title="SHORT closed avg PnL + WR">SHORT</th>'
       + '</tr></thead><tbody>' + tRows + '</tbody></table>'
       + '</div>'
       + '<div style="min-width:200px">'
