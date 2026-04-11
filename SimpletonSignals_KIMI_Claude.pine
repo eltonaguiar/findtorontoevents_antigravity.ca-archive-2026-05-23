@@ -235,11 +235,7 @@ bool kerFilter = kaufmanER > 0.3
 float volSMA20 = ta.sma(volume, 20)
 bool volGate = volume >= 1.5 * volSMA20
 
-<<<<<<< Updated upstream
-// 8. Connors RSI (3, 2, 100) — composite of RSI + streak RSI + percent rank
-=======
 // Connors RSI (3, 2, 100) — composite of RSI + streak RSI + percent rank
->>>>>>> Stashed changes
 float crsiRsi3 = ta.rsi(close, 3)
 var int crsiStreak = 0
 float crsiChg = ta.change(close)
@@ -499,11 +495,7 @@ if btPending and not btInTrade
     btPending := false
     btPartialHit := false
 
-<<<<<<< Updated upstream
-// Trade management — v0.07 partial TP at 1R + breakeven stop
-=======
 // Trade management — with v0.07 partial TP at 1R + breakeven stop
->>>>>>> Stashed changes
 if btInTrade and not na(btEntry)
     // v0.07: Check for partial TP at 1R (= 1x risk = slDist above entry)
     float oneR = math.abs(btEntry - btOrigSL)
@@ -684,29 +676,16 @@ if showTbl and barstate.islast
         table.cell(it, 0, 17, "Stats", text_color=#8899aa, text_size=size.tiny)
         table.cell(it, 1, 17, btTx, text_color=wrCl, text_size=size.tiny)
     else
-<<<<<<< Updated upstream
-        table.cell(it, 0, 17, "Stats", text_color=#8899aa, text_size=size.tiny)
-        table.cell(it, 1, 17, "Collecting...", text_color=#555577, text_size=size.tiny)
-    // Row 18: v0.07 separator
-    table.cell(it, 0, 18, "--- v0.07 Gates ---", text_color=#444466, text_size=size.tiny)
-    table.cell(it, 1, 18, "", text_color=#444466, text_size=size.tiny)
-    // Row 19: HTF + KER + Vol gate status
-=======
         table.cell(it, 0, 16, "Stats", text_color=#8899aa, text_size=size.tiny)
         table.cell(it, 1, 16, "Collecting...", text_color=#555577, text_size=size.tiny)
     // Row 17: v0.07 separator
     table.cell(it, 0, 17, "--- v0.07 Gates ---", text_color=#444466, text_size=size.tiny)
     table.cell(it, 1, 17, "", text_color=#444466, text_size=size.tiny)
     // Row 18: HTF + KER + Vol gate status
->>>>>>> Stashed changes
     string htfSt = useHTF ? (htfBull ? "BULL" : htfBear ? "BEAR" : "FLAT") : "OFF"
     color htfCl = not useHTF ? #555577 : htfBull ? #00ff88 : htfBear ? #ff4444 : #888888
     string kerSt = useKER ? str.tostring(kaufmanER, "#.##") : "OFF"
     color kerCl = not useKER ? #555577 : kerFilter ? #00ff88 : #ff4444
-<<<<<<< Updated upstream
-    table.cell(it, 0, 19, "HTF:" + htfSt + " KER:" + kerSt, text_color=htfCl, text_size=size.tiny)
-    table.cell(it, 1, 19, "Vol:" + (useVolGate ? (volGate ? "OK" : "LOW") : "OFF") + " PTP:" + (usePartialTP ? "1R+BE" : "OFF"), text_color=kerCl, text_size=size.tiny)
-=======
     table.cell(it, 0, 18, "HTF:" + htfSt, text_color=htfCl, text_size=size.tiny)
     table.cell(it, 1, 18, "KER:" + kerSt + " Vol:" + (useVolGate ? (volGate ? "OK" : "LOW") : "OFF"), text_color=kerCl, text_size=size.tiny)
     // Row 19: Connors RSI + Partial TP
@@ -715,7 +694,6 @@ if showTbl and barstate.islast
     string ptpSt = usePartialTP ? "1R+BE" : "OFF"
     table.cell(it, 0, 19, "CRSI:" + crsiSt, text_color=crsiCl, text_size=size.tiny)
     table.cell(it, 1, 19, "PTP:" + ptpSt, text_color=usePartialTP ? #aaaaff : #555577, text_size=size.tiny)
->>>>>>> Stashed changes
 
 // ═════════════════════════════════════════════════════════════════════════════
 // SUMMARY BOX (bottom-right)
