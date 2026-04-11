@@ -322,6 +322,31 @@ Before sending any response, you MUST check for these patterns:
 - Use subagents for parallel tasks instead of sequential processing
 - Set TODO checkpoints for complex workflows
 
+## Cursor Cloud specific instructions
+
+### Services overview
+
+| Service | Command | Port | Notes |
+|---------|---------|------|-------|
+| Local dev server | `python3 tools/serve_local.py` | 5173 | Mocks PHP proxy + API endpoints; serves main site, FavCreators (`/fc/`), Audit Dashboard (`/audit/`) |
+| Playwright tests | `npx playwright test <spec> --project="Desktop Chrome"` | — | Uses `webServer` config to auto-start serve_local.py if not running |
+
+### Gotchas
+
+- **No root `index.html` in repo.** The main site's `index.html` is pre-built and deployed to hosting; it is not committed to git. Tests like `local_root_main_site.spec.ts` and `no_js_errors.spec.ts` will fail locally because the Next.js chunk (`next/_next/static/chunks/a2ac3a6616d60872.js`) is only present on the production server — this is expected.
+- **FavCreators assets are pre-built.** The Vite build output is in `favcreators/docs/` with `main-*.js` naming (not `index-*.js`). Some older tests reference the `index-` pattern.
+- **Tools referenced in `.cursor/rules/` may not exist in the repo.** `tools/check_syntax.js` and `tools/validate_php52.py` are mentioned in workspace rules but are not committed. They need to be created if needed.
+- **`serve_local.py` detects port conflicts.** If port 5173 is occupied, set `PORT=<other>` env var.
+- **Python deps install to user site-packages** (`~/.local/`). Use `python3 -m pip` or `pip install --user` as needed.
+- **Playwright config auto-starts serve_local.py** via the `webServer` block in `playwright.config.ts`. If you already have the server running, Playwright reuses it (unless `CI` is set).
+
+### Standard commands (see also `package.json` scripts)
+
+- **Run local server:** `python3 tools/serve_local.py`
+- **Run Playwright tests:** `npx playwright test tests/<spec>.spec.ts --project="Desktop Chrome"`
+- **Python syntax check:** `python3 -c "import py_compile; py_compile.compile('<file>', doraise=True)"`
+- **Install deps:** `npm install && pip install -r requirements.txt`
+
 ## Make It Yours
 
 This is a starting point. Add your own conventions, style, and rules as you figure out what works.
