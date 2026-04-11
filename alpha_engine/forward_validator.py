@@ -225,7 +225,15 @@ except ImportError:
 try:
     from execution_cost import compute_net_edge
 except ImportError:
-    compute_net_edge = None
+    try:
+        from alpha_engine.execution_cost import compute_net_edge  # absolute fallback
+    except ImportError:
+        try:
+            import os, sys
+            sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+            from execution_cost import compute_net_edge  # relative-with-sys-path fallback
+        except ImportError:
+            compute_net_edge = None
 
 try:
     from pattern_predictor import PatternPredictor
