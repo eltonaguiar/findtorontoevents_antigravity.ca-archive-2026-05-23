@@ -756,6 +756,29 @@ def main():
         trader_stats_map = {}
         _hft_traders_rejected = 0
 
+        # v2.3: Trustworthy profile filter — reject sentinel PF / empty / thin
+        # records BEFORE they pollute the stats map. Symptom: whale_433roi
+        # claims WR=100% PF=99.99 n=972 but profit_factor=99.99 is a
+        # divide-by-zero sentinel (gross_loss=0 => no losses recorded).
+        # See: docs audit note on trader-profile selection.
+        def _is_trustworthy_profile(p):
+            wins = int(p.get("wins", 0) or 0)
+            losses = int(p.get("losses", 0) or 0)
+            pf = float(p.get("profit_factor", 0) or 0)
+            n = wins + losses
+            if wins == 0 and losses == 0:
+                return False, "zero_records"
+            if n < 10:
+                return False, f"n_too_small({n})"
+            if pf >= 99.0:
+                return False, f"sentinel_pf({pf})"
+            if losses < 3:
+                return False, f"too_few_losses({losses})"
+            return True, "ok"
+
+        _filter_counts = {"zero_records": 0, "n_too_small": 0,
+                          "sentinel_pf": 0, "too_few_losses": 0, "ok": 0}
+
         # Load from both qualified_traders.json AND trader_profiles.json
         # (some picks come from traders not in qualified list)
         for stats_file, key in [
@@ -767,6 +790,17 @@ def main():
                     _sdata = json.load(_sf)
                 _traders = _sdata.get(key, []) if isinstance(_sdata, dict) else _sdata
                 for t in _traders:
+                    # v2.3: Apply trustworthy filter before anything else.
+                    # Untrusted profiles are SKIPPED entirely — they do not
+                    # tag picks with bogus WR/PF and cannot satisfy the MM
+                    # gate via sentinel stats.
+                    _trust_ok, _trust_reason = _is_trustworthy_profile(t)
+                    if not _trust_ok:
+                        _bucket = _trust_reason.split("(")[0]
+                        _filter_counts[_bucket] = _filter_counts.get(_bucket, 0) + 1
+                        continue
+                    _filter_counts["ok"] += 1
+
                     addr = t.get("address", "")
                     label = t.get("label", "")
 
@@ -792,6 +826,12 @@ def main():
                             trader_stats_map.setdefault(addr.lower(), stats)
                         if label:
                             trader_stats_map.setdefault(label.lower(), stats)
+
+        print(f"  [TRUST-FILTER] Profiles kept={_filter_counts.get('ok',0)} "
+              f"zero_records={_filter_counts.get('zero_records',0)} "
+              f"n_too_small={_filter_counts.get('n_too_small',0)} "
+              f"sentinel_pf={_filter_counts.get('sentinel_pf',0)} "
+              f"too_few_losses={_filter_counts.get('too_few_losses',0)}")
 
         if _hft_traders_rejected:
             print(f"  [HFT-QUALIFY] Disqualified {_hft_traders_rejected} traders with median_hold < 4h")

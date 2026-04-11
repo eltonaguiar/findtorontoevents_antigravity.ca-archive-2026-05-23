@@ -38,8 +38,39 @@ KALSHI_SIGNAL_FILE = DATA_DIR / "kalshi_signals.json"
 
 MIN_CONFIDENCE = 0.55  # Lowered from 0.60 — was filtering 80%+ of valid PM signals (Kimi K6)
 MAX_CONFIDENCE = 0.95  # Raised from 0.90 — high-conf PM signals are often correct
-MIN_SOURCE_CATEGORIES = 2
 MIN_SCORE_GAP = 0.08
+
+
+def _wallet_copy_file_is_empty() -> bool:
+    """Return True when the polymarket wallet-copy picks file is missing or [].
+
+    The upstream scraper (copy_trader_intel/polymarket_scraper.py) gates picks on
+    live open positions that pass strict quality filters. When none qualify (or
+    the scraper hasn't run recently), polymarket_picks.json is an empty list and
+    the wallet_copy source category is starved. If we require 2 source
+    categories in that state, consensus cannot fire even when kalshi and
+    polymarket_reverse both agree. Detect the starved state so we can relax
+    MIN_SOURCE_CATEGORIES accordingly (module-level, computed at import time).
+    """
+    try:
+        if not POLYMARKET_WALLET_PICKS.exists():
+            return True
+        with open(POLYMARKET_WALLET_PICKS, encoding="utf-8") as fh:
+            data = json.load(fh)
+        if isinstance(data, list):
+            return len(data) == 0
+        if isinstance(data, dict):
+            picks = data.get("picks")
+            return not (isinstance(picks, list) and len(picks) > 0)
+        return True
+    except Exception:
+        return True
+
+
+# When wallet_copy is empty, relax to 1 category so kalshi + polymarket_reverse
+# can still produce consensus picks on their own. When wallet_copy has data,
+# keep the stricter 2-category requirement.
+MIN_SOURCE_CATEGORIES = 1 if _wallet_copy_file_is_empty() else 2
 
 SOURCE_WEIGHTS = {
     "wallet_copy": 1.00,

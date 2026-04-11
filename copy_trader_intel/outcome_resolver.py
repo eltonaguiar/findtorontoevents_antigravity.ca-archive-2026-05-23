@@ -26,6 +26,11 @@ logging.basicConfig(
 log = logging.getLogger("ct_outcome_resolver")
 
 DATA_DIR = Path(__file__).parent / "data"
+# polymarket_whale_tracker writes its picks into the prediction_market_agents
+# data dir, not copy_trader_intel/data. Point the resolver at it so whale picks
+# stop accumulating with pnl_pct=NULL. (Bug reported 2026-04-10: 725 whale picks
+# in MySQL trading_picks, 0 ever closed, because no resolver was ever wired up.)
+PM_AGENTS_DATA_DIR = Path(__file__).resolve().parent.parent / "prediction_market_agents" / "data"
 
 # Files containing copy-trader active picks and their matching closed archives.
 ACTIVE_LEDGER_TO_CLOSED_ARCHIVE = {
@@ -33,8 +38,16 @@ ACTIVE_LEDGER_TO_CLOSED_ARCHIVE = {
     DATA_DIR / "highscore_active_picks.json": DATA_DIR / "highscore_closed_picks.json",
     DATA_DIR / "clone_active_picks.json": DATA_DIR / "clone_closed_picks.json",
     DATA_DIR / "consensus_active_picks.json": DATA_DIR / "consensus_closed_picks.json",
+    PM_AGENTS_DATA_DIR / "whale_signals.json": PM_AGENTS_DATA_DIR / "whale_closed_signals.json",
 }
 PICK_FILES = list(ACTIVE_LEDGER_TO_CLOSED_ARCHIVE.keys())
+
+# Source systems whose picks may ALSO live in MySQL (trading_picks table) but
+# not in any JSON ledger above. For these, we read open picks from the DB and
+# LOG what would be resolved — we do NOT write back. User must explicitly
+# approve and flip MYSQL_DRYRUN_WRITE_ENABLED before DB updates are issued.
+MYSQL_DRYRUN_SOURCE_SYSTEMS = ("polymarket_whale_tracker",)
+MYSQL_DRYRUN_WRITE_ENABLED = False
 
 # Binance REST mirrors (CLAUDE.md failover rule: always 3+)
 BINANCE_SPOT_MIRRORS = [
@@ -55,6 +68,34 @@ BLOCKED_STRATEGIES = {
 
 # Max age for an OPEN pick before force-expiring (72 hours)
 MAX_HOLD_HOURS = 72
+
+# Stale-entry freshness gate: picks older than this are skipped by the
+# resolver (left in OPEN state) so they cannot be resolved against current
+# price using a multi-day-old entry. The upstream generator is expected to
+# refresh them. See FUTURES_PIPELINE_MICRO_FUTURES_FEEDBACK.md and the
+# 2026-04-10 zombie-clone audit (clone_picks.json frozen since Mar-19).
+STALENESS_THRESHOLD_HOURS = 48
+
+
+def _is_stale(pick: dict) -> bool:
+    """True if pick's entry timestamp is older than STALENESS_THRESHOLD_HOURS."""
+    ts_str = (
+        pick.get("timestamp")
+        or pick.get("created_at")
+        or pick.get("opened_at")
+        or pick.get("open_time")
+        or pick.get("entry_date")
+    )
+    if not ts_str:
+        return False
+    try:
+        ts = datetime.fromisoformat(str(ts_str).replace("Z", "+00:00"))
+        if ts.tzinfo is None:
+            ts = ts.replace(tzinfo=timezone.utc)
+    except (ValueError, TypeError):
+        return False
+    age_h = (datetime.now(timezone.utc) - ts).total_seconds() / 3600
+    return age_h > STALENESS_THRESHOLD_HOURS
 
 
 def _parse_timestamp(raw_ts: str | None) -> datetime | None:
@@ -219,15 +260,19 @@ def _resolve_pick(pick: dict) -> dict:
             if age_hours > MAX_HOLD_HOURS:
                 current = _fetch_price(symbol)
                 pnl = _calc_pnl(entry, current or entry, direction)
+                # status canonicalized to WON/LOST/FLAT per 2026-04-11 fix:
+                # matches TP/SL branch below. Downstream gates filter on status IN
+                # ('WON','LOST',...) — writing 'CLOSED' hid winners from every consumer.
+                resolved = "WON" if pnl > 0 else "LOST" if pnl < 0 else "FLAT"
                 pick.update({
-                    "status": "CLOSED",
+                    "status": resolved,
                     "exit_reason": "TIME_EXPIRED",
-                    "outcome": "WON" if pnl > 0 else "LOST" if pnl < 0 else "FLAT",
+                    "outcome": resolved,
                     "exit_price": current or entry,
                     "pnl_pct": round(pnl, 4),
                     "closed_at": datetime.now(timezone.utc).isoformat(),
                 })
-                log.info("TIME_EXPIRED %s %s %s → pnl=%.4f", symbol, direction, strategy, pnl)
+                log.info("TIME_EXPIRED %s %s %s → %s pnl=%.4f", symbol, direction, strategy, resolved, pnl)
                 return pick
         except Exception:
             pass
@@ -264,8 +309,13 @@ def _resolve_pick(pick: dict) -> dict:
 
     if outcome:
         result = "WON" if outcome == "TP_HIT" else "LOST"
+        # status canonicalized to WON/LOST per 2026-04-10 audit:
+        # downstream quality gates, mysql sync, and dashboards filter on
+        # status IN ('WON','LOST','TP_HIT','SL_HIT',...). Previously writing
+        # status='CLOSED' caused clone/intel/highscore winners to be counted
+        # as zero wins by every consumer. outcome field retained for back-compat.
         pick.update({
-            "status": "CLOSED",
+            "status": result,
             "exit_reason": outcome,
             "outcome": result,
             "exit_price": round(exit_price, 6),
@@ -356,6 +406,30 @@ def _process_file(filepath: Path) -> tuple[int, int, int, int]:
             updated_open.append(pick)
             continue
         original_open = _is_open_status(pick.get("status", "OPEN"))
+        # Freshness gate: never resolve a stale OPEN pick against current price.
+        # Leave it in OPEN state so the generator can refresh it (or force-expire
+        # via MAX_HOLD_HOURS path in _resolve_pick on a fresh re-emit).
+        if original_open and _is_stale(pick):
+            ts_str = (pick.get("timestamp") or pick.get("created_at")
+                      or pick.get("opened_at") or pick.get("open_time")
+                      or pick.get("entry_date") or "")
+            try:
+                _ts = datetime.fromisoformat(str(ts_str).replace("Z", "+00:00"))
+                if _ts.tzinfo is None:
+                    _ts = _ts.replace(tzinfo=timezone.utc)
+                age_h = (datetime.now(timezone.utc) - _ts).total_seconds() / 3600
+            except Exception:
+                age_h = -1.0
+            log.warning(
+                "STALE_SKIP %s %s symbol=%s strategy=%s age_hours=%.1f — leaving OPEN (generator must refresh)",
+                filepath.name,
+                pick.get("source_system", ""),
+                pick.get("symbol", ""),
+                pick.get("strategy", ""),
+                age_h,
+            )
+            updated_open.append(pick)
+            continue
         pick = _resolve_pick(pick) if original_open else pick
         if _is_open_status(pick.get("status", "OPEN")):
             updated_open.append(pick)
@@ -388,6 +462,120 @@ def _process_file(filepath: Path) -> tuple[int, int, int, int]:
     return total, resolved, migrated, archived
 
 
+def _mysql_dryrun_resolve_source(source_system: str) -> tuple[int, int]:
+    """
+    READ-ONLY dry-run: fetch OPEN picks from MySQL trading_picks for a given
+    source_system and log what the resolver WOULD do (TP hit / SL hit / stale).
+    Does NOT write back to the database — we only log the proposed state
+    transition. User must explicitly flip MYSQL_DRYRUN_WRITE_ENABLED before this
+    function is allowed to mutate rows.
+
+    Returns: (open_row_count, would_resolve_count)
+    """
+    try:
+        from audit_trail.mysql_client import _create_connection
+    except Exception as exc:
+        log.warning("MySQL dry-run: cannot import audit_trail.mysql_client (%s)", exc)
+        return 0, 0
+
+    try:
+        conn = _create_connection()
+    except Exception as exc:
+        log.warning("MySQL dry-run: cannot connect (%s)", exc)
+        return 0, 0
+
+    open_rows: list[dict] = []
+    try:
+        cur = conn.cursor()
+        # Read-only SELECT. Column set kept minimal — status IS NULL also
+        # counts as "open" in legacy rows.
+        cur.execute(
+            """
+            SELECT id, source_system, strategy, symbol, direction, signal_type,
+                   entry_price, take_profit, stop_loss, status, open_time,
+                   entry_date, timestamp
+            FROM trading_picks
+            WHERE source_system = %s
+              AND (status IS NULL OR UPPER(status) IN ('OPEN', 'ACTIVE', ''))
+            """,
+            (source_system,),
+        )
+        cols = [d[0] for d in cur.description]
+        for row in cur.fetchall():
+            open_rows.append(dict(zip(cols, row)))
+    except Exception as exc:
+        log.warning("MySQL dry-run: query failed (%s)", exc)
+        try:
+            conn.close()
+        except Exception:
+            pass
+        return 0, 0
+    finally:
+        try:
+            conn.close()
+        except Exception:
+            pass
+
+    log.info(
+        "MySQL dry-run [%s]: fetched %d OPEN rows from trading_picks",
+        source_system,
+        len(open_rows),
+    )
+    if not open_rows:
+        return 0, 0
+
+    would_resolve = 0
+    for row in open_rows:
+        pick = {
+            "id": row.get("id"),
+            "source_system": row.get("source_system"),
+            "strategy": row.get("strategy"),
+            "symbol": row.get("symbol"),
+            "direction": row.get("direction") or row.get("signal_type"),
+            "signal_type": row.get("signal_type"),
+            "entry_price": row.get("entry_price"),
+            "take_profit": row.get("take_profit"),
+            "stop_loss": row.get("stop_loss"),
+            "status": row.get("status") or "OPEN",
+            "open_time": row.get("open_time"),
+            "entry_date": row.get("entry_date"),
+            "timestamp": row.get("timestamp"),
+        }
+        try:
+            resolved = _resolve_pick(pick)
+        except Exception as exc:
+            log.debug("MySQL dry-run: resolver error for id=%s: %s", pick.get("id"), exc)
+            continue
+        new_status = str(resolved.get("status", "OPEN")).upper()
+        if new_status not in ("OPEN", "ACTIVE", ""):
+            would_resolve += 1
+            log.info(
+                "DRYRUN WOULD_RESOLVE id=%s %s %s status=%s exit_reason=%s pnl=%s exit_price=%s",
+                pick.get("id"),
+                pick.get("symbol"),
+                pick.get("direction"),
+                new_status,
+                resolved.get("exit_reason"),
+                resolved.get("pnl_pct"),
+                resolved.get("exit_price"),
+            )
+
+    log.info(
+        "MySQL dry-run [%s]: would resolve %d/%d open rows (write disabled: MYSQL_DRYRUN_WRITE_ENABLED=%s)",
+        source_system,
+        would_resolve,
+        len(open_rows),
+        MYSQL_DRYRUN_WRITE_ENABLED,
+    )
+    if MYSQL_DRYRUN_WRITE_ENABLED:
+        log.warning(
+            "MySQL dry-run [%s]: MYSQL_DRYRUN_WRITE_ENABLED=True, but DB write path "
+            "is not yet implemented. Awaiting user approval of the UPDATE schema.",
+            source_system,
+        )
+    return len(open_rows), would_resolve
+
+
 def main() -> None:
     log.info("=== Copy Trader Outcome Resolver ===")
     total_all = 0
@@ -410,6 +598,14 @@ def main() -> None:
         archived_all,
         len(PICK_FILES),
     )
+
+    # MySQL dry-run pass for sources with picks that live only in trading_picks.
+    # READ-ONLY: logs what would be resolved, does not update the DB.
+    for src in MYSQL_DRYRUN_SOURCE_SYSTEMS:
+        try:
+            _mysql_dryrun_resolve_source(src)
+        except Exception as exc:
+            log.warning("MySQL dry-run failed for %s: %s", src, exc)
 
 
 if __name__ == "__main__":
