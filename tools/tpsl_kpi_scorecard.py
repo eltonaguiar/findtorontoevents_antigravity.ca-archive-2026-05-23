@@ -57,11 +57,33 @@ def _parse_ts(ts_str: Any) -> datetime | None:
 
 
 def _classify_exit(pick: dict) -> str:
-    reason = str(pick.get("exit_reason", "") or pick.get("reason", "") or "").lower()
+    """Classify the exit of a closed pick as 'tp' / 'sl' / 'time'.
+
+    Parser maps the real exit_reason strings observed in
+    alpha_engine/data/closed_picks.json (3,652 rows, 2026-04-11):
+
+        sl (1414), time_exit (915), tp (734), expired (200),
+        sl_hit (191), tp_hit (123), price_resolved (30),
+        tp_hit_resolved (25), sl_hit_resolved (20)
+
+    The previous parser only checked for 'tp_hit'/'sl_hit' substrings
+    and missed the bare 'tp'/'sl' values, dumping them into 'time'.
+    """
+    reason = str(pick.get("exit_reason", "") or pick.get("reason", "") or "").strip().lower()
+    # Bare tokens first (dominant 1414+734=2148 rows).
+    if reason == "sl":
+        return "sl"
+    if reason == "tp":
+        return "tp"
+    # Substring matches catch the _hit / _resolved / take_profit / stop_loss variants.
     if any(k in reason for k in ("tp_hit", "take_profit", "tp hit", "take profit")):
         return "tp"
     if any(k in reason for k in ("sl_hit", "stop_loss", "sl hit", "stop loss")):
         return "sl"
+    # Time-exit family.
+    if reason in ("time_exit", "expired", "timeout", "time", "time_stop"):
+        return "time"
+    # price_resolved and other unknowns: treat as time (can't classify).
     return "time"
 
 

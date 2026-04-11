@@ -1,21 +1,21 @@
 # TP/SL KPI Scorecard
 
-Generated: 2026-04-11T05:11:04.689294+00:00
+Generated: 2026-04-11T05:12:15.182027+00:00
 Window: 1w current vs prior
-Pass: 2/5 targets
+Pass: 1/5 targets
 
 | KPI | Current | Prior | Delta | Target |
 |---|---|---|---|---|
-| TP hit rate % | 2.01 | 3.07 | ↓ -1.06 pp | ❌ |
-| SL hit rate % | 4.27 | 5.65 | ↑ -1.38 pp | ✅ |
+| TP hit rate % | 30.63 | 20.98 | ↑ +9.65 pp | ❌ |
+| SL hit rate % | 41.34 | 46.97 | ↑ -5.63 pp | ❌ |
 | Win rate (all) % | 37.07 | 28.09 | ↑ +8.98 pp | ❌ |
 | Win rate (conf >= 0.8) % | 62.50 (n=16) | 58.33 (n=12) | ↑ +4.17 pp | ✅ |
 | BUY label share % | 85.44 | 85.88 | → -0.44 pp | ❌ |
 | unknown strategy % | 85.44 | 85.88 | → -0.44 pp | ❌ |
 
 ## Sample sizes
-- Current window: n=1195 (443W / 751L / tp=24 sl=51 time=1120)
-- Prior window:   n=1239 (348W / 891L / tp=38 sl=70 time=1131)
+- Current window: n=1195 (443W / 751L / tp=366 sl=494 time=335)
+- Prior window:   n=1239 (348W / 891L / tp=260 sl=582 time=397)
 
 ## Targets (from TP/SL improvement plan)
 - TP hit rate >= 45% (baseline 25.8%)
