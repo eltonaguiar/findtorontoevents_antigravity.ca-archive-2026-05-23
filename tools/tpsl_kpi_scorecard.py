@@ -43,6 +43,32 @@ DEFAULT_OUT_JSON = ROOT / "alpha_engine" / "data" / "tpsl_kpi_scorecard.json"
 DEFAULT_OUT_MD = ROOT / "updates"
 
 
+def _is_placeholder_pick(pick: dict) -> bool:
+    """Detect resolver-placeholder rows that pollute aggregates.
+
+    2026-04-11 finding: 635 MATICUSDT rows in closed_picks.json are
+    identical placeholders (direction=BUY, entry==exit, pnl=-0.15,
+    reason=TIME_EXIT), likely written by a resolver when the symbol
+    was delisted after the Polygon MATIC->POL rebrand. They drag the
+    aggregate win rate down by 17.4% and cumulative pnl by -95.25 pp.
+
+    This helper lets downstream consumers skip such rows without
+    mutating the source data. Migration is a separate concern.
+    """
+    try:
+        entry = float(pick.get("entry_price") or 0)
+        exitp = float(pick.get("exit_price") or 0)
+        pnl = float(pick.get("pnl_pct") or pick.get("pnl") or 0)
+    except (TypeError, ValueError):
+        return False
+    reason = str(pick.get("exit_reason", "") or "").strip().lower()
+    # Exact match of the MATICUSDT pattern: zero-move "trade" closed with
+    # a hardcoded -0.15 pnl via time_exit.
+    if entry > 0 and entry == exitp and abs(pnl - (-0.15)) < 1e-9 and reason == "time_exit":
+        return True
+    return False
+
+
 def _parse_ts(ts_str: Any) -> datetime | None:
     if not ts_str:
         return None
@@ -159,6 +185,11 @@ def build_scorecard(closed_picks_path: Path, weeks: int = 1) -> dict:
         return {"error": "closed picks store did not yield a list",
                 "closed_picks_path": str(closed_picks_path)}
 
+    # Drop resolver placeholders (see _is_placeholder_pick docstring). Track
+    # count so the scorecard can report it.
+    placeholders_skipped = sum(1 for p in picks if _is_placeholder_pick(p))
+    picks = [p for p in picks if not _is_placeholder_pick(p)]
+
     now = datetime.now(timezone.utc)
     period = timedelta(days=7 * weeks)
     cutoff_current = now - period
@@ -212,6 +243,7 @@ def build_scorecard(closed_picks_path: Path, weeks: int = 1) -> dict:
             "current_start": cutoff_current.isoformat(),
             "prior_start": cutoff_prior.isoformat(),
         },
+        "placeholders_skipped": placeholders_skipped,
         "current": current,
         "prior": prior,
         "deltas": deltas,
