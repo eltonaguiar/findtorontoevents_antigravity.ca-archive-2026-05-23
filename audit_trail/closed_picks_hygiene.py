@@ -116,41 +116,94 @@ def drop_fixed_exit_strategies(
 
 
 def normalize_pnl_units(picks: Iterable[dict]) -> tuple[list[dict], int]:
-    """Normalize pnl_pct unit convention across picks.
+    """Normalize pnl_pct unit convention across picks via per-source detection.
 
-    2026-04-11 finding: closed_picks.json has two conflicting conventions:
+    Replaces the 2026-04-11 |v|>=1 backwards heuristic from fc79cd60ae.
 
-        Fraction form: pnl_pct = 0.02  for a 2% gain
-        Percent form:  pnl_pct = 2.5   for a 2.5% gain (wrong — should be 0.025)
+    Empirical finding (verified 2026-04-11 against
+    audit_dashboard/data/dashboard_data.json::picks.recent_closed):
+    the canonical dashboard convention stores pnl_pct in PERCENT form
+    (e.g. -0.4758 means -0.4758% return = fraction -0.004758). 15/15
+    sampled rows satisfied stored == (exit/entry - 1) * 100.
 
-    The fraction form can include fees / funding / slippage costs so it
-    will often differ from the naive (exit/entry - 1) computation by small
-    amounts (typically < 0.5%). That is NOT a unit bug, just realized-vs-gross
-    divergence. We do not normalize those rows.
+    The old per-row `|v|>1.0 => /100` heuristic correctly handled the
+    outlier band (2.31 -> 0.0231) but LEFT the dense [0,1] band alone,
+    so percent-form rows like 0.50 stayed at 0.50 and were reinterpreted
+    downstream as 50% (fraction form). This inflated gross_loss in
+    audit_trail/strategy_stats_rollup.py by 100x on the [0,1] band and
+    dragged FG / OBV profit factors from ~15 / ~4 down to ~1.24 / ~0.86.
 
-    The percent form is unambiguous: any `pnl_pct` with absolute value > 1.0
-    is claiming > 100% return, which for crypto spot is vanishingly rare
-    compared to the 471 TAOUSDT / HYPEUSDT / RENDERUSDT / KASUSDT rows that
-    clearly have values 1.5..4.0 (ie 1.5..4.0 fraction = 150..400% — impossible).
+    New rule — per-source-system unit detector:
 
-    Rule: if |stored pnl_pct| > 1.0, treat as percent form and divide by 100.
-    Leave everything else alone.
+        1. Group picks by source_system.
+        2. For each source, sample up to 50 pnl_pct values and compute
+           median(|pnl_pct|).
+        3. If median > 0.3  -> PERCENT form -> divide all pnl_pct values
+           in that source by 100 (storing the original in pnl_pct_raw).
+        4. If median <= 0.3 -> FRACTION form -> leave alone.
 
-    Returns (picks_with_normalized_pnl, num_normalized).
+    The 0.3 threshold sits comfortably between realistic fractional
+    returns (typically |v| < 0.1) and realistic percent-form returns
+    (typically |v| in [0.5, 5]).
+
+    Returns (picks_with_normalized_pnl, num_normalized_rows).
     """
     picks_list = list(picks)
-    normalized = 0
-    for p in picks_list:
+
+    # Group row indices by source_system so we can make a source-level
+    # unit decision rather than a per-row magnitude guess.
+    from collections import defaultdict as _dd
+    by_source: "_dd[str, list[int]]" = _dd(list)
+    for idx, p in enumerate(picks_list):
+        src = str(p.get("source_system") or p.get("source") or "").strip()
+        by_source[src].append(idx)
+
+    def _as_float(v):
         try:
-            stored = float(p.get("pnl_pct") or p.get("pnl") or 0)
+            return float(v)
         except (TypeError, ValueError):
+            return None
+
+    normalized = 0
+    for src, indices in by_source.items():
+        # Sample up to 50 rows per source for the unit decision.
+        sample_vals: list[float] = []
+        for i in indices[:50]:
+            raw = picks_list[i].get("pnl_pct")
+            if raw is None:
+                raw = picks_list[i].get("pnl")
+            fv = _as_float(raw)
+            if fv is None:
+                continue
+            sample_vals.append(abs(fv))
+
+        if not sample_vals:
             continue
-        if abs(stored) <= 1.0:
-            continue  # already in fraction form (or zero)
-        # Rows with |pnl| > 1.0 are in percent form — convert to fraction
-        p["pnl_pct_raw"] = stored
-        p["pnl_pct"] = round(stored / 100.0, 6)
-        normalized += 1
+
+        sample_vals.sort()
+        n = len(sample_vals)
+        median_abs = (
+            sample_vals[n // 2]
+            if n % 2 == 1
+            else 0.5 * (sample_vals[n // 2 - 1] + sample_vals[n // 2])
+        )
+
+        if median_abs <= 0.3:
+            # Fraction form — leave alone.
+            continue
+
+        # Percent form — convert every row in this source to fraction.
+        for i in indices:
+            p = picks_list[i]
+            stored = _as_float(p.get("pnl_pct"))
+            if stored is None:
+                stored = _as_float(p.get("pnl"))
+            if stored is None:
+                continue
+            p["pnl_pct_raw"] = stored
+            p["pnl_pct"] = round(stored / 100.0, 6)
+            normalized += 1
+
     return picks_list, normalized
 
 

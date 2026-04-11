@@ -164,39 +164,78 @@ def test_drop_fixed_exit_ignores_varied_exits():
     assert len(out) == 15
 
 
-def test_normalize_pnl_percent_form_to_fraction():
-    """|stored| > 1.0 means percent form — divide by 100."""
-    picks = [{"symbol": "BTC", "pnl_pct": 10.0}]
+def test_normalize_pnl_percent_form_source_gets_divided():
+    """A source whose median |pnl_pct| > 0.3 is percent form — divide by 100."""
+    picks = [
+        {"symbol": "BTC", "source_system": "dashboard", "pnl_pct": 10.0},
+        {"symbol": "ETH", "source_system": "dashboard", "pnl_pct": -5.0},
+        {"symbol": "SOL", "source_system": "dashboard", "pnl_pct": 2.0},
+    ]
     out, n = normalize_pnl_units(picks)
-    assert n == 1
+    assert n == 3
     assert out[0]["pnl_pct"] == 0.1
     assert out[0]["pnl_pct_raw"] == 10.0
+    assert out[1]["pnl_pct"] == -0.05
+    assert out[2]["pnl_pct"] == 0.02
 
 
-def test_normalize_pnl_leaves_fraction_form_alone():
-    """|stored| <= 1.0 means fraction form (possibly including fees) — untouched."""
-    picks = [{"symbol": "BTC", "pnl_pct": 0.1}]
+def test_normalize_pnl_fraction_form_source_left_alone():
+    """A source whose median |pnl_pct| <= 0.3 is fraction form — untouched."""
+    picks = [
+        {"symbol": "BTC", "source_system": "alpha", "pnl_pct": 0.02},
+        {"symbol": "ETH", "source_system": "alpha", "pnl_pct": -0.015},
+        {"symbol": "SOL", "source_system": "alpha", "pnl_pct": 0.05},
+    ]
     out, n = normalize_pnl_units(picks)
     assert n == 0
-    assert out[0]["pnl_pct"] == 0.1
+    assert out[0]["pnl_pct"] == 0.02
+    assert out[1]["pnl_pct"] == -0.015
 
 
-def test_normalize_pnl_handles_negative_percent():
-    picks = [{"symbol": "BTC", "pnl_pct": -2.5}]  # −250% fraction = impossible, so percent form
+def test_normalize_pnl_mixed_sources_independent_decisions():
+    """Per-source detector: percent-form source A gets /100, fraction source B untouched.
+
+    This is the canonical regression test for the fc79cd60ae backwards
+    heuristic. Source A's median |pnl_pct| = 0.65 (> 0.3) -> percent form.
+    Source B's median |pnl_pct| = 0.005 (<= 0.3) -> fraction form.
+    """
+    picks = [
+        # Source A: percent form, most values in [0,1] band
+        {"symbol": "S1", "source_system": "A", "pnl_pct": 0.5},
+        {"symbol": "S2", "source_system": "A", "pnl_pct": -0.3},
+        {"symbol": "S3", "source_system": "A", "pnl_pct": 1.2},
+        {"symbol": "S4", "source_system": "A", "pnl_pct": -0.8},
+        # Source B: fraction form
+        {"symbol": "S5", "source_system": "B", "pnl_pct": 0.005},
+        {"symbol": "S6", "source_system": "B", "pnl_pct": -0.003},
+        {"symbol": "S7", "source_system": "B", "pnl_pct": 0.012},
+    ]
     out, n = normalize_pnl_units(picks)
-    assert n == 1
-    assert out[0]["pnl_pct"] == -0.025
 
+    # Source A: all four rows rescaled
+    a_rows = [r for r in out if r["source_system"] == "A"]
+    assert len(a_rows) == 4
+    assert a_rows[0]["pnl_pct"] == 0.005
+    assert a_rows[0]["pnl_pct_raw"] == 0.5
+    assert a_rows[1]["pnl_pct"] == -0.003
+    assert a_rows[1]["pnl_pct_raw"] == -0.3
+    assert a_rows[2]["pnl_pct"] == 0.012
+    assert a_rows[2]["pnl_pct_raw"] == 1.2
+    assert a_rows[3]["pnl_pct"] == -0.008
+    assert a_rows[3]["pnl_pct_raw"] == -0.8
 
-def test_normalize_pnl_boundary_exactly_one():
-    """|stored| == 1.0 is ambiguous — treat as fraction (100% gain/loss)."""
-    picks = [{"symbol": "BTC", "pnl_pct": 1.0}]
-    out, n = normalize_pnl_units(picks)
-    assert n == 0
-    assert out[0]["pnl_pct"] == 1.0
+    # Source B: untouched, no pnl_pct_raw sidecar
+    b_rows = [r for r in out if r["source_system"] == "B"]
+    assert len(b_rows) == 3
+    assert b_rows[0]["pnl_pct"] == 0.005
+    assert "pnl_pct_raw" not in b_rows[0]
+    assert b_rows[1]["pnl_pct"] == -0.003
+    assert b_rows[2]["pnl_pct"] == 0.012
+
+    assert n == 4  # only source A rows normalized
 
 
 def test_normalize_pnl_zero_unchanged():
-    picks = [{"symbol": "BTC", "pnl_pct": 0.0}]
+    picks = [{"symbol": "BTC", "source_system": "x", "pnl_pct": 0.0}]
     out, n = normalize_pnl_units(picks)
     assert n == 0
