@@ -72,31 +72,14 @@ class TPSLCalibrator:
         }
         return default_config
 
-    @staticmethod
-    def _is_placeholder_pick(pick: Dict) -> bool:
-        """Detect resolver-placeholder rows (MATICUSDT ghost pattern).
-
-        See redis key claude:data-bug:maticusdt-ghost-picks:2026-04-11 —
-        635 identical rows with entry==exit, pnl=-0.15, reason=TIME_EXIT
-        drag aggregates by ~6 pp. Drop them here so the proof block on
-        findtorontoevents.ca/audit reflects real performance.
-        """
-        try:
-            entry = float(pick.get("entry_price") or 0)
-            exitp = float(pick.get("exit_price") or 0)
-            pnl = float(pick.get("pnl_pct") or pick.get("pnl") or 0)
-        except (TypeError, ValueError):
-            return False
-        reason = str(pick.get("exit_reason", "") or "").strip().lower()
-        return (
-            entry > 0
-            and entry == exitp
-            and abs(pnl - (-0.15)) < 1e-9
-            and reason == "time_exit"
-        )
-
     def load_closed_picks(self, limit: int = None) -> List[Dict]:
-        """Load closed picks data for analysis"""
+        """Load closed picks data for analysis, deduped by fingerprint.
+
+        Catches MATICUSDT x635 losers AND FETUSDT/BNBUSDT x10 winners
+        AND any other accidentally-duplicated rows. See
+        audit_trail/closed_picks_hygiene.py and redis key
+        claude:data-bug:maticusdt-ghost-picks:2026-04-11.
+        """
         if not os.path.exists(self.closed_picks_path):
             print(f"Warning: {self.closed_picks_path} not found")
             return []
@@ -104,13 +87,15 @@ class TPSLCalibrator:
         with open(self.closed_picks_path, "r", encoding="utf-8") as f:
             picks = json.load(f)
 
-        raw_count = len(picks)
-        picks = [p for p in picks if not self._is_placeholder_pick(p)]
-        placeholders = raw_count - len(picks)
+        try:
+            from audit_trail.closed_picks_hygiene import dedupe_picks_by_fingerprint
+            picks, dropped = dedupe_picks_by_fingerprint(picks)
+        except ImportError:
+            dropped = 0
 
         self.closed_picks = picks[:limit] if limit else picks
-        if placeholders:
-            print(f"Loaded {len(self.closed_picks)} closed picks ({placeholders} placeholder ghosts skipped)")
+        if dropped:
+            print(f"Loaded {len(self.closed_picks)} closed picks ({dropped} duplicates deduped)")
         else:
             print(f"Loaded {len(self.closed_picks)} closed picks")
         return self.closed_picks

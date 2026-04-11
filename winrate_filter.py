@@ -36,30 +36,12 @@ class WinRateOptimizer:
         self.symbol_win_rates = {}
         self.confidence_thresholds = {}
 
-    @staticmethod
-    def _is_placeholder_pick(pick: dict) -> bool:
-        """Detect resolver-placeholder rows (MATICUSDT ghost pattern).
-
-        See redis key claude:data-bug:maticusdt-ghost-picks:2026-04-11.
-        Dropping these gives the winrate analyzer an honest view of the
-        strategy / symbol / confidence landscape.
-        """
-        try:
-            entry = float(pick.get("entry_price") or 0)
-            exitp = float(pick.get("exit_price") or 0)
-            pnl = float(pick.get("pnl_pct") or pick.get("pnl") or 0)
-        except (TypeError, ValueError):
-            return False
-        reason = str(pick.get("exit_reason", "") or "").strip().lower()
-        return (
-            entry > 0
-            and entry == exitp
-            and abs(pnl - (-0.15)) < 1e-9
-            and reason == "time_exit"
-        )
-
     def load_closed_picks(self, limit: int = None):
-        """Load historical closed picks"""
+        """Load historical closed picks, deduped by fingerprint.
+
+        Catches MATICUSDT x635 losers AND FETUSDT/BNBUSDT x10 winners
+        plus smaller clusters. See audit_trail/closed_picks_hygiene.py.
+        """
         if not self.closed_picks_path.exists():
             print(f"Warning: {self.closed_picks_path} not found")
             return []
@@ -67,11 +49,13 @@ class WinRateOptimizer:
         with open(self.closed_picks_path, "r", encoding="utf-8") as f:
             picks = json.load(f)
 
-        raw_count = len(picks)
-        picks = [p for p in picks if not self._is_placeholder_pick(p)]
-        placeholders = raw_count - len(picks)
-        if placeholders:
-            print(f"  Skipped {placeholders} placeholder ghost rows (MATICUSDT pattern)")
+        try:
+            from audit_trail.closed_picks_hygiene import dedupe_picks_by_fingerprint
+            picks, dropped = dedupe_picks_by_fingerprint(picks)
+            if dropped:
+                print(f"  Deduped {dropped} duplicate rows")
+        except ImportError:
+            pass
 
         return picks[:limit] if limit else picks
 
