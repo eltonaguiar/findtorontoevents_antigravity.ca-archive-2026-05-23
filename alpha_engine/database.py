@@ -252,17 +252,27 @@ class SQLiteStore:
         extra["cost_model"] = cost_model
         extra["closed_at"] = datetime.now(timezone.utc).isoformat()
 
+        # 2026-04-11: PNL_PCT_CONSUMER_AUDIT fix #8 — persist PERCENT form
+        # in the picks.pnl_pct column to align with the canonical convention
+        # AND with the return dict below (which has always returned percent).
+        # Previously the WRITE path stored fraction while the return dict
+        # returned percent — a latent split inside a single module that
+        # broke any reader who joined the DB column to scanner output.
+        # See docs/PNL_PCT_CONSUMER_AUDIT_2026-04-11.md §database.py:261.
         self._conn.execute("""
             UPDATE picks SET
                 exit_price = ?, exit_date = ?, exit_reason = ?,
                 pnl_pct = ?, pnl_dollar = ?, status = ?,
                 high_water_mark = ?, hold_days = ?, extra_json = ?
             WHERE id = ?
-        """, (exit_price, now, exit_reason, round(net_pnl_pct, 6),
+        """, (exit_price, now, exit_reason, round(net_pnl_pct * 100, 6),
               round(pnl_dollar, 2), status, high_water_mark, hold_days,
               json.dumps(extra), pick_id))
         self._conn.commit()
 
+        # Return dict in PERCENT form (unchanged — this was always the contract).
+        # Callers (alpha_engine/scanner.py:1564, audit_dashboard/portfolio_manager.py:4806,
+        # KIMI_FEB172026/autonomous_runner.py:318) all expect percent.
         return {
             "pick_id": pick_id, "symbol": row["symbol"],
             "strategy": row["strategy"],

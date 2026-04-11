@@ -25,6 +25,10 @@ if sys.platform == "win32":
 
 import numpy as np
 
+# 2026-04-11: canonical per-batch pnl_pct unit detector (commit 5284010428)
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+from audit_trail.closed_picks_hygiene import normalize_pnl_units
+
 # ── Paths ──────────────────────────────────────────────────────────────────
 BASE = Path(__file__).resolve().parent.parent
 KIMI_COMP = BASE / "KIMI_RISEOFTHECLAW" / "data" / "live_competition.json"
@@ -146,6 +150,9 @@ def load_alpha_closed() -> list:
         return trades
 
     data = json.loads(ALPHA_CLOSED.read_text(encoding="utf-8"))
+    # 2026-04-11: replaced backwards |v|>=1 hygiene with canonical per-batch detection (commit 5284010428)
+    if isinstance(data, list):
+        data, _ = normalize_pnl_units(data)
     for pick in data:
         entry_dt = parse_dt(pick.get("entry_date"))
         exit_dt = parse_dt(pick.get("exit_date"))
@@ -155,12 +162,8 @@ def load_alpha_closed() -> list:
             hold_hours = (exit_dt - entry_dt).total_seconds() / 3600
 
         pnl_pct = pick.get("pnl_pct", 0)
-        # 2026-04-11: removed backwards `if abs(pnl_pct) < 1: *= 100` heuristic.
-        # Per docs/PNL_PCT_CONSUMER_AUDIT_2026-04-11.md and ground-truth check
-        # in fc79cd60ae, pnl_pct is canonical PERCENT form (2.9 = 2.9%, not
-        # fraction 0.029). The old comment claiming "alpha is a fraction" was
-        # wrong. Inflating sub-1% trades by 100x produced false WR/PnL
-        # histograms. Trust the canonical convention; no scaling needed.
+        # 2026-04-11: replaced backwards |v|>=1 hygiene with canonical per-batch detection (commit 5284010428)
+        # Per-row magnitude guess removed — batch-level normalize_pnl_units() above handles units.
 
         score_raw = pick.get("confidence", pick.get("ml_score", None))
         score = None

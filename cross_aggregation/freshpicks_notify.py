@@ -181,8 +181,11 @@ def _format_recent_closed(recent: List[Dict]) -> str:
             icon = "\u2796"
 
         # Format PnL
+        # 2026-04-11: replaced backwards |v|>=1 hygiene with canonical per-batch detection (commit 5284010428)
+        # Upstream pick_classifier/batch loaders now call normalize_pnl_units(); trust
+        # canonical units and format directly instead of per-row magnitude guessing.
         if isinstance(pnl, (int, float)):
-            pnl_str = f"{pnl * 100:+.2f}%" if abs(pnl) < 1 else f"{pnl:+.2f}%"
+            pnl_str = f"{pnl:+.2f}%"
         else:
             pnl_str = str(pnl)
 

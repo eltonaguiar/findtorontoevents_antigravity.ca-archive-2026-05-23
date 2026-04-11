@@ -17,6 +17,9 @@ import json
 import pathlib
 from typing import Dict, Optional, Tuple
 
+# 2026-04-11: canonical per-batch pnl_pct unit detector (commit 5284010428)
+from audit_trail.closed_picks_hygiene import normalize_pnl_units
+
 REPO_ROOT = pathlib.Path(__file__).resolve().parent.parent
 
 # Closed picks paths per system (forward-tracked only)
@@ -45,6 +48,9 @@ def _load_system_forward_stats() -> Dict[str, Dict]:
             closed = json.loads(path.read_text(encoding="utf-8"))
             if not isinstance(closed, list):
                 closed = closed.get("picks", closed.get("closed", []))
+            # 2026-04-11: replaced backwards |v|>=1 hygiene with canonical per-batch detection (commit 5284010428)
+            if isinstance(closed, list):
+                closed, _ = normalize_pnl_units(closed)
             wins = 0
             losses = 0
             total_win_pnl = 0.0
@@ -53,11 +59,8 @@ def _load_system_forward_stats() -> Dict[str, Dict]:
                 status = str(c.get("status", "")).upper()
                 exit_reason = str(c.get("exit_reason", "")).lower()
                 pnl = c.get("pnl_pct", c.get("realized_pnl_pct", c.get("net_pnl_pct", 0)))
-                # 2026-04-11: removed backwards `if 0<abs(pnl)<1: *= 100`
-                # heuristic. Per docs/PNL_PCT_CONSUMER_AUDIT_2026-04-11.md
-                # pnl_pct is canonical PERCENT form. Inflating sub-1% values
-                # inflated total_win_pnl/total_loss_pnl by 100x, corrupting
-                # the classifier output downstream.
+                # 2026-04-11: replaced backwards |v|>=1 hygiene with canonical per-batch detection (commit 5284010428)
+                # Per-row magnitude guess removed — batch-level normalize_pnl_units() above handles units.
                 is_win = (status in ("WON", "WIN", "CLOSED_TP")
                           or exit_reason in ("take_profit", "tp_hit")
                           or (status not in ("LOST", "LOSS", "CLOSED_SL") and exit_reason not in ("stop_loss", "sl_hit") and pnl > 0))
