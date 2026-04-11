@@ -2888,6 +2888,28 @@ def passes_active_gate(pick: Dict[str, Any]) -> bool:
         logger.debug(f"Pick rejected: trust_tier={_pick_trust_tier} blocked ({symbol})")
         return False
 
+    # ── Universal trust-tier blacklist (2026-04-11 rating system) ──
+    # Promotes the existing config/hc_gate_params.json trustTierBlacklist from
+    # HC-only to the universal admission path. Env-gated so rollout can be
+    # staged: TRUST_TIER_STRICT=shadow (default, log-only), "1" (hard reject),
+    # or "0" (disable entirely). See docs/RATING_SYSTEM_ENHANCEMENT_2026-04-11.md
+    # and audit_trail/trust_tier_gate.py.
+    try:
+        from audit_trail.trust_tier_gate import trust_tier_admits
+        _tt_admitted, _tt_reason = trust_tier_admits(pick)
+        if not _tt_admitted:
+            logger.info(
+                "PICK_REJECTED trust_tier_strict symbol=%s strategy=%s reason=%s",
+                symbol, pick.get("strategy", ""), _tt_reason,
+            )
+            return False
+        # Shadow mode returns True with reason like "shadow_would_reject(PROBATION)".
+        # Tag the pick so dashboards can filter the "would reject" population.
+        if "shadow_would_reject" in _tt_reason:
+            pick["_trust_tier_shadow_reject"] = _tt_reason
+    except ImportError:
+        pass  # trust_tier_gate not available — fail open, keep legacy behavior
+
     # GC=F Bad Data Protection (audit session 2026-04-05; revised post-diagnostic)
     # Total Active Futures Audit confirmed Gold (GC=F) entry ~4702.
     if symbol.upper() == "GC=F":
