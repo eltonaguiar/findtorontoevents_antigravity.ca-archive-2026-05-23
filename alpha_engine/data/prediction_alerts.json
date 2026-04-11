@@ -1,56 +1,76 @@
 {
   "alerts": [
     {
-      "type": "SPC_INVESTIGATE",
-      "severity": "WARNING",
-      "message": "Rolling WR 0.550 above UCL 0.442 -- possible data leakage or survivorship bias",
-      "timestamp": "2026-04-11T07:30:15.922519+00:00"
-    },
-    {
-      "type": "MODEL_FLAT",
-      "severity": "WARNING",
-      "message": "Prediction variance 0.0053 < 0.01 -- model not discriminating between good and bad picks",
-      "timestamp": "2026-04-11T07:30:15.922519+00:00"
-    },
-    {
       "type": "PSI_SHIFT",
       "severity": "CRITICAL",
-      "message": "PSI = 1.581 (threshold 0.2) -- prediction distribution has shifted significantly, retrain needed",
-      "timestamp": "2026-04-11T07:30:15.922519+00:00"
+      "message": "PSI = 2.019 (threshold 0.2) -- prediction distribution has shifted significantly, retrain needed",
+      "timestamp": "2026-04-11T08:42:26.702701+00:00"
     },
     {
       "type": "CONSECUTIVE_LOSSES",
       "severity": "CRITICAL",
-      "message": "Strategy 'quan_engine_position' has 12 consecutive losses -- should be auto-paused for 24h (verify risk_controls.py)",
+      "message": "Strategy 'quan_engine_scalp' has 8 consecutive losses -- should be auto-paused for 24h (verify risk_controls.py)",
+      "strategy": "quan_engine_scalp",
+      "streak": 8,
+      "timestamp": "2026-04-11T08:42:26.909716+00:00"
+    },
+    {
+      "type": "CONSECUTIVE_LOSSES",
+      "severity": "CRITICAL",
+      "message": "Strategy 'quan_engine_position' has 18 consecutive losses -- should be auto-paused for 24h (verify risk_controls.py)",
       "strategy": "quan_engine_position",
-      "streak": 12,
-      "timestamp": "2026-04-11T07:30:15.990125+00:00"
+      "streak": 18,
+      "timestamp": "2026-04-11T08:42:26.909752+00:00"
     },
     {
       "type": "CONSECUTIVE_LOSSES",
       "severity": "CRITICAL",
-      "message": "Strategy 'quan_engine_swing' has 13 consecutive losses -- should be auto-paused for 24h (verify risk_controls.py)",
+      "message": "Strategy 'quan_engine_swing' has 33 consecutive losses -- should be auto-paused for 24h (verify risk_controls.py)",
       "strategy": "quan_engine_swing",
-      "streak": 13,
-      "timestamp": "2026-04-11T07:30:15.990146+00:00"
+      "streak": 33,
+      "timestamp": "2026-04-11T08:42:26.909779+00:00"
+    },
+    {
+      "type": "CONSECUTIVE_LOSSES",
+      "severity": "CRITICAL",
+      "message": "Strategy 'stochrsi_macd_combo' has 10 consecutive losses -- should be auto-paused for 24h (verify risk_controls.py)",
+      "strategy": "stochrsi_macd_combo",
+      "streak": 10,
+      "timestamp": "2026-04-11T08:42:26.909811+00:00"
+    },
+    {
+      "type": "CONSECUTIVE_LOSSES",
+      "severity": "WARNING",
+      "message": "Strategy 'ml_enhanced_POLUSDT_1d_B_lightgbm' has 5 consecutive losses -- should be auto-paused for 24h (verify risk_controls.py)",
+      "strategy": "ml_enhanced_POLUSDT_1d_B_lightgbm",
+      "streak": 5,
+      "timestamp": "2026-04-11T08:42:26.910037+00:00"
+    },
+    {
+      "type": "CONSECUTIVE_LOSSES",
+      "severity": "CRITICAL",
+      "message": "Strategy 'ml_enhanced_TRXUSDT_1d_B_lightgbm' has 17 consecutive losses -- should be auto-paused for 24h (verify risk_controls.py)",
+      "strategy": "ml_enhanced_TRXUSDT_1d_B_lightgbm",
+      "streak": 17,
+      "timestamp": "2026-04-11T08:42:26.910058+00:00"
     }
   ],
   "summary": {
-    "total_alerts": 5,
-    "critical": 3,
-    "warning": 2,
+    "total_alerts": 7,
+    "critical": 6,
+    "warning": 1,
     "info": 0,
     "sizing_multiplier": 0.5
   },
   "spc": {
-    "status": "INVESTIGATE",
-    "rolling_wr": 0.55,
-    "center_line": 0.1829
+    "status": "NORMAL",
+    "rolling_wr": 0.05,
+    "center_line": 0.3051
   },
   "prediction_dist": {
-    "psi": 1.5809,
-    "mean_shift": 0.0478,
-    "current_var": 0.0053
+    "psi": 2.0193,
+    "mean_shift": 0.0139,
+    "current_var": 0.012
   },
-  "updated_at": "2026-04-11T07:30:15.922519+00:00"
+  "updated_at": "2026-04-11T08:42:26.702701+00:00"
 }
