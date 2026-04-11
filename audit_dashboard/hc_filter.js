@@ -86,6 +86,17 @@ var HC_GATE_PARAMS_EMBEDDED = {
   eliteScoreFloor: 60,
   confidenceEdgeFloor: 0.75,
   scoreEliteFloor: 70,
+  // 2026-04-11 Gate 10 v3.4 — 4th path: RECENT_PROVEN strategies.
+  // Gate 10 v3.3 (3 paths) admits only ~3.7% of active picks even though HC
+  // closed PF 7.83 WR 81.2% vs baseline. 4th path surfaces picks from
+  // strategies that are leaderboard-proven with recent fwd + decay-aware
+  // last10_wr >= recentProvenMinLast10Wr, fwd_pf >= recentProvenMinPf,
+  // fwd_trades >= recentProvenMinTrades. Strategy list is built nightly from
+  // dashboard_data.json.leaderboard (see config/hc_gate_params.json).
+  recentProvenMinLast10Wr: 60,
+  recentProvenMinPf: 3,
+  recentProvenMinTrades: 30,
+  recentProvenStrategies: [],
 };
 
 /** Mirrors config/hf_conviction_tiers.json — stamped-tier contract (per-class). */
@@ -377,11 +388,42 @@ function evaluateHcGates1to9(pick, opt) {
   var eliteFloor = Number(params.eliteScoreFloor || 0);
   var confEdgeFloor = Number(params.confidenceEdgeFloor || 0);
   var scoreEliteFloor = Number(params.scoreEliteFloor || 0);
-  if (eliteFloor > 0 || confEdgeFloor > 0 || scoreEliteFloor > 0) {
+  // Gate 10 v3.4 — 4th path: recent-proven strategy list (decay-aware).
+  var provenList = params.recentProvenStrategies || [];
+  var provenMinL10 = Number(params.recentProvenMinLast10Wr || 0);
+  var provenMinPf = Number(params.recentProvenMinPf || 0);
+  var provenMinN = Number(params.recentProvenMinTrades || 0);
+  var passesProven = false;
+  if (Array.isArray(provenList) && provenList.length > 0) {
+    var pStrat = String(p.strategy || '');
+    var inList = false;
+    for (var pli = 0; pli < provenList.length; pli++) {
+      if (String(provenList[pli]) === pStrat) { inList = true; break; }
+    }
+    if (inList) {
+      var stratL10 = Number(
+        p.strat_fwd_last10_wr != null ? p.strat_fwd_last10_wr :
+        (p.fwd_last10_wr != null ? p.fwd_last10_wr : 0)
+      );
+      if (stratL10 > 0 && stratL10 <= 1.5) stratL10 = stratL10 * 100;
+      var stratPf = Number(
+        p.strat_fwd_pf != null ? p.strat_fwd_pf :
+        (p.fwd_pf != null ? p.fwd_pf : 0)
+      );
+      var stratN = parseInt(
+        String(p.strat_fwd_trades != null ? p.strat_fwd_trades : (p.fwd_trades || 0)),
+        10
+      ) || 0;
+      if (stratL10 >= provenMinL10 && stratPf >= provenMinPf && stratN >= provenMinN) {
+        passesProven = true;
+      }
+    }
+  }
+  if (eliteFloor > 0 || confEdgeFloor > 0 || scoreEliteFloor > 0 || passesProven) {
     var passesScore = scoreEliteFloor > 0 && rawScore >= scoreEliteFloor;
     var passesElite = eliteFloor > 0 && elite >= eliteFloor;
     var passesConf = confEdgeFloor > 0 && cf >= confEdgeFloor;
-    if (!passesScore && !passesElite && !passesConf) return false;
+    if (!passesScore && !passesElite && !passesConf && !passesProven) return false;
   }
 
   return true;

@@ -360,4 +360,54 @@ test('GATE 10 v3.3: disabled when all three floors=0 in config', () => {
   resetHcGateParamsCache();
 });
 
+// ── GATE 10 v3.4 — 4th path: recent-proven strategy list ──
+test('GATE 10 v3.4: recent-proven strategy passes despite low score/elite/conf', () => {
+  delete globalThis._hcPassedSyms;
+  global.window = {
+    __HC_GATE_PARAMS__: {
+      recentProvenStrategies: ['st_rsi_vol_bounce'],
+      recentProvenMinLast10Wr: 60,
+      recentProvenMinPf: 3,
+      recentProvenMinTrades: 30,
+    },
+  };
+  resetHcGateParamsCache();
+  assert.strictEqual(
+    passesHighConvictionPick(
+      basePick({
+        symbol: 'DOGEUSDT',
+        strategy: 'st_rsi_vol_bounce',
+        // All 3 existing paths below their floors:
+        score: 60,
+        elite_score: 50,
+        confidence: 0.50,
+        // But strategy is in RECENT_PROVEN_STRATEGIES with strong fwd stats:
+        strat_fwd_last10_wr: 90,
+        strat_fwd_pf: 124.95,
+        strat_fwd_trades: 40,
+        strat_fwd_wr: 0.93,
+      })
+    ),
+    true
+  );
+  // Sanity: same pick NOT in proven list still fails (below 3 floors).
+  assert.strictEqual(
+    passesHighConvictionPick(
+      basePick({
+        symbol: 'DOGEUSDT',
+        strategy: 'some_other_strat',
+        score: 60,
+        elite_score: 50,
+        confidence: 0.50,
+        strat_fwd_last10_wr: 90,
+        strat_fwd_pf: 124.95,
+        strat_fwd_trades: 40,
+      })
+    ),
+    false
+  );
+  delete global.window;
+  resetHcGateParamsCache();
+});
+
 console.log('\nAll HC filter regression tests passed.');
