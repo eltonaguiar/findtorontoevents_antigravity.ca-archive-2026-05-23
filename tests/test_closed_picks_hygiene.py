@@ -5,6 +5,7 @@ import pytest
 
 from audit_trail.closed_picks_hygiene import (
     dedupe_picks_by_fingerprint,
+    drop_fixed_exit_strategies,
     is_maticusdt_ghost,
 )
 
@@ -109,3 +110,54 @@ def test_maticusdt_ghost_wrong_reason():
         "exit_reason": "sl_hit",
     }
     assert is_maticusdt_ghost(not_ghost) is False
+
+
+def test_drop_fixed_exit_catches_trxusdt_pattern():
+    """15 TRX picks with varying entries but identical exit=0.06697."""
+    picks = []
+    for i in range(15):
+        picks.append({
+            "strategy": "ml_enhanced_TRXUSDT_1d_B_lightgbm",
+            "symbol": "TRXUSDT",
+            "entry_price": 0.31 + i * 0.0001,
+            "exit_price": 0.06697,
+            "pnl_pct": -0.787,
+            "exit_reason": "SL_HIT",
+        })
+    # Add one clean pick
+    picks.append({
+        "strategy": "clean_strategy",
+        "symbol": "BTCUSDT",
+        "entry_price": 65000.0,
+        "exit_price": 66000.0,
+        "pnl_pct": 0.015,
+        "exit_reason": "tp",
+    })
+    out, dropped = drop_fixed_exit_strategies(picks)
+    assert dropped == 15
+    assert len(out) == 1
+    assert out[0]["strategy"] == "clean_strategy"
+
+
+def test_drop_fixed_exit_ignores_small_groups():
+    """A 5-pick group with identical exits is not dropped (below threshold)."""
+    picks = [
+        {"strategy": "s", "symbol": "X", "entry_price": 1.0 + i * 0.01,
+         "exit_price": 0.5, "pnl_pct": -0.5}
+        for i in range(5)
+    ]
+    out, dropped = drop_fixed_exit_strategies(picks, min_group_size=10)
+    assert dropped == 0
+    assert len(out) == 5
+
+
+def test_drop_fixed_exit_ignores_varied_exits():
+    """A 15-pick group with varied exits is kept."""
+    picks = [
+        {"strategy": "s", "symbol": "X", "entry_price": 1.0 + i * 0.01,
+         "exit_price": 1.0 + i * 0.005, "pnl_pct": 0.005}
+        for i in range(15)
+    ]
+    out, dropped = drop_fixed_exit_strategies(picks)
+    assert dropped == 0
+    assert len(out) == 15

@@ -87,15 +87,21 @@ class TPSLCalibrator:
         with open(self.closed_picks_path, "r", encoding="utf-8") as f:
             picks = json.load(f)
 
+        dropped_total = 0
         try:
-            from audit_trail.closed_picks_hygiene import dedupe_picks_by_fingerprint
-            picks, dropped = dedupe_picks_by_fingerprint(picks)
+            from audit_trail.closed_picks_hygiene import (
+                dedupe_picks_by_fingerprint,
+                drop_fixed_exit_strategies,
+            )
+            picks, d1 = dedupe_picks_by_fingerprint(picks)
+            picks, d2 = drop_fixed_exit_strategies(picks)
+            dropped_total = d1 + d2
         except ImportError:
-            dropped = 0
+            pass
 
         self.closed_picks = picks[:limit] if limit else picks
-        if dropped:
-            print(f"Loaded {len(self.closed_picks)} closed picks ({dropped} duplicates deduped)")
+        if dropped_total:
+            print(f"Loaded {len(self.closed_picks)} closed picks ({dropped_total} ghosts/dupes filtered)")
         else:
             print(f"Loaded {len(self.closed_picks)} closed picks")
         return self.closed_picks

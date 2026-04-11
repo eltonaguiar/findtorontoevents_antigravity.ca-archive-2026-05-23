@@ -47,10 +47,14 @@ class TPSLProofOfPerformance:
             picks = json.load(f)
 
         try:
-            from audit_trail.closed_picks_hygiene import dedupe_picks_by_fingerprint
-            picks, dropped = dedupe_picks_by_fingerprint(picks)
-            if dropped:
-                print(f"  Deduped {dropped} duplicate rows")
+            from audit_trail.closed_picks_hygiene import (
+                dedupe_picks_by_fingerprint,
+                drop_fixed_exit_strategies,
+            )
+            picks, d1 = dedupe_picks_by_fingerprint(picks)
+            picks, d2 = drop_fixed_exit_strategies(picks)
+            if d1 + d2:
+                print(f"  Filtered {d1 + d2} ghost rows ({d1} dupes, {d2} fixed-exit)")
         except ImportError:
             pass
 

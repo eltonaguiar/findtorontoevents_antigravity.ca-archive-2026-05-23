@@ -61,6 +61,60 @@ def dedupe_picks_by_fingerprint(picks: Iterable[dict]) -> tuple[list[dict], int]
     return out, dropped
 
 
+def drop_fixed_exit_strategies(
+    picks: Iterable[dict],
+    min_group_size: int = 10,
+) -> tuple[list[dict], int]:
+    """Drop (strategy, symbol) groups where n >= min_group_size AND every
+    pick shares the same exit_price.
+
+    2026-04-11 finding: ml_enhanced_TRXUSDT_1d_B_lightgbm has 15 picks
+    all with exit=0.06697, varying entries 0.30957..0.31936 — a 79% loss
+    on every row, pnl -11.81% cumulative. Resolver unit-scale bug.
+
+    Detection: group by (strategy, symbol), count distinct exit prices,
+    if exactly one distinct exit AND >= min_group_size members, drop
+    the whole group.
+
+    Returns (surviving_picks, num_dropped).
+    """
+    picks_list = list(picks)
+    from collections import defaultdict as _dd
+    groups: "_dd[tuple, list[dict]]" = _dd(list)
+    for p in picks_list:
+        key = (
+            str(p.get("strategy", "") or "").strip(),
+            str(p.get("symbol", "") or "").strip(),
+        )
+        groups[key].append(p)
+
+    drop_keys: set = set()
+    for key, members in groups.items():
+        if len(members) < min_group_size:
+            continue
+        exits: set = set()
+        for m in members:
+            try:
+                exits.add(float(m.get("exit_price") or 0))
+            except (TypeError, ValueError):
+                exits.add(None)
+        if len(exits) == 1:
+            drop_keys.add(key)
+
+    out = []
+    dropped = 0
+    for p in picks_list:
+        key = (
+            str(p.get("strategy", "") or "").strip(),
+            str(p.get("symbol", "") or "").strip(),
+        )
+        if key in drop_keys:
+            dropped += 1
+            continue
+        out.append(p)
+    return out, dropped
+
+
 def is_maticusdt_ghost(pick: dict) -> bool:
     """Narrow MATICUSDT-style placeholder check — kept for backward-compat
     tests that explicitly target the MATIC pattern. Prefer

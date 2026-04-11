@@ -44,9 +44,13 @@ DEFAULT_OUT_MD = ROOT / "updates"
 
 
 try:
-    from audit_trail.closed_picks_hygiene import dedupe_picks_by_fingerprint
+    from audit_trail.closed_picks_hygiene import (
+        dedupe_picks_by_fingerprint,
+        drop_fixed_exit_strategies,
+    )
 except ImportError:
     dedupe_picks_by_fingerprint = None  # type: ignore
+    drop_fixed_exit_strategies = None  # type: ignore
 
 
 def _parse_ts(ts_str: Any) -> datetime | None:
@@ -165,13 +169,15 @@ def build_scorecard(closed_picks_path: Path, weeks: int = 1) -> dict:
         return {"error": "closed picks store did not yield a list",
                 "closed_picks_path": str(closed_picks_path)}
 
-    # Dedupe by fingerprint (catches MATICUSDT x635 + FETUSDT/BNBUSDT x10 +
-    # smaller clusters, total 683 of 3652 ghosts). See
-    # audit_trail/closed_picks_hygiene.py.
+    # Two-pass hygiene: fingerprint dedup (MATICUSDT/FETUSDT/BNBUSDT ghosts)
+    # then fixed-exit strategy drop (TRXUSDT resolver bug).
+    placeholders_skipped = 0
     if dedupe_picks_by_fingerprint is not None:
-        picks, placeholders_skipped = dedupe_picks_by_fingerprint(picks)
-    else:
-        placeholders_skipped = 0
+        picks, d1 = dedupe_picks_by_fingerprint(picks)
+        placeholders_skipped += d1
+    if drop_fixed_exit_strategies is not None:
+        picks, d2 = drop_fixed_exit_strategies(picks)
+        placeholders_skipped += d2
 
     now = datetime.now(timezone.utc)
     period = timedelta(days=7 * weeks)
