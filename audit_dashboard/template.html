@@ -3800,17 +3800,27 @@ function renderNonCryptoPanel() {
     if (serverActiveCount === 0 && serverClosedCount === 0) continue;
     hasAnyData = true;
 
-    var wrColor = wr === null ? 'var(--text-dim)' : wr > 50 ? 'var(--green)' : wr >= 40 ? 'var(--yellow)' : 'var(--red)';
     var wrDisplay = wr !== null ? fmt(wr, 1) + '%' : 'N/A';
     var pnlDisplay = serverClosedCount > 0 ? fmtPct(totalPnl) : 'N/A';
     var pnlColor = totalPnl >= 0 ? 'var(--green)' : 'var(--red)';
 
+    // 2026-04-11 headline metric change: PF > 1.3 is real edge even at <50% WR
+    // (asymmetric payoff strategies). Show PF as the big number, WR secondary.
+    // Compute PF early so we can use it in the header.
+    var _grossWins_hdr = catClosed.reduce(function(s,p){ var pnl = getResolvedTradePnl(p); return pnl > 0 ? s + pnl : s; }, 0);
+    var _grossLosses_hdr = Math.abs(catClosed.reduce(function(s,p){ var pnl = getResolvedTradePnl(p); return pnl < 0 ? s + pnl : s; }, 0));
+    var _pf_hdr = _grossLosses_hdr > 0 ? (_grossWins_hdr / _grossLosses_hdr) : (_grossWins_hdr > 0 ? 999 : 0);
+    var _lowSample = serverClosedCount < 30;
+    var pfHeaderColor = _lowSample ? 'var(--text-dim)' : (_pf_hdr >= 1.5 ? 'var(--green)' : _pf_hdr >= 1.2 ? 'var(--yellow)' : _pf_hdr >= 1.0 ? 'var(--orange)' : 'var(--red)');
+    var pfHeaderDisplay = serverClosedCount > 0 ? (_pf_hdr >= 100 ? '>100x' : 'PF ' + fmt(_pf_hdr, 2)) : 'N/A';
+    var sampleBadge = _lowSample ? ' <span style="font-size:9px;color:var(--text-dim);background:rgba(255,255,255,0.08);padding:1px 5px;border-radius:3px;margin-left:4px" title="n=' + serverClosedCount + ' is below 30-pick significance threshold">n=' + serverClosedCount + '</span>' : '';
+
     cardsHtml += '<div class="nc-card" style="border-color:' + cat.borderColor + '">';
     cardsHtml += '<div class="nc-header">';
-    cardsHtml += '<span class="nc-title" style="color:' + cat.color + '">' + cat.icon + ' ' + cat.label + '</span>';
+    cardsHtml += '<span class="nc-title" style="color:' + cat.color + '">' + cat.icon + ' ' + cat.label + sampleBadge + '</span>';
     cardsHtml += '<span style="display:flex;align-items:center;gap:8px">';
     if (resolved > 0) {
-      cardsHtml += '<span class="nc-wr" style="color:' + wrColor + '">' + wrDisplay + '</span>';
+      cardsHtml += '<span class="nc-wr" style="color:' + pfHeaderColor + '" title="Profit Factor = Gross Wins / Gross Losses. >1.3 = real edge even at sub-50% WR. WR ' + wrDisplay + '">' + pfHeaderDisplay + '</span>';
     }
     cardsHtml += '<button class="nc-drill-btn" data-catkey="' + cat.key + '" title="Drill down into ' + cat.label + ' trades" style="background:none;border:1px solid ' + cat.borderColor + ';color:' + cat.color + ';cursor:pointer;border-radius:5px;padding:2px 6px;font-size:14px;line-height:1;display:flex;align-items:center;justify-content:center;transition:all 0.2s">&#128269;</button>';
     cardsHtml += '</span>';
@@ -3830,11 +3840,10 @@ function renderNonCryptoPanel() {
       var unrealizedColor = unrealizedPnl >= 0 ? 'var(--green)' : 'var(--red)';
       var overallColor = overallPnl >= 0 ? 'var(--green)' : 'var(--red)';
 
-      // Compute profit factor
-      var grossWins = catClosed.reduce(function(s,p){ var pnl = getResolvedTradePnl(p); return pnl > 0 ? s + pnl : s; }, 0);
-      var grossLosses = Math.abs(catClosed.reduce(function(s,p){ var pnl = getResolvedTradePnl(p); return pnl < 0 ? s + pnl : s; }, 0));
-      var profitFactor = grossLosses > 0 ? (grossWins / grossLosses) : (grossWins > 0 ? 999 : 0);
+      // Reuse PF from header calc above
+      var profitFactor = _pf_hdr;
       var pfColor = profitFactor >= 1.5 ? 'var(--green)' : profitFactor >= 1.0 ? 'var(--yellow)' : 'var(--red)';
+      var wrColor = wr === null ? 'var(--text-dim)' : wr > 50 ? 'var(--green)' : wr >= 40 ? 'var(--yellow)' : 'var(--red)';
 
       // Find top strategy
       var stratMap = {};
