@@ -26,7 +26,7 @@ permissions:
 jobs:
   generate-and-deploy:
     runs-on: ${{ inputs.runner || 'ubuntu-latest' }}  # Cloud default, pick self-hosted when local machine is on
-    timeout-minutes: 45
+    timeout-minutes: 75  # 2026-04-11: bumped 45->75. Every run for 10+h was timing out at 45min even though cron comment says "job takes 30-35min". Last successful run was 2026-04-10 21:21. Dashboard data was stuck at "Apr 10, 8:03 PM EST" because every subsequent run cancelled. Giving the job full buffer so it has room to complete.
 
     steps:
       - name: Checkout
