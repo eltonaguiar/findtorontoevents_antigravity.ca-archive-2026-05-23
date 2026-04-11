@@ -3,6 +3,13 @@
   "eliteScoreFloor": 60,
   "confidenceEdgeFloor": 0.75,
   "scoreEliteFloor": 70,
+  "_gate10_v35_doc": "Gate 10 v3.5 (2026-04-11): adds 5th OR path for diversification whitelist. Peer opus-hc-audit found Gate 10 buckets are 95.5% dominated by st_fear_greed_contrarian. Diversification whitelist contains 4 tier-2 non-st_* strategies from different families (mean reversion, ML, consensus, equity factor). See config/hc_diversification_strategies.json for the auto-generated full record + tools/find_diversification_candidates.py to refresh nightly.",
+  "diversificationStrategies": [
+    "MeanReversionBB",
+    "claude_ml_moderate_mut",
+    "strong consensus (alpha_engine, ml_crypto_pred)",
+    "quality-minus-junk"
+  ],
   "_gate10_v34_doc": "Gate 10 v3.4 (2026-04-11): adds 4th OR path for recent-proven strategies. HC closed picks WR 81.2% PF 7.83 but only 3/82 active picks pass the 3-path filter. The 4th path admits picks whose strategy is in recentProvenStrategies AND whose strat_fwd_last10_wr >= recentProvenMinLast10Wr, strat_fwd_pf >= recentProvenMinPf, strat_fwd_trades >= recentProvenMinTrades. List is rebuilt nightly from dashboard_data.json.leaderboard. recentProvenMinTrades floored at 10 (not 30) to surface 10 leaderboard-proven candidates that the 3-path filter currently misses.",
   "recentProvenMinLast10Wr": 60,
   "recentProvenMinPf": 3,

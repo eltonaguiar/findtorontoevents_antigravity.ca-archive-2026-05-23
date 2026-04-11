@@ -1,0 +1,63 @@
+# Nightly rebuild of recentProvenStrategies in config/hc_gate_params.json.
+# Reads audit_dashboard/data/dashboard_data.json::leaderboard, filters by
+# health=healthy, fwd_wr>70, fwd_pf>3, fwd_last10_wr>=50, fwd_trades>=10,
+# sorts by fwd_pf * last10/100 desc, caps at 30, rewrites the config in place.
+# Commits back only if drift is detected. See tools/rebuild_hc_recent_proven.py.
+name: HC Nightly Rebuild — recentProvenStrategies
+
+'on':
+  schedule:
+    - cron: '0 3 * * *'  # 03:00 UTC nightly
+  workflow_dispatch:
+
+permissions:
+  contents: write  # needed for commit-back of config/hc_gate_params.json
+
+concurrency:
+  group: hc-nightly-rebuild
+  cancel-in-progress: true
+
+jobs:
+  rebuild:
+    # Only run the cron against main so feature branches don't fight with it.
+    if: github.event_name == 'workflow_dispatch' || github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+
+    steps:
+      - name: Checkout main
+        uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 0
+          token: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Setup Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Dry-run rebuild (log preview)
+        run: |
+          echo "=== DRY RUN: rebuild_hc_recent_proven.py --dry-run ==="
+          python tools/rebuild_hc_recent_proven.py --dry-run
+          echo "=== END DRY RUN ==="
+
+      - name: Apply rebuild (rewrite config/hc_gate_params.json in place)
+        run: |
+          python tools/rebuild_hc_recent_proven.py
+
+      - name: Commit updated config if drift detected
+        run: |
+          git config user.name "Antigravity Bot"
+          git config user.email "antigravity@bot"
+          git add config/hc_gate_params.json 2>/dev/null || true
+          if git diff --cached --quiet; then
+            echo "No drift detected, skipping commit"
+          else
+            git commit -m "chore(hc-filter): nightly rebuild of recentProvenStrategies
+
+Co-authored-by: Antigravity Bot <antigravity@bot>"
+            git pull --rebase origin main || true
+            git push origin HEAD:main
+          fi
