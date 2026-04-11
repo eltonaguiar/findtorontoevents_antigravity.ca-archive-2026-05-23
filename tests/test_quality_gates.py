@@ -1,6 +1,11 @@
 from datetime import datetime, timezone
 
-from audit_trail.quality_gates import calculate_smart_score, passes_active_gate, passes_smart_gate
+from audit_trail.quality_gates import (
+    _apply_score_penalties,
+    calculate_smart_score,
+    passes_active_gate,
+    passes_smart_gate,
+)
 
 
 def _base_pick(**overrides):
@@ -335,3 +340,149 @@ def test_active_gate_hard_blocks_crypto_short() -> None:
     assert passes_active_gate(short_pick) is False
     assert passes_active_gate(long_pick) is True
 
+
+# ── CRYPTO timing gates (QUANT_FORENSIC_REVIEW Phase 2) ──
+# These exercise _apply_score_penalties directly so we can assert the
+# exact -10 adjustment instead of inferring it through calculate_smart_score.
+
+def _score_delta_from_penalty(pick_factory, penalty_substring: str) -> tuple[float, float, list]:
+    """Helper: build baseline + target picks, score both, return (base, target, target_penalties)."""
+    base = pick_factory()
+    target = pick_factory()
+    _apply_score_penalties(base)
+    _apply_score_penalties(target)
+    # Base must not contain the penalty, target must
+    return (
+        float(base.get("score", 0)),
+        float(target.get("score", 0)),
+        list(target.get("_penalties", [])),
+    )
+
+
+def test_crypto_short_duration_penalty() -> None:
+    """CRYPTO LONG pick with expected hold < 1h gets -10 score adjustment.
+
+    Backing: CRYPTO picks closed in <= 1h show 37.9% WR vs 62-72% WR on the
+    4-24h sweet spot (picks.recent_closed, Apr 2026). CRYPTO-only, soft penalty.
+    """
+    def baseline():
+        # 4h hold — within sweet spot, no duration penalty expected
+        return _base_pick(
+            source_system="alpha_engine",
+            asset_class="CRYPTO",
+            strategy="generic_momentum_crypto",
+            symbol="ETHUSDT",
+            direction="LONG",
+            entry_price=3000.0,
+            take_profit=3150.0,
+            stop_loss=2940.0,
+            score=70,
+            trade_timeframe="4h",
+        )
+
+    def short_hold():
+        p = baseline()
+        p["trade_timeframe"] = "15m"
+        return p
+
+    base_score, _, base_penalties = _score_delta_from_penalty(baseline, "")
+    _, short_score, short_penalties = _score_delta_from_penalty(short_hold, "crypto_short_duration")
+
+    assert not any("crypto_short_duration" in p for p in base_penalties)
+    short_markers = [p for p in short_penalties if "crypto_short_duration" in p]
+    assert len(short_markers) == 1
+    assert "-10" in short_markers[0]
+    assert short_score < base_score
+
+
+def test_crypto_morning_utc_penalty() -> None:
+    """CRYPTO LONG pick with entry hour 6 UTC gets -10 score adjustment.
+
+    Backing: 30-min buckets 06:30-07:30 UTC show 0% WR on n=21 (Apr 10 2026),
+    reproducible across days per quant forensic review. CRYPTO-only soft penalty.
+    """
+    # Use a fresh "today at HH:MM" timestamp so age-based penalties don't
+    # diverge between the baseline and target (which would otherwise muddy
+    # the delta). The penalty we care about keys only off the hour-of-day.
+    now = datetime.now(timezone.utc)
+    safe_ts = now.replace(hour=14, minute=15, second=0, microsecond=0).isoformat()
+    morning_ts = now.replace(hour=6, minute=30, second=0, microsecond=0).isoformat()
+
+    def baseline():
+        return _base_pick(
+            source_system="alpha_engine",
+            asset_class="CRYPTO",
+            strategy="generic_momentum_crypto",
+            symbol="ETHUSDT",
+            direction="LONG",
+            entry_price=3000.0,
+            take_profit=3150.0,
+            stop_loss=2940.0,
+            score=70,
+            trade_timeframe="4h",
+            timestamp=safe_ts,
+        )
+
+    def morning():
+        p = baseline()
+        p["timestamp"] = morning_ts
+        return p
+
+    base_score, _, base_penalties = _score_delta_from_penalty(baseline, "")
+    _, morning_score, morning_penalties = _score_delta_from_penalty(morning, "crypto_morning_utc")
+
+    # The safe-hour pick must NOT carry the morning-UTC penalty.
+    assert not any("crypto_morning_utc" in p for p in base_penalties)
+    # The 06:30 UTC pick MUST carry the -10 morning-UTC penalty marker.
+    morning_markers = [p for p in morning_penalties if "crypto_morning_utc" in p]
+    assert len(morning_markers) == 1
+    assert "-10" in morning_markers[0]
+    # And the absolute score must be strictly lower than the safe-hour baseline
+    # (other age-based terms may differ, but the -10 morning penalty guarantees this).
+    assert morning_score < base_score
+
+
+def test_non_crypto_duration_no_penalty() -> None:
+    """EQUITY pick with hold < 1h gets NO crypto_short_duration penalty.
+
+    The timing gates are CRYPTO-only — equity/forex/futures liquidity profiles
+    differ materially and the empirical backing is crypto-specific.
+    """
+    pick = _base_pick(
+        source_system="alpha_engine",
+        asset_class="EQUITY",
+        strategy="generic_momentum_equity",
+        symbol="AAPL",
+        direction="LONG",
+        entry_price=200.0,
+        take_profit=210.0,
+        stop_loss=196.0,
+        score=70,
+        trade_timeframe="15m",  # sub-hour hold
+        timestamp="2026-04-10T06:30:00+00:00",  # 6 UTC — would penalize if CRYPTO
+    )
+    _apply_score_penalties(pick)
+    penalties = pick.get("_penalties", [])
+    assert not any("crypto_short_duration" in p for p in penalties)
+    assert not any("crypto_morning_utc" in p for p in penalties)
+
+
+def test_crypto_normal_hour_no_penalty() -> None:
+    """CRYPTO pick with entry hour 14 UTC and 4h hold gets no timing penalty."""
+    pick = _base_pick(
+        source_system="alpha_engine",
+        asset_class="CRYPTO",
+        strategy="generic_momentum_crypto",
+        symbol="ETHUSDT",
+        direction="LONG",
+        entry_price=3000.0,
+        take_profit=3150.0,
+        stop_loss=2940.0,
+        score=70,
+        trade_timeframe="4h",
+        timestamp="2026-04-10T14:15:00+00:00",
+    )
+    _apply_score_penalties(pick)
+    penalties = pick.get("_penalties", [])
+    assert not any("crypto_short_duration" in p for p in penalties)
+    assert not any("crypto_morning_utc" in p for p in penalties)

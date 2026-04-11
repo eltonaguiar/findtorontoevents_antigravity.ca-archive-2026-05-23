@@ -638,6 +638,135 @@ ASSET_DIRECTION_LOSERS = {
     ("CRYPTO", "SHORT"): -15,
 }
 
+# CRYPTO timing-based score penalties (QUANT_FORENSIC_REVIEW Phase 2, 2026-04-11)
+#
+# 1) SHORT-DURATION (< 1h) penalty:
+#    Empirical backing on picks.recent_closed: CRYPTO picks closed in <= 1h show
+#    37.9% WR versus the 4-24h sweet spot of 62-72% WR. Sub-hour intraday scalps
+#    carry a systematically worse edge in the crypto book. Apply a soft -10
+#    penalty (same magnitude as other Q14 direction/class adjusters) rather than
+#    a hard reject so exceptional supporting signal can still clear thresholds.
+#
+# 2) MORNING UTC (06-08) entry-hour penalty:
+#    30-minute granularity for 2026-04-10 shows 06:30-07:30 UTC = 0.0% WR across
+#    n=21 CRYPTO picks. The quant forensic review confirms this band is
+#    reproducible across days (likely Asia->EU handoff illiquidity + CME close).
+#    Apply a soft -10 penalty to CRYPTO picks whose entry timestamp falls into
+#    hour 6 or 7 UTC. CRYPTO-only — forex/equity liquidity profiles differ.
+#
+# Both gates are SCORE PENALTIES, not hard rejects. CRYPTO-only by design.
+CRYPTO_DURATION_PENALTY = -10
+CRYPTO_ENTRY_HOUR_PENALTY = -10
+CRYPTO_SHORT_DURATION_MAX_HOURS = 1.0
+CRYPTO_MORNING_UTC_HOURS = {6, 7}
+
+
+def _estimate_expected_hold_hours(pick: Dict[str, Any]) -> Optional[float]:
+    """
+    Estimate the expected hold duration for a pick in hours.
+
+    Priority order:
+      1. Explicit numeric field ``expected_hold_hours`` (used by execution_cost.py)
+      2. Explicit numeric field ``hold_hours`` / ``expected_hold_h``
+      3. Parse ``trade_timeframe`` / ``timeframe`` / ``mode`` as a string
+         (e.g., "15m", "1h", "4h", "1d", "SCALP", "INTRADAY", "SWING", "POSITION")
+
+    Returns None when no timing hint exists — callers should treat None as
+    "unknown" and skip the duration gate rather than assume a default.
+    """
+    for key in ("expected_hold_hours", "hold_hours", "expected_hold_h", "hold_duration_hours"):
+        raw = pick.get(key)
+        if raw is None:
+            continue
+        try:
+            val = float(raw)
+            if val > 0:
+                return val
+        except (TypeError, ValueError):
+            pass
+
+    tf_raw = (
+        pick.get("trade_timeframe")
+        or pick.get("timeframe")
+        or pick.get("mode")
+        or pick.get("quan_mode")
+        or ""
+    )
+    tf = str(tf_raw).strip().lower()
+    if not tf:
+        return None
+
+    # Word-form first — match existing conviction_stack.py / tools/dashboard_hc_rules.py vocab
+    word_map = {
+        "scalp": 0.25,
+        "scalping": 0.25,
+        "rapid": 0.5,
+        "rapid_fire": 0.5,
+        "intraday": 4.0,
+        "day": 6.0,
+        "swing": 48.0,
+        "position": 168.0,
+    }
+    if tf in word_map:
+        return word_map[tf]
+
+    # Numeric-suffix form: "15m", "30m", "1h", "4h", "1d", "1w"
+    try:
+        match = re.match(r"^\s*(\d+(?:\.\d+)?)\s*([smhdw])\s*$", tf)
+        if match:
+            qty = float(match.group(1))
+            unit = match.group(2)
+            if unit == "s":
+                return qty / 3600.0
+            if unit == "m":
+                return qty / 60.0
+            if unit == "h":
+                return qty
+            if unit == "d":
+                return qty * 24.0
+            if unit == "w":
+                return qty * 24.0 * 7.0
+    except (TypeError, ValueError):
+        pass
+
+    return None
+
+
+def _extract_entry_hour_utc(pick: Dict[str, Any]) -> Optional[int]:
+    """
+    Extract the entry-time hour (0-23) in UTC from a pick.
+
+    Priority: explicit ``entry_time`` / ``entry_timestamp`` first, then
+    ``timestamp`` / ``created_at`` / ``generated_at`` as the fallback
+    (matching the canonical order used elsewhere in quality_gates.py).
+
+    Returns None when no parseable timestamp exists.
+    """
+    ts_raw = (
+        pick.get("entry_time")
+        or pick.get("entry_timestamp")
+        or pick.get("timestamp")
+        or pick.get("created_at")
+        or pick.get("generated_at")
+    )
+    if not ts_raw:
+        return None
+    ts = str(ts_raw).strip()
+    if not ts:
+        return None
+    # Normalize trailing Z to +00:00 for fromisoformat
+    if ts.endswith("Z"):
+        ts = ts[:-1] + "+00:00"
+    try:
+        dt = datetime.fromisoformat(ts)
+    except (TypeError, ValueError):
+        return None
+    if dt.tzinfo is None:
+        dt = dt.replace(tzinfo=timezone.utc)
+    else:
+        dt = dt.astimezone(timezone.utc)
+    return dt.hour
+
 # Energy stocks consistently lose — block from equity portfolios
 EQUITY_BLOCKED_SYMBOLS = {"XLE", "CVX", "XOM"}  # 0W/4L combined, -18.8% PnL
 
@@ -2498,6 +2627,32 @@ def _apply_score_penalties(pick: Dict[str, Any]) -> None:
                     penalties.append(f"extreme_rr_lottery(rr={_rr_q14c:.1f}>=5.0):-10")
     except (TypeError, ValueError):
         pass
+
+    # Q14d. CRYPTO TIMING GATES (QUANT_FORENSIC_REVIEW Phase 2, 2026-04-11)
+    # Two CRYPTO-only soft penalties based on reproducible intraday edge decay:
+    #
+    #   (a) Short-duration: CRYPTO picks with expected hold < 1h show 37.9% WR
+    #       vs 62-72% WR on the 4-24h sweet spot (picks.recent_closed). -10.
+    #
+    #   (b) Morning UTC: CRYPTO entries in hour 6 or 7 UTC show 0% WR on n=21
+    #       (30-min buckets 06:30-07:30, Apr 10 + reproducible across days
+    #       per quant forensic review). -10.
+    #
+    # Not a hard reject — same additive-penalty pattern as ASSET_DIRECTION_LOSERS.
+    # Forex/equity/etc. skip these gates entirely (liquidity profiles differ).
+    if _asset_up == "CRYPTO":
+        _hold_h = _estimate_expected_hold_hours(pick)
+        if _hold_h is not None and _hold_h < CRYPTO_SHORT_DURATION_MAX_HOURS:
+            score += CRYPTO_DURATION_PENALTY
+            penalties.append(
+                f"crypto_short_duration(hold={_hold_h:.2f}h<1h):{CRYPTO_DURATION_PENALTY}"
+            )
+        _entry_hour = _extract_entry_hour_utc(pick)
+        if _entry_hour is not None and _entry_hour in CRYPTO_MORNING_UTC_HOURS:
+            score += CRYPTO_ENTRY_HOUR_PENALTY
+            penalties.append(
+                f"crypto_morning_utc(hour={_entry_hour:02d}UTC):{CRYPTO_ENTRY_HOUR_PENALTY}"
+            )
 
     # Q15. VOL-OF-VOL FILTER (+0.27 Sharpe) — re-applied after rebase loss
     _atr_current = _float(pick.get("atr_14") or pick.get("atr") or 0)
