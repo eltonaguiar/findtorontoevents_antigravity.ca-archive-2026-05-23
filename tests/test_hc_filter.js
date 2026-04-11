@@ -274,14 +274,14 @@ test('GATE 10: confidence>=0.75 AND elite_score<40 passes (confidence path)', ()
   );
 });
 
-test('GATE 10: elite_score>=40 AND confidence<0.75 passes (elite path)', () => {
+test('GATE 10: elite_score>=60 AND confidence<0.75 passes (elite path)', () => {
   delete globalThis._hcPassedSyms;
   assert.strictEqual(
     passesHighConvictionPick(
       basePick({
         symbol: 'DOGEUSDT',
         confidence: 0.50,
-        elite_score: 50,
+        elite_score: 65,
       })
     ),
     true
@@ -316,23 +316,38 @@ test('GATE 10: confidence=0.74 just below floor FAILS', () => {
   );
 });
 
-test('GATE 10: elite_score=39 just below floor FAILS', () => {
+test('GATE 10: elite_score=59 just below floor FAILS', () => {
   delete globalThis._hcPassedSyms;
   assert.strictEqual(
     passesHighConvictionPick(
       basePick({
         symbol: 'DOGEUSDT',
         confidence: 0.50,
-        elite_score: 39,
+        elite_score: 59,
       })
     ),
     false
   );
 });
 
-test('GATE 10: disabled when both floors=0 in config (override)', () => {
+test('GATE 10: score>=70 alone passes (score path - strongest filter, +40pp lift)', () => {
   delete globalThis._hcPassedSyms;
-  global.window = { __HC_GATE_PARAMS__: { eliteScoreFloor: 0, confidenceEdgeFloor: 0 } };
+  assert.strictEqual(
+    passesHighConvictionPick(
+      basePick({
+        symbol: 'DOGEUSDT',
+        confidence: 0.50,
+        elite_score: 0,
+        score: 75,
+      })
+    ),
+    true
+  );
+});
+
+test('GATE 10: disabled when all three floors=0 in config (override)', () => {
+  delete globalThis._hcPassedSyms;
+  global.window = { __HC_GATE_PARAMS__: { eliteScoreFloor: 0, confidenceEdgeFloor: 0, scoreEliteFloor: 0 } };
   resetHcGateParamsCache();
   assert.strictEqual(
     passesHighConvictionPick(

@@ -77,8 +77,9 @@ var HC_GATE_PARAMS_EMBEDDED = {
     AVAXUSDT: ['ETHUSDT', 'SOLUSDT'],
     NEARUSDT: ['ETHUSDT', 'SOLUSDT'],
   },
-  eliteScoreFloor: 40,
+  eliteScoreFloor: 60,
   confidenceEdgeFloor: 0.75,
+  scoreEliteFloor: 70,
 };
 
 /** Mirrors config/hf_conviction_tiers.json — stamped-tier contract (per-class). */
@@ -354,22 +355,27 @@ function evaluateHcGates1to9(pick, opt) {
     }
   }
 
-  // GATE 10 — Edge field requirement (2026-04-11 honest HC criteria)
-  // Diagnostic on 3,652 closed picks proved that confidence>=0.75 (n=116
-  // wr=70.7% pf=2.66 +38.8pp lift) and elite_score>=40 (n=80 wr=65.0%
-  // pf=1.52 +33.2pp lift) are the REAL edge fields. The existing gates
-  // 1-9 use strat_fwd_wr which is live-recomputed (look-ahead biased).
-  // Gate 10 requires at least one of the two honest edge signals so the
-  // dashboard's HC button finally shows real expectancy. Disabled if both
-  // floors are 0 in config (so this gate can be turned off without code).
-  // See: alpha_engine/data/hc_lookback_bias_report.json
+  // GATE 10 — Edge field requirement (2026-04-11, refined against newer data)
+  // Diagnostic on 3,500 closed picks (audit_dashboard/data/dashboard_data.json,
+  // post-resolver-fix) revealed the real edge filters in order of strength:
+  //   score >= 70:        n=212  WR 88.2% PF 21.29 (+40pp lift) ← strongest
+  //   elite_score >= 60:  n=397  WR 79.3% PF 8.65  (+31pp lift)
+  //   confidence >= 0.75: n=1120 WR 54.7% PF 1.65  (+6pp lift)  ← weakest
+  // Gate 10 admits a pick if it passes ANY of: scoreEliteFloor, eliteScoreFloor,
+  // confidenceEdgeFloor. Each floor can be set to 0 to disable that path.
+  // First version (confidence-only) shipped in commit 5517183eee — this is the
+  // refined version after peer cross-check using the live ledger.
+  // See: alpha_engine/data/hc_lookback_bias_report_v2.json
   var elite = Number(p.elite_score || 0);
+  var rawScore = sc;  // already loaded above
   var eliteFloor = Number(params.eliteScoreFloor || 0);
   var confEdgeFloor = Number(params.confidenceEdgeFloor || 0);
-  if (eliteFloor > 0 || confEdgeFloor > 0) {
+  var scoreEliteFloor = Number(params.scoreEliteFloor || 0);
+  if (eliteFloor > 0 || confEdgeFloor > 0 || scoreEliteFloor > 0) {
+    var passesScore = scoreEliteFloor > 0 && rawScore >= scoreEliteFloor;
     var passesElite = eliteFloor > 0 && elite >= eliteFloor;
     var passesConf = confEdgeFloor > 0 && cf >= confEdgeFloor;
-    if (!passesElite && !passesConf) return false;
+    if (!passesScore && !passesElite && !passesConf) return false;
   }
 
   return true;

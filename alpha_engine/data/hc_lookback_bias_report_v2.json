@@ -1,0 +1,55 @@
+{
+  "_doc": "v2 of hc_lookback_bias_report - rerun against the LIVE ground truth dataset (audit_dashboard/data/dashboard_data.json, n=3,500 closed picks) instead of the stale alpha_engine/data/closed_picks.json (n=3,652). Peer opus-hc-audit pointed out the alpha_engine file is pre-resolver-fix and has wrong outcomes for many trades. This v2 supersedes v1.",
+  "generated_at": "2026-04-11T16:00Z",
+  "source_file": "audit_dashboard/data/dashboard_data.json (picks.recent_closed)",
+  "supersedes": "alpha_engine/data/hc_lookback_bias_report.json (used stale source)",
+  "baseline": {
+    "n": 3500,
+    "wr_pct": 48.4,
+    "profit_factor": 1.22,
+    "total_pnl_pct": 691.1,
+    "note": "POSITIVE total PnL — the system overall makes money on the live data, very different from the alpha_engine local file which showed -45,618"
+  },
+  "single_field_filters_ranked_by_lift": [
+    {"name": "score>=70", "n": 212, "wr_pct": 88.2, "pf": 21.29, "totalPnl_pct": 462.6, "lift_pp": 39.8},
+    {"name": "elite_score>=80", "n": 269, "wr_pct": 87.0, "pf": 18.36, "totalPnl_pct": 576.4, "lift_pp": 38.6},
+    {"name": "method_a_score>=80", "n": 269, "wr_pct": 87.0, "pf": 18.36, "totalPnl_pct": 576.4, "lift_pp": 38.6},
+    {"name": "method_a_score>=70", "n": 341, "wr_pct": 84.5, "pf": 12.77, "totalPnl_pct": 667.5, "lift_pp": 36.1},
+    {"name": "elite_score>=60", "n": 397, "wr_pct": 79.3, "pf": 8.65, "totalPnl_pct": 686.7, "lift_pp": 31.0},
+    {"name": "grade A", "n": 464, "wr_pct": 75.2, "pf": 5.89, "totalPnl_pct": 723.0, "lift_pp": 26.8},
+    {"name": "elite_score>=40", "n": 997, "wr_pct": 61.4, "pf": 2.49, "totalPnl_pct": 876.4, "lift_pp": 13.0},
+    {"name": "confidence>=0.75", "n": 1120, "wr_pct": 54.7, "pf": 1.65, "totalPnl_pct": 528.5, "lift_pp": 6.4},
+    {"name": "rr_ratio>=2.0", "n": 1303, "wr_pct": 51.8, "pf": 1.36, "totalPnl_pct": 399.1, "lift_pp": 3.4}
+  ],
+  "anti_filters_inverted_or_no_edge": [
+    {"name": "confidence>=0.85", "n": 206, "wr_pct": 44.7, "pf": 0.93, "totalPnl_pct": -23.4, "lift_pp": -3.7, "interpretation": "Overconfidence is BAD - extreme confidence is a contra-indicator"}
+  ],
+  "method_a_score_coverage": {
+    "populated": "3496/3500 = 99.9%",
+    "by_band": {
+      "00-69": {"n": 3155, "wr_pct": 44.5, "totalPnl_pct": 25.7},
+      "70-79": {"n": 72, "wr_pct": 75.0, "totalPnl_pct": 91.1},
+      "80-89": {"n": 267, "wr_pct": 86.9, "totalPnl_pct": 572.7},
+      "90-100": {"n": 2, "wr_pct": 100.0, "totalPnl_pct": 3.6}
+    },
+    "verdict": "REAL_EDGE_CONFIRMED at threshold>=70. Earlier diagnostic claiming 86% missing was using stale alpha_engine file. On live data method_a_score is 99.9% populated and a strong predictor."
+  },
+  "key_corrections_to_session_1_findings": [
+    "Session 1 used alpha_engine/data/closed_picks.json (3,652 picks, baseline 31.85% WR PF 0.57, -45,618% PnL) - this file is STALE/pre-resolver-fix",
+    "Live ground truth is audit_dashboard/data/dashboard_data.json (3,500 picks, baseline 48.4% WR PF 1.22, +691% PnL)",
+    "Session 1 said 'method_a_score is curve-fit, raise threshold to 90' - WRONG. On live data method_a_score>=70 has 84.5% WR PF 12.77",
+    "Session 1 said 'named-vs-unknown gap is 18.9pp' - DISPROVED by 2 peers using live data (actual gap is +5.9pp on all assets, -4.7pp on crypto-only - unknowns OUTPERFORM on crypto)",
+    "Session 1 confidence>=0.75 lift dropped from claimed +38.8pp to actual +6.4pp on live data - still positive but much weaker than peer/score filters"
+  ],
+  "ranked_recommendations_for_HC_button": [
+    {"rank": 1, "filter": "score>=70 OR elite_score>=60 OR method_a_score>=70", "expected_n": "~700-800 picks", "expected_wr": "~80-85%", "expected_pf": "~10+"},
+    {"rank": 2, "filter": "score>=70 alone (most surgical)", "expected_n": 212, "expected_wr": 88.2, "expected_pf": 21.29},
+    {"rank": 3, "filter": "elite_score>=80 (proxy for grade A+ technical setup)", "expected_n": 269, "expected_wr": 87.0, "expected_pf": 18.36},
+    {"rank": 4, "filter": "current Gate 10 (score>=70 OR elite>=60 OR conf>=0.75)", "expected_n": "~1200 picks", "expected_wr": "~65-70%", "note": "Wider net, captures more picks at the cost of edge"}
+  ],
+  "do_not_do": [
+    "Do NOT raise confidence floor to 0.85 - inverted edge",
+    "Do NOT flip NAMED_STRATEGY_STRICT=1 - peer disprove proves unknowns OUTPERFORM on crypto",
+    "Do NOT use alpha_engine/data/closed_picks.json for any new diagnostic - it's stale"
+  ]
+}
