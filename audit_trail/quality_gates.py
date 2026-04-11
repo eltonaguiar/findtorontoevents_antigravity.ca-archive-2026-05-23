@@ -605,6 +605,15 @@ PERMANENTLY_KILLED_STRATEGIES = {
     # ONLY LONG direction killed — SHORT variants work (100% WR combos on FETUSDT, SUIUSDT already in _100WR_COMBOS)
     # Per mutate-before-kill: the SHORT signal has edge, LONG does not. Use ml_crypto_predictor_short_only mutation.
     "ml_crypto_predictor",  # LONG 0% WR, 41 trades, contributes -15238% — SHORT variants retained
+    # 2026-04-11 Cursor performance review + tools/verify_cursor_findings.py (89c8eca21d)
+    # Each row verified directly on audit_dashboard/data/dashboard_data.json before inclusion.
+    # Cross-source confirmed where applicable. EQUITY-heavy because the asset class is
+    # already documented as -395.72% drain (line 645) and these factor strategies have no
+    # mutation path (mutate-before-kill does not apply to bare factor signals).
+    "Value + Quality",  # 6.25% WR n=48 pnl=-242.96 — 61% of equity drain per line 640
+    "ML Ranker",        # 30.43% WR n=46 pnl=-39.27 — exact match to Cursor claim
+    "Consecutive Beats",  # 25.64% WR n=39 pnl=-72.22 — EQUITY factor strategy, no inverse
+    "Earnings Drift",     # 15.79% WR n=19 pnl=-57.15 — EQUITY post-earnings drift, no inverse
 }
 
 # FIX: Case-insensitive kill check. Picks arrive as lowercase but kill list has mixed case.
