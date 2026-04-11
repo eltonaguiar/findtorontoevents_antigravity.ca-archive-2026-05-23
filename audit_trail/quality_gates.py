@@ -3128,6 +3128,53 @@ def passes_active_gate(pick: Dict[str, Any]) -> bool:
     except Exception:
         pass  # never break admission on this gate
 
+    # ── Bear-day suppressor at publish boundary (2026-04-11) ──
+    # Closes peer claude:bear-day-suppressor-not-wired finding. The
+    # alpha_engine/bear_day_suppressor.py module exists but had no consumer
+    # because scanner.py is the most-collided file in this branch and both
+    # opus instances declined to touch it. Wiring at the publish boundary
+    # (here) accomplishes the same goal: suppress LONG signals from goldmine
+    # LONG-only strategies on dangerous market days.
+    #
+    # Triggers (any one):
+    #   1. BTC daily change < -3% (capitulation candle)
+    #   2. BTC 4h red AND fear_greed > 60 (greed-zone bearish, contrarian killer)
+    #   3. VIX > 30 AND BTC daily < -1.5% (TradFi panic spillover)
+    #
+    # On Extreme Fear days (FGI <= 30) the suppressor correctly does NOT
+    # fire — that's the contrarian buy zone these strategies were built for.
+    #
+    # Env-gated for staged rollout:
+    #   BEAR_DAY_STRICT=shadow (default) — log only, do not reject
+    #   BEAR_DAY_STRICT=1               — hard reject during bear day
+    #   BEAR_DAY_STRICT=0               — disable entirely
+    try:
+        _bear_mode = os.environ.get("BEAR_DAY_STRICT", "shadow").lower()
+        if _bear_mode != "0":
+            _direction = str(pick.get("direction", "") or pick.get("signal_type", "") or "").upper()
+            if _direction in ("LONG", "BUY"):
+                _strat_lower = str(pick.get("strategy", "") or "").lower()
+                from alpha_engine.bear_day_suppressor import (
+                    GOLDMINE_LONG_ONLY_STRATEGIES,
+                    is_dangerous_for_long_only_at_gate,
+                )
+                _is_goldmine = any(
+                    g.lower() in _strat_lower for g in GOLDMINE_LONG_ONLY_STRATEGIES
+                )
+                if _is_goldmine:
+                    _is_bear, _bear_reason = is_dangerous_for_long_only_at_gate()
+                    if _is_bear:
+                        if _bear_mode == "1":
+                            logger.info(
+                                "PICK_REJECTED bear_day_strict symbol=%s strategy=%s reason=%s",
+                                symbol, pick.get("strategy", ""), _bear_reason,
+                            )
+                            return False
+                        # shadow mode: tag without rejecting
+                        pick["_bear_day_shadow_reject"] = f"goldmine LONG on bear day: {_bear_reason}"
+    except Exception:
+        pass  # never break admission on this gate
+
     # Hard-block BANNED/AVOID trust tiers — catastrophic trust picks must never display
     _pick_trust_tier = str(pick.get("trust_tier", "") or "").upper()
     if _pick_trust_tier in BLOCKED_ACTIVE_TRUST_TIERS:

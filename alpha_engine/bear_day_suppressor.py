@@ -146,6 +146,90 @@ def suppress_goldmine_longs(signals: list[dict], market_ctx: dict | None = None)
 
 
 # ---------------------------------------------------------------------------
+# Cached market_ctx loader (for use at quality_gates.py publish boundary)
+# ---------------------------------------------------------------------------
+_REPO_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+
+
+def load_market_ctx_from_cache() -> dict:
+    """Build market_ctx dict by reading cached JSON files.
+
+    Used by audit_trail/quality_gates.py:passes_active_gate at the publish
+    boundary so the bear-day check works without scanner.py plumbing.
+
+    Reads (best-effort, fail-open):
+      - alpha_engine/data/feargreed_cache.json -> fear_greed_value
+      - alpha_engine/data/regime_report.json   -> btc_price (for change calc)
+      - alpha_engine/data/fast_regime.json     -> regime label, fgi cross-check
+
+    Missing fields are left out — is_bear_day handles missing fields
+    fail-open (returns False so picks aren't suppressed).
+
+    Note: btc_daily_change_pct and btc_4h_change_pct are NOT directly cached.
+    The function returns what it can. Without those fields, is_bear_day will
+    only fire on the VIX panic spillover path (also unlikely without VIX
+    cached). This is a conservative initial wire-in — wider triggers require
+    scanner-side market_ctx plumbing which is the next step after this.
+    """
+    ctx: dict = {}
+    try:
+        fp = os.path.join(_REPO_ROOT, "alpha_engine", "data", "feargreed_cache.json")
+        if os.path.exists(fp):
+            with open(fp, "r", encoding="utf-8") as f:
+                d = json.load(f)
+            cur = d.get("current")
+            if cur is not None:
+                ctx["fear_greed_value"] = float(cur)
+    except Exception:
+        pass
+
+    try:
+        fp = os.path.join(_REPO_ROOT, "alpha_engine", "data", "regime_report.json")
+        if os.path.exists(fp):
+            with open(fp, "r", encoding="utf-8") as f:
+                d = json.load(f)
+            # btc_price is here but no daily change. Skip for now.
+            # btc_trend FLAT/UP/DOWN can be a coarse proxy.
+            trend = d.get("btc_trend", "")
+            if trend == "DOWN":
+                # Coarse proxy: trend down → conservative -2% daily change estimate
+                ctx.setdefault("btc_daily_change_pct", -2.0)
+            elif trend == "UP":
+                ctx.setdefault("btc_daily_change_pct", 1.0)
+            else:
+                ctx.setdefault("btc_daily_change_pct", 0.0)
+    except Exception:
+        pass
+
+    try:
+        fp = os.path.join(_REPO_ROOT, "alpha_engine", "data", "fast_regime.json")
+        if os.path.exists(fp):
+            with open(fp, "r", encoding="utf-8") as f:
+                d = json.load(f)
+            # If fast_regime explicitly says BEAR with high confidence, treat
+            # btc_4h as bearish enough for the greed-bear divergence check
+            if d.get("regime", "").upper() == "BEAR" and float(d.get("confidence", 0)) >= 0.6:
+                ctx.setdefault("btc_4h_change_pct", -1.5)
+            # Cross-check fgi from this file too
+            if "fear_greed_value" not in ctx and d.get("fgi") is not None:
+                ctx["fear_greed_value"] = float(d["fgi"])
+    except Exception:
+        pass
+
+    return ctx
+
+
+def is_dangerous_for_long_only_at_gate() -> tuple[bool, str]:
+    """Convenience wrapper for quality_gates.py:passes_active_gate.
+
+    Loads market_ctx from cache and runs is_bear_day. Designed to be called
+    once per scanner run (gate is invoked many times, but loader is cheap).
+    """
+    ctx = load_market_ctx_from_cache()
+    return is_bear_day(ctx)
+
+
+# ---------------------------------------------------------------------------
 # Self-test
 # ---------------------------------------------------------------------------
 if __name__ == "__main__":
