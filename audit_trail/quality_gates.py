@@ -616,6 +616,17 @@ PERMANENTLY_KILLED_STRATEGIES = {
     # ONLY LONG direction killed — SHORT variants work (100% WR combos on FETUSDT, SUIUSDT already in _100WR_COMBOS)
     # Per mutate-before-kill: the SHORT signal has edge, LONG does not. Use ml_crypto_predictor_short_only mutation.
     "ml_crypto_predictor",  # LONG 0% WR, 41 trades, contributes -15238% — SHORT variants retained
+    # 2026-04-11 leaderboard cull batch
+    # Verified losers from audit_dashboard/data/dashboard_data.json::leaderboard
+    # Conservative criteria: fwd_trades>=30, fwd_wr<=35, fwd_pf<=0.7, fwd_total_pnl<=-20.
+    # Excluded: PROFITABLE_SHORT_STRATEGIES, goldmine substrings, tsmom/funding_momentum/vwap_deviation
+    # prefixes, and claude_gainer_1h (protected by in-file mutation-pipeline policy).
+    "Value + Quality",  # n=51 WR 7.8% PF 0.15 PnL -251.27 — leaderboard cull 2026-04-11 (last10 30.0%)
+    "volume_spike_breakout",  # n=189 WR 33.9% PF 0.49 PnL -158.35 — leaderboard cull 2026-04-11 (last10 10.0%)
+    "Consecutive Beats",  # n=59 WR 20.3% PF 0.43 PnL -136.86 — leaderboard cull 2026-04-11 (last10 40.0%)
+    "Earnings Drift",  # n=31 WR 12.9% PF 0.25 PnL -102.54 — leaderboard cull 2026-04-11 (last10 20.0%)
+    "st_bb_squeeze_expansion",  # n=104 WR 31.7% PF 0.33 PnL -43.27 — leaderboard cull 2026-04-11 (last10 0.0%)
+    "ML Ranker",  # n=46 WR 30.4% PF 0.57 PnL -39.27 — leaderboard cull 2026-04-11 (last10 30.0%)
 }
 
 # FIX: Case-insensitive kill check. Picks arrive as lowercase but kill list has mixed case.
