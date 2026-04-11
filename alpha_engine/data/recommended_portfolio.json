@@ -1,65 +1,14 @@
 {
-  "generated_at": "2026-04-11T12:48:30.843986+00:00",
+  "generated_at": "2026-04-11T13:48:51.611450+00:00",
   "market_regime": "BULL",
   "btc_price": 0.0,
   "fear_greed": 15,
   "portfolio": {
     "positions": [
       {
-        "symbol": "SOLUSDT",
-        "direction": "SHORT",
-        "score": 57.0,
-        "grade": "B",
-        "entry": 84.25,
-        "live": 0,
-        "pnl_pct": 0.0,
-        "tp": 82.14375,
-        "sl": 85.51375,
-        "rr": 1.67,
-        "size_pct": 18.5,
-        "conviction": "MEDIUM",
-        "strategy": "prediction_market_consensus",
-        "group": "alt_l1",
-        "reason": "Prediction market consensus: 2 sources agree SHORT SOLUSDT (score: 0.28, moderate). Sources: kalshi_signal_agent, polyma"
-      },
-      {
-        "symbol": "BTCUSDT",
-        "direction": "SHORT",
-        "score": 57.0,
-        "grade": "B",
-        "entry": 72861.85,
-        "live": 0,
-        "pnl_pct": 0.0,
-        "tp": 71040.30375,
-        "sl": 73954.77775,
-        "rr": 1.67,
-        "size_pct": 18.5,
-        "conviction": "MEDIUM",
-        "strategy": "prediction_market_consensus",
-        "group": "large_cap",
-        "reason": "Prediction market consensus: 2 sources agree SHORT BTCUSDT (score: 0.71, HIGH CONVICTION). Sources: kalshi_signal_agent,"
-      },
-      {
-        "symbol": "ETHUSDT",
-        "direction": "SHORT",
-        "score": 57.0,
-        "grade": "B",
-        "entry": 2242.71,
-        "live": 0,
-        "pnl_pct": 0.0,
-        "tp": 2186.64225,
-        "sl": 2276.35065,
-        "rr": 1.67,
-        "size_pct": 18.5,
-        "conviction": "MEDIUM",
-        "strategy": "prediction_market_consensus",
-        "group": "large_cap",
-        "reason": "Prediction market consensus: 2 sources agree SHORT ETHUSDT (score: 0.29, moderate). Sources: polymarket_prediction, kals"
-      },
-      {
         "symbol": "GBPJPY=X",
         "direction": "LONG",
-        "score": 53.0,
+        "score": 48.0,
         "grade": "C",
         "entry": 214.406006,
         "live": 0,
@@ -67,67 +16,107 @@
         "tp": 216.021211,
         "sl": 213.333976,
         "rr": 1.51,
-        "size_pct": 44.4,
-        "conviction": "MEDIUM",
+        "size_pct": 49.2,
+        "conviction": "LOW",
         "strategy": "forex_carry_momentum",
         "group": "other_GBPJPY=X",
         "reason": "Carry yield diff=4.8%, 20d momentum=1.44%, vol_ratio=0.80. Burnside et al. (2011): Sharpe 0.9-1.2."
+      },
+      {
+        "symbol": "XOM",
+        "direction": "LONG",
+        "score": 47.0,
+        "grade": "C",
+        "entry": 152.509995,
+        "live": 0,
+        "pnl_pct": 0.0,
+        "tp": 160.135494,
+        "sl": 147.934695,
+        "rr": 1.67,
+        "size_pct": 15.4,
+        "conviction": "LOW",
+        "strategy": "stocks_rsi2_pullback",
+        "group": "other_XOM",
+        "reason": "RSI(2)=0.0 pullback in uptrend (above 200d SMA=123.65). Connors RSI-2 equity variant."
+      },
+      {
+        "symbol": "CVX",
+        "direction": "LONG",
+        "score": 47.0,
+        "grade": "C",
+        "entry": 188.550003,
+        "live": 0,
+        "pnl_pct": 0.0,
+        "tp": 197.977503,
+        "sl": 182.893503,
+        "rr": 1.67,
+        "size_pct": 15.4,
+        "conviction": "LOW",
+        "strategy": "stocks_rsi2_pullback",
+        "group": "other_CVX",
+        "reason": "RSI(2)=0.0 pullback in uptrend (above 200d SMA=161.23). Connors RSI-2 equity variant."
       }
     ],
-    "hedge": null,
+    "hedge": {
+      "symbol": "XOM",
+      "direction": "SHORT",
+      "size_pct": 20.0,
+      "reason": "Correlation hedge (synthetic — weakest scorer inverted)"
+    },
     "diversification": "B",
-    "correlation": 0.25,
-    "long_pct": 44.4,
-    "short_pct": 55.5
+    "correlation": 0.0,
+    "long_pct": 80.0,
+    "short_pct": 20.0
   },
   "watchlist": [
     {
-      "symbol": "XOM",
-      "score": 52.0,
-      "grade": "C",
-      "direction": "LONG",
-      "rr": 1.67,
-      "conviction": "MEDIUM",
-      "reason": "RSI(2)=0.0 pullback in uptrend (above 200d SMA=123.65). Connors RSI-2 equity variant."
-    },
-    {
-      "symbol": "CVX",
-      "score": 52.0,
-      "grade": "C",
-      "direction": "LONG",
-      "rr": 1.67,
-      "conviction": "MEDIUM",
-      "reason": "RSI(2)=0.0 pullback in uptrend (above 200d SMA=161.23). Connors RSI-2 equity variant."
-    },
-    {
       "symbol": "PFE",
-      "score": 52.0,
+      "score": 47.0,
       "grade": "C",
       "direction": "LONG",
       "rr": 1.52,
-      "conviction": "MEDIUM",
+      "conviction": "LOW",
       "reason": "RSI(2)=0.0 pullback in uptrend (above 200d SMA=25.00). Connors RSI-2 equity variant."
     },
     {
       "symbol": "MRK",
-      "score": 52.0,
+      "score": 47.0,
       "grade": "C",
       "direction": "LONG",
       "rr": 1.59,
-      "conviction": "MEDIUM",
+      "conviction": "LOW",
       "reason": "RSI(2)=0.0 pullback in uptrend (above 200d SMA=96.15). Connors RSI-2 equity variant."
     },
     {
-      "symbol": "SI=F",
-      "score": 52.0,
+      "symbol": "JNJ",
+      "score": 46.0,
       "grade": "C",
       "direction": "LONG",
-      "rr": 1.25,
-      "conviction": "MEDIUM",
-      "reason": "Commodity Mom+Term: 12m return=+151.7% (rank 1/8), term structure=+151.7% (rank 1/8). Combined rank "
+      "rr": 1.33,
+      "conviction": "LOW",
+      "reason": "RSI(2)=0.3 pullback in uptrend (above 200d SMA=198.93). Connors RSI-2 equity variant."
+    },
+    {
+      "symbol": "COST",
+      "score": 45.0,
+      "grade": "C",
+      "direction": "LONG",
+      "rr": 1.33,
+      "conviction": "LOW",
+      "reason": "RSI(2)=5.0 pullback in uptrend (above 200d SMA=947.43). Connors RSI-2 equity variant."
+    },
+    {
+      "symbol": "ZC=F",
+      "score": 45.0,
+      "grade": "C",
+      "direction": "LONG",
+      "rr": 1.67,
+      "conviction": "LOW",
+      "reason": "Golden Cross: SMA50=442.13 > SMA200=423.88. ADX=38.0 (trending). Price=441.0000. Established trend. "
     }
   ],
   "warnings": [
-    "F&G at Extreme Fear (15)"
+    "F&G at Extreme Fear (15)",
+    "All-LONG portfolio -- no hedges"
   ]
 }
