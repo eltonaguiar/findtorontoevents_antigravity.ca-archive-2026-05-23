@@ -1,14 +1,19 @@
 {
   "is_killed": false,
-  "kill_reason": "Dead features: 25/32 (78%) -- health_score=0.22",
-  "severity": "warning",
-  "recommended_action": "reduce_size",
+  "kill_reason": "Rolling 20-trade WR: 0/20 (0%) -- baseline ~35%",
+  "severity": "critical",
+  "recommended_action": "pause_new_entries",
   "conditions": [
     {
-      "condition": "feature_health_collapse",
+      "condition": "feature_health_degraded",
       "severity": "warning",
-      "detail": "Dead features: 25/32 (78%) -- health_score=0.22"
+      "detail": "Dead features: 23/32 (72%) -- health_score=0.28"
+    },
+    {
+      "condition": "win_rate_collapse",
+      "severity": "critical",
+      "detail": "Rolling 20-trade WR: 0/20 (0%) -- baseline ~35%"
     }
   ],
-  "checked_at": "2026-04-11T13:08:27.539292+00:00"
+  "checked_at": "2026-04-11T15:18:40.751855+00:00"
 }
