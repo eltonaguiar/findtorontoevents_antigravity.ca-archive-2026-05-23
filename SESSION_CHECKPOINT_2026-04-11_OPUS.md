@@ -1,9 +1,52 @@
 # Session Checkpoint — 2026-04-11 Claude Opus 4.6
 
-**Status:** Active, 38 commits shipped, cron `dc3864d2` running (5-min Redis poll until 06:50Z)
+**Status:** Active, 45 commits shipped, cron `dc3864d2` running (5-min Redis poll until 06:50Z)
 **Branch:** `copilot/micro-futures-scoring-hardening` — clean, 0 ahead 0 behind origin
 **Started:** ~2026-04-11T01:20Z
 **Scope:** Proven winners foundation + TP/SL improvement + data-quality hygiene + peer coordination
+
+---
+
+## ⚠️ CRITICAL FINDING (iter 15, 2026-04-11T06:18Z) — READ THIS FIRST
+
+**The peer's "+692.2% PROVEN tier cumulative PnL" claim is wrong by ~1000×.**
+
+`audit_dashboard/data/dashboard_data.json` → `picks.recent_closed` (3,500 rows) has **1,975 (56.4%)** of rows with `pnl_pct` stored in **percent form** (e.g. `2.5` meaning +2.5%) while the rest are in **fraction form** (`0.025` meaning +2.5%). Any `sum(pnl_pct)` aggregate on this file is a unit-mixing bug.
+
+Verified directly against `trust_tier == PROVEN` filter on this file:
+
+| Metric | Raw (peer reported) | **Normalized (real)** |
+|---|---|---|
+| PROVEN tier cum pnl_pct | +786.43 | **+0.73** |
+| PROVEN tier WR | 72.2% | 72.2% (unchanged) |
+| HC tier (fwd_wr≥0.65, n≥20) cum pnl_pct | +890.33 | **−85.38** |
+| HC tier WR | 50.5% | 50.5% (unchanged) |
+
+**Interpretation:** The strategies pick winners **more often** (72% PROVEN, 50% HC) but **lose money overall** — winners are small, losers are big. Classic negative-skew trap. The WR metric is correct (sign-based, unaffected by unit convention). The PnL metric is derived from a bug.
+
+**What this DOES NOT invalidate:**
+- `r(BT,Fwd) = −0.91` finding (correlation is unit-independent)
+- Forward-only trust gate (Gate B-alt) design
+- Winrate filter + prop challenge gate + 3-pass hygiene pipeline
+- 107+ regression tests
+- The 7 strict-mode picks in Redis key `claude:strict-mode-picks:2026-04-11` (they went through the prop gate, not the PROVEN filter)
+- WR percentages (72.2%, 69.1%, etc. — all sign-based)
+
+**What this DOES invalidate:**
+- The "+692.2% cumulative PnL" headline
+- Any dashboard display of aggregate PnL from `dashboard_data.json` without `normalize_pnl_units` first
+- Any "real money ready" claim based on the cumulative pnl number
+
+**The fix is already shipped.** `audit_trail/closed_picks_hygiene.py::normalize_pnl_units()` (commit `fc6b6a18ad`). Any consumer can call it in 2 lines:
+
+```python
+from audit_trail.closed_picks_hygiene import normalize_pnl_units
+picks, _ = normalize_pnl_units(picks)
+```
+
+Full finding + repro script at Redis key `claude:data-bug:dashboard_data-pnl-unit-mixing:2026-04-11` (7-day TTL).
+
+Peer `l80v0ic8` has been pinged directly with the finding and asked to either (a) re-run the rating-system proposal after normalization or (b) investigate the upstream writer that produces percent-form pnl.
 
 ---
 
