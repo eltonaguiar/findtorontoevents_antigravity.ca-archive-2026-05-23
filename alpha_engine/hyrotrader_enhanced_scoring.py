@@ -33,6 +33,12 @@ BINANCE_MIRRORS = [
     "https://api3.binance.com",
 ]
 
+# Risk engineering — widened after 2026-04-10 simulation showed 0/3 WR due to tight stops
+# LINK/DOGE stopped out on bar-4 -2.5% dip then recovered; needed ~2x ATR room
+SL_ATR_MULT = 2.2  # was implicit 1.5
+TP_ATR_MULT = 3.0
+PARTIAL_TP_ATR_MULT = 1.1  # 0.5R partial at ~1R — lock profit before mean reversion
+
 # Technical indicator parameters
 RSI_PERIOD = 14
 MACD_FAST = 12

@@ -33,7 +33,22 @@ jobs:
           python tools/hyro_filter_from_dashboard.py \
             --daily-used 0 --overall-used 0 --trading-days 0 \
             --save --output audit_dashboard/data/hyrotrader_picks.json
-        continue-on-error: true
+
+      - name: Hyro enhanced scoring (technical indicator enrichment)
+        env:
+          GITHUB_ACTIONS: 'true'
+        run: |
+          python alpha_engine/hyrotrader_enhanced_scoring.py \
+            --input audit_dashboard/data/hyrotrader_picks.json \
+            --output audit_dashboard/data/hyrotrader_enhanced_picks.json
+
+      - name: Hyro regime scoring (multi-timeframe regime overlay)
+        env:
+          GITHUB_ACTIONS: 'true'
+        run: |
+          python alpha_engine/hyrotrader_regime_scoring.py \
+            --input audit_dashboard/data/hyrotrader_picks.json \
+            --output audit_dashboard/data/hyrotrader_regime_picks.json
 
       - name: Hyro backtest (4 symbols × strategies, LONG-only)
         env:
@@ -43,7 +58,6 @@ jobs:
             --symbols BTCUSDT ETHUSDT SOLUSDT BNBUSDT \
             --rsi2-long 12 --rsi2-short 88 \
             --save --output audit_dashboard/data/hyro_backtest_results.json --quiet
-        continue-on-error: true
 
       - name: Upload Hyro JSON artifacts
         uses: actions/upload-artifact@v4
@@ -52,5 +66,7 @@ jobs:
           name: hyro-json-${{ github.run_id }}
           path: |
             audit_dashboard/data/hyrotrader_picks.json
+            audit_dashboard/data/hyrotrader_enhanced_picks.json
+            audit_dashboard/data/hyrotrader_regime_picks.json
             audit_dashboard/data/hyro_backtest_results.json
           if-no-files-found: warn

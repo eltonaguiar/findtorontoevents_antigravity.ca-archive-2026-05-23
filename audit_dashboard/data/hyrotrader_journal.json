@@ -3,6 +3,123 @@
   "description": "Append closed trades here for audit/hyrotrader page. Only real fills — no invented PnL.",
   "current_phase": 1,
   "baseline_equity_usdt": 5000,
-  "trades": [],
+  "trade_schema": {
+    "description": "Append-only record. Never overwrite entries. Use tools/hyrotrader_log_trade.py to write.",
+    "required_fields": ["id", "pick_id", "symbol", "direction", "entry_price", "entry_time", "stop_loss", "take_profit"],
+    "closed_fields": ["closed_at", "exit_price", "exit_reason", "pnl_usdt", "pnl_pct", "won", "bars_held"],
+    "exit_reasons": ["take_profit", "stop_loss", "manual", "timeout", "trailing_stop"]
+  },
+  "trades": [
+    {
+      "id": "hyro-trade-00001-hyro-2026-04-08-btc",
+      "pick_id": "hyro-2026-04-08-btc",
+      "symbol": "BTCUSDT",
+      "direction": "LONG",
+      "entry_price": 71428.78,
+      "entry_time": "2026-04-08T20:24:31.382197+00:00",
+      "stop_loss": 69857.35,
+      "take_profit": 73571.64,
+      "status": "open"
+    },
+    {
+      "id": "hyro-trade-00002-hyro-2026-04-08-eth",
+      "pick_id": "hyro-2026-04-08-eth",
+      "symbol": "ETHUSDT",
+      "direction": "LONG",
+      "entry_price": 2214.18,
+      "entry_time": "2026-04-08T20:24:32.046681+00:00",
+      "stop_loss": 2165.47,
+      "take_profit": 2280.61,
+      "status": "open"
+    },
+    {
+      "id": "hyro-trade-00003-hyro-2026-04-08-sol",
+      "pick_id": "hyro-2026-04-08-sol",
+      "symbol": "SOLUSDT",
+      "direction": "LONG",
+      "entry_price": 83.25,
+      "entry_time": "2026-04-08T20:24:32.690440+00:00",
+      "stop_loss": 81.42,
+      "take_profit": 85.75,
+      "status": "open"
+    },
+    {
+      "id": "hyro-trade-00004-hyro-2026-04-08-bnb",
+      "pick_id": "hyro-2026-04-08-bnb",
+      "symbol": "BNBUSDT",
+      "direction": "LONG",
+      "entry_price": 604.41,
+      "entry_time": "2026-04-08T20:24:33.340785+00:00",
+      "stop_loss": 591.11,
+      "take_profit": 622.54,
+      "status": "open"
+    },
+    {
+      "id": "hyro-trade-00005-hyro-2026-04-08-xrp",
+      "pick_id": "hyro-2026-04-08-xrp",
+      "symbol": "XRPUSDT",
+      "direction": "LONG",
+      "entry_price": 1.3498,
+      "entry_time": "2026-04-08T20:24:33.990868+00:00",
+      "stop_loss": 1.3201,
+      "take_profit": 1.3903,
+      "status": "open"
+    },
+    {
+      "id": "hyro-trade-00006-hyro-2026-04-08-link",
+      "pick_id": "hyro-2026-04-08-link",
+      "symbol": "LINKUSDT",
+      "direction": "LONG",
+      "entry_price": 8.98,
+      "entry_time": "2026-04-08T20:24:34.610503+00:00",
+      "stop_loss": 8.78,
+      "take_profit": 9.25,
+      "status": "open"
+    },
+    {
+      "id": "hyro-trade-00007-hyro-2026-04-08-avax",
+      "pick_id": "hyro-2026-04-08-avax",
+      "symbol": "AVAXUSDT",
+      "direction": "LONG",
+      "entry_price": 9.16,
+      "entry_time": "2026-04-08T20:24:35.229420+00:00",
+      "stop_loss": 8.96,
+      "take_profit": 9.43,
+      "status": "open"
+    },
+    {
+      "id": "hyro-trade-00008-hyro-2026-04-08-ada",
+      "pick_id": "hyro-2026-04-08-ada",
+      "symbol": "ADAUSDT",
+      "direction": "LONG",
+      "entry_price": 0.2526,
+      "entry_time": "2026-04-08T20:24:35.894748+00:00",
+      "stop_loss": 0.247,
+      "take_profit": 0.2602,
+      "status": "open"
+    },
+    {
+      "id": "hyro-trade-00009-hyro-2026-04-08-btc-short",
+      "pick_id": "hyro-2026-04-08-btc-short",
+      "symbol": "BTCUSDT",
+      "direction": "SHORT",
+      "entry_price": 71432.08,
+      "entry_time": "2026-04-08T20:24:36.541796+00:00",
+      "stop_loss": 73003.59,
+      "take_profit": 69289.12,
+      "status": "open"
+    },
+    {
+      "id": "hyro-trade-00010-hyro-2026-04-08-doge",
+      "pick_id": "hyro-2026-04-08-doge",
+      "symbol": "DOGEUSDT",
+      "direction": "LONG",
+      "entry_price": 0.0931,
+      "entry_time": "2026-04-08T20:24:37.191468+00:00",
+      "stop_loss": 0.091,
+      "take_profit": 0.0959,
+      "status": "open"
+    }
+  ],
   "daily_summary": []
 }

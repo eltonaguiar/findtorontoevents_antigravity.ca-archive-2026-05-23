@@ -119,6 +119,15 @@ def is_hyro_compatible(pick: dict) -> tuple[bool, str]:
     if age > HYRO_DEFAULTS["max_age_hours"]:
         return False, f"age {age:.1f}h > {HYRO_DEFAULTS['max_age_hours']}h"
 
+    # Sim 2026-04-10: BTC-short stopped out against 8 correct LONG calls
+    # Hedge SHORTs on BTC/ETH are redundant in strong uptrends — skip them
+    _direction = (pick.get("direction") or "").upper()
+    _regime = str(pick.get("regime", "")).lower()
+    if (_direction == "SHORT"
+            and symbol in ("BTCUSDT", "ETHUSDT")
+            and _regime in ("strong_uptrend", "uptrend", "bull")):
+        return False, f"SHORT on {symbol} blocked in {_regime} regime (2026-04-10 sim)"
+
     return True, "passed"
 
 
@@ -324,6 +333,21 @@ def build_output(
 
     picks_out: list[dict] = []
     for i, r in enumerate(results[:20]):
+        # 2026-04-10 sim: take 50% off at ~1R to lock profit
+        _entry = r.get("entry_price")
+        _tp = r.get("take_profit")
+        _dir = (r.get("direction") or "LONG").upper()
+        if _entry is not None and _tp is not None:
+            try:
+                if _dir == "SHORT":
+                    _partial_tp = round(float(_entry) - (float(_entry) - float(_tp)) * 0.45, 8)
+                else:
+                    _partial_tp = round(float(_entry) + (float(_tp) - float(_entry)) * 0.45, 8)
+            except (TypeError, ValueError):
+                _partial_tp = None
+        else:
+            _partial_tp = None
+
         picks_out.append(
             {
                 "id": f"hyro-{now[:10]}-{r['symbol'].replace('USDT', '').lower()}",
@@ -342,6 +366,7 @@ def build_output(
                 "entry_price": r["entry_price"],
                 "stop_loss": r["stop_loss"],
                 "take_profit": r["take_profit"],
+                "partial_tp": _partial_tp,  # 2026-04-10 sim: take 50% off at ~1R to lock profit
                 "rr_ratio": r["rr_ratio"],
                 "position_size_conservative": r["position_conservative"],
                 "position_size_max": r["position_max"],
