@@ -1,0 +1,62 @@
+name: tpsl-nightly
+
+on:
+  schedule:
+    - cron: "15 7 * * *"   # 03:15 ET = 07:15 UTC (offset 15m from strategy-stats-rollup)
+  workflow_dispatch: {}
+
+permissions:
+  contents: write
+
+jobs:
+  refresh:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Refresh TP/SL optimizer output
+        run: |
+          python tpsl_optimizer.py --export
+
+      - name: Refresh winrate filter config
+        run: |
+          python winrate_filter.py --export
+
+      - name: Refresh TP/SL proof artifacts
+        run: |
+          python tpsl_proof.py --export
+          python tpsl_proof.py --integrate
+
+      - name: Show headline metrics
+        run: |
+          python -c "
+          import json
+          p = json.load(open('audit_dashboard/data/tpsl_proof_web.json'))
+          w = json.load(open('alpha_engine/data/winrate_filter_config.json'))
+          print(f\"tpsl_proof: n={p.get('total_trades','?')} wr={p.get('win_rate','?')}% tp_hit={p.get('tp_hit_rate','?')}% sl_hit={p.get('sl_hit_rate','?')}% pf={p.get('profit_factor','?')} rr={p.get('recommended_rr','?')}:1\")
+          t = w.get('thresholds', {})
+          print(f\"winrate_filter: min_conf={t.get('min_confidence','?')} min_strat_wr={t.get('min_strategy_wr','?')} blacklist_strategies={len(w.get('strategy_blacklist',[]))} blacklist_symbols={len(w.get('symbol_blacklist',[]))}\")
+          "
+
+      - name: Commit refreshed artifacts if changed
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add audit_dashboard/data/tpsl_proof_data.json \
+                  audit_dashboard/data/tpsl_proof_web.json \
+                  audit_dashboard/data/dashboard_data.json \
+                  alpha_engine/data/winrate_filter_config.json \
+                  alpha_engine/data/tpsl_dashboard_export.json
+          if git diff --cached --quiet; then
+            echo "No TP/SL artifact changes to commit."
+          else
+            git commit -m "chore(tpsl): nightly TP/SL + winrate filter refresh $(date -u +%Y-%m-%d)"
+            git pull --rebase origin copilot/micro-futures-scoring-hardening || true
+            git push
+          fi
