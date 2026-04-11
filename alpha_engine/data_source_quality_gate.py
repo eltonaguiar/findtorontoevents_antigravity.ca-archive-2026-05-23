@@ -71,7 +71,9 @@ class SourceMetrics:
         # Use stricter thresholds
         if self.win_rate >= 0.45 and self.pnl_pct > 0 and self.profit_factor >= 1.2:
             return SourceStatus.ACTIVE
-        if self.win_rate >= 0.35 and self.pnl_pct > -0.15:
+        # 2026-04-11: threshold converted from fraction (-0.15) to percent (-15.0) per canonical pnl_pct convention
+        # pnl_pct is in PERCENT units (e.g., -15.0 means -15%), not a fraction.
+        if self.win_rate >= 0.35 and self.pnl_pct > -15.0:
             return SourceStatus.PROBATION
         return SourceStatus.DISABLED
 
