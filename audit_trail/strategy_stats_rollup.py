@@ -17,6 +17,7 @@ from pathlib import Path
 
 from audit_trail.pick_outcome_ledger import LedgerRow, iter_rows
 from audit_trail.forward_only_trust_gate import classify_strategy
+from audit_trail.trust_tier_gate import wilson_lower_95, halves_drift_pp
 
 _PF_SENTINEL = 999.0  # JSON-safe replacement for infinity
 
@@ -60,14 +61,35 @@ def _aggregate(rows: list[LedgerRow]) -> dict:
             window_days = (last - first).days
         except (ValueError, TypeError):
             window_days = 0
+
+    # Statistical refinements (2026-04-11 rating system enhancement):
+    #   wilson_lower_95 — binomial CI floor for WR. Kills sentinels like
+    #   100% WR on n=2 (returns 0.094) while accepting 972/972 (returns 0.996).
+    #   halves_drift — curve-fit detector. Splits closed trades chronologically
+    #   and flags >15pp drift between first and second half (catches strategies
+    #   whose "edge" lived in one period and died).
+    wilson_lo = wilson_lower_95(wins, trades)
+    rows_sorted_by_close = sorted(rows, key=lambda r: r.closed_at or "")
+    trades_for_halves = [
+        {"status": ("WON" if r.pnl_pct > 0 else "LOST")}
+        for r in rows_sorted_by_close
+    ]
+    drift_pp, h1_n, h2_n, h1_wr, h2_wr = halves_drift_pp(trades_for_halves)
+    halves_stable = drift_pp <= 15.0 if (h1_n and h2_n) else True
+
     return {
         "fwd_trades": trades,
         "fwd_wins": wins,
         "fwd_losses": losses,
         "fwd_wr": round(wr, 6),
+        "fwd_wr_wilson_lower_95": round(wilson_lo, 6),
         "fwd_pf": round(pf, 6),
         "fwd_max_dd": round(max_dd, 6),
         "fwd_window_days": window_days,
+        "fwd_halves_drift_pp": round(drift_pp, 4),
+        "fwd_halves_h1_wr": round(h1_wr, 6),
+        "fwd_halves_h2_wr": round(h2_wr, 6),
+        "fwd_halves_stable": halves_stable,
         "fwd_first_pick": dates[0] if dates else None,
         "fwd_last_pick": dates[-1] if dates else None,
     }
