@@ -1,5 +1,7 @@
 from alpha_engine.tiered_tp_executor import (
+    attach_stop_hierarchy,
     build_tiered_tp_plan,
+    compute_initial_levels,
     expected_pnl_at_each_tier,
 )
 
@@ -74,3 +76,83 @@ def test_short_pnl_per_tier_positive_when_price_falls():
     assert pnl["tier_1"]["tier_pnl_usdt"] > 0
     assert pnl["tier_2"]["tier_pnl_usdt"] > 0
     assert pnl["tier_3"]["tier_pnl_usdt"] > 0
+
+
+# ---------------------------------------------------------------------------
+# Stop-hierarchy integration tests (QUANT_FORENSIC_REVIEW §5.3)
+# ---------------------------------------------------------------------------
+
+
+def test_compute_initial_levels_crypto_long():
+    # CRYPTO config: tp_atr_mult=2.0, sl_atr_mult=1.0, max_hold_hours=24
+    pick = {"entry_price": 100.0, "direction": "LONG"}
+    levels = compute_initial_levels(pick, asset_class="CRYPTO", atr=2.0)
+
+    # hard_stop = 100 - 1.0*2 = 98
+    assert abs(levels["hard_stop"] - 98.0) < 1e-9
+    # take_profit distance = 2.0*2 = 4 → tp1/tp2/tp3 at 0.5/1.0/1.5 of that
+    assert abs(levels["tp1"] - 102.0) < 1e-9
+    assert abs(levels["tp2"] - 104.0) < 1e-9
+    assert abs(levels["tp3"] - 106.0) < 1e-9
+    # breakeven target = entry + 1.0*ATR = 102
+    assert abs(levels["breakeven_target"] - 102.0) < 1e-9
+    assert levels["max_hold_hours"] == 24
+
+
+def test_compute_initial_levels_crypto_short():
+    pick = {"entry_price": 100.0, "direction": "SHORT"}
+    levels = compute_initial_levels(pick, asset_class="CRYPTO", atr=2.0)
+
+    assert abs(levels["hard_stop"] - 102.0) < 1e-9
+    assert abs(levels["tp1"] - 98.0) < 1e-9
+    assert abs(levels["tp2"] - 96.0) < 1e-9
+    assert abs(levels["tp3"] - 94.0) < 1e-9
+    assert abs(levels["breakeven_target"] - 98.0) < 1e-9
+
+
+def test_compute_initial_levels_futures_returns_blocked():
+    pick = {"entry_price": 5000.0, "direction": "LONG"}
+    levels = compute_initial_levels(pick, asset_class="FUTURES", atr=25.0)
+    assert levels.get("status") == "BLOCKED"
+    assert "reason" in levels
+    assert "hard_stop" not in levels
+    assert "tp1" not in levels
+
+
+def test_compute_initial_levels_etf_returns_paused():
+    pick = {"entry_price": 400.0, "direction": "LONG"}
+    levels = compute_initial_levels(pick, asset_class="ETF", atr=5.0)
+    assert levels.get("status") == "PAUSED"
+    assert "reason" in levels
+    assert "hard_stop" not in levels
+
+
+def test_attach_stop_hierarchy_crypto_long():
+    pick = {
+        "symbol": "BTCUSDT",
+        "entry_price": 100.0,
+        "direction": "LONG",
+        "asset_class": "CRYPTO",
+    }
+    enriched = attach_stop_hierarchy(pick, atr=2.0)
+
+    # Original fields preserved
+    assert enriched["symbol"] == "BTCUSDT"
+    assert enriched["entry_price"] == 100.0
+    # New stop_hierarchy_* namespace attached
+    assert abs(enriched["stop_hierarchy_hard_stop"] - 98.0) < 1e-9
+    assert abs(enriched["stop_hierarchy_tp1"] - 102.0) < 1e-9
+    assert abs(enriched["stop_hierarchy_tp2"] - 104.0) < 1e-9
+    assert abs(enriched["stop_hierarchy_tp3"] - 106.0) < 1e-9
+    assert abs(enriched["stop_hierarchy_take_profit"] - 106.0) < 1e-9
+    assert abs(enriched["stop_hierarchy_breakeven_target"] - 102.0) < 1e-9
+    assert enriched["stop_hierarchy_max_hold_hours"] == 24
+    # Caller's pick is untouched (pure function contract)
+    assert "stop_hierarchy_hard_stop" not in pick
+
+
+def test_attach_stop_hierarchy_futures_sets_status():
+    pick = {"entry_price": 5000.0, "direction": "LONG", "asset_class": "FUTURES"}
+    enriched = attach_stop_hierarchy(pick, atr=25.0)
+    assert enriched["stop_hierarchy_status"] == "BLOCKED"
+    assert "stop_hierarchy_hard_stop" not in enriched

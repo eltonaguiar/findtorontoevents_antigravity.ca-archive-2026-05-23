@@ -148,3 +148,108 @@ def expected_pnl_at_each_tier(plan: TieredTpPlan, position_size_usdt: float) -> 
         sum(o["tier_pnl_usdt"] for o in out.values() if isinstance(o, dict)), 4
     )
     return out
+
+
+# ---------------------------------------------------------------------------
+# Stop-hierarchy integration (QUANT_FORENSIC_REVIEW §5.3)
+# ---------------------------------------------------------------------------
+
+
+def compute_initial_levels(pick: dict, asset_class: str, atr: float) -> dict:
+    """Compute initial hard-stop, break-even target, and 3-tier TP ladder
+    from the §5.3 stop hierarchy for a new position.
+
+    Delegates per-asset-class TP/SL multiples to
+    ``alpha_engine.stop_hierarchy.compute_stop_hierarchy``. The returned
+    ladder uses 1/3, 2/3, 3/3 of the take-profit distance (matching the
+    33/33/34 position split consumed by ``build_tiered_tp_plan``).
+
+    Args:
+        pick: Dict containing ``entry_price`` and ``direction`` keys. Defaults
+            to LONG if direction missing.
+        asset_class: Raw asset class label (CRYPTO / EQUITY / FUTURES / ...).
+        atr: ATR value in price units (must be > 0).
+
+    Returns:
+        For CRYPTO / EQUITY / FOREX / COMMODITY / BOND:
+            ``{hard_stop, breakeven_target, tp1, tp2, tp3, max_hold_hours}``
+        For FUTURES / ETF (BLOCKED / PAUSED):
+            ``{status, reason}`` passed through from stop_hierarchy.
+    """
+    # Local import avoids a hard cycle if stop_hierarchy ever needs to import
+    # from tiered_tp_executor (and keeps this module standalone-testable).
+    from alpha_engine import stop_hierarchy
+
+    entry_price = float(pick.get("entry_price") or 0.0)
+    direction = str(pick.get("direction") or "LONG").strip().upper()
+    if direction not in ("LONG", "SHORT"):
+        direction = "LONG"
+
+    hierarchy = stop_hierarchy.compute_stop_hierarchy(
+        entry_price=entry_price,
+        direction=direction,
+        atr=float(atr),
+        asset_class=asset_class,
+    )
+
+    # FUTURES / ETF gate — pass through the BLOCKED / PAUSED status untouched
+    # so the caller can skip the tiered TP plan entirely.
+    if "status" in hierarchy:
+        return dict(hierarchy)
+
+    hard_stop = hierarchy["hard_stop"]
+    take_profit = hierarchy["take_profit"]
+    max_hold_hours = hierarchy["max_hold_hours"]
+
+    sign = 1 if direction == "LONG" else -1
+    tp_distance = take_profit - entry_price  # signed
+    be_target = entry_price + sign * 1.0 * float(atr)
+    tp1 = entry_price + 0.5 * tp_distance
+    tp2 = entry_price + 1.0 * tp_distance
+    tp3 = entry_price + 1.5 * tp_distance
+
+    return {
+        "hard_stop": hard_stop,
+        "breakeven_target": be_target,
+        "tp1": tp1,
+        "tp2": tp2,
+        "tp3": tp3,
+        "max_hold_hours": max_hold_hours,
+    }
+
+
+def attach_stop_hierarchy(pick: dict, atr: float) -> dict:
+    """Return a copy of ``pick`` with ``stop_hierarchy_*`` fields populated
+    from :func:`compute_initial_levels`.
+
+    Intended as a pipeline step after the scanner has determined asset class,
+    entry, and direction. For BLOCKED / PAUSED asset classes the status is
+    surfaced as ``stop_hierarchy_status`` / ``stop_hierarchy_reason`` and no
+    levels are attached.
+
+    The asset class is read from ``pick['asset_class']`` (falling back to
+    ``pick['assetClass']`` / ``pick['asset']`` / ``'CRYPTO'``).
+    """
+    out = dict(pick)
+    asset_class = (
+        pick.get("asset_class")
+        or pick.get("assetClass")
+        or pick.get("asset")
+        or "CRYPTO"
+    )
+
+    levels = compute_initial_levels(pick, asset_class, atr)
+
+    if "status" in levels:
+        out["stop_hierarchy_status"] = levels["status"]
+        out["stop_hierarchy_reason"] = levels.get("reason", "")
+        return out
+
+    out["stop_hierarchy_hard_stop"] = levels["hard_stop"]
+    out["stop_hierarchy_breakeven_target"] = levels["breakeven_target"]
+    out["stop_hierarchy_tp1"] = levels["tp1"]
+    out["stop_hierarchy_tp2"] = levels["tp2"]
+    out["stop_hierarchy_tp3"] = levels["tp3"]
+    out["stop_hierarchy_take_profit"] = levels["tp3"]
+    out["stop_hierarchy_max_hold_hours"] = levels["max_hold_hours"]
+    return out

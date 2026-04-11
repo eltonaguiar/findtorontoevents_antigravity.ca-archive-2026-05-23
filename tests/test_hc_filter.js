@@ -410,4 +410,49 @@ test('GATE 10 v3.4: recent-proven strategy passes despite low score/elite/conf',
   resetHcGateParamsCache();
 });
 
+// ── GATE 10 v3.5 — 5th path: diversification whitelist ──
+test('GATE 10 v3.5: diversification whitelist passes regardless of score/elite/conf', () => {
+  delete globalThis._hcPassedSyms;
+  global.window = {
+    __HC_GATE_PARAMS__: { diversificationStrategies: ['MeanReversionBB'] },
+  };
+  resetHcGateParamsCache();
+  assert.strictEqual(
+    passesHighConvictionPick(
+      basePick({
+        symbol: 'DOGEUSDT',
+        strategy: 'MeanReversionBB',
+        score: 60,
+        confidence: 0.50,
+        elite_score: 0,
+      })
+    ),
+    true
+  );
+  delete global.window;
+  resetHcGateParamsCache();
+});
+
+test('GATE 10 v3.5: non-whitelist strategy still gated by score/elite/conf', () => {
+  delete globalThis._hcPassedSyms;
+  global.window = {
+    __HC_GATE_PARAMS__: { diversificationStrategies: ['MeanReversionBB'] },
+  };
+  resetHcGateParamsCache();
+  assert.strictEqual(
+    passesHighConvictionPick(
+      basePick({
+        symbol: 'DOGEUSDT',
+        strategy: 'random_other_strategy',
+        score: 60,
+        confidence: 0.50,
+        elite_score: 0,
+      })
+    ),
+    false
+  );
+  delete global.window;
+  resetHcGateParamsCache();
+});
+
 console.log('\nAll HC filter regression tests passed.');

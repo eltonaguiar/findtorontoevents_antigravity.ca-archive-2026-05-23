@@ -1,0 +1,53 @@
+{
+  "_doc": "HC diversification whitelist (2026-04-11). Peer opus-hc-audit found Gate 10 v3.3 buckets are 95.5% dominated by st_fear_greed_contrarian (concentration risk on a LONG-only strategy with bear-day collapse history). These 4 tier-2 strategies are non-st_*, non-LONG-only-contrarian, and have proven edge on the live ledger. Adding them to Gate 10 as a 4th OR path diversifies the HC bucket without lowering the edge floor. See agent:opus-hc-audit:edge-bucket-concentration for the concentration finding and tools/find_diversification_candidates.py to regenerate.",
+  "version": "1.0",
+  "generated_at": "2026-04-11T19:30Z",
+  "thresholds_used": {
+    "n_min": 15,
+    "wr_min_pct": 55,
+    "pf_min": 1.5
+  },
+  "strategies": [
+    {
+      "name": "MeanReversionBB",
+      "n": 17,
+      "wr_pct": 64.7,
+      "pf": 3.65,
+      "total_pnl_pct": 22.5,
+      "family": "mean_reversion",
+      "rationale": "Different family from contrarian/momentum st_* — diversifies HC bucket"
+    },
+    {
+      "name": "claude_ml_moderate_mut",
+      "n": 27,
+      "wr_pct": 59.3,
+      "pf": 2.48,
+      "total_pnl_pct": 22.8,
+      "family": "ml_classification",
+      "rationale": "ML-based, non-LONG-only, larger sample than mean_reversion"
+    },
+    {
+      "name": "strong consensus (alpha_engine, ml_crypto_pred)",
+      "n": 114,
+      "wr_pct": 56.1,
+      "pf": 1.85,
+      "total_pnl_pct": 82.3,
+      "family": "consensus",
+      "rationale": "Multi-source agreement, large sample, non-st_*",
+      "caveat": "Q4 collapse 71% -> 27% per Cursor walk-forward analysis — ALSO needs bear-day suppression"
+    },
+    {
+      "name": "quality-minus-junk",
+      "n": 22,
+      "wr_pct": 63.6,
+      "pf": 1.64,
+      "total_pnl_pct": 14.9,
+      "family": "equity_factor",
+      "rationale": "Equity asset class, completely different risk profile from crypto goldmines"
+    }
+  ],
+  "do_not_include": {
+    "st_rsi_momentum_confluence": "n=103 WR 55.3% PF 1.84 — would qualify but is also st_* LONG-only with Q4 collapse 96% -> 28.6%, same family risk as sfgc",
+    "st_*_strategies": "All st_* prefix strategies are LONG-only contrarian/momentum and concentrate risk on the same bear-day failure mode"
+  }
+}

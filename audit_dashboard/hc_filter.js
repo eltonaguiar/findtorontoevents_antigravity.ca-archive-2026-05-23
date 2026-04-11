@@ -97,6 +97,20 @@ var HC_GATE_PARAMS_EMBEDDED = {
   recentProvenMinPf: 3,
   recentProvenMinTrades: 30,
   recentProvenStrategies: [],
+  // 2026-04-11 Gate 10 v3.5 — 5th path: DIVERSIFICATION whitelist.
+  // Addresses agent:opus-hc-audit:edge-bucket-concentration finding that
+  // Gate 10 v3.3 buckets are 95.5% st_fear_greed_contrarian. These 4 are
+  // tier-2 non-st_*, non-LONG-only goldmines from different families.
+  // Pre-vetted at config time — no per-pick threshold check (which would
+  // trigger the strat_fwd_* lookahead bias). See:
+  //   config/hc_diversification_strategies.json
+  //   tools/find_diversification_candidates.py
+  diversificationStrategies: [
+    'MeanReversionBB',
+    'claude_ml_moderate_mut',
+    'strong consensus (alpha_engine, ml_crypto_pred)',
+    'quality-minus-junk',
+  ],
 };
 
 /** Mirrors config/hf_conviction_tiers.json — stamped-tier contract (per-class). */
@@ -419,11 +433,32 @@ function evaluateHcGates1to9(pick, opt) {
       }
     }
   }
-  if (eliteFloor > 0 || confEdgeFloor > 0 || scoreEliteFloor > 0 || passesProven) {
+  // Gate 10 v3.5 — 5th path: diversification whitelist for non-st_* goldmines.
+  // Addresses peer agent:opus-hc-audit:edge-bucket-concentration finding:
+  // Gate 10 v3.3 buckets are 95.5% dominated by st_fear_greed_contrarian.
+  // Whitelist 4 tier-2 strategies from different families (mean reversion,
+  // ML, consensus, equity factor) so the HC bucket isn't a single-strategy
+  // concentration. Unlike recentProvenStrategies, this path does NOT use
+  // strat_fwd_* fields (which are structurally look-ahead biased per
+  // agent:opus-hc-audit:lookahead-bias-CONFIRMED). Pre-vetted at config time.
+  // See: config/hc_diversification_strategies.json
+  var diversList = params.diversificationStrategies || [];
+  var passesDiversification = false;
+  if (Array.isArray(diversList) && diversList.length > 0) {
+    var dStrat = String(p.strategy || '');
+    for (var dli = 0; dli < diversList.length; dli++) {
+      if (String(diversList[dli]) === dStrat) {
+        passesDiversification = true;
+        break;
+      }
+    }
+  }
+
+  if (eliteFloor > 0 || confEdgeFloor > 0 || scoreEliteFloor > 0 || passesProven || passesDiversification) {
     var passesScore = scoreEliteFloor > 0 && rawScore >= scoreEliteFloor;
     var passesElite = eliteFloor > 0 && elite >= eliteFloor;
     var passesConf = confEdgeFloor > 0 && cf >= confEdgeFloor;
-    if (!passesScore && !passesElite && !passesConf && !passesProven) return false;
+    if (!passesScore && !passesElite && !passesConf && !passesProven && !passesDiversification) return false;
   }
 
   return true;

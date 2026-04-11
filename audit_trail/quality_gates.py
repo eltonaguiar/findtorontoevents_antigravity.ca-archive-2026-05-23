@@ -3089,6 +3089,34 @@ def passes_active_gate(pick: Dict[str, Any]) -> bool:
         logger.debug(f"Pick rejected: closed status={status}")
         return False
 
+    # ── Signal timestamp gate (2026-04-11 lookahead audit finding) ──
+    # tools/diagnose_lookahead_bias.py audit on 3,500 closed picks revealed
+    # picks WITHOUT a signal timestamp have WR 33.6% vs picks WITH it at
+    # 49.7% — a 16pp gap. Picks lacking timestamps are likely from broken
+    # or legacy producers and should not be admitted to active picks.
+    #
+    # Env-gated like trust_tier_gate so rollout is staged:
+    #   SIGNAL_TS_STRICT=shadow (default) — log only, do not reject
+    #   SIGNAL_TS_STRICT=1               — hard reject picks lacking signal_ts
+    #   SIGNAL_TS_STRICT=0               — disable entirely
+    try:
+        _ts_mode = os.environ.get("SIGNAL_TS_STRICT", "shadow").lower()
+        if _ts_mode != "0":
+            _has_ts = any(
+                pick.get(k) for k in ("created_at", "timestamp", "signal_timestamp", "entry_time", "opened_at")
+            )
+            if not _has_ts:
+                if _ts_mode == "1":
+                    logger.info(
+                        "PICK_REJECTED signal_ts_strict symbol=%s strategy=%s",
+                        symbol, pick.get("strategy", ""),
+                    )
+                    return False
+                # shadow mode: tag without rejecting
+                pick["_signal_ts_shadow_reject"] = "no signal_ts (16pp WR drag per lookahead audit)"
+    except Exception:
+        pass  # never break admission on this gate
+
     # Hard-block BANNED/AVOID trust tiers — catastrophic trust picks must never display
     _pick_trust_tier = str(pick.get("trust_tier", "") or "").upper()
     if _pick_trust_tier in BLOCKED_ACTIVE_TRUST_TIERS:
