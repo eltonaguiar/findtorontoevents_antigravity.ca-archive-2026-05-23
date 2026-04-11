@@ -1016,7 +1016,302 @@ def multi_system_conviction_filter(
 
 
 # =========================================================================
-#  REGISTRY: All 5 Super Mutation Strategies
+#  2026-04-11: New Mutation Strategies from Scoring Optimization Audit
+#  Based on proven winners with highest forward WR and PF
+# =========================================================================
+
+
+def regime_filtered_obv_divergence(
+    df: pd.DataFrame, symbol: str, context: dict | None = None,
+) -> list[dict]:
+    """OBV divergence with regime filter to skip ranging/bear markets.
+
+    Parent: st_obv_support_divergence (61.5% WR, PF 2.10, +202% PnL, 327 trades)
+    Mutation: Add regime detection — skip signals during RANGING (10% WR) and
+    TRENDING_DOWN (16.7% WR) regimes where long-only strategies fail.
+    Uses 50-period EMA slope + ADX for regime classification.
+    """
+    if not _HAS_INDICATORS or df is None or len(df) < 60:
+        return []
+
+    signals = []
+    context = context or {}
+
+    _close = df["Close"]
+    _high = df["High"]
+    _low = df["Low"]
+    _volume = df["Volume"]
+
+    _atr_vals = atr(_high, _low, _close, 14)
+    _rsi14 = rsi(_close, 14)
+    _obv_vals = obv(_close, _volume)
+    _ema50 = ema(_close, 50)
+    _adx_vals, _, _ = adx(_high, _low, _close, 14)
+    _sma20 = sma(_close, 20)
+
+    for i in range(55, len(df)):
+        if pd.isna(_atr_vals.iloc[i]) or _atr_vals.iloc[i] <= 0:
+            continue
+
+        cur_close = _close.iloc[i]
+        cur_atr = _atr_vals.iloc[i]
+        cur_rsi = _rsi14.iloc[i]
+        cur_obv = _obv_vals.iloc[i]
+        cur_adx = _adx_vals.iloc[i] if not pd.isna(_adx_vals.iloc[i]) else 15
+        cur_ema50 = _ema50.iloc[i]
+
+        # Regime filter: skip if ADX < 20 (ranging) or price below EMA50 with falling slope
+        if pd.isna(cur_ema50) or cur_adx < 20:
+            continue  # Ranging regime — 10% WR, skip
+        ema50_slope = (cur_ema50 - _ema50.iloc[i - 10]) / _ema50.iloc[i - 10] * 100 if _ema50.iloc[i - 10] > 0 else 0
+        if cur_close < cur_ema50 and ema50_slope < -1.0:
+            continue  # Trending down — 16.7% WR, skip
+
+        # OBV divergence: price making lower lows but OBV making higher lows
+        prev_obv = _obv_vals.iloc[i - 10]
+        prev_close = _close.iloc[i - 10]
+        obv_rising = cur_obv > prev_obv
+        price_flat_or_down = cur_close <= prev_close * 1.01
+
+        if not (obv_rising and price_flat_or_down):
+            continue
+
+        # RSI confirmation: not overbought
+        if pd.isna(cur_rsi) or cur_rsi > 65:
+            continue
+
+        # Volume confirmation: above average
+        vol_avg = _volume.iloc[max(0, i - 20):i].mean()
+        if vol_avg > 0 and _volume.iloc[i] < vol_avg * 0.8:
+            continue
+
+        tp = cur_close + 2.0 * cur_atr
+        sl = cur_close - 1.0 * cur_atr
+        conf = min(0.85, 0.60 + (cur_adx - 20) / 100)
+
+        signals.append(_base_signal(
+            "regime_filtered_obv_divergence", symbol, "LONG", cur_close, conf,
+            f"OBV divergence + regime filter: ADX={cur_adx:.0f}, drawdown recovery, "
+            f"OBV accumulating while price flat",
+            take_profit=tp,
+            stop_loss=sl,
+            risk_reward=round(tp_mult if 'tp_mult' in dir() else 2.0, 2),
+            source_system="genome_mutations_v2",
+            dna_hash=_dna_hash("regime_filtered_obv_divergence", {
+                "adx": round(cur_adx), "rsi": round(cur_rsi),
+            }),
+        ))
+        break
+
+    return signals
+
+
+def fear_greed_obv_confluence(
+    df: pd.DataFrame, symbol: str, context: dict | None = None,
+) -> list[dict]:
+    """Fear & Greed contrarian + OBV volume confirmation.
+
+    Parents:
+    - st_fear_greed_contrarian (81.4% WR, PF 6.91, +1249% PnL, 787 trades)
+    - st_obv_support_divergence (61.5% WR, PF 2.10, 327 trades)
+
+    Mutation: Combine the F&G extreme-fear contrarian buy with OBV accumulation
+    confirmation. Only triggers when fear is extreme AND smart money (OBV) is
+    accumulating — filtering out falling-knife scenarios.
+    """
+    if not _HAS_INDICATORS or df is None or len(df) < 60:
+        return []
+
+    signals = []
+    context = context or {}
+    fear_greed_val = context.get("fear_greed", 50)
+
+    # Only trigger in fear zones (F&G < 30)
+    if fear_greed_val >= 30:
+        return []
+
+    _close = df["Close"]
+    _high = df["High"]
+    _low = df["Low"]
+    _volume = df["Volume"]
+    _atr_vals = atr(_high, _low, _close, 14)
+    _rsi14 = rsi(_close, 14)
+    _obv_vals = obv(_close, _volume)
+    _ema20 = ema(_close, 20)
+    _bb_upper, _bb_mid, _bb_lower, _, _ = bollinger_bands(_close, 20, 2.0)
+
+    for i in range(25, len(df)):
+        if pd.isna(_atr_vals.iloc[i]) or _atr_vals.iloc[i] <= 0:
+            continue
+
+        cur_close = _close.iloc[i]
+        cur_atr = _atr_vals.iloc[i]
+        cur_rsi = _rsi14.iloc[i]
+        cur_obv = _obv_vals.iloc[i]
+        cur_bb_lower = _bb_lower.iloc[i]
+
+        # F&G extreme fear + price near/below lower Bollinger Band
+        if pd.isna(cur_bb_lower) or cur_close > cur_bb_lower * 1.02:
+            continue
+
+        # RSI oversold confirmation
+        if pd.isna(cur_rsi) or cur_rsi > 35:
+            continue
+
+        # OBV accumulation: OBV rising over last 5 bars despite price drop
+        if i < 5:
+            continue
+        obv_5bar_change = cur_obv - _obv_vals.iloc[i - 5]
+        price_5bar_change = cur_close - _close.iloc[i - 5]
+        if obv_5bar_change <= 0 or price_5bar_change > 0:
+            continue  # Need OBV up while price down = smart money buying
+
+        # Deeper fear = higher conviction
+        if fear_greed_val < 15:
+            conf = 0.80
+            tp_mult = 2.5
+        elif fear_greed_val < 25:
+            conf = 0.72
+            tp_mult = 2.0
+        else:
+            conf = 0.65
+            tp_mult = 1.8
+
+        tp = cur_close + tp_mult * cur_atr
+        sl = cur_close - 1.0 * cur_atr
+
+        signals.append(_base_signal(
+            "fear_greed_obv_confluence", symbol, "LONG", cur_close, conf,
+            f"F&G extreme fear ({fear_greed_val}) + OBV accumulation: RSI={cur_rsi:.0f}, "
+            f"price below BB lower, smart money buying",
+            take_profit=tp,
+            stop_loss=sl,
+            risk_reward=round(tp_mult, 2),
+            fear_greed=fear_greed_val,
+            source_system="genome_mutations_v2",
+            dna_hash=_dna_hash("fear_greed_obv_confluence", {
+                "fgi": fear_greed_val, "rsi": round(cur_rsi),
+            }),
+        ))
+        break
+
+    return signals
+
+
+def drawdown_keltner_recovery(
+    df: pd.DataFrame, symbol: str, context: dict | None = None,
+) -> list[dict]:
+    """Drawdown recovery RSI + Keltner squeeze for optimal entry timing.
+
+    Parents:
+    - drawdown_recovery_rsi_eth (65.2% WR, PF 3.20, +38% PnL, 69 trades)
+    - crypto_keltner_compression_expansion_v1 (57.9% WR, PF 2.77, +25% PnL, 95 trades)
+
+    Mutation: Wait for Keltner channel compression (low volatility squeeze)
+    during a drawdown recovery phase (RSI rising from oversold). Entry at
+    the expansion breakout — catching the start of the recovery move with
+    tight risk.
+    """
+    if not _HAS_INDICATORS or df is None or len(df) < 60:
+        return []
+
+    signals = []
+    context = context or {}
+
+    _close = df["Close"]
+    _high = df["High"]
+    _low = df["Low"]
+    _volume = df["Volume"]
+    _atr_vals = atr(_high, _low, _close, 14)
+    _rsi14 = rsi(_close, 14)
+    _rsi50 = rsi(_close, 50)
+    _kc_upper, _kc_mid, _kc_lower = keltner_channels(_high, _low, _close, 20, 14, 1.5)
+    _bb_upper, _bb_mid, _bb_lower, _, _ = bollinger_bands(_close, 20, 2.0)
+
+    for i in range(55, len(df)):
+        if pd.isna(_atr_vals.iloc[i]) or _atr_vals.iloc[i] <= 0:
+            continue
+        if pd.isna(_kc_upper.iloc[i]) or pd.isna(_bb_upper.iloc[i]):
+            continue
+
+        cur_close = _close.iloc[i]
+        cur_atr = _atr_vals.iloc[i]
+        cur_rsi14 = _rsi14.iloc[i]
+        cur_rsi50 = _rsi50.iloc[i] if not pd.isna(_rsi50.iloc[i]) else 50
+
+        # Drawdown detection: significant drop from recent high
+        recent_high = _close.iloc[max(0, i - 30):i].max()
+        drawdown_pct = (recent_high - cur_close) / recent_high * 100
+        if drawdown_pct < 8:
+            continue  # Need meaningful drawdown (>= 8%)
+
+        # RSI recovery: RSI was oversold but now recovering (30-50 range)
+        if pd.isna(cur_rsi14) or cur_rsi14 < 25 or cur_rsi14 > 55:
+            continue
+
+        # Check RSI is rising (recovery in progress)
+        if i < 3:
+            continue
+        prev_rsi = _rsi14.iloc[i - 3]
+        if pd.isna(prev_rsi) or cur_rsi14 <= prev_rsi:
+            continue  # RSI must be rising
+
+        # Keltner squeeze: BB inside KC (volatility compression)
+        bb_width = _bb_upper.iloc[i] - _bb_lower.iloc[i]
+        kc_width = _kc_upper.iloc[i] - _kc_lower.iloc[i]
+        in_squeeze = bb_width < kc_width
+
+        # Keltner expansion: price breaking above KC mid after squeeze
+        if i < 2:
+            continue
+        was_squeezed = False
+        for j in range(max(0, i - 5), i):
+            if not pd.isna(_bb_upper.iloc[j]) and not pd.isna(_kc_upper.iloc[j]):
+                if (_bb_upper.iloc[j] - _bb_lower.iloc[j]) < (_kc_upper.iloc[j] - _kc_lower.iloc[j]):
+                    was_squeezed = True
+                    break
+
+        if not (in_squeeze or was_squeezed):
+            continue
+
+        # Price above KC mid = breakout direction is up
+        if cur_close < _kc_mid.iloc[i]:
+            continue
+
+        # Wider TP during deeper drawdowns (more room to recover)
+        if drawdown_pct > 20:
+            tp_mult, sl_mult = 3.0, 1.2
+            conf = 0.75
+        elif drawdown_pct > 12:
+            tp_mult, sl_mult = 2.5, 1.0
+            conf = 0.70
+        else:
+            tp_mult, sl_mult = 2.0, 1.0
+            conf = 0.65
+
+        tp = cur_close + tp_mult * cur_atr
+        sl = cur_close - sl_mult * cur_atr
+
+        signals.append(_base_signal(
+            "drawdown_keltner_recovery", symbol, "LONG", cur_close, conf,
+            f"Drawdown recovery + Keltner squeeze: drawdown={drawdown_pct:.0f}%, "
+            f"RSI recovering={cur_rsi14:.0f}, squeeze breakout above KC mid",
+            take_profit=tp,
+            stop_loss=sl,
+            risk_reward=round(tp_mult / sl_mult, 2),
+            drawdown_pct=round(drawdown_pct, 1),
+            source_system="genome_mutations_v2",
+            dna_hash=_dna_hash("drawdown_keltner_recovery", {
+                "dd": round(drawdown_pct), "rsi": round(cur_rsi14),
+            }),
+        ))
+        break
+
+    return signals
+
+
+# =========================================================================
+#  REGISTRY: All Super Mutation Strategies (5 original + 3 from optimization audit)
 # =========================================================================
 
 SUPER_MUTATION_STRATEGIES = {
@@ -1069,6 +1364,34 @@ SUPER_MUTATION_STRATEGIES = {
         "expected_wr": "65%+",
         "risk_reward": "adaptive (1.5-2.5:1)",
         "category": "meta_conviction",
+    },
+    # 2026-04-11: New mutations from scoring optimization audit
+    "regime_filtered_obv_divergence": {
+        "fn": regime_filtered_obv_divergence,
+        "description": "OBV divergence (61.5% WR parent) + regime filter to avoid ranging/bear",
+        "parents": ["st_obv_support_divergence (61.5% WR, PF 2.10, +202% PnL, 327 trades)",
+                     "regime_detector (RANGING=10% WR, TRENDING_DOWN=16.7% WR)"],
+        "expected_wr": "68%+",
+        "risk_reward": "2.0:1",
+        "category": "regime_filtered_momentum",
+    },
+    "fear_greed_obv_confluence": {
+        "fn": fear_greed_obv_confluence,
+        "description": "F&G contrarian (81.4% WR) + OBV confirmation for higher conviction",
+        "parents": ["st_fear_greed_contrarian (81.4% WR, PF 6.91, +1249% PnL, 787 trades)",
+                     "st_obv_support_divergence (61.5% WR, PF 2.10, 327 trades)"],
+        "expected_wr": "75%+",
+        "risk_reward": "2.0:1",
+        "category": "deep_value_contrarian",
+    },
+    "drawdown_keltner_recovery": {
+        "fn": drawdown_keltner_recovery,
+        "description": "Drawdown recovery RSI (65% WR) + Keltner squeeze for optimal entry timing",
+        "parents": ["drawdown_recovery_rsi_eth (65.2% WR, PF 3.20, +38% PnL)",
+                     "crypto_keltner_compression_expansion_v1 (57.9% WR, PF 2.77, +25% PnL)"],
+        "expected_wr": "65%+",
+        "risk_reward": "2.5:1",
+        "category": "recovery_squeeze",
     },
 }
 

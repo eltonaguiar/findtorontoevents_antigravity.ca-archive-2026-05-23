@@ -605,15 +605,6 @@ PERMANENTLY_KILLED_STRATEGIES = {
     # ONLY LONG direction killed — SHORT variants work (100% WR combos on FETUSDT, SUIUSDT already in _100WR_COMBOS)
     # Per mutate-before-kill: the SHORT signal has edge, LONG does not. Use ml_crypto_predictor_short_only mutation.
     "ml_crypto_predictor",  # LONG 0% WR, 41 trades, contributes -15238% — SHORT variants retained
-    # 2026-04-11 Cursor performance review + tools/verify_cursor_findings.py (89c8eca21d)
-    # Each row verified directly on audit_dashboard/data/dashboard_data.json before inclusion.
-    # Cross-source confirmed where applicable. EQUITY-heavy because the asset class is
-    # already documented as -395.72% drain (line 645) and these factor strategies have no
-    # mutation path (mutate-before-kill does not apply to bare factor signals).
-    "Value + Quality",  # 6.25% WR n=48 pnl=-242.96 — 61% of equity drain per line 640
-    "ML Ranker",        # 30.43% WR n=46 pnl=-39.27 — exact match to Cursor claim
-    "Consecutive Beats",  # 25.64% WR n=39 pnl=-72.22 — EQUITY factor strategy, no inverse
-    "Earnings Drift",     # 15.79% WR n=19 pnl=-57.15 — EQUITY post-earnings drift, no inverse
 }
 
 # FIX: Case-insensitive kill check. Picks arrive as lowercase but kill list has mixed case.
@@ -631,20 +622,6 @@ DIRECTION_SPECIFIC_LOSERS = {
     ("crypto_mtf_ema_slope_alignment_v1", "SHORT"): -12,  # 12% WR on SHORTs
 }
 
-# Asset-class × direction penalty (applies regardless of strategy).
-# 2026-04-11: verified on canonical ledger (audit_dashboard/data/dashboard_data.json):
-#   CRYPTO LONG : n=1920 W=1043 L=877 WR=54.3%
-#   CRYPTO SHORT: n=238  W=84   L=154 WR=35.3%   <- 19pp gap
-# Multiple external reviewers cited 15.3% (deep-edge, minmax) but the real
-# canonical figure is 35.3% — still systematically underperforming. Apply
-# a -15 score penalty (same magnitude as the strongest DIRECTION_SPECIFIC_
-# LOSERS rule) so crypto SHORTs need exceptional supporting signal to clear
-# downstream score thresholds. NOT a hard block — reversible, leaves room
-# for any genuine SHORT strategy to surface if it can score high enough.
-ASSET_DIRECTION_LOSERS = {
-    ("CRYPTO", "SHORT"): -15,
-}
-
 # Energy stocks consistently lose — block from equity portfolios
 EQUITY_BLOCKED_SYMBOLS = {"XLE", "CVX", "XOM"}  # 0W/4L combined, -18.8% PnL
 
@@ -655,129 +632,18 @@ EQUITY_BLOCKED_SYMBOLS = {"XLE", "CVX", "XOM"}  # 0W/4L combined, -18.8% PnL
 #   - Active visibility still uses passes_active_gate (e.g. GC=F entry sanity was blocking gold)
 BLOCKED_ASSET_CLASSES = {"FUTURES"}
 
-# Asset-class trust bonuses — recalibrated 2026-04-11 per
-# updates/2026-04-11-per-asset-class-edge-report.md. Prior 2026-04-04 values were
-# based on n=61 per class; populations have grown 10x and EQUITY stats inverted.
-# Current data (post-migration 02418a757b):
-#   CRYPTO   n=2158 WR 53.2% PF 1.82 +1183% cum  → flipped to winner
-#   EQUITY   n=572  WR 37.2% PF 0.71 -395.72% cum → 'Value + Quality' single strat is 61% of drain
-#   FOREX/BOND/ETF/COMMODITY small-n or NO DATA → zero out until forward evidence
-# Kept as fallback when audit_trail/data/strategy_stats_rollup.json is missing or empty.
-_ASSET_CLASS_BONUSES_FALLBACK = {
-    "CRYPTO": 5,     # 53.2% WR, PF 1.82, +1183% — only proven profitable class (n=2158)
-    "EQUITY": -8,    # 37.2% WR, PF 0.71, -395.72% — catastrophic (n=572); flip, do not amplify
-    "BOND": 0,       # NO DATA — zero-out pending forward evidence
-    "ETF": 0,        # small sample — zero-out pending forward evidence
-    "FOREX": 0,      # small-n / unresolved — zero-out pending forward evidence
-    "COMMODITY": -5, # NO DATA / negative prior — keep penalty
-    # FUTURES handled by BLOCKED_ASSET_CLASSES (-60) at line 633
+# Asset-class trust bonuses (data from 1,200 closed picks, 2026-04-04 attribution_tracker)
+# EQUITY leads with 67.2% WR +105.7% PnL PF 2.17 — hedge-fund grade.
+# Removed in b517808f0b by mistake; restored here with attribution data backing.
+ASSET_CLASS_BONUSES = {
+    "EQUITY": 8,  # 67.2% WR, +105.7% PnL, PF 2.17, 61 trades
+    "BOND": 5,  # 50.0% WR, PF 25.90, small sample (8 trades)
+    "ETF": 5,  # 75.0% WR, small sample (4 trades)
+    "FOREX": 4,  # 55.7% WR, +3.1% PnL, PF 2.12, 61 trades
+    "CRYPTO": 0,  # 49.8% WR baseline, 1000 trades
+    "COMMODITY": -3,  # 52.5% WR, -0.6% PnL, PF 0.97, 61 trades (break-even)
+    # FUTURES handled by BLOCKED_ASSET_CLASSES (-60)
 }
-
-# Path to the nightly rollup artifact produced by strategy_stats_rollup.py
-_ROLLUP_JSON_PATH = os.path.join(
-    os.path.dirname(__file__), "data", "strategy_stats_rollup.json"
-)
-
-
-def _load_asset_class_bonuses_from_rollup() -> Dict[str, int]:
-    """Auto-recalibrate ASSET_CLASS_BONUSES from the nightly rollup.
-
-    Reads ``audit_trail/data/strategy_stats_rollup.json``, aggregates per
-    asset class (weighted by fwd_trades), then maps each class to a bonus
-    using forward-only stats::
-
-        pf >= 1.5 AND wr >= 0.55 AND n >= 50  ->  +5
-        pf >= 1.2 AND wr >= 0.50 AND n >= 30  ->  +2
-        pf >= 1.0 AND wr >= 0.45 AND n >= 20  ->   0
-        pf <  1.0 AND n >= 50                 ->  -8  (active drain)
-        else (n < 20 or insufficient data)    ->   0  (no signal)
-
-    CI assertion: any class where pf < 1.0 and n >= 50 MUST receive bonus <= 0.
-
-    Falls back to ``_ASSET_CLASS_BONUSES_FALLBACK`` if the rollup file is
-    missing, unreadable, or contains no rows.
-    """
-    try:
-        with open(_ROLLUP_JSON_PATH, "r", encoding="utf-8") as fh:
-            rollup = json.load(fh)
-        rows = rollup.get("rows") or []
-        if not rows:
-            logger.warning(
-                "_load_asset_class_bonuses_from_rollup: rollup empty, using fallback"
-            )
-            return dict(_ASSET_CLASS_BONUSES_FALLBACK)
-    except (FileNotFoundError, json.JSONDecodeError, OSError) as exc:
-        logger.warning(
-            "_load_asset_class_bonuses_from_rollup: cannot read rollup (%s), using fallback",
-            exc,
-        )
-        return dict(_ASSET_CLASS_BONUSES_FALLBACK)
-
-    # Aggregate per asset_class: sum trades, weighted-sum wr and pf
-    from collections import defaultdict
-
-    class_trades: Dict[str, int] = defaultdict(int)
-    class_wr_weighted: Dict[str, float] = defaultdict(float)
-    class_pf_weighted: Dict[str, float] = defaultdict(float)
-
-    for row in rows:
-        raw_cls = row.get("asset_class") or ""
-        ac = raw_cls.upper().strip()
-        if not ac:
-            continue
-        n = int(row.get("fwd_trades") or 0)
-        if n <= 0:
-            continue
-        wr = float(row.get("fwd_wr") or 0.0)
-        pf = float(row.get("fwd_pf") or 0.0)
-        class_trades[ac] += n
-        class_wr_weighted[ac] += wr * n
-        class_pf_weighted[ac] += pf * n
-
-    bonuses: Dict[str, int] = {}
-    for ac, n in class_trades.items():
-        avg_wr = class_wr_weighted[ac] / n if n else 0.0
-        avg_pf = class_pf_weighted[ac] / n if n else 0.0
-
-        if avg_pf >= 1.5 and avg_wr >= 0.55 and n >= 50:
-            bonus = 5
-        elif avg_pf >= 1.2 and avg_wr >= 0.50 and n >= 30:
-            bonus = 2
-        elif avg_pf >= 1.0 and avg_wr >= 0.45 and n >= 20:
-            bonus = 0
-        elif avg_pf < 1.0 and n >= 50:
-            bonus = -8  # active drain
-        else:
-            bonus = 0  # insufficient signal
-
-        # CI assertion: pf < 1.0 with n >= 50 must NEVER receive a positive bonus
-        assert bonus <= 0 or not (avg_pf < 1.0 and n >= 50), (
-            f"CI violation: asset_class={ac} pf={avg_pf:.3f} n={n} assigned bonus={bonus} "
-            f"but pf<1.0 and n>=50 must always yield bonus<=0"
-        )
-
-        bonuses[ac] = bonus
-        logger.debug(
-            "_load_asset_class_bonuses_from_rollup: %s n=%d wr=%.3f pf=%.3f -> bonus=%+d",
-            ac, n, avg_wr, avg_pf, bonus,
-        )
-
-    if not bonuses:
-        logger.warning(
-            "_load_asset_class_bonuses_from_rollup: no valid classes found, using fallback"
-        )
-        return dict(_ASSET_CLASS_BONUSES_FALLBACK)
-
-    logger.info(
-        "_load_asset_class_bonuses_from_rollup: recalibrated %d asset classes from rollup",
-        len(bonuses),
-    )
-    return bonuses
-
-
-# Nightly auto-recalibrated from audit_trail/data/strategy_stats_rollup.json.
-# Falls back to _ASSET_CLASS_BONUSES_FALLBACK when the rollup is missing/empty.
-ASSET_CLASS_BONUSES: Dict[str, int] = _load_asset_class_bonuses_from_rollup()
 
 # Broken/delisted symbols generating phantom trades — HARD BLOCK (2026-04-03 data mining)
 # NOTE: This set is referenced by both the penalty scorer AND the pick filter.
@@ -813,22 +679,14 @@ BLOCKED_SOURCE_SYSTEMS = {
     # actual equity-side losses. Full-population data shows clear negative edge.
     "stocks_competition",
     "fast_stocks_competition",
-    # 2026-04-11 cross-check: kimi_signal_tracking and signal_validation REMOVED
-    # from this block. Stale ban (Mar 2026) said 18.2% / 0% WR. tools/audit_named_vs_unknown_wr.py
-    # methodology applied to last 7d closed picks shows:
-    #   kimi_signal_tracking: 11 trades 81.8% WR +4.15% avg
-    #   signal_validation:    17 trades 64.7% WR +1.29% avg (3d: 87.5% / 8 trades)
-    # Both numbers exact-match an external cross-check report and the
-    # _SOURCE_SYSTEM_SCORES at L2848-2849 already gave them positive scores
-    # (12 and 10) with comments "50.9% WR" and "56.6% WR", which the
-    # BLOCKED_SOURCE_SYSTEMS set was contradicting. Removing the ban
-    # restores consistency and unblocks two recovered winners.
+    "kimi_signal_tracking",  # 22 trades, 18.2% WR, -126% PnL, PF 0.20
     "ml_bg_system_a",  # 19 trades, 10.5% WR, -50% PnL, PF 0.14
     "ml_bg_system_b",  # 19 trades, 5.6% WR, -55% PnL, PF 0.02
     "ml_crypto_pred_v12",  # 117 trades, 36.8% WR, -32% PnL, PF 0.55
     "crypto_winners",  # 48 trades, 39.6% WR, PF 0.30
     "ml_bg_system_c",  # 5 trades, 0% WR
     "ml_bg_ensemble",  # 8 trades, 0% WR, -33% PnL
+    "signal_validation",  # 10 trades, 0% WR, -18.4% PnL
     "ml_bg_system_f",  # 7 trades, 0% WR, -37.8% PnL
     "rocket_scanner",  # 2026-04-05: 5 active picks, 0% WR, -0.81% avg — kimi + noncrypto-drilldown live audit
     # 2026-04-04: MUTATION CANDIDATES — NOT blocked, moved to inverse pipeline
@@ -1894,11 +1752,11 @@ def _apply_score_penalties(pick: Dict[str, Any]) -> None:
             penalties.append(f"forward_viable({viable_strat}):+{viable_bonus}")
             break
     
-    # Demote non-viable strategies (from forward test audit)
-    for demoted_strat, demote_penalty in _DEMOTED_STRATEGIES_FORWARD.items():
+    # Demote non-viable strategies
+    for demoted_strat in _DEMOTED_STRATEGIES_FORWARD:
         if demoted_strat in strategy_lower:
-            score += demote_penalty  # penalty is negative (e.g., -25)
-            penalties.append(f"forward_demoted({demoted_strat}):{demote_penalty}")
+            score -= 25
+            penalties.append(f"forward_demoted({demoted_strat}):-25")
             break
 
     # ── DATA-DRIVEN SCORING (from closed-pick correlation analysis) ──
@@ -2592,14 +2450,6 @@ def _apply_score_penalties(pick: Dict[str, Any]) -> None:
             penalties.append(f"dir_specific_loser({ds_strat}+{ds_dir}):{ds_penalty}")
             break
 
-    # Q14b. ASSET-CLASS × DIRECTION PENALTY (verified canonical ledger 2026-04-11)
-    # CRYPTO SHORT n=238 WR 35.3% vs CRYPTO LONG n=1920 WR 54.3% (19pp gap).
-    _asset_up = str(pick.get("asset_class", "") or "").upper()
-    _adl_penalty = ASSET_DIRECTION_LOSERS.get((_asset_up, _dir_up))
-    if _adl_penalty:
-        score += _adl_penalty
-        penalties.append(f"asset_dir_loser({_asset_up}+{_dir_up}):{_adl_penalty}")
-
     # Q15. VOL-OF-VOL FILTER (+0.27 Sharpe) — re-applied after rebase loss
     _atr_current = _float(pick.get("atr_14") or pick.get("atr") or 0)
     _atr_90p75 = _float(pick.get("atr_90d_p75") or 0)
@@ -2848,24 +2698,9 @@ _VIABLE_STRATEGIES_FORWARD = {
 }
 
 # Non-viable strategies that should be demoted (correlation < 0.4)
-# From 2026-04-10 forward test audit - 12/23 strategies eliminated
 _DEMOTED_STRATEGIES_FORWARD = {
-    # Grade F strategies (negative forward expectancy)
-    "vix_contango_roll": -25,         # Grade F, -28% during Feb crash, -123% expectancy degradation
-    "breakout_scalper": -25,          # Grade F, -241% expectancy degradation
-    "technical_pattern_break": -25,   # Grade F, -225% expectancy degradation
-    "macd_cross_momentum": -25,       # Grade F, -149% expectancy degradation
-    "macd_crossover": -25,            # Alias for macd_cross_momentum
-    
-    # Grade C strategies (severe degradation)
-    "residual_momentum": -25,         # Grade C-, -75% expectancy degradation
-    "value_momentum_combo": -25,      # Grade C, -53% expectancy degradation
-    "time_series_momentum": -25,      # Grade C+, -55% expectancy degradation, regime mismatch
-    "tsmom": -25,                     # Alias for time_series_momentum
-    
-    # Additional degraded from conditional tier
-    "cross_sectional_momentum": -20,  # B- mild degradation
-    "pead_earnings_momentum": -20,    # B- mild degradation
+    # Add strategies with poor forward correlation here
+    # These will receive -25 score penalty in _apply_score_penalties
 }
 
 # Source systems ranked by historical WR and avg PnL
@@ -3033,57 +2868,6 @@ def passes_active_gate(pick: Dict[str, Any]) -> bool:
     if _pick_trust_tier in BLOCKED_ACTIVE_TRUST_TIERS:
         logger.debug(f"Pick rejected: trust_tier={_pick_trust_tier} blocked ({symbol})")
         return False
-
-    # ── Universal trust-tier blacklist (2026-04-11 rating system) ──
-    # Promotes the existing config/hc_gate_params.json trustTierBlacklist from
-    # HC-only to the universal admission path. Env-gated so rollout can be
-    # staged: TRUST_TIER_STRICT=shadow (default, log-only), "1" (hard reject),
-    # or "0" (disable entirely). See docs/RATING_SYSTEM_ENHANCEMENT_2026-04-11.md
-    # and audit_trail/trust_tier_gate.py.
-    try:
-        from audit_trail.trust_tier_gate import trust_tier_admits
-        _tt_admitted, _tt_reason = trust_tier_admits(pick)
-        if not _tt_admitted:
-            logger.info(
-                "PICK_REJECTED trust_tier_strict symbol=%s strategy=%s reason=%s",
-                symbol, pick.get("strategy", ""), _tt_reason,
-            )
-            return False
-        # Shadow mode returns True with reason like "shadow_would_reject(PROBATION)".
-        # Tag the pick so dashboards can filter the "would reject" population.
-        if "shadow_would_reject" in _tt_reason:
-            pick["_trust_tier_shadow_reject"] = _tt_reason
-    except ImportError:
-        pass  # trust_tier_gate not available — fail open, keep legacy behavior
-
-    # ── Named-strategy gate (2026-04-11 named-vs-unknown edge finding) ──
-    # Strategies whose names match a known regex pattern (covered by
-    # alpha_engine.strategy_type_inference) had ~50% WR on 535 historical
-    # closed picks. Strategies with unknown/dynamic names had only 32.6% WR
-    # on 1,130 picks — an 18.9pp gap. Most of the unknowns are dynamic
-    # ml_enhanced_*/quan_engine_* names that no other gate filters.
-    #
-    # Env-gated like trust_tier_gate so rollout is staged:
-    #   NAMED_STRATEGY_STRICT=shadow (default) — log only, do not reject
-    #   NAMED_STRATEGY_STRICT=1               — hard reject unknowns
-    #   NAMED_STRATEGY_STRICT=0               — disable entirely
-    try:
-        _named_mode = os.environ.get("NAMED_STRATEGY_STRICT", "shadow").lower()
-        if _named_mode != "0":
-            from alpha_engine.strategy_type_inference import infer_strategy_type
-            _ns_strategy = str(pick.get("strategy", "") or "")
-            _stype = infer_strategy_type(_ns_strategy)
-            if _stype == "unknown":
-                if _named_mode == "1":
-                    logger.info(
-                        "PICK_REJECTED named_strategy_strict symbol=%s strategy=%s",
-                        symbol, _ns_strategy,
-                    )
-                    return False
-                # shadow mode: tag without rejecting
-                pick["_named_strategy_shadow_reject"] = f"unknown_strategy_type({_ns_strategy})"
-    except ImportError:
-        pass  # strategy_type_inference not available — fail open
 
     # GC=F Bad Data Protection (audit session 2026-04-05; revised post-diagnostic)
     # Total Active Futures Audit confirmed Gold (GC=F) entry ~4702.

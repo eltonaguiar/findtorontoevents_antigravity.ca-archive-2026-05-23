@@ -1,10 +1,10 @@
 # 🎛️ Optimization Report
 
-**Generated:** 2026-04-10T22:24:08.590661
+**Generated:** 2026-04-11T14:24:53.068799
 
 ## 📊 Overall Accuracy
-- **Total Signals:** 126
-- **Accuracy:** 63.0%
+- **Total Signals:** 127
+- **Accuracy:** 63.5%
 - **Target:** 65.0%
 
 ## 📈 Accuracy by Asset Class
@@ -23,7 +23,7 @@
 
 ## 🔧 Recent Tweaks
 
-**2026-04-10T22:24:08**
+**2026-04-11T14:24:51**
 - TIMEFRAME_OPTIMIZATION: XRP-USD
   - Reason: Accuracy 57.1% below target, best at 8h
   - Change: default → 8h
