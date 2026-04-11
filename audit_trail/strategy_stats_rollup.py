@@ -16,6 +16,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 from audit_trail.pick_outcome_ledger import LedgerRow, iter_rows
+from audit_trail.forward_only_trust_gate import classify_strategy
 
 _PF_SENTINEL = 999.0  # JSON-safe replacement for infinity
 
@@ -51,6 +52,14 @@ def _aggregate(rows: list[LedgerRow]) -> dict:
         pf = gross_win / gross_loss
     dates = sorted(r.closed_at for r in rows if r.closed_at)
     max_dd = _max_drawdown([r.pnl_pct for r in rows])
+    window_days = 0
+    if len(dates) >= 2:
+        try:
+            first = datetime.fromisoformat(dates[0].replace("Z", "+00:00"))
+            last = datetime.fromisoformat(dates[-1].replace("Z", "+00:00"))
+            window_days = (last - first).days
+        except (ValueError, TypeError):
+            window_days = 0
     return {
         "fwd_trades": trades,
         "fwd_wins": wins,
@@ -58,6 +67,7 @@ def _aggregate(rows: list[LedgerRow]) -> dict:
         "fwd_wr": round(wr, 6),
         "fwd_pf": round(pf, 6),
         "fwd_max_dd": round(max_dd, 6),
+        "fwd_window_days": window_days,
         "fwd_first_pick": dates[0] if dates else None,
         "fwd_last_pick": dates[-1] if dates else None,
     }
@@ -75,10 +85,11 @@ def build_rollup(ledger_path: Path) -> dict:
     rows_out = []
     for (asset_class, strategy), rows in sorted(groups.items()):
         agg = _aggregate(rows)
+        agg_with_tier = {**agg, "tier": classify_strategy(agg).value}
         rows_out.append({
             "asset_class": asset_class,
             "strategy": strategy,
-            **agg,
+            **agg_with_tier,
         })
     return {
         "generated_at": datetime.now(timezone.utc).isoformat(),

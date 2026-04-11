@@ -103,3 +103,29 @@ def test_pf_zero_losses_returns_sentinel(tmp_path):
     assert r["fwd_wr"] == 1.0
     # no losses — PF is recorded as 999.0 sentinel (finite for JSON)
     assert r["fwd_pf"] == 999.0
+
+
+# Task 6 additions: fwd_window_days + tier stamping
+
+from audit_trail.forward_only_trust_gate import TrustTier
+
+
+def test_rollup_includes_fwd_window_days(populated_ledger):
+    rollup = build_rollup(populated_ledger)
+    a = next(r for r in rollup["rows"] if r["strategy"] == "A")
+    # strategy A has 10 trades from 2026-01-01 to 2026-01-10 = 9 days window
+    assert a["fwd_window_days"] == 9
+
+
+def test_rollup_stamps_trust_tier(populated_ledger):
+    rollup = build_rollup(populated_ledger)
+    a = next(r for r in rollup["rows"] if r["strategy"] == "A")
+    # strategy A: 10 trades, 80% wr, pf 8.0, 9 day window
+    # Gate B-alt needs window >= 30 → fails → not PROVEN
+    # A-exception needs 25+ trades → fails
+    # 10 trades with 80% wr → WATCH (5+ trades, wr >= 45%)
+    assert a["tier"] == TrustTier.WATCH.value
+
+    b = next(r for r in rollup["rows"] if r["strategy"] == "B")
+    # strategy B: 10 trades, 30% wr → AVOID (5+ trades, wr < 35%)
+    assert b["tier"] == TrustTier.AVOID.value
