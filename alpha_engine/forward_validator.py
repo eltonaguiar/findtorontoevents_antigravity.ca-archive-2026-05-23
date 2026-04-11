@@ -727,13 +727,20 @@ def load_closed_picks() -> list[dict]:
             if not p.get("closed_at") and p.get("last_checked"):
                 p["closed_at"] = p["last_checked"]
                 dirty = True
-        # Normalize pnl_pct: some strategies write percentages (e.g. -62.18)
-        # instead of decimals (e.g. -0.6218). Standardize to decimal format.
-        for p in picks:
-            pnl = p.get('pnl_pct')
-            if pnl is not None and abs(pnl) > 1.0:
-                p['pnl_pct'] = round(pnl / 100.0, 6)
+        # Normalize pnl_pct using per-source unit detection (canonical fix,
+        # commit 5284010428). The previous `|v|>1 -> /100` per-row heuristic
+        # was BACKWARDS for the dense [0,1] percent-form band: percent-form
+        # rows like 0.50 (0.50% return) stayed at 0.50 and were then
+        # reinterpreted downstream as fraction 0.50 (50% return), inflating
+        # gross_loss 100x. See audit_trail/closed_picks_hygiene.normalize_pnl_units
+        # and docs/PNL_PCT_CONSUMER_AUDIT_2026-04-11.md.
+        try:
+            from audit_trail.closed_picks_hygiene import normalize_pnl_units
+            picks, _normalized = normalize_pnl_units(picks)
+            if _normalized:
                 dirty = True
+        except Exception as _e:  # pragma: no cover - defensive
+            print(f"  [normalize_pnl_units] skipped: {_e}")
         # Normalize confidence: some strategies write percentages (e.g. 62.7)
         # instead of decimals (e.g. 0.627). Standardize to 0.0-1.0.
         for p in picks:

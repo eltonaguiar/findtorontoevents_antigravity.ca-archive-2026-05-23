@@ -551,17 +551,25 @@ DIVERSITY_QUOTA_PCT = 0.50
 
 
 def normalize_pnl_format(picks: list[dict]) -> list[dict]:
-    """Ensure pnl_pct is always in decimal format (0.05 = 5%, not 5.0).
+    """Ensure pnl_pct is always in fraction (decimal) format (0.05 = 5%).
 
-    Some strategies write pnl_pct as percentages (e.g., -62.18 meaning -62.18%)
-    while others use decimals (e.g., -0.026 meaning -2.6%). This normalizes all
-    to decimal format at load time.
+    Uses per-source unit detection from
+    audit_trail/closed_picks_hygiene.normalize_pnl_units — the canonical fix
+    shipped in commit 5284010428. The previous `|v|>1 -> /100` per-row
+    heuristic was BACKWARDS for the dense [0,1] percent-form band
+    (percent-form 0.50 stayed at 0.50 and was then reinterpreted downstream
+    as 50% fraction, inflating losses 100x). See
+    docs/PNL_PCT_CONSUMER_AUDIT_2026-04-11.md.
+
+    Sample up to 50 |pnl_pct| rows per source_system, take the median; if
+    median > 0.3 -> percent form -> /100; else leave alone. Always emits
+    fraction form downstream, preserving the original in pnl_pct_raw.
     """
-    for p in picks:
-        pnl = p.get('pnl_pct')
-        if pnl is not None and abs(pnl) > 1.0:
-            # Likely percentage format, convert to decimal
-            p['pnl_pct'] = round(pnl / 100.0, 6)
+    try:
+        from audit_trail.closed_picks_hygiene import normalize_pnl_units
+        picks, _ = normalize_pnl_units(picks)
+    except Exception as _e:  # pragma: no cover - defensive
+        print(f"  [normalize_pnl_format] per-source detection unavailable: {_e}")
     return picks
 
 
