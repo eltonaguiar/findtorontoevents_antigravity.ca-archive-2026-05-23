@@ -1,106 +1,56 @@
 {
   "alerts": [
     {
+      "type": "SPC_INVESTIGATE",
+      "severity": "WARNING",
+      "message": "Rolling WR 0.550 above UCL 0.442 -- possible data leakage or survivorship bias",
+      "timestamp": "2026-04-11T07:30:15.922519+00:00"
+    },
+    {
       "type": "MODEL_FLAT",
       "severity": "WARNING",
-      "message": "Prediction variance 0.0049 < 0.01 -- model not discriminating between good and bad picks",
-      "timestamp": "2026-04-11T03:39:29.634401+00:00"
+      "message": "Prediction variance 0.0053 < 0.01 -- model not discriminating between good and bad picks",
+      "timestamp": "2026-04-11T07:30:15.922519+00:00"
     },
     {
       "type": "PSI_SHIFT",
       "severity": "CRITICAL",
-      "message": "PSI = 1.201 (threshold 0.2) -- prediction distribution has shifted significantly, retrain needed",
-      "timestamp": "2026-04-11T03:39:29.634401+00:00"
-    },
-    {
-      "type": "OUT_OF_DISTRIBUTION",
-      "severity": "WARNING",
-      "message": "FETUSDT (ml_enhanced_FETUSDT_1d_B_lightgbm) is OOD -- 2 features beyond 3.0 sigma, confidence reduced by 0.05",
-      "symbol": "FETUSDT",
-      "strategy": "ml_enhanced_FETUSDT_1d_B_lightgbm",
-      "timestamp": "2026-04-11T03:39:29.792580+00:00"
-    },
-    {
-      "type": "OUT_OF_DISTRIBUTION",
-      "severity": "WARNING",
-      "message": "ALGOUSDT (ml_enhanced_ALGOUSDT_15m_B_lightgbm) is OOD -- 2 features beyond 3.0 sigma, confidence reduced by 0.05",
-      "symbol": "ALGOUSDT",
-      "strategy": "ml_enhanced_ALGOUSDT_15m_B_lightgbm",
-      "timestamp": "2026-04-11T03:39:29.806914+00:00"
-    },
-    {
-      "type": "OUT_OF_DISTRIBUTION",
-      "severity": "WARNING",
-      "message": "EURJPY=X (ig_contrarian_sentiment) is OOD -- 2 features beyond 3.0 sigma, confidence reduced by 0.05",
-      "symbol": "EURJPY=X",
-      "strategy": "ig_contrarian_sentiment",
-      "timestamp": "2026-04-11T03:39:29.844965+00:00"
-    },
-    {
-      "type": "OUT_OF_DISTRIBUTION",
-      "severity": "WARNING",
-      "message": "HYPEUSDT (clone_hl_copy_ABC_41M) is OOD -- 2 features beyond 3.0 sigma, confidence reduced by 0.05",
-      "symbol": "HYPEUSDT",
-      "strategy": "clone_hl_copy_ABC_41M",
-      "timestamp": "2026-04-11T03:39:30.005414+00:00"
+      "message": "PSI = 1.581 (threshold 0.2) -- prediction distribution has shifted significantly, retrain needed",
+      "timestamp": "2026-04-11T07:30:15.922519+00:00"
     },
     {
       "type": "CONSECUTIVE_LOSSES",
       "severity": "CRITICAL",
-      "message": "Strategy 'quan_engine_scalp' has 20 consecutive losses -- should be auto-paused for 24h (verify risk_controls.py)",
-      "strategy": "quan_engine_scalp",
-      "streak": 20,
-      "timestamp": "2026-04-11T03:39:30.069313+00:00"
-    },
-    {
-      "type": "CONSECUTIVE_LOSSES",
-      "severity": "CRITICAL",
-      "message": "Strategy 'quan_engine_swing' has 33 consecutive losses -- should be auto-paused for 24h (verify risk_controls.py)",
-      "strategy": "quan_engine_swing",
-      "streak": 33,
-      "timestamp": "2026-04-11T03:39:30.069365+00:00"
-    },
-    {
-      "type": "CONSECUTIVE_LOSSES",
-      "severity": "CRITICAL",
-      "message": "Strategy 'quan_engine_position' has 18 consecutive losses -- should be auto-paused for 24h (verify risk_controls.py)",
+      "message": "Strategy 'quan_engine_position' has 12 consecutive losses -- should be auto-paused for 24h (verify risk_controls.py)",
       "strategy": "quan_engine_position",
-      "streak": 18,
-      "timestamp": "2026-04-11T03:39:30.069380+00:00"
+      "streak": 12,
+      "timestamp": "2026-04-11T07:30:15.990125+00:00"
     },
     {
       "type": "CONSECUTIVE_LOSSES",
       "severity": "CRITICAL",
-      "message": "Strategy 'stochrsi_macd_combo' has 10 consecutive losses -- should be auto-paused for 24h (verify risk_controls.py)",
-      "strategy": "stochrsi_macd_combo",
-      "streak": 10,
-      "timestamp": "2026-04-11T03:39:30.069410+00:00"
-    },
-    {
-      "type": "CONSECUTIVE_LOSSES",
-      "severity": "WARNING",
-      "message": "Strategy 'macd_rsi_confluence' has 5 consecutive losses -- should be auto-paused for 24h (verify risk_controls.py)",
-      "strategy": "macd_rsi_confluence",
-      "streak": 5,
-      "timestamp": "2026-04-11T03:39:30.069418+00:00"
+      "message": "Strategy 'quan_engine_swing' has 13 consecutive losses -- should be auto-paused for 24h (verify risk_controls.py)",
+      "strategy": "quan_engine_swing",
+      "streak": 13,
+      "timestamp": "2026-04-11T07:30:15.990146+00:00"
     }
   ],
   "summary": {
-    "total_alerts": 11,
-    "critical": 5,
-    "warning": 6,
+    "total_alerts": 5,
+    "critical": 3,
+    "warning": 2,
     "info": 0,
     "sizing_multiplier": 0.5
   },
   "spc": {
-    "status": "NORMAL",
-    "rolling_wr": 0.0,
-    "center_line": 0.2824
+    "status": "INVESTIGATE",
+    "rolling_wr": 0.55,
+    "center_line": 0.1829
   },
   "prediction_dist": {
-    "psi": 1.2008,
-    "mean_shift": 0.0476,
-    "current_var": 0.0049
+    "psi": 1.5809,
+    "mean_shift": 0.0478,
+    "current_var": 0.0053
   },
-  "updated_at": "2026-04-11T03:39:29.634401+00:00"
+  "updated_at": "2026-04-11T07:30:15.922519+00:00"
 }
