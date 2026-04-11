@@ -155,16 +155,21 @@ BANNED_SYSTEMS = {
     # "goldmine_2x_consensus",        # was 29% crypto WR, now EQUITY winner
     # "goldmine_3x_consensus",        # was 12% crypto WR, now EQUITY winner
     # 2026-04-11: Scoring optimization audit — forward-test data proves these are net destroyers.
-    # Each has 20+ trades, sub-35% WR, and deep negative PnL. Combined: -1820% across 1064 trades.
-    "claude_gainer_1h",               # 29.8% WR, 315 trades, -852% PnL, PF 0.29
-    "st_rsi_momentum_confluence",     # 32.1% WR, 318 trades, -366% PnL, PF 0.35
-    "Value + Quality",                # 7.8% WR, 51 trades, -251% PnL, PF 0.15
-    "Consecutive Beats",              # 20.3% WR, 59 trades, -137% PnL, PF 0.43
-    "Earnings Drift",                 # 12.9% WR, 31 trades, -103% PnL, PF 0.25
-    "st_bb_squeeze_expansion",        # 31.7% WR, 104 trades, -43% PnL, PF 0.33
-    "ML Ranker",                      # 30.4% WR, 46 trades, -39% PnL, PF 0.57
-    "lower_wick_absorption",          # 34.7% WR, 98 trades, -16% PnL, PF 0.58
-    "crypto_adx_pullback_trendresume_v1",  # 32.6% WR, 43 trades, -11% PnL, PF 0.60
+    # Cross-checked against recent_closed by asset class to avoid banning crypto winners.
+    "claude_gainer_1h",               # 29.8% WR 315 trades -852% PnL. Recent crypto: 46.7% WR but MMT -44% kills PnL.
+    # "st_rsi_momentum_confluence",   # UNBANNED 2026-04-11: Aggregate WR (32.1%) misleading.
+    #   Cross-check: recent crypto-only 103 trades = 55.3% WR +65.4% PnL. Second-half 52 trades = 94.2% WR +95.6% PnL.
+    #   last10_wr=60%. Strategy clearly improved. Antigravity bot c1319eb042 confirmed outperformance on crypto.
+    #   Old losses from early calibration dragged aggregate down. Keep alive for crypto, monitor.
+    "Value + Quality",                # 7.8% WR, 51 trades, -251% PnL, PF 0.15 — equity-only, no crypto trades
+    "Consecutive Beats",              # 20.3% WR, 59 trades, -137% PnL, PF 0.43 — equity-only, no crypto trades
+    "Earnings Drift",                 # 12.9% WR, 31 trades, -103% PnL, PF 0.25 — equity-only, no crypto trades
+    "st_bb_squeeze_expansion",        # 31.7% WR, 104 trades, -43% PnL, PF 0.33 — crypto 33% WR, -4.9% PnL, confirmed loser
+    "ML Ranker",                      # 30.4% WR, 46 trades, -39% PnL, PF 0.57 — equity 28% + forex 36%, no crypto edge
+    "lower_wick_absorption",          # 34.7% WR, 98 trades, -16% PnL, PF 0.58 — only 1 recent closed trade, keep banned
+    # "crypto_adx_pullback_trendresume_v1",  # UNBANNED 2026-04-11: Only 5 recent crypto trades (60% WR, +3.4%, all BTC).
+    #   Aggregate 43 trades (32.6% WR, -10.8%) is mixed, but recent BTC-specific trades show edge.
+    #   Small sample — unban and monitor. If next 20 trades < 45% WR, re-ban.
     "Dividend Aristocrats",               # 0% WR, 8 trades, -50% PnL — zero edge on equity div plays
 }
 
