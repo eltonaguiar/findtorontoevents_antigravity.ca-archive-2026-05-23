@@ -218,10 +218,23 @@ def pick_to_row(pick):
     if pnl is not None:
         pnl = round(pnl, 4)
 
+    # Normalize direction: BUY/STRONG_BUY -> LONG, SELL/STRONG_SELL -> SHORT
+    # (2026-04-11 data-quality fix per peer finding: 3,049 BUY-labeled picks at
+    # 28.6% WR vs 381 LONG-labeled at 48.0% WR — same semantic direction split
+    # by a label bug. Normalizing at the MySQL writer catches every path that
+    # flows through this sync, matching the _norm_direction helper already in
+    # sync_all_picks_to_mysql.py:172.)
+    _raw_dir = str(pick.get("direction") or pick.get("signal_type") or "").upper().strip()
+    if _raw_dir in ("BUY", "STRONG_BUY"):
+        _norm_dir = "LONG"
+    elif _raw_dir in ("SELL", "STRONG_SELL"):
+        _norm_dir = "SHORT"
+    else:
+        _norm_dir = _raw_dir
     return {
         "id": pick.get("id", "")[:100],
         "symbol": (pick.get("symbol") or "")[:20],
-        "direction": (pick.get("direction") or pick.get("signal_type") or "")[:10],
+        "direction": _norm_dir[:10],
         "strategy": (pick.get("strategy") or "")[:100],
         "entry_price": _safe_float(pick.get("entry_price")),
         "take_profit": _safe_float(pick.get("take_profit")),
