@@ -605,6 +605,17 @@ PERMANENTLY_KILLED_STRATEGIES = {
     # ONLY LONG direction killed — SHORT variants work (100% WR combos on FETUSDT, SUIUSDT already in _100WR_COMBOS)
     # Per mutate-before-kill: the SHORT signal has edge, LONG does not. Use ml_crypto_predictor_short_only mutation.
     "ml_crypto_predictor",  # LONG 0% WR, 41 trades, contributes -15238% — SHORT variants retained
+    # 2026-04-11 leaderboard cull (peer e81e7ee5a6 verified on dashboard_data.json):
+    # Conservative criteria: fwd_trades>=30, fwd_wr<=35, fwd_pf<=0.7, fwd_total_pnl<=-20
+    "Value + Quality",           # n=51 WR 7.8% PF 0.15 PnL -251.27 (leaderboard cull)
+    "volume_spike_breakout",     # n=189 WR 33.9% PF 0.49 PnL -158.35
+    "Consecutive Beats",         # n=59 WR 20.3% PF 0.43 PnL -136.86
+    "Earnings Drift",            # n=31 WR 12.9% PF 0.25 PnL -102.54
+    "st_bb_squeeze_expansion",   # n=104 WR 31.7% PF 0.33 PnL -43.27
+    "ML Ranker",                 # n=46 WR 30.4% PF 0.57 PnL -39.27
+    # 2026-04-11 user-flagged non-crypto drain fix:
+    "Dividend Aristocrats",      # n=8 WR 0.0% PnL -49.6 — EQUITY drain
+    "futures_mean_reversion",    # n=2 catastrophic -88.8% single-pick tail risk
 }
 
 # FIX: Case-insensitive kill check. Picks arrive as lowercase but kill list has mixed case.
