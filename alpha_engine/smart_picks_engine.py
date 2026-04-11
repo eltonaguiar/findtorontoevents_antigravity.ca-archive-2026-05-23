@@ -36,6 +36,105 @@ except ImportError:
 _RISK_POLICY = load_risk_policy() or {}
 _POLICY_FLAGS = _RISK_POLICY.get("policy_flags", {}) or {}
 
+
+# ---------------------------------------------------------------------------
+# Winrate filter — derived from winrate_filter.py analysis of 3,652 closed
+# picks on 2026-04-11. Headline findings:
+#   confidence 0.8 bucket = 70.69% WR (n=116, SWEET SPOT)
+#   confidence 0.7 bucket = 19.50% WR (n=1,231, WORST)
+#   BUY label  = 28.63% WR (n=3,049)  vs  LONG label = 48.03% (n=381)
+#   volume_spike_breakout = 11.11% WR (n=36, DEAD)
+#
+# Reads alpha_engine/data/winrate_filter_config.json at process start and
+# rejects any pick that fails min_confidence, is on the blacklist, or whose
+# direction label is BUY (normalized to LONG). Missing config file = no-op
+# so rolling out is safe.
+# ---------------------------------------------------------------------------
+
+_WINRATE_FILTER_MODE = os.environ.get("WINRATE_FILTER_MODE", "shadow").lower()
+
+def _load_winrate_filter_config() -> dict:
+    p = _DATA / "winrate_filter_config.json"
+    try:
+        return json.loads(p.read_text(encoding="utf-8"))
+    except (FileNotFoundError, json.JSONDecodeError, OSError):
+        return {}
+
+_WINRATE_CFG = _load_winrate_filter_config()
+
+
+def _apply_winrate_filter(picks: list) -> tuple[list, dict]:
+    """Filter picks per the winrate_filter_config.json policy.
+
+    Two modes via WINRATE_FILTER_MODE env var:
+        "shadow" (default) — log what would be rejected, pass everything through
+        "strict"           — actually reject rejected picks
+
+    In both modes, BUY direction is normalized to LONG unconditionally since
+    that is a label bug, not a rejection rule.
+    """
+    if not _WINRATE_CFG:
+        return picks, {"mode": "disabled", "reason": "no_config_file"}
+
+    thresholds = _WINRATE_CFG.get("thresholds", {}) or {}
+    min_conf = float(thresholds.get("min_confidence", 0.0))
+    blacklist = set(_WINRATE_CFG.get("strategy_blacklist", []) or [])
+    symbol_blacklist = set(_WINRATE_CFG.get("symbol_blacklist", []) or [])
+    label_normalized = 0
+    rejected_low_conf = []
+    rejected_blacklist = []
+    admitted = []
+
+    for p in picks:
+        # Label bug normalization (always applied, both modes).
+        direction_raw = str(p.get("direction", "")).upper()
+        if direction_raw == "BUY":
+            p["direction"] = "LONG"
+            p.setdefault("_winrate_filter", {})["label_normalized_from"] = "BUY"
+            label_normalized += 1
+        elif direction_raw == "SELL":
+            p["direction"] = "SHORT"
+            p.setdefault("_winrate_filter", {})["label_normalized_from"] = "SELL"
+            label_normalized += 1
+
+        # Rejection checks.
+        conf = float(p.get("confidence", 0) or 0)
+        strat = str(p.get("strategy", "") or "").strip()
+        sym = str(p.get("symbol", "") or "").strip().upper()
+        sym_bare = sym.split(":")[-1] if ":" in sym else sym
+        if conf < min_conf:
+            rejected_low_conf.append((sym, conf))
+            continue
+        if strat in blacklist:
+            rejected_blacklist.append((sym, strat))
+            continue
+        if sym_bare in symbol_blacklist:
+            rejected_blacklist.append((sym, f"symbol:{sym_bare}"))
+            continue
+        admitted.append(p)
+
+    stats = {
+        "mode": _WINRATE_FILTER_MODE,
+        "min_confidence": min_conf,
+        "blacklist_size": len(blacklist),
+        "total_in": len(picks),
+        "label_normalized": label_normalized,
+        "would_reject_low_conf": len(rejected_low_conf),
+        "would_reject_blacklist": len(rejected_blacklist),
+        "admitted": len(admitted),
+    }
+    log.info(
+        "winrate_filter mode=%s normalized=%d would_reject_conf=%d "
+        "would_reject_blacklist=%d admitted=%d/%d",
+        _WINRATE_FILTER_MODE, label_normalized,
+        len(rejected_low_conf), len(rejected_blacklist),
+        len(admitted), len(picks),
+    )
+    if _WINRATE_FILTER_MODE == "strict":
+        return admitted, stats
+    # shadow mode — let everything through, but the label normalization sticks
+    return picks, stats
+
 # ---------------------------------------------------------------------------
 # ML-composite ranking — replaces elite_score as primary ranker.
 # Weights derived from Spearman correlation with realised PnL:
@@ -100,8 +199,8 @@ def _compute_ml_composite(pick: dict) -> tuple[float, str]:
             return (round(score, 4), "ml_composite_tier_discount")
         return (round(score, 4), "ml_composite")
     else:
-        # Fallback path — apply penalty so it doesn't beat real composite picks.
-        # Base: conf * 0.8 * 0.5 = conf * 0.4 (halved from old).
+        # Fallback path — confidence without model evidence should never rank
+        # alongside true ml_composite picks. Keep it as a weak tiebreaker only.
         ml_null_penalty = 0.4
         if bool(_POLICY_FLAGS.get("disable_non_crypto_ml_null_penalty_v2")):
             _raw_ac = (
@@ -112,17 +211,18 @@ def _compute_ml_composite(pick: dict) -> tuple[float, str]:
             if _raw_ac and _raw_ac != "CRYPTO":
                 ml_null_penalty = 1.0
         score = conf * 0.8 * ml_null_penalty
-        # Single-source picks take additional -20% hit (no consensus backing)
         agreeing = int(pick.get("agreement_count", 0) or 0)
         if agreeing < 2:
-            score *= 0.8
+            score *= 0.5
             score *= _claude_penalty * _tier_penalty
+            score = min(score, 0.12)
             if _claude_penalty < 1.0:
                 return (round(score, 4), "confidence_fallback_solo_claude_discount")
             if _tier_penalty < 1.0:
                 return (round(score, 4), "confidence_fallback_solo_tier_discount")
             return (round(score, 4), "confidence_fallback_solo")
         score *= _claude_penalty * _tier_penalty
+        score = min(score, 0.24)
         if _claude_penalty < 1.0:
             return (round(score, 4), "confidence_fallback_claude_discount")
         if _tier_penalty < 1.0:
@@ -749,13 +849,18 @@ def _non_crypto_policy_block_reason(source_pick, scored_pick):
 
     # Use ml_composite as primary admission score; fall back to elite_score
     # elite_score has r=-0.001 with PnL, so it should not gate admissions alone
-    _ml_comp_val, _ = _compute_ml_composite(source_pick)
+    _ml_comp_val, _ml_method = _compute_ml_composite(source_pick)
+    _has_real_ml = source_pick.get("ml_score") is not None and _as_float(
+        source_pick.get("ml_score"), default=0.0
+    ) > 0
     elite = _as_float(
         source_pick.get("elite_score", source_pick.get("score", 0)), default=0.0
     )
     # Pass if EITHER ml_composite is reasonable (>0.3) OR elite_score meets threshold
     if _ml_comp_val < 0.3 and elite < policy["min_score"]:
         return f"score:{elite:.1f}|ml:{_ml_comp_val:.2f}"
+    if not _has_real_ml and elite < policy["min_score"]:
+        return f"fallback_without_ml:{elite:.1f}|{_ml_method}"
 
     trades = max(
         int(_as_float(source_pick.get("strat_fwd_trades"), default=0)),
@@ -1902,9 +2007,18 @@ def run():
             _clamp_tp_sl(result)
         _tier = str(result.get("trust_tier") or p.get("trust_tier") or "").upper()
         _smart_score = _to_float(result.get("smart_score"), 0.0)
-        if _tier in _tier_blacklist and _smart_score >= _conviction_min_score:
-            excluded["trust_tier_blocked"] += 1
-            continue
+        # TRUST_TIER_STRICT: default "1" = block high-scoring blacklisted tiers (existing behavior).
+        # "0" / "off" = disable tier exclusion. "shadow" = admit pick but tag would-block.
+        _tts = os.environ.get("TRUST_TIER_STRICT", "1").strip().lower()
+        _tier_would_block = _tier in _tier_blacklist and _smart_score >= _conviction_min_score
+        if _tier_would_block:
+            if _tts in ("shadow",):
+                result["_trust_tier_shadow_would_block"] = True
+            elif _tts in ("0", "off", "false", "no"):
+                pass
+            else:
+                excluded["trust_tier_blocked"] += 1
+                continue
         _conf = _to_float(result.get("confidence"), 0.0)
         if _conf > 1.0:
             _conf = _conf / 100.0
@@ -2440,6 +2554,15 @@ def run():
         len(top_position),
     )
 
+    # 2026-04-11 winrate filter — normalizes BUY->LONG label bug and
+    # optionally rejects low-confidence / blacklisted strategies. Runs in
+    # shadow mode by default (WINRATE_FILTER_MODE env var). See
+    # _apply_winrate_filter docstring.
+    top, winrate_filter_stats = _apply_winrate_filter(top)
+    top_scalp, _ = _apply_winrate_filter(top_scalp)
+    top_swing, _ = _apply_winrate_filter(top_swing)
+    top_position, _ = _apply_winrate_filter(top_position)
+
     nc_in_portfolio = sum(1 for p in top if p.get("quarantine") == "non_crypto_pool")
     output = {
         "generated_at": now.isoformat(),
@@ -2458,6 +2581,7 @@ def run():
         "picks": top,
         "excluded_reasons": excluded,
         "concentration_probation_stats": concentration_probation_stats,
+        "winrate_filter_stats": winrate_filter_stats,
     }
     out_path = _DATA / "smart_picks.json"
     out_path.write_text(json.dumps(output, indent=2), encoding="utf-8")
