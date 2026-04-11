@@ -119,10 +119,35 @@ def ingest_claude_gainer_ml(src: Path, ledger_path: Path) -> int:
     return append_rows(ledger_path, rows)
 
 
+def ingest_copy_trader_intel(src: Path, ledger_path: Path) -> int:
+    """Ingest copy_trader_intel closed picks files.
+
+    Handles clone_closed_picks.json, highscore_closed_picks.json,
+    closed_trades.json. After peer's 2026-04-11 accounting fix
+    (commit 02418a757b), these files have status in {WON, LOST, FLAT,
+    CLOSED, EXPIRED} instead of always 'CLOSED'.
+    """
+    data = json.loads(Path(src).read_text(encoding="utf-8"))
+    if isinstance(data, list):
+        picks = data
+    else:
+        picks = (data.get("picks") or data.get("closed_picks")
+                 or data.get("trades") or [])
+    rows = [
+        r for r in (
+            _row_from_upstream(source_system="copy_trader_intel", pick=p,
+                               default_strategy="copy_trader")
+            for p in picks
+        ) if r is not None
+    ]
+    return append_rows(ledger_path, rows)
+
+
 _SOURCES = {
     "kimi": ingest_kimi_riseoftheclaw,
     "rapid_fire": ingest_rapid_fire,
     "claude_gainer": ingest_claude_gainer_ml,
+    "copy_trader_intel": ingest_copy_trader_intel,
 }
 
 

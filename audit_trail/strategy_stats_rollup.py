@@ -73,12 +73,19 @@ def _aggregate(rows: list[LedgerRow]) -> dict:
     }
 
 
+_CLOSED_STATES = frozenset({
+    "closed", "CLOSED", "WON", "LOST", "WIN", "LOSS",
+    "FLAT", "TP_HIT", "SL_HIT", "TIME_EXPIRED", "EXPIRED",
+    "closed_won", "closed_lost",
+})
+
+
 def build_rollup(ledger_path: Path) -> dict:
     groups: dict[tuple[str, str], list[LedgerRow]] = defaultdict(list)
     for row in iter_rows(ledger_path):
         if row.signal_type != "forward":
             continue
-        if row.status != "closed":
+        if row.status not in _CLOSED_STATES:
             continue
         groups[(row.asset_class, row.strategy)].append(row)
 

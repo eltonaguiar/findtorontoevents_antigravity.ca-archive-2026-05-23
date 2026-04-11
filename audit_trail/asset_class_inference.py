@@ -32,7 +32,7 @@ def infer_asset_class(symbol: str | None, explicit: str | None = None) -> str:
         'bond', 'unknown'.
     """
     if explicit:
-        return explicit
+        return str(explicit).strip().lower()
     if not symbol:
         return "unknown"
 
