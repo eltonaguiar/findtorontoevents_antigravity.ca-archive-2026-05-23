@@ -515,7 +515,14 @@ PERMANENTLY_KILLED_STRATEGIES = {
     "winner_pattern_precursor",
     "inverse_winner_pattern_precursor",
     # Rapid Fire now_picks.json banned strategies (2026-04-02 leak fix: 183/500 picks were from these)
-    "macd_crossover",  # 25-31% WR LONG/SHORT, 139 leaked picks
+    # 2026-04-11 defensive re-affirm vs PR #78 (feat/audit-enhancements-v3):
+    # parallel session proposed KEEP based on mc_macd_crossover.json bootstrap
+    # mean WR 66.7% on n=15 — but same file verdict=OVERFIT (1/4 robustness checks
+    # pass: bootstrap_wr_ci=F, permutation_significant=F, walk_forward_stable=T,
+    # multi_symbol_robust=F). Lifetime ledger (audit_dashboard/data/dashboard_data.json
+    # leaderboard) n=91, fwd_wr=35.2%, fwd_pf=0.63, fwd_last10_wr=20%, fwd_total_pnl=-76.7
+    # — net loser. Keep the hard kill regardless of PR #78 merge outcome.
+    "macd_crossover",  # n=91 fwd_wr 35.2% pf 0.63 pnl -76.7; MC verdict=OVERFIT (alpha_engine/data/monte_carlo_results/mc_macd_crossover.json); also 25-31% WR LONG/SHORT, 139 leaked picks
     "rsi_overbought",  # 29% WR SHORT, -17.1% PnL, 44 leaked picks
     # 0% WR strategies ( bleeding capital, identified 2026-03-26)
     "stoch-rsi-crypto",  # 0% WR, -$4,000
@@ -577,7 +584,10 @@ PERMANENTLY_KILLED_STRATEGIES = {
     # (block all 15m models, keep 1h/4h/1d)
     # Portfolio optimization kills (2026-03-29 analysis)
     # Data: quan_engine_position 0% WR, 13/13 SL exits, TAOUSDT only
-    "quan_engine_scalp",  # 25% WR, 1793 trades, -352.88% PnL — worst strategy by total loss
+    # 2026-04-11 defensive re-affirm: alpha_engine/data/strategy_performance.json
+    # lifetime n=448, win_rate=0.239, profit_factor=0.298, total_pnl_dollar=-152525.27,
+    # sharpe=-7.584. Catastrophic loser across every cut.
+    "quan_engine_scalp",  # n=448 WR 23.9% PF 0.298 PnL -$152525.27 sharpe -7.58 (alpha_engine/data/strategy_performance.json); also 25% WR/1793 trades historical, worst strategy by total loss
     "quan_engine_position",  # 0% WR, -$995, 100% SL exits
     # Data: maplestax 12% WR, -4.98% avg PnL, score=1
     "maplestax_vwap_cbc_flip",  # 12% WR, avg score=1, -4.98% avg PnL
@@ -806,6 +816,18 @@ BLOCKED_SYMBOLS = {
     "TRXUSDT",  # -10,064% PnL (103% of ALL negative crypto PnL). Blacklisted 2026-04-02.
     "JTOUSDT",  # n=41, 22.0% WR, -31% PnL (QUANT_FORENSIC_REVIEW 2026-04-11 Appendix A)
     "SHIBUSDT",  # n=7, 0% WR, -10% PnL (QUANT_FORENSIC_REVIEW 2026-04-11 Appendix A)
+    # 2026-04-11 verified on raw PERCENT-form data from dashboard_data.json
+    # (n>=10, WR<26%, negative PnL — clear losers, not borderline noise)
+    "DYDXUSDT",  # n=12, 25.0% WR, -12.7% PnL
+    "ESPUSDT",   # n=10, 20.0% WR, -8.6% PnL
+    # 2026-04-11 added by tools/audit_per_symbol_bleed.py TIER_1 sweep —
+    # Each verified across multiple strategies (5+ distinct strategies traded
+    # the symbol, all net negative). Both meet hard criteria: n>=20, WR<=35%,
+    # total PnL<=-10%, distinct_strategies>=2. Cross-strategy bleed indicates
+    # symbol-level problem (liquidity, adverse selection, data quality), not
+    # strategy-level — system-wide block is the right surface.
+    "NIO",       # n=23, 34.8% WR, -15.44% PnL across 6 strategies (worst single trade -7.89%)
+    "EURJPY=X",  # n=21, 19.1% WR, -15.43% PnL across 5 strategies (worst single trade -13.55%)
 }
 
 # ── Dashboard Visibility Filters: Hard-rejects that suppress picks ──
