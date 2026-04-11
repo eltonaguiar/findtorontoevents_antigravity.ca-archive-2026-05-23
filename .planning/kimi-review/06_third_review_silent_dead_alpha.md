@@ -3,6 +3,11 @@
 ## TL;DR
 A 3rd external reviewer flagged "Bitget scraper 403s since April 4" and pointed at the AUDIT.md claim that **Connors RSI-2 on SPY/QQQ is the only proven system** in the entire repo. Both claims verified. Investigation uncovered a **CRITICAL** silent failure: the proven equity alpha generator has not produced live picks for at least 24 hours due to a 1-line ImportError in the equities CI workflow on `main`.
 
+## UPDATE 2026-04-11 14:07 UTC — Finding 1 RESOLVED, Finding 2 redirected
+- Finding 1: `origin/main` already had the phantom-import fix when re-fetched. Triggered run `24284094603` on main via `gh workflow run`: **GREEN ✅** in 2m24s. New commit `e6d882a` pushed to main with first-ever `non_crypto_agent/data/equities_picks.json`. Workflow is healed.
+- Finding 2: corrected diagnosis. `connors_rsi2_scanner` in `equity_strategies.py:598` IS wired into the workflow (functionally equivalent to standalone `alpha_engine/connors_rsi2.py`). Today's run produced 0 raw picks because the strategy is correctly being conservative (no symbol matched RSI-2 < 5 + above 200-day SMA today). The standalone file is dead-duplicate code, not silent dead alpha.
+- **NEW Finding 4: aggregation gap.** ZERO `connors_rsi2*`, `triple_rsi*`, or any equities-agent strategy closed picks in `audit_dashboard/data/dashboard_data.json`. The equities scanner writes to `non_crypto_agent/data/equities_picks.json`, but nothing aggregates that file into the canonical ledger. The IDE-selected review confirms: all `non_crypto_agent/data/*.json` files are `quality: 0` / `picks: []` and unconsumed. The real P1 is the `non_crypto_agent` → `dashboard_data.json` aggregation pipe is missing.
+
 ## Finding 1 — CRITICAL: equities-agent.yml broken on main
 **Status:** broken on `main`, **fixed on `copilot/micro-futures-scoring-hardening`** (commit `d7fad43444`).
 
