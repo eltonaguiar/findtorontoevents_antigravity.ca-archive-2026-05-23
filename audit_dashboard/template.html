@@ -7747,6 +7747,177 @@ function renderOverview() {
     }
   }
 
+  // ── 2-Hour Timeframe Stats: Opened vs Closed by Asset Class ──
+  (function render2hTimeframeStats() {
+    const allActive = D.picks?.active || [];
+    const allClosed = D.picks?.recent_closed || [];
+    if (!allActive.length && !allClosed.length) return;
+
+    function parseTS(ts) {
+      if (!ts) return null;
+      try {
+        var s = String(ts).trim();
+        if (s.endsWith('Z')) s = s.slice(0, -1) + '+00:00';
+        return new Date(s);
+      } catch(e) { return null; }
+    }
+
+    var refNow = new Date();
+    var allTimestamps = allActive.map(function(p){ return parseTS(p.timestamp); })
+      .concat(allClosed.map(function(p){ return parseTS(p.closed_at); }))
+      .filter(function(t){ return t && !isNaN(t.getTime()); });
+    if (allTimestamps.length) {
+      var maxT = allTimestamps.reduce(function(a,b){ return a > b ? a : b; });
+      if (maxT > refNow) refNow = maxT;
+    }
+
+    var NUM_BUCKETS = 12;
+    var BUCKET_MS = 2 * 60 * 60 * 1000;
+    var buckets = [];
+    for (var bi = 0; bi < NUM_BUCKETS; bi++) {
+      var bEnd = new Date(refNow.getTime() - bi * BUCKET_MS);
+      var bStart = new Date(bEnd.getTime() - BUCKET_MS);
+      buckets.push({ start: bStart, end: bEnd, opened: {}, closed: {}, openTotal: 0, closeTotal: 0, openWins: 0, closedPnlSum: 0 });
+    }
+
+    allActive.forEach(function(p) {
+      var t = parseTS(p.timestamp);
+      if (!t || isNaN(t.getTime())) return;
+      for (var i = 0; i < buckets.length; i++) {
+        if (t >= buckets[i].start && t < buckets[i].end) {
+          var ac = p.asset_class || 'OTHER';
+          buckets[i].opened[ac] = (buckets[i].opened[ac] || 0) + 1;
+          buckets[i].openTotal++;
+          break;
+        }
+      }
+    });
+
+    allClosed.forEach(function(p) {
+      var t = parseTS(p.closed_at);
+      if (!t || isNaN(t.getTime())) return;
+      for (var i = 0; i < buckets.length; i++) {
+        if (t >= buckets[i].start && t < buckets[i].end) {
+          var ac = p.asset_class || 'OTHER';
+          buckets[i].closed[ac] = (buckets[i].closed[ac] || 0) + 1;
+          buckets[i].closeTotal++;
+          if (p.pnl_pct != null) {
+            if (p.pnl_pct > 0) buckets[i].openWins++;
+            buckets[i].closedPnlSum += p.pnl_pct;
+          }
+          break;
+        }
+      }
+    });
+
+    var allAC = {};
+    buckets.forEach(function(b) {
+      Object.keys(b.opened).forEach(function(k){ allAC[k] = true; });
+      Object.keys(b.closed).forEach(function(k){ allAC[k] = true; });
+    });
+    var acList = Object.keys(allAC).sort();
+    var acColors = {CRYPTO:'#f7931a',EQUITY:'#60a5fa',FOREX:'#a78bfa',COMMODITY:'#22c55e',BOND:'#6b7280',ETF:'#06b6d4',FUTURES:'#ec4899',SPORTS:'#f59e0b',OTHER:'#9ca3af'};
+
+    function fmtBucketTime(d) {
+      var h = d.getUTCHours(); var m = d.getUTCMinutes();
+      var mo = d.getUTCMonth()+1; var dd = d.getUTCDate();
+      return (mo<10?'0':'')+mo+'-'+(dd<10?'0':'')+dd+' '+(h<10?'0':'')+h+':'+(m<10?'0':'')+m;
+    }
+
+    var maxBarVal = 1;
+    buckets.forEach(function(b) {
+      if (b.openTotal > maxBarVal) maxBarVal = b.openTotal;
+      if (b.closeTotal > maxBarVal) maxBarVal = b.closeTotal;
+    });
+
+    var tRows = '';
+    buckets.forEach(function(b, idx) {
+      var label = fmtBucketTime(b.start) + ' \u2192 ' + fmtBucketTime(b.end) + ' UTC';
+      var openParts = acList.map(function(ac) {
+        var n = b.opened[ac] || 0;
+        return n > 0 ? '<span style="background:'+((acColors[ac]||'#666'))+'33;color:'+(acColors[ac]||'#ccc')+';padding:1px 5px;border-radius:3px;font-size:11px;margin:1px">'+ac+':'+n+'</span>' : '';
+      }).filter(Boolean).join(' ');
+      var closeParts = acList.map(function(ac) {
+        var n = b.closed[ac] || 0;
+        return n > 0 ? '<span style="background:'+((acColors[ac]||'#666'))+'33;color:'+(acColors[ac]||'#ccc')+';padding:1px 5px;border-radius:3px;font-size:11px;margin:1px">'+ac+':'+n+'</span>' : '';
+      }).filter(Boolean).join(' ');
+      var closedWR = b.closeTotal > 0 && b.openWins != null ? (b.openWins / b.closeTotal * 100).toFixed(0) + '%' : '\u2014';
+      var closedAvgPnl = b.closeTotal > 0 ? (b.closedPnlSum / b.closeTotal) : null;
+      var pnlStr = closedAvgPnl != null ? (closedAvgPnl >= 0 ? '+' : '') + closedAvgPnl.toFixed(2) + '%' : '\u2014';
+      var pnlColor = closedAvgPnl != null ? (closedAvgPnl >= 0 ? 'var(--green)' : 'var(--red)') : 'var(--text-dim)';
+      var openBarW = maxBarVal > 0 ? Math.round(b.openTotal / maxBarVal * 100) : 0;
+      var closeBarW = maxBarVal > 0 ? Math.round(b.closeTotal / maxBarVal * 100) : 0;
+      var recency = idx === 0 ? ' \u2728' : '';
+      tRows += '<tr style="border-bottom:1px solid rgba(255,255,255,0.04)' + (idx===0 ? ';background:rgba(34,197,94,0.04)' : '') + '">'
+        + '<td style="font-size:11px;white-space:nowrap;color:var(--text-dim)">' + label + recency + '</td>'
+        + '<td class="num" style="font-weight:600;color:var(--cyan)">' + b.openTotal + '<div style="background:var(--cyan);height:3px;border-radius:2px;margin-top:2px;width:'+openBarW+'%;opacity:0.5"></div></td>'
+        + '<td style="font-size:11px">' + (openParts || '<span style="color:var(--text-dim)">\u2014</span>') + '</td>'
+        + '<td class="num" style="font-weight:600;color:var(--yellow)">' + b.closeTotal + '<div style="background:var(--yellow);height:3px;border-radius:2px;margin-top:2px;width:'+closeBarW+'%;opacity:0.5"></div></td>'
+        + '<td style="font-size:11px">' + (closeParts || '<span style="color:var(--text-dim)">\u2014</span>') + '</td>'
+        + '<td class="num" style="color:' + pnlColor + ';font-weight:600">' + pnlStr + '</td>'
+        + '<td class="num" style="color:var(--text-dim)">' + closedWR + '</td>'
+        + '</tr>';
+    });
+
+    var totalOpened = buckets.reduce(function(a,b){ return a + b.openTotal; }, 0);
+    var totalClosed = buckets.reduce(function(a,b){ return a + b.closeTotal; }, 0);
+    var totalClosedWins = buckets.reduce(function(a,b){ return a + b.openWins; }, 0);
+    var totalClosedPnl = buckets.reduce(function(a,b){ return a + b.closedPnlSum; }, 0);
+    var overallWR = totalClosed > 0 ? (totalClosedWins / totalClosed * 100).toFixed(1) + '%' : '\u2014';
+    var overallAvgPnl = totalClosed > 0 ? totalClosedPnl / totalClosed : 0;
+
+    var summaryAC = {};
+    buckets.forEach(function(b) {
+      acList.forEach(function(ac) {
+        if (!summaryAC[ac]) summaryAC[ac] = { opened: 0, closed: 0 };
+        summaryAC[ac].opened += (b.opened[ac] || 0);
+        summaryAC[ac].closed += (b.closed[ac] || 0);
+      });
+    });
+    var acSummaryRows = acList.map(function(ac) {
+      var s = summaryAC[ac];
+      if (s.opened === 0 && s.closed === 0) return '';
+      return '<tr>'
+        + '<td>' + acBadge(ac) + '</td>'
+        + '<td class="num" style="color:var(--cyan);font-weight:600">' + s.opened + '</td>'
+        + '<td class="num" style="color:var(--yellow);font-weight:600">' + s.closed + '</td>'
+        + '<td class="num" style="color:var(--text-dim)">' + (s.opened + s.closed) + '</td>'
+        + '</tr>';
+    }).filter(Boolean).join('');
+
+    el('tab-overview').innerHTML += '\n'
+      + '<div style="cursor:pointer;display:flex;align-items:center;gap:8px;margin:24px 0 8px" onclick="var t=document.getElementById(\'ov-2h-body\');t.style.display=t.style.display===\'none\'?\'block\':\'none\';this.querySelector(\'.ov-arrow\').textContent=t.style.display===\'none\'?\'\u25B6\':\'\u25BC\'">'
+      + '<span class="ov-arrow" style="font-size:12px;color:var(--text-dim)">\u25BC</span>'
+      + '<h2 style="margin:0">\u23F1 2-Hour Timeframe Stats <span style="font-size:12px;color:var(--text-dim);font-weight:400">-- Opened vs Closed by Asset Class (last 24h)</span></h2>'
+      + '</div>'
+      + '<div id="ov-2h-body">'
+      + '<p style="color:var(--text-dim);font-size:12px;margin:0 0 8px">Pick activity in 2-hour windows. Shows how many picks were <span style="color:var(--cyan)">opened</span> vs <span style="color:var(--yellow)">closed</span> in each interval, broken down by asset class. Closed-pick WR and avg PnL per window help identify hot/cold trading periods.</p>'
+      + '<div style="display:flex;gap:12px;margin-bottom:12px;flex-wrap:wrap">'
+      + '<span style="font-size:12px;padding:4px 10px;background:rgba(6,182,212,0.1);border-radius:4px;color:var(--cyan)">\u2197 ' + totalOpened + ' opened</span>'
+      + '<span style="font-size:12px;padding:4px 10px;background:rgba(245,158,11,0.1);border-radius:4px;color:var(--yellow)">\u2198 ' + totalClosed + ' closed</span>'
+      + '<span style="font-size:12px;padding:4px 10px;background:var(--card);border-radius:4px;color:var(--text-dim)">WR: ' + overallWR + '</span>'
+      + '<span style="font-size:12px;padding:4px 10px;background:var(--card);border-radius:4px;color:' + (overallAvgPnl >= 0 ? 'var(--green)' : 'var(--red)') + '">Avg PnL: ' + (overallAvgPnl >= 0 ? '+' : '') + overallAvgPnl.toFixed(2) + '%</span>'
+      + '</div>'
+      + '<div style="display:flex;gap:20px;flex-wrap:wrap;margin-bottom:16px">'
+      + '<div style="flex:1;min-width:300px">'
+      + '<h3 style="margin:0 0 6px;font-size:13px;color:var(--text-bright)">Timeline</h3>'
+      + '<table class="data-table" style="font-size:12px"><thead><tr>'
+      + '<th style="min-width:160px">Window (UTC)</th>'
+      + '<th class="num" style="color:var(--cyan)">Opened</th><th>By Asset</th>'
+      + '<th class="num" style="color:var(--yellow)">Closed</th><th>By Asset</th>'
+      + '<th class="num">Avg PnL</th><th class="num">WR</th>'
+      + '</tr></thead><tbody>' + tRows + '</tbody></table>'
+      + '</div>'
+      + '<div style="min-width:200px">'
+      + '<h3 style="margin:0 0 6px;font-size:13px;color:var(--text-bright)">24h Asset Summary</h3>'
+      + '<table class="data-table" style="font-size:12px"><thead><tr>'
+      + '<th>Asset</th><th class="num" style="color:var(--cyan)">Opened</th><th class="num" style="color:var(--yellow)">Closed</th><th class="num">Total</th>'
+      + '</tr></thead><tbody>' + acSummaryRows + '</tbody></table>'
+      + '</div>'
+      + '</div>'
+      + '</div>';
+  })();
+
   // Wire drill-down links
   document.querySelectorAll('.drill-link').forEach(a => {
     a.addEventListener('click', (e) => {
