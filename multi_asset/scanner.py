@@ -240,6 +240,20 @@ RISK_PARAMS = {
     "penny":      (-0.12, 0.25, 5),
 }
 
+# Non-crypto quality thresholds (aligned with pick_quality_monitor.py policy)
+NON_CRYPTO_MIN_CONFIDENCE = 0.50
+MIN_RR_GATE = 1.5
+NON_CRYPTO_DISTANCE_LIMITS = {
+    "forex": {"tp_max_pct": 5.0, "sl_max_pct": 3.0},
+    "commodity": {"tp_max_pct": 15.0, "sl_max_pct": 10.0},
+    "futures": {"tp_max_pct": 20.0, "sl_max_pct": 15.0},
+    "equity": {"tp_max_pct": 30.0, "sl_max_pct": 20.0},
+    "stock": {"tp_max_pct": 30.0, "sl_max_pct": 20.0},
+    "stocks": {"tp_max_pct": 30.0, "sl_max_pct": 20.0},
+    "etf": {"tp_max_pct": 30.0, "sl_max_pct": 20.0},
+    "bond": {"tp_max_pct": 10.0, "sl_max_pct": 5.0},
+}
+
 
 # ---------------------------------------------------------------------------
 # Correlation groups — max 3 picks per correlated group
@@ -573,6 +587,92 @@ def _sanitize(obj):
 
 def _pick_id(strategy: str, symbol: str, dt: str) -> str:
     return f"{strategy}::{symbol}::{dt}"
+
+
+def _to_float(value):
+    try:
+        return float(value)
+    except (TypeError, ValueError):
+        return None
+
+
+def _pct_distance(a: float, b: float) -> float:
+    if a <= 0:
+        return float("inf")
+    return abs(b - a) / abs(a) * 100.0
+
+
+def _validate_non_crypto_signal_quality(sig: dict) -> list[str]:
+    """
+    Validate pre-entry quality for non-crypto signals.
+    Returns a list of issue codes; empty list means signal is valid.
+    """
+    category = str(sig.get("category", "")).lower()
+    if category in ("crypto", "meme"):
+        return []
+
+    issues = []
+    direction = str(sig.get("direction", "")).upper()
+    entry = _to_float(sig.get("entry_price"))
+    tp = _to_float(sig.get("take_profit"))
+    sl = _to_float(sig.get("stop_loss"))
+    confidence = _to_float(sig.get("confidence"))
+    rr = _to_float(sig.get("risk_reward"))
+
+    if not entry or entry <= 0:
+        issues.append("invalid_entry")
+        return issues
+
+    if direction not in ("LONG", "SHORT"):
+        issues.append("invalid_direction")
+        return issues
+
+    if not tp or tp <= 0:
+        issues.append("missing_tp")
+    if not sl or sl <= 0:
+        issues.append("missing_sl")
+
+    if tp and tp > 0:
+        if direction == "LONG" and tp <= entry:
+            issues.append("tp_wrong_side")
+        elif direction == "SHORT" and tp >= entry:
+            issues.append("tp_wrong_side")
+
+    if sl and sl > 0:
+        if direction == "LONG" and sl >= entry:
+            issues.append("sl_wrong_side")
+        elif direction == "SHORT" and sl <= entry:
+            issues.append("sl_wrong_side")
+
+    if confidence is None or confidence < NON_CRYPTO_MIN_CONFIDENCE:
+        issues.append("low_confidence")
+
+    if rr is None or rr < MIN_RR_GATE:
+        issues.append("low_rr")
+
+    limits = NON_CRYPTO_DISTANCE_LIMITS.get(category)
+    if limits and tp and tp > 0:
+        if _pct_distance(entry, tp) > limits["tp_max_pct"]:
+            issues.append("tp_too_far")
+    if limits and sl and sl > 0:
+        if _pct_distance(entry, sl) > limits["sl_max_pct"]:
+            issues.append("sl_too_far")
+
+    return issues
+
+
+def _apply_non_crypto_quality_gate(signals: list[dict]) -> tuple[list[dict], dict[str, int]]:
+    """Filter non-crypto signals that fail minimum quality constraints."""
+    kept = []
+    rejected: dict[str, int] = {}
+    for sig in signals:
+        issues = _validate_non_crypto_signal_quality(sig)
+        if not issues:
+            kept.append(sig)
+            continue
+        for issue in set(issues):
+            rejected[issue] = rejected.get(issue, 0) + 1
+    return kept, rejected
 
 
 # ---------------------------------------------------------------------------
@@ -2688,8 +2788,16 @@ def main():
             else:
                 print(f"    Commodity/futures strategies: no signals")
 
+    # --- Non-crypto quality gate: filter invalid TP/SL/confidence/distance upfront ---
+    pre_quality = len(new_signals)
+    new_signals, rejected_quality = _apply_non_crypto_quality_gate(new_signals)
+    quality_removed = pre_quality - len(new_signals)
+    if quality_removed > 0:
+        print(f"  [QUALITY GATE] Filtered {quality_removed} non-crypto signals pre-entry")
+        for issue, count in sorted(rejected_quality.items(), key=lambda kv: kv[1], reverse=True):
+            print(f"    - {issue}: {count}")
+
     # --- RR Gate: Mercury data shows RR>=1.5 lifts WR 39%->68% ---
-    MIN_RR_GATE = 1.5
     pre_rr = len(new_signals)
     new_signals = [s for s in new_signals if s.get("risk_reward", 0) >= MIN_RR_GATE]
     rr_removed = pre_rr - len(new_signals)
