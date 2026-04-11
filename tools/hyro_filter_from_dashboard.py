@@ -50,6 +50,13 @@ def _load_winrate_cfg() -> dict:
 _HYRO_WINRATE_CFG = _load_winrate_cfg()
 
 
+def _to_float_safe(v, default: float = 0.0) -> float:
+    try:
+        return float(v) if v is not None else default
+    except (TypeError, ValueError):
+        return default
+
+
 def _apply_hyro_winrate_filter(picks: list) -> tuple[list, dict]:
     """Mirror of smart_picks_engine._apply_winrate_filter for hyrotrader picks.
 
@@ -631,6 +638,42 @@ def main() -> int:
                 f"would_reject_blacklist={wr_stats.get('would_reject_blacklist', 0)} "
                 f"admitted={wr_stats.get('admitted', 0)}/{wr_stats.get('total_in', 0)}"
             )
+
+    # 2026-04-11: apply prop-challenge gate (5 HyroTrader rules).
+    # Shadow mode by default; enable hard reject with PROP_CHALLENGE_GATE=strict.
+    # The gate needs: challenge config + account_snapshot (already in `out`
+    # after build_output merged them from the base file), plus today's
+    # realized/unrealized pnl (best-effort from journal).
+    if isinstance(out.get("picks"), list):
+        try:
+            from alpha_engine.prop_challenge_gate import prop_challenge_gate
+            challenge_cfg = out.get("challenge") or merge_base.get("challenge", {})
+            account_state = dict(out.get("account_snapshot") or merge_base.get("account_snapshot", {}))
+            # Best-effort: derive today's realized pnl from the snapshot
+            eq = _to_float_safe(account_state.get("equity_usdt"), 5000.0)
+            day_start = _to_float_safe(account_state.get("day_start_equity_usdt"), eq)
+            account_state.setdefault("today_realized_pnl_usdt", eq - day_start)
+            account_state.setdefault("today_unrealized_pnl_usdt", 0.0)
+            gate_mode = os.environ.get("PROP_CHALLENGE_GATE", "shadow").lower()
+            gate_result = prop_challenge_gate(
+                out["picks"], challenge_cfg, account_state,
+                conservative=True,
+            )
+            out["prop_challenge_gate_stats"] = gate_result.summary()
+            out["prop_challenge_gate_rejected"] = gate_result.rejected
+            if gate_mode == "strict":
+                out["picks"] = gate_result.accepted
+            if not args.json_only:
+                s = gate_result.summary()
+                print(
+                    f"  prop_challenge_gate mode={gate_mode} "
+                    f"accepted={s['accepted_count']} rejected={s['rejected_count']} "
+                    f"breaches={s['breach_count']} "
+                    f"by_reason={s['rejections_by_reason']}"
+                )
+        except (ImportError, Exception) as exc:
+            if not args.json_only:
+                print(f"  prop_challenge_gate skipped: {exc}")
 
     if args.json_only:
         print(json.dumps(out, indent=2))
