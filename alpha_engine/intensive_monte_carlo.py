@@ -70,12 +70,13 @@ def load_and_combine():
             pnl = p.get("pnl_pct", 0.0)
             if pnl is None:
                 pnl = 0.0
-            # Normalize: closed_picks stores pnl_pct as fraction (0.01 = 1%)
-            # Check range to auto-detect
-            if abs(pnl) < 1.0:
-                pnl_pct = pnl * 100.0  # convert fraction to percent
-            else:
-                pnl_pct = pnl
+            # 2026-04-11: removed backwards `if abs(pnl)<1: *=100` heuristic.
+            # Comment claimed "closed_picks stores pnl_pct as fraction" — WRONG.
+            # Canonical convention is PERCENT form (2.0 = 2%). Multiplying sub-1%
+            # trades by 100 inflated them 100x, corrupting Monte-Carlo input.
+            # Per docs/PNL_PCT_CONSUMER_AUDIT_2026-04-11.md and ground-truth
+            # verification in fc79cd60ae.
+            pnl_pct = pnl
             trade = _normalize_trade(p, pnl_pct, source="closed_picks")
             if tid and tid not in seen_ids:
                 seen_ids.add(tid)

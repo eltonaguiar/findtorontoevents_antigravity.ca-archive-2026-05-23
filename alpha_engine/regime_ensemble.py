@@ -558,13 +558,19 @@ def backtest_regime_weights():
         filtered_total = wins_filtered + losses_filtered
         wr_filtered = (wins_filtered / filtered_total * 100) if filtered_total > 0 else 0
 
+        # 2026-04-11: removed dual-path `*100 if <100 else as-is` heuristic
+        # at lines 564 and 567. Under canonical PERCENT convention
+        # (fc79cd60ae / docs/PNL_PCT_CONSUMER_AUDIT_2026-04-11.md), a 5%
+        # cumulative regime PnL (=5.0) got multiplied to 500 — completely
+        # wrong. The upstream pnl_total is already a sum of per-trade
+        # percent values; store as-is.
         results[regime] = {
             "original_trades": total,
             "original_wr": round(wr_original, 1),
-            "original_pnl": round(pnl_total * 100, 2) if abs(pnl_total) < 100 else round(pnl_total, 2),
+            "original_pnl": round(pnl_total, 2),
             "filtered_trades": filtered_total,
             "filtered_wr": round(wr_filtered, 1),
-            "filtered_pnl": round(pnl_filtered * 100, 2) if abs(pnl_filtered) < 100 else round(pnl_filtered, 2),
+            "filtered_pnl": round(pnl_filtered, 2),
             "trades_removed": total - filtered_total,
             "wr_improvement": round(wr_filtered - wr_original, 1),
         }
