@@ -11,18 +11,27 @@ Gate B-alt (forward-only baseline):
     fwd_pf >= 1.3
     fwd_max_dd <= 0.15
     fwd_window_days >= 30
+    fwd_wr_wilson_lower_95 >= 0.45     (added 2026-04-11: CI floor)
+    fwd_halves_stable != False         (added 2026-04-11: curve-fit detector)
 
 A-exception (forward-only exceptional, skips the window requirement):
     fwd_trades >= 25
     fwd_wr >= 0.65
     fwd_pf >= 1.8
     fwd_max_dd <= 0.10
+    fwd_wr_wilson_lower_95 >= 0.55     (added 2026-04-11: stricter CI floor)
+    fwd_halves_stable != False         (added 2026-04-11: curve-fit detector)
 
 Lower tiers follow stamp_pick_quality.py conventions:
     WATCH   fwd_trades >= 5 AND fwd_wr >= 0.45
     MONITOR fwd_trades >= 3 OR fwd_wr >= 0.35
     AVOID   fwd_trades >= 5 AND fwd_wr < 0.35
     UNKNOWN otherwise
+
+Wilson / halves fields are populated by audit_trail/strategy_stats_rollup.py
+and backed by audit_trail/trust_tier_gate.py helpers. If a legacy rollup
+artifact lacks these fields, the checks degrade gracefully (missing Wilson
+defaults to fwd_wr itself; missing halves_stable defaults to True = pass).
 """
 from __future__ import annotations
 
@@ -43,6 +52,7 @@ GATE_B_ALT = {
     "fwd_pf": 1.3,
     "fwd_max_dd": 0.15,
     "fwd_window_days": 30,
+    "fwd_wr_wilson_lower_95": 0.45,
 }
 
 A_EXCEPTION = {
@@ -50,7 +60,27 @@ A_EXCEPTION = {
     "fwd_wr": 0.65,
     "fwd_pf": 1.8,
     "fwd_max_dd": 0.10,
+    "fwd_wr_wilson_lower_95": 0.55,
 }
+
+
+def _wilson_floor(stats: dict) -> float:
+    """Read the Wilson lower-95 bound if present, else fall back to raw WR so
+    legacy rollup artifacts (no Wilson field) don't get penalized by the gate.
+    """
+    wilson = stats.get("fwd_wr_wilson_lower_95")
+    if wilson is None:
+        return float(stats.get("fwd_wr", 0.0))
+    return float(wilson)
+
+
+def _halves_stable(stats: dict) -> bool:
+    """Return True unless the halves stability flag is explicitly False.
+    Missing/None defaults to True so legacy artifacts pass through."""
+    stable = stats.get("fwd_halves_stable")
+    if stable is None:
+        return True
+    return bool(stable)
 
 
 def _passes_gate_b_alt(stats: dict) -> bool:
@@ -60,6 +90,8 @@ def _passes_gate_b_alt(stats: dict) -> bool:
         and stats.get("fwd_pf", 0.0) >= GATE_B_ALT["fwd_pf"]
         and stats.get("fwd_max_dd", 1.0) <= GATE_B_ALT["fwd_max_dd"]
         and stats.get("fwd_window_days", 0) >= GATE_B_ALT["fwd_window_days"]
+        and _wilson_floor(stats) >= GATE_B_ALT["fwd_wr_wilson_lower_95"]
+        and _halves_stable(stats)
     )
 
 
@@ -69,6 +101,8 @@ def _passes_a_exception(stats: dict) -> bool:
         and stats.get("fwd_wr", 0.0) >= A_EXCEPTION["fwd_wr"]
         and stats.get("fwd_pf", 0.0) >= A_EXCEPTION["fwd_pf"]
         and stats.get("fwd_max_dd", 1.0) <= A_EXCEPTION["fwd_max_dd"]
+        and _wilson_floor(stats) >= A_EXCEPTION["fwd_wr_wilson_lower_95"]
+        and _halves_stable(stats)
     )
 
 
