@@ -25,6 +25,8 @@ def _apply_net_loser_cap(score: float, forward_wr: float, avg_pnl_pct: float) ->
 
     Returns (capped_score, reason_or_none).
     """
+    # 2026-04-11: thresholds updated to PERCENT form per canonical pnl_pct convention.
+    # Previous values (-0.01 etc.) were 100x too aggressive.
     if avg_pnl_pct is None:
         return score, None
     try:
@@ -33,7 +35,7 @@ def _apply_net_loser_cap(score: float, forward_wr: float, avg_pnl_pct: float) ->
     except (TypeError, ValueError):
         return score, None
 
-    if avg < -0.01:  # avg pnl below -1% as fraction
+    if avg < -1.0:  # avg pnl below -1% (percent form)
         capped = min(score, 50.0)
         if capped < score:
             return capped, f"net_loser_avg_pnl<{avg:.4f}"

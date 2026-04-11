@@ -30,6 +30,7 @@ sys.path.insert(0, str(REPO_ROOT))
 
 from audit_trail.db import get_connection
 from audit_trail.recorder import derive_asset_class, compute_dedup_hash
+from audit_trail.closed_picks_hygiene import normalize_pnl_units
 
 # ── Extended asset class derivation ──
 
@@ -327,6 +328,9 @@ class Backfiller:
         if not picks:
             return
 
+        # 2026-04-11: replaced backwards |v|>=1 hygiene with canonical per-batch detection (commit 5284010428)
+        picks, _norm_count = normalize_pnl_units(picks)
+
         count = 0
         for p in picks:
             sym = _norm_symbol(p.get("symbol", p.get("pair", "")))
@@ -353,8 +357,8 @@ class Backfiller:
             exit_price = _safe_float(p.get("exit_price", p.get("exitPrice")))
             pnl = _safe_float(p.get("pnl_pct", p.get("realized_pnl_pct",
                               p.get("gross_pnl_pct", p.get("net_pnl_pct")))))
-            if pnl and 0 < abs(pnl) < 1:
-                pnl = pnl * 100
+            # 2026-04-11: replaced backwards |v|>=1 hygiene with canonical per-batch detection (commit 5284010428)
+            # Per-row magnitude guess removed — batch-level normalize_pnl_units() above handles units.
             status = _norm_status(p.get("status", ""), exit_price)
             exit_reason = p.get("exit_reason", p.get("close_reason", ""))
             ac = derive_asset_class_ext(sym, source, entry)
@@ -527,9 +531,14 @@ class Backfiller:
         if not rows:
             return
 
+        # 2026-04-11: replaced backwards |v|>=1 hygiene with canonical per-batch detection (commit 5284010428)
+        _batch_dicts = [dict(r) for r in rows]
+        for _d in _batch_dicts:
+            _d.setdefault("source_system", source_name)
+        _batch_dicts, _norm_count = normalize_pnl_units(_batch_dicts)
+
         count = 0
-        for row in rows:
-            d = dict(row)
+        for d in _batch_dicts:
             sym = _norm_symbol(d.get("symbol", d.get("pair", d.get("ticker", ""))))
             if not sym:
                 continue
@@ -548,8 +557,8 @@ class Backfiller:
             exit_price = _safe_float(d.get("exit_price", d.get("exitPrice")))
             pnl = _safe_float(d.get("pnl_pct", d.get("realized_pnl_pct",
                               d.get("gross_pnl_pct", d.get("pnl")))))
-            if pnl and 0 < abs(pnl) < 1:
-                pnl = pnl * 100
+            # 2026-04-11: replaced backwards |v|>=1 hygiene with canonical per-batch detection (commit 5284010428)
+            # Per-row magnitude guess removed — batch-level normalize_pnl_units() above handles units.
             conf = _safe_float(d.get("confidence", d.get("ml_score",
                                d.get("score", 0.5))))
             if conf and conf > 1:
