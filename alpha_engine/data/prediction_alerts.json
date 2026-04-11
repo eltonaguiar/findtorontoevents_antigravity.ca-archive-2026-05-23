@@ -1,42 +1,24 @@
 {
   "alerts": [
     {
+      "type": "SPC_INVESTIGATE",
+      "severity": "WARNING",
+      "message": "Rolling WR 0.700 above UCL 0.629 -- possible data leakage or survivorship bias",
+      "timestamp": "2026-04-11T11:55:33.227226+00:00"
+    },
+    {
       "type": "PSI_SHIFT",
       "severity": "CRITICAL",
-      "message": "PSI = 2.019 (threshold 0.2) -- prediction distribution has shifted significantly, retrain needed",
-      "timestamp": "2026-04-11T08:42:26.702701+00:00"
+      "message": "PSI = 1.645 (threshold 0.2) -- prediction distribution has shifted significantly, retrain needed",
+      "timestamp": "2026-04-11T11:55:33.227226+00:00"
     },
     {
-      "type": "CONSECUTIVE_LOSSES",
-      "severity": "CRITICAL",
-      "message": "Strategy 'quan_engine_scalp' has 8 consecutive losses -- should be auto-paused for 24h (verify risk_controls.py)",
-      "strategy": "quan_engine_scalp",
-      "streak": 8,
-      "timestamp": "2026-04-11T08:42:26.909716+00:00"
-    },
-    {
-      "type": "CONSECUTIVE_LOSSES",
-      "severity": "CRITICAL",
-      "message": "Strategy 'quan_engine_position' has 18 consecutive losses -- should be auto-paused for 24h (verify risk_controls.py)",
-      "strategy": "quan_engine_position",
-      "streak": 18,
-      "timestamp": "2026-04-11T08:42:26.909752+00:00"
-    },
-    {
-      "type": "CONSECUTIVE_LOSSES",
-      "severity": "CRITICAL",
-      "message": "Strategy 'quan_engine_swing' has 33 consecutive losses -- should be auto-paused for 24h (verify risk_controls.py)",
-      "strategy": "quan_engine_swing",
-      "streak": 33,
-      "timestamp": "2026-04-11T08:42:26.909779+00:00"
-    },
-    {
-      "type": "CONSECUTIVE_LOSSES",
-      "severity": "CRITICAL",
-      "message": "Strategy 'stochrsi_macd_combo' has 10 consecutive losses -- should be auto-paused for 24h (verify risk_controls.py)",
-      "strategy": "stochrsi_macd_combo",
-      "streak": 10,
-      "timestamp": "2026-04-11T08:42:26.909811+00:00"
+      "type": "OUT_OF_DISTRIBUTION",
+      "severity": "WARNING",
+      "message": "HG=F (futures_bb_mean_reversion) is OOD -- 2 features beyond 3.0 sigma, confidence reduced by 0.05",
+      "symbol": "HG=F",
+      "strategy": "futures_bb_mean_reversion",
+      "timestamp": "2026-04-11T11:55:33.725446+00:00"
     },
     {
       "type": "CONSECUTIVE_LOSSES",
@@ -44,7 +26,7 @@
       "message": "Strategy 'ml_enhanced_POLUSDT_1d_B_lightgbm' has 5 consecutive losses -- should be auto-paused for 24h (verify risk_controls.py)",
       "strategy": "ml_enhanced_POLUSDT_1d_B_lightgbm",
       "streak": 5,
-      "timestamp": "2026-04-11T08:42:26.910037+00:00"
+      "timestamp": "2026-04-11T11:55:33.726321+00:00"
     },
     {
       "type": "CONSECUTIVE_LOSSES",
@@ -52,25 +34,49 @@
       "message": "Strategy 'ml_enhanced_TRXUSDT_1d_B_lightgbm' has 17 consecutive losses -- should be auto-paused for 24h (verify risk_controls.py)",
       "strategy": "ml_enhanced_TRXUSDT_1d_B_lightgbm",
       "streak": 17,
-      "timestamp": "2026-04-11T08:42:26.910058+00:00"
+      "timestamp": "2026-04-11T11:55:33.726345+00:00"
+    },
+    {
+      "type": "CONSECUTIVE_LOSSES",
+      "severity": "CRITICAL",
+      "message": "Strategy 'stochrsi_macd_combo' has 10 consecutive losses -- should be auto-paused for 24h (verify risk_controls.py)",
+      "strategy": "stochrsi_macd_combo",
+      "streak": 10,
+      "timestamp": "2026-04-11T11:55:33.726387+00:00"
+    },
+    {
+      "type": "CONSECUTIVE_LOSSES",
+      "severity": "CRITICAL",
+      "message": "Strategy 'quan_engine_position' has 18 consecutive losses -- should be auto-paused for 24h (verify risk_controls.py)",
+      "strategy": "quan_engine_position",
+      "streak": 18,
+      "timestamp": "2026-04-11T11:55:33.726913+00:00"
+    },
+    {
+      "type": "CONSECUTIVE_LOSSES",
+      "severity": "CRITICAL",
+      "message": "Strategy 'quan_engine_swing' has 33 consecutive losses -- should be auto-paused for 24h (verify risk_controls.py)",
+      "strategy": "quan_engine_swing",
+      "streak": 33,
+      "timestamp": "2026-04-11T11:55:33.726940+00:00"
     }
   ],
   "summary": {
-    "total_alerts": 7,
-    "critical": 6,
-    "warning": 1,
+    "total_alerts": 8,
+    "critical": 5,
+    "warning": 3,
     "info": 0,
     "sizing_multiplier": 0.5
   },
   "spc": {
-    "status": "NORMAL",
-    "rolling_wr": 0.05,
-    "center_line": 0.3051
+    "status": "INVESTIGATE",
+    "rolling_wr": 0.7,
+    "center_line": 0.317
   },
   "prediction_dist": {
-    "psi": 2.0193,
-    "mean_shift": 0.0139,
-    "current_var": 0.012
+    "psi": 1.6448,
+    "mean_shift": 0.0198,
+    "current_var": 0.0132
   },
-  "updated_at": "2026-04-11T08:42:26.702701+00:00"
+  "updated_at": "2026-04-11T11:55:33.227226+00:00"
 }
