@@ -622,6 +622,21 @@ DIRECTION_SPECIFIC_LOSERS = {
     ("crypto_mtf_ema_slope_alignment_v1", "SHORT"): -12,  # 12% WR on SHORTs
 }
 
+# Asset-class × direction penalty (applies regardless of strategy).
+# 2026-04-11: verified on canonical ledger (audit_dashboard/data/dashboard_data.json):
+#   CRYPTO LONG : n=1920 W=1043 L=877 WR=54.3%
+#   CRYPTO SHORT: n=238  W=84   L=154 WR=35.3%   <- 19pp gap
+# Multiple external reviewers cited 15.3% (deep-edge, minmax) but the real
+# canonical figure is 35.3% — still systematically underperforming. Apply
+# a -15 score penalty (same magnitude as the strongest DIRECTION_SPECIFIC_
+# LOSERS rule) so crypto SHORTs need exceptional supporting signal to clear
+# downstream score thresholds. NOT a hard block — reversible.
+# Originally shipped in 16c66247db, dropped by merge resolution in 07944c3ec4,
+# now re-applied.
+ASSET_DIRECTION_LOSERS = {
+    ("CRYPTO", "SHORT"): -15,
+}
+
 # Energy stocks consistently lose — block from equity portfolios
 EQUITY_BLOCKED_SYMBOLS = {"XLE", "CVX", "XOM"}  # 0W/4L combined, -18.8% PnL
 
@@ -2449,6 +2464,14 @@ def _apply_score_penalties(pick: Dict[str, Any]) -> None:
             score += ds_penalty
             penalties.append(f"dir_specific_loser({ds_strat}+{ds_dir}):{ds_penalty}")
             break
+
+    # Q14b. ASSET-CLASS × DIRECTION PENALTY (verified canonical ledger 2026-04-11)
+    # CRYPTO SHORT n=238 WR 35.3% vs CRYPTO LONG n=1920 WR 54.3% (19pp gap).
+    _asset_up = str(pick.get("asset_class", "") or "").upper()
+    _adl_penalty = ASSET_DIRECTION_LOSERS.get((_asset_up, _dir_up))
+    if _adl_penalty:
+        score += _adl_penalty
+        penalties.append(f"asset_dir_loser({_asset_up}+{_dir_up}):{_adl_penalty}")
 
     # Q15. VOL-OF-VOL FILTER (+0.27 Sharpe) — re-applied after rebase loss
     _atr_current = _float(pick.get("atr_14") or pick.get("atr") or 0)
