@@ -26,19 +26,65 @@ def compute_cost(symbol):
     return config.ROUND_TRIP_FEE + 2 * sl
 
 
-def deflated_sharpe_ratio(probs):
-    """DSR — probability that true Sharpe > 0.
+# Cursor audit C3 (2026-04-11): DSR was computed on prediction probabilities
+# (meaningless). Rewritten per Bailey & Lopez de Prado (2014) to use realized
+# strategy returns and apply multiple-testing deflation via the expected
+# maximum Sharpe of N independent trials.
+def deflated_sharpe_ratio(returns, n_trials=1, annualization_factor=1.0):
+    """Deflated Sharpe Ratio probability (Bailey & Lopez de Prado 2014).
 
-    Based on Bailey & Lopez de Prado (2014). Uses the model's predicted
-    probabilities to estimate a Sharpe ratio, then tests whether it's
-    statistically significantly greater than zero.
+    Parameters
+    ----------
+    returns : array-like
+        Realized per-period strategy returns (NOT probabilities).
+    n_trials : int
+        Number of independent strategies / model configurations tested.
+        N=1 means no multiple-testing deflation.
+    annualization_factor : float
+        Multiplier to annualize the Sharpe (e.g. sqrt(252) for daily).
+        Default 1.0 leaves Sharpe in native per-period units.
+
+    Returns
+    -------
+    float
+        Phi(DSR) in [0, 1] — probability that the true Sharpe > 0 after
+        adjusting for selection bias across n_trials candidates.
     """
-    p_mean = np.mean(probs)
-    if p_mean <= 0 or p_mean >= 1:
+    r = np.asarray(returns, dtype=float)
+    r = r[np.isfinite(r)]
+    n = len(r)
+    if n < 3:
         return 0.0
-    sharpe_hat = (p_mean - 0.5) / np.sqrt(p_mean * (1 - p_mean))
-    se = np.sqrt((1 + sharpe_hat ** 2 / 2) / max(1, len(probs)))
-    return float(stats.norm.cdf(sharpe_hat / se))
+    mu = float(np.mean(r))
+    sigma = float(np.std(r, ddof=1))
+    if sigma <= 0:
+        return 0.0
+    sr = (mu / sigma) * float(annualization_factor)
+
+    # Higher moments of the return distribution (not of the Sharpe estimator).
+    skew = float(stats.skew(r, bias=False)) if n > 2 else 0.0
+    kurt = float(stats.kurtosis(r, fisher=False, bias=False)) if n > 3 else 3.0
+
+    # Expected maximum Sharpe from N i.i.d. standard-normal trials
+    # (Bailey & Lopez de Prado 2014, eq. for E[max SR]).
+    N = max(1, int(n_trials))
+    if N > 1:
+        euler_gamma = 0.5772156649015329
+        e = np.e
+        emax_sr = (
+            (1.0 - euler_gamma) * stats.norm.ppf(1.0 - 1.0 / N)
+            + euler_gamma * stats.norm.ppf(1.0 - 1.0 / (N * e))
+        )
+    else:
+        emax_sr = 0.0
+
+    # DSR standard error uses the Mertens (2002) variance of the Sharpe
+    # estimator under non-normal returns.
+    denom_var = (1.0 - skew * sr + ((kurt - 1.0) / 4.0) * sr * sr) / (n - 1)
+    if denom_var <= 0:
+        return 0.0
+    dsr_z = (sr - emax_sr) / np.sqrt(denom_var)
+    return float(stats.norm.cdf(dsr_z))
 
 
 def probabilistic_sharpe_ratio(sharpe_hat, n, target=None):
@@ -63,24 +109,45 @@ def train_xgb_ensemble(df, features=None):
 
     # Only use features that exist in the DataFrame
     available = [f for f in features if f in df.columns]
-    X = df[available]
-    y = df["label"]
 
-    # Walk-forward: 80% train, 20% test with 20-bar purge gap
-    split = int(0.8 * len(df))
-    purge = 20
-    X_train = X.iloc[:split]
-    y_train = y.iloc[:split]
-    X_test = X.iloc[split + purge:]
-    y_test = y.iloc[split + purge:]
+    # Cursor audit C6 (2026-04-11): row-index splits leak across time when
+    # multiple symbols are pooled (same symbol at different timestamps could
+    # appear in both train and test). Split by a GLOBAL timestamp quantile so
+    # the test window is strictly after the train window across ALL symbols,
+    # and apply a 30-day embargo (purge) buffer before the cut to avoid
+    # look-ahead leakage through overlapping labels/features.
+    df_sorted = df.sort_index()  # ts is the DatetimeIndex
+    ts = pd.to_datetime(df_sorted.index)
+    split_ts = ts[int(0.8 * len(df_sorted))] if len(df_sorted) else None
+    embargo = pd.Timedelta(days=30)
+    train_mask = ts < (split_ts - embargo)
+    test_mask = ts >= split_ts
+    X_all = df_sorted[available]
+    y_all = df_sorted["label"]
+    X_train = X_all[train_mask]
+    y_train = y_all[train_mask]
+    X_test = X_all[test_mask]
+    y_test = y_all[test_mask]
+    test_future_ret = (
+        df_sorted["future_ret"][test_mask]
+        if "future_ret" in df_sorted.columns
+        else None
+    )
 
     if len(X_test) < 50:
         logger.warning(f"Test set too small ({len(X_test)} rows), using 70/30 split")
-        split = int(0.7 * len(df))
-        X_train = X.iloc[:split]
-        y_train = y.iloc[:split]
-        X_test = X.iloc[split + purge:]
-        y_test = y.iloc[split + purge:]
+        split_ts = ts[int(0.7 * len(df_sorted))]
+        train_mask = ts < (split_ts - embargo)
+        test_mask = ts >= split_ts
+        X_train = X_all[train_mask]
+        y_train = y_all[train_mask]
+        X_test = X_all[test_mask]
+        y_test = y_all[test_mask]
+        test_future_ret = (
+            df_sorted["future_ret"][test_mask]
+            if "future_ret" in df_sorted.columns
+            else None
+        )
 
     # Class weighting to balance bullish/bearish bias in imbalanced markets
     n_pos = int(y_train.sum())
@@ -117,11 +184,24 @@ def train_xgb_ensemble(df, features=None):
         axis=0,
     )
 
-    # Validation metrics
-    dsr = deflated_sharpe_ratio(probs)
+    # Cursor audit C3 (2026-04-11): compute realized per-period strategy
+    # returns for DSR/PSR — long when the ensemble is bullish, flat otherwise.
+    # Falls back to zero-return series if future_ret wasn't materialized (keeps
+    # the function total, matching prior failure mode of returning 0.0).
+    if test_future_ret is not None and len(test_future_ret) == len(probs):
+        signal = (probs > 0.5).astype(float)
+        strat_returns = signal * test_future_ret.to_numpy()
+    else:
+        strat_returns = np.zeros(len(probs))
+
+    # Validation metrics — deflate for the 3 XGB configs tested.
+    n_trials = len(config.XGB_CONFIGS)
+    dsr = deflated_sharpe_ratio(strat_returns, n_trials=n_trials)
+    mu = float(np.mean(strat_returns))
+    sd = float(np.std(strat_returns, ddof=1)) if len(strat_returns) > 1 else 0.0
+    sharpe_hat = (mu / sd) if sd > 0 else 0.0
+    psr_val = probabilistic_sharpe_ratio(sharpe_hat, len(strat_returns))
     p_mean = float(np.mean(probs))
-    sharpe_hat = (p_mean - 0.5) / np.sqrt(p_mean * (1 - p_mean)) if 0 < p_mean < 1 else 0
-    psr_val = probabilistic_sharpe_ratio(sharpe_hat, len(probs))
 
     validation = {
         "dsr": round(dsr, 4),
@@ -158,12 +238,19 @@ def train_top_gainer_regressor(df, features=None):
     df = df.dropna(subset=["next_ret"])
 
     available = [f for f in features if f in df.columns]
-    X = df[available]
-    y = df["next_ret"]
 
-    split = int(0.8 * len(df))
-    X_train, X_test = X.iloc[:split], X.iloc[split:]
-    y_train, y_test = y.iloc[:split], y.iloc[split:]
+    # Cursor audit C6 (2026-04-11): global timestamp split with 30-day embargo
+    # so pooled multi-symbol panel cannot leak across time.
+    df_sorted = df.sort_index()
+    ts = pd.to_datetime(df_sorted.index)
+    split_ts = ts[int(0.8 * len(df_sorted))] if len(df_sorted) else None
+    embargo = pd.Timedelta(days=30)
+    train_mask = ts < (split_ts - embargo)
+    test_mask = ts >= split_ts
+    X_all = df_sorted[available]
+    y_all = df_sorted["next_ret"]
+    X_train, X_test = X_all[train_mask], X_all[test_mask]
+    y_train, y_test = y_all[train_mask], y_all[test_mask]
 
     reg = lgb.LGBMRegressor(**config.LGB_CONFIG, verbosity=-1)
     reg.fit(

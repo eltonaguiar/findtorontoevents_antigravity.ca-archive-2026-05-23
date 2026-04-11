@@ -107,11 +107,32 @@ def detect_performance_drift(
     else:
         recent_pf = 0.0
 
-    # Compare against baselines
+    # PR #72 cherry-pick: recent Sharpe from equity-curve returns, annualized
+    # under ~daily periodicity. Compared against baseline_sharpe below;
+    # emits a perf-drift alert if |deviation| > threshold_pct (>30% per spec).
+    recent_sharpe = 0.0
+    if len(pnls) >= 2:
+        equity = [0.0]
+        for pnl in pnls:
+            equity.append(equity[-1] + pnl)
+        equity_returns = []
+        for i in range(1, len(equity)):
+            prev = equity[i - 1]
+            if prev != 0:
+                equity_returns.append((equity[i] - prev) / abs(prev))
+        if len(equity_returns) >= 2:
+            mean_ret = float(np.mean(equity_returns))
+            std_ret = float(np.std(equity_returns, ddof=1))
+            if std_ret > 0:
+                periods = 252  # assume daily periodicity
+                recent_sharpe = (mean_ret * periods - 0.05) / (std_ret * math.sqrt(periods))
+
+    # Compare against baselines (sharpe drift added per PR #72)
     checks = [
         ("win_rate", baseline_metrics.get("baseline_wr", 0.5), recent_wr),
         ("profit_factor", baseline_metrics.get("baseline_pf", 1.0), recent_pf),
         ("avg_pnl", baseline_metrics.get("baseline_avg_pnl", 0), recent_avg_pnl),
+        ("sharpe", baseline_metrics.get("baseline_sharpe", 0), recent_sharpe),
     ]
 
     for metric_name, baseline, current in checks:

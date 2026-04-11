@@ -238,6 +238,25 @@ def compute_performance(picks: List[PickRecord], benchmark_returns: Optional[Lis
                 RISK_FREE_RATE + beta * (float(np.mean(benchmark_returns)) * ANNUALIZATION_FACTOR - RISK_FREE_RATE)
             )
 
+    # Calmar Ratio (PR #72 cherry-pick): annualized_return / |max_drawdown|
+    # Computed inline so we don't duplicate the drawdown loop in compute_risk.
+    if len(pnls) >= 2:
+        _equity = [0.0]
+        for _pnl in pnls:
+            _equity.append(_equity[-1] + _pnl)
+        _peak = _equity[0]
+        _max_dd = 0.0
+        for _e in _equity:
+            if _e > _peak:
+                _peak = _e
+            _dd = _peak - _e
+            if _dd > _max_dd:
+                _max_dd = _dd
+        if _max_dd > 0:
+            m.calmar_ratio = m.annualized_return / abs(_max_dd)
+        else:
+            m.calmar_ratio = 0.0
+
     return m
 
 
@@ -370,9 +389,10 @@ def compute_statistics(picks: List[PickRecord], n_total_strategies: int = 1) -> 
     # Multiple testing correction (Bonferroni)
     s.multiple_testing_adjusted_p = min(1.0, s.binomial_p_value * n_total_strategies)
 
-    # Overall significance
+    # Overall significance (PR #72 cherry-pick: use Bonferroni-adjusted p for
+    # multiple-testing protection across n_total_strategies).
     s.is_statistically_significant = (
-        s.binomial_p_value < GATE1_P_VALUE and
+        s.multiple_testing_adjusted_p < GATE1_P_VALUE and
         s.alpha_p_value < 0.05 and
         s.bootstrap_sharpe_lower > 0
     )
@@ -394,6 +414,65 @@ def _t_sf(t: float, df: int) -> float:
     # Using the relationship: for large df, t ≈ z
     adjustment = 1 + 1 / (4 * max(df, 1))
     return _norm_sf(t / adjustment)
+
+
+def whites_reality_check(
+    strategy_returns: List[float],
+    n_bootstrap: int = 1000,
+) -> Dict[str, Any]:
+    """White's Reality Check scaffold (PR #72 cherry-pick).
+
+    Tests the null hypothesis that the observed Sharpe could arise by chance
+    under a mean-zero distribution with the same volatility. Uses a
+    stationary-bootstrap-lite: resamples returns with replacement, recenters
+    to zero mean (null), and compares the bootstrap max Sharpe distribution
+    against the observed Sharpe.
+
+    Args:
+        strategy_returns: per-trade (or per-period) return series
+        n_bootstrap: number of bootstrap resamples
+
+    Returns:
+        {"reality_check_pvalue": p, "reject_null": p < 0.05}
+    """
+    if not strategy_returns or len(strategy_returns) < 5:
+        return {"reality_check_pvalue": 1.0, "reject_null": False}
+
+    arr = np.asarray(strategy_returns, dtype=float)
+    mean_ret = float(np.mean(arr))
+    std_ret = float(np.std(arr, ddof=1))
+    if std_ret <= 0:
+        return {"reality_check_pvalue": 1.0, "reject_null": False}
+
+    observed_sharpe = mean_ret / std_ret * math.sqrt(ANNUALIZATION_FACTOR)
+
+    rng = np.random.RandomState(42)
+    n = len(arr)
+    # Center under the null (mean-zero); bootstrap draws from the centered
+    # distribution. Fraction of bootstrap Sharpes >= observed Sharpe is the
+    # one-sided reality-check p-value.
+    centered = arr - mean_ret
+    hits = 0
+    bootstrap_max = -math.inf
+    for _ in range(n_bootstrap):
+        sample = rng.choice(centered, size=n, replace=True)
+        s_std = float(np.std(sample, ddof=1))
+        if s_std <= 0:
+            continue
+        s_sharpe = float(np.mean(sample)) / s_std * math.sqrt(ANNUALIZATION_FACTOR)
+        if s_sharpe > bootstrap_max:
+            bootstrap_max = s_sharpe
+        if s_sharpe >= observed_sharpe:
+            hits += 1
+
+    p = hits / n_bootstrap if n_bootstrap > 0 else 1.0
+    return {
+        "reality_check_pvalue": float(p),
+        "reject_null": bool(p < 0.05),
+        "observed_sharpe": round(observed_sharpe, 4),
+        "bootstrap_max_sharpe": round(bootstrap_max, 4) if bootstrap_max != -math.inf else None,
+        "n_bootstrap": n_bootstrap,
+    }
 
 
 # ---------------------------------------------------------------------------
@@ -556,7 +635,7 @@ class StrategyProver:
             "win_rate_above_breakeven": (perf.win_rate > DEFAULT_BREAK_EVEN_WR, f"{perf.win_rate:.1%} > {DEFAULT_BREAK_EVEN_WR:.0%}"),
             "profit_factor": (perf.profit_factor >= GATE1_MIN_PF, f"{perf.profit_factor:.2f} >= {GATE1_MIN_PF}"),
             "sharpe": (perf.sharpe_ratio >= GATE1_MIN_SHARPE, f"{perf.sharpe_ratio:.2f} >= {GATE1_MIN_SHARPE}"),
-            "p_value": (stats.binomial_p_value < GATE1_P_VALUE, f"{stats.binomial_p_value:.6f} < {GATE1_P_VALUE}"),
+            "p_value": (stats.multiple_testing_adjusted_p < GATE1_P_VALUE, f"{stats.multiple_testing_adjusted_p:.6f} < {GATE1_P_VALUE} (Bonferroni)"),
             "bootstrap_sharpe_lower_positive": (stats.bootstrap_sharpe_lower > 0, f"lower CI = {stats.bootstrap_sharpe_lower:.2f} > 0"),
             "kelly_positive": (risk.kelly_fraction > 0, f"Kelly = {risk.kelly_fraction:.3f} > 0"),
         }
@@ -572,6 +651,7 @@ class StrategyProver:
                 "pf": round(perf.profit_factor, 2),
                 "sharpe": round(perf.sharpe_ratio, 2),
                 "sortino": round(perf.sortino_ratio, 2),
+                "calmar": round(perf.calmar_ratio, 2),
                 "total_pnl": round(perf.total_pnl_pct, 2),
                 "avg_pnl": round(perf.avg_pnl_pct, 3),
                 "mdd": round(risk.max_drawdown_pct, 2),
@@ -626,14 +706,35 @@ class StrategyProver:
         else:
             pf_decay = 0.0 if test_perf.profit_factor == 0 else float("inf")
 
+        # PR #72 cherry-pick: Sharpe decay check. Fail if OOS Sharpe drops more
+        # than 30% vs IS (oos_sharpe < is_sharpe * 0.7). Only gated when
+        # is_sharpe > 0; if IS Sharpe is non-positive the strategy shouldn't
+        # have reached Gate 2 in the first place.
+        is_sharpe = train_perf.sharpe_ratio
+        oos_sharpe = test_perf.sharpe_ratio
+        sharpe_decay_too_high = False
+        sharpe_decay_pct = 0.0
+        if is_sharpe > 0:
+            sharpe_decay_too_high = oos_sharpe < is_sharpe * 0.7
+            sharpe_decay_pct = max(0.0, (is_sharpe - oos_sharpe) / is_sharpe) * 100
+
         passes = (
             wr_decay < GATE2_MAX_DECAY_PCT / 100 and
+            not sharpe_decay_too_high and
             test_perf.win_rate > DEFAULT_BREAK_EVEN_WR and
             test_perf.profit_factor > 1.0
         )
 
         g.passed = passes
-        g.reason = "OOS metrics within tolerance" if passes else f"Decay too high: WR decay {wr_decay:.0%}, PF decay {pf_decay:.0%}"
+        if passes:
+            g.reason = "OOS metrics within tolerance"
+        elif sharpe_decay_too_high:
+            g.reason = (
+                f"sharpe_decay_too_high: IS={is_sharpe:.2f}, OOS={oos_sharpe:.2f} "
+                f"({sharpe_decay_pct:.0f}% decay > 30%)"
+            )
+        else:
+            g.reason = f"Decay too high: WR decay {wr_decay:.0%}, PF decay {pf_decay:.0%}"
         g.metrics = {
             "n_train": len(train),
             "n_test": len(test),
@@ -645,6 +746,8 @@ class StrategyProver:
             "pf_decay_pct": round(pf_decay * 100, 1),
             "train_sharpe": round(train_perf.sharpe_ratio, 2),
             "test_sharpe": round(test_perf.sharpe_ratio, 2),
+            "sharpe_decay_pct": round(sharpe_decay_pct, 1),
+            "sharpe_decay_too_high": sharpe_decay_too_high,
         }
         return g
 
@@ -669,7 +772,7 @@ class StrategyProver:
         passes = (
             perf.win_rate > DEFAULT_BREAK_EVEN_WR and
             perf.profit_factor > GATE3_MIN_PF and
-            stats.binomial_p_value < 0.05  # Slightly relaxed for forward
+            stats.multiple_testing_adjusted_p < 0.05  # Bonferroni-adjusted for forward
         )
 
         g.passed = passes
