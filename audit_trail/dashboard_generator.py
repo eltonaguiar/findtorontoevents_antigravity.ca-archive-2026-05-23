@@ -86,6 +86,31 @@ except ImportError:
         return {}
 
 
+# --- Proven Winners Foundation (Task 7 of 2026-04-11 foundation plan) ---
+# Reads audit_trail/data/strategy_stats_rollup.json (produced by
+# strategy_stats_rollup.py nightly) and returns per-asset PROVEN counts.
+# Missing/malformed rollup returns {} so the dashboard never crashes on
+# first-run before the rollup exists. Cosmetic rendering belongs in a
+# follow-up plan.
+from collections import Counter as _PWCounter
+from pathlib import Path as _PWPath
+import json as _pwjson
+
+
+def _load_proven_counts_by_asset_class(
+    rollup_path: _PWPath = _PWPath("audit_trail/data/strategy_stats_rollup.json"),
+) -> dict:
+    try:
+        data = _pwjson.loads(rollup_path.read_text(encoding="utf-8"))
+    except (FileNotFoundError, _pwjson.JSONDecodeError, OSError):
+        return {}
+    counts: _PWCounter = _PWCounter()
+    for row in data.get("rows", []):
+        if row.get("tier") == "PROVEN":
+            counts[row.get("asset_class", "unknown")] += 1
+    return dict(counts)
+
+
 ROOT = Path(__file__).resolve().parent.parent
 _GHOST_SYSTEMS: set[str] = set()
 LOCK_FILE = ROOT / "audit_trail" / "data" / ".generator.lock"
@@ -3366,6 +3391,12 @@ JSON_PICK_SOURCES = [
         None,
     ),
     ("forward_signals", "incubator/backtest_results/forward_signals.json", None),
+    # ── Politician & Insider Trading Data ──
+    (
+        "politician_insider_trades",
+        "copy_trader_intel/data/politician_insider_active_picks.json",
+        None,
+    ),
     # ── LuxAlgo-Inspired Confluence Filters (RSI Prediction + Breakout + Streak + Vol + SVM) ──
     (
         "luxalgo_filters",
@@ -11931,6 +11962,8 @@ def generate():
         )
     except Exception as e:
         print(f"  [DUPLICATE TAG] Failed (non-fatal): {e}")
+
+    payload["proven_counts_by_asset_class"] = _load_proven_counts_by_asset_class()
 
     payload_json = json.dumps(payload, indent=2, default=str)
     _write_text_file(out_path, payload_json)
