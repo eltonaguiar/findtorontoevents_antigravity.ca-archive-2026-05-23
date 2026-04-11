@@ -632,17 +632,21 @@ EQUITY_BLOCKED_SYMBOLS = {"XLE", "CVX", "XOM"}  # 0W/4L combined, -18.8% PnL
 #   - Active visibility still uses passes_active_gate (e.g. GC=F entry sanity was blocking gold)
 BLOCKED_ASSET_CLASSES = {"FUTURES"}
 
-# Asset-class trust bonuses (data from 1,200 closed picks, 2026-04-04 attribution_tracker)
-# EQUITY leads with 67.2% WR +105.7% PnL PF 2.17 — hedge-fund grade.
-# Removed in b517808f0b by mistake; restored here with attribution data backing.
+# Asset-class trust bonuses — recalibrated 2026-04-11 per
+# updates/2026-04-11-per-asset-class-edge-report.md. Prior 2026-04-04 values were
+# based on n=61 per class; populations have grown 10x and EQUITY stats inverted.
+# Current data (post-migration 02418a757b):
+#   CRYPTO   n=2158 WR 53.2% PF 1.82 +1183% cum  → flipped to winner
+#   EQUITY   n=572  WR 37.2% PF 0.71 -395.72% cum → 'Value + Quality' single strat is 61% of drain
+#   FOREX/BOND/ETF/COMMODITY small-n or NO DATA → zero out until forward evidence
 ASSET_CLASS_BONUSES = {
-    "EQUITY": 8,  # 67.2% WR, +105.7% PnL, PF 2.17, 61 trades
-    "BOND": 5,  # 50.0% WR, PF 25.90, small sample (8 trades)
-    "ETF": 5,  # 75.0% WR, small sample (4 trades)
-    "FOREX": 4,  # 55.7% WR, +3.1% PnL, PF 2.12, 61 trades
-    "CRYPTO": 0,  # 49.8% WR baseline, 1000 trades
-    "COMMODITY": -3,  # 52.5% WR, -0.6% PnL, PF 0.97, 61 trades (break-even)
-    # FUTURES handled by BLOCKED_ASSET_CLASSES (-60)
+    "CRYPTO": 5,     # 53.2% WR, PF 1.82, +1183% — only proven profitable class (n=2158)
+    "EQUITY": -8,    # 37.2% WR, PF 0.71, -395.72% — catastrophic (n=572); flip, do not amplify
+    "BOND": 0,       # NO DATA — zero-out pending forward evidence
+    "ETF": 0,        # small sample — zero-out pending forward evidence
+    "FOREX": 0,      # small-n / unresolved — zero-out pending forward evidence
+    "COMMODITY": -5, # NO DATA / negative prior — keep penalty
+    # FUTURES handled by BLOCKED_ASSET_CLASSES (-60) at line 633
 }
 
 # Broken/delisted symbols generating phantom trades — HARD BLOCK (2026-04-03 data mining)
@@ -1752,11 +1756,11 @@ def _apply_score_penalties(pick: Dict[str, Any]) -> None:
             penalties.append(f"forward_viable({viable_strat}):+{viable_bonus}")
             break
     
-    # Demote non-viable strategies
-    for demoted_strat in _DEMOTED_STRATEGIES_FORWARD:
+    # Demote non-viable strategies (from forward test audit)
+    for demoted_strat, demote_penalty in _DEMOTED_STRATEGIES_FORWARD.items():
         if demoted_strat in strategy_lower:
-            score -= 25
-            penalties.append(f"forward_demoted({demoted_strat}):-25")
+            score += demote_penalty  # penalty is negative (e.g., -25)
+            penalties.append(f"forward_demoted({demoted_strat}):{demote_penalty}")
             break
 
     # ── DATA-DRIVEN SCORING (from closed-pick correlation analysis) ──
@@ -2698,9 +2702,24 @@ _VIABLE_STRATEGIES_FORWARD = {
 }
 
 # Non-viable strategies that should be demoted (correlation < 0.4)
+# From 2026-04-10 forward test audit - 12/23 strategies eliminated
 _DEMOTED_STRATEGIES_FORWARD = {
-    # Add strategies with poor forward correlation here
-    # These will receive -25 score penalty in _apply_score_penalties
+    # Grade F strategies (negative forward expectancy)
+    "vix_contango_roll": -25,         # Grade F, -28% during Feb crash, -123% expectancy degradation
+    "breakout_scalper": -25,          # Grade F, -241% expectancy degradation
+    "technical_pattern_break": -25,   # Grade F, -225% expectancy degradation
+    "macd_cross_momentum": -25,       # Grade F, -149% expectancy degradation
+    "macd_crossover": -25,            # Alias for macd_cross_momentum
+    
+    # Grade C strategies (severe degradation)
+    "residual_momentum": -25,         # Grade C-, -75% expectancy degradation
+    "value_momentum_combo": -25,      # Grade C, -53% expectancy degradation
+    "time_series_momentum": -25,      # Grade C+, -55% expectancy degradation, regime mismatch
+    "tsmom": -25,                     # Alias for time_series_momentum
+    
+    # Additional degraded from conditional tier
+    "cross_sectional_momentum": -20,  # B- mild degradation
+    "pead_earnings_momentum": -20,    # B- mild degradation
 }
 
 # Source systems ranked by historical WR and avg PnL
