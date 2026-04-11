@@ -1,0 +1,110 @@
+"""Nightly rollup of the pick_outcome_ledger.
+
+Reads every forward-signal row, groups by (asset_class, strategy), computes
+trade counts, win rate, profit factor, max drawdown, and date bounds. Writes
+a JSON artifact that downstream consumers (dashboard generator, trust-tier
+engine, hyrotrader prop gate) read instead of recomputing.
+
+Does NOT compute trust tiers — see forward_only_trust_gate.py for that.
+Tier stamping is added in Task 6 of the foundation plan.
+"""
+from __future__ import annotations
+
+import json
+from collections import defaultdict
+from datetime import datetime, timezone
+from pathlib import Path
+
+from audit_trail.pick_outcome_ledger import LedgerRow, iter_rows
+
+_PF_SENTINEL = 999.0  # JSON-safe replacement for infinity
+
+
+def _max_drawdown(pnl_sequence: list[float]) -> float:
+    """Largest drop from a running equity peak, expressed as a positive
+    fraction of peak."""
+    if not pnl_sequence:
+        return 0.0
+    equity = 1.0
+    peak = 1.0
+    max_dd = 0.0
+    for p in pnl_sequence:
+        equity *= (1 + p)
+        if equity > peak:
+            peak = equity
+        dd = (peak - equity) / peak if peak > 0 else 0.0
+        if dd > max_dd:
+            max_dd = dd
+    return max_dd
+
+
+def _aggregate(rows: list[LedgerRow]) -> dict:
+    trades = len(rows)
+    wins = sum(1 for r in rows if r.pnl_pct > 0)
+    losses = sum(1 for r in rows if r.pnl_pct < 0)
+    gross_win = sum(r.pnl_pct for r in rows if r.pnl_pct > 0)
+    gross_loss = abs(sum(r.pnl_pct for r in rows if r.pnl_pct < 0))
+    wr = wins / trades if trades else 0.0
+    if gross_loss == 0:
+        pf = _PF_SENTINEL if gross_win > 0 else 0.0
+    else:
+        pf = gross_win / gross_loss
+    dates = sorted(r.closed_at for r in rows if r.closed_at)
+    max_dd = _max_drawdown([r.pnl_pct for r in rows])
+    return {
+        "fwd_trades": trades,
+        "fwd_wins": wins,
+        "fwd_losses": losses,
+        "fwd_wr": round(wr, 6),
+        "fwd_pf": round(pf, 6),
+        "fwd_max_dd": round(max_dd, 6),
+        "fwd_first_pick": dates[0] if dates else None,
+        "fwd_last_pick": dates[-1] if dates else None,
+    }
+
+
+def build_rollup(ledger_path: Path) -> dict:
+    groups: dict[tuple[str, str], list[LedgerRow]] = defaultdict(list)
+    for row in iter_rows(ledger_path):
+        if row.signal_type != "forward":
+            continue
+        if row.status != "closed":
+            continue
+        groups[(row.asset_class, row.strategy)].append(row)
+
+    rows_out = []
+    for (asset_class, strategy), rows in sorted(groups.items()):
+        agg = _aggregate(rows)
+        rows_out.append({
+            "asset_class": asset_class,
+            "strategy": strategy,
+            **agg,
+        })
+    return {
+        "generated_at": datetime.now(timezone.utc).isoformat(),
+        "rows": rows_out,
+    }
+
+
+def write_rollup(ledger_path: Path, out_path: Path) -> dict:
+    data = build_rollup(ledger_path)
+    p = Path(out_path)
+    p.parent.mkdir(parents=True, exist_ok=True)
+    p.write_text(json.dumps(data, indent=2, ensure_ascii=False), encoding="utf-8")
+    return data
+
+
+def main() -> None:
+    import argparse
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--ledger", type=Path,
+                        default=Path("audit_trail/data/pick_outcome_ledger.jsonl"))
+    parser.add_argument("--out", type=Path,
+                        default=Path("audit_trail/data/strategy_stats_rollup.json"))
+    args = parser.parse_args()
+    data = write_rollup(args.ledger, args.out)
+    print(f"Wrote rollup with {len(data['rows'])} strategy groups to {args.out}")
+
+
+if __name__ == "__main__":
+    main()

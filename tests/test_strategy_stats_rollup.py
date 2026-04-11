@@ -1,0 +1,105 @@
+"""Tests for the strategy stats rollup aggregator."""
+import json
+from pathlib import Path
+
+import pytest
+
+from audit_trail.pick_outcome_ledger import LedgerRow, append_rows
+from audit_trail.strategy_stats_rollup import build_rollup, write_rollup
+
+
+def _row(strategy: str, asset_class: str, pnl_frac: float, closed_at: str, idx: int) -> LedgerRow:
+    return LedgerRow(
+        id=f"{strategy}-{idx}",
+        source_system="test",
+        symbol="X",
+        asset_class=asset_class,
+        entry_price=100.0,
+        exit_price=100.0 * (1 + pnl_frac),
+        direction="LONG",
+        entry_time="2026-01-01T00:00:00Z",
+        closed_at=closed_at,
+        status="closed",
+        pnl_pct=pnl_frac,
+        confidence=0.7,
+        exit_reason="tp" if pnl_frac > 0 else "sl",
+        strategy=strategy,
+        signal_type="forward",
+    )
+
+
+@pytest.fixture
+def populated_ledger(tmp_path):
+    p = tmp_path / "l.jsonl"
+    rows = [
+        # strategy A in crypto: 8W 2L, PF high
+        *(_row("A", "crypto", 0.02, f"2026-01-{i:02d}T00:00:00Z", i) for i in range(1, 9)),
+        *(_row("A", "crypto", -0.01, f"2026-01-{i:02d}T00:00:00Z", i) for i in range(9, 11)),
+        # strategy B in equity: 3W 7L
+        *(_row("B", "equity", 0.03, f"2026-02-{i:02d}T00:00:00Z", i) for i in range(1, 4)),
+        *(_row("B", "equity", -0.02, f"2026-02-{i:02d}T00:00:00Z", i) for i in range(4, 11)),
+    ]
+    append_rows(p, rows)
+    return p
+
+
+def test_rollup_groups_by_asset_class_and_strategy(populated_ledger):
+    rollup = build_rollup(populated_ledger)
+    rows = rollup["rows"]
+    assert len(rows) == 2
+    keys = {(r["asset_class"], r["strategy"]) for r in rows}
+    assert keys == {("crypto", "A"), ("equity", "B")}
+
+
+def test_rollup_wr_and_pf_correct(populated_ledger):
+    rollup = build_rollup(populated_ledger)
+    a = next(r for r in rollup["rows"] if r["strategy"] == "A")
+    assert a["fwd_trades"] == 10
+    assert a["fwd_wins"] == 8
+    assert a["fwd_losses"] == 2
+    assert a["fwd_wr"] == pytest.approx(0.8)
+    # PF = sum_wins / abs(sum_losses) = (8 * 0.02) / (2 * 0.01) = 0.16/0.02 = 8.0
+    assert a["fwd_pf"] == pytest.approx(8.0)
+
+
+def test_rollup_handles_losers(populated_ledger):
+    rollup = build_rollup(populated_ledger)
+    b = next(r for r in rollup["rows"] if r["strategy"] == "B")
+    assert b["fwd_trades"] == 10
+    assert b["fwd_wr"] == pytest.approx(0.3)
+    # PF = 3*0.03 / (7*0.02) = 0.09/0.14 ≈ 0.643
+    assert b["fwd_pf"] == pytest.approx(0.09 / 0.14, rel=1e-3)
+
+
+def test_rollup_date_bounds(populated_ledger):
+    rollup = build_rollup(populated_ledger)
+    a = next(r for r in rollup["rows"] if r["strategy"] == "A")
+    assert a["fwd_first_pick"] == "2026-01-01T00:00:00Z"
+    assert a["fwd_last_pick"] == "2026-01-10T00:00:00Z"
+
+
+def test_rollup_empty_ledger_returns_empty(tmp_path):
+    p = tmp_path / "empty.jsonl"
+    p.touch()
+    rollup = build_rollup(p)
+    assert rollup["rows"] == []
+
+
+def test_write_rollup_creates_valid_json(tmp_path, populated_ledger):
+    out = tmp_path / "rollup.json"
+    write_rollup(populated_ledger, out)
+    data = json.loads(out.read_text(encoding="utf-8"))
+    assert "generated_at" in data
+    assert "rows" in data
+    assert len(data["rows"]) == 2
+
+
+def test_pf_zero_losses_returns_sentinel(tmp_path):
+    p = tmp_path / "perfect.jsonl"
+    rows = [_row("perfect", "crypto", 0.02, "2026-01-01T00:00:00Z", i) for i in range(5)]
+    append_rows(p, rows)
+    rollup = build_rollup(p)
+    r = rollup["rows"][0]
+    assert r["fwd_wr"] == 1.0
+    # no losses — PF is recorded as 999.0 sentinel (finite for JSON)
+    assert r["fwd_pf"] == 999.0
