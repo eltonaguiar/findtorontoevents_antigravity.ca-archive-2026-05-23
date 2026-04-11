@@ -1,0 +1,358 @@
+{
+  "generated_at": "2026-04-09T20:49:03.870706+00:00",
+  "protocol_reference": "TESTING_PROTOCOL.MD",
+  "symbols": [
+    "MES=F",
+    "MNQ=F"
+  ],
+  "results": [
+    {
+      "symbol": "MES=F",
+      "summary": {
+        "n_bars": 1748,
+        "n_trades": 457,
+        "win_rate": 0.34573304157549234,
+        "profit_factor": 0.9629263124480824,
+        "total_return_pct": -8.987145751953241,
+        "sharpe": -0.05255049945163562,
+        "max_drawdown_pct": 38.44704313449297,
+        "final_equity": 91012.85424804676
+      },
+      "layer2_split": {
+        "is_70pct": {
+          "n": 1215,
+          "mean_return": -6.939316712733597e-05,
+          "sharpe": -0.14143860722084983,
+          "total_return": -0.11423016559709809
+        },
+        "oos_15pct": {
+          "n": 261,
+          "mean_return": -0.0002732096899475751,
+          "sharpe": -0.6681993118625108,
+          "total_return": -0.0739204825887877
+        },
+        "holdout_15pct": {
+          "n": 261,
+          "mean_return": 0.00042862384636299997,
+          "sharpe": 0.8720413799012849,
+          "total_return": 0.10951600069591905
+        }
+      },
+      "layer3_walk_forward": {
+        "overall_passed": false,
+        "avg_is_sharpe": -0.4228,
+        "avg_oos_sharpe": -0.2818,
+        "avg_sharpe_decay_pct": 33.35,
+        "pct_windows_passed": 0.3235,
+        "summary": "68 windows, 22 passed (32%) | avg IS Sharpe=-0.423, avg OOS Sharpe=-0.282, decay=33.3% | QUARTERLY RE-VALIDATION OVERDUE | OVERALL: FAIL",
+        "n_windows": 68
+      },
+      "layer4_statistical_gates": {
+        "gates": {
+          "benjamini_hochberg": {
+            "q_values": [
+              0.889105,
+              0.889105,
+              0.889105,
+              0.889105,
+              0.889105
+            ],
+            "rejected": [
+              false,
+              false,
+              false,
+              false,
+              false
+            ],
+            "n_rejected": 0,
+            "pass": false,
+            "method": "benjamini_hochberg"
+          },
+          "deflated_sharpe": {
+            "sharpe": -0.05255,
+            "dsr_probability": 0.000318,
+            "expected_max_sr": 0.028191,
+            "pass": false,
+            "method": "deflated_sharpe_ratio"
+          },
+          "newey_west": {
+            "mean_return": -2.519e-05,
+            "nw_std_error": 0.00017771,
+            "t_stat": -0.1417,
+            "p_value": 0.887291,
+            "pass": false,
+            "max_lag_used": 7,
+            "method": "newey_west"
+          },
+          "power_analysis": {
+            "effect_size": -0.00331,
+            "n_trades": 1737,
+            "power": 0.0522,
+            "min_trades_needed": 716234,
+            "pass": false,
+            "method": "power_analysis"
+          }
+        },
+        "all_passed": false,
+        "n_passed": 0,
+        "summary": "Layer 4 Gates: 0/4 passed [BH-FDR=FAIL, Deflated Sharpe=FAIL, Newey-West=FAIL, Power=FAIL]"
+      },
+      "layer5_monte_carlo": {
+        "sharpe": {
+          "mean": -0.055166580645323246,
+          "median": -0.06127810014923006,
+          "std": 0.3708960861218757,
+          "ci_5": -0.6704062018868754,
+          "ci_95": 0.5733380217335072,
+          "pct_positive": 0.434
+        },
+        "total_return": {
+          "mean": -0.04780420275242378,
+          "median": -0.09397024977158475,
+          "ci_5": -0.4502073877397024,
+          "ci_95": 0.5195030990219158
+        },
+        "max_drawdown": {
+          "mean": 0.33660365941762166,
+          "median": 0.3250923937028948,
+          "ci_5": 0.18092404590969005,
+          "ci_95": 0.5324415634858618
+        },
+        "sortino": {
+          "mean": -0.0648140690816476,
+          "ci_5": -0.8083122616326162,
+          "ci_95": 0.6974523960752501
+        },
+        "bootstrap_type": "stationary_politis_romano",
+        "avg_block_size": 20,
+        "n_simulations": 1000,
+        "n_returns": 1737
+      },
+      "trial_family": {
+        "trials": [
+          {
+            "short_window": 10,
+            "long_window": 30,
+            "n_trades": 459,
+            "sharpe": -0.13012071535270942,
+            "total_return_pct": -13.922549400111716,
+            "newey_west_p": 0.724678
+          },
+          {
+            "short_window": 12,
+            "long_window": 48,
+            "n_trades": 453,
+            "sharpe": -0.05225706356635731,
+            "total_return_pct": -8.834936331612841,
+            "newey_west_p": 0.889105
+          },
+          {
+            "short_window": 15,
+            "long_window": 60,
+            "n_trades": 448,
+            "sharpe": -0.26922339624770963,
+            "total_return_pct": -22.960793589564886,
+            "newey_west_p": 0.470634
+          },
+          {
+            "short_window": 20,
+            "long_window": 50,
+            "n_trades": 457,
+            "sharpe": -0.05255049945163562,
+            "total_return_pct": -8.987145751953241,
+            "newey_west_p": 0.887291
+          },
+          {
+            "short_window": 30,
+            "long_window": 90,
+            "n_trades": 419,
+            "sharpe": 0.11025430316108302,
+            "total_return_pct": 4.232785906110337,
+            "newey_west_p": 0.765607
+          }
+        ],
+        "p_values": [
+          0.724678,
+          0.889105,
+          0.470634,
+          0.887291,
+          0.765607
+        ]
+      }
+    },
+    {
+      "symbol": "MNQ=F",
+      "summary": {
+        "n_bars": 1748,
+        "n_trades": 435,
+        "win_rate": 0.335632183908046,
+        "profit_factor": 0.9222282658296524,
+        "total_return_pct": -16.28816131417419,
+        "sharpe": -0.1806792145542664,
+        "max_drawdown_pct": 34.62872407983813,
+        "final_equity": 83711.83868582582
+      },
+      "layer2_split": {
+        "is_70pct": {
+          "n": 1165,
+          "mean_return": -0.00010100032073378823,
+          "sharpe": -0.21700795695321998,
+          "total_return": -0.1389429580078102
+        },
+        "oos_15pct": {
+          "n": 250,
+          "mean_return": -8.002513947414513e-05,
+          "sharpe": -0.2119339194666211,
+          "total_return": -0.024182320249864442
+        },
+        "holdout_15pct": {
+          "n": 250,
+          "mean_return": 9.742227508839019e-06,
+          "sharpe": 0.022047204925633456,
+          "total_return": -0.0037088423594768827
+        }
+      },
+      "layer3_walk_forward": {
+        "overall_passed": false,
+        "avg_is_sharpe": -0.3695,
+        "avg_oos_sharpe": 0.0469,
+        "avg_sharpe_decay_pct": 112.69,
+        "pct_windows_passed": 0.3824,
+        "summary": "68 windows, 26 passed (38%) | avg IS Sharpe=-0.370, avg OOS Sharpe=0.047, decay=112.7% | QUARTERLY RE-VALIDATION OVERDUE | OVERALL: FAIL",
+        "n_windows": 68
+      },
+      "layer4_statistical_gates": {
+        "gates": {
+          "benjamini_hochberg": {
+            "q_values": [
+              0.997987,
+              0.997987,
+              0.997987,
+              0.997987,
+              0.997987
+            ],
+            "rejected": [
+              false,
+              false,
+              false,
+              false,
+              false
+            ],
+            "n_rejected": 0,
+            "pass": false,
+            "method": "benjamini_hochberg"
+          },
+          "deflated_sharpe": {
+            "sharpe": -0.180679,
+            "dsr_probability": 0.0,
+            "expected_max_sr": 0.027502,
+            "pass": false,
+            "method": "deflated_sharpe_ratio"
+          },
+          "newey_west": {
+            "mean_return": -8.122e-05,
+            "nw_std_error": 0.00016101,
+            "t_stat": -0.5045,
+            "p_value": 0.613942,
+            "pass": false,
+            "max_lag_used": 7,
+            "method": "newey_west"
+          },
+          "power_analysis": {
+            "effect_size": -0.011382,
+            "n_trades": 1665,
+            "power": 0.0751,
+            "min_trades_needed": 60589,
+            "pass": false,
+            "method": "power_analysis"
+          }
+        },
+        "all_passed": false,
+        "n_passed": 0,
+        "summary": "Layer 4 Gates: 0/4 passed [BH-FDR=FAIL, Deflated Sharpe=FAIL, Newey-West=FAIL, Power=FAIL]"
+      },
+      "layer5_monte_carlo": {
+        "sharpe": {
+          "mean": -0.17627555933439382,
+          "median": -0.18406607005458608,
+          "std": 0.3617928809341742,
+          "ci_5": -0.7705660772787314,
+          "ci_95": 0.46175695846429043,
+          "pct_positive": 0.293
+        },
+        "total_return": {
+          "mean": -0.12905086210672373,
+          "median": -0.16683791525238856,
+          "ci_5": -0.45883162269474886,
+          "ci_95": 0.35050370992961605
+        },
+        "max_drawdown": {
+          "mean": 0.33407880443684135,
+          "median": 0.3347303170960527,
+          "ci_5": 0.17174688621473233,
+          "ci_95": 0.5138005569568853
+        },
+        "sortino": {
+          "mean": -0.20525222794907835,
+          "ci_5": -0.8979070924851561,
+          "ci_95": 0.5322885975161835
+        },
+        "bootstrap_type": "stationary_politis_romano",
+        "avg_block_size": 20,
+        "n_simulations": 1000,
+        "n_returns": 1665
+      },
+      "trial_family": {
+        "trials": [
+          {
+            "short_window": 10,
+            "long_window": 30,
+            "n_trades": 469,
+            "sharpe": 0.154179665482017,
+            "total_return_pct": 7.717325641741124,
+            "newey_west_p": 0.674576
+          },
+          {
+            "short_window": 12,
+            "long_window": 48,
+            "n_trades": 449,
+            "sharpe": -0.10269192506861179,
+            "total_return_pct": -11.171413978794675,
+            "newey_west_p": 0.785075
+          },
+          {
+            "short_window": 15,
+            "long_window": 60,
+            "n_trades": 445,
+            "sharpe": 0.0009043309948677005,
+            "total_return_pct": -4.047175390624991,
+            "newey_west_p": 0.997987
+          },
+          {
+            "short_window": 20,
+            "long_window": 50,
+            "n_trades": 435,
+            "sharpe": -0.1806792145542664,
+            "total_return_pct": -16.28816131417419,
+            "newey_west_p": 0.613942
+          },
+          {
+            "short_window": 30,
+            "long_window": 90,
+            "n_trades": 420,
+            "sharpe": 0.08936254934011714,
+            "total_return_pct": 2.5882091936383578,
+            "newey_west_p": 0.8085
+          }
+        ],
+        "p_values": [
+          0.674576,
+          0.785075,
+          0.997987,
+          0.613942,
+          0.8085
+        ]
+      }
+    }
+  ]
+}

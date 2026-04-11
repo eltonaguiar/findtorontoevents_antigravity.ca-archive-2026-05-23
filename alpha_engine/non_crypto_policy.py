@@ -198,7 +198,7 @@ def clamp_non_crypto_tp_sl(pick: dict[str, Any]) -> dict[str, Any]:
     entry = _to_float(pick.get("entry_price"))
     tp = _to_float(pick.get("take_profit"))
     sl = _to_float(pick.get("stop_loss"))
-    if entry <= 0 or tp <= 0 or sl <= 0:
+    if entry <= 0:
         return pick
 
     category = normalize_asset_category(
@@ -216,16 +216,16 @@ def clamp_non_crypto_tp_sl(pick: dict[str, Any]) -> dict[str, Any]:
     if direction == "LONG":
         max_tp = entry * (1.0 + max_tp_pct)
         max_sl = entry * (1.0 - max_sl_pct)
-        if tp > max_tp:
+        if tp <= 0 or tp > max_tp:
             pick["take_profit"] = round(max_tp, 6)
-        if sl < max_sl:
+        if sl <= 0 or sl < max_sl:
             pick["stop_loss"] = round(max_sl, 6)
     else:  # SHORT
         max_tp = entry * (1.0 - max_tp_pct)
         max_sl = entry * (1.0 + max_sl_pct)
-        if tp < max_tp:
+        if tp <= 0 or tp < max_tp:
             pick["take_profit"] = round(max_tp, 6)
-        if sl > max_sl:
+        if sl <= 0 or sl > max_sl:
             pick["stop_loss"] = round(max_sl, 6)
 
     # Recalculate RR if present
