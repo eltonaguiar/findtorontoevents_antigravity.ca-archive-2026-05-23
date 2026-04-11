@@ -639,7 +639,8 @@ BLOCKED_ASSET_CLASSES = {"FUTURES"}
 #   CRYPTO   n=2158 WR 53.2% PF 1.82 +1183% cum  → flipped to winner
 #   EQUITY   n=572  WR 37.2% PF 0.71 -395.72% cum → 'Value + Quality' single strat is 61% of drain
 #   FOREX/BOND/ETF/COMMODITY small-n or NO DATA → zero out until forward evidence
-ASSET_CLASS_BONUSES = {
+# Kept as fallback when audit_trail/data/strategy_stats_rollup.json is missing or empty.
+_ASSET_CLASS_BONUSES_FALLBACK = {
     "CRYPTO": 5,     # 53.2% WR, PF 1.82, +1183% — only proven profitable class (n=2158)
     "EQUITY": -8,    # 37.2% WR, PF 0.71, -395.72% — catastrophic (n=572); flip, do not amplify
     "BOND": 0,       # NO DATA — zero-out pending forward evidence
@@ -648,6 +649,112 @@ ASSET_CLASS_BONUSES = {
     "COMMODITY": -5, # NO DATA / negative prior — keep penalty
     # FUTURES handled by BLOCKED_ASSET_CLASSES (-60) at line 633
 }
+
+# Path to the nightly rollup artifact produced by strategy_stats_rollup.py
+_ROLLUP_JSON_PATH = os.path.join(
+    os.path.dirname(__file__), "data", "strategy_stats_rollup.json"
+)
+
+
+def _load_asset_class_bonuses_from_rollup() -> Dict[str, int]:
+    """Auto-recalibrate ASSET_CLASS_BONUSES from the nightly rollup.
+
+    Reads ``audit_trail/data/strategy_stats_rollup.json``, aggregates per
+    asset class (weighted by fwd_trades), then maps each class to a bonus
+    using forward-only stats::
+
+        pf >= 1.5 AND wr >= 0.55 AND n >= 50  ->  +5
+        pf >= 1.2 AND wr >= 0.50 AND n >= 30  ->  +2
+        pf >= 1.0 AND wr >= 0.45 AND n >= 20  ->   0
+        pf <  1.0 AND n >= 50                 ->  -8  (active drain)
+        else (n < 20 or insufficient data)    ->   0  (no signal)
+
+    CI assertion: any class where pf < 1.0 and n >= 50 MUST receive bonus <= 0.
+
+    Falls back to ``_ASSET_CLASS_BONUSES_FALLBACK`` if the rollup file is
+    missing, unreadable, or contains no rows.
+    """
+    try:
+        with open(_ROLLUP_JSON_PATH, "r", encoding="utf-8") as fh:
+            rollup = json.load(fh)
+        rows = rollup.get("rows") or []
+        if not rows:
+            logger.warning(
+                "_load_asset_class_bonuses_from_rollup: rollup empty, using fallback"
+            )
+            return dict(_ASSET_CLASS_BONUSES_FALLBACK)
+    except (FileNotFoundError, json.JSONDecodeError, OSError) as exc:
+        logger.warning(
+            "_load_asset_class_bonuses_from_rollup: cannot read rollup (%s), using fallback",
+            exc,
+        )
+        return dict(_ASSET_CLASS_BONUSES_FALLBACK)
+
+    # Aggregate per asset_class: sum trades, weighted-sum wr and pf
+    from collections import defaultdict
+
+    class_trades: Dict[str, int] = defaultdict(int)
+    class_wr_weighted: Dict[str, float] = defaultdict(float)
+    class_pf_weighted: Dict[str, float] = defaultdict(float)
+
+    for row in rows:
+        raw_cls = row.get("asset_class") or ""
+        ac = raw_cls.upper().strip()
+        if not ac:
+            continue
+        n = int(row.get("fwd_trades") or 0)
+        if n <= 0:
+            continue
+        wr = float(row.get("fwd_wr") or 0.0)
+        pf = float(row.get("fwd_pf") or 0.0)
+        class_trades[ac] += n
+        class_wr_weighted[ac] += wr * n
+        class_pf_weighted[ac] += pf * n
+
+    bonuses: Dict[str, int] = {}
+    for ac, n in class_trades.items():
+        avg_wr = class_wr_weighted[ac] / n if n else 0.0
+        avg_pf = class_pf_weighted[ac] / n if n else 0.0
+
+        if avg_pf >= 1.5 and avg_wr >= 0.55 and n >= 50:
+            bonus = 5
+        elif avg_pf >= 1.2 and avg_wr >= 0.50 and n >= 30:
+            bonus = 2
+        elif avg_pf >= 1.0 and avg_wr >= 0.45 and n >= 20:
+            bonus = 0
+        elif avg_pf < 1.0 and n >= 50:
+            bonus = -8  # active drain
+        else:
+            bonus = 0  # insufficient signal
+
+        # CI assertion: pf < 1.0 with n >= 50 must NEVER receive a positive bonus
+        assert bonus <= 0 or not (avg_pf < 1.0 and n >= 50), (
+            f"CI violation: asset_class={ac} pf={avg_pf:.3f} n={n} assigned bonus={bonus} "
+            f"but pf<1.0 and n>=50 must always yield bonus<=0"
+        )
+
+        bonuses[ac] = bonus
+        logger.debug(
+            "_load_asset_class_bonuses_from_rollup: %s n=%d wr=%.3f pf=%.3f -> bonus=%+d",
+            ac, n, avg_wr, avg_pf, bonus,
+        )
+
+    if not bonuses:
+        logger.warning(
+            "_load_asset_class_bonuses_from_rollup: no valid classes found, using fallback"
+        )
+        return dict(_ASSET_CLASS_BONUSES_FALLBACK)
+
+    logger.info(
+        "_load_asset_class_bonuses_from_rollup: recalibrated %d asset classes from rollup",
+        len(bonuses),
+    )
+    return bonuses
+
+
+# Nightly auto-recalibrated from audit_trail/data/strategy_stats_rollup.json.
+# Falls back to _ASSET_CLASS_BONUSES_FALLBACK when the rollup is missing/empty.
+ASSET_CLASS_BONUSES: Dict[str, int] = _load_asset_class_bonuses_from_rollup()
 
 # Broken/delisted symbols generating phantom trades — HARD BLOCK (2026-04-03 data mining)
 # NOTE: This set is referenced by both the penalty scorer AND the pick filter.
@@ -2909,6 +3016,35 @@ def passes_active_gate(pick: Dict[str, Any]) -> bool:
             pick["_trust_tier_shadow_reject"] = _tt_reason
     except ImportError:
         pass  # trust_tier_gate not available — fail open, keep legacy behavior
+
+    # ── Named-strategy gate (2026-04-11 named-vs-unknown edge finding) ──
+    # Strategies whose names match a known regex pattern (covered by
+    # alpha_engine.strategy_type_inference) had ~50% WR on 535 historical
+    # closed picks. Strategies with unknown/dynamic names had only 32.6% WR
+    # on 1,130 picks — an 18.9pp gap. Most of the unknowns are dynamic
+    # ml_enhanced_*/quan_engine_* names that no other gate filters.
+    #
+    # Env-gated like trust_tier_gate so rollout is staged:
+    #   NAMED_STRATEGY_STRICT=shadow (default) — log only, do not reject
+    #   NAMED_STRATEGY_STRICT=1               — hard reject unknowns
+    #   NAMED_STRATEGY_STRICT=0               — disable entirely
+    try:
+        _named_mode = os.environ.get("NAMED_STRATEGY_STRICT", "shadow").lower()
+        if _named_mode != "0":
+            from alpha_engine.strategy_type_inference import infer_strategy_type
+            _ns_strategy = str(pick.get("strategy", "") or "")
+            _stype = infer_strategy_type(_ns_strategy)
+            if _stype == "unknown":
+                if _named_mode == "1":
+                    logger.info(
+                        "PICK_REJECTED named_strategy_strict symbol=%s strategy=%s",
+                        symbol, _ns_strategy,
+                    )
+                    return False
+                # shadow mode: tag without rejecting
+                pick["_named_strategy_shadow_reject"] = f"unknown_strategy_type({_ns_strategy})"
+    except ImportError:
+        pass  # strategy_type_inference not available — fail open
 
     # GC=F Bad Data Protection (audit session 2026-04-05; revised post-diagnostic)
     # Total Active Futures Audit confirmed Gold (GC=F) entry ~4702.
