@@ -129,3 +129,44 @@ def test_rollup_stamps_trust_tier(populated_ledger):
     b = next(r for r in rollup["rows"] if r["strategy"] == "B")
     # strategy B: 10 trades, 30% wr → AVOID (5+ trades, wr < 35%)
     assert b["tier"] == TrustTier.AVOID.value
+
+
+def test_rollup_skips_placeholder_rows(tmp_path):
+    """The MATICUSDT-style resolver placeholder rows must be skipped and
+    counted so the rollup aggregates stay clean (see redis key
+    claude:data-bug:maticusdt-ghost-picks:2026-04-11)."""
+    p = tmp_path / "l.jsonl"
+    good_rows = [
+        _row("clean", "crypto", 0.02, f"2026-01-{i:02d}T00:00:00Z", i)
+        for i in range(1, 6)
+    ]
+    # 3 identical MATICUSDT-style placeholders
+    placeholder = LedgerRow(
+        id="matic-1",
+        source_system="test",
+        symbol="MATICUSDT",
+        asset_class="crypto",
+        entry_price=0.3794,
+        exit_price=0.3794,
+        direction="BUY",
+        entry_time="2026-01-01T00:00:00Z",
+        closed_at="2026-01-01T12:00:00Z",
+        status="closed",
+        pnl_pct=-0.15,
+        confidence=0.5,
+        exit_reason="TIME_EXIT",
+        strategy="unknown",
+        signal_type="forward",
+    )
+    placeholder2 = LedgerRow(**{**placeholder.__dict__, "id": "matic-2"})  # type: ignore
+    placeholder3 = LedgerRow(**{**placeholder.__dict__, "id": "matic-3"})  # type: ignore
+    append_rows(p, good_rows + [placeholder, placeholder2, placeholder3])
+
+    rollup = build_rollup(p)
+    assert rollup["placeholders_skipped"] == 3
+    # The placeholder rows should NOT appear in any strategy group
+    for row in rollup["rows"]:
+        assert row["strategy"] != "unknown" or row["asset_class"] != "crypto" or row["fwd_trades"] < 3
+    # The 'clean' strategy should have exactly 5 trades (no placeholder leakage)
+    clean = next(r for r in rollup["rows"] if r["strategy"] == "clean")
+    assert clean["fwd_trades"] == 5

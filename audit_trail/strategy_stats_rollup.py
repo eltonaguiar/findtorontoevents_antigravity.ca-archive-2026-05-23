@@ -22,6 +22,32 @@ from audit_trail.trust_tier_gate import wilson_lower_95, halves_drift_pp
 _PF_SENTINEL = 999.0  # JSON-safe replacement for infinity
 
 
+def _is_placeholder_row(row: LedgerRow) -> bool:
+    """Detect resolver-placeholder ledger rows that pollute aggregates.
+
+    2026-04-11 finding: 635 MATICUSDT rows in closed_picks.json are
+    identical placeholders (entry==exit, pnl=-0.15, reason=TIME_EXIT).
+    If a ledger ingestion ever pulls them in, they would drag the
+    per-strategy WR down by ~6pp aggregate-wide without any real signal.
+
+    Filter them here so the rollup stays clean even if upstream ingestion
+    doesn't catch them. See redis key
+    claude:data-bug:maticusdt-ghost-picks:2026-04-11 for the full finding.
+    """
+    try:
+        if row.entry_price <= 0:
+            return False
+        if abs(row.entry_price - row.exit_price) > 1e-9:
+            return False
+        if abs(row.pnl_pct - (-0.15)) > 1e-9:
+            return False
+        if str(row.exit_reason or "").strip().lower() != "time_exit":
+            return False
+        return True
+    except (AttributeError, TypeError, ValueError):
+        return False
+
+
 def _max_drawdown(pnl_sequence: list[float]) -> float:
     """Largest drop from a running equity peak, expressed as a positive
     fraction of peak."""
@@ -103,11 +129,15 @@ _CLOSED_STATES = frozenset({
 
 
 def build_rollup(ledger_path: Path) -> dict:
+    placeholders_skipped = 0
     groups: dict[tuple[str, str], list[LedgerRow]] = defaultdict(list)
     for row in iter_rows(ledger_path):
         if row.signal_type != "forward":
             continue
         if row.status not in _CLOSED_STATES:
+            continue
+        if _is_placeholder_row(row):
+            placeholders_skipped += 1
             continue
         groups[(row.asset_class, row.strategy)].append(row)
 
@@ -122,6 +152,7 @@ def build_rollup(ledger_path: Path) -> dict:
         })
     return {
         "generated_at": datetime.now(timezone.utc).isoformat(),
+        "placeholders_skipped": placeholders_skipped,
         "rows": rows_out,
     }
 
