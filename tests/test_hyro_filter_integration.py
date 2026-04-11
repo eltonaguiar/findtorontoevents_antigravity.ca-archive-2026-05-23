@@ -116,6 +116,9 @@ def test_hyro_filter_main_runs_cleanly(seeded_dashboard, tmp_path, monkeypatch, 
     assert "prop_challenge_gate_stats" in out
     assert "accepted_count" in out["prop_challenge_gate_stats"]
     assert "rejected_count" in out["prop_challenge_gate_stats"]
+    if out["picks"]:
+        assert "strategy" in out["picks"][0]
+        assert "source_system" in out["picks"][0]
 
     # Regression guard for the field-mapping bugs: if these assertions
     # fire, someone reverted the confidence_pct / symbol_hint /

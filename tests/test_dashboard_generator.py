@@ -421,6 +421,44 @@ def test_build_recent_closed_picks_reserves_copy_and_pm_track_record_rows() -> N
     assert "prediction_market_consensus" in recent_sources
 
 
+def test_slim_closed_pick_backfills_entry_time_from_timestamp() -> None:
+    slim = dashboard_generator._slim_closed_pick(
+        {
+            "symbol": "BTCUSDT",
+            "direction": "LONG",
+            "strategy": "timing_test",
+            "entry_price": 68000.0,
+            "exit_price": 69000.0,
+            "timestamp": "2026-04-11T12:00:00Z",
+            "closed_at": "2026-04-11T15:00:00Z",
+            "status": "WON",
+            "source_system": "alpha_engine",
+        }
+    )
+
+    assert slim["timestamp"] == "2026-04-11T12:00:00Z"
+    assert slim["entry_time"] == "2026-04-11T12:00:00Z"
+
+
+def test_slim_closed_pick_backfills_timestamp_from_entry_time() -> None:
+    slim = dashboard_generator._slim_closed_pick(
+        {
+            "symbol": "ETHUSDT",
+            "direction": "SHORT",
+            "strategy": "timing_test",
+            "entry_price": 3000.0,
+            "exit_price": 2940.0,
+            "entry_time": "2026-04-11T08:30:00Z",
+            "closed_at": "2026-04-11T10:00:00Z",
+            "status": "WON",
+            "source_system": "super_signals",
+        }
+    )
+
+    assert slim["entry_time"] == "2026-04-11T08:30:00Z"
+    assert slim["timestamp"] == "2026-04-11T08:30:00Z"
+
+
 def test_build_btc_strategy_replication_report_flags_contradictions(
     tmp_path,
 ) -> None:

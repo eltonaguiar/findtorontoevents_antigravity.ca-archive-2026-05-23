@@ -100,6 +100,32 @@ def test_strict_rejects_blacklisted_symbol(monkeypatch, cfg):
     next(gen, None)
 
 
+def test_strict_rejects_hyro_hard_blocked_strategy(monkeypatch, cfg):
+    gen = _reload_hyro_with_config(monkeypatch, cfg, "strict")
+    mod = next(gen)
+    picks = [
+        {"symbol": "APTUSDT", "strategy": "enhanced_ml_A_xgboost", "direction": "LONG", "confidence": 0.9},
+        {"symbol": "ETHUSDT", "strategy": "momentum_scalper", "direction": "LONG", "confidence": 0.9},
+    ]
+    out, stats = mod._apply_hyro_winrate_filter(picks)
+    assert [p["symbol"] for p in out] == ["ETHUSDT"]
+    assert stats["would_reject_blacklist"] == 1
+    next(gen, None)
+
+
+def test_strict_rejects_hyro_hard_blocked_symbol(monkeypatch, cfg):
+    gen = _reload_hyro_with_config(monkeypatch, cfg, "strict")
+    mod = next(gen)
+    picks = [
+        {"symbol": "SHIBUSDT", "strategy": "momentum_scalper", "direction": "LONG", "confidence": 0.9},
+        {"symbol": "BINANCE:GOODCOIN", "strategy": "momentum_scalper", "direction": "LONG", "confidence": 0.9},
+    ]
+    out, stats = mod._apply_hyro_winrate_filter(picks)
+    assert [p["symbol"] for p in out] == ["BINANCE:GOODCOIN"]
+    assert stats["would_reject_blacklist"] == 1
+    next(gen, None)
+
+
 def test_shadow_lets_low_conf_through(monkeypatch, cfg):
     gen = _reload_hyro_with_config(monkeypatch, cfg, "shadow")
     mod = next(gen)

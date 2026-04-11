@@ -136,7 +136,7 @@ PAYLOAD_SIZE_WARN_KB = 4096  # Warn if payload exceeds 4MB
 # v101: Strip heavy fields from closed picks to reduce payload size
 _CLOSED_PICK_KEEP_FIELDS = {
     "symbol", "direction", "strategy", "entry_price", "exit_price", "take_profit",
-    "stop_loss", "pnl_pct", "net_pnl_pct", "score", "timestamp", "closed_at",
+    "stop_loss", "pnl_pct", "net_pnl_pct", "score", "timestamp", "entry_time", "closed_at",
     "exit_reason", "status", "source_system", "asset_class", "category", "confidence",
     "trust_score", "trust_tier", "trade_timeframe", "timeframe", "id",
     "elite_score", "elite_grade", "grade", "forward_wr", "forward_trades",
@@ -157,6 +157,10 @@ _CLOSED_PICK_KEEP_FIELDS = {
 def _slim_closed_pick(pick: dict) -> dict:
     """Strip heavy fields from closed picks to reduce payload size."""
     slim = {k: v for k, v in pick.items() if k in _CLOSED_PICK_KEEP_FIELDS}
+    entry_time = pick.get("entry_time") or pick.get("timestamp") or pick.get("created_at")
+    if entry_time:
+        slim.setdefault("entry_time", entry_time)
+        slim.setdefault("timestamp", entry_time)
     # Truncate reason if present
     reason = pick.get("reason", "")
     if reason and len(str(reason)) > 120:
