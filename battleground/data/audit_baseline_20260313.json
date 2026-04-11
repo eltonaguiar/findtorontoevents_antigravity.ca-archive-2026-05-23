@@ -1,0 +1,360 @@
+{
+  "snapshot_timestamp": "2026-04-11T00:14:35.265524+00:00",
+  "audit_cutoff": "2026-03-13T11:30:00+00:00",
+  "description": "Baseline snapshot for 7 critical fixes applied 2026-03-13",
+  "fixes_applied": [
+    "1. SL placement fix (ATR-based instead of fixed %)",
+    "2. ML AUC threshold gate (>0.55 required)",
+    "3. Forward-validation minimum trades increased (15 -> 30)",
+    "4. DSR gate for incubator promotion (Sharpe >= 1.0)",
+    "5. Consensus minimum agreement count raised (2 -> 3)",
+    "6. Exit-reason tracking added to all systems",
+    "7. Walk-forward confirmation required before production"
+  ],
+  "systems": {
+    "alpha_engine": {
+      "system": "alpha_engine",
+      "aggregate": {
+        "total_strategies": 16,
+        "total_closed": 3113,
+        "total_wins": 891,
+        "overall_wr": 28.62,
+        "total_sl_hits": 67,
+        "sl_hit_rate": 2.15
+      },
+      "before_audit": {
+        "total_closed": 151,
+        "wins": 82,
+        "losses": 69,
+        "win_rate": 54.3,
+        "avg_pnl_pct": 0.0274,
+        "total_pnl_pct": 4.133,
+        "sharpe": 3.485,
+        "sl_hit_count": 68,
+        "sl_hit_rate": 45.03
+      },
+      "after_audit": {
+        "total_closed": 269,
+        "wins": 181,
+        "losses": 88,
+        "win_rate": 67.29,
+        "avg_pnl_pct": -0.0215,
+        "total_pnl_pct": -5.7836,
+        "sharpe": -1.742,
+        "sl_hit_count": 58,
+        "sl_hit_rate": 21.56
+      }
+    },
+    "kimi_scanner": {
+      "system": "kimi_scanner",
+      "aggregate": {
+        "total_signals": 984,
+        "wins": 86,
+        "losses": 853,
+        "open": 45,
+        "win_rate": 9.2,
+        "avg_pnl": -0.7,
+        "total_pnl": -658.45
+      },
+      "ml": {
+        "cv_auc_mean": 0.7053,
+        "cv_auc_std": 0.0321,
+        "n_samples": 604,
+        "mode": "random_forest",
+        "trained_at": "2026-04-11T00:10:02.901843+00:00"
+      },
+      "before_audit": {
+        "total": 0,
+        "wins": 0,
+        "losses": 0,
+        "wr": 0.0,
+        "avg_pnl": 0.0
+      },
+      "after_audit": {
+        "total": 0,
+        "wins": 0,
+        "losses": 0,
+        "wr": 0.0,
+        "avg_pnl": 0.0
+      }
+    },
+    "cross_aggregator": {
+      "system": "cross_aggregator",
+      "aggregate": {
+        "active_count": 89,
+        "closed_count": 200,
+        "total": 200,
+        "wins": 67,
+        "losses": 133,
+        "wr": 33.5,
+        "avg_pnl": 0.5051
+      },
+      "before_audit": {
+        "total": 0,
+        "wins": 0,
+        "losses": 0,
+        "wr": 0.0,
+        "avg_pnl": 0.0
+      },
+      "after_audit": {
+        "total": 200,
+        "wins": 67,
+        "losses": 133,
+        "wr": 33.5,
+        "avg_pnl": 0.5051
+      }
+    },
+    "incubator": {
+      "system": "incubator",
+      "aggregate": {
+        "active_strategies": 5,
+        "closed_count": 169
+      },
+      "before_audit": {
+        "total_closed": 0,
+        "wins": 0,
+        "losses": 0,
+        "win_rate": 0.0,
+        "avg_pnl_pct": 0.0,
+        "total_pnl_pct": 0.0,
+        "sharpe": 0.0,
+        "sl_hit_count": 0,
+        "sl_hit_rate": 0.0
+      },
+      "after_audit": {
+        "total_closed": 0,
+        "wins": 0,
+        "losses": 0,
+        "win_rate": 0.0,
+        "avg_pnl_pct": 0.0,
+        "total_pnl_pct": 0.0,
+        "sharpe": 0.0,
+        "sl_hit_count": 0,
+        "sl_hit_rate": 0.0
+      }
+    }
+  },
+  "strategy_detail": {
+    "quan_engine_scalp": {
+      "closed": 2914,
+      "wins": 830,
+      "losses": 2084,
+      "wr": 0.2848,
+      "sl_hits": 0,
+      "sl_hit_rate": 0.0,
+      "exit_reasons": {
+        "TIME_EXIT": 903,
+        "TP": 685,
+        "SL": 1326
+      },
+      "kelly": -0.4749,
+      "sharpe": -6.241
+    },
+    "quan_engine_swing": {
+      "closed": 79,
+      "wins": 30,
+      "losses": 49,
+      "wr": 0.3797,
+      "sl_hits": 0,
+      "sl_hit_rate": 0.0,
+      "exit_reasons": {
+        "SL": 44,
+        "TIME_EXIT": 5,
+        "TP": 30
+      },
+      "kelly": 0.1325,
+      "sharpe": 3.069
+    },
+    "quan_engine_position": {
+      "closed": 14,
+      "wins": 0,
+      "losses": 14,
+      "wr": 0.0,
+      "sl_hits": 0,
+      "sl_hit_rate": 0.0,
+      "exit_reasons": {
+        "SL": 14
+      },
+      "kelly": 0,
+      "sharpe": -358.334
+    },
+    "futures_momentum": {
+      "closed": 7,
+      "wins": 0,
+      "losses": 7,
+      "wr": 0.0,
+      "sl_hits": 0,
+      "sl_hit_rate": 0.0,
+      "exit_reasons": {
+        "PRICE_RESOLVED": 3,
+        "FORCE_CLOSED_TOXIC": 4
+      },
+      "kelly": 0,
+      "sharpe": -10.573
+    },
+    "cg_whale_divergence": {
+      "closed": 1,
+      "wins": 0,
+      "losses": 1,
+      "wr": 0.0,
+      "sl_hits": 1,
+      "sl_hit_rate": 100.0,
+      "exit_reasons": {
+        "SL_HIT": 1
+      },
+      "kelly": 0,
+      "sharpe": 0
+    },
+    "pump_btc_correlated_v2": {
+      "closed": 1,
+      "wins": 1,
+      "losses": 0,
+      "wr": 1.0,
+      "sl_hits": 0,
+      "sl_hit_rate": 0.0,
+      "exit_reasons": {
+        "TP_HIT": 1
+      },
+      "kelly": 0,
+      "sharpe": 0
+    },
+    "macd_crossover": {
+      "closed": 16,
+      "wins": 11,
+      "losses": 5,
+      "wr": 0.6875,
+      "sl_hits": 4,
+      "sl_hit_rate": 25.0,
+      "exit_reasons": {
+        "TP_HIT_RESOLVED": 9,
+        "PRICE_RESOLVED": 1,
+        "SL_HIT": 4,
+        "TP_HIT": 2
+      },
+      "kelly": 0.5196,
+      "sharpe": 11.344
+    },
+    "volume_spike_breakout": {
+      "closed": 36,
+      "wins": 4,
+      "losses": 32,
+      "wr": 0.1111,
+      "sl_hits": 32,
+      "sl_hit_rate": 88.89,
+      "exit_reasons": {
+        "SL_HIT": 32,
+        "PRICE_RESOLVED": 1,
+        "TP_HIT": 3
+      },
+      "kelly": -0.6783,
+      "sharpe": -17.267
+    },
+    "rsi_bounce": {
+      "closed": 10,
+      "wins": 4,
+      "losses": 6,
+      "wr": 0.4,
+      "sl_hits": 6,
+      "sl_hit_rate": 60.0,
+      "exit_reasons": {
+        "SL_HIT": 6,
+        "TP_HIT": 4
+      },
+      "kelly": 0.0,
+      "sharpe": -0.0
+    },
+    "rsi_overbought": {
+      "closed": 5,
+      "wins": 3,
+      "losses": 2,
+      "wr": 0.6,
+      "sl_hits": 2,
+      "sl_hit_rate": 40.0,
+      "exit_reasons": {
+        "SL_HIT": 2,
+        "TP_HIT": 3
+      },
+      "kelly": 0.3333,
+      "sharpe": 6.481
+    },
+    "stochrsi_macd_combo": {
+      "closed": 10,
+      "wins": 0,
+      "losses": 10,
+      "wr": 0.0,
+      "sl_hits": 10,
+      "sl_hit_rate": 100.0,
+      "exit_reasons": {
+        "SL_HIT": 10
+      },
+      "kelly": 0,
+      "sharpe": -9.151030747104376e+16
+    },
+    "macd_rsi_confluence": {
+      "closed": 16,
+      "wins": 5,
+      "losses": 11,
+      "wr": 0.3125,
+      "sl_hits": 11,
+      "sl_hit_rate": 68.75,
+      "exit_reasons": {
+        "SL_HIT": 11,
+        "TP_HIT": 5
+      },
+      "kelly": -0.1458,
+      "sharpe": -2.997
+    },
+    "ml_enhanced_INJUSDT_1d_B_lightgbm": {
+      "closed": 1,
+      "wins": 1,
+      "losses": 0,
+      "wr": 1.0,
+      "sl_hits": 0,
+      "sl_hit_rate": 0.0,
+      "exit_reasons": {
+        "TIME_EXPIRY": 1
+      },
+      "kelly": 0,
+      "sharpe": 0
+    },
+    "ml_enhanced_TONUSDT_4h_D_ensemble_stack": {
+      "closed": 1,
+      "wins": 0,
+      "losses": 1,
+      "wr": 0.0,
+      "sl_hits": 1,
+      "sl_hit_rate": 100.0,
+      "exit_reasons": {
+        "SL_HIT": 1
+      },
+      "kelly": 0,
+      "sharpe": 0
+    },
+    "ml_enhanced_STRKUSDT_15m_D_ensemble_stack": {
+      "closed": 1,
+      "wins": 1,
+      "losses": 0,
+      "wr": 1.0,
+      "sl_hits": 0,
+      "sl_hit_rate": 0.0,
+      "exit_reasons": {
+        "TP_HIT": 1
+      },
+      "kelly": 0,
+      "sharpe": 0
+    },
+    "ml_enhanced_JTOUSDT_1d_B_lightgbm": {
+      "closed": 1,
+      "wins": 1,
+      "losses": 0,
+      "wr": 1.0,
+      "sl_hits": 0,
+      "sl_hit_rate": 0.0,
+      "exit_reasons": {
+        "TIME_EXPIRY": 1
+      },
+      "kelly": 0,
+      "sharpe": 0
+    }
+  }
+}
