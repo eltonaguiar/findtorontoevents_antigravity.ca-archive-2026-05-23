@@ -77,6 +77,8 @@ var HC_GATE_PARAMS_EMBEDDED = {
     AVAXUSDT: ['ETHUSDT', 'SOLUSDT'],
     NEARUSDT: ['ETHUSDT', 'SOLUSDT'],
   },
+  eliteScoreFloor: 40,
+  confidenceEdgeFloor: 0.75,
 };
 
 /** Mirrors config/hf_conviction_tiers.json — stamped-tier contract (per-class). */
@@ -350,6 +352,24 @@ function evaluateHcGates1to9(pick, opt) {
         if (reg[other] === direction) return false;
       }
     }
+  }
+
+  // GATE 10 — Edge field requirement (2026-04-11 honest HC criteria)
+  // Diagnostic on 3,652 closed picks proved that confidence>=0.75 (n=116
+  // wr=70.7% pf=2.66 +38.8pp lift) and elite_score>=40 (n=80 wr=65.0%
+  // pf=1.52 +33.2pp lift) are the REAL edge fields. The existing gates
+  // 1-9 use strat_fwd_wr which is live-recomputed (look-ahead biased).
+  // Gate 10 requires at least one of the two honest edge signals so the
+  // dashboard's HC button finally shows real expectancy. Disabled if both
+  // floors are 0 in config (so this gate can be turned off without code).
+  // See: alpha_engine/data/hc_lookback_bias_report.json
+  var elite = Number(p.elite_score || 0);
+  var eliteFloor = Number(params.eliteScoreFloor || 0);
+  var confEdgeFloor = Number(params.confidenceEdgeFloor || 0);
+  if (eliteFloor > 0 || confEdgeFloor > 0) {
+    var passesElite = eliteFloor > 0 && elite >= eliteFloor;
+    var passesConf = confEdgeFloor > 0 && cf >= confEdgeFloor;
+    if (!passesElite && !passesConf) return false;
   }
 
   return true;

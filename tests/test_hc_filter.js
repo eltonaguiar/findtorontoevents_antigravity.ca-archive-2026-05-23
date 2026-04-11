@@ -21,11 +21,11 @@ function basePick(overrides) {
       trust_score: 6,
       strat_fwd_wr: 0.55,
       strat_fwd_trades: 10,
-      elite_score: 0,
+      elite_score: 50,
       trust_tier: 'PROVEN',
       direction: 'LONG',
       regime: 'neutral',
-      confidence: 0.5,
+      confidence: 0.80,
       score: 55,
     },
     overrides || {}
@@ -254,6 +254,98 @@ test('filterHighConvictionOrdered drops second correlated same-direction pick', 
   ]);
   assert.strictEqual(out.length, 1);
   assert.strictEqual(out[0].symbol, 'ETHUSDT');
+});
+
+// ── GATE 10 — Edge field requirement (2026-04-11) ──
+// Clear correlated-pair registry from prior tests
+delete globalThis._hcPassedSyms;
+
+test('GATE 10: confidence>=0.75 AND elite_score<40 passes (confidence path)', () => {
+  delete globalThis._hcPassedSyms;
+  assert.strictEqual(
+    passesHighConvictionPick(
+      basePick({
+        symbol: 'DOGEUSDT',  // not in corrPairs to avoid prior-test pollution
+        confidence: 0.80,
+        elite_score: 0,
+      })
+    ),
+    true
+  );
+});
+
+test('GATE 10: elite_score>=40 AND confidence<0.75 passes (elite path)', () => {
+  delete globalThis._hcPassedSyms;
+  assert.strictEqual(
+    passesHighConvictionPick(
+      basePick({
+        symbol: 'DOGEUSDT',
+        confidence: 0.50,
+        elite_score: 50,
+      })
+    ),
+    true
+  );
+});
+
+test('GATE 10: confidence<0.75 AND elite_score<40 FAILS', () => {
+  delete globalThis._hcPassedSyms;
+  assert.strictEqual(
+    passesHighConvictionPick(
+      basePick({
+        symbol: 'DOGEUSDT',
+        confidence: 0.50,
+        elite_score: 0,
+      })
+    ),
+    false
+  );
+});
+
+test('GATE 10: confidence=0.74 just below floor FAILS', () => {
+  delete globalThis._hcPassedSyms;
+  assert.strictEqual(
+    passesHighConvictionPick(
+      basePick({
+        symbol: 'DOGEUSDT',
+        confidence: 0.74,
+        elite_score: 0,
+      })
+    ),
+    false
+  );
+});
+
+test('GATE 10: elite_score=39 just below floor FAILS', () => {
+  delete globalThis._hcPassedSyms;
+  assert.strictEqual(
+    passesHighConvictionPick(
+      basePick({
+        symbol: 'DOGEUSDT',
+        confidence: 0.50,
+        elite_score: 39,
+      })
+    ),
+    false
+  );
+});
+
+test('GATE 10: disabled when both floors=0 in config (override)', () => {
+  delete globalThis._hcPassedSyms;
+  global.window = { __HC_GATE_PARAMS__: { eliteScoreFloor: 0, confidenceEdgeFloor: 0 } };
+  resetHcGateParamsCache();
+  assert.strictEqual(
+    passesHighConvictionPick(
+      basePick({
+        symbol: 'DOGEUSDT',
+        confidence: 0.50,
+        elite_score: 0,
+      })
+    ),
+    true
+  );
+  delete global.window;
+  resetHcGateParamsCache();
 });
 
 console.log('\nAll HC filter regression tests passed.');

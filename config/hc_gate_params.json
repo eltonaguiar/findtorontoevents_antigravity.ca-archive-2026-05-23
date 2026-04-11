@@ -1,5 +1,7 @@
 {
-  "_doc": "Dashboard HC filter v3 (2026-04-09 quant audit). Backtest: 94.9% train WR / 91.9% test WR on 3,429 closed trades. Tune forwardWRMinPct (start 45, ratchet to 50 after 2 weeks). independentGroupsMin=3 requires 3 of 7 signal families to agree.",
+  "_doc": "Dashboard HC filter v3.1 (2026-04-11 edge fix). Backtest: 94.9% train WR / 91.9% test WR on 3,429 closed trades. Tune forwardWRMinPct (start 45, ratchet to 50 after 2 weeks). independentGroupsMin=3 requires 3 of 7 signal families to agree. Added Gate 10 (eliteScoreFloor + confidenceEdgeFloor) on 2026-04-11 after diagnostic proved confidence>=0.75 and elite_score>=40 are the real edge fields - see alpha_engine/data/hc_lookback_bias_report.json. Disable Gate 10 by setting both floors to 0.",
+  "eliteScoreFloor": 40,
+  "confidenceEdgeFloor": 0.75,
   "scoreAbsoluteFloor": 40,
   "scoreCompoundFloor": 50,
   "scoreCompoundTrustMin": 8,
