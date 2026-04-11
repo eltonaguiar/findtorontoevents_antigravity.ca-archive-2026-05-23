@@ -27,7 +27,7 @@ import os
 import sys
 from collections import defaultdict
 from dataclasses import dataclass, field, asdict
-from datetime import datetime, timezone
+from datetime import datetime, timezone, timedelta
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple
 
@@ -225,13 +225,18 @@ def compute_performance(picks: List[PickRecord], benchmark_returns: Optional[Lis
             if downside_std > 0:
                 m.sortino_ratio = (m.annualized_return - RISK_FREE_RATE) / downside_std
 
-    # Jensen's Alpha (if benchmark provided)
-    if benchmark_returns and len(benchmark_returns) == len(pnls):
+    # Jensen's Alpha (if benchmark provided) — use sample variance (ddof=1)
+    # for beta computation; population variance biases beta downward and
+    # inflates alpha on small samples (pass-2 issue #2, opus-hc-audit 2026-04-11).
+    if benchmark_returns and len(benchmark_returns) == len(pnls) and len(benchmark_returns) >= 2:
         strategy_excess = [p - RISK_FREE_RATE / ANNUALIZATION_FACTOR for p in pnls]
         benchmark_excess = [b - RISK_FREE_RATE / ANNUALIZATION_FACTOR for b in benchmark_returns]
-        if np.std(benchmark_excess) > 0:
-            beta = np.cov(strategy_excess, benchmark_excess)[0][1] / np.var(benchmark_excess)
-            m.jensens_alpha = m.annualized_return - (RISK_FREE_RATE + beta * (np.mean(benchmark_returns) * ANNUALIZATION_FACTOR - RISK_FREE_RATE))
+        bench_var = float(np.var(benchmark_excess, ddof=1))
+        if bench_var > 0:
+            beta = float(np.cov(strategy_excess, benchmark_excess, ddof=1)[0][1] / bench_var)
+            m.jensens_alpha = m.annualized_return - (
+                RISK_FREE_RATE + beta * (float(np.mean(benchmark_returns)) * ANNUALIZATION_FACTOR - RISK_FREE_RATE)
+            )
 
     return m
 
@@ -286,16 +291,29 @@ def compute_risk(picks: List[PickRecord]) -> RiskMetrics:
             current_streak = 0
     r.max_consecutive_losses = max_streak
 
-    # Kelly Fraction
+    # Kelly Fraction — minimum-loss guard prevents 1000x ratios from the
+    # avg_l=0.001 failsafe. Ref: minimax quant review issue #2 (2026-04-11),
+    # verified by opus-hc-audit.
+    MIN_AVG_LOSS_PCT = 0.5  # require at least 0.5% mean loss before scaling Kelly
+    KELLY_CAP = 1.0         # hard cap — never recommend more than full capital
     if picks:
         wr = sum(1 for p in picks if p.is_win) / len(picks)
-        avg_w = np.mean([p.pnl_pct for p in picks if p.is_win]) if any(p.is_win for p in picks) else 0
-        avg_l = abs(np.mean([p.pnl_pct for p in picks if not p.is_win])) if any(not p.is_win for p in picks) else 0.001
-        if avg_l > 0:
+        wins_only = [p.pnl_pct for p in picks if p.is_win]
+        losses_only = [p.pnl_pct for p in picks if not p.is_win]
+        avg_w = np.mean(wins_only) if wins_only else 0.0
+        avg_l = abs(np.mean(losses_only)) if losses_only else 0.0
+
+        if losses_only and avg_l >= MIN_AVG_LOSS_PCT and avg_w > 0:
             rr = avg_w / avg_l
-            r.kelly_fraction = wr - (1 - wr) / rr if rr > 0 else 0
+            kelly = wr - (1 - wr) / rr
+            r.kelly_fraction = max(0.0, min(kelly, KELLY_CAP))
+        elif losses_only and avg_l > 0 and avg_w > 0:
+            # Tiny losses observed but below the trust threshold —
+            # use a conservative half-Kelly proxy until more loss data accumulates
+            r.kelly_fraction = max(0.0, min(wr * 0.5, 0.10))
         else:
-            r.kelly_fraction = wr
+            # Zero losses recorded — refuse to size aggressively, cap at 5%
+            r.kelly_fraction = max(0.0, min(wr * 0.25, 0.05))
 
     # Tail Ratio
     if n >= 20:
@@ -381,36 +399,74 @@ def _t_sf(t: float, df: int) -> float:
 # ---------------------------------------------------------------------------
 # Walk-Forward Splitter (§1.5 + §2.3)
 # ---------------------------------------------------------------------------
+def _parse_pick_time(s: Optional[str]) -> Optional[datetime]:
+    """Parse a pick.entry_time string into a tz-aware UTC datetime, or None.
+
+    Accepts ISO-8601 with or without timezone suffix; treats naive timestamps
+    as UTC. Returns None on any parse failure so callers can drop the pick
+    rather than letting bad data poison the split.
+    """
+    if not s:
+        return None
+    try:
+        s2 = s.replace("Z", "+00:00")
+        dt = datetime.fromisoformat(s2)
+        if dt.tzinfo is None:
+            dt = dt.replace(tzinfo=timezone.utc)
+        return dt.astimezone(timezone.utc)
+    except (ValueError, AttributeError):
+        return None
+
+
 def purged_walk_forward_split(
     picks: List[PickRecord],
     train_pct: float = 0.70,
     purge_days: int = 30,
 ) -> Tuple[List[PickRecord], List[PickRecord]]:
-    """
-    Time-based split with purge buffer.
-    Returns (train_picks, test_picks) with purge_days gap.
+    """Time-based split with an enforced purge buffer.
+
+    Ref: minimax quant review issue #1 (2026-04-11), verified by
+    opus-hc-audit. Prior implementation accepted purge_days but ignored it
+    (string compare only). This version parses entry_time to datetime and
+    drops any test pick whose entry is within purge_days of the last train
+    pick — closing the look-ahead bias hole in Gate 2.
+
+    Returns (train_picks, test_picks).
     """
     if not picks:
         return [], []
 
-    # Sort by entry_time
+    # Sort by entry_time string (ISO-8601 sorts correctly lexicographically
+    # for the canonical case; bad rows are filtered later by _parse_pick_time)
     sorted_picks = sorted(picks, key=lambda p: p.entry_time or "")
     split_idx = int(len(sorted_picks) * train_pct)
-    
     train = sorted_picks[:split_idx]
-    
-    # Find the last train date and purge
-    if train:
-        last_train_time = train[-1].entry_time or ""
-        test = []
-        for p in sorted_picks[split_idx:]:
-            # Simple purge: skip picks within purge_days of last train pick
-            # This is approximate since we're using string comparison
-            if p.entry_time and p.entry_time > last_train_time:
-                test.append(p)
-        return train, test
-    
-    return train, sorted_picks[split_idx:]
+    tail = sorted_picks[split_idx:]
+
+    if not train:
+        return [], tail
+
+    # Find the largest parseable timestamp in the train set as the anchor
+    last_train_dt: Optional[datetime] = None
+    for p in reversed(train):
+        last_train_dt = _parse_pick_time(p.entry_time)
+        if last_train_dt is not None:
+            break
+
+    if last_train_dt is None:
+        # Train set has no parseable timestamps — fall back to the
+        # cardinal split with no purge (and log nothing — caller handles)
+        return train, tail
+
+    purge_cutoff = last_train_dt + timedelta(days=purge_days)
+    test: List[PickRecord] = []
+    for p in tail:
+        p_dt = _parse_pick_time(p.entry_time)
+        if p_dt is None:
+            continue  # drop unparseable rows from the test set
+        if p_dt >= purge_cutoff:
+            test.append(p)
+    return train, test
 
 
 # ---------------------------------------------------------------------------
@@ -558,9 +614,17 @@ class StrategyProver:
         train_perf = compute_performance(train)
         test_perf = compute_performance(test)
 
-        # Check decay
-        wr_decay = abs(train_perf.win_rate - test_perf.win_rate) / max(train_perf.win_rate, 0.001)
-        pf_decay = abs(train_perf.profit_factor - test_perf.profit_factor) / max(train_perf.profit_factor, 0.001)
+        # Check decay — guard against zero baselines instead of dividing by a
+        # 0.001 magic number that would inflate decay to 10,000%+ for never-won
+        # strategies (pass-2 issue #1, opus-hc-audit 2026-04-11).
+        if train_perf.win_rate > 0:
+            wr_decay = abs(train_perf.win_rate - test_perf.win_rate) / train_perf.win_rate
+        else:
+            wr_decay = 0.0 if test_perf.win_rate == 0 else float("inf")
+        if train_perf.profit_factor > 0:
+            pf_decay = abs(train_perf.profit_factor - test_perf.profit_factor) / train_perf.profit_factor
+        else:
+            pf_decay = 0.0 if test_perf.profit_factor == 0 else float("inf")
 
         passes = (
             wr_decay < GATE2_MAX_DECAY_PCT / 100 and

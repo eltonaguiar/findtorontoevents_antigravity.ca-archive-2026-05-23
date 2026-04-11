@@ -94,9 +94,18 @@ def detect_performance_drift(
     recent_wr = wins / len(pnls) if pnls else 0
     recent_avg_pnl = np.mean(pnls) if pnls else 0
 
+    # Profit factor — use a sentinel for the all-wins case instead of the
+    # 0.001 magic-number fallback that would report PF=1000x and trigger a
+    # false improvement alert. Mirrors strategy_prover.compute_performance
+    # at line ~205. (pass-2 issue #4, opus-hc-audit 2026-04-11.)
     gross_profit = sum(p for p in pnls if p > 0)
-    gross_loss = abs(sum(p for p in pnls if p < 0)) or 0.001
-    recent_pf = gross_profit / gross_loss
+    gross_loss = abs(sum(p for p in pnls if p < 0))
+    if gross_loss > 0:
+        recent_pf = gross_profit / gross_loss
+    elif gross_profit > 0:
+        recent_pf = 99.99  # All-wins sentinel — caller can detect and skip
+    else:
+        recent_pf = 0.0
 
     # Compare against baselines
     checks = [
@@ -141,36 +150,50 @@ def detect_performance_drift(
 # §3.2 Feature Drift — Population Stability Index (PSI)
 # ---------------------------------------------------------------------------
 def compute_psi(expected: List[float], actual: List[float], n_bins: int = 10) -> float:
-    """
-    Compute Population Stability Index between expected and actual distributions.
-    
+    """Compute Population Stability Index between expected and actual.
+
     PSI < 0.10 → no significant shift
     PSI 0.10-0.25 → moderate shift, monitor
     PSI > 0.25 → significant shift, retrain
+
+    Ref: minimax quant review issue #4 (2026-04-11), verified by
+    opus-hc-audit. Prior implementation used min/max linspace edges, which
+    are sensitive to single outliers and frequently produced bins with zero
+    actual observations. This version uses combined-distribution percentile
+    edges (deduplicated) so bin density tracks the data, not the tails.
+    Output is clipped to [0, 10] to avoid pathological values from
+    near-zero-bucket ratios.
     """
     if not expected or not actual:
         return 0.0
 
-    # Create bins based on expected distribution
-    combined = expected + actual
-    min_val = min(combined)
-    max_val = max(combined)
-    if min_val == max_val:
+    expected_arr = np.asarray(expected, dtype=float)
+    actual_arr = np.asarray(actual, dtype=float)
+    combined = np.concatenate([expected_arr, actual_arr])
+    if combined.size == 0 or float(np.ptp(combined)) == 0.0:
         return 0.0
 
-    bin_edges = np.linspace(min_val, max_val + 0.001, n_bins + 1)
+    # Percentile-based bin edges (robust to outliers)
+    percentiles = np.linspace(0.0, 100.0, n_bins + 1)
+    bin_edges = np.percentile(combined, percentiles)
+    bin_edges = np.unique(bin_edges)
+    if len(bin_edges) < 2:
+        return 0.0
 
-    # Compute bin proportions
-    exp_hist, _ = np.histogram(expected, bins=bin_edges)
-    act_hist, _ = np.histogram(actual, bins=bin_edges)
+    exp_hist, _ = np.histogram(expected_arr, bins=bin_edges)
+    act_hist, _ = np.histogram(actual_arr, bins=bin_edges)
+    n_actual_bins = len(bin_edges) - 1
 
-    # Normalize to proportions
-    exp_pct = (exp_hist + 0.001) / (sum(exp_hist) + n_bins * 0.001)
-    act_pct = (act_hist + 0.001) / (sum(act_hist) + n_bins * 0.001)
+    # Smooth zeros to avoid log(0); proportions sum to 1
+    smooth = 1e-6
+    exp_pct = (exp_hist + smooth) / (exp_hist.sum() + n_actual_bins * smooth)
+    act_pct = (act_hist + smooth) / (act_hist.sum() + n_actual_bins * smooth)
 
-    # PSI formula
-    psi = sum((act_pct[i] - exp_pct[i]) * math.log(act_pct[i] / exp_pct[i]) for i in range(n_bins))
-    return float(psi)
+    with np.errstate(divide="ignore", invalid="ignore"):
+        ratio = np.clip(act_pct / exp_pct, 0.01, 100.0)
+        psi = float(np.sum((act_pct - exp_pct) * np.log(ratio)))
+
+    return float(np.clip(psi, 0.0, 10.0))
 
 
 def detect_feature_drift(
@@ -219,28 +242,30 @@ class RegimeState:
 def detect_regime(
     recent_returns: List[float],
     lookback_returns: List[float],
+    recent_asset_returns: Optional[Dict[str, List[float]]] = None,
 ) -> RegimeState:
-    """
-    Simple volatility-based regime detection.
-    
-    Uses the percentile of recent volatility vs. historical volatility
-    to classify into regimes.
+    """Volatility-based regime detection with optional correlation regime.
+
+    The volatility path classifies LOW_VOL / NORMAL / HIGH_VOL / CRISIS by
+    comparing recent vs lookback std. The optional correlation path
+    populates `state.correlation_regime` from a dict of asset returns —
+    crisis regimes typically show synchronized drawdowns across assets, so
+    HIGH_CORR (>0.7 mean abs off-diagonal) is a portfolio-protection signal
+    that vol-only detection misses (pass-2 issue #5, opus-hc-audit 2026-04-11).
     """
     state = RegimeState()
 
     if len(recent_returns) < 5 or len(lookback_returns) < 30:
         return state
 
-    recent_vol = np.std(recent_returns)
-    lookback_vol = np.std(lookback_returns)
+    recent_vol = float(np.std(recent_returns, ddof=1))
+    lookback_vol = float(np.std(lookback_returns, ddof=1))
 
     if lookback_vol == 0:
         return state
 
-    # Volatility ratio
     vol_ratio = recent_vol / lookback_vol
 
-    # Classify
     if vol_ratio < 0.5:
         state.regime = "LOW_VOL"
         state.confidence = min(1.0, (0.5 - vol_ratio) / 0.5)
@@ -255,10 +280,41 @@ def detect_regime(
         state.confidence = 1.0
 
     # Percentile ranking
-    # What percentile of lookback does current vol represent?
-    rolling_vols = [np.std(lookback_returns[i:i+5]) for i in range(len(lookback_returns) - 5)]
+    rolling_vols = [
+        float(np.std(lookback_returns[i:i + 5], ddof=1))
+        for i in range(len(lookback_returns) - 5)
+    ]
     if rolling_vols:
-        state.volatility_percentile = sum(1 for v in rolling_vols if v < recent_vol) / len(rolling_vols) * 100
+        state.volatility_percentile = (
+            sum(1 for v in rolling_vols if v < recent_vol) / len(rolling_vols) * 100
+        )
+
+    # Correlation regime (multi-asset only)
+    if recent_asset_returns and len(recent_asset_returns) >= 2:
+        try:
+            assets = [
+                np.asarray(v, dtype=float)
+                for v in recent_asset_returns.values()
+                if v is not None and len(v) >= 5
+            ]
+            if len(assets) >= 2:
+                min_len = min(len(a) for a in assets)
+                trimmed = np.vstack([a[-min_len:] for a in assets])
+                corr_matrix = np.corrcoef(trimmed)
+                if corr_matrix.ndim == 2 and corr_matrix.shape[0] >= 2:
+                    iu = np.triu_indices_from(corr_matrix, k=1)
+                    off_diag = corr_matrix[iu]
+                    finite = off_diag[np.isfinite(off_diag)]
+                    if finite.size > 0:
+                        avg_abs_corr = float(np.mean(np.abs(finite)))
+                        if avg_abs_corr > 0.7:
+                            state.correlation_regime = "HIGH_CORR"
+                        elif avg_abs_corr < 0.2:
+                            state.correlation_regime = "DECORRELATED"
+                        else:
+                            state.correlation_regime = "NORMAL"
+        except (ValueError, TypeError):
+            pass  # Bad input — leave default "NORMAL"
 
     return state
 
