@@ -2,6 +2,8 @@ from datetime import datetime, timezone
 
 from audit_trail.quality_gates import (
     _apply_score_penalties,
+    _KILLED_STRATEGIES_LOWER,
+    PERMANENTLY_KILLED_STRATEGIES,
     calculate_smart_score,
     passes_active_gate,
     passes_smart_gate,
@@ -486,3 +488,27 @@ def test_crypto_normal_hour_no_penalty() -> None:
     penalties = pick.get("_penalties", [])
     assert not any("crypto_short_duration" in p for p in penalties)
     assert not any("crypto_morning_utc" in p for p in penalties)
+
+
+def test_defensive_ban_macd_crossover_and_quan_engine_scalp_killed() -> None:
+    """Defensive re-affirm (2026-04-11): both strategies must remain in the
+    permanent kill list regardless of PR #78 (feat/audit-enhancements-v3) which
+    proposes KEEP for macd_crossover based on an OVERFIT-verdicted Monte Carlo
+    bootstrap (mc_macd_crossover.json, n=15, 1/4 robustness checks pass).
+
+    Lifetime evidence the kill stands on:
+      * macd_crossover: leaderboard n=91, fwd_wr 35.2%, fwd_pf 0.63, fwd_pnl -76.7
+      * quan_engine_scalp: strategy_performance.json n=448, wr 23.9%, pf 0.298,
+        pnl -$152525.27, sharpe -7.584
+    """
+    for strat in ("macd_crossover", "quan_engine_scalp"):
+        assert strat in PERMANENTLY_KILLED_STRATEGIES, (
+            f"{strat} must be in PERMANENTLY_KILLED_STRATEGIES (defensive ban vs PR #78)"
+        )
+        # Case-insensitive lookup set is what passes_active_gate /
+        # passes_smart_gate / calculate_smart_score actually consume.
+        assert strat.lower() in _KILLED_STRATEGIES_LOWER, (
+            f"{strat} missing from _KILLED_STRATEGIES_LOWER — kill would not fire at runtime"
+        )
+        # Derived set must stay in sync with the mutable source set.
+        assert {s.lower() for s in PERMANENTLY_KILLED_STRATEGIES} >= {strat}
