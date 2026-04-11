@@ -54,12 +54,12 @@
     </div>
 
     <div class="stats-bar">
-        <div class="stat-card"><div class="stat-label">Signals Now</div><div class="stat-value orange">1</div></div>
+        <div class="stat-card"><div class="stat-label">Signals Now</div><div class="stat-value orange">0</div></div>
         <div class="stat-card"><div class="stat-label">Total Tracked</div><div class="stat-value blue">35228</div></div>
         <div class="stat-card"><div class="stat-label">Win Rate (1.5:1)</div><div class="stat-value red">33.2%</div></div>
         <div class="stat-card"><div class="stat-label">Wins (1.5:1)</div><div class="stat-value green">1061</div></div>
         <div class="stat-card"><div class="stat-label">Losses</div><div class="stat-value red">2135</div></div>
-        <div class="stat-card"><div class="stat-label">Last Resolved</div><div class="stat-value blue">1</div></div>
+        <div class="stat-card"><div class="stat-label">Last Resolved</div><div class="stat-value blue">0</div></div>
     </div>
 
     <div class="tabs">
@@ -70,7 +70,7 @@
 
     <div class="tab-content active" id="tab-picks">
         <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;padding:8px 12px;background:#1a1a25;border-radius:8px;">
-            <span style="color:#ff6b35;font-weight:600;font-size:0.9rem;">Scanned: Apr 11, 2026 07:29 AM EST</span>
+            <span style="color:#ff6b35;font-weight:600;font-size:0.9rem;">Scanned: Apr 11, 2026 08:11 AM EST</span>
             <span id="staleness-badge" style="font-size:0.8rem;padding:3px 10px;border-radius:4px;font-weight:600;"></span>
         </div>
         <table>
@@ -78,17 +78,7 @@
                 <th>#</th><th>Symbol</th><th>Dir</th><th>Strategy</th><th>Entry</th>
                 <th>TP/SL (1.5:1)</th><th>TP/SL (2:1)</th><th>Confidence</th><th>Reason</th>
             </tr></thead>
-            <tbody><tr>
-            <td>1</td>
-            <td><span class="symbol">DOGEUSDT</span></td>
-            <td><span class="badge badge-active">LONG</span></td>
-            <td>volume_spike_breakout</td>
-            <td>$0.0929</td>
-            <td><span style="color:#22c55e">+3.8%</span> / <span style="color:#ef4444">-2.5%</span></td>
-            <td><span style="color:#22c55e">+5.0%</span> / <span style="color:#ef4444">-2.5%</span></td>
-            <td><span class="badge badge-high">81%</span></td>
-            <td style="font-size:0.75rem;color:#aaa;max-width:300px">Volume spike 5.4x average. Price $0.0929 broke above $0.0930 (20-bar high).</td>
-        </tr></tbody>
+            <tbody><tr><td colspan="9" style="text-align:center;color:#888;padding:30px;">No signals this scan. 8 strategies scanning 50 pairs every 15 min.</td></tr></tbody>
         </table>
     </div>
 
@@ -685,7 +675,7 @@
     </div>
 
     <div class="last-updated">
-        Scan: Apr 11, 2026 07:29 AM EST | Run ID: c1449d4a | Resolved: 1 picks |
+        Scan: Apr 11, 2026 08:11 AM EST | Run ID: 7fbcc19b | Resolved: 0 picks |
         TP hit: 0 (1.5:1) / 0 (2:1)
     </div>
 </div>
@@ -700,7 +690,7 @@ document.querySelectorAll('.tab').forEach(tab => {
 });
 // Staleness detection — scan time is embedded as ISO for parsing
 (function() {
-    var scanUTC = new Date('2026-04-11T12:29:26Z');
+    var scanUTC = new Date('2026-04-11T13:11:14Z');
     function updateStaleness() {
         var now = new Date();
         var diffMin = Math.floor((now - scanUTC) / 60000);
