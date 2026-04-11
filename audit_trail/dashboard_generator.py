@@ -144,6 +144,13 @@ _CLOSED_PICK_KEEP_FIELDS = {
     "strong", "wf_verdict", "wf_p_value", "age_hours", "rr_ratio",
     "_direction_conflict", "has_conflict",
     "tv_edge_score", "tv_edge_bonus", "tv_edge_meta",
+    # 2026-04-11 P1 #3 (kimi-review): persist scoring components on closed picks
+    # so external reviewers can compute IC end-to-end. Active picks have ml_score
+    # 85/85; closed had 0/3500 because _slim_closed_pick was stripping it.
+    # Verified gap: deep-edge review claimed ml_score Spearman rho +0.33 but the
+    # field doesn't exist on closed picks at all — these additions close that
+    # audit gap. ~30 bytes per closed record max.
+    "ml_score", "ml_composite_score", "method_a_score",
 }
 
 
