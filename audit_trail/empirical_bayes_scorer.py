@@ -11,6 +11,41 @@ from collections import defaultdict
 from typing import Any
 
 
+def _apply_net_loser_cap(score: float, forward_wr: float, avg_pnl_pct: float) -> tuple[float, str | None]:
+    """Cap the score for strategies that pick winners often but lose money.
+
+    The 2026-04-11 cross-peer audit found 4 independent reports converging
+    on the same finding: high scores on net-loser strategies are the root
+    of the admission problem. Score-to-trust correlation < 0.3 today.
+
+    Cap rules:
+      - If forward_wr * avg_pnl_pct < 0 (positive WR but negative avg pnl),
+        clamp to 60.
+      - If avg_pnl_pct < -1.0% unconditionally, clamp to 50.
+
+    Returns (capped_score, reason_or_none).
+    """
+    if avg_pnl_pct is None:
+        return score, None
+    try:
+        wr = float(forward_wr or 0)
+        avg = float(avg_pnl_pct or 0)
+    except (TypeError, ValueError):
+        return score, None
+
+    if avg < -0.01:  # avg pnl below -1% as fraction
+        capped = min(score, 50.0)
+        if capped < score:
+            return capped, f"net_loser_avg_pnl<{avg:.4f}"
+        return score, None
+    if wr > 0 and avg < 0:
+        capped = min(score, 60.0)
+        if capped < score:
+            return capped, f"asymmetric_loss_wr={wr:.2f}_avg={avg:.4f}"
+        return score, None
+    return score, None
+
+
 def _pnl_win(t: dict) -> bool | None:
     pnl = t.get("pnl_pct")
     if pnl is not None:
@@ -81,12 +116,26 @@ class EmpiricalBayesScorer:
         ps = self.PRIOR_STRENGTH
         return (n * observed_wr + ps * prior_wr) / (n + ps) if (n + ps) > 0 else prior_wr
 
+    @staticmethod
+    def _calc_avg_pnl(trades: list[dict]) -> float | None:
+        """Return mean pnl_pct across trades that have the field, or None."""
+        vals = []
+        for t in trades:
+            pnl = t.get("pnl_pct")
+            if pnl is not None:
+                try:
+                    vals.append(float(pnl))
+                except (TypeError, ValueError):
+                    pass
+        return sum(vals) / len(vals) if vals else None
+
     def win_prob(
         self,
         symbol: str,
         strategy: str,
         direction: str = "LONG",
         asset_class: str = "CRYPTO",
+        avg_pnl_pct: float | None = None,
     ) -> dict[str, Any]:
         sym = str(symbol or "").upper()
         strat = str(strategy or "")
@@ -133,6 +182,7 @@ class EmpiricalBayesScorer:
             final = 0.5 * prob_ssd + 0.3 * (prob_ss or prob_strat) + 0.2 * prob_strat
             n_used = n_ssd
             tier = "SYMBOL_STRATEGY_DIRECTION"
+            _matched_trades = ssd_trades
         elif n_ss >= 5 and ss_wr is not None:
             prob_ss = self._shrink(ss_wr, n_ss, strat_wr if strat_wr is not None else self.global_wr)
             prob_strat = (
@@ -143,6 +193,7 @@ class EmpiricalBayesScorer:
             final = 0.5 * prob_ss + 0.3 * prob_strat + 0.2 * self.global_wr
             n_used = n_ss
             tier = "SYMBOL_STRATEGY"
+            _matched_trades = ss_trades
         elif n_sd >= 5 and sd_wr is not None:
             prob_sd = self._shrink(sd_wr, n_sd, strat_wr if strat_wr is not None else self.global_wr)
             prob_strat = (
@@ -153,18 +204,34 @@ class EmpiricalBayesScorer:
             final = 0.5 * prob_sd + 0.3 * prob_strat + 0.2 * self.global_wr
             n_used = n_sd
             tier = "STRATEGY_DIRECTION"
+            _matched_trades = sd_trades
         elif n_strat >= 5 and strat_wr is not None:
             final = self._shrink(strat_wr, n_strat, self.global_wr)
             n_used = n_strat
             tier = "STRATEGY"
+            _matched_trades = strat_trades
         elif n_ad >= 5 and ad_wr is not None:
             final = self._shrink(ad_wr, n_ad, self.global_wr)
             n_used = n_ad
             tier = "ASSET_DIRECTION"
+            _matched_trades = ad_trades
         else:
             final = self.global_wr
             n_used = max(n_ssd, n_ss, n_sd, n_strat, n_ad, 0)
             tier = "GLOBAL_PRIOR"
+            _matched_trades = strat_trades or []
+
+        # Resolve avg_pnl_pct: caller-supplied overrides computed value.
+        if avg_pnl_pct is None:
+            avg_pnl_pct = self._calc_avg_pnl(_matched_trades)
+
+        # Apply net-loser score cap (cap operates on 0-100 scale; win_prob is 0-1).
+        score_100, cap_reason = _apply_net_loser_cap(
+            score=final * 100.0,
+            forward_wr=final,
+            avg_pnl_pct=avg_pnl_pct,
+        )
+        final = score_100 / 100.0
 
         if n_used > 0:
             z = 1.96
@@ -177,7 +244,7 @@ class EmpiricalBayesScorer:
             ci_low = max(0.0, final - 0.15)
             ci_high = min(1.0, final + 0.15)
 
-        return {
+        result: dict[str, Any] = {
             "win_prob": round(final, 4),
             "n_trades": n_used,
             "tier": tier,
@@ -186,4 +253,6 @@ class EmpiricalBayesScorer:
             "confidence_band": round(ci_high - ci_low, 4),
             "shrinkage_applied": n_used < 20,
             "global_prior": round(self.global_wr, 4),
+            "score_cap_reason": cap_reason,
         }
+        return result
