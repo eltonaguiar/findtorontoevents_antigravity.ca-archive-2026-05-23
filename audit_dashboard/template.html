@@ -7810,6 +7810,15 @@ function renderOverview() {
   }
 
   // ── 2-Hour Timeframe Stats: Opened vs Closed by Asset Class ──
+  // 2026-04-11 user request: click a row to expand per-asset breakdown.
+  window.toggle2hDetail = function(idx) {
+    var el = document.getElementById('tf-detail-' + idx);
+    var arrow = document.getElementById('tf-arrow-' + idx);
+    if (!el) return;
+    var isHidden = el.style.display === 'none' || !el.style.display;
+    el.style.display = isHidden ? 'table-row' : 'none';
+    if (arrow) arrow.textContent = isHidden ? '\u25BC' : '\u25B6';
+  };
   (function render2hTimeframeStats() {
     const allActive = D.picks?.active || [];
     const allClosed = D.picks?.recent_closed || [];
@@ -7849,6 +7858,9 @@ function renderOverview() {
         // LONG/SHORT direction split on closed picks
         longClose: 0, longWins: 0, longPnlSum: 0,
         shortClose: 0, shortWins: 0, shortPnlSum: 0,
+        // 2026-04-11 user request: per-asset detail for row click-to-expand.
+        // closedByAsset[ac] = {n, wins, pnlSum, longN, longWins, longPnl, shortN, shortWins, shortPnl}
+        closedByAsset: {},
       });
     }
 
@@ -7903,15 +7915,45 @@ function renderOverview() {
           }
           // LONG/SHORT split
           var _dir = String((p && (p.direction || p.signal_type)) || '').toUpperCase();
-          if (_dir === 'LONG' || _dir === 'BUY') {
+          var _isLong = _dir === 'LONG' || _dir === 'BUY';
+          var _isShort = _dir === 'SHORT' || _dir === 'SELL';
+          if (_isLong) {
             buckets[i].longClose++;
             if (_isWin) buckets[i].longWins++;
             if (p.pnl_pct != null) buckets[i].longPnlSum += p.pnl_pct;
-          } else if (_dir === 'SHORT' || _dir === 'SELL') {
+          } else if (_isShort) {
             buckets[i].shortClose++;
             if (_isWin) buckets[i].shortWins++;
             if (p.pnl_pct != null) buckets[i].shortPnlSum += p.pnl_pct;
           }
+          // Per-asset detail for click-to-expand
+          if (!buckets[i].closedByAsset[ac]) {
+            buckets[i].closedByAsset[ac] = {
+              n: 0, wins: 0, pnlSum: 0,
+              longN: 0, longWins: 0, longPnl: 0,
+              shortN: 0, shortWins: 0, shortPnl: 0,
+              topSymbols: {},
+            };
+          }
+          var _ad = buckets[i].closedByAsset[ac];
+          _ad.n++;
+          if (_isWin) _ad.wins++;
+          if (p.pnl_pct != null) _ad.pnlSum += p.pnl_pct;
+          if (_isLong) {
+            _ad.longN++;
+            if (_isWin) _ad.longWins++;
+            if (p.pnl_pct != null) _ad.longPnl += p.pnl_pct;
+          } else if (_isShort) {
+            _ad.shortN++;
+            if (_isWin) _ad.shortWins++;
+            if (p.pnl_pct != null) _ad.shortPnl += p.pnl_pct;
+          }
+          // Track top symbols contributing to this asset+bucket
+          var _sym = p.symbol || 'UNK';
+          if (!_ad.topSymbols[_sym]) _ad.topSymbols[_sym] = { n: 0, wins: 0, pnlSum: 0 };
+          _ad.topSymbols[_sym].n++;
+          if (_isWin) _ad.topSymbols[_sym].wins++;
+          if (p.pnl_pct != null) _ad.topSymbols[_sym].pnlSum += p.pnl_pct;
           break;
         }
       }
@@ -7982,8 +8024,12 @@ function renderOverview() {
       var openBarW = maxBarVal > 0 ? Math.round(b.openTotal / maxBarVal * 100) : 0;
       var closeBarW = maxBarVal > 0 ? Math.round(b.closeTotal / maxBarVal * 100) : 0;
       var recency = idx === 0 ? ' \u2728' : '';
-      tRows += '<tr style="border-bottom:1px solid rgba(255,255,255,0.04)' + (idx===0 ? ';background:rgba(34,197,94,0.04)' : '') + '">'
-        + '<td style="font-size:11px;white-space:nowrap;color:var(--text-dim)">' + label + recency + '</td>'
+      var hasDetail = b.closeTotal > 0 && Object.keys(b.closedByAsset).length > 0;
+      var rowClickable = hasDetail ? ';cursor:pointer' : '';
+      var rowClickAttr = hasDetail ? ' onclick="toggle2hDetail(' + idx + ')" data-tf-row="' + idx + '"' : '';
+      var expandIcon = hasDetail ? '<span id="tf-arrow-' + idx + '" style="display:inline-block;width:10px;color:var(--text-dim);font-size:10px">\u25B6</span> ' : '<span style="display:inline-block;width:10px"></span> ';
+      tRows += '<tr style="border-bottom:1px solid rgba(255,255,255,0.04)' + (idx===0 ? ';background:rgba(34,197,94,0.04)' : '') + rowClickable + '"' + rowClickAttr + '>'
+        + '<td style="font-size:11px;white-space:nowrap;color:var(--text-dim)">' + expandIcon + label + recency + '</td>'
         + '<td class="num" style="font-weight:600;color:var(--cyan)">' + b.openTotal + '<div style="background:var(--cyan);height:3px;border-radius:2px;margin-top:2px;width:'+openBarW+'%;opacity:0.5"></div></td>'
         + '<td style="font-size:11px">' + (openParts || '<span style="color:var(--text-dim)">\u2014</span>') + '</td>'
         + '<td class="num" style="font-weight:600;color:var(--yellow)">' + b.closeTotal + '<div style="background:var(--yellow);height:3px;border-radius:2px;margin-top:2px;width:'+closeBarW+'%;opacity:0.5"></div></td>'
@@ -7996,6 +8042,59 @@ function renderOverview() {
         + '<td class="num" style="color:' + longPnl.color + '" title="LONG closed avg PnL (n=' + b.longClose + ')">' + longPnl.txt + '<br><span style="font-size:10px;color:var(--text-dim)">' + longWR + ' WR</span></td>'
         + '<td class="num" style="color:' + shortPnl.color + '" title="SHORT closed avg PnL (n=' + b.shortClose + ')">' + shortPnl.txt + '<br><span style="font-size:10px;color:var(--text-dim)">' + shortWR + ' WR</span></td>'
         + '</tr>';
+      // Per-asset detail row (hidden by default, expanded on click)
+      if (hasDetail) {
+        var detailHtml = '';
+        var assetsInBucket = Object.keys(b.closedByAsset).sort();
+        detailHtml += '<table style="width:100%;font-size:11px;margin:4px 0 8px 14px;border-collapse:collapse">';
+        detailHtml += '<thead><tr style="color:var(--text-dim);border-bottom:1px solid rgba(255,255,255,0.08)">'
+          + '<th style="text-align:left;padding:3px 6px">Asset</th>'
+          + '<th style="text-align:right;padding:3px 6px">n</th>'
+          + '<th style="text-align:right;padding:3px 6px">WR</th>'
+          + '<th style="text-align:right;padding:3px 6px">Avg PnL</th>'
+          + '<th style="text-align:right;padding:3px 6px">Total</th>'
+          + '<th style="text-align:right;padding:3px 6px" title="LONG avg PnL / WR">LONG</th>'
+          + '<th style="text-align:right;padding:3px 6px" title="SHORT avg PnL / WR">SHORT</th>'
+          + '<th style="text-align:left;padding:3px 6px">Top symbols (n, pnl)</th>'
+          + '</tr></thead><tbody>';
+        assetsInBucket.forEach(function(ac) {
+          var ad = b.closedByAsset[ac];
+          var wr = (ad.wins / ad.n * 100).toFixed(0) + '%';
+          var avgPnl = ad.pnlSum / ad.n;
+          var avgPnlStr = (avgPnl >= 0 ? '+' : '') + avgPnl.toFixed(2) + '%';
+          var avgPnlColor = avgPnl >= 0 ? 'var(--green)' : 'var(--red)';
+          var totalStr = (ad.pnlSum >= 0 ? '+' : '') + ad.pnlSum.toFixed(2) + '%';
+          var longStr = ad.longN > 0 ? ((ad.longPnl/ad.longN >= 0 ? '+' : '') + (ad.longPnl/ad.longN).toFixed(2) + '% / ' + (ad.longWins/ad.longN*100).toFixed(0) + '%') : '\u2014';
+          var shortStr = ad.shortN > 0 ? ((ad.shortPnl/ad.shortN >= 0 ? '+' : '') + (ad.shortPnl/ad.shortN).toFixed(2) + '% / ' + (ad.shortWins/ad.shortN*100).toFixed(0) + '%') : '\u2014';
+          var longColor = ad.longN > 0 && ad.longPnl/ad.longN >= 0 ? 'var(--green)' : (ad.longN > 0 ? 'var(--red)' : 'var(--text-dim)');
+          var shortColor = ad.shortN > 0 && ad.shortPnl/ad.shortN >= 0 ? 'var(--green)' : (ad.shortN > 0 ? 'var(--red)' : 'var(--text-dim)');
+          // Top 3 symbols by |pnlSum|
+          var symEntries = Object.keys(ad.topSymbols).map(function(s) {
+            return { sym: s, n: ad.topSymbols[s].n, pnl: ad.topSymbols[s].pnlSum, wins: ad.topSymbols[s].wins };
+          });
+          symEntries.sort(function(a,b){ return Math.abs(b.pnl) - Math.abs(a.pnl); });
+          var topSymsStr = symEntries.slice(0, 3).map(function(s) {
+            var sPnlStr = (s.pnl >= 0 ? '+' : '') + s.pnl.toFixed(2) + '%';
+            var sColor = s.pnl >= 0 ? 'var(--green)' : 'var(--red)';
+            return '<span style="background:rgba(255,255,255,0.04);padding:1px 5px;border-radius:3px;margin-right:4px">'
+              + s.sym + ':<span style="color:var(--text-dim)">n' + s.n + '</span>/<span style="color:' + sColor + '">' + sPnlStr + '</span></span>';
+          }).join('');
+          detailHtml += '<tr style="border-bottom:1px solid rgba(255,255,255,0.03)">'
+            + '<td style="padding:3px 6px">' + acBadge(ac) + '</td>'
+            + '<td class="num" style="padding:3px 6px;font-weight:600">' + ad.n + '</td>'
+            + '<td class="num" style="padding:3px 6px;color:var(--text-dim)">' + wr + '</td>'
+            + '<td class="num" style="padding:3px 6px;color:' + avgPnlColor + ';font-weight:600">' + avgPnlStr + '</td>'
+            + '<td class="num" style="padding:3px 6px;color:' + avgPnlColor + '">' + totalStr + '</td>'
+            + '<td class="num" style="padding:3px 6px;color:' + longColor + ';font-size:10px">' + longStr + '</td>'
+            + '<td class="num" style="padding:3px 6px;color:' + shortColor + ';font-size:10px">' + shortStr + '</td>'
+            + '<td style="padding:3px 6px">' + topSymsStr + '</td>'
+            + '</tr>';
+        });
+        detailHtml += '</tbody></table>';
+        tRows += '<tr id="tf-detail-' + idx + '" style="display:none;background:rgba(0,0,0,0.2)">'
+          + '<td colspan="12" style="padding:4px 12px">' + detailHtml + '</td>'
+          + '</tr>';
+      }
     });
 
     var totalOpened = buckets.reduce(function(a,b){ return a + b.openTotal; }, 0);
