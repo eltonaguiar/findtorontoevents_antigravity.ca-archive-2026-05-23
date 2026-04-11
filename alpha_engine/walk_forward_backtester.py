@@ -663,11 +663,30 @@ def walk_forward_test(
     }
 
 
-def _evaluate_signals(signals: list, ohlcv: list) -> dict:
+DEFAULT_ROUND_TRIP_COST_PCT = 0.30
+"""Default round-trip cost in percent (entry + exit).
+
+Crypto altcoin conservative: 0.10% taker × 2 + 0.05% spread × 2 = 0.30%.
+For BTC/ETH majors override to ~0.25%; for micro-cap altcoins use 0.70%.
+
+Kimi Swarm 2026-04-11 audit (.planning/kimi-review/01_lookahead_and_costs.md
+finding TC-1) flagged this function as applying ZERO costs, which inflated
+walk-forward expectancy by ~0.30 percentage points per trade and produced
+false-positive STRONG verdicts on strategies whose true OOS edge is negative.
+"""
+
+
+def _evaluate_signals(
+    signals: list,
+    ohlcv: list,
+    round_trip_cost_pct: float = DEFAULT_ROUND_TRIP_COST_PCT,
+) -> dict:
     """Evaluate trading signals against OHLCV data.
 
     Simulates trades: BUY at signal price, exit at next opposite signal
     or end of data. Computes WR, PF, avg PnL, max drawdown, Sharpe.
+    Each completed trade pays `round_trip_cost_pct` (entry + exit combined)
+    so the returned metrics reflect realistic net edge, not gross.
     """
     if not signals or not ohlcv:
         return {
@@ -691,13 +710,13 @@ def _evaluate_signals(signals: list, ohlcv: list) -> dict:
             if sig["side"] == "SELL" and position["side"] == "BUY":
                 pnl_pct = ((sig["price"] - position["entry_price"])
                            / position["entry_price"]) * 100.0
-                trades.append(pnl_pct)
+                trades.append(pnl_pct - round_trip_cost_pct)
                 position = None
             elif sig["side"] == "BUY" and position.get("side") == "SELL":
                 # Close short
                 pnl_pct = ((position["entry_price"] - sig["price"])
                            / position["entry_price"]) * 100.0
-                trades.append(pnl_pct)
+                trades.append(pnl_pct - round_trip_cost_pct)
                 position = None
 
     # Close any open position at last candle
@@ -709,7 +728,7 @@ def _evaluate_signals(signals: list, ohlcv: list) -> dict:
         else:
             pnl_pct = ((position["entry_price"] - last_close)
                        / position["entry_price"]) * 100.0
-        trades.append(pnl_pct)
+        trades.append(pnl_pct - round_trip_cost_pct)
 
     if not trades:
         return {

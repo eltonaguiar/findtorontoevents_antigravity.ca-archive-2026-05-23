@@ -1,0 +1,90 @@
+{
+  "generated_at": "2026-04-11T13:05:52.080271+00:00",
+  "source_file": "alpha_engine/data/closed_picks.json",
+  "explanation": "Closed picks store at-signal-time scores (elite_score, method_a_score, confidence, risk_reward) but NOT strat_fwd_wr / trust_score (those are added by the live dashboard generator from current strategy stats). The dashboard HC filter checks strat_fwd_wr - which means when applied to closed picks via the live JS, it's using TODAY's strategy WR retroactively. This script measures whether the AT-SIGNAL-TIME quality fields correlate with realized WR. If they do, those are honest filters. If they don't, the system has no edge from those features.",
+  "overall": {
+    "n": 3652,
+    "wins": 1163,
+    "losses": 2489,
+    "wr_pct": 31.85,
+    "profit_factor": 0.57,
+    "avg_pnl_pct": -12.491,
+    "total_pnl_pct": -45618.52
+  },
+  "single_field_filters": {
+    "elite_score>=60": {
+      "n": 7,
+      "wins": 5,
+      "losses": 2,
+      "wr_pct": 71.43,
+      "profit_factor": 1.46,
+      "avg_pnl_pct": 5.102,
+      "total_pnl_pct": 35.71,
+      "lift_vs_overall_pp": 39.58
+    },
+    "elite_score>=40": {
+      "n": 80,
+      "wins": 52,
+      "losses": 28,
+      "wr_pct": 65.0,
+      "profit_factor": 1.52,
+      "avg_pnl_pct": 6.25,
+      "total_pnl_pct": 500.03,
+      "lift_vs_overall_pp": 33.15
+    },
+    "method_a_score>=70": {
+      "n": 478,
+      "wins": 164,
+      "losses": 314,
+      "wr_pct": 34.31,
+      "profit_factor": 0.42,
+      "avg_pnl_pct": -14.212,
+      "total_pnl_pct": -6793.1,
+      "lift_vs_overall_pp": 2.46
+    },
+    "confidence>=0.75": {
+      "n": 116,
+      "wins": 82,
+      "losses": 34,
+      "wr_pct": 70.69,
+      "profit_factor": 2.66,
+      "avg_pnl_pct": 7.844,
+      "total_pnl_pct": 909.87,
+      "lift_vs_overall_pp": 38.84
+    },
+    "risk_reward>=2.0": {
+      "n": 615,
+      "wins": 220,
+      "losses": 395,
+      "wr_pct": 35.77,
+      "profit_factor": 0.45,
+      "avg_pnl_pct": -11.072,
+      "total_pnl_pct": -6809.04,
+      "lift_vs_overall_pp": 3.92
+    },
+    "named_strategy_filter": {
+      "n": 1037,
+      "wins": 430,
+      "losses": 607,
+      "wr_pct": 41.47,
+      "profit_factor": 0.49,
+      "avg_pnl_pct": -7.136,
+      "total_pnl_pct": -7399.78,
+      "lift_vs_overall_pp": 9.62
+    }
+  },
+  "combo_all_high_quality": {
+    "n": 0,
+    "wins": 0,
+    "losses": 0,
+    "wr_pct": 0.0,
+    "profit_factor": 0.0,
+    "avg_pnl_pct": 0.0,
+    "total_pnl_pct": 0,
+    "lift_vs_overall_pp": -31.85
+  },
+  "named_strategy_finding": {
+    "description": "Reproduces the morning session finding: strategies with regex-inferable types vs unknown",
+    "see_commit": "88eb11e778"
+  }
+}
