@@ -352,6 +352,7 @@ PROVEN_WINNERS = {
     "copy_hl_NMTD_25M": {"boost": 12, "wr": 81.2},
     "ema_crossover_backfill": {"boost": 8, "wr": 57.9},
     # Mutation v1 strategies (2026-03-29)
+    "st_fear_greed_contrarian": {"boost": 15, "wr": 86.13},  # n=274, verified by tools/verify_cursor_findings.py 89c8eca21d
     "st_fear_greed_contrarian_regime_filtered": {
         "boost": 12,
         "wr": 75.0,
