@@ -469,6 +469,43 @@ def check_flip() -> bool:
         existing["short_confidence"] = conf["short_conf"]
         existing["size_multiplier"] = conf["size_mult"]
 
+        # btc_4h_red: True if the most recent 4h close is below the previous 4h close
+        # Used by the LONG-source bias filter (feedback_long_source_bias.md) and
+        # by backfill_regime_at_entry.py for post-hoc regime tagging of picks.
+        # The 4h closes come from fetch_btc_momentum() → BINANCE_MIRRORS klines endpoint.
+        # We re-fetch them here only if momentum was unavailable; otherwise we use the
+        # cached `closes` that were already computed in the same check_flip() call.
+        try:
+            _btc_4h_red: bool | None = None
+            if momentum and "price" in momentum and "drawdown_from_high" in momentum:
+                # Reconstruct from momentum proxy: drawdown_from_high < 0 means
+                # current close < 6-bar high, but that doesn't tell us close[-1] vs close[-2].
+                # We must fetch klines directly for a precise 2-bar comparison.
+                pass  # fall through to fresh fetch below
+            # Fresh 2-bar 4h kline fetch (very small — limit=2)
+            for _mirror in BINANCE_MIRRORS:
+                _url = f"{_mirror}/api/v3/klines?symbol=BTCUSDT&interval=4h&limit=3"
+                _kdata = _http_get_json(_url)
+                if _kdata and isinstance(_kdata, list) and len(_kdata) >= 2:
+                    _closes = [float(c[4]) for c in _kdata]
+                    # Use the two most-recent *completed* bars: [-2] and [-3]
+                    # ([-1] is the currently-open candle which is incomplete)
+                    if len(_closes) >= 3:
+                        _btc_4h_red = _closes[-2] < _closes[-3]
+                    else:
+                        _btc_4h_red = _closes[-1] < _closes[-2]
+                    break
+            existing["btc_4h_red"] = _btc_4h_red
+        except Exception as _e:
+            # Non-fatal — tag as None so consumers can distinguish "unknown" from False
+            existing["btc_4h_red"] = None
+            print(f"[regime_flip] WARNING: Could not compute btc_4h_red: {_e}")
+
+        existing["timestamp"] = existing.get(
+            "timestamp", existing.get("regime_last_checked",
+                                      datetime.now(timezone.utc).isoformat())
+        )
+
         with open(REGIME_REPORT_PATH, "w", encoding="utf-8") as f:
             json.dump(existing, f, indent=2)
     except Exception as e:

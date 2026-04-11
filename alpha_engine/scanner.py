@@ -4842,6 +4842,25 @@ def main():
             _ap["kill_switch_active"] = _ks_active
             _ap["kill_switch_severity"] = _ks_severity
         active_export = sanitize_active_picks(active_export, "alpha_engine_scanner")
+        # -- Per-(symbol, direction) dedup gate (DEDUP_GATE env var) --
+        # DEDUP_GATE=shadow (default): log what would be dropped, keep all picks
+        # DEDUP_GATE=1: actually remove duplicates and LONG/SHORT conflicts
+        # DEDUP_GATE=0: disable entirely (safe off-switch)
+        # Verified by tools/verify_cursor_findings.py @ 89c8eca21d:
+        #   19 duplicate LONG groups + 4 LONG/SHORT conflicts in live book.
+        try:
+            try:
+                from alpha_engine.dedup_active_picks import apply_dedup_gate as _apply_dedup
+            except ImportError:
+                from dedup_active_picks import apply_dedup_gate as _apply_dedup
+            _pre_dedup = len(active_export)
+            active_export = _apply_dedup(active_export)
+            _post_dedup = len(active_export)
+            if _pre_dedup != _post_dedup:
+                print(f"  [DEDUP GATE] Dropped {_pre_dedup - _post_dedup} picks "
+                      f"({_post_dedup} remaining) — set DEDUP_GATE=0 to disable")
+        except Exception as _dedup_err:
+            print(f"  [DEDUP GATE] Warning: dedup failed (non-fatal): {_dedup_err}")
         active_path = DATA_DIR / "active_picks.json"
         with open(active_path, "w", encoding="utf-8") as f:
             json.dump(active_export, f, indent=2, ensure_ascii=False, default=str)
