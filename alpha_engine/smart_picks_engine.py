@@ -194,6 +194,23 @@ BANNED_SYSTEMS = {
     # "goldmine_3x_consensus",        # was 12% crypto WR, now EQUITY winner
     # 2026-04 HF review: repeated equity underperformance.
     "fast_stocks_competition",
+    # 2026-04-11: Scoring optimization audit — forward-test data proves these are net destroyers.
+    # Cross-checked against recent_closed by asset class to avoid banning crypto winners.
+    "claude_gainer_1h",               # 29.8% WR 315 trades -852% PnL. Recent crypto: 46.7% WR but MMT -44% kills PnL.
+    # "st_rsi_momentum_confluence",   # UNBANNED 2026-04-11: Aggregate WR (32.1%) misleading.
+    #   Cross-check: recent crypto-only 103 trades = 55.3% WR +65.4% PnL. Second-half 52 trades = 94.2% WR +95.6% PnL.
+    #   last10_wr=60%. Strategy clearly improved. Antigravity bot c1319eb042 confirmed outperformance on crypto.
+    #   Old losses from early calibration dragged aggregate down. Keep alive for crypto, monitor.
+    "Value + Quality",                # 7.8% WR, 51 trades, -251% PnL, PF 0.15 — equity-only, no crypto trades
+    "Consecutive Beats",              # 20.3% WR, 59 trades, -137% PnL, PF 0.43 — equity-only, no crypto trades
+    "Earnings Drift",                 # 12.9% WR, 31 trades, -103% PnL, PF 0.25 — equity-only, no crypto trades
+    "st_bb_squeeze_expansion",        # 31.7% WR, 104 trades, -43% PnL, PF 0.33 — crypto 33% WR, -4.9% PnL, confirmed loser
+    "ML Ranker",                      # 30.4% WR, 46 trades, -39% PnL, PF 0.57 — equity 28% + forex 36%, no crypto edge
+    "lower_wick_absorption",          # 34.7% WR, 98 trades, -16% PnL, PF 0.58 — only 1 recent closed trade, keep banned
+    # "crypto_adx_pullback_trendresume_v1",  # UNBANNED 2026-04-11: Only 5 recent crypto trades (60% WR, +3.4%, all BTC).
+    #   Aggregate 43 trades (32.6% WR, -10.8%) is mixed, but recent BTC-specific trades show edge.
+    #   Small sample — unban and monitor. If next 20 trades < 45% WR, re-ban.
+    "Dividend Aristocrats",               # 0% WR, 8 trades, -50% PnL — zero edge on equity div plays
 }
 
 # ── High Volume FOMO Protection ─────────────────────────────────────
@@ -218,6 +235,16 @@ PROVEN_WINNERS = {
     # Revival promotions (confirmed by Monte Carlo / Copilot)
     "basket_corr_gate_mut":                    {"boost": 12, "wr": 92.9},
     "Revival_Mutated_funding_rate_carry_ETHUSDT": {"boost": 10, "wr": 100.0},
+    # 2026-04-11: Promoted from leaderboard audit (high WR + high PF + 20+ trades)
+    "st_obv_support_divergence":               {"boost": 10, "wr": 61.5},   # 327 trades, PF 2.10, +202% PnL
+    "drawdown_recovery_rsi_eth":               {"boost": 8,  "wr": 65.2},   # 69 trades, PF 3.20, +38% PnL
+    "drawdown_recovery_rsi_sol":               {"boost": 8,  "wr": 55.6},   # 27 trades, PF 3.99, +27% PnL
+    "crypto_keltner_compression_expansion_v1": {"boost": 8,  "wr": 57.9},   # 95 trades, PF 2.77, +25% PnL
+    "crypto_rsi_whaleconfirmed_v1":            {"boost": 5,  "wr": 57.6},   # 144 trades, PF 1.91, +28% PnL
+    "stocks_rsi2_pullback":                    {"boost": 10, "wr": 88.9},   # 9 trades, +13% PnL — small but 88.9% WR
+    "rs-breakout-scout":                       {"boost": 8,  "wr": 69.2},   # 13 trades, PF 4.90, +26% PnL
+    "Breakout Momentum":                       {"boost": 5,  "wr": 54.5},   # 33 trades, +32% PnL
+    "quality-minus-junk":                      {"boost": 8,  "wr": 63.6},   # 22 trades, PF 1.64, +15% PnL
 }
 PROVEN_PREFIXES = {
     "ml_enhanced_": 8, "copy_hl_": 8, "copy_hl_whale": 10,
@@ -329,7 +356,12 @@ NON_CRYPTO_POLICY = {
         "allowed_trust": {"PROVEN"},
     },
     "equity": {
-        "allowlist": {"post-earnings-rev-scout", "quality-momentum-scout", "stocks_rsi2_pullback", "cot_positioning"},
+        "allowlist": {
+            "post-earnings-rev-scout", "quality-momentum-scout", "stocks_rsi2_pullback",
+            "cot_positioning", "rs-breakout-scout", "Breakout Momentum", "Classic Momentum",
+            "quality-minus-junk", "Bollinger MR", "Meta Learner", "vwap-reversion-scout",
+            "rsi-divergence-scout", "markov_zone_transition",
+        },
         "min_trades": 20,
         "min_wr": 50.0,
         "min_pf": 1.10,
@@ -824,6 +856,18 @@ def score_pick(pick, live_price, regime_data, now, fear_greed=0):
     # 4. TP remaining / upside (15 pts — unchanged)
     upside_score = 15 if tp_rem > 70 else 10 if tp_rem > 50 else 5 if tp_rem > 30 else 0
     score += upside_score
+    # 4b. REGIME PENALTY (2026-04-11): Data shows RANGING=10% WR, TRENDING_DOWN=16.7% WR.
+    # Long-only picks in these regimes are near-guaranteed losers.
+    # Penalize heavily; only proven contrarian/recovery strategies survive.
+    _regime_penalty = 0
+    _regime_exempt = strat_name in PROVEN_WINNERS or "fear_greed" in strat_name or "drawdown_recovery" in strat_name or "contrarian" in strat_name
+    if not _regime_exempt and not non_crypto:
+        if regime == "bear" and direction == "LONG":
+            _regime_penalty = 20  # TRENDING_DOWN: 16.7% WR for longs, harsh penalty
+        elif regime == "neutral":
+            _regime_penalty = 8   # RANGING: 10% WR, moderate penalty
+    score = max(0, score - _regime_penalty)
+
     # 5. HTF alignment (10 pts — replaces currently_winning)
     # Uses htf_bias from htf_confirmation.py stored in pick's extra dict.
     extra = pick.get("extra", {})
@@ -877,9 +921,10 @@ def score_pick(pick, live_price, regime_data, now, fear_greed=0):
     # 7b. INSTITUTIONAL SWEET SPOT (+10 pts)
     # Rationale: Confidence (0.60-0.70) + ML Score (>= 0.65) = strongest predictive edge.
     ml_val = _as_float(pick.get("ml_score"), default=0.0)
+    _inst_sweet_spot = False
     if ml_val >= 0.65 and 0.60 <= conf <= 0.70:
         score = min(100, score + 10)
-        explanation_parts.append(f"Institutional Sweet Spot boost (+10)")
+        _inst_sweet_spot = True
 
     # Kimi condition gate: only keep high-evidence crypto states.
     if strat_name.startswith("kimi_riseoftheclaw"):
@@ -918,6 +963,10 @@ def score_pick(pick, live_price, regime_data, now, fear_greed=0):
         explanation_parts.append(f"Copy trader premium (+{copy_boost})")
     if winner_boost > 0:
         explanation_parts.append(f"Proven winner boost (+{winner_boost})")
+    if _inst_sweet_spot:
+        explanation_parts.append(f"Institutional Sweet Spot boost (+10)")
+    if _regime_penalty > 0:
+        explanation_parts.append(f"Regime penalty {regime.upper()} (-{_regime_penalty})")
     if direction_score >= regime_max * 0.75:
         explanation_parts.append(f"Direction matches {regime.upper()} regime (+{direction_score})")
     if elite >= 60:
