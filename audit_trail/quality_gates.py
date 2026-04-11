@@ -973,14 +973,6 @@ BLOCKED_STRATEGY_SYMBOL_PAIRS = {
     # Losers:
     ("claude_ml_moderate_mut", "IMXUSDT"),  # 1/7 WR (12%), -10.1% PnL — worst
     ("claude_ml_moderate_mut", "TIAUSDT"),  # 0/3 WR, -4.2% PnL
-    # 2026-04-11 added by tools/audit_strategy_symbol_pair_bleed.py SURGICAL sweep —
-    # All 4 pairs verified: parent strategy is net-positive on OTHER symbols AND
-    # parent symbol is net-positive with OTHER strategies. Only the COMBO is toxic.
-    # This is the right surface (vs banning the whole strategy or whole symbol).
-    ("Breakout Momentum", "JNJ"),       # n=6 0% WR -16.65% PnL  (strategy +30.6% on 53 other; symbol +2.0% with 8 other)
-    ("strong consensus (alpha_engine, ml_crypto_pred)", "SEIUSDT"),   # n=6 0% WR -8.07%  (strategy +90.3% on 108 other; symbol +34.4% with 19 other)
-    ("strong consensus (alpha_engine, ml_crypto_pred)", "ALGOUSDT"),  # n=11 18.2% WR -7.17% (strategy +89.4% on 103 other; symbol +3.5% with 11 other)
-    ("quan_engine", "XLMUSDT"),         # n=12 0% WR -5.56%  (strategy +66.0% on 566 other; symbol +6.2% with 3 other)
 }
 
 # Symbols with known data quality issues (token redenomination, bad price feeds)
@@ -3146,9 +3138,11 @@ def passes_active_gate(pick: Dict[str, Any]) -> bool:
 
     # ── HARD REJECT: PERMANENTLY_KILLED_STRATEGIES at publish boundary ──
     # 2026-04-11 smoke test (tools/verify_runtime_gates.py) found that the
-    # existing -40 score penalty path captures raw_active_score BEFORE
-    # penalties, so a killed strategy with score=80 still cleared the floor
-    # of 40. The kill list was effectively a rank penalty, not a hard block.
+    # existing -40 score penalty path at line ~1530 captures raw_active_score
+    # BEFORE penalties at line ~3142, so the floor check at line ~3354 uses
+    # the un-penalized score. A killed strategy with score=80 still cleared
+    # the 40 floor, making PERMANENTLY_KILLED_STRATEGIES toothless on
+    # high-score picks. This early-exit closes the gap.
     _strategy_for_kill_check = str(pick.get("strategy", "") or "")
     if _strategy_for_kill_check.lower() in _KILLED_STRATEGIES_LOWER:
         logger.debug(
@@ -3158,8 +3152,9 @@ def passes_active_gate(pick: Dict[str, Any]) -> bool:
         return False
 
     # ── HARD REJECT: BLOCKED_ASSET_CLASSES at publish boundary ──
-    # Same root cause. FUTURES blocked per QUANT_FORENSIC_REVIEW Phase 1
-    # (n=15, 6.7% WR, -94% PnL).
+    # Same root cause as the kill-strategy gap. The existing -60 penalty at
+    # line ~1460 was captured pre-penalty. FUTURES asset class is blocked
+    # per QUANT_FORENSIC_REVIEW Phase 1 (n=15, 6.7% WR, -94% PnL).
     _asset_class_for_kill_check = str(pick.get("asset_class", "") or "").upper()
     if _asset_class_for_kill_check in BLOCKED_ASSET_CLASSES:
         logger.debug(
