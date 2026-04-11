@@ -1,0 +1,516 @@
+{
+  "generated_at": "2026-04-11T13:53:51Z",
+  "filter_asset_class": "ALL",
+  "min_trades_to_evaluate": 50,
+  "round_trip_cost_pct": 0.3,
+  "total_strategies_evaluated": 12,
+  "tier_counts": {
+    "TIER_B": 1,
+    "TIER_C": 11
+  },
+  "gates": {
+    "G1_min_trades": 100,
+    "G2_min_wr_pct": 50.0,
+    "G3_min_pf": 1.3,
+    "G4_min_net_expectancy_pct": 0.2,
+    "G5_min_sharpe": 0.1,
+    "G6_max_drawdown_pct": 25.0,
+    "G7_worst_trade_floor_pct": -10.0,
+    "G8_min_recent_30d": 10,
+    "G8_last_trade_max_age_days": 14
+  },
+  "ranked_strategies": [
+    {
+      "strategy": "st_fear_greed_contrarian",
+      "trades": 274,
+      "wins": 236,
+      "losses": 38,
+      "win_rate_pct": 86.13,
+      "profit_factor": 16.058,
+      "total_pnl_pct": 575.9,
+      "avg_pnl_pct": 2.1018,
+      "net_expectancy_after_cost_pct": 1.8018,
+      "per_trade_sharpe": 1.2792,
+      "max_drawdown_pct": 32.39,
+      "worst_trade_pct": -2.43,
+      "best_trade_pct": 8.25,
+      "last_trade_age_days": 0,
+      "trades_last_30d": 274,
+      "tier": "TIER_B",
+      "label": "PAPER_TRADE_FIRST",
+      "passes": [
+        "G1_n_ge_100",
+        "G2_wr_ge_50",
+        "G3_pf_ge_1_30",
+        "G4_net_exp_ge_0_20",
+        "G5_sharpe_ge_0_10",
+        "G7_worst_gt_neg_10",
+        "G8_recent_active"
+      ],
+      "fails": [
+        "G6_dd_le_25"
+      ],
+      "gate_results": {
+        "G1_n_ge_100": true,
+        "G2_wr_ge_50": true,
+        "G3_pf_ge_1_30": true,
+        "G4_net_exp_ge_0_20": true,
+        "G5_sharpe_ge_0_10": true,
+        "G6_dd_le_25": false,
+        "G7_worst_gt_neg_10": true,
+        "G8_recent_active": true
+      }
+    },
+    {
+      "strategy": "st_obv_support_divergence",
+      "trades": 87,
+      "wins": 65,
+      "losses": 22,
+      "win_rate_pct": 74.71,
+      "profit_factor": 5.048,
+      "total_pnl_pct": 95.46,
+      "avg_pnl_pct": 1.0973,
+      "net_expectancy_after_cost_pct": 0.7973,
+      "per_trade_sharpe": 0.7282,
+      "max_drawdown_pct": 14.58,
+      "worst_trade_pct": -2.83,
+      "best_trade_pct": 5.01,
+      "last_trade_age_days": 0,
+      "trades_last_30d": 87,
+      "tier": "TIER_C",
+      "label": "DO_NOT_DEPLOY",
+      "passes": [
+        "G2_wr_ge_50",
+        "G3_pf_ge_1_30",
+        "G4_net_exp_ge_0_20",
+        "G5_sharpe_ge_0_10",
+        "G6_dd_le_25",
+        "G7_worst_gt_neg_10",
+        "G8_recent_active"
+      ],
+      "fails": [
+        "G1_n_ge_100"
+      ],
+      "gate_results": {
+        "G1_n_ge_100": false,
+        "G2_wr_ge_50": true,
+        "G3_pf_ge_1_30": true,
+        "G4_net_exp_ge_0_20": true,
+        "G5_sharpe_ge_0_10": true,
+        "G6_dd_le_25": true,
+        "G7_worst_gt_neg_10": true,
+        "G8_recent_active": true
+      }
+    },
+    {
+      "strategy": "st_rsi_momentum_confluence",
+      "trades": 97,
+      "wins": 51,
+      "losses": 46,
+      "win_rate_pct": 52.58,
+      "profit_factor": 1.74,
+      "total_pnl_pct": 57.63,
+      "avg_pnl_pct": 0.5941,
+      "net_expectancy_after_cost_pct": 0.2941,
+      "per_trade_sharpe": 0.238,
+      "max_drawdown_pct": 75.42,
+      "worst_trade_pct": -4.33,
+      "best_trade_pct": 7.13,
+      "last_trade_age_days": 0,
+      "trades_last_30d": 97,
+      "tier": "TIER_C",
+      "label": "DO_NOT_DEPLOY",
+      "passes": [
+        "G2_wr_ge_50",
+        "G3_pf_ge_1_30",
+        "G4_net_exp_ge_0_20",
+        "G5_sharpe_ge_0_10",
+        "G7_worst_gt_neg_10",
+        "G8_recent_active"
+      ],
+      "fails": [
+        "G1_n_ge_100",
+        "G6_dd_le_25"
+      ],
+      "gate_results": {
+        "G1_n_ge_100": false,
+        "G2_wr_ge_50": true,
+        "G3_pf_ge_1_30": true,
+        "G4_net_exp_ge_0_20": true,
+        "G5_sharpe_ge_0_10": true,
+        "G6_dd_le_25": false,
+        "G7_worst_gt_neg_10": true,
+        "G8_recent_active": true
+      }
+    },
+    {
+      "strategy": "strong consensus (alpha_engine, ml_crypto_pred)",
+      "trades": 118,
+      "wins": 41,
+      "losses": 77,
+      "win_rate_pct": 34.75,
+      "profit_factor": 1.522,
+      "total_pnl_pct": 59.16,
+      "avg_pnl_pct": 0.5014,
+      "net_expectancy_after_cost_pct": 0.2014,
+      "per_trade_sharpe": 0.1799,
+      "max_drawdown_pct": 69.33,
+      "worst_trade_pct": -3.89,
+      "best_trade_pct": 11.26,
+      "last_trade_age_days": 0,
+      "trades_last_30d": 118,
+      "tier": "TIER_C",
+      "label": "DO_NOT_DEPLOY",
+      "passes": [
+        "G1_n_ge_100",
+        "G3_pf_ge_1_30",
+        "G4_net_exp_ge_0_20",
+        "G5_sharpe_ge_0_10",
+        "G7_worst_gt_neg_10",
+        "G8_recent_active"
+      ],
+      "fails": [
+        "G2_wr_ge_50",
+        "G6_dd_le_25"
+      ],
+      "gate_results": {
+        "G1_n_ge_100": true,
+        "G2_wr_ge_50": false,
+        "G3_pf_ge_1_30": true,
+        "G4_net_exp_ge_0_20": true,
+        "G5_sharpe_ge_0_10": true,
+        "G6_dd_le_25": false,
+        "G7_worst_gt_neg_10": true,
+        "G8_recent_active": true
+      }
+    },
+    {
+      "strategy": "volume_spike_breakout",
+      "trades": 70,
+      "wins": 33,
+      "losses": 37,
+      "win_rate_pct": 47.14,
+      "profit_factor": 1.324,
+      "total_pnl_pct": 27.53,
+      "avg_pnl_pct": 0.3933,
+      "net_expectancy_after_cost_pct": 0.0933,
+      "per_trade_sharpe": 0.096,
+      "max_drawdown_pct": 42.07,
+      "worst_trade_pct": -9.53,
+      "best_trade_pct": 15.95,
+      "last_trade_age_days": 0,
+      "trades_last_30d": 70,
+      "tier": "TIER_C",
+      "label": "DO_NOT_DEPLOY",
+      "passes": [
+        "G3_pf_ge_1_30",
+        "G7_worst_gt_neg_10",
+        "G8_recent_active"
+      ],
+      "fails": [
+        "G1_n_ge_100",
+        "G2_wr_ge_50",
+        "G4_net_exp_ge_0_20",
+        "G5_sharpe_ge_0_10",
+        "G6_dd_le_25"
+      ],
+      "gate_results": {
+        "G1_n_ge_100": false,
+        "G2_wr_ge_50": false,
+        "G3_pf_ge_1_30": true,
+        "G4_net_exp_ge_0_20": false,
+        "G5_sharpe_ge_0_10": false,
+        "G6_dd_le_25": false,
+        "G7_worst_gt_neg_10": true,
+        "G8_recent_active": true
+      }
+    },
+    {
+      "strategy": "Bollinger MR",
+      "trades": 70,
+      "wins": 35,
+      "losses": 35,
+      "win_rate_pct": 50.0,
+      "profit_factor": 1.328,
+      "total_pnl_pct": 25.45,
+      "avg_pnl_pct": 0.3636,
+      "net_expectancy_after_cost_pct": 0.0636,
+      "per_trade_sharpe": 0.1069,
+      "max_drawdown_pct": 12.0,
+      "worst_trade_pct": -5.93,
+      "best_trade_pct": 9.4,
+      "last_trade_age_days": 28,
+      "trades_last_30d": 4,
+      "tier": "TIER_C",
+      "label": "DO_NOT_DEPLOY",
+      "passes": [
+        "G2_wr_ge_50",
+        "G3_pf_ge_1_30",
+        "G5_sharpe_ge_0_10",
+        "G6_dd_le_25",
+        "G7_worst_gt_neg_10"
+      ],
+      "fails": [
+        "G1_n_ge_100",
+        "G4_net_exp_ge_0_20",
+        "G8_recent_active"
+      ],
+      "gate_results": {
+        "G1_n_ge_100": false,
+        "G2_wr_ge_50": true,
+        "G3_pf_ge_1_30": true,
+        "G4_net_exp_ge_0_20": false,
+        "G5_sharpe_ge_0_10": true,
+        "G6_dd_le_25": true,
+        "G7_worst_gt_neg_10": true,
+        "G8_recent_active": false
+      }
+    },
+    {
+      "strategy": "Breakout Momentum",
+      "trades": 59,
+      "wins": 26,
+      "losses": 33,
+      "win_rate_pct": 44.07,
+      "profit_factor": 1.177,
+      "total_pnl_pct": 13.97,
+      "avg_pnl_pct": 0.2368,
+      "net_expectancy_after_cost_pct": -0.0632,
+      "per_trade_sharpe": 0.0641,
+      "max_drawdown_pct": 24.0,
+      "worst_trade_pct": -6.85,
+      "best_trade_pct": 8.33,
+      "last_trade_age_days": 28,
+      "trades_last_30d": 6,
+      "tier": "TIER_C",
+      "label": "DO_NOT_DEPLOY",
+      "passes": [
+        "G6_dd_le_25",
+        "G7_worst_gt_neg_10"
+      ],
+      "fails": [
+        "G1_n_ge_100",
+        "G2_wr_ge_50",
+        "G3_pf_ge_1_30",
+        "G4_net_exp_ge_0_20",
+        "G5_sharpe_ge_0_10",
+        "G8_recent_active"
+      ],
+      "gate_results": {
+        "G1_n_ge_100": false,
+        "G2_wr_ge_50": false,
+        "G3_pf_ge_1_30": false,
+        "G4_net_exp_ge_0_20": false,
+        "G5_sharpe_ge_0_10": false,
+        "G6_dd_le_25": true,
+        "G7_worst_gt_neg_10": true,
+        "G8_recent_active": false
+      }
+    },
+    {
+      "strategy": "luxalgo_confluence",
+      "trades": 139,
+      "wins": 68,
+      "losses": 71,
+      "win_rate_pct": 48.92,
+      "profit_factor": 1.146,
+      "total_pnl_pct": 26.29,
+      "avg_pnl_pct": 0.1891,
+      "net_expectancy_after_cost_pct": -0.1109,
+      "per_trade_sharpe": 0.0612,
+      "max_drawdown_pct": 60.22,
+      "worst_trade_pct": -7.03,
+      "best_trade_pct": 7.92,
+      "last_trade_age_days": 0,
+      "trades_last_30d": 139,
+      "tier": "TIER_C",
+      "label": "DO_NOT_DEPLOY",
+      "passes": [
+        "G1_n_ge_100",
+        "G7_worst_gt_neg_10",
+        "G8_recent_active"
+      ],
+      "fails": [
+        "G2_wr_ge_50",
+        "G3_pf_ge_1_30",
+        "G4_net_exp_ge_0_20",
+        "G5_sharpe_ge_0_10",
+        "G6_dd_le_25"
+      ],
+      "gate_results": {
+        "G1_n_ge_100": true,
+        "G2_wr_ge_50": false,
+        "G3_pf_ge_1_30": false,
+        "G4_net_exp_ge_0_20": false,
+        "G5_sharpe_ge_0_10": false,
+        "G6_dd_le_25": false,
+        "G7_worst_gt_neg_10": true,
+        "G8_recent_active": true
+      }
+    },
+    {
+      "strategy": "quan_engine",
+      "trades": 566,
+      "wins": 260,
+      "losses": 306,
+      "win_rate_pct": 45.94,
+      "profit_factor": 1.43,
+      "total_pnl_pct": 77.12,
+      "avg_pnl_pct": 0.1363,
+      "net_expectancy_after_cost_pct": -0.1637,
+      "per_trade_sharpe": 0.154,
+      "max_drawdown_pct": 48.47,
+      "worst_trade_pct": -3.64,
+      "best_trade_pct": 1.95,
+      "last_trade_age_days": 0,
+      "trades_last_30d": 566,
+      "tier": "TIER_C",
+      "label": "DO_NOT_DEPLOY",
+      "passes": [
+        "G1_n_ge_100",
+        "G3_pf_ge_1_30",
+        "G5_sharpe_ge_0_10",
+        "G7_worst_gt_neg_10",
+        "G8_recent_active"
+      ],
+      "fails": [
+        "G2_wr_ge_50",
+        "G4_net_exp_ge_0_20",
+        "G6_dd_le_25"
+      ],
+      "gate_results": {
+        "G1_n_ge_100": true,
+        "G2_wr_ge_50": false,
+        "G3_pf_ge_1_30": true,
+        "G4_net_exp_ge_0_20": false,
+        "G5_sharpe_ge_0_10": true,
+        "G6_dd_le_25": false,
+        "G7_worst_gt_neg_10": true,
+        "G8_recent_active": true
+      }
+    },
+    {
+      "strategy": "forex_rsi2_mean_reversion",
+      "trades": 326,
+      "wins": 157,
+      "losses": 169,
+      "win_rate_pct": 48.16,
+      "profit_factor": 3.688,
+      "total_pnl_pct": 34.52,
+      "avg_pnl_pct": 0.1059,
+      "net_expectancy_after_cost_pct": -0.1941,
+      "per_trade_sharpe": 0.1545,
+      "max_drawdown_pct": 4.66,
+      "worst_trade_pct": -0.47,
+      "best_trade_pct": 5.0,
+      "last_trade_age_days": 1,
+      "trades_last_30d": 326,
+      "tier": "TIER_C",
+      "label": "DO_NOT_DEPLOY",
+      "passes": [
+        "G1_n_ge_100",
+        "G3_pf_ge_1_30",
+        "G5_sharpe_ge_0_10",
+        "G6_dd_le_25",
+        "G7_worst_gt_neg_10",
+        "G8_recent_active"
+      ],
+      "fails": [
+        "G2_wr_ge_50",
+        "G4_net_exp_ge_0_20"
+      ],
+      "gate_results": {
+        "G1_n_ge_100": true,
+        "G2_wr_ge_50": false,
+        "G3_pf_ge_1_30": true,
+        "G4_net_exp_ge_0_20": false,
+        "G5_sharpe_ge_0_10": true,
+        "G6_dd_le_25": true,
+        "G7_worst_gt_neg_10": true,
+        "G8_recent_active": true
+      }
+    },
+    {
+      "strategy": "futures_momentum",
+      "trades": 206,
+      "wins": 92,
+      "losses": 114,
+      "win_rate_pct": 44.66,
+      "profit_factor": 1.389,
+      "total_pnl_pct": 21.2,
+      "avg_pnl_pct": 0.1029,
+      "net_expectancy_after_cost_pct": -0.1971,
+      "per_trade_sharpe": 0.0932,
+      "max_drawdown_pct": 17.23,
+      "worst_trade_pct": -3.0,
+      "best_trade_pct": 5.0,
+      "last_trade_age_days": 0,
+      "trades_last_30d": 206,
+      "tier": "TIER_C",
+      "label": "DO_NOT_DEPLOY",
+      "passes": [
+        "G1_n_ge_100",
+        "G3_pf_ge_1_30",
+        "G6_dd_le_25",
+        "G7_worst_gt_neg_10",
+        "G8_recent_active"
+      ],
+      "fails": [
+        "G2_wr_ge_50",
+        "G4_net_exp_ge_0_20",
+        "G5_sharpe_ge_0_10"
+      ],
+      "gate_results": {
+        "G1_n_ge_100": true,
+        "G2_wr_ge_50": false,
+        "G3_pf_ge_1_30": true,
+        "G4_net_exp_ge_0_20": false,
+        "G5_sharpe_ge_0_10": false,
+        "G6_dd_le_25": true,
+        "G7_worst_gt_neg_10": true,
+        "G8_recent_active": true
+      }
+    },
+    {
+      "strategy": "enhanced_ml_A_xgboost",
+      "trades": 148,
+      "wins": 46,
+      "losses": 102,
+      "win_rate_pct": 31.08,
+      "profit_factor": 0.676,
+      "total_pnl_pct": -66.0,
+      "avg_pnl_pct": -0.4459,
+      "net_expectancy_after_cost_pct": -0.7459,
+      "per_trade_sharpe": -0.1921,
+      "max_drawdown_pct": 67.0,
+      "worst_trade_pct": -2.0,
+      "best_trade_pct": 3.0,
+      "last_trade_age_days": 0,
+      "trades_last_30d": 148,
+      "tier": "TIER_C",
+      "label": "DO_NOT_DEPLOY",
+      "passes": [
+        "G1_n_ge_100",
+        "G7_worst_gt_neg_10",
+        "G8_recent_active"
+      ],
+      "fails": [
+        "G2_wr_ge_50",
+        "G3_pf_ge_1_30",
+        "G4_net_exp_ge_0_20",
+        "G5_sharpe_ge_0_10",
+        "G6_dd_le_25"
+      ],
+      "gate_results": {
+        "G1_n_ge_100": true,
+        "G2_wr_ge_50": false,
+        "G3_pf_ge_1_30": false,
+        "G4_net_exp_ge_0_20": false,
+        "G5_sharpe_ge_0_10": false,
+        "G6_dd_le_25": false,
+        "G7_worst_gt_neg_10": true,
+        "G8_recent_active": true
+      }
+    }
+  ]
+}
