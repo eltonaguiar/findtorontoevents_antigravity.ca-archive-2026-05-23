@@ -1,0 +1,41 @@
+name: strategy-stats-rollup
+
+on:
+  schedule:
+    - cron: "0 7 * * *"   # 03:00 ET = 07:00 UTC
+  workflow_dispatch: {}
+
+permissions:
+  contents: write
+
+jobs:
+  rollup:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Build rollup
+        run: |
+          python audit_trail/strategy_stats_rollup.py
+
+      - name: Show summary
+        run: |
+          python -c "import json; d=json.load(open('audit_trail/data/strategy_stats_rollup.json')); print(f\"rows={len(d['rows'])}, generated_at={d['generated_at']}\"); print('\n'.join(f\"{r['asset_class']}/{r['strategy']}: {r['tier']} (n={r['fwd_trades']} wr={r['fwd_wr']})\" for r in d['rows'][:20]))"
+
+      - name: Commit rollup artifact if changed
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add audit_trail/data/strategy_stats_rollup.json
+          if git diff --cached --quiet; then
+            echo "No rollup changes to commit."
+          else
+            git commit -m "chore(rollup): nightly strategy_stats_rollup $(date -u +%Y-%m-%d)"
+            git push
+          fi
