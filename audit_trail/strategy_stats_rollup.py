@@ -78,15 +78,25 @@ def _aggregate(rows: list[LedgerRow]) -> dict:
     else:
         pf = gross_win / gross_loss
     dates = sorted(r.closed_at for r in rows if r.closed_at)
+    entry_dates = sorted(r.entry_time for r in rows if r.entry_time)
     max_dd = _max_drawdown([r.pnl_pct for r in rows])
-    window_days = 0
-    if len(dates) >= 2:
+
+    def _span_days(date_list: list[str]) -> int:
+        if len(date_list) < 2:
+            return 0
         try:
-            first = datetime.fromisoformat(dates[0].replace("Z", "+00:00"))
-            last = datetime.fromisoformat(dates[-1].replace("Z", "+00:00"))
-            window_days = (last - first).days
+            first = datetime.fromisoformat(date_list[0].replace("Z", "+00:00"))
+            last = datetime.fromisoformat(date_list[-1].replace("Z", "+00:00"))
+            return (last - first).days
         except (ValueError, TypeError):
-            window_days = 0
+            return 0
+
+    # 2026-04-11: take the MAX of closed_at-span and entry_time-span. Some
+    # upstream sources (notably claude_gainer_ml) write all picks with the
+    # same closed_at timestamp, which would falsely set window_days=0 even
+    # though the picks were spread over weeks. The entry_time spread is the
+    # honest measure of forward-test recency in those cases.
+    window_days = max(_span_days(dates), _span_days(entry_dates))
 
     # Statistical refinements (2026-04-11 rating system enhancement):
     #   wilson_lower_95 — binomial CI floor for WR. Kills sentinels like

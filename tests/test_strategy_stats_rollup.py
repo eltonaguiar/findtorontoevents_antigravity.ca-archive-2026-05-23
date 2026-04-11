@@ -131,6 +131,42 @@ def test_rollup_stamps_trust_tier(populated_ledger):
     assert b["tier"] == TrustTier.AVOID.value
 
 
+def test_window_days_falls_back_to_entry_time_when_closed_at_collapsed(tmp_path):
+    """Some upstream sources (claude_gainer_ml) write all picks with the
+    same closed_at timestamp. window_days should fall back to entry_time
+    spread instead of falsely returning 0.
+    """
+    p = tmp_path / "ledger.jsonl"
+    same_closed = "2026-04-10T20:00:00Z"
+    rows = []
+    # 16 picks spread over 35 entry days but ALL with the same closed_at
+    for i in range(16):
+        entry_day = 1 + (i * 2)  # day 1, 3, 5, ..., 31 → 30 day spread
+        rows.append(LedgerRow(
+            id=f"hc-{i}",
+            source_system="claude_gainer_ml",
+            symbol="BTCUSDT",
+            asset_class="crypto",
+            entry_price=100.0,
+            exit_price=102.0,
+            direction="LONG",
+            entry_time=f"2026-03-{entry_day:02d}T10:00:00Z",
+            closed_at=same_closed,  # all same — the upstream bug
+            status="closed",
+            pnl_pct=0.02,
+            confidence=0.85,
+            exit_reason="tp",
+            strategy="st_fear_greed_contrarian",
+            signal_type="forward",
+        ))
+    append_rows(p, rows)
+    rollup = build_rollup(p)
+    row = next(r for r in rollup["rows"] if r["strategy"] == "st_fear_greed_contrarian")
+    assert row["fwd_window_days"] >= 28  # 30-day entry spread should NOT be flattened to 0
+    # And it should now PASS Gate B-alt (n=16 >= 15, wr=100% >= 0.52, pf=999>=1.3, dd<=0.15, window>=30)
+    assert row["tier"] == "PROVEN"
+
+
 def test_rollup_skips_placeholder_rows(tmp_path):
     """The MATICUSDT-style resolver placeholder rows must be skipped and
     counted so the rollup aggregates stay clean (see redis key
