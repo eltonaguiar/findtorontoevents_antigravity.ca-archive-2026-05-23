@@ -1,0 +1,131 @@
+{
+  "generated_at": "2026-04-11T17:11:40.362372+00:00",
+  "source_file": "audit_dashboard/data/dashboard_data.json",
+  "epsilon_seconds": 60,
+  "total_picks": 3500,
+  "measurable_picks": 0,
+  "coverage_pct": 0.0,
+  "buckets": {
+    "feature_after_signal": {
+      "n": 0,
+      "wr_pct": 0.0
+    },
+    "feature_before_or_at_signal": {
+      "n": 0,
+      "wr_pct": 0.0
+    },
+    "no_feature_ts": {
+      "n": 3116,
+      "wr_pct": 49.71
+    },
+    "no_signal_ts": {
+      "n": 384,
+      "wr_pct": 33.59
+    }
+  },
+  "by_source_top10": [
+    {
+      "source": "ml_crypto_pred",
+      "after": 0,
+      "before": 0,
+      "no_ft": 155,
+      "no_st": 0,
+      "wins_after": 0,
+      "wins_before": 0
+    },
+    {
+      "source": "alpha_engine",
+      "after": 0,
+      "before": 0,
+      "no_ft": 692,
+      "no_st": 0,
+      "wins_after": 0,
+      "wins_before": 0
+    },
+    {
+      "source": "super_signals",
+      "after": 0,
+      "before": 0,
+      "no_ft": 125,
+      "no_st": 0,
+      "wins_after": 0,
+      "wins_before": 0
+    },
+    {
+      "source": "baby_strats_forward",
+      "after": 0,
+      "before": 0,
+      "no_ft": 174,
+      "no_st": 0,
+      "wins_after": 0,
+      "wins_before": 0
+    },
+    {
+      "source": "mercury2",
+      "after": 0,
+      "before": 0,
+      "no_ft": 38,
+      "no_st": 0,
+      "wins_after": 0,
+      "wins_before": 0
+    },
+    {
+      "source": "battleground",
+      "after": 0,
+      "before": 0,
+      "no_ft": 35,
+      "no_st": 0,
+      "wins_after": 0,
+      "wins_before": 0
+    },
+    {
+      "source": "luxalgo_filters",
+      "after": 0,
+      "before": 0,
+      "no_ft": 140,
+      "no_st": 0,
+      "wins_after": 0,
+      "wins_before": 0
+    },
+    {
+      "source": "multi_asset_copytrader",
+      "after": 0,
+      "before": 0,
+      "no_ft": 553,
+      "no_st": 0,
+      "wins_after": 0,
+      "wins_before": 0
+    },
+    {
+      "source": "dna_winner_picks",
+      "after": 0,
+      "before": 0,
+      "no_ft": 53,
+      "no_st": 0,
+      "wins_after": 0,
+      "wins_before": 0
+    },
+    {
+      "source": "dna_rapid_fire_mutations",
+      "after": 0,
+      "before": 0,
+      "no_ft": 6,
+      "no_st": 0,
+      "wins_after": 0,
+      "wins_before": 0
+    }
+  ],
+  "smoking_guns": [],
+  "verdict": "INCONCLUSIVE \u2014 only 0/3500 picks (0.0%) have both signal_ts and feature_ts. Closed picks need to start storing feature_computed_at for this audit to work. SECONDARY FINDING: picks without signal_ts (384) have WR 33.6% vs picks with signal_ts but no feature_ts (3116) at WR 49.7%.",
+  "secondary_finding": "Picks without signal_ts have WR 33.59% (n=384) vs picks with signal_ts WR 49.71% (n=3116) \u2014 a 16.1pp gap. Picks without timestamps may be from broken/legacy producers and could be filtered out.",
+  "recommendation": [
+    "ADD feature_computed_at field to all pick writers (~7 sites per CURSOR_QUANT_AUDIT_FINDINGS_2026-04-11.md M8)",
+    "FILTER OUT closed picks without signal_timestamp (33.6% WR vs 49.7% for picks with timestamp)"
+  ],
+  "notes": [
+    "Closed picks with neither timestamp: 384",
+    "Closed picks with signal but no feature: 3116",
+    "Picks with feature AFTER signal: 0",
+    "Picks with feature BEFORE/AT signal: 0"
+  ]
+}
