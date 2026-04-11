@@ -33,6 +33,10 @@ jobs:
           python tpsl_proof.py --export
           python tpsl_proof.py --integrate
 
+      - name: Run KPI scorecard (week-over-week delta)
+        run: |
+          python tools/tpsl_kpi_scorecard.py --weeks 1
+
       - name: Show headline metrics
         run: |
           python -c "
@@ -52,7 +56,9 @@ jobs:
                   audit_dashboard/data/tpsl_proof_web.json \
                   audit_dashboard/data/dashboard_data.json \
                   alpha_engine/data/winrate_filter_config.json \
-                  alpha_engine/data/tpsl_dashboard_export.json
+                  alpha_engine/data/tpsl_dashboard_export.json \
+                  alpha_engine/data/tpsl_kpi_scorecard.json \
+                  updates/*-tpsl-kpi-scorecard.md
           if git diff --cached --quiet; then
             echo "No TP/SL artifact changes to commit."
           else
