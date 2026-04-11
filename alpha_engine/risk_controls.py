@@ -99,21 +99,46 @@ def check_circuit_breaker(active_picks: list[dict], closed_picks: list[dict]) ->
             p for p in closed_picks
             if p.get("exit_date", "") >= seven_days_ago or p.get("closed_at", "") >= seven_days_ago
         ]
-        recent_pnl = sum(
-            p.get("pnl_pct", 0) for p in recent
+        # Order closed picks chronologically so the equity curve reflects real sequence
+        def _close_key(p):
+            return p.get("exit_date", "") or p.get("closed_at", "") or ""
+        recent_sorted = sorted(recent, key=_close_key)
+        recent_pnls = [
+            p.get("pnl_pct", 0) for p in recent_sorted
             if p.get("pnl_pct") is not None
-        )
-        # pnl_pct is in decimal (0.05 = 5%), convert to percentage for comparison
-        recent_pnl_pct = recent_pnl * 100.0
+        ]
 
-        # Also check unrealized P/L on active picks
+        # Peak-to-trough drawdown on additive equity curve (inputs are per-trade pnl_pct).
+        # A running SUM is NOT a drawdown: +50, -10, +30 has sum +70 but true DD is -10
+        # from the +50 peak. Build equity curve, track running peak, take max(peak - equity).
+        if not recent_pnls:
+            realized_dd = 0.0
+        else:
+            equity = [0.0]
+            for pnl in recent_pnls:
+                equity.append(equity[-1] + pnl)
+            peak = equity[0]
+            max_dd = 0.0
+            for v in equity:
+                if v > peak:
+                    peak = v
+                dd = peak - v  # in pnl_pct (decimal) units, non-negative
+                if dd > max_dd:
+                    max_dd = dd
+            realized_dd = max_dd
+
+        # Express as signed percentage (negative = drawdown) to match threshold semantics
+        recent_pnl_pct = -realized_dd * 100.0
+
+        # Also check unrealized P/L on active picks (point-in-time aggregate)
         unrealized = sum(
             p.get("unrealized_pnl_pct", 0) for p in active_picks
             if p.get("unrealized_pnl_pct") is not None
         )
         unrealized_pct = unrealized * 100.0
 
-        total_dd = recent_pnl_pct + unrealized_pct
+        # Only unrealized losses deepen drawdown; unrealized gains do not offset realized DD
+        total_dd = recent_pnl_pct + min(0.0, unrealized_pct)
 
         if total_dd <= CB_EMERGENCY_PCT:
             status = "EMERGENCY"
@@ -361,9 +386,15 @@ def apply_daily_loss_limit(
 
 
 def is_daily_blocked() -> bool:
-    return False # Patched to bypass
+    """Check if daily loss limit has been hit, blocking new pick generation.
 
-    """Check if daily loss limit has been hit, blocking new pick generation."""
+    2026-04-11: removed `return False  # Patched to bypass` that was rendering
+    the entire risk control inert. Cursor Quant Forensic Review (2026-04-11)
+    + Cursor Institutional Quant Audit both flagged this as P0 critical: the
+    daily block was hardcoded off, leaving the system with no daily-loss
+    circuit breaker. The correct implementation below was sitting as
+    unreachable code below the bypass.
+    """
     try:
         tracker = _load_json(DAILY_PNL_PATH)
         if tracker.get("date") != _today_str():

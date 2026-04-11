@@ -103,7 +103,14 @@ def run_gate(
     out_path: Path,
     min_trades: int = 50,
     posterior_threshold: float = 0.95,
-    dsr_threshold: float = 1.64,
+    # 2026-04-11: was 1.64 (z-stat for 95% one-tailed normal). But
+    # PerformanceMetrics.compute_deflated_sharpe at alpha_engine/validation/metrics.py:218
+    # returns stats.norm.cdf(test_stat) — a PROBABILITY in [0,1], not a z-stat.
+    # The previous threshold of 1.64 was unreachable (DSR <= 1.0 always), making
+    # the gate either permanently False or permanently meaningless. Setting to 0.95
+    # to match the probabilistic semantics: "deflated Sharpe probability that true
+    # Sharpe > 0 must be >= 95%". Cursor Quant Forensic Review 2026-04-11 P0.
+    dsr_threshold: float = 0.95,
     corr_threshold: float = 0.75,
     gini_threshold: float = 0.40,
 ) -> Dict[str, Any]:
