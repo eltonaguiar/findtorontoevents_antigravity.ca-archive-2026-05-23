@@ -104,3 +104,7 @@ Published by `tools/redis_bus_crypto_calibration_announce.py` (agent id `cursor-
 - `calibration_dataset_stats` — e.g. `closed_picks_rows`, `rows_with_confidence_pnl` from `alpha_engine/data/closed_picks.json`.
 
 See `docs/REDIS_BUS_CRYPTO_WF.md`.
+
+## Topic extension: `HC_FILTER_EXPORT_VALIDATION_FINDINGS`
+
+Published by `tools/bus_post_hc_filter_export_validation_findings.py` (agent id `cursor-composer`). Summarizes **empirical antigravity CSV export** analysis (closed-book WR by trust tier / asset class / grade; active vs `dashboard_hc_rules` HC pass rate). Human checklist: `docs/HC_FILTER_POST_PLAN_E2E.md` §5.1. Tool: `tools/analyze_antigravity_picks_export.py`.

@@ -1,10 +1,18 @@
 """
 conviction_stack_patch.py — Drop-in patch for alpha_engine/conviction_stack.py
 
-Changes (v1 → v2):
-1. When forward_trades == 0, use confidence >= 0.80 as proxy instead of rejecting
-2. Add non-crypto tier paths for PEAD, quality_value strategies
-3. Relax elite range (30-90 instead of 41-80) — most picks have backfilled elite
+QUANT TEAM FIX (2026-04-09):
+
+IMPORTANT: This patch has been REVERTED to stricter thresholds due to analysis showing:
+- confidence >= 0.80 as proxy for n==0 is a cognitive bias (someone sounding confident ≠ being right)
+- The original relaxed thresholds let through too much unvalidated noise
+- Result: High conviction filter was performing at coin-toss levels (47-52% WR)
+
+Changes (v2 → v3):
+1. REMOVED: confidence >= 0.80 fallback when forward_trades == 0 (HARMFUL)
+2. Reverted to stricter thresholds: n >= 5, wr >= 55, elite in [41,80]
+3. Added hard gates: trust_tier SANDBOX/UNPROVEN auto-reject
+4. Added overconfidence kill: conf > 0.90 with < 20 trades → auto-reject
 
 Apply: copy the relevant functions into conviction_stack.py, replacing the originals.
 """
@@ -15,25 +23,48 @@ from typing import Any, Optional
 # === PATCH 1: Relaxed _wr_elite_ok with fallback ===
 # Replace the inner _wr_elite_ok function in classify_hf_conviction_tier
 
-def _wr_elite_ok_patched(pick: dict, n: int, wr: float, elite: float, 
-                          emin: float, emax: float, min_wr: float, min_n: int,
-                          conf_threshold: float = 0.0) -> bool:
+def _wr_elite_ok_strict(pick: dict, n: int, wr: float, elite: float, 
+                             emin: float, emax: float, min_wr: float, min_n: int) -> bool:
     """
-    Relaxed WR/elite check with confidence fallback.
+    Strict WR/elite check - NO confidence fallback.
     
-    Original: required n >= 5 AND wr >= 55 AND elite in [41,80]
-    Patched:  if n >= 3 AND wr >= 50 AND elite in [30,90] → pass
-              elif n == 0 AND confidence >= 0.80 → pass (proxy for missing data)
-              else → fail
+    Quant team fix: Removed the dangerous "confidence as proxy for missing data" fallback.
+    This was causing high-conviction picks to have coin-toss performance because
+    unvalidated picks with high confidence were making it through.
+    
+    Requirements:
+    - n >= min_n (typically 5)
+    - wr >= min_wr (typically 55)
+    - elite in [emin, emax] (typically [41, 80])
+    
+    Additional hard gates:
+    - trust_tier SANDBOX/UNPROVEN/PROBATION/DEMOTED → fail
+    - confidence > 0.90 AND forward_trades < 20 → fail (overconfidence is anti-predictive)
     """
+    # GATE: Check trust tier - no unvalidated systems in high conviction
+    trust_tier = str(pick.get("trust_tier", pick.get("Trust Tier", ""))).upper()
+    if trust_tier in ("SANDBOX", "UNPROVEN", "PROBATION", "DEMOTED"):
+        return False
+    
+    # GATE: Kill overconfidence - per quant analysis, extreme confidence is anti-predictive
+    conf = pick.get("confidence", 0)
+    if conf:
+        conf_val = float(conf)
+        if conf_val > 1:
+            conf_val = conf_val / 100
+        # Overconfident with insufficient track record
+        fwd_trades = pick.get("forward_trades", pick.get("strat_fwd_trades", 0))
+        try:
+            fwd_trades = int(fwd_trades)
+        except (TypeError, ValueError):
+            fwd_trades = 0
+        
+        if conf_val > 0.90 and fwd_trades < 20:
+            return False
+    
+    # Main gate: n, wr, elite thresholds
     if n >= min_n and wr >= min_wr and emin <= elite <= emax:
         return True
-    
-    # Fallback: no forward data but high confidence
-    if n == 0 and conf_threshold > 0:
-        conf = pick.get("confidence", 0)
-        if conf and float(conf) >= conf_threshold:
-            return True
     
     return False
 
@@ -99,7 +130,8 @@ def classify_non_crypto_conviction(pick: dict, cfg: dict) -> tuple[Optional[str]
 #     if nc_tier:
 #         return nc_tier, nc_reasons
 #
-# And replace _wr_elite_ok() with _wr_elite_ok_patched() passing conf_threshold.
+# Replace _wr_elite_ok() with _wr_elite_ok_strict() (no conf_threshold param).
+# The confidence fallback was removed in v3 quant audit (2026-04-09).
 
 
 if __name__ == '__main__':

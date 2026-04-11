@@ -2711,6 +2711,22 @@ def compute_elite_score(
         if _regime_cap_applied:
             breakdown["_regime_misalign_cap"] = 65
 
+    # Equity macro integration: if equity/ETF signal carries bearish macro hints,
+    # cap score below conviction routing thresholds.
+    _asset_cls = str(pick.get("asset_class") or pick.get("category") or "").upper()
+    _is_equity_like = _asset_cls in {"EQUITY", "STOCK", "ETF", "STOCKS"}
+    _macro_ok = pick.get("equity_macro_ok")
+    _spy_trend = str(pick.get("spy_trend") or "").lower()
+    _vix = pick.get("vix")
+    _macro_bear = (_macro_ok is False) or (_spy_trend in {"bear", "down", "risk_off"})
+    try:
+        _vix_val = float(_vix) if _vix is not None else None
+    except (TypeError, ValueError):
+        _vix_val = None
+    if _is_equity_like and (_macro_bear or (_vix_val is not None and _vix_val > 30.0)):
+        final_score = min(final_score, 60)
+        breakdown["_equity_macro_cap"] = True
+
     # =========================================================================
     # Copy trader hard cap (2026-03-24 fix: bitget_copy scores 100, should max 70)
     # Copy trader picks must never exceed 70 regardless of other scoring.
@@ -2729,6 +2745,23 @@ def compute_elite_score(
     if fwd_pts == 0 and regime_bonus == 0 and tech_pts == 0:
         score_health = "DATA_MISSING"  # No forward data, no regime, no technical data
     breakdown["_health"] = score_health
+
+    # Confidence-score coherence guard:
+    # if quality is effectively unscored and score-health says data missing,
+    # clamp confidence so downstream ranking cannot treat this as high-conviction.
+    try:
+        _raw_conf_guard = float(pick.get("confidence", 0) or 0)
+        if _raw_conf_guard > 1.0:
+            _raw_conf_guard = _raw_conf_guard / 100.0
+    except (TypeError, ValueError):
+        _raw_conf_guard = 0.0
+    _coherence_clamped = False
+    if final_score < 10 and score_health == "DATA_MISSING" and _raw_conf_guard > 0.20:
+        _raw_conf_guard = 0.0
+        _coherence_clamped = True
+    breakdown["_confidence_effective"] = round(_raw_conf_guard, 4)
+    if _coherence_clamped:
+        breakdown["_confidence_clamped"] = "elite_score<10_and_data_missing"
 
     # =========================================================================
     # Market Cap Hard Gate (2026-03-24 paper trade fix)
@@ -2793,6 +2826,7 @@ def compute_elite_score(
         "elite_score": final_score,
         "elite_breakdown": breakdown,
         "elite_grade": grade,
+        "confidence_effective": round(_raw_conf_guard, 4),
         **concentration_profile,
     }
 

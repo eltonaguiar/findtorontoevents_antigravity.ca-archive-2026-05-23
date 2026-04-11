@@ -33,6 +33,11 @@ from urllib.parse import quote
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 from cross_aggregation.timeframe_classifier import classify_timeframe
 from cross_aggregation.performance_alerts import check_all_alerts
+try:
+    from alpha_engine.risk_policy_loader import load_risk_policy
+except Exception:  # pragma: no cover - optional import
+    def load_risk_policy(*args, **kwargs):
+        return {}
 
 # Direction conflict resolver — filters self-hedging LONG+SHORT pairs
 try:
@@ -124,6 +129,184 @@ UNIVERSAL_RESOLVER_WATCH_FILES = (
 def _write_text_file(path: Path, text: str) -> None:
     with open(path, "w", encoding="utf-8", newline="\n") as f:
         f.write(text)
+
+
+def _git_head_meta(repo_root: Path) -> tuple[str | None, str | None, str | None]:
+    """Return (sha, commit_iso_utc, error). Never raises."""
+    try:
+        sha = subprocess.check_output(
+            ["git", "rev-parse", "HEAD"], cwd=str(repo_root), text=True
+        ).strip()
+        ts = subprocess.check_output(
+            ["git", "log", "-1", "--format=%cI"], cwd=str(repo_root), text=True
+        ).strip()
+        dt = datetime.fromisoformat(ts.replace("Z", "+00:00"))
+        if dt.tzinfo is None:
+            dt = dt.replace(tzinfo=timezone.utc)
+        return sha, dt.astimezone(timezone.utc).isoformat(), None
+    except Exception as e:  # pragma: no cover - non-fatal metadata path
+        return None, None, str(e)
+
+
+def _compute_payload_lag_seconds(generated_at_iso: str, commit_iso: str | None) -> float | None:
+    if not generated_at_iso or not commit_iso:
+        return None
+    try:
+        g = datetime.fromisoformat(str(generated_at_iso).replace("Z", "+00:00"))
+        c = datetime.fromisoformat(str(commit_iso).replace("Z", "+00:00"))
+        if g.tzinfo is None:
+            g = g.replace(tzinfo=timezone.utc)
+        if c.tzinfo is None:
+            c = c.replace(tzinfo=timezone.utc)
+        return (g.astimezone(timezone.utc) - c.astimezone(timezone.utc)).total_seconds()
+    except Exception:
+        return None
+
+
+def _pick_pnl_pct(pick: dict) -> float | None:
+    """Best-effort extraction of pnl% for active/closed picks."""
+    for k in ("pnl_pct", "unrealized_pnl_pct", "realized_pnl_pct"):
+        v = pick.get(k)
+        if v is not None:
+            try:
+                return float(v)
+            except (TypeError, ValueError):
+                continue
+    entry = pick.get("entry_price") or pick.get("entry")
+    live = pick.get("current_price") or pick.get("last_price") or pick.get("live")
+    try:
+        e = float(entry)
+        l = float(live)
+    except (TypeError, ValueError):
+        return None
+    if e <= 0:
+        return None
+    return ((l - e) / e) * 100.0
+
+
+def _summarize_big_movers(active: list[dict], closed: list[dict], threshold_pct: float = 3.0) -> dict:
+    def _collect(rows: list[dict], cohort: str) -> list[dict]:
+        out = []
+        for p in rows:
+            if not isinstance(p, dict):
+                continue
+            pnl = _pick_pnl_pct(p)
+            if pnl is None or abs(pnl) < threshold_pct:
+                continue
+            out.append(
+                {
+                    "symbol": str(p.get("symbol") or ""),
+                    "asset_class": str(p.get("asset_class") or p.get("category") or "UNKNOWN").upper(),
+                    "strategy": str(p.get("strategy") or p.get("source_system") or "unknown").lower(),
+                    "system": str(p.get("source_system") or p.get("system") or "unknown").lower(),
+                    "pnl_pct": round(float(pnl), 4),
+                    "cohort": cohort,
+                }
+            )
+        return out
+
+    records = _collect(active, "active") + _collect(closed, "closed")
+    winners = [r for r in records if r["pnl_pct"] > 0]
+    losers = [r for r in records if r["pnl_pct"] < 0]
+
+    def _rollup(rows: list[dict], key: str) -> dict:
+        bucket = defaultdict(lambda: {"count": 0, "avg_pnl_pct": 0.0})
+        for r in rows:
+            b = bucket[str(r.get(key) or "unknown")]
+            b["count"] += 1
+            b["avg_pnl_pct"] += float(r["pnl_pct"])
+        out = {}
+        for name, agg in bucket.items():
+            count = int(agg["count"])
+            out[name] = {
+                "count": count,
+                "avg_pnl_pct": round(float(agg["avg_pnl_pct"]) / max(1, count), 4),
+            }
+        return out
+
+    winners.sort(key=lambda x: x["pnl_pct"], reverse=True)
+    losers.sort(key=lambda x: x["pnl_pct"])
+    return {
+        "threshold_pct": threshold_pct,
+        "total_movers": len(records),
+        "winners": len(winners),
+        "losers": len(losers),
+        "top_winners": winners[:25],
+        "top_losers": losers[:25],
+        "winners_by_strategy": _rollup(winners, "strategy"),
+        "losers_by_strategy": _rollup(losers, "strategy"),
+        "winners_by_system": _rollup(winners, "system"),
+        "losers_by_system": _rollup(losers, "system"),
+        "winners_by_asset_class": _rollup(winners, "asset_class"),
+        "losers_by_asset_class": _rollup(losers, "asset_class"),
+    }
+
+
+def _concentration_summary_from_active(active: list[dict]) -> dict:
+    total = len(active)
+    if total <= 0:
+        return {
+            "total_active": 0,
+            "top_symbol_share_pct": 0.0,
+            "top_strategy_share_pct": 0.0,
+            "top_system_share_pct": 0.0,
+        }
+
+    by_symbol = defaultdict(int)
+    by_strategy = defaultdict(int)
+    by_system = defaultdict(int)
+    for p in active:
+        if not isinstance(p, dict):
+            continue
+        by_symbol[str(p.get("symbol") or "").upper()] += 1
+        by_strategy[str(p.get("strategy") or p.get("source_system") or "unknown").lower()] += 1
+        by_system[str(p.get("source_system") or p.get("system") or "unknown").lower()] += 1
+
+    def _top_share(bucket: dict) -> tuple[str, int, float]:
+        if not bucket:
+            return "", 0, 0.0
+        name, count = max(bucket.items(), key=lambda x: x[1])
+        return str(name), int(count), round((float(count) / max(1, total)) * 100.0, 2)
+
+    sym_name, sym_count, sym_share = _top_share(by_symbol)
+    strat_name, strat_count, strat_share = _top_share(by_strategy)
+    sys_name, sys_count, sys_share = _top_share(by_system)
+    return {
+        "total_active": total,
+        "top_symbol": {"name": sym_name, "count": sym_count, "share_pct": sym_share},
+        "top_strategy": {"name": strat_name, "count": strat_count, "share_pct": strat_share},
+        "top_system": {"name": sys_name, "count": sys_count, "share_pct": sys_share},
+    }
+
+
+def _probation_quarantine_summary(smart_picks_feed: dict) -> dict:
+    picks = smart_picks_feed.get("picks") if isinstance(smart_picks_feed, dict) else []
+    picks = picks if isinstance(picks, list) else []
+    excluded = smart_picks_feed.get("excluded_reasons") if isinstance(smart_picks_feed, dict) else {}
+    excluded = excluded if isinstance(excluded, dict) else {}
+    control = smart_picks_feed.get("concentration_probation_stats") if isinstance(smart_picks_feed, dict) else {}
+    control = control if isinstance(control, dict) else {}
+
+    quarantine_counts = defaultdict(int)
+    probation_count = 0
+    for p in picks:
+        if not isinstance(p, dict):
+            continue
+        q = str(p.get("quarantine") or "").strip().lower()
+        if q:
+            quarantine_counts[q] += 1
+        if p.get("probation_flag"):
+            probation_count += 1
+
+    total_picks = len([p for p in picks if isinstance(p, dict)])
+    return {
+        "total_smart_picks": total_picks,
+        "quarantine_counts": dict(quarantine_counts),
+        "probation_tagged_in_output": probation_count,
+        "probation_filtered_count": int(excluded.get("probation_concentration", 0) or 0),
+        "non_crypto_probation_filtered": int(excluded.get("non_crypto_probation", 0) or 0),
+        "concentration_controls": control,
+    }
 
 logging.basicConfig(
     level=logging.INFO,
@@ -9605,6 +9788,9 @@ def generate():
     regime_validation = compute_regime_validation(active, closed)
     smart_picks_feed = _load_smart_picks_feed()
     smart_picks_snapshot_summary = _summarize_smart_picks_history()
+    big_mover_monitor_3pct = _summarize_big_movers(active, closed, threshold_pct=3.0)
+    concentration_summary = _concentration_summary_from_active(active)
+    probation_quarantine_summary = _probation_quarantine_summary(smart_picks_feed)
 
     # ── Performance Alerts ──
     try:
@@ -10754,9 +10940,22 @@ def generate():
         resolved_closed,
     )
     research_reports = collect_research_reports()
+    _repo_sha, _last_code_change_at, _lag_err = _git_head_meta(ROOT)
+    _risk_policy = load_risk_policy()
+    _last_policy_change_at = (_risk_policy.get("non_crypto") or {}).get("last_policy_change_at")
+    _payload_lag_seconds = _compute_payload_lag_seconds(now, _last_code_change_at)
 
     payload = {
         "generated_at": now,
+        "metadata": {
+            "generated_at": now,
+            "repo_sha": _repo_sha,
+            "last_code_change_at": _last_code_change_at,
+            "last_code_change_sha": _repo_sha,
+            "payload_lag_seconds": _payload_lag_seconds,
+            "last_policy_change_at": _last_policy_change_at,
+            "lag_compute_error": _lag_err,
+        },
         "summary": {
             "total_systems": len(systems),
             "total_active_picks": total_active_final,
@@ -10823,6 +11022,9 @@ def generate():
             ),
             "research_report_count": len(research_reports),
             "closed_pnl_concentration": closed_pnl_concentration,
+            "big_mover_monitor_3pct": big_mover_monitor_3pct,
+            "concentration_summary": concentration_summary,
+            "probation_quarantine": probation_quarantine_summary,
         },
         "systems": systems,
         "system_clean_metrics": system_clean_metrics if system_clean_metrics else {},

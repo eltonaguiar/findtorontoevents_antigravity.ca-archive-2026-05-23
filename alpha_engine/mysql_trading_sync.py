@@ -14,6 +14,7 @@ import json
 import os
 import sys
 import time
+import math
 import argparse
 from pathlib import Path
 from datetime import datetime, timezone
@@ -75,6 +76,7 @@ CREATE TABLE IF NOT EXISTS trading_picks (
     source_system VARCHAR(50),
     status VARCHAR(20) DEFAULT 'ACTIVE',
     pnl_pct DECIMAL(10,4),
+    exit_price DECIMAL(20,8),
     created_at DATETIME,
     closed_at DATETIME,
     exit_reason VARCHAR(30),
@@ -87,12 +89,12 @@ UPSERT_SQL = """
 INSERT INTO trading_picks
     (id, symbol, direction, strategy, entry_price, take_profit, stop_loss,
      confidence, elite_score, trust_score, category, source_system,
-     status, pnl_pct, created_at, closed_at, exit_reason)
+     status, pnl_pct, exit_price, created_at, closed_at, exit_reason)
 VALUES
     (%(id)s, %(symbol)s, %(direction)s, %(strategy)s, %(entry_price)s,
      %(take_profit)s, %(stop_loss)s, %(confidence)s, %(elite_score)s,
      %(trust_score)s, %(category)s, %(source_system)s, %(status)s,
-     %(pnl_pct)s, %(created_at)s, %(closed_at)s, %(exit_reason)s)
+     %(pnl_pct)s, %(exit_price)s, %(created_at)s, %(closed_at)s, %(exit_reason)s)
 ON DUPLICATE KEY UPDATE
     symbol       = VALUES(symbol),
     direction    = VALUES(direction),
@@ -107,6 +109,7 @@ ON DUPLICATE KEY UPDATE
     source_system= VALUES(source_system),
     status       = VALUES(status),
     pnl_pct      = VALUES(pnl_pct),
+    exit_price   = VALUES(exit_price),
     created_at   = VALUES(created_at),
     closed_at    = VALUES(closed_at),
     exit_reason  = VALUES(exit_reason);
@@ -148,29 +151,71 @@ def parse_datetime(val):
     return None
 
 
+def _safe_float(val):
+    """Convert to finite float or None for DB-safe inserts."""
+    if val is None or val == "":
+        return None
+    try:
+        f = float(val)
+    except (ValueError, TypeError):
+        return None
+    if math.isnan(f) or math.isinf(f):
+        return None
+    return f
+
+
 def pick_to_row(pick):
     """Convert a JSON pick dict to a flat dict matching the DB columns."""
-    # Determine status: active picks have status ACTIVE, closed have WON/LOST/etc.
-    status = pick.get("status", "ACTIVE")
+    raw_status = str(pick.get("status", "ACTIVE") or "ACTIVE").upper()
+    exit_reason = str(pick.get("exit_reason", "") or "").upper()
+
+    # closed_picks sources commonly emit CLOSED/FLAT instead of final outcome.
+    # Derive canonical terminal status for MySQL analytics.
+    if raw_status in ("CLOSED", "FLAT"):
+        if exit_reason in ("TP", "TP_HIT", "TP_HIT_RESOLVED", "TP2_HIT", "TP1_HIT"):
+            status = "WON"
+        elif exit_reason in ("SL", "SL_HIT", "STOP_LOSS", "ATR_TRAIL", "TRAIL", "TRAIL_SL", "SL_HIT_RESOLVED"):
+            status = "LOST"
+        elif exit_reason in ("TIME_EXIT", "MAX_HOLD", "EXPIRED", "FORCE_CLOSED_TOXIC"):
+            status = "EXPIRED"
+        else:
+            # Fallback: infer from PnL sign when exit_reason is ambiguous.
+            pnl_raw = pick.get("pnl_pct")
+            if pnl_raw is None:
+                pnl_raw = pick.get("unrealized_pnl_pct")
+            pnl_f = _safe_float(pnl_raw)
+            if pnl_f is None:
+                pnl_f = 0.0
+            if pnl_f > 0:
+                status = "WON"
+            elif pnl_f < 0:
+                status = "LOST"
+            else:
+                status = "EXPIRED"
+    else:
+        status = raw_status
 
     # Determine closed_at: use exit_date if present
     closed_at = None
-    if status not in ("ACTIVE",):
+    if status not in ("ACTIVE", "OPEN"):
         closed_at = parse_datetime(pick.get("exit_date")) or parse_datetime(
             pick.get("closed_at")
         )
+
+    # Persist explicit exit price for closed picks when available.
+    exit_price = pick.get("exit_price")
+    if exit_price is None:
+        exit_price = pick.get("exitPrice")
+    exit_price = _safe_float(exit_price)
 
     # pnl_pct can be in different fields
     pnl = pick.get("pnl_pct")
     if pnl is None:
         pnl = pick.get("unrealized_pnl_pct")
-    # Normalise: some are fractions (0.029), some are percents (2.9)
-    # The schema uses DECIMAL(10,4) — store as percentage value
+    # closed_picks payloads are percent values already (e.g. -0.751 == -0.751%).
+    # Do not auto-scale values below 1.0.
+    pnl = _safe_float(pnl)
     if pnl is not None:
-        pnl = float(pnl)
-        # If it looks like a fraction (< 1 absolute), convert to percent
-        if abs(pnl) < 1:
-            pnl = pnl * 100
         pnl = round(pnl, 4)
 
     return {
@@ -178,16 +223,17 @@ def pick_to_row(pick):
         "symbol": (pick.get("symbol") or "")[:20],
         "direction": (pick.get("direction") or pick.get("signal_type") or "")[:10],
         "strategy": (pick.get("strategy") or "")[:100],
-        "entry_price": pick.get("entry_price"),
-        "take_profit": pick.get("take_profit"),
-        "stop_loss": pick.get("stop_loss"),
-        "confidence": pick.get("confidence"),
-        "elite_score": pick.get("elite_score"),
-        "trust_score": pick.get("trust_score"),
+        "entry_price": _safe_float(pick.get("entry_price")),
+        "take_profit": _safe_float(pick.get("take_profit")),
+        "stop_loss": _safe_float(pick.get("stop_loss")),
+        "confidence": _safe_float(pick.get("confidence")),
+        "elite_score": _safe_float(pick.get("elite_score")),
+        "trust_score": _safe_float(pick.get("trust_score")),
         "category": (pick.get("category") or "")[:20],
         "source_system": (pick.get("source_system") or "alpha_engine")[:50],
         "status": status[:20],
         "pnl_pct": pnl,
+        "exit_price": exit_price,
         "created_at": parse_datetime(
             pick.get("created_at")
             or pick.get("detected_at")
@@ -372,6 +418,16 @@ def sync(dry_run=False):
     # Create table if not exists
     try:
         cursor.execute(CREATE_TABLE_SQL)
+        # Backward-compatible migration: older deployments may not have exit_price.
+        try:
+            cursor.execute(
+                "ALTER TABLE trading_picks ADD COLUMN exit_price DECIMAL(20,8) NULL AFTER pnl_pct"
+            )
+            log_ok("Added missing column `exit_price` to trading_picks")
+        except pymysql.Error as col_err:
+            # 1060 = duplicate column name (already exists)
+            if getattr(col_err, "args", [None])[0] != 1060:
+                raise
         conn.commit()
         log_ok("Table `trading_picks` ensured")
     except pymysql.Error as e:

@@ -368,7 +368,7 @@ def deploy_audit_dashboard(ftp: ftplib.FTP, main_remote_base: str) -> int:
     """Upload audit HTML/JS/data to /audit/ and /audit_dashboard/ (live mirrors common URLs)."""
     base = main_remote_base.rstrip("/")
     local_dir = WORKSPACE / "audit_dashboard"
-    names = ("index.html", "dashboard_enhancements.js", "template.html")
+    names = ("index.html", "dashboard_enhancements.js", "template.html", "hc_filter.js")
     n = 0
     for name in names:
         local_path = local_dir / name
@@ -394,6 +394,15 @@ def deploy_audit_dashboard(ftp: ftplib.FTP, main_remote_base: str) -> int:
                     remote = f"{base}/{prefix}/data/{data_file}"
                     if _upload_file(ftp, local_path, remote):
                         n += 1
+    # HC gate params config (loaded by hc_filter.js at runtime)
+    config_dir = WORKSPACE / "config"
+    hc_params = config_dir / "hc_gate_params.json"
+    if hc_params.is_file():
+        for prefix in ("audit", "audit_dashboard"):
+            _ensure_dir(ftp, f"{base}/{prefix}/config")
+            remote = f"{base}/{prefix}/config/hc_gate_params.json"
+            if _upload_file(ftp, hc_params, remote):
+                n += 1
     # HyroTrader static tracker (/audit/hyrotrader/)
     hyro_dir = local_dir / "hyrotrader"
     if hyro_dir.is_dir():

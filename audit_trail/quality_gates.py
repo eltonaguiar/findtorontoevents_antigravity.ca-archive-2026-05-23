@@ -88,6 +88,23 @@ except ImportError:
     def apply_sandbox_experiment_relabels(pick):  # type: ignore
         pass
 
+# Trade geometry validation for ALL asset classes (fixes non-crypto bypass bug)
+try:
+    from audit_trail.trade_geometry import has_valid_trade_geometry
+    _TRADE_GEOMETRY_AVAILABLE = True
+except ImportError:
+    _TRADE_GEOMETRY_AVAILABLE = False
+
+try:
+    from audit_trail.score_calibration import apply_score_calibration
+except ImportError:
+    apply_score_calibration = None  # type: ignore
+
+try:
+    from audit_trail.strategy_governance import apply_governance_score_adjustment
+except ImportError:
+    apply_governance_score_adjustment = None  # type: ignore
+
 
 logger = logging.getLogger(__name__)
 _TECH_ALIGN_RE = re.compile(
@@ -999,11 +1016,16 @@ def _pick_sanity_gate_exempt(pick: Dict[str, Any]) -> bool:
 
 
 def _has_valid_trade_geometry(pick: Dict[str, Any]) -> bool:
-    """Return True when entry/TP/SL form a valid directional trade."""
-    asset_class = str(pick.get("asset_class", "CRYPTO") or "CRYPTO").upper()
-    if asset_class != "CRYPTO":
-        return True
-
+    """Return True when entry/TP/SL form a valid directional trade.
+    
+    FIXED 2026-04-10: Now applies validation to ALL asset classes (CRYPTO, FOREX,
+    EQUITY, COMMODITY, FUTURES) - previously non-CRYPTO assets skipped validation.
+    """
+    # Use unified trade_geometry module if available (applies to ALL asset classes)
+    if _TRADE_GEOMETRY_AVAILABLE:
+        return has_valid_trade_geometry(pick)
+    
+    # Fallback to inline validation (CRYPTO only) if module not available
     if _pick_sanity_gate_exempt(pick):
         return True
 
@@ -1287,6 +1309,34 @@ def _apply_score_penalties(pick: Dict[str, Any]) -> None:
                 penalties.append(
                     f"futures_forward_test_only_thin_sample(wr={_edge_wr:.0%},n={_edge_trades}):-12"
                 )
+
+    # Non-crypto probation: keep weak-evidence classes visible but de-prioritized.
+    # This mirrors the futures probation stance from edge-review docs:
+    # - FOREX often shows weak score discrimination unless validated sample exists.
+    # - COMMODITY / ETF / BOND are usually thin-sample lanes.
+    _forward_test_only = bool(pick.get("forward_test_only"))
+    _forward_validated = bool(pick.get("forward_validated"))
+    _edge_trades = _effective_forward_trades(pick)
+    _edge_wr = _effective_forward_wr_ratio(pick)
+    if _asset_class in {"FOREX", "COMMODITY", "ETF", "BOND"} and _forward_test_only and not _forward_validated:
+        if _edge_trades <= 0:
+            score -= 16
+            penalties.append(f"{_asset_class.lower()}_forward_test_only_no_sample:-16")
+        elif _edge_trades < 5 or _edge_wr < 0.50:
+            score -= 10
+            penalties.append(
+                f"{_asset_class.lower()}_forward_test_only_thin_sample(wr={_edge_wr:.0%},n={_edge_trades}):-10"
+            )
+
+    # Forex-specific confidence calibration guard:
+    # high confidence with weak sample should not rank as premium by default.
+    if _asset_class == "FOREX":
+        _fx_conf = _float(pick.get("confidence", 0))
+        if _fx_conf >= 0.75 and (_edge_trades < 10 or _edge_wr < 0.52):
+            score -= 8
+            penalties.append(
+                f"forex_confidence_uncalibrated(conf={_fx_conf:.2f},wr={_edge_wr:.0%},n={_edge_trades}):-8"
+            )
 
     # CONFIDENCE TRAP — DATA 2026-04-03 (1952 closed picks):
     #   conf >= 0.65 AND elite_score < 40 = 581 trades at 9% WR
@@ -1692,6 +1742,22 @@ def _apply_score_penalties(pick: Dict[str, Any]) -> None:
         penalties.append(f"concentration:-{conc_penalty:.0f}")
     elif _is_per_symbol_stack:
         penalties.append("per_symbol_stack_exempt(+0)")
+
+    # ── FORWARD-TEST VIABILITY BONUS (2026-04-10 audit) ──
+    # Only 5/23 strategies viable in forward testing - boost the proven ones
+    strategy_lower = str(strategy).lower()
+    for viable_strat, viable_bonus in _VIABLE_STRATEGIES_FORWARD.items():
+        if viable_strat in strategy_lower:
+            score += viable_bonus
+            penalties.append(f"forward_viable({viable_strat}):+{viable_bonus}")
+            break
+    
+    # Demote non-viable strategies
+    for demoted_strat in _DEMOTED_STRATEGIES_FORWARD:
+        if demoted_strat in strategy_lower:
+            score -= 25
+            penalties.append(f"forward_demoted({demoted_strat}):-25")
+            break
 
     # ── DATA-DRIVEN SCORING (from closed-pick correlation analysis) ──
 
@@ -2472,6 +2538,41 @@ def _apply_score_penalties(pick: Dict[str, Any]) -> None:
             f"cross_asset_confluence(n={int(_confluence_n)}):+{CROSS_ASSET_CONFLUENCE_BONUS}"
         )
 
+    # Strategy-governance adjustment (kill/deprioritize/probation/overweight).
+    if apply_governance_score_adjustment is not None:
+        _pf = _float(
+            pick.get("strategy_fwd_pf", pick.get("strat_fwd_pf", pick.get("profit_factor", 1.0)))
+        )
+        _trades = int(
+            _float(
+                pick.get(
+                    "strategy_fwd_trades",
+                    pick.get("strat_fwd_trades", pick.get("forward_trades", 0)),
+                )
+            )
+        )
+        _new_score, _gov_reason = apply_governance_score_adjustment(
+            strategy=strategy,
+            score=score,
+            trades=_trades,
+            profit_factor=_pf if _pf > 0 else 1.0,
+        )
+        if _new_score != score:
+            penalties.append(f"governance({_gov_reason}):{_new_score - score:+.0f}")
+            score = _new_score
+
+    # Calibration guardrails (net-loser cap, WR divergence caps, direction-aware trim).
+    if apply_score_calibration is not None:
+        _cal = apply_score_calibration(pick, score)
+        if _cal.adjusted_score != score:
+            penalties.append(
+                f"calibration({_cal.score_cap_reason or 'adjust'}):{_cal.adjusted_score - score:+.0f}"
+            )
+            score = _cal.adjusted_score
+        pick["score_cap_reason"] = _cal.score_cap_reason
+        pick["wr_divergence_flag"] = bool(_cal.wr_divergence_flag)
+        pick["calibration_conflict"] = bool(_cal.calibration_conflict)
+
     # Clamp to 0-120 (scores above 100 = SUPER_PICK — rare, high-conviction)
     score = max(0.0, min(120.0, score))
 
@@ -2583,6 +2684,24 @@ def _apply_score_penalties(pick: Dict[str, Any]) -> None:
 
 
 # ── DATA-DRIVEN LOOKUP TABLES (from closed-pick analysis of 2,256 trades) ──
+
+# ── FORWARD-TEST VIABLE STRATEGIES (2026-04-10 audit) ──
+# Only 5 of 23 strategies passed forward testing with correlation > 0.45
+# These strategies should receive scoring bonuses (defined early for reference)
+# Populated dynamically from forward_test_results.json in production
+_VIABLE_STRATEGIES_FORWARD = {
+    "funding_rate_arbitrage": 20,      # Grade A, 0.92 correlation
+    "pairs_trading_cointegration": 18, # Grade A-, 0.85 correlation
+    "betting_against_beta": 18,        # Grade A-, 0.78 correlation
+    "flash_crash_reversal": 15,        # Grade B+, 0.45 correlation
+    "quality_minus_junk": 15,          # Grade B+, 0.82 correlation
+}
+
+# Non-viable strategies that should be demoted (correlation < 0.4)
+_DEMOTED_STRATEGIES_FORWARD = {
+    # Add strategies with poor forward correlation here
+    # These will receive -25 score penalty in _apply_score_penalties
+}
 
 # Source systems ranked by historical WR and avg PnL
 _SOURCE_SYSTEM_SCORES = {
@@ -2833,6 +2952,13 @@ def passes_active_gate(pick: Dict[str, Any]) -> bool:
     # Apply score penalties (quality signals adjust score, not visibility)
     _apply_score_penalties(pick)
 
+    # Strict-mode copy-trade verification hard reject (opt-in). When
+    # COPYTRADE_VERIFICATION_STRICT=1 and verify_copy_pick returned FAIL inside
+    # _apply_score_penalties, the pick is flagged and must be dropped.
+    if pick.get("_copytrade_verification_rejected"):
+        logger.debug("Pick rejected: copytrade verification FAIL (strict mode)")
+        return False
+
     asset_class = str(pick.get("asset_class", "CRYPTO")).upper()
     source_sys = str(pick.get("source_system", pick.get("source", "")) or "")
 
@@ -2974,6 +3100,8 @@ def passes_active_gate(pick: Dict[str, Any]) -> bool:
         "stocks_competition",
         "fast_stocks_competition",
         "stocks_forex_comp",
+        "multi_asset_copytrader",
+        "cta_replicator",
     }
     source_sys_fl = str(pick.get("source_system", "") or "").lower()
     if source_sys_fl in _SCORE_FLOOR_EXEMPT_SOURCES:
@@ -3124,6 +3252,16 @@ def passes_smart_gate(pick: Dict[str, Any]) -> bool:
         if not proven_contrarian:
             return False
 
+    # Forward-test viability check: only accept picks from viable strategies
+    strategy_lc = str(pick.get("strategy", "")).lower()
+    is_viable = any(vs in strategy_lc for vs in _VIABLE_STRATEGIES_FORWARD.keys())
+    is_demoted = any(ds in strategy_lc for ds in _DEMOTED_STRATEGIES_FORWARD.keys())
+    
+    # For non-crypto assets, be stricter - require forward validation
+    if _ac not in ("CRYPTO", "") and not is_viable and edge_trades < 10:
+        logger.debug("Smart gate: non-crypto strategy lacks forward validation")
+        return False
+    
     # Strategy with known poor forward WR: not Smart Pick material
     strat_fwd_wr = max(
         _ratio(pick.get("strat_fwd_wr")),
@@ -3141,6 +3279,28 @@ def passes_smart_gate(pick: Dict[str, Any]) -> bool:
     # Consensus rows need real edge, not just many agreeing sources.
     if _is_consensus_pick(pick) and edge_trades >= 10 and edge_wr < 0.45:
         return False
+
+    # Trust/high-conviction rework:
+    # require minimum realized evidence for non-verified sources and block
+    # drifted picks currently underperforming in live window.
+    if not _is_verified_pm_or_copy_pick(pick):
+        if edge_trades < 5:
+            return False
+        if edge_wr < 0.45:
+            return False
+
+    _age_h = _float(pick.get("age_hours") or 0)
+    _live_pnl = _float(pick.get("pnl_pct") or pick.get("unrealized_pnl_pct") or 0)
+    if _age_h >= 1.0 and _live_pnl <= -2.0:
+        return False
+
+    pick["high_conviction_gate_passed"] = bool(
+        edge_trades >= 10
+        and edge_wr >= 0.55
+        and score >= (_min_score + 8)
+        and not _has_direction_conflict(pick)
+        and wf_verdict in {"VIABLE", "STRONG", "ELITE"}
+    )
 
     return True
 

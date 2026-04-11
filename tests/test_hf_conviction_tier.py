@@ -84,3 +84,32 @@ def test_attach_counts():
     c = attach_hf_conviction_tiers_to_picks(picks)
     assert c["S"] == 1
     assert c["B"] == 1
+
+
+def test_non_crypto_tier_b_pead():
+    clear_conviction_tiers_cache_for_tests()
+    p = {
+        "asset_class": "EQUITY",
+        "symbol": "AAPL",
+        "strategy": "pead_earnings_drift",
+        "direction": "LONG",
+        "confidence": 0.76,
+    }
+    tier, rs = classify_hf_conviction_tier(p)
+    assert tier == "B"
+    assert "non_crypto" in rs[0]
+
+
+def test_non_crypto_tier_a_pead_regime():
+    clear_conviction_tiers_cache_for_tests()
+    p = {
+        "asset_class": "EQUITY",
+        "symbol": "MSFT",
+        "strategy": "quality_value",
+        "direction": "LONG",
+        "confidence": 0.85,
+        "regime_at_entry": "bull",
+    }
+    tier, rs = classify_hf_conviction_tier(p)
+    assert tier == "A"
+    assert "non_crypto" in rs[0]

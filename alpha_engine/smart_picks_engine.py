@@ -9,6 +9,7 @@ import json, logging, os, sys, urllib.request
 from datetime import datetime, timezone
 from pathlib import Path
 import importlib
+from collections import Counter
 
 _DIR = Path(__file__).resolve().parent
 _DATA = _DIR / "data"
@@ -26,9 +27,9 @@ except ImportError:
         hf_policy_thresholds = None
         affinity = None
         def load_risk_policy(*args, **kwargs): return {}
-
-
-
+# Policy cache (safe fallback to {}).
+_RISK_POLICY = load_risk_policy() or {}
+_POLICY_FLAGS = _RISK_POLICY.get("policy_flags", {}) or {}
 
 # ---------------------------------------------------------------------------
 # ML-composite ranking — replaces elite_score as primary ranker.
@@ -61,20 +62,57 @@ def _compute_ml_composite(pick: dict) -> tuple[float, str]:
     if fwd_wr > 1.0:
         fwd_wr = fwd_wr / 100.0
 
+    _strat = str(pick.get("strategy") or "").lower()
+    _trust = str(pick.get("trust_tier") or "").upper()
+    _claude_penalty = 0.65 if "claude_gainer" in _strat else 1.0
+    _tier_penalty = 0.3 if _trust in {"SANDBOX", "UNTRUSTED", "UNPROVEN", "DEMOTED"} else 1.0
+    # Optional: asset-class-aware weights (disabled by default for safe rollout).
+    _w_ml, _w_conf, _w_fwd = 0.6, 0.3, 0.1
+    if bool(_POLICY_FLAGS.get("enable_asset_class_ml_composite_v2")):
+        _raw_ac = str(pick.get("asset_class") or pick.get("category") or "").strip().upper()
+        _weights_by_ac = (_RISK_POLICY.get("ml_composite_weights_by_asset") or {})
+        _w = _weights_by_ac.get(_raw_ac) or _weights_by_ac.get("DEFAULT")
+        if isinstance(_w, dict):
+            _w_ml = float(_w.get("ml_score", _w_ml))
+            _w_conf = float(_w.get("confidence", _w_conf))
+            _w_fwd = float(_w.get("forward_wr", _w_fwd))
+            _sum = _w_ml + _w_conf + _w_fwd
+            if _sum > 0:
+                _w_ml, _w_conf, _w_fwd = (_w_ml / _sum, _w_conf / _sum, _w_fwd / _sum)
+
     if ml is not None and float(ml) > 0:
         ml_val = float(ml)
-        score = ml_val * 0.6 + conf * 0.3 + fwd_wr * 0.1
+        score = ml_val * _w_ml + conf * _w_conf + fwd_wr * _w_fwd
+        score *= _claude_penalty * _tier_penalty
+        if _claude_penalty < 1.0:
+            return (round(score, 4), "ml_composite_claude_discount")
+        if _tier_penalty < 1.0:
+            return (round(score, 4), "ml_composite_tier_discount")
         return (round(score, 4), "ml_composite")
     else:
         # Fallback path — apply penalty so it doesn't beat real composite picks.
         # Base: conf * 0.8 * 0.5 = conf * 0.4 (halved from old).
         ml_null_penalty = 0.5
+        if bool(_POLICY_FLAGS.get("disable_non_crypto_ml_null_penalty_v2")):
+            _raw_ac = str(pick.get("asset_class") or pick.get("category") or "").strip().upper()
+            if _raw_ac and _raw_ac != "CRYPTO":
+                ml_null_penalty = 1.0
         score = conf * 0.8 * ml_null_penalty
         # Single-source picks take additional -20% hit (no consensus backing)
         agreeing = int(pick.get("agreement_count", 0) or 0)
         if agreeing < 2:
             score *= 0.8
+            score *= _claude_penalty * _tier_penalty
+            if _claude_penalty < 1.0:
+                return (round(score, 4), "confidence_fallback_solo_claude_discount")
+            if _tier_penalty < 1.0:
+                return (round(score, 4), "confidence_fallback_solo_tier_discount")
             return (round(score, 4), "confidence_fallback_solo")
+        score *= _claude_penalty * _tier_penalty
+        if _claude_penalty < 1.0:
+            return (round(score, 4), "confidence_fallback_claude_discount")
+        if _tier_penalty < 1.0:
+            return (round(score, 4), "confidence_fallback_tier_discount")
         return (round(score, 4), "confidence_fallback_penalized")
 
 try:
@@ -154,6 +192,8 @@ BANNED_SYSTEMS = {
     # "goldmine_1x_consensus",        # was 24% crypto WR, now EQUITY winner
     # "goldmine_2x_consensus",        # was 29% crypto WR, now EQUITY winner
     # "goldmine_3x_consensus",        # was 12% crypto WR, now EQUITY winner
+    # 2026-04 HF review: repeated equity underperformance.
+    "fast_stocks_competition",
 }
 
 # ── High Volume FOMO Protection ─────────────────────────────────────
@@ -284,8 +324,8 @@ NON_CRYPTO_POLICY = {
         "min_pf": 1.10,
         "min_score": 75,
         "min_rr": 1.20,
-        "min_conf": 0.55,
-        "max_conf": 0.75,
+        "min_conf": 0.80,
+        "max_conf": 0.92,
         "allowed_trust": {"PROVEN"},
     },
     "equity": {
@@ -334,6 +374,25 @@ NON_CRYPTO_POLICY = {
     },
 }
 
+
+def _norm_asset_class_name(value: str) -> str:
+    ac = str(value or "").upper().strip()
+    alias = {
+        "STOCKS": "EQUITY",
+        "EQUITIES": "EQUITY",
+        "PENNY_STOCK": "EQUITY",
+        "COMMODITIES": "COMMODITY",
+    }
+    return alias.get(ac, ac or "UNKNOWN")
+
+
+def _to_float(v, default=0.0):
+    try:
+        x = float(v)
+    except Exception:
+        return default
+    return x
+
 def _http_json(url, timeout=8):
     try:
         req = urllib.request.Request(url, headers=_HDR)
@@ -376,11 +435,26 @@ def fetch_live_prices(symbols):
     return prices
 
 def _regime_for_symbol(symbol, regime_data):
+    def _norm(reg: str) -> str:
+        s = str(reg or "").strip().lower()
+        if s in {"bear", "bearish", "downtrend"}:
+            return "bear"
+        if s in {"bull", "bullish", "uptrend"}:
+            return "bull"
+        if "choppy_tight" in s:
+            return "choppy_tight"
+        if "choppy_wide" in s:
+            return "choppy_wide"
+        if "choppy" in s or "range" in s or "mean_reverting" in s:
+            return "choppy"
+        return "neutral"
+
     per = regime_data.get("per_symbol", {})
     base = symbol.replace("USDT", "").replace("USD", "")
     for key in [f"{base}-USD", f"{base}USD", base, symbol]:
-        if key in per: return per[key].get("kimi_regime", "neutral")
-    return regime_data.get("aggregate", {}).get("market_regime", "neutral")
+        if key in per:
+            return _norm(per[key].get("kimi_regime", "neutral"))
+    return _norm(regime_data.get("aggregate", {}).get("market_regime", "neutral"))
 
 def _parse_ts(ts_str):
     if not ts_str: return None
@@ -462,10 +536,31 @@ def _non_crypto_policy_block_reason(source_pick, scored_pick):
     policy = NON_CRYPTO_POLICY.get(asset_class)
     if not policy:
         return f"unsupported_asset_class:{asset_class}"
+    policy = dict(policy)
+
+    if bool(_POLICY_FLAGS.get("enable_non_crypto_throughput_v2")):
+        # Relax thin-sample asset classes via policy overrides.
+        _ov = ((_RISK_POLICY.get("non_crypto") or {}).get("min_trades_overrides") or {})
+        _ov_val = _ov.get(str(asset_class).upper())
+        if _ov_val is not None:
+            try:
+                policy["min_trades"] = max(0, int(_ov_val))
+            except (TypeError, ValueError):
+                pass
 
     strategy = str(source_pick.get("strategy") or "").strip().lower()
     if strategy not in policy["allowlist"]:
         return f"allowlist:{asset_class}"
+    if asset_class == "forex":
+        sym = str(source_pick.get("symbol") or "").upper().replace("-", "").replace("_", "").replace("/", "")
+        sym_no_suffix = sym[:-2] if sym.endswith("=X") else sym
+        is_fx_pair = sym.endswith("=X") or (
+            len(sym_no_suffix) == 6
+            and sym_no_suffix[:3] in FOREX_CODES
+            and sym_no_suffix[3:] in FOREX_CODES
+        )
+        if not is_fx_pair:
+            return "forex_symbol_mismatch"
 
     conf = _as_float(source_pick.get("confidence"), default=0.0)
     if conf < policy["min_conf"] or conf > policy["max_conf"]:
@@ -508,6 +603,26 @@ def _non_crypto_policy_block_reason(source_pick, scored_pick):
         return f"wr:{wr:.1f}"
     if pf < policy["min_pf"]:
         return f"pf:{pf:.2f}"
+
+    # Goldmine evaluation floor (config-gated):
+    # require stronger score/conf until enough forward history exists.
+    if bool(_POLICY_FLAGS.get("enable_goldmine_floor_v2")):
+        _strat = str(source_pick.get("strategy") or "").strip().lower()
+        if _strat.startswith("goldmine_"):
+            _nc = _RISK_POLICY.get("non_crypto") or {}
+            _gm_min_score = float(_nc.get("goldmine_min_score", 25))
+            _gm_min_conf = float(_nc.get("goldmine_min_conf", 0.60))
+            _gm_min_trades_relax = int(_nc.get("goldmine_min_trades_to_relax", 30))
+            _score_ref = max(
+                _as_float(source_pick.get("score"), default=0.0),
+                _as_float(source_pick.get("elite_score"), default=0.0),
+            )
+            if trades < _gm_min_trades_relax:
+                if _score_ref < _gm_min_score:
+                    return f"goldmine_score:{_score_ref:.1f}"
+                if conf < _gm_min_conf:
+                    return f"goldmine_conf:{conf:.2f}"
+
     return None
 
 
@@ -689,6 +804,12 @@ def score_pick(pick, live_price, regime_data, now, fear_greed=0):
     # 1. Direction matches regime (25 pts max, was 40)
     if (direction == "SHORT" and regime == "bear") or (direction == "LONG" and regime == "bull"):
         direction_score = regime_max
+    elif regime in ("choppy_tight", "choppy"):
+        # In tight chop, directional alpha is weak.
+        direction_score = max(1, regime_max // 6)
+    elif regime == "choppy_wide":
+        # Wide chop keeps tactical alpha but weaker than trend.
+        direction_score = max(2, regime_max // 4)
     elif regime == "neutral":
         direction_score = regime_max // 2
     else:
@@ -741,6 +862,8 @@ def score_pick(pick, live_price, regime_data, now, fear_greed=0):
                 winner_boost += _sym_boost
     except Exception:
         pass  # Fail-open
+    if strat_name.startswith("rapid_fire"):
+        winner_boost = max(winner_boost, 12)
     score = min(100, score + winner_boost)
 
     # 7. COPY TRADER PREMIUM (+10 pts)
@@ -749,6 +872,7 @@ def score_pick(pick, live_price, regime_data, now, fear_greed=0):
     is_copy_trader = _is_vetted_copy_pick(pick)
     copy_boost = 10 if is_copy_trader else 0
     score = min(100, score + copy_boost)
+    explanation_parts = []
 
     # 7b. INSTITUTIONAL SWEET SPOT (+10 pts)
     # Rationale: Confidence (0.60-0.70) + ML Score (>= 0.65) = strongest predictive edge.
@@ -756,6 +880,14 @@ def score_pick(pick, live_price, regime_data, now, fear_greed=0):
     if ml_val >= 0.65 and 0.60 <= conf <= 0.70:
         score = min(100, score + 10)
         explanation_parts.append(f"Institutional Sweet Spot boost (+10)")
+
+    # Kimi condition gate: only keep high-evidence crypto states.
+    if strat_name.startswith("kimi_riseoftheclaw"):
+        if _norm_asset_class_name(asset_class) != "CRYPTO":
+            return None
+        _kimi_wr = _as_pct(pick.get("strat_fwd_wr") or pick.get("forward_wr"))
+        if _kimi_wr < 55:
+            return None
 
     # 8. CONFLUENCE BOOST — DISABLED (Spearman r=-0.075, anti-predictive)
     # Data from 1,879 closed trades: high agreement_count = WORSE outcomes.
@@ -780,7 +912,6 @@ def score_pick(pick, live_price, regime_data, now, fear_greed=0):
         pass  # Fail-open: don't break scoring if overrides file is bad
 
     # Build concise explanation with only the strong factors
-    explanation_parts = []
     if confluence_boost > 0:
         explanation_parts.append(f"Confluence boost (+{confluence_boost})")
     if copy_boost > 0:
@@ -977,6 +1108,85 @@ def score_pick(pick, live_price, regime_data, now, fear_greed=0):
         "strat_fwd_trades": _strat_fwd_trades,
         "strat_fwd_pf": _strat_fwd_pf,
     }
+
+
+def _apply_concentration_probation_controls(scored: list[dict], excluded: dict, risk_policy: dict) -> tuple[list[dict], dict]:
+    """Apply optional concentration/probation controls with safe defaults.
+
+    mode=tag: annotate picks but do not filter.
+    mode=exclude: hard-block overexposed keys.
+    """
+    flags = (risk_policy.get("policy_flags") or {})
+    controls = (risk_policy.get("concentration_controls") or {})
+    enabled = bool(flags.get("enable_concentration_probation_v2"))
+    mode = str(controls.get("mode", "tag") or "tag").strip().lower()
+    mode = mode if mode in ("tag", "exclude") else "tag"
+    max_sym_strat = int(controls.get("max_symbol_strategy_exposure", 2) or 2)
+    max_strat_system = int(controls.get("max_strategy_system_exposure", 3) or 3)
+
+    stats = {
+        "enabled": enabled,
+        "mode": mode,
+        "max_symbol_strategy_exposure": max_sym_strat,
+        "max_strategy_system_exposure": max_strat_system,
+        "input_scored": len(scored),
+        "tagged_probation": 0,
+        "excluded_probation": 0,
+        "pass_through_count": len(scored),
+        "pass_through_rate": 100.0,
+        "symbol_strategy_overexposed": 0,
+        "strategy_system_overexposed": 0,
+    }
+    if not enabled or not scored:
+        return scored, stats
+
+    sym_strat_counts = Counter()
+    strat_sys_counts = Counter()
+    for pick in scored:
+        sym = str(pick.get("symbol") or "").upper()
+        strat = str(pick.get("strategy") or "").strip().lower()
+        system = str(pick.get("source_system") or pick.get("system") or "").strip().lower()
+        if sym and strat:
+            sym_strat_counts[(sym, strat)] += 1
+        if strat and system:
+            strat_sys_counts[(strat, system)] += 1
+
+    output = []
+    for pick in scored:
+        sym = str(pick.get("symbol") or "").upper()
+        strat = str(pick.get("strategy") or "").strip().lower()
+        system = str(pick.get("source_system") or pick.get("system") or "").strip().lower()
+
+        sym_strat_ct = sym_strat_counts.get((sym, strat), 0) if (sym and strat) else 0
+        strat_sys_ct = strat_sys_counts.get((strat, system), 0) if (strat and system) else 0
+        over_sym_strat = sym_strat_ct > max_sym_strat
+        over_strat_sys = strat_sys_ct > max_strat_system
+        if over_sym_strat:
+            stats["symbol_strategy_overexposed"] += 1
+        if over_strat_sys:
+            stats["strategy_system_overexposed"] += 1
+
+        if over_sym_strat or over_strat_sys:
+            if mode == "exclude":
+                excluded["probation_concentration"] = excluded.get("probation_concentration", 0) + 1
+                stats["excluded_probation"] += 1
+                continue
+            pick["probation_flag"] = True
+            pick["probation_reasons"] = {
+                "symbol_strategy_overexposed": over_sym_strat,
+                "strategy_system_overexposed": over_strat_sys,
+            }
+            pick["probation_counts"] = {
+                "symbol_strategy_count": sym_strat_ct,
+                "strategy_system_count": strat_sys_ct,
+            }
+            stats["tagged_probation"] += 1
+        output.append(pick)
+
+    stats["pass_through_count"] = len(output)
+    stats["pass_through_rate"] = round((len(output) / max(1, len(scored))) * 100.0, 2)
+    return output, stats
+
 
 def run():
     now = datetime.now(timezone.utc)
@@ -1198,6 +1408,14 @@ def run():
         if _fgi_override_reason:
             log.info(_fgi_override_reason)
 
+    _risk_policy = load_risk_policy()
+    _tier_cfg = _risk_policy.get("trust_tier_policy", {})
+    _tier_blacklist = {
+        str(x).upper()
+        for x in _tier_cfg.get("conviction_blacklist", ["SANDBOX", "PROBATION", "UNPROVEN", "DEMOTED"])
+    }
+    _conviction_min_score = int(_tier_cfg.get("conviction_min_score", 50))
+
     scored, excluded = [], {"wrong_direction": 0, "too_stale": 0, "no_price": 0,
                             "near_tp": 0, "meme_long_bear": 0, "banned_system": 0,
                             "non_crypto_probation": 0, "mtf_not_aligned": 0,
@@ -1205,6 +1423,8 @@ def run():
                             "hard_block_long_in_fear": 0,
                             "hard_block_short_in_greed": 0,
                             "low_validated_score": 0,
+                            "trust_tier_blocked": 0,
+                            "score_conflict": 0,
                             "symbol_conflict": 0,
                             "consensus_conflict": 0,
                             "missing_source": 0,
@@ -1299,6 +1519,17 @@ def run():
             # Enforce asset-class TP/SL caps on every non-crypto pick
             _clamp_tp_sl(p)
             _clamp_tp_sl(result)
+        _tier = str(result.get("trust_tier") or p.get("trust_tier") or "").upper()
+        _smart_score = _to_float(result.get("smart_score"), 0.0)
+        if _tier in _tier_blacklist and _smart_score >= _conviction_min_score:
+            excluded["trust_tier_blocked"] += 1
+            continue
+        _conf = _to_float(result.get("confidence"), 0.0)
+        if _conf > 1.0:
+            _conf = _conf / 100.0
+        if _smart_score < 20.0 and _conf >= 0.95:
+            excluded["score_conflict"] += 1
+            continue
         scored.append(result)
 
     # ── HEDGE FUND ENHANCEMENTS (2026-04-05) ────────────────────────────────
@@ -1483,8 +1714,7 @@ def run():
         log.warning("Fleet-state loader failed (non-fatal): %s", _e)
 
     # ── RISK POLICY ENFORCEMENT (2026-04-05 Hardening) ──────────────────────
-    # Load unified risk policy and enforce symbol concentration caps.
-    _risk_policy = load_risk_policy()
+    # Enforce symbol concentration caps from unified policy loaded above.
     # Institutional cap: max 5% per symbol by default, or from policy.
     _symbol_cap_pct = _risk_policy.get("crypto", {}).get("max_equity_pct_per_symbol", 5)
     _max_ports = _risk_policy.get("crypto", {}).get("max_portfolios_same_symbol_direction", 2)
@@ -1536,6 +1766,9 @@ def run():
             pick["cross_portfolio_warning"] = True
         deduped_scored.append(pick)
     scored = deduped_scored
+    scored, concentration_probation_stats = _apply_concentration_probation_controls(
+        scored, excluded, _risk_policy
+    )
 
     # ── Non-crypto quarantine: separate pools ────────────────────────
     # Crypto picks fill the main portfolio first.  Non-crypto picks get
@@ -1599,7 +1832,62 @@ def run():
 
     # Add best non-crypto picks up to MAX_NON_CRYPTO_PICKS, filling
     # remaining slots in each tier without displacing crypto.
+    effective_non_crypto_cap = MAX_NON_CRYPTO_PICKS
     nc_budget = MAX_NON_CRYPTO_PICKS
+    if bool((_risk_policy.get("policy_flags", {}) or {}).get("enable_non_crypto_throughput_v2")):
+        try:
+            effective_non_crypto_cap = int(
+                (_risk_policy.get("non_crypto", {}) or {}).get("max_total_picks", nc_budget)
+            )
+            nc_budget = effective_non_crypto_cap
+        except (TypeError, ValueError):
+            pass
+    _nc_caps = {
+        k.upper(): int(v)
+        for k, v in (_risk_policy.get("non_crypto_absolute_caps", {}) or {}).items()
+        if str(k).strip()
+    }
+    _ac_counts = Counter(_norm_asset_class_name(p.get("asset_class", "")) for p in top_scalp + top_swing + top_position)
+    _equity_max_single_system = int((_risk_policy.get("equity", {}) or {}).get("max_single_system_picks", 2))
+    _forex_max_active = int((_risk_policy.get("forex", {}) or {}).get("max_active_picks", 2))
+    _equity_system_counts = Counter(
+        str(p.get("source_system") or p.get("system") or "unknown").lower()
+        for p in top_scalp + top_swing + top_position
+        if _norm_asset_class_name(p.get("asset_class", "")) == "EQUITY"
+    )
+    # Breadth recovery ladder: only unlock extra non-crypto slots when the
+    # latest governance report shows acceptable pass quality.
+    try:
+        _hf_review_path = Path(__file__).resolve().parents[1] / "audit_trail" / "data" / "hf_enhancement_review.json"
+        if _hf_review_path.exists():
+            _hf_review = json.loads(_hf_review_path.read_text(encoding="utf-8"))
+            _pass_rate = float((_hf_review.get("active_pass_watchlist", {}) or {}).get("pass_rate_pct", 0.0))
+            _non_crypto_total = float((_hf_review.get("non_crypto_closed_rollup", {}) or {}).get("total_pnl", 0.0))
+            if _pass_rate < 6.0 or _non_crypto_total < 0.0:
+                nc_budget = min(nc_budget, 2)
+            elif 6.0 <= _pass_rate <= 15.0 and _non_crypto_total >= 0.0:
+                nc_budget = min(nc_budget + 1, 4)
+    except Exception:
+        pass
+    # Equity concentration guard: require at least 2 validated equity systems
+    # before allowing >1 equity pick from a single system in this cycle.
+    _validated_equity_systems = set()
+    for _cand in non_crypto_scored:
+        if _norm_asset_class_name(_cand.get("asset_class", "")) != "EQUITY":
+            continue
+        _sys = str(_cand.get("source_system") or _cand.get("system") or "unknown").lower()
+        _fw_n = int(max(
+            _as_float(_cand.get("strat_fwd_trades"), default=0),
+            _as_float(_cand.get("forward_trades"), default=0),
+        ))
+        _fw_wr = max(
+            _as_pct(_cand.get("strat_fwd_wr")),
+            _as_pct(_cand.get("forward_wr")),
+        )
+        if _fw_n >= 20 and _fw_wr >= 50.0:
+            _validated_equity_systems.add(_sys)
+    if len(_validated_equity_systems) < 2:
+        _equity_max_single_system = min(_equity_max_single_system, 1)
     for tier_key, tier_top, tier_all_nc in [
         ("SCALP", top_scalp, nc_tiers["SCALP"]),
         ("SWING", top_swing, nc_tiers["SWING"]),
@@ -1611,7 +1899,24 @@ def run():
         slots_left = limit - len(tier_top)
         if slots_left <= 0:
             continue
-        nc_to_add = sorted(tier_all_nc, key=lambda x: (-x.get("ml_composite", 0), -x["smart_score"]))[:min(slots_left, nc_budget)]
+        nc_sorted = sorted(tier_all_nc, key=lambda x: (-x.get("ml_composite", 0), -x["smart_score"]))
+        nc_to_add = []
+        for cand in nc_sorted:
+            if len(nc_to_add) >= min(slots_left, nc_budget):
+                break
+            _ac = _norm_asset_class_name(cand.get("asset_class", ""))
+            _cap = _nc_caps.get(_ac)
+            if _cap is not None and _ac_counts.get(_ac, 0) >= _cap:
+                continue
+            if _ac == "FOREX" and _ac_counts.get("FOREX", 0) >= _forex_max_active:
+                continue
+            if _ac == "EQUITY":
+                _sys = str(cand.get("source_system") or cand.get("system") or "unknown").lower()
+                if _equity_system_counts.get(_sys, 0) >= _equity_max_single_system:
+                    continue
+                _equity_system_counts[_sys] += 1
+            _ac_counts[_ac] += 1
+            nc_to_add.append(cand)
         tier_top.extend(nc_to_add)
         nc_budget -= len(nc_to_add)
         if nc_to_add:
@@ -1656,12 +1961,13 @@ def run():
         "crypto_scored": len(crypto_scored),
         "non_crypto_scored": len(non_crypto_scored),
         "non_crypto_in_portfolio": nc_in_portfolio,
-        "max_non_crypto_picks": MAX_NON_CRYPTO_PICKS,
+        "max_non_crypto_picks": effective_non_crypto_cap,
         "scalp_picks": top_scalp,
         "swing_picks": top_swing,
         "position_picks": top_position,
         "picks": top,
         "excluded_reasons": excluded,
+        "concentration_probation_stats": concentration_probation_stats,
     }
     out_path = _DATA / "smart_picks.json"
     out_path.write_text(json.dumps(output, indent=2), encoding="utf-8")

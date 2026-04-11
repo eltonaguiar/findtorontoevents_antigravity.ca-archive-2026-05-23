@@ -1,0 +1,59 @@
+{
+  "_doc": "Dashboard HC filter v3 (2026-04-09 quant audit). Backtest: 94.9% train WR / 91.9% test WR on 3,429 closed trades. Tune forwardWRMinPct (start 45, ratchet to 50 after 2 weeks). independentGroupsMin=3 requires 3 of 7 signal families to agree.",
+  "scoreAbsoluteFloor": 40,
+  "scoreCompoundFloor": 50,
+  "scoreCompoundTrustMin": 8,
+  "trustTierBlacklist": ["SANDBOX", "UNPROVEN", "PROBATION", "DEMOTED"],
+  "trustScoreMinCrypto": 6,
+  "trustScoreMinOther": 5,
+  "forwardTradesMin": 5,
+  "forwardWRMinPct": 45,
+  "confidenceMax": 0.90,
+  "confidenceFwdTradesMax": 20,
+  "confidenceExtremeMax": 0.95,
+  "confidenceExtremeFwdTradesMax": 30,
+  "longBlockedInBear": true,
+  "bearRegimes": ["bear", "trending_down", "crash", "distribution"],
+  "shortBlockedInBull": true,
+  "bullRegimes": ["bull", "trending_up", "strong_bull"],
+  "shortInBullRequiresProven": true,
+  "rejectWalkForwardFailing": true,
+  "independentGroupsMin": 3,
+  "tierSABypassIndependentConsensus": true,
+  "signalGroups": {
+    "ml_engine": [
+      "alpha_engine", "alpha_engine_fast", "ml_crypto_pred", "ml_crypto_pred_v12",
+      "mercury2", "predictions", "crypto_ml_edge", "dna_winner_picks"
+    ],
+    "technical": [
+      "luxalgo_filters", "rapid_fire", "breakout_b_ml", "breakout_c_spike",
+      "baby_strats_forward", "tsmom_strategy", "super_signals"
+    ],
+    "regime_group": [
+      "regime_terminal", "battleground", "quan_engine", "fear_greed_contrarian"
+    ],
+    "prediction_market": [
+      "pm_whale_signals", "pm_kalshi_signals", "prediction_market_consensus",
+      "pm_momentum_signals"
+    ],
+    "copy_trader": [
+      "copy_trader_highscore", "copy_trader_intel", "copy_trader_clones",
+      "copy_trader_consensus"
+    ],
+    "ai_challenge": [
+      "ai_challenge_antigravity", "ai_challenge_grok", "ai_challenge_mercury",
+      "claude_gainer_st", "chatgpt_combined", "kimi_riseoftheclaw"
+    ],
+    "fundamentals": [
+      "pead_earnings_drift", "quality_minus_junk", "quality_value", "earnings_drift"
+    ]
+  },
+  "corrPairs": {
+    "ETHUSDT": ["SOLUSDT", "AVAXUSDT", "NEARUSDT"],
+    "SOLUSDT": ["ETHUSDT", "AVAXUSDT", "NEARUSDT"],
+    "BTCUSDT": ["ETHUSDT", "BNBUSDT"],
+    "BNBUSDT": ["BTCUSDT"],
+    "AVAXUSDT": ["ETHUSDT", "SOLUSDT"],
+    "NEARUSDT": ["ETHUSDT", "SOLUSDT"]
+  }
+}

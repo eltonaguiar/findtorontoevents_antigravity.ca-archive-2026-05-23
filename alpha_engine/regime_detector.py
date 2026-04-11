@@ -82,7 +82,14 @@ def detect_regime(btc_prices: list, fear_greed: int = 50) -> dict:
         # 20d up but 7d reversing -- trend reversal, not continuation
         sub_regimes.append("TRENDING_DOWN")
     elif adx_proxy < 20:
-        sub_regimes.append("MEAN_REVERTING")
+        # CHOPPY split: distinguish tight vs wide ranges so downstream
+        # direction scoring can stay discriminative in range regimes.
+        if vol_ratio < 0.85:
+            sub_regimes.append("CHOPPY_TIGHT")
+        elif vol_ratio > 1.15:
+            sub_regimes.append("CHOPPY_WIDE")
+        else:
+            sub_regimes.append("MEAN_REVERTING")
 
     # Hurst-based regime refinement: catch trends/MR the ADX proxy misses
     has_trending = any("TRENDING" in s for s in sub_regimes)
@@ -94,9 +101,17 @@ def detect_regime(btc_prices: list, fear_greed: int = 50) -> dict:
         sub_regimes.append("MEAN_REVERTING")
 
     regime = sub_regimes[0] if sub_regimes else "NEUTRAL"
+    if "CHOPPY_TIGHT" in sub_regimes:
+        regime = "CHOPPY_TIGHT"
+    elif "CHOPPY_WIDE" in sub_regimes:
+        regime = "CHOPPY_WIDE"
     confidence = min(adx_proxy / 50, 1.0) if "TRENDING" in regime else 0.5
     if regime == "CRISIS":
         confidence = min(abs(drawdown_7d) * 5, 1.0)
+    elif regime == "CHOPPY_TIGHT":
+        confidence = 0.35
+    elif regime == "CHOPPY_WIDE":
+        confidence = 0.45
 
     # Hurst confirmation boost: if Hurst agrees with detected regime, increase confidence
     if "TRENDING" in regime and hurst > 0.6:
@@ -109,6 +124,8 @@ def detect_regime(btc_prices: list, fear_greed: int = 50) -> dict:
         direction_suggested = "SHORT"
     elif regime == "TRENDING_UP":
         direction_suggested = "LONG"
+    elif regime in ("CHOPPY_TIGHT", "CHOPPY_WIDE", "MEAN_REVERTING"):
+        direction_suggested = "BOTH"
     elif roc_7d < -0.01:
         direction_suggested = "SHORT"  # Short-term bearish even if regime is neutral
     elif roc_7d > 0.01:
@@ -131,12 +148,12 @@ def detect_regime(btc_prices: list, fear_greed: int = 50) -> dict:
 #   H < 0.4 favors mean-reversion strategies (mean_reversion, multi_sigma_reversal, autocorrelation_exploiter)
 #   0.4 <= H <= 0.6 is random walk territory -- regime-agnostic strategies preferred
 STRATEGY_REGIME_COMPATIBILITY = {
-    "mean_reversion": ["MEAN_REVERTING", "HIGH_VOLATILITY", "CRISIS"],
-    "multi_sigma_reversal": ["MEAN_REVERTING", "HIGH_VOLATILITY", "CRISIS"],
+    "mean_reversion": ["MEAN_REVERTING", "CHOPPY_TIGHT", "CHOPPY_WIDE", "HIGH_VOLATILITY", "CRISIS"],
+    "multi_sigma_reversal": ["MEAN_REVERTING", "CHOPPY_TIGHT", "CHOPPY_WIDE", "HIGH_VOLATILITY", "CRISIS"],
     "fear_greed_extreme_dca": ["CRISIS", "HIGH_VOLATILITY"],
     "cryptopanic_news_sentiment": ["CRISIS", "HIGH_VOLATILITY", "MEAN_REVERTING"],
-    "volume_profile_value_area": ["MEAN_REVERTING", "LOW_VOLATILITY"],
-    "autocorrelation_exploiter": ["MEAN_REVERTING", "LOW_VOLATILITY"],
+    "volume_profile_value_area": ["MEAN_REVERTING", "CHOPPY_TIGHT", "LOW_VOLATILITY"],
+    "autocorrelation_exploiter": ["MEAN_REVERTING", "CHOPPY_TIGHT", "LOW_VOLATILITY"],
     "momentum": ["TRENDING_UP", "TRENDING_DOWN"],
     "breakout": ["TRENDING_UP", "LOW_VOLATILITY"],
     "trend_following": ["TRENDING_UP", "TRENDING_DOWN"],

@@ -1408,6 +1408,7 @@ a:hover { text-decoration: underline; }
   <div id="matrix-body" style="overflow-x:auto;overflow-y:visible;position:relative;"></div>
 </div>
 
+<script src="hc_filter.js"></script>
 <script>
 // Polyfill: AbortSignal.timeout not supported in Samsung Internet <20
 if (!AbortSignal.timeout) {
@@ -1608,84 +1609,6 @@ function isVerifiedAlphaPick(pick) {
   var agreementCount = parseInt((pick || {}).agreement_count || 0, 10);
   if (agreementCount >= 3 && strat_fwd_wr >= 0.50 && strat_fwd_trades >= 3) return true;
 
-  return false;
-}
-
-/** Active-picks filter for HIGH CONVICTION preset (payload tiers + proven strat×symbol + trust/fwd WR). */
-function passesHighConvictionPick(p) {
-  var pick = p || {};
-  // HF conviction tiers work across all assets
-  if (pick.hf_conviction_tier === 'S' || pick.hf_conviction_tier === 'A' || pick.hf_conviction_tier === 'B') return true;
-  if (pick.conviction_tier === 'S' || pick.conviction_tier === 'A' || pick.conviction_tier === 'B') return true;
-  
-  var sym = (pick.symbol || '').toUpperCase();
-  var strat = (pick.strategy || '').toLowerCase();
-  var assetClass = (pick.asset_class || pick.asset_class_type || '').toUpperCase();
-  // Normalize common variations
-  if (assetClass === 'STOCKS' || assetClass === 'PENNY_STOCK' || assetClass === 'EQUITIES') assetClass = 'EQUITY';
-  if (assetClass === 'COMMODITIES') assetClass = 'COMMODITY';
-  // Default to CRYPTO for missing/empty asset_class (most common)
-  if (!assetClass) assetClass = 'CRYPTO';
-  var trust = Number(pick.trust_score || pick.trust_score_1 || 0);
-  var fwdWr = Number(pick.strat_fwd_wr || pick.forward_wr || 0);
-  if (fwdWr > 1.5) fwdWr = fwdWr / 100;
-  var cf = Number(pick.confidence || 0);
-  if (cf > 1) cf = cf / 100;
-  var sc = Number(pick.score || 0);
-  
-  // === CRYPTO (existing logic) ===
-  var _hcCryptoSyms = ['DOTUSDT','SUIUSDT','LTCUSDT','XRPUSDT','NEARUSDT','LINKUSDT','ATOMUSDT','SOLUSDT','BNBUSDT','ADAUSDT','DOGEUSDT','ETHUSDT','BTCUSDT'];
-  var _hcCryptoStrats = ['fear_greed_contrarian','keltner','obv_support_divergence','drawdown_recovery_rsi'];
-  if (assetClass === 'CRYPTO' || !assetClass) {
-    if (_hcCryptoSyms.indexOf(sym) !== -1 && _hcCryptoStrats.some(function(s) { return strat.indexOf(s) !== -1; })) return true;
-    if (trust >= 6 && fwdWr >= 0.55) return true;
-    if (cf >= 0.75 && sc >= 60) return true;
-  }
-  
-  // === EQUITY (stocks) - based on 467 trades analysis ===
-  if (assetClass === 'EQUITY' || assetClass === 'STOCK') {
-    // Winning strategies from historical data
-    var _hcEquityStrats = ['meme-velocity','rs-breakout-scout','rsi-divergence-scout','classic momentum','vix-mean-rev-scout','bollinger mr'];
-    if (_hcEquityStrats.some(function(s) { return strat.indexOf(s) !== -1; })) return true;
-    // Winning symbols (high-win-rate stocks)
-    var _hcEquitySyms = ['AMC','MA','CVX','XOM','CLOV','GME','NVDA','AAPL','TSLA','MSFT'];
-    if (_hcEquitySyms.some(function(s) { return sym.indexOf(s) !== -1; })) return true;
-    // Trust score threshold for equity (based on data: >=4 correlates with positive returns)
-    if (trust >= 4.0 && fwdWr >= 0.40) return true;
-    // Score-based for equity
-    if (sc >= 65) return true;
-  }
-  
-  // === FOREX - based on 139 trades analysis ===
-  if (assetClass === 'FOREX') {
-    // Bollinger strategies (MR, Bands, Bounce) - broad match
-    if (strat.indexOf('bollinger') !== -1) return true;
-    // Trust score for forex
-    if (trust >= 4.0 && fwdWr >= 0.35) return true;
-    // High score threshold for forex
-    if (sc >= 70) return true;
-  }
-  
-  // === ETF ===
-  if (assetClass === 'ETF') {
-    if (trust >= 5.0 && fwdWr >= 0.45) return true;
-    if (sc >= 65) return true;
-  }
-  
-  // === COMMODITY (8 trades, 12.5% WR - very limited data, strict criteria) ===
-  if (assetClass === 'COMMODITY') {
-    // Winning commodity symbols from limited data
-    var _hcCommoditySyms = ['GLD','SLV','USO','UNG','DBC','DBE','PDBC',' GOLD','SILVER','OIL','NATURAL'];
-    if (_hcCommoditySyms.some(function(s) { return sym.indexOf(s) !== -1; })) return true;
-    if (trust >= 6.0 && fwdWr >= 0.50 && sc >= 75) return true;
-  }
-  
-  // === FUTURES (3 trades, 0% WR - no history, extremely strict) ===
-  if (assetClass === 'FUTURES') {
-    // Only very high conviction passes for futures (no historical edge)
-    if (trust >= 7.0 && fwdWr >= 0.60 && sc >= 80) return true;
-  }
-  
   return false;
 }
 
@@ -3272,8 +3195,8 @@ function renderSummary() {
     closedPicks = closedPicks.filter(isVerifiedAlphaPick);
   }
   if (window._convictionOnlyFilter) {
-    activePicks = activePicks.filter(passesHighConvictionPick);
-    closedPicks = closedPicks.filter(passesHighConvictionPick);
+    activePicks = filterHighConvictionOrdered(activePicks);
+    closedPicks = filterHighConvictionOrdered(closedPicks);
   }
   if (window._xiaomiMimoEntryFilter) {
     activePicks = activePicks.filter(passesXiaomiMimoEntryPick);
@@ -3294,7 +3217,7 @@ function renderSummary() {
   else if (summaryScoreTier === 'trade') smartRows = smartRows.filter(p => (p.score || 0) >= 50);
   else if (summaryScoreTier === 'conviction') smartRows = smartRows.filter(p => (p.score || 0) >= 70);
   if (window._verifiedAlphaFilter) smartRows = smartRows.filter(isVerifiedAlphaPick);
-  if (window._convictionOnlyFilter) smartRows = smartRows.filter(passesHighConvictionPick);
+  if (window._convictionOnlyFilter) smartRows = filterHighConvictionOrdered(smartRows);
   if (window._xiaomiMimoEntryFilter) smartRows = smartRows.filter(passesXiaomiMimoEntryPick);
 
   // Compute filtered stats using the same win/loss/flat treatment as the backend.
@@ -6695,7 +6618,7 @@ function renderPicks() {
     activePicks = activePicks.filter(isVerifiedAlphaPick);
   }
   if (window._convictionOnlyFilter) {
-    activePicks = activePicks.filter(passesHighConvictionPick);
+    activePicks = filterHighConvictionOrdered(activePicks);
   }
   if (window._xiaomiMimoEntryFilter) {
     activePicks = activePicks.filter(passesXiaomiMimoEntryPick);
@@ -7002,7 +6925,7 @@ function renderPicks() {
   else if (scoreTier === 'trade') { closedPicks = closedPicks.filter(p => (p.score || 0) >= 50); }
   else if (scoreTier === 'conviction') { closedPicks = closedPicks.filter(p => (p.score || 0) >= 70); }
   if (window._convictionOnlyFilter) {
-    closedPicks = closedPicks.filter(passesHighConvictionPick);
+    closedPicks = filterHighConvictionOrdered(closedPicks);
   }
   if (window._xiaomiMimoEntryFilter) {
     closedPicks = closedPicks.filter(passesXiaomiMimoEntryPick);

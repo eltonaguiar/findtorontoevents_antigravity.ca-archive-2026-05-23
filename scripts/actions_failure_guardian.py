@@ -16,7 +16,7 @@ import time
 from collections import defaultdict
 from datetime import datetime, timezone
 from pathlib import Path
-from typing import Any, Dict, List, Tuple
+from typing import Any, Dict, List, Optional, Tuple
 
 import requests
 
@@ -63,6 +63,27 @@ def load_runs(repo: str, token: str, pages: int, per_page: int) -> List[Dict[str
     return runs
 
 
+def load_workflows(repo: str, token: str, pages: int = 5, per_page: int = 100) -> List[Dict[str, Any]]:
+    workflows: List[Dict[str, Any]] = []
+    for page in range(1, pages + 1):
+        resp = gh_request(
+            "GET",
+            f"/repos/{repo}/actions/workflows",
+            token,
+            params={"per_page": per_page, "page": page},
+        )
+        if resp.status_code != 200:
+            raise RuntimeError(f"Failed to fetch workflows page {page}: {resp.status_code} {resp.text[:300]}")
+        payload = resp.json()
+        chunk = payload.get("workflows", [])
+        if not chunk:
+            break
+        workflows.extend(chunk)
+        if len(chunk) < per_page:
+            break
+    return workflows
+
+
 def find_unresolved_latest_failures(
     runs: List[Dict[str, Any]],
     target_branch: str,
@@ -102,6 +123,80 @@ def find_unresolved_latest_failures(
     return unresolved
 
 
+def evaluate_workflow_health(
+    workflows: List[Dict[str, Any]],
+    runs: List[Dict[str, Any]],
+    stale_hours: float,
+    now: Optional[datetime] = None,
+) -> tuple[List[Dict[str, Any]], List[Dict[str, Any]]]:
+    now = now or datetime.now(timezone.utc)
+
+    latest_by_workflow: Dict[int, Dict[str, Any]] = {}
+    for run in runs:
+        wid = run.get("workflow_id")
+        if wid is None:
+            continue
+        wid_i = int(wid)
+        existing = latest_by_workflow.get(wid_i)
+        if not existing or (run.get("created_at", "") > existing.get("created_at", "")):
+            latest_by_workflow[wid_i] = run
+
+    disabled: List[Dict[str, Any]] = []
+    stale: List[Dict[str, Any]] = []
+    for wf in workflows:
+        wid = int(wf.get("id", 0))
+        name = wf.get("name") or wf.get("path") or f"workflow-{wid}"
+        path = wf.get("path", "")
+        state = wf.get("state", "unknown")
+
+        if state in {"disabled_manually", "disabled_inactivity"}:
+            disabled.append(
+                {
+                    "workflow_id": wid,
+                    "workflow_name": name,
+                    "path": path,
+                    "state": state,
+                }
+            )
+            continue
+
+        latest = latest_by_workflow.get(wid)
+        if not latest:
+            stale.append(
+                {
+                    "workflow_id": wid,
+                    "workflow_name": name,
+                    "path": path,
+                    "state": state,
+                    "created_at": None,
+                    "age_hours": None,
+                    "reason": "never_run",
+                }
+            )
+            continue
+
+        created = _iso_to_dt(latest.get("created_at"))
+        if not created:
+            continue
+        age_h = (now - created).total_seconds() / 3600.0
+        if age_h > stale_hours:
+            stale.append(
+                {
+                    "workflow_id": wid,
+                    "workflow_name": name,
+                    "path": path,
+                    "state": state,
+                    "created_at": latest.get("created_at"),
+                    "age_hours": round(age_h, 2),
+                    "reason": f"latest_run_older_than_{stale_hours:.0f}h",
+                }
+            )
+
+    disabled.sort(key=lambda x: (x.get("state", ""), x.get("workflow_name", "")))
+    stale.sort(key=lambda x: (x.get("age_hours") is None, -(x.get("age_hours") or 0.0)))
+    return disabled, stale
+
+
 def rerun_failed_jobs(repo: str, token: str, run_id: int) -> tuple[bool, str]:
     resp = gh_request("POST", f"/repos/{repo}/actions/runs/{run_id}/rerun-failed-jobs", token)
     if resp.status_code in (201, 202):
@@ -113,6 +208,8 @@ def post_discord_summary(webhook: str, report: Dict[str, Any]) -> None:
     if not webhook:
         return
     unresolved = report.get("unresolved_failures", [])
+    disabled = report.get("disabled_workflows", [])
+    stale_workflows = report.get("stale_workflows", [])
     rerun_ok = [r for r in unresolved if r.get("rerun_triggered")]
     rerun_fail = [r for r in unresolved if r.get("rerun_attempted") and not r.get("rerun_triggered")]
 
@@ -121,6 +218,8 @@ def post_discord_summary(webhook: str, report: Dict[str, Any]) -> None:
         f"Unresolved failures: {len(unresolved)}",
         f"Reruns triggered: {len(rerun_ok)}",
         f"Rerun failures: {len(rerun_fail)}",
+        f"Disabled workflows: {len(disabled)}",
+        f"Stale workflows: {len(stale_workflows)}",
     ]
     if unresolved:
         lines.append("")
@@ -129,6 +228,18 @@ def post_discord_summary(webhook: str, report: Dict[str, Any]) -> None:
             lines.append(
                 f"- {row.get('workflow_name')} #{row.get('run_number')} ({row.get('conclusion')})"
             )
+    if disabled:
+        lines.append("")
+        lines.append("Disabled workflows:")
+        for row in disabled[:5]:
+            lines.append(f"- {row.get('workflow_name')} ({row.get('state')})")
+    if stale_workflows:
+        lines.append("")
+        lines.append("Stale workflows:")
+        for row in stale_workflows[:5]:
+            age = row.get("age_hours")
+            age_txt = f"{age:.1f}h" if isinstance(age, (int, float)) else "never"
+            lines.append(f"- {row.get('workflow_name')} ({age_txt})")
 
     payload = {
         "embeds": [
@@ -270,13 +381,21 @@ def main() -> int:
     pages = int(os.getenv("FAILURE_GUARD_PAGES", "6"))
     per_page = int(os.getenv("FAILURE_GUARD_PER_PAGE", "100"))
     max_age_hours = float(os.getenv("FAILURE_GUARD_MAX_AGE_HOURS", "72"))
+    workflow_stale_hours = float(os.getenv("FAILURE_GUARD_WORKFLOW_STALE_HOURS", "168"))
+    workflow_pages = int(os.getenv("FAILURE_GUARD_WORKFLOW_PAGES", "5"))
 
     if not token:
         print("Missing GITHUB_TOKEN/GH_TOKEN")
         return 1
 
     runs = load_runs(repo, token, pages=pages, per_page=per_page)
+    workflows = load_workflows(repo, token, pages=workflow_pages, per_page=100)
     unresolved = find_unresolved_latest_failures(runs, target_branch=branch)
+    disabled_workflows, stale_workflows = evaluate_workflow_health(
+        workflows=workflows,
+        runs=runs,
+        stale_hours=workflow_stale_hours,
+    )
 
     now = datetime.now(timezone.utc)
     for row in unresolved:
@@ -304,8 +423,13 @@ def main() -> int:
         "repo": repo,
         "branch": branch,
         "runs_scanned": len(runs),
+        "workflows_scanned": len(workflows),
         "unresolved_failures_count": len(unresolved),
         "unresolved_failures": unresolved,
+        "disabled_workflows_count": len(disabled_workflows),
+        "disabled_workflows": disabled_workflows,
+        "stale_workflows_count": len(stale_workflows),
+        "stale_workflows": stale_workflows,
     }
 
     report_path = Path("reports/actions_failure_guardian.json")
@@ -315,6 +439,22 @@ def main() -> int:
     print(json.dumps(report, indent=2))
 
     post_discord_summary(os.getenv("DISCORD_WEBHOOK_URL", ""), report)
+
+    if disabled_workflows:
+        print(f"\n[Workflow Health] Disabled workflows: {len(disabled_workflows)}")
+        for row in disabled_workflows[:20]:
+            print(f"  - {row['workflow_name']} ({row['state']})")
+    else:
+        print("\n[Workflow Health] No disabled workflows found.")
+
+    if stale_workflows:
+        print(f"[Workflow Health] Stale workflows: {len(stale_workflows)}")
+        for row in stale_workflows[:20]:
+            age = row.get("age_hours")
+            age_txt = f"{age:.1f}h" if isinstance(age, (int, float)) else "never"
+            print(f"  - {row['workflow_name']} ({age_txt})")
+    else:
+        print("[Workflow Health] No stale workflows above threshold.")
 
     # --- Stale Data Watchdog ---
     stale_files = check_stale_data(repo, token)

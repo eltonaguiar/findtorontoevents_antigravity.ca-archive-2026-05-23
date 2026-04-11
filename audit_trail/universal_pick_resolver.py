@@ -409,8 +409,34 @@ def _parse_timestamp(ts_str):
     return None
 
 
+# Scoring/quality fields to preserve when resolving picks
+# These are CRITICAL for quality analysis and must NOT be lost
+_SCORING_FIELDS = [
+    "elite_score", "method_a_score", "ml_composite_score", "antigravity_score",
+    "elite_grade", "method_a_grade", "ml_composite_grade", "ag_grade",
+    "elite_breakdown", "method_a_breakdown", "ml_composite_breakdown",
+    "trust_score", "trust_tier", "Trust Tier", "Trust Score",
+    "consensus_pct", "consensus_votes", "high_conviction",
+    "forward_wr", "forward_trades", "forward_status",
+    "confidence", "signal_probability", "tp_probability",
+    "risk_reward", "risk_reward_ratio", "atrValue",
+    "rsi_at_entry", "volume_ratio", "regime", "market_regime",
+    "enrichment", "ml_features", "signal_sources", "source_count",
+    "grade", "Score", "quality_score", "conviction_tier",
+    # Copy trader specific
+    "whale_score", "institutional_score", "hf_conviction_tier",
+    # Prediction market specific  
+    "pm_consensus", "pm_confidence", "prediction_market_sources",
+]
+
+
 def _extract_pick_fields(raw, system_name):
-    """Extract normalized pick fields from any source format."""
+    """Extract normalized pick fields from any source format.
+    
+    PRESERVES CRITICAL SCORING METADATA - this is essential for quality analysis.
+    Without scoring fields, resolved picks have no quality metrics and appear
+    to perform poorly when filtered by score/grade.
+    """
     symbol = raw.get("symbol", raw.get("pair", raw.get("ticker", "")))
 
     direction = str(raw.get("direction", raw.get("signal_type",
@@ -443,7 +469,8 @@ def _extract_pick_fields(raw, system_name):
                 raw.get("algorithm", raw.get("predictor_id",
                 raw.get("analyst_category", raw.get("platform", "unknown"))))))
 
-    return {
+    # Build base pick with required fields
+    pick = {
         "id": raw.get("id", raw.get("pick_id", raw.get("signal_id", raw.get("prediction_id", "")))) or "",
         "symbol": symbol,
         "direction": direction,
@@ -454,6 +481,22 @@ def _extract_pick_fields(raw, system_name):
         "strategy": strategy,
         "source_system": system_name,
     }
+    
+    # ── PRESERVE ALL SCORING METADATA ──
+    # This is the critical fix - without this, quality metrics are lost on resolution
+    for field in _SCORING_FIELDS:
+        if field in raw and raw[field] is not None:
+            pick[field] = raw[field]
+    
+    # Also preserve any enrichment data (nested dict with market context)
+    if raw.get("enrichment"):
+        pick["enrichment"] = raw["enrichment"]
+    
+    # Preserve original source_system if different from current system_name
+    if raw.get("source_system") and raw["source_system"] != system_name:
+        pick["original_source_system"] = raw["source_system"]
+    
+    return pick
 
 
 def _is_prediction_market_pick(system_name: str, pick: dict) -> bool:

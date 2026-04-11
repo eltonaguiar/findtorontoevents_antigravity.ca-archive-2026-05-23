@@ -1,5 +1,9 @@
 # -*- coding: utf-8 -*-
-"""Mercury 2 — Risk engine: ATR-based TP/SL, cost filter, position sizing."""
+"""Mercury 2 — Risk engine: ATR-based TP/SL, cost filter, position sizing.
+
+Offline HF tier / closed-book analytics live in `tools/validate_hf_by_asset_class.py`
+and `docs/MERCURY2_HC_VALIDATION_PIPELINE.md` (execution guards stay here).
+"""
 
 import logging
 from .config import (

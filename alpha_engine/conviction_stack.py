@@ -44,6 +44,12 @@ _FALLBACK: dict[str, Any] = {
     "strat_pf_boost_points": 5,
     "stamp_conviction_on_output": True,
     "conviction_min_trade_pts": 40,
+    # Safe-rollout flags for scoring behavior updates.
+    "enable_direction_aware_conviction_v2": False,
+    "long_direction_bonus": 5,
+    "short_direction_penalty_crypto": -15,
+    "short_direction_penalty_non_crypto": -5,
+    "bear_regime_short_relief_points": 10,
 }
 
 # Always-on: UNI/OP/APT × fear_greed_contrarian underperform (closed-book).
@@ -84,7 +90,49 @@ def _norm_sym(symbol: str) -> str:
     return (symbol or "").upper().replace("-", "").replace("/", "").replace("_", "")
 
 
+_STRATEGY_PERF_CACHE: dict | None = None
+
+def _get_strategy_performance() -> dict:
+    """Load and cache strategy_performance.json"""
+    global _STRATEGY_PERF_CACHE
+    if _STRATEGY_PERF_CACHE is not None:
+        return _STRATEGY_PERF_CACHE
+    try:
+        import json
+        from pathlib import Path
+        perf_path = Path(__file__).parent / "data" / "strategy_performance.json"
+        if perf_path.exists():
+            with open(perf_path) as f:
+                _STRATEGY_PERF_CACHE = json.load(f)
+    except Exception:
+        pass
+    return _STRATEGY_PERF_CACHE or {}
+
+
 def _forward_wr_pct(pick: dict) -> float:
+    # FIX: Check extra_json if not at top level
+    extra = pick.get("extra_json")
+    if extra:
+        if isinstance(extra, str):
+            try:
+                import json
+                extra = json.loads(extra)
+            except (json.JSONDecodeError, TypeError):
+                extra = None
+        if isinstance(extra, dict):
+            for key in ("forward_wr", "strat_fwd_wr"):
+                v = extra.get(key)
+                if v is None:
+                    continue
+                try:
+                    f = float(v)
+                    if 0 < f <= 1.0:
+                        f *= 100.0
+                    return f
+                except (TypeError, ValueError):
+                    continue
+    
+    # Check top-level fields
     for key in ("strat_fwd_wr", "forward_wr"):
         v = pick.get(key)
         if v is None:
@@ -96,10 +144,53 @@ def _forward_wr_pct(pick: dict) -> float:
             return f
         except (TypeError, ValueError):
             continue
+    
+    # CRITICAL FIX: Fallback to strategy_performance.json for strategies with track record
+    strategy_name = pick.get("strategy", "")
+    if strategy_name:
+        strat_perf = _get_strategy_performance()
+        if strategy_name in strat_perf:
+            wr = strat_perf[strategy_name].get("win_rate", 0)
+            trades = strat_perf[strategy_name].get("closed_picks", 0)
+            # Only use if we have enough trades for reliability
+            if trades >= 3 and wr > 0:
+                return wr * 100.0
+        
+        # Also try base strategy name (e.g., ml_enhanced_FETUSDT_1d_B_lightgbm -> ml_enhanced_FETUSDT)
+        if strategy_name.startswith("ml_enhanced_"):
+            parts = strategy_name.replace("ml_enhanced_", "").split("_")
+            if parts:
+                base = f"ml_enhanced_{parts[0]}"
+                if base in strat_perf:
+                    wr = strat_perf[base].get("win_rate", 0)
+                    trades = strat_perf[base].get("closed_picks", 0)
+                    if trades >= 5 and wr > 0:
+                        return wr * 100.0
+    
     return 0.0
 
 
 def _forward_trades_n(pick: dict) -> int:
+    # FIX: Check extra_json if not at top level
+    extra = pick.get("extra_json")
+    if extra:
+        if isinstance(extra, str):
+            try:
+                import json
+                extra = json.loads(extra)
+            except (json.JSONDecodeError, TypeError):
+                extra = None
+        if isinstance(extra, dict):
+            for key in ("forward_trades", "strat_fwd_trades"):
+                v = extra.get(key)
+                if v is None:
+                    continue
+                try:
+                    return max(int(float(v)), 0)
+                except (TypeError, ValueError):
+                    continue
+    
+    # Check top-level fields
     for key in (
         "strat_fwd_trades",
         "forward_trades",
@@ -114,6 +205,26 @@ def _forward_trades_n(pick: dict) -> int:
             return max(int(float(v)), 0)
         except (TypeError, ValueError):
             continue
+    
+    # CRITICAL FIX: Fallback to strategy_performance.json for trade count
+    strategy_name = pick.get("strategy", "")
+    if strategy_name:
+        strat_perf = _get_strategy_performance()
+        if strategy_name in strat_perf:
+            trades = strat_perf[strategy_name].get("closed_picks", 0)
+            if trades > 0:
+                return trades
+        
+        # Also try base strategy name for ml_enhanced_*
+        if strategy_name.startswith("ml_enhanced_"):
+            parts = strategy_name.replace("ml_enhanced_", "").split("_")
+            if parts:
+                base = f"ml_enhanced_{parts[0]}"
+                if base in strat_perf:
+                    trades = strat_perf[base].get("closed_picks", 0)
+                    if trades > 0:
+                        return trades
+    
     return 0
 
 
@@ -287,6 +398,7 @@ def compute_conviction_score(pick: dict, scored: Optional[dict[str, Any]] = None
     Returns (total, breakdown dict).
     """
     scored = scored or {}
+    cfg = load_conviction_stack_config()
     b: dict[str, int] = {}
     tier = str(pick.get("trust_tier") or scored.get("trust_tier") or "").upper()
     if tier == "PROVEN":
@@ -316,25 +428,55 @@ def compute_conviction_score(pick: dict, scored: Optional[dict[str, Any]] = None
     else:
         b["elite"] = 0
 
-    toks = _technical_verdict_tokens(pick)
-    if "STRONG BUY" in toks:
-        b["technical"] = 10
-    elif "BUY" in toks:
-        b["technical"] = 7
-    elif "STRONG SELL" in toks:
-        b["technical"] = 5
-    else:
-        b["technical"] = 0
-
     d = str(pick.get("direction") or "LONG").upper()
-    # Regime-aware direction scoring
-    regime_blob = _pick_regime_blob(pick)
-    if cfg and cfg.get("direction_penalty_regime_aware") and _regime_bearish(regime_blob, cfg):
-        b["direction"] = 5 if d in ("SHORT", "SELL") else int(cfg.get("long_bonus_bear", -5))
-    elif cfg and cfg.get("direction_penalty_regime_aware") and _regime_bull_neutral(regime_blob, cfg):
-        b["direction"] = 5 if d in ("LONG", "BUY") else int(cfg.get("short_penalty_bull", -15))
+    toks = _technical_verdict_tokens(pick)
+    ac = str(pick.get("asset_class") or pick.get("category") or "").upper().strip()
+    is_crypto = ac == "CRYPTO" or _norm_sym(str(pick.get("symbol") or "")).endswith(("USDT", "USDC"))
+    regime = _pick_regime_blob(pick).lower()
+    direction_aware = bool(cfg.get("enable_direction_aware_conviction_v2"))
+
+    if direction_aware:
+        if d in ("SHORT", "SELL"):
+            if "STRONG SELL" in toks:
+                b["technical"] = 10
+            elif "SELL" in toks:
+                b["technical"] = 7
+            elif "STRONG BUY" in toks:
+                b["technical"] = -5
+            else:
+                b["technical"] = 0
+        else:
+            if "STRONG BUY" in toks:
+                b["technical"] = 10
+            elif "BUY" in toks:
+                b["technical"] = 7
+            elif "STRONG SELL" in toks:
+                b["technical"] = 0
+            else:
+                b["technical"] = 0
+
+        if d in ("LONG", "BUY"):
+            b["direction"] = int(cfg.get("long_direction_bonus", 5))
+        else:
+            short_penalty = int(
+                cfg.get(
+                    "short_direction_penalty_crypto" if is_crypto else "short_direction_penalty_non_crypto",
+                    -15 if is_crypto else -5,
+                )
+            )
+            if "bear" in regime:
+                short_penalty += int(cfg.get("bear_regime_short_relief_points", 10))
+            b["direction"] = short_penalty
     else:
-        b["direction"] = 5 if d in ("LONG", "BUY") else int(cfg.get("short_penalty_neutral", -5)) if cfg else -5
+        if "STRONG BUY" in toks:
+            b["technical"] = 10
+        elif "BUY" in toks:
+            b["technical"] = 7
+        elif "STRONG SELL" in toks:
+            b["technical"] = 5
+        else:
+            b["technical"] = 0
+        b["direction"] = 5 if d in ("LONG", "BUY") else -15
 
     mode = str(pick.get("timeframe") or pick.get("trade_timeframe") or "SWING").upper()
     if mode == "INTRADAY":
@@ -455,6 +597,15 @@ _TIERS_FALLBACK: dict[str, Any] = {
         "choppy",
     ],
     "bear_regime_substrings": ["bear", "weak", "crash", "down", "downtrend"],
+    "non_crypto_tier_a_strategies": ["pead_earnings_drift", "quality_value"],
+    "non_crypto_tier_b_strategies": [
+        "pead_earnings_drift",
+        "quality_minus_junk",
+        "quality_value",
+        "earnings_drift",
+    ],
+    "non_crypto_tier_a_confidence_threshold": 0.82,
+    "non_crypto_tier_b_confidence_threshold": 0.75,
 }
 
 
@@ -546,6 +697,46 @@ def _is_crypto_pick(pick: dict, sym: str) -> bool:
     return sym.endswith("USDT") or sym.endswith("USDC")
 
 
+def _non_crypto_strategy_match(strategy: str, fragments: list[str]) -> bool:
+    s = (strategy or "").lower()
+    for frag in fragments or []:
+        if frag and str(frag).lower() in s:
+            return True
+    return False
+
+
+def _classify_non_crypto_hf_tier(
+    pick: dict, cfg: dict[str, Any]
+) -> tuple[Optional[str], list[str]]:
+    """
+    PEAD / quality-style non-crypto names — config-driven substring lists.
+    Tier A: tier_a strategies + high confidence + bull/neutral regime blob.
+    Tier B: tier_b strategies + confidence floor (no regime gate).
+    """
+    sym = _norm_sym(str(pick.get("symbol") or ""))
+    if _is_crypto_pick(pick, sym):
+        return None, []
+    direction = str(pick.get("direction") or "LONG").upper()
+    if direction not in ("LONG", "BUY"):
+        return None, []
+    strat = str(pick.get("strategy") or "")
+    conf = float(pick.get("confidence") or 0)
+    if conf > 1.0:
+        conf = conf / 100.0
+    regime = _pick_regime_blob(pick)
+    a_frags = list(cfg.get("non_crypto_tier_a_strategies") or [])
+    b_frags = list(cfg.get("non_crypto_tier_b_strategies") or [])
+    a_thr = float(cfg.get("non_crypto_tier_a_confidence_threshold", 0.82))
+    b_thr = float(cfg.get("non_crypto_tier_b_confidence_threshold", 0.75))
+
+    if _non_crypto_strategy_match(strat, a_frags) and conf >= a_thr:
+        if _regime_bull_neutral(regime, cfg):
+            return "A", ["non_crypto_pead_quality_high_conf"]
+    if _non_crypto_strategy_match(strat, b_frags) and conf >= b_thr:
+        return "B", ["non_crypto_proven_strategy_conf"]
+    return None, []
+
+
 def classify_hf_conviction_tier(
     pick: dict, cfg: Optional[dict[str, Any]] = None
 ) -> tuple[Optional[str], list[str]]:
@@ -571,6 +762,11 @@ def classify_hf_conviction_tier(
     emax = float(cfg.get("elite_max", 80))
 
     is_crypto = _is_crypto_pick(pick, sym)
+
+    # GATE: Require minimum forward_trades for ANY HC tier
+    if n < min_n:
+        return None, [f"insufficient_forward_trades_for_hc ({n}<{min_n})"]
+
     tier_s_syms = frozenset(_norm_sym(x) for x in (cfg.get("tier_s_symbols") or []))
     tier_a_extra = frozenset(_norm_sym(x) for x in (cfg.get("tier_a_extra_symbols") or []))
     tier_a_long_syms = tier_s_syms | tier_a_extra
@@ -582,6 +778,38 @@ def classify_hf_conviction_tier(
     )
 
     def _wr_elite_ok() -> bool:
+        """
+        Strict WR/elite check with hard quality gates.
+        
+        QUANT TEAM FIX (2026-04-09): Added additional gates to filter out
+        unvalidated noise that was causing high-conviction picks to perform
+        at coin-toss levels (47-52% WR).
+        
+        Gates added:
+        1. No SANDBOX/UNPROVEN/PROBATION/DEMOTED trust tiers
+        2. Kill overconfidence (conf > 0.90 with < 20 trades = anti-predictive)
+        """
+        # GATE 1: Check trust tier - no unvalidated systems in high conviction
+        if trust in ("SANDBOX", "UNPROVEN", "PROBATION", "DEMOTED"):
+            return False
+        
+        # GATE 2: Kill overconfidence - per quant analysis, extreme confidence is anti-predictive
+        conf = pick.get("confidence", 0)
+        if conf:
+            conf_val = float(conf)
+            if conf_val > 1:
+                conf_val = conf_val / 100
+            # Overconfident with insufficient track record
+            fwd_trades = pick.get("forward_trades", pick.get("strat_fwd_trades", 0))
+            try:
+                fwd_trades_val = int(fwd_trades)
+            except (TypeError, ValueError):
+                fwd_trades_val = 0
+            
+            if conf_val > 0.90 and fwd_trades_val < 20:
+                return False
+        
+        # Main gate: n, wr, elite thresholds
         return n >= min_n and wr >= min_wr and emin <= elite <= emax
 
     # Tier S — fear/greed core symbols, PROVEN, LONG, bull/neutral regime
@@ -620,13 +848,31 @@ def classify_hf_conviction_tier(
         return "A", ["tier_a_alt_short_bear_regime"]
 
     # Tier B — major LONG + PROVEN
+    # QUANT TEAM FIX: Add overconfidence and trust tier gates to this bypass path
     if (
         is_crypto
         and sym in tier_b_majors
         and direction in ("LONG", "BUY")
         and trust == "PROVEN"
     ):
-        return "B", ["tier_b_major_long_proven"]
+        # Apply hard gates before allowing Tier B
+        if trust in ("SANDBOX", "UNPROVEN", "PROBATION", "DEMOTED"):
+            pass  # Fall through to None
+        else:
+            # Check overconfidence
+            conf = pick.get("confidence", 0)
+            if conf:
+                conf_val = float(conf)
+                if conf_val > 1:
+                    conf_val = conf_val / 100
+                fwd_trades_val = n  # Use the already-parsed n
+                if conf_val > 0.90 and fwd_trades_val < 20:
+                    pass  # Fall through to None
+                else:
+                    return "B", ["tier_b_major_long_proven"]
+            else:
+                return "B", ["tier_b_major_long_proven"]
+    # End of Tier B major path
 
     # Tier B — INTRADAY + BUY technical
     tf = str(pick.get("trade_timeframe") or pick.get("timeframe") or "").upper()
@@ -659,6 +905,7 @@ def classify_hf_conviction_tier(
     mc_ok = bool(pick.get("mc_verified"))
 
     # Score criteria against data-driven thresholds
+    # QUANT TEAM FIX: Apply hard gates to bypass paths too
     bypass_criteria_met = sum([
         conf_val >= 0.80,       # Confidence 0.80+ → 77% WR in closed picks
         elite_val >= 60,        # Elite composite quality floor
@@ -667,38 +914,32 @@ def classify_hf_conviction_tier(
         mc_ok,                  # Monte Carlo verified edge
     ])
 
-    if bypass_criteria_met >= 4:
+    # Hard gates apply to bypass paths too - don't let unvalidated noise through
+    def _bypass_allowed() -> bool:
+        # GATE: No SANDBOX/UNPROVEN/PROBATION/DEMOTED in high conviction
+        if trust in ("SANDBOX", "UNPROVEN", "PROBATION", "DEMOTED"):
+            return False
+        # GATE: Kill overconfidence (anti-predictive per quant analysis)
+        if conf_val > 0.90 and n < 20:
+            return False
+        return True
+
+    if not _bypass_allowed():
+        # Fall through to check non-crypto or return None
+        pass
+    elif bypass_criteria_met >= 4:
         # ALL four-of-five: premium quality — Tier A
         reasons = ["bypass_tier_a_4of5_quality_criteria"]
         return "A", reasons
-
-    if bypass_criteria_met >= 3 and conf_val >= 0.75:
+    elif bypass_criteria_met >= 3 and conf_val >= 0.75:
         # Three-of-five with minimum confidence — Tier B
         reasons = [f"bypass_tier_b_3of5_criteria_conf{conf_val:.2f}"]
         return "B", reasons
 
-    # ── Non-Crypto HF Tiers (config-flagged) ────────────────────────────
-    if not is_crypto and cfg and cfg.get("non_crypto_enabled"):
-        ac = (pick.get("asset_class") or pick.get("category") or "").lower()
-        allowed_ac = set(cfg.get("non_crypto_asset_classes", []))
-        if ac in allowed_ac or (not ac and not sym.endswith(("USDT", "USDC"))):
-            strat_lower = strat.lower()
-            trust_ok = trust in set(cfg.get("non_crypto_trust_tiers", ["PROVEN"]))
-            n_ok = n >= int(cfg.get("non_crypto_min_forward_trades", 10))
-            wr_ok = wr >= float(cfg.get("non_crypto_min_forward_wr_pct", 50.0))
-            conf_val_nc = float(pick.get("confidence") or 0)
-
-            tier_a_strats = {s.lower() for s in cfg.get("non_crypto_tier_a_strategies", [])}
-            a_conf_min = float(cfg.get("non_crypto_tier_a_confidence_threshold", 0.82))
-            if strat_lower in tier_a_strats and conf_val_nc >= a_conf_min and trust_ok:
-                if n_ok and wr_ok:
-                    return "A", [f"non_crypto_tier_a_{strat}"]
-
-            tier_b_strats = {s.lower() for s in cfg.get("non_crypto_tier_b_strategies", [])}
-            b_conf_min = float(cfg.get("non_crypto_tier_b_confidence_threshold", 0.70))
-            if strat_lower in tier_b_strats and conf_val_nc >= b_conf_min and trust_ok:
-                if n_ok and wr_ok:
-                    return "B", [f"non_crypto_tier_b_{strat}"]
+    # Non-crypto: PEAD / quality strategies (dashboard parity; sparse forward stats)
+    nc_tier, nc_reasons = _classify_non_crypto_hf_tier(pick, cfg)
+    if nc_tier:
+        return nc_tier, nc_reasons
 
     return None, []
 
