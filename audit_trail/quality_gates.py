@@ -2649,18 +2649,28 @@ def _apply_score_penalties(pick: Dict[str, Any]) -> None:
     #   R:R >= 5.0  (n=43):  WR 11.6% — CATASTROPHIC, confirms deep-edge "high R:R = no edge" claim
     # Apply -10 penalty when R:R >= 5.0 (matches DIRECTION_SPECIFIC_LOSERS magnitudes).
     # NOT a hard reject — exceptional supporting signal can still clear thresholds.
+    #
+    # 2026-04-12 (MiniMax non-crypto thesis verification): per-asset-class IC
+    # matrix shows rr_ratio has rho=+0.004 on EQUITY (essentially zero signal)
+    # vs +0.153 on CRYPTO and +0.102 on FOREX. Exempting EQUITY from this
+    # penalty because the bucket analysis and the rho are both driven by
+    # crypto/forex dynamics — equity picks with high R:R shouldn't be
+    # penalized when R:R carries no predictive signal there. See
+    # tools/data/minimax_noncrypto_thesis_verification.json.
     try:
-        _entry_q14c = float(pick.get("entry_price") or pick.get("entry") or 0)
-        _tp_q14c = float(pick.get("take_profit") or pick.get("tp") or 0)
-        _sl_q14c = float(pick.get("stop_loss") or pick.get("sl") or 0)
-        if _entry_q14c > 0 and _tp_q14c > 0 and _sl_q14c > 0 and _entry_q14c != _sl_q14c:
-            _rr_dist_tp = abs(_tp_q14c - _entry_q14c)
-            _rr_dist_sl = abs(_entry_q14c - _sl_q14c)
-            if _rr_dist_sl > 0:
-                _rr_q14c = _rr_dist_tp / _rr_dist_sl
-                if _rr_q14c >= 5.0:
-                    score -= 10
-                    penalties.append(f"extreme_rr_lottery(rr={_rr_q14c:.1f}>=5.0):-10")
+        _asset_q14c = str(pick.get("asset_class", "") or "").upper()
+        if _asset_q14c not in ("EQUITY", "STOCK", "STOCKS"):
+            _entry_q14c = float(pick.get("entry_price") or pick.get("entry") or 0)
+            _tp_q14c = float(pick.get("take_profit") or pick.get("tp") or 0)
+            _sl_q14c = float(pick.get("stop_loss") or pick.get("sl") or 0)
+            if _entry_q14c > 0 and _tp_q14c > 0 and _sl_q14c > 0 and _entry_q14c != _sl_q14c:
+                _rr_dist_tp = abs(_tp_q14c - _entry_q14c)
+                _rr_dist_sl = abs(_entry_q14c - _sl_q14c)
+                if _rr_dist_sl > 0:
+                    _rr_q14c = _rr_dist_tp / _rr_dist_sl
+                    if _rr_q14c >= 5.0:
+                        score -= 10
+                        penalties.append(f"extreme_rr_lottery(rr={_rr_q14c:.1f}>=5.0):-10")
     except (TypeError, ValueError):
         pass
 
