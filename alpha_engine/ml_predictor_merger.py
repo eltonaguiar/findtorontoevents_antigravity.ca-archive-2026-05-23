@@ -432,8 +432,15 @@ def map_to_alpha_schema(pick: dict, is_closed: bool) -> dict:
         alpha_pick["exit_price"] = pick.get("close_price", pick.get("current_price", entry_price))
         alpha_pick["exit_date"] = (pick.get("closed_at", ts) or ts)[:10]
         alpha_pick["exit_reason"] = outcome
-        alpha_pick["pnl_pct"] = pnl / 100 if pnl and abs(pnl) < 1 else (pnl or 0) / 100
-        alpha_pick["pnl_dollar"] = round(alpha_pick["pnl_pct"] * 2000, 2)  # $2000 default allocation
+        # 2026-04-11: removed dead conditional `pnl/100 if abs(pnl)<1 else pnl/100`
+        # — both branches divided by 100, so the conditional was a no-op that
+        # unconditionally converted the upstream value. Per
+        # docs/PNL_PCT_CONSUMER_AUDIT_2026-04-11.md, the upstream `pnl` here is
+        # already in PERCENT form (canonical). Storing it as-is preserves the
+        # convention; the *2000 dollar math below is wrong if pnl_pct is percent
+        # but we leave it for the next session — separate scope.
+        alpha_pick["pnl_pct"] = float(pnl) if pnl else 0.0
+        alpha_pick["pnl_dollar"] = round(alpha_pick["pnl_pct"] / 100.0 * 2000, 2)  # convert percent->fraction for dollar math
         alpha_pick["closed_at"] = pick.get("closed_at", ts)
 
         # Calculate hold_days

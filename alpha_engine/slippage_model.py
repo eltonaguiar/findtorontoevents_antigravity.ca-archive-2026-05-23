@@ -309,9 +309,12 @@ def compute_realistic_sharpe() -> dict:
                 continue
         else:
             pnl_pct = float(pnl_pct)
-            # Normalize: if stored as percentage (e.g., 2.5 meaning 2.5%)
-            if abs(pnl_pct) > 1:
-                pnl_pct = pnl_pct / 100.0
+            # 2026-04-11: removed backwards `if abs(pnl_pct) > 1: /= 100`
+            # heuristic. Per docs/PNL_PCT_CONSUMER_AUDIT_2026-04-11.md and
+            # the canonical convention check in fc79cd60ae, pnl_pct is
+            # PERCENT form. The slippage benchmark needs FRACTION form for
+            # the dollar math below — convert ONCE here, no conditional.
+            pnl_pct = pnl_pct / 100.0
 
         symbol = pick.get("symbol", "UNKNOWN")
         category = pick.get("category", "crypto")

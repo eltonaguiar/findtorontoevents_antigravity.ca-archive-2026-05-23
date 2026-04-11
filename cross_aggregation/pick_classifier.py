@@ -53,8 +53,11 @@ def _load_system_forward_stats() -> Dict[str, Dict]:
                 status = str(c.get("status", "")).upper()
                 exit_reason = str(c.get("exit_reason", "")).lower()
                 pnl = c.get("pnl_pct", c.get("realized_pnl_pct", c.get("net_pnl_pct", 0)))
-                if isinstance(pnl, (int, float)) and abs(pnl) < 1 and abs(pnl) > 0:
-                    pnl = pnl * 100  # normalize to percent
+                # 2026-04-11: removed backwards `if 0<abs(pnl)<1: *= 100`
+                # heuristic. Per docs/PNL_PCT_CONSUMER_AUDIT_2026-04-11.md
+                # pnl_pct is canonical PERCENT form. Inflating sub-1% values
+                # inflated total_win_pnl/total_loss_pnl by 100x, corrupting
+                # the classifier output downstream.
                 is_win = (status in ("WON", "WIN", "CLOSED_TP")
                           or exit_reason in ("take_profit", "tp_hit")
                           or (status not in ("LOST", "LOSS", "CLOSED_SL") and exit_reason not in ("stop_loss", "sl_hit") and pnl > 0))

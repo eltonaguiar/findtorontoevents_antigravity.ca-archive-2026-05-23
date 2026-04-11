@@ -155,9 +155,12 @@ def load_alpha_closed() -> list:
             hold_hours = (exit_dt - entry_dt).total_seconds() / 3600
 
         pnl_pct = pick.get("pnl_pct", 0)
-        # pnl_pct in alpha is a fraction (0.029 = 2.9%), convert to percentage
-        if pnl_pct is not None and abs(pnl_pct) < 1:
-            pnl_pct = pnl_pct * 100
+        # 2026-04-11: removed backwards `if abs(pnl_pct) < 1: *= 100` heuristic.
+        # Per docs/PNL_PCT_CONSUMER_AUDIT_2026-04-11.md and ground-truth check
+        # in fc79cd60ae, pnl_pct is canonical PERCENT form (2.9 = 2.9%, not
+        # fraction 0.029). The old comment claiming "alpha is a fraction" was
+        # wrong. Inflating sub-1% trades by 100x produced false WR/PnL
+        # histograms. Trust the canonical convention; no scaling needed.
 
         score_raw = pick.get("confidence", pick.get("ml_score", None))
         score = None
