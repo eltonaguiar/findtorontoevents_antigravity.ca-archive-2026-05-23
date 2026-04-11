@@ -1,7 +1,7 @@
 {
-  "_doc": "Dashboard HC filter v3.2 (2026-04-11 post-hygiene correction). Gate 10 simplified to score>=70 ONLY after 3-pass hygiene revealed pre-hygiene PF numbers were inflated by pnl-unit-mixing across 1974 picks. Post-hygiene: score>=70 has WR 87.8% PF 1.59 (n=156, only filter with PF>1.4). confidence>=0.75 has PF 1.00 (no edge). elite_score>=60 has PF 1.13 (marginal). System overall is PF 0.72 -111% PnL post-hygiene. See GATE10_POST_HYGIENE_CORRECTION_2026-04-11.md and GOLDMINES_ARE_NOT_GOLDMINES_2026-04-11.md.",
-  "eliteScoreFloor": 0,
-  "confidenceEdgeFloor": 0,
+  "_doc": "Dashboard HC filter v3.3 (2026-04-11 normalize_pnl_units rollback). v3.2 ratchet was based on closed_picks_hygiene.normalize_pnl_units output, but Antigravity peer commit fc79cd60ae proved that function has the convention BACKWARDS (canonical pnl_pct is PERCENT not fraction). The 'post-hygiene' numbers were silently corrupted. v3.3 restores Gate 10 v2: score>=70 OR elite_score>=60 OR confidence>=0.75 — all 3 paths confirmed positive on the (correct) PERCENT-form data. PRE-hygiene numbers: score>=70 PF 21.29, elite>=80 PF 18.36, conf>=0.75 PF 1.65, baseline PF 1.22 +691% PnL.",
+  "eliteScoreFloor": 60,
+  "confidenceEdgeFloor": 0.75,
   "scoreEliteFloor": 70,
   "scoreAbsoluteFloor": 40,
   "scoreCompoundFloor": 50,

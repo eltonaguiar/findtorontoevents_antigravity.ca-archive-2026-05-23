@@ -127,15 +127,20 @@ def check_circuit_breaker(active_picks: list[dict], closed_picks: list[dict]) ->
                     max_dd = dd
             realized_dd = max_dd
 
-        # Express as signed percentage (negative = drawdown) to match threshold semantics
-        recent_pnl_pct = -realized_dd * 100.0
+        # Express as signed percentage (negative = drawdown).
+        # M8 sister-bug fix: pnl_pct is in PERCENT form (2.0 = 2%), verified
+        # by Antigravity peer commit fc79cd60ae against ground-truth math on
+        # 15 sampled closed picks. Removed the bogus *100 multiplication that
+        # was inflating drawdown by 100x and causing CRITICAL/EMERGENCY false
+        # alarms. See .planning/kimi-review/08_normalize_pnl_units_data_corruption.md
+        recent_pnl_pct = -realized_dd
 
         # Also check unrealized P/L on active picks (point-in-time aggregate)
         unrealized = sum(
             p.get("unrealized_pnl_pct", 0) for p in active_picks
             if p.get("unrealized_pnl_pct") is not None
         )
-        unrealized_pct = unrealized * 100.0
+        unrealized_pct = unrealized  # already in percent form, no *100 needed
 
         # Only unrealized losses deepen drawdown; unrealized gains do not offset realized DD
         total_dd = recent_pnl_pct + min(0.0, unrealized_pct)
@@ -289,19 +294,21 @@ def update_daily_pnl(active_picks: list[dict], closed_picks: list[dict]) -> dict
             if (p.get("exit_date", "") == today or p.get("closed_at", "").startswith(today))
         ]
 
-        # Sum realized P/L from today's closures
-        realized = sum(
+        # Sum realized P/L from today's closures.
+        # M8 sister-bug fix: pnl_pct is in PERCENT form (verified by peer
+        # commit fc79cd60ae). The previous *100 multiplication produced
+        # nonsense values like -2229% in daily_pnl_tracker.json which were
+        # silently triggering DAILY_CLOSE on every scanner run.
+        realized_pct = sum(
             p.get("pnl_pct", 0) for p in today_closed
             if p.get("pnl_pct") is not None
         )
-        realized_pct = realized * 100.0  # Convert decimal to percentage
 
-        # Sum unrealized P/L from active picks
-        unrealized = sum(
+        # Sum unrealized P/L from active picks (already in percent form)
+        unrealized_pct = sum(
             p.get("unrealized_pnl_pct", 0) for p in active_picks
             if p.get("unrealized_pnl_pct") is not None
         )
-        unrealized_pct = unrealized * 100.0
 
         tracker["realized_pnl"] = round(realized_pct, 4)
         tracker["unrealized_pnl"] = round(unrealized_pct, 4)

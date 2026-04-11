@@ -162,18 +162,92 @@ def _fetch_json(mirrors: List[str], path: str, params: str = "",
 
 
 # ===================================================================
-# SIGNAL 1: Price Action (baseline -- always True for active picks)
+# SIGNAL 1: Price Action (real OHLCV-based confirmation)
 # ===================================================================
 def _check_price_action(symbol: str, direction: str) -> Dict[str, Any]:
     """
-    Baseline signal: the strategy already generated a pick in this
-    direction, so price action agrees by definition.  Always returns
-    True for active picks.
+    Real price action check using recent 1H OHLCV bars.
+
+    Pulls 30 recent 1H klines from Binance spot (with mirror failover)
+    and confirms the direction if ANY of these 3 conditions hold:
+      1. Trend:    last close > 20-bar SMA              (LONG)
+                   last close < 20-bar SMA              (SHORT)
+      2. Structure: last 5-bar high > prior 5-bar high  (LONG higher high)
+                    last 5-bar low  < prior 5-bar low   (SHORT lower low)
+      3. Momentum:  last close > prior close            (LONG)
+                    last close < prior close            (SHORT)
+
+    FAIL CLOSED: if the API returns no data or parsing fails, the
+    function returns agrees=False so we never fall back to the previous
+    no-op "always True" behavior. C2 audit fix.
     """
+    norm_sym = _normalize_symbol(symbol)
+    direction_up = direction.upper().strip()
+
+    klines = _fetch_json(
+        BINANCE_SPOT_MIRRORS,
+        "/api/v3/klines",
+        f"symbol={norm_sym}&interval=1h&limit=30",
+        cache_key=f"klines_{norm_sym}_1h_30",
+    )
+    if not klines or not isinstance(klines, list) or len(klines) < 20:
+        return {
+            "name": "price_action",
+            "agrees": False,
+            "reason": "price action data unavailable",
+        }
+
+    try:
+        closes = [float(k[4]) for k in klines]
+        highs = [float(k[2]) for k in klines]
+        lows = [float(k[3]) for k in klines]
+    except (IndexError, TypeError, ValueError):
+        return {
+            "name": "price_action",
+            "agrees": False,
+            "reason": "price action data unavailable",
+        }
+
+    last_close = closes[-1]
+    prev_close = closes[-2]
+    sma20 = sum(closes[-20:]) / 20.0
+    recent_high = max(highs[-5:])
+    prior_high = max(highs[-10:-5]) if len(highs) >= 10 else recent_high
+    recent_low = min(lows[-5:])
+    prior_low = min(lows[-10:-5]) if len(lows) >= 10 else recent_low
+
+    confirmations: List[str] = []
+    if direction_up == "LONG":
+        if last_close > sma20:
+            confirmations.append(f"close>{sma20:.6g} SMA20")
+        if recent_high > prior_high:
+            confirmations.append("higher-high vs prior 5 bars")
+        if last_close > prev_close:
+            confirmations.append("close>prev close")
+    elif direction_up == "SHORT":
+        if last_close < sma20:
+            confirmations.append(f"close<{sma20:.6g} SMA20")
+        if recent_low < prior_low:
+            confirmations.append("lower-low vs prior 5 bars")
+        if last_close < prev_close:
+            confirmations.append("close<prev close")
+    else:
+        return {
+            "name": "price_action",
+            "agrees": False,
+            "reason": f"unknown direction '{direction}'",
+        }
+
+    agrees = len(confirmations) > 0
+    if agrees:
+        reason = f"price action confirms {direction_up}: {', '.join(confirmations)}"
+    else:
+        reason = f"price action contradicts {direction_up} (trend/structure/momentum all disagree)"
+
     return {
         "name": "price_action",
-        "agrees": True,
-        "reason": f"Strategy produced active {direction} signal for {symbol}",
+        "agrees": agrees,
+        "reason": reason,
     }
 
 

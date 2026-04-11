@@ -256,18 +256,22 @@ test('filterHighConvictionOrdered drops second correlated same-direction pick', 
   assert.strictEqual(out[0].symbol, 'ETHUSDT');
 });
 
-// ── GATE 10 v3.2 — Score-only edge filter (2026-04-11 post-hygiene) ──
-// After 3-pass closed_picks_hygiene, only score>=70 has PF>1.4 on the live
-// ledger. confidence>=0.75 (PF 1.00) and elite_score>=60 (PF 1.13) had no
-// real edge, so eliteScoreFloor and confidenceEdgeFloor are now 0 by default.
+// ── GATE 10 v3.3 — 3-path edge filter (2026-04-11 normalize_pnl_units rollback) ──
+// v3.3 restores Gate 10 v2 semantics after Antigravity peer commit fc79cd60ae
+// proved closed_picks_hygiene.normalize_pnl_units had the unit convention
+// backwards. The "post-hygiene" Gate 10 v3.2 ratchet was based on corrupted
+// data. Real PERCENT-form numbers show all 3 paths positive:
+//   score>=70   PF 21.29 (n=212)
+//   elite>=80   PF 18.36 (n=269)
+//   conf>=0.75  PF 1.65  (n=1120)
 delete globalThis._hcPassedSyms;
 
-test('GATE 10 v3.2: score>=70 passes (the only edge filter post-hygiene)', () => {
+test('GATE 10 v3.3: score>=70 alone passes (score path)', () => {
   delete globalThis._hcPassedSyms;
   assert.strictEqual(
     passesHighConvictionPick(
       basePick({
-        symbol: 'DOGEUSDT',  // not in corrPairs
+        symbol: 'DOGEUSDT',
         score: 75,
         confidence: 0.50,
         elite_score: 0,
@@ -277,68 +281,67 @@ test('GATE 10 v3.2: score>=70 passes (the only edge filter post-hygiene)', () =>
   );
 });
 
-test('GATE 10 v3.2: score<70 FAILS even with high confidence (post-hygiene: conf has no edge)', () => {
+test('GATE 10 v3.3: confidence>=0.75 alone passes (confidence path)', () => {
   delete globalThis._hcPassedSyms;
   assert.strictEqual(
     passesHighConvictionPick(
       basePick({
         symbol: 'DOGEUSDT',
-        score: 65,
-        confidence: 0.90,
-        elite_score: 100,
+        score: 60,
+        confidence: 0.80,
+        elite_score: 0,
+      })
+    ),
+    true
+  );
+});
+
+test('GATE 10 v3.3: elite_score>=60 alone passes (elite path)', () => {
+  delete globalThis._hcPassedSyms;
+  assert.strictEqual(
+    passesHighConvictionPick(
+      basePick({
+        symbol: 'DOGEUSDT',
+        score: 60,
+        confidence: 0.50,
+        elite_score: 65,
+      })
+    ),
+    true
+  );
+});
+
+test('GATE 10 v3.3: all three below floors FAILS', () => {
+  delete globalThis._hcPassedSyms;
+  assert.strictEqual(
+    passesHighConvictionPick(
+      basePick({
+        symbol: 'DOGEUSDT',
+        score: 60,
+        confidence: 0.50,
+        elite_score: 50,
       })
     ),
     false
   );
 });
 
-test('GATE 10 v3.2: score=69 just below floor FAILS', () => {
-  delete globalThis._hcPassedSyms;
-  assert.strictEqual(
-    passesHighConvictionPick(
-      basePick({
-        symbol: 'DOGEUSDT',
-        score: 69,
-      })
-    ),
-    false
-  );
-});
-
-test('GATE 10 v3.2: score=70 exactly at floor PASSES', () => {
+test('GATE 10 v3.3: score=70 boundary passes', () => {
   delete globalThis._hcPassedSyms;
   assert.strictEqual(
     passesHighConvictionPick(
       basePick({
         symbol: 'DOGEUSDT',
         score: 70,
-      })
-    ),
-    true
-  );
-});
-
-test('GATE 10 v3.2: legacy paths can still be enabled via config override', () => {
-  delete globalThis._hcPassedSyms;
-  // Re-enable confidence path for backwards-compat scenarios
-  global.window = { __HC_GATE_PARAMS__: { confidenceEdgeFloor: 0.75, scoreEliteFloor: 0 } };
-  resetHcGateParamsCache();
-  assert.strictEqual(
-    passesHighConvictionPick(
-      basePick({
-        symbol: 'DOGEUSDT',
-        score: 60,
-        confidence: 0.85,
+        confidence: 0.50,
         elite_score: 0,
       })
     ),
     true
   );
-  delete global.window;
-  resetHcGateParamsCache();
 });
 
-test('GATE 10 v3.2: disabled when all three floors=0 in config', () => {
+test('GATE 10 v3.3: disabled when all three floors=0 in config', () => {
   delete globalThis._hcPassedSyms;
   global.window = { __HC_GATE_PARAMS__: { eliteScoreFloor: 0, confidenceEdgeFloor: 0, scoreEliteFloor: 0 } };
   resetHcGateParamsCache();
@@ -348,7 +351,7 @@ test('GATE 10 v3.2: disabled when all three floors=0 in config', () => {
         symbol: 'DOGEUSDT',
         score: 60,
         confidence: 0.50,
-        elite_score: 0,
+        elite_score: 50,
       })
     ),
     true

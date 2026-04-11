@@ -77,11 +77,14 @@ var HC_GATE_PARAMS_EMBEDDED = {
     AVAXUSDT: ['ETHUSDT', 'SOLUSDT'],
     NEARUSDT: ['ETHUSDT', 'SOLUSDT'],
   },
-  // 2026-04-11 v3.2 post-hygiene: confidence>=0.75 (PF 1.00) and elite>=60
-  // (PF 1.13) had no real edge after dedupe + normalize_pnl_units. Only
-  // score>=70 (PF 1.59) survives hygiene. See GATE10_POST_HYGIENE_CORRECTION
-  eliteScoreFloor: 0,
-  confidenceEdgeFloor: 0,
+  // 2026-04-11 v3.3: ROLLBACK of v3.2 because normalize_pnl_units had the
+  // unit convention backwards (Antigravity peer commit fc79cd60ae). Gate 10
+  // restored to v2 with 3 paths active. Pre-hygiene PERCENT-form numbers:
+  //   score>=70   PF 21.29  WR 88.2% (n=212)
+  //   elite>=80   PF 18.36  WR 87.0% (n=269)
+  //   conf>=0.75  PF 1.65   WR 54.7% (n=1120)
+  eliteScoreFloor: 60,
+  confidenceEdgeFloor: 0.75,
   scoreEliteFloor: 70,
 };
 

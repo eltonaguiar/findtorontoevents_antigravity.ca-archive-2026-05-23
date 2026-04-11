@@ -82,7 +82,10 @@ def close_trade(journal: dict, args: argparse.Namespace) -> dict:
     else:
         price_diff = entry - exit_price
     pnl_usdt = price_diff * size
-    pnl_pct = (price_diff / entry) * 100.0 if direction == "LONG" else (price_diff / entry) * 100.0
+    # M8 NOTE: kept in PERCENT form to match dashboard's existing mixed
+    # convention. Hygiene pipeline (closed_picks_hygiene.normalize_pnl_units)
+    # converges at analysis time. See CURSOR_QUANT_AUDIT_FINDINGS_2026-04-11.md
+    pnl_pct = (price_diff / entry) * 100.0
 
     target["closed_at"] = args.exit_time or _now_iso()
     target["exit_price"] = exit_price

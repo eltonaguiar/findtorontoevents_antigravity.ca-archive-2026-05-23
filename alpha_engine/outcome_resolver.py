@@ -967,7 +967,13 @@ def _resolve_claude_gainer_ml_pick(pick: dict, live_price: Optional[float]) -> b
     if exit_price is None:
         return False
 
-    # Compute PnL
+    # Compute PnL — kept in PERCENT form to match the dashboard's existing
+    # convention (template.html lines 2311, 2415, 2601 also write percent).
+    # M8 unit-mixing bug exists because some other writers use fraction form;
+    # safe single-writer fix is not possible without coordinated migration.
+    # Hygiene pipeline (audit_trail/closed_picks_hygiene.normalize_pnl_units)
+    # is the convergence point — it normalizes everything to fraction form
+    # at analysis time. See CURSOR_QUANT_AUDIT_FINDINGS_2026-04-11.md M8.
     pnl_pct = round((exit_price - entry) / entry * 100, 2)
 
     # Update the original pick in-place

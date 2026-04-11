@@ -90,21 +90,22 @@ class RigorousValidator:
             return {}
         
         pnls = [t['pnl_pct'] for t in trades]
-        
+
         # Calculate equity curves
         equity_curves = []
         max_drawdowns = []
         final_pnls = []
-        
+        sharpe_distribution = []
+
         for _ in range(n_simulations):
             # Randomly sample with replacement (bootstrap)
             sample_pnls = np.random.choice(pnls, size=len(pnls), replace=True)
-            
+
             # Calculate equity curve
             equity = [100]  # Start with $100
             for pnl in sample_pnls:
                 equity.append(equity[-1] * (1 + pnl / 100))
-            
+
             # Calculate max drawdown
             peak = equity[0]
             max_dd = 0
@@ -113,11 +114,24 @@ class RigorousValidator:
                     peak = val
                 dd = (peak - val) / peak
                 max_dd = max(max_dd, dd)
-            
+
             equity_curves.append(equity)
             max_drawdowns.append(max_dd)
             final_pnls.append((equity[-1] - 100) / 100)
-        
+
+            # Bootstrap Sharpe: compute on THIS resample (not the original pnls)
+            if len(sample_pnls) > 1 and np.std(sample_pnls) > 0:
+                sample_sharpe = np.mean(sample_pnls) / np.std(sample_pnls) * np.sqrt(252)
+                sharpe_distribution.append(float(sample_sharpe))
+
+        # Sharpe CI from proper bootstrap distribution
+        if sharpe_distribution:
+            sharpe_lower = float(np.percentile(sharpe_distribution, 5))
+            sharpe_median = float(np.percentile(sharpe_distribution, 50))
+            sharpe_upper = float(np.percentile(sharpe_distribution, 95))
+        else:
+            sharpe_lower = sharpe_median = sharpe_upper = 0.0
+
         # Calculate percentiles
         return {
             'n_simulations': n_simulations,
@@ -126,10 +140,10 @@ class RigorousValidator:
             'best_case_pnl': np.percentile(final_pnls, 95),
             'worst_case_pnl': np.percentile(final_pnls, 5),
             'prob_profit': sum(1 for p in final_pnls if p > 0) / n_simulations,
-            'sharpe_distribution': [
-                np.mean(pnls) / (np.std(pnls) + 1e-10) * np.sqrt(252)
-                for _ in range(100)
-            ]
+            'sharpe_distribution': sharpe_distribution,
+            'sharpe_ci_lower': sharpe_lower,
+            'sharpe_median': sharpe_median,
+            'sharpe_ci_upper': sharpe_upper,
         }
     
     def walk_forward_analysis(self) -> Dict:
