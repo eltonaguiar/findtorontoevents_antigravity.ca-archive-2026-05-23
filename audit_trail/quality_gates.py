@@ -2473,6 +2473,29 @@ def _apply_score_penalties(pick: Dict[str, Any]) -> None:
         score += _adl_penalty
         penalties.append(f"asset_dir_loser({_asset_up}+{_dir_up}):{_adl_penalty}")
 
+    # Q14c. EXTREME R:R PENALTY (verified canonical ledger 2026-04-11)
+    # Bucket analysis on n=3500 closed picks via tools/find_real_money_worthy_strategies.py
+    # methodology — R:R = |TP - entry| / |entry - SL|:
+    #   R:R 2.0-3.0 (n=809): WR 51.2% (sweet spot)
+    #   R:R 3.0-5.0 (n=24):  WR 37.5% (declining but small sample)
+    #   R:R >= 5.0  (n=43):  WR 11.6% — CATASTROPHIC, confirms deep-edge "high R:R = no edge" claim
+    # Apply -10 penalty when R:R >= 5.0 (matches DIRECTION_SPECIFIC_LOSERS magnitudes).
+    # NOT a hard reject — exceptional supporting signal can still clear thresholds.
+    try:
+        _entry_q14c = float(pick.get("entry_price") or pick.get("entry") or 0)
+        _tp_q14c = float(pick.get("take_profit") or pick.get("tp") or 0)
+        _sl_q14c = float(pick.get("stop_loss") or pick.get("sl") or 0)
+        if _entry_q14c > 0 and _tp_q14c > 0 and _sl_q14c > 0 and _entry_q14c != _sl_q14c:
+            _rr_dist_tp = abs(_tp_q14c - _entry_q14c)
+            _rr_dist_sl = abs(_entry_q14c - _sl_q14c)
+            if _rr_dist_sl > 0:
+                _rr_q14c = _rr_dist_tp / _rr_dist_sl
+                if _rr_q14c >= 5.0:
+                    score -= 10
+                    penalties.append(f"extreme_rr_lottery(rr={_rr_q14c:.1f}>=5.0):-10")
+    except (TypeError, ValueError):
+        pass
+
     # Q15. VOL-OF-VOL FILTER (+0.27 Sharpe) — re-applied after rebase loss
     _atr_current = _float(pick.get("atr_14") or pick.get("atr") or 0)
     _atr_90p75 = _float(pick.get("atr_90d_p75") or 0)
