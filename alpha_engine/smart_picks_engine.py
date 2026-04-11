@@ -177,7 +177,7 @@ BANNED_SYSTEMS = {
     "binance_smart_money",
     "momentum_tracker_precursor",
     # Underperforming / Failing technical indicators (2026-03-28)
-    "kimi_signal_tracking",           # 13% weekly WR, -18% to -34% PnL outliers
+    # "kimi_signal_tracking",  # UNBANNED 2026-04-11 pass2: 7d 11 trades 81.8% WR. Mirror unban: see audit_trail/quality_gates.py BLOCKED_SOURCE_SYSTEMS. Originally unbanned in bfe0b26bbe; merge 07944c3ec4 reverted; re-applied here.
     "macd_rsi_confluence",            # 12% weekly WR vs 22% baseline
     # "st_fear_greed_contrarian",     # UNBANNED: 70.2% WR on 262 trades, protected_strategies. 36% WR claim was cherry-picked window.
     "macd_crossover",                 # DNA mutation target triggered (35% WR)

@@ -526,9 +526,9 @@ PERMANENTLY_KILLED_STRATEGIES = {
     #   on closed picks, PF=4.17, bootstrap 95% CI [+0.88, +2.65]% avgPnL, perm p=0.002.
     #   Only LINK-USD loses (33% WR, -2.3%). See TESTING_PROTOCOL §Stage 1.
     #   Block added to BLOCKED_STRATEGY_SYMBOL_PAIRS.
-    "battleground_vwap_1h_mut",  # 0% WR, -$24,000
+    # "battleground_vwap_1h_mut", # UNBANNED 2026-04-11 pass2: 7d 7 trades 85.71% WR (recovered, small n)
     "vwap_deviation_reversion_doge",  # 0% WR
-    "st_multi_day_momentum",  # 0% rolling WR
+    # "st_multi_day_momentum",    # UNBANNED 2026-04-11 pass2: 7d 51 trades 76.47% WR — strong recovery, large sample
     "hh-hl-scout",  # 0% rolling WR
     # "claude_ml_moderate_mut",  # REHABBED 2026-04-05 claude-bus-setup: 52% WR +12.2% PnL n=25.
     #   Passes TESTING_PROTOCOL Stage 1: 2 qualifying symbols (SEI 100% WR n=5, JUP 60% WR n=5,
@@ -590,8 +590,8 @@ PERMANENTLY_KILLED_STRATEGIES = {
     # "goldmine_2x_consensus",  # was 29% crypto WR, now +2.5% EQUITY winners
     # "goldmine_3x_consensus",  # was 12% crypto WR, now +2.2% EQUITY winners
     # 2026-04-02: Closed pick analysis — worst strategy+direction combos
-    "st_rsi_momentum_confluence",  # 10% WR LONG (10W/95L, -296.5% PnL!) — WORST in entire system
-    "crypto_roc_acceleration_trend_v1",  # 20% WR LONG (1W/4L)
+    # "st_rsi_momentum_confluence",  # UNBANNED 2026-04-11 pass2: 7d 103 trades 55.34% WR. Cursor session also unbanned in their PR. Stale ban dates from Apr-02; recovered since.
+    # "crypto_roc_acceleration_trend_v1",  # UNBANNED 2026-04-11 pass2: 7d 8 trades 62.5% WR (small n but recovered)
     "crypto_drawdown_convexity_recovery_v1",  # 25% WR SHORT (2W/6L)
     "futures_ema_stack_momentum",  # 0/4=0% WR, 7 active zombie picks — killed 2026-04-02
     # 2026-04-04: MUTATION CANDIDATES — NOT killed, moved to inverse/symbol-lock pipeline
@@ -694,14 +694,14 @@ BLOCKED_SOURCE_SYSTEMS = {
     # actual equity-side losses. Full-population data shows clear negative edge.
     "stocks_competition",
     "fast_stocks_competition",
-    "kimi_signal_tracking",  # 22 trades, 18.2% WR, -126% PnL, PF 0.20
+    # "kimi_signal_tracking",  # UNBANNED 2026-04-11 pass2: 7d 11 trades 81.8% WR +4.15% avg. Stale Mar-2026 ban (was 22/18.2%/-126%). Originally unbanned in bfe0b26bbe; merge 07944c3ec4 reverted; re-applied here.
     "ml_bg_system_a",  # 19 trades, 10.5% WR, -50% PnL, PF 0.14
     "ml_bg_system_b",  # 19 trades, 5.6% WR, -55% PnL, PF 0.02
     "ml_crypto_pred_v12",  # 117 trades, 36.8% WR, -32% PnL, PF 0.55
     "crypto_winners",  # 48 trades, 39.6% WR, PF 0.30
     "ml_bg_system_c",  # 5 trades, 0% WR
     "ml_bg_ensemble",  # 8 trades, 0% WR, -33% PnL
-    "signal_validation",  # 10 trades, 0% WR, -18.4% PnL
+    # "signal_validation",  # UNBANNED 2026-04-11 pass2: 7d 17 trades 64.71% WR +1.29% avg, 3d 8 trades 87.5%. Stale Mar-2026 ban (was 10/0%). Originally unbanned in bfe0b26bbe; merge 07944c3ec4 reverted; re-applied here.
     "ml_bg_system_f",  # 7 trades, 0% WR, -37.8% PnL
     "rocket_scanner",  # 2026-04-05: 5 active picks, 0% WR, -0.81% avg — kimi + noncrypto-drilldown live audit
     # 2026-04-04: MUTATION CANDIDATES — NOT blocked, moved to inverse pipeline
