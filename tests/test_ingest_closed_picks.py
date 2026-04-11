@@ -198,6 +198,89 @@ def test_dashboard_data_ingestion_is_idempotent(tmp_path, tmp_ledger):
     assert second == 0
 
 
+def test_kimi_percent_detector_divides_sub_one_band_values(tmp_path, tmp_ledger):
+    """Regression for the per-row `|v|>=1 → /100` heuristic on the
+    _row_from_upstream path (kimi/rapid_fire/claude_gainer/copy_trader_intel).
+
+    The batch is clearly percent-form (median magnitude > 0.3), so the new
+    `_detect_pnl_unit` classifier must flip ALL rows — including the sub-1
+    band ones — to fraction form.
+    """
+    data = {
+        "closed_picks": [
+            {"id": f"k{i}", "symbol": f"BINANCE:SYM{i}USDT",
+             "direction": "LONG", "entry_price": 100.0, "exit_price": 101.0,
+             "entry_time": f"2026-04-01T{i:02d}:00:00Z",
+             "closed_at": f"2026-04-01T{i:02d}:30:00Z",
+             "pnl_pct": v, "strategy": "kimi_strat"}
+            for i, v in enumerate([
+                2.1, 1.4, 3.2, 1.8, 2.5, 4.1, 1.2, 2.7,
+                0.5,   # sub-1 band → must become 0.005
+                0.25,  # sub-1 band → must become 0.0025
+            ])
+        ]
+    }
+    src = tmp_path / "kimi_mixed.json"
+    src.write_text(json.dumps(data), encoding="utf-8")
+    n = ingest_kimi_riseoftheclaw(src, tmp_ledger)
+    assert n == 10
+    rows = list(iter_rows(tmp_ledger))
+    by_id = {r.id: r for r in rows}
+    assert by_id["k8"].pnl_pct == pytest.approx(0.005)
+    assert by_id["k9"].pnl_pct == pytest.approx(0.0025)
+    assert by_id["k0"].pnl_pct == pytest.approx(0.021)
+
+
+def test_dashboard_data_percent_form_divides_sub_one_band_values(tmp_path, tmp_ledger):
+    """Regression: the old per-row `|v|>=1 → /100` heuristic left values in
+    the [0,1] band untouched even when they were percent-form. For example a
+    0.5% gain written as 0.5 would stay at 0.5 (interpreted as 50%) instead
+    of becoming 0.005. The new per-source-system detector must divide ALL
+    rows in a percent-form batch, regardless of magnitude.
+
+    We force the detector into "percent" by giving the batch a clear
+    percent-form majority (medians well above 0.3), then assert that even
+    the sub-1 band rows are scaled /100.
+    """
+    source = "consistent_percent_src"
+    picks = [
+        {
+            "symbol": f"ASSET{i}USDT",
+            "direction": "LONG",
+            "entry_price": 100.0,
+            "exit_price": 101.0,
+            "timestamp": f"2026-04-09T10:{i:02d}:00Z",
+            "closed_at": f"2026-04-09T11:{i:02d}:00Z",
+            "pnl_pct": v,
+            "status": "WON",
+            "exit_reason": "TP_HIT",
+            "strategy": "percent_strat",
+            "source_system": source,
+        }
+        for i, v in enumerate([
+            # 8 clearly-percent values to lock the detector's median > 0.3
+            3.2, 1.8, 2.5, 4.1, 1.2, 2.7, 3.8, 1.5,
+            # 3 sub-1 band values that must ALSO be divided by 100
+            0.5,   # true 0.5% → 0.005
+            0.25,  # true 0.25% → 0.0025
+            0.9,   # true 0.9%  → 0.009
+        ])
+    ]
+    data = {"picks": {"recent_closed": picks}}
+    src = tmp_path / "dd_percent.json"
+    src.write_text(json.dumps(data), encoding="utf-8")
+    n = ingest_dashboard_data(src, tmp_ledger)
+    assert n == len(picks)
+    rows = list(iter_rows(tmp_ledger))
+    by_sym = {r.symbol: r for r in rows}
+    # Sub-1 band rows must be divided, not left as-is.
+    assert by_sym["ASSET8USDT"].pnl_pct == pytest.approx(0.005)
+    assert by_sym["ASSET9USDT"].pnl_pct == pytest.approx(0.0025)
+    assert by_sym["ASSET10USDT"].pnl_pct == pytest.approx(0.009)
+    # Above-1 rows still divided.
+    assert by_sym["ASSET0USDT"].pnl_pct == pytest.approx(0.032)
+
+
 def test_dashboard_data_ingestion_dedupes_fingerprint_collisions(tmp_path, tmp_ledger):
     # Two rows with identical fingerprint must collapse to one via
     # closed_picks_hygiene.dedupe_picks_by_fingerprint

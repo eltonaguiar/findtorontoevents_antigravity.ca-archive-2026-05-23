@@ -34,19 +34,63 @@ def _normalize_direction(raw: str | None) -> str:
     return "LONG"
 
 
-def _normalize_pnl(raw) -> float:
-    """Upstream sources sometimes store pnl as a percent (1.54 for 1.54%) and
-    sometimes as a fraction (0.0154). We canonicalize to a fraction.
-
-    Heuristic: if |raw| >= 1 assume percent and divide by 100.
-    """
+def _coerce_pnl(raw) -> float | None:
+    """Coerce a raw pnl value to float. Returns None on failure."""
     if raw is None:
-        return 0.0
+        return None
     try:
-        v = float(raw)
+        return float(raw)
     except (TypeError, ValueError):
+        return None
+
+
+def _detect_pnl_unit(picks: list[dict]) -> str:
+    """Detect whether a batch of picks stores pnl_pct as percent or fraction.
+
+    This mirrors the per-source-system detector in
+    audit_trail/closed_picks_hygiene.normalize_pnl_units (commit 5284010428)
+    and replaces the old per-row `|v|>=1 → /100` heuristic that silently
+    mis-scaled values in the [0,1] band (e.g. 0.5% written as 0.5 would have
+    stayed as 0.5 instead of becoming 0.005).
+
+    Logic: sample up to 50 non-zero |pnl_pct| values, take the median, and
+    return "percent" if median > 0.3 else "fraction". A realistic pick batch
+    has typical |pnl| near 1-5 in percent form and 0.01-0.05 in fraction form,
+    so 0.3 is a safe threshold.
+
+    Returns "fraction" for empty/unparseable batches (no-op downstream).
+    """
+    samples: list[float] = []
+    for p in picks:
+        if not isinstance(p, dict):
+            continue
+        v = _coerce_pnl(p.get("pnl_pct") if "pnl_pct" in p else p.get("pnl"))
+        if v is None:
+            continue
+        av = abs(v)
+        if av == 0.0:
+            continue
+        samples.append(av)
+        if len(samples) >= 50:
+            break
+    if not samples:
+        return "fraction"
+    samples.sort()
+    median = samples[len(samples) // 2]
+    return "percent" if median > 0.3 else "fraction"
+
+
+def _apply_pnl_unit(raw, pnl_is_percent: bool) -> float:
+    """Convert a row-level pnl value to canonical fraction form.
+
+    The LedgerRow contract is that `pnl_pct` is ALWAYS a fraction
+    (0.0154 for 1.54%, NOT 1.54). Callers pass `pnl_is_percent` from
+    the batch-level `_detect_pnl_unit` result.
+    """
+    v = _coerce_pnl(raw)
+    if v is None:
         return 0.0
-    if abs(v) >= 1.0:
+    if pnl_is_percent:
         return v / 100.0
     return v
 
@@ -56,11 +100,15 @@ def _row_from_upstream(
     source_system: str,
     pick: dict,
     default_strategy: str = "unknown",
+    pnl_is_percent: bool = False,
 ) -> LedgerRow | None:
     try:
         symbol = str(pick.get("symbol", ""))
         if not symbol:
             return None
+        # LedgerRow.pnl_pct contract: ALWAYS fraction form (0.0154 == 1.54%).
+        # The batch-level `pnl_is_percent` flag (from _detect_pnl_unit) drives
+        # the conversion; there is no per-row magnitude heuristic anymore.
         return LedgerRow(
             id=str(pick.get("id") or f"{source_system}-{symbol}-{pick.get('entry_time','')}"),
             source_system=source_system,
@@ -72,7 +120,10 @@ def _row_from_upstream(
             entry_time=str(pick.get("entry_time") or pick.get("created_at") or ""),
             closed_at=str(pick.get("closed_at") or pick.get("exit_time") or ""),
             status=str(pick.get("status") or "closed"),
-            pnl_pct=_normalize_pnl(pick.get("pnl_pct") or pick.get("pnl")),
+            pnl_pct=_apply_pnl_unit(
+                pick.get("pnl_pct") if pick.get("pnl_pct") is not None else pick.get("pnl"),
+                pnl_is_percent,
+            ),
             confidence=float(pick.get("confidence") or 0.5),
             exit_reason=str(pick.get("exit_reason") or pick.get("reason") or "unknown"),
             strategy=str(pick.get("strategy") or default_strategy),
@@ -89,9 +140,11 @@ def _row_from_upstream(
 def ingest_kimi_riseoftheclaw(src: Path, ledger_path: Path) -> int:
     data = json.loads(Path(src).read_text(encoding="utf-8"))
     picks = data.get("closed_picks", []) if isinstance(data, dict) else data
+    pnl_is_percent = _detect_pnl_unit(picks) == "percent"
     rows = [
         r for r in (
-            _row_from_upstream(source_system="kimi_riseoftheclaw", pick=p)
+            _row_from_upstream(source_system="kimi_riseoftheclaw", pick=p,
+                               pnl_is_percent=pnl_is_percent)
             for p in picks
         ) if r is not None
     ]
@@ -101,10 +154,12 @@ def ingest_kimi_riseoftheclaw(src: Path, ledger_path: Path) -> int:
 def ingest_rapid_fire(src: Path, ledger_path: Path) -> int:
     data = json.loads(Path(src).read_text(encoding="utf-8"))
     picks = data.get("picks", []) if isinstance(data, dict) else data
+    pnl_is_percent = _detect_pnl_unit(picks) == "percent"
     rows = [
         r for r in (
             _row_from_upstream(source_system="rapid_fire", pick=p,
-                               default_strategy="rapid_fire")
+                               default_strategy="rapid_fire",
+                               pnl_is_percent=pnl_is_percent)
             for p in picks
         ) if r is not None
     ]
@@ -114,17 +169,19 @@ def ingest_rapid_fire(src: Path, ledger_path: Path) -> int:
 def ingest_claude_gainer_ml(src: Path, ledger_path: Path) -> int:
     data = json.loads(Path(src).read_text(encoding="utf-8"))
     picks = data if isinstance(data, list) else data.get("picks", [])
+    pnl_is_percent = _detect_pnl_unit(picks) == "percent"
     rows = [
         r for r in (
             _row_from_upstream(source_system="claude_gainer_ml", pick=p,
-                               default_strategy="claude_gainer")
+                               default_strategy="claude_gainer",
+                               pnl_is_percent=pnl_is_percent)
             for p in picks
         ) if r is not None
     ]
     return append_rows(ledger_path, rows)
 
 
-def _row_from_dashboard_pick(pick: dict) -> LedgerRow | None:
+def _row_from_dashboard_pick(pick: dict, *, pnl_is_percent: bool = False) -> LedgerRow | None:
     """Adapt a dashboard_data.json `picks.recent_closed` row to LedgerRow.
 
     Differences from the easy sources:
@@ -155,7 +212,13 @@ def _row_from_dashboard_pick(pick: dict) -> LedgerRow | None:
             entry_time=entry_time,
             closed_at=str(pick.get("closed_at") or ""),
             status=str(pick.get("status") or "closed"),
-            pnl_pct=float(pick.get("pnl_pct") or 0.0),
+            # LedgerRow.pnl_pct contract: ALWAYS fraction form. For
+            # dashboard_data the upstream `normalize_pnl_units` hygiene pass
+            # has already converted to fraction, so the default path here is
+            # `pnl_is_percent=False` (no re-division). The parameter is kept
+            # for symmetry with _row_from_upstream and to let future callers
+            # that skip hygiene (e.g. raw-percent JSON) opt in.
+            pnl_pct=_apply_pnl_unit(pick.get("pnl_pct"), pnl_is_percent),
             confidence=float(pick.get("confidence") or 0.0),
             exit_reason=str(pick.get("exit_reason") or "unknown"),
             strategy=str(pick.get("strategy") or "unknown"),
@@ -210,10 +273,12 @@ def ingest_copy_trader_intel(src: Path, ledger_path: Path) -> int:
     else:
         picks = (data.get("picks") or data.get("closed_picks")
                  or data.get("trades") or [])
+    pnl_is_percent = _detect_pnl_unit(picks) == "percent"
     rows = [
         r for r in (
             _row_from_upstream(source_system="copy_trader_intel", pick=p,
-                               default_strategy="copy_trader")
+                               default_strategy="copy_trader",
+                               pnl_is_percent=pnl_is_percent)
             for p in picks
         ) if r is not None
     ]
