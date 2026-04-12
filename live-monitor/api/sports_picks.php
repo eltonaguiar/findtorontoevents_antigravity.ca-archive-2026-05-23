@@ -532,19 +532,18 @@ function sports_action_pick_history($mysqli) {
         }
     }
 
-    $br = $mysqli->query(
-        "SELECT game_date,"
+    $betsSql = "SELECT game_date,"
         . " COUNT(*) AS total_bets,"
         . " AVG(ev_pct) AS avg_ev,"
-        . " SUM(CASE WHEN result IN ('won','win') THEN 1 ELSE 0 END) AS wins,"
-        . " SUM(CASE WHEN result IN ('lost','loss') THEN 1 ELSE 0 END) AS losses,"
+        . " SUM(CASE WHEN result='won' OR result='win' THEN 1 ELSE 0 END) AS wins,"
+        . " SUM(CASE WHEN result='lost' OR result='loss' THEN 1 ELSE 0 END) AS losses,"
         . " SUM(CASE WHEN result IS NULL OR result='' OR result='pending' THEN 1 ELSE 0 END) AS pending,"
         . " SUM(COALESCE(pnl,0)) AS total_pnl,"
         . " MAX(placed_at) AS last_placed"
         . " FROM lm_sports_bets"
         . " WHERE game_date IS NOT NULL AND game_date <> '' AND game_date <> '0000-00-00'"
-        . " GROUP BY game_date ORDER BY game_date DESC LIMIT " . intval($days)
-    );
+        . " GROUP BY game_date ORDER BY game_date DESC LIMIT " . intval($days);
+    $br = $mysqli->query($betsSql);
     if ($br) {
         while ($brow = $br->fetch_assoc()) {
             $gd = $brow['game_date'];
