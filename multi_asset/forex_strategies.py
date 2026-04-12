@@ -894,7 +894,11 @@ def dxy_macro_check(dxy_df: Optional[pd.DataFrame], symbol: str,
 FOREX_STRATEGIES = {
     "session_overlap":         session_overlap,       # Session-aware momentum + MR
     "carry_trade":             carry_trade,            # Interest rate differential
-    "connors_rsi2_forex":      connors_rsi2_forex,     # RSI-2 forex-tuned
+    # KILLED 2026-04-12: connors_rsi2_forex — 61.75% WR, PF 0.68, -20.6% return.
+    # Classic high-WR-negative-economics trap (losses pay too much vs wins).
+    # Function retained for backtest / inverse experiments; removed from live
+    # registry. See multi_asset/FOCUSED_NONCRYPTO_BACKTEST_REPORT_2026-04-07.md.
+    # "connors_rsi2_forex":      connors_rsi2_forex,     # RSI-2 forex-tuned
     "keltner_compression_forex": keltner_compression_forex,  # Keltner squeeze forex
     "dxy_trend_filter":        dxy_trend_filter,       # DXY correlation
 }
