@@ -533,7 +533,7 @@ function sports_action_pick_history($mysqli) {
         $r->free();
     }
 
-    $betsSql = "SELECT game_date,"
+    $betsSql = "SELECT COALESCE(game_date, LEFT(commence_time, 10)) AS gd,"
         . " COUNT(*) AS total_bets,"
         . " AVG(ev_pct) AS avg_ev,"
         . " SUM(CASE WHEN result='won' OR result='win' THEN 1 ELSE 0 END) AS wins,"
@@ -542,12 +542,13 @@ function sports_action_pick_history($mysqli) {
         . " SUM(COALESCE(pnl,0)) AS total_pnl,"
         . " MAX(placed_at) AS last_placed"
         . " FROM lm_sports_bets"
-        . " WHERE game_date IS NOT NULL AND game_date <> '' AND game_date <> '0000-00-00'"
-        . " GROUP BY game_date ORDER BY game_date DESC LIMIT " . intval($days);
+        . " GROUP BY gd HAVING gd IS NOT NULL AND gd <> ''"
+        . " ORDER BY gd DESC LIMIT " . intval($days);
     $br = $mysqli->query($betsSql);
     if ($br) {
         while ($brow = $br->fetch_assoc()) {
-            $gd = $brow['game_date'];
+            $gd = $brow['gd'];
+            if ($gd === null || $gd === '') { continue; }
             if (isset($byDate[$gd])) {
                 $existing = $byDate[$gd];
                 $bWins = intval($brow['wins']);
