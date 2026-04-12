@@ -91,17 +91,77 @@ def _min_rr_for_pick(pick: dict) -> float:
     return 1.20
 
 
+DXY_TICKER = "DX-Y.NYB"  # yfinance proxy for US Dollar Index
+
+# Per-pair DXY correlation. Sourced from multi_asset/forex_strategies.py
+# FOREX_PAIRS.dxy_correlation. Duplicated here to avoid cross-package import
+# complexity (non_crypto_agent is a standalone entry point).
+_DXY_CORRELATION: dict[str, float] = {
+    "EURUSD=X": -0.95,
+    "USDJPY=X":  0.60,
+    "GBPUSD=X": -0.85,
+    "AUDUSD=X": -0.70,
+    "NZDUSD=X": -0.65,
+    "USDCAD=X":  0.75,
+    "USDCHF=X":  0.90,
+    "EURJPY=X": -0.20,
+}
+
+
+def dxy_macro_check(dxy_df: pd.DataFrame | None, symbol: str,
+                    direction: str) -> tuple[bool, str]:
+    """Mandatory DXY alignment check for forex picks.
+
+    Conservative: only blocks when DXY has a clear trend AND the pair has a
+    strong (|rho|>=0.5) DXY correlation AND the pick direction conflicts with
+    what DXY implies. Passes on insufficient data, weak correlation, or no
+    clear trend — mirroring multi_asset/forex_strategies.dxy_macro_check so
+    behavior is identical across the two pipelines.
+    """
+    if dxy_df is None or len(dxy_df) < 60:
+        return True, "DXY data unavailable, passing"
+    try:
+        close = dxy_df["Close"].astype(float)
+        price = float(close.iloc[-1])
+        ema20 = float(close.ewm(span=20, adjust=False).mean().iloc[-1])
+        ema50 = float(close.ewm(span=50, adjust=False).mean().iloc[-1])
+    except Exception:
+        return True, "DXY data invalid, passing"
+    import math
+    if not all(map(math.isfinite, (price, ema20, ema50))):
+        return True, "DXY data invalid, passing"
+
+    dxy_bull = price > ema20 > ema50
+    dxy_bear = price < ema20 < ema50
+    if not dxy_bull and not dxy_bear:
+        return True, "DXY no clear trend, passing"
+
+    correlation = _DXY_CORRELATION.get(symbol, 0.0)
+    if abs(correlation) < 0.50:
+        return True, f"Weak DXY correlation ({correlation:.2f}), passing"
+
+    if dxy_bull:
+        expected = "SHORT" if correlation < 0 else "LONG"
+    else:
+        expected = "LONG" if correlation < 0 else "SHORT"
+
+    if direction == expected:
+        return True, f"DXY {'BULL' if dxy_bull else 'BEAR'} aligns with {direction}"
+    return False, (f"DXY {'BULL' if dxy_bull else 'BEAR'} conflicts: "
+                   f"expected {expected}, got {direction}")
+
+
 def fetch_data(symbols: dict[str, dict], period: str = "1y") -> dict[str, pd.DataFrame]:
     """Fetch OHLCV data for non-crypto symbols.
 
-    Also fetches ^VIX and SPY if not already in symbols — both are required by
-    non_crypto_quality_gate.equity_macro_gate() and vix_confidence_adj().
-    Without them the gate falls through to its safe-default block (False).
+    Also fetches ^VIX, SPY, and the DXY proxy if not already in symbols — all
+    three are required by downstream gates (equity_macro_gate, vix_confidence_adj,
+    dxy_macro_check). Without them gates fall through to safe defaults.
     """
     data: dict[str, pd.DataFrame] = {}
     all_syms = list(symbols.keys())
     # Ensure gate dependencies are always fetched
-    for extra in ("^VIX", "SPY"):
+    for extra in ("^VIX", "SPY", DXY_TICKER):
         if extra not in all_syms:
             all_syms.append(extra)
     for sym in all_syms:
@@ -157,7 +217,8 @@ def generate_picks(data: dict[str, pd.DataFrame]) -> list[dict]:
     return picks
 
 
-def curate_quality_picks(picks: list[dict]) -> tuple[list[dict], dict]:
+def curate_quality_picks(picks: list[dict],
+                         dxy_df: pd.DataFrame | None = None) -> tuple[list[dict], dict]:
     """Keep only paper-trade-worthy non-crypto picks and remove conflicts.
 
     Confidence floor by category:
@@ -165,6 +226,12 @@ def curate_quality_picks(picks: list[dict]) -> tuple[list[dict], dict]:
         0.58 by quality gate — keeping them below the anti-predictive 0.6-0.7 band)
       - equity / stock: 0.55  (equity gate already hard-blocks bear market picks)
       - default: 0.55
+
+    Forex picks additionally pass through dxy_macro_check — a hard gate
+    requiring macro-DXY alignment when DXY has a clear trend and the pair has
+    strong DXY correlation. Backed by FOCUSED_NONCRYPTO_BACKTEST_REPORT_2026-04-07
+    which showed DXY-filtered forex (dxy_trend_filter) at PF 1.63 on 995 trades
+    while generic reversal without macro alignment was the primary forex drag.
 
     This is intentionally LOWER than the live-trade threshold (0.70+).
     All picks produced here are paper_trade=True only.
@@ -184,6 +251,7 @@ def curate_quality_picks(picks: list[dict]) -> tuple[list[dict], dict]:
         "low_confidence": 0,
         "low_rr": 0,
         "low_elite": 0,
+        "dxy_macro": 0,
         "direction_conflicts": 0,
         "duplicates": 0,
     }
@@ -204,6 +272,17 @@ def curate_quality_picks(picks: list[dict]) -> tuple[list[dict], dict]:
         if elite < 55:
             rejected["low_elite"] += 1
             continue
+
+        # Mandatory DXY macro gate for forex picks
+        if category == "forex":
+            symbol = str(pick.get("symbol", ""))
+            direction = _pick_direction(pick)
+            aligned, reason = dxy_macro_check(dxy_df, symbol, direction)
+            if not aligned:
+                rejected["dxy_macro"] += 1
+                continue
+            pick["dxy_filter"] = reason
+
         pick["paper_trade"] = True
         filtered.append(pick)
 
@@ -248,7 +327,7 @@ def main() -> int:
     for pick in picks:
         pick.update(compute_elite_score(pick))
 
-    quality_picks, rejected = curate_quality_picks(picks)
+    quality_picks, rejected = curate_quality_picks(picks, dxy_df=data.get(DXY_TICKER))
 
     # Per-asset-class breakdown for audit visibility
     by_category: dict[str, dict] = {}
