@@ -811,7 +811,7 @@ a:hover { text-decoration: underline; }
   <button id="btn-export-all" style="background:linear-gradient(135deg,#b45309,#f59e0b);color:#fff;border:none;border-radius:6px;padding:6px 16px;font-weight:700;font-size:12px;cursor:pointer;letter-spacing:0.5px;text-transform:uppercase;margin-left:4px;" title="Export all picks (active + closed) to CSV">Export All (CSV)</button>
   <button id="btn-smart-picks" onclick="applySmartPicks()" style="background:linear-gradient(135deg,#f59e0b,#ef4444);color:#fff;border:none;border-radius:6px;padding:6px 14px;font-size:12px;font-weight:700;cursor:pointer;box-shadow:0 0 12px rgba(245,158,11,0.4);margin-left:4px" title="Filter Active Picks down to the same curated basket used by the Smart Picks tab.">&#x1F9E0; SMART PICKS</button>
   <button id="btn-verified-alpha" style="background:linear-gradient(135deg,#22d3ee,#0ea5e9);color:#04111f;border:none;border-radius:6px;padding:6px 14px;font-size:12px;font-weight:700;cursor:pointer;box-shadow:0 0 12px rgba(34,211,238,0.25);margin-left:4px" title="Filter Active Picks down to verified prediction-market and auditable pro-trader rows.">Verified Alpha</button>
-  <button id="btn-conviction-picks-hero" type="button" style="background:linear-gradient(135deg,#a855f7,#ec4899);color:#fff;border:none;border-radius:8px;padding:8px 20px;font-size:14px;font-weight:800;cursor:pointer;box-shadow:0 0 18px rgba(168,85,247,0.5),0 0 40px rgba(236,72,153,0.2);margin-left:6px;letter-spacing:0.5px;animation:pulse-glow 2s infinite" title="RECOMMENDED: Show only picks with conviction tier S/A/B, proven strategy x symbol combos, or trust>=6 with fwd_wr>=55%.">&#x1F525; HIGH CONVICTION &#x2B50;</button>
+  <button id="btn-conviction-picks-hero" type="button" style="background:linear-gradient(135deg,#a855f7,#ec4899);color:#fff;border:none;border-radius:8px;padding:8px 20px;font-size:14px;font-weight:800;cursor:pointer;box-shadow:0 0 18px rgba(168,85,247,0.5),0 0 40px rgba(236,72,153,0.2);margin-left:6px;letter-spacing:0.5px;animation:pulse-glow 2s infinite" title="RECOMMENDED (all asset classes): Applies hc_filter.js gates + stamped S/A/B tier path. Does not restrict to crypto — Asset filter stays All. Purple row highlight = legacy elite crypto symbol+strategy overlay.">&#x1F525; HIGH CONVICTION &#x2B50;</button>
   <style>@keyframes pulse-glow{0%,100%{box-shadow:0 0 18px rgba(168,85,247,0.5),0 0 40px rgba(236,72,153,0.2)}50%{box-shadow:0 0 24px rgba(168,85,247,0.7),0 0 50px rgba(236,72,153,0.35)}}</style>
   <label style="display:inline-flex;align-items:center;gap:4px;margin-left:8px;font-size:12px;color:var(--text-dim);cursor:pointer"><input type="checkbox" id="f-hide-no-price" checked onchange="if(typeof onFilterChange==='function')onFilterChange()">Hide No-Price</label>
   <button id="btn-clear-filters" style="background:var(--card);color:var(--text-dim);border:1px solid var(--border);border-radius:6px;padding:6px 12px;font-size:12px;cursor:pointer;margin-left:4px;">Clear All</button>
@@ -10163,7 +10163,9 @@ if (_btnMimo) _btnMimo.addEventListener('click', () => {
 // HIGH CONVICTION — two toolbar buttons share one handler (avoid duplicate id=getElementById dead button)
 function applyHighConvictionPreset() {
   resetPickFilters();
-  el('f-asset').value = 'CRYPTO';
+  // All asset classes — passesHighConvictionPick() in hc_filter.js already applies
+  // per-class trust / fwd_wr / tier rules (see docs/HIGH_CONVICTION_FILTER.md).
+  el('f-asset').value = '';
   el('f-sort').value = 'score_desc';
   window._convictionOnlyFilter = true;
   document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));

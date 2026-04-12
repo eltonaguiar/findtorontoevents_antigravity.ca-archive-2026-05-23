@@ -70,11 +70,15 @@ Criteria derived from analysis of `antigravity_closed_picks_2026-04-07.csv`:
 
 ## Usage in Code
 
+Implementation lives in **`audit_dashboard/hc_filter.js`** (`passesHighConvictionPick`, `filterHighConvictionOrdered`), loaded before the inline dashboard script in `audit_dashboard/template.html`.
+
+The **HIGH CONVICTION** toolbar preset sets `_convictionOnlyFilter` and leaves the **Asset** dropdown on **All** so equity/forex/commodity rows that pass the same gates are visible (not crypto-only). A separate cosmetic highlight still emphasizes historic elite **crypto** symbol+strategy pairs in the table.
+
 ```javascript
-// Filter function in audit_dashboard/template.html
+// Shared filter (browser + Node tests)
 function passesHighConvictionPick(pick) {
-  // Returns true if pick passes any asset-class-specific criteria
-  // Used by: btn-conviction-picks-hero button click handler
+  if (evaluateHcGates1to9(pick, {})) return true;
+  return passesStampedTierSupplementalPath(pick);
 }
 ```
 

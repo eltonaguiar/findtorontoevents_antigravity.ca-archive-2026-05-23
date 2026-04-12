@@ -1036,6 +1036,15 @@ Focus: Multi-TF trend/vol confluence, volume breakout, session momentum, volume 
 | 11 | `forex_logistic_direction` | Logistic regression direction | Major pairs |
 | 12 | `forex_rsi2_mean_reversion` | RSI-2 mean reversion | Major pairs |
 
+### Baby — Forex / gold rehab (2026-04-12, pending validation)
+
+| Strategy | File | Scope |
+|----------|------|--------|
+| `ForexBbMrRehabV1Strategy` | `baby_strategies/forex_bb_mr_rehab_v1.py` | Bollinger MR on EUR/GBP/AUD *USDT* proxies — rehabilitation candidate for weak FOREX class stats |
+| `PaxgBollingerMrRehabStrategy` | `baby_strategies/paxg_bollinger_mr_rehab.py` | Tokenized gold (PAXGUSDT) MR — sparse COMMODITY history in closed CSV |
+
+Registered in `incubator/backtest_team/forward_signal_scanner.py` with `survivor_validated: false` until walk-forward + Monte Carlo pass.
+
 ---
 
 # PART III — EQUITY & OPTIONS STRATEGIES

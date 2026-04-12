@@ -81,6 +81,38 @@ TIER1_STRATEGIES = {
             "symbols_profitable": "17/24",
         },
     },
+    "ForexBbMrRehabV1Strategy": {
+        "file": "baby_strategies/forex_bb_mr_rehab_v1.py",
+        "agent": "rehab_pipeline",
+        "best_pair": "EURUSDT",
+        "best_params": {"tp_atr_mult": 2.5, "sl_atr_mult": 1.5},
+        "tier1_sharpe": 0.0,
+        "passed_pairs": ["EURUSDT", "GBPUSDT", "AUDUSDT"],
+        "survivor_validated": False,
+        "validation_stats": {
+            "trades": 0,
+            "wr": 0.0,
+            "p_value": 1.0,
+            "symbols_profitable": "pending",
+            "rehab_note": "FOREX class — Bollinger MR rehab per TESTING_PROTOCOL §7",
+        },
+    },
+    "PaxgBollingerMrRehabStrategy": {
+        "file": "baby_strategies/paxg_bollinger_mr_rehab.py",
+        "agent": "rehab_pipeline",
+        "best_pair": "PAXGUSDT",
+        "best_params": {"tp_atr_mult": 2.2, "sl_atr_mult": 1.4},
+        "tier1_sharpe": 0.0,
+        "passed_pairs": ["PAXGUSDT"],
+        "survivor_validated": False,
+        "validation_stats": {
+            "trades": 0,
+            "wr": 0.0,
+            "p_value": 1.0,
+            "symbols_profitable": "pending",
+            "rehab_note": "COMMODITY/gold proxy — low historical sample; walk-forward required",
+        },
+    },
     # RSIVolumeMeanReversion already exists but wasn't registered — now it is
     "RSIVolumeMeanReversionStrategy": {
         "file": "baby_strategies/rsi_volume_mean_reversion.py",
