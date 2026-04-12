@@ -51,6 +51,10 @@ jobs:
           set ssl:verify-certificate no
           set net:timeout 30
           set net:max-retries 3
+          # 2026-04-12: abort on command failure. Previously a silent 'cd'
+          # failure dumped competition-*.json at the FTP root instead of
+          # /findtorontoevents.ca/STOCKS/competition/.
+          set cmd:fail-exit yes
 
           # Create directories
           mkdir -p $REMOTE_BASE/STOCKS/competition
@@ -162,6 +166,10 @@ jobs:
           set ssl:verify-certificate no
           set net:timeout 30
           set net:max-retries 3
+          # 2026-04-12: abort on command failure. Previously a silent 'cd'
+          # failure dumped competition-*.json at the FTP root instead of
+          # /findtorontoevents.ca/STOCKS/competition/.
+          set cmd:fail-exit yes
 
           # Audit dashboard files
           mkdir -p $REMOTE_BASE/audit_dashboard
