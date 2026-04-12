@@ -10278,6 +10278,165 @@ def generate():
         del b["loss_pnl"]
 
     # =========================================================================
+    # Hourly Performance by Asset Class (last 24 hours)
+    # =========================================================================
+    def _compute_hourly_performance_24h(
+        active: list[dict],
+        recent_closed: list[dict],
+        now_iso: str,
+    ) -> dict:
+        """Compute per-hour performance breakdown by asset class for the last 24h."""
+        try:
+            now_dt = datetime.fromisoformat(now_iso.replace("Z", "+00:00"))
+            if now_dt.tzinfo is None:
+                now_dt = now_dt.replace(tzinfo=timezone.utc)
+        except Exception:
+            now_dt = datetime.now(timezone.utc)
+
+        cutoff = now_dt - timedelta(hours=24)
+        hours: list[dict] = []
+        all_acs: set[str] = set()
+
+        for i in range(24):
+            h_start = cutoff + timedelta(hours=i)
+            h_end = h_start + timedelta(hours=1)
+            h_label = h_start.strftime("%Y-%m-%d %H:00")
+
+            # Active picks created in this hour
+            h_active = []
+            for p in active:
+                try:
+                    t = p.get("created_at") or p.get("timestamp") or ""
+                    if not t:
+                        continue
+                    pt = datetime.fromisoformat(t.replace("Z", "+00:00"))
+                    if pt.tzinfo is None:
+                        pt = pt.replace(tzinfo=timezone.utc)
+                    if h_start <= pt < h_end:
+                        h_active.append(p)
+                except Exception:
+                    pass
+
+            # Closed picks resolved in this hour
+            h_closed = []
+            for p in recent_closed:
+                try:
+                    t = p.get("closed_at") or ""
+                    if not t:
+                        continue
+                    pt = datetime.fromisoformat(t.replace("Z", "+00:00"))
+                    if pt.tzinfo is None:
+                        pt = pt.replace(tzinfo=timezone.utc)
+                    if h_start <= pt < h_end:
+                        h_closed.append(p)
+                except Exception:
+                    pass
+
+            # Group by asset class
+            ac_data: dict[str, dict] = {}
+            all_picks = h_active + h_closed
+            for p in all_picks:
+                ac = p.get("asset_class") or "CRYPTO"
+                if ac not in ac_data:
+                    ac_data[ac] = {
+                        "wins": 0, "losses": 0, "flat": 0,
+                        "pnl": 0.0, "win_pnl": 0.0, "loss_pnl": 0.0,
+                        "active_count": 0,
+                    }
+                    all_acs.add(ac)
+                d = ac_data[ac]
+                if p.get("status") == "OPEN":
+                    d["active_count"] += 1
+                else:
+                    pnl = float(p.get("pnl_pct") or 0)
+                    d["pnl"] += pnl
+                    if pnl > 0:
+                        d["wins"] += 1
+                        d["win_pnl"] += pnl
+                    elif pnl < 0:
+                        d["losses"] += 1
+                        d["loss_pnl"] += pnl
+                    else:
+                        d["flat"] += 1
+
+            # Finalize metrics per asset class
+            by_asset_class: dict[str, dict] = {}
+            for ac, d in ac_data.items():
+                total = d["wins"] + d["losses"] + d["flat"]
+                by_asset_class[ac] = {
+                    "active": d["active_count"],
+                    "new": len(h_active),
+                    "wins": d["wins"],
+                    "losses": d["losses"],
+                    "flat": d["flat"],
+                    "total": total,
+                    "win_rate": round(d["wins"] / total * 100, 1) if total > 0 else None,
+                    "pnl": round(d["pnl"], 2),
+                    "avg_win": round(d["win_pnl"] / d["wins"], 2) if d["wins"] > 0 else None,
+                    "avg_loss": round(abs(d["loss_pnl"]) / d["losses"], 2) if d["losses"] > 0 else None,
+                }
+
+            total_wins = sum(d["wins"] for d in ac_data.values())
+            total_losses = sum(d["losses"] for d in ac_data.values())
+            total_flat = sum(d["flat"] for d in ac_data.values())
+            total_trades = total_wins + total_losses + total_flat
+            total_pnl = sum(d["pnl"] for d in ac_data.values())
+
+            hours.append({
+                "hour": h_label,
+                "hour_unix": int(h_start.timestamp()),
+                "new_picks": len(h_active),
+                "closed_picks": len(h_closed),
+                "wins": total_wins,
+                "losses": total_losses,
+                "flat": total_flat,
+                "total": total_trades,
+                "win_rate": round(total_wins / total_trades * 100, 1) if total_trades > 0 else None,
+                "pnl": round(total_pnl, 2),
+                "by_asset_class": by_asset_class,
+            })
+
+        # Summary totals by asset class across all 24 hours
+        ac_totals: dict[str, dict] = {}
+        for h in hours:
+            for ac, d in h["by_asset_class"].items():
+                if ac not in ac_totals:
+                    ac_totals[ac] = {
+                        "wins": 0, "losses": 0, "flat": 0,
+                        "active": 0, "new": 0, "pnl": 0.0,
+                    }
+                t = ac_totals[ac]
+                t["wins"] += d["wins"]
+                t["losses"] += d["losses"]
+                t["flat"] += d["flat"]
+                t["active"] += d["active"]
+                t["new"] += d["new"]
+                t["pnl"] += d["pnl"]
+
+        summary_by_ac: dict[str, dict] = {}
+        for ac, t in ac_totals.items():
+            total = t["wins"] + t["losses"] + t["flat"]
+            summary_by_ac[ac] = {
+                "active": t["active"],
+                "new": t["new"],
+                "wins": t["wins"],
+                "losses": t["losses"],
+                "flat": t["flat"],
+                "total": total,
+                "win_rate": round(t["wins"] / total * 100, 1) if total > 0 else None,
+                "pnl": round(t["pnl"], 2),
+            }
+
+        return {
+            "hours": hours,
+            "summary_by_asset_class": summary_by_ac,
+            "generated_at": now_iso,
+            "cutoff_hours": 24,
+        }
+
+    hourly_24h = _compute_hourly_performance_24h(active, recent_closed, now)
+
+    # =========================================================================
     # Strategy Pruning: Remove noise / dead strategies from dashboard payload
     # =========================================================================
     _strat_pnl = defaultdict(lambda: {"wins": 0, "losses": 0, "total": 0, "pnl": 0.0})
@@ -11042,6 +11201,7 @@ def generate():
         "portfolios": portfolios,
         "performance": {
             "by_asset_class": ac_breakdown,
+            "hourly_24h": hourly_24h,
         },
         "backtest_vs_forward": bt_vs_fwd,
         "hf_decay_watchlist": hf_decay_watchlist,

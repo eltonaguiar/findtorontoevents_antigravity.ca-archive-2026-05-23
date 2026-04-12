@@ -1,0 +1,101 @@
+name: Audit Drift Telemetry
+
+on:
+  push:
+    paths:
+      - 'audit_dashboard/**'
+      - 'tools/drift/**'
+      - 'config/drift_params.json'
+      - 'config/asset_class_map.json'
+  schedule:
+    - cron: '10 * * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  drift:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
+      - name: Setup PowerShell
+        uses: PowerShell/PowerShell@v1
+        with:
+          version: '7.4.x'
+
+      - name: Ensure directories
+        run: |
+          mkdir -p tmp
+          mkdir -p audit_dashboard/data/drift_snapshots
+
+      - name: Build canonical backtest-forward drift report
+        run: |
+          python tools/drift/build_backtest_forward_drift.py \
+            --input audit_dashboard/data/dashboard_data.json \
+            --output tmp/backtest_forward_drift_analysis.json \
+            --snapshot-dir audit_dashboard/data/drift_snapshots
+
+      - name: Validate backtest integrity
+        shell: pwsh
+        run: |
+          ./tools/drift/validate_backtest_integrity.ps1 \
+            -InputPath tmp/backtest_forward_drift_analysis.json \
+            -OutputPath tmp/backtest_forward_drift_analysis.validated.json \
+            -SnapshotDir audit_dashboard/data/drift_snapshots \
+            -LogPath audit_dashboard/data/backtest_integrity.log \
+            -StrictZeroBtWr \
+            -FailOnError
+
+      - name: Compute dynamic drift score
+        run: |
+          node tools/drift/compute_dynamic_drift_score.js \
+            --input audit_dashboard/data/hourly_asset_class_24h_report.json \
+            --config config/drift_params.json \
+            --output audit_dashboard/data/drift_scores_latest.json
+      - name: Trigger probation actions
+        shell: pwsh
+        run: |
+          ./tools/drift/trigger_probation_actions.ps1 \
+            -DriftScorePath audit_dashboard/data/drift_scores_latest.json \
+            -OutputPath tmp/strategy_probation_state.json \
+            -ConsecutiveHoursThreshold 2 \
+            -LogPath tmp/probation_actions.log
+
+
+      - name: Export drift metrics (Prometheus format)
+        shell: pwsh
+        run: |
+          ./tools/drift/export_drift_metrics.ps1 \
+            -DriftScorePath audit_dashboard/data/drift_scores_latest.json \
+            -IntegrityPath tmp/backtest_forward_drift_analysis.validated.json \
+            -OutputPromPath audit_dashboard/data/drift_metrics.prom
+
+      - name: Upload telemetry artifacts
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: audit-drift-telemetry
+          path: |
+            tmp/backtest_forward_drift_analysis.validated.json
+            audit_dashboard/data/backtest_integrity.log
+            audit_dashboard/data/drift_scores_latest.json
+            audit_dashboard/data/drift_metrics.prom
+            audit_dashboard/data/hourly_asset_class_24h_report.json
+            tmp/strategy_probation_state.json
+            tmp/probation_actions.log
+          if-no-files-found: warn

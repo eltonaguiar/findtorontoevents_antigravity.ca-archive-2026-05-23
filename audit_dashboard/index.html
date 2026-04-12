@@ -8349,6 +8349,112 @@ function renderOverview() {
     </tr></thead><tbody>${acRows}</tbody></table>
     </div>
 
+    ${(function() {
+      const h24 = D.performance?.hourly_24h;
+      if (!h24 || !h24.hours) return '';
+      const hours = h24.hours;
+      const summary = h24.summary_by_asset_class || {};
+      const nowTs = Date.now();
+      const allACs = Object.keys(summary);
+      if (allACs.length === 0) return '';
+      allACs.sort();
+      function cellColor(wr, pnl) {
+        if (wr == null && pnl == null) return 'rgba(30,41,59,0.3)';
+        if (wr == null) return pnl >= 0 ? 'rgba(22,163,74,0.15)' : 'rgba(220,38,38,0.15)';
+        if (wr >= 60) return 'rgba(22,163,74,0.25)';
+        if (wr >= 50) return 'rgba(132,204,22,0.15)';
+        if (wr >= 40) return 'rgba(234,179,8,0.15)';
+        return 'rgba(220,38,38,0.15)';
+      }
+      function cellText(wr, pnl, total) {
+        const parts = [];
+        if (total != null && total > 0) parts.push(total + 'T');
+        if (wr != null) parts.push(Math.round(wr) + '%');
+        if (pnl != null && pnl !== 0) parts.push((pnl >= 0 ? '+' : '') + pnl.toFixed(1) + '%');
+        return parts.join(' ');
+      }
+      function isRecent(hourTs) {
+        const hDate = new Date(hourTs * 1000);
+        const diffMs = nowTs - hDate.getTime();
+        return diffMs < 3600000;
+      }
+      const acHdrs = allACs.map(ac => {
+        const sum = summary[ac] || {};
+        const total = (sum.total || 0);
+        const wr = sum.win_rate;
+        const pnl = sum.pnl;
+        const newP = sum.new || 0;
+        const bg = cellColor(wr, pnl);
+        return '<th class="num" style="background:' + bg + ';min-width:70px;max-width:90px">' +
+          '<div style="font-size:10px;color:var(--text-dim)">' + newP + ' new</div>' +
+          '<div>' + acBadge(ac) + '</div>' +
+          '<div style="font-size:10px">' + (wr != null ? wr + '%WR' : '-') + '</div>' +
+          '<div style="font-size:10px;color:' + (pnl >= 0 ? 'var(--green)' : 'var(--red)') + '">' +
+          (pnl != null ? (pnl >= 0 ? '+' : '') + pnl + '%' : '-') + '</div></th>';
+      }).join('');
+
+      const rows = hours.map(h => {
+        const hourTs = h.hour_unix || 0;
+        const isCurrent = isRecent(hourTs);
+        const hourLabel = h.hour ? h.hour.split(' ')[1] : '';
+        const labelStyle = isCurrent ? 'background:rgba(59,130,246,0.2);color:var(--cyan)' : 'color:var(--text-dim)';
+        const cells = allACs.map(ac => {
+          const d = h.by_asset_class?.[ac] || {};
+          const total = d.total || 0;
+          const wr = d.win_rate;
+          const pnl = d.pnl;
+          const active = d.active || 0;
+          const newP = d.new || 0;
+          const bg = total > 0 || active > 0 ? cellColor(wr, pnl) : '';
+          const display = total > 0 || active > 0 ? cellText(wr, pnl, total) : (isCurrent ? 'LIVE' : '');
+          return '<td class="num" style="background:' + bg + ';' + (isCurrent ? 'font-weight:700;' : '') + '">' + display + '</td>';
+        }).join('');
+        const tWins = h.wins || 0;
+        const tLosses = h.losses || 0;
+        const tTotal = h.total || 0;
+        const tPnl = h.pnl || 0;
+        const tWr = h.win_rate;
+        const totBg = cellColor(tWr, tPnl);
+        return '<tr' + (isCurrent ? ' style="box-shadow:0 0 8px rgba(59,130,246,0.4)"' : '') + '>' +
+          '<td class="num" style="' + labelStyle + ';white-space:nowrap">' + hourLabel + '</td>' +
+          '<td class="num" style="background:' + totBg + '">' + tTotal + '</td>' +
+          '<td class="num" style="color:var(--green)">' + (tWins || '') + '</td>' +
+          '<td class="num" style="color:var(--red)">' + (tLosses || '') + '</td>' +
+          '<td class="num" style="background:' + totBg + '">' + (tWr != null ? tWr + '%' : '') + '</td>' +
+          '<td class="num" style="background:' + totBg + ';color:' + (tPnl >= 0 ? 'var(--green)' : 'var(--red)') + '">' + (tPnl !== 0 ? ((tPnl >= 0 ? '+' : '') + tPnl) : '') + '%</td>' +
+          cells + '</tr>';
+      }).join('');
+
+      return `
+    <div style="cursor:pointer;display:flex;align-items:center;gap:8px;margin:20px 0 8px" onclick="var t=document.getElementById('ov-hourly-body');t.style.display=t.style.display==='none'?'block':'none';this.querySelector('.ov-arrow').textContent=t.style.display==='none'?'\u25B6':'\u25BC'">
+      <span class="ov-arrow" style="font-size:12px;color:var(--text-dim)">\u25BC</span>
+      <h2 style="margin:0">Hourly Performance by Asset Class <span style="font-size:12px;color:var(--text-dim);font-weight:400">-- Last 24 Hours</span></h2>
+    </div>
+    <div id="ov-hourly-body">
+    <p style="color:var(--text-dim);font-size:12px;margin:0 0 8px">Each cell shows trades closed in that hour. Color = win rate: <span style="color:var(--green)">green 60%+</span>, <span style="color:#84cc16">yellow 50%+</span>, <span style="color:#eab308">amber 40%+</span>, <span style="color:var(--red)">red below</span>. Current hour highlighted.</p>
+    <div style="overflow-x:auto">
+    <table class="data-table" style="min-width:0;white-space:nowrap"><thead><tr>
+      <th style="min-width:60px">Hour (UTC)</th>
+      <th class="num">Total</th>
+      <th class="num" style="color:var(--green)">Wins</th>
+      <th class="num" style="color:var(--red)">Loss</th>
+      <th class="num">WR</th>
+      <th class="num">PnL</th>
+      ${acHdrs}
+    </tr></thead><tbody>${rows}</tbody></table>
+    </div>
+    <div style="display:flex;gap:24px;margin:12px 0 0;flex-wrap:wrap">
+      <div style="font-size:11px;color:var(--text-dim)">
+        <strong>Summary (24h):</strong>
+        Total: <strong>${hours.reduce((a,h)=>a+(h.total||0),0)}</strong> trades,
+        WR: <strong>${h24.summary_by_asset_class ? (Object.values(h24.summary_by_asset_class).reduce((a,s)=>a+(s.wins||0),0) / Math.max(1,Object.values(h24.summary_by_asset_class).reduce((a,s)=>a+(s.total||0),0)) * 100).toFixed(1) : '-'}%</strong>,
+        PnL: <strong style="color:${hours.reduce((a,h)=>a+(h.pnl||0),0)>=0?'var(--green)':'var(--red)'}">${(hours.reduce((a,h)=>a+(h.pnl||0),0) >= 0 ? '+' : '') + hours.reduce((a,h)=>a+(h.pnl||0),0).toFixed(2)}%</strong>
+      </div>
+    </div>
+    </div>
+      `;
+    })()}
+
     <div style="cursor:pointer;display:flex;align-items:center;gap:8px;margin:20px 0 8px" onclick="var t=document.getElementById('ov-leaderboard-body');t.style.display=t.style.display==='none'?'block':'none';this.querySelector('.ov-arrow').textContent=t.style.display==='none'?'\u25B6':'\u25BC'">
       <span class="ov-arrow" style="font-size:12px;color:var(--text-dim)">\u25BC</span>
       <h2 style="margin:0">System Leaderboard <span style="font-size:12px;color:var(--text-dim);font-weight:400">-- Composite Ranking (min 5 closed trades)</span></h2>
