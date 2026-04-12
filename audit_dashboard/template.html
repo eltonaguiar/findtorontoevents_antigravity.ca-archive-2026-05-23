@@ -1467,6 +1467,36 @@ function showStrategyPopup(iconElem, strategyName) {
 // External data/dashboard_data.json is loaded in init() via async fetch only.
 // Sync XHR was removed: it blocked the main thread for seconds on large JSON (mobile "page unresponsive").
 let D = window.DASHBOARD_DATA || {};
+// 2026-04-12: global SPORTS filter — drop SPORTS picks before any downstream
+// render path sees them. Prior approach filtered SPORTS in ~20 individual render
+// sites which was error-prone (new render paths leaked SPORTS). Single
+// data-load-level filter is safer.
+// User directive: "ensure sports is removed from findtorontoevents.ca/audit"
+function _applyGlobalSportsFilter() {
+  if (!D || !D.picks) return;
+  function isSports(p) {
+    var ac = String((p && (p.asset_class || p.category)) || '').toUpperCase();
+    return ac === 'SPORTS' || ac === 'SPORT' || ac === 'BETTING';
+  }
+  var filtered = 0;
+  if (Array.isArray(D.picks.active)) {
+    var beforeA = D.picks.active.length;
+    D.picks.active = D.picks.active.filter(function(p) { return !isSports(p); });
+    filtered += (beforeA - D.picks.active.length);
+  }
+  if (Array.isArray(D.picks.recent_closed)) {
+    var beforeC = D.picks.recent_closed.length;
+    D.picks.recent_closed = D.picks.recent_closed.filter(function(p) { return !isSports(p); });
+    filtered += (beforeC - D.picks.recent_closed.length);
+  }
+  if (Array.isArray(D.picks.active_raw)) {
+    D.picks.active_raw = D.picks.active_raw.filter(function(p) { return !isSports(p); });
+  }
+  if (filtered > 0 && typeof console !== 'undefined' && console.log) {
+    console.log('[sports-filter] dropped ' + filtered + ' SPORTS picks at data load');
+  }
+}
+_applyGlobalSportsFilter();
 let _auditDataSource = (D && D.generated_at) ? 'embedded' : 'none';
 let _auditDataSourceNote = (D && D.generated_at) ? 'Using embedded dashboard payload from the page HTML.' : 'No dashboard payload loaded yet.';
 
@@ -1502,6 +1532,7 @@ async function loadExternalDashboardDataIfFresher() {
     if (!_embedded || !_embedded.generated_at || _ext.generated_at > _embedded.generated_at || _extActive > _embActive) {
       window.DASHBOARD_DATA = _ext;
       D = _ext;
+      _applyGlobalSportsFilter();
       usedSiteJson = true;
       setAuditDataSource('site_json', 'Loaded from same-origin /audit/data/dashboard_data.json.');
       console.log('[Audit] Using external data (' + _extActive + ' active picks, generated ' + new Date(_ext.generated_at).toLocaleString('en-US', {timeZone:'America/New_York',month:'short',day:'numeric',hour:'numeric',minute:'2-digit',hour12:true}) + ' EST)');
@@ -8197,7 +8228,7 @@ function renderOverview() {
       Object.keys(b.closed).forEach(function(k){ allAC[k] = true; });
     });
     var acList = Object.keys(allAC).sort();
-    var acColors = {CRYPTO:'#f7931a',EQUITY:'#60a5fa',FOREX:'#a78bfa',COMMODITY:'#22c55e',BOND:'#6b7280',ETF:'#06b6d4',FUTURES:'#ec4899',SPORTS:'#f59e0b',OTHER:'#9ca3af'};
+    var acColors = {CRYPTO:'#f7931a',EQUITY:'#60a5fa',FOREX:'#a78bfa',COMMODITY:'#22c55e',BOND:'#6b7280',ETF:'#06b6d4',FUTURES:'#ec4899',OTHER:'#9ca3af'};
 
     function fmtBucketTime(d) {
       var h = d.getUTCHours(); var m = d.getUTCMinutes();
