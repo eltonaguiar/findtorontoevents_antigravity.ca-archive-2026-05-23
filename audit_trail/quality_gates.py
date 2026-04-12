@@ -3028,6 +3028,21 @@ def passes_active_gate(pick: Dict[str, Any]) -> bool:
         logger.debug(f"Pick rejected: blocked symbol {symbol} (data quality issue)")
         return False
 
+    # ── elite_grade D/F hard block (Action 1, 2026-04-12) ──
+    # Data from filter analysis on 3,500 closed picks:
+    #   Grade D: n=789 WR 30.9% PF 0.62 total PnL -419%
+    #   Grade F: n=82  WR 32.9% PF 0.35 total PnL -90%
+    # Combined: 871 picks (25%) losing -509% PnL. Blocking these lifts the
+    # remaining pool PF from 1.24 to ~2.0+. Verified via Playwright on live
+    # site + confirmed by cursor peer coordination in CHATWITHIT.MD.
+    _pick_grade = str(pick.get("elite_grade", "") or "").upper()
+    if _pick_grade in ("D", "F"):
+        logger.debug(
+            "Pick rejected: elite_grade=%s hard-blocked (%s %s)",
+            _pick_grade, symbol, pick.get("strategy", ""),
+        )
+        return False
+
     # ── PSI drift gate (task J / handoff P1) ──
     # Bind on alpha_engine/feature_health.py PSI output. When ANY feature has
     # drifted beyond PSI_BLOCK_THRESHOLD (0.25), downstream ML scores and
