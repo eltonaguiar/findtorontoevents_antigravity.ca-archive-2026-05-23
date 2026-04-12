@@ -754,6 +754,59 @@ BLOCKED_SYMBOLS = {
     "TSLA",  # n=15, 26.7% WR, -24.4% PnL (Auto/tech)
 }
 
+# ─────────────────────────────────────────────────────────────────────
+# Corrupted outcome rows (bulk-resolver double-stamp bug 2026-04-10 22:42Z)
+# ─────────────────────────────────────────────────────────────────────
+# On 2026-04-10 22:42Z a bulk outcome resolver wrote a second WON row for
+# 3 kimi_signal_tracking FOREX picks already resolved as LOST. The fake
+# rows have id=MISSING, confidence=9.9999 (should be [0,1]), empty strategy
+# field, and PnL physically impossible for unleveraged spot FX.
+# They inflate reported FOREX aggregate from clean PF 1.06 to fake PF 2.04.
+#
+# Root cause: missing uniqueness constraint on outcome ledger + suspected
+# unit-conversion bug in resolver. See the resolver investigation notes:
+#   make_pick_id() at audit_trail/universal_pick_resolver.py:372-376 does NOT
+#   include entry_price in its composite key, allowing retry loops to
+#   re-resolve the same physical pick as a new row.
+#
+# Forensic reports:
+#   updates/2026-04-11-forex-data-integrity-spot-check.md   (peer cursor)
+#   updates/2026-04-11-non-crypto-pattern-mining.md         (findings)
+#
+# Client-side mirror: audit_dashboard/template.html::_CORRUPTED_OUTCOME_ROWS
+# (PR #87 merged 2026-04-12).
+#
+# Tuple key: (symbol, timestamp, entry_price, direction, source_system, pnl_pct)
+# The underlying rows are NOT deleted from dashboard_data.json — reversible quarantine only.
+CORRUPTED_OUTCOME_ROWS = frozenset({
+    ("USDCAD=X", "2026-03-24 16:54:37", 1.37709, "BUY", "kimi_signal_tracking", 40.45),
+    ("EURUSD=X", "2026-03-13 19:07:51", 1.14338, "BUY", "kimi_signal_tracking", 66.76),
+    ("AUDUSD=X", "2026-03-13 16:16:18", 0.70028, "BUY", "kimi_signal_tracking", 95.58),
+})
+
+
+def is_corrupted_outcome_row(pick: dict) -> bool:
+    """Return True if pick matches a known-corrupted outcome row.
+
+    Used by display/aggregation layers to drop picks that should have been
+    deduplicated at outcome resolution time. Matches on the composite
+    (symbol, timestamp, entry_price, direction, source_system, pnl_pct) key.
+
+    Callers: audit_trail/outcome_aggregator.py, any stat computation path.
+    """
+    try:
+        key = (
+            pick.get("symbol"),
+            pick.get("timestamp"),
+            float(pick.get("entry_price")) if pick.get("entry_price") is not None else None,
+            pick.get("direction"),
+            pick.get("source_system"),
+            float(pick.get("pnl_pct")) if pick.get("pnl_pct") is not None else None,
+        )
+        return key in CORRUPTED_OUTCOME_ROWS
+    except (TypeError, ValueError):
+        return False
+
 # ── Dashboard Visibility Filters: Hard-rejects that suppress picks ──
 
 # BLOCKED_SOURCE_SYSTEMS: Statistically proven losers (10+ trades, negative PnL, PF < 1.0)
