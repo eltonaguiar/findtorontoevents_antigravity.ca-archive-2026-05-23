@@ -200,6 +200,47 @@ def equity_macro_gate(
 # VIX CONFIDENCE ADJUSTER
 # ---------------------------------------------------------------------------
 
+def vix_hard_block_gate(
+    data: dict[str, pd.DataFrame],
+    strategy_name: str,
+    direction: str,
+) -> tuple[bool, str]:
+    """Hard-block gate for non-contrarian long picks during panic VIX.
+
+    Complements vix_confidence_adj (which soft-reduces confidence) with an
+    explicit hard block so picks produce a visible rejection reason rather
+    than silently sneaking through with a tiny confidence multiplier.
+
+    Blocks iff ALL conditions are true:
+      1. VIX > 30 (panic zone — non-contrarian strategies collapse here)
+      2. Strategy is NOT in _VIX_EXEMPT (contrarian strategies are allowed
+         because they are specifically designed for high-VIX conditions)
+      3. Direction is LONG (shorts are always allowed — high VIX favors them)
+
+    Returns:
+        (True, reason)  — pick allowed
+        (False, reason) — pick blocked, reason string for rejection log
+    """
+    if strategy_name in _VIX_EXEMPT:
+        return True, f"VIX-exempt strategy: {strategy_name}"
+    if str(direction).upper() != "LONG":
+        return True, "SHORT allowed under any VIX"
+    try:
+        vix_df = data.get("^VIX")
+        if vix_df is None or len(vix_df) < 1:
+            return True, "VIX data unavailable, passing"
+        vix = float(vix_df["Close"].iloc[-1])
+    except Exception:
+        return True, "VIX data invalid, passing"
+
+    if vix > 30:
+        return False, (
+            f"VIX panic hard-block: VIX={vix:.1f} > 30, non-contrarian LONG "
+            f"strategies collapse in this zone"
+        )
+    return True, f"VIX={vix:.1f} acceptable"
+
+
 def vix_confidence_adj(
     data: dict[str, pd.DataFrame],
     strategy_name: str = "",
