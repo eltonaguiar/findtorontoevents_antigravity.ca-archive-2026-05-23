@@ -1818,8 +1818,15 @@ def energy_sector_rotation(all_data: dict[str, pd.DataFrame]) -> list[dict]:
 # Per-symbol strategies (called once per symbol)
 COMMODITY_STRATEGIES = {
     "commodity_seasonality": commodity_seasonality,
-    "crude_oil_mean_reversion": crude_oil_mean_reversion,
-    "equity_index_gap_reversion": equity_index_gap_reversion,
+    # KILLED 2026-04-12: crude_oil_mean_reversion — PF 0.94, -30.4% return.
+    # XLE worked via etf_relative_strength; raw CL=F/NG=F did not. NG=F toxic.
+    # Function retained for backtest use; removed from live registry.
+    # See multi_asset/FOCUSED_NONCRYPTO_BACKTEST_REPORT_2026-04-07.md.
+    # "crude_oil_mean_reversion": crude_oil_mean_reversion,
+    # KILLED 2026-04-12: equity_index_gap_reversion — 53.1% WR but PF 0.87,
+    # -55.4% return on 693 trades. Largest negative contributor in non-crypto
+    # backtest (payoff shape inverted). Function retained for backtest use.
+    # "equity_index_gap_reversion": equity_index_gap_reversion,
     "commodity_bollinger_squeeze": commodity_bollinger_squeeze,
 }
 

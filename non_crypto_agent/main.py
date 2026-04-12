@@ -47,7 +47,11 @@ from etf_strategies import (  # noqa: E402
 from forex_strategies import (  # noqa: E402
     asian_range_breakout,
     carry_trade,
-    connors_rsi2_forex,
+    # KILLED 2026-04-12: connors_rsi2_forex — 61.75% WR but PF 0.68, -20.6% return
+    # on 995 forex trades. Classic high-WR-negative-economics trap. See
+    # multi_asset/FOCUSED_NONCRYPTO_BACKTEST_REPORT_2026-04-07.md §"Weak Or
+    # Misleading Edges". Losses pay too much relative to wins.
+    # connors_rsi2_forex,
     cot_positioning_forex,
     cross_sectional_momentum_forex,
     london_session_breakout,
@@ -125,7 +129,8 @@ def generate_picks(data: dict[str, pd.DataFrame]) -> list[dict]:
     picks += carry_trade(data)
     picks += asian_range_breakout(data)
     picks += orb_breakout(data)
-    picks += connors_rsi2_forex(data)
+    # KILLED 2026-04-12: connors_rsi2_forex (see import block)
+    # picks += connors_rsi2_forex(data)
     picks += cross_sectional_momentum_forex(data)
     picks += cot_positioning_forex(data)
     picks += london_session_breakout(data)
