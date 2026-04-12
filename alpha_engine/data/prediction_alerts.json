@@ -1,18 +1,16 @@
 {
   "alerts": [
     {
-      "type": "PSI_SHIFT",
+      "type": "SPC_DEGRADATION",
       "severity": "CRITICAL",
-      "message": "PSI = 1.325 (threshold 0.2) -- prediction distribution has shifted significantly, retrain needed",
-      "timestamp": "2026-04-12T10:21:46.353357+00:00"
+      "message": "Rolling WR 0.000 below LCL 0.001 -- model performance degrading",
+      "timestamp": "2026-04-12T12:09:07.581964+00:00"
     },
     {
-      "type": "OUT_OF_DISTRIBUTION",
-      "severity": "WARNING",
-      "message": "FETUSDT (ml_enhanced_FETUSDT_1d_B_lightgbm) is OOD -- 2 features beyond 3.0 sigma, confidence reduced by 0.05",
-      "symbol": "FETUSDT",
-      "strategy": "ml_enhanced_FETUSDT_1d_B_lightgbm",
-      "timestamp": "2026-04-12T10:21:46.358330+00:00"
+      "type": "PSI_SHIFT",
+      "severity": "CRITICAL",
+      "message": "PSI = 1.709 (threshold 0.2) -- prediction distribution has shifted significantly, retrain needed",
+      "timestamp": "2026-04-12T12:09:07.581964+00:00"
     },
     {
       "type": "OUT_OF_DISTRIBUTION",
@@ -20,15 +18,15 @@
       "message": "HG=F (futures_bb_mean_reversion) is OOD -- 2 features beyond 3.0 sigma, confidence reduced by 0.05",
       "symbol": "HG=F",
       "strategy": "futures_bb_mean_reversion",
-      "timestamp": "2026-04-12T10:21:46.380073+00:00"
+      "timestamp": "2026-04-12T12:09:07.886286+00:00"
     },
     {
       "type": "CONSECUTIVE_LOSSES",
       "severity": "CRITICAL",
-      "message": "Strategy 'quan_engine_scalp' has 45 consecutive losses -- should be auto-paused for 24h (verify risk_controls.py)",
+      "message": "Strategy 'quan_engine_scalp' has 40 consecutive losses -- should be auto-paused for 24h (verify risk_controls.py)",
       "strategy": "quan_engine_scalp",
-      "streak": 45,
-      "timestamp": "2026-04-12T10:21:46.406178+00:00"
+      "streak": 40,
+      "timestamp": "2026-04-12T12:09:07.886890+00:00"
     },
     {
       "type": "CONSECUTIVE_LOSSES",
@@ -36,7 +34,7 @@
       "message": "Strategy 'quan_engine_position' has 13 consecutive losses -- should be auto-paused for 24h (verify risk_controls.py)",
       "strategy": "quan_engine_position",
       "streak": 13,
-      "timestamp": "2026-04-12T10:21:46.406192+00:00"
+      "timestamp": "2026-04-12T12:09:07.886904+00:00"
     },
     {
       "type": "CONSECUTIVE_LOSSES",
@@ -44,33 +42,73 @@
       "message": "Strategy 'quan_engine_swing' has 18 consecutive losses -- should be auto-paused for 24h (verify risk_controls.py)",
       "strategy": "quan_engine_swing",
       "streak": 18,
-      "timestamp": "2026-04-12T10:21:46.406204+00:00"
+      "timestamp": "2026-04-12T12:09:07.886919+00:00"
     },
     {
-      "type": "HERDING_BEHAVIOR",
+      "type": "CONSECUTIVE_LOSSES",
       "severity": "WARNING",
-      "message": "10 consecutive LONG trades system-wide -- possible herding / directional bias",
-      "direction": "LONG",
-      "streak": 10,
-      "timestamp": "2026-04-12T10:21:46.406290+00:00"
+      "message": "Strategy 'ml_enhanced_STRKUSDT_15m_D_ensemble_stack' has 7 consecutive losses -- should be auto-paused for 24h (verify risk_controls.py)",
+      "strategy": "ml_enhanced_STRKUSDT_15m_D_ensemble_stack",
+      "streak": 7,
+      "timestamp": "2026-04-12T12:09:07.886960+00:00"
+    },
+    {
+      "type": "CONSECUTIVE_LOSSES",
+      "severity": "CRITICAL",
+      "message": "Strategy 'ml_enhanced_DYDXUSDT_15m_D_ensemble_stack' has 14 consecutive losses -- should be auto-paused for 24h (verify risk_controls.py)",
+      "strategy": "ml_enhanced_DYDXUSDT_15m_D_ensemble_stack",
+      "streak": 14,
+      "timestamp": "2026-04-12T12:09:07.886995+00:00"
+    },
+    {
+      "type": "CONSECUTIVE_LOSSES",
+      "severity": "WARNING",
+      "message": "Strategy 'ml_enhanced_POLUSDT_1d_B_lightgbm' has 5 consecutive losses -- should be auto-paused for 24h (verify risk_controls.py)",
+      "strategy": "ml_enhanced_POLUSDT_1d_B_lightgbm",
+      "streak": 5,
+      "timestamp": "2026-04-12T12:09:07.887129+00:00"
+    },
+    {
+      "type": "CONSECUTIVE_LOSSES",
+      "severity": "CRITICAL",
+      "message": "Strategy 'ml_enhanced_TRXUSDT_1d_B_lightgbm' has 18 consecutive losses -- should be auto-paused for 24h (verify risk_controls.py)",
+      "strategy": "ml_enhanced_TRXUSDT_1d_B_lightgbm",
+      "streak": 18,
+      "timestamp": "2026-04-12T12:09:07.887148+00:00"
+    },
+    {
+      "type": "CONSECUTIVE_LOSSES",
+      "severity": "CRITICAL",
+      "message": "Strategy 'stochrsi_macd_combo' has 11 consecutive losses -- should be auto-paused for 24h (verify risk_controls.py)",
+      "strategy": "stochrsi_macd_combo",
+      "streak": 11,
+      "timestamp": "2026-04-12T12:09:07.887185+00:00"
+    },
+    {
+      "type": "CONSECUTIVE_LOSSES",
+      "severity": "CRITICAL",
+      "message": "Strategy 'unknown' has 39 consecutive losses -- should be auto-paused for 24h (verify risk_controls.py)",
+      "strategy": "unknown",
+      "streak": 39,
+      "timestamp": "2026-04-12T12:09:07.887583+00:00"
     }
   ],
   "summary": {
-    "total_alerts": 7,
-    "critical": 4,
+    "total_alerts": 12,
+    "critical": 9,
     "warning": 3,
     "info": 0,
     "sizing_multiplier": 0.5
   },
   "spc": {
-    "status": "NORMAL",
-    "rolling_wr": 0.05,
-    "center_line": 0.2143
+    "status": "DEGRADATION",
+    "rolling_wr": 0.0,
+    "center_line": 0.3115
   },
   "prediction_dist": {
-    "psi": 1.3248,
-    "mean_shift": 0.0134,
-    "current_var": 0.0152
+    "psi": 1.7091,
+    "mean_shift": 0.0012,
+    "current_var": 0.0146
   },
-  "updated_at": "2026-04-12T10:21:46.353357+00:00"
+  "updated_at": "2026-04-12T12:09:07.581964+00:00"
 }
