@@ -1,0 +1,39 @@
+name: Claude Gainer Short-Term Hourly Validate
+
+on:
+  schedule:
+    - cron: "15 * * * *"  # hourly
+  workflow_dispatch:
+
+concurrency:
+  group: claude-gainer-shortterm-hourly-validate
+  cancel-in-progress: false
+
+env:
+  PYTHONUNBUFFERED: 1
+
+jobs:
+  validate:
+    runs-on: ${{ vars.ACTIONS_RUNNER_LABEL || 'ubuntu-latest' }}
+    timeout-minutes: 10
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Python
+        uses: actions/setup-python@v5
+        with:
+          update-environment: false
+          python-version: "3.11"
+
+      - name: Run Claude Gainer short-term validator
+        run: python tools/validate_claude_gainer_short_term.py
+
+      - name: Upload validation artifact
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: claude-gainer-shortterm-validation-${{ github.run_number }}
+          path: alpha_engine/data/claude_gainer_short_term_validation.json
+          retention-days: 14
