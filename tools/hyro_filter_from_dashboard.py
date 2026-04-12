@@ -30,7 +30,111 @@ from urllib.request import Request, urlopen
 WORKSPACE = Path(__file__).resolve().parent.parent
 DEFAULT_OUTPUT = WORKSPACE / "audit_dashboard" / "data" / "hyrotrader_picks.json"
 DEFAULT_DASHBOARD_LOCAL = WORKSPACE / "audit_dashboard" / "data" / "dashboard_data.json"
+DEFAULT_JOURNAL = WORKSPACE / "audit_dashboard" / "data" / "hyrotrader_journal.json"
 MERGE_DEFAULTS_JSON = Path(__file__).resolve().parent / "hyrotrader_merge_defaults.json"
+
+# 2026-04-11: mirror of alpha_engine/smart_picks_engine._apply_winrate_filter.
+# Hyrotrader picks should get the same label normalization + confidence gate
+# + blacklist treatment as the smart_picks pool. Config lives in
+# alpha_engine/data/winrate_filter_config.json.
+_WINRATE_CFG_PATH = WORKSPACE / "alpha_engine" / "data" / "winrate_filter_config.json"
+_WINRATE_FILTER_MODE = os.environ.get("WINRATE_FILTER_MODE", "shadow").lower()
+
+
+def _load_winrate_cfg() -> dict:
+    try:
+        return json.loads(_WINRATE_CFG_PATH.read_text(encoding="utf-8"))
+    except (FileNotFoundError, json.JSONDecodeError, OSError):
+        return {}
+
+
+_HYRO_WINRATE_CFG = _load_winrate_cfg()
+
+
+def _to_float_safe(v, default: float = 0.0) -> float:
+    try:
+        return float(v) if v is not None else default
+    except (TypeError, ValueError):
+        return default
+
+
+def _apply_hyro_winrate_filter(picks: list) -> tuple[list, dict]:
+    """Mirror of smart_picks_engine._apply_winrate_filter for hyrotrader picks.
+
+    Always applies BUY->LONG / SELL->SHORT normalization (data bug fix).
+    In strict mode also rejects picks failing min_confidence, strategy
+    blacklist, or symbol blacklist.
+    """
+    if not _HYRO_WINRATE_CFG:
+        return picks, {"mode": "disabled", "reason": "no_config_file"}
+
+    thresholds = _HYRO_WINRATE_CFG.get("thresholds", {}) or {}
+    min_conf = float(thresholds.get("min_confidence", 0.0))
+    strat_blacklist = set(_HYRO_WINRATE_CFG.get("strategy_blacklist", []) or [])
+    symbol_blacklist = set(_HYRO_WINRATE_CFG.get("symbol_blacklist", []) or [])
+
+    label_normalized = 0
+    rejected_low_conf = 0
+    rejected_blacklist = 0
+    admitted: list = []
+
+    for p in picks:
+        direction_raw = str(p.get("direction") or p.get("side") or "").upper()
+        if direction_raw == "BUY":
+            p["direction"] = "LONG"
+            label_normalized += 1
+        elif direction_raw == "SELL":
+            p["direction"] = "SHORT"
+            label_normalized += 1
+
+        # Hyrotrader picks use confidence_pct (0-100) not confidence (0-1).
+        # Normalize: if confidence missing but confidence_pct present, divide by 100.
+        raw_conf = p.get("confidence")
+        if raw_conf is None and p.get("confidence_pct") is not None:
+            try:
+                raw_conf = float(p.get("confidence_pct")) / 100.0
+            except (TypeError, ValueError):
+                raw_conf = 0
+        try:
+            conf = float(raw_conf or 0)
+        except (TypeError, ValueError):
+            conf = 0.0
+
+        strat = str(p.get("strategy") or p.get("source_system") or "").strip()
+        # Hyrotrader uses symbol_hint; fall back to that if symbol is None.
+        sym_raw = p.get("symbol") or p.get("symbol_hint") or ""
+        sym = str(sym_raw).strip().upper()
+        sym_bare = sym.split(":")[-1] if ":" in sym else sym
+
+        if conf < min_conf:
+            rejected_low_conf += 1
+            if _WINRATE_FILTER_MODE != "strict":
+                admitted.append(p)
+            continue
+        if strat in strat_blacklist:
+            rejected_blacklist += 1
+            if _WINRATE_FILTER_MODE != "strict":
+                admitted.append(p)
+            continue
+        if sym_bare in symbol_blacklist:
+            rejected_blacklist += 1
+            if _WINRATE_FILTER_MODE != "strict":
+                admitted.append(p)
+            continue
+        admitted.append(p)
+
+    stats = {
+        "mode": _WINRATE_FILTER_MODE,
+        "min_confidence": min_conf,
+        "strategy_blacklist_size": len(strat_blacklist),
+        "symbol_blacklist_size": len(symbol_blacklist),
+        "total_in": len(picks),
+        "label_normalized": label_normalized,
+        "would_reject_low_conf": rejected_low_conf,
+        "would_reject_blacklist": rejected_blacklist,
+        "admitted": len(admitted),
+    }
+    return admitted, stats
 
 HYRO_DEFAULTS = {
     "account_size": 5000,
@@ -118,6 +222,15 @@ def is_hyro_compatible(pick: dict) -> tuple[bool, str]:
         age = 999
     if age > HYRO_DEFAULTS["max_age_hours"]:
         return False, f"age {age:.1f}h > {HYRO_DEFAULTS['max_age_hours']}h"
+
+    # Sim 2026-04-10: BTC-short stopped out against 8 correct LONG calls
+    # Hedge SHORTs on BTC/ETH are redundant in strong uptrends — skip them
+    _direction = (pick.get("direction") or "").upper()
+    _regime = str(pick.get("regime", "")).lower()
+    if (_direction == "SHORT"
+            and symbol in ("BTCUSDT", "ETHUSDT")
+            and _regime in ("strong_uptrend", "uptrend", "bull")):
+        return False, f"SHORT on {symbol} blocked in {_regime} regime (2026-04-10 sim)"
 
     return True, "passed"
 
@@ -311,11 +424,125 @@ def load_merge_base(path: Path) -> dict:
         return {}
 
 
+def load_journal(path: Path | None = None) -> dict:
+    path = path or DEFAULT_JOURNAL
+    if not path.is_file():
+        return {}
+    try:
+        with open(path, encoding="utf-8") as f:
+            return json.load(f)
+    except (json.JSONDecodeError, OSError):
+        return {}
+
+
+def _existing_pick_index(merge_base: dict) -> dict[str, dict]:
+    out: dict[str, dict] = {}
+    for pick in merge_base.get("picks", []) or []:
+        pick_id = pick.get("id")
+        if isinstance(pick_id, str) and pick_id:
+            out[pick_id] = pick
+    return out
+
+
+def _symbol_dir_key(symbol: str | None, direction: str | None) -> str:
+    return f"{(symbol or '').upper()}|{(direction or '').upper()}"
+
+
+def _existing_pick_symbol_dir_index(merge_base: dict) -> dict[str, dict]:
+    out: dict[str, dict] = {}
+    for pick in merge_base.get("picks", []) or []:
+        key = _symbol_dir_key(pick.get("symbol_hint") or pick.get("symbol"), pick.get("direction"))
+        if key != "|":
+            out[key] = pick
+    return out
+
+
+def _journal_pick_index(journal: dict) -> dict[str, dict]:
+    out: dict[str, dict] = {}
+    for trade in journal.get("trades", []) or []:
+        pick_id = trade.get("pick_id")
+        if isinstance(pick_id, str) and pick_id:
+            out[pick_id] = trade
+    return out
+
+
+def _journal_pick_symbol_dir_index(journal: dict) -> dict[str, dict]:
+    out: dict[str, dict] = {}
+    for trade in journal.get("trades", []) or []:
+        key = _symbol_dir_key(trade.get("symbol"), trade.get("direction"))
+        if key != "|":
+            out[key] = trade
+    return out
+
+
+def _apply_execution_state(pick_out: dict, existing_pick: dict | None, journal_trade: dict | None) -> None:
+    existing_pick = existing_pick or {}
+    journal_trade = journal_trade or {}
+    if journal_trade:
+        pick_out["symbol_hint"] = journal_trade.get("symbol") or pick_out.get("symbol_hint")
+        pick_out["entry_price"] = journal_trade.get("entry_price")
+        pick_out["stop_loss"] = journal_trade.get("stop_loss")
+        pick_out["take_profit"] = journal_trade.get("take_profit")
+        pick_out["opened_at"] = journal_trade.get("entry_time")
+        pick_out["closed_at"] = journal_trade.get("closed_at")
+        pick_out["pnl_pct"] = journal_trade.get("pnl_pct")
+        pick_out["pnl_usdt"] = journal_trade.get("pnl_usdt")
+        pick_out["exit_price"] = journal_trade.get("exit_price")
+        pick_out["exit_reason"] = journal_trade.get("exit_reason")
+        pick_out["position_size_usdt"] = journal_trade.get("position_size_usdt")
+        pick_out["risk_amount_usdt"] = journal_trade.get("risk_amount_usdt")
+        pick_out["sl_confirmed"] = journal_trade.get("stop_loss") is not None
+        pick_out["status"] = "closed" if journal_trade.get("status") == "closed" else "open"
+        return
+
+    if existing_pick:
+        for field in (
+            "entry_price",
+            "stop_loss",
+            "take_profit",
+            "opened_at",
+            "closed_at",
+            "pnl_pct",
+            "pnl_usdt",
+            "exit_price",
+            "exit_reason",
+            "position_size_usdt",
+            "risk_amount_usdt",
+        ):
+            if existing_pick.get(field) is not None:
+                pick_out[field] = existing_pick.get(field)
+        if existing_pick.get("status") in {"open", "closed"}:
+            pick_out["status"] = existing_pick.get("status")
+        if existing_pick.get("sl_confirmed") is not None:
+            pick_out["sl_confirmed"] = bool(existing_pick.get("sl_confirmed"))
+
+
+def _derive_account_state_from_journal(journal: dict, snap: dict) -> dict:
+    trades = journal.get("trades", []) or []
+    closed = [t for t in trades if t.get("status") == "closed"]
+    open_trades = [t for t in trades if t.get("status") == "open"]
+    today_realized = sum(_to_float_safe(t.get("pnl_usdt")) for t in closed)
+    today_unrealized = 0.0
+    if "today_realized_pnl_usdt" not in snap:
+        snap["today_realized_pnl_usdt"] = round(today_realized, 2)
+    if "today_unrealized_pnl_usdt" not in snap:
+        snap["today_unrealized_pnl_usdt"] = round(today_unrealized, 2)
+    snap["journal_trade_count"] = len(trades)
+    snap["journal_open_trade_count"] = len(open_trades)
+    snap["journal_closed_trade_count"] = len(closed)
+    if closed:
+        wins = sum(1 for t in closed if _to_float_safe(t.get("pnl_usdt")) > 0)
+        snap["journal_closed_win_rate_pct"] = round((wins / len(closed)) * 100.0, 1)
+        snap["journal_realized_pnl_usdt"] = round(sum(_to_float_safe(t.get("pnl_usdt")) for t in closed), 2)
+    return snap
+
+
 def build_output(
     results: list,
     args: argparse.Namespace,
     merge_base: dict,
     dashboard_url: str,
+    journal: dict,
 ) -> dict:
     now = datetime.now(timezone.utc).isoformat()
     account_size = args.account
@@ -323,10 +550,36 @@ def build_output(
     overall_remaining = account_size * HYRO_DEFAULTS["max_overall_loss_pct"] / 100 - args.overall_used
 
     picks_out: list[dict] = []
+    existing_by_id = _existing_pick_index(merge_base)
+    existing_by_symdir = _existing_pick_symbol_dir_index(merge_base)
+    journal_by_id = _journal_pick_index(journal)
+    journal_by_symdir = _journal_pick_symbol_dir_index(journal)
     for i, r in enumerate(results[:20]):
-        picks_out.append(
-            {
-                "id": f"hyro-{now[:10]}-{r['symbol'].replace('USDT', '').lower()}",
+        # 2026-04-10 sim: take 50% off at ~1R to lock profit
+        _entry = r.get("entry_price")
+        _tp = r.get("take_profit")
+        _dir = (r.get("direction") or "LONG").upper()
+        if _entry is not None and _tp is not None:
+            try:
+                if _dir == "SHORT":
+                    _partial_tp = round(float(_entry) - (float(_entry) - float(_tp)) * 0.45, 8)
+                else:
+                    _partial_tp = round(float(_entry) + (float(_tp) - float(_entry)) * 0.45, 8)
+            except (TypeError, ValueError):
+                _partial_tp = None
+        else:
+            _partial_tp = None
+
+        pick_id = f"hyro-{now[:10]}-{r['symbol'].replace('USDT', '').lower()}"
+        symdir = _symbol_dir_key(r["symbol"], r["direction"])
+        existing_pick = existing_by_symdir.get(symdir) or existing_by_id.get(pick_id)
+        journal_trade = journal_by_symdir.get(symdir) or journal_by_id.get(pick_id)
+        if journal_trade and journal_trade.get("pick_id"):
+            pick_id = journal_trade["pick_id"]
+        elif existing_pick and existing_pick.get("id"):
+            pick_id = existing_pick["id"]
+        pick_out = {
+                "id": pick_id,
                 "rank": i + 1,
                 "asset_class": "CRYPTO",
                 "label": r["symbol"].replace("USDT", ""),
@@ -342,6 +595,7 @@ def build_output(
                 "entry_price": r["entry_price"],
                 "stop_loss": r["stop_loss"],
                 "take_profit": r["take_profit"],
+                "partial_tp": _partial_tp,  # 2026-04-10 sim: take 50% off at ~1R to lock profit
                 "rr_ratio": r["rr_ratio"],
                 "position_size_conservative": r["position_conservative"],
                 "position_size_max": r["position_max"],
@@ -356,7 +610,8 @@ def build_output(
                 "stop_plan": "Levels from dashboard — confirm on Hyro/chart before entry; SL on exchange within ~5 min.",
                 "take_profit_plan": "Partial per playbook; watch trailing DD on unrealized highs.",
             }
-        )
+        _apply_execution_state(pick_out, existing_pick, journal_trade)
+        picks_out.append(pick_out)
 
     challenge = merge_base.get("challenge")
     if not isinstance(challenge, dict):
@@ -398,6 +653,7 @@ def build_output(
     snap["overall_drawdown_used_usdt"] = args.overall_used
     snap["overall_drawdown_remaining_usdt"] = round(overall_remaining, 2)
     snap["filter_last_run_utc"] = now
+    snap = _derive_account_state_from_journal(journal, snap)
 
     out: dict = {
         "generated_at": now,
@@ -497,6 +753,7 @@ def main() -> int:
 
     dashboard_url = args.url or (DASHBOARD_URL if not args.local else f"file:{args.local}")
     dashboard_data = fetch_dashboard(source)
+    journal = load_journal()
 
     results, rejected, scanned = filter_and_score(dashboard_data, args)
 
@@ -508,7 +765,61 @@ def main() -> int:
     if not args.json_only:
         print_summary(results, rejected, scanned, args)
 
-    out = build_output(results, args, merge_base, dashboard_url)
+    out = build_output(results, args, merge_base, dashboard_url, journal)
+
+    # 2026-04-11: apply winrate filter (label normalization + conf gate +
+    # blacklists) to hyrotrader picks before writing. Shadow by default; flip
+    # with WINRATE_FILTER_MODE=strict in the workflow/scheduler.
+    if isinstance(out.get("picks"), list):
+        out["picks"], wr_stats = _apply_hyro_winrate_filter(out["picks"])
+        out["winrate_filter_stats"] = wr_stats
+        if not args.json_only:
+            print(
+                f"  winrate_filter mode={wr_stats.get('mode')} "
+                f"normalized={wr_stats.get('label_normalized', 0)} "
+                f"would_reject_conf={wr_stats.get('would_reject_low_conf', 0)} "
+                f"would_reject_blacklist={wr_stats.get('would_reject_blacklist', 0)} "
+                f"admitted={wr_stats.get('admitted', 0)}/{wr_stats.get('total_in', 0)}"
+            )
+
+    # 2026-04-11: apply prop-challenge gate (5 HyroTrader rules).
+    # Shadow mode by default; enable hard reject with PROP_CHALLENGE_GATE=strict.
+    # The gate needs: challenge config + account_snapshot (already in `out`
+    # after build_output merged them from the base file), plus today's
+    # realized/unrealized pnl (best-effort from journal).
+    if isinstance(out.get("picks"), list):
+        try:
+            from alpha_engine.prop_challenge_gate import prop_challenge_gate
+            challenge_cfg = out.get("challenge") or merge_base.get("challenge", {})
+            account_state = dict(out.get("account_snapshot") or merge_base.get("account_snapshot", {}))
+            # Prefer journal-derived realized data when present; otherwise fall
+            # back to the equity snapshot delta.
+            eq = _to_float_safe(account_state.get("equity_usdt"), 5000.0)
+            day_start = _to_float_safe(account_state.get("day_start_equity_usdt"), eq)
+            if account_state.get("today_realized_pnl_usdt") is None:
+                account_state["today_realized_pnl_usdt"] = eq - day_start
+            if account_state.get("today_unrealized_pnl_usdt") is None:
+                account_state["today_unrealized_pnl_usdt"] = 0.0
+            gate_mode = os.environ.get("PROP_CHALLENGE_GATE", "shadow").lower()
+            gate_result = prop_challenge_gate(
+                out["picks"], challenge_cfg, account_state,
+                conservative=True,
+            )
+            out["prop_challenge_gate_stats"] = gate_result.summary()
+            out["prop_challenge_gate_rejected"] = gate_result.rejected
+            if gate_mode == "strict":
+                out["picks"] = gate_result.accepted
+            if not args.json_only:
+                s = gate_result.summary()
+                print(
+                    f"  prop_challenge_gate mode={gate_mode} "
+                    f"accepted={s['accepted_count']} rejected={s['rejected_count']} "
+                    f"breaches={s['breach_count']} "
+                    f"by_reason={s['rejections_by_reason']}"
+                )
+        except (ImportError, Exception) as exc:
+            if not args.json_only:
+                print(f"  prop_challenge_gate skipped: {exc}")
 
     if args.json_only:
         print(json.dumps(out, indent=2))
