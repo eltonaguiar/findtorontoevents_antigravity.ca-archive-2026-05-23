@@ -49,6 +49,9 @@ PROVEN_TRADERS = {
 MIN_VERIFIED_CLOSED_TRADES = 3
 MIN_VERIFIED_WIN_RATE = 0.55
 MAX_ALLOWED_COPY_PF = 10.0
+MIN_HISTORY_TRADES_HIGH_CERT = 10
+MIN_HISTORY_WR_HIGH_CERT = 0.58
+MIN_HISTORY_PF_HIGH_CERT = 1.10
 CRYPTO_SYMBOL_REGEX = re.compile(r"^[A-Z0-9]+USDT$")
 
 
@@ -154,8 +157,30 @@ def _embedded_copy_track_record(pick: dict) -> dict:
         "wr": wr,
         "avg_pnl": avg_pnl,
         "total_pnl": total_pnl,
+        "pf": float(pick.get("history_pf", pick.get("profit_factor", 0)) or 0),
         "basis": str(pick.get("history_basis", "") or ""),
     }
+
+
+def _passes_high_cert_history_gate(pick: dict, stats: dict) -> tuple[bool, str]:
+    """Require a minimum consistent history before allowing live copy picks."""
+    embedded = _embedded_copy_track_record(pick)
+    perf_closed = int(stats.get("closed_picks", 0) or 0)
+    perf_wr = float(stats.get("win_rate", 0) or 0)
+    perf_pf = float(stats.get("profit_factor", 0) or 0)
+
+    # Choose the stronger evidence source between embedded history and local perf file.
+    closed = max(perf_closed, embedded["trades"])
+    wr = embedded["wr"] if embedded["trades"] >= perf_closed else perf_wr
+    pf = embedded["pf"] if embedded["trades"] >= perf_closed and embedded["pf"] > 0 else perf_pf
+
+    if closed < MIN_HISTORY_TRADES_HIGH_CERT:
+        return False, f"insufficient history (trades={closed})"
+    if wr < MIN_HISTORY_WR_HIGH_CERT:
+        return False, f"weak history wr={wr:.0%}"
+    if pf > 0 and pf < MIN_HISTORY_PF_HIGH_CERT:
+        return False, f"weak history pf={pf:.2f}"
+    return True, f"history gate passed (trades={closed}, wr={wr:.0%}, pf={pf:.2f})"
 
 
 def _qualify_copy_pick(pick: dict, strategy_perf: dict) -> tuple[bool, str]:
@@ -176,11 +201,17 @@ def _qualify_copy_pick(pick: dict, strategy_perf: dict) -> tuple[bool, str]:
     avg_pnl = _avg_pnl_pct(stats)
 
     if strategy in PROVEN_TRADERS:
-        return True, "proven trader"
+        ok_hist, hist_reason = _passes_high_cert_history_gate(pick, stats)
+        if not ok_hist:
+            return False, f"proven trader blocked by history gate: {hist_reason}"
+        return True, f"proven trader ({hist_reason})"
 
     if strategy_l.startswith("copy_hl_"):
+        ok_hist, hist_reason = _passes_high_cert_history_gate(pick, stats)
+        if not ok_hist:
+            return False, f"hyperliquid history gate failed: {hist_reason}"
         if closed >= MIN_VERIFIED_CLOSED_TRADES and wr >= MIN_VERIFIED_WIN_RATE and avg_pnl > 0 and (pf == 0 or pf <= MAX_ALLOWED_COPY_PF):
-            return True, "verified hyperliquid trader"
+            return True, f"verified hyperliquid trader ({hist_reason})"
         return False, f"hyperliquid trader unverified (closed={closed}, wr={wr:.0%}, pf={pf:.2f})"
 
     if strategy_l.startswith("clone_hl_"):
@@ -195,6 +226,7 @@ def _qualify_copy_pick(pick: dict, strategy_perf: dict) -> tuple[bool, str]:
         if (
             eff_closed >= 5
             and eff_wr >= 0.60
+            and (embedded.get("pf", 0) == 0 or embedded.get("pf", 0) >= 1.10)
             and (eff_avg_pnl > 0 or eff_total_pnl > 0)
             and embedded["basis"] == "polymarket_closed_positions"
         ):
