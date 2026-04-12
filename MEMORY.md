@@ -14,3 +14,5 @@
 - Heartbeat 2026-03-26: Detected negative average PnL across active portfolios. Triggered mutate_top_performers.py subagent to evolve new strategies based on best-performing DNA from MySQL. 64 new mutations registered into the registry.
 
 - **Institutional Strategy Policy (Rehabilitation-First):** Never "kill" a strategy outright. Every underperformer must cycle through the 6-stage Rehabilitation Pipeline defined in `TESTING_PROTOCOL.MD` (Cross-symbol → Cross-asset → Inverse → Mutation → Regime → Crossover) before reaching the Graveyard. Evidence: `winner_pattern_precursor_inverse` = 81.2% WR, `claude_gainer_ml_inverse` = 80.0% WR.
+
+- **2026-04-12 PR Integration Session:** Created 4 new PRs for branches with integrated code lacking formal submissions: PR #127 (10 enhanced multi-asset strategies + MC validator), PR #128 (drift telemetry), PR #129 (FOREX/PAXG baby strategies), PR #130 (MIMO strategies + edge analysis). All 4 successfully merged to main (commit de81786b). 6 remaining PRs open (#76, #77, #79, #118, #119, #121) for continued strategy work. All user requests fulfilled.
