@@ -14,6 +14,7 @@ from pathlib import Path
 
 WORKSPACE = Path(__file__).resolve().parent.parent
 JOURNAL_PATH = WORKSPACE / "audit_dashboard" / "data" / "hyrotrader_journal.json"
+PICKS_PATH = WORKSPACE / "audit_dashboard" / "data" / "hyrotrader_picks.json"
 
 RISK_PCT = 0.01  # 1% of baseline equity per trade
 
@@ -35,9 +36,81 @@ def write_journal_atomic(path: Path, data: dict) -> None:
     os.replace(tmp, path)
 
 
+def _calc_position_size(entry_price: float, stop_loss: float, baseline_equity: float) -> tuple[float, float]:
+    price_risk = abs(entry_price - stop_loss)
+    if price_risk <= 0:
+        return 0.0, 0.0
+    risk_amount = baseline_equity * RISK_PCT
+    size_units = risk_amount / price_risk
+    position_size_usdt = size_units * entry_price
+    return round(position_size_usdt, 4), round(risk_amount, 4)
+
+
+def _load_json_or_empty(path: Path) -> dict:
+    if not path.exists():
+        return {}
+    with open(path, encoding="utf-8") as f:
+        return json.load(f)
+
+
+def _sync_pick_open(picks_doc: dict, trade: dict) -> bool:
+    changed = False
+    for pick in picks_doc.get("picks", []):
+        if pick.get("id") != trade.get("pick_id"):
+            continue
+        pick["symbol_hint"] = trade.get("symbol") or pick.get("symbol_hint")
+        pick["entry_price"] = trade.get("entry_price")
+        pick["stop_loss"] = trade.get("stop_loss")
+        pick["take_profit"] = trade.get("take_profit")
+        pick["status"] = "open"
+        pick["opened_at"] = trade.get("entry_time")
+        pick["closed_at"] = None
+        pick["pnl_pct"] = None
+        pick["sl_confirmed"] = True
+        if trade.get("position_size_usdt") is not None:
+            pick["position_size_usdt"] = trade.get("position_size_usdt")
+        if trade.get("risk_amount_usdt") is not None:
+            pick["risk_amount_usdt"] = trade.get("risk_amount_usdt")
+        changed = True
+        break
+    return changed
+
+
+def _sync_pick_close(picks_doc: dict, trade: dict) -> bool:
+    changed = False
+    for pick in picks_doc.get("picks", []):
+        if pick.get("id") != trade.get("pick_id"):
+            continue
+        pick["status"] = "closed"
+        pick["closed_at"] = trade.get("closed_at")
+        pick["pnl_pct"] = trade.get("pnl_pct")
+        pick["pnl_usdt"] = trade.get("pnl_usdt")
+        pick["exit_price"] = trade.get("exit_price")
+        pick["exit_reason"] = trade.get("exit_reason")
+        changed = True
+        break
+    return changed
+
+
+def sync_picks_file(trade: dict, *, closed: bool, picks_path: Path = PICKS_PATH) -> bool:
+    picks_doc = _load_json_or_empty(picks_path)
+    if not picks_doc:
+        return False
+    changed = _sync_pick_close(picks_doc, trade) if closed else _sync_pick_open(picks_doc, trade)
+    if changed:
+        write_journal_atomic(picks_path, picks_doc)
+    return changed
+
+
 def open_trade(journal: dict, args: argparse.Namespace) -> dict:
     trades = journal.setdefault("trades", [])
+    for existing in trades:
+        if existing.get("pick_id") == args.pick_id and existing.get("status") == "open":
+            print(f"ERROR: open trade already exists for pick_id={args.pick_id}", file=sys.stderr)
+            sys.exit(2)
     trade_id = f"hyro-trade-{len(trades) + 1:05d}-{args.pick_id}"
+    baseline = float(journal.get("baseline_equity_usdt", 5000))
+    position_size_usdt, risk_amount_usdt = _calc_position_size(float(args.entry_price), float(args.stop_loss), baseline)
     trade = {
         "id": trade_id,
         "pick_id": args.pick_id,
@@ -47,6 +120,8 @@ def open_trade(journal: dict, args: argparse.Namespace) -> dict:
         "entry_time": args.entry_time or _now_iso(),
         "stop_loss": float(args.stop_loss),
         "take_profit": float(args.take_profit),
+        "position_size_usdt": position_size_usdt,
+        "risk_amount_usdt": risk_amount_usdt,
         "status": "open",
     }
     trades.append(trade)
@@ -115,10 +190,12 @@ def main() -> int:
     parser.add_argument("--bars-held", type=int, default=None)
 
     parser.add_argument("--journal", default=str(JOURNAL_PATH))
+    parser.add_argument("--picks", default=str(PICKS_PATH))
     args = parser.parse_args()
 
     path = Path(args.journal)
     journal = load_journal(path)
+    picks_path = Path(args.picks)
 
     if args.close_pick_id:
         if args.exit_price is None or args.exit_reason is None:
@@ -126,6 +203,7 @@ def main() -> int:
             return 2
         closed = close_trade(journal, args)
         write_journal_atomic(path, journal)
+        sync_picks_file(closed, closed=True, picks_path=picks_path)
         print(f"CLOSED {closed['id']} {closed['symbol']} {closed['direction']} pnl={closed['pnl_usdt']} ({closed['pnl_pct']}%) reason={closed['exit_reason']}")
         return 0
 
@@ -135,6 +213,7 @@ def main() -> int:
         return 2
     opened = open_trade(journal, args)
     write_journal_atomic(path, journal)
+    sync_picks_file(opened, closed=False, picks_path=picks_path)
     print(f"OPENED {opened['id']} {opened['symbol']} {opened['direction']} entry={opened['entry_price']} SL={opened['stop_loss']} TP={opened['take_profit']}")
     return 0
 

@@ -157,3 +157,102 @@ def test_hyro_filter_shadow_mode_passes_everything(seeded_dashboard, tmp_path, m
     # picks for other reasons (stop_loss > entry on LONG, etc). What we DO
     # assert is that the stats blocks exist and are in the right mode.
     assert out["winrate_filter_stats"]["mode"] == "shadow"
+
+
+def test_hyro_filter_preserves_open_trade_state_from_merge_base(seeded_dashboard, tmp_path, monkeypatch, capsys):
+    monkeypatch.setenv("WINRATE_FILTER_MODE", "shadow")
+    monkeypatch.setenv("PROP_CHALLENGE_GATE", "shadow")
+
+    import tools.hyro_filter_from_dashboard as hf
+    importlib.reload(hf)
+
+    compatible_dashboard = {
+        "generated_at": "2026-04-11T06:00:00Z",
+        "picks": {
+            "active": [
+                {
+                    "symbol": "XRPUSDT",
+                    "confidence": 0.85,
+                    "direction": "LONG",
+                    "entry_price": 1.36,
+                    "stop_loss": 1.34,
+                    "take_profit": 1.39,
+                    "strategy": "ml_enhanced_something",
+                    "asset_class": "CRYPTO",
+                    "status": "OPEN",
+                    "rank": 1,
+                    "hyro_score": 92,
+                    "ml_score": 0.85,
+                    "source_system": "ml",
+                    "id": "src-xrp",
+                    "age_hours": 1.0,
+                    "rr_ratio": 1.5,
+                }
+            ],
+            "recent_closed": [],
+            "smart_picks": [],
+        },
+    }
+    compat_path = tmp_path / "compatible_dashboard_data.json"
+    compat_path.write_text(json.dumps(compatible_dashboard), encoding="utf-8")
+
+    merge_base = {
+        "challenge": {"account_size_usdt": 5000},
+        "account_snapshot": {"equity_usdt": 5000, "day_start_equity_usdt": 5000},
+        "playbook": {"risk_per_trade_pct_account": 0.75},
+        "picks": [
+            {
+                "id": "hyro-2026-04-11-xrp",
+                "status": "open",
+                "opened_at": "2026-04-11T12:00:00Z",
+                "entry_price": 1.36,
+                "stop_loss": 1.34,
+                "take_profit": 1.39,
+                "sl_confirmed": True,
+                "position_size_usdt": 2500.0,
+                "risk_amount_usdt": 37.5,
+            }
+        ],
+    }
+    out_path = tmp_path / "hyrotrader_picks.json"
+    out_path.write_text(json.dumps(merge_base), encoding="utf-8")
+
+    journal = {
+        "baseline_equity_usdt": 5000,
+        "trades": [
+            {
+                "pick_id": "hyro-2026-04-11-xrp",
+                "symbol": "XRPUSDT",
+                "direction": "LONG",
+                "entry_price": 1.36,
+                "entry_time": "2026-04-11T12:00:00Z",
+                "stop_loss": 1.34,
+                "take_profit": 1.39,
+                "position_size_usdt": 2500.0,
+                "risk_amount_usdt": 37.5,
+                "status": "open",
+            }
+        ],
+    }
+    journal_path = tmp_path / "hyrotrader_journal.json"
+    journal_path.write_text(json.dumps(journal), encoding="utf-8")
+    monkeypatch.setattr(hf, "DEFAULT_JOURNAL", journal_path)
+
+    test_args = [
+        "hyro_filter_from_dashboard.py",
+        "--local", str(compat_path),
+        "--json-only",
+        "--output", str(out_path),
+    ]
+    monkeypatch.setattr("sys.argv", test_args)
+    rc = hf.main()
+    assert rc == 0
+
+    captured = capsys.readouterr()
+    out = json.loads(captured.out[captured.out.index("{"):])
+    xrp = next(p for p in out["picks"] if p["symbol_hint"] == "XRPUSDT")
+    assert xrp["status"] == "open"
+    assert xrp["opened_at"] == "2026-04-11T12:00:00Z"
+    assert xrp["sl_confirmed"] is True
+    assert xrp["position_size_usdt"] == 2500.0
+    assert out["account_snapshot"]["journal_open_trade_count"] == 1
