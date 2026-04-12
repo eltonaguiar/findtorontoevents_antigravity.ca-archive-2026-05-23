@@ -30,6 +30,7 @@ from commodities_strategies import (  # noqa: E402
 )
 from config import COMMODITY_SYMBOLS, EQUITY_SYMBOLS, ETF_SYMBOLS, FOREX_SYMBOLS, FUTURES_SYMBOLS  # noqa: E402
 from elite_scorer import compute_elite_score  # noqa: E402
+from non_crypto_quality_gate import vix_hard_block_gate  # noqa: E402
 from equity_strategies import (  # noqa: E402
     intermarket_risk_on,
     meme_social_velocity,
@@ -218,6 +219,7 @@ def generate_picks(data: dict[str, pd.DataFrame]) -> list[dict]:
 
 
 def curate_quality_picks(picks: list[dict],
+                         data: dict[str, pd.DataFrame] | None = None,
                          dxy_df: pd.DataFrame | None = None) -> tuple[list[dict], dict]:
     """Keep only paper-trade-worthy non-crypto picks and remove conflicts.
 
@@ -232,6 +234,12 @@ def curate_quality_picks(picks: list[dict],
     strong DXY correlation. Backed by FOCUSED_NONCRYPTO_BACKTEST_REPORT_2026-04-07
     which showed DXY-filtered forex (dxy_trend_filter) at PF 1.63 on 995 trades
     while generic reversal without macro alignment was the primary forex drag.
+
+    All non-contrarian LONG picks additionally pass through vix_hard_block_gate —
+    picks are hard-blocked when VIX > 30 unless their strategy is VIX-exempt
+    (contrarian strategies designed for high-VIX conditions) or the pick is a
+    SHORT. Complements the existing vix_confidence_adj soft-penalty with a
+    visible hard-rejection counter.
 
     This is intentionally LOWER than the live-trade threshold (0.70+).
     All picks produced here are paper_trade=True only.
@@ -252,6 +260,7 @@ def curate_quality_picks(picks: list[dict],
         "low_rr": 0,
         "low_elite": 0,
         "dxy_macro": 0,
+        "vix_panic": 0,
         "direction_conflicts": 0,
         "duplicates": 0,
     }
@@ -273,15 +282,25 @@ def curate_quality_picks(picks: list[dict],
             rejected["low_elite"] += 1
             continue
 
+        direction = _pick_direction(pick)
+
         # Mandatory DXY macro gate for forex picks
         if category == "forex":
             symbol = str(pick.get("symbol", ""))
-            direction = _pick_direction(pick)
             aligned, reason = dxy_macro_check(dxy_df, symbol, direction)
             if not aligned:
                 rejected["dxy_macro"] += 1
                 continue
             pick["dxy_filter"] = reason
+
+        # Mandatory VIX hard-block gate for non-contrarian LONG picks
+        if data is not None:
+            strategy_name = str(pick.get("strategy") or pick.get("source") or "")
+            allowed, vix_reason = vix_hard_block_gate(data, strategy_name, direction)
+            if not allowed:
+                rejected["vix_panic"] += 1
+                continue
+            pick["vix_gate"] = vix_reason
 
         pick["paper_trade"] = True
         filtered.append(pick)
@@ -327,7 +346,9 @@ def main() -> int:
     for pick in picks:
         pick.update(compute_elite_score(pick))
 
-    quality_picks, rejected = curate_quality_picks(picks, dxy_df=data.get(DXY_TICKER))
+    quality_picks, rejected = curate_quality_picks(
+        picks, data=data, dxy_df=data.get(DXY_TICKER)
+    )
 
     # Per-asset-class breakdown for audit visibility
     by_category: dict[str, dict] = {}
