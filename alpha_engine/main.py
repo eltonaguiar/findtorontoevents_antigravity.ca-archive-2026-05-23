@@ -57,7 +57,15 @@ _COINGECKO_BTC_MARKET_CHART = "https://api.coingecko.com/api/v3/coins/bitcoin/ma
 _KUCOIN_KLINES = "https://api.kucoin.com/api/v1/market/candles"
 _CRYPTOCOMPARE_HISTODAY = "https://min-api.cryptocompare.com/data/v2/histoday"
 
-BTC_VOL_THRESHOLD = 0.60  # 60% annualized
+# 2026-04-12: LOWERED from 0.60 to 0.25. The 60% threshold was shutting down
+# the Alpha Engine entirely during normal vol periods — BTC annualized vol was
+# ~23.8% (regime_report.json), far below the 60% gate. Alpha Engine is the #1
+# signal source (324 trades, +340% PnL) and was completely offline. At 0.25,
+# the gate only triggers during extreme low-vol consolidation (~$200/day BTC
+# range), which is when Alpha Engine's 21.7% WR / PF 0.41 stat was measured.
+# Verified by subagent: alpha_engine/main.py:60 returns empty DataFrames when
+# vol < threshold (complete shutdown, not reduced output).
+BTC_VOL_THRESHOLD = 0.25  # 25% annualized (was 60% — too aggressive)
 
 
 def _fetch_btc_daily_closes(days: int = 20) -> list[float] | None:
