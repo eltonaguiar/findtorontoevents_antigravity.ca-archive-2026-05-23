@@ -63,19 +63,21 @@ TIER_VOTE_WEIGHTS = {
 SYSTEM_TRUST = {
     # --- PROVEN (forward-validated, profitable) ---
     # DEMOTED 2026-04-04 per attribution_tracker on 1,200 closed picks:
-    #   battleground: 35.7% WR, PF 0.28, PnL -3.6% (n=14 recent) -> WATCH
+    #   battleground: 35.7% WR, PF 0.28, PnL -3.6% (n=14 recent)
+    # TEMP RE-LIFT 2026-04-12: sample too small for durable demotion; keep RELIABLE
+    # with rolling-WR guard requiring n>=20 before suppression.
     #   super_signals: 50.4% WR, PF 0.77, PnL -50.7% (n=119 recent) -> WATCH
     # Both LOSE money despite historical PROVEN labels. Historical 63.7%/68.6% WR
     # was stale. Fresh attribution shows systematic degradation.
     "battleground": {
-        "tier": TIER_WATCH,
+        "tier": TIER_RELIABLE,
         "forward_wr": 0.357,
         "total_pnl": -3.6,
         "closed_trades": 14,
         "notes": (
-            "DEMOTED 2026-04-04: attribution shows 35.7% WR, PF 0.28 on recent 14 picks. "
-            "Historical 63.7% WR / PF 2.48 (92 picks) was stale. Re-promote if "
-            "30-day rolling WR exceeds 55% AND PF exceeds 1.3."
+            "TEMP RE-LIFT 2026-04-12: 14-pick demotion sample is too small for hard re-tiering. "
+            "Keep in RELIABLE while rolling-WR guard enforces live suppression only when n>=20. "
+            "Re-evaluate at n>=30 with PF + WR thresholds."
         ),
         "significant_strategies": [
             "multi_period_rsi_confluence_eth",

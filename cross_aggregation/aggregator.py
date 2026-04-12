@@ -159,12 +159,20 @@ CONSENSUS_THRESHOLD: int = 2       # Minimum agreeing systems to emit a pick (wa
 CONFIDENCE_BOOST: float = 0.03     # Reduced from 0.08: consensus adds modest certainty, not blind 99%
 OUTPUT_PATH = pathlib.Path("data/aggregated_picks.json")
 ROLLING_WR_SUSPEND: float = 0.45   # Suppress system when rolling WR < 45%
+MIN_ROLLING_WR_TRADES: int = 20    # Do not suspend on tiny rolling samples
 
 # ── Signal staleness guard (Round 7, Feb 26 2026) ──
 # Discard signals older than MAX_SIGNAL_AGE_MIN minutes.
 # GitHub Actions can have 5-15 min latency between scan and aggregation.
 # Stale signals = entering at a price that has already moved.
 MAX_SIGNAL_AGE_MIN: int = 45       # Discard picks older than 45 minutes
+SYSTEM_MAX_SIGNAL_AGE_MIN: Dict[str, int] = {
+    # Slower signal producers need more than 45 minutes to survive CI + pipeline latency.
+    "battleground": 90,
+    "incubator_battleground": 90,
+    "alpha_engine": 90,
+    "kimi": 90,
+}
 
 # Systems that are demoted (still run but excluded from consensus)
 # Audit 2026-03-02: A (0/3=0% WR), B (0/13=0% WR), C (0/5=0% WR), D (dead), E (dead)
@@ -362,24 +370,47 @@ def _send_ml_picks_summary(picks: List[Dict]):
         print(f"  [ML CHANNEL] Failed to send: {e}")
 
 
-def _compute_rolling_wr(sys_name: str, n: int = 20) -> Optional[float]:
-    """Compute rolling win rate over last N closed picks for a system. Returns 0-1 or None."""
+def _compute_rolling_wr_stats(sys_name: str, n: int = 20) -> Tuple[Optional[float], int]:
+    """Compute rolling win rate + sample size over last N closed picks."""
     rel_path = SYSTEM_CLOSED_PATHS.get(sys_name)
     if not rel_path:
-        return None
+        return None, 0
     try:
         with open(REPO_ROOT / rel_path) as f:
             closed = json.load(f)
         if len(closed) < 5:  # need minimum sample
-            return None
+            return None, len(closed)
         recent = closed[-n:]
         wins = sum(1 for c in recent
                    if c.get("status", "").upper() in ("WON", "WIN", "CLOSED_TP")
                    or c.get("exit_reason", "").lower() in ("take_profit", "tp_hit")
                    or c.get("pnl_pct", c.get("net_pnl_pct", 0)) > 0)
-        return wins / len(recent)
+        return wins / len(recent), len(recent)
     except Exception:
-        return None
+        return None, 0
+
+
+def _compute_rolling_wr(sys_name: str, n: int = 20) -> Optional[float]:
+    """Back-compat wrapper returning only rolling WR."""
+    wr, _sample = _compute_rolling_wr_stats(sys_name, n=n)
+    return wr
+
+
+def _is_mean_reversion_long_exception(pick: Dict) -> bool:
+    """Allow specific long mean-reversion picks in downtrends when RSI is oversold."""
+    strategy = str(pick.get("strategy", "")).lower()
+    if not strategy:
+        return False
+    hints = (
+        "drawdown_recovery_rsi",
+        "multi_period_rsi_confluence",
+        "capitulation",
+        "deep_drawdown",
+        "fear_greed_contrarian",
+        "deviation_reversion",
+        "mean_reversion",
+    )
+    return any(h in strategy for h in hints)
 
 
 # ── BTC 200d SMA regime cache ──
@@ -1124,18 +1155,21 @@ def aggregate() -> List[Dict]:
             continue
 
         # Rolling WR guard: suppress systems with degraded recent performance
-        rwr = _compute_rolling_wr(sys_name)
+        rwr, rwr_n = _compute_rolling_wr_stats(sys_name)
         if rwr is not None and rwr < ROLLING_WR_SUSPEND:
-            print(f"  [GUARD] {sys_name} rolling WR {rwr*100:.0f}% < {ROLLING_WR_SUSPEND*100:.0f}% — suppressed from consensus")
-            system_stats[sys_name] = 0
-            if _HAS_AUDIT and _audit_run_id:
-                try:
-                    record_filter("", "", sys_name, "wr_suppressed",
-                                  f"rolling WR {rwr*100:.0f}% < {ROLLING_WR_SUSPEND*100:.0f}%",
-                                  _audit_run_id)
-                except Exception:
-                    pass
-            continue
+            if rwr_n >= MIN_ROLLING_WR_TRADES:
+                print(f"  [GUARD] {sys_name} rolling WR {rwr*100:.0f}% < {ROLLING_WR_SUSPEND*100:.0f}% (n={rwr_n}) — suppressed from consensus")
+                system_stats[sys_name] = 0
+                if _HAS_AUDIT and _audit_run_id:
+                    try:
+                        record_filter("", "", sys_name, "wr_suppressed",
+                                      f"rolling WR {rwr*100:.0f}% < {ROLLING_WR_SUSPEND*100:.0f}% (n={rwr_n})",
+                                      _audit_run_id)
+                    except Exception:
+                        pass
+                continue
+            else:
+                print(f"  [GUARD-DEFER] {sys_name} rolling WR {rwr*100:.0f}% below threshold but n={rwr_n} < {MIN_ROLLING_WR_TRADES}; not suppressing")
 
         banned_count = 0
         for pick in picks:
@@ -1181,12 +1215,13 @@ def aggregate() -> List[Dict]:
                 try:
                     pick_dt = dt.datetime.fromisoformat(str(pick_ts).replace("Z", "+00:00"))
                     age_min = (dt.datetime.now(dt.timezone.utc) - pick_dt).total_seconds() / 60
-                    if age_min > MAX_SIGNAL_AGE_MIN:
-                        print(f"  [STALE] {raw_symbol} {direction} from {sys_name} — {age_min:.0f}min old > {MAX_SIGNAL_AGE_MIN}min limit, discarded")
+                    max_age_min = SYSTEM_MAX_SIGNAL_AGE_MIN.get(sys_name, MAX_SIGNAL_AGE_MIN)
+                    if age_min > max_age_min:
+                        print(f"  [STALE] {raw_symbol} {direction} from {sys_name} — {age_min:.0f}min old > {max_age_min}min limit, discarded")
                         if _HAS_AUDIT and _audit_run_id:
                             try:
                                 record_filter(raw_symbol, direction, sys_name,
-                                              "staleness", f"{age_min:.0f}min old > {MAX_SIGNAL_AGE_MIN}min",
+                                              "staleness", f"{age_min:.0f}min old > {max_age_min}min",
                                               _audit_run_id)
                             except Exception:
                                 pass
@@ -1937,14 +1972,28 @@ def aggregate() -> List[Dict]:
                 is_crypto = sym.endswith("USDT") or sym.endswith("BTC") or sym.endswith("ETH")
 
                 if is_crypto and not should_generate_signal(direction, fng, reg, btc_dom, rsi):
-                    regime_filtered.append(pick)
-                    if _HAS_AUDIT and _audit_run_id:
-                        try:
-                            record_filter(sym, direction, "", "regime_mismatch",
-                                          f"{direction} blocked by regime={reg}, F&G={fng}",
-                                          _audit_run_id)
-                        except Exception:
-                            pass
+                    # Allow long mean-reversion entries in downtrends when momentum is deeply oversold.
+                    # This prevents blanket suppression of recovery strategies during risk-off phases.
+                    _rsi_val = float(rsi) if rsi is not None else 50.0
+                    _mr_exception = (
+                        direction == "LONG"
+                        and reg == "TRENDING_DOWN"
+                        and _rsi_val <= 30.0
+                        and _is_mean_reversion_long_exception(pick)
+                    )
+                    if _mr_exception:
+                        pick["regime_router_exception"] = "downtrend_oversold_mean_reversion_long"
+                        pick["regime_aligned"] = True
+                        surviving.append(pick)
+                    else:
+                        regime_filtered.append(pick)
+                        if _HAS_AUDIT and _audit_run_id:
+                            try:
+                                record_filter(sym, direction, "", "regime_mismatch",
+                                              f"{direction} blocked by regime={reg}, F&G={fng}",
+                                              _audit_run_id)
+                            except Exception:
+                                pass
                 else:
                     pick["regime_aligned"] = True
                     surviving.append(pick)
