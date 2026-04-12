@@ -375,6 +375,81 @@ def calculate_enhanced_score(pick: dict, indicators: dict) -> dict:
     }
 
 
+def compute_short_term_entry_profile(pick: dict, indicators: dict, backtest: dict) -> dict:
+    """
+    Compute a short-term entry profile for actionable buys/sells.
+    Produces a 0-100 entry_quality score and a go/no-go flag for immediate entries.
+    """
+    if not indicators:
+        return {
+            "entry_quality": 0,
+            "actionable": False,
+            "horizon": "4-24h",
+            "reasons": ["no_indicator_data"],
+        }
+
+    direction = str(pick.get("direction", "LONG")).upper()
+    score = 50
+    reasons = []
+
+    rsi = float(indicators.get("rsi", 50))
+    atr = float(indicators.get("atr_pct", 0))
+    trend = str(indicators.get("trend", "sideways"))
+    macd_dir = str((indicators.get("macd") or {}).get("direction", "neutral"))
+    vol = indicators.get("volume") or {}
+    vol_ratio = float(vol.get("ratio", 1.0))
+
+    if direction == "LONG":
+        if rsi <= 35:
+            score += 8
+            reasons.append("rsi_pullback_long")
+        if "uptrend" in trend:
+            score += 8
+            reasons.append("trend_aligned")
+        if macd_dir == "bullish":
+            score += 6
+            reasons.append("macd_support")
+    else:
+        if rsi >= 65:
+            score += 8
+            reasons.append("rsi_rally_short")
+        if "downtrend" in trend:
+            score += 8
+            reasons.append("trend_aligned")
+        if macd_dir == "bearish":
+            score += 6
+            reasons.append("macd_support")
+
+    if 1.0 <= atr <= 4.5:
+        score += 5
+        reasons.append("atr_in_tradeable_band")
+    elif atr > 6.0:
+        score -= 8
+        reasons.append("atr_too_high")
+
+    if vol_ratio >= 1.2:
+        score += 5
+        reasons.append("volume_confirmation")
+
+    bt_wr = float(backtest.get("win_rate", 0) or 0)
+    if bt_wr >= 55:
+        score += 8
+        reasons.append("backtest_wr_support")
+    elif bt_wr < 45 and backtest.get("status") == "completed":
+        score -= 8
+        reasons.append("backtest_wr_weak")
+
+    entry_quality = int(max(0, min(100, round(score))))
+    actionable = entry_quality >= 68 and backtest.get("status") == "completed"
+
+    return {
+        "entry_quality": entry_quality,
+        "actionable": actionable,
+        "horizon": "4-24h",
+        "reasons": reasons,
+    }
+
+
 def run_backtest(symbol: str, direction: str, entry_price: float, 
                  stop_loss_pct: float = 0.02, take_profit_pct: float = 0.04,
                  klines: list = None) -> dict:
@@ -528,11 +603,13 @@ def main():
                                         klines=klines_1h)
         
         # Create enhanced pick
+        entry_profile = compute_short_term_entry_profile(pick, indicators, backtest_result)
         enhanced_pick = {
             **pick,
             "technical_indicators": indicators,
             "enhanced_scoring": scoring,
             "backtest": backtest_result,
+            "short_term_entry": entry_profile,
             "processed_at": datetime.now(timezone.utc).isoformat()
         }
         
@@ -544,6 +621,10 @@ def main():
         print(f"  Trend: {indicators.get('trend', 'N/A')}")
         print(f"  ATR: {indicators.get('atr_pct', 'N/A')}%")
         print(f"  Enhanced Score: {scoring['enhanced_score']} ({scoring['validation']})")
+        print(
+            f"  Entry Quality: {entry_profile['entry_quality']} "
+            f"(actionable={entry_profile['actionable']})"
+        )
         print(f"  Backtest: {backtest_result.get('status', 'N/A')} - WR: {backtest_result.get('win_rate', 'N/A')}%")
         
         if scoring.get("notes"):
@@ -579,7 +660,8 @@ def main():
             "total_picks": len(enhanced_picks),
             "high_conviction": sum(1 for p in enhanced_picks if p.get("enhanced_scoring", {}).get("validation") == "high_conviction"),
             "moderate": sum(1 for p in enhanced_picks if p.get("enhanced_scoring", {}).get("validation") == "moderate"),
-            "low_confidence": sum(1 for p in enhanced_picks if p.get("enhanced_scoring", {}).get("validation") == "low_confidence")
+            "low_confidence": sum(1 for p in enhanced_picks if p.get("enhanced_scoring", {}).get("validation") == "low_confidence"),
+            "actionable_short_term": sum(1 for p in enhanced_picks if (p.get("short_term_entry") or {}).get("actionable")),
         }
     }
     
@@ -593,6 +675,7 @@ def main():
     print(f"High conviction: {output_data['enhancement_summary']['high_conviction']}")
     print(f"Moderate: {output_data['enhancement_summary']['moderate']}")
     print(f"Low confidence: {output_data['enhancement_summary']['low_confidence']}")
+    print(f"Actionable short-term entries: {output_data['enhancement_summary']['actionable_short_term']}")
 
 
 if __name__ == "__main__":

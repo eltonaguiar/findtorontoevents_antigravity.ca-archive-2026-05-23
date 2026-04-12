@@ -4707,8 +4707,33 @@ def _prepare_prediction_market_consensus_signal(raw_pick: dict) -> dict:
         pick["source_systems"] = list(deduped_sources)
 
     if pick.get("high_conviction") is None:
+        fwd_wr = _float(
+            pick.get("forward_wr")
+            or pick.get("strat_fwd_wr")
+            or consensus_data.get("forward_wr")
+            or 0
+        )
+        fwd_trades = int(
+            _float(
+                pick.get("forward_trades")
+                or pick.get("strat_fwd_trades")
+                or consensus_data.get("forward_trades")
+                or 0
+            )
+        )
+        consensus_bias = _float(
+            consensus_data.get("consensus_score")
+            or pick.get("consensus_score")
+            or 0
+        )
         pick["high_conviction"] = bool(
-            consensus_data.get("high_conviction") or source_count >= 3
+            consensus_data.get("high_conviction")
+            or (
+                source_count >= 3
+                and fwd_wr >= 55
+                and fwd_trades >= 8
+                and consensus_bias >= 0
+            )
         )
 
     pick["source_system"] = "prediction_market_consensus"

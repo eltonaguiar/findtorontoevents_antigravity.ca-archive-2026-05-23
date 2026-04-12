@@ -18,7 +18,13 @@ def run_strat(name):
 
 def main():
     logs = ""
-    for s in ["crypto_squeeze", "forex_reversion", "stock_momentum"]:
+    for s in [
+        "crypto_squeeze",
+        "forex_reversion",
+        "stock_momentum",
+        "etf_mean_reversion",
+        "futures_trend_pullback",
+    ]:
         logs += run_strat(s) + "\n"
     
     with open("alpha_engine/new_strategies/results.log", "w") as f:
