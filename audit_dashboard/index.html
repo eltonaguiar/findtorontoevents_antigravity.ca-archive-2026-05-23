@@ -4590,6 +4590,20 @@ function showNcDrillDown(catKey) {
   var _ddAvg = resolved > 0 ? totalPnl / resolved : 0;
   var _ddAvgColor = _ddAvg >= 0.5 ? '#22c55e' : _ddAvg >= 0 ? 'var(--yellow)' : '#ef4444';
   h += '<div class="nc-drill-stat" title="Average PnL per closed trade. More meaningful than the sum."><span class="nc-ds-label">Avg PnL/trade</span><span class="nc-ds-val" style="color:' + _ddAvgColor + '">' + _ddAvg.toFixed(2) + '%</span></div>';
+  // SL vs TP exit ratio
+  var _ddSLCount = catClosed.filter(function(p) {
+    var ex = String(p.exit_reason || '').toLowerCase();
+    return ex.includes('stop') || ex.includes('sl') || ex === 'lost';
+  }).length;
+  var _ddTPCount = catClosed.filter(function(p) {
+    var ex = String(p.exit_reason || '').toLowerCase();
+    return ex.includes('take') || ex.includes('tp') || ex === 'won' || ex === 'win';
+  }).length;
+  if (_ddSLCount + _ddTPCount > 0) {
+    var _ddSLPct = Math.round(100 * _ddSLCount / (_ddSLCount + _ddTPCount));
+    var _ddSLColor = _ddSLPct > 60 ? '#ef4444' : _ddSLPct > 50 ? 'var(--yellow)' : '#22c55e';
+    h += '<div class="nc-drill-stat" title="Stop-loss exits vs take-profit exits. High SL% suggests stops are too tight. Ideal: <50% SL."><span class="nc-ds-label">SL / TP ratio</span><span class="nc-ds-val" style="color:' + _ddSLColor + ';font-size:14px">' + _ddSLPct + '% SL</span></div>';
+  }
   h += '<div class="nc-drill-stat"><span class="nc-ds-label">Unrealized PnL</span><span class="nc-ds-val" style="color:' + pnlClr(unrealizedPnl) + ';font-size:16px">' + fmtP(unrealizedPnl) + '</span></div>';
   h += '<div class="nc-drill-stat"><span class="nc-ds-label">Avg Duration</span><span class="nc-ds-val" style="color:var(--text);font-size:16px">' + fmtDurationH(avgDurationH) + '</span></div>';
   if (bestTrade) {
@@ -6225,6 +6239,13 @@ function _picksTableInner(picks, cols) {
               badge = ` <span title="Backtest-forward gap: BT ${d.wr}% WR / PF ${d.pf} looks good, but forward WR is ${d.fwr}% on ${d.fn} trades. The backtest may be overfitted or regime-dependent." style="cursor:help;font-size:9px;background:rgba(249,115,22,0.15);color:#fdba74;border:1px solid rgba(249,115,22,0.4);border-radius:3px;padding:0 4px;margin-left:3px;white-space:nowrap">\u{26A0}\u{FE0F}</span>`;
               break;
             }
+          }
+        }
+        // SCALP mode warning — 182 trades at 36.8% WR, confirmed drain
+        if (!badge) {
+          var tf = String(p.trade_timeframe || '').toUpperCase();
+          if (tf === 'SCALP') {
+            badge = ' <span title="SCALP mode: 182 historical trades at 36.8% WR — significantly underperforms SWING mode (46.3% WR). Consider avoiding SCALP-timeframe picks." style="cursor:help;font-size:9px;background:rgba(239,68,68,0.15);color:#fca5a5;border:1px solid rgba(239,68,68,0.4);border-radius:3px;padding:0 4px;margin-left:3px;white-space:nowrap">\u26A0 SCALP</span>';
           }
         }
         return `<td>${v || '-'}${badge}</td>`;
