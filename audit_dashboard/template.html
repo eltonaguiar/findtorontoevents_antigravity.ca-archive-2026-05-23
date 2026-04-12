@@ -3409,11 +3409,14 @@ function renderSummary() {
   }
   const totalPnlSubHtml = totalPnlSubParts.join('<br>');
 
+  // 2026-04-12: compute closedPnls for honest Total PnL tooltip (median, avg, portfolio sim)
+  const closedPnls = closedPicks.map(p => parseFloat(p.pnl_pct) || 0);
+
   const cardTips = {
     active: `Total active (open) picks across ${statsFiltered ? 'filtered' : 'all'} systems. ${provenPicks} from proven systems (30+ trades, 45%+ WR) and ${probationPicks} from probation/sandbox systems. Stale picks (>48h with <1% PnL) and broken entries (>$1M) are auto-hidden.\n\n????? PROVEN BREAKDOWN ?????\n${provenBreakdownHtml}`,
     closed: `Recently closed trades ${statsFiltered ? 'matching current filters / trust book' : '(up to 2,000 most recent)'}. Used to calculate Win Rate, PnL, and Profit Factor.`,
     winRate: `Percentage of resolved trades that were profitable. Calculated as wins / (wins + losses + flat) from ${statsFiltered ? totalClosed + ' filtered' : 'all'} closed trades. Above 50% = edge exists.`,
-    totalPnl: `Cumulative PnL% across all ${statsFiltered ? totalClosed + ' filtered' : ''} closed trades. Headline: 500%-capped sum (full book) or raw purged sum (institutional). EW compound sub-line matches that population (purged raw chrono vs full book capped chrono).${cappedPnl != null ? '\n\nExcl. Outliers (capped +/-10%): ' + fmtPct(cappedPnl) + '\n' + outlierCount + ' trades had |PnL| > 10% and were capped.' : ''}${concWarning ? '\n\n' + concWarning : ''}`,
+    totalPnl: `\u26a0\ufe0f This is a RAW SUM of per-trade PnL%, NOT a portfolio return. A few outlier trades (+20-50%) inflate it massively.\n\nMedian trade: ${closedPnls.length > 0 ? (closedPnls.slice().sort((a,b)=>a-b)[Math.floor(closedPnls.length/2)] >= 0 ? '+' : '') + closedPnls.slice().sort((a,b)=>a-b)[Math.floor(closedPnls.length/2)].toFixed(2) + '%' : 'n/a'} (the typical per-trade experience)\nAvg trade: ${closedPnls.length > 0 ? (closedPnls.reduce((a,b)=>a+b,0)/closedPnls.length >= 0 ? '+' : '') + (closedPnls.reduce((a,b)=>a+b,0)/closedPnls.length).toFixed(2) + '%' : 'n/a'}\n\nAt 5% position sizing, real portfolio return would be ~${closedPnls.length > 0 ? (closedPnls.reduce((a,b)=>a+Math.max(-50,Math.min(50,b)),0)*0.05).toFixed(0) : '?'}%.\n\n${cappedPnl != null ? 'Excl. Outliers (capped +/-10%): ' + fmtPct(cappedPnl) + '\n' + outlierCount + ' trades had |PnL| > 10% and were capped.' : ''}${concWarning ? '\n\n' + concWarning : ''}`,
     profitFactor: `Total winning PnL / Total losing PnL. PF > 1.0 = making more than losing. PF > 2.0 = strong edge. ${statsFiltered ? 'Computed from filtered data.' : ''}`,
     expectancy: `Average PnL per trade. Positive = each trade makes money on average. Calculated as Total PnL / Number of closed trades.`,
     avgWinLoss: `Average winning trade size vs average losing trade size. Ideally wins should be larger than losses (favorable R:R).`,
