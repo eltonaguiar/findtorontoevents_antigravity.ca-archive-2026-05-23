@@ -860,7 +860,10 @@ def score_pick(pick, live_price, regime_data, now, fear_greed=0):
     # Long-only picks in these regimes are near-guaranteed losers.
     # Penalize heavily; only proven contrarian/recovery strategies survive.
     _regime_penalty = 0
-    _regime_exempt = strat_name in PROVEN_WINNERS or "fear_greed" in strat_name or "drawdown_recovery" in strat_name or "contrarian" in strat_name
+    _fwd_pf_for_regime = _as_float(_trusted_forward_pf(pick), default=0.0)
+    _fwd_n_for_regime = int(_as_float(_trusted_forward_trades(pick), default=0))
+    _rolling_pf_exempt = _fwd_n_for_regime >= 30 and _fwd_pf_for_regime >= 1.4
+    _regime_exempt = _rolling_pf_exempt or "fear_greed" in strat_name or "drawdown_recovery" in strat_name or "contrarian" in strat_name
     if not _regime_exempt and not non_crypto:
         if regime == "bear" and direction == "LONG":
             _regime_penalty = 20  # TRENDING_DOWN: 16.7% WR for longs, harsh penalty
@@ -884,30 +887,15 @@ def score_pick(pick, live_price, regime_data, now, fear_greed=0):
         htf_score = 5
     score += htf_score
 
-    # 6. PROVEN WINNER BOOST (0-15 pts)
+    # 6. ROLLING PF BOOST (0-15 pts)
+    # Replace static "proven winner" list with rolling 30-trade profit factor.
     winner_boost = 0
-    if strat_name in PROVEN_WINNERS:
-        winner_boost = PROVEN_WINNERS[strat_name]["boost"]
-    else:
-        for prefix, boost in PROVEN_PREFIXES.items():
-            if strat_name.startswith(prefix):
-                winner_boost = max(winner_boost, boost)
-                break
-    # Multi-symbol strength adjustment: boost strategies that work across many pairs
-    try:
-        _tiers_path = os.path.join(os.path.dirname(os.path.abspath(__file__)), "data", "ab_test_portfolios", "symbol_strength_tiers.json")
-        if os.path.exists(_tiers_path):
-            import json as _json
-            with open(_tiers_path, encoding="utf-8") as _tf:
-                _tiers = _json.load(_tf).get("details", {})
-            _strat_tier = _tiers.get(strat_name, {})
-            _sym_boost = _strat_tier.get("boost", 0)
-            if _sym_boost > 0:
-                winner_boost += _sym_boost
-    except Exception:
-        pass  # Fail-open
-    if strat_name.startswith("rapid_fire"):
-        winner_boost = max(winner_boost, 12)
+    _fwd_pf = _as_float(_trusted_forward_pf(pick), default=0.0)
+    _fwd_n = int(_as_float(_trusted_forward_trades(pick), default=0))
+    if _fwd_n >= 30 and _fwd_pf > 1.0:
+        winner_boost = max(0, min(15, int(round((_fwd_pf - 1.0) * 6.0))))
+    elif _fwd_n >= 20 and _fwd_pf >= 1.2:
+        winner_boost = max(0, min(8, int(round((_fwd_pf - 1.0) * 5.0))))
     score = min(100, score + winner_boost)
 
     # 7. COPY TRADER PREMIUM (+10 pts)
@@ -962,7 +950,7 @@ def score_pick(pick, live_price, regime_data, now, fear_greed=0):
     if copy_boost > 0:
         explanation_parts.append(f"Copy trader premium (+{copy_boost})")
     if winner_boost > 0:
-        explanation_parts.append(f"Proven winner boost (+{winner_boost})")
+        explanation_parts.append(f"Rolling PF boost (+{winner_boost}, pf={_fwd_pf:.2f}, n={_fwd_n})")
     if _inst_sweet_spot:
         explanation_parts.append(f"Institutional Sweet Spot boost (+10)")
     if _regime_penalty > 0:

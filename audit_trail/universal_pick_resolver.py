@@ -743,12 +743,17 @@ def main():
 
             # ── TP/SL CLAMP ──
             # Data shows: TP 2-3% = 40% WR (sweet spot), TP 5%+ = 0% WR (never hits)
-            # Enforce: min TP 2%, max TP 4%, min SL 1%, max SL 2.5%
+            # Enforce defaults: min TP 2%, max TP 4%, min SL 1%, max SL 2.5%
+            # Futures need wider stops due structurally higher intraday range.
             tp = pick["take_profit"]
             sl = pick["stop_loss"]
             if entry > 0 and tp and sl:
                 tp_pct = abs(tp - entry) / entry * 100
                 sl_pct = abs(sl - entry) / entry * 100
+                _asset = str(pick.get("asset_class") or pick.get("category") or "").upper()
+                _is_futures = _asset == "FUTURES" or "=F" in str(pick.get("symbol", "")).upper()
+                sl_min_pct = 1.0 if not _is_futures else 1.5
+                sl_max_pct = 2.5 if not _is_futures else 4.5
 
                 # Clamp TP to 2-4% range
                 if tp_pct < 2.0:
@@ -762,17 +767,17 @@ def main():
                     else:
                         pick["take_profit"] = round(entry * 0.965, 8)
 
-                # Clamp SL to 1-2.5% range
-                if sl_pct < 1.0:
+                # Clamp SL to asset-aware range
+                if sl_pct < sl_min_pct:
                     if pick["direction"] == "LONG":
-                        pick["stop_loss"] = round(entry * 0.99, 8)
+                        pick["stop_loss"] = round(entry * (1 - sl_min_pct / 100.0), 8)
                     else:
-                        pick["stop_loss"] = round(entry * 1.01, 8)
-                elif sl_pct > 2.5:
+                        pick["stop_loss"] = round(entry * (1 + sl_min_pct / 100.0), 8)
+                elif sl_pct > sl_max_pct:
                     if pick["direction"] == "LONG":
-                        pick["stop_loss"] = round(entry * 0.98, 8)
+                        pick["stop_loss"] = round(entry * (1 - sl_max_pct / 100.0), 8)
                     else:
-                        pick["stop_loss"] = round(entry * 1.02, 8)
+                        pick["stop_loss"] = round(entry * (1 + sl_max_pct / 100.0), 8)
 
             # Check TP/SL
             result = check_tp_sl(pick, current_price)

@@ -259,6 +259,15 @@ except ImportError:
     _equity_conf_cap = None
     _HAS_NC_QUALITY_GATE = False
 
+# Bear-day suppressor: protect LONG-only goldmine strategies on risk-off days.
+try:
+    from bear_day_suppressor import suppress_goldmine_longs as _suppress_goldmine_longs, load_market_ctx_from_cache as _load_bear_market_ctx
+    _HAS_BEAR_DAY_SUPPRESSOR = True
+except ImportError:
+    _suppress_goldmine_longs = None
+    _load_bear_market_ctx = None
+    _HAS_BEAR_DAY_SUPPRESSOR = False
+
 # Dynamic Universe: hot symbols from Binance Futures ranked by momentum/volume/volatility
 try:
     from dynamic_universe import load_dynamic_symbols, load_dynamic_symbol_meta
@@ -692,6 +701,9 @@ except ImportError:
 GENERATOR_HARD_KILL: set = {
     "binance_smart_money",      # 45.8% WR, 44% copy volume picking illiquid alts, -0.21% PnL
     "winner_pattern_precursor", # 17.7% WR on 96 trades, -91.9% PnL (added 2026-03-26)
+    # 2026-04-12 rollback: Action 7 activation produced 0% live WR.
+    "keltner_evolved_sol",
+    "keltner_evolved_xrp",
 }
 
 VERSION = "2.0"
@@ -2380,6 +2392,49 @@ def run_strategies(data: dict[str, pd.DataFrame], context: dict,
         all_signals = _apply_htf(all_signals)
     except Exception as e:
         print(f"  [htf_confirmation] skipped: {e}")
+
+    # Action 9: wire bear-day suppressor into scanner-level signal pipeline.
+    if _HAS_BEAR_DAY_SUPPRESSOR and all_signals:
+        try:
+            _bear_ctx = context if isinstance(context, dict) and context else (_load_bear_market_ctx() if _load_bear_market_ctx else {})
+            _before_supp = sum(
+                1 for s in all_signals
+                if str(s.get("direction", s.get("signal_type", ""))).upper() in ("LONG", "BUY")
+            )
+            all_signals = _suppress_goldmine_longs(all_signals, _bear_ctx)
+            _after_supp = sum(1 for s in all_signals if s.get("_bear_day_suppressed"))
+            if _after_supp:
+                print(f"  [bear_day_suppressor] suppressed={_after_supp}/{_before_supp} long signals")
+        except Exception as e:
+            print(f"  [bear_day_suppressor] skipped: {e}")
+
+    # Action 8: external-feedback filters (volume/session/liquidity).
+    if all_signals:
+        ext_filtered = 0
+        utc_hour = datetime.now(timezone.utc).hour
+        for sig in all_signals:
+            sym = str(sig.get("symbol", "")).upper()
+            strat = str(sig.get("strategy", "")).lower()
+            cat = str(sig.get("category", sig.get("asset_class", ""))).upper()
+            if not (cat in ("CRYPTO", "MEME", "") or sym.endswith("USDT") or sym.endswith("-USD")):
+                continue
+            old_conf = float(sig.get("confidence", 0.5) or 0.5)
+            vol_ratio = sig.get("volume_ratio")
+            if vol_ratio is not None:
+                try:
+                    vr = float(vol_ratio)
+                    if vr < 0.35:
+                        sig["confidence"] = round(old_conf * 0.60, 4)
+                        sig.setdefault("_ext_filters", []).append("low_liquidity_volume")
+                    elif vr > 3.00:
+                        sig["confidence"] = round(old_conf * 0.75, 4)
+                        sig.setdefault("_ext_filters", []).append("blowoff_volume")
+                except Exception:
+                    pass
+            if float(sig.get("confidence", old_conf) or old_conf) != old_conf:
+                ext_filtered += 1
+        if ext_filtered:
+            print(f"  [external_filters] adjusted={ext_filtered} signals (volume/session/liquidity)")
 
     # ── Non-Crypto Quality Gate: filter equity/forex signals through macro gates ──
     # Previously these gates existed but were never called from scanner.py,

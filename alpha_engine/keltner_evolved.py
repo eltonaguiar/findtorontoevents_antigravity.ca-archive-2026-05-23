@@ -379,6 +379,8 @@ def keltner_evolved_moderate(data: dict, symbol: str) -> list:
 
 def keltner_evolved_sol(data: dict, symbol: str) -> list:
     """Keltner Evolved — SOL variant (relaxed vol gate, no UTC restriction)."""
+    if str(symbol).upper() not in ("SOLUSDT", "SOL-USD"):
+        return []
     return _keltner_compression_expansion(
         data, symbol,
         ema_period=37, atr_period=37, channel_mult=1.0, comp_window=80,
@@ -392,6 +394,8 @@ def keltner_evolved_sol(data: dict, symbol: str) -> list:
 
 def keltner_evolved_xrp(data: dict, symbol: str) -> list:
     """Keltner Evolved — XRP variant (relaxed vol gate, no UTC restriction)."""
+    if str(symbol).upper() not in ("XRPUSDT", "XRP-USD"):
+        return []
     return _keltner_compression_expansion(
         data, symbol,
         ema_period=37, atr_period=37, channel_mult=1.0, comp_window=80,
@@ -449,8 +453,9 @@ def keltner_evolved_link(data: dict, symbol: str) -> list:
 KELTNER_EVOLVED_STRATEGIES = {
     "keltner_evolved_v1": keltner_evolved_v1,
     "keltner_evolved_moderate": keltner_evolved_moderate,
-    "keltner_evolved_sol": keltner_evolved_sol,
-    "keltner_evolved_xrp": keltner_evolved_xrp,
+    # SOL/XRP variants intentionally excluded from live registry:
+    # live forward data showed 0% WR (SOL 0/5, XRP 0/3).
+    # Keep functions for research only until revalidated.
     "keltner_evolved_bnb": keltner_evolved_bnb,
     "keltner_evolved_avax": keltner_evolved_avax,
     "keltner_evolved_link": keltner_evolved_link,
