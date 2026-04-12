@@ -32,7 +32,8 @@ $AI_MESSAGE_LIMIT = 100;
 $SITE_DAY_LIMIT   = 200;
 
 // Owner IP whitelist — bypasses all guest limits
-$IP_WHITELIST = array('74.14.165.178');
+// 2026-04-12: added 70.53.67.18 per user directive (no more nag on /audit)
+$IP_WHITELIST = array('74.14.165.178', '70.53.67.18');
 
 // Get client IP
 $ip = isset($_SERVER['REMOTE_ADDR']) ? $_SERVER['REMOTE_ADDR'] : '';
