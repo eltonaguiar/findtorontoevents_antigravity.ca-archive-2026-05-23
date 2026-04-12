@@ -530,6 +530,7 @@ function sports_action_pick_history($mysqli) {
                 'source' => 'picks',
             );
         }
+        $r->free();
     }
 
     $betsSql = "SELECT game_date,"
