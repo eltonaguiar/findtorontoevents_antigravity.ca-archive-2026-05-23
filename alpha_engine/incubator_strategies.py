@@ -821,6 +821,242 @@ def ict_fair_value_gap(ohlcv: Dict[str, List[float]], symbol: str,
 
 
 # ---------------------------------------------------------------------------
+# STRATEGY 6: Williams %R SMA Expansion v2 (Scarcity Amplifier)
+# ---------------------------------------------------------------------------
+# Target: increase picks for scarce winner `williams_r_sma_oscillator`.
+# Logic: trade Williams %R extremes only when SMA(20) slope confirms direction.
+# ---------------------------------------------------------------------------
+def williams_r_sma_expansion_v2(ohlcv: Dict[str, List[float]], symbol: str,
+                                price: float, atr_val: float) -> Optional[Dict[str, Any]]:
+    o, h, l, c, v = (
+        ohlcv["open"],
+        ohlcv["high"],
+        ohlcv["low"],
+        ohlcv["close"],
+        ohlcv["volume"],
+    )
+    n = len(c)
+    if n < 30 or atr_val <= 0 or price <= 0:
+        return None
+
+    wr_period = 14
+    sma_period = 20
+    if n < max(wr_period, sma_period) + 2:
+        return None
+
+    hh = max(h[-wr_period:])
+    ll = min(l[-wr_period:])
+    denom = hh - ll
+    if denom <= 0:
+        return None
+    williams_r = -100.0 * (hh - price) / denom
+
+    sma_vals = _sma(c, sma_period)
+    sma_now = sma_vals[-1]
+    sma_prev = sma_vals[-2]
+    if sma_now <= 0 or sma_prev <= 0:
+        return None
+    sma_slope = (sma_now - sma_prev) / sma_prev
+
+    vol_window = v[-sma_period:]
+    avg_vol = statistics.mean(vol_window) if vol_window else 0.0
+    vol_ratio = (v[-1] / avg_vol) if avg_vol > 0 else 1.0
+
+    direction = None
+    confidence = 0.60
+    if williams_r < -82.0 and sma_slope > 0 and price > sma_now and vol_ratio > 0.9:
+        direction = "LONG"
+        tp = price + 1.8 * atr_val
+        sl = price - 1.1 * atr_val
+        confidence += min(0.16, abs(williams_r + 82.0) / 120.0 + max(0.0, sma_slope * 50.0))
+    elif williams_r > -18.0 and sma_slope < 0 and price < sma_now and vol_ratio > 0.9:
+        direction = "SHORT"
+        tp = price - 1.8 * atr_val
+        sl = price + 1.1 * atr_val
+        confidence += min(0.16, abs(williams_r + 18.0) / 120.0 + max(0.0, -sma_slope * 50.0))
+    else:
+        return None
+
+    rr = abs(tp - price) / abs(price - sl) if abs(price - sl) > 0 else 0
+    if rr < 1.3:
+        return None
+
+    return {
+        "strategy": "williams_r_sma_expansion_v2",
+        "symbol": symbol,
+        "category": "crypto",
+        "signal_type": "BUY" if direction == "LONG" else "SELL",
+        "direction": direction,
+        "entry_price": _smart_round(price),
+        "take_profit": _smart_round(tp),
+        "stop_loss": _smart_round(sl),
+        "confidence": round(min(0.82, confidence), 2),
+        "risk_reward": round(rr, 2),
+        "reason": (
+            f"W%R-SMA expansion {direction}: W%R={williams_r:.1f}, "
+            f"SMA20 slope={sma_slope:+.4f}, vol_ratio={vol_ratio:.2f}"
+        ),
+        "source_system": "incubator",
+        "tooltip": "Scarcity amplifier for Williams %R + SMA trend reversion",
+        "timeframe": "4h",
+        "timestamp": _now_iso(),
+    }
+
+
+# ---------------------------------------------------------------------------
+# STRATEGY 7: MACD Crossover Inverse Regime v1 (Rehab)
+# ---------------------------------------------------------------------------
+# Target: rehabilitate `macd_crossover` low PF by fading crosses in weak-trend
+# regimes instead of trend-following them.
+# ---------------------------------------------------------------------------
+def macd_crossover_inverse_regime_v1(ohlcv: Dict[str, List[float]], symbol: str,
+                                     price: float, atr_val: float) -> Optional[Dict[str, Any]]:
+    h, l, c = ohlcv["high"], ohlcv["low"], ohlcv["close"]
+    n = len(c)
+    if n < 60 or atr_val <= 0 or price <= 0:
+        return None
+
+    ema_fast = _ema(c, 12)
+    ema_slow = _ema(c, 26)
+    if ema_fast[-1] <= 0 or ema_slow[-1] <= 0:
+        return None
+
+    macd_line = [ema_fast[i] - ema_slow[i] for i in range(n)]
+    signal_line = _ema(macd_line, 9)
+    if len(signal_line) < 3:
+        return None
+
+    macd_now, macd_prev = macd_line[-1], macd_line[-2]
+    sig_now, sig_prev = signal_line[-1], signal_line[-2]
+    bullish_cross = macd_prev <= sig_prev and macd_now > sig_now
+    bearish_cross = macd_prev >= sig_prev and macd_now < sig_now
+    if not bullish_cross and not bearish_cross:
+        return None
+
+    adx_data = _adx(h, l, c, 14)
+    adx_val = adx_data["adx"]
+    if adx_val > 28.0:
+        return None
+
+    sma50 = _sma(c, 50)[-1]
+    if sma50 <= 0:
+        return None
+
+    direction = None
+    if bullish_cross and price < sma50:
+        direction = "SHORT"
+        tp = price - 2.0 * atr_val
+        sl = price + 1.2 * atr_val
+    elif bearish_cross and price > sma50:
+        direction = "LONG"
+        tp = price + 2.0 * atr_val
+        sl = price - 1.2 * atr_val
+    else:
+        return None
+
+    rr = abs(tp - price) / abs(price - sl) if abs(price - sl) > 0 else 0
+    if rr < 1.4:
+        return None
+
+    return {
+        "strategy": "macd_crossover_inverse_regime_v1",
+        "symbol": symbol,
+        "category": "crypto",
+        "signal_type": "BUY" if direction == "LONG" else "SELL",
+        "direction": direction,
+        "entry_price": _smart_round(price),
+        "take_profit": _smart_round(tp),
+        "stop_loss": _smart_round(sl),
+        "confidence": round(min(0.84, 0.64 + (28.0 - adx_val) / 120.0), 2),
+        "risk_reward": round(rr, 2),
+        "reason": (
+            f"Inverse MACD {direction}: cross={'bull' if bullish_cross else 'bear'}, "
+            f"ADX={adx_val:.1f} (weak trend), price_vs_SMA50={(price / sma50 - 1) * 100:+.2f}%"
+        ),
+        "source_system": "incubator",
+        "tooltip": "Rehab variant: fade MACD crossover in low-ADX regime",
+        "timeframe": "4h",
+        "timestamp": _now_iso(),
+    }
+
+
+# ---------------------------------------------------------------------------
+# STRATEGY 8: Volume Spike Exhaustion Reversal v1 (Rehab)
+# ---------------------------------------------------------------------------
+# Target: replace failing `volume_spike_breakout` continuation logic with
+# exhaustion mean reversion after extreme volume + extension.
+# ---------------------------------------------------------------------------
+def volume_spike_exhaustion_reversal_v1(ohlcv: Dict[str, List[float]], symbol: str,
+                                        price: float, atr_val: float) -> Optional[Dict[str, Any]]:
+    o, h, l, c, v = (
+        ohlcv["open"],
+        ohlcv["high"],
+        ohlcv["low"],
+        ohlcv["close"],
+        ohlcv["volume"],
+    )
+    n = len(c)
+    if n < 35 or atr_val <= 0 or price <= 0:
+        return None
+
+    lookback = 20
+    vol_avg = statistics.mean(v[-lookback:])
+    if vol_avg <= 0:
+        return None
+    vol_ratio = v[-1] / vol_avg
+    if vol_ratio < 2.0:
+        return None
+
+    close_window = c[-lookback:]
+    mean_close = statistics.mean(close_window)
+    std_close = statistics.stdev(close_window) if len(close_window) > 1 else 0.0
+    zscore = (price - mean_close) / std_close if std_close > 1e-9 else 0.0
+
+    body = c[-1] - o[-1]
+    candle_range = max(1e-9, h[-1] - l[-1])
+    upper_wick = h[-1] - max(o[-1], c[-1])
+    lower_wick = min(o[-1], c[-1]) - l[-1]
+
+    direction = None
+    if body > 0 and zscore > 1.4 and upper_wick / candle_range > 0.35 and body > 0.6 * atr_val:
+        direction = "SHORT"
+        tp = price - 1.6 * atr_val
+        sl = price + 1.0 * atr_val
+    elif body < 0 and zscore < -1.4 and lower_wick / candle_range > 0.35 and abs(body) > 0.6 * atr_val:
+        direction = "LONG"
+        tp = price + 1.6 * atr_val
+        sl = price - 1.0 * atr_val
+    else:
+        return None
+
+    rr = abs(tp - price) / abs(price - sl) if abs(price - sl) > 0 else 0
+    if rr < 1.4:
+        return None
+
+    confidence = min(0.86, 0.62 + (vol_ratio - 2.0) / 8.0 + abs(zscore) / 25.0)
+    return {
+        "strategy": "volume_spike_exhaustion_reversal_v1",
+        "symbol": symbol,
+        "category": "crypto",
+        "signal_type": "BUY" if direction == "LONG" else "SELL",
+        "direction": direction,
+        "entry_price": _smart_round(price),
+        "take_profit": _smart_round(tp),
+        "stop_loss": _smart_round(sl),
+        "confidence": round(confidence, 2),
+        "risk_reward": round(rr, 2),
+        "reason": (
+            f"Volume exhaustion {direction}: vol_ratio={vol_ratio:.2f}, "
+            f"zscore={zscore:+.2f}, wick_bias={'upper' if direction == 'SHORT' else 'lower'}"
+        ),
+        "source_system": "incubator",
+        "tooltip": "Rehab variant: fade panic/climax volume spikes",
+        "timeframe": "4h",
+        "timestamp": _now_iso(),
+    }
+
+
+# ---------------------------------------------------------------------------
 # Evaluator registry
 # ---------------------------------------------------------------------------
 
@@ -830,6 +1066,9 @@ _EVALUATORS = [
     ttm_squeeze_carter,
     dual_thrust_orb,
     ict_fair_value_gap,
+    williams_r_sma_expansion_v2,
+    macd_crossover_inverse_regime_v1,
+    volume_spike_exhaustion_reversal_v1,
 ]
 
 
@@ -895,6 +1134,42 @@ INCUBATOR_STRATEGIES: Dict[str, Dict[str, Any]] = {
         "references": [
             "ArunKBhaskar/PineScript (GitHub, 354 stars)",
             "ICT Inner Circle Trader -- Fair Value Gap concept",
+        ],
+    },
+    "williams_r_sma_expansion_v2": {
+        "name": "Williams %R SMA Expansion v2",
+        "category": "crypto",
+        "symbols": _DEFAULT_SYMBOLS,
+        "timeframe": "4h",
+        "description": "Scarcity amplifier for W%R extremes with SMA(20) slope confirmation",
+        "win_rate_est": "58-66%",
+        "references": [
+            "Larry Williams, Long-Term Secrets to Short-Term Trading",
+            "Internal scarcity target: williams_r_sma_oscillator (few picks, high PF)",
+        ],
+    },
+    "macd_crossover_inverse_regime_v1": {
+        "name": "MACD Crossover Inverse Regime v1",
+        "category": "crypto",
+        "symbols": _DEFAULT_SYMBOLS,
+        "timeframe": "4h",
+        "description": "Fade MACD crossovers in low-ADX regimes to rehabilitate low-PF trend crosses",
+        "win_rate_est": "52-60%",
+        "references": [
+            "Gerald Appel (1979) MACD",
+            "Internal rehab target: macd_crossover (low PF / low WR)",
+        ],
+    },
+    "volume_spike_exhaustion_reversal_v1": {
+        "name": "Volume Spike Exhaustion Reversal v1",
+        "category": "crypto",
+        "symbols": _DEFAULT_SYMBOLS,
+        "timeframe": "4h",
+        "description": "Countertrend reversal after extreme volume spike + price extension + wick exhaustion",
+        "win_rate_est": "50-58%",
+        "references": [
+            "Volume climax reversal literature (Elder)",
+            "Internal rehab target: volume_spike_breakout (low PF / low WR)",
         ],
     },
 }
