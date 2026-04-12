@@ -7872,6 +7872,8 @@ function renderOverview() {
 
   let acRows = '';
   for (const [cls, data] of Object.entries(ac)) {
+    // 2026-04-12: exclude SPORTS from Asset Class Breakdown table
+    if (cls.toUpperCase() === 'SPORTS') continue;
     const total = data.wins + data.losses;
     const drill = drillCountsByAsset[cls] || { active: 0, closed: 0 };
     acRows += `<tr>
