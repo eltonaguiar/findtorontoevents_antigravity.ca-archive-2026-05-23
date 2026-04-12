@@ -194,7 +194,10 @@ footer { margin-top: 32px; padding-top: 20px; border-top: 1px solid var(--border
     </div>
     <div class="live-actions">
       <button type="button" class="calc-btn" id="live-refresh-btn">Refresh live checks</button>
-      <span id="live-signals-status" class="mono" style="font-size:0.8rem;color:var(--dim)">Not loaded yet.</span>
+      <label style="font-size:0.8rem;cursor:pointer;margin-left:12px">
+        <input type="checkbox" id="filter-no-setup" style="margin-right:4px"> Hide "No setup"
+      </label>
+      <span id="live-signals-status" class="mono" style="font-size:0.8rem;color:var(--dim);margin-left:auto">Not loaded yet.</span>
     </div>
     <div class="table-wrap">
       <table>
@@ -396,7 +399,15 @@ footer { margin-top: 32px; padding-top: 20px; border-top: 1px solid var(--border
       return;
     }
     var meta = [];
-    if (qb.generated_at) meta.push("generated " + qb.generated_at);
+    if (qb.generated_at) {
+      var dt = new Date(qb.generated_at);
+      if (!isNaN(dt.getTime())) {
+        var setTime = dt.toLocaleString('en-US', {timeZone:'America/New_York',month:'short',day:'numeric',hour:'numeric',minute:'2-digit',hour12:true});
+        meta.push("generated " + setTime + " ET");
+      } else {
+        meta.push("generated " + qb.generated_at);
+      }
+    }
     if (qb.fear_greed != null) meta.push("Fear & Greed " + qb.fear_greed);
     if (qb.lookback_days != null) meta.push(String(qb.lookback_days) + "d lookback");
     lead.textContent = meta.join(" · ");
@@ -581,7 +592,7 @@ footer { margin-top: 32px; padding-top: 20px; border-top: 1px solid var(--border
                     if (st.long_only && sig && sig.direction !== "LONG") sig = null;
                     var lastBar = candles.length ? candles[candles.length - 1] : null;
                     var tUtc = lastBar
-                      ? new Date(lastBar.open_time).toISOString().slice(0, 16).replace("T", " ") + " UTC"
+                      ? new Date(lastBar.open_time).toLocaleString('en-US', {timeZone:'America/New_York',month:'short',day:'numeric',hour:'numeric',minute:'2-digit',hour12:true}) + " ET"
                       : "—";
                     return { st: st, sym: sym, candles: candles, sig: sig, tUtc: tUtc, err: null };
                   })
@@ -606,7 +617,7 @@ footer { margin-top: 32px; padding-top: 20px; border-top: 1px solid var(--border
             });
           });
           statusEl.textContent =
-            "Updated " + new Date().toISOString().slice(0, 19).replace("T", " ") + " UTC · bars exclude in-progress 1h candle.";
+            "Updated " + new Date().toLocaleString('en-US', {timeZone:'America/New_York',month:'short',day:'numeric',hour:'numeric',minute:'2-digit',hour12:true}) + " ET · bars exclude in-progress 1h candle.";
           tbody.innerHTML = flat
             .map(function (x) {
               if (x.err) {
@@ -624,6 +635,7 @@ footer { margin-top: 32px; padding-top: 20px; border-top: 1px solid var(--border
               var setup = valid
                 ? '<span class="live-yes">Valid ' + escHtml(x.sig.direction) + "</span>"
                 : '<span class="live-no">No setup</span>';
+              var rowClass = valid ? "" : " class='no-setup-row'";
               var lvls = "—";
               if (valid) {
                 lvls =
@@ -641,7 +653,8 @@ footer { margin-top: 32px; padding-top: 20px; border-top: 1px solid var(--border
                 lvls = "Rules not met on last closed bar.";
               }
               return (
-                "<tr><td class=\"mono\">" +
+                "<tr" + rowClass + "><td class=\"mono\">" +
+                +
                 escHtml(x.sym) +
                 "</td><td>" +
                 escHtml(x.st.label || x.st.id) +
@@ -1111,6 +1124,17 @@ footer { margin-top: 32px; padding-top: 20px; border-top: 1px solid var(--border
       runLiveSignalsScan();
       var liveBtn = document.getElementById("live-refresh-btn");
       if (liveBtn) liveBtn.addEventListener("click", runLiveSignalsScan);
+      
+      // Filter toggle for "no setup" rows
+      var filterNoSetup = document.getElementById('filter-no-setup');
+      if (filterNoSetup) {
+        filterNoSetup.addEventListener('change', function(e) {
+          var rows = document.querySelectorAll('.no-setup-row');
+          rows.forEach(function(r) {
+            r.style.display = e.target.checked ? 'none' : '';
+          });
+        });
+      }
     })
     .catch(function (e) {
       showErr(
@@ -1137,7 +1161,12 @@ footer { margin-top: 32px; padding-top: 20px; border-top: 1px solid var(--border
     }
     var ts = data.generated_at || '';
     var fng = data.fear_greed || '?';
-    statusEl.innerHTML = 'Generated: <strong>' + ts.replace('T',' ').substring(0,19) + ' UTC</strong> | Fear&amp;Greed: <strong>' + fng + '</strong> | ' + keys.length + ' symbols scanned';
+    var setTs = 'unknown';
+    if (ts) {
+      var dt = new Date(ts);
+      setTs = !isNaN(dt.getTime()) ? dt.toLocaleString('en-US', {timeZone:'America/New_York',month:'short',day:'numeric',hour:'numeric',minute:'2-digit',hour12:true}) + ' ET' : ts;
+    }
+    statusEl.innerHTML = 'Generated: <strong>' + setTs + '</strong> | Fear&amp;Greed: <strong>' + fng + '</strong> | ' + keys.length + ' symbols scanned';
 
     var regimeColors = {TRENDING:'#22c55e', MEAN_REVERSION:'#3b82f6', RANDOM:'#6b7280'};
     var html = '';
