@@ -486,6 +486,59 @@ SMART_PICKS_MAX_RR = 3.5  # R:R ceiling — widened: docstring golden combo is R
 SMART_PICKS_MIN_ML_SCORE = 0.0  # Disabled - ML scores not currently populated
 SMART_PICKS_MIN_TRUST_SCORE = 5  # Exclude LOW/AVOID smart picks
 ACTIVE_NON_CRYPTO_MIN_TRUST_SCORE = 5  # Keep weak non-crypto rows out of active
+
+# ── PSI (Population Stability Index) drift gate (task J / handoff P1) ──
+# PSI measures feature distribution drift between training and production.
+# Industry convention: PSI < 0.10 stable, 0.10-0.25 moderate, > 0.25 = material
+# drift — models/rules keyed on that feature become unreliable. When any feature
+# in alpha_engine/data/feature_health_report.json exceeds this threshold, the
+# pick pipeline is in a drifted regime. Currently SHADOW-mode: we log and tag
+# but do not actually reject, because we have no per-strategy → per-feature
+# ownership map yet (global drift would kill the book). Remove shadow after
+# 48h of forward observation + decision to hard-enforce, per handoff guidance.
+PSI_BLOCK_THRESHOLD = 0.25
+_PSI_REPORT_PATH = os.path.join(
+    os.path.dirname(os.path.dirname(os.path.abspath(__file__))),
+    "alpha_engine", "data", "feature_health_report.json",
+)
+_PSI_CACHE: Dict[str, Any] = {"mtime": 0.0, "max_psi": 0.0, "drifted": []}
+
+
+def _get_max_psi() -> Tuple[float, List[str]]:
+    """Return (max_psi, drifted_feature_names) from the cached feature health
+    report. Cheap: reads the JSON only when its mtime changes. Returns (0.0, [])
+    on any error so the gate never breaks admission.
+    """
+    try:
+        st = os.stat(_PSI_REPORT_PATH)
+    except OSError:
+        return 0.0, []
+    if st.st_mtime == _PSI_CACHE["mtime"]:
+        return _PSI_CACHE["max_psi"], _PSI_CACHE["drifted"]
+    try:
+        with open(_PSI_REPORT_PATH, "r", encoding="utf-8") as f:
+            report = json.load(f)
+        psi_scores = report.get("psi_scores", {}) or {}
+        if not isinstance(psi_scores, dict) or not psi_scores:
+            _PSI_CACHE.update(mtime=st.st_mtime, max_psi=0.0, drifted=[])
+            return 0.0, []
+        max_psi = 0.0
+        drifted: List[str] = []
+        for fname, val in psi_scores.items():
+            try:
+                v = float(val)
+            except (TypeError, ValueError):
+                continue
+            if v > max_psi:
+                max_psi = v
+            if v > PSI_BLOCK_THRESHOLD:
+                drifted.append(str(fname))
+        _PSI_CACHE.update(mtime=st.st_mtime, max_psi=max_psi, drifted=drifted)
+        return max_psi, drifted
+    except Exception as e:
+        logger.debug("PSI cache load failed: %s", e)
+        _PSI_CACHE.update(mtime=st.st_mtime, max_psi=0.0, drifted=[])
+        return 0.0, []
 BLOCKED_ACTIVE_TRUST_LABELS = {"AVOID", "BANNED"}
 # UNTRUSTED added: client-side already blocked BANNED+UNTRUSTED; server-side must match.
 # 7 UNTRUSTED picks from kimi_riseoftheclaw were leaking through with score=120 (2026-04-04).
@@ -700,6 +753,59 @@ BLOCKED_SYMBOLS = {
     "PLTR",  # n=12, 16.7% WR, -33.3% PnL (Software)
     "TSLA",  # n=15, 26.7% WR, -24.4% PnL (Auto/tech)
 }
+
+# ─────────────────────────────────────────────────────────────────────
+# Corrupted outcome rows (bulk-resolver double-stamp bug 2026-04-10 22:42Z)
+# ─────────────────────────────────────────────────────────────────────
+# On 2026-04-10 22:42Z a bulk outcome resolver wrote a second WON row for
+# 3 kimi_signal_tracking FOREX picks already resolved as LOST. The fake
+# rows have id=MISSING, confidence=9.9999 (should be [0,1]), empty strategy
+# field, and PnL physically impossible for unleveraged spot FX.
+# They inflate reported FOREX aggregate from clean PF 1.06 to fake PF 2.04.
+#
+# Root cause: missing uniqueness constraint on outcome ledger + suspected
+# unit-conversion bug in resolver. See the resolver investigation notes:
+#   make_pick_id() at audit_trail/universal_pick_resolver.py:372-376 does NOT
+#   include entry_price in its composite key, allowing retry loops to
+#   re-resolve the same physical pick as a new row.
+#
+# Forensic reports:
+#   updates/2026-04-11-forex-data-integrity-spot-check.md   (peer cursor)
+#   updates/2026-04-11-non-crypto-pattern-mining.md         (findings)
+#
+# Client-side mirror: audit_dashboard/template.html::_CORRUPTED_OUTCOME_ROWS
+# (PR #87 merged 2026-04-12).
+#
+# Tuple key: (symbol, timestamp, entry_price, direction, source_system, pnl_pct)
+# The underlying rows are NOT deleted from dashboard_data.json — reversible quarantine only.
+CORRUPTED_OUTCOME_ROWS = frozenset({
+    ("USDCAD=X", "2026-03-24 16:54:37", 1.37709, "BUY", "kimi_signal_tracking", 40.45),
+    ("EURUSD=X", "2026-03-13 19:07:51", 1.14338, "BUY", "kimi_signal_tracking", 66.76),
+    ("AUDUSD=X", "2026-03-13 16:16:18", 0.70028, "BUY", "kimi_signal_tracking", 95.58),
+})
+
+
+def is_corrupted_outcome_row(pick: dict) -> bool:
+    """Return True if pick matches a known-corrupted outcome row.
+
+    Used by display/aggregation layers to drop picks that should have been
+    deduplicated at outcome resolution time. Matches on the composite
+    (symbol, timestamp, entry_price, direction, source_system, pnl_pct) key.
+
+    Callers: audit_trail/outcome_aggregator.py, any stat computation path.
+    """
+    try:
+        key = (
+            pick.get("symbol"),
+            pick.get("timestamp"),
+            float(pick.get("entry_price")) if pick.get("entry_price") is not None else None,
+            pick.get("direction"),
+            pick.get("source_system"),
+            float(pick.get("pnl_pct")) if pick.get("pnl_pct") is not None else None,
+        )
+        return key in CORRUPTED_OUTCOME_ROWS
+    except (TypeError, ValueError):
+        return False
 
 # ── Dashboard Visibility Filters: Hard-rejects that suppress picks ──
 
@@ -2921,6 +3027,36 @@ def passes_active_gate(pick: Dict[str, Any]) -> bool:
     if symbol.upper() in BLOCKED_SYMBOLS:
         logger.debug(f"Pick rejected: blocked symbol {symbol} (data quality issue)")
         return False
+
+    # ── PSI drift gate (task J / handoff P1) ──
+    # Bind on alpha_engine/feature_health.py PSI output. When ANY feature has
+    # drifted beyond PSI_BLOCK_THRESHOLD (0.25), downstream ML scores and
+    # rule-based features keyed on that distribution become unreliable. Env-
+    # gated for staged rollout (matches signal_ts_strict / bear_day_strict):
+    #   PSI_GATE_STRICT=shadow (default) — log + tag pick, do NOT reject
+    #   PSI_GATE_STRICT=1               — hard reject while drift is active
+    #   PSI_GATE_STRICT=0               — disable entirely
+    # SHADOW — remove after 48h forward observation
+    try:
+        _psi_mode = os.environ.get("PSI_GATE_STRICT", "shadow").lower()
+        if _psi_mode != "0":
+            _max_psi, _drifted_feats = _get_max_psi()
+            if _max_psi > PSI_BLOCK_THRESHOLD:
+                if _psi_mode == "1":
+                    logger.info(
+                        "PICK_REJECTED psi_gate_strict symbol=%s strategy=%s "
+                        "max_psi=%.3f drifted=%s",
+                        symbol, pick.get("strategy", ""), _max_psi,
+                        ",".join(_drifted_feats[:5]),
+                    )
+                    return False
+                # shadow mode: tag without rejecting
+                pick["_psi_shadow_reject"] = (
+                    f"max_psi={_max_psi:.3f} > {PSI_BLOCK_THRESHOLD} "
+                    f"(drifted: {','.join(_drifted_feats[:3])})"
+                )
+    except Exception:
+        pass  # never break admission on this gate
 
     # Block specific strategy+symbol pairs with proven 0% WR
     strategy = str(pick.get("strategy", "") or "")
