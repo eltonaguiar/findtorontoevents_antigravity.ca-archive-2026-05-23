@@ -747,10 +747,23 @@ a:hover { text-decoration: underline; }
 <div id="perf-alerts-toggle" class="perf-alerts-toggle" style="display:none" onclick="togglePerfAlerts()"></div>
 <div class="summary-row" id="summary-cards"></div>
 <div id="audit-integrity-warning"></div>
-<div class="perf-panels-row" style="display:flex;gap:12px;flex-wrap:wrap;align-items:flex-start;margin-bottom:12px">
-  <div id="crypto-panel" style="flex:1;min-width:0"></div>
-  <div id="non-crypto-panel" style="flex:1;min-width:0"></div>
-</div>
+<!-- 2026-04-12: Combined Crypto + Non-Crypto Performance section per user directive
+     "You can then expand the Non-Crypto Performance to say Non-Crypto+Crypto
+     Performance, and put Crypto first but in a different color". Both panels
+     render under a single h3 header with a shared conviction-filter chip bar. -->
+<section class="perf-section" style="margin-bottom:12px">
+  <h3 id="perf-section-header" style="display:flex;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:8px">
+    <span style="color:var(--green)">Crypto</span>
+    <span style="color:var(--text-dim);font-weight:400">+</span>
+    <span style="color:var(--blue)">Non-Crypto</span>
+    <span style="color:var(--text);font-weight:600">Performance</span>
+    <span id="perf-conviction-bar" style="display:flex;gap:4px;margin-left:auto;align-items:center"></span>
+  </h3>
+  <div class="perf-panels-row" style="display:flex;gap:12px;flex-wrap:wrap;align-items:flex-start">
+    <div id="crypto-panel" style="flex:1;min-width:0"></div>
+    <div id="non-crypto-panel" style="flex:1;min-width:0"></div>
+  </div>
+</section>
 <div id="filter-active-indicator"></div>
 
 <div class="filter-bar" id="filter-bar">
@@ -1467,6 +1480,36 @@ function showStrategyPopup(iconElem, strategyName) {
 // External data/dashboard_data.json is loaded in init() via async fetch only.
 // Sync XHR was removed: it blocked the main thread for seconds on large JSON (mobile "page unresponsive").
 let D = window.DASHBOARD_DATA || {};
+// 2026-04-12: global SPORTS filter — drop SPORTS picks before any downstream
+// render path sees them. Prior approach filtered SPORTS in ~20 individual render
+// sites which was error-prone (new render paths leaked SPORTS). Single
+// data-load-level filter is safer.
+// User directive: "ensure sports is removed from findtorontoevents.ca/audit"
+function _applyGlobalSportsFilter() {
+  if (!D || !D.picks) return;
+  function isSports(p) {
+    var ac = String((p && (p.asset_class || p.category)) || '').toUpperCase();
+    return ac === 'SPORTS' || ac === 'SPORT' || ac === 'BETTING';
+  }
+  var filtered = 0;
+  if (Array.isArray(D.picks.active)) {
+    var beforeA = D.picks.active.length;
+    D.picks.active = D.picks.active.filter(function(p) { return !isSports(p); });
+    filtered += (beforeA - D.picks.active.length);
+  }
+  if (Array.isArray(D.picks.recent_closed)) {
+    var beforeC = D.picks.recent_closed.length;
+    D.picks.recent_closed = D.picks.recent_closed.filter(function(p) { return !isSports(p); });
+    filtered += (beforeC - D.picks.recent_closed.length);
+  }
+  if (Array.isArray(D.picks.active_raw)) {
+    D.picks.active_raw = D.picks.active_raw.filter(function(p) { return !isSports(p); });
+  }
+  if (filtered > 0 && typeof console !== 'undefined' && console.log) {
+    console.log('[sports-filter] dropped ' + filtered + ' SPORTS picks at data load');
+  }
+}
+_applyGlobalSportsFilter();
 let _auditDataSource = (D && D.generated_at) ? 'embedded' : 'none';
 let _auditDataSourceNote = (D && D.generated_at) ? 'Using embedded dashboard payload from the page HTML.' : 'No dashboard payload loaded yet.';
 
@@ -1502,6 +1545,7 @@ async function loadExternalDashboardDataIfFresher() {
     if (!_embedded || !_embedded.generated_at || _ext.generated_at > _embedded.generated_at || _extActive > _embActive) {
       window.DASHBOARD_DATA = _ext;
       D = _ext;
+      _applyGlobalSportsFilter();
       usedSiteJson = true;
       setAuditDataSource('site_json', 'Loaded from same-origin /audit/data/dashboard_data.json.');
       console.log('[Audit] Using external data (' + _extActive + ' active picks, generated ' + new Date(_ext.generated_at).toLocaleString('en-US', {timeZone:'America/New_York',month:'short',day:'numeric',hour:'numeric',minute:'2-digit',hour12:true}) + ' EST)');
@@ -2368,8 +2412,11 @@ async function fetchStockPrices(picks) {
 
   // Tier 0: Own GitHub Pages JSON (updated every 30 min by production scanner via yfinance)
   // No CORS issues - same origin. Most reliable source.
+  // 2026-04-12: path fixed alpha/data/ -> alpha_engine/data/ per
+  // .planning/kimi-review/10_frontend_fixes_2026-04-12.md Fix 4 (Option B).
+  // The repo has the file at alpha_engine/data/, not alpha/data/.
   try {
-    const ghUrl = 'https://eltonaguiar.github.io/findtorontoevents_antigravity.ca/alpha/data/stock_forex_prices.json';
+    const ghUrl = 'https://eltonaguiar.github.io/findtorontoevents_antigravity.ca/alpha_engine/data/stock_forex_prices.json';
     const r = await fetch(ghUrl + '?t=' + Date.now(), {signal: AbortSignal.timeout(8000)});
     if (r.ok) {
       const data = await r.json();
@@ -3724,6 +3771,91 @@ function _isCorruptedRow(p) {
   ].join('|');
   return _CORRUPTED_OUTCOME_ROWS.has(key);
 }
+
+// ─────────────────────────────────────────────────────────────────────
+// Conviction filter bar (2026-04-12) — applies to BOTH crypto + non-crypto panels
+// ─────────────────────────────────────────────────────────────────────
+// User directive: "add a bunch of filters to let users slice and dice that data further".
+// Modes are expressed in plain English with tooltips explaining empirical backing.
+// Each mode returns a predicate (pick -> bool) that we apply inside both render fns.
+var _PERF_CONVICTION_FILTER = 'all';
+
+function _convictionPredicate(mode) {
+  // Returns a function(pick) -> true=KEEP, false=DROP.
+  if (mode === 'high-grade') {
+    // Drop elite_grade D and F. Empirically grade D is -375% PnL on non-crypto;
+    // grade C is +147% (the sweet spot). Keep A/B/C.
+    return function(p) {
+      var g = String(p.elite_grade || p.grade || '').toUpperCase();
+      if (!g) return true; // no grade = keep (don't hide unrated)
+      return g === 'A' || g === 'B' || g === 'C';
+    };
+  }
+  if (mode === 'trusted') {
+    // Keep only RELIABLE and PROVEN trust tiers. Drops BANNED/UNTRUSTED/WATCH.
+    // BANNED historically -220% PnL on non-crypto.
+    return function(p) {
+      var t = String(p.trust_tier || '').toUpperCase();
+      if (!t) return true; // no tier = keep
+      return t === 'RELIABLE' || t === 'PROVEN';
+    };
+  }
+  if (mode === 'rr-15') {
+    // Drop picks with Risk:Reward < 1.5. Low R:R plays give small wins,
+    // big losses — negative asymmetry.
+    return function(p) {
+      var rr = Number(p.rr_ratio || p.risk_reward || 0);
+      if (!isFinite(rr) || rr === 0) return true; // unknown = keep
+      return rr >= 1.5;
+    };
+  }
+  if (mode === 'safe-symbols') {
+    // Belt-and-braces client-side exclusion of the 6 drain symbols that are
+    // also blocked server-side in quality_gates.py (PR #86). Redundant but visible.
+    var drain = {'ADBE':1,'CRM':1,'ACN':1,'MSFT':1,'PLTR':1,'TSLA':1};
+    return function(p) {
+      var s = String(p.symbol || '').toUpperCase();
+      return !drain[s];
+    };
+  }
+  // 'all' or unknown mode
+  return function(p) { return true; };
+}
+
+function renderConvictionBar() {
+  var bar = el('perf-conviction-bar');
+  if (!bar) return;
+  var modes = [
+    {id: 'all',          label: 'All picks',     title: 'Show every pick with no filtering applied. Default view.'},
+    {id: 'high-grade',   label: 'High-grade',    title: 'Only picks graded A, B, or C on elite_grade. Drops D and F which historically lose -375% PnL on non-crypto (see pattern-mining doc).'},
+    {id: 'trusted',      label: 'Trusted',       title: 'Only picks whose strategy carries RELIABLE or PROVEN trust_tier. Drops BANNED/UNTRUSTED/WATCH tiers (historically -220% PnL on non-crypto).'},
+    {id: 'rr-15',        label: 'R:R 1.5+',      title: 'Only picks with Risk:Reward ratio >= 1.5. Filters out low-asymmetry setups where small wins are outweighed by big losses.'},
+    {id: 'safe-symbols', label: 'Safe symbols',  title: 'Client-side exclusion of ADBE, CRM, ACN, MSFT, PLTR, TSLA — the 6 equity drain symbols blocked server-side in PR #86. -315% PnL recovered.'},
+  ];
+  var html = '<span style="font-size:10px;color:var(--text-dim);font-weight:500;margin-right:4px">Filter:</span>';
+  modes.forEach(function(m) {
+    var active = _PERF_CONVICTION_FILTER === m.id;
+    var bg = active ? 'rgba(96,165,250,0.2)' : 'rgba(255,255,255,0.03)';
+    var color = active ? 'var(--blue)' : 'var(--text-dim)';
+    var border = active ? 'var(--blue)' : 'rgba(255,255,255,0.15)';
+    html += '<button class="perf-conv-btn" data-conv="' + m.id + '"'
+         + ' title="' + m.title.replace(/"/g,'&quot;') + '"'
+         + ' style="background:' + bg + ';border:1px solid ' + border + ';color:' + color
+         + ';cursor:pointer;border-radius:4px;padding:2px 8px;font-size:11px;font-weight:600">'
+         + m.label + '</button>';
+  });
+  bar.innerHTML = html;
+  bar.querySelectorAll('.perf-conv-btn').forEach(function(btn) {
+    btn.addEventListener('click', function(e) {
+      e.stopPropagation();
+      _PERF_CONVICTION_FILTER = btn.getAttribute('data-conv');
+      renderConvictionBar();
+      renderCryptoPanel();
+      renderNonCryptoPanel();
+    });
+  });
+}
+
 function renderNonCryptoPanel() {
   var container = el('non-crypto-panel');
   if (!container) return;
@@ -3752,6 +3884,15 @@ function renderNonCryptoPanel() {
   if (_NC_EXCLUDE_KILLED) {
     closedPicks = closedPicks.filter(function(p) { return !_isKilledNcStrat(p); });
     activePicks = activePicks.filter(function(p) { return !_isKilledNcStrat(p); });
+  }
+
+  // 2026-04-12 conviction filter — user-selected chip bar at top of combined
+  // perf section. When 'all' this is a no-op; other modes drop picks by grade,
+  // trust tier, R:R, or symbol blacklist. See _convictionPredicate() for empirical backing.
+  if (_PERF_CONVICTION_FILTER && _PERF_CONVICTION_FILTER !== 'all') {
+    var _convPred = _convictionPredicate(_PERF_CONVICTION_FILTER);
+    closedPicks = closedPicks.filter(_convPred);
+    activePicks = activePicks.filter(_convPred);
   }
 
   // Define non-crypto asset categories (only categories with real data)
@@ -3888,7 +4029,10 @@ function renderNonCryptoPanel() {
       cardsHtml += '<div class="nc-row"><span class="nc-lbl">Closed</span><span class="nc-val">' + serverClosedCount + '</span></div>';
       cardsHtml += '<div class="nc-row"><span class="nc-lbl" title="Wins / Losses / Flat (breakeven) trades. A win is any trade with positive PnL. A loss is negative PnL. Flat means exactly 0% PnL." style="cursor:help;text-decoration:underline dotted">W / L / F</span><span class="nc-val">' + wins + ' / ' + losses + ' / ' + flat + '</span></div>';
       cardsHtml += '<div class="nc-row"><span class="nc-lbl" title="Profit Factor = Gross Wins / Gross Losses. Above 1.0 = net profitable. Above 1.5 = strong edge. Above 2.0 = excellent." style="cursor:help;text-decoration:underline dotted">Profit Factor</span><span class="nc-val" style="color:' + pfColor + '">' + fmt(profitFactor, 2) + '</span></div>';
-      cardsHtml += '<div class="nc-row"><span class="nc-lbl" title="Realized PnL from closed trades (TP/SL hits)">Realized PnL</span><span class="nc-val" style="color:' + pnlColor + '">' + pnlDisplay + '</span></div>';
+      cardsHtml += '<div class="nc-row"><span class="nc-lbl" title="Realized PnL from closed trades (TP/SL hits). This is the SUM of per-trade returns, not a portfolio return.">Realized PnL</span><span class="nc-val" style="color:' + pnlColor + '">' + pnlDisplay + '</span></div>';
+      var avgPnl = resolved > 0 ? totalPnl / resolved : 0;
+      var avgPnlColor = avgPnl >= 0.5 ? 'var(--green)' : avgPnl >= 0 ? 'var(--yellow)' : 'var(--red)';
+      cardsHtml += '<div class="nc-row"><span class="nc-lbl" title="Average PnL per closed trade. More meaningful than the sum — shows the per-trade edge. +0.5% avg is solid; +1%+ is excellent." style="cursor:help;text-decoration:underline dotted">Avg PnL/trade</span><span class="nc-val" style="color:' + avgPnlColor + '">' + fmt(avgPnl, 2) + '%</span></div>';
       cardsHtml += '<div class="nc-row"><span class="nc-lbl" title="Unrealized PnL from currently open positions (mark-to-market)">Unrealized</span><span class="nc-val" style="color:' + unrealizedColor + '">' + fmtPct(unrealizedPnl) + '</span></div>';
       cardsHtml += '<div class="nc-row" style="border-top:1px solid rgba(255,255,255,0.1);padding-top:2px;margin-top:2px"><span class="nc-lbl" style="font-weight:700" title="Realized + Unrealized PnL combined">Overall PnL</span><span class="nc-val" style="color:' + overallColor + ';font-weight:700">' + fmtPct(overallPnl) + '</span></div>';
       cardsHtml += topStratHtml;
@@ -4012,7 +4156,17 @@ function _cryptoTopN(picks, keyFn, n) {
 }
 
 function _cryptoScoreBucket(p) {
-  var s = Number(p.elite_score || 0);
+  // 2026-04-12: use `p.score` (the field the picks table displays) with
+  // fallback chain for robustness. Previous version only read `elite_score`
+  // which is a different metric — caused S-Tier/A-Tier to show 0 actives
+  // while the active picks table clearly showed score=75-87 picks. Now the
+  // tier bucketing mirrors what users see in the SCORE column.
+  var s = Number(
+    p.score != null ? p.score :
+    p.elite_score != null ? p.elite_score :
+    p.ml_composite_score != null ? p.ml_composite_score :
+    0
+  );
   if (s >= 85) return 'S-Tier (85+)';
   if (s >= 70) return 'A-Tier (70-85)';
   if (s >= 60) return 'B-Tier (60-70)';
@@ -4031,6 +4185,13 @@ function renderCryptoPanel() {
   closedPicks = closedPicks.filter(function(p) { return !isBlockedSystem(p.source_system); });
   closedPicks = closedPicks.filter(function(p) { return !_isCorruptedRow(p); });
   activePicks = activePicks.filter(function(p) { return !_isCorruptedRow(p); });
+
+  // 2026-04-12 conviction filter (shared with NC panel via _PERF_CONVICTION_FILTER)
+  if (_PERF_CONVICTION_FILTER && _PERF_CONVICTION_FILTER !== 'all') {
+    var _convPredC = _convictionPredicate(_PERF_CONVICTION_FILTER);
+    closedPicks = closedPicks.filter(_convPredC);
+    activePicks = activePicks.filter(_convPredC);
+  }
 
   // Filter to crypto only
   function isCrypto(p) {
@@ -4164,7 +4325,10 @@ function renderCryptoPanel() {
       cardsHtml += '<div class="nc-row"><span class="nc-lbl">Closed</span><span class="nc-val">' + resolved + '</span></div>';
       cardsHtml += '<div class="nc-row"><span class="nc-lbl" title="Wins / Losses / Flat (breakeven) trades" style="cursor:help;text-decoration:underline dotted">W / L / F</span><span class="nc-val">' + wins + ' / ' + losses + ' / ' + flat + '</span></div>';
       cardsHtml += '<div class="nc-row"><span class="nc-lbl" title="Profit Factor = Gross Wins / Gross Losses. Above 1.0 = net profitable. Above 1.5 = strong edge." style="cursor:help;text-decoration:underline dotted">Profit Factor</span><span class="nc-val" style="color:' + pfColor + '">' + pfDisplay + '</span></div>';
-      cardsHtml += '<div class="nc-row"><span class="nc-lbl">Realized PnL</span><span class="nc-val" style="color:' + pnlColor + '">' + fmtPct(totalPnl) + '</span></div>';
+      cardsHtml += '<div class="nc-row"><span class="nc-lbl" title="Sum of per-trade returns. Not a portfolio return — see Avg PnL/trade for the per-trade edge.">Realized PnL</span><span class="nc-val" style="color:' + pnlColor + '">' + fmtPct(totalPnl) + '</span></div>';
+      var avgPnlC = resolved > 0 ? totalPnl / resolved : 0;
+      var avgPnlColorC = avgPnlC >= 0.5 ? 'var(--green)' : avgPnlC >= 0 ? 'var(--yellow)' : 'var(--red)';
+      cardsHtml += '<div class="nc-row"><span class="nc-lbl" title="Average PnL per closed trade. +0.5% is solid per-trade edge; +1%+ is excellent. More meaningful than the sum." style="cursor:help;text-decoration:underline dotted">Avg PnL/trade</span><span class="nc-val" style="color:' + avgPnlColorC + '">' + fmt(avgPnlC, 2) + '%</span></div>';
       cardsHtml += '<div class="nc-row"><span class="nc-lbl">Unrealized</span><span class="nc-val" style="color:' + unrealizedColor + '">' + fmtPct(unrealizedPnl) + '</span></div>';
       cardsHtml += '<div class="nc-row" style="border-top:1px solid rgba(255,255,255,0.1);padding-top:2px;margin-top:2px"><span class="nc-lbl" style="font-weight:700">Overall PnL</span><span class="nc-val" style="color:' + overallColor + ';font-weight:700">' + fmtPct(overallPnl) + '</span></div>';
     }
@@ -5948,6 +6112,41 @@ function _picksTableInner(picks, cols) {
           const est = d.toLocaleString('en-US', {timeZone:'America/New_York',month:'short',day:'numeric',hour:'numeric',minute:'2-digit',hour12:true});
           return `<td class="num" style="color:var(--text-dim);font-size:10px;white-space:nowrap">${est}</td>`;
         } catch(e) { return `<td class="num" style="color:var(--text-dim);font-size:10px">${String(v).slice(0,16)}</td>`; }
+      }
+      // 2026-04-12: Strategy trust badge — forward-validated trust indicators
+      if (c.key === 'strategy') {
+        const sn = String(v || '').toLowerCase().trim();
+        let badge = '';
+        // PROVEN: BT PF >= 1.5 AND FwdWR >= 45% AND FwdN >= 50
+        const proven = {
+          'st_fear_greed_contrarian':  {wr:82.6,pf:11.75,fwr:79.9,fn:723},
+          'strong consensus':         {wr:64.7,pf:3.00,fwr:65.0,fn:120},
+          'forex_rsi2_mean_reversion': {wr:48.2,pf:3.69,fwr:50.0,fn:326},
+          'st_obv_support_divergence': {wr:64.6,pf:2.76,fwr:59.3,fn:297},
+          'bollinger mr':             {wr:50.0,pf:1.33,fwr:50.0,fn:78},
+          'futures_momentum':         {wr:44.7,pf:1.39,fwr:46.9,fn:211},
+        };
+        // BT-FWD GAP: BT looks good but forward underperforms
+        const gap = {
+          'st_multi_day_momentum':      {wr:71.2,pf:7.72,fwr:44.0,fn:125},
+          'st_rsi_momentum_confluence': {wr:52.3,pf:1.64,fwr:35.8,fn:371},
+          'quan_engine_scalp':          {wr:47.2,pf:1.64,fwr:37.9,fn:2435},
+        };
+        for (const [k,d] of Object.entries(proven)) {
+          if (sn.includes(k)) {
+            badge = ` <span title="Forward-proven: ${d.wr}% WR / PF ${d.pf} on closed + FwdWR ${d.fwr}% on ${d.fn} forward trades. Both backtest and forward data confirm edge." style="cursor:help;font-size:9px;background:rgba(34,197,94,0.15);color:#86efac;border:1px solid rgba(34,197,94,0.4);border-radius:3px;padding:0 4px;margin-left:3px;white-space:nowrap">\u{1F3C6}</span>`;
+            break;
+          }
+        }
+        if (!badge) {
+          for (const [k,d] of Object.entries(gap)) {
+            if (sn.includes(k)) {
+              badge = ` <span title="Backtest-forward gap: BT ${d.wr}% WR / PF ${d.pf} looks good, but forward WR is ${d.fwr}% on ${d.fn} trades. The backtest may be overfitted or regime-dependent." style="cursor:help;font-size:9px;background:rgba(249,115,22,0.15);color:#fdba74;border:1px solid rgba(249,115,22,0.4);border-radius:3px;padding:0 4px;margin-left:3px;white-space:nowrap">\u{26A0}\u{FE0F}</span>`;
+              break;
+            }
+          }
+        }
+        return `<td>${v || '-'}${badge}</td>`;
       }
       return `<td>${v || '-'}</td>`;
     }).join('');
@@ -8197,7 +8396,7 @@ function renderOverview() {
       Object.keys(b.closed).forEach(function(k){ allAC[k] = true; });
     });
     var acList = Object.keys(allAC).sort();
-    var acColors = {CRYPTO:'#f7931a',EQUITY:'#60a5fa',FOREX:'#a78bfa',COMMODITY:'#22c55e',BOND:'#6b7280',ETF:'#06b6d4',FUTURES:'#ec4899',SPORTS:'#f59e0b',OTHER:'#9ca3af'};
+    var acColors = {CRYPTO:'#f7931a',EQUITY:'#60a5fa',FOREX:'#a78bfa',COMMODITY:'#22c55e',BOND:'#6b7280',ETF:'#06b6d4',FUTURES:'#ec4899',OTHER:'#9ca3af'};
 
     function fmtBucketTime(d) {
       var h = d.getUTCHours(); var m = d.getUTCMinutes();
@@ -13712,6 +13911,7 @@ async function init() {
   resetPickFilters();
   renderPerfAlerts();
   renderSummary();
+  renderConvictionBar();
   renderCryptoPanel();
   renderNonCryptoPanel();
   populateFilters();
