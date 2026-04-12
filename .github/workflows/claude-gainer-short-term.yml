@@ -2,7 +2,12 @@ name: Claude Gainer Short-Term Predictor
 
 on:
   schedule:
-    - cron: '*/30 * * * *'  # Every 30 minutes
+    # 2026-04-12: offset from :00/:30 to :07/:37 to dodge runner queue contention.
+    # Repo has 18+ workflows on */30 firing at :00/:30, starving Claude Gainer
+    # of runners and triggering external cancellation. Offsetting by 7 minutes
+    # gives runners time to free up. Verified chronic cancellation: 3/3 manual
+    # workflow_dispatch attempts also cancelled at high-contention times.
+    - cron: '7,37 * * * *'  # Every 30 minutes, offset by 7 to dodge queue
   workflow_dispatch:
 
 permissions:
