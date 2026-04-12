@@ -747,10 +747,23 @@ a:hover { text-decoration: underline; }
 <div id="perf-alerts-toggle" class="perf-alerts-toggle" style="display:none" onclick="togglePerfAlerts()"></div>
 <div class="summary-row" id="summary-cards"></div>
 <div id="audit-integrity-warning"></div>
-<div class="perf-panels-row" style="display:flex;gap:12px;flex-wrap:wrap;align-items:flex-start;margin-bottom:12px">
-  <div id="crypto-panel" style="flex:1;min-width:0"></div>
-  <div id="non-crypto-panel" style="flex:1;min-width:0"></div>
-</div>
+<!-- 2026-04-12: Combined Crypto + Non-Crypto Performance section per user directive
+     "You can then expand the Non-Crypto Performance to say Non-Crypto+Crypto
+     Performance, and put Crypto first but in a different color". Both panels
+     render under a single h3 header with a shared conviction-filter chip bar. -->
+<section class="perf-section" style="margin-bottom:12px">
+  <h3 id="perf-section-header" style="display:flex;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:8px">
+    <span style="color:var(--green)">Crypto</span>
+    <span style="color:var(--text-dim);font-weight:400">+</span>
+    <span style="color:var(--blue)">Non-Crypto</span>
+    <span style="color:var(--text);font-weight:600">Performance</span>
+    <span id="perf-conviction-bar" style="display:flex;gap:4px;margin-left:auto;align-items:center"></span>
+  </h3>
+  <div class="perf-panels-row" style="display:flex;gap:12px;flex-wrap:wrap;align-items:flex-start">
+    <div id="crypto-panel" style="flex:1;min-width:0"></div>
+    <div id="non-crypto-panel" style="flex:1;min-width:0"></div>
+  </div>
+</section>
 <div id="filter-active-indicator"></div>
 
 <div class="filter-bar" id="filter-bar">
@@ -2368,8 +2381,11 @@ async function fetchStockPrices(picks) {
 
   // Tier 0: Own GitHub Pages JSON (updated every 30 min by production scanner via yfinance)
   // No CORS issues - same origin. Most reliable source.
+  // 2026-04-12: path fixed alpha/data/ -> alpha_engine/data/ per
+  // .planning/kimi-review/10_frontend_fixes_2026-04-12.md Fix 4 (Option B).
+  // The repo has the file at alpha_engine/data/, not alpha/data/.
   try {
-    const ghUrl = 'https://eltonaguiar.github.io/findtorontoevents_antigravity.ca/alpha/data/stock_forex_prices.json';
+    const ghUrl = 'https://eltonaguiar.github.io/findtorontoevents_antigravity.ca/alpha_engine/data/stock_forex_prices.json';
     const r = await fetch(ghUrl + '?t=' + Date.now(), {signal: AbortSignal.timeout(8000)});
     if (r.ok) {
       const data = await r.json();
@@ -3724,6 +3740,91 @@ function _isCorruptedRow(p) {
   ].join('|');
   return _CORRUPTED_OUTCOME_ROWS.has(key);
 }
+
+// ─────────────────────────────────────────────────────────────────────
+// Conviction filter bar (2026-04-12) — applies to BOTH crypto + non-crypto panels
+// ─────────────────────────────────────────────────────────────────────
+// User directive: "add a bunch of filters to let users slice and dice that data further".
+// Modes are expressed in plain English with tooltips explaining empirical backing.
+// Each mode returns a predicate (pick -> bool) that we apply inside both render fns.
+var _PERF_CONVICTION_FILTER = 'all';
+
+function _convictionPredicate(mode) {
+  // Returns a function(pick) -> true=KEEP, false=DROP.
+  if (mode === 'high-grade') {
+    // Drop elite_grade D and F. Empirically grade D is -375% PnL on non-crypto;
+    // grade C is +147% (the sweet spot). Keep A/B/C.
+    return function(p) {
+      var g = String(p.elite_grade || p.grade || '').toUpperCase();
+      if (!g) return true; // no grade = keep (don't hide unrated)
+      return g === 'A' || g === 'B' || g === 'C';
+    };
+  }
+  if (mode === 'trusted') {
+    // Keep only RELIABLE and PROVEN trust tiers. Drops BANNED/UNTRUSTED/WATCH.
+    // BANNED historically -220% PnL on non-crypto.
+    return function(p) {
+      var t = String(p.trust_tier || '').toUpperCase();
+      if (!t) return true; // no tier = keep
+      return t === 'RELIABLE' || t === 'PROVEN';
+    };
+  }
+  if (mode === 'rr-15') {
+    // Drop picks with Risk:Reward < 1.5. Low R:R plays give small wins,
+    // big losses — negative asymmetry.
+    return function(p) {
+      var rr = Number(p.rr_ratio || p.risk_reward || 0);
+      if (!isFinite(rr) || rr === 0) return true; // unknown = keep
+      return rr >= 1.5;
+    };
+  }
+  if (mode === 'safe-symbols') {
+    // Belt-and-braces client-side exclusion of the 6 drain symbols that are
+    // also blocked server-side in quality_gates.py (PR #86). Redundant but visible.
+    var drain = {'ADBE':1,'CRM':1,'ACN':1,'MSFT':1,'PLTR':1,'TSLA':1};
+    return function(p) {
+      var s = String(p.symbol || '').toUpperCase();
+      return !drain[s];
+    };
+  }
+  // 'all' or unknown mode
+  return function(p) { return true; };
+}
+
+function renderConvictionBar() {
+  var bar = el('perf-conviction-bar');
+  if (!bar) return;
+  var modes = [
+    {id: 'all',          label: 'All picks',     title: 'Show every pick with no filtering applied. Default view.'},
+    {id: 'high-grade',   label: 'High-grade',    title: 'Only picks graded A, B, or C on elite_grade. Drops D and F which historically lose -375% PnL on non-crypto (see pattern-mining doc).'},
+    {id: 'trusted',      label: 'Trusted',       title: 'Only picks whose strategy carries RELIABLE or PROVEN trust_tier. Drops BANNED/UNTRUSTED/WATCH tiers (historically -220% PnL on non-crypto).'},
+    {id: 'rr-15',        label: 'R:R 1.5+',      title: 'Only picks with Risk:Reward ratio >= 1.5. Filters out low-asymmetry setups where small wins are outweighed by big losses.'},
+    {id: 'safe-symbols', label: 'Safe symbols',  title: 'Client-side exclusion of ADBE, CRM, ACN, MSFT, PLTR, TSLA — the 6 equity drain symbols blocked server-side in PR #86. -315% PnL recovered.'},
+  ];
+  var html = '<span style="font-size:10px;color:var(--text-dim);font-weight:500;margin-right:4px">Filter:</span>';
+  modes.forEach(function(m) {
+    var active = _PERF_CONVICTION_FILTER === m.id;
+    var bg = active ? 'rgba(96,165,250,0.2)' : 'rgba(255,255,255,0.03)';
+    var color = active ? 'var(--blue)' : 'var(--text-dim)';
+    var border = active ? 'var(--blue)' : 'rgba(255,255,255,0.15)';
+    html += '<button class="perf-conv-btn" data-conv="' + m.id + '"'
+         + ' title="' + m.title.replace(/"/g,'&quot;') + '"'
+         + ' style="background:' + bg + ';border:1px solid ' + border + ';color:' + color
+         + ';cursor:pointer;border-radius:4px;padding:2px 8px;font-size:11px;font-weight:600">'
+         + m.label + '</button>';
+  });
+  bar.innerHTML = html;
+  bar.querySelectorAll('.perf-conv-btn').forEach(function(btn) {
+    btn.addEventListener('click', function(e) {
+      e.stopPropagation();
+      _PERF_CONVICTION_FILTER = btn.getAttribute('data-conv');
+      renderConvictionBar();
+      renderCryptoPanel();
+      renderNonCryptoPanel();
+    });
+  });
+}
+
 function renderNonCryptoPanel() {
   var container = el('non-crypto-panel');
   if (!container) return;
@@ -3752,6 +3853,15 @@ function renderNonCryptoPanel() {
   if (_NC_EXCLUDE_KILLED) {
     closedPicks = closedPicks.filter(function(p) { return !_isKilledNcStrat(p); });
     activePicks = activePicks.filter(function(p) { return !_isKilledNcStrat(p); });
+  }
+
+  // 2026-04-12 conviction filter — user-selected chip bar at top of combined
+  // perf section. When 'all' this is a no-op; other modes drop picks by grade,
+  // trust tier, R:R, or symbol blacklist. See _convictionPredicate() for empirical backing.
+  if (_PERF_CONVICTION_FILTER && _PERF_CONVICTION_FILTER !== 'all') {
+    var _convPred = _convictionPredicate(_PERF_CONVICTION_FILTER);
+    closedPicks = closedPicks.filter(_convPred);
+    activePicks = activePicks.filter(_convPred);
   }
 
   // Define non-crypto asset categories (only categories with real data)
@@ -4031,6 +4141,13 @@ function renderCryptoPanel() {
   closedPicks = closedPicks.filter(function(p) { return !isBlockedSystem(p.source_system); });
   closedPicks = closedPicks.filter(function(p) { return !_isCorruptedRow(p); });
   activePicks = activePicks.filter(function(p) { return !_isCorruptedRow(p); });
+
+  // 2026-04-12 conviction filter (shared with NC panel via _PERF_CONVICTION_FILTER)
+  if (_PERF_CONVICTION_FILTER && _PERF_CONVICTION_FILTER !== 'all') {
+    var _convPredC = _convictionPredicate(_PERF_CONVICTION_FILTER);
+    closedPicks = closedPicks.filter(_convPredC);
+    activePicks = activePicks.filter(_convPredC);
+  }
 
   // Filter to crypto only
   function isCrypto(p) {
@@ -13712,6 +13829,7 @@ async function init() {
   resetPickFilters();
   renderPerfAlerts();
   renderSummary();
+  renderConvictionBar();
   renderCryptoPanel();
   renderNonCryptoPanel();
   populateFilters();
