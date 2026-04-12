@@ -758,7 +758,71 @@ a:hover { text-decoration: underline; }
     <span style="color:var(--blue)">Non-Crypto</span>
     <span style="color:var(--text);font-weight:600">Performance</span>
     <span id="perf-conviction-bar" style="display:flex;gap:4px;margin-left:auto;align-items:center"></span>
+    <button id="perf-help-btn" onclick="document.getElementById('perf-help-overlay').style.display='flex'" title="How to find the best picks" style="background:rgba(99,102,241,0.15);border:1px solid rgba(99,102,241,0.4);color:#a5b4fc;cursor:pointer;border-radius:6px;padding:3px 10px;font-size:12px;font-weight:700;margin-left:6px;white-space:nowrap">? Guide</button>
   </h3>
+
+  <!-- Help popup overlay -->
+  <div id="perf-help-overlay" style="display:none;position:fixed;inset:0;z-index:9990;align-items:center;justify-content:center;background:rgba(0,0,0,0.8);backdrop-filter:blur(8px)" onclick="if(event.target===this)this.style.display='none'">
+    <div style="max-width:720px;width:94%;max-height:85vh;overflow-y:auto;background:linear-gradient(135deg,rgba(15,23,42,0.98),rgba(30,41,59,0.98));border-radius:16px;border:1px solid rgba(99,102,241,0.3);padding:28px 32px;color:#e2e8f0;box-shadow:0 25px 60px rgba(0,0,0,0.5)">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:16px">
+        <h3 style="margin:0;color:#a5b4fc;font-size:1.3rem">How to Find the Best Picks</h3>
+        <button onclick="document.getElementById('perf-help-overlay').style.display='none'" style="background:none;border:none;color:#64748b;font-size:24px;cursor:pointer;padding:4px">&times;</button>
+      </div>
+
+      <p style="color:#94a3b8;font-size:13px;line-height:1.6;margin-bottom:18px">
+        The dashboard tracks 3,500+ closed trades. Not all picks are equal &mdash; the right filter can lift your win rate by <strong style="color:#22c55e">+25 percentage points</strong>. Here&rsquo;s what the data says.
+      </p>
+
+      <h4 style="color:#fbbf24;margin:0 0 8px">Best Filter by Asset Class</h4>
+      <table style="width:100%;border-collapse:collapse;font-size:12px;margin-bottom:18px">
+        <thead><tr style="border-bottom:1px solid rgba(255,255,255,0.1)">
+          <th style="text-align:left;padding:6px;color:#94a3b8">Asset</th>
+          <th style="text-align:left;padding:6px;color:#94a3b8">Use This Filter</th>
+          <th style="text-align:right;padding:6px;color:#94a3b8">WR (filtered)</th>
+          <th style="text-align:right;padding:6px;color:#94a3b8">WR (all picks)</th>
+          <th style="text-align:right;padding:6px;color:#94a3b8">Lift</th>
+        </tr></thead>
+        <tbody>
+          <tr><td style="padding:5px;color:#60a5fa">Crypto</td><td style="padding:5px"><span style="background:rgba(96,165,250,0.2);color:#93c5fd;padding:1px 6px;border-radius:3px;font-weight:600">High-grade</span></td><td style="text-align:right;padding:5px;color:#22c55e">63.4%</td><td style="text-align:right;padding:5px;color:#94a3b8">46.5%</td><td style="text-align:right;padding:5px;color:#22c55e">+16.9pp</td></tr>
+          <tr><td style="padding:5px;color:#60a5fa">Stocks</td><td style="padding:5px"><span style="background:rgba(96,165,250,0.2);color:#93c5fd;padding:1px 6px;border-radius:3px;font-weight:600">Trusted</span></td><td style="text-align:right;padding:5px;color:#22c55e">69.2%</td><td style="text-align:right;padding:5px;color:#94a3b8">44.7%</td><td style="text-align:right;padding:5px;color:#22c55e">+24.5pp</td></tr>
+          <tr><td style="padding:5px;color:#60a5fa">Forex</td><td style="padding:5px"><span style="background:rgba(96,165,250,0.2);color:#93c5fd;padding:1px 6px;border-radius:3px;font-weight:600">Trusted</span></td><td style="text-align:right;padding:5px;color:#22c55e">49.0%</td><td style="text-align:right;padding:5px;color:#94a3b8">43.0%</td><td style="text-align:right;padding:5px;color:#22c55e">+6.0pp</td></tr>
+          <tr><td style="padding:5px;color:#94a3b8">Commodities</td><td style="padding:5px;color:#64748b">All picks (filters don&rsquo;t help much)</td><td style="text-align:right;padding:5px;color:#eab308">43.6%</td><td style="text-align:right;padding:5px;color:#94a3b8">43.6%</td><td style="text-align:right;padding:5px;color:#64748b">&mdash;</td></tr>
+        </tbody>
+      </table>
+
+      <h4 style="color:#fbbf24;margin:0 0 8px">Maximum Conviction Combo</h4>
+      <div style="background:rgba(34,197,94,0.08);border:1px solid rgba(34,197,94,0.25);border-radius:8px;padding:12px;margin-bottom:18px;font-size:12px;line-height:1.6">
+        <strong style="color:#22c55e">trust_tier = PROVEN + score &ge; 50</strong><br>
+        <span style="color:#94a3b8">Result:</span> <strong style="color:#22c55e">67.7% WR</strong>, Profit Factor <strong style="color:#22c55e">4.13</strong>, 499 qualifying picks<br>
+        <span style="color:#64748b">Look for picks in the table with Trust=PROVEN or score badge &ge; 50 to apply this mentally.</span>
+      </div>
+
+      <h4 style="color:#fbbf24;margin:0 0 8px">What the Badges Mean</h4>
+      <div style="font-size:12px;line-height:1.8;margin-bottom:18px">
+        <span style="font-size:14px">&#x1F3C6;</span> <strong style="color:#86efac">Forward-proven</strong> &mdash; strategy verified in BOTH backtest AND forward testing. The real deal.<br>
+        <span style="font-size:14px">&#x26A0;&#xFE0F;</span> <strong style="color:#fdba74">BT-forward gap</strong> &mdash; backtest looks great but forward performance is weaker. Proceed with caution.<br>
+        <span style="color:#22c55e;font-weight:700">(n=X)</span> <strong style="color:#94a3b8">on Profit Factor</strong> &mdash; small sample warning. PF on &lt;30 trades can be dominated by one lucky trade.
+      </div>
+
+      <h4 style="color:#ef4444;margin:0 0 8px">What to Avoid</h4>
+      <div style="font-size:12px;line-height:1.8;margin-bottom:18px;color:#94a3b8">
+        <span style="color:#ef4444">&bull;</span> <strong>Grade D &amp; F picks</strong> &mdash; 871 trades at 31% WR, collectively losing -509% PnL<br>
+        <span style="color:#ef4444">&bull;</span> <strong>Futures</strong> &mdash; 6.3% WR due to a stop-loss calculation bug (being fixed)<br>
+        <span style="color:#ef4444">&bull;</span> <strong>ETFs</strong> &mdash; PF 0.28 on 19 trades, too small and losing<br>
+        <span style="color:#ef4444">&bull;</span> <strong>Confidence &ge; 0.90</strong> &mdash; D10 underperforms D9 (overconfidence pattern)
+      </div>
+
+      <h4 style="color:#fbbf24;margin:0 0 8px">Understanding Profit Factor</h4>
+      <div style="font-size:12px;line-height:1.6;margin-bottom:12px;color:#94a3b8">
+        PF = gross wins &divide; gross losses. <strong style="color:#22c55e">PF &gt; 1.5 = real edge</strong>. PF &gt; 2.0 = strong. PF &gt; 3.0 = exceptional.<br>
+        The <strong>Avg PnL/trade</strong> row grounds the Realized PnL sum &mdash; a +621% PnL on 1,745 trades is really +0.36% per trade on average.
+      </div>
+
+      <div style="text-align:center;margin-top:16px">
+        <a href="/updates/2026-04-12-user-guide-optimal-filters.md" target="_blank" style="color:#a5b4fc;font-size:12px;text-decoration:underline">Full User Guide &rarr;</a>
+      </div>
+    </div>
+  </div>
   <div class="perf-panels-row" style="display:flex;gap:12px;flex-wrap:wrap;align-items:flex-start">
     <div id="crypto-panel" style="flex:1;min-width:0"></div>
     <div id="non-crypto-panel" style="flex:1;min-width:0"></div>
@@ -1476,7 +1540,7 @@ function showStrategyPopup(iconElem, strategyName) {
   popup.style.top = (rect.bottom + window.scrollY) + 'px';
   popup.style.left = (rect.left + window.scrollX) + 'px';
 }
-// Data too large to embed (20MB). Loading from data/dashboard_data.json instead.
+// Data too large to embed (19MB). Loading from data/dashboard_data.json instead.
 // External data/dashboard_data.json is loaded in init() via async fetch only.
 // Sync XHR was removed: it blocked the main thread for seconds on large JSON (mobile "page unresponsive").
 let D = window.DASHBOARD_DATA || {};
@@ -2945,7 +3009,11 @@ function togglePerfAlerts() {
 const fmt = (n, d=1) => n != null ? Number(n).toFixed(d) : '-';
 const fmtPct = (n) => n != null ? (n >= 0 ? '+' : '') + Number(n).toFixed(2) + '%' : '-';
 const pnlClass = (n) => n > 0 ? 'pnl-pos' : n < 0 ? 'pnl-neg' : 'pnl-zero';
-const acBadge = (ac) => `<span class="badge badge-${(ac||'').toLowerCase()}">${ac||'?'}</span>`;
+const acBadge = (ac) => {
+  const a = (ac || '').toUpperCase();
+  if (a === 'SPORTS' || a === 'SPORT' || a === 'BETTING') return '';
+  return `<span class="badge badge-${(ac||'').toLowerCase()}">${ac||'?'}</span>`;
+};
 const dirBadge = (d) => `<span class="badge badge-${(d||'').toLowerCase()}">${d||'?'}</span>`;
 const statusBadge = (s) => `<span class="badge badge-${s}">${s}</span>`;
 
