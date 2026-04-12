@@ -605,14 +605,9 @@ if ($action === 'daily_picks') {
         $btEsc = $sports_mysqli->real_escape_string(isset($c['bet_type']) ? $c['bet_type'] : '');
         $allOddsEsc = $sports_mysqli->real_escape_string(isset($c['all_odds']) ? $c['all_odds'] : '');
 
-        $ptVal = 'NULL';
-        if (isset($c['outcome_point']) && $c['outcome_point'] !== null && $c['outcome_point'] !== '') {
-            $ptVal = floatval($c['outcome_point']);
-        }
-
         $ins = "INSERT INTO lm_sports_daily_picks"
             . " (pick_date, generated_at, sport, event_id, home_team, away_team,"
-            . " commence_time, market, pick_type, outcome_name, outcome_point,"
+            . " commence_time, market, pick_type, outcome_name,"
             . " best_book, best_book_key, best_odds, ev_pct, kelly_bet,"
             . " algorithm, confidence, all_odds)"
             . " VALUES ("
@@ -626,7 +621,6 @@ if ($action === 'daily_picks') {
             . "'" . $mktEsc . "',"
             . "'" . $btEsc . "',"
             . "'" . $onEsc . "',"
-            . $ptVal . ","
             . "'" . $sports_mysqli->real_escape_string(isset($c['best_book']) ? $c['best_book'] : '') . "',"
             . "'" . $sports_mysqli->real_escape_string(isset($c['best_book_key']) ? $c['best_book_key'] : '') . "',"
             . round(floatval($c['best_odds']), 4) . ","
