@@ -747,7 +747,10 @@ a:hover { text-decoration: underline; }
 <div id="perf-alerts-toggle" class="perf-alerts-toggle" style="display:none" onclick="togglePerfAlerts()"></div>
 <div class="summary-row" id="summary-cards"></div>
 <div id="audit-integrity-warning"></div>
-<div id="non-crypto-panel"></div>
+<div class="perf-panels-row" style="display:flex;gap:12px;flex-wrap:wrap;align-items:flex-start;margin-bottom:12px">
+  <div id="crypto-panel" style="flex:1;min-width:0"></div>
+  <div id="non-crypto-panel" style="flex:1;min-width:0"></div>
+</div>
 <div id="filter-active-indicator"></div>
 
 <div class="filter-bar" id="filter-bar">
@@ -3693,6 +3696,34 @@ function _isKilledNcStrat(p) {
   var s = String(p.strategy || p.source || '').toLowerCase().trim();
   return _NC_KILLED_STRATEGIES.has(s);
 }
+
+// 2026-04-12: CORRUPTED OUTCOME ROWS — 3 fake WON rows from bulk-resolver
+// double-stamp bug on 2026-04-10 22:42Z. See
+// updates/2026-04-11-forex-data-integrity-spot-check.md
+// All 3 rows have id=MISSING, confidence=9.9999 (should be [0,1]), empty
+// strategy field, and PnL physically impossible for unleveraged spot FX.
+// Their removal changes reported FOREX from PF 2.04 to PF 1.06 (+215% to +12%).
+// Tuple: symbol|timestamp|entry_price|direction|source_system|pnl_pct
+var _CORRUPTED_OUTCOME_ROWS = new Set([
+  'USDCAD=X|2026-03-24 16:54:37|1.37709|BUY|kimi_signal_tracking|40.45',
+  'EURUSD=X|2026-03-13 19:07:51|1.14338|BUY|kimi_signal_tracking|66.76',
+  'AUDUSD=X|2026-03-13 16:16:18|0.70028|BUY|kimi_signal_tracking|95.58',
+]);
+function _isCorruptedRow(p) {
+  if (!p) return false;
+  var entry = parseFloat(p.entry_price);
+  var pnl = parseFloat(p.pnl_pct);
+  if (!isFinite(entry) || !isFinite(pnl)) return false;
+  var key = [
+    p.symbol || '',
+    p.timestamp || '',
+    entry,
+    p.direction || '',
+    p.source_system || '',
+    pnl
+  ].join('|');
+  return _CORRUPTED_OUTCOME_ROWS.has(key);
+}
 function renderNonCryptoPanel() {
   var container = el('non-crypto-panel');
   if (!container) return;
@@ -3709,6 +3740,11 @@ function renderNonCryptoPanel() {
   // Filter out blocked systems
   activePicks = activePicks.filter(function(p) { return !isBlockedSystem(p.source_system); });
   closedPicks = closedPicks.filter(function(p) { return !isBlockedSystem(p.source_system); });
+
+  // 2026-04-12 corrupted-row filter — drop the 3 fake WON rows from the
+  // 2026-04-10 22:42Z bulk-resolver double-stamp bug. Always on (no toggle).
+  closedPicks = closedPicks.filter(function(p) { return !_isCorruptedRow(p); });
+  activePicks = activePicks.filter(function(p) { return !_isCorruptedRow(p); });
 
   // 2026-04-11 kill-list filter — exclude picks from now-killed strategies
   // so the displayed stats reflect forward-looking risk, not historical
@@ -3915,7 +3951,7 @@ function renderNonCryptoPanel() {
 
   container.innerHTML = '<div class="nc-panel">' +
     '<h3 style="display:flex;align-items:center;flex-wrap:wrap">' +
-    '<span style="color:var(--blue)">Non-Crypto Performance</span> ' +
+    '<span style="color:var(--blue)">Non-Crypto</span> ' +
     '<span style="font-size:11px;color:var(--text-dim);font-weight:400;margin-left:6px">Equities, Forex, Commodities, Futures, ETFs</span>' +
     headerStats +
     '</h3>' +
@@ -3929,6 +3965,7 @@ function renderNonCryptoPanel() {
       e.stopPropagation();
       _NC_EXCLUDE_KILLED = !_NC_EXCLUDE_KILLED;
       renderNonCryptoPanel();
+      renderCryptoPanel();
     });
   }
 
@@ -3937,6 +3974,257 @@ function renderNonCryptoPanel() {
     btn.addEventListener('click', function(e) {
       e.stopPropagation();
       showNcDrillDown(btn.getAttribute('data-catkey'));
+    });
+  });
+}
+
+// ─────────────────────────────────────────────────────────────────────
+// Crypto Performance Panel (2026-04-12)
+// ─────────────────────────────────────────────────────────────────────
+// Sibling panel to renderNonCryptoPanel. Groups CRYPTO closed picks
+// by a user-selectable dimension: score bucket (default), source system,
+// or strategy family. Uses a green/yellow color scheme to visually
+// distinguish from the non-crypto panel's blue/cyan palette.
+//
+// Split modes:
+//   'score'    — elite_score buckets (85+, 70-85, 60-70, <60)
+//                  empirical: 85-90 bucket = 92% WR, PF 57.67
+//   'source'   — top 5 source systems by PnL + "Other"
+//   'strategy' — top 5 strategy families by PnL + "Other"
+//
+// The same hard filters apply as renderNonCryptoPanel:
+//   - blocked source systems (isBlockedSystem)
+//   - corrupted-row filter (_isCorruptedRow)
+var _CRYPTO_SPLIT_MODE = 'score';
+
+function _cryptoTopN(picks, keyFn, n) {
+  // Group picks by keyFn, return top-N keys by total PnL desc.
+  var groups = {};
+  picks.forEach(function(p) {
+    var k = keyFn(p) || '(unknown)';
+    if (!groups[k]) groups[k] = { n: 0, pnl: 0 };
+    groups[k].n++;
+    groups[k].pnl += Number(p.pnl_pct || 0);
+  });
+  var entries = Object.keys(groups).map(function(k) { return [k, groups[k]]; });
+  entries.sort(function(a, b) { return b[1].pnl - a[1].pnl; });
+  return entries.slice(0, n).map(function(e) { return e[0]; });
+}
+
+function _cryptoScoreBucket(p) {
+  var s = Number(p.elite_score || 0);
+  if (s >= 85) return 'S-Tier (85+)';
+  if (s >= 70) return 'A-Tier (70-85)';
+  if (s >= 60) return 'B-Tier (60-70)';
+  return 'C-Tier (<60)';
+}
+
+function renderCryptoPanel() {
+  var container = el('crypto-panel');
+  if (!container) return;
+
+  var activePicks = (D.picks && D.picks.active) || [];
+  var closedPicks = (D.picks && D.picks.recent_closed) || [];
+
+  // Same hard filters as NC panel
+  activePicks = activePicks.filter(function(p) { return !isBlockedSystem(p.source_system); });
+  closedPicks = closedPicks.filter(function(p) { return !isBlockedSystem(p.source_system); });
+  closedPicks = closedPicks.filter(function(p) { return !_isCorruptedRow(p); });
+  activePicks = activePicks.filter(function(p) { return !_isCorruptedRow(p); });
+
+  // Filter to crypto only
+  function isCrypto(p) {
+    var ac = String(p.asset_class || p.category || '').toUpperCase();
+    return ac === 'CRYPTO';
+  }
+  var cryActive = activePicks.filter(isCrypto);
+  var cryClosed = closedPicks.filter(isCrypto);
+
+  if (cryClosed.length === 0 && cryActive.length === 0) {
+    container.innerHTML = '';
+    return;
+  }
+
+  // ───── Determine categories per split mode ─────
+  var categories = [];
+  var mode = _CRYPTO_SPLIT_MODE;
+  if (mode === 'score') {
+    categories = [
+      { key: 'S-Tier (85+)',    label: 'S-Tier',  sub: 'elite_score 85+',  icon: '\u{1F3C6}', color: 'var(--green)',  borderColor: 'rgba(34,197,94,0.4)' },
+      { key: 'A-Tier (70-85)',  label: 'A-Tier',  sub: 'elite_score 70-85', icon: '\u{1F947}', color: 'var(--yellow)', borderColor: 'rgba(245,158,11,0.35)' },
+      { key: 'B-Tier (60-70)',  label: 'B-Tier',  sub: 'elite_score 60-70', icon: '\u{1F948}', color: 'var(--orange)', borderColor: 'rgba(251,146,60,0.3)' },
+      { key: 'C-Tier (<60)',    label: 'C-Tier',  sub: 'elite_score <60',   icon: '\u{1F53D}', color: 'var(--text-dim)', borderColor: 'rgba(148,163,184,0.25)' },
+    ];
+  } else if (mode === 'source') {
+    var topSources = _cryptoTopN(cryClosed, function(p) { return p.source_system || '?'; }, 5);
+    var srcColors = ['var(--green)', 'var(--yellow)', 'var(--cyan)', 'var(--orange)', 'var(--purple)'];
+    topSources.forEach(function(src, i) {
+      categories.push({
+        key: src,
+        label: src.length > 22 ? src.substring(0, 20) + '...' : src,
+        sub: 'source_system',
+        icon: '\u{1F4E1}',
+        color: srcColors[i] || 'var(--text-dim)',
+        borderColor: 'rgba(34,197,94,0.3)',
+      });
+    });
+    categories.push({ key: '__OTHER__', label: 'Other', sub: 'all other sources', icon: '\u{2026}', color: 'var(--text-dim)', borderColor: 'rgba(148,163,184,0.2)' });
+  } else if (mode === 'strategy') {
+    var topStrats = _cryptoTopN(cryClosed, function(p) { return p.strategy || '?'; }, 5);
+    var strColors = ['var(--green)', 'var(--yellow)', 'var(--cyan)', 'var(--orange)', 'var(--purple)'];
+    topStrats.forEach(function(st, i) {
+      categories.push({
+        key: st,
+        label: st.length > 22 ? st.substring(0, 20) + '...' : st,
+        sub: 'strategy',
+        icon: '\u{1F3AF}',
+        color: strColors[i] || 'var(--text-dim)',
+        borderColor: 'rgba(34,197,94,0.3)',
+      });
+    });
+    categories.push({ key: '__OTHER__', label: 'Other', sub: 'all other strategies', icon: '\u{2026}', color: 'var(--text-dim)', borderColor: 'rgba(148,163,184,0.2)' });
+  }
+
+  // ───── Matcher per mode ─────
+  var topKeys = categories.filter(function(c) { return c.key !== '__OTHER__'; }).map(function(c) { return c.key; });
+  function matchCatCrypto(pick, catKey) {
+    if (catKey === '__OTHER__') {
+      if (mode === 'source') {
+        var src = pick.source_system || '?';
+        return topKeys.indexOf(src) === -1;
+      } else if (mode === 'strategy') {
+        var st = pick.strategy || '?';
+        return topKeys.indexOf(st) === -1;
+      }
+      return false;
+    }
+    if (mode === 'score') return _cryptoScoreBucket(pick) === catKey;
+    if (mode === 'source') return (pick.source_system || '?') === catKey;
+    if (mode === 'strategy') return (pick.strategy || '?') === catKey;
+    return false;
+  }
+
+  // ───── Build cards ─────
+  var cardsHtml = '';
+  var hasAnyData = false;
+
+  for (var i = 0; i < categories.length; i++) {
+    var cat = categories[i];
+    var catClosed = cryClosed.filter(function(p) { return matchCatCrypto(p, cat.key); });
+    var catActive = cryActive.filter(function(p) { return matchCatCrypto(p, cat.key); });
+
+    if (catClosed.length === 0 && catActive.length === 0) continue;
+    hasAnyData = true;
+
+    var wins = 0, losses = 0, flat = 0, totalPnl = 0;
+    catClosed.forEach(function(p) {
+      var pnl = Number(p.pnl_pct || 0);
+      var capped = Math.max(-500, Math.min(500, pnl));
+      totalPnl += capped;
+      if (pnl > 0) wins++;
+      else if (pnl < 0) losses++;
+      else flat++;
+    });
+    var resolved = wins + losses + flat;
+    var wr = resolved > 0 ? Math.round(wins / resolved * 1000) / 10 : null;
+
+    var wrColor = wr === null ? 'var(--text-dim)' : wr > 60 ? 'var(--green)' : wr >= 50 ? 'var(--yellow)' : 'var(--red)';
+    var pnlColor = totalPnl >= 0 ? 'var(--green)' : 'var(--red)';
+
+    var unrealizedPnl = 0;
+    catActive.forEach(function(p) {
+      var upnl = p.unrealized_pnl_pct || p._livePnl || 0;
+      unrealizedPnl += Math.max(-500, Math.min(500, upnl));
+    });
+    var overallPnl = totalPnl + unrealizedPnl;
+    var overallColor = overallPnl >= 0 ? 'var(--green)' : 'var(--red)';
+    var unrealizedColor = unrealizedPnl >= 0 ? 'var(--green)' : 'var(--red)';
+
+    var grossWins = catClosed.reduce(function(s, p) { var pv = Number(p.pnl_pct || 0); return pv > 0 ? s + pv : s; }, 0);
+    var grossLosses = Math.abs(catClosed.reduce(function(s, p) { var pv = Number(p.pnl_pct || 0); return pv < 0 ? s + pv : s; }, 0));
+    var pf = grossLosses > 0 ? grossWins / grossLosses : (grossWins > 0 ? 999 : 0);
+    var pfColor = pf >= 1.5 ? 'var(--green)' : pf >= 1.0 ? 'var(--yellow)' : 'var(--red)';
+    var pfDisplay = pf >= 999 ? '∞' : fmt(pf, 2);
+
+    cardsHtml += '<div class="nc-card" style="border-color:' + cat.borderColor + '">';
+    cardsHtml += '<div class="nc-header">';
+    cardsHtml += '<span class="nc-title" style="color:' + cat.color + '" title="' + cat.sub + '">' + cat.icon + ' ' + cat.label + '</span>';
+    cardsHtml += '<span style="display:flex;align-items:center;gap:8px">';
+    if (resolved > 0) {
+      cardsHtml += '<span class="nc-wr" style="color:' + wrColor + '">' + fmt(wr, 1) + '%</span>';
+    }
+    cardsHtml += '</span>';
+    cardsHtml += '</div>';
+
+    if (resolved === 0 && catActive.length > 0) {
+      cardsHtml += '<div class="nc-row"><span class="nc-lbl">Active</span><span class="nc-val">' + catActive.length + '</span></div>';
+      cardsHtml += '<div class="nc-nodata">No closed picks yet</div>';
+    } else {
+      cardsHtml += '<div class="nc-row"><span class="nc-lbl">Active</span><span class="nc-val">' + catActive.length + '</span></div>';
+      cardsHtml += '<div class="nc-row"><span class="nc-lbl">Closed</span><span class="nc-val">' + resolved + '</span></div>';
+      cardsHtml += '<div class="nc-row"><span class="nc-lbl" title="Wins / Losses / Flat (breakeven) trades" style="cursor:help;text-decoration:underline dotted">W / L / F</span><span class="nc-val">' + wins + ' / ' + losses + ' / ' + flat + '</span></div>';
+      cardsHtml += '<div class="nc-row"><span class="nc-lbl" title="Profit Factor = Gross Wins / Gross Losses. Above 1.0 = net profitable. Above 1.5 = strong edge." style="cursor:help;text-decoration:underline dotted">Profit Factor</span><span class="nc-val" style="color:' + pfColor + '">' + pfDisplay + '</span></div>';
+      cardsHtml += '<div class="nc-row"><span class="nc-lbl">Realized PnL</span><span class="nc-val" style="color:' + pnlColor + '">' + fmtPct(totalPnl) + '</span></div>';
+      cardsHtml += '<div class="nc-row"><span class="nc-lbl">Unrealized</span><span class="nc-val" style="color:' + unrealizedColor + '">' + fmtPct(unrealizedPnl) + '</span></div>';
+      cardsHtml += '<div class="nc-row" style="border-top:1px solid rgba(255,255,255,0.1);padding-top:2px;margin-top:2px"><span class="nc-lbl" style="font-weight:700">Overall PnL</span><span class="nc-val" style="color:' + overallColor + ';font-weight:700">' + fmtPct(overallPnl) + '</span></div>';
+    }
+    cardsHtml += '</div>';
+  }
+
+  if (!hasAnyData) {
+    container.innerHTML = '';
+    return;
+  }
+
+  // ───── Aggregate header ─────
+  var aggWins = 0, aggLosses = 0, aggPnl = 0;
+  cryClosed.forEach(function(p) {
+    var pnl = Number(p.pnl_pct || 0);
+    aggPnl += Math.max(-500, Math.min(500, pnl));
+    if (pnl > 0) aggWins++; else if (pnl < 0) aggLosses++;
+  });
+  var aggResolved = aggWins + aggLosses;
+  var aggWr = aggResolved > 0 ? Math.round(aggWins / aggResolved * 1000) / 10 : 0;
+  var aggWrColor = aggWr > 55 ? 'var(--green)' : aggWr >= 48 ? 'var(--yellow)' : 'var(--red)';
+
+  // Split-by selector chips
+  function splitBtn(modeKey, label, tooltip) {
+    var active = mode === modeKey;
+    var bg = active ? 'rgba(34,197,94,0.2)' : 'rgba(255,255,255,0.03)';
+    var color = active ? 'var(--green)' : 'var(--text-dim)';
+    var border = active ? 'var(--green)' : 'rgba(255,255,255,0.15)';
+    return '<button class="crypto-split-btn" data-split="' + modeKey + '" title="' + tooltip + '" style="background:' + bg + ';border:1px solid ' + border + ';color:' + color + ';cursor:pointer;border-radius:4px;padding:2px 8px;font-size:11px;font-weight:600;margin-left:4px">' + label + '</button>';
+  }
+
+  var splitBar =
+    '<span style="font-size:10px;color:var(--text-dim);margin-right:2px">Split by:</span>' +
+    splitBtn('score', 'Score', 'Group by elite_score buckets (default; empirical winner on crypto)') +
+    splitBtn('source', 'Source', 'Group by top 5 source systems + Other') +
+    splitBtn('strategy', 'Strategy', 'Group by top 5 strategy families + Other');
+
+  var headerStats =
+    '<span style="font-size:12px;color:var(--text-dim);font-weight:400;margin-left:auto;display:flex;align-items:center;gap:8px">' +
+    splitBar +
+    '&nbsp;&nbsp;Aggregate: <span style="color:' + aggWrColor + ';font-weight:600">' + fmt(aggWr, 1) + '% WR</span>' +
+    ' | <span style="color:' + (aggPnl >= 0 ? 'var(--green)' : 'var(--red)') + ';font-weight:600">' + fmtPct(aggPnl) + ' PnL</span>' +
+    ' | ' + cryActive.length + ' active, ' + aggResolved + ' closed' +
+    '</span>';
+
+  container.innerHTML = '<div class="nc-panel">' +
+    '<h3 style="display:flex;align-items:center;flex-wrap:wrap">' +
+    '<span style="color:var(--green)">Crypto</span> ' +
+    '<span style="font-size:11px;color:var(--text-dim);font-weight:400;margin-left:6px">Split: ' + mode + '</span>' +
+    headerStats +
+    '</h3>' +
+    '<div class="nc-grid">' + cardsHtml + '</div>' +
+    '</div>';
+
+  // Wire split-by buttons
+  container.querySelectorAll('.crypto-split-btn').forEach(function(btn) {
+    btn.addEventListener('click', function(e) {
+      e.stopPropagation();
+      _CRYPTO_SPLIT_MODE = btn.getAttribute('data-split');
+      renderCryptoPanel();
     });
   });
 }
@@ -13424,6 +13712,7 @@ async function init() {
   resetPickFilters();
   renderPerfAlerts();
   renderSummary();
+  renderCryptoPanel();
   renderNonCryptoPanel();
   populateFilters();
 
