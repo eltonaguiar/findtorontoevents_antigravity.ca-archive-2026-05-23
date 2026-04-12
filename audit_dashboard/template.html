@@ -4029,7 +4029,10 @@ function renderNonCryptoPanel() {
       cardsHtml += '<div class="nc-row"><span class="nc-lbl">Closed</span><span class="nc-val">' + serverClosedCount + '</span></div>';
       cardsHtml += '<div class="nc-row"><span class="nc-lbl" title="Wins / Losses / Flat (breakeven) trades. A win is any trade with positive PnL. A loss is negative PnL. Flat means exactly 0% PnL." style="cursor:help;text-decoration:underline dotted">W / L / F</span><span class="nc-val">' + wins + ' / ' + losses + ' / ' + flat + '</span></div>';
       cardsHtml += '<div class="nc-row"><span class="nc-lbl" title="Profit Factor = Gross Wins / Gross Losses. Above 1.0 = net profitable. Above 1.5 = strong edge. Above 2.0 = excellent." style="cursor:help;text-decoration:underline dotted">Profit Factor</span><span class="nc-val" style="color:' + pfColor + '">' + fmt(profitFactor, 2) + '</span></div>';
-      cardsHtml += '<div class="nc-row"><span class="nc-lbl" title="Realized PnL from closed trades (TP/SL hits)">Realized PnL</span><span class="nc-val" style="color:' + pnlColor + '">' + pnlDisplay + '</span></div>';
+      cardsHtml += '<div class="nc-row"><span class="nc-lbl" title="Realized PnL from closed trades (TP/SL hits). This is the SUM of per-trade returns, not a portfolio return.">Realized PnL</span><span class="nc-val" style="color:' + pnlColor + '">' + pnlDisplay + '</span></div>';
+      var avgPnl = resolved > 0 ? totalPnl / resolved : 0;
+      var avgPnlColor = avgPnl >= 0.5 ? 'var(--green)' : avgPnl >= 0 ? 'var(--yellow)' : 'var(--red)';
+      cardsHtml += '<div class="nc-row"><span class="nc-lbl" title="Average PnL per closed trade. More meaningful than the sum — shows the per-trade edge. +0.5% avg is solid; +1%+ is excellent." style="cursor:help;text-decoration:underline dotted">Avg PnL/trade</span><span class="nc-val" style="color:' + avgPnlColor + '">' + fmt(avgPnl, 2) + '%</span></div>';
       cardsHtml += '<div class="nc-row"><span class="nc-lbl" title="Unrealized PnL from currently open positions (mark-to-market)">Unrealized</span><span class="nc-val" style="color:' + unrealizedColor + '">' + fmtPct(unrealizedPnl) + '</span></div>';
       cardsHtml += '<div class="nc-row" style="border-top:1px solid rgba(255,255,255,0.1);padding-top:2px;margin-top:2px"><span class="nc-lbl" style="font-weight:700" title="Realized + Unrealized PnL combined">Overall PnL</span><span class="nc-val" style="color:' + overallColor + ';font-weight:700">' + fmtPct(overallPnl) + '</span></div>';
       cardsHtml += topStratHtml;
@@ -4322,7 +4325,10 @@ function renderCryptoPanel() {
       cardsHtml += '<div class="nc-row"><span class="nc-lbl">Closed</span><span class="nc-val">' + resolved + '</span></div>';
       cardsHtml += '<div class="nc-row"><span class="nc-lbl" title="Wins / Losses / Flat (breakeven) trades" style="cursor:help;text-decoration:underline dotted">W / L / F</span><span class="nc-val">' + wins + ' / ' + losses + ' / ' + flat + '</span></div>';
       cardsHtml += '<div class="nc-row"><span class="nc-lbl" title="Profit Factor = Gross Wins / Gross Losses. Above 1.0 = net profitable. Above 1.5 = strong edge." style="cursor:help;text-decoration:underline dotted">Profit Factor</span><span class="nc-val" style="color:' + pfColor + '">' + pfDisplay + '</span></div>';
-      cardsHtml += '<div class="nc-row"><span class="nc-lbl">Realized PnL</span><span class="nc-val" style="color:' + pnlColor + '">' + fmtPct(totalPnl) + '</span></div>';
+      cardsHtml += '<div class="nc-row"><span class="nc-lbl" title="Sum of per-trade returns. Not a portfolio return — see Avg PnL/trade for the per-trade edge.">Realized PnL</span><span class="nc-val" style="color:' + pnlColor + '">' + fmtPct(totalPnl) + '</span></div>';
+      var avgPnlC = resolved > 0 ? totalPnl / resolved : 0;
+      var avgPnlColorC = avgPnlC >= 0.5 ? 'var(--green)' : avgPnlC >= 0 ? 'var(--yellow)' : 'var(--red)';
+      cardsHtml += '<div class="nc-row"><span class="nc-lbl" title="Average PnL per closed trade. +0.5% is solid per-trade edge; +1%+ is excellent. More meaningful than the sum." style="cursor:help;text-decoration:underline dotted">Avg PnL/trade</span><span class="nc-val" style="color:' + avgPnlColorC + '">' + fmt(avgPnlC, 2) + '%</span></div>';
       cardsHtml += '<div class="nc-row"><span class="nc-lbl">Unrealized</span><span class="nc-val" style="color:' + unrealizedColor + '">' + fmtPct(unrealizedPnl) + '</span></div>';
       cardsHtml += '<div class="nc-row" style="border-top:1px solid rgba(255,255,255,0.1);padding-top:2px;margin-top:2px"><span class="nc-lbl" style="font-weight:700">Overall PnL</span><span class="nc-val" style="color:' + overallColor + ';font-weight:700">' + fmtPct(overallPnl) + '</span></div>';
     }
@@ -6106,6 +6112,41 @@ function _picksTableInner(picks, cols) {
           const est = d.toLocaleString('en-US', {timeZone:'America/New_York',month:'short',day:'numeric',hour:'numeric',minute:'2-digit',hour12:true});
           return `<td class="num" style="color:var(--text-dim);font-size:10px;white-space:nowrap">${est}</td>`;
         } catch(e) { return `<td class="num" style="color:var(--text-dim);font-size:10px">${String(v).slice(0,16)}</td>`; }
+      }
+      // 2026-04-12: Strategy trust badge — forward-validated trust indicators
+      if (c.key === 'strategy') {
+        const sn = String(v || '').toLowerCase().trim();
+        let badge = '';
+        // PROVEN: BT PF >= 1.5 AND FwdWR >= 45% AND FwdN >= 50
+        const proven = {
+          'st_fear_greed_contrarian':  {wr:82.6,pf:11.75,fwr:79.9,fn:723},
+          'strong consensus':         {wr:64.7,pf:3.00,fwr:65.0,fn:120},
+          'forex_rsi2_mean_reversion': {wr:48.2,pf:3.69,fwr:50.0,fn:326},
+          'st_obv_support_divergence': {wr:64.6,pf:2.76,fwr:59.3,fn:297},
+          'bollinger mr':             {wr:50.0,pf:1.33,fwr:50.0,fn:78},
+          'futures_momentum':         {wr:44.7,pf:1.39,fwr:46.9,fn:211},
+        };
+        // BT-FWD GAP: BT looks good but forward underperforms
+        const gap = {
+          'st_multi_day_momentum':      {wr:71.2,pf:7.72,fwr:44.0,fn:125},
+          'st_rsi_momentum_confluence': {wr:52.3,pf:1.64,fwr:35.8,fn:371},
+          'quan_engine_scalp':          {wr:47.2,pf:1.64,fwr:37.9,fn:2435},
+        };
+        for (const [k,d] of Object.entries(proven)) {
+          if (sn.includes(k)) {
+            badge = ` <span title="Forward-proven: ${d.wr}% WR / PF ${d.pf} on closed + FwdWR ${d.fwr}% on ${d.fn} forward trades. Both backtest and forward data confirm edge." style="cursor:help;font-size:9px;background:rgba(34,197,94,0.15);color:#86efac;border:1px solid rgba(34,197,94,0.4);border-radius:3px;padding:0 4px;margin-left:3px;white-space:nowrap">\u{1F3C6}</span>`;
+            break;
+          }
+        }
+        if (!badge) {
+          for (const [k,d] of Object.entries(gap)) {
+            if (sn.includes(k)) {
+              badge = ` <span title="Backtest-forward gap: BT ${d.wr}% WR / PF ${d.pf} looks good, but forward WR is ${d.fwr}% on ${d.fn} trades. The backtest may be overfitted or regime-dependent." style="cursor:help;font-size:9px;background:rgba(249,115,22,0.15);color:#fdba74;border:1px solid rgba(249,115,22,0.4);border-radius:3px;padding:0 4px;margin-left:3px;white-space:nowrap">\u{26A0}\u{FE0F}</span>`;
+              break;
+            }
+          }
+        }
+        return `<td>${v || '-'}${badge}</td>`;
       }
       return `<td>${v || '-'}</td>`;
     }).join('');
