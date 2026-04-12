@@ -1,0 +1,390 @@
+{
+  "run_date": "2026-04-12T18:03:20.183241+00:00",
+  "version": "wave5_mimo_2026-04-12",
+  "mc_runs": 5000,
+  "seed": 42,
+  "modules": {
+    "alpha_engine.crypto_golden_filter": {
+      "asset_class": "crypto",
+      "symbols": [
+        "ARBUSDT",
+        "DOTUSDT",
+        "XRPUSDT",
+        "APTUSDT",
+        "TIAUSDT"
+      ],
+      "is_results": {
+        "count": 340,
+        "win_rate": 0.2265,
+        "profit_factor": 0.7094,
+        "avg_pnl": -0.5616,
+        "total_pnl": -190.9333,
+        "sharpe": -2.3451
+      },
+      "oos_results": {
+        "count": 99,
+        "win_rate": 0.303,
+        "profit_factor": 0.9327,
+        "avg_pnl": -0.132,
+        "total_pnl": -13.0678,
+        "sharpe": -0.4785
+      },
+      "holdout_results": {
+        "count": 114,
+        "win_rate": 0.3684,
+        "profit_factor": 1.1284,
+        "avg_pnl": 0.2416,
+        "total_pnl": 27.5469,
+        "sharpe": 0.7268
+      },
+      "walkforward": {
+        "count": 0,
+        "win_rate": null,
+        "profit_factor": null,
+        "avg_pnl": null,
+        "total_pnl": null,
+        "sharpe": null,
+        "window_count": 21
+      },
+      "monte_carlo": {
+        "mc_runs": 5000,
+        "wr_mean": 0.3379,
+        "wr_std": 0.0331,
+        "wr_ci_5": 0.2817,
+        "wr_ci_95": 0.3944,
+        "pf_mean": 1.0502,
+        "pf_ci_5": 0.7788,
+        "pf_ci_95": 1.3724,
+        "total_pnl_mean": 14.1036,
+        "total_pnl_ci_5": -102.5884,
+        "total_pnl_ci_95": 131.6341
+      },
+      "statistical": {
+        "p_value_raw": 0.999999,
+        "null_wr": 0.5,
+        "wins": 72,
+        "n": 213,
+        "note": "BH FDR applied across all modules at end of run",
+        "bh_significant": false
+      },
+      "promotion_eligible": false
+    },
+    "alpha_engine.bond_scale_up": {
+      "asset_class": "bond",
+      "symbols": [
+        "TLT",
+        "ZB=F"
+      ],
+      "is_results": {
+        "count": 213,
+        "win_rate": 0.2347,
+        "profit_factor": 1.0453,
+        "avg_pnl": 0.0243,
+        "total_pnl": 5.1786,
+        "sharpe": 0.2899
+      },
+      "oos_results": {
+        "count": 94,
+        "win_rate": 0.1915,
+        "profit_factor": 0.7974,
+        "avg_pnl": -0.106,
+        "total_pnl": -9.9621,
+        "sharpe": -1.4848
+      },
+      "holdout_results": {
+        "count": 47,
+        "win_rate": 0.2766,
+        "profit_factor": 1.3441,
+        "avg_pnl": 0.1607,
+        "total_pnl": 7.5521,
+        "sharpe": 1.9302
+      },
+      "walkforward": {
+        "count": 7,
+        "win_rate": 0.2857,
+        "profit_factor": 1.5993,
+        "avg_pnl": 0.5773,
+        "total_pnl": 4.0411,
+        "sharpe": 2.9758,
+        "window_count": 21
+      },
+      "monte_carlo": {
+        "mc_runs": 5000,
+        "wr_mean": 0.2195,
+        "wr_std": 0.0347,
+        "wr_ci_5": 0.1631,
+        "wr_ci_95": 0.2766,
+        "pf_mean": 0.9733,
+        "pf_ci_5": 0.6627,
+        "pf_ci_95": 1.3242,
+        "total_pnl_mean": -2.5405,
+        "total_pnl_ci_5": -25.5864,
+        "total_pnl_ci_95": 21.4136
+      },
+      "statistical": {
+        "p_value_raw": 1.0,
+        "null_wr": 0.5,
+        "wins": 31,
+        "n": 141,
+        "note": "BH FDR applied across all modules at end of run",
+        "bh_significant": false
+      },
+      "promotion_eligible": false
+    },
+    "alpha_engine.commodity_ny_session": {
+      "asset_class": "commodity",
+      "symbols": [
+        "GC=F",
+        "SI=F",
+        "HG=F",
+        "NG=F"
+      ],
+      "is_results": {
+        "count": 370,
+        "win_rate": 0.4135,
+        "profit_factor": 1.5871,
+        "avg_pnl": 0.4984,
+        "total_pnl": 184.4007,
+        "sharpe": 3.2812
+      },
+      "oos_results": {
+        "count": 120,
+        "win_rate": 0.3167,
+        "profit_factor": 1.0595,
+        "avg_pnl": 0.0541,
+        "total_pnl": 6.497,
+        "sharpe": 0.4191
+      },
+      "holdout_results": {
+        "count": 135,
+        "win_rate": 0.3556,
+        "profit_factor": 1.2588,
+        "avg_pnl": 0.226,
+        "total_pnl": 30.5059,
+        "sharpe": 1.6747
+      },
+      "walkforward": {
+        "count": 12,
+        "win_rate": 0.0833,
+        "profit_factor": 0.2548,
+        "avg_pnl": -0.9386,
+        "total_pnl": -11.2636,
+        "sharpe": -10.2859,
+        "window_count": 21
+      },
+      "monte_carlo": {
+        "mc_runs": 5000,
+        "wr_mean": 0.3373,
+        "wr_std": 0.0297,
+        "wr_ci_5": 0.2902,
+        "wr_ci_95": 0.3882,
+        "pf_mean": 1.17,
+        "pf_ci_5": 0.9272,
+        "pf_ci_95": 1.4476,
+        "total_pnl_mean": 36.9905,
+        "total_pnl_ci_5": -17.7356,
+        "total_pnl_ci_95": 93.8787
+      },
+      "statistical": {
+        "p_value_raw": 1.0,
+        "null_wr": 0.5,
+        "wins": 86,
+        "n": 255,
+        "note": "BH FDR applied across all modules at end of run",
+        "bh_significant": false
+      },
+      "promotion_eligible": false
+    },
+    "alpha_engine.forex_bimodal_gated": {
+      "asset_class": "forex",
+      "symbols": [
+        "EURUSD",
+        "GBPUSD",
+        "AUDUSD"
+      ],
+      "is_results": {
+        "count": 256,
+        "win_rate": 0.3047,
+        "profit_factor": 0.6993,
+        "avg_pnl": -0.2898,
+        "total_pnl": -74.1973,
+        "sharpe": -2.1453
+      },
+      "oos_results": {
+        "count": 121,
+        "win_rate": 0.2397,
+        "profit_factor": 0.5621,
+        "avg_pnl": -0.4579,
+        "total_pnl": -55.4043,
+        "sharpe": -3.7487
+      },
+      "holdout_results": {
+        "count": 93,
+        "win_rate": 0.4086,
+        "profit_factor": 0.9575,
+        "avg_pnl": -0.056,
+        "total_pnl": -5.2072,
+        "sharpe": -0.239
+      },
+      "walkforward": {
+        "count": 0,
+        "win_rate": null,
+        "profit_factor": null,
+        "avg_pnl": null,
+        "total_pnl": null,
+        "sharpe": null,
+        "window_count": 21
+      },
+      "monte_carlo": {
+        "mc_runs": 5000,
+        "wr_mean": 0.313,
+        "wr_std": 0.0315,
+        "wr_ci_5": 0.2617,
+        "wr_ci_95": 0.3645,
+        "pf_mean": 0.7687,
+        "pf_ci_5": 0.5465,
+        "pf_ci_95": 1.0265,
+        "total_pnl_mean": -60.7928,
+        "total_pnl_ci_5": -130.3771,
+        "total_pnl_ci_95": 5.7896
+      },
+      "statistical": {
+        "p_value_raw": 1.0,
+        "null_wr": 0.5,
+        "wins": 67,
+        "n": 214,
+        "note": "BH FDR applied across all modules at end of run",
+        "bh_significant": false
+      },
+      "promotion_eligible": false
+    },
+    "alpha_engine.equity_high_score_core": {
+      "asset_class": "equity",
+      "symbols": [
+        "AAPL",
+        "MSFT",
+        "NVDA",
+        "META"
+      ],
+      "is_results": {
+        "count": 37,
+        "win_rate": 0.1622,
+        "profit_factor": 0.2838,
+        "avg_pnl": -2.9683,
+        "total_pnl": -109.8267,
+        "sharpe": -8.7652
+      },
+      "oos_results": {
+        "count": 34,
+        "win_rate": 0.1471,
+        "profit_factor": 0.3339,
+        "avg_pnl": -2.6697,
+        "total_pnl": -90.7687,
+        "sharpe": -7.8961
+      },
+      "holdout_results": {
+        "count": 16,
+        "win_rate": 0.1875,
+        "profit_factor": 0.101,
+        "avg_pnl": -6.711,
+        "total_pnl": -107.3753,
+        "sharpe": -10.4105
+      },
+      "walkforward": {
+        "count": 0,
+        "win_rate": null,
+        "profit_factor": null,
+        "avg_pnl": null,
+        "total_pnl": null,
+        "sharpe": null,
+        "window_count": 21
+      },
+      "monte_carlo": {
+        "mc_runs": 5000,
+        "wr_mean": 0.16,
+        "wr_std": 0.0521,
+        "wr_ci_5": 0.08,
+        "wr_ci_95": 0.26,
+        "pf_mean": 0.236,
+        "pf_ci_5": 0.0894,
+        "pf_ci_95": 0.439,
+        "total_pnl_mean": -198.5013,
+        "total_pnl_ci_5": -287.1044,
+        "total_pnl_ci_95": -111.7132
+      },
+      "statistical": {
+        "p_value_raw": 1.0,
+        "null_wr": 0.5,
+        "wins": 8,
+        "n": 50,
+        "note": "BH FDR applied across all modules at end of run",
+        "bh_significant": false
+      },
+      "promotion_eligible": false
+    },
+    "alpha_engine.etf_score_regime_filter": {
+      "asset_class": "etf",
+      "symbols": [
+        "SPY",
+        "QQQ",
+        "IWM",
+        "GLD"
+      ],
+      "is_results": {
+        "count": 32,
+        "win_rate": 0.1875,
+        "profit_factor": 0.3924,
+        "avg_pnl": -2.4789,
+        "total_pnl": -79.3234,
+        "sharpe": -6.5329
+      },
+      "oos_results": {
+        "count": 37,
+        "win_rate": 0.1622,
+        "profit_factor": 0.4131,
+        "avg_pnl": -2.1119,
+        "total_pnl": -78.1421,
+        "sharpe": -6.4596
+      },
+      "holdout_results": {
+        "count": 10,
+        "win_rate": 0.0,
+        "profit_factor": 0.0,
+        "avg_pnl": -4.0978,
+        "total_pnl": -40.9779,
+        "sharpe": -67.2444
+      },
+      "walkforward": {
+        "count": 0,
+        "win_rate": null,
+        "profit_factor": null,
+        "avg_pnl": null,
+        "total_pnl": null,
+        "sharpe": null,
+        "window_count": 21
+      },
+      "monte_carlo": {
+        "mc_runs": 5000,
+        "wr_mean": 0.1265,
+        "wr_std": 0.0481,
+        "wr_ci_5": 0.0426,
+        "wr_ci_95": 0.2128,
+        "pf_mean": 0.3215,
+        "pf_ci_5": 0.1118,
+        "pf_ci_95": 0.586,
+        "total_pnl_mean": -119.6949,
+        "total_pnl_ci_5": -169.6615,
+        "total_pnl_ci_95": -64.8203
+      },
+      "statistical": {
+        "p_value_raw": 1.0,
+        "null_wr": 0.5,
+        "wins": 6,
+        "n": 47,
+        "note": "BH FDR applied across all modules at end of run",
+        "bh_significant": false
+      },
+      "promotion_eligible": false
+    }
+  }
+}
