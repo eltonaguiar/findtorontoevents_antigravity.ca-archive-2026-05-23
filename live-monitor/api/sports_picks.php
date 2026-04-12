@@ -545,7 +545,109 @@ if ($action === 'daily_picks') {
         $sports_mysqli->close();
         exit;
     }
-    echo json_encode(array('ok' => true, 'picks_generated' => 0, 'generated_at' => date('c'), 'pick_date' => date('Y-m-d'), 'note' => 'Run full analyzer on server or copy rows from lm_sports_value_bets into lm_sports_daily_picks.'));
+    $pickDate = date('Y-m-d');
+    $now = date('Y-m-d H:i:s');
+
+    $q = $sports_mysqli->query(
+        "SELECT * FROM lm_sports_value_bets WHERE status = 'active'"
+        . " AND commence_time >= NOW()"
+        . " AND commence_time < DATE_ADD(CURDATE(), INTERVAL 2 DAY)"
+        . " ORDER BY ev_pct DESC"
+    );
+    $candidates = array();
+    if ($q) {
+        while ($row = $q->fetch_assoc()) {
+            $candidates[] = $row;
+        }
+    }
+
+    $seen = array();
+    $toInsert = array();
+    for ($ci = 0; $ci < count($candidates); $ci++) {
+        $c = $candidates[$ci];
+        $dedupeKey = $c['event_id'] . "\x1f" . $c['market'] . "\x1f" . $c['outcome_name'];
+        if (isset($seen[$dedupeKey])) {
+            continue;
+        }
+        $seen[$dedupeKey] = 1;
+        $toInsert[] = $c;
+    }
+
+    $inserted = 0;
+    $skippedDup = 0;
+    for ($ti = 0; $ti < count($toInsert); $ti++) {
+        $c = $toInsert[$ti];
+        $eidEsc = $sports_mysqli->real_escape_string($c['event_id']);
+        $onEsc = $sports_mysqli->real_escape_string($c['outcome_name']);
+        $mktEsc = $sports_mysqli->real_escape_string($c['market']);
+        $chk = $sports_mysqli->query(
+            "SELECT id FROM lm_sports_daily_picks WHERE event_id = '" . $eidEsc
+            . "' AND outcome_name = '" . $onEsc
+            . "' AND market = '" . $mktEsc
+            . "' AND pick_date = '" . $sports_mysqli->real_escape_string($pickDate) . "' LIMIT 1"
+        );
+        if ($chk && $chk->num_rows > 0) {
+            $skippedDup++;
+            continue;
+        }
+
+        $ct = isset($c['commence_time']) ? $c['commence_time'] : '';
+        $gd = (strlen($ct) >= 10) ? substr($ct, 0, 10) : $pickDate;
+
+        $ev = floatval($c['ev_pct']);
+        $conf = 'medium';
+        if ($ev >= 10) {
+            $conf = 'high';
+        } else if ($ev < 3) {
+            $conf = 'low';
+        }
+
+        $btEsc = $sports_mysqli->real_escape_string(isset($c['bet_type']) ? $c['bet_type'] : '');
+        $allOddsEsc = $sports_mysqli->real_escape_string(isset($c['all_odds']) ? $c['all_odds'] : '');
+
+        $ptVal = 'NULL';
+        if (isset($c['outcome_point']) && $c['outcome_point'] !== null && $c['outcome_point'] !== '') {
+            $ptVal = floatval($c['outcome_point']);
+        }
+
+        $ins = "INSERT INTO lm_sports_daily_picks"
+            . " (pick_date, generated_at, sport, event_id, home_team, away_team,"
+            . " commence_time, market, pick_type, outcome_name, outcome_point,"
+            . " best_book, best_book_key, best_odds, ev_pct, kelly_bet,"
+            . " algorithm, confidence, all_odds)"
+            . " VALUES ("
+            . "'" . $sports_mysqli->real_escape_string($pickDate) . "',"
+            . "'" . $sports_mysqli->real_escape_string($now) . "',"
+            . "'" . $sports_mysqli->real_escape_string($c['sport']) . "',"
+            . "'" . $eidEsc . "',"
+            . "'" . $sports_mysqli->real_escape_string($c['home_team']) . "',"
+            . "'" . $sports_mysqli->real_escape_string($c['away_team']) . "',"
+            . "'" . $sports_mysqli->real_escape_string($ct) . "',"
+            . "'" . $mktEsc . "',"
+            . "'" . $btEsc . "',"
+            . "'" . $onEsc . "',"
+            . $ptVal . ","
+            . "'" . $sports_mysqli->real_escape_string(isset($c['best_book']) ? $c['best_book'] : '') . "',"
+            . "'" . $sports_mysqli->real_escape_string(isset($c['best_book_key']) ? $c['best_book_key'] : '') . "',"
+            . round(floatval($c['best_odds']), 4) . ","
+            . round(floatval($c['ev_pct']), 2) . ","
+            . round(floatval($c['kelly_bet']), 2) . ","
+            . "'value_bet_gr202604',"
+            . "'" . $sports_mysqli->real_escape_string($conf) . "',"
+            . "'" . $allOddsEsc . "')";
+        if ($sports_mysqli->query($ins)) {
+            $inserted++;
+        }
+    }
+
+    echo json_encode(array(
+        'ok' => true,
+        'picks_generated' => $inserted,
+        'skipped_duplicate' => $skippedDup,
+        'candidates_from_value_bets' => count($toInsert),
+        'generated_at' => date('c'),
+        'pick_date' => $pickDate,
+    ));
     $sports_mysqli->close();
     exit;
 }
