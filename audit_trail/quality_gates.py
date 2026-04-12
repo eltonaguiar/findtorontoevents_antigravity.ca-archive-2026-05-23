@@ -801,16 +801,21 @@ EQUITY_BLOCKED_SYMBOLS = {"XLE", "CVX", "XOM"}  # 0W/4L combined, -18.8% PnL
 #   - Active visibility still uses passes_active_gate (e.g. GC=F entry sanity was blocking gold)
 BLOCKED_ASSET_CLASSES = {"FUTURES"}
 
-# Asset-class trust bonuses (data from 1,200 closed picks, 2026-04-04 attribution_tracker)
-# EQUITY leads with 67.2% WR +105.7% PnL PF 2.17 — hedge-fund grade.
-# Removed in b517808f0b by mistake; restored here with attribution data backing.
+# Asset-class trust bonuses. STALE 2026-04-04 attribution (EQUITY 67.2% WR) was
+# reversed by 2026-04-11 per-asset-class edge report (peer claude-opus-4.6-hyro,
+# updates/2026-04-11-per-asset-class-edge-report.md): EQUITY n=572 cum -395%, 61%
+# of drain from ONE strategy (Value + Quality). The +8 bonus was amplifying losses
+# on an already-bleeding asset class. Neutralized to 0 — we still want to keep
+# running equity picks and build forward history, but without the score tailwind.
+# FOREX kept positive (live PF 2.09 +211% confirmed). BOND/ETF/COMMODITY zeroed
+# until n ≥ 50 gives a non-trivial sample.
 ASSET_CLASS_BONUSES = {
-    "EQUITY": 8,  # 67.2% WR, +105.7% PnL, PF 2.17, 61 trades
-    "BOND": 5,  # 50.0% WR, PF 25.90, small sample (8 trades)
-    "ETF": 5,  # 75.0% WR, small sample (4 trades)
-    "FOREX": 4,  # 55.7% WR, +3.1% PnL, PF 2.12, 61 trades
-    "CRYPTO": 0,  # 49.8% WR baseline, 1000 trades
-    "COMMODITY": -3,  # 52.5% WR, -0.6% PnL, PF 0.97, 61 trades (break-even)
+    "EQUITY": 0,  # was +8; reversed 2026-04-11 per hyro edge report (−395% cum)
+    "BOND": 0,  # was +5; n=8 too small to justify bonus
+    "ETF": 0,  # was +5; n=4 too small
+    "FOREX": 4,  # 55.7% WR baseline; live PF 2.09 +211% confirms edge
+    "CRYPTO": 0,  # 49.8% WR baseline
+    "COMMODITY": 0,  # was -3; let forward history decide
     # FUTURES handled by BLOCKED_ASSET_CLASSES (-60)
 }
 

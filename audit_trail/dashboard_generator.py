@@ -9611,7 +9611,11 @@ def compute_regime_validation(active: list, closed: list) -> dict:
 
 
 def compute_non_crypto_performance(active: list, closed: list) -> dict:
-    """Compute non-crypto aggregate/category metrics from active + resolved closed picks."""
+    """Compute non-crypto aggregate/category metrics from active + resolved closed picks.
+    
+    NOTE: Excludes picks from BANNED systems to prevent toxic historical data
+    from skewing performance metrics (e.g., stocks_competition with -300% PnL).
+    """
 
     categories = ("FOREX", "EQUITY", "STOCK", "COMMODITY", "FUTURES", "BOND", "ETF")
 
@@ -9625,6 +9629,9 @@ def compute_non_crypto_performance(active: list, closed: list) -> dict:
             "resolved": 0,
             "win_rate": None,
             "total_pnl_pct": 0.0,
+            "gross_win_pnl": 0.0,
+            "gross_loss_pnl": 0.0,
+            "profit_factor": None,
         }
         for c in categories
     }
@@ -9638,11 +9645,27 @@ def compute_non_crypto_performance(active: list, closed: list) -> dict:
         cat = nc_asset_category_for_pick(pick)
         if not cat:
             continue
+        
+        # Filter out BANNED systems (e.g., stocks_competition, fast_stocks_competition)
+        # These systems have catastrophic performance and should not count toward metrics
+        source_system = pick.get("source_system", "")
+        if _TRUST_AVAILABLE:
+            tier = get_tier(source_system)
+            if tier == "BANNED":
+                continue
+        
         pnl = _float(pick.get("net_pnl_pct", pick.get("pnl_pct", 0)))
         capped = max(-500.0, min(500.0, pnl))
         bucket = stats[cat]
         bucket["closed"] += 1
         bucket["total_pnl_pct"] += capped
+        
+        # Track gross wins/losses for profit factor
+        if pnl > 0:
+            bucket["gross_win_pnl"] += pnl
+        elif pnl < 0:
+            bucket["gross_loss_pnl"] += abs(pnl)
+        
         outcome = _outcome_bucket_from_pnl(pnl)
         if outcome == "win":
             bucket["wins"] += 1
@@ -9660,6 +9683,13 @@ def compute_non_crypto_performance(active: list, closed: list) -> dict:
             else None
         )
         bucket["total_pnl_pct"] = round(bucket["total_pnl_pct"], 2)
+        # Calculate profit factor: gross wins / gross losses
+        if bucket["gross_loss_pnl"] > 0:
+            bucket["profit_factor"] = round(bucket["gross_win_pnl"] / bucket["gross_loss_pnl"], 2)
+        elif bucket["gross_win_pnl"] > 0:
+            bucket["profit_factor"] = 999.0  # No losses, infinite PF
+        else:
+            bucket["profit_factor"] = None
 
     aggregate = {
         "active": 0,
@@ -9670,6 +9700,9 @@ def compute_non_crypto_performance(active: list, closed: list) -> dict:
         "resolved": 0,
         "win_rate": None,
         "total_pnl_pct": 0.0,
+        "gross_win_pnl": 0.0,
+        "gross_loss_pnl": 0.0,
+        "profit_factor": None,
     }
     for cat in categories:
         bucket = stats[cat]
@@ -9679,6 +9712,8 @@ def compute_non_crypto_performance(active: list, closed: list) -> dict:
         aggregate["losses"] += bucket["losses"]
         aggregate["flat"] += bucket["flat"]
         aggregate["total_pnl_pct"] += bucket["total_pnl_pct"]
+        aggregate["gross_win_pnl"] += bucket["gross_win_pnl"]
+        aggregate["gross_loss_pnl"] += bucket["gross_loss_pnl"]
 
     aggregate["resolved"] = aggregate["wins"] + aggregate["losses"] + aggregate["flat"]
     aggregate["win_rate"] = (
@@ -9687,6 +9722,13 @@ def compute_non_crypto_performance(active: list, closed: list) -> dict:
         else None
     )
     aggregate["total_pnl_pct"] = round(aggregate["total_pnl_pct"], 2)
+    # Calculate aggregate profit factor
+    if aggregate["gross_loss_pnl"] > 0:
+        aggregate["profit_factor"] = round(aggregate["gross_win_pnl"] / aggregate["gross_loss_pnl"], 2)
+    elif aggregate["gross_win_pnl"] > 0:
+        aggregate["profit_factor"] = 999.0
+    else:
+        aggregate["profit_factor"] = None
 
     return {
         "categories": stats,

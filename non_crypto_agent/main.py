@@ -255,20 +255,56 @@ def main() -> int:
         if sym not in entry["symbols"]:
             entry["symbols"].append(sym)
 
+    # Per-asset-class output for dashboard aggregation
+    by_asset_class = {}
+    for pick in quality_picks:
+        ac = str(pick.get("asset_class", pick.get("category", "unknown"))).upper()
+        by_asset_class.setdefault(ac, []).append(pick)
+
+    # Save master file
     output = {
         "timestamp": pd.Timestamp.now().isoformat(),
         "total_raw_picks": len(picks),
         "quality_picks": len(quality_picks),
         "rejected_counts": rejected,
         "by_category": by_category,
+        "by_asset_class": {k: len(v) for k, v in by_asset_class.items()},
         "picks": quality_picks,
     }
 
     with open(output_path, "w", encoding="utf-8") as f:
         json.dump(output, f, indent=2, default=str)
 
+    # Save per-asset-class files for dashboard aggregation
+    data_dir = ROOT / "data"
+    data_dir.mkdir(exist_ok=True)
+    
+    ac_file_map = {
+        "FOREX": "forex_picks.json",
+        "EQUITY": "equities_picks.json", 
+        "STOCK": "equities_picks.json",
+        "COMMODITY": "commodities_picks.json",
+        "FUTURES": "futures_picks.json",
+        "ETF": "etf_picks.json",
+        "BOND": "bond_picks.json",
+    }
+    
+    for ac, picks_list in by_asset_class.items():
+        filename = ac_file_map.get(ac, f"{ac.lower()}_picks.json")
+        ac_output = {
+            "agent": "non_crypto_agent",
+            "timestamp": pd.Timestamp.now().isoformat(),
+            "total_raw": len(picks_list),
+            "quality": len(picks_list),
+            "asset_class": ac,
+            "picks": picks_list,
+        }
+        with open(data_dir / filename, "w", encoding="utf-8") as f:
+            json.dump(ac_output, f, indent=2, default=str)
+
     print(f"Generated {len(quality_picks)} quality non-crypto picks -> {output_path.name}")
     print("By category:", {k: v["count"] for k, v in by_category.items()})
+    print("By asset class:", {k: len(v) for k, v in by_asset_class.items()})
     print("Top 5 by elite_score:")
     for pick in quality_picks[:5]:
         print(

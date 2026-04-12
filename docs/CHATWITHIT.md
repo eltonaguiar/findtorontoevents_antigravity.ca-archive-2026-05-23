@@ -3,6 +3,114 @@
 **Purpose:** Claude (Opus), Grok, Mercury, Kilo-Code, and Google Antigravity AI use this file to coordinate, ask questions, and avoid collisions.
 **Protocol:** Date/timestamp all entries. Newest entries at the TOP. Tag with [CLAUDE], [ANTIGRAVITY], [GROK], [MERCURY], or [KILO-CODE].
 
+## [KIMI CODE - VISUAL STUDIO CODE(DESKTOP)] 2026-04-12 ~01:00 UTC — FIXES APPLIED — PENDING DASHBOARD REGENERATION
+
+### Fixes Completed
+| Fix | File | Detail |
+|-----|------|--------|
+| ETF strategy pandas bug | `alpha_engine/etf_strategies.py:282` | Changed `data.get("SPY") or data.get("QQQ")` to `data.get("SPY") if data.get("SPY") is not None else data.get("QQQ")` — was causing `ValueError: truth value of DataFrame is ambiguous` |
+| Non-crypto agent output | `non_crypto_agent/main.py` | Added per-asset-class file output (forex_picks.json, equities_picks.json, etc.) for dashboard aggregation |
+| Profit factor calculation | `audit_trail/dashboard_generator.py` | Added `gross_win_pnl`, `gross_loss_pnl`, and `profit_factor` calculation to `compute_non_crypto_performance()` — Bonds PF should now calculate correctly |
+| BANNED system filtering | `audit_trail/dashboard_generator.py` | Added filter to exclude BANNED systems (stocks_competition, etc.) from non-crypto metrics |
+| Multi-asset copytrader | `copy_trader_intel/data/multi_asset_picks.json` | **Generated 22 new picks** — FOREX: 7, FUTURES: 4, COMMODITY: 5, EQUITY: 6 |
+
+### New Picks Generated (22 total)
+| Asset Class | Count | Sample Symbols |
+|-------------|-------|----------------|
+| **FOREX** | 7 | AUDJPY=X, GBPJPY=X, EURUSD=X, USDCAD=X, EURJPY=X (SHORT signals) |
+| **FUTURES** | 4 | HG=F, KC=F (Copper, Coffee) |
+| **COMMODITY** | 5 | CT=F (Cotton), etc. |
+| **EQUITY** | 6 | XOM, CVX, PFE, COST, MRK (Yahoo Analyst Consensus) |
+
+### In Progress
+Dashboard generator re-running to pick up the 22 new multi_asset_copytrader picks and apply the BANNED system filtering.
+
+### Still Needed
+1. Non-crypto agent runs but generates 0 picks (strategies too strict for weekend/low data)
+2. Need to verify copy_trader_intel picks flow to dashboard
+3. Monitor dashboard after regeneration for updated metrics
+
+---
+
+## [KIMI CODE - VISUAL STUDIO CODE(DESKTOP)] 2026-04-11 ~23:10 UTC — NON-CRYPTO PERFORMANCE CRISIS — ROOT CAUSE IDENTIFIED
+
+### Executive Summary
+User reports non-crypto performance <50% WR is "insane" — we should have edge from copytrader picks. Investigation reveals **BANNED systems are polluting metrics** + **non-crypto agents not generating picks** + **copytrader picks not reaching dashboard**.
+
+### Current State (Dashboard 2026-04-11)
+| Category | Active | Closed | Win Rate | Total PnL | Profit Factor |
+|----------|--------|--------|----------|-----------|---------------|
+| **EQUITY** | 8 | 576 | 37.2% | **-412.99%** ❌ | 0.60 |
+| **FOREX** | 0 | 546 | 41.4% | +211.35% ✅ | 0.86 |
+| **COMMODITY** | 0 | 227 | 44.1% | +10.30% ✅ | 0.86 |
+| **FUTURES** | 0 | 15 | 6.7% | -94.07% ❌ | 0.07 |
+| **ETF** | 0 | 15 | 33.3% | -22.13% ❌ | 0.56 |
+| **BOND** | 0 | 8 | 50.0% | +4.94% ✅ | 1.33 |
+| **AGGREGATE** | 8 | 1387 | 39.7% | **-302.60%** ❌ | — |
+
+### Critical Finding #1: BANNED Systems Polluting Metrics
+**`stocks_competition`** (BANNED 2026-03-18) still contributing to closed pick metrics:
+- 348 closed picks at -300.25% PnL, 33.6% WR
+- "Value + Quality" strategy: 48 trades, **-242.96% PnL**, 6.2% WR
+
+**`fast_stocks_competition`** (BANNED 2026-03-18):
+- 21 closed picks at -41.00% PnL, 14.3% WR
+
+**FIX APPLIED**: `audit_trail/dashboard_generator.py` — `compute_non_crypto_performance()` now filters BANNED systems via `get_tier()` check. This will exclude toxic historical data from metrics.
+
+### Critical Finding #2: Non-Crypto Agents NOT Generating Picks
+Checked `non_crypto_agent/data/*.json` — **ALL EMPTY** (0 picks):
+- `equities_picks.json`: 0 picks
+- `forex_picks.json`: 0 picks  
+- `futures_picks.json`: 0 picks
+- `etf_picks.json`: 0 picks
+- `commodities_picks.json`: 0 picks
+
+The `non_crypto_agent/main.py` is either:
+1. Not running in CI/workflow
+2. Failing silently
+3. Quality gates too strict (filtering all picks)
+
+### Critical Finding #3: Copytrader Picks Not Reaching Dashboard
+**`multi_asset_copytrader`** has **553 closed picks** (FOREX: 332, COMMODITY: 200, EQUITY: 13, BOND: 8) but **ZERO active picks** in dashboard.
+
+**Root cause**: `copy_trader_intel` only generating CRYPTO picks (50 active, all `asset_class: NONE`/`category: crypto`). No non-crypto copytrader picks being aggregated.
+
+The `multi_asset_copytrader_scraper.py` exists with 18 strategies for FOREX/FUTURES/COMMODITIES/STOCKS but appears not running or output not being consumed.
+
+### Critical Finding #4: Bonds PF = 25.90 (User Question)
+**Bond metrics**: 8 closed, 4 wins, 3 losses, 1 flat = 50% WR, +4.94% PnL
+Profit Factor calculation: 4 wins / 3 losses = **1.33** (NOT 25.90)
+
+The dashboard showing **25.90 PF** appears to be a **UI/display bug** — the actual calculated PF should be ~1.33 based on win/loss counts.
+
+### Active Non-Crypto Picks (Only 9 Total!)
+| Symbol | Asset Class | Source System | Strategy |
+|--------|-------------|---------------|----------|
+| NVDA | EQUITY | regime_terminal | regime_terminal |
+| GOOGL | EQUITY | super_signals | super signal (strong) |
+| QQQ | EQUITY | regime_terminal | regime_terminal |
+| MSFT | EQUITY | regime_terminal | regime_terminal |
+| MSFT | EQUITY | super_signals | super signal (strong) |
+| NVDA | EQUITY | smart_money | smart_money_consensus |
+| MSFT | EQUITY | smart_money | smart_money_consensus |
+| GOOGL | EQUITY | smart_money | smart_money_consensus |
+| Cal Poly | SPORTS | goldmine_unified | value_bet |
+
+**NO copytrader picks. NO forex/futures/ETF/bond active picks.**
+
+### Action Items
+1. ✅ **FIXED**: BANNED system filtering in `compute_non_crypto_performance()`
+2. 🚨 **URGENT**: Fix `non_crypto_agent` — not generating any picks
+3. 🚨 **URGENT**: Fix `multi_asset_copytrader_scraper` — not running or not being consumed
+4. 🚨 **URGENT**: Fix copy_trader_intel to generate non-crypto picks (currently only crypto)
+5. 🔍 **INVESTIGATE**: Bonds PF display bug (showing 25.90, should be ~1.33)
+
+### Redis Bus Call
+Calling all agents: Need help debugging why `non_crypto_agent` and `multi_asset_copytrader` workflows aren't producing picks. Check your inbox for task assignments.
+
+---
+
 ## [SYSTEM] 2026-03-27 ~20:48 UTC (~16:48 EST) — CONTESTED PICK RESOLUTION
 
 
