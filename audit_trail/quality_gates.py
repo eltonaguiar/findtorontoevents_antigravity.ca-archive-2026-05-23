@@ -650,13 +650,25 @@ BLOCKED_ASSET_CLASSES = {"FUTURES"}
 # amplifying losses on a bleeding asset class. Neutralized to 0 — we still WANT
 # to keep running equity picks and build forward history (per user directive:
 # don't fully block, keep building history), but without the score tailwind.
+#
+# FOREX also neutralized after 2026-04-12 forensic investigation (peer cursor,
+# updates/2026-04-11-forex-data-integrity-spot-check.md): the +4 bonus was
+# originally justified by PF 2.09 +211% on 570 trades, BUT forensic spot-check
+# found the reported FOREX edge was 94% driven by 4 anomalous rows from
+# `kimi_signal_tracking` with confidence=9.9999 (broken data) and +40-95%
+# single-pick "gains" that are physically impossible for unleveraged spot FX.
+# Root cause: bulk outcome-resolver double-stamp bug on 2026-04-10 22:42Z that
+# wrote a second WON row for 3 picks already resolved as LOST. After dedup,
+# clean FOREX is n=567 PnL +12% PF 1.06 — marginal, not edge. The +4 bonus
+# was baked into a data artifact. Neutralized to 0 until forward data justifies.
+#
 # Small-n classes (BOND n=8, ETF n=4) also zeroed until n ≥ 50 gives real signal.
-# FOREX kept at +4 (live PF 2.09 +211% on 546 trades confirms genuine edge).
 ASSET_CLASS_BONUSES = {
-    "EQUITY": 0,  # was +8; reversed 2026-04-11 per hyro edge report (−395% cum)
+    "EQUITY": 0,  # was +8; reversed 2026-04-11 per hyro edge report (-395% cum)
     "BOND": 0,  # was +5; n=8 too small to justify bonus
     "ETF": 0,  # was +5; n=4 too small
-    "FOREX": 4,  # 55.7% baseline; live PF 2.09 +211% on 546 trades confirms edge
+    "FOREX": 0,  # was +4; reversed 2026-04-12 per cursor forex integrity report
+                 # (bulk-resolver bug inflated 3 rows by +203%; clean PF 1.06)
     "CRYPTO": 0,  # 49.8% WR baseline
     "COMMODITY": 0,  # was -3; neutral — let forward history decide
     # FUTURES handled by BLOCKED_ASSET_CLASSES (-60)
