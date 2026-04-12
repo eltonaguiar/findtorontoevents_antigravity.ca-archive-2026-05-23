@@ -397,6 +397,18 @@ def deploy_audit_dashboard(ftp: ftplib.FTP, main_remote_base: str) -> int:
                     remote = f"{base}/{prefix}/data/{data_file}"
                     if _upload_file(ftp, local_path, remote):
                         n += 1
+    # 2026-04-12: stock_forex_prices.json lives in alpha_engine/data/ but
+    # the frontend was fetching a broken GH Pages URL. Deploy it alongside
+    # the other audit data files so the template can use a same-origin
+    # relative `data/stock_forex_prices.json` URL.
+    alpha_engine_data_dir = WORKSPACE / "alpha_engine" / "data"
+    stock_forex = alpha_engine_data_dir / "stock_forex_prices.json"
+    if stock_forex.is_file():
+        for prefix in ("audit", "audit_dashboard"):
+            _ensure_dir(ftp, f"{base}/{prefix}/data")
+            remote = f"{base}/{prefix}/data/stock_forex_prices.json"
+            if _upload_file(ftp, stock_forex, remote):
+                n += 1
     # HC gate params config (loaded by hc_filter.js at runtime)
     config_dir = WORKSPACE / "config"
     hc_params = config_dir / "hc_gate_params.json"

@@ -2369,7 +2369,11 @@ async function fetchStockPrices(picks) {
   // Tier 0: Own GitHub Pages JSON (updated every 30 min by production scanner via yfinance)
   // No CORS issues - same origin. Most reliable source.
   try {
-    const ghUrl = 'https://eltonaguiar.github.io/findtorontoevents_antigravity.ca/alpha/data/stock_forex_prices.json';
+    // 2026-04-12: was 'https://eltonaguiar.github.io/.../alpha/data/stock_forex_prices.json' but
+    // gh-pages branch does not contain alpha/ or alpha_engine/ paths — fetch 404'd in production.
+    // Switched to same-origin relative path; tools/deploy_to_ftp.py now uploads the file to
+    // findtorontoevents.ca/audit/data/stock_forex_prices.json alongside dashboard_data.json.
+    const ghUrl = 'data/stock_forex_prices.json';
     const r = await fetch(ghUrl + '?t=' + Date.now(), {signal: AbortSignal.timeout(8000)});
     if (r.ok) {
       const data = await r.json();

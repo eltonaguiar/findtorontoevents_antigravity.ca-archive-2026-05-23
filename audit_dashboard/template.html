@@ -745,70 +745,12 @@ a:hover { text-decoration: underline; }
 
 <div id="perf-alerts-container" class="perf-alerts"></div>
 <div id="perf-alerts-toggle" class="perf-alerts-toggle" style="display:none" onclick="togglePerfAlerts()"></div>
-
-<!-- TP/SL Proof block — populated from window.D.tpsl_proof (2026-04-11) -->
-<div id="tpsl-proof-block" style="display:none;margin:14px 0;padding:14px 18px;background:linear-gradient(135deg,rgba(34,197,94,0.08),rgba(14,165,233,0.06));border:1px solid rgba(34,197,94,0.3);border-radius:10px;">
-  <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px;">
-    <div style="font-weight:700;color:#22c55e;font-size:14px;letter-spacing:0.5px;">&#x1F4CA; TP/SL CALIBRATION PROOF</div>
-    <div style="font-size:11px;opacity:0.6;" id="tpsl-proof-updated"></div>
-  </div>
-  <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:10px;margin-top:10px;font-size:12px;">
-    <div><div style="opacity:0.65;font-size:10px;">Total Trades</div><div id="tpsl-proof-n" style="font-size:16px;font-weight:700;">&mdash;</div></div>
-    <div><div style="opacity:0.65;font-size:10px;">Win Rate</div><div id="tpsl-proof-wr" style="font-size:16px;font-weight:700;">&mdash;</div></div>
-    <div><div style="opacity:0.65;font-size:10px;">TP Hit Rate</div><div id="tpsl-proof-tp" style="font-size:16px;font-weight:700;color:#22c55e;">&mdash;</div></div>
-    <div><div style="opacity:0.65;font-size:10px;">SL Hit Rate</div><div id="tpsl-proof-sl" style="font-size:16px;font-weight:700;color:#ef4444;">&mdash;</div></div>
-    <div><div style="opacity:0.65;font-size:10px;">Profit Factor</div><div id="tpsl-proof-pf" style="font-size:16px;font-weight:700;">&mdash;</div></div>
-    <div><div style="opacity:0.65;font-size:10px;">Recommended R:R</div><div id="tpsl-proof-rr" style="font-size:16px;font-weight:700;color:#0ea5e9;">&mdash;</div></div>
-  </div>
-  <div style="margin-top:10px;padding-top:10px;border-top:1px solid rgba(34,197,94,0.2);font-size:11px;opacity:0.85;">
-    <span style="color:#22c55e;font-weight:600;">Best:</span> <span id="tpsl-proof-best-strat">&mdash;</span>
-    &nbsp;&middot;&nbsp;
-    <span id="tpsl-proof-narrative" style="opacity:0.75;">&mdash;</span>
-  </div>
-</div>
-<script>
-  (function renderTpslProof() {
-    function paint() {
-      try {
-        var D = window.D || window.dashboardData || {};
-        var p = D.tpsl_proof;
-        if (!p || typeof p !== 'object') return;
-        var keys = Object.keys(p);
-        if (keys.length === 0) return;
-        var block = document.getElementById('tpsl-proof-block');
-        if (!block) return;
-        block.style.display = 'block';
-        var set = function(id, v) { var el = document.getElementById(id); if (el) el.textContent = v; };
-        var fmt = function(v, suf) { return (v === undefined || v === null) ? '—' : (typeof v === 'number' ? v.toFixed(2) + (suf || '') : v + (suf || '')); };
-        // Accept both the web-export shape (proof, last_updated) and the
-        // dashboard_data.json integrated shape (proof_narrative, generated_at).
-        set('tpsl-proof-n', (p.total_trades || 0).toLocaleString());
-        set('tpsl-proof-wr', fmt(p.win_rate, '%'));
-        set('tpsl-proof-tp', fmt(p.tp_hit_rate, '%'));
-        set('tpsl-proof-sl', fmt(p.sl_hit_rate, '%'));
-        set('tpsl-proof-pf', fmt(p.profit_factor));
-        set('tpsl-proof-rr', fmt(p.recommended_rr) + ':1');
-        set('tpsl-proof-best-strat', (p.best_strategy || '—') + (p.best_strategy_wr ? ' (' + p.best_strategy_wr.toFixed(1) + '% WR)' : ''));
-        set('tpsl-proof-narrative', p.proof || p.proof_narrative || '');
-        var ts = p.last_updated || p.generated_at || '';
-        set('tpsl-proof-updated', ts ? 'Updated ' + ts.substring(0, 10) : '');
-      } catch (e) { console.warn('[tpsl-proof] render failed:', e); }
-    }
-    // Paint after main data load — try multiple times in case D loads late
-    if (document.readyState === 'loading') {
-      document.addEventListener('DOMContentLoaded', paint);
-    } else {
-      paint();
-    }
-    setTimeout(paint, 500);
-    setTimeout(paint, 2000);
-    setTimeout(paint, 5000);
-  })();
-</script>
-
 <div class="summary-row" id="summary-cards"></div>
 <div id="audit-integrity-warning"></div>
-<div id="non-crypto-panel"></div>
+<div style="display:flex;gap:12px;flex-wrap:wrap">
+  <div id="non-crypto-panel" style="flex:1;min-width:0"></div>
+  <div id="crypto-panel" style="flex:1;min-width:0"></div>
+</div>
 <div id="filter-active-indicator"></div>
 
 <div class="filter-bar" id="filter-bar">
@@ -842,7 +784,6 @@ a:hover { text-decoration: underline; }
   <button id="btn-strong-picks" style="background:linear-gradient(135deg,#4caf50,#22d3ee);color:#000;border:none;border-radius:6px;padding:6px 16px;font-weight:700;font-size:12px;cursor:pointer;letter-spacing:0.5px;text-transform:uppercase;margin-left:4px;" title="Currently profitable picks moving toward target">In Profit</button>
   <!-- Removed duplicate High Conviction button (kept hero version at btn-conviction-picks-hero) -->
   <!-- Mimo entry QC button removed 2026-04-11 per user request. Filter logic + handler retained for backward compat (no-op without the button). -->
-
   <select id="f-score-tier" style="background:linear-gradient(135deg,#1e1e3f,#12122a);color:#e0e0e0;border:1px solid #a78bfa;border-radius:6px;padding:6px 12px;font-weight:700;font-size:12px;cursor:pointer;margin-left:4px;min-width:240px;" title="Score-based pick filter - tiers backed by real performance data from closed trades">
     <option value="" selected>All Scores (no filter)</option>
     <option value="noise">Below 30 - Do Not Trade (19-35% WR)</option>
@@ -2428,7 +2369,11 @@ async function fetchStockPrices(picks) {
   // Tier 0: Own GitHub Pages JSON (updated every 30 min by production scanner via yfinance)
   // No CORS issues - same origin. Most reliable source.
   try {
-    const ghUrl = 'https://eltonaguiar.github.io/findtorontoevents_antigravity.ca/alpha/data/stock_forex_prices.json';
+    // 2026-04-12: was 'https://eltonaguiar.github.io/.../alpha/data/stock_forex_prices.json' but
+    // gh-pages branch does not contain alpha/ or alpha_engine/ paths — fetch 404'd in production.
+    // Switched to same-origin relative path; tools/deploy_to_ftp.py now uploads the file to
+    // findtorontoevents.ca/audit/data/stock_forex_prices.json alongside dashboard_data.json.
+    const ghUrl = 'data/stock_forex_prices.json';
     const r = await fetch(ghUrl + '?t=' + Date.now(), {signal: AbortSignal.timeout(8000)});
     if (r.ok) {
       const data = await r.json();
@@ -3727,16 +3672,40 @@ function renderSummary() {
 }
 
 // ?? Non-Crypto Performance Panel ??
-// 2026-04-11: kill-list-aware view. User flagged -302% aggregate drain but
-// that number includes historical picks from now-killed strategies (Value+Quality,
-// Consecutive Beats, Earnings Drift, Dividend Aristocrats, ML Ranker, etc).
-// With the toggle ON (default), the panel shows a FORWARD-LOOKING view that
-// excludes those picks so users see what the system would publish today.
-// Toggle OFF reverts to full historical stats from the server-computed payload.
-var _NC_EXCLUDE_KILLED = true;  // default: show forward-looking view
-// Keep in sync with audit_trail/quality_gates.py PERMANENTLY_KILLED_STRATEGIES.
-// We match LOWERCASE. Any strategy with this exact name (case-insensitive) gets
-// filtered out of the client-side recomputation.
+// 2026-04-11: kill-list-aware view. The server-computed non_crypto_performance
+// aggregates ALL historical closed picks including damage from strategies
+// that have since been banned (Value+Quality -243, Consecutive Beats -72,
+// Earnings Drift -57, Dividend Aristocrats -49, ML Ranker -32). That's
+// ~-453% of historical drain from strategies that are already blocked
+// going forward. The default forward-looking view excludes them so users
+// see the real ongoing risk, not yesterday's damage.
+var _NC_EXCLUDE_KILLED = true;
+// 2026-04-11 user-request: variable slice count for recent-picks lists
+var _NC_SLICE_N = 20;
+// 2026-04-11 user-request: optional direction filter (null | 'LONG' | 'SHORT')
+var _NC_DIR_FILTER = null;
+// 2026-04-11 user-request: sort mode for recent-picks (null=default date desc, 'pnl_desc', 'pnl_asc')
+var _NC_SORT_MODE = null;
+window.toggleNcRecent = function(id) {
+  var el = document.getElementById(id);
+  var arrow = document.getElementById(id + '-arrow');
+  if (!el) return;
+  var isHidden = el.style.display === 'none' || !el.style.display;
+  el.style.display = isHidden ? 'block' : 'none';
+  if (arrow) arrow.textContent = isHidden ? '▼' : '▶';
+};
+window.setNcSliceN = function(n) {
+  _NC_SLICE_N = Math.max(1, Math.min(200, parseInt(n, 10) || 20));
+  renderNonCryptoPanel();
+};
+window.setNcDirFilter = function(dir) {
+  _NC_DIR_FILTER = dir || null;
+  renderNonCryptoPanel();
+};
+window.setNcSortMode = function(mode) {
+  _NC_SORT_MODE = mode || null;
+  renderNonCryptoPanel();
+};
 var _NC_KILLED_STRATEGIES = new Set([
   'value + quality',
   'volume_spike_breakout',
@@ -3744,12 +3713,12 @@ var _NC_KILLED_STRATEGIES = new Set([
   'earnings drift',
   'st_bb_squeeze_expansion',
   'ml ranker',
-  'dividend aristocrats',       // 2026-04-11: n=8 0% WR -49.6% (this PR)
-  'futures_mean_reversion',     // 2026-04-11: n=2 -88.8% tail (this PR)
-  'claude_gainer_1h',           // peer ban
+  'dividend aristocrats',
+  'futures_mean_reversion',
+  'claude_gainer_1h',
   'stochrsi_macd_combo',
   'quan_engine_position',
-  'macd_crossover',             // peer regression test
+  'macd_crossover',
   'quan_engine_scalp',
   'enhanced_ml_a_xgboost',
 ]);
@@ -3774,9 +3743,9 @@ function renderNonCryptoPanel() {
   activePicks = activePicks.filter(function(p) { return !isBlockedSystem(p.source_system); });
   closedPicks = closedPicks.filter(function(p) { return !isBlockedSystem(p.source_system); });
 
-  // 2026-04-11 kill-list filter — exclude picks from now-killed strategies so
-  // the displayed drain reflects FORWARD-LOOKING expectations, not historical
-  // damage from strategies that have been banned since.
+  // 2026-04-11 kill-list filter — exclude picks from now-killed strategies
+  // so the displayed stats reflect forward-looking risk, not historical
+  // drain already fixed by the bans.
   if (_NC_EXCLUDE_KILLED) {
     closedPicks = closedPicks.filter(function(p) { return !_isKilledNcStrat(p); });
     activePicks = activePicks.filter(function(p) { return !_isKilledNcStrat(p); });
@@ -3835,13 +3804,9 @@ function renderNonCryptoPanel() {
     var catClosed = closedPicks.filter(function(p) { return matchCategory(p, cat.key); });
 
     var wins, losses, flat, resolved, wr, totalPnl, serverActiveCount, serverClosedCount;
-
     if (_NC_EXCLUDE_KILLED) {
-      // 2026-04-11: recompute stats from client-side filtered list so
-      // the displayed WR / PnL / PF reflect ONLY surviving strategies
-      // (not historical drain from now-killed ones).
-      wins = 0; losses = 0; flat = 0;
-      totalPnl = 0;
+      // Recompute stats from client-side filtered list (excludes killed strategies)
+      wins = 0; losses = 0; flat = 0; totalPnl = 0;
       catClosed.forEach(function(p) {
         var pnl = Number(p.pnl_pct || 0);
         var capped = Math.max(-500, Math.min(500, pnl));
@@ -3868,17 +3833,27 @@ function renderNonCryptoPanel() {
     if (serverActiveCount === 0 && serverClosedCount === 0) continue;
     hasAnyData = true;
 
-    var wrColor = wr === null ? 'var(--text-dim)' : wr > 50 ? 'var(--green)' : wr >= 40 ? 'var(--yellow)' : 'var(--red)';
     var wrDisplay = wr !== null ? fmt(wr, 1) + '%' : 'N/A';
     var pnlDisplay = serverClosedCount > 0 ? fmtPct(totalPnl) : 'N/A';
     var pnlColor = totalPnl >= 0 ? 'var(--green)' : 'var(--red)';
 
+    // 2026-04-11 headline metric change: PF > 1.3 is real edge even at <50% WR
+    // (asymmetric payoff strategies). Show PF as the big number, WR secondary.
+    // Compute PF early so we can use it in the header.
+    var _grossWins_hdr = catClosed.reduce(function(s,p){ var pnl = getResolvedTradePnl(p); return pnl > 0 ? s + pnl : s; }, 0);
+    var _grossLosses_hdr = Math.abs(catClosed.reduce(function(s,p){ var pnl = getResolvedTradePnl(p); return pnl < 0 ? s + pnl : s; }, 0));
+    var _pf_hdr = _grossLosses_hdr > 0 ? (_grossWins_hdr / _grossLosses_hdr) : (_grossWins_hdr > 0 ? 999 : 0);
+    var _lowSample = serverClosedCount < 30;
+    var pfHeaderColor = _lowSample ? 'var(--text-dim)' : (_pf_hdr >= 1.5 ? 'var(--green)' : _pf_hdr >= 1.2 ? 'var(--yellow)' : _pf_hdr >= 1.0 ? 'var(--orange)' : 'var(--red)');
+    var pfHeaderDisplay = serverClosedCount > 0 ? (_pf_hdr >= 100 ? '>100x' : 'PF ' + fmt(_pf_hdr, 2)) : 'N/A';
+    var sampleBadge = _lowSample ? ' <span style="font-size:9px;color:var(--text-dim);background:rgba(255,255,255,0.08);padding:1px 5px;border-radius:3px;margin-left:4px" title="n=' + serverClosedCount + ' is below 30-pick significance threshold">n=' + serverClosedCount + '</span>' : '';
+
     cardsHtml += '<div class="nc-card" style="border-color:' + cat.borderColor + '">';
     cardsHtml += '<div class="nc-header">';
-    cardsHtml += '<span class="nc-title" style="color:' + cat.color + '">' + cat.icon + ' ' + cat.label + '</span>';
+    cardsHtml += '<span class="nc-title" style="color:' + cat.color + '">' + cat.icon + ' ' + cat.label + sampleBadge + '</span>';
     cardsHtml += '<span style="display:flex;align-items:center;gap:8px">';
     if (resolved > 0) {
-      cardsHtml += '<span class="nc-wr" style="color:' + wrColor + '">' + wrDisplay + '</span>';
+      cardsHtml += '<span class="nc-wr" style="color:' + pfHeaderColor + '" title="Profit Factor = Gross Wins / Gross Losses. >1.3 = real edge even at sub-50% WR. WR ' + wrDisplay + '">' + pfHeaderDisplay + '</span>';
     }
     cardsHtml += '<button class="nc-drill-btn" data-catkey="' + cat.key + '" title="Drill down into ' + cat.label + ' trades" style="background:none;border:1px solid ' + cat.borderColor + ';color:' + cat.color + ';cursor:pointer;border-radius:5px;padding:2px 6px;font-size:14px;line-height:1;display:flex;align-items:center;justify-content:center;transition:all 0.2s">&#128269;</button>';
     cardsHtml += '</span>';
@@ -3898,11 +3873,10 @@ function renderNonCryptoPanel() {
       var unrealizedColor = unrealizedPnl >= 0 ? 'var(--green)' : 'var(--red)';
       var overallColor = overallPnl >= 0 ? 'var(--green)' : 'var(--red)';
 
-      // Compute profit factor
-      var grossWins = catClosed.reduce(function(s,p){ var pnl = getResolvedTradePnl(p); return pnl > 0 ? s + pnl : s; }, 0);
-      var grossLosses = Math.abs(catClosed.reduce(function(s,p){ var pnl = getResolvedTradePnl(p); return pnl < 0 ? s + pnl : s; }, 0));
-      var profitFactor = grossLosses > 0 ? (grossWins / grossLosses) : (grossWins > 0 ? 999 : 0);
+      // Reuse PF from header calc above
+      var profitFactor = _pf_hdr;
       var pfColor = profitFactor >= 1.5 ? 'var(--green)' : profitFactor >= 1.0 ? 'var(--yellow)' : 'var(--red)';
+      var wrColor = wr === null ? 'var(--text-dim)' : wr > 50 ? 'var(--green)' : wr >= 40 ? 'var(--yellow)' : 'var(--red)';
 
       // Find top strategy
       var stratMap = {};
@@ -3924,6 +3898,67 @@ function renderNonCryptoPanel() {
       cardsHtml += '<div class="nc-row"><span class="nc-lbl" title="Unrealized PnL from currently open positions (mark-to-market)">Unrealized</span><span class="nc-val" style="color:' + unrealizedColor + '">' + fmtPct(unrealizedPnl) + '</span></div>';
       cardsHtml += '<div class="nc-row" style="border-top:1px solid rgba(255,255,255,0.1);padding-top:2px;margin-top:2px"><span class="nc-lbl" style="font-weight:700" title="Realized + Unrealized PnL combined">Overall PnL</span><span class="nc-val" style="color:' + overallColor + ';font-weight:700">' + fmtPct(overallPnl) + '</span></div>';
       cardsHtml += topStratHtml;
+
+      // 2026-04-11: Last N opened + closed with optional dir/sort filters
+      function _ncDirMatch(p) {
+        if (!_NC_DIR_FILTER) return true;
+        var d = String(p.direction || p.signal_type || '').toUpperCase();
+        if (_NC_DIR_FILTER === 'LONG') return d === 'LONG' || d === 'BUY';
+        if (_NC_DIR_FILTER === 'SHORT') return d === 'SHORT' || d === 'SELL';
+        return true;
+      }
+      function _ncSortRecent(arr, tsField) {
+        var a = arr.filter(_ncDirMatch);
+        if (_NC_SORT_MODE === 'pnl_desc') {
+          a.sort(function(x, y) { return (Number(y.pnl_pct) || 0) - (Number(x.pnl_pct) || 0); });
+        } else if (_NC_SORT_MODE === 'pnl_asc') {
+          a.sort(function(x, y) { return (Number(x.pnl_pct) || 0) - (Number(y.pnl_pct) || 0); });
+        } else if (_NC_SORT_MODE === 'unrealized_desc') {
+          a.sort(function(x, y) {
+            var xu = Number(x.unrealized_pnl_pct || x._livePnl) || 0;
+            var yu = Number(y.unrealized_pnl_pct || y._livePnl) || 0;
+            return yu - xu;
+          });
+        } else {
+          a.sort(function(x, y) {
+            return String(y[tsField] || y.created_at || '').localeCompare(String(x[tsField] || x.created_at || ''));
+          });
+        }
+        return a.slice(0, _NC_SLICE_N);
+      }
+      var _recentOpen = _ncSortRecent(catActive, 'timestamp');
+      var _recentClose = _ncSortRecent(catClosed, 'closed_at');
+      var _ncExpandId = 'nc-recent-' + cat.key;
+      cardsHtml += '<div style="border-top:1px solid rgba(255,255,255,0.08);margin-top:4px;padding-top:3px">';
+      cardsHtml += '<button onclick="toggleNcRecent(\'' + _ncExpandId + '\')" style="background:none;border:none;color:var(--text-dim);cursor:pointer;font-size:10px;padding:2px 0;text-align:left;width:100%" title="Show last 20 opened and last 20 closed picks for this category"><span id="' + _ncExpandId + '-arrow">▶</span> Recent picks (' + _recentOpen.length + ' open, ' + _recentClose.length + ' closed)</button>';
+      cardsHtml += '<div id="' + _ncExpandId + '" style="display:none;font-size:10px;margin-top:4px">';
+      // Last 20 opened
+      if (_recentOpen.length > 0) {
+        cardsHtml += '<div style="color:var(--cyan);font-weight:600;margin-bottom:2px">Last ' + _recentOpen.length + ' opened</div>';
+        _recentOpen.forEach(function(p) {
+          var sym = String(p.symbol || '').substring(0, 10);
+          var dir = String(p.direction || p.signal_type || '').charAt(0);
+          var ts = String(p.timestamp || p.created_at || '').substring(5, 10);
+          var upnl = Number(p.unrealized_pnl_pct || p._livePnl || 0);
+          var upnlStr = upnl !== 0 ? ' ' + (upnl >= 0 ? '+' : '') + upnl.toFixed(1) + '%' : '';
+          var upnlColor = upnl >= 0 ? 'var(--green)' : 'var(--red)';
+          cardsHtml += '<div style="display:flex;justify-content:space-between;padding:1px 0;border-bottom:1px dotted rgba(255,255,255,0.03)"><span>' + sym + ' ' + dir + '</span><span style="color:var(--text-dim)">' + ts + '<span style="color:' + upnlColor + ';margin-left:3px">' + upnlStr + '</span></span></div>';
+        });
+      }
+      // Last 20 closed
+      if (_recentClose.length > 0) {
+        cardsHtml += '<div style="color:var(--yellow);font-weight:600;margin:6px 0 2px">Last ' + _recentClose.length + ' closed</div>';
+        _recentClose.forEach(function(p) {
+          var sym = String(p.symbol || '').substring(0, 10);
+          var pnl = Number(p.pnl_pct || 0);
+          var pnlStr = (pnl >= 0 ? '+' : '') + pnl.toFixed(2) + '%';
+          var pnlCol = pnl > 0 ? 'var(--green)' : pnl < 0 ? 'var(--red)' : 'var(--text-dim)';
+          var ts = String(p.closed_at || '').substring(5, 10);
+          var strat = String(p.strategy || '').substring(0, 18);
+          cardsHtml += '<div style="display:flex;justify-content:space-between;padding:1px 0;border-bottom:1px dotted rgba(255,255,255,0.03)" title="' + strat + '"><span>' + sym + '</span><span style="color:' + pnlCol + '">' + pnlStr + '</span><span style="color:var(--text-dim);font-size:9px">' + ts + '</span></div>';
+        });
+      }
+      cardsHtml += '</div></div>';
     } else {
       cardsHtml += '<div class="nc-nodata">No data</div>';
     }
@@ -3938,7 +3973,6 @@ function renderNonCryptoPanel() {
   // Use server-computed aggregate stats (from full resolved_closed, not capped arrays)
   var ncResolved, ncWr, ncPnl, ncActiveTotal, ncClosedTotal;
   if (_NC_EXCLUDE_KILLED) {
-    // Recompute aggregate from filtered client-side picks (sum across non-crypto cats)
     var ncWins = 0, ncLosses = 0, ncFlat = 0;
     ncPnl = 0;
     closedPicks.forEach(function(p) {
@@ -3970,11 +4004,10 @@ function renderNonCryptoPanel() {
   var headerStats = '';
   if (ncResolved > 0) {
     headerStats = '<span style="font-size:12px;color:var(--text-dim);font-weight:400;margin-left:auto;display:flex;align-items:center;gap:8px">';
-    // Toggle button for kill-list filter
     var toggleLbl = _NC_EXCLUDE_KILLED ? '\u2713 Ex-killed' : 'All-time';
     var toggleColor = _NC_EXCLUDE_KILLED ? 'var(--green)' : 'var(--text-dim)';
     var toggleTitle = _NC_EXCLUDE_KILLED
-      ? 'Forward-looking view: picks from PERMANENTLY_KILLED_STRATEGIES are excluded (click to show all-time historical including pre-ban drain)'
+      ? 'Forward-looking view: picks from PERMANENTLY_KILLED_STRATEGIES are excluded (click to show all-time historical)'
       : 'All-time historical view: includes picks from now-banned strategies (click to switch to forward-looking)';
     headerStats += '<button id="nc-toggle-killed" title="' + toggleTitle + '" style="background:rgba(255,255,255,0.05);border:1px solid ' + toggleColor + ';color:' + toggleColor + ';cursor:pointer;border-radius:4px;padding:2px 8px;font-size:11px;font-weight:600">' + toggleLbl + '</button>';
     headerStats += 'Aggregate: <span style="color:' + ncWrColor + ';font-weight:600">' + fmt(ncWr, 1) + '% WR</span>';
@@ -3983,24 +4016,45 @@ function renderNonCryptoPanel() {
     headerStats += '</span>';
   }
 
+  // 2026-04-11 user-request: filter bar for recent-picks slicing
+  function _ncOpt(val, label, current, onclickExpr) {
+    var selected = String(val) === String(current);
+    var style = 'background:' + (selected ? 'rgba(34,197,94,0.15)' : 'rgba(255,255,255,0.04)') +
+      ';border:1px solid ' + (selected ? 'var(--green)' : 'rgba(255,255,255,0.08)') +
+      ';color:' + (selected ? 'var(--green)' : 'var(--text-dim)') +
+      ';cursor:pointer;border-radius:4px;padding:2px 8px;font-size:10px;font-weight:600;margin-right:3px';
+    return '<button onclick="' + onclickExpr + '" style="' + style + '">' + label + '</button>';
+  }
+  var filterBar =
+    '<div style="display:flex;gap:12px;flex-wrap:wrap;align-items:center;padding:6px 10px;background:rgba(255,255,255,0.02);border:1px solid rgba(255,255,255,0.06);border-radius:6px;margin-bottom:8px;font-size:11px">' +
+    '<span style="color:var(--text-dim)">Recent N:</span>' +
+    _ncOpt(10, '10', _NC_SLICE_N, 'setNcSliceN(10)') +
+    _ncOpt(20, '20', _NC_SLICE_N, 'setNcSliceN(20)') +
+    _ncOpt(30, '30', _NC_SLICE_N, 'setNcSliceN(30)') +
+    _ncOpt(50, '50', _NC_SLICE_N, 'setNcSliceN(50)') +
+    _ncOpt(100, '100', _NC_SLICE_N, 'setNcSliceN(100)') +
+    '<span style="color:var(--text-dim);margin-left:10px">Dir:</span>' +
+    _ncOpt(null, 'All', _NC_DIR_FILTER, 'setNcDirFilter(null)') +
+    _ncOpt('LONG', 'LONG', _NC_DIR_FILTER, "setNcDirFilter('LONG')") +
+    _ncOpt('SHORT', 'SHORT', _NC_DIR_FILTER, "setNcDirFilter('SHORT')") +
+    '<span style="color:var(--text-dim);margin-left:10px">Sort:</span>' +
+    _ncOpt(null, 'Date', _NC_SORT_MODE, 'setNcSortMode(null)') +
+    _ncOpt('pnl_desc', 'Best PnL', _NC_SORT_MODE, "setNcSortMode('pnl_desc')") +
+    _ncOpt('pnl_asc', 'Worst PnL', _NC_SORT_MODE, "setNcSortMode('pnl_asc')") +
+    _ncOpt('unrealized_desc', 'Unrealized', _NC_SORT_MODE, "setNcSortMode('unrealized_desc')") +
+    '</div>';
+
   container.innerHTML = '<div class="nc-panel">' +
     '<h3 style="display:flex;align-items:center;flex-wrap:wrap">' +
     '<span style="color:var(--blue)">Non-Crypto Performance</span> ' +
     '<span style="font-size:11px;color:var(--text-dim);font-weight:400;margin-left:6px">Equities, Forex, Commodities, Futures, ETFs</span>' +
     headerStats +
     '</h3>' +
+    filterBar +
     '<div class="nc-grid">' + cardsHtml + '</div>' +
     '</div>';
 
-  // Wire drill-down buttons
-  container.querySelectorAll('.nc-drill-btn').forEach(function(btn) {
-    btn.addEventListener('click', function(e) {
-      e.stopPropagation();
-      showNcDrillDown(btn.getAttribute('data-catkey'));
-    });
-  });
-
-  // 2026-04-11: Wire kill-list toggle button
+  // Wire kill-list toggle button (2026-04-11)
   var toggleBtn = document.getElementById('nc-toggle-killed');
   if (toggleBtn) {
     toggleBtn.addEventListener('click', function(e) {
@@ -4009,6 +4063,14 @@ function renderNonCryptoPanel() {
       renderNonCryptoPanel();
     });
   }
+
+  // Wire drill-down buttons
+  container.querySelectorAll('.nc-drill-btn').forEach(function(btn) {
+    btn.addEventListener('click', function(e) {
+      e.stopPropagation();
+      showNcDrillDown(btn.getAttribute('data-catkey'));
+    });
+  });
 }
 
 // ?? Non-Crypto Drill-Down Modal ??
@@ -7911,16 +7973,32 @@ function renderOverview() {
   }
 
   // ── 2-Hour Timeframe Stats: Opened vs Closed by Asset Class ──
-  // 2026-04-11 user request: click a row to expand per-asset breakdown.
+  // 2026-04-11 user-requested: click-expand, EST time, per-row unrealized +
+  // PF open/closed, asset-class filter, SPORTS excluded.
   window.toggle2hDetail = function(idx) {
     var el = document.getElementById('tf-detail-' + idx);
     var arrow = document.getElementById('tf-arrow-' + idx);
     if (!el) return;
     var isHidden = el.style.display === 'none' || !el.style.display;
     el.style.display = isHidden ? 'table-row' : 'none';
-    if (arrow) arrow.textContent = isHidden ? '\u25BC' : '\u25B6';
+    if (arrow) arrow.textContent = isHidden ? '▼' : '▶';
   };
-  (function render2hTimeframeStats() {
+  // Asset-class filter for 2-hour view. null = all non-sports. Otherwise exact match.
+  window._TF_ASSET_FILTER = window._TF_ASSET_FILTER || null;
+  window.setTfAssetFilter = function(ac) {
+    window._TF_ASSET_FILTER = ac || null;
+    // Re-render by replacing the 2h body (quickest route without re-entering renderOverview)
+    var oldBody = document.getElementById('ov-2h-body');
+    if (oldBody && oldBody.parentNode) {
+      var hdr = oldBody.previousElementSibling;  // the clickable header div
+      oldBody.remove();
+      if (hdr) hdr.remove();
+    }
+    if (typeof render2hTimeframeStats === 'function') render2hTimeframeStats();
+  };
+  // Excluded asset classes — user explicitly asked to remove SPORTS
+  var _TF_EXCLUDED_AC = new Set(['SPORTS']);
+  function render2hTimeframeStats() {
     const allActive = D.picks?.active || [];
     const allClosed = D.picks?.recent_closed || [];
     if (!allActive.length && !allClosed.length) return;
@@ -7954,42 +8032,36 @@ function renderOverview() {
         opened: {}, closed: {},
         openTotal: 0, closeTotal: 0,
         openWins: 0, closedPnlSum: 0,
-        // 2026-04-11: HC subset breakdown (Gate 10 v3.5 OR-path filter)
-        hcOpen: 0, hcClose: 0, hcWins: 0, hcPnlSum: 0,
-        // LONG/SHORT direction split on closed picks
-        longClose: 0, longWins: 0, longPnlSum: 0,
-        shortClose: 0, shortWins: 0, shortPnlSum: 0,
-        // 2026-04-11 user request: per-asset detail for row click-to-expand.
-        // closedByAsset[ac] = {n, wins, pnlSum, longN, longWins, longPnl, shortN, shortWins, shortPnl}
+        // 2026-04-11: per-asset detail for row click-to-expand
         closedByAsset: {},
+        // 2026-04-11: unrealized PnL + PF for open picks in this window
+        unrealizedPnlSum: 0,
+        unrealizedWinSum: 0,   // gross wins (positive unrealized)
+        unrealizedLossSum: 0,  // gross losses abs (negative unrealized)
+        // PF for closed picks in this window
+        closedWinSum: 0,
+        closedLossSum: 0,
       });
-    }
-
-    // HC predicate: prefer the canonical hc_filter.js evaluator. Falls back to
-    // the score>=70 OR elite>=60 OR conf>=0.75 baseline if hc_filter.js hasn't
-    // loaded (e.g., embedded contexts). Either way, the subset is the picks
-    // that would surface as HIGH CONVICTION on the live /audit toggle.
-    function isHcPick(p) {
-      try {
-        if (typeof passesHighConvictionPick === 'function') {
-          return !!passesHighConvictionPick(p);
-        }
-      } catch (e) { /* fall through to baseline */ }
-      var s = Number(p && p.score) || 0;
-      var e = Number(p && p.elite_score) || 0;
-      var c = Number(p && p.confidence) || 0;
-      return s >= 70 || e >= 60 || c >= 0.75;
     }
 
     allActive.forEach(function(p) {
       var t = parseTS(p.timestamp);
       if (!t || isNaN(t.getTime())) return;
+      var ac = p.asset_class || 'OTHER';
+      // 2026-04-11: exclude SPORTS per user request
+      if (_TF_EXCLUDED_AC.has(String(ac).toUpperCase())) return;
+      // 2026-04-11: asset filter (null = all non-excluded)
+      if (window._TF_ASSET_FILTER && String(ac).toUpperCase() !== String(window._TF_ASSET_FILTER).toUpperCase()) return;
       for (var i = 0; i < buckets.length; i++) {
         if (t >= buckets[i].start && t < buckets[i].end) {
-          var ac = p.asset_class || 'OTHER';
           buckets[i].opened[ac] = (buckets[i].opened[ac] || 0) + 1;
           buckets[i].openTotal++;
-          if (isHcPick(p)) buckets[i].hcOpen++;
+          // Unrealized PnL for this open pick
+          var upnl = Number(p.unrealized_pnl_pct || p._livePnl || 0);
+          var uppnl_capped = Math.max(-500, Math.min(500, upnl));
+          buckets[i].unrealizedPnlSum += uppnl_capped;
+          if (upnl > 0) buckets[i].unrealizedWinSum += upnl;
+          else if (upnl < 0) buckets[i].unrealizedLossSum += Math.abs(upnl);
           break;
         }
       }
@@ -7998,41 +8070,26 @@ function renderOverview() {
     allClosed.forEach(function(p) {
       var t = parseTS(p.closed_at);
       if (!t || isNaN(t.getTime())) return;
+      var ac = p.asset_class || 'OTHER';
+      // 2026-04-11: exclude SPORTS + honor asset filter
+      if (_TF_EXCLUDED_AC.has(String(ac).toUpperCase())) return;
+      if (window._TF_ASSET_FILTER && String(ac).toUpperCase() !== String(window._TF_ASSET_FILTER).toUpperCase()) return;
       for (var i = 0; i < buckets.length; i++) {
         if (t >= buckets[i].start && t < buckets[i].end) {
-          var ac = p.asset_class || 'OTHER';
           buckets[i].closed[ac] = (buckets[i].closed[ac] || 0) + 1;
           buckets[i].closeTotal++;
           var _isWin = p.pnl_pct != null && p.pnl_pct > 0;
           if (p.pnl_pct != null) {
             if (_isWin) buckets[i].openWins++;
             buckets[i].closedPnlSum += p.pnl_pct;
+            // Gross wins / losses for PF
+            if (p.pnl_pct > 0) buckets[i].closedWinSum += p.pnl_pct;
+            else if (p.pnl_pct < 0) buckets[i].closedLossSum += Math.abs(p.pnl_pct);
           }
-          // HC subset
-          if (isHcPick(p)) {
-            buckets[i].hcClose++;
-            if (_isWin) buckets[i].hcWins++;
-            if (p.pnl_pct != null) buckets[i].hcPnlSum += p.pnl_pct;
-          }
-          // LONG/SHORT split
-          var _dir = String((p && (p.direction || p.signal_type)) || '').toUpperCase();
-          var _isLong = _dir === 'LONG' || _dir === 'BUY';
-          var _isShort = _dir === 'SHORT' || _dir === 'SELL';
-          if (_isLong) {
-            buckets[i].longClose++;
-            if (_isWin) buckets[i].longWins++;
-            if (p.pnl_pct != null) buckets[i].longPnlSum += p.pnl_pct;
-          } else if (_isShort) {
-            buckets[i].shortClose++;
-            if (_isWin) buckets[i].shortWins++;
-            if (p.pnl_pct != null) buckets[i].shortPnlSum += p.pnl_pct;
-          }
-          // Per-asset detail for click-to-expand
+          // Per-asset detail
           if (!buckets[i].closedByAsset[ac]) {
             buckets[i].closedByAsset[ac] = {
               n: 0, wins: 0, pnlSum: 0,
-              longN: 0, longWins: 0, longPnl: 0,
-              shortN: 0, shortWins: 0, shortPnl: 0,
               topSymbols: {},
             };
           }
@@ -8040,21 +8097,10 @@ function renderOverview() {
           _ad.n++;
           if (_isWin) _ad.wins++;
           if (p.pnl_pct != null) _ad.pnlSum += p.pnl_pct;
-          if (_isLong) {
-            _ad.longN++;
-            if (_isWin) _ad.longWins++;
-            if (p.pnl_pct != null) _ad.longPnl += p.pnl_pct;
-          } else if (_isShort) {
-            _ad.shortN++;
-            if (_isWin) _ad.shortWins++;
-            if (p.pnl_pct != null) _ad.shortPnl += p.pnl_pct;
-          }
-          // Track top symbols contributing to this asset+bucket
           var _sym = p.symbol || 'UNK';
-          if (!_ad.topSymbols[_sym]) _ad.topSymbols[_sym] = { n: 0, wins: 0, pnlSum: 0 };
+          if (!_ad.topSymbols[_sym]) _ad.topSymbols[_sym] = { n: 0, pnl: 0 };
           _ad.topSymbols[_sym].n++;
-          if (_isWin) _ad.topSymbols[_sym].wins++;
-          if (p.pnl_pct != null) _ad.topSymbols[_sym].pnlSum += p.pnl_pct;
+          if (p.pnl_pct != null) _ad.topSymbols[_sym].pnl += p.pnl_pct;
           break;
         }
       }
@@ -8068,10 +8114,24 @@ function renderOverview() {
     var acList = Object.keys(allAC).sort();
     var acColors = {CRYPTO:'#f7931a',EQUITY:'#60a5fa',FOREX:'#a78bfa',COMMODITY:'#22c55e',BOND:'#6b7280',ETF:'#06b6d4',FUTURES:'#ec4899',SPORTS:'#f59e0b',OTHER:'#9ca3af'};
 
+    // 2026-04-11 user-request: EST instead of UTC (handles both EST/EDT)
     function fmtBucketTime(d) {
-      var h = d.getUTCHours(); var m = d.getUTCMinutes();
-      var mo = d.getUTCMonth()+1; var dd = d.getUTCDate();
-      return (mo<10?'0':'')+mo+'-'+(dd<10?'0':'')+dd+' '+(h<10?'0':'')+h+':'+(m<10?'0':'')+m;
+      try {
+        // Use toLocaleString with America/New_York timezone so EST/EDT is handled automatically
+        var s = d.toLocaleString('en-US', {
+          timeZone: 'America/New_York',
+          month: '2-digit', day: '2-digit',
+          hour: '2-digit', minute: '2-digit',
+          hour12: false,
+        });
+        // Format: "04/11, 19:19" → "04-11 19:19"
+        return s.replace(/,\s*/, ' ').replace(/\//g, '-');
+      } catch (e) {
+        // Fallback to UTC if timezone fails
+        var h = d.getUTCHours(); var m = d.getUTCMinutes();
+        var mo = d.getUTCMonth()+1; var dd = d.getUTCDate();
+        return (mo<10?'0':'')+mo+'-'+(dd<10?'0':'')+dd+' '+(h<10?'0':'')+h+':'+(m<10?'0':'')+m;
+      }
     }
 
     var maxBarVal = 1;
@@ -8080,22 +8140,9 @@ function renderOverview() {
       if (b.closeTotal > maxBarVal) maxBarVal = b.closeTotal;
     });
 
-    function _fmtPnl(sum, n) {
-      if (!n) return { txt: '\u2014', color: 'var(--text-dim)' };
-      var avg = sum / n;
-      return {
-        txt: (avg >= 0 ? '+' : '') + avg.toFixed(2) + '%',
-        color: avg >= 0 ? 'var(--green)' : 'var(--red)'
-      };
-    }
-    function _fmtWR(wins, n) {
-      if (!n) return '\u2014';
-      return (wins / n * 100).toFixed(0) + '%';
-    }
-
     var tRows = '';
     buckets.forEach(function(b, idx) {
-      var label = fmtBucketTime(b.start) + ' \u2192 ' + fmtBucketTime(b.end) + ' UTC';
+      var label = fmtBucketTime(b.start) + ' \u2192 ' + fmtBucketTime(b.end) + ' EST';
       var openParts = acList.map(function(ac) {
         var n = b.opened[ac] || 0;
         return n > 0 ? '<span style="background:'+((acColors[ac]||'#666'))+'33;color:'+(acColors[ac]||'#ccc')+';padding:1px 5px;border-radius:3px;font-size:11px;margin:1px">'+ac+':'+n+'</span>' : '';
@@ -8104,77 +8151,61 @@ function renderOverview() {
         var n = b.closed[ac] || 0;
         return n > 0 ? '<span style="background:'+((acColors[ac]||'#666'))+'33;color:'+(acColors[ac]||'#ccc')+';padding:1px 5px;border-radius:3px;font-size:11px;margin:1px">'+ac+':'+n+'</span>' : '';
       }).filter(Boolean).join(' ');
-      var closedWR = _fmtWR(b.openWins, b.closeTotal);
+      var closedWR = b.closeTotal > 0 && b.openWins != null ? (b.openWins / b.closeTotal * 100).toFixed(0) + '%' : '\u2014';
       var closedAvgPnl = b.closeTotal > 0 ? (b.closedPnlSum / b.closeTotal) : null;
       var pnlStr = closedAvgPnl != null ? (closedAvgPnl >= 0 ? '+' : '') + closedAvgPnl.toFixed(2) + '%' : '\u2014';
       var pnlColor = closedAvgPnl != null ? (closedAvgPnl >= 0 ? 'var(--green)' : 'var(--red)') : 'var(--text-dim)';
-      // HC subset cells
-      var hcCloseStr = b.hcClose > 0
-        ? '<span style="color:#a855f7;font-weight:700">'+b.hcClose+'</span>'
-        : '<span style="color:var(--text-dim)">0</span>';
-      var hcOpenStr = b.hcOpen > 0
-        ? '<span style="color:#a855f7;font-weight:700">'+b.hcOpen+'</span>'
-        : '<span style="color:var(--text-dim)">0</span>';
-      var hcWR = _fmtWR(b.hcWins, b.hcClose);
-      var hcPnl = _fmtPnl(b.hcPnlSum, b.hcClose);
-      // LONG/SHORT cells
-      var longWR = _fmtWR(b.longWins, b.longClose);
-      var longPnl = _fmtPnl(b.longPnlSum, b.longClose);
-      var shortWR = _fmtWR(b.shortWins, b.shortClose);
-      var shortPnl = _fmtPnl(b.shortPnlSum, b.shortClose);
+      // PF open/closed + unrealized PnL
+      var pfClosed = b.closedLossSum > 0 ? (b.closedWinSum / b.closedLossSum) : (b.closedWinSum > 0 ? 99 : 0);
+      var pfClosedStr = b.closeTotal > 0 ? (pfClosed >= 99 ? '>99' : pfClosed.toFixed(2)) : '\u2014';
+      var pfClosedColor = b.closeTotal === 0 ? 'var(--text-dim)' : pfClosed >= 1.3 ? 'var(--green)' : pfClosed >= 1.0 ? 'var(--yellow)' : 'var(--red)';
+      var pfOpen = b.unrealizedLossSum > 0 ? (b.unrealizedWinSum / b.unrealizedLossSum) : (b.unrealizedWinSum > 0 ? 99 : 0);
+      var pfOpenStr = b.openTotal > 0 ? (pfOpen >= 99 ? '>99' : pfOpen.toFixed(2)) : '\u2014';
+      var pfOpenColor = b.openTotal === 0 ? 'var(--text-dim)' : pfOpen >= 1.3 ? 'var(--green)' : pfOpen >= 1.0 ? 'var(--yellow)' : 'var(--red)';
+      var unrealizedStr = b.openTotal > 0 ? ((b.unrealizedPnlSum >= 0 ? '+' : '') + b.unrealizedPnlSum.toFixed(2) + '%') : '\u2014';
+      var unrealizedColor = b.openTotal === 0 ? 'var(--text-dim)' : b.unrealizedPnlSum >= 0 ? 'var(--green)' : 'var(--red)';
       var openBarW = maxBarVal > 0 ? Math.round(b.openTotal / maxBarVal * 100) : 0;
       var closeBarW = maxBarVal > 0 ? Math.round(b.closeTotal / maxBarVal * 100) : 0;
       var recency = idx === 0 ? ' \u2728' : '';
+      // 2026-04-11 user-request: clickable row with expandable per-asset detail
       var hasDetail = b.closeTotal > 0 && Object.keys(b.closedByAsset).length > 0;
       var rowClickable = hasDetail ? ';cursor:pointer' : '';
       var rowClickAttr = hasDetail ? ' onclick="toggle2hDetail(' + idx + ')" data-tf-row="' + idx + '"' : '';
-      var expandIcon = hasDetail ? '<span id="tf-arrow-' + idx + '" style="display:inline-block;width:10px;color:var(--text-dim);font-size:10px">\u25B6</span> ' : '<span style="display:inline-block;width:10px"></span> ';
+      var expandIcon = hasDetail ? '<span id="tf-arrow-' + idx + '" style="display:inline-block;width:10px;color:var(--text-dim);font-size:10px">▶</span> ' : '<span style="display:inline-block;width:10px"></span> ';
       tRows += '<tr style="border-bottom:1px solid rgba(255,255,255,0.04)' + (idx===0 ? ';background:rgba(34,197,94,0.04)' : '') + rowClickable + '"' + rowClickAttr + '>'
         + '<td style="font-size:11px;white-space:nowrap;color:var(--text-dim)">' + expandIcon + label + recency + '</td>'
         + '<td class="num" style="font-weight:600;color:var(--cyan)">' + b.openTotal + '<div style="background:var(--cyan);height:3px;border-radius:2px;margin-top:2px;width:'+openBarW+'%;opacity:0.5"></div></td>'
         + '<td style="font-size:11px">' + (openParts || '<span style="color:var(--text-dim)">\u2014</span>') + '</td>'
         + '<td class="num" style="font-weight:600;color:var(--yellow)">' + b.closeTotal + '<div style="background:var(--yellow);height:3px;border-radius:2px;margin-top:2px;width:'+closeBarW+'%;opacity:0.5"></div></td>'
         + '<td style="font-size:11px">' + (closeParts || '<span style="color:var(--text-dim)">\u2014</span>') + '</td>'
-        + '<td class="num" style="color:' + pnlColor + ';font-weight:600">' + pnlStr + '</td>'
+        + '<td class="num" style="color:' + pnlColor + ';font-weight:600" title="Avg realized PnL across closed picks in this window">' + pnlStr + '</td>'
         + '<td class="num" style="color:var(--text-dim)">' + closedWR + '</td>'
-        + '<td class="num" title="High Conviction subset (Gate 10 v3.5)">' + hcOpenStr + '/' + hcCloseStr + '</td>'
-        + '<td class="num" style="color:' + hcPnl.color + ';font-weight:600" title="HC closed avg PnL">' + hcPnl.txt + '</td>'
-        + '<td class="num" style="color:#a855f7" title="HC closed WR">' + hcWR + '</td>'
-        + '<td class="num" style="color:' + longPnl.color + '" title="LONG closed avg PnL (n=' + b.longClose + ')">' + longPnl.txt + '<br><span style="font-size:10px;color:var(--text-dim)">' + longWR + ' WR</span></td>'
-        + '<td class="num" style="color:' + shortPnl.color + '" title="SHORT closed avg PnL (n=' + b.shortClose + ')">' + shortPnl.txt + '<br><span style="font-size:10px;color:var(--text-dim)">' + shortWR + ' WR</span></td>'
+        + '<td class="num" style="color:' + unrealizedColor + '" title="Sum of unrealized PnL on OPEN picks from this window">' + unrealizedStr + '</td>'
+        + '<td class="num" style="color:' + pfOpenColor + ';font-weight:600" title="Profit Factor on OPEN picks (gross unrealized win / loss)">' + pfOpenStr + '</td>'
+        + '<td class="num" style="color:' + pfClosedColor + ';font-weight:600" title="Profit Factor on CLOSED picks (gross realized win / loss)">' + pfClosedStr + '</td>'
         + '</tr>';
-      // Per-asset detail row (hidden by default, expanded on click)
       if (hasDetail) {
-        var detailHtml = '';
-        var assetsInBucket = Object.keys(b.closedByAsset).sort();
-        detailHtml += '<table style="width:100%;font-size:11px;margin:4px 0 8px 14px;border-collapse:collapse">';
+        var detailHtml = '<table style="width:100%;font-size:11px;margin:4px 0 8px 14px;border-collapse:collapse">';
         detailHtml += '<thead><tr style="color:var(--text-dim);border-bottom:1px solid rgba(255,255,255,0.08)">'
           + '<th style="text-align:left;padding:3px 6px">Asset</th>'
           + '<th style="text-align:right;padding:3px 6px">n</th>'
           + '<th style="text-align:right;padding:3px 6px">WR</th>'
           + '<th style="text-align:right;padding:3px 6px">Avg PnL</th>'
           + '<th style="text-align:right;padding:3px 6px">Total</th>'
-          + '<th style="text-align:right;padding:3px 6px" title="LONG avg PnL / WR">LONG</th>'
-          + '<th style="text-align:right;padding:3px 6px" title="SHORT avg PnL / WR">SHORT</th>'
           + '<th style="text-align:left;padding:3px 6px">Top symbols (n, pnl)</th>'
           + '</tr></thead><tbody>';
-        assetsInBucket.forEach(function(ac) {
+        Object.keys(b.closedByAsset).sort().forEach(function(ac) {
           var ad = b.closedByAsset[ac];
           var wr = (ad.wins / ad.n * 100).toFixed(0) + '%';
           var avgPnl = ad.pnlSum / ad.n;
           var avgPnlStr = (avgPnl >= 0 ? '+' : '') + avgPnl.toFixed(2) + '%';
           var avgPnlColor = avgPnl >= 0 ? 'var(--green)' : 'var(--red)';
           var totalStr = (ad.pnlSum >= 0 ? '+' : '') + ad.pnlSum.toFixed(2) + '%';
-          var longStr = ad.longN > 0 ? ((ad.longPnl/ad.longN >= 0 ? '+' : '') + (ad.longPnl/ad.longN).toFixed(2) + '% / ' + (ad.longWins/ad.longN*100).toFixed(0) + '%') : '\u2014';
-          var shortStr = ad.shortN > 0 ? ((ad.shortPnl/ad.shortN >= 0 ? '+' : '') + (ad.shortPnl/ad.shortN).toFixed(2) + '% / ' + (ad.shortWins/ad.shortN*100).toFixed(0) + '%') : '\u2014';
-          var longColor = ad.longN > 0 && ad.longPnl/ad.longN >= 0 ? 'var(--green)' : (ad.longN > 0 ? 'var(--red)' : 'var(--text-dim)');
-          var shortColor = ad.shortN > 0 && ad.shortPnl/ad.shortN >= 0 ? 'var(--green)' : (ad.shortN > 0 ? 'var(--red)' : 'var(--text-dim)');
-          // Top 3 symbols by |pnlSum|
           var symEntries = Object.keys(ad.topSymbols).map(function(s) {
-            return { sym: s, n: ad.topSymbols[s].n, pnl: ad.topSymbols[s].pnlSum, wins: ad.topSymbols[s].wins };
+            return { sym: s, n: ad.topSymbols[s].n, pnl: ad.topSymbols[s].pnl };
           });
-          symEntries.sort(function(a,b){ return Math.abs(b.pnl) - Math.abs(a.pnl); });
-          var topSymsStr = symEntries.slice(0, 3).map(function(s) {
+          symEntries.sort(function(a, b) { return Math.abs(b.pnl) - Math.abs(a.pnl); });
+          var topSymsStr = symEntries.slice(0, 5).map(function(s) {
             var sPnlStr = (s.pnl >= 0 ? '+' : '') + s.pnl.toFixed(2) + '%';
             var sColor = s.pnl >= 0 ? 'var(--green)' : 'var(--red)';
             return '<span style="background:rgba(255,255,255,0.04);padding:1px 5px;border-radius:3px;margin-right:4px">'
@@ -8186,14 +8217,12 @@ function renderOverview() {
             + '<td class="num" style="padding:3px 6px;color:var(--text-dim)">' + wr + '</td>'
             + '<td class="num" style="padding:3px 6px;color:' + avgPnlColor + ';font-weight:600">' + avgPnlStr + '</td>'
             + '<td class="num" style="padding:3px 6px;color:' + avgPnlColor + '">' + totalStr + '</td>'
-            + '<td class="num" style="padding:3px 6px;color:' + longColor + ';font-size:10px">' + longStr + '</td>'
-            + '<td class="num" style="padding:3px 6px;color:' + shortColor + ';font-size:10px">' + shortStr + '</td>'
             + '<td style="padding:3px 6px">' + topSymsStr + '</td>'
             + '</tr>';
         });
         detailHtml += '</tbody></table>';
         tRows += '<tr id="tf-detail-' + idx + '" style="display:none;background:rgba(0,0,0,0.2)">'
-          + '<td colspan="12" style="padding:4px 12px">' + detailHtml + '</td>'
+          + '<td colspan="10" style="padding:4px 12px">' + detailHtml + '</td>'
           + '</tr>';
       }
     });
@@ -8204,24 +8233,6 @@ function renderOverview() {
     var totalClosedPnl = buckets.reduce(function(a,b){ return a + b.closedPnlSum; }, 0);
     var overallWR = totalClosed > 0 ? (totalClosedWins / totalClosed * 100).toFixed(1) + '%' : '\u2014';
     var overallAvgPnl = totalClosed > 0 ? totalClosedPnl / totalClosed : 0;
-    // HC totals
-    var totalHcOpen = buckets.reduce(function(a,b){ return a + b.hcOpen; }, 0);
-    var totalHcClose = buckets.reduce(function(a,b){ return a + b.hcClose; }, 0);
-    var totalHcWins = buckets.reduce(function(a,b){ return a + b.hcWins; }, 0);
-    var totalHcPnl = buckets.reduce(function(a,b){ return a + b.hcPnlSum; }, 0);
-    var hcOverallWR = totalHcClose > 0 ? (totalHcWins / totalHcClose * 100).toFixed(1) + '%' : '\u2014';
-    var hcOverallAvgPnl = totalHcClose > 0 ? totalHcPnl / totalHcClose : 0;
-    // LONG/SHORT totals
-    var totalLongClose = buckets.reduce(function(a,b){ return a + b.longClose; }, 0);
-    var totalLongWins = buckets.reduce(function(a,b){ return a + b.longWins; }, 0);
-    var totalLongPnl = buckets.reduce(function(a,b){ return a + b.longPnlSum; }, 0);
-    var totalShortClose = buckets.reduce(function(a,b){ return a + b.shortClose; }, 0);
-    var totalShortWins = buckets.reduce(function(a,b){ return a + b.shortWins; }, 0);
-    var totalShortPnl = buckets.reduce(function(a,b){ return a + b.shortPnlSum; }, 0);
-    var longWR = totalLongClose > 0 ? (totalLongWins / totalLongClose * 100).toFixed(1) + '%' : '\u2014';
-    var shortWR = totalShortClose > 0 ? (totalShortWins / totalShortClose * 100).toFixed(1) + '%' : '\u2014';
-    var longAvgPnl = totalLongClose > 0 ? totalLongPnl / totalLongClose : 0;
-    var shortAvgPnl = totalShortClose > 0 ? totalShortPnl / totalShortClose : 0;
 
     var summaryAC = {};
     buckets.forEach(function(b) {
@@ -8245,32 +8256,28 @@ function renderOverview() {
     el('tab-overview').innerHTML += '\n'
       + '<div style="cursor:pointer;display:flex;align-items:center;gap:8px;margin:24px 0 8px" onclick="var t=document.getElementById(\'ov-2h-body\');t.style.display=t.style.display===\'none\'?\'block\':\'none\';this.querySelector(\'.ov-arrow\').textContent=t.style.display===\'none\'?\'\u25B6\':\'\u25BC\'">'
       + '<span class="ov-arrow" style="font-size:12px;color:var(--text-dim)">\u25BC</span>'
-      + '<h2 style="margin:0">\u23F1 2-Hour Timeframe Stats <span style="font-size:12px;color:var(--text-dim);font-weight:400">-- ALL picks (HC and non-HC) by Asset Class (last 24h)</span></h2>'
+      + '<h2 style="margin:0">\u23F1 2-Hour Timeframe Stats <span style="font-size:12px;color:var(--text-dim);font-weight:400">-- Opened vs Closed by Asset Class (last 24h)</span></h2>'
       + '</div>'
       + '<div id="ov-2h-body">'
-      + '<p style="color:var(--text-dim);font-size:12px;margin:0 0 8px">Pick activity in 2-hour windows from <b>ALL picks</b> (not just High Conviction). Shows how many picks were <span style="color:var(--cyan)">opened</span> vs <span style="color:var(--yellow)">closed</span> in each interval, broken down by asset class. The <span style="color:#a855f7">HC O/C</span> column shows the High Conviction subset opened/closed (Gate 10 v3.5: score>=70 OR elite>=60 OR conf>=0.75 OR recentProvenStrategies OR diversificationStrategies). LONG/SHORT columns show direction-split avg PnL with WR underneath.</p>'
+      + '<p style="color:var(--text-dim);font-size:12px;margin:0 0 8px">Pick activity in 2-hour windows. Shows how many picks were <span style="color:var(--cyan)">opened</span> vs <span style="color:var(--yellow)">closed</span> in each interval, broken down by asset class. Closed-pick WR and avg PnL per window help identify hot/cold trading periods.</p>'
       + '<div style="display:flex;gap:12px;margin-bottom:12px;flex-wrap:wrap">'
       + '<span style="font-size:12px;padding:4px 10px;background:rgba(6,182,212,0.1);border-radius:4px;color:var(--cyan)">\u2197 ' + totalOpened + ' opened</span>'
       + '<span style="font-size:12px;padding:4px 10px;background:rgba(245,158,11,0.1);border-radius:4px;color:var(--yellow)">\u2198 ' + totalClosed + ' closed</span>'
       + '<span style="font-size:12px;padding:4px 10px;background:var(--card);border-radius:4px;color:var(--text-dim)">WR: ' + overallWR + '</span>'
       + '<span style="font-size:12px;padding:4px 10px;background:var(--card);border-radius:4px;color:' + (overallAvgPnl >= 0 ? 'var(--green)' : 'var(--red)') + '">Avg PnL: ' + (overallAvgPnl >= 0 ? '+' : '') + overallAvgPnl.toFixed(2) + '%</span>'
-      + '<span style="font-size:12px;padding:4px 10px;background:rgba(168,85,247,0.12);border-radius:4px;color:#a855f7;font-weight:600" title="High Conviction subset (Gate 10 v3.5)">HC: ' + totalHcOpen + 'O/' + totalHcClose + 'C, WR ' + hcOverallWR + ', PnL ' + (hcOverallAvgPnl >= 0 ? '+' : '') + hcOverallAvgPnl.toFixed(2) + '%</span>'
-      + '<span style="font-size:12px;padding:4px 10px;background:rgba(34,197,94,0.08);border-radius:4px;color:var(--green)" title="LONG closed picks">LONG: ' + totalLongClose + 'C, WR ' + longWR + ', PnL ' + (longAvgPnl >= 0 ? '+' : '') + longAvgPnl.toFixed(2) + '%</span>'
-      + '<span style="font-size:12px;padding:4px 10px;background:rgba(239,68,68,0.08);border-radius:4px;color:var(--red)" title="SHORT closed picks">SHORT: ' + totalShortClose + 'C, WR ' + shortWR + ', PnL ' + (shortAvgPnl >= 0 ? '+' : '') + shortAvgPnl.toFixed(2) + '%</span>'
       + '</div>'
       + '<div style="display:flex;gap:20px;flex-wrap:wrap;margin-bottom:16px">'
       + '<div style="flex:1;min-width:300px">'
       + '<h3 style="margin:0 0 6px;font-size:13px;color:var(--text-bright)">Timeline</h3>'
       + '<table class="data-table" style="font-size:12px"><thead><tr>'
-      + '<th style="min-width:160px">Window (UTC)</th>'
-      + '<th class="num" style="color:var(--cyan)" title="Total picks opened in this window">Opened</th><th>By Asset</th>'
-      + '<th class="num" style="color:var(--yellow)" title="Total picks closed in this window">Closed</th><th>By Asset</th>'
-      + '<th class="num" title="Avg PnL across ALL closed picks">Avg PnL</th><th class="num" title="WR across ALL closed picks">WR</th>'
-      + '<th class="num" style="color:#a855f7" title="High Conviction subset: opened / closed">HC O/C</th>'
-      + '<th class="num" style="color:#a855f7" title="HC closed avg PnL">HC PnL</th>'
-      + '<th class="num" style="color:#a855f7" title="HC closed WR">HC WR</th>'
-      + '<th class="num" style="color:var(--green)" title="LONG closed avg PnL + WR">LONG</th>'
-      + '<th class="num" style="color:var(--red)" title="SHORT closed avg PnL + WR">SHORT</th>'
+      + '<th style="min-width:160px">Window (EST)</th>'
+      + '<th class="num" style="color:var(--cyan)">Opened</th><th>By Asset</th>'
+      + '<th class="num" style="color:var(--yellow)">Closed</th><th>By Asset</th>'
+      + '<th class="num" title="Avg realized PnL across closed picks">Avg PnL</th>'
+      + '<th class="num" title="Win rate on closed picks">WR</th>'
+      + '<th class="num" style="color:var(--cyan)" title="Unrealized PnL on currently open picks from this window">Unrlzd</th>'
+      + '<th class="num" style="color:var(--cyan)" title="Profit Factor on OPEN picks (gross unrealized win / loss)">PF Open</th>'
+      + '<th class="num" style="color:var(--yellow)" title="Profit Factor on CLOSED picks (gross realized win / loss)">PF Closed</th>'
       + '</tr></thead><tbody>' + tRows + '</tbody></table>'
       + '</div>'
       + '<div style="min-width:200px">'
@@ -8281,7 +8288,8 @@ function renderOverview() {
       + '</div>'
       + '</div>'
       + '</div>';
-  })();
+  }
+  render2hTimeframeStats();
 
   // Wire drill-down links
   document.querySelectorAll('.drill-link').forEach(a => {
