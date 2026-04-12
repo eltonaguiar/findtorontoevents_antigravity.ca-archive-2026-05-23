@@ -4153,7 +4153,17 @@ function _cryptoTopN(picks, keyFn, n) {
 }
 
 function _cryptoScoreBucket(p) {
-  var s = Number(p.elite_score || 0);
+  // 2026-04-12: use `p.score` (the field the picks table displays) with
+  // fallback chain for robustness. Previous version only read `elite_score`
+  // which is a different metric — caused S-Tier/A-Tier to show 0 actives
+  // while the active picks table clearly showed score=75-87 picks. Now the
+  // tier bucketing mirrors what users see in the SCORE column.
+  var s = Number(
+    p.score != null ? p.score :
+    p.elite_score != null ? p.elite_score :
+    p.ml_composite_score != null ? p.ml_composite_score :
+    0
+  );
   if (s >= 85) return 'S-Tier (85+)';
   if (s >= 70) return 'A-Tier (70-85)';
   if (s >= 60) return 'B-Tier (60-70)';
