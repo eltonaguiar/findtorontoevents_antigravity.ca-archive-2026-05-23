@@ -101,9 +101,30 @@
             background: var(--bg-card); border: 1px solid var(--border);
             border-radius: var(--radius); padding: 1rem; text-align: center;
         }
+        .stat-card.clickable { cursor: pointer; transition: border-color 0.2s, box-shadow 0.2s; }
+        .stat-card.clickable:hover { border-color: var(--accent); box-shadow: 0 0 12px var(--accent-glow); }
+        .stat-card.clickable .stat-label::after { content: ' \25BC'; font-size: 0.6rem; opacity: 0.5; }
+        .stat-card.clickable.expanded .stat-label::after { content: ' \25B2'; }
         .stat-card .stat-label { font-size: 0.75rem; color: var(--text-dim); text-transform: uppercase; letter-spacing: 0.5px; }
         .stat-card .stat-value { font-size: 1.6rem; font-weight: 700; margin-top: 0.2rem; }
         .stat-card .stat-sub { font-size: 0.75rem; color: var(--text-dim); margin-top: 0.2rem; }
+        .settled-breakdown { display: none; grid-column: 1 / -1; background: var(--bg-card); border: 1px solid var(--border); border-radius: var(--radius); padding: 1rem; text-align: left; animation: slideDown 0.2s ease-out; }
+        .settled-breakdown.open { display: block; }
+        @keyframes slideDown { from { opacity: 0; transform: translateY(-8px); } to { opacity: 1; transform: translateY(0); } }
+        .settled-breakdown .sb-title { font-size: 0.85rem; font-weight: 700; margin-bottom: 0.6rem; color: var(--text); }
+        .settled-breakdown .sb-ticket { display: grid; grid-template-columns: auto 1fr auto auto; gap: 0.4rem 0.8rem; align-items: center; padding: 0.55rem 0.7rem; border-radius: 8px; font-size: 0.78rem; border-bottom: 1px solid rgba(255,255,255,0.04); }
+        .settled-breakdown .sb-ticket:hover { background: rgba(255,255,255,0.03); }
+        .settled-breakdown .sb-result { font-weight: 700; padding: 0.15rem 0.5rem; border-radius: 6px; font-size: 0.72rem; text-transform: uppercase; }
+        .settled-breakdown .sb-result.won { background: var(--green-dim); color: var(--green); }
+        .settled-breakdown .sb-result.lost { background: var(--red-dim); color: var(--red); }
+        .settled-breakdown .sb-result.void { background: rgba(136,136,170,0.15); color: var(--text-dim); }
+        .settled-breakdown .sb-result.push { background: var(--yellow-dim); color: var(--yellow); }
+        .settled-breakdown .sb-pnl { font-weight: 600; font-size: 0.78rem; text-align: right; }
+        .settled-breakdown .sb-sport { font-weight: 600; color: var(--accent); font-size: 0.72rem; white-space: nowrap; }
+        .settled-breakdown .sb-event { color: var(--text); }
+        .settled-breakdown .sb-pick-detail { font-size: 0.72rem; color: var(--text-dim); }
+        .settled-breakdown .sb-summary-row { display: flex; gap: 1rem; flex-wrap: wrap; margin-bottom: 0.7rem; font-size: 0.78rem; padding: 0.5rem 0.7rem; background: rgba(99,102,241,0.06); border-radius: 8px; }
+        .settled-breakdown .sb-summary-row span { white-space: nowrap; }
         .sport-filters {
             display: flex; gap: 0.5rem; flex-wrap: wrap;
             justify-content: center; margin-bottom: 1rem;
@@ -408,7 +429,7 @@
 
         <div class="stats-grid">
             <div class="stat-card"><div class="stat-label">Bankroll</div><div class="stat-value" id="stat-bankroll">$1,000</div><div class="stat-sub" id="stat-bankroll-change">+$0.00</div><div class="stat-sub text-dim" id="stat-bankroll-note" style="font-size:0.65rem;margin-top:0.2rem;"></div><div class="stat-sub text-dim" id="stat-bankroll-ledger" style="font-size:0.62rem;margin-top:0.15rem;line-height:1.35;">Ledger: <code>lm_sports_bets</code> &mdash; $1,000 + Σ <code>pnl</code> on all settled ticket rows (paper).</div></div>
-            <div class="stat-card"><div class="stat-label">Settled Tickets</div><div class="stat-value" id="stat-total-bets">0</div><div class="stat-sub" id="stat-wlp">W:0 L:0 P:0 V:0</div><div class="stat-sub" id="stat-lifetime" style="font-size:0.68rem;color:#667;"></div></div>
+            <div class="stat-card clickable" id="settled-card" onclick="toggleSettledBreakdown()"><div class="stat-label">Settled Tickets</div><div class="stat-value" id="stat-total-bets">0</div><div class="stat-sub" id="stat-wlp">W:0 L:0 P:0 V:0</div><div class="stat-sub" style="font-size:0.65rem;color:var(--accent);margin-top:0.3rem;">Click to expand</div><div class="stat-sub" id="stat-lifetime" style="font-size:0.68rem;color:#667;"></div></div>
             <div class="stat-card" style="position:relative;">
                 <div class="stat-label">Win Rate <span class="winrate-alert-icon" style="color:#f59e0b;cursor:help;font-size:0.9em;">&#9888;<span class="winrate-tooltip">
                     <strong style="color:#f59e0b;">&#9888; Win Rate Currently Low or Unknown</strong><br><br>
@@ -426,6 +447,9 @@
             <div class="stat-card"><div class="stat-label">ROI</div><div class="stat-value" id="stat-roi">0%</div><div class="stat-sub" id="stat-pnl">$0.00 P&amp;L</div></div>
             <div class="stat-card"><div class="stat-label">Today's Picks</div><div class="stat-value" id="stat-picks">0</div><div class="stat-sub" id="stat-avg-ev">Avg EV: --%</div></div>
             <div class="stat-card"><div class="stat-label">Active Bets</div><div class="stat-value" id="stat-active">0</div><div class="stat-sub" id="stat-reserved">$0 reserved</div></div>
+        </div>
+        <div class="settled-breakdown" id="settled-breakdown">
+            <div id="settled-breakdown-content"><div class="loading">Loading ticket details...</div></div>
         </div>
         <p class="text-dim" id="dash-ledgers-hint" style="font-size:0.68rem;line-height:1.45;margin:0.4rem 0 0.5rem 0;padding:0.5rem 0.75rem;background:rgba(15,23,42,0.55);border:1px solid var(--border);border-radius:10px;">
             <strong>Two ledgers</strong> &mdash; do not expect Pick History totals to match bankroll: <strong>Headline bankroll / settled tickets</strong> = <code>lm_sports_bets</code>. <strong>Pick History &rarr; All-Time</strong> = graded rows in <code>lm_sports_daily_picks</code> (daily log; P&amp;L there is not the same running total as bankroll).
@@ -1304,25 +1328,31 @@ function fmtOdds(v) {
     if (v >= 2.0) return '+' + Math.round((v - 1) * 100);
     return '-' + Math.round(100 / (v - 1));
 }
+function _toEST(d) {
+    return new Date(d.toLocaleString('en-US', {timeZone: 'America/New_York'}));
+}
+function _estNow() { return _toEST(new Date()); }
+function _estDateStr(d) {
+    var e = (d instanceof Date) ? _toEST(d) : _toEST(new Date(d));
+    return e.getFullYear() + '-' + ('0'+(e.getMonth()+1)).slice(-2) + '-' + ('0'+e.getDate()).slice(-2);
+}
 function fmtTime(dt) {
     if (!dt) return '--';
     var d = new Date(dt + (dt.indexOf('Z') < 0 && dt.indexOf('+') < 0 ? ' UTC' : ''));
-    return d.toLocaleDateString('en-US', {month:'short',day:'numeric'}) + ' ' + d.toLocaleTimeString('en-US', {hour:'numeric',minute:'2-digit'});
+    return d.toLocaleDateString('en-US', {timeZone:'America/New_York',month:'short',day:'numeric'}) + ' ' + d.toLocaleTimeString('en-US', {timeZone:'America/New_York',hour:'numeric',minute:'2-digit'}) + ' ET';
 }
 function fmtGameDate(gd, ct) {
-    // Prefer game_date (already EST from backend), fall back to commence_time (UTC -> EST)
     var src = gd;
     if (!src && ct) {
-        // commence_time is UTC — subtract 5h to get EST date
         var utc = new Date(ct + (ct.indexOf('Z') < 0 && ct.indexOf('+') < 0 ? ' UTC' : ''));
-        var est = new Date(utc.getTime() - 5 * 60 * 60 * 1000);
-        src = est.getFullYear() + '-' + ('0'+(est.getMonth()+1)).slice(-2) + '-' + ('0'+est.getDate()).slice(-2);
+        src = _estDateStr(utc);
     }
     if (!src) return '--';
     var parts = src.split('-');
     if (parts.length < 3) return src;
     var d = new Date(parseInt(parts[0]), parseInt(parts[1]) - 1, parseInt(parts[2]));
-    var today = new Date(); today.setHours(0,0,0,0);
+    var now = _estNow();
+    var today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
     var tomorrow = new Date(today); tomorrow.setDate(tomorrow.getDate() + 1);
     var yesterday = new Date(today); yesterday.setDate(yesterday.getDate() - 1);
     var label = d.toLocaleDateString('en-US', {weekday:'short', month:'short', day:'numeric'});
@@ -1436,7 +1466,7 @@ function fetchPicks() {
         document.getElementById('picks-content').style.display = 'block';
         if (!d.ok) { document.getElementById('value-bets-grid').innerHTML = '<div class="empty-state"><p>Failed to load picks</p></div>'; return; }
         if (d.last_updated) document.getElementById('last-refresh').textContent = fmtTime(d.last_updated);
-        if (d.generated_at) document.getElementById('last-refresh').textContent = d.generated_at;
+        if (d.generated_at) document.getElementById('last-refresh').textContent = d.generated_at.length > 10 ? fmtTime(d.generated_at) : d.generated_at;
         document.getElementById('stat-picks').textContent = d.value_bet_count || 0;
         document.getElementById('vb-count').textContent = d.value_bet_count || 0;
         if (d.summary) document.getElementById('stat-avg-ev').textContent = 'Avg EV: ' + fmtPct(d.summary.avg_ev_pct || 0);
@@ -2028,6 +2058,108 @@ function _updateSportFilters() {
         }
     }
 }
+
+// --- Settled Tickets Breakdown ---
+var _settledOpen = false;
+var _settledBetsCache = null;
+
+function toggleSettledBreakdown() {
+    _settledOpen = !_settledOpen;
+    var panel = document.getElementById('settled-breakdown');
+    var card = document.getElementById('settled-card');
+    if (_settledOpen) {
+        panel.classList.add('open');
+        card.classList.add('expanded');
+        if (!_settledBetsCache) {
+            fetchJson(API_BASE + 'sports_bets.php?action=history', function(d) {
+                if (d.ok && d.bets) {
+                    _settledBetsCache = d.bets;
+                    renderSettledBreakdown();
+                } else {
+                    document.getElementById('settled-breakdown-content').innerHTML = '<div class="empty-state"><p>Could not load ticket details</p></div>';
+                }
+            });
+        } else {
+            renderSettledBreakdown();
+        }
+    } else {
+        panel.classList.remove('open');
+        card.classList.remove('expanded');
+    }
+}
+
+function renderSettledBreakdown() {
+    var bets = _settledBetsCache;
+    if (!bets || bets.length === 0) {
+        document.getElementById('settled-breakdown-content').innerHTML = '<div class="empty-state"><p>No settled tickets yet</p></div>';
+        return;
+    }
+    var scope = window._dashboardScope || 'all';
+    var d = window._dashboardData;
+    var filtered = bets;
+    if (scope === 'since_fix' && d && d.cohort_guardrail_v1) {
+        var cohortAlg = 'value_bet_gr202604';
+        filtered = [];
+        for (var fi = 0; fi < bets.length; fi++) {
+            var fb = bets[fi];
+            if (fb.algorithm === cohortAlg || fb.cohort === 'post_guardrail_20260404') {
+                filtered.push(fb);
+            }
+        }
+    }
+    var wins = 0, losses = 0, pushes = 0, voids = 0, pnlSum = 0;
+    for (var si = 0; si < filtered.length; si++) {
+        var sr = (filtered[si].result || '').toLowerCase();
+        if (sr === 'won') wins++;
+        else if (sr === 'lost') losses++;
+        else if (sr === 'push') pushes++;
+        else if (sr === 'void') voids++;
+        pnlSum += parseFloat(filtered[si].pnl || 0);
+    }
+    var ml = {h2h:'Moneyline',spreads:'Spread',totals:'Total'};
+    var html = '<div class="sb-title">Settled Tickets Breakdown' + (scope === 'since_fix' ? ' <span style="color:var(--accent);font-size:0.75rem;">(since policy fix)</span>' : '') + ' &mdash; ' + filtered.length + ' ticket' + (filtered.length !== 1 ? 's' : '') + '</div>';
+    html += '<div class="sb-summary-row">';
+    html += '<span style="color:var(--green)">W: <strong>' + wins + '</strong></span>';
+    html += '<span style="color:var(--red)">L: <strong>' + losses + '</strong></span>';
+    if (pushes > 0) html += '<span style="color:var(--yellow)">Push: <strong>' + pushes + '</strong></span>';
+    if (voids > 0) html += '<span style="color:var(--text-dim)">Void: <strong>' + voids + '</strong></span>';
+    html += '<span>Net P&L: <strong class="' + (pnlSum >= 0 ? 'text-green' : 'text-red') + '">' + (pnlSum >= 0 ? '+' : '') + fmtUsd(pnlSum) + '</strong></span>';
+    html += '</div>';
+    if (filtered.length === 0) {
+        html += '<div class="empty-state" style="padding:1rem"><p>No settled tickets in this cohort yet</p></div>';
+    } else {
+        html += '<div style="overflow-x:auto"><table><tr><th>Sport</th><th>Event</th><th>Pick</th><th>Book</th><th>Odds</th><th>Risked</th><th>Game Date</th><th>Result</th><th>P&L</th></tr>';
+        for (var i = 0; i < filtered.length; i++) {
+            var b = filtered[i];
+            var rLow = (b.result || '').toLowerCase();
+            var rCls = rLow === 'won' ? 'text-green' : rLow === 'lost' ? 'text-red' : rLow === 'push' ? 'text-yellow' : 'text-dim';
+            var pnlVal = parseFloat(b.pnl || 0);
+            var pnlCls = pnlVal >= 0 ? 'text-green' : 'text-red';
+            var gdLabel = fmtGameDate(b.game_date, b.commence_time);
+            var gdCls = gdLabel === 'TODAY' ? 'text-green' : gdLabel === 'TOMORROW' ? 'text-yellow' : '';
+            html += '<tr>';
+            html += '<td>' + (b.sport_short || b.sport) + '</td>';
+            html += '<td>' + (b.away_team || '') + ' @ ' + (b.home_team || '') + '</td>';
+            html += '<td><strong>' + (b.pick || '') + '</strong> (' + (ml[b.market] || b.market || '') + ')</td>';
+            html += '<td>' + (b.bookmaker || '') + '</td>';
+            html += '<td>' + parseFloat(b.odds || 0).toFixed(2) + '</td>';
+            html += '<td>' + fmtUsd(b.bet_amount || 0) + '</td>';
+            html += '<td class="' + gdCls + '"><strong>' + gdLabel + '</strong></td>';
+            html += '<td class="' + rCls + '"><strong>' + (b.result || '').toUpperCase() + '</strong></td>';
+            html += '<td class="' + pnlCls + '">' + (pnlVal >= 0 ? '+' : '') + fmtUsd(pnlVal) + '</td>';
+            html += '</tr>';
+        }
+        html += '</table></div>';
+    }
+    document.getElementById('settled-breakdown-content').innerHTML = html;
+}
+
+// Re-render breakdown when scope changes
+var _origSetDashboardScope = setDashboardScope;
+setDashboardScope = function(scope) {
+    _origSetDashboardScope(scope);
+    if (_settledOpen && _settledBetsCache) renderSettledBreakdown();
+};
 
 // Restore saved filter state on back-navigation
 (function restoreState() {

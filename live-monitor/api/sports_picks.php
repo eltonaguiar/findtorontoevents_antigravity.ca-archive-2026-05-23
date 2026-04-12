@@ -545,8 +545,10 @@ if ($action === 'daily_picks') {
         $sports_mysqli->close();
         exit;
     }
-    $pickDate = date('Y-m-d');
-    $now = date('Y-m-d H:i:s');
+    $estTz = new DateTimeZone('America/New_York');
+    $estNow = new DateTime('now', $estTz);
+    $pickDate = $estNow->format('Y-m-d');
+    $now = $estNow->format('Y-m-d H:i:s');
 
     $q = $sports_mysqli->query(
         "SELECT * FROM lm_sports_value_bets WHERE status = 'active'"

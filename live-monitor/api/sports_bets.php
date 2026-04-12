@@ -410,6 +410,8 @@ function sports_bet_out_json($mysqli, $rows) {
             'game_date' => isset($b['game_date']) ? $b['game_date'] : '',
             'result' => $resUi,
             'pnl' => isset($b['pnl']) ? floatval($b['pnl']) : null,
+            'algorithm' => isset($b['algorithm']) ? $b['algorithm'] : '',
+            'cohort' => isset($b['cohort']) ? $b['cohort'] : '',
         );
     }
     echo json_encode(array('ok' => true, 'bets' => $out));
