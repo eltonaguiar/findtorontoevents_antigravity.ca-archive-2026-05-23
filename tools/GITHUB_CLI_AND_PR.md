@@ -18,6 +18,8 @@ Or install system-wide: `winget install --id GitHub.cli`
 gh auth login
 ```
 
+**Never** paste a PAT into email, tickets, or the repo. If a token was exposed, **revoke** it in GitHub immediately and create a new one.
+
 Non-interactive / CI: set **`GH_TOKEN`** (classic PAT with `repo` scope) or **`GITHUB_TOKEN`** in the environment, then:
 
 ```powershell

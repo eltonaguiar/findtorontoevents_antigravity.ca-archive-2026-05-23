@@ -19,6 +19,9 @@ python tools/build_unified_copytrade_candidates.py
 | `copy_trader_intel/data/qualified_traders.json` | HL-style addresses, WR, PF, edge_score |
 | `copy_trader_intel/data/polymarket_trader_profiles.json` | `qualified_traders` from leaderboard + API enrichment |
 | `copy_trader_intel/data/trusted_traders.json` | Strategy-prefix trust from `trusted_trader_tracker.py` |
+| `copy_trader_intel/data/gate_trader_profiles.json` | Gate.io copy-trading leader profiles |
+
+Full map (PM, exchanges, sentiment): **`docs/DATA_SOURCES_INTEGRATION.md`**.
 
 ## Hyro / audit
 

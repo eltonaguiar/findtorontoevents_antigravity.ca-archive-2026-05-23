@@ -93,6 +93,24 @@ def main() -> int:
             }
         )
 
+    gate = _read_json(DATA / "gate_trader_profiles.json") or {}
+    for p in gate.get("profiles") or []:
+        if not isinstance(p, dict):
+            continue
+        lid = p.get("leaderId") or ""
+        candidates.append(
+            {
+                "source": "gate_copy_trading",
+                "id": lid,
+                "nickName": p.get("nickName"),
+                "win_rate": p.get("win_rate"),
+                "total_trades": p.get("total_trades"),
+                "profit_factor": p.get("profit_factor"),
+                "sharpe": p.get("sharpe"),
+                "max_drawdown": p.get("max_drawdown"),
+            }
+        )
+
     payload = {
         "generated_at": now,
         "candidate_count": len(candidates),
@@ -100,6 +118,7 @@ def main() -> int:
             "copy_trader_intel/data/qualified_traders.json",
             "copy_trader_intel/data/polymarket_trader_profiles.json",
             "copy_trader_intel/data/trusted_traders.json",
+            "copy_trader_intel/data/gate_trader_profiles.json",
         ],
         "candidates": candidates,
         "_doc": "Merged view for audit UI / ops — not investment advice. Re-run after scrapers update feeds.",
