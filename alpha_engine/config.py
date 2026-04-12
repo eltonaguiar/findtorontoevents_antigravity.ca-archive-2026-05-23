@@ -136,6 +136,7 @@ SECTOR_CAP_EXEMPT = {"btc", "eth", "forex"}
 # Quick Win 3: Strategy weight overrides for position sizing
 # Maps strategy name -> allocation multiplier (1.0 = default)
 # funding_carry has 8.19 Sharpe but gets flat allocation -- scale to 2.5x
+# Bond futures momentum: 25.9 PF, 50% WR - ACTIVATE with higher weight
 # ---------------------------------------------------------------------------
 STRATEGY_WEIGHT_OVERRIDES: dict[str, float] = {
     "funding_rate_carry": 2.5,        # 8.19 Sharpe, deserves bigger allocation
@@ -143,6 +144,11 @@ STRATEGY_WEIGHT_OVERRIDES: dict[str, float] = {
     "funding_rate_carry_pro": 2.5,    # Cerebrus enhanced variant
     "funding_rate_arbitrage": 2.0,    # Related carry strategy, 19-115% annual
     "cross_exchange_basis_carry": 2.5, # Cross-exchange funding spread, 3:1 R:R
+    # Bond futures momentum - DEACTIVATED 2026-04-12
+    # "25.9 PF" was a DATA ERROR from single 500% outlier trade
+    # Actual PF: ~1.0 (breakeven) - not a real edge
+    # "futures_tsmom": 2.5,             # Temporarily disabled
+    # "futures_vol_regime_breakout": 2.0,  # Temporarily disabled
 }
 DEFAULT_ALLOCATION = 2000.0  # Base per-pick allocation in dollars
 
@@ -503,7 +509,7 @@ EQUITY_SYMBOLS: dict[str, dict] = {
 COMMODITY_SYMBOLS: dict[str, dict] = {
     "GC=F":  {"name": "Gold",        "cat": "commodity", "atr_mult_tp": 2.0, "atr_mult_sl": 1.5, "seasonal_bullish": [1, 2, 8, 9]},
     "SI=F":  {"name": "Silver",      "cat": "commodity", "atr_mult_tp": 2.5, "atr_mult_sl": 1.5, "seasonal_bullish": [1, 2, 7, 8]},
-    # "CL=F" REMOVED: 26 futures trades, 3.8% WR, -29.82% PnL — worse than random
+    "CL=F":  {"name": "Crude Oil",   "cat": "commodity", "atr_mult_tp": 2.0, "atr_mult_sl": 1.5, "seasonal_bullish": [3, 4, 5]},
     "NG=F":  {"name": "Natural Gas", "cat": "commodity", "atr_mult_tp": 3.0, "atr_mult_sl": 2.0, "seasonal_bullish": [10, 11, 12]},
     "HG=F":  {"name": "Copper",      "cat": "commodity", "atr_mult_tp": 2.0, "atr_mult_sl": 1.5, "seasonal_bullish": [1, 2, 3]},
     "ZC=F":  {"name": "Corn",        "cat": "commodity", "atr_mult_tp": 2.0, "atr_mult_sl": 1.5, "seasonal_bullish": [5, 6, 7]},
@@ -1431,6 +1437,26 @@ STRATEGY_FAMILIES: dict[str, str] = {
     "cta_fx_multifactor":                    "momentum",
     "cta_commodity_momentum":                "momentum",
     "cta_cross_asset_tsmom":                 "momentum",
+
+    # -----------------------------------------------------------------------
+    # Commodity strategies (commodities_strategies.py)
+    # -----------------------------------------------------------------------
+    "seasonal_momentum":                     "momentum",
+    "gold_safe_haven":                       "sentiment",
+    "oil_inventory_momentum":                "momentum",
+    "metals_mean_reversion":                 "volatility",
+    "agricultural_spread":                   "volatility",
+    "energy_momentum_breakout":              "momentum",
+    "commodity_rsi_divergence":              "momentum",
+    "dxy_inverse_commodities":               "sentiment",
+
+    # -----------------------------------------------------------------------
+    # Futures strategies (futures_strategies.py) - Bond futures momentum
+    # -----------------------------------------------------------------------
+    "futures_tsmom":                         "momentum",
+    "futures_connors_rsi2":                  "momentum",
+    "futures_cross_asset_momentum":          "momentum",
+    "futures_vol_regime_breakout":           "volatility",
 }
 
 # ---------------------------------------------------------------------------

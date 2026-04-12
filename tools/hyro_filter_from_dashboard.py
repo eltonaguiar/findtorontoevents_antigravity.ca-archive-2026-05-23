@@ -26,6 +26,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 from urllib.error import URLError
 from urllib.request import Request, urlopen
+from alpha_engine.prop_firm_profiles import build_challenge_from_profile, get_prop_firm_profile
 
 WORKSPACE = Path(__file__).resolve().parent.parent
 DEFAULT_OUTPUT = WORKSPACE / "audit_dashboard" / "data" / "hyrotrader_picks.json"
@@ -151,6 +152,8 @@ HYRO_DEFAULTS = {
     "min_confidence": 0.55,
     "max_age_hours": 48,
 }
+
+DEFAULT_PROP_FIRM_PROFILE = os.environ.get("PROP_FIRM_PROFILE", "hyrotrader").strip().lower()
 
 BYBIT_USDT_SYMBOLS = {
     "BTCUSDT", "ETHUSDT", "SOLUSDT", "BNBUSDT", "XRPUSDT",
@@ -632,6 +635,13 @@ def build_output(
             if isinstance(p, dict) and p:
                 playbook = p
 
+    firm_profile_name = (args.prop_firm or DEFAULT_PROP_FIRM_PROFILE).strip().lower()
+    if not challenge:
+        challenge = build_challenge_from_profile(firm_profile_name, account_size_usdt=account_size)
+    elif isinstance(challenge, dict):
+        challenge.setdefault("firm_profile", firm_profile_name)
+        challenge.setdefault("recommended_strategy_families", get_prop_firm_profile(firm_profile_name).get("recommended_strategy_families", []))
+
     snap: dict = {}
     if isinstance(merge_base.get("account_snapshot"), dict):
         snap = dict(merge_base["account_snapshot"])
@@ -659,6 +669,7 @@ def build_output(
         "generated_at": now,
         "source": "hyro_filter_from_dashboard.py",
         "dashboard_url": dashboard_url,
+        "firm_profile": firm_profile_name,
         "challenge": challenge,
         "account_snapshot": snap,
         "playbook": playbook,
@@ -734,6 +745,11 @@ def main() -> int:
     parser.add_argument("--cumulative-pnl", type=float, default=None, help="Override account_snapshot.cumulative_pnl_usdt")
     parser.add_argument("--high-water", type=float, default=None, help="Override account_snapshot.high_water_equity_usdt")
     parser.add_argument("--save", action="store_true", help="Write hyrotrader_picks.json")
+    parser.add_argument(
+        "--prop-firm",
+        default=DEFAULT_PROP_FIRM_PROFILE,
+        help="Prop-firm profile key (hyrotrader, cryptofundtrader, brightfunded, velotrade)",
+    )
     parser.add_argument(
         "--output",
         default=str(DEFAULT_OUTPUT),

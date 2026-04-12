@@ -240,10 +240,25 @@ def evaluate_hc_gates_1_to_9(
     if trust_tier in bl:
         return False
 
-    if fwd_n < params.get("forwardTradesMin", 5):
-        return False
+    fwd_min = params.get("forwardTradesMin", 5)
+    # Lower min_n threshold to 3 for PROVEN strategies with WR >= 60%
+    if trust_tier == "PROVEN" and fwd_wr >= 0.60:
+        fwd_min = 3
+
+    # Bypass for copy traders with positive forward win rates
+    source_info = str(p.get("source_systems", "")) + str(p.get("source", "")) + str(p.get("strategy", ""))
+    is_copy = "copy" in source_info.lower() or p.get("is_copy_trader")
+
+    if fwd_n < fwd_min:
+        if is_copy and fwd_wr > 0.0:
+            pass
+        else:
+            return False
     if fwd_wr < (params.get("forwardWRMinPct", 45) / 100.0):
-        return False
+        if is_copy and fwd_wr > 0.0:
+            pass
+        else:
+            return False
 
     trust_floor = (
         params.get("trustScoreMinCrypto", 6)

@@ -53,6 +53,34 @@ Returned string must match target. If not, repeat steps 1-2.
 mcp__tradingview-desktop__chart_set_symbol(symbol="BINANCE:BTCUSDT")
 ```
 
+### Step 1.5: FUTURES HARD BLOCK (MANDATORY — do NOT skip)
+
+**NEVER place futures trades on accounts under $25K.** Forensic audit (2026-04-12)
+found that 2 micro-futures trades (MCL1! -$125, MNG1! -$82) destroyed 20.7% of a
+$1,000 account in a single day. The non-futures book was +6.2% profitable.
+
+**Root cause:** Futures contracts have built-in multipliers (MCL1! = $100/point,
+MNG1! = $1,000/point per lot). A normal -1.25 point move on MCL1! = -$125, which
+is 12.5% of a $1,000 account. This is UNACCEPTABLE risk per trade.
+
+**ABORT if the symbol matches ANY of these patterns:**
+- Ends with `1!` or `2!` (front-month futures: MCL1!, MNG1!, MES1!, MNQ1!, etc.)
+- Starts with `NYMEX:`, `CME:`, `CBOT:`, `COMEX:`, `CBOE:` (futures exchanges)
+- Contains `=F` (Yahoo-style futures: CL=F, GC=F, ES=F, NQ=F, etc.)
+- Matches known micro-futures: MCL, MNG, MES, MNQ, MYM, M2K, MGC, SIL
+
+**Allowed exceptions (ONLY on TRUSTOURSCORE or zerounderscore with >$50K balance):**
+- MES (Micro E-mini S&P 500) — $5/point, manageable on large accounts
+- MNQ (Micro E-mini Nasdaq) — $2/point
+
+```
+# Before proceeding to Step 2, check the symbol:
+# If chart_symbol contains any futures pattern → ABORT with message:
+# "BLOCKED: Futures symbol {symbol} is not allowed on {account} (${balance}).
+#  Micro-futures position sizing requires >$25K and per-contract risk math.
+#  See .claude/skills/tv-paper-trade/SKILL.md Step 1.5."
+```
+
 ### Step 2: Set Order Type to Market
 ```
 mcp__tradingview-desktop__ui_click(by="text", value="Market")
@@ -258,11 +286,29 @@ Every trade MUST include a written justification for its position size BEFORE ex
 2. **Why this size** — link it to one or more of: confidence score, trust tier, R:R, regime, correlation with existing positions, portfolio theme, liquidity, or volatility
 3. **Deviation reason (if any)** — if you size differently than default for this portfolio, explain why (e.g., "downsized to 2% because SHORT in BEAR regime with low-trust strategy", "upsized to 8% because trust-7 PROVEN tier + 0.77 confidence sweet spot + uncorrelated to book")
 
+### Futures Sizing Override (HARD RULE - MANDATORY)
+
+For futures symbols (for example `NYMEX:MCL1!`, `NYMEX:MNG1!`, `CME_MINI:*`), do NOT size by notional %.  
+Size by max dollar risk from stop distance:
+
+1. `risk_cap_usd = equity * 0.02` to `equity * 0.05` (absolute max)
+2. `risk_per_contract_usd = abs(entry - sl) * point_value_usd`
+3. `contracts = floor(risk_cap_usd / risk_per_contract_usd)`
+4. If `contracts < 1`, do not place the trade unless you can use a smaller contract spec (micro) or a tighter validated stop.
+
+**Example (BROKIE $1,000 account):**
+- `MCL1!` point value is ~$100/point
+- 1 lot with a 1.25 point SL risks `1.25 * 100 = $125`
+- `$125` is `12.5%` of account and violates the 2-5% cap (`$20-$50`)
+- Result: **1-lot trade is forbidden** at that stop distance
+
+Never submit a futures order until this math is written in the execution note.
+
 Default sizing per portfolio (unless justified otherwise):
 - SCALPER: 3-5% (tight stops allow larger % exposure)
 - TESTER: 2-4% (experimental = smaller)
 - TRUSTOURSCORE: 5-10% (high conviction allowed)
-- BROKIE: 5-10% (tiny account, must meaningfully move balance)
+- BROKIE: 2-5% risk per trade (hard cap; futures often require micro contracts or skip)
 - zerounderscore: 2-5% (diversified = smaller per-position)
 
 If you place multiple differently-sized trades in one session, output a summary table with the size and justification for each. No trade goes in without a stated reason.
@@ -270,6 +316,7 @@ If you place multiple differently-sized trades in one session, output a summary 
 ## DO NOT
 - Place trades without verifying account first
 - Place trades without stating position-size justification
+- Size futures by notional % without a stop-based dollar-risk calculation
 - Use flat commission - use percentage-based (0.04-0.05%)
 - Skip TP/SL on any trade
 - Go all LONGs in BEAR regime

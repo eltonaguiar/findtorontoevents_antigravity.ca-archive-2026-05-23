@@ -381,6 +381,36 @@ def test_prepare_prediction_market_consensus_signal_prefers_source_count_and_lab
     assert prepared["high_conviction"] is False
 
 
+def test_curated_multi_asset_copy_pick_is_kill_list_exempt() -> None:
+    assert dashboard_generator._is_kill_list_exempt_active_pick(
+        {
+            "source_system": "multi_asset_copytrader",
+            "strategy": "cot_positioning",
+        }
+    )
+    assert dashboard_generator._is_kill_list_exempt_active_pick(
+        {
+            "source_system": "cta_replicator",
+            "strategy": "cta_commodity_momentum_term",
+        }
+    )
+
+
+def test_non_curated_multi_asset_copy_pick_is_not_kill_list_exempt() -> None:
+    assert not dashboard_generator._is_kill_list_exempt_active_pick(
+        {
+            "source_system": "multi_asset_copytrader",
+            "strategy": "ig_contrarian_sentiment",
+        }
+    )
+    assert not dashboard_generator._is_kill_list_exempt_active_pick(
+        {
+            "source_system": "alpha_engine",
+            "strategy": "cot_positioning",
+        }
+    )
+
+
 def test_build_recent_closed_picks_reserves_copy_and_pm_track_record_rows() -> None:
     resolved = []
     for i in range(5):

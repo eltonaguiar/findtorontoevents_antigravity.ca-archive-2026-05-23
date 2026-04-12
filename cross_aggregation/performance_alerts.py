@@ -105,6 +105,10 @@ def _strategy_degradation(active, closed, stats):
         by_strat[key].append(p)
 
     for strat, picks in by_strat.items():
+        # Synthetic/missing strategy buckets create noisy degradations and
+        # should not drive "reduce" decisions for real strategy routing.
+        if str(strat).strip().lower() in {"", "unknown", "none", "null"}:
+            continue
         recent = []
         prior = []
         for p in picks:
@@ -276,6 +280,10 @@ def check_all_alerts(active_picks=None, closed_picks=None, system_stats=None):
     """Run all alert checks. Returns list of alert dicts sorted by severity."""
     active_picks, closed_picks = active_picks or [], closed_picks or []
     sev = {"CRITICAL": 0, "HIGH": 1, "MEDIUM": 2, "LOW": 3}
+    # If scanners are effectively down (no active picks), emit only the hard
+    # staleness signal. Degradation/correlation/daily-loss become misleading.
+    if not active_picks:
+        return _data_staleness(active_picks)
     alerts = (
         _strategy_degradation(active_picks, closed_picks, system_stats)
         + _correlation_spike(active_picks)

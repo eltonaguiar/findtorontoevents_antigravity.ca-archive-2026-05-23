@@ -97,6 +97,15 @@ def _pick_risk_usdt(pick: dict, account_equity: float, conservative: bool = True
     return account_equity * risk_pct
 
 
+def _pick_strategy_text(pick: dict) -> str:
+    parts = [
+        str(pick.get("strategy") or ""),
+        str(pick.get("system") or ""),
+        str(pick.get("thesis") or ""),
+    ]
+    return " ".join(parts).lower()
+
+
 def prop_challenge_gate(
     picks: list[dict],
     challenge: dict,
@@ -138,6 +147,13 @@ def prop_challenge_gate(
         default=200.0 if phase == 1 else 100.0,
     )
     stop_loss_required = bool(challenge.get("stop_loss_obligatory", True))
+    no_consistency_rule = bool(challenge.get("no_consistency_rule", False))
+    forbid_news_only = bool(challenge.get("forbid_news_only_trading", False))
+    prohibited_keywords = [
+        str(k).strip().lower()
+        for k in (challenge.get("prohibited_strategy_keywords") or [])
+        if str(k).strip()
+    ]
 
     equity = _f(account_state.get("equity_usdt"))
     high_water = _f(account_state.get("high_water_equity_usdt"))
@@ -153,6 +169,43 @@ def prop_challenge_gate(
     daily_dd_headroom = max_daily_loss - today_loss
 
     for pick in picks:
+        # Rule 0: explicit strategy-policy restrictions by firm profile.
+        strategy_text = _pick_strategy_text(pick)
+        blocked_strategy = False
+        for key in prohibited_keywords:
+            if key and key in strategy_text:
+                result.rejected.append({
+                    "pick_id": pick.get("id", pick.get("symbol", "?")),
+                    "symbol": pick.get("symbol"),
+                    "reason": "prohibited_strategy",
+                    "detail": f"strategy contains prohibited keyword '{key}'",
+                })
+                result.breach_alerts.append({
+                    "key": "hyrotrader:breach:prohibited_strategy",
+                    "payload": {
+                        "pick_id": pick.get("id"),
+                        "symbol": pick.get("symbol"),
+                        "keyword": key,
+                    },
+                })
+                blocked_strategy = True
+                break
+        if blocked_strategy:
+            continue
+
+        if forbid_news_only and bool(pick.get("news_driven")):
+            result.rejected.append({
+                "pick_id": pick.get("id", pick.get("symbol", "?")),
+                "symbol": pick.get("symbol"),
+                "reason": "news_only_forbidden",
+                "detail": "firm profile forbids news-only trading setups",
+            })
+            result.breach_alerts.append({
+                "key": "hyrotrader:breach:news_only_forbidden",
+                "payload": {"pick_id": pick.get("id"), "symbol": pick.get("symbol")},
+            })
+            continue
+
         # Rule 1: stop_loss must be set
         sl = _f(pick.get("stop_loss"))
         if stop_loss_required and sl <= 0:
@@ -220,7 +273,7 @@ def prop_challenge_gate(
 
         # Rule 5: consistency rule
         expected_profit = _f(pick.get("expected_profit_usdt"))
-        if expected_profit > 0 and today_realized + expected_profit > consistency_cap:
+        if (not no_consistency_rule) and expected_profit > 0 and today_realized + expected_profit > consistency_cap:
             result.rejected.append({
                 "pick_id": pick.get("id", pick.get("symbol", "?")),
                 "symbol": pick.get("symbol"),

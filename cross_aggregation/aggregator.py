@@ -159,7 +159,9 @@ CONSENSUS_THRESHOLD: int = 2       # Minimum agreeing systems to emit a pick (wa
 CONFIDENCE_BOOST: float = 0.03     # Reduced from 0.08: consensus adds modest certainty, not blind 99%
 OUTPUT_PATH = pathlib.Path("data/aggregated_picks.json")
 ROLLING_WR_SUSPEND: float = 0.45   # Suppress system when rolling WR < 45%
-MIN_ROLLING_WR_TRADES: int = 20    # Do not suspend on tiny rolling samples
+ROLLING_PF_SUSPEND: float = 0.85   # Suppress system when rolling PF < 0.85
+MIN_ROLLING_GUARD_TRADES: int = 20 # Minimum trades to enforce guard
+MIN_VOTING_TRADES: int = 30        # Minimum trades to be heavily weighted
 
 # ── Signal staleness guard (Round 7, Feb 26 2026) ──
 # Discard signals older than MAX_SIGNAL_AGE_MIN minutes.
@@ -370,29 +372,43 @@ def _send_ml_picks_summary(picks: List[Dict]):
         print(f"  [ML CHANNEL] Failed to send: {e}")
 
 
-def _compute_rolling_wr_stats(sys_name: str, n: int = 20) -> Tuple[Optional[float], int]:
-    """Compute rolling win rate + sample size over last N closed picks."""
+def _compute_rolling_wr_stats(sys_name: str, n: int = 30) -> Tuple[Optional[float], int, float]:
+    """Compute rolling win rate, sample size, and profit factor over last N closed picks."""
     rel_path = SYSTEM_CLOSED_PATHS.get(sys_name)
     if not rel_path:
-        return None, 0
+        return None, 0, 0.0
     try:
         with open(REPO_ROOT / rel_path) as f:
             closed = json.load(f)
         if len(closed) < 5:  # need minimum sample
-            return None, len(closed)
+            return None, len(closed), 0.0
         recent = closed[-n:]
-        wins = sum(1 for c in recent
-                   if c.get("status", "").upper() in ("WON", "WIN", "CLOSED_TP")
-                   or c.get("exit_reason", "").lower() in ("take_profit", "tp_hit")
-                   or c.get("pnl_pct", c.get("net_pnl_pct", 0)) > 0)
-        return wins / len(recent), len(recent)
+        wins = 0
+        gross_profit = 0.0
+        gross_loss = 0.0
+        for c in recent:
+            try:
+                pnl = float(c.get("pnl_pct", c.get("net_pnl_pct", 0)))
+            except (ValueError, TypeError):
+                pnl = 0.0
+                
+            if pnl > 0 or c.get("status", "").upper() in ("WON", "WIN", "CLOSED_TP") or c.get("exit_reason", "").lower() in ("take_profit", "tp_hit"):
+                wins += 1
+            if pnl > 0:
+                gross_profit += pnl
+            elif pnl < 0:
+                gross_loss += abs(pnl)
+                
+        wr = wins / len(recent)
+        pf = (gross_profit / gross_loss) if gross_loss > 0 else (99.0 if gross_profit > 0 else 0.0)
+        return wr, len(recent), pf
     except Exception:
-        return None, 0
+        return None, 0, 0.0
 
 
-def _compute_rolling_wr(sys_name: str, n: int = 20) -> Optional[float]:
+def _compute_rolling_wr(sys_name: str, n: int = 30) -> Optional[float]:
     """Back-compat wrapper returning only rolling WR."""
-    wr, _sample = _compute_rolling_wr_stats(sys_name, n=n)
+    wr, _sample, _pf = _compute_rolling_wr_stats(sys_name, n=n)
     return wr
 
 
@@ -1154,22 +1170,22 @@ def aggregate() -> List[Dict]:
                     pass
             continue
 
-        # Rolling WR guard: suppress systems with degraded recent performance
-        rwr, rwr_n = _compute_rolling_wr_stats(sys_name)
-        if rwr is not None and rwr < ROLLING_WR_SUSPEND:
-            if rwr_n >= MIN_ROLLING_WR_TRADES:
-                print(f"  [GUARD] {sys_name} rolling WR {rwr*100:.0f}% < {ROLLING_WR_SUSPEND*100:.0f}% (n={rwr_n}) — suppressed from consensus")
+        # Rolling WR & PF guard: suppress systems with degraded recent performance
+        rwr, rwr_n, rpf = _compute_rolling_wr_stats(sys_name, n=30)
+        if (rwr is not None and rpf is not None) and (rwr < ROLLING_WR_SUSPEND or rpf < ROLLING_PF_SUSPEND):
+            if rwr_n >= MIN_ROLLING_GUARD_TRADES:
+                print(f"  [GUARD] {sys_name} rolling stats (WR {rwr*100:.0f}%, PF {rpf:.2f}, n={rwr_n}) below thresholds — suppressed from consensus")
                 system_stats[sys_name] = 0
                 if _HAS_AUDIT and _audit_run_id:
                     try:
-                        record_filter("", "", sys_name, "wr_suppressed",
-                                      f"rolling WR {rwr*100:.0f}% < {ROLLING_WR_SUSPEND*100:.0f}% (n={rwr_n})",
+                        record_filter("", "", sys_name, "stats_suppressed",
+                                      f"rolling stats (WR {rwr*100:.0f}%, PF {rpf:.2f}, n={rwr_n}) < thresholds",
                                       _audit_run_id)
                     except Exception:
                         pass
                 continue
             else:
-                print(f"  [GUARD-DEFER] {sys_name} rolling WR {rwr*100:.0f}% below threshold but n={rwr_n} < {MIN_ROLLING_WR_TRADES}; not suppressing")
+                print(f"  [GUARD-DEFER] {sys_name} stats below threshold but n={rwr_n} < {MIN_ROLLING_GUARD_TRADES}; not suppressing")
 
         banned_count = 0
         for pick in picks:
@@ -1306,7 +1322,7 @@ def aggregate() -> List[Dict]:
             # Phase 3: Minimum trade gate — heavily discount unproven systems
             _sys_info = _trust_tiers.get(s) if _HAS_DYNAMIC_TRUST else None
             sys_closed = _sys_info.get("closed_trades", 0) if _sys_info else 0
-            if sys_closed < 10:
+            if sys_closed < MIN_VOTING_TRADES:
                 _vote_wt *= 0.3  # heavily discount unproven systems
             # LuxAlgo SHORT bias guard: reduce influence when direction-biased
             if s == "luxalgo_filters" and _LUXALGO_BIAS_FACTOR < 1.0:

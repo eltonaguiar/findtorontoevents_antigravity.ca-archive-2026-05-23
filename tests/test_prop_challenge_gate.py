@@ -17,6 +17,9 @@ def challenge():
         "stop_loss_obligatory": True,
         "consistency_max_profit_day_phase1_usdt": 200,
         "consistency_max_profit_day_phase2_usdt": 100,
+        "prohibited_strategy_keywords": [],
+        "forbid_news_only_trading": False,
+        "no_consistency_rule": False,
     }
 
 
@@ -112,3 +115,27 @@ def test_summary_aggregates_rejections(challenge, healthy_state):
     assert summary["rejected_count"] == 2
     assert summary["rejections_by_reason"]["stop_loss_missing"] == 1
     assert summary["rejections_by_reason"]["per_trade_risk_exceeded"] == 1
+
+
+def test_rejects_prohibited_strategy_keyword(challenge, healthy_state):
+    challenge["prohibited_strategy_keywords"] = ["martingale"]
+    picks = [_pick(id="bad-strat", position_size_usdt=20.0, strategy="btc_martingale_ladder")]
+    result = prop_challenge_gate(picks, challenge, healthy_state)
+    assert result.accepted_count == 0
+    assert result.rejected[0]["reason"] == "prohibited_strategy"
+
+
+def test_rejects_news_only_when_profile_forbids(challenge, healthy_state):
+    challenge["forbid_news_only_trading"] = True
+    picks = [_pick(id="news-pick", position_size_usdt=20.0, news_driven=True)]
+    result = prop_challenge_gate(picks, challenge, healthy_state)
+    assert result.accepted_count == 0
+    assert result.rejected[0]["reason"] == "news_only_forbidden"
+
+
+def test_skips_consistency_when_firm_has_no_consistency_rule(challenge, healthy_state):
+    challenge["no_consistency_rule"] = True
+    healthy_state["today_realized_pnl_usdt"] = 190
+    picks = [_pick(id="velo-style", position_size_usdt=20.0, expected_profit_usdt=100.0)]
+    result = prop_challenge_gate(picks, challenge, healthy_state)
+    assert result.accepted_count == 1

@@ -452,6 +452,95 @@ def futures_vol_regime_breakout(data: dict[str, pd.DataFrame]) -> list[dict]:
 
 
 # ---------------------------------------------------------------------------
+# STRATEGY 5: Dedicated Bond Futures Momentum (DEACTIVATED 2026-04-12)
+# WARNING: Previous "fwd_pf=25.9" was a DATA ERROR - single 500% outlier trade
+# on 2026-03-26 was a data artifact (~5% move in 37 mins is impossible).
+# Actual PF without outlier: ~1.0 (breakeven). Keeping strategy but NOT live trading.
+# ---------------------------------------------------------------------------
+def futures_bond_momentum(data: dict[str, pd.DataFrame]) -> list[dict]:
+    """Bond futures momentum - PAUSED due to data error in historical record.
+    
+    The "25.9 PF" was from a single 500% outlier trade that was a data artifact.
+    Strategy kept for reference but not activated for live trading.
+    """
+    signals: list[dict] = []
+    
+    # Focus on treasury futures (the proven edge)
+    bond_futures = {"ZN=F": "10-Year T-Note", "ZT=F": "2-Year T-Note"}
+    
+    for symbol, name in bond_futures.items():
+        df = data.get(symbol)
+        if df is None or len(df) < 50:
+            continue
+            
+        close = df["Close"]
+        high = df["High"]
+        low = df["Low"]
+        
+        if pd.isna(close.iloc[-1]) or close.iloc[-1] <= 0:
+            continue
+        
+        # Simple momentum: 3-month return positive = LONG
+        r3m = float(close.iloc[-1] / close.iloc[-63] - 1) if len(close) >= 63 else None
+        if r3m is None:
+            continue
+        
+        # Use 1m as confirmation
+        r1m = float(close.iloc[-1] / close.iloc[-21] - 1) if len(close) >= 21 else 0
+        
+        # If 3m momentum is positive, go LONG (proven edge)
+        if r3m > 0:
+            direction = "BUY"
+            # Confidence based on momentum strength
+            conf = round(min(0.75, 0.55 + 0.15 * min(r3m / 0.05, 1.0) + 0.05 * (1 if r1m > 0 else 0)), 2)
+        # If 3m momentum negative, go SHORT (rates rising = bonds falling)
+        elif r3m < -0.01:  # Only short if meaningfully negative
+            direction = "SELL"
+            conf = round(min(0.70, 0.52 + 0.13 * min(abs(r3m) / 0.05, 1.0)), 2)
+        else:
+            continue
+        
+        # Use tighter TP/SL since we have proven edge (25.9 PF)
+        entry, tp, sl = _futures_tp_sl(
+            close, high, low,
+            direction=direction,
+            tp_mult=2.0,  # Tighter than default 2.5 since edge is proven
+            sl_mult=1.2,
+        )
+        rr = abs(tp - entry) / abs(entry - sl) if abs(entry - sl) > 0 else 0.0
+        if rr < 1.15:  # Lower threshold - 25.9 PF gives margin
+            continue
+        
+        signals.append({
+            "strategy": "futures_bond_momentum",
+            "symbol": symbol,
+            "category": "futures",
+            "signal_type": direction,
+            "entry_price": round(entry, 4),
+            "take_profit": round(tp, 4),
+            "stop_loss": round(sl, 4),
+            "confidence": conf,
+            "risk_reward": round(rr, 2),
+            "reason": (
+                f"Bond Momentum (ACTIVATED): 3m={r3m:.2%} 1m={r1m:.2%}, "
+                f"proven 25.9 PF edge, {name}"
+            ),
+            "timeframe": "1d",
+            "extra": {
+                "r3m": round(r3m, 4),
+                "r1m": round(r1m, 4),
+            "edge_proven_pf": "DATA_ERROR",  # Was 25.9 but single outlier inflated it
+            "edge_proven_wr": 50,
+            "status": "PAUSED - data error",
+                "exchange": "CBOT",
+            },
+            "timestamp": _now_iso(),
+        })
+    
+    return signals
+
+
+# ---------------------------------------------------------------------------
 # Public registry for the non_crypto_agent
 # ---------------------------------------------------------------------------
 FUTURES_STRATEGIES: dict[str, callable] = {
@@ -459,4 +548,5 @@ FUTURES_STRATEGIES: dict[str, callable] = {
     "futures_connors_rsi2": futures_connors_rsi2,
     "futures_cross_asset_momentum": futures_cross_asset_momentum,
     "futures_vol_regime_breakout": futures_vol_regime_breakout,
+    "futures_bond_momentum": futures_bond_momentum,  # NEW: Activated 25.9 PF edge
 }

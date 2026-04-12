@@ -1,9 +1,9 @@
 name: Deploy Rise of the Claw Dashboard
 
 on:
-  # Run every 20 minutes (scanner + deploy takes 15-27 min, so */15 caused cancellations)
+  # Run every 30 minutes to avoid overlap (scanner + deploy often takes 15-27 min).
   schedule:
-    - cron: '*/20 * * * *'
+    - cron: '0,30 * * * *'
   # Allow manual trigger
   workflow_dispatch:
   # Push trigger REMOVED — was triggering on nearly every CI commit (80% cancellation rate).
@@ -24,6 +24,7 @@ concurrency:
 jobs:
   deploy:
     runs-on: ${{ vars.ACTIONS_RUNNER_LABEL || 'ubuntu-latest' }}
+    timeout-minutes: 45
     environment:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}

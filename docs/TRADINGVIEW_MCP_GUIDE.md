@@ -375,6 +375,19 @@ Paper trading uses DOM automation through `ui_evaluate` since there's no dedicat
 
 Switch account and **verify** `span.accountName-…` **before** `chart_set_symbol` or order clicks. See `.claude/skills/tv-paper-trade/SKILL.md`.
 
+### Futures risk sizing gate (required before submit)
+
+For futures, never use notional-% sizing by itself. Use stop-based dollar risk:
+
+`risk_cap_usd = equity * 0.02..0.05`  
+`risk_per_contract_usd = abs(entry - sl) * point_value_usd`  
+`contracts = floor(risk_cap_usd / risk_per_contract_usd)`
+
+If `contracts < 1`, skip the trade or move to a smaller contract (micro).  
+Do not execute until the risk math is documented in your trade note.
+
+`MCL1!` reminder: 1 lot is about `$100` per point. On a `$1,000` account, a `1.25` point stop risks `$125` (`12.5%`) and violates the 2-5% rule.
+
 ### Take profit / Stop loss: toggles first
 
 If **TP/SL switches are off** (sliders inactive), typing prices **does not attach** to the order — you get a **naked market fill**.

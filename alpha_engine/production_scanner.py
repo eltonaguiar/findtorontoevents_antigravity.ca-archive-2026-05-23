@@ -4226,7 +4226,206 @@ def main():
                 _p["strat_fwd_trades"] = _sym_stats["total"]
                 _p["track_level"] = "symbol"
                 _changed = True
-            elif _strat_name and _strat_name in _strat_perf:
+            iewNow I've found the real gold. Here's what the codebase reveals about untapped cross-asset opportunities:
+
+---
+
+## 🔬 Cross-Asset Strategy Opportunities You're Leaving On The Table
+
+### CATEGORY 1: Strategies With Proven Results On ONE Asset Class, Never Ported
+
+Your own MULTI_ASSET_README documents backtested strategies on non-crypto that are **never applied to crypto**, and vice versa:
+
+| Strategy | Proven On | Backtest Result | Tried On Other Assets? |
+|---|---|---|---|
+| **Connors RSI-2** | Futures/SPY | **75.7% WR**, p=6×10⁻⁶, Sharpe 4.84 | ❌ Never tested on crypto |
+| **Z-Score 200d Fade** | Forex | **68.3% WR**, 167 trades, p<0.001 | ❌ Never tested on crypto |
+| **RSI-2 Mean Reversion** | Forex | **57.6% WR**, +32% PnL, 118 trades | ❌ Never tested on crypto |
+| **Carry Trade Momentum** | Forex | Sharpe 0.9-1.2 (academic) | ❌ Never tested on crypto (funding rate IS carry!) |
+| **EMA Stack Momentum** | Futures | 9>21>50>200 aligned | ⚠️ Tested on crypto but not on forex |
+| **RSI-2 Pullback** | Stocks (Connors) | High WR on equities | ❌ Never tested on crypto |
+
+**This is insane.** Connors RSI-2 has a **75.7% WR with p=6×10⁻⁶** (statistically bulletproof) on futures, and you've never run it on BTC/ETH/SOL. Crypto is *more* mean-reverting than futures due to retail overreaction — the strategy should work *better*.
+
+Meanwhile, your `drawdown_recovery_rsi` (Kelly +100%) is a pure mean-reversion strategy that's only running on crypto. It would almost certainly work on forex majors (EUR/USD, GBP/USD) where mean-reversion is even more reliable due to central bank interventions creating predictable ranges.
+
+---
+
+### CATEGORY 2: The Copy Trader Found Specific Edges That Aren't Being Used
+
+From system_trust_registry, `multi_asset_copytrader` has:
+- 468 closed trades, 46.4% WR, PF 1.75, +61.17% PnL
+- `futures_momentum`: 158 trades, +30.57% (metals/rates)
+- `stocks_rsi2_pullback`: 8W/0L, +15.91%
+
+But the copy trader also documented these **specific directional/session edges** that aren't being exploited:
+
+| Edge | Data | Status |
+|---|---|---|
+| **Copy trader SHORTS** | 91.7% WR (11W/1L) | Only used as a score modifier, not a standalone strategy |
+| **Copy trader LONGS** | 0% WR (0W/7L) | Documented but not acted on — should BLOCK copy trader longs entirely |
+| **Asian session** | Highest WR for most traders | Not used as a filter |
+| **NY session** | Lowest WR for many traders | Not used as a filter |
+| **Funding rate fade** | Traders who fade extreme funding > 60% WR | Brainstorm documented but not implemented |
+| **Liquidation cascade fade** | Entry after oversized wick > 2.5x ATR | Designed but not built |
+
+**The session filter alone could be transformative.** Your own data shows Hour 1 UTC = 80% WR, Hour 21 = 0% WR. The copy trader brainstorm has a full session decomposition module designed (`classify_session()`, `decompose_session_performance()`). If you just blocked signals during Hour 21 UTC (your worst hour), you'd eliminate a chunk of losses for free.
+
+---
+
+### CATEGORY 3: Strategies That Should Cross-Pollinate But Don't
+
+#### VWAP Reversion — Built For Equities, Underused On Crypto
+
+Your `crypto_vwap_deviation_reversion_volfilter_v1` has Kelly +35.3%, WR 64%. But VWAP is **the** institutional reference level on equities — it was literally invented for equity execution. The strategy should work *better* on stocks where VWAP is gospel, but it's never been applied to equities.
+
+Meanwhile, your STOCKSUNIFY system uses basic RSI and Bollinger Squeeze but never runs VWAP-based strategies. The code is already written — just point it at equity data.
+
+#### Relative Strength — Proven On Stocks, Never Tried On Crypto
+
+The CAN SLIM / RS Rating system in STOCKSUNIFY uses relative strength ranking (RS ≥ 90). This is a cross-sectional momentum signal. Your `alpha_engine/features/cross_sectional.py` has exactly this — rank returns vs universe, residual momentum. But it's never applied as a crypto pick filter.
+
+**Cross-sectional RS on crypto**: Rank all 500+ USDT pairs by 30-day return vs universe. Buy the top decile that's pulling back. This is essentially what `drawdown_recovery_rsi` does on a single asset, but across the whole universe.
+
+#### Funding Rate = Carry Trade On Crypto
+
+Your MULTI_ASSET_README documents Carry Trade Momentum with Sharpe 0.9-1.2 on forex. **Funding rate on crypto perpetuals IS the carry trade.** The academic research (Burnside et al. 2011) directly applies:
+
+- When funding is extremely positive → shorts earn carry → short with carry cushion
+- When funding is extremely negative → longs earn carry → long with carry cushion
+- `funding_momentum` has Kelly +7.3%, 135 trades — it works, but it's not wired to the aggregator
+
+The copy trader brainstorm already designed this (`get_funding_context()`, `FUNDING_CONTRARIAN` archetype). Just wire it up.
+
+#### Connors RSI-2 On Crypto — The Free Lunch
+
+Connors RSI-2 on SPY: 75.7% WR. The strategy logic is trivially simple:
+1. RSI(2) < 10 (extreme oversold)
+2. Price above 200 SMA (uptrend)
+3. Enter LONG
+4. Exit when RSI(2) > 70
+
+Crypto is *more* mean-reverting than SPY. Retail traders overreact constantly. RSI(2) < 10 happens on BTC/ETH multiple times per month. Your `connors_rsi2.py` and `connors_rsi2_mean_reversion.py` files exist in `baby_strategies/` but the backtests only ran on synthetic data and returned 0 trades (the synthetic data didn't have enough mean-reversion characteristics).
+
+**Run Connors RSI-2 on real BTC/ETH/SOL historical data.** I'd bet it hits 65-70% WR, which would be your best strategy on those assets.
+
+---
+
+### CATEGORY 4: The Alpha Engine Feature Factory Is Lopsided
+
+Your alpha_engine has 14 feature families:
+
+| Feature Family | Designed For | Used For Crypto? | Used For Stocks? |
+|---|---|---|---|
+| **Fundamental** (ROE, ROIC, Piotroski) | Stocks | ❌ N/A | ⚠️ Partially |
+| **Earnings** (PEAD, revision momentum) | Stocks | ❌ N/A | ⚠️ Partially |
+| **Valuation** (PE/PB/PS ranks) | Stocks | ❌ N/A | ⚠️ Partially |
+| **Funding Rate** | Crypto | ⚠️ Not wired to picks | ❌ N/A |
+| **Options** (IV rank, gamma squeeze) | Stocks/Options | ❌ N/A | ❌ Not automated |
+| **Seasonality** (day-of-week, January effect) | Both | ❌ Not used as filter | ❌ Not used as filter |
+| **Sentiment** (news, VADER) | Both | ⚠️ Score component | ❌ Not automated |
+| **Flow** (money flow, block trades) | Both | ⚠️ Score component | ❌ Not automated |
+
+The fundamental/earnings/valuation features are built but **not automated for stock picks**. The STOCKSUNIFY README literally says CAN SLIM needs XBRL revenue growth data but it's "Not Automated — Requires SEC EDGAR API/scraping." The alpha_engine already has a `fundamentals` module. These two systems aren't talking to each other.
+
+---
+
+### CATEGORY 5: Strategies That Work But Only On Specific Symbols
+
+From the LEARNINGS and Graveyard:
+
+| Strategy | Works On | Fails On | Why |
+|---|---|---|---|
+| Keltner compression/expansion | BTC (72% WR) | ETH, DOGE, XRP, BNB, ADA (0-2% WR) | BTC's deep liquidity creates clean signals |
+| Copy trader SHORTS | Exotic pairs | Major pairs | Shorts on exotic pairs exploit funding dislocations |
+| `funding_momentum` | High-funding pairs | Low-funding pairs | Edge only exists when funding is extreme |
+
+**The symbol-locking insight is underexploited.** You know Keltner is BTC-only. But what about:
+
+- **Connors RSI-2 on ETH only?** ETH has more retail overreaction than BTC — RSI(2) extremes are more frequent and more reliable
+- **Mean reversion on stablecoin pairs?** USDC/USDT, DAI/USDT have mechanical mean-reversion that's risk-free (peg maintenance)
+- **Momentum only on L1 tokens?** SOL, AVAX, NEAR trend harder than meme coins — momentum strategies should filter to infrastructure tokens
+
+---
+
+### CATEGORY 6: Completely Unexplored Edges From The Brainstorm
+
+The copy trader brainstorm designed these features that are **documented but never built**:
+
+| Feature | Designed | Built? | Impact |
+|---|---|---|---|
+| **Multi-Timeframe Alignment Score** | ✅ Full code | ❌ | Would reclassify 30% of MIXED_ADAPTIVE entries |
+| **Pullback-to-Structure Detection** | ✅ Full code | ❌ | Would reclassify 20% of MIXED_ADAPTIVE entries |
+| **Funding Rate Context** | ✅ Full code | ❌ | FUNDING_CONTRARIAN archetype > 60% WR |
+| **Open Interest Surge Detection** | ✅ Full code | ❌ | Momentum vs range-bound classification |
+| **VWAP Displacement + OBV Slope** | ✅ Full code | ❌ | Institutional entry detection |
+| **Session Win-Rate Decomposition** | ✅ Full code | ❌ | Time-of-day filtering |
+| **Pairwise Agreement Matrix** | ✅ Full code | ❌ | Which trader PAIRS work together |
+| **Exponential Time-Decayed Trust** | ✅ Full code | ❌ | Kills stale trader performance |
+
+**8 features with full code implementations sitting in a brainstorm document.** These aren't ideas — they're designed, documented, and ready to wire up.
+
+---
+
+## 🎯 The 5 Highest-Impact Cross-Asset Moves
+
+### 1. Run Connors RSI-2 on BTC/ETH/SOL (Immediate)
+- Proven 75.7% WR on SPY with p=6×10⁻⁶
+- Crypto is MORE mean-reverting than equities
+- Code exists: `baby_strategies/connors_rsi2.py`
+- Just needs real data backtest, not synthetic
+- **Expected: 65-75% WR on top-10 crypto**
+
+### 2. Port `drawdown_recovery_rsi` to Forex Majors (1 day)
+- Kelly +100%, WR 100% on crypto
+- Forex majors (EUR/USD, GBP/USD) have even cleaner mean-reversion
+- Central bank interventions create predictable support/resistance
+- Code change: swap Binance data feed for Yahoo Finance forex
+- **Expected: 60-70% WR on EUR/USD, GBP/USD**
+
+### 3. Wire Funding Rate Carry to the Aggregator (1 day)
+- `funding_momentum` already has 135 trades, Kelly +7.3%
+- It's not in the `SYSTEMS` map — add it
+- Academic backing: Burnside et al. Sharpe 0.9-1.2
+- The brainstorm already designed the implementation
+- **Expected: free +0.5% expectancy from carry cushion**
+
+### 4. Deploy Session Filters (Half a day)
+- Block Hour 21 UTC signals (0% WR in your data)
+- Boost Hour 1 UTC signals (80% WR)
+- The brainstorm has full session decomposition code
+- Zero risk — just filtering, not changing strategy logic
+- **Expected: +3-5pp WR from removing worst-session trades**
+
+### 5. Cross-Sectional RS on Crypto Universe (2 days)
+- Rank 500+ USDT pairs by 30-day return
+- Buy top decile that's pulling back (RSI(2) < 30 on a winner)
+- Combines momentum (RS ranking) with mean-reversion (RSI pullback)
+- This is basically CAN SLIM adapted for crypto
+- **Expected: 55-65% WR based on cross-sectional momentum literature**
+
+---
+
+## 📊 The Matrix: What Should Run Where
+
+| Strategy | Crypto | Forex | Stocks | Futures | Commodities |
+|---|---|---|---|---|---|
+| Connors RSI-2 | ⭐ **NEW** | ⭐ **NEW** | ✅ Proven | ✅ 75.7% WR | ⭐ **NEW** |
+| Drawdown Recovery RSI | ✅ Kelly +100% | ⭐ **NEW** | ⭐ **NEW** | ⭐ **NEW** | ⭐ **NEW** |
+| Multi-Period RSI Confluence | ✅ Kelly +53% | ⭐ **NEW** | ⭐ **NEW** | ⭐ **NEW** | ⭐ **NEW** |
+| VWAP Deviation Reversion | ✅ Kelly +35% | ❌ N/A (no VWAP) | ⭐ **NEW** | ❌ N/A | ❌ N/A |
+| Z-Score 200d Fade | ⭐ **NEW** | ✅ 68.3% WR | ⭐ **NEW** | ⭐ **NEW** | ⭐ **NEW** |
+| Funding Rate Carry | ✅ Kelly +7% | ❌ N/A | ❌ N/A | ❌ N/A | ❌ N/A |
+| EMA Stack Momentum | ⚠️ BTC only | ⭐ **NEW** | ⭐ **NEW** | ✅ Tested | ⭐ **NEW** |
+| Cross-Sectional RS | ⭐ **NEW** | ⭐ **NEW** | ✅ CAN SLIM | ⭐ **NEW** | ⭐ **NEW** |
+| Keltner Compression | ✅ BTC only (72%) | ❌ Unlikely | ❌ Unlikely | ❌ Unlikely | ❌ Unlikely |
+| Session Time Filter | ⭐ **NEW** | ⭐ **NEW** | ⭐ **NEW** | ⭐ **NEW** | ⭐ **NEW** |
+
+**⭐ NEW = strategy exists, code is written, data is available, just needs to be pointed at the new asset class and backtested.**
+
+---
+
+The bottom line: you have **at least 8 strategies with proven track records on one asset class that have never been tested on others**, plus **8 fully-documented features sitting unbuilt**, plus **a complete multi-asset copy trader pipeline that's producing edges (futures_momentum +30.57%, stocks_rsi2_pullback 8W/0L) that aren't being fed into the main aggregator**. The cross-asset opportunity is probably larger than any single fix to the existing crypto pipeline.elif _strat_name and _strat_name in _strat_perf:
                 _sp = _strat_perf[_strat_name]
                 _sp_closed = _sp.get("closed_picks", 0)
                 if _sp_closed >= 5:
@@ -4246,6 +4445,28 @@ def main():
                 _p["strat_fwd_wr"] = None
                 _p["strat_fwd_trades"] = 0
                 _p["track_level"] = "none"
+                _changed = True
+
+            # trust_tier: ensure it exists for HC filtering
+            if not _p.get("trust_tier"):
+                try:
+                    from strategy_priority import get_strategy_tier
+                    _pri = get_strategy_tier(_strat_name)
+                    if _pri in ("ELITE", "PROVEN"):
+                        _p["trust_tier"] = _pri
+                    elif _p.get("strat_fwd_wr") is not None and float(_p["strat_fwd_wr"]) >= 40:
+                        _p["trust_tier"] = "ACTIVE"
+                    elif _p.get("strat_fwd_wr") is not None and float(_p["strat_fwd_wr"]) > 0:
+                        _p["trust_tier"] = "PROBATION"
+                    else:
+                        _p["trust_tier"] = "WATCH"
+                except Exception:
+                    if _p.get("strat_fwd_wr") is not None and float(_p["strat_fwd_wr"]) >= 55 and _p.get("strat_fwd_trades", 0) >= 10:
+                        _p["trust_tier"] = "PROVEN"
+                    elif _p.get("strat_fwd_wr") is not None and float(_p["strat_fwd_wr"]) >= 40:
+                        _p["trust_tier"] = "ACTIVE"
+                    else:
+                        _p["trust_tier"] = "WATCH"
                 _changed = True
 
             # HTF: ensure htf_bias exists (fallback from extra dict or regime)

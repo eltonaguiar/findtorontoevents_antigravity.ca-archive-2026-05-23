@@ -610,6 +610,20 @@ def _is_pre_score_active_candidate(pick: dict) -> bool:
     return bool(strategy) and strategy not in {"", "none", "null", "unknown"}
 
 
+def _is_kill_list_exempt_active_pick(pick: dict) -> bool:
+    """Allow curated non-crypto copy/CTA strategies to survive the generic kill list.
+
+    These strategies already have an explicit verified-alpha allowlist later in this
+    module. Without this exemption, the generic bare-name kill-list sweep can erase
+    the curated multi-asset sleeve before the dashboard ever scores or displays it.
+    """
+    source = str(pick.get("source_system", "") or "").strip().lower()
+    if source not in {"multi_asset_copytrader", "cta_replicator"}:
+        return False
+    strategy = str(pick.get("strategy", "") or "").strip().lower().split("::")[-1]
+    return strategy in _VERIFIED_ALPHA_CURATED_COPY_STRATEGIES
+
+
 def _extract_normalized_source_scores(raw: dict, source_system: str) -> dict:
     """Preserve upstream scoring metadata without mistaking probabilities for scores."""
     source_key = str(source_system or "").lower()
@@ -6837,15 +6851,24 @@ def collect_all_picks():
                     ):  # Don't kill core strategies via namespace spill
                         kill_set.add(bare)
             pre = len(active)
-            active = [
-                p for p in active if p.get("strategy", "").lower() not in kill_set
-            ]
+            exempted = 0
+            kept = []
+            for p in active:
+                strat = str(p.get("strategy", "") or "").lower().split("::")[-1]
+                if strat in kill_set:
+                    if _is_kill_list_exempt_active_pick(p):
+                        exempted += 1
+                        kept.append(p)
+                    continue
+                kept.append(p)
+            active = kept
             killed = pre - len(active)
-            if killed:
+            if killed or exempted:
                 log.info(
-                    "  Kill list gate: removed %d picks from %d killed strategies",
+                    "  Kill list gate: removed %d picks from %d killed strategies (%d curated multi-asset exemptions)",
                     killed,
                     len(kill_set),
+                    exempted,
                 )
         # SHORT penalty — don't blanket-block, but flag for reduced sizing.
         # Some ML 15m strategies have winning shorts. Blanket block removed
