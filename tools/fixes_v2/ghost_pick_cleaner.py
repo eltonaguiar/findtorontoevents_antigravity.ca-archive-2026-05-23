@@ -33,38 +33,39 @@ def identify_ghost_picks(picks: List[Dict]) -> Tuple[List[Dict], List[Dict]]:
     Ghost pick detection criteria:
     1. MATICUSDT with pnl_pct exactly -0.15 (placeholder value)
     2. MATICUSDT with exit_price == entry_price (no actual price movement)
-    3. Any pick with exit_reason not in standard set
-    
+
+    Note: an earlier draft included a third check that deleted any pick with
+    an exit_reason outside a narrow whitelist. Audit on 2026-04-12 against
+    closed_picks.json (n=3331) showed that check would have dropped 103 real
+    trades with variant-but-valid exit strings (SL_HIT, TP_HIT,
+    TP_HIT_RESOLVED, PRICE_RESOLVED, FORCE_CLOSED_TOXIC, TRAILING_STOP). The
+    check was removed — Checks 1+2 catch all 660 MATIC placeholders (every
+    MATIC row in the ledger has exit_reason=TIME_EXIT + pnl_pct=-0.15 exact).
+
     Returns:
         (real_picks, ghost_picks)
     """
     real = []
     ghosts = []
-    
+
     for pick in picks:
         is_ghost = False
         reason = ""
-        
+
         symbol = pick.get("symbol", "")
         entry = pick.get("entry_price", 0)
         exit_p = pick.get("exit_price", 0)
         pnl = pick.get("pnl_pct", 0)
-        exit_reason = pick.get("exit_reason", "")
-        
+
         # Check 1: MATIC with exact -0.15 pnl (placeholder)
         if symbol == "MATICUSDT" and abs(pnl - (-0.15)) < 0.001:
             is_ghost = True
             reason = "MATIC placeholder (pnl=-0.15 exact)"
-        
+
         # Check 2: MATIC with exit_price == entry_price
         elif symbol == "MATICUSDT" and entry > 0 and abs(exit_p - entry) < 1e-8:
             is_ghost = True
             reason = "MATIC placeholder (exit==entry)"
-        
-        # Check 3: Non-standard exit reason
-        elif exit_reason not in ("TP", "SL", "TIME_EXIT", "TRAILING_TP", "MANUAL", "CLOSED"):
-            is_ghost = True
-            reason = f"Non-standard exit: {exit_reason}"
         
         if is_ghost:
             pick["_ghost_reason"] = reason
