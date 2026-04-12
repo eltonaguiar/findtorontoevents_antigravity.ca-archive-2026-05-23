@@ -1023,6 +1023,166 @@ def strategy_volume_surge_reversion(candles: list[dict], params: dict | None = N
     return signals
 
 
+def strategy_macd_ema50_trend(candles: list[dict], params: dict | None = None) -> list[dict]:
+    """MACD(12,26,9) crossover with EMA(50) directional filter.
+    Blog-recommended: 'foundation for most profitable forex/crypto traders.'"""
+    p = params or {}
+    ema_filter = p.get("ema_filter", 50)
+    tp_r = p.get("tp_r", 2.0)
+    atr_sl = p.get("atr_sl", 1.5)
+    macd_line, signal_line, hist = calc_macd(candles)
+    closes = [c["close"] for c in candles]
+    ema50 = calc_ema(closes, ema_filter)
+    atr = calc_atr(candles, 14)
+    signals = []
+    for i in range(2, len(candles)):
+        if (
+            macd_line[i] is None or signal_line[i] is None
+            or macd_line[i - 1] is None or signal_line[i - 1] is None
+            or ema50[i] is None or atr[i] is None
+        ):
+            continue
+        c = candles[i]
+        if (
+            macd_line[i] > signal_line[i]
+            and macd_line[i - 1] <= signal_line[i - 1]
+            and c["close"] > ema50[i]
+        ):
+            entry = c["close"]
+            sl = entry - atr_sl * atr[i]
+            risk = entry - sl
+            tp = entry + tp_r * risk
+            signals.append({
+                "index": i, "time": c["open_time"], "direction": "LONG",
+                "entry": round(entry, 2), "sl": round(sl, 2),
+                "tp": round(tp, 2), "rr": round(tp_r, 2),
+                "strategy": "macd_ema50_trend",
+            })
+        if (
+            macd_line[i] < signal_line[i]
+            and macd_line[i - 1] >= signal_line[i - 1]
+            and c["close"] < ema50[i]
+        ):
+            entry = c["close"]
+            sl = entry + atr_sl * atr[i]
+            risk = sl - entry
+            tp = entry - tp_r * risk
+            signals.append({
+                "index": i, "time": c["open_time"], "direction": "SHORT",
+                "entry": round(entry, 2), "sl": round(sl, 2),
+                "tp": round(tp, 2), "rr": round(tp_r, 2),
+                "strategy": "macd_ema50_trend",
+            })
+    return signals
+
+
+def strategy_rsi14_bb_dual(candles: list[dict], params: dict | None = None) -> list[dict]:
+    """RSI(14) + Bollinger Band dual confirmation with ADX regime filter.
+    Blog-cited: '71% win rate during ranging conditions.'
+    Only fires when ADX < 25 (non-trending) to avoid catching falling knives."""
+    p = params or {}
+    bb_period = p.get("bb_period", 20)
+    bb_std = p.get("bb_std_mult", 2.0)
+    rsi_period = p.get("rsi_period", 14)
+    adx_max = p.get("adx_max", 25)
+    atr_period = p.get("atr_period", 14)
+    sma = calc_sma(candles, bb_period)
+    std = calc_std(candles, bb_period)
+    rsi = calc_rsi(candles, rsi_period)
+    atr = calc_atr(candles, atr_period)
+    adx_vals, plus_di, minus_di = calc_adx(candles, 14)
+    signals = []
+    start = max(bb_period, rsi_period, atr_period, 42) + 1
+    for i in range(start, len(candles)):
+        if sma[i] is None or std[i] is None or rsi[i] is None or atr[i] is None or adx_vals[i] is None:
+            continue
+        if adx_vals[i] >= adx_max:
+            continue
+        c = candles[i]
+        lower = sma[i] - bb_std * std[i]
+        upper = sma[i] + bb_std * std[i]
+        mid = sma[i]
+        if c["low"] <= lower and rsi[i] < 30:
+            entry = c["close"]
+            sl = lower - atr[i]
+            tp = mid
+            if tp > entry and entry > sl:
+                rr = (tp - entry) / (entry - sl)
+                if rr >= 1.0:
+                    signals.append({
+                        "index": i, "time": c["open_time"], "direction": "LONG",
+                        "entry": round(entry, 2), "sl": round(sl, 2),
+                        "tp": round(tp, 2), "rr": round(rr, 2),
+                        "strategy": "rsi14_bb_dual",
+                    })
+        if c["high"] >= upper and rsi[i] > 70:
+            entry = c["close"]
+            sl = upper + atr[i]
+            tp = mid
+            if tp < entry and sl > entry:
+                rr = (entry - tp) / (sl - entry)
+                if rr >= 1.0:
+                    signals.append({
+                        "index": i, "time": c["open_time"], "direction": "SHORT",
+                        "entry": round(entry, 2), "sl": round(sl, 2),
+                        "tp": round(tp, 2), "rr": round(rr, 2),
+                        "strategy": "rsi14_bb_dual",
+                    })
+    return signals
+
+
+def strategy_false_breakout(candles: list[dict], params: dict | None = None) -> list[dict]:
+    """False breakout reversal — blog data: 62% success rate, 1:2.5 R:R.
+    Price breaks 20-period high/low → fails within 3 bars → counter-entry."""
+    p = params or {}
+    lookback = p.get("lookback", 20)
+    fail_bars = p.get("fail_bars", 3)
+    tp_r = p.get("tp_r", 2.5)
+    atr_sl = p.get("atr_sl", 1.5)
+    atr_period = p.get("atr_period", 14)
+    atr = calc_atr(candles, atr_period)
+    signals = []
+    for i in range(lookback + fail_bars + 1, len(candles)):
+        if atr[i] is None:
+            continue
+        window = candles[i - lookback - fail_bars: i - fail_bars]
+        hi_level = max(c["high"] for c in window)
+        lo_level = min(c["low"] for c in window)
+        breakout_bar = candles[i - fail_bars]
+        bull_break = breakout_bar["close"] > hi_level
+        bear_break = breakout_bar["close"] < lo_level
+        if not bull_break and not bear_break:
+            continue
+        c = candles[i]
+        if bull_break:
+            failed = all(candles[i - j]["close"] < hi_level for j in range(fail_bars))
+            if failed and c["close"] < hi_level:
+                entry = c["close"]
+                sl = entry + atr_sl * atr[i]
+                risk = sl - entry
+                tp = entry - tp_r * risk
+                signals.append({
+                    "index": i, "time": c["open_time"], "direction": "SHORT",
+                    "entry": round(entry, 2), "sl": round(sl, 2),
+                    "tp": round(tp, 2), "rr": round(tp_r, 2),
+                    "strategy": "false_breakout",
+                })
+        if bear_break:
+            failed = all(candles[i - j]["close"] > lo_level for j in range(fail_bars))
+            if failed and c["close"] > lo_level:
+                entry = c["close"]
+                sl = entry - atr_sl * atr[i]
+                risk = entry - sl
+                tp = entry + tp_r * risk
+                signals.append({
+                    "index": i, "time": c["open_time"], "direction": "LONG",
+                    "entry": round(entry, 2), "sl": round(sl, 2),
+                    "tp": round(tp, 2), "rr": round(tp_r, 2),
+                    "strategy": "false_breakout",
+                })
+    return signals
+
+
 EXTENDED_STRATEGIES: dict[str, tuple[str, object]] = {
     "bollinger": ("Bollinger Band Reversion", strategy_bollinger_reversion),
     "rsi2": ("RSI(2) Extreme Reversion", strategy_rsi2_extreme),
@@ -1042,6 +1202,9 @@ EXTENDED_STRATEGIES: dict[str, tuple[str, object]] = {
     "ema_rsi_filtered": ("EMA + RSI filtered", strategy_ema_rsi_filtered),
     "adx_trend": ("ADX + DI trend", strategy_adx_trend),
     "volume_surge_rev": ("Volume surge reversal", strategy_volume_surge_reversion),
+    "macd_ema50_trend": ("MACD + EMA50 trend filter", strategy_macd_ema50_trend),
+    "rsi14_bb_dual": ("RSI(14) + BB dual confirm (ADX<25)", strategy_rsi14_bb_dual),
+    "false_breakout": ("False breakout reversal (62% WR)", strategy_false_breakout),
 }
 
 

@@ -753,6 +753,166 @@
     return null;
   }
 
+  // CCI Divergence (batch2 #1 passer: BTC +$1125, PF 2.15)
+  function lastSignalCciDivergence(candles, p) {
+    p = p || {};
+    var cciPeriod = p.cci_period || 20;
+    var cciLong = p.cci_long != null ? p.cci_long : -100;
+    var cciShort = p.cci_short != null ? p.cci_short : 100;
+    var atrP = p.atr_period || 14;
+    var tpR = p.tp_r != null ? p.tp_r : 2;
+    var slAtr = p.sl_atr != null ? p.sl_atr : 1.5;
+    var n = candles.length;
+    if (n < cciPeriod + 2) return null;
+    var atr = calcAtr(candles, atrP);
+    var i = n - 1;
+    if (atr[i] == null) return null;
+    function cciAt(idx) {
+      if (idx < cciPeriod - 1) return null;
+      var tp = [];
+      for (var j = idx - cciPeriod + 1; j <= idx; j++) {
+        tp.push((candles[j].high + candles[j].low + candles[j].close) / 3);
+      }
+      var smaTp = 0; for (var k = 0; k < tp.length; k++) smaTp += tp[k]; smaTp /= cciPeriod;
+      var mad = 0; for (var k = 0; k < tp.length; k++) mad += Math.abs(tp[k] - smaTp); mad /= cciPeriod;
+      if (mad === 0) return 0;
+      return (tp[tp.length - 1] - smaTp) / (0.015 * mad);
+    }
+    var cciNow = cciAt(i);
+    var cciPrev = cciAt(i - 1);
+    if (cciNow == null || cciPrev == null) return null;
+    var c = candles[i];
+    if (cciNow > cciLong && cciPrev <= cciLong) {
+      var entry = c.close;
+      var sl = entry - slAtr * atr[i];
+      var risk = entry - sl;
+      var tp = entry + tpR * risk;
+      return { direction: 'LONG', entry: Math.round(entry*100)/100, sl: Math.round(sl*100)/100, tp: Math.round(tp*100)/100, rr: tpR };
+    }
+    if (cciNow < cciShort && cciPrev >= cciShort) {
+      entry = c.close; sl = entry + slAtr * atr[i]; risk = sl - entry; tp = entry - tpR * risk;
+      return { direction: 'SHORT', entry: Math.round(entry*100)/100, sl: Math.round(sl*100)/100, tp: Math.round(tp*100)/100, rr: tpR };
+    }
+    return null;
+  }
+
+  // ADX Volatility Breakout (batch2 passer: ETH PF 1.76, DD $207)
+  function lastSignalAdxVolBreakout(candles, p) {
+    p = p || {};
+    var adxP = p.adx_period || 14;
+    var adxThresh = p.adx_threshold || 25;
+    var atrP = p.atr_period || 14;
+    var volLb = p.vol_lookback || 20;
+    var volMult = p.vol_mult != null ? p.vol_mult : 1.5;
+    var tpR = p.tp_r != null ? p.tp_r : 2;
+    var slAtr = p.sl_atr != null ? p.sl_atr : 1.5;
+    var n = candles.length;
+    if (n < Math.max(adxP * 3, volLb) + 2) return null;
+    var atr = calcAtr(candles, atrP);
+    var adxPack = calcAdx(candles, adxP);
+    var i = n - 1;
+    if (atr[i] == null || adxPack.adx[i] == null || adxPack.plusDi[i] == null || adxPack.minusDi[i] == null) return null;
+    if (adxPack.adx[i] < adxThresh) return null;
+    var volSum = 0;
+    for (var j = i - volLb; j < i; j++) volSum += candles[j].volume;
+    var avgVol = volSum / volLb;
+    if (avgVol <= 0) return null;
+    var c = candles[i];
+    if (c.volume < volMult * avgVol) return null;
+    if (adxPack.plusDi[i] > adxPack.minusDi[i]) {
+      var entry = c.close; var sl = entry - slAtr * atr[i]; var risk = entry - sl; var tp = entry + tpR * risk;
+      return { direction: 'LONG', entry: Math.round(entry*100)/100, sl: Math.round(sl*100)/100, tp: Math.round(tp*100)/100, rr: tpR };
+    }
+    if (adxPack.minusDi[i] > adxPack.plusDi[i]) {
+      entry = c.close; sl = entry + slAtr * atr[i]; risk = sl - entry; tp = entry - tpR * risk;
+      return { direction: 'SHORT', entry: Math.round(entry*100)/100, sl: Math.round(sl*100)/100, tp: Math.round(tp*100)/100, rr: tpR };
+    }
+    return null;
+  }
+
+  // CMF Cross (batch2 passer: AVAX +$962, PF 1.53)
+  function lastSignalCmfCross(candles, p) {
+    p = p || {};
+    var cmfP = p.cmf_period || 20;
+    var atrP = p.atr_period || 14;
+    var tpR = p.tp_r != null ? p.tp_r : 2;
+    var slAtr = p.sl_atr != null ? p.sl_atr : 1.5;
+    var n = candles.length;
+    if (n < cmfP + 2) return null;
+    var atr = calcAtr(candles, atrP);
+    var i = n - 1;
+    if (atr[i] == null) return null;
+    function cmfAt(idx) {
+      if (idx < cmfP - 1) return null;
+      var mfVol = 0, volSum = 0;
+      for (var j = idx - cmfP + 1; j <= idx; j++) {
+        var rng = candles[j].high - candles[j].low;
+        var mfm = rng === 0 ? 0 : ((candles[j].close - candles[j].low) - (candles[j].high - candles[j].close)) / rng;
+        mfVol += mfm * candles[j].volume;
+        volSum += candles[j].volume;
+      }
+      return volSum > 0 ? mfVol / volSum : 0;
+    }
+    var cmfNow = cmfAt(i);
+    var cmfPrev = cmfAt(i - 1);
+    if (cmfNow == null || cmfPrev == null) return null;
+    var c = candles[i];
+    if (cmfNow > 0.05 && cmfPrev <= 0.05) {
+      var entry = c.close; var sl = entry - slAtr * atr[i]; var risk = entry - sl; var tp = entry + tpR * risk;
+      return { direction: 'LONG', entry: Math.round(entry*100)/100, sl: Math.round(sl*100)/100, tp: Math.round(tp*100)/100, rr: tpR };
+    }
+    if (cmfNow < -0.05 && cmfPrev >= -0.05) {
+      entry = c.close; sl = entry + slAtr * atr[i]; risk = sl - entry; tp = entry - tpR * risk;
+      return { direction: 'SHORT', entry: Math.round(entry*100)/100, sl: Math.round(sl*100)/100, tp: Math.round(tp*100)/100, rr: tpR };
+    }
+    return null;
+  }
+
+  // MACD + EMA50 trend filter (blog-researched: XRP +$856, 41% WR)
+  function lastSignalMacdEma50(candles, p) {
+    p = p || {};
+    var emaFilter = p.ema_filter || 50;
+    var tpR = p.tp_r != null ? p.tp_r : 2;
+    var slAtr = p.atr_sl != null ? p.atr_sl : 1.5;
+    var atrP = p.atr_period || 14;
+    var n = candles.length;
+    if (n < emaFilter + 30) return null;
+    var closes = candles.map(function(c) { return c.close; });
+    var ema12 = calcEma(closes, 12);
+    var ema26 = calcEma(closes, 26);
+    var ema50 = calcEma(closes, emaFilter);
+    var atr = calcAtr(candles, atrP);
+    var i = n - 1;
+    if (ema12[i] == null || ema26[i] == null || ema12[i-1] == null || ema26[i-1] == null || ema50[i] == null || atr[i] == null) return null;
+    var macdNow = ema12[i] - ema26[i];
+    var macdPrev = ema12[i-1] - ema26[i-1];
+    var macdSeq = [];
+    for (var j = 0; j < n; j++) {
+      if (ema12[j] != null && ema26[j] != null) macdSeq.push(ema12[j] - ema26[j]);
+    }
+    if (macdSeq.length < 9) return null;
+    var sigEma = macdSeq[macdSeq.length - 9];
+    var kk = 2 / 10;
+    for (var s = macdSeq.length - 8; s < macdSeq.length; s++) {
+      sigEma = macdSeq[s] * kk + sigEma * (1 - kk);
+    }
+    var sigPrev = macdSeq[macdSeq.length - 10];
+    var kkp = 2 / 10;
+    for (var sp = macdSeq.length - 9; sp < macdSeq.length - 1; sp++) {
+      sigPrev = macdSeq[sp] * kkp + sigPrev * (1 - kkp);
+    }
+    var c = candles[i];
+    if (macdNow > sigEma && macdPrev <= sigPrev && c.close > ema50[i]) {
+      var entry = c.close; var sl = entry - slAtr * atr[i]; var risk = entry - sl; var tp = entry + tpR * risk;
+      return { direction: 'LONG', entry: Math.round(entry*100)/100, sl: Math.round(sl*100)/100, tp: Math.round(tp*100)/100, rr: tpR };
+    }
+    if (macdNow < sigEma && macdPrev >= sigPrev && c.close < ema50[i]) {
+      entry = c.close; sl = entry + slAtr * atr[i]; risk = sl - entry; tp = entry - tpR * risk;
+      return { direction: 'SHORT', entry: Math.round(entry*100)/100, sl: Math.round(sl*100)/100, tp: Math.round(tp*100)/100, rr: tpR };
+    }
+    return null;
+  }
+
   var DISPATCH = {
     bollinger: lastSignalBollinger,
     rsi2: lastSignalRsi2,
@@ -765,6 +925,10 @@
     adx_trend: lastSignalAdxTrend,
     connors_rsi2: lastSignalConnorsRsi2,
     macd_trend: lastSignalMacdTrend,
+    cci_divergence: lastSignalCciDivergence,
+    adx_vol_breakout: lastSignalAdxVolBreakout,
+    cmf_cross: lastSignalCmfCross,
+    macd_ema50_trend: lastSignalMacdEma50,
   };
 
   function evaluateLastBar(candles, strategyKey, params) {

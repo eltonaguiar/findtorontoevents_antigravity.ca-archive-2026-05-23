@@ -1,6 +1,6 @@
 {
-  "version": 2,
-  "description": "Live 1h playbook rows: original four + donchian + heikin_ashi (mirrored in hyro_live_signals.js, aligned with tools/hyro_backtest_extended.py). Use per-row symbols when present.",
+  "version": 3,
+  "description": "Live 1h playbook: reordered by backtest pass rate. Top-tier = batch2 proven passers (CCI Divergence, ADX Vol Breakout, BB Squeeze, Multi-EMA Stack). Demoted = original strategies that failed backtests. New = blog-researched (MACD+EMA50, false breakout). Aligned with hyro_backtest_extended.py + hyro_backtest_batch2.py.",
   "interval": "1h",
   "klines_limit": 300,
   "binance_bases": [
@@ -10,38 +10,180 @@
     "https://api2.binance.com",
     "https://api3.binance.com"
   ],
-  "symbols": ["BTCUSDT", "ETHUSDT", "SOLUSDT", "BNBUSDT", "AVAXUSDT"],
+  "symbols": ["BTCUSDT", "ETHUSDT", "SOLUSDT", "AVAXUSDT", "XRPUSDT"],
+  "strategy_tiers": {
+    "proven": "Passed $5K 2-step challenge in 6-month backtest with trailing DD enforcement",
+    "promising": "Profitable but marginally exceeded $500 DD or did not hit $500 target",
+    "demoted": "Failed backtest — kept for reference only, not recommended for live use"
+  },
   "strategies": [
     {
-      "id": "rsi2_long",
-      "label": "RSI(2) extreme + 200 SMA filter (LONG)",
-      "strategy": "rsi2",
-      "long_only": true,
+      "id": "btc_cci_divergence",
+      "tier": "proven",
+      "label": "CCI Divergence — BTC (#1 passer: +$1125, PF 2.15, 52% WR, DD $263)",
+      "strategy": "cci_divergence",
+      "symbols": ["BTCUSDT"],
+      "long_only": false,
       "params": {
-        "rsi_period": 2,
-        "rsi_long": 12,
-        "rsi_short": 88,
-        "sma_filter": 200,
-        "sma_tp": 20,
+        "cci_period": 20,
+        "cci_long": -100,
+        "cci_short": 100,
+        "atr_period": 14,
+        "tp_r": 2.0,
+        "sl_atr": 1.5
+      }
+    },
+    {
+      "id": "eth_adx_vol_breakout",
+      "tier": "proven",
+      "label": "ADX Volatility Breakout — ETH (PF 1.76, 41% WR, DD $207)",
+      "strategy": "adx_vol_breakout",
+      "symbols": ["ETHUSDT"],
+      "long_only": false,
+      "params": {
+        "adx_period": 14,
+        "adx_threshold": 25,
+        "atr_period": 14,
+        "vol_lookback": 20,
+        "vol_mult": 1.5,
+        "tp_r": 2.0,
+        "sl_atr": 1.5
+      }
+    },
+    {
+      "id": "avax_cmf_cross",
+      "tier": "proven",
+      "label": "CMF Cross — AVAX (#2 passer: +$962, PF 1.53, 44% WR, DD $230)",
+      "strategy": "cmf_cross",
+      "symbols": ["AVAXUSDT"],
+      "long_only": false,
+      "params": {
+        "cmf_period": 20,
+        "atr_period": 14,
+        "tp_r": 2.0,
+        "sl_atr": 1.5
+      }
+    },
+    {
+      "id": "xrp_bb_squeeze",
+      "tier": "proven",
+      "label": "BB Squeeze Breakout — XRP (#3 passer: +$947, PF 1.41, 40% WR, DD $279)",
+      "strategy": "squeeze_breakout",
+      "symbols": ["XRPUSDT"],
+      "long_only": false,
+      "params": {
+        "bb_period": 20,
+        "bb_std_mult": 2,
+        "ema_period": 50,
+        "atr_period": 14,
+        "vol_lookback": 20,
+        "vol_mult": 1.4,
+        "squeeze_lookback": 40,
+        "squeeze_mult": 1.05,
+        "tp_r": 2.2,
+        "sl_atr": 1.4
+      }
+    },
+    {
+      "id": "sol_multi_ema_stack",
+      "tier": "proven",
+      "label": "Multi-EMA Stack — SOL (49% WR, PF 1.89, lowest DD $172)",
+      "strategy": "ema_pullback_adx",
+      "symbols": ["SOLUSDT"],
+      "long_only": false,
+      "params": {
+        "fast": 21,
+        "slow": 55,
+        "atr_period": 14,
+        "adx_period": 14,
+        "adx_min": 20,
+        "touch_atr": 0.35,
+        "tp_r": 2.2,
+        "sl_atr": 1.4
+      }
+    },
+    {
+      "id": "avax_adx_vol_breakout",
+      "tier": "proven",
+      "label": "ADX Vol Breakout — AVAX (+$780, PF 1.56, DD $267)",
+      "strategy": "adx_vol_breakout",
+      "symbols": ["AVAXUSDT"],
+      "long_only": false,
+      "params": {
+        "adx_period": 14,
+        "adx_threshold": 25,
+        "atr_period": 14,
+        "vol_lookback": 20,
+        "vol_mult": 1.5,
+        "tp_r": 2.0,
+        "sl_atr": 1.5
+      }
+    },
+    {
+      "id": "sol_cci_divergence",
+      "tier": "proven",
+      "label": "CCI Divergence — SOL (+$638, PF 1.49, 43% WR, DD $208)",
+      "strategy": "cci_divergence",
+      "symbols": ["SOLUSDT"],
+      "long_only": false,
+      "params": {
+        "cci_period": 20,
+        "cci_long": -100,
+        "cci_short": 100,
+        "atr_period": 14,
+        "tp_r": 2.0,
+        "sl_atr": 1.5
+      }
+    },
+    {
+      "id": "xrp_macd_ema50",
+      "tier": "promising",
+      "label": "MACD + EMA50 trend — XRP (blog-researched: +$856, 41% WR, DD $511)",
+      "strategy": "macd_ema50_trend",
+      "symbols": ["XRPUSDT"],
+      "long_only": false,
+      "params": {
+        "ema_filter": 50,
+        "tp_r": 2.0,
+        "atr_sl": 1.5,
         "atr_period": 14
       }
     },
     {
-      "id": "volume_long",
-      "label": "Volume breakout (LONG)",
-      "strategy": "volume",
-      "long_only": true,
+      "id": "eth_macd_ema50",
+      "tier": "promising",
+      "label": "MACD + EMA50 trend — ETH (blog-researched: +$675, 39% WR)",
+      "strategy": "macd_ema50_trend",
+      "symbols": ["ETHUSDT"],
+      "long_only": false,
       "params": {
-        "lookback": 20,
-        "vol_mult": 2.0,
-        "atr_period": 14,
+        "ema_filter": 50,
         "tp_r": 2.0,
-        "sl_atr_mult": 1.5
+        "atr_sl": 1.5,
+        "atr_period": 14
+      }
+    },
+    {
+      "id": "btc_adx_vol_breakout",
+      "tier": "proven",
+      "label": "ADX Vol Breakout — BTC (+$619, PF 1.46, DD $327)",
+      "strategy": "adx_vol_breakout",
+      "symbols": ["BTCUSDT"],
+      "long_only": false,
+      "params": {
+        "adx_period": 14,
+        "adx_threshold": 25,
+        "atr_period": 14,
+        "vol_lookback": 20,
+        "vol_mult": 1.5,
+        "tp_r": 2.0,
+        "sl_atr": 1.5
       }
     },
     {
       "id": "bollinger_mr",
-      "label": "Bollinger mean reversion (LONG & SHORT)",
+      "tier": "demoted",
+      "label": "Bollinger mean reversion (DEMOTED: 0% pass rate in backtests)",
       "strategy": "bollinger",
       "long_only": false,
       "params": {
@@ -55,7 +197,8 @@
     },
     {
       "id": "sr_bounce",
-      "label": "S/R pivot bounce",
+      "tier": "demoted",
+      "label": "S/R Bounce (DEMOTED: failed every symbol — DD breach)",
       "strategy": "sr",
       "long_only": false,
       "params": {
@@ -64,91 +207,6 @@
         "atr_period": 14,
         "touch_tolerance_atr": 0.5,
         "tp_r": 2.0
-      }
-    },
-    {
-      "id": "eth_heikin_ashi",
-      "label": "Heikin-Ashi trend rider — ETH (extended backtest)",
-      "strategy": "heikin_ashi",
-      "symbols": ["ETHUSDT"],
-      "long_only": false,
-      "params": {
-        "ema_period": 21,
-        "atr_period": 14,
-        "tp_r": 2.0,
-        "atr_sl_mult": 2.0
-      }
-    },
-    {
-      "id": "btc_donchian",
-      "label": "Donchian breakout — BTC (extended backtest)",
-      "strategy": "donchian",
-      "symbols": ["BTCUSDT"],
-      "long_only": false,
-      "params": {
-        "period": 20,
-        "tp_r": 2.0,
-        "atr_sl": 1.5,
-        "atr_period": 14
-      }
-    },
-    {
-      "id": "avax_donchian",
-      "label": "Donchian breakout — AVAX (extended backtest)",
-      "strategy": "donchian",
-      "symbols": ["AVAXUSDT"],
-      "long_only": false,
-      "params": {
-        "period": 20,
-        "tp_r": 2.0,
-        "atr_sl": 1.5,
-        "atr_period": 14
-      }
-    },
-    {
-      "id": "eth_adx_trend",
-      "label": "ADX trend rider — ETH (+$1,088, 37.1% WR, 6mo backtest)",
-      "strategy": "adx_trend",
-      "symbols": ["ETHUSDT"],
-      "long_only": true,
-      "params": {
-        "adx_period": 14,
-        "adx_threshold": 25,
-        "di_period": 14,
-        "atr_period": 14,
-        "tp_r": 2.0,
-        "sl_atr_mult": 1.5
-      }
-    },
-    {
-      "id": "bnb_connors_rsi2",
-      "label": "Connors RSI(2) — BNB (68.5% WR, +$335, 6mo backtest)",
-      "strategy": "connors_rsi2",
-      "symbols": ["BNBUSDT"],
-      "long_only": true,
-      "params": {
-        "rsi_period": 2,
-        "rsi_long": 10,
-        "rsi_short": 90,
-        "streak_period": 3,
-        "pctrank_period": 100,
-        "atr_period": 14,
-        "tp_r": 2.0
-      }
-    },
-    {
-      "id": "sol_macd_trend",
-      "label": "MACD trend — SOL (+$188, 35.1% WR, 6mo backtest)",
-      "strategy": "macd_trend",
-      "symbols": ["SOLUSDT"],
-      "long_only": true,
-      "params": {
-        "fast": 12,
-        "slow": 26,
-        "signal_n": 9,
-        "atr_period": 14,
-        "tp_r": 2.0,
-        "sl_atr_mult": 1.5
       }
     }
   ]
