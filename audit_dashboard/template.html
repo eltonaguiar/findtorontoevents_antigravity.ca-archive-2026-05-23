@@ -4511,6 +4511,16 @@ function showNcDrillDown(catKey) {
   h += '<div class="nc-drill-stat"><span class="nc-ds-label">Win Rate</span><span class="nc-ds-val" style="color:' + wrColor + '">' + (wr !== null ? wr.toFixed(1) + '%' : 'N/A') + '</span></div>';
   h += '<div class="nc-drill-stat"><span class="nc-ds-label">W / L / F</span><span class="nc-ds-val" style="font-size:16px"><span style="color:#22c55e">' + wins + '</span> / <span style="color:#ef4444">' + losses + '</span>' + (flat > 0 ? ' / <span style="color:var(--text-dim)">' + flat + '</span>' : '') + '</span></div>';
   h += '<div class="nc-drill-stat"><span class="nc-ds-label">Realized PnL</span><span class="nc-ds-val" style="color:' + pnlClr(totalPnl) + '">' + fmtP(totalPnl) + '</span></div>';
+  // Profit Factor + Avg PnL in drill-down
+  var _ddGrossWin = catClosed.reduce(function(s,p) { var v = getPnl(p); return v > 0 ? s + v : s; }, 0);
+  var _ddGrossLoss = Math.abs(catClosed.reduce(function(s,p) { var v = getPnl(p); return v < 0 ? s + v : s; }, 0));
+  var _ddPF = _ddGrossLoss > 0 ? _ddGrossWin / _ddGrossLoss : (_ddGrossWin > 0 ? 999 : 0);
+  var _ddPFColor = _ddPF >= 1.5 ? '#22c55e' : _ddPF >= 1.0 ? 'var(--yellow)' : '#ef4444';
+  var _ddPFNote = resolved < 30 ? ' <span style="font-size:9px;color:var(--text-dim)">(n=' + resolved + ')</span>' : '';
+  h += '<div class="nc-drill-stat" title="Profit Factor = Gross Wins / Gross Losses. n=' + resolved + ' trades. PF on small samples (n<30) can be dominated by one outlier."><span class="nc-ds-label">Profit Factor</span><span class="nc-ds-val" style="color:' + _ddPFColor + '">' + (_ddPF >= 999 ? '\u221e' : _ddPF.toFixed(2)) + _ddPFNote + '</span></div>';
+  var _ddAvg = resolved > 0 ? totalPnl / resolved : 0;
+  var _ddAvgColor = _ddAvg >= 0.5 ? '#22c55e' : _ddAvg >= 0 ? 'var(--yellow)' : '#ef4444';
+  h += '<div class="nc-drill-stat" title="Average PnL per closed trade. More meaningful than the sum."><span class="nc-ds-label">Avg PnL/trade</span><span class="nc-ds-val" style="color:' + _ddAvgColor + '">' + _ddAvg.toFixed(2) + '%</span></div>';
   h += '<div class="nc-drill-stat"><span class="nc-ds-label">Unrealized PnL</span><span class="nc-ds-val" style="color:' + pnlClr(unrealizedPnl) + ';font-size:16px">' + fmtP(unrealizedPnl) + '</span></div>';
   h += '<div class="nc-drill-stat"><span class="nc-ds-label">Avg Duration</span><span class="nc-ds-val" style="color:var(--text);font-size:16px">' + fmtDurationH(avgDurationH) + '</span></div>';
   if (bestTrade) {
