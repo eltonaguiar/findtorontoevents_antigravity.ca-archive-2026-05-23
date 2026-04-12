@@ -4228,10 +4228,15 @@ function renderCryptoPanel() {
   var mode = _CRYPTO_SPLIT_MODE;
   if (mode === 'score') {
     categories = [
-      { key: 'S-Tier (85+)',    label: 'S-Tier',  sub: 'elite_score 85+',  icon: '\u{1F3C6}', color: 'var(--green)',  borderColor: 'rgba(34,197,94,0.4)' },
-      { key: 'A-Tier (70-85)',  label: 'A-Tier',  sub: 'elite_score 70-85', icon: '\u{1F947}', color: 'var(--yellow)', borderColor: 'rgba(245,158,11,0.35)' },
-      { key: 'B-Tier (60-70)',  label: 'B-Tier',  sub: 'elite_score 60-70', icon: '\u{1F948}', color: 'var(--orange)', borderColor: 'rgba(251,146,60,0.3)' },
-      { key: 'C-Tier (<60)',    label: 'C-Tier',  sub: 'elite_score <60',   icon: '\u{1F53D}', color: 'var(--text-dim)', borderColor: 'rgba(148,163,184,0.25)' },
+      // 2026-04-12: sub text corrected to say "score" not "elite_score" — the _cryptoScoreBucket
+      // function reads p.score (smart_picks_engine composite), NOT p.elite_score (Method C).
+      // The active picks TABLE displays elite_score in its "Score" column, which is a DIFFERENT
+      // metric with a different range. This causes user confusion when a pick shows score=87
+      // (S-Tier) but elite_score=62 in the table. The tooltip clarifies which field is used.
+      { key: 'S-Tier (85+)',    label: 'S-Tier',  sub: 'Smart Picks Score \u2265 85 (not elite_score — the table shows a different metric)', icon: '\u{1F3C6}', color: 'var(--green)',  borderColor: 'rgba(34,197,94,0.4)' },
+      { key: 'A-Tier (70-85)',  label: 'A-Tier',  sub: 'Smart Picks Score 70\u201384', icon: '\u{1F947}', color: 'var(--yellow)', borderColor: 'rgba(245,158,11,0.35)' },
+      { key: 'B-Tier (60-70)',  label: 'B-Tier',  sub: 'Smart Picks Score 60\u201369', icon: '\u{1F948}', color: 'var(--orange)', borderColor: 'rgba(251,146,60,0.3)' },
+      { key: 'C-Tier (<60)',    label: 'C-Tier',  sub: 'Smart Picks Score < 60',        icon: '\u{1F53D}', color: 'var(--text-dim)', borderColor: 'rgba(148,163,184,0.25)' },
     ];
   } else if (mode === 'source') {
     var topSources = _cryptoTopN(cryClosed, function(p) { return p.source_system || '?'; }, 5);
