@@ -55,11 +55,11 @@
 
     <div class="stats-bar">
         <div class="stat-card"><div class="stat-label">Signals Now</div><div class="stat-value orange">0</div></div>
-        <div class="stat-card"><div class="stat-label">Total Tracked</div><div class="stat-value blue">35611</div></div>
+        <div class="stat-card"><div class="stat-label">Total Tracked</div><div class="stat-value blue">35612</div></div>
         <div class="stat-card"><div class="stat-label">Win Rate (1.5:1)</div><div class="stat-value red">33.2%</div></div>
-        <div class="stat-card"><div class="stat-label">Wins (1.5:1)</div><div class="stat-value green">1061</div></div>
+        <div class="stat-card"><div class="stat-label">Wins (1.5:1)</div><div class="stat-value green">1062</div></div>
         <div class="stat-card"><div class="stat-label">Losses</div><div class="stat-value red">2136</div></div>
-        <div class="stat-card"><div class="stat-label">Last Resolved</div><div class="stat-value blue">7</div></div>
+        <div class="stat-card"><div class="stat-label">Last Resolved</div><div class="stat-value blue">1</div></div>
     </div>
 
     <div class="tabs">
@@ -70,7 +70,7 @@
 
     <div class="tab-content active" id="tab-picks">
         <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;padding:8px 12px;background:#1a1a25;border-radius:8px;">
-            <span style="color:#ff6b35;font-weight:600;font-size:0.9rem;">Scanned: Apr 12, 2026 02:07 PM EST</span>
+            <span style="color:#ff6b35;font-weight:600;font-size:0.9rem;">Scanned: Apr 12, 2026 02:32 PM EST</span>
             <span id="staleness-badge" style="font-size:0.8rem;padding:3px 10px;border-radius:4px;font-weight:600;"></span>
         </div>
         <table>
@@ -132,10 +132,10 @@
             <td class="pnl-neg">-17.01%</td>
         </tr><tr>
             <td>macd_rsi_confluence</td>
-            <td>720</td>
-            <td>36</td>
+            <td>721</td>
+            <td>37</td>
             <td>77</td>
-            <td class="pnl-neg">31.9%</td>
+            <td class="pnl-neg">32.5%</td>
             <td class="pnl-neg">19.6%</td>
             <td class="pnl-neg">-0.01%</td>
             <td class="pnl-pos">+16.25%</td>
@@ -398,14 +398,14 @@
             <td><span style="color:#888">pending</span></td>
             <td><span class="badge badge-medium">PENDING</span></td>
             <td><span class="badge badge-medium">PENDING</span></td>
-        </tr><tr style="">
+        </tr><tr style="opacity:0.6">
             <td>Apr 12 01:29 PM EST</td>
             <td class="symbol">ENJUSDT</td>
             <td>macd_rsi_confluence</td>
             <td>$0.0384</td>
-            <td><span style="color:#888">pending</span></td>
-            <td><span class="badge badge-medium">PENDING</span></td>
-            <td><span class="badge badge-medium">PENDING</span></td>
+            <td><span class="pnl-neg">-0.78%</span></td>
+            <td><span class="badge badge-high">TP_HIT</span></td>
+            <td><span class="badge badge-low">EXPIRED</span></td>
         </tr><tr style="opacity:0.6">
             <td>Apr 12 01:03 PM EST</td>
             <td class="symbol">ADAUSDT</td>
@@ -675,8 +675,8 @@
     </div>
 
     <div class="last-updated">
-        Scan: Apr 12, 2026 02:07 PM EST | Run ID: 04889949 | Resolved: 7 picks |
-        TP hit: 0 (1.5:1) / 0 (2:1)
+        Scan: Apr 12, 2026 02:32 PM EST | Run ID: 0c9ca1f9 | Resolved: 1 picks |
+        TP hit: 1 (1.5:1) / 0 (2:1)
     </div>
 </div>
 <script>
@@ -690,7 +690,7 @@ document.querySelectorAll('.tab').forEach(tab => {
 });
 // Staleness detection — scan time is embedded as ISO for parsing
 (function() {
-    var scanUTC = new Date('2026-04-12T19:07:58Z');
+    var scanUTC = new Date('2026-04-12T19:32:05Z');
     function updateStaleness() {
         var now = new Date();
         var diffMin = Math.floor((now - scanUTC) / 60000);
