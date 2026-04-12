@@ -38,13 +38,19 @@ def main() -> int:
 
     from baby_strategies.forex_bb_mr_rehab_v1 import ForexBbMrRehabV1Strategy
     from baby_strategies.paxg_bollinger_mr_rehab import PaxgBollingerMrRehabStrategy
+    from baby_strategies.vol_spike_capitulation_long_rehab import VolSpikeCapitulationLongRehabStrategy
+    from baby_strategies.stoch_pullback_trend_long_rehab import StochPullbackTrendLongRehabStrategy
     from alpha_engine.validation.monte_carlo import MonteCarloSimulator
 
     df = _synth_ohlc()
     fx = ForexBbMrRehabV1Strategy()
     gx = PaxgBollingerMrRehabStrategy()
+    vx = VolSpikeCapitulationLongRehabStrategy()
+    sx = StochPullbackTrendLongRehabStrategy()
     fx.generate_signals(df, "EURUSDT")
     gx.generate_signals(df, "PAXGUSDT")
+    vx.generate_signals(df, "BTCUSDT")
+    sx.generate_signals(df, "BTCUSDT")
 
     rets = pd.Series(np.random.RandomState(42).randn(120) * 0.01)
     mc = MonteCarloSimulator(n_simulations=200, random_seed=99)

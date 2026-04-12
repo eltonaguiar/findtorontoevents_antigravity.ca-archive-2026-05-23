@@ -113,6 +113,38 @@ TIER1_STRATEGIES = {
             "rehab_note": "COMMODITY/gold proxy — low historical sample; walk-forward required",
         },
     },
+    "VolSpikeCapitulationLongRehabStrategy": {
+        "file": "baby_strategies/vol_spike_capitulation_long_rehab.py",
+        "agent": "rehab_pipeline",
+        "best_pair": "BTCUSDT",
+        "best_params": {"spike_atr_mult": 2.2, "tp_atr_mult": 1.8, "sl_atr_mult": 1.2},
+        "tier1_sharpe": 0.0,
+        "passed_pairs": ["BTCUSDT", "ETHUSDT", "SOLUSDT"],
+        "survivor_validated": False,
+        "validation_stats": {
+            "trades": 0,
+            "wr": 0.0,
+            "p_value": 1.0,
+            "symbols_profitable": "pending",
+            "rehab_note": "Vol spike capitulation long — short-term reversal research",
+        },
+    },
+    "StochPullbackTrendLongRehabStrategy": {
+        "file": "baby_strategies/stoch_pullback_trend_long_rehab.py",
+        "agent": "rehab_pipeline",
+        "best_pair": "BTCUSDT",
+        "best_params": {"tp_atr_mult": 2.5, "sl_atr_mult": 1.5},
+        "tier1_sharpe": 0.0,
+        "passed_pairs": ["BTCUSDT", "ETHUSDT", "SOLUSDT"],
+        "survivor_validated": False,
+        "validation_stats": {
+            "trades": 0,
+            "wr": 0.0,
+            "p_value": 1.0,
+            "symbols_profitable": "pending",
+            "rehab_note": "Trend + stoch pullback long — low-WR symbol rehab candidate",
+        },
+    },
     # RSIVolumeMeanReversion already exists but wasn't registered — now it is
     "RSIVolumeMeanReversionStrategy": {
         "file": "baby_strategies/rsi_volume_mean_reversion.py",

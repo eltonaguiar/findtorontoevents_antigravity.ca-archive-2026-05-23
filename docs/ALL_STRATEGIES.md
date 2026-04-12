@@ -1045,6 +1045,11 @@ Focus: Multi-TF trend/vol confluence, volume breakout, session momentum, volume 
 
 Registered in `incubator/backtest_team/forward_signal_scanner.py` with `survivor_validated: false` until walk-forward + Monte Carlo pass.
 
+| Strategy | File | Scope |
+|----------|------|--------|
+| `VolSpikeCapitulationLongRehabStrategy` | `baby_strategies/vol_spike_capitulation_long_rehab.py` | Bearish vol-spike + lower-third close → short-term LONG (crypto) |
+| `StochPullbackTrendLongRehabStrategy` | `baby_strategies/stoch_pullback_trend_long_rehab.py` | SMA200 trend + stochastic pullback LONG |
+
 ---
 
 # PART III — EQUITY & OPTIONS STRATEGIES
