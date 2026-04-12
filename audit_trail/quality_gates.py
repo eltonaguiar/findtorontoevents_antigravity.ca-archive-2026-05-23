@@ -669,6 +669,9 @@ PERMANENTLY_KILLED_STRATEGIES = {
     # 2026-04-11 user-flagged non-crypto drain fix:
     "Dividend Aristocrats",      # n=8 WR 0.0% PnL -49.6 — EQUITY drain
     "futures_mean_reversion",    # n=2 catastrophic -88.8% single-pick tail risk
+    # 2026-04-12: ETF/FUTURES drain strategies identified by per-asset-class audit
+    "extreme_oversold_bounce",   # ETF: n=6 0% WR -15.5% PnL; FUTURES: n=2 0% WR — zero wins across all asset classes
+    "vix_reversal",              # ETF: n=6 WR 33% -1.7% PnL; FUTURES: n=4 WR 0% -0.4% PnL; overall drain
 }
 
 # FIX: Case-insensitive kill check. Picks arrive as lowercase but kill list has mixed case.

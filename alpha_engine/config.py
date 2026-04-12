@@ -466,6 +466,28 @@ FOREX_SYMBOLS: dict[str, dict] = {
                  "base": "AUD", "quote": "JPY", "carry_yield_diff": 3.6},
     "EURGBP=X": {"name": "EUR/GBP", "cat": "forex",
                  "base": "EUR", "quote": "GBP", "carry_yield_diff": -2.0},
+    # 2026-04-12: expanded forex universe for more RSI-2 oversold signals
+    # forex_rsi2_mean_reversion (PF 3.69) needs more pairs to generate volume
+    "NZDJPY=X": {"name": "NZD/JPY", "cat": "forex",
+                 "base": "NZD", "quote": "JPY", "carry_yield_diff": 3.8},
+    "CADJPY=X": {"name": "CAD/JPY", "cat": "forex",
+                 "base": "CAD", "quote": "JPY", "carry_yield_diff": 3.5},
+    "EURAUD=X": {"name": "EUR/AUD", "cat": "forex",
+                 "base": "EUR", "quote": "AUD", "carry_yield_diff": -2.5},
+    "GBPAUD=X": {"name": "GBP/AUD", "cat": "forex",
+                 "base": "GBP", "quote": "AUD", "carry_yield_diff": -1.0},
+    "AUDNZD=X": {"name": "AUD/NZD", "cat": "forex",
+                 "base": "AUD", "quote": "NZD", "carry_yield_diff": -0.3},
+    "EURCHF=X": {"name": "EUR/CHF", "cat": "forex",
+                 "base": "EUR", "quote": "CHF", "carry_yield_diff": 2.0},
+    "GBPCHF=X": {"name": "GBP/CHF", "cat": "forex",
+                 "base": "GBP", "quote": "CHF", "carry_yield_diff": 3.5},
+    "USDSGD=X": {"name": "USD/SGD", "cat": "forex",
+                 "base": "USD", "quote": "SGD", "carry_yield_diff": 0.8},
+    "USDMXN=X": {"name": "USD/MXN", "cat": "forex",
+                 "base": "USD", "quote": "MXN", "carry_yield_diff": -6.0},
+    "USDNOK=X": {"name": "USD/NOK", "cat": "forex",
+                 "base": "USD", "quote": "NOK", "carry_yield_diff": -0.5},
 }
 
 # Per-symbol PnL concentration cap (FETUSDT was 52% of all profits)
@@ -539,6 +561,33 @@ ETF_SYMBOLS: dict[str, dict] = {
     "TLT":  {"name": "20+ Year Treasury", "cat": "etf"},
     "IWM":  {"name": "Russell 2000",      "cat": "etf"},
     "HYG":  {"name": "High-Yield Bond",   "cat": "etf"},
+    # 2026-04-12: expanded ETF universe for sector rotation + more signal coverage
+    # Only 9 symbols → 19 symbols. Sector ETFs have clean mean-reversion.
+    "XLI":  {"name": "Industrials",      "cat": "etf"},
+    "XLB":  {"name": "Materials",        "cat": "etf"},
+    "XLU":  {"name": "Utilities",        "cat": "etf"},
+    "XLY":  {"name": "Cons. Discretion", "cat": "etf"},
+    "XLP":  {"name": "Cons. Staples",    "cat": "etf"},
+    "XLC":  {"name": "Communication",    "cat": "etf"},
+    "SMH":  {"name": "Semiconductors",   "cat": "etf"},
+    "SOXX": {"name": "PHLX Semis",       "cat": "etf"},
+    "ARKK": {"name": "ARK Innovation",   "cat": "etf"},
+    "KWEB": {"name": "China Internet",   "cat": "etf"},
+}
+
+# -- Bond ETF symbols (2026-04-12: new, was missing entirely) --
+# Bond strategies in bond_fixed_income_strategies.py reference these but
+# had no config dict. futures_momentum was producing bond-tagged picks
+# on ZN=F/ZT=F misclassified as BOND. These are actual bond ETFs.
+BOND_SYMBOLS: dict[str, dict] = {
+    "TLT":  {"name": "20+ Year Treasury",  "cat": "bond", "duration": "long"},
+    "IEF":  {"name": "7-10 Year Treasury",  "cat": "bond", "duration": "intermediate"},
+    "SHY":  {"name": "1-3 Year Treasury",   "cat": "bond", "duration": "short"},
+    "LQD":  {"name": "Inv Grade Corporate", "cat": "bond", "duration": "intermediate"},
+    "HYG":  {"name": "High-Yield Corp",     "cat": "bond", "duration": "intermediate"},
+    "AGG":  {"name": "US Aggregate Bond",   "cat": "bond", "duration": "intermediate"},
+    "BND":  {"name": "Total Bond Market",   "cat": "bond", "duration": "intermediate"},
+    "EMB":  {"name": "Emerging Market Bond", "cat": "bond", "duration": "long"},
 }
 
 # Per-category risk parameters for futures & ETFs
