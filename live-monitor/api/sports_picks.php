@@ -436,6 +436,37 @@ function sports_action_performance($mysqli) {
     ));
 }
 
+function _sports_bets_to_pick_row($b) {
+    $nr = sports_normalize_result(isset($b['result']) ? $b['result'] : '');
+    $resUi = $nr;
+    if ($resUi === 'win') { $resUi = 'won'; }
+    if ($resUi === 'loss') { $resUi = 'lost'; }
+    return array(
+        'id' => isset($b['id']) ? $b['id'] : '',
+        'pick_date' => isset($b['game_date']) ? $b['game_date'] : '',
+        'generated_at' => isset($b['placed_at']) ? $b['placed_at'] : '',
+        'sport' => isset($b['sport']) ? $b['sport'] : '',
+        'event_id' => isset($b['event_id']) ? $b['event_id'] : '',
+        'home_team' => isset($b['home_team']) ? $b['home_team'] : '',
+        'away_team' => isset($b['away_team']) ? $b['away_team'] : '',
+        'commence_time' => isset($b['commence_time']) ? $b['commence_time'] : '',
+        'market' => isset($b['market']) ? $b['market'] : '',
+        'pick_type' => isset($b['bet_type']) ? $b['bet_type'] : '',
+        'outcome_name' => isset($b['pick']) ? $b['pick'] : '',
+        'best_book' => isset($b['bookmaker']) ? $b['bookmaker'] : '',
+        'best_book_key' => isset($b['bookmaker_key']) ? $b['bookmaker_key'] : '',
+        'best_odds' => isset($b['odds']) ? $b['odds'] : '0',
+        'ev_pct' => isset($b['ev_pct']) ? $b['ev_pct'] : '0',
+        'kelly_bet' => isset($b['bet_amount']) ? $b['bet_amount'] : '0',
+        'algorithm' => isset($b['algorithm']) ? $b['algorithm'] : '',
+        'confidence' => 'medium',
+        'result' => $resUi,
+        'pnl' => isset($b['pnl']) ? $b['pnl'] : null,
+        'all_odds' => '',
+        'source' => 'bets',
+    );
+}
+
 function sports_action_pick_history($mysqli) {
     $days = isset($_GET['days']) ? intval($_GET['days']) : 30;
     if ($days < 1) {
@@ -453,23 +484,42 @@ function sports_action_pick_history($mysqli) {
         }
         $r = $mysqli->query("SELECT * FROM lm_sports_daily_picks WHERE " . $where);
         $picks = array();
+        $seenEvents = array();
         if ($r) {
             while ($row = $r->fetch_assoc()) {
+                $row['source'] = 'picks';
                 $picks[] = $row;
+                $ek = (isset($row['event_id']) ? $row['event_id'] : '') . "\x1f" . (isset($row['outcome_name']) ? $row['outcome_name'] : '') . "\x1f" . (isset($row['market']) ? $row['market'] : '');
+                $seenEvents[$ek] = 1;
+            }
+        }
+        $dateEsc = $mysqli->real_escape_string($date);
+        $betsWhere = "game_date = '" . $dateEsc . "'";
+        if ($sport !== '' && $sport !== 'all') {
+            $betsWhere .= " AND sport LIKE '%" . $mysqli->real_escape_string(strtolower($sport)) . "%'";
+        }
+        $br = $mysqli->query("SELECT * FROM lm_sports_bets WHERE " . $betsWhere);
+        if ($br) {
+            while ($brow = $br->fetch_assoc()) {
+                $ek = (isset($brow['event_id']) ? $brow['event_id'] : '') . "\x1f" . (isset($brow['pick']) ? $brow['pick'] : '') . "\x1f" . (isset($brow['market']) ? $brow['market'] : '');
+                if (isset($seenEvents[$ek])) {
+                    continue;
+                }
+                $picks[] = _sports_bets_to_pick_row($brow);
             }
         }
         echo json_encode(array('ok' => true, 'picks' => $picks));
         return;
     }
+
+    $byDate = array();
+
     $r = $mysqli->query("SELECT pick_date, COUNT(*) AS total_picks, SUM(ev_pct)/COUNT(*) AS avg_ev, SUM(CASE WHEN result='won' OR result='win' THEN 1 ELSE 0 END) AS wins, SUM(CASE WHEN result='lost' OR result='loss' THEN 1 ELSE 0 END) AS losses, SUM(CASE WHEN result IS NULL OR result='' OR result='pending' THEN 1 ELSE 0 END) AS pending, SUM(COALESCE(pnl,0)) AS total_pnl, MAX(generated_at) AS last_generated FROM lm_sports_daily_picks GROUP BY pick_date ORDER BY pick_date DESC LIMIT " . intval($days));
-    $days_out = array();
-    $totP = 0;
-    $totW = 0;
-    $totL = 0;
     if ($r) {
         while ($row = $r->fetch_assoc()) {
-            $days_out[] = array(
-                'pick_date' => $row['pick_date'],
+            $pd = $row['pick_date'];
+            $byDate[$pd] = array(
+                'pick_date' => $pd,
                 'total_picks' => intval($row['total_picks']),
                 'avg_ev' => round(floatval($row['avg_ev']), 2),
                 'wins' => intval($row['wins']),
@@ -477,16 +527,78 @@ function sports_action_pick_history($mysqli) {
                 'pending' => intval($row['pending']),
                 'total_pnl' => floatval($row['total_pnl']),
                 'last_generated' => $row['last_generated'],
+                'source' => 'picks',
             );
-            $totP += intval($row['total_picks']);
-            $totW += intval($row['wins']);
-            $totL += intval($row['losses']);
         }
     }
+
+    $br = $mysqli->query(
+        "SELECT game_date,"
+        . " COUNT(*) AS total_bets,"
+        . " AVG(ev_pct) AS avg_ev,"
+        . " SUM(CASE WHEN result IN ('won','win') THEN 1 ELSE 0 END) AS wins,"
+        . " SUM(CASE WHEN result IN ('lost','loss') THEN 1 ELSE 0 END) AS losses,"
+        . " SUM(CASE WHEN result IS NULL OR result='' OR result='pending' THEN 1 ELSE 0 END) AS pending,"
+        . " SUM(COALESCE(pnl,0)) AS total_pnl,"
+        . " MAX(placed_at) AS last_placed"
+        . " FROM lm_sports_bets"
+        . " WHERE game_date IS NOT NULL AND game_date <> '' AND game_date <> '0000-00-00'"
+        . " GROUP BY game_date ORDER BY game_date DESC LIMIT " . intval($days)
+    );
+    if ($br) {
+        while ($brow = $br->fetch_assoc()) {
+            $gd = $brow['game_date'];
+            if (isset($byDate[$gd])) {
+                $existing = $byDate[$gd];
+                $bWins = intval($brow['wins']);
+                $bLosses = intval($brow['losses']);
+                $bPending = intval($brow['pending']);
+                $bPnl = floatval($brow['total_pnl']);
+                $bCount = intval($brow['total_bets']);
+                if ($bWins > $existing['wins'] || $bLosses > $existing['losses'] || $bPnl != $existing['total_pnl']) {
+                    $byDate[$gd]['wins'] = max($existing['wins'], $bWins);
+                    $byDate[$gd]['losses'] = max($existing['losses'], $bLosses);
+                    $byDate[$gd]['total_pnl'] = ($bPnl != 0 && $existing['total_pnl'] == 0) ? $bPnl : $existing['total_pnl'];
+                }
+                if ($bCount > $existing['total_picks']) {
+                    $byDate[$gd]['total_picks'] = $bCount;
+                }
+                $byDate[$gd]['has_bets'] = true;
+                continue;
+            }
+            $byDate[$gd] = array(
+                'pick_date' => $gd,
+                'total_picks' => intval($brow['total_bets']),
+                'avg_ev' => round(floatval($brow['avg_ev']), 2),
+                'wins' => intval($brow['wins']),
+                'losses' => intval($brow['losses']),
+                'pending' => intval($brow['pending']),
+                'total_pnl' => floatval($brow['total_pnl']),
+                'last_generated' => $brow['last_placed'],
+                'source' => 'bets',
+                'has_bets' => true,
+            );
+        }
+    }
+
+    $dateKeys = array_keys($byDate);
+    rsort($dateKeys);
+    $days_out = array();
+    $totP = 0;
+    $totW = 0;
+    $totL = 0;
+    for ($di = 0; $di < count($dateKeys); $di++) {
+        $entry = $byDate[$dateKeys[$di]];
+        $days_out[] = $entry;
+        $totP += intval($entry['total_picks']);
+        $totW += intval($entry['wins']);
+        $totL += intval($entry['losses']);
+    }
+
     $wl = $totW + $totL;
     $wr = ($wl > 0) ? round(100.0 * $totW / $wl, 2) : 0;
     $tpnl = 0.0;
-    $pr = $mysqli->query("SELECT SUM(COALESCE(pnl,0)) AS s FROM lm_sports_daily_picks WHERE result IS NOT NULL");
+    $pr = $mysqli->query("SELECT SUM(COALESCE(pnl,0)) AS s FROM lm_sports_bets WHERE result IS NOT NULL AND result != ''");
     if ($pr && ($pro = $pr->fetch_assoc())) {
         $tpnl = floatval($pro['s']);
     }

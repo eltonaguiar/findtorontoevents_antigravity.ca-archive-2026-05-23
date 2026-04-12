@@ -1948,7 +1948,7 @@ function fetchPickHistory() {
     document.getElementById('history-content').innerHTML = '<div class="loading">Loading pick history...</div>';
     fetchJson(API_BASE + 'sports_picks.php?action=pick_history&days=30' + sportParam(), function(d) {
         if (!d.ok || !d.days || d.days.length === 0) { document.getElementById('history-content').innerHTML = '<div class="empty-state"><p>No pick history yet' + (currentSport !== 'all' ? ' for this sport' : '') + '</p><p class="text-dim" style="font-size:0.85rem">Daily picks are generated when the odds refresh workflow runs</p></div>'; return; }
-        var html = '<p class="text-dim" style="font-size:0.68rem;line-height:1.45;margin:0 0 0.85rem 0;padding:0.5rem 0.75rem;background:rgba(15,23,42,0.55);border:1px solid var(--border);border-radius:10px;"><strong>Pick History ledger:</strong> <code>lm_sports_daily_picks</code>. All-Time P&amp;L / W-L here are from this table only &mdash; not <code>lm_sports_bets</code> (dashboard bankroll).</p>';
+        var html = '<p class="text-dim" style="font-size:0.68rem;line-height:1.45;margin:0 0 0.85rem 0;padding:0.5rem 0.75rem;background:rgba(15,23,42,0.55);border:1px solid var(--border);border-radius:10px;"><strong>Pick History</strong> merges data from daily picks and paper bets. Rows tagged <span class="badge badge-blue" style="font-size:0.6rem;padding:0.1rem 0.3rem;">BETS</span> came from the auto-placer; <span class="badge badge-green" style="font-size:0.6rem;padding:0.1rem 0.3rem;">PICKS</span> from the daily picks log.</p>';
         if (d.overall) {
             var o = d.overall;
             html += '<div class="stats-grid" style="grid-template-columns:repeat(4,1fr);margin-bottom:1rem">';
@@ -1960,8 +1960,15 @@ function fetchPickHistory() {
         html += '<h3 class="section-title">Daily Pick History</h3>';
         for (var i = 0; i < d.days.length; i++) {
             var day = d.days[i]; var pCls = parseFloat(day.total_pnl) >= 0 ? 'text-green' : 'text-red';
+            var srcBadge = '';
+            if (day.source === 'bets') srcBadge = ' <span class="badge badge-blue" style="font-size:0.6rem;padding:0.1rem 0.3rem;">BETS</span>';
+            else if (day.has_bets) srcBadge = ' <span class="badge badge-green" style="font-size:0.6rem;padding:0.1rem 0.3rem;">PICKS</span><span class="badge badge-blue" style="font-size:0.6rem;padding:0.1rem 0.3rem;margin-left:0.2rem;">BETS</span>';
+            else srcBadge = ' <span class="badge badge-green" style="font-size:0.6rem;padding:0.1rem 0.3rem;">PICKS</span>';
+            var genTime = day.last_generated || '';
+            if (genTime.length > 10) genTime = fmtTime(genTime);
+            else if (genTime.length >= 5) genTime = genTime.substr(11,5) + ' ET';
             html += '<div class="history-day" onclick="loadDayPicks(\'' + day.pick_date + '\')">';
-            html += '<div><span class="day-date">' + day.pick_date + '</span><span class="text-dim" style="margin-left:0.5rem;font-size:0.75rem">Generated: ' + (day.last_generated||'').substr(11,5) + ' UTC</span></div>';
+            html += '<div><span class="day-date">' + day.pick_date + '</span>' + srcBadge + '<span class="text-dim" style="margin-left:0.5rem;font-size:0.75rem">' + genTime + '</span></div>';
             html += '<div class="day-stats"><span>' + day.total_picks + ' picks</span><span>Avg EV: ' + fmtPct(day.avg_ev) + '</span><span class="text-green">W:' + (day.wins||0) + '</span><span class="text-red">L:' + (day.losses||0) + '</span>';
             if (parseInt(day.pending||0) > 0) html += '<span class="text-yellow">' + day.pending + ' pending</span>';
             html += '<span class="' + pCls + '">' + fmtUsd(day.total_pnl) + '</span></div></div>';
@@ -2007,27 +2014,30 @@ function _renderDayPicksTable() {
     html += _thSortable('daypicks', 'result', 'Result', 'Outcome with P&amp;L breakdown: how much was risked, what was won or lost', '_renderDayPicksTable');
     html += '</tr>';
     for (var i = 0; i < data.length; i++) {
-        var p = data[i]; var rCls = p.result === 'won' ? 'text-green' : p.result === 'lost' ? 'text-red' : p.result === 'push' ? 'text-yellow' : 'text-dim';
+        var p = data[i]; var rLow = (p.result || '').toLowerCase();
+        var rCls = rLow === 'won' ? 'text-green' : rLow === 'lost' ? 'text-red' : rLow === 'push' ? 'text-yellow' : rLow === 'void' ? 'text-dim' : 'text-dim';
         var cBadge = p.confidence === 'high' ? 'badge-green' : p.confidence === 'medium' ? 'badge-yellow' : 'badge-blue';
-        var pGd = fmtGameDate(p.game_date, p.commence_time);
+        var pGd = fmtGameDate(p.game_date || p.pick_date, p.commence_time);
         var mktDisplay = mktLabel[p.market] || p.market || '';
         var betAmt = parseFloat(p.bet_amount || p.kelly_bet || 0);
-        var pOdds = parseFloat(p.best_odds || 0);
+        var pOdds = parseFloat(p.best_odds || p.odds || 0);
         var pPnl = parseFloat(p.pnl || 0);
-        // Calculate payout and P/L if result is settled
         var resultHtml = '';
-        if (p.result === 'won') {
+        if (rLow === 'won') {
             var winAmt = betAmt > 0 ? (betAmt * pOdds) - betAmt : pPnl;
             resultHtml = '<strong>WON</strong><div class="result-detail"><span class="rd-risk">Risked ' + fmtUsd(betAmt) + '</span> &rarr; <span class="rd-payout text-green">+' + fmtUsd(winAmt > 0 ? winAmt : pPnl) + ' profit</span></div>';
-        } else if (p.result === 'lost') {
+        } else if (rLow === 'lost') {
             resultHtml = '<strong>LOST</strong><div class="result-detail"><span class="rd-risk">Risked ' + fmtUsd(betAmt) + '</span> &rarr; <span class="rd-payout text-red">-' + fmtUsd(betAmt) + ' lost</span></div>';
-        } else if (p.result === 'push') {
+        } else if (rLow === 'push') {
             resultHtml = '<strong>PUSH</strong><div class="result-detail"><span class="rd-risk">Risked ' + fmtUsd(betAmt) + '</span> &rarr; <span class="rd-payout text-yellow">$0.00 (returned)</span></div>';
+        } else if (rLow === 'void') {
+            resultHtml = '<strong>VOID</strong><div class="result-detail"><span class="rd-risk">Risked ' + fmtUsd(betAmt) + '</span> &rarr; <span class="rd-payout text-dim">$0.00 (voided)</span></div>';
         } else {
             resultHtml = '<strong>PENDING</strong>';
             if (betAmt > 0) resultHtml += '<div class="result-detail"><span class="rd-risk">Risking ' + fmtUsd(betAmt) + '</span></div>';
         }
-        html += '<tr><td>' + (p.sport_short||p.sport) + '</td><td>' + (p.away_team||'') + ' @ ' + (p.home_team||'') + '</td><td><strong>' + pGd + '</strong></td><td>' + mktDisplay + '</td><td><strong>' + (p.outcome_name||'') + '</strong></td><td>' + (p.best_book||'') + '</td><td>' + pOdds.toFixed(2) + '</td><td class="text-green">+' + fmtPct(p.ev_pct) + '</td><td>' + (betAmt > 0 ? fmtUsd(betAmt) : '--') + '</td><td><span class="badge ' + cBadge + '">' + (p.confidence||'') + '</span></td><td class="' + rCls + '">' + resultHtml + '</td></tr>';
+        var srcBadge = p.source === 'bets' ? '<span class="badge badge-blue" style="font-size:0.55rem;padding:0.1rem 0.25rem;vertical-align:middle;margin-left:0.3rem;">BET</span>' : '';
+        html += '<tr><td>' + (p.sport_short||p.sport) + '</td><td>' + (p.away_team||'') + ' @ ' + (p.home_team||'') + '</td><td><strong>' + pGd + '</strong></td><td>' + mktDisplay + '</td><td><strong>' + (p.outcome_name||p.pick||'') + '</strong>' + srcBadge + '</td><td>' + (p.best_book||p.bookmaker||'') + '</td><td>' + pOdds.toFixed(2) + '</td><td class="text-green">+' + fmtPct(p.ev_pct) + '</td><td>' + (betAmt > 0 ? fmtUsd(betAmt) : '--') + '</td><td><span class="badge ' + cBadge + '">' + (p.confidence||'') + '</span></td><td class="' + rCls + '">' + resultHtml + '</td></tr>';
     }
     html += '</table>';
     document.getElementById('history-content').innerHTML = html;
