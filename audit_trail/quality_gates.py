@@ -688,6 +688,17 @@ BLOCKED_SYMBOLS = {
     # Data quality / redenomination blocks (merged from second definition)
     "KATUSDT",  # Token redenomination: entry 0.0108 -> live 0.1408 (13x jump)
     "TRXUSDT",  # -10,064% PnL (103% of ALL negative crypto PnL). Blacklisted 2026-04-02.
+    # 2026-04-11 EQUITY drain symbols — identified by pattern-mining on 1,371
+    # non-crypto closed picks in dashboard_data.json. Our mean-reversion strategies
+    # are shorting uptrending enterprise-software/tech mega-caps at the wrong times.
+    # See updates/2026-04-11-non-crypto-pattern-mining.md (Finding 3).
+    # Combined drain across these 6 symbols: ~-315% PnL across 82 closed picks.
+    "ADBE",  # n=18, 5.6% WR, -85.5% PnL (Software) — single largest equity drain
+    "CRM",   # n=10, 0.0% WR, -66.7% PnL (Software) — zero wins
+    "ACN",   # n=11, 0.0% WR, -56.7% PnL (Consulting) — zero wins
+    "MSFT",  # n=16, 18.8% WR, -48.0% PnL (Software)
+    "PLTR",  # n=12, 16.7% WR, -33.3% PnL (Software)
+    "TSLA",  # n=15, 26.7% WR, -24.4% PnL (Auto/tech)
 }
 
 # ── Dashboard Visibility Filters: Hard-rejects that suppress picks ──
