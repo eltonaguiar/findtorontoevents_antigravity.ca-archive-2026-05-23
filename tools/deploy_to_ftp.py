@@ -368,7 +368,10 @@ def deploy_audit_dashboard(ftp: ftplib.FTP, main_remote_base: str) -> int:
     """Upload audit HTML/JS/data to /audit/ and /audit_dashboard/ (live mirrors common URLs)."""
     base = main_remote_base.rstrip("/")
     local_dir = WORKSPACE / "audit_dashboard"
-    names = ("index.html", "dashboard_enhancements.js", "template.html", "hc_filter.js")
+    # 2026-04-12: added validation_metrics.js per user console report
+    # (was 404 on findtorontoevents.ca/audit because not in this deploy list)
+    names = ("index.html", "dashboard_enhancements.js", "template.html",
+             "hc_filter.js", "validation_metrics.js")
     n = 0
     for name in names:
         local_path = local_dir / name
