@@ -110,3 +110,44 @@ def walk_forward_validation(trade_pnls: List[float], train: int = 12, test: int 
         "avg_oos_pnl": round(sum(f[1] for f in folds) / len(folds), 4),
         "status": "ok",
     }
+
+
+def protocol_gate(
+    trade_count: int,
+    win_rate: float,  # 0.0-1.0
+    profit_factor: float,
+    ci: Dict,
+    mc_prob: float,
+    min_trades: int = 10,
+    min_wr: float = 0.45,
+    min_pf: float = 1.20,
+    min_mc: float = 0.65,
+    min_ci_check: bool = True,  # set False for low-frequency strategies
+) -> Dict:
+    """
+    Standardized protocol gate (keyword-arg version used by new strategy scripts).
+    Returns gate=PASS|FAIL with reason.
+    """
+    reasons = []
+    if trade_count < min_trades:
+        reasons.append(f"insufficient_trades:{trade_count}<{min_trades}")
+    if win_rate < min_wr:
+        reasons.append(f"low_wr:{win_rate:.3f}<{min_wr:.3f}")
+    if profit_factor < min_pf:
+        reasons.append(f"low_pf:{profit_factor:.3f}<{min_pf:.3f}")
+    if mc_prob < min_mc:
+        reasons.append(f"low_mc:{mc_prob:.3f}<{min_mc:.3f}")
+    ci_low = ci.get("ci_low", 0.0) if isinstance(ci, dict) else 0.0
+    if min_ci_check and ci_low < 0:
+        reasons.append(f"ci_lower_negative:{ci_low:.4f}")
+
+    gate = "PASS" if not reasons else "FAIL"
+    return {
+        "gate": gate,
+        "trade_count": trade_count,
+        "win_rate": round(win_rate, 4),
+        "profit_factor": round(profit_factor, 4),
+        "mc_prob": round(mc_prob, 4),
+        "ci_low": round(ci_low, 4),
+        "reasons": reasons,
+    }
