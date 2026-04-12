@@ -8,6 +8,8 @@ on:
     branches: [main]
     paths:
       - 'live-monitor/api/**'
+      - 'live-monitor/*.html'
+      - 'live-monitor/*.js'
       - '.github/workflows/torontoevent-deploy-live-monitor.yml'
   workflow_dispatch:
 
@@ -93,6 +95,17 @@ jobs:
               --ftp-create-dirs --insecure --silent || echo "  WARNING: failed to upload $filename"
           done
 
+          # Deploy HTML/JS frontend files
+          for file in live-monitor/*.html live-monitor/*.js; do
+            [ -f "$file" ] || continue
+            filename=$(basename "$file")
+            echo "  Uploading $filename ..."
+            curl -T "$file" \
+              "ftp://$FTP_SERVER/live-monitor/$filename" \
+              --user "$FTP_USER:$FTP_PASS" \
+              --ftp-create-dirs --insecure --silent || echo "  WARNING: failed to upload $filename"
+          done
+
           echo "=== Deploy complete ==="
 
       - name: Deploy live-monitor/api/ to findtorontoevents.ca (50webs)
@@ -131,6 +144,15 @@ jobs:
             echo "  Uploading $filename ..."
             curl -T "$file" \
               "ftp://ftps2.50webs.com/findtorontoevents.ca/live-monitor/api/$filename" \
+              --user "$FTP_USER:$FTP_PASS" \
+              --ftp-create-dirs --insecure --silent --max-time 30 || echo "  WARNING: failed to upload $filename"
+          done
+          for file in live-monitor/*.html live-monitor/*.js; do
+            [ -f "$file" ] || continue
+            filename=$(basename "$file")
+            echo "  Uploading $filename ..."
+            curl -T "$file" \
+              "ftp://ftps2.50webs.com/findtorontoevents.ca/live-monitor/$filename" \
               --user "$FTP_USER:$FTP_PASS" \
               --ftp-create-dirs --insecure --silent --max-time 30 || echo "  WARNING: failed to upload $filename"
           done
