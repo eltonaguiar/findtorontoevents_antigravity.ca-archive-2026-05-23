@@ -2800,7 +2800,11 @@ async function fetchLivePrices(isAutoRefresh) {
 function _appendLivePnlCards(apiName) {
   const picks = ((D.picks||{}).active||[]);
   const f = typeof getFilters === 'function' ? getFilters() : {};
-  const livePicks = picks.filter(p => p._livePrice).filter(p => typeof matchFilter === 'function' ? matchFilter(p, f) : true);
+  // 2026-04-12: include picks with SERVER-SIDE current_price (not just client-side _livePrice).
+  // Previously only counted ~39 client-enriched picks, excluding 38 equity picks that have
+  // current_price set by the generator but no client-side Yahoo/FMP price. This made Active W/L
+  // show 9/30 (23%) when the true ratio using all priced picks is 41/39 (51%).
+  const livePicks = picks.filter(p => p._livePrice || (p.current_price && p.entry_price)).filter(p => typeof matchFilter === 'function' ? matchFilter(p, f) : true);
   // Also apply score tier filter
   const scoreTier = (el('f-score-tier') || {}).value || '';
   const filteredLive = livePicks.filter(p => {
@@ -2811,7 +2815,19 @@ function _appendLivePnlCards(apiName) {
     if (scoreTier === 'conviction') return s >= 70;
     return true;
   });
-  const activePnls = filteredLive.map(p => p.pnl_pct || 0);
+  // Compute PnL: prefer client-side pnl_pct, fall back to entry/current_price math
+  const activePnls = filteredLive.map(p => {
+    if (p.pnl_pct != null && p.pnl_pct !== 0) return p.pnl_pct;
+    var entry = Number(p.entry_price || 0);
+    var current = Number(p.current_price || p._livePrice || 0);
+    if (entry > 0 && current > 0) {
+      var dir = String(p.direction || '').toUpperCase();
+      return (dir === 'SHORT' || dir === 'SELL')
+        ? (entry - current) / entry * 100
+        : (current - entry) / entry * 100;
+    }
+    return 0;
+  });
   if (activePnls.length > 0) {
     const avgActivePnl = activePnls.reduce((a,b) => a+b, 0) / activePnls.length;
     const positiveCount = activePnls.filter(p => p > 0).length;
