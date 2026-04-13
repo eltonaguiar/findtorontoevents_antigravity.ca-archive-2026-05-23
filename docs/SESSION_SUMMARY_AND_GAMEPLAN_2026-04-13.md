@@ -1,0 +1,201 @@
+# Session Summary & Gameplan
+
+**Session Date:** April 11–13, 2026  
+**Last Updated:** 2026-04-13 7:39 PM EDT  
+**Author:** Cursor Cloud Agent  
+**Reports Produced:** 8 analysis documents committed to `docs/`
+
+---
+
+## What We Did This Session
+
+### 1. Environment Setup (Apr 11)
+- Set up dev environment: npm, Python deps, Playwright, local server
+- Added `## Cursor Cloud specific instructions` to `AGENTS.md`
+- Built and tested 2-hour timeframe stats panel for audit dashboard Overview tab
+
+### 2. Strategy Ban Cross-Check (Apr 11)
+- Cross-checked all BLOCKED/PROBATION/DEMOTED strategies against `recent_closed`
+- Found 3 wrongly blocked strategies with winning recent performance:
+  - `kimi_signal_tracking`: BLOCKED but 81.8% WR on 11 crypto trades
+  - `signal_validation`: BLOCKED but 64.7% WR on 17 trades
+  - `crypto_ml_edge`: PROBATION reason "zero closed picks" — now has 5 at 80% WR
+- **Report:** `docs/STRATEGY_BAN_CROSSCHECK_2026-04-11.md`
+
+### 3. Deep Edge Analysis by Asset Class (Apr 11)
+- Analyzed 3,500 closed picks across 7 asset classes
+- Found compound filters that dramatically improve WR:
+  - Crypto LONG + Score≥65 + 4-24h hold: 87.9% WR (vs 52.8% baseline)
+  - Equity Score≥50: flips -413% loser into +151% winner
+- Identified best/worst strategies, symbols, time-of-day windows
+- **Report:** `docs/EDGE_ANALYSIS_BY_ASSET_CLASS_2026-04-11.md`
+
+### 4. Full Quant Forensic Review (Apr 11)
+- 6 critical code bugs found (daily block bypassed, DSR threshold inconsistency, synthetic MFE/MAE, no HWM drawdown, Kelly default n=100, ConfluenceEngine not wired)
+- Strategy kill list (11), symbol blacklist (6), amplify list (8)
+- TP/SL blueprint with regime multipliers and multi-tier stop hierarchy
+- **Report:** `docs/QUANT_FORENSIC_REVIEW_2026-04-11.md`
+
+### 5. Strategy Drift Analysis (Apr 12)
+- Walk-forward validation: 0/5 pass anti-overfit
+- Forward test portfolios: 8 portfolios, 0 trades in 19 days (pipeline broken)
+- `enhanced_ml_A_xgboost`: 41% → 22% WR (-18.5pp collapse)
+- `volume_spike_breakout`: 52% → 21% WR (-31pp collapse)
+- **Report:** `docs/DRIFT_ANALYSIS_2026-04-12.md`
+
+### 6. DNA Mutation & Backtest Reform (Apr 12)
+- Existing mutations are profitable (56% WR) but only 2.8% of picks
+- Symbol-locking converts losing strategies into winners (e.g., `enhanced_ml_A_xgboost` SEIUSDT 90% WR vs TRXUSDT 0%)
+- Proposed regime-conditional backtesting, shorter walk-forward windows
+- **Report:** `docs/DNA_MUTATION_BACKTEST_REFORM_2026-04-12.md`
+
+### 7. True Edge Finding (Apr 12)
+- Discovered `st_fear_greed_contrarian` via `claude_gainer_st` is the only strategy with 83% day-WR consistency
+- Proved the "934% crypto PnL" was concentrated in 3 days (regime match, not stable alpha)
+- Found 100% of picks have `regime = UNKNOWN` — regime detector not wired to storage
+- **Report:** `docs/TRUE_EDGE_FINDING_2026-04-12.md`
+
+### 8. System Health Review (Apr 13)
+- Alpha Engine XGBoost 20 days stale
+- `ml_crypto_predictor`: -29,375% PnL on 5,347 picks (largest single loss source)
+- 25 CI failures from unresolved merge conflict in `swarm_weights.json`
+- Binance 451 blocking price resolution
+- 9 HIGH performance alerts, 52 dead systems
+- **Report:** `docs/SYSTEM_HEALTH_REVIEW_2026-04-13.md`
+
+### 9. Root Cause Analysis: Why E[R] < 0 (Apr 13–14)
+- **Root Cause 1:** Train-serve feature misalignment (39 training features, 41 inference values)
+- **Root Cause 2:** 9+ dead features (0% real data at inference — `ml_score`, `volume_ratio`, `rsi_at_entry` all empty)
+- **Root Cause 3:** Confidence miscalibration (Cohen's d = 0.011; conf=1.0 achieves 44% WR)
+- **Root Cause 4:** TIME_EXIT contamination (22.9% of picks are timeouts masking real edge)
+- Only `strat_fwd_wr` (d=0.537) and `trust_score` (d=0.329) actually predict outcomes
+- **Report:** `docs/ROOT_CAUSE_NEGATIVE_EXPECTANCY_2026-04-14.md`
+
+### 10. Data Source Reconciliation (Apr 14)
+- Explained why `real_edge_analysis.py` (PF 0.38) and dashboard analysis (PF 1.41) contradict:
+  - alpha_engine data: 82% `quan_engine_scalp` → PF 0.38 (subsystem view)
+  - Dashboard payload: 15% `quan_engine_scalp`, diverse sources → PF 1.41 (platform view)
+- Both correct, different datasets
+- **Report:** `docs/DATA_SOURCE_RECONCILIATION_2026-04-14.md`
+
+---
+
+## Key Insights (Ranked by Impact)
+
+### The 4 Root Causes of Negative Expectancy
+
+| # | Root Cause | Evidence | Impact |
+|---|-----------|----------|--------|
+| **1** | `quan_engine_scalp` dominates alpha_engine at 82% volume with PF 0.38 | 3,392 losing picks at 33.5% WR | Single largest capital drain |
+| **2** | TIME_EXIT contamination (23-31% of picks are timeouts) | WR inflated by 12.5pp; MFE/MAE stats contaminated | Every metric is wrong until filtered |
+| **3** | ML pipeline broken: 39 vs 41 features, 0% `ml_score` coverage, dead features | Train-serve misalignment; model outputs noise | ML scoring contributes zero alpha |
+| **4** | Confidence is not calibrated (d=0.011, conf=1.0 → 44% WR) | Every downstream system using confidence for sizing/filtering is noise | Sizing decisions are random |
+
+### What Actually Has Edge (Verified)
+
+| Slice | Data Source | N | WR | PF | Bootstrap P(PF>1) | Beats Random? |
+|-------|-----------|---|-----|-----|-------------------|-------------|
+| Crypto LONG Score≥50 (definitive exits, dashboard) | Payload | 593 | 53.8% | 2.67 | 100% | ✅ |
+| Crypto (definitive, dashboard) | Payload | 1,274 | 46.4% | 1.88 | 100% | ✅ |
+| Forex (definitive, dashboard) | Payload | 289 | 82.4% | 12.02 | 100% | ✅ |
+| Equity Score≥50 (dashboard) | Payload | 177 | 57.6% | 1.65 | 97% | ✅ |
+| alpha_engine overall | alpha_engine | 4,157 | ~35% | 0.38 | 0% | ❌ |
+| `quan_engine_scalp` | alpha_engine | 3,392 | 33.5% | 0.38 | 0% | ❌ |
+
+### What's Broken
+
+| System/Component | Problem | Status |
+|-----------------|---------|--------|
+| `quan_engine_scalp` | 82% of alpha_engine volume, PF 0.38 | **PAUSE IMMEDIATELY** |
+| `stocks_competition` | -317% PnL on 371 picks | **KILL** |
+| `ml_crypto_pred` | -125% PnL, 27% WR; plus -29,375% across 5,347 picks (full system data) | **KILL** |
+| `enhanced_ml_A_xgboost` | 0% winning days, -113% PnL, 28% WR | **KILL** |
+| `Value + Quality` | 6.2% WR on 48 equity picks | **KILL** |
+| Alpha Engine XGBoost | 20 days without retraining | **RETRAIN** |
+| `is_daily_blocked()` | Hardcoded `return False` — risk control bypassed | **FIX** |
+| `swarm_weights.json` | Unresolved merge conflict → 25 CI failures | **FIX** |
+| Binance API | HTTP 451 on all mirrors → price resolution broken | **ADD FALLBACK** |
+| Forward test portfolios | 8 portfolios, 0 trades in 19 days | **WIRE TO PIPELINE** |
+| `regime_at_entry` | 0% of picks have regime data stored | **ADD TO SCANNER** |
+
+---
+
+## Gameplan
+
+### Phase 1 — Stop the Bleeding (Do This Week)
+
+| # | Action | File(s) | Expected Impact |
+|---|--------|---------|----------------|
+| 1.1 | **Pause `quan_engine_scalp`** — add to `BLOCKED_SYSTEMS` or disable in scanner config | `alpha_engine/scanner.py`, `config.py` | Stops 3,392 losing picks from being generated |
+| 1.2 | **Kill `stocks_competition`**, `ml_crypto_pred`, `enhanced_ml_A_xgboost`, `Value + Quality` | Respective source files or system blocklist | Saves ~700%+ cumulative PnL drain |
+| 1.3 | **Resolve merge conflict** in `meta_strategy/data/swarm_weights.json` | Git resolve | Unblocks 25+ CI jobs |
+| 1.4 | **Re-enable daily risk block** — remove `return False` patch | `alpha_engine/risk_controls.py` | Restores circuit breaker |
+| 1.5 | **Normalize direction labels** — BUY→LONG, SELL→SHORT at write time | `alpha_engine/scanner.py` at `open_pick()` | Fixes downstream analysis confusion |
+| 1.6 | **Exclude TIME_EXIT from WR/PF calculations** in dashboard and reporting | `audit_trail/dashboard_generator.py` | Honest metrics visible to users |
+
+### Phase 2 — Fix the ML Pipeline (Next 1-2 Weeks)
+
+| # | Action | File(s) | Expected Impact |
+|---|--------|---------|----------------|
+| 2.1 | **Align FEATURES list with inference vector** (39 → 41 or 41 → 39) | `alpha_engine/ml_ranker.py` L359-422, L2462-2473 | ML predictions stop being corrupted |
+| 2.2 | **Retrain Alpha Engine XGBoost** with only features that have real live data | `alpha_engine/ml_ranker.py`, training pipeline | Model only uses informative features |
+| 2.3 | **Store `ml_score` on picks** at entry time | `alpha_engine/scanner.py` at `open_pick()` | Enables ML-based scoring to function |
+| 2.4 | **Store `ml_features_at_entry`** on every pick | Same | Enables post-hoc feature diagnosis |
+| 2.5 | **Store `regime_at_entry`** on every pick | `alpha_engine/scanner.py` + `regime_detector.py` | Enables regime-conditional analysis |
+| 2.6 | **Recalibrate confidence** using isotonic regression or replace with `strat_fwd_wr` | `alpha_engine/model_calibration.py` | Confidence becomes meaningful |
+| 2.7 | **Fix `adaptive_tp_sl.py`** to exclude TIME_EXIT from MFE/MAE stats | `alpha_engine/adaptive_tp_sl.py:185` | TP targets no longer diluted by timeouts |
+
+### Phase 3 — Amplify What Works (Next 2-4 Weeks)
+
+| # | Action | Expected Impact |
+|---|--------|----------------|
+| 3.1 | Increase allocation to `claude_gainer_st` / `st_fear_greed_contrarian` | Amplifies proven 65.8% WR system |
+| 3.2 | Unblock `kimi_signal_tracking` and `signal_validation` | Adds winning strategies back |
+| 3.3 | Symbol-lock strategies to their winning symbols (e.g., `enhanced_ml_A_xgboost` to SEIUSDT/TIAUSDT only) | Converts losers into winners |
+| 3.4 | Deploy inverse mutations on top 5 losers (paper trade 2 weeks first) | Theoretical +518% PnL recovery |
+| 3.5 | Wire forward test portfolios to live scanner | Enables real-time validation |
+| 3.6 | Add Bybit/OKX price fallback for Binance 451 | Restores price resolution |
+
+### Phase 4 — Structural Improvements (Ongoing)
+
+| # | Action | Expected Impact |
+|---|--------|----------------|
+| 4.1 | Implement regime-conditional backtesting (14d windows for crypto) | Reduces backtest-to-live drift |
+| 4.2 | Add cross-asset features (DXY, VIX, oil futures) to scoring | Regime awareness |
+| 4.3 | Require 100+ forward trades before strategy promotion (up from 10) | Higher bar prevents overfit strategies |
+| 4.4 | Add rolling WR drift auto-pause (15pp decay → auto-disable) | Catches dying strategies before they drain |
+| 4.5 | Implement proper HWM drawdown tracking | Accurate risk measurement |
+| 4.6 | Cull strategy zoo to <100 active files (from 658) | Maintainability |
+
+---
+
+## Reports Committed to Main
+
+| File | Date | Topic |
+|------|------|-------|
+| `docs/STRATEGY_BAN_CROSSCHECK_2026-04-11.md` | Apr 11 | Wrongly blocked strategies |
+| `docs/EDGE_ANALYSIS_BY_ASSET_CLASS_2026-04-11.md` | Apr 11 | Deep edge by asset class |
+| `docs/QUANT_FORENSIC_REVIEW_2026-04-11.md` | Apr 11 | Full quant review (bugs, TP/SL, sizing) |
+| `docs/DRIFT_ANALYSIS_2026-04-12.md` | Apr 12 | Backtest vs forward drift |
+| `docs/DNA_MUTATION_BACKTEST_REFORM_2026-04-12.md` | Apr 12 | Mutation & backtesting reform |
+| `docs/TRUE_EDGE_FINDING_2026-04-12.md` | Apr 12 | Real edge vs regime luck |
+| `docs/SYSTEM_HEALTH_REVIEW_2026-04-13.md` | Apr 13 | CI failures, ML health, silent failures |
+| `docs/ROOT_CAUSE_NEGATIVE_EXPECTANCY_2026-04-14.md` | Apr 13-14 | 4 root causes of E[R]<0 |
+| `docs/DATA_SOURCE_RECONCILIATION_2026-04-14.md` | Apr 14 | Why analyses contradict |
+| `docs/SESSION_SUMMARY_AND_GAMEPLAN_2026-04-13.md` | Apr 13 | **This document** |
+
+---
+
+## Critical Warnings
+
+1. **Never analyze data without stating the source.** `alpha_engine/data/closed_picks.json` (82% quan_engine_scalp) and `dashboard_payload.json recent_closed` (15% quan_engine_scalp) tell fundamentally different stories.
+
+2. **Mercury's outputs are untrustworthy.** Fabricated PR #145, fictional file paths, n=19 conclusions presented as findings. Do not implement any Mercury-proposed code without verifying the file paths exist.
+
+3. **The "proven edge" strategies are NOT permanently proven.** `st_fear_greed_contrarian` went from 83% day-WR to PF 0.68 in 48 hours. Adaptive strategy weighting is essential — static rankings decay within days.
+
+4. **No single metric tells the whole story.** WR alone is useless (timeouts inflate it). PF alone is useless (outliers inflate it). Always report WR + PF + bootstrap CI + beats-random + Kelly + which data source.
+
+---
+
+*Last updated: 2026-04-13 7:39 PM EDT*
