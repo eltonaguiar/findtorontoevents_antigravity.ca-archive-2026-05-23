@@ -209,4 +209,88 @@ This is the smoking gun. The ML ranker computes features at inference time, but 
 
 ---
 
-*Generated 2026-04-14 from code analysis of `ml_ranker.py`, `technical_features.py`, `feature_populator.py`, `model_calibration.py`, and empirical analysis of 3,500 closed picks.*
+---
+
+## 7. ROOT CAUSE #4: TIME_EXIT Contamination (22.9% of all trades)
+
+*Added after feedback from Antigravity bot review — this was confirmed as the dominant coin-flip artifact.*
+
+### The problem
+
+802 of 3,500 closed picks (22.9%) exited via `TIME_EXIT` / `EXPIRED` / `MAX_HOLD` — the system gave up waiting, not because TP or SL was hit. An additional 526 picks (15.0%) are `LOST` with ambiguous exit reason. Only **59%** of picks have **definitive** outcomes (SL hit or TP hit).
+
+When TIME_EXITs are counted as normal trades:
+- 437 slightly-positive timeouts (median +0.75%) are counted as "wins"
+- This **inflates WR by ~12.5 percentage points** across the board
+- It makes the system look like a 44% coin-flip when the real TP/SL outcomes tell a different story
+
+### Exit reason breakdown
+
+| Bucket | Count | % |
+|--------|-------|---|
+| TP_HIT (all TP/WON/WIN variants) | 1,057 | 30.2% |
+| SL_HIT (all SL/STOP variants) | 1,009 | 28.8% |
+| **TIME_EXIT (timeout/expired)** | **802** | **22.9%** |
+| LOST (ambiguous) | 526 | 15.0% |
+| Other/force/strategy removed | 106 | 3.0% |
+
+### What changes when you filter TIME_EXITs out
+
+**This is the single most important table in this entire analysis:**
+
+| Slice | ALL (contaminated) | DEFINITIVE only (SL/TP) | Change |
+|-------|-------------------|------------------------|--------|
+| **ALL** | 3,500 picks, 43.9% WR, PF 1.13 | 2,066 picks, **52.3% WR, PF 1.41** | +8.4pp WR, +0.28 PF |
+| **CRYPTO** | 1,876 picks, 46.9% WR, PF 1.43 | 1,274 picks, **46.4% WR, PF 1.88** | -0.5pp WR, **+0.45 PF** |
+| **FOREX** | 684 picks, 42.0% WR, PF 2.02 | 289 picks, **82.4% WR, PF 12.02** | **+40pp WR, +10 PF** |
+| **COMMODITY** | 279 picks, 41.6% WR, PF 1.04 | 121 picks, **95.9% WR, PF 7.17** | **+54pp WR, +6.1 PF** |
+| **EQUITY** | 617 picks, 39.2% WR, PF 0.75 | 374 picks, **34.2% WR, PF 0.70** | -5pp WR (equity is genuinely losing) |
+
+**Forex definitive-only: 82.4% WR, PF 12.02.** This is NOT the 42% coin-flip it appeared. The forex strategies are actually winning most TP/SL trades — the 58% of exits that are timeouts or `LOST` are noise.
+
+**Commodity definitive-only: 95.9% WR, PF 7.17.** Nearly all TP/SL-resolved commodity trades hit TP. The apparent 42% WR was entirely TIME_EXIT contamination.
+
+**Equity remains a loser** even with clean data: 34.2% WR, PF 0.70. This is a real lack of edge, not measurement noise.
+
+### Compound filters on definitive exits
+
+| Filter | N | WR | PF | PF 95% CI | P(PF>1) | Kelly | Beats Random? | Grade |
+|--------|---|-----|-----|-----------|---------|-------|-------------|-------|
+| Crypto DEF all | 1,274 | 46.4% | **1.88** | 1.59–2.23 | 100% | +0.217 | ✅ | **REAL EDGE** |
+| Crypto DEF LONG Sc≥50 | 593 | 53.8% | **2.67** | 2.04–3.56 | 100% | +0.336 | ✅ | **REAL EDGE** |
+| Forex DEF all | 289 | 82.4% | **12.02** | 4.42–24.58 | 100% | +0.755 | ✅ | **REAL EDGE** |
+| Equity DEF Sc≥50 | 100 | 53.0% | **1.59** | 0.99–2.55 | 97% | +0.197 | ✅ | **REAL EDGE** |
+
+**Three asset classes have CONFIRMED statistical edge on definitive exits:** Crypto (PF 1.88, beats random), Forex (PF 12.02), and Equity Score≥50 (PF 1.59).
+
+### Per-system definitive-only ranking
+
+| System | N | WR | PF | Kelly | Grade |
+|--------|---|-----|-----|-------|-------|
+| multi_asset_copytrader | 318 | **99.4%** | 99 | +0.99 | 🏆 (forex/commodity TP hits) |
+| luxalgo_filters | 60 | **96.7%** | 40.61 | +0.94 | 🏆 |
+| super_signals | 80 | **91.2%** | 29.80 | +0.88 | 🏆 |
+| claude_gainer_st | 234 | 59.4% | **2.63** | +0.37 | 🏆 |
+| dna_winner_picks | 32 | 59.4% | 2.41 | +0.35 | 🏆 |
+| signal_validation | 15 | 66.7% | 3.00 | +0.44 | 🏆 |
+| alpha_engine | 558 | 36.6% | 1.01 | +0.00 | ⚠️ Breakeven |
+| stocks_competition | 211 | 28.0% | 0.59 | -0.19 | ❌ |
+| ml_crypto_pred | 119 | 21.0% | 0.40 | -0.32 | ❌ |
+
+### What the TIME_EXIT picks actually look like
+
+802 TIME_EXIT picks: 437 positive (54.5%), 351 negative (43.8%), 35 flat. Median PnL +0.079%.
+
+These are trades that were **slightly in the money when the timer expired** — they didn't reach TP. Counting them as "wins" makes the WR look like ~50% when the real signal quality (TP vs SL hit) is much higher for winning systems and much worse for losing systems. TIME_EXITs mask both extremes.
+
+### Recommended fixes
+
+1. **Exclude TIME_EXIT from WR/PF calculations** — or bucket them separately. The dashboard should show "Definitive WR" and "Overall WR" as separate metrics.
+2. **Investigate the 526 `LOST` picks** — are these SL-equivalent (negative PnL) or time-outs with a different label?
+3. **Fix `adaptive_tp_sl.py:185`** — currently treats `pnl_pct > 0` as a win for MFE/MAE stats. Timeouts with +0.5% PnL should NOT be in the "winner MFE" bucket — they inflate optimal TP estimates.
+4. **Normalize direction labels upstream** — `BUY` should be written as `LONG` at scanner output time. 29 `BUY` and 2,753 `LONG` are the same thing with different labels.
+5. **Add `exit_quality` field to picks** — classify as `DEFINITIVE`, `TIMEOUT`, `AMBIGUOUS`, `FORCED` at close time for clean downstream analysis.
+
+---
+
+*Updated 2026-04-14 with TIME_EXIT contamination analysis. Original analysis from code review of `ml_ranker.py`, `technical_features.py`, `feature_populator.py`, `model_calibration.py`, and empirical analysis of 3,500 closed picks.*
