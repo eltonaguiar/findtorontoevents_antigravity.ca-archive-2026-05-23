@@ -1,11 +1,11 @@
 {
-  "generated_at": "2026-04-12T12:47:20.874002+00:00",
+  "generated_at": "2026-04-13T03:00:22.641236+00:00",
   "criteria": {
     "min_trades": 10,
     "max_win_rate_pct": 40.0,
     "max_total_pnl_pct": -10.0
   },
-  "total_losers_found": 12,
+  "total_losers_found": 15,
   "total_mutations_created": 0,
   "loser_strategies": [
     {
@@ -54,6 +54,51 @@
       "recommendation": "STRONG INVERSE -- 93.8% WR when flipped"
     },
     {
+      "original": "enhanced_ml_A_xgboost",
+      "original_stats": {
+        "trades": 140,
+        "wr": 28.6,
+        "pnl": -80.0,
+        "avg_pnl": -0.571
+      },
+      "inverse_backtest": {
+        "trades": 140,
+        "wr": 71.4,
+        "pnl": 120.0,
+        "avg_pnl": 0.857,
+        "wins": 100,
+        "losses": 40,
+        "best_trade": 2.0,
+        "worst_trade": -2.0
+      },
+      "inverse_tighter_backtest": {
+        "trades": 140,
+        "wr": 71.4,
+        "pnl": 84.0,
+        "avg_pnl": 0.6,
+        "wins": 100,
+        "losses": 40,
+        "best_trade": 1.4,
+        "worst_trade": -1.4
+      },
+      "inverse_wider_backtest": {
+        "trades": 140,
+        "wr": 71.4,
+        "pnl": 180.0,
+        "avg_pnl": 1.286,
+        "wins": 100,
+        "losses": 40,
+        "best_trade": 3.0,
+        "worst_trade": -3.0
+      },
+      "mutations": [
+        "inverse_enhanced_ml_A_xgboost",
+        "inverse_enhanced_ml_A_xgboost_tighter",
+        "inverse_enhanced_ml_A_xgboost_wider"
+      ],
+      "recommendation": "STRONG INVERSE -- 71.4% WR when flipped"
+    },
+    {
       "original": "Consecutive Beats",
       "original_stats": {
         "trades": 39,
@@ -97,51 +142,6 @@
         "inverse_Consecutive Beats_wider"
       ],
       "recommendation": "STRONG INVERSE -- 74.4% WR when flipped"
-    },
-    {
-      "original": "enhanced_ml_A_xgboost",
-      "original_stats": {
-        "trades": 135,
-        "wr": 31.1,
-        "pnl": -60.0,
-        "avg_pnl": -0.444
-      },
-      "inverse_backtest": {
-        "trades": 135,
-        "wr": 68.9,
-        "pnl": 102.0,
-        "avg_pnl": 0.756,
-        "wins": 93,
-        "losses": 42,
-        "best_trade": 2.0,
-        "worst_trade": -2.0
-      },
-      "inverse_tighter_backtest": {
-        "trades": 135,
-        "wr": 68.9,
-        "pnl": 71.4,
-        "avg_pnl": 0.529,
-        "wins": 93,
-        "losses": 42,
-        "best_trade": 1.4,
-        "worst_trade": -1.4
-      },
-      "inverse_wider_backtest": {
-        "trades": 135,
-        "wr": 68.9,
-        "pnl": 153.0,
-        "avg_pnl": 1.133,
-        "wins": 93,
-        "losses": 42,
-        "best_trade": 3.0,
-        "worst_trade": -3.0
-      },
-      "mutations": [
-        "inverse_enhanced_ml_A_xgboost",
-        "inverse_enhanced_ml_A_xgboost_tighter",
-        "inverse_enhanced_ml_A_xgboost_wider"
-      ],
-      "recommendation": "STRONG INVERSE -- 68.9% WR when flipped"
     },
     {
       "original": "Earnings Drift",
@@ -189,6 +189,96 @@
       "recommendation": "STRONG INVERSE -- 84.2% WR when flipped"
     },
     {
+      "original": "volume_spike_breakout",
+      "original_stats": {
+        "trades": 41,
+        "wr": 24.4,
+        "pnl": -52.58,
+        "avg_pnl": -1.282
+      },
+      "inverse_backtest": {
+        "trades": 41,
+        "wr": 75.6,
+        "pnl": 52.15,
+        "avg_pnl": 1.272,
+        "wins": 31,
+        "losses": 10,
+        "best_trade": 3.75,
+        "worst_trade": -3.75
+      },
+      "inverse_tighter_backtest": {
+        "trades": 41,
+        "wr": 75.6,
+        "pnl": 36.5,
+        "avg_pnl": 0.89,
+        "wins": 31,
+        "losses": 10,
+        "best_trade": 2.625,
+        "worst_trade": -2.625
+      },
+      "inverse_wider_backtest": {
+        "trades": 41,
+        "wr": 75.6,
+        "pnl": 78.22,
+        "avg_pnl": 1.908,
+        "wins": 31,
+        "losses": 10,
+        "best_trade": 5.625,
+        "worst_trade": -5.625
+      },
+      "mutations": [
+        "inverse_volume_spike_breakout",
+        "inverse_volume_spike_breakout_tighter",
+        "inverse_volume_spike_breakout_wider"
+      ],
+      "recommendation": "STRONG INVERSE -- 75.6% WR when flipped"
+    },
+    {
+      "original": "extreme_fear",
+      "original_stats": {
+        "trades": 12,
+        "wr": 16.7,
+        "pnl": -39.45,
+        "avg_pnl": -3.288
+      },
+      "inverse_backtest": {
+        "trades": 12,
+        "wr": 83.3,
+        "pnl": 42.59,
+        "avg_pnl": 3.549,
+        "wins": 10,
+        "losses": 2,
+        "best_trade": 5.725,
+        "worst_trade": -5.0
+      },
+      "inverse_tighter_backtest": {
+        "trades": 12,
+        "wr": 83.3,
+        "pnl": 29.81,
+        "avg_pnl": 2.484,
+        "wins": 10,
+        "losses": 2,
+        "best_trade": 4.008,
+        "worst_trade": -3.5
+      },
+      "inverse_wider_backtest": {
+        "trades": 12,
+        "wr": 83.3,
+        "pnl": 63.89,
+        "avg_pnl": 5.324,
+        "wins": 10,
+        "losses": 2,
+        "best_trade": 8.588,
+        "worst_trade": -7.501
+      },
+      "mutations": [
+        "inverse_extreme_fear",
+        "inverse_extreme_fear_tighter",
+        "inverse_extreme_fear_wider"
+      ],
+      "recommendation": "GOOD INVERSE -- 83.3% WR, +42.59% PnL"
+    },
+    {
       "original": "ML Ranker",
       "original_stats": {
         "trades": 44,
@@ -232,51 +322,6 @@
         "inverse_ML Ranker_wider"
       ],
       "recommendation": "STRONG INVERSE -- 68.2% WR when flipped"
-    },
-    {
-      "original": "st_bb_squeeze_expansion",
-      "original_stats": {
-        "trades": 53,
-        "wr": 28.3,
-        "pnl": -26.5,
-        "avg_pnl": -0.5
-      },
-      "inverse_backtest": {
-        "trades": 53,
-        "wr": 71.7,
-        "pnl": 20.71,
-        "avg_pnl": 0.391,
-        "wins": 38,
-        "losses": 15,
-        "best_trade": 1.669,
-        "worst_trade": -1.449
-      },
-      "inverse_tighter_backtest": {
-        "trades": 53,
-        "wr": 71.7,
-        "pnl": 14.5,
-        "avg_pnl": 0.274,
-        "wins": 38,
-        "losses": 15,
-        "best_trade": 1.169,
-        "worst_trade": -1.014
-      },
-      "inverse_wider_backtest": {
-        "trades": 53,
-        "wr": 71.7,
-        "pnl": 31.07,
-        "avg_pnl": 0.586,
-        "wins": 38,
-        "losses": 15,
-        "best_trade": 2.504,
-        "worst_trade": -2.173
-      },
-      "mutations": [
-        "inverse_st_bb_squeeze_expansion",
-        "inverse_st_bb_squeeze_expansion_tighter",
-        "inverse_st_bb_squeeze_expansion_wider"
-      ],
-      "recommendation": "GOOD INVERSE -- 71.7% WR, +20.71% PnL"
     },
     {
       "original": "hh-hl-scout",
@@ -369,94 +414,94 @@
       "recommendation": "GOOD INVERSE -- 83.3% WR, +25.04% PnL"
     },
     {
-      "original": "extreme_fear",
-      "original_stats": {
-        "trades": 13,
-        "wr": 30.8,
-        "pnl": -21.7,
-        "avg_pnl": -1.669
-      },
-      "inverse_backtest": {
-        "trades": 13,
-        "wr": 69.2,
-        "pnl": 27.56,
-        "avg_pnl": 2.12,
-        "wins": 9,
-        "losses": 4,
-        "best_trade": 5.725,
-        "worst_trade": -5.0
-      },
-      "inverse_tighter_backtest": {
-        "trades": 13,
-        "wr": 69.2,
-        "pnl": 19.29,
-        "avg_pnl": 1.484,
-        "wins": 9,
-        "losses": 4,
-        "best_trade": 4.008,
-        "worst_trade": -3.5
-      },
-      "inverse_wider_backtest": {
-        "trades": 13,
-        "wr": 69.2,
-        "pnl": 41.34,
-        "avg_pnl": 3.18,
-        "wins": 9,
-        "losses": 4,
-        "best_trade": 8.588,
-        "worst_trade": -7.501
-      },
-      "mutations": [
-        "inverse_extreme_fear",
-        "inverse_extreme_fear_tighter",
-        "inverse_extreme_fear_wider"
-      ],
-      "recommendation": "GOOD INVERSE -- 69.2% WR, +27.56% PnL"
-    },
-    {
       "original": "st_bb_squeeze_expansion",
       "original_stats": {
-        "trades": 36,
-        "wr": 30.6,
-        "pnl": -15.43,
-        "avg_pnl": -0.429
+        "trades": 35,
+        "wr": 25.7,
+        "pnl": -21.49,
+        "avg_pnl": -0.614
       },
       "inverse_backtest": {
-        "trades": 36,
-        "wr": 69.4,
-        "pnl": 15.38,
-        "avg_pnl": 0.427,
-        "wins": 25,
-        "losses": 11,
+        "trades": 35,
+        "wr": 74.3,
+        "pnl": 18.31,
+        "avg_pnl": 0.523,
+        "wins": 26,
+        "losses": 9,
         "best_trade": 1.669,
-        "worst_trade": -1.044
+        "worst_trade": -0.995
       },
       "inverse_tighter_backtest": {
-        "trades": 36,
-        "wr": 69.4,
-        "pnl": 10.77,
-        "avg_pnl": 0.299,
-        "wins": 25,
-        "losses": 11,
+        "trades": 35,
+        "wr": 74.3,
+        "pnl": 12.81,
+        "avg_pnl": 0.366,
+        "wins": 26,
+        "losses": 9,
         "best_trade": 1.169,
-        "worst_trade": -0.731
+        "worst_trade": -0.696
       },
       "inverse_wider_backtest": {
-        "trades": 36,
-        "wr": 69.4,
-        "pnl": 23.08,
-        "avg_pnl": 0.641,
-        "wins": 25,
-        "losses": 11,
+        "trades": 35,
+        "wr": 74.3,
+        "pnl": 27.46,
+        "avg_pnl": 0.785,
+        "wins": 26,
+        "losses": 9,
         "best_trade": 2.504,
-        "worst_trade": -1.566
+        "worst_trade": -1.492
       },
       "mutations": [
         "inverse_st_bb_squeeze_expansion",
         "inverse_st_bb_squeeze_expansion_tighter",
         "inverse_st_bb_squeeze_expansion_wider"
       ],
-      "recommendation": "MODERATE INVERSE -- 69.4% WR, marginal edge"
+      "recommendation": "MODERATE INVERSE -- 74.3% WR, marginal edge"
+    },
+    {
+      "original": "macd_rsi_confluence",
+      "original_stats": {
+        "trades": 35,
+        "wr": 37.1,
+        "pnl": -17.98,
+        "avg_pnl": -0.514
+      },
+      "inverse_backtest": {
+        "trades": 35,
+        "wr": 62.9,
+        "pnl": 25.34,
+        "avg_pnl": 0.724,
+        "wins": 22,
+        "losses": 13,
+        "best_trade": 2.834,
+        "worst_trade": -2.0
+      },
+      "inverse_tighter_backtest": {
+        "trades": 35,
+        "wr": 62.9,
+        "pnl": 17.74,
+        "avg_pnl": 0.507,
+        "wins": 22,
+        "losses": 13,
+        "best_trade": 1.984,
+        "worst_trade": -1.4
+      },
+      "inverse_wider_backtest": {
+        "trades": 35,
+        "wr": 62.9,
+        "pnl": 38.01,
+        "avg_pnl": 1.086,
+        "wins": 22,
+        "losses": 13,
+        "best_trade": 4.251,
+        "worst_trade": -3.0
+      },
+      "mutations": [
+        "inverse_macd_rsi_confluence",
+        "inverse_macd_rsi_confluence_tighter",
+        "inverse_macd_rsi_confluence_wider"
+      ],
+      "recommendation": "GOOD INVERSE -- 62.9% WR, +25.34% PnL"
     },
     {
       "original": "extreme_oversold_bounce",
@@ -549,6 +594,51 @@
       "recommendation": "MODERATE INVERSE -- 76.9% WR, marginal edge"
     },
     {
+      "original": "rsi_bounce",
+      "original_stats": {
+        "trades": 11,
+        "wr": 18.2,
+        "pnl": -10.28,
+        "avg_pnl": -0.935
+      },
+      "inverse_backtest": {
+        "trades": 11,
+        "wr": 81.8,
+        "pnl": 14.21,
+        "avg_pnl": 1.292,
+        "wins": 9,
+        "losses": 2,
+        "best_trade": 2.84,
+        "worst_trade": -3.75
+      },
+      "inverse_tighter_backtest": {
+        "trades": 11,
+        "wr": 81.8,
+        "pnl": 9.95,
+        "avg_pnl": 0.904,
+        "wins": 9,
+        "losses": 2,
+        "best_trade": 1.988,
+        "worst_trade": -2.625
+      },
+      "inverse_wider_backtest": {
+        "trades": 11,
+        "wr": 81.8,
+        "pnl": 21.31,
+        "avg_pnl": 1.937,
+        "wins": 9,
+        "losses": 2,
+        "best_trade": 4.259,
+        "worst_trade": -5.625
+      },
+      "mutations": [
+        "inverse_rsi_bounce",
+        "inverse_rsi_bounce_tighter",
+        "inverse_rsi_bounce_wider"
+      ],
+      "recommendation": "MODERATE INVERSE -- 81.8% WR, marginal edge"
+    },
+    {
       "original": "vix_reversal",
       "original_stats": {
         "trades": 30,
@@ -597,7 +687,7 @@
   "summary": {
     "best_inverse": "Value + Quality",
     "worst_inverse": "extreme_oversold_bounce",
-    "total_inverse_pnl": 740.39,
-    "avg_inverse_wr": 76.5
+    "total_inverse_pnl": 868.05,
+    "avg_inverse_wr": 77.3
   }
 }
