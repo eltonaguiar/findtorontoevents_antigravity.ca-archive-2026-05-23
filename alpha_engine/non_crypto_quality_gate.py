@@ -241,6 +241,131 @@ def vix_hard_block_gate(
     return True, f"VIX={vix:.1f} acceptable"
 
 
+# ---------------------------------------------------------------------------
+# MULTI-TIMEFRAME RSI CONFLUENCE GATE
+# ---------------------------------------------------------------------------
+
+def _wilder_rsi(close: pd.Series, period: int = 14) -> pd.Series:
+    """Wilder's RSI on a close-price Series. Returns a Series of same length."""
+    delta = close.astype(float).diff()
+    gain = delta.where(delta > 0, 0.0)
+    loss = (-delta).where(delta < 0, 0.0)
+    avg_gain = gain.ewm(alpha=1.0 / period, adjust=False, min_periods=period).mean()
+    avg_loss = loss.ewm(alpha=1.0 / period, adjust=False, min_periods=period).mean()
+    rs = avg_gain / avg_loss.replace(0, np.nan)
+    return 100.0 - (100.0 / (1.0 + rs))
+
+
+def mtf_rsi_confluence_gate(
+    data: dict[str, pd.DataFrame],
+    symbol: str,
+    signal_tf: str,
+    direction: str,
+    period: int = 14,
+) -> tuple[bool, str]:
+    """Multi-timeframe RSI confluence gate.
+
+    Blocks picks where the higher-timeframe RSI strongly contradicts the
+    pick direction (e.g., LONG entry while higher-TF is overbought, or
+    SHORT entry while higher-TF is oversold). The signal-TF RSI must also
+    not be at a stale extreme on the opposite side.
+
+    Per GitHub agent code review (2026-04-12): MTF-RSI features exist in
+    forward_testing/signal_quality_ml.py as ML inputs (rsi_1h/rsi_4h
+    alignment) but were never wired as a curation gate. This gate enforces
+    confluence at curation time before picks reach paper trading.
+
+    Conservative design — only blocks on CLEAR conflicts:
+      - LONG blocked iff higher-TF RSI > 70 (strong overbought) OR
+        signal-TF RSI > 75 (already extended)
+      - SHORT blocked iff higher-TF RSI < 30 (strong oversold) OR
+        signal-TF RSI < 25 (already extended)
+      - Passes on any data insufficiency or ambiguity (safe default)
+
+    Args:
+        data: Dict of {symbol: OHLCV DataFrame}, daily bars from yfinance.
+        symbol: Symbol to look up in data.
+        signal_tf: Signal timeframe label ("1d", "4h", etc). Bars in `data`
+            are treated as the signal-TF; the higher TF is derived by
+            resampling (daily -> weekly).
+        direction: "LONG" or "SHORT".
+        period: RSI lookback (default 14).
+
+    Returns:
+        (True, reason)  — pick allowed
+        (False, reason) — pick blocked
+    """
+    df = data.get(symbol) if isinstance(data, dict) else None
+    if df is None or len(df) < period * 3:
+        return True, "MTF-RSI: insufficient data, passing (safe default)"
+
+    if "Close" not in df.columns:
+        return True, "MTF-RSI: no Close column, passing"
+
+    try:
+        close = df["Close"].astype(float).dropna()
+        if len(close) < period * 3:
+            return True, "MTF-RSI: insufficient close data, passing"
+
+        # Signal-TF RSI (use bars as-is)
+        sig_rsi_series = _wilder_rsi(close, period=period)
+        sig_rsi = float(sig_rsi_series.iloc[-1])
+
+        # Higher-TF RSI: resample to weekly when bars look like daily.
+        # We treat the input as daily and roll up by 5 to weekly.
+        # If the index isn't datetime, fall back to a 5-bar groupby.
+        if isinstance(close.index, pd.DatetimeIndex):
+            higher_close = close.resample("W").last().dropna()
+        else:
+            # Group every 5 bars
+            higher_close = close.groupby(np.arange(len(close)) // 5).last()
+
+        if len(higher_close) < period + 1:
+            return True, "MTF-RSI: insufficient higher-TF data, passing"
+
+        higher_rsi_series = _wilder_rsi(higher_close, period=period)
+        higher_rsi = float(higher_rsi_series.iloc[-1])
+    except Exception as exc:
+        return True, f"MTF-RSI: compute error ({exc}), passing"
+
+    import math
+    if not (math.isfinite(sig_rsi) and math.isfinite(higher_rsi)):
+        return True, "MTF-RSI: NaN values, passing"
+
+    direction_u = str(direction).upper()
+    if direction_u == "LONG":
+        if higher_rsi > 70:
+            return False, (
+                f"MTF-RSI conflict: LONG blocked, higher-TF RSI={higher_rsi:.1f} "
+                f"overbought (>70), signal-TF RSI={sig_rsi:.1f}"
+            )
+        if sig_rsi > 75:
+            return False, (
+                f"MTF-RSI conflict: LONG blocked, signal-TF RSI={sig_rsi:.1f} "
+                f"already extended (>75)"
+            )
+        return True, (
+            f"MTF-RSI confluence OK: LONG, sig={sig_rsi:.1f} higher={higher_rsi:.1f}"
+        )
+
+    if direction_u == "SHORT":
+        if higher_rsi < 30:
+            return False, (
+                f"MTF-RSI conflict: SHORT blocked, higher-TF RSI={higher_rsi:.1f} "
+                f"oversold (<30), signal-TF RSI={sig_rsi:.1f}"
+            )
+        if sig_rsi < 25:
+            return False, (
+                f"MTF-RSI conflict: SHORT blocked, signal-TF RSI={sig_rsi:.1f} "
+                f"already extended (<25)"
+            )
+        return True, (
+            f"MTF-RSI confluence OK: SHORT, sig={sig_rsi:.1f} higher={higher_rsi:.1f}"
+        )
+
+    return True, f"MTF-RSI: unknown direction '{direction}', passing"
+
+
 def vix_confidence_adj(
     data: dict[str, pd.DataFrame],
     strategy_name: str = "",

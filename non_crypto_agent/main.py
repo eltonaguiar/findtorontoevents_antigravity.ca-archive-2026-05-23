@@ -30,7 +30,7 @@ from commodities_strategies import (  # noqa: E402
 )
 from config import COMMODITY_SYMBOLS, EQUITY_SYMBOLS, ETF_SYMBOLS, FOREX_SYMBOLS, FUTURES_SYMBOLS  # noqa: E402
 from elite_scorer import compute_elite_score  # noqa: E402
-from non_crypto_quality_gate import vix_hard_block_gate  # noqa: E402
+from non_crypto_quality_gate import mtf_rsi_confluence_gate, vix_hard_block_gate  # noqa: E402
 from equity_strategies import (  # noqa: E402
     intermarket_risk_on,
     meme_social_velocity,
@@ -261,6 +261,7 @@ def curate_quality_picks(picks: list[dict],
         "low_elite": 0,
         "dxy_macro": 0,
         "vix_panic": 0,
+        "mtf_rsi": 0,
         "direction_conflicts": 0,
         "duplicates": 0,
     }
@@ -301,6 +302,21 @@ def curate_quality_picks(picks: list[dict],
                 rejected["vix_panic"] += 1
                 continue
             pick["vix_gate"] = vix_reason
+
+        # Multi-timeframe RSI confluence gate (conservative — blocks only on
+        # clear higher-TF conflicts). Wired per GitHub agent code review
+        # 2026-04-12 noting MTF-RSI features existed in signal_quality_ml.py
+        # but were never enforced as a curation gate.
+        if data is not None:
+            symbol = str(pick.get("symbol", ""))
+            signal_tf = str(pick.get("timeframe") or pick.get("interval") or "1d")
+            mtf_ok, mtf_reason = mtf_rsi_confluence_gate(
+                data, symbol, signal_tf, direction
+            )
+            if not mtf_ok:
+                rejected["mtf_rsi"] += 1
+                continue
+            pick["mtf_rsi_gate"] = mtf_reason
 
         pick["paper_trade"] = True
         filtered.append(pick)
