@@ -194,6 +194,80 @@ def dxy_macro_check(dxy_df: pd.DataFrame | None, symbol: str,
                    f"expected {expected}, got {direction}")
 
 
+def _pct_change_60d(df: "pd.DataFrame | None") -> float | None:
+    """Return 60-bar percent change from Close, or None if insufficient data."""
+    if df is None or len(df) < 60:
+        return None
+    try:
+        close = df["Close"].astype(float)
+        last = float(close.iloc[-1])
+        prior = float(close.iloc[-60])
+    except Exception:
+        return None
+    import math
+    if not math.isfinite(last) or not math.isfinite(prior) or prior == 0:
+        return None
+    return (last / prior) - 1.0
+
+
+def compute_etf_relative_strength_ranking(
+    data: dict[str, "pd.DataFrame"] | None,
+) -> dict[str, int] | None:
+    """Compute the top-half ETF universe by 3-month relative strength vs SPY.
+
+    Returns a dict mapping ETF symbol -> rank (1 = strongest), restricted to
+    the TOP HALF of the universe. Returns None if SPY data is missing or has
+    fewer than 60 bars (safe-default: pass-through in caller).
+
+    Universe = symbols in `data` whose canonical ETF_SYMBOLS entry is present.
+    Per the FOCUSED_NONCRYPTO_BACKTEST_REPORT_2026-04-07 ETF Relative Strength
+    section (PF 1.55, Sharpe 2.57, 178 trades), trend leadership concentrated
+    in GLD/XLK/QQQ/XLF/XLV is the cleanest ETF edge in the repo.
+    """
+    if not data:
+        return None
+    spy_df = data.get("SPY")
+    spy_pct = _pct_change_60d(spy_df)
+    if spy_pct is None:
+        return None  # safe default → caller passes all picks
+
+    rs_by_symbol: dict[str, float] = {}
+    for sym in data.keys():
+        if sym not in ETF_SYMBOLS:
+            continue
+        etf_pct = _pct_change_60d(data.get(sym))
+        if etf_pct is None:
+            continue
+        rs_by_symbol[sym] = etf_pct - spy_pct
+
+    if not rs_by_symbol:
+        return None
+
+    ranked = sorted(rs_by_symbol.items(), key=lambda kv: kv[1], reverse=True)
+    half = max(1, (len(ranked) + 1) // 2)  # ceiling: top half (round up)
+    return {sym: i + 1 for i, (sym, _rs) in enumerate(ranked[:half])}
+
+
+def etf_relative_strength_gate(
+    data: dict[str, "pd.DataFrame"] | None,
+    symbol: str,
+    top_half_ranking: dict[str, int] | None,
+) -> tuple[bool, str]:
+    """Block ETF picks whose 3-month relative strength vs SPY is below the
+    universe median.
+
+    Safe default: if `top_half_ranking` is None (SPY missing, insufficient
+    bars, or empty universe), the gate passes the pick. The conservative
+    posture matches the DXY/VIX gates — never hard-block on data shortage.
+    """
+    if top_half_ranking is None:
+        return True, "ETF relative-strength data unavailable, passing"
+    if symbol in top_half_ranking:
+        rank = top_half_ranking[symbol]
+        return True, f"ETF top-half leader (rank {rank}/{len(top_half_ranking)})"
+    return False, f"ETF {symbol} below median 3m relative strength vs SPY"
+
+
 def fetch_data(symbols: dict[str, dict], period: str = "1y") -> dict[str, pd.DataFrame]:
     """Fetch OHLCV data for non-crypto symbols.
 
@@ -304,9 +378,14 @@ def curate_quality_picks(picks: list[dict],
         "dxy_macro": 0,
         "vix_panic": 0,
         "mtf_rsi": 0,
+        "etf_weak_sector": 0,
         "direction_conflicts": 0,
         "duplicates": 0,
     }
+
+    # Compute ETF top-half ranking ONCE for the whole batch (efficiency).
+    # Returns None on insufficient data → safe-default pass for ETF picks.
+    etf_top_half_ranking = compute_etf_relative_strength_ranking(data)
 
     for pick in picks:
         category = str(pick.get("category", "")).lower()
@@ -369,6 +448,20 @@ def curate_quality_picks(picks: list[dict],
                 rejected["mtf_rsi"] += 1
                 continue
             pick["mtf_rsi_gate"] = mtf_reason
+
+        # Mandatory ETF relative-strength gate: only ETFs in the top half of
+        # 3m RS-vs-SPY are kept. Backed by FOCUSED_NONCRYPTO_BACKTEST_REPORT_
+        # 2026-04-07 ETF Relative Strength edge (PF 1.55, Sharpe 2.57, n=178)
+        # where leadership concentrated in GLD/XLK/QQQ/XLF/XLV.
+        if category == "etf":
+            symbol = str(pick.get("symbol", ""))
+            allowed, rs_reason = etf_relative_strength_gate(
+                data, symbol, etf_top_half_ranking
+            )
+            if not allowed:
+                rejected["etf_weak_sector"] += 1
+                continue
+            pick["etf_rs_gate"] = rs_reason
 
         pick["paper_trade"] = True
         filtered.append(pick)
