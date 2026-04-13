@@ -94,6 +94,48 @@ def _min_rr_for_pick(pick: dict) -> float:
 
 DXY_TICKER = "DX-Y.NYB"  # yfinance proxy for US Dollar Index
 
+# Per-symbol profit factor from multi_asset/FOCUSED_NONCRYPTO_BACKTEST_REPORT_2026-04-07.md.
+# Symbols are tagged and given elite_score boosts proportional to their proven
+# historical PF. Unknown symbols pass through with no boost (neither penalized
+# nor promoted). This concentrates the curation toward backtest-validated winners
+# without starving the book via a hard allowlist.
+_SYMBOL_PF: dict[str, float] = {
+    # ETFs
+    "GLD": 3.96, "XLK": 2.99, "QQQ": 2.23, "XLF": 2.15, "XLV": 1.95,
+    # Forex (DXY-filtered performance; only applies when DXY gate is also aligned)
+    "USDCHF=X": 2.26, "EURUSD=X": 1.85, "AUDUSD=X": 1.64, "USDJPY=X": 1.55,
+    "GBPUSD=X": 1.57,
+    # Commodities / safe haven
+    "GC=F": 2.42, "SI=F": 1.71, "CORN": 2.51, "CL=F": 1.63,
+    # Equity blue-chip mean reversion
+    "META": 1.59, "V": 1.49, "MSFT": 1.43, "JPM": 1.34, "GOOGL": 1.21,
+}
+
+
+def symbol_pf_boost(symbol: str) -> tuple[float, str]:
+    """Return (elite_score_delta, tier_tag) for a symbol based on backtest PF.
+
+    Tier 1 (PF >= 2.0): +8 elite, SYMBOL_PF_TIER1 — concentrated winners
+    Tier 2 (PF >= 1.5): +4 elite, SYMBOL_PF_TIER2 — solid winners
+    Tier 3 (PF >= 1.2): +0 elite, SYMBOL_PF_TIER3 — marginal positive
+    Unknown:            +0 elite, SYMBOL_PF_UNKNOWN — neither boost nor penalty
+
+    Soft boost by design — does not hard-block unmapped symbols, so new
+    strategies / new symbols are not starved. Tighten to hard allowlist after
+    validation if starvation is not observed.
+    """
+    pf = _SYMBOL_PF.get(symbol)
+    if pf is None:
+        return 0.0, "SYMBOL_PF_UNKNOWN"
+    if pf >= 2.0:
+        return 8.0, "SYMBOL_PF_TIER1"
+    if pf >= 1.5:
+        return 4.0, "SYMBOL_PF_TIER2"
+    if pf >= 1.2:
+        return 0.0, "SYMBOL_PF_TIER3"
+    return 0.0, "SYMBOL_PF_UNKNOWN"
+
+
 # Per-pair DXY correlation. Sourced from multi_asset/forex_strategies.py
 # FOREX_PAIRS.dxy_correlation. Duplicated here to avoid cross-package import
 # complexity (non_crypto_agent is a standalone entry point).
@@ -268,6 +310,16 @@ def curate_quality_picks(picks: list[dict],
     for pick in picks:
         category = str(pick.get("category", "")).lower()
         conf_floor = _LOW_CONF_FLOOR.get(category, _DEFAULT_CONF_FLOOR)
+
+        # Symbol-level PF boost: concentrate curation on backtest-validated
+        # winners without hard-blocking unmapped symbols. Applied BEFORE the
+        # elite_score floor check so tier-1/2 symbols get a head start toward
+        # the threshold.
+        symbol = str(pick.get("symbol", ""))
+        pf_delta, pf_tier = symbol_pf_boost(symbol)
+        pick["symbol_pf_tier"] = pf_tier
+        if pf_delta:
+            pick["elite_score"] = float(pick.get("elite_score", 0) or 0) + pf_delta
 
         confidence = float(pick.get("confidence", 0) or 0)
         rr = float(pick.get("risk_reward", 0) or 0)
