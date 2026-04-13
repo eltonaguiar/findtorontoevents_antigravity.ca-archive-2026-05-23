@@ -10459,7 +10459,10 @@ def generate():
             "cutoff_hours": 24,
         }
 
-    hourly_24h = _compute_hourly_performance_24h(active, recent_closed, now)
+    # NOTE: _compute_hourly_performance_24h call moved below recent_closed
+    # assignment (was at this location, which raised UnboundLocalError since
+    # recent_closed is assigned ~60 lines down and Python scope-hoists local
+    # names for the whole function body — see fix PR for details).
 
     # =========================================================================
     # Strategy Pruning: Remove noise / dead strategies from dashboard payload
@@ -10524,6 +10527,11 @@ def generate():
         max_picks=MAX_CLOSED_PICKS,
         reserved_slots=RESERVED_TRACK_RECORD_CLOSED_PICKS,
     )
+
+    # Compute hourly performance AFTER recent_closed is built. Previously this
+    # call lived above the strategy-pruning block which caused UnboundLocalError
+    # at runtime — dashboard workflow had been failing since 2026-04-12 22:18Z.
+    hourly_24h = _compute_hourly_performance_24h(active, recent_closed, now)
 
     # ── Build symbol+direction to systems map for cross-system analysis ──
     # P2 (peer review): use deduped/pruned resolved_closed — not raw closed — so agreement SETs
