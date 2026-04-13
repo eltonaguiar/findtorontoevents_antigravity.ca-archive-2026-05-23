@@ -240,9 +240,20 @@ BLOCKED_SYSTEMS = {
     "basis_carry_only",  # 16.7% WR, bad PnL
 }
 
-# Portfolios temporarily paused due to poor recent performance
+# Portfolios temporarily paused due to poor recent performance.
+#
+# KILLED 2026-04-12 (DeepSeek APR12 audit, DEEPSEEK_APR122026.MD §6C):
+#   - rr_kings:              n=17, WR 29.4%, avg_pnl -4.746% (2026-03-11..2026-04-04)
+#   - multi_asset_diversified: n=11, WR 0.0%,  avg_pnl -1.205% (2026-03-10..2026-03-23)
+# Numbers verified reproducibly via tools/audit_portfolios.py against
+# audit_dashboard/data/claudes_test_state.json on 2026-04-12.
+#
+# Sibling portfolio fear_greed_contrarian is LEFT ALIVE (n=5, WR 80%,
+# avg_pnl +0.724%) — it is underpowered, not underperforming, and should
+# scale up rather than down. See PORTFOLIOS list entry for the comment.
 PAUSED_PORTFOLIOS = {
-    "multi_asset_diversified",
+    "multi_asset_diversified",  # KILLED 2026-04-12: 0% WR, -1.205% avg PnL (n=11)
+    "rr_kings",  # KILLED 2026-04-12: 29.4% WR, -4.746% avg PnL (n=17)
     "stocks_short_term",
     "sentiment_divergence",
     "anti_meme",
@@ -412,6 +423,12 @@ PORTFOLIOS = [
         "update_interval_min": 60,
         "deep_value": True,
     },
+    # UNDERPOWERED 2026-04-12 (DeepSeek APR12 audit, DEEPSEEK_APR122026.MD §6C):
+    # fear_greed_contrarian is the top-performing portfolio at 80% WR / +0.724%
+    # avg PnL but only n=5 closed trades. It is LEFT ALIVE intentionally — the
+    # fix is to scale it UP (raise max_positions, increase F&G trigger window,
+    # loosen top-10 cap filter), not to kill it. Do not demote without first
+    # widening the selection rules to grow the sample size.
     {
         "id": "fear_greed_contrarian",
         "name": "Fear & Greed Contrarian",
