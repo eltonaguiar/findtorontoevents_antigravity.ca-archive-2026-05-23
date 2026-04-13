@@ -1,0 +1,134 @@
+name: Optimize Score Thresholds
+
+on:
+  schedule:
+    - cron: '30 3 * * *'  # Daily at 03:30 UTC (after audit-dashboard.yml completes)
+  workflow_dispatch:
+    inputs:
+      half_life:
+        description: 'Decay half-life in days'
+        required: false
+        default: '30'
+      lookback:
+        description: 'Max lookback window in days'
+        required: false
+        default: '90'
+
+concurrency:
+  group: optimize-scores
+  cancel-in-progress: true
+
+jobs:
+  optimize:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 1
+          token: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Check dashboard data exists
+        id: check-data
+        run: |
+          if [ -f "audit_dashboard/data/dashboard_data.json" ]; then
+            echo "has_data=true" >> "$GITHUB_OUTPUT"
+            PICKS=$(python3 -c "
+          import json
+          with open('audit_dashboard/data/dashboard_data.json') as f:
+              d = json.load(f)
+          rc = d.get('picks', d).get('recent_closed', [])
+          print(len(rc))
+          ")
+            echo "pick_count=$PICKS" >> "$GITHUB_OUTPUT"
+            echo "Dashboard data found: $PICKS closed picks"
+          else
+            echo "has_data=false" >> "$GITHUB_OUTPUT"
+            echo "No dashboard data found — skipping optimization"
+          fi
+
+      - name: Run score calibration analysis
+        if: steps.check-data.outputs.has_data == 'true' && steps.check-data.outputs.pick_count > 100
+        run: |
+          python analysis/score_calibration.py \
+            --payload audit_dashboard/data/dashboard_data.json \
+            --output data/score_thresholds_static.json \
+            --verbose
+
+      - name: Run dynamic threshold optimizer
+        if: steps.check-data.outputs.has_data == 'true' && steps.check-data.outputs.pick_count > 100
+        run: |
+          HALF_LIFE="${{ github.event.inputs.half_life || '30' }}"
+          LOOKBACK="${{ github.event.inputs.lookback || '90' }}"
+          python engine/dynamic_threshold.py \
+            --payload audit_dashboard/data/dashboard_data.json \
+            --output data/score_thresholds.json \
+            --half-life "$HALF_LIFE" \
+            --lookback "$LOOKBACK"
+
+      - name: Commit threshold updates
+        if: steps.check-data.outputs.has_data == 'true' && steps.check-data.outputs.pick_count > 100
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git add data/score_thresholds.json data/score_thresholds_static.json
+          if git diff --cached --quiet; then
+            echo "No threshold changes to commit"
+          else
+            git commit -m "auto: update optimal score thresholds [skip ci]"
+            # Retry push with rebase (same pattern as other workflows)
+            for attempt in 1 2 3 4 5; do
+              git pull --rebase origin main && git push origin main && break
+              echo "Push attempt $attempt failed, retrying in ${attempt}s..."
+              sleep "$attempt"
+            done
+          fi
+
+      - name: Generate summary
+        if: steps.check-data.outputs.has_data == 'true'
+        run: |
+          python3 << 'PYEOF'
+          import json, os
+
+          summary_path = os.getenv("GITHUB_STEP_SUMMARY")
+          lines = ["## Score Threshold Optimization", ""]
+
+          for fname, label in [
+              ("data/score_thresholds.json", "Dynamic (time-weighted)"),
+              ("data/score_thresholds_static.json", "Static (equal-weight)")
+          ]:
+              if not os.path.isfile(fname):
+                  continue
+              with open(fname) as f:
+                  data = json.load(f)
+              lines.append(f"### {label}")
+              lines.append(f"- **Picks analyzed**: {data.get('total_closed_picks', '?')}")
+              lines.append("")
+              lines.append("| Asset Class | Threshold | PF | WR | Trades |")
+              lines.append("|---|---|---|---|---|")
+              for ac, opt in sorted(data.get("asset_class_thresholds", {}).items()):
+                  t = opt.get("threshold", "?")
+                  pf = opt.get("profit_factor", opt.get("pf", 0))
+                  wr = opt.get("win_rate", opt.get("wr", 0))
+                  n = opt.get("raw_trades", opt.get("count", 0))
+                  lines.append(f"| {ac} | {t} | {pf:.2f} | {wr:.1f}% | {n} |")
+              lines.append("")
+
+              cbs = data.get("circuit_breakers", [])
+              if cbs:
+                  lines.append("**Circuit Breakers:**")
+                  for cb in cbs:
+                      lines.append(f"- {cb['asset_class']}: {cb['reason']}")
+                  lines.append("")
+
+          if summary_path:
+              with open(summary_path, "a", encoding="utf-8") as f:
+                  f.write("\n".join(lines) + "\n")
+
+          print("\n".join(lines))
+          PYEOF
