@@ -49,6 +49,14 @@ def _load_winrate_cfg() -> dict:
 
 
 _HYRO_WINRATE_CFG = _load_winrate_cfg()
+_HYRO_HARD_BLOCKED_STRATEGIES = {
+    "enhanced_ml_A_xgboost",
+}
+_HYRO_HARD_BLOCKED_SYMBOLS = {
+    "JTOUSDT",
+    "SHIBUSDT",
+    "TRXUSDT",
+}
 
 
 def _to_float_safe(v, default: float = 0.0) -> float:
@@ -71,7 +79,9 @@ def _apply_hyro_winrate_filter(picks: list) -> tuple[list, dict]:
     thresholds = _HYRO_WINRATE_CFG.get("thresholds", {}) or {}
     min_conf = float(thresholds.get("min_confidence", 0.0))
     strat_blacklist = set(_HYRO_WINRATE_CFG.get("strategy_blacklist", []) or [])
+    strat_blacklist.update(_HYRO_HARD_BLOCKED_STRATEGIES)
     symbol_blacklist = set(_HYRO_WINRATE_CFG.get("symbol_blacklist", []) or [])
+    symbol_blacklist.update(_HYRO_HARD_BLOCKED_SYMBOLS)
 
     label_normalized = 0
     rejected_low_conf = 0
@@ -584,6 +594,8 @@ def build_output(
                 "asset_class": "CRYPTO",
                 "label": r["symbol"].replace("USDT", ""),
                 "symbol_hint": r["symbol"],
+                "strategy": r.get("strategy"),
+                "source_system": r.get("system"),
                 "direction": r["direction"],
                 "confidence_pct": round((r.get("confidence") or 0) * 100, 1),
                 "hyro_score": r["hyro_score"],
