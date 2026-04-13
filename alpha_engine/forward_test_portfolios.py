@@ -350,6 +350,11 @@ def _normalize_pick(raw: Dict[str, Any]) -> Dict[str, Any]:
         "source_id": raw.get("id") or f"{strategy}::{symbol}::{ts[:10] if ts else 'x'}",
         "paper_trade_only": ac != "CRYPTO" or raw.get("paper_trade_only", False),
         "status": (raw.get("status") or "OPEN").upper(),
+        # Exit mechanics flags — opt-in, default False for backward compat.
+        # New picks may set these to True to enable partial TP at tp1 and
+        # breakeven SL activation after +1R.  Absent flag == legacy behavior.
+        "partial_tp_enabled": bool(raw.get("partial_tp_enabled", False)),
+        "breakeven_enabled": bool(raw.get("breakeven_enabled", False)),
     }
 
 
@@ -610,6 +615,101 @@ def _position_size(portfolio: Dict[str, Any]) -> float:
 
 
 # ---------------------------------------------------------------------------
+# Exit reason constants
+# ---------------------------------------------------------------------------
+# Standard reasons
+EXIT_TP_HIT = "TP_HIT"
+EXIT_SL_HIT = "SL_HIT"
+EXIT_MAX_HOLD = "MAX_HOLD"
+# Partial TP at the halfway point to the full TP (tp1).  When triggered the
+# position closes 50% of its allocation and the remainder continues running.
+EXIT_TP1_PARTIAL = "TP1_PARTIAL"
+# Breakeven SL — after price moves +1R in favor, the SL is moved to entry.
+# When that moved stop is hit, the exit reason is this constant (remainder
+# pnl is approximately zero, converting a potential loss into a scratch).
+EXIT_BREAKEVEN_SL = "BREAKEVEN_SL"
+
+
+def _compute_tp1_price(entry: float, tp: float) -> float:
+    """Half-distance to the full TP (same side as tp, regardless of direction)."""
+    if entry <= 0 or tp <= 0:
+        return 0.0
+    return entry + (tp - entry) / 2.0
+
+
+def _close_position_record(
+    portfolio: Dict[str, Any],
+    pos: Dict[str, Any],
+    exit_price: float,
+    exit_reason: str,
+    now,
+    allocation_override: Optional[float] = None,
+    tag_suffix: str = "",
+) -> float:
+    """Build a closed_positions record, update cash + stats, return realized_pnl_dollar.
+
+    allocation_override lets partial exits close only a fraction of the
+    position's allocation without consuming the full remainder.
+    """
+    direction = pos["direction"]
+    entry = pos["entry_price"]
+    if direction == "LONG":
+        realized_pnl_pct = ((exit_price - entry) / entry) * 100 if entry else 0
+    else:
+        realized_pnl_pct = ((entry - exit_price) / entry) * 100 if entry else 0
+
+    alloc = allocation_override if allocation_override is not None else pos["allocation"]
+    realized_pnl_dollar = realized_pnl_pct / 100 * alloc
+
+    closed_pos = {
+        **pos,
+        "allocation": round(alloc, 2),
+        "exit_time_utc": _iso(now),
+        "exit_price": exit_price,
+        "exit_reason": exit_reason,
+        "realized_pnl_pct": round(realized_pnl_pct, 4),
+        "realized_pnl_dollar": round(realized_pnl_dollar, 2),
+        "status": exit_reason,
+    }
+    if tag_suffix:
+        closed_pos["source_id"] = f"{pos.get('source_id', '')}{tag_suffix}"
+    # Remove transient keys on the record
+    for k in ("unrealized_pnl_pct", "unrealized_pnl_dollar", "last_price"):
+        closed_pos.pop(k, None)
+
+    portfolio["closed_positions"].append(closed_pos)
+    portfolio["cash"] += alloc + realized_pnl_dollar
+
+    stats = portfolio["stats"]
+    stats["closed_trades"] += 1
+    stats["total_pnl_dollar"] = round(
+        stats["total_pnl_dollar"] + realized_pnl_dollar, 2)
+    if realized_pnl_pct > 0:
+        stats["wins"] += 1
+    else:
+        stats["losses"] += 1
+
+    symbol = pos["symbol"]
+    if stats["best_pick"] is None or realized_pnl_pct > (stats["best_pick"].get("pnl", -9999)):
+        stats["best_pick"] = {
+            "symbol": symbol, "pnl": round(realized_pnl_pct, 2),
+            "strategy": pos.get("strategy", ""),
+        }
+    if stats["worst_pick"] is None or realized_pnl_pct < (stats["worst_pick"].get("pnl", 9999)):
+        stats["worst_pick"] = {
+            "symbol": symbol, "pnl": round(realized_pnl_pct, 2),
+            "strategy": pos.get("strategy", ""),
+        }
+
+    logger.info(
+        "[%s] CLOSED %s %s @ %.4f -> %.4f  PnL=%.2f%%  reason=%s  alloc=%.2f",
+        portfolio["portfolio_name"], direction, symbol,
+        entry, exit_price, realized_pnl_pct, exit_reason, alloc,
+    )
+    return realized_pnl_dollar
+
+
+# ---------------------------------------------------------------------------
 # Core engine
 # ---------------------------------------------------------------------------
 def _check_exits(portfolio: Dict[str, Any], pdef: Dict[str, Any]) -> None:
@@ -641,78 +741,85 @@ def _check_exits(portfolio: Dict[str, Any], pdef: Dict[str, Any]) -> None:
         pos["unrealized_pnl_pct"] = round(pnl_pct, 4)
         pos["unrealized_pnl_dollar"] = round(pnl_pct / 100 * pos["allocation"], 2)
 
+        # ---- Opt-in exit mechanics: partial TP at tp1, breakeven at +1R ----
+        partial_enabled = bool(pos.get("partial_tp_enabled", False))
+        be_enabled = bool(pos.get("breakeven_enabled", False))
+
+        # Partial TP at tp1 (half-distance to the full TP).  Fires once per
+        # position; closes 50% of remaining allocation, keeps the rest running.
+        if (
+            partial_enabled
+            and not pos.get("partial_tp_taken", False)
+            and tp > 0 and entry > 0
+        ):
+            tp1 = _compute_tp1_price(entry, tp)
+            tp1_touched = (
+                (direction == "LONG" and current_price >= tp1 > 0)
+                or (direction == "SHORT" and 0 < tp1 and current_price <= tp1)
+            )
+            if tp1_touched:
+                half_alloc = pos["allocation"] / 2.0
+                _close_position_record(
+                    portfolio, pos, tp1, EXIT_TP1_PARTIAL, now,
+                    allocation_override=half_alloc,
+                    tag_suffix="::tp1",
+                )
+                # Shrink the live position to the remaining half.
+                pos["allocation"] = round(pos["allocation"] - half_alloc, 2)
+                pos["quantity"] = round(pos.get("quantity", 0) / 2.0, 8)
+                pos["partial_tp_taken"] = True
+                # Recompute unrealized on the smaller remainder
+                pos["unrealized_pnl_dollar"] = round(
+                    pnl_pct / 100 * pos["allocation"], 2)
+
+        # Breakeven stop activation: once price has moved +1R in favor of the
+        # trade (one stop-loss distance), slide the SL up/down to the entry.
+        if (
+            be_enabled
+            and not pos.get("breakeven_activated", False)
+            and sl > 0 and entry > 0
+        ):
+            r_distance = abs(entry - sl)
+            if r_distance > 0:
+                favorable = (
+                    (direction == "LONG" and current_price - entry >= r_distance)
+                    or (direction == "SHORT" and entry - current_price >= r_distance)
+                )
+                if favorable:
+                    pos["stop_loss"] = entry
+                    sl = entry  # reflect locally for same-bar SL check below
+                    pos["breakeven_activated"] = True
+
         # Check exits
         exit_reason = None
         exit_price = current_price
 
-        # TP hit
+        # TP hit (full TP)
         if direction == "LONG" and tp > 0 and current_price >= tp:
-            exit_reason = "TP_HIT"
+            exit_reason = EXIT_TP_HIT
         elif direction == "SHORT" and tp > 0 and current_price <= tp:
-            exit_reason = "TP_HIT"
+            exit_reason = EXIT_TP_HIT
 
-        # SL hit
+        # SL hit (may be the breakeven-moved stop)
         if direction == "LONG" and sl > 0 and current_price <= sl:
-            exit_reason = "SL_HIT"
+            exit_reason = (
+                EXIT_BREAKEVEN_SL if pos.get("breakeven_activated", False)
+                and sl == entry else EXIT_SL_HIT
+            )
         elif direction == "SHORT" and sl > 0 and current_price >= sl:
-            exit_reason = "SL_HIT"
+            exit_reason = (
+                EXIT_BREAKEVEN_SL if pos.get("breakeven_activated", False)
+                and sl == entry else EXIT_SL_HIT
+            )
 
         # Max hold
         entry_time = _parse_iso(pos["entry_time_utc"])
         if entry_time and (now - entry_time).total_seconds() / 3600 > max_hold:
-            exit_reason = "MAX_HOLD"
+            exit_reason = EXIT_MAX_HOLD
 
         if exit_reason:
-            # Close position
-            if direction == "LONG":
-                realized_pnl_pct = ((exit_price - entry) / entry) * 100 if entry else 0
-            else:
-                realized_pnl_pct = ((entry - exit_price) / entry) * 100 if entry else 0
-
-            realized_pnl_dollar = realized_pnl_pct / 100 * pos["allocation"]
-
-            closed_pos = {
-                **pos,
-                "exit_time_utc": _iso(now),
-                "exit_price": exit_price,
-                "exit_reason": exit_reason,
-                "realized_pnl_pct": round(realized_pnl_pct, 4),
-                "realized_pnl_dollar": round(realized_pnl_dollar, 2),
-                "status": exit_reason,
-            }
-            # Remove transient keys
-            for k in ("unrealized_pnl_pct", "unrealized_pnl_dollar", "last_price"):
-                closed_pos.pop(k, None)
-
-            portfolio["closed_positions"].append(closed_pos)
-            portfolio["cash"] += pos["allocation"] + realized_pnl_dollar
-
-            # Update stats
-            stats = portfolio["stats"]
-            stats["closed_trades"] += 1
-            stats["total_pnl_dollar"] = round(
-                stats["total_pnl_dollar"] + realized_pnl_dollar, 2)
-            if realized_pnl_pct > 0:
-                stats["wins"] += 1
-            else:
-                stats["losses"] += 1
-
-            # Track best/worst
-            if stats["best_pick"] is None or realized_pnl_pct > (stats["best_pick"].get("pnl", -9999)):
-                stats["best_pick"] = {
-                    "symbol": symbol, "pnl": round(realized_pnl_pct, 2),
-                    "strategy": pos.get("strategy", ""),
-                }
-            if stats["worst_pick"] is None or realized_pnl_pct < (stats["worst_pick"].get("pnl", 9999)):
-                stats["worst_pick"] = {
-                    "symbol": symbol, "pnl": round(realized_pnl_pct, 2),
-                    "strategy": pos.get("strategy", ""),
-                }
-
-            logger.info(
-                "[%s] CLOSED %s %s @ %.4f -> %.4f  PnL=%.2f%%  reason=%s",
-                portfolio["portfolio_name"], direction, symbol,
-                entry, exit_price, realized_pnl_pct, exit_reason,
+            _close_position_record(
+                portfolio, pos, exit_price, exit_reason, now,
             )
         else:
             still_open.append(pos)
@@ -859,6 +966,11 @@ def _open_new_positions(
             "last_price": entry_price,
             "unrealized_pnl_pct": 0.0,
             "unrealized_pnl_dollar": 0.0,
+            # Exit mechanics state (opt-in per pick; absent flag == legacy).
+            "partial_tp_enabled": bool(pick.get("partial_tp_enabled", False)),
+            "breakeven_enabled": bool(pick.get("breakeven_enabled", False)),
+            "partial_tp_taken": False,
+            "breakeven_activated": False,
         }
 
         portfolio["positions"].append(pos)
