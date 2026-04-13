@@ -151,6 +151,65 @@ _DXY_CORRELATION: dict[str, float] = {
 }
 
 
+# Per-asset-class SL-distance floors (relative %, as fractions of entry price).
+# Backed by DEEPSEEK_APR122026.MD §6B which reported 75.5% of trades hit
+# stop-loss on universal_resolved_picks.json (main-thread re-measurement on
+# ghost-cleaned closed_picks.json showed 59.1% — still well above the 30-40%
+# systematic target). PR #137 ships the exit-side complement (partial TP +
+# breakeven activation in forward_test_portfolios.py); this is the entry-side
+# gate that rejects picks whose stop is so tight it is effectively noise-bait.
+_SL_DISTANCE_FLOOR_BY_CATEGORY: dict[str, float] = {
+    "crypto": 0.020,      # crypto moves 5%+ intraday, sub-2% stops get noise-killed
+    "forex": 0.005,       # forex is tight, but <0.5% is unrealistic
+    "equity": 0.015,      # equities have overnight gaps
+    "stock": 0.015,
+    "commodity": 0.015,
+    "futures": 0.015,
+    "etf": 0.012,
+}
+_SL_DISTANCE_FLOOR_DEFAULT: float = 0.010
+
+
+def sl_distance_floor_gate(pick: dict) -> tuple[bool, str]:
+    """Reject picks whose stop-loss distance is below the per-asset-class floor.
+
+    Computes SL distance as ``abs(entry_price - stop_loss) / entry_price`` and
+    compares against the floor for ``pick["category"]`` (falling back to
+    ``_SL_DISTANCE_FLOOR_DEFAULT`` when the category is unknown). Tight stops
+    get noise-killed before any real move develops — this is the entry-side
+    complement to the partial-TP + breakeven-activation exit-side fix landed
+    in PR #137 (forward_test_portfolios.py).
+
+    Safe default: passes when ``entry_price`` or ``stop_loss`` is missing or
+    non-finite so that picks are never silently rejected due to missing data.
+    Returns ``(allowed, reason)``.
+    """
+    try:
+        entry_raw = pick.get("entry_price")
+        sl_raw = pick.get("stop_loss")
+        if entry_raw is None or sl_raw is None:
+            return True, "missing entry_price/stop_loss, passing"
+        entry = float(entry_raw)
+        sl = float(sl_raw)
+    except (TypeError, ValueError):
+        return True, "non-numeric entry_price/stop_loss, passing"
+
+    import math
+    if not math.isfinite(entry) or not math.isfinite(sl) or entry == 0:
+        return True, "invalid entry_price/stop_loss, passing"
+
+    distance = abs(entry - sl) / abs(entry)
+    category = str(pick.get("category", "")).lower()
+    floor = _SL_DISTANCE_FLOOR_BY_CATEGORY.get(category, _SL_DISTANCE_FLOOR_DEFAULT)
+
+    if distance < floor:
+        return False, (
+            f"SL distance {distance*100:.2f}% < floor "
+            f"{floor*100:.2f}% for category={category or 'default'}"
+        )
+    return True, f"SL distance {distance*100:.2f}% >= floor {floor*100:.2f}%"
+
+
 def dxy_macro_check(dxy_df: pd.DataFrame | None, symbol: str,
                     direction: str) -> tuple[bool, str]:
     """Mandatory DXY alignment check for forex picks.
@@ -357,6 +416,12 @@ def curate_quality_picks(picks: list[dict],
     SHORT. Complements the existing vix_confidence_adj soft-penalty with a
     visible hard-rejection counter.
 
+    Every pick additionally passes through sl_distance_floor_gate — picks whose
+    stop-loss distance (|entry - sl| / entry) falls below the per-asset-class
+    floor are rejected. Backed by DEEPSEEK_APR122026.MD §6B (75.5% of trades
+    hit SL) as the entry-side complement to PR #137's exit-side fix (partial
+    TP + breakeven activation in forward_test_portfolios.py).
+
     This is intentionally LOWER than the live-trade threshold (0.70+).
     All picks produced here are paper_trade=True only.
     """
@@ -379,6 +444,7 @@ def curate_quality_picks(picks: list[dict],
         "vix_panic": 0,
         "mtf_rsi": 0,
         "etf_weak_sector": 0,
+        "sl_too_tight": 0,
         "direction_conflicts": 0,
         "duplicates": 0,
     }
@@ -462,6 +528,15 @@ def curate_quality_picks(picks: list[dict],
                 rejected["etf_weak_sector"] += 1
                 continue
             pick["etf_rs_gate"] = rs_reason
+
+        # Mandatory SL-distance floor gate — reject tight stops that will be
+        # noise-killed before any real move develops. Entry-side complement to
+        # PR #137's exit-side partial-TP + breakeven activation fix.
+        sl_ok, sl_reason = sl_distance_floor_gate(pick)
+        if not sl_ok:
+            rejected["sl_too_tight"] += 1
+            continue
+        pick["sl_distance_gate"] = sl_reason
 
         pick["paper_trade"] = True
         filtered.append(pick)
