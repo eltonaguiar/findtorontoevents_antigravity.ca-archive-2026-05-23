@@ -3,7 +3,8 @@ const fs = require("fs");
 const path = require("path");
 
 function readJson(p) {
-  return JSON.parse(fs.readFileSync(p, "utf8"));
+  const s = fs.readFileSync(p, "utf8");
+  return JSON.parse(s.charCodeAt(0) === 0xFEFF ? s.slice(1) : s);
 }
 
 function writeJson(p, obj) {
