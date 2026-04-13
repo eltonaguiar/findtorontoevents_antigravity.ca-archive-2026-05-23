@@ -5,6 +5,12 @@ on:
     - cron: '33 * * * *'  # Every hour at :33
   workflow_dispatch:
 
+# issue #141: serialize auto-commit workflows so concurrent runs cannot race
+# each other into the main branch and produce conflict markers in data files.
+concurrency:
+  group: auto-commit-main-${{ github.workflow }}
+  cancel-in-progress: false
+
 jobs:
   scan:
     runs-on: ${{ vars.ACTIONS_RUNNER_LABEL || 'ubuntu-latest' }}
@@ -52,6 +58,8 @@ jobs:
           git config user.email "github-actions[bot]@users.noreply.github.com"
           git add -f skyrocket_detector/data/ || true
           git diff --cached --quiet && { echo "No changes to commit"; exit 0; }
+          # issue #141: block conflict-marker commits
+          bash .github/scripts/assert_no_conflict_markers.sh || exit 1
           git commit -m "Skyrocket Detector scan $(date -u '+%Y-%m-%d %H:%M UTC')"
           # Robust push: stash, pull, unstash, push with retry
           for i in 1 2 3; do
@@ -70,6 +78,8 @@ jobs:
                 done
               }
               git add -f skyrocket_detector/data/ || true
+              # issue #141: block conflict-marker commits after stash-pop recovery
+              bash .github/scripts/assert_no_conflict_markers.sh || exit 1
               git diff --cached --quiet || git commit -m "Skyrocket Detector scan $(date -u '+%Y-%m-%d %H:%M UTC') [retry]"
             }
           done

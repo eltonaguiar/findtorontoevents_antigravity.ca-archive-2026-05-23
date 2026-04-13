@@ -61,6 +61,8 @@ jobs:
           }
           git add audit_dashboard/data/claudes_test_state.json audit_dashboard/data/claudes_test_dashboard.json audit_dashboard/claudes_test.html
           git diff --cached --quiet && echo "No changes after pull" && exit 0
+          # issue #141: block conflict-marker commits after stash-pop recovery
+          bash .github/scripts/assert_no_conflict_markers.sh || exit 1
           git commit -m "chore(claudes-test): update portfolio state [skip ci]"
           for i in 1 2 3 4 5; do
             git pull --rebase -X theirs origin main 2>/dev/null || {

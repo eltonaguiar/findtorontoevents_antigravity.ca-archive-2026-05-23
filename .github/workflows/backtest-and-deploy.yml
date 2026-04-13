@@ -25,6 +25,12 @@ on:
   # Allow manual trigger
   workflow_dispatch:
 
+# issue #141: serialize auto-commit workflows so concurrent runs cannot race
+# each other into the main branch and produce conflict markers in data files.
+concurrency:
+  group: auto-commit-main-${{ github.workflow }}
+  cancel-in-progress: false
+
 jobs:
   backtest:
     runs-on: ${{ vars.ACTIONS_RUNNER_LABEL || 'ubuntu-latest' }}
@@ -76,6 +82,8 @@ jobs:
           if git diff --cached --quiet; then
             echo "No changes to commit"
           else
+            # issue #141: block conflict-marker commits
+            bash .github/scripts/assert_no_conflict_markers.sh || exit 1
             git commit -m "data: Auto-update backtest results $(date -u '+%Y-%m-%d %H:%M UTC')"
             git remote set-url origin "https://x-access-token:${TOKEN_FOR_PUSH}@github.com/${GITHUB_REPOSITORY}.git"
             for i in 1 2 3; do

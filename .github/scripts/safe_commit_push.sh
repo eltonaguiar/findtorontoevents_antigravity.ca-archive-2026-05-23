@@ -93,6 +93,31 @@ for attempt in $(seq 1 $MAX_RETRIES); do
         exit 0
     fi
 
+    # BUG FIX (issue #141): refuse to commit if any staged file contains unresolved
+    # git conflict markers. The stash-pop recovery path above can leave <<<<<<< / =======
+    # / >>>>>>> markers inside JSON/data files (e.g. ai_challenge_summary.json,
+    # stock_prices.json, swarm_weights.json) and the auto-commit would push broken data
+    # straight to main. If markers are found, unstage, drop the stash, and exit non-zero
+    # so the workflow fails loudly instead of silently corrupting the default branch.
+    _marker_hits=""
+    while IFS= read -r _staged; do
+        [ -z "$_staged" ] && continue
+        [ -f "$_staged" ] || continue
+        if git check-attr binary -- "$_staged" 2>/dev/null | grep -q 'binary: set'; then
+            continue
+        fi
+        if grep -lE '^(<<<<<<<|=======$|>>>>>>>)' -- "$_staged" >/dev/null 2>&1; then
+            _marker_hits="${_marker_hits}${_staged}\n"
+        fi
+    done < <(git diff --cached --name-only --diff-filter=ACM 2>/dev/null)
+    if [ -n "$_marker_hits" ]; then
+        echo "::error::Refusing to commit — unresolved git conflict markers detected:"
+        printf "%b" "$_marker_hits" | sed 's/^/::error::  /'
+        git reset HEAD -- . 2>/dev/null || true
+        git stash drop 2>/dev/null || true
+        exit 1
+    fi
+
     # Only commit if HEAD doesn't already have our message (avoid duplicate commits)
     git diff --cached --quiet || git commit -m "$commit_msg" 2>/dev/null || true
 
