@@ -243,4 +243,124 @@ The exit_reason field contains ~100+ unique labels because many embed the actual
 
 The system is **marginally profitable** (PF 1.13 contaminated, 1.38 on definitive exits) — not a coin flip, not hedge-fund grade. Real edge exists in crypto (PF 1.83), forex (PF 12.95), and commodity (PF 6.52) on definitive exits. Equity has no edge (PF 0.70). The path from PF 1.38 to PF 1.50+ is achievable by fixing: (1) adaptive_tp_sl calibration source, (2) TIME_EXIT filtering, (3) killing losing strategies, (4) ML pipeline alignment.
 
-*Last updated: 2026-04-13 7:45 PM EDT*
+---
+
+## Addendum 2: Corrective Actions — Taxonomy, Data Sources, Labels (7:51 PM EDT)
+
+### A. Exit Reason Taxonomy Normalization
+
+**Problem:** 232 unique raw `exit_reason` labels. Many are parameterized (e.g., `"STOP_LOSS -2.4% (ATR stop=303.24)"`). Overlapping variants: SL/SL_HIT/STOP_LOSS/LOSS, TP/TP_HIT/WON/WIN, TIME/TIME_EXIT/EXPIRED/TIME_EXIT (7d). Makes `groupby('exit_reason')` analysis unusable.
+
+**Fix: Split into `exit_category` (enum) + `exit_details` (free text)**
+
+| `exit_category` | Raw labels that map here | Count | % | Classification |
+|-----------------|--------------------------|-------|---|---------------|
+| `TP_HIT` | TP_HIT, TP, WON, WIN, TP_2_0_HIT, TP1_HIT, TAKE_PROFIT %, TP hit at $X | 1,056 | 30.2% | DEFINITIVE |
+| `SL_HIT` | SL_HIT, SL, LOSS, STOP_LOSS %, SL hit at $X, Stop Loss (SL) hit | 1,048 | 29.9% | DEFINITIVE |
+| `TIME_EXIT` | EXPIRED, TIME, TIME_EXIT, TIME_EXIT (7d/5d/3d), EXPIRED after Xd, Max Hold Exceeded | 803 | 22.9% | TIMEOUT |
+| `LOST` | LOST | 526 | 15.0% | AMBIGUOUS |
+| `STRATEGY_REMOVED` | GRADE_GATE, Strategy underperforming, Strategy disabled | 31 | 0.9% | ADMIN |
+| `MANUAL_CLOSE` | CLOSED | 19 | 0.5% | ADMIN |
+| `FORCED_CLOSE` | PURGE_FOREX_PENNY, CIRCUIT_BREAKER, FORCE_CLOSED_TOXIC | 15 | 0.4% | ADMIN |
+| `PRICE_RESOLVED` | PRICE_RESOLVED, TP_HIT_RESOLVED, SL_HIT_RESOLVED | 2 | 0.1% | ADMIN |
+
+**Implementation (write-time normalization):**
+
+```python
+# Add to alpha_engine/scanner.py or outcome resolver — normalize at write time
+import re
+
+def normalize_exit_reason(raw_reason: str) -> tuple[str, str]:
+    """Returns (exit_category, exit_details)."""
+    r = (raw_reason or '').strip()
+    ru = r.upper()
+    
+    if any(x in ru for x in ['TP_HIT','TP HIT','TAKE_PROFIT','TAKE PROFIT']) or ru in ('TP','WON','WIN') or ru.startswith('TP_'):
+        return 'TP_HIT', r
+    if any(x in ru for x in ['SL_HIT','SL HIT','STOP_LOSS','STOP LOSS','STOP_LOSS']) or ru in ('SL','LOSS'):
+        return 'SL_HIT', r
+    if 'ATR' in ru or 'TRAILING' in ru:
+        return 'TRAILING_STOP', r
+    if any(x in ru for x in ['TIME','EXPIR','MAX HOLD','AGED']):
+        return 'TIME_EXIT', r
+    if ru == 'LOST':
+        return 'LOST', r
+    if any(x in ru for x in ['FORCE','TOXIC','PURGE','CIRCUIT']):
+        return 'FORCED_CLOSE', r
+    if any(x in ru for x in ['GRADE','STRATEGY','DISABLED','REMOVED']):
+        return 'STRATEGY_REMOVED', r
+    if ru == 'CLOSED':
+        return 'MANUAL_CLOSE', r
+    return 'OTHER', r
+```
+
+**Where to apply:**
+1. `alpha_engine/outcome_resolver.py` — at pick close time, write both `exit_category` and `exit_reason` (raw)
+2. `tools/mysql_auto_expire_open_picks.py` — force-close sweep should write `exit_category = 'TIME_EXIT'`
+3. `alpha_engine/force_close_breached.py` — should write `exit_category = 'FORCED_CLOSE'`
+4. `audit_trail/dashboard_generator.py` — read `exit_category` for bucketed stats; fall back to parsing `exit_reason` for legacy picks
+
+### B. LOST Picks Reclassification
+
+**Problem:** 526 picks (15%) have `exit_reason = 'LOST'` with no further detail. 520 are negative PnL, 0 positive in crypto/equity/commodity. These are effectively SL-equivalent but unmeasured.
+
+**Investigation needed:**
+1. Trace which code path writes `exit_reason = 'LOST'` — is it the copytrader system, the forex resolver, or a generic fallback?
+2. Check if these picks have valid `exit_price` and `stop_loss` — if `exit_price ≈ stop_loss`, reclassify as `SL_HIT`
+3. If no `exit_price`, these may be positions that disappeared from the source system without resolution — classify as `SOURCE_REMOVED`
+
+**Corrective action:** Add `exit_category = 'SL_HIT'` for LOST picks where `pnl_pct < 0 AND exit_price is within 20% of SL distance`. Otherwise classify as `UNRESOLVED`.
+
+### C. Direction Label Normalization
+
+**Problem:** 29 picks labeled `BUY` (should be `LONG`). Causes downstream analysis to split them incorrectly.
+
+**Fix:** In `alpha_engine/scanner.py` at the `open_pick()` function, normalize direction at write time:
+
+```python
+# Add after direction is determined, before writing pick
+direction = direction.upper()
+if direction == 'BUY': direction = 'LONG'
+if direction == 'SELL': direction = 'SHORT'
+```
+
+**Also fix in:** Any source system that writes picks directly (e.g., `multi_asset_copytrader`, `kimi_signal_tracking`, `forex_copy_trader`).
+
+### D. Data Source Canonical Designation
+
+**Problem:** 4 data files contain closed picks with different contents. Analyses produce contradictory results depending on which file is used.
+
+| File | Picks | Content | Use for |
+|------|-------|---------|---------|
+| `audit_dashboard/data/dashboard_data.json` | 3,500 | Curated multi-source, capped, labeled | **CANONICAL for performance analysis** |
+| `audit_trail/data/dashboard_payload.json` | 3,500 | Same content, larger file (includes systems, ML health) | Analysis with full metadata |
+| `audit_trail/data/universal_resolved_picks.json` | 4,282 | All resolved picks, cleanest exit labels | TP/SL hit rate analysis |
+| `alpha_engine/data/closed_picks.json` | 4,157 | Alpha engine only, 82% quan_engine_scalp | **DO NOT USE for system-wide analysis** |
+
+**Rule going forward:** Every analysis script MUST print its data source as the first output line:
+```
+Data source: audit_dashboard/data/dashboard_data.json → picks.recent_closed (N=3500)
+```
+
+### E. `adaptive_tp_sl.py` Calibration Source Fix
+
+**Problem confirmed:** `adaptive_tp_sl.py` reads from `alpha_engine/data/closed_picks.json` which is 82% `quan_engine_scalp` (PF 0.38). Only 22% of those picks overlap with the canonical dataset. The optimizer is training TP/SL levels on a losing strategy's characteristics.
+
+**Fix:** Change the data source in `adaptive_tp_sl.py` to read from `audit_trail/data/universal_resolved_picks.json` or `audit_dashboard/data/dashboard_data.json → picks.recent_closed`. Additionally, exclude `TIME_EXIT` picks from MFE/MAE calculations (line ~185).
+
+### F. `exit_quality` Field Addition
+
+Add a computed field to every pick at close time:
+
+```python
+pick['exit_quality'] = 'DEFINITIVE'  # if exit_category in (TP_HIT, SL_HIT, TRAILING_STOP)
+pick['exit_quality'] = 'TIMEOUT'     # if exit_category == TIME_EXIT
+pick['exit_quality'] = 'AMBIGUOUS'   # if exit_category == LOST
+pick['exit_quality'] = 'ADMIN'       # if exit_category in (FORCED_CLOSE, STRATEGY_REMOVED, MANUAL_CLOSE)
+```
+
+This enables one-line filtering: `definitive_picks = [p for p in closed if p.get('exit_quality') == 'DEFINITIVE']`
+
+---
+
+*Last updated: 2026-04-13 7:51 PM EDT*
