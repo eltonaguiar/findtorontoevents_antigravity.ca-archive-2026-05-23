@@ -5,28 +5,186 @@ Reads current state, generates scoreboard + integrity report, and patches
 the living entry with a new timestamped sub-entry at the top.
 """
 import json
+import logging
 import os
 import re
 import sys
 from datetime import datetime, timezone, timedelta
 
+log = logging.getLogger("generate_hourly_update")
+if not log.handlers:
+    _h = logging.StreamHandler()
+    _h.setFormatter(logging.Formatter("%(asctime)s %(levelname)s %(message)s"))
+    log.addHandler(_h)
+    log.setLevel(logging.INFO)
+
 STATE_FILE = os.path.join(os.path.dirname(__file__), "data", "claudes_test_state.json")
 UPDATES_FILE = os.path.join(os.path.dirname(os.path.dirname(__file__)), "updates", "index.html")
 REPORT_FILE = os.path.join(os.path.dirname(__file__), "data", "integrity_report.json")
+LAST_RUN_MARKER = os.path.join(os.path.dirname(__file__), "data", "hourly_update_last_run.json")
+STALE_THRESHOLD_HOURS = 2
 
 EST = timezone(timedelta(hours=-4))
 
 
 def load_state():
-    with open(STATE_FILE) as f:
-        return json.load(f)
+    """Load portfolio state from STATE_FILE with explicit error surface.
+
+    Raises FileNotFoundError if the state file is absent (caller should
+    decide whether to treat this as fatal or skip). Raises json.JSONDecodeError
+    on malformed content — callers should log and fail loudly rather than
+    silently patch an HTML update with empty/corrupt data.
+    """
+    try:
+        with open(STATE_FILE, encoding="utf-8") as f:
+            return json.load(f)
+    except FileNotFoundError:
+        log.error("STATE_FILE missing: %s", STATE_FILE)
+        raise
+    except json.JSONDecodeError as e:
+        log.error("STATE_FILE corrupt JSON: %s (%s)", STATE_FILE, e)
+        raise
 
 
 def load_integrity():
-    if os.path.exists(REPORT_FILE):
-        with open(REPORT_FILE) as f:
+    """Load integrity report if present — non-fatal when missing or corrupt."""
+    if not os.path.exists(REPORT_FILE):
+        log.info("integrity report absent: %s (non-fatal)", REPORT_FILE)
+        return None
+    try:
+        with open(REPORT_FILE, encoding="utf-8") as f:
             return json.load(f)
-    return None
+    except (json.JSONDecodeError, OSError) as e:
+        log.warning("integrity report unreadable: %s (%s) — continuing without it", REPORT_FILE, e)
+        return None
+
+
+# =========================================================================
+# Quant metrics: expectancy, profit factor, staleness marker
+# =========================================================================
+
+def _trade_pnl_pct(trade):
+    """Extract pnl as percentage — safe-default 0 when missing or unparseable."""
+    val = trade.get("pnl_pct")
+    if val is None:
+        val = trade.get("pnl")
+    try:
+        return float(val) if val is not None else 0.0
+    except (TypeError, ValueError):
+        return 0.0
+
+
+def compute_portfolio_stats(state):
+    """Per-portfolio expectancy + profit factor.
+
+    Returns dict of {portfolio_id: {wins, losses, n, avg_win, avg_loss, wr,
+    expectancy, profit_factor, gross_win, gross_loss}}. profit_factor is None
+    when gross_loss is zero (PF is mathematically undefined with no losses).
+    """
+    stats = {}
+    for pid, p in state.items():
+        wins_pnl = []
+        losses_pnl = []
+        for trade in p.get("closed", []) or []:
+            pnl = _trade_pnl_pct(trade)
+            if pnl > 0:
+                wins_pnl.append(pnl)
+            elif pnl < 0:
+                losses_pnl.append(pnl)
+        n = len(wins_pnl) + len(losses_pnl)
+        wins = len(wins_pnl)
+        losses = len(losses_pnl)
+        avg_win = (sum(wins_pnl) / wins) if wins else 0.0
+        avg_loss = (sum(losses_pnl) / losses) if losses else 0.0  # negative
+        wr = wins / n if n else 0.0
+        # expectancy = WR*avg_win + (1-WR)*avg_loss (avg_loss is negative)
+        expectancy = wr * avg_win + (1 - wr) * avg_loss
+        gross_win = sum(wins_pnl)
+        gross_loss = abs(sum(losses_pnl))
+        profit_factor = (gross_win / gross_loss) if gross_loss > 0 else None
+        stats[pid] = {
+            "wins": wins,
+            "losses": losses,
+            "n": n,
+            "avg_win": avg_win,
+            "avg_loss": avg_loss,
+            "wr": wr,
+            "expectancy": expectancy,
+            "gross_win": gross_win,
+            "gross_loss": gross_loss,
+            "profit_factor": profit_factor,
+        }
+    return stats
+
+
+def compute_overall_stats(portfolio_stats):
+    """Aggregate per-portfolio stats into system-wide expectancy + PF."""
+    total_wins = sum(s["wins"] for s in portfolio_stats.values())
+    total_losses = sum(s["losses"] for s in portfolio_stats.values())
+    total_n = total_wins + total_losses
+    total_gross_win = sum(s["gross_win"] for s in portfolio_stats.values())
+    total_gross_loss = sum(s["gross_loss"] for s in portfolio_stats.values())
+    avg_win = (total_gross_win / total_wins) if total_wins else 0.0
+    avg_loss = -(total_gross_loss / total_losses) if total_losses else 0.0
+    wr = (total_wins / total_n) if total_n else 0.0
+    expectancy = wr * avg_win + (1 - wr) * avg_loss
+    pf = (total_gross_win / total_gross_loss) if total_gross_loss > 0 else None
+    return {
+        "wins": total_wins,
+        "losses": total_losses,
+        "n": total_n,
+        "wr": wr,
+        "avg_win": avg_win,
+        "avg_loss": avg_loss,
+        "expectancy": expectancy,
+        "gross_win": total_gross_win,
+        "gross_loss": total_gross_loss,
+        "profit_factor": pf,
+    }
+
+
+def write_last_run_marker(now=None):
+    """Write the current UTC timestamp to LAST_RUN_MARKER for staleness checks."""
+    ts = (now or datetime.now(timezone.utc)).isoformat()
+    os.makedirs(os.path.dirname(LAST_RUN_MARKER), exist_ok=True)
+    with open(LAST_RUN_MARKER, "w", encoding="utf-8") as f:
+        json.dump({"last_run": ts}, f)
+    log.info("wrote last-run marker: %s", ts)
+
+
+def read_last_run_marker():
+    """Read the last-run timestamp from LAST_RUN_MARKER, or None if missing/corrupt."""
+    if not os.path.exists(LAST_RUN_MARKER):
+        return None
+    try:
+        with open(LAST_RUN_MARKER, encoding="utf-8") as f:
+            data = json.load(f)
+        return datetime.fromisoformat(data["last_run"])
+    except Exception as e:
+        log.warning("last-run marker unreadable: %s", e)
+        return None
+
+
+def check_staleness(now=None):
+    """Return (is_stale, age_hours, message) for the last successful run.
+
+    Missing marker is treated as first-run and NOT stale, to avoid noise on
+    fresh deployments. Stale only when a prior marker exists and age exceeds
+    STALE_THRESHOLD_HOURS.
+    """
+    last = read_last_run_marker()
+    now = now or datetime.now(timezone.utc)
+    if last is None:
+        return False, None, "no prior run marker (first run)"
+    if last.tzinfo is None:
+        last = last.replace(tzinfo=timezone.utc)
+    age_hours = (now - last).total_seconds() / 3600.0
+    if age_hours > STALE_THRESHOLD_HOURS:
+        return True, age_hours, (
+            f"STALE pipeline: last run {age_hours:.1f}h ago "
+            f"(threshold {STALE_THRESHOLD_HOURS}h)"
+        )
+    return False, age_hours, f"last run {age_hours:.1f}h ago (fresh)"
 
 
 def generate_scoreboard_html(state):
@@ -258,8 +416,40 @@ def update_scoreboard_table(content):
 def main():
     print(f"\n=== HOURLY UPDATE GENERATOR — {datetime.now(EST).strftime('%b %d %I:%M %p EST')} ===\n")
 
-    state = load_state()
+    # Staleness check before doing anything — log loudly if the pipeline has
+    # been silent, per feedback in FEEDBACK_DEEPSEEK_APR122026.MD ("review
+    # generate_hourly_update.py for error handling and logging to diagnose
+    # why it stopped").
+    is_stale, age_hours, stale_msg = check_staleness()
+    if is_stale:
+        log.warning(stale_msg)
+    else:
+        log.info(stale_msg)
+
+    try:
+        state = load_state()
+    except (FileNotFoundError, json.JSONDecodeError) as e:
+        log.error("Cannot proceed — state load failed: %s", e)
+        return 1
+
     integrity = load_integrity()
+
+    # Compute and log quant metrics (not rendered into the HTML sub-entry
+    # in this PR — that would require HTML schema changes. Instead they're
+    # logged so they appear in the workflow logs for visibility, and
+    # downstream callers / tests can import and render them.)
+    portfolio_stats = compute_portfolio_stats(state)
+    overall = compute_overall_stats(portfolio_stats)
+    pf_str = f"{overall['profit_factor']:.2f}" if overall["profit_factor"] is not None else "N/A"
+    log.info(
+        "System metrics: n=%d WR=%.1f%% expectancy=%+.3f%% PF=%s gross_win=%+.2f gross_loss=%+.2f",
+        overall["n"],
+        overall["wr"] * 100,
+        overall["expectancy"],
+        pf_str,
+        overall["gross_win"],
+        overall["gross_loss"],
+    )
 
     sub_entry = generate_sub_entry(state, integrity)
     update_living_entry(sub_entry)
@@ -267,6 +457,10 @@ def main():
     print(f"  Updates page patched: {UPDATES_FILE}")
     print(f"  Done.\n")
 
+    # Record successful completion for the next run's staleness check
+    write_last_run_marker()
+    return 0
+
 
 if __name__ == "__main__":
-    main()
+    sys.exit(main() or 0)
