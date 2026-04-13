@@ -30,12 +30,147 @@ References:
 
 from __future__ import annotations
 
+import json
 import math
-from datetime import datetime, timezone
+import os
+from datetime import datetime, timedelta, timezone
 from typing import Optional
 
 import numpy as np
 import pandas as pd
+
+
+# ---------------------------------------------------------------------------
+# Earnings calendar helpers (for PEAD gate)
+# ---------------------------------------------------------------------------
+
+# Cache file path (created on demand). Schema: {"SYMBOL": "YYYY-MM-DD", ...}
+_EARNINGS_CACHE_PATH = os.path.join(
+    os.path.dirname(os.path.dirname(os.path.abspath(__file__))),
+    "alpha_engine", "data", "earnings_calendar.json",
+)
+
+# In-process cache so repeated calls don't hammer disk / network
+_EARNINGS_MEM_CACHE: dict[str, Optional[str]] = {}
+
+
+def _load_earnings_cache_file() -> dict:
+    try:
+        if os.path.exists(_EARNINGS_CACHE_PATH):
+            with open(_EARNINGS_CACHE_PATH, "r", encoding="utf-8") as f:
+                data = json.load(f)
+                if isinstance(data, dict):
+                    return data
+    except (OSError, json.JSONDecodeError):
+        pass
+    return {}
+
+
+def _fetch_earnings_date_yf(symbol: str) -> Optional[datetime]:
+    """
+    Try to fetch the most recent earnings date via yfinance.
+    Returns a tz-aware UTC datetime, or None if unavailable / errors.
+    Wrapped to never hang or raise.
+    """
+    try:
+        import yfinance as yf  # type: ignore
+    except Exception:
+        return None
+    try:
+        ticker = yf.Ticker(symbol)
+        # Prefer earnings_dates (DataFrame indexed by date)
+        try:
+            ed = ticker.earnings_dates  # type: ignore[attr-defined]
+        except Exception:
+            ed = None
+        if ed is not None and hasattr(ed, "index") and len(ed) > 0:
+            now = pd.Timestamp.utcnow()
+            try:
+                idx = ed.index
+                if getattr(idx, "tz", None) is not None:
+                    past = ed[idx <= now.tz_localize(idx.tz) if now.tz is None else now]
+                else:
+                    past = ed[idx <= pd.Timestamp.utcnow().tz_localize(None)]
+            except Exception:
+                past = ed
+            if len(past) > 0:
+                last = past.index.max()
+                ts = pd.Timestamp(last)
+                if ts.tz is None:
+                    ts = ts.tz_localize("UTC")
+                return ts.to_pydatetime()
+    except Exception:
+        return None
+    return None
+
+
+def days_since_earnings(symbol: str, today: Optional[datetime] = None,
+                        ticker_factory=None) -> Optional[int]:
+    """
+    Return the number of *calendar* days since the symbol's most recent
+    earnings announcement, or None if unknown.
+
+    Lookup order:
+      1. In-process memoized cache
+      2. JSON cache at alpha_engine/data/earnings_calendar.json
+      3. yfinance (best-effort, never raises, no retries)
+
+    Args:
+      symbol: ticker symbol
+      today: reference "now" (UTC); defaults to datetime.now(timezone.utc)
+      ticker_factory: optional callable(symbol) -> object exposing
+        ``earnings_dates`` (a DataFrame-like with .index). Used for tests
+        to inject a mock instead of touching yfinance.
+    """
+    if not symbol:
+        return None
+    sym = symbol.upper()
+    now = today or datetime.now(timezone.utc)
+
+    # 1. Memo cache
+    if sym in _EARNINGS_MEM_CACHE:
+        cached = _EARNINGS_MEM_CACHE[sym]
+        if cached is None:
+            return None
+        try:
+            dt = datetime.strptime(cached, "%Y-%m-%d").replace(tzinfo=timezone.utc)
+            return max(0, (now - dt).days)
+        except ValueError:
+            return None
+
+    # 2. JSON file cache
+    file_cache = _load_earnings_cache_file()
+    if sym in file_cache:
+        try:
+            dt = datetime.strptime(str(file_cache[sym]), "%Y-%m-%d").replace(
+                tzinfo=timezone.utc)
+            _EARNINGS_MEM_CACHE[sym] = file_cache[sym]
+            return max(0, (now - dt).days)
+        except ValueError:
+            pass
+
+    # 3. yfinance / injected factory (best effort)
+    earnings_dt: Optional[datetime] = None
+    if ticker_factory is not None:
+        try:
+            tk = ticker_factory(sym)
+            ed = getattr(tk, "earnings_dates", None)
+            if ed is not None and hasattr(ed, "index") and len(ed) > 0:
+                last = pd.Timestamp(ed.index.max())
+                if last.tz is None:
+                    last = last.tz_localize("UTC")
+                earnings_dt = last.to_pydatetime()
+        except Exception:
+            earnings_dt = None
+    else:
+        earnings_dt = _fetch_earnings_date_yf(sym)
+
+    if earnings_dt is None:
+        _EARNINGS_MEM_CACHE[sym] = None
+        return None
+
+    _EARNINGS_MEM_CACHE[sym] = earnings_dt.strftime("%Y-%m-%d")
+    return max(0, (now - earnings_dt).days)
 
 
 # ---------------------------------------------------------------------------
@@ -216,7 +351,22 @@ def earnings_momentum_pead(df: pd.DataFrame, symbol: str,
     """
     Detect post-earnings drift from price/volume gaps.
     Buy stocks that gapped up 3%+ on 2x+ volume in last 10 days.
+
+    Earnings calendar gate (added 2026-04-12, see
+    FOCUSED_NONCRYPTO_BACKTEST_REPORT_2026-04-07.md §Earnings Momentum PEAD):
+    if a recent earnings announcement is *known*, the gap must be within
+    a small window of it (otherwise the gap is probably not earnings-driven
+    and PEAD edge does not apply). If earnings data is unknown, the pick
+    passes through with ``earnings_beat_gate=None`` (graceful degradation).
+    Max holding period of 10 trading days is tagged on every signal so the
+    portfolio manager can enforce time-stops.
     """
+    # Optional ticker factory injection (used by unit tests so they never
+    # touch yfinance / the network).
+    _ticker_factory = kwargs.get("ticker_factory")
+    # Allow tests / callers to override the calendar window
+    _earnings_window_days = int(kwargs.get("earnings_window_days", 14))
+    _max_hold_days = int(kwargs.get("max_hold_days", 10))
     signals = []
     cat = info.get("cat", "stock")
     if cat not in ("stock", "etf"):
@@ -289,7 +439,24 @@ def earnings_momentum_pead(df: pd.DataFrame, symbol: str,
 
     conf = min(0.80, 0.55 + best_gap_pct * 2.0 + (best_vol_ratio - 2.0) * 0.02)
 
-    signals.append({
+    # ------------------------------------------------------------------
+    # Earnings calendar gate
+    # ------------------------------------------------------------------
+    earn_days = days_since_earnings(symbol, ticker_factory=_ticker_factory)
+    if earn_days is None:
+        earnings_beat_gate: Optional[bool] = None
+        earnings_window_tag = "unknown"
+    else:
+        if earn_days <= _earnings_window_days:
+            earnings_beat_gate = True
+            earnings_window_tag = "in_window"
+        else:
+            earnings_beat_gate = False
+            earnings_window_tag = "stale"
+            # Hard-block only when we *do* have data and it says stale.
+            return signals
+
+    signal = {
         "strategy": "earnings_momentum_pead",
         "symbol": symbol,
         "category": cat,
@@ -304,12 +471,19 @@ def earnings_momentum_pead(df: pd.DataFrame, symbol: str,
                    f"{best_vol_ratio:.1f}x vol, price held above gap, "
                    f"RSI={rsi_val:.0f}"),
         "rsi_at_entry": round(rsi_val, 1),
+        "earnings_days_ago": earn_days if earn_days is not None else -1,
+        "max_hold_days": _max_hold_days,
+        "earnings_beat_gate": earnings_beat_gate,
+        "earnings_window": earnings_window_tag,
         "extra": {
             "gap_pct": round(best_gap_pct, 4),
             "gap_vol_ratio": round(best_vol_ratio, 2),
             "days_since_gap": abs(best_gap),
+            "earnings_days_ago": earn_days,
+            "earnings_window_days": _earnings_window_days,
         },
-    })
+    }
+    signals.append(signal)
     return signals
 
 
