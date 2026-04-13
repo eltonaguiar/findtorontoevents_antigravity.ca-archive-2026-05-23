@@ -107,7 +107,7 @@ jobs:
 
           # Upload updated updates page and subpages
           cd $REMOTE_BASE/updates
-          mkdir styles
+          mkdir -f styles
           cd $REMOTE_BASE/updates/styles
           put updates/styles/updates.css
           cd $REMOTE_BASE/updates
@@ -134,6 +134,7 @@ jobs:
 
           # Upload GROK pine from pine_scripts/
           lcd pine_scripts
+          mkdir -fp $REMOTE_BASE/pine_scripts
           cd $REMOTE_BASE/pine_scripts
           put Simpletonv0.01_GROK.pine
           lcd ..
