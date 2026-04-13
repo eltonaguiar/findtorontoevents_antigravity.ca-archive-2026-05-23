@@ -21,7 +21,7 @@ concurrency:
 jobs:
   optimize:
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
         with:
@@ -52,13 +52,21 @@ jobs:
             echo "No dashboard data found — skipping optimization"
           fi
 
-      - name: Run score calibration analysis
+      - name: Run context-aware calibration
         if: steps.check-data.outputs.has_data == 'true' && steps.check-data.outputs.pick_count > 100
         run: |
           python analysis/score_calibration.py \
             --payload audit_dashboard/data/dashboard_data.json \
-            --output data/score_thresholds_static.json \
+            --output data/context_rankings.json \
             --verbose
+
+      - name: Run walk-forward validation
+        if: steps.check-data.outputs.has_data == 'true' && steps.check-data.outputs.pick_count > 100
+        run: |
+          python analysis/walkforward_optimizer.py \
+            --payload audit_dashboard/data/dashboard_data.json \
+            --output data/walkforward_results.json \
+            --train-days 60 --test-days 14 --step-days 7
 
       - name: Run dynamic threshold optimizer
         if: steps.check-data.outputs.has_data == 'true' && steps.check-data.outputs.pick_count > 100
@@ -71,17 +79,24 @@ jobs:
             --half-life "$HALF_LIFE" \
             --lookback "$LOOKBACK"
 
-      - name: Commit threshold updates
+      - name: Rank active picks with context engine
+        if: steps.check-data.outputs.has_data == 'true' && steps.check-data.outputs.pick_count > 100
+        continue-on-error: true
+        run: |
+          python engine/context_ranking.py \
+            --rankings data/context_rankings.json \
+            --payload audit_dashboard/data/dashboard_data.json
+
+      - name: Commit updates
         if: steps.check-data.outputs.has_data == 'true' && steps.check-data.outputs.pick_count > 100
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "github-actions[bot]@users.noreply.github.com"
-          git add data/score_thresholds.json data/score_thresholds_static.json
+          git add data/context_rankings.json data/walkforward_results.json data/score_thresholds.json
           if git diff --cached --quiet; then
-            echo "No threshold changes to commit"
+            echo "No changes to commit"
           else
-            git commit -m "auto: update optimal score thresholds [skip ci]"
-            # Retry push with rebase (same pattern as other workflows)
+            git commit -m "auto: update context rankings and score thresholds [skip ci]"
             for attempt in 1 2 3 4 5; do
               git pull --rebase origin main && git push origin main && break
               echo "Push attempt $attempt failed, retrying in ${attempt}s..."
@@ -96,39 +111,54 @@ jobs:
           import json, os
 
           summary_path = os.getenv("GITHUB_STEP_SUMMARY")
-          lines = ["## Score Threshold Optimization", ""]
+          lines = ["## Context-Aware Score Optimization", ""]
 
-          for fname, label in [
-              ("data/score_thresholds.json", "Dynamic (time-weighted)"),
-              ("data/score_thresholds_static.json", "Static (equal-weight)")
-          ]:
-              if not os.path.isfile(fname):
-                  continue
-              with open(fname) as f:
-                  data = json.load(f)
-              lines.append(f"### {label}")
-              lines.append(f"- **Picks analyzed**: {data.get('total_closed_picks', '?')}")
+          # Context rankings summary
+          if os.path.isfile("data/context_rankings.json"):
+              with open("data/context_rankings.json") as f:
+                  cr = json.load(f)
+              lines.append(f"### Context Rankings ({cr.get('total_closed_picks', '?')} picks)")
               lines.append("")
-              lines.append("| Asset Class | Threshold | PF | WR | Trades |")
-              lines.append("|---|---|---|---|---|")
-              for ac, opt in sorted(data.get("asset_class_thresholds", {}).items()):
-                  t = opt.get("threshold", "?")
-                  pf = opt.get("profit_factor", opt.get("pf", 0))
-                  wr = opt.get("win_rate", opt.get("wr", 0))
-                  n = opt.get("raw_trades", opt.get("count", 0))
-                  lines.append(f"| {ac} | {t} | {pf:.2f} | {wr:.1f}% | {n} |")
+              lines.append("| Asset Class | WR | PF | Expectancy | Action | Trend |")
+              lines.append("|---|---|---|---|---|---|")
+              for ac, ad in sorted(cr.get("asset_classes", {}).items()):
+                  lines.append(f"| {ac} | {ad.get('win_rate', 0):.1f}% | "
+                      f"{ad.get('profit_factor', 0):.2f} | "
+                      f"{ad.get('expectancy', 0):+.3f} | "
+                      f"**{ad.get('action', '?')}** | "
+                      f"{ad.get('pf_trend', 0):+.2f} |")
               lines.append("")
 
-              cbs = data.get("circuit_breakers", [])
-              if cbs:
-                  lines.append("**Circuit Breakers:**")
-                  for cb in cbs:
-                      lines.append(f"- {cb['asset_class']}: {cb['reason']}")
-                  lines.append("")
+              # Promoted/suppressed contexts
+              promoted = []
+              suppressed = []
+              for ac, ad in cr.get("asset_classes", {}).items():
+                  for ctx in ad.get("contexts", []):
+                      if ctx.get("action") == "promote":
+                          promoted.append(f"{ac}+{ctx['setup_type']} (PF={ctx.get('profit_factor', 0):.2f})")
+                      elif ctx.get("action") == "suppress":
+                          suppressed.append(f"{ac}+{ctx['setup_type']} (PF={ctx.get('profit_factor', 0):.2f})")
+              if promoted:
+                  lines.append("**Promoted:** " + ", ".join(promoted[:10]))
+              if suppressed:
+                  lines.append("**Suppressed:** " + ", ".join(suppressed[:10]))
+              lines.append("")
+
+          # Walk-forward summary
+          if os.path.isfile("data/walkforward_results.json"):
+              with open("data/walkforward_results.json") as f:
+                  wf = json.load(f)
+              n_win = len(wf.get("windows", []))
+              lines.append(f"### Walk-Forward Validation ({n_win} windows)")
+              improvements = [w["improvement"] for w in wf.get("windows", []) if w.get("improvement") is not None]
+              if improvements:
+                  import statistics
+                  lines.append(f"- Avg PF improvement: {statistics.mean(improvements):+.2f}")
+                  lines.append(f"- Windows where promoted > all: {sum(1 for i in improvements if i > 0)}/{len(improvements)}")
+              lines.append("")
 
           if summary_path:
               with open(summary_path, "a", encoding="utf-8") as f:
                   f.write("\n".join(lines) + "\n")
-
           print("\n".join(lines))
           PYEOF

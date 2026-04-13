@@ -1,54 +1,136 @@
 #!/usr/bin/env python3
 """
-Score Calibration Analyzer — discover optimal score thresholds per asset class.
+Context-Aware Score Calibration Engine — hierarchical expected-edge analysis.
 
-Reads resolved (closed) picks from the audit dashboard payload and computes:
-  1. Win rate, profit factor, and avg PnL by score band per asset class
-  2. Optimal score threshold per asset class (maximizes profit factor)
-  3. Rolling 30-day analysis showing how optimal thresholds shift over time
-  4. Per-symbol breakdown for high-frequency symbols (>= 20 trades)
+Instead of asking "what score threshold is best?", this asks:
+"Given this pick's context, what is the expected value of taking it right now?"
+
+Produces context_rankings.json with per-context-bucket statistics and actions:
+  promote | neutral | deprioritize | suppress | paper_trade_only
+
+Hierarchy (blended with sample-size-weighted shrinkage):
+  Level 0: Global
+  Level 1: Asset class
+  Level 2: Asset class + setup_type (strategy family)
+  Level 3: Symbol (only when n >= MIN_SYMBOL_TRADES)
 
 Usage:
   python analysis/score_calibration.py
-  python analysis/score_calibration.py --payload path/to/dashboard_data.json
-  python analysis/score_calibration.py --output data/score_thresholds.json
+  python analysis/score_calibration.py --payload audit_dashboard/data/dashboard_data.json
+  python analysis/score_calibration.py --output data/context_rankings.json --verbose
 """
 
 import argparse
 import json
+import math
 import os
+import re
 import sys
 from collections import defaultdict
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 _WORKSPACE = Path(__file__).resolve().parent.parent
 _DEFAULT_PAYLOAD = _WORKSPACE / "audit_dashboard" / "data" / "dashboard_data.json"
-_DEFAULT_OUTPUT = _WORKSPACE / "data" / "score_thresholds.json"
+_DEFAULT_OUTPUT = _WORKSPACE / "data" / "context_rankings.json"
 
-MIN_PNL_THRESHOLD = 0.01  # ±0.01% flat band
-PNL_CAP = 500.0           # cap single-trade PnL at ±500%
-MIN_TRADES_FOR_THRESHOLD = 10
-MIN_TRADES_FOR_SYMBOL = 20
+# ── Constants ──
+PNL_CAP = 500.0
+MIN_PNL_THRESHOLD = 0.01
+PRIOR_WEIGHT = 20          # Bayesian shrinkage prior sample count
+MIN_SAMPLE_FOR_ACTION = 10
+MIN_SYMBOL_TRADES = 20
+
+# Decay weights by age bucket
+DECAY_WEIGHTS = [
+    (7, 1.0),     # 0-7 days
+    (30, 0.6),    # 8-30 days
+    (90, 0.3),    # 31-90 days
+    (365, 0.1),   # 91-365 days
+]
 
 
 def _cap(v: float) -> float:
     return max(-PNL_CAP, min(PNL_CAP, v))
 
 
-def _outcome(pnl: float) -> str:
-    if pnl > MIN_PNL_THRESHOLD:
-        return "win"
-    if pnl < -MIN_PNL_THRESHOLD:
-        return "loss"
-    return "flat"
+def _parse_dt(s: str) -> datetime | None:
+    if not s:
+        return None
+    try:
+        dt = datetime.fromisoformat(s.replace("Z", "+00:00"))
+        if dt.tzinfo is None:
+            dt = dt.replace(tzinfo=timezone.utc)
+        return dt
+    except (ValueError, TypeError):
+        return None
 
 
-def load_closed_picks(payload_path: str) -> list[dict]:
+def _decay_weight(age_days: float) -> float:
+    """Stepped decay weight based on trade age."""
+    for max_age, weight in DECAY_WEIGHTS:
+        if age_days <= max_age:
+            return weight
+    return 0.05
+
+
+def _classify_strategy(strategy: str) -> str:
+    """Map granular strategy names to broader setup_type families."""
+    s = (strategy or "unknown").lower().strip()
+    if not s or s == "unknown":
+        return "unknown"
+
+    families = {
+        "breakout": ["breakout", "squeeze", "volume_spike", "bollinger"],
+        "mean_reversion": ["mean_rev", "rsi_bounce", "rsi2", "williams_r", "vwap_rev", "reversion"],
+        "momentum": ["momentum", "macd", "ema_stack", "trend", "hma", "triple_confirm"],
+        "scalp": ["scalp", "quick", "rapid"],
+        "fear_greed": ["fear_greed", "contrarian", "sentiment"],
+        "copy_trader": ["copy_", "copytrader", "copy_hl", "consensus"],
+        "ml_model": ["ml_", "xgboost", "lightgbm", "gainer", "predictor"],
+        "prop_firm": ["irb_", "prop_", "hoffman"],
+    }
+    for family, patterns in families.items():
+        for pat in patterns:
+            if pat in s:
+                return family
+    return "other"
+
+
+def _score_bucket(score: float) -> str:
+    """Bucket scores into actionable ranges."""
+    if score < 30:
+        return "<30"
+    if score < 40:
+        return "30-40"
+    if score < 50:
+        return "40-50"
+    if score < 60:
+        return "50-60"
+    if score < 70:
+        return "60-70"
+    return "70+"
+
+
+def _volatility_bucket(rr_ratio: float) -> str:
+    """Rough volatility proxy from R:R ratio."""
+    if rr_ratio <= 0:
+        return "unknown"
+    if rr_ratio < 1.5:
+        return "tight"
+    if rr_ratio < 2.5:
+        return "normal"
+    return "wide"
+
+
+# ── Data Loading ──
+
+def load_picks(payload_path: str) -> list[dict]:
     with open(payload_path, encoding="utf-8") as f:
         data = json.load(f)
     picks_section = data.get("picks", data)
     raw = picks_section.get("recent_closed", [])
+    now = datetime.now(timezone.utc)
     out = []
     for p in raw:
         pnl = p.get("pnl_pct")
@@ -56,217 +138,386 @@ def load_closed_picks(payload_path: str) -> list[dict]:
         if pnl is None or score is None:
             continue
         try:
-            pnl = float(pnl)
-            score = float(score)
+            pnl_f = float(pnl)
+            score_f = float(score)
         except (TypeError, ValueError):
             continue
-        if pnl == 0 and not p.get("exit_reason"):
+        if pnl_f == 0 and not p.get("exit_reason"):
             continue
+
+        dt = _parse_dt(p.get("closed_at", ""))
+        age_days = (now - dt).total_seconds() / 86400 if dt else 180
+
+        strategy = p.get("strategy", "unknown") or "unknown"
+
         out.append({
             "symbol": p.get("symbol", "UNKNOWN"),
             "asset_class": (p.get("asset_class") or "UNKNOWN").upper(),
-            "score": score,
-            "pnl_pct": _cap(pnl),
-            "outcome": _outcome(pnl),
+            "score": score_f,
+            "score_bucket": _score_bucket(score_f),
+            "pnl_pct": _cap(pnl_f),
+            "direction": (p.get("direction") or "LONG").upper(),
+            "strategy": strategy,
+            "setup_type": _classify_strategy(strategy),
+            "source_system": p.get("source_system", "unknown"),
+            "trade_timeframe": (p.get("trade_timeframe") or "UNKNOWN").upper(),
+            "wf_verdict": (p.get("wf_verdict") or "UNKNOWN").upper(),
+            "trust_tier": (p.get("trust_tier") or "UNKNOWN").upper(),
             "confidence": float(p.get("confidence") or 0),
             "trust_score": float(p.get("trust_score") or 0),
             "forward_wr": float(p.get("forward_wr") or 0),
             "rr_ratio": float(p.get("rr_ratio") or 0),
-            "source_system": p.get("source_system", "unknown"),
-            "strategy": p.get("strategy", "unknown"),
-            "closed_at": p.get("closed_at", ""),
-            "direction": (p.get("direction") or "LONG").upper(),
+            "strat_fwd_pf": float(p.get("strat_fwd_pf") or 0),
+            "strat_fwd_trades": int(p.get("strat_fwd_trades") or 0),
+            "closed_dt": dt,
+            "age_days": age_days,
+            "decay_weight": _decay_weight(age_days),
         })
     return out
 
 
-def score_band_analysis(picks: list[dict], asset_class: str = None) -> list[dict]:
-    """Compute WR, PF, avg PnL by score band, optionally filtered by asset class."""
-    subset = picks if not asset_class else [p for p in picks if p["asset_class"] == asset_class]
-    bands = [(0, 30), (30, 40), (40, 50), (50, 60), (60, 70), (70, 80), (80, 100)]
-    results = []
-    for lo, hi in bands:
-        b = [p for p in subset if lo <= p["score"] < hi]
-        if not b:
-            results.append({"band": f"{lo}-{hi}", "count": 0})
-            continue
-        wins = sum(1 for p in b if p["outcome"] == "win")
-        losses = sum(1 for p in b if p["outcome"] == "loss")
-        win_pnl = sum(p["pnl_pct"] for p in b if p["pnl_pct"] > 0)
-        loss_pnl = abs(sum(p["pnl_pct"] for p in b if p["pnl_pct"] < 0))
-        total = wins + losses
-        results.append({
-            "band": f"{lo}-{hi}",
-            "count": len(b),
-            "wins": wins,
-            "losses": losses,
-            "win_rate": round(wins / total * 100, 1) if total > 0 else 0,
-            "profit_factor": round(win_pnl / loss_pnl, 2) if loss_pnl > 0 else (999 if win_pnl > 0 else 0),
-            "avg_pnl": round(sum(p["pnl_pct"] for p in b) / len(b), 3),
-            "total_pnl": round(sum(p["pnl_pct"] for p in b), 2),
-        })
-    return results
+# ── Statistics Engine ──
+
+class BucketStats:
+    """Compute time-weighted statistics for a set of picks."""
+
+    def __init__(self, picks: list[dict]):
+        self.n = len(picks)
+        if not picks:
+            self.empty = True
+            return
+        self.empty = False
+
+        total_w = 0.0
+        w_wins = 0.0
+        w_losses = 0.0
+        w_win_pnl = 0.0
+        w_loss_pnl = 0.0
+        w_total_pnl = 0.0
+        max_dd = 0.0
+        holding_periods = []
+
+        for p in picks:
+            w = p.get("decay_weight", 1.0)
+            total_w += w
+            pnl = p["pnl_pct"]
+            w_total_pnl += pnl * w
+            if pnl > MIN_PNL_THRESHOLD:
+                w_wins += w
+                w_win_pnl += pnl * w
+            elif pnl < -MIN_PNL_THRESHOLD:
+                w_losses += w
+                w_loss_pnl += abs(pnl) * w
+                max_dd = max(max_dd, abs(pnl))
+            if p.get("age_hours"):
+                holding_periods.append(float(p["age_hours"]))
+
+        self.total_weight = total_w
+        self.weighted_wins = w_wins
+        self.weighted_losses = w_losses
+        resolved = w_wins + w_losses
+
+        self.win_rate = w_wins / resolved if resolved > 0 else 0.0
+        self.loss_rate = w_losses / resolved if resolved > 0 else 0.0
+        self.avg_win = (w_win_pnl / w_wins) if w_wins > 0 else 0.0
+        self.avg_loss = (w_loss_pnl / w_losses) if w_losses > 0 else 0.0
+        self.profit_factor = (w_win_pnl / w_loss_pnl) if w_loss_pnl > 0 else (999 if w_win_pnl > 0 else 0)
+        self.expectancy = (self.win_rate * self.avg_win) - (self.loss_rate * self.avg_loss)
+        self.total_pnl = sum(p["pnl_pct"] for p in picks)
+        self.max_drawdown = max_dd
+        self.avg_score = sum(p["score"] for p in picks) / self.n
+
+        # Recent trend: compare last-third PF vs first-third
+        sorted_picks = sorted(picks, key=lambda x: x.get("closed_dt") or datetime.min.replace(tzinfo=timezone.utc))
+        third = max(1, len(sorted_picks) // 3)
+        first_third = BucketStats._raw_pf(sorted_picks[:third])
+        last_third = BucketStats._raw_pf(sorted_picks[-third:])
+        self.pf_trend = last_third - first_third  # positive = improving
+
+    @staticmethod
+    def _raw_pf(picks: list[dict]) -> float:
+        w = sum(p["pnl_pct"] for p in picks if p["pnl_pct"] > MIN_PNL_THRESHOLD)
+        l = abs(sum(p["pnl_pct"] for p in picks if p["pnl_pct"] < -MIN_PNL_THRESHOLD))
+        return w / l if l > 0 else (999 if w > 0 else 0)
+
+    def to_dict(self) -> dict:
+        if self.empty:
+            return {"sample_size": 0}
+        return {
+            "sample_size": self.n,
+            "effective_sample": round(self.total_weight, 1),
+            "win_rate": round(self.win_rate * 100, 1),
+            "avg_win": round(self.avg_win, 3),
+            "avg_loss": round(self.avg_loss, 3),
+            "profit_factor": round(min(self.profit_factor, 999), 2),
+            "expectancy": round(self.expectancy, 3),
+            "total_pnl": round(self.total_pnl, 2),
+            "max_drawdown": round(self.max_drawdown, 2),
+            "avg_score": round(self.avg_score, 1),
+            "pf_trend": round(self.pf_trend, 2),
+        }
 
 
-def find_optimal_threshold(picks: list[dict], asset_class: str = None) -> dict:
-    """Find the score threshold that maximizes profit factor for a given asset class."""
-    subset = picks if not asset_class else [p for p in picks if p["asset_class"] == asset_class]
-    if len(subset) < MIN_TRADES_FOR_THRESHOLD:
-        return {"asset_class": asset_class or "ALL", "threshold": 50, "reason": "insufficient_data"}
-
-    best = {"threshold": 0, "pf": 0, "wr": 0, "count": 0, "total_pnl": 0}
-    for threshold in range(30, 81, 5):
-        above = [p for p in subset if p["score"] >= threshold]
-        resolved = [p for p in above if p["outcome"] != "flat"]
-        if len(resolved) < MIN_TRADES_FOR_THRESHOLD:
-            continue
-        wins = sum(1 for p in resolved if p["outcome"] == "win")
-        win_pnl = sum(p["pnl_pct"] for p in above if p["pnl_pct"] > 0)
-        loss_pnl = abs(sum(p["pnl_pct"] for p in above if p["pnl_pct"] < 0))
-        pf = win_pnl / loss_pnl if loss_pnl > 0 else (999 if win_pnl > 0 else 0)
-        wr = wins / len(resolved) * 100 if resolved else 0
-        total_pnl = sum(p["pnl_pct"] for p in above)
-        if pf > best["pf"]:
-            best = {
-                "threshold": threshold,
-                "pf": round(pf, 3),
-                "wr": round(wr, 1),
-                "count": len(above),
-                "total_pnl": round(total_pnl, 2),
-            }
-    best["asset_class"] = asset_class or "ALL"
-    return best
+def shrink_metric(child_val: float, child_n: int, parent_val: float,
+                  prior_weight: int = PRIOR_WEIGHT) -> float:
+    """Bayesian shrinkage: blend child toward parent proportional to sample size.
+    
+    blended = (child_n * child_val + prior_weight * parent_val) / (child_n + prior_weight)
+    """
+    return (child_n * child_val + prior_weight * parent_val) / (child_n + prior_weight)
 
 
-def per_symbol_analysis(picks: list[dict]) -> list[dict]:
-    """Per-symbol optimal thresholds for symbols with enough data."""
+def decide_action(stats: dict, parent_stats: dict = None) -> str:
+    """Decide promote/neutral/deprioritize/suppress/paper_trade_only."""
+    n = stats.get("sample_size", 0)
+    if n < MIN_SAMPLE_FOR_ACTION:
+        return "paper_trade_only"
+
+    pf = stats.get("profit_factor", 0)
+    exp = stats.get("expectancy", 0)
+    wr = stats.get("win_rate", 0)
+    trend = stats.get("pf_trend", 0)
+
+    # Blend with parent if available
+    if parent_stats and parent_stats.get("sample_size", 0) >= MIN_SAMPLE_FOR_ACTION:
+        pf = shrink_metric(pf, n, parent_stats.get("profit_factor", 1.0))
+        exp = shrink_metric(exp, n, parent_stats.get("expectancy", 0))
+
+    if pf < 0.5:
+        return "suppress"
+    if pf < 0.8 or exp < -0.1:
+        return "deprioritize"
+    if pf >= 1.3 and exp > 0.1 and n >= 20:
+        if trend >= 0:
+            return "promote"
+        return "neutral"
+    if pf >= 1.0:
+        return "neutral"
+    return "deprioritize"
+
+
+# ── Hierarchical Analysis ──
+
+def build_hierarchy(picks: list[dict]) -> dict:
+    """Build the full context hierarchy: global → asset_class → setup_type → symbol."""
+
+    # Group by context dimensions
+    global_stats = BucketStats(picks)
+
+    by_ac = defaultdict(list)
+    by_ac_setup = defaultdict(list)
+    by_ac_setup_score = defaultdict(list)
     by_symbol = defaultdict(list)
+    by_ac_direction = defaultdict(list)
+    by_ac_timeframe = defaultdict(list)
+    by_ac_wf = defaultdict(list)
+
     for p in picks:
-        by_symbol[p["symbol"]].append(p)
+        ac = p["asset_class"]
+        setup = p["setup_type"]
+        sb = p["score_bucket"]
+        sym = p["symbol"]
+        d = p["direction"]
+        tf = p["trade_timeframe"]
+        wf = p["wf_verdict"]
 
-    results = []
-    for symbol, sp in sorted(by_symbol.items(), key=lambda x: -len(x[1])):
-        if len(sp) < MIN_TRADES_FOR_SYMBOL:
+        by_ac[ac].append(p)
+        by_ac_setup[(ac, setup)].append(p)
+        by_ac_setup_score[(ac, setup, sb)].append(p)
+        by_symbol[sym].append(p)
+        by_ac_direction[(ac, d)].append(p)
+        by_ac_timeframe[(ac, tf)].append(p)
+        by_ac_wf[(ac, wf)].append(p)
+
+    global_d = global_stats.to_dict()
+    global_d["action"] = decide_action(global_d)
+
+    # Level 1: Asset class
+    asset_classes = {}
+    for ac, ac_picks in sorted(by_ac.items()):
+        ac_stats = BucketStats(ac_picks)
+        ac_d = ac_stats.to_dict()
+        ac_d["action"] = decide_action(ac_d, global_d)
+        ac_d["asset_class"] = ac
+
+        # Direction breakdown
+        ac_d["by_direction"] = {}
+        for (a, d), dp in by_ac_direction.items():
+            if a == ac:
+                ds = BucketStats(dp).to_dict()
+                ds["action"] = decide_action(ds, ac_d)
+                ac_d["by_direction"][d] = ds
+
+        # Timeframe breakdown
+        ac_d["by_timeframe"] = {}
+        for (a, tf), tp in by_ac_timeframe.items():
+            if a == ac and tf != "UNKNOWN":
+                ts = BucketStats(tp).to_dict()
+                ts["action"] = decide_action(ts, ac_d)
+                ac_d["by_timeframe"][tf] = ts
+
+        # WF verdict breakdown
+        ac_d["by_wf_verdict"] = {}
+        for (a, wf), wp in by_ac_wf.items():
+            if a == ac and wf != "UNKNOWN":
+                ws = BucketStats(wp).to_dict()
+                ws["action"] = decide_action(ws, ac_d)
+                ac_d["by_wf_verdict"][wf] = ws
+
+        # Level 2: Setup types within this asset class
+        contexts = []
+        for (a, setup), sp in sorted(by_ac_setup.items()):
+            if a != ac:
+                continue
+            ss = BucketStats(sp)
+            sd = ss.to_dict()
+            sd["setup_type"] = setup
+            sd["action"] = decide_action(sd, ac_d)
+
+            # Level 2.5: Score buckets within setup_type
+            score_buckets = {}
+            for (a2, s2, sb), sbp in by_ac_setup_score.items():
+                if a2 == ac and s2 == setup:
+                    sbs = BucketStats(sbp).to_dict()
+                    sbs["action"] = decide_action(sbs, sd)
+                    score_buckets[sb] = sbs
+            if score_buckets:
+                sd["by_score_bucket"] = score_buckets
+
+            contexts.append(sd)
+
+        ac_d["contexts"] = sorted(contexts, key=lambda x: -x.get("expectancy", 0))
+        asset_classes[ac] = ac_d
+
+    # Level 3: Symbol-level (only high-frequency)
+    symbol_rankings = []
+    for sym, sp in sorted(by_symbol.items(), key=lambda x: -len(x[1])):
+        if len(sp) < MIN_SYMBOL_TRADES:
             continue
-        opt = find_optimal_threshold(sp)
-        opt["symbol"] = symbol
-        opt["asset_class"] = sp[0]["asset_class"]
-        opt["total_trades"] = len(sp)
-        results.append(opt)
-    return results
+        ac = sp[0]["asset_class"]
+        parent = asset_classes.get(ac, global_d)
+        ss = BucketStats(sp)
+        sd = ss.to_dict()
+        sd["symbol"] = sym
+        sd["asset_class"] = ac
 
+        # Blended metrics
+        sd["blended_win_rate"] = round(
+            shrink_metric(ss.win_rate * 100, len(sp), parent.get("win_rate", 50)), 1
+        )
+        sd["blended_pf"] = round(
+            shrink_metric(min(ss.profit_factor, 50), len(sp), parent.get("profit_factor", 1.0)), 2
+        )
+        sd["blended_expectancy"] = round(
+            shrink_metric(ss.expectancy, len(sp), parent.get("expectancy", 0)), 3
+        )
+        sd["action"] = decide_action(sd, parent)
+        symbol_rankings.append(sd)
 
-def rolling_threshold_analysis(picks: list[dict], window_days: int = 30, step_days: int = 7) -> list[dict]:
-    """Show how optimal thresholds shift over time using a rolling window."""
-    dated = []
-    for p in picks:
-        ca = p.get("closed_at", "")
-        if not ca:
-            continue
-        try:
-            dt = datetime.fromisoformat(ca.replace("Z", "+00:00"))
-            if dt.tzinfo is None:
-                dt = dt.replace(tzinfo=timezone.utc)
-            dated.append({**p, "_dt": dt})
-        except (ValueError, TypeError):
-            continue
-
-    if len(dated) < MIN_TRADES_FOR_THRESHOLD:
-        return []
-
-    dated.sort(key=lambda x: x["_dt"])
-    start = dated[0]["_dt"]
-    end = dated[-1]["_dt"]
-
-    from datetime import timedelta
-    results = []
-    cursor = start
-    while cursor + timedelta(days=window_days) <= end:
-        window_end = cursor + timedelta(days=window_days)
-        window = [p for p in dated if cursor <= p["_dt"] < window_end]
-        if len(window) >= MIN_TRADES_FOR_THRESHOLD:
-            opt = find_optimal_threshold(window)
-            opt["window_start"] = cursor.isoformat()
-            opt["window_end"] = window_end.isoformat()
-            results.append(opt)
-        cursor += timedelta(days=step_days)
-    return results
-
-
-def generate_thresholds_json(picks: list[dict]) -> dict:
-    """Generate the data/score_thresholds.json output used by the scoring pipeline."""
-    asset_classes = sorted(set(p["asset_class"] for p in picks))
-    thresholds = {}
-    for ac in asset_classes:
-        opt = find_optimal_threshold(picks, ac)
-        thresholds[ac] = opt
-
-    thresholds["ALL"] = find_optimal_threshold(picks)
-    symbol_overrides = per_symbol_analysis(picks)
+    symbol_rankings.sort(key=lambda x: -x.get("blended_expectancy", 0))
 
     return {
-        "generated_at": datetime.now(timezone.utc).isoformat(),
-        "total_closed_picks": len(picks),
-        "asset_class_thresholds": thresholds,
-        "symbol_overrides": symbol_overrides[:50],
-        "rolling_history": rolling_threshold_analysis(picks),
+        "global": global_d,
+        "asset_classes": asset_classes,
+        "symbol_rankings": symbol_rankings,
     }
 
 
+def generate_output(picks: list[dict]) -> dict:
+    hierarchy = build_hierarchy(picks)
+
+    return {
+        "generated_at": datetime.now(timezone.utc).isoformat(),
+        "engine": "context_aware_calibration_v2",
+        "total_closed_picks": len(picks),
+        "decay_weights": {f"<={d}d": w for d, w in DECAY_WEIGHTS},
+        "prior_weight": PRIOR_WEIGHT,
+        "min_sample_for_action": MIN_SAMPLE_FOR_ACTION,
+        "global": hierarchy["global"],
+        "asset_classes": hierarchy["asset_classes"],
+        "symbol_rankings": hierarchy["symbol_rankings"][:80],
+    }
+
+
+def print_report(output: dict) -> None:
+    g = output["global"]
+    print(f"\n=== GLOBAL: {g['sample_size']} picks, WR={g['win_rate']}%, "
+          f"PF={g['profit_factor']}, Exp={g['expectancy']}, Action={g['action']} ===")
+
+    print("\n=== ASSET CLASS BREAKDOWN ===")
+    for ac, ad in sorted(output["asset_classes"].items()):
+        print(f"\n  {ac}: n={ad['sample_size']}, WR={ad['win_rate']}%, "
+              f"PF={ad['profit_factor']}, Exp={ad['expectancy']}, "
+              f"Trend={ad['pf_trend']:+.2f}, Action={ad['action']}")
+
+        for ctx in ad.get("contexts", []):
+            if ctx.get("sample_size", 0) < 5:
+                continue
+            print(f"    {ctx['setup_type']:>18s}: n={ctx['sample_size']:4d}, "
+                  f"WR={ctx['win_rate']:5.1f}%, PF={ctx['profit_factor']:6.2f}, "
+                  f"Exp={ctx['expectancy']:+.3f}, [{ctx['action']}]")
+
+        for d, ds in ad.get("by_direction", {}).items():
+            if ds.get("sample_size", 0) >= 10:
+                print(f"    dir={d:>5s}: n={ds['sample_size']:4d}, "
+                      f"WR={ds['win_rate']:5.1f}%, PF={ds['profit_factor']:6.2f}, [{ds['action']}]")
+
+        for wf, ws in ad.get("by_wf_verdict", {}).items():
+            if ws.get("sample_size", 0) >= 10:
+                print(f"    wf={wf:>10s}: n={ws['sample_size']:4d}, "
+                      f"WR={ws['win_rate']:5.1f}%, PF={ws['profit_factor']:6.2f}, [{ws['action']}]")
+
+    print("\n=== TOP SYMBOL RANKINGS (blended) ===")
+    for sr in output.get("symbol_rankings", [])[:15]:
+        print(f"  {sr['symbol']:>15s} ({sr['asset_class']:>8s}): "
+              f"n={sr['sample_size']:3d}, WR={sr['blended_win_rate']:5.1f}%, "
+              f"PF={sr['blended_pf']:5.2f}, Exp={sr['blended_expectancy']:+.3f}, "
+              f"[{sr['action']}]")
+
+    # Summary of actionable contexts
+    print("\n=== ACTIONABLE CONTEXT SUMMARY ===")
+    promote_count = 0
+    suppress_count = 0
+    for ac, ad in output["asset_classes"].items():
+        for ctx in ad.get("contexts", []):
+            a = ctx.get("action", "")
+            if a == "promote":
+                promote_count += 1
+                print(f"  PROMOTE: {ac} + {ctx['setup_type']} "
+                      f"(PF={ctx['profit_factor']}, Exp={ctx['expectancy']:+.3f}, n={ctx['sample_size']})")
+            elif a == "suppress":
+                suppress_count += 1
+                print(f"  SUPPRESS: {ac} + {ctx['setup_type']} "
+                      f"(PF={ctx['profit_factor']}, Exp={ctx['expectancy']:+.3f}, n={ctx['sample_size']})")
+    print(f"\n  Total: {promote_count} promoted, {suppress_count} suppressed")
+
+
 def main():
-    parser = argparse.ArgumentParser(description="Score calibration analyzer")
-    parser.add_argument("--payload", default=str(_DEFAULT_PAYLOAD), help="Path to dashboard_data.json")
-    parser.add_argument("--output", default=str(_DEFAULT_OUTPUT), help="Output thresholds JSON path")
-    parser.add_argument("--verbose", action="store_true", help="Print detailed analysis")
+    parser = argparse.ArgumentParser(description="Context-aware score calibration engine")
+    parser.add_argument("--payload", default=str(_DEFAULT_PAYLOAD))
+    parser.add_argument("--output", default=str(_DEFAULT_OUTPUT))
+    parser.add_argument("--verbose", action="store_true")
     args = parser.parse_args()
 
     if not os.path.isfile(args.payload):
         print(f"ERROR: Payload not found at {args.payload}")
         sys.exit(1)
 
-    picks = load_closed_picks(args.payload)
+    picks = load_picks(args.payload)
     print(f"Loaded {len(picks)} closed picks from {args.payload}")
-
     if not picks:
-        print("No valid picks found. Exiting.")
+        print("No valid picks. Exiting.")
         sys.exit(1)
 
-    # Global analysis
-    print("\n=== Global Score Band Analysis ===")
-    for row in score_band_analysis(picks):
-        if row.get("count", 0) == 0:
-            continue
-        print(f"  {row['band']:>7s}: {row['count']:4d} picks, WR={row['win_rate']:5.1f}%, "
-              f"PF={row['profit_factor']:6.2f}, AvgPnL={row['avg_pnl']:+.3f}%, "
-              f"TotalPnL={row['total_pnl']:+.1f}%")
+    output = generate_output(picks)
 
-    # Per-asset-class analysis
-    asset_classes = sorted(set(p["asset_class"] for p in picks))
-    print("\n=== Optimal Thresholds by Asset Class ===")
-    for ac in asset_classes:
-        opt = find_optimal_threshold(picks, ac)
-        ac_picks = [p for p in picks if p["asset_class"] == ac]
-        print(f"  {ac:>12s}: threshold={opt['threshold']:2d}, PF={opt.get('pf', 0):.2f}, "
-              f"WR={opt.get('wr', 0):.1f}%, n={opt.get('count', 0)}, "
-              f"PnL={opt.get('total_pnl', 0):+.1f}% (of {len(ac_picks)} total)")
-
-    opt_all = find_optimal_threshold(picks)
-    print(f"  {'ALL':>12s}: threshold={opt_all['threshold']:2d}, PF={opt_all.get('pf', 0):.2f}, "
-          f"WR={opt_all.get('wr', 0):.1f}%, n={opt_all.get('count', 0)}")
-
-    # Per-symbol analysis
     if args.verbose:
-        print("\n=== Top Symbol Overrides ===")
-        for s in per_symbol_analysis(picks)[:15]:
-            print(f"  {s['symbol']:>15s} ({s['asset_class']:>8s}): threshold={s['threshold']:2d}, "
-                  f"PF={s.get('pf', 0):.2f}, WR={s.get('wr', 0):.1f}%, n={s['total_trades']}")
+        print_report(output)
 
-    # Generate output
-    output = generate_thresholds_json(picks)
     Path(args.output).parent.mkdir(parents=True, exist_ok=True)
     with open(args.output, "w", encoding="utf-8") as f:
         json.dump(output, f, indent=2, default=str)
-    print(f"\nWrote thresholds to {args.output}")
+    print(f"\nWrote context rankings to {args.output}")
 
 
 if __name__ == "__main__":
