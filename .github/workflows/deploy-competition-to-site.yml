@@ -57,8 +57,8 @@ jobs:
           set cmd:fail-exit yes
 
           # Create directories
-          mkdir -p $REMOTE_BASE/STOCKS/competition
-          mkdir -p $REMOTE_BASE/STOCKS
+          mkdir -fp $REMOTE_BASE/STOCKS/competition
+          mkdir -fp $REMOTE_BASE/STOCKS
 
           # Upload competition dashboard and data
           cd $REMOTE_BASE/STOCKS/competition
@@ -76,13 +76,13 @@ jobs:
           put STOCKS/algorithm-competition.html
 
           # Upload main Audit Dashboard to /audit/ (the live URL path)
-          mkdir -p $REMOTE_BASE/audit
+          mkdir -fp $REMOTE_BASE/audit
           cd $REMOTE_BASE/audit
           put audit_dashboard/index.html
 
           # Upload Portfolio Challenge files to /audit_dashboard/
-          mkdir -p $REMOTE_BASE/audit_dashboard
-          mkdir -p $REMOTE_BASE/audit_dashboard/data
+          mkdir -fp $REMOTE_BASE/audit_dashboard
+          mkdir -fp $REMOTE_BASE/audit_dashboard/data
           cd $REMOTE_BASE/audit_dashboard
           put audit_dashboard/claudes_test.html
           put audit_dashboard/portfolio_history.html
@@ -95,8 +95,8 @@ jobs:
           put audit_dashboard/data/claudes_test_dashboard.json
 
           # Upload consensus dashboard + data
-          mkdir -p $REMOTE_BASE/cross_aggregation
-          mkdir -p $REMOTE_BASE/cross_aggregation/data
+          mkdir -fp $REMOTE_BASE/cross_aggregation
+          mkdir -fp $REMOTE_BASE/cross_aggregation/data
           cd $REMOTE_BASE/cross_aggregation
           put cross_aggregation/consensus_dashboard.html
           cd $REMOTE_BASE/cross_aggregation/data
@@ -172,8 +172,8 @@ jobs:
           set cmd:fail-exit yes
 
           # Audit dashboard files
-          mkdir -p $REMOTE_BASE/audit_dashboard
-          mkdir -p $REMOTE_BASE/audit_dashboard/data
+          mkdir -fp $REMOTE_BASE/audit_dashboard
+          mkdir -fp $REMOTE_BASE/audit_dashboard/data
           cd $REMOTE_BASE/audit_dashboard
           put audit_dashboard/claudes_test.html
           put audit_dashboard/portfolio_history.html
