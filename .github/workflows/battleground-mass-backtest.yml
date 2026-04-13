@@ -27,6 +27,12 @@ on:
 permissions:
   contents: write
 
+# issue #141: serialize auto-commit workflows so concurrent runs cannot race
+# each other into the main branch and produce conflict markers in data files.
+concurrency:
+  group: auto-commit-main-${{ github.workflow }}
+  cancel-in-progress: false
+
 jobs:
   mass-backtest:
     runs-on: ${{ vars.ACTIONS_RUNNER_LABEL || 'ubuntu-latest' }}
@@ -85,6 +91,8 @@ jobs:
           # Stage our backtest results
           git add incubator/backtest_results/*.json battleground/data/*.json incubator/config/*.json 2>/dev/null || true
           TIMESTAMP=$(date -u +"%Y-%m-%d %H:%M UTC")
+          # issue #141: block conflict-marker commits
+          bash .github/scripts/assert_no_conflict_markers.sh || exit 1
           git commit -m "backtest: mass sweep results [$TIMESTAMP]" || { echo "No changes to commit"; exit 0; }
 
           # Push with conflict resolution  our backtest results take priority
@@ -110,6 +118,8 @@ jobs:
             git pull origin main --no-edit 2>/dev/null || true
             git stash pop 2>/dev/null || true
             git add incubator/backtest_results/*.json battleground/data/*.json incubator/config/*.json 2>/dev/null || true
+            # issue #141: block conflict-marker commits after stash-pop recovery
+            bash .github/scripts/assert_no_conflict_markers.sh || { echo "Aborting retry loop — conflict markers detected"; exit 1; }
             git commit -m "backtest: mass sweep results [$TIMESTAMP]" 2>/dev/null || true
             bash .github/scripts/safe_push.sh && break
 

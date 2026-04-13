@@ -104,6 +104,8 @@ jobs:
               print('cycle complete')
           " || echo "cycle complete")
 
+            # issue #141: block conflict-marker commits
+            bash .github/scripts/assert_no_conflict_markers.sh || exit 1
             git commit -m "QuanEngine [$(date -u '+%Y-%m-%d %H:%M UTC')] forward tracker - $MSG"
 
             # Stash any unstaged/untracked changes so rebase can proceed

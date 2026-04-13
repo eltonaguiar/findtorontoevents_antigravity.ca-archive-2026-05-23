@@ -17,6 +17,12 @@ on:
 permissions:
   contents: write
 
+# issue #141: serialize auto-commit workflows so concurrent runs cannot race
+# each other into the main branch and produce conflict markers in data files.
+concurrency:
+  group: auto-commit-main-${{ github.workflow }}
+  cancel-in-progress: false
+
 jobs:
   evolve:
     runs-on: ${{ vars.ACTIONS_RUNNER_LABEL || 'ubuntu-latest' }}
@@ -83,6 +89,8 @@ jobs:
           if git diff --staged --quiet; then
             echo "No new picks to commit"
           else
+            # issue #141: block conflict-marker commits
+            bash .github/scripts/assert_no_conflict_markers.sh || exit 1
             git commit -m "DARWIN ENGINE: Hourly DNA evolution cycle $(date -u +'%Y-%m-%d %H:%M UTC')"
             git stash 2>/dev/null || true
             git pull --rebase origin main || true

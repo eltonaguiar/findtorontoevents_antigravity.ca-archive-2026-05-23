@@ -128,6 +128,8 @@ jobs:
             }
             git add findcryptopairs/now.html rapid_fire_data/ || true
             git diff --cached --quiet && echo "No changes after pull" && exit 0
+            # issue #141: block conflict-marker commits after stash-pop recovery
+            bash .github/scripts/assert_no_conflict_markers.sh || exit 1
             git commit -m "Rapid Fire scan $(date -u '+%Y-%m-%d %H:%M UTC') [skip ci]"
             for i in 1 2 3 4 5; do
               git pull --rebase -X theirs origin main 2>/dev/null || {

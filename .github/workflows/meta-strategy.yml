@@ -19,6 +19,12 @@ on:
           - ml-train        # Train ML meta-learner only
           - elimination     # Run elimination/resurrection cycle only
 
+# issue #141: serialize auto-commit workflows so concurrent runs cannot race
+# each other into the main branch and produce conflict markers in data files.
+concurrency:
+  group: auto-commit-main-${{ github.workflow }}
+  cancel-in-progress: false
+
 jobs:
   meta-strategy:
     runs-on: ${{ vars.ACTIONS_RUNNER_LABEL || 'ubuntu-latest' }}
@@ -189,6 +195,8 @@ jobs:
           git stash pop 2>/dev/null || true
           # Re-stage after stash pop (stash pop can leave files unstaged)
           git add -f meta_strategy/data/ battleground/data/combo_metrics.json genome/data/unified_strategy_catalog.json || true
+          # issue #141: block conflict-marker commits after stash-pop recovery
+          bash .github/scripts/assert_no_conflict_markers.sh || exit 1
           git diff --staged --quiet || \
             git commit -m "Meta-strategy [$MODE]: ${TIMESTAMP}"
           for i in 1 2 3; do

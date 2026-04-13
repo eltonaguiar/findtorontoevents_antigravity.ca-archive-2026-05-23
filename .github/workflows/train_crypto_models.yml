@@ -8,6 +8,12 @@ on:
 permissions:
   contents: write
 
+# issue #141: serialize auto-commit workflows so concurrent runs cannot race
+# each other into the main branch and produce conflict markers in data files.
+concurrency:
+  group: auto-commit-main-${{ github.workflow }}
+  cancel-in-progress: false
+
 jobs:
   train:
     runs-on: ${{ vars.ACTIONS_RUNNER_LABEL || 'ubuntu-latest' }}
@@ -84,6 +90,8 @@ jobs:
         # Also add any new untracked model files
         git add -A ml_crypto_predictor/ backtest_results/ updates/data/ || true
         git diff --cached --quiet && echo "No changes" && exit 0
+        # issue #141: block conflict-marker commits
+        bash .github/scripts/assert_no_conflict_markers.sh || exit 1
         git commit -m "ML Engine v3.1: Daily training + XGB ensemble + calibration"
         for i in 1 2 3 4 5; do
           # Stash any remaining unstaged changes before pull
