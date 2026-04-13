@@ -49,12 +49,12 @@ jobs:
       - name: Validate backtest integrity
         shell: pwsh
         run: |
-          ./tools/drift/validate_backtest_integrity.ps1 \
-            -InputPath tmp/backtest_forward_drift_analysis.json \
-            -OutputPath tmp/backtest_forward_drift_analysis.validated.json \
-            -SnapshotDir audit_dashboard/data/drift_snapshots \
-            -LogPath audit_dashboard/data/backtest_integrity.log \
-            -StrictZeroBtWr \
+          ./tools/drift/validate_backtest_integrity.ps1 `
+            -InputPath tmp/backtest_forward_drift_analysis.json `
+            -OutputPath tmp/backtest_forward_drift_analysis.validated.json `
+            -SnapshotDir audit_dashboard/data/drift_snapshots `
+            -LogPath audit_dashboard/data/backtest_integrity.log `
+            -StrictZeroBtWr `
             -FailOnError
 
       - name: Compute dynamic drift score
@@ -66,19 +66,19 @@ jobs:
       - name: Trigger probation actions
         shell: pwsh
         run: |
-          ./tools/drift/trigger_probation_actions.ps1 \
-            -DriftScorePath audit_dashboard/data/drift_scores_latest.json \
-            -OutputPath tmp/strategy_probation_state.json \
-            -ConsecutiveHoursThreshold 2 \
+          ./tools/drift/trigger_probation_actions.ps1 `
+            -DriftScorePath audit_dashboard/data/drift_scores_latest.json `
+            -OutputPath tmp/strategy_probation_state.json `
+            -ConsecutiveHoursThreshold 2 `
             -LogPath tmp/probation_actions.log
 
 
       - name: Export drift metrics (Prometheus format)
         shell: pwsh
         run: |
-          ./tools/drift/export_drift_metrics.ps1 \
-            -DriftScorePath audit_dashboard/data/drift_scores_latest.json \
-            -IntegrityPath tmp/backtest_forward_drift_analysis.validated.json \
+          ./tools/drift/export_drift_metrics.ps1 `
+            -DriftScorePath audit_dashboard/data/drift_scores_latest.json `
+            -IntegrityPath tmp/backtest_forward_drift_analysis.validated.json `
             -OutputPromPath audit_dashboard/data/drift_metrics.prom
 
       - name: Upload telemetry artifacts
