@@ -198,4 +198,49 @@
 
 ---
 
-*Last updated: 2026-04-13 7:39 PM EDT*
+---
+
+## Addendum: Claude's Retraction & Final Reconciliation (7:45 PM EDT)
+
+Claude (Antigravity bot) retracted its PF=0.38 "structurally losing" finding after discovering it analyzed the wrong file. Both analyses are now reconciled:
+
+### What was retracted
+
+| Claim | Status | Explanation |
+|-------|--------|-------------|
+| "PF=0.38, system is structurally losing" | ❌ **RETRACTED** | Based on `alpha_engine/data/closed_picks.json` which is 82% `quan_engine_scalp`. Not the canonical record. |
+| "92% concentrated in quan_engine_scalp" | ❌ **RETRACTED** | Only true of the alpha_engine file. Canonical dashboard data has scalp at 15%. |
+| "adaptive_tp_sl R:R 1.5 mathematically guaranteed to lose" | ❌ **RETRACTED** | Premise was wrong (33% WR → should be 45.6%). R:R 1.5 is marginal, not guaranteed to lose. |
+
+### What stands confirmed (by both analyses)
+
+| Finding | Status |
+|---------|--------|
+| TIME_EXIT contamination (22.9% in canonical) | ✅ Confirmed |
+| Exit reason taxonomy has 12+ overlapping labels | ✅ Confirmed — actually ~100+ unique labels including parameterized ones like "STOP_LOSS -2.4% (ATR stop=303.24)" |
+| Direction labels dirty (BUY/LONG mixed) | ✅ Confirmed |
+| Mercury's fabricated claims (PR #145, file paths) | ✅ Confirmed |
+| `adaptive_tp_sl.py` calibrates on wrong dataset | ✅ **Confirmed as real bug** — 22% pick overlap between calibration file and canonical |
+| Confidence miscalibrated (d=0.011) | ✅ Confirmed |
+| ML train-serve misalignment (39 vs 41) | ✅ Confirmed |
+
+### The definitive numbers (canonical dataset, definitive exits only)
+
+| Slice | N | WR | PF | PF 95% CI | Beats Random? |
+|-------|---|-----|-----|-----------|-------------|
+| **ALL definitive** | **2,047** | **52.1%** | **1.38** | 1.16–1.67 | **✅ YES** |
+| Crypto definitive | 1,265 | 46.0% | **1.83** | 1.56–2.25 | ✅ |
+| Forex definitive | 280 | 83.6% | **12.95** | 4.46–27.51 | ✅ |
+| Commodity definitive | 120 | 95.8% | **6.52** | 2.87–31.67 | ✅ |
+| Equity definitive | 374 | 34.2% | 0.70 | 0.54–0.87 | ❌ (no edge) |
+| LOST (ambiguous) | 565 | 0.4% | 0.00 | — | ❌ (these are all losses) |
+
+### New bug discovered: Exit reason parameterization
+
+The exit_reason field contains ~100+ unique labels because many embed the actual ATR value and PnL percentage: `"STOP_LOSS -2.4% (ATR stop=303.2449)"`, `"TAKE_PROFIT 3.2% (ATR target=196.2075)"`, `"EXPIRED after 55d (max 14d) at $1.350992 P&L: -0.37%"`. This makes grouping by exit_reason nearly impossible without prefix-matching. It should be split into `exit_reason` (enum: SL/TP/TIME/FORCED) and `exit_details` (the parameterized string).
+
+### Revised honest assessment
+
+The system is **marginally profitable** (PF 1.13 contaminated, 1.38 on definitive exits) — not a coin flip, not hedge-fund grade. Real edge exists in crypto (PF 1.83), forex (PF 12.95), and commodity (PF 6.52) on definitive exits. Equity has no edge (PF 0.70). The path from PF 1.38 to PF 1.50+ is achievable by fixing: (1) adaptive_tp_sl calibration source, (2) TIME_EXIT filtering, (3) killing losing strategies, (4) ML pipeline alignment.
+
+*Last updated: 2026-04-13 7:45 PM EDT*
