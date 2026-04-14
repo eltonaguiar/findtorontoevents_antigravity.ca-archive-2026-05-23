@@ -347,6 +347,12 @@ Before sending any response, you MUST check for these patterns:
 - **Python syntax check:** `python3 -c "import py_compile; py_compile.compile('<file>', doraise=True)"`
 - **Install deps:** `npm install && pip install -r requirements.txt`
 
+### Reliable local tests
+
+- `tests/mental-health-resources.spec.ts` — all 10 tests pass locally (no external deps)
+- `tests/favcreators-guest-9000.spec.ts` — will fail due to `index-` vs `main-*` asset naming mismatch (known, see Gotchas)
+- Audit dashboard tests: first 3 pass (page load, summary cards, tab navigation); later tests that need live MySQL data will timeout
+
 ## Make It Yours
 
 This is a starting point. Add your own conventions, style, and rules as you figure out what works.
