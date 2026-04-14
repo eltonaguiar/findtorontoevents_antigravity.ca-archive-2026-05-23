@@ -26,12 +26,19 @@ See docs/superpowers/specs/2026-04-14-ait-manus-composite-design.md.
 from __future__ import annotations
 
 import json
+import logging
 from dataclasses import dataclass
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Optional
 
 import pandas as pd
+
+logger = logging.getLogger(__name__)
+
+# Defensive bounds for the composite score. A runaway weight config should
+# not push the score past ±20; clamp anything outside as a sanity check.
+_SCORE_CLAMP = 20.0
 
 
 # ---------------------------------------------------------------------------
@@ -86,22 +93,28 @@ def ta_factor(df: pd.DataFrame) -> int:
     """
     try:
         if df is None or len(df) < 20 or "Close" not in df.columns:
+            logger.debug("ta_factor: insufficient data, returning 0")
             return 0
         close = df["Close"]
         if float(close.std()) == 0:
+            logger.debug("ta_factor: zero-variance close, returning 0")
             return 0
         rsi_last = float(_rsi(close).iloc[-1])
-    except Exception:
+    except Exception as e:
+        logger.debug("ta_factor: exception %r, returning 0", e)
         return 0
     if rsi_last < 30:
-        return 3
-    if rsi_last < 40:
-        return 1
-    if rsi_last > 70:
-        return -3
-    if rsi_last > 60:
-        return -1
-    return 0
+        score = 3
+    elif rsi_last < 40:
+        score = 1
+    elif rsi_last > 70:
+        score = -3
+    elif rsi_last > 60:
+        score = -1
+    else:
+        score = 0
+    logger.debug("ta_factor: rsi=%.2f score=%d", rsi_last, score)
+    return score
 
 
 # ---------------------------------------------------------------------------
@@ -117,26 +130,34 @@ def news_factor(symbol: str) -> int:
     """
     try:
         from alpha_engine.cryptopanic_feargreed import fetch_cryptopanic_news, _classify_sentiment
-    except Exception:
+    except Exception as e:
+        logger.debug("news_factor: import failed %r, returning 0", e)
         return 0
     currency = symbol.replace("USDT", "").replace("-USD", "").replace("USD", "").upper()
     if not currency:
+        logger.debug("news_factor: empty currency for %r, returning 0", symbol)
         return 0
     try:
         data = fetch_cryptopanic_news(currencies=currency)
-    except Exception:
+    except Exception as e:
+        logger.debug("news_factor(%s): fetch exception %r, returning 0", currency, e)
         return 0
     if not isinstance(data, dict):
+        logger.debug("news_factor(%s): non-dict response, returning 0", currency)
         return 0
     votes = data.get("votes") or data.get("aggregate_votes") or {}
     try:
         label = _classify_sentiment(votes)
-    except Exception:
+    except Exception as e:
+        logger.debug("news_factor(%s): classify exception %r, returning 0", currency, e)
         return 0
     if label == "positive":
+        logger.debug("news_factor(%s): positive -> +2", currency)
         return 2
     if label == "negative":
+        logger.debug("news_factor(%s): negative -> -2", currency)
         return -2
+    logger.debug("news_factor(%s): %s -> 0", currency, label)
     return 0
 
 
@@ -145,20 +166,31 @@ def news_factor(symbol: str) -> int:
 # ---------------------------------------------------------------------------
 _REGIME_STATE_PATH = Path("regime_terminal/data/regime_state.json")
 
+# In-process cache keyed by (path, mtime). Invalidates automatically when the
+# regime file is rewritten by the HMM job.
+_regime_cache: dict[tuple[str, float], int] = {}
+
 
 def macro_factor(regime_path: Path | None = None) -> int:
     """Return a macro score in {-2, 0, +2} from the HMM market overview.
 
     Reads regime_terminal/data/regime_state.json. Compares bull_count vs
     bear_count with a cushion of 3. Returns 0 if the file is stale (>24h old),
-    missing, or malformed.
+    missing, or malformed. Cached per (path, mtime) to avoid repeated file
+    reads inside a single scan pass.
     """
     path = regime_path or _REGIME_STATE_PATH
     try:
         if not path.exists():
+            logger.debug("macro_factor: regime file %s missing, returning 0", path)
             return 0
+        mtime = path.stat().st_mtime
+        key = (str(path), mtime)
+        if key in _regime_cache:
+            return _regime_cache[key]
         raw = json.loads(path.read_text(encoding="utf-8"))
-    except Exception:
+    except Exception as e:
+        logger.debug("macro_factor: read exception %r, returning 0", e)
         return 0
     generated = raw.get("generated_at") or raw.get("updated_at")
     if generated:
@@ -166,6 +198,8 @@ def macro_factor(regime_path: Path | None = None) -> int:
             ts = datetime.fromisoformat(generated.replace("Z", "+00:00"))
             age_hours = (datetime.now(timezone.utc) - ts).total_seconds() / 3600
             if age_hours > 24:
+                logger.debug("macro_factor: regime file %.1fh stale, returning 0", age_hours)
+                _regime_cache[key] = 0
                 return 0
         except Exception:
             pass
@@ -173,10 +207,14 @@ def macro_factor(regime_path: Path | None = None) -> int:
     bull = int(overview.get("bull_count", 0) or 0)
     bear = int(overview.get("bear_count", 0) or 0)
     if bull > bear + 3:
-        return 2
-    if bear > bull + 3:
-        return -2
-    return 0
+        score = 2
+    elif bear > bull + 3:
+        score = -2
+    else:
+        score = 0
+    logger.debug("macro_factor: bull=%d bear=%d score=%d", bull, bear, score)
+    _regime_cache[key] = score
+    return score
 
 
 # ---------------------------------------------------------------------------
@@ -226,12 +264,16 @@ def compute_score(
     weights: dict[str, float] | None = None,
 ) -> float:
     w = weights or DEFAULT_WEIGHTS
-    return (
+    raw = (
         w.get("ta", 1.0) * ta
         + w.get("news", 1.0) * news
         + w.get("macro", 1.0) * macro
         + w.get("community", 1.0) * community
     )
+    if raw > _SCORE_CLAMP or raw < -_SCORE_CLAMP:
+        logger.warning("compute_score: raw %.2f outside [%.0f, %.0f], clamping",
+                       raw, -_SCORE_CLAMP, _SCORE_CLAMP)
+    return max(-_SCORE_CLAMP, min(_SCORE_CLAMP, raw))
 
 
 def score_to_signal(
@@ -264,6 +306,30 @@ class ManusCompositeStrategy:
         self.buy_threshold = buy_threshold
         self.sell_threshold = sell_threshold
         self.regime_path = regime_path
+
+    @classmethod
+    def from_meta(cls, meta_path: Path) -> "ManusCompositeStrategy":
+        """Construct a strategy instance from a meta.json file.
+
+        Reads the optional `runtime` block:
+            {
+              "runtime": {
+                "weights": {"ta": 1.0, "news": 1.0, "macro": 1.0, "community": 1.0},
+                "buy_threshold": 4.0,
+                "sell_threshold": -2.0
+              }
+            }
+        Missing fields fall back to module defaults. Raises FileNotFoundError
+        if the meta file is missing — this is a config-time call, not a
+        runtime call, so we fail loudly instead of degrading.
+        """
+        raw = json.loads(Path(meta_path).read_text(encoding="utf-8"))
+        runtime = raw.get("runtime") or {}
+        return cls(
+            weights=runtime.get("weights"),
+            buy_threshold=float(runtime.get("buy_threshold", BUY_THRESHOLD)),
+            sell_threshold=float(runtime.get("sell_threshold", SELL_THRESHOLD)),
+        )
 
     def scan_symbol(self, df: pd.DataFrame, symbol: str) -> Optional[Signal]:
         """Score ONE symbol. Returns a Signal or None for NEUTRAL / bad input."""

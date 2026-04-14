@@ -240,6 +240,67 @@ def test_strategy_returns_sell_on_bearish_stack(tmp_path):
     assert sigs[0].direction == "SELL"
 
 
+def test_compute_score_clamps_runaway_weights():
+    # weights of 100 on every factor with max-magnitude inputs would yield 1000
+    w = {"ta": 100.0, "news": 100.0, "macro": 100.0, "community": 100.0}
+    assert M.compute_score(3, 2, 2, 2, weights=w) == M._SCORE_CLAMP
+    assert M.compute_score(-3, -2, -2, -2, weights=w) == -M._SCORE_CLAMP
+
+
+def test_macro_factor_caches_by_mtime(tmp_path):
+    M._regime_cache.clear()
+    p = _write_regime_file(tmp_path, bull=20, bear=5)
+    assert M.macro_factor(p) == 2
+    assert len(M._regime_cache) == 1
+    # Second call hits cache — verify by removing the file mid-flight
+    p.unlink()
+    assert M.macro_factor(p) == 0  # file now gone -> 0, NOT cached value
+    # Rewrite the file with different content -> mtime changes -> cache miss
+    import time
+    time.sleep(0.02)
+    p2 = _write_regime_file(tmp_path, bull=5, bear=20)
+    assert M.macro_factor(p2) == -2
+
+
+def test_from_meta_loads_weights_and_thresholds(tmp_path):
+    meta = tmp_path / "meta.json"
+    meta.write_text(json.dumps({
+        "runtime": {
+            "weights": {"ta": 2.0, "news": 0.5, "macro": 1.0, "community": 0.0},
+            "buy_threshold": 5.0,
+            "sell_threshold": -3.0,
+        }
+    }), encoding="utf-8")
+    strat = M.ManusCompositeStrategy.from_meta(meta)
+    assert strat.weights == {"ta": 2.0, "news": 0.5, "macro": 1.0, "community": 0.0}
+    assert strat.buy_threshold == 5.0
+    assert strat.sell_threshold == -3.0
+
+
+def test_from_meta_uses_defaults_when_runtime_block_missing(tmp_path):
+    meta = tmp_path / "meta.json"
+    meta.write_text(json.dumps({"name": "ait_manus_composite"}), encoding="utf-8")
+    strat = M.ManusCompositeStrategy.from_meta(meta)
+    assert strat.weights == M.DEFAULT_WEIGHTS
+    assert strat.buy_threshold == M.BUY_THRESHOLD
+    assert strat.sell_threshold == M.SELL_THRESHOLD
+
+
+def test_from_meta_raises_on_missing_file(tmp_path):
+    with pytest.raises(FileNotFoundError):
+        M.ManusCompositeStrategy.from_meta(tmp_path / "nope.json")
+
+
+def test_shipped_meta_json_is_loadable():
+    """The committed baby_strategies/ait_manus_composite.meta.json must load."""
+    meta = Path("baby_strategies/ait_manus_composite.meta.json")
+    if not meta.exists():
+        pytest.skip("meta file not present in this checkout")
+    strat = M.ManusCompositeStrategy.from_meta(meta)
+    assert strat.weights["ta"] == 1.0
+    assert strat.buy_threshold == 4.0
+
+
 def test_strategy_degrades_gracefully_when_all_upstreams_fail():
     df = _oversold_frame()  # only TA=+3 from clean input
     with patch("alpha_engine.cryptopanic_feargreed.fetch_cryptopanic_news",

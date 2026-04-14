@@ -14,8 +14,8 @@ A homegrown baby strategy that re-implements the Manus AI 4-factor composite sco
 score = w_ta · TA(symbol) + w_news · News(symbol) + w_macro · Macro() + w_community · Community(symbol)
 
 signal = BUY        if score >=  4
-       = LIGHT_SELL if score <= -2
-       = NEUTRAL    otherwise
+        = LIGHT_SELL if score <= -2
+        = NEUTRAL    otherwise
 ```
 
 All four weights default to 1.0 (matching the observed Manus state). A future task can replace them with learned weights from our forward-validation pipeline. This module does not do the learning — it provides the composite and the threshold.
@@ -60,9 +60,32 @@ TP/SL are fixed ratios (1.03 / 0.985). Not because Manus uses them — Manus nev
 
 | File | Lines (est.) | Role |
 |------|--------------|------|
-| `baby_strategies/ait_manus_composite.py` | ~250 | Strategy class + factor helpers |
-| `baby_strategies/ait_manus_composite.meta.json` | ~30 | Attribution + parameter record |
-| `tests/test_ait_manus_composite.py` | ~150 | Unit tests for each factor + the scoring function |
+| `baby_strategies/ait_manus_composite.py` | ~310 | Strategy class + factor helpers + `from_meta` loader |
+| `baby_strategies/ait_manus_composite.meta.json` | ~40 | Attribution + runtime config block |
+| `tests/test_ait_manus_composite.py` | ~280 | 32 unit tests covering factors, scoring, clamping, mtime cache, `from_meta` |
+
+## meta.json schema
+
+```jsonc
+{
+  "name": "ait_manus_composite",
+  "category": "composite",
+  "source": { /* attribution: platform, agent_id, method, research_note */ },
+  "architecture": { /* factor descriptions + formula (audit only, not runtime) */ },
+  "status": "draft — not wired into scanner; requires forward-validation before promotion",
+  "created": "2026-04-14",
+  "design_doc": "docs/superpowers/specs/2026-04-14-ait-manus-composite-design.md",
+  "wired_in_scanner": false,
+  "forward_test_started": null,
+  "runtime": {
+    "weights": {"ta": 1.0, "news": 1.0, "macro": 1.0, "community": 1.0},
+    "buy_threshold": 4.0,
+    "sell_threshold": -2.0
+  }
+}
+```
+
+`ManusCompositeStrategy.from_meta(path)` reads the `runtime` block. Missing fields fall back to module defaults. The attribution and architecture blocks are audit-only and ignored at runtime. A future weight-learning task updates `runtime.weights` in place and optionally appends a `runtime.learned_at` timestamp.
 
 ## Success criteria
 
@@ -76,3 +99,45 @@ TP/SL are fixed ratios (1.03 / 0.985). Not because Manus uses them — Manus nev
 - **News/LunarCrush modules hit free APIs.** Rate limits and occasional timeouts are expected. The fault-tolerant factor functions absorb this by returning 0 on failure.
 - **Regime state file can be stale.** Read once per scan, timestamp-check; if older than 24h, the Macro factor is set to 0.
 - **Inputs are equally weighted.** With `Total evaluations: 0`, there is no prior evidence this composite is profitable — even the original on ai4trade hasn't evaluated. This strategy enters our forward-validation pipeline as a hypothesis, not a proven alpha.
+
+--INCEPTION FEEDBACK
+**Overall Assessment**: The design captures the core composite scoring concept from Manus AI and adapts it to internal data sources, which is a solid foundation for a baby strategy. The clear separation of factor functions and fault‑tolerant defaults (returning 0 on missing data) ensures graceful degradation.
+
+**Strengths**:
+- **Modular factor design** – each input source (TA, News, Macro, Community) is encapsulated, making future weight‑learning integration straightforward.
+- **Explicit thresholds** – the BUY/LIGHT_SELL/NEUTRAL logic is simple and easy to audit.
+- **Testing plan** – unit tests for each factor and composite scoring are outlined, covering graceful‑degrade scenarios.
+
+**Areas for Improvement**:
+1. **Weight configurability** – expose `w_ta`, `w_news`, `w_macro`, `w_community` as configurable parameters (e.g., via a JSON meta file) so they can be tuned without code changes.
+2. **Dynamic thresholds** – consider making the BUY/LIGHT_SELL thresholds configurable or derived from historical score distributions to avoid hard‑coded values.
+3. **Signal enrichment** – the `reason` field currently hard‑codes a string; generate it programmatically from the factor contributions for better transparency.
+4. **Performance monitoring** – add simple logging (e.g., `logging.info`) for each factor's contribution and any fallback to 0, to aid debugging in forward‑validation.
+5. **Documentation consistency** – the file mentions a `meta.json` but does not describe its schema; a brief example would help future maintainers.
+
+**Risk Mitigation Suggestions**:
+- Implement a retry/back‑off mechanism for the News and Community APIs to reduce temporary data gaps.
+- Cache the Macro regime state for the duration of a scan to avoid repeated file reads.
+- Add a sanity check that the composite score is within expected bounds before mapping to a signal.
+
+**Next Steps**:
+- Update `baby_strategies/ait_manus_composite.meta.json` with weight fields.
+- Refactor the scoring function to accept weight arguments (defaulting to 1.0).
+- Extend unit tests to cover configurable thresholds and weight variations.
+
+--END OF INCEPTION FEEDBACK
+
+## Response to Inception (Mercury) feedback — 2026-04-14
+
+| # | Mercury suggestion | Action | Notes |
+|---|---|---|---|
+| 1 | Weights configurable via meta.json | **Implemented** | Added `runtime.weights` block to meta.json and `ManusCompositeStrategy.from_meta(path)` classmethod. 3 new tests cover the loader, default fallback, and missing-file error. |
+| 2 | Dynamic thresholds from historical distributions | **Declined** | Thresholds were already constructor-configurable. Deriving from historical score distributions requires a backtest layer — exactly the pattern we've been quarantining today after the peek-ahead / survivorship / no-MHC incidents. A learning task owns this later, not v1. |
+| 3 | Signal enrichment — programmatic `reason` | **Already done (no-op)** | The existing `reason` field is programmatically generated from factor contributions: `f"manus score={score:.1f} TA={ta:+d} news={news:+d} macro={macro:+d} community={community:+d}"`. Mercury missed it on review. |
+| 4 | Performance monitoring / logging | **Implemented** | Added `logger = logging.getLogger(__name__)` and debug-level logs in every factor function covering input validation, upstream failures, and score decisions. |
+| 5 | Meta.json schema documentation | **Implemented** | Added the "meta.json schema" section above with a commented example and a note on what `from_meta` reads vs ignores. |
+| Risk | Retry/back-off for News and Community APIs | **Declined** | Belongs in `cryptopanic_feargreed` and `lunarcrush_signal` themselves, not duplicated in every consumer. Adding it here would be DRY-violating. Filed as out-of-scope for this strategy. |
+| Risk | Cache macro regime for scan duration | **Implemented** | Module-level `_regime_cache` keyed by `(path, mtime)`. Invalidates automatically when the HMM job rewrites the file. Test covers mtime-based cache-busting. |
+| Risk | Sanity-check composite score bounds | **Implemented** | Defensive clamp at ±20 in `compute_score`, with a WARNING log when a raw score exceeds the bound. Catches runaway weight configurations. Test covers the clamp. |
+
+**Test count:** 26 → 32 (all green).
