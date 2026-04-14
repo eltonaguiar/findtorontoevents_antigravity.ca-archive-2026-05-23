@@ -57,6 +57,7 @@ try:
         classify_pick_quality,
         get_pick_rationale,
         _compute_cross_asset_confluence,
+        normalize_exit_reason,
         CRYPTO_MAX_AGE_HOURS,
         NON_CRYPTO_MAX_AGE_HOURS,
     )
@@ -85,6 +86,9 @@ except ImportError:
     def get_pick_rationale(p):
         return {}
 
+    def normalize_exit_reason(p):  # type: ignore
+        return str(p.get("exit_reason") or "UNKNOWN")
+
 
 ROOT = Path(__file__).resolve().parent.parent
 _GHOST_SYSTEMS: set[str] = set()
@@ -105,6 +109,7 @@ _CLOSED_PICK_KEEP_FIELDS = {
     "strong", "wf_verdict", "wf_p_value", "age_hours", "rr_ratio",
     "_direction_conflict", "has_conflict",
     "tv_edge_score", "tv_edge_bonus", "tv_edge_meta",
+    "exit_reason_raw",
 }
 
 
@@ -4109,6 +4114,47 @@ def _build_strategy_symbol_track_stats(closed_picks: list) -> dict:
     return stats
 
 
+def compute_asset_class_health(ac_breakdown: dict) -> dict:
+    """Min-N aware health labels per asset class for dashboard UI.
+
+    Uses resolved win/loss counts from ``ac_breakdown`` (same basis as WR/PF).
+    """
+    min_stable_n = 50
+    min_display_n = 10
+    out: dict[str, dict] = {}
+    for ac_raw, b in (ac_breakdown or {}).items():
+        ac = str(ac_raw).upper()
+        wins = int(b.get("wins") or 0)
+        losses = int(b.get("losses") or 0)
+        n = wins + losses
+        wr = float(b.get("win_rate") or 0)
+        pnl = float(b.get("pnl") or 0)
+        pf_raw = b.get("profit_factor")
+        try:
+            pf = float(pf_raw) if pf_raw is not None else None
+        except (TypeError, ValueError):
+            pf = None
+        if n < min_display_n:
+            status = "insufficient_data"
+        elif n < min_stable_n:
+            status = "thin_sample"
+        elif wr < 38.0 or pnl < -80.0 or (pf is not None and pf < 0.82):
+            status = "stressed"
+        elif wr >= 45.0 and (pf is None or pf >= 1.0) and pnl >= 0:
+            status = "stable"
+        else:
+            status = "watch"
+        out[ac] = {
+            "status": status,
+            "resolved_n": n,
+            "win_rate": wr,
+            "total_pnl_pct": round(pnl, 2),
+            "profit_factor": pf,
+            "min_stable_n": min_stable_n,
+        }
+    return out
+
+
 def _compute_closed_pnl_concentration_by_source(
     resolved_closed: list, max_pnl_cap: float = 500.0
 ):
@@ -4564,6 +4610,37 @@ def _build_recent_closed_picks(
     )
 
 
+def _apply_issue186_exit_normalization(resolved_closed: list[dict]) -> int:
+    """Refine legacy binary exit labels using TP/SL distance (issue #186).
+
+    See ``normalize_exit_reason`` in ``quality_gates.py``. Skipped when env
+    ``AUDIT_SKIP_EXIT_NORMALIZATION=1`` is set. Persists ``exit_reason_raw`` once
+    for audit; sets ``exit_reason`` to the canonical refined value.
+    """
+    if os.environ.get("AUDIT_SKIP_EXIT_NORMALIZATION", "").strip() == "1":
+        return 0
+    if not resolved_closed:
+        return 0
+    changed = 0
+    for p in resolved_closed:
+        if not isinstance(p, dict):
+            continue
+        if "exit_reason_raw" not in p:
+            p["exit_reason_raw"] = str(
+                p.get("exit_reason") or p.get("close_reason") or ""
+            )
+        before_display = str(p.get("exit_reason") or "").strip().upper()
+        p["exit_reason"] = p["exit_reason_raw"]
+        try:
+            after = normalize_exit_reason(p)
+        except Exception:
+            after = before_display or "UNKNOWN"
+        if str(after).upper() != before_display:
+            changed += 1
+        p["exit_reason"] = after
+    return changed
+
+
 def _compute_verified_alpha_summary(
     active_picks: list[dict],
     smart_picks: list[dict],
@@ -4957,6 +5034,29 @@ def _resolve_status(raw: dict, caller_status: str, pnl_val: float) -> str:
     return "CLOSED"
 
 
+def _normalize_goldmine_closed_trade(raw: dict) -> dict:
+    """Pre-normalize goldmine closed_trades.json schema to match _normalize_pick expectations.
+
+    Goldmine uses: ticker, final_return_pct, entry_date, exit_date, algo_count.
+    _normalize_pick expects: symbol, pnl_pct, timestamp, closed_at, strategy.
+    Without this mapping, goldmine closed trades have no symbol/strategy -> fwdN=0 for all picks.
+    """
+    pick = dict(raw)
+    # ticker -> symbol (pop to avoid duplicate)
+    pick["symbol"] = pick.pop("ticker", pick.get("symbol", ""))
+    # final_return_pct -> pnl_pct (sign already correct for most;
+    # LOSS with frp=0 happens on "removed_from_consensus" exits)
+    frp = float(pick.pop("final_return_pct", 0) or 0)
+    pick["pnl_pct"] = frp
+    # timestamps
+    pick["closed_at"] = pick.get("exit_date")
+    pick["timestamp"] = pick.get("entry_date")
+    # Derive strategy from consensus_count (matching active handler) falling back to algo_count
+    algo_n = int(pick.pop("consensus_count", None) or pick.pop("algo_count", 1) or 1)
+    pick["strategy"] = "goldmine_%dx_consensus" % algo_n
+    return pick
+
+
 def _normalize_pick(raw, source_system: str, status: str = "OPEN") -> dict:
     """Normalize a pick from any source into a common schema."""
     if not isinstance(raw, dict):
@@ -5013,6 +5113,22 @@ def _normalize_pick(raw, source_system: str, status: str = "OPEN") -> dict:
             break
     conf = _extract_confidence(raw)
     strategy = raw.get("strategy", raw.get("strategy_name", raw.get("algorithm", "")))
+    # Goldmine equity: align strategy with active consensus rows so closed ledger
+    # forward stats join as goldmine_stocks::goldmine_Nx_consensus.
+    if (
+        not strategy
+        and str(source_system).lower() == "goldmine_stocks"
+    ):
+        _gm_n = raw.get("consensus_count")
+        if _gm_n is None:
+            _gm_n = raw.get("algo_count")
+        if _gm_n is not None:
+            try:
+                _gm_i = int(_gm_n)
+                if _gm_i > 0:
+                    strategy = "goldmine_%dx_consensus" % _gm_i
+            except (TypeError, ValueError):
+                pass
     # Consensus/aggregated picks often have strategy=null — build from available fields
     if not strategy:
         consensus_tier = raw.get("consensus_tier", "")
@@ -5105,16 +5221,19 @@ def _normalize_pick(raw, source_system: str, status: str = "OPEN") -> dict:
             raw.get(
                 "realized_pnl_pct",
                 raw.get(
-                    "pnl_pct",
+                    "final_return_pct",
                     raw.get(
-                        "actual_pnl_pct",
+                        "pnl_pct",
                         raw.get(
-                            "plPercent",
+                            "actual_pnl_pct",
                             raw.get(
-                                "unrealized_pnl_pct",
+                                "plPercent",
                                 raw.get(
-                                    "_resolved_pnl_pct",
-                                    raw.get("pnl_dollar", 0),
+                                    "unrealized_pnl_pct",
+                                    raw.get(
+                                        "_resolved_pnl_pct",
+                                        raw.get("pnl_dollar", 0),
+                                    ),
                                 ),
                             ),
                         ),
@@ -5606,6 +5725,7 @@ def _extract_picks(data):
             "picks",
             "forward_picks",
             "open_trades",
+            "trades",
             "top",
             "winners",
             "super_signals",
@@ -5664,8 +5784,8 @@ def _extract_picks(data):
 def collect_all_picks():
     """Read all JSON pick sources.
 
-    Returns active, closed, all_closed_including_expired, ingest_meta
-    (ingest_meta.non_crypto_mysql = MySQL closed-history merge status).
+    Returns (active, closed, all_closed_including_expired).
+    MySQL non-crypto closed history is merged into ``closed`` in-process; see logs.
     """
     active, closed = [], []
     sources_loaded = 0
@@ -5740,6 +5860,11 @@ def collect_all_picks():
                         if outcome_1_5 == "PENDING" and outcome_2_0 == "PENDING":
                             active.append(_normalize_pick(p, sys_name, "OPEN"))
                             continue
+                    # Goldmine closed_trades.json uses a different schema (ticker,
+                    # final_return_pct, entry_date/exit_date, algo_count) -- pre-normalize
+                    # so _normalize_pick can find symbol, pnl_pct, closed_at, strategy.
+                    if sys_name == "goldmine_stocks":
+                        p = _normalize_goldmine_closed_trade(p)
                     closed.append(_normalize_pick(p, sys_name, "CLOSED"))
                 sources_loaded += 1
 
@@ -9969,6 +10094,13 @@ def generate():
         deduped_closed.append(p)
 
     resolved_closed = deduped_closed  # Use deduplicated list for headline stats
+    _exit_norm_changed = _apply_issue186_exit_normalization(resolved_closed)
+    if _exit_norm_changed:
+        log.info(
+            "  Exit normalization (#186): refined exit_reason on %d/%d resolved closed picks",
+            _exit_norm_changed,
+            len(resolved_closed),
+        )
     closed_pnl_concentration = _compute_closed_pnl_concentration_by_source(
         resolved_closed
     )
@@ -10396,6 +10528,8 @@ def generate():
         # Clean up internal fields
         del b["win_pnl"]
         del b["loss_pnl"]
+
+    asset_class_health = compute_asset_class_health(ac_breakdown)
 
     # =========================================================================
     # Hourly Performance by Asset Class (last 24 hours)
@@ -11355,6 +11489,7 @@ def generate():
         "performance": {
             "by_asset_class": ac_breakdown,
             "hourly_24h": hourly_24h,
+            "asset_class_health": asset_class_health,
         },
         "backtest_vs_forward": bt_vs_fwd,
         "hf_decay_watchlist": hf_decay_watchlist,

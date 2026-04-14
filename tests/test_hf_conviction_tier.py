@@ -18,6 +18,8 @@ def _s_pick():
         "strat_fwd_trades": 40,
         "elite_score": 55,
         "btc_regime": "bull",
+        "forward_wr": 0.60,
+        "forward_trades": 40,
     }
 
 
@@ -72,6 +74,10 @@ def test_tier_a_alt_short_bear():
         "direction": "SHORT",
         "trust_tier": "PROVEN",
         "btc_regime": "bear",
+        "strat_fwd_wr": 60,
+        "strat_fwd_trades": 20,
+        "forward_wr": 0.60,
+        "forward_trades": 20,
     }
     tier, rs = classify_hf_conviction_tier(p)
     assert tier == "A"
@@ -80,7 +86,11 @@ def test_tier_a_alt_short_bear():
 
 def test_attach_counts():
     clear_conviction_tiers_cache_for_tests()
-    picks = [_s_pick(), {"symbol": "BTCUSDT", "asset_class": "CRYPTO", "direction": "LONG", "trust_tier": "PROVEN"}]
+    picks = [_s_pick(), {
+        "symbol": "BTCUSDT", "asset_class": "CRYPTO", "direction": "LONG",
+        "trust_tier": "PROVEN", "strat_fwd_wr": 60, "strat_fwd_trades": 20,
+        "forward_wr": 0.60, "forward_trades": 20,
+    }]
     c = attach_hf_conviction_tiers_to_picks(picks)
     assert c["S"] == 1
     assert c["B"] == 1
@@ -94,6 +104,10 @@ def test_non_crypto_tier_b_pead():
         "strategy": "pead_earnings_drift",
         "direction": "LONG",
         "confidence": 0.76,
+        "strat_fwd_wr": 60,
+        "strat_fwd_trades": 20,
+        "forward_wr": 0.60,
+        "forward_trades": 20,
     }
     tier, rs = classify_hf_conviction_tier(p)
     assert tier == "B"
@@ -109,6 +123,10 @@ def test_non_crypto_tier_a_pead_regime():
         "direction": "LONG",
         "confidence": 0.85,
         "regime_at_entry": "bull",
+        "strat_fwd_wr": 60,
+        "strat_fwd_trades": 20,
+        "forward_wr": 0.60,
+        "forward_trades": 20,
     }
     tier, rs = classify_hf_conviction_tier(p)
     assert tier == "A"
