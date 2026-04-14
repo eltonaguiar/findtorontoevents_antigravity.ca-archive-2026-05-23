@@ -2,9 +2,12 @@ name: Dynamic Universe Scanner
 
 on:
   schedule:
-    # Every 2 hours refresh the hot symbol list (was */30, reduced to ease queue pressure)
-    - cron: '0 */2 * * *'
+    - cron: '37 */2 * * *'
   workflow_dispatch:
+
+concurrency:
+  group: dynamic-universe
+  cancel-in-progress: false
 
 permissions:
   contents: write
@@ -12,7 +15,7 @@ permissions:
 jobs:
   update-universe:
     runs-on: ${{ vars.ACTIONS_RUNNER_LABEL || 'ubuntu-latest' }}
-    timeout-minutes: 5
+    timeout-minutes: 15
 
     steps:
       - name: Checkout repository

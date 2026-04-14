@@ -25,8 +25,10 @@ def equity_rsi_divergence_mr(data: Dict[str, pd.DataFrame]) -> List[Dict[str, An
     """RSI divergence mean-reversion for equity indices and stocks."""
     signals = []
 
-    # Focus on major equity indices and ETFs
-    symbols = ["SPY", "QQQ", "IWM", "DIA", "VTI", "VWO", "EFA"]
+    # Focus on available equity symbols from config
+    from config import EQUITY_SYMBOLS
+
+    symbols = list(EQUITY_SYMBOLS.keys())
 
     for symbol in symbols:
         df = data.get(symbol)
@@ -43,12 +45,12 @@ def equity_rsi_divergence_mr(data: Dict[str, pd.DataFrame]) -> List[Dict[str, An
         current_rsi = float(rsi_14.iloc[-1])
         prev_rsi = float(rsi_14.iloc[-2])
 
-        # Look for divergence over last 10 bars
-        lookback = min(10, len(df) - 2)
+        # Look for divergence over last 15 bars (relaxed from 10)
+        lookback = min(15, len(df) - 2)
 
         # Check for bullish divergence: RSI makes higher low while price makes lower low
         bullish_div = False
-        if current_rsi < 30:  # Oversold condition
+        if current_rsi < 45:  # Further relaxed for signal generation
             # Find recent lows in price and RSI
             price_lows = []
             rsi_lows = []
@@ -91,13 +93,23 @@ def equity_rsi_divergence_mr(data: Dict[str, pd.DataFrame]) -> List[Dict[str, An
                     prev_price_low
                     and prev_rsi_low
                     and recent_price_low[1] < prev_price_low[1]  # Price made lower low
-                    and recent_rsi_low[1] > prev_rsi_low[1]
-                ):  # RSI made higher low
+                    and recent_rsi_low[1] > prev_rsi_low[1]  # RSI made higher low
+                ):
+                    # Relaxed divergence: allow partial divergences (RSI higher low without price lower low)
+                    bullish_div = True
+                elif (
+                    prev_price_low
+                    and prev_rsi_low
+                    and recent_price_low[1]
+                    <= prev_price_low[1] * 1.02  # Allow small price increases
+                    and recent_rsi_low[1] > prev_rsi_low[1]  # RSI higher low
+                ):
+                    # Additional partial divergence condition
                     bullish_div = True
 
         # Check for bearish divergence: RSI makes lower high while price makes higher high
         bearish_div = False
-        if current_rsi > 70:  # Overbought condition
+        if current_rsi > 55:  # Further relaxed for signal generation
             price_highs = []
             rsi_highs = []
 
@@ -138,8 +150,17 @@ def equity_rsi_divergence_mr(data: Dict[str, pd.DataFrame]) -> List[Dict[str, An
                     and prev_rsi_high
                     and recent_price_high[1]
                     > prev_price_high[1]  # Price made higher high
-                    and recent_rsi_high[1] < prev_rsi_high[1]
-                ):  # RSI made lower high
+                    and recent_rsi_high[1] < prev_rsi_high[1]  # RSI made lower high
+                ):
+                    bearish_div = True
+                elif (
+                    prev_price_high
+                    and prev_rsi_high
+                    and recent_price_high[1]
+                    >= prev_price_high[1] * 0.98  # Allow small price decreases
+                    and recent_rsi_high[1] < prev_rsi_high[1]  # RSI lower high
+                ):
+                    # Additional partial divergence condition
                     bearish_div = True
 
         # Generate signals

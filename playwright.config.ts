@@ -88,6 +88,8 @@ export default defineConfig({
     /(?:^|\/)tests\/hyrotrader_tracker\.spec\.ts$/,
     /(?:^|\/)tests\/audit_hc_conviction_e2e\.spec\.ts$/,
     /(?:^|\/)tests\/audit_prediction_markets_crossover\.spec\.ts$/,
+    /(?:^|\/)tests\/events_tbd_filter\.spec\.ts$/,
+    /(?:^|\/)tests\/events_filter_bugs\.spec\.ts$/,
   ],
   timeout: isRemoteVerify ? 90000 : 30000,
   retries: isRemoteVerify ? 1 : 0,

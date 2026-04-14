@@ -388,3 +388,146 @@ def test_smart_gate_accepts_buy_alias(monkeypatch) -> None:
     # must not reject BUY while accepting LONG.
     assert passes_smart_gate(buy_pick) == passes_smart_gate(long_pick)
 
+
+# ─── normalize_exit_reason() — issue #186 ────────────────────────────────────
+#
+# Helper that canonicalizes closed-pick exit_reason strings into one of:
+#   TP_HIT, SL_HIT, TIME_EXIT, EXPIRED, FORCE_CLOSED, UNKNOWN
+#
+# Per the issue: binary outcome labels (WON/LOST/WIN/LOSS) leak from copy-trader
+# scrapers via dashboard_generator.py's outcome fallback chain. 92% of forex
+# LOST picks have |pnl| < 0.5% but forex SL median is 0.5% — these are
+# unresolved mark-to-market force-closes, NOT stop-loss hits. Treating them
+# as SL_HIT corrupts stop-discipline metrics.
+#
+# normalize_exit_reason refines binary labels using exit_price vs TP/SL distance.
+
+from audit_trail.quality_gates import normalize_exit_reason, _canonical_exit_reason
+
+
+def test_canonical_exit_reason_canonical_passthrough() -> None:
+    """Canonical labels pass through unchanged."""
+    assert _canonical_exit_reason("TP_HIT") == "TP_HIT"
+    assert _canonical_exit_reason("SL_HIT") == "SL_HIT"
+    assert _canonical_exit_reason("TIME_EXIT") == "TIME_EXIT"
+    assert _canonical_exit_reason("EXPIRED") == "EXPIRED"
+
+
+def test_canonical_exit_reason_binary_labels_fallback() -> None:
+    """Binary outcome labels map to TP_HIT/SL_HIT family as last resort."""
+    assert _canonical_exit_reason("WON") == "TP_HIT"
+    assert _canonical_exit_reason("WIN") == "TP_HIT"
+    assert _canonical_exit_reason("LOST") == "SL_HIT"
+    assert _canonical_exit_reason("LOSS") == "SL_HIT"
+
+
+def test_canonical_exit_reason_parameterized_strings() -> None:
+    """Parameterized exit reasons like 'TAKE_PROFIT 4.2% (ATR target=...)'."""
+    assert _canonical_exit_reason("TAKE_PROFIT 4.2% (ATR target=99.6)") == "TP_HIT"
+    assert _canonical_exit_reason("STOP_LOSS -2.1% (ATR stop=58.0)") == "SL_HIT"
+    assert _canonical_exit_reason("TIME_EXIT (7d)") == "TIME_EXIT"
+    assert _canonical_exit_reason("MAX_HOLD_EXCEEDED (22D > 15D)") == "TIME_EXIT"
+    assert _canonical_exit_reason("EXPIRED after 53d at $0.788") == "EXPIRED"
+
+
+def test_canonical_exit_reason_unknown_returns_unknown() -> None:
+    assert _canonical_exit_reason("") == "UNKNOWN"
+    assert _canonical_exit_reason("RANDOM_GIBBERISH") == "UNKNOWN"
+
+
+def test_normalize_exit_reason_canonical_passthrough() -> None:
+    """Canonical exit_reason values pass through without refinement."""
+    pick = {"exit_reason": "TP_HIT", "entry_price": 100, "exit_price": 110, "take_profit": 110, "stop_loss": 95}
+    assert normalize_exit_reason(pick) == "TP_HIT"
+
+
+def test_normalize_exit_reason_won_near_tp_becomes_tp_hit() -> None:
+    """Binary WON label refines to TP_HIT when exit price is within 0.5% of TP."""
+    pick = {
+        "exit_reason": "WON",
+        "entry_price": 100.0,
+        "exit_price": 109.95,  # within 0.5% of TP
+        "take_profit": 110.0,
+        "stop_loss": 95.0,
+        "pnl_pct": 9.95,
+    }
+    assert normalize_exit_reason(pick) == "TP_HIT"
+
+
+def test_normalize_exit_reason_lost_near_sl_becomes_sl_hit() -> None:
+    """Binary LOST label refines to SL_HIT when exit price is within 0.5% of SL."""
+    pick = {
+        "exit_reason": "LOST",
+        "entry_price": 100.0,
+        "exit_price": 95.05,  # within 0.5% of SL=95
+        "take_profit": 110.0,
+        "stop_loss": 95.0,
+        "pnl_pct": -4.95,
+    }
+    assert normalize_exit_reason(pick) == "SL_HIT"
+
+
+def test_normalize_exit_reason_lost_far_from_sl_becomes_force_closed() -> None:
+    """Binary LOST label refines to FORCE_CLOSED when exit is nowhere near SL.
+
+    Critical case from issue #186: forex 'LOST' picks with tiny |pnl| (< 0.5%)
+    and SL at 0.5% — the position was closed at mark-to-market, NOT by an SL hit.
+    """
+    pick = {
+        "exit_reason": "LOST",
+        "entry_price": 1.176055,
+        "exit_price": 1.17647,
+        "take_profit": 1.16508,
+        "stop_loss": 1.185201,
+        "pnl_pct": -0.04,
+    }
+    assert normalize_exit_reason(pick) == "FORCE_CLOSED"
+
+
+def test_normalize_exit_reason_won_far_from_tp_becomes_force_closed() -> None:
+    """Symmetric: WON with exit far from TP is also a force-close, not a real TP hit."""
+    pick = {
+        "exit_reason": "WON",
+        "entry_price": 100.0,
+        "exit_price": 100.5,
+        "take_profit": 110.0,
+        "stop_loss": 95.0,
+        "pnl_pct": 0.5,
+    }
+    assert normalize_exit_reason(pick) == "FORCE_CLOSED"
+
+
+def test_normalize_exit_reason_outcome_field_fallback() -> None:
+    """When exit_reason is missing but outcome/status field has a binary label."""
+    pick = {
+        "exit_reason": "",
+        "outcome": "WON",
+        "entry_price": 100.0,
+        "exit_price": 109.95,
+        "take_profit": 110.0,
+        "stop_loss": 95.0,
+        "pnl_pct": 9.95,
+    }
+    assert normalize_exit_reason(pick) == "TP_HIT"
+
+
+def test_normalize_exit_reason_no_pnl_returns_unknown() -> None:
+    pick = {"exit_reason": "", "entry_price": 100.0}
+    assert normalize_exit_reason(pick) == "UNKNOWN"
+
+
+def test_normalize_exit_reason_missing_prices_falls_back_to_canonical() -> None:
+    """If prices aren't available, fall back to canonical family map (legacy behavior)."""
+    pick = {"exit_reason": "LOST", "pnl_pct": -2.0}
+    assert normalize_exit_reason(pick) == "SL_HIT"
+
+
+def test_normalize_exit_reason_parameterized_passthrough() -> None:
+    """Parameterized labels canonicalize correctly."""
+    pick = {"exit_reason": "TAKE_PROFIT 4.2% (ATR target=99.6)", "pnl_pct": 4.2}
+    assert normalize_exit_reason(pick) == "TP_HIT"
+    pick2 = {"exit_reason": "STOP_LOSS -2.1% (ATR stop=58.0)", "pnl_pct": -2.1}
+    assert normalize_exit_reason(pick2) == "SL_HIT"
+    pick3 = {"exit_reason": "TIME_EXIT (7d)", "pnl_pct": 0.5}
+    assert normalize_exit_reason(pick3) == "TIME_EXIT"
+
