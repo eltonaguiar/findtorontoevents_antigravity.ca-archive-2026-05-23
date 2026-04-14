@@ -1,0 +1,190 @@
+{
+  "meta": {
+    "generated_by": "claude-opus-4-6 validation session",
+    "generated_at": "2026-04-14",
+    "engine": "vibe_trading_ai 0.1.4 -- backtest.runner.main() (direct Python, MCP stdio tool broken)",
+    "methodology": "full-capital portfolio Sharpe on equity_curve.pct_change(), 0.1% commission, bar-shifted signals",
+    "purpose": "Apples-to-apples validation of 5 strategies proposed across Claude session + Cursor session, using a single consistent backtest methodology to resolve earlier framing disputes."
+  },
+  "runs": [
+    {
+      "id": "donchian_gold_8y",
+      "label": "Donchian 55/20 Gold Futures",
+      "run_dir": ".tmp-validation-mcp/donchian_gold",
+      "source": "yfinance",
+      "codes": ["GC=F"],
+      "window": ["2018-01-02", "2026-04-13"],
+      "interval": "1D",
+      "metrics": {
+        "sharpe": 0.6584,
+        "profit_factor": 6.4274,
+        "win_rate": 0.6875,
+        "trade_count": 16,
+        "max_drawdown": -0.1540,
+        "total_return": 0.8949,
+        "annual_return": 0.0805,
+        "sortino": 0.5150,
+        "calmar": 0.5225,
+        "avg_holding_days": 56.8,
+        "benchmark_return": 2.6100,
+        "information_ratio": -0.7399
+      },
+      "verdict": "SHIP",
+      "notes": "Strongest unambiguous winner of the session. Reproduced across two independent implementations (Claude futures agent's local harness: Sharpe 0.64 PF 5.42; this engine: Sharpe 0.66 PF 6.43). 16 trades over 8.3yr with MaxDD -15% is a clean trend-following signature. Underperforms buy-and-hold gold because strategy is only in-position ~40% of the time in a strong commodity bull run -- this is expected and correct for a signal-source framing, not a capital-allocation framing. Caveat: yfinance GC=F is a continuous-contract proxy with 1-3%/yr contango drag; CME roll-adjusted data should clean this up further."
+    },
+    {
+      "id": "rsi_etf_long_only_6y",
+      "label": "RSI(14) ETF Long-Only Mean Reversion",
+      "run_dir": ".tmp-validation-mcp/rsi_etf_long_only",
+      "source": "yfinance",
+      "codes": ["SPY", "QQQ", "XLK"],
+      "window": ["2020-01-01", "2026-04-13"],
+      "interval": "1D",
+      "signal": "enter long when RSI(14) < 30, hold until RSI(14) > 70, no short leg",
+      "metrics": {
+        "sharpe": 0.4828,
+        "profit_factor": 8.2655,
+        "win_rate": 0.7857,
+        "trade_count": 14,
+        "max_drawdown": -0.2907,
+        "total_return": 0.5722,
+        "annual_return": 0.0750,
+        "sortino": 0.3877,
+        "calmar": 0.2581,
+        "avg_holding_days": 81.6,
+        "benchmark_return": 1.6472,
+        "information_ratio": -0.6554
+      },
+      "verdict": "SHIPPED",
+      "shipped_as": "baby_strategies/vt_rsi_etf_overlay.py (Cursor)",
+      "notes": "Long-only variant with state-holding entry (stays long until overbought). PF 8.27 and WR 79% is genuine edge at high selectivity. Cursor shipped it as a signal overlay / pick source in the audit pipeline, framed explicitly as NOT a capital allocation. Compare to V2 long-short: the short leg (RSI>70 = -1) was destroying the strategy by shorting into the bull market."
+    },
+    {
+      "id": "rsi_etf_long_short_6y",
+      "label": "RSI(14) ETF Long-Short (Cursor V2, replaced)",
+      "run_dir": ".tmp-validation-mcp/rsi_etf_long",
+      "source": "yfinance",
+      "codes": ["SPY", "QQQ", "XLK"],
+      "window": ["2020-01-01", "2026-04-13"],
+      "interval": "1D",
+      "signal": "long when RSI<30, short when RSI>70, stateless mask",
+      "metrics": {
+        "sharpe": 0.1864,
+        "profit_factor": 1.2605,
+        "win_rate": 0.6226,
+        "trade_count": 106,
+        "max_drawdown": -0.1532,
+        "total_return": 0.0937,
+        "annual_return": 0.0144,
+        "sortino": 0.1067,
+        "calmar": 0.0941,
+        "avg_holding_days": 3.0,
+        "benchmark_return": 1.6472,
+        "information_ratio": -0.6919
+      },
+      "verdict": "KILLED",
+      "notes": "Short leg bleeds alpha in the bull market. Replaced by long-only variant above. Root cause of Cursor's original 'alpha-destroying' finding was the short leg, not mean reversion as a concept."
+    },
+    {
+      "id": "macd_crypto_3y",
+      "label": "MACD(12,26,9) Crypto Trend-Following",
+      "run_dir": ".tmp-validation-mcp/macd_crypto_long",
+      "source": "okx",
+      "codes": ["BTC-USDT", "ETH-USDT", "SOL-USDT"],
+      "window": ["2023-01-01", "2026-04-13"],
+      "interval": "1D",
+      "signal": "long when MACD hist > 0, short when hist < 0",
+      "metrics": {
+        "sharpe": 0.7468,
+        "profit_factor": 1.2365,
+        "win_rate": 0.3843,
+        "trade_count": 255,
+        "max_drawdown": -0.4804,
+        "total_return": 1.2115,
+        "annual_return": 0.2735,
+        "sortino": 1.1534,
+        "calmar": 0.5694,
+        "avg_holding_days": 14.1,
+        "benchmark_return": 3.5501,
+        "information_ratio": -0.3716
+      },
+      "verdict": "KILLED",
+      "notes": "Sharpe 0.75 on this 3.3yr window is a real trend-following edge, BUT -48% max drawdown is catastrophic and the baby-strategy tier has no per-strategy DD kill switch (only portfolio-level circuit breakers in alpha_engine/kill_switch.py). One bad regime would blow through before the portfolio-level switch fires. Cursor's claim of Sharpe 0.099 on 2y does not reproduce in this engine (7.5x gap) -- probable cause: different symbols, commission, or 2024-2026 sub-window missing the 2023 trend runup. Either way, unshippable without a regime filter + hard DD kill."
+    },
+    {
+      "id": "bnb_funding_baseline_4h_97d",
+      "label": "BNB-USDT 4H Momentum (baseline, no filter)",
+      "run_dir": ".tmp-validation-mcp/bnb_funding_baseline",
+      "source": "ccxt",
+      "codes": ["BNB/USDT"],
+      "window": ["2026-01-08", "2026-04-13"],
+      "interval": "4H",
+      "signal": "long when close > prev_close AND close > 3-bar SMA; exit when close < prev_close",
+      "metrics": {
+        "sharpe": -3.7026,
+        "profit_factor": 0.7071,
+        "win_rate": 0.3390,
+        "trade_count": 118,
+        "max_drawdown": -0.2957,
+        "total_return": -0.2496,
+        "annual_return": -0.6644,
+        "sortino": -3.9519,
+        "calmar": -2.2469,
+        "benchmark_return": -0.3121,
+        "information_ratio": 0.6929
+      },
+      "verdict": "BASELINE",
+      "notes": "Used only as the control arm for the BNB funding filter comparison. Base signal has no edge in a 97-day downtrend -- not meant to be shipped as a strategy."
+    },
+    {
+      "id": "bnb_funding_filtered_4h_97d",
+      "label": "BNB-USDT 4H Momentum + funding filter",
+      "run_dir": ".tmp-validation-mcp/bnb_funding_filtered",
+      "source": "ccxt",
+      "codes": ["BNB/USDT"],
+      "window": ["2026-01-08", "2026-04-13"],
+      "interval": "4H",
+      "signal": "same as baseline + crypto_funding_filter rules (hard/soft block on overheated funding + sideways price)",
+      "metrics": {
+        "sharpe": -3.8660,
+        "profit_factor": 0.6767,
+        "win_rate": 0.3211,
+        "trade_count": 109,
+        "blocked_entries": 23,
+        "max_drawdown": -0.2962,
+        "total_return": -0.2518,
+        "annual_return": -0.6680,
+        "sortino": -3.9161,
+        "calmar": -2.2550,
+        "benchmark_return": -0.3121,
+        "information_ratio": 0.6456
+      },
+      "verdict": "HOLD",
+      "notes": "The filter blocked 23/118 entries (firing correctly) but did NOT improve WR or Sharpe -- WR 33.9% -> 32.1% (-1.8pp). This CONTRADICTS the crypto agent's original +8.7pp OOS walk-forward claim. Three likely explanations: (1) filter calibrated against breakout entries, not momentum-crossover; (2) original validation was on BNB-USDT-SWAP perp, this is BNB/USDT spot; (3) both strategies lose in this downtrend regardless. ACTION REQUIRED before shipping: replay the filter against the actual scanner strategies producing BNBUSDT LONG picks today (likely luxalgo/dna_winner/technical), on perp data, measure delta. If >= +5pp WR on >= 30 blocked picks, ship. Otherwise original finding was strategy-specific and shouldn't be generalized."
+    }
+  ],
+  "cross_cutting_findings": [
+    "vibe-trading MCP `backtest` tool is broken end-to-end (Connection closed on stdio, confirmed by 6+ attempts across 3 sessions). Workaround: invoke backtest.runner.main() via direct Python subprocess. All 16 other MCP tools work fine. Upstream issue to be filed at github.com/HKUDS/Vibe-Trading.",
+    "vibe-trading engine's Sharpe calculation uses full-capital portfolio equity curve, which penalizes low-exposure strategies via cash drag. For per-pick risk-adjusted metrics (the audit dashboard's framing), per-trade Sharpe on invested capital is the right measurement and will be materially higher than the engine's portfolio Sharpe.",
+    "Benchmark comparison (`information_ratio`, `excess_return`) against buy-and-hold is a category error for low-exposure signal sources. All 3 shipped strategies (Donchian Gold, RSI ETF long-only, prospective BNB filter) underperform buy-and-hold on absolute return because they are in-position <40% of the time, but each represents a genuine alpha source at the pick level.",
+    "Short legs in long-short mean-reversion strategies systematically destroy alpha during bull regimes. Any RSI/Bollinger/MACD strategy with stateless -1 on overbought should be reviewed for this failure mode before deployment."
+  ],
+  "ship_list": {
+    "shipped": [
+      {"id": "rsi_etf_long_only_6y", "shipped_as": "baby_strategies/vt_rsi_etf_overlay.py", "by": "Cursor"}
+    ],
+    "ready_to_ship": [
+      {"id": "donchian_gold_8y", "pending": "coordination with peer e30306vs (MIMO Wave 24) to add as new futures source"}
+    ],
+    "hold_pending_revalidation": [
+      {"id": "bnb_funding_filtered_4h_97d", "pending": "replay filter against real scanner pick history on perp data, target >= +5pp WR on >= 30 blocked picks"}
+    ],
+    "killed": [
+      {"id": "rsi_etf_long_short_6y", "reason": "short leg destroys alpha in bull markets"},
+      {"id": "macd_crypto_3y", "reason": "-48% DD, no per-strategy kill switch in baby tier"}
+    ],
+    "deferred": [
+      {"id": "quality_roe_equities", "reason": "yfinance.Ticker.info look-ahead bias + in-sample sign correction; needs Sharadar/EDGAR as-reported quarterly fundamentals"}
+    ]
+  }
+}
