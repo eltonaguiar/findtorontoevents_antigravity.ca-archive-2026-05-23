@@ -117,6 +117,68 @@
   <div class="no-results" id="noResults">No updates match the selected filters.</div>
 
   <div class="container" id="updatesContainer">
+    <!-- Update: April 14, 2026 - Cross-account paper-trading audit: SL-verify gate, symbol blocklist, min-hold protect -->
+    <div class="update-entry" style="--dot-color: #ef4444;" data-tags="paper-trading,tradingview,portfolio-audit,stop-loss,blocklist,min-hold,outcome-resolver,non-crypto-policy,risk,bug-fix,tv-skill" data-category="trading" data-types="fix,improvement,milestone">
+      <div class="update-date">Apr 14, 2026 &mdash; <strong style="color:#ef4444;">Cross-Account Paper-Trading Audit</strong>: SL-Verify Gate, Symbol Blocklist, Min-Hold Protection &amp; TV Skill Rewrite</div>
+      <div class="update-badges">
+        <span class="badge badge-fix" style="background:#450a0a;border-color:#ef4444;color:#fecaca;">NOT FINANCIAL ADVICE</span>
+        <span class="badge badge-fix">Silent-failure root cause</span>
+        <span class="badge badge-improvement">Symbol blocklist</span>
+        <span class="badge badge-feature">Min-hold gate</span>
+        <span class="badge badge-feature">12-portfolio sweep</span>
+      </div>
+      <p style="color:#e0e0e0;font-size:0.92em;line-height:1.65"><strong>The situation:</strong> A cross-account sweep of 13 TradingView paper portfolios revealed a single rogue manual deploy script had silently fanned the same losing Long pack (<code style="background:#1f2937;padding:2px 6px;border-radius:4px;">NYMEX:NG1!</code>, <code>CME_MINI:MNQ1!</code>, <code>CME_MINI:MES1!</code>, <code>BINANCE:FETUSDT</code>, <code>NYSE:T</code>) across every account. Largest single blast: <strong>&minus;$47,240 unrealized</strong> on <code>NG1!</code> in the <code>zerounderscore</code> account because the Stop Loss field was silently dropped on order entry. Cross-account tally from the same pack: <strong>~&minus;$52k</strong> realized + unrealized.</p>
+      <p style="color:#e0e0e0;font-size:0.92em;line-height:1.65"><strong>Root cause:</strong> <code style="background:#1f2937;padding:2px 6px;border-radius:4px;">tools/tmp_tv_add_com_fut_now.ps1</code> injected TP/SL by scraping <code>document.querySelectorAll('input')</code> and indexing <code>[1]</code>/<code>[3]</code> blindly. When the TV order form layout drifted (different leverage, symbol class, or account margin mode), the SL field was dropped without any error &mdash; the market order still fired, just naked.</p>
+
+      <h4 style="color:#22c55e;margin:14px 0 8px;font-size:0.95em">Fixes Landed (4 parallel subagent tasks, all uncommitted staged diffs)</h4>
+      <table style="width:100%;border-collapse:collapse;font-size:0.85em;margin-bottom:12px">
+        <thead><tr style="border-bottom:1px solid #334155;color:#94a3b8">
+          <th style="text-align:left;padding:4px 8px">File</th>
+          <th style="text-align:left;padding:4px 8px">Change</th>
+          <th style="text-align:left;padding:4px 8px">Benefit</th>
+        </tr></thead>
+        <tbody style="color:#d1d5db">
+          <tr><td style="padding:3px 8px"><code>tools/tmp_tv_add_com_fut_now.ps1</code><br><code>tools/tmp_tv_cooldown_maint.ps1</code></td><td style="padding:3px 8px">Added <code>Verify-StopLoss</code> + <code>Cancel-LastPosition</code> helpers. After every <code>Place-Long</code>, the caller reads the Positions table, finds the SL column by header text, parses the cell as a float, and if empty/NaN/0 emits <code>SL_MISSING_ABORT|&lt;account&gt;|&lt;symbol&gt;</code>, cancels the position, and halts the loop.</td><td style="padding:3px 8px;color:#22c55e">Silent-fail &rarr; hard-fail. Next NG1!-style accident is impossible from this deploy path.</td></tr>
+          <tr><td style="padding:3px 8px"><code>alpha_engine/non_crypto_policy.py</code><br><em>+ new</em> <code>tests/test_non_crypto_policy.py</code></td><td style="padding:3px 8px">New <code>BLOCKED_SYMBOLS</code> map with side-aware blocking. <code>NG1!</code>, <code>MNQ1!</code>, <code>MES1!</code>, <code>NYSE:T</code> blocked both sides; <code>FETUSDT</code> LONG-only (SHORT still valid). New <code>is_symbol_blocked(symbol, side)</code> wired into <code>evaluate_non_crypto_candidate()</code> with reject reason <code>symbol_blocklisted_paper_audit_2026_04_13</code>. 10/10 pytest green.</td><td style="padding:3px 8px;color:#22c55e">Next pick-generation cycle cannot re-deploy the confirmed bleeders. Bare-ticker and <code>BINANCE:FETUSDT</code>-style prefixes both match.</td></tr>
+          <tr><td style="padding:3px 8px"><code>alpha_engine/outcome_resolver.py</code><br><em>+ new</em> <code>tests/test_outcome_resolver_min_hold.py</code></td><td style="padding:3px 8px">New <code>MIN_HOLD_HOURS = 8</code> + <code>min_hold_protect(pick, current_state)</code> wired as the <strong>first</strong> check inside <code>resolve_active_non_crypto()</code>. Holds an in-profit non-crypto pick for the first 8h unless the first 4h candle was red. Losers always released (we never trap losers). 6/6 pytest green.</td><td style="padding:3px 8px;color:#22c55e">Stops premature scalp-flips. Concrete case studies: LINK 8.82&nbsp;&rarr;&nbsp;9.37 (+6.24%) one account held while seven others closed early at 8.69-8.81 for small losses; MCL1! 95.92&nbsp;&rarr;&nbsp;101.99 (+$607) one account held while another closed at 97.67 for &minus;$88.</td></tr>
+          <tr><td style="padding:3px 8px"><code>.claude/skills/tv-paper-trade/SKILL.md</code></td><td style="padding:3px 8px">Complete rewrite (+491/&minus;180): 12-portfolio scope (was 5), MANUALBROKIE/LEAP exclude filter, state-machine account switching, account-manager scoped selectors, launch-gotcha empirically documented (bash can't pass <code>--remote-debugging-port</code> to the WindowsApps exe; use PowerShell <code>&amp; "..."</code>), post-fill row audit, blocklist check, min-hold gate awareness, Redis handoff protocol.</td><td style="padding:3px 8px;color:#22c55e">Durable operator guide. Captures everything learned from Cursor's 2026-04-14 log plus live-deployment gotchas.</td></tr>
+        </tbody>
+      </table>
+
+      <h4 style="color:#7dd3fc;margin:14px 0 8px;font-size:0.95em">Confirmed Multi-Account Winners (source-traced)</h4>
+      <p style="color:#d1d5db;font-size:0.88em;line-height:1.65">Where the audit found winning picks, the source strategy was traced so we know what to boost in the next cycle:</p>
+      <ul style="color:#d1d5db;font-size:0.88em;line-height:1.6;margin:0 0 10px;padding-left:20px;">
+        <li><strong>AVAXUSDT Long</strong> (3-account confirm, +$678 net) &rarr; <code style="background:#1f2937;padding:2px 6px;border-radius:4px;">audit_dashboard/data/hyrotrader_enhanced_picks.json</code>, entry <code>hyro-2026-04-08-avax</code></li>
+        <li><strong>BNBUSDT Long</strong> (3-account confirm, +$447 net) &rarr; Mercury Round 5 <code>tight_tp_precision_long</code>, 8-system super signal</li>
+        <li><strong>XRPUSDT Long</strong> (3-account confirm, +$133 net) &rarr; Mercury &amp; Predictable Round 5 consensus (ML score 0.812). <em>SHORT side lost &minus;$210 &mdash; long-only signal.</em></li>
+        <li><strong>INTC Long</strong> (+$22 unrealized, +7.38%) &rarr; manual equity pack, not yet formalized</li>
+        <li><strong>NYMEX:MCL1! Long</strong> (+$607 on one account, &minus;$88 on another due to early close) &rarr; <code>tools/tmp_tv_mcl_targeted_pass.ps1</code>, now protected by the new min-hold gate</li>
+      </ul>
+
+      <h4 style="color:#a78bfa;margin:14px 0 8px;font-size:0.95em">Maintenance Sweep (2026-04-14): 12 portfolios touched</h4>
+      <p style="color:#d1d5db;font-size:0.88em;line-height:1.65">After the fixes landed, a full maintenance sweep ran across the 12 non-excluded paper portfolios: flattened TRUSTOURSCORE <code>NG1!</code> (naked disaster), protected <strong>3 naked winners</strong> (zerounderscore LINK, MICROFUTURES LINK, TESTER INTC), deployed <strong>15 fresh crypto LONG picks</strong> (ZEC/TON/FF/ARB/AVAX/NEAR/ADA/LINK/APT/SUI/OP/DOGE/SOL/DOT/ATOM/UNI/NOM) across 5 accounts with recomputed TP/SL at live prices (~80% of dashboard picks had stale SLs as the market had drifted since generation), and queued 7 <code>NYSE:T</code> closes for Monday open (US equity market closed Sunday evening ET).</p>
+
+      <h4 style="color:#fbbf24;margin:14px 0 8px;font-size:0.95em">Edge By Asset Class (2026-04-14)</h4>
+      <table style="width:100%;border-collapse:collapse;font-size:0.85em;margin-bottom:12px">
+        <thead><tr style="border-bottom:1px solid #334155;color:#94a3b8">
+          <th style="text-align:left;padding:4px 8px">Class</th>
+          <th style="text-align:left;padding:4px 8px">Edge Source</th>
+          <th style="text-align:left;padding:4px 8px">Verdict</th>
+        </tr></thead>
+        <tbody style="color:#d1d5db">
+          <tr><td style="padding:3px 8px">Crypto LONG</td><td style="padding:3px 8px"><code>tsmom_strategy</code>, <code>claude_gainer_st</code>, <code>alpha_engine</code> conf 0.70-0.87</td><td style="padding:3px 8px;color:#22c55e;font-weight:700">STRONGEST &mdash; 15 picks deployed</td></tr>
+          <tr><td style="padding:3px 8px">Equity LONG</td><td style="padding:3px 8px"><code>goldmine_stocks</code> conf 0.72-0.87, all 2:1 R:R</td><td style="padding:3px 8px;color:#fbbf24">Edge present, market closed &rarr; DEFER to Monday</td></tr>
+          <tr><td style="padding:3px 8px">Futures</td><td style="padding:3px 8px">All 3 targets now blocklisted</td><td style="padding:3px 8px;color:#ef4444">No current edge</td></tr>
+          <tr><td style="padding:3px 8px">Crypto SHORT</td><td style="padding:3px 8px">1 weak candidate (TRU) conf 0.65</td><td style="padding:3px 8px;color:#ef4444">Regime-blocked</td></tr>
+          <tr><td style="padding:3px 8px">Forex</td><td style="padding:3px 8px"><code>forex_rsi2_mean_reversion</code> (historical 50.2% WR, PF 1.93-6.15 CI)</td><td style="padding:3px 8px;color:#fbbf24">Edge exists, no live picks in feed</td></tr>
+        </tbody>
+      </table>
+
+      <h4 style="color:#7dd3fc;margin:14px 0 8px;font-size:0.95em">Why It Matters</h4>
+      <p style="color:#d1d5db;font-size:0.88em;line-height:1.65">The system had three independent bugs compounding: (1) a <strong>deploy-time silent failure</strong> that shipped orders without stops, (2) a <strong>strategy-layer gap</strong> that kept re-emitting the same bleeders next cycle, and (3) an <strong>exit-layer trigger-happiness</strong> that closed green positions before their trend had time to develop. Any one of them individually was survivable. Together they produced the &minus;$52k paper drawdown. The three fixes are surgical (95 lines in the outcome resolver, a symbol map in non-crypto policy, a verification helper in the deployer) and all land on <em>different layers</em>, so a recurrence would have to defeat deploy verification, post-strategy filter, and exit-path protection simultaneously. A fourth observation &mdash; that <strong>80% of dashboard picks had stale TP/SL by the time they reached the deploy path</strong> &mdash; is captured as a follow-up: either regenerate picks more frequently or recompute TP/SL at live price with original %-offsets.</p>
+      <p style="color:#94a3b8;font-size:0.82em;margin-top:8px">Files touched: <code>tools/tmp_tv_add_com_fut_now.ps1</code> (+37), <code>tools/tmp_tv_cooldown_maint.ps1</code> (+32), <code>alpha_engine/non_crypto_policy.py</code> (+59) + new test file (10 cases), <code>alpha_engine/outcome_resolver.py</code> (+95) + new test file (6 cases), <code>.claude/skills/tv-paper-trade/SKILL.md</code> (+491/&minus;180 rewrite). All tests green (<code>py_compile</code> + <code>pytest -q</code>). No dashboard generators run. No live positions closed outside the maintenance sweep described above.</p>
+    </div>
+
     <!-- Update: April 13, 2026 - adaptive_tp_sl calibration data-source fix -->
     <div class="update-entry" style="--dot-color: #f59e0b;" data-tags="adaptive-tp-sl,calibration,bug-fix,bootstrap,canonical-dataset,quant,timeout-contamination" data-category="trading" data-types="fix,improvement">
       <div class="update-date">Apr 13, 2026 &mdash; <strong style="color:#f59e0b;">adaptive_tp_sl Calibration Fix</strong>: Stop Training the Optimizer on the Wrong Dataset</div>

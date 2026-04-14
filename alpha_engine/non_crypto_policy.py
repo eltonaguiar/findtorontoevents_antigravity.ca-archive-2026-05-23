@@ -19,6 +19,54 @@ BOND_SYMBOLS = {
 NON_CRYPTO_CATEGORIES = {"forex", "equity", "commodity", "futures", "bond"}
 
 
+# ── Symbol blocklist (2026-04-13 cross-account paper-trading audit) ──────────
+# These symbols are mass-deployed losers identified in the cross-account audit.
+# Block from the next deploy cycle. Distinct concept from BLOCKED_SOURCE_SYSTEMS
+# (which blocks strategies); this blocks specific instruments regardless of strategy.
+#
+# Format: symbol -> set of blocked sides ({"long", "short"} or {"long"} for one-side).
+BLOCKED_SYMBOLS: dict[str, set[str]] = {
+    "NYMEX:NG1!":      {"long", "short"},  # 2026-04-13 audit: -$47k unrealized, no SL set
+    "CME_MINI:MNQ1!":  {"long", "short"},  # 2026-04-13 audit: -$2,696 realized on TRUSTOURSCORE
+    "CME_MINI:MES1!":  {"long", "short"},  # 2026-04-13 audit: -$456 realized on TRUSTOURSCORE
+    "NYSE:T":          {"long", "short"},  # 2026-04-13 audit: -4.8% across 4+ accounts, no stops
+    # FETUSDT: LONG-only block. SHORT side may still be valid (luxalgo/dna_winner shorts ok).
+    # Mass-deployed across all 11 accounts at ~0.244, all bleeding -2.5%, SL too far at 0.164.
+    "BINANCE:FETUSDT": {"long"},           # 2026-04-13 audit: -2.5% x 11 accts, SL too wide
+}
+
+
+def _normalize_blocklist_symbol(symbol: Any) -> str:
+    """Normalize a symbol for blocklist lookup (uppercase, strip)."""
+    return str(symbol or "").strip().upper()
+
+
+def is_symbol_blocked(symbol: str, side: str = "long") -> bool:
+    """Return True if the symbol is blocked for the given side.
+
+    Matches both the fully-qualified TradingView symbol (e.g. "BINANCE:FETUSDT")
+    and the bare ticker (e.g. "FETUSDT") so callers don't have to know which form
+    they are passing in.
+    """
+    sym = _normalize_blocklist_symbol(symbol)
+    if not sym:
+        return False
+    side_norm = str(side or "long").strip().lower() or "long"
+
+    # Direct match on fully-qualified key
+    blocked_sides = BLOCKED_SYMBOLS.get(sym)
+    if blocked_sides is None:
+        # Try matching the bare ticker against any "EXCHANGE:TICKER" key
+        for key, sides in BLOCKED_SYMBOLS.items():
+            key_tail = key.split(":", 1)[1] if ":" in key else key
+            if key_tail == sym or key == f"NYSE:{sym}" or key.endswith(f":{sym}"):
+                blocked_sides = sides
+                break
+    if blocked_sides is None:
+        return False
+    return side_norm in blocked_sides
+
+
 # Default stance: probation for all non-crypto unless a strategy explicitly earns
 # the right to stay live. Thresholds reflect the current gap vs crypto.
 NON_CRYPTO_STRATEGY_POLICY: dict[str, dict[str, Any]] = {
@@ -302,6 +350,17 @@ def evaluate_non_crypto_candidate(candidate: dict[str, Any], *, context: str = "
         candidate.get("asset_class"),
     )
     strategy = _normalize_strategy(candidate.get("strategy"))
+
+    # Symbol blocklist check (applies to both crypto and non-crypto so FETUSDT
+    # LONG-only blocks land here too). Runs before any category short-circuit.
+    direction = str(candidate.get("direction", "LONG")).lower()
+    if is_symbol_blocked(candidate.get("symbol", ""), direction):
+        return {
+            "allowed": False,
+            "category": category,
+            "strategy": strategy,
+            "reason": "symbol_blocklisted_paper_audit_2026_04_13",
+        }
 
     if category not in NON_CRYPTO_CATEGORIES:
         return {

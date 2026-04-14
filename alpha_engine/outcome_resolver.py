@@ -99,6 +99,18 @@ PNL_LOSS_THRESHOLD = -0.00001 # -0.001% — below this = LOST
 HTTP_TIMEOUT = 10
 RAPID_FIRE_MAX_HOLD_HOURS = 24
 
+# Minimum hold window for in-profit positions before TP/SL/early-exit can fire.
+# Cross-account audit (2026-04-13) showed two trades where the SAME entry fill
+# produced opposite outcomes purely as a function of hold time:
+#   - BINANCE:LINKUSDT LONG fill 8.82 -> +6.24% at 9.37 if held; -1..-1.7% on
+#     accounts that closed at 8.69-8.81 within the first 4h.
+#   - NYMEX:MCL1!     LONG fill 95.92 -> +6.33% at 101.99 if held; -88$ on
+#     the account that closed early at 97.67.
+# Both symbols printed green in the first 4h then accelerated. The min-hold
+# gate keeps an in-profit position open for at least MIN_HOLD_HOURS so the
+# TP path has a chance to develop. Losers are NOT trapped.
+MIN_HOLD_HOURS = 8
+
 # ---------------------------------------------------------------------------
 # Yahoo Finance symbols (forex, equity, commodity, bond)
 # ---------------------------------------------------------------------------
@@ -1517,6 +1529,80 @@ MULTI_ASSET_PICKS = Path(__file__).resolve().parent.parent / "multi_asset" / "da
 FOREX_FUTURES_FILE = Path(__file__).resolve().parent.parent / "audit_dashboard" / "data" / "forex_futures_picks.json"
 
 
+def _parse_entry_dt(pick: dict) -> Optional[datetime]:
+    """Best-effort parse of pick entry timestamp -> tz-aware UTC datetime."""
+    for field in ("entry_time", "created_at", "timestamp", "entry_date"):
+        raw = pick.get(field)
+        if not raw:
+            continue
+        try:
+            s = str(raw)
+            if "T" in s:
+                return datetime.fromisoformat(s.replace("Z", "+00:00"))
+            return datetime.strptime(s, "%Y-%m-%d").replace(tzinfo=timezone.utc)
+        except Exception:
+            continue
+    return None
+
+
+def min_hold_protect(pick: dict, current_state: dict) -> bool:
+    """Return True if an in-profit position should be HELD past a would-be exit.
+
+    Rules (see MIN_HOLD_HOURS comment for case study):
+      1. PnL <= 0          -> False (never trap a losing position)
+      2. age >= MIN_HOLD   -> False (old enough; let normal logic fire)
+      3. first 4h candle after entry is decidedly NOT green -> False
+         (no evidence of strength; let normal logic fire). When we cannot
+         determine the candle, we proceed to step 4.
+      4. otherwise         -> True  (hold; log it)
+
+    `current_state` is expected to carry at least:
+      - pnl_pct       (float, e.g. 0.0624 for +6.24%)
+      - now           (datetime, optional; defaults to utcnow)
+      - first_4h_green (bool|None, optional; True/False if known, None unknown)
+    """
+    pnl_pct = current_state.get("pnl_pct")
+    if pnl_pct is None:
+        # Fall back to whatever the pick already has computed.
+        pnl_pct = _safe_float(pick.get("pnl_pct"))
+    try:
+        pnl_pct = float(pnl_pct)
+    except (TypeError, ValueError):
+        return False
+
+    # Rule 1: never trap losers
+    if pnl_pct <= 0:
+        return False
+
+    entry_dt = _parse_entry_dt(pick)
+    if entry_dt is None:
+        # No entry timestamp -> we cannot reason about age; default to allowing
+        # the normal close path so we don't strand orphan picks forever.
+        return False
+
+    now = current_state.get("now") or datetime.now(timezone.utc)
+    if now.tzinfo is None:
+        now = now.replace(tzinfo=timezone.utc)
+    hours_since_entry = (now - entry_dt).total_seconds() / 3600.0
+
+    # Rule 2: old enough
+    if hours_since_entry >= MIN_HOLD_HOURS:
+        return False
+
+    # Rule 3: first 4h candle decidedly not green
+    first_4h_green = current_state.get("first_4h_green")
+    if first_4h_green is False:
+        return False
+
+    # Rule 4: hold and log
+    symbol = pick.get("symbol", "?")
+    log.info(
+        "min_hold_protect: holding %s (%.1fh, +%.2f%%)",
+        symbol, hours_since_entry, pnl_pct * 100.0,
+    )
+    return True
+
+
 def resolve_active_non_crypto(dry_run: bool = False) -> dict:
     """Check active non-crypto picks against live prices for TP/SL hits.
 
@@ -1592,6 +1678,15 @@ def resolve_active_non_crypto(dry_run: bool = False) -> dict:
                 hit_tp = True
             if sl > 0 and live_price >= sl:
                 hit_sl = True
+
+        # Min-hold protection: if this would close an in-profit position
+        # inside its first MIN_HOLD_HOURS, skip the close so the trade can
+        # develop. See LINK 8.82 -> 9.37 / MCL1! 95.92 -> 101.99 case study.
+        if hit_tp or hit_sl:
+            current_pnl = compute_pnl(entry, live_price, direction)
+            if min_hold_protect(pick, {"pnl_pct": current_pnl}):
+                # Short-circuit: hold the position; do not record a close.
+                continue
 
         if hit_tp or hit_sl:
             exit_price = tp if hit_tp else sl

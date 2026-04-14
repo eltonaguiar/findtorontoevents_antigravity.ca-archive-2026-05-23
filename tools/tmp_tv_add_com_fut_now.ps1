@@ -36,6 +36,23 @@ function Verify-Ticker {
   return ($v2 | Out-String).Trim()
 }
 
+function Verify-StopLoss {
+  param([string]$ticker)
+  # Ensure Positions tab is active
+  & node $tv ui eval "(function(){var e=document.querySelectorAll('button,div,[role=tab]');for(var i=0;i<e.length;i++){var t=(e[i].textContent||'').trim();if(t.startsWith('Positions')){e[i].click();return 'pos';}}return 'pos_nf';})()" | Out-Null
+  Start-Sleep -Milliseconds 400
+  $r = & node $tv ui eval "(function(){var ths=document.querySelectorAll('table th');var slIdx=-1;for(var i=0;i<ths.length;i++){var t=(ths[i].textContent||'').trim().toLowerCase();if(t.indexOf('stop')!==-1&&t.indexOf('loss')!==-1){slIdx=i;break;}}if(slIdx<0)return 'SL_HEADER_NF';var rows=document.querySelectorAll('table tr');for(var r=0;r<rows.length;r++){var c=rows[r].querySelectorAll('td');if(c.length<=slIdx)continue;var sym=(c[0]&&c[0].textContent||'').trim();if(sym.indexOf('$ticker')===-1)continue;var sl=(c[slIdx]&&c[slIdx].textContent||'').trim();var num=parseFloat(sl.replace(/[^0-9.\-]/g,''));if(!sl||sl==='-'||sl===''||isNaN(num)||num===0)return 'SL_EMPTY:'+sl;return 'SL_OK:'+sl;}return 'ROW_NF';})()"
+  return ($r | Out-String).Trim()
+}
+
+function Cancel-LastPosition {
+  param([string]$ticker)
+  # Try to close the just-placed position to prevent unbacked exposure.
+  & node $tv ui eval "(function(){var rows=document.querySelectorAll('table tr');for(var r=0;r<rows.length;r++){var c=rows[r].querySelectorAll('td');if(c.length<3)continue;var sym=(c[0]&&c[0].textContent||'').trim();if(sym.indexOf('$ticker')===-1)continue;var btns=rows[r].querySelectorAll('button');for(var b=0;b<btns.length;b++){var lbl=(btns[b].getAttribute('aria-label')||btns[b].textContent||'').toLowerCase();if(lbl.indexOf('close')!==-1){btns[b].click();return 'close_clicked';}}}return 'close_nf';})()" | Out-Null
+  Start-Sleep -Milliseconds 600
+  & node $tv ui eval "(function(){var btns=document.querySelectorAll('button');for(var i=0;i<btns.length;i++){var t=(btns[i].textContent||'').trim().toLowerCase();if(t==='close'||t==='confirm'||t==='yes'){btns[i].click();return 'confirmed';}}return 'no_confirm';})()" | Out-Null
+}
+
 function Place-Long {
   param(
     [string]$symbol,
@@ -65,12 +82,32 @@ foreach($a in $accounts){
   }
 
   $gld = Place-Long "AMEX:GLD" "120" "446.50" "432.00"
+  Start-Sleep -Seconds 4
   $gldV = Verify-Ticker "GLD"
   Write-Output ("GLD|$a|$gld|$gldV")
+  if ($gld -like "OK|*") {
+    $gldSL = Verify-StopLoss "GLD"
+    Write-Output ("GLD_SL|$a|$gldSL")
+    if ($gldSL -notlike "SL_OK:*") {
+      Write-Output ("SL_MISSING_ABORT|$a|GLD")
+      Cancel-LastPosition "GLD"
+      continue
+    }
+  }
 
   $ng = Place-Long "NYMEX:NG1!" "120" "2.75" "2.61"
+  Start-Sleep -Seconds 4
   $ngV = Verify-Ticker "NG1!"
   Write-Output ("NG1|$a|$ng|$ngV")
+  if ($ng -like "OK|*") {
+    $ngSL = Verify-StopLoss "NG1!"
+    Write-Output ("NG1_SL|$a|$ngSL")
+    if ($ngSL -notlike "SL_OK:*") {
+      Write-Output ("SL_MISSING_ABORT|$a|NG1!")
+      Cancel-LastPosition "NG1!"
+      continue
+    }
+  }
 
   Write-Output ("ACCOUNT_DONE|$a")
 }

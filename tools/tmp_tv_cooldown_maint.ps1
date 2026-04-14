@@ -59,6 +59,21 @@ function Verify-Ticker {
   return ($o | Out-String).Trim()
 }
 
+function Verify-StopLoss {
+  param([string]$ticker)
+  & node $tv ui eval "(function(){var e=document.querySelectorAll('button,div,[role=tab]');for(var i=0;i<e.length;i++){var t=(e[i].textContent||'').trim();if(t.startsWith('Positions')){e[i].click();return 'pos';}}return 'pos_nf';})()" | Out-Null
+  Start-Sleep -Milliseconds 400
+  $r = & node $tv ui eval "(function(){var ths=document.querySelectorAll('table th');var slIdx=-1;for(var i=0;i<ths.length;i++){var t=(ths[i].textContent||'').trim().toLowerCase();if(t.indexOf('stop')!==-1&&t.indexOf('loss')!==-1){slIdx=i;break;}}if(slIdx<0)return 'SL_HEADER_NF';var rows=document.querySelectorAll('table tr');for(var r=0;r<rows.length;r++){var c=rows[r].querySelectorAll('td');if(c.length<=slIdx)continue;var sym=(c[0]&&c[0].textContent||'').trim();if(sym.indexOf('$ticker')===-1)continue;var sl=(c[slIdx]&&c[slIdx].textContent||'').trim();var num=parseFloat(sl.replace(/[^0-9.\-]/g,''));if(!sl||sl==='-'||sl===''||isNaN(num)||num===0)return 'SL_EMPTY:'+sl;return 'SL_OK:'+sl;}return 'ROW_NF';})()"
+  return ($r | Out-String).Trim()
+}
+
+function Cancel-LastPosition {
+  param([string]$ticker)
+  & node $tv ui eval "(function(){var rows=document.querySelectorAll('table tr');for(var r=0;r<rows.length;r++){var c=rows[r].querySelectorAll('td');if(c.length<3)continue;var sym=(c[0]&&c[0].textContent||'').trim();if(sym.indexOf('$ticker')===-1)continue;var btns=rows[r].querySelectorAll('button');for(var b=0;b<btns.length;b++){var lbl=(btns[b].getAttribute('aria-label')||btns[b].textContent||'').toLowerCase();if(lbl.indexOf('close')!==-1){btns[b].click();return 'close_clicked';}}}return 'close_nf';})()" | Out-Null
+  Start-Sleep -Milliseconds 600
+  & node $tv ui eval "(function(){var btns=document.querySelectorAll('button');for(var i=0;i<btns.length;i++){var t=(btns[i].textContent||'').trim().toLowerCase();if(t==='close'||t==='confirm'||t==='yes'){btns[i].click();return 'confirmed';}}return 'no_confirm';})()" | Out-Null
+}
+
 function Place-One {
   param(
     [string]$symbol,
@@ -78,6 +93,14 @@ function Place-One {
   Start-Sleep -Seconds 12
   $ver = Verify-Ticker $ticker
   Write-Output ("ORDER|$symbol|$orderType|$exec|$ver")
+  $slCheck = Verify-StopLoss $ticker
+  Write-Output ("SL_CHECK|$symbol|$slCheck")
+  if ($slCheck -notlike "SL_OK:*") {
+    Write-Output ("SL_MISSING_ABORT|$symbol|$ticker")
+    Cancel-LastPosition $ticker
+    return $false
+  }
+  return $true
 }
 
 foreach($a in $accounts){
@@ -88,13 +111,16 @@ foreach($a in $accounts){
   }
 
   # 1) Forex (24h): Market
-  Place-One "OANDA:EURUSD" "Market" "1.1735" "1.1665" "EURUSD"
+  $ok1 = Place-One "OANDA:EURUSD" "Market" "1.1735" "1.1665" "EURUSD"
+  if (-not $ok1) { Write-Output ("ACCOUNT_HALT|$a|EURUSD"); continue }
 
   # 2) ETF: try Market then fallback Limit if not visible in pos/orders
-  Place-One "AMEX:GLD" "Market" "446.0" "432.0" "GLD"
+  $ok2 = Place-One "AMEX:GLD" "Market" "446.0" "432.0" "GLD"
+  if (-not $ok2) { Write-Output ("ACCOUNT_HALT|$a|GLD"); continue }
 
   # 3) Futures: try Market then fallback Limit
-  Place-One "NYMEX:NG1!" "Market" "2.75" "2.61" "NG1!"
+  $ok3 = Place-One "NYMEX:NG1!" "Market" "2.75" "2.61" "NG1!"
+  if (-not $ok3) { Write-Output ("ACCOUNT_HALT|$a|NG1!"); continue }
 
   Write-Output ("ACCOUNT_DONE|$a")
 }
