@@ -3,7 +3,7 @@
   "source": "cross_market_consensus",
   "total_signals_aggregated": 11,
   "symbols_analyzed": 6,
-  "consensus_signals": 6,
+  "consensus_signals": 4,
   "high_conviction_count": 1,
   "consensus": {
     "BTCUSDT": {
@@ -38,7 +38,7 @@
     },
     "DOGEUSDT": {
       "direction": "SHORT",
-      "score": 0.1568,
+      "score": 0.1598,
       "sources": 1,
       "source_list": [
         "kalshi_signal_agent"
@@ -47,7 +47,7 @@
     },
     "XRPUSDT": {
       "direction": "SHORT",
-      "score": 0.1606,
+      "score": 0.1646,
       "sources": 1,
       "source_list": [
         "kalshi_signal_agent"
@@ -67,7 +67,7 @@
   },
   "signals": [
     {
-      "id": "pm_consensus_BTCUSDT_202604141045",
+      "id": "pm_consensus_BTCUSDT_202604141108",
       "symbol": "BTCUSDT",
       "direction": "LONG",
       "confidence": 0.95,
@@ -89,7 +89,7 @@
         ],
         "high_conviction": true,
         "long_score": 0.5622,
-        "short_score": 0.1846
+        "short_score": 0.1354
       },
       "reason": "Prediction market consensus: 3 sources agree LONG BTCUSDT (score: 0.56, HIGH CONVICTION). Sources: polymarket_whale_tracker, polymarket_momentum, polymarket_prediction",
       "timestamp": "2026-04-14T10:45:03.000747+00:00",
@@ -206,6 +206,39 @@
       "id": "pm_consensus_XRPUSDT_202604141045",
       "symbol": "XRPUSDT",
       "direction": "SHORT",
+      "confidence": 0.682,
+      "strategy": "prediction_market_consensus",
+      "source_system": "prediction_market_agents",
+      "category": "crypto",
+      "signal_type": "SELL",
+      "status": "OPEN",
+      "entry_price": 0,
+      "take_profit": 0,
+      "stop_loss": 0,
+      "consensus_data": {
+        "score": 0.1646,
+        "num_sources": 1,
+        "sources": [
+          "kalshi_signal_agent"
+        ],
+        "high_conviction": false,
+        "long_score": 0,
+        "short_score": 0.1646
+      },
+      "reason": "Prediction market consensus: 1 sources agree SHORT XRPUSDT (score: 0.16, moderate). Sources: kalshi_signal_agent",
+      "timestamp": "2026-04-14T11:08:12.864208+00:00",
+      "entry_date": "2026-04-14",
+      "history_wr_bayes": null,
+      "history_trades": null,
+      "forward_wr": null,
+      "forward_trades": null,
+      "trader_label": null,
+      "type_label": null
+    },
+    {
+      "id": "pm_consensus_DOGEUSDT_202604141108",
+      "symbol": "DOGEUSDT",
+      "direction": "SHORT",
       "confidence": 0.678,
       "strategy": "prediction_market_consensus",
       "source_system": "prediction_market_agents",
@@ -216,7 +249,7 @@
       "take_profit": 0,
       "stop_loss": 0,
       "consensus_data": {
-        "score": 0.1606,
+        "score": 0.1598,
         "num_sources": 1,
         "sources": [
           "kalshi_signal_agent"
