@@ -1,6 +1,11 @@
 """Main scanner entry point - runs all strategies, feeds portfolio manager, reports to Discord.
 
 Integrates with central audit trail (ejaguiar1_stocks MySQL) to track all picks and outcomes.
+
+CODERED fixes (2026-04-14):
+  - Quality gate enforcement: PERMANENTLY_KILLED_STRATEGIES are auto-excluded
+  - Position limits passed to PortfolioManager (max 1 per symbol+direction, SHORT cap 60%)
+  - Confidence calibration: self-assigned confidence overridden by rolling forward WR
 """
 import logging
 from datetime import datetime, timezone
@@ -9,6 +14,15 @@ from paper_trading.strategies import ALL_STRATEGIES
 from paper_trading.portfolio_manager import PortfolioManager
 from paper_trading import discord_reporter
 from paper_trading.multi_source import clear_cache as clear_price_cache, get_cache_stats
+
+# ── CODERED Fix 1: Quality gate enforcement ──
+# Import the main engine's kill list so toxic strategies (0% WR, six-figure losses)
+# are auto-excluded from paper trading scans.
+try:
+    from audit_trail.quality_gates import PERMANENTLY_KILLED_STRATEGIES as _KILLED
+    _KILLED_LOWER = {s.lower() for s in _KILLED}
+except ImportError:
+    _KILLED_LOWER = set()
 
 logging.basicConfig(
     level=logging.INFO,
@@ -170,15 +184,23 @@ def main():
     # 0b. Clear multi-source price cache for fresh data
     clear_price_cache()
 
-    # 1. Run all strategies
+    # 1. Run all strategies — CODERED Fix 1: skip quality-gate-killed strategies
     all_picks = []
+    skipped_killed = []
     for strategy in ALL_STRATEGIES:
+        # Quality gate: skip strategies on the permanent kill list
+        if strategy.name.lower() in _KILLED_LOWER:
+            skipped_killed.append(strategy.name)
+            logger.warning(f"CODERED: Skipping killed strategy {strategy.name}")
+            continue
         try:
             picks = strategy.run()
             all_picks.extend(picks)
         except Exception as e:
             logger.error(f"Strategy {strategy.name} crashed: {e}")
 
+    if skipped_killed:
+        logger.info(f"CODERED: Skipped {len(skipped_killed)} killed strategies: {skipped_killed}")
     logger.info(f"Total raw picks: {len(all_picks)}")
     cache_stats = get_cache_stats()
     logger.info(f"Multi-source cache: {cache_stats['kline_valid']} kline entries, "
