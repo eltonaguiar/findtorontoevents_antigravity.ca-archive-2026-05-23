@@ -136,7 +136,26 @@ def _is_non_crypto(pick: dict) -> bool:
 # Price fetching: crypto via api_failover, non-crypto via yfinance
 # ---------------------------------------------------------------------------
 def _fetch_crypto_price(symbol: str) -> Optional[float]:
-    """Fetch crypto price via api_failover module."""
+    """Fetch crypto price via api_failover module.
+
+    2026-04-14 fix (issue #193 item 3): when api_failover IS available and
+    returned None, do NOT fall back to _fetch_crypto_price_fallback. The
+    fallback only retries Binance mirrors, but api_failover already tried
+    Binance first in its chain (Binance → Bybit → CoinGecko → KuCoin). If
+    api_failover returned None, every provider in that chain failed —
+    including Binance — so re-trying Binance is guaranteed to fail again
+    and just costs 5 × HTTP_TIMEOUT seconds per pick (~25s per unresolved
+    pick at the default 5s timeout).
+
+    On GitHub Actions runners, all 5 Binance mirrors return HTTP 451
+    (geo-blocked), causing the Unified Audit Dashboard's resolve_active_picks
+    step to time out after 8 minutes when 50+ picks need resolution. With
+    the redundant fallback removed, failed lookups return immediately and
+    the workflow stays within its budget.
+
+    The fallback is still used when _HAS_FAILOVER is False (api_failover
+    module not importable) — that's the legitimate "no other option" case.
+    """
     if not _HAS_FAILOVER:
         return _fetch_crypto_price_fallback(symbol)
     try:
@@ -145,7 +164,9 @@ def _fetch_crypto_price(symbol: str) -> Optional[float]:
             return float(price)
     except Exception as e:
         log.debug("api_failover failed for %s: %s", symbol, e)
-    return _fetch_crypto_price_fallback(symbol)
+    # api_failover already tried Binance + Bybit + CoinGecko + KuCoin and
+    # returned None — no point retrying Binance via the fallback. See docstring.
+    return None
 
 
 def _fetch_crypto_price_fallback(symbol: str) -> Optional[float]:
