@@ -5131,6 +5131,15 @@ function leaderboardKeysFromPick(pick) {
   return out;
 }
 function resolveLeaderboardRow(stratName, lookup, pick) {
+  // Prefer the collision-safe (source_system, strategy) row so picks from
+  // two different feeder systems sharing a strategy tag don't cross-
+  // contaminate their tooltip metrics. Falls back to legacy name-keyed
+  // lookup for rows that have no source_system (e.g. merged BT data).
+  const bySysStrat = (lookup && lookup.__bySysStrat__) || {};
+  if (pick && pick.source_system && pick.strategy) {
+    const composite = String(pick.source_system) + '::' + String(pick.strategy);
+    if (bySysStrat[composite]) return bySysStrat[composite];
+  }
   if (pick) {
     for (const k of leaderboardKeysFromPick(pick)) {
       let row = lookup[k];
@@ -5324,15 +5333,27 @@ function toEST(ts) {
 }
 
 // ?? Strategy performance lookup (from leaderboard) ??
+// Collision-safe dual map (Agent F, follow-up to PR #160):
+//   * Legacy name-keyed entries (rows with no source_system) go into `map`.
+//   * Per-(source_system, strategy) rows go into `map.__bySysStrat__` keyed
+//     as "sys::strat". `resolveLeaderboardRow` prefers the composite lookup
+//     when a pick has a source_system, so two feeder systems sharing a
+//     strategy tag get their own independent tooltip metrics.
 function buildStratLookup() {
   const map = {};
+  const bySysStrat = {};
   (D.leaderboard || []).forEach(r => {
-    if (r.strategy) {
-      // Index by both raw and normalized keys for resilient lookup
-      map[r.strategy] = r;
-      map[normalizeStrategyName(r.strategy)] = r;
+    if (!r.strategy) return;
+    const src = (r.source_system || '').trim();
+    if (src) {
+      bySysStrat[src + '::' + r.strategy] = r;
+      return; // don't clobber legacy name-key with per-system row
     }
+    // Index by both raw and normalized keys for resilient lookup
+    map[r.strategy] = r;
+    map[normalizeStrategyName(r.strategy)] = r;
   });
+  map.__bySysStrat__ = bySysStrat;
   return map;
 }
 function stratTooltipHtml(stratName, lookup, pick) {
