@@ -1,4 +1,10 @@
-"""Portfolio manager - allocates picks to 9 portfolios, tracks P&L, manages positions."""
+"""Portfolio manager - allocates picks to portfolios, tracks P&L, manages positions.
+
+CODERED fixes (2026-04-14):
+  - Position limits: max 1 pick per symbol per direction globally (no stacking)
+  - SHORT cap: max 60% of open positions may be SHORT to prevent directional blowup
+  - Confidence calibration: self-assigned confidence overridden by rolling forward WR
+"""
 import json
 import logging
 import pathlib
@@ -21,6 +27,82 @@ MAX_POSITIONS_PER_PORTFOLIO = 10
 MAX_HOLD_DAYS = 7
 DATA_DIR = pathlib.Path(__file__).parent / "data"
 
+# ── CODERED Fix 2: Portfolio-level position limits ──
+# Max 1 active position per (symbol, direction) across ALL portfolios.
+# Prevents correlated stacking (e.g. 4 SOLUSDT shorts from different strategies).
+MAX_POSITIONS_PER_SYMBOL_DIRECTION = 1
+# Cap net SHORT exposure at this fraction of total active positions.
+# 72% SHORT was observed in a rallying market — catastrophic.
+MAX_SHORT_FRACTION = 0.60
+
+# ── CODERED Fix 3: Confidence calibration ──
+# When a strategy has >= MIN_CALIBRATION_TRADES closed picks with documented
+# forward WR, override its self-assigned confidence with the calibrated value.
+# Self-assigned confidence is algebraic (y = mx + b clamped to 0.55-0.90)
+# and has zero correlation with actual win probability.
+MIN_CALIBRATION_TRADES = 10
+_CALIBRATION_CACHE: Dict[str, dict] = {}  # strategy_name -> {wr, n, calibrated_conf}
+
+
+def _load_calibration_data() -> Dict[str, dict]:
+    """Load closed picks and compute per-strategy rolling forward WR for confidence calibration.
+
+    CODERED Fix 3: Self-assigned confidence is a deterministic algebraic output
+    (signal distance mapped via y=mx+b, clamped to 0.55-0.90) that has ZERO
+    correlation with actual win probability. Replace it with the empirical
+    forward WR when sufficient data exists (n >= MIN_CALIBRATION_TRADES).
+    """
+    global _CALIBRATION_CACHE
+    # Invalidate cache if closed_picks.json has been updated since last load
+    closed_path = DATA_DIR / "closed_picks.json"
+    try:
+        _mtime = closed_path.stat().st_mtime if closed_path.exists() else 0
+    except OSError:
+        _mtime = 0
+    if _CALIBRATION_CACHE and _CALIBRATION_CACHE.get("_mtime") == _mtime:
+        return _CALIBRATION_CACHE
+    _CALIBRATION_CACHE.clear()
+    _CALIBRATION_CACHE["_mtime"] = _mtime  # store for invalidation check
+
+    try:
+        with open(closed_path, "r", encoding="utf-8") as f:
+            closed_picks = json.load(f)
+    except (json.JSONDecodeError, OSError):
+        return _CALIBRATION_CACHE
+
+    # Group by strategy, compute WR
+    by_strat: Dict[str, list] = defaultdict(list)
+    for p in closed_picks:
+        strat = p.get("strategy", p.get("algorithm", ""))
+        if strat:
+            by_strat[strat].append(p)
+
+    for strat, trades in by_strat.items():
+        n = len(trades)
+        if n < MIN_CALIBRATION_TRADES:
+            continue
+        wins = sum(1 for t in trades if float(t.get("pnl_pct", 0) or 0) > 0)
+        wr = wins / n  # 0.0 - 1.0
+        # Map WR to calibrated confidence:
+        # Formula: calibrated = 0.20 + 0.60 * WR, clamped to [0.40, 0.85]
+        # WR 0.50 (coin flip) → conf 0.50 (no edge = low confidence)
+        # WR 0.60 → conf 0.56, WR 0.70 → conf 0.62, WR 0.80+ → conf 0.68
+        calibrated = max(0.40, min(0.85, 0.20 + 0.60 * wr))
+        _CALIBRATION_CACHE[strat] = {
+            "wr": round(wr, 4),
+            "n": n,
+            "calibrated_conf": round(calibrated, 3),
+        }
+
+    if _CALIBRATION_CACHE:
+        logger.info(
+            "CODERED Fix 3: Confidence calibration loaded for %d strategies (n>=%d): %s",
+            len(_CALIBRATION_CACHE),
+            MIN_CALIBRATION_TRADES,
+            {k: f"WR={v['wr']:.0%}→conf={v['calibrated_conf']}" for k, v in _CALIBRATION_CACHE.items()},
+        )
+    return _CALIBRATION_CACHE
+
 
 class PortfolioManager:
     def __init__(self):
@@ -35,15 +117,62 @@ class PortfolioManager:
         exits = self._check_exits()
         events["exits"] = exits
 
+        # 1b. CODERED Fix 3: Calibrate confidence using rolling forward WR
+        calibration = _load_calibration_data()
+        for pick in picks:
+            cal = calibration.get(pick.strategy)
+            if cal:
+                original_conf = pick.confidence
+                pick.confidence = cal["calibrated_conf"]
+                if abs(original_conf - pick.confidence) > 0.05:
+                    logger.info(
+                        "CODERED Fix 3: %s %s confidence %.2f → %.2f (WR=%.0f%%, n=%d)",
+                        pick.strategy, pick.symbol, original_conf,
+                        pick.confidence, cal["wr"] * 100, cal["n"],
+                    )
+
         # 2. Assign conviction tiers
         tiered_picks = self._assign_conviction_tiers(picks)
 
         # 3. Allocate to strategy-type portfolios
+        # CODERED Fix 2: Track global position counts for SHORT cap enforcement
+        global_short_count = self._count_active_shorts()
+        global_active_count = self._count_active_total()
+
         for pick, tier in tiered_picks:
             portfolio_type = STRATEGY_PORTFOLIO_MAP.get(pick.strategy, "technical")
+
+            # CODERED Fix 2: Enforce max 1 position per symbol+direction globally
+            existing_same_dir = self.conn.execute(
+                "SELECT COUNT(*) FROM positions WHERE symbol=? AND direction=? AND status='ACTIVE'",
+                (pick.symbol, pick.direction)
+            ).fetchone()[0]
+            if existing_same_dir >= MAX_POSITIONS_PER_SYMBOL_DIRECTION:
+                logger.info(
+                    "CODERED Fix 2: Rejected %s %s — already %d active %s position(s)",
+                    pick.symbol, pick.direction, existing_same_dir, pick.direction,
+                )
+                continue
+
+            # CODERED Fix 2: Enforce SHORT cap (max 60% of total positions)
+            if pick.direction == "SHORT":
+                projected_shorts = global_short_count + 1
+                projected_total = global_active_count + 1
+                short_fraction = projected_shorts / projected_total if projected_total > 0 else 0
+                if short_fraction > MAX_SHORT_FRACTION:
+                    logger.info(
+                        "CODERED Fix 2: Rejected %s SHORT — would make %d/%d (%.0f%%) SHORTs, cap is %.0f%%",
+                        pick.symbol, projected_shorts, projected_total,
+                        short_fraction * 100, MAX_SHORT_FRACTION * 100,
+                    )
+                    continue
+
             entry_event = self._try_open_position(pick, portfolio_type, tier)
             if entry_event:
                 events["entries"].append(entry_event)
+                global_active_count += 1  # track for SHORT cap calc
+                if pick.direction == "SHORT":
+                    global_short_count += 1  # only increment on successful open
 
         # 4. Snapshot equity
         self._snapshot_equity()
@@ -52,6 +181,20 @@ class PortfolioManager:
         self._export_json()
 
         return events
+
+    def _count_active_shorts(self) -> int:
+        """Count total active SHORT positions across all portfolios (CODERED Fix 2)."""
+        row = self.conn.execute(
+            "SELECT COUNT(*) FROM positions WHERE direction='SHORT' AND status='ACTIVE'"
+        ).fetchone()
+        return row[0] if row else 0
+
+    def _count_active_total(self) -> int:
+        """Count total active positions across all portfolios (CODERED Fix 2)."""
+        row = self.conn.execute(
+            "SELECT COUNT(*) FROM positions WHERE status='ACTIVE'"
+        ).fetchone()
+        return row[0] if row else 0
 
     def _assign_conviction_tiers(self, picks: List[NormalizedPick]) -> List[Tuple[NormalizedPick, str]]:
         """Group picks by (symbol, direction), assign conviction tier."""

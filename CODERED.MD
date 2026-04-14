@@ -225,6 +225,34 @@ Implement a formal promotion pipeline:
 
 ---
 
+## 14. ✅ Implementation Status (2026-04-14)
+
+### Fix 1: Quality Gate Enforcement — IMPLEMENTED
+- **File:** `paper_trading/scanner.py`
+- **Change:** Imports `PERMANENTLY_KILLED_STRATEGIES` from `audit_trail.quality_gates` and auto-skips any strategy on the kill list before running it
+- **Impact:** `kimi_lgbm_features` (0% WR, -$43,420), `irb_hoffman` (0% WR, -$35,500), `corr_kama_adaptive` (0% WR, -$32,000) and all other killed strategies will no longer generate paper trading picks
+- **Fallback:** `try/except ImportError` with empty set — graceful degradation if quality_gates module unavailable
+
+### Fix 2: Position Limits — IMPLEMENTED
+- **File:** `paper_trading/portfolio_manager.py`
+- **Change 1:** Max 1 active position per (symbol, direction) across ALL portfolios — prevents correlated stacking (was: 4 SOLUSDT shorts simultaneously)
+- **Change 2:** Max 60% of open positions may be SHORT — prevents directional blowup (was: 72% SHORT in rallying market)
+- **Constants:** `MAX_POSITIONS_PER_SYMBOL_DIRECTION = 1`, `MAX_SHORT_FRACTION = 0.60`
+- **Logging:** Every rejected pick is logged with reason and current counts
+
+### Fix 3: Confidence Calibration — IMPLEMENTED
+- **File:** `paper_trading/portfolio_manager.py`
+- **Change:** When a strategy has ≥10 closed picks, override its self-assigned confidence with calibrated value based on rolling forward WR
+- **Formula:** `calibrated = max(0.40, min(0.85, 0.20 + 0.60 * WR))`
+  - WR 0.50 (coin flip) → conf 0.50
+  - WR 0.60 → conf 0.56
+  - WR 0.70 → conf 0.62
+  - WR 0.80+ → conf 0.68
+- **Cache:** Invalidation via file mtime check on `closed_picks.json` — stale cache avoided in long-lived processes
+- **Fallback:** Strategies with <10 closed picks retain their original self-assigned confidence
+
+---
+
 *This report is intended for fleet-wide review. All agents should acknowledge and propose implementation plans for the structural fixes.*
 
 ---
