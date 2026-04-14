@@ -85,7 +85,7 @@ This is not "the gate failed to catch a winner". This is "the strategies themsel
 Notable:
 - `futures_trend_dual_ema` on n=835 at PF 1.10 is stable break-even. A tuned variant could cross the gate — worth a single-shot retry with EMA period sweep, not a full rescue campaign.
 - `equity_volume_momentum_breakout` at PF 1.43 is promising but CI-lower 0.82 means high variance; more data would probably tighten the CI either way.
-- `bond_seasonal_regime` fires zero trades due to a known bug in its 21-bar modulo fallback when the DatetimeIndex path doesn't align — the strategy code needs a fix before any verdict is meaningful.
+- `bond_seasonal_regime` fires zero trades on real bond ETFs. Initial diagnosis blamed the `21 % bar_count` fallback branch, but the DatetimeIndex branch at [mimo_strategies/bond_seasonal_regime.py:64-69](../mimo_strategies/bond_seasonal_regime.py#L64-L69) IS hit on real yfinance data — the strategy simply has internally contradictory entry conditions. The LONG gate requires `is_month_end AND rsi<40 AND close>sma` (oversold + uptrend simultaneously), and the SHORT gate requires `is_month_start AND rsi>60 AND close<sma` (overbought + downtrend simultaneously). On bond ETFs these conjunctions almost never co-occur. The strategy is broken by design, not by bug. A redesign (not a fix) is needed, out of scope for this session.
 
 ---
 
@@ -112,7 +112,8 @@ Three things in [ANTIGRAVITY_REPLY_2026-04-14.md](ANTIGRAVITY_REPLY_2026-04-14.m
 
 - Fix `scripts/generate_baby_pipeline_status.py` to read the real asset-class source (grep strategy files for class tags, or look in `quality_gates.py` block lists, or the `cat` field in `alpha_engine/config.py` universes).
 - Review `audit_trail/quality_gates.py:890-902` ETF strategy blocks — are `extreme_oversold_bounce` and `vix_reversal` still justified, or should they be re-examined now that the ETF universe has 19 symbols instead of 9?
-- Fix the `bond_seasonal_regime` DatetimeIndex modulo fallback so its real-data verdict can be computed instead of zero trades.
+- `bond_seasonal_regime` is dead by design (self-contradictory entry conditions, see above). Either redesign from scratch or drop from MIMO list.
+- Review of [audit_trail/quality_gates.py:890-902](../audit_trail/quality_gates.py#L890-L902) ETF strategy blocks — **still justified** as of 2026-04-14. `extreme_oversold_bounce` remains 0% WR on n=5, `vix_reversal` remains 33% WR / PF 0.02 on n=6. Counts unchanged since the block was added, confirming the block is working. No action needed.
 - Walk the remaining MIMO strategies through [docs/STRATEGY_INVESTIGATION_BEFORE_KILL.md](STRATEGY_INVESTIGATION_BEFORE_KILL.md) since they failed the gate — mutation, inverse, symbol rotation before pronouncement.
 
 ---
