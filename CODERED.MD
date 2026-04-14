@@ -69,13 +69,18 @@ All 29 open paper trading positions across 7 accounts are underwater. This inves
 
 ---
 
-## 4. 🔴 Critical Finding: Zero Production Validation
+## 4. ⚠️ Finding: Paper Trading Is the Proving Ground (By Design)
 
 The main engine has **4,283 closed picks** across **211+ strategies**. Cross-referencing against the 15 paper trading strategies:
 
-> **ZERO OVERLAP. None of these strategies have been validated in production.**
+> **ZERO OVERLAP — which is expected.** Paper trading is architecturally separate by design.
 
-These are unproven strategies deployed with real (paper) capital based solely on backtest/competition claims.
+The paper trading system receives picks from the audit dashboard (`findtorontoevents.ca/audit`, `/audit/hyrotrader`) — specifically high-conviction picks. It IS the forward-validation pipeline. Strategies that prove themselves in paper trading are meant to graduate to the main engine.
+
+**The concern is not that these strategies lack main-engine picks (that's expected), but rather:**
+1. Some strategies in paper trading are already **proven toxic** by quality gates — yet they're still generating new picks
+2. The paper trading system lacks guardrails (position limits, quality gate enforcement) that would make it an effective proving ground
+3. After 34 closed picks, no strategy has shown enough promise to warrant graduation — suggesting the selection filter is too loose
 
 ---
 
@@ -156,7 +161,7 @@ The system contains `williams_r_reversion` (81% WR, PF 3.2, Sharpe 2.9) and `tri
 | 1 | **In-sample overfitting** | Expected WRs are aspirational, not forward-validated | Expected 60% vs realized 0–38% across all strategies |
 | 2 | **Quality gates bypassed** | Toxic strategies deployed despite 0% WR flags | 3 strategies with −$110,920 audit losses still active |
 | 3 | **Uncalibrated confidence** | High confidence ≠ high win probability | 0.95 confidence on 0% WR strategies |
-| 4 | **Zero production validation** | No strategy has ever worked in the real engine | 0/4,283 closed picks from these strategies |
+| 4 | **Paper proving ground lacks guardrails** | Quality gate failures not enforced in paper trading | 3 toxic strategies still active despite 0% WR flags |
 | 5 | **No portfolio-level risk management** | Correlated stacking + direction concentration | 4 SOL shorts, 72% net SHORT |
 | 6 | **Competition/backtest bias** | Strategies selected from competitions, not forward tests | All 15 strategies are competition or backtest seeds |
 
@@ -180,8 +185,8 @@ Replace with `williams_r_reversion` (81% WR, PF 3.2) and `triple_rsi_confluence`
 ### Fix 1: Auto-Exclude Quality Gate Flagged Strategies
 Wire `LOW_QUALITY_STRATEGIES` / quality gate flags into the paper trading engine. Strategies with 0% WR should be auto-excluded from new pick generation.
 
-### Fix 2: Minimum Forward Validation Threshold
-Require **n ≥ 30 forward-tested picks** with lower-bound 95% CI > 50% before any strategy receives standard capital allocation.
+### Fix 2: Minimum Forward Validation Threshold for Graduation
+Require **n ≥ 30 forward-tested picks** with lower-bound 95% CI > 50% before any strategy graduates from paper trading to the main engine. Currently, no strategy has reached this bar.
 
 ### Fix 3: Calibrate Confidence to Forward WR
 Replace algebraic confidence formulas with **rolling forward win rate** — a 0.95 confidence should mean the strategy wins 95% of the time at that signal strength, historically.
@@ -214,9 +219,9 @@ Implement a formal promotion pipeline:
 
 ## 13. Verdict
 
-> **The paper trading portfolio is running unvalidated, quality-gate-failing strategies with uncalibrated confidence scores and no portfolio-level risk management. The underperformance is not random — it is structurally inevitable given the current architecture.**
+> **The paper trading portfolio is the proving ground by design, but it's missing the guardrails that would make it effective. Quality-gate-failing strategies are still generating picks, position limits don't exist, and confidence scores are uncalibrated. After 34 closed picks, no strategy has earned graduation.**
 >
-> **Priority: Switch to proven strategies immediately. Wire quality gates into the paper trading engine. Implement position limits and forward-validation thresholds.**
+> **Priority: Enforce quality gates in paper trading. Implement position limits. Calibrate confidence. Make the proving ground actually prove things.**
 
 ---
 
