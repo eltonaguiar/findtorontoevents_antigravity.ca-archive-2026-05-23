@@ -722,11 +722,18 @@ DIRECTION_SPECIFIC_LOSERS = {
 EQUITY_BLOCKED_SYMBOLS = {"XLE", "CVX", "XOM"}  # 0W/4L combined, -18.8% PnL
 
 # Asset-class-level blocks — temporarily disable entire classes with systemic issues
-# FUTURES score penalty (not an active-list hard ban) per kilo-audit-agent + bus (2026-04-04):
+# FUTURES: score penalty (not an active-list hard ban) per kilo-audit-agent + bus (2026-04-04):
 #   - Closed book showed 0% WR / heavy loss on Connors/hyperopt lane (sample n small)
 #   - Separate: symbol format mismatches (/ES vs ES=F) — keep penalty until paths verified
 #   - Active visibility still uses passes_active_gate (e.g. GC=F entry sanity was blocking gold)
-BLOCKED_ASSET_CLASSES = {"FUTURES"}
+# ETF: same -60 penalty plus **hard ban** in passes_active_gate (PLAN_FIX_LOWPICKSCOUNT Phase 1:
+#   thin closed book, systemic drain — no new ETF actives until forward validation justifies).
+BLOCKED_ASSET_CLASSES = {"FUTURES", "ETF"}
+
+# Non-crypto raw-score floor bypass: audited *backtest* history is not enough; require
+# a minimum **forward** lane sample so low dashboard scores cannot ride history alone.
+NC_RAW_SCORE_BYPASS_MIN_FORWARD_TRADES = 10
+NC_RAW_SCORE_BYPASS_MIN_FORWARD_WR = 0.55
 
 # Asset-class trust bonuses. The 2026-04-04 attribution (EQUITY 67.2% WR) was
 # reversed by the 2026-04-11 per-asset-class edge report (peer claude-opus-4.6-hyro,
@@ -993,6 +1000,7 @@ ROLLING_7D_DEGRADATION_STRATEGY_PENALTIES = {
     "crypto_adx_pullback_trendresume_v1": -28,
     "enhanced_ml_a_xgboost": -32,
     "extreme fear contrarian buy": -28,
+    "quan_engine_swing": -25,  # 0% rolling 7d WR vs 38% baseline (n=12 recent, n=78 prior) - 2026-04-14 audit
 }
 _ROLLING_7D_DEGRADE_LOWER = {
     k.lower(): v for k, v in ROLLING_7D_DEGRADATION_STRATEGY_PENALTIES.items()
@@ -1051,16 +1059,45 @@ BLOCKED_ASSET_STRATEGY_PAIRS = {
 }
 
 
+def _forward_lane_wr_ratio(pick: Dict[str, Any]) -> float:
+    """Best win-rate among forward/out-of-sample fields only (0-1). Ignores history_wr."""
+    return max(
+        _ratio(pick.get("strat_fwd_wr")),
+        _ratio(pick.get("strategy_fwd_wr")),
+        _ratio(pick.get("forward_wr")),
+    )
+
+
+def _forward_lane_trades(pick: Dict[str, Any]) -> int:
+    """Largest forward/out-of-sample trade count. Ignores history_trades."""
+    return max(
+        _int(pick.get("strat_fwd_trades")),
+        _int(pick.get("strategy_fwd_trades")),
+        _int(pick.get("forward_trades")),
+    )
+
+
 def _non_crypto_active_raw_score_bypass(pick: Dict[str, Any]) -> bool:
-    """Strong audited history can justify surfacing a low raw dashboard score."""
+    """Strong audited history can justify surfacing a low raw dashboard score.
+
+    Requires both (1) concentrated backtest history and (2) a minimum forward
+    lane with non-random WR so picks cannot bypass the floor on BT alone.
+    """
     n = _int(pick.get("history_trades", 0))
     if n < 30:
         return False
-    if _ratio(pick.get("history_wr_bayes", 0)) >= 0.88:
-        return True
-    if _ratio(pick.get("history_wr", 0)) >= 0.88 and n >= 40:
-        return True
-    return False
+    hist_ok = _ratio(pick.get("history_wr_bayes", 0)) >= 0.88 or (
+        _ratio(pick.get("history_wr", 0)) >= 0.88 and n >= 40
+    )
+    if not hist_ok:
+        return False
+    fwd_n = _forward_lane_trades(pick)
+    fwd_wr = _forward_lane_wr_ratio(pick)
+    if fwd_n < NC_RAW_SCORE_BYPASS_MIN_FORWARD_TRADES:
+        return False
+    if fwd_wr < NC_RAW_SCORE_BYPASS_MIN_FORWARD_WR:
+        return False
+    return True
 
 
 def _float(value: Any) -> float:
@@ -1108,13 +1145,10 @@ def _as_list(value: Any) -> list[str]:
 # This helper canonicalizes exit_reason into one of:
 #   TP_HIT, SL_HIT, TIME_EXIT, EXPIRED, FORCE_CLOSED, UNKNOWN
 #
-# It is INTENTIONALLY NOT WIRED INTO ANY EXISTING CODE PATH in this commit.
-# The function is added here so the team can incrementally adopt it after:
-#   (a) running pre/post sum-invariant checks (per issue #186)
-#   (b) verifying no consumer of exit_reason depends on the legacy WON/LOST
-#       string values in a way that would break under canonicalization
-#   (c) coordinating with the copy-trader scraper update that should be the
-#       upstream fix (compute proper exit_reason at scrape time)
+# Wired into ``audit_trail/dashboard_generator.py`` for deduped ``resolved_closed``
+# (see ``_apply_issue186_exit_normalization``). Set ``AUDIT_SKIP_EXIT_NORMALIZATION=1``
+# to disable. Raw scrape label is preserved on each pick as ``exit_reason_raw``.
+# Upstream scrapers should still prefer correct exit_reason at ingest time.
 
 # Canonical exit reason families
 _TP_FAMILY = {"TP_HIT", "TP", "WON", "WIN", "TAKE_PROFIT"}
@@ -3403,6 +3437,12 @@ def passes_active_gate(pick: Dict[str, Any]) -> bool:
 
     asset_class = str(pick.get("asset_class", "CRYPTO")).upper()
     source_sys = str(pick.get("source_system", pick.get("source", "")) or "")
+
+    # ETF: hard ban (thin sample + drain per per-asset-class audit). FUTURES stays
+    # penalty-only so commodity futures like GC=F remain visible where geometry passes.
+    if asset_class == "ETF":
+        logger.debug("Pick rejected: ETF asset class blocked (Phase 1 rehab)")
+        return False
 
     # Hard-block toxic asset×strategy / asset×source combinations (penalties alone are not enough)
     if (asset_class, strategy) in BLOCKED_ASSET_STRATEGY_PAIRS:
