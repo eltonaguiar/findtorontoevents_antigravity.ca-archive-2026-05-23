@@ -58,7 +58,9 @@ def test_hf_quality_gates_config_has_action_plan_thresholds() -> None:
 
     cfg = load_hf_quality_gates()
     assert cfg.get("min_elite_score") == 80
-    assert float(cfg.get("min_risk_reward", 0)) >= 2.5
+    # min_risk_reward lowered from 2.5 to 0.8 per audit data
+    # (RR 1.0-1.5 = 56% WR vs RR 2.5+ = 25% WR)
+    assert float(cfg.get("min_risk_reward", 0)) >= 0.8
     assert cfg.get("max_signal_age_hours") == 4
     assert cfg.get("enabled") is False
 

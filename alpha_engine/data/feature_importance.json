@@ -1,79 +1,89 @@
 {
-  "generated_at": "2026-03-24T05:13:20.724109+00:00",
-  "model_type": "random_forest",
-  "training_samples": 1621,
+  "generated_at": "2026-04-14T17:18:23.794378+00:00",
+  "model_type": "xgboost",
+  "training_samples": 1138,
   "all_zero_warning": false,
   "importances": {
-    "strategy_encoded": NaN,
-    "confidence": NaN,
-    "volume_ratio": NaN,
-    "risk_reward": NaN,
-    "direction_encoded": NaN,
-    "strategy_win_rate": NaN,
-    "strategy_sharpe": NaN,
-    "strategy_closed_picks": NaN,
-    "hour_utc": NaN,
-    "hour_sin": NaN,
-    "hour_x_vol": NaN
+    "direction_encoded": 0.836568,
+    "confidence": 0.163432,
+    "volume_ratio": 0.0,
+    "hour_utc": 0.0,
+    "hour_sin": 0.0,
+    "hour_x_vol": 0.0,
+    "funding_rate_raw": 0.0,
+    "funding_z_30d": 0.0,
+    "funding_persistence": 0.0,
+    "orderbook_imbalance": 0.0,
+    "vpin_toxicity": 0.0,
+    "funding_rate_norm": 0.0,
+    "obi_delta_5": 0.0,
+    "obi_delta_15": 0.0,
+    "obi_acceleration": 0.0
   },
   "top_10": [
     {
-      "feature": "strategy_encoded",
-      "importance": NaN
+      "feature": "direction_encoded",
+      "importance": 0.836568
     },
     {
       "feature": "confidence",
-      "importance": NaN
+      "importance": 0.163432
     },
     {
       "feature": "volume_ratio",
-      "importance": NaN
-    },
-    {
-      "feature": "risk_reward",
-      "importance": NaN
-    },
-    {
-      "feature": "direction_encoded",
-      "importance": NaN
-    },
-    {
-      "feature": "strategy_win_rate",
-      "importance": NaN
-    },
-    {
-      "feature": "strategy_sharpe",
-      "importance": NaN
-    },
-    {
-      "feature": "strategy_closed_picks",
-      "importance": NaN
+      "importance": 0.0
     },
     {
       "feature": "hour_utc",
-      "importance": NaN
+      "importance": 0.0
     },
     {
       "feature": "hour_sin",
-      "importance": NaN
-    }
-  ],
-  "low_importance": [],
-  "redundant_pairs": [
+      "importance": 0.0
+    },
     {
-      "feature_a": "risk_reward",
-      "feature_b": "hour_x_vol",
-      "correlation": 1.0
+      "feature": "hour_x_vol",
+      "importance": 0.0
+    },
+    {
+      "feature": "funding_rate_raw",
+      "importance": 0.0
+    },
+    {
+      "feature": "funding_z_30d",
+      "importance": 0.0
+    },
+    {
+      "feature": "funding_persistence",
+      "importance": 0.0
+    },
+    {
+      "feature": "orderbook_imbalance",
+      "importance": 0.0
     }
   ],
-  "drop_candidates": [
-    "risk_reward"
+  "low_importance": [
+    "volume_ratio",
+    "hour_utc",
+    "hour_sin",
+    "hour_x_vol",
+    "funding_rate_raw",
+    "funding_z_30d",
+    "funding_persistence",
+    "orderbook_imbalance",
+    "vpin_toxicity",
+    "funding_rate_norm",
+    "obi_delta_5",
+    "obi_delta_15",
+    "obi_acceleration"
   ],
+  "redundant_pairs": [],
+  "drop_candidates": [],
   "boruta_selection": {
     "applied": false,
     "selected_features": null,
     "rejected_features": null,
-    "n_selected": 39,
-    "n_total": 39
+    "n_selected": 32,
+    "n_total": 32
   }
 }
