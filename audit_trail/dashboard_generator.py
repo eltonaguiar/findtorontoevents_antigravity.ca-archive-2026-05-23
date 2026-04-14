@@ -12231,6 +12231,27 @@ def generate():
     except Exception as e:
         print(f"  [DUPLICATE TAG] Failed (non-fatal): {e}")
 
+    # ── SPORTS leak guard ──
+    # SPORTS/BETTING picks are not trading picks — they should never reach the
+    # audit dashboard trading view. Upstream goldmine_unified merges sports
+    # betting picks into the same active list as trading picks, so the client
+    # has been dropping them at data-load via [sports-filter]. That client-side
+    # workaround wastes payload bytes and creates a 1-frame flicker. Drop them
+    # here, at the last possible moment before serialization, so no consumer
+    # has to deal with them.
+    try:
+        _sports_classes = {"SPORTS", "BETTING", "SPORT", "BET"}
+        _before = len(payload["picks"]["active"])
+        payload["picks"]["active"] = [
+            _p for _p in payload["picks"]["active"]
+            if str(_p.get("asset_class") or "").upper() not in _sports_classes
+        ]
+        _after = len(payload["picks"]["active"])
+        if _before != _after:
+            log.info("  [sports-filter] dropped %d SPORTS picks from active feed", _before - _after)
+    except Exception as _e:  # noqa: BLE001
+        log.warning("sports filter failed (non-fatal): %s", _e)
+
     payload_json = json.dumps(payload, indent=2, default=str)
     _write_text_file(out_path, payload_json)
 
