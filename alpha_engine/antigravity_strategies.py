@@ -218,6 +218,134 @@ def ag_rsi_pairs_arbitrage(data: dict, context: dict = None) -> list[dict]:
 
 
 # ---------------------------------------------------------------------------
+# 5. Moving Average Slope Momentum (Fibonacci EMA slopes 5/13/34)
+# ---------------------------------------------------------------------------
+def ag_moving_average_slope_momentum(data: dict, context: dict = None) -> list[dict]:
+    """Antigravity: Triple EMA slope with Fibonacci periods (5, 13, 34).
+
+    Promoted 2026-04-14 from baby_strategies (PR #194 meta status update).
+    Entry: all slopes same direction + hierarchy + acceleration.
+    Direction: LONG and SHORT.
+    """
+    try:
+        from baby_strategies.moving_average_slope_momentum import (
+            MovingAverageSlopeMomentumStrategy,
+        )
+    except ImportError:
+        return []
+
+    strategy = MovingAverageSlopeMomentumStrategy()
+    results = []
+
+    for sym, df in data.items():
+        if not isinstance(df, pd.DataFrame) or len(df) < 60:
+            continue
+        sym_upper = sym.upper()
+        if not any(
+            c in sym_upper
+            for c in ["BTC", "ETH", "SOL", "BNB", "XRP", "ADA", "AVAX", "LINK", "DOT", "DOGE"]
+        ):
+            continue
+
+        try:
+            signals = strategy.generate_signals(df, symbol=sym)
+            for sig in signals:
+                d = _signal_to_dict(sig, "ag_moving_average_slope_momentum", "crypto")
+                if d:
+                    d["symbol"] = sym
+                    results.append(d)
+        except Exception:
+            continue
+
+    return results
+
+
+# ---------------------------------------------------------------------------
+# 6. Multi-Timeframe EMA Cloud (4-layer cloud + HTF alignment)
+# ---------------------------------------------------------------------------
+def ag_multi_timeframe_ema_cloud(data: dict, context: dict = None) -> list[dict]:
+    """Antigravity: 4-layer EMA cloud with MTF trend alignment.
+
+    Promoted 2026-04-14 from baby_strategies (PR #194 meta status update).
+    Entry: price above all EMAs + cloud expanding + HTF trend aligned.
+    Direction: LONG and SHORT.
+    """
+    try:
+        from baby_strategies.multi_timeframe_ema_cloud import (
+            MultiTimeframeEMACloudStrategy,
+        )
+    except ImportError:
+        return []
+
+    strategy = MultiTimeframeEMACloudStrategy()
+    results = []
+
+    for sym, df in data.items():
+        if not isinstance(df, pd.DataFrame) or len(df) < 60:
+            continue
+        sym_upper = sym.upper()
+        if not any(
+            c in sym_upper
+            for c in ["BTC", "ETH", "SOL", "BNB", "XRP", "ADA", "AVAX", "LINK", "DOT", "DOGE"]
+        ):
+            continue
+
+        try:
+            signals = strategy.generate_signals(df, symbol=sym)
+            for sig in signals:
+                d = _signal_to_dict(sig, "ag_multi_timeframe_ema_cloud", "crypto")
+                if d:
+                    d["symbol"] = sym
+                    results.append(d)
+        except Exception:
+            continue
+
+    return results
+
+
+# ---------------------------------------------------------------------------
+# 7. Vol-Scaled Keltner (Keltner breakout + volume percentile + trend filter)
+# ---------------------------------------------------------------------------
+def ag_vol_scaled_keltner(data: dict, context: dict = None) -> list[dict]:
+    """Antigravity: Keltner upper-band break with volume percentile + EMA trend filter.
+
+    Promoted 2026-04-14 from baby_strategies (PR #194 meta status update).
+    Entry: price breaks upper Keltner + EMA50>EMA200 + volume > 70th percentile.
+    Needs 210+ bars (EMA200 warmup); min-bar check matches strategy body.
+    Direction: LONG only.
+    """
+    try:
+        from baby_strategies.vol_scaled_keltner import VolScaledKeltnerStrategy
+    except ImportError:
+        return []
+
+    strategy = VolScaledKeltnerStrategy()
+    results = []
+
+    for sym, df in data.items():
+        if not isinstance(df, pd.DataFrame) or len(df) < 210:
+            continue
+        sym_upper = sym.upper()
+        if not any(
+            c in sym_upper
+            for c in ["BTC", "ETH", "SOL", "BNB", "XRP", "ADA", "AVAX", "LINK", "DOT", "DOGE"]
+        ):
+            continue
+
+        try:
+            signals = strategy.generate_signals(df, symbol=sym)
+            for sig in signals:
+                d = _signal_to_dict(sig, "ag_vol_scaled_keltner", "crypto")
+                if d:
+                    d["symbol"] = sym
+                    results.append(d)
+        except Exception:
+            continue
+
+    return results
+
+
+# ---------------------------------------------------------------------------
 # Export dict for scanner registration
 # ---------------------------------------------------------------------------
 ANTIGRAVITY_STRATEGIES = {
@@ -225,4 +353,9 @@ ANTIGRAVITY_STRATEGIES = {
     "ag_liquidation_cascade_contrarian": ag_liquidation_cascade_contrarian,
     "ag_regime_sentinel_composite": ag_regime_sentinel_composite,
     "ag_rsi_pairs_arbitrage": ag_rsi_pairs_arbitrage,
+    # 2026-04-14 promotion (PR #194 meta status → this PR wires the adapters):
+    "ag_moving_average_slope_momentum": ag_moving_average_slope_momentum,
+    "ag_multi_timeframe_ema_cloud": ag_multi_timeframe_ema_cloud,
+    "ag_vol_scaled_keltner": ag_vol_scaled_keltner,
+    # regime_sentinel_composite already wired above (line ~226), no duplicate.
 }
