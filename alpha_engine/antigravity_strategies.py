@@ -47,8 +47,32 @@ PAIRS = [
 
 
 def _signal_to_dict(sig, strategy_name: str, category: str = "crypto") -> dict:
-    """Convert baby_strategy Signal dataclass to scanner dict format."""
-    direction = sig.direction.upper()
+    """Convert baby_strategy Signal dataclass OR plain dict to scanner dict format.
+
+    2026-04-14: Some baby_strategies (keltner_channel_reversion,
+    williams_percent_r_extreme — see issue #197) return plain dicts with
+    different field names than the canonical Signal dataclass:
+        dict shape:      {symbol, side,      entry_price, take_profit, stop_loss, strength,    reason, strategy}
+        dataclass shape: Signal(symbol, direction, entry_price, take_profit, stop_loss, confidence, reason, ...)
+
+    Normalize both to a common namespace before the rest of the conversion.
+    Existing dataclass-based strategies (vwap_rsi, liquidation_cascade, etc.)
+    are unaffected — the isinstance check is False for them.
+    """
+    if isinstance(sig, dict):
+        from types import SimpleNamespace
+
+        sig = SimpleNamespace(
+            direction=sig.get("direction") or sig.get("side") or "",
+            entry_price=sig.get("entry_price", 0),
+            take_profit=sig.get("take_profit", 0),
+            stop_loss=sig.get("stop_loss", 0),
+            confidence=sig.get("confidence") if sig.get("confidence") is not None else sig.get("strength", 0.5),
+            symbol=sig.get("symbol", ""),
+            reason=sig.get("reason", ""),
+        )
+
+    direction = str(sig.direction).upper()
     if direction in ("BUY", "LONG"):
         signal_type = "BUY"
     elif direction in ("SELL", "SHORT"):
