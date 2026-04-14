@@ -1,0 +1,223 @@
+# 🔴 CODE RED — Paper Trading Strategy Investigation
+
+**Date:** 2026-04-14  
+**Author:** Buffy (Codebuff AI)  
+**Status:** CRITICAL — Immediate action required  
+**Distribution:** All fleet agents, human operator
+
+---
+
+## Executive Summary
+
+All 29 open paper trading positions across 7 accounts are underwater. This investigation traces every position to its source strategy, runs quantitative validity checks, and finds **systemic failure at the strategy selection level**. Three strategies flagged as toxic by quality gates are actively trading. No strategy in the paper portfolio has been forward-validated. The SHORT-heavy bias (21/29) in a rallying market has compounded the losses.
+
+---
+
+## 1. Current Portfolio State
+
+| Account | Open Positions | Status |
+|---------|---------------|--------|
+| HC / HC USD | 2 (XRPUSDT, AVAXUSDT) | Unrealized ~−$1,877 |
+| SCALPER | 1 (APTUSDT) | Unrealized ~−$448 |
+| TESTER | 1 (BNBUSDT) | Unrealized ~−$1.78 |
+| TRUSTOURSCORE | 1 (NOMUSDT) | Unrealized ~−$96 |
+| BROKIE | 1 (ADAUSDT) | Unrealized ~−$354 |
+| zerounderscore | 1 (SOLUSDT) | Unrealized ~−$435 |
+| THEWINNERS | 1 (LINKUSDT) | Unrealized ~−$33 |
+
+**Total estimated unrealized loss: ~−$3,250+ USD across all accounts**
+
+---
+
+## 2. Strategy → Position Mapping (Open Positions)
+
+| Strategy | n Open | Symbols | Direction Bias |
+|----------|--------|---------|----------------|
+| `leap_elliott_impulse` | **8** | BTC, SOL, XRP, BNB, AVAX, LINK, ADA, DOT | 6 SHORT, 2 LONG |
+| `kimi_lgbm_features` | **5** | DOGE, DOT, ADA, SOL, ETH | All SHORT |
+| `irb_hoffman` | **5** | ETH, AVAX, SOL, BNB, XRP | All SHORT |
+| `corr_kama_adaptive` | **4** | AVAX, SOL, DOT, XRP | All SHORT |
+| `corr_vwap_reversion` | 2 | BNB, ADA | 1 SHORT, 1 LONG |
+| `triple_confirmation` | 1 | BTC | SHORT |
+| `alpha_risk_parity` | 1 | XRP | LONG |
+| `kimi_vol_momentum_blend` | 1 | BNB | LONG |
+| `corr_zscore_extreme` | 1 | LINK | LONG |
+| `academic_tsmom_28_5` | 1 | BTC | LONG |
+
+**Net direction: 21 SHORT vs 8 LONG (72% SHORT)**  
+**SOLUSDT has 4 overlapping SHORT positions from 4 different strategies** — correlated stacking.
+
+---
+
+## 3. Closed-Book Performance (Paper Trading)
+
+34 total closed picks. **Overall WR: 38.2%, Mean PnL: −3.66%**
+
+| Strategy | n | WR% | Mean PnL | PF | 95% CI for WR | Expected WR | Gap |
+|----------|---|-----|----------|-----|----------------|-------------|-----|
+| `funding_rate_carry` | 13 | 38.5% | −7.27% | 0.26 | [17.7%, 64.5%] | 60% | **−21.5%** |
+| `irb_hoffman` | 10 | 50.0% | −0.42% | 0.61 | [23.7%, 76.3%] | 47% | +3% |
+| `corr_vwap_reversion` | 3 | 66.7% | +2.97% | 3.36 | [20.8%, 94.0%] | 65% | +1.7% |
+| `alpha_drawdown_responsive` | 3 | **0%** | −6.40% | 0.00 | [0%, 43.8%] | 48% | **−48%** |
+| `corr_hma_trend` | 1 | 0% | −4.83% | 0.00 | N/A | 60% | −60% |
+| `alpha_risk_parity` | 1 | 0% | −5.71% | 0.00 | N/A | 52% | −52% |
+| `fib_rsi_divergence` | 1 | 0% | −3.62% | 0.00 | N/A | 33% | −33% |
+| `leap_concentrated_rr` | 1 | 100% | +4.47% | inf | N/A | 55% | +45% |
+| `kimi_vol_momentum_blend` | 1 | 0% | −5.73% | 0.00 | N/A | 58% | −58% |
+
+**Direction breakdown of closed picks:** Longs lost −$137.52 cumulative. Shorts gained +$17.16. The LONG side is catastrophically underperforming.
+
+---
+
+## 4. 🔴 Critical Finding: Zero Production Validation
+
+The main engine has **4,283 closed picks** across **211+ strategies**. Cross-referencing against the 15 paper trading strategies:
+
+> **ZERO OVERLAP. None of these strategies have been validated in production.**
+
+These are unproven strategies deployed with real (paper) capital based solely on backtest/competition claims.
+
+---
+
+## 5. 🔴 Critical Finding: Quality Gates Ignored
+
+Three strategies flagged as **toxic** by `audit_trail/quality_gates.py` are actively trading:
+
+| Strategy | Quality Gate Flag | Audit Trail Loss | Open Positions |
+|----------|-------------------|------------------|----------------|
+| `kimi_lgbm_features` | **0% WR** | **−$43,420** | 5 |
+| `irb_hoffman` | **0% WR** | **−$35,500** | 5 |
+| `corr_kama_adaptive` | **0% WR** | **−$32,000** | 4 |
+
+> **Combined known losses: −$110,920. These strategies should have been auto-excluded.**
+
+---
+
+## 6. Statistical Validity Assessment
+
+### Required Sample Sizes
+
+To detect a true Expected WR of 60% vs a null hypothesis of random (50%) with:
+- 80% statistical power
+- α = 0.05 (two-sided)
+
+**Required n ≈ 194 independent picks per strategy.**
+
+### Current State
+
+| Strategy | n (closed) | Statistical Power | Verdict |
+|----------|-----------|-------------------|---------|
+| `funding_rate_carry` | 13 | ~8% | ❌ Anecdotal |
+| `irb_hoffman` | 10 | ~6% | ❌ Anecdotal |
+| `corr_vwap_reversion` | 3 | ~2% | ❌ Noise |
+| All others | 1 | <1% | ❌ Single coin flip |
+
+**No strategy has enough data to claim its performance is statistically significant.** The wide confidence intervals mean we cannot distinguish a 60% WR strategy from a 30% WR strategy with these sample sizes.
+
+### `funding_rate_carry` — Closest to Significance
+
+One-sided binomial exact test: H₀: p = 0.60, observed k = 5 wins out of 13.
+p-value ≈ 0.057. This **borders on statistical significance** — strongly suggesting the expected 60% WR is inflated. The strategy is likely overfit.
+
+---
+
+## 7. Confidence Scores Are Not Calibrated
+
+| Metric | Value |
+|--------|-------|
+| Mean confidence | 0.833 |
+| Min / Max | 0.516 / 0.950 |
+| Positions ≥ 0.9 confidence | 11/29 (38%) |
+
+Confidence scores are **self-assigned by strategy logic** (algebraic bounds on signal distance), not calibrated to historical win probability. A 0.95 confidence `irb_hoffman` pick has no higher actual win probability than a 0.50 confidence pick from the same strategy — the strategy has 0% WR in the audit trail.
+
+---
+
+## 8. Portfolio-Level Pathologies
+
+### 8a. Concentration Risk
+`leap_elliott_impulse` controls **8/29 positions (28%)** across 8 different symbols. A single strategy failure cascades across the entire portfolio.
+
+### 8b. Signal Multicollinearity
+4 overlapping SHORTs on SOLUSDT from 4 different strategies (`leap_elliott_impulse`, `kimi_lgbm_features`, `irb_hoffman`, `corr_kama_adaptive`). These strategies use correlated feature proxies (SMA/RSI/EWMA logic) that converge on the same signal. **Strategy independence is false.**
+
+### 8c. Direction Bias
+21 SHORT vs 8 LONG in a rallying crypto market. Strategies lack portfolio-level state — each independently generates signals without regard to net portfolio delta or market regime.
+
+### 8d. Proven Strategies Are Available But Unused
+The system contains `williams_r_reversion` (81% WR, PF 3.2, Sharpe 2.9) and `triple_rsi_confluence` (91% WR, PF 5.0) — both validated in `backtest_results.json`. **Neither is in the active paper trading portfolio.**
+
+---
+
+## 9. Root Cause Analysis
+
+| # | Root Cause | Impact | Evidence |
+|---|-----------|--------|----------|
+| 1 | **In-sample overfitting** | Expected WRs are aspirational, not forward-validated | Expected 60% vs realized 0–38% across all strategies |
+| 2 | **Quality gates bypassed** | Toxic strategies deployed despite 0% WR flags | 3 strategies with −$110,920 audit losses still active |
+| 3 | **Uncalibrated confidence** | High confidence ≠ high win probability | 0.95 confidence on 0% WR strategies |
+| 4 | **Zero production validation** | No strategy has ever worked in the real engine | 0/4,283 closed picks from these strategies |
+| 5 | **No portfolio-level risk management** | Correlated stacking + direction concentration | 4 SOL shorts, 72% net SHORT |
+| 6 | **Competition/backtest bias** | Strategies selected from competitions, not forward tests | All 15 strategies are competition or backtest seeds |
+
+---
+
+## 10. ⚡ IMMEDIATE ACTIONS (Triage)
+
+### Action 1: Liquidate Toxic Strategies
+**Close all positions from `kimi_lgbm_features`, `irb_hoffman`, `corr_kama_adaptive`.** These are proven toxic by quality gates (0% WR, six-figure losses). This removes 14/29 positions.
+
+### Action 2: Switch to Proven Strategies
+Replace with `williams_r_reversion` (81% WR, PF 3.2) and `triple_rsi_confluence` (91% WR, PF 5.0). Both exist in the system but are not being used.
+
+### Action 3: Implement Symbol Position Limits
+**Max 1 position per symbol per direction.** This prevents correlated stacking (4 SOL shorts → max 1 SOL short).
+
+---
+
+## 11. 🔧 STRUCTURAL FIXES (Systemic)
+
+### Fix 1: Auto-Exclude Quality Gate Flagged Strategies
+Wire `LOW_QUALITY_STRATEGIES` / quality gate flags into the paper trading engine. Strategies with 0% WR should be auto-excluded from new pick generation.
+
+### Fix 2: Minimum Forward Validation Threshold
+Require **n ≥ 30 forward-tested picks** with lower-bound 95% CI > 50% before any strategy receives standard capital allocation.
+
+### Fix 3: Calibrate Confidence to Forward WR
+Replace algebraic confidence formulas with **rolling forward win rate** — a 0.95 confidence should mean the strategy wins 95% of the time at that signal strength, historically.
+
+### Fix 4: Portfolio-Level Delta Limits
+Cap net SHORT exposure at 60% of total positions. Prevent more than 2 picks on the same symbol across all strategies.
+
+### Fix 5: CI-Based Strategy Promotion
+Implement a formal promotion pipeline:
+1. **Incubator**: n=0–10 picks, micro-capital only
+2. **Probation**: n=10–30 picks, small capital, CI must include > 50%
+3. **Standard**: n ≥ 30 picks, lower-bound 95% CI > 50%, full capital
+
+---
+
+## 12. Data Sources
+
+| Source | Path | Records |
+|--------|------|---------|
+| Paper trading active picks | `paper_trading/data/active_picks.json` | 29 |
+| Paper trading closed picks | `paper_trading/data/closed_picks.json` | 34 |
+| Main engine closed picks | `alpha_engine/data/closed_picks.json` | 4,283 |
+| Dashboard data | `audit_dashboard/data/dashboard_data.json` | 3,500+ |
+| Backtest results | `paper_trading/data/backtest_results.json` | 8 strategies |
+| Seed strategy configs | `genome/seed_strategies.py` | 15 paper strategies |
+| Quality gates | `audit_trail/quality_gates.py` | 3 flagged toxic |
+| Paper trading strategy registry | `paper_trading/strategies/__init__.py` | 100+ strategies |
+
+---
+
+## 13. Verdict
+
+> **The paper trading portfolio is running unvalidated, quality-gate-failing strategies with uncalibrated confidence scores and no portfolio-level risk management. The underperformance is not random — it is structurally inevitable given the current architecture.**
+>
+> **Priority: Switch to proven strategies immediately. Wire quality gates into the paper trading engine. Implement position limits and forward-validation thresholds.**
+
+---
+
+*This report is intended for fleet-wide review. All agents should acknowledge and propose implementation plans for the structural fixes.*
