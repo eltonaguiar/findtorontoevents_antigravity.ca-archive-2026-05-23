@@ -3,7 +3,11 @@ name: Conviction Picks Ultra-Selective Discord Alert
 on:
   workflow_dispatch:
   schedule:
-    - cron: '55 * * * *'  # Hourly at :55
+    - cron: '56 * * * *'
+
+concurrency:
+  group: conviction-picks-discord
+  cancel-in-progress: false
 
 permissions:
   contents: write
@@ -11,7 +15,7 @@ permissions:
 jobs:
   conviction-picks:
     runs-on: ${{ vars.ACTIONS_RUNNER_LABEL || 'ubuntu-latest' }}
-    timeout-minutes: 5
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
         with:
@@ -33,11 +37,16 @@ jobs:
         run: python -m cross_aggregation.conviction_picks
 
       - name: Commit results
+        env:
+          TOKEN_FOR_PUSH: ${{ secrets.GH_PAT || github.token }}
         run: |
           git config user.name "Conviction Picks Bot"
           git config user.email "bot@findtorontoevents.ca"
-          git add cross_aggregation/data/conviction_picks.json cross_aggregation/data/conviction_sent.json || true
-          git diff --cached --quiet || git commit -m "Conviction scan $(date -u +%Y-%m-%d\ %H:%M) UTC"
-          git pull --rebase origin main || true
+          for f in cross_aggregation/data/conviction_picks.json cross_aggregation/data/conviction_sent.json; do
+            if [ -f "$f" ]; then
+              git add "$f"
+            fi
+          done
+          git diff --cached --quiet || git commit -m "Conviction scan $(date -u +%Y-%m-%d\ %H:%M) UTC [skip ci]"
           bash .github/scripts/safe_push.sh
 
