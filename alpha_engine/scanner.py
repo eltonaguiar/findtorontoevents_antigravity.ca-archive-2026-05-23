@@ -80,7 +80,7 @@ MAX_SIGNALS_PER_STRATEGY_PER_SCAN = 5
 def _sanitize_for_json(obj):
     """Recursively replace NaN/Infinity with None so json.dump never emits invalid tokens."""
     if isinstance(obj, dict):
-        return {k: _sanitize_for_json(v) for k, v in obj.items()}
+        return {k: _sanitize_for_json(v) for k, v in obj.items() if not k.startswith("_raw_")}
     if isinstance(obj, list):
         return [_sanitize_for_json(v) for v in obj]
     if isinstance(obj, float) and (math.isnan(obj) or math.isinf(obj)):
@@ -227,6 +227,12 @@ try:
 except ImportError:
     _score_winner_indicators = None
     _HAS_WINNER_INDICATORS = False
+
+# Exit reason normalizer (issue #186 -- canonical buckets for downstream consumers)
+try:
+    from tldr_winner_report import normalize_exit_reason as _normalize_exit_reason
+except ImportError:
+    _normalize_exit_reason = None
 
 from crypto_strategies import CRYPTO_STRATEGIES
 from forex_strategies import FOREX_STRATEGIES
@@ -1558,6 +1564,9 @@ def check_open_picks(db: SQLiteStore, data: dict[str, pd.DataFrame]) -> list[dic
             exit_reason = "TIME_EXIT"
 
         if exit_reason:
+            # Normalize exit_reason to canonical bucket (issue #186)
+            if _normalize_exit_reason is not None:
+                exit_reason = _normalize_exit_reason(exit_reason)
             # Apply transaction costs to closed pick
             category = pick.get("category", "stock")
             cost_data = apply_costs(entry_price, exit_price, symbol, category, signal_type)
@@ -3131,6 +3140,19 @@ def rank_and_filter_signals(signals: list[dict], ranker: MLSignalRanker,
             short_blocked += 1
     if short_blocked:
         print(f"  [FILTER] SHORT gate: blocked {short_blocked} shorts with ml_score < {SHORT_ML_THRESHOLD}")
+
+    # Optional bucket calibration (isotonic export → data/scanner_calibration_config.json)
+    try:
+        from scanner_score_calibration import apply_optional_scanner_calibration
+
+        _cal_n = apply_optional_scanner_calibration(signals)
+        if _cal_n:
+            print(
+                f"  [SCANNER_CAL] Adjusted ml_score on {_cal_n} signals "
+                f"(scanner_calibration_config.json)"
+            )
+    except Exception:
+        pass
 
     # NOTE: Overconfidence penalty REMOVED (2026-03-18).
     # Gate cost analysis showed conf > 0.85 picks actually WIN in closed picks data.
