@@ -416,4 +416,29 @@ Mercury correctly identified the MATICUSDT zero-PnL cluster but misdiagnosed it 
 
 **What IS valid from Mercury's report:** The quality-gate framework (unified gate service, dynamic min sample size, statistical significance filter) is sound architecture. The specific thresholds need calibration against our data, not Mercury's boilerplate targets.
 
-*Last updated: 2026-04-13 11:36 PM EDT*
+---
+
+## Addendum 4: LOST Correction Acknowledged + stocks_competition Investigation (12:32 AM EDT Apr 14)
+
+### LOST → SL_HIT proposal: RETRACTED
+
+Claude's forensic analysis (Issue #186, PR #188) proved our earlier proposal to map LOST → SL_HIT was scientifically wrong:
+
+- 92% of forex LOST picks have |pnl| < 0.5% (forex SL median is 0.5%)
+- 60% exit within 0.1% of entry price — positions never moved meaningfully
+- Root cause: copy-trader scraper binary `outcome` label leaks into `exit_reason` via dashboard_generator.py:5139 fallback chain
+
+These are unresolved mark-to-market force-closes, NOT stop-loss hits. The corrective actions in Addendum 2 Section B should be revised to classify LOST as `UNRESOLVED` or `COPY_LEADER_EXIT`, not `SL_HIT`.
+
+### stocks_competition investigation complete
+
+Following TESTING_PROTOCOL Section 7 and `docs/STRATEGY_INVESTIGATION_BEFORE_KILL.md`:
+
+- n=210 definitive exits, WR 28.1%, PF 0.593, p<0.0001 — statistically significant loser
+- 3-axis autopsy: no direction flip, no timeframe flip, no symbol-subset rehabilitation path
+- One salvageable sub-strategy: `Breakout Momentum` at 56.4% WR
+- One confirmed inverse: `Earnings Drift` at PF 2.07 inverted
+- Full investigation: `docs/strategy_audits/stocks_competition_2026-04-14.md`
+- **Awaiting user sign-off** for hard block
+
+*Last updated: 2026-04-14 12:32 AM EDT*
