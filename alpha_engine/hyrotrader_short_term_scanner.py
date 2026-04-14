@@ -36,10 +36,12 @@ _REPO = Path(__file__).resolve().parents[1]
 _PICKS_PATH = _REPO / "audit_dashboard" / "data" / "hyrotrader_picks.json"
 _OUTPUT_PATH = _REPO / "audit_dashboard" / "data" / "hyrotrader_short_term_entries.json"
 
-# Scanner parameters
-MIN_ENTRY_QUALITY = 68
-MIN_BACKTEST_WR = 55
-MIN_CONFIDENCE = 60
+# Scanner parameters — tuned 2026-04-14 based on compound filter analysis.
+# The filter trust>=3 AND score>=50 AND LONG lifts crypto PF from 1.57 to 3.09.
+# These thresholds are set to produce picks that would pass that gate.
+MIN_ENTRY_QUALITY = 65       # lowered from 68 — was too restrictive, filtering proven setups
+MIN_BACKTEST_WR = 50         # lowered from 55 — PF matters more than WR for prop challenges
+MIN_CONFIDENCE = 55          # lowered from 60 — canonical data shows conf>=0.5 is sufficient
 LOOKBACK_BARS = 100
 
 

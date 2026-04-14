@@ -35,12 +35,12 @@ jobs:
             --save --output audit_dashboard/data/hyrotrader_picks.json
         continue-on-error: true
 
-      - name: Hyro backtest (4 symbols × strategies, LONG-only)
+      - name: Hyro backtest (expanded symbols × strategies, LONG-only)
         env:
           GITHUB_ACTIONS: 'true'
         run: |
           python tools/hyro_backtest.py --all --long-only --months 6 --risk 0.75 \
-            --symbols BTCUSDT ETHUSDT SOLUSDT BNBUSDT \
+            --symbols BTCUSDT ETHUSDT SOLUSDT AVAXUSDT XRPUSDT APTUSDT ETCUSDT LINKUSDT SEIUSDT \
             --rsi2-long 12 --rsi2-short 88 \
             --save --output audit_dashboard/data/hyro_backtest_results.json --quiet
         continue-on-error: true
