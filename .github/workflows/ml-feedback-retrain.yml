@@ -2,9 +2,12 @@ name: ML Feedback Retrain  Learn from Closed Trades
 
 on:
   schedule:
-    # Retrain every 12 hours (enough time for new closed trades to accumulate)
-    - cron: '0 */12 * * *'
+    - cron: '23 */12 * * *'
   workflow_dispatch:
+
+concurrency:
+  group: ml-feedback-retrain
+  cancel-in-progress: false
 
 permissions:
   contents: write
@@ -15,7 +18,7 @@ env:
 jobs:
   feedback-retrain:
     runs-on: ${{ vars.ACTIONS_RUNNER_LABEL || 'ubuntu-latest' }}
-    timeout-minutes: 15
+    timeout-minutes: 25
 
     steps:
       - name: Checkout repository

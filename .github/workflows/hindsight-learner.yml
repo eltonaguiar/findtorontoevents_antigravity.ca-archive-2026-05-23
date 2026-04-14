@@ -2,8 +2,12 @@ name: Hindsight Learner  Hourly Winner Analysis
 
 on:
   schedule:
-    - cron: '7 * * * *'  # Every hour at :07
+    - cron: '7 * * * *'
   workflow_dispatch:
+
+concurrency:
+  group: hindsight-learner
+  cancel-in-progress: false
 
 permissions:
   contents: write
@@ -11,11 +15,11 @@ permissions:
 jobs:
   analyze:
     runs-on: ${{ vars.ACTIONS_RUNNER_LABEL || 'ubuntu-latest' }}
-    timeout-minutes: 10
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
         with:
-          token: ${{ secrets.GITHUB_TOKEN }}
+          token: ${{ secrets.GH_PAT || github.token }}
           fetch-depth: 1
 
       - uses: actions/setup-python@v5

@@ -2,8 +2,7 @@ name: ALPHA ENGINE - Universe Expander
 
 on:
   schedule:
-    # Every 4 hours
-    - cron: '0 */4 * * *'
+    - cron: '52 */4 * * *'
   workflow_dispatch:
     inputs:
       dry_run:
@@ -25,7 +24,7 @@ permissions:
 jobs:
   expand-universe:
     runs-on: ${{ vars.ACTIONS_RUNNER_LABEL || 'ubuntu-latest' }}
-    timeout-minutes: 15
+    timeout-minutes: 25
 
     steps:
       - name: Checkout repository
