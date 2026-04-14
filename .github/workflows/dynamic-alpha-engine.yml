@@ -2,8 +2,8 @@ name: ALPHA ENGINE - Dynamic Runner (Cloud or Local)
 
 on:
   schedule:
-    # Full cycle every 45 minutes
-    - cron: '0,45 * * * *'
+    # Staggered from :00/:45 to reduce push storms with other hourly workflows
+    - cron: '18,48 * * * *'
   workflow_dispatch:
     inputs:
       mode:
@@ -33,8 +33,9 @@ on:
 
 concurrency:
   group: dynamic-alpha-engine
-  # Avoid schedule backlog when a previous run is still active.
-  cancel-in-progress: ${{ github.event_name == 'schedule' }}
+  # Never cancel in-progress: production_scanner often runs 25–30+ min; the next
+  # cron tick would kill the job during git push (same as "cancelled" failures).
+  cancel-in-progress: false
 
 permissions:
   contents: write
@@ -93,7 +94,7 @@ jobs:
     defaults:
       run:
         shell: bash
-    timeout-minutes: 45
+    timeout-minutes: 90
 
     steps:
       - name: Runner Info
@@ -108,6 +109,9 @@ jobs:
 
       - name: Checkout repository
         uses: actions/checkout@v4
+        with:
+          token: ${{ secrets.GH_PAT || github.token }}
+          fetch-depth: 1
 
       - name: Set up Python (cloud)
         if: runner.os != 'Windows'
@@ -149,14 +153,11 @@ jobs:
 
       - name: Commit results
         if: success()
+        env:
+          TOKEN_FOR_PUSH: ${{ secrets.GH_PAT || github.token }}
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add alpha_engine/data/
-          git diff --cached --quiet || git commit -m "ALPHA ENGINE [$(date -u '+%Y-%m-%d %H:%M UTC')]"
-          
-          for i in 1 2 3; do
-            git pull --rebase origin main 2>/dev/null || git pull origin main --no-rebase -X ours 2>/dev/null || true
-            git push && break
-            sleep 5
-          done
+          git diff --cached --quiet || git commit -m "ALPHA ENGINE [$(date -u '+%Y-%m-%d %H:%M UTC')] [skip ci]"
+          bash .github/scripts/safe_push.sh
