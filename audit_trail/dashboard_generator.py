@@ -5131,7 +5131,15 @@ def _normalize_pick(raw, source_system: str, status: str = "OPEN") -> dict:
                     "plPercent",
                     raw.get(
                         "unrealized_pnl_pct",
-                        raw.get("_resolved_pnl_pct", raw.get("pnl_dollar", 0)),
+                        # 2026-04-14: goldmine_stocks closed_trades.json reports
+                        # final_return_pct (e.g. -1.66, +11.88) — add it to the
+                        # fallback chain so goldmine closes get real PnL instead
+                        # of defaulting to 0 (which made every goldmine WIN look
+                        # like a flat trade in the strategy leaderboard).
+                        raw.get(
+                            "final_return_pct",
+                            raw.get("_resolved_pnl_pct", raw.get("pnl_dollar", 0)),
+                        ),
                     ),
                 ),
             ),
@@ -5606,6 +5614,12 @@ def _extract_picks(data):
             "forward_signals",
             "closedPicks",
             "closed_picks",
+            # 2026-04-14: goldmine_stocks closed_trades.json uses "trades" as the
+            # top-level key. Without this entry, _extract_picks returned [] and
+            # all 85 goldmine closed trades were silently dropped — meaning the
+            # strategy leaderboard never saw goldmine, fwd_trades stayed 0,
+            # and goldmine picks could never satisfy hc_filter Gate 4.
+            "trades",
         ):
             if key in data and isinstance(data[key], list) and data[key]:
                 picks = data[key]
