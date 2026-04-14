@@ -598,7 +598,20 @@ def annotate_picks_with_forward_gate(picks: list[dict],
     validated_count = 0
     for pick in picks:
         strategy = pick.get("strategy", "")
-        stats = perf.get(strategy, {})
+        # Collision-safe lookup (issue #173): prefer the per-(source_system,
+        # strategy) row from ``by_source_system`` so a losing feeder's picks
+        # don't get gated on a winning feeder's inflated merged aggregate
+        # (and vice versa). Fall back to the legacy by-name row when the
+        # pick has no source_system or when the new subkey is absent
+        # (e.g. reading an old strategy_performance.json before the next
+        # scheduled validator run has regenerated it under the new schema).
+        src = pick.get("source_system", "") or ""
+        legacy_row = perf.get(strategy, {}) or {}
+        stats = {}
+        if src:
+            stats = (legacy_row.get("by_source_system") or {}).get(src) or {}
+        if not stats:
+            stats = legacy_row
 
         gate_pass, gate_reason, trade_count, win_rate = passes_forward_gate(
             strategy, stats)
@@ -1196,113 +1209,184 @@ def validate_picks(active: list[dict], prices: dict[str, dict]) -> tuple[list[di
 # Strategy performance computation
 # ---------------------------------------------------------------------------
 
+def _compute_stats_from_picks(strat: str, picks: list[dict]) -> dict | None:
+    """Compute the stats dict for a single picks list (all share a strategy tag).
+
+    Factored out of ``compute_all_strategy_stats`` so the same metrics can be
+    produced both for the by-name aggregate (legacy) and for each
+    per-``(source_system, strategy)`` group (collision-safe, see issue #173).
+    Returns ``None`` if there are no scoreable trades after filtering
+    STALE_DATA_NO_PRICE entries.
+    """
+    # Exclude STALE_DATA_NO_PRICE picks from WR/PnL stats (data failure, not real trades)
+    real_picks = [p for p in picks if p.get("exit_reason") != "STALE_DATA_NO_PRICE"]
+    stale_count = len(picks) - len(real_picks)
+    pnls = [float(p["pnl_pct"]) for p in real_picks if "pnl_pct" in p and p["pnl_pct"] is not None]
+    if not pnls:
+        return None
+
+    wins = sum(1 for p in pnls if p > 0)
+    losses = sum(1 for p in pnls if p <= 0)
+    n = len(pnls)
+    win_rate = wins / n
+
+    arr = np.array(pnls)
+    avg_pnl = float(arr.mean())
+    total_pnl = float(arr.sum())
+    sharpe = float(arr.mean() / arr.std() * np.sqrt(252)) if arr.std() > 0 else 0
+    downside = arr[arr < 0]
+    sortino = (float(arr.mean() / downside.std() * np.sqrt(252))
+               if len(downside) > 0 and downside.std() > 0 else sharpe)
+
+    cum = np.cumsum(arr)
+    peak = np.maximum.accumulate(cum)
+    max_dd = float((cum - peak).min()) if len(cum) > 0 else 0
+
+    gross_profit = sum(p for p in pnls if p > 0)
+    gross_loss = abs(sum(p for p in pnls if p < 0))
+    profit_factor = gross_profit / gross_loss if gross_loss > 0 else float("inf")
+
+    # MFE/MAE analysis (for TP/SL tweaking)
+    mfes = [float(p.get("mfe") or 0) for p in picks if p.get("mfe") is not None]
+    maes = [float(p.get("mae") or 0) for p in picks if p.get("mae") is not None]
+    avg_mfe = float(np.mean(mfes)) if mfes else 0
+    avg_mae = float(np.mean(maes)) if maes else 0
+
+    # Exit reason breakdown
+    exit_reasons: dict[str, int] = {}
+    for p in picks:
+        reason = p.get("exit_reason", "UNKNOWN")
+        exit_reasons[reason] = exit_reasons.get(reason, 0) + 1
+
+    # Hold time analysis
+    hold_days = [float(p.get("hold_days") or 0) for p in picks if p.get("hold_days") is not None]
+    avg_hold = float(np.mean(hold_days)) if hold_days else 0
+
+    # By-symbol breakdown
+    by_symbol: dict[str, dict] = {}
+    for p in picks:
+        sym = p.get("symbol", "")
+        by_symbol.setdefault(sym, {"wins": 0, "losses": 0, "total_pnl": 0})
+        _pnl_val = float(p.get("pnl_pct", 0) or 0)
+        if _pnl_val > 0:
+            by_symbol[sym]["wins"] += 1
+        else:
+            by_symbol[sym]["losses"] += 1
+        by_symbol[sym]["total_pnl"] += _pnl_val
+
+    # Kelly fraction and avg win/loss for position sizing
+    if wins > 0 and losses > 0:
+        avg_win = np.mean([p for p in pnls if p > 0])
+        avg_loss_val = abs(np.mean([p for p in pnls if p < 0]))
+        kelly = win_rate - (1 - win_rate) / (avg_win / avg_loss_val) if avg_loss_val > 0 else 0
+    elif wins > 0:
+        avg_win = np.mean([p for p in pnls if p > 0])
+        avg_loss_val = 0.0
+        kelly = 0
+    else:
+        avg_win = 0.0
+        avg_loss_val = 0.0
+        kelly = 0
+
+    p_value = binomial_p_value(wins, n)
+
+    return {
+        "closed_picks": n,
+        "wins": wins,
+        "losses": losses,
+        "win_rate": round(win_rate, 4),
+        "avg_pnl_pct": round(avg_pnl, 6),
+        "total_pnl_pct": round(total_pnl, 6),
+        "total_pnl_dollar": round(total_pnl * DEFAULT_ALLOCATION * STRATEGY_WEIGHT_OVERRIDES.get(strat, 1.0), 2),
+        "sharpe": round(sharpe, 3),
+        "sortino": round(sortino, 3),
+        "max_drawdown": round(max_dd, 6),
+        "profit_factor": round(min(profit_factor, 99.99), 3),
+        "kelly_fraction": round(kelly, 4),
+        "avg_win_pct": round(float(avg_win), 6),
+        "avg_loss_pct": round(float(avg_loss_val), 6),
+        "p_value": round(p_value, 6),
+        "statistically_significant": p_value < 0.05 and n >= 20,
+        "avg_hold_days": round(avg_hold, 1),
+        "avg_mfe": round(avg_mfe, 6),
+        "avg_mae": round(avg_mae, 6),
+        "exit_reasons": exit_reasons,
+        "by_symbol": {s: {k: round(v, 6) if isinstance(v, float) else v
+                          for k, v in info.items()} for s, info in by_symbol.items()},
+        "stale_data_excluded": stale_count,
+        "last_updated": _now_iso(),
+    }
+
+
 def compute_all_strategy_stats(closed_picks: list[dict]) -> dict:
-    """Compute comprehensive stats per strategy from all closed picks."""
+    """Compute comprehensive stats per strategy from all closed picks.
+
+    Collision-safe aggregation (issue #173, follow-up to PR #171 dashboard fix).
+
+    The top-level dict is still keyed on bare strategy name so every legacy
+    caller (auto_tuner, ml_strategy_reviver, print_performance_report, the
+    existing ``perf.items()`` iterators in this file) keeps working with no
+    schema change. Each by-name entry is the MERGED aggregate across every
+    feeder that emitted picks under that tag — identical to the pre-fix
+    behavior — so the legacy shape is preserved.
+
+    What's new: each by-name entry now carries two extra fields so the
+    collision can be audited and so downstream enrichment can pick the
+    uncontaminated row when it knows the feeder:
+
+      * ``source_systems`` — sorted list of every ``source_system`` that
+        emitted picks under this strategy tag. Length > 1 means the row
+        is a merged aggregate of multiple feeders (the exact pattern that
+        produced the "fear_greed_contrarian 80.9% WR / 584 wins" artifact
+        documented in ``docs/forensics/fear_greed_contrarian_collapse_2026-04-13.md``).
+      * ``by_source_system`` — dict keyed on ``source_system`` whose values
+        are independent per-feeder stats dicts (same schema as the by-name
+        entry, minus this drill-down key). A caller that knows a pick's
+        ``source_system`` can now do::
+
+            row = perf.get(strat, {}).get("by_source_system", {}).get(src, {})
+
+        to get a collision-free metric set. ``annotate_picks_with_forward_gate``
+        below does exactly that.
+
+    This preserves the shim for legacy consumers ("don't break ml_strategy_reviver")
+    while exposing the collision-safe data the ML scorer path needs. See issue #173
+    and PR #171 for the matching dashboard-side fix.
+    """
+    # Stage 1: group all picks by bare strategy name for the legacy aggregate.
     by_strategy: dict[str, list[dict]] = {}
     for pick in closed_picks:
         strat = pick.get("strategy", "unknown")
         by_strategy.setdefault(strat, []).append(pick)
 
-    perf = {}
+    # Stage 2: parallel group by (source_system, strategy) for the
+    # collision-safe per-feeder breakdown.
+    by_sys_strat: dict[tuple[str, str], list[dict]] = {}
+    for pick in closed_picks:
+        strat = pick.get("strategy", "unknown")
+        src = pick.get("source_system", "") or ""
+        by_sys_strat.setdefault((src, strat), []).append(pick)
+
+    perf: dict[str, dict] = {}
     for strat, picks in by_strategy.items():
-        # Exclude STALE_DATA_NO_PRICE picks from WR/PnL stats (data failure, not real trades)
-        real_picks = [p for p in picks if p.get("exit_reason") != "STALE_DATA_NO_PRICE"]
-        stale_count = len(picks) - len(real_picks)
-        pnls = [float(p["pnl_pct"]) for p in real_picks if "pnl_pct" in p and p["pnl_pct"] is not None]
-        if not pnls:
+        stats = _compute_stats_from_picks(strat, picks)
+        if stats is None:
             continue
 
-        wins = sum(1 for p in pnls if p > 0)
-        losses = sum(1 for p in pnls if p <= 0)
-        n = len(pnls)
-        win_rate = wins / n
+        # Attach collision-safe per-(source_system) breakdown.
+        per_source: dict[str, dict] = {}
+        source_systems: set[str] = set()
+        for (src, s_strat), s_picks in by_sys_strat.items():
+            if s_strat != strat:
+                continue
+            source_systems.add(src)
+            sub_stats = _compute_stats_from_picks(strat, s_picks)
+            if sub_stats is not None:
+                per_source[src] = sub_stats
 
-        arr = np.array(pnls)
-        avg_pnl = float(arr.mean())
-        total_pnl = float(arr.sum())
-        sharpe = float(arr.mean() / arr.std() * np.sqrt(252)) if arr.std() > 0 else 0
-        downside = arr[arr < 0]
-        sortino = (float(arr.mean() / downside.std() * np.sqrt(252))
-                   if len(downside) > 0 and downside.std() > 0 else sharpe)
-
-        cum = np.cumsum(arr)
-        peak = np.maximum.accumulate(cum)
-        max_dd = float((cum - peak).min()) if len(cum) > 0 else 0
-
-        gross_profit = sum(p for p in pnls if p > 0)
-        gross_loss = abs(sum(p for p in pnls if p < 0))
-        profit_factor = gross_profit / gross_loss if gross_loss > 0 else float("inf")
-
-        # MFE/MAE analysis (for TP/SL tweaking)
-        mfes = [float(p.get("mfe") or 0) for p in picks if p.get("mfe") is not None]
-        maes = [float(p.get("mae") or 0) for p in picks if p.get("mae") is not None]
-        avg_mfe = float(np.mean(mfes)) if mfes else 0
-        avg_mae = float(np.mean(maes)) if maes else 0
-
-        # Exit reason breakdown
-        exit_reasons = {}
-        for p in picks:
-            reason = p.get("exit_reason", "UNKNOWN")
-            exit_reasons[reason] = exit_reasons.get(reason, 0) + 1
-
-        # Hold time analysis
-        hold_days = [float(p.get("hold_days") or 0) for p in picks if p.get("hold_days") is not None]
-        avg_hold = float(np.mean(hold_days)) if hold_days else 0
-
-        # By-symbol breakdown
-        by_symbol: dict[str, dict] = {}
-        for p in picks:
-            sym = p.get("symbol", "")
-            by_symbol.setdefault(sym, {"wins": 0, "losses": 0, "total_pnl": 0})
-            _pnl_val = float(p.get("pnl_pct", 0) or 0)
-            if _pnl_val > 0:
-                by_symbol[sym]["wins"] += 1
-            else:
-                by_symbol[sym]["losses"] += 1
-            by_symbol[sym]["total_pnl"] += _pnl_val
-
-        # Kelly fraction and avg win/loss for position sizing
-        if wins > 0 and losses > 0:
-            avg_win = np.mean([p for p in pnls if p > 0])
-            avg_loss_val = abs(np.mean([p for p in pnls if p < 0]))
-            kelly = win_rate - (1 - win_rate) / (avg_win / avg_loss_val) if avg_loss_val > 0 else 0
-        elif wins > 0:
-            avg_win = np.mean([p for p in pnls if p > 0])
-            avg_loss_val = 0.0
-            kelly = 0
-        else:
-            avg_win = 0.0
-            avg_loss_val = 0.0
-            kelly = 0
-
-        p_value = binomial_p_value(wins, n)
-
-        perf[strat] = {
-            "closed_picks": n,
-            "wins": wins,
-            "losses": losses,
-            "win_rate": round(win_rate, 4),
-            "avg_pnl_pct": round(avg_pnl, 6),
-            "total_pnl_pct": round(total_pnl, 6),
-            "total_pnl_dollar": round(total_pnl * DEFAULT_ALLOCATION * STRATEGY_WEIGHT_OVERRIDES.get(strat, 1.0), 2),
-            "sharpe": round(sharpe, 3),
-            "sortino": round(sortino, 3),
-            "max_drawdown": round(max_dd, 6),
-            "profit_factor": round(min(profit_factor, 99.99), 3),
-            "kelly_fraction": round(kelly, 4),
-            "avg_win_pct": round(float(avg_win), 6),
-            "avg_loss_pct": round(float(avg_loss_val), 6),
-            "p_value": round(p_value, 6),
-            "statistically_significant": p_value < 0.05 and n >= 20,
-            "avg_hold_days": round(avg_hold, 1),
-            "avg_mfe": round(avg_mfe, 6),
-            "avg_mae": round(avg_mae, 6),
-            "exit_reasons": exit_reasons,
-            "by_symbol": {s: {k: round(v, 6) if isinstance(v, float) else v
-                              for k, v in info.items()} for s, info in by_symbol.items()},
-            "stale_data_excluded": stale_count,
-            "last_updated": _now_iso(),
-        }
+        stats["source_systems"] = sorted(source_systems)
+        stats["by_source_system"] = per_source
+        perf[strat] = stats
 
     return perf
 
