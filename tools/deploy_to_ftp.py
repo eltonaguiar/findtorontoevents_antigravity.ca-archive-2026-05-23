@@ -386,6 +386,10 @@ def deploy_audit_dashboard(ftp: ftplib.FTP, main_remote_base: str) -> int:
             "hyrotrader_picks.json",
             "hyrotrader_journal.json",
             "hyro_live_strategies.json",
+            "hyro_quan_bridge.json",
+            "hyrotrader_enhanced_picks.json",
+            "hyrotrader_short_term_entries.json",
+            "hyro_backtest_results.json",
         ):
             local_path = data_dir / data_file
             if local_path.is_file():
