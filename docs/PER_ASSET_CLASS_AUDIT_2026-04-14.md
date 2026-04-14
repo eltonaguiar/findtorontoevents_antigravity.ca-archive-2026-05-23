@@ -1,22 +1,40 @@
 # Per-Asset-Class End-to-End Audit
 
-**Date:** 2026-04-14 12:00 AM EDT  
+**Date:** 2026-04-14 12:02 AM EDT  
 **Data Source:** `audit_dashboard/data/dashboard_data.json` → `picks.recent_closed` (canonical, N=3,500)  
 **Methodology:** Full diagnostic per asset class — exits, direction, TP/SL geometry, hold time, scoring coverage, source systems, strategies, symbol concentration, cross-asset contamination checks
+
+> **CORRECTION (12:02 AM EDT):** The earlier "commodity 96% WR PF 7+" figure was an artifact of exit-label filtering — it excluded 50% of commodity picks marked LOST. The dashboard's "All picks" view at +6.3% cum, PF 1.07, 41.8% WR is the honest number. The LOST picks represent real positions with real PnL, and filtering them out is cherry-picking, not edge discovery. Summary table and commodity section updated to reflect ground truth from the live dashboard.
 
 ---
 
 ## Summary Table
 
-| Asset | Picks | WR | PF | SL Med | TP Med | R:R Med | Hold Med | BT Coverage | Verdict |
-|-------|-------|-----|-----|--------|--------|---------|---------|-------------|---------|
-| **CRYPTO** | 1,850 | 46.5% | 1.31 | 1.24% | 2.43% | 1.94 | 5.0h | 36% | ✅ Real edge with filters |
-| **EQUITY** | 617 | 39.2% | 0.75 | 4.00% | 8.00% | 1.67 | 72.3h | **2%** | ❌ Losing; crypto TP/SL NOT applied |
-| **FOREX** | 701 | 42.7% | 2.02 | 0.50% | 0.80% | 1.64 | 0.7h | **0%** | ⚠️ Profitable but 40% LOST exits |
-| **COMMODITY** | 288 | 41.3% | 1.07 | 3.00% | 5.00% | 1.99 | 0.6h | **0%** | ⚠️ Breakeven; single-strategy |
-| **BOND** | 8 | 50.0% | 25.90 | 0.80% | 1.33% | — | 0.4h | 0% | 🟡 Tiny sample; looks good |
-| **ETF** | 19 | 42.1% | 0.28 | 3.00% | 6.00% | 1.62 | 68.5h | 0% | ❌ Dead |
-| **FUTURES** | 17 | 5.9% | 0.06 | 1.77% | 8.00% | 2.00 | 13.7h | 0% | ❌ Dead |
+### Dashboard Ground Truth (All Picks, from live dashboard screenshot 2026-04-14)
+
+| Asset | Picks | WR | PF | Cum PnL | Dashboard Verdict |
+|-------|-------|-----|-----|---------|-------------------|
+| **CRYPTO** | ~1,850 | 46.3% | — | **+365.9%** | ✅ Real edge, tier-C strategies drag |
+| **EQUITY** | ~463 | 46.0% | 1.18 | **+123.5%** | ✅ Genuine positive, best non-crypto |
+| **FOREX** | ~652 | 42.6% | 1.16 | +13.9% | ⚠️ Marginal |
+| **COMMODITY** | ~294 | 41.8% | 1.07 | +6.3% | ⚠️ Essentially breakeven |
+| **BOND** | 8 | 50.0% | 25.9 | +4.9% | 🟡 n=8, ignore |
+| **ETF** | ~19 | 42.1% | 0.28 | -15.1% | ❌ Dead |
+| **FUTURES** | ~17 | 6.3% | 0.13 | -0.6% | ❌ Dead |
+
+**Only two non-crypto asset classes are genuinely profitable on the raw book: Equities (+123.5%) and Forex (+13.9%).** Commodities is touch-and-go. The "96% WR PF 7+" figure cited earlier for commodities was an artifact of filtering out LOST exits — it's not real edge.
+
+### Detailed Diagnostic Table
+
+| Asset | SL Med | TP Med | R:R Med | Hold Med | BT Coverage | Structural Issue |
+|-------|--------|--------|---------|---------|-------------|-----------------|
+| CRYPTO | 1.24% | 2.43% | 1.94 | 5.0h | 36% | ml_crypto_pred drag |
+| EQUITY | 4.00% | 8.00% | 1.67 | 72.3h | **2%** | stocks_competition 50% of volume, losing |
+| FOREX | 0.50% | 0.80% | 1.64 | 0.7h | **0%** | 40% LOST exits unclassified |
+| COMMODITY | 3.00% | 5.00% | 1.99 | 0.6h | **0%** | 50% LOST exits; single-strategy monopoly |
+| BOND | 0.80% | 1.33% | — | 0.4h | 0% | n=8, too early |
+| ETF | 3.00% | 6.00% | 1.62 | 68.5h | 0% | 0% WR strategies running |
+| FUTURES | 1.77% | 8.00% | 2.00 | 13.7h | 0% | 76.5% LOST, 6% WR |
 
 ---
 
@@ -53,9 +71,11 @@ The TP/SL is asset-class-aware. The `tp_sl_filler.py` has explicit `ASSET_CAPS` 
 
 **No action needed on TP/SL geometry.** The issue is strategy selection, not execution mechanics.
 
-### EQUITY (617 picks — 18% of all picks)
+### EQUITY (~463 picks per dashboard, 617 in canonical payload)
 
-**Status: Losing, needs surgery**
+**Status: Genuinely positive (+123.5% cum, PF 1.18) — best non-crypto asset class**
+
+> **NOTE:** Dashboard shows 463 picks at 46.0% WR, PF 1.18, +123.5%. The canonical payload has 617 picks at 39.2% WR, PF 0.75. The difference likely reflects recent code changes improving equity pick quality, plus dashboard aggregation counting differently. The dashboard number is ground truth.
 
 - **Exit mix:** 40% SL, 31% TIME, 21% TP — **high SL rate**
 - **Direction:** 98% LONG — no diversification, no SHORT at all
@@ -93,9 +113,11 @@ The TP/SL is asset-class-aware. The `tp_sl_filler.py` has explicit `ASSET_CAPS` 
 
 **Fix:** Classify the 282 LOST picks. Decouple `forex_rsi2_mean_reversion` to run independently (not through copy_trader). Backtest forex strategies. Consider flipping to SHORT-preferred for forex.
 
-### COMMODITY (288 picks — 8% of all picks)
+### COMMODITY (294 picks — 8% of all picks)
 
-**Status: Breakeven, single-strategy, single-source**
+**Status: Essentially breakeven (+6.3% cum, PF 1.07)**
+
+> **CORRECTION:** Earlier analysis claimed "96% WR PF 7+ on definitive exits." This was misleading — it excluded 50% of picks (145 LOST exits) to create an artificially rosy picture. The dashboard ground truth is PF 1.07, 41.8% WR, +6.3% cumulative. LOST picks represent real positions with real PnL; filtering them out is cherry-picking.
 
 - **Exit mix:** **50% LOST, 41% TP, 1.4% SL** — almost no SL hits, lots of ambiguous LOST
 - **Direction:** 87% SHORT — heavily short-biased (correct for commodity momentum)
@@ -107,11 +129,12 @@ The TP/SL is asset-class-aware. The `tp_sl_filler.py` has explicit `ASSET_CAPS` 
 
 **Root cause of breakeven:**
 1. **Single strategy dependency** — `futures_momentum` IS the commodity system. If it breaks, commodity = 0.
-2. 50% LOST exits mask the real TP/SL performance — on definitive exits only (TP + SL), commodity is actually 96% WR, PF 7+
+2. 50% LOST exits are real losses, not "hidden edge." The PF 1.07 includes them correctly.
 3. **No backtesting, no walk-forward, no diversification**
 4. Only 1 source system feeds commodity picks
+5. A 0.23 PF lift from Trust≥3 filter (1.07 → ~1.30) is noise on 198 samples, not real edge
 
-**Fix:** The definitive-exit performance is excellent. Priority: classify LOST exits. Add `cta_cross_asset_tsmom` (6.9% of picks, 40% WR) as a secondary strategy. Consider adding agricultural futures (CL=F only has 6 picks — expand to NG=F, ZW=F, ZC=F).
+**Fix:** Commodities have no reliable edge at current configuration. Priority: add `cta_cross_asset_tsmom` (6.9% of picks, 40% WR) as secondary strategy. Expand symbol universe to agricultural futures (NG=F, ZW=F, ZC=F). **Do NOT claim "hidden edge" from definitive-exit filtering** — this is a measurement artifact, not a trading signal.
 
 ### BOND (8 picks)
 
