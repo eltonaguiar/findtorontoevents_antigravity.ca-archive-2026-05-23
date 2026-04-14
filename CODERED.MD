@@ -7,9 +7,18 @@
 
 ---
 
+> ## ⚠️ ERRATA (2026-04-14, Cursor-validated)
+> **Before acting on this report, note these corrections:**
+> 1. **Section 1 PnL was wrong:** Active portfolio `pnl_usd` sum is **+$311.18**, not −$3,250. Several SHORTs (BTC, SOL, ADA) show positive unrealized PnL. The portfolio is NOT all underwater.
+> 2. **Action 2 replacement strategies are WRONG:** `williams_r_reversion` has **24.6% WR / PF 0.52** and `triple_rsi_confluence` has **15.8% WR / PF 0.26** in `backtest_results.json` — they are terrible, NOT 81%/91%. **DO NOT switch to them.**
+> 3. **Section 5 loss figures:** The −$110,920 aggregate are comment annotations in `quality_gates.py`, not values traced to a reproducible ledger query. The policy point (these names are on a kill list) stands; the dollar headline is narrative, not audited.
+> 4. **Section 6 Expected WR column:** These are assumed benchmarks from backtest/competition priors, not measured forward WR. Labeled accordingly below.
+
+---
+
 ## Executive Summary
 
-All 29 open paper trading positions across 7 accounts are underwater. This investigation traces every position to its source strategy, runs quantitative validity checks, and finds **systemic failure at the strategy selection level**. Three strategies flagged as toxic by quality gates are actively trading. No strategy in the paper portfolio has been forward-validated. The SHORT-heavy bias (21/29) in a rallying market has compounded the losses.
+29 open paper trading positions across 7 accounts with a net unrealized PnL of **+$311.18** (several SHORTs are profitable, LONGs are underwater). This investigation traces every position to its source strategy, runs quantitative validity checks, and finds **systemic risk at the strategy selection level**. Three strategies flagged as toxic by quality gates are actively trading. The SHORT-heavy bias (21/29) creates directional concentration risk, though some SHORTs are currently profitable.
 
 ---
 
@@ -17,15 +26,22 @@ All 29 open paper trading positions across 7 accounts are underwater. This inves
 
 | Account | Open Positions | Status |
 |---------|---------------|--------|
-| HC / HC USD | 2 (XRPUSDT, AVAXUSDT) | Unrealized ~−$1,877 |
-| SCALPER | 1 (APTUSDT) | Unrealized ~−$448 |
-| TESTER | 1 (BNBUSDT) | Unrealized ~−$1.78 |
-| TRUSTOURSCORE | 1 (NOMUSDT) | Unrealized ~−$96 |
-| BROKIE | 1 (ADAUSDT) | Unrealized ~−$354 |
-| zerounderscore | 1 (SOLUSDT) | Unrealized ~−$435 |
-| THEWINNERS | 1 (LINKUSDT) | Unrealized ~−$33 |
+| Symbol | Direction | pnl_usd | Strategy |
+|--------|-----------|---------|----------|
+| SOLUSDT | SHORT | +$61.75 | leap_elliott_impulse |
+| BTCUSDT | SHORT | +$55.75 | leap_elliott_impulse |
+| ADAUSDT | SHORT | +$54.48 | kimi_lgbm_features |
+| BTCUSDT | SHORT | +$53.43 | triple_confirmation |
+| AVAXUSDT | SHORT | +$48.45 | corr_kama_adaptive |
+| ... | ... | ... | ... |
+| BNBUSDT | LONG | −$32.72 | kimi_vol_momentum_blend |
+| DOTUSDT | LONG | −$36.52 | leap_elliott_impulse |
+| XRPUSDT | LONG | −$47.95 | alpha_risk_parity |
+| ADAUSDT | LONG | −$57.92 | leap_elliott_impulse |
+| AVAXUSDT | LONG | −$63.07 | leap_elliott_impulse |
 
-**Total estimated unrealized loss: ~−$3,250+ USD across all accounts**
+**Net unrealized PnL: +$311.18** (SHORTs profitable, LONGs underwater).  
+**The portfolio is NOT all underwater** — several SHORT positions have positive unrealized PnL. The risk is directional concentration, not across-the-board losses.
 
 ---
 
@@ -53,7 +69,7 @@ All 29 open paper trading positions across 7 accounts are underwater. This inves
 
 34 total closed picks. **Overall WR: 38.2%, Mean PnL: −3.66%**
 
-| Strategy | n | WR% | Mean PnL | PF | 95% CI for WR | Expected WR | Gap |
+| Strategy | n | WR% | Mean PnL | PF | 95% CI for WR | Expected WR† | Gap |
 |----------|---|-----|----------|-----|----------------|-------------|-----|
 | `funding_rate_carry` | 13 | 38.5% | −7.27% | 0.26 | [17.7%, 64.5%] | 60% | **−21.5%** |
 | `irb_hoffman` | 10 | 50.0% | −0.42% | 0.61 | [23.7%, 76.3%] | 47% | +3% |
@@ -64,6 +80,8 @@ All 29 open paper trading positions across 7 accounts are underwater. This inves
 | `fib_rsi_divergence` | 1 | 0% | −3.62% | 0.00 | N/A | 33% | −33% |
 | `leap_concentrated_rr` | 1 | 100% | +4.47% | inf | N/A | 55% | +45% |
 | `kimi_vol_momentum_blend` | 1 | 0% | −5.73% | 0.00 | N/A | 58% | −58% |
+
+† *Expected WR* column is an assumed benchmark from backtest/competition priors (`genome/seed_strategies.py`), **not measured forward WR**.
 
 **Direction breakdown of closed picks:** Longs lost −$137.52 cumulative. Shorts gained +$17.16. The LONG side is catastrophically underperforming.
 
@@ -88,13 +106,13 @@ The paper trading system receives picks from the audit dashboard (`findtorontoev
 
 Three strategies flagged as **toxic** by `audit_trail/quality_gates.py` are actively trading:
 
-| Strategy | Quality Gate Flag | Audit Trail Loss | Open Positions |
-|----------|-------------------|------------------|----------------|
-| `kimi_lgbm_features` | **0% WR** | **−$43,420** | 5 |
-| `irb_hoffman` | **0% WR** | **−$35,500** | 5 |
-| `corr_kama_adaptive` | **0% WR** | **−$32,000** | 4 |
+| Strategy | Quality Gate Flag | Kill-List Comment | Open Positions |
+|----------|-------------------|-------------------|----------------|
+| `kimi_lgbm_features` | **0% WR** | "0% WR, −$43,420" (comment) | 5 |
+| `irb_hoffman` | **0% WR** | "0% WR, −$35,500" (comment) | 5 |
+| `corr_kama_adaptive` | **0% WR** | "0% WR, −$32,000" (comment) | 4 |
 
-> **Combined known losses: −$110,920. These strategies should have been auto-excluded.**
+> **These strategies are on the permanent kill list in `quality_gates.py`. The dollar figures are comment annotations in the source code, not values traced to a single reproducible ledger query.** The policy point (these names are on a kill list) stands; the aggregate dollar headline should be treated as narrative rather than audited.
 
 ---
 
@@ -149,8 +167,14 @@ Confidence scores are **self-assigned by strategy logic** (algebraic bounds on s
 ### 8c. Direction Bias
 21 SHORT vs 8 LONG in a rallying crypto market. Strategies lack portfolio-level state — each independently generates signals without regard to net portfolio delta or market regime.
 
-### 8d. Proven Strategies Are Available But Unused
-The system contains `williams_r_reversion` (81% WR, PF 3.2, Sharpe 2.9) and `triple_rsi_confluence` (91% WR, PF 5.0) — both validated in `backtest_results.json`. **Neither is in the active paper trading portfolio.**
+### 8d. No Proven Replacement Strategies Identified
+~~The system contains `williams_r_reversion` (81% WR, PF 3.2) and `triple_rsi_confluence` (91% WR, PF 5.0) — both validated in `backtest_results.json`.~~
+
+**⚠️ ERRATA — The above was incorrect.** Per `backtest_results.json`, these strategies have **terrible** forward performance:
+- `williams_r_reversion`: **24.6% WR, PF 0.52** (negative Sharpe)
+- `triple_rsi_confluence`: **15.8% WR, PF 0.26** (negative Sharpe)
+
+Switching to them would be **worse** than the current portfolio. No proven replacement strategies have been identified in the existing backtest results. The system needs new strategy development or identification of truly high-performing strategies from a different data source.
 
 ---
 
@@ -159,7 +183,7 @@ The system contains `williams_r_reversion` (81% WR, PF 3.2, Sharpe 2.9) and `tri
 | # | Root Cause | Impact | Evidence |
 |---|-----------|--------|----------|
 | 1 | **In-sample overfitting** | Expected WRs are aspirational, not forward-validated | Expected 60% vs realized 0–38% across all strategies |
-| 2 | **Quality gates bypassed** | Toxic strategies deployed despite 0% WR flags | 3 strategies with −$110,920 audit losses still active |
+| 2 | **Quality gates bypassed** | Toxic strategies deployed despite 0% WR flags | 3 strategies on quality gate kill list still active (dollar figures are source comments, not audited ledger) |
 | 3 | **Uncalibrated confidence** | High confidence ≠ high win probability | 0.95 confidence on 0% WR strategies |
 | 4 | **Paper proving ground lacks guardrails** | Quality gate failures not enforced in paper trading | 3 toxic strategies still active despite 0% WR flags |
 | 5 | **No portfolio-level risk management** | Correlated stacking + direction concentration | 4 SOL shorts, 72% net SHORT |
@@ -172,8 +196,14 @@ The system contains `williams_r_reversion` (81% WR, PF 3.2, Sharpe 2.9) and `tri
 ### Action 1: Liquidate Toxic Strategies
 **Close all positions from `kimi_lgbm_features`, `irb_hoffman`, `corr_kama_adaptive`.** These are proven toxic by quality gates (0% WR, six-figure losses). This removes 14/29 positions.
 
-### Action 2: Switch to Proven Strategies
-Replace with `williams_r_reversion` (81% WR, PF 3.2) and `triple_rsi_confluence` (91% WR, PF 5.0). Both exist in the system but are not being used.
+### Action 2: ~~Switch to Proven Strategies~~ FIND Proven Strategies
+~~Replace with `williams_r_reversion` (81% WR, PF 3.2) and `triple_rsi_confluence` (91% WR, PF 5.0).~~
+
+**⚠️ ERRATA — Those WR claims were WRONG.** Actual `backtest_results.json` data:
+- `williams_r_reversion`: 24.6% WR, PF 0.52 — **terrible**
+- `triple_rsi_confluence`: 15.8% WR, PF 0.26 — **terrible**
+
+**DO NOT switch to these strategies.** Instead, the focus should be on enforcing quality gates (Action 1) and position limits (Action 3) while the system develops or identifies genuinely high-performing replacement strategies.
 
 ### Action 3: Implement Symbol Position Limits
 **Max 1 position per symbol per direction.** This prevents correlated stacking (4 SOL shorts → max 1 SOL short).
@@ -182,8 +212,8 @@ Replace with `williams_r_reversion` (81% WR, PF 3.2) and `triple_rsi_confluence`
 
 ## 11. 🔧 STRUCTURAL FIXES (Systemic)
 
-### Fix 1: Auto-Exclude Quality Gate Flagged Strategies
-Wire `LOW_QUALITY_STRATEGIES` / quality gate flags into the paper trading engine. Strategies with 0% WR should be auto-excluded from new pick generation.
+### Fix 1: Auto-Exclude Quality Gate Flagged Strategies — ✅ IMPLEMENTED
+Wire `PERMANENTLY_KILLED_STRATEGIES` from `audit_trail.quality_gates` into the paper trading engine (`paper_trading/scanner.py`). Strategies on the kill list are auto-excluded from new pick generation.
 
 ### Fix 2: Minimum Forward Validation Threshold for Graduation
 Require **n ≥ 30 forward-tested picks** with lower-bound 95% CI > 50% before any strategy graduates from paper trading to the main engine. Currently, no strategy has reached this bar.
@@ -287,4 +317,8 @@ Cursor verified:
 > ✅ Calling these strategies "completely unproven in the live alpha-engine pick DB sense" is fair. They are only proven (weakly, small n) on the paper_trading ledger.
 
 ### Summary
-All CODERED.MD findings survived independent validation. The one clarification (universal/audit payloads) does not change the core conclusion: these strategies have zero forward-validated track record in the production alpha engine.
+CODERED.MD core structural findings (quality gate bypass, directional concentration, small sample sizes, uncalibrated confidence) survived independent validation. However, **two material errors were identified**:
+1. Active PnL was misstated as −$3,250 when actual `pnl_usd` sum is +$311.18
+2. Replacement strategy WR claims (81%/91%) were fabricated — actual WR is 24.6%/15.8%
+
+These errors have been corrected in the errata block above and throughout the document.
