@@ -55,13 +55,40 @@ def load_hyrotrader_picks() -> List[Dict]:
 
 
 def generate_crypto_universe() -> List[str]:
-    """Generate universe of crypto symbols to scan"""
-    return [
-        "BTCUSDT", "ETHUSDT", "BNBUSDT", "SOLUSDT", "XRPUSDT",
-        "ADAUSDT", "DOGEUSDT", "AVAXUSDT", "DOTUSDT", "LINKUSDT",
-        "UNIUSDT", "MATICUSDT", "LTCUSDT", "ATOMUSDT", "XLMUSDT",
-        "NEARUSDT", "APTUSDT", "ARBUSDT", "OPUSDT", "FILUSDT"
+    """Generate universe of crypto symbols to scan.
+
+    Tier 1 (PF > 2.0 on canonical data, n >= 20): prioritized for scanning.
+    Tier 2 (PF 1.3-2.0, n >= 20): secondary candidates.
+    Tier 3 (broad coverage): lower priority, scanned if time permits.
+
+    Source: universal_resolved_picks.json cross-checked 2026-04-14.
+    Removed: MATICUSDT (delisted/migrated to POL, 738 ghost picks in closed_picks.json).
+    """
+    # Tier 1: proven edge (PF > 2.0 in canonical, all available on Bybit USDT perps)
+    tier1 = [
+        "BTCUSDT",   # PF=2.44, WR=55.1%, n=256, +237%
+        "ETHUSDT",   # PF=2.37, WR=55.6%, n=241, +249%
+        "XRPUSDT",   # PF=2.24, WR=62.5%, n=112, +81%
+        "SEIUSDT",   # PF=2.40, WR=60.2%, n=83,  +78%
+        "FETUSDT",   # PF=2.44, WR=53.3%, n=30,  +38%
+        "ETCUSDT",   # PF=4.39, WR=68.5%, n=54,  +77%
     ]
+    # Tier 2: modest edge (PF 1.3-2.0, sufficient sample)
+    tier2 = [
+        "AVAXUSDT",  # PF=1.80, WR=51.3%, n=119, +74%
+        "APTUSDT",   # PF=1.87, WR=55.6%, n=144, +100%
+        "SOLUSDT",   # PF=1.30, WR=43.6%, n=250, +76%
+        "LINKUSDT",  # PF=1.62, WR=48.9%, n=88,  +43%
+        "JUPUSDT",   # PF=1.69, WR=48.0%, n=50,  +27%
+        "BNBUSDT",   # PF=1.43, WR=46.8%, n=77,  +25%
+        "DOTUSDT",   # PF=1.22 (cross-ref), broad coverage
+    ]
+    # Tier 3: liquidity coverage (lower/unproven edge)
+    tier3 = [
+        "ADAUSDT", "DOGEUSDT", "NEARUSDT", "ARBUSDT",
+        "OPUSDT", "FILUSDT", "WIFUSDT", "ATOMUSDT",
+    ]
+    return tier1 + tier2 + tier3
 
 
 def scan_symbol(symbol: str, direction: str = "LONG") -> Optional[Dict]:

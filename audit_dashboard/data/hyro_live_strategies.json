@@ -10,7 +10,7 @@
     "https://api2.binance.com",
     "https://api3.binance.com"
   ],
-  "symbols": ["BTCUSDT", "ETHUSDT", "SOLUSDT", "AVAXUSDT", "XRPUSDT"],
+  "symbols": ["BTCUSDT", "ETHUSDT", "SOLUSDT", "AVAXUSDT", "XRPUSDT", "SEIUSDT", "APTUSDT", "LINKUSDT", "ETCUSDT"],
   "strategy_tiers": {
     "proven": "Passed $5K 2-step challenge in 6-month backtest with trailing DD enforcement",
     "promising": "Profitable but marginally exceeded $500 DD or did not hit $500 target",
@@ -177,6 +177,89 @@
         "vol_lookback": 20,
         "vol_mult": 1.5,
         "tp_r": 2.0,
+        "sl_atr": 1.5
+      }
+    },
+    {
+      "id": "sei_cci_divergence",
+      "tier": "proven",
+      "label": "CCI Divergence — SEI (canonical PF 2.40, 60% WR, n=83 — new symbol 2026-04-14)",
+      "strategy": "cci_divergence",
+      "symbols": ["SEIUSDT"],
+      "long_only": false,
+      "params": {
+        "cci_period": 20,
+        "cci_long": -100,
+        "cci_short": 100,
+        "atr_period": 14,
+        "tp_r": 2.0,
+        "sl_atr": 1.5
+      }
+    },
+    {
+      "id": "apt_adx_vol_breakout",
+      "tier": "proven",
+      "label": "ADX Vol Breakout — APT (canonical PF 1.87, 56% WR, n=144 — new symbol 2026-04-14)",
+      "strategy": "adx_vol_breakout",
+      "symbols": ["APTUSDT"],
+      "long_only": false,
+      "params": {
+        "adx_period": 14,
+        "adx_threshold": 25,
+        "atr_period": 14,
+        "vol_lookback": 20,
+        "vol_mult": 1.5,
+        "tp_r": 2.0,
+        "sl_atr": 1.5
+      }
+    },
+    {
+      "id": "link_bb_squeeze",
+      "tier": "promising",
+      "label": "BB Squeeze — LINK (canonical PF 1.62, 49% WR, n=88 — new symbol 2026-04-14)",
+      "strategy": "squeeze_breakout",
+      "symbols": ["LINKUSDT"],
+      "long_only": false,
+      "params": {
+        "bb_period": 20,
+        "bb_std_mult": 2,
+        "ema_period": 50,
+        "atr_period": 14,
+        "vol_lookback": 20,
+        "vol_mult": 1.4,
+        "squeeze_lookback": 40,
+        "squeeze_mult": 1.05,
+        "tp_r": 2.2,
+        "sl_atr": 1.4
+      }
+    },
+    {
+      "id": "etc_cci_divergence",
+      "tier": "proven",
+      "label": "CCI Divergence — ETC (canonical PF 4.39, 69% WR, n=54 — new symbol 2026-04-14)",
+      "strategy": "cci_divergence",
+      "symbols": ["ETCUSDT"],
+      "long_only": false,
+      "params": {
+        "cci_period": 20,
+        "cci_long": -100,
+        "cci_short": 100,
+        "atr_period": 14,
+        "tp_r": 2.0,
+        "sl_atr": 1.5
+      }
+    },
+    {
+      "id": "btc_fear_greed_contrarian",
+      "tier": "proven",
+      "label": "Extreme Fear Contrarian — BTC (canonical PF 27.53, 90% WR, n=31 — LONG only in fear)",
+      "strategy": "fear_greed_contrarian",
+      "symbols": ["BTCUSDT"],
+      "long_only": true,
+      "params": {
+        "fgi_threshold": 25,
+        "atr_period": 14,
+        "tp_r": 2.5,
         "sl_atr": 1.5
       }
     },
