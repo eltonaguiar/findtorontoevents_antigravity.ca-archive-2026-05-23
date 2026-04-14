@@ -939,6 +939,24 @@ a:hover { text-decoration: underline; }
 </div>
 
 <div id="tab-overview" class="tab-content active"></div>
+<!-- HIGH CONVICTION explainer: shown when the HC button is clicked. Explains the
+     per-asset-class validated-edge filters applied and which classes still need
+     more data before they can be traded with conviction. See hcEdgeManifest() in
+     the JS block below for the source of truth. -->
+<div id="hc-explainer-panel" style="display:none;position:fixed;top:72px;right:20px;z-index:9999;max-width:480px;background:linear-gradient(135deg,#1a1340,#0f0a26);border:2px solid #a855f7;border-radius:12px;padding:16px 18px;box-shadow:0 0 32px rgba(168,85,247,0.35),0 0 64px rgba(236,72,153,0.15);color:#e0e0e0;font-size:12px;line-height:1.4;">
+  <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;border-bottom:1px solid rgba(168,85,247,0.4);padding-bottom:8px;">
+    <div style="font-size:14px;font-weight:800;color:#f59e0b;letter-spacing:0.5px;">&#x1F525; HIGH CONVICTION FILTERS APPLIED</div>
+    <button type="button" id="hc-explainer-close" style="background:transparent;border:none;color:#a855f7;font-size:18px;cursor:pointer;font-weight:700;padding:0 4px;">&#x2715;</button>
+  </div>
+  <div style="color:#cbd5e1;margin-bottom:10px;">Active Picks is now filtered to picks that pass <b>both</b> the shared <code>hc_filter.js</code> gates (score&#x2265;40 compound, trust, forward WR, regime, consensus) <b>and</b> the per-asset-class validated-edge gate below.</div>
+  <div id="hc-explainer-classes" style="display:flex;flex-direction:column;gap:6px;"></div>
+  <div style="margin-top:12px;padding-top:10px;border-top:1px solid rgba(168,85,247,0.4);color:#94a3b8;font-size:11px;">
+    Edge data from <code>MERCURYPROMPT.md</code> (2026-04-14 baseline, 3500-pick denominator).
+    Picks shown are the subset the real production data says have a statistically verified edge.
+    Classes marked <span style="color:#f87171">DEAD</span> or <span style="color:#fbbf24">INSUFFICIENT DATA</span> are hidden
+    from this view because they cannot be traded with conviction yet &mdash; click &#x2715; to return to the full view.
+  </div>
+</div>
 <div id="tab-active" class="tab-content"></div>
 <div id="tab-verifiedalpha" class="tab-content"></div>
 <div id="tab-research" class="tab-content"></div>
@@ -3323,8 +3341,9 @@ function renderSummary() {
     closedPicks = closedPicks.filter(isVerifiedAlphaPick);
   }
   if (window._convictionOnlyFilter) {
-    activePicks = filterHighConvictionOrdered(activePicks);
-    closedPicks = filterHighConvictionOrdered(closedPicks);
+    var _hcFn = window._hcEdgeStrict ? filterHcStrict : filterHighConvictionOrdered;
+    activePicks = _hcFn(activePicks);
+    closedPicks = _hcFn(closedPicks);
   }
   if (window._xiaomiMimoEntryFilter) {
     activePicks = activePicks.filter(passesXiaomiMimoEntryPick);
@@ -3345,7 +3364,7 @@ function renderSummary() {
   else if (summaryScoreTier === 'trade') smartRows = smartRows.filter(p => (p.score || 0) >= 50);
   else if (summaryScoreTier === 'conviction') smartRows = smartRows.filter(p => (p.score || 0) >= 70);
   if (window._verifiedAlphaFilter) smartRows = smartRows.filter(isVerifiedAlphaPick);
-  if (window._convictionOnlyFilter) smartRows = filterHighConvictionOrdered(smartRows);
+  if (window._convictionOnlyFilter) smartRows = (window._hcEdgeStrict ? filterHcStrict : filterHighConvictionOrdered)(smartRows);
   if (window._xiaomiMimoEntryFilter) smartRows = smartRows.filter(passesXiaomiMimoEntryPick);
 
   // Compute filtered stats using the same win/loss/flat treatment as the backend.
@@ -7330,7 +7349,7 @@ function renderPicks() {
     activePicks = activePicks.filter(isVerifiedAlphaPick);
   }
   if (window._convictionOnlyFilter) {
-    activePicks = filterHighConvictionOrdered(activePicks);
+    activePicks = (window._hcEdgeStrict ? filterHcStrict : filterHighConvictionOrdered)(activePicks);
   }
   if (window._xiaomiMimoEntryFilter) {
     activePicks = activePicks.filter(passesXiaomiMimoEntryPick);
@@ -7637,7 +7656,7 @@ function renderPicks() {
   else if (scoreTier === 'trade') { closedPicks = closedPicks.filter(p => (p.score || 0) >= 50); }
   else if (scoreTier === 'conviction') { closedPicks = closedPicks.filter(p => (p.score || 0) >= 70); }
   if (window._convictionOnlyFilter) {
-    closedPicks = filterHighConvictionOrdered(closedPicks);
+    closedPicks = (window._hcEdgeStrict ? filterHcStrict : filterHighConvictionOrdered)(closedPicks);
   }
   if (window._xiaomiMimoEntryFilter) {
     closedPicks = closedPicks.filter(passesXiaomiMimoEntryPick);
@@ -10199,14 +10218,110 @@ if (_btnMimo) _btnMimo.addEventListener('click', () => {
   renderVerifiedAlpha();
 });
 
+// HIGH CONVICTION — manifest of validated per-asset-class edges (MERCURYPROMPT.md 2026-04-14).
+// This is the source of truth for both the filter and the explainer panel.
+function hcEdgeManifest() {
+  return [
+    { cls: 'CRYPTO',    status: 'edge',    label: 'Score &#x2265; 50 + Trust &#x2265; 3',         stat: 'PF 1.98 on n=689',  note: 'Proven edge via compound filter' },
+    { cls: 'EQUITY',    status: 'edge',    label: 'Score &#x2265; 50 + Trust &#x2265; 3',         stat: 'PF 2.62 on n=119',  note: 'Strongest per-class edge in the system' },
+    { cls: 'FOREX',     status: 'edge',    label: 'Forward WR &#x2265; 50%',                       stat: 'PF 1.62 on n=466',  note: 'Forward-WR gate flips negative to positive' },
+    { cls: 'COMMODITY', status: 'weak',    label: 'Trust &#x2265; 3',                              stat: 'PF 1.28 on n=273',  note: 'Inconclusive — tradeable but not gated to conviction. CI straddles 1.0.' },
+    { cls: 'BOND',      status: 'nodata',  label: 'No validated filter',                           stat: 'n=8',                note: 'Insufficient sample size. Scanner now emitting after 2026-04-14 BOND_SYMBOLS fix — needs weeks to accumulate n&#x2265;30.' },
+    { cls: 'ETF',       status: 'dead',    label: 'No validated filter',                           stat: 'PF 0.28 on n=19',   note: 'Dead per production data. MIMO rescue strategies failed real-data backtest (v2 harness 2026-04-14).' },
+    { cls: 'FUTURES',   status: 'dead',    label: 'No validated filter',                           stat: 'WR 5.9% on n=17',   note: 'Dead per production data. MIMO rescue strategies failed real-data backtest (v2 harness 2026-04-14).' },
+  ];
+}
+
+// Per-asset-class validated-edge gate. Returns true only for picks in a class
+// where MERCURYPROMPT.md has a statistically verified edge AND this specific
+// pick satisfies that edge's filter. Classes marked 'weak', 'nodata', or 'dead'
+// are rejected because they cannot be traded with conviction yet.
+function passesValidatedEdgePerClass(p) {
+  if (!p) return false;
+  var ac = String(p.asset_class || p.asset_class_type || '').toUpperCase();
+  if (ac === 'STOCKS' || ac === 'PENNY_STOCK' || ac === 'EQUITIES') ac = 'EQUITY';
+  if (ac === 'COMMODITIES') ac = 'COMMODITY';
+  if (ac === 'BONDS') ac = 'BOND';
+  if (!ac) ac = 'CRYPTO';
+  var score = Number(p.score || 0);
+  var trust = Number(p.trust_score || p.trust_score_1 || 0);
+  var fwdWr = Number(p.strat_fwd_wr || p.forward_wr || 0);
+  if (fwdWr > 1.5) fwdWr = fwdWr / 100;
+  if (ac === 'CRYPTO')    return score >= 50 && trust >= 3;
+  if (ac === 'EQUITY')    return score >= 50 && trust >= 3;
+  if (ac === 'FOREX')     return fwdWr >= 0.50;
+  // COMMODITY, BOND, ETF, FUTURES: reject from High Conviction view — either
+  // weak (inconclusive), nodata, or dead. Shown in explainer so user knows why.
+  return false;
+}
+
+function filterValidatedEdgePerClass(picks) {
+  var out = [];
+  for (var i = 0; i < picks.length; i++) {
+    if (passesValidatedEdgePerClass(picks[i])) out.push(picks[i]);
+  }
+  return out;
+}
+
+// Composite: hc_filter.js shared gates AND per-class validated-edge gate.
+// Invoked from the 4 render-path application points when _hcEdgeStrict is set.
+function filterHcStrict(picks) {
+  var base = filterHighConvictionOrdered(picks);
+  return filterValidatedEdgePerClass(base);
+}
+
+function renderHcExplainer() {
+  var host = document.getElementById('hc-explainer-classes');
+  if (!host) return;
+  var manifest = hcEdgeManifest();
+  var html = '';
+  for (var i = 0; i < manifest.length; i++) {
+    var m = manifest[i];
+    var color = m.status === 'edge' ? '#22c55e'
+              : m.status === 'weak' ? '#fbbf24'
+              : m.status === 'nodata' ? '#60a5fa'
+              : '#f87171';
+    var tag = m.status === 'edge' ? 'EDGE'
+            : m.status === 'weak' ? 'WEAK'
+            : m.status === 'nodata' ? 'NO DATA'
+            : 'DEAD';
+    html += '<div style="display:flex;flex-direction:column;gap:2px;padding:6px 8px;background:rgba(255,255,255,0.03);border-left:3px solid ' + color + ';border-radius:4px;">'
+         + '<div style="display:flex;justify-content:space-between;align-items:center;">'
+         + '<b style="color:' + color + ';font-size:12px;">' + m.cls + '</b>'
+         + '<span style="color:' + color + ';font-size:10px;font-weight:700;letter-spacing:0.5px;">' + tag + '</span>'
+         + '</div>'
+         + '<div style="color:#e0e0e0;font-size:11px;">' + m.label + ' &mdash; <span style="color:#94a3b8;">' + m.stat + '</span></div>'
+         + '<div style="color:#94a3b8;font-size:10px;font-style:italic;">' + m.note + '</div>'
+         + '</div>';
+  }
+  host.innerHTML = html;
+}
+
+function showHcExplainer() {
+  var panel = document.getElementById('hc-explainer-panel');
+  if (!panel) return;
+  renderHcExplainer();
+  panel.style.display = 'block';
+}
+
+function hideHcExplainer() {
+  var panel = document.getElementById('hc-explainer-panel');
+  if (panel) panel.style.display = 'none';
+}
+
 // HIGH CONVICTION — two toolbar buttons share one handler (avoid duplicate id=getElementById dead button)
 function applyHighConvictionPreset() {
   resetPickFilters();
   // All asset classes — passesHighConvictionPick() in hc_filter.js already applies
   // per-class trust / fwd_wr / tier rules (see docs/HIGH_CONVICTION_FILTER.md).
+  // Additional _hcEdgeStrict flag applies the MERCURYPROMPT.md validated per-class
+  // edge gate on top: hides COMMODITY/BOND/ETF/FUTURES since they have no
+  // statistically verified edge yet.
   el('f-asset').value = '';
   el('f-sort').value = 'score_desc';
   window._convictionOnlyFilter = true;
+  window._hcEdgeStrict = true;
+  showHcExplainer();
   document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
   document.querySelectorAll('.tab-content').forEach(c => c.classList.remove('active'));
   document.querySelector('[data-tab="active"]').classList.add('active');
@@ -10234,6 +10349,24 @@ var _btnConv = el('btn-conviction-picks');
 if (_btnConv) _btnConv.addEventListener('click', applyHighConvictionPreset);
 var _btnConvHero = el('btn-conviction-picks-hero');
 if (_btnConvHero) _btnConvHero.addEventListener('click', applyHighConvictionPreset);
+// Explainer close button + hide-on-clear wiring
+var _btnHcExplainerClose = el('hc-explainer-close');
+if (_btnHcExplainerClose) {
+  _btnHcExplainerClose.addEventListener('click', function () {
+    hideHcExplainer();
+    window._hcEdgeStrict = false;
+    window._convictionOnlyFilter = false;
+    if (typeof renderPicks === 'function') renderPicks();
+    if (typeof renderSummary === 'function') renderSummary();
+  });
+}
+var _btnClearForHc = el('btn-clear-filters');
+if (_btnClearForHc) {
+  _btnClearForHc.addEventListener('click', function () {
+    window._hcEdgeStrict = false;
+    hideHcExplainer();
+  });
+}
 
 // ?? TP HIT toggle - show/hide picks that already hit take profit ??
 window._showTpHitPicks = false;
