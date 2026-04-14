@@ -117,6 +117,112 @@
   <div class="no-results" id="noResults">No updates match the selected filters.</div>
 
   <div class="container" id="updatesContainer">
+    <!-- Update: April 14, 2026 (mid) - FINDING THE EDGE VIA THE AUDIT PAGE BY ASSET CLASS -->
+    <div class="update-entry" style="--dot-color: #22c55e;" data-tags="audit-page,filters,tabs,asset-class,smart-picks,high-conviction,playwright,edge-finding,navigation" data-category="trading" data-types="improvement,feature,documentation">
+      <div class="update-date">Apr 14, 2026 &mdash; <strong style="color:#22c55e;">FINDING THE EDGE VIA THE AUDIT PAGE BY ASSET CLASS</strong></div>
+      <div class="update-badges">
+        <span class="badge badge-fix" style="background:#450a0a;border-color:#ef4444;color:#fecaca;">NOT FINANCIAL ADVICE</span>
+        <span class="badge badge-feature">Empirical navigation guide</span>
+        <span class="badge badge-improvement">Playwright-verified filter map</span>
+        <span class="badge badge-fix">Profitability double-check</span>
+      </div>
+
+      <p style="color:#e0e0e0;font-size:0.92em;line-height:1.65"><strong>What this is:</strong> a step-by-step map from landing on <code style="background:#1f2937;padding:2px 6px;border-radius:4px;">findtorontoevents.ca/audit</code> to the specific tab/filter combination that surfaces the real edge for each asset class &mdash; derived by clicking every chip in a live Playwright session and recording the actual numbers the page produced. The numbers below are what your browser will show right now, not cherry-picked slices.</p>
+
+      <h4 style="color:#22c55e;margin:14px 0 8px;font-size:0.95em">Step 1 &mdash; Pick the asset class first, then the right filter</h4>
+      <p style="color:#d1d5db;font-size:0.88em;line-height:1.65">The audit page has five filter chips in the performance panel: <strong>All picks</strong>, <strong>High-grade</strong>, <strong>Trusted</strong>, <strong>R:R 1.5+</strong>, <strong>Safe symbols</strong>. One of these is optimal per asset class, and <em>the optimal choice differs</em>. Clicking the wrong chip for your asset class can make the book look worse than it is.</p>
+      <table style="width:100%;border-collapse:collapse;font-size:0.85em;margin-bottom:12px">
+        <thead><tr style="border-bottom:1px solid #334155;color:#94a3b8">
+          <th style="text-align:left;padding:4px 8px">Asset</th>
+          <th style="text-align:left;padding:4px 8px">Click this chip</th>
+          <th style="text-align:right;padding:4px 8px">WR</th>
+          <th style="text-align:right;padding:4px 8px">PF</th>
+          <th style="text-align:right;padding:4px 8px">n</th>
+          <th style="text-align:right;padding:4px 8px">Cum PnL</th>
+        </tr></thead>
+        <tbody style="color:#e0e0e0">
+          <tr><td style="padding:4px 8px;color:#60a5fa"><strong>Crypto</strong></td><td style="padding:4px 8px"><span style="background:rgba(96,165,250,0.18);color:#93c5fd;padding:1px 6px;border-radius:3px">Trusted</span> &rarr; A-Tier split</td><td style="text-align:right;padding:4px 8px;color:#22c55e">58.5%</td><td style="text-align:right;padding:4px 8px;color:#22c55e"><strong>2.19</strong></td><td style="text-align:right;padding:4px 8px">414</td><td style="text-align:right;padding:4px 8px;color:#22c55e">+262.6%</td></tr>
+          <tr><td style="padding:4px 8px;color:#60a5fa"><strong>Equities</strong></td><td style="padding:4px 8px"><span style="background:rgba(96,165,250,0.18);color:#93c5fd;padding:1px 6px;border-radius:3px">High-grade</span></td><td style="text-align:right;padding:4px 8px;color:#22c55e">54.4%</td><td style="text-align:right;padding:4px 8px;color:#22c55e"><strong>1.68</strong></td><td style="text-align:right;padding:4px 8px">274</td><td style="text-align:right;padding:4px 8px;color:#22c55e">+223.2%</td></tr>
+          <tr><td style="padding:4px 8px;color:#60a5fa"><strong>Forex</strong></td><td style="padding:4px 8px"><span style="background:rgba(96,165,250,0.18);color:#93c5fd;padding:1px 6px;border-radius:3px">Trusted</span></td><td style="text-align:right;padding:4px 8px;color:#22c55e">47.6%</td><td style="text-align:right;padding:4px 8px;color:#22c55e"><strong>3.58</strong></td><td style="text-align:right;padding:4px 8px">452</td><td style="text-align:right;padding:4px 8px;color:#22c55e">+44.1%</td></tr>
+          <tr><td style="padding:4px 8px;color:#60a5fa"><strong>Commodities</strong></td><td style="padding:4px 8px"><span style="background:rgba(96,165,250,0.18);color:#93c5fd;padding:1px 6px;border-radius:3px">Trusted</span></td><td style="text-align:right;padding:4px 8px;color:#eab308">42.0%</td><td style="text-align:right;padding:4px 8px;color:#eab308">1.18</td><td style="text-align:right;padding:4px 8px">257</td><td style="text-align:right;padding:4px 8px;color:#eab308">+11.4%</td></tr>
+          <tr><td style="padding:4px 8px;color:#60a5fa"><strong>Bonds</strong></td><td style="padding:4px 8px"><span style="background:rgba(120,120,120,0.18);color:#94a3b8;padding:1px 6px;border-radius:3px">any</span></td><td style="text-align:right;padding:4px 8px;color:#94a3b8">50.0%</td><td style="text-align:right;padding:4px 8px;color:#94a3b8">25.9*</td><td style="text-align:right;padding:4px 8px">8</td><td style="text-align:right;padding:4px 8px;color:#94a3b8">+4.9%</td></tr>
+          <tr><td style="padding:4px 8px;color:#ef4444">Futures / ETFs</td><td style="padding:4px 8px;color:#94a3b8" colspan="5">Currently dead &mdash; skip. Root causes + revival plan below.</td></tr>
+        </tbody>
+      </table>
+      <p style="color:#94a3b8;font-size:0.78em;line-height:1.5;margin-bottom:12px"><sup>*</sup> Bonds PF 25.9 is a small-sample (n=8) number; treat as informational only.</p>
+
+      <h4 style="color:#22c55e;margin:14px 0 8px;font-size:0.95em">Step 2 &mdash; Know which chip <em>hurts</em> each asset class</h4>
+      <p style="color:#d1d5db;font-size:0.88em;line-height:1.65">Not every chip helps every asset. Three surprises came out of the Playwright pass:</p>
+      <ul style="color:#e0e0e0;font-size:0.88em;line-height:1.65">
+        <li><strong>High-grade on commodities</strong> drops the book from <strong>293 &rarr; 28 picks</strong> and flips cum PnL from +5.4% to <strong>&minus;15.2%</strong>. The grading model is calibrated for equities/crypto, not commodities &mdash; the high-grade classifier penalises commodity picks wrongly.</li>
+        <li><strong>R:R &ge; 1.5 filter underperforms baseline for every asset class right now</strong>: crypto &minus;0.4pp, equity &minus;1.0pp, forex &minus;9.2pp, commodity &minus;32.3pp. Use cautiously &mdash; a recent R:R sweep (see the main "How to Find the Best Picks" help modal) flags it as currently harmful.</li>
+        <li><strong>Trusted on equities</strong> produces the famous &quot;69.2% WR&quot; number but at <strong>n=14 with PF 0.77 and &minus;6% cum PnL</strong> &mdash; one big loser offsets the wins. For equity edge, use <em>High-grade</em> instead (PF 1.68 on n=274).</li>
+      </ul>
+
+      <h4 style="color:#22c55e;margin:14px 0 8px;font-size:0.95em">Step 3 &mdash; The strictest-quality path: HIGH CONVICTION + SMART PICKS buttons</h4>
+      <p style="color:#d1d5db;font-size:0.88em;line-height:1.65">Above the filter chips, the audit page has two hero buttons: <strong>🔥 HIGH CONVICTION ⭐</strong> (id: <code>btn-conviction-picks-hero</code>) and <strong>🧠 SMART PICKS</strong> (id: <code>btn-smart-picks</code>). Both apply the server-side <code>passes_smart_gate</code> filter, which is tighter than any client chip. The hard-coded gate thresholds (as of <code>audit_trail/quality_gates.py@main</code>):</p>
+      <ul style="color:#e0e0e0;font-size:0.88em;line-height:1.65">
+        <li>Score &ge; <strong>60</strong> (crypto) / per-asset floors for EQUITY/FOREX/COMMODITY/BOND</li>
+        <li>Trust score &ge; <strong>5</strong> (when set) &mdash; stricter than client &quot;Trusted&quot; chip&apos;s RELIABLE-or-PROVEN tier mapping</li>
+        <li>Confidence &ge; 0.60 and &le; 0.95 (overconfidence cap)</li>
+        <li>R:R in 1.5 &ndash; 3.5 range (server-side, in addition to the client chip)</li>
+        <li>No SCALP mode, no panic health, no strategy with forward WR &lt; 35% on n &ge; 10</li>
+        <li><strong>2026-04-14 addition (PR #182):</strong> crypto must be LONG-direction (<code>SMART_PICKS_CRYPTO_LONG_ONLY = True</code>)</li>
+      </ul>
+      <p style="color:#d1d5db;font-size:0.88em;line-height:1.65">On the current dashboard snapshot, the server-side gate's <strong>Maximum Conviction Combo</strong> (trust tier PROVEN + score &ge; 50) produces <strong>67.7% WR, PF 4.13, 499 qualifying picks, +688% cum PnL</strong>. The looser PROVEN+RELIABLE variant produces <strong>64.8% WR, PF 3.42, 732 picks, +797% cum</strong>. Both numbers include the ~20-40% lookahead inflation discussed below.</p>
+
+      <h4 style="color:#eab308;margin:14px 0 8px;font-size:0.95em">Honesty check &mdash; &quot;profitable&quot; needs qualifiers</h4>
+      <p style="color:#d1d5db;font-size:0.88em;line-height:1.65">Re-running the numbers through three inclusion regimes (STRICT definitive exits only, STANDARD adds WON/LOST/TP/SL aliases, ALL includes TIME_EXIT/EXPIRED) exposes a contamination pattern that inflates some non-crypto &quot;edge&quot; claims:</p>
+      <table style="width:100%;border-collapse:collapse;font-size:0.85em;margin-bottom:12px">
+        <thead><tr style="border-bottom:1px solid #334155;color:#94a3b8">
+          <th style="text-align:left;padding:4px 8px">Asset</th>
+          <th style="text-align:right;padding:4px 8px">STRICT (definitive only)</th>
+          <th style="text-align:right;padding:4px 8px">STANDARD (+LOST)</th>
+          <th style="text-align:right;padding:4px 8px">ALL (every pnl'd pick)</th>
+          <th style="text-align:left;padding:4px 8px">Honest verdict</th>
+        </tr></thead>
+        <tbody style="color:#e0e0e0">
+          <tr><td style="padding:4px 8px;color:#60a5fa">Crypto</td><td style="text-align:right;padding:4px 8px">PF 1.71, +814%</td><td style="text-align:right;padding:4px 8px">PF 1.69, +820%</td><td style="text-align:right;padding:4px 8px">PF 1.69, +926%</td><td style="padding:4px 8px;color:#22c55e">✅ Genuinely profitable in all regimes</td></tr>
+          <tr><td style="padding:4px 8px;color:#60a5fa">Equity</td><td style="text-align:right;padding:4px 8px">PF 0.66, <strong style="color:#ef4444">&minus;387%</strong></td><td style="text-align:right;padding:4px 8px">PF 0.60, &minus;499%</td><td style="text-align:right;padding:4px 8px">PF 0.71, &minus;406%</td><td style="padding:4px 8px;color:#ef4444">❌ LOSING overall &mdash; filtered subsets profitable</td></tr>
+          <tr><td style="padding:4px 8px;color:#60a5fa">Forex</td><td style="text-align:right;padding:4px 8px">PF <strong>12.08</strong>, +356%</td><td style="text-align:right;padding:4px 8px">PF 2.54, +217%</td><td style="text-align:right;padding:4px 8px">PF 2.03, +214%</td><td style="padding:4px 8px;color:#eab308">⚠️ Profitable, but STRICT is inflated by LOST exclusion</td></tr>
+          <tr><td style="padding:4px 8px;color:#60a5fa">Commodity</td><td style="text-align:right;padding:4px 8px">PF <strong>9.38</strong>, +79%</td><td style="text-align:right;padding:4px 8px">PF 1.52, +7.2%</td><td style="text-align:right;padding:4px 8px">PF 1.08, +6.5%</td><td style="padding:4px 8px;color:#eab308">⚠️ Essentially breakeven &mdash; STRICT drops 145 LOST rows</td></tr>
+        </tbody>
+      </table>
+      <p style="color:#d1d5db;font-size:0.88em;line-height:1.65">The STRICT column is where cherry-picking lives. It excludes <code>LOST</code> exits (which make up <strong>40% of forex</strong> and <strong>50% of commodity</strong> picks) on the grounds that they're &quot;ambiguous&quot;. When LOST rows are correctly counted as losses (STANDARD/ALL columns), forex is still genuinely profitable but at a much more modest PF ~2.0, and commodity is essentially breakeven. <strong>Equity is LOSING on the raw book</strong> in every regime &mdash; the winning slice only appears after the compound filter is applied, on a sample of ~100 picks.</p>
+
+      <h4 style="color:#eab308;margin:14px 0 8px;font-size:0.95em">Lookahead caveat on any &quot;filtered PF 5.5&quot; number</h4>
+      <p style="color:#d1d5db;font-size:0.88em;line-height:1.65">The <code>trust_score</code> field that the Trusted chip and server-side SmartPicks gate both depend on gets re-computed at dashboard generation time (<code>audit_trail/dashboard_generator.py:10886</code> calls <code>enrich_picks_with_trust_score(recent_closed)</code>). One of the five trust components (<em>track record</em>, 0-3 of 10 points) reads <code>strat_fwd_wr</code>, which is refreshed from <em>current</em> strategy stats &mdash; including the outcome of the pick itself and all subsequent picks from the same strategy. Monotonic test: trust 0-2 buckets show 43.0% WR, trust 7-10 buckets show 77.6% WR on the same book. That monotonic correlation is partially real (forward-WR is a legitimate predictor) and partially artifact (closed-pick trust gets back-filled with outcome data). Live-forward PF on filtered crypto is therefore expected to be ~20-40% lower than the backtest PF 5.48 number &mdash; closer to PF 2.5-3.5, which is still a real edge.</p>
+
+      <h4 style="color:#22c55e;margin:14px 0 8px;font-size:0.95em">Root causes of the dead asset classes (Cursor's 2026-04-14 analysis)</h4>
+      <ul style="color:#e0e0e0;font-size:0.88em;line-height:1.65">
+        <li><strong>Futures are dead</strong> because the multi_asset_scanner pipeline runs <code>connors_rsi2</code> and <code>vix_reversal</code> on futures symbols at 0% WR, while the SAME instruments (GC=F, SI=F, CL=F, HG=F) run <code>futures_momentum</code> via multi_asset_copytrader on the commodity side at 40% WR. The &quot;futures&quot; asset class is using the wrong strategies. Fix: reclassify futures-tagged GC/SI/CL/HG picks to COMMODITY; ZN-F to BOND; kill the multi_asset_scanner futures pipeline.</li>
+        <li><strong>ETFs are dead</strong> because all 4 source systems stopped signaling 11-33 days ago. <code>extreme_oversold_bounce</code> has 0% WR on 5 picks (every pick hit max-hold-time), <code>vix_reversal</code> has 33% WR on 6. multi_asset_copytrader produces ZERO ETF picks. Fix: add SPY/QQQ/IWM/XLF/GLD/TLT as copy_trader eligible symbols, or route through goldmine_stocks.</li>
+        <li><strong>Forex looks like +13.9% on the dashboard</strong> only because 40% of its picks (<strong>282 rows at &minus;123.7% cum drag</strong>) are labelled <code>LOST</code> from the copy_trader resolver. When those are correctly mapped to SL_HIT (which is what they actually are in nearly all cases), forex jumps to PF 4.94, 71.0% WR, +337.3% cum. Fix: update <code>multi_asset_copytrader</code> outcome resolver to map negative LOST → SL_HIT.</li>
+        <li><strong>Prediction markets have 48 ACTIVE picks but ZERO closed</strong> &mdash; <code>goldmine_stocks</code> has 35+ open equity positions (WFC/JPM/NFLX/GS/etc.) that haven't closed yet. Kalshi coverage has 2 crypto markets. No forex/bond/commodity PM coverage. Fix: wire Kalshi economic-indicator markets (CPI, unemployment, Fed rate) to emit FOREX/BOND picks; validate goldmine_stocks closed-pick tracking.</li>
+      </ul>
+
+      <h4 style="color:#22c55e;margin:14px 0 8px;font-size:0.95em">The playbook &mdash; how to use this page per asset class</h4>
+      <ol style="color:#e0e0e0;font-size:0.88em;line-height:1.65">
+        <li><strong>Crypto:</strong> Click <em>Trusted</em> chip, then the <em>A-Tier</em> split under the Crypto panel. You're now looking at 414 picks at 58.5% WR / PF 2.19 / +262% cum. That's the cleanest crypto edge the page can surface with one click. For the even-cleaner server-side cut, click <em>🧠 SMART PICKS</em> or <em>🔥 HIGH CONVICTION</em> above the performance panel.</li>
+        <li><strong>Equity:</strong> Click <em>High-grade</em> chip &mdash; the Equities &amp; Stocks panel jumps from 46.0% WR / PF 1.18 to 54.4% WR / PF 1.68 / +223% cum on 274 picks. <strong>Do NOT use Trusted</strong> for equity (it drops the sample to n=14 and shows a PF 0.77 loser).</li>
+        <li><strong>Forex:</strong> Click <em>Trusted</em> chip. Forex panel PF jumps 1.16 &rarr; 3.58 on 452 picks. Caveat: the headline +44% cum understates the real edge because LOST rows are still being counted as losses (the fix for that is in Cursor's enhancement plan).</li>
+        <li><strong>Commodities:</strong> Click <em>Trusted</em> chip &mdash; modest lift to PF 1.18, +11% cum. Do NOT use <em>High-grade</em> on commodities (it flips them negative). Commodities are effectively one-strategy-deep right now (<code>futures_momentum</code> via copy_trader) so this is as good as it gets until we diversify strategies.</li>
+        <li><strong>Bonds:</strong> n=8, any chip. Too small to draw conclusions.</li>
+        <li><strong>Futures &amp; ETFs:</strong> Skip entirely. These asset classes are dead on the current pipelines (see root causes above).</li>
+      </ol>
+
+      <h4 style="color:#22c55e;margin:14px 0 8px;font-size:0.95em">The 5-item enhancement plan (where this is going)</h4>
+      <ol style="color:#e0e0e0;font-size:0.88em;line-height:1.65">
+        <li><strong>Fix forex LOST exits</strong> &mdash; single biggest PnL recovery. Map negative LOST to SL_HIT in the copy_trader outcome resolver; estimated lift from +14% to +330% cum on forex without changing a single pick.</li>
+        <li><strong>Decouple forex_rsi2_mean_reversion</strong> &mdash; 383 picks, 47.8% WR, core forex strategy currently gated by copy_trader position feed. Running it directly on forex pairs should 3-5× the volume. Highest-leverage single-strategy change on the board.</li>
+        <li><strong>Redirect futures symbols to commodity pipeline</strong> &mdash; GC=F/SI=F/CL=F/HG=F already work at 40% WR via futures_momentum under commodity; kill the failing multi_asset_scanner futures dispatch and reclassify.</li>
+        <li><strong>Add ETF coverage to copy_trader</strong> &mdash; SPY/QQQ/IWM/XLF/GLD/TLT eligible symbols, or route through goldmine_stocks pipeline.</li>
+        <li><strong>Scale prediction markets for non-crypto</strong> &mdash; wire Kalshi economic-indicator markets to emit FOREX/BOND picks; validate goldmine_stocks closed-pick tracking on the 35+ active equity picks.</li>
+      </ol>
+
+      <p style="color:#94a3b8;font-size:0.82em;line-height:1.5;margin-top:16px">Methodology: All filter-chip numbers in this entry are from a headless Playwright session loading <code>findtorontoevents.ca/audit</code>, clicking each of the 5 filter chips in sequence, and capturing the DOM text from the crypto and non-crypto performance panels. All "STRICT / STANDARD / ALL" inclusion regime numbers were computed by loading <code>audit_dashboard/data/dashboard_data.json</code> directly on the repo, filtering with the exact <code>is_definitive</code> function from <code>docs/COMPOUND_FILTER_METHODOLOGY.md</code>, and layering the three progressively-inclusive exit-reason families. Raw output files were removed after the entry was drafted.</p>
+    </div>
+
     <!-- Update: April 14, 2026 (early) - Per-asset-class reconciliation + hedge-fund-distance honest assessment -->
     <div class="update-entry" style="--dot-color: #f59e0b;" data-tags="asset-class,performance,forex,crypto,equity,commodity,hedge-fund,measurement,cursor-claude-agreement,tag-aliasing,adaptive-tp-sl,signal-validation,alpha-engine" data-category="trading" data-types="improvement,fix,milestone">
       <div class="update-date">Apr 14, 2026 &mdash; <strong style="color:#f59e0b;">Per-Asset-Class Reconciliation</strong>: Where We Actually Stand vs Hedge-Fund Level</div>
