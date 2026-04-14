@@ -117,6 +117,126 @@
   <div class="no-results" id="noResults">No updates match the selected filters.</div>
 
   <div class="container" id="updatesContainer">
+    <!-- Update: April 13, 2026 (late) - Quant-review session: ~32 PRs, filter stack, diagnostics, 4 extraordinary claims that failed reproduction -->
+    <div class="update-entry" style="--dot-color: #06b6d4;" data-tags="quant-review,filter-stack,diagnostics,monte-carlo,ghost-cleaner,exit-mechanics,forensic,data-integrity,wilson-ci,feature-drift,healthchecks,bot-hardening" data-category="trading" data-types="improvement,fix,feature">
+      <div class="update-date">Apr 13, 2026 (late) &mdash; <strong style="color:#06b6d4;">Quant-Review Session</strong>: Filter Stack + Diagnostics + Forensic Findings (~32 PRs)</div>
+      <div class="update-badges">
+        <span class="badge badge-fix" style="background:#450a0a;border-color:#ef4444;color:#fecaca;">NOT FINANCIAL ADVICE</span>
+        <span class="badge badge-improvement">Filter stack expanded</span>
+        <span class="badge badge-feature">Monte Carlo baseline</span>
+        <span class="badge badge-fix">4 claims disproven</span>
+        <span class="badge badge-improvement">Exit mechanics</span>
+        <span class="badge badge-feature">Ghost cleaner</span>
+        <span class="badge badge-fix">Bot hardening</span>
+      </div>
+
+      <p style="color:#e0e0e0;font-size:0.92em;line-height:1.65"><strong>The situation:</strong> Multiple independent analysis threads (DeepSeek, Grok/Roo, Mercury, Google Antigravity, Kilo) produced audit reports claiming extraordinary edges or catastrophic failures in the pick system. Session work: verify each claim against canonical data, ship the legitimately actionable items, and reject claims that don't reproduce. Net: the filter stack grew, the diagnostic surface grew, several narratives collapsed when measured against the real ledgers.</p>
+
+      <p style="color:#e0e0e0;font-size:0.92em;line-height:1.65"><strong>The honest bottom line (PR #157):</strong> A Monte Carlo sign-shuffle baseline on the full ghost-filtered closed-pick ledger (n=3,419) produces bootstrap 95% CI <code style="background:#1f2937;padding:2px 6px;border-radius:4px;">[&minus;0.163%, &minus;0.130%]</code> per-trade expectancy with <code>p=1.0</code> against a random-walk null. The entire confidence interval is below zero &mdash; the system is not &ldquo;coin-flipping,&rdquo; it is statistically worse than random over the same payoff magnitudes. Every filter this session shipped is there to carve edge pockets out of that negative-expectancy aggregate, not to claim the aggregate is fixed.</p>
+
+      <h4 style="color:#22c55e;margin:14px 0 8px;font-size:0.95em">Filter stack &mdash; shipped gates (curation-layer)</h4>
+      <table style="width:100%;border-collapse:collapse;font-size:0.85em;margin-bottom:12px">
+        <thead><tr style="border-bottom:1px solid #334155;color:#94a3b8">
+          <th style="text-align:left;padding:4px 8px">PR</th>
+          <th style="text-align:left;padding:4px 8px">File(s)</th>
+          <th style="text-align:left;padding:4px 8px">Gate</th>
+          <th style="text-align:left;padding:4px 8px">Benefit</th>
+        </tr></thead>
+        <tbody style="color:#d1d5db">
+          <tr><td style="padding:3px 8px">#123</td><td style="padding:3px 8px"><code>non_crypto_agent/main.py</code><br><code>multi_asset/forex_strategies.py</code><br><code>multi_asset/commodity_futures_strategies.py</code></td><td style="padding:3px 8px">Killed 3 negative-PF strategies: <code>connors_rsi2_forex</code> (PF 0.68, &minus;20.6% on 995 trades), <code>equity_index_gap_reversion</code> (PF 0.87, &minus;55.4% on 693 trades), <code>crude_oil_mean_reversion</code> (PF 0.94, &minus;30.4%).</td><td style="padding:3px 8px;color:#22c55e">Removed 1,239 of 3,557 non-crypto backtest trades from live dispatch. Report projects remaining 2,318-trade book lifts from PF ~1.20 to PF ~1.60&ndash;1.75.</td></tr>
+          <tr><td style="padding:3px 8px">#124</td><td style="padding:3px 8px"><code>non_crypto_agent/main.py</code></td><td style="padding:3px 8px"><code>dxy_macro_check()</code> mandatory for live forex picks. Blocks only when DXY has a clear trend AND the pair has strong DXY correlation (|rho|&ge;0.50) AND the direction conflicts.</td><td style="padding:3px 8px;color:#22c55e">Wires the backtest's strongest single edge (dxy_trend_filter: PF 1.63 on 995 trades) into the live path, which previously had zero DXY references.</td></tr>
+          <tr><td style="padding:3px 8px">#133</td><td style="padding:3px 8px"><code>alpha_engine/non_crypto_quality_gate.py</code></td><td style="padding:3px 8px"><code>vix_hard_block_gate()</code> &mdash; blocks non-contrarian LONG picks when VIX &gt; 30, unless the strategy is in <code>_VIX_EXEMPT</code>.</td><td style="padding:3px 8px;color:#22c55e">Complements the existing VIX confidence multiplier (which could let high-conf LONGs sneak through during panic). Now there's an explicit hard rejection plus a <code>vix_panic</code> counter.</td></tr>
+          <tr><td style="padding:3px 8px">#135</td><td style="padding:3px 8px"><code>non_crypto_agent/main.py</code></td><td style="padding:3px 8px">Symbol PF tier boost: <code>Tier 1 (PF&ge;2.0) elite +8</code>, <code>Tier 2 (PF&ge;1.5) elite +4</code>, Tier 3 / unknown no change. Sourced from the focused non-crypto backtest report.</td><td style="padding:3px 8px;color:#22c55e">Soft-concentrates curation on backtest-validated winners (GLD, XLK, QQQ, USDCHF, EURUSD, META) without hard-starving unmapped symbols.</td></tr>
+          <tr><td style="padding:3px 8px">#136</td><td style="padding:3px 8px"><code>non_crypto_agent/main.py</code></td><td style="padding:3px 8px"><code>etf_relative_strength_gate()</code> &mdash; only ETFs whose 60-day return beats SPY's 60-day return pass.</td><td style="padding:3px 8px;color:#22c55e">Cleanest single ETF edge from the backtest (PF 1.55 Sharpe 2.57 on 178 trades), now enforced at curation time.</td></tr>
+          <tr><td style="padding:3px 8px">#138</td><td style="padding:3px 8px"><code>alpha_engine/non_crypto_quality_gate.py</code></td><td style="padding:3px 8px"><code>mtf_rsi_confluence_gate()</code> &mdash; daily &rarr; weekly RSI confluence for direction alignment.</td><td style="padding:3px 8px;color:#22c55e">Blocks picks fading higher-timeframe trends. Conservative (only hard-blocks on clear conflict; passes on ambiguity).</td></tr>
+          <tr><td style="padding:3px 8px">#139</td><td style="padding:3px 8px"><code>multi_asset/equity_strategies.py</code><br><code>alpha_engine/data/earnings_calendar.json</code></td><td style="padding:3px 8px">Earnings calendar gate for <code>earnings_momentum_pead</code> &mdash; 14-day window, 10-day max hold, graceful degradation via 3-tier lookup (memo &rarr; cache &rarr; yfinance).</td><td style="padding:3px 8px;color:#22c55e">PEAD strategy can no longer fire on symbols that haven't beat earnings recently.</td></tr>
+          <tr><td style="padding:3px 8px">#144</td><td style="padding:3px 8px"><code>non_crypto_agent/main.py</code><br><code>tools/calibration/sl_hit_rate_by_class.py</code></td><td style="padding:3px 8px"><code>sl_distance_floor_gate()</code> &mdash; per-category SL floors (crypto 2.0%, forex 0.5%, equity 1.5%, commodity 1.5%, etf 1.2%). Companion diagnostic reports SL hit rate by asset class.</td><td style="padding:3px 8px;color:#22c55e">Entry-side complement to partial-TP / breakeven (PR #137). Blocks tight-stop noise-kills. The diagnostic measured actual SL hit rates at 45&ndash;48% on canonical ledgers (not 75% as an earlier audit claimed).</td></tr>
+          <tr><td style="padding:3px 8px">#142</td><td style="padding:3px 8px"><code>audit_dashboard/portfolio_manager.py</code></td><td style="padding:3px 8px">Paused <code>rr_kings</code> and <code>multi_asset_diversified</code> portfolios in <code>PAUSED_PORTFOLIOS</code>. Left <code>fear_greed_contrarian</code> alive with scale-up note (underpowered at n=5, not underperforming).</td><td style="padding:3px 8px;color:#22c55e">Verified numbers: <code>rr_kings</code> n=17 WR 29.4% avg &minus;4.75%; <code>multi_asset_diversified</code> n=11 WR 0% avg &minus;1.20%. Stops ongoing bleed at the portfolio dispatch layer.</td></tr>
+        </tbody>
+      </table>
+
+      <h4 style="color:#22c55e;margin:14px 0 8px;font-size:0.95em">Exit mechanics &mdash; improvements</h4>
+      <table style="width:100%;border-collapse:collapse;font-size:0.85em;margin-bottom:12px">
+        <thead><tr style="border-bottom:1px solid #334155;color:#94a3b8">
+          <th style="text-align:left;padding:4px 8px">PR</th>
+          <th style="text-align:left;padding:4px 8px">File</th>
+          <th style="text-align:left;padding:4px 8px">Change</th>
+          <th style="text-align:left;padding:4px 8px">Benefit</th>
+        </tr></thead>
+        <tbody style="color:#d1d5db">
+          <tr><td style="padding:3px 8px">#137</td><td style="padding:3px 8px"><code>alpha_engine/forward_test_portfolios.py</code></td><td style="padding:3px 8px">Partial TP at 50% on tp1 touch + breakeven stop activation after +1R move. Opt-in via <code>partial_tp_enabled</code> / <code>breakeven_enabled</code> flags on the pick dict. Backward-compat: absent flag &rarr; legacy behavior.</td><td style="padding:3px 8px;color:#22c55e">Converts potential full losses into scratch trades after favorable moves; captures half the win on intermediate targets. 3 unit tests including backward-compat regression.</td></tr>
+        </tbody>
+      </table>
+
+      <h4 style="color:#22c55e;margin:14px 0 8px;font-size:0.95em">Diagnostic tooling &mdash; stdlib only, no live-code impact</h4>
+      <table style="width:100%;border-collapse:collapse;font-size:0.85em;margin-bottom:12px">
+        <thead><tr style="border-bottom:1px solid #334155;color:#94a3b8">
+          <th style="text-align:left;padding:4px 8px">PR</th>
+          <th style="text-align:left;padding:4px 8px">Script(s)</th>
+          <th style="text-align:left;padding:4px 8px">What it measures</th>
+        </tr></thead>
+        <tbody style="color:#d1d5db">
+          <tr><td style="padding:3px 8px">#120</td><td style="padding:3px 8px"><code>tools/fixes_v2/ghost_pick_cleaner.py</code></td><td style="padding:3px 8px">Removes 660 MATIC ghost rows (<code>symbol=MATICUSDT, pnl_pct=&minus;0.15</code> exact) from closed-pick aggregations. Root cause of "confidence anti-predictive" narrative that later failed reproduction.</td></tr>
+          <tr><td style="padding:3px 8px">#145</td><td style="padding:3px 8px"><code>tools/data_integrity/</code>: <code>_common.py</code>, <code>ledger_reconciliation.py</code>, <code>freshness_check.py</code>, <code>win_rate_wilson_ci.py</code>, <code>feature_drift.py</code></td><td style="padding:3px 8px">4 diagnostic scripts + 20 unit tests. Surfaced the single most important data-quality finding of the session: closed_picks.json and universal_resolved_picks.json overlap only <strong>0.61%</strong> by fuzzy key &mdash; they are almost disjoint ledger universes. Also: 23 of 32 features flagged as dead/drifted at p&lt;0.0001.</td></tr>
+          <tr><td style="padding:3px 8px">#157</td><td style="padding:3px 8px"><code>tools/data_integrity/monte_carlo_baseline.py</code><br><code>tools/data_integrity/strategy_correlation.py</code><br><code>tools/data_integrity/rolling_expectancy.py</code></td><td style="padding:3px 8px">Monte Carlo sign-shuffle p-value against random-walk null + pairwise strategy correlation matrix + rolling 30-day expectancy window. Exit codes on findings so each can be wired into CI. 15 unit tests.</td></tr>
+          <tr><td style="padding:3px 8px">#161</td><td style="padding:3px 8px"><code>tools/adaptive/strategy_trust.py</code></td><td style="padding:3px 8px">Per-strategy trust scorer with EWM 23-day half-life + Wilson CI + HOT/COLD/STABLE/INSUFFICIENT classification. 20 unit tests. Flagged <code>quan_engine_scalp</code> as COLD (48h PF 0.09 vs 7d PF 0.47) and surfaced 2 dormant winners not firing live.</td></tr>
+          <tr><td style="padding:3px 8px">#149</td><td style="padding:3px 8px"><code>audit_dashboard/generate_hourly_update.py</code></td><td style="padding:3px 8px">Per-portfolio expectancy + profit factor + system-wide aggregation + staleness marker / 2h threshold + structured logging + error-surfacing loaders. 14 unit tests.</td></tr>
+          <tr><td style="padding:3px 8px">#168</td><td style="padding:3px 8px"><code>audit_dashboard/generate_hourly_update.py</code></td><td style="padding:3px 8px">Optional Healthchecks.io dead-man's-switch ping (no-op until <code>HEALTHCHECKS_URL</code> env var is set). Non-raising &mdash; monitoring outage can never block the generator. 6 new tests.</td></tr>
+        </tbody>
+      </table>
+
+      <h4 style="color:#22c55e;margin:14px 0 8px;font-size:0.95em">Infrastructure fixes</h4>
+      <table style="width:100%;border-collapse:collapse;font-size:0.85em;margin-bottom:12px">
+        <thead><tr style="border-bottom:1px solid #334155;color:#94a3b8">
+          <th style="text-align:left;padding:4px 8px">PR</th>
+          <th style="text-align:left;padding:4px 8px">File(s)</th>
+          <th style="text-align:left;padding:4px 8px">Fix + benefit</th>
+        </tr></thead>
+        <tbody style="color:#d1d5db">
+          <tr><td style="padding:3px 8px">#80</td><td style="padding:3px 8px"><code>tools/strategy_prover/strategy_prover.py</code><br><code>tools/strategy_prover/drift_monitor.py</code></td><td style="padding:3px 8px">Restored 7 quant correctness fixes silently clobbered by PR #72 merge: lookahead-leak fix in <code>purged_walk_forward_split</code>, Kelly sanity cap, PSI bin edges, Gate 2 div-by-zero, sample-variance Jensen's alpha, PF sentinel, correlation-regime detection. Every 2-hour <code>strategy-forward-tester</code> run since 04-11 16:11Z had been producing bad scorecards until this landed.</td></tr>
+          <tr><td style="padding:3px 8px">#143</td><td style="padding:3px 8px"><code>audit_trail/dashboard_generator.py</code></td><td style="padding:3px 8px">Fixed <code>UnboundLocalError</code> in <code>_compute_hourly_performance_24h</code> &mdash; call was placed ~60 lines before <code>recent_closed</code> assignment, so Python's scope rules made it unreachable. Unblocks the audit dashboard scheduled workflow that had been failing every 30 min since 2026-04-12 22:18Z.</td></tr>
+          <tr><td style="padding:3px 8px">#146</td><td style="padding:3px 8px">16 <code>.github/workflows/*.yml</code> files + new <code>.github/scripts/assert_no_conflict_markers.sh</code> + composite action</td><td style="padding:3px 8px">Hardens every auto-commit workflow against the recurring <code>git stash / stash pop</code> bug that landed <code>&lt;&lt;&lt;&lt;&lt;&lt;&lt;</code> conflict markers on main 3 times this session. Pre-commit guard refuses to commit if any staged file contains markers; concurrency groups added to the 6 stash-using workflows that lacked them. Closes issue #141.</td></tr>
+          <tr><td style="padding:3px 8px">#165</td><td style="padding:3px 8px"><code>new_strategies_2026_04_13/</code> + <code>docs/strategy_reviews/</code></td><td style="padding:3px 8px">Reviewed 4 inbound strategy files. Staged 2 (commodity seasonal, forex mean reversion) with <code>NOT WIRED</code> warnings + integration checklist. Rejected 2 (duplicate of <code>earnings_momentum_pead</code>; premature n=19 short-edge framework). Fixed a latent broken Monte Carlo permutation test in both staged files.</td></tr>
+        </tbody>
+      </table>
+
+      <h4 style="color:#f59e0b;margin:14px 0 8px;font-size:0.95em">Forensic findings &mdash; 4 extraordinary claims that failed reproduction on canonical data</h4>
+      <p style="color:#d1d5db;font-size:0.88em;line-height:1.65">Every external analysis agent this session produced at least one claim that did not survive measurement against the actual ledgers. Documenting this pattern because it will repeat.</p>
+      <table style="width:100%;border-collapse:collapse;font-size:0.85em;margin-bottom:12px">
+        <thead><tr style="border-bottom:1px solid #334155;color:#94a3b8">
+          <th style="text-align:left;padding:4px 8px">Claim</th>
+          <th style="text-align:left;padding:4px 8px">Source</th>
+          <th style="text-align:left;padding:4px 8px">Status</th>
+          <th style="text-align:left;padding:4px 8px">Root cause</th>
+        </tr></thead>
+        <tbody style="color:#d1d5db">
+          <tr><td style="padding:3px 8px">"Confidence 0.65&ndash;0.75 is anti-predictive at 19.4% WR"</td><td style="padding:3px 8px">Grok / Roo</td><td style="padding:3px 8px;color:#ef4444">FAILS</td><td style="padding:3px 8px">660 MATIC ghost rows (pnl_pct=&minus;0.15 exact). Clean-data WR in that bucket is 37.1%, monotonic positive with confidence. Fixed by PR #120 ghost cleaner.</td></tr>
+          <tr><td style="padding:3px 8px">"HIGH CONVICTION filter: 71.5% WR, Sharpe 11.6 on 869 trades"</td><td style="padding:3px 8px">Grok / Roo</td><td style="padding:3px 8px;color:#f59e0b">UNVERIFIED</td><td style="padding:3px 8px">Extraordinary numbers against the overall system's [&minus;0.163%, &minus;0.130%] CI. Filed as issue #148 requiring walk-forward validation before any deployment.</td></tr>
+          <tr><td style="padding:3px 8px">"Crypto LONG Score&ge;65: PF 4.47 on 186 trades"</td><td style="padding:3px 8px">Independent analysis</td><td style="padding:3px 8px;color:#ef4444">FAILS</td><td style="padding:3px 8px">Live data: [65,80) bucket has n=38, WR 15.79%, Wilson CI [7.4%, 30.4%], PF 0.36. The bucket is actually the worst-performing. Documented in PR #158 diagnostic.</td></tr>
+          <tr><td style="padding:3px 8px">"<code>st_fear_greed_contrarian</code> collapsed from 80.9% WR to PF 0.68"</td><td style="padding:3px 8px">Performance audit</td><td style="padding:3px 8px;color:#ef4444">FAILS (not a collapse)</td><td style="padding:3px 8px"><strong>Tag-aliasing artifact.</strong> Real strategy has 62 picks, 25.8% lifetime WR, PF 0.605. The "80.9% WR / 584 wins / +$1042.91 PnL" belongs to <code>claude_gainer_st</code>, a different source system that shares the same <code>strategy</code> tag. Dashboard aggregates on tag alone. PR #160 forensic report.</td></tr>
+          <tr><td style="padding:3px 8px">"Mock Monte Carlo: expected PF 1.5&ndash;2.0 on 4 inverse strategies"</td><td style="padding:3px 8px">MIMO Wave 6</td><td style="padding:3px 8px;color:#ef4444">SPECULATIVE</td><td style="padding:3px 8px">Author's own word: "mock Monte Carlo check" with "projected" numbers. No real backtest. PR #132 deferred pending proper walk-forward validation.</td></tr>
+        </tbody>
+      </table>
+
+      <h4 style="color:#7dd3fc;margin:14px 0 8px;font-size:0.95em">Issues filed for follow-up work not shipped this session</h4>
+      <ul style="color:#d1d5db;font-size:0.88em;line-height:1.65;margin:0 0 10px;padding-left:20px;">
+        <li><strong>#141</strong> &mdash; Auto-commit bot hardening to prevent stash-marker breakage (resolved by #146)</li>
+        <li><strong>#148</strong> &mdash; HIGH CONVICTION 71.5% WR claim requires walk-forward validation before deployment</li>
+        <li><strong>#166</strong> &mdash; Slippage / execution-decay measurement pipeline (4-phase spec, requires schema migration)</li>
+        <li><strong>#167</strong> &mdash; Wire <code>generate_hourly_update.py</code> into a GitHub Actions schedule (multiple reviewers suggested running it locally, which violates CLAUDE.md)</li>
+      </ul>
+
+      <h4 style="color:#94a3b8;margin:14px 0 8px;font-size:0.95em">What this session did NOT fix</h4>
+      <ul style="color:#94a3b8;font-size:0.85em;line-height:1.6;margin:0 0 10px;padding-left:20px;">
+        <li>The <strong>asset_class labeling pipeline</strong> still defaults most non-crypto picks to UNKNOWN/CRYPTO. Root cause identified (<code>alpha_engine/adaptive_tp_sl.py</code>) but the fix agent was lost in session state compaction. Follow-up required.</li>
+        <li>The <strong>dashboard aggregation re-keying on <code>(source_system, strategy)</code></strong> is the recommended fix from the fear_greed forensic (PR #160) but has not landed &mdash; similarly lost in agent dispatch.</li>
+        <li>The <strong>underlying signal generator producing picks with E[R] &lt; 0</strong> has not been investigated at the model-training level. Every filter this session adds is carving pockets out of a negative-expectancy aggregate. Retraining / feature audit / leakage check is the real next step.</li>
+        <li>The <strong>3 dormant "ml_enhanced" strategies at &rho; &gt; 0.93</strong> are effectively one model in three timeframes (PR #157 correlation matrix) &mdash; consolidation not attempted.</li>
+      </ul>
+
+      <p style="color:#777;font-size:0.78em;margin:10px 0 0;border-top:1px solid #333;padding-top:8px;">Session totals: ~32 PRs merged, 28 data-pipeline alert issues bulk-closed, 4 new issues filed, 4 extraordinary external claims disproven, filter stack expanded to 8 layers on the non-crypto curation path, 6 stdlib-only diagnostic scripts added under <code>tools/</code>. Not shipped because they would violate CLAUDE.md: running dashboard generators locally to "restart the pipeline," overwriting <code>updates/index.html</code> from a local snapshot, force-push / amend to published branches. Honest assessment: the diagnostic surface is now adequate to measure edge; the underlying signal quality problem is still open.</p>
+    </div>
+
   <div class="update-entry" style="--dot-color: #a78bfa;" data-tags="high-conviction,validation,audit,python,non-crypto,asset-class" data-category="trading" data-types="improvement">
       <div class="update-date">Apr 8, 2026 &mdash; <strong style="color:#a78bfa;">High conviction validation &amp; wiring</strong></div>
       <div class="update-badges">
