@@ -4,6 +4,7 @@ CODERED fixes (2026-04-14):
   - Position limits: max 1 pick per symbol per direction globally (no stacking)
   - SHORT cap: max 60% of open positions may be SHORT to prevent directional blowup
   - Confidence calibration: self-assigned confidence overridden by rolling forward WR
+  - Fix 5: CI-based promotion pipeline — tier-based position sizing, killed-tier block
 """
 import json
 import logging
@@ -17,6 +18,9 @@ from paper_trading.helpers import fetch_json, rate_limited
 from paper_trading.multi_source import fetch_price as multi_fetch_price
 from paper_trading.db import get_conn, init_portfolios
 from paper_trading.strategies import STRATEGY_PORTFOLIO_MAP
+from paper_trading.strategy_promotion_pipeline import (
+    generate_tier_map, get_tier_multiplier, TIER_KILLED,
+)
 
 logger = logging.getLogger("paper_trading")
 
@@ -131,6 +135,21 @@ class PortfolioManager:
                         pick.confidence, cal["wr"] * 100, cal["n"],
                     )
 
+        # 1c. CODERED Fix 5: Load CI-based tier map for position sizing + kill filter
+        # NOTE: This is defense-in-depth — scanner.py (Fix 1) already skips
+        # PERMANENTLY_KILLED_STRATEGIES before running them. This filter catches
+        # strategies the pipeline demotes via CI evidence (e.g. WR lower-bound ≤ 50%)
+        # even if they aren't on the explicit kill list.
+        tier_map = generate_tier_map()
+        killed_picks = [p for p in picks if tier_map.get(p.strategy) == TIER_KILLED]
+        if killed_picks:
+            killed_names = set(p.strategy for p in killed_picks)
+            logger.warning(
+                "CODERED Fix 5: Dropping %d picks from killed-tier strategies: %s",
+                len(killed_picks), killed_names,
+            )
+            picks = [p for p in picks if tier_map.get(p.strategy) != TIER_KILLED]
+
         # 2. Assign conviction tiers
         tiered_picks = self._assign_conviction_tiers(picks)
 
@@ -167,7 +186,7 @@ class PortfolioManager:
                     )
                     continue
 
-            entry_event = self._try_open_position(pick, portfolio_type, tier)
+            entry_event = self._try_open_position(pick, portfolio_type, tier, tier_map)
             if entry_event:
                 events["entries"].append(entry_event)
                 global_active_count += 1  # track for SHORT cap calc
@@ -223,8 +242,16 @@ class PortfolioManager:
 
         return result
 
-    def _try_open_position(self, pick: NormalizedPick, portfolio_type: str, tier: str) -> dict:
-        """Try to open a position in the given portfolio. Returns event dict or None."""
+    def _try_open_position(self, pick: NormalizedPick, portfolio_type: str, tier: str,
+                           tier_map: Dict[str, str] = None) -> dict:
+        """Try to open a position in the given portfolio. Returns event dict or None.
+
+        Args:
+            tier: conviction tier (high_conviction / medium_conviction / speculative) —
+                  aggregation-based, from _assign_conviction_tiers()
+            tier_map: strategy promotion tier map from Fix 5 (incubator / probation /
+                  standard / killed) — CI-based, for position sizing multiplier
+        """
         # Check if already have this symbol in this portfolio
         existing = self.conn.execute(
             "SELECT COUNT(*) FROM positions WHERE symbol=? AND portfolio_type=? AND status='ACTIVE'",
@@ -248,11 +275,19 @@ class PortfolioManager:
         cash = pf["cash"]
         equity = pf["equity"]
 
-        # Position sizing: 2% risk
+        # Position sizing: base 2% risk × promotion-tier multiplier (CODERED Fix 5)
+        # Promotion tiers: incubator=0.25x, probation=0.50x, standard=1.0x, killed=0.0x
         dist_sl = abs(pick.entry_price - pick.sl)
         if dist_sl <= 0:
             return None
-        risk_amount = equity * RISK_PER_TRADE
+        tier_multiplier = get_tier_multiplier(pick.strategy, tier_map)
+        risk_amount = equity * RISK_PER_TRADE * tier_multiplier
+        if tier_multiplier != 1.0:
+            logger.info(
+                "CODERED Fix 5: %s %s position sizing %.2fx (promotion tier=%s)",
+                pick.symbol, pick.direction, tier_multiplier,
+                tier_map.get(pick.strategy, "incubator") if tier_map else "incubator",
+            )
         shares = risk_amount / dist_sl
         position_usd = shares * pick.entry_price
 

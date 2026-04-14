@@ -281,6 +281,26 @@ Implement a formal promotion pipeline:
 - **Cache:** Invalidation via file mtime check on `closed_picks.json` — stale cache avoided in long-lived processes
 - **Fallback:** Strategies with <10 closed picks retain their original self-assigned confidence
 
+### Fix 4: Portfolio-Level Delta Limits — IMPLEMENTED
+- **File:** `paper_trading/portfolio_manager.py`
+- **Change 1:** Max 1 active position per (symbol, direction) across ALL portfolios (same as Fix 2 Change 1)
+- **Change 2:** Max 60% of open positions may be SHORT (same as Fix 2 Change 2)
+- **These are the same implementation** — Fix 2 and Fix 4 were overlapping requirements
+
+### Fix 5: CI-Based Strategy Promotion Pipeline — IMPLEMENTED
+- **New file:** `paper_trading/strategy_promotion_pipeline.py`
+- **3-tier system with Wilson score 95% CI:**
+  - **Incubator** (0.25x risk): n < 10 picks, or fails probation/standard criteria
+  - **Probation** (0.50x risk): n ≥ 10, Wilson CI upper-bound > 50% (CI overlaps profitability)
+  - **Standard** (1.0x risk): n ≥ 30, Wilson CI lower-bound > 50% (statistically proven edge)
+  - **Killed** (0.0x risk — no new positions): on PERMANENTLY_KILLED list
+- **Demotion:** Probation WR < 40% → drops to incubator; Standard lower-bound ≤ 50% → drops to probation
+- **Position sizing:** `risk_amount = equity * RISK_PER_TRADE * tier_multiplier` — incubator strategies get 4x less capital than standard
+- **Kill filter:** Portfolio manager drops picks from killed-tier strategies before processing (defense-in-depth alongside scanner Fix 1)
+- **Scanner integration:** `scanner.py` exports `strategy_tiers.json` and logs promotion report each scan
+- **Cache:** Tier map cached with mtime invalidation on `closed_picks.json` — re-evaluates each scan
+- **CLI:** `python -m paper_trading.strategy_promotion_pipeline` prints full tier report
+
 ---
 
 *This report is intended for fleet-wide review. All agents should acknowledge and propose implementation plans for the structural fixes.*

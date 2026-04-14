@@ -6,6 +6,7 @@ CODERED fixes (2026-04-14):
   - Quality gate enforcement: PERMANENTLY_KILLED_STRATEGIES are auto-excluded
   - Position limits passed to PortfolioManager (max 1 per symbol+direction, SHORT cap 60%)
   - Confidence calibration: self-assigned confidence overridden by rolling forward WR
+  - Fix 5: CI-based promotion pipeline (incubator → probation → standard → killed)
 """
 import logging
 from datetime import datetime, timezone
@@ -247,7 +248,7 @@ def main():
         except Exception as e:
             logger.warning(f"MySQL sync failed (non-fatal): {e}")
 
-        # 6b. Check incubator promotions
+        # 6b. Check incubator promotions (legacy binary check)
         try:
             from paper_trading.incubator_promotion import check_promotions
             promo = check_promotions()
@@ -260,6 +261,26 @@ def main():
                         f"{needs} need data, {under} underperforming")
         except Exception as e:
             logger.debug(f"Incubator check skipped: {e}")
+
+        # 6c. CODERED Fix 5: CI-based promotion pipeline (3-tier)
+        try:
+            from paper_trading.strategy_promotion_pipeline import generate_tier_map, get_promotion_report, TIER_KILLED
+            tier_map = generate_tier_map()
+            report = get_promotion_report()
+            logger.info("CODERED Fix 5: Promotion pipeline — %s", report["summary"])
+            # Export tier map for portfolio_manager to use
+            import json, pathlib
+            data_dir = pathlib.Path(__file__).parent / "data"
+            data_dir.mkdir(parents=True, exist_ok=True)
+            (data_dir / "strategy_tiers.json").write_text(
+                json.dumps({"tiers": tier_map, "updated_at": datetime.now(timezone.utc).isoformat()}, indent=2)
+            )
+            # Log killed strategies for visibility
+            killed = [s for s, t in tier_map.items() if t == TIER_KILLED]
+            if killed:
+                logger.warning("CODERED Fix 5: Killed strategies (0x allocation): %s", killed)
+        except Exception as e:
+            logger.warning(f"CODERED Fix 5: Promotion pipeline failed (non-fatal): {e}")
 
         # 7. Finish audit trail run & refresh stats
         if run_id:
