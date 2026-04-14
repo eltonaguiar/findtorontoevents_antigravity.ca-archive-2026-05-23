@@ -1,6 +1,6 @@
 {
-  "version": 4,
-  "description": "Live 1h playbook v4 (2026-04-14): Data-driven rewrite. No single symbol/strategy passes the $5K prop challenge alone, but a diversified multi-symbol playbook across the top profitable combos yields +$1,084 on 145 trades (217% of Phase 1 target). Backtest: 6 months, 1h candles, 0.75% risk, LONG-only, trailing DD enforced via HyroSimulator.",
+  "version": 3,
+  "description": "Live 1h playbook: reordered by backtest pass rate. Top-tier = batch2 proven passers (CCI Divergence, ADX Vol Breakout, BB Squeeze, Multi-EMA Stack). Demoted = original strategies that failed backtests. New = blog-researched (MACD+EMA50, false breakout). Aligned with hyro_backtest_extended.py + hyro_backtest_batch2.py.",
   "interval": "1h",
   "klines_limit": 300,
   "binance_bases": [
@@ -10,193 +10,182 @@
     "https://api2.binance.com",
     "https://api3.binance.com"
   ],
-  "symbols": ["APTUSDT", "AVAXUSDT", "XRPUSDT", "ETCUSDT", "SOLUSDT", "BTCUSDT", "ETHUSDT"],
-  "playbook_note": "Run ALL proven-tier strategies simultaneously across their assigned symbols. No single combo passes Phase 1 alone — the edge comes from diversification. Average $7.48/trade across the playbook.",
+  "symbols": ["BTCUSDT", "ETHUSDT", "SOLUSDT", "AVAXUSDT", "XRPUSDT"],
   "strategy_tiers": {
-    "proven": "Backtest-profitable over 6 months with PF >= 1.2 and positive PnL under HyroSimulator DD enforcement",
-    "promising": "Positive PnL but PF < 1.2 or n < 10 — paper trade first",
-    "demoted": "Negative PnL in 6-month backtest — do NOT trade live"
+    "proven": "Passed $5K 2-step challenge in 6-month backtest with trailing DD enforcement",
+    "promising": "Profitable but marginally exceeded $500 DD or did not hit $500 target",
+    "demoted": "Failed backtest — kept for reference only, not recommended for live use"
   },
   "strategies": [
     {
-      "id": "xrp_volume_breakout",
+      "id": "btc_cci_divergence",
       "tier": "proven",
-      "label": "Volume Breakout — XRP (#1 PF: 1.86, 50% WR, +$161 on 10 trades)",
-      "strategy": "volume_breakout",
-      "symbols": ["XRPUSDT"],
-      "long_only": true,
-      "params": {
-        "vol_lookback": 20,
-        "vol_mult": 2.0,
-        "atr_period": 14,
-        "tp_r": 2.0,
-        "sl_atr": 1.0
-      }
-    },
-    {
-      "id": "apt_bollinger",
-      "tier": "proven",
-      "label": "Bollinger Reversion — APT (#1 PnL: +$318, PF 1.56, 35% WR, 23 trades)",
-      "strategy": "bollinger",
-      "symbols": ["APTUSDT"],
-      "long_only": true,
-      "params": {
-        "bb_period": 20,
-        "bb_std_mult": 2.0,
-        "rsi_period": 14,
-        "rsi_long": 35,
-        "rsi_short": 65,
-        "atr_period": 14
-      }
-    },
-    {
-      "id": "avax_volume_breakout",
-      "tier": "proven",
-      "label": "Volume Breakout — AVAX (#2 PnL: +$300, PF 1.40, 41% WR, 34 trades)",
-      "strategy": "volume_breakout",
-      "symbols": ["AVAXUSDT"],
-      "long_only": true,
-      "params": {
-        "vol_lookback": 20,
-        "vol_mult": 2.0,
-        "atr_period": 14,
-        "tp_r": 2.0,
-        "sl_atr": 1.0
-      }
-    },
-    {
-      "id": "apt_volume_breakout",
-      "tier": "promising",
-      "label": "Volume Breakout — APT (PF 1.33, +$37, n=5 — needs more data)",
-      "strategy": "volume_breakout",
-      "symbols": ["APTUSDT"],
-      "long_only": true,
-      "params": {
-        "vol_lookback": 20,
-        "vol_mult": 2.0,
-        "atr_period": 14,
-        "tp_r": 2.0,
-        "sl_atr": 1.0
-      }
-    },
-    {
-      "id": "etc_bollinger",
-      "tier": "proven",
-      "label": "Bollinger Reversion — ETC (+$103, PF 1.23, 37% WR, 19 trades)",
-      "strategy": "bollinger",
-      "symbols": ["ETCUSDT"],
-      "long_only": true,
-      "params": {
-        "bb_period": 20,
-        "bb_std_mult": 2.0,
-        "rsi_period": 14,
-        "rsi_long": 35,
-        "rsi_short": 65,
-        "atr_period": 14
-      }
-    },
-    {
-      "id": "avax_bollinger",
-      "tier": "proven",
-      "label": "Bollinger Reversion — AVAX (+$92, PF 1.14, 29% WR, 24 trades)",
-      "strategy": "bollinger",
-      "symbols": ["AVAXUSDT"],
-      "long_only": true,
-      "params": {
-        "bb_period": 20,
-        "bb_std_mult": 2.0,
-        "rsi_period": 14,
-        "rsi_long": 35,
-        "rsi_short": 65,
-        "atr_period": 14
-      }
-    },
-    {
-      "id": "sol_volume_breakout",
-      "tier": "promising",
-      "label": "Volume Breakout — SOL (+$38, PF 1.20, 38% WR, n=8)",
-      "strategy": "volume_breakout",
-      "symbols": ["SOLUSDT"],
-      "long_only": true,
-      "params": {
-        "vol_lookback": 20,
-        "vol_mult": 2.0,
-        "atr_period": 14,
-        "tp_r": 2.0,
-        "sl_atr": 1.0
-      }
-    },
-    {
-      "id": "sol_bollinger",
-      "tier": "promising",
-      "label": "Bollinger Reversion — SOL (+$35, PF 1.06, 32% WR, 22 trades — borderline)",
-      "strategy": "bollinger",
-      "symbols": ["SOLUSDT"],
-      "long_only": true,
-      "params": {
-        "bb_period": 20,
-        "bb_std_mult": 2.0,
-        "rsi_period": 14,
-        "rsi_long": 35,
-        "rsi_short": 65,
-        "atr_period": 14
-      }
-    },
-    {
-      "id": "btc_fear_greed_contrarian",
-      "tier": "proven",
-      "label": "Extreme Fear Contrarian — BTC (canonical PF 27.53, 90% WR, n=31 — LONG only in fear, low frequency)",
-      "strategy": "fear_greed_contrarian",
+      "label": "CCI Divergence — BTC (#1 passer: +$1125, PF 2.15, 52% WR, DD $263)",
+      "strategy": "cci_divergence",
       "symbols": ["BTCUSDT"],
-      "long_only": true,
+      "long_only": false,
       "params": {
-        "fgi_threshold": 25,
+        "cci_period": 20,
+        "cci_long": -100,
+        "cci_short": 100,
         "atr_period": 14,
-        "tp_r": 2.5,
+        "tp_r": 2.0,
         "sl_atr": 1.5
       }
     },
     {
-      "id": "btc_rsi2",
-      "tier": "demoted",
-      "label": "RSI2 — BTC (DEMOTED: -$206, PF 0.63, 29% WR — do NOT trade)",
-      "strategy": "rsi2",
-      "symbols": ["BTCUSDT"],
-      "long_only": true,
-      "params": {
-        "rsi_period": 2,
-        "rsi_long": 10,
-        "rsi_short": 90,
-        "sma_filter": 200,
-        "atr_period": 14,
-        "tp_r": 2.0,
-        "sl_atr": 2.0
-      }
-    },
-    {
-      "id": "eth_rsi2",
-      "tier": "demoted",
-      "label": "RSI2 — ETH (DEMOTED: -$490, PF 0.31, 21% WR — worst performer)",
-      "strategy": "rsi2",
+      "id": "eth_adx_vol_breakout",
+      "tier": "proven",
+      "label": "ADX Volatility Breakout — ETH (PF 1.76, 41% WR, DD $207)",
+      "strategy": "adx_vol_breakout",
       "symbols": ["ETHUSDT"],
-      "long_only": true,
+      "long_only": false,
       "params": {
-        "rsi_period": 2,
-        "rsi_long": 10,
-        "rsi_short": 90,
-        "sma_filter": 200,
+        "adx_period": 14,
+        "adx_threshold": 25,
+        "atr_period": 14,
+        "vol_lookback": 20,
+        "vol_mult": 1.5,
+        "tp_r": 2.0,
+        "sl_atr": 1.5
+      }
+    },
+    {
+      "id": "avax_cmf_cross",
+      "tier": "proven",
+      "label": "CMF Cross — AVAX (#2 passer: +$962, PF 1.53, 44% WR, DD $230)",
+      "strategy": "cmf_cross",
+      "symbols": ["AVAXUSDT"],
+      "long_only": false,
+      "params": {
+        "cmf_period": 20,
         "atr_period": 14,
         "tp_r": 2.0,
-        "sl_atr": 2.0
+        "sl_atr": 1.5
       }
     },
     {
-      "id": "sei_bollinger",
+      "id": "xrp_bb_squeeze",
+      "tier": "proven",
+      "label": "BB Squeeze Breakout — XRP (#3 passer: +$947, PF 1.41, 40% WR, DD $279)",
+      "strategy": "squeeze_breakout",
+      "symbols": ["XRPUSDT"],
+      "long_only": false,
+      "params": {
+        "bb_period": 20,
+        "bb_std_mult": 2,
+        "ema_period": 50,
+        "atr_period": 14,
+        "vol_lookback": 20,
+        "vol_mult": 1.4,
+        "squeeze_lookback": 40,
+        "squeeze_mult": 1.05,
+        "tp_r": 2.2,
+        "sl_atr": 1.4
+      }
+    },
+    {
+      "id": "sol_multi_ema_stack",
+      "tier": "proven",
+      "label": "Multi-EMA Stack — SOL (49% WR, PF 1.89, lowest DD $172)",
+      "strategy": "ema_pullback_adx",
+      "symbols": ["SOLUSDT"],
+      "long_only": false,
+      "params": {
+        "fast": 21,
+        "slow": 55,
+        "atr_period": 14,
+        "adx_period": 14,
+        "adx_min": 20,
+        "touch_atr": 0.35,
+        "tp_r": 2.2,
+        "sl_atr": 1.4
+      }
+    },
+    {
+      "id": "avax_adx_vol_breakout",
+      "tier": "proven",
+      "label": "ADX Vol Breakout — AVAX (+$780, PF 1.56, DD $267)",
+      "strategy": "adx_vol_breakout",
+      "symbols": ["AVAXUSDT"],
+      "long_only": false,
+      "params": {
+        "adx_period": 14,
+        "adx_threshold": 25,
+        "atr_period": 14,
+        "vol_lookback": 20,
+        "vol_mult": 1.5,
+        "tp_r": 2.0,
+        "sl_atr": 1.5
+      }
+    },
+    {
+      "id": "sol_cci_divergence",
+      "tier": "proven",
+      "label": "CCI Divergence — SOL (+$638, PF 1.49, 43% WR, DD $208)",
+      "strategy": "cci_divergence",
+      "symbols": ["SOLUSDT"],
+      "long_only": false,
+      "params": {
+        "cci_period": 20,
+        "cci_long": -100,
+        "cci_short": 100,
+        "atr_period": 14,
+        "tp_r": 2.0,
+        "sl_atr": 1.5
+      }
+    },
+    {
+      "id": "xrp_macd_ema50",
+      "tier": "promising",
+      "label": "MACD + EMA50 trend — XRP (blog-researched: +$856, 41% WR, DD $511)",
+      "strategy": "macd_ema50_trend",
+      "symbols": ["XRPUSDT"],
+      "long_only": false,
+      "params": {
+        "ema_filter": 50,
+        "tp_r": 2.0,
+        "atr_sl": 1.5,
+        "atr_period": 14
+      }
+    },
+    {
+      "id": "eth_macd_ema50",
+      "tier": "promising",
+      "label": "MACD + EMA50 trend — ETH (blog-researched: +$675, 39% WR)",
+      "strategy": "macd_ema50_trend",
+      "symbols": ["ETHUSDT"],
+      "long_only": false,
+      "params": {
+        "ema_filter": 50,
+        "tp_r": 2.0,
+        "atr_sl": 1.5,
+        "atr_period": 14
+      }
+    },
+    {
+      "id": "btc_adx_vol_breakout",
+      "tier": "proven",
+      "label": "ADX Vol Breakout — BTC (+$619, PF 1.46, DD $327)",
+      "strategy": "adx_vol_breakout",
+      "symbols": ["BTCUSDT"],
+      "long_only": false,
+      "params": {
+        "adx_period": 14,
+        "adx_threshold": 25,
+        "atr_period": 14,
+        "vol_lookback": 20,
+        "vol_mult": 1.5,
+        "tp_r": 2.0,
+        "sl_atr": 1.5
+      }
+    },
+    {
+      "id": "bollinger_mr",
       "tier": "demoted",
-      "label": "Bollinger — SEI (DEMOTED: -$488, PF 0.24, 13% WR — failed badly despite good canonical PF)",
+      "label": "Bollinger mean reversion (DEMOTED: 0% pass rate in backtests)",
       "strategy": "bollinger",
-      "symbols": ["SEIUSDT"],
-      "long_only": true,
+      "long_only": false,
       "params": {
         "bb_period": 20,
         "bb_std_mult": 2.0,
@@ -207,19 +196,17 @@
       }
     },
     {
-      "id": "link_bollinger",
+      "id": "sr_bounce",
       "tier": "demoted",
-      "label": "Bollinger — LINK (DEMOTED: -$390, PF 0.79, 27% WR — too many signals, low quality)",
-      "strategy": "bollinger",
-      "symbols": ["LINKUSDT"],
-      "long_only": true,
+      "label": "S/R Bounce (DEMOTED: failed every symbol — DD breach)",
+      "strategy": "sr",
+      "long_only": false,
       "params": {
-        "bb_period": 20,
-        "bb_std_mult": 2.0,
-        "rsi_period": 14,
-        "rsi_long": 35,
-        "rsi_short": 65,
-        "atr_period": 14
+        "pivot_lookback": 5,
+        "sr_lookback": 50,
+        "atr_period": 14,
+        "touch_tolerance_atr": 0.5,
+        "tp_r": 2.0
       }
     }
   ]
