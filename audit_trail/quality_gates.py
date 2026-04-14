@@ -213,7 +213,14 @@ SMART_PICKS_MIN_SCORE_EQUITY = (
 )
 # vs old floor=30 recent-third: 40%WR PF 1.06 (stale calibration).
 # Chrono-stable: H1 67%WR PF 2.69 / H2 64%WR PF 2.91.
-SMART_PICKS_MIN_SCORE_FOREX = 75  # MC sweep (n=367, 2026-04-05): FOREX WR=16% p=0.999 — catastrophic baseline, require much higher score bar
+# 2026-04-14: FOREX score floor LOWERED 75→40. The 75 threshold was killing ALL
+# forex smart picks (insufficient data at that bar). Our edge analysis shows:
+# - FwdWR≥50 is the correct forex gate (PF 1.62 on n=466), already added in PR #191
+# - Score≥50 actually HURTS forex (PF 0.46 on n=49) — the forex strategies that
+#   work (forex_rsi2_mean_reversion, myfxbook_retail_contrarian) score in the 30-45 range
+# - Lowering to 40 lets proven forex strategies through the smart picks gate
+# - The FwdWR≥50 gate (added in PR #191) provides the real quality filtering for forex
+SMART_PICKS_MIN_SCORE_FOREX = 40
 SMART_PICKS_MIN_SCORE_COMMODITY = 60  # RAISED 30->60 (2026-04-05 v2): SMART COMMODITY at floor=30 gave 12.5% WR PF 0.54
 # (n=8 post-gate). Prior 47%WR PF 2.78 was on broader closed cohort pre-gate.
 # Post-gate reality much worse. Aligning with CRYPTO floor=60.
@@ -868,6 +875,40 @@ BLOCKED_SOURCE_SYSTEMS = {
     # "claude_gainer",        # 14.3% WR → inverse_claude_gainer = 85.7% WR (VALIDATED)
     # "aggregated_picks",     # 16.7% WR → needs confluence filter + symbol-lock mutation
 }
+
+# ── BLOCKED_STRATEGIES: Per-strategy blocks that are asset-class aware ──
+# Unlike BLOCKED_SOURCE_SYSTEMS (which blocks an entire source), these block
+# specific strategy names that have been proven losers via investigation.
+# Format: set of (strategy_name_fragment, asset_class_or_None)
+# If asset_class is None, blocked across all asset classes.
+# Per TESTING_PROTOCOL §7: investigation doc required before adding entries.
+BLOCKED_STRATEGIES = {
+    # Equity losers from stocks_competition investigation (2026-04-14):
+    # docs/strategy_audits/stocks_competition_2026-04-14.md
+    ("Value + Quality", "EQUITY"),      # 6.2% WR, PF 0.14, n=48 — worst equity strategy
+    ("Consecutive Beats", "EQUITY"),    # 25.6% WR, PF 0.54, n=39
+    ("Earnings Drift", "EQUITY"),       # 15.8% WR, PF 0.30, n=19 (inverse confirmed PF 2.07)
+    ("Dividend Aristocrats", "EQUITY"), # 0% WR, n=8
+    # Crypto losers confirmed by 3-day audit + Claude convergence:
+    ("enhanced_ml_A_xgboost", None),    # 28% WR, PF 0.42, 189 picks, 0% winning days
+    # ETF: all strategies losing — block at asset class level instead
+    ("extreme_oversold_bounce", "ETF"), # 0% WR, n=5
+    ("vix_reversal", "ETF"),            # 33% WR, PF 0.02, n=6
+}
+
+
+def is_strategy_blocked(strategy: str, asset_class: str) -> bool:
+    """Check if a strategy is blocked for a given asset class."""
+    if not strategy:
+        return False
+    strat_upper = strategy.upper()
+    ac_upper = (asset_class or "").upper()
+    for blocked_strat, blocked_ac in BLOCKED_STRATEGIES:
+        if blocked_strat.upper() in strat_upper:
+            if blocked_ac is None or blocked_ac.upper() == ac_upper:
+                return True
+    return False
+
 
 # Rapid_fire score floor (raised from 10 to match quality floor)
 RAPID_FIRE_MIN_SCORE = 50
@@ -3055,6 +3096,17 @@ def passes_active_gate(pick: Dict[str, Any]) -> bool:
     # Block symbols with known data quality issues (redenomination, bad feeds)
     if symbol.upper() in BLOCKED_SYMBOLS:
         logger.debug(f"Pick rejected: blocked symbol {symbol} (data quality issue)")
+        return False
+
+    # Block specific losing strategies per asset class (2026-04-14)
+    # Per TESTING_PROTOCOL §7 and docs/strategy_audits/stocks_competition_2026-04-14.md
+    _strategy = str(pick.get("strategy", "") or "").strip()
+    _asset_class = str(pick.get("asset_class", "") or "").upper().strip()
+    if is_strategy_blocked(_strategy, _asset_class):
+        logger.debug(
+            "Pick rejected: strategy=%s blocked for asset_class=%s (%s)",
+            _strategy, _asset_class, symbol
+        )
         return False
 
     # ── elite_grade D/F hard block (Action 1, 2026-04-12) ──
