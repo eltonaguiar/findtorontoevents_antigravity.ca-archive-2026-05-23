@@ -37,15 +37,45 @@ from typing import Optional
 # Paths
 # ---------------------------------------------------------------------------
 _THIS_DIR = Path(__file__).resolve().parent
+_REPO_ROOT = _THIS_DIR.parent
 DATA_DIR = _THIS_DIR / "data"
 CLOSED_PICKS_PATH = DATA_DIR / "closed_picks.json"
+CANONICAL_PICKS_PATH = _REPO_ROOT / "audit_dashboard" / "data" / "dashboard_data.json"
 OUTPUT_PATH = DATA_DIR / "adaptive_tp_sl.json"
+
+# Exit reasons that represent a real TP/SL hit (not a timeout or force-close).
+# Match by uppercase prefix because the field is parameterized in production
+# (e.g. "STOP_LOSS -2.4% (ATR stop=303.24)").
+DEFINITIVE_EXIT_PREFIXES = ("TP", "TAKE", "SL", "STOP")
+
+# Exit reasons that mean the pick was administratively closed without hitting
+# TP or SL — must be excluded from MFE/MAE calibration because they don't
+# reflect a real market outcome. Some come from auto-expiry sweeps, others
+# from upstream filter/grade gates rejecting picks after they were opened.
+NON_DEFINITIVE_EXIT_PREFIXES = (
+    "TIME",          # TIME_EXIT, TIME_EXPIRY, TIME_EXIT (7D)
+    "EXPIR",         # EXPIRED, EXPIRY
+    "FORCE",         # FORCE_CLOSED_TOXIC, FORCED
+    "AUTO_EXP",      # auto_expire_7d
+    "MAX",           # MAX_HOLD_*, MAX_DRAWDOWN
+    "GRADE_GATE",    # admin filter
+    "PURGE",         # PURGE_FOREX_PENNY, etc
+    "STRATEGY",      # STRATEGY_KILLED, STRATEGY_BLOCKED
+    "PRICE_RESOLVED",  # admin re-pricing
+)
 
 # ---------------------------------------------------------------------------
 # Constants
 # ---------------------------------------------------------------------------
-MIN_TRADES_STRATEGY = 10      # Minimum closed trades per strategy
-MIN_TRADES_SYMBOL = 8         # Minimum closed trades per symbol
+MIN_TRADES_STRATEGY = 50      # Minimum closed trades per strategy (raised
+                              # from 10 after bootstrap CI revealed small-n
+                              # calibrations were noise — e.g.
+                              # volume_spike_breakout n=34 produced PF CI
+                              # [0.25, 1.72] but the calibrator treated its
+                              # outlier-driven R:R as edge. Strategies with
+                              # fewer trades fall back to asset-class defaults.)
+MIN_TRADES_SYMBOL = 20        # Minimum closed trades per symbol (raised from 8
+                              # for the same reason)
 MIN_TP_SL_RATIO = 1.0         # If adaptive TP/SL < 1.0, no edge -- use defaults
 
 # Hard floors/caps (as fractions, e.g. 0.02 = 2%)
@@ -150,6 +180,92 @@ def _normalize_category(cat: str) -> str:
     cat = (cat or "crypto").lower().strip()
     mapping = {"onchain": "crypto", "etf": "equity", "bond": "equity", "futures": "commodity"}
     return mapping.get(cat, cat)
+
+
+def _pick_category(pick: dict) -> str:
+    """Get a category for a pick, preferring `category` then `asset_class`.
+
+    The canonical dashboard dataset only populates `asset_class` (100%) and
+    leaves `category` blank for ~80% of picks, so we must fall back.
+    """
+    return _normalize_category(
+        pick.get("category") or pick.get("asset_class") or "crypto"
+    )
+
+
+def _is_definitive_exit(pick: dict) -> bool:
+    """True if the pick was closed by a real market outcome (TP/SL hit), not
+    by a timeout, auto-expiry, or admin filter.
+
+    Uses a denylist + status fallback because production exit_reason values
+    are inconsistent: some say cause ("STOP_LOSS -2.4%"), some say outcome
+    ("WON" / "LOST"), and some are admin labels ("GRADE_GATE", "EXPIRED").
+
+    Logic:
+      1. If exit_reason starts with a non-definitive prefix → False
+      2. If status is WON/LOST and pick has non-zero pnl → True
+      3. If exit_reason starts with TP/TAKE/SL/STOP → True
+      4. Otherwise → False
+    """
+    er = str(pick.get("exit_reason") or "").upper().lstrip()
+    if er.startswith(NON_DEFINITIVE_EXIT_PREFIXES):
+        return False
+    status = str(pick.get("status") or "").upper()
+    if status in ("WON", "LOST"):
+        pnl = pick.get("pnl_pct")
+        if pnl is not None and pnl != 0:
+            return True
+    if er.startswith(DEFINITIVE_EXIT_PREFIXES):
+        return True
+    return False
+
+
+def _load_canonical_picks() -> list:
+    """Load closed picks from the canonical dashboard dataset.
+
+    `audit_dashboard/data/dashboard_data.json:picks.recent_closed` is the
+    authoritative record used by the audit dashboard. The legacy
+    `closed_picks.json` has only ~22% pick overlap with this and is dominated
+    by a single losing strategy (`quan_engine_scalp` at ~82%), which
+    contaminated TP/SL calibration for every other strategy in the system.
+    """
+    if not CANONICAL_PICKS_PATH.exists():
+        return []
+    try:
+        with open(CANONICAL_PICKS_PATH, "r", encoding="utf-8", errors="replace") as f:
+            data = json.load(f)
+        rc = data.get("picks", {}).get("recent_closed", [])
+        return [p for p in rc if isinstance(p, dict)]
+    except (json.JSONDecodeError, OSError) as e:
+        print(f"  [ADAPTIVE_TP_SL] Warning: could not load canonical dataset: {e}")
+        return []
+
+
+def _load_picks_for_calibration() -> list:
+    """Load picks for TP/SL calibration. Prefers canonical, falls back to legacy.
+
+    Always filters to definitive exits (TP/SL hits) — timeouts and force-closes
+    are excluded because they represent infrastructure decisions, not real
+    market outcomes, and they pull MFE/MAE percentiles toward random.
+    """
+    canonical = _load_canonical_picks()
+    if canonical:
+        before = len(canonical)
+        filtered = [p for p in canonical if _is_definitive_exit(p)]
+        print(
+            f"  [ADAPTIVE_TP_SL] canonical: {before} picks → "
+            f"{len(filtered)} definitive ({100*len(filtered)/max(before,1):.1f}%)"
+        )
+        return filtered
+    legacy = _load_closed_picks()
+    before = len(legacy)
+    filtered = [p for p in legacy if _is_definitive_exit(p)]
+    print(
+        f"  [ADAPTIVE_TP_SL] canonical missing; legacy fallback: "
+        f"{before} → {len(filtered)} definitive "
+        f"({100*len(filtered)/max(before,1):.1f}%)"
+    )
+    return filtered
 
 
 def _infer_direction(pick: dict) -> str:
@@ -343,17 +459,25 @@ def _compute_strategy_levels(picks: list) -> dict:
         optimal_tp_pct = max(MIN_TP_PCT, min(optimal_tp_pct, MAX_TP_PCT))
         optimal_sl_pct = max(MIN_SL_PCT, min(optimal_sl_pct, MAX_SL_PCT))
 
-        # Check if strategy has an edge (TP/SL ratio >= 1.0)
-        tp_sl_ratio = optimal_tp_pct / optimal_sl_pct if optimal_sl_pct > 0 else 0.0
-        has_edge = tp_sl_ratio >= MIN_TP_SL_RATIO
-
-        # Win rate
+        # Win rate (compute first so the edge gate can use it)
         wins = sum(1 for p in strat_picks if str(p.get("status", "")).upper() == "WON"
                    or (p.get("pnl_pct") or 0) > 0)
         win_rate = wins / len(strat_picks) if strat_picks else 0.0
 
-        # Category for this strategy (majority vote)
-        cats = [_normalize_category(p.get("category", "crypto")) for p in strat_picks]
+        # Edge gate: must clear BOTH R:R >= 1.0 AND observed WR > breakeven WR.
+        # Breakeven WR for a given R:R is 1/(1+R:R). Without the WR check, a
+        # strategy can have R:R 1.5 but only hit TP 32% of the time and still
+        # be flagged "has_edge" — which is how enhanced_ml_A_xgboost (PF CI
+        # [0.49, 1.03] per bootstrap) was passing the old gate.
+        tp_sl_ratio = optimal_tp_pct / optimal_sl_pct if optimal_sl_pct > 0 else 0.0
+        breakeven_wr = 1.0 / (1.0 + tp_sl_ratio) if tp_sl_ratio > 0 else 1.0
+        has_edge = (
+            tp_sl_ratio >= MIN_TP_SL_RATIO
+            and win_rate > breakeven_wr + 0.02  # 2pp safety margin
+        )
+
+        # Category for this strategy (majority vote, falling back to asset_class)
+        cats = [_pick_category(p) for p in strat_picks]
         category = max(set(cats), key=cats.count) if cats else "crypto"
 
         results[strat] = {
@@ -425,7 +549,7 @@ def _compute_symbol_levels(picks: list) -> dict:
 
         tp_sl_ratio = optimal_tp_pct / optimal_sl_pct if optimal_sl_pct > 0 else 0.0
 
-        category = _normalize_category(sym_picks[0].get("category", "crypto"))
+        category = _pick_category(sym_picks[0])
         avg_atr_pct = _mean(atrs) if atrs else DEFAULT_ATR_PCT.get(category, 3.0)
 
         results[sym] = {
@@ -459,7 +583,7 @@ def refresh_adaptive_levels(closed_picks: Optional[list] = None) -> dict:
     global _CACHE, _CACHE_LOADED
 
     if closed_picks is None:
-        closed_picks = _load_closed_picks()
+        closed_picks = _load_picks_for_calibration()
 
     strategy_levels = _compute_strategy_levels(closed_picks)
     symbol_levels = _compute_symbol_levels(closed_picks)
