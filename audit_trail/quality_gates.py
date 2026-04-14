@@ -1095,6 +1095,138 @@ def _as_list(value: Any) -> list[str]:
     return []
 
 
+# ── Exit-reason normalization (issue #186) ────────────────────────────────
+# Some closed picks carry binary outcome labels (WON/LOST/WIN/LOSS) instead of
+# canonical exit reasons (TP_HIT/SL_HIT/TIME_EXIT). The labels leak from
+# copy-trader scrapers via dashboard_generator.py:5139's outcome fallback chain.
+# Forensic analysis (issue #186 + the late 2026-04-14 audit): 92% of forex
+# LOST picks have |pnl_pct| < 0.5% but forex SL median is 0.5%, and 60% exit
+# within 0.1% of entry price — meaning these are unresolved mark-to-market
+# force-closes, NOT stop-loss events. Treating them as SL_HIT corrupts
+# stop-discipline metrics.
+#
+# This helper canonicalizes exit_reason into one of:
+#   TP_HIT, SL_HIT, TIME_EXIT, EXPIRED, FORCE_CLOSED, UNKNOWN
+#
+# It is INTENTIONALLY NOT WIRED INTO ANY EXISTING CODE PATH in this commit.
+# The function is added here so the team can incrementally adopt it after:
+#   (a) running pre/post sum-invariant checks (per issue #186)
+#   (b) verifying no consumer of exit_reason depends on the legacy WON/LOST
+#       string values in a way that would break under canonicalization
+#   (c) coordinating with the copy-trader scraper update that should be the
+#       upstream fix (compute proper exit_reason at scrape time)
+
+# Canonical exit reason families
+_TP_FAMILY = {"TP_HIT", "TP", "WON", "WIN", "TAKE_PROFIT"}
+_SL_FAMILY = {"SL_HIT", "SL", "LOST", "LOSS", "STOP_LOSS"}
+_TIME_FAMILY = {"TIME_EXIT", "TIME_EXPIRY", "TIME", "MAX_HOLD_EXCEEDED"}
+_EXPIRED_FAMILY = {"EXPIRED", "EXPIRED_RESOLVED"}
+
+
+def _canonical_exit_reason(raw: str) -> str:
+    """Map a raw exit_reason string to one of the canonical families.
+
+    Legacy 'TP'/'SL'/'WON'/'LOST' (which include the unsafe binary outcome
+    labels from copy-trader scrapers) are mapped to 'TP_HIT'/'SL_HIT' as a
+    last resort if no price-distance refinement is available. Use
+    `normalize_exit_reason(pick)` instead when you have access to the full
+    pick dict — that function refines binary labels using exit_price vs
+    take_profit / stop_loss distance.
+    """
+    if not raw:
+        return "UNKNOWN"
+    upper = raw.upper().strip()
+    # Direct family match
+    if upper in _TP_FAMILY:
+        return "TP_HIT"
+    if upper in _SL_FAMILY:
+        return "SL_HIT"
+    if upper in _TIME_FAMILY:
+        return "TIME_EXIT"
+    if upper in _EXPIRED_FAMILY:
+        return "EXPIRED"
+    # Substring matches for parameterized labels like "TAKE_PROFIT 4.2% (ATR ...)"
+    if "TAKE_PROFIT" in upper or "TP_HIT" in upper or "TP HIT" in upper:
+        return "TP_HIT"
+    if "STOP_LOSS" in upper or "SL_HIT" in upper or "SL HIT" in upper:
+        return "SL_HIT"
+    if "TIME" in upper or "MAX_HOLD" in upper or "MAX HOLD" in upper:
+        return "TIME_EXIT"
+    if "EXPIRED" in upper:
+        return "EXPIRED"
+    if "ATR" in upper or "TRAILING" in upper or "hit at $" in upper.lower():
+        # ATR/trailing stops — usually SL-style but could be TP. Mark as TP_HIT
+        # only if the original contained 'tp' or 'profit'; otherwise treat as
+        # SL_HIT-equivalent for discipline purposes.
+        return "TP_HIT" if ("TP" in upper or "PROFIT" in upper) else "SL_HIT"
+    return "UNKNOWN"
+
+
+def normalize_exit_reason(pick: Dict[str, Any]) -> str:
+    """Canonicalize a closed pick's exit_reason using both the raw label and
+    price-distance refinement.
+
+    Returns one of: TP_HIT, SL_HIT, TIME_EXIT, EXPIRED, FORCE_CLOSED, UNKNOWN.
+
+    Refinement logic for binary outcome labels (WON/LOST/WIN/LOSS):
+      - If exit_price is within 0.5% of take_profit → TP_HIT
+      - If exit_price is within 0.5% of stop_loss → SL_HIT
+      - Otherwise → FORCE_CLOSED (e.g., copy-trader leader exit, scanner pruning,
+        mark-to-market reconciliation — these are NOT stop-loss events even
+        though they typically have small negative pnl)
+
+    For canonical labels (TP_HIT/SL_HIT/TIME_EXIT/EXPIRED), passes through
+    without refinement.
+
+    Per issue #186: 92% of forex LOST picks have |pnl| < 0.5% (well below the
+    forex SL median), 60% exit within 0.1% of entry price. Treating them as
+    SL_HIT corrupts stop-discipline metrics. FORCE_CLOSED is the honest label.
+    """
+    raw = (pick.get("exit_reason") or pick.get("close_reason") or "").upper().strip()
+    if not raw:
+        # No exit_reason at all — see if it's a stale active or actually closed
+        if pick.get("pnl_pct") is None:
+            return "UNKNOWN"
+        # Has pnl but no exit_reason — try outcome field as last resort
+        outcome = (pick.get("outcome") or pick.get("status") or "").upper().strip()
+        if outcome in {"WON", "LOST", "WIN", "LOSS"}:
+            raw = outcome
+        else:
+            return "UNKNOWN"
+
+    canonical = _canonical_exit_reason(raw)
+
+    # If the raw label was already a clean TP_HIT/SL_HIT/TIME_EXIT/EXPIRED with
+    # a distinctive prefix (not from the binary WON/LOST family), trust it.
+    if raw in {"TP_HIT", "SL_HIT", "TIME_EXIT", "EXPIRED"}:
+        return canonical
+
+    # Otherwise, this might be from the binary WON/LOST family — refine using
+    # price-distance to TP/SL.
+    if raw in {"WON", "LOST", "WIN", "LOSS"}:
+        try:
+            entry = float(pick.get("entry_price") or 0)
+            exit_price = float(pick.get("exit_price") or 0)
+            tp = float(pick.get("take_profit") or 0)
+            sl = float(pick.get("stop_loss") or 0)
+        except (TypeError, ValueError):
+            return canonical  # fall back to family map
+
+        if entry > 0 and exit_price > 0:
+            # Distance to TP and SL as percent of TP/SL respectively
+            tp_dist = abs(exit_price - tp) / tp if tp > 0 else 1.0
+            sl_dist = abs(exit_price - sl) / sl if sl > 0 else 1.0
+            EPS = 0.005  # within 0.5% counts as a hit
+            if tp_dist < EPS and tp_dist < sl_dist:
+                return "TP_HIT"
+            if sl_dist < EPS and sl_dist < tp_dist:
+                return "SL_HIT"
+            # Neither — this is a force-close, not a real TP/SL event
+            return "FORCE_CLOSED"
+
+    return canonical
+
+
 def _effective_forward_wr_ratio(pick: Dict[str, Any]) -> float:
     """Return the strongest available forward win rate as a 0-1 ratio."""
     return max(
