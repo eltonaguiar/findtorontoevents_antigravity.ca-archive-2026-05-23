@@ -2,9 +2,12 @@ name: Copy Trader Portfolio Tracker
 
 on:
   schedule:
-    # Every 2 hours (reduced from 30min to ease queue pressure)
-    - cron: '0 */2 * * *'
+    - cron: '42 */2 * * *'
   workflow_dispatch:
+
+concurrency:
+  group: copytrader-tracker
+  cancel-in-progress: false
 
 permissions:
   contents: write
@@ -12,7 +15,7 @@ permissions:
 jobs:
   track-copytrader:
     runs-on: ${{ vars.ACTIONS_RUNNER_LABEL || 'ubuntu-latest' }}
-    timeout-minutes: 10
+    timeout-minutes: 20
 
     steps:
       - name: Checkout repository
