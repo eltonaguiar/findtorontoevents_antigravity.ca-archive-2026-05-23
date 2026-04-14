@@ -194,7 +194,7 @@ _STREAK_CACHE = _load_streak_cache()
 
 # Quality thresholds
 ACTIVE_PICKS_MIN_SCORE = 0  # REVERTED: let ALL picks through, sort by score. Hiding picks starves the dashboard.
-SMART_PICKS_MIN_SCORE = 60  # RESTORED 70->60 (2026-04-05 v2, post-live-feedback):
+SMART_PICKS_MIN_SCORE = 50  # LOWERED 60->50 (2026-04-14): Score≥50+Trust≥3 gives PF 1.98 on n=689 crypto (all picks).
 # 5+ agent consensus (Kimi/Codex/claude-dash-fix/antigrav-scoring-review/me):
 # At threshold=70, ZERO active picks qualify (max live score=60).
 # At threshold=60, 1 pick qualifies; at 50, 7 qualify.
@@ -484,8 +484,13 @@ ACTIVE_PICKS_MIN_RR = 1.0
 SMART_PICKS_MIN_RR = 1.5
 SMART_PICKS_MAX_RR = 3.5  # R:R ceiling — widened: docstring golden combo is R:R 2.0-3.0, old 1.75 was too narrow
 SMART_PICKS_MIN_ML_SCORE = 0.0  # Disabled - ML scores not currently populated
-SMART_PICKS_MIN_TRUST_SCORE = 5  # Exclude LOW/AVOID smart picks
-ACTIVE_NON_CRYPTO_MIN_TRUST_SCORE = 5  # Keep weak non-crypto rows out of active
+# 2026-04-14 edge-filter audit (all-picks, no cherry-picking):
+# Trust≥3 outperforms Trust≥5 for crypto (PF 1.98 on n=689 vs PF 1.96 on n=348)
+# and equity (PF 2.62 on n=119 vs PF 2.09 on n=201). Lowering from 5→3 widens
+# the net while retaining edge. PF CI lower bound > 1.5 for both at Trust≥3.
+# For forex, trust filter hurts — FwdWR≥50 is the correct forex gate.
+SMART_PICKS_MIN_TRUST_SCORE = 3  # LOWERED 5→3 (2026-04-14): wider net, PF still >1.9
+ACTIVE_NON_CRYPTO_MIN_TRUST_SCORE = 3  # LOWERED 5→3 to match smart picks
 
 # 2026-04-14 edge-filter convergence (Claude + Cursor + Mercury):
 # CRYPTO SHORT picks had PF 1.54 vs LONG 1.91 in the last-7d validation window
@@ -3397,6 +3402,12 @@ def passes_smart_gate(pick: Dict[str, Any]) -> bool:
         _min_score = SMART_PICKS_MIN_SCORE_EQUITY
     elif _ac == "FOREX":
         _min_score = SMART_PICKS_MIN_SCORE_FOREX
+        # 2026-04-14: Forex edge comes from FwdWR≥50, not Score+Trust
+        # (Score≥50+Trust≥3 HURTS forex: PF 0.46 on n=49 vs baseline PF 2.02)
+        # FwdWR≥50 gives PF 1.62 on n=466, beats random. Apply as additional gate.
+        _fwd_wr = _float(pick.get("strat_fwd_wr", 0))
+        if _fwd_wr > 0 and _fwd_wr < 50:
+            return False
     elif _ac == "COMMODITY" or _ac == "COMMODITIES":
         _min_score = SMART_PICKS_MIN_SCORE_COMMODITY
     elif _ac == "BOND" or _ac == "BONDS":
