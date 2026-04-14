@@ -5131,7 +5131,15 @@ def _normalize_pick(raw, source_system: str, status: str = "OPEN") -> dict:
                     "plPercent",
                     raw.get(
                         "unrealized_pnl_pct",
-                        raw.get("_resolved_pnl_pct", raw.get("pnl_dollar", 0)),
+                        # 2026-04-14: goldmine_stocks closed_trades.json reports
+                        # final_return_pct (e.g. -1.66, +11.88) — add it to the
+                        # fallback chain so goldmine closes get real PnL instead
+                        # of defaulting to 0 (which made every goldmine WIN look
+                        # like a flat trade in the strategy leaderboard).
+                        raw.get(
+                            "final_return_pct",
+                            raw.get("_resolved_pnl_pct", raw.get("pnl_dollar", 0)),
+                        ),
                     ),
                 ),
             ),
@@ -5606,6 +5614,12 @@ def _extract_picks(data):
             "forward_signals",
             "closedPicks",
             "closed_picks",
+            # 2026-04-14: goldmine_stocks closed_trades.json uses "trades" as the
+            # top-level key. Without this entry, _extract_picks returned [] and
+            # all 85 goldmine closed trades were silently dropped — meaning the
+            # strategy leaderboard never saw goldmine, fwd_trades stayed 0,
+            # and goldmine picks could never satisfy hc_filter Gate 4.
+            "trades",
         ):
             if key in data and isinstance(data[key], list) and data[key]:
                 picks = data[key]
@@ -12230,6 +12244,27 @@ def generate():
         )
     except Exception as e:
         print(f"  [DUPLICATE TAG] Failed (non-fatal): {e}")
+
+    # ── SPORTS leak guard ──
+    # SPORTS/BETTING picks are not trading picks — they should never reach the
+    # audit dashboard trading view. Upstream goldmine_unified merges sports
+    # betting picks into the same active list as trading picks, so the client
+    # has been dropping them at data-load via [sports-filter]. That client-side
+    # workaround wastes payload bytes and creates a 1-frame flicker. Drop them
+    # here, at the last possible moment before serialization, so no consumer
+    # has to deal with them.
+    try:
+        _sports_classes = {"SPORTS", "BETTING", "SPORT", "BET"}
+        _before = len(payload["picks"]["active"])
+        payload["picks"]["active"] = [
+            _p for _p in payload["picks"]["active"]
+            if str(_p.get("asset_class") or "").upper() not in _sports_classes
+        ]
+        _after = len(payload["picks"]["active"])
+        if _before != _after:
+            log.info("  [sports-filter] dropped %d SPORTS picks from active feed", _before - _after)
+    except Exception as _e:  # noqa: BLE001
+        log.warning("sports filter failed (non-fatal): %s", _e)
 
     payload_json = json.dumps(payload, indent=2, default=str)
     _write_text_file(out_path, payload_json)
