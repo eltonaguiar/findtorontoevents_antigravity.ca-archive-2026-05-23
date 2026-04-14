@@ -22,7 +22,7 @@ Claude’s correction: **+13 points** to reach strict-edge EQUITY, not +3.
 
 | Pick | Score | Trust | fwdN | fwdWR | Gap to **strict** HC | Notes |
 |------|-------|-------|------|-------|------------------------|--------|
-| **META** | 37 | 5 | 746 | 46.8% | **+13 score** | Only plausible near-term **EQUITY** candidate; investigate `multi_asset_copytrader` score path |
+| **META** | 37 (pre-fix snapshot) | 5 | 746 | 46.8% | Was **+13** to strict edge; **mitigation shipped** — re-score on next dashboard gen | Root cause: conf **0.60** + LONG stacked **-22**; see `META_SCORE_TRACE` |
 | **COST** | 34 | 4 | 4 | 25% | Score, trust, fwdN, fwdWR, compound | Not recoverable without major lift |
 | **Goldmine cluster** | 45 | 4 | 0→85\* | →21.2%\* | **+5 score & trust compound** (Gate 2) **and** WR &lt; 45% (Gate 5) | Forward fix exposes truth; does not pass WR floor |
 | **regime_terminal** | ~30 | 5 | 20 | 40% | Score + WR | Gate 5 |
@@ -40,6 +40,7 @@ Claude’s correction: **+13 points** to reach strict-edge EQUITY, not +3.
 - [x] **Document META +13 vs +3** and strict vs base HC distinction (`docs/HC_COPYTRADER_PM_VALIDATION_2026-04-14.md`, this file).
 - [x] **Copy-trader / PM by asset class** snapshot (2× `multi_asset_copytrader` EQUITY; 4× PM CRYPTO; all PM fail **Gate 4** with `strat_fwd_trades=0`).
 - [x] **Diagnostic tool** — `tools/_hc_noncrypto_diagnostic.py` for post-deploy re-runs.
+- [x] **META score root-cause + fix** — traced stacked **`conf_danger_zone` (-10)** + **`long_deadzone_combo` (-12)** on `confidence=0.60` + LONG; shipped **EQUITY forward-proven mitigation** in `audit_trail/quality_gates.py` (`_equity_forward_proven_mitigates_conf_deadzone`). See **`docs/META_SCORE_TRACE_2026-04-14.md`**. Tests: `tests/test_quality_gates.py` (`equity_forward_proven_*`).
 
 ### Post-deploy verification (any peer — ~after next dashboard regen)
 
@@ -60,11 +61,11 @@ Claude’s correction: **+13 points** to reach strict-edge EQUITY, not +3.
 
 **Why deferred:** Same *symptom* as goldmine (`strat_fwd_trades == 0`), different *fix*: goldmine had a file + key fix; PM has **no** closed file and needs a **new** tracking pipeline.
 
-### multi_asset_copytrader score depression (follow-up session)
+### multi_asset_copytrader score depression
 
-- [ ] Trace **META** (and **COST**) through `_apply_score_penalties` / `passes_active_gate` — `audit_trail/quality_gates.py` (~2042–2053 copytrader stale, ~2074+ non-crypto floor, `_SOURCE_SYSTEM_SCORES["multi_asset_copytrader"]` = **+5** at ~3083).
-- [ ] Compare **dashboard** score to **raw** pick in `copy_trader_intel/data/multi_asset_picks.json` (or scored export) to see **where** points drop.
-- [ ] Decide: calibration vs exempt vs penalty tuning (ship only with review).
+- [x] **META** — traced to **conf 0.60** + **LONG** penalties; **EQUITY + forward-validated + n≥50 + WR≥45%** mitigation **shipped** (see above).
+- [ ] **COST** / thin forward — still low; no change unless strategy improves.
+- [ ] Optional: compare **dashboard** score to **raw** in `copy_trader_intel/data/multi_asset_picks.json` for regression audits.
 
 ### Policy / product (human decision)
 

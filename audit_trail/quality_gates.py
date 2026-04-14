@@ -1424,6 +1424,22 @@ def _trade_rr(pick: Dict[str, Any]) -> float:
     return 0.0
 
 
+def _equity_forward_proven_mitigates_conf_deadzone(pick: Dict[str, Any]) -> bool:
+    """EQUITY rows with validated forward history: conf 0.60–0.69 is a weak proxy.
+
+    Otherwise `conf_danger_zone` and `long_deadzone_combo` stack (-22) on picks that
+    already show strong strategy-level forward WR (e.g. multi_asset_copytrader META).
+    Requires large-n, above-floor WR — same spirit as HC Gate 5.
+    """
+    if str(pick.get("asset_class", "") or "").upper() != "EQUITY":
+        return False
+    if not pick.get("forward_validated"):
+        return False
+    n = _effective_forward_trades(pick)
+    wr = _effective_forward_wr_ratio(pick)
+    return n >= 50 and wr >= 0.45
+
+
 def _extract_final_score(pick: Dict[str, Any]) -> tuple[float, bool]:
     """Return (score_value, has_explicit_score_field).
 
@@ -1901,9 +1917,15 @@ def _apply_score_penalties(pick: Dict[str, Any]) -> None:
         score -= 3
         penalties.append(f"conf_below_avg({conf:.2f}):-3")
     elif 0.60 <= conf < 0.65:
-        # 37.9% WR, ~flat avgPnL = DANGER ZONE
-        score -= 10
-        penalties.append(f"conf_danger_zone({conf:.2f}):-10")
+        # 37.9% WR, ~flat avgPnL = DANGER ZONE — unless EQUITY + proven forward book
+        if _equity_forward_proven_mitigates_conf_deadzone(pick):
+            score -= 3
+            penalties.append(
+                f"conf_below_avg_equity_forward_proven({conf:.2f}):-3"
+            )
+        else:
+            score -= 10
+            penalties.append(f"conf_danger_zone({conf:.2f}):-10")
     elif conf < 0.60:
         # 42.7% WR, ~flat avgPnL
         score -= 3
@@ -2172,8 +2194,13 @@ def _apply_score_penalties(pick: Dict[str, Any]) -> None:
         score -= 25
         penalties.append(f"long_overconf_combo({conf:.2f}):-25")
     elif direction in ("LONG", "BUY") and 0.60 <= conf < 0.70:
-        score -= 12
-        penalties.append(f"long_deadzone_combo({conf:.2f}):-12")
+        if _equity_forward_proven_mitigates_conf_deadzone(pick):
+            penalties.append(
+                f"long_deadzone_exempt_equity_forward_proven(conf={conf:.2f}):+0"
+            )
+        else:
+            score -= 12
+            penalties.append(f"long_deadzone_combo({conf:.2f}):-12")
 
     # LONG + LOW TRUST combo — 36.2% WR on 506 picks
     if direction in ("LONG", "BUY") and 0 < trust_score <= 3:

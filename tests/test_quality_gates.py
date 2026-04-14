@@ -531,3 +531,56 @@ def test_normalize_exit_reason_parameterized_passthrough() -> None:
     pick3 = {"exit_reason": "TIME_EXIT (7d)", "pnl_pct": 0.5}
     assert normalize_exit_reason(pick3) == "TIME_EXIT"
 
+
+def _meta_like_equity_pick(**overrides):
+    """Minimal fields matching dashboard META / multi_asset_copytrader shape."""
+    ts = datetime.now(timezone.utc).isoformat()
+    p = {
+        "id": "test-meta-equity-forward-proven",
+        "symbol": "META",
+        "asset_class": "EQUITY",
+        "source_system": "multi_asset_copytrader",
+        "strategy": "stocks_ema_golden_cross",
+        "status": "OPEN",
+        "direction": "LONG",
+        "score": 52,
+        "elite_score": 52,
+        "confidence": 0.60,
+        "trust_score": 5,
+        "trust_label": "MODERATE",
+        "entry_price": 634.53,
+        "take_profit": 703.06,
+        "stop_loss": 600.26,
+        "timestamp": ts,
+        "forward_validated": True,
+        "strat_fwd_trades": 746,
+        "strat_fwd_wr": 46.8,
+    }
+    p.update(overrides)
+    return p
+
+
+def test_equity_forward_proven_skips_conf_danger_and_long_deadzone() -> None:
+    """META-like: conf 0.60 + LONG no longer stacks -22 when forward book is proven."""
+    p = _meta_like_equity_pick()
+    qg._apply_score_penalties(p)
+    pens = p.get("_penalties") or []
+    joined = " ".join(str(x) for x in pens)
+    assert "conf_below_avg_equity_forward_proven" in joined
+    assert "long_deadzone_exempt_equity_forward_proven" in joined
+    assert "conf_danger_zone(0.60)" not in joined
+    assert "long_deadzone_combo(0.60)" not in joined
+
+
+def test_equity_forward_unproven_still_gets_conf_danger_and_long_deadzone() -> None:
+    p = _meta_like_equity_pick(
+        forward_validated=False,
+        strat_fwd_trades=0,
+        strat_fwd_wr=None,
+    )
+    qg._apply_score_penalties(p)
+    pens = p.get("_penalties") or []
+    joined = " ".join(str(x) for x in pens)
+    assert "conf_danger_zone(0.60)" in joined
+    assert "long_deadzone_combo(0.60)" in joined
+
