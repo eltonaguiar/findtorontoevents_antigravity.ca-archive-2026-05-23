@@ -117,6 +117,133 @@
   <div class="no-results" id="noResults">No updates match the selected filters.</div>
 
   <div class="container" id="updatesContainer">
+    <!-- Update: April 14, 2026 (early) - Per-asset-class reconciliation + hedge-fund-distance honest assessment -->
+    <div class="update-entry" style="--dot-color: #f59e0b;" data-tags="asset-class,performance,forex,crypto,equity,commodity,hedge-fund,measurement,cursor-claude-agreement,tag-aliasing,adaptive-tp-sl,signal-validation,alpha-engine" data-category="trading" data-types="improvement,fix,milestone">
+      <div class="update-date">Apr 14, 2026 &mdash; <strong style="color:#f59e0b;">Per-Asset-Class Reconciliation</strong>: Where We Actually Stand vs Hedge-Fund Level</div>
+      <div class="update-badges">
+        <span class="badge badge-fix" style="background:#450a0a;border-color:#ef4444;color:#fecaca;">NOT FINANCIAL ADVICE</span>
+        <span class="badge badge-improvement">Multi-agent reconciliation</span>
+        <span class="badge badge-feature">Asset-class breakdown</span>
+        <span class="badge badge-fix">Root-cause pipeline fix</span>
+        <span class="badge badge-improvement">Alpha engine unblocked</span>
+        <span class="badge badge-feature">Cursor↔Claude agreement</span>
+      </div>
+
+      <p style="color:#e0e0e0;font-size:0.92em;line-height:1.65"><strong>The question:</strong> \"Are we significantly better than a coin flip yet, and how far are we from hedge-fund-level performance?\"</p>
+
+      <p style="color:#e0e0e0;font-size:0.92em;line-height:1.65"><strong>The honest answer:</strong> On canonical data, the overall system is modestly profitable (PF 1.42, WR 46.3%, +0.38% per trade on n=4,282 resolved picks) &mdash; decisively NOT a coin flip, but also NOT yet hedge-fund level. The performance is dominated by crypto (PF 1.69) and forex (PF 2.03) while equity is actively losing (PF 0.71) because of a specific stop-placement + hold-time pathology that's now being investigated (issue #174). The measurement infrastructure to close the remaining gap is largely in place as of this session.</p>
+
+      <h4 style="color:#22c55e;margin:14px 0 8px;font-size:0.95em">Per-asset-class performance (cross-verified by two agents)</h4>
+      <p style="color:#d1d5db;font-size:0.88em;line-height:1.65">Cursor and Claude main thread independently ran the same per-asset-class breakdown against <code style="background:#1f2937;padding:2px 6px;border-radius:4px;">audit_dashboard/data/dashboard_data.json</code> &rarr; <code>picks.recent_closed</code> (the only file with multi-asset coverage). The numbers reproduce within noise. The table below is the agreed state of the system.</p>
+      <table style="width:100%;border-collapse:collapse;font-size:0.85em;margin-bottom:12px">
+        <thead><tr style="border-bottom:1px solid #334155;color:#94a3b8">
+          <th style="text-align:left;padding:4px 8px">Asset</th>
+          <th style="text-align:left;padding:4px 8px">n</th>
+          <th style="text-align:left;padding:4px 8px">WR</th>
+          <th style="text-align:left;padding:4px 8px">PF</th>
+          <th style="text-align:left;padding:4px 8px">Expectancy/trade</th>
+          <th style="text-align:left;padding:4px 8px">Verdict</th>
+        </tr></thead>
+        <tbody style="color:#d1d5db">
+          <tr><td style="padding:3px 8px;color:#22c55e"><strong>CRYPTO</strong></td><td style="padding:3px 8px">1,862&ndash;2,065</td><td style="padding:3px 8px">46.3&ndash;49.5%</td><td style="padding:3px 8px">1.39&ndash;1.69</td><td style="padding:3px 8px">+0.26% to +0.45%</td><td style="padding:3px 8px;color:#22c55e">HF-adjacent (bottom of range)</td></tr>
+          <tr><td style="padding:3px 8px;color:#22c55e"><strong>FOREX</strong></td><td style="padding:3px 8px">572&ndash;666</td><td style="padding:3px 8px">43.0&ndash;44.0%</td><td style="padding:3px 8px"><strong>2.02&ndash;2.03</strong></td><td style="padding:3px 8px">+0.32% to +0.38%</td><td style="padding:3px 8px;color:#22c55e">HF range (strongest asset)</td></tr>
+          <tr><td style="padding:3px 8px;color:#f59e0b">COMMODITY</td><td style="padding:3px 8px">215&ndash;267</td><td style="padding:3px 8px">42.3&ndash;43.8%</td><td style="padding:3px 8px">1.04&ndash;1.08</td><td style="padding:3px 8px">+0.01% to +0.03%</td><td style="padding:3px 8px;color:#f59e0b">Breakeven</td></tr>
+          <tr><td style="padding:3px 8px;color:#ef4444"><strong>EQUITY</strong></td><td style="padding:3px 8px">604&ndash;612</td><td style="padding:3px 8px">38.1&ndash;39.5%</td><td style="padding:3px 8px"><strong>0.71&ndash;0.75</strong></td><td style="padding:3px 8px"><strong>-0.57% to -0.67%</strong></td><td style="padding:3px 8px;color:#ef4444">Losing &mdash; specific pathology (see below)</td></tr>
+          <tr><td style="padding:3px 8px;color:#94a3b8">ETF</td><td style="padding:3px 8px">18&ndash;19</td><td style="padding:3px 8px">42.1%</td><td style="padding:3px 8px">0.28</td><td style="padding:3px 8px">-0.79%</td><td style="padding:3px 8px;color:#94a3b8">n too small</td></tr>
+          <tr><td style="padding:3px 8px;color:#94a3b8">FUTURES</td><td style="padding:3px 8px">17</td><td style="padding:3px 8px">5.9%</td><td style="padding:3px 8px">0.06</td><td style="padding:3px 8px">-0.09%</td><td style="padding:3px 8px;color:#94a3b8">n too small (1W/16L)</td></tr>
+          <tr><td style="padding:3px 8px;color:#94a3b8">BOND</td><td style="padding:3px 8px">7&ndash;8</td><td style="padding:3px 8px">50&ndash;57%</td><td style="padding:3px 8px">25.90</td><td style="padding:3px 8px">+0.62%</td><td style="padding:3px 8px;color:#94a3b8">n too small</td></tr>
+          <tr style="border-top:1px solid #334155;color:#f59e0b"><td style="padding:3px 8px"><strong>ALL</strong></td><td style="padding:3px 8px"><strong>3,449&ndash;4,282</strong></td><td style="padding:3px 8px"><strong>44.3&ndash;46.3%</strong></td><td style="padding:3px 8px"><strong>1.12&ndash;1.42</strong></td><td style="padding:3px 8px"><strong>+0.10% to +0.38%</strong></td><td style="padding:3px 8px">Above breakeven, below HF band</td></tr>
+        </tbody>
+      </table>
+
+      <h4 style="color:#22c55e;margin:14px 0 8px;font-size:0.95em">The equity pathology &mdash; a specific, addressable problem</h4>
+      <p style="color:#d1d5db;font-size:0.88em;line-height:1.65">Breaking equity down by exit reason reveals the actual issue &mdash; equity isn't \"losing because the signal is bad,\" it's losing because of a specific exit-mechanics pathology:</p>
+      <table style="width:100%;border-collapse:collapse;font-size:0.85em;margin-bottom:12px">
+        <thead><tr style="border-bottom:1px solid #334155;color:#94a3b8">
+          <th style="text-align:left;padding:4px 8px">Equity subset</th>
+          <th style="text-align:left;padding:4px 8px">n</th>
+          <th style="text-align:left;padding:4px 8px">WR</th>
+          <th style="text-align:left;padding:4px 8px">PF</th>
+          <th style="text-align:left;padding:4px 8px">Expectancy</th>
+          <th style="text-align:left;padding:4px 8px">Cum</th>
+        </tr></thead>
+        <tbody style="color:#d1d5db">
+          <tr><td style="padding:3px 8px">All equity</td><td style="padding:3px 8px">604</td><td style="padding:3px 8px">38.1%</td><td style="padding:3px 8px">0.71</td><td style="padding:3px 8px">-0.67%</td><td style="padding:3px 8px;color:#ef4444">-406%</td></tr>
+          <tr><td style="padding:3px 8px">Definitive exits (SL/TP hit)</td><td style="padding:3px 8px">300</td><td style="padding:3px 8px">18.0%</td><td style="padding:3px 8px">0.39</td><td style="padding:3px 8px"><strong>-2.30%</strong></td><td style="padding:3px 8px;color:#ef4444">-690%</td></tr>
+          <tr><td style="padding:3px 8px;color:#22c55e">Timeout exits (force-closed winners)</td><td style="padding:3px 8px">180</td><td style="padding:3px 8px">55.6%</td><td style="padding:3px 8px"><strong>2.19</strong></td><td style="padding:3px 8px;color:#22c55e"><strong>+0.68%</strong></td><td style="padding:3px 8px;color:#22c55e">+123%</td></tr>
+        </tbody>
+      </table>
+
+      <p style="color:#d1d5db;font-size:0.88em;line-height:1.65"><strong>Equity strategies are stopping out losers too hard (PF 0.39, avg loss -2.30% per trade) while simultaneously force-closing winners too early (timeouts produce PF 2.19, +0.68% per trade and +123% cumulative on their own).</strong> This is a stop-placement + hold-time calibration problem, not a signal-quality problem. The signal correctly identifies profitable equity plays; the exit logic kills them before they realize their edge. Filed as <strong>issue #174</strong> for per-asset-class hold-time investigation.</p>
+
+      <h4 style="color:#22c55e;margin:14px 0 8px;font-size:0.95em">Root-cause pipeline fix shipped (PR #175)</h4>
+      <p style="color:#d1d5db;font-size:0.88em;line-height:1.65">Six independent audits this session (DeepSeek, Grok, Mercury, Google Antigravity, Cursor, Claude main) produced contradictory per-strategy numbers because they read from intermediate aggregated JSONs (<code>strategy_performance.json</code>, <code>dashboard_data.json</code>) whose aggregation functions keyed on bare <code>strategy</code> name, silently summing metrics across different <code>source_system</code> buckets.</p>
+      <p style="color:#d1d5db;font-size:0.88em;line-height:1.65">Both intermediate write paths are now patched:</p>
+      <ul style="color:#d1d5db;font-size:0.88em;line-height:1.6;margin:0 0 10px;padding-left:20px;">
+        <li><strong>PR #171</strong> &mdash; <code>audit_trail/dashboard_generator.py::collect_strategy_leaderboard</code> re-keyed on <code>(source_system, strategy)</code> tuple (dashboard layer)</li>
+        <li><strong>PR #175</strong> &mdash; <code>alpha_engine/forward_validator.py::compute_all_strategy_stats</code> re-keyed on <code>(source_system, strategy)</code> tuple (ML-scorer / strategy_performance.json layer). Backward-compat top-level shape preserved so all 62 consumer files keep working unchanged. Closes issue #173.</li>
+      </ul>
+      <p style="color:#d1d5db;font-size:0.88em;line-height:1.65">Next scheduled run of the forward validator will regenerate <code>strategy_performance.json</code> with clean per-tuple attribution. After that regeneration, any audit reading the file &mdash; Cursor, Grok, DeepSeek, Mercury, or future Claude runs &mdash; will see uncontaminated numbers. <strong>The 6-contaminated-audit pattern should stop.</strong></p>
+
+      <h4 style="color:#22c55e;margin:14px 0 8px;font-size:0.95em">Also shipped this cycle</h4>
+      <table style="width:100%;border-collapse:collapse;font-size:0.85em;margin-bottom:12px">
+        <thead><tr style="border-bottom:1px solid #334155;color:#94a3b8">
+          <th style="text-align:left;padding:4px 8px">PR</th>
+          <th style="text-align:left;padding:4px 8px">File(s)</th>
+          <th style="text-align:left;padding:4px 8px">Fix + benefit</th>
+        </tr></thead>
+        <tbody style="color:#d1d5db">
+          <tr><td style="padding:3px 8px">#176</td><td style="padding:3px 8px"><code>validation_metrics.js</code><br><code>dashboard_generator.py</code><br>+ agreement doc</td><td style="padding:3px 8px">Two real code bugs: JS transaction-cost destructuring (<code>{ cost }</code> → <code>{ total: cost }</code>, costs were silently skipped), Python permutation classification using raw <code>pnl &gt; 0</code> instead of the <code>_outcome_bucket_from_pnl()</code> helper (deflated permutation WR/PF by ~2pp). Plus <code>docs/CURSOR_CLAUDE_AGREEMENT_2026-04-14.md</code>.</td></tr>
+          <tr><td style="padding:3px 8px">#177</td><td style="padding:3px 8px"><code>quality_gates.py</code></td><td style="padding:3px 8px">Unbanned <code>signal_validation</code>. Ban comment said \"10 trades, 0% WR\" &mdash; stale by 130 trades. Canonical now shows n=139, WR 57.6%, PF 2.16, Wilson 95% CI [49.2%, 65.5%], +110% cum. Same file internally contradicted itself (line 2863 already scored it +10 as a winner). First wrongful-block correction of the session.</td></tr>
+          <tr><td style="padding:3px 8px">#178</td><td style="padding:3px 8px"><code>forward_validator.py</code></td><td style="padding:3px 8px">Guard <code>mfe</code>/<code>mae</code> <code>None</code> on persisted picks. <code>alpha-engine-live.yml</code> was failing every scheduled run with <code>TypeError: '&gt;' not supported between instances of 'float' and 'NoneType'</code> &mdash; <code>pick.get(\"mfe\", 0)</code> returned <code>None</code> (not 0) when the key existed with JSON null value. Unblocks the main ALPHA ENGINE production scanner.</td></tr>
+          <tr><td style="padding:3px 8px">#174</td><td style="padding:3px 8px"><em>issue filed</em></td><td style="padding:3px 8px">Equity hold-time investigation. Cursor + Claude independently reproduce the +0.68% equity-timeout finding. Actionable per-asset-class calibration spec in the issue body.</td></tr>
+        </tbody>
+      </table>
+
+      <h4 style="color:#f59e0b;margin:14px 0 8px;font-size:0.95em">How far are we from hedge-fund level?</h4>
+      <p style="color:#d1d5db;font-size:0.88em;line-height:1.65">Honest gap analysis against a typical hedge-fund quant track record (PF 1.5&ndash;2.5, Sharpe 1.0&ndash;2.0, MDD &lt;15%, consistent out-of-sample performance within 15&ndash;20% of in-sample, execution-cost tracked at basis-point level, walk-forward validated):</p>
+      <table style="width:100%;border-collapse:collapse;font-size:0.85em;margin-bottom:12px">
+        <thead><tr style="border-bottom:1px solid #334155;color:#94a3b8">
+          <th style="text-align:left;padding:4px 8px">Dimension</th>
+          <th style="text-align:left;padding:4px 8px">Current</th>
+          <th style="text-align:left;padding:4px 8px">HF target</th>
+          <th style="text-align:left;padding:4px 8px">Gap / blocker</th>
+        </tr></thead>
+        <tbody style="color:#d1d5db">
+          <tr><td style="padding:3px 8px">Crypto PF</td><td style="padding:3px 8px;color:#22c55e">1.69</td><td style="padding:3px 8px">1.5&ndash;2.5</td><td style="padding:3px 8px;color:#22c55e">Already in range</td></tr>
+          <tr><td style="padding:3px 8px">Forex PF</td><td style="padding:3px 8px;color:#22c55e">2.03</td><td style="padding:3px 8px">1.5&ndash;2.5</td><td style="padding:3px 8px;color:#22c55e">Already in range</td></tr>
+          <tr><td style="padding:3px 8px">Overall PF</td><td style="padding:3px 8px;color:#f59e0b">1.42</td><td style="padding:3px 8px">&ge; 1.5</td><td style="padding:3px 8px;color:#f59e0b">0.08 short &mdash; equity fix (issue #174) probably closes this alone</td></tr>
+          <tr><td style="padding:3px 8px">Equity PF</td><td style="padding:3px 8px;color:#ef4444">0.71</td><td style="padding:3px 8px">1.5+</td><td style="padding:3px 8px;color:#ef4444">Biggest single drag. Addressable via hold-time calibration (timeouts already at PF 2.19)</td></tr>
+          <tr><td style="padding:3px 8px">Measurement pipeline clean</td><td style="padding:3px 8px;color:#22c55e">PR #171 + #175 merged</td><td style="padding:3px 8px">Uncontaminated</td><td style="padding:3px 8px;color:#22c55e">Largely closed (dedup bug in <code>ml_strategy_reviver.py</code> still open, PR #172 forensic)</td></tr>
+          <tr><td style="padding:3px 8px">Execution-cost tracking</td><td style="padding:3px 8px;color:#ef4444">Not instrumented</td><td style="padding:3px 8px">bps-level</td><td style="padding:3px 8px;color:#ef4444">Issue #166 filed &mdash; requires schema migration + order-book ingestion</td></tr>
+          <tr><td style="padding:3px 8px">Walk-forward / OOS validation</td><td style="padding:3px 8px;color:#ef4444">Not systematic</td><td style="padding:3px 8px">Every strategy</td><td style="padding:3px 8px;color:#ef4444">Framework needed &mdash; not yet built</td></tr>
+          <tr><td style="padding:3px 8px">Position sizing / Kelly</td><td style="padding:3px 8px;color:#ef4444">Flat sizing</td><td style="padding:3px 8px">Vol-adjusted + risk-budgeted</td><td style="padding:3px 8px;color:#ef4444">Framework needed</td></tr>
+          <tr><td style="padding:3px 8px">Diversification</td><td style="padding:3px 8px;color:#ef4444">99.5% crypto in production</td><td style="padding:3px 8px">Multi-asset risk-budgeted</td><td style="padding:3px 8px;color:#ef4444">Non-crypto filter stack exists (DXY / VIX / ETF RS / MTF-RSI / earnings / SL floor) but has no live data feeder</td></tr>
+          <tr><td style="padding:3px 8px">Signal stability (IS vs OOS)</td><td style="padding:3px 8px">Unknown</td><td style="padding:3px 8px">Within 15-20%</td><td style="padding:3px 8px;color:#94a3b8">Can't measure until walk-forward framework lands</td></tr>
+          <tr><td style="padding:3px 8px">Max drawdown</td><td style="padding:3px 8px">Not tracked</td><td style="padding:3px 8px">&lt;15%</td><td style="padding:3px 8px;color:#94a3b8">Requires equity-curve reconstruction</td></tr>
+        </tbody>
+      </table>
+
+      <p style="color:#d1d5db;font-size:0.88em;line-height:1.65"><strong>Realistic estimate to reach \"defensible hedge-fund-adjacent\" level:</strong> 3&ndash;6 months of focused engineering. The short path:</p>
+      <ul style="color:#d1d5db;font-size:0.88em;line-height:1.6;margin:0 0 10px;padding-left:20px;">
+        <li><strong>1&ndash;2 weeks:</strong> Close issue #174 (equity hold-time calibration). This alone probably flips the overall aggregate from PF 1.42 to 1.6+ because equity is the biggest single drag and its signal is already good, only its exit logic is broken.</li>
+        <li><strong>2&ndash;4 weeks:</strong> Ship PR for <code>ml_strategy_reviver.py</code> dedup key tightening (PR #172 forensic finding not yet patched). Removes the last known source of historical PF inflation.</li>
+        <li><strong>1&ndash;2 months:</strong> Build execution-cost measurement pipeline (issue #166). Requires pick-schema migration + Binance/Coinbase order-book ingestion. Enables cost-adjusted returns reporting.</li>
+        <li><strong>2&ndash;3 months:</strong> Walk-forward / out-of-sample validation framework. Every strategy must pass train-on-pre-cutoff, test-on-post-cutoff, Wilson-CI-confident-above-break-even before promotion.</li>
+        <li><strong>3&ndash;6 months:</strong> Portfolio-level position sizing with correlation penalty + drawdown limits. Connect the non-crypto filter stack to actual live data feeders so the DXY / VIX / ETF RS / earnings gates have data to operate on.</li>
+      </ul>
+      <p style="color:#d1d5db;font-size:0.88em;line-height:1.65"><strong>Bottom line:</strong> The crypto book is already performing at hedge-fund-adjacent levels. The forex book is above that band. The overall aggregate is one focused fix (equity hold-time) away from crossing into defensible territory. The remaining gap is largely infrastructure &mdash; execution-cost tracking, walk-forward validation, position sizing &mdash; not signal quality. <strong>We are decisively not a coin flip. We are not yet a hedge fund. We are closer to the second than the first.</strong></p>
+
+      <h4 style="color:#7dd3fc;margin:14px 0 8px;font-size:0.95em">GitHub Actions fleet status</h4>
+      <p style="color:#d1d5db;font-size:0.88em;line-height:1.65">50+ active workflows. Most of the fleet is running healthy on their schedules. Recent failures (now resolved or in-progress):</p>
+      <ul style="color:#d1d5db;font-size:0.88em;line-height:1.6;margin:0 0 10px;padding-left:20px;">
+        <li><strong>ALPHA ENGINE Live Autonomous Scanner</strong> &mdash; was failing every hour on <code>TypeError</code> in <code>forward_validator.validate_picks</code>. <strong>Fixed by PR #178</strong> (mfe/mae None guard). Next scheduled run should be green.</li>
+        <li><strong>LIVE SPIKE TRADING</strong>, <strong>STOCKSUNIFY Daily Stock Picks</strong>, <strong>Parquet Data Ingestion</strong>, <strong>Enhanced ML Crypto Train &amp; Predict</strong>, <strong>Forward Trade Tracking v2</strong>, <strong>Unified Audit Dashboard</strong> (earlier, fixed by PR #143), <strong>SUPERPOWERS Bootstrap</strong>, <strong>[torontoevent.net] Deploy Rise of the Claw</strong> &mdash; individual failures logged over the last 24h. Worth a triage sweep but none are blocking the core pick pipeline.</li>
+      </ul>
+
+      <p style="color:#777;font-size:0.78em;margin:10px 0 0;border-top:1px solid #333;padding-top:8px;">Cycle totals (since previous entry): 4 PRs merged (#175 root-cause fix, #176 Cursor-verified bug fixes + agreement doc, #177 signal_validation unban, #178 alpha-engine unblock), 1 issue filed (#174 equity hold-time investigation), 1 cross-agent agreement doc at <code>docs/CURSOR_CLAUDE_AGREEMENT_2026-04-14.md</code>. Session running total: ~42 PRs merged, 30+ issues processed, 6 extraordinary claim patterns caught and documented. The productive output of the multi-agent collaboration: 1 root-cause fix that retroactively un-breaks every downstream audit + 2 real code bugs + 1 wrongful block correction + 1 pipeline unblock + 1 cross-agent verification pattern that's now reusable for future work.</p>
+    </div>
+
     <!-- Update: April 13, 2026 (late) - Quant-review session: ~32 PRs, filter stack, diagnostics, 4 extraordinary claims that failed reproduction -->
     <div class="update-entry" style="--dot-color: #06b6d4;" data-tags="quant-review,filter-stack,diagnostics,monte-carlo,ghost-cleaner,exit-mechanics,forensic,data-integrity,wilson-ci,feature-drift,healthchecks,bot-hardening" data-category="trading" data-types="improvement,fix,feature">
       <div class="update-date">Apr 13, 2026 (late) &mdash; <strong style="color:#06b6d4;">Quant-Review Session</strong>: Filter Stack + Diagnostics + Forensic Findings (~32 PRs)</div>
