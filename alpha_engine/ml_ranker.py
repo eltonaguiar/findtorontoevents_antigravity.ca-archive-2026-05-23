@@ -7,7 +7,7 @@ to predict win probability for new signals. CatBoost is optional (graceful
 skip if not installed) and uses ordered boosting (has_time=True) for
 time-series-aware gradient boosting without temporal leakage.
 
-Features: 39 engineered features per signal (32 base + 7 chi-squared validated
+Features: 40 engineered features per signal (33 base + 7 chi-squared validated
 technical indicators from Phase 13), pruned to ~15-20 via Boruta
 feature selection (Phase 9). Boruta uses shadow features + Random Forest
 to identify truly predictive features (Kursa & Rudnicki, 2010). Results
@@ -207,34 +207,6 @@ USE_REGRESSION = False
 _REGRESSION_SIGMOID_STEEPNESS = 20.0
 
 
-# ---------------------------------------------------------------------------
-# System stats cache from audit dashboard (fallback for strategy_win_rate etc.)
-# When the ephemeral SQLite DB has no history for a strategy, we fall back to
-# the last audit dashboard payload which has win_rate/sharpe/closed_picks for
-# all 114 systems. This fixes strategy_win_rate and strategy_sharpe being 0
-# for live scoring (0% activation -> ~80% activation).
-# ---------------------------------------------------------------------------
-_SYSTEM_STATS: dict[str, dict] = {}
-try:
-    _stats_path = Path(__file__).resolve().parent.parent / "audit_trail" / "data" / "dashboard_payload.json"
-    if _stats_path.exists():
-        with open(_stats_path) as _f:
-            _payload = json.load(_f)
-        for _sys in _payload.get("systems", []):
-            _name = _sys.get("name", "")
-            _wr_raw = _sys.get("win_rate", 0) or 0
-            # dashboard_payload stores win_rate as 0-100; normalize to 0-1
-            _wr = _wr_raw / 100.0 if _wr_raw > 1 else _wr_raw
-            _SYSTEM_STATS[_name] = {
-                "win_rate": _wr,
-                "sharpe": float(_sys.get("sharpe", 0) or 0),
-                "closed_picks": int(_sys.get("closed_picks", 0) or 0),
-                "profit_factor": float(_sys.get("profit_factor", 1.0) or 1.0),
-            }
-        del _payload
-except Exception:
-    pass
-
 
 # ---------------------------------------------------------------------------
 # Timestamp helpers for time-of-day features
@@ -350,27 +322,34 @@ class MLSignalRanker:
     # itself rather than predicting it. See Phase 11 audit (2026-03-19).
     # ---------------------------------------------------------------------------
     LEAKY_FEATURES = {
+        "strategy_encoded",      # LEAKED: hash-based strategy ID acts as source proxy (quan_engine hash=0.857)
         "entry_vs_optimal",     # LEAKED: requires knowing post-entry price path
         "hold_duration_hours",  # LEAKED: only known when trade closes
         "mfe_pct",              # LEAKED: max favorable excursion = best P/L during trade
         "mae_pct",              # LEAKED: max adverse excursion = worst P/L during trade
+        "strategy_win_rate",    # LEAKED: aggregate stat acts as strategy identity proxy
+        "strategy_sharpe",      # LEAKED: same - strategy identity proxy (r=0.952 with strategy_win_rate)
+        "strategy_closed_picks", # LEAKED: same - strategy identity proxy (correlates with source)
+        "sl_distance_pct",      # LEAKED: source proxy (quan_engine mean=0.007, live mean=0.061; source AUC=0.92)
+        "tp_distance_pct",      # LEAKED: source proxy (quan_engine mean=0.014, live mean=0.107; source AUC=0.81)
+        "rr_asymmetry",          # LEAKED: derived from tp/sl distances (source AUC=0.85)
+        "risk_reward",          # LEAKED: source proxy (quan_engine mean=2.03, live mean=1.62; source AUC=0.86)
+        "risk_reward_raw",      # LEAKED: same data as risk_reward (source AUC=0.86); both have 0.0 model importance
     }
 
     FEATURES = [
         # === Core features (populated in 342/342 closed picks) ===
-        "strategy_encoded",     # hash-based strategy ID: hash(name) % 100 / 100
         # category_encoded DROPPED (Phase 14): zero importance, Boruta-rejected
         "confidence",           # strategy's raw confidence
         # rsi_at_entry DROPPED (Phase 14): zero importance, only 17% real data
         "volume_ratio",         # volume vs 20d average (22/342, rest imputed to 1.0)
-        "risk_reward",          # TP/SL ratio (342/342)
+        # risk_reward DROPPED (Phase 18): source proxy (quan_engine mean=2.03, live mean=1.62; source AUC=0.86)
         # atr_at_entry DROPPED (Phase 14): redundant (corr=1.0 with hour_x_vol)
         # regime_encoded DROPPED (Phase 14): zero importance, Boruta-rejected
-        "direction_encoded",    # LONG=1, SHORT=-1 (NEW -- 342/342)
-        # === Strategy performance features (from compute_strategy_stats) ===
-        "strategy_win_rate",    # strategy's historical win rate
-        "strategy_sharpe",      # strategy's historical Sharpe
-        "strategy_closed_picks", # how many picks this strategy has closed
+        "direction_encoded",    # LONG=1, SHORT=-1 (342/342) — NOTE: 84.7% importance, borderline source proxy (kept because removal drops AUC below random; see Phase 18 Round 5)
+        # === Strategy performance features REMOVED (Phase 18) ===
+        # strategy_win_rate, strategy_sharpe, strategy_closed_picks moved to LEAKY_FEATURES
+        # They act as strategy identity proxies causing AUC=1.0 (3 quan_engine strats have unique stat triplets)
         # === Time-of-day features (Task 2 -- from timestamp, 342/342) ===
         "hour_utc",             # hour of signal (0-23 normalized to 0-1)
         "hour_sin",             # sin(2*pi*hour/24) -- cyclic encoding
@@ -379,9 +358,6 @@ class MLSignalRanker:
         # is_weekend DROPPED (Phase 14): zero importance, Boruta-rejected
         "hour_x_vol",           # hour_sin * atr_pct (time-volatility interaction)
         # === Volatility/trade structure features (Task 3 -- from entry/TP/SL) ===
-        "sl_distance_pct",      # stop-loss distance as % of entry (342/342)
-        "tp_distance_pct",      # take-profit distance as % of entry (342/342)
-        "rr_asymmetry",         # (tp_dist - sl_dist) / (tp_dist + sl_dist), trade shape
         # === Regime interaction features REMOVED (Phase 12 -- dead features) ===
         # rsi_x_regime, vol_ratio_x_regime, momentum_x_regime, bb_x_regime,
         # hour_x_regime, atr_x_regime, direction_x_regime -- these multiplied
@@ -410,7 +386,7 @@ class MLSignalRanker:
         "close_to_vwap",        # Deviation of close from VWAP [approx], default 0
         "garman_klass_vol",     # GK volatility: 0.5*ln(H/L)^2 - (2ln2-1)*ln(C/O)^2
         "fng_gradient",         # Fear & Greed rate of change (not absolute), default 0
-        "risk_reward_raw",      # Raw risk-reward from strategy (capped at 10), default 1.5
+        # risk_reward_raw DROPPED (Phase 18): source proxy (source AUC=0.86), same data as risk_reward
         # === Chi-squared validated technical features (Phase 13 -- 92.4% XGBoost accuracy) ===
         "mom30",                # 30-period momentum [-0.5, 0.5], default 0.0
         "rsi30",                # 30-period RSI (Wilder) [0, 1], default 0.5
@@ -419,6 +395,9 @@ class MLSignalRanker:
         "stoch_d30",            # 3-period SMA of %K30 [0, 1], default 0.5
         "cci20_norm",           # CCI 20 normalized [-1, 1], default 0.0
         "williams_r",           # Williams %R 14 [-1, 0], default -0.5
+        # === BTC correlation & regime features (Phase 17 -- strongest missing predictor) ===
+        "btc_correlation",      # Correlation with BTC returns [-1, 1], default 0.8
+        "btc_24h_change_norm",  # BTC 24h price change / 10 (10%% cap) [-1, 1], default 0.0
     ]
 
     CATEGORY_MAP = {"crypto": 0, "forex": 1, "stock": 2, "penny": 3, "meme": 4}
@@ -560,6 +539,13 @@ class MLSignalRanker:
                 _augmented = augment_training_data(_live_picks, _bt_picks)
                 # Convert augmented picks to DataFrame rows matching df columns
                 _bt_only = [p for p in _augmented if p.get("source") == "backtest"]
+                # Phase 18: cap backtest augmentation to max 1x live count to prevent
+                # quan_engine dominance (84% of data) which causes source identity leakage
+                _max_bt = len(df)  # current df = live picks only at this point
+                if len(_bt_only) > _max_bt:
+                    import random
+                    random.seed(42)
+                    _bt_only = random.sample(_bt_only, _max_bt)
                 if _bt_only:
                     _bt_df = pd.DataFrame(_bt_only)
                     # Align columns -- only keep columns that exist in the original df
@@ -665,13 +651,17 @@ class MLSignalRanker:
 
         # --- Drop features that are 80%+ zero or NaN (uninformative) ---
         _active_features = list(self.FEATURES)
+        # Pad _active_features if X has more columns than FEATURES
+        # (happens after backtest bridge augmentation adds extra columns)
+        while len(_active_features) < X.shape[1]:
+            _active_features.append(f"feat_{len(_active_features)}")
         _keep_mask = []
         _dropped_features = []
         for i in range(X.shape[1]):
             col = X[:, i]
             zero_or_nan_pct = (np.sum((col == 0) | np.isnan(col))) / len(col)
             if zero_or_nan_pct >= 0.80:
-                _dropped_features.append(_active_features[i] if i < len(_active_features) else f"feat_{i}")
+                _dropped_features.append(_active_features[i])
             else:
                 _keep_mask.append(i)
         if _dropped_features:
@@ -716,12 +706,31 @@ class MLSignalRanker:
         # 80/20 chronological split with embargo gap (Phase 11 -- prevents
         # temporal leakage at the train/val boundary). The embargo discards
         # 2% of samples between train and val to decorrelate adjacent trades.
-        embargo_size = max(1, int(len(X) * 0.02))
+        # Phase 18: source-stratified split to prevent AUC inflation when one source
+        # dominates training and another dominates validation.
+        from sklearn.model_selection import StratifiedShuffleSplit
+        # 80/20 boundary (also used when val set is too small — see below)
         split_idx = int(len(X) * 0.8)
-        val_start = min(split_idx + embargo_size, len(X))
-        X_train, X_val = X[:split_idx], X[val_start:]
-        y_train, y_val = y[:split_idx], y[val_start:]
-        w_train = barrier_weights[:split_idx]
+        _source_arr = np.array(["quan_engine" if s == "quan_engine" else "live"
+                                 for s in self._source_list]) if hasattr(self, "_source_list") else None
+        if _source_arr is not None and len(np.unique(_source_arr)) > 1:
+            # Stratify by source so both train and val contain proportionally
+            # similar quan_engine/live mixes
+            _sss = StratifiedShuffleSplit(n_splits=1, test_size=0.2, random_state=42)
+            _train_idx, _val_idx = next(_sss.split(X, _source_arr))
+            # Sort indices to preserve approximate chronological order within each set
+            _train_idx = np.sort(_train_idx)
+            _val_idx = np.sort(_val_idx)
+            X_train, X_val = X[_train_idx], X[_val_idx]
+            y_train, y_val = y[_train_idx], y[_val_idx]
+            w_train = barrier_weights[_train_idx]
+        else:
+            # Fallback: chronological split
+            embargo_size = max(1, int(len(X) * 0.02))
+            val_start = min(split_idx + embargo_size, len(X))
+            X_train, X_val = X[:split_idx], X[val_start:]
+            y_train, y_val = y[:split_idx], y[val_start:]
+            w_train = barrier_weights[:split_idx]
         if len(X_val) < 5:
             # Fallback: if embargo ate too many val samples, skip embargo
             X_val = X[split_idx:]
@@ -1371,9 +1380,7 @@ class MLSignalRanker:
             w_new_list = []
 
             for pick in new_picks:
-                strat = pick.get("strategy", "")
-                stats = db.compute_strategy_stats(strat)
-                feat = self._signal_to_features(pick, stats)
+                feat = self._signal_to_features(pick)
                 if feat is not None:
                     X_new_list.append(feat)
                     label, weight = _compute_triple_barrier_label(pick)
@@ -2038,22 +2045,9 @@ class MLSignalRanker:
         labels = []
         sample_weights = []
         regression_targets = []  # Phase 9: raw pnl_pct values
-
-        # Get strategy stats for strategy-level features
-        stats_cache: dict[tuple[str, str], dict] = {}  # (strat, cutoff_time)
+        _source_list = []  # Phase 18: track data source for stratified split
 
         for _, row in df.iterrows():
-            strat = row["strategy"]
-            # Use signal timestamp as cutoff for historical stats
-            signal = row.to_dict()
-            cutoff_ts = _parse_signal_ts(signal)
-            cutoff_str = cutoff_ts.isoformat() if cutoff_ts else None
-            cache_key = (strat, cutoff_str)
-            if cache_key not in stats_cache:
-                stats_cache[cache_key] = db.compute_strategy_stats(strat, cutoff_time=cutoff_ts)
-
-            stats = stats_cache[cache_key]
-
             # Build enriched signal dict from row + extra_json
             signal = row.to_dict()
             extra_json_raw = signal.pop("extra_json", None)
@@ -2071,9 +2065,10 @@ class MLSignalRanker:
                 except (json.JSONDecodeError, TypeError, ValueError):
                     pass
 
-            feat = self._signal_to_features(signal, stats)
+            feat = self._signal_to_features(signal)
             if feat is not None:
                 features_list.append(feat)
+                _source_list.append(signal.get("source", "live"))
                 # Triple-barrier labeling (Phase 6):
                 #   +1: TP hit / profitable
                 #    0: expired / uncertain
@@ -2081,8 +2076,13 @@ class MLSignalRanker:
                 # With asymmetric sample weights
                 label, weight = _compute_triple_barrier_label(row.to_dict())
                 labels.append(label)
-                # Apply source weight: backtest picks get 0.3x, live gets 1.0x
-                _source_w = float(signal.get("source_weight", 1.0) or 1.0)
+                # Phase 18: down-weight quan_engine picks to prevent source identity
+                # leakage that caused AUC=1.0. quan_engine has 84% share with 66% loss rate.
+                _source = str(signal.get("source", "live")).lower()
+                if _source == "quan_engine":
+                    _source_w = 0.1  # 10x down-weight
+                else:
+                    _source_w = float(signal.get("source_weight", 1.0) or 1.0)
                 sample_weights.append(weight * _source_w)
 
                 # Phase 9: capture raw pnl_pct for regression target
@@ -2129,13 +2129,13 @@ class MLSignalRanker:
         elif minority_pct < 30:
             print(f"  [ML] NOTE: Moderate class imbalance -- minority class is {minority_pct:.1f}%")
 
+        self._source_list = _source_list
         return np.array(features_list), binary_labels, np.array(sample_weights)
 
     # Direction encoding map
     DIRECTION_MAP = {"BUY": 1, "LONG": 1, "SELL": -1, "SHORT": -1}
 
-    def _signal_to_features(self, signal: dict,
-                            strategy_stats: Optional[dict] = None) -> Optional[np.ndarray]:
+    def _signal_to_features(self, signal: dict) -> Optional[np.ndarray]:
         """Convert a signal dict to a feature vector.
 
         Phase 5: only uses features that have real data in closed picks.
@@ -2347,22 +2347,6 @@ class MLSignalRanker:
             _obi_accel = _safe(signal.get("obi_acceleration"), 0.0)
             _obi_accel = max(-1.0, min(1.0, float(_obi_accel)))
 
-            # --- Phase 12: Strategy stats with _SYSTEM_STATS fallback ---
-            # When strategy_stats (from DB) has no data, fall back to audit
-            # dashboard payload cache. This fixes 0% activation -> ~80%.
-            _ss = strategy_stats or {}
-            _ss_wr = _ss.get("win_rate")
-            _ss_sharpe = _ss.get("sharpe")
-            _ss_closed = _ss.get("closed_picks")
-            # Fall back to _SYSTEM_STATS if DB stats are missing/zero
-            if (_ss_wr is None or _ss_wr == 0) and strat in _SYSTEM_STATS:
-                _fallback = _SYSTEM_STATS[strat]
-                _ss_wr = _ss_wr or _fallback.get("win_rate", 0.5)
-                _ss_sharpe = _ss_sharpe or _fallback.get("sharpe", 0)
-                _ss_closed = _ss_closed or _fallback.get("closed_picks", 0)
-            _strat_wr = float(_ss_wr or 0.5)
-            _strat_sharpe_norm = min(max(float(_ss_sharpe or 0), -3), 3) / 3.0
-            _strat_closed_norm = min(int(_ss_closed or 0), 100) / 100.0
 
             # --- Phase 12: New features from OHLCV/strategy data ---
             _close_to_vwap = _safe(_extra_dict.get("vwap_deviation") or signal.get("vwap_deviation"), 0.0)
@@ -2396,25 +2380,18 @@ class MLSignalRanker:
                     _fng_val = 50.0
             _fng_gradient = _safe(_extra_dict.get("fng_gradient") or signal.get("fng_gradient"), 0.0)
             _fng_gradient = max(-1.0, min(1.0, _fng_gradient))
-
-            _rr_raw = _safe(signal.get("risk_reward") or signal.get("_rr"), 1.5)
-            _rr_raw = min(_rr_raw, 10.0) / 10.0  # normalize: cap at 10
-
             feat = [
                 # === Core features ===
-                sum(ord(c) for c in str(strat)) % 100 / 100.0,  # deterministic encoding: stable across Python sessions
                 # category_encoded DROPPED (Phase 14)
                 float(signal.get("confidence", 0.5) or 0.5),
                 # rsi_at_entry DROPPED (Phase 14)
                 _vol_ratio_norm,
-                min(float(signal.get("risk_reward", 1.5) or 1.5), 5.0) / 5.0,
+                # risk_reward REMOVED (Phase 18): source proxy AUC=0.86
                 # atr_at_entry DROPPED (Phase 14): redundant with hour_x_vol
                 # regime_encoded DROPPED (Phase 14)
                 self.DIRECTION_MAP.get(direction, 0),  # direction_encoded
-                # === Strategy performance features (Phase 12: _SYSTEM_STATS fallback) ===
-                _strat_wr,
-                _strat_sharpe_norm,
-                _strat_closed_norm,
+                # === Strategy performance features REMOVED (Phase 18) ===
+                # _strat_wr, _strat_sharpe_norm, _strat_closed_norm removed — strategy identity proxies
                 # === Time-of-day features (Task 2) ===
                 hour / 23.0,                                       # hour_utc
                 math.sin(2 * math.pi * hour / 24.0),              # hour_sin
@@ -2423,9 +2400,10 @@ class MLSignalRanker:
                 # is_weekend DROPPED (Phase 14)
                 math.sin(2 * math.pi * hour / 24.0) * atr_pct,   # hour_x_vol
                 # === Volatility/trade structure (Task 3) ===
-                min(sl_dist_pct, 0.2),                             # sl_distance_pct
-                min(tp_dist_pct, 0.5),                             # tp_distance_pct
-                max(-1.0, min(1.0, rr_asym)),                     # rr_asymmetry
+                # sl_distance_pct, tp_distance_pct REMOVED (Phase 18) -- source proxies
+                # quan_engine mean sl=0.007, tp=0.014; live mean sl=0.061, tp=0.107
+                # Source predictability AUC=0.92. Info captured by removed rr_asymmetry + risk_reward_raw.
+                # rr_asymmetry REMOVED (Phase 18) -- derived from removed TP/SL, source proxy AUC=0.85
                 # === Outcome features REMOVED (Phase 11 -- leaky, caused AUC=1.0) ===
                 # entry_vs_optimal, hold_duration_hours, mfe_pct, mae_pct
                 # are only available AFTER a trade closes -- using them to predict
@@ -2458,7 +2436,7 @@ class MLSignalRanker:
                 _close_to_vwap,                                      # close_to_vwap [-1, 1]
                 _gk_vol,                                             # garman_klass_vol [0, 1]
                 _fng_gradient,                                       # fng_gradient [-1, 1]
-                _rr_raw,                                             # risk_reward_raw (capped at 10, normalized)
+                # risk_reward_raw REMOVED (Phase 18): source proxy AUC=0.86
                 # === Chi-squared validated technical features (Phase 13) ===
                 max(-0.5, min(0.5, _safe(signal.get("mom30") or mf.get("mom30"), 0.0))),           # mom30 [-0.5, 0.5]
                 max(0.0, min(1.0, _safe(signal.get("rsi30") or mf.get("rsi30"), 0.5))),           # rsi30 [0, 1]
@@ -2531,7 +2509,7 @@ class MLSignalRanker:
         the meta-labeling gate and downstream consumers.
         """
         if self.is_trained and self.model is not None:
-            feat = self._signal_to_features(signal, strategy_stats)
+            feat = self._signal_to_features(signal)
             if feat is not None:
                 # Feature alignment check: warn if feature count drifts from training
                 # When Boruta is active, feat has full FEATURES length (39) but
