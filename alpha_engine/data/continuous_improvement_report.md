@@ -1,18 +1,19 @@
 # Continuous Improvement Report
 
-Generated: 2026-04-14T09:10:51.810006+00:00
+Generated: 2026-04-14T11:04:13.975044+00:00
 
 ## Topline
-- Open positions: 160
-- Price coverage: 87.5%
-- Open average PnL: 3.5747%
-- Directional correctness: 50.0%
+- Open positions: 162
+- Price coverage: 86.42%
+- Open average PnL: 4.1628%
+- Directional correctness: 49.29%
 - Regime: BULLISH
 
 ## Alerts
 - [CRITICAL] PORTFOLIO_DRAWDOWN_BREACH: Paper portfolio derivatives hit 10.15% drawdown
-- [HIGH] PEER_STALE: alpha_engine data is stale (27176.8m old)
-- [HIGH] PEER_STALE: paper_trading data is stale (55469.9m old)
+- [HIGH] PEER_STALE: alpha_engine data is stale (27290.2m old)
+- [HIGH] PEER_STALE: copy_trader_intel data is stale (93.9m old)
+- [HIGH] PEER_STALE: paper_trading data is stale (55583.3m old)
 - [HIGH] STRATEGY_DECAY: ml_enhanced_POLUSDT_1d_B_lightgbm is a rehabilitation candidate (WR 18.75%, PF 0.064, Sharpe -18.509)
 - [MEDIUM] PEER_DIRECTION_CONFLICT: Peer systems disagree on BTCUSDT ({'LONG': 6, 'SHORT': 3})
 
