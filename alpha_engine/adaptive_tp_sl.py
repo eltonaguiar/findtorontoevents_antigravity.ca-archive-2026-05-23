@@ -60,14 +60,16 @@ DEFAULTS = {
     "forex":     {"tp_pct": 0.003, "sl_pct": 0.002},   # 0.3% TP, 0.2% SL
     "equity":    {"tp_pct": 0.03,  "sl_pct": 0.02},    # 3% TP, 2% SL
     "stock":     {"tp_pct": 0.03,  "sl_pct": 0.02},
-    "commodity": {"tp_pct": 0.03,  "sl_pct": 0.02},
+    "etf":       {"tp_pct": 0.02,  "sl_pct": 0.015},   # 2% TP, 1.5% SL — ETFs move slower than single stocks
+    "commodity": {"tp_pct": 0.025, "sl_pct": 0.018},
+    "futures":   {"tp_pct": 0.025, "sl_pct": 0.018},
     "on-chain":  {"tp_pct": 0.03,  "sl_pct": 0.02},   # Tightened to R:R 1.5 sweet spot
 }
 
 # Default ATR % by category (for normalization fallback)
 DEFAULT_ATR_PCT = {
-    "crypto": 3.0, "forex": 0.3, "equity": 1.5, "stock": 1.5,
-    "commodity": 2.0, "on-chain": 3.0,
+    "crypto": 3.0, "forex": 0.3, "equity": 1.5, "stock": 1.5, "etf": 1.2,
+    "commodity": 2.0, "futures": 1.8, "on-chain": 3.0,
 }
 
 # In-memory cache of adaptive levels (loaded from JSON or computed)
@@ -147,9 +149,178 @@ def _load_closed_picks() -> list:
 
 
 def _normalize_category(cat: str) -> str:
-    cat = (cat or "crypto").lower().strip()
-    mapping = {"onchain": "crypto", "etf": "equity", "bond": "equity", "futures": "commodity"}
+    """Normalize a category string to one of the known buckets.
+
+    NOTE: an empty/unknown input is returned as an empty string rather than
+    silently defaulting to "crypto". Callers that need a fallback must supply
+    it explicitly (typically via _infer_asset_class_from_symbol). The old
+    default-to-crypto behaviour caused forex/equity/commodity picks to be
+    treated and tagged as crypto downstream (see PR #159 investigation).
+    """
+    cat = (cat or "").lower().strip()
+    if not cat or cat in ("unknown", "none", "null"):
+        return ""
+    # Pass-through mapping — do NOT collapse non-crypto classes into crypto.
+    # (Historical bug: "etf"/"bond"/"futures" were coerced to equity/commodity
+    # which was fine here, but "onchain" was coerced to crypto which is still
+    # correct because on-chain signals are always crypto assets.)
+    mapping = {
+        "onchain": "crypto",
+        "on-chain": "crypto",
+        "on_chain": "crypto",
+        "stock": "equity",
+        "stocks": "equity",
+        "fx": "forex",
+        "fiat": "forex",
+        "metal": "commodity",
+        "metals": "commodity",
+        "energy": "commodity",
+        "ag": "commodity",
+        "future": "futures",
+        "bond": "equity",
+        "bonds": "equity",
+    }
     return mapping.get(cat, cat)
+
+
+# ---------------------------------------------------------------------------
+# Asset-class inference from symbol
+# ---------------------------------------------------------------------------
+# Mirrors the rules used by tools/data_integrity/_common.classify_asset()
+# (PR #145) extended to the full 6-class taxonomy. Inlined here rather than
+# imported so this module stays self-contained and free of cross-package
+# cycles. Covers: CRYPTO, FOREX, EQUITY, COMMODITY, FUTURES, ETF.
+
+# Canonical class → category mapping (upper → lower)
+_CLASS_TO_CATEGORY = {
+    "CRYPTO": "crypto",
+    "FOREX": "forex",
+    "EQUITY": "equity",
+    "COMMODITY": "commodity",
+    "FUTURES": "futures",
+    "ETF": "etf",
+}
+
+# Explicit ETF ticker set (top-traded US ETFs). Kept small and extensible.
+_ETF_TICKERS = {
+    "SPY", "QQQ", "IWM", "DIA", "VTI", "VOO", "VEA", "VWO", "EEM", "EFA",
+    "XLF", "XLE", "XLK", "XLV", "XLI", "XLY", "XLP", "XLU", "XLB", "XLRE",
+    "TLT", "IEF", "SHY", "LQD", "HYG", "AGG", "BND", "GLD", "SLV", "USO",
+    "UNG", "ARKK", "ARKG", "ARKW", "SQQQ", "TQQQ", "UVXY", "VXX",
+}
+
+# Yahoo-style / Barchart-style futures suffix markers (=F and ! root codes)
+# and common commodity futures root symbols.
+_COMMODITY_ROOTS = {
+    "GC", "SI", "HG", "PL", "PA",          # metals
+    "CL", "BZ", "NG", "HO", "RB", "XRB",  # energy
+    "ZC", "ZS", "ZW", "ZM", "ZL", "KC",    # grains / softs
+    "CC", "CT", "SB", "OJ", "LE", "HE", "GF",  # softs / livestock
+}
+_EQUITY_INDEX_FUTURES_ROOTS = {
+    "ES", "NQ", "YM", "RTY", "MES", "MNQ", "MYM", "M2K",
+    "EMD", "VX",
+}
+_INTEREST_RATE_FUTURES_ROOTS = {
+    "ZB", "ZN", "ZF", "ZT", "UB", "TN", "GE", "SR3", "SR1",
+}
+
+# Common major/minor FX pairs (6-char). USDT/USDC are crypto stables, not FX.
+_FX_QUOTE_CCYS = {
+    "USD", "EUR", "GBP", "JPY", "CHF", "CAD", "AUD", "NZD",
+    "SEK", "NOK", "DKK", "SGD", "HKD", "MXN", "ZAR", "TRY",
+    "PLN", "CZK", "HUF", "CNH",
+}
+
+
+def _infer_asset_class_from_symbol(symbol: str) -> str:
+    """Infer asset class ("CRYPTO"/"FOREX"/"EQUITY"/"COMMODITY"/"FUTURES"/"ETF")
+    from a raw symbol string. Returns "CRYPTO" only for real crypto patterns
+    (quote in USDT/USDC/BUSD, or BTC/ETH base) — NOT as a silent catch-all.
+
+    Unknown symbols fall through to "EQUITY" (the safest non-crypto default),
+    because the ledgers' biggest historical data-quality problem was the
+    opposite — everything being smeared to CRYPTO. An EQUITY misclassification
+    is loud (wrong TP/SL scale, obvious in dashboards) whereas a CRYPTO
+    misclassification was silent.
+    """
+    if not symbol:
+        return "EQUITY"
+    s = str(symbol).strip().upper()
+    if not s:
+        return "EQUITY"
+
+    # --- Explicit ETF list (checked before equity) ---
+    if s in _ETF_TICKERS:
+        return "ETF"
+
+    # --- Futures: Yahoo "=F" suffix or TradingView "!" suffix ---
+    # Examples: GC=F, ES=F, CL1!, NQ1!, ESM2024
+    if s.endswith("=F") or s.endswith("!"):
+        root = s.split("=", 1)[0].rstrip("!")
+        # Strip trailing digits / month codes (ES1, ESM24, CL202412)
+        base = "".join(ch for ch in root if ch.isalpha())
+        if base in _EQUITY_INDEX_FUTURES_ROOTS or base in _INTEREST_RATE_FUTURES_ROOTS:
+            return "FUTURES"
+        if base in _COMMODITY_ROOTS:
+            return "COMMODITY"
+        # Unknown futures root: treat as FUTURES (generic)
+        return "FUTURES"
+
+    # --- Crypto: stablecoin or major-base suffixes ---
+    #   BTCUSDT, ETHUSDC, SOLBUSD, 1000PEPEUSDT, …
+    for stable in ("USDT", "USDC", "BUSD", "TUSD", "DAI", "FDUSD"):
+        if s.endswith(stable) and len(s) > len(stable):
+            return "CRYPTO"
+    # Bare BTC/ETH bases (e.g. "BTC", "ETH", "BTC/USD" normalised earlier)
+    if s in ("BTC", "ETH", "SOL", "XRP", "ADA", "DOGE", "BNB", "LTC", "DOT"):
+        return "CRYPTO"
+    # Crypto "/" pairs like BTC/USDT
+    if "/" in s:
+        base, _, quote = s.partition("/")
+        if quote in ("USDT", "USDC", "BUSD") or base in ("BTC", "ETH"):
+            return "CRYPTO"
+        if quote in _FX_QUOTE_CCYS and base in _FX_QUOTE_CCYS:
+            return "FOREX"
+
+    # --- Forex: 6-char ccy/ccy pair (EURUSD, GBPJPY, …) ---
+    if len(s) == 6 and s[:3] in _FX_QUOTE_CCYS and s[3:] in _FX_QUOTE_CCYS:
+        return "FOREX"
+    # "EUR=X" Yahoo FX convention
+    if s.endswith("=X") and len(s) >= 5:
+        return "FOREX"
+
+    # --- Equity (default non-crypto) ---
+    return "EQUITY"
+
+
+def _ensure_asset_class(pick: dict) -> tuple[str, str]:
+    """Return (asset_class_upper, category_lower) for a pick, filling in the
+    pick in place if either tag is missing/unknown. Honors existing tags.
+    """
+    ac_raw = pick.get("asset_class")
+    ac = str(ac_raw).strip().upper() if ac_raw else ""
+    if ac and ac != "UNKNOWN":
+        cat = _normalize_category(pick.get("category") or "") or _CLASS_TO_CATEGORY.get(ac, "")
+        if not cat:
+            cat = ac.lower()
+        # Backfill category if missing
+        if not pick.get("category"):
+            pick["category"] = cat
+        return ac, cat
+
+    # No (or UNKNOWN) asset_class — try category first, then symbol
+    cat_norm = _normalize_category(pick.get("category") or "")
+    if cat_norm:
+        inv = {v: k for k, v in _CLASS_TO_CATEGORY.items()}
+        ac = inv.get(cat_norm, cat_norm.upper())
+    else:
+        ac = _infer_asset_class_from_symbol(pick.get("symbol", ""))
+        cat_norm = _CLASS_TO_CATEGORY.get(ac, ac.lower())
+
+    pick["asset_class"] = ac
+    pick["category"] = cat_norm
+    return ac, cat_norm
 
 
 def _infer_direction(pick: dict) -> str:
@@ -224,7 +395,10 @@ def _extract_mfe_mae_pct(pick: dict) -> tuple:
     if atr and atr > 0:
         atr_pct = (atr / entry) * 100.0
     else:
-        norm_cat = _normalize_category(pick.get("category", "crypto"))
+        norm_cat = _normalize_category(pick.get("category") or "")
+        if not norm_cat:
+            inferred = _infer_asset_class_from_symbol(pick.get("symbol", ""))
+            norm_cat = _CLASS_TO_CATEGORY.get(inferred, "equity")
         atr_pct = DEFAULT_ATR_PCT.get(norm_cat, 3.0)
 
     if exit_price and exit_price > 0:
@@ -352,9 +526,17 @@ def _compute_strategy_levels(picks: list) -> dict:
                    or (p.get("pnl_pct") or 0) > 0)
         win_rate = wins / len(strat_picks) if strat_picks else 0.0
 
-        # Category for this strategy (majority vote)
-        cats = [_normalize_category(p.get("category", "crypto")) for p in strat_picks]
-        category = max(set(cats), key=cats.count) if cats else "crypto"
+        # Category for this strategy (majority vote). When the pick has no
+        # category, infer from its symbol rather than silently defaulting to
+        # crypto (the historical bug — see PR fix/adaptive-tp-sl-asset-class).
+        cats: list[str] = []
+        for p in strat_picks:
+            c = _normalize_category(p.get("category") or "")
+            if not c:
+                inferred = _infer_asset_class_from_symbol(p.get("symbol", ""))
+                c = _CLASS_TO_CATEGORY.get(inferred, "equity")
+            cats.append(c)
+        category = max(set(cats), key=cats.count) if cats else "equity"
 
         results[strat] = {
             "optimal_tp_pct": round(optimal_tp_pct, 6),
@@ -425,7 +607,10 @@ def _compute_symbol_levels(picks: list) -> dict:
 
         tp_sl_ratio = optimal_tp_pct / optimal_sl_pct if optimal_sl_pct > 0 else 0.0
 
-        category = _normalize_category(sym_picks[0].get("category", "crypto"))
+        category = _normalize_category(sym_picks[0].get("category") or "")
+        if not category:
+            inferred = _infer_asset_class_from_symbol(sym)
+            category = _CLASS_TO_CATEGORY.get(inferred, "equity")
         avg_atr_pct = _mean(atrs) if atrs else DEFAULT_ATR_PCT.get(category, 3.0)
 
         results[sym] = {
@@ -545,7 +730,12 @@ def get_optimal_tp_sl(
         (tp_price, sl_price) tuple
     """
     cache = _ensure_cache()
+    # Never silently default an unknown category to crypto — fall back to
+    # symbol-based inference instead (see PR fix/adaptive-tp-sl-asset-class).
     norm_cat = _normalize_category(category)
+    if not norm_cat:
+        inferred_class = _infer_asset_class_from_symbol(symbol)
+        norm_cat = _CLASS_TO_CATEGORY.get(inferred_class, "equity")
     is_short = direction.upper() == "SHORT"
 
     tp_pct = None
@@ -648,7 +838,12 @@ def apply_adaptive_tp_sl(picks: list, closed_picks: Optional[list] = None) -> li
 
         strategy = pick.get("strategy", "unknown")
         symbol = pick.get("symbol", "UNKNOWN")
-        category = pick.get("category", "crypto")
+        # Backfill asset_class / category on the pick from symbol inference
+        # when missing. This is the load-bearing fix — previously this line
+        # read `pick.get("category", "crypto")` which silently mis-tagged
+        # every forex/equity/commodity pick as crypto and propagated the bad
+        # tag into closed_picks.json / universal_resolved_picks.json.
+        _asset_class, category = _ensure_asset_class(pick)
         direction = _infer_direction(pick)
 
         tp_price, sl_price = get_optimal_tp_sl(

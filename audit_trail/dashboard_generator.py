@@ -8010,37 +8010,60 @@ def collect_strategy_leaderboard(active, closed):
             }
 
     # ── Source 2: Forward-testing from all closed picks ──
-    _strat_picks = {}  # collect per-strategy PnL series for max drawdown
-    _strat_trades = {}  # collect per-strategy trade dicts for rolling WR
+    # COLLISION-SAFE AGGREGATION (Agent F, follow-up to PR #160):
+    # Re-keyed on (source_system, strategy) tuple. Previously keyed on
+    # `strategy` alone, which caused distinct feeder systems emitting picks
+    # with the same strategy tag to collapse into one leaderboard row. See
+    # `docs/forensics/fear_greed_contrarian_collapse_2026-04-13.md` — the
+    # "st_fear_greed_contrarian 80.9% WR" figure was actually ``claude_gainer_st``
+    # picks wearing the tag, summed on top of ~60 real paper-trading picks.
+    #
+    # We also still maintain a by-name aggregation (``strats``) for display
+    # compatibility with external sources that have no ``source_system`` (BT
+    # rankings, baby-strat meta files, coinglass signals, KIMI competition),
+    # and so the legacy name-keyed lookup in ``strat_lookup`` still resolves.
+    _strat_picks = {}  # by-name PnL series (legacy, for max drawdown)
+    _strat_trades = {}  # by-name trade dicts (legacy, for rolling WR)
+    _sys_strat_picks: dict[tuple[str, str], list[float]] = {}
+    _sys_strat_trades: dict[tuple[str, str], list[dict]] = {}
+    sys_strat_rows: dict[tuple[str, str], dict] = {}
+
+    def _blank_row(name: str, source_system: str = "") -> dict:
+        return {
+            "strategy": name,
+            "source_system": source_system,
+            "bt_wr": None,
+            "bt_trades": 0,
+            "bt_sharpe": None,
+            "bt_pf": None,
+            "bt_return": None,
+            "bt_verdict": "",
+            "bt_oos_wr": None,
+            "bt_symbols_profitable": 0,
+            "bt_symbols_tested": 0,
+            "fwd_wr": None,
+            "fwd_trades": 0,
+            "fwd_wins": 0,
+            "fwd_losses": 0,
+            "fwd_avg_pnl": 0.0,
+            "fwd_total_pnl": 0.0,
+            "_win_pnl": 0.0,
+            "_loss_pnl": 0.0,
+            "systems": set(),
+            "portfolio_type": "",
+        }
+
     for pick in _filter_valid_resolved_picks(closed):
         name = pick.get("strategy", "")
         if not name:
             continue
-        if name not in strats:
-            strats[name] = {
-                "strategy": name,
-                "bt_wr": None,
-                "bt_trades": 0,
-                "bt_sharpe": None,
-                "bt_pf": None,
-                "bt_return": None,
-                "bt_verdict": "",
-                "bt_oos_wr": None,
-                "bt_symbols_profitable": 0,
-                "bt_symbols_tested": 0,
-                "fwd_wr": None,
-                "fwd_trades": 0,
-                "fwd_wins": 0,
-                "fwd_losses": 0,
-                "fwd_avg_pnl": 0.0,
-                "fwd_total_pnl": 0.0,
-                "_win_pnl": 0.0,
-                "_loss_pnl": 0.0,
-                "systems": set(),
-                "portfolio_type": "",
-            }
-        s = strats[name]
+        sys_name = pick.get("source_system", "") or ""
         pnl = pick.get("pnl_pct", 0)
+
+        # --- Legacy by-name aggregation (kept for display/lookup compat) ---
+        if name not in strats:
+            strats[name] = _blank_row(name)
+        s = strats[name]
         s["fwd_trades"] += 1
         s["fwd_total_pnl"] += pnl
         if pnl > 0:
@@ -8053,9 +8076,27 @@ def collect_strategy_leaderboard(active, closed):
             s["_loss_pnl"] += pnl
         _strat_picks.setdefault(name, []).append(pnl)
         _strat_trades.setdefault(name, []).append(pick)
-        s["systems"].add(pick.get("source_system", ""))
+        s["systems"].add(sys_name)
 
-    # Compute max drawdown per strategy from PnL series
+        # --- Collision-safe (source_system, strategy) aggregation ---
+        if sys_name:
+            sys_key = (sys_name, name)
+            if sys_key not in sys_strat_rows:
+                sys_strat_rows[sys_key] = _blank_row(name, sys_name)
+            ss = sys_strat_rows[sys_key]
+            ss["fwd_trades"] += 1
+            ss["fwd_total_pnl"] += pnl
+            if pnl > 0:
+                ss["fwd_wins"] += 1
+                ss["_win_pnl"] += pnl
+            elif pnl < 0:
+                ss["fwd_losses"] += 1
+                ss["_loss_pnl"] += pnl
+            ss["systems"].add(sys_name)
+            _sys_strat_picks.setdefault(sys_key, []).append(pnl)
+            _sys_strat_trades.setdefault(sys_key, []).append(pick)
+
+    # Compute max drawdown per strategy from PnL series (legacy by-name)
     for name, pnl_series in _strat_picks.items():
         if name in strats:
             cum = 0.0
@@ -8069,6 +8110,21 @@ def collect_strategy_leaderboard(active, closed):
                 if dd > max_dd:
                     max_dd = dd
             strats[name]["_max_dd"] = round(max_dd, 2)
+
+    # Max drawdown for (source_system, strategy) rows
+    for sys_key, pnl_series in _sys_strat_picks.items():
+        if sys_key in sys_strat_rows:
+            cum = 0.0
+            peak = 0.0
+            max_dd = 0.0
+            for p in pnl_series:
+                cum += p
+                if cum > peak:
+                    peak = cum
+                dd = peak - cum
+                if dd > max_dd:
+                    max_dd = dd
+            sys_strat_rows[sys_key]["_max_dd"] = round(max_dd, 2)
 
     # ── Source 3: Active picks count ──
     active_counts = {}
@@ -8342,8 +8398,22 @@ def collect_strategy_leaderboard(active, closed):
             s["systems"].add("backtest_arena")
 
     # ── Compute final metrics ──
+    # We finalize two logical row-sets:
+    #   1. Legacy by-name rows (``strats``) — carry BT, baby-strat, coinglass,
+    #      KIMI data merged from external sources that have no source_system.
+    #      These preserve backward-compat for any downstream lookup keyed on
+    #      strategy name alone.
+    #   2. Collision-safe per-(source_system, strategy) rows (``sys_strat_rows``) —
+    #      computed above from closed-picks forward aggregation. Each row carries
+    #      an explicit ``source_system`` field so downstream enrichment can pick
+    #      the right row when two feeder systems share a strategy tag.
     result = []
-    for name, s in strats.items():
+
+    def _finalize_row(name: str, s: dict, pnl_series_map: dict, trades_map: dict, key) -> None:
+        # Ensure every row carries a source_system field (empty string for
+        # legacy by-name rows that pre-date the re-key) so downstream
+        # consumers can rely on the schema.
+        s.setdefault("source_system", "")
         total_fwd = s["fwd_wins"] + s["fwd_losses"]
         s["fwd_wr"] = (
             round(s["fwd_wins"] / total_fwd * 100, 1) if total_fwd > 0 else None
@@ -8382,7 +8452,7 @@ def collect_strategy_leaderboard(active, closed):
         s["fwd_max_dd"] = s.pop("_max_dd", 0.0)
 
         # Omega Ratio and Tail Ratio (require 5+ closed trades with PnL series)
-        pnl_series = _strat_picks.get(name, [])
+        pnl_series = pnl_series_map.get(key, [])
         if len(pnl_series) >= 5:
             # Omega Ratio: sum of gains above threshold(0) / sum of losses below threshold(0)
             gains_sum = sum(p for p in pnl_series if p > 0)
@@ -8430,7 +8500,7 @@ def collect_strategy_leaderboard(active, closed):
         s["decay"] = decay
 
         # Rolling WR (last 10 trades) and health score
-        trades_list = _strat_trades.get(name, [])
+        trades_list = trades_map.get(key, [])
         s["fwd_last10_wr"] = (
             round(_rolling_wr(trades_list) * 100, 1) if trades_list else None
         )
@@ -8440,6 +8510,15 @@ def collect_strategy_leaderboard(active, closed):
         s["systems"] = sorted(s["systems"] - {""})
 
         result.append(s)
+
+    # Finalize legacy by-name rows (for external-source merge and legacy lookup)
+    for name, s in strats.items():
+        _finalize_row(name, s, _strat_picks, _strat_trades, key=name)
+
+    # Finalize collision-safe (source_system, strategy) rows. Each emits its
+    # own independent metrics plus an explicit ``source_system`` field.
+    for sys_key, s in sys_strat_rows.items():
+        _finalize_row(s["strategy"], s, _sys_strat_picks, _sys_strat_trades, key=sys_key)
 
     # Sort by: strategies with forward data first (by fwd_wr desc), then bt_wr desc
     result.sort(
@@ -10617,10 +10696,26 @@ def generate():
         log.warning("  Walk-forward results failed (non-fatal): %s", e)
 
     # ── Enrich active picks with strategy leaderboard stats ──
+    # Collision-safe dual lookup (Agent F, follow-up to PR #160):
+    #   * ``strat_lookup`` — legacy name-keyed (for backward compat with any
+    #     caller that falls back to strategy name alone).
+    #   * ``strat_lookup_by_sys_strat`` — preferred composite key
+    #     ``"{source_system}::{strategy}"`` so two feeder systems that share
+    #     a strategy tag get their own independent leaderboard row.
     strat_lookup: dict[str, dict] = {}
+    strat_lookup_by_sys_strat: dict[str, dict] = {}
     for s in leaderboard:
         name = (s.get("strategy") or "").strip()
         if not name:
+            continue
+        src = (s.get("source_system") or "").strip()
+        if src:
+            composite = f"{src}::{name}"
+            strat_lookup_by_sys_strat[composite] = s
+            # Don't clobber the legacy name-keyed row with per-(sys,strat)
+            # rows — we want the name key to continue to resolve to the
+            # by-name aggregate (which external BT/baby-strat sources have
+            # merged into), not to an arbitrary first-seen per-system row.
             continue
         strat_lookup[name] = s
         nk = _normalize_strategy_tooltip_key(name)
@@ -10644,7 +10739,16 @@ def generate():
 
     for pick in active + recent_closed:
         strat_name = pick.get("strategy", "")
-        lb = _resolve_leaderboard_row(strat_lookup, pick, strat_name)
+        pick_src = (pick.get("source_system") or "").strip()
+        # Prefer the collision-safe (source_system, strategy) row so picks
+        # from two different feeder systems sharing the same strategy tag
+        # don't cross-contaminate their forward stats. Fall back to the
+        # legacy name-keyed lookup if no per-system row exists.
+        lb = {}
+        if pick_src and strat_name:
+            lb = strat_lookup_by_sys_strat.get(f"{pick_src}::{strat_name}", {}) or {}
+        if not lb:
+            lb = _resolve_leaderboard_row(strat_lookup, pick, strat_name)
         pick["strat_fwd_wr"] = lb.get("fwd_wr")
         pick["strat_fwd_pf"] = lb.get("fwd_pf")
         pick["strat_fwd_trades"] = lb.get("fwd_trades", 0)
