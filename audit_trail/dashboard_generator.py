@@ -9284,9 +9284,10 @@ def collect_cross_strategy_permutations(active, closed):
                 )
                 stats["total_trades"] += 1
                 stats["total_pnl"] += pnl
-                if pnl > 0:
+                _bucket = _outcome_bucket_from_pnl(pnl)
+                if _bucket == "win":
                     stats["wins"] += 1
-                else:
+                elif _bucket == "loss":
                     stats["losses"] += 1
             # For confluence/category strategies
             elif config["category"] in ["confluence", "strict", "hybrid", "category"]:
@@ -9304,9 +9305,10 @@ def collect_cross_strategy_permutations(active, closed):
                     )
                     stats["total_trades"] += 1
                     stats["total_pnl"] += pnl
-                    if pnl > 0:
+                    _bucket = _outcome_bucket_from_pnl(pnl)
+                    if _bucket == "win":
                         stats["wins"] += 1
-                    else:
+                    elif _bucket == "loss":
                         stats["losses"] += 1
 
         # Calculate derived metrics
