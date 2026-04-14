@@ -118,6 +118,94 @@
 
   <div class="container" id="updatesContainer">
     <!-- Update: April 13, 2026 (late) - Quant-review session: ~32 PRs, filter stack, diagnostics, 4 extraordinary claims that failed reproduction -->
+    <div class="update-entry" style="--dot-color: #f59e0b;" data-tags="asset-class,performance,profit-factor,hedge-fund,data-integrity,pipeline-fix,scoring,timeout-analysis" data-category="trading" data-types="improvement,fix,milestone">
+      <div class="update-date">Apr 14, 2026 &mdash; <strong style="color:#f59e0b;">Asset-Class Performance Audit</strong>: Where We Stand vs Hedge-Fund Level</div>
+      <div class="update-badges">
+        <span class="badge badge-fix" style="background:#450a0a;border-color:#ef4444;color:#fecaca;">NOT FINANCIAL ADVICE</span>
+        <span class="badge badge-improvement">PF 1.43 crypto</span>
+        <span class="badge badge-fix">3 code bugs fixed</span>
+        <span class="badge badge-fix">Pipeline contamination found</span>
+        <span class="badge badge-improvement">1 wrongful block corrected</span>
+      </div>
+
+      <p style="color:#e0e0e0;font-size:0.92em;line-height:1.65"><strong>The goal:</strong> Verify whether our pick system has genuine positive expectancy (not a coin flip), assess performance by asset class, and measure how far we are from hedge-fund-level reliability.</p>
+
+      <h4 style="color:#22c55e;margin:14px 0 8px;font-size:0.95em">Where we stand &mdash; honest numbers from canonical data</h4>
+      <p style="color:#d1d5db;font-size:0.88em;line-height:1.65">Source: <code>universal_resolved_picks.json</code> (4,309 crypto picks, cleanest ledger). Cross-validated by two independent agents (Cursor + Claude).</p>
+      <table style="width:100%;border-collapse:collapse;font-size:0.85em;margin-bottom:12px">
+        <thead><tr style="border-bottom:1px solid #334155;color:#94a3b8">
+          <th style="text-align:left;padding:4px 8px">Metric</th>
+          <th style="text-align:left;padding:4px 8px">Our System</th>
+          <th style="text-align:left;padding:4px 8px">Coin Flip</th>
+          <th style="text-align:left;padding:4px 8px">Hedge Fund</th>
+          <th style="text-align:left;padding:4px 8px">Gap</th>
+        </tr></thead>
+        <tbody style="color:#d1d5db">
+          <tr><td style="padding:3px 8px">Win Rate</td><td style="padding:3px 8px;color:#22c55e">47.1% [45.6&ndash;48.6%]</td><td style="padding:3px 8px">50%</td><td style="padding:3px 8px">55&ndash;65%</td><td style="padding:3px 8px;color:#f59e0b">Below coin flip WR but above breakeven (38.4%) due to win/loss size asymmetry</td></tr>
+          <tr><td style="padding:3px 8px">Profit Factor</td><td style="padding:3px 8px;color:#22c55e">1.43</td><td style="padding:3px 8px">1.00</td><td style="padding:3px 8px">&ge;1.50</td><td style="padding:3px 8px;color:#f59e0b">Modestly profitable. Need +0.07 PF to reach hedge-fund floor</td></tr>
+          <tr><td style="padding:3px 8px">Expectancy</td><td style="padding:3px 8px;color:#22c55e">+0.40%/trade</td><td style="padding:3px 8px">0%</td><td style="padding:3px 8px">&ge;+0.50%</td><td style="padding:3px 8px;color:#f59e0b">Positive edge, not yet institutional grade</td></tr>
+          <tr><td style="padding:3px 8px">Avg Win / Avg Loss</td><td style="padding:3px 8px;color:#22c55e">1.61x</td><td style="padding:3px 8px">1.00x</td><td style="padding:3px 8px">&ge;2.00x</td><td style="padding:3px 8px;color:#f59e0b">Winners are 61% bigger than losers &mdash; good asymmetry</td></tr>
+          <tr><td style="padding:3px 8px">Cumulative PnL</td><td style="padding:3px 8px;color:#22c55e">+1,682%</td><td style="padding:3px 8px">0%</td><td style="padding:3px 8px">&mdash;</td><td style="padding:3px 8px;color:#22c55e">Strongly positive over 4,309 trades</td></tr>
+        </tbody>
+      </table>
+      <p style="color:#d1d5db;font-size:0.88em;line-height:1.65"><strong>Verdict:</strong> The system is <strong>not a coin flip</strong> &mdash; it&rsquo;s above breakeven by a comfortable margin (+8.7pp above the 38.4% needed). It is <strong>not yet hedge-fund grade</strong> &mdash; PF needs to go from 1.43 to 1.50+ with consistent out-of-sample validation. The biggest immediate win is extending hold times (timeout picks have PF=2.50 &mdash; we&rsquo;re force-closing winners).</p>
+
+      <h4 style="color:#22c55e;margin:14px 0 8px;font-size:0.95em">Asset-class breakdown (dashboard data, only multi-asset source)</h4>
+      <table style="width:100%;border-collapse:collapse;font-size:0.85em;margin-bottom:12px">
+        <thead><tr style="border-bottom:1px solid #334155;color:#94a3b8">
+          <th style="text-align:left;padding:4px 8px">Asset</th>
+          <th style="text-align:right;padding:4px 8px">Picks</th>
+          <th style="text-align:right;padding:4px 8px">WR</th>
+          <th style="text-align:right;padding:4px 8px">PF</th>
+          <th style="text-align:right;padding:4px 8px">Exp/trade</th>
+          <th style="text-align:right;padding:4px 8px">Cum PnL</th>
+          <th style="text-align:left;padding:4px 8px">Status</th>
+        </tr></thead>
+        <tbody style="color:#d1d5db">
+          <tr><td style="padding:3px 8px">Crypto</td><td style="text-align:right;padding:3px 8px">1,862</td><td style="text-align:right;padding:3px 8px">46.3%</td><td style="text-align:right;padding:3px 8px;color:#22c55e">1.39</td><td style="text-align:right;padding:3px 8px;color:#22c55e">+0.26%</td><td style="text-align:right;padding:3px 8px;color:#22c55e">+483%</td><td style="padding:3px 8px;color:#22c55e">Edge</td></tr>
+          <tr><td style="padding:3px 8px">Forex</td><td style="text-align:right;padding:3px 8px">666</td><td style="text-align:right;padding:3px 8px">44.0%</td><td style="text-align:right;padding:3px 8px;color:#22c55e">2.02</td><td style="text-align:right;padding:3px 8px;color:#22c55e">+0.32%</td><td style="text-align:right;padding:3px 8px;color:#22c55e">+214%</td><td style="padding:3px 8px;color:#22c55e">Strong edge (best PF)</td></tr>
+          <tr><td style="padding:3px 8px">Commodity</td><td style="text-align:right;padding:3px 8px">267</td><td style="text-align:right;padding:3px 8px">43.8%</td><td style="text-align:right;padding:3px 8px;color:#f59e0b">1.04</td><td style="text-align:right;padding:3px 8px;color:#f59e0b">+0.01%</td><td style="text-align:right;padding:3px 8px;color:#f59e0b">+4%</td><td style="padding:3px 8px;color:#f59e0b">Breakeven</td></tr>
+          <tr><td style="padding:3px 8px">Equity</td><td style="text-align:right;padding:3px 8px">612</td><td style="text-align:right;padding:3px 8px">39.5%</td><td style="text-align:right;padding:3px 8px;color:#ef4444">0.75</td><td style="text-align:right;padding:3px 8px;color:#ef4444">-0.57%</td><td style="text-align:right;padding:3px 8px;color:#ef4444">-347%</td><td style="padding:3px 8px;color:#ef4444">Losing (but timeouts are +0.63%)</td></tr>
+          <tr><td style="padding:3px 8px">ETF</td><td style="text-align:right;padding:3px 8px">18</td><td style="text-align:right;padding:3px 8px">44.4%</td><td style="text-align:right;padding:3px 8px;color:#ef4444">0.28</td><td style="text-align:right;padding:3px 8px;color:#ef4444">-0.84%</td><td style="text-align:right;padding:3px 8px;color:#ef4444">-15%</td><td style="padding:3px 8px;color:#ef4444">Losing (tiny n)</td></tr>
+          <tr><td style="padding:3px 8px">Futures</td><td style="text-align:right;padding:3px 8px">17</td><td style="text-align:right;padding:3px 8px">5.9%</td><td style="text-align:right;padding:3px 8px;color:#ef4444">0.06</td><td style="text-align:right;padding:3px 8px;color:#ef4444">-0.09%</td><td style="text-align:right;padding:3px 8px;color:#ef4444">-2%</td><td style="padding:3px 8px;color:#ef4444">Non-functional (tiny n)</td></tr>
+        </tbody>
+      </table>
+
+      <h4 style="color:#22c55e;margin:14px 0 8px;font-size:0.95em">What we fixed &amp; discovered today</h4>
+      <table style="width:100%;border-collapse:collapse;font-size:0.85em;margin-bottom:12px">
+        <thead><tr style="border-bottom:1px solid #334155;color:#94a3b8">
+          <th style="text-align:left;padding:4px 8px">Finding</th>
+          <th style="text-align:left;padding:4px 8px">Action</th>
+          <th style="text-align:left;padding:4px 8px">Impact</th>
+        </tr></thead>
+        <tbody style="color:#d1d5db">
+          <tr><td style="padding:3px 8px">Transaction costs never applied (validation_metrics.js)</td><td style="padding:3px 8px">Fixed: <code>{cost}</code> &rarr; <code>{total: cost}</code></td><td style="padding:3px 8px">Net PnL calculations now accurate</td></tr>
+          <tr><td style="padding:3px 8px">Permutation engine counted zero-PnL as losses</td><td style="padding:3px 8px">Fixed: use <code>_outcome_bucket_from_pnl()</code></td><td style="padding:3px 8px">Permutation WR/PF now consistent with headline</td></tr>
+          <tr><td style="padding:3px 8px"><code>signal_validation</code> wrongfully blocked (stale data: &ldquo;10 trades, 0% WR&rdquo;)</td><td style="padding:3px 8px">Unblocked &mdash; now 140 trades, 57.1% WR, PF 2.11</td><td style="padding:3px 8px">Winning strategy restored to live dispatch</td></tr>
+          <tr><td style="padding:3px 8px"><code>forward_validator.py</code> tag-aliasing (issue #173)</td><td style="padding:3px 8px">Fixed in PR #175 (Claude)</td><td style="padding:3px 8px">Root cause of 6 contaminated audits this session</td></tr>
+          <tr><td style="padding:3px 8px"><code>adaptive_tp_sl.py</code> asset-class defaulting to crypto</td><td style="padding:3px 8px">Fixed in PR #170 &mdash; infers from symbol</td><td style="padding:3px 8px">Non-crypto picks get correct TP/SL scaling</td></tr>
+          <tr><td style="padding:3px 8px">Timeouts are net positive (PF=2.50 on timeout picks)</td><td style="padding:3px 8px">Issue #174 filed for hold-time investigation</td><td style="padding:3px 8px">System is force-closing winners &mdash; extending hold time could boost PF</td></tr>
+          <tr><td style="padding:3px 8px">forward_validator MFE/MAE None crash</td><td style="padding:3px 8px">Fixed: guard against null mfe/mae values</td><td style="padding:3px 8px">Unblocks Alpha Engine hourly scan</td></tr>
+          <tr><td style="padding:3px 8px">91% of cumulative PnL from 2 systems</td><td style="padding:3px 8px">Documented &mdash; <code>quan_engine</code> (+1,101%) + <code>predictions</code> (+396%)</td><td style="padding:3px 8px">Concentration risk identified</td></tr>
+        </tbody>
+      </table>
+
+      <h4 style="color:#f59e0b;margin:14px 0 8px;font-size:0.95em">How far from hedge-fund level?</h4>
+      <p style="color:#d1d5db;font-size:0.88em;line-height:1.65">
+        <strong>Current state:</strong> PF 1.43, Exp +0.40%/trade. <strong>Target:</strong> PF &ge;1.50, Exp &ge;+0.50%/trade, consistent across 3+ asset classes.
+      </p>
+      <p style="color:#d1d5db;font-size:0.88em;line-height:1.65"><strong>Path to get there:</strong></p>
+      <ul style="color:#d1d5db;font-size:0.88em;line-height:1.65;margin:0 0 10px;padding-left:20px;">
+        <li><strong>Extend hold times</strong> &mdash; timeout picks have PF 2.50; force-closing is destroying value. Largest single PF improvement available.</li>
+        <li><strong>Fix equity</strong> &mdash; PF 0.75, -347%. Equity timeouts are +0.63%/trade (profitable), suggesting hold time is the problem, not signal quality.</li>
+        <li><strong>Concentrate on proven winners</strong> &mdash; <code>quan_engine</code> (PF 6.39), <code>predictions</code> (PF 2.72), <code>signal_validation</code> (PF 2.11) carry the system.</li>
+        <li><strong>Reduce losing systems</strong> &mdash; <code>ml_crypto_pred</code> (PF 0.70, -181%), <code>kimi_signal_tracking</code> (PF 0.91, -46%) are draining edge.</li>
+        <li><strong>Add walk-forward validation</strong> &mdash; every strategy should demonstrate out-of-sample PF &gt; 1.0 before live allocation.</li>
+      </ul>
+
+      <p style="color:#777;font-size:0.78em;margin:10px 0 0;border-top:1px solid #333;padding-top:8px;">PRs this session: #151 (AGENTS.md), #152 (adaptive scoring design), #153 (context ranking pipeline), #162 (session summary), #170 (adaptive_tp_sl asset class fix), #175 (forward_validator tag-aliasing fix), #176 (3 bug fixes + signal_validation unblock), #177 (signal_validation unban). Forward validator MFE/MAE crash fix included in this entry. Multi-agent collaboration: Cursor + Claude independently verified all canonical numbers. Data source rules established: <code>universal_resolved_picks.json</code> for crypto system-level, <code>dashboard_data.json</code> for multi-asset aggregates.</p>
+    </div>
+
     <div class="update-entry" style="--dot-color: #06b6d4;" data-tags="quant-review,filter-stack,diagnostics,monte-carlo,ghost-cleaner,exit-mechanics,forensic,data-integrity,wilson-ci,feature-drift,healthchecks,bot-hardening" data-category="trading" data-types="improvement,fix,feature">
       <div class="update-date">Apr 13, 2026 (late) &mdash; <strong style="color:#06b6d4;">Quant-Review Session</strong>: Filter Stack + Diagnostics + Forensic Findings (~32 PRs)</div>
       <div class="update-badges">

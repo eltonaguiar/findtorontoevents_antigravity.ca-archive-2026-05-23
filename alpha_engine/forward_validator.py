@@ -912,9 +912,13 @@ def validate_picks(active: list[dict], prices: dict[str, dict]) -> tuple[list[di
         category = pick.get("category", "crypto")
 
         # Track MFE/MAE (max favorable/adverse excursion)
-        # Guard against None values from failed price fetches
-        mfe = pick.get("mfe", 0)
-        mae = pick.get("mae", 0)
+        # Guard against None values from failed price fetches or null stored values
+        mfe = pick.get("mfe") or 0
+        mae = pick.get("mae") or 0
+        if not isinstance(mfe, (int, float)):
+            mfe = 0
+        if not isinstance(mae, (int, float)):
+            mae = 0
         if signal_type == "BUY":
             if day_high is not None:
                 mfe = max(mfe, (day_high - entry_price) / entry_price)
