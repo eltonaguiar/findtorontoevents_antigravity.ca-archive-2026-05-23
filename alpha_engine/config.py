@@ -1090,6 +1090,12 @@ INDICATOR_FAMILIES = {
     "on_chain",
     "structure",
     "volatility",
+    # Extended families — used by carry/regime/MR/community/earnings strategies
+    "carry",            # Funding rate carry, cross-exchange basis carry
+    "regime",           # Regime sentinel, adaptive regime router
+    "mean_reversion",   # Stat-arb, pairs, ratio mean-reversion strategies
+    "community",        # Community overlay signals (Myfxbook, LuxAlgo, COT)
+    "earnings",         # Earnings post-earnings-announcement drift (PEAD)
 }
 
 STRATEGY_FAMILIES: dict[str, str] = {
@@ -1171,6 +1177,23 @@ STRATEGY_FAMILIES: dict[str, str] = {
     "pentoshi_htf_structure":           "trend",
     "funding_rate_arbitrage":           "sentiment",
     "cross_exchange_basis_carry":       "carry",
+
+    # -----------------------------------------------------------------------
+    # On-chain strategies — extended (onchain_strategies.py)
+    # 2026-04-14: missing family assignments found by confluence test
+    # -----------------------------------------------------------------------
+    "nupl_zone_signal":                 "on_chain",     # NUPL zone (profit/loss)
+    "difficulty_ribbon_signal":         "on_chain",     # Difficulty ribbon compression
+    "active_address_momentum":          "on_chain",     # Active address 30d/90d MA
+
+    # -----------------------------------------------------------------------
+    # Crypto strategies — extended (crypto_strategies.py)
+    # 2026-04-14: missing family assignments found by confluence test
+    # -----------------------------------------------------------------------
+    "cumulative_rsi_signal":            "momentum",     # Cumulative RSI multi-period
+    "williams_r_sma_signal":            "momentum",     # Williams %R + SMA filter
+    "donchian_breakout_scalp":          "trend",        # Donchian channel breakout
+    "funding_rate_scalp":               "sentiment",    # Funding rate extreme scalping
 
     # -----------------------------------------------------------------------
     # Quant strategies (quant_strategies.py)
@@ -1379,6 +1402,13 @@ STRATEGY_FAMILIES: dict[str, str] = {
     "cot_positioning":                  "sentiment",
 
     # -----------------------------------------------------------------------
+    # FOREX strategies — extended (forex_strategies.py / community)
+    # 2026-04-14: missing family assignments found by confluence test
+    # -----------------------------------------------------------------------
+    "orb_breakout":                     "volatility",   # Opening range breakout
+    "asian_range_breakout":             "volatility",   # Asian session range breakout
+
+    # -----------------------------------------------------------------------
     # EQUITY_STRATEGIES -- core (equity_strategies.py)
     # -----------------------------------------------------------------------
     "momentum_factor_12m":              "momentum",
@@ -1470,6 +1500,20 @@ STRATEGY_FAMILIES: dict[str, str] = {
     "ag_liquidation_cascade_contrarian":     "momentum",
     "ag_regime_sentinel_composite":          "regime",
     "ag_rsi_pairs_arbitrage":                "mean_reversion",
+    "ag_vt_williams_r_etf":                  "mean_reversion",
+    "ag_vt_sector_rs_momentum_etf":          "momentum",
+    "ag_vt_btc_eth_ratio_mr_crypto":       "mean_reversion",
+    "ag_vt_low_vol_momentum_etf":            "momentum",
+    "ag_vt_xle_uso_ratio_mr_etf":           "mean_reversion",
+    "ag_vt_iwm_spy_ratio_mr_etf":            "mean_reversion",
+    "ag_vt_vix_spike_gld_long_etf":          "volatility",
+    "ag_vt_sol_btc_ratio_mr_crypto":        "mean_reversion",
+    "ag_vt_thematic_etf_momentum":           "momentum",
+    "ag_vt_stat_arb_gdx_slv":               "mean_reversion",
+    "ag_vt_pattern_sweep":                  "structure",
+    "ag_vt_adx_rsi2_etf":                   "momentum",
+    "ag_vt_adx_rsi2_equity":                "momentum",
+    "ag_vt_restatement_short": "sentiment",
 
     # -----------------------------------------------------------------------
     # CTA Bridge strategies (cta_bridge.py)
@@ -1534,6 +1578,14 @@ STRATEGY_FAMILIES: dict[str, str] = {
     "vt_13f_tier1_new_positions":            "sentiment",
     "vt_sc13d_activist":                     "sentiment",
     "vt_csv_edge_luxalgo_alts":              "community",
+    "vt_williams_r_etf":                     "mean_reversion",
+    "vt_sector_rs_momentum_etf":             "momentum",
+    "vt_btc_eth_ratio_mr_crypto":            "mean_reversion",
+    "vt_low_vol_momentum_etf":               "momentum",
+    "vt_xle_uso_ratio_mr_etf":               "mean_reversion",
+    "vt_iwm_spy_ratio_mr_etf":               "mean_reversion",
+    "vt_vix_spike_gld_long_etf":             "volatility",
+    "vt_sol_btc_ratio_mr_crypto":            "mean_reversion",
 }
 
 # ---------------------------------------------------------------------------
