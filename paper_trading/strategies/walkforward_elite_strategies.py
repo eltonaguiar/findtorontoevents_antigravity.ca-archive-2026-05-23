@@ -72,8 +72,13 @@ def _rsi(close: pd.Series, period: int = 14) -> pd.Series:
     # Wilder's smoothing (not SMA) — same as alpha_engine/crypto_strategies.py
     avg_gain = _wilder_ema(gain, period)
     avg_loss = _wilder_ema(loss, period)
+    # When avg_loss → 0 (no down days), RSI = 100 (not NaN)
     rs = avg_gain / avg_loss.replace(0, np.nan)
-    return 100.0 - 100.0 / (1.0 + rs)
+    rsi = 100.0 - 100.0 / (1.0 + rs)
+    # Where avg_loss==0 AND avg_gain>0: genuine "no losses" → RSI=100.
+    # Where both avg_gain==0 and avg_loss==0: insufficient data (warm-up) → NaN.
+    rsi.loc[(avg_loss == 0) & (avg_gain > 0)] = 100.0
+    return rsi
 
 
 def _atr(high: pd.Series, low: pd.Series, close: pd.Series,
