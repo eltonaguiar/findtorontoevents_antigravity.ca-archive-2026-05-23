@@ -35,8 +35,38 @@ $SITE_DAY_LIMIT   = 200;
 // 2026-04-12: added 70.53.67.18 per user directive (no more nag on /audit)
 $IP_WHITELIST = array('74.14.165.178', '70.53.67.18');
 
+// Resolve client IP (proxy/CDN-aware) so whitelist works behind Cloudflare/reverse proxies.
+function resolve_client_ip() {
+    $candidates = array();
+
+    if (isset($_SERVER['HTTP_CF_CONNECTING_IP'])) {
+        $candidates[] = $_SERVER['HTTP_CF_CONNECTING_IP'];
+    }
+    if (isset($_SERVER['HTTP_X_FORWARDED_FOR'])) {
+        $forwarded = explode(',', $_SERVER['HTTP_X_FORWARDED_FOR']);
+        if (count($forwarded) > 0) {
+            $candidates[] = trim($forwarded[0]);
+        }
+    }
+    if (isset($_SERVER['HTTP_X_REAL_IP'])) {
+        $candidates[] = $_SERVER['HTTP_X_REAL_IP'];
+    }
+    if (isset($_SERVER['REMOTE_ADDR'])) {
+        $candidates[] = $_SERVER['REMOTE_ADDR'];
+    }
+
+    foreach ($candidates as $candidate) {
+        $candidate = trim($candidate);
+        if ($candidate !== '' && filter_var($candidate, FILTER_VALIDATE_IP)) {
+            return $candidate;
+        }
+    }
+
+    return '';
+}
+
 // Get client IP
-$ip = isset($_SERVER['REMOTE_ADDR']) ? $_SERVER['REMOTE_ADDR'] : '';
+$ip = resolve_client_ip();
 if ($ip === '') {
     echo json_encode(array('ok' => false, 'error' => 'Could not determine IP'));
     exit;

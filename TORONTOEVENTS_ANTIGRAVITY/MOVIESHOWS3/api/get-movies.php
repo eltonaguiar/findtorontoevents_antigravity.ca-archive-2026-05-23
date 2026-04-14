@@ -39,9 +39,9 @@ try {
         throw new Exception('Database connection failed — check db-config.php credentials');
     }
 
-    // Main query: movies + trailers + thumbnails
+    // Return one row per movie to prevent inflated counts when multiple trailers/thumbnails exist.
     $stmt = $pdo->query("
-        (SELECT
+        SELECT
             m.id,
             m.title,
             m.type,
@@ -50,30 +50,33 @@ try {
             m.release_year,
             m.imdb_rating,
             m.tmdb_id,
-            t.youtube_id as trailer_id,
-            th.url as thumbnail
+            (
+                SELECT t.youtube_id
+                FROM trailers t
+                WHERE t.movie_id = m.id
+                  AND t.is_active = TRUE
+                  AND t.youtube_id IS NOT NULL
+                  AND t.youtube_id != ''
+                ORDER BY t.priority ASC, t.id ASC
+                LIMIT 1
+            ) AS trailer_id,
+            (
+                SELECT th.url
+                FROM thumbnails th
+                WHERE th.movie_id = m.id
+                ORDER BY th.is_primary DESC, th.id ASC
+                LIMIT 1
+            ) AS thumbnail
         FROM movies m
-        INNER JOIN trailers t ON m.id = t.movie_id
-        LEFT JOIN thumbnails th ON m.id = th.movie_id AND th.is_primary = TRUE
-        WHERE t.is_active = TRUE AND m.type = 'movie'
-        ORDER BY m.created_at DESC)
-        UNION ALL
-        (SELECT
-            m.id,
-            m.title,
-            m.type,
-            m.genre,
-            m.description,
-            m.release_year,
-            m.imdb_rating,
-            m.tmdb_id,
-            t.youtube_id as trailer_id,
-            th.url as thumbnail
-        FROM movies m
-        INNER JOIN trailers t ON m.id = t.movie_id
-        LEFT JOIN thumbnails th ON m.id = th.movie_id AND th.is_primary = TRUE
-        WHERE t.is_active = TRUE AND m.type = 'tv'
-        ORDER BY m.created_at DESC)
+        WHERE EXISTS (
+            SELECT 1
+            FROM trailers t2
+            WHERE t2.movie_id = m.id
+              AND t2.is_active = TRUE
+              AND t2.youtube_id IS NOT NULL
+              AND t2.youtube_id != ''
+        )
+        ORDER BY m.created_at DESC
     ");
 
     $movies = $stmt->fetchAll(PDO::FETCH_ASSOC);
@@ -108,9 +111,21 @@ try {
     }
     unset($movie);
 
+    $movieCount = 0;
+    $tvCount = 0;
+    foreach ($movies as $movieRow) {
+        if ($movieRow['type'] === 'movie') {
+            $movieCount++;
+        } elseif ($movieRow['type'] === 'tv') {
+            $tvCount++;
+        }
+    }
+
     echo json_encode(array(
         'success' => true,
         'count' => count($movies),
+        'movie_count' => $movieCount,
+        'tv_count' => $tvCount,
         'movies' => $movies
     ));
 
