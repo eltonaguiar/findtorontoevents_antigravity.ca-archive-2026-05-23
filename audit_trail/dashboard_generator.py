@@ -58,6 +58,7 @@ try:
         get_pick_rationale,
         _compute_cross_asset_confluence,
         normalize_exit_reason,
+        is_corrupted_outcome_row,
         CRYPTO_MAX_AGE_HOURS,
         NON_CRYPTO_MAX_AGE_HOURS,
     )
@@ -67,6 +68,7 @@ except ImportError:
     _QUALITY_GATES_AVAILABLE = False
     CRYPTO_MAX_AGE_HOURS = 168
     NON_CRYPTO_MAX_AGE_HOURS = 240
+    is_corrupted_outcome_row = lambda p: False  # type: ignore[assignment]
 
     def passes_active_gate(p):
         return True
@@ -10481,6 +10483,8 @@ def generate():
     # Asset class breakdown
     ac_breakdown = {}
     for p in active + closed:
+        if is_corrupted_outcome_row(p):
+            continue
         ac = p["asset_class"]
         if ac not in ac_breakdown:
             ac_breakdown[ac] = {
@@ -10822,6 +10826,15 @@ def generate():
                 if is_loss:
                     store[key_val]["losses"] += 1
 
+    # [FWD-DEBUG] Check goldmine entries in forward stats
+    _gm_keys = [k for k in _fwd_by_sys_strat if 'goldmine' in k.lower()]
+    if _gm_keys:
+        for _gk in _gm_keys[:5]:
+            log.info('[FWD-DEBUG] _fwd_by_sys_strat[%s] = %s', _gk, _fwd_by_sys_strat[_gk])
+    else:
+        log.warning('[FWD-DEBUG] No goldmine keys in _fwd_by_sys_strat')
+        if 'goldmine_stocks' in _fwd_by_sys:
+            log.info('[FWD-DEBUG] goldmine_stocks in _fwd_by_sys: %s', _fwd_by_sys['goldmine_stocks'])
     def _get_fwd_stats(sys_name, strat):
         """Get best available forward stats: sys+strat > strat > sys."""
         key = f"{sys_name}::{strat}"

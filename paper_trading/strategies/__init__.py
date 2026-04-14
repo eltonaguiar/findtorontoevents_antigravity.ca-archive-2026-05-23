@@ -185,6 +185,11 @@ from paper_trading.strategies.hoffman_irb_strategies import (
     HoffmanIRB_1H_PT, HoffmanIRB_2H_PT, HoffmanIRB_4H_PT,
 )
 
+# Walk-Forward Elite Strategies (3) — statistically validated via walk-forward pipeline
+from paper_trading.strategies.walkforward_elite_strategies import (
+    STOBVSupportDivergence, STFearGreedContrarian, STMultiDayMomentum,
+)
+
 # Hoffman IRB Variations (8) — incubator portfolio (requires pandas)
 try:
     from paper_trading.strategies.hoffman_variation_strategies import (
@@ -326,6 +331,10 @@ ALL_STRATEGIES = [
     HMACrossover9_25(),          # HMA(9) x HMA(25) — zero-lag crossover
     HMARSIConfluence(),          # HMA(16) + RSI(14) — quality confluence
     HMAFullSystem(),             # HMA(9) + ADX + RSI + ATR + volume — Sharpe >1.6 target
+    # Walk-Forward Elite Strategies (3) — CI-validated, highest statistical confidence
+    STOBVSupportDivergence(),     # 68.3% WR, PF 4.75, n=101, Sharpe 9.85
+    STFearGreedContrarian(),      # 58.1% WR, PF 2.50, n=344, Sharpe 5.51
+    STMultiDayMomentum(),         # 62.7% WR, PF 3.84, n=75, Sharpe 8.32
 ] + _CATERED_STRATS + _HOFFMAN_WINNING + _CHAMPIONSHIP + _PROP_CLASSICS  # Symbol-Catered + Winning combos + Championship + Prop Firm Classics
 
 # Map strategy name -> portfolio type
@@ -376,6 +385,8 @@ def _get_system_name(strategy) -> str:
         if "justin" in name:
             return "Prop Firm Classics (Justin's Methods)"
         return "Prop Firm Classics (Battle-Tested)"
+    if name in ("st_obv_support_divergence", "st_fear_greed_contrarian", "st_multi_day_momentum"):
+        return "Walk-Forward Elite (CI-Validated)"
     if "hoffman" in name or "irb" in name:
         return "Hoffman IRB System"
     # Original 10 core strategies
