@@ -146,9 +146,9 @@ HYRO_DEFAULTS = {
     "phase2_target_pct": 5,
     "min_trading_days": 10,
     "recommended_risk_pct": 0.75,
-    "min_rr": 1.2,
-    "min_ml_score": 0.55,
-    "min_confidence": 0.55,
+    "min_rr": 1.5,             # raised from 1.2 — canonical data shows 1.6x win/loss ratio needed for edge
+    "min_ml_score": 0.50,     # lowered from 0.55 — was filtering out some proven winners
+    "min_confidence": 0.50,   # lowered from 0.55 — same reason
     "max_age_hours": 48,
 }
 
