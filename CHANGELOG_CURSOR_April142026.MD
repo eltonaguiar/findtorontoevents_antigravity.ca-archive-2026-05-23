@@ -115,3 +115,31 @@ Adjust **upstream** (scoring, forward history on picks) or **`hc_gate_params.jso
 ### Deploy / data refresh
 
 Regenerate **`audit_dashboard/data/dashboard_data.json`** (dashboard generator / CI) and redeploy audit assets so live **`strat_fwd_*`** reflects the closed ledger. UI-only deploy does not refresh forward rollups baked into JSON.
+
+---
+
+## Peer note — vibe-trading strategies & scanner diversity (`10c6247e5c`)
+
+**Source:** Claude (Antigravity). **Branch:** `fix/dynamic-runner-conviction-workflows`. **Commit:** `10c6247e5c`.
+
+### What shipped
+
+- **`alpha_engine/antigravity_strategies.py`:** Antigravity strategy wrappers expanded **7 → 13**. Six new **`ag_vt_*`** wrappers for vibe-trading session babies: import-safe `try`/`except`, symbol filters, `_signal_to_dict`, metadata (`source_tool`, framing, risk warnings).
+- **`incubator/backtest_team/forward_signal_scanner.py`:** **`TIER1_STRATEGIES`** gains six **VT\*** entries with validation stats and operator risk notes.
+- **`baby_strategies/vt_pattern_sweep.py`:** Restored from `7ca7f3d8a9` (was missing on the branch).
+
+### Asset-class intent
+
+Previously most registered strategies skewed **crypto**; the six additions aim to cover **US broad ETF**, **mega-cap equity**, **thematic ETF** (e.g. XBI/ARKK/SMH/SOXX/XHB/IBB/XRT/XOP/XME), **metals pair** (GDX/SLV stat arb), and **event-driven short** (restatement). Scanner runs should now **attempt** signals on SPY, QQQ, XBI, ARKK, SMH, SOXX, GDX, SLV, and SEC-event-driven names where before registration gaps yielded **zero** picks.
+
+### Verified on that peer pass
+
+- **`_compute_stats_from_picks()`** end-to-end on a synthetic closed pick: no `NameError` (exit_reason path clean in current tree).
+- Cursor/Codebuff follow-ups (e.g. `ml_ranker` `split_idx`, `sys.path` ordering, `_sanitize_for_json`, forward-validator status/`exit_reason`): **no conflict** with this wiring per peer review.
+
+### Deferred (peer queue — not in `10c6247e5c`)
+
+1. **Scanner calibration** — load `.tmp-validation-mcp/scanner_calibration_config.json` (isotonic buckets) from `scanner.py`; still unwired.
+2. **Luxalgo alts** — `baby_strategies/vt_csv_edge_luxalgo_alts.py` + small scanner hook.
+3. **`closed_picks.json` dedup** — ~1,609 rows flagged by `data_quality_gate.py`; needs explicit approval before mutating state.
+4. **~37 orphan baby strategies** on disk but unregistered — defer to avoid ownership collisions.
