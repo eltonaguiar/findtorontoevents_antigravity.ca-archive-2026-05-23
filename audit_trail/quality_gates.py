@@ -835,7 +835,15 @@ BLOCKED_SOURCE_SYSTEMS = {
     "crypto_winners",  # 48 trades, 39.6% WR, PF 0.30
     "ml_bg_system_c",  # 5 trades, 0% WR
     "ml_bg_ensemble",  # 8 trades, 0% WR, -33% PnL
-    "signal_validation",  # 10 trades, 0% WR, -18.4% PnL
+    # "signal_validation",  # UNBANNED 2026-04-13: stale ban comment was "10 trades, 0% WR, -18.4% PnL".
+    # Canonical data now shows n=139 (universal_resolved_picks.json) / n=140 (dashboard cross-check),
+    # WR 57.6%/57.1%, PF 2.16/2.11, Wilson 95% CI [49.2%, 65.5%], +110% cum PnL on universal.
+    # Internal consistency: line 2863 _SOURCE_SYSTEM_SCORES already scored this strategy +10 with
+    # comment "56.6% WR, +0.86% avg PnL" — same file contradicted itself. Dashboard data cross-check
+    # via Cursor reproduction 2026-04-13 21:50 EDT. The ban reflected an ancient state (n=10) before
+    # the strategy accumulated 130+ additional trades showing confident positive edge.
+    # FOREX-specific variant remains blocked via BLOCKED_ASSET_SOURCE_PAIRS (line ~970) —
+    # conservative carve-out kept since forex subset may behave differently.
     "ml_bg_system_f",  # 7 trades, 0% WR, -37.8% PnL
     "rocket_scanner",  # 2026-04-05: 5 active picks, 0% WR, -0.81% avg — kimi + noncrypto-drilldown live audit
     # 2026-04-04: MUTATION CANDIDATES — NOT blocked, moved to inverse pipeline
