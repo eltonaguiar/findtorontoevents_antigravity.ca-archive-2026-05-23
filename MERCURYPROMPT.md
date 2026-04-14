@@ -186,6 +186,162 @@ print(f"Crypto Score≥50+Trust≥3: n={len(pnls)}, WR={wr:.1f}%, PF={pf:.2f}")
 
 ---
 
+## Edge Determination Upgrades — Beyond PF+WR (added 2026-04-14 late)
+
+PF and Wilson WR CI are the minimum bar. For "hedge-fund grade edge" claims, the following are also required. Each closes a specific failure mode that PF-alone analysis misses.
+
+### 1. Risk-adjusted metrics (not just PF)
+
+| Metric | Formula | Threshold for "good" | Why it matters |
+|---|---|---|---|
+| **Sharpe** | annualized mean excess return ÷ annualized volatility | ≥ 1.0 acceptable, ≥ 2.0 elite | A strategy with PF 1.5 and 50% max drawdown is worse than PF 1.3 with 10% DD. PF cannot tell you this. |
+| **Sortino** | like Sharpe but only counts downside volatility | ≥ 1.5 | Penalizes left-tail risk specifically — matters for capital preservation. |
+| **Max Drawdown** | largest peak-to-trough equity drop on the pick-by-pick equity curve | ≤ 20% ideally, ≤ 15% elite | The single most important survival metric. A strategy with DD > 30% cannot be traded with realistic size. |
+| **Calmar** | annualized return ÷ max DD | ≥ 3.0 | Pairs return with drawdown — high Calmar = recovers quickly from losses. |
+
+**Required output shape for any PF claim:**
+```
+n=X, WR=X% [Wilson CI], PF=X [bootstrap CI], Sharpe=X, Sortino=X, MaxDD=X%, Calmar=X
+```
+
+Not just `PF=X`.
+
+### 2. Multiple-testing correction
+
+If you test 100 strategies at p < 0.05 significance, **~5 will pass by chance alone**. With 189 baby_strats in this repo, you need either:
+
+- **Bonferroni**: multiply raw p-values by number of tests (conservative — use for headline claims)
+- **Benjamini-Hochberg FDR**: control the false discovery rate at e.g. 5% (more powerful — use for screening)
+
+```python
+# Example: Bonferroni-adjusted significance for N tests
+from scipy import stats
+import statsmodels.stats.multitest as mt
+p_values = [compute_p_value(strat) for strat in strategies]
+reject, p_corrected, _, _ = mt.multipletests(p_values, method='fdr_bh', alpha=0.05)
+winners = [s for s, r in zip(strategies, reject) if r]
+```
+
+**Rule:** a single strategy claim at p < 0.05 is NOT evidence of edge when you scanned 100+ strategies to find it. Either pre-register the hypothesis OR apply FDR correction.
+
+### 3. Fee / slippage haircut scenario (mandatory)
+
+Paper PF ≠ realistic net PF. The fee scenarios you should always compute:
+
+| Asset | Round-trip cost assumption | Why |
+|---|---|---|
+| Crypto | **10-20 bps** | Binance maker+taker + funding on perps + spread |
+| Equity | **5-10 bps** | Commission + half-spread on liquid large-caps, wider for mid/small |
+| Forex | **1-3 bps** | Retail spread + commission; tighter on majors, wider on crosses |
+| Commodity futures | **5-15 bps** | Commission + half-spread, varies by contract |
+| ETF | **5-10 bps** | Same as equity + creation/redemption spread |
+
+```python
+def net_pf(picks, fee_bps):
+    fee_pct = fee_bps / 100.0  # bps → percent
+    haircut = [float(p.get('pnl_pct', 0)) - fee_pct for p in picks]
+    gw = sum(x for x in haircut if x > 0)
+    gl = sum(-x for x in haircut if x < 0)
+    return gw / gl if gl > 0 else float('inf')
+
+# Required output alongside gross PF
+print(f"Gross PF: {gross_pf:.2f} | Net @10bps: {net_pf(picks, 10):.2f} | Net @20bps: {net_pf(picks, 20):.2f}")
+```
+
+A strategy that looks like gross PF 1.5 often becomes net PF 1.1 at 10bps, or net PF 0.85 at 20bps. Do not claim "edge" without disclosing the fee scenario.
+
+### 4. Stationarity / regime-dependence check
+
+Split the sample into halves (or thirds). Report PF for each window. If PF in the newest window is materially worse than the oldest, the "edge" may be a stale regime fit.
+
+```python
+def half_split_pf(picks_sorted_by_time):
+    half = len(picks_sorted_by_time) // 2
+    first, second = picks_sorted_by_time[:half], picks_sorted_by_time[half:]
+    return pf_of(first), pf_of(second)
+```
+
+**Rule:** if `second_half_pf < 0.7 * first_half_pf`, flag the strategy as "decaying — do not promote based on full-sample stats alone".
+
+This is how we caught the 19 decaying baby_strats in the April 14 audit. Mature-forward strategies with big bt→fwd drops were all positive on their backtest window and all negative recent — they'd pass a naive full-sample PF check.
+
+### 5. Permutation null distribution (the gold standard)
+
+PF CI from bootstrap tells you "how uncertain is our estimate of this strategy's PF". A permutation test tells you "is this PF distinguishable from random entry timing at all". Under the null (random timing), PF should cluster around 1.0 — observed PF significantly above that distribution is real edge.
+
+```python
+import random
+def permutation_p_value(pnls, n_perms=1000, seed=42):
+    observed_pf = pf_of(pnls)
+    rng = random.Random(seed)
+    null_pfs = []
+    for _ in range(n_perms):
+        shuffled = [rng.choice(pnls) for _ in pnls]  # resample with replacement
+        null_pfs.append(pf_of(shuffled))
+    # fraction of null PFs >= observed
+    return sum(1 for x in null_pfs if x >= observed_pf) / n_perms
+```
+
+**Rule:** a permutation p < 0.05 is required to claim edge beyond random-entry baseline. Combine with FDR correction above for multi-strategy screens.
+
+### 6. Cluster-aware sample size
+
+If a strategy fires 50 picks on the same symbol within 1 hour, the effective n is NOT 50 — it's closer to 1-5 because the outcomes are highly correlated (same underlying move). Treating them as independent picks inflates the sample size and deflates the CI width.
+
+**Simple cluster-penalty heuristic:** de-dupe picks to at most 1 per (symbol, hour) bucket before computing WR/PF. For strategies that fire bursts on confluence events (e.g., news spikes, session opens), this can cut effective n by 70-90%.
+
+**Rule for high-volume strategies:** report both raw-n and de-clustered-n stats. If the de-clustered PF is > 20% lower than raw PF, the strategy is over-counting correlated picks and any statistical claim needs the de-clustered version.
+
+### 7. Entry-time snapshot rule (generalized lookahead prevention)
+
+The existing MERCURYPROMPT.md warns about `trust_score` lookahead specifically. Generalize this to all features read on closed picks:
+
+> **Rule:** any feature used for filtering or edge attribution on a closed pick must be captured at entry time and NOT refreshed at dashboard-generation or read time.
+
+Features currently safe (computed at entry + persisted):
+- `entry_price`, `take_profit`, `stop_loss`, `direction`, `symbol`, `strategy`
+- `score`, `elite_score`, `confidence` (per scanner output)
+- `regime_at_entry` (though currently 0% populated — known bug)
+
+Features currently UNSAFE (refreshed at dashboard gen time):
+- `trust_score.track_record` (3 of 10 points, via `enrich_picks_with_trust_score`) — see `audit_trail/dashboard_generator.py:10886`
+- `strat_fwd_wr`, `forward_wr` — back-filled from current strategy_performance.json
+- `forward_trades`, `strat_fwd_trades`
+
+If you use any UNSAFE feature in a filter, expect backtest PF to be **20-40% higher** than live-forward PF. Calibrate accordingly.
+
+### 8. Required output template for any edge claim
+
+Any agent reporting "strategy X has edge on asset class Y" should produce this block:
+
+```
+Strategy: <name>
+Asset class: <CRYPTO|EQUITY|FOREX|COMMODITY|BOND|ETF|FUTURES>
+Data source: <file path>
+Filter applied: <exact predicate>
+Date range: <start> to <end>
+
+Sample:  n=<raw>, de-clustered n=<effective>
+WR:      <wr%> [Wilson 95% CI: lo%, hi%]
+PF (gross):  <pf> [bootstrap 95% CI: lo, hi]
+PF (net, 10bps):  <pf>
+PF (net, 20bps):  <pf>
+Sharpe:  <value> (annualized)
+Sortino: <value>
+Max DD:  <pct>
+Calmar:  <value>
+Half-split PF: first=<pf1>, second=<pf2>, decay=<delta>
+Permutation p-value (n=1000): <p>
+Multi-test adjusted p (FDR): <p_adj>
+
+Edge verdict: [REAL / BORDERLINE / NOT REPRODUCIBLE / FAIL]
+Reasoning: <one line>
+```
+
+If any field is missing or cannot be computed (e.g., n too small for bootstrap), explicitly say so instead of omitting.
+
+---
+
 ## Known Bugs (as of 2026-04-14)
 
 | Bug | Location | Severity | Status |
