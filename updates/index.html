@@ -117,7 +117,66 @@
   <div class="no-results" id="noResults">No updates match the selected filters.</div>
 
   <div class="container" id="updatesContainer">
-  <div class="update-entry" style="--dot-color: #a78bfa;" data-tags="high-conviction,validation,audit,python,non-crypto,asset-class" data-category="trading" data-types="improvement">
+    <!-- Update: April 13, 2026 - adaptive_tp_sl calibration data-source fix -->
+    <div class="update-entry" style="--dot-color: #f59e0b;" data-tags="adaptive-tp-sl,calibration,bug-fix,bootstrap,canonical-dataset,quant,timeout-contamination" data-category="trading" data-types="fix,improvement">
+      <div class="update-date">Apr 13, 2026 &mdash; <strong style="color:#f59e0b;">adaptive_tp_sl Calibration Fix</strong>: Stop Training the Optimizer on the Wrong Dataset</div>
+      <div class="update-badges">
+        <span class="badge badge-fix" style="background:#450a0a;border-color:#ef4444;color:#fecaca;">NOT FINANCIAL ADVICE</span>
+        <span class="badge badge-fix">Root-cause fix</span>
+        <span class="badge badge-improvement">Bootstrap-verified</span>
+        <span class="badge badge-feature">Multi-asset coverage</span>
+      </div>
+      <p style="color:#e0e0e0;font-size:0.92em;line-height:1.65"><strong>The bug:</strong> <code style="background:#1f2937;padding:2px 6px;border-radius:4px;">alpha_engine/adaptive_tp_sl.py</code> &mdash; the per-strategy and per-symbol TP/SL optimizer that sets profit targets on every new pick &mdash; was loading from <code style="background:#1f2937;padding:2px 6px;border-radius:4px;">alpha_engine/data/closed_picks.json</code>, which has only ~22% pick overlap with the canonical dashboard dataset and is ~82% dominated by a single losing strategy (<code style="background:#1f2937;padding:2px 6px;border-radius:4px;">quan_engine_scalp</code>). Every other strategy in the system was getting TP/SL levels calibrated on the wrong distribution.</p>
+      <p style="color:#e0e0e0;font-size:0.92em;line-height:1.65"><strong>The fix (single atomic commit <code style="background:#1f2937;padding:2px 6px;border-radius:4px;">02b0abd8</code>):</strong></p>
+      <ul style="color:#d1d5db;font-size:0.88em;line-height:1.6;margin:0 0 10px;padding-left:20px;">
+        <li>Switched the loader to <code style="background:#1f2937;padding:2px 6px;border-radius:4px;">audit_dashboard/data/dashboard_data.json:picks.recent_closed</code> (the canonical dataset the audit dashboard actually displays). Legacy file kept as a fallback if canonical is missing.</li>
+        <li>Added a <strong>definitive-exit filter</strong> via denylist + status fallback. Excludes <code style="background:#1f2937;padding:2px 6px;border-radius:4px;">TIME_EXIT</code>, <code style="background:#1f2937;padding:2px 6px;border-radius:4px;">EXPIRED</code>, <code style="background:#1f2937;padding:2px 6px;border-radius:4px;">FORCE_CLOSED</code>, <code style="background:#1f2937;padding:2px 6px;border-radius:4px;">GRADE_GATE</code>, and other admin closures. Recovers 807 status-labeled WON/LOST picks the naive prefix filter would have missed. Yields 2,698 definitive picks (77.1%) from 3,500 canonical.</li>
+        <li>Added <code style="background:#1f2937;padding:2px 6px;border-radius:4px;">_pick_category()</code> helper to fall back from <code>category</code> (only 19.8% coverage in canonical) to <code>asset_class</code> (100% coverage).</li>
+        <li>Raised <code style="background:#1f2937;padding:2px 6px;border-radius:4px;">MIN_TRADES_STRATEGY</code> 10&nbsp;&rarr;&nbsp;50 and <code>MIN_TRADES_SYMBOL</code> 8&nbsp;&rarr;&nbsp;20. Bootstrap CI revealed small-n calibrations were noise &mdash; e.g. <code>volume_spike_breakout</code> n=34 had PF 95% CI [0.25, 1.72] but the old gate treated its outlier-driven R:R as edge.</li>
+        <li>Tightened the <code style="background:#1f2937;padding:2px 6px;border-radius:4px;">has_edge</code> gate: now requires <strong>both</strong> R:R &ge; 1.0 <strong>and</strong> observed WR &gt; breakeven WR (1/(1+R:R)) + 2pp safety margin. The old gate let <code>enhanced_ml_A_xgboost</code> (PF CI [0.49, 1.03] per bootstrap) pass with WR 32% &lt; breakeven 40%.</li>
+      </ul>
+
+      <h4 style="color:#22c55e;margin:14px 0 8px;font-size:0.95em">Bootstrap CI Verification (2,000 resamples on canonical definitive-exit data)</h4>
+      <table style="width:100%;border-collapse:collapse;font-size:0.85em;margin-bottom:12px">
+        <thead><tr style="border-bottom:1px solid #334155;color:#94a3b8">
+          <th style="text-align:left;padding:4px 8px">Strategy</th>
+          <th style="text-align:right;padding:4px 8px">n</th>
+          <th style="text-align:right;padding:4px 8px">WR%</th>
+          <th style="text-align:right;padding:4px 8px">PF 95% CI</th>
+          <th style="text-align:left;padding:4px 8px">Verdict</th>
+        </tr></thead>
+        <tbody style="color:#d1d5db">
+          <tr><td style="padding:3px 8px"><code>st_fear_greed_contrarian</code></td><td style="text-align:right;padding:3px 8px">167</td><td style="text-align:right;padding:3px 8px;color:#22c55e;font-weight:700">85.6%</td><td style="text-align:right;padding:3px 8px;color:#22c55e">[7.75, 19.66]</td><td style="padding:3px 8px;color:#22c55e;font-weight:700">REAL EDGE &mdash; KEPT</td></tr>
+          <tr><td style="padding:3px 8px"><code>forex_rsi2_mean_reversion</code></td><td style="text-align:right;padding:3px 8px">313</td><td style="text-align:right;padding:3px 8px;color:#22c55e">50.2%</td><td style="text-align:right;padding:3px 8px;color:#22c55e">[1.93, 6.15]</td><td style="padding:3px 8px;color:#22c55e;font-weight:700">REAL EDGE &mdash; KEPT</td></tr>
+          <tr><td style="padding:3px 8px"><code>quan_engine_scalp</code></td><td style="text-align:right;padding:3px 8px">559</td><td style="text-align:right;padding:3px 8px;color:#fbbf24">42.0%</td><td style="text-align:right;padding:3px 8px;color:#fbbf24">[1.26, 1.80]</td><td style="padding:3px 8px;color:#fbbf24">MARGINAL EDGE &mdash; KEPT (contradicts kill rec)</td></tr>
+          <tr><td style="padding:3px 8px"><code>enhanced_ml_A_xgboost</code></td><td style="text-align:right;padding:3px 8px">130</td><td style="text-align:right;padding:3px 8px;color:#ef4444">32.3%</td><td style="text-align:right;padding:3px 8px;color:#ef4444">[0.49, 1.03]</td><td style="padding:3px 8px;color:#ef4444;font-weight:700">NOISE &mdash; KILLED by WR gate</td></tr>
+          <tr><td style="padding:3px 8px"><code>volume_spike_breakout</code></td><td style="text-align:right;padding:3px 8px">34</td><td style="text-align:right;padding:3px 8px;color:#ef4444">23.5%</td><td style="text-align:right;padding:3px 8px;color:#ef4444">[0.25, 1.72]</td><td style="padding:3px 8px;color:#ef4444;font-weight:700">NOISE &mdash; KILLED by MIN bump</td></tr>
+        </tbody>
+      </table>
+
+      <h4 style="color:#a78bfa;margin:14px 0 8px;font-size:0.95em">Calibration Result Delta</h4>
+      <table style="width:100%;border-collapse:collapse;font-size:0.85em;margin-bottom:12px">
+        <thead><tr style="border-bottom:1px solid #334155;color:#94a3b8">
+          <th style="text-align:left;padding:4px 8px">Metric</th>
+          <th style="text-align:right;padding:4px 8px;color:#ef4444">Before (legacy file)</th>
+          <th style="text-align:right;padding:4px 8px;color:#22c55e">After (canonical + filter)</th>
+        </tr></thead>
+        <tbody style="color:#d1d5db">
+          <tr><td style="padding:3px 8px">Picks loaded</td><td style="text-align:right;padding:3px 8px">4,157</td><td style="text-align:right;padding:3px 8px">3,500</td></tr>
+          <tr><td style="padding:3px 8px">Picks used for calibration</td><td style="text-align:right;padding:3px 8px">4,157 (no filter)</td><td style="text-align:right;padding:3px 8px">2,698 (definitive only)</td></tr>
+          <tr><td style="padding:3px 8px">Strategies analyzed</td><td style="text-align:right;padding:3px 8px">8</td><td style="text-align:right;padding:3px 8px">7</td></tr>
+          <tr><td style="padding:3px 8px">Strategies flagged with edge</td><td style="text-align:right;padding:3px 8px;color:#ef4444">5 (incl. 2 noise)</td><td style="text-align:right;padding:3px 8px;color:#22c55e;font-weight:700">3 (all bootstrap-verified)</td></tr>
+          <tr><td style="padding:3px 8px">Symbols analyzed</td><td style="text-align:right;padding:3px 8px">21</td><td style="text-align:right;padding:3px 8px;color:#22c55e">42 (+100%)</td></tr>
+          <tr><td style="padding:3px 8px">Asset class coverage</td><td style="text-align:right;padding:3px 8px;color:#ef4444">crypto only</td><td style="text-align:right;padding:3px 8px;color:#22c55e;font-weight:700">crypto + forex + commodity</td></tr>
+        </tbody>
+      </table>
+
+      <h4 style="color:#7dd3fc;margin:14px 0 8px;font-size:0.95em">Why It Matters</h4>
+      <p style="color:#d1d5db;font-size:0.88em;line-height:1.65">Every new pick that goes through <code style="background:#1f2937;padding:2px 6px;border-radius:4px;">apply_adaptive_tp_sl()</code> in the production scanner gets its take-profit and stop-loss levels from this calibration. Before this fix, three things were wrong simultaneously: (1) the optimizer was looking at the wrong dataset, so multi-asset strategies had their TPs set from a crypto scalper&apos;s distribution; (2) ~29% of &ldquo;closed&rdquo; picks in the bad file were administrative timeouts (TIME_EXIT, EXPIRED, force-close sweeps) that have nothing to do with real market outcomes but were being counted as MFE/MAE samples; (3) the &ldquo;has_edge&rdquo; gate only checked R:R &ge; 1.0, ignoring the win-rate side of the breakeven equation. After the fix, only strategies that survive a real bootstrap test &mdash; and have arithmetic that actually clears breakeven &mdash; receive data-driven TP/SL. Everything else falls back to asset-class defaults, which is strictly safer than calibrating on outliers.</p>
+      <p style="color:#94a3b8;font-size:0.82em;margin-top:8px">Files changed: <code>alpha_engine/adaptive_tp_sl.py</code> (+135 / -11). Backwards-compatible: legacy <code>_load_closed_picks()</code> preserved as fallback. No new dependencies. Production cache <code>alpha_engine/data/adaptive_tp_sl.json</code> will be rewritten by the next scheduled scanner run.</p>
+    </div>
+
+    <div class="update-entry" style="--dot-color: #a78bfa;" data-tags="high-conviction,validation,audit,python,non-crypto,asset-class" data-category="trading" data-types="improvement">
       <div class="update-date">Apr 8, 2026 &mdash; <strong style="color:#a78bfa;">High conviction validation &amp; wiring</strong></div>
       <div class="update-badges">
         <span class="badge badge-fix" style="background:#450a0a;border-color:#ef4444;color:#fecaca;">NOT FINANCIAL ADVICE</span>
