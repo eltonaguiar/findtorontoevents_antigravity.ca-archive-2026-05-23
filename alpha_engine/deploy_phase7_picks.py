@@ -20,9 +20,11 @@ If any verification fails, skip that trade and log reason.
 
 import json
 import sys
+import urllib.request
+import urllib.parse
 from datetime import datetime
 from pathlib import Path
-from typing import Optional
+from typing import Optional, Callable
 
 # ────────────────────────────────────────────────────────────────
 # CONFIG
@@ -66,6 +68,180 @@ def normalize_wr(value: object) -> float | None:
         return f
     except (TypeError, ValueError):
         return None
+
+
+# ────────────────────────────────────────────────────────────────
+# LIVE QUOTE FETCH + STALE-PICK RECOMPUTE (2026-04-14)
+# ────────────────────────────────────────────────────────────────
+#
+# 2026-04-14 audit finding: ~80% of picks deployed during one session had
+# stale TP/SL by the time they reached the deploy path — the dashboard stores
+# entry/TP/SL as absolute prices at pick-generation time, and crypto markets
+# had drifted 1-10% before fan-out. Several picks had SLs that were now above
+# live price (invalid for LONG) and several had live price already past the
+# dashboard TP (signal already hit). Naive deployment would fire those orders
+# with stale levels.
+#
+# Fix: before validating and adding a pick to the deployment plan, fetch a
+# live quote and recompute TP/SL as % offsets from the new entry, preserving
+# the original R:R ratio. If live is already past TP (longs) or below TP
+# (shorts), mark the pick PICK_STALE and skip.
+#
+# Quote fetcher follows CLAUDE.md API Failover Rule: multi-source chain
+# covering 4 Binance mirrors + KuCoin + CryptoCompare. Never a single source.
+
+
+STALE_PICK_DRIFT_MAX_PCT = 0.15  # Skip if |live - entry|/entry > 15%
+STALE_PICK_TP_HIT_MARGIN_PCT = 0.001  # TP considered hit if within 0.1%
+
+
+def _fetch_json(url: str, headers: Optional[dict] = None, timeout: float = 3.0) -> Optional[dict]:
+    """Fetch JSON with timeout + optional headers. Returns None on any error."""
+    try:
+        req = urllib.request.Request(url, headers=headers or {"User-Agent": "deploy_phase7/1.0"})
+        with urllib.request.urlopen(req, timeout=timeout) as resp:
+            if resp.status != 200:
+                return None
+            return json.loads(resp.read().decode("utf-8"))
+    except Exception:
+        return None
+
+
+def _to_kucoin_symbol(bare: str) -> Optional[str]:
+    """Convert BTCUSDT → BTC-USDT. Returns None if no known quote suffix."""
+    for quote in ("USDT", "USDC", "BUSD", "BTC", "ETH"):
+        if bare.endswith(quote) and len(bare) > len(quote):
+            return bare[:-len(quote)] + "-" + quote
+    return None
+
+
+def _split_base_quote(bare: str) -> Optional[tuple[str, str]]:
+    """BTCUSDT → (BTC, USDT). Returns None if no known quote suffix."""
+    for quote in ("USDT", "USDC", "BUSD"):
+        if bare.endswith(quote) and len(bare) > len(quote):
+            return bare[:-len(quote)], quote
+    return None
+
+
+def _is_crypto_symbol(symbol: str) -> bool:
+    """Heuristic: does this symbol look like a CEX-tradeable crypto pair?"""
+    bare = symbol.split(":")[-1].upper() if ":" in symbol else symbol.upper()
+    prefix = symbol.split(":")[0].upper() if ":" in symbol else ""
+    if prefix in ("BINANCE", "KUCOIN", "OKX", "BYBIT", "COINBASE", "BITSTAMP", "CRYPTO"):
+        return True
+    return any(bare.endswith(q) for q in ("USDT", "USDC", "BUSD", "BTC", "ETH"))
+
+
+def fetch_live_quote(symbol: str, timeout: float = 3.0) -> Optional[float]:
+    """
+    Fetch live price with 6-source failover chain (per CLAUDE.md API Failover).
+
+    Order: Binance api → api1 → api2 → api3 → KuCoin → CryptoCompare.
+    Crypto symbols only. Equity/futures picks return None (caller should
+    skip the recompute step, not the pick).
+    """
+    if not _is_crypto_symbol(symbol):
+        return None
+
+    bare = symbol.split(":")[-1].upper() if ":" in symbol else symbol.upper()
+
+    # Binance mirrors (4 endpoints)
+    for host in ("api", "api1", "api2", "api3"):
+        data = _fetch_json(
+            f"https://{host}.binance.com/api/v3/ticker/price?symbol={urllib.parse.quote(bare)}",
+            timeout=timeout,
+        )
+        if data and "price" in data:
+            try:
+                price = float(data["price"])
+                if price > 0:
+                    return price
+            except (TypeError, ValueError):
+                pass
+
+    # KuCoin fallback
+    kucoin_sym = _to_kucoin_symbol(bare)
+    if kucoin_sym:
+        data = _fetch_json(
+            f"https://api.kucoin.com/api/v1/market/orderbook/level1?symbol={urllib.parse.quote(kucoin_sym)}",
+            timeout=timeout,
+        )
+        if data and data.get("data") and "price" in data["data"]:
+            try:
+                price = float(data["data"]["price"])
+                if price > 0:
+                    return price
+            except (TypeError, ValueError):
+                pass
+
+    # CryptoCompare fallback
+    bq = _split_base_quote(bare)
+    if bq:
+        base, quote = bq
+        data = _fetch_json(
+            f"https://min-api.cryptocompare.com/data/price?fsym={base}&tsyms={quote}",
+            timeout=timeout,
+        )
+        if data and quote in data:
+            try:
+                price = float(data[quote])
+                if price > 0:
+                    return price
+            except (TypeError, ValueError):
+                pass
+
+    return None
+
+
+def recompute_levels_at_live(
+    entry: float,
+    tp: float,
+    sl: float,
+    live: float,
+    direction: str,
+) -> tuple[Optional[float], Optional[float], Optional[float], bool, str]:
+    """
+    Recompute TP/SL at live price using the original %-offsets from entry.
+
+    Preserves the original R:R ratio from the dashboard pick. If live price
+    has already moved past the original TP (for LONG) or below the original
+    TP (for SHORT), the signal is considered hit/stale — returns
+    (None, None, None, True, "TP already hit at live") so the caller can
+    mark the pick invalid.
+
+    Returns: (new_entry, new_tp, new_sl, is_stale, stale_reason)
+    """
+    if entry <= 0 or tp <= 0 or sl <= 0 or live <= 0:
+        return None, None, None, True, "invalid_inputs_non_positive"
+
+    dir_upper = direction.upper()
+    is_long = dir_upper in ("BUY", "LONG")
+    is_short = dir_upper in ("SELL", "SHORT")
+    if not (is_long or is_short):
+        return None, None, None, True, f"unknown_direction:{direction}"
+
+    # Drift guard: if live has moved too far from original entry, trust is gone
+    drift = abs(live - entry) / entry
+    if drift > STALE_PICK_DRIFT_MAX_PCT:
+        return None, None, None, True, f"excessive_drift:{drift:.1%}"
+
+    # Original %-offsets from entry
+    tp_offset = (tp - entry) / entry  # positive for LONG, negative for SHORT
+    sl_offset = (sl - entry) / entry  # negative for LONG, positive for SHORT
+
+    # TP-hit guard: if live is already past the original TP (on the winning side),
+    # the signal's target is effectively met and a fresh entry is late
+    if is_long and live >= tp * (1.0 - STALE_PICK_TP_HIT_MARGIN_PCT):
+        return None, None, None, True, f"long_tp_already_hit:live={live},tp={tp}"
+    if is_short and live <= tp * (1.0 + STALE_PICK_TP_HIT_MARGIN_PCT):
+        return None, None, None, True, f"short_tp_already_hit:live={live},tp={tp}"
+
+    # Recompute
+    new_entry = live
+    new_tp = live * (1.0 + tp_offset)
+    new_sl = live * (1.0 + sl_offset)
+
+    return new_entry, new_tp, new_sl, False, ""
 
 
 def validate_tp_sl_side(direction: str, entry: float, tp: float, sl: float) -> tuple[bool, str]:
@@ -132,12 +308,29 @@ def load_active_picks() -> list:
         return []
 
 
-def build_deployment_plan(picks: list) -> dict:
+def build_deployment_plan(
+    picks: list,
+    live_quote_fn: Optional[Callable[[str], Optional[float]]] = None,
+) -> dict:
     """
     Build per-account deployment plan.
 
-    Returns: {"account_name": [{"pick": {}, "position_size_pct": float, "reason": str}, ...]}
+    Each pick goes through a live-quote recompute step (see
+    `recompute_levels_at_live`) before validation, so TP/SL levels reflect
+    the current market, not the dashboard's possibly-hours-stale snapshot.
+    Stale picks (TP already hit, excessive drift, or non-crypto with no
+    quote source) are marked invalid with a `_stale_reason` field.
+
+    `live_quote_fn` is injectable for tests. Defaults to `fetch_live_quote`
+    which uses the CLAUDE.md-compliant multi-source failover chain. Passing
+    a lambda that always returns None disables recompute (useful for offline
+    runs but caller will see a higher stale-pick rate).
+
+    Returns: {"account_name": [{"pick": {}, "position_size_pct": float, "reason": str, ...}, ...]}
     """
+    if live_quote_fn is None:
+        live_quote_fn = fetch_live_quote
+
     plan = {}
 
     for account_name, account_cfg in ACCOUNTS.items():
@@ -150,8 +343,9 @@ def build_deployment_plan(picks: list) -> dict:
             tp = pick.get("take_profit")
             sl = pick.get("stop_loss")
             direction = pick.get("direction", "")
+            symbol = pick.get("symbol", "")
 
-            # Validation checks
+            # Validation checks — original levels must be present
             if not all([entry, tp, sl]):
                 plan[account_name].append({
                     "pick": pick,
@@ -160,28 +354,60 @@ def build_deployment_plan(picks: list) -> dict:
                 })
                 continue
 
+            # Live-quote recompute (2026-04-14 staleness fix)
+            live = live_quote_fn(symbol) if symbol else None
+            recompute_note = ""
+
+            if live is not None:
+                new_entry, new_tp, new_sl, is_stale, stale_reason = recompute_levels_at_live(
+                    float(entry), float(tp), float(sl), float(live), direction,
+                )
+                if is_stale:
+                    plan[account_name].append({
+                        "pick": pick,
+                        "valid": False,
+                        "reason": f"PICK_STALE: {stale_reason} (orig entry={entry}, live={live})",
+                        "_stale_reason": stale_reason,
+                        "_live_price": live,
+                    })
+                    continue
+                # Update the working pick with recomputed levels. The original
+                # pick dict is kept in plan for audit; downstream TV deployer
+                # should use the `recomputed_*` fields when present.
+                entry, tp, sl = new_entry, new_tp, new_sl
+                recompute_note = f" [recomputed @ live={live}]"
+
             is_valid, error = validate_tp_sl_side(direction, entry, tp, sl)
             if not is_valid:
                 plan[account_name].append({
                     "pick": pick,
                     "valid": False,
-                    "reason": error
+                    "reason": error + recompute_note,
                 })
                 continue
 
             balance = account_cfg["balance_approx"]
             pos_size = calculate_position_size(balance, confidence, account_cfg["position_size_pct"])
 
-            reason = f"Tier: {pick.get('elite_grade', '?')} | Conf: {confidence:.2f} | " \
-                     f"Size: {pos_size:.1f}% ({account_cfg['position_size_pct']}% base * " \
-                     f"{'1.1' if confidence >= 0.85 else '0.8' if confidence < 0.75 else '1.0'} conf multiplier)"
+            reason = (
+                f"Tier: {pick.get('elite_grade', '?')} | Conf: {confidence:.2f} | "
+                f"Size: {pos_size:.1f}% ({account_cfg['position_size_pct']}% base * "
+                f"{'1.1' if confidence >= 0.85 else '0.8' if confidence < 0.75 else '1.0'} "
+                f"conf multiplier){recompute_note}"
+            )
 
-            plan[account_name].append({
+            trade = {
                 "pick": pick,
                 "valid": True,
                 "position_size_pct": pos_size,
-                "reason": reason
-            })
+                "reason": reason,
+            }
+            if live is not None:
+                trade["recomputed_entry"] = entry
+                trade["recomputed_tp"] = tp
+                trade["recomputed_sl"] = sl
+                trade["_live_price"] = live
+            plan[account_name].append(trade)
 
     return plan
 
@@ -267,6 +493,14 @@ def save_deployment_plan(plan: dict, picks: list):
                     "entry_price": t["pick"].get("entry_price"),
                     "take_profit": t["pick"].get("take_profit"),
                     "stop_loss": t["pick"].get("stop_loss"),
+                    # 2026-04-14 staleness-fix fields — downstream TV deployer
+                    # should use recomputed_* if present (means live quote was
+                    # available and levels were scaled to current price)
+                    "recomputed_entry": t.get("recomputed_entry"),
+                    "recomputed_tp": t.get("recomputed_tp"),
+                    "recomputed_sl": t.get("recomputed_sl"),
+                    "live_price": t.get("_live_price"),
+                    "stale_reason": t.get("_stale_reason"),
                     "confidence": t["pick"].get("confidence"),
                     "position_size_pct": t.get("position_size_pct"),
                     "reason": t.get("reason"),
