@@ -1,22 +1,82 @@
 {
   "metadata": {
-    "timestamp": "2026-04-13T21:41:53.161159+00:00",
+    "timestamp": "2026-04-14T00:38:41.533935+00:00",
     "total_mutations": 5,
-    "total_picks": 0,
-    "mutations_triggered": 0,
-    "mutations_silent": 5,
+    "total_picks": 2,
+    "mutations_triggered": 2,
+    "mutations_silent": 3,
     "symbols_scanned": 26,
     "interval": "1h",
     "system": "dna_pumpwatch_v2_mutations",
-    "fear_greed": 12,
+    "fear_greed": 21,
     "version": "v2",
     "focus": "loss_prevention"
   },
-  "picks": [],
-  "mutations_triggered": [],
+  "picks": [
+    {
+      "strategy": "pump_trend_confirmed_v2",
+      "symbol": "BONKUSDT",
+      "signal_type": "BUY",
+      "direction": "BUY",
+      "entry_price": 6.07e-06,
+      "take_profit": 6.26e-06,
+      "stop_loss": 5.93e-06,
+      "confidence": 0.6887,
+      "risk_reward": 1.33,
+      "reason": "PumpV2 trend-confirmed: vol=2.7x, price $0.0000 > EMA50=$0.0000 > EMA20=$0.0000 (EMA stack aligned) \u2014 uptrend pump only",
+      "timestamp": "2026-04-14T00:38:41.519202+00:00",
+      "category": "crypto",
+      "source_system": "genome",
+      "trust_tier": "SANDBOX",
+      "trust_weight": 0.3,
+      "parent_system": "pumpwatch_v2",
+      "mutation_type": "trend_filter",
+      "volume_ratio": 2.73,
+      "ema_50": 5.77e-06,
+      "ema_20": 5.81e-06,
+      "ema_aligned": true,
+      "trend_strength": 0.0512,
+      "timeframe": "1h"
+    },
+    {
+      "strategy": "pump_btc_correlated_v2",
+      "symbol": "BONKUSDT",
+      "signal_type": "BUY",
+      "direction": "BUY",
+      "entry_price": 6.07e-06,
+      "take_profit": 6.26e-06,
+      "stop_loss": 5.93e-06,
+      "confidence": 0.6437,
+      "risk_reward": 1.33,
+      "reason": "PumpV2 BTC-correlated: vol=2.7x, BTC bullish (>$72616 EMA20), price > SMA10 \u2014 alt pump with BTC tailwind",
+      "timestamp": "2026-04-14T00:38:41.523780+00:00",
+      "category": "crypto",
+      "source_system": "genome",
+      "trust_tier": "SANDBOX",
+      "trust_weight": 0.3,
+      "parent_system": "pumpwatch_v2",
+      "mutation_type": "btc_correlation",
+      "volume_ratio": 2.73,
+      "btc_bullish": true,
+      "btc_ema20": 72615.77,
+      "timeframe": "1h"
+    }
+  ],
+  "mutations_triggered": [
+    {
+      "strategy": "pump_trend_confirmed_v2",
+      "parent": "pumpwatch_v2",
+      "mutation": "trend_filter",
+      "picks": 1
+    },
+    {
+      "strategy": "pump_btc_correlated_v2",
+      "parent": "pumpwatch_v2",
+      "mutation": "btc_correlation",
+      "picks": 1
+    }
+  ],
   "mutations_silent": [
-    "pump_trend_confirmed_v2",
-    "pump_btc_correlated_v2",
     "pump_large_cap_only_v2",
     "pump_momentum_continuation_v2",
     "pump_fear_greed_filter_v2"
