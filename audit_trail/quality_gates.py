@@ -487,6 +487,23 @@ SMART_PICKS_MIN_ML_SCORE = 0.0  # Disabled - ML scores not currently populated
 SMART_PICKS_MIN_TRUST_SCORE = 5  # Exclude LOW/AVOID smart picks
 ACTIVE_NON_CRYPTO_MIN_TRUST_SCORE = 5  # Keep weak non-crypto rows out of active
 
+# 2026-04-14 edge-filter convergence (Claude + Cursor + Mercury):
+# CRYPTO SHORT picks had PF 1.54 vs LONG 1.91 in the last-7d validation window
+# (dashboard ledger, ghost-filtered, n=2,060 baseline PF 1.69). Combined with
+# LONG + Score>=50 + Trust>=3 the filter pushes to PF 5.48 on n=438 (Wilson
+# WR_LB 64.9%). The LONG-only constraint on CRYPTO is the single net-new
+# hard-filter addition vs the existing Smart Picks gate (MIN_SCORE=60,
+# MIN_TRUST_SCORE=5). Non-crypto assets are unaffected — they already have
+# per-asset thresholds calibrated separately. Keep the flag so we can flip
+# it off instantly if live performance diverges from backtest.
+#
+# Caveat: trust_score is re-computed at dashboard generation time via
+# enrich_picks_with_trust_score(recent_closed) — historical trust_score
+# values reflect later strategy performance (partial lookahead in backtest).
+# For LIVE picks the filter is forward-clean because trust_score is read from
+# the strategy_performance snapshot available AT pick creation time.
+SMART_PICKS_CRYPTO_LONG_ONLY = True
+
 # ── PSI (Population Stability Index) drift gate (task J / handoff P1) ──
 # PSI measures feature distribution drift between training and production.
 # Industry convention: PSI < 0.10 stable, 0.10-0.25 moderate, > 0.25 = material
@@ -3362,6 +3379,18 @@ def passes_smart_gate(pick: Dict[str, Any]) -> bool:
     # EQUITY uses a lower threshold — score 30-50 = 66.7% WR PF 2.61 (different distribution from crypto)
     # FOREX uses a HIGHER threshold — MC sweep (n=367) shows 16% WR baseline, p=0.999 (catastrophic)
     _ac = str(pick.get("asset_class", "CRYPTO")).upper()
+
+    # 2026-04-14 edge convergence: LONG-only constraint for CRYPTO Smart Picks.
+    # SHORT crypto PF 1.54 underperformed LONG crypto PF 1.91 baseline in 7d
+    # window; LONG+Score>=50+Trust>=3 composite reached PF 5.48. See
+    # SMART_PICKS_CRYPTO_LONG_ONLY docstring above for full rationale.
+    if SMART_PICKS_CRYPTO_LONG_ONLY and _ac == "CRYPTO":
+        _direction = str(pick.get("direction") or pick.get("signal_type") or "").upper()
+        if _direction not in ("LONG", "BUY"):
+            logger.debug(
+                "Smart gate: CRYPTO SHORT rejected (SMART_PICKS_CRYPTO_LONG_ONLY)"
+            )
+            return False
     # Per-asset-class floors derived from chrono-split closed-pick analysis 2026-04-05
     # (claude-noncrypto-drilldown cross-asset score-floor tuning lane)
     if _ac == "EQUITY":

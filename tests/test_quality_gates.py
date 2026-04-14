@@ -1,5 +1,6 @@
 from datetime import datetime, timezone
 
+import audit_trail.quality_gates as qg
 from audit_trail.quality_gates import calculate_smart_score, passes_active_gate, passes_smart_gate
 
 
@@ -297,4 +298,93 @@ def test_smart_score_penalizes_forward_test_only_futures_without_validated_sampl
     )
 
     assert calculate_smart_score(provisional) < calculate_smart_score(validated)
+
+
+# ─── SMART_PICKS_CRYPTO_LONG_ONLY filter (2026-04-14 edge convergence) ───────
+#
+# Validated on dashboard.recent_closed ghost-filtered n=2,060 last-7d window:
+#   baseline                                    PF 1.69
+#   LONG-only                                   PF 1.91  (retain 90.6%)
+#   LONG + Score>=50 + Trust>=3                 PF 5.48  (retain 21.3%, Wilson LB 64.9%)
+#   SHORT-only                                  PF 1.54  (retain 9.4%)
+# The LONG-only constraint is the single net-new hard-filter on top of the
+# existing Smart Picks gate (MIN_SCORE=60, MIN_TRUST_SCORE=5).
+
+
+def _smart_pick_crypto_long():
+    """Pick shaped to pass the full smart_gate on crypto LONG."""
+    return _base_pick(
+        source_system="pm_whale_signals",
+        asset_class="CRYPTO",
+        direction="LONG",
+        score=72,
+        elite_score=15,
+        trust_score=6,
+        trust_label="TRUSTWORTHY",
+        trust_tier="PROVEN",
+        confidence=0.78,
+        forward_trades=25,
+        forward_wr=0.62,
+        strat_fwd_trades=25,
+        strat_fwd_wr=0.62,
+        history_trades=25,
+        history_wr=0.62,
+        entry_price=100.0,
+        take_profit=110.0,
+        stop_loss=95.0,
+        rr=2.0,
+        mode="SWING",
+        trade_timeframe="SWING",
+        health_at_entry="healthy",
+        wf_verdict="VIABLE",
+    )
+
+
+def test_smart_gate_crypto_long_only_rejects_short(monkeypatch) -> None:
+    """SHORT crypto pick is rejected by the smart gate when the flag is on.
+
+    We don't assert passes_active_gate(short_pick) — crypto SHORT picks are
+    subject to additional active-gate penalties (LONG-direction filters apply
+    per-strategy), so they may already be rejected upstream for unrelated
+    reasons. What we care about is that the smart gate refuses SHORT crypto.
+    """
+    monkeypatch.setattr(qg, "SMART_PICKS_CRYPTO_LONG_ONLY", True)
+    short_pick = _smart_pick_crypto_long()
+    short_pick["direction"] = "SHORT"
+    assert passes_smart_gate(short_pick) is False
+
+
+def test_smart_gate_crypto_long_only_ignores_non_crypto(monkeypatch) -> None:
+    """Non-crypto assets are unaffected by the LONG-only constraint.
+
+    We verify by toggling the flag on/off for an EQUITY SHORT pick: whatever
+    the downstream verdict is (pass or fail for unrelated reasons), the flag
+    must NOT change it. If toggling the flag changes the result, our new
+    filter is incorrectly affecting non-crypto assets.
+    """
+    equity_short = _smart_pick_crypto_long()
+    equity_short["asset_class"] = "EQUITY"
+    equity_short["direction"] = "SHORT"
+
+    monkeypatch.setattr(qg, "SMART_PICKS_CRYPTO_LONG_ONLY", True)
+    verdict_flag_on = passes_smart_gate(dict(equity_short))
+
+    monkeypatch.setattr(qg, "SMART_PICKS_CRYPTO_LONG_ONLY", False)
+    verdict_flag_off = passes_smart_gate(dict(equity_short))
+
+    assert verdict_flag_on == verdict_flag_off, (
+        "SMART_PICKS_CRYPTO_LONG_ONLY must not affect non-crypto assets, but "
+        f"flag ON={verdict_flag_on} vs OFF={verdict_flag_off}"
+    )
+
+
+def test_smart_gate_accepts_buy_alias(monkeypatch) -> None:
+    """BUY is treated as equivalent to LONG (legacy alias used by some sources)."""
+    monkeypatch.setattr(qg, "SMART_PICKS_CRYPTO_LONG_ONLY", True)
+    buy_pick = _smart_pick_crypto_long()
+    buy_pick["direction"] = "BUY"
+    long_pick = _smart_pick_crypto_long()
+    # Either both pass or both fail on downstream criteria, but the new filter
+    # must not reject BUY while accepting LONG.
+    assert passes_smart_gate(buy_pick) == passes_smart_gate(long_pick)
 
