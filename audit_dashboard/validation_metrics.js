@@ -78,7 +78,7 @@
    * Apply transaction costs to calculate net P&L
    */
   function calculateNetPnL(grossPnlPct, symbol, assetClass) {
-    const { cost } = getTransactionCost(symbol, assetClass);
+    const { total: cost } = getTransactionCost(symbol, assetClass);
     const netPnl = grossPnlPct - cost;
     return {
       grossPnlPct: grossPnlPct,
