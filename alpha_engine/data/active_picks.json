@@ -31,7 +31,7 @@
     "current_price": 321.30999755859375,
     "unrealized_pnl_pct": 0.012574,
     "high_water_mark": 321.30999755859375,
-    "_market_mods": "BTC.D×0.95",
+    "_market_mods": "BTC.D\u00d70.95",
     "btc_24h_change": 0.636,
     "strategy_encoded": 0.76,
     "direction_encoded": 1,
@@ -373,7 +373,7 @@
     "current_price": 15.899999618530273,
     "unrealized_pnl_pct": 0.050198,
     "high_water_mark": 15.899999618530273,
-    "_market_mods": "BTC.D×0.95",
+    "_market_mods": "BTC.D\u00d70.95",
     "btc_24h_change": -0.136,
     "strategy_encoded": 0.13,
     "direction_encoded": 1,
@@ -6684,7 +6684,7 @@
     "forward_test_only": true,
     "source": "hyperliquid",
     "source_system": "volatile_alt_scanner",
-    "reason": "Breaking 24h high $0.0382 with 3.0x volume — breakout LONG",
+    "reason": "Breaking 24h high $0.0382 with 3.0x volume \u2014 breakout LONG",
     "max_hold_hours": 12,
     "timestamp": "2026-04-14T10:37:53.706279+00:00",
     "funding_rate": 0.0003651165,
@@ -6760,7 +6760,7 @@
     "source_system": "prediction_market_consensus",
     "created_at": "2026-04-14T10:43:21.150080+00:00",
     "has_conflict": false,
-    "type_label": "🔮 PM Consensus",
+    "type_label": "\ud83d\udd2e PM Consensus",
     "trader_label": null,
     "cross_source_agreement": true,
     "sources": [
@@ -6782,7 +6782,7 @@
     "forward_wr": null,
     "forward_trades": null,
     "agreeing_sources": [
-      "🔮 PM"
+      "\ud83d\udd2e PM"
     ],
     "consensus_data": {
       "winner_score": 1.2521,
@@ -6827,7 +6827,7 @@
     "source_system": "prediction_market_consensus",
     "created_at": "2026-04-14T10:43:21.150080+00:00",
     "has_conflict": false,
-    "type_label": "🔮 PM Consensus",
+    "type_label": "\ud83d\udd2e PM Consensus",
     "trader_label": null,
     "cross_source_agreement": true,
     "sources": [
@@ -6849,7 +6849,7 @@
     "forward_wr": null,
     "forward_trades": null,
     "agreeing_sources": [
-      "🔮 PM"
+      "\ud83d\udd2e PM"
     ],
     "consensus_data": {
       "winner_score": 1.1078,
@@ -10715,5 +10715,35 @@
     "strategy_concentration_warning": "WARNING: 83.7% of total PnL comes from SI=F. Removing SI=F changes strategy PnL from -0.0% to -0.0%.",
     "strategy_concentration_risk": "HIGH",
     "strategy_concentration_penalty": -12
+  },
+  {
+    "id": "inverse_ml_enhanced_ADAUSDT_15m_D::ADAUSDT::2026-04-14",
+    "symbol": "ADAUSDT",
+    "strategy": "inverse_ml_enhanced_ADAUSDT_15m_D",
+    "direction": "SELL",
+    "signal_type": "SELL",
+    "entry_price": 0.2431,
+    "take_profit": 0.24030435,
+    "stop_loss": 0.24533652,
+    "confidence": 0.75,
+    "category": "crypto",
+    "asset_class": "CRYPTO",
+    "source_system": "ml_strategy_reviver_inverse",
+    "timeframe": "15m",
+    "timestamp": "2026-04-14T12:29:45.401086+00:00",
+    "created_at": "2026-04-14T12:29:45.401086+00:00",
+    "entry_date": "2026-04-14",
+    "status": "ACTIVE",
+    "reasoning": [
+      "Price below dilated EMA20 ceiling (bearish)",
+      "Dilated trend alignment (bearish-bias)",
+      "RSI=40 (neutral)",
+      "INVERSE of ml_enhanced_ADAUSDT_15m_D_ensemble_stack (0% WR on 10 trades)",
+      "Original always lost BUY -> we SHORT instead",
+      "TP=1.15% / SL=0.92% (inverted)"
+    ],
+    "model_variant": "inverse_ADAUSDT_15m_D_ensemble_stack",
+    "historical_wr_original": 0.0,
+    "expires_at": "2026-04-14T14:29:45.401086+00:00"
   }
 ]
