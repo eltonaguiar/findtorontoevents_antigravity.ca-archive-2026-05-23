@@ -24,6 +24,16 @@ REPORT_FILE = os.path.join(os.path.dirname(__file__), "data", "integrity_report.
 LAST_RUN_MARKER = os.path.join(os.path.dirname(__file__), "data", "hourly_update_last_run.json")
 STALE_THRESHOLD_HOURS = 2
 
+# Optional Healthchecks.io dead-man's-switch. If HEALTHCHECKS_URL env var is
+# set (typically a unique ping URL like https://hc-ping.com/<uuid>), the
+# script pings it on successful completion. If the ping is missed for >1h
+# (plus grace period), Healthchecks.io fires an external alert — catches
+# the class of failures the internal staleness marker cannot (whole-machine
+# crash, workflow disabled, etc.). No-op when the env var is unset, so this
+# change is backward-compatible with any existing caller.
+HEALTHCHECKS_URL_ENV = "HEALTHCHECKS_URL"
+HEALTHCHECKS_PING_TIMEOUT_SEC = 10
+
 EST = timezone(timedelta(hours=-4))
 
 
@@ -185,6 +195,31 @@ def check_staleness(now=None):
             f"(threshold {STALE_THRESHOLD_HOURS}h)"
         )
     return False, age_hours, f"last run {age_hours:.1f}h ago (fresh)"
+
+
+def ping_healthchecks(url=None, timeout=HEALTHCHECKS_PING_TIMEOUT_SEC):
+    """Fire the Healthchecks.io dead-man's-switch ping.
+
+    No-op when `url` is falsy (read from HEALTHCHECKS_URL env var by default).
+    Non-raising: any HTTP / network failure is logged and swallowed so the
+    generator's success status is NOT blocked by monitoring-service outages.
+
+    Uses urllib from the stdlib so this module does not grow a new runtime
+    dependency on `requests`. Returns True on 200/201, False otherwise.
+    """
+    if url is None:
+        url = os.environ.get(HEALTHCHECKS_URL_ENV, "").strip()
+    if not url:
+        return False
+    try:
+        import urllib.request
+        with urllib.request.urlopen(url, timeout=timeout) as resp:
+            ok = 200 <= resp.status < 300
+            log.info("Healthchecks.io ping %s (status=%s)", "ok" if ok else "non-2xx", resp.status)
+            return ok
+    except Exception as e:
+        log.warning("Healthchecks.io ping failed: %s", e)
+        return False
 
 
 def generate_scoreboard_html(state):
@@ -459,6 +494,14 @@ def main():
 
     # Record successful completion for the next run's staleness check
     write_last_run_marker()
+
+    # External dead-man's-switch ping. Only fires when HEALTHCHECKS_URL env
+    # var is set; no-op otherwise. Catches the class of failures the internal
+    # staleness marker cannot (whole-machine crash, workflow disabled, etc.).
+    # Must be the LAST thing the script does so we only ping on truly
+    # successful completion — ping failure never blocks the return code.
+    ping_healthchecks()
+
     return 0
 
 

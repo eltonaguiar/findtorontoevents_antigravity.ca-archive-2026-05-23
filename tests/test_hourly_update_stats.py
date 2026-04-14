@@ -1,4 +1,4 @@
-"""Tests for audit_dashboard.generate_hourly_update quant metrics + staleness."""
+"""Tests for audit_dashboard.generate_hourly_update quant metrics + staleness + healthchecks."""
 
 from __future__ import annotations
 
@@ -7,6 +7,7 @@ import os
 import sys
 from datetime import datetime, timezone, timedelta
 from pathlib import Path
+from unittest.mock import patch, MagicMock
 
 import pytest
 
@@ -199,3 +200,57 @@ def test_load_integrity_corrupt_returns_none(tmp_path, monkeypatch):
     p.write_text("{not valid")
     monkeypatch.setattr(ghu, "REPORT_FILE", str(p))
     assert ghu.load_integrity() is None  # graceful, non-fatal
+
+
+# ---------- Healthchecks.io dead-man's-switch ----------
+
+def test_healthchecks_no_env_var_noop(monkeypatch):
+    """Unset env var → ping is a no-op that returns False."""
+    monkeypatch.delenv(ghu.HEALTHCHECKS_URL_ENV, raising=False)
+    assert ghu.ping_healthchecks() is False
+
+
+def test_healthchecks_empty_env_var_noop(monkeypatch):
+    """Empty env var → ping is a no-op."""
+    monkeypatch.setenv(ghu.HEALTHCHECKS_URL_ENV, "   ")
+    assert ghu.ping_healthchecks() is False
+
+
+def test_healthchecks_explicit_url_none_noop():
+    """Explicit None url + no env var → no-op."""
+    with patch.dict(os.environ, {}, clear=False):
+        os.environ.pop(ghu.HEALTHCHECKS_URL_ENV, None)
+        assert ghu.ping_healthchecks(url=None) is False
+
+
+def test_healthchecks_success_returns_true(monkeypatch):
+    """Successful 200 response → returns True."""
+    mock_resp = MagicMock()
+    mock_resp.status = 200
+    mock_resp.__enter__ = MagicMock(return_value=mock_resp)
+    mock_resp.__exit__ = MagicMock(return_value=False)
+
+    with patch("urllib.request.urlopen", return_value=mock_resp) as mock_open:
+        ok = ghu.ping_healthchecks(url="https://hc-ping.com/fake-uuid")
+    assert ok is True
+    mock_open.assert_called_once()
+
+
+def test_healthchecks_non_2xx_returns_false(monkeypatch):
+    """Non-2xx response → returns False but does not raise."""
+    mock_resp = MagicMock()
+    mock_resp.status = 500
+    mock_resp.__enter__ = MagicMock(return_value=mock_resp)
+    mock_resp.__exit__ = MagicMock(return_value=False)
+
+    with patch("urllib.request.urlopen", return_value=mock_resp):
+        ok = ghu.ping_healthchecks(url="https://hc-ping.com/fake-uuid")
+    assert ok is False
+
+
+def test_healthchecks_network_failure_swallowed():
+    """Network exception → logged and returns False; must not raise."""
+    import urllib.error
+    with patch("urllib.request.urlopen", side_effect=urllib.error.URLError("boom")):
+        ok = ghu.ping_healthchecks(url="https://hc-ping.com/fake-uuid")
+    assert ok is False  # No raise — caller must NEVER be blocked by monitoring outage
