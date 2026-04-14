@@ -10826,15 +10826,7 @@ def generate():
                 if is_loss:
                     store[key_val]["losses"] += 1
 
-    # [FWD-DEBUG] Check goldmine entries in forward stats
-    _gm_keys = [k for k in _fwd_by_sys_strat if 'goldmine' in k.lower()]
-    if _gm_keys:
-        for _gk in _gm_keys[:5]:
-            log.info('[FWD-DEBUG] _fwd_by_sys_strat[%s] = %s', _gk, _fwd_by_sys_strat[_gk])
-    else:
-        log.warning('[FWD-DEBUG] No goldmine keys in _fwd_by_sys_strat')
-        if 'goldmine_stocks' in _fwd_by_sys:
-            log.info('[FWD-DEBUG] goldmine_stocks in _fwd_by_sys: %s', _fwd_by_sys['goldmine_stocks'])
+
     def _get_fwd_stats(sys_name, strat):
         """Get best available forward stats: sys+strat > strat > sys."""
         key = f"{sys_name}::{strat}"
