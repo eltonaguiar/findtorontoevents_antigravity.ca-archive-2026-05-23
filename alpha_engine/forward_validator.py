@@ -912,9 +912,19 @@ def validate_picks(active: list[dict], prices: dict[str, dict]) -> tuple[list[di
         category = pick.get("category", "crypto")
 
         # Track MFE/MAE (max favorable/adverse excursion)
-        # Guard against None values from failed price fetches
-        mfe = pick.get("mfe", 0)
-        mae = pick.get("mae", 0)
+        # Guard against None values on the pick (persisted "mfe": null) AND
+        # from failed price fetches (day_high / day_low is None). Previous
+        # code used `pick.get("mfe", 0)` which returns 0 only when the KEY is
+        # absent; if the key exists with value None (valid JSON null), the
+        # fallback was skipped and `max(None, float)` raised TypeError —
+        # crashing the entire ALPHA ENGINE scheduled run every hour on picks
+        # whose mfe/mae was set to null by upstream writers.
+        mfe = pick.get("mfe")
+        if mfe is None:
+            mfe = 0.0
+        mae = pick.get("mae")
+        if mae is None:
+            mae = 0.0
         if signal_type == "BUY":
             if day_high is not None:
                 mfe = max(mfe, (day_high - entry_price) / entry_price)
