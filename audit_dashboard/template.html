@@ -13065,9 +13065,10 @@ function renderPerformance() {
     var pfAssetOpts = '<option value="">All</option>';
   var pfAssetOrder = ['CRYPTO','EQUITY','FOREX','COMMODITY','FUTURES','ETF'];
   var pfAssetSeen = {};
-  closed.concat(D.picks && D.picks.active || []).forEach(function(p) { var ac = (p.asset_class||'').toUpperCase(); if (ac && ac !== 'STOCK' && ac !== 'SPORTS') pfAssetSeen[ac] = true; });
+  var pfAssetBlocklist = {'SPORTS':true,'SPORT':true,'BETTING':true,'STOCK':true};
+  closed.concat(D.picks && D.picks.active || []).forEach(function(p) { var ac = (p.asset_class||'').toUpperCase(); if (ac && !pfAssetBlocklist[ac]) pfAssetSeen[ac] = true; });
   pfAssetOrder.forEach(function(k) { if (pfAssetSeen[k]) pfAssetOpts += '<option value="'+k+'">'+k+'</option>'; });
-  Object.keys(pfAssetSeen).forEach(function(k) { if (pfAssetOrder.indexOf(k) === -1 && k !== 'SPORTS') pfAssetOpts += '<option value="'+k+'">'+k+'</option>'; });
+  Object.keys(pfAssetSeen).forEach(function(k) { if (pfAssetOrder.indexOf(k) === -1 && !pfAssetBlocklist[k]) pfAssetOpts += '<option value="'+k+'">'+k+'</option>'; });
   s6Html += '<label style="font-size:12px;color:var(--text-dim)">Asset:</label><select id="pf-asset" style="background:var(--bg);color:var(--text);border:1px solid var(--border);border-radius:4px;padding:4px 8px;font-size:12px">'+pfAssetOpts+'</select>';
   s6Html += '<label style="font-size:12px;color:var(--text-dim)">System:</label><select id="pf-sys" style="background:var(--bg);color:var(--text);border:1px solid var(--border);border-radius:4px;padding:4px 8px;font-size:12px"><option value="">All</option>';
   const allSystems6 = [...new Set(closed.map(p => p.source_system || 'unknown'))].sort();
