@@ -2302,19 +2302,25 @@ def _apply_score_penalties(pick: Dict[str, Any]) -> None:
     # null ml_composite_score (observed on 2026-04-05 01:17Z payload).
     # Fix: apply score cap when BOTH ml_score is None AND single-source.
     # Multi-source picks are exempt — confluence IS their edge signal.
-    _ml = pick.get("ml_score")
-    _ml_comp = pick.get("ml_composite_score")
-    if (_ml is None or _float(_ml) <= 0) and (
-        _ml_comp is None or _float(_ml_comp) <= 0
-    ):
-        if n_sources < 2:
-            score -= 20
-            penalties.append(f"null_ml_solo_source({n_sources}):-20")
-        elif n_sources < 3:
-            # Dual-source with null ml gets a smaller demotion
-            score -= 8
-            penalties.append(f"null_ml_dual_source:-8")
-        # n_sources >= 3 with null ml: confluence carries, no extra penalty
+    #
+    # 2026-04-14: goldmine_stocks — consensus/avg_score ARE the ML signal; applying
+    # null_ml_solo_source when ml_composite_score is not yet merged duplicates a
+    # timing bug. Exempt (consensus row is not "missing ML").
+    _skip_null_ml_penalty = str(pick.get("source_system") or "").lower() == "goldmine_stocks"
+    if not _skip_null_ml_penalty:
+        _ml = pick.get("ml_score")
+        _ml_comp = pick.get("ml_composite_score")
+        if (_ml is None or _float(_ml) <= 0) and (
+            _ml_comp is None or _float(_ml_comp) <= 0
+        ):
+            if n_sources < 2:
+                score -= 20
+                penalties.append(f"null_ml_solo_source({n_sources}):-20")
+            elif n_sources < 3:
+                # Dual-source with null ml gets a smaller demotion
+                score -= 8
+                penalties.append(f"null_ml_dual_source:-8")
+            # n_sources >= 3 with null ml: confluence carries, no extra penalty
 
     # 5. TECHNICAL BIAS ALIGNMENT (58.8% WR aligned vs 43.1% misaligned)
     direction = str(pick.get("direction", pick.get("signal_type", "")) or "").upper()

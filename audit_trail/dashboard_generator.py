@@ -5013,6 +5013,22 @@ def _normalize_pick(raw, source_system: str, status: str = "OPEN") -> dict:
             break
     conf = _extract_confidence(raw)
     strategy = raw.get("strategy", raw.get("strategy_name", raw.get("algorithm", "")))
+    # Goldmine equity: align strategy with active consensus rows so closed ledger
+    # forward stats join as goldmine_stocks::goldmine_Nx_consensus.
+    if (
+        not strategy
+        and str(source_system).lower() == "goldmine_stocks"
+    ):
+        _gm_n = raw.get("consensus_count")
+        if _gm_n is None:
+            _gm_n = raw.get("algo_count")
+        if _gm_n is not None:
+            try:
+                _gm_i = int(_gm_n)
+                if _gm_i > 0:
+                    strategy = "goldmine_%dx_consensus" % _gm_i
+            except (TypeError, ValueError):
+                pass
     # Consensus/aggregated picks often have strategy=null — build from available fields
     if not strategy:
         consensus_tier = raw.get("consensus_tier", "")
@@ -5105,16 +5121,19 @@ def _normalize_pick(raw, source_system: str, status: str = "OPEN") -> dict:
             raw.get(
                 "realized_pnl_pct",
                 raw.get(
-                    "pnl_pct",
+                    "final_return_pct",
                     raw.get(
-                        "actual_pnl_pct",
+                        "pnl_pct",
                         raw.get(
-                            "plPercent",
+                            "actual_pnl_pct",
                             raw.get(
-                                "unrealized_pnl_pct",
+                                "plPercent",
                                 raw.get(
-                                    "_resolved_pnl_pct",
-                                    raw.get("pnl_dollar", 0),
+                                    "unrealized_pnl_pct",
+                                    raw.get(
+                                        "_resolved_pnl_pct",
+                                        raw.get("pnl_dollar", 0),
+                                    ),
                                 ),
                             ),
                         ),
@@ -5606,6 +5625,7 @@ def _extract_picks(data):
             "picks",
             "forward_picks",
             "open_trades",
+            "trades",
             "top",
             "winners",
             "super_signals",
@@ -5664,8 +5684,8 @@ def _extract_picks(data):
 def collect_all_picks():
     """Read all JSON pick sources.
 
-    Returns active, closed, all_closed_including_expired, ingest_meta
-    (ingest_meta.non_crypto_mysql = MySQL closed-history merge status).
+    Returns (active, closed, all_closed_including_expired).
+    MySQL non-crypto closed history is merged into ``closed`` in-process; see logs.
     """
     active, closed = [], []
     sources_loaded = 0
