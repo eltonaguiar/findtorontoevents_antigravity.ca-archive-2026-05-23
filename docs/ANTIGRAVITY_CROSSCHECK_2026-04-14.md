@@ -119,6 +119,37 @@ Three things in [ANTIGRAVITY_REPLY_2026-04-14.md](ANTIGRAVITY_REPLY_2026-04-14.m
 
 ## Recommendation
 
+---
+
+## Addendum — Antigravity Revised Harness (12:10 UTC)
+
+After this cross-check was written, Antigravity re-wrote [scripts/backtest_mimo_on_real_bars.py](../scripts/backtest_mimo_on_real_bars.py) at 08:10 local / 12:10 UTC. The revision:
+
+- **Fixes Bug 1.** Now drives each strategy through `generate_signals()` directly instead of `strat['backtest']`. 6 of 7 strategies now actually run.
+- **Adds proper exit-reason tracking** (sl_hit, tp_hit, sl_gap, end_of_data, max_hold).
+- **Adds bootstrap PF CI-lower, permutation p-value, long/short split**, matching the v2 harness metric set.
+- **Cites the broken prior version explicitly** in its docstring and references `docs/ASSET_CLASS_REHAB_PLAN_2026-04-14.md` §A.1.
+
+The revised [mimo_strategies/backtest_results.json](../mimo_strategies/backtest_results.json) converges on the same verdict: **0 of 7 strategies promotion-eligible**.
+
+Head-to-head on where the two harnesses disagree:
+
+| Strategy | Antigravity v2 (1d bars, all) | My v2 (honors declared TF) | Note |
+|---|---|---|---|
+| bond_seasonal_regime | n=0 didn't fire | n=0 didn't fire | ✓ converged |
+| commodity_keltner_cci | n=35 PF 0.43 CI 0.16 | n=60 PF 0.65 CI 0.29 | both reject |
+| equity_volume_momentum | n=71 PF 1.45 CI 0.82 | n=80 PF 1.43 CI 0.82 | ✓ converged, near-identical |
+| etf_vwap_mean_reversion | n=100 PF 1.07 CI 0.67 | n=118 PF 0.84 CI 0.50 | both reject |
+| forex_session_carry | n=76 PF 1.36 CI 0.81 (1d) | n=5,173 PF 0.92 CI 0.86 (1h) | I honor declared 1h timeframe |
+| futures_mean_reversion | n=38 PF 0.98 CI 0.45 | n=37 PF 1.09 CI 0.49 | ✓ converged |
+| futures_trend_dual_ema | n=77 PF 0.83 CI 0.45 (1d) | n=835 PF 1.10 CI 0.89 (4h) | I honor declared 4h timeframe |
+
+Remaining issue with Antigravity's revised harness: it runs **every** strategy on 1d bars regardless of `STRATEGY_REGISTRY['timeframe']`. For `forex_session_carry_momentum` (declared 1h) and `futures_trend_dual_ema` (declared 4h), this is running the strategy on a timeframe it was not designed for — the results for those two rows are not a fair test of the strategy as written. My v2 fetches 1h/4h bars for those specifically. The conclusion (not viable) is the same in both cases, so this doesn't change the verdict, but if any of these strategies is retried with tuned parameters, the timeframe handling will matter.
+
+**Convergent verdict from two independent real-data harnesses: MIMO's 7 rescue strategies do not produce edge on real bars.** Premise falsified.
+
+---
+
 **Do not restart the MIMO strategy rescue.** The v2 verdict is clear enough that further rounds of new strategies for the dead asset classes should wait until (a) the sample-size problem is independently solved for ETF/FUTURES/BOND via the scanner (now unblocked for BOND, still needs ETF/FUTURES review), and (b) whatever strategies ARE emitted get real forward-tracking time.
 
 In the meantime, the High Conviction button on the audit dashboard now reflects the honest per-class edge reality — it hides COMMODITY/BOND/ETF/FUTURES from the conviction view and tells the user in the explainer panel exactly why. That is the immediate delivery of "viable picks for asset classes we were struggling with" — the truth is that the struggling classes don't have viable picks yet, and the UI now says so.
