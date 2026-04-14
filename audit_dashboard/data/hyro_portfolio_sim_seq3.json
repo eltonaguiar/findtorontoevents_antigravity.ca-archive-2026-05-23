@@ -1,0 +1,1802 @@
+{
+  "generated_at": "2026-04-14T04:18:08.904408+00:00",
+  "playbook_version": "v4",
+  "mode": "sequential",
+  "rotation_days": 3,
+  "pool_before_rotation": 583,
+  "months": 6,
+  "risk_pct": 0.75,
+  "account_size": 5000,
+  "challenge_params": {
+    "account_size": 5000,
+    "max_risk_pct": 3.0,
+    "max_daily_loss_pct": 5.0,
+    "max_overall_loss_pct": 10.0,
+    "consistency_rule_pct": 40.0,
+    "phase1_target_pct": 10.0,
+    "phase2_target_pct": 5.0,
+    "min_trading_days_phase1": 10,
+    "min_trading_days_phase2": 10,
+    "max_risk_usdt": 150.0,
+    "max_daily_loss_usdt": 250.0,
+    "max_overall_loss_usdt": 500.0,
+    "consistency_max_daily_phase1": 200.0,
+    "consistency_max_daily_phase2": 100.0,
+    "profit_target_phase1": 500.0,
+    "profit_target_phase2": 250.0
+  },
+  "result": {
+    "passed": false,
+    "failed": true,
+    "fail_reason": "portfolio trailing DD $516.15 >= $500",
+    "total_pnl": -301.87,
+    "peak_equity": 5214.28,
+    "final_equity": 4698.13,
+    "max_trailing_dd": 516.15,
+    "trading_days": 24,
+    "total_trades_processed": 43,
+    "pool_size": 129,
+    "wins": 11,
+    "per_combo": {
+      "xrp_volume_breakout": {
+        "trades": 3,
+        "wins": 1,
+        "pnl": -9.38,
+        "win_rate": 33.3
+      },
+      "apt_bollinger": {
+        "trades": 13,
+        "wins": 3,
+        "pnl": -85.72,
+        "win_rate": 23.1
+      },
+      "avax_volume_breakout": {
+        "trades": 4,
+        "wins": 3,
+        "pnl": 188.36,
+        "win_rate": 75.0
+      },
+      "etc_bollinger": {
+        "trades": 6,
+        "wins": 3,
+        "pnl": 114.76,
+        "win_rate": 50.0
+      },
+      "avax_bollinger": {
+        "trades": 17,
+        "wins": 1,
+        "pnl": -509.89,
+        "win_rate": 5.9
+      }
+    }
+  },
+  "trades": [
+    {
+      "combo_id": "xrp_volume_breakout",
+      "symbol": "XRPUSDT",
+      "strategy": "volume",
+      "direction": "LONG",
+      "entry_time_ms": 1760868000000,
+      "exit_time_ms": 1760940000000,
+      "entry_px": 2.39,
+      "exit_px": 2.46,
+      "pnl": 65.62,
+      "exit_reason": "tp_hit"
+    },
+    {
+      "combo_id": "apt_bollinger",
+      "symbol": "APTUSDT",
+      "strategy": "bollinger",
+      "direction": "LONG",
+      "entry_time_ms": 1761019200000,
+      "exit_time_ms": 1761022800000,
+      "entry_px": 3.16,
+      "exit_px": 3.12,
+      "pnl": -37.5,
+      "exit_reason": "sl_hit"
+    },
+    {
+      "combo_id": "apt_bollinger",
+      "symbol": "APTUSDT",
+      "strategy": "bollinger",
+      "direction": "LONG",
+      "entry_time_ms": 1761026400000,
+      "exit_time_ms": 1761055200000,
+      "entry_px": 3.12,
+      "exit_px": 3.25,
+      "pnl": 121.87,
+      "exit_reason": "tp_hit"
+    },
+    {
+      "combo_id": "apt_bollinger",
+      "symbol": "APTUSDT",
+      "strategy": "bollinger",
+      "direction": "LONG",
+      "entry_time_ms": 1761166800000,
+      "exit_time_ms": 1761206400000,
+      "entry_px": 3.14,
+      "exit_px": 3.26,
+      "pnl": 64.29,
+      "exit_reason": "tp_hit"
+    },
+    {
+      "combo_id": "avax_volume_breakout",
+      "symbol": "AVAXUSDT",
+      "strategy": "volume",
+      "direction": "LONG",
+      "entry_time_ms": 1761418800000,
+      "exit_time_ms": 1761440400000,
+      "entry_px": 19.74,
+      "exit_px": 19.54,
+      "pnl": -37.5,
+      "exit_reason": "sl_hit"
+    },
+    {
+      "combo_id": "etc_bollinger",
+      "symbol": "ETCUSDT",
+      "strategy": "bollinger",
+      "direction": "LONG",
+      "entry_time_ms": 1761681600000,
+      "exit_time_ms": 1761685200000,
+      "entry_px": 16.05,
+      "exit_px": 15.83,
+      "pnl": -43.42,
+      "exit_reason": "sl_gap"
+    },
+    {
+      "combo_id": "etc_bollinger",
+      "symbol": "ETCUSDT",
+      "strategy": "bollinger",
+      "direction": "LONG",
+      "entry_time_ms": 1761688800000,
+      "exit_time_ms": 1761757200000,
+      "entry_px": 15.9,
+      "exit_px": 16.32,
+      "pnl": 78.75,
+      "exit_reason": "tp_hit"
+    },
+    {
+      "combo_id": "avax_bollinger",
+      "symbol": "AVAXUSDT",
+      "strategy": "bollinger",
+      "direction": "LONG",
+      "entry_time_ms": 1761825600000,
+      "exit_time_ms": 1761829200000,
+      "entry_px": 19.03,
+      "exit_px": 18.72,
+      "pnl": -37.5,
+      "exit_reason": "sl_hit"
+    },
+    {
+      "combo_id": "avax_bollinger",
+      "symbol": "AVAXUSDT",
+      "strategy": "bollinger",
+      "direction": "LONG",
+      "entry_time_ms": 1761832800000,
+      "exit_time_ms": 1761836400000,
+      "entry_px": 18.59,
+      "exit_px": 18.28,
+      "pnl": -37.5,
+      "exit_reason": "sl_hit"
+    },
+    {
+      "combo_id": "avax_bollinger",
+      "symbol": "AVAXUSDT",
+      "strategy": "bollinger",
+      "direction": "LONG",
+      "entry_time_ms": 1761840000000,
+      "exit_time_ms": 1761843600000,
+      "entry_px": 18.2,
+      "exit_px": 17.89,
+      "pnl": -37.5,
+      "exit_reason": "sl_hit"
+    },
+    {
+      "combo_id": "avax_bollinger",
+      "symbol": "AVAXUSDT",
+      "strategy": "bollinger",
+      "direction": "LONG",
+      "entry_time_ms": 1761847200000,
+      "exit_time_ms": 1761850800000,
+      "entry_px": 17.84,
+      "exit_px": 17.52,
+      "pnl": -37.5,
+      "exit_reason": "sl_hit"
+    },
+    {
+      "combo_id": "xrp_volume_breakout",
+      "symbol": "XRPUSDT",
+      "strategy": "volume",
+      "direction": "LONG",
+      "entry_time_ms": 1762081200000,
+      "exit_time_ms": 1762092000000,
+      "entry_px": 2.54,
+      "exit_px": 2.52,
+      "pnl": -37.5,
+      "exit_reason": "sl_hit"
+    },
+    {
+      "combo_id": "apt_bollinger",
+      "symbol": "APTUSDT",
+      "strategy": "bollinger",
+      "direction": "LONG",
+      "entry_time_ms": 1762272000000,
+      "exit_time_ms": 1762275600000,
+      "entry_px": 2.61,
+      "exit_px": 2.53,
+      "pnl": -37.5,
+      "exit_reason": "sl_hit"
+    },
+    {
+      "combo_id": "apt_bollinger",
+      "symbol": "APTUSDT",
+      "strategy": "bollinger",
+      "direction": "LONG",
+      "entry_time_ms": 1762279200000,
+      "exit_time_ms": 1762286400000,
+      "entry_px": 2.57,
+      "exit_px": 2.49,
+      "pnl": -37.5,
+      "exit_reason": "sl_hit"
+    },
+    {
+      "combo_id": "apt_bollinger",
+      "symbol": "APTUSDT",
+      "strategy": "bollinger",
+      "direction": "LONG",
+      "entry_time_ms": 1762290000000,
+      "exit_time_ms": 1762304400000,
+      "entry_px": 2.5,
+      "exit_px": 2.42,
+      "pnl": -37.5,
+      "exit_reason": "sl_hit"
+    },
+    {
+      "combo_id": "avax_volume_breakout",
+      "symbol": "AVAXUSDT",
+      "strategy": "volume",
+      "direction": "LONG",
+      "entry_time_ms": 1762531200000,
+      "exit_time_ms": 1762567200000,
+      "entry_px": 17.32,
+      "exit_px": 18.29,
+      "pnl": 74.23,
+      "exit_reason": "tp_hit"
+    },
+    {
+      "combo_id": "avax_volume_breakout",
+      "symbol": "AVAXUSDT",
+      "strategy": "volume",
+      "direction": "LONG",
+      "entry_time_ms": 1762696800000,
+      "exit_time_ms": 1762765200000,
+      "entry_px": 17.6,
+      "exit_px": 18.3,
+      "pnl": 75.0,
+      "exit_reason": "tp_hit"
+    },
+    {
+      "combo_id": "etc_bollinger",
+      "symbol": "ETCUSDT",
+      "strategy": "bollinger",
+      "direction": "LONG",
+      "entry_time_ms": 1762963200000,
+      "exit_time_ms": 1762966800000,
+      "entry_px": 15.39,
+      "exit_px": 15.16,
+      "pnl": -37.5,
+      "exit_reason": "sl_hit"
+    },
+    {
+      "combo_id": "etc_bollinger",
+      "symbol": "ETCUSDT",
+      "strategy": "bollinger",
+      "direction": "LONG",
+      "entry_time_ms": 1762970400000,
+      "exit_time_ms": 1763010000000,
+      "entry_px": 15.22,
+      "exit_px": 15.73,
+      "pnl": 86.93,
+      "exit_reason": "tp_hit"
+    },
+    {
+      "combo_id": "avax_bollinger",
+      "symbol": "AVAXUSDT",
+      "strategy": "bollinger",
+      "direction": "LONG",
+      "entry_time_ms": 1763053200000,
+      "exit_time_ms": 1763056800000,
+      "entry_px": 16.56,
+      "exit_px": 16.27,
+      "pnl": -37.5,
+      "exit_reason": "sl_hit"
+    },
+    {
+      "combo_id": "avax_bollinger",
+      "symbol": "AVAXUSDT",
+      "strategy": "bollinger",
+      "direction": "LONG",
+      "entry_time_ms": 1763060400000,
+      "exit_time_ms": 1763064000000,
+      "entry_px": 16.2,
+      "exit_px": 15.91,
+      "pnl": -37.5,
+      "exit_reason": "sl_hit"
+    },
+    {
+      "combo_id": "avax_bollinger",
+      "symbol": "AVAXUSDT",
+      "strategy": "bollinger",
+      "direction": "LONG",
+      "entry_time_ms": 1763067600000,
+      "exit_time_ms": 1763092800000,
+      "entry_px": 15.85,
+      "exit_px": 15.56,
+      "pnl": -37.5,
+      "exit_reason": "sl_hit"
+    },
+    {
+      "combo_id": "avax_bollinger",
+      "symbol": "AVAXUSDT",
+      "strategy": "bollinger",
+      "direction": "LONG",
+      "entry_time_ms": 1763118000000,
+      "exit_time_ms": 1763121600000,
+      "entry_px": 15.37,
+      "exit_px": 15.1,
+      "pnl": -37.5,
+      "exit_reason": "sl_hit"
+    },
+    {
+      "combo_id": "avax_bollinger",
+      "symbol": "AVAXUSDT",
+      "strategy": "bollinger",
+      "direction": "LONG",
+      "entry_time_ms": 1763125200000,
+      "exit_time_ms": 1763161200000,
+      "entry_px": 15.33,
+      "exit_px": 15.05,
+      "pnl": -37.5,
+      "exit_reason": "sl_hit"
+    },
+    {
+      "combo_id": "xrp_volume_breakout",
+      "symbol": "XRPUSDT",
+      "strategy": "volume",
+      "direction": "LONG",
+      "entry_time_ms": 1763478000000,
+      "exit_time_ms": 1763528400000,
+      "entry_px": 2.21,
+      "exit_px": 2.16,
+      "pnl": -37.5,
+      "exit_reason": "sl_hit"
+    },
+    {
+      "combo_id": "apt_bollinger",
+      "symbol": "APTUSDT",
+      "strategy": "bollinger",
+      "direction": "LONG",
+      "entry_time_ms": 1763571600000,
+      "exit_time_ms": 1763575200000,
+      "entry_px": 2.79,
+      "exit_px": 2.75,
+      "pnl": -37.5,
+      "exit_reason": "sl_hit"
+    },
+    {
+      "combo_id": "apt_bollinger",
+      "symbol": "APTUSDT",
+      "strategy": "bollinger",
+      "direction": "LONG",
+      "entry_time_ms": 1763578800000,
+      "exit_time_ms": 1763593200000,
+      "entry_px": 2.74,
+      "exit_px": 2.85,
+      "pnl": 103.12,
+      "exit_reason": "tp_hit"
+    },
+    {
+      "combo_id": "apt_bollinger",
+      "symbol": "APTUSDT",
+      "strategy": "bollinger",
+      "direction": "LONG",
+      "entry_time_ms": 1763658000000,
+      "exit_time_ms": 1763661600000,
+      "entry_px": 2.81,
+      "exit_px": 2.76,
+      "pnl": -37.5,
+      "exit_reason": "sl_hit"
+    },
+    {
+      "combo_id": "apt_bollinger",
+      "symbol": "APTUSDT",
+      "strategy": "bollinger",
+      "direction": "LONG",
+      "entry_time_ms": 1763668800000,
+      "exit_time_ms": 1763697600000,
+      "entry_px": 2.75,
+      "exit_px": 2.69,
+      "pnl": -37.5,
+      "exit_reason": "sl_hit"
+    },
+    {
+      "combo_id": "apt_bollinger",
+      "symbol": "APTUSDT",
+      "strategy": "bollinger",
+      "direction": "LONG",
+      "entry_time_ms": 1763708400000,
+      "exit_time_ms": 1763719200000,
+      "entry_px": 2.55,
+      "exit_px": 2.48,
+      "pnl": -37.5,
+      "exit_reason": "sl_hit"
+    },
+    {
+      "combo_id": "apt_bollinger",
+      "symbol": "APTUSDT",
+      "strategy": "bollinger",
+      "direction": "LONG",
+      "entry_time_ms": 1763722800000,
+      "exit_time_ms": 1763755200000,
+      "entry_px": 2.46,
+      "exit_px": 2.4,
+      "pnl": -37.5,
+      "exit_reason": "sl_hit"
+    },
+    {
+      "combo_id": "apt_bollinger",
+      "symbol": "APTUSDT",
+      "strategy": "bollinger",
+      "direction": "LONG",
+      "entry_time_ms": 1763784000000,
+      "exit_time_ms": 1763971200000,
+      "entry_px": 2.33,
+      "exit_px": 2.27,
+      "pnl": -37.5,
+      "exit_reason": "sl_hit"
+    },
+    {
+      "combo_id": "avax_volume_breakout",
+      "symbol": "AVAXUSDT",
+      "strategy": "volume",
+      "direction": "LONG",
+      "entry_time_ms": 1764003600000,
+      "exit_time_ms": 1764111600000,
+      "entry_px": 13.9,
+      "exit_px": 14.37,
+      "pnl": 76.63,
+      "exit_reason": "tp_hit"
+    },
+    {
+      "combo_id": "etc_bollinger",
+      "symbol": "ETCUSDT",
+      "strategy": "bollinger",
+      "direction": "LONG",
+      "entry_time_ms": 1764291600000,
+      "exit_time_ms": 1764295200000,
+      "entry_px": 13.8,
+      "exit_px": 13.7,
+      "pnl": -37.5,
+      "exit_reason": "sl_hit"
+    },
+    {
+      "combo_id": "etc_bollinger",
+      "symbol": "ETCUSDT",
+      "strategy": "bollinger",
+      "direction": "LONG",
+      "entry_time_ms": 1764298800000,
+      "exit_time_ms": 1764316800000,
+      "entry_px": 13.74,
+      "exit_px": 13.92,
+      "pnl": 67.5,
+      "exit_reason": "tp_hit"
+    },
+    {
+      "combo_id": "avax_bollinger",
+      "symbol": "AVAXUSDT",
+      "strategy": "bollinger",
+      "direction": "LONG",
+      "entry_time_ms": 1764399600000,
+      "exit_time_ms": 1764414000000,
+      "entry_px": 14.68,
+      "exit_px": 14.89,
+      "pnl": 98.44,
+      "exit_reason": "tp_hit"
+    },
+    {
+      "combo_id": "avax_bollinger",
+      "symbol": "AVAXUSDT",
+      "strategy": "bollinger",
+      "direction": "LONG",
+      "entry_time_ms": 1764439200000,
+      "exit_time_ms": 1764442800000,
+      "entry_px": 14.62,
+      "exit_px": 14.52,
+      "pnl": -37.5,
+      "exit_reason": "sl_gap"
+    },
+    {
+      "combo_id": "avax_bollinger",
+      "symbol": "AVAXUSDT",
+      "strategy": "bollinger",
+      "direction": "LONG",
+      "entry_time_ms": 1764446400000,
+      "exit_time_ms": 1764450000000,
+      "entry_px": 14.46,
+      "exit_px": 14.35,
+      "pnl": -37.5,
+      "exit_reason": "sl_hit"
+    },
+    {
+      "combo_id": "avax_bollinger",
+      "symbol": "AVAXUSDT",
+      "strategy": "bollinger",
+      "direction": "LONG",
+      "entry_time_ms": 1764453600000,
+      "exit_time_ms": 1764457200000,
+      "entry_px": 14.34,
+      "exit_px": 14.23,
+      "pnl": -37.5,
+      "exit_reason": "sl_hit"
+    },
+    {
+      "combo_id": "avax_bollinger",
+      "symbol": "AVAXUSDT",
+      "strategy": "bollinger",
+      "direction": "LONG",
+      "entry_time_ms": 1764525600000,
+      "exit_time_ms": 1764536400000,
+      "entry_px": 14.0,
+      "exit_px": 13.86,
+      "pnl": -37.5,
+      "exit_reason": "sl_hit"
+    },
+    {
+      "combo_id": "avax_bollinger",
+      "symbol": "AVAXUSDT",
+      "strategy": "bollinger",
+      "direction": "LONG",
+      "entry_time_ms": 1764543600000,
+      "exit_time_ms": 1764547200000,
+      "entry_px": 13.8,
+      "exit_px": 13.66,
+      "pnl": -37.5,
+      "exit_reason": "sl_hit"
+    },
+    {
+      "combo_id": "avax_bollinger",
+      "symbol": "AVAXUSDT",
+      "strategy": "bollinger",
+      "direction": "LONG",
+      "entry_time_ms": 1764550800000,
+      "exit_time_ms": 1764554400000,
+      "entry_px": 13.34,
+      "exit_px": 13.12,
+      "pnl": -45.83,
+      "exit_reason": "sl_gap"
+    },
+    {
+      "combo_id": "avax_bollinger",
+      "symbol": "AVAXUSDT",
+      "strategy": "bollinger",
+      "direction": "LONG",
+      "entry_time_ms": 1764558000000,
+      "exit_time_ms": 1764590400000,
+      "entry_px": 13.03,
+      "exit_px": 12.85,
+      "pnl": -37.5,
+      "exit_reason": "sl_hit"
+    },
+    {
+      "combo_id": "xrp_volume_breakout",
+      "symbol": "XRPUSDT",
+      "strategy": "volume",
+      "direction": "LONG",
+      "entry_time_ms": 1764684000000,
+      "exit_time_ms": 1764687600000,
+      "entry_px": 2.09,
+      "exit_px": 2.16,
+      "pnl": 87.5,
+      "exit_reason": "tp_hit"
+    },
+    {
+      "combo_id": "apt_bollinger",
+      "symbol": "APTUSDT",
+      "strategy": "bollinger",
+      "direction": "LONG",
+      "entry_time_ms": 1764882000000,
+      "exit_time_ms": 1764907200000,
+      "entry_px": 1.94,
+      "exit_px": 1.92,
+      "pnl": -37.5,
+      "exit_reason": "sl_hit"
+    },
+    {
+      "combo_id": "apt_bollinger",
+      "symbol": "APTUSDT",
+      "strategy": "bollinger",
+      "direction": "LONG",
+      "entry_time_ms": 1764910800000,
+      "exit_time_ms": 1764925200000,
+      "entry_px": 1.9,
+      "exit_px": 1.88,
+      "pnl": -37.5,
+      "exit_reason": "sl_hit"
+    },
+    {
+      "combo_id": "apt_bollinger",
+      "symbol": "APTUSDT",
+      "strategy": "bollinger",
+      "direction": "LONG",
+      "entry_time_ms": 1764932400000,
+      "exit_time_ms": 1764939600000,
+      "entry_px": 1.85,
+      "exit_px": 1.83,
+      "pnl": -37.5,
+      "exit_reason": "sl_hit"
+    },
+    {
+      "combo_id": "apt_bollinger",
+      "symbol": "APTUSDT",
+      "strategy": "bollinger",
+      "direction": "LONG",
+      "entry_time_ms": 1764943200000,
+      "exit_time_ms": 1764950400000,
+      "entry_px": 1.82,
+      "exit_px": 1.8,
+      "pnl": -37.5,
+      "exit_reason": "sl_hit"
+    },
+    {
+      "combo_id": "apt_bollinger",
+      "symbol": "APTUSDT",
+      "strategy": "bollinger",
+      "direction": "LONG",
+      "entry_time_ms": 1764954000000,
+      "exit_time_ms": 1764957600000,
+      "entry_px": 1.76,
+      "exit_px": 1.73,
+      "pnl": -37.5,
+      "exit_reason": "sl_hit"
+    },
+    {
+      "combo_id": "apt_bollinger",
+      "symbol": "APTUSDT",
+      "strategy": "bollinger",
+      "direction": "LONG",
+      "entry_time_ms": 1764961200000,
+      "exit_time_ms": 1765008000000,
+      "entry_px": 1.72,
+      "exit_px": 1.69,
+      "pnl": -37.5,
+      "exit_reason": "sl_hit"
+    },
+    {
+      "combo_id": "avax_volume_breakout",
+      "symbol": "AVAXUSDT",
+      "strategy": "volume",
+      "direction": "LONG",
+      "entry_time_ms": 1765126800000,
+      "exit_time_ms": 1765144800000,
+      "entry_px": 13.66,
+      "exit_px": 13.42,
+      "pnl": -37.5,
+      "exit_reason": "sl_hit"
+    },
+    {
+      "combo_id": "avax_volume_breakout",
+      "symbol": "AVAXUSDT",
+      "strategy": "volume",
+      "direction": "LONG",
+      "entry_time_ms": 1765292400000,
+      "exit_time_ms": 1765296000000,
+      "entry_px": 14.13,
+      "exit_px": 14.61,
+      "pnl": 75.0,
+      "exit_reason": "tp_hit"
+    },
+    {
+      "combo_id": "etc_bollinger",
+      "symbol": "ETCUSDT",
+      "strategy": "bollinger",
+      "direction": "LONG",
+      "entry_time_ms": 1765414800000,
+      "exit_time_ms": 1765418400000,
+      "entry_px": 13.38,
+      "exit_px": 13.2,
+      "pnl": -37.5,
+      "exit_reason": "sl_hit"
+    },
+    {
+      "combo_id": "etc_bollinger",
+      "symbol": "ETCUSDT",
+      "strategy": "bollinger",
+      "direction": "LONG",
+      "entry_time_ms": 1765422000000,
+      "exit_time_ms": 1765440000000,
+      "entry_px": 13.17,
+      "exit_px": 13.0,
+      "pnl": -37.5,
+      "exit_reason": "sl_hit"
+    },
+    {
+      "combo_id": "etc_bollinger",
+      "symbol": "ETCUSDT",
+      "strategy": "bollinger",
+      "direction": "LONG",
+      "entry_time_ms": 1765551600000,
+      "exit_time_ms": 1765555200000,
+      "entry_px": 12.98,
+      "exit_px": 12.76,
+      "pnl": -63.46,
+      "exit_reason": "sl_gap"
+    },
+    {
+      "combo_id": "etc_bollinger",
+      "symbol": "ETCUSDT",
+      "strategy": "bollinger",
+      "direction": "LONG",
+      "entry_time_ms": 1765558800000,
+      "exit_time_ms": 1765602000000,
+      "entry_px": 12.82,
+      "exit_px": 13.15,
+      "pnl": 95.19,
+      "exit_reason": "tp_hit"
+    },
+    {
+      "combo_id": "avax_bollinger",
+      "symbol": "AVAXUSDT",
+      "strategy": "bollinger",
+      "direction": "LONG",
+      "entry_time_ms": 1765807200000,
+      "exit_time_ms": 1765810800000,
+      "entry_px": 12.81,
+      "exit_px": 12.67,
+      "pnl": -37.5,
+      "exit_reason": "sl_hit"
+    },
+    {
+      "combo_id": "avax_bollinger",
+      "symbol": "AVAXUSDT",
+      "strategy": "bollinger",
+      "direction": "LONG",
+      "entry_time_ms": 1765814400000,
+      "exit_time_ms": 1765818000000,
+      "entry_px": 12.58,
+      "exit_px": 12.42,
+      "pnl": -37.5,
+      "exit_reason": "sl_hit"
+    },
+    {
+      "combo_id": "avax_bollinger",
+      "symbol": "AVAXUSDT",
+      "strategy": "bollinger",
+      "direction": "LONG",
+      "entry_time_ms": 1765821600000,
+      "exit_time_ms": 1765843200000,
+      "entry_px": 12.37,
+      "exit_px": 12.2,
+      "pnl": -37.5,
+      "exit_reason": "sl_hit"
+    },
+    {
+      "combo_id": "xrp_volume_breakout",
+      "symbol": "XRPUSDT",
+      "strategy": "volume",
+      "direction": "LONG",
+      "entry_time_ms": 1765980000000,
+      "exit_time_ms": 1765983600000,
+      "entry_px": 1.96,
+      "exit_px": 1.93,
+      "pnl": -37.5,
+      "exit_reason": "sl_hit"
+    },
+    {
+      "combo_id": "xrp_volume_breakout",
+      "symbol": "XRPUSDT",
+      "strategy": "volume",
+      "direction": "LONG",
+      "entry_time_ms": 1766062800000,
+      "exit_time_ms": 1766077200000,
+      "entry_px": 1.91,
+      "exit_px": 1.88,
+      "pnl": -37.5,
+      "exit_reason": "sl_hit"
+    },
+    {
+      "combo_id": "apt_bollinger",
+      "symbol": "APTUSDT",
+      "strategy": "bollinger",
+      "direction": "LONG",
+      "entry_time_ms": 1766322000000,
+      "exit_time_ms": 1766325600000,
+      "entry_px": 1.58,
+      "exit_px": 1.559,
+      "pnl": -39.38,
+      "exit_reason": "sl_gap"
+    },
+    {
+      "combo_id": "etc_bollinger",
+      "symbol": "ETCUSDT",
+      "strategy": "bollinger",
+      "direction": "LONG",
+      "entry_time_ms": 1766700000000,
+      "exit_time_ms": 1766703600000,
+      "entry_px": 11.81,
+      "exit_px": 11.72,
+      "pnl": -37.5,
+      "exit_reason": "sl_hit"
+    },
+    {
+      "combo_id": "etc_bollinger",
+      "symbol": "ETCUSDT",
+      "strategy": "bollinger",
+      "direction": "LONG",
+      "entry_time_ms": 1766707200000,
+      "exit_time_ms": 1766714400000,
+      "entry_px": 11.71,
+      "exit_px": 11.93,
+      "pnl": 82.5,
+      "exit_reason": "tp_hit"
+    },
+    {
+      "combo_id": "etc_bollinger",
+      "symbol": "ETCUSDT",
+      "strategy": "bollinger",
+      "direction": "LONG",
+      "entry_time_ms": 1766764800000,
+      "exit_time_ms": 1766779200000,
+      "entry_px": 11.6,
+      "exit_px": 11.8,
+      "pnl": 68.18,
+      "exit_reason": "tp_hit"
+    },
+    {
+      "combo_id": "avax_bollinger",
+      "symbol": "AVAXUSDT",
+      "strategy": "bollinger",
+      "direction": "LONG",
+      "entry_time_ms": 1767038400000,
+      "exit_time_ms": 1767196800000,
+      "entry_px": 12.35,
+      "exit_px": 12.22,
+      "pnl": -37.5,
+      "exit_reason": "sl_hit"
+    },
+    {
+      "combo_id": "xrp_volume_breakout",
+      "symbol": "XRPUSDT",
+      "strategy": "volume",
+      "direction": "LONG",
+      "entry_time_ms": 1767322800000,
+      "exit_time_ms": 1767326400000,
+      "entry_px": 1.89,
+      "exit_px": 1.88,
+      "pnl": -37.5,
+      "exit_reason": "sl_hit"
+    },
+    {
+      "combo_id": "xrp_volume_breakout",
+      "symbol": "XRPUSDT",
+      "strategy": "volume",
+      "direction": "LONG",
+      "entry_time_ms": 1767344400000,
+      "exit_time_ms": 1767369600000,
+      "entry_px": 1.9,
+      "exit_px": 1.93,
+      "pnl": 56.25,
+      "exit_reason": "tp_hit"
+    },
+    {
+      "combo_id": "xrp_volume_breakout",
+      "symbol": "XRPUSDT",
+      "strategy": "volume",
+      "direction": "LONG",
+      "entry_time_ms": 1767373200000,
+      "exit_time_ms": 1767376800000,
+      "entry_px": 1.99,
+      "exit_px": 1.97,
+      "pnl": -37.5,
+      "exit_reason": "sl_hit"
+    },
+    {
+      "combo_id": "etc_bollinger",
+      "symbol": "ETCUSDT",
+      "strategy": "bollinger",
+      "direction": "LONG",
+      "entry_time_ms": 1768168800000,
+      "exit_time_ms": 1768172400000,
+      "entry_px": 12.37,
+      "exit_px": 12.28,
+      "pnl": -37.5,
+      "exit_reason": "sl_hit"
+    },
+    {
+      "combo_id": "avax_bollinger",
+      "symbol": "AVAXUSDT",
+      "strategy": "bollinger",
+      "direction": "LONG",
+      "entry_time_ms": 1768446000000,
+      "exit_time_ms": 1768485600000,
+      "entry_px": 14.27,
+      "exit_px": 14.12,
+      "pnl": -37.5,
+      "exit_reason": "sl_hit"
+    },
+    {
+      "combo_id": "xrp_volume_breakout",
+      "symbol": "XRPUSDT",
+      "strategy": "volume",
+      "direction": "LONG",
+      "entry_time_ms": 1768662000000,
+      "exit_time_ms": 1768665600000,
+      "entry_px": 2.08,
+      "exit_px": 2.07,
+      "pnl": -37.5,
+      "exit_reason": "sl_hit"
+    },
+    {
+      "combo_id": "apt_bollinger",
+      "symbol": "APTUSDT",
+      "strategy": "bollinger",
+      "direction": "LONG",
+      "entry_time_ms": 1768777200000,
+      "exit_time_ms": 1768780800000,
+      "entry_px": 1.77,
+      "exit_px": 1.724,
+      "pnl": -57.5,
+      "exit_reason": "sl_gap"
+    },
+    {
+      "combo_id": "apt_bollinger",
+      "symbol": "APTUSDT",
+      "strategy": "bollinger",
+      "direction": "LONG",
+      "entry_time_ms": 1768784400000,
+      "exit_time_ms": 1768788000000,
+      "entry_px": 1.68,
+      "exit_px": 1.64,
+      "pnl": -37.5,
+      "exit_reason": "sl_hit"
+    },
+    {
+      "combo_id": "apt_bollinger",
+      "symbol": "APTUSDT",
+      "strategy": "bollinger",
+      "direction": "LONG",
+      "entry_time_ms": 1768924800000,
+      "exit_time_ms": 1768928400000,
+      "entry_px": 1.56,
+      "exit_px": 1.54,
+      "pnl": -37.5,
+      "exit_reason": "sl_hit"
+    },
+    {
+      "combo_id": "apt_bollinger",
+      "symbol": "APTUSDT",
+      "strategy": "bollinger",
+      "direction": "LONG",
+      "entry_time_ms": 1768932000000,
+      "exit_time_ms": 1768946400000,
+      "entry_px": 1.55,
+      "exit_px": 1.53,
+      "pnl": -37.5,
+      "exit_reason": "sl_hit"
+    },
+    {
+      "combo_id": "avax_volume_breakout",
+      "symbol": "AVAXUSDT",
+      "strategy": "volume",
+      "direction": "LONG",
+      "entry_time_ms": 1769007600000,
+      "exit_time_ms": 1769011200000,
+      "entry_px": 12.4,
+      "exit_px": 12.19,
+      "pnl": -37.5,
+      "exit_reason": "sl_hit"
+    },
+    {
+      "combo_id": "avax_volume_breakout",
+      "symbol": "AVAXUSDT",
+      "strategy": "volume",
+      "direction": "LONG",
+      "entry_time_ms": 1769022000000,
+      "exit_time_ms": 1769083200000,
+      "entry_px": 12.59,
+      "exit_px": 12.3,
+      "pnl": -37.5,
+      "exit_reason": "sl_hit"
+    },
+    {
+      "combo_id": "etc_bollinger",
+      "symbol": "ETCUSDT",
+      "strategy": "bollinger",
+      "direction": "LONG",
+      "entry_time_ms": 1769306400000,
+      "exit_time_ms": 1769310000000,
+      "entry_px": 11.53,
+      "exit_px": 11.47,
+      "pnl": -37.5,
+      "exit_reason": "sl_hit"
+    },
+    {
+      "combo_id": "etc_bollinger",
+      "symbol": "ETCUSDT",
+      "strategy": "bollinger",
+      "direction": "LONG",
+      "entry_time_ms": 1769313600000,
+      "exit_time_ms": 1769328000000,
+      "entry_px": 11.47,
+      "exit_px": 11.42,
+      "pnl": -37.5,
+      "exit_reason": "sl_hit"
+    },
+    {
+      "combo_id": "etc_bollinger",
+      "symbol": "ETCUSDT",
+      "strategy": "bollinger",
+      "direction": "LONG",
+      "entry_time_ms": 1769356800000,
+      "exit_time_ms": 1769360400000,
+      "entry_px": 11.37,
+      "exit_px": 11.3,
+      "pnl": -37.5,
+      "exit_reason": "sl_hit"
+    },
+    {
+      "combo_id": "etc_bollinger",
+      "symbol": "ETCUSDT",
+      "strategy": "bollinger",
+      "direction": "LONG",
+      "entry_time_ms": 1769364000000,
+      "exit_time_ms": 1769367600000,
+      "entry_px": 11.29,
+      "exit_px": 11.21,
+      "pnl": -37.5,
+      "exit_reason": "sl_gap"
+    },
+    {
+      "combo_id": "etc_bollinger",
+      "symbol": "ETCUSDT",
+      "strategy": "bollinger",
+      "direction": "LONG",
+      "entry_time_ms": 1769371200000,
+      "exit_time_ms": 1769378400000,
+      "entry_px": 11.14,
+      "exit_px": 11.05,
+      "pnl": -37.5,
+      "exit_reason": "sl_hit"
+    },
+    {
+      "combo_id": "avax_bollinger",
+      "symbol": "AVAXUSDT",
+      "strategy": "bollinger",
+      "direction": "LONG",
+      "entry_time_ms": 1769655600000,
+      "exit_time_ms": 1769659200000,
+      "entry_px": 11.83,
+      "exit_px": 11.7,
+      "pnl": -37.5,
+      "exit_reason": "sl_hit"
+    },
+    {
+      "combo_id": "avax_bollinger",
+      "symbol": "AVAXUSDT",
+      "strategy": "bollinger",
+      "direction": "LONG",
+      "entry_time_ms": 1769688000000,
+      "exit_time_ms": 1769695200000,
+      "entry_px": 11.56,
+      "exit_px": 11.45,
+      "pnl": -37.5,
+      "exit_reason": "sl_hit"
+    },
+    {
+      "combo_id": "avax_bollinger",
+      "symbol": "AVAXUSDT",
+      "strategy": "bollinger",
+      "direction": "LONG",
+      "entry_time_ms": 1769698800000,
+      "exit_time_ms": 1769702400000,
+      "entry_px": 11.21,
+      "exit_px": 11.01,
+      "pnl": -53.57,
+      "exit_reason": "sl_gap"
+    },
+    {
+      "combo_id": "avax_bollinger",
+      "symbol": "AVAXUSDT",
+      "strategy": "bollinger",
+      "direction": "LONG",
+      "entry_time_ms": 1769709600000,
+      "exit_time_ms": 1769734800000,
+      "entry_px": 10.87,
+      "exit_px": 10.72,
+      "pnl": -37.5,
+      "exit_reason": "sl_hit"
+    },
+    {
+      "combo_id": "apt_bollinger",
+      "symbol": "APTUSDT",
+      "strategy": "bollinger",
+      "direction": "LONG",
+      "entry_time_ms": 1770141600000,
+      "exit_time_ms": 1770145200000,
+      "entry_px": 1.22,
+      "exit_px": 1.198,
+      "pnl": -41.25,
+      "exit_reason": "sl_gap"
+    },
+    {
+      "combo_id": "etc_bollinger",
+      "symbol": "ETCUSDT",
+      "strategy": "bollinger",
+      "direction": "LONG",
+      "entry_time_ms": 1770624000000,
+      "exit_time_ms": 1770627600000,
+      "entry_px": 8.44,
+      "exit_px": 8.34,
+      "pnl": -37.5,
+      "exit_reason": "sl_hit"
+    },
+    {
+      "combo_id": "etc_bollinger",
+      "symbol": "ETCUSDT",
+      "strategy": "bollinger",
+      "direction": "LONG",
+      "entry_time_ms": 1770631200000,
+      "exit_time_ms": 1770652800000,
+      "entry_px": 8.34,
+      "exit_px": 8.55,
+      "pnl": 78.75,
+      "exit_reason": "tp_hit"
+    },
+    {
+      "combo_id": "etc_bollinger",
+      "symbol": "ETCUSDT",
+      "strategy": "bollinger",
+      "direction": "LONG",
+      "entry_time_ms": 1770782400000,
+      "exit_time_ms": 1770789600000,
+      "entry_px": 8.24,
+      "exit_px": 8.16,
+      "pnl": -37.5,
+      "exit_reason": "sl_hit"
+    },
+    {
+      "combo_id": "avax_bollinger",
+      "symbol": "AVAXUSDT",
+      "strategy": "bollinger",
+      "direction": "LONG",
+      "entry_time_ms": 1770789600000,
+      "exit_time_ms": 1770804000000,
+      "entry_px": 8.62,
+      "exit_px": 8.51,
+      "pnl": -37.5,
+      "exit_reason": "sl_hit"
+    },
+    {
+      "combo_id": "xrp_volume_breakout",
+      "symbol": "XRPUSDT",
+      "strategy": "volume",
+      "direction": "LONG",
+      "entry_time_ms": 1771138800000,
+      "exit_time_ms": 1771146000000,
+      "entry_px": 1.65,
+      "exit_px": 1.61,
+      "pnl": -37.5,
+      "exit_reason": "sl_hit"
+    },
+    {
+      "combo_id": "apt_bollinger",
+      "symbol": "APTUSDT",
+      "strategy": "bollinger",
+      "direction": "LONG",
+      "entry_time_ms": 1771419600000,
+      "exit_time_ms": 1771423200000,
+      "entry_px": 0.9,
+      "exit_px": 0.886,
+      "pnl": -52.5,
+      "exit_reason": "sl_gap"
+    },
+    {
+      "combo_id": "apt_bollinger",
+      "symbol": "APTUSDT",
+      "strategy": "bollinger",
+      "direction": "LONG",
+      "entry_time_ms": 1771437600000,
+      "exit_time_ms": 1771441200000,
+      "entry_px": 0.88,
+      "exit_px": 0.87,
+      "pnl": -37.5,
+      "exit_reason": "sl_hit"
+    },
+    {
+      "combo_id": "apt_bollinger",
+      "symbol": "APTUSDT",
+      "strategy": "bollinger",
+      "direction": "LONG",
+      "entry_time_ms": 1771444800000,
+      "exit_time_ms": 1771488000000,
+      "entry_px": 0.87,
+      "exit_px": 0.86,
+      "pnl": -37.5,
+      "exit_reason": "sl_hit"
+    },
+    {
+      "combo_id": "apt_bollinger",
+      "symbol": "APTUSDT",
+      "strategy": "bollinger",
+      "direction": "LONG",
+      "entry_time_ms": 1771506000000,
+      "exit_time_ms": 1771516800000,
+      "entry_px": 0.86,
+      "exit_px": 0.84,
+      "pnl": -37.5,
+      "exit_reason": "sl_hit"
+    },
+    {
+      "combo_id": "apt_bollinger",
+      "symbol": "APTUSDT",
+      "strategy": "bollinger",
+      "direction": "LONG",
+      "entry_time_ms": 1771520400000,
+      "exit_time_ms": 1771545600000,
+      "entry_px": 0.84,
+      "exit_px": 0.87,
+      "pnl": 112.5,
+      "exit_reason": "tp_hit"
+    },
+    {
+      "combo_id": "avax_volume_breakout",
+      "symbol": "AVAXUSDT",
+      "strategy": "volume",
+      "direction": "LONG",
+      "entry_time_ms": 1771570800000,
+      "exit_time_ms": 1771592400000,
+      "entry_px": 9.19,
+      "exit_px": 9.06,
+      "pnl": -37.5,
+      "exit_reason": "sl_hit"
+    },
+    {
+      "combo_id": "avax_bollinger",
+      "symbol": "AVAXUSDT",
+      "strategy": "bollinger",
+      "direction": "LONG",
+      "entry_time_ms": 1772190000000,
+      "exit_time_ms": 1772197200000,
+      "entry_px": 9.07,
+      "exit_px": 8.96,
+      "pnl": -37.5,
+      "exit_reason": "sl_hit"
+    },
+    {
+      "combo_id": "avax_bollinger",
+      "symbol": "AVAXUSDT",
+      "strategy": "bollinger",
+      "direction": "LONG",
+      "entry_time_ms": 1772200800000,
+      "exit_time_ms": 1772211600000,
+      "entry_px": 8.97,
+      "exit_px": 8.86,
+      "pnl": -37.5,
+      "exit_reason": "sl_hit"
+    },
+    {
+      "combo_id": "avax_bollinger",
+      "symbol": "AVAXUSDT",
+      "strategy": "bollinger",
+      "direction": "LONG",
+      "entry_time_ms": 1772258400000,
+      "exit_time_ms": 1772262000000,
+      "entry_px": 8.72,
+      "exit_px": 8.54,
+      "pnl": -67.5,
+      "exit_reason": "sl_gap"
+    },
+    {
+      "combo_id": "avax_bollinger",
+      "symbol": "AVAXUSDT",
+      "strategy": "bollinger",
+      "direction": "LONG",
+      "entry_time_ms": 1772265600000,
+      "exit_time_ms": 1772269200000,
+      "entry_px": 8.59,
+      "exit_px": 8.47,
+      "pnl": -37.5,
+      "exit_reason": "sl_hit"
+    },
+    {
+      "combo_id": "avax_bollinger",
+      "symbol": "AVAXUSDT",
+      "strategy": "bollinger",
+      "direction": "LONG",
+      "entry_time_ms": 1772272800000,
+      "exit_time_ms": 1772301600000,
+      "entry_px": 8.47,
+      "exit_px": 8.82,
+      "pnl": 119.32,
+      "exit_reason": "tp_hit"
+    },
+    {
+      "combo_id": "xrp_volume_breakout",
+      "symbol": "XRPUSDT",
+      "strategy": "volume",
+      "direction": "LONG",
+      "entry_time_ms": 1772463600000,
+      "exit_time_ms": 1772506800000,
+      "entry_px": 1.4,
+      "exit_px": 1.37,
+      "pnl": -37.5,
+      "exit_reason": "sl_hit"
+    },
+    {
+      "combo_id": "apt_bollinger",
+      "symbol": "APTUSDT",
+      "strategy": "bollinger",
+      "direction": "LONG",
+      "entry_time_ms": 1772805600000,
+      "exit_time_ms": 1772809200000,
+      "entry_px": 0.97,
+      "exit_px": 0.959,
+      "pnl": -41.25,
+      "exit_reason": "sl_gap"
+    },
+    {
+      "combo_id": "apt_bollinger",
+      "symbol": "APTUSDT",
+      "strategy": "bollinger",
+      "direction": "LONG",
+      "entry_time_ms": 1772812800000,
+      "exit_time_ms": 1772816400000,
+      "entry_px": 0.96,
+      "exit_px": 0.94,
+      "pnl": -37.5,
+      "exit_reason": "sl_hit"
+    },
+    {
+      "combo_id": "apt_bollinger",
+      "symbol": "APTUSDT",
+      "strategy": "bollinger",
+      "direction": "LONG",
+      "entry_time_ms": 1772820000000,
+      "exit_time_ms": 1772935200000,
+      "entry_px": 0.94,
+      "exit_px": 0.93,
+      "pnl": -37.5,
+      "exit_reason": "sl_hit"
+    },
+    {
+      "combo_id": "avax_volume_breakout",
+      "symbol": "AVAXUSDT",
+      "strategy": "volume",
+      "direction": "LONG",
+      "entry_time_ms": 1773032400000,
+      "exit_time_ms": 1773039600000,
+      "entry_px": 9.21,
+      "exit_px": 9.04,
+      "pnl": -37.5,
+      "exit_reason": "sl_hit"
+    },
+    {
+      "combo_id": "avax_volume_breakout",
+      "symbol": "AVAXUSDT",
+      "strategy": "volume",
+      "direction": "LONG",
+      "entry_time_ms": 1773082800000,
+      "exit_time_ms": 1773154800000,
+      "entry_px": 9.39,
+      "exit_px": 9.76,
+      "pnl": 77.08,
+      "exit_reason": "tp_hit"
+    },
+    {
+      "combo_id": "avax_bollinger",
+      "symbol": "AVAXUSDT",
+      "strategy": "bollinger",
+      "direction": "LONG",
+      "entry_time_ms": 1773482400000,
+      "exit_time_ms": 1773529200000,
+      "entry_px": 9.52,
+      "exit_px": 9.71,
+      "pnl": 89.06,
+      "exit_reason": "tp_hit"
+    },
+    {
+      "combo_id": "xrp_volume_breakout",
+      "symbol": "XRPUSDT",
+      "strategy": "volume",
+      "direction": "LONG",
+      "entry_time_ms": 1773684000000,
+      "exit_time_ms": 1773712800000,
+      "entry_px": 1.54,
+      "exit_px": 1.59,
+      "pnl": 62.5,
+      "exit_reason": "tp_hit"
+    },
+    {
+      "combo_id": "apt_bollinger",
+      "symbol": "APTUSDT",
+      "strategy": "bollinger",
+      "direction": "LONG",
+      "entry_time_ms": 1773928800000,
+      "exit_time_ms": 1773932400000,
+      "entry_px": 0.95,
+      "exit_px": 0.93,
+      "pnl": -37.5,
+      "exit_reason": "sl_hit"
+    },
+    {
+      "combo_id": "apt_bollinger",
+      "symbol": "APTUSDT",
+      "strategy": "bollinger",
+      "direction": "LONG",
+      "entry_time_ms": 1773936000000,
+      "exit_time_ms": 1773979200000,
+      "entry_px": 0.94,
+      "exit_px": 0.97,
+      "pnl": 56.25,
+      "exit_reason": "tp_hit"
+    },
+    {
+      "combo_id": "apt_bollinger",
+      "symbol": "APTUSDT",
+      "strategy": "bollinger",
+      "direction": "LONG",
+      "entry_time_ms": 1774134000000,
+      "exit_time_ms": 1774137600000,
+      "entry_px": 0.98,
+      "exit_px": 0.97,
+      "pnl": -37.5,
+      "exit_reason": "sl_hit"
+    },
+    {
+      "combo_id": "apt_bollinger",
+      "symbol": "APTUSDT",
+      "strategy": "bollinger",
+      "direction": "LONG",
+      "entry_time_ms": 1774141200000,
+      "exit_time_ms": 1774166400000,
+      "entry_px": 0.97,
+      "exit_px": 0.96,
+      "pnl": -37.5,
+      "exit_reason": "sl_hit"
+    },
+    {
+      "combo_id": "avax_volume_breakout",
+      "symbol": "AVAXUSDT",
+      "strategy": "volume",
+      "direction": "LONG",
+      "entry_time_ms": 1774263600000,
+      "exit_time_ms": 1774274400000,
+      "entry_px": 9.38,
+      "exit_px": 9.75,
+      "pnl": 73.03,
+      "exit_reason": "tp_hit"
+    },
+    {
+      "combo_id": "etc_bollinger",
+      "symbol": "ETCUSDT",
+      "strategy": "bollinger",
+      "direction": "LONG",
+      "entry_time_ms": 1774501200000,
+      "exit_time_ms": 1774504800000,
+      "entry_px": 8.53,
+      "exit_px": 8.46,
+      "pnl": -37.5,
+      "exit_reason": "sl_hit"
+    },
+    {
+      "combo_id": "etc_bollinger",
+      "symbol": "ETCUSDT",
+      "strategy": "bollinger",
+      "direction": "LONG",
+      "entry_time_ms": 1774508400000,
+      "exit_time_ms": 1774515600000,
+      "entry_px": 8.47,
+      "exit_px": 8.4,
+      "pnl": -37.5,
+      "exit_reason": "sl_hit"
+    },
+    {
+      "combo_id": "etc_bollinger",
+      "symbol": "ETCUSDT",
+      "strategy": "bollinger",
+      "direction": "LONG",
+      "entry_time_ms": 1774519200000,
+      "exit_time_ms": 1774526400000,
+      "entry_px": 8.36,
+      "exit_px": 8.29,
+      "pnl": -37.5,
+      "exit_reason": "sl_hit"
+    },
+    {
+      "combo_id": "etc_bollinger",
+      "symbol": "ETCUSDT",
+      "strategy": "bollinger",
+      "direction": "LONG",
+      "entry_time_ms": 1774598400000,
+      "exit_time_ms": 1774605600000,
+      "entry_px": 8.13,
+      "exit_px": 8.06,
+      "pnl": -37.5,
+      "exit_reason": "sl_hit"
+    },
+    {
+      "combo_id": "etc_bollinger",
+      "symbol": "ETCUSDT",
+      "strategy": "bollinger",
+      "direction": "LONG",
+      "entry_time_ms": 1774609200000,
+      "exit_time_ms": 1774681200000,
+      "entry_px": 8.06,
+      "exit_px": 8.18,
+      "pnl": 56.25,
+      "exit_reason": "tp_hit"
+    },
+    {
+      "combo_id": "avax_bollinger",
+      "symbol": "AVAXUSDT",
+      "strategy": "bollinger",
+      "direction": "LONG",
+      "entry_time_ms": 1774778400000,
+      "exit_time_ms": 1774803600000,
+      "entry_px": 8.67,
+      "exit_px": 8.61,
+      "pnl": -37.5,
+      "exit_reason": "sl_hit"
+    },
+    {
+      "combo_id": "avax_bollinger",
+      "symbol": "AVAXUSDT",
+      "strategy": "bollinger",
+      "direction": "LONG",
+      "entry_time_ms": 1774807200000,
+      "exit_time_ms": 1774821600000,
+      "entry_px": 8.61,
+      "exit_px": 8.55,
+      "pnl": -37.5,
+      "exit_reason": "sl_hit"
+    },
+    {
+      "combo_id": "apt_bollinger",
+      "symbol": "APTUSDT",
+      "strategy": "bollinger",
+      "direction": "LONG",
+      "entry_time_ms": 1775368800000,
+      "exit_time_ms": 1775390400000,
+      "entry_px": 0.84,
+      "exit_px": 0.83,
+      "pnl": -37.5,
+      "exit_reason": "sl_hit"
+    },
+    {
+      "combo_id": "avax_volume_breakout",
+      "symbol": "AVAXUSDT",
+      "strategy": "volume",
+      "direction": "LONG",
+      "entry_time_ms": 1775599200000,
+      "exit_time_ms": 1775656800000,
+      "entry_px": 9.35,
+      "exit_px": 9.14,
+      "pnl": -37.5,
+      "exit_reason": "sl_hit"
+    },
+    {
+      "combo_id": "etc_bollinger",
+      "symbol": "ETCUSDT",
+      "strategy": "bollinger",
+      "direction": "LONG",
+      "entry_time_ms": 1775883600000,
+      "exit_time_ms": 1775908800000,
+      "entry_px": 8.38,
+      "exit_px": 8.31,
+      "pnl": -37.5,
+      "exit_reason": "sl_hit"
+    },
+    {
+      "combo_id": "etc_bollinger",
+      "symbol": "ETCUSDT",
+      "strategy": "bollinger",
+      "direction": "LONG",
+      "entry_time_ms": 1775912400000,
+      "exit_time_ms": 1775930400000,
+      "entry_px": 8.27,
+      "exit_px": 8.43,
+      "pnl": 100.0,
+      "exit_reason": "tp_hit"
+    },
+    {
+      "combo_id": "etc_bollinger",
+      "symbol": "ETCUSDT",
+      "strategy": "bollinger",
+      "direction": "LONG",
+      "entry_time_ms": 1775955600000,
+      "exit_time_ms": 1776002400000,
+      "entry_px": 8.23,
+      "exit_px": 8.14,
+      "pnl": -37.5,
+      "exit_reason": "sl_hit"
+    }
+  ],
+  "equity_curve": [
+    [
+      1760940000000,
+      5000
+    ],
+    [
+      1760940000000,
+      5065.62
+    ],
+    [
+      1761022800000,
+      5028.12
+    ],
+    [
+      1761055200000,
+      5149.99
+    ],
+    [
+      1761206400000,
+      5214.28
+    ],
+    [
+      1761440400000,
+      5176.78
+    ],
+    [
+      1761685200000,
+      5133.36
+    ],
+    [
+      1761757200000,
+      5212.11
+    ],
+    [
+      1761829200000,
+      5174.61
+    ],
+    [
+      1761836400000,
+      5137.11
+    ],
+    [
+      1761843600000,
+      5099.61
+    ],
+    [
+      1761850800000,
+      5062.11
+    ],
+    [
+      1762092000000,
+      5024.61
+    ],
+    [
+      1762275600000,
+      4987.11
+    ],
+    [
+      1762286400000,
+      4949.61
+    ],
+    [
+      1762304400000,
+      4912.11
+    ],
+    [
+      1762567200000,
+      4986.34
+    ],
+    [
+      1762765200000,
+      5061.34
+    ],
+    [
+      1762966800000,
+      5023.84
+    ],
+    [
+      1763010000000,
+      5110.77
+    ],
+    [
+      1763056800000,
+      5073.27
+    ],
+    [
+      1763064000000,
+      5035.77
+    ],
+    [
+      1763092800000,
+      4998.27
+    ],
+    [
+      1763121600000,
+      4960.77
+    ],
+    [
+      1763161200000,
+      4923.27
+    ],
+    [
+      1763528400000,
+      4885.77
+    ],
+    [
+      1763575200000,
+      4848.27
+    ],
+    [
+      1763593200000,
+      4951.39
+    ],
+    [
+      1763661600000,
+      4913.89
+    ],
+    [
+      1763697600000,
+      4876.39
+    ],
+    [
+      1763719200000,
+      4838.89
+    ],
+    [
+      1763755200000,
+      4801.39
+    ],
+    [
+      1763971200000,
+      4763.89
+    ],
+    [
+      1764111600000,
+      4840.52
+    ],
+    [
+      1764295200000,
+      4803.02
+    ],
+    [
+      1764316800000,
+      4870.52
+    ],
+    [
+      1764414000000,
+      4968.96
+    ],
+    [
+      1764442800000,
+      4931.46
+    ],
+    [
+      1764450000000,
+      4893.96
+    ],
+    [
+      1764457200000,
+      4856.46
+    ],
+    [
+      1764536400000,
+      4818.96
+    ],
+    [
+      1764547200000,
+      4781.46
+    ],
+    [
+      1764554400000,
+      4735.63
+    ],
+    [
+      1764590400000,
+      4698.13
+    ]
+  ],
+  "methodology_note": "Realised-PnL replay: each combo's trades are simulated in isolation, then merged and replayed at close on one equity curve with portfolio-level trailing DD. Upper bound on survivability \u2014 does not model intrabar correlation across concurrent positions."
+}

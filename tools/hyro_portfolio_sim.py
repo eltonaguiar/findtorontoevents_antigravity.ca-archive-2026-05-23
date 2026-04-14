@@ -361,11 +361,58 @@ def print_report(res: PortfolioResult) -> None:
     print("=" * 60)
 
 
+def apply_sequential_rotation(
+    trades: list[Trade], rotation_days: int, combo_order: list[str] | None = None
+) -> list[Trade]:
+    """Filter trades to a round-robin rotation schedule.
+
+    Each combo owns a contiguous window of `rotation_days` days; only
+    trades whose ENTRY timestamp falls inside that combo's assigned
+    window are kept. When the rotation reaches the last combo it wraps
+    to the first. This models Cursor's "Option 3": run one combo at a
+    time, never overlapping.
+
+    A trade's exit can land after its window closes — the position is
+    already open, and prop firms don't object to holding a single open
+    position across a calendar boundary. What they object to is
+    stacking new entries from other combos simultaneously, which is
+    exactly what the window filter prevents.
+    """
+    if not trades:
+        return []
+    combo_ids = combo_order or sorted({t.combo_id for t in trades})
+    window_ms = rotation_days * 24 * 60 * 60 * 1000
+    start_ms = min(t.entry_time_ms for t in trades)
+
+    def combo_for(ts_ms: int) -> str:
+        slot = (ts_ms - start_ms) // window_ms
+        return combo_ids[slot % len(combo_ids)]
+
+    kept: list[Trade] = []
+    for t in trades:
+        if combo_for(t.entry_time_ms) == t.combo_id:
+            kept.append(t)
+    return kept
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description="HyroTrader v4 portfolio-level prop-challenge simulator")
     parser.add_argument("--months", type=int, default=6)
     parser.add_argument("--risk", type=float, default=0.75)
     parser.add_argument("--long-only", action="store_true", default=True)
+    parser.add_argument(
+        "--mode",
+        choices=("concurrent", "sequential"),
+        default="concurrent",
+        help="concurrent: all combos run simultaneously (v4 as-written); "
+        "sequential: round-robin rotation, one combo at a time",
+    )
+    parser.add_argument(
+        "--rotation-days",
+        type=int,
+        default=7,
+        help="Days each combo owns before rotating (sequential mode only)",
+    )
     parser.add_argument("--output", default="audit_dashboard/data/hyro_portfolio_sim.json")
     parser.add_argument("--quiet", action="store_true")
     args = parser.parse_args()
@@ -377,6 +424,16 @@ def main() -> None:
         print("No trades collected. Check network / symbol availability.", file=sys.stderr)
         sys.exit(2)
 
+    pool_before_rotation = len(trades)
+    if args.mode == "sequential":
+        combo_order = [c["id"] for c in PLAYBOOK_V4]
+        trades = apply_sequential_rotation(trades, args.rotation_days, combo_order)
+        if not args.quiet:
+            print(
+                f"\nsequential mode: rotation={args.rotation_days}d, "
+                f"kept {len(trades)}/{pool_before_rotation} trades"
+            )
+
     res = simulate_portfolio(trades, HYRO["account_size"])
     print_report(res)
 
@@ -385,6 +442,9 @@ def main() -> None:
     payload = {
         "generated_at": datetime.now(timezone.utc).isoformat(),
         "playbook_version": "v4",
+        "mode": args.mode,
+        "rotation_days": args.rotation_days if args.mode == "sequential" else None,
+        "pool_before_rotation": pool_before_rotation,
         "months": args.months,
         "risk_pct": args.risk,
         "account_size": HYRO["account_size"],
