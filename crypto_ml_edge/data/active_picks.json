@@ -3890,20 +3890,73 @@
       "exit_price": 2323.13,
       "closed_at": "2026-04-15T10:10:48Z",
       "pnl_pct": 0.0676
+    },
+    {
+      "id": "connors_rsi2::SOL-USD::2026-04-15",
+      "symbol": "SOL-USD",
+      "pair": "SOLUSDT",
+      "symbol_display": "SOL-USD",
+      "asset_class": "Crypto",
+      "asset_description": null,
+      "timeframe": "1d",
+      "direction": "long",
+      "confidence": 0.73,
+      "tier": "MEDIUM",
+      "entry_price": 83.760002,
+      "tp_price": 88.0077452,
+      "sl_price": 80.220216,
+      "position_size_usd": 356.0,
+      "position_size_pct": 0.0356,
+      "risk_reward_ratio": 1.2,
+      "max_hold_bars": 10,
+      "signal_time": "2026-04-15T12:38:15Z",
+      "signal_time_est": "2026-04-15 07:38:15 AM EST",
+      "source": "quick_engine",
+      "status": "closed",
+      "bars_held": 10,
+      "audit": {
+        "strategy_id": "connors_rsi2",
+        "strategy_name": "Connors RSI-2 Mean Reversion",
+        "reasons": [
+          "RSI-2 = 0.0 (EXTREME OVERSOLD, threshold < 5)",
+          "Connors RSI = 45.0",
+          "Below 200-day SMA (trend: BEAR)",
+          "RSI-2=0.0 EXTREME OVERSOLD (<5.0). ConnorsRSI=45.0. Price below 200SMA ($128.83). Academic: Connors 2008 -- 73% WR historically."
+        ],
+        "academic_source": "Connors & Alvarez (2008) 'Short Term Trading Strategies That Work'",
+        "market_regime": "bear",
+        "strategy_indicators": {
+          "rsi2": 0.0,
+          "connors_rsi": 44.96,
+          "sma200": 128.8318,
+          "atr": 3.5398
+        },
+        "confidence_factors": [
+          "Base confidence: 0.73",
+          "Below 200 SMA penalty: -0.10"
+        ]
+      },
+      "current_price": 83.34,
+      "unrealized_pnl_pct": -0.5014,
+      "last_checked": "2026-04-15T13:49:44Z",
+      "result": "timeout",
+      "exit_price": 83.55,
+      "closed_at": "2026-04-15T14:01:34Z",
+      "pnl_pct": -0.2507
     }
   ],
-  "generated_at": "2026-04-15T12:08:46Z",
+  "generated_at": "2026-04-15T15:07:54Z",
   "engine_version": "1.0.0",
   "capital_base": 10000,
   "gainer_picks": [],
   "performance": {
-    "total_picks": 65,
+    "total_picks": 66,
     "wins": 1,
     "losses": 3,
-    "timeouts": 61,
-    "win_rate": 0.0154,
-    "total_return_pct": -7.72,
-    "sharpe_estimate": -0.8
+    "timeouts": 62,
+    "win_rate": 0.0152,
+    "total_return_pct": -7.97,
+    "sharpe_estimate": -0.83
   },
   "gainer_performance": {
     "total_picks": 0,
@@ -3916,14 +3969,14 @@
   "model_health": {
     "models_loaded": 10,
     "last_training": "2026-02-25T16:01:47.857078+00:00",
-    "last_scan": "2026-04-15T12:08:19Z",
+    "last_scan": "2026-04-15T15:07:22Z",
     "dsr_pass_count": 10,
     "dsr_fail_count": 3
   },
   "quick_engine": {
     "strategies_active": 3,
-    "last_scan_est": "2026-04-15 07:08:12 AM EST",
-    "last_scan_utc": "2026-04-15T12:08:19Z",
+    "last_scan_est": "2026-04-15 10:07:15 AM EST",
+    "last_scan_utc": "2026-04-15T15:07:22Z",
     "strategy_counts": {},
     "errors": null
   }
