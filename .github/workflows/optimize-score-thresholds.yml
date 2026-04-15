@@ -88,7 +88,7 @@ jobs:
             --payload audit_dashboard/data/dashboard_data.json
 
       - name: Commit updates
-        if: steps.check-data.outputs.has_data == 'true' && steps.check-data.outputs.pick_count > 100
+        if: steps.check-data.outputs.has_data == 'true' && steps.check-data.outputs.pick_count > 100 && steps.validate-thresholds.outcome == 'success'
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "github-actions[bot]@users.noreply.github.com"

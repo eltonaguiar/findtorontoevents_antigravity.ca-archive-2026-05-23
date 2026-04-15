@@ -385,7 +385,10 @@ jobs:
             # after stash-pop conflict. That froze index.html for hours while the generator
             # ran successfully. These files were JUST regenerated from current template.html,
             # so we want --ours (the stashed = locally generated version).
-            git checkout --ours audit_trail/data/dashboard_payload.json audit_dashboard/index.html audit_dashboard/data/dashboard_data.json audit_dashboard/trading_blueprint.html 2>/dev/null || true
+            # issue #141: MUST include every generated path we  on the next line -
+            # omitting stock_prices / ai_challenge_* left <<<<<<< inside files and tripped
+            # assert_no_conflict_markers.sh (correctly), blocking deploy.
+            git checkout --ours audit_trail/data/dashboard_payload.json audit_trail/data/stock_prices.json audit_dashboard/index.html audit_dashboard/data/dashboard_data.json audit_dashboard/trading_blueprint.html audit_dashboard/data/ai_challenge_*.json 2>/dev/null || true
             git add audit_trail/data/dashboard_payload.json audit_trail/data/stock_prices.json audit_dashboard/index.html audit_dashboard/data/dashboard_data.json audit_dashboard/trading_blueprint.html audit_dashboard/data/ai_challenge_*.json
             # Clean up any remaining conflict markers in other files (keep origin for non-generated)
             git diff --name-only --diff-filter=U | xargs -r git checkout --theirs
