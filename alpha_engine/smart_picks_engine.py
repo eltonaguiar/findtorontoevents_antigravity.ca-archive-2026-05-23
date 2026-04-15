@@ -717,6 +717,7 @@ def score_pick(pick, live_price, regime_data, now, fear_greed=0):
     entry, tp, sl = pick.get("entry_price", 0), pick.get("take_profit", 0), pick.get("stop_loss", 0)
     validated_score = _as_float(pick.get("score"), default=0.0) if pick.get("score") is not None else None
     elite = validated_score if validated_score is not None and validated_score > 0 else (pick.get("elite_score", 0) or 0)
+    conf = _as_float(pick.get("confidence"), default=0.0)  # needed early for goldmine check
     if not live_price or not entry: return {"_filter": "no_price_or_entry"}
     if not _has_source_provenance(pick):
         return {"_filter": "missing_source"}
@@ -755,7 +756,7 @@ def score_pick(pick, live_price, regime_data, now, fear_greed=0):
 
     non_crypto = asset_class != "crypto"
     strat_name = pick.get("strategy", "")
-    conf = _as_float(pick.get("confidence"), default=0.0)
+    # conf already extracted above (needed for goldmine check before this point)
 
     # ── STALE COPY TRADER CHECK (softened) ────────────────────────────
     # Check if ANY copy trader still holds this symbol in same direction.
