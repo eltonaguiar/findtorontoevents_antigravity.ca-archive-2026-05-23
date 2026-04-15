@@ -155,9 +155,6 @@ jobs:
 
       - name: Run Hyro QuanBridge (refresh regime + ensemble + risk gate)
         id: hyro_quan_bridge
-<<<<<<< Updated upstream
-        run: python tools/hyro_quan_bridge.py --symbols BTCUSDT ETHUSDT SOLUSDT BNBUSDT --save --verbose
-=======
         run: python tools/hyro_quan_bridge.py --symbols BTCUSDT ETHUSDT SOLUSDT AVAXUSDT XRPUSDT BNBUSDT DOGEUSDT LINKUSDT ADAUSDT DOTUSDT NEARUSDT SUIUSDT ARBUSDT APTUSDT PEPEUSDT --save --verbose || echo "Hyro QuanBridge failed (non-fatal)"
         continue-on-error: true
 
@@ -168,8 +165,9 @@ jobs:
 
       - name: Run Hyro ML pick optimizer (adaptive edge scoring + drift detection)
         id: hyro_ml_optimizer
-        run: python tools/hyro_ml_pick_optimizer.py --save || echo "Hyro ML optimizer failed (non-fatal)"
->>>>>>> Stashed changes
+        run: |
+          pip install scikit-learn -q 2>/dev/null || true
+          python tools/hyro_ml_pick_optimizer.py --save || echo "Hyro ML optimizer failed (non-fatal)"
         continue-on-error: true
 
       - name: Run Hyro enhanced scoring (technical indicators on picks)
