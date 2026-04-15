@@ -455,6 +455,84 @@ def get_kalshi_signals(symbols=None):
     return all_signals
 
 
+def _fetch_price_resilient(symbol: str):
+    """Fetch price with multiple import strategies + inline fallback.
+
+    Same pattern as polymarket_signals._fetch_price_resilient —
+    when run directly, the package import may fail because alpha_engine
+    is not on sys.path.  We try three levels then inline Binance/Bybit.
+    Returns float price or None.
+    """
+    fetch_price = None
+
+    # 1. Package import
+    try:
+        from alpha_engine.api_failover import fetch_price as _fp
+        fetch_price = _fp
+    except Exception:
+        pass
+
+    # 2. Same-directory import
+    if fetch_price is None:
+        try:
+            from api_failover import fetch_price as _fp
+            fetch_price = _fp
+        except Exception:
+            pass
+
+    # 3. Use imported fetch_price
+    if fetch_price is not None:
+        try:
+            price = fetch_price(symbol)
+            if price and float(price) > 0:
+                return float(price)
+        except Exception:
+            logger.warning("api_failover.fetch_price(%s) raised, trying inline fallback", symbol)
+
+    # 4. Inline Binance spot fetch
+    import urllib.parse as _ulp
+    for base in ("https://api.binance.com", "https://api1.binance.com",
+                 "https://data-api.binance.vision", "https://api.binance.us"):
+        try:
+            url = f"{base}/api/v3/ticker/price?symbol={_ulp.quote(symbol, safe='')}"
+            data = _fetch_json(url)
+            if isinstance(data, dict) and "price" in data:
+                p = _safe_float(data["price"])
+                if p and p > 0:
+                    logger.info("Inline price for %s = %.8f [%s]", symbol, p, base.split("//")[1])
+                    return p
+        except Exception:
+            continue
+
+    # 5. Inline Bybit spot fetch
+    try:
+        data = _fetch_json(f"https://api.bybit.com/v5/market/tickers?category=spot&symbol={symbol}")
+        if isinstance(data, dict) and data.get("retCode") == 0:
+            tickers = data.get("result", {}).get("list", [])
+            if tickers:
+                p = _safe_float(tickers[0].get("lastPrice", 0))
+                if p and p > 0:
+                    logger.info("Inline Bybit price for %s = %.8f", symbol, p)
+                    return p
+    except Exception:
+        pass
+
+    logger.warning("All price sources failed for %s — entry_price/TP/SL will be null", symbol)
+    return None
+
+
+def _derive_trade_levels(entry_price: float, direction: str, confidence: float) -> tuple:
+    """Derive TP/SL from entry price, direction, and confidence."""
+    if not entry_price or entry_price <= 0:
+        return (None, None)
+    conf = max(0.30, min(0.82, float(confidence or 0.60)))
+    tp_pct = max(0.015, 0.014 + (conf - 0.55) * 0.04)
+    sl_pct = max(0.009, tp_pct / 1.67)
+    if direction == "SHORT":
+        return (round(entry_price * (1 - tp_pct), 8), round(entry_price * (1 + sl_pct), 8))
+    return (round(entry_price * (1 + tp_pct), 8), round(entry_price * (1 - sl_pct), 8))
+
+
 def generate_kalshi_picks(symbols=None):
     """
     Generate Kalshi picks in alpha_engine standard format.
@@ -481,19 +559,26 @@ def generate_kalshi_picks(symbols=None):
 
         signal_type = "BUY" if direction == "LONG" else "SELL"
 
+        # Fetch live price for entry/TP/SL
+        entry_price = _fetch_price_resilient(symbol)
+        take_profit, stop_loss = _derive_trade_levels(entry_price, direction, confidence) if entry_price else (None, None)
+        if entry_price:
+            entry_price = round(entry_price, 8)
+        status = "OPEN" if entry_price else "SIGNAL"
+
         picks.append({
             "id": pick_id,
             "strategy": "kalshi_mtf_consensus",
             "symbol": symbol,
             "category": "crypto",
             "signal_type": signal_type,
-            "entry_price": None,
+            "entry_price": entry_price,
             "entry_date": now.strftime("%Y-%m-%d"),
-            "take_profit": None,
-            "stop_loss": None,
+            "take_profit": take_profit,
+            "stop_loss": stop_loss,
             "confidence": confidence,
             "ml_score": None,
-            "status": "SIGNAL",
+            "status": status,
             "source_system": "kalshi",
             "created_at": now.isoformat(),
             "kalshi_data": {

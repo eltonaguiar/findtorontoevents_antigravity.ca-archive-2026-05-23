@@ -72,13 +72,77 @@ ASSET_RULES: tuple[tuple[str, tuple[re.Pattern[str], ...]], ...] = (
 )
 
 
-def _snapshot_trade_levels(symbol: str, direction: str) -> tuple[float | None, float | None, float | None]:
-    try:
-        from alpha_engine.api_failover import fetch_price
-    except Exception:
-        return (None, None, None)
+def _fetch_price_resilient(symbol: str) -> float | None:
+    """Fetch price with multiple import strategies + inline fallback.
 
-    entry_price = fetch_price(symbol)
+    When this module is run directly (e.g. ``py alpha_engine/polymarket_signals.py``),
+    the package import ``from alpha_engine.api_failover import fetch_price`` fails
+    because ``alpha_engine`` is not on ``sys.path``.  We therefore try three levels:
+
+    1. Package import  (``alpha_engine.api_failover`` — works when imported from scanner)
+    2. Same-directory import (``api_failover`` — works when run from inside alpha_engine/)
+    3. Inline Binance/Bybit spot fetch (no dependency — last resort)
+    """
+    fetch_price = None
+
+    # 1. Package import
+    try:
+        from alpha_engine.api_failover import fetch_price as _fp  # type: ignore[no-redef]
+        fetch_price = _fp
+    except Exception:
+        pass
+
+    # 2. Same-directory import
+    if fetch_price is None:
+        try:
+            from api_failover import fetch_price as _fp  # type: ignore[no-redef]
+            fetch_price = _fp
+        except Exception:
+            pass
+
+    # 3. Use the imported fetch_price if available
+    if fetch_price is not None:
+        try:
+            price = fetch_price(symbol)
+            if price and float(price) > 0:
+                return float(price)
+        except Exception:
+            logger.warning("api_failover.fetch_price(%s) raised: falling back to inline", symbol)
+
+    # 4. Inline Binance/Bybit spot fetch (no external dependencies)
+    import urllib.parse as _ulp
+    for base in ("https://api.binance.com", "https://api1.binance.com",
+                 "https://data-api.binance.vision", "https://api.binance.us"):
+        try:
+            url = f"{base}/api/v3/ticker/price?symbol={_ulp.quote(symbol, safe='')}"
+            data = _fetch_json(url)
+            if isinstance(data, dict) and "price" in data:
+                p = float(data["price"])
+                if p > 0:
+                    logger.info("Inline price fetch for %s = %.8f [%s]", symbol, p, base.split("//")[1])
+                    return p
+        except Exception:
+            continue
+
+    # 5. Bybit spot
+    try:
+        data = _fetch_json(f"https://api.bybit.com/v5/market/tickers?category=spot&symbol={symbol}")
+        if isinstance(data, dict) and data.get("retCode") == 0:
+            tickers = data.get("result", {}).get("list", [])
+            if tickers:
+                p = float(tickers[0].get("lastPrice", 0))
+                if p > 0:
+                    logger.info("Inline Bybit price for %s = %.8f", symbol, p)
+                    return p
+    except Exception:
+        pass
+
+    logger.warning("All price sources failed for %s — entry_price/TP/SL will be null", symbol)
+    return None
+
+
+def _snapshot_trade_levels(symbol: str, direction: str) -> tuple[float | None, float | None, float | None]:
+    entry_price = _fetch_price_resilient(symbol)
     if not entry_price:
         return (None, None, None)
 

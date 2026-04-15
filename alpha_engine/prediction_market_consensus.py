@@ -56,16 +56,74 @@ def _float(value: Any) -> float:
 
 
 def _fetch_spot_price(symbol: str) -> float:
+    """Fetch spot price with multiple import strategies + inline fallback.
+
+    When run directly, the package import may fail because alpha_engine
+    is not on sys.path.  We try three levels then inline Binance/Bybit.
+    """
+    fetch_price = None
+
+    # 1. Package import
     try:
-        from alpha_engine.api_failover import fetch_price
+        from alpha_engine.api_failover import fetch_price as _fp  # type: ignore[no-redef]
+        fetch_price = _fp
     except Exception:
-        fetch_price = None
+        pass
+
+    # 2. Same-directory import
     if fetch_price is None:
-        return 0.0
+        try:
+            from api_failover import fetch_price as _fp  # type: ignore[no-redef]
+            fetch_price = _fp
+        except Exception:
+            pass
+
+    # 3. Use imported fetch_price
+    if fetch_price is not None:
+        try:
+            price = fetch_price(str(symbol or "").upper().strip())
+            if price and float(price) > 0:
+                return float(price)
+        except Exception:
+            logger.warning("api_failover.fetch_price(%s) raised, trying inline fallback", symbol)
+
+    # 4. Inline Binance spot fetch
+    import urllib.request as _urllib_request
+    import json as _json
+    sym = str(symbol or "").upper().strip()
+    for base in ("https://api.binance.com", "https://api1.binance.com",
+                 "https://data-api.binance.vision", "https://api.binance.us"):
+        try:
+            url = f"{base}/api/v3/ticker/price?symbol={sym}"
+            req = _urllib_request.Request(url, headers={"User-Agent": "AlphaEngine/1.0"})
+            with _urllib_request.urlopen(req, timeout=5) as resp:
+                data = _json.loads(resp.read())
+            if isinstance(data, dict) and "price" in data:
+                p = float(data["price"])
+                if p > 0:
+                    logger.info("Inline price for %s = %.8f [%s]", sym, p, base.split("//")[1])
+                    return p
+        except Exception:
+            continue
+
+    # 5. Inline Bybit spot fetch
     try:
-        return _float(fetch_price(str(symbol or "").upper().strip()))
+        url = f"https://api.bybit.com/v5/market/tickers?category=spot&symbol={sym}"
+        req = _urllib_request.Request(url, headers={"User-Agent": "AlphaEngine/1.0"})
+        with _urllib_request.urlopen(req, timeout=5) as resp:
+            data = _json.loads(resp.read())
+        if isinstance(data, dict) and data.get("retCode") == 0:
+            tickers = data.get("result", {}).get("list", [])
+            if tickers:
+                p = float(tickers[0].get("lastPrice", 0))
+                if p > 0:
+                    logger.info("Inline Bybit price for %s = %.8f", sym, p)
+                    return p
     except Exception:
-        return 0.0
+        pass
+
+    logger.warning("All price sources failed for %s", sym)
+    return 0.0
 
 
 def _derive_trade_levels(
