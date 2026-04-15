@@ -11220,6 +11220,8 @@ def generate():
     try:
         import urllib.request as _urllib_req
 
+        _NON_CRYPTO_CLASSES = {"FOREX", "EQUITY", "COMMODITY", "ETF", "FUTURES", "BOND"}
+
         _rsi_cache: dict = {}
         _regime_data = {}
         try:
@@ -11322,10 +11324,29 @@ def generate():
                 )
 
         log.info("RSI enrichment: applied to %d active picks", _enriched_count)
+        def _internal_to_yfinance_sym(sym, asset_class):
+            """Convert internal symbol to yfinance ticker format."""
+            sym = sym.strip().upper()
+            ac = (asset_class or "").upper()
+            # Forex: 6-char CCY pair -> append =X  (EURUSD -> EURUSD=X)
+            if ac == "FOREX" and len(sym) == 6 and not sym.endswith("=X"):
+                return sym + "=X"
+            # Commodity precious metals
+            if sym == "XAUUSD": return "GC=F"
+            if sym == "XAGUSD": return "SI=F"
+            if sym == "XPDUSD": return "PA=F"
+            if sym == "XPTUSD": return "PL=F"
+            # Crude oil variants
+            if sym in ("CLUSD", "OILUSD", "WTIUSD", "BRENTUSD"): return "CL=F"
+            if sym == "NGUSD": return "NG=F"
+            # Futures: already have =F suffix or CME codes
+            if ac == "FUTURES" and not sym.endswith("=F"):
+                return sym.split("=")[0] + "=F"
+            return sym
+
         # ── RSI / VOL enrichment for NON-CRYPTO assets (forex, equity, commodity, ETF, futures) ──
         # Uses yfinance (3mo daily bars) to compute RSI-14 and volume_ratio.
         # Forex spot often lacks volume on Yahoo → volume_ratio set to None.
-        _NON_CRYPTO_CLASSES = {"FOREX", "EQUITY", "COMMODITY", "ETF", "FUTURES", "BOND"}
         _need_nc_rsi: dict[str, str] = {}  # internal_sym -> yfinance_sym
         for _p in active:
             _ac = (_p.get("asset_class") or "").upper()
@@ -11336,30 +11357,8 @@ def generate():
             _sym = (_p.get("symbol") or "").strip().upper()
             if not _sym:
                 continue
-            # Build yfinance ticker
-            _yf_sym = _sym
-            # Forex: 6-char CCY pair → append =X  (EURUSD → EURUSD=X)
-            if _ac == "FOREX" and len(_sym) == 6 and not _sym.endswith("=X"):
-                _yf_sym = _sym + "=X"
-            # Commodity precious metals
-            elif _sym == "XAUUSD":
-                _yf_sym = "GC=F"
-            elif _sym == "XAGUSD":
-                _yf_sym = "SI=F"
-            elif _sym == "XPDUSD":
-                _yf_sym = "PA=F"
-            elif _sym == "XPTUSD":
-                _yf_sym = "PL=F"
-            # Crude oil variants
-            elif _sym in ("CLUSD", "OILUSD", "WTIUSD", "BRENTUSD"):
-                _yf_sym = "CL=F"
-            elif _sym == "NGUSD":
-                _yf_sym = "NG=F"
-            # Futures: already have =F suffix or CME codes
-            elif _ac == "FUTURES" and not _sym.endswith("=F"):
-                # Common CME micro/mini: ES → ES=F, NQ → NQ=F, etc.
-                _yf_sym = _sym.split("=")[0] + "=F"
-            # Strip any stray =X/=F that came through raw
+            # Build yfinance ticker via shared helper
+            _yf_sym = _internal_to_yfinance_sym(_sym, _ac)
             if _yf_sym not in _need_nc_rsi:
                 _need_nc_rsi[_yf_sym] = _sym
 
@@ -11458,18 +11457,8 @@ def generate():
                     if _p.get("rsi_at_entry") or _p.get("rsi"):
                         continue
                     _sym = (_p.get("symbol") or "").strip().upper()
-                    # Reconstruct yfinance key
-                    _yf_key = _sym
-                    if _ac == "FOREX" and len(_sym) == 6 and not _sym.endswith("=X"):
-                        _yf_key = _sym + "=X"
-                    elif _sym == "XAUUSD": _yf_key = "GC=F"
-                    elif _sym == "XAGUSD": _yf_key = "SI=F"
-                    elif _sym == "XPDUSD": _yf_key = "PA=F"
-                    elif _sym == "XPTUSD": _yf_key = "PL=F"
-                    elif _sym in ("CLUSD", "OILUSD", "WTIUSD", "BRENTUSD"): _yf_key = "CL=F"
-                    elif _sym == "NGUSD": _yf_key = "NG=F"
-                    elif _ac == "FUTURES" and not _sym.endswith("=F"):
-                        _yf_key = _sym.split("=")[0] + "=F"
+                    # Reconstruct yfinance key via shared helper
+                    _yf_key = _internal_to_yfinance_sym(_sym, _ac)
                     if _yf_key in _nc_cache:
                         _p["rsi_at_entry"] = _nc_cache[_yf_key]["rsi"]
                         _p["rsi"] = _nc_cache[_yf_key]["rsi"]
