@@ -706,17 +706,31 @@ def main():
             return obj.tolist()
         return obj
     
+    # Re-rank picks by ML-blended enhanced score (highest first)
+    enhanced_picks.sort(
+        key=lambda p: p.get("enhanced_scoring", {}).get("enhanced_score", 0),
+        reverse=True,
+    )
+    for i, p in enumerate(enhanced_picks, 1):
+        p["ml_rank"] = i
+    
+    ml_reranked = any(p.get("ml_edge", {}).get("ml_boost_applied") for p in enhanced_picks)
+    if ml_reranked:
+        print("\n  [ML] Picks re-ranked by ML-blended enhanced score")
+
     # Save enhanced picks
     output_data = {
         **data,
         "picks": convert_numpy(enhanced_picks),
         "enhanced_at": datetime.now(timezone.utc).isoformat(),
+        "ml_integrated": ml_reranked,
         "enhancement_summary": {
             "total_picks": len(enhanced_picks),
             "high_conviction": sum(1 for p in enhanced_picks if p.get("enhanced_scoring", {}).get("validation") == "high_conviction"),
             "moderate": sum(1 for p in enhanced_picks if p.get("enhanced_scoring", {}).get("validation") == "moderate"),
             "low_confidence": sum(1 for p in enhanced_picks if p.get("enhanced_scoring", {}).get("validation") == "low_confidence"),
             "actionable_short_term": sum(1 for p in enhanced_picks if (p.get("short_term_entry") or {}).get("actionable")),
+            "ml_boosted": sum(1 for p in enhanced_picks if p.get("ml_edge", {}).get("ml_boost_applied")),
         }
     }
     

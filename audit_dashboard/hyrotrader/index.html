@@ -764,6 +764,35 @@ footer { margin-top: 32px; padding-top: 20px; border-top: 1px solid var(--border
       .catch(function () { return null; });
   }
 
+  function fetchMlJson(base) {
+    var url = base + "hyro_ml_pick_rankings.json";
+    return fetch(url, { cache: "no-store" })
+      .then(function (r) { if (!r.ok) return null; return r.json(); })
+      .catch(function () { return null; });
+  }
+
+  function mlBadge(stratId, symbol, mlData) {
+    if (!mlData || !mlData.all_rankings) return '';
+    var sid = (stratId || '').toLowerCase().replace(/\s+/g, '_');
+    var sym = (symbol || '').toUpperCase();
+    var match = null;
+    for (var i = 0; i < mlData.all_rankings.length; i++) {
+      var r = mlData.all_rankings[i];
+      if (r.strategy === sid && r.symbol === sym) { match = r; break; }
+    }
+    if (!match && sym) {
+      // Fallback: best strategy for this symbol
+      var bps = mlData.best_per_symbol || {};
+      if (bps[sym]) match = { score: bps[sym].score, grade: bps[sym].grade };
+    }
+    if (!match) return '';
+    var grade = match.grade || '?';
+    var score = match.score || 0;
+    var g = grade.replace('+','');
+    var color = g === 'A' ? '#a855f7' : g === 'B' ? '#8b5cf6' : g === 'C' ? '#fbbf24' : g === 'D' ? '#fb923c' : '#f87171';
+    return '<span style="display:inline-block;font-size:0.6rem;font-weight:700;padding:1px 4px;border-radius:4px;background:' + color + '18;color:' + color + ';margin-left:3px;border:1px solid ' + color + '44" title="ML Edge: ' + score + '/100 (' + (mlData.scoring_method || 'heuristic') + ')">' + grade + ' ML</span>';
+  }
+
   function strengthBadge(stratId, perfData) {
     if (!perfData || !perfData.strategy_scores) return '';
     // Try exact match, then check if stratId starts with a known key
@@ -804,13 +833,16 @@ footer { margin-top: 32px; padding-top: 20px; border-top: 1px solid var(--border
       }),
       fetchQuanBridgeJson(base),
       fetchPerfJson(base),
+      fetchMlJson(base),
     ])
-      .then(function (triple) {
-        var cfg = triple[0];
-        var qb = triple[1];
-        var perf = triple[2];
+      .then(function (quad) {
+        var cfg = quad[0];
+        var qb = quad[1];
+        var perf = quad[2];
+        var ml = quad[3];
         window._hyroQuanBridge = qb;
         window._hyroPerfData = perf;
+        window._hyroMlData = ml;
         renderQuanBridgePanel(qb);
         var symbols = cfg.symbols && cfg.symbols.length ? cfg.symbols : DEFAULT_LIVE_CONFIG.symbols;
         var strategies = cfg.strategies && cfg.strategies.length ? cfg.strategies : DEFAULT_LIVE_CONFIG.strategies;
@@ -902,6 +934,7 @@ footer { margin-top: 32px; padding-top: 20px; border-top: 1px solid var(--border
                 "</td><td>" +
                 escHtml(x.st.label || x.st.id) +
                 strengthBadge(x.st.strategy || x.st.id, perf) +
+                mlBadge(x.st.strategy || x.st.id, x.sym, ml) +
                 "</td><td class=\"mono\">" +
                 escHtml(x.tUtc) +
                 "</td><td>" +
@@ -1356,12 +1389,13 @@ footer { margin-top: 32px; padding-top: 20px; border-top: 1px solid var(--border
             var levelsHtml = formatLevelsCell(p);
             var st = (p.status || "planned").toLowerCase();
             var perfBadge = window._hyroPerfData ? strengthBadge(p.strategy || '', window._hyroPerfData) : '';
+            var mlB = window._hyroMlData ? mlBadge(p.strategy || '', p.symbol_hint || p.symbol || '', window._hyroMlData) : '';
             return (
               "<tr>" +
               "<td>" + fmtNum(p.rank) + "</td>" +
               "<td><strong>" +
               (p.label || "") +
-              "</strong>" + perfBadge + "<br><span class=\"mono\" style=\"color:var(--dim);font-size:0.75rem\">" +
+              "</strong>" + perfBadge + mlB + "<br><span class=\"mono\" style=\"color:var(--dim);font-size:0.75rem\">" +
               (p.asset_class || "") +
               "</span></td>" +
               '<td class="' +

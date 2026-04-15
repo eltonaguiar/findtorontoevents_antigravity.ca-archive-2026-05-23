@@ -71,6 +71,8 @@ STRATEGIES = [
     "multi_ema_stack", "macd_ema50", "triple_ema_trend", "adx_slope_momentum",
     "rsi_pullback", "vwap_trend", "bollinger_mr", "sr_bounce",
     "quan_ensemble",
+    # Backtest strategy short names (mapped from hyro_backtest_results.json)
+    "rsi2", "volume", "sr",
 ]
 SYMBOLS = [
     "BTCUSDT", "ETHUSDT", "SOLUSDT", "AVAXUSDT", "XRPUSDT",
@@ -79,7 +81,7 @@ SYMBOLS = [
 ]
 
 # Minimum samples needed before ML kicks in (otherwise heuristic)
-MIN_SAMPLES_FOR_ML = 15
+MIN_SAMPLES_FOR_ML = 10
 # Drift detection threshold
 DRIFT_ACCURACY_THRESHOLD = 0.45
 DRIFT_WINDOW = 30
@@ -286,23 +288,60 @@ def build_feature_vectors(
     return vectors
 
 
-def _load_training_labels(perf_data: dict | None) -> dict[tuple[str, str], int]:
-    """Extract WIN/LOSS labels from validated signals for training."""
+def _load_training_labels(
+    perf_data: dict | None,
+    backtest_data: dict | None = None,
+) -> dict[tuple[str, str], int]:
+    """Extract WIN/LOSS labels from validated signals + backtest results.
+    
+    Priority: real validated outcomes > backtest-derived pseudo-labels.
+    Backtest pseudo-labels: passed + WR>=50% → WIN, failed + WR<40% → LOSS.
+    """
     labels = {}
-    if not perf_data or "validated_signals" not in perf_data:
-        return labels
-    for sig in perf_data["validated_signals"]:
-        outcome = sig.get("outcome", {})
-        result = outcome.get("result", "")
-        if result == "WIN":
-            label = 1
-        elif result == "LOSS":
-            label = 0
-        else:
-            continue  # skip EXPIRED/NO_DATA
-        key = (sig.get("strategy", ""), sig.get("symbol", ""))
-        # If multiple signals for same combo, use last one
-        labels[key] = label
+
+    # 1) Backtest-derived pseudo-labels (lower priority, loaded first so real
+    #    validated labels can override)
+    if backtest_data and "results" in backtest_data:
+        for r in backtest_data["results"]:
+            strat = r.get("strategy", "")
+            sym = r.get("symbol", "")
+            if not strat or not sym:
+                continue
+            wr = r.get("win_rate", 0)
+            tt = r.get("total_trades", 0)
+            passed = r.get("passed", False)
+            failed = r.get("failed", False)
+            pnl = r.get("total_pnl", 0)
+
+            # Need at least 5 trades to be meaningful
+            if tt < 5:
+                continue
+            # Clear winners: passed backtest with decent WR and positive PnL
+            if passed and wr >= 50 and pnl > 0:
+                labels[(strat, sym)] = 1
+            # Clear losers: failed or very poor performance
+            elif (failed and wr < 40) or (wr < 35 and tt >= 10):
+                labels[(strat, sym)] = 0
+            # Marginal cases: WR 40-50 with positive PnL → cautious win
+            elif wr >= 48 and pnl > 0 and tt >= 10:
+                labels[(strat, sym)] = 1
+            elif wr < 42 and pnl < 0 and tt >= 8:
+                labels[(strat, sym)] = 0
+
+    # 2) Real validated signal outcomes (higher priority, override pseudo-labels)
+    if perf_data and "validated_signals" in perf_data:
+        for sig in perf_data["validated_signals"]:
+            outcome = sig.get("outcome", {})
+            result = outcome.get("result", "")
+            if result == "WIN":
+                label = 1
+            elif result == "LOSS":
+                label = 0
+            else:
+                continue  # skip EXPIRED/NO_DATA
+            key = (sig.get("strategy", ""), sig.get("symbol", ""))
+            labels[key] = label  # override any pseudo-label
+
     return labels
 
 
@@ -578,8 +617,8 @@ def run(save: bool = False, force_retrain: bool = False) -> dict:
     )
     log.info(f"Built {len(vectors)} strategy×symbol combos")
 
-    # Load training labels from validated signals
-    labels = _load_training_labels(perf_data)
+    # Load training labels from validated signals + backtest results
+    labels = _load_training_labels(perf_data, backtest_data)
     log.info(f"Training labels available: {len(labels)} ({sum(labels.values())} wins, {len(labels) - sum(labels.values())} losses)")
 
     # Check for drift
