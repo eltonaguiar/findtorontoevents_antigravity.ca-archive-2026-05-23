@@ -1,12 +1,13 @@
 name: LIVE SPIKE TRADING - Autonomous Crypto Monitor
 
 on:
-  # Run every 2 hours (reduced from hourly to ease queue pressure)
   schedule:
-    - cron: '0 */2 * * *'
-  
-  # Allow manual trigger
+    - cron: '29 */2 * * *'
   workflow_dispatch:
+
+concurrency:
+  group: live-spike-trading
+  cancel-in-progress: false
 
 permissions:
   contents: write
@@ -14,6 +15,7 @@ permissions:
 jobs:
   spike-trading:
     runs-on: ${{ vars.ACTIONS_RUNNER_LABEL || 'ubuntu-latest' }}
+    timeout-minutes: 180
     steps:
     - name: Checkout code
       uses: actions/checkout@v4
@@ -132,6 +134,8 @@ jobs:
         "
 
     - name: Commit results
+      env:
+        TOKEN_FOR_PUSH: ${{ secrets.GH_PAT || github.token }}
       run: |
         git config --local user.email "trader@spike.ai"
         git config --local user.name "Live Spike Trader"
@@ -140,7 +144,7 @@ jobs:
         git add LIVE_TRADING_RESULTS.md || true
         git add data/spike_trader_active.json || true
 
-        git commit -m "Live spike trading update - $(date -u '+%Y-%m-%d %H:%M UTC')" || echo "No changes"
+        git commit -m "Live spike trading update - $(date -u '+%Y-%m-%d %H:%M UTC') [skip ci]" || echo "No changes"
 
         bash .github/scripts/safe_push.sh
 
