@@ -1,42 +1,79 @@
 {
-  "generated_at": "2026-04-15T15:36:31.324128+00:00",
+  "generated_at": "2026-04-15T16:33:37.905394+00:00",
   "metrics": {
-    "total_non_crypto": 70,
-    "flagged_count": 5,
-    "pass_count": 65,
-    "pass_rate": 92.9,
+    "total_non_crypto": 72,
+    "flagged_count": 8,
+    "pass_count": 64,
+    "pass_rate": 88.9,
     "avg_confidence": 0.64,
-    "avg_risk_reward": 1.49,
+    "avg_risk_reward": 1.5,
     "direction_balance": {
-      "long": 25,
+      "long": 27,
       "short": 45,
-      "ratio": "25L/45S",
-      "pct_long": 35.7
+      "ratio": "27L/45S",
+      "pct_long": 37.5
     },
     "freshness_hours": 0.0,
     "coverage": {
       "stocks": 1,
-      "commodity": 18,
-      "forex": 40,
+      "forex": 42,
       "equity": 8,
+      "commodity": 18,
       "bond": 1,
       "index": 2
     }
   },
   "flagged_picks": [
     {
-      "id": "cta_commodity_momentum_term::CL=F::2026-04-15_1536",
-      "symbol": "CL=F",
-      "category": "commodity",
-      "strategy": "cta_commodity_momentum_term",
+      "id": "multi_asset_forex_rsi2_mean_reversion::USDCAD=X::2026-04-15_1535",
+      "symbol": "USDCAD=X",
+      "category": "forex",
+      "strategy": "forex_rsi2_mean_reversion",
       "direction": "LONG",
       "issues": [
-        "TP distance 24.1% exceeds commodity max 15.0%",
-        "SL distance 19.3% exceeds commodity max 10.0%"
+        "LONG but TP (1.3806891) <= entry (74044.18)",
+        "TP distance 100.0% exceeds forex max 5.0%",
+        "SL distance 100.0% exceeds forex max 3.0%"
       ]
     },
     {
-      "id": "multi_asset_futures_bb_mean_reversion::CT=F::2026-04-15_1535",
+      "id": "multi_asset_forex_rsi2_mean_reversion::EURJPY=X::2026-04-15_1535",
+      "symbol": "EURJPY=X",
+      "category": "forex",
+      "strategy": "forex_rsi2_mean_reversion",
+      "direction": "SHORT",
+      "issues": [
+        "SHORT but SL (188.12267799) <= entry (2338.21)",
+        "TP distance 92.0% exceeds forex max 5.0%",
+        "SL distance 92.0% exceeds forex max 3.0%"
+      ]
+    },
+    {
+      "id": "multi_asset_forex_rsi2_mean_reversion::GBPJPY=X::2026-04-15_1535",
+      "symbol": "GBPJPY=X",
+      "category": "forex",
+      "strategy": "forex_rsi2_mean_reversion",
+      "direction": "SHORT",
+      "issues": [
+        "SHORT but TP (214.61553) >= entry (0.0936)",
+        "TP distance 229190.1% exceeds forex max 5.0%",
+        "SL distance 231033.6% exceeds forex max 3.0%"
+      ]
+    },
+    {
+      "id": "multi_asset_forex_rsi2_mean_reversion::AUDJPY=X::2026-04-15_1535",
+      "symbol": "AUDJPY=X",
+      "category": "forex",
+      "strategy": "forex_rsi2_mean_reversion",
+      "direction": "SHORT",
+      "issues": [
+        "SHORT but TP (113.25786799) >= entry (1.379)",
+        "TP distance 8113.0% exceeds forex max 5.0%",
+        "SL distance 8179.1% exceeds forex max 3.0%"
+      ]
+    },
+    {
+      "id": "multi_asset_futures_bb_mean_reversion::CT=F::2026-04-15_1632",
       "symbol": "CT=F",
       "category": "commodity",
       "strategy": "futures_bb_mean_reversion",
@@ -46,7 +83,7 @@
       ]
     },
     {
-      "id": "multi_asset_futures_bb_mean_reversion::ES=F::2026-04-15_1535",
+      "id": "multi_asset_futures_bb_mean_reversion::ES=F::2026-04-15_1632",
       "symbol": "ES=F",
       "category": "index",
       "strategy": "futures_bb_mean_reversion",
@@ -56,7 +93,7 @@
       ]
     },
     {
-      "id": "multi_asset_futures_bb_mean_reversion::NQ=F::2026-04-15_1535",
+      "id": "multi_asset_futures_bb_mean_reversion::NQ=F::2026-04-15_1632",
       "symbol": "NQ=F",
       "category": "index",
       "strategy": "futures_bb_mean_reversion",
@@ -66,7 +103,7 @@
       ]
     },
     {
-      "id": "multi_asset_futures_bb_mean_reversion::HG=F::2026-04-15_1535",
+      "id": "multi_asset_futures_bb_mean_reversion::HG=F::2026-04-15_1632",
       "symbol": "HG=F",
       "category": "commodity",
       "strategy": "futures_bb_mean_reversion",
