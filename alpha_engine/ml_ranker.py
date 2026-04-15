@@ -2372,7 +2372,7 @@ class MLSignalRanker:
             # LONG+btc_up = positive (aligned), SHORT+btc_down = positive (aligned)
             # LONG+btc_down = negative (misaligned), no btc data -> raw direction (graceful fallback)
             _dir_val = self.DIRECTION_MAP.get(direction, 0)
-            _btc_raw = _safe(signal.get(btc_24h_change) or mf.get(btc_24h_change), None)
+            _btc_raw = _safe(signal.get("btc_24h_change") or mf.get("btc_24h_change"), None)
             _btc_24h = max(-1.0, min(1.0, float(_btc_raw) / 10.0)) if _btc_raw is not None else None
             _dma = (_dir_val * _btc_24h) if _btc_24h is not None else _dir_val  # direction_market_alignment
 
@@ -2445,7 +2445,7 @@ class MLSignalRanker:
                 max(-1.0, min(0.0, _safe(signal.get("williams_r") or mf.get("williams_r"), -0.5))), # williams_r [-1, 0]
                 # === BTC correlation & regime features (Phase 17 -- strongest missing predictor) ===
                 max(-1.0, min(1.0, _safe(signal.get("btc_correlation") or mf.get("btc_correlation"), 0.8))),  # btc_correlation [-1, 1]
-                max(-1.0, min(1.0, _safe(signal.get(btc_24h_change) or mf.get(btc_24h_change), 0.0) / 10.0)),  # btc_24h_change_norm [-1, 1] (10% cap) — KEPT (Phase 20): needed for feature count alignment + direction_market_alignment computation
+                max(-1.0, min(1.0, _safe(signal.get("btc_24h_change") or mf.get("btc_24h_change"), 0.0) / 10.0)),  # btc_24h_change_norm [-1, 1] (10% cap) — KEPT (Phase 20): needed for feature count alignment + direction_market_alignment computation
             ]
 
             arr = np.array(feat, dtype=np.float64)

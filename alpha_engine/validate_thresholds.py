@@ -79,6 +79,13 @@ else:
         def __init__(self, **kwargs):
             for k, v in kwargs.items():
                 setattr(self, k, v)
+            # Match pydantic defaults for optional fields (tests assert .reason is None, etc.)
+            if not hasattr(self, "reason"):
+                self.reason = None
+            if not hasattr(self, "weighted_win_pnl"):
+                self.weighted_win_pnl = None
+            if not hasattr(self, "weighted_loss_pnl"):
+                self.weighted_loss_pnl = None
             # Basic bounds check even without pydantic
             t = kwargs.get("threshold", 0)
             if not isinstance(t, (int, float)) or t < 0 or t > 100:

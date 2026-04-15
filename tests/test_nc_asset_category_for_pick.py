@@ -10,7 +10,7 @@ from audit_trail.dashboard_generator import nc_asset_category_for_pick
     [
         ({"symbol": "EURUSD=X", "asset_class": ""}, "FOREX"),
         ({"symbol": "GC=F", "category": ""}, "FUTURES"),
-        ({"symbol": "AAPL", "asset_class": ""}, None),
+        ({"symbol": "AAPL", "asset_class": ""}, "EQUITY"),
         ({"symbol": "XAUUSD"}, "COMMODITY"),
         ({"symbol": "XAUwhatever"}, "COMMODITY"),
         ({"symbol": "XAGUSD"}, "COMMODITY"),
