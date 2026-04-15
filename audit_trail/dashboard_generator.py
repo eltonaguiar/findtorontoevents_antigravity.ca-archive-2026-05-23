@@ -5216,6 +5216,8 @@ def _normalize_pick(raw, source_system: str, status: str = "OPEN") -> dict:
     if abs(pnl_val) > 100:
         pnl_val = 100.0 if pnl_val > 0 else -100.0
 
+    pnl_val = _coerce_closed_zero_pnl_from_outcome(raw, status, pnl_val)
+
     tp_val = _float(tp)
     sl_val = _float(sl)
     conf_val = conf  # Already a float from _extract_confidence()

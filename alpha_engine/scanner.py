@@ -26,23 +26,153 @@ All signals stored in SQLite for forward-looking validation.
 from __future__ import annotations
 
 import sys
-_orig_print = print
-def print(*args, **kwargs):
-    """Robust print that survives closed stderr/stdout on Windows."""
-    try:
-        _orig_print(*args, **kwargs)
-    except (ValueError, OSError):
-        pass
+import os as _os
 
-# Force UTF-8 for subprocess/Windows output stability
+# ---------------------------------------------------------------------------
+# Windows/Python 3.14 I/O corruption fix (MUST be before any other imports)
+# ---------------------------------------------------------------------------
+# Root cause: 50+ alpha_engine modules call sys.stdout.reconfigure() or
+# replace sys.stdout with io.TextIOWrapper(sys.stdout.buffer, ...). On
+# Python 3.14/Windows, this silently corrupts or closes the shared
+# BufferedWriter. After import, sys.stdout is broken and print() crashes
+# with "I/O operation on closed file."
+#
+# Fix:
+# 1. Save OS-level file descriptors BEFORE imports can corrupt them (os.dup)
+# 2. Install _RobustStreamProxy on sys.stdout/stderr that catches write()
+#    errors and falls back to os.write(fd) -- survives ALL corruption
+# 3. Monkey-patch builtins.print so the fallback is also at print level
+# 4. Custom excepthook with os.write() fallback
+# 5. At start of main(), _recreate_streams() builds fresh TextIOWrappers
+#    from dup'd fds, then re-wraps them with _RobustStreamProxy
+# ---------------------------------------------------------------------------
+
 if sys.platform == "win32":
-    import os
-    os.environ.setdefault("PYTHONUTF8", "1")
-    try:
-        sys.stdout.reconfigure(encoding="utf-8", errors="replace")
-        sys.stderr.reconfigure(encoding="utf-8", errors="replace")
-    except Exception:
-        pass
+    _stdout_fd = _os.dup(sys.stdout.fileno())  # independent fd survives GC
+    _stderr_fd = _os.dup(sys.stderr.fileno())  # independent fd survives GC
+    _os.environ.setdefault("PYTHONUTF8", "1")
+
+    class _RobustStreamProxy:
+        """Proxy wrapping sys.stdout/stderr that survives BufferedWriter corruption.
+
+        When write()/flush() fail with ValueError/OSError (closed BufferedWriter),
+        falls back to os.write(fd, ...) using the saved dup'd file descriptor.
+        Also blocks reconfigure() as a no-op (PYTHONUTF8=1 handles encoding).
+        """
+        __slots__ = ("_stream", "_fd")
+
+        def __init__(self, stream, fd):
+            object.__setattr__(self, "_stream", stream)
+            object.__setattr__(self, "_fd", fd)
+
+        def __getattr__(self, name):
+            return getattr(object.__getattribute__(self, "_stream"), name)
+
+        def write(self, data):
+            try:
+                return object.__getattribute__(self, "_stream").write(data)
+            except (ValueError, OSError):
+                # BufferedWriter corrupted -- fall back to raw fd write
+                try:
+                    fd = object.__getattribute__(self, "_fd")
+                    if isinstance(data, str):
+                        data = data.encode("utf-8", errors="replace")
+                    return _os.write(fd, data)
+                except Exception:
+                    return 0
+
+        def flush(self):
+            try:
+                return object.__getattribute__(self, "_stream").flush()
+            except (ValueError, OSError):
+                try:
+                    return _os.fsync(object.__getattribute__(self, "_fd"))
+                except Exception:
+                    return None
+
+        def reconfigure(self, *args, **kwargs):
+            return  # no-op; PYTHONUTF8=1 handles encoding
+
+        @property
+        def __class__(self):
+            return type(object.__getattribute__(self, "_stream"))
+
+    # Wrap stdout/stderr immediately to survive import-time corruption
+    sys.stdout = _RobustStreamProxy(sys.stdout, _stdout_fd)
+    sys.stderr = _RobustStreamProxy(sys.stderr, _stderr_fd)
+
+    # Also monkey-patch builtins.print for maximum robustness
+    import builtins as _builtins
+    _orig_print = _builtins.print
+
+    def print(*args, **kwargs):
+        """Robust print with os.write(fd) fallback for Windows I/O corruption."""
+        try:
+            _orig_print(*args, **kwargs)
+        except (ValueError, OSError):
+            try:
+                _file = kwargs.get("file") or sys.stdout
+                if _file is not sys.stdout and _file is not sys.stderr:
+                    return  # don't write log file content to stdout/stderr
+                _fd = _stderr_fd if _file is sys.stderr else _stdout_fd
+                msg = " ".join(str(a) for a in args) + kwargs.get("end", "\n")
+                _os.write(_fd, msg.encode("utf-8", errors="replace"))
+            except Exception:
+                pass
+
+    _builtins.print = print
+
+    def _robust_excepthook(exc_type, exc_value, exc_tb):
+        """Excepthook that uses os.write() when sys.stderr is corrupted."""
+        import traceback
+        try:
+            traceback.print_exception(exc_type, exc_value, exc_tb, file=sys.stderr)
+        except Exception:
+            try:
+                tb_text = "".join(traceback.format_exception(exc_type, exc_value, exc_tb))
+                _os.write(_stderr_fd, tb_text.encode("utf-8", errors="replace"))
+            except Exception:
+                pass
+
+    sys.excepthook = _robust_excepthook
+
+    def _recreate_streams():
+        """Re-create fresh sys.stdout/stderr from saved file descriptors.
+
+        After all the import-time reconfigure() and TextIOWrapper replacement
+        shenanigans, the streams may be corrupted. This creates fresh, clean
+        TextIOWrappers from the dup'd file descriptors (which survive GC of
+        intermediate TextIOWrappers that would otherwise close fd 1/2), then
+        wraps them with _RobustStreamProxy for ongoing protection.
+
+        Force GC first to flush old TextIOWrappers before creating new streams,
+        preventing late GC from corrupting the new streams' underlying buffers.
+        """
+        import io
+        import gc
+        # Force GC of old TextIOWrappers NOW, before we create new streams.
+        gc.collect()
+        for _attr, _fd in (("stdout", _stdout_fd), ("stderr", _stderr_fd)):
+            try:
+                # io.FileIO with closefd=False wraps the dup'd fd without taking ownership
+                setattr(sys, _attr, _RobustStreamProxy(
+                    io.TextIOWrapper(
+                        io.BufferedWriter(io.FileIO(_fd, mode='wb', closefd=False)),
+                        encoding='utf-8', errors='replace', line_buffering=True,
+                    ),
+                    _fd,
+                ))
+            except Exception:
+                pass
+
+else:
+    _stdout_fd = -1  # not used on non-Windows
+    _stderr_fd = -1
+
+
+def _recreate_streams():
+    """No-op on non-Windows. See win32 branch for implementation."""
+    pass
 
 import argparse
 import json
@@ -683,6 +813,15 @@ try:
 except ImportError:
     generate_prediction_market_picks = None
     PREDICTION_MARKET_WHALE_STRATEGIES = {}
+
+# Strategy Leaderboard: automated ranking, promotion, and demotion system
+try:
+    from strategy_leaderboard import update_leaderboard as _update_leaderboard, apply_leaderboard_to_picks as _apply_leaderboard
+    _HAS_STRATEGY_LEADERBOARD = True
+except ImportError:
+    _update_leaderboard = None
+    _apply_leaderboard = None
+    _HAS_STRATEGY_LEADERBOARD = False
 
 # ---------------------------------------------------------------------------
 # GENERATOR-LEVEL HARD KILL -- strategies that must NEVER generate signals.
@@ -3762,6 +3901,10 @@ def print_status(db: SQLiteStore):
 # ---------------------------------------------------------------------------
 
 def main():
+    # Re-create fresh stdout/stderr after import-time stream corruption
+    if sys.platform == "win32":
+        _recreate_streams()
+
     parser = argparse.ArgumentParser(description="ALPHA_ENGINE Live Scanner")
     parser.add_argument("--crypto-only", action="store_true", help="Run crypto strategies only")
     parser.add_argument("--forex-only", action="store_true", help="Run forex strategies only")
