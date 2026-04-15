@@ -455,67 +455,41 @@ def get_kalshi_signals(symbols=None):
     return all_signals
 
 
-def _fetch_price_resilient(symbol: str):
-    """Fetch price with multiple import strategies + inline fallback.
-
-    Same pattern as polymarket_signals._fetch_price_resilient —
-    when run directly, the package import may fail because alpha_engine
-    is not on sys.path.  We try three levels then inline Binance/Bybit.
-    Returns float price or None.
-    """
-    fetch_price = None
-
-    # 1. Package import
+# Resilient price fetch — import from shared api_failover module
+# with fallback for when this module is run directly and alpha_engine
+# is not on sys.path.
+try:
+    from alpha_engine.api_failover import fetch_price_resilient as _fetch_price_resilient
+except Exception:
     try:
-        from alpha_engine.api_failover import fetch_price as _fp
-        fetch_price = _fp
+        from api_failover import fetch_price_resilient as _fetch_price_resilient
     except Exception:
-        pass
+        _fetch_price_resilient = None  # type: ignore[assignment]
 
-    # 2. Same-directory import
-    if fetch_price is None:
-        try:
-            from api_failover import fetch_price as _fp
-            fetch_price = _fp
-        except Exception:
-            pass
 
-    # 3. Use imported fetch_price
-    if fetch_price is not None:
+def _fetch_price(symbol: str):
+    """Fetch current price using the shared failover chain, with a minimal
+    inline Binance fallback when api_failover cannot be imported at all.
+    Returns float price or None on failure.
+    """
+    if _fetch_price_resilient is not None:
         try:
-            price = fetch_price(symbol)
+            price = _fetch_price_resilient(symbol)
             if price and float(price) > 0:
                 return float(price)
         except Exception:
-            logger.warning("api_failover.fetch_price(%s) raised, trying inline fallback", symbol)
+            logger.warning("fetch_price_resilient(%s) raised, trying inline fallback", symbol)
 
-    # 4. Inline Binance spot fetch
-    import urllib.parse as _ulp
-    for base in ("https://api.binance.com", "https://api1.binance.com",
-                 "https://data-api.binance.vision", "https://api.binance.us"):
+    # Last resort: minimal inline Binance spot fetch
+    for base in ("https://api.binance.com", "https://data-api.binance.vision"):
         try:
-            url = f"{base}/api/v3/ticker/price?symbol={_ulp.quote(symbol, safe='')}"
-            data = _fetch_json(url)
+            data = _fetch_json(f"{base}/api/v3/ticker/price?symbol={symbol}")
             if isinstance(data, dict) and "price" in data:
                 p = _safe_float(data["price"])
                 if p and p > 0:
-                    logger.info("Inline price for %s = %.8f [%s]", symbol, p, base.split("//")[1])
                     return p
         except Exception:
             continue
-
-    # 5. Inline Bybit spot fetch
-    try:
-        data = _fetch_json(f"https://api.bybit.com/v5/market/tickers?category=spot&symbol={symbol}")
-        if isinstance(data, dict) and data.get("retCode") == 0:
-            tickers = data.get("result", {}).get("list", [])
-            if tickers:
-                p = _safe_float(tickers[0].get("lastPrice", 0))
-                if p and p > 0:
-                    logger.info("Inline Bybit price for %s = %.8f", symbol, p)
-                    return p
-    except Exception:
-        pass
 
     logger.warning("All price sources failed for %s — entry_price/TP/SL will be null", symbol)
     return None
@@ -560,7 +534,7 @@ def generate_kalshi_picks(symbols=None):
         signal_type = "BUY" if direction == "LONG" else "SELL"
 
         # Fetch live price for entry/TP/SL
-        entry_price = _fetch_price_resilient(symbol)
+        entry_price = _fetch_price(symbol)
         take_profit, stop_loss = _derive_trade_levels(entry_price, direction, confidence) if entry_price else (None, None)
         if entry_price:
             entry_price = round(entry_price, 8)

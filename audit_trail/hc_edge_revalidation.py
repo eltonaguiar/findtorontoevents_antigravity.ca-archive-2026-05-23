@@ -34,6 +34,10 @@ BASELINE = {
                     "observed_wr": 56.3, "observed_n": 474},
         "EQUITY": {"fwd_wr_min_pct": 55, "score_min": 50, "trust_min": 3,
                     "observed_wr": 68.8, "observed_n": 80},
+        # FOREX thresholds were calibrated on N=34 — highest revalidation priority as N grows.
+        # ⚠️ This threshold needs the MOST scrutiny at the next revalidation:
+        #   small sample means even a few new losses could flip the edge.
+        #   Re-run when N >= 50 and compare; if WR drops below 60% consider tightening.
         "FOREX":  {"fwd_wr_min_pct": 55, "score_min": 40, "trust_min": 0,
                     "observed_wr": 70.6, "observed_n": 34, "warning": "small sample"},
     },
@@ -92,14 +96,12 @@ def passes_hc_gate(p: dict, cls: str) -> bool:
 def run_analysis() -> dict:
     """Run edge analysis on current data and return results dict."""
     if not PAYLOAD.exists():
-        print(f"ERROR: {PAYLOAD} not found", file=sys.stderr)
-        sys.exit(1)
+        raise FileNotFoundError(str(PAYLOAD))
 
     data = json.loads(PAYLOAD.read_text(encoding="utf-8", errors="replace"))
     recent_closed = data.get("picks", {}).get("recent_closed", [])
     if not recent_closed:
-        print("ERROR: no recent_closed picks found", file=sys.stderr)
-        sys.exit(1)
+        raise ValueError("no recent_closed picks found in dashboard_payload.json")
 
     print(f"Loaded {len(recent_closed)} recent closed picks from dashboard_payload.json")
 
@@ -222,7 +224,12 @@ def print_results(results: dict) -> None:
 
 
 def main():
-    results = run_analysis()
+    try:
+        results = run_analysis()
+    except (FileNotFoundError, ValueError, json.JSONDecodeError) as e:
+        print(f"ERROR: {e}", file=sys.stderr)
+        sys.exit(1)
+
     print_results(results)
     compare_baseline(results)
 

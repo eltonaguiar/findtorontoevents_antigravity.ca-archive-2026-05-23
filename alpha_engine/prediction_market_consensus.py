@@ -55,44 +55,37 @@ def _float(value: Any) -> float:
         return 0.0
 
 
-def _fetch_spot_price(symbol: str) -> float:
-    """Fetch spot price with multiple import strategies + inline fallback.
-
-    When run directly, the package import may fail because alpha_engine
-    is not on sys.path.  We try three levels then inline Binance/Bybit.
-    """
-    fetch_price = None
-
-    # 1. Package import
+# Resilient price fetch — import from shared api_failover module
+# with fallback for when this module is run directly and alpha_engine
+# is not on sys.path.
+try:
+    from alpha_engine.api_failover import fetch_price_resilient as _fetch_price_resilient
+except Exception:
     try:
-        from alpha_engine.api_failover import fetch_price as _fp  # type: ignore[no-redef]
-        fetch_price = _fp
+        from api_failover import fetch_price_resilient as _fetch_price_resilient
     except Exception:
-        pass
+        _fetch_price_resilient = None  # type: ignore[assignment]
 
-    # 2. Same-directory import
-    if fetch_price is None:
-        try:
-            from api_failover import fetch_price as _fp  # type: ignore[no-redef]
-            fetch_price = _fp
-        except Exception:
-            pass
 
-    # 3. Use imported fetch_price
-    if fetch_price is not None:
+def _fetch_price(symbol: str) -> float:
+    """Fetch current price using the shared failover chain, with a minimal
+    inline Binance fallback when api_failover cannot be imported at all.
+    Returns float price or 0.0 on failure.
+    """
+    sym = str(symbol or "").upper().strip()
+
+    if _fetch_price_resilient is not None:
         try:
-            price = fetch_price(str(symbol or "").upper().strip())
+            price = _fetch_price_resilient(sym)
             if price and float(price) > 0:
                 return float(price)
         except Exception:
-            logger.warning("api_failover.fetch_price(%s) raised, trying inline fallback", symbol)
+            logger.warning("fetch_price_resilient(%s) raised, trying inline fallback", sym)
 
-    # 4. Inline Binance spot fetch
+    # Last resort: minimal inline Binance spot fetch
     import urllib.request as _urllib_request
     import json as _json
-    sym = str(symbol or "").upper().strip()
-    for base in ("https://api.binance.com", "https://api1.binance.com",
-                 "https://data-api.binance.vision", "https://api.binance.us"):
+    for base in ("https://api.binance.com", "https://data-api.binance.vision"):
         try:
             url = f"{base}/api/v3/ticker/price?symbol={sym}"
             req = _urllib_request.Request(url, headers={"User-Agent": "AlphaEngine/1.0"})
@@ -101,26 +94,9 @@ def _fetch_spot_price(symbol: str) -> float:
             if isinstance(data, dict) and "price" in data:
                 p = float(data["price"])
                 if p > 0:
-                    logger.info("Inline price for %s = %.8f [%s]", sym, p, base.split("//")[1])
                     return p
         except Exception:
             continue
-
-    # 5. Inline Bybit spot fetch
-    try:
-        url = f"https://api.bybit.com/v5/market/tickers?category=spot&symbol={sym}"
-        req = _urllib_request.Request(url, headers={"User-Agent": "AlphaEngine/1.0"})
-        with _urllib_request.urlopen(req, timeout=5) as resp:
-            data = _json.loads(resp.read())
-        if isinstance(data, dict) and data.get("retCode") == 0:
-            tickers = data.get("result", {}).get("list", [])
-            if tickers:
-                p = float(tickers[0].get("lastPrice", 0))
-                if p > 0:
-                    logger.info("Inline Bybit price for %s = %.8f", sym, p)
-                    return p
-    except Exception:
-        pass
 
     logger.warning("All price sources failed for %s", sym)
     return 0.0
@@ -168,7 +144,7 @@ def _extract_trade_levels(
                 take_profit, stop_loss = _derive_trade_levels(entry_price, direction, confidence, source_count)
             return (round(entry_price, 8), take_profit, stop_loss)
 
-    entry_price = _fetch_spot_price(symbol)
+    entry_price = _fetch_price(symbol)
     if entry_price > 0:
         take_profit, stop_loss = _derive_trade_levels(entry_price, direction, confidence, source_count)
         return (round(entry_price, 8), take_profit, stop_loss)
