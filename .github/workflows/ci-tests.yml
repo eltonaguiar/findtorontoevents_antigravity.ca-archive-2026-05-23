@@ -1,0 +1,78 @@
+# CI Test Suite — runs all unit tests on every push to main
+# Covers: tests/ (root), paper_trading/strategies, alpha_engine
+# Total: ~747 tests (558 root + 103 walkforward elite + 86 alpha_engine)
+name: CI Tests
+
+'on':
+  push:
+    branches: [main]
+  pull_request:
+    paths:
+      - 'paper_trading/**'
+      - 'alpha_engine/**'
+      - 'tests/**'
+      - 'requirements.txt'
+      - 'alpha_engine/requirements.txt'
+      - '.github/workflows/ci-tests.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+
+    strategy:
+      matrix:
+        python-version: ['3.11', '3.12']
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          submodules: false
+
+      - name: Set up Python ${{ matrix.python-version }}
+        uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python-version }}
+
+      - name: Cache pip packages
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/pip
+          key: ${{ runner.os }}-pip-ci-${{ matrix.python-version }}-${{ hashFiles('requirements.txt', 'alpha_engine/requirements.txt') }}
+          restore-keys: |
+            ${{ runner.os }}-pip-ci-
+
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt
+          pip install -r alpha_engine/requirements.txt
+          pip install "pytest>=7,<9"
+
+      - name: Run all tests
+        run: |
+          python -m pytest tests/ paper_trading/tests/ alpha_engine/tests/ \
+            -v \
+            --tb=short \
+            --durations=10 \
+            --junitxml=test-results.xml
+
+      - name: Upload test results
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: test-results
+          path: test-results.xml
+          if-no-files-found: warn
+
+      - name: Summary
+        if: always()
+        run: |
+          echo "::group::Test run complete"
+          echo "paper_trading + alpha_engine CI suite finished."
+          echo "::endgroup::"
