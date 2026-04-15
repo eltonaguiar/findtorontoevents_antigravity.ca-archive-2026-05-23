@@ -4327,7 +4327,7 @@ function renderNonCryptoPanel() {
     cardsHtml += '</div>';
 
     if (resolved === 0 && serverActiveCount > 0) {
-      cardsHtml += '<div class="nc-row"><span class="nc-lbl">Active Picks</span><span class="nc-val">' + serverActiveCount + '</span></div>';
+      cardsHtml += '<div class="nc-row"><span class="nc-lbl" title="Open positions in this category after quality gates (published picks.active). Not a strategy count. Unrelated to any ?active= URL on this page." style="cursor:help;text-decoration:underline dotted">Active picks</span><span class="nc-val">' + serverActiveCount + '</span></div>';
       cardsHtml += '<div class="nc-nodata">No closed picks yet</div>';
     } else if (resolved > 0) {
       // Compute unrealized PnL from active positions
@@ -4358,7 +4358,7 @@ function renderNonCryptoPanel() {
       var topStrat = Object.entries(stratMap).sort(function(a,b){ return (b[1].w/(b[1].w+b[1].l)) - (a[1].w/(a[1].w+a[1].l)); })[0];
       var topStratHtml = topStrat ? '<div class="nc-row" style="font-size:10px;color:var(--text-dim);margin-top:2px"><span class="nc-lbl">Top Strategy</span><span class="nc-val" style="color:var(--cyan)" title="' + topStrat[0] + ': ' + topStrat[1].w + 'W/' + topStrat[1].l + 'L, PnL ' + fmt(topStrat[1].pnl,2) + '%">' + topStrat[0].substring(0,22) + (topStrat[0].length>22?'...':'') + '</span></div>' : '';
 
-      cardsHtml += '<div class="nc-row"><span class="nc-lbl">Active</span><span class="nc-val">' + serverActiveCount + '</span></div>';
+      cardsHtml += '<div class="nc-row"><span class="nc-lbl" title="Open positions in this category after quality gates (published picks.active). Not a strategy count. Unrelated to any ?active= URL on this page." style="cursor:help;text-decoration:underline dotted">Active</span><span class="nc-val">' + serverActiveCount + '</span></div>';
       cardsHtml += '<div class="nc-row"><span class="nc-lbl">Closed</span><span class="nc-val">' + serverClosedCount + '</span></div>';
       cardsHtml += '<div class="nc-row"><span class="nc-lbl" title="Wins / Losses / Flat (breakeven) trades. A win is any trade with positive PnL. A loss is negative PnL. Flat means exactly 0% PnL." style="cursor:help;text-decoration:underline dotted">W / L / F</span><span class="nc-val">' + wins + ' / ' + losses + ' / ' + flat + '</span></div>';
       var _pfNote = serverClosedCount < 30 ? ' <span style="font-size:9px;color:var(--text-dim)" title="Small sample size — PF unreliable below n=30">(n=' + serverClosedCount + ')</span>' : '';
@@ -4423,7 +4423,7 @@ function renderNonCryptoPanel() {
     headerStats += '<button id="nc-toggle-killed" title="' + toggleTitle + '" style="background:rgba(255,255,255,0.05);border:1px solid ' + toggleColor + ';color:' + toggleColor + ';cursor:pointer;border-radius:4px;padding:2px 8px;font-size:11px;font-weight:600">' + toggleLbl + '</button>';
     headerStats += 'Aggregate: <span style="color:' + ncWrColor + ';font-weight:600">' + fmt(ncWr, 1) + '% WR</span>';
     headerStats += ' | <span style="color:' + (ncPnl >= 0 ? 'var(--green)' : 'var(--red)') + ';font-weight:600">' + fmtPct(ncPnl) + ' PnL</span>';
-    headerStats += ' | ' + ncActiveTotal + ' active, ' + ncClosedTotal + ' closed';
+    headerStats += ' | <span title="Open non-crypto positions after quality gates (not # of strategies). Leaderboard has a separate &quot;active only&quot; checkbox; this panel does not use ?active= in the URL.">' + ncActiveTotal + ' active</span>, ' + ncClosedTotal + ' closed';
     headerStats += '</span>';
   }
 
@@ -6070,7 +6070,7 @@ function _picksTableInner(picks, cols) {
         const _trkFoot = (!_symN && (_fwt || 0) > 0 && _effStratWr != null && !Number.isNaN(_effStratWr)) ? (' \u00b7 strat ' + _effStratWr.toFixed(1) + '% (' + _fwt + ' tr)') : '';
         const _htfB = String(p.htf_bias || p.htf_alignment || p.regime_at_entry || 'unknown').toLowerCase();
         const _htfLabel = _htfB.includes('bull') ? 'bullish' : _htfB.includes('bear') ? 'bearish' : 'neutral';
-        const _ssK = (p.symbol||'') + '|' + (p.strategy||'');
+        const _ssK = (p.symbol||'') + '|' + String(_resolveStrategyAlias(p.strategy) || p.strategy || '');
         const _ssD = window._strongSignals ? window._strongSignals[_ssK] : null;
         const _ssLabel = _ssD ? 'yes (' + (_ssD.score||0) + '/100)' : 'no';
         let _rrA = p.rr_ratio;
@@ -6118,7 +6118,7 @@ function _picksTableInner(picks, cols) {
         return `<td style="text-align:center"><span style="color:#6b7280;font-size:12px" title="HTF neutral/unknown">\u2014</span></td>`;
       }
       if (c.key === '_ic_strong') {
-        const ssKey = (p.symbol||'') + '|' + (p.strategy||'');
+        const ssKey = (p.symbol||'') + '|' + String(_resolveStrategyAlias(p.strategy) || p.strategy || '');
         const ss = window._strongSignals ? window._strongSignals[ssKey] : null;
         if (ss) {
           return `<td style="text-align:center"><span style="color:#fbbf24;font-size:14px;cursor:help" title="STRONG SIGNAL: Passed 5-filter gate. Score: ${ss.score||0}, R:R: ${ss.rr ? ss.rr.toFixed(2) : '?'}x">\u2605</span></td>`;
@@ -6178,7 +6178,7 @@ function _picksTableInner(picks, cols) {
         // (the strong_signals.json external feed is frequently stale / single-row).
         const pickHasStrong = (p.strong === true || p.strong_signal === true);
         if (window._strongSignals || pickHasStrong) {
-          const ssKey = (p.symbol||'') + '|' + (v||'');
+          const ssKey = (p.symbol||'') + '|' + String(_resolveStrategyAlias(v) || v || '');
           const ss = (window._strongSignals && window._strongSignals[ssKey]) || null;
           if (ss || pickHasStrong) {
             const ssScore = (ss && ss.score) || p.strong_score || 0;
@@ -13388,15 +13388,15 @@ function renderPerformance() {
   s3Html += '<th data-col="sharpe">Sharpe (est)</th><th data-col="lastDate">Last Trade</th>';
   s3Html += '</tr></thead><tbody>';
   const stratEntries = Object.entries(strategyMap).map(([name, data]) => {
-    const stats = calcStats(data.picks);
+    const stats = calcStats(data.picks || []);
     // Estimated Sharpe: mean / stdev of individual pnl_pct
-    const pnls = data.picks.map(p => p.pnl_pct || 0);
+    const pnls = (data.picks || []).map(p => p.pnl_pct || 0);
     const mean = pnls.reduce((a, b) => a + b, 0) / pnls.length;
     const variance = pnls.reduce((a, v) => a + (v - mean) ** 2, 0) / pnls.length;
     const stdev = Math.sqrt(variance) || 1;
     const sharpe = mean / stdev;
     // Last trade date
-    const dates = data.picks.map(p => p.close_time || p.timestamp || '').filter(Boolean).sort();
+    const dates = (data.picks || []).map(p => p.close_time || p.timestamp || '').filter(Boolean).sort();
     const lastDate = dates.length ? dates[dates.length - 1].split('T')[0] : '-';
     return { name, system: data.system, ...stats, sharpe, lastDate };
   }).sort((a, b) => b.totalPnl - a.totalPnl);
@@ -13843,8 +13843,8 @@ function renderPerformance() {
     // Best strategy
     let bestStratName = '-', bestStratWR = 0, bestStratPnl = -Infinity;
     Object.entries(strategyMap).forEach(([name, data]) => {
-      if (data.picks.length >= 3) {
-        const s = calcStats(data.picks);
+      if ((data.picks || []).length >= 3) {
+        const s = calcStats(data.picks || []);
         if (s.totalPnl > bestStratPnl) { bestStratPnl = s.totalPnl; bestStratName = name; bestStratWR = s.winRate; }
       }
     });
@@ -14588,6 +14588,8 @@ async function init() {
   renderPermutations();
   await yieldToMain();
 
+  // Guard: ensure D.picks structure exists before renderPerformance accesses it
+  if (!D.picks) D.picks = { recent_closed: [], active: [], active_raw: [], smart_picks: [] };
   renderPerformance();
   renderAuditLog();
   renderMLHealth();

@@ -6070,7 +6070,7 @@ function _picksTableInner(picks, cols) {
         const _trkFoot = (!_symN && (_fwt || 0) > 0 && _effStratWr != null && !Number.isNaN(_effStratWr)) ? (' \u00b7 strat ' + _effStratWr.toFixed(1) + '% (' + _fwt + ' tr)') : '';
         const _htfB = String(p.htf_bias || p.htf_alignment || p.regime_at_entry || 'unknown').toLowerCase();
         const _htfLabel = _htfB.includes('bull') ? 'bullish' : _htfB.includes('bear') ? 'bearish' : 'neutral';
-        const _ssK = (p.symbol||'') + '|' + (p.strategy||'');
+        const _ssK = (p.symbol||'') + '|' + String(_resolveStrategyAlias(p.strategy) || p.strategy || '');
         const _ssD = window._strongSignals ? window._strongSignals[_ssK] : null;
         const _ssLabel = _ssD ? 'yes (' + (_ssD.score||0) + '/100)' : 'no';
         let _rrA = p.rr_ratio;
@@ -6118,7 +6118,7 @@ function _picksTableInner(picks, cols) {
         return `<td style="text-align:center"><span style="color:#6b7280;font-size:12px" title="HTF neutral/unknown">\u2014</span></td>`;
       }
       if (c.key === '_ic_strong') {
-        const ssKey = (p.symbol||'') + '|' + (p.strategy||'');
+        const ssKey = (p.symbol||'') + '|' + String(_resolveStrategyAlias(p.strategy) || p.strategy || '');
         const ss = window._strongSignals ? window._strongSignals[ssKey] : null;
         if (ss) {
           return `<td style="text-align:center"><span style="color:#fbbf24;font-size:14px;cursor:help" title="STRONG SIGNAL: Passed 5-filter gate. Score: ${ss.score||0}, R:R: ${ss.rr ? ss.rr.toFixed(2) : '?'}x">\u2605</span></td>`;
@@ -6178,7 +6178,7 @@ function _picksTableInner(picks, cols) {
         // (the strong_signals.json external feed is frequently stale / single-row).
         const pickHasStrong = (p.strong === true || p.strong_signal === true);
         if (window._strongSignals || pickHasStrong) {
-          const ssKey = (p.symbol||'') + '|' + (v||'');
+          const ssKey = (p.symbol||'') + '|' + String(_resolveStrategyAlias(v) || v || '');
           const ss = (window._strongSignals && window._strongSignals[ssKey]) || null;
           if (ss || pickHasStrong) {
             const ssScore = (ss && ss.score) || p.strong_score || 0;
