@@ -86,6 +86,7 @@ export default defineConfig({
     /(?:^|\/)tests\/audit_metric_matrix_validation\.spec\.ts$/,
     /(?:^|\/)tests\/audit_live_quant_data\.spec\.ts$/,
     /(?:^|\/)tests\/hyrotrader_tracker\.spec\.ts$/,
+    /(?:^|\/)tests\/hyrotrader_live_freshness\.spec\.ts$/,
     /(?:^|\/)tests\/audit_hc_conviction_e2e\.spec\.ts$/,
     /(?:^|\/)tests\/audit_prediction_markets_crossover\.spec\.ts$/,
     /(?:^|\/)tests\/events_tbd_filter\.spec\.ts$/,
