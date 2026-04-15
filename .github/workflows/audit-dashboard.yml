@@ -3,8 +3,44 @@ name: Unified Audit Dashboard
 'on':
   schedule:
     - cron: '10 * * * *'  # Once per hour at :10 (job takes 30-35min, needs full hour gap)
-  # push trigger removed  cron every 15min is sufficient and push triggers
-  # were causing cascading queue buildup that prevented runs from completing
+  push:
+    branches: [main]
+    paths:
+      # Only trigger on changes to dashboard-related SOURCE CODE, not data files.
+      # Path filtering prevents the cascading queue buildup that caused the
+      # original push trigger removal (every data-file commit re-triggered).
+      #
+      # IMPORTANT: Do NOT use broad globs like audit_trail/** or audit_dashboard/**
+      # here - those match generated data files (dashboard_payload.json, index.html, etc.)
+      # that the workflow itself commits. Removing [skip ci] from the commit message
+      # would then cause infinite trigger loops.
+      - 'audit_dashboard/template.html'
+      - 'audit_dashboard/dashboard_enhancements.js'
+      - 'audit_dashboard/blueprint_generator.py'
+      - 'audit_dashboard/merge_ai_challenge_picks.py'
+      - 'audit_trail/dashboard_generator.py'
+      - 'audit_trail/universal_pick_resolver.py'
+      - 'audit_trail/fetch_stock_prices.py'
+      - 'alpha_engine/config.py'
+      - 'alpha_engine/production_scanner.py'
+      - 'alpha_engine/antigravity_strategies.py'
+      - 'alpha_engine/scanner.py'
+      - 'alpha_engine/forward_validator.py'
+      - 'alpha_engine/score_booster.py'
+      - 'alpha_engine/hyrotrader_enhanced_scoring.py'
+      - 'alpha_engine/contrarian_consensus.py'
+      - 'alpha_engine/walkforward_validator.py'
+      - 'alpha_engine/regime_flip_detector.py'
+      - 'alpha_engine/regime_position_sizer.py'
+      - 'baby_strategies/**'
+      - 'tools/hyro_quan_bridge.py'
+      - 'tools/hyro_pick_performance_validator.py'
+      - 'tools/hyro_ml_pick_optimizer.py'
+      - 'copy_trader_intel/technical_analyzer.py'
+      - 'copy_trader_intel/non_crypto_consensus.py'
+      - 'copy_trader_intel/non_crypto_quality_enhancer.py'
+      - 'paper_trading/strategies/**'
+      - '.github/workflows/audit-dashboard.yml'
   workflow_dispatch:
     inputs:
       runner:
