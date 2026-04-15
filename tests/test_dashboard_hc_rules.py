@@ -277,3 +277,64 @@ def test_per_class_fwd_wr_floors():
     assert passes_high_conviction_pick(
         _base(asset_class="EQUITY", strat_fwd_wr=0.55, trust_tier="PROVEN")
     )
+
+
+def test_forex_auto_relax_does_not_bypass_gate7a():
+    """FOREX auto-relax bypasses Gate 7b but NOT Gate 7a (extreme confidence).
+
+    Gate 7a rejects when confidence > 0.95 AND fwdN < 30.
+    A FOREX pick with fwdN=15 and confidence=0.96 should be rejected by
+    Gate 7a even though auto-relax is active, because Gate 7a catches
+    overconfidence which is a separate concern from small samples.
+    Note: fwdN=35 with confidence=0.96 passes Gate 7a (35 >= 30 = enough
+    evidence to trust the confidence) — that is correct, not a bug.
+    """
+    # fwdN=15, confidence=0.96: auto-relax active but Gate 7a still rejects
+    # (0.96 > 0.95 AND 15 < 30)
+    assert not passes_high_conviction_pick(
+        _forex_base(strat_fwd_trades=15, confidence=0.96, strat_fwd_wr=0.55)
+    )
+    # fwdN=25, confidence=0.96: no auto-relax (25 >= 20), Gate 7a rejects
+    # (0.96 > 0.95 AND 25 < 30)
+    assert not passes_high_conviction_pick(
+        _forex_base(strat_fwd_trades=25, confidence=0.96, strat_fwd_wr=0.55)
+    )
+    # fwdN=35, confidence=0.96: Gate 7a does NOT reject (35 >= 30), passes
+    assert passes_high_conviction_pick(
+        _forex_base(strat_fwd_trades=35, confidence=0.96, strat_fwd_wr=0.55)
+    )
+
+
+def test_forex_gate7b_upper_boundary():
+    """FOREX Gate 7b: fwdN=30 with confidence in 0.85-0.95 band should PASS.
+
+    Gate 7b rejects when confidence in [0.85, 0.95] AND fwdN < 30.
+    At exactly fwdN=30, the gate should pass (no auto-relax needed since N>=20).
+    """
+    # fwdN=30, confidence=0.88: meets Gate 7b threshold (30 >= 30) → PASS
+    assert passes_high_conviction_pick(
+        _forex_base(strat_fwd_trades=30, confidence=0.88, strat_fwd_wr=0.55)
+    )
+    # fwdN=29, confidence=0.88: fails Gate 7b (29 < 30) and no auto-relax (29 >= 20)
+    assert not passes_high_conviction_pick(
+        _forex_base(strat_fwd_trades=29, confidence=0.88, strat_fwd_wr=0.55)
+    )
+
+
+def test_forex_relaxed_wr_config_override(monkeypatch):
+    """Config override: forexRelaxedWRMinPct can be changed from default 50 to e.g. 45."""
+    import dashboard_hc_rules as mod
+
+    base = mod.get_hc_gate_params()
+    p = dict(base)
+    p["forexRelaxedWRMinPct"] = 45  # relax to 45% instead of default 50%
+    monkeypatch.setattr(mod, "get_hc_gate_params", lambda: p)
+
+    # fwdN=15, FWD WR=46%: passes with relaxed 45% threshold
+    assert mod.passes_high_conviction_pick(
+        _forex_base(strat_fwd_wr=0.46, strat_fwd_trades=15)
+    )
+    # fwdN=15, FWD WR=44%: fails even relaxed 45% threshold
+    assert not mod.passes_high_conviction_pick(
+        _forex_base(strat_fwd_wr=0.44, strat_fwd_trades=15)
+    )

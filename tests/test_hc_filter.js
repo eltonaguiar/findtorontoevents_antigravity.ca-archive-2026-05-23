@@ -406,4 +406,68 @@ test('Per-asset-class FWD WR floors: CRYPTO >= 45%, EQUITY >= 55%, FOREX >= 55%'
   );
 });
 
+test('FOREX auto-relax does NOT bypass Gate 7a (extreme confidence)', () => {
+  // Gate 7a rejects when confidence > 0.95 AND fwdN < 30.
+  // fwdN=15, confidence=0.96: auto-relax active but Gate 7a still rejects (0.96 > 0.95 AND 15 < 30)
+  assert.strictEqual(
+    passesHighConvictionPick(
+      forexBasePick({ strat_fwd_trades: 15, confidence: 0.96, strat_fwd_wr: 0.55 })
+    ),
+    false
+  );
+  // fwdN=25, confidence=0.96: no auto-relax (25 >= 20), Gate 7a rejects (0.96 > 0.95 AND 25 < 30)
+  assert.strictEqual(
+    passesHighConvictionPick(
+      forexBasePick({ strat_fwd_trades: 25, confidence: 0.96, strat_fwd_wr: 0.55 })
+    ),
+    false
+  );
+  // fwdN=35, confidence=0.96: Gate 7a does NOT reject (35 >= 30), passes
+  assert.strictEqual(
+    passesHighConvictionPick(
+      forexBasePick({ strat_fwd_trades: 35, confidence: 0.96, strat_fwd_wr: 0.55 })
+    ),
+    true
+  );
+});
+
+test('FOREX Gate 7b upper boundary: fwdN=30 passes, fwdN=29 fails', () => {
+  // fwdN=30, confidence=0.88: meets Gate 7b threshold (30 >= 30) → PASS
+  assert.strictEqual(
+    passesHighConvictionPick(
+      forexBasePick({ strat_fwd_trades: 30, confidence: 0.88, strat_fwd_wr: 0.55 })
+    ),
+    true
+  );
+  // fwdN=29, confidence=0.88: fails Gate 7b (29 < 30) and no auto-relax (29 >= 20)
+  assert.strictEqual(
+    passesHighConvictionPick(
+      forexBasePick({ strat_fwd_trades: 29, confidence: 0.88, strat_fwd_wr: 0.55 })
+    ),
+    false
+  );
+});
+
+test('Config override: forexRelaxedWRMinPct can be changed from default 50', () => {
+  // Override forexRelaxedWRMinPct to 45% via global config
+  global.window = { __HC_GATE_PARAMS__: { forexRelaxedWRMinPct: 45 } };
+  resetHcGateParamsCache();
+  // fwdN=15, FWD WR=46%: passes with relaxed 45% threshold
+  assert.strictEqual(
+    passesHighConvictionPick(
+      forexBasePick({ strat_fwd_wr: 0.46, strat_fwd_trades: 15 })
+    ),
+    true
+  );
+  // fwdN=15, FWD WR=44%: fails even relaxed 45% threshold
+  assert.strictEqual(
+    passesHighConvictionPick(
+      forexBasePick({ strat_fwd_wr: 0.44, strat_fwd_trades: 15 })
+    ),
+    false
+  );
+  delete global.window;
+  resetHcGateParamsCache();
+});
+
 console.log('\nAll HC filter regression tests passed.');
