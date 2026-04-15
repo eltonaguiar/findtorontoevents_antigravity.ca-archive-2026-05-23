@@ -9,9 +9,12 @@
 
 set -uo pipefail
 
-MAX_RETRIES=7
+# Busy monorepos: many workflows push to main; 7×60s is often not enough for
+# pull/rebase/merge under load (observed Dynamic Runner + Live Spike failures).
+MAX_RETRIES=15
 INITIAL_BACKOFF=2  # seconds
-GIT_NET_TIMEOUT=60  # seconds — kill hanging git pull/push so we retry instead of
+MAX_BACKOFF_SLEEP=120  # cap per sleep so one run does not wait many minutes idle
+GIT_NET_TIMEOUT=180  # seconds — kill hanging git pull/push so we retry instead of
                      # burning the job's timeout-minutes waiting on one stuck call.
 
 REMOTE_URL="${1:-}"
@@ -32,6 +35,10 @@ if [ -z "$REMOTE_URL" ] && [ -n "$_TOKEN" ] && [ -n "${GITHUB_REPOSITORY:-}" ]; 
     echo "  (remote URL updated with push token)"
 fi
 
+# Avoid submodule recursion (broken .gitmodules entries break pull in post-checkout too)
+git config pull.recurseSubmodules false 2>/dev/null || true
+git config fetch.recurseSubmodules false 2>/dev/null || true
+
 # Helper: sanitize output to prevent token leakage in logs
 _sanitize() {
     if [ -n "$_TOKEN" ]; then
@@ -40,6 +47,14 @@ _sanitize() {
         cat
     fi
 }
+
+# Shallow checkouts make pull --rebase flaky on high-churn main; deepen once.
+_SHALLOW_FILE="$(git rev-parse --git-dir 2>/dev/null)/shallow"
+if [ -f "$_SHALLOW_FILE" ]; then
+    echo "  (shallow repo — deepening history for pull/rebase)"
+    timeout 240 git fetch --no-recurse-submodules --deepen=150 origin main 2>&1 | _sanitize || \
+        echo "  (warning: deepen fetch failed — continuing)"
+fi
 
 backoff=$INITIAL_BACKOFF
 for attempt in $(seq 1 $MAX_RETRIES); do
@@ -130,6 +145,9 @@ for attempt in $(seq 1 $MAX_RETRIES); do
         # Longer jitter to reduce thundering herd on concurrent retries
         jitter=$((RANDOM % 8 + 5))
         wait_time=$((backoff + jitter))
+        if [ "$wait_time" -gt "$MAX_BACKOFF_SLEEP" ]; then
+            wait_time=$MAX_BACKOFF_SLEEP
+        fi
         echo "Push failed on attempt $attempt (ref-lock race), extended backoff ${wait_time}s..."
         sleep $wait_time
         backoff=$((backoff * 2))
@@ -147,6 +165,9 @@ for attempt in $(seq 1 $MAX_RETRIES); do
     # Add jitter (0-3s random) to backoff to reduce thundering herd
     jitter=$((RANDOM % 4))
     wait_time=$((backoff + jitter))
+    if [ "$wait_time" -gt "$MAX_BACKOFF_SLEEP" ]; then
+        wait_time=$MAX_BACKOFF_SLEEP
+    fi
     echo "Push failed on attempt $attempt, backing off ${wait_time}s..."
     sleep $wait_time
     backoff=$((backoff * 2))
