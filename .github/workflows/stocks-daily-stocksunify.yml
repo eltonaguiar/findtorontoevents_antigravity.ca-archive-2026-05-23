@@ -38,8 +38,10 @@ jobs:
         run: npm run generate:daily
 
       - name: Commit if changed
+        env:
+          TOKEN_FOR_PUSH: ${{ secrets.GH_PAT || github.token }}
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add STOCKSUNIFY/data/daily-stocks.json STOCKSUNIFY/data/picks-archive || true
-          git diff --staged --quiet || (git commit -m "chore(stocksunify): refresh daily-stocks.json $(date -u +%F)" && git push)
+          git diff --staged --quiet || (git commit -m "chore(stocksunify): refresh daily-stocks.json $(date -u +%F) [skip ci]" && bash .github/scripts/safe_push.sh)

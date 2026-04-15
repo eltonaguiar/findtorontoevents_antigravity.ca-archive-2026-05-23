@@ -62,6 +62,6 @@ jobs:
           if git diff --staged --quiet; then
             echo "No new picks to commit."
           else
-            git commit -m "auto: top gainers scan $(date -u '+%Y-%m-%d %H:%M') UTC"
-            bash .github/scripts/safe_push.sh 2>/dev/null || git push
+            git commit -m "auto: top gainers scan $(date -u '+%Y-%m-%d %H:%M') UTC [skip ci]"
+            bash .github/scripts/safe_push.sh
           fi

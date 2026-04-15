@@ -78,10 +78,12 @@ jobs:
       #  Commit results 
       - name: Commit backtest results
         if: steps.mode.outputs.mode == 'backtest'
+        env:
+          TOKEN_FOR_PUSH: ${{ secrets.GH_PAT || github.token }}
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "github-actions[bot]@users.noreply.github.com"
           git add alpha_engine/data/trend_catcher_backtest.json || true
-          git diff --cached --quiet || git commit -m "data: trend catcher backtest results $(date -u '+%Y-%m-%d')"
-          git push || echo "Push failed (non-fatal)"
+          git diff --cached --quiet || git commit -m "data: trend catcher backtest results $(date -u '+%Y-%m-%d') [skip ci]"
+          bash .github/scripts/safe_push.sh
 
