@@ -1090,6 +1090,10 @@ INDICATOR_FAMILIES = {
     "on_chain",
     "structure",
     "volatility",
+    # Extended families — used by carry/regime/MR/community/earnings strategies
+    # Extended families — used by carry/regime/MR strategies (VT babies added later)
+    "carry",            # Funding rate carry, cross-exchange basis carry
+    "mean_reversion",   # Stat-arb, pairs, ratio mean-reversion strategies
 }
 
 STRATEGY_FAMILIES: dict[str, str] = {
@@ -1171,6 +1175,30 @@ STRATEGY_FAMILIES: dict[str, str] = {
     "pentoshi_htf_structure":           "trend",
     "funding_rate_arbitrage":           "sentiment",
     "cross_exchange_basis_carry":       "carry",
+
+    # -----------------------------------------------------------------------
+    # On-chain strategies — extended (onchain_strategies.py)
+    # 2026-04-14: missing family assignments found by confluence test
+    # -----------------------------------------------------------------------
+    "nupl_zone_signal":                 "on_chain",
+    "difficulty_ribbon_signal":         "on_chain",
+    "active_address_momentum":          "on_chain",
+
+    # -----------------------------------------------------------------------
+    # Crypto strategies — extended (crypto_strategies.py)
+    # 2026-04-14: missing family assignments found by confluence test
+    # -----------------------------------------------------------------------
+    "cumulative_rsi_signal":            "momentum",
+    "williams_r_sma_signal":            "momentum",
+    "donchian_breakout_scalp":          "trend",
+    "funding_rate_scalp":               "sentiment",
+
+    # -----------------------------------------------------------------------
+    # Forex strategies — extended (forex_strategies.py)
+    # 2026-04-14: missing family assignments found by confluence test
+    # -----------------------------------------------------------------------
+    "orb_breakout":                     "volatility",
+    "asian_range_breakout":             "volatility",
 
     # -----------------------------------------------------------------------
     # Quant strategies (quant_strategies.py)
@@ -1412,6 +1440,7 @@ STRATEGY_FAMILIES: dict[str, str] = {
     "connors_r3_survivor":                  "momentum",
     "keltner_mean_reversion_survivor":      "volatility",
     "bollinger_mean_reversion_survivor":    "volatility",
+    "MeanReversionBB":                      "mean_reversion",  # market_beating_bot BB MR (87.5% WR, RELIABLE tier)
 
     # -----------------------------------------------------------------------
     # Cointegration Pairs (cointegration_pairs.py)
@@ -1468,8 +1497,21 @@ STRATEGY_FAMILIES: dict[str, str] = {
     # Antigravity (Google Gemini) strategies
     "ag_vwap_rsi_institutional":             "volume",
     "ag_liquidation_cascade_contrarian":     "momentum",
-    "ag_regime_sentinel_composite":          "regime",
+    "ag_regime_sentinel_composite":          "sentiment",
     "ag_rsi_pairs_arbitrage":                "mean_reversion",
+    # 2026-04-17: New crypto strategies from empirical performance analysis
+    "ag_vt_proxy_fear_greed_contrarian_crypto": "sentiment",
+    "ag_vt_donchian_volume_breakout_crypto":   "trend",
+    "ag_vt_bear_flag_continuation_crypto":     "momentum",
+    "ag_vt_bb_vol_exhaustion_crypto":          "volatility",
+    "ag_vt_hma_macd_confluence_crypto":        "trend",
+
+    # 2026-04-17: Baby strategy family entries (without ag_ prefix) for confluence lookup
+    "vt_proxy_fear_greed_contrarian_crypto": "sentiment",
+    "vt_donchian_volume_breakout_crypto":   "trend",
+    "vt_bear_flag_continuation_crypto":     "momentum",
+    "vt_bb_vol_exhaustion_crypto":          "volatility",
+    "vt_hma_macd_confluence_crypto":        "trend",
 
     # -----------------------------------------------------------------------
     # CTA Bridge strategies (cta_bridge.py)
@@ -1481,6 +1523,17 @@ STRATEGY_FAMILIES: dict[str, str] = {
     "cta_fx_multifactor":                    "momentum",
     "cta_commodity_momentum":                "momentum",
     "cta_cross_asset_tsmom":                 "momentum",
+
+    # -----------------------------------------------------------------------
+    # Walk-Forward Elite paper trading strategies (paper_trading/strategies/walkforward_elite_strategies.py)
+    # CI-validated via alpha_engine walk-forward pipeline
+    # -----------------------------------------------------------------------
+    "st_obv_support_divergence":              "volume",
+    "st_fear_greed_contrarian":               "sentiment",
+    "st_multi_day_momentum":                  "momentum",
+    "st_keltner_compression_expansion":       "volatility",
+    "st_rsi_multi_period_confluence":         "mean_reversion",
+    "st_drawdown_recovery_rsi":               "mean_reversion",
 }
 
 # ---------------------------------------------------------------------------

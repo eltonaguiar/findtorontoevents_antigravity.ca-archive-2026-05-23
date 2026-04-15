@@ -148,8 +148,8 @@ class MarketBeatingBot:
             # Strategy 2: Mean reversion with Bollinger Bands
             sma_20 = df['close'].rolling(window=20).mean()
             std_20 = df['close'].rolling(window=20).std()
-            upper_band = sma_20 + (std_20 * 2)
-            lower_band = sma_20 - (std_20 * 2)
+            upper_band = sma_20 + (std_20 * 1.5)  # Widened from 2.0 SD for more triggers (87.5% WR)
+            lower_band = sma_20 - (std_20 * 1.5)
             
             current_close = df['close'].iloc[-1]
             

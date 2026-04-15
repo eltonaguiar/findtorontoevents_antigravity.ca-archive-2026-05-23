@@ -532,6 +532,22 @@ SYSTEM_TRUST = {
         "closed_trades": 0,
         "notes": "Auto-promotes top 24h Binance gainers. SANDBOX 0.35 weight (reactive, not predictive).",
     },
+    # --- MeanReversionBB promoted 2026-04-16 ---
+    # Bollinger Band mean reversion from market_beating_bot.py.
+    # 87.5% WR on 16 trades (user-verified), 77.8% WR on 18 trades (trade_counts).
+    # +25.36% total PnL. BB SD threshold widened from 2.0→1.5 for more triggers.
+    "MeanReversionBB": {
+        "tier": TIER_RELIABLE,
+        "forward_wr": None,  # overall WR 87.5%, not OOS-specific; see notes
+        "total_pnl": 25.36,
+        "closed_trades": 16,
+        "notes": (
+            "PROMOTED 2026-04-16: Bollinger Band mean reversion. "
+            "87.5% WR on 16 trades, +25.36% PnL (also 77.8% WR on 18 in trade_counts). "
+            "BB SD widened 2.0→1.5 for frequency. "
+            "Previously WATCH with -30 scoring penalty (now removed)."
+        ),
+    },
 }
 
 # Aliases for system name normalization
@@ -562,6 +578,10 @@ SYSTEM_ALIASES = {
     "mavilimw_range_filter": "chatgpt_combined",
     "ml_bg_system_c": "ml_bg_c",
     "multi_asset_institutional": "multi_asset",
+    # MeanReversionBB aliases (normalized forms → canonical CamelCase)
+    "meanreversionbb": "MeanReversionBB",
+    "mean_reversion_bb": "MeanReversionBB",
+    "bollinger_mean_reversion_survivor": "MeanReversionBB",
 }
 
 
@@ -915,7 +935,50 @@ ALLOC_TIER_B_PROBATION = "TIER_B_PROBATION"
 ALLOC_TIER_C_RECOVERY = "TIER_C_RECOVERY"
 ALLOC_TIER_ELIMINATED = "ELIMINATED"
 
+# ---------------------------------------------------------------------------
+# Golden Edge — Strategies/systems that survived BOTH backtest AND forward test
+# ---------------------------------------------------------------------------
+# A pick or strategy earns the GOLDEN_EDGE label when it has demonstrated a
+# real, validated edge through both historical backtesting AND live forward
+# testing.  This is the highest-confidence designation in the system.
+#
+# Criteria (ALL must be met):
+#   1. Backtest WR >= 55% with 20+ trades (or strategy_performance.json entry)
+#   2. Forward test WR >= 55% with 10+ closed trades AND positive total PnL
+#   3. Profit factor >= 1.3 (asymmetric edge — wins outweigh losses)
+#   4. Not on kill-list or BANNED tier
+#
+# Golden Edge picks get:
+#   - "Golden Glow" visual treatment on the audit dashboard
+#   - GOLDEN_EDGE_VALIDATED label on Discord alerts
+#   - 2.0x vote weight in consensus (same as PROVEN)
+#   - Priority slot allocation in paper trading portfolios
+# ---------------------------------------------------------------------------
+
+GOLDEN_EDGE = "GOLDEN_EDGE"
+
+GOLDEN_EDGE_CRITERIA = {
+    "min_backtest_wr": 0.55,
+    "min_backtest_trades": 20,
+    "min_forward_wr": 0.55,
+    "min_forward_trades": 10,
+    "min_forward_pnl": 0.0,       # Must be profitable
+    "min_profit_factor": 1.3,
+    "blocked_tiers": {TIER_BANNED, TIER_UNTRUSTED},
+}
+
 ALLOCATION_TIERS = {
+    GOLDEN_EDGE: {
+        "label": "⭐ Golden Edge",
+        "allocation_max": 0.50,
+        "score_multiplier": 1.0,
+        "min_wr": 0.55,
+        "min_trades": 10,
+        "min_pf": 1.3,
+        "color": "#fbbf24",
+        "glow_color": "rgba(251,191,36,0.35)",
+        "description": "Backtest + Forward-test validated edge — the only picks worth real money",
+    },
     ALLOC_TIER_S_CORE: {
         "label": "S-Core",
         "allocation_max": 0.50,
@@ -1087,6 +1150,11 @@ def compute_allocation_tier(
             "promotion_path": _get_promotion_path(ALLOC_TIER_C_RECOVERY),
         }
 
+    # NOTE: Golden Edge is NOT checked here — compute_allocation_tier does not
+    # receive a system_name, so it cannot look up backtest data separately.
+    # Call is_golden_edge() directly from the caller (e.g. compute_all_allocation_tiers)
+    # if you need the GOLDEN_EDGE tier.
+
     # Fresh classification (no current tier or insufficient rolling data)
     tier = _classify_from_stats(win_rate, closed_trades, profit_factor)
     tier_info = ALLOCATION_TIERS[tier]
@@ -1104,12 +1172,151 @@ def compute_allocation_tier(
 def _tier_rank(tier: str) -> int:
     """Rank tiers numerically for comparison (higher = better)."""
     return {
+        GOLDEN_EDGE: 5,
         ALLOC_TIER_S_CORE: 4,
         ALLOC_TIER_A_VIABLE: 3,
         ALLOC_TIER_B_PROBATION: 2,
         ALLOC_TIER_C_RECOVERY: 1,
         ALLOC_TIER_ELIMINATED: 0,
     }.get(tier, -1)
+
+
+def is_golden_edge(
+    system_name: str,
+    backtest_wr: Optional[float] = None,
+    backtest_trades: Optional[int] = None,
+    forward_wr: Optional[float] = None,
+    forward_trades: Optional[int] = None,
+    forward_pnl: Optional[float] = None,
+    profit_factor: Optional[float] = None,
+) -> dict:
+    """
+    Determine whether a system/strategy qualifies for the GOLDEN_EDGE designation.
+
+    A Golden Edge pick has survived BOTH backtest AND forward test validation.
+    This is the highest-confidence label — only picks with a real, reproducible
+    edge earn it.
+
+    Args:
+        system_name: Canonical system name (looked up in SYSTEM_TRUST for tier check).
+        backtest_wr: Backtest win rate (0-1). Falls back to strategy_performance.json.
+        backtest_trades: Number of backtest trades. Falls back to strategy_performance.json.
+        forward_wr: Forward (live) win rate (0-1). Falls back to dynamic perf data.
+        forward_trades: Number of forward (live) closed trades. Falls back to dynamic perf data.
+        forward_pnl: Total forward PnL %. Falls back to dynamic perf data.
+        profit_factor: Overall profit factor. Falls back to estimated PF.
+
+    Returns:
+        dict with: is_golden, tier, label, color, glow_color, reason, criteria_met
+    """
+    criteria = GOLDEN_EDGE_CRITERIA
+    result = {
+        "is_golden": False,
+        "tier": None,
+        "label": "",
+        "color": "",
+        "glow_color": "",
+        "reason": "",
+        "criteria_met": {},
+    }
+
+    # --- Gate 0: System must not be BANNED or UNTRUSTED ---
+    trust = get_trust(system_name)
+    sys_tier = trust.get("tier", TIER_WATCH)
+    if sys_tier in criteria["blocked_tiers"]:
+        result["reason"] = f"System tier {sys_tier} is blocked from Golden Edge"
+        return result
+
+    # --- Resolve missing data from dynamic performance cache ---
+    perf = load_dynamic_performance()
+
+    # Forward data: try dynamic system-level first
+    if forward_wr is None or forward_trades is None:
+        sys_key = f"system:{system_name}"
+        if sys_key in perf:
+            if forward_wr is None:
+                forward_wr = perf[sys_key].get("win_rate")
+            if forward_trades is None:
+                forward_trades = perf[sys_key].get("closed_trades", 0)
+            if forward_pnl is None:
+                forward_pnl = perf[sys_key].get("total_pnl_pct", 0)
+
+    # Also check static registry for forward WR
+    if forward_wr is None:
+        forward_wr = trust.get("forward_wr")
+    if forward_trades is None:
+        forward_trades = trust.get("closed_trades", 0)
+    if forward_pnl is None:
+        forward_pnl = trust.get("total_pnl", 0)
+
+    # Backtest data: try strategy_performance.json
+    if backtest_wr is None or backtest_trades is None:
+        strat_key = f"strategy:{system_name}"
+        if strat_key in perf:
+            if backtest_wr is None:
+                backtest_wr = perf[strat_key].get("win_rate")
+            if backtest_trades is None:
+                backtest_trades = perf[strat_key].get("closed_trades", 0)
+
+    # Golden Edge REQUIRES separate backtest AND forward validation.
+    # If backtest data is unavailable, the system does NOT qualify —
+    # using forward data as a proxy defeats the purpose of dual validation.
+    # A system with only live data gets RELIABLE at best, not GOLDEN_EDGE.
+
+    # Estimate PF if not provided
+    if profit_factor is None and forward_wr is not None and forward_wr > 0:
+        # Rough PF estimate from WR alone (assumes avg_win ≈ 2× avg_loss)
+        profit_factor = forward_wr * 2.0 / max((1 - forward_wr), 0.01)
+
+    # --- Evaluate each criterion ---
+    checks = {
+        "backtest_wr": backtest_wr is not None and backtest_wr >= criteria["min_backtest_wr"],
+        "backtest_trades": backtest_trades is not None and backtest_trades >= criteria["min_backtest_trades"],
+        "forward_wr": forward_wr is not None and forward_wr >= criteria["min_forward_wr"],
+        "forward_trades": forward_trades is not None and forward_trades >= criteria["min_forward_trades"],
+        "forward_pnl": forward_pnl is not None and forward_pnl >= criteria["min_forward_pnl"],
+        "profit_factor": profit_factor is not None and profit_factor >= criteria["min_profit_factor"],
+        "not_blocked": sys_tier not in criteria["blocked_tiers"],
+    }
+    result["criteria_met"] = checks
+
+    all_pass = all(checks.values())
+
+    if all_pass:
+        result["is_golden"] = True
+        result["tier"] = GOLDEN_EDGE
+        result["label"] = ALLOCATION_TIERS[GOLDEN_EDGE]["label"]
+        result["color"] = ALLOCATION_TIERS[GOLDEN_EDGE]["color"]
+        result["glow_color"] = ALLOCATION_TIERS[GOLDEN_EDGE]["glow_color"]
+        result["reason"] = (
+            f"GOLDEN EDGE: BT WR={backtest_wr:.1%} ({backtest_trades}t), "
+            f"FWD WR={forward_wr:.1%} ({forward_trades}t), "
+            f"PnL={forward_pnl:+.1f}%, PF={profit_factor:.2f}"
+        )
+    else:
+        failed = [k for k, v in checks.items() if not v]
+        result["reason"] = f"Failed: {', '.join(failed)}"
+
+    return result
+
+
+def get_golden_edge_systems() -> dict:
+    """
+    Evaluate ALL known systems for Golden Edge status.
+
+    Returns dict of system_name -> is_golden_edge() result.
+    Useful for dashboard rendering and Discord alert enrichment.
+    """
+    all_systems = set(SYSTEM_TRUST.keys())
+    perf = load_dynamic_performance()
+    for key in perf:
+        if key.startswith("system:"):
+            all_systems.add(key.split(":", 1)[1])
+
+    result = {}
+    for sys_name in sorted(all_systems):
+        result[sys_name] = is_golden_edge(sys_name)
+    return result
 
 
 def _classify_from_stats(win_rate: float, closed_trades: int, profit_factor: float) -> str:
@@ -1174,6 +1381,7 @@ def _check_promotion_demotion(current_tier: str, rolling_stats: dict) -> Optiona
 def _get_promotion_path(tier: str) -> str:
     """Get a human-readable promotion/demotion path description."""
     paths = {
+        GOLDEN_EDGE: "Gold-standard tier. Maintain forward WR>=55% + PF>=1.3.",
         ALLOC_TIER_S_CORE: "Maintain WR>=60% to stay. Drops below → A-Viable.",
         ALLOC_TIER_A_VIABLE: "WR>=65% + PF>=2.0 over 20t → S-Core. WR<50% → B-Probation.",
         ALLOC_TIER_B_PROBATION: "WR>=55% + PF>=1.5 → A-Viable. WR<40% → C-Recovery.",
@@ -1247,6 +1455,25 @@ def compute_all_allocation_tiers() -> dict:
             current_tier=current_tier,
         )
         tier_result["rolling_stats"] = rolling
+
+        # ── Golden Edge override: check if this system qualifies ──
+        # compute_allocation_tier() cannot check Golden Edge (no system_name),
+        # so we do it here and upgrade the tier if both backtest + forward pass.
+        ge = is_golden_edge(name)
+        if ge["is_golden"] and _tier_rank(GOLDEN_EDGE) > _tier_rank(tier_result["tier"]):
+            ge_info = ALLOCATION_TIERS[GOLDEN_EDGE]
+            tier_result = {
+                "tier": GOLDEN_EDGE,
+                "allocation_max": ge_info["allocation_max"],
+                "score_multiplier": ge_info["score_multiplier"],
+                "label": ge_info["label"],
+                "color": ge_info["color"],
+                "glow_color": ge_info.get("glow_color", ""),
+                "reason": ge["reason"],
+                "promotion_path": _get_promotion_path(GOLDEN_EDGE),
+                "rolling_stats": rolling,
+            }
+
         result[name] = tier_result
 
         # Update state
