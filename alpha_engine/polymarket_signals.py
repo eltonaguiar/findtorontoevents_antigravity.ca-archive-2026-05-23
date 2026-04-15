@@ -72,13 +72,47 @@ ASSET_RULES: tuple[tuple[str, tuple[re.Pattern[str], ...]], ...] = (
 )
 
 
-def _snapshot_trade_levels(symbol: str, direction: str) -> tuple[float | None, float | None, float | None]:
+# Resilient price fetch — import from shared api_failover module
+# with fallback for when this module is run directly and alpha_engine
+# is not on sys.path.
+try:
+    from alpha_engine.api_failover import fetch_price_resilient as _fetch_price_resilient
+except Exception:
     try:
-        from alpha_engine.api_failover import fetch_price
+        from api_failover import fetch_price_resilient as _fetch_price_resilient
     except Exception:
-        return (None, None, None)
+        _fetch_price_resilient = None  # type: ignore[assignment]
 
-    entry_price = fetch_price(symbol)
+
+def _fetch_price(symbol: str) -> float | None:
+    """Fetch current price using the shared failover chain, with a minimal
+    inline Binance fallback when api_failover cannot be imported at all.
+    """
+    if _fetch_price_resilient is not None:
+        try:
+            price = _fetch_price_resilient(symbol)
+            if price and float(price) > 0:
+                return float(price)
+        except Exception:
+            logger.warning("fetch_price_resilient(%s) raised, trying inline fallback", symbol)
+
+    # Last resort: minimal inline Binance spot fetch
+    for base in ("https://api.binance.com", "https://data-api.binance.vision"):
+        try:
+            data = _fetch_json(f"{base}/api/v3/ticker/price?symbol={symbol}")
+            if isinstance(data, dict) and "price" in data:
+                p = float(data["price"])
+                if p > 0:
+                    return p
+        except Exception:
+            continue
+
+    logger.warning("All price sources failed for %s — entry_price/TP/SL will be null", symbol)
+    return None
+
+
+def _snapshot_trade_levels(symbol: str, direction: str) -> tuple[float | None, float | None, float | None]:
+    entry_price = _fetch_price(symbol)
     if not entry_price:
         return (None, None, None)
 

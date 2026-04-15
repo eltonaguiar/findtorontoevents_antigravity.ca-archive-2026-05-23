@@ -330,8 +330,11 @@ def main() -> int:
                     print(f"{symbol}: {errors[symbol]}")
                 continue
 
-            if risk_gate:
-                risk_gate.active_positions = []
+            # NOTE: Do NOT reset risk_gate.active_positions between symbols.
+            # The risk gate must see positions from ALL previously-processed symbols
+            # to enforce portfolio-level risk limits (max concurrent positions,
+            # correlation limits, etc.).  Resetting between symbols meant the
+            # gate only ever saw one position at a time, defeating its purpose.
 
             sym_out = run_symbol(
                 symbol,

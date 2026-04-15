@@ -35,7 +35,7 @@ def _base_pick(**overrides):
 
 
 def test_active_gate_uses_final_score_not_stale_elite_score() -> None:
-    # Copy-trader FOREX is NC score-exempt (bypasses raw-score floor) ÔÇö use CRYPTO
+    # Copy-trader FOREX is NC score-exempt (bypasses raw-score floor) — use CRYPTO
     # with explicit low dashboard score so the crypto display floor applies (not elite).
     pick = _base_pick(
         source_system="alpha_engine",
@@ -305,7 +305,7 @@ def test_smart_score_penalizes_forward_test_only_futures_without_validated_sampl
     assert calculate_smart_score(provisional) < calculate_smart_score(validated)
 
 
-# ÔöÇÔöÇÔöÇ SMART_PICKS_CRYPTO_LONG_ONLY filter (2026-04-14 edge convergence) ÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇ
+# ─── SMART_PICKS_CRYPTO_LONG_ONLY filter (2026-04-14 edge convergence) ───────
 #
 # Validated on dashboard.recent_closed ghost-filtered n=2,060 last-7d window:
 #   baseline                                    PF 1.69
@@ -348,7 +348,7 @@ def _smart_pick_crypto_long():
 def test_smart_gate_crypto_long_only_rejects_short(monkeypatch) -> None:
     """SHORT crypto pick is rejected by the smart gate when the flag is on.
 
-    We don't assert passes_active_gate(short_pick) ÔÇö crypto SHORT picks are
+    We don't assert passes_active_gate(short_pick) — crypto SHORT picks are
     subject to additional active-gate penalties (LONG-direction filters apply
     per-strategy), so they may already be rejected upstream for unrelated
     reasons. What we care about is that the smart gate refuses SHORT crypto.
@@ -412,14 +412,14 @@ def test_is_strategy_blocked_edge_discovery_strategies() -> None:
     assert is_strategy_blocked("vix_reversal", "FUTURES") is True
     assert is_strategy_blocked("vix_reversal", "ETF") is True
 
-# ÔöÇÔöÇÔöÇ normalize_exit_reason() ÔÇö issue #186 ÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇ
+# ─── normalize_exit_reason() — issue #186 ────────────────────────────────────
 #
 # Helper that canonicalizes closed-pick exit_reason strings into one of:
 #   TP_HIT, SL_HIT, TIME_EXIT, EXPIRED, FORCE_CLOSED, UNKNOWN
 #
 # Per the issue: binary outcome labels (WON/LOST/WIN/LOSS) leak from copy-trader
 # scrapers via dashboard_generator.py's outcome fallback chain. 92% of forex
-# LOST picks have |pnl| < 0.5% but forex SL median is 0.5% ÔÇö these are
+# LOST picks have |pnl| < 0.5% but forex SL median is 0.5% — these are
 # unresolved mark-to-market force-closes, NOT stop-loss hits. Treating them
 # as SL_HIT corrupts stop-discipline metrics.
 #
@@ -494,7 +494,7 @@ def test_normalize_exit_reason_lost_far_from_sl_becomes_force_closed() -> None:
     """Binary LOST label refines to FORCE_CLOSED when exit is nowhere near SL.
 
     Critical case from issue #186: forex 'LOST' picks with tiny |pnl| (< 0.5%)
-    and SL at 0.5% ÔÇö the position was closed at mark-to-market, NOT by an SL hit.
+    and SL at 0.5% — the position was closed at mark-to-market, NOT by an SL hit.
     """
     pick = {
         "exit_reason": "LOST",

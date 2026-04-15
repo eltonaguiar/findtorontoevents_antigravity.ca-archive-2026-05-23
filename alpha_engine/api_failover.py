@@ -684,6 +684,20 @@ def fetch_orderbook(symbol: str, limit: int = 20) -> Optional[dict]:
 
 
 # ---------------------------------------------------------------------------
+# Resilient price fetch alias — imported by signal generators with fallback
+# ---------------------------------------------------------------------------
+
+# Alias so signal generators can do:
+#   try: from alpha_engine.api_failover import fetch_price_resilient
+#   except: from api_failover import fetch_price_resilient
+# When the import fails entirely (module run directly, alpha_engine not on
+# sys.path), callers fall back to a minimal inline Binance spot fetch.
+# The inline code does NOT need Bybit/CoinGecko/KuCoin because those are
+# already covered by fetch_price() when it IS importable.
+fetch_price_resilient = fetch_price
+
+
+# ---------------------------------------------------------------------------
 # Convenience: symbol validation
 # ---------------------------------------------------------------------------
 def is_crypto_symbol(symbol: str) -> bool:

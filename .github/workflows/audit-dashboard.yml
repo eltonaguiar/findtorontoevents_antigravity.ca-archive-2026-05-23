@@ -18,7 +18,7 @@ name: Unified Audit Dashboard
 
 concurrency:
   group: dashboard-publish
-  cancel-in-progress: false  # queue new runs instead of cancelling ÔÇö cancellation was preventing completion
+  cancel-in-progress: false  # queue new runs instead of cancelling — cancellation was preventing completion
 
 permissions:
   contents: write
@@ -45,7 +45,7 @@ jobs:
     #
     # Bumping to 60 minutes gives the existing flow ~15 min of headroom so the generator
     # re-run + git push 5-retry loop can complete even when the pre-generator rebase dance
-    # takes its full 11 minutes. No logic changes ÔÇö minimal surgical fix.
+    # takes its full 11 minutes. No logic changes — minimal surgical fix.
 
     steps:
       - name: Checkout
@@ -337,7 +337,7 @@ jobs:
               console.error(file + ': git conflict markers found!');
               errors++;
             }
-            // Extract and syntax-check small script blocks (skip large ones ÔÇö new Function chokes on 700K+ inline JS)
+            // Extract and syntax-check small script blocks (skip large ones — new Function chokes on 700K+ inline JS)
             const regex = /<script[^>]*>([\s\S]*?)<\/script>/g;
             let m, i = 0;
             while ((m = regex.exec(html)) !== null) {

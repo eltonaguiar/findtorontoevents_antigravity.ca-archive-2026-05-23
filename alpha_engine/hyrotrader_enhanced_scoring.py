@@ -630,21 +630,33 @@ def main():
         strategy_id = pick.get("strategy", pick.get("label", "")).lower().replace(" ", "_")
         # Try exact match, then partial match
         ml_match = ml_rankings.get((strategy_id, symbol))
+        ml_cross_strategy = False
+        cross_strategy_name = None
         if not ml_match:
             # Fuzzy match: find any ranking that matches the symbol
+            # ⚠️ This applies a score from a potentially different strategy — log warning
             for (s, sym), r in ml_rankings.items():
                 if sym == symbol:
                     ml_match = r
+                    if s != strategy_id:
+                        ml_cross_strategy = True
+                        cross_strategy_name = s
                     break
         if ml_match:
             ml_score = ml_match.get("score", 0)
             ml_grade = ml_match.get("grade", "?")
             ml_method = ml_match.get("method", "unknown")
+            if ml_cross_strategy and cross_strategy_name:
+                scoring["warnings"].append(
+                    f"ML cross-strategy match: using {cross_strategy_name} ranking for {strategy_id}/{symbol}"
+                )
+                print(f"  WARNING: ML cross-strategy match — applying {cross_strategy_name} ranking to {strategy_id}/{symbol}")
             ml_edge = {
                 "ml_score": ml_score,
                 "ml_grade": ml_grade,
                 "ml_method": ml_method,
                 "ml_boost_applied": True,
+                "ml_cross_strategy_match": ml_cross_strategy,
             }
             # Blend ML score into enhanced score (30% weight when ML is available)
             orig_score = scoring["enhanced_score"]

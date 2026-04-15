@@ -548,10 +548,23 @@ FUTURES_SYMBOLS: dict[str, dict] = {
     "ZN=F":  {"name": "10-Year T-Note",    "cat": "futures", "exchange": "CBOT"},
     "ZT=F":  {"name": "2-Year T-Note",     "cat": "futures", "exchange": "CBOT"},
     "RTY=F": {"name": "Russell 2000 E-mini","cat": "futures", "exchange": "CME"},
+    "ZB=F":  {"name": "30-Year T-Bond",    "cat": "futures", "exchange": "CBOT"},
+    # 2026-04-15: expand FX / macro coverage for post-gate futures strategies
+    "6E=F":  {"name": "Euro FX Future",    "cat": "futures", "exchange": "CME"},
+    "6B=F":  {"name": "British Pound Future", "cat": "futures", "exchange": "CME"},
+    "6J=F":  {"name": "Japanese Yen Future", "cat": "futures", "exchange": "CME"},
+    # 2026-04-15: additional CME FX + industrial metal (more signals for ETF/futures agents)
+    "6A=F":  {"name": "Australian Dollar Future", "cat": "futures", "exchange": "CME"},
+    "6C=F":  {"name": "Canadian Dollar Future", "cat": "futures", "exchange": "CME"},
+    "HG=F":  {"name": "Copper",            "cat": "futures", "exchange": "COMEX"},
 }
 
 # -- ETF symbols (distinct from EQUITY_SYMBOLS for clarity) --
 ETF_SYMBOLS: dict[str, dict] = {
+    # Core beta (also in equity watchlists; kept here for ETF-only strategies)
+    "SPY":  {"name": "S&P 500 ETF",       "cat": "etf"},
+    "QQQ":  {"name": "Nasdaq 100 ETF",    "cat": "etf"},
+    "DIA":  {"name": "Dow Jones ETF",     "cat": "etf"},
     "XLK":  {"name": "Technology Select", "cat": "etf"},
     "XLF":  {"name": "Financial Select",  "cat": "etf"},
     "XLE":  {"name": "Energy Select",     "cat": "etf"},
@@ -573,6 +586,25 @@ ETF_SYMBOLS: dict[str, dict] = {
     "SOXX": {"name": "PHLX Semis",       "cat": "etf"},
     "ARKK": {"name": "ARK Innovation",   "cat": "etf"},
     "KWEB": {"name": "China Internet",   "cat": "etf"},
+    # 2026-04-15: broaden ETF book for sector rotation / macro (liquid yfinance names)
+    "EEM":  {"name": "Emerging Markets", "cat": "etf"},
+    "EFA":  {"name": "EAFE",             "cat": "etf"},
+    "VEA":  {"name": "Developed ex-US",  "cat": "etf"},
+    "VNQ":  {"name": "US Real Estate",   "cat": "etf"},
+    "DBC":  {"name": "Broad Commodities", "cat": "etf"},
+    "TIP":  {"name": "TIPS",             "cat": "etf"},
+    # 2026-04-15: expand liquid macro/style ETFs (yfinance) for rotation strategies
+    "XLRE": {"name": "Real Estate Select", "cat": "etf"},
+    "VTI":  {"name": "Total US Stock Mkt", "cat": "etf"},
+    "VOO":  {"name": "S&P 500 Vanguard", "cat": "etf"},
+    "SCHD": {"name": "US Dividend Equity", "cat": "etf"},
+    "USO":  {"name": "US Oil Fund",       "cat": "etf"},
+    "MDY":  {"name": "S&P MidCap 400",    "cat": "etf"},
+    "IJH":  {"name": "S&P MidCap 400 iShares", "cat": "etf"},
+    "IWD":  {"name": "Russell 1000 Value", "cat": "etf"},
+    "IWF":  {"name": "Russell 1000 Growth", "cat": "etf"},
+    "EWJ":  {"name": "Japan MSCI",        "cat": "etf"},
+    "EWZ":  {"name": "Brazil MSCI", "cat": "etf"},
 }
 
 # -- Bond ETF symbols (2026-04-12: new, was missing entirely) --
@@ -1623,7 +1655,11 @@ STRATEGY_TRACK_ALIASES: dict[str, str] = {
     "connors_rsi2":                       "connors_rsi2_scanner",  # short form
 
     # Forex RSI2 mean reversion (same logic as connors_rsi2 on forex)
-    # forex_rsi2_mean_reversion -> connors_rsi2_scanner — DISABLED: may be different logic
+    # forex_rsi2_mean_reversion -> connors_rsi2_scanner — DISABLED pending logic parity
+    # TODO: resolve whether these share the same logic; if so, uncomment the alias.
+    # Tracked in Copilot code review 2026-04-15.
+    # audit; keep LEADERBOARD_STRATEGY_ALIASES (template.html) in sync when enabling.
+    # tools/validate_strategy_alias_parity.py enforces Python/JS map equality.
 
     # Keltner compression/expansion variants
     "crypto_keltner_compression_expansion_v1": "keltner_compression_expansion",  # versioned -> base
