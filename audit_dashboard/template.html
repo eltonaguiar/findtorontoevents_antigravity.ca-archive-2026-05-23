@@ -5370,7 +5370,9 @@ const LEADERBOARD_STRATEGY_ALIASES = {
   // Connors RSI2 — scanner and forex variants
   multi_asset_futures_connors_rsi2: 'connors_rsi2_scanner',
   connors_rsi2: 'connors_rsi2_scanner',
-  // forex_rsi2_mean_reversion -> connors_rsi2_scanner — DISABLED: may be different logic
+  // TODO: confirm whether forex_rsi2_mean_reversion shares the same signal logic as
+  // connors_rsi2_scanner before merging track records. Check closed-pick WR/PF for both.
+  // 'forex_rsi2_mean_reversion': 'connors_rsi2_scanner',  // DISABLED pending audit
   // Keltner compression/expansion variants
   crypto_keltner_compression_expansion_v1: 'keltner_compression_expansion',
   hoffman_keltner_expansion: 'keltner_compression_expansion',
@@ -13992,6 +13994,7 @@ function renderMarketIntelCard() {
 // ?? KIMI Comparison Card ??
 function renderKimiComparison() {
   const kimi = window._kimiPicks;
+  if (!kimi) return; // non-blocking fetch may not have completed yet
   // Find or create the kimi container, placed after the market intel card in overview tab
   let container = document.getElementById('kimi-comparison-card');
   if (!container) {
@@ -14445,6 +14448,8 @@ async function tryFetchFreshData() {
 // ?? Initial render ??
 async function init() {
   let freshLoaded = await loadExternalDashboardDataIfFresher();
+  // Safety: ensure D.picks exists even if data payload was malformed/missing
+  if (!D.picks) D.picks = { active: [], recent_closed: [], active_raw: [] };
 
   // Pre-fetch regime_flip_detector report + HMM regime + Fear & Greed data (non-blocking)
   try {
@@ -14864,16 +14869,16 @@ setTimeout(function() { init(); }, 0);
     if (snaps.length < 2) return { totalPnl: 0, wins: 0, losses: 0, trades: 0, bestPick: null, worstPick: null };
     const latest = snaps[snaps.length - 1];
     const latestPrices = {};
-    latest.picks.forEach(p => { latestPrices[p.sym] = p; });
+    (latest.picks||[]).forEach(p => { latestPrices[p.sym] = p; });
     let totalPnl = 0, wins = 0, losses = 0, trades = 0;
     let bestPick = null, worstPick = null;
     // For each historical snapshot (except the latest), check how top picks evolved
     snaps.forEach((snap, idx) => {
       if (idx === snaps.length - 1) return;
-      snap.picks.forEach(pick => {
+      (snap.picks||[]).forEach(pick => {
         // Look for this symbol in later snapshots to see PnL evolution
         const laterSnap = snaps[Math.min(idx + 4, snaps.length - 1)]; // check ~1h later (4 x 15min)
-        const laterPick = laterSnap.picks.find(p => p.sym === pick.sym);
+        const laterPick = (laterSnap.picks||[]).find(p => p.sym === pick.sym);
         if (laterPick && pick.entry > 0) {
           const pnlDelta = laterPick.pnl - pick.pnl; // PnL change from snapshot to +1h
           totalPnl += pnlDelta;
@@ -14924,7 +14929,7 @@ setTimeout(function() { init(); }, 0);
         if (idx === 0) { curve.push(0); return; }
         const prev = snaps[idx - 1];
         let delta = 0;
-        snap.picks.forEach(p => {
+        (snap.picks||[]).forEach(p => {
           const prevPick = prev.picks.find(pp => pp.sym === p.sym);
           if (prevPick) delta += (p.pnl - prevPick.pnl);
         });
@@ -14955,8 +14960,8 @@ setTimeout(function() { init(); }, 0);
     reversed.slice(0, 50).forEach(snap => {
       const dt = new Date(snap.ts);
       const timeStr = dt.toLocaleString('en-US', { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit', hour12: true });
-      const avgScore = snap.picks.length ? (snap.picks.reduce((s, p) => s + p.score, 0) / snap.picks.length).toFixed(0) : 0;
-      const avgPnl = snap.picks.length ? (snap.picks.reduce((s, p) => s + p.pnl, 0) / snap.picks.length).toFixed(2) : '0.00';
+      const avgScore = (snap.picks||[]).length ? ((snap.picks||[]).reduce((s, p) => s + p.score, 0) / (snap.picks||[]).length).toFixed(0) : 0;
+      const avgPnl = (snap.picks||[]).length ? ((snap.picks||[]).reduce((s, p) => s + p.pnl, 0) / (snap.picks||[]).length).toFixed(2) : '0.00';
       const pnlC = parseFloat(avgPnl) >= 0 ? 'var(--green)' : 'var(--red)';
       html += `<div style="background:var(--bg);border:1px solid var(--border);border-radius:8px;padding:12px">`;
       html += `<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px">`;
@@ -14964,7 +14969,7 @@ setTimeout(function() { init(); }, 0);
       html += `<span style="font-size:12px">Avg Score: <span style="color:var(--yellow);font-weight:600">${avgScore}</span> | Avg PnL: <span style="color:${pnlC};font-weight:600">${avgPnl}%</span></span>`;
       html += '</div>';
       html += '<div style="display:flex;flex-wrap:wrap;gap:6px">';
-      snap.picks.forEach(p => {
+      (snap.picks||[]).forEach(p => {
         const pc = p.pnl >= 0 ? 'var(--green)' : 'var(--red)';
         const dirBg = (p.dir || '').toUpperCase().includes('SHORT') ? '#7c3aed33' : '#22c55e22';
         html += `<div style="background:${dirBg};border:1px solid var(--border);border-radius:6px;padding:4px 8px;font-size:11px;display:inline-flex;align-items:center;gap:4px" title="Strategy: ${p.strat}\nSystem: ${p.sys}\nTier: ${p.tier}\nEntry: ${p.entry}\nTP: ${p.tp} | SL: ${p.sl}">`;
@@ -14993,7 +14998,7 @@ setTimeout(function() { init(); }, 0);
     const snaps = getSnapshots();
     let csv = 'snapshot_time,rank,symbol,direction,score,entry,tp,sl,pnl_pct,confidence,strategy,system,trust_tier\n';
     snaps.forEach(snap => {
-      snap.picks.forEach((p, i) => {
+      (snap.picks||[]).forEach((p, i) => {
         csv += `${snap.ts},${i+1},${p.sym},${p.dir},${p.score},${p.entry},${p.tp},${p.sl},${p.pnl},${p.conf},${p.strat},${p.sys},${p.tier}\n`;
       });
     });

@@ -1654,12 +1654,14 @@ STRATEGY_TRACK_ALIASES: dict[str, str] = {
     "multi_asset_futures_connors_rsi2":    "connors_rsi2_scanner",  # multi_asset scanner name
     "connors_rsi2":                       "connors_rsi2_scanner",  # short form
 
-    # Forex RSI2 mean reversion (same logic as connors_rsi2 on forex)
-    # forex_rsi2_mean_reversion -> connors_rsi2_scanner — DISABLED pending logic parity
-    # TODO: resolve whether these share the same logic; if so, uncomment the alias.
+    # Forex RSI2 mean reversion — kept separate pending logic audit
+    # TODO: confirm whether forex_rsi2_mean_reversion shares the same signal logic as
+    # connors_rsi2_scanner before merging track records. Investigate closed-pick history
+    # for both names and compare WR/PF before enabling.
     # Tracked in Copilot code review 2026-04-15.
-    # audit; keep LEADERBOARD_STRATEGY_ALIASES (template.html) in sync when enabling.
+    # Keep LEADERBOARD_STRATEGY_ALIASES (template.html) in sync when enabling.
     # tools/validate_strategy_alias_parity.py enforces Python/JS map equality.
+    # "forex_rsi2_mean_reversion": "connors_rsi2_scanner",  # DISABLED pending audit
 
     # Keltner compression/expansion variants
     "crypto_keltner_compression_expansion_v1": "keltner_compression_expansion",  # versioned -> base

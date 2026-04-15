@@ -12,6 +12,10 @@ JS function makes tier short-circuit look "missing". This tool reports:
    (simulates live payload after `attach_hf_conviction_tiers_to_picks`). Should match `tier in S/A/B`
    vs "would HC button light up" for tiered rows; remaining gaps are heuristic-only passes without tier.
 
+3. **Alias map sync** — checks that STRATEGY_TRACK_ALIASES (alpha_engine/config.py) and
+   LEADERBOARD_STRATEGY_ALIASES (audit_dashboard/template.html) have identical entries so split
+   track records are resolved consistently in both the Python backend and JS dashboard.
+
 Usage:
   python tools/validate_dashboard_parity.py
   python tools/validate_dashboard_parity.py --json-out audit_trail/data/dashboard_hc_parity.json
@@ -20,6 +24,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import re
 import sys
 from pathlib import Path
 
@@ -36,6 +41,61 @@ from dashboard_hc_rules import (
     passes_high_conviction_pick,
     passes_high_conviction_with_stamped_tier,
 )
+
+
+def _check_alias_map_sync() -> dict:
+    """
+    Compare STRATEGY_TRACK_ALIASES (Python, alpha_engine/config.py) with
+    LEADERBOARD_STRATEGY_ALIASES (JS, audit_dashboard/template.html).
+
+    Both dicts must have the same keys and values so split track records are
+    resolved identically by the backend and the dashboard JS.
+
+    Returns a report dict with 'ok', 'py_only', 'js_only', 'value_mismatch'.
+    """
+    # ── Load Python aliases ──
+    try:
+        from alpha_engine.config import STRATEGY_TRACK_ALIASES as py_aliases
+    except ImportError:
+        py_aliases = {}
+
+    # ── Extract JS aliases from template.html via regex ──
+    template_path = _REPO / "audit_dashboard" / "template.html"
+    js_aliases: dict[str, str] = {}
+    if template_path.exists():
+        html = template_path.read_text(encoding="utf-8", errors="replace")
+        # Match the block:  const LEADERBOARD_STRATEGY_ALIASES = { ... };
+        block_match = re.search(
+            r"const LEADERBOARD_STRATEGY_ALIASES\s*=\s*\{([^}]+)\};",
+            html,
+            re.DOTALL,
+        )
+        if block_match:
+            block = block_match.group(1)
+            # Match key: 'value' or key: "value" lines (skip comments)
+            for m in re.finditer(
+                r"""^\s*([\w]+)\s*:\s*['"]([^'"]+)['"]\s*,?\s*(?://.*)?$""",
+                block,
+                re.MULTILINE,
+            ):
+                js_aliases[m.group(1)] = m.group(2)
+
+    py_keys = set(py_aliases.keys())
+    js_keys = set(js_aliases.keys())
+    py_only = sorted(py_keys - js_keys)
+    js_only = sorted(js_keys - py_keys)
+    value_mismatch = sorted(
+        k for k in py_keys & js_keys if py_aliases[k] != js_aliases[k]
+    )
+    ok = not py_only and not js_only and not value_mismatch
+    return {
+        "ok": ok,
+        "py_alias_count": len(py_aliases),
+        "js_alias_count": len(js_aliases),
+        "py_only": py_only,
+        "js_only": js_only,
+        "value_mismatch": value_mismatch,
+    }
 
 
 def main() -> int:
@@ -183,13 +243,30 @@ def main() -> int:
         for m in s_examples[:5]:
             print("       ", m)
 
+    # ── [D] Alias map sync check ──
+    alias_sync = _check_alias_map_sync()
+    report["alias_map_sync"] = alias_sync
+
+    print()
+    print("  [D] STRATEGY_TRACK_ALIASES (Python config.py) vs LEADERBOARD_STRATEGY_ALIASES (template.html):")
+    if alias_sync["ok"]:
+        print("      OK — %d aliases in sync" % alias_sync["py_alias_count"])
+    else:
+        if alias_sync["py_only"]:
+            print("      Python-only (missing from JS): %s" % alias_sync["py_only"])
+        if alias_sync["js_only"]:
+            print("      JS-only (missing from Python): %s" % alias_sync["js_only"])
+        if alias_sync["value_mismatch"]:
+            print("      Value mismatch (same key, different canonical): %s" % alias_sync["value_mismatch"])
+        print("      ACTION REQUIRED: update audit_dashboard/template.html or alpha_engine/config.py")
+
     if args.json_out:
         args.json_out.parent.mkdir(parents=True, exist_ok=True)
         args.json_out.write_text(json.dumps(report, indent=2), encoding="utf-8")
         print()
         print("Wrote %s" % args.json_out)
 
-    return 0
+    return 1 if not alias_sync["ok"] else 0
 
 
 if __name__ == "__main__":
