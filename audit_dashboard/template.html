@@ -1787,6 +1787,21 @@ function buildVerifiedEdgeIndex() {
     return { n: n, wins: wins, losses: losses, flats: flats, wr: wr, pf: pf, sum: sum };
   }
   var goldenCombos = {};  // "strategy||symbol" -> stats
+  var verifiedStrats = {}; // strategy -> stats
+  for (var ck in combo) {
+    if (!combo.hasOwnProperty(ck)) continue;
+    var cs = calcStats(combo[ck]);
+    if (cs && cs.n >= 5 && cs.losses >= 1 && cs.wr >= 60 && cs.pf != null && cs.pf >= 2.0) {
+      goldenCombos[ck] = cs;
+    }
+  }
+  for (var sk in strat) {
+    if (!strat.hasOwnProperty(sk)) continue;
+    var ss = calcStats(strat[sk]);
+    if (ss && ss.n >= 30 && ss.losses >= 1 && ss.wr >= 55 && ss.pf != null && ss.pf >= 1.5) {
+      verifiedStrats[sk] = ss;
+    }
+  }
   var trackCombos = {};  // combos with 3+ trades that aren't golden
   for (var ck2 in combo) {
     if (!combo.hasOwnProperty(ck2)) continue;
@@ -1801,21 +1816,6 @@ function buildVerifiedEdgeIndex() {
     var tss = calcStats(strat[sk3]);
     if (tss && tss.n >= 3 && tss.wins >= 1 && !verifiedStrats[sk3]) {
       trackStrats[sk3] = tss;
-    }
-  }
-  var verifiedStrats = {}; // strategy -> stats
-  for (var ck in combo) {
-    if (!combo.hasOwnProperty(ck)) continue;
-    var cs = calcStats(combo[ck]);
-    if (cs && cs.n >= 5 && cs.losses >= 1 && cs.wr >= 60 && cs.pf != null && cs.pf >= 2.0) {
-      goldenCombos[ck] = cs;
-    }
-  }
-  for (var sk in strat) {
-    if (!strat.hasOwnProperty(sk)) continue;
-    var ss = calcStats(strat[sk]);
-    if (ss && ss.n >= 30 && ss.losses >= 1 && ss.wr >= 55 && ss.pf != null && ss.pf >= 1.5) {
-      verifiedStrats[sk] = ss;
     }
   }
   // "Strategy not decayed" check — used as a gate on GOLDEN:
@@ -1854,28 +1854,28 @@ buildVerifiedEdgeIndex();
  * Everything else returns tier=null.
  */
 function getVerifiedTier(p) {
-  // TRACK: combo or strategy has 3+ trades but doesn't qualify for GOLDEN/VERIFIED
-  var combo_track = idx.trackCombos ? idx.trackCombos[combo_key] : null;
-  if (combo_track) {
-    return { tier: 'TRACK', combo_stats: combo_track, strat_stats: null };
-  }
-  var strat_track = idx.trackStrats ? idx.trackStrats[s] : null;
-  if (strat_track) {
-    return { tier: 'TRACK', combo_stats: null, strat_stats: strat_track };
-  }
-  return { tier: null, combo_stats: null, strat_stats: null };
   var idx = window._verifiedEdgeIndex;
+  if (!idx) return { tier: null, combo_stats: null, strat_stats: null };
   var s = String(p.strategy || '');
   var sym = String(p.symbol || '');
   var combo_key = s + '||' + sym;
-  var combo_stats = idx.goldenCombos[combo_key] || null;
-  var strat_stats = idx.verifiedStrats[s] || null;
-  var overall_ok = !!idx.stratOverallOk[s];
+  var combo_stats = (idx.goldenCombos && idx.goldenCombos[combo_key]) || null;
+  var strat_stats = (idx.verifiedStrats && idx.verifiedStrats[s]) || null;
+  var overall_ok = !!(idx.stratOverallOk && idx.stratOverallOk[s]);
   if (combo_stats && overall_ok) {
     return { tier: 'GOLDEN', combo_stats: combo_stats, strat_stats: strat_stats };
   }
   if (strat_stats) {
     return { tier: 'VERIFIED', combo_stats: null, strat_stats: strat_stats };
+  }
+  // TRACK: combo or strategy has 3+ trades but doesn't qualify for GOLDEN/VERIFIED
+  var combo_track = (idx.trackCombos && idx.trackCombos[combo_key]) || null;
+  if (combo_track) {
+    return { tier: 'TRACK', combo_stats: combo_track, strat_stats: null };
+  }
+  var strat_track = (idx.trackStrats && idx.trackStrats[s]) || null;
+  if (strat_track) {
+    return { tier: 'TRACK', combo_stats: null, strat_stats: strat_track };
   }
   return { tier: null, combo_stats: null, strat_stats: null };
 }
