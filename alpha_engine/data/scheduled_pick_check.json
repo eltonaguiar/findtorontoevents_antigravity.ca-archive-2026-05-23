@@ -1,19 +1,6 @@
 {
-  "checked_at": "2026-04-15T02:04:33.569807+00:00",
+  "checked_at": "2026-04-15T03:07:59Z",
   "edge_picks_found": [
-    {
-      "tier": "A",
-      "symbol": "DOTUSDT",
-      "direction": "LONG",
-      "strategy": "st_fear_greed_contrarian",
-      "source_system": "claude_gainer_st",
-      "confidence": 0.705,
-      "entry_price": 1.17,
-      "take_profit": 1.2957787719080693,
-      "stop_loss": 1.1101053467104431,
-      "timestamp": "2026-04-15 01:11:43",
-      "reason": "fear_greed strategy, LONG, DOTUSDT (78% WR n=37)"
-    },
     {
       "tier": "B",
       "symbol": "NEARUSDT",
@@ -24,53 +11,73 @@
       "entry_price": 1.363,
       "take_profit": 1.4049939547727266,
       "stop_loss": 1.3420030226136368,
-      "timestamp": "2026-04-15 01:11:43",
+      "id": "claude_gainer_st_NEARUSDT_LONG_st_fear_greed_contrarian_20260415 011143",
       "reason": "claude_gainer_st LONG (59% WR n=919)"
+    },
+    {
+      "tier": "A",
+      "symbol": "DOTUSDT",
+      "direction": "LONG",
+      "strategy": "st_fear_greed_contrarian",
+      "source_system": "claude_gainer_st",
+      "confidence": 0.705,
+      "entry_price": 1.17,
+      "take_profit": 1.2957787719080693,
+      "stop_loss": 1.1101053467104431,
+      "id": "claude_gainer_st_DOTUSDT_LONG_st_fear_greed_contrarian_20260415 011143",
+      "reason": "fear_greed LONG DOTUSDT"
     }
   ],
   "data_freshness": {
-    "copy_trader_intel/data/okx_picks.json": {
-      "last_modified": "2026-04-15T02:03:06.016612+00:00",
-      "age_hours": 0.02,
+    "okx_picks": {
+      "path": "copy_trader_intel/data/okx_picks.json",
+      "last_modified": "2026-04-15T03:06:11Z",
+      "age_hours": 0.03,
       "stale": false
     },
-    "copy_trader_intel/data/bybit_picks.json": {
-      "last_modified": "2026-04-15T02:03:06.008611+00:00",
-      "age_hours": 0.02,
+    "bybit_picks": {
+      "path": "copy_trader_intel/data/bybit_picks.json",
+      "last_modified": "2026-04-15T03:06:11Z",
+      "age_hours": 0.03,
       "stale": false
     },
-    "copy_trader_intel/data/bitget_picks.json": {
-      "last_modified": "2026-04-09T16:26:08.055787+00:00",
-      "age_hours": 129.64,
+    "bitget_picks": {
+      "path": "copy_trader_intel/data/bitget_picks.json",
+      "last_modified": "2026-04-09T16:26:08Z",
+      "age_hours": 130.7,
       "stale": true
     },
-    "copy_trader_intel/data/polymarket_picks.json": {
-      "last_modified": "2026-04-09T16:26:08.099787+00:00",
-      "age_hours": 129.64,
+    "polymarket_picks": {
+      "path": "copy_trader_intel/data/polymarket_picks.json",
+      "last_modified": "2026-04-09T16:26:08Z",
+      "age_hours": 130.7,
       "stale": true
     },
-    "copy_trader_intel/data/highscore_active_picks.json": {
-      "last_modified": "2026-04-15T02:03:06.012611+00:00",
-      "age_hours": 0.02,
+    "highscore_active_picks": {
+      "path": "copy_trader_intel/data/highscore_active_picks.json",
+      "last_modified": "2026-04-15T03:06:11Z",
+      "age_hours": 0.03,
       "stale": false
     },
-    "alpha_engine/data/polymarket_signals.json": {
-      "last_modified": "2026-04-15T02:03:05.576612+00:00",
-      "age_hours": 0.02,
+    "polymarket_signals": {
+      "path": "alpha_engine/data/polymarket_signals.json",
+      "last_modified": "2026-04-15T03:06:10Z",
+      "age_hours": 0.03,
       "stale": false
     },
-    "alpha_engine/data/kalshi_signals.json": {
-      "last_modified": "2026-04-15T02:03:05.564611+00:00",
-      "age_hours": 0.02,
+    "kalshi_signals": {
+      "path": "alpha_engine/data/kalshi_signals.json",
+      "last_modified": "2026-04-15T03:06:10Z",
+      "age_hours": 0.03,
       "stale": false
     },
-    "alpha_engine/data/prediction_market_whales.json": {
-      "last_modified": "2026-04-15T02:03:05.580611+00:00",
-      "age_hours": 0.02,
+    "prediction_market_whales": {
+      "path": "alpha_engine/data/prediction_market_whales.json",
+      "last_modified": "2026-04-15T03:06:10Z",
+      "age_hours": 0.03,
       "stale": false
     }
   },
-  "stale_feeds_count": 2,
   "recommendation": "TRADE",
-  "notes": "Tier A: DOTUSDT fear_greed LONG (78% WR). Tier B: NEARUSDT claude_gainer_st LONG. bitget+polymarket copy_trader feeds stale (129h) but core alpha/highscore feeds fresh."
+  "notes": "2 stale files (bitget_picks, polymarket_picks). Core pipeline fresh."
 }
