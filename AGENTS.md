@@ -59,6 +59,23 @@ Capture what matters. Decisions, context, things to remember. Skip the secrets u
 - `trash` > `rm` (recoverable beats gone forever)
 - When in doubt, ask.
 
+### 🚫 Only Push Your Own Changes
+
+- **NEVER `git push` commits that include files you didn't create or modify.**
+- If a branch has commits from other authors or tools (Cursor, CI, teammates), do NOT push that branch — even if it contains your fixes too.
+- Only push branches where every changed file is yours.
+- If you need your fix on main, create a **new branch** with only your changes, or ask the user to push for you.
+- When in doubt: **ask the user before pushing.**
+
+### 📝 Document Every Fix (MANDATORY)
+
+- **Every code fix you make MUST be documented in a `.MD` file.**
+- The `.MD` must describe: what was broken, what you changed, and how it was verified.
+- Place the `.MD` in the `updates/` directory with a descriptive name (e.g. `updates/2026-04-18-renderperformance-picks-null-fix.md`).
+- **After the fix is verified** (tests pass, code reviewed, no regressions), commit to `main` via a clean branch containing only your changes, or ask the user to merge.
+- The commit should include both the fix and the `.MD` documentation.
+- No undocumented fixes. No orphaned `.MD` files. Fix + doc go together.
+
 ## External vs Internal
 
 **Safe to do freely:**
@@ -209,7 +226,7 @@ You are free to edit `HEARTBEAT.md` with a short checklist or reminders. Keep it
 - Read and organize memory files
 - Check on projects (git status, etc.)
 - Update documentation
-- Commit and push your own changes
+- Commit and push **only your own** changes (see Safety → Only Push Your Own Changes)
 - **Review and update MEMORY.md** (see below)
 
 ### 🔄 Memory Maintenance (During Heartbeats)
