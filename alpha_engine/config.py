@@ -1602,3 +1602,30 @@ ZOMBIE_BLACKLIST = {
     "STRK-USD", # Strike (zombie, $0.03)
     "APT-USD",  # Apricot (zombie, $0.86)
 }
+
+
+# ---------------------------------------------------------------------------
+# Strategy Track Aliases — canonical name mapping for track record merging
+# When the same strategy logic appears under different names in closed vs
+# active picks, these aliases ensure track records are merged under the
+# canonical name. The dict maps variant_name -> canonical_name.
+# Used by production_scanner.py and audit_dashboard/template.html.
+# ---------------------------------------------------------------------------
+STRATEGY_TRACK_ALIASES: dict[str, str] = {
+    # Bollinger Mean Reversion — 3 known variants
+    "mean_reversion_bollinger":            "MeanReversionBB",    # multi_asset/scanner.py name
+    "bollinger_mean_reversion_survivor":   "MeanReversionBB",    # old survivor name
+    "mean_reversion_bb":                  "MeanReversionBB",    # snake_case form
+    "meanreversionbb":                    "MeanReversionBB",    # no-sep form
+
+    # Connors RSI2 — scanner variant
+    "multi_asset_futures_connors_rsi2":    "connors_rsi2_scanner",  # multi_asset scanner name
+    "connors_rsi2":                       "connors_rsi2_scanner",  # short form
+
+    # Forex RSI2 mean reversion (same logic as connors_rsi2 on forex)
+    # forex_rsi2_mean_reversion -> connors_rsi2_scanner — DISABLED: may be different logic
+
+    # Keltner compression/expansion variants
+    "crypto_keltner_compression_expansion_v1": "keltner_compression_expansion",  # versioned -> base
+    "hoffman_keltner_expansion":              "keltner_compression_expansion",  # alternate name
+}
