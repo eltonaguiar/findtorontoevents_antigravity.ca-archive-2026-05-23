@@ -819,6 +819,12 @@ a:hover { text-decoration: underline; }
         <span style="display:block;color:#64748b;font-size:11px;margin-top:4px">Refreshed 2026-04-14 on ghost-filtered closed picks, excluding blocked source systems.</span>
       </p>
 
+      <div style="background:rgba(99,102,241,0.12);border:1px solid rgba(99,102,241,0.35);border-radius:8px;padding:12px 14px;margin-bottom:18px;font-size:12px;line-height:1.65;color:#cbd5e1">
+        <strong style="color:#a5b4fc">True edge (single definition):</strong> On the closed pick book (<code>dashboard_data.json</code> &rarr; <code>recent_closed</code>), we treat <strong style="color:#22c55e">Profit Factor &gt; 1.5</strong> with an adequate sample and a bootstrap PF CI that does <em>not</em> straddle 1.0 as a <strong>verified statistical edge</strong>. That matches <code>MERCURYPROMPT.md</code> &sect; Current Edge (2026-04-14 baseline). Win-rate lift with PF below 1.5 (or CI straddling 1.0) is <strong>not</strong> counted as verified edge &mdash; use reduced size or exploration only.
+        <span style="display:block;color:#94a3b8;margin-top:8px">The <strong style="color:#f59e0b">HIGH CONVICTION</strong> preset on Active Picks applies <code>hc_filter.js</code> plus per-class forward (<b>FWD WR</b>) / score / trust gates so live rows line up with those historically validated cohorts; it is the operational mirror of this PF definition, not a separate &ldquo;edge.&rdquo;</span>
+        <span style="display:block;color:#94a3b8;margin-top:10px"><strong style="color:#cbd5e1">One simple filter vs many gates?</strong> The <em>research table</em> below names <b>one</b> best filter per asset (for slicing <code>recent_closed</code>). <b>HIGH CONVICTION</b> on live actives is intentionally <b>layered</b> (shared gates + per-class floors + consensus/regime rules) so the UI cannot show a row as &ldquo;conviction&rdquo; unless it passes the full stack. Better edge = same PF bar; the multi-gate preset is <em>stricter execution</em>, not a different claim.</span>
+      </div>
+
       <h4 style="color:#fbbf24;margin:0 0 8px">Best Filter by Asset Class</h4>
       <table style="width:100%;border-collapse:collapse;font-size:12px;margin-bottom:18px">
         <thead><tr style="border-bottom:1px solid rgba(255,255,255,0.1)">
@@ -833,11 +839,12 @@ a:hover { text-decoration: underline; }
           <tr><td style="padding:5px;color:#60a5fa">Crypto</td><td style="padding:5px"><span style="background:rgba(96,165,250,0.2);color:#93c5fd;padding:1px 6px;border-radius:3px;font-weight:600">High-grade</span></td><td style="text-align:right;padding:5px;color:#22c55e">53.8%</td><td style="text-align:right;padding:5px;color:#94a3b8">49.6%</td><td style="text-align:right;padding:5px;color:#22c55e">+4.1pp</td><td style="text-align:right;padding:5px;color:#22c55e">2.11</td></tr>
           <tr><td style="padding:5px;color:#60a5fa">Stocks</td><td style="padding:5px"><span style="background:rgba(96,165,250,0.2);color:#93c5fd;padding:1px 6px;border-radius:3px;font-weight:600">Trusted</span></td><td style="text-align:right;padding:5px;color:#22c55e">69.2%</td><td style="text-align:right;padding:5px;color:#94a3b8">43.4%</td><td style="text-align:right;padding:5px;color:#22c55e">+25.8pp</td><td style="text-align:right;padding:5px;color:#eab308">0.77<sup style="font-size:9px">*</sup></td></tr>
           <tr><td style="padding:5px;color:#60a5fa">Forex</td><td style="padding:5px"><span style="background:rgba(96,165,250,0.2);color:#93c5fd;padding:1px 6px;border-radius:3px;font-weight:600">Trusted</span></td><td style="text-align:right;padding:5px;color:#22c55e">49.0%</td><td style="text-align:right;padding:5px;color:#94a3b8">42.9%</td><td style="text-align:right;padding:5px;color:#22c55e">+6.0pp</td><td style="text-align:right;padding:5px;color:#22c55e">3.59</td></tr>
-          <tr><td style="padding:5px;color:#60a5fa">Commodities</td><td style="padding:5px"><span style="background:rgba(96,165,250,0.2);color:#93c5fd;padding:1px 6px;border-radius:3px;font-weight:600">Trusted</span></td><td style="text-align:right;padding:5px;color:#eab308">44.5%</td><td style="text-align:right;padding:5px;color:#94a3b8">42.3%</td><td style="text-align:right;padding:5px;color:#eab308">+2.2pp</td><td style="text-align:right;padding:5px;color:#eab308">1.26</td></tr>
+          <tr><td style="padding:5px;color:#60a5fa">Commodities</td><td style="padding:5px"><span style="background:rgba(96,165,250,0.2);color:#93c5fd;padding:1px 6px;border-radius:3px;font-weight:600">Trusted</span></td><td style="text-align:right;padding:5px;color:#eab308">44.5%</td><td style="text-align:right;padding:5px;color:#94a3b8">42.3%</td><td style="text-align:right;padding:5px;color:#eab308">+2.2pp</td><td style="text-align:right;padding:5px;color:#eab308">1.26<sup style="font-size:9px">&dagger;</sup></td></tr>
         </tbody>
       </table>
       <p style="color:#64748b;font-size:10px;margin:-12px 0 14px 4px;line-height:1.4">
-        <sup>*</sup> Stocks <em>Trusted</em> produces a high WR but PF 0.77 on a small n=13 &mdash; one outsized loser offsets many small wins. Combine with the Maximum Conviction Combo below for the reliable stock edge.<br>
+        <sup>*</sup> Stocks <em>Trusted</em> produces a high WR but PF 0.77 on a small n=13 &mdash; one outsized loser offsets many small wins. <strong>Not</strong> a verified edge by the PF &gt; 1.5 rule; combine with <strong>Maximum Conviction Combo</strong> (PROVEN + score &ge; 50), which matches the closed-book equity filter in <code>MERCURYPROMPT.md</code> (Score &ge; 50 + Trust &ge; 3, PF 2.62).<br>
+        <sup>&dagger;</sup> Commodities <em>Trusted</em>: PF 1.28 with bootstrap CI straddling 1.0 on n=273 &mdash; <strong>inconclusive</strong> in <code>MERCURYPROMPT.md</code>; listed here for WR lift only, <strong>not</strong> gold-standard edge.<br>
         <strong style="color:#94a3b8">R:R &ge; 1.5</strong> filter currently underperforms baseline across <em>every</em> asset class (crypto &minus;0.4pp, equity &minus;1.0pp, forex &minus;9.2pp, commodity &minus;32.3pp). Use cautiously.
       </p>
 
@@ -846,7 +853,7 @@ a:hover { text-decoration: underline; }
         <strong style="color:#22c55e">trust_tier = PROVEN + score &ge; 50</strong><br>
         <span style="color:#94a3b8">Result:</span> <strong style="color:#22c55e">67.7% WR</strong>, Profit Factor <strong style="color:#22c55e">4.13</strong>, <strong style="color:#22c55e">499</strong> qualifying picks, <strong style="color:#22c55e">+688% cum PnL</strong><br>
         <span style="color:#94a3b8">Looser variant (more volume):</span> <span style="color:#cbd5e1">trust_tier in [PROVEN, RELIABLE] + score &ge; 50 &rarr; <strong>64.8% WR</strong>, PF <strong>3.42</strong>, n=<strong>732</strong>, +797% cum</span><br>
-        <span style="color:#64748b">Look for picks in the table with Trust=PROVEN or score badge &ge; 50 to apply this mentally. Holds consistently across crypto, equity, and forex &mdash; works for commodity with smaller edge.</span>
+        <span style="color:#64748b">This combo aligns with the <code>MERCURYPROMPT.md</code> verified filters for <strong>crypto</strong> and <strong>equity</strong> (Score &ge; 50 + Trust &ge; 3, PF &gt; 1.5). Look for Trust=PROVEN and score &ge; 50 in the table. Forex benefits in forward stats but closed-book forex edge is the marginal FwdWR &ge; 50 cohort (PF 1.62, CI lower ~1.05) &mdash; size smaller. Commodity remains inconclusive at the PF level.</span>
       </div>
 
       <h4 style="color:#fbbf24;margin:0 0 8px">What the Badges Mean</h4>
@@ -868,7 +875,8 @@ a:hover { text-decoration: underline; }
 
       <h4 style="color:#fbbf24;margin:0 0 8px">Understanding Profit Factor</h4>
       <div style="font-size:12px;line-height:1.6;margin-bottom:12px;color:#94a3b8">
-        PF = gross wins &divide; gross losses. <strong style="color:#22c55e">PF &gt; 1.5 = real edge</strong>. PF &gt; 2.0 = strong. PF &gt; 3.0 = exceptional.<br>
+        PF = gross wins &divide; gross losses. <strong style="color:#22c55e">PF &gt; 1.5</strong> on adequate <code>recent_closed</code> sample with PF CI above 1.0 is our <strong>verified edge</strong> bar (same criterion as <code>MERCURYPROMPT.md</code>). PF &gt; 2.0 = strong. PF &gt; 3.0 = exceptional.<br>
+        <strong style="color:#e2e8f0">HIGH CONVICTION</strong> on Active Picks enforces forward (<b>FWD WR</b>) + score + trust gates from that evidence so the live table stays consistent with these PF-verified cohorts (crypto / equity / forex only in strict mode).<br>
         The <strong>Avg PnL/trade</strong> row grounds the Realized PnL sum &mdash; a +621% PnL on 1,745 trades is really +0.36% per trade on average.
       </div>
 
@@ -993,7 +1001,10 @@ a:hover { text-decoration: underline; }
     <div style="font-size:14px;font-weight:800;color:#f59e0b;letter-spacing:0.5px;">&#x1F525; HIGH CONVICTION FILTERS APPLIED</div>
     <button type="button" id="hc-explainer-close" style="background:transparent;border:none;color:#a855f7;font-size:18px;cursor:pointer;font-weight:700;padding:0 4px;">&#x2715;</button>
   </div>
-  <div style="color:#cbd5e1;margin-bottom:10px;">Active Picks is now filtered to picks that pass <b>both</b> the shared <code>hc_filter.js</code> gates (score&#x2265;40 compound, trust, forward WR, regime, consensus) <b>and</b> the per-asset-class validated-edge gate below.</div>
+  <div style="color:#cbd5e1;margin-bottom:10px;">Active Picks is now filtered to picks that pass <b>both</b> the shared <code>hc_filter.js</code> gates (score&#x2265;40 compound, trust, forward WR, regime, consensus) <b>and</b> the per-asset-class gate below. Those gates are tuned so live rows match cohorts that showed <b>verified closed-book edge</b> (Profit Factor &gt; 1.5 with bootstrap CI above 1.0 on <code>recent_closed</code> &mdash; see <code>MERCURYPROMPT.md</code> and the <strong style="color:#a5b4fc">? Guide</strong> overlay for the same definition).</div>
+  <div style="background:rgba(34,197,94,0.08);border:1px solid rgba(34,197,94,0.25);border-radius:6px;padding:8px 10px;margin-bottom:10px;font-size:11px;color:#cbd5e1;">
+    <b style="color:#86efac;">Not a second kind of &ldquo;edge&rdquo;</b> &mdash; HIGH CONVICTION does not invent a different standard. It applies <b>forward-testable</b> thresholds (FWD WR, Score, Trust) on each active row so only asset classes with PF-verified history (crypto, equity, forex) appear in strict mode; weak / dead classes are hidden.
+  </div>
   <div style="background:rgba(168,85,247,0.08);border:1px dashed rgba(168,85,247,0.35);border-radius:6px;padding:8px 10px;margin-bottom:10px;font-size:11px;color:#cbd5e1;">
     <b style="color:#a78bfa;">Field reference</b> — the thresholds below map 1:1 to columns in the Active Picks table so you can filter/sort manually even when no pick fully passes:
     <div style="margin-top:4px;">&bull; <b style="color:#f59e0b;">Score</b> = the <b>SCORE</b> column in Active Picks (field <code>pick.score</code>, Dashboard Score 0-100).</div>
@@ -1003,12 +1014,10 @@ a:hover { text-decoration: underline; }
   </div>
   <div id="hc-explainer-classes" style="display:flex;flex-direction:column;gap:6px;"></div>
   <div style="margin-top:12px;padding-top:10px;border-top:1px solid rgba(168,85,247,0.4);color:#94a3b8;font-size:11px;">
-    Edge data from <code>MERCURYPROMPT.md</code> (2026-04-14 baseline, 3500-pick denominator).
-    Picks shown are the subset the real production data says have a statistically verified edge.
-    Classes marked <span style="color:#f87171">DEAD</span> or <span style="color:#fbbf24">INSUFFICIENT DATA</span> are hidden
-    from this view because they cannot be traded with conviction yet &mdash; click &#x2715; to return to the full view.
-    Want to manually hunt near-misses? Close this panel and sort the Active Picks table by <b>Score</b> desc, then filter where <b>FWD WR</b> &ge; 45% &mdash; those are the closest-to-HC candidates.
-  </div>
+    Closed-book reference table: <code>MERCURYPROMPT.md</code> &sect; Current Edge (2026-04-14, ~3,500-pick <code>recent_closed</code> denominator) &mdash; PF, WR, and bootstrap CI. Per-class lines above summarize <b>forward WR lifts</b> for the same cohorts; the <b>gold-standard</b> check remains PF &gt; 1.5 with CI clear of 1.0.
+    Classes marked <span style="color:#f87171">DEAD</span>, <span style="color:#fbbf24">WEAK</span> (commodity: inconclusive PF), or <span style="color:#60a5fa">NO DATA</span> are excluded from strict HIGH CONVICTION &mdash; click &#x2715; to return to the full view.
+    Want near-misses? Close this panel, sort Active Picks by <b>Score</b> descending, then filter <b>FWD WR</b> &ge; 45%.
+ </div>
 </div>
 <div id="tab-active" class="tab-content"></div>
 <div id="tab-verifiedalpha" class="tab-content"></div>
@@ -4236,7 +4245,7 @@ function renderNonCryptoPanel() {
     if (catKey === 'FOREX') return ac === 'FOREX' || cat === 'FOREX' || sym.includes('=X');
     if (catKey === 'EQUITY') return ac === 'EQUITY' || ac === 'STOCK' || cat === 'EQUITY' || cat === 'STOCK' || cat === 'STOCKS';
     if (catKey === 'COMMODITY') return ac === 'COMMODITY' || cat === 'COMMODITY' || cat === 'COMMODITIES' || sym.startsWith('XAG') || sym.startsWith('XAU');
-    if (catKey === 'FUTURES') return ac === 'FUTURES' || cat === 'FUTURES' || cat === 'FUTURE';
+    if (catKey === 'FUTURES') return ac === 'FUTURES' || ac === 'MICRO_FUTURES' || cat === 'FUTURES' || cat === 'FUTURE';
     if (catKey === 'ETF') return ac === 'ETF' || cat === 'ETF';
     if (catKey === 'BOND') return ac === 'BOND' || ac === 'BONDS' || cat === 'BOND' || cat === 'BONDS';
     return false;
@@ -4744,7 +4753,7 @@ function showNcDrillDown(catKey) {
     if (catKey === 'FOREX') return ac === 'FOREX' || cat === 'FOREX' || sym.includes('=X');
     if (catKey === 'EQUITY') return ac === 'EQUITY' || ac === 'STOCK' || cat === 'EQUITY' || cat === 'STOCK' || cat === 'STOCKS';
     if (catKey === 'COMMODITY') return ac === 'COMMODITY' || cat === 'COMMODITY' || cat === 'COMMODITIES' || sym.startsWith('XAG') || sym.startsWith('XAU');
-    if (catKey === 'FUTURES') return ac === 'FUTURES' || cat === 'FUTURES' || cat === 'FUTURE';
+    if (catKey === 'FUTURES') return ac === 'FUTURES' || ac === 'MICRO_FUTURES' || cat === 'FUTURES' || cat === 'FUTURE';
     if (catKey === 'ETF') return ac === 'ETF' || cat === 'ETF';
     if (catKey === 'BOND') return ac === 'BOND' || ac === 'BONDS' || cat === 'BOND' || cat === 'BONDS';
     return false;
@@ -5768,13 +5777,13 @@ const colTips = {
   'bt_profit_factor': 'BT PF = Backtest Profit Factor (gross wins / gross losses). Industry benchmarks: PF >1.2 minimum viable, >1.5 good, >2.0+ excellent. CAUTION: High backtest PF without forward validation may indicate overfitting (Criterion 4: Out-of-Sample). The proven Keltner strategies have PF 2.5-4.3 in BOTH backtest and forward testing.',
   'recent_pnl': 'Recent PnL% = Sum of last 10 closed trades for this strategy. Click to see trade history. INSIGHT: Strategies with positive recent PnL AND gold insight badges are the highest-conviction picks.',
   'recent_max_dd': 'Recent Max DD% = Worst drawdown in last 10 trades. Lower = smoother returns. INSIGHT: The best battleground strategies have <5% max DD. Anything >10% indicates the strategy may be breaking down.',
-  'rsi_at_entry': 'RSI (Relative Strength Index) at entry. >70 = Overbought (consider SHORT), <30 = Oversold (consider LONG). Most effective at extremes.',
-  'volume_ratio': 'Volume vs 20-period average. >2x = strong confirmation, <1x = weak signal. High volume breakouts are more reliable.',
+  'rsi_at_entry': 'RSI-14 at signal time when the scanner stored it. Dashboard generator bulk-fills missing values for CRYPTO *USDT/*USDC from Binance; browser lazy-fills the same. Forex/equity/commodity rows stay blank unless the source JSON includes rsi_at_entry.',
+  'volume_ratio': 'Current volume vs ~20-period average (>2 = strong). Filled like RSI for *USDT/*USDC crypto; otherwise must come from the pick payload.',
   'regime_at_entry': 'Market regime when pick was generated. BULL = favor longs, BEAR = favor shorts (81% of longs lose in bear). CHOP = reduce size.',
   '_ic_regime': 'REGIME MATCH (IC=0.190) - #1 winner predictor. Green check = pick direction matches current market regime (LONG in bull, SHORT in bear). Red X = misaligned. Based on IC analysis of 1,927 picks.',
-  '_ic_track': 'TRACK RECORD (IC=0.173) - #2 winner predictor. Shows SYMBOL-SPECIFIC win rate when 3+ trades exist for this strategy+symbol combo (bold). Falls back to strategy-wide WR (italic) when 5+ strategy trades but <3 symbol trades. Green >=55%, Yellow 45-55%, Red <45%, Gray dash = no data.',
+  '_ic_track': 'TRACK RECORD (IC=0.173) - #2 winner predictor. Bold = symbol-specific WR (3+ resolved closes on this strategy+symbol). Italic = strategy-wide WR from strat_fwd_wr or the same forward_wr fallback as the FWD WR column. When symbol history is thin (e.g. EURJPY=X), Track often matches FWD WR by design. Green >=55%, Yellow 45-55%, Red <45%.',
   '_ic_htf': 'HTF ALIGNMENT (IC=0.160) - #4 winner predictor. Shows higher-timeframe bias confirmation. Arrow up = HTF bullish, Arrow down = HTF bearish, Dash = neutral/unknown.',
-  '_ic_strong': 'STRONG SIGNAL - Pick passed the 5-filter institutional quality gate: regime alignment, R:R >= 1.5, strategy validation, confidence 0.55-0.80, optimal stop distance.',
+  '_ic_strong': 'STRONG SIGNAL (star) - Loaded from same-origin /audit/data/strong_signals.json when deployed, else GitHub mirror. Strategy column "Strong" uses the same map or pick.strong / pick.strong_signal. Separate from green STRONG insight badge (consensus + forward WR).',
   'antigravity_score': 'ANTIGRAVITY SCORE (0-100) - Institutional-grade safety metric. 80+ = SAFE (Institutional Buy), 60-79 = PROBABLE (Confirmed), 40-59 = SPECULATIVE, <40 = AVOID. Incorporates ML confidence (80+) and Whale Intensity (60+).',
 };
 
@@ -6053,11 +6062,12 @@ function _picksTableInner(picks, cols) {
         const regimeLabel = aligned ? 'aligned' : misaligned ? 'misaligned' : 'neutral';
         // Build winner predictor tooltip (prefer symbol WR when 3+ closes on this strat+symbol)
         const _symN = (p.sym_track_total || 0) >= 3 && p.sym_track_wr != null;
-        const _fwr = _symN ? (p.sym_track_wr.toFixed(1) + '%') : (p.strat_fwd_wr != null ? p.strat_fwd_wr.toFixed(1) + '%' : 'n/a');
-        const _fwt = _symN ? (p.sym_track_total || 0) : (p.strat_fwd_trades || 0);
-        const _trkLvl = p.track_level || 'none';
-        const _trkTag = _symN ? (' on ' + (p.symbol||'?') + ' (sym WR)') : _trkLvl === 'symbol' ? (' on ' + (p.symbol||'?')) : _trkLvl === 'strategy' ? ' (strategy-wide)' : '';
-        const _trkFoot = (!_symN && _trkLvl === 'strategy' && (p.strat_fwd_trades||0) > 0) ? (' \u00b7 strat ' + (p.strat_fwd_wr != null ? p.strat_fwd_wr.toFixed(1)+'%' : 'n/a') + ' (' + (p.strat_fwd_trades||0) + ' tr)') : '';
+        let _effStratWr = p.strat_fwd_wr != null ? Number(p.strat_fwd_wr) : (p.forward_wr != null ? Number(p.forward_wr) : null);
+        if (_effStratWr != null && !Number.isNaN(_effStratWr) && _effStratWr > 0 && _effStratWr <= 1.5) _effStratWr *= 100;
+        const _fwr = _symN ? (Number(p.sym_track_wr).toFixed(1) + '%') : (_effStratWr != null && !Number.isNaN(_effStratWr) ? _effStratWr.toFixed(1) + '%' : 'n/a');
+        const _fwt = _symN ? (p.sym_track_total || 0) : (p.strat_fwd_trades != null ? p.strat_fwd_trades : (p.forward_trades || 0));
+        const _trkTag = _symN ? (' on ' + (p.symbol||'?') + ' (sym WR)') : (_effStratWr != null ? ' (strategy-wide)' : '');
+        const _trkFoot = (!_symN && (_fwt || 0) > 0 && _effStratWr != null && !Number.isNaN(_effStratWr)) ? (' \u00b7 strat ' + _effStratWr.toFixed(1) + '% (' + _fwt + ' tr)') : '';
         const _htfB = String(p.htf_bias || p.htf_alignment || p.regime_at_entry || 'unknown').toLowerCase();
         const _htfLabel = _htfB.includes('bull') ? 'bullish' : _htfB.includes('bear') ? 'bearish' : 'neutral';
         const _ssK = (p.symbol||'') + '|' + (p.strategy||'');
@@ -6081,11 +6091,11 @@ function _picksTableInner(picks, cols) {
       }
       if (c.key === '_ic_track') {
         const symTot = p.sym_track_total || 0;
-        const useSym = (p.track_level || 'none') === 'symbol' && symTot >= 3 && p.sym_track_wr != null;
-        const dispWr = useSym ? p.sym_track_wr : p.strat_fwd_wr;
-        const dispN = useSym ? symTot : (p.strat_fwd_trades || 0);
-        const trackLevel = p.track_level || 'none';
-        if (dispWr == null || trackLevel === 'none') return `<td class="num" style="color:#6b7280" title="No track record for ${p.strategy || '?'} on ${p.symbol || '?'} (${dispN} trades)">\u2014</td>`;
+        const useSym = symTot >= 3 && p.sym_track_wr != null;
+        let dispWr = useSym ? Number(p.sym_track_wr) : (p.strat_fwd_wr != null ? Number(p.strat_fwd_wr) : (p.forward_wr != null ? Number(p.forward_wr) : null));
+        if (dispWr != null && !Number.isNaN(dispWr) && dispWr > 0 && dispWr <= 1.5) dispWr *= 100;
+        const dispN = useSym ? symTot : (p.strat_fwd_trades != null ? p.strat_fwd_trades : (p.forward_trades || 0));
+        if (dispWr == null || Number.isNaN(dispWr)) return `<td class="num" style="color:#6b7280" title="No track WR: need resolved history. Bold = 3+ closes on this strategy+symbol; italic = strategy-wide (same source as FWD WR when symbol history is thin).">\u2014</td>`;
         const cappedWr = Math.min(dispWr, 100);
         const wrColor = cappedWr >= 55 ? 'var(--green)' : cappedWr >= 45 ? 'var(--yellow)' : 'var(--red)';
         const symName = p.symbol || '?';
@@ -6261,83 +6271,84 @@ function _picksTableInner(picks, cols) {
         let rsi = p.rsi_at_entry || p.rsi || p.rsi_14 || null;
         if (rsi == null) try { rsi = JSON.parse(p.ml_features_at_entry || '{}').rsi_at_entry; } catch(e) {}
         if (rsi == null) try { rsi = p.sb_rsi_at_entry; } catch(e) {}
-        if (rsi != null && rsi != 50) {
-          const rc = rsi > 70 ? '#ef4444' : rsi < 30 ? '#22c55e' : 'var(--text)';
-          return '<td class="num" style="color:' + rc + '" title="RSI-14: ' + Math.round(rsi) + ' (' + (rsi > 70 ? 'Overbought - consider SHORT' : rsi < 30 ? 'Oversold - consider LONG' : 'Neutral') + ')">' + Math.round(rsi) + '</td>';
+        var rsiNum = rsi != null ? Number(rsi) : NaN;
+        if (Number.isFinite(rsiNum)) {
+          const rc = rsiNum > 70 ? '#ef4444' : rsiNum < 30 ? '#22c55e' : 'var(--text)';
+          return '<td class="num" style="color:' + rc + '" title="RSI-14: ' + Math.round(rsiNum) + ' (' + (rsiNum > 70 ? 'Overbought - consider SHORT' : rsiNum < 30 ? 'Oversold - consider LONG' : 'Neutral') + ')">' + Math.round(rsiNum) + '</td>';
         }
-        // Lazy-fetch RSI for crypto picks without data
-        var sym = (p.symbol || '').toUpperCase();
-        if (sym && sym.endsWith('USDT') && !window._rsiFetching) {
-          window._rsiFetching = true;
-          if (!window._rsiCache) window._rsiCache = {};
-          if (!window._rsiFetchAttempts) window._rsiFetchAttempts = {};
-          window._rsiFetchAttempts[sym] = (window._rsiFetchAttempts[sym] || 0) + 1;
-          
-          if (!window._rsiCache[sym] && window._rsiFetchAttempts[sym] <= 2) {
+        // Lazy-fetch RSI for Binance USDT spot symbols only (same as generator enrichment).
+        var sym = (p.symbol || '').toUpperCase().replace(/-/g, '');
+        if (!window._rsiCache) window._rsiCache = {};
+        if (!window._rsiFetchAttempts) window._rsiFetchAttempts = {};
+        if (!window._rsiInFlight) window._rsiInFlight = {};
+        if (sym && (sym.endsWith('USDT') || sym.endsWith('USDC'))) {
+          if (window._rsiCache[sym]) {
+            var rv = window._rsiCache[sym];
+            var rc2 = rv > 70 ? '#ef4444' : rv < 30 ? '#22c55e' : 'var(--text)';
+            return '<td class="num" style="color:' + rc2 + '" title="RSI-14 (live): ' + rv + '">' + rv + '</td>';
+          }
+          var rAtt = window._rsiFetchAttempts[sym] || 0;
+          if (rAtt < 2 && !window._rsiInFlight[sym]) {
+            window._rsiInFlight[sym] = true;
+            window._rsiFetchAttempts[sym] = rAtt + 1;
             fetchBinanceKlinesWithFailover(sym, '1h', 15)
-              .then(function(k){
-                if(!k||!k.length)return;
-                var closes=k.map(function(c){return parseFloat(c[4])});
-                var gains=0,losses=0;
-                for(var i=1;i<closes.length;i++){var d=closes[i]-closes[i-1];if(d>0)gains+=d;else losses-=d;}
-                gains/=14;losses/=14;
-                var rs=losses===0?100:gains/losses;
-                window._rsiCache[sym]=Math.round(100-100/(1+rs));
-                window._rsiFetching=false;
-                // Re-render after data arrives
-                if(typeof renderActivePicks==='function')setTimeout(renderActivePicks,100);
-              }).catch(function(){window._rsiFetching=false});
-          } else { window._rsiFetching=false; }
-          if(window._rsiCache[sym]){
-            var rv=window._rsiCache[sym];
-            var rc2=rv>70?'#ef4444':rv<30?'#22c55e':'var(--text)';
-            return '<td class="num" style="color:'+rc2+'" title="RSI-14 (live): '+rv+'">'+rv+'</td>';
-          }
-          // Show loading only on first attempt, then dash
-          if (window._rsiFetchAttempts[sym] <= 2) {
-            return '<td class="num" style="color:var(--text-dim)" title="RSI loading...">...</td>';
+              .then(function (k) {
+                delete window._rsiInFlight[sym];
+                if (!k || !k.length) return;
+                var closes = k.map(function (c) { return parseFloat(c[4]); });
+                var gains = 0, losses = 0;
+                for (var i = 1; i < closes.length; i++) {
+                  var d = closes[i] - closes[i - 1];
+                  if (d > 0) gains += d; else losses -= d;
+                }
+                gains /= 14; losses /= 14;
+                var rs = losses === 0 ? 100 : gains / losses;
+                window._rsiCache[sym] = Math.round(100 - 100 / (1 + rs));
+                if (typeof renderPicks === 'function') setTimeout(renderPicks, 80);
+              })
+              .catch(function () { delete window._rsiInFlight[sym]; });
+            return '<td class="num" style="color:var(--text-dim)" title="RSI loading (Binance)...">...</td>';
           }
         }
-        return '<td class="num" style="color:#6b7280" title="RSI unavailable">-</td>';
+        return '<td class="num" style="color:#6b7280" title="RSI not in pick payload; lazy fill only for *USDT/*USDC on Binance. Stocks/FX/commodities need scanner-supplied rsi_at_entry.">-</td>';
       }
       if (c.key === 'volume_ratio') {
         let vol = p.volume_ratio || p.vol_ratio || p.volume_acceleration || null;
         if (vol == null) try { vol = JSON.parse(p.ml_features_at_entry || '{}').volume_ratio; } catch(e) {}
         if (vol == null) try { vol = p.sb_volume_ratio; } catch(e) {}
-        if (vol != null && vol != 1.0) {
-          const vc = vol > 2 ? '#22c55e' : vol < 1 ? '#6b7280' : 'var(--text)';
-          return '<td class="num" style="color:' + vc + ';' + (vol > 2 ? 'font-weight:700' : '') + '" title="Volume ratio vs 20-period average: ' + parseFloat(vol).toFixed(1) + 'x (' + (vol > 2 ? 'High volume confirmation' : vol < 1 ? 'Low volume - weak signal' : 'Normal volume') + ')">' + parseFloat(vol).toFixed(1) + 'x</td>';
+        var volNum = vol != null ? Number(vol) : NaN;
+        if (Number.isFinite(volNum) && volNum >= 0) {
+          const vc = volNum > 2 ? '#22c55e' : volNum < 1 ? '#6b7280' : 'var(--text)';
+          return '<td class="num" style="color:' + vc + ';' + (volNum > 2 ? 'font-weight:700' : '') + '" title="Volume ratio vs 20-period average: ' + volNum.toFixed(1) + 'x (' + (volNum > 2 ? 'High volume confirmation' : volNum < 1 ? 'Low volume - weak signal' : 'Normal volume') + ')">' + volNum.toFixed(1) + 'x</td>';
         }
-        // Lazy-fetch volume for crypto
-        var sym2 = (p.symbol || '').toUpperCase();
-        if (sym2 && sym2.endsWith('USDT') && !window._volFetching) {
-          window._volFetching = true;
-          if (!window._volCache) window._volCache = {};
-          if (!window._volFetchAttempts) window._volFetchAttempts = {};
-          window._volFetchAttempts[sym2] = (window._volFetchAttempts[sym2] || 0) + 1;
-          
-          if (!window._volCache[sym2] && window._volFetchAttempts[sym2] <= 2) {
+        var sym2 = (p.symbol || '').toUpperCase().replace(/-/g, '');
+        if (!window._volCache) window._volCache = {};
+        if (!window._volFetchAttempts) window._volFetchAttempts = {};
+        if (!window._volInFlight) window._volInFlight = {};
+        if (sym2 && (sym2.endsWith('USDT') || sym2.endsWith('USDC'))) {
+          if (window._volCache[sym2]) {
+            var vv = window._volCache[sym2];
+            var vc2 = vv > 2 ? '#22c55e' : vv < 1 ? '#6b7280' : 'var(--text)';
+            return '<td class="num" style="color:' + vc2 + '" title="Vol ratio (live): ' + vv + 'x">' + vv + 'x</td>';
+          }
+          var vAtt = window._volFetchAttempts[sym2] || 0;
+          if (vAtt < 2 && !window._volInFlight[sym2]) {
+            window._volInFlight[sym2] = true;
+            window._volFetchAttempts[sym2] = vAtt + 1;
             fetchBinanceKlinesWithFailover(sym2, '1h', 21)
-              .then(function(k){
-                if(!k||k.length<21)return;
-                var vols=k.map(function(c){return parseFloat(c[5])});
-                var avg20=0;for(var i=0;i<20;i++)avg20+=vols[i];avg20/=20;
-                window._volCache[sym2]=avg20>0?Math.round(vols[20]/avg20*10)/10:1;
-                window._volFetching=false;
-                if(typeof renderActivePicks==='function')setTimeout(renderActivePicks,100);
-              }).catch(function(){window._volFetching=false});
-          } else { window._volFetching=false; }
-          if(window._volCache[sym2]){
-            var vv=window._volCache[sym2];
-            var vc2=vv>2?'#22c55e':vv<1?'#6b7280':'var(--text)';
-            return '<td class="num" style="color:'+vc2+'" title="Vol ratio (live): '+vv+'x">'+vv+'x</td>';
-          }
-          // Show loading only on first attempts
-          if (window._volFetchAttempts[sym2] <= 2) {
-            return '<td class="num" style="color:var(--text-dim)" title="Volume loading...">...</td>';
+              .then(function (k) {
+                delete window._volInFlight[sym2];
+                if (!k || k.length < 21) return;
+                var vols = k.map(function (c) { return parseFloat(c[5]); });
+                var avg20 = 0; for (var i = 0; i < 20; i++) avg20 += vols[i]; avg20 /= 20;
+                window._volCache[sym2] = avg20 > 0 ? Math.round(vols[20] / avg20 * 10) / 10 : 1;
+                if (typeof renderPicks === 'function') setTimeout(renderPicks, 80);
+              })
+              .catch(function () { delete window._volInFlight[sym2]; });
+            return '<td class="num" style="color:var(--text-dim)" title="Volume loading (Binance)...">...</td>';
           }
         }
-        return '<td class="num" style="color:#6b7280" title="Volume unavailable">-</td>';
+        return '<td class="num" style="color:#6b7280" title="Volume ratio not in pick payload; lazy fill only for *USDT/*USDC on Binance.">-</td>';
       }
       if (c.key === 'regime_at_entry') {
         const reg = p.regime_at_entry || p.regime_trend_direction || p.hmm_regime || p.regime_at_signal || window._marketRegime || '';
@@ -6643,7 +6654,7 @@ const allActiveCols = [
   {key:'trust_score',label:'Trust', default:true, tip:'Trust Score (0-10). Combines: tier weight (0-7), freshness (+1), strategy edge (+1.5), regime alignment (+0.5). 8+ = HIGH (proven edge), 5-7 = MEDIUM (promising), 3-5 = LOW (early data). Prefer picks with Trust >= 5.'},
   {key:'_ic_regime',label:'Regime', default:true, tip:'Market regime at entry. BULL/BEAR/CHOPPY. Picks aligned with regime direction win more often.'},
   {key:'verified_edge',label:'EDGE', default:true, tip:'VERIFIED EDGE tier. GOLDEN / VERIFIED require at least one losing trade in the sample so profit factor is meaningful (all-win streaks never qualify). GOLDEN = (strategy,symbol) n>=5, WR>=60%, PF>=2.0 and strategy overall not decayed (n>=30, WR>=50%, PF>=1.3 with losses). VERIFIED = strategy-wide n>=30, WR>=55%, PF>=1.5 with losses. Blank = no qualifying track record. See updates/2026-04-14-strategy-consistency-audit.md.'},
-  {key:'_ic_track',label:'Track', default:true, tip:'Track record. Shows strategy forward-test WR% if 5+ closed trades exist. Bold = symbol-specific data, italic = strategy-wide. Symbol-specific when available, falls back to strategy-wide. NOTE: for the raw strategy-wide forward WR with no symbol override, see the FWD WR column.'},
+  {key:'_ic_track',label:'Track', default:true, tip:'Track record. Bold = 3+ closes on this strategy+symbol. Italic = strategy-wide WR (strat_fwd_wr or forward_wr like FWD WR). Matching FWD WR means little symbol-specific history, not a bug.'},
   {key:'strat_fwd_wr',label:'FWD WR', default:true, tip:'FORWARD WIN RATE (strat_fwd_wr). Strategy-wide forward-test win rate from real closed trades. This is the SAME value the HIGH CONVICTION filter reads for the Forward WR >= 50% (FOREX) / Forward WR >= 45% (base gate) thresholds. Sortable and filterable. Green >=55%, Yellow 45-55%, Red <45%.'},
   {key:'strat_fwd_trades',label:'FWD N', default:true, tip:'FORWARD TRADE COUNT (strat_fwd_trades). Number of closed trades this strategy has produced. Larger N = more reliable FWD WR. HC filter requires N>=5 for base gate.'},
   {key:'_ic_htf',label:'HTF', default:true, tip:'Higher Timeframe alignment. Shows if the 4H/1D trend confirms the pick direction. Aligned = higher WR.'},
@@ -7820,7 +7831,14 @@ function renderPicks() {
     // ?? Signal Insight Engine - data-driven badges from 1000+ closed trades ??
     const strat = (p.strategy || '').toLowerCase();
     const sys = (p.source_system || '').toLowerCase();
-    const fwdWr = p.strat_fwd_wr ?? p.forward_wr ?? null;
+    const fwdWrRaw = p.strat_fwd_wr ?? p.forward_wr ?? null;
+    // Normalize to 0-100 % (pipeline sometimes stores 0-1 fraction; STRONG thresholds expect percent)
+    let fwdWrPct = null;
+    if (fwdWrRaw != null && Number.isFinite(Number(fwdWrRaw))) {
+      let x = Number(fwdWrRaw);
+      fwdWrPct = x > 1.5 ? x : x * 100;
+    }
+    const fwdWr = fwdWrPct;
     const fwdTrades = p.strat_fwd_trades ?? p.forward_trades ?? 0;
     const tf = (p.trade_timeframe || '').toUpperCase();
     const dir = (p.direction || '').toUpperCase();
@@ -7884,15 +7902,15 @@ function renderPicks() {
     } else if (sys === 'kimi_live_signals' || (sys === 'kimi_riseoftheclaw' && agreeCt < 2)) {
       p._signalInsight = {tier:'WARNING', icon:'\uD83E\uDD1E', label:'KIMI Solo', color:'#f97316',
         detail:'KIMI standalone: 8% WR across 340 closed trades. Only trust when 3+ systems agree.'};
-    } else if (agreeCt >= 3 && fwdTrades >= 10 && (fwdWr||0) >= 55) {
+    } else if (agreeCt >= 3 && fwdTrades >= 10 && (fwdWrPct != null && fwdWrPct >= 55)) {
       p._signalInsight = {tier:'STRONG', icon:'\uD83D\uDCA1', label:'3+ Consensus', color:'#22c55e',
-        detail:`${agreeCt} systems agree + ${(fwdWr||0).toFixed(0)}% fwd WR (${fwdTrades} trades). Sweet spot: 3-sys consensus = 78.6% WR historically.`};
+        detail:`${agreeCt} systems agree + ${fwdWrPct.toFixed(0)}% fwd WR (${fwdTrades} trades). Sweet spot: 3-sys consensus = 78.6% WR historically.`};
     } else if (agreeCt >= 3) {
       p._signalInsight = {tier:'GOOD', icon:'\uD83E\uDD1D', label:'Multi-Agree', color:'#60a5fa',
         detail:`${agreeCt} systems agree on this pick. 3+ consensus historically 78.6% WR.`};
-    } else if (fwdTrades >= 20 && (fwdWr||0) >= 60) {
+    } else if (fwdTrades >= 20 && (fwdWrPct != null && fwdWrPct >= 60)) {
       p._signalInsight = {tier:'STRONG', icon:'\u2705', label:'Fwd Validated', color:'#22c55e',
-        detail:`${(fwdWr||0).toFixed(0)}% WR over ${fwdTrades} forward-tested trades. Statistically meaningful sample.`};
+        detail:`${fwdWrPct.toFixed(0)}% WR over ${fwdTrades} forward-tested trades. Statistically meaningful sample.`};
     } else if (strat.includes('ml_predictor') && dir === 'SHORT') {
       p._signalInsight = {tier:'GOOD', icon:'\uD83D\uDD0D', label:'ML Short Edge', color:'#60a5fa',
         detail:'ML Predictor SELL signals: 85.7% WR (6/7). BUY signals are 4.2% - short-only edge.'};
@@ -7910,7 +7928,7 @@ function renderPicks() {
       TIER_C_RECOVERY:  {label:'C-Recovery',   allocation_max:0.05, score_multiplier:0.20, color:'#ef4444', icon:'\u274C', desc:'Last chance: strategy is underperforming (WR 35-45%). Gets 10 more trades to prove itself or faces elimination. Minimal allocation (5%).'},
       ELIMINATED:       {label:'Eliminated',   allocation_max:0.00, score_multiplier:0.02, color:'#64748b', icon:'\uD83D\uDEAB', desc:'Strategy failed to meet minimum viability thresholds. Zero allocation. Requires walk-forward validation to re-enter as C-Recovery.'}
     };
-    const _atWr = (fwdWr || 0) / 100;
+    const _atWr = (fwdWrPct != null ? fwdWrPct :0) / 100;
     const _atTrades = fwdTrades || 0;
     const _atPf = p.strat_fwd_pf ?? p.forward_pf ?? 0;
     if (_atTrades >= 5) {
@@ -13355,10 +13373,11 @@ function renderPerformance() {
   s2Html += '</tbody></table></div></div>';
 
   // ?? SECTION 3: Strategy Performance Breakdown ??
-  const strategyMap = {};
+  // Object.create(null) avoids prototype keys (e.g. resolved name "constructor") breaking .picks
+  const strategyMap = Object.create(null);
   closed.forEach(p => {
     const strat = p.strategy || 'unknown';
-    const resolvedStrat = _resolveStrategyAlias(strat);
+    const resolvedStrat = String(_resolveStrategyAlias(strat) || strat || 'unknown');
     if (!strategyMap[resolvedStrat]) strategyMap[resolvedStrat] = { picks: [], system: p.source_system || 'unknown' };
     strategyMap[resolvedStrat].picks.push(p);
   });
@@ -14460,8 +14479,35 @@ async function init() {
       .then(r => r.json()).then(d => { window._hmmRegimeData = d; }).catch(() => {});
     fetch('https://api.alternative.me/fng/?limit=1')
       .then(r => r.json()).then(d => { window._fearGreedValue = parseInt(d?.data?.[0]?.value || 50); }).catch(() => {});
-    fetch('https://raw.githubusercontent.com/eltonaguiar/findtorontoevents_antigravity.ca/main/alpha_engine/data/strong_signals.json?' + Date.now())
-      .then(r => r.ok ? r.json() : null).then(d => { if (d && d.picks) { window._strongSignals = {}; d.picks.forEach(p => { const key = (p.symbol||'') + '|' + (_resolveStrategyAlias(p.strategy)||''); window._strongSignals[key] = {score: p.strong_score || 0, rr: p.risk_reward || 0, pos_pct: p.position_size_pct || 0}; }); } }).catch(() => {});
+    (function loadStrongSignalsChain() {
+      function ingestStrong(d) {
+        if (!d || !d.picks) return;
+        window._strongSignals = Object.create(null);
+        d.picks.forEach(function (p) {
+          const key = (p.symbol||'') + '|' + String(_resolveStrategyAlias(p.strategy) || p.strategy || '');
+          window._strongSignals[key] = {score: p.strong_score || 0, rr: p.risk_reward || 0, pos_pct: p.position_size_pct || 0};
+        });
+        if (typeof renderPicks === 'function') {
+          try { renderPicks(); } catch (e) {}
+        }
+      }
+      var urls = [
+        window.location.origin + '/audit/data/strong_signals.json',
+        window.location.origin + '/audit_dashboard/data/strong_signals.json',
+        'https://raw.githubusercontent.com/eltonaguiar/findtorontoevents_antigravity.ca/main/alpha_engine/data/strong_signals.json'
+      ];
+      var i = 0;
+      function next() {
+        if (i >= urls.length) return;
+        var base = urls[i++];
+        var u = base + (base.indexOf('?') >= 0 ? '&' : '?') + '_=' + Date.now();
+        fetch(u, {credentials: 'same-origin'})
+          .then(function (r) { if (!r.ok) throw new Error('bad'); return r.json(); })
+          .then(function (d) { if (d && d.picks) ingestStrong(d); })
+          .catch(next);
+      }
+      next();
+    })();
     // Load symbol-level stats from correlation report
     fetch('https://raw.githubusercontent.com/eltonaguiar/findtorontoevents_antigravity.ca/main/audit_trail/data/correlation_report.json?' + Date.now())
       .then(r => r.ok ? r.json() : null).then(d => {

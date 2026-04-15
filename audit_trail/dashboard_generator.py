@@ -4435,9 +4435,13 @@ def _normalize_nc_asset(value) -> str:
 def nc_asset_category_for_pick(pick: dict) -> str | None:
     """Non-crypto performance bucket: asset_class/category first, then symbol heuristics
     aligned with ``audit_dashboard/template.html`` ``matchCategory`` (forex =X, XAU/XAG, =F).
+    Falls back to ``classify_asset`` so plain tickers (ETF, equity, bond) still bucket
+    when feeders omit ``asset_class`` (fixes under-counted Futures / ETF / Bond cards).
     """
     for field in ("asset_class", "category"):
         normalized = _normalize_nc_asset(pick.get(field))
+        if normalized == "MICRO_FUTURES":
+            return "FUTURES"
         if normalized in _NC_ASSET_CLASSES:
             return normalized
     sym = str((pick or {}).get("symbol") or "").upper()
@@ -4447,6 +4451,21 @@ def nc_asset_category_for_pick(pick: dict) -> str | None:
         return "COMMODITY"
     if sym.endswith("=F"):
         return "FUTURES"
+    if not sym:
+        return None
+    try:
+        from audit_trail.asset_classification import AssetClass, classify_asset
+
+        resolved = classify_asset(sym)
+        if resolved in (AssetClass.CRYPTO, AssetClass.MEME, AssetClass.UNKNOWN):
+            return None
+        if resolved == AssetClass.MICRO_FUTURES:
+            return "FUTURES"
+        val = resolved.value
+        if val in _NC_ASSET_CLASSES:
+            return val
+    except Exception:
+        pass
     return None
 
 
@@ -11170,7 +11189,9 @@ def generate():
         # ── Fallback: sync strat_fwd_wr/track_level from universal forward stats ──
         # The leaderboard lookup above only covers strategies with 5+ trades.
         # If not already set, use the universal forward stats so TRACK column shows data.
-        if pick.get("strat_fwd_wr") is None and (pick.get("forward_trades") or 0) >= 5:
+        # Align with dashboard TRACK column: show strategy-wide WR from universal
+        # forward stats when leaderboard row is sparse (threshold 3+ matches insight gates).
+        if pick.get("strat_fwd_wr") is None and (pick.get("forward_trades") or 0) >= 3:
             pick["strat_fwd_wr"] = pick.get("forward_wr", 0)
             if not pick.get("strat_fwd_trades"):
                 pick["strat_fwd_trades"] = pick["forward_trades"]
@@ -11219,7 +11240,11 @@ def generate():
             if _p.get("rsi_at_entry") or _p.get("rsi") or _p.get("rsi_14"):
                 continue
             _sym = (_p.get("symbol") or "").upper().replace("-", "")
-            if _sym.endswith("USDT") and _sym.isascii() and len(_sym) <= 20:
+            if (
+                (_sym.endswith("USDT") or _sym.endswith("USDC"))
+                and _sym.isascii()
+                and len(_sym) <= 20
+            ):
                 _need_rsi.add(_sym)
 
         log.info("RSI enrichment: %d unique symbols need RSI", len(_need_rsi))
