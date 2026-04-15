@@ -1,5 +1,5 @@
 {
-  "generated_at": "2026-04-14T16:04:44.196653+00:00",
+  "generated_at": "2026-04-14T23:53:29.255307+00:00",
   "portfolio_summaries": {
     "1x": {
       "name": "1x",
@@ -79,35 +79,35 @@
       "name": "copytrader",
       "loaded": true,
       "starting_balance": 10000,
-      "current_balance": 9811.787058111822,
-      "total_return_pct": -1.88,
-      "open_positions": 6,
-      "closed_trades": 189,
+      "current_balance": 9783.934052733526,
+      "total_return_pct": -2.16,
+      "open_positions": 5,
+      "closed_trades": 194,
       "wins": 63,
-      "losses": 126,
-      "win_rate": 33.3,
-      "realized_pnl_pct": -45.41,
-      "unrealized_pnl_pct": -278.73,
+      "losses": 131,
+      "win_rate": 32.5,
+      "realized_pnl_pct": -51.85,
+      "unrealized_pnl_pct": -72.99,
       "leverage": 5,
       "stats": {
-        "total_trades": 192,
+        "total_trades": 196,
         "wins": 63,
-        "losses": 126,
+        "losses": 131,
         "tp_hits": 7,
-        "sl_hits": 123,
+        "sl_hits": 128,
         "trailing_stops": 32,
         "time_exits": 27,
-        "total_pnl_usdt": 270.2172108739475,
+        "total_pnl_usdt": 242.36420549565037,
         "best_trade_pnl": 499.893644379133,
         "worst_trade_pnl": -89.99999999999997,
         "copytrader_metrics": {
-          "avg_hold_hours": 13.85,
-          "total_hold_hours": 2618.0000000000005,
+          "avg_hold_hours": 13.76,
+          "total_hold_hours": 2669.5000000000005,
           "hold_duration_buckets": {
             "0-4h": {
-              "trades": 70,
+              "trades": 72,
               "wins": 36,
-              "pnl": -83.91
+              "pnl": -84.24
             },
             "4-12h": {
               "trades": 40,
@@ -115,9 +115,9 @@
               "pnl": -10.35
             },
             "12-24h": {
-              "trades": 37,
+              "trades": 40,
               "wins": 15,
-              "pnl": 438.65
+              "pnl": 411.12
             },
             "24h+": {
               "trades": 42,
@@ -137,9 +137,9 @@
               "pnl": -85.85
             },
             "21": {
-              "trades": 3,
+              "trades": 5,
               "wins": 2,
-              "pnl": 5.49
+              "pnl": 5.16
             },
             "22": {
               "trades": 11,
@@ -162,9 +162,9 @@
               "pnl": 12.05
             },
             "5": {
-              "trades": 4,
+              "trades": 5,
               "wins": 3,
-              "pnl": 5.92
+              "pnl": 1.89
             },
             "14": {
               "trades": 33,
@@ -202,14 +202,14 @@
               "pnl": -3.84
             },
             "1": {
-              "trades": 8,
+              "trades": 9,
               "wins": 4,
-              "pnl": -19.91
+              "pnl": -29.33
             },
             "0": {
-              "trades": 2,
+              "trades": 3,
               "wins": 0,
-              "pnl": -62.35
+              "pnl": -76.43
             },
             "16": {
               "trades": 3,
@@ -222,6 +222,32 @@
     }
   },
   "insights": [
+    {
+      "type": "consecutive_sl",
+      "severity": "HIGH",
+      "message": "copytrader portfolio had 3 consecutive SL hits at 5x leverage -- consider reducing leverage",
+      "details": {
+        "portfolio": "copytrader",
+        "leverage": 5,
+        "recent_trades": [
+          {
+            "symbol": "AVAXUSDT",
+            "pnl_pct": -2.0127118644067745,
+            "reason": "SL_HIT"
+          },
+          {
+            "symbol": "AVAXUSDT",
+            "pnl_pct": -0.2141327623126293,
+            "reason": "SL_HIT"
+          },
+          {
+            "symbol": "SUIUSDT",
+            "pnl_pct": -0.043982561828297316,
+            "reason": "SL_HIT"
+          }
+        ]
+      }
+    },
     {
       "type": "strategy_discrepancy",
       "severity": "HIGH",
@@ -260,26 +286,26 @@
     {
       "type": "portfolio_comparison",
       "severity": "MEDIUM",
-      "message": "20x portfolio is outperforming copytrader by 3.2% -- consider adjusting allocation",
+      "message": "20x portfolio is outperforming copytrader by 3.5% -- consider adjusting allocation",
       "details": {
         "better": "20x",
         "better_return": 1.37,
         "worse": "copytrader",
-        "worse_return": -1.88
+        "worse_return": -2.16
       }
     },
     {
       "type": "win_rate_gap",
       "severity": "MEDIUM",
-      "message": "20x WR (45%) is significantly higher than copytrader (33%) -- investigate strategy selection",
+      "message": "20x WR (45%) is significantly higher than copytrader (32%) -- investigate strategy selection",
       "details": {
         "better": "20x",
         "better_wr": 44.8,
         "worse": "copytrader",
-        "worse_wr": 33.3
+        "worse_wr": 32.5
       }
     }
   ],
-  "insight_count": 5,
+  "insight_count": 6,
   "critical_count": 0
 }
