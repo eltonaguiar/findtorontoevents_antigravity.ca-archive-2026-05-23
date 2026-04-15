@@ -1,8 +1,8 @@
 {
-  "generated_at": "2026-04-15T03:30:36.114734+00:00",
+  "generated_at": "2026-04-14T21:25:54.045291+00:00",
   "data_source": "hyro_backtest.fetch_candles (Binance mirrors + KuCoin)",
   "lookback_days": 45,
-  "fear_greed": 23,
+  "fear_greed": 21,
   "hyro_challenge_params": {
     "account_size": 5000,
     "max_risk_pct": 3.0,
@@ -12,35 +12,48 @@
   },
   "quan_config": {
     "hurst_window": 100,
-    "consensus_threshold": 0.6,
-    "min_avg_confidence": 0.55
+    "consensus_threshold": 0.45,
+    "min_avg_confidence": 0.45
   },
   "risk_gate_loaded": true,
   "symbols": {
     "BTCUSDT": {
       "regime": "TRENDING",
-      "hurst": 0.6133,
-      "active_votes": 2,
+      "hurst": 0.6182,
+      "active_votes": 3,
+      "total_votes": 18,
+      "ensemble": null,
+      "trade_setup": null,
+      "risk_gate": null,
+      "hyro_account_usdt": 5000,
+      "hyro_max_risk_usdt_per_trade": 150.0,
+      "blocked": "fear_greed_extreme_fear_no_short",
+      "bars": 1080
+    },
+    "ETHUSDT": {
+      "regime": "TRENDING",
+      "hurst": 0.6694,
+      "active_votes": 4,
       "total_votes": 18,
       "ensemble": {
         "direction": "BUY",
-        "consensus_pct": 1.0,
-        "avg_confidence": 0.612,
+        "consensus_pct": 0.5,
+        "avg_confidence": 0.6025,
         "strategies_agreed": [
           "corr_hma_trend",
-          "proven_triple_ema_prop"
+          "proven_vwap_mr_prop"
         ]
       },
       "trade_setup": {
         "mode": "SCALP",
         "direction": "BUY",
-        "entry_price": 74311.34,
-        "take_profit": 75214.89607143,
-        "stop_loss": 73859.56196429,
+        "entry_price": 2317.6,
+        "take_profit": 2353.83142857,
+        "stop_loss": 2299.48428571,
         "trailing_stop": null,
         "rr_ratio": 2.0,
         "max_hold_bars": 8,
-        "atr": 602.37071429
+        "atr": 24.15428571
       },
       "risk_gate": {
         "approved": true,
@@ -52,21 +65,69 @@
       "hyro_max_risk_usdt_per_trade": 150.0,
       "bars": 1080
     },
-    "ETHUSDT": {
+    "SOLUSDT": {
       "regime": "TRENDING",
-      "hurst": 0.6635,
-      "active_votes": 2,
+      "hurst": 0.6227,
+      "active_votes": 4,
       "total_votes": 18,
       "ensemble": null,
       "trade_setup": null,
       "risk_gate": null,
       "hyro_account_usdt": 5000,
       "hyro_max_risk_usdt_per_trade": 150.0,
+      "blocked": "fear_greed_extreme_fear_no_short",
       "bars": 1080
     },
-    "SOLUSDT": {
+    "AVAXUSDT": {
       "regime": "TRENDING",
-      "hurst": 0.6251,
+      "hurst": 0.7614,
+      "active_votes": 2,
+      "total_votes": 18,
+      "ensemble": {
+        "direction": "BUY",
+        "consensus_pct": 0.5,
+        "avg_confidence": 0.524,
+        "strategies_agreed": [
+          "corr_hma_trend"
+        ]
+      },
+      "trade_setup": {
+        "mode": "SCALP",
+        "direction": "BUY",
+        "entry_price": 9.37,
+        "take_profit": 9.52,
+        "stop_loss": 9.295,
+        "trailing_stop": null,
+        "rr_ratio": 2.0,
+        "max_hold_bars": 8,
+        "atr": 0.1
+      },
+      "risk_gate": {
+        "approved": true,
+        "position_size": 0.0225,
+        "reason": "",
+        "health": "caution"
+      },
+      "hyro_account_usdt": 5000,
+      "hyro_max_risk_usdt_per_trade": 150.0,
+      "bars": 1080
+    },
+    "XRPUSDT": {
+      "regime": "TRENDING",
+      "hurst": 0.6426,
+      "active_votes": 3,
+      "total_votes": 18,
+      "ensemble": null,
+      "trade_setup": null,
+      "risk_gate": null,
+      "hyro_account_usdt": 5000,
+      "hyro_max_risk_usdt_per_trade": 150.0,
+      "blocked": "fear_greed_extreme_fear_no_short",
+      "bars": 1080
+    },
+    "BNBUSDT": {
+      "regime": "RANDOM",
+      "hurst": 0.5048,
       "active_votes": 3,
       "total_votes": 18,
       "ensemble": null,
@@ -76,30 +137,43 @@
       "hyro_max_risk_usdt_per_trade": 150.0,
       "bars": 1080
     },
-    "BNBUSDT": {
+    "DOGEUSDT": {
       "regime": "TRENDING",
-      "hurst": 0.6197,
-      "active_votes": 2,
+      "hurst": 0.6434,
+      "active_votes": 3,
+      "total_votes": 18,
+      "ensemble": null,
+      "trade_setup": null,
+      "risk_gate": null,
+      "hyro_account_usdt": 5000,
+      "hyro_max_risk_usdt_per_trade": 150.0,
+      "blocked": "fear_greed_extreme_fear_no_short",
+      "bars": 1080
+    },
+    "LINKUSDT": {
+      "regime": "TRENDING",
+      "hurst": 0.7162,
+      "active_votes": 4,
       "total_votes": 18,
       "ensemble": {
         "direction": "BUY",
-        "consensus_pct": 1.0,
-        "avg_confidence": 0.612,
+        "consensus_pct": 0.5,
+        "avg_confidence": 0.5985,
         "strategies_agreed": [
           "corr_hma_trend",
-          "proven_triple_ema_prop"
+          "proven_vwap_mr_prop"
         ]
       },
       "trade_setup": {
         "mode": "SCALP",
         "direction": "BUY",
-        "entry_price": 616.25,
-        "take_profit": 622.02178571,
-        "stop_loss": 613.36410714,
+        "entry_price": 9.02,
+        "take_profit": 9.15928571,
+        "stop_loss": 8.95035714,
         "trailing_stop": null,
         "rr_ratio": 2.0,
         "max_hold_bars": 8,
-        "atr": 3.84785714
+        "atr": 0.09285714
       },
       "risk_gate": {
         "approved": true,
@@ -109,6 +183,119 @@
       },
       "hyro_account_usdt": 5000,
       "hyro_max_risk_usdt_per_trade": 150.0,
+      "bars": 1080
+    },
+    "ADAUSDT": {
+      "regime": "TRENDING",
+      "hurst": 0.6131,
+      "active_votes": 4,
+      "total_votes": 18,
+      "ensemble": null,
+      "trade_setup": null,
+      "risk_gate": null,
+      "hyro_account_usdt": 5000,
+      "hyro_max_risk_usdt_per_trade": 150.0,
+      "blocked": "fear_greed_extreme_fear_no_short",
+      "bars": 1080
+    },
+    "DOTUSDT": {
+      "regime": "TRENDING",
+      "hurst": 0.7426,
+      "active_votes": 4,
+      "total_votes": 18,
+      "ensemble": null,
+      "trade_setup": null,
+      "risk_gate": null,
+      "hyro_account_usdt": 5000,
+      "hyro_max_risk_usdt_per_trade": 150.0,
+      "blocked": "fear_greed_extreme_fear_no_short",
+      "bars": 1080
+    },
+    "NEARUSDT": {
+      "regime": "TRENDING",
+      "hurst": 0.6689,
+      "active_votes": 3,
+      "total_votes": 18,
+      "ensemble": null,
+      "trade_setup": null,
+      "risk_gate": null,
+      "hyro_account_usdt": 5000,
+      "hyro_max_risk_usdt_per_trade": 150.0,
+      "blocked": "fear_greed_extreme_fear_no_short",
+      "bars": 1080
+    },
+    "SUIUSDT": {
+      "regime": "TRENDING",
+      "hurst": 0.6447,
+      "active_votes": 3,
+      "total_votes": 18,
+      "ensemble": null,
+      "trade_setup": null,
+      "risk_gate": null,
+      "hyro_account_usdt": 5000,
+      "hyro_max_risk_usdt_per_trade": 150.0,
+      "blocked": "fear_greed_extreme_fear_no_short",
+      "bars": 1080
+    },
+    "ARBUSDT": {
+      "regime": "TRENDING",
+      "hurst": 0.6946,
+      "active_votes": 6,
+      "total_votes": 18,
+      "ensemble": null,
+      "trade_setup": null,
+      "risk_gate": null,
+      "hyro_account_usdt": 5000,
+      "hyro_max_risk_usdt_per_trade": 150.0,
+      "blocked": "fear_greed_extreme_fear_no_short",
+      "bars": 1080
+    },
+    "APTUSDT": {
+      "regime": "TRENDING",
+      "hurst": 0.7587,
+      "active_votes": 4,
+      "total_votes": 18,
+      "ensemble": {
+        "direction": "BUY",
+        "consensus_pct": 0.5,
+        "avg_confidence": 0.5715,
+        "strategies_agreed": [
+          "corr_hma_trend",
+          "proven_stochrsi_prop"
+        ]
+      },
+      "trade_setup": {
+        "mode": "SCALP",
+        "direction": "BUY",
+        "entry_price": 0.858,
+        "take_profit": 0.87235714,
+        "stop_loss": 0.85082143,
+        "trailing_stop": null,
+        "rr_ratio": 2.0,
+        "max_hold_bars": 8,
+        "atr": 0.00957143
+      },
+      "risk_gate": {
+        "approved": true,
+        "position_size": 0.0225,
+        "reason": "",
+        "health": "caution"
+      },
+      "hyro_account_usdt": 5000,
+      "hyro_max_risk_usdt_per_trade": 150.0,
+      "bars": 1080
+    },
+    "PEPEUSDT": {
+      "regime": "TRENDING",
+      "hurst": 0.7133,
+      "active_votes": 3,
+      "total_votes": 18,
+      "ensemble": null,
+      "trade_setup": null,
+      "risk_gate": null,
+      "hyro_account_usdt": 5000,
+      "hyro_max_risk_usdt_per_trade": 150.0,
+      "blocked": "fear_greed_extreme_fear_no_short",
       "bars": 1080
     }
   },

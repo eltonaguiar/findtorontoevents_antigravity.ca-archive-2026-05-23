@@ -496,24 +496,52 @@ class SQLiteStore:
         Used on CI where the SQLite DB is ephemeral but closed_picks.json
         is committed to the repo. Skips picks that already exist (by id).
         Returns count of newly imported picks.
+
+        Also imports from closed_picks_fast.json (properly labeled alpha engine
+        picks with WON/LOST/EXPIRED status) and maps CLOSED status picks to
+        WON/LOST based on pnl_pct when available.
         """
-        if json_path is None:
-            json_path = DATA_DIR / "closed_picks.json"
-        if not json_path.exists():
-            return 0
+        all_picks = []
 
-        try:
-            with open(json_path, encoding="utf-8") as f:
-                picks = json.load(f)
-        except (json.JSONDecodeError, OSError):
-            return 0
+        # Load from primary file
+        primary_path = json_path or (DATA_DIR / "closed_picks.json")
+        if primary_path.exists():
+            try:
+                with open(primary_path, encoding="utf-8") as f:
+                    all_picks.extend(json.load(f))
+            except (json.JSONDecodeError, OSError):
+                pass
 
-        if not picks:
+        # Also load from closed_picks_fast.json (313+ properly labeled picks)
+        fast_path = DATA_DIR / "closed_picks_fast.json"
+        if fast_path.exists() and str(fast_path) != str(primary_path):
+            try:
+                with open(fast_path, encoding="utf-8") as f:
+                    fast_picks = json.load(f)
+                    # Mark source so we can track provenance
+                    for p in fast_picks:
+                        if not p.get("source"):
+                            p["source"] = "alpha_engine_fast"
+                    all_picks.extend(fast_picks)
+            except (json.JSONDecodeError, OSError):
+                pass
+
+        if not all_picks:
             return 0
 
         imported = 0
-        for p in picks:
+        for p in all_picks:
             status = p.get("status", "")
+            # Map CLOSED status to WON/LOST based on pnl_pct
+            if status == "CLOSED":
+                pnl = float(p.get("pnl_pct", 0) or 0)
+                if pnl > 0:
+                    status = "WON"
+                elif pnl < 0:
+                    status = "LOST"
+                else:
+                    status = "EXPIRED"
+                p["status"] = status
             if status not in ("WON", "LOST", "BREAKEVEN", "EXPIRED"):
                 continue
             pick_id = p.get("id", f"{p.get('strategy', '')}::{p.get('symbol', '')}::{p.get('entry_date', '')}")

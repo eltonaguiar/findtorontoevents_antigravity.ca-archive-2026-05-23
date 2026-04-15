@@ -1980,7 +1980,7 @@ def _correct_pick_prices(pick: dict, old_entry: float, new_entry: float):
 # ---------------------------------------------------------------------------
 
 QUALITY_GATE_MIN_CONFIDENCE = 0.55  # Lowered from 0.70: decile test shows 0.60-0.70 = best WR (61%)
-QUALITY_GATE_MIN_ML_SCORE = 0.40  # Lowered from 0.50 — 75% dead ML features make 0.50 too strict
+QUALITY_GATE_MIN_ML_SCORE = 0.50  # Phase 19 (2026-04-15): raised from 0.40 — model retrained with 313+ alpha_engine picks
 QUALITY_GATE_MAX_VOL_RATIO = 5.0
 # Forex gate is now DATA-DRIVEN (see Gate 3 below) -- no longer config-based
 # This prevents auto_tuner from re-enabling forex while forward WR is still terrible
@@ -2152,6 +2152,20 @@ def apply_quality_gates(picks: list[dict], regime: str = "neutral",
         # Gate 5: Extreme volume spike (17.4% WR when vol_ratio > 5.0)
         elif vol_ratio > QUALITY_GATE_MAX_VOL_RATIO:
             reject_reason = f"vol_ratio={vol_ratio:.1f} > 5.0 (17.4% WR)"
+
+        # Gate 5b: Toxic strategy gate (Phase 19 -- 2026-04-15)
+        # Hard-block strategies with < 25% WR on 5+ forward-tested trades.
+        # Data: community_london_breakout_v2_forex (0%, 8 trades),
+        #       tsmom_28d (0%, 4), autocorrelation_exploiter (23%, 13),
+        #       bollinger_keltner_squeeze_breakout (14%, 7),
+        #       quan_engine_position (0%, 26).
+        # These are not coin-flips — they are consistent losers.
+        elif (int(pick.get("forward_trades", 0) or 0) >= 5
+              and float(pick.get("forward_wr", 1.0) or 1.0) < 0.25):
+            _fw_trades = int(pick.get("forward_trades", 0) or 0)
+            _fw_wr = float(pick.get("forward_wr", 0) or 0)
+            reject_reason = (f"[TOXIC STRATEGY] {strat_name}: {_fw_wr:.0%} WR on "
+                             f"{_fw_trades} trades (< 25% threshold)")
 
         # Gate 6: Block unvalidated strategies with 0 forward trades and low confidence
         elif (not pick.get("forward_validated", True)
