@@ -68,6 +68,13 @@ try:
 except ImportError:
     _HAS_DSR = False
 
+# Golden Edge validation
+try:
+    from cross_aggregation.system_trust_registry import is_golden_edge
+    _HAS_GOLDEN_EDGE = True
+except ImportError:
+    _HAS_GOLDEN_EDGE = False
+
 # Regime router
 try:
     from cross_aggregation.regime_router import get_current_regime, should_generate_signal as _regime_check
@@ -225,8 +232,15 @@ def collect_conviction_picks(
                         print(f"  [CONVICTION-DSR] {sys_info['name']} BLOCKED: {dsr_reason}")
                         continue
 
+        # ── Golden Edge check (system-level, must stay AFTER all system-level continue gates) ──
+        golden_edge_info = None
+        if _HAS_GOLDEN_EDGE:
+            golden_edge_info = is_golden_edge(sys_id)
+            # Golden Edge systems get a score boost (applied per candidate below)
+
         # Load active picks
         active_data = _load_json(REPO_ROOT / sys_info["active"])
+
         if not active_data:
             continue
 
@@ -360,6 +374,10 @@ def collect_conviction_picks(
             if direction == "LONG" and pick_adx > 0 and pick_adx < 15:
                 score *= 0.7  # Low-ADX longs penalized
 
+            # ── Golden Edge score boost ──
+            if golden_edge_info and golden_edge_info.get("is_golden"):
+                score *= 1.25  # Golden Edge boost — validated systems deserve extra weight
+
             candidates.append({
                 "symbol": sym,
                 "direction": direction,
@@ -379,6 +397,7 @@ def collect_conviction_picks(
                 "bayesian_prob": round(bayesian_prob, 3) if bayesian_prob else None,
                 "room_used": round(room_used * 100, 1) if cur_price > 0 else None,
                 "current_price": cur_price if cur_price > 0 else None,
+                "golden_edge": golden_edge_info,  # None if not golden, dict with is_golden=True if validated
             })
 
     # Sort by score descending
@@ -430,7 +449,13 @@ def collect_conviction_picks(
 def _build_conviction_embed(pick: dict) -> dict:
     """Build a rich Discord embed for a conviction pick."""
     is_long = pick["direction"] == "LONG"
-    color = 0x22C55E if is_long else 0xEF4444  # Green / Red
+    is_golden = bool(pick.get("golden_edge", {}).get("is_golden"))
+
+    # Golden Edge picks get a gold embed color; others keep green/red
+    if is_golden:
+        color = 0xFBBF24  # Gold (#fbbf24)
+    else:
+        color = 0x22C55E if is_long else 0xEF4444  # Green / Red
 
     # Direction emoji and text
     dir_text = "LONG" if is_long else "SHORT"
@@ -445,7 +470,9 @@ def _build_conviction_embed(pick: dict) -> dict:
     else:
         stars = "⭐"
 
-    title = f"🎯 CONVICTION PICK: {pick['symbol']} {dir_emoji} {dir_text}"
+    # Golden Edge badge in title
+    ge_badge = " ⭐ GOLDEN EDGE VALIDATED" if is_golden else ""
+    title = f"🎯 CONVICTION PICK{ge_badge}: {pick['symbol']} {dir_emoji} {dir_text}"
 
     # Build description
     desc_parts = [
@@ -453,6 +480,17 @@ def _build_conviction_embed(pick: dict) -> dict:
         f"System WR: **{pick['system_wr']}%** ({pick['system_trades']} trades)",
         f"Strategy WR: **{pick['strategy_wr']}%** ({pick['strategy_trades']} trades)",
     ]
+    # Golden Edge validation details — show actual per-criterion pass/fail
+    if is_golden:
+        ge = pick["golden_edge"]
+        checks = ge.get("criteria_met", {})
+        ge_line = "⭐ **Golden Edge Validated** — survived BOTH backtest + forward test"
+        ge_line += "\n   "
+        ge_line += f"BT WR≥55% {'✅' if checks.get('backtest_wr') else '❌'} · "
+        ge_line += f"FWD WR≥55% {'✅' if checks.get('forward_wr') else '❌'} · "
+        ge_line += f"PnL≥0% {'✅' if checks.get('forward_pnl') else '❌'} · "
+        ge_line += f"PF≥1.3 {'✅' if checks.get('profit_factor') else '❌'}"
+        desc_parts.append(ge_line)
     if pick.get("bayesian_prob"):
         desc_parts.append(f"Bayesian P(edge>50%): **{pick['bayesian_prob']*100:.0f}%**")
     desc_parts.append(f"Score: **{score:.4f}** {stars}")
@@ -501,14 +539,22 @@ def _build_conviction_embed(pick: dict) -> dict:
         "inline": False,
     })
 
+    footer_text = (
+        f"Conviction Picks | {pick['system_name']} | Min WR 55% | Min R:R 2.0 | "
+        f"{datetime.now(timezone.utc).strftime('%Y-%m-%d %H:%M UTC')}"
+    )
+    if is_golden:
+        footer_text = (
+            f"⭐ GOLDEN EDGE | {pick['system_name']} | BT+FWD Validated | "
+            f"{datetime.now(timezone.utc).strftime('%Y-%m-%d %H:%M UTC')}"
+        )
+
     return {
         "title": title,
         "description": "\n".join(desc_parts),
         "color": color,
         "fields": fields,
-        "footer": {
-            "text": f"Conviction Picks | {pick['system_name']} | Min WR 55% | Min R:R 2.0 | {datetime.now(timezone.utc).strftime('%Y-%m-%d %H:%M UTC')}",
-        },
+        "footer": {"text": footer_text},
     }
 
 

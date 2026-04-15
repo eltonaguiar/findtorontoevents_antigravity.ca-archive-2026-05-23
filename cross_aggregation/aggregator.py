@@ -1261,16 +1261,47 @@ def aggregate() -> List[Dict]:
         long_non_confirmer = long_systems - CONFIRMER_ONLY_SYSTEMS
         short_non_confirmer = short_systems - CONFIRMER_ONLY_SYSTEMS
 
+        # ── Pre-compute system→strategy mapping for strategy-level trust override ──
+        # When a system produces a pick with a strategy that has its own trust tier
+        # (e.g., alpha_engine producing a MeanReversionBB pick), the strategy tier
+        # should override the system tier if it's better (max(system, strategy)).
+        _sys_strat_map = {}  # (system_name, direction) -> strategy_name for current symbol
+        for _e_sys, _e_pick in entries:
+            _e_strat = _extract_strategy(_e_pick)
+            if _e_strat:
+                _e_dir = _e_pick.get("direction", "")
+                _sys_strat_map[(_e_sys, _e_dir)] = _e_strat
+
         # ── Phase 1: Trust-weighted consensus counting (Mar 16 2026) ──
         # Instead of equal 1-vote-per-system, each system's vote is weighted
         # by its dynamic trust tier. PROVEN systems get 2.0 votes, UNTRUSTED
         # get 0.3, WATCH (untested) gets 1.0, BANNED gets 0.0.
-        def _vote_weight_for(s: str) -> float:
-            """Return vote weight for system s, with Phase 3 minimum-trade gate applied."""
+        # Strategy-level override: if the pick's strategy has a higher trust tier
+        # than the system, use max(system_weight, strategy_weight).
+        def _vote_weight_for(s: str, direction: str = "") -> float:
+            """Return vote weight for system s, with Phase 3 minimum-trade gate applied.
+
+            Uses max(system_weight, strategy_weight) so RELIABLE strategies
+            (e.g. MeanReversionBB) override UNTRUSTED systems (e.g. alpha_engine).
+            """
             _vote_wt = get_dynamic_vote_weight(s) if _HAS_DYNAMIC_TRUST else 1.0
             # Phase 3: Minimum trade gate — heavily discount unproven systems
             _sys_info = _trust_tiers.get(s) if _HAS_DYNAMIC_TRUST else None
             sys_closed = _sys_info.get("closed_trades", 0) if _sys_info else 0
+            # ── Strategy-level trust override ──
+            # If this system's pick comes from a strategy with its own trust tier,
+            # use max(system_weight, strategy_weight) and max(closed_trades).
+            # E.g., alpha_engine (UNTRUSTED, 0.3x, <10 trades) producing
+            # MeanReversionBB (RELIABLE, 1.5x, 16 trades) → use 1.5x + 16 closed.
+            _strat_key = (s, direction) if direction else None
+            if _HAS_DYNAMIC_TRUST and _strat_key and _strat_key in _sys_strat_map:
+                _strat_name = _sys_strat_map[_strat_key]
+                _strat_info = get_dynamic_system_tier(_strat_name)
+                _strat_wt = _strat_info.get("vote_weight", 1.0)
+                _strat_closed = _strat_info.get("closed_trades", 0)
+                if _strat_wt > _vote_wt:
+                    _vote_wt = _strat_wt
+                    sys_closed = max(sys_closed, _strat_closed)
             if sys_closed < 10:
                 _vote_wt *= 0.3  # heavily discount unproven systems
             # LuxAlgo SHORT bias guard: reduce influence when direction-biased
@@ -1317,23 +1348,23 @@ def aggregate() -> List[Dict]:
                 grp = _SYSTEM_GROUPS.get(s, s)
                 if grp not in _seen_groups_long:
                     _seen_groups_long.add(grp)
-                    long_weighted += _vote_weight_for(s)
+                    long_weighted += _vote_weight_for(s, "LONG")
             _seen_groups_short = set()
             short_weighted = 0.0
             for s in short_non_confirmer:
                 grp = _SYSTEM_GROUPS.get(s, s)
                 if grp not in _seen_groups_short:
                     _seen_groups_short.add(grp)
-                    short_weighted += _vote_weight_for(s)
+                    short_weighted += _vote_weight_for(s, "SHORT")
 
             # Confirmer-only systems only add weight if 2+ non-confirmer GROUPS already agree
             long_base_count = len(long_groups)
             short_base_count = len(short_groups)
             if long_base_count >= CONSENSUS_THRESHOLD:
-                long_weighted += sum(_vote_weight_for(s)
+                long_weighted += sum(_vote_weight_for(s, "LONG")
                                      for s in (long_systems & CONFIRMER_ONLY_SYSTEMS))
             if short_base_count >= CONSENSUS_THRESHOLD:
-                short_weighted += sum(_vote_weight_for(s)
+                short_weighted += sum(_vote_weight_for(s, "SHORT")
                                       for s in (short_systems & CONFIRMER_ONLY_SYSTEMS))
             # Use weighted count for consensus threshold check
             # Threshold is still CONSENSUS_THRESHOLD (2), but now measured in weighted votes
@@ -1439,10 +1470,20 @@ def aggregate() -> List[Dict]:
 
             # ── Phase 1: Trust tier multiplier for scoring ──
             # PROVEN systems get 1.5x score boost, UNTRUSTED get 0.5x penalty
+            # Strategy-level override: use max(system_mult, strategy_mult) so
+            # RELIABLE strategies (e.g. MeanReversionBB 1.2x) override UNTRUSTED
+            # systems (e.g. alpha_engine 0.5x).
             trust_mult = 1.0
             if _HAS_DYNAMIC_TRUST:
                 ti = get_dynamic_system_tier(sys_name)
                 trust_mult = ti.get("multiplier", 1.0)
+                # Strategy-level trust override for scoring multiplier
+                _scoring_strat = _extract_strategy(pick)
+                if _scoring_strat:
+                    _strat_ti = get_dynamic_system_tier(_scoring_strat)
+                    _strat_mult = _strat_ti.get("multiplier", 1.0)
+                    if _strat_mult > trust_mult:
+                        trust_mult = _strat_mult
 
             # ── Playbook boost: preferred symbols & RSI patterns ──
             playbook_adj = 0.0
@@ -1568,11 +1609,34 @@ def aggregate() -> List[Dict]:
             source_set = long_systems if chosen_dir == "LONG" else short_systems
             for s in source_set:
                 ti = get_dynamic_system_tier(s)
+                _eff_tier = ti["tier"]
+                _eff_vote = ti["vote_weight"]
+                _eff_wr = ti.get("win_rate")
+                _eff_closed = ti.get("closed_trades", 0)
+                # Check for strategy-level override (max of system+strategy)
+                _ann_strat = None
+                _did_strat_override = False
+                # Try chosen_dir first, then the other direction
+                _other_dir = "SHORT" if chosen_dir == "LONG" else "LONG"
+                for _dir_key in (chosen_dir, _other_dir):
+                    _sk = (s, _dir_key)
+                    if _sk in _sys_strat_map:
+                        _ann_strat = _sys_strat_map[_sk]
+                        break
+                if _ann_strat:
+                    _ann_strat_ti = get_dynamic_system_tier(_ann_strat)
+                    if _ann_strat_ti.get("vote_weight", 1.0) > _eff_vote:
+                        _eff_tier = _ann_strat_ti["tier"]
+                        _eff_vote = _ann_strat_ti["vote_weight"]
+                        _eff_wr = _ann_strat_ti.get("win_rate", _eff_wr)
+                        _eff_closed = max(_eff_closed, _ann_strat_ti.get("closed_trades", 0))
+                        _did_strat_override = True
                 _system_trust_info[s] = {
-                    "tier": ti["tier"],
-                    "vote_weight": ti["vote_weight"],
-                    "win_rate": ti.get("win_rate"),
-                    "closed_trades": ti.get("closed_trades", 0),
+                    "tier": _eff_tier,
+                    "vote_weight": _eff_vote,
+                    "win_rate": _eff_wr,
+                    "closed_trades": _eff_closed,
+                    "strategy_override": _ann_strat if _did_strat_override else None,
                 }
 
         # Compute agreement_count: use weighted for display, raw count for tier label
