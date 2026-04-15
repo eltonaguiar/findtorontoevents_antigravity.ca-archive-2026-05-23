@@ -40,11 +40,12 @@ jobs:
           python tools/strategy_prover/strategy_prover.py --all --output tools/data/strategy_prover_results.json 2>&1 || true
 
       - name: Commit results
+        env:
+          TOKEN_FOR_PUSH: ${{ secrets.GH_PAT || github.token }}
         run: |
           git config user.name "Strategy Prover Bot"
           git config user.email "prover@bot"
           git add alpha_engine/data/forward_tests/ tools/data/ alpha_engine/data/*.json || true
           git diff --cached --quiet && echo "No changes" && exit 0
           git commit -m "Forward test + scorecard update $(date -u +%Y-%m-%dT%H:%M) [skip ci]"
-          git pull --rebase origin main || true
-          git push || true
+          bash .github/scripts/safe_push.sh || echo "Push failed (non-fatal)"

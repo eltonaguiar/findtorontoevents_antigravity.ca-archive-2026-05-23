@@ -78,11 +78,17 @@ for attempt in $(seq 1 $MAX_RETRIES); do
     # Bounded by GIT_NET_TIMEOUT so a hung network call cannot burn the whole
     # workflow timeout-minutes (root cause of chronic "cancelled" runs).
     pull_ok=true
-    timeout "${GIT_NET_TIMEOUT}" git pull --rebase --no-recurse-submodules origin main 2>&1 | _sanitize || {
+    # -X theirs: during rebase, "theirs" = the commits being replayed (our local
+    # commit with generated data). Auto-resolves conflicts in our favor instead of
+    # stopping the rebase. This is the key fix for the race condition — when
+    # multiple workflows push to main concurrently, rebase conflicts on data files
+    # are now auto-resolved instead of requiring manual resolution that often fails.
+    timeout "${GIT_NET_TIMEOUT}" git pull --rebase --no-recurse-submodules -X theirs origin main 2>&1 | _sanitize || {
         pull_ok=false
         echo "Rebase failed or timed out, aborting rebase and trying merge strategy..."
         git rebase --abort 2>/dev/null || true
-        # Use -X ours to preserve our local commits over remote on conflict
+        # Merge fallback: -X ours prefers our local branch (our generated data).
+        # In merge semantics (unlike rebase), "ours" = local HEAD = our commit.
         if ! timeout "${GIT_NET_TIMEOUT}" git pull --no-rebase --no-recurse-submodules -X ours origin main 2>&1 | _sanitize; then
             echo "WARNING: Merge pull also failed on attempt $attempt"
         fi

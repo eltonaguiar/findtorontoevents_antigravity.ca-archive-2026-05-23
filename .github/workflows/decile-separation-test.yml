@@ -33,6 +33,8 @@ jobs:
         run: python alpha_engine/decile_separation_test.py alpha_engine/data/closed_picks.json
 
       - name: Commit results
+        env:
+          TOKEN_FOR_PUSH: ${{ secrets.GH_PAT || github.token }}
         run: |
           cd alpha_engine
           if git diff --quiet data/decile_test.json 2>/dev/null; then
@@ -43,10 +45,6 @@ jobs:
           git config user.email "github-actions[bot]@users.noreply.github.com"
           git add data/decile_test.json
           git commit -m "Auto-update decile separation test $(date -u '+%Y-%m-%d %H:%M') UTC [skip ci]"
-
-          for attempt in 1 2 3; do
-            git pull --rebase origin main && git push origin main && break
-            echo "Push attempt $attempt failed, retrying..."
-            sleep 5
-          done
+          cd ..
+          bash .github/scripts/safe_push.sh
 

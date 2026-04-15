@@ -71,13 +71,14 @@ jobs:
 
       - name: Commit backtest results
         if: steps.mode.outputs.mode == 'backtest'
+        env:
+          TOKEN_FOR_PUSH: ${{ secrets.GH_PAT || github.token }}
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "github-actions[bot]@users.noreply.github.com"
           if [ -f alpha_engine/data/ema_retracement_backtest.json ]; then
             git add alpha_engine/data/ema_retracement_backtest.json
-            git diff --staged --quiet || git commit -m "EMA Retracement backtest results $(date -u +%Y-%m-%dT%H:%M)"
-            git pull --rebase origin main
-            git push
+            git diff --staged --quiet || git commit -m "EMA Retracement backtest results $(date -u +%Y-%m-%dT%H:%M) [skip ci]"
+            bash .github/scripts/safe_push.sh
           fi
 
