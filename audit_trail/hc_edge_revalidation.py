@@ -92,14 +92,12 @@ def passes_hc_gate(p: dict, cls: str) -> bool:
 def run_analysis() -> dict:
     """Run edge analysis on current data and return results dict."""
     if not PAYLOAD.exists():
-        print(f"ERROR: {PAYLOAD} not found", file=sys.stderr)
-        sys.exit(1)
+        raise FileNotFoundError(f"Payload not found: {PAYLOAD}")
 
     data = json.loads(PAYLOAD.read_text(encoding="utf-8", errors="replace"))
     recent_closed = data.get("picks", {}).get("recent_closed", [])
     if not recent_closed:
-        print("ERROR: no recent_closed picks found", file=sys.stderr)
-        sys.exit(1)
+        raise ValueError(f"No recent_closed picks found in {PAYLOAD}")
 
     print(f"Loaded {len(recent_closed)} recent closed picks from dashboard_payload.json")
 
@@ -222,7 +220,11 @@ def print_results(results: dict) -> None:
 
 
 def main():
-    results = run_analysis()
+    try:
+        results = run_analysis()
+    except (FileNotFoundError, ValueError) as e:
+        print(f"ERROR: {e}", file=sys.stderr)
+        sys.exit(1)
     print_results(results)
     compare_baseline(results)
 
