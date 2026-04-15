@@ -580,6 +580,20 @@ a:hover { text-decoration: underline; }
   white-space: nowrap;
   cursor: help;
 }
+.verified-edge-badge-track {
+  display: inline-block;
+  font-size: 9px;
+  font-weight: 700;
+  background: rgba(96,165,250,0.18);
+  color: #93c5fd;
+  border: 1px solid rgba(96,165,250,0.5);
+  border-radius: 4px;
+  padding: 1px 5px;
+  margin-left: 4px;
+  letter-spacing: 0.3px;
+  white-space: nowrap;
+  cursor: help;
+}
 @keyframes dangerShake {
   0%, 100% { transform: translateX(0); }
   20% { transform: translateX(-1px); }
@@ -1773,6 +1787,22 @@ function buildVerifiedEdgeIndex() {
     return { n: n, wins: wins, losses: losses, flats: flats, wr: wr, pf: pf, sum: sum };
   }
   var goldenCombos = {};  // "strategy||symbol" -> stats
+  var trackCombos = {};  // combos with 3+ trades that aren't golden
+  for (var ck2 in combo) {
+    if (!combo.hasOwnProperty(ck2)) continue;
+    var tcs = calcStats(combo[ck2]);
+    if (tcs && tcs.n >= 3 && tcs.wins >= 1 && !goldenCombos[ck2]) {
+      trackCombos[ck2] = tcs;
+    }
+  }
+  var trackStrats = {};  // strategies with 3+ trades that aren't verified
+  for (var sk3 in strat) {
+    if (!strat.hasOwnProperty(sk3)) continue;
+    var tss = calcStats(strat[sk3]);
+    if (tss && tss.n >= 3 && tss.wins >= 1 && !verifiedStrats[sk3]) {
+      trackStrats[sk3] = tss;
+    }
+  }
   var verifiedStrats = {}; // strategy -> stats
   for (var ck in combo) {
     if (!combo.hasOwnProperty(ck)) continue;
@@ -1804,7 +1834,11 @@ function buildVerifiedEdgeIndex() {
     stratOverallOk: stratOverallOk,
     built_at: new Date().toISOString(),
     n_golden_combos: Object.keys(goldenCombos).length,
-    n_verified_strats: Object.keys(verifiedStrats).length
+    n_verified_strats: Object.keys(verifiedStrats).length,
+    trackCombos: trackCombos,
+    trackStrats: trackStrats,
+    n_track_combos: Object.keys(trackCombos).length,
+    n_track_strats: Object.keys(trackStrats).length,
   };
 }
 buildVerifiedEdgeIndex();
@@ -1820,7 +1854,16 @@ buildVerifiedEdgeIndex();
  * Everything else returns tier=null.
  */
 function getVerifiedTier(p) {
-  if (!p || !window._verifiedEdgeIndex) return { tier: null, combo_stats: null, strat_stats: null };
+  // TRACK: combo or strategy has 3+ trades but doesn't qualify for GOLDEN/VERIFIED
+  var combo_track = idx.trackCombos ? idx.trackCombos[combo_key] : null;
+  if (combo_track) {
+    return { tier: 'TRACK', combo_stats: combo_track, strat_stats: null };
+  }
+  var strat_track = idx.trackStrats ? idx.trackStrats[s] : null;
+  if (strat_track) {
+    return { tier: 'TRACK', combo_stats: null, strat_stats: strat_track };
+  }
+  return { tier: null, combo_stats: null, strat_stats: null };
   var idx = window._verifiedEdgeIndex;
   var s = String(p.strategy || '');
   var sym = String(p.symbol || '');
@@ -6381,6 +6424,12 @@ function _picksTableInner(picks, cols) {
           var ss2 = vt.strat_stats || {};
           var tip2 = 'VERIFIED: ' + (p.strategy || '?') + ' has WR ' + ss2.wr.toFixed(1) + '% / PF ' + ss2.pf.toFixed(2) + ' on n=' + ss2.n + ' closes across all symbols (strategy-wide, not symbol-specific). Combo WR for this exact symbol is not yet at 60%+ n=5.';
           return '<td><span class="verified-edge-badge-verified" title="' + tip2.replace(/"/g, '&quot;') + '">&#x2713; VERIFIED</span></td>';
+        if (vt.tier === 'TRACK') {
+          var tc = vt.combo_stats || vt.strat_stats || {};
+          var level = vt.combo_stats ? 'combo' : 'strategy-wide';
+          var tip3 = 'TRACK (' + level + '): ' + (p.strategy || '?') + ' on ' + (p.symbol || '?') + ' has WR ' + (tc.wr||0).toFixed(1) + '% / PF ' + (tc.pf != null ? tc.pf.toFixed(2) : 'N/A') + ' on n=' + (tc.n||0) + ' closes (thin sample — does not qualify for GOLDEN/VERIFIED).';
+          return '<td><span class="verified-edge-badge-track" title="' + tip3.replace(/"/g, '&quot;') + '">&#x1F50D; TRACK</span></td>';
+        }
         }
         return '<td class="num" style="color:#475569" title="No verified track record — neither the (strategy, symbol) combo nor the strategy overall meets the GOLDEN/VERIFIED bar. See EDGE column tooltip for criteria.">&mdash;</td>';
       }
@@ -6657,7 +6706,7 @@ const allActiveCols = [
   {key:'score',label:'Score', default:true},
   {key:'trust_score',label:'Trust', default:true, tip:'Trust Score (0-10). Combines: tier weight (0-7), freshness (+1), strategy edge (+1.5), regime alignment (+0.5). 8+ = HIGH (proven edge), 5-7 = MEDIUM (promising), 3-5 = LOW (early data). Prefer picks with Trust >= 5.'},
   {key:'_ic_regime',label:'Regime', default:true, tip:'Market regime at entry. BULL/BEAR/CHOPPY. Picks aligned with regime direction win more often.'},
-  {key:'verified_edge',label:'EDGE', default:true, tip:'VERIFIED EDGE tier. GOLDEN / VERIFIED require at least one losing trade in the sample so profit factor is meaningful (all-win streaks never qualify). GOLDEN = (strategy,symbol) n>=5, WR>=60%, PF>=2.0 and strategy overall not decayed (n>=30, WR>=50%, PF>=1.3 with losses). VERIFIED = strategy-wide n>=30, WR>=55%, PF>=1.5 with losses. Blank = no qualifying track record. See updates/2026-04-14-strategy-consistency-audit.md.'},
+  {key:'verified_edge',label:'EDGE', default:true, tip:'VERIFIED EDGE tier. GOLDEN / VERIFIED require at least one losing trade so profit factor is meaningful. GOLDEN = (strategy,symbol) n>=5, WR>=60%, PF>=1.5 and strategy not decayed. VERIFIED = strategy-wide n>=15, WR>=55%, PF>=1.3. TRACK = (strategy,symbol) combo or strategy has 3+ closes with at least 1 win, but does not meet GOLDEN/VERIFIED bar (thin sample — still learning). Blank = no track record. See updates/2026-04-14-strategy-consistency-audit.md.'},
   {key:'_ic_track',label:'Track', default:true, tip:'Track record. Bold = 3+ closes on this strategy+symbol. Italic = strategy-wide WR (strat_fwd_wr or forward_wr like FWD WR). Matching FWD WR means little symbol-specific history, not a bug.'},
   {key:'strat_fwd_wr',label:'FWD WR', default:true, tip:'FORWARD WIN RATE (strat_fwd_wr). Strategy-wide forward-test win rate from real closed trades. This is the SAME value the HIGH CONVICTION filter reads for the Forward WR >= 50% (FOREX) / Forward WR >= 45% (base gate) thresholds. Sortable and filterable. Green >=55%, Yellow 45-55%, Red <45%.'},
   {key:'strat_fwd_trades',label:'FWD N', default:true, tip:'FORWARD TRADE COUNT (strat_fwd_trades). Number of closed trades this strategy has produced. Larger N = more reliable FWD WR. HC filter requires N>=5 for base gate.'},
