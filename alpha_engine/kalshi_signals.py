@@ -455,6 +455,58 @@ def get_kalshi_signals(symbols=None):
     return all_signals
 
 
+# Resilient price fetch — import from shared api_failover module
+# with fallback for when this module is run directly and alpha_engine
+# is not on sys.path.
+try:
+    from alpha_engine.api_failover import fetch_price_resilient as _fetch_price_resilient
+except Exception:
+    try:
+        from api_failover import fetch_price_resilient as _fetch_price_resilient
+    except Exception:
+        _fetch_price_resilient = None  # type: ignore[assignment]
+
+
+def _fetch_price(symbol: str):
+    """Fetch current price using the shared failover chain, with a minimal
+    inline Binance fallback when api_failover cannot be imported at all.
+    Returns float price or None on failure.
+    """
+    if _fetch_price_resilient is not None:
+        try:
+            price = _fetch_price_resilient(symbol)
+            if price and float(price) > 0:
+                return float(price)
+        except Exception:
+            logger.warning("fetch_price_resilient(%s) raised, trying inline fallback", symbol)
+
+    # Last resort: minimal inline Binance spot fetch
+    for base in ("https://api.binance.com", "https://data-api.binance.vision"):
+        try:
+            data = _fetch_json(f"{base}/api/v3/ticker/price?symbol={symbol}")
+            if isinstance(data, dict) and "price" in data:
+                p = _safe_float(data["price"])
+                if p and p > 0:
+                    return p
+        except Exception:
+            continue
+
+    logger.warning("All price sources failed for %s — entry_price/TP/SL will be null", symbol)
+    return None
+
+
+def _derive_trade_levels(entry_price: float, direction: str, confidence: float) -> tuple:
+    """Derive TP/SL from entry price, direction, and confidence."""
+    if not entry_price or entry_price <= 0:
+        return (None, None)
+    conf = max(0.30, min(0.82, float(confidence or 0.60)))
+    tp_pct = max(0.015, 0.014 + (conf - 0.55) * 0.04)
+    sl_pct = max(0.009, tp_pct / 1.67)
+    if direction == "SHORT":
+        return (round(entry_price * (1 - tp_pct), 8), round(entry_price * (1 + sl_pct), 8))
+    return (round(entry_price * (1 + tp_pct), 8), round(entry_price * (1 - sl_pct), 8))
+
+
 def generate_kalshi_picks(symbols=None):
     """
     Generate Kalshi picks in alpha_engine standard format.
@@ -481,19 +533,26 @@ def generate_kalshi_picks(symbols=None):
 
         signal_type = "BUY" if direction == "LONG" else "SELL"
 
+        # Fetch live price for entry/TP/SL
+        entry_price = _fetch_price(symbol)
+        take_profit, stop_loss = _derive_trade_levels(entry_price, direction, confidence) if entry_price else (None, None)
+        if entry_price:
+            entry_price = round(entry_price, 8)
+        status = "OPEN" if entry_price else "SIGNAL"
+
         picks.append({
             "id": pick_id,
             "strategy": "kalshi_mtf_consensus",
             "symbol": symbol,
             "category": "crypto",
             "signal_type": signal_type,
-            "entry_price": None,
+            "entry_price": entry_price,
             "entry_date": now.strftime("%Y-%m-%d"),
-            "take_profit": None,
-            "stop_loss": None,
+            "take_profit": take_profit,
+            "stop_loss": stop_loss,
             "confidence": confidence,
             "ml_score": None,
-            "status": "SIGNAL",
+            "status": status,
             "source_system": "kalshi",
             "created_at": now.isoformat(),
             "kalshi_data": {

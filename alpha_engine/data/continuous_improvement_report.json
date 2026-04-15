@@ -427,6 +427,74 @@
       ]
     },
     "derivatives": {
+      "count": 100,
+      "priced_count": 94,
+      "gross_allocation_usd": 20000.0,
+      "avg_pnl_pct": -23.656,
+      "median_pnl_pct": -5.6093,
+      "best_pnl_pct": 309.96,
+      "worst_pnl_pct": -405.74,
+      "directional_correctness_pct": 48.94,
+      "avg_confidence": 0.6948,
+      "avg_distance_to_tp_pct": 0.9263,
+      "avg_distance_to_sl_pct": 1.3332,
+      "long_count": 64,
+      "short_count": 36,
+      "top_symbols": [
+        "RENDERUSDT",
+        "ONDOUSDT",
+        "BTCUSDT",
+        "AVAXUSDT",
+        "LINKUSDT"
+      ]
+    },
+    "equities": {
+      "count": 11,
+      "priced_count": 11,
+      "gross_allocation_usd": 0.0,
+      "avg_pnl_pct": -6.7279,
+      "median_pnl_pct": -23.39,
+      "best_pnl_pct": 457.27,
+      "worst_pnl_pct": -146.25,
+      "directional_correctness_pct": 36.36,
+      "avg_confidence": 0.6968,
+      "avg_distance_to_tp_pct": 4.8011,
+      "avg_distance_to_sl_pct": 3.633,
+      "long_count": 11,
+      "short_count": 0,
+      "top_symbols": [
+        "GOOGL",
+        "RIVN",
+        "AAPL",
+        "KO",
+        "PEP"
+      ]
+    }
+  },
+  "by_peer": {
+    "alpha_engine": {
+      "count": 108,
+      "priced_count": 105,
+      "gross_allocation_usd": 10000.0,
+      "avg_pnl_pct": -14.3414,
+      "median_pnl_pct": -7.31,
+      "best_pnl_pct": 457.27,
+      "worst_pnl_pct": -395.86,
+      "directional_correctness_pct": 44.76,
+      "avg_confidence": 0.6444,
+      "avg_distance_to_tp_pct": 2.5494,
+      "avg_distance_to_sl_pct": 1.9337,
+      "long_count": 86,
+      "short_count": 22,
+      "top_symbols": [
+        "BTCUSDT",
+        "RENDERUSDT",
+        "AVAXUSDT",
+        "LINKUSDT",
+        "SUIUSDT"
+      ]
+    },
+    "copy_trader_intel": {
       "count": 50,
       "priced_count": 47,
       "gross_allocation_usd": 10000.0,
@@ -599,6 +667,8 @@
       "long_count": 3,
       "short_count": 5,
       "top_symbols": [
+        "AVAXUSDT",
+        "BNBUSDT",
         "XOM",
         "MA",
         "ZC=F",
@@ -621,8 +691,8 @@
       "long_count": 51,
       "short_count": 32,
       "top_symbols": [
-        "BTCUSDT",
         "RENDERUSDT",
+        "BTCUSDT",
         "ONDOUSDT",
         "AVAXUSDT",
         "SUIUSDT"
@@ -639,8 +709,8 @@
           "paper_trading"
         ],
         "direction_counts": {
-          "LONG": 6,
-          "SHORT": 3
+          "LONG": 11,
+          "SHORT": 5
         },
         "strategies": [
           "academic_tsmom_28_5",
@@ -648,6 +718,45 @@
           "clone_hl_copy_Auros_66M",
           "clone_hl_copy_PensionFund_24M",
           "clone_hl_copy_lb_None",
+          "inverse_ml_enhanced_BTCUSDT_15m_D"
+        ]
+      },
+      {
+        "symbol": "RENDERUSDT",
+        "peers": [
+          "alpha_engine",
+          "copy_trader_intel"
+        ],
+        "direction_counts": {
+          "SHORT": 8,
+          "LONG": 6
+        },
+        "strategies": [
+          "clone_hl_copy_Auros_66M",
+          "clone_hl_copy_PensionFund_24M",
+          "clone_hl_copy_lb_None",
+          "clone_hl_copy_whale_433roi",
+          "inverse_ml_enhanced_RENDERUSDT_1h_D",
+          "inverse_ml_enhanced_RENDERUSDT_4h_D"
+        ]
+      },
+      {
+        "symbol": "AVAXUSDT",
+        "peers": [
+          "alpha_engine",
+          "copy_trader_intel",
+          "paper_trading"
+        ],
+        "direction_counts": {
+          "LONG": 9,
+          "SHORT": 4
+        },
+        "strategies": [
+          "clone_hl_copy_Auros_66M",
+          "clone_hl_copy_PensionFund_24M",
+          "clone_hl_copy_lb_None",
+          "corr_kama_adaptive",
+          "irb_hoffman",
           "leap_elliott_impulse"
         ]
       },
@@ -698,7 +807,7 @@
           "paper_trading"
         ],
         "direction_counts": {
-          "LONG": 4,
+          "LONG": 9,
           "SHORT": 3
         },
         "strategies": [
@@ -718,8 +827,8 @@
           "paper_trading"
         ],
         "direction_counts": {
-          "LONG": 2,
-          "SHORT": 4
+          "LONG": 3,
+          "SHORT": 5
         },
         "strategies": [
           "alpha_risk_parity",
@@ -877,7 +986,7 @@
     {
       "severity": "MEDIUM",
       "code": "PEER_DIRECTION_CONFLICT",
-      "summary": "Peer systems disagree on BTCUSDT ({'LONG': 6, 'SHORT': 3})",
+      "summary": "Peer systems disagree on BTCUSDT ({'LONG': 11, 'SHORT': 5})",
       "details": {
         "symbol": "BTCUSDT",
         "peers": [
@@ -886,8 +995,8 @@
           "paper_trading"
         ],
         "direction_counts": {
-          "LONG": 6,
-          "SHORT": 3
+          "LONG": 11,
+          "SHORT": 5
         },
         "strategies": [
           "academic_tsmom_28_5",
@@ -895,7 +1004,7 @@
           "clone_hl_copy_Auros_66M",
           "clone_hl_copy_PensionFund_24M",
           "clone_hl_copy_lb_None",
-          "leap_elliott_impulse"
+          "inverse_ml_enhanced_BTCUSDT_15m_D"
         ]
       }
     }

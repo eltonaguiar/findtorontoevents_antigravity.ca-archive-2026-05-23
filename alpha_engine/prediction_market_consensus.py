@@ -55,17 +55,51 @@ def _float(value: Any) -> float:
         return 0.0
 
 
-def _fetch_spot_price(symbol: str) -> float:
+# Resilient price fetch — import from shared api_failover module
+# with fallback for when this module is run directly and alpha_engine
+# is not on sys.path.
+try:
+    from alpha_engine.api_failover import fetch_price_resilient as _fetch_price_resilient
+except Exception:
     try:
-        from alpha_engine.api_failover import fetch_price
+        from api_failover import fetch_price_resilient as _fetch_price_resilient
     except Exception:
-        fetch_price = None
-    if fetch_price is None:
-        return 0.0
-    try:
-        return _float(fetch_price(str(symbol or "").upper().strip()))
-    except Exception:
-        return 0.0
+        _fetch_price_resilient = None  # type: ignore[assignment]
+
+
+def _fetch_price(symbol: str) -> float:
+    """Fetch current price using the shared failover chain, with a minimal
+    inline Binance fallback when api_failover cannot be imported at all.
+    Returns float price or 0.0 on failure.
+    """
+    sym = str(symbol or "").upper().strip()
+
+    if _fetch_price_resilient is not None:
+        try:
+            price = _fetch_price_resilient(sym)
+            if price and float(price) > 0:
+                return float(price)
+        except Exception:
+            logger.warning("fetch_price_resilient(%s) raised, trying inline fallback", sym)
+
+    # Last resort: minimal inline Binance spot fetch
+    import urllib.request as _urllib_request
+    import json as _json
+    for base in ("https://api.binance.com", "https://data-api.binance.vision"):
+        try:
+            url = f"{base}/api/v3/ticker/price?symbol={sym}"
+            req = _urllib_request.Request(url, headers={"User-Agent": "AlphaEngine/1.0"})
+            with _urllib_request.urlopen(req, timeout=5) as resp:
+                data = _json.loads(resp.read())
+            if isinstance(data, dict) and "price" in data:
+                p = float(data["price"])
+                if p > 0:
+                    return p
+        except Exception:
+            continue
+
+    logger.warning("All price sources failed for %s", sym)
+    return 0.0
 
 
 def _derive_trade_levels(
@@ -110,7 +144,7 @@ def _extract_trade_levels(
                 take_profit, stop_loss = _derive_trade_levels(entry_price, direction, confidence, source_count)
             return (round(entry_price, 8), take_profit, stop_loss)
 
-    entry_price = _fetch_spot_price(symbol)
+    entry_price = _fetch_price(symbol)
     if entry_price > 0:
         take_profit, stop_loss = _derive_trade_levels(entry_price, direction, confidence, source_count)
         return (round(entry_price, 8), take_profit, stop_loss)

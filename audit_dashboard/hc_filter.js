@@ -29,6 +29,14 @@ var HC_GATE_PARAMS_EMBEDDED = {
   trustScoreMinOther: 5,
   forwardTradesMin: 5,
   forwardWRMinPct: 55,
+  // 2026-04-14: Per-asset-class validated-edge FWD WR + Score floors (3500-pick analysis)
+  forwardWRMinPctCrypto: 45,
+  forwardWRMinPctEquity: 55,
+  forwardWRMinPctForex: 55,
+  scoreFloorCrypto: 55,
+  scoreFloorEquity: 50,
+  scoreFloorForex: 40,
+  forexRelaxedWRMinPct: 50,  // FOREX auto-relax: used when fwdN < 20 (small sample)
   confidenceMax: 0.90,
   confidenceFwdTradesMax: 20,
   confidenceExtremeMax: 0.95,
@@ -294,7 +302,24 @@ function evaluateHcGates1to9(pick, opt) {
   }
 
   if (fwdN < (params.forwardTradesMin || 5)) return false;
-  if (fwdWr < (Number(params.forwardWRMinPct) || 55) / 100) return false;
+  // 2026-04-14: Per-asset-class validated-edge FWD WR + Score floors
+  // Class-specific floor replaces generic forwardWRMinPct (generic is fallback for unlisted classes)
+  var fwdFloorAC = assetClass === 'CRYPTO' ? (Number(params.forwardWRMinPctCrypto) || 45)
+    : assetClass === 'EQUITY' ? (Number(params.forwardWRMinPctEquity) || 55)
+    : assetClass === 'FOREX' ? (Number(params.forwardWRMinPctForex) || 55)
+    : (Number(params.forwardWRMinPct) || 55);
+  // FOREX auto-relax: if fwdN < 20 (small sample), relax FWD WR floor from 55% to 50%
+  // Rationale: FOREX edge was calibrated at N=34; with N<20 the estimate is unreliable,
+  // so we relax rather than reject — picks still need Score>=40 + shared gates.
+  // Note: forexAutoRelax flag is also used by Gate 7b below to skip the confidence band rejection.
+  var forexAutoRelax = assetClass === 'FOREX' && fwdN < 20;
+  if (forexAutoRelax) fwdFloorAC = (Number(params.forexRelaxedWRMinPct) || 50);
+  if (fwdWr < fwdFloorAC / 100) return false;
+  var scoreFloorAC = assetClass === 'CRYPTO' ? (Number(params.scoreFloorCrypto) || 55)
+    : assetClass === 'EQUITY' ? (Number(params.scoreFloorEquity) || 50)
+    : assetClass === 'FOREX' ? (Number(params.scoreFloorForex) || 40)
+    : (Number(params.scoreCompoundFloor) || 50);
+  if (sc < scoreFloorAC) return false;
 
   var trustFloor =
     assetClass === 'CRYPTO'
@@ -311,10 +336,13 @@ function evaluateHcGates1to9(pick, opt) {
 
   // Gate 7b: confidence 0.85-0.95 band with low fwd_n (T1-A, 2026-04-15)
   // Evidence: PF 0.61 on n=126 picks in 0.85-0.95 confidence range
-  var cfLo = params.confidenceLoBand || 0.85;
-  var cfHi = params.confidenceHiBand || 0.95;
-  var cfLoFwdMin = params.confidenceLoBandFwdTradesMin || 30;
-  if (cf >= cfLo && cf <= cfHi && fwdN < cfLoFwdMin) return false;
+  // Exception: skip when FOREX auto-relax is active (small-sample relax already acknowledges low N)
+  if (!forexAutoRelax) {
+    var cfLo = params.confidenceLoBand || 0.85;
+    var cfHi = params.confidenceHiBand || 0.95;
+    var cfLoFwdMin = params.confidenceLoBandFwdTradesMin || 30;
+    if (cf >= cfLo && cf <= cfHi && fwdN < cfLoFwdMin) return false;
+  }
 
   var bearList = params.bearRegimes || ['bear', 'trending_down', 'crash', 'distribution'];
   var bullList = params.bullRegimes || ['bull', 'trending_up', 'strong_bull'];
