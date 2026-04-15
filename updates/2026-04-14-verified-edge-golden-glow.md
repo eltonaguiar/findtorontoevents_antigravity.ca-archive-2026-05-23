@@ -4,6 +4,18 @@
 **Dashboard:** [findtorontoevents.ca/audit](https://findtorontoevents.ca/audit/)
 **Companion post:** [Strategy Consistency Audit](2026-04-14-strategy-consistency-audit.md) — the data that motivated this.
 
+> ## ⚠️ THIS IS A VISIBILITY FEATURE, NOT A STRATEGY IMPROVEMENT
+>
+> Read this first. This feature **does not improve pick quality** and **did not prevent today's two HC paper-trading losses** (XRPUSDT + ETHUSDT on the TradingView `HC` paper account). Nothing about this change makes a pick more likely to win.
+>
+> What it does: **surface the gap between closed-ledger edge and live-pick edge as a per-row badge**, so you can see at a glance that the active feed currently contains zero picks with verified track records. Today the EDGE column is a row of em-dashes. That is honest and intentional.
+>
+> What it does NOT do: (1) change any filter threshold, (2) alter any TP/SL level, (3) remove any losing source, (4) replace any strategy, (5) block any pick from the active feed, (6) change what the HC button admits. It is a CSS class + a client-side index, nothing more.
+>
+> **If you trusted GOLDEN-looking picks today, you would still have seen the same 2 losses, because no pick today carries a GOLDEN badge.** The feature's job is to make that absence obvious, not to conjure winners out of thin air.
+>
+> **To actually improve pick quality would require strategy-level work** — fixing the `null_ml_solo_source` scoring timing bug (see drift remediation post), wiring goldmine inverse (PR #208) to the live scanner, investigating why `drawdown_recovery_rsi_xrp` (the strategy that produced today's XRPUSDT loser) has a historical fwdWR of 67% but the two recent closes failed, and auditing the exit logic that stopped both today's losing picks. None of that shipped in this PR. This PR made the **measurement instrument**, not the **strategy**.
+
 ## The problem this solves
 
 When you open the Active Picks tab, you see ~70-100 picks coming from ~20 source systems. A handful of those systems carry real edge (see the companion audit post for the specific 4), but the rest are collectively below coin-flip. Nothing in the UI told you *pick-by-pick* whether the system that generated it has actually won on this exact symbol before.
