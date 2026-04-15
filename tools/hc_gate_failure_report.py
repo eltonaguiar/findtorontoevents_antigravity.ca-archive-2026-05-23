@@ -116,7 +116,8 @@ def first_failed_gate(p: dict, params: dict) -> str | None:
             return None
     return f"G10: no elite/conf/proven path (score={score:.0f}, elite={elite:.0f}, conf={conf:.2f})"
 
-    return None  # all gates passed
+    # G10 exhaustively covers remaining picks: pass via elite/conf paths above,
+    # else fail with message above — no unhandled case remains
 
 
 def main():
