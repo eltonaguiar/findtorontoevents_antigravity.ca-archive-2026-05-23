@@ -1620,7 +1620,7 @@ function showStrategyPopup(iconElem, strategyName) {
   popup.style.top = (rect.bottom + window.scrollY) + 'px';
   popup.style.left = (rect.left + window.scrollX) + 'px';
 }
-// Data too large to embed (19MB). Loading from data/dashboard_data.json instead.
+// Data too large to embed (20MB). Loading from data/dashboard_data.json instead.
 // External data/dashboard_data.json is loaded in init() via async fetch only.
 // Sync XHR was removed: it blocked the main thread for seconds on large JSON (mobile "page unresponsive").
 let D = window.DASHBOARD_DATA || {};
@@ -5311,8 +5311,27 @@ function normalizeStrategyName(name) {
 
 // Align with audit_trail/dashboard_generator._STRATEGY_BT_ALIAS_TO_CANONICAL
 const LEADERBOARD_STRATEGY_ALIASES = {
-  multi_asset_futures_connors_rsi2: 'connors_rsi2'
+  // Bollinger Mean Reversion — 3 variants merge into canonical name
+  mean_reversion_bollinger: 'MeanReversionBB',
+  bollinger_mean_reversion_survivor: 'MeanReversionBB',
+  mean_reversion_bb: 'MeanReversionBB',
+  meanreversionbb: 'MeanReversionBB',
+  // Connors RSI2 — scanner and forex variants
+  multi_asset_futures_connors_rsi2: 'connors_rsi2_scanner',
+  connors_rsi2: 'connors_rsi2_scanner',
+  // forex_rsi2_mean_reversion -> connors_rsi2_scanner — DISABLED: may be different logic
+  // Keltner compression/expansion variants
+  crypto_keltner_compression_expansion_v1: 'keltner_compression_expansion',
+  hoffman_keltner_expansion: 'keltner_compression_expansion',
 };
+
+// Resolve strategy name to canonical form for track record merging.
+// Used by: leaderboard aggregation, strongSignals key construction.
+// Main table track stats come from Python pipeline (STRATEGY_TRACK_ALIASES in config.py).
+function _resolveStrategyAlias(name) {
+  return LEADERBOARD_STRATEGY_ALIASES[name] || name;
+}
+
 function leaderboardKeysFromPick(pick) {
   const out = [];
   const seen = new Set();
@@ -10130,7 +10149,7 @@ function renderSmartPicksTable(picks, staleRows, data) {
     html += '<td style="text-align:center">' + (p.tp_remaining_pct || 0).toFixed(0) + '%</td>';
     html += '<td style="text-align:left;font-size:10px;max-width:120px;overflow:hidden;text-overflow:ellipsis" title="' + (p.strategy || '') + '">' + (p.strategy || '?').substring(0, 22) + '</td>';
     html += '<td style="text-align:left;font-size:10px;color:var(--text-dim)">' + signalTime + '</td>';
-    html += '<td style="text-align:left;font-size:10px;max-width:180px;overflow:hidden;text-overflow:ellipsis;cursor:help" title="' + (p.explanation || '').replace(/"/g, '&quot;') + '">' + (p.explanation || '\u2014').substring(0, 35) + '</td>';
+    html += '<td style="text-align:left;font-size:11px;max-width:280px;overflow:hidden;text-overflow:ellipsis;cursor:help;line-height:1.3" title="' + (p.explanation || '').replace(/"/g, '&quot;') + '">' + (p.explanation || '\u2014').substring(0, 60) + '</td>';
     html += '</tr>';
   });
 
@@ -13265,7 +13284,7 @@ function renderPerformance() {
   const strategyMap = {};
   closed.forEach(p => {
     const strat = p.strategy || 'unknown';
-    if (!strategyMap[strat]) strategyMap[strat] = { picks: [], system: p.source_system || 'unknown' };
+    if (!strategyMap[_resolveStrategyAlias(strat)]) strategyMap[_resolveStrategyAlias(strat)] = { picks: [], system: p.source_system || 'unknown' };
     strategyMap[strat].picks.push(p);
   });
   let s3Html = '<div class="perf-section"><h3>Strategy Performance Breakdown</h3>';
@@ -14364,7 +14383,7 @@ async function init() {
     fetch('https://api.alternative.me/fng/?limit=1')
       .then(r => r.json()).then(d => { window._fearGreedValue = parseInt(d?.data?.[0]?.value || 50); }).catch(() => {});
     fetch('https://raw.githubusercontent.com/eltonaguiar/findtorontoevents_antigravity.ca/main/alpha_engine/data/strong_signals.json?' + Date.now())
-      .then(r => r.ok ? r.json() : null).then(d => { if (d && d.picks) { window._strongSignals = {}; d.picks.forEach(p => { const key = (p.symbol||'') + '|' + (p.strategy||''); window._strongSignals[key] = {score: p.strong_score || 0, rr: p.risk_reward || 0, pos_pct: p.position_size_pct || 0}; }); } }).catch(() => {});
+      .then(r => r.ok ? r.json() : null).then(d => { if (d && d.picks) { window._strongSignals = {}; d.picks.forEach(p => { const key = (p.symbol||'') + '|' + (_resolveStrategyAlias(p.strategy)||''); window._strongSignals[key] = {score: p.strong_score || 0, rr: p.risk_reward || 0, pos_pct: p.position_size_pct || 0}; }); } }).catch(() => {});
     // Load symbol-level stats from correlation report
     fetch('https://raw.githubusercontent.com/eltonaguiar/findtorontoevents_antigravity.ca/main/audit_trail/data/correlation_report.json?' + Date.now())
       .then(r => r.ok ? r.json() : null).then(d => {
