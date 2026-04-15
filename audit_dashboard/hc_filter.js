@@ -140,10 +140,25 @@ function getHcGateParams() {
  */
 function initHcGateParamsForAudit() {
   if (typeof window === 'undefined' || !window.fetch) return;
+  var origin = window.location.origin;
   var path = window.location.pathname || '/';
-  var urlA = new URL('../config/hc_gate_params.json', window.location.origin + path).toString();
-  var urlB = new URL('config/hc_gate_params.json', window.location.origin + path).toString();
-  var urls = [urlA, urlB];
+  // pathname like /audit/ makes ../config resolve to /config (404). Prefer known mount paths first.
+  var urls = [];
+  if (path.indexOf('audit_dashboard') !== -1) {
+    urls.push(origin + '/audit_dashboard/config/hc_gate_params.json');
+  }
+  urls.push(origin + '/audit/config/hc_gate_params.json');
+  urls.push(new URL('config/hc_gate_params.json', origin + path).toString());
+  // Note: ../config/ from /audit/ resolves to /config/ (404) — removed; /audit/config/ above handles it.
+  var seen = {};
+  var uniq = [];
+  for (var ui = 0; ui < urls.length; ui++) {
+    if (!seen[urls[ui]]) {
+      seen[urls[ui]] = 1;
+      uniq.push(urls[ui]);
+    }
+  }
+  urls = uniq;
   var idx = 0;
   function tryNext() {
     if (idx >= urls.length) return;
