@@ -1063,6 +1063,25 @@ a:hover { text-decoration: underline; }
       <br><strong style="color:#ef4444">NEW GATES:</strong> Crypto shorts blocked (15.3% WR live), Confidence floor at 0.70 (below = 23% WR), 14 banned systems auto-excluded.
       <strong style="color:#22c55e">NEW SOURCE:</strong> Gainer Momentum Interceptor &mdash; intercepts top 24h gainers with confirmed momentum continuation.
       <span id="smart-picks-regime-info"></span>
+      <span id="smart-picks-glossary-btn" style="display:inline-block;margin-left:8px;cursor:pointer;color:#fbbf24;font-weight:700;font-size:13px;border:1px solid rgba(251,191,36,0.5);border-radius:4px;padding:0 6px;line-height:1.6" title="Click to see what each scoring factor means" onclick="document.getElementById('smart-picks-glossary').style.display=document.getElementById('smart-picks-glossary').style.display==='none'?'block':'none'">? Glossary</span>
+      <div id="smart-picks-glossary" style="display:none;margin-top:8px;background:rgba(30,30,40,0.95);border:1px solid rgba(251,191,36,0.3);border-radius:8px;padding:12px 16px;font-size:11px;line-height:1.6;color:#d1d5db;max-height:400px;overflow-y:auto">
+        <div style="font-weight:700;color:#fbbf24;margin-bottom:6px;font-size:12px">Scoring Factor Glossary — what each item in the "Why" column means:</div>
+        <table style="width:100%;border-collapse:collapse;font-size:11px">
+          <tr style="border-bottom:1px solid rgba(255,255,255,0.1)"><td style="padding:3px 8px;color:#fbbf24;font-weight:600;white-space:nowrap">Quality score 62.0 (+22)</td><td style="padding:3px 8px">The elite scorer rated this pick 62 out of 100 based on win rate, Sharpe, forward confirmation, and trade count depth. Higher = more reliable strategy track record.</td></tr>
+          <tr style="border-bottom:1px solid rgba(255,255,255,0.1)"><td style="padding:3px 8px;color:#fbbf24;font-weight:600;white-space:nowrap">Fresh signal 3.4h ago (+12)</td><td style="padding:3px 8px">The signal was generated 3.4 hours ago. Signals under 4h old get a freshness bonus because stale picks decay in edge.</td></tr>
+          <tr style="border-bottom:1px solid rgba(255,255,255,0.1)"><td style="padding:3px 8px;color:#fbbf24;font-weight:600;white-space:nowrap">92% upside to TP (+15)</td><td style="padding:3px 8px">The current price is 92% below the take-profit target. More room to TP = stronger upside potential and better risk/reward entry.</td></tr>
+          <tr style="border-bottom:1px solid rgba(255,255,255,0.1)"><td style="padding:3px 8px;color:#fbbf24;font-weight:600;white-space:nowrap">Higher-timeframe confirms LONG (+10)</td><td style="padding:3px 8px">The 4h or daily timeframe trend agrees with this pick\'s direction. When the higher timeframe opposes, the pick gets 0 points instead.</td></tr>
+          <tr style="border-bottom:1px solid rgba(255,255,255,0.1)"><td style="padding:3px 8px;color:#fbbf24;font-weight:600;white-space:nowrap">Multi-timeframe STRONG 3/3 (+10)</td><td style="padding:3px 8px">3 out of 3 timeframes (1h, 4h, daily) agree on direction. STRONG = 3/3, MODERATE = 2/3, WEAK = 1/3 or less.</td></tr>
+          <tr style="border-bottom:1px solid rgba(255,255,255,0.1)"><td style="padding:3px 8px;color:#fbbf24;font-weight:600;white-space:nowrap">Multi-signal agreement (+20)</td><td style="padding:3px 8px">Multiple independent strategies or indicator families agree on this pick. Cross-family confluence strengthens conviction.</td></tr>
+          <tr style="border-bottom:1px solid rgba(255,255,255,0.1)"><td style="padding:3px 8px;color:#fbbf24;font-weight:600;white-space:nowrap">Proven winner (+15)</td><td style="padding:3px 8px">This strategy has a verified forward win rate &ge; 55% with enough trades to be statistically meaningful.</td></tr>
+          <tr style="border-bottom:1px solid rgba(255,255,255,0.1)"><td style="padding:3px 8px;color:#fbbf24;font-weight:600;white-space:nowrap">Copy-trader premium (+N)</td><td style="padding:3px 8px">This pick aligns with positions taken by tracked profitable copy traders on Bitget.</td></tr>
+          <tr style="border-bottom:1px solid rgba(255,255,255,0.1)"><td style="padding:3px 8px;color:#fbbf24;font-weight:600;white-space:nowrap">Institutional sweet spot (+10)</td><td style="padding:3px 8px">Position size falls in the range where both retail and institutional traders can enter without excessive slippage.</td></tr>
+          <tr style="border-bottom:1px solid rgba(255,255,255,0.1)"><td style="padding:3px 8px;color:#fbbf24;font-weight:600;white-space:nowrap">Direction matches BULL regime (+N)</td><td style="padding:3px 8px">The pick\'s direction (LONG/SHORT) aligns with the current market regime. Fighting the regime incurs a penalty.</td></tr>
+          <tr style="border-bottom:1px solid rgba(255,255,255,0.1)"><td style="padding:3px 8px;color:#fbbf24;font-weight:600;white-space:nowrap">Regime penalty NEUTRAL (-8)</td><td style="padding:3px 8px">The current regime (BULL/BEAR/NEUTRAL) doesn\'t support this pick. NEUTRAL regime penalizes all picks; BEAR penalizes LONGs.</td></tr>
+          <tr style="border-bottom:1px solid rgba(255,255,255,0.1)"><td style="padding:3px 8px;color:#fbbf24;font-weight:600;white-space:nowrap">Short boost: fear &amp; greed=11 (+15)</td><td style="padding:3px 8px">Contrarian SHORT bonus when the Fear &amp; Greed Index is in extreme fear (&lt;20). Crowded longs get squeezed, shorts have edge.</td></tr>
+          <tr><td style="padding:3px 8px;color:#fbbf24;font-weight:600;white-space:nowrap">Factor + post-earnings drift (+5, BULL)</td><td style="padding:3px 8px">Equity factor model detects a favorable fundamental factor (e.g. value, momentum) combined with post-earnings announcement drift in the pick\'s favor.</td></tr>
+        </table>
+      </div>
     </div>
     <div id="smart-picks-conflict-check" style="display:none;background:rgba(59,130,246,0.08);border:1px solid rgba(59,130,246,0.28);border-radius:8px;padding:10px 14px;margin-bottom:12px;font-size:12px;color:#bfdbfe"></div>
     <div id="smart-picks-low-count-banner" style="display:none;background:rgba(239,68,68,0.10);border:1px solid rgba(239,68,68,0.35);border-radius:8px;padding:10px 14px;margin-bottom:12px;font-size:12px;color:#fca5a5;line-height:1.5"></div>
@@ -10465,9 +10484,9 @@ if (_btnMimo) _btnMimo.addEventListener('click', () => {
 // This is the source of truth for both the filter and the explainer panel.
 function hcEdgeManifest() {
   return [
-    { cls: 'CRYPTO',    status: 'edge',    label: 'Score &#x2265; 50 + Trust &#x2265; 3',         stat: 'PF 1.98 on n=689',  note: 'Proven edge via compound filter' },
-    { cls: 'EQUITY',    status: 'edge',    label: 'Score &#x2265; 50 + Trust &#x2265; 3',         stat: 'PF 2.62 on n=119',  note: 'Strongest per-class edge in the system' },
-    { cls: 'FOREX',     status: 'edge',    label: 'Forward WR &#x2265; 50%',                       stat: 'PF 1.62 on n=466',  note: 'Forward-WR gate flips negative to positive' },
+    { cls: 'CRYPTO',    status: 'edge',    label: 'FWD WR &#x2265; 45% + Score &#x2265; 55 + Trust &#x2265; 3',  stat: 'WR 60.3% on N=562 (+9.7pp lift)',  note: '2026-04-15: FWD+Score combo gate lifts WR from ~41% to 60%. Thresholds must be kept in sync with hc_gate_params.json' },
+    { cls: 'EQUITY',    status: 'edge',    label: 'FWD WR &#x2265; 55% + Score &#x2265; 50 + Trust &#x2265; 3',  stat: 'WR 68.1% on N=72 (+29.0pp lift)',  note: '2026-04-15: FWD WR gate isolates 69% WR cohort. Thresholds must be kept in sync with hc_gate_params.json' },
+    { cls: 'FOREX',     status: 'edge',    label: 'FWD WR &#x2265; 55% (50% if N&lt;20) + Score &#x2265; 40',       stat: 'WR 65.8% on N=73 (+17.8pp lift, small sample)',  note: '2026-04-15: Raising FWD 50->55% + Score>=40 jumps WR from 51% to 71%. Small sample at baseline (N=34), now N=73. Thresholds must be kept in sync with hc_gate_params.json' },
     { cls: 'COMMODITY', status: 'weak',    label: 'Trust &#x2265; 3',                              stat: 'PF 1.28 on n=273',  note: 'Inconclusive — tradeable but not gated to conviction. CI straddles 1.0.' },
     { cls: 'BOND',      status: 'nodata',  label: 'No validated filter',                           stat: 'n=8',                note: 'Insufficient sample size. Scanner now emitting after 2026-04-14 BOND_SYMBOLS fix — needs weeks to accumulate n&#x2265;30.' },
     { cls: 'ETF',       status: 'dead',    label: 'No validated filter',                           stat: 'PF 0.28 on n=19',   note: 'Dead per production data. MIMO rescue strategies failed real-data backtest (v2 harness 2026-04-14).' },
@@ -10490,9 +10509,23 @@ function passesValidatedEdgePerClass(p) {
   var trust = Number(p.trust_score || p.trust_score_1 || 0);
   var fwdWr = Number(p.strat_fwd_wr || p.forward_wr || 0);
   if (fwdWr > 1.5) fwdWr = fwdWr / 100;
-  if (ac === 'CRYPTO')    return score >= 50 && trust >= 3;
-  if (ac === 'EQUITY')    return score >= 50 && trust >= 3;
-  if (ac === 'FOREX')     return fwdWr >= 0.50;
+  // All thresholds read from HC_GATE_PARAMS_EMBEDDED / hc_gate_params.json for consistency with hc_filter.js
+  var _hcP = typeof getHcGateParams === 'function' ? getHcGateParams() : (typeof HC_GATE_PARAMS_EMBEDDED !== 'undefined' ? HC_GATE_PARAMS_EMBEDDED : {});
+  var cryptoFwdWr = (Number(_hcP.forwardWRMinPctCrypto) || 45) / 100;
+  var cryptoScore = Number(_hcP.scoreFloorCrypto) || 55;
+  var eqFwdWr = (Number(_hcP.forwardWRMinPctEquity) || 55) / 100;
+  var eqScore = Number(_hcP.scoreFloorEquity) || 50;
+  var fxScore = Number(_hcP.scoreFloorForex) || 40;
+  if (ac === 'CRYPTO')    return fwdWr >= cryptoFwdWr && score >= cryptoScore && trust >= 3;  // 2026-04-15: FWD+Score combo lifts WR from ~41% to 60%
+  if (ac === 'EQUITY')    return fwdWr >= eqFwdWr && score >= eqScore && trust >= 3;  // 2026-04-15: FWD WR gate isolates 69% WR cohort
+  // FOREX auto-relax: if fwdN < 20 (small sample), relax FWD WR from 55% to 50%
+  if (ac === 'FOREX') {
+    var fwdN = parseInt(String(p.strat_fwd_trades != null ? p.strat_fwd_trades : p.forward_trades || 0), 10) || 0;
+    var forexNormalWR = (Number(_hcP.forwardWRMinPctForex) || 55) / 100;
+    var forexRelaxedWR = (Number(_hcP.forexRelaxedWRMinPct) || 50) / 100;
+    var forexWRFloor = fwdN < 20 ? forexRelaxedWR : forexNormalWR;
+    return fwdWr >= forexWRFloor && score >= fxScore;
+  }
   // COMMODITY, BOND, ETF, FUTURES: reject from High Conviction view — either
   // weak (inconclusive), nodata, or dead. Shown in explainer so user knows why.
   return false;

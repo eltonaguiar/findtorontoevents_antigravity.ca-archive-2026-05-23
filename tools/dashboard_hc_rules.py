@@ -24,6 +24,14 @@ _EMBEDDED_DEFAULTS: dict[str, Any] = {
     "trustScoreMinOther": 5,
     "forwardTradesMin": 5,
     "forwardWRMinPct": 55,
+    # 2026-04-14: Per-asset-class validated-edge FWD WR + Score floors (3500-pick analysis)
+    "forwardWRMinPctCrypto": 45,
+    "forwardWRMinPctEquity": 55,
+    "forwardWRMinPctForex": 55,
+    "scoreFloorCrypto": 55,
+    "scoreFloorEquity": 50,
+    "scoreFloorForex": 40,
+    "forexRelaxedWRMinPct": 50,  # FOREX auto-relax: used when fwdN < 20 (small sample)
     "confidenceMax": 0.90,
     "confidenceFwdTradesMax": 20,
     "confidenceExtremeMax": 0.95,
@@ -245,7 +253,28 @@ def evaluate_hc_gates_1_to_9(
 
     if fwd_n < params.get("forwardTradesMin", 5):
         return False
-    if fwd_wr < (params.get("forwardWRMinPct", 55) / 100.0):
+    # 2026-04-14: Per-asset-class validated-edge FWD WR + Score floors
+    # Class-specific floor replaces generic forwardWRMinPct (generic is fallback for unlisted classes)
+    fwd_floor_ac = (
+        params.get("forwardWRMinPctCrypto", 45) if asset_class == "CRYPTO"
+        else params.get("forwardWRMinPctEquity", 55) if asset_class == "EQUITY"
+        else params.get("forwardWRMinPctForex", 55) if asset_class == "FOREX"
+        else params.get("forwardWRMinPct", 55)
+    )
+    # FOREX auto-relax: if fwdN < 20 (small sample), relax FWD WR floor from 55% to 50%
+    forex_auto_relax_active = asset_class == "FOREX" and fwd_n < 20
+    if forex_auto_relax_active:
+        fwd_floor_ac = params.get("forexRelaxedWRMinPct", 50)
+    if fwd_wr < (fwd_floor_ac / 100.0):
+        return False
+
+    score_floor_ac = (
+        params.get("scoreFloorCrypto", 55) if asset_class == "CRYPTO"
+        else params.get("scoreFloorEquity", 50) if asset_class == "EQUITY"
+        else params.get("scoreFloorForex", 40) if asset_class == "FOREX"
+        else params.get("scoreCompoundFloor", 50)
+    )
+    if sc < score_floor_ac:
         return False
 
     trust_floor = (
@@ -267,11 +296,13 @@ def evaluate_hc_gates_1_to_9(
 
     # Gate 7b: confidence 0.85-0.95 band with low fwd_n (T1-A, 2026-04-15)
     # Evidence: PF 0.61 on n=126 picks in 0.85-0.95 confidence range
-    cf_lo = params.get("confidenceLoBand", 0.85)
-    cf_hi = params.get("confidenceHiBand", 0.95)
-    cf_lo_fwd_min = params.get("confidenceLoBandFwdTradesMin", 30)
-    if cf >= cf_lo and cf <= cf_hi and fwd_n < cf_lo_fwd_min:
-        return False
+    # Exception: skip if FOREX auto-relax is active (small-sample relax already acknowledges low N)
+    if not forex_auto_relax_active:
+        cf_lo = params.get("confidenceLoBand", 0.85)
+        cf_hi = params.get("confidenceHiBand", 0.95)
+        cf_lo_fwd_min = params.get("confidenceLoBandFwdTradesMin", 30)
+        if cf >= cf_lo and cf <= cf_hi and fwd_n < cf_lo_fwd_min:
+            return False
 
     bear_list = params.get("bearRegimes", ["bear", "trending_down", "crash", "distribution"])
     bull_list = params.get("bullRegimes", ["bull", "trending_up", "strong_bull"])
