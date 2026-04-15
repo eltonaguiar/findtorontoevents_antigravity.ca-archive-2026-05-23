@@ -11322,6 +11322,169 @@ def generate():
                 )
 
         log.info("RSI enrichment: applied to %d active picks", _enriched_count)
+        # ── RSI / VOL enrichment for NON-CRYPTO assets (forex, equity, commodity, ETF, futures) ──
+        # Uses yfinance (3mo daily bars) to compute RSI-14 and volume_ratio.
+        # Forex spot often lacks volume on Yahoo → volume_ratio set to None.
+        _NON_CRYPTO_CLASSES = {"FOREX", "EQUITY", "COMMODITY", "ETF", "FUTURES", "BOND"}
+        _need_nc_rsi: dict[str, str] = {}  # internal_sym -> yfinance_sym
+        for _p in active:
+            _ac = (_p.get("asset_class") or "").upper()
+            if _ac not in _NON_CRYPTO_CLASSES:
+                continue
+            if _p.get("rsi_at_entry") or _p.get("rsi") or _p.get("rsi_14"):
+                continue
+            _sym = (_p.get("symbol") or "").strip().upper()
+            if not _sym:
+                continue
+            # Build yfinance ticker
+            _yf_sym = _sym
+            # Forex: 6-char CCY pair → append =X  (EURUSD → EURUSD=X)
+            if _ac == "FOREX" and len(_sym) == 6 and not _sym.endswith("=X"):
+                _yf_sym = _sym + "=X"
+            # Commodity precious metals
+            elif _sym == "XAUUSD":
+                _yf_sym = "GC=F"
+            elif _sym == "XAGUSD":
+                _yf_sym = "SI=F"
+            elif _sym == "XPDUSD":
+                _yf_sym = "PA=F"
+            elif _sym == "XPTUSD":
+                _yf_sym = "PL=F"
+            # Crude oil variants
+            elif _sym in ("CLUSD", "OILUSD", "WTIUSD", "BRENTUSD"):
+                _yf_sym = "CL=F"
+            elif _sym == "NGUSD":
+                _yf_sym = "NG=F"
+            # Futures: already have =F suffix or CME codes
+            elif _ac == "FUTURES" and not _sym.endswith("=F"):
+                # Common CME micro/mini: ES → ES=F, NQ → NQ=F, etc.
+                _yf_sym = _sym.split("=")[0] + "=F"
+            # Strip any stray =X/=F that came through raw
+            if _yf_sym not in _need_nc_rsi:
+                _need_nc_rsi[_yf_sym] = _sym
+
+        if _need_nc_rsi:
+            log.info("Non-crypto RSI enrichment: %d symbols via yfinance", len(_need_nc_rsi))
+            try:
+                import yfinance as _yf
+            except ImportError:
+                _yf = None
+                log.warning("yfinance not installed, skipping non-crypto RSI enrichment")
+
+            if _yf is not None:
+                _nc_cache: dict = {}  # yf_sym -> {rsi, vol}
+                # Batch download for equities/ETFs (most efficient)
+                _eq_syms = [_yf_sym for _yf_sym in _need_nc_rsi
+                            if _need_nc_rsi[_yf_sym] in _EQUITY_SYMBOLS
+                            or str(_need_nc_rsi[_yf_sym]).upper().strip() in _EQUITY_SYMBOLS]
+                _other_syms = [_yf_sym for _yf_sym in _need_nc_rsi if _yf_sym not in _eq_syms]
+
+                # Batch equity download
+                if _eq_syms:
+                    try:
+                        _eq_df = _yf.download(_eq_syms, period="3mo", interval="1d",
+                                               progress=False, threads=True)
+                        for _yf_sym in _eq_syms:
+                            try:
+                                if len(_eq_syms) > 1:
+                                    _close = _eq_df["Close"][_yf_sym].dropna()
+                                else:
+                                    _close = _eq_df["Close"].dropna()
+                                _vol_s = None
+                                try:
+                                    if len(_eq_syms) > 1:
+                                        _vol_s = _eq_df["Volume"][_yf_sym].dropna()
+                                    else:
+                                        _vol_s = _eq_df["Volume"].dropna()
+                                except Exception:
+                                    pass
+                                if len(_close) >= 15:
+                                    _closes = _close.values.tolist()
+                                    _g, _l = 0.0, 0.0
+                                    for _i in range(1, min(15, len(_closes))):
+                                        _d = _closes[-_i] - _closes[-_i - 1]
+                                        if _d > 0: _g += _d
+                                        else: _l -= _d
+                                    _g /= 14; _l /= 14
+                                    _rsi = 100 - (100 / (1 + (_g / _l))) if _l > 0 else 100
+                                    _vr = None
+                                    if _vol_s is not None and len(_vol_s) >= 2:
+                                        _vols = _vol_s.values.tolist()
+                                        _avg_v = sum(_vols[:-1][-20:]) / max(len(_vols[:-1][-20:]), 1)
+                                        if _avg_v > 0:
+                                            _vr = round(_vols[-1] / _avg_v, 2)
+                                    _nc_cache[_yf_sym] = {"rsi": round(_rsi, 1), "vol": _vr}
+                            except Exception:
+                                pass
+                    except Exception:
+                        log.warning("yfinance batch download failed for equities")
+
+                # Individual downloads for forex/commodities/futures
+                for _yf_sym in _other_syms:
+                    try:
+                        _tkr = _yf.Ticker(_yf_sym)
+                        _hist = _tkr.history(period="3mo", interval="1d")
+                        if _hist is None or len(_hist) < 15:
+                            continue
+                        _closes = _hist["Close"].dropna().values.tolist()
+                        if len(_closes) < 15:
+                            continue
+                        _g, _l = 0.0, 0.0
+                        for _i in range(1, min(15, len(_closes))):
+                            _d = _closes[-_i] - _closes[-_i - 1]
+                            if _d > 0: _g += _d
+                            else: _l -= _d
+                        _g /= 14; _l /= 14
+                        _rsi = 100 - (100 / (1 + (_g / _l))) if _l > 0 else 100
+                        _vr = None
+                        if "Volume" in _hist.columns:
+                            _vols = _hist["Volume"].dropna().values.tolist()
+                            if len(_vols) >= 2:
+                                _avg_v = sum(_vols[:-1][-20:]) / max(len(_vols[:-1][-20:]), 1)
+                                if _avg_v > 0:
+                                    _vr = round(_vols[-1] / _avg_v, 2)
+                        _nc_cache[_yf_sym] = {"rsi": round(_rsi, 1), "vol": _vr}
+                    except Exception:
+                        pass
+
+                log.info("Non-crypto RSI: fetched %d/%d symbols", len(_nc_cache), len(_need_nc_rsi))
+
+                # Apply to active picks
+                _nc_enriched = 0
+                for _p in active:
+                    _ac = (_p.get("asset_class") or "").upper()
+                    if _ac not in _NON_CRYPTO_CLASSES:
+                        continue
+                    if _p.get("rsi_at_entry") or _p.get("rsi"):
+                        continue
+                    _sym = (_p.get("symbol") or "").strip().upper()
+                    # Reconstruct yfinance key
+                    _yf_key = _sym
+                    if _ac == "FOREX" and len(_sym) == 6 and not _sym.endswith("=X"):
+                        _yf_key = _sym + "=X"
+                    elif _sym == "XAUUSD": _yf_key = "GC=F"
+                    elif _sym == "XAGUSD": _yf_key = "SI=F"
+                    elif _sym == "XPDUSD": _yf_key = "PA=F"
+                    elif _sym == "XPTUSD": _yf_key = "PL=F"
+                    elif _sym in ("CLUSD", "OILUSD", "WTIUSD", "BRENTUSD"): _yf_key = "CL=F"
+                    elif _sym == "NGUSD": _yf_key = "NG=F"
+                    elif _ac == "FUTURES" and not _sym.endswith("=F"):
+                        _yf_key = _sym.split("=")[0] + "=F"
+                    if _yf_key in _nc_cache:
+                        _p["rsi_at_entry"] = _nc_cache[_yf_key]["rsi"]
+                        _p["rsi"] = _nc_cache[_yf_key]["rsi"]
+                        _p["rsi_source"] = "yfinance_1d"
+                        if _nc_cache[_yf_key]["vol"] is not None:
+                            _p["volume_ratio"] = _nc_cache[_yf_key]["vol"]
+                        # HTF bias
+                        if not _p.get("htf_bias"):
+                            _r = _nc_cache[_yf_key]["rsi"]
+                            _p["htf_bias"] = (
+                                "BULL" if _r > 55 else ("BEAR" if _r < 45 else "NEUTRAL")
+                            )
+                        _nc_enriched += 1
+                log.info("Non-crypto RSI: applied to %d active picks", _nc_enriched)
+
 
         # ── Persist regime_at_entry + htf_bias on closed picks ──
         # Closed picks historically lacked these fields because enrichment only ran
@@ -11329,7 +11492,8 @@ def generate():
         # so that closed-trade analytics can correlate HTF alignment with outcomes.
         _closed_enriched = 0
         for _p in recent_closed:
-            if (_p.get("asset_class") or "").upper() != "CRYPTO":
+            _ac_cl = (_p.get("asset_class") or "").upper()
+            if _ac_cl not in {"CRYPTO"} | _NON_CRYPTO_CLASSES:
                 continue
             # Regime: persist the regime that was active when the pick was generated
             if not _p.get("regime_at_entry"):

@@ -5820,8 +5820,8 @@ const colTips = {
   'bt_profit_factor': 'BT PF = Backtest Profit Factor (gross wins / gross losses). Industry benchmarks: PF >1.2 minimum viable, >1.5 good, >2.0+ excellent. CAUTION: High backtest PF without forward validation may indicate overfitting (Criterion 4: Out-of-Sample). The proven Keltner strategies have PF 2.5-4.3 in BOTH backtest and forward testing.',
   'recent_pnl': 'Recent PnL% = Sum of last 10 closed trades for this strategy. Click to see trade history. INSIGHT: Strategies with positive recent PnL AND gold insight badges are the highest-conviction picks.',
   'recent_max_dd': 'Recent Max DD% = Worst drawdown in last 10 trades. Lower = smoother returns. INSIGHT: The best battleground strategies have <5% max DD. Anything >10% indicates the strategy may be breaking down.',
-  'rsi_at_entry': 'RSI-14 at signal time when the scanner stored it. Dashboard generator bulk-fills missing values for CRYPTO *USDT/*USDC from Binance; browser lazy-fills the same. Forex/equity/commodity rows stay blank unless the source JSON includes rsi_at_entry.',
-  'volume_ratio': 'Current volume vs ~20-period average (>2 = strong). Filled like RSI for *USDT/*USDC crypto; otherwise must come from the pick payload.',
+  'rsi_at_entry': 'RSI-14 at signal time. Crypto: bulk-filled from Binance 1h klines (RSI-14 1H). Non-crypto (forex/equity/commodity/ETF/futures): bulk-filled from yfinance 3mo daily bars (RSI-14 1D). Forex spot often lacks volume so VOL stays blank. Browser lazy-fill only for Binance USDT/USDC.',
+  'volume_ratio': 'Current volume vs ~20-period average (>2 = strong). Crypto: filled from Binance 1h klines. Non-crypto: filled from yfinance daily bars (forex spot often has no volume data). Otherwise must come from the pick payload.',
   'regime_at_entry': 'Market regime when pick was generated. BULL = favor longs, BEAR = favor shorts (81% of longs lose in bear). CHOP = reduce size.',
   '_ic_regime': 'REGIME MATCH (IC=0.190) - #1 winner predictor. Green check = pick direction matches current market regime (LONG in bull, SHORT in bear). Red X = misaligned. Based on IC analysis of 1,927 picks.',
   '_ic_track': 'TRACK RECORD (IC=0.173) - #2 winner predictor. Bold = symbol-specific WR (3+ resolved closes on this strategy+symbol). Italic = strategy-wide WR from strat_fwd_wr or the same forward_wr fallback as the FWD WR column. When symbol history is thin (e.g. EURJPY=X), Track often matches FWD WR by design. Green >=55%, Yellow 45-55%, Red <45%.',
@@ -6321,7 +6321,7 @@ function _picksTableInner(picks, cols) {
         var rsiNum = rsi != null ? Number(rsi) : NaN;
         if (Number.isFinite(rsiNum)) {
           const rc = rsiNum > 70 ? '#ef4444' : rsiNum < 30 ? '#22c55e' : 'var(--text)';
-          return '<td class="num" style="color:' + rc + '" title="RSI-14: ' + Math.round(rsiNum) + ' (' + (rsiNum > 70 ? 'Overbought - consider SHORT' : rsiNum < 30 ? 'Oversold - consider LONG' : 'Neutral') + ')">' + Math.round(rsiNum) + '</td>';
+          var _rsiTag = (p.rsi_source === "yfinance_1d") ? " 1D" : ""; return '<td class="num" style="color:' + rc + '" title="RSI-14' + _rsiTag + ': ' + Math.round(rsiNum) + ' (' + (rsiNum > 70 ? 'Overbought - consider SHORT' : rsiNum < 30 ? 'Oversold - consider LONG' : 'Neutral') + ')">' + Math.round(rsiNum) + _rsiTag + '</td>';
         }
         // Lazy-fetch RSI for Binance USDT spot symbols only (same as generator enrichment).
         var sym = (p.symbol || '').toUpperCase().replace(/-/g, '');
@@ -6357,7 +6357,7 @@ function _picksTableInner(picks, cols) {
             return '<td class="num" style="color:var(--text-dim)" title="RSI loading (Binance)...">...</td>';
           }
         }
-        return '<td class="num" style="color:#6b7280" title="RSI not in pick payload; lazy fill only for *USDT/*USDC on Binance. Stocks/FX/commodities need scanner-supplied rsi_at_entry.">-</td>';
+        return '<td class="num" style="color:#6b7280" title="RSI not in pick payload. Crypto: lazy-filled from Binance 1h klines. Non-crypto (forex/equity/commodity): enriched from yfinance daily bars by dashboard generator.">-</td>';
       }
       if (c.key === 'volume_ratio') {
         let vol = p.volume_ratio || p.vol_ratio || p.volume_acceleration || null;
@@ -6395,7 +6395,7 @@ function _picksTableInner(picks, cols) {
             return '<td class="num" style="color:var(--text-dim)" title="Volume loading (Binance)...">...</td>';
           }
         }
-        return '<td class="num" style="color:#6b7280" title="Volume ratio not in pick payload; lazy fill only for *USDT/*USDC on Binance.">-</td>';
+        return '<td class="num" style="color:#6b7280" title="Volume ratio not in pick payload. Crypto: lazy-filled from Binance. Non-crypto: enriched from yfinance by dashboard generator (forex may lack volume).">-</td>';
       }
       if (c.key === 'regime_at_entry') {
         const reg = p.regime_at_entry || p.regime_trend_direction || p.hmm_regime || p.regime_at_signal || window._marketRegime || '';
