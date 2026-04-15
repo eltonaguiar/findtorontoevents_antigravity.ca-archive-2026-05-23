@@ -7,7 +7,7 @@
 ## What was changed
 
 - Reordered `buildVerifiedEdgeIndex()` so `goldenCombos` and `verifiedStrats` are built first, then `trackCombos` and `trackStrats` are derived from those finalized indexes.
-- Reordered `getVerifiedTier()` to initialize `idx`, `s`, `sym`, and `combo_key` before any use.
+- Reordered `getVerifiedTier()` so index/key values are initialized before any access that depends on them.
 - Removed unreachable code path by moving tier checks into a single reachable flow (`GOLDEN`/`VERIFIED` first, then `TRACK`, then `null`).
 
 ## How it was verified
