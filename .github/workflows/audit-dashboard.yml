@@ -18,7 +18,7 @@ name: Unified Audit Dashboard
 
 concurrency:
   group: dashboard-publish
-  cancel-in-progress: false  # queue new runs instead of cancelling — cancellation was preventing completion
+  cancel-in-progress: false  # queue new runs instead of cancelling ÔÇö cancellation was preventing completion
 
 permissions:
   contents: write
@@ -33,19 +33,19 @@ jobs:
     # to pick up peer template.html edits during the 45-min window per the 2026-04-05
     # bug-fix comment below). Timeline of the fatal run 24292849309:
     #   22:17:48Z job start
-    #   22:17 → 22:48 (30.5 min)  steps 1-19: data gen + HTML build + JS validation → SUCCESS
-    #   22:48 → 22:59 (11 min)    commit step git dance: fetch/add/stash/rebase/stash-pop
-    #                             with 11 conflict files → resolution via checkout --ours
+    #   22:17 ÔåÆ 22:48 (30.5 min)  steps 1-19: data gen + HTML build + JS validation ÔåÆ SUCCESS
+    #   22:48 ÔåÆ 22:59 (11 min)    commit step git dance: fetch/add/stash/rebase/stash-pop
+    #                             with 11 conflict files ÔåÆ resolution via checkout --ours
     #   22:59:29Z                 generator re-run starts
     #   23:02:48Z                 job hits 45-min timeout window
     #   23:03:03Z                 ##[error]The operation was canceled
     #                             (generator killed mid-regeneration at ~3.5 min into re-run)
-    #   Step 21 "Deploy to all 3 FTP sites in parallel" → SKIPPED (prior step cancelled)
+    #   Step 21 "Deploy to all 3 FTP sites in parallel" ÔåÆ SKIPPED (prior step cancelled)
     #   Live site stale from 2026-04-10 21:21Z (last successful deploy) to 2026-04-11 20:35Z
     #
     # Bumping to 60 minutes gives the existing flow ~15 min of headroom so the generator
     # re-run + git push 5-retry loop can complete even when the pre-generator rebase dance
-    # takes its full 11 minutes. No logic changes — minimal surgical fix.
+    # takes its full 11 minutes. No logic changes ÔÇö minimal surgical fix.
 
     steps:
       - name: Checkout
@@ -155,12 +155,25 @@ jobs:
 
       - name: Run Hyro QuanBridge (refresh regime + ensemble + risk gate)
         id: hyro_quan_bridge
-        run: python tools/hyro_quan_bridge.py --symbols BTCUSDT ETHUSDT SOLUSDT BNBUSDT --save --verbose || echo "Hyro QuanBridge failed (non-fatal)"
+        run: python tools/hyro_quan_bridge.py --symbols BTCUSDT ETHUSDT SOLUSDT BNBUSDT --save --verbose
         continue-on-error: true
 
       - name: Run Hyro enhanced scoring (technical indicators on picks)
         id: hyro_enhanced_scoring
-        run: python alpha_engine/hyrotrader_enhanced_scoring.py || echo "Hyro enhanced scoring failed (non-fatal)"
+        run: python alpha_engine/hyrotrader_enhanced_scoring.py
+        continue-on-error: true
+
+      - name: Hyro pipeline outcome (must not silently look healthy when steps fail)
+        if: always()
+        run: |
+          set -e
+          h1="${{ steps.hyro_quan_bridge.outcome }}"
+          h2="${{ steps.hyro_enhanced_scoring.outcome }}"
+          echo "hyro_quan_bridge=$h1 hyro_enhanced_scoring=$h2"
+          if [ "$h1" != "success" ] || [ "$h2" != "success" ]; then
+            echo "::warning::Hyro refresh failed (quan_bridge=$h1 enhanced_scoring=$h2) — /audit Hyro JSON may be stale; check logs."
+            exit 1
+          fi
         continue-on-error: true
 
       - name: Run technical analyzer
@@ -312,7 +325,7 @@ jobs:
               console.error(file + ': git conflict markers found!');
               errors++;
             }
-            // Extract and syntax-check small script blocks (skip large ones — new Function chokes on 700K+ inline JS)
+            // Extract and syntax-check small script blocks (skip large ones ÔÇö new Function chokes on 700K+ inline JS)
             const regex = /<script[^>]*>([\s\S]*?)<\/script>/g;
             let m, i = 0;
             while ((m = regex.exec(html)) !== null) {

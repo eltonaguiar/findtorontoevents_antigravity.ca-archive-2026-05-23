@@ -1652,6 +1652,7 @@ function _applyGlobalSportsFilter() {
   if (filtered > 0 && typeof console !== 'undefined' && console.log) {
     console.log('[sports-filter] dropped ' + filtered + ' SPORTS picks at data load');
   }
+  if (typeof buildVerifiedEdgeIndex === 'function') buildVerifiedEdgeIndex();
 }
 _applyGlobalSportsFilter();
 
@@ -1696,27 +1697,34 @@ function buildVerifiedEdgeIndex() {
   function calcStats(pnls) {
     var n = pnls.length;
     if (!n) return null;
-    var wins = 0, gp = 0, gl = 0, sum = 0;
+    var wins = 0, losses = 0, flats = 0, gp = 0, gl = 0, sum = 0;
     for (var j = 0; j < n; j++) {
       var v = pnls[j];
       sum += v;
-      if (v > 0) { wins++; gp += v; } else { gl += -v; }
+      if (v > 0) { wins++; gp += v; }
+      else if (v < 0) { losses++; gl += -v; }
+      else { flats++; }
     }
-    return { n: n, wr: wins / n * 100, pf: gl > 0 ? gp / gl : (gp > 0 ? 99 : 0), sum: sum };
+    var wr = wins / n * 100;
+    // PF only when at least one loss; all-win samples must not get PF=99 (optimistic GOLDEN).
+    var pf = null;
+    if (losses > 0) pf = gp / gl;
+    else if (wins === 0 && flats === n) pf = 0;
+    return { n: n, wins: wins, losses: losses, flats: flats, wr: wr, pf: pf, sum: sum };
   }
   var goldenCombos = {};  // "strategy||symbol" -> stats
   var verifiedStrats = {}; // strategy -> stats
   for (var ck in combo) {
     if (!combo.hasOwnProperty(ck)) continue;
     var cs = calcStats(combo[ck]);
-    if (cs && cs.n >= 5 && cs.wr >= 60 && cs.pf >= 2.0) {
+    if (cs && cs.n >= 5 && cs.losses >= 1 && cs.wr >= 60 && cs.pf != null && cs.pf >= 2.0) {
       goldenCombos[ck] = cs;
     }
   }
   for (var sk in strat) {
     if (!strat.hasOwnProperty(sk)) continue;
     var ss = calcStats(strat[sk]);
-    if (ss && ss.n >= 30 && ss.wr >= 55 && ss.pf >= 1.5) {
+    if (ss && ss.n >= 30 && ss.losses >= 1 && ss.wr >= 55 && ss.pf != null && ss.pf >= 1.5) {
       verifiedStrats[sk] = ss;
     }
   }
@@ -1726,7 +1734,7 @@ function buildVerifiedEdgeIndex() {
   for (var sk2 in strat) {
     if (!strat.hasOwnProperty(sk2)) continue;
     var so = calcStats(strat[sk2]);
-    if (so && so.n >= 30 && so.wr >= 50 && so.pf >= 1.3) {
+    if (so && so.n >= 30 && so.losses >= 1 && so.wr >= 50 && so.pf != null && so.pf >= 1.3) {
       stratOverallOk[sk2] = true;
     }
   }
@@ -1738,11 +1746,6 @@ function buildVerifiedEdgeIndex() {
     n_golden_combos: Object.keys(goldenCombos).length,
     n_verified_strats: Object.keys(verifiedStrats).length
   };
-  if (typeof console !== 'undefined' && console.log) {
-    console.log('[verified-edge] indexed ' + closed.length + ' closed picks -> '
-      + window._verifiedEdgeIndex.n_golden_combos + ' golden (strategy,symbol) combos, '
-      + window._verifiedEdgeIndex.n_verified_strats + ' verified strategies');
-  }
 }
 buildVerifiedEdgeIndex();
 
@@ -6553,7 +6556,7 @@ function _picksTableInner(picks, cols) {
     if (_vt.tier === 'GOLDEN') {
       _trClass = ' class="verified-edge-golden-row"';
       // If trStyle was set by _signalInsight/display_tier, keep it but layer the class
-    } else if (_vt.tier === 'VERIFIED' && !trStyle) {
+    } else if (_vt.tier === 'VERIFIED') {
       _trClass = ' class="verified-edge-verified-row"';
     }
     return `<tr${_trClass}${trStyle}>${tds}</tr>`;
@@ -6567,7 +6570,7 @@ const allActiveCols = [
   {key:'score',label:'Score', default:true},
   {key:'trust_score',label:'Trust', default:true, tip:'Trust Score (0-10). Combines: tier weight (0-7), freshness (+1), strategy edge (+1.5), regime alignment (+0.5). 8+ = HIGH (proven edge), 5-7 = MEDIUM (promising), 3-5 = LOW (early data). Prefer picks with Trust >= 5.'},
   {key:'_ic_regime',label:'Regime', default:true, tip:'Market regime at entry. BULL/BEAR/CHOPPY. Picks aligned with regime direction win more often.'},
-  {key:'verified_edge',label:'EDGE', default:true, tip:'VERIFIED EDGE tier. GOLDEN (crown) = this exact (strategy, symbol) combo has n>=5, WR>=60%, PF>=2.0 in the closed ledger AND the strategy overall is not decayed (n>=30, WR>=50%, PF>=1.3). VERIFIED (check) = the strategy overall is n>=30, WR>=55%, PF>=1.5 across all symbols. Blank = no verified track record on either the combo or the strategy. As of 2026-04-14 the closed ledger has 43 golden combos and 5 verified strategies, but typically 0 of the currently-active picks match either — this column makes that gap visible. See updates/2026-04-14-strategy-consistency-audit.md.'},
+  {key:'verified_edge',label:'EDGE', default:true, tip:'VERIFIED EDGE tier. GOLDEN / VERIFIED require at least one losing trade in the sample so profit factor is meaningful (all-win streaks never qualify). GOLDEN = (strategy,symbol) n>=5, WR>=60%, PF>=2.0 and strategy overall not decayed (n>=30, WR>=50%, PF>=1.3 with losses). VERIFIED = strategy-wide n>=30, WR>=55%, PF>=1.5 with losses. Blank = no qualifying track record. See updates/2026-04-14-strategy-consistency-audit.md.'},
   {key:'_ic_track',label:'Track', default:true, tip:'Track record. Shows strategy forward-test WR% if 5+ closed trades exist. Bold = symbol-specific data, italic = strategy-wide. Symbol-specific when available, falls back to strategy-wide. NOTE: for the raw strategy-wide forward WR with no symbol override, see the FWD WR column.'},
   {key:'strat_fwd_wr',label:'FWD WR', default:true, tip:'FORWARD WIN RATE (strat_fwd_wr). Strategy-wide forward-test win rate from real closed trades. This is the SAME value the HIGH CONVICTION filter reads for the Forward WR >= 50% (FOREX) / Forward WR >= 45% (base gate) thresholds. Sortable and filterable. Green >=55%, Yellow 45-55%, Red <45%.'},
   {key:'strat_fwd_trades',label:'FWD N', default:true, tip:'FORWARD TRADE COUNT (strat_fwd_trades). Number of closed trades this strategy has produced. Larger N = more reliable FWD WR. HC filter requires N>=5 for base gate.'},
