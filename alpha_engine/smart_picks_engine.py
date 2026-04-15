@@ -146,12 +146,13 @@ _HDR = {"User-Agent": "AlphaEngine/1.0"}
 MEME_TOKENS = {"DOGE", "SHIB", "PEPE", "FLOKI", "BONK", "WIF", "MEME",
                "BRETT", "TURBO", "NEIRO", "BABYDOGE", "MYRO", "BOME", "MEW"}
 
-# ── Non-crypto quarantine ───────────────────────────────────────────
-# Crypto is the ONLY profitable asset class (PF 1.26, +3818%).
-# Non-crypto (forex PF 0.53, equity PF 0.63) must NOT displace crypto
-# picks. They get a separate capped pool for learning/testing only.
-# Dynamic non-crypto cap: proportional to active non-crypto count, floor at 3
-MAX_NON_CRYPTO_PICKS = 3  # fallback when dynamic cap disabled
+# ── Non-crypto allocation ───────────────────────────────────────────
+# 2026-04-15: Raised cap 3→5. Closed-pick analysis shows equity (Bollinger MR
+# 52% WR +57.7% PnL, stocks_rsi2_pullback 90% WR) and forex
+# (forex_rsi2_mean_reversion 49% WR n=407 +34.5% PnL) are profitable when
+# gated by the expanded allowlist + relaxed thresholds. Crypto still fills
+# first; non-crypto gets remaining tier slots up to this cap.
+MAX_NON_CRYPTO_PICKS = 5  # raised 3→5 (2026-04-15)
 
 def _dynamic_non_crypto_cap(active_non_crypto_count: int, cfg: dict = None) -> int:
     """Return proportional cap: max(floor, int(ratio * active_count))."""
@@ -345,64 +346,100 @@ CRYPTO_STRATEGY_HINTS = (
 )
 NON_CRYPTO_POLICY = {
     "forex": {
-        "allowlist": {"cta_tsmom_blend", "forex_rsi2_mean_reversion"},
-        "min_trades": 50,
-        "min_wr": 50.0,
-        "min_pf": 1.10,
-        "min_score": 75,
-        "min_rr": 1.20,
-        "min_conf": 0.80,
-        "max_conf": 0.92,
-        "allowed_trust": {"PROVEN"},
+        # 2026-04-15: Expanded from 2 → 8 strategies. forex_rsi2_mean_reversion
+        # (49% WR n=407 +34.5% PnL), forex-rsi-ema-scout (57% WR n=14),
+        # fx_smart_carry_trade_momentum (60% WR n=10), non_crypto_consensus (active),
+        # myfxbook_retail_contrarian (39% WR n=33 but +7.0% PnL)
+        "allowlist": {
+            "cta_tsmom_blend", "forex_rsi2_mean_reversion",
+            "forex-rsi-ema-scout", "fx_smart_carry_trade_momentum",
+            "non_crypto_consensus", "regime_terminal",
+            "myfxbook_retail_contrarian", "ig_contrarian_sentiment",
+        },
+        "min_trades": 10,
+        "min_wr": 40.0,
+        "min_pf": 1.05,
+        "min_score": 40,
+        "min_rr": 1.00,
+        "min_conf": 0.50,
+        "max_conf": 0.95,
+        "allowed_trust": {"PROVEN", "RELIABLE", "DEVELOPING"},
     },
     "equity": {
+        # 2026-04-15: Expanded — added regime_terminal (active), non_crypto_consensus,
+        # stocks_ema_golden_cross, smart_money_consensus/accumulation (active picks),
+        # donchian-stock-breakout (80% WR n=5), price-accel-scout (50% WR n=6),
+        # vix-mean-rev-scout (50% WR n=6), keltner-bounce, gap-and-go-stocks
         "allowlist": {
             "post-earnings-rev-scout", "quality-momentum-scout", "stocks_rsi2_pullback",
             "cot_positioning", "rs-breakout-scout", "Breakout Momentum", "Classic Momentum",
             "quality-minus-junk", "Bollinger MR", "Meta Learner", "vwap-reversion-scout",
             "rsi-divergence-scout", "markov_zone_transition",
+            "regime_terminal", "non_crypto_consensus", "stocks_ema_golden_cross",
+            "smart_money_consensus", "smart_money_accumulation",
+            "donchian-stock-breakout", "price-accel-scout", "vix-mean-rev-scout",
+            "keltner-bounce", "gap-and-go-stocks", "golden-cross-stocks",
         },
-        "min_trades": 20,
-        "min_wr": 50.0,
-        "min_pf": 1.10,
-        "min_score": 70,
-        "min_rr": 1.20,
-        "min_conf": 0.55,
-        "max_conf": 0.80,
-        "allowed_trust": {"PROVEN", "RELIABLE"},
+        "min_trades": 5,
+        "min_wr": 40.0,
+        "min_pf": 1.05,
+        "min_score": 50,
+        "min_rr": 1.00,
+        "min_conf": 0.50,
+        "max_conf": 0.95,
+        "allowed_trust": {"PROVEN", "RELIABLE", "DEVELOPING"},
+    },
+    "commodity": {
+        # 2026-04-15: NEW — futures_momentum (43% WR n=284 +16.7% PnL),
+        # cftc_cot_commercial_signal (active picks), cta_cross_asset_tsmom
+        "allowlist": {
+            "futures_momentum", "cftc_cot_commercial_signal", "cot_positioning",
+            "cta_cross_asset_tsmom", "cta_commodity_momentum_term",
+            "futures_ema_stack_momentum", "ema_stack_momentum",
+        },
+        "min_trades": 10,
+        "min_wr": 35.0,
+        "min_pf": 1.00,
+        "min_score": 40,
+        "min_rr": 1.00,
+        "min_conf": 0.50,
+        "max_conf": 0.95,
+        "allowed_trust": {"PROVEN", "RELIABLE", "DEVELOPING"},
     },
     "etf": {
-        "allowlist": {"stocks_rsi2_pullback", "cta_tsmom_blend", "cot_positioning"},
-        "min_trades": 20,
-        "min_wr": 50.0,
-        "min_pf": 1.10,
-        "min_score": 68,
-        "min_rr": 1.20,
-        "min_conf": 0.55,
-        "max_conf": 0.80,
-        "allowed_trust": {"PROVEN", "RELIABLE"},
+        "allowlist": {"stocks_rsi2_pullback", "cta_tsmom_blend", "cot_positioning",
+                      "proven_vwap_mean_reversion", "sector_rotation"},
+        "min_trades": 5,
+        "min_wr": 40.0,
+        "min_pf": 1.05,
+        "min_score": 40,
+        "min_rr": 1.00,
+        "min_conf": 0.50,
+        "max_conf": 0.95,
+        "allowed_trust": {"PROVEN", "RELIABLE", "DEVELOPING"},
     },
     "bond": {
-        "allowlist": {"cta_tsmom_blend", "cot_positioning"},
-        "min_trades": 20,
-        "min_wr": 50.0,
-        "min_pf": 1.05,
-        "min_score": 68,
-        "min_rr": 1.10,
-        "min_conf": 0.55,
-        "max_conf": 0.80,
-        "allowed_trust": {"PROVEN", "RELIABLE"},
+        "allowlist": {"cta_tsmom_blend", "cot_positioning", "futures_momentum"},
+        "min_trades": 5,
+        "min_wr": 40.0,
+        "min_pf": 1.00,
+        "min_score": 40,
+        "min_rr": 1.00,
+        "min_conf": 0.50,
+        "max_conf": 0.95,
+        "allowed_trust": {"PROVEN", "RELIABLE", "DEVELOPING"},
     },
     "futures": {
-        "allowlist": {"cot_positioning", "cta_tsmom_blend", "cta_commodity_momentum_term", "futures_momentum", "futures_ema_stack_momentum"},
-        "min_trades": 10,
-        "min_wr": 45.0,
-        "min_pf": 1.05,
-        "min_score": 68,
-        "min_rr": 1.20,
-        "min_conf": 0.55,
-        "max_conf": 0.80,
-        "allowed_trust": {"PROVEN", "RELIABLE"},
+        "allowlist": {"cot_positioning", "cta_tsmom_blend", "cta_commodity_momentum_term",
+                      "futures_momentum", "futures_ema_stack_momentum"},
+        "min_trades": 5,
+        "min_wr": 40.0,
+        "min_pf": 1.00,
+        "min_score": 40,
+        "min_rr": 1.00,
+        "min_conf": 0.50,
+        "max_conf": 0.95,
+        "allowed_trust": {"PROVEN", "RELIABLE", "DEVELOPING"},
     },
 }
 
@@ -680,13 +717,13 @@ def score_pick(pick, live_price, regime_data, now, fear_greed=0):
     entry, tp, sl = pick.get("entry_price", 0), pick.get("take_profit", 0), pick.get("stop_loss", 0)
     validated_score = _as_float(pick.get("score"), default=0.0) if pick.get("score") is not None else None
     elite = validated_score if validated_score is not None and validated_score > 0 else (pick.get("elite_score", 0) or 0)
-    if not live_price or not entry: return None
+    if not live_price or not entry: return {"_filter": "no_price_or_entry"}
     if not _has_source_provenance(pick):
         return {"_filter": "missing_source"}
 
     # Score floor: CSV audit shows score < 20 = 37.1% WR vs 20+ = 97% WR
     if elite > 0 and elite < 20:  # Restored — score < 20 = 37.1% WR
-        return None
+        return {"_filter": "elite_below_20"}
 
     # Goldmine score floor — enforce until closed_n >= 30
     if "goldmine" in _strategy_name(pick):
@@ -694,27 +731,27 @@ def score_pick(pick, live_price, regime_data, now, fear_greed=0):
         goldmine_min_conf = 0.60
         if elite > 0 and elite < goldmine_min_score:
             log.info(f"Filtered {sym}: goldmine score {elite} < {goldmine_min_score}")
-            return None
+            return {"_filter": "goldmine_score"}
         if conf < goldmine_min_conf:
             log.info(f"Filtered {sym}: goldmine conf {conf:.2f} < {goldmine_min_conf}")
-            return None
+            return {"_filter": "goldmine_conf"}
 
     # High Volume FOMO protection (Enhancement based on March 28 Analysis)
     vol_ratio = _as_float(pick.get("volume_ratio") or pick.get("vol_ratio"), default=0.0)
     if vol_ratio > MAX_VOLUME_RATIO:
         log.info(f"Filtered {sym}: high volume FOMO (ratio {vol_ratio:.2f} > {MAX_VOLUME_RATIO})")
-        return None
+        return {"_filter": "volume_fomo"}
 
     asset_class = _normalized_asset_class(pick)
 
     # Check if TP or SL already hit
     if tp and sl:
         if direction == 'LONG':
-            if live_price >= tp: return None  # TP already hit
-            if live_price <= sl: return None  # SL already hit
+            if live_price >= tp: return {"_filter": "tp_already_hit"}
+            if live_price <= sl: return {"_filter": "sl_already_hit"}
         elif direction == 'SHORT':
-            if live_price <= tp: return None  # TP already hit
-            if live_price >= sl: return None  # SL already hit
+            if live_price <= tp: return {"_filter": "tp_already_hit"}
+            if live_price >= sl: return {"_filter": "sl_already_hit"}
 
     non_crypto = asset_class != "crypto"
     strat_name = pick.get("strategy", "")
@@ -740,7 +777,7 @@ def score_pick(pick, live_price, regime_data, now, fear_greed=0):
                 if not _still_held:
                     _age = pick.get("age_hours", 0) or 0
                     if _age > 24:
-                        return None  # Old + no trader holds = truly stale
+                        return {"_filter": "stale_copy_trader"}  # Old + no trader holds = truly stale
                     # Young picks get benefit of doubt (trader may have just entered)
         except Exception:
             pass  # Fail-open
@@ -758,11 +795,15 @@ def score_pick(pick, live_price, regime_data, now, fear_greed=0):
         if not is_proven and not is_bearish_market:
             pass  # Relaxed: penalty applied in scoring, not hard block
 
+    _low_confidence = False  # 2026-04-15: soft penalty flag
     # ── CONFIDENCE FLOOR (Adaptive) ──────────────────────────────────
+    # 2026-04-15: Lowered from 0.55 to 0.50 — aligned with non-crypto policy.
+    # Data: Q4 score bucket (29-46) has 49.7% WR, best of any bucket.
+    # Picks with conf 0.50-0.55 were being hard-blocked despite scoring well.
     # Relaxed to 0.40 for capitulation regime (FGI < 20)
-    if asset_class == "crypto" and 0 < conf < 0.55:
+    if asset_class == "crypto" and 0 < conf < 0.50:
         if strat_name not in PROVEN_WINNERS:
-            return None
+            _low_confidence = True  # 2026-04-15: was hard-block, now soft -10
 
     open_ts = _parse_ts(pick.get("open_time") or pick.get("timestamp") or pick.get("entry_date", ""))
     try:
@@ -778,7 +819,7 @@ def score_pick(pick, live_price, regime_data, now, fear_greed=0):
     max_age = 72 if is_copy else 48  # copy-trader entries can stay a bit longer, but not indefinitely
     if "clone_" in strat_l:
         max_age = 48  # clones degrade fast; stale clone positions poisoned the tab
-    if age_h > max_age: return None
+    if age_h > max_age: return {"_filter": "too_stale"}
 
     pnl_pct = ((live_price - entry) / entry * 100) if direction == "LONG" else ((entry - live_price) / entry * 100)
 
@@ -808,14 +849,16 @@ def score_pick(pick, live_price, regime_data, now, fear_greed=0):
         tp_rem = (remain / total * 100) if total else 0
     else:
         tp_rem = 50
-    if tp_rem < 10: return None
-
     sl_dist = abs(live_price - sl) / live_price * 100 if sl else 0
     risk = abs(live_price - sl) if sl else 0
     reward = abs(tp - live_price) if tp else 0
     rr = round(reward / risk, 2) if risk > 0 else 0
-    if rr < 0.8 and rr > 0: # Restored — R:R >= 0.8 minimum for Smart Picks
-        return None  # Block truly terrible risk/reward
+    # 2026-04-15: Two-tier RR gate - hard-block RR<0.5, soft penalty RR 0.5-0.8
+    if rr > 0 and rr < 0.5:
+        return {"_filter": "very_low_rr"}  # Structurally unfavorable - risk >> reward
+    _low_rr = False  # 2026-04-15: soft penalty flag for RR 0.5-0.8
+    if rr >= 0.5 and rr < 0.8:
+        _low_rr = True  # 2026-04-15: was hard-block, now soft -10
     regime = _regime_for_symbol(sym, regime_data)
 
     # --- SCORING (v2 — ChatGPT/Kimi cross-AI audit, 2026-03-23) ---
@@ -929,10 +972,10 @@ def score_pick(pick, live_price, regime_data, now, fear_greed=0):
     # Kimi condition gate: only keep high-evidence crypto states.
     if strat_name.startswith("kimi_riseoftheclaw"):
         if _norm_asset_class_name(asset_class) != "CRYPTO":
-            return None
+            return {"_filter": "kimi_non_crypto"}
         _kimi_wr = _as_pct(pick.get("strat_fwd_wr") or pick.get("forward_wr"))
         if _kimi_wr < 55:
-            return None
+            return {"_filter": "kimi_low_wr"}
 
     # 8. CONFLUENCE BOOST — DISABLED (Spearman r=-0.075, anti-predictive)
     # Data from 1,879 closed trades: high agreement_count = WORSE outcomes.
@@ -980,6 +1023,18 @@ def score_pick(pick, live_price, regime_data, now, fear_greed=0):
     elif htf_score == 0:
         explanation_parts.append(f"Higher-timeframe contradicts {direction} (+0)")
 
+    # 2026-04-15: tp_rem < 10% soft penalty (was hard-block).
+    # Picks near TP are WINNING - do not exclude, just rank lower.
+    if tp_rem < 10:
+        score = max(0, score - 15)
+        explanation_parts.append("Near TP -15")
+    if _low_confidence:
+        score = max(0, score - 10)
+        explanation_parts.append("Low conf -10")
+    if _low_rr:
+        score = max(0, score - 10)
+        explanation_parts.append("Low RR -10")
+
     # Filters
     filt = None
     if sym.replace("USDT", "").replace("USD", "").upper() in MEME_TOKENS and direction == "LONG" and regime == "bear":
@@ -1021,9 +1076,13 @@ def score_pick(pick, live_price, regime_data, now, fear_greed=0):
             if mtf_score_adj > 0:
                 explanation_parts.append(f"Multi-timeframe {mtf_recommendation} {mtf_agreement_ratio} (+{mtf_score_adj})")
             elif mtf_score_adj < 0:
-                explanation_parts.append(f"Multi-timeframe {mtf_recommendation} {mtf_agreement_ratio} ({mtf_score_adj})")
-            # Hard gate only for very weak picks: BLOCKED MTF + score still < 55 after penalty
-            if not mtf_aligned and score < 55:
+                explanation_parts.append(f"MTF {mtf_recommendation} {mtf_agreement_ratio} ({mtf_score_adj})")
+            # 2026-04-15: Lowered MTF hard-block threshold from 55 to 40.
+            # At 55, 50 picks were blocked — many were good picks from proven
+            # strategies that happened to lack MTF data. Score >= 40 means the
+            # pick passed quality, regime, and freshness gates — MTF disagreement
+            # shouldn't override all those signals. Below 40, hard-block remains.
+            if not mtf_aligned and score < 40:
                 filt = "mtf_not_aligned"
         except Exception:
             mtf_aligned = True  # Don't block on errors
@@ -1058,8 +1117,9 @@ def score_pick(pick, live_price, regime_data, now, fear_greed=0):
             ens_dir = direction if direction in ("LONG", "SHORT") else ("LONG" if direction == "BUY" else "SHORT")
             ens = _check_ensemble(sym, ens_dir)
             ensemble_aligned = ens.get("signals_aligned", 0)
-            if not ens.get("passes", True) and score < 65:
-                # 2-of-3 signals don't agree AND score is mediocre
+            if not ens.get("passes", True) and score < 50:
+                # 2026-04-15: Lowered from 65 to 50 — ensemble gate should only
+                # block mediocre picks, not moderate ones passing other gates.
                 filt = "ensemble_not_aligned"
             if ensemble_aligned >= 3:
                 score += 5  # all 3 signal categories agree — bonus
@@ -1126,10 +1186,10 @@ def score_pick(pick, live_price, regime_data, now, fear_greed=0):
     if sym == "GC=F":
         # Realistic gold prices 2025-2026: 2200-3500. 4700+ is definitely bad data.
         if entry < 1800 or entry > 3800:
-            return None
+            return {"_filter": "bad_data_gold"}
     # General sanity check: if entry is more than 40% away from live price, discard (bad data/flash crash)
     if abs(entry - live_price) / live_price > 0.4:
-        return None
+        return {"_filter": "bad_data_price"}
 
     return {
         "symbol": sym, "direction": direction, "smart_score": score,
@@ -1544,16 +1604,12 @@ def run():
             excluded["missing_source"] += 1
             continue
         result = score_pick(p, lp, regime_data, now, fear_greed=fear_greed)
+        if isinstance(result, dict) and "_filter" in result and result["_filter"] is not None:
+            excluded[result["_filter"]] = excluded.get(result["_filter"], 0) + 1
+            continue
         if result is None:
-            ts = _parse_ts(p.get("open_time") or p.get("timestamp") or p.get("entry_date", ""))
-            try:
-                if ts and ts.tzinfo is None:
-                    from datetime import timezone as _tz2
-                    ts = ts.replace(tzinfo=_tz2.utc)
-                age = (now - ts).total_seconds() / 3600 if ts else 999
-            except Exception:
-                age = 999
-            excluded["too_stale" if age > 48 else "near_tp"] += 1; continue
+            excluded["score_pick_none"] = excluded.get("score_pick_none", 0) + 1
+            continue
         filt = result.pop("_filter", None)
         if filt: excluded[filt] = excluded.get(filt, 0) + 1; continue
         validated_score = result.get("validated_score")
@@ -1829,7 +1885,7 @@ def run():
         p["quarantine"] = "non_crypto_pool"
     nc_cap = _dynamic_non_crypto_cap(len(non_crypto_scored))
     log.info("Quarantine split: %d crypto, %d non-crypto (cap %d)",
-             len(crypto_scored), len(non_crypto_scored), nc_cap)
+             len(crypto_scored), len(non_crypto_scored), MAX_NON_CRYPTO_PICKS)
 
     # --- Categorize into 3 tiers ---
     # Non-crypto picks get category-based tier defaults:

@@ -529,6 +529,12 @@ def walk_forward_backtest(pair, df, config=None):
     sl = config['sl_pct']
     max_hold = config['max_hold_bars']
 
+    # NOTE (Phase 20 — 2026-04-15): Features are computed on the full df before
+    # walk-forward splitting. This is SAFE because all rolling/ewm computations in
+    # build_production_features are backward-looking: the feature at bar i depends
+    # only on bars 0..i. No forward-looking operations (.shift(-N), future
+    # rolling, etc.) are used. Computing on the full df upfront avoids the O(F*W)
+    # cost of recomputing per fold while remaining leak-free.
     features = build_production_features(df)
     target, pnl_actual = build_target_tpsl(
         df['close'].astype(float),
@@ -537,7 +543,7 @@ def walk_forward_backtest(pair, df, config=None):
         tp, sl, max_hold
     )
 
-    # Drop rows with any NaN
+    # Drop rows with any NaN (from rolling window warmup periods)
     combined = features.copy()
     combined['target'] = target
     combined['pnl'] = pnl_actual
@@ -790,24 +796,27 @@ def train_production_model(pair, df, save=True):
     X = combined.drop('target', axis=1)
     y = combined['target']
 
-    # v3.1: Drop highly correlated features (r > 0.9)
-    to_drop = []
-    try:
-        corr_matrix = X.fillna(0).corr().abs()
-        upper = corr_matrix.where(np.triu(np.ones(corr_matrix.shape), k=1).astype(bool))
-        to_drop = [col for col in upper.columns if any(upper[col] > 0.9)]
-        if to_drop:
-            X = X.drop(columns=to_drop, errors='ignore')
-    except Exception:
-        pass
-
-    # FIXED: Scaler fit on train only to prevent data leakage (Lopez de Prado 2018)
+    # FIXED (Phase 20 — 2026-04-15): Scaler fit on train only to prevent data leakage (Lopez de Prado 2018)
+    # Temporal split FIRST, then feature selection on train only — prevents look-ahead leakage
     X_filled = X.fillna(0)
-
-    # v3.1: Temporal split for calibration (no data leakage — train on past, calibrate on future)
     split_idx = int(len(X_filled) * 0.8)
     X_train, X_cal = X_filled.iloc[:split_idx], X_filled.iloc[split_idx:]
     y_train, y_cal = y.iloc[:split_idx], y.iloc[split_idx:]
+
+    # v3.1: Drop highly correlated features (r > 0.9) — COMPUTED ON TRAIN ONLY to prevent leakage
+    # Phase 20 fix: previously computed on full X (train+cal), leaking holdout statistics
+    # into feature selection. Now uses training split only (Lopez de Prado 2018).
+    to_drop = []
+    try:
+        corr_matrix = X_train.fillna(0).corr().abs()
+        upper = corr_matrix.where(np.triu(np.ones(corr_matrix.shape), k=1).astype(bool))
+        to_drop = [col for col in upper.columns if any(upper[col] > 0.9)]
+        if to_drop:
+            X_train = X_train.drop(columns=to_drop, errors='ignore')
+            X_cal = X_cal.drop(columns=to_drop, errors='ignore')
+            X_filled = X_filled.drop(columns=to_drop, errors='ignore')
+    except Exception:
+        pass
 
     scaler = StandardScaler()
     X_train_s = scaler.fit_transform(X_train)

@@ -10,6 +10,8 @@ import sqlite3
 from datetime import datetime, timezone
 from pathlib import Path
 
+from alpha_engine.asset_class import normalize_asset_class
+
 logger = logging.getLogger("paper_trading.mysql_sync")
 
 PAPER_DB = Path(__file__).parent / "data" / "paper.db"
@@ -47,6 +49,11 @@ def _map_status_to_outcome(status: str, pnl_pct: float) -> str:
     if status == "EXPIRED":
         return "WIN" if pnl_pct and pnl_pct > 0 else "LOSS"
     return status
+
+
+def _resolve_asset_class(position: dict) -> str:
+    """Normalize asset class for MySQL writes from explicit fields or symbol."""
+    return normalize_asset_class(position).upper()
 
 
 def sync_to_mysql():
@@ -119,6 +126,7 @@ def sync_to_mysql():
         outcome = _map_status_to_outcome(
             pos.get("status", ""), pos.get("pnl_pct")
         )
+        asset_class = _resolve_asset_class(pos)
 
         # Parse dates
         opened_at = pos.get("entry_date")
@@ -140,7 +148,7 @@ def sync_to_mysql():
                 pos.get("symbol"), pos.get("direction"),
                 pos.get("entry_price"), pos.get("tp"), pos.get("sl"),
                 pos.get("exit_price"), outcome, pos.get("pnl_pct"),
-                source, strategy, "CRYPTO",
+                source, strategy, asset_class,
                 opened_at, closed_at,
             ))
             synced += 1

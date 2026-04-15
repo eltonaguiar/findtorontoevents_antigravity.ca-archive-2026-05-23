@@ -953,7 +953,7 @@ a:hover { text-decoration: underline; }
   <button class="tab-btn active" data-tab="overview">Overview</button>
   <button class="tab-btn tab-btn-active-gold" data-tab="active" id="btn-jump-active" title="View Active Picks - your live positions">&#x2B50; Active Picks</button>
   <button class="tab-btn" data-tab="verifiedalpha" style="color:#22d3ee;background:linear-gradient(135deg,rgba(34,211,238,0.16),rgba(14,165,233,0.08));border:1px solid rgba(34,211,238,0.3);border-radius:6px;font-weight:700">Verified Alpha</button>
-  <button class="tab-btn" data-tab="smartpicks" style="color:#f59e0b;background:linear-gradient(135deg,rgba(245,158,11,0.15),rgba(239,68,68,0.08));border:1px solid rgba(245,158,11,0.3);border-radius:6px;font-weight:700">&#x1F9E0; Smart Picks</button>
+  <button class="tab-btn" data-tab="smartpicks" style="color:#f59e0b;background:linear-gradient(135deg,rgba(245,158,11,0.15),rgba(239,68,68,0.08));border:1px solid rgba(245,158,11,0.3);border-radius:6px;font-weight:700" title="AI-curated high-conviction picks. Our ML pipeline scores each signal across 5 dimensions (ML model, forward WR, confidence calibration, regime alignment, trust scoring) and only surfaces picks that have historically led to profitable trades. Hover the ? icon inside for full details.">&#x1F9E0; Smart Picks</button>
   <!-- BTC Audit tab removed v101 — not providing value, cluttering UI -->
   <button class="tab-btn" data-tab="closed">Closed Picks</button>
   <a href="portfolio_history.html" class="tab-btn" style="text-decoration:none;color:#a78bfa;display:inline-flex;align-items:center;gap:4px;background:linear-gradient(135deg,rgba(167,139,250,0.15),rgba(167,139,250,0.08));border:1px solid rgba(167,139,250,0.3);border-radius:6px;" title="Portfolios &amp; Funds - 30 simulated portfolios, strategy funds, forward-test tracking">Portfolios</a>
@@ -1056,7 +1056,39 @@ a:hover { text-decoration: underline; }
 </div>
 <div id="tab-smartpicks" class="tab-content">
   <div id="smart-picks-container" style="padding:8px 0">
-    <h2 style="margin-bottom:8px;color:#f59e0b">&#x1F9E0; Smart Picks <span style="font-size:12px;color:var(--text-dim);font-weight:400" id="smart-picks-timestamp">Loading...</span></h2>
+    <h2 style="margin-bottom:8px;color:#f59e0b;position:relative;display:inline-flex;align-items:center;gap:6px">&#x1F9E0; Smart Picks
+      <span id="sp-info-icon" style="display:inline-flex;align-items:center;justify-content:center;width:20px;height:20px;border-radius:50%;background:rgba(245,158,11,0.18);border:1px solid rgba(245,158,11,0.4);color:#f59e0b;font-size:12px;font-weight:700;cursor:help;user-select:none;flex-shrink:0" onmouseenter="document.getElementById('sp-tooltip').style.display='block'" onmouseleave="document.getElementById('sp-tooltip').style.display='none'" onclick="var t=document.getElementById('sp-tooltip');t.style.display=t.style.display==='block'?'none':'block'">?</span>
+      <span style="font-size:12px;color:var(--text-dim);font-weight:400" id="smart-picks-timestamp">Loading...</span>
+      <!-- Smart Picks Tooltip -->
+      <div id="sp-tooltip" style="display:none;position:absolute;top:100%;left:0;z-index:100;width:min(520px,90vw);background:var(--card);border:1px solid rgba(245,158,11,0.35);border-radius:10px;padding:18px 20px;box-shadow:0 8px 32px rgba(0,0,0,0.5);font-size:13px;font-weight:400;color:var(--text);line-height:1.6;margin-top:8px" onmouseenter="this.style.display='block'" onmouseleave="this.style.display='none'">
+        <!-- Simple explanation -->
+        <div style="margin-bottom:14px">
+          <div style="font-size:14px;font-weight:700;color:#f59e0b;margin-bottom:6px">&#x1F4A1; In Simple Terms</div>
+          <div style="color:#e2e8f0">Smart Picks are our <strong>highest-conviction trade ideas</strong>. Instead of showing you every signal, our AI analyzes thousands of data points &mdash; past performance, market conditions, strategy track records &mdash; and only surfaces the picks that have historically led to profitable trades. Think of it as a filter that learns from every trade we&rsquo;ve ever made to find patterns that actually make money.</div>
+        </div>
+        <div style="border-top:1px solid var(--border);margin:0 -20px;padding:0 20px"></div>
+        <!-- Technical explanation -->
+        <div style="margin-top:14px">
+          <div style="font-size:14px;font-weight:700;color:#a78bfa;margin-bottom:6px">&#x2699;&#xFE0F; Technical Details</div>
+          <div style="color:#cbd5e1;font-size:12px">
+            Each pick passes through a <strong>multi-layer scoring pipeline</strong> trained on 3,500+ closed trades:
+            <ul style="margin:8px 0 6px 0;padding-left:18px;list-style:none">
+              <li style="margin-bottom:4px"><span style="color:#f59e0b">&#x2588;</span> <strong>ML Score (0-25 pts)</strong> &mdash; XGBoost model (IC=+0.33) trained on 40+ features including volatility regime, orderbook imbalance, and cross-asset correlations</li>
+              <li style="margin-bottom:4px"><span style="color:#3b82f6">&#x2588;</span> <strong>Forward Walk-Forward WR (0-40 pts)</strong> &mdash; Out-of-sample win rate from rolling 30-day windows. Strategies must prove they win on <em>unseen</em> data, not just backtests</li>
+              <li style="margin-bottom:4px"><span style="color:#22c55e">&#x2588;</span> <strong>Confidence Calibration (0-20 pts)</strong> &mdash; Sweet spot is 0.60-0.85. Over-confident signals (&gt;0.90) are penalized &mdash; our data shows they have 19.5% WR</li>
+              <li style="margin-bottom:4px"><span style="color:#ec4899">&#x2588;</span> <strong>Regime Alignment</strong> &mdash; Is the pick&rsquo;s direction consistent with the current macro regime (bull/bear/neutral)?</li>
+              <li style="margin-bottom:4px"><span style="color:#8b5cf6">&#x2588;</span> <strong>Trust &amp; Source Scoring</strong> &mdash; Each source system and strategy has a data-driven trust score based on realized P&amp;L across hundreds of trades</li>
+            </ul>
+            <div style="margin-top:6px;padding:8px 10px;background:rgba(239,68,68,0.08);border-radius:6px;border-left:3px solid #ef4444">
+              <strong style="color:#fca5a5">Hard gates</strong> then filter out: SCALP mode (24.8% WR), panic-health entries, strategies with &lt;35% forward WR, direction conflicts, and 80+ permanently killed strategies identified through continuous monitoring.
+            </div>
+            <div style="margin-top:8px;padding:8px 10px;background:rgba(34,197,94,0.08);border-radius:6px;border-left:3px solid #22c55e">
+              <strong style="color:#86efac">Forward-validated bypass:</strong> Strategies with &#x2265;20 trades and &#x2265;50% forward WR can qualify even if their composite score is below the threshold &mdash; real results outweigh theoretical scoring.
+            </div>
+          </div>
+        </div>
+      </div>
+    </h2>
     <div style="background:rgba(245,158,11,0.08);border:1px solid rgba(245,158,11,0.3);border-radius:8px;padding:10px 14px;margin-bottom:12px;font-size:12px;color:#fbbf24">
       <strong>&#x2139; How Smart Picks Work:</strong> Every scan cycle, our engine scores all active picks on 6 dimensions:
       Direction matches regime (25%), Quality score (35%), Freshness (15%), TP upside remaining (15%), Higher-timeframe alignment (10%), <strong style="color:#22c55e">Proven Winner Boost (+8-15pts)</strong>.
@@ -9881,7 +9913,7 @@ function applySmartPicks() {
   _smartPickState.keySet = new Set(spKeyArr);
 
   var assetEl = document.getElementById('f-asset');
-  if (assetEl) assetEl.value = 'CRYPTO';
+  if (assetEl) assetEl.value = '';  // Show all asset classes (not just crypto)
   var dirEl = document.getElementById('f-dir');
   if (dirEl) dirEl.value = '';
   var ageEl = document.getElementById('f-age');
@@ -10283,8 +10315,6 @@ function loadSmartPicks() {
       var entry = smartPickNum(p.entry_price, 0);
       var age = smartPickNum(p.age_hours, 999);
       var status = String(p._resolved_live || p.status || p.outcome || '').toUpperCase();
-      var asset = String(p.asset_class || '').toUpperCase();
-      if (asset !== 'CRYPTO') return false;
       if (typeof isBlockedSystem === 'function' && isBlockedSystem(p.source_system)) return false;
       if (entry <= 0 || entry > 1000000) return false;
       if (status === 'TP_HIT' || status === 'SL_HIT') return false;

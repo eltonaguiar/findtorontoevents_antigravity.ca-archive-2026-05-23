@@ -1479,40 +1479,52 @@ footer { margin-top: 32px; padding-top: 20px; border-top: 1px solid var(--border
 
     var regimeColors = {TRENDING:'#22c55e', MEAN_REVERSION:'#3b82f6', RANDOM:'#6b7280'};
     var html = '';
+    var voteDetailHtml = '';
     keys.forEach(function(sym) {
       var s = symbols[sym];
       var regime = s.regime || 'RANDOM';
       var hurst = (s.hurst || 0).toFixed(3);
-      var ens = s.ensemble;
+      var ens = s.ensemble || {};
       var setup = s.trade_setup;
       var regColor = regimeColors[regime] || '#6b7280';
+      var consMet = s.consensus_met;
+      var bVotes = s.buy_votes || 0;
+      var sVotes = s.sell_votes || 0;
+      var totalAct = s.active_votes || 0;
+      var totalAll = s.total_votes || 0;
 
-      if (!ens) {
-        html += '<tr style="opacity:0.55"><td>' + sym + '</td>'
-          + '<td><span style="color:' + regColor + ';font-weight:700">' + regime + '</span></td>'
-          + '<td>' + hurst + '</td>'
-          + '<td style="color:var(--dim);font-style:italic">No consensus (' + (s.active_votes||0) + '/' + (s.total_votes||0) + ')</td>'
-          + '<td>—</td><td>—</td><td>—</td><td>—</td><td>—</td><td>—</td><td>—</td>'
-          + '<td style="font-size:0.72rem;color:var(--dim)">—</td></tr>';
-        return;
-      }
-
-      var dir = ens.direction || '?';
-      var dirColor = dir === 'BUY' ? '#22c55e' : '#ef4444';
+      var dir = ens.direction || '—';
+      var dirColor = dir === 'BUY' ? '#22c55e' : dir === 'SELL' ? '#ef4444' : 'var(--dim)';
       var cons = ((ens.consensus_pct||0)*100).toFixed(0) + '%';
       var conf = ((ens.avg_confidence||0)*100).toFixed(1) + '%';
-      var mode = setup ? setup.mode : '?';
-      var entry = setup ? setup.entry_price.toFixed(2) : '-';
-      var tp = setup ? setup.take_profit.toFixed(2) : '-';
-      var sl = setup ? setup.stop_loss.toFixed(2) : '-';
-      var rr = setup ? setup.rr_ratio.toFixed(1) : '-';
+      var mode = setup ? setup.mode : '—';
+      var entry = setup ? setup.entry_price.toFixed(2) : '—';
+      var tp = setup ? setup.take_profit.toFixed(2) : '—';
+      var sl = setup ? setup.stop_loss.toFixed(2) : '—';
+      var rr = setup ? setup.rr_ratio.toFixed(1) : '—';
       var strats = (ens.strategies_agreed || []).join(', ');
+      var rowOpacity = consMet ? '1' : '0.65';
+      var rowBg = consMet ? 'rgba(168,85,247,0.06)' : 'transparent';
 
-      html += '<tr style="background:rgba(168,85,247,0.06)">'
+      // Edge badge: Strong (consensus met), Developing (votes but no consensus), None
+      var edgeBadge;
+      if (consMet) {
+        edgeBadge = '<span style="background:#166534;color:#4ade80;padding:1px 6px;border-radius:3px;font-size:0.72rem;font-weight:700">Strong</span>';
+      } else if (totalAct > 0) {
+        edgeBadge = '<span style="background:#78350f;color:#fbbf24;padding:1px 6px;border-radius:3px;font-size:0.72rem;font-weight:700">Developing</span>';
+      } else {
+        edgeBadge = '<span style="color:var(--dim);font-size:0.72rem">None</span>';
+      }
+
+      // Votes column: B/S/Total
+      var votesStr = '<span style="color:#22c55e">' + bVotes + '</span>/<span style="color:#ef4444">' + sVotes + '</span>/<span style="color:var(--dim)">' + totalAll + '</span>';
+
+      html += '<tr style="opacity:' + rowOpacity + ';background:' + rowBg + '">'
         + '<td><strong>' + sym + '</strong></td>'
         + '<td><span style="color:' + regColor + ';font-weight:700">' + regime + '</span></td>'
         + '<td>' + hurst + '</td>'
         + '<td><span style="color:' + dirColor + ';font-weight:800;font-size:0.95rem">' + dir + '</span></td>'
+        + '<td class="mono">' + votesStr + '</td>'
         + '<td>' + cons + '</td>'
         + '<td>' + conf + '</td>'
         + '<td><span style="background:#1e1b4b;color:#a78bfa;padding:1px 6px;border-radius:3px;font-size:0.75rem">' + mode + '</span></td>'
@@ -1520,10 +1532,25 @@ footer { margin-top: 32px; padding-top: 20px; border-top: 1px solid var(--border
         + '<td class="mono" style="color:#22c55e">' + tp + '</td>'
         + '<td class="mono" style="color:#ef4444">' + sl + '</td>'
         + '<td>' + rr + '</td>'
+        + '<td>' + edgeBadge + '</td>'
         + '<td style="font-size:0.72rem;color:var(--dim);max-width:200px;overflow:hidden;text-overflow:ellipsis">' + strats + '</td>'
         + '</tr>';
+
+      // Vote detail expandable section
+      if (s.vote_detail && s.vote_detail.length > 0) {
+        voteDetailHtml += '<div style="margin-bottom:6px"><strong style="color:#a855f7;font-size:0.8rem">' + sym + '</strong>: ';
+        s.vote_detail.forEach(function(v) {
+          var vColor = v.direction === 'BUY' ? '#22c55e' : '#ef4444';
+          voteDetailHtml += '<span style="color:' + vColor + ';font-size:0.72rem;margin-right:8px">' + v.strategy + ' (' + v.direction + ' ' + (v.confidence*100).toFixed(0) + '%)</span>';
+        });
+        voteDetailHtml += '</div>';
+      }
     });
     tbody.innerHTML = html;
+    var voteDetailEl = document.getElementById('quan-vote-detail');
+    if (voteDetailEl && voteDetailHtml) {
+      voteDetailEl.innerHTML = '<details style="margin-top:8px"><summary style="cursor:pointer;color:#a855f7;font-size:0.8rem;font-weight:700">Vote Breakdown by Symbol</summary><div style="margin-top:8px;padding:8px;background:rgba(0,0,0,0.2);border-radius:6px">' + voteDetailHtml + '</div></details>';
+    }
   }).catch(function(e) {
     statusEl.textContent = 'QuanEngine data not available. Run: python tools/hyro_quan_bridge.py --save';
   });

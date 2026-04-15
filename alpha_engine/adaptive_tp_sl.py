@@ -33,6 +33,8 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Optional
 
+from alpha_engine.tpsl_policy import TP_SL_POLICY, get_tpsl_policy
+
 # ---------------------------------------------------------------------------
 # Paths
 # ---------------------------------------------------------------------------
@@ -54,22 +56,19 @@ MAX_TP_PCT = 0.15             # 15% cap
 MIN_SL_PCT = 0.003            # 0.3% floor
 MAX_SL_PCT = 0.10             # 10% cap
 
-# Default TP/SL by asset class (fractions)
+# Default TP/SL by asset class (fractions), derived from ATR-based policy.
 DEFAULTS = {
-    "crypto":    {"tp_pct": 0.03,  "sl_pct": 0.02},   # 3% TP, 2% SL — R:R 1.5 sweet spot (52.5% WR vs 28.4% at R:R 2.0+)
-    "forex":     {"tp_pct": 0.003, "sl_pct": 0.002},   # 0.3% TP, 0.2% SL
-    "equity":    {"tp_pct": 0.03,  "sl_pct": 0.02},    # 3% TP, 2% SL
-    "stock":     {"tp_pct": 0.03,  "sl_pct": 0.02},
-    "etf":       {"tp_pct": 0.02,  "sl_pct": 0.015},   # 2% TP, 1.5% SL — ETFs move slower than single stocks
-    "commodity": {"tp_pct": 0.025, "sl_pct": 0.018},
-    "futures":   {"tp_pct": 0.025, "sl_pct": 0.018},
-    "on-chain":  {"tp_pct": 0.03,  "sl_pct": 0.02},   # Tightened to R:R 1.5 sweet spot
+    category: {
+        "tp_pct": round(get_tpsl_policy(category)["tp_pct"], 6),
+        "sl_pct": round(get_tpsl_policy(category)["sl_pct"], 6),
+    }
+    for category in TP_SL_POLICY
 }
 
 # Default ATR % by category (for normalization fallback)
 DEFAULT_ATR_PCT = {
-    "crypto": 3.0, "forex": 0.3, "equity": 1.5, "stock": 1.5, "etf": 1.2,
-    "commodity": 2.0, "futures": 1.8, "on-chain": 3.0,
+    category: float(policy["default_atr_pct"])
+    for category, policy in TP_SL_POLICY.items()
 }
 
 # In-memory cache of adaptive levels (loaded from JSON or computed)
@@ -767,7 +766,7 @@ def get_optimal_tp_sl(
 
     # 3. Defaults
     if tp_pct is None:
-        defaults = DEFAULTS.get(norm_cat, DEFAULTS["crypto"])
+        defaults = get_tpsl_policy(norm_cat)
         tp_pct = defaults["tp_pct"]
         sl_pct = defaults["sl_pct"]
         source = "default"

@@ -28,7 +28,7 @@ Phase 5 additions (2026-03-17) -- FEATURES FROM REAL DATA:
   Time-of-day features (from timestamp):
     hour_sin, hour_cos, day_of_week, is_weekend, hour_x_vol
   Volatility/trade features (from entry/TP/SL/pnl):
-    sl_distance_pct, tp_distance_pct, direction_encoded
+    sl_distance_pct, tp_distance_pct, direction_market_alignment
   Outcome features REMOVED in Phase 11 (caused AUC=1.0 overfitting):
     entry_vs_optimal, hold_duration_hours, mfe_pct, mae_pct
     These leaked future info -- moved to LEAKY_FEATURES exclusion set.
@@ -348,7 +348,7 @@ class MLSignalRanker:
         # risk_reward DROPPED (Phase 18): source proxy (quan_engine mean=2.03, live mean=1.62; source AUC=0.86)
         # atr_at_entry DROPPED (Phase 14): redundant (corr=1.0 with hour_x_vol)
         # regime_encoded DROPPED (Phase 14): zero importance, Boruta-rejected
-        "direction_encoded",    # LONG=1, SHORT=-1 (342/342) — NOTE: 84.7% importance, borderline source proxy (kept because removal drops AUC below random; see Phase 18 Round 5)
+        "direction_market_alignment",  # direction * btc_24h_trend: LONG+btc_up=+1, SHORT+btc_down=+1 (aligned). Replaces direction_encoded (Phase 20): old had 84.7% importance as market-direction proxy; interaction captures regime alignment instead.
         # === Trade structure features RE-ADDED (Phase 19 -- 2026-04-15) ===
         # Previously removed as source proxies (quan_engine had tiny SL/TP).
         # Now safe: quan_engine down-weighted 10x + closed_picks_fast.json provides
@@ -412,7 +412,7 @@ class MLSignalRanker:
         "williams_r",           # Williams %R 14 [-1, 0], default -0.5
         # === BTC correlation & regime features (Phase 17 -- strongest missing predictor) ===
         "btc_correlation",      # Correlation with BTC returns [-1, 1], default 0.8
-        "btc_24h_change_norm",  # BTC 24h price change / 10 (10%% cap) [-1, 1], default 0.0
+        "btc_24h_change_norm",  # BTC 24h price change / 10 (10% cap) [-1, 1], default 0.0 — KEPT (Phase 20): removing broke feature count alignment with cached models; also used for direction_market_alignment computation. NOTE: correlated with direction_market_alignment (component); clean up on next full retrain.
     ]
 
     CATEGORY_MAP = {"crypto": 0, "forex": 1, "stock": 2, "penny": 3, "meme": 4}
@@ -2368,6 +2368,14 @@ class MLSignalRanker:
                     _fng_val = 50.0
             _fng_gradient = _safe(_extra_dict.get("fng_gradient") or signal.get("fng_gradient"), 0.0)
             _fng_gradient = max(-1.0, min(1.0, _fng_gradient))
+            # direction_market_alignment: direction * btc_24h_trend, falls back to raw direction
+            # LONG+btc_up = positive (aligned), SHORT+btc_down = positive (aligned)
+            # LONG+btc_down = negative (misaligned), no btc data -> raw direction (graceful fallback)
+            _dir_val = self.DIRECTION_MAP.get(direction, 0)
+            _btc_raw = _safe(signal.get(btc_24h_change) or mf.get(btc_24h_change), None)
+            _btc_24h = max(-1.0, min(1.0, float(_btc_raw) / 10.0)) if _btc_raw is not None else None
+            _dma = (_dir_val * _btc_24h) if _btc_24h is not None else _dir_val  # direction_market_alignment
+
             feat = [
                 # === Core features ===
                 # category_encoded DROPPED (Phase 14)
@@ -2377,7 +2385,7 @@ class MLSignalRanker:
                 # risk_reward REMOVED (Phase 18): source proxy AUC=0.86
                 # atr_at_entry DROPPED (Phase 14): redundant with hour_x_vol
                 # regime_encoded DROPPED (Phase 14)
-                self.DIRECTION_MAP.get(direction, 0),  # direction_encoded
+                _dma,  # direction_market_alignment (computed above)
                 # === Strategy performance features REMOVED (Phase 18) ===
                 # _strat_wr, _strat_sharpe_norm, _strat_closed_norm removed — strategy identity proxies
                 # === Time-of-day features (Task 2) ===
@@ -2437,7 +2445,7 @@ class MLSignalRanker:
                 max(-1.0, min(0.0, _safe(signal.get("williams_r") or mf.get("williams_r"), -0.5))), # williams_r [-1, 0]
                 # === BTC correlation & regime features (Phase 17 -- strongest missing predictor) ===
                 max(-1.0, min(1.0, _safe(signal.get("btc_correlation") or mf.get("btc_correlation"), 0.8))),  # btc_correlation [-1, 1]
-                max(-1.0, min(1.0, _safe(signal.get("btc_24h_change") or mf.get("btc_24h_change"), 0.0) / 10.0)),  # btc_24h_change_norm [-1, 1] (10% cap)
+                max(-1.0, min(1.0, _safe(signal.get(btc_24h_change) or mf.get(btc_24h_change), 0.0) / 10.0)),  # btc_24h_change_norm [-1, 1] (10% cap) — KEPT (Phase 20): needed for feature count alignment + direction_market_alignment computation
             ]
 
             arr = np.array(feat, dtype=np.float64)

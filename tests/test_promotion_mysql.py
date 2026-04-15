@@ -76,3 +76,17 @@ def test_log_outcome_missing_fields_use_defaults():
     params = args[0][1]
     # strategy_id defaults to "unknown" when missing
     assert params[9] == "unknown"
+
+
+def test_log_outcome_infers_non_crypto_asset_class():
+    mock_conn = MagicMock()
+    mock_cursor = MagicMock()
+    mock_conn.cursor.return_value = mock_cursor
+    pick = {
+        "symbol": "AAPL", "direction": "LONG",
+        "entry_price": 100.0, "tp": 110.0, "sl": 95.0,
+        "strategy_id": "equity_strat", "opened_at": "2026-03-04T16:00:00",
+    }
+    log_outcome_to_mysql(mock_conn, pick, "WON", 110.0, 10.0)
+    params = mock_cursor.execute.call_args[0][1]
+    assert params[10] == "EQUITY"

@@ -28,6 +28,8 @@ from pathlib import Path
 from datetime import datetime, timezone, timedelta
 from typing import Dict, List, Optional
 
+from alpha_engine.asset_class import normalize_asset_class
+
 # ---------------------------------------------------------------------------
 # Paths & Constants
 # ---------------------------------------------------------------------------
@@ -106,7 +108,7 @@ def log_outcome_to_mysql(conn, pick: dict, outcome: str, exit_price: float, pnl_
         pick["symbol"], pick["direction"], pick["entry_price"],
         pick.get("tp"), pick.get("sl"), exit_price, outcome,
         round(pnl_pct, 4), "dna_genome", pick.get("strategy_id", "unknown"),
-        "CRYPTO", pick.get("opened_at"), _dt.now(timezone.utc),
+        normalize_asset_class(pick).upper(), pick.get("opened_at"), _dt.now(timezone.utc),
     )
     cur = conn.cursor()
     cur.execute(sql, params)
