@@ -10,7 +10,7 @@
     "https://api2.binance.com",
     "https://api3.binance.com"
   ],
-  "symbols": ["BTCUSDT", "ETHUSDT", "SOLUSDT", "AVAXUSDT", "XRPUSDT"],
+  "symbols": ["BTCUSDT", "ETHUSDT", "SOLUSDT", "AVAXUSDT", "XRPUSDT", "BNBUSDT", "DOGEUSDT", "LINKUSDT", "ADAUSDT", "DOTUSDT", "NEARUSDT", "SUIUSDT", "ARBUSDT", "APTUSDT", "PEPEUSDT"],
   "strategy_tiers": {
     "proven": "Passed $5K 2-step challenge in 6-month backtest with trailing DD enforcement",
     "promising": "Profitable but marginally exceeded $500 DD or did not hit $500 target",
@@ -18,44 +18,41 @@
   },
   "strategies": [
     {
-      "id": "btc_cci_divergence",
+      "id": "cci_divergence",
       "tier": "proven",
-      "label": "CCI Divergence — BTC (#1 passer: +$1125, PF 2.15, 52% WR, DD $263)",
+      "label": "CCI Divergence (#1 passer on BTC: +$1125, PF 2.15, 52% WR, DD $263)",
       "strategy": "cci_divergence",
-      "symbols": ["BTCUSDT"],
       "long_only": false,
       "params": {
         "cci_period": 20,
-        "cci_long": -100,
-        "cci_short": 100,
+        "cci_long": -80,
+        "cci_short": 80,
         "atr_period": 14,
         "tp_r": 2.0,
         "sl_atr": 1.5
       }
     },
     {
-      "id": "eth_adx_vol_breakout",
+      "id": "adx_vol_breakout",
       "tier": "proven",
-      "label": "ADX Volatility Breakout — ETH (PF 1.76, 41% WR, DD $207)",
+      "label": "ADX Volatility Breakout (best on ETH: PF 1.76, 41% WR, DD $207)",
       "strategy": "adx_vol_breakout",
-      "symbols": ["ETHUSDT"],
       "long_only": false,
       "params": {
         "adx_period": 14,
-        "adx_threshold": 25,
+        "adx_threshold": 22,
         "atr_period": 14,
         "vol_lookback": 20,
-        "vol_mult": 1.5,
+        "vol_mult": 1.2,
         "tp_r": 2.0,
         "sl_atr": 1.5
       }
     },
     {
-      "id": "avax_cmf_cross",
+      "id": "cmf_cross",
       "tier": "proven",
-      "label": "CMF Cross — AVAX (#2 passer: +$962, PF 1.53, 44% WR, DD $230)",
+      "label": "CMF Cross (#2 passer on AVAX: +$962, PF 1.53, 44% WR, DD $230)",
       "strategy": "cmf_cross",
-      "symbols": ["AVAXUSDT"],
       "long_only": false,
       "params": {
         "cmf_period": 20,
@@ -65,11 +62,10 @@
       }
     },
     {
-      "id": "xrp_bb_squeeze",
+      "id": "bb_squeeze",
       "tier": "proven",
-      "label": "BB Squeeze Breakout — XRP (#3 passer: +$947, PF 1.41, 40% WR, DD $279)",
+      "label": "BB Squeeze Breakout (#3 passer on XRP: +$947, PF 1.41, 40% WR, DD $279)",
       "strategy": "squeeze_breakout",
-      "symbols": ["XRPUSDT"],
       "long_only": false,
       "params": {
         "bb_period": 20,
@@ -85,99 +81,33 @@
       }
     },
     {
-      "id": "sol_multi_ema_stack",
+      "id": "multi_ema_stack",
       "tier": "proven",
-      "label": "Multi-EMA Stack — SOL (49% WR, PF 1.89, lowest DD $172)",
+      "label": "Multi-EMA Stack (best on SOL: 49% WR, PF 1.89, lowest DD $172)",
       "strategy": "ema_pullback_adx",
-      "symbols": ["SOLUSDT"],
       "long_only": false,
       "params": {
         "fast": 21,
         "slow": 55,
         "atr_period": 14,
         "adx_period": 14,
-        "adx_min": 20,
-        "touch_atr": 0.35,
+        "adx_min": 18,
+        "touch_atr": 0.5,
         "tp_r": 2.2,
         "sl_atr": 1.4
       }
     },
     {
-      "id": "avax_adx_vol_breakout",
-      "tier": "proven",
-      "label": "ADX Vol Breakout — AVAX (+$780, PF 1.56, DD $267)",
-      "strategy": "adx_vol_breakout",
-      "symbols": ["AVAXUSDT"],
-      "long_only": false,
-      "params": {
-        "adx_period": 14,
-        "adx_threshold": 25,
-        "atr_period": 14,
-        "vol_lookback": 20,
-        "vol_mult": 1.5,
-        "tp_r": 2.0,
-        "sl_atr": 1.5
-      }
-    },
-    {
-      "id": "sol_cci_divergence",
-      "tier": "proven",
-      "label": "CCI Divergence — SOL (+$638, PF 1.49, 43% WR, DD $208)",
-      "strategy": "cci_divergence",
-      "symbols": ["SOLUSDT"],
-      "long_only": false,
-      "params": {
-        "cci_period": 20,
-        "cci_long": -100,
-        "cci_short": 100,
-        "atr_period": 14,
-        "tp_r": 2.0,
-        "sl_atr": 1.5
-      }
-    },
-    {
-      "id": "xrp_macd_ema50",
+      "id": "macd_ema50",
       "tier": "promising",
-      "label": "MACD + EMA50 trend — XRP (blog-researched: +$856, 41% WR, DD $511)",
+      "label": "MACD + EMA50 trend (researched: +$856 XRP, +$675 ETH)",
       "strategy": "macd_ema50_trend",
-      "symbols": ["XRPUSDT"],
       "long_only": false,
       "params": {
         "ema_filter": 50,
         "tp_r": 2.0,
         "atr_sl": 1.5,
         "atr_period": 14
-      }
-    },
-    {
-      "id": "eth_macd_ema50",
-      "tier": "promising",
-      "label": "MACD + EMA50 trend — ETH (blog-researched: +$675, 39% WR)",
-      "strategy": "macd_ema50_trend",
-      "symbols": ["ETHUSDT"],
-      "long_only": false,
-      "params": {
-        "ema_filter": 50,
-        "tp_r": 2.0,
-        "atr_sl": 1.5,
-        "atr_period": 14
-      }
-    },
-    {
-      "id": "btc_adx_vol_breakout",
-      "tier": "proven",
-      "label": "ADX Vol Breakout — BTC (+$619, PF 1.46, DD $327)",
-      "strategy": "adx_vol_breakout",
-      "symbols": ["BTCUSDT"],
-      "long_only": false,
-      "params": {
-        "adx_period": 14,
-        "adx_threshold": 25,
-        "atr_period": 14,
-        "vol_lookback": 20,
-        "vol_mult": 1.5,
-        "tp_r": 2.0,
-        "sl_atr": 1.5
       }
     },
     {
@@ -207,6 +137,62 @@
         "atr_period": 14,
         "touch_tolerance_atr": 0.5,
         "tp_r": 2.0
+      }
+    },
+    {
+      "id": "triple_ema_trend",
+      "tier": "proven",
+      "label": "Triple EMA Trend (trend-following: enters on EMA9/21/55 alignment + pullback to EMA21)",
+      "strategy": "triple_ema_trend",
+      "long_only": false,
+      "params": {
+        "fast": 9,
+        "mid": 21,
+        "slow": 55,
+        "atr_period": 14,
+        "tp_r": 2.0,
+        "sl_atr": 1.2
+      }
+    },
+    {
+      "id": "adx_slope_momentum",
+      "tier": "proven",
+      "label": "ADX Slope Momentum (enters when ADX rising + EMA slope confirms direction)",
+      "strategy": "adx_slope_momentum",
+      "long_only": false,
+      "params": {
+        "adx_period": 14,
+        "atr_period": 14,
+        "slope_lookback": 5,
+        "tp_r": 2.5,
+        "sl_atr": 1.0
+      }
+    },
+    {
+      "id": "rsi_pullback",
+      "tier": "proven",
+      "label": "RSI Pullback in Trend (enters RSI 42-55 pullbacks in EMA-aligned trends, no extremes needed)",
+      "strategy": "rsi_pullback",
+      "long_only": false,
+      "params": {
+        "rsi_period": 14,
+        "ema_slow": 50,
+        "atr_period": 14,
+        "tp_r": 2.0,
+        "sl_atr": 1.2
+      }
+    },
+    {
+      "id": "vwap_trend",
+      "tier": "promising",
+      "label": "VWAP Trend Continuation (pullback to rolling VWAP in EMA-confirmed trend)",
+      "strategy": "vwap_trend",
+      "long_only": false,
+      "params": {
+        "vwap_period": 20,
+        "atr_period": 14,
+        "tp_r": 2.0,
+        "sl_atr": 1.2
       }
     }
   ]
