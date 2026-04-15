@@ -177,29 +177,34 @@ footer { margin-top: 32px; padding-top: 20px; border-top: 1px solid var(--border
   </div>
 
   <div class="card" style="margin-bottom:16px;border:1px solid rgba(168,85,247,0.3);background:linear-gradient(135deg,rgba(168,85,247,0.05),rgba(236,72,153,0.03))" id="quan-engine-card">
-    <h2 style="font-size:0.75rem;text-transform:uppercase;letter-spacing:0.08em;color:#a855f7;margin:0 0 10px 0">QuanEngine Regime Analysis</h2>
+    <h2 style="font-size:0.75rem;text-transform:uppercase;letter-spacing:0.08em;color:#a855f7;margin:0 0 10px 0">QuanEngine Edge Tracker</h2>
     <p style="font-size:0.82rem;color:var(--dim);margin-bottom:10px;line-height:1.5">
-      Hurst exponent regime classification + 18-strategy consensus voting from <span class="mono">tools/hyro_quan_bridge.py</span>.
-      Only fires when regime is TRENDING (H&gt;0.55) or MEAN_REVERSION (H&lt;0.45). Requires 60%+ consensus.
+      18-strategy consensus voting with auto-computed entry/TP/SL levels. <strong style="color:var(--green)">Strong</strong> = consensus threshold met (tradeable edge). <strong style="color:var(--amber)">Developing</strong> = leading direction but below threshold. Vote breakdown and ATR-based levels always shown.
     </p>
     <div id="quan-engine-status" class="mono" style="font-size:0.8rem;color:var(--dim);margin-bottom:8px">Loading...</div>
     <div class="table-wrap">
       <table class="data-tbl" style="width:100%">
         <thead><tr>
           <th>Symbol</th><th>Regime</th><th>Hurst</th><th>Signal</th>
-          <th>Consensus</th><th>Confidence</th><th>Mode</th>
-          <th>Entry</th><th>TP</th><th>SL</th><th>R:R</th><th>Strategies</th>
+          <th>Votes (B/S/Total)</th><th>Consensus</th><th>Confidence</th><th>Mode</th>
+          <th>Entry</th><th>TP</th><th>SL</th><th>R:R</th><th>Edge</th><th>Strategies</th>
         </tr></thead>
         <tbody id="quan-engine-rows"></tbody>
       </table>
     </div>
+    <div id="quan-vote-detail" style="margin-top:12px"></div>
   </div>
 
   <div class="card" style="margin-bottom:16px" id="live-signals-card">
-    <h2 style="font-size:0.75rem;text-transform:uppercase;letter-spacing:0.08em;color:var(--dim);margin:0 0 10px 0">Live playbook signals (1h)</h2>
+    <h2 style="font-size:0.75rem;text-transform:uppercase;letter-spacing:0.08em;color:var(--dim);margin:0 0 10px 0">Table 2 — Live playbook signals (1h)</h2>
     <p class="live-warn" style="margin-bottom:10px;line-height:1.5">
-      Pulls recent <strong>closed</strong> 1h candles from Binance public API (mirror failover in your browser). A &quot;valid&quot; row means the <strong>last completed hourly bar</strong> matched the same rules as <span class="mono">tools/hyro_backtest.py</span> (research stack). This is <strong>not</strong> a guarantee Hyro will fill you — confirm on chart and Hyro terminal. Config: <span class="mono">audit_dashboard/data/hyro_live_strategies.json</span>.
-      <strong>QuanEngine</strong> column and panel below read <span class="mono">hyro_quan_bridge.json</span> (from <span class="mono">python tools/hyro_quan_bridge.py --save</span>) — Hurst regime + ensemble consensus; independent of the 1h playbook row rules.
+      <strong>What is this?</strong> A <em>real-time</em> strategy scanner. Every time you load this page (or click "Refresh"), it pulls the latest <strong>closed 1-hour candle</strong> from Binance and checks each strategy's entry rules against that bar. If a row shows <span style="color:#4ade80">Valid SHORT</span> or <span style="color:#4ade80">Valid LONG</span>, that strategy's conditions were met on the most recent completed candle.
+    </p>
+    <p class="live-warn" style="margin-bottom:10px;line-height:1.5">
+      <strong>How it differs from Table 1:</strong> Table 1 (QuanEngine) is a daily consensus vote — "do the strategies agree?" This table is a live per-strategy breakdown — "which individual strategy is firing <em>right now</em>?" The <em>QuanEngine</em> column here links the two: it shows whether the QuanEngine also agrees with that strategy's direction.
+    </p>
+    <p class="live-warn" style="margin-bottom:10px;line-height:1.5">
+      This is <strong>not</strong> a trade signal — confirm on chart and in your Hyro terminal before entering. Config: <span class="mono">audit_dashboard/data/hyro_live_strategies.json</span>.
     </p>
     <div id="quan-bridge-panel" style="display:none;margin-bottom:14px;padding:12px 14px;border:1px solid var(--border);border-radius:10px;background:rgba(34,211,238,0.05)">
       <div class="mono" style="font-size:0.7rem;color:var(--dim);margin-bottom:8px" id="quan-bridge-lead"></div>
@@ -208,10 +213,12 @@ footer { margin-top: 32px; padding-top: 20px; border-top: 1px solid var(--border
     <div class="live-actions">
       <button type="button" class="calc-btn" id="live-refresh-btn">Refresh live checks</button>
       <label style="font-size:0.8rem;cursor:pointer;margin-left:12px">
-        <input type="checkbox" id="filter-no-setup" style="margin-right:4px"> Hide "No setup"
+        <input type="checkbox" id="filter-no-setup" style="margin-right:4px" checked> Hide "No setup"
       </label>
       <span id="live-signals-status" class="mono" style="font-size:0.8rem;color:var(--dim);margin-left:auto">Not loaded yet.</span>
     </div>
+    <h3 style="font-size:0.7rem;text-transform:uppercase;letter-spacing:0.08em;color:var(--cyan);margin:14px 0 6px 0">Per-strategy breakdown — which strategies are firing right now?</h3>
+    <p style="font-size:0.8rem;color:var(--dim);margin-bottom:10px;line-height:1.45">Each row = one strategy × one symbol. <span style="color:#4ade80">Valid SHORT/LONG</span> means that strategy's entry rules matched the last closed 1h candle. Rows with "No setup" didn't trigger — use the checkbox above to hide them.</p>
     <div class="table-wrap">
       <table>
         <thead>
@@ -237,7 +244,15 @@ footer { margin-top: 32px; padding-top: 20px; border-top: 1px solid var(--border
     </p>
   </div>
 
-  <h2 class="card" style="background:transparent;border:none;padding:0 0 8px 0;font-size:0.75rem;text-transform:uppercase;letter-spacing:0.08em;color:var(--dim)">Pick list — edit JSON when you execute</h2>
+  <h2 class="card" style="background:transparent;border:none;padding:0 0 8px 0;font-size:0.75rem;text-transform:uppercase;letter-spacing:0.08em;color:var(--dim)">Table 3 — Pick list</h2>
+  <div class="card" style="margin-bottom:12px;padding:10px 14px;border:1px solid rgba(34,211,238,0.2);background:rgba(34,211,238,0.04)">
+    <p style="font-size:0.82rem;color:var(--dim);line-height:1.5;margin:0">
+      <strong>What is this?</strong> Your curated trade plan. These are the specific picks you intend to (or already have) executed on the Hyro platform — <strong>not</strong> auto-generated signals.
+    </p>
+    <p style="font-size:0.82rem;color:var(--dim);line-height:1.5;margin:6px 0 0 0">
+      <strong>How it differs from Tables 1 &amp; 2:</strong> Tables above are research tools ("what does the data say?"). This table is your action log ("what did I actually trade?"). Update <span class="mono">hyrotrader_picks.json</span> when you enter or close a position. Status tracks whether each pick is watching, open, closed, or skipped.
+    </p>
+  </div>
   <div class="table-wrap">
     <table>
       <thead>
@@ -253,6 +268,183 @@ footer { margin-top: 32px; padding-top: 20px; border-top: 1px solid var(--border
       </thead>
       <tbody id="pick-rows"></tbody>
     </table>
+  </div>
+
+  <div class="card" style="margin-top:20px;margin-bottom:16px;border:1px solid rgba(34,211,238,0.35);background:linear-gradient(135deg,rgba(34,211,238,0.04),rgba(52,211,153,0.03))" id="perf-card">
+    <h2 style="font-size:0.75rem;text-transform:uppercase;letter-spacing:0.08em;color:var(--cyan);margin:0 0 10px 0">Table 4 — Signal Strength &amp; Pick Performance</h2>
+    <p style="font-size:0.82rem;color:var(--dim);margin-bottom:10px;line-height:1.5">
+      <strong>What is this?</strong> Validates whether past signals actually hit their TP or SL by checking real Binance price action from signal time forward. Each strategy gets a <strong>Strength Score</strong> (0–100) based on win rate, sample size, edge quality (MFE/MAE), and signal decisiveness.
+    </p>
+    <p style="font-size:0.82rem;color:var(--dim);margin-bottom:10px;line-height:1.5">
+      <strong>How to read it:</strong> <span style="color:#22c55e;font-weight:600">A/A+</span> = strong track record, trade with confidence.
+      <span style="color:#fbbf24;font-weight:600">B/C</span> = moderate — use with extra confirmation.
+      <span style="color:#f87171;font-weight:600">D/F</span> = weak or insufficient data — avoid or resize down.
+      Run <span class="mono">python tools/hyro_pick_performance_validator.py --save</span> to refresh.
+    </p>
+    <div id="perf-status" class="mono" style="font-size:0.8rem;color:var(--dim);margin-bottom:8px">Loading performance data...</div>
+
+    <div id="perf-summary" style="display:none;margin-bottom:14px">
+      <div class="grid" style="grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:10px">
+        <div class="card" style="padding:12px;text-align:center">
+          <div style="font-size:0.68rem;text-transform:uppercase;color:var(--dim)">Signals Checked</div>
+          <div id="perf-total" style="font-size:1.4rem;font-weight:700;color:var(--cyan)">—</div>
+        </div>
+        <div class="card" style="padding:12px;text-align:center">
+          <div style="font-size:0.68rem;text-transform:uppercase;color:var(--dim)">Win Rate</div>
+          <div id="perf-wr" style="font-size:1.4rem;font-weight:700;color:var(--green)">—</div>
+        </div>
+        <div class="card" style="padding:12px;text-align:center">
+          <div style="font-size:0.68rem;text-transform:uppercase;color:var(--dim)">Wins / Losses</div>
+          <div id="perf-wl" style="font-size:1.4rem;font-weight:700">—</div>
+        </div>
+        <div class="card" style="padding:12px;text-align:center">
+          <div style="font-size:0.68rem;text-transform:uppercase;color:var(--dim)">Best Strategy</div>
+          <div id="perf-best" style="font-size:0.9rem;font-weight:700;color:var(--green)">—</div>
+        </div>
+      </div>
+    </div>
+
+    <h3 style="font-size:0.7rem;text-transform:uppercase;letter-spacing:0.08em;color:var(--cyan);margin:14px 0 6px 0">Strategy scorecard</h3>
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>Strategy</th>
+            <th>Grade</th>
+            <th>Score</th>
+            <th>Win Rate</th>
+            <th>W / L / E</th>
+            <th>Profit Factor</th>
+            <th>Avg MFE</th>
+            <th>Avg MAE</th>
+            <th>Edge Ratio</th>
+            <th>Net PnL %</th>
+          </tr>
+        </thead>
+        <tbody id="perf-strategy-rows"></tbody>
+      </table>
+    </div>
+
+    <h3 style="font-size:0.7rem;text-transform:uppercase;letter-spacing:0.08em;color:var(--cyan);margin:18px 0 6px 0">Per-symbol breakdown</h3>
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>Symbol</th>
+            <th>Win Rate</th>
+            <th>W / L / E</th>
+            <th>Net PnL %</th>
+          </tr>
+        </thead>
+        <tbody id="perf-symbol-rows"></tbody>
+      </table>
+    </div>
+
+    <h3 style="font-size:0.7rem;text-transform:uppercase;letter-spacing:0.08em;color:var(--cyan);margin:18px 0 6px 0">Individual signal outcomes</h3>
+    <p style="font-size:0.78rem;color:var(--dim);margin-bottom:8px">Each row = one signal that was checked against actual price. <span style="color:#22c55e">WIN</span> = TP hit first. <span style="color:#f87171">LOSS</span> = SL hit first. <span style="color:#fbbf24">EXPIRED</span> = neither within hold window.</p>
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>Time</th>
+            <th>Symbol</th>
+            <th>Strategy</th>
+            <th>Dir</th>
+            <th>Entry</th>
+            <th>TP</th>
+            <th>SL</th>
+            <th>Result</th>
+            <th>PnL %</th>
+            <th>MFE / MAE</th>
+            <th>Bars</th>
+          </tr>
+        </thead>
+        <tbody id="perf-signal-rows"></tbody>
+      </table>
+    </div>
+  </div>
+
+  <div class="card" style="margin-top:20px;margin-bottom:16px;border:1px solid rgba(168,85,247,0.35);background:linear-gradient(135deg,rgba(168,85,247,0.04),rgba(34,211,238,0.03))" id="ml-card">
+    <h2 style="font-size:0.75rem;text-transform:uppercase;letter-spacing:0.08em;color:#a855f7;margin:0 0 10px 0">Table 5 — ML Edge Optimizer</h2>
+    <p style="font-size:0.82rem;color:var(--dim);margin-bottom:10px;line-height:1.5">
+      <strong>Auto-evolving ML model</strong> that learns from validated outcomes. Scores every strategy&times;symbol combo by predicted edge.
+      Uses GradientBoosting/RF trained on backtest stats, regime, technicals, and real TP/SL hit data.
+      <strong>Drift detection</strong> auto-retrains when accuracy drops below 45%.
+    </p>
+    <div id="ml-status" class="mono" style="font-size:0.8rem;color:var(--dim);margin-bottom:8px">Loading ML rankings...</div>
+
+    <div id="ml-summary" style="display:none;margin-bottom:14px">
+      <div class="grid" style="grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:10px">
+        <div class="card" style="padding:12px;text-align:center">
+          <div style="font-size:0.68rem;text-transform:uppercase;color:var(--dim)">Model</div>
+          <div id="ml-model-type" style="font-size:0.9rem;font-weight:700;color:#a855f7">—</div>
+        </div>
+        <div class="card" style="padding:12px;text-align:center">
+          <div style="font-size:0.68rem;text-transform:uppercase;color:var(--dim)">CV Accuracy</div>
+          <div id="ml-cv-acc" style="font-size:1.4rem;font-weight:700;color:var(--cyan)">—</div>
+        </div>
+        <div class="card" style="padding:12px;text-align:center">
+          <div style="font-size:0.68rem;text-transform:uppercase;color:var(--dim)">A-Grade Combos</div>
+          <div id="ml-a-count" style="font-size:1.4rem;font-weight:700;color:var(--green)">—</div>
+        </div>
+        <div class="card" style="padding:12px;text-align:center">
+          <div style="font-size:0.68rem;text-transform:uppercase;color:var(--dim)">Drift</div>
+          <div id="ml-drift" style="font-size:1rem;font-weight:700">—</div>
+        </div>
+        <div class="card" style="padding:12px;text-align:center">
+          <div style="font-size:0.68rem;text-transform:uppercase;color:var(--dim)">Best Combo</div>
+          <div id="ml-best" style="font-size:0.85rem;font-weight:700;color:var(--green)">—</div>
+        </div>
+      </div>
+    </div>
+
+    <h3 style="font-size:0.7rem;text-transform:uppercase;letter-spacing:0.08em;color:#a855f7;margin:14px 0 6px 0">Top 10 highest-edge combos</h3>
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>#</th>
+            <th>Strategy</th>
+            <th>Symbol</th>
+            <th>ML Score</th>
+            <th>Grade</th>
+            <th>Method</th>
+          </tr>
+        </thead>
+        <tbody id="ml-top-rows"></tbody>
+      </table>
+    </div>
+
+    <h3 style="font-size:0.7rem;text-transform:uppercase;letter-spacing:0.08em;color:#a855f7;margin:18px 0 6px 0">Best strategy per symbol</h3>
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>Symbol</th>
+            <th>Best Strategy</th>
+            <th>Score</th>
+            <th>Grade</th>
+          </tr>
+        </thead>
+        <tbody id="ml-per-symbol-rows"></tbody>
+      </table>
+    </div>
+
+    <h3 style="font-size:0.7rem;text-transform:uppercase;letter-spacing:0.08em;color:#f87171;margin:18px 0 6px 0">Bottom 5 — avoid these combos</h3>
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>#</th>
+            <th>Strategy</th>
+            <th>Symbol</th>
+            <th>Score</th>
+            <th>Grade</th>
+          </tr>
+        </thead>
+        <tbody id="ml-bottom-rows"></tbody>
+      </table>
+    </div>
   </div>
 
   <footer>
@@ -565,6 +757,36 @@ footer { margin-top: 32px; padding-top: 20px; border-top: 1px solid var(--border
     });
   }
 
+  function fetchPerfJson(base) {
+    var url = base + "hyro_pick_performance.json";
+    return fetch(url, { cache: "no-store" })
+      .then(function (r) { if (!r.ok) return null; return r.json(); })
+      .catch(function () { return null; });
+  }
+
+  function strengthBadge(stratId, perfData) {
+    if (!perfData || !perfData.strategy_scores) return '';
+    // Try exact match, then check if stratId starts with a known key
+    var sc = perfData.strategy_scores[stratId];
+    if (!sc) {
+      // Also try matching strategy names stripped of direction suffix
+      var base = stratId.replace(/_long$|_short$/i, '');
+      var keys = Object.keys(perfData.strategy_scores);
+      for (var k = 0; k < keys.length; k++) {
+        if (base === keys[k] || keys[k].indexOf(base) >= 0) {
+          sc = perfData.strategy_scores[keys[k]];
+          break;
+        }
+      }
+    }
+    if (!sc) return '';
+    var grade = sc.grade || '?';
+    var score = sc.strength_score || 0;
+    var g = grade.replace('+','');
+    var color = g === 'A' ? '#22c55e' : g === 'B' ? '#4ade80' : g === 'C' ? '#fbbf24' : g === 'D' ? '#fb923c' : '#f87171';
+    return '<span style="display:inline-block;font-size:0.65rem;font-weight:700;padding:1px 5px;border-radius:4px;background:' + color + '22;color:' + color + ';margin-left:4px" title="Signal Strength: ' + score + '/100 — ' + sc.wins + 'W/' + sc.losses + 'L WR=' + (sc.win_rate*100).toFixed(0) + '%">' + grade + '</span>';
+  }
+
   function runLiveSignalsScan() {
     var statusEl = document.getElementById("live-signals-status");
     var tbody = document.getElementById("live-signal-rows");
@@ -573,7 +795,7 @@ footer { margin-top: 32px; padding-top: 20px; border-top: 1px solid var(--border
       statusEl.textContent = "hyro_live_signals.js not loaded.";
       return;
     }
-    statusEl.textContent = "Loading config + Quan bridge + klines...";
+    statusEl.textContent = "Loading config + Quan bridge + performance + klines...";
     tbody.innerHTML = "";
     var base = dataBaseUrl();
     Promise.all([
@@ -581,11 +803,14 @@ footer { margin-top: 32px; padding-top: 20px; border-top: 1px solid var(--border
         return DEFAULT_LIVE_CONFIG;
       }),
       fetchQuanBridgeJson(base),
+      fetchPerfJson(base),
     ])
-      .then(function (pair) {
-        var cfg = pair[0];
-        var qb = pair[1];
+      .then(function (triple) {
+        var cfg = triple[0];
+        var qb = triple[1];
+        var perf = triple[2];
         window._hyroQuanBridge = qb;
+        window._hyroPerfData = perf;
         renderQuanBridgePanel(qb);
         var symbols = cfg.symbols && cfg.symbols.length ? cfg.symbols : DEFAULT_LIVE_CONFIG.symbols;
         var strategies = cfg.strategies && cfg.strategies.length ? cfg.strategies : DEFAULT_LIVE_CONFIG.strategies;
@@ -676,6 +901,7 @@ footer { margin-top: 32px; padding-top: 20px; border-top: 1px solid var(--border
                 "<tr" + rowClass + "><td class=\"mono\">" + escHtml(x.sym) +
                 "</td><td>" +
                 escHtml(x.st.label || x.st.id) +
+                strengthBadge(x.st.strategy || x.st.id, perf) +
                 "</td><td class=\"mono\">" +
                 escHtml(x.tUtc) +
                 "</td><td>" +
@@ -692,6 +918,15 @@ footer { margin-top: 32px; padding-top: 20px; border-top: 1px solid var(--border
       })
       .catch(function (e) {
         statusEl.textContent = "Live scan failed: " + (e && e.message ? e.message : String(e));
+      })
+      .finally(function () {
+        // Re-apply hide-no-setup filter after rows are injected
+        var cb = document.getElementById('filter-no-setup');
+        if (cb && cb.checked) {
+          document.querySelectorAll('.no-setup-row').forEach(function(r) {
+            r.style.display = 'none';
+          });
+        }
       });
   }
 
@@ -723,10 +958,12 @@ footer { margin-top: 32px; padding-top: 20px; border-top: 1px solid var(--border
     return NaN;
   }
 
-  Promise.all([fetchPicks(), fetchJournal()])
-    .then(function (pair) {
-      var data = pair[0];
-      var journal = pair[1];
+  Promise.all([fetchPicks(), fetchJournal(), fetchPerfJson(dataBaseUrl())])
+    .then(function (triple) {
+      var data = triple[0];
+      var journal = triple[1];
+      var perfData = triple[2];
+      window._hyroPerfData = perfData;
       document.getElementById("rules-grid").style.display = "grid";
       document.getElementById("tools-grid").style.display = "grid";
       var ch = data.challenge || {};
@@ -1118,12 +1355,13 @@ footer { margin-top: 32px; padding-top: 20px; border-top: 1px solid var(--border
             var dirClass = dir === "SHORT" ? "short" : "long";
             var levelsHtml = formatLevelsCell(p);
             var st = (p.status || "planned").toLowerCase();
+            var perfBadge = window._hyroPerfData ? strengthBadge(p.strategy || '', window._hyroPerfData) : '';
             return (
               "<tr>" +
               "<td>" + fmtNum(p.rank) + "</td>" +
               "<td><strong>" +
               (p.label || "") +
-              "</strong><br><span class=\"mono\" style=\"color:var(--dim);font-size:0.75rem\">" +
+              "</strong>" + perfBadge + "<br><span class=\"mono\" style=\"color:var(--dim);font-size:0.75rem\">" +
               (p.asset_class || "") +
               "</span></td>" +
               '<td class="' +
@@ -1165,6 +1403,12 @@ footer { margin-top: 32px; padding-top: 20px; border-top: 1px solid var(--border
             r.style.display = e.target.checked ? 'none' : '';
           });
         });
+        // Apply default checked state on load
+        if (filterNoSetup.checked) {
+          document.querySelectorAll('.no-setup-row').forEach(function(r) {
+            r.style.display = 'none';
+          });
+        }
       }
     })
     .catch(function (e) {
@@ -1183,7 +1427,7 @@ footer { margin-top: 32px; padding-top: 20px; border-top: 1px solid var(--border
   var _qePath = (location.pathname || '').indexOf('/hyrotrader');
   var _qeBase = _qePath >= 0 ? (location.pathname || '').slice(0, _qePath) + '/data/' : '/audit/data/';
   var url = _qeBase + 'hyro_quan_bridge.json';
-  fetch(url).then(function(r) { return r.json(); }).then(function(data) {
+  fetch(url, { cache: 'no-store' }).then(function(r) { return r.json(); }).then(function(data) {
     var symbols = data.symbols || {};
     var keys = Object.keys(symbols);
     if (keys.length === 0) {
@@ -1210,10 +1454,12 @@ footer { margin-top: 32px; padding-top: 20px; border-top: 1px solid var(--border
       var regColor = regimeColors[regime] || '#6b7280';
 
       if (!ens) {
-        html += '<tr style="opacity:0.5"><td>' + sym + '</td>'
+        html += '<tr style="opacity:0.55"><td>' + sym + '</td>'
           + '<td><span style="color:' + regColor + ';font-weight:700">' + regime + '</span></td>'
           + '<td>' + hurst + '</td>'
-          + '<td colspan="9" style="color:var(--dim);font-style:italic">No consensus (' + (s.active_votes||0) + '/' + (s.total_votes||0) + ' votes)</td></tr>';
+          + '<td style="color:var(--dim);font-style:italic">No consensus (' + (s.active_votes||0) + '/' + (s.total_votes||0) + ')</td>'
+          + '<td>—</td><td>—</td><td>—</td><td>—</td><td>—</td><td>—</td><td>—</td>'
+          + '<td style="font-size:0.72rem;color:var(--dim)">—</td></tr>';
         return;
       }
 
@@ -1245,7 +1491,270 @@ footer { margin-top: 32px; padding-top: 20px; border-top: 1px solid var(--border
     });
     tbody.innerHTML = html;
   }).catch(function(e) {
-    statusEl.textContent = 'QuanEngine data not available. Run: python tools/hyro_quan_bridge.py --symbols BTCUSDT ETHUSDT SOLUSDT BNBUSDT --save';
+    statusEl.textContent = 'QuanEngine data not available. Run: python tools/hyro_quan_bridge.py --save';
+  });
+})();
+
+// ── Signal Strength & Pick Performance loader ──
+(function() {
+  var statusEl = document.getElementById('perf-status');
+  var summaryEl = document.getElementById('perf-summary');
+  var stratRows = document.getElementById('perf-strategy-rows');
+  var symRows = document.getElementById('perf-symbol-rows');
+  var sigRows = document.getElementById('perf-signal-rows');
+  if (!statusEl || !stratRows || !symRows || !sigRows) return;
+
+  var _ppPath = (location.pathname || '').indexOf('/hyrotrader');
+  var _ppBase = _ppPath >= 0 ? (location.pathname || '').slice(0, _ppPath) + '/data/' : '/audit/data/';
+  var url = _ppBase + 'hyro_pick_performance.json';
+
+  function gradeColor(grade) {
+    if (!grade) return 'var(--dim)';
+    var g = grade.replace('+','');
+    if (g === 'A') return '#22c55e';
+    if (g === 'B') return '#4ade80';
+    if (g === 'C') return '#fbbf24';
+    if (g === 'D') return '#fb923c';
+    return '#f87171';
+  }
+
+  function resultColor(r) {
+    if (r === 'WIN') return '#22c55e';
+    if (r === 'LOSS') return '#f87171';
+    if (r === 'EXPIRED') return '#fbbf24';
+    return 'var(--dim)';
+  }
+
+  function scoreBar(score) {
+    var pct = Math.max(0, Math.min(100, score));
+    var color = pct >= 75 ? '#22c55e' : pct >= 60 ? '#4ade80' : pct >= 45 ? '#fbbf24' : pct >= 30 ? '#fb923c' : '#f87171';
+    return '<div style="display:flex;align-items:center;gap:6px">'
+      + '<div style="width:60px;height:6px;background:#2a2a38;border-radius:3px;overflow:hidden">'
+      + '<div style="width:' + pct + '%;height:100%;background:' + color + ';border-radius:3px"></div></div>'
+      + '<span class="mono" style="font-size:0.78rem;color:' + color + '">' + score + '</span></div>';
+  }
+
+  function fmtEtShort(raw) {
+    if (!raw) return '—';
+    var dt = new Date(raw);
+    if (isNaN(dt.getTime())) return raw;
+    return dt.toLocaleString('en-US', {timeZone:'America/New_York',month:'short',day:'numeric',hour:'numeric',minute:'2-digit',hour12:true});
+  }
+
+  fetch(url, { cache: 'no-store' }).then(function(r) { return r.json(); }).then(function(data) {
+    if (!data || !data.strategy_scores) {
+      statusEl.textContent = 'No performance data. Run: python tools/hyro_pick_performance_validator.py --save';
+      return;
+    }
+
+    var ts = data.generated_at || '';
+    var genTs = 'unknown';
+    if (ts) {
+      var dt = new Date(ts);
+      genTs = !isNaN(dt.getTime()) ? dt.toLocaleString('en-US', {timeZone:'America/New_York',month:'short',day:'numeric',hour:'numeric',minute:'2-digit',hour12:true}) + ' ET' : ts;
+    }
+    statusEl.innerHTML = 'Generated: <strong>' + genTs + '</strong> | '
+      + data.total_signals + ' signals validated | '
+      + data.lookback_days + 'd lookback';
+
+    // Summary cards
+    var sum = data.summary || {};
+    summaryEl.style.display = 'block';
+    document.getElementById('perf-total').textContent = data.total_signals || 0;
+    var wrPct = sum.overall_win_rate != null ? (sum.overall_win_rate * 100).toFixed(0) + '%' : '—';
+    document.getElementById('perf-wr').textContent = wrPct;
+    document.getElementById('perf-wr').style.color = (sum.overall_win_rate||0) >= 0.5 ? '#22c55e' : '#f87171';
+    document.getElementById('perf-wl').innerHTML = '<span style="color:#22c55e">' + (sum.wins||0) + 'W</span> / <span style="color:#f87171">' + (sum.losses||0) + 'L</span>';
+    if (sum.best_strategy && sum.best_strategy !== 'none') {
+      document.getElementById('perf-best').textContent = sum.best_strategy.replace(/_/g,' ') + ' (' + sum.best_strategy_score + ')';
+    }
+
+    // Strategy scorecard
+    var strats = data.strategy_scores || {};
+    var stratKeys = Object.keys(strats).sort(function(a,b) {
+      return (strats[b].strength_score||0) - (strats[a].strength_score||0);
+    });
+
+    stratRows.innerHTML = stratKeys.map(function(name) {
+      var s = strats[name];
+      var gc = gradeColor(s.grade);
+      return '<tr>'
+        + '<td style="font-weight:600">' + name.replace(/_/g,' ') + '</td>'
+        + '<td><span style="color:' + gc + ';font-weight:800;font-size:1rem">' + s.grade + '</span></td>'
+        + '<td>' + scoreBar(s.strength_score) + '</td>'
+        + '<td class="mono">' + (s.win_rate*100).toFixed(0) + '%</td>'
+        + '<td class="mono"><span style="color:#22c55e">' + s.wins + '</span> / <span style="color:#f87171">' + s.losses + '</span> / <span style="color:#fbbf24">' + s.expired + '</span></td>'
+        + '<td class="mono">' + s.profit_factor + '</td>'
+        + '<td class="mono" style="color:#22c55e">' + s.avg_mfe_pct.toFixed(2) + '%</td>'
+        + '<td class="mono" style="color:#f87171">' + s.avg_mae_pct.toFixed(2) + '%</td>'
+        + '<td class="mono">' + s.edge_ratio + '</td>'
+        + '<td class="mono" style="color:' + (s.total_pnl_pct >= 0 ? '#22c55e' : '#f87171') + '">' + (s.total_pnl_pct >= 0 ? '+' : '') + s.total_pnl_pct.toFixed(2) + '%</td>'
+        + '</tr>';
+    }).join('');
+
+    // Symbol breakdown
+    var syms = data.symbol_scores || {};
+    var symKeys = Object.keys(syms).sort();
+
+    symRows.innerHTML = symKeys.map(function(sym) {
+      var s = syms[sym];
+      var decided = s.wins + s.losses;
+      var wr = decided > 0 ? (s.wins / decided * 100).toFixed(0) + '%' : '—';
+      return '<tr>'
+        + '<td class="mono" style="font-weight:600">' + sym + '</td>'
+        + '<td class="mono">' + wr + '</td>'
+        + '<td class="mono"><span style="color:#22c55e">' + s.wins + '</span> / <span style="color:#f87171">' + s.losses + '</span> / <span style="color:#fbbf24">' + s.expired + '</span></td>'
+        + '<td class="mono" style="color:' + (s.total_pnl_pct >= 0 ? '#22c55e' : '#f87171') + '">' + (s.total_pnl_pct >= 0 ? '+' : '') + s.total_pnl_pct.toFixed(2) + '%</td>'
+        + '</tr>';
+    }).join('');
+
+    // Individual signal outcomes
+    var signals = data.validated_signals || [];
+    // Sort by time descending
+    signals.sort(function(a,b) { return (b.signal_time||'').localeCompare(a.signal_time||''); });
+
+    sigRows.innerHTML = signals.map(function(s) {
+      var o = s.outcome || {};
+      var rc = resultColor(o.result);
+      var dirClass = (s.direction||'').toUpperCase() === 'SHORT' || (s.direction||'').toUpperCase() === 'SELL' ? 'short' : 'long';
+      var pnl = '—';
+      if (o.result === 'WIN' || o.result === 'LOSS') {
+        pnl = (o.pnl_pct >= 0 ? '+' : '') + o.pnl_pct.toFixed(2) + '%';
+      } else if (o.unrealized_pnl_pct != null) {
+        pnl = (o.unrealized_pnl_pct >= 0 ? '+' : '') + o.unrealized_pnl_pct.toFixed(2) + '% (unreal)';
+      }
+      var bars = o.bars_to_result != null ? o.bars_to_result + 'h' : (o.bars_checked != null ? o.bars_checked + 'h (exp)' : '—');
+      var mfeMae = (o.mfe_pct != null ? '<span style="color:#22c55e">↑' + o.mfe_pct.toFixed(2) + '%</span> / <span style="color:#f87171">↓' + o.mae_pct.toFixed(2) + '%</span>' : '—');
+      return '<tr>'
+        + '<td class="mono" style="font-size:0.76rem">' + fmtEtShort(s.signal_time) + '</td>'
+        + '<td class="mono">' + (s.symbol||'') + '</td>'
+        + '<td style="font-size:0.78rem">' + (s.strategy||'').replace(/_/g,' ') + '</td>'
+        + '<td class="' + dirClass + '">' + (s.direction||'').toUpperCase() + '</td>'
+        + '<td class="mono">' + s.entry + '</td>'
+        + '<td class="mono" style="color:#22c55e">' + s.tp + '</td>'
+        + '<td class="mono" style="color:#f87171">' + s.sl + '</td>'
+        + '<td style="font-weight:700;color:' + rc + '">' + (o.result||'—') + '</td>'
+        + '<td class="mono" style="color:' + (o.pnl_pct >= 0 ? '#22c55e' : o.pnl_pct < 0 ? '#f87171' : 'var(--dim)') + '">' + pnl + '</td>'
+        + '<td style="font-size:0.76rem">' + mfeMae + '</td>'
+        + '<td class="mono">' + bars + '</td>'
+        + '</tr>';
+    }).join('');
+
+  }).catch(function(e) {
+    statusEl.textContent = 'Performance data not available. Run: python tools/hyro_pick_performance_validator.py --save';
+  });
+})();
+
+// ── ML Edge Optimizer loader ──
+(function() {
+  var statusEl = document.getElementById('ml-status');
+  var summaryEl = document.getElementById('ml-summary');
+  var topRows = document.getElementById('ml-top-rows');
+  var perSymRows = document.getElementById('ml-per-symbol-rows');
+  var bottomRows = document.getElementById('ml-bottom-rows');
+  if (!statusEl || !topRows) return;
+
+  var _mlPath = (location.pathname || '').indexOf('/hyrotrader');
+  var _mlBase = _mlPath >= 0 ? (location.pathname || '').slice(0, _mlPath) + '/data/' : '/audit/data/';
+  var url = _mlBase + 'hyro_ml_pick_rankings.json';
+
+  function mlGradeColor(grade) {
+    if (!grade) return 'var(--dim)';
+    var g = grade.replace('+','');
+    if (g === 'A') return '#22c55e';
+    if (g === 'B') return '#4ade80';
+    if (g === 'C') return '#fbbf24';
+    if (g === 'D') return '#fb923c';
+    return '#f87171';
+  }
+
+  function mlScoreBar(score) {
+    var pct = Math.max(0, Math.min(100, score));
+    var color = pct >= 75 ? '#a855f7' : pct >= 60 ? '#8b5cf6' : pct >= 45 ? '#fbbf24' : pct >= 30 ? '#fb923c' : '#f87171';
+    return '<div style="display:flex;align-items:center;gap:6px">'
+      + '<div style="width:60px;height:6px;background:#2a2a38;border-radius:3px;overflow:hidden">'
+      + '<div style="width:' + pct + '%;height:100%;background:' + color + ';border-radius:3px"></div></div>'
+      + '<span class="mono" style="font-size:0.78rem;color:' + color + '">' + score + '</span></div>';
+  }
+
+  fetch(url, { cache: 'no-store' }).then(function(r) { return r.json(); }).then(function(data) {
+    if (!data || !data.top_10) {
+      statusEl.textContent = 'No ML rankings. Run: python tools/hyro_ml_pick_optimizer.py --save';
+      return;
+    }
+
+    var ts = data.generated_at || '';
+    var genTs = 'unknown';
+    if (ts) {
+      var dt = new Date(ts);
+      genTs = !isNaN(dt.getTime()) ? dt.toLocaleString('en-US', {timeZone:'America/New_York',month:'short',day:'numeric',hour:'numeric',minute:'2-digit',hour12:true}) + ' ET' : ts;
+    }
+    var mi = data.model_info || {};
+    statusEl.innerHTML = 'Generated: <strong>' + genTs + '</strong> | '
+      + 'Model: <strong>' + (mi.type || 'heuristic') + '</strong> | '
+      + (mi.training_samples || 0) + ' training samples | '
+      + (mi.labels_available || 0) + ' labels';
+
+    summaryEl.style.display = 'block';
+    document.getElementById('ml-model-type').textContent = mi.type || 'heuristic';
+    var cvAcc = mi.cv_accuracy != null ? (mi.cv_accuracy * 100).toFixed(1) + '%' : '—';
+    document.getElementById('ml-cv-acc').textContent = cvAcc;
+    if (mi.cv_accuracy != null) {
+      document.getElementById('ml-cv-acc').style.color = mi.cv_accuracy >= 0.55 ? '#22c55e' : mi.cv_accuracy >= 0.45 ? '#fbbf24' : '#f87171';
+    }
+    var sum = data.summary || {};
+    document.getElementById('ml-a-count').textContent = sum.a_grade_combos || 0;
+    var driftEl = document.getElementById('ml-drift');
+    if (mi.drift_detected) {
+      driftEl.textContent = 'YES';
+      driftEl.style.color = '#f87171';
+    } else {
+      driftEl.textContent = 'NO';
+      driftEl.style.color = '#22c55e';
+    }
+    document.getElementById('ml-best').textContent = sum.best_combo ? sum.best_combo.replace(/×/g,' × ') : '—';
+
+    // Top 10
+    topRows.innerHTML = (data.top_10 || []).map(function(s) {
+      var gc = mlGradeColor(s.grade);
+      return '<tr style="background:rgba(168,85,247,0.06)">'
+        + '<td class="mono">' + s.rank + '</td>'
+        + '<td style="font-weight:600">' + (s.strategy || '').replace(/_/g,' ') + '</td>'
+        + '<td class="mono">' + (s.symbol || '') + '</td>'
+        + '<td>' + mlScoreBar(s.score) + '</td>'
+        + '<td><span style="color:' + gc + ';font-weight:800;font-size:1rem">' + s.grade + '</span></td>'
+        + '<td style="font-size:0.76rem;color:var(--dim)">' + (s.method || '') + '</td>'
+        + '</tr>';
+    }).join('');
+
+    // Best per symbol
+    var bps = data.best_per_symbol || {};
+    var symKeys = Object.keys(bps).sort();
+    perSymRows.innerHTML = symKeys.map(function(sym) {
+      var s = bps[sym];
+      var gc = mlGradeColor(s.grade);
+      return '<tr>'
+        + '<td class="mono" style="font-weight:600">' + sym + '</td>'
+        + '<td>' + (s.strategy || '').replace(/_/g,' ') + '</td>'
+        + '<td>' + mlScoreBar(s.score) + '</td>'
+        + '<td><span style="color:' + gc + ';font-weight:800">' + s.grade + '</span></td>'
+        + '</tr>';
+    }).join('');
+
+    // Bottom 5
+    bottomRows.innerHTML = (data.bottom_5 || []).map(function(s) {
+      var gc = mlGradeColor(s.grade);
+      return '<tr style="opacity:0.7">'
+        + '<td class="mono">' + s.rank + '</td>'
+        + '<td>' + (s.strategy || '').replace(/_/g,' ') + '</td>'
+        + '<td class="mono">' + (s.symbol || '') + '</td>'
+        + '<td>' + mlScoreBar(s.score) + '</td>'
+        + '<td><span style="color:' + gc + ';font-weight:800">' + s.grade + '</span></td>'
+        + '</tr>';
+    }).join('');
+
+  }).catch(function(e) {
+    statusEl.textContent = 'ML rankings not available. Run: python tools/hyro_ml_pick_optimizer.py --save';
   });
 })();
 </script>

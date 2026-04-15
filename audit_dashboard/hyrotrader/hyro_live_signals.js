@@ -913,6 +913,164 @@
     return null;
   }
 
+  // ===== NEW TREND-FOLLOWING STRATEGIES (April 2026) =====
+  // Designed for trending markets (Hurst > 0.55) with loose gates
+
+  // 1. Triple EMA Trend Follower — enters when 3 EMAs align and price is with the trend
+  // Fires MORE than ema_pullback_adx because no ADX/DI/tight-pullback requirement
+  function lastSignalTripleEmaTrend(candles, p) {
+    p = p || {};
+    var fast = p.fast || 9, mid = p.mid || 21, slow = p.slow || 55;
+    var atrP = p.atr_period || 14, tpR = p.tp_r != null ? p.tp_r : 2.0, slAtr = p.sl_atr != null ? p.sl_atr : 1.2;
+    var n = candles.length;
+    if (n < slow + 10) return null;
+    var closes = candles.map(function(c) { return c.close; });
+    var emaF = calcEma(closes, fast);
+    var emaM = calcEma(closes, mid);
+    var emaS = calcEma(closes, slow);
+    var rsi = calcRsi(closes, 14);
+    var atr = calcAtr(candles, atrP);
+    var i = n - 1;
+    if (emaF[i] == null || emaM[i] == null || emaS[i] == null || atr[i] == null || rsi[i] == null) return null;
+    var c = candles[i];
+    // Bullish: EMA9 > EMA21 > EMA55, price near EMA21 (within 1% of EMA21), RSI 40-70
+    if (emaF[i] > emaM[i] && emaM[i] > emaS[i] && rsi[i] > 40 && rsi[i] < 70) {
+      var dist = Math.abs(c.close - emaM[i]) / emaM[i];
+      if (dist < 0.015) { // within 1.5% of EMA21 = pullback zone
+        var entry = c.close; var sl = emaS[i] - 0.5 * atr[i]; var risk = entry - sl; var tp = entry + tpR * risk;
+        if (risk > 0) return { direction: 'LONG', entry: Math.round(entry*100)/100, sl: Math.round(sl*100)/100, tp: Math.round(tp*100)/100, rr: tpR };
+      }
+    }
+    // Bearish: EMA9 < EMA21 < EMA55, price near EMA21, RSI 30-60
+    if (emaF[i] < emaM[i] && emaM[i] < emaS[i] && rsi[i] > 30 && rsi[i] < 60) {
+      var distS = Math.abs(c.close - emaM[i]) / emaM[i];
+      if (distS < 0.015) {
+        var entry = c.close; var sl = emaS[i] + 0.5 * atr[i]; var risk = sl - entry; var tp = entry - tpR * risk;
+        if (risk > 0) return { direction: 'SHORT', entry: Math.round(entry*100)/100, sl: Math.round(sl*100)/100, tp: Math.round(tp*100)/100, rr: tpR };
+      }
+    }
+    return null;
+  }
+
+  // 2. ADX Slope Momentum — enters when ADX is RISING (momentum building), no extreme gates
+  function lastSignalAdxSlopeMomentum(candles, p) {
+    p = p || {};
+    var atrP = p.atr_period || 14, adxP = p.adx_period || 14;
+    var tpR = p.tp_r != null ? p.tp_r : 2.5, slAtr = p.sl_atr != null ? p.sl_atr : 1.0;
+    var slopeBack = p.slope_lookback || 5;
+    var n = candles.length;
+    if (n < adxP * 3 + slopeBack) return null;
+    var closes = candles.map(function(c) { return c.close; });
+    var adxData = calcAdx(candles, adxP);
+    var ema9 = calcEma(closes, 9);
+    var ema21 = calcEma(closes, 21);
+    var atr = calcAtr(candles, atrP);
+    var i = n - 1;
+    if (adxData.adx[i] == null || adxData.adx[i - slopeBack] == null || ema9[i] == null || ema21[i] == null || atr[i] == null) return null;
+    var adxSlope = adxData.adx[i] - adxData.adx[i - slopeBack];
+    if (adxSlope <= 0) return null; // ADX must be rising
+    if (adxData.adx[i] < 15) return null; // minimum directional movement
+    var c = candles[i];
+    // EMA9 slope: compare current to 3 bars ago
+    if (ema9[i - 3] == null) return null;
+    var emaSlope = (ema9[i] - ema9[i - 3]) / ema9[i - 3] * 100;
+    // LONG: EMA9 > EMA21, EMA slope positive, +DI > -DI
+    if (ema9[i] > ema21[i] && emaSlope > 0.1 && adxData.plusDi[i] > adxData.minusDi[i]) {
+      var entry = c.close; var sl = entry - slAtr * atr[i]; var risk = entry - sl; var tp = entry + tpR * risk;
+      if (risk > 0) return { direction: 'LONG', entry: Math.round(entry*100)/100, sl: Math.round(sl*100)/100, tp: Math.round(tp*100)/100, rr: tpR };
+    }
+    // SHORT: EMA9 < EMA21, EMA slope negative, -DI > +DI
+    if (ema9[i] < ema21[i] && emaSlope < -0.1 && adxData.minusDi[i] > adxData.plusDi[i]) {
+      var entry = c.close; var sl = entry + slAtr * atr[i]; var risk = sl - entry; var tp = entry - tpR * risk;
+      if (risk > 0) return { direction: 'SHORT', entry: Math.round(entry*100)/100, sl: Math.round(sl*100)/100, tp: Math.round(tp*100)/100, rr: tpR };
+    }
+    return null;
+  }
+
+  // 3. RSI Pullback in Trend — enters when RSI pulls back to neutral (45-55) in established trend
+  // Much looser than RSI extremes (30/70); fires 5x more often
+  function lastSignalRsiPullback(candles, p) {
+    p = p || {};
+    var atrP = p.atr_period || 14, tpR = p.tp_r != null ? p.tp_r : 2.0, slAtr = p.sl_atr != null ? p.sl_atr : 1.2;
+    var rsiPeriod = p.rsi_period || 14;
+    var emaSlow = p.ema_slow || 50;
+    var n = candles.length;
+    if (n < emaSlow + 10) return null;
+    var closes = candles.map(function(c) { return c.close; });
+    var rsi = calcRsi(closes, rsiPeriod);
+    var ema9 = calcEma(closes, 9);
+    var ema21 = calcEma(closes, 21);
+    var ema50 = calcEma(closes, emaSlow);
+    var atr = calcAtr(candles, atrP);
+    var i = n - 1;
+    if (rsi[i] == null || ema9[i] == null || ema21[i] == null || ema50[i] == null || atr[i] == null) return null;
+    // Check if RSI was recently elevated/depressed (last 5 bars)
+    var wasHigh = false, wasLow = false;
+    for (var j = i - 5; j < i; j++) {
+      if (j >= 0 && rsi[j] != null) {
+        if (rsi[j] > 60) wasHigh = true;
+        if (rsi[j] < 40) wasLow = true;
+      }
+    }
+    var c = candles[i];
+    // LONG: uptrend (EMA9 > EMA21 > EMA50), RSI was > 60 recently, NOW pulled back to 42-55
+    if (ema9[i] > ema21[i] && ema21[i] > ema50[i] && wasHigh && rsi[i] >= 42 && rsi[i] <= 55) {
+      if (c.close > ema21[i]) { // still above trend EMA
+        var entry = c.close; var sl = ema50[i] - 0.5 * atr[i]; var risk = entry - sl;
+        var tp = entry + tpR * risk;
+        if (risk > 0) return { direction: 'LONG', entry: Math.round(entry*100)/100, sl: Math.round(sl*100)/100, tp: Math.round(tp*100)/100, rr: tpR };
+      }
+    }
+    // SHORT: downtrend (EMA9 < EMA21 < EMA50), RSI was < 40 recently, NOW rallied to 45-58
+    if (ema9[i] < ema21[i] && ema21[i] < ema50[i] && wasLow && rsi[i] >= 45 && rsi[i] <= 58) {
+      if (c.close < ema21[i]) {
+        var entry = c.close; var sl = ema50[i] + 0.5 * atr[i]; var risk = sl - entry;
+        var tp = entry - tpR * risk;
+        if (risk > 0) return { direction: 'SHORT', entry: Math.round(entry*100)/100, sl: Math.round(sl*100)/100, tp: Math.round(tp*100)/100, rr: tpR };
+      }
+    }
+    return null;
+  }
+
+  // 5. VWAP Trend Continuation — uses volume-weighted price to detect trend entries
+  // Approximates VWAP with volume-weighted EMA; enters on pullback to VWAP in trend
+  function lastSignalVwapTrend(candles, p) {
+    p = p || {};
+    var vwapPeriod = p.vwap_period || 20;
+    var atrP = p.atr_period || 14, tpR = p.tp_r != null ? p.tp_r : 2.0, slAtr = p.sl_atr != null ? p.sl_atr : 1.2;
+    var n = candles.length;
+    if (n < vwapPeriod + 30) return null;
+    var closes = candles.map(function(c) { return c.close; });
+    var atr = calcAtr(candles, atrP);
+    var ema21 = calcEma(closes, 21);
+    var ema50 = calcEma(closes, 50);
+    var i = n - 1;
+    if (atr[i] == null || ema21[i] == null || ema50[i] == null) return null;
+    // Compute rolling VWAP over the lookback window
+    var cumVol = 0, cumPV = 0;
+    for (var j = i - vwapPeriod + 1; j <= i; j++) {
+      var vol = candles[j].volume || 1;
+      cumVol += vol;
+      cumPV += candles[j].close * vol;
+    }
+    var vwap = cumPV / cumVol;
+    var c = candles[i];
+    // Calculate distance from VWAP
+    var vwapDist = (c.close - vwap) / vwap;
+    // LONG: Price near or slightly below VWAP in uptrend (EMA21 > EMA50)
+    if (ema21[i] > ema50[i] && vwapDist >= -0.01 && vwapDist <= 0.005) {
+      // Price touching VWAP from above = pullback in uptrend
+      var entry = c.close; var sl = entry - slAtr * atr[i]; var risk = entry - sl; var tp = entry + tpR * risk;
+      if (risk > 0) return { direction: 'LONG', entry: Math.round(entry*100)/100, sl: Math.round(sl*100)/100, tp: Math.round(tp*100)/100, rr: tpR };
+    }
+    // SHORT: Price near or slightly above VWAP in downtrend (EMA21 < EMA50)
+    if (ema21[i] < ema50[i] && vwapDist >= -0.005 && vwapDist <= 0.01) {
+      var entry = c.close; var sl = entry + slAtr * atr[i]; var risk = sl - entry; var tp = entry - tpR * risk;
+      if (risk > 0) return { direction: 'SHORT', entry: Math.round(entry*100)/100, sl: Math.round(sl*100)/100, tp: Math.round(tp*100)/100, rr: tpR };
+    }
+    return null;
+  }
+
   var DISPATCH = {
     bollinger: lastSignalBollinger,
     rsi2: lastSignalRsi2,
@@ -929,6 +1087,10 @@
     adx_vol_breakout: lastSignalAdxVolBreakout,
     cmf_cross: lastSignalCmfCross,
     macd_ema50_trend: lastSignalMacdEma50,
+    triple_ema_trend: lastSignalTripleEmaTrend,
+    adx_slope_momentum: lastSignalAdxSlopeMomentum,
+    rsi_pullback: lastSignalRsiPullback,
+    vwap_trend: lastSignalVwapTrend,
   };
 
   function evaluateLastBar(candles, strategyKey, params) {

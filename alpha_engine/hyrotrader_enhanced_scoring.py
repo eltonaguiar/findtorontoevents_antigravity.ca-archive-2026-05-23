@@ -24,6 +24,7 @@ import requests
 _REPO = Path(__file__).resolve().parents[1]
 _PICKS_PATH = _REPO / "audit_dashboard" / "data" / "hyrotrader_picks.json"
 _OUTPUT_PATH = _REPO / "audit_dashboard" / "data" / "hyrotrader_enhanced_picks.json"
+_ML_RANKINGS_PATH = _REPO / "audit_dashboard" / "data" / "hyro_ml_pick_rankings.json"
 
 # Binance API mirrors for failover
 BINANCE_MIRRORS = [
@@ -551,6 +552,25 @@ def main():
     print("HYROTRADER ENHANCED SCORING + BACKTEST")
     print("=" * 60)
     
+    # Load ML rankings if available (from hyro_ml_pick_optimizer)
+    ml_rankings = {}  # key: (strategy, symbol) -> {score, grade, method}
+    ml_meta = {}
+    if _ML_RANKINGS_PATH.exists():
+        try:
+            with open(_ML_RANKINGS_PATH, encoding="utf-8") as f:
+                ml_data = json.load(f)
+            for r in ml_data.get("all_rankings", []):
+                key = (r.get("strategy", ""), r.get("symbol", ""))
+                ml_rankings[key] = r
+            ml_meta = ml_data.get("model_info", {})
+            print(f"\n[ML] Loaded {len(ml_rankings)} ML rankings "
+                  f"(method: {ml_data.get('scoring_method', 'unknown')}, "
+                  f"drift: {ml_meta.get('drift_detected', False)})")
+        except (json.JSONDecodeError, OSError) as e:
+            print(f"\n[ML] Could not load ML rankings: {e}")
+    else:
+        print("\n[ML] No ML rankings found — run hyro_ml_pick_optimizer.py first")
+    
     # Load existing picks
     with open(_PICKS_PATH, encoding="utf-8") as f:
         data = json.load(f)
@@ -604,12 +624,47 @@ def main():
         
         # Create enhanced pick
         entry_profile = compute_short_term_entry_profile(pick, indicators, backtest_result)
+
+        # ML edge integration — apply ML optimizer score if available
+        ml_edge = {}
+        strategy_id = pick.get("strategy", pick.get("label", "")).lower().replace(" ", "_")
+        # Try exact match, then partial match
+        ml_match = ml_rankings.get((strategy_id, symbol))
+        if not ml_match:
+            # Fuzzy match: find any ranking that matches the symbol
+            for (s, sym), r in ml_rankings.items():
+                if sym == symbol:
+                    ml_match = r
+                    break
+        if ml_match:
+            ml_score = ml_match.get("score", 0)
+            ml_grade = ml_match.get("grade", "?")
+            ml_method = ml_match.get("method", "unknown")
+            ml_edge = {
+                "ml_score": ml_score,
+                "ml_grade": ml_grade,
+                "ml_method": ml_method,
+                "ml_boost_applied": True,
+            }
+            # Blend ML score into enhanced score (30% weight when ML is available)
+            orig_score = scoring["enhanced_score"]
+            blended = round(orig_score * 0.7 + ml_score * 0.3)
+            scoring["enhanced_score"] = min(100, max(0, blended))
+            scoring["breakdown"]["ml_edge_blend"] = blended - orig_score
+            if ml_grade in ("A+", "A"):
+                scoring["notes"].append(f"ML optimizer: {ml_grade} edge ({ml_score})")
+            elif ml_grade in ("D", "F"):
+                scoring["warnings"].append(f"ML optimizer: {ml_grade} — weak edge ({ml_score})")
+        else:
+            ml_edge = {"ml_score": None, "ml_grade": None, "ml_boost_applied": False}
+
         enhanced_pick = {
             **pick,
             "technical_indicators": indicators,
             "enhanced_scoring": scoring,
             "backtest": backtest_result,
             "short_term_entry": entry_profile,
+            "ml_edge": ml_edge,
             "processed_at": datetime.now(timezone.utc).isoformat()
         }
         

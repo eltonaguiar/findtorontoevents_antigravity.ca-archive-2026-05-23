@@ -163,14 +163,63 @@ def run_symbol(
     ]
 
     signal = ensemble.vote(votes)
+
+    # --- Always compute vote breakdown & leading direction ---
+    active_votes_list = [v for v in votes_raw if v["direction"] != "ABSTAIN"]
+    buy_votes = [v for v in active_votes_list if v["direction"] == "BUY"]
+    sell_votes = [v for v in active_votes_list if v["direction"] == "SELL"]
+    total_active = len(active_votes_list)
+
+    if len(buy_votes) >= len(sell_votes):
+        leading_dir = "BUY"
+        leading_votes = buy_votes
+        opposing_votes = sell_votes
+    else:
+        leading_dir = "SELL"
+        leading_votes = sell_votes
+        opposing_votes = buy_votes
+
+    raw_consensus = len(leading_votes) / total_active if total_active > 0 else 0
+    avg_conf = (
+        sum(v.get("confidence", 0) for v in leading_votes) / len(leading_votes)
+        if leading_votes
+        else 0
+    )
+    consensus_met = signal is not None
+
+    # Per-strategy vote detail for the UI
+    vote_detail = []
+    for v in votes_raw:
+        vote_detail.append({
+            "strategy": v["strategy"],
+            "direction": v["direction"],
+            "confidence": round(v.get("confidence", 0), 4),
+        })
+
+    atr_pct = compute_atr_pct(df)
+    atr_abs = float(df["close"].values[-1] * atr_pct / 100)
+    entry_price = float(df["close"].values[-1])
+
     out: dict = {
         "regime": regime,
         "hurst": round(hurst_val, 4),
-        "active_votes": sum(1 for v in votes_raw if v["direction"] != "ABSTAIN"),
+        "active_votes": total_active,
         "total_votes": len(votes_raw),
-        "ensemble": None,
+        "buy_votes": len(buy_votes),
+        "sell_votes": len(sell_votes),
+        "consensus_met": consensus_met,
+        "vote_detail": vote_detail,
+        "ensemble": {
+            "direction": leading_dir if total_active > 0 else None,
+            "consensus_pct": round(raw_consensus, 4),
+            "avg_confidence": round(avg_conf, 4),
+            "strategies_agreed": [v["strategy"] for v in leading_votes],
+        },
         "trade_setup": None,
         "risk_gate": None,
+        "current_price": entry_price,
+        "atr_pct": round(atr_pct, 4),
+        "atr_abs": round(atr_abs, 8),
         "hyro_account_usdt": HYRO["account_size"],
         "hyro_max_risk_usdt_per_trade": HYRO.get(
             "max_risk_usdt",
@@ -178,42 +227,28 @@ def run_symbol(
         ),
     }
 
-    if signal is None:
+    if total_active == 0:
+        out["ensemble"]["direction"] = None
         return out
 
-    if fng <= 25 and signal.direction == "SELL":
+    # F&G extremes block
+    if fng <= 25 and leading_dir == "SELL":
         out["blocked"] = "fear_greed_extreme_fear_no_short"
-        return out
-    if fng >= 75 and signal.direction == "BUY":
+    elif fng >= 75 and leading_dir == "BUY":
         out["blocked"] = "fear_greed_extreme_greed_no_long"
-        return out
 
-    atr_pct = compute_atr_pct(df)
-    atr_abs = float(df["close"].values[-1] * atr_pct / 100)
-    entry_price = float(df["close"].values[-1])
-
+    # Always compute trade setup from leading direction (even if sub-threshold)
     setup = dispatcher.create_setup(
         symbol=symbol,
-        direction=signal.direction,
+        direction=leading_dir,
         entry_price=entry_price,
-        confidence=signal.avg_confidence,
-        consensus_pct=signal.consensus_pct,
-        strategies_agreed=[
-            v.strategy for v in signal.votes if v.direction == signal.direction
-        ],
+        confidence=avg_conf,
+        consensus_pct=raw_consensus,
+        strategies_agreed=[v["strategy"] for v in leading_votes],
         atr=atr_abs,
         hurst_value=hurst_val,
         atr_pct=atr_pct,
     )
-
-    out["ensemble"] = {
-        "direction": signal.direction,
-        "consensus_pct": signal.consensus_pct,
-        "avg_confidence": signal.avg_confidence,
-        "strategies_agreed": [
-            v.strategy for v in signal.votes if v.direction == signal.direction
-        ],
-    }
 
     out["trade_setup"] = {
         "mode": setup.mode,
@@ -247,7 +282,7 @@ def run_symbol(
         "reason": risk_result.get("reason", ""),
         "health": risk_result.get("health"),
     }
-    if risk_result.get("approved"):
+    if risk_result.get("approved") and consensus_met:
         risk_gate.add_position(setup)
 
     return out
@@ -258,7 +293,7 @@ def main() -> int:
     ap.add_argument(
         "--symbols",
         nargs="+",
-        default=["BTCUSDT", "ETHUSDT", "SOLUSDT", "BNBUSDT"],
+        default=["BTCUSDT", "ETHUSDT", "SOLUSDT", "AVAXUSDT", "XRPUSDT", "BNBUSDT", "DOGEUSDT", "LINKUSDT", "ADAUSDT", "DOTUSDT", "NEARUSDT", "SUIUSDT", "ARBUSDT", "APTUSDT", "PEPEUSDT"],
     )
     ap.add_argument("--days", type=int, default=45, help="Lookback days for 1h candles")
     ap.add_argument("--output", type=str, default=str(DEFAULT_OUT))
@@ -315,10 +350,13 @@ def main() -> int:
             symbols_payload[symbol] = sym_out
 
             if args.verbose:
-                ens = sym_out.get("ensemble")
+                ens = sym_out.get("ensemble") or {}
                 print(
                     f"{symbol}: regime={sym_out['regime']} H={sym_out['hurst']} "
-                    f"ensemble={ens['direction'] if ens else '—'} "
+                    f"dir={ens.get('direction', '—')} "
+                    f"consensus={ens.get('consensus_pct', 0):.0%} "
+                    f"met={sym_out.get('consensus_met')} "
+                    f"votes={sym_out.get('buy_votes', 0)}B/{sym_out.get('sell_votes', 0)}S "
                     f"risk={sym_out.get('risk_gate')}"
                 )
         except Exception as e:

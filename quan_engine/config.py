@@ -11,8 +11,8 @@ HURST_TREND_THRESHOLD = 0.55 # H > this → trending regime
 HURST_MR_THRESHOLD = 0.45    # H < this → mean-reverting regime
 
 # --- Ensemble ---
-CONSENSUS_THRESHOLD = 0.60   # 60% of pool must agree (quality over quantity)
-MIN_AVG_CONFIDENCE = 0.55    # Average confidence floor (filter low-conviction noise)
+CONSENSUS_THRESHOLD = 0.45   # 45% of pool must agree (was 0.60; lowered for wider coverage)
+MIN_AVG_CONFIDENCE = 0.45    # Average confidence floor (was 0.55; lowered to emit more signals)
 
 # --- Mode Dispatcher ---
 MODES = {
