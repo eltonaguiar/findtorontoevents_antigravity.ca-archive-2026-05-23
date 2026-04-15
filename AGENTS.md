@@ -353,6 +353,53 @@ Before sending any response, you MUST check for these patterns:
 - `tests/favcreators-guest-9000.spec.ts` — will fail due to `index-` vs `main-*` asset naming mismatch (known, see Gotchas)
 - Audit dashboard tests: first 3 pass (page load, summary cards, tab navigation); later tests that need live MySQL data will timeout
 
+## Audit Dashboard Push Trigger — Path Registry
+
+The `audit-dashboard.yml` workflow has a **push trigger on main** that auto-deploys the dashboard when relevant source code changes. It uses **narrow path filtering** (not broad globs) to avoid infinite trigger loops — the workflow itself commits generated data files with `[skip ci]`, and broad globs like `audit_dashboard/**` would match those, risking loops if `[skip ci]` is ever lost.
+
+**When adding a new pipeline script** that the audit-dashboard workflow invokes, you MUST add it to the `paths:` list in `.github/workflows/audit-dashboard.yml` so pushes to main auto-deploy. Otherwise, the hourly cron is the only way the change propagates.
+
+### Current push-trigger paths (last audited 2026-04-17)
+
+| Path | What it is |
+|------|------------|
+| `audit_dashboard/template.html` | Dashboard HTML template |
+| `audit_dashboard/dashboard_enhancements.js` | Dashboard JS enhancements |
+| `audit_dashboard/blueprint_generator.py` | Trading blueprint page generator |
+| `audit_dashboard/merge_ai_challenge_picks.py` | AI challenge picks merger |
+| `audit_trail/dashboard_generator.py` | Main dashboard payload + HTML generator |
+| `audit_trail/universal_pick_resolver.py` | Active pick TP/SL/time exit resolver |
+| `audit_trail/fetch_stock_prices.py` | Server-side stock price fetcher |
+| `alpha_engine/config.py` | Strategy families, scoring config |
+| `alpha_engine/production_scanner.py` | Production scan orchestrator |
+| `alpha_engine/antigravity_strategies.py` | Antigravity strategy implementations |
+| `alpha_engine/scanner.py` | Core scanner engine |
+| `alpha_engine/forward_validator.py` | Forward validation of picks |
+| `alpha_engine/score_booster.py` | Score boosting logic |
+| `alpha_engine/hyrotrader_enhanced_scoring.py` | Hyrotrader enhanced scoring |
+| `alpha_engine/contrarian_consensus.py` | Contrarian consensus module |
+| `alpha_engine/walkforward_validator.py` | Walk-forward validation |
+| `alpha_engine/regime_flip_detector.py` | Regime flip detection |
+| `alpha_engine/regime_position_sizer.py` | Regime-based position sizing |
+| `baby_strategies/**` | Baby strategy implementations |
+| `tools/hyro_quan_bridge.py` | Hyro quant bridge |
+| `tools/hyro_pick_performance_validator.py` | Hyro pick performance validator |
+| `tools/hyro_ml_pick_optimizer.py` | Hyro ML pick optimizer |
+| `copy_trader_intel/technical_analyzer.py` | Copy trader technical analysis |
+| `copy_trader_intel/non_crypto_consensus.py` | Non-crypto consensus module |
+| `copy_trader_intel/non_crypto_quality_enhancer.py` | Non-crypto pick quality enhancer |
+| `paper_trading/strategies/**` | Walk-forward elite & paper trading strategies |
+| `.github/workflows/audit-dashboard.yml` | The workflow file itself |
+
+> **Note:** Scripts not listed above (e.g., `prediction_market_agents/orchestrator.py`, `alpha_engine/polymarket_signals.py`, `alpha_engine/btc_breakout_strategy.py`, `ml_gatekeeper/gatekeeper.py`, `ml_consensus/consensus.py`, `alpha_engine/system_trend_detector.py`) are covered by the hourly cron and only need adding to `push.paths` if they change the dashboard output format.
+
+### Safety rules for updating paths
+
+1. **NEVER use broad globs** like `audit_trail/**` or `audit_dashboard/**` — they match generated data files (`.json`, `index.html`) that the workflow commits, risking infinite loops.
+2. **NEVER remove the `[skip ci]`** from the workflow's own commit message — it's the primary infinite-loop protection.
+3. **NEVER remove the defensive `if` condition** on the job (`github.event_name != 'push' || !contains(...)`) — it's belt-and-suspenders protection beyond `[skip ci]`.
+4. **When adding a new pipeline script**, add its path in the same PR that adds the script, so push-trigger coverage stays in sync.
+
 ## Make It Yours
 
 This is a starting point. Add your own conventions, style, and rules as you figure out what works.
