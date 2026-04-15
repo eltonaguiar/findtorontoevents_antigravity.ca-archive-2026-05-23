@@ -54,12 +54,12 @@
     </div>
 
     <div class="stats-bar">
-        <div class="stat-card"><div class="stat-label">Signals Now</div><div class="stat-value orange">0</div></div>
-        <div class="stat-card"><div class="stat-label">Total Tracked</div><div class="stat-value blue">36007</div></div>
+        <div class="stat-card"><div class="stat-label">Signals Now</div><div class="stat-value orange">1</div></div>
+        <div class="stat-card"><div class="stat-label">Total Tracked</div><div class="stat-value blue">36014</div></div>
         <div class="stat-card"><div class="stat-label">Win Rate (1.5:1)</div><div class="stat-value red">33.2%</div></div>
         <div class="stat-card"><div class="stat-label">Wins (1.5:1)</div><div class="stat-value green">1062</div></div>
         <div class="stat-card"><div class="stat-label">Losses</div><div class="stat-value red">2140</div></div>
-        <div class="stat-card"><div class="stat-label">Last Resolved</div><div class="stat-value blue">2</div></div>
+        <div class="stat-card"><div class="stat-label">Last Resolved</div><div class="stat-value blue">4</div></div>
     </div>
 
     <div class="tabs">
@@ -70,7 +70,7 @@
 
     <div class="tab-content active" id="tab-picks">
         <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;padding:8px 12px;background:#1a1a25;border-radius:8px;">
-            <span style="color:#ff6b35;font-weight:600;font-size:0.9rem;">Scanned: Apr 15, 2026 04:51 AM EST</span>
+            <span style="color:#ff6b35;font-weight:600;font-size:0.9rem;">Scanned: Apr 15, 2026 06:13 AM EST</span>
             <span id="staleness-badge" style="font-size:0.8rem;padding:3px 10px;border-radius:4px;font-weight:600;"></span>
         </div>
         <table>
@@ -78,7 +78,17 @@
                 <th>#</th><th>Symbol</th><th>Dir</th><th>Strategy</th><th>Entry</th>
                 <th>TP/SL (1.5:1)</th><th>TP/SL (2:1)</th><th>Confidence</th><th>Reason</th>
             </tr></thead>
-            <tbody><tr><td colspan="9" style="text-align:center;color:#888;padding:30px;">No signals this scan. 8 strategies scanning 50 pairs every 15 min.</td></tr></tbody>
+            <tbody><tr>
+            <td>1</td>
+            <td><span class="symbol">ETHUSDT</span></td>
+            <td><span class="badge badge-active">LONG</span></td>
+            <td>volume_spike_breakout</td>
+            <td>$2,327.6600</td>
+            <td><span style="color:#22c55e">+3.8%</span> / <span style="color:#ef4444">-2.5%</span></td>
+            <td><span style="color:#22c55e">+5.0%</span> / <span style="color:#ef4444">-2.5%</span></td>
+            <td><span class="badge badge-medium">69%</span></td>
+            <td style="font-size:0.75rem;color:#aaa;max-width:300px">Volume spike 2.9x average. Price $2327.6600 broke above $2328.5200 (20-bar high).</td>
+        </tr></tbody>
         </table>
     </div>
 
@@ -182,7 +192,7 @@
             <td class="pnl-neg">-3.29%</td>
         </tr><tr>
             <td>st_obv_support_divergence</td>
-            <td>1951</td>
+            <td>1952</td>
             <td>18</td>
             <td>68</td>
             <td class="pnl-neg">20.9%</td>
@@ -192,7 +202,7 @@
             <td class="pnl-neg">-3.40%</td>
         </tr><tr>
             <td>st_fear_greed_contrarian</td>
-            <td>6867</td>
+            <td>6872</td>
             <td>18</td>
             <td>106</td>
             <td class="pnl-neg">14.5%</td>
@@ -202,7 +212,7 @@
             <td class="pnl-neg">-5.83%</td>
         </tr><tr>
             <td>st_rsi_momentum_confluence</td>
-            <td>1201</td>
+            <td>1202</td>
             <td>1</td>
             <td>6</td>
             <td class="pnl-neg">14.3%</td>
@@ -271,29 +281,77 @@
                 <th>Time</th><th>Symbol</th><th>Strategy</th><th>Entry</th><th>PnL</th><th>1.5:1</th><th>2:1</th>
             </tr></thead>
             <tbody><tr style="">
+            <td>Apr 15 06:13 AM EST</td>
+            <td class="symbol">ETHUSDT</td>
+            <td>volume_spike_breakout</td>
+            <td>$2,327.6600</td>
+            <td><span style="color:#888">pending</span></td>
+            <td><span class="badge badge-medium">PENDING</span></td>
+            <td><span class="badge badge-medium">PENDING</span></td>
+        </tr><tr style="">
+            <td>Apr 15 05:48 AM EST</td>
+            <td class="symbol">OPUSDT</td>
+            <td>st_rsi_momentum_confluence</td>
+            <td>$0.1146</td>
+            <td><span style="color:#888">pending</span></td>
+            <td><span class="badge badge-medium">PENDING</span></td>
+            <td><span class="badge badge-medium">PENDING</span></td>
+        </tr><tr style="opacity:0.6">
+            <td>Apr 15 04:56 AM EST</td>
+            <td class="symbol">DOTUSDT</td>
+            <td>st_fear_greed_contrarian</td>
+            <td>$1.1550</td>
+            <td><span class="pnl-pos">+0.78%</span></td>
+            <td><span class="badge badge-low">EXPIRED</span></td>
+            <td><span class="badge badge-low">EXPIRED</span></td>
+        </tr><tr style="opacity:0.6">
+            <td>Apr 15 04:56 AM EST</td>
+            <td class="symbol">NEARUSDT</td>
+            <td>st_fear_greed_contrarian</td>
+            <td>$1.3480</td>
+            <td><span class="pnl-pos">+1.34%</span></td>
+            <td><span class="badge badge-low">EXPIRED</span></td>
+            <td><span class="badge badge-low">EXPIRED</span></td>
+        </tr><tr style="opacity:0.6">
+            <td>Apr 15 04:56 AM EST</td>
+            <td class="symbol">SOLUSDT</td>
+            <td>st_fear_greed_contrarian</td>
+            <td>$83.1200</td>
+            <td><span class="pnl-pos">+0.28%</span></td>
+            <td><span class="badge badge-low">EXPIRED</span></td>
+            <td><span class="badge badge-low">EXPIRED</span></td>
+        </tr><tr style="opacity:0.6">
+            <td>Apr 15 04:56 AM EST</td>
+            <td class="symbol">OPUSDT</td>
+            <td>st_rsi_momentum_confluence</td>
+            <td>$0.1133</td>
+            <td><span class="pnl-pos">+0.71%</span></td>
+            <td><span class="badge badge-low">EXPIRED</span></td>
+            <td><span class="badge badge-low">EXPIRED</span></td>
+        </tr><tr style="opacity:0.6">
             <td>Apr 15 04:16 AM EST</td>
             <td class="symbol">NEARUSDT</td>
             <td>st_fear_greed_contrarian</td>
             <td>$1.3470</td>
-            <td><span style="color:#888">pending</span></td>
-            <td><span class="badge badge-medium">PENDING</span></td>
-            <td><span class="badge badge-medium">PENDING</span></td>
-        </tr><tr style="">
+            <td><span class="pnl-pos">+0.59%</span></td>
+            <td><span class="badge badge-low">EXPIRED</span></td>
+            <td><span class="badge badge-low">EXPIRED</span></td>
+        </tr><tr style="opacity:0.6">
             <td>Apr 15 04:16 AM EST</td>
             <td class="symbol">SOLUSDT</td>
             <td>st_fear_greed_contrarian</td>
             <td>$83.1400</td>
-            <td><span style="color:#888">pending</span></td>
-            <td><span class="badge badge-medium">PENDING</span></td>
-            <td><span class="badge badge-medium">PENDING</span></td>
-        </tr><tr style="">
+            <td><span class="pnl-neg">-0.14%</span></td>
+            <td><span class="badge badge-low">EXPIRED</span></td>
+            <td><span class="badge badge-low">EXPIRED</span></td>
+        </tr><tr style="opacity:0.6">
             <td>Apr 15 04:16 AM EST</td>
             <td class="symbol">TRXUSDT</td>
             <td>st_obv_support_divergence</td>
             <td>$0.3223</td>
-            <td><span style="color:#888">pending</span></td>
-            <td><span class="badge badge-medium">PENDING</span></td>
-            <td><span class="badge badge-medium">PENDING</span></td>
+            <td><span class="pnl-pos">+0.06%</span></td>
+            <td><span class="badge badge-low">EXPIRED</span></td>
+            <td><span class="badge badge-low">EXPIRED</span></td>
         </tr><tr style="opacity:0.6">
             <td>Apr 15 03:29 AM EST</td>
             <td class="symbol">NEARUSDT</td>
@@ -622,60 +680,12 @@
             <td><span class="pnl-neg">-0.71%</span></td>
             <td><span class="badge badge-low">EXPIRED</span></td>
             <td><span class="badge badge-low">EXPIRED</span></td>
-        </tr><tr style="opacity:0.6">
-            <td>Apr 14 04:37 PM EST</td>
-            <td class="symbol">OPUSDT</td>
-            <td>st_obv_support_divergence</td>
-            <td>$0.1110</td>
-            <td><span class="pnl-neg">-0.18%</span></td>
-            <td><span class="badge badge-low">EXPIRED</span></td>
-            <td><span class="badge badge-low">EXPIRED</span></td>
-        </tr><tr style="opacity:0.6">
-            <td>Apr 14 04:37 PM EST</td>
-            <td class="symbol">XRPUSDT</td>
-            <td>st_rsi_momentum_confluence</td>
-            <td>$1.3603</td>
-            <td><span class="pnl-neg">-0.15%</span></td>
-            <td><span class="badge badge-low">EXPIRED</span></td>
-            <td><span class="badge badge-low">EXPIRED</span></td>
-        </tr><tr style="opacity:0.6">
-            <td>Apr 14 04:37 PM EST</td>
-            <td class="symbol">APTUSDT</td>
-            <td>st_rsi_momentum_confluence</td>
-            <td>$0.8580</td>
-            <td><span class="pnl-neg">-0.12%</span></td>
-            <td><span class="badge badge-low">EXPIRED</span></td>
-            <td><span class="badge badge-low">EXPIRED</span></td>
-        </tr><tr style="opacity:0.6">
-            <td>Apr 14 04:37 PM EST</td>
-            <td class="symbol">DOTUSDT</td>
-            <td>st_fear_greed_contrarian</td>
-            <td>$1.1670</td>
-            <td><span class="pnl-neg">-0.60%</span></td>
-            <td><span class="badge badge-low">EXPIRED</span></td>
-            <td><span class="badge badge-low">EXPIRED</span></td>
-        </tr><tr style="opacity:0.6">
-            <td>Apr 14 04:37 PM EST</td>
-            <td class="symbol">NEARUSDT</td>
-            <td>st_fear_greed_contrarian</td>
-            <td>$1.3650</td>
-            <td><span class="pnl-neg">-0.59%</span></td>
-            <td><span class="badge badge-low">EXPIRED</span></td>
-            <td><span class="badge badge-low">EXPIRED</span></td>
-        </tr><tr style="opacity:0.6">
-            <td>Apr 14 04:37 PM EST</td>
-            <td class="symbol">ATOMUSDT</td>
-            <td>st_rsi_momentum_confluence</td>
-            <td>$1.7480</td>
-            <td><span class="pnl-neg">-0.17%</span></td>
-            <td><span class="badge badge-low">EXPIRED</span></td>
-            <td><span class="badge badge-low">EXPIRED</span></td>
         </tr></tbody>
         </table>
     </div>
 
     <div class="last-updated">
-        Scan: Apr 15, 2026 04:51 AM EST | Run ID: 3a41b6f4 | Resolved: 2 picks |
+        Scan: Apr 15, 2026 06:13 AM EST | Run ID: bcdce2f9 | Resolved: 4 picks |
         TP hit: 0 (1.5:1) / 0 (2:1)
     </div>
 </div>
@@ -690,7 +700,7 @@ document.querySelectorAll('.tab').forEach(tab => {
 });
 // Staleness detection — scan time is embedded as ISO for parsing
 (function() {
-    var scanUTC = new Date('2026-04-15T09:51:35Z');
+    var scanUTC = new Date('2026-04-15T11:13:54Z');
     function updateStaleness() {
         var now = new Date();
         var diffMin = Math.floor((now - scanUTC) / 60000);
