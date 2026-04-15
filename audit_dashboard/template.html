@@ -10483,10 +10483,19 @@ if (_btnMimo) _btnMimo.addEventListener('click', () => {
 // HIGH CONVICTION — manifest of validated per-asset-class edges (MERCURYPROMPT.md 2026-04-14).
 // This is the source of truth for both the filter and the explainer panel.
 function hcEdgeManifest() {
+  // Read thresholds from the same config source as passesValidatedEdgePerClass + hc_filter.js
+  var _p = typeof getHcGateParams === 'function' ? getHcGateParams() : (typeof HC_GATE_PARAMS_EMBEDDED !== 'undefined' ? HC_GATE_PARAMS_EMBEDDED : {});
+  var cryptoWR  = Number(_p.forwardWRMinPctCrypto) || 45;
+  var cryptoSc  = Number(_p.scoreFloorCrypto) || 55;
+  var eqWR      = Number(_p.forwardWRMinPctEquity) || 55;
+  var eqSc      = Number(_p.scoreFloorEquity) || 50;
+  var fxWR      = Number(_p.forwardWRMinPctForex) || 55;
+  var fxRelaxed = Number(_p.forexRelaxedWRMinPct) || 50;
+  var fxSc      = Number(_p.scoreFloorForex) || 40;
   return [
-    { cls: 'CRYPTO',    status: 'edge',    label: 'FWD WR &#x2265; 45% + Score &#x2265; 55 + Trust &#x2265; 3',  stat: 'WR 60.3% on N=562 (+9.7pp lift)',  note: '2026-04-15: FWD+Score combo gate lifts WR from ~41% to 60%. Thresholds must be kept in sync with hc_gate_params.json' },
-    { cls: 'EQUITY',    status: 'edge',    label: 'FWD WR &#x2265; 55% + Score &#x2265; 50 + Trust &#x2265; 3',  stat: 'WR 68.1% on N=72 (+29.0pp lift)',  note: '2026-04-15: FWD WR gate isolates 69% WR cohort. Thresholds must be kept in sync with hc_gate_params.json' },
-    { cls: 'FOREX',     status: 'edge',    label: 'FWD WR &#x2265; 55% (50% if N&lt;20) + Score &#x2265; 40',       stat: 'WR 65.8% on N=73 (+17.8pp lift, small sample)',  note: '2026-04-15: Raising FWD 50->55% + Score>=40 jumps WR from 51% to 71%. Small sample at baseline (N=34), now N=73. Thresholds must be kept in sync with hc_gate_params.json' },
+    { cls: 'CRYPTO',    status: 'edge',    label: 'FWD WR &#x2265; ' + cryptoWR + '% + Score &#x2265; ' + cryptoSc + ' + Trust &#x2265; 3',  stat: 'WR 60.3% on N=562 (+9.7pp lift)',  note: '2026-04-15: FWD+Score combo gate lifts WR from ~41% to 60%. Thresholds read from config.' },
+    { cls: 'EQUITY',    status: 'edge',    label: 'FWD WR &#x2265; ' + eqWR + '% + Score &#x2265; ' + eqSc + ' + Trust &#x2265; 3',  stat: 'WR 68.1% on N=72 (+29.0pp lift)',  note: '2026-04-15: FWD WR gate isolates 69% WR cohort. Thresholds read from config.' },
+    { cls: 'FOREX',     status: 'edge',    label: 'FWD WR &#x2265; ' + fxWR + '% (' + fxRelaxed + '% if N&lt;20) + Score &#x2265; ' + fxSc,  stat: 'WR 65.8% on N=73 (+17.8pp lift, small sample)',  note: '2026-04-15: Raising FWD 50->55% + Score>=40 jumps WR from 51% to 71%. Thresholds read from config.' },
     { cls: 'COMMODITY', status: 'weak',    label: 'Trust &#x2265; 3',                              stat: 'PF 1.28 on n=273',  note: 'Inconclusive — tradeable but not gated to conviction. CI straddles 1.0.' },
     { cls: 'BOND',      status: 'nodata',  label: 'No validated filter',                           stat: 'n=8',                note: 'Insufficient sample size. Scanner now emitting after 2026-04-14 BOND_SYMBOLS fix — needs weeks to accumulate n&#x2265;30.' },
     { cls: 'ETF',       status: 'dead',    label: 'No validated filter',                           stat: 'PF 0.28 on n=19',   note: 'Dead per production data. MIMO rescue strategies failed real-data backtest (v2 harness 2026-04-14).' },
