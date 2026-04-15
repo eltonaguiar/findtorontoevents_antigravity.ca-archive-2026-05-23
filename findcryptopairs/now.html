@@ -70,7 +70,7 @@
 
     <div class="tab-content active" id="tab-picks">
         <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;padding:8px 12px;background:#1a1a25;border-radius:8px;">
-            <span style="color:#ff6b35;font-weight:600;font-size:0.9rem;">Scanned: Apr 15, 2026 01:46 PM EST</span>
+            <span style="color:#ff6b35;font-weight:600;font-size:0.9rem;">Scanned: Apr 15, 2026 02:19 PM EST</span>
             <span id="staleness-badge" style="font-size:0.8rem;padding:3px 10px;border-radius:4px;font-weight:600;"></span>
         </div>
         <table>
@@ -271,6 +271,14 @@
                 <th>Time</th><th>Symbol</th><th>Strategy</th><th>Entry</th><th>PnL</th><th>1.5:1</th><th>2:1</th>
             </tr></thead>
             <tbody><tr style="">
+            <td>Apr 15 01:49 PM EST</td>
+            <td class="symbol">SOLUSDT</td>
+            <td>st_rsi_momentum_confluence</td>
+            <td>$84.9900</td>
+            <td><span style="color:#888">pending</span></td>
+            <td><span class="badge badge-medium">PENDING</span></td>
+            <td><span class="badge badge-medium">PENDING</span></td>
+        </tr><tr style="">
             <td>Apr 15 01:20 PM EST</td>
             <td class="symbol">SOLUSDT</td>
             <td>st_rsi_momentum_confluence</td>
@@ -662,20 +670,12 @@
             <td><span class="pnl-pos">+1.03%</span></td>
             <td><span class="badge badge-low">EXPIRED</span></td>
             <td><span class="badge badge-low">EXPIRED</span></td>
-        </tr><tr style="opacity:0.6">
-            <td>Apr 14 06:35 PM EST</td>
-            <td class="symbol">NEARUSDT</td>
-            <td>st_fear_greed_contrarian</td>
-            <td>$1.3540</td>
-            <td><span class="pnl-pos">+0.66%</span></td>
-            <td><span class="badge badge-low">EXPIRED</span></td>
-            <td><span class="badge badge-low">EXPIRED</span></td>
         </tr></tbody>
         </table>
     </div>
 
     <div class="last-updated">
-        Scan: Apr 15, 2026 01:46 PM EST | Run ID: 1f15e8fd | Resolved: 0 picks |
+        Scan: Apr 15, 2026 02:19 PM EST | Run ID: c5989170 | Resolved: 0 picks |
         TP hit: 0 (1.5:1) / 0 (2:1)
     </div>
 </div>
@@ -690,7 +690,7 @@ document.querySelectorAll('.tab').forEach(tab => {
 });
 // Staleness detection — scan time is embedded as ISO for parsing
 (function() {
-    var scanUTC = new Date('2026-04-15T18:46:15Z');
+    var scanUTC = new Date('2026-04-15T19:19:03Z');
     function updateStaleness() {
         var now = new Date();
         var diffMin = Math.floor((now - scanUTC) / 60000);
