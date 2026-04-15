@@ -61,6 +61,11 @@ permissions:
 
 jobs:
   generate-and-deploy:
+    # Belt-and-suspenders: skip push-triggered runs whose commit has [skip ci].
+    # Adds a second layer of protection beyond GitHub's native [skip ci] skip
+    # and the source-code-only path filtering above.
+    # Scheduled and workflow_dispatch events always pass this check.
+    if: github.event_name != 'push' || !contains(github.event.head_commit.message, '[skip ci]')
     runs-on: ${{ inputs.runner || 'ubuntu-latest' }}  # Cloud default, pick self-hosted when local machine is on
     timeout-minutes: 60  # 2026-04-11: raised from 45 (opus-hc-audit diagnosis).
     #
