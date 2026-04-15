@@ -5036,6 +5036,32 @@ def _resolve_status(raw: dict, caller_status: str, pnl_val: float) -> str:
     return "CLOSED"
 
 
+def _coerce_closed_zero_pnl_from_outcome(
+    raw: dict, caller_status: str, pnl_val: float
+) -> float:
+    """Use a tiny signed sentinel when a closed outcome is explicit but PnL is missing."""
+    if caller_status != "CLOSED" or abs(pnl_val) > 1e-9:
+        return pnl_val
+    orig = (
+        str(
+            raw.get(
+                "status",
+                raw.get(
+                    "outcome",
+                    raw.get("exit_reason", raw.get("_resolved_exit_reason", "")),
+                ),
+            )
+        )
+        .upper()
+        .strip()
+    )
+    if orig in {"LOSS", "LOST", "SL_HIT", "CLOSED_SL", "STOP_LOSS"}:
+        return -0.01
+    if orig in {"WIN", "WON", "TP_HIT", "CLOSED_TP", "TAKE_PROFIT"}:
+        return 0.01
+    return pnl_val
+
+
 def _normalize_goldmine_closed_trade(raw: dict) -> dict:
     """Pre-normalize goldmine closed_trades.json schema to match _normalize_pick expectations.
 
@@ -5318,6 +5344,8 @@ def _normalize_pick(raw, source_system: str, status: str = "OPEN") -> dict:
     # v100: lowered from ±500% to ±100% — even ±100% is extreme for any single trade
     if abs(pnl_val) > 100:
         pnl_val = 100.0 if pnl_val > 0 else -100.0
+
+    pnl_val = _coerce_closed_zero_pnl_from_outcome(raw, status, pnl_val)
 
     tp_val = _float(tp)
     sl_val = _float(sl)
