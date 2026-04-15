@@ -28,11 +28,14 @@ var HC_GATE_PARAMS_EMBEDDED = {
   trustScoreMinCrypto: 6,
   trustScoreMinOther: 5,
   forwardTradesMin: 5,
-  forwardWRMinPct: 45,
+  forwardWRMinPct: 55,
   confidenceMax: 0.90,
   confidenceFwdTradesMax: 20,
   confidenceExtremeMax: 0.95,
   confidenceExtremeFwdTradesMax: 30,
+  confidenceLoBand: 0.85,
+  confidenceHiBand: 0.95,
+  confidenceLoBandFwdTradesMin: 30,
   longBlockedInBear: true,
   bearRegimes: ['bear', 'trending_down', 'crash', 'distribution'],
   shortBlockedInBull: true,
@@ -291,7 +294,7 @@ function evaluateHcGates1to9(pick, opt) {
   }
 
   if (fwdN < (params.forwardTradesMin || 5)) return false;
-  if (fwdWr < (Number(params.forwardWRMinPct) || 45) / 100) return false;
+  if (fwdWr < (Number(params.forwardWRMinPct) || 55) / 100) return false;
 
   var trustFloor =
     assetClass === 'CRYPTO'
@@ -305,6 +308,13 @@ function evaluateHcGates1to9(pick, opt) {
   var cMax = params.confidenceMax || 0.90;
   var cFwd = params.confidenceFwdTradesMax || 20;
   if (cf > cMax && fwdN < cFwd) return false;
+
+  // Gate 7b: confidence 0.85-0.95 band with low fwd_n (T1-A, 2026-04-15)
+  // Evidence: PF 0.61 on n=126 picks in 0.85-0.95 confidence range
+  var cfLo = params.confidenceLoBand || 0.85;
+  var cfHi = params.confidenceHiBand || 0.95;
+  var cfLoFwdMin = params.confidenceLoBandFwdTradesMin || 30;
+  if (cf >= cfLo && cf <= cfHi && fwdN < cfLoFwdMin) return false;
 
   var bearList = params.bearRegimes || ['bear', 'trending_down', 'crash', 'distribution'];
   var bullList = params.bullRegimes || ['bull', 'trending_up', 'strong_bull'];

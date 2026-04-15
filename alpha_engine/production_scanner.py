@@ -62,6 +62,8 @@ from config import (
     DATA_DIR, BINANCE_BASE, BINANCE_FUTURES_BASE,
     COINGECKO_BASE, FEAR_GREED_URL, CRYPTO_SYMBOLS,
 )
+from config import STRATEGY_TRACK_ALIASES
+
 # Failover endpoints for Binance (HTTP 451 geo-block on US GitHub Actions)
 try:
     from config import BINANCE_FALLBACK_URLS, BINANCE_FUTURES_FALLBACK_URLS
@@ -3685,7 +3687,8 @@ def main():
             _dd_per_strategy = _dd_report.get("per_strategy", {})
             _dd_penalized = 0
             for _p in active:
-                _strat_name = _p.get("strategy", "")
+                _p_raw_strat = _p.get("strategy", "")
+                _strat_name = STRATEGY_TRACK_ALIASES.get(_p_raw_strat, _p_raw_strat) if _p_raw_strat else ""
                 _dd_metrics = _dd_per_strategy.get(_strat_name)
                 if not _dd_metrics:
                     continue
@@ -4105,6 +4108,14 @@ def main():
                 pass
             _ts_regime = market_ctx.get("fast_regime") or market_ctx.get("market_regime") or "UNKNOWN"
             enrich_picks_with_trust_score(active, _ts_perf, _ts_regime)
+            # Freeze entry-time trust snapshot for independent verification
+            try:
+                from trust_audit_export import export_trust_audit
+                _ta_count = export_trust_audit(active)
+                if _ta_count:
+                    print(f"  [TRUST AUDIT] Exported {_ta_count} entry-time trust snapshots")
+            except Exception as _ta_err:
+                print(f"  [TRUST AUDIT] Failed (non-fatal): {_ta_err}")
         except Exception as _ts_err:
             print(f"  [TRUST SCORE] Failed (non-fatal): {_ts_err}")
 
@@ -4206,7 +4217,8 @@ def main():
         # Build symbol-specific WR lookup from closed picks: {(strategy, symbol): {"wins": N, "total": N}}
         _sym_wr_map = {}
         for _cp in (closed or []):
-            _cp_strat = _cp.get("strategy", "")
+            _cp_raw_strat = _cp.get("strategy", "")
+            _cp_strat = STRATEGY_TRACK_ALIASES.get(_cp_raw_strat, _cp_raw_strat) if _cp_raw_strat else ""
             _cp_sym = _cp.get("symbol", "")
             if _cp_strat and _cp_sym:
                 _key = (_cp_strat, _cp_sym)
@@ -4220,7 +4232,8 @@ def main():
         for _p in active:
             _changed = False
             # Track: symbol-specific WR from closed picks, fallback to strategy-level
-            _strat_name = _p.get("strategy", "")
+            _p_raw_strat = _p.get("strategy", "")
+            _strat_name = STRATEGY_TRACK_ALIASES.get(_p_raw_strat, _p_raw_strat) if _p_raw_strat else ""
             _sym_name = _p.get("symbol", "")
             _sym_key = (_strat_name, _sym_name)
             _sym_stats = _sym_wr_map.get(_sym_key)
@@ -4232,8 +4245,8 @@ def main():
                 _p["strat_fwd_trades"] = _sym_stats["total"]
                 _p["track_level"] = "symbol"
                 _changed = True
-            elif _strat_name and _strat_name in _strat_perf:
-                _sp = _strat_perf[_strat_name]
+            elif _strat_name and (_strat_name in _strat_perf or _p_raw_strat in _strat_perf):
+                _sp = _strat_perf[_strat_name] if _strat_name in _strat_perf else _strat_perf.get(_p_raw_strat)
                 _sp_closed = _sp.get("closed_picks", 0)
                 if _sp_closed >= 5:
                     # Strategy-level WR: 5+ trades overall but <3 for this symbol

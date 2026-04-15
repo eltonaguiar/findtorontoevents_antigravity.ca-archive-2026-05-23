@@ -63,5 +63,23 @@ Strategy generates pick
 ```
 
 ---
+
+## 6. HC Edge Re-Validation (2-week cycle)
+
+**Next revalidation due: 2026-04-29**
+
+Run: `python3 audit_trail/hc_edge_revalidation.py`
+
+Current HC thresholds (set 2026-04-15 based on 3500-pick edge analysis):
+- CRYPTO: FWD>=45% + Score>=55 + Trust>=3 (WR 60.3%, N=562, lift +9.7pp)
+- EQUITY: FWD>=55% + Score>=50 + Trust>=3 (WR 68.1%, N=72, lift +29.0pp)
+- FOREX:  FWD>=55% + Score>=40 (WR 65.8%, N=73, lift +17.8pp -- was N=34 at baseline, now N=73)
+- COMMODITY/BOND/ETF: rejected
+
+Flag criteria: WR drifts >10pp from baseline, FOREX N<50, WR<50%
+Baseline file: `audit_trail/data/hc_edge_baseline.json`
+Latest run: `audit_trail/data/hc_edge_latest.json`
+
+---
 *Last check: 2026-04-09 02:45 UTC*
 *Issues Found: trust_tier missing in active picks, high SL rate*
