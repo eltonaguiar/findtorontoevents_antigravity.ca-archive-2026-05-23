@@ -958,27 +958,27 @@ def score_pick(pick, live_price, regime_data, now, fear_greed=0):
 
     # Build concise explanation with only the strong factors
     if confluence_boost > 0:
-        explanation_parts.append(f"Confluence boost (+{confluence_boost})")
+        explanation_parts.append(f"Multi-signal agreement (+{confluence_boost})")
     if copy_boost > 0:
-        explanation_parts.append(f"Copy trader premium (+{copy_boost})")
+        explanation_parts.append(f"Copy-trader premium (+{copy_boost})")
     if winner_boost > 0:
-        explanation_parts.append(f"Proven winner boost (+{winner_boost})")
+        explanation_parts.append(f"Proven winner (+{winner_boost})")
     if _inst_sweet_spot:
-        explanation_parts.append(f"Institutional Sweet Spot boost (+10)")
+        explanation_parts.append(f"Institutional sweet spot (+10)")
     if _regime_penalty > 0:
         explanation_parts.append(f"Regime penalty {regime.upper()} (-{_regime_penalty})")
     if direction_score >= regime_max * 0.75:
         explanation_parts.append(f"Direction matches {regime.upper()} regime (+{direction_score})")
     if elite >= 60:
-        explanation_parts.append(f"High quality score {elite} (+{quality_score})")
+        explanation_parts.append(f"Quality score {elite} (+{quality_score})")
     if age_h < 4:
         explanation_parts.append(f"Fresh signal {age_h:.1f}h ago (+{freshness_score})")
     if tp_rem > 50:
         explanation_parts.append(f"{tp_rem:.0f}% upside to TP (+{upside_score})")
     if htf_score == 10:
-        explanation_parts.append(f"HTF confirms {direction} (+{htf_score})")
+        explanation_parts.append(f"Higher-timeframe confirms {direction} (+{htf_score})")
     elif htf_score == 0:
-        explanation_parts.append(f"HTF contradicts {direction} (+0)")
+        explanation_parts.append(f"Higher-timeframe contradicts {direction} (+0)")
 
     # Filters
     filt = None
@@ -993,7 +993,7 @@ def score_pick(pick, live_price, regime_data, now, fear_greed=0):
         if fear_greed > 0 and fear_greed < 20:
             if direction in ("SHORT", "SELL"):
                 score = min(100, score + 15)  # SHORT boost in extreme fear
-                explanation_parts.append(f"SHORT boost in fear FGI={fear_greed} (+15)")
+                explanation_parts.append(f"Short boost: fear & greed={fear_greed} (+15)")
             elif direction in ("LONG", "BUY"):
                 score = max(0, score - 15)  # LONG penalty in extreme fear
         elif fear_greed > 85 and regime_l in ("bull", "bullish") and direction in ("SHORT", "SELL"):
@@ -1019,9 +1019,9 @@ def score_pick(pick, live_price, regime_data, now, fear_greed=0):
             score = max(0, min(100, score + mtf_score_adj))
             # Add to explanation
             if mtf_score_adj > 0:
-                explanation_parts.append(f"MTF {mtf_recommendation} {mtf_agreement_ratio} (+{mtf_score_adj})")
+                explanation_parts.append(f"Multi-timeframe {mtf_recommendation} {mtf_agreement_ratio} (+{mtf_score_adj})")
             elif mtf_score_adj < 0:
-                explanation_parts.append(f"MTF {mtf_recommendation} {mtf_agreement_ratio} ({mtf_score_adj})")
+                explanation_parts.append(f"Multi-timeframe {mtf_recommendation} {mtf_agreement_ratio} ({mtf_score_adj})")
             # Hard gate only for very weak picks: BLOCKED MTF + score still < 55 after penalty
             if not mtf_aligned and score < 55:
                 filt = "mtf_not_aligned"
@@ -1082,9 +1082,9 @@ def score_pick(pick, live_price, regime_data, now, fear_greed=0):
                 score = max(0, min(100, score + factor_boost_pts))
                 _fs, _fd = compute_factor_score(sym)
                 if factor_boost_pts > 0:
-                    explanation_parts.append(f"Factor+PEAD boost (+{factor_boost_pts}, {_fd})")
+                    explanation_parts.append(f"Factor + post-earnings drift boost (+{factor_boost_pts}, {_fd})")
                 else:
-                    explanation_parts.append(f"Factor+PEAD penalty ({factor_boost_pts}, {_fd})")
+                    explanation_parts.append(f"Factor + post-earnings drift penalty ({factor_boost_pts}, {_fd})")
         except ImportError:
             pass
         except Exception:
@@ -1827,6 +1827,7 @@ def run():
     non_crypto_scored = [p for p in scored if str(p.get("asset_class", "")).upper() != "CRYPTO"]
     for p in non_crypto_scored:
         p["quarantine"] = "non_crypto_pool"
+    nc_cap = _dynamic_non_crypto_cap(len(non_crypto_scored))
     log.info("Quarantine split: %d crypto, %d non-crypto (cap %d)",
              len(crypto_scored), len(non_crypto_scored), nc_cap)
 
