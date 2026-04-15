@@ -180,6 +180,12 @@ except ImportError as _e:
     _log.getLogger("paper_trading").warning(f"Prop firm classics unavailable: {_e}")
     _PROP_CLASSICS = []
 
+# Walk-Forward Elite Strategies (6) — CI-validated via alpha_engine walk-forward pipeline
+from paper_trading.strategies.walkforward_elite_strategies import (
+    STOBVSupportDivergence, STFearGreedContrarian, STMultiDayMomentum,
+    STKeltnerCompressionExpansion, STRSIMultiPeriodConfluence, STDrawdownRecoveryRSI,
+)
+
 # Hoffman IRB + EMA Angle Strategies (3 hold-time variants) — Coinbase perps
 from paper_trading.strategies.hoffman_irb_strategies import (
     HoffmanIRB_1H_PT, HoffmanIRB_2H_PT, HoffmanIRB_4H_PT,
@@ -284,6 +290,13 @@ ALL_STRATEGIES = [
     # Generic Volatility Breakout — BB squeeze + volume + SMA-200
     GenericVolatilityBreakout(),   # ~72-78% WR, Sharpe 1.8-2.2
     # Hoffman IRB + EMA Angle (3 hold-time variants) — Coinbase perps
+    # Walk-Forward Elite Strategies (6) — CI-validated via alpha_engine walk-forward pipeline
+    STOBVSupportDivergence(),        # 68.3% WR, PF 4.75, n=101, Sharpe 9.85
+    STFearGreedContrarian(),         # 58.1% WR, PF 2.50, n=344, Sharpe 5.51
+    STMultiDayMomentum(),            # 62.7% WR, PF 3.84, n=75, Sharpe 8.32
+    STKeltnerCompressionExpansion(), # 73.5% WR, PF 3.9, n=49 — ROBUST
+    STRSIMultiPeriodConfluence(),    # 64.0% WR, PF 2.4, n=37 — ROBUST
+    STDrawdownRecoveryRSI(),        # 55.9% WR, PF 4.31, n=34 — best PF
     HoffmanIRB_1H_PT(),
     HoffmanIRB_2H_PT(),
     HoffmanIRB_4H_PT(),
@@ -376,6 +389,8 @@ def _get_system_name(strategy) -> str:
         if "justin" in name:
             return "Prop Firm Classics (Justin's Methods)"
         return "Prop Firm Classics (Battle-Tested)"
+    if name.startswith("st_"):
+        return "Walk-Forward Elite (CI-Validated)"
     if "hoffman" in name or "irb" in name:
         return "Hoffman IRB System"
     # Original 10 core strategies

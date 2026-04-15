@@ -1090,8 +1090,7 @@ INDICATOR_FAMILIES = {
     "on_chain",
     "structure",
     "volatility",
-    # Extended families — used by carry/regime/MR/community/earnings strategies
-    # Extended families — used by carry/regime/MR strategies (VT babies added later)
+    # Extended families — used by carry/MR strategies (VT babies added later)
     "carry",            # Funding rate carry, cross-exchange basis carry
     "mean_reversion",   # Stat-arb, pairs, ratio mean-reversion strategies
 }
