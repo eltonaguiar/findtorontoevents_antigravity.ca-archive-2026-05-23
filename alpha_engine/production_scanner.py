@@ -4202,6 +4202,24 @@ def main():
                 if (_cp.get("pnl_pct") or 0) > 0:
                     _sym_wr_map[_key]["wins"] += 1
 
+
+        # Build symbol+direction+strategy WR lookup for granular FWD WR
+        _sym_dir_wr_map = {}
+        for _cp in (closed or []):
+            _cp_strat = _cp.get("strategy", "")
+            _cp_sym = _cp.get("symbol", "")
+            _cp_dir = (_cp.get("direction") or _cp.get("signal_type") or "").upper()
+            if _cp_dir in ("SELL", "SHORT"):
+                _cp_dir = "SHORT"
+            elif _cp_dir:
+                _cp_dir = "LONG"
+            if _cp_strat and _cp_sym and _cp_dir:
+                _dir_key = (_cp_strat, _cp_sym, _cp_dir)
+                if _dir_key not in _sym_dir_wr_map:
+                    _sym_dir_wr_map[_dir_key] = {"wins": 0, "total": 0}
+                _sym_dir_wr_map[_dir_key]["total"] += 1
+                if (_cp.get("pnl_pct") or 0) > 0:
+                    _sym_dir_wr_map[_dir_key]["wins"] += 1
         _enriched_count = 0
         for _p in active:
             _changed = False
@@ -4240,6 +4258,26 @@ def main():
                 _p["track_level"] = "none"
                 _changed = True
 
+
+            # Symbol+Direction+Strategy specific forward WR
+            _p_dir = (_p.get("direction") or _p.get("signal_type") or "").upper()
+            if _p_dir in ("SELL", "SHORT"):
+                _p_dir = "SHORT"
+            elif _p_dir:
+                _p_dir = "LONG"
+            # Note: if _p_dir is empty (pick has no direction field), _dir_key will contain
+            # an empty string for direction. Since _sym_dir_wr_map only has LONG/SHORT entries
+            # (empty directions are filtered in the build loop above), this lookup returns None
+            # and sym_dir_fwd_wr becomes None — correct behavior for picks without direction.
+            _dir_key = (_strat_name, _sym_name, _p_dir)
+            _dir_stats = _sym_dir_wr_map.get(_dir_key)
+            if _dir_stats and _dir_stats["total"] >= 3:
+                _dir_wr = (_dir_stats["wins"] / _dir_stats["total"]) * 100
+                _p["sym_dir_fwd_wr"] = round(_dir_wr, 1)
+                _p["sym_dir_fwd_trades"] = _dir_stats["total"]
+            else:
+                _p["sym_dir_fwd_wr"] = None
+                _p["sym_dir_fwd_trades"] = _dir_stats["total"] if _dir_stats else 0
             # HTF: ensure htf_bias exists (fallback from extra dict or regime)
             if not _p.get("htf_bias") and not _p.get("htf_alignment"):
                 _extra = _p.get("extra") or {}
