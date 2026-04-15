@@ -455,6 +455,186 @@ def forex_macro_gate(
 
 
 # ---------------------------------------------------------------------------
+# BOND MACRO GATE  (VIX-inverse logic)
+# ---------------------------------------------------------------------------
+
+def bond_macro_gate(
+    data: dict[str, pd.DataFrame],
+    symbol: str,
+    direction: str = "LONG",
+) -> tuple[bool, str]:
+    """Check whether macro conditions allow a bond signal.
+
+    Bonds are the INVERSE of equities for VIX/risk-off regimes:
+      - High VIX → flight to safety → bond prices RISE → encourage LONGs
+      - Low VIX  → risk-on environment → bond prices FALL → discourage LONGs
+      - SPY crash → bonds rally → encourage LONGs, block SHORTs
+
+    Rules:
+    1. VIX > 30: ENCOURAGE bond LONGs (boost), block SHORTs
+    2. VIX 25-30: Mildly encourage bond LONGs
+    3. VIX < 15: Block bond LONGs (risk-on, bonds sell off)
+    4. SPY crash (5d < -5%): Strongly encourage LONGs, block SHORTs
+    5. Yield curve inversion check (TLT vs SHY): If 20y-2y spread is
+       normalising after inversion, duration LONGs are favoured.
+
+    Returns:
+        (True, reason)  — signal allowed (may include boost note)
+        (False, reason) — signal blocked
+    """
+    direction_u = str(direction).upper()
+
+    # --- VIX-based regime check ---
+    vix = None
+    try:
+        vix_df = data.get("^VIX")
+        if vix_df is not None and len(vix_df) >= 1:
+            vix = float(vix_df["Close"].iloc[-1])
+    except Exception:
+        pass
+
+    if vix is not None:
+        # Rule 1: High VIX → flight to safety, bonds rally
+        if vix > 30:
+            if direction_u == "LONG":
+                return True, (
+                    f"BOND FLIGHT-TO-SAFETY: VIX={vix:.1f} > 30 — bond LONGs favoured "
+                    f"(flight to safety)"
+                )
+            else:  # SHORT
+                return False, (
+                    f"BOND SHORT BLOCKED: VIX={vix:.1f} > 30 — panic zone, bonds rally, "
+                    f"shorting bonds is anti-convictional"
+                )
+
+        # Rule 2: Elevated VIX → mildly encourage LONGs
+        if vix > 25:
+            if direction_u == "LONG":
+                return True, (
+                    f"BOND MILD SAFETY: VIX={vix:.1f} — bond LONGs pass (elevated vol)"
+                )
+            # SHORTs pass but will be confidence-reduced by vix_bond_adj()
+
+        # Rule 3: Low VIX → risk-on, bonds sell off → block LONGs
+        if vix < 15:
+            if direction_u == "LONG":
+                return False, (
+                    f"BOND LONG BLOCKED: VIX={vix:.1f} < 15 — risk-on regime, "
+                    f"bonds sell off in risk appetite"
+                )
+            # SHORTs are ok in risk-on
+
+    # --- SPY crash check (complementary to VIX) ---
+    spy_df = data.get("SPY")
+    if spy_df is not None and len(spy_df) >= 6 and "Close" in spy_df.columns:
+        try:
+            spy_5d = float(spy_df["Close"].iloc[-1] / spy_df["Close"].iloc[-6] - 1)
+            if spy_5d < -0.05:
+                if direction_u == "LONG":
+                    return True, (
+                        f"BOND CRASH SAFETY: SPY 5d={spy_5d*100:.1f}% — equity crash, "
+                        f"bond LONGs strongly favoured"
+                    )
+                else:  # SHORT
+                    return False, (
+                        f"BOND SHORT BLOCKED: SPY 5d={spy_5d*100:.1f}% — equity crash, "
+                        f"bonds rally, do not short"
+                    )
+        except Exception:
+            pass
+
+    # --- Yield curve shape check (TLT vs SHY) ---
+    # If TLT is outperforming SHY → long-end rallying → duration LONGs ok
+    tlt_df = data.get("TLT")
+    shy_df = data.get("SHY")
+    if (tlt_df is not None and shy_df is not None
+            and len(tlt_df) >= 21 and len(shy_df) >= 21):
+        try:
+            tlt_20d = float(tlt_df["Close"].pct_change(20).iloc[-1])
+            shy_20d = float(shy_df["Close"].pct_change(20).iloc[-1])
+            duration_spread = tlt_20d - shy_20d
+            # Long-end outperforming short-end → duration trade working
+            if direction_u == "LONG" and duration_spread > 0.02:
+                return True, (
+                    f"BOND DURATION TAILWIND: TLT 20d={tlt_20d*100:.1f}% vs SHY={shy_20d*100:.1f}% "
+                    f"— long-end outperforming"
+                )
+            # Short-end outperforming → curve steepening expectations →
+            # be cautious on duration LONGs
+            if direction_u == "LONG" and duration_spread < -0.03:
+                return False, (
+                    f"BOND LONG BLOCKED: TLT 20d={tlt_20d*100:.1f}% vs SHY={shy_20d*100:.1f}% "
+                    f"— short-end outperforming, duration headwind"
+                )
+        except Exception:
+            pass
+
+    return True, "bond macro gate passed"
+
+
+def vix_bond_confidence_adj(
+    data: dict[str, pd.DataFrame],
+    strategy_name: str = "",
+    direction: str = "LONG",
+) -> float:
+    """VIX confidence adjuster for BOND strategies — INVERSE of equity logic.
+
+    Bonds rally when VIX is high (flight to safety), so:
+      VIX > 30  → LONG boost 1.25x / SHORT penalty 0.40x
+      VIX 25-30 → LONG boost 1.10x / SHORT penalty 0.70x
+      VIX 20-25 → No adjustment (1.00)
+      VIX 15-20 → LONG mild penalty 0.90x / SHORT mild boost 1.05x
+      VIX < 15  → LONG penalty 0.60x / SHORT boost 1.15x (risk-on, bonds sell off)
+
+    VIX-exempt bond strategies (if any) pass through at 1.0.
+    """
+    if strategy_name in _VIX_EXEMPT:
+        return 1.0
+
+    vix = None
+    try:
+        vix_df = data.get("^VIX")
+        if vix_df is not None and len(vix_df) >= 1:
+            vix = float(vix_df["Close"].iloc[-1])
+    except Exception:
+        return 1.0
+
+    if vix is None:
+        return 1.0
+
+    direction_u = str(direction).upper()
+    is_long = direction_u == "LONG"
+
+    if vix > 30:
+        return 1.25 if is_long else 0.40  # Flight to safety: boost LONGs, penalise SHORTs
+    elif vix > 25:
+        return 1.10 if is_long else 0.70  # Mild safety: slight LONG boost
+    elif vix > 20:
+        return 1.00  # Neutral zone
+    elif vix > 15:
+        return 0.90 if is_long else 1.05  # Risk appetite building: mild LONG penalty
+    else:  # VIX < 15
+        return 0.60 if is_long else 1.15  # Risk-on: bonds sell off, penalise LONGs
+
+
+# ---------------------------------------------------------------------------
+# BOND CONFIDENCE CAP
+# ---------------------------------------------------------------------------
+_BOND_VALIDATED_STRATEGIES: frozenset[str] = frozenset()  # None validated yet
+
+
+def bond_conf_cap(conf: float, strategy: str) -> float:
+    """Cap bond confidence. Same anti-predictive band logic as equity/forex.
+
+    Validated (50+ trades, WR ≥ 50%): cap at 0.78
+    Unvalidated: cap at 0.58 — BELOW the anti-predictive 0.6-0.7 band.
+    """
+    if strategy in _BOND_VALIDATED_STRATEGIES:
+        return min(conf, 0.78)
+    return min(conf, 0.58)
+
+
+# ---------------------------------------------------------------------------
 # STRATEGY KILL CHECK  (call before any signal append)
 # ---------------------------------------------------------------------------
 
