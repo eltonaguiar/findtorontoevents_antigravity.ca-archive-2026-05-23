@@ -468,111 +468,119 @@ jobs:
           git config --global protocol.version 2
           # Unshallow if needed (fetch-depth: 1 saves clone time but rebase needs history)
           git fetch --unshallow 2>/dev/null || true
+          # ---------------------------------------------------------------------------
+          # PHASE 1: Stage and commit generated files locally
+          # ---------------------------------------------------------------------------
           for f in audit_trail/data/dashboard_payload.json audit_trail/data/non_crypto_pick_audit.json audit_trail/data/universal_resolved_picks.json audit_trail/data/stock_prices.json audit_trail/data/pipeline_health.json audit_dashboard/index.html audit_dashboard/data/dashboard_data.json audit_dashboard/trading_blueprint.html audit_dashboard/data/ai_challenge_*.json audit_dashboard/data/hyro_quan_bridge.json audit_dashboard/data/hyrotrader_picks.json audit_dashboard/data/hyrotrader_enhanced_picks.json audit_dashboard/data/hyrotrader_short_term_entries.json audit_dashboard/data/hyro_live_strategies.json audit_dashboard/data/hyrotrader_journal.json audit_dashboard/data/hyro_backtest_results.json audit_dashboard/data/hyro_pick_performance.json audit_dashboard/data/hyro_ml_pick_rankings.json alpha_engine/data/active_picks.json alpha_engine/data/polymarket_signals.json alpha_engine/data/kalshi_signals.json alpha_engine/data/prediction_market_picks.json alpha_engine/data/system_trends.json alpha_engine/data/funding_rate_picks.json alpha_engine/data/btc_breakout_picks.json alpha_engine/data/regime_report.json alpha_engine/data/regime_flip_alert.json copy_trader_intel/data/technical_analysis.json copy_trader_intel/data/polymarket_trader_profiles.json copy_trader_intel/data/polymarket_picks.json copy_trader_intel/data/non_crypto_consensus_picks.json copy_trader_intel/data/non_crypto_enhanced_picks.json prediction_market_agents/data/*.json; do
             git add "$f" 2>/dev/null || true
           done
           git diff --cached --quiet && echo "No changes to commit" && exit 0
-          # Soft-reset to avoid rebase conflicts on auto-generated files
-          git stash
-          git pull --rebase --no-recurse-submodules -X theirs origin main 2>/dev/null || {
-            git rebase --abort 2>/dev/null
-            git checkout --theirs -- alpha_engine/data/ 2>/dev/null
-            git add alpha_engine/data/ 2>/dev/null
-            git pull --no-rebase --no-recurse-submodules -X theirs origin main 2>/dev/null || true
-          }
-          git stash pop || {
-            echo " Stash pop conflict  resolving by keeping generated files"
-            # BUG FIX 2026-04-04: these WERE --theirs, which meant 'take origin's stale version'
-            # after stash-pop conflict. That froze index.html for hours while the generator
-            # ran successfully. These files were JUST regenerated from current template.html,
-            # so we want --ours (the stashed = locally generated version).
-            # issue #141: MUST include every generated path we  on the next line -
-            # omitting stock_prices / ai_challenge_* left <<<<<<< inside files and tripped
-            # assert_no_conflict_markers.sh (correctly), blocking deploy.
-            git checkout --ours audit_trail/data/dashboard_payload.json audit_trail/data/stock_prices.json audit_dashboard/index.html audit_dashboard/data/dashboard_data.json audit_dashboard/trading_blueprint.html audit_dashboard/data/ai_challenge_*.json 2>/dev/null || true
-            git add audit_trail/data/dashboard_payload.json audit_trail/data/stock_prices.json audit_dashboard/index.html audit_dashboard/data/dashboard_data.json audit_dashboard/trading_blueprint.html audit_dashboard/data/ai_challenge_*.json
-            # Clean up any remaining conflict markers in other files (keep origin for non-generated)
-            git diff --name-only --diff-filter=U | xargs -r git checkout --theirs
-            git diff --name-only --diff-filter=U | xargs -r git add
-            git stash drop 2>/dev/null || true
-          }
-          # BUG FIX 2026-04-05 (claude-regen-hardener): re-run dashboard_generator AFTER the pull/stash-pop
-          # so index.html is regenerated from the freshest template.html (which may have been updated
-          # by peer commits during this workflow's ~45-min window). Without this re-run, index.html
-          # reflected a stale template snapshot from workflow start (T0), silently dropping peer hotfixes.
-          echo " Re-running dashboard_generator to pick up latest template.html from merged head"
-          python -m audit_trail.dashboard_generator 2>/dev/null || echo "Generator re-run failed (non-fatal, using stash result)"
-          git add audit_dashboard/index.html audit_dashboard/data/dashboard_data.json audit_trail/data/dashboard_payload.json 2>/dev/null || true
-          # Single-writer consistency gate: the publish layer must describe one coherent snapshot.
-          python3 - <<'PYEOF'
-          import json
-          from pathlib import Path
-
-          payload_path = Path("audit_trail/data/dashboard_payload.json")
-          dashboard_path = Path("audit_dashboard/data/dashboard_data.json")
-          if not payload_path.exists() or not dashboard_path.exists():
-              raise SystemExit("Missing dashboard JSON artifact(s) after regeneration")
-
-          payload = json.loads(payload_path.read_text(encoding="utf-8"))
-          dashboard = json.loads(dashboard_path.read_text(encoding="utf-8"))
-          if payload != dashboard:
-              pa = len((payload.get("picks") or {}).get("active") or [])
-              da = len((dashboard.get("picks") or {}).get("active") or [])
-              raise SystemExit(
-                  f"Generated JSON mismatch: payload active={pa}, dashboard_data active={da}. "
-                  "Refusing to commit mixed-generation artifacts."
-              )
-
-          active = (payload.get("picks") or {}).get("active") or []
-          # 2026-04-05: check both canonical ('source_system'/'source_subsystem') and short names.
-          # Backend writes source_system but the short-name variants were expected historically.
-          missing_source = sum(1 for p in active if not ((p.get("source") or p.get("source_system") or "").strip()))
-          missing_system = sum(1 for p in active if not ((p.get("system") or p.get("source_subsystem") or p.get("source_system") or "").strip()))
-          summary = payload.get("summary") or {}
-          if "portfolio_uniqueness" not in summary:
-              raise SystemExit("Missing summary.portfolio_uniqueness in generated payload")
-          if missing_source or missing_system:
-              raise SystemExit(
-                  f"Missing attribution fields in active picks: source={missing_source}, system={missing_system}"
-              )
-          print(
-              f"Publish consistency OK: active={len(active)} "
-              f"portfolio_uniqueness=present missing_source={missing_source} missing_system={missing_system}"
-          )
-          PYEOF
-          # Safety check: fail if any conflict markers remain
-          if grep -rq '<<<<<<' audit_dashboard/index.html 2>/dev/null; then
-            echo " Conflict markers found in index.html  regenerating"
-            python -m audit_trail.dashboard_generator
-          fi
-          git add audit_trail/data/dashboard_payload.json audit_dashboard/index.html audit_dashboard/data/dashboard_data.json
-          git diff --cached --quiet && echo "No changes after pull" && exit 0
-          # issue #141: block conflict-marker commits on staged payload files
+          # Block conflict-marker commits on staged payload files (issue #141)
           bash .github/scripts/assert_no_conflict_markers.sh || exit 1
           git commit -m "chore(audit-dashboard): refresh payload [skip ci]"
+          # ---------------------------------------------------------------------------
+          # PHASE 2: Push with rebase — commit-first-then-rebase (replaces stash/pop)
+          #
+          # Old flow: stash → pull-rebase → stash-pop → commit → push
+          #   Problem: stash-pop frequently conflicts, losing generated changes
+          #
+          # New flow: commit → pull-rebase → re-gen → amend → push
+          #   - Local commit captures generated state cleanly
+          #   - `git pull --rebase -X theirs` replays our commit on top of origin/main
+          #   - During rebase, -X theirs = "prefer our (local) commit" for conflicts
+          #     (note: rebase swaps ours/theirs semantics vs merge)
+          #   - Re-run generator AFTER rebase picks up any template.html updates
+          #     from peer commits that landed during this workflow's run
+          #   - Amend folds regenerated files into the existing commit
+          # ---------------------------------------------------------------------------
           push_ok=false
           for i in 1 2 3 4 5; do
-            # Fresh pull before each push attempt
-            git pull --rebase -X theirs origin main || {
-              echo "Rebase failed on attempt $i, falling back to merge"
+            # Capture HEAD before rebase to detect if it changed (optimization)
+            head_before_rebase=$(git rev-parse HEAD 2>/dev/null || echo "")
+            # Pull-rebase: replay our local commit onto latest origin/main
+            # -X theirs: on conflict, prefer our local (generated) version
+            #   (rebase semantics: theirs = the branch being rebased = our commit)
+            git pull --rebase --no-recurse-submodules -X theirs origin main 2>/dev/null || {
+              echo "Rebase failed on attempt $i"
               git rebase --abort 2>/dev/null || true
               git reset --hard HEAD 2>/dev/null || true
-              git pull --no-rebase -X theirs origin main || true
-              # Re-apply our commit if it was lost
-              if git diff --cached --quiet && git diff --quiet; then
-                echo "Changes lost during conflict resolution, re-generating"
+              # If rebase ate our commit, re-stage and re-commit
+              if git diff --quiet && git diff --cached --quiet; then
+                echo "Changes lost during rebase abort, re-generating"
                 python -m audit_trail.dashboard_generator 2>/dev/null || true
                 python -m audit_dashboard.blueprint_generator 2>/dev/null || true
                 for f in audit_trail/data/dashboard_payload.json audit_trail/data/non_crypto_pick_audit.json audit_trail/data/universal_resolved_picks.json audit_trail/data/stock_prices.json audit_trail/data/pipeline_health.json audit_dashboard/index.html audit_dashboard/data/dashboard_data.json audit_dashboard/trading_blueprint.html audit_dashboard/data/ai_challenge_*.json audit_dashboard/data/hyro_quan_bridge.json audit_dashboard/data/hyrotrader_picks.json audit_dashboard/data/hyrotrader_enhanced_picks.json audit_dashboard/data/hyrotrader_short_term_entries.json audit_dashboard/data/hyro_live_strategies.json audit_dashboard/data/hyrotrader_journal.json audit_dashboard/data/hyro_backtest_results.json audit_dashboard/data/hyro_pick_performance.json audit_dashboard/data/hyro_ml_pick_rankings.json alpha_engine/data/active_picks.json alpha_engine/data/polymarket_signals.json alpha_engine/data/kalshi_signals.json alpha_engine/data/prediction_market_picks.json alpha_engine/data/system_trends.json alpha_engine/data/funding_rate_picks.json alpha_engine/data/btc_breakout_picks.json alpha_engine/data/regime_report.json alpha_engine/data/regime_flip_alert.json copy_trader_intel/data/technical_analysis.json copy_trader_intel/data/polymarket_trader_profiles.json copy_trader_intel/data/polymarket_picks.json copy_trader_intel/data/non_crypto_consensus_picks.json copy_trader_intel/data/non_crypto_enhanced_picks.json prediction_market_agents/data/*.json; do
                   git add "$f" 2>/dev/null || true
                 done
                 git diff --cached --quiet && echo "No changes to recommit" && push_ok=true && break
-                # issue #141: block conflict-marker commits on staged payload files
                 bash .github/scripts/assert_no_conflict_markers.sh || exit 1
                 git commit -m "chore(audit-dashboard): refresh payload [skip ci]"
               fi
+              # Backoff and retry the full loop
+              delay=$((i * 10 + RANDOM % 15))
+              echo "Retrying after rebase failure in ${delay}s..."
+              sleep "$delay"
+              continue
             }
-            if bash .github/scripts/safe_push.sh; then
+            # Re-run dashboard_generator AFTER rebase to pick up latest template.html
+            # (peer commits may have updated template.html during this workflow's run)
+            # Optimization: only re-run if rebase actually changed HEAD (avoid ~30-60s
+            # generator re-run on push-only failures where HEAD is unchanged)
+            head_after_rebase=$(git rev-parse HEAD 2>/dev/null || echo "")
+            if [ "$head_after_rebase" != "$head_before_rebase" ]; then
+              echo "HEAD changed after rebase ($head_before_rebase → $head_after_rebase), re-running generator"
+              python -m audit_trail.dashboard_generator 2>/dev/null || echo "Generator re-run failed (non-fatal)"
+              git add audit_dashboard/index.html audit_dashboard/data/dashboard_data.json audit_trail/data/dashboard_payload.json 2>/dev/null || true
+              # Single-writer consistency gate
+              python3 - <<'PYEOF'
+              import json
+              from pathlib import Path
+              payload_path = Path("audit_trail/data/dashboard_payload.json")
+              dashboard_path = Path("audit_dashboard/data/dashboard_data.json")
+              if not payload_path.exists() or not dashboard_path.exists():
+                  raise SystemExit("Missing dashboard JSON artifact(s) after regeneration")
+              payload = json.loads(payload_path.read_text(encoding="utf-8"))
+              dashboard = json.loads(dashboard_path.read_text(encoding="utf-8"))
+              if payload != dashboard:
+                  pa = len((payload.get("picks") or {}).get("active") or [])
+                  da = len((dashboard.get("picks") or {}).get("active") or [])
+                  raise SystemExit(
+                      f"Generated JSON mismatch: payload active={pa}, dashboard_data active={da}. "
+                      "Refusing to commit mixed-generation artifacts."
+                  )
+              active = (payload.get("picks") or {}).get("active") or []
+              missing_source = sum(1 for p in active if not ((p.get("source") or p.get("source_system") or "").strip()))
+              missing_system = sum(1 for p in active if not ((p.get("system") or p.get("source_subsystem") or p.get("source_system") or "").strip()))
+              summary = payload.get("summary") or {}
+              if "portfolio_uniqueness" not in summary:
+                  raise SystemExit("Missing summary.portfolio_uniqueness in generated payload")
+              if missing_source or missing_system:
+                  raise SystemExit(
+                      f"Missing attribution fields in active picks: source={missing_source}, system={missing_system}"
+                  )
+              print(
+                  f"Publish consistency OK: active={len(active)} "
+                  f"portfolio_uniqueness=present missing_source={missing_source} missing_system={missing_system}"
+              )
+              PYEOF
+              # Safety check: fail if conflict markers remain
+              if grep -rq '<<<<<<' audit_dashboard/index.html 2>/dev/null; then
+                echo "Conflict markers found in index.html — regenerating"
+                python -m audit_trail.dashboard_generator
+              fi
+              git add audit_trail/data/dashboard_payload.json audit_dashboard/index.html audit_dashboard/data/dashboard_data.json
+              # Amend the existing commit to include regenerated files
+              if ! git diff --cached --quiet; then
+                bash .github/scripts/assert_no_conflict_markers.sh || exit 1
+                git commit --amend --no-edit
+              fi
+            else
+              echo "HEAD unchanged after rebase — skipping generator re-run (push-only conflict)"
+            fi
+            # Push attempt (sanitize output to avoid leaking PAT in error messages)
+            push_output=$(git push origin main 2>&1); push_rc=$?
+            echo "$push_output" | sed "s|${TOKEN_FOR_PUSH}|***|g"
+            if [ $push_rc -eq 0 ]; then
               echo "Pushed successfully on attempt $i"
               push_ok=true
               break
@@ -583,7 +591,7 @@ jobs:
             sleep "$delay"
           done
           if [ "$push_ok" = false ]; then
-            echo "ERROR: All push attempts failed  another workflow likely has the lock"
+            echo "ERROR: All push attempts failed — another workflow likely has the lock"
             exit 1
           fi
 

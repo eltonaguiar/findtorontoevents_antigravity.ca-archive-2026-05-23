@@ -13358,8 +13358,9 @@ function renderPerformance() {
   const strategyMap = {};
   closed.forEach(p => {
     const strat = p.strategy || 'unknown';
-    if (!strategyMap[_resolveStrategyAlias(strat)]) strategyMap[_resolveStrategyAlias(strat)] = { picks: [], system: p.source_system || 'unknown' };
-    strategyMap[strat].picks.push(p);
+    const resolvedStrat = _resolveStrategyAlias(strat);
+    if (!strategyMap[resolvedStrat]) strategyMap[resolvedStrat] = { picks: [], system: p.source_system || 'unknown' };
+    strategyMap[resolvedStrat].picks.push(p);
   });
   let s3Html = '<div class="perf-section"><h3>Strategy Performance Breakdown</h3>';
   s3Html += '<div style="overflow-x:auto"><table class="data-table" id="perf-strategy-table"><thead><tr>';
@@ -14930,7 +14931,7 @@ setTimeout(function() { init(); }, 0);
         const prev = snaps[idx - 1];
         let delta = 0;
         (snap.picks||[]).forEach(p => {
-          const prevPick = prev.picks.find(pp => pp.sym === p.sym);
+          const prevPick = (prev.picks||[]).find(pp => pp.sym === p.sym);
           if (prevPick) delta += (p.pnl - prevPick.pnl);
         });
         cumPnl += delta;
