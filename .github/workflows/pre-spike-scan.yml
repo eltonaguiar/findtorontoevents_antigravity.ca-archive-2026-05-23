@@ -38,10 +38,12 @@ jobs:
         run: python pre_spike_detector.py --force || echo "Pre-spike scan error (non-fatal)"
 
       - name: Commit results
+        env:
+          TOKEN_FOR_PUSH: ${{ secrets.GH_PAT || github.token }}
         run: |
           git config user.name "antigravity-bot"
           git config user.email "bot@findtorontoevents.ca"
           git add STOCKS/scanners/data/pre_spike_picks.json || true
           git add STOCKS/competition/forward_picks.json || true
-          git diff --staged --quiet || git commit -m "auto: pre-spike scan $(date -u +%Y-%m-%dT%H:%M:%SZ)"
-          git push || echo "Push failed (non-fatal)"
+          git diff --staged --quiet || git commit -m "auto: pre-spike scan $(date -u +%Y-%m-%dT%H:%M:%SZ) [skip ci]"
+          bash .github/scripts/safe_push.sh

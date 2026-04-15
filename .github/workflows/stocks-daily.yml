@@ -48,6 +48,8 @@ jobs:
         run: npx tsx generate-daily-stocks.ts
 
       - name: Commit and push
+        env:
+          TOKEN_FOR_PUSH: ${{ secrets.GH_PAT || github.token }}
         run: |
           git config user.name "antigravity-bot"
           git config user.email "bot@findtorontoevents.ca"
@@ -55,6 +57,6 @@ jobs:
           if git diff --staged --quiet; then
             echo "No changes to daily-stocks.json"
           else
-            git commit -m "auto: daily stock picks $(date -u '+%Y-%m-%d')"
-            git push
+            git commit -m "auto: daily stock picks $(date -u '+%Y-%m-%d') [skip ci]"
+            bash .github/scripts/safe_push.sh
           fi

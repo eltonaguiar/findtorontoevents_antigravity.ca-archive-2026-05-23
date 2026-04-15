@@ -89,6 +89,8 @@ jobs:
 
       - name: Commit updates
         if: steps.check-data.outputs.has_data == 'true' && steps.check-data.outputs.pick_count > 100 && steps.validate-thresholds.outcome == 'success'
+        env:
+          TOKEN_FOR_PUSH: ${{ secrets.GH_PAT || github.token }}
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "github-actions[bot]@users.noreply.github.com"
@@ -97,11 +99,7 @@ jobs:
             echo "No changes to commit"
           else
             git commit -m "auto: update context rankings and score thresholds [skip ci]"
-            for attempt in 1 2 3 4 5; do
-              git pull --rebase origin main && git push origin main && break
-              echo "Push attempt $attempt failed, retrying in ${attempt}s..."
-              sleep "$attempt"
-            done
+            bash .github/scripts/safe_push.sh
           fi
 
       - name: Generate summary
