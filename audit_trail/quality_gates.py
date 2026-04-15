@@ -906,6 +906,15 @@ BLOCKED_STRATEGIES = {
     # ETF: all strategies losing — block at asset class level instead
     ("extreme_oversold_bounce", "ETF"), # 0% WR, n=5
     ("vix_reversal", "ETF"),            # 33% WR, PF 0.02, n=6
+    # 2026-04-14 edge-discovery sweep (see updates/2026-04-14-edge-discovery-and-plan.md)
+    # Strategies below were scanned from the 3,500-pick closed ledger. Each has
+    # n >= 30 and either WR below 35% or PF below 0.65 — statistically proven
+    # losers across all asset classes. Block-at-strategy level, all classes.
+    ("ig_contrarian_sentiment", None),  # 30.3% WR, PF 0.01, n=33 — effectively zero
+    ("ML Ranker", None),                # 31.1% WR, PF 0.58, n=45 — inverted ML signal
+    ("Short-Term Reversal", None),      # 34.2% WR, PF 1.07, n=38 — marginal LOSS net
+    ("st_bb_squeeze_expansion", None),  # 38.7% WR, PF 0.83, n=31 — net negative
+    ("vix_reversal", None),             # 26.7% WR, PF 0.13 on n=30 (ALL classes; ETF-specific above)
 }
 
 
