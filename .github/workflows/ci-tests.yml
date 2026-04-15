@@ -1,7 +1,6 @@
 # CI Test Suite — runs all unit tests on every push to main
-# Covers: paper_trading/strategies (6 walk-forward elite strategies + promotion pipeline),
-#         alpha_engine (confluence, tournament, portfolio, hindsight learner, CI monitor)
-# Total: ~189 tests (103 walkforward elite + 86 alpha_engine)
+# Covers: tests/ (root), paper_trading/strategies, alpha_engine
+# Total: ~747 tests (558 root + 103 walkforward elite + 86 alpha_engine)
 name: CI Tests
 
 'on':
@@ -23,7 +22,7 @@ permissions:
 jobs:
   test:
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 30
 
     steps:
       - name: Checkout
@@ -51,7 +50,7 @@ jobs:
 
       - name: Run all tests
         run: |
-          python -m pytest paper_trading/tests/ alpha_engine/tests/ \
+          python -m pytest tests/ paper_trading/tests/ alpha_engine/tests/ \
             -v \
             --tb=short \
             --durations=10 \
