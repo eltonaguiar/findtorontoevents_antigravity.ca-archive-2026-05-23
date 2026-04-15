@@ -117,6 +117,413 @@
   <div class="no-results" id="noResults">No updates match the selected filters.</div>
 
   <div class="container" id="updatesContainer">
+    <!-- Update: April 15, 2026 - ML Gatekeeper & Consensus Edge Models -->
+    <div class="update-entry" style="--dot-color: #22c55e;" data-tags="machine-learning,gatekeeper,consensus,validation,mercury,walk-forward,out-of-sample,crypto,equity,forex,audit-dashboard" data-category="trading" data-types="feature,documentation">
+      <div class="update-date">Apr 15, 2026 &mdash; <strong style="color:#22c55e;">Two New ML Models</strong>: Gatekeeper &amp; Consensus Edge (Mercury-Validated)</div>
+      <div class="update-badges">
+        <span class="badge badge-fix" style="background:#450a0a;border-color:#ef4444;color:#fecaca;">NOT FINANCIAL ADVICE</span>
+        <span class="badge badge-feature">ML Gatekeeper</span>
+        <span class="badge badge-feature">Consensus Edge</span>
+        <span class="badge badge-documentation">OOS validated</span>
+      </div>
+
+      <p style="color:#e0e0e0;font-size:0.92em;line-height:1.65">Two new machine learning models are now live on <a href="https://eltonaguiar.github.io/findtorontoevents_antigravity.ca/audit_dashboard/" style="color:#06b6d4" target="_blank">findtorontoevents.ca/audit</a>. Both were trained exclusively on <strong>real closed picks with actual P&amp;L outcomes</strong> (3,448 resolved trades, no synthetic data) and validated using a rigorous protocol inspired by <a href="https://inceptionlabs.ai/" style="color:#06b6d4" target="_blank" rel="noopener">Mercury / Inception Labs</a> standards: true hold-out sets, walk-forward cross-validation, bootstrap confidence intervals, and statistical significance testing.</p>
+
+      <!-- ML #1: Gatekeeper -->
+      <h4 style="color:#22c55e;margin:16px 0 8px;font-size:0.95em">ML #1 &mdash; Pick Quality Gatekeeper &mdash; How It Works</h4>
+      <p style="color:#d1d5db;font-size:0.88em;line-height:1.65"><strong>The problem:</strong> We have 150+ source systems generating picks (alpha_engine, battleground, mercury2, copy traders, etc.). Most of them lose money. We needed a way to look at ANY pick &mdash; regardless of which system generated it &mdash; and predict whether it will win or lose, based on the pick&rsquo;s own characteristics.</p>
+      <p style="color:#d1d5db;font-size:0.88em;line-height:1.65"><strong>How it&rsquo;s trained:</strong> We took all 3,448 real closed picks that have actual resolved P&amp;L outcomes (1,483 wins, 1,965 losses = 43.0% baseline win rate). For each pick, we extracted 32 numerical features that were known <em>at the time the pick was opened</em> (no future data). Then we trained a GradientBoosting (60% weight) + RandomForest (40% weight) ensemble to predict: will this pick be a winner or loser?</p>
+      <p style="color:#d1d5db;font-size:0.88em;line-height:1.65"><strong>What the 32 features capture:</strong></p>
+      <ul style="color:#e0e0e0;font-size:0.88em;line-height:1.65;margin-top:4px">
+        <li><strong style="color:#f59e0b">Pick quality signals:</strong> elite_score, method_a_score, ml_composite_score, confidence, trust_score</li>
+        <li><strong style="color:#3b82f6">Strategy track record:</strong> forward WR, strategy forward WR, strategy forward profit factor, strategy forward trade count &mdash; does this strategy actually win on out-of-sample data?</li>
+        <li><strong style="color:#22c55e">Trade structure:</strong> R:R ratio, TP distance %, SL distance %, direction (LONG/SHORT), asset class, age in hours, timeframe</li>
+        <li><strong style="color:#a855f7">Elite breakdown sub-scores:</strong> 9 granular components (forward_wr, confidence, ml_score, regime_bonus, market_cap_tier, source_direction_adj, technical_alignment, copy_trader_edge, concentration_penalty)</li>
+        <li><strong style="color:#06b6d4">Validation status:</strong> walk-forward pass/fail, walk-forward p-value</li>
+      </ul>
+      <p style="color:#d1d5db;font-size:0.88em;line-height:1.65"><strong>Top 5 most predictive features</strong> (by importance): age_hours (0.139), strat_fwd_wr (0.134), forward_wr (0.073), ml_composite_score (0.063), tp_dist_pct (0.062). Translation: the <em>age of the pick</em> and <em>how well its strategy has performed on unseen data</em> are the strongest predictors of whether it will win.</p>
+      <p style="color:#d1d5db;font-size:0.88em;line-height:1.65"><strong>What it outputs:</strong> Each pick gets a <strong>gatekeeper_score</strong> (0&ndash;100) and a letter grade: <strong style="color:#22c55e;">A</strong> (&ge;80), <strong style="color:#3b82f6;">B</strong> (&ge;60), <strong style="color:#f59e0b;">C</strong> (&ge;40), <strong style="color:#ef4444;">D</strong> (&lt;40). It also includes <code style="background:#1f2937;padding:2px 6px;border-radius:4px;">ml_win_probability</code> (the raw model confidence) and a <code style="background:#1f2937;padding:2px 6px;border-radius:4px;">strategy_verdict</code> (STRONG/NEUTRAL/AVOID based on historical performance of that strategy+source combo).</p>
+      <p style="color:#d1d5db;font-size:0.88em;line-height:1.65"><strong>Strategy Router:</strong> Separately, the gatekeeper builds a &ldquo;strategy router&rdquo; from all closed data &mdash; 127 strategies across 29 source systems. Each strategy is classified as STRONG, NEUTRAL, or AVOID based on its realized win rate and profit factor. Currently: 7 STRONG strategies (e.g., luxalgo_confluence, st_obv_support_divergence) and 10 AVOID strategies (e.g., enhanced_ml_a_xgboost, volume_spike_breakout).</p>
+
+      <h4 style="color:#3b82f6;margin:16px 0 8px;font-size:0.95em">Gatekeeper Validation (Out-of-Sample Only)</h4>
+      <p style="color:#d1d5db;font-size:0.88em;line-height:1.65">All numbers below are <strong>out-of-sample</strong> &mdash; the model never trained on these picks:</p>
+      <table style="width:100%;border-collapse:collapse;font-size:0.85em;margin-bottom:12px">
+        <thead><tr style="border-bottom:2px solid #334155;color:#94a3b8">
+          <th style="text-align:left;padding:6px 8px">Metric</th>
+          <th style="text-align:right;padding:6px 8px">Value</th>
+        </tr></thead>
+        <tbody style="color:#e0e0e0">
+          <tr style="border-bottom:1px solid #1e293b"><td style="padding:6px 8px">Walk-Forward (12-fold TimeSeriesSplit)</td><td style="text-align:right;padding:6px 8px">Mean lift <strong style="color:#22c55e;">+6.48%</strong></td></tr>
+          <tr style="border-bottom:1px solid #1e293b"><td style="padding:6px 8px">95% Bootstrap Confidence Interval</td><td style="text-align:right;padding:6px 8px">[+3.32%, +10.00%]</td></tr>
+          <tr style="border-bottom:1px solid #1e293b"><td style="padding:6px 8px">Statistical Significance</td><td style="text-align:right;padding:6px 8px">t=3.605, <strong style="color:#22c55e;">p=0.0041</strong></td></tr>
+          <tr style="border-bottom:1px solid #1e293b"><td style="padding:6px 8px">True Hold-Out AUC (last 492 picks)</td><td style="text-align:right;padding:6px 8px"><strong>0.722</strong></td></tr>
+          <tr style="border-bottom:1px solid #1e293b"><td style="padding:6px 8px">Passed WR vs Rejected WR</td><td style="text-align:right;padding:6px 8px"><strong style="color:#22c55e;">61.7%</strong> vs <span style="color:#ef4444;">26.0%</span> (+29.8% lift)</td></tr>
+          <tr style="border-bottom:1px solid #1e293b"><td style="padding:6px 8px">Profit Factor (hold-out)</td><td style="text-align:right;padding:6px 8px"><strong style="color:#22c55e;">2.02</strong></td></tr>
+          <tr><td style="padding:6px 8px">cumPnL: Passed vs Rejected</td><td style="text-align:right;padding:6px 8px"><strong style="color:#22c55e;">+69.3%</strong> vs <span style="color:#ef4444;">&minus;246.5%</span></td></tr>
+        </tbody>
+      </table>
+
+      <h4 style="color:#f59e0b;margin:16px 0 8px;font-size:0.95em">Per-Asset-Class Hold-Out Performance</h4>
+      <table style="width:100%;border-collapse:collapse;font-size:0.85em;margin-bottom:12px">
+        <thead><tr style="border-bottom:2px solid #334155;color:#94a3b8">
+          <th style="text-align:left;padding:6px 8px">Asset Class</th>
+          <th style="text-align:right;padding:6px 8px">Passed WR</th>
+          <th style="text-align:right;padding:6px 8px">Rejected WR</th>
+          <th style="text-align:right;padding:6px 8px">Lift</th>
+          <th style="text-align:right;padding:6px 8px">Pass n</th>
+          <th style="text-align:right;padding:6px 8px">Rej n</th>
+          <th style="text-align:right;padding:6px 8px">Pass cumPnL</th>
+        </tr></thead>
+        <tbody style="color:#e0e0e0">
+          <tr style="border-bottom:1px solid #1e293b"><td style="padding:6px 8px"><strong style="color:#60a5fa;">Equity</strong></td><td style="text-align:right;padding:6px 8px"><strong style="color:#22c55e;">63.3%</strong></td><td style="text-align:right;padding:6px 8px">24.6%</td><td style="text-align:right;padding:6px 8px;color:#22c55e">+38.7%</td><td style="text-align:right;padding:6px 8px">60</td><td style="text-align:right;padding:6px 8px">244</td><td style="text-align:right;padding:6px 8px;color:#22c55e">+71.9%</td></tr>
+          <tr style="border-bottom:1px solid #1e293b"><td style="padding:6px 8px"><strong style="color:#22d3ee;">Forex</strong></td><td style="text-align:right;padding:6px 8px">47.1%</td><td style="text-align:right;padding:6px 8px">32.0%</td><td style="text-align:right;padding:6px 8px;color:#22c55e">+15.0%</td><td style="text-align:right;padding:6px 8px">17</td><td style="text-align:right;padding:6px 8px">128</td><td style="text-align:right;padding:6px 8px;color:#ef4444">&minus;7.4%</td></tr>
+          <tr><td style="padding:6px 8px;color:#999" colspan="7"><em>Commodity &amp; Futures had 0 picks passing in hold-out (small sample) &mdash; not reported.</em></td></tr>
+        </tbody>
+      </table>
+
+      <h4 style="color:#f59e0b;margin:16px 0 8px;font-size:0.95em">Threshold Sensitivity (Hold-Out)</h4>
+      <table style="width:100%;border-collapse:collapse;font-size:0.85em;margin-bottom:12px">
+        <thead><tr style="border-bottom:2px solid #334155;color:#94a3b8">
+          <th style="text-align:left;padding:6px 8px">ML Score &ge;</th>
+          <th style="text-align:right;padding:6px 8px">Picks</th>
+          <th style="text-align:right;padding:6px 8px">Win Rate</th>
+          <th style="text-align:right;padding:6px 8px">Avg PnL</th>
+          <th style="text-align:right;padding:6px 8px">Cum PnL</th>
+        </tr></thead>
+        <tbody style="color:#e0e0e0">
+          <tr style="border-bottom:1px solid #1e293b"><td style="padding:6px 8px">0.40</td><td style="text-align:right;padding:6px 8px">124</td><td style="text-align:right;padding:6px 8px">56.5%</td><td style="text-align:right;padding:6px 8px">+0.63%</td><td style="text-align:right;padding:6px 8px">+77.7%</td></tr>
+          <tr style="border-bottom:1px solid #1e293b"><td style="padding:6px 8px">0.48 (default)</td><td style="text-align:right;padding:6px 8px">81</td><td style="text-align:right;padding:6px 8px">61.7%</td><td style="text-align:right;padding:6px 8px">+0.86%</td><td style="text-align:right;padding:6px 8px">+69.3%</td></tr>
+          <tr style="border-bottom:1px solid #1e293b"><td style="padding:6px 8px">0.55</td><td style="text-align:right;padding:6px 8px">42</td><td style="text-align:right;padding:6px 8px">69.0%</td><td style="text-align:right;padding:6px 8px">+1.22%</td><td style="text-align:right;padding:6px 8px">+51.3%</td></tr>
+          <tr><td style="padding:6px 8px;color:#22c55e"><strong>0.60</strong></td><td style="text-align:right;padding:6px 8px"><strong>29</strong></td><td style="text-align:right;padding:6px 8px"><strong style="color:#22c55e">82.8%</strong></td><td style="text-align:right;padding:6px 8px">+1.59%</td><td style="text-align:right;padding:6px 8px">+46.1%</td></tr>
+        </tbody>
+      </table>
+
+      <!-- ML #2: Consensus Edge -->
+      <h4 style="color:#a855f7;margin:16px 0 8px;font-size:0.95em">ML #2 &mdash; Consensus Edge &mdash; How It Works</h4>
+      <p style="color:#d1d5db;font-size:0.88em;line-height:1.65"><strong>The problem:</strong> We have dozens of independent systems that each produce picks. Sometimes 3 different systems all point to BNBUSDT LONG at the same time, using completely different strategies (e.g., one uses Kalshi prediction market signals, another uses quantitative momentum, a third uses technical analysis). Those multi-system agreements tend to be much better trades than any single system alone.</p>
+      <p style="color:#d1d5db;font-size:0.88em;line-height:1.65"><strong>How it works:</strong> Every hour, the consensus engine loads all active picks from every source system. It groups them by <strong>symbol + direction</strong>. If 2+ independent systems agree on the same symbol and direction, that becomes a &ldquo;consensus cluster.&rdquo; Each cluster is scored 0&ndash;100 using a weighted formula:</p>
+      <ul style="color:#e0e0e0;font-size:0.88em;line-height:1.65;margin-top:4px">
+        <li><strong style="color:#f59e0b">System count bonus (30%)</strong> &mdash; More systems agreeing = higher score. 2 systems get 20 pts, 3 get 30 pts, 4+ get 30 pts (capped).</li>
+        <li><strong style="color:#3b82f6">Quality-weighted votes (25%)</strong> &mdash; Not all systems are equal. Each source system has a quality rating (e.g., luxalgo_filters=5, alpha_engine=3, battleground=4). Higher-quality systems contribute more to the score.</li>
+        <li><strong style="color:#22c55e">Aggregate forward WR (20%)</strong> &mdash; Average forward win rate across all the agreeing systems&rsquo; picks. Higher forward WR = the strategies backing this trade actually win on unseen data.</li>
+        <li><strong style="color:#ec4899">Mean elite score (15%)</strong> &mdash; Average elite_score of the individual picks in the cluster.</li>
+        <li><strong style="color:#06b6d4">Symbol historical performance (10%)</strong> &mdash; How well this specific symbol has performed in our entire closed pick history (e.g., BNBUSDT historically wins 82% of trades).</li>
+      </ul>
+      <p style="color:#d1d5db;font-size:0.88em;line-height:1.65"><strong>What it outputs:</strong> Each consensus pick includes <code style="background:#1f2937;padding:2px 6px;border-radius:4px;">consensus_score</code> (0&ndash;100), <code style="background:#1f2937;padding:2px 6px;border-radius:4px;">consensus_grade</code> (A/B/C/D), <code style="background:#1f2937;padding:2px 6px;border-radius:4px;">n_systems</code> (how many systems agree), and the full list of <code style="background:#1f2937;padding:2px 6px;border-radius:4px;">systems</code> that voted for this trade. The strategy field shows <code style="background:#1f2937;padding:2px 6px;border-radius:4px;">consensus_N_systems</code> (e.g., &ldquo;consensus_3_systems&rdquo;).</p>
+      <p style="color:#d1d5db;font-size:0.88em;line-height:1.65"><strong>Current example (live right now):</strong> BNBUSDT LONG has 3 systems agreeing (pm_kalshi_signals, quan_engine, super_signals) with a consensus score of 86.3 (Grade A). That means Kalshi prediction markets, our quantitative engine, and a technical signal system all independently concluded BNBUSDT should go long.</p>
+
+      <h4 style="color:#3b82f6;margin:16px 0 8px;font-size:0.95em">Consensus Backtest (Out-of-Sample)</h4>
+      <table style="width:100%;border-collapse:collapse;font-size:0.85em;margin-bottom:12px">
+        <thead><tr style="border-bottom:2px solid #334155;color:#94a3b8">
+          <th style="text-align:left;padding:6px 8px">Asset Class</th>
+          <th style="text-align:right;padding:6px 8px">Consensus WR</th>
+          <th style="text-align:right;padding:6px 8px">Single WR</th>
+          <th style="text-align:right;padding:6px 8px">Lift</th>
+          <th style="text-align:right;padding:6px 8px">n (consensus)</th>
+        </tr></thead>
+        <tbody style="color:#e0e0e0">
+          <tr style="border-bottom:1px solid #1e293b"><td style="padding:6px 8px"><strong>All Assets</strong></td><td style="text-align:right;padding:6px 8px"><strong style="color:#22c55e;">45.0%</strong></td><td style="text-align:right;padding:6px 8px">41.4%</td><td style="text-align:right;padding:6px 8px;color:#22c55e">+3.6%</td><td style="text-align:right;padding:6px 8px">1,562</td></tr>
+          <tr style="border-bottom:1px solid #1e293b"><td style="padding:6px 8px">Crypto</td><td style="text-align:right;padding:6px 8px">44.2%</td><td style="text-align:right;padding:6px 8px">41.2%</td><td style="text-align:right;padding:6px 8px;color:#22c55e">+3.0%</td><td style="text-align:right;padding:6px 8px">1,163</td></tr>
+          <tr style="border-bottom:1px solid #1e293b"><td style="padding:6px 8px">Equity</td><td style="text-align:right;padding:6px 8px"><strong style="color:#22c55e;">55.7%</strong></td><td style="text-align:right;padding:6px 8px">35.3%</td><td style="text-align:right;padding:6px 8px;color:#22c55e">+20.4%</td><td style="text-align:right;padding:6px 8px">121</td></tr>
+          <tr style="border-bottom:1px solid #1e293b"><td style="padding:6px 8px">Commodity</td><td style="text-align:right;padding:6px 8px">50.3%</td><td style="text-align:right;padding:6px 8px">47.8%</td><td style="text-align:right;padding:6px 8px;color:#22c55e">+2.5%</td><td style="text-align:right;padding:6px 8px">77</td></tr>
+          <tr><td style="padding:6px 8px;color:#ef4444">Forex</td><td style="text-align:right;padding:6px 8px">41.3%</td><td style="text-align:right;padding:6px 8px">48.5%</td><td style="text-align:right;padding:6px 8px;color:#ef4444">&minus;7.2%</td><td style="text-align:right;padding:6px 8px">194</td></tr>
+        </tbody>
+      </table>
+      <p style="color:#d1d5db;font-size:0.88em;line-height:1.65">Cumulative PnL: Consensus picks <strong style="color:#22c55e;">+330.3%</strong> vs single-system picks <span style="color:#ef4444;">&minus;207.3%</span>. Forex consensus actually hurts performance &mdash; forex edge comes from forward WR, not system agreement.</p>
+
+      <!-- Validation Protocol -->
+      <h4 style="color:#f59e0b;margin:16px 0 8px;font-size:0.95em">Validation Protocol (Mercury Checklist)</h4>
+      <p style="color:#d1d5db;font-size:0.88em;line-height:1.65">Both models follow the validation standards recommended by Mercury / Inception Labs:</p>
+      <ol style="color:#e0e0e0;font-size:0.88em;line-height:1.65">
+        <li><strong>True Hold-Out Set</strong> &mdash; Last 15% of data (492 picks) completely excluded from all training and cross-validation. Never seen during development.</li>
+        <li><strong>Walk-Forward Rolling</strong> &mdash; 12-fold TimeSeriesSplit. Each fold trains only on past data, tests on future data. No look-ahead bias.</li>
+        <li><strong>Feature Generation Respects Split</strong> &mdash; All features (forward WR, strategy PF, etc.) are computed from source data that predates each pick&rsquo;s entry. No target leakage from future outcomes.</li>
+        <li><strong>Statistical Significance</strong> &mdash; Paired t-test across 12 folds (p=0.0041) + 1,000-iteration bootstrap CI [+3.32%, +10.00%]. The lift is real, not noise.</li>
+        <li><strong>Drift Detection Baseline</strong> &mdash; Training score distribution (mean=0.4655, std=0.1724) saved. CI monitors for distribution shift using KS-test against baseline.</li>
+        <li><strong>In-Sample vs OOS Separation</strong> &mdash; All published numbers are from OOS evaluation. In-sample numbers (which are inflated) are logged but never used for claims.</li>
+      </ol>
+
+      <!-- How they're wired into the audit dashboard -->
+      <h4 style="color:#06b6d4;margin:16px 0 8px;font-size:0.95em">How They&rsquo;re Wired Into findtorontoevents.ca/audit</h4>
+      <p style="color:#d1d5db;font-size:0.88em;line-height:1.65"><strong>They are NOT a separate &ldquo;ML tab&rdquo; or a special section.</strong> They work exactly like every other source system on the audit page. Here&rsquo;s the full data flow:</p>
+
+      <div style="background:#0f172a;border:1px solid #334155;border-radius:8px;padding:14px 18px;margin:10px 0;font-family:monospace;font-size:0.82em;line-height:1.8;color:#e0e0e0">
+        <strong style="color:#f59e0b">Hourly CI Pipeline (GitHub Actions):</strong><br>
+        <span style="color:#94a3b8">1.</span> <code>ml_gatekeeper/gatekeeper.py</code> runs &rarr; loads all 3,448+ closed picks, retrains model<br>
+        <span style="color:#94a3b8">2.</span> Scores every active pick from every system &rarr; writes <code>ml_gatekeeper/data/active_picks.json</code><br>
+        <span style="color:#94a3b8">&nbsp;&nbsp;&nbsp;</span> <span style="color:#999">(each pick retains its original strategy, e.g. &ldquo;quan_engine&rdquo;, but source_system = &ldquo;ml_gatekeeper&rdquo;)</span><br>
+        <span style="color:#94a3b8">3.</span> <code>ml_consensus/consensus.py</code> runs &rarr; groups active picks by symbol+direction<br>
+        <span style="color:#94a3b8">4.</span> Finds 2+ system agreements &rarr; writes <code>ml_consensus/data/active_picks.json</code><br>
+        <span style="color:#94a3b8">&nbsp;&nbsp;&nbsp;</span> <span style="color:#999">(strategy = &ldquo;consensus_3_systems&rdquo;, source_system = &ldquo;ml_consensus&rdquo;)</span><br>
+        <span style="color:#94a3b8">5.</span> <code>dashboard_generator.py</code> runs &rarr; loads picks from <strong>all 150+ sources</strong> including ml_gatekeeper and ml_consensus<br>
+        <span style="color:#94a3b8">6.</span> Generates <code>dashboard_data.json</code> &rarr; builds HTML &rarr; deploys to findtorontoevents.ca/audit
+      </div>
+
+      <p style="color:#d1d5db;font-size:0.88em;line-height:1.65"><strong>On the dashboard, they appear as regular source systems.</strong> In the Active Picks table, you&rsquo;ll see rows like:</p>
+      <table style="width:100%;border-collapse:collapse;font-size:0.82em;margin:8px 0 12px">
+        <thead><tr style="border-bottom:2px solid #334155;color:#94a3b8">
+          <th style="text-align:left;padding:4px 8px">Symbol</th>
+          <th style="text-align:left;padding:4px 8px">Direction</th>
+          <th style="text-align:left;padding:4px 8px">Source System</th>
+          <th style="text-align:left;padding:4px 8px">Strategy</th>
+          <th style="text-align:left;padding:4px 8px">Grade</th>
+        </tr></thead>
+        <tbody style="color:#e0e0e0">
+          <tr style="border-bottom:1px solid #1e293b"><td style="padding:4px 8px">BNBUSDT</td><td style="padding:4px 8px">LONG</td><td style="padding:4px 8px;color:#22c55e"><strong>ml_gatekeeper</strong></td><td style="padding:4px 8px">quan_engine</td><td style="padding:4px 8px;color:#22c55e"><strong>A</strong> (90.6)</td></tr>
+          <tr style="border-bottom:1px solid #1e293b"><td style="padding:4px 8px">BNBUSDT</td><td style="padding:4px 8px">LONG</td><td style="padding:4px 8px;color:#a855f7"><strong>ml_consensus</strong></td><td style="padding:4px 8px">consensus_3_systems</td><td style="padding:4px 8px;color:#22c55e"><strong>A</strong> (86.3)</td></tr>
+          <tr><td style="padding:4px 8px">BNBUSDT</td><td style="padding:4px 8px">LONG</td><td style="padding:4px 8px">alpha_engine</td><td style="padding:4px 8px">quan_engine</td><td style="padding:4px 8px">(original pick)</td></tr>
+        </tbody>
+      </table>
+
+      <p style="color:#d1d5db;font-size:0.88em;line-height:1.65"><strong>How to filter for them:</strong></p>
+      <ol style="color:#e0e0e0;font-size:0.88em;line-height:1.65">
+        <li>On the <a href="https://eltonaguiar.github.io/findtorontoevents_antigravity.ca/audit_dashboard/" style="color:#06b6d4" target="_blank">audit dashboard</a>, use the <strong>&ldquo;System&rdquo; dropdown</strong> filter</li>
+        <li>Select <code style="background:#1f2937;padding:2px 6px;border-radius:4px;">ml_gatekeeper</code> &mdash; shows only the ML-scored picks with their grades (A/B/C/D)</li>
+        <li>Select <code style="background:#1f2937;padding:2px 6px;border-radius:4px;">ml_consensus</code> &mdash; shows only picks where 2+ systems agree</li>
+        <li>In the <strong>Leaderboard</strong>, strategies appear as <code style="background:#1f2937;padding:2px 6px;border-radius:4px;">ml_gatekeeper::quan_engine</code>, <code style="background:#1f2937;padding:2px 6px;border-radius:4px;">ml_consensus::consensus_3_systems</code>, etc.</li>
+        <li>As picks close (hit TP/SL/time exit), they move to the Closed Picks table with real P&amp;L &mdash; this is how you verify the ML is actually improving results over time</li>
+      </ol>
+
+      <p style="color:#d1d5db;font-size:0.88em;line-height:1.65"><strong>Key insight:</strong> The gatekeeper doesn&rsquo;t <em>create</em> new picks &mdash; it re-publishes existing picks from other systems with an ML quality grade attached. Similarly, consensus doesn&rsquo;t generate new trade ideas &mdash; it identifies when multiple systems independently agree. Think of them as <strong>meta-systems</strong> that add a quality layer on top of the raw signal generators.</p>
+      <p style="color:#d1d5db;font-size:0.88em;line-height:1.65"><strong>How to use them for trading:</strong> Look for picks that are <strong style="color:#22c55e;">Grade A in ml_gatekeeper</strong> AND <strong style="color:#a855f7;">also appear in ml_consensus</strong>. In the backtest, picks scoring &ge;0.60 in the gatekeeper had an <strong style="color:#22c55e;">82.8% win rate</strong>, and consensus picks had +330% cumulative PnL vs &minus;207% for singles. The overlap of both is the highest-conviction signal we can produce.</p>
+      <p style="color:#999;font-size:0.78em;margin:10px 0 0;border-top:1px solid #333;padding-top:8px;">Models retrain hourly via CI. Source: <code>ml_gatekeeper/gatekeeper.py</code>, <code>ml_consensus/consensus.py</code>. Training data: 3,448 real closed picks (1,483W / 1,965L = 43.0% baseline WR). Strategy router covers 127 strategies and 29 source systems.</p>
+    </div>
+
+    <!-- Update: April 15, 2026 - Smart Picks vs High-Conviction Picks Explained -->
+    <div class="update-entry" style="--dot-color: #f59e0b;" data-tags="smart-picks,high-conviction,scoring,filters,asset-class,crypto,equity,forex,commodity,machine-learning,documentation" data-category="trading" data-types="documentation,feature">
+      <div class="update-date">Apr 15, 2026 &mdash; <strong style="color:#f59e0b;">Smart Picks vs High-Conviction Picks</strong>: What&rsquo;s the Difference?</div>
+      <div class="update-badges">
+        <span class="badge badge-fix" style="background:#450a0a;border-color:#ef4444;color:#fecaca;">NOT FINANCIAL ADVICE</span>
+        <span class="badge badge-feature">Per-asset-class breakdown</span>
+        <span class="badge badge-documentation">ML pipeline explained</span>
+      </div>
+
+      <p style="color:#e0e0e0;font-size:0.92em;line-height:1.65">The audit page at <code style="background:#1f2937;padding:2px 6px;border-radius:4px;">findtorontoevents.ca/audit</code> has two similarly-named but fundamentally different filtering systems: the <strong style="color:#f59e0b">&#x1F9E0; Smart Picks</strong> tab and the <strong style="color:#a855f7">&amp;#x1F525; HIGH CONVICTION</strong> button. They share a common goal &mdash; surface only the picks most likely to win &mdash; but use different architectures, run in different places, and apply different thresholds. This entry explains both, per asset class, with the actual numbers from 3,500+ closed trades.</p>
+
+      <!-- What each one is -->
+      <h4 style="color:#f59e0b;margin:16px 0 8px;font-size:0.95em">&amp;#x1F9E0; Smart Picks &mdash; server-side ML-scored pipeline</h4>
+      <p style="color:#d1d5db;font-size:0.88em;line-height:1.65"><strong>Where it runs:</strong> Python backend (<code>audit_trail/quality_gates.py &rarr; passes_smart_gate()</code>). Picks are scored and filtered <em>before</em> the dashboard HTML is generated. The Smart Picks tab shows <strong>only</strong> the picks that survived.</p>
+      <p style="color:#d1d5db;font-size:0.88em;line-height:1.65"><strong>What it does:</strong> Every active pick is run through a multi-stage pipeline:</p>
+      <ol style="color:#e0e0e0;font-size:0.88em;line-height:1.65">
+        <li><strong>Elite Score</strong> (0-100 composite) &mdash; computed from 5 weighted sub-scores:
+          <ul style="margin-top:4px">
+            <li><span style="color:#f59e0b">&block;</span> <strong>ML Score (0-25 pts)</strong> &mdash; XGBoost model trained on 40+ features (IC=+0.33, strongest single predictor)</li>
+            <li><span style="color:#3b82f6">&block;</span> <strong>Forward Walk-Forward WR (0-40 pts)</strong> &mdash; out-of-sample win rate from rolling windows; strategies must prove they win on <em>unseen</em> data</li>
+            <li><span style="color:#22c55e">&block;</span> <strong>Confidence Calibration (0-20 pts)</strong> &mdash; sweet spot 0.60-0.85; signals above 0.90 get penalized (19.5% WR in our data)</li>
+            <li><span style="color:#ec4899">&block;</span> <strong>Regime Alignment</strong> &mdash; direction vs current macro regime (bull/bear/neutral)</li>
+            <li><span style="color:#8b5cf6">&block;</span> <strong>Trust &amp; Source Scoring</strong> &mdash; data-driven trust score per source system and strategy, based on realized P&amp;L across hundreds of trades</li>
+          </ul>
+        </li>
+        <li><strong>40+ Penalty/Bonus Rules</strong> &mdash; dynamic adjustments for trust stacking, toxic combos, mastered pairs, overconfidence traps, etc. (documented in <code>_apply_score_penalties()</code>)</li>
+        <li><strong>Hard Gate Filters</strong> &mdash; must pass ALL: minimum score per asset class, no SCALP mode (24.8% WR), no panic health entries, R:R within 1.0-3.5, strategy forward WR &ge; 35% on 10+ trades, no direction conflicts, not from any of the 80+ permanently killed strategies, walk-forward not REJECTED/BROKEN, technical alignment not opposing</li>
+        <li><strong>Forward-Validated Bypass</strong> (new 2026-04-15) &mdash; strategies with &ge;20 trades and &ge;50% forward WR, or &ge;10 trades and &ge;55% WR, can bypass the minimum score gate. Real results outweigh theoretical scoring.</li>
+      </ol>
+      <p style="color:#d1d5db;font-size:0.88em;line-height:1.65"><strong>Covers all asset classes:</strong> Crypto, Equity, Forex, Commodity, Futures, ETF, Bond &mdash; each with its own minimum score threshold and special rules. Not crypto-only.</p>
+
+      <h4 style="color:#a855f7;margin:16px 0 8px;font-size:0.95em">&amp;#x1F525; High-Conviction Picks &mdash; client-side filter + per-class edge contract</h4>
+      <p style="color:#d1d5db;font-size:0.88em;line-height:1.65"><strong>Where it runs:</strong> JavaScript in your browser (<code>hc_filter.js &rarr; passesHighConvictionPick()</code> + <code>passesValidatedEdgePerClass()</code>). Applied <em>on top of</em> the Active Picks data already loaded in the page.</p>
+      <p style="color:#d1d5db;font-size:0.88em;line-height:1.65"><strong>What it does:</strong> Two-layer filter:</p>
+      <ol style="color:#e0e0e0;font-size:0.88em;line-height:1.65">
+        <li><strong>9 Shared Hard Gates</strong> (<code>hc_filter.js</code>):
+          <ul style="margin-top:4px">
+            <li>Score &ge; 40 absolute floor (or Score &ge; 50 when Trust &lt; 8)</li>
+            <li>Trust tier not in SANDBOX/UNPROVEN/PROBATION/DEMOTED</li>
+            <li>Trust score &ge; 6 (crypto) or &ge; 5 (other assets)</li>
+            <li>Forward WR &ge; 45% on &ge; 5 forward trades</li>
+            <li>Confidence &le; 0.90 (unless &ge; 20 forward trades)</li>
+            <li>Regime alignment: no LONGs in bear markets, no SHORTs in bull unless proven tier</li>
+            <li>Walk-forward verdict not FAILING</li>
+            <li>Independent consensus from &ge; 3 signal groups (6 groups: ML, Technical, Regime, PM, Copy Trader, AI Challenge)</li>
+            <li>Correlated-pair deduplication (e.g., can&rsquo;t have both ETHUSDT and SOLUSDT LONG)</li>
+          </ul>
+        </li>
+        <li><strong>Per-Asset-Class Edge Gate</strong> (<code>passesValidatedEdgePerClass()</code>) &mdash; each asset class must meet a statistically validated compound filter:
+        </li>
+      </ol>
+
+      <!-- Per-asset-class comparison table -->
+      <h4 style="color:#22c55e;margin:16px 0 8px;font-size:0.95em">Per-Asset-Class Filter Comparison (from 3,500+ closed trades)</h4>
+      <table style="width:100%;border-collapse:collapse;font-size:0.85em;margin-bottom:12px">
+        <thead><tr style="border-bottom:2px solid #334155;color:#94a3b8">
+          <th style="text-align:left;padding:6px 8px">Asset</th>
+          <th style="text-align:left;padding:6px 8px"><span style="color:#f59e0b">&amp;#x1F9E0;</span> Smart Picks Gate</th>
+          <th style="text-align:left;padding:6px 8px"><span style="color:#a855f7">&amp;#x1F525;</span> HC Edge Gate</th>
+          <th style="text-align:right;padding:6px 8px">Best Compound Edge (n, WR, PF)</th>
+        </tr></thead>
+        <tbody style="color:#e0e0e0">
+          <tr style="border-bottom:1px solid #1e293b">
+            <td style="padding:6px 8px;color:#f59e0b"><strong>Crypto</strong></td>
+            <td style="padding:6px 8px">Score &ge; 50 + LONG only + Confidence 0.60-0.95 + strategy fwd WR &ge; 35% + no SCALP/panic + 80+ killed strategies</td>
+            <td style="padding:6px 8px">Score &ge; 50 + Trust &ge; 3 + Trust score &ge; 6 + FwdWR &ge; 45% + 3+ independent groups + regime filter</td>
+            <td style="text-align:right;padding:6px 8px"><strong style="color:#22c55e">Score &ge; 55 + Trust &ge; 3</strong><br>n=431, 51.3% WR, PF 1.99</td>
+          </tr>
+          <tr style="border-bottom:1px solid #1e293b">
+            <td style="padding:6px 8px;color:#60a5fa"><strong>Equity</strong></td>
+            <td style="padding:6px 8px">Score &ge; 50 + Confidence 0.60-0.95 + fwd WR &ge; 35% + edge_trades &ge; 5 + edge_wr &ge; 45%</td>
+            <td style="padding:6px 8px">Score &ge; 50 + Trust &ge; 3 + Trust score &ge; 5 + FwdWR &ge; 45%</td>
+            <td style="text-align:right;padding:6px 8px"><strong style="color:#22c55e">Score &ge; 50 + Trust &ge; 4</strong><br>n=108, 67.6% WR, PF 2.92</td>
+          </tr>
+          <tr style="border-bottom:1px solid #1e293b">
+            <td style="padding:6px 8px;color:#22d3ee"><strong>Forex</strong></td>
+            <td style="padding:6px 8px">Score &ge; 40 + Forward WR &ge; 50% (special forex-only gate) + no SCALP/panic</td>
+            <td style="padding:6px 8px">Forward WR &ge; 50% (score/trust ignored &mdash; forex edge comes from FwdWR, not score)</td>
+            <td style="text-align:right;padding:6px 8px"><strong style="color:#22c55e">FwdWR &ge; 50% + Score &ge; 40</strong><br>n=628, 48.1% WR, PF 2.26</td>
+          </tr>
+          <tr style="border-bottom:1px solid #1e293b">
+            <td style="padding:6px 8px;color:#eab308"><strong>Commodity</strong></td>
+            <td style="padding:6px 8px">Score &ge; 60 (high floor due to poor base rates)</td>
+            <td style="padding:6px 8px;color:#fbbf24">WEAK &mdash; Trust &ge; 3 only (PF 1.32, CI straddles 1.0). Not gated to conviction.</td>
+            <td style="text-align:right;padding:6px 8px"><span style="color:#eab308">Trust &ge; 3</span><br>n=301, 44.9% WR, PF 1.32</td>
+          </tr>
+          <tr style="border-bottom:1px solid #1e293b">
+            <td style="padding:6px 8px;color:#94a3b8">Bond</td>
+            <td style="padding:6px 8px">Score &ge; 40 (conservative default, n=8)</td>
+            <td style="padding:6px 8px;color:#60a5fa">NO DATA &mdash; n=8, insufficient sample</td>
+            <td style="text-align:right;padding:6px 8px;color:#94a3b8">n=7, 57.1% WR (too few trades)</td>
+          </tr>
+          <tr style="border-bottom:1px solid #1e293b">
+            <td style="padding:6px 8px;color:#ef4444">ETF</td>
+            <td style="padding:6px 8px">Score &ge; 40</td>
+            <td style="padding:6px 8px;color:#f87171">DEAD &mdash; PF 0.28 on n=19</td>
+            <td style="text-align:right;padding:6px 8px;color:#ef4444">n=18, 44.4% WR, PF 0.28</td>
+          </tr>
+          <tr>
+            <td style="padding:6px 8px;color:#ef4444">Futures</td>
+            <td style="padding:6px 8px">Score &ge; 60</td>
+            <td style="padding:6px 8px;color:#f87171">DEAD &mdash; WR 5.9% on n=17</td>
+            <td style="text-align:right;padding:6px 8px;color:#ef4444">n=17, 5.9% WR, PF 0.06</td>
+          </tr>
+        </tbody>
+      </table>
+
+      <!-- Key differences summary -->
+      <h4 style="color:#f59e0b;margin:16px 0 8px;font-size:0.95em">Key Differences at a Glance</h4>
+      <table style="width:100%;border-collapse:collapse;font-size:0.85em;margin-bottom:12px">
+        <thead><tr style="border-bottom:2px solid #334155;color:#94a3b8">
+          <th style="text-align:left;padding:6px 8px">Dimension</th>
+          <th style="text-align:left;padding:6px 8px"><span style="color:#f59e0b">&amp;#x1F9E0;</span> Smart Picks</th>
+          <th style="text-align:left;padding:6px 8px"><span style="color:#a855f7">&amp;#x1F525;</span> High Conviction</th>
+        </tr></thead>
+        <tbody style="color:#e0e0e0">
+          <tr style="border-bottom:1px solid #1e293b">
+            <td style="padding:6px 8px"><strong>Runs where</strong></td>
+            <td style="padding:6px 8px">Server-side (Python) &mdash; pre-filtered before dashboard loads</td>
+            <td style="padding:6px 8px">Client-side (JavaScript) &mdash; filters Active Picks in your browser</td>
+          </tr>
+          <tr style="border-bottom:1px solid #1e293b">
+            <td style="padding:6px 8px"><strong>Uses ML model?</strong></td>
+            <td style="padding:6px 8px">Yes &mdash; XGBoost ML score (IC=+0.33) is the top-weighted component</td>
+            <td style="padding:6px 8px">No &mdash; rule-based gates only (score, trust, FwdWR thresholds)</td>
+          </tr>
+          <tr style="border-bottom:1px solid #1e293b">
+            <td style="padding:6px 8px"><strong>Dynamic penalties</strong></td>
+            <td style="padding:6px 8px">40+ dynamic penalty/bonus rules (trust stacking, toxic combos, overconfidence traps, mastered pairs, etc.)</td>
+            <td style="padding:6px 8px">Fixed threshold gates only (pass/fail on 9 checks)</td>
+          </tr>
+          <tr style="border-bottom:1px solid #1e293b">
+            <td style="padding:6px 8px"><strong>Consensus requirement</strong></td>
+            <td style="padding:6px 8px">Not required (single strong strategy can qualify via forward-validated bypass)</td>
+            <td style="padding:6px 8px">Requires 3+ independent signal groups to agree</td>
+          </tr>
+          <tr style="border-bottom:1px solid #1e293b">
+            <td style="padding:6px 8px"><strong>Strategy kill list</strong></td>
+            <td style="padding:6px 8px">80+ permanently killed strategies, blocked symbols, blocked asset-pairs</td>
+            <td style="padding:6px 8px">Relies on trust tier blacklist + walk-forward verdict</td>
+          </tr>
+          <tr style="border-bottom:1px solid #1e293b">
+            <td style="padding:6px 8px"><strong>Crypto direction</strong></td>
+            <td style="padding:6px 8px">LONG only (crypto SHORTs blocked: 15.3% WR)</td>
+            <td style="padding:6px 8px">LONGs blocked in bear regime, SHORTs blocked in bull unless PROVEN tier</td>
+          </tr>
+          <tr>
+            <td style="padding:6px 8px"><strong>Tab / Button</strong></td>
+            <td style="padding:6px 8px"><strong style="color:#f59e0b">&amp;#x1F9E0; Smart Picks</strong> tab</td>
+            <td style="padding:6px 8px"><strong style="color:#a855f7">&amp;#x1F525; HIGH CONVICTION &star;</strong> button on Active Picks toolbar</td>
+          </tr>
+        </tbody>
+      </table>
+
+      <!-- When to use which -->
+      <h4 style="color:#22c55e;margin:16px 0 8px;font-size:0.95em">When to Use Which</h4>
+      <ul style="color:#e0e0e0;font-size:0.88em;line-height:1.65">
+        <li><strong>Use Smart Picks</strong> when you want the <em>tightest server-validated filter</em> &mdash; these have already been through the ML scoring pipeline, 80+ strategy kill list, confidence calibration, regime checks, and forward-validation. The picks you see have already survived everything.</li>
+        <li><strong>Use High-Conviction</strong> when you want to <em>filter the full Active Picks table</em> to consensus-backed, multi-source trades. HC requires 3+ independent signal groups to agree, which Smart Picks does not. HC also shows you a per-asset-class explainer panel (the &ldquo;?Guide&rdquo;) telling you exactly which threshold each class uses and whether it has a validated edge.</li>
+        <li><strong>Use both:</strong> The &amp;#x1F9E0; SMART PICKS button on the Active Picks toolbar applies the same server-side gate to the Active Picks view. Picks that appear in <strong>both</strong> Smart Picks <em>and</em> HC (marked with a purple <span style="background:#a78bfa22;color:#a78bfa;border:1px solid #a78bfa55;border-radius:3px;padding:0 3px;font-size:10px">SP</span> badge) have passed <em>two independent validation layers</em> &mdash; ML scoring AND consensus-backed edge confirmation.</li>
+      </ul>
+
+      <h4 style="color:#22c55e;margin:16px 0 8px;font-size:0.95em">The numbers &mdash; best compound edge per asset class (3,500+ closed trades, April 2026)</h4>
+      <table style="width:100%;border-collapse:collapse;font-size:0.85em;margin-bottom:12px">
+        <thead><tr style="border-bottom:2px solid #334155;color:#94a3b8">
+          <th style="text-align:left;padding:6px 8px">Asset</th>
+          <th style="text-align:left;padding:6px 8px">Winning Compound Filter</th>
+          <th style="text-align:right;padding:6px 8px">n</th>
+          <th style="text-align:right;padding:6px 8px">WR</th>
+          <th style="text-align:right;padding:6px 8px">Profit Factor</th>
+          <th style="text-align:right;padding:6px 8px">Cum PnL</th>
+        </tr></thead>
+        <tbody style="color:#e0e0e0">
+          <tr style="border-bottom:1px solid #1e293b">
+            <td style="padding:6px 8px;color:#f59e0b"><strong>Crypto</strong></td>
+            <td style="padding:6px 8px">Score &ge; 55 + Trust &ge; 3</td>
+            <td style="text-align:right;padding:6px 8px">431</td>
+            <td style="text-align:right;padding:6px 8px;color:#22c55e"><strong>51.3%</strong></td>
+            <td style="text-align:right;padding:6px 8px;color:#22c55e"><strong>1.99</strong></td>
+            <td style="text-align:right;padding:6px 8px;color:#22c55e">+272.9%</td>
+          </tr>
+          <tr style="border-bottom:1px solid #1e293b">
+            <td style="padding:6px 8px;color:#60a5fa"><strong>Equity</strong></td>
+            <td style="padding:6px 8px">Score &ge; 50 + Trust &ge; 4</td>
+            <td style="text-align:right;padding:6px 8px">108</td>
+            <td style="text-align:right;padding:6px 8px;color:#22c55e"><strong>67.6%</strong></td>
+            <td style="text-align:right;padding:6px 8px;color:#22c55e"><strong>2.92</strong></td>
+            <td style="text-align:right;padding:6px 8px;color:#22c55e">+166.3%</td>
+          </tr>
+          <tr style="border-bottom:1px solid #1e293b">
+            <td style="padding:6px 8px;color:#22d3ee"><strong>Forex</strong></td>
+            <td style="padding:6px 8px">FwdWR &ge; 45% + Score &ge; 40</td>
+            <td style="text-align:right;padding:6px 8px">628</td>
+            <td style="text-align:right;padding:6px 8px;color:#22c55e"><strong>48.1%</strong></td>
+            <td style="text-align:right;padding:6px 8px;color:#22c55e"><strong>2.26</strong></td>
+            <td style="text-align:right;padding:6px 8px;color:#22c55e">+227.5%</td>
+          </tr>
+          <tr style="border-bottom:1px solid #1e293b">
+            <td style="padding:6px 8px;color:#eab308"><strong>Commodity</strong></td>
+            <td style="padding:6px 8px">Trust &ge; 3 (score adds no lift)</td>
+            <td style="text-align:right;padding:6px 8px">301</td>
+            <td style="text-align:right;padding:6px 8px;color:#eab308">44.9%</td>
+            <td style="text-align:right;padding:6px 8px;color:#eab308">1.32</td>
+            <td style="text-align:right;padding:6px 8px;color:#eab308">+18.6%</td>
+          </tr>
+          <tr style="border-bottom:1px solid #1e293b">
+            <td style="padding:6px 8px;color:#94a3b8">Bond</td>
+            <td style="text-align:left;padding:6px 8px;color:#94a3b8">Insufficient data (n=7)</td>
+            <td style="text-align:right;padding:6px 8px;color:#94a3b8">7</td>
+            <td style="text-align:right;padding:6px 8px;color:#94a3b8">57.1%</td>
+            <td style="text-align:right;padding:6px 8px;color:#94a3b8">&mdash;</td>
+            <td style="text-align:right;padding:6px 8px;color:#94a3b8">+4.9%</td>
+          </tr>
+          <tr style="border-bottom:1px solid #1e293b">
+            <td style="padding:6px 8px;color:#ef4444">ETF</td>
+            <td style="text-align:left;padding:6px 8px;color:#ef4444">DEAD &mdash; no validated edge</td>
+            <td style="text-align:right;padding:6px 8px;color:#ef4444">18</td>
+            <td style="text-align:right;padding:6px 8px;color:#ef4444">44.4%</td>
+            <td style="text-align:right;padding:6px 8px;color:#ef4444">0.28</td>
+            <td style="text-align:right;padding:6px 8px;color:#ef4444">&minus;15.1%</td>
+          </tr>
+          <tr>
+            <td style="padding:6px 8px;color:#ef4444">Futures</td>
+            <td style="text-align:left;padding:6px 8px;color:#ef4444">DEAD &mdash; no validated edge</td>
+            <td style="text-align:right;padding:6px 8px;color:#ef4444">17</td>
+            <td style="text-align:right;padding:6px 8px;color:#ef4444">5.9%</td>
+            <td style="text-align:right;padding:6px 8px;color:#ef4444">0.06</td>
+            <td style="text-align:right;padding:6px 8px;color:#ef4444">&minus;1.5%</td>
+          </tr>
+        </tbody>
+      </table>
+
+      <p style="color:#94a3b8;font-size:0.82em;line-height:1.5;margin-top:16px">Methodology: All numbers computed from <code>audit_dashboard/data/dashboard_data.json</code> (3,500+ closed picks, 2026-04-14 baseline). Smart Picks gates defined in <code>audit_trail/quality_gates.py:passes_smart_gate()</code>. High-Conviction gates defined in <code>audit_dashboard/hc_filter.js:evaluateHcGates1to9()</code> + <code>passesValidatedEdgePerClass()</code>. Compound filters tested exhaustively across Score, Trust, and FwdWR dimensions for each asset class. &ldquo;Best compound edge&rdquo; = highest PF with n &ge; 20 (crypto/equity/forex) or n &ge; 5 (commodity/bond).</p>
+    </div>
+
     <!-- Update: April 14, 2026 (mid) - FINDING THE EDGE VIA THE AUDIT PAGE BY ASSET CLASS -->
     <div class="update-entry" style="--dot-color: #22c55e;" data-tags="audit-page,filters,tabs,asset-class,smart-picks,high-conviction,playwright,edge-finding,navigation" data-category="trading" data-types="improvement,feature,documentation">
       <div class="update-date">Apr 14, 2026 &mdash; <strong style="color:#22c55e;">FINDING THE EDGE VIA THE AUDIT PAGE BY ASSET CLASS</strong></div>

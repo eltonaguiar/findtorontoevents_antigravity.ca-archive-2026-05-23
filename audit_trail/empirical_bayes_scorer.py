@@ -52,8 +52,26 @@ def _calc_wr(trades: list[dict]) -> float:
     return wins / n if n > 0 else 0.44
 
 
+def _mean_pnl(trades: list[dict]) -> float | None:
+    values: list[float] = []
+    for t in trades:
+        pnl = t.get("pnl_pct")
+        if pnl is None:
+            pnl = t.get("pnl")
+        if pnl is None:
+            continue
+        try:
+            values.append(float(pnl))
+        except (TypeError, ValueError):
+            continue
+    if not values:
+        return None
+    return sum(values) / len(values)
+
+
 class EmpiricalBayesScorer:
     PRIOR_STRENGTH = 20.0
+    NET_LOSER_SCORE_CAP = 59.9
 
     def __init__(self, closed_trades: list[dict]):
         self.trades = [t for t in closed_trades if isinstance(t, dict)]
@@ -187,3 +205,34 @@ class EmpiricalBayesScorer:
             "shrinkage_applied": n_used < 20,
             "global_prior": round(self.global_wr, 4),
         }
+
+    def score_pick(self, pick: dict[str, Any]) -> dict[str, Any]:
+        result = self.win_prob(
+            symbol=str(pick.get("symbol") or ""),
+            strategy=str(pick.get("strategy") or pick.get("algorithm") or ""),
+            direction=str(pick.get("direction") or "LONG"),
+            asset_class=str(pick.get("asset_class") or "CRYPTO"),
+        )
+
+        original_score = float(pick.get("score") or 50.0)
+        baseline = self.global_wr if self.global_wr > 0 else 0.44
+        enhanced_score = min(100.0, original_score * (result["win_prob"] / baseline))
+
+        strat = str(pick.get("strategy") or pick.get("algorithm") or "")
+        strat_trades = self._by_strategy.get(strat, [])
+        mean_pnl = _mean_pnl(strat_trades)
+        is_net_loser = mean_pnl is not None and mean_pnl < 0 and len(strat_trades) >= 10
+        if is_net_loser:
+            enhanced_score = min(enhanced_score, self.NET_LOSER_SCORE_CAP)
+
+        enriched = dict(pick)
+        enriched["eb_win_prob"] = result["win_prob"]
+        enriched["eb_tier"] = result["tier"]
+        enriched["eb_n_trades"] = result["n_trades"]
+        enriched["eb_ci_band"] = result["confidence_band"]
+        enriched["eb_shrunk"] = result["shrinkage_applied"]
+        enriched["eb_mean_pnl"] = round(mean_pnl, 4) if mean_pnl is not None else None
+        enriched["eb_net_loser_cap_applied"] = is_net_loser
+        enriched["enhanced_score"] = round(enhanced_score, 1)
+        enriched["eb_kill_flag"] = result["win_prob"] < 0.35 and result["n_trades"] >= 10
+        return enriched

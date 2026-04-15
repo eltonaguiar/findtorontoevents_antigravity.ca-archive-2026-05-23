@@ -497,6 +497,11 @@ SMART_PICKS_MIN_ML_SCORE = 0.0  # Disabled - ML scores not currently populated
 # the net while retaining edge. PF CI lower bound > 1.5 for both at Trust≥3.
 # For forex, trust filter hurts — FwdWR≥50 is the correct forex gate.
 SMART_PICKS_MIN_TRUST_SCORE = 3  # LOWERED 5ÔåÆ3 (2026-04-14): wider net, PF still >1.9
+# Active picks (non-crypto): reject when 0 < trust_score < MIN (same floor as smart picks).
+# Product note (2026-04-15): passes_active_gate previously used a hard-coded "< 4", which
+# rejected trust_score==3 while SMART_PICKS_MIN_TRUST_SCORE was already 3. Using this
+# constant aligns active gate with smart picks (2026-04-14 edge audit: Trust>=3 keeps PF edge).
+# Forex still uses FwdWR in passes_smart_gate, not trust alone.
 ACTIVE_NON_CRYPTO_MIN_TRUST_SCORE = 3  # LOWERED 5ÔåÆ3 to match smart picks
 
 # 2026-04-14 edge-filter convergence (Claude + Cursor + Mercury):
@@ -1087,6 +1092,11 @@ BLOCKED_ASSET_STRATEGY_PAIRS = {
     ("FOREX", "volume_spike_breakout"),
     ("FOREX", "myfxbook_retail_contrarian"),
     ("EQUITY", "ML Ranker"),
+    # 2026-04: goldmine consensus on CRYPTO = 18-19% WR, -29 to -87% PnL.
+    # Equity application retained (commented out of kill list 2026-04-05).
+    ("CRYPTO", "goldmine_1x_consensus"),
+    ("CRYPTO", "goldmine_2x_consensus"),
+    ("CRYPTO", "goldmine_3x_consensus"),
 }
 
 
@@ -2246,8 +2256,12 @@ def _apply_score_penalties(pick: Dict[str, Any]) -> None:
         score += trust_bonus
         penalties.append(f"trust_mid({trust_score:.0f}):+{trust_bonus}")
     elif trust_score > 0:
-        score -= 15
-        penalties.append(f"trust_low({trust_score:.0f}):-15")
+        # REDUCED -15 → -10: trust_label "LOW" already applies -10 for the
+        # same picks, creating a -35 total stack (trust_LOW + trust_low + long_low_trust_combo)
+        # that kills any pick starting under score ~85.  -10 keeps the signal
+        # meaningful (-30 max stack) without being devastating.
+        score -= 10
+        penalties.append(f"trust_low({trust_score:.0f}):-10")
 
     # LONG + CONFIDENCE COMBO PENALTIES — DATA 2026-04-03 + codebuff analysis:
     #   LONG + conf 0.80-0.89 = 50% WR (fine, no penalty)
@@ -3196,6 +3210,25 @@ _SOURCE_SYSTEM_SCORES = {
     "quan_engine": -15,  # 26.1% WR, -0.15% avg PnL, 962 picks. ejaguiar1 backtest confirms: 25% WR -45,611%
     "quan_engine_scalp": -15,  # Same system, dominant volume, drags everything down
     "rocket_scanner": -30,  # 0% WR on 5 live picks. BLOCKED_SOURCE_SYSTEMS already bans it.
+    # 2026-04: Over-penalized source — luxalgo_confluence (64.4% WR) gets 0 source bonus
+        "luxalgo_filters": 10,  # Powers luxalgo_confluence (64.4% WR, 90 trades, +120.8% PnL)
+    # ── 2026-04-15: Missing source_system entries added (edge audit P1 fix) ──
+    # Proven winners
+    "dna_rapid_fire_mutations": 15,  # 80.0% WR, +1.76% avg PnL, n=10
+    "signal_engine_mutations": 12,  # 63.6% WR, +0.96% avg PnL, n=11
+    "super_signals": 8,  # 55.7% WR, +0.72% avg PnL, n=122
+    "aggregated_picks": 6,  # 50.0% WR, +0.71% avg PnL, n=10
+    # Slight positive / large volume
+    "kimi_riseoftheclaw": 4,  # 44.7% WR, +0.30% avg PnL, n=273 (huge volume, marginal edge)
+    "baby_strats_forward": 2,  # 44.4% WR, +0.01% avg PnL, n=162 (huge volume, flat)
+    "dna_winner_picks": 2,  # 41.7% WR, +0.14% avg PnL, n=24
+    # Proven losers
+    "rapid_fire": -5,  # 40.0% WR, -0.59% avg PnL, n=35
+    "non_crypto_consensus": -5,  # 38.9% WR, flat PnL, n=18
+    "alpha_engine_fast": -10,  # 39.5% WR, -0.14% avg PnL, n=81
+    "cta_replicator": -10,  # 34.0% WR, -0.04% avg PnL, n=50
+    "multi_asset_institutional": -15,  # 33.3% WR, -2.23% avg PnL, n=18
+    "multi_asset_scanner": -25,  # 16.9% WR, -0.14% avg PnL, n=71
 }
 
 # Individual strategies with proven track records
@@ -3224,6 +3257,49 @@ _STRATEGY_SCORES = {
     "momentumema": 8,  # 63.2% WR, +1.06% avg PnL
     "rsi2_bb_squeeze": 8,  # 52.4% WR, +0.010% (only profitable scalp)
     "meanreversionbb": 6,  # 54.4% WR, +0.80% avg PnL
+    # 2026-04: Over-penalized winners identified by score-vs-PnL anomaly analysis
+    "luxalgo_confluence": 15,  # 64.4% WR, 90 trades, +120.8% cumPnL, avgScore was 37.8
+    "strong consensus": 10,  # 56.3% WR, 103 trades, +61.5% cumPnL
+    "bollinger mr": 10,  # 53.8% WR, 80 trades, +59.7% cumPnL (source: stocks_competition)
+    "stocks_rsi2_pullback": 8,  # 90.0% WR, 10 trades, +12.9% cumPnL
+    "donchian-stock-breakout": 8,  # 80.0% WR, 5 trades, +33.3% cumPnL (small n)
+        "macd_rsi_confluence": 6,  # 58.3% WR, 12 trades, +8.2% cumPnL
+    # ── 2026-04-15: Missing strategy entries added (edge audit P1 fix) ──
+    # Proven winners (WR >= 50% + positive PnL)
+    "st_obv_support_divergence": 15,  # 70.8% WR, +1.22% avg PnL, n=72
+    "markov_zone_transition": 15,  # 76.9% WR, +0.21% avg PnL, n=13
+    "rs-breakout-scout": 14,  # 69.2% WR, +1.99% avg PnL, n=13
+    "quality-minus-junk": 12,  # 63.6% WR, +0.68% avg PnL, n=22
+    "vwap-reversion-scout": 12,  # 60.0% WR, +1.07% avg PnL, n=10
+    "fx_smart_carry_trade_momentum": 12,  # 60.0% WR, +0.24% avg PnL, n=10
+    "signal_engine_momentum_mut": 12,  # 63.6% WR, +0.96% avg PnL, n=11
+    "crypto_mtf_ema_slope_alignment_v1": 12,  # 61.5% WR, +0.36% avg PnL, n=13
+    "proven_vwap_mean_reversion": 10,  # 100% WR, +0.32% avg PnL, n=4 (exceptional WR)
+    "rapid_momentum_filter_mut": 10,  # 75.0% WR, +1.58% avg PnL, n=8
+    "strong consensus (alpha_engine, ml_crypto_pred)": 8,  # 56.3% WR, +0.60% avg PnL, n=103
+    "rsi-divergence-scout": 8,  # 53.3% WR, +1.76% avg PnL, n=15
+    "forex-rsi-ema-scout": 7,  # 57.1% WR, +0.32% avg PnL, n=14
+    "post-earnings-rev-scout": 7,  # 58.3% WR, +0.46% avg PnL, n=12
+    "meme-velocity": 6,  # 60.0% WR, +0.59% avg PnL, n=5
+    "claude_ml_moderate_mut": 5,  # 50.0% WR, +0.39% avg PnL, n=14
+    "forex_rsi2_mean_reversion": 4,  # 48.9% WR, +0.08% avg PnL, n=407 (huge n, marginal edge)
+    "breakout momentum": 4,  # 47.9% WR, +0.17% avg PnL, n=71
+    "classic momentum": 4,  # 46.7% WR, +0.91% avg PnL, n=30
+    "meta learner": 4,  # 46.7% WR, +0.83% avg PnL, n=15 (lowercase variant; 'Meta Learner' in killed)
+    # Proven losers (WR < 40% + negative PnL)
+    "non_crypto_consensus": -5,  # 38.9% WR, flat PnL, n=18
+    "ema_stack_momentum": -15,  # 21.4% WR, n=14
+    "carry-trade-momentum": -15,  # 26.7% WR, -0.14% avg PnL, n=15
+    "dxy-reversal-scout": -15,  # 20.0% WR, -0.19% avg PnL, n=10
+    "goldmine_1x_consensus": -15,  # 19.0% WR, -1.38% avg PnL, n=21 (crypto-blocked separately)
+    "goldmine_3x_consensus": -15,  # 28.6% WR, -0.86% avg PnL, n=14
+    "claude_gainer_1h": -20,  # 47.6% WR but -3.00% avg PnL, n=21 (huge tail losses)
+    "community_london_breakout_v2_forex": -20,  # 0.0% WR, -0.50% avg PnL, n=16
+    "betting-against-beta": -20,  # 23.1% WR, -1.08% avg PnL, n=13
+    "call-surge-scout": -20,  # 16.7% WR, -2.09% avg PnL, n=12
+    "quan_engine_swing": -25,  # 0.0% WR, -2.33% avg PnL, n=10
+    "goldmine_2x_consensus": -25,  # 18.8% WR, -5.47% avg PnL, n=16
+    "goldmine_4x_consensus": -25,  # 0.0% WR, -5.06% avg PnL, n=5
 }
 
 # Backtest-validated strategy bonuses (from 970-run backtest case study 2026-04-04)
@@ -3736,7 +3812,19 @@ def passes_smart_gate(pick: Dict[str, Any]) -> bool:
         _min_score = SMART_PICKS_MIN_SCORE_ETF
     else:
         _min_score = SMART_PICKS_MIN_SCORE  # CRYPTO and unknown default
-    if score < _min_score:
+
+    # Forward-validated strategy bypass: if the strategy has strong forward
+    # evidence, waive the min score gate.  Tightened from original 10/55% and
+    # 20/50% thresholds - those let in strategies with too few trades to be
+    # statistically meaningful.  30+ trades at 55% WR or 50+ at 50% WR are
+    # robust enough to trust despite low composite scores.
+    _bypass_edge_wr = _effective_forward_wr_ratio(pick)
+    _bypass_edge_trades = _effective_forward_trades(pick)
+    _forward_bypass = (
+        (_bypass_edge_trades >= 50 and _bypass_edge_wr >= 0.50)
+        or (_bypass_edge_trades >= 30 and _bypass_edge_wr >= 0.55)
+    )
+    if score < _min_score and not _forward_bypass:
         return False
 
     # Golden criteria disqualifiers — picks that empirically lose

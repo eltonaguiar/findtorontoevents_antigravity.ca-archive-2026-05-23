@@ -479,7 +479,7 @@ def compute_regime_interactions(features_dict: dict, regime: int) -> dict:
     interactions["atr_x_regime"] = features_dict.get("atr_at_entry", 0) * regime_val
 
     # Direction x regime -- counter-trend trades penalized more in trending regimes
-    direction_val = features_dict.get("direction_encoded", 0)
+    direction_val = features_dict.get("direction_market_alignment", 0)
     interactions["direction_x_regime"] = direction_val * regime_val
 
     return interactions
@@ -513,7 +513,7 @@ if __name__ == "__main__":
         "bb_position": 0.3,
         "hour_sin": 0.7,
         "atr_at_entry": 0.015,
-        "direction_encoded": 1,
+        "direction_market_alignment": 1,
     }
     for regime in (0, 1, 2):
         interactions = compute_regime_interactions(test_features, regime)

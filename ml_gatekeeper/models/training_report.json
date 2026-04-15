@@ -1,0 +1,485 @@
+{
+  "trained_at": "2026-04-15T14:24:24.206293+00:00",
+  "training_data": {
+    "source": "audit_dashboard/data/dashboard_data.json (recent_closed)",
+    "n_samples": 3500,
+    "n_features": 32,
+    "base_win_rate": 0.4237,
+    "data_type": "REAL closed trade outcomes (no synthetic data)"
+  },
+  "cross_validation": [
+    {
+      "fold": 1,
+      "accuracy": 0.5728987993138936,
+      "precision": 0.5225464190981433,
+      "f1": 0.6127527216174183,
+      "auc": 0.6119695927515951,
+      "brier": 0.2544596330903935,
+      "val_size": 583,
+      "val_wr": 0.4562607204116638
+    },
+    {
+      "fold": 2,
+      "accuracy": 0.6243567753001715,
+      "precision": 0.4583333333333333,
+      "f1": 0.28664495114006516,
+      "auc": 0.5464633338429394,
+      "brier": 0.25002521310868586,
+      "val_size": 583,
+      "val_wr": 0.36192109777015435
+    },
+    {
+      "fold": 3,
+      "accuracy": 0.4957118353344768,
+      "precision": 0.5655172413793104,
+      "f1": 0.35807860262008734,
+      "auc": 0.5214235001774937,
+      "brier": 0.29347451906321137,
+      "val_size": 583,
+      "val_wr": 0.5368782161234992
+    },
+    {
+      "fold": 4,
+      "accuracy": 0.5111492281303602,
+      "precision": 0.45664739884393063,
+      "f1": 0.5257903494176372,
+      "auc": 0.525783118125299,
+      "brier": 0.2592816682128749,
+      "val_size": 583,
+      "val_wr": 0.43739279588336194
+    },
+    {
+      "fold": 5,
+      "accuracy": 0.6792452830188679,
+      "precision": 0.4620253164556962,
+      "f1": 0.43843843843843844,
+      "auc": 0.7057212885154063,
+      "brier": 0.18956646772088281,
+      "val_size": 583,
+      "val_wr": 0.30017152658662094
+    }
+  ],
+  "backtest": {
+    "method": "walk_forward_12fold_plus_holdout",
+    "mercury_checklist": [
+      "1_true_holdout_set",
+      "2_walk_forward_rolling",
+      "3_timeseries_cv",
+      "4_feature_gen_respects_split",
+      "5_final_model_on_full_train",
+      "6_insample_vs_oos_reported",
+      "7_statistical_significance",
+      "8_drift_baseline_saved"
+    ],
+    "walk_forward": {
+      "n_folds": 12,
+      "per_fold": [
+        {
+          "fold": 1,
+          "train_size": 240,
+          "test_size": 230,
+          "base_wr": 0.5,
+          "passed_wr": 0.6064,
+          "rejected_wr": 0.4265,
+          "wr_lift_pct": 10.64,
+          "auc": 0.6189,
+          "passed_n": 94,
+          "rejected_n": 136,
+          "passed_cum_pnl": 48.64,
+          "rejected_cum_pnl": -11.39
+        },
+        {
+          "fold": 2,
+          "train_size": 470,
+          "test_size": 230,
+          "base_wr": 0.5565,
+          "passed_wr": 0.6339,
+          "rejected_wr": 0.4831,
+          "wr_lift_pct": 7.74,
+          "auc": 0.6085,
+          "passed_n": 112,
+          "rejected_n": 118,
+          "passed_cum_pnl": 117.05,
+          "rejected_cum_pnl": 163.54
+        },
+        {
+          "fold": 3,
+          "train_size": 700,
+          "test_size": 230,
+          "base_wr": 0.4565,
+          "passed_wr": 0.5714,
+          "rejected_wr": 0.253,
+          "wr_lift_pct": 11.49,
+          "auc": 0.707,
+          "passed_n": 147,
+          "rejected_n": 83,
+          "passed_cum_pnl": 92.39,
+          "rejected_cum_pnl": -28.31
+        },
+        {
+          "fold": 4,
+          "train_size": 930,
+          "test_size": 230,
+          "base_wr": 0.4043,
+          "passed_wr": 0.4527,
+          "rejected_wr": 0.3171,
+          "wr_lift_pct": 4.84,
+          "auc": 0.6165,
+          "passed_n": 148,
+          "rejected_n": 82,
+          "passed_cum_pnl": 26.4,
+          "rejected_cum_pnl": -38.63
+        },
+        {
+          "fold": 5,
+          "train_size": 1160,
+          "test_size": 230,
+          "base_wr": 0.3478,
+          "passed_wr": 0.54,
+          "rejected_wr": 0.2944,
+          "wr_lift_pct": 19.22,
+          "auc": 0.6531,
+          "passed_n": 50,
+          "rejected_n": 180,
+          "passed_cum_pnl": 27.98,
+          "rejected_cum_pnl": -24.01
+        },
+        {
+          "fold": 6,
+          "train_size": 1390,
+          "test_size": 230,
+          "base_wr": 0.4739,
+          "passed_wr": 0.4306,
+          "rejected_wr": 0.5465,
+          "wr_lift_pct": -4.34,
+          "auc": 0.4371,
+          "passed_n": 144,
+          "rejected_n": 86,
+          "passed_cum_pnl": -21.5,
+          "rejected_cum_pnl": 35.42
+        },
+        {
+          "fold": 7,
+          "train_size": 1620,
+          "test_size": 230,
+          "base_wr": 0.3739,
+          "passed_wr": 0.4242,
+          "rejected_wr": 0.3359,
+          "wr_lift_pct": 5.03,
+          "auc": 0.5617,
+          "passed_n": 99,
+          "rejected_n": 131,
+          "passed_cum_pnl": -36.77,
+          "rejected_cum_pnl": -28.64
+        },
+        {
+          "fold": 8,
+          "train_size": 1850,
+          "test_size": 230,
+          "base_wr": 0.4783,
+          "passed_wr": 0.5,
+          "rejected_wr": 0.4706,
+          "wr_lift_pct": 2.17,
+          "auc": 0.4162,
+          "passed_n": 60,
+          "rejected_n": 170,
+          "passed_cum_pnl": 61.94,
+          "rejected_cum_pnl": 120.56
+        },
+        {
+          "fold": 9,
+          "train_size": 2080,
+          "test_size": 230,
+          "base_wr": 0.5609,
+          "passed_wr": 0.6053,
+          "rejected_wr": 0.5172,
+          "wr_lift_pct": 4.44,
+          "auc": 0.5931,
+          "passed_n": 114,
+          "rejected_n": 116,
+          "passed_cum_pnl": 54.48,
+          "rejected_cum_pnl": 23.55
+        },
+        {
+          "fold": 10,
+          "train_size": 2310,
+          "test_size": 230,
+          "base_wr": 0.4957,
+          "passed_wr": 0.5315,
+          "rejected_wr": 0.4368,
+          "wr_lift_pct": 3.58,
+          "auc": 0.5461,
+          "passed_n": 143,
+          "rejected_n": 87,
+          "passed_cum_pnl": 117.62,
+          "rejected_cum_pnl": -33.43
+        },
+        {
+          "fold": 11,
+          "train_size": 2540,
+          "test_size": 230,
+          "base_wr": 0.4522,
+          "passed_wr": 0.5072,
+          "rejected_wr": 0.3696,
+          "wr_lift_pct": 5.51,
+          "auc": 0.5977,
+          "passed_n": 138,
+          "rejected_n": 92,
+          "passed_cum_pnl": 65.27,
+          "rejected_cum_pnl": -68.77
+        },
+        {
+          "fold": 12,
+          "train_size": 2770,
+          "test_size": 230,
+          "base_wr": 0.3217,
+          "passed_wr": 0.2735,
+          "rejected_wr": 0.3717,
+          "wr_lift_pct": -4.82,
+          "auc": 0.4783,
+          "passed_n": 117,
+          "rejected_n": 113,
+          "passed_cum_pnl": -196.71,
+          "rejected_cum_pnl": -115.9
+        }
+      ],
+      "mean_lift_pct": 5.46,
+      "bootstrap_ci_95": [
+        2.03,
+        9.12
+      ],
+      "t_statistic": 2.876,
+      "p_value": 0.0151,
+      "statistically_significant": true
+    },
+    "true_holdout": {
+      "n_total": 500,
+      "auc": 0.717,
+      "baseline_wr": 0.306,
+      "passed_wr": 0.6087,
+      "rejected_wr": 0.2377,
+      "wr_lift_pct": 30.27,
+      "passed_n": 92,
+      "rejected_n": 408,
+      "passed_cum_pnl": 89.72,
+      "rejected_cum_pnl": -255.04,
+      "profit_factor": 2.153,
+      "per_asset_class": {
+        "FOREX": {
+          "passed_wr": 0.4737,
+          "rejected_wr": 0.2889,
+          "lift_pct": 18.48,
+          "passed_n": 19,
+          "rejected_n": 135,
+          "passed_cum_pnl": -6.97
+        },
+        "EQUITY": {
+          "passed_wr": 0.6176,
+          "rejected_wr": 0.2265,
+          "lift_pct": 39.12,
+          "passed_n": 68,
+          "rejected_n": 234,
+          "passed_cum_pnl": 91.01
+        },
+        "COMMODITY": {
+          "passed_wr": 0,
+          "rejected_wr": 0.125,
+          "lift_pct": -12.5,
+          "passed_n": 0,
+          "rejected_n": 8,
+          "passed_cum_pnl": 0
+        },
+        "FUTURES": {
+          "passed_wr": 0,
+          "rejected_wr": 0.0588,
+          "lift_pct": -5.88,
+          "passed_n": 0,
+          "rejected_n": 17,
+          "passed_cum_pnl": 0
+        }
+      }
+    },
+    "drift_baseline": {
+      "mean": 0.4619,
+      "std": 0.1722,
+      "p10": 0.2309,
+      "p25": 0.3612,
+      "p50": 0.4733,
+      "p75": 0.5683,
+      "p90": 0.6879,
+      "n_samples": 3000
+    }
+  },
+  "top_features": [
+    [
+      "age_hours",
+      0.1383
+    ],
+    [
+      "strat_fwd_wr",
+      0.1279
+    ],
+    [
+      "forward_wr",
+      0.0762
+    ],
+    [
+      "ml_composite_score",
+      0.0685
+    ],
+    [
+      "tp_dist_pct",
+      0.0567
+    ],
+    [
+      "sl_dist_pct",
+      0.0565
+    ],
+    [
+      "confidence",
+      0.049
+    ],
+    [
+      "strat_fwd_pf",
+      0.0449
+    ],
+    [
+      "eb_forward_wr",
+      0.0445
+    ],
+    [
+      "elite_score",
+      0.0411
+    ],
+    [
+      "eb_confidence",
+      0.0327
+    ],
+    [
+      "rr_ratio",
+      0.0325
+    ],
+    [
+      "method_a_score",
+      0.0311
+    ],
+    [
+      "forward_trades",
+      0.0263
+    ],
+    [
+      "trust_score",
+      0.0257
+    ],
+    [
+      "wf_p_value",
+      0.025
+    ],
+    [
+      "strat_fwd_trades",
+      0.0245
+    ],
+    [
+      "wf_pass",
+      0.0189
+    ],
+    [
+      "eb_market_cap_tier",
+      0.0152
+    ],
+    [
+      "weak_source",
+      0.0146
+    ]
+  ],
+  "feature_importance": [
+    {
+      "feature": "age_hours",
+      "importance": 0.1383
+    },
+    {
+      "feature": "strat_fwd_wr",
+      "importance": 0.1279
+    },
+    {
+      "feature": "forward_wr",
+      "importance": 0.0762
+    },
+    {
+      "feature": "ml_composite_score",
+      "importance": 0.0685
+    },
+    {
+      "feature": "tp_dist_pct",
+      "importance": 0.0567
+    },
+    {
+      "feature": "sl_dist_pct",
+      "importance": 0.0565
+    },
+    {
+      "feature": "confidence",
+      "importance": 0.049
+    },
+    {
+      "feature": "strat_fwd_pf",
+      "importance": 0.0449
+    },
+    {
+      "feature": "eb_forward_wr",
+      "importance": 0.0445
+    },
+    {
+      "feature": "elite_score",
+      "importance": 0.0411
+    },
+    {
+      "feature": "eb_confidence",
+      "importance": 0.0327
+    },
+    {
+      "feature": "rr_ratio",
+      "importance": 0.0325
+    },
+    {
+      "feature": "method_a_score",
+      "importance": 0.0311
+    },
+    {
+      "feature": "forward_trades",
+      "importance": 0.0263
+    },
+    {
+      "feature": "trust_score",
+      "importance": 0.0257
+    },
+    {
+      "feature": "wf_p_value",
+      "importance": 0.025
+    },
+    {
+      "feature": "strat_fwd_trades",
+      "importance": 0.0245
+    },
+    {
+      "feature": "wf_pass",
+      "importance": 0.0189
+    },
+    {
+      "feature": "eb_market_cap_tier",
+      "importance": 0.0152
+    },
+    {
+      "feature": "weak_source",
+      "importance": 0.0146
+    }
+  ],
+  "strategy_router_summary": {
+    "n_strategies": 129,
+    "n_sources": 29
+  },
+  "output": {
+    "active_picks": "C:\\findtorontoevents_antigravity.ca\\ml_gatekeeper\\data\\active_picks.json",
+    "n_picks_passed": 69
+  }
+}

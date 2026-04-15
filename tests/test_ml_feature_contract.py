@@ -116,10 +116,11 @@ def test_feature_names_match_vector_values(sample_signal):
         f"confidence at index {idx} = {feat[idx]}, expected 0.75 — possible column reorder"
     )
 
-    # direction_encoded: LONG → 1.0 (borderline source proxy but legitimate trading feature)
-    idx = ranker.FEATURES.index("direction_encoded")
+    # direction_market_alignment: LONG with no btc_24h_change → 1.0 (graceful fallback to raw direction)
+    # When btc trend data is absent, the interaction feature falls back to raw direction value
+    idx = ranker.FEATURES.index("direction_market_alignment")
     assert feat[idx] == pytest.approx(1.0, abs=1e-6), (
-        f"direction_encoded at index {idx} = {feat[idx]}, expected 1.0 for LONG — possible column reorder"
+        f"direction_market_alignment at index {idx} = {feat[idx]}, expected 1.0 for LONG with no btc_trend (graceful fallback)"
     )
 
     # volume_ratio: signal has volume_ratio=1.5, normalized to [0,1]

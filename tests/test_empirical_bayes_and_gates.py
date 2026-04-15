@@ -33,6 +33,15 @@ def test_empirical_bayes_hierarchy():
     assert r["tier"] in ("SYMBOL_STRATEGY_DIRECTION", "SYMBOL_STRATEGY", "STRATEGY")
 
 
+def test_empirical_bayes_caps_net_loser_enhanced_score():
+    trades = [{"strategy": "loser", "symbol": "BTCUSDT", "direction": "LONG", "asset_class": "CRYPTO", "pnl_pct": 1.0}] * 6
+    trades += [{"strategy": "loser", "symbol": "BTCUSDT", "direction": "LONG", "asset_class": "CRYPTO", "pnl_pct": -3.0}] * 6
+    eb = EmpiricalBayesScorer(trades)
+    scored = eb.score_pick({"strategy": "loser", "symbol": "BTCUSDT", "direction": "LONG", "asset_class": "CRYPTO", "score": 94})
+    assert scored["eb_net_loser_cap_applied"] is True
+    assert scored["enhanced_score"] <= 59.9
+
+
 def test_gate_filter_blocks_ml():
     closed = [{"strategy": "x", "symbol": "BTCUSDT", "pnl_pct": 1.0}] * 10
     g = GateFilter(closed, [])

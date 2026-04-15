@@ -33,6 +33,7 @@ class EmpiricalBayesScorer:
     """
     
     PRIOR_STRENGTH = 20  # Need ~20 trades to move significantly off prior
+    NET_LOSER_SCORE_CAP = 59.9
     
     def __init__(self, closed_trades: List[Dict]):
         self.trades = closed_trades
@@ -62,6 +63,20 @@ class EmpiricalBayesScorer:
             return 0.44  # System-wide prior from your data
         wins = sum(1 for t in trades if float(t.get('pnl_pct', t.get('pnl', 0)) or 0) > 0)
         return wins / len(trades)
+
+    def _mean_pnl(self, trades: List[Dict]) -> Optional[float]:
+        values = []
+        for t in trades:
+            pnl = t.get('pnl_pct', t.get('pnl'))
+            if pnl is None:
+                continue
+            try:
+                values.append(float(pnl))
+            except (TypeError, ValueError):
+                continue
+        if not values:
+            return None
+        return sum(values) / len(values)
     
     def _shrink(self, observed_wr: float, n: int, prior_wr: float) -> float:
         """Beta-Binomial shrinkage: blend observed toward prior based on sample size."""
@@ -188,13 +203,21 @@ class EmpiricalBayesScorer:
         )
         
         original_score = pick.get('score', 50)
-        enhanced_score = min(100, original_score * (result['win_prob'] / self.global_wr))
+        baseline = self.global_wr if self.global_wr > 0 else 0.44
+        enhanced_score = min(100, original_score * (result['win_prob'] / baseline))
+        strategy_trades = self._by_strategy.get(pick.get('strategy', ''), [])
+        mean_pnl = self._mean_pnl(strategy_trades)
+        is_net_loser = mean_pnl is not None and mean_pnl < 0 and len(strategy_trades) >= 10
+        if is_net_loser:
+            enhanced_score = min(enhanced_score, self.NET_LOSER_SCORE_CAP)
         
         pick['eb_win_prob'] = result['win_prob']
         pick['eb_tier'] = result['tier']
         pick['eb_n_trades'] = result['n_trades']
         pick['eb_ci_band'] = result['confidence_band']
         pick['eb_shrunk'] = result['shrinkage_applied']
+        pick['eb_mean_pnl'] = round(mean_pnl, 4) if mean_pnl is not None else None
+        pick['eb_net_loser_cap_applied'] = is_net_loser
         pick['enhanced_score'] = round(enhanced_score, 1)
         
         # Kill flag: if win_prob < 0.35 after shrinkage, flag for removal

@@ -305,9 +305,9 @@ def run():
         if not strategy:
             continue
         pnl = p.get("pnl_pct")
-        if pnl is None or pnl == 0:
+        if pnl is None:
             skipped_no_pnl += 1
-            continue
+            continue  # breakeven (pnl==0) is a valid data point
         ts = parse_ts(p.get("closed_at") or p.get("timestamp"))
         if ts is None:
             skipped_no_ts += 1

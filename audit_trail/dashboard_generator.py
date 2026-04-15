@@ -3491,6 +3491,17 @@ JSON_PICK_SOURCES = [
     ),
     ("pm_whale_signals", "prediction_market_agents/data/whale_signals.json", None),
     ("pm_kalshi_signals", "prediction_market_agents/data/kalshi_signals.json", None),
+    # ── ML Gatekeeper & Consensus (Mercury-validated, Apr 2026) ──
+    (
+        "ml_gatekeeper",
+        "ml_gatekeeper/data/active_picks.json",
+        "ml_gatekeeper/data/closed_picks.json",
+    ),
+    (
+        "ml_consensus",
+        "ml_consensus/data/active_picks.json",
+        "ml_consensus/data/closed_picks.json",
+    ),
 ]
 
 PORTFOLIO_SOURCES = [
@@ -4228,7 +4239,7 @@ def _is_verified_alpha_pick(pick: dict) -> bool:
     if forward_wr > 1.5:  # Stored as percentage (e.g., 60 = 60%)
         forward_wr = forward_wr / 100.0
     forward_trades = int(_float((pick or {}).get("forward_trades", 0)))
-    if forward_wr >= 0.55 and forward_trades >= 5:
+    if forward_wr >= 0.55 and forward_trades >= 10:  # Tightened n>=5->10 (compromise) (2026-04-15): n>=5..9 picks had 66.7% WR; n>=5 passed 94%% of picks, no edge
         return True
 
     # v102: Expanded verified-alpha gates
@@ -4264,7 +4275,7 @@ def _is_verified_alpha_pick(pick: dict) -> bool:
     if fwd_wr > 1.5:
         fwd_wr = fwd_wr / 100.0
     fwd_trades = int(_float(pick.get("strat_fwd_trades", pick.get("forward_trades", 0))))
-    if fwd_wr >= 0.55 and fwd_trades >= 5:
+    if fwd_wr >= 0.55 and fwd_trades >= 10:  # Tightened n>=5->10 (compromise) (2026-04-15): n>=5..9 picks had 66.7% WR; n>=5 passed 94%% of picks, no edge
         return True
 
     # High-score + high-trust picks (score >= 80, trust_score >= 6)

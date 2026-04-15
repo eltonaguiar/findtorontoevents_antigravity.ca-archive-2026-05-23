@@ -61,6 +61,11 @@ permissions:
 
 jobs:
   generate-and-deploy:
+    # Belt-and-suspenders: skip push-triggered runs whose commit has [skip ci].
+    # Adds a second layer of protection beyond GitHub's native [skip ci] skip
+    # and the source-code-only path filtering above.
+    # Scheduled and workflow_dispatch events always pass this check.
+    if: github.event_name != 'push' || !contains(github.event.head_commit.message, '[skip ci]')
     runs-on: ${{ inputs.runner || 'ubuntu-latest' }}  # Cloud default, pick self-hosted when local machine is on
     timeout-minutes: 60  # 2026-04-11: raised from 45 (opus-hc-audit diagnosis).
     #
@@ -202,7 +207,7 @@ jobs:
       - name: Run Hyro ML pick optimizer (adaptive edge scoring + drift detection)
         id: hyro_ml_optimizer
         run: |
-          pip install scikit-learn -q 2>/dev/null || true
+          pip install 'scikit-learn==1.3.2' -q 2>/dev/null || true
           python tools/hyro_ml_pick_optimizer.py --save || echo "Hyro ML optimizer failed (non-fatal)"
         continue-on-error: true
 
@@ -216,10 +221,20 @@ jobs:
         run: |
           set -e
           h1="${{ steps.hyro_quan_bridge.outcome }}"
-          h2="${{ steps.hyro_enhanced_scoring.outcome }}"
-          echo "hyro_quan_bridge=$h1 hyro_enhanced_scoring=$h2"
-          if [ "$h1" != "success" ] || [ "$h2" != "success" ]; then
-            echo "::warning::Hyro refresh failed (quan_bridge=$h1 enhanced_scoring=$h2) — /audit Hyro JSON may be stale; check logs."
+          h2="${{ steps.hyro_pick_perf.outcome }}"
+          h3="${{ steps.hyro_ml_optimizer.outcome }}"
+          h4="${{ steps.hyro_enhanced_scoring.outcome }}"
+          echo "hyro_quan_bridge=$h1 hyro_pick_perf=$h2 hyro_ml_optimizer=$h3 hyro_enhanced_scoring=$h4"
+          failed=""
+          for pair in "quan_bridge:$h1" "pick_perf:$h2" "ml_optimizer:$h3" "enhanced_scoring:$h4"; do
+            name="${pair%%:*}"
+            oc="${pair#*:}"
+            if [ "$oc" != "success" ]; then
+              failed="${failed}${name}=${oc} "
+            fi
+          done
+          if [ -n "$failed" ]; then
+            echo "::warning::Hyro sub-step(s) non-success: $failed — /audit Hyro JSON or ML rankings may be stale; see pipeline_health.json and step logs."
             exit 1
           fi
         continue-on-error: true
@@ -247,6 +262,23 @@ jobs:
       - name: Run walk-forward validation
         id: walkforward_validation
         run: python -m alpha_engine.walkforward_validator || echo "Walk-forward validation warning (non-fatal)"
+        continue-on-error: true
+
+      - name: Run ML Gatekeeper (pick quality scoring)
+        id: ml_gatekeeper
+        run: |
+          pip install 'scikit-learn==1.3.2' 'scipy>=1.10.0,<1.14' -q 2>/dev/null || true
+          python ml_gatekeeper/gatekeeper.py || echo "ML Gatekeeper warning (non-fatal)"
+        continue-on-error: true
+
+      - name: Run ML Consensus (multi-system agreement)
+        id: ml_consensus
+        run: python ml_consensus/consensus.py || echo "ML Consensus warning (non-fatal)"
+        continue-on-error: true
+
+      - name: ML metrics summary (gatekeeper + audit consensus artifacts)
+        if: always()
+        run: python tools/ml_metrics_ci_summary.py
         continue-on-error: true
 
       - name: Generate dashboard payload and build HTML
@@ -286,6 +318,10 @@ jobs:
           RESOLVE_ACTIVE_PICKS_OUTCOME: ${{ steps.resolve_active_picks.outcome }}
           FETCH_STOCK_PRICES_OUTCOME: ${{ steps.fetch_stock_prices.outcome }}
           REGIME_CHECK_OUTCOME: ${{ steps.regime_check.outcome }}
+          HYRO_QUAN_BRIDGE_OUTCOME: ${{ steps.hyro_quan_bridge.outcome }}
+          HYRO_PICK_PERF_OUTCOME: ${{ steps.hyro_pick_perf.outcome }}
+          HYRO_ML_OPTIMIZER_OUTCOME: ${{ steps.hyro_ml_optimizer.outcome }}
+          HYRO_ENHANCED_SCORING_OUTCOME: ${{ steps.hyro_enhanced_scoring.outcome }}
           TECHNICAL_ANALYZER_OUTCOME: ${{ steps.technical_analyzer.outcome }}
           NON_CRYPTO_CONSENSUS_OUTCOME: ${{ steps.non_crypto_consensus.outcome }}
           NON_CRYPTO_QUALITY_OUTCOME: ${{ steps.non_crypto_quality.outcome }}
@@ -294,6 +330,8 @@ jobs:
           NON_CRYPTO_PICK_AUDIT_OUTCOME: ${{ steps.non_crypto_pick_audit.outcome }}
           MYSQL_SYNC_OUTCOME: ${{ steps.mysql_sync.outcome }}
           SYSTEM_TREND_DETECTOR_OUTCOME: ${{ steps.system_trend_detector.outcome }}
+          ML_GATEKEEPER_OUTCOME: ${{ steps.ml_gatekeeper.outcome }}
+          ML_CONSENSUS_OUTCOME: ${{ steps.ml_consensus.outcome }}
         run: |
           python3 - <<'PYEOF'
           import json
@@ -305,6 +343,10 @@ jobs:
               "resolve_active_picks": os.getenv("RESOLVE_ACTIVE_PICKS_OUTCOME", "unknown"),
               "fetch_stock_prices": os.getenv("FETCH_STOCK_PRICES_OUTCOME", "unknown"),
               "regime_check": os.getenv("REGIME_CHECK_OUTCOME", "unknown"),
+              "hyro_quan_bridge": os.getenv("HYRO_QUAN_BRIDGE_OUTCOME", "unknown"),
+              "hyro_pick_perf": os.getenv("HYRO_PICK_PERF_OUTCOME", "unknown"),
+              "hyro_ml_optimizer": os.getenv("HYRO_ML_OPTIMIZER_OUTCOME", "unknown"),
+              "hyro_enhanced_scoring": os.getenv("HYRO_ENHANCED_SCORING_OUTCOME", "unknown"),
               "technical_analyzer": os.getenv("TECHNICAL_ANALYZER_OUTCOME", "unknown"),
               "non_crypto_consensus": os.getenv("NON_CRYPTO_CONSENSUS_OUTCOME", "unknown"),
               "non_crypto_quality": os.getenv("NON_CRYPTO_QUALITY_OUTCOME", "unknown"),
@@ -313,6 +355,8 @@ jobs:
               "non_crypto_pick_audit": os.getenv("NON_CRYPTO_PICK_AUDIT_OUTCOME", "unknown"),
               "mysql_sync": os.getenv("MYSQL_SYNC_OUTCOME", "unknown"),
               "system_trend_detector": os.getenv("SYSTEM_TREND_DETECTOR_OUTCOME", "unknown"),
+              "ml_gatekeeper": os.getenv("ML_GATEKEEPER_OUTCOME", "unknown"),
+              "ml_consensus": os.getenv("ML_CONSENSUS_OUTCOME", "unknown"),
           }
 
           degraded = sorted([k for k, v in outcomes.items() if v != "success"])

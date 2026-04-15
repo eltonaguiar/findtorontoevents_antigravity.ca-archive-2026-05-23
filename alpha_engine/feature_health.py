@@ -88,9 +88,11 @@ def _extract_ml_features(pick: dict) -> Optional[dict]:
     # Direction
     direction = (pick.get("direction") or pick.get("signal_type") or "").upper()
     if direction in ("BUY", "LONG"):
-        feat["direction_encoded"] = 1.0
+        # direction_market_alignment: direction * btc_24h_trend (default btc_trend=0 when no data)
+        btc_trend = float(ml_feat.get("btc_24h_change_norm", 0) or 0) if ml_feat else 0.0
+        feat["direction_market_alignment"] = 1.0 * btc_trend
     elif direction in ("SELL", "SHORT"):
-        feat["direction_encoded"] = -1.0
+        feat["direction_market_alignment"] = -1.0 * btc_trend
 
     # Category
     cat_map = {"crypto": 0, "forex": 1, "stock": 2, "penny": 3, "meme": 4}

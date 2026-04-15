@@ -953,7 +953,7 @@ a:hover { text-decoration: underline; }
   <button class="tab-btn active" data-tab="overview">Overview</button>
   <button class="tab-btn tab-btn-active-gold" data-tab="active" id="btn-jump-active" title="View Active Picks - your live positions">&#x2B50; Active Picks</button>
   <button class="tab-btn" data-tab="verifiedalpha" style="color:#22d3ee;background:linear-gradient(135deg,rgba(34,211,238,0.16),rgba(14,165,233,0.08));border:1px solid rgba(34,211,238,0.3);border-radius:6px;font-weight:700">Verified Alpha</button>
-  <button class="tab-btn" data-tab="smartpicks" style="color:#f59e0b;background:linear-gradient(135deg,rgba(245,158,11,0.15),rgba(239,68,68,0.08));border:1px solid rgba(245,158,11,0.3);border-radius:6px;font-weight:700">&#x1F9E0; Smart Picks</button>
+  <button class="tab-btn" data-tab="smartpicks" style="color:#f59e0b;background:linear-gradient(135deg,rgba(245,158,11,0.15),rgba(239,68,68,0.08));border:1px solid rgba(245,158,11,0.3);border-radius:6px;font-weight:700" title="AI-curated high-conviction picks. Our ML pipeline scores each signal across 5 dimensions (ML model, forward WR, confidence calibration, regime alignment, trust scoring) and only surfaces picks that have historically led to profitable trades. Hover the ? icon inside for full details.">&#x1F9E0; Smart Picks</button>
   <!-- BTC Audit tab removed v101 — not providing value, cluttering UI -->
   <button class="tab-btn" data-tab="closed">Closed Picks</button>
   <a href="portfolio_history.html" class="tab-btn" style="text-decoration:none;color:#a78bfa;display:inline-flex;align-items:center;gap:4px;background:linear-gradient(135deg,rgba(167,139,250,0.15),rgba(167,139,250,0.08));border:1px solid rgba(167,139,250,0.3);border-radius:6px;" title="Portfolios &amp; Funds - 30 simulated portfolios, strategy funds, forward-test tracking">Portfolios</a>
@@ -1056,7 +1056,39 @@ a:hover { text-decoration: underline; }
 </div>
 <div id="tab-smartpicks" class="tab-content">
   <div id="smart-picks-container" style="padding:8px 0">
-    <h2 style="margin-bottom:8px;color:#f59e0b">&#x1F9E0; Smart Picks <span style="font-size:12px;color:var(--text-dim);font-weight:400" id="smart-picks-timestamp">Loading...</span></h2>
+    <h2 style="margin-bottom:8px;color:#f59e0b;position:relative;display:inline-flex;align-items:center;gap:6px">&#x1F9E0; Smart Picks
+      <span id="sp-info-icon" style="display:inline-flex;align-items:center;justify-content:center;width:20px;height:20px;border-radius:50%;background:rgba(245,158,11,0.18);border:1px solid rgba(245,158,11,0.4);color:#f59e0b;font-size:12px;font-weight:700;cursor:help;user-select:none;flex-shrink:0" onmouseenter="document.getElementById('sp-tooltip').style.display='block'" onmouseleave="document.getElementById('sp-tooltip').style.display='none'" onclick="var t=document.getElementById('sp-tooltip');t.style.display=t.style.display==='block'?'none':'block'">?</span>
+      <span style="font-size:12px;color:var(--text-dim);font-weight:400" id="smart-picks-timestamp">Loading...</span>
+      <!-- Smart Picks Tooltip -->
+      <div id="sp-tooltip" style="display:none;position:absolute;top:100%;left:0;z-index:100;width:min(520px,90vw);background:var(--card);border:1px solid rgba(245,158,11,0.35);border-radius:10px;padding:18px 20px;box-shadow:0 8px 32px rgba(0,0,0,0.5);font-size:13px;font-weight:400;color:var(--text);line-height:1.6;margin-top:8px" onmouseenter="this.style.display='block'" onmouseleave="this.style.display='none'">
+        <!-- Simple explanation -->
+        <div style="margin-bottom:14px">
+          <div style="font-size:14px;font-weight:700;color:#f59e0b;margin-bottom:6px">&#x1F4A1; In Simple Terms</div>
+          <div style="color:#e2e8f0">Smart Picks are our <strong>highest-conviction trade ideas</strong>. Instead of showing you every signal, our AI analyzes thousands of data points &mdash; past performance, market conditions, strategy track records &mdash; and only surfaces the picks that have historically led to profitable trades. Think of it as a filter that learns from every trade we&rsquo;ve ever made to find patterns that actually make money.</div>
+        </div>
+        <div style="border-top:1px solid var(--border);margin:0 -20px;padding:0 20px"></div>
+        <!-- Technical explanation -->
+        <div style="margin-top:14px">
+          <div style="font-size:14px;font-weight:700;color:#a78bfa;margin-bottom:6px">&#x2699;&#xFE0F; Technical Details</div>
+          <div style="color:#cbd5e1;font-size:12px">
+            Each pick passes through a <strong>multi-layer scoring pipeline</strong> trained on 3,500+ closed trades:
+            <ul style="margin:8px 0 6px 0;padding-left:18px;list-style:none">
+              <li style="margin-bottom:4px"><span style="color:#f59e0b">&#x2588;</span> <strong>ML Score (0-25 pts)</strong> &mdash; XGBoost model (IC=+0.33) trained on 40+ features including volatility regime, orderbook imbalance, and cross-asset correlations</li>
+              <li style="margin-bottom:4px"><span style="color:#3b82f6">&#x2588;</span> <strong>Forward Walk-Forward WR (0-40 pts)</strong> &mdash; Out-of-sample win rate from rolling 30-day windows. Strategies must prove they win on <em>unseen</em> data, not just backtests</li>
+              <li style="margin-bottom:4px"><span style="color:#22c55e">&#x2588;</span> <strong>Confidence Calibration (0-20 pts)</strong> &mdash; Sweet spot is 0.60-0.85. Over-confident signals (&gt;0.90) are penalized &mdash; our data shows they have 19.5% WR</li>
+              <li style="margin-bottom:4px"><span style="color:#ec4899">&#x2588;</span> <strong>Regime Alignment</strong> &mdash; Is the pick&rsquo;s direction consistent with the current macro regime (bull/bear/neutral)?</li>
+              <li style="margin-bottom:4px"><span style="color:#8b5cf6">&#x2588;</span> <strong>Trust &amp; Source Scoring</strong> &mdash; Each source system and strategy has a data-driven trust score based on realized P&amp;L across hundreds of trades</li>
+            </ul>
+            <div style="margin-top:6px;padding:8px 10px;background:rgba(239,68,68,0.08);border-radius:6px;border-left:3px solid #ef4444">
+              <strong style="color:#fca5a5">Hard gates</strong> then filter out: SCALP mode (24.8% WR), panic-health entries, strategies with &lt;35% forward WR, direction conflicts, and 80+ permanently killed strategies identified through continuous monitoring.
+            </div>
+            <div style="margin-top:8px;padding:8px 10px;background:rgba(34,197,94,0.08);border-radius:6px;border-left:3px solid #22c55e">
+              <strong style="color:#86efac">Forward-validated bypass:</strong> Strategies with &#x2265;20 trades and &#x2265;50% forward WR can qualify even if their composite score is below the threshold &mdash; real results outweigh theoretical scoring.
+            </div>
+          </div>
+        </div>
+      </div>
+    </h2>
     <div style="background:rgba(245,158,11,0.08);border:1px solid rgba(245,158,11,0.3);border-radius:8px;padding:10px 14px;margin-bottom:12px;font-size:12px;color:#fbbf24">
       <strong>&#x2139; How Smart Picks Work:</strong> Every scan cycle, our engine scores all active picks on 6 dimensions:
       Direction matches regime (25%), Quality score (35%), Freshness (15%), TP upside remaining (15%), Higher-timeframe alignment (10%), <strong style="color:#22c55e">Proven Winner Boost (+8-15pts)</strong>.
@@ -5338,7 +5370,9 @@ const LEADERBOARD_STRATEGY_ALIASES = {
   // Connors RSI2 — scanner and forex variants
   multi_asset_futures_connors_rsi2: 'connors_rsi2_scanner',
   connors_rsi2: 'connors_rsi2_scanner',
-  // forex_rsi2_mean_reversion -> connors_rsi2_scanner — DISABLED: may be different logic
+  // TODO: confirm whether forex_rsi2_mean_reversion shares the same signal logic as
+  // connors_rsi2_scanner before merging track records. Check closed-pick WR/PF for both.
+  // 'forex_rsi2_mean_reversion': 'connors_rsi2_scanner',  // DISABLED pending audit
   // Keltner compression/expansion variants
   crypto_keltner_compression_expansion_v1: 'keltner_compression_expansion',
   hoffman_keltner_expansion: 'keltner_compression_expansion',
@@ -9881,7 +9915,7 @@ function applySmartPicks() {
   _smartPickState.keySet = new Set(spKeyArr);
 
   var assetEl = document.getElementById('f-asset');
-  if (assetEl) assetEl.value = 'CRYPTO';
+  if (assetEl) assetEl.value = '';  // Show all asset classes (not just crypto)
   var dirEl = document.getElementById('f-dir');
   if (dirEl) dirEl.value = '';
   var ageEl = document.getElementById('f-age');
@@ -10283,8 +10317,6 @@ function loadSmartPicks() {
       var entry = smartPickNum(p.entry_price, 0);
       var age = smartPickNum(p.age_hours, 999);
       var status = String(p._resolved_live || p.status || p.outcome || '').toUpperCase();
-      var asset = String(p.asset_class || '').toUpperCase();
-      if (asset !== 'CRYPTO') return false;
       if (typeof isBlockedSystem === 'function' && isBlockedSystem(p.source_system)) return false;
       if (entry <= 0 || entry > 1000000) return false;
       if (status === 'TP_HIT' || status === 'SL_HIT') return false;
@@ -13962,6 +13994,7 @@ function renderMarketIntelCard() {
 // ?? KIMI Comparison Card ??
 function renderKimiComparison() {
   const kimi = window._kimiPicks;
+  if (!kimi) return; // non-blocking fetch may not have completed yet
   // Find or create the kimi container, placed after the market intel card in overview tab
   let container = document.getElementById('kimi-comparison-card');
   if (!container) {
@@ -14415,6 +14448,8 @@ async function tryFetchFreshData() {
 // ?? Initial render ??
 async function init() {
   let freshLoaded = await loadExternalDashboardDataIfFresher();
+  // Safety: ensure D.picks exists even if data payload was malformed/missing
+  if (!D.picks) D.picks = { active: [], recent_closed: [], active_raw: [] };
 
   // Pre-fetch regime_flip_detector report + HMM regime + Fear & Greed data (non-blocking)
   try {
@@ -14834,16 +14869,16 @@ setTimeout(function() { init(); }, 0);
     if (snaps.length < 2) return { totalPnl: 0, wins: 0, losses: 0, trades: 0, bestPick: null, worstPick: null };
     const latest = snaps[snaps.length - 1];
     const latestPrices = {};
-    latest.picks.forEach(p => { latestPrices[p.sym] = p; });
+    (latest.picks||[]).forEach(p => { latestPrices[p.sym] = p; });
     let totalPnl = 0, wins = 0, losses = 0, trades = 0;
     let bestPick = null, worstPick = null;
     // For each historical snapshot (except the latest), check how top picks evolved
     snaps.forEach((snap, idx) => {
       if (idx === snaps.length - 1) return;
-      snap.picks.forEach(pick => {
+      (snap.picks||[]).forEach(pick => {
         // Look for this symbol in later snapshots to see PnL evolution
         const laterSnap = snaps[Math.min(idx + 4, snaps.length - 1)]; // check ~1h later (4 x 15min)
-        const laterPick = laterSnap.picks.find(p => p.sym === pick.sym);
+        const laterPick = (laterSnap.picks||[]).find(p => p.sym === pick.sym);
         if (laterPick && pick.entry > 0) {
           const pnlDelta = laterPick.pnl - pick.pnl; // PnL change from snapshot to +1h
           totalPnl += pnlDelta;
@@ -14894,7 +14929,7 @@ setTimeout(function() { init(); }, 0);
         if (idx === 0) { curve.push(0); return; }
         const prev = snaps[idx - 1];
         let delta = 0;
-        snap.picks.forEach(p => {
+        (snap.picks||[]).forEach(p => {
           const prevPick = prev.picks.find(pp => pp.sym === p.sym);
           if (prevPick) delta += (p.pnl - prevPick.pnl);
         });
@@ -14925,8 +14960,8 @@ setTimeout(function() { init(); }, 0);
     reversed.slice(0, 50).forEach(snap => {
       const dt = new Date(snap.ts);
       const timeStr = dt.toLocaleString('en-US', { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit', hour12: true });
-      const avgScore = snap.picks.length ? (snap.picks.reduce((s, p) => s + p.score, 0) / snap.picks.length).toFixed(0) : 0;
-      const avgPnl = snap.picks.length ? (snap.picks.reduce((s, p) => s + p.pnl, 0) / snap.picks.length).toFixed(2) : '0.00';
+      const avgScore = (snap.picks||[]).length ? ((snap.picks||[]).reduce((s, p) => s + p.score, 0) / (snap.picks||[]).length).toFixed(0) : 0;
+      const avgPnl = (snap.picks||[]).length ? ((snap.picks||[]).reduce((s, p) => s + p.pnl, 0) / (snap.picks||[]).length).toFixed(2) : '0.00';
       const pnlC = parseFloat(avgPnl) >= 0 ? 'var(--green)' : 'var(--red)';
       html += `<div style="background:var(--bg);border:1px solid var(--border);border-radius:8px;padding:12px">`;
       html += `<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px">`;
@@ -14934,7 +14969,7 @@ setTimeout(function() { init(); }, 0);
       html += `<span style="font-size:12px">Avg Score: <span style="color:var(--yellow);font-weight:600">${avgScore}</span> | Avg PnL: <span style="color:${pnlC};font-weight:600">${avgPnl}%</span></span>`;
       html += '</div>';
       html += '<div style="display:flex;flex-wrap:wrap;gap:6px">';
-      snap.picks.forEach(p => {
+      (snap.picks||[]).forEach(p => {
         const pc = p.pnl >= 0 ? 'var(--green)' : 'var(--red)';
         const dirBg = (p.dir || '').toUpperCase().includes('SHORT') ? '#7c3aed33' : '#22c55e22';
         html += `<div style="background:${dirBg};border:1px solid var(--border);border-radius:6px;padding:4px 8px;font-size:11px;display:inline-flex;align-items:center;gap:4px" title="Strategy: ${p.strat}\nSystem: ${p.sys}\nTier: ${p.tier}\nEntry: ${p.entry}\nTP: ${p.tp} | SL: ${p.sl}">`;
@@ -14963,7 +14998,7 @@ setTimeout(function() { init(); }, 0);
     const snaps = getSnapshots();
     let csv = 'snapshot_time,rank,symbol,direction,score,entry,tp,sl,pnl_pct,confidence,strategy,system,trust_tier\n';
     snaps.forEach(snap => {
-      snap.picks.forEach((p, i) => {
+      (snap.picks||[]).forEach((p, i) => {
         csv += `${snap.ts},${i+1},${p.sym},${p.dir},${p.score},${p.entry},${p.tp},${p.sl},${p.pnl},${p.conf},${p.strat},${p.sys},${p.tier}\n`;
       });
     });

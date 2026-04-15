@@ -45,7 +45,7 @@ ML_FEATURES = [
     "confidence",
     "volume_ratio",
     "risk_reward",
-    "direction_encoded",
+    "direction_market_alignment",
     "strategy_win_rate",
     "strategy_sharpe",
     "strategy_closed_picks",
@@ -89,7 +89,7 @@ FEATURE_DEFAULTS = {
     "confidence": 0.5,
     "volume_ratio": 1.0,
     "risk_reward": 1.5,
-    "direction_encoded": 0,
+    "direction_market_alignment": None,  # always computed during backfill (±1 without BTC data, dir*btc_trend with data)
     "strategy_win_rate": 0.5,
     "strategy_sharpe": 0.0,
     "strategy_closed_picks": 0,
@@ -197,13 +197,24 @@ def backfill_inline_features(pick: dict) -> dict:
     if "strategy_encoded" not in pick or pick["strategy_encoded"] == 0:
         pick["strategy_encoded"] = round(sum(ord(c) for c in str(strat)) % 100 / 100.0, 4)
 
-    # direction_encoded
+    # direction_market_alignment: direction * btc_24h_trend, falls back to raw direction when no BTC data
+    # Aligned with ml_ranker.py _signal_to_features graceful fallback (Phase 20).
+    # When btc trend data is absent, returns dir_val (±1) so the feature retains
+    # directional information instead of collapsing to 0.0 for all picks.
     dir_map = {
         "BUY": 1, "LONG": 1, "CALL": 1,
         "SELL": -1, "SHORT": -1, "PUT": -1,
     }
-    if "direction_encoded" not in pick:
-        pick["direction_encoded"] = dir_map.get(direction, 0)
+    if "direction_market_alignment" not in pick:
+        dir_val = dir_map.get(direction, 0)
+        mf = pick.get("ml_features_at_entry") or {}
+        btc_raw = mf.get("btc_24h_change") or pick.get("btc_24h_change")
+        if btc_raw is not None and btc_raw != 0:
+            btc_trend = max(-1.0, min(1.0, float(btc_raw) / 10.0))
+            pick["direction_market_alignment"] = dir_val * btc_trend
+        else:
+            # No BTC trend data — graceful fallback to raw direction value
+            pick["direction_market_alignment"] = dir_val
 
     # hour_utc (normalized 0-1)
     if "hour_utc" not in pick:
