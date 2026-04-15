@@ -55,3 +55,19 @@ def test_normalize_pick_prefers_explicit_raw_source_and_system() -> None:
     assert norm["source_system"] == "alpha_engine"
     assert norm["source"] == "manual_research"
     assert norm["system"] == "discretionary_overlay"
+
+
+def test_normalize_pick_counts_closed_loss_with_zero_reported_pnl_as_loss() -> None:
+    raw = {
+        "symbol": "MARA",
+        "direction": "LONG",
+        "entry_price": 8.94,
+        "final_return_pct": 0,
+        "outcome": "LOSS",
+        "exit_reason": "removed_from_consensus",
+    }
+
+    norm = dashboard_generator._normalize_pick(raw, "goldmine_stocks", "CLOSED")
+
+    assert norm["status"] == "LOST"
+    assert norm["pnl_pct"] < 0

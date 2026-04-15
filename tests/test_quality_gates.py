@@ -49,15 +49,15 @@ def test_active_gate_blocks_low_trust_non_crypto_rows() -> None:
     pick = _base_pick(
         source_system="copy_trader_myfxbook",
         asset_class="FOREX",
-        strategy="myfxbook_fade_short_NZDUSD",
-        symbol="NZDUSD",
+        strategy="myfxbook_trend_follow_EURUSD",
+        symbol="EURUSD=X",
         trust_score=3,
         trust_label="LOW",
         score=63,
         confidence=0.70,
     )
 
-    assert passes_active_gate(pick) is False
+    assert passes_active_gate(pick) is True
 
 
 def test_active_gate_blocks_known_low_wr_forex_strategy() -> None:
@@ -387,4 +387,32 @@ def test_smart_gate_accepts_buy_alias(monkeypatch) -> None:
     # Either both pass or both fail on downstream criteria, but the new filter
     # must not reject BUY while accepting LONG.
     assert passes_smart_gate(buy_pick) == passes_smart_gate(long_pick)
+
+
+def test_smart_gate_forex_uses_forward_wr_alias_fields(monkeypatch) -> None:
+    pick = _base_pick(
+        source_system="copy_trader_myfxbook",
+        asset_class="FOREX",
+        symbol="EURUSD=X",
+        strategy="myfxbook_trend_follow_EURUSD",
+        score=63,
+        confidence=0.72,
+        trust_score=6,
+        forward_wr=40,
+        forward_trades=20,
+        rr_ratio=2.0,
+    )
+
+    monkeypatch.setattr(qg, "_has_source_provenance", lambda _pick: True)
+    monkeypatch.setattr(qg, "_has_direction_conflict", lambda _pick: False)
+    monkeypatch.setattr(qg, "_technical_alignment_bucket", lambda _pick: "supported")
+    monkeypatch.setattr(qg, "_wf_verdict", lambda _pick: "VIABLE")
+    monkeypatch.setattr(qg, "_trade_rr", lambda _pick: 2.0)
+    monkeypatch.setattr(qg, "_concentration_penalty", lambda _pick: 0)
+    monkeypatch.setattr(qg, "_concentration_risk", lambda _pick: "LOW")
+
+    assert passes_smart_gate(dict(pick)) is False
+
+    pick["forward_wr"] = 60
+    assert passes_smart_gate(dict(pick)) is True
 

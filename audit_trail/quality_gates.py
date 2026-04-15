@@ -3268,8 +3268,11 @@ def passes_active_gate(pick: Dict[str, Any]) -> bool:
     }
     if asset_class in ("FOREX", "EQUITY", "COMMODITY", "FUTURES", "ETF", "BOND"):
         trust_score = _float(pick.get("trust_score", 0))
-        if trust_score > 0 and trust_score < 4:
-            logger.debug("Pick rejected: non-crypto trust_score < 4")
+        if trust_score > 0 and trust_score < ACTIVE_NON_CRYPTO_MIN_TRUST_SCORE:
+            logger.debug(
+                "Pick rejected: non-crypto trust_score < %s",
+                ACTIVE_NON_CRYPTO_MIN_TRUST_SCORE,
+            )
             return False
         if source_sys not in _NC_SCORE_EXEMPT_SOURCES:
             # Only apply floor for picks that have an explicit pre-penalty score.
@@ -3457,7 +3460,7 @@ def passes_smart_gate(pick: Dict[str, Any]) -> bool:
         # 2026-04-14: Forex edge comes from FwdWR≥50, not Score+Trust
         # (Score≥50+Trust≥3 HURTS forex: PF 0.46 on n=49 vs baseline PF 2.02)
         # FwdWR≥50 gives PF 1.62 on n=466, beats random. Apply as additional gate.
-        _fwd_wr = _float(pick.get("strat_fwd_wr", 0))
+        _fwd_wr = _effective_forward_wr_ratio(pick) * 100.0
         if _fwd_wr > 0 and _fwd_wr < 50:
             return False
     elif _ac == "COMMODITY" or _ac == "COMMODITIES":
