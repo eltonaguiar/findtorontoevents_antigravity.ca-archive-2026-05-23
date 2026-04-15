@@ -578,7 +578,9 @@ jobs:
               echo "HEAD unchanged after rebase — skipping generator re-run (push-only conflict)"
             fi
             # Push attempt (sanitize output to avoid leaking PAT in error messages)
-            if git push origin main 2>&1 | sed "s|${TOKEN_FOR_PUSH}|***|g"; then
+            push_output=$(git push origin main 2>&1); push_rc=$?
+            echo "$push_output" | sed "s|${TOKEN_FOR_PUSH}|***|g"
+            if [ $push_rc -eq 0 ]; then
               echo "Pushed successfully on attempt $i"
               push_ok=true
               break
