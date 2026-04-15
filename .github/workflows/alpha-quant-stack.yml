@@ -87,16 +87,38 @@ jobs:
           print('[QUANT STACK] Done.')
           "
 
-      - name: Commit any data changes
+      - name: Commit and push data changes
+        env:
+          TOKEN_FOR_PUSH: ${{ secrets.GH_PAT || github.token }}
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "github-actions[bot]@users.noreply.github.com"
           git add -A alpha_engine/data/ || true
           if git diff --cached --quiet; then
             echo "No data changes to commit"
-          else
-            git commit -m "quant-stack: KAMA+ATR+Regime scan $(date -u '+%Y-%m-%d %H:%M UTC')"
-            git pull --rebase origin main || true
-            git push origin main || echo "Push failed (non-fatal)"
+            exit 0
+          fi
+          git commit -m "quant-stack: KAMA+ATR+Regime scan $(date -u '+%Y-%m-%d %H:%M UTC') [skip ci]"
+          # Commit-first-then-rebase pattern (replaces naive pull-rebase → push)
+          push_ok=false
+          for i in 1 2 3 4 5; do
+            git pull --rebase --no-recurse-submodules -X theirs origin main 2>/dev/null || {
+              echo "Rebase failed on attempt $i"
+              git rebase --abort 2>/dev/null || true
+              sleep $((i * 5 + RANDOM % 10))
+              continue
+            }
+            push_output=$(git push origin main 2>&1); push_rc=$?
+            echo "$push_output" | sed "s|${TOKEN_FOR_PUSH}|***|g"
+            if [ $push_rc -eq 0 ]; then
+              echo "Pushed successfully on attempt $i"
+              push_ok=true
+              break
+            fi
+            sleep $((i * 5 + RANDOM % 10))
+          done
+          if [ "$push_ok" = false ]; then
+            echo "ERROR: All push attempts failed"
+            exit 1
           fi
 
