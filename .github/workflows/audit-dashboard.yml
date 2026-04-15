@@ -39,6 +39,27 @@ name: Unified Audit Dashboard
       - 'copy_trader_intel/technical_analyzer.py'
       - 'copy_trader_intel/non_crypto_consensus.py'
       - 'copy_trader_intel/non_crypto_quality_enhancer.py'
+      # --- Prediction market agents ---
+      - 'copy_trader_intel/polymarket_scraper.py'
+      - 'alpha_engine/polymarket_signals.py'
+      - 'alpha_engine/kalshi_signals.py'
+      - 'alpha_engine/prediction_market_consensus.py'
+      - 'prediction_market_agents/orchestrator.py'
+      # --- Pre-scanner modules ---
+      - 'alpha_engine/funding_rate_arb.py'
+      - 'alpha_engine/btc_breakout_strategy.py'
+      # --- ML pipeline ---
+      - 'ml_gatekeeper/gatekeeper.py'
+      - 'ml_consensus/consensus.py'
+      - 'tools/ml_metrics_ci_summary.py'
+      # --- Audit & sync ---
+      - 'tools/non_crypto_pick_audit.py'
+      - 'alpha_engine/audit_sync.py'
+      - 'alpha_engine/system_trend_detector.py'
+      # --- Commit/push helpers ---
+      - '.github/scripts/assert_no_conflict_markers.sh'
+      - '.github/scripts/safe_push.sh'
+      # --- Strategy & workflow ---
       - 'paper_trading/strategies/**'
       - '.github/workflows/audit-dashboard.yml'
   workflow_dispatch:

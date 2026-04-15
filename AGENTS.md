@@ -388,10 +388,25 @@ The `audit-dashboard.yml` workflow has a **push trigger on main** that auto-depl
 | `copy_trader_intel/technical_analyzer.py` | Copy trader technical analysis |
 | `copy_trader_intel/non_crypto_consensus.py` | Non-crypto consensus module |
 | `copy_trader_intel/non_crypto_quality_enhancer.py` | Non-crypto pick quality enhancer |
+| `copy_trader_intel/polymarket_scraper.py` | Polymarket trader profile scraper |
+| `alpha_engine/polymarket_signals.py` | Polymarket reverse-engineered signals |
+| `alpha_engine/kalshi_signals.py` | Kalshi prediction market signals |
+| `alpha_engine/prediction_market_consensus.py` | Prediction market consensus builder |
+| `prediction_market_agents/orchestrator.py` | Prediction market agents orchestrator |
+| `alpha_engine/funding_rate_arb.py` | Funding rate arbitrage scanner |
+| `alpha_engine/btc_breakout_strategy.py` | BTC breakout strategy scanner |
+| `ml_gatekeeper/gatekeeper.py` | ML pick quality gatekeeper |
+| `ml_consensus/consensus.py` | ML multi-system consensus |
+| `tools/ml_metrics_ci_summary.py` | ML metrics CI summary reporter |
+| `tools/non_crypto_pick_audit.py` | Non-crypto pick class audit |
+| `alpha_engine/audit_sync.py` | Portfolio data MySQL sync |
+| `alpha_engine/system_trend_detector.py` | System trend detection |
+| `.github/scripts/assert_no_conflict_markers.sh` | Conflict marker safety check |
+| `.github/scripts/safe_push.sh` | Safe git push helper |
 | `paper_trading/strategies/**` | Walk-forward elite & paper trading strategies |
 | `.github/workflows/audit-dashboard.yml` | The workflow file itself |
 
-> **Note:** Scripts not listed above (e.g., `prediction_market_agents/orchestrator.py`, `alpha_engine/polymarket_signals.py`, `alpha_engine/btc_breakout_strategy.py`, `ml_gatekeeper/gatekeeper.py`, `ml_consensus/consensus.py`, `alpha_engine/system_trend_detector.py`) are covered by the hourly cron and only need adding to `push.paths` if they change the dashboard output format.
+> **Note:** All workflow-invoked scripts are now listed above. Previously some were covered only by the hourly cron; as of 2026-04-17 all pipeline scripts are in `push.paths` so changes auto-deploy on push to main.
 
 ### Safety rules for updating paths
 
