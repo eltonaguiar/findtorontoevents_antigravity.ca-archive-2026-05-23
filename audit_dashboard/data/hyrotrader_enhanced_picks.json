@@ -104,7 +104,8 @@
       },
       "backtest": {
         "status": "no_data"
-      }
+      },
+      "ml_rank": 1
     },
     {
       "id": "hyro-v2-eth-adxvol",
@@ -137,73 +138,8 @@
       },
       "backtest": {
         "status": "no_data"
-      }
-    },
-    {
-      "id": "hyro-v2-avax-cmf",
-      "rank": 3,
-      "asset_class": "CRYPTO",
-      "label": "Avalanche \u2014 CMF Cross",
-      "symbol_hint": "AVAXUSDT",
-      "direction": "BOTH",
-      "confidence_pct": 87,
-      "timeframe": "1H",
-      "strategy": "cmf_cross",
-      "backtest_grade": "A",
-      "backtest_stats": "+$962 PnL, PF 1.53, 44% WR, $230 max DD, 85 trades/6mo",
-      "thesis": "Chaikin Money Flow detects institutional accumulation/distribution. Cross above +0.05 = long (money flowing in); below -0.05 = short. High trade count ensures consistency rule compliance.",
-      "entry_price": null,
-      "stop_loss": null,
-      "take_profit": null,
-      "status": "active",
-      "opened_at": null,
-      "closed_at": null,
-      "pnl_pct": null,
-      "sl_confirmed": false,
-      "stop_plan": "SL = 1.5\u00d7 ATR. CMF direction confirms volume-price agreement.",
-      "take_profit_plan": "TP = 2\u00d7 risk. 85 trades/6mo = ~3-4/week \u2014 good for 10-day minimum.",
-      "technical_indicators": {
-        "error": "data_fetch_failed"
       },
-      "enhanced_scoring": {
-        "enhanced_score": 87
-      },
-      "backtest": {
-        "status": "no_data"
-      }
-    },
-    {
-      "id": "hyro-v2-xrp-bbsqueeze",
-      "rank": 4,
-      "asset_class": "CRYPTO",
-      "label": "XRP \u2014 BB Squeeze Breakout",
-      "symbol_hint": "XRPUSDT",
-      "direction": "BOTH",
-      "confidence_pct": 85,
-      "timeframe": "1H",
-      "strategy": "squeeze_breakout",
-      "backtest_grade": "A",
-      "backtest_stats": "+$947 PnL, PF 1.41, 40% WR, $279 max DD, 101 trades/6mo",
-      "thesis": "BB width at 40-bar low (squeeze) + volume breakout above upper/below lower BB + EMA50 trend confirmation. Captures explosive moves after low-vol compression.",
-      "entry_price": null,
-      "stop_loss": null,
-      "take_profit": null,
-      "status": "active",
-      "opened_at": null,
-      "closed_at": null,
-      "pnl_pct": null,
-      "sl_confirmed": false,
-      "stop_plan": "SL = 1.4\u00d7 ATR. Only fires when BB is in squeeze \u2014 avoids choppy conditions.",
-      "take_profit_plan": "TP = 2.2\u00d7 risk. Breakout targets are wider because squeeze precedes volatility expansion.",
-      "technical_indicators": {
-        "error": "data_fetch_failed"
-      },
-      "enhanced_scoring": {
-        "enhanced_score": 85
-      },
-      "backtest": {
-        "status": "no_data"
-      }
+      "ml_rank": 2
     },
     {
       "id": "hyro-v2-sol-multiema",
@@ -236,7 +172,76 @@
       },
       "backtest": {
         "status": "no_data"
-      }
+      },
+      "ml_rank": 3
+    },
+    {
+      "id": "hyro-v2-avax-cmf",
+      "rank": 3,
+      "asset_class": "CRYPTO",
+      "label": "Avalanche \u2014 CMF Cross",
+      "symbol_hint": "AVAXUSDT",
+      "direction": "BOTH",
+      "confidence_pct": 87,
+      "timeframe": "1H",
+      "strategy": "cmf_cross",
+      "backtest_grade": "A",
+      "backtest_stats": "+$962 PnL, PF 1.53, 44% WR, $230 max DD, 85 trades/6mo",
+      "thesis": "Chaikin Money Flow detects institutional accumulation/distribution. Cross above +0.05 = long (money flowing in); below -0.05 = short. High trade count ensures consistency rule compliance.",
+      "entry_price": null,
+      "stop_loss": null,
+      "take_profit": null,
+      "status": "active",
+      "opened_at": null,
+      "closed_at": null,
+      "pnl_pct": null,
+      "sl_confirmed": false,
+      "stop_plan": "SL = 1.5\u00d7 ATR. CMF direction confirms volume-price agreement.",
+      "take_profit_plan": "TP = 2\u00d7 risk. 85 trades/6mo = ~3-4/week \u2014 good for 10-day minimum.",
+      "technical_indicators": {
+        "error": "data_fetch_failed"
+      },
+      "enhanced_scoring": {
+        "enhanced_score": 87
+      },
+      "backtest": {
+        "status": "no_data"
+      },
+      "ml_rank": 4
+    },
+    {
+      "id": "hyro-v2-xrp-bbsqueeze",
+      "rank": 4,
+      "asset_class": "CRYPTO",
+      "label": "XRP \u2014 BB Squeeze Breakout",
+      "symbol_hint": "XRPUSDT",
+      "direction": "BOTH",
+      "confidence_pct": 85,
+      "timeframe": "1H",
+      "strategy": "squeeze_breakout",
+      "backtest_grade": "A",
+      "backtest_stats": "+$947 PnL, PF 1.41, 40% WR, $279 max DD, 101 trades/6mo",
+      "thesis": "BB width at 40-bar low (squeeze) + volume breakout above upper/below lower BB + EMA50 trend confirmation. Captures explosive moves after low-vol compression.",
+      "entry_price": null,
+      "stop_loss": null,
+      "take_profit": null,
+      "status": "active",
+      "opened_at": null,
+      "closed_at": null,
+      "pnl_pct": null,
+      "sl_confirmed": false,
+      "stop_plan": "SL = 1.4\u00d7 ATR. Only fires when BB is in squeeze \u2014 avoids choppy conditions.",
+      "take_profit_plan": "TP = 2.2\u00d7 risk. Breakout targets are wider because squeeze precedes volatility expansion.",
+      "technical_indicators": {
+        "error": "data_fetch_failed"
+      },
+      "enhanced_scoring": {
+        "enhanced_score": 85
+      },
+      "backtest": {
+        "status": "no_data"
+      },
+      "ml_rank": 5
     },
     {
       "id": "hyro-v2-sol-cci",
@@ -269,7 +274,8 @@
       },
       "backtest": {
         "status": "no_data"
-      }
+      },
+      "ml_rank": 6
     },
     {
       "id": "hyro-v2-btc-adxvol",
@@ -302,15 +308,18 @@
       },
       "backtest": {
         "status": "no_data"
-      }
+      },
+      "ml_rank": 7
     }
   ],
-  "enhanced_at": "2026-04-15T03:30:56.567668+00:00",
+  "enhanced_at": "2026-04-15T06:09:40.237954+00:00",
+  "ml_integrated": false,
   "enhancement_summary": {
     "total_picks": 7,
     "high_conviction": 0,
     "moderate": 0,
     "low_confidence": 0,
-    "actionable_short_term": 0
+    "actionable_short_term": 0,
+    "ml_boosted": 0
   }
 }
