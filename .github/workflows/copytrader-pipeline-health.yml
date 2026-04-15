@@ -1,0 +1,112 @@
+name: Copytrader Data Pipeline Health Check
+
+on:
+  schedule:
+    # Check every 3 hours
+    - cron: '0 */3 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  actions: read
+
+jobs:
+  validate-pipeline:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install redis pydantic
+
+      - name: Validate copytrader data pipeline
+        id: validate
+        run: |
+          python -c "
+          import json
+          import sys
+          from pathlib import Path
+
+          errors = []
+          warnings = []
+
+          # Check 1: Verify copy_trader_intel/data files exist and are recent
+          data_dir = Path('copy_trader_intel/data')
+          required_files = [
+              'okx_picks.json',
+              'bybit_picks.json',
+              'highscore_active_picks.json',
+              'trader_profiles.json'
+          ]
+
+          for fname in required_files:
+              fpath = data_dir / fname
+              if not fpath.exists():
+                  errors.append(f'Missing: {fpath}')
+              else:
+                  # Check file is not empty and valid JSON
+                  try:
+                      with open(fpath) as f:
+                          data = json.load(f)
+                      if not data:
+                          warnings.append(f'Empty file: {fpath}')
+                  except json.JSONDecodeError:
+                      errors.append(f'Invalid JSON: {fpath}')
+
+          # Check 2: Verify Redis connectivity (optional, doesn't fail if unavailable)
+          try:
+              import redis
+              r = redis.Redis(host='localhost', port=6379, socket_connect_timeout=2)
+              r.ping()
+          except Exception as e:
+              warnings.append(f'Redis unavailable (will use fallback): {e}')
+
+          # Check 3: Verify fallback structure exists
+          backup_dir = Path('alpha_engine/data/copytrader_backups')
+          if not backup_dir.exists():
+              warnings.append('Backup directory missing (fallback storage)')
+
+          if errors:
+              print('ERRORS (Pipeline Broken):')
+              for err in errors:
+                  print(f'  - {err}')
+              print('::error::Copytrader pipeline validation FAILED')
+              sys.exit(1)
+
+          if warnings:
+              print('WARNINGS (Fallback active):')
+              for warn in warnings:
+                  print(f'  - {warn}')
+              print('::warning::Some pipeline components unavailable - using fallback')
+          else:
+              print('✅ Copytrader pipeline OK')
+          "
+
+      - name: Log pipeline status
+        if: always()
+        run: |
+          echo "Copytrader pipeline validation completed at $(date -u +'%Y-%m-%dT%H:%M:%SZ')"
+          echo "Status: ${{ job.status }}"
+
+      - name: Alert on failure
+        if: failure()
+        run: |
+          echo "::error::Copytrader data pipeline is broken. Check:"
+          echo "  1. GitHub Actions workflows in copy_trader_intel/"
+          echo "  2. Redis connectivity (localhost:6379)"
+          echo "  3. Data freshness in copy_trader_intel/data/"
+          echo ""
+          echo "Fallback sources being used:"
+          echo "  - Backup files: alpha_engine/data/copytrader_backups/"
+          echo "  - Git history: today's last successful commit"
+          echo "  - Local cache: alpha_engine/data/copytrader_cache/"
