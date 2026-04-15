@@ -86,6 +86,9 @@ else:
             pf = kwargs.get("profit_factor", 0)
             if not isinstance(pf, (int, float)) or pf < 0:
                 raise ValueError(f"profit_factor {pf} must be >= 0")
+            wr = kwargs.get("win_rate", 0)
+            if not isinstance(wr, (int, float)) or wr < 0 or wr > 100:
+                raise ValueError(f"win_rate {wr} out of bounds - must be 0-100")
 
 
 class ThresholdValidator:
