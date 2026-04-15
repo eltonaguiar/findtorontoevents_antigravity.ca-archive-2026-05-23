@@ -4,6 +4,21 @@
 **Dashboard:** [findtorontoevents.ca/audit](https://findtorontoevents.ca/audit/)
 **Data source:** `audit_dashboard/data/dashboard_data.json` (3,500 `recent_closed` picks, generated 2026-04-14 15:34 UTC)
 
+> ## ⚠️ This post is REPORTING, not REMEDIATION
+>
+> This document describes **what the ledger says**. It does not describe a fix that was shipped. Every update on 2026-04-14 has been **measurement, visibility, and diagnostics** — not strategy improvement. Specifically:
+>
+> - **No TP/SL logic was changed.** The levels picks land with today are the same levels they would have landed with yesterday.
+> - **No strategy was added, removed, or re-weighted.** The same sources that are losing money are still in the feed.
+> - **No filter threshold was loosened or tightened.** `hc_filter.js` gates are byte-identical to the morning state.
+> - **No losing source was blocked.** `ml_crypto_pred`, `multi_asset_scanner`, `stocks_competition` raw, etc. still generate picks.
+>
+> **The two HC paper-trading losses today** (XRPUSDT + ETHUSDT on the TV `HC` account) would have happened regardless of any change shipped on 2026-04-14. They were admitted by the existing HC filter based on historical forward stats (`drawdown_recovery_rsi_xrp` has fwdWR 67% on n=6), and they failed forward because those stats didn't hold. No report or badge prevents that.
+>
+> To actually improve results, the follow-up work listed in the Roadmap has to ship: null_ml_solo_source timing fix, goldmine inverse wiring, forward-tracking pipeline audit, META score unlock, regime_terminal decay review. None of that shipped today.
+>
+> **Treat this audit as a mirror, not a cure.**
+
 ## TL;DR — the honest answer
 
 **Mostly true — with four sharp exceptions.** Across the full 3,500-trade closed ledger, the portfolio is *barely* positive: **43.7% win rate, profit factor 1.10, +300% sum PnL** (about +0.18% per average trade). That's roughly coin-flip with a slight right tail. So yes, **most strategies are struggling**.
