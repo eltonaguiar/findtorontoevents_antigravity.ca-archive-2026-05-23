@@ -162,3 +162,118 @@ def test_filter_ordered_matches_js_batch():
     )
     assert len(rows) == 1
     assert rows[0]["symbol"] == "ETHUSDT"
+
+
+# ---------------------------------------------------------------------------
+# FOREX auto-relax + Gate 7b exception + per-asset-class threshold tests
+# (2026-04-15: BUG FIX regression tests)
+# ---------------------------------------------------------------------------
+
+def _forex_base(**kwargs):
+    d = {
+        "symbol": "EURUSD=X",
+        "asset_class": "FOREX",
+        "strategy": "forex_rsi2",
+        "trust_score": 5,
+        "strat_fwd_wr": 0.60,
+        "strat_fwd_trades": 25,
+        "elite_score": 0,
+        "trust_tier": "PROVEN",
+        "direction": "LONG",
+        "regime": "neutral",
+        "confidence": 0.5,
+        "score": 55,
+    }
+    d.update(kwargs)
+    return d
+
+
+def test_forex_fwd_wr_normal_threshold():
+    """FOREX with fwdN >= 20 needs FWD WR >= 55%."""
+    assert passes_high_conviction_pick(_forex_base(strat_fwd_wr=0.55, strat_fwd_trades=25))
+    assert not passes_high_conviction_pick(_forex_base(strat_fwd_wr=0.54, strat_fwd_trades=25))
+
+
+def test_forex_auto_relax_fwd_n_below_20():
+    """FOREX auto-relax: fwdN < 20 lowers FWD WR threshold from 55% to 50%."""
+    # fwdN=15 with FWD WR=52%: would fail at 55% but passes at 50% relaxed threshold
+    assert passes_high_conviction_pick(_forex_base(strat_fwd_wr=0.52, strat_fwd_trades=15))
+    # fwdN=15 with FWD WR=49%: fails even relaxed 50% threshold
+    assert not passes_high_conviction_pick(_forex_base(strat_fwd_wr=0.49, strat_fwd_trades=15))
+    # fwdN=19 (boundary -1): still relaxed
+    assert passes_high_conviction_pick(_forex_base(strat_fwd_wr=0.51, strat_fwd_trades=19))
+    # fwdN=20 (boundary): normal threshold applies, 51% fails
+    assert not passes_high_conviction_pick(_forex_base(strat_fwd_wr=0.51, strat_fwd_trades=20))
+
+
+def test_forex_auto_relax_bypasses_gate7b():
+    """FOREX auto-relax bypasses Gate 7b (confidence 0.85-0.95 + fwdN < 30).
+
+    A FOREX pick with fwdN=15 and confidence=0.88 would normally be killed by
+    Gate 7b (0.85 <= 0.88 <= 0.95 AND 15 < 30), but the auto-relax flag
+    tells Gate 7b to skip since we already acknowledged the small sample.
+    """
+    # fwdN=15, confidence=0.88: auto-relax active, Gate 7b skipped → PASS
+    assert passes_high_conviction_pick(
+        _forex_base(strat_fwd_trades=15, confidence=0.88, strat_fwd_wr=0.55)
+    )
+    # Same but fwdN=25 (auto-relax NOT active): Gate 7b applies, 25 < 30 → FAIL
+    assert not passes_high_conviction_pick(
+        _forex_base(strat_fwd_trades=25, confidence=0.88, strat_fwd_wr=0.55)
+    )
+
+
+def test_gate7b_applies_to_non_forex():
+    """Gate 7b (confidence 0.85-0.95 + fwdN < 30) still applies to CRYPTO/EQUITY."""
+    # CRYPTO: confidence=0.88, fwdN=15 → Gate 7b rejects (no auto-relax)
+    assert not passes_high_conviction_pick(
+        _base(confidence=0.88, strat_fwd_trades=15, trust_tier="PROVEN")
+    )
+    # CRYPTO: confidence=0.88, fwdN=35 → Gate 7b passes
+    assert passes_high_conviction_pick(
+        _base(confidence=0.88, strat_fwd_trades=35, trust_tier="PROVEN")
+    )
+
+
+def test_per_class_score_floors():
+    """Per-asset-class score floors: CRYPTO >= 55, EQUITY >= 50, FOREX >= 40."""
+    # CRYPTO score=54 fails (floor is 55)
+    assert not passes_high_conviction_pick(_base(score=54, trust_tier="PROVEN"))
+    # CRYPTO score=55 passes
+    assert passes_high_conviction_pick(_base(score=55, trust_tier="PROVEN"))
+    # EQUITY score=49 fails (floor is 50)
+    assert not passes_high_conviction_pick(
+        _base(asset_class="EQUITY", score=49, trust_tier="PROVEN")
+    )
+    # EQUITY score=50 passes
+    assert passes_high_conviction_pick(
+        _base(asset_class="EQUITY", score=50, trust_tier="PROVEN")
+    )
+    # FOREX score=39 fails (floor is 40)
+    assert not passes_high_conviction_pick(
+        _forex_base(score=39, trust_tier="PROVEN")
+    )
+    # FOREX score=40 passes (needs trust >= 8 to bypass Gate 2: score < 50 + trust < 8)
+    assert passes_high_conviction_pick(
+        _forex_base(score=40, strat_fwd_trades=25, trust_score=8, trust_tier="PROVEN")
+    )
+
+
+def test_per_class_fwd_wr_floors():
+    """Per-asset-class FWD WR floors: CRYPTO >= 45%, EQUITY >= 55%, FOREX >= 55%."""
+    # CRYPTO FWD WR=44% fails (floor is 45%)
+    assert not passes_high_conviction_pick(
+        _base(strat_fwd_wr=0.44, trust_tier="PROVEN")
+    )
+    # CRYPTO FWD WR=45% passes
+    assert passes_high_conviction_pick(
+        _base(strat_fwd_wr=0.45, trust_tier="PROVEN")
+    )
+    # EQUITY FWD WR=54% fails (floor is 55%)
+    assert not passes_high_conviction_pick(
+        _base(asset_class="EQUITY", strat_fwd_wr=0.54, trust_tier="PROVEN")
+    )
+    # EQUITY FWD WR=55% passes
+    assert passes_high_conviction_pick(
+        _base(asset_class="EQUITY", strat_fwd_wr=0.55, trust_tier="PROVEN")
+    )

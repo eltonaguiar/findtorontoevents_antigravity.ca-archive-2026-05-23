@@ -256,4 +256,154 @@ test('filterHighConvictionOrdered drops second correlated same-direction pick', 
   assert.strictEqual(out[0].symbol, 'ETHUSDT');
 });
 
+// ---------------------------------------------------------------------------
+// FOREX auto-relax + Gate 7b exception + per-asset-class threshold tests
+// (2026-04-15: BUG FIX regression tests)
+// ---------------------------------------------------------------------------
+
+function forexBasePick(overrides) {
+  return Object.assign(
+    {
+      symbol: 'EURUSD=X',
+      asset_class: 'FOREX',
+      strategy: 'forex_rsi2',
+      trust_score: 5,
+      strat_fwd_wr: 0.60,
+      strat_fwd_trades: 25,
+      elite_score: 0,
+      trust_tier: 'PROVEN',
+      direction: 'LONG',
+      regime: 'neutral',
+      confidence: 0.5,
+      score: 55,
+    },
+    overrides || {}
+  );
+}
+
+test('FOREX: fwdN >= 20 needs FWD WR >= 55%', () => {
+  assert.strictEqual(
+    passesHighConvictionPick(forexBasePick({ strat_fwd_wr: 0.55, strat_fwd_trades: 25 })),
+    true
+  );
+  assert.strictEqual(
+    passesHighConvictionPick(forexBasePick({ strat_fwd_wr: 0.54, strat_fwd_trades: 25 })),
+    false
+  );
+});
+
+test('FOREX auto-relax: fwdN < 20 lowers FWD WR threshold from 55% to 50%', () => {
+  // fwdN=15, FWD WR=52%: would fail at 55% but passes at relaxed 50%
+  assert.strictEqual(
+    passesHighConvictionPick(forexBasePick({ strat_fwd_wr: 0.52, strat_fwd_trades: 15 })),
+    true
+  );
+  // fwdN=15, FWD WR=49%: fails even relaxed 50% threshold
+  assert.strictEqual(
+    passesHighConvictionPick(forexBasePick({ strat_fwd_wr: 0.49, strat_fwd_trades: 15 })),
+    false
+  );
+  // fwdN=19 (boundary -1): still relaxed
+  assert.strictEqual(
+    passesHighConvictionPick(forexBasePick({ strat_fwd_wr: 0.51, strat_fwd_trades: 19 })),
+    true
+  );
+  // fwdN=20 (boundary): normal threshold applies, 51% fails
+  assert.strictEqual(
+    passesHighConvictionPick(forexBasePick({ strat_fwd_wr: 0.51, strat_fwd_trades: 20 })),
+    false
+  );
+});
+
+test('FOREX auto-relax bypasses Gate 7b (confidence 0.85-0.95 + fwdN < 30)', () => {
+  // fwdN=15, confidence=0.88: auto-relax active, Gate 7b skipped → PASS
+  assert.strictEqual(
+    passesHighConvictionPick(
+      forexBasePick({ strat_fwd_trades: 15, confidence: 0.88, strat_fwd_wr: 0.55 })
+    ),
+    true
+  );
+  // Same but fwdN=25 (auto-relax NOT active): Gate 7b applies, 25 < 30 → FAIL
+  assert.strictEqual(
+    passesHighConvictionPick(
+      forexBasePick({ strat_fwd_trades: 25, confidence: 0.88, strat_fwd_wr: 0.55 })
+    ),
+    false
+  );
+});
+
+test('Gate 7b still applies to CRYPTO (no FOREX auto-relax)', () => {
+  // Clear any leftover correlation registry from previous tests
+  if (typeof globalThis !== 'undefined' && globalThis._hcPassedSyms) {
+    delete globalThis._hcPassedSyms;
+  }
+  // CRYPTO: confidence=0.88, fwdN=15 → Gate 7b rejects
+  assert.strictEqual(
+    passesHighConvictionPick(
+      basePick({ confidence: 0.88, strat_fwd_trades: 15, trust_tier: 'PROVEN' })
+    ),
+    false
+  );
+  // CRYPTO: confidence=0.88, fwdN=35 → Gate 7b passes
+  assert.strictEqual(
+    passesHighConvictionPick(
+      basePick({ confidence: 0.88, strat_fwd_trades: 35, trust_tier: 'PROVEN' })
+    ),
+    true
+  );
+});
+
+test('Per-asset-class score floors: CRYPTO >= 55, EQUITY >= 50, FOREX >= 40', () => {
+  // CRYPTO score=54 fails
+  assert.strictEqual(passesHighConvictionPick(basePick({ score: 54, trust_tier: 'PROVEN' })), false);
+  // CRYPTO score=55 passes
+  assert.strictEqual(passesHighConvictionPick(basePick({ score: 55, trust_tier: 'PROVEN' })), true);
+  // EQUITY score=49 fails
+  assert.strictEqual(
+    passesHighConvictionPick(basePick({ asset_class: 'EQUITY', score: 49, trust_tier: 'PROVEN' })),
+    false
+  );
+  // EQUITY score=50 passes
+  assert.strictEqual(
+    passesHighConvictionPick(basePick({ asset_class: 'EQUITY', score: 50, trust_tier: 'PROVEN' })),
+    true
+  );
+  // FOREX score=39 fails
+  assert.strictEqual(
+    passesHighConvictionPick(forexBasePick({ score: 39, trust_tier: 'PROVEN' })),
+    false
+  );    // FOREX score=40 passes (needs trust_score >= 8 to bypass Gate 2: score < 50 + trust < 8)
+  assert.strictEqual(
+    passesHighConvictionPick(forexBasePick({ score: 40, strat_fwd_trades: 25, trust_score: 8, trust_tier: 'PROVEN' })),
+    true
+  );
+});
+
+test('Per-asset-class FWD WR floors: CRYPTO >= 45%, EQUITY >= 55%, FOREX >= 55%', () => {
+  // CRYPTO FWD WR=44% fails
+  assert.strictEqual(
+    passesHighConvictionPick(basePick({ strat_fwd_wr: 0.44, trust_tier: 'PROVEN' })),
+    false
+  );
+  // CRYPTO FWD WR=45% passes
+  assert.strictEqual(
+    passesHighConvictionPick(basePick({ strat_fwd_wr: 0.45, trust_tier: 'PROVEN' })),
+    true
+  );
+  // EQUITY FWD WR=54% fails
+  assert.strictEqual(
+    passesHighConvictionPick(
+      basePick({ asset_class: 'EQUITY', strat_fwd_wr: 0.54, trust_tier: 'PROVEN' })
+    ),
+    false
+  );
+  // EQUITY FWD WR=55% passes
+  assert.strictEqual(
+    passesHighConvictionPick(
+      basePick({ asset_class: 'EQUITY', strat_fwd_wr: 0.55, trust_tier: 'PROVEN' })
+    ),
+    true
+  );
+});
+
 console.log('\nAll HC filter regression tests passed.');
