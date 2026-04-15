@@ -1855,12 +1855,13 @@ buildVerifiedEdgeIndex();
  */
 function getVerifiedTier(p) {
   var idx = window._verifiedEdgeIndex;
+  if (!idx) return { tier: null, combo_stats: null, strat_stats: null };
   var s = String(p.strategy || '');
   var sym = String(p.symbol || '');
   var combo_key = s + '||' + sym;
-  var combo_stats = idx.goldenCombos[combo_key] || null;
-  var strat_stats = idx.verifiedStrats[s] || null;
-  var overall_ok = !!idx.stratOverallOk[s];
+  var combo_stats = (idx.goldenCombos && idx.goldenCombos[combo_key]) || null;
+  var strat_stats = (idx.verifiedStrats && idx.verifiedStrats[s]) || null;
+  var overall_ok = !!(idx.stratOverallOk && idx.stratOverallOk[s]);
   if (combo_stats && overall_ok) {
     return { tier: 'GOLDEN', combo_stats: combo_stats, strat_stats: strat_stats };
   }
