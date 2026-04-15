@@ -548,6 +548,55 @@
           "Base confidence: 0.73"
         ]
       }
+    },
+    {
+      "id": "connors_rsi2::BTC-USD::2026-04-15",
+      "symbol": "BTC-USD",
+      "pair": "BTCUSDT",
+      "symbol_display": "BTC-USD",
+      "asset_class": "Crypto",
+      "asset_description": null,
+      "timeframe": "1d",
+      "direction": "long",
+      "confidence": 0.73,
+      "tier": "MEDIUM",
+      "entry_price": 74132.976562,
+      "tp_price": 76902.7017856,
+      "sl_price": 71824.872209,
+      "position_size_usd": 356.0,
+      "position_size_pct": 0.0356,
+      "risk_reward_ratio": 1.2,
+      "max_hold_bars": 10,
+      "signal_time": "2026-04-15T08:41:10Z",
+      "signal_time_est": "2026-04-15 03:41:10 AM EST",
+      "source": "quick_engine",
+      "status": "active",
+      "bars_held": 2,
+      "audit": {
+        "strategy_id": "connors_rsi2",
+        "strategy_name": "Connors RSI-2 Mean Reversion",
+        "reasons": [
+          "RSI-2 = 0.0 (EXTREME OVERSOLD, threshold < 5)",
+          "Connors RSI = 54.5",
+          "Below 200-day SMA (trend: BEAR)",
+          "RSI-2=0.0 EXTREME OVERSOLD (<5.0). ConnorsRSI=54.5. Price below 200SMA ($87344.01). Academic: Connors 2008 -- 73% WR historically."
+        ],
+        "academic_source": "Connors & Alvarez (2008) 'Short Term Trading Strategies That Work'",
+        "market_regime": "bear",
+        "strategy_indicators": {
+          "rsi2": 0.0,
+          "connors_rsi": 54.46,
+          "sma200": 87344.0102,
+          "atr": 2308.1044
+        },
+        "confidence_factors": [
+          "Base confidence: 0.73",
+          "Below 200 SMA penalty: -0.10"
+        ]
+      },
+      "current_price": 74081.08,
+      "unrealized_pnl_pct": -0.07,
+      "last_checked": "2026-04-15T08:45:27Z"
     }
   ],
   "closed_picks": [
@@ -3786,7 +3835,7 @@
       "pnl_pct": 0.0
     }
   ],
-  "generated_at": "2026-04-15T06:08:38Z",
+  "generated_at": "2026-04-15T08:45:46Z",
   "engine_version": "1.0.0",
   "capital_base": 10000,
   "gainer_picks": [],
@@ -3810,14 +3859,14 @@
   "model_health": {
     "models_loaded": 10,
     "last_training": "2026-02-25T16:01:47.857078+00:00",
-    "last_scan": "2026-04-15T06:07:58Z",
+    "last_scan": "2026-04-15T08:45:03Z",
     "dsr_pass_count": 10,
     "dsr_fail_count": 3
   },
   "quick_engine": {
     "strategies_active": 3,
-    "last_scan_est": "2026-04-15 01:07:50 AM EST",
-    "last_scan_utc": "2026-04-15T06:07:58Z",
+    "last_scan_est": "2026-04-15 03:44:56 AM EST",
+    "last_scan_utc": "2026-04-15T08:45:03Z",
     "strategy_counts": {},
     "errors": null
   }
