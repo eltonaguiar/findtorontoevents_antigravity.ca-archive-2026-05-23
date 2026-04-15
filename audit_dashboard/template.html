@@ -6123,6 +6123,10 @@ function _picksTableInner(picks, cols) {
         if (ss) {
           return `<td style="text-align:center"><span style="color:#fbbf24;font-size:14px;cursor:help" title="STRONG SIGNAL: Passed 5-filter gate. Score: ${ss.score||0}, R:R: ${ss.rr ? ss.rr.toFixed(2) : '?'}x">\u2605</span></td>`;
         }
+        // Fallback: pick.strong / pick.strong_signal flags from pipeline
+        if (p.strong || p.strong_signal) {
+          return `<td style="text-align:center"><span style="color:#fbbf24;font-size:14px;cursor:help" title="STRONG: pick flag set by pipeline (strong=${p.strong||''}, strong_signal=${p.strong_signal||''})">\u2605</span></td>`;
+        }
         return `<td style="text-align:center;color:#333">\u2014</td>`;
       }
       if (c.key === 'strategy') {
@@ -6658,7 +6662,7 @@ const allActiveCols = [
   {key:'strat_fwd_wr',label:'FWD WR', default:true, tip:'FORWARD WIN RATE (strat_fwd_wr). Strategy-wide forward-test win rate from real closed trades. This is the SAME value the HIGH CONVICTION filter reads for the Forward WR >= 50% (FOREX) / Forward WR >= 45% (base gate) thresholds. Sortable and filterable. Green >=55%, Yellow 45-55%, Red <45%.'},
   {key:'strat_fwd_trades',label:'FWD N', default:true, tip:'FORWARD TRADE COUNT (strat_fwd_trades). Number of closed trades this strategy has produced. Larger N = more reliable FWD WR. HC filter requires N>=5 for base gate.'},
   {key:'_ic_htf',label:'HTF', default:true, tip:'Higher Timeframe alignment. Shows if the 4H/1D trend confirms the pick direction. Aligned = higher WR.'},
-  {key:'_ic_strong',label:'Strong', default:true, tip:'Strong Signal flag. Requires: confidence >= 75%, HTF aligned, AND Trust >= MEDIUM. Only the highest-conviction picks get this.'},
+  {key:'_ic_strong',label:'Strong', default:true, tip:'Strong Signal flag. Primary: 5-filter gate (confidence >= 75%, HTF aligned, Trust >= MEDIUM). Fallback: pick.strong or pick.strong_signal pipeline flags when map lookup misses.'},
   {key:'symbol',label:'Symbol', default:true},
   {key:'direction',label:'Dir', default:true},
   {key:'source_system',label:'System', default:true},
@@ -10304,7 +10308,7 @@ function loadSmartPicks() {
   _smartPickState.raw = data;
   _smartPickState.liveRows = resolved.liveRows;
   _smartPickState.rowMap = resolved.rowMap;
-  var picks = resolved.liveRows.length ? resolved.liveRows : (data.picks || []);
+  var picks = resolved.liveRows.length ? resolved.liveRows : (data?.picks || []);
 
   // Low-count explanation banner: shows WHY count is low when it is.
   // Smart Picks gate = SMART_PICKS_MIN_SCORE (backend threshold, currently 60).
@@ -13388,15 +13392,15 @@ function renderPerformance() {
   s3Html += '<th data-col="sharpe">Sharpe (est)</th><th data-col="lastDate">Last Trade</th>';
   s3Html += '</tr></thead><tbody>';
   const stratEntries = Object.entries(strategyMap).map(([name, data]) => {
-    const stats = calcStats(data.picks || []);
+    const stats = calcStats(data?.picks || []);
     // Estimated Sharpe: mean / stdev of individual pnl_pct
-    const pnls = (data.picks || []).map(p => p.pnl_pct || 0);
+    const pnls = (data?.picks || []).map(p => p.pnl_pct || 0);
     const mean = pnls.reduce((a, b) => a + b, 0) / pnls.length;
     const variance = pnls.reduce((a, v) => a + (v - mean) ** 2, 0) / pnls.length;
     const stdev = Math.sqrt(variance) || 1;
     const sharpe = mean / stdev;
     // Last trade date
-    const dates = (data.picks || []).map(p => p.close_time || p.timestamp || '').filter(Boolean).sort();
+    const dates = (data?.picks || []).map(p => p.close_time || p.timestamp || '').filter(Boolean).sort();
     const lastDate = dates.length ? dates[dates.length - 1].split('T')[0] : '-';
     return { name, system: data.system, ...stats, sharpe, lastDate };
   }).sort((a, b) => b.totalPnl - a.totalPnl);
@@ -13843,8 +13847,8 @@ function renderPerformance() {
     // Best strategy
     let bestStratName = '-', bestStratWR = 0, bestStratPnl = -Infinity;
     Object.entries(strategyMap).forEach(([name, data]) => {
-      if ((data.picks || []).length >= 3) {
-        const s = calcStats(data.picks || []);
+      if ((data?.picks || []).length >= 3) {
+        const s = calcStats(data?.picks || []);
         if (s.totalPnl > bestStratPnl) { bestStratPnl = s.totalPnl; bestStratName = name; bestStratWR = s.winRate; }
       }
     });
@@ -14264,10 +14268,10 @@ function renderAIBattle() {
   ];
   function normalizePicks(data, parser) {
     if (!data) return [];
-    if (parser === 'claude') return (data.picks || []).map(p => ({symbol: p.symbol, dir: p.direction, entry: p.entry_price, tp: p.take_profit, sl: p.stop_loss, rr: p.risk_reward, conf: p.confidence, strategy: p.strategy, reason: p.reasoning || p.reason || '', status: p.status, outcome: p.outcome, pnl_pct: p.pnl_pct || 0, realized_usd: p.realized_pnl_usd || null}));
+    if (parser === 'claude') return (data?.picks || []).map(p => ({symbol: p.symbol, dir: p.direction, entry: p.entry_price, tp: p.take_profit, sl: p.stop_loss, rr: p.risk_reward, conf: p.confidence, strategy: p.strategy, reason: p.reasoning || p.reason || '', status: p.status, outcome: p.outcome, pnl_pct: p.pnl_pct || 0, realized_usd: p.realized_pnl_usd || null}));
     if (parser === 'ag') return (data.top_picks || []).map(p => ({symbol: p.symbol, dir: p.signal_type || p.direction || 'BUY', entry: p.entry_price, tp: p.take_profit, sl: p.stop_loss, rr: p.risk_reward || (p.take_profit && p.stop_loss && p.entry_price ? Math.abs((p.entry_price - p.take_profit) / (p.stop_loss - p.entry_price)).toFixed(1) : '?'), conf: p.confidence, strategy: p.strategy || p.signal_type, reason: p.rationale || '', status: p.outcome === 'SL_HIT' || p.outcome === 'TP_HIT' ? 'CLOSED' : (p.status || 'ACTIVE'), outcome: p.outcome || 'PENDING', pnl_pct: p.pnl_pct || 0}));
     if (parser === 'grok') return (data.grok_top_picks || []).map(p => ({symbol: p.symbol, dir: p.signal_type, entry: p.entry_price, tp: p.take_profit, sl: p.stop_loss, rr: p.take_profit && p.stop_loss && p.entry_price ? Math.abs((p.entry_price - p.take_profit) / (p.stop_loss - p.entry_price)).toFixed(1) : '?', conf: p.confidence, strategy: p.strategy, reason: p.rationale || '', status: p.status === 'OPEN' ? 'ACTIVE' : (p.status || 'ACTIVE'), outcome: p.outcome || 'PENDING', pnl_pct: p.pnl_pct || 0}));
-    if (parser === 'kimi') return (data.picks || []).map(p => ({symbol: p.symbol, dir: p.direction || 'BUY', entry: p.entry_price, tp: p.take_profit, sl: p.stop_loss, rr: p.risk_reward, conf: p.confidence, strategy: p.strategy || p.strategy_id, reason: p.rationale || '', status: p.status === 'ACTIVE_ENTRY' ? 'ACTIVE' : (p.outcome === 'SL_HIT' || p.outcome === 'TP_HIT' ? 'CLOSED' : p.status), outcome: p.outcome || 'PENDING', pnl_pct: p.pnl_pct || 0}));
+    if (parser === 'kimi') return (data?.picks || []).map(p => ({symbol: p.symbol, dir: p.direction || 'BUY', entry: p.entry_price, tp: p.take_profit, sl: p.stop_loss, rr: p.risk_reward, conf: p.confidence, strategy: p.strategy || p.strategy_id, reason: p.rationale || '', status: p.status === 'ACTIVE_ENTRY' ? 'ACTIVE' : (p.outcome === 'SL_HIT' || p.outcome === 'TP_HIT' ? 'CLOSED' : p.status), outcome: p.outcome || 'PENDING', pnl_pct: p.pnl_pct || 0}));
     if (parser === 'mercury') return (data.mercury_top_picks || []).map(p => ({symbol: p.symbol, dir: p.signal_type, entry: p.entry_price, tp: p.take_profit, sl: p.stop_loss, rr: p.take_profit && p.stop_loss && p.entry_price ? Math.abs((p.entry_price - p.take_profit) / (p.stop_loss - p.entry_price)).toFixed(1) : '?', conf: p.confidence, strategy: p.strategy, reason: p.rationale || '', status: p.status === 'OPEN' ? 'ACTIVE' : (p.outcome === 'SL_HIT' || p.outcome === 'TP_HIT' ? 'CLOSED' : p.status), outcome: p.outcome || 'PENDING', pnl_pct: p.pnl_pct || 0}));
     return [];
   }
