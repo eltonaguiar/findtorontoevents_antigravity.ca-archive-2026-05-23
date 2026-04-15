@@ -15,11 +15,16 @@ from datetime import datetime, timezone
 from itertools import combinations
 from pathlib import Path
 
-# Windows UTF-8 fix
+# Windows UTF-8 fix (guard against missing .buffer on redirected streams)
 if sys.platform == "win32":
     import io
-    sys.stdout = io.TextIOWrapper(sys.stdout.buffer, encoding="utf-8", errors="replace")
-    sys.stderr = io.TextIOWrapper(sys.stderr.buffer, encoding="utf-8", errors="replace")
+    try:
+        if hasattr(sys.stdout, "buffer"):
+            sys.stdout = io.TextIOWrapper(sys.stdout.buffer, encoding="utf-8", errors="replace")
+        if hasattr(sys.stderr, "buffer"):
+            sys.stderr = io.TextIOWrapper(sys.stderr.buffer, encoding="utf-8", errors="replace")
+    except (ValueError, AttributeError):
+        pass  # Stream already wrapped or unavailable
 
 # ---------------------------------------------------------------------------
 # Paths

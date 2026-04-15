@@ -96,6 +96,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 from config import (
     ALL_SYMBOLS, CRYPTO_SYMBOLS, FOREX_SYMBOLS, EQUITY_SYMBOLS,
+    COMMODITY_SYMBOLS, FUTURES_SYMBOLS, ETF_SYMBOLS, BOND_SYMBOLS,
     DATA_DIR, ML_MODEL_PATH, CATEGORY_RISK, TRAILING_STOP, TRAIL_ACTIVATE_PCT,
     MAX_OPEN_PICKS, MAX_PICKS_PER_STRATEGY, MAX_PICKS_PER_SYMBOL,
     MAX_RISK_PER_TRADE, MAX_ALLOCATION_PER_PICK, MAX_TOTAL_EXPOSURE,
@@ -234,6 +235,10 @@ except ImportError:
 from crypto_strategies import CRYPTO_STRATEGIES
 from forex_strategies import FOREX_STRATEGIES
 from equity_strategies import EQUITY_STRATEGIES
+from commodities_strategies import COMMODITY_STRATEGIES
+from futures_strategies import FUTURES_STRATEGIES
+from etf_strategies import ETF_STRATEGIES
+from bond_strategies import BOND_STRATEGIES
 from indicators import rsi as compute_rsi, hma_slope as compute_hma_slope, volume_ratio as compute_volume_ratio
 from transaction_costs import (
     COST_MODELS,
@@ -251,6 +256,9 @@ try:
         is_killed as _nc_is_killed,
         forex_conf_cap as _forex_conf_cap,
         equity_conf_cap as _equity_conf_cap,
+        bond_macro_gate as _bond_macro_gate,
+        vix_bond_confidence_adj as _vix_bond_confidence_adj,
+        bond_conf_cap as _bond_conf_cap,
     )
     _HAS_NC_QUALITY_GATE = True
 except ImportError:
@@ -260,6 +268,9 @@ except ImportError:
     _nc_is_killed = None
     _forex_conf_cap = None
     _equity_conf_cap = None
+    _bond_macro_gate = None
+    _vix_bond_confidence_adj = None
+    _bond_conf_cap = None
     _HAS_NC_QUALITY_GATE = False
 
 # Dynamic Universe: hot symbols from Binance Futures ranked by momentum/volume/volatility
@@ -704,7 +715,7 @@ GENERATOR_HARD_KILL: set = {
 }
 
 VERSION = "2.0"
-STRATEGY_COUNT = len(CRYPTO_STRATEGIES) + len(FOREX_STRATEGIES) + len(EQUITY_STRATEGIES) + len(FAST_VARIANT_STRATEGIES) + len(ADVANCED_STRATEGIES) + len(KELTNER_EVOLVED_STRATEGIES) + len(SUPER_STRATEGIES) + len(VPIN_STRATEGIES) + len(LUNARCRUSH_STRATEGIES) + len(QUANT_STRATEGIES) + len(UNTAPPED_STRATEGIES) + len(TVL_MOMENTUM_STRATEGIES) + len(TTM_SQUEEZE_STRATEGIES) + len(SENTIMENT_STRATEGIES) + len(SURVIVOR_STRATEGIES) + len(CRYPTOPANIC_STRATEGIES) + len(DIVERGENCE_STRATEGIES) + len(GARCH_STRATEGIES) + len(COINTEGRATION_STRATEGIES) + len(CANDLESTICK_STRATEGIES) + len(HOFFMAN_STRATEGIES) + len(SESSION_STRATEGIES) + len(RANGE_BREAKOUT_STRATEGIES) + len(CNN_LITE_STRATEGIES) + len(CASCADE_CONTRARIAN_STRATEGIES) + len(HYBRID_STRATEGIES) + len(ANTIGRAVITY_STRATEGIES) + len(VT_BABY_STRATEGIES) + len(TOKEN_UNLOCK_EVENT_STRATEGIES) + len(FLOW_BEHAVIORAL_STRATEGIES) + len(FUNDAMENTAL_VALUATION_STRATEGIES) + len(INSTITUTIONAL_ONCHAIN_STRATEGIES) + len(SIDEWAYS_MARKET_STRATEGIES) + len(MICROSTRUCTURE_MOMENTUM_STRATEGIES) + len(NOVEL_STRATEGIES) + len(SUPPLEMENTAL_DATA_STRATEGIES) + len(WAVE456_STRATEGIES) + len(ONCHAIN_MACRO_STRATEGIES) + len(ALLIGATOR_STRATEGIES) + len(OPTIONS_STRATEGIES) + len(QUANT_RESEARCH_STRATEGIES) + len(CTA_BRIDGE_STRATEGIES) + len(QUANT_ALGORITHM_STRATEGIES) + len(HIGH_ACCURACY_STRATEGIES) + len(VOLUME_MICRO_STRATEGIES) + len(ADVANCED_QUANT_STRATEGIES) + len(CRYPTO_ENHANCEMENT_STRATEGIES) + len(GAINER_CAPTURE_STRATEGIES) + len(SUSTAINED_GAINER_STRATEGIES) + len(CONFLUENCE_STRATEGIES) + len(ADVANCED_STATISTICAL_STRATEGIES) + len(INCUBATOR_STRATEGIES) + len(QUANT_STACK_STRATEGIES) + len(EMA_RETRACEMENT_STRATEGIES) + len(PREDICTION_MARKET_WHALE_STRATEGIES)
+STRATEGY_COUNT = len(CRYPTO_STRATEGIES) + len(FOREX_STRATEGIES) + len(EQUITY_STRATEGIES) + len(FAST_VARIANT_STRATEGIES) + len(ADVANCED_STRATEGIES) + len(KELTNER_EVOLVED_STRATEGIES) + len(SUPER_STRATEGIES) + len(VPIN_STRATEGIES) + len(LUNARCRUSH_STRATEGIES) + len(QUANT_STRATEGIES) + len(UNTAPPED_STRATEGIES) + len(TVL_MOMENTUM_STRATEGIES) + len(TTM_SQUEEZE_STRATEGIES) + len(SENTIMENT_STRATEGIES) + len(SURVIVOR_STRATEGIES) + len(CRYPTOPANIC_STRATEGIES) + len(DIVERGENCE_STRATEGIES) + len(GARCH_STRATEGIES) + len(COINTEGRATION_STRATEGIES) + len(CANDLESTICK_STRATEGIES) + len(HOFFMAN_STRATEGIES) + len(SESSION_STRATEGIES) + len(RANGE_BREAKOUT_STRATEGIES) + len(CNN_LITE_STRATEGIES) + len(CASCADE_CONTRARIAN_STRATEGIES) + len(HYBRID_STRATEGIES) + len(ANTIGRAVITY_STRATEGIES) + len(VT_BABY_STRATEGIES) + len(TOKEN_UNLOCK_EVENT_STRATEGIES) + len(FLOW_BEHAVIORAL_STRATEGIES) + len(FUNDAMENTAL_VALUATION_STRATEGIES) + len(INSTITUTIONAL_ONCHAIN_STRATEGIES) + len(SIDEWAYS_MARKET_STRATEGIES) + len(MICROSTRUCTURE_MOMENTUM_STRATEGIES) + len(NOVEL_STRATEGIES) + len(SUPPLEMENTAL_DATA_STRATEGIES) + len(WAVE456_STRATEGIES) + len(ONCHAIN_MACRO_STRATEGIES) + len(ALLIGATOR_STRATEGIES) + len(OPTIONS_STRATEGIES) + len(QUANT_RESEARCH_STRATEGIES) + len(CTA_BRIDGE_STRATEGIES) + len(QUANT_ALGORITHM_STRATEGIES) + len(HIGH_ACCURACY_STRATEGIES) + len(VOLUME_MICRO_STRATEGIES) + len(ADVANCED_QUANT_STRATEGIES) + len(CRYPTO_ENHANCEMENT_STRATEGIES) + len(GAINER_CAPTURE_STRATEGIES) + len(SUSTAINED_GAINER_STRATEGIES) + len(CONFLUENCE_STRATEGIES) + len(ADVANCED_STATISTICAL_STRATEGIES) + len(INCUBATOR_STRATEGIES) + len(QUANT_STACK_STRATEGIES) + len(EMA_RETRACEMENT_STRATEGIES) + len(PREDICTION_MARKET_WHALE_STRATEGIES) + len(COMMODITY_STRATEGIES) + len(FUTURES_STRATEGIES) + len(ETF_STRATEGIES) + len(BOND_STRATEGIES)
 
 
 # ---------------------------------------------------------------------------
@@ -1964,6 +1975,18 @@ def run_strategies(data: dict[str, pd.DataFrame], context: dict,
     # COT: CFTC positioning for forex (weekly, extreme = signal)
     if strategy_filter in ("all", "forex") and COT_STRATEGIES:
         strategies.update(COT_STRATEGIES)
+    # Commodities: seasonal, metals MR, energy breakout, DXY inverse
+    if strategy_filter in (all, commodity) and COMMODITY_STRATEGIES:
+        strategies.update(COMMODITY_STRATEGIES)
+    # Futures: TSMOM, ConnorsRSI2, cross-asset momentum, vol-regime breakout
+    if strategy_filter in (all, futures) and FUTURES_STRATEGIES:
+        strategies.update(FUTURES_STRATEGIES)
+    # ETF: dual momentum, sector rotation, risk parity, trend following
+    if strategy_filter in (all, etf) and ETF_STRATEGIES:
+        strategies.update(ETF_STRATEGIES)
+    # Bond: yield momentum, duration rotation, BB mean reversion
+    if strategy_filter in (all, bond) and BOND_STRATEGIES:
+        strategies.update(BOND_STRATEGIES)
     # TVL Momentum: DefiLlama capital flow → tradeable crypto picks
     if strategy_filter in ("all", "crypto") and TVL_MOMENTUM_STRATEGIES:
         strategies.update(TVL_MOMENTUM_STRATEGIES)
@@ -3794,6 +3817,10 @@ def main():
     parser.add_argument("--crypto-only", action="store_true", help="Run crypto strategies only")
     parser.add_argument("--forex-only", action="store_true", help="Run forex strategies only")
     parser.add_argument("--equity-only", action="store_true", help="Run equity strategies only")
+    parser.add_argument("--commodity-only", action="store_true", help="Run commodity strategies only")
+    parser.add_argument("--futures-only", action="store_true", help="Run futures strategies only")
+    parser.add_argument("--etf-only", action="store_true", help="Run ETF strategies only")
+    parser.add_argument("--bond-only", action="store_true", help="Run bond strategies only")
     parser.add_argument("--dry-run", action="store_true", help="Show signals without opening picks")
     parser.add_argument("--train-ml", action="store_true", help="Train ML model")
     parser.add_argument("--status", action="store_true", help="Show portfolio status")
@@ -3828,6 +3855,18 @@ def main():
     elif args.equity_only:
         strategy_filter = "equity"
         symbols = list(EQUITY_SYMBOLS.keys())
+    elif args.commodity_only:
+        strategy_filter = "commodity"
+        symbols = list(COMMODITY_SYMBOLS.keys())
+    elif args.futures_only:
+        strategy_filter = "futures"
+        symbols = list(FUTURES_SYMBOLS.keys())
+    elif args.etf_only:
+        strategy_filter = "etf"
+        symbols = list(ETF_SYMBOLS.keys())
+    elif args.bond_only:
+        strategy_filter = "bond"
+        symbols = list(BOND_SYMBOLS.keys())
 
     # Merge dynamic universe symbols (hot coins from Binance Futures)
     _dynamic_count = 0
@@ -4289,14 +4328,16 @@ def main():
         "futures": (5.0, 3.0),
         "index": (3.0, 2.0),
         "etf": (4.0, 2.5),
-        "bond": (3.0, 2.0),
+        "bond": (6.0, 4.0),  # matches bond_strategies.py hard caps
     }
     _DEFAULT_TP_SL_MAX = (5.0, 3.0)
 
     # ETF symbols that should use tighter caps even if categorised as "equity"
-    _ETF_SYMBOLS = {"SPY", "QQQ", "IWM", "EFA", "EEM", "TLT", "IEF", "DIA",
+    _ETF_SYMBOLS = {"SPY", "QQQ", "IWM", "EFA", "EEM", "DIA",
                      "XLF", "XLE", "XLK", "XLV", "XLI", "GLD", "SLV", "USO",
                      "VTI", "VOO", "ARKK", "ARKG", "SOXL", "TQQQ"}
+    # Bond ETF symbols — force category to "bond" for tighter TP/SL caps (3%/2%)
+    _BOND_SYMBOLS = {"TLT", "IEF", "SHY", "LQD", "HYG", "AGG", "BND", "EMB"}
 
     _tp_sl_clamped = 0
     if signals:
@@ -4313,6 +4354,8 @@ def main():
             # Override category for known ETFs
             if sym in _ETF_SYMBOLS:
                 cat = "etf"
+            elif sym in _BOND_SYMBOLS:
+                cat = "bond"
 
             max_tp_pct, max_sl_pct = _TP_SL_MAX.get(cat, _DEFAULT_TP_SL_MAX)
 
@@ -4642,7 +4685,7 @@ def main():
         print(f"  Saved {len(deduped_closed)} closed picks to {closed_picks_path}")
 
         # Update strategy_performance.json with forward_trades, forward_wr, and net_wr
-        all_strategies = set(CRYPTO_STRATEGIES.keys()) | set(FOREX_STRATEGIES.keys()) | set(EQUITY_STRATEGIES.keys()) | set(ADVANCED_STRATEGIES.keys()) | set(KELTNER_EVOLVED_STRATEGIES.keys()) | set(SUPER_STRATEGIES.keys()) | set(SURVIVOR_STRATEGIES.keys()) | set(FUNDAMENTAL_VALUATION_STRATEGIES.keys()) | set(ADVANCED_QUANT_STRATEGIES.keys()) | set(ADVANCED_STATISTICAL_STRATEGIES.keys()) | set(PROVEN_EDGE_STRATEGIES.keys()) | set(CRYPTO_EDGE_STRATEGIES.keys()) | set(CONFLUENCE_V2_STRATEGIES.keys())
+        all_strategies = set(CRYPTO_STRATEGIES.keys()) | set(FOREX_STRATEGIES.keys()) | set(EQUITY_STRATEGIES.keys()) | set(ADVANCED_STRATEGIES.keys()) | set(KELTNER_EVOLVED_STRATEGIES.keys()) | set(SUPER_STRATEGIES.keys()) | set(SURVIVOR_STRATEGIES.keys()) | set(FUNDAMENTAL_VALUATION_STRATEGIES.keys()) | set(ADVANCED_QUANT_STRATEGIES.keys()) | set(ADVANCED_STATISTICAL_STRATEGIES.keys()) | set(PROVEN_EDGE_STRATEGIES.keys()) | set(CRYPTO_EDGE_STRATEGIES.keys()) | set(CONFLUENCE_V2_STRATEGIES.keys()) | set(COMMODITY_STRATEGIES.keys()) | set(FUTURES_STRATEGIES.keys()) | set(ETF_STRATEGIES.keys()) | set(BOND_STRATEGIES.keys())
         strat_perf = {}
         for strat_name in all_strategies:
             stats = db.compute_strategy_stats(strat_name)

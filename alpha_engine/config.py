@@ -535,6 +535,7 @@ COMMODITY_SYMBOLS: dict[str, dict] = {
     "SB=F":  {"name": "Sugar",       "cat": "commodity", "atr_mult_tp": 2.5, "atr_mult_sl": 1.5, "seasonal_bullish": [2, 3, 4]},
     "PL=F":  {"name": "Platinum",    "cat": "commodity", "atr_mult_tp": 2.0, "atr_mult_sl": 1.5, "seasonal_bullish": [1, 4]},
     "CT=F":  {"name": "Cotton",      "cat": "commodity", "atr_mult_tp": 2.5, "atr_mult_sl": 2.0, "seasonal_bullish": [3, 4, 5]},
+    "CC=F":  {"name": "Cocoa",        "cat": "commodity", "atr_mult_tp": 3.0, "atr_mult_sl": 2.0, "seasonal_bullish": [10, 11, 12]},
 }
 
 # -- Futures (yfinance tickers) --
@@ -571,9 +572,9 @@ ETF_SYMBOLS: dict[str, dict] = {
     "XLV":  {"name": "Healthcare Select", "cat": "etf"},
     "GLD":  {"name": "Gold ETF",          "cat": "etf"},
     "SLV":  {"name": "Silver ETF",        "cat": "etf"},
-    "TLT":  {"name": "20+ Year Treasury", "cat": "etf"},
+    # TLT moved to BOND_SYMBOLS (bond-specific classification with duration metadata)
     "IWM":  {"name": "Russell 2000",      "cat": "etf"},
-    "HYG":  {"name": "High-Yield Bond",   "cat": "etf"},
+    # HYG moved to BOND_SYMBOLS (bond-specific classification with duration metadata)
     # 2026-04-12: expanded ETF universe for sector rotation + more signal coverage
     # Only 9 symbols → 19 symbols. Sector ETFs have clean mean-reversion.
     "XLI":  {"name": "Industrials",      "cat": "etf"},
@@ -630,6 +631,8 @@ CATEGORY_RISK["etf"]     = (-0.05, 0.10, 15)   # Similar to stocks but longer ho
 TRAILING_STOP["commodity"] = 0.08
 TRAILING_STOP["futures"] = 0.06
 TRAILING_STOP["etf"]     = 0.06
+CATEGORY_RISK["bond"] = (-0.04, 0.06, 15)   # 4% stop, 6% target, 15 day max hold (low vol)
+TRAILING_STOP["bond"]     = 0.04
 
 # Convenience: all symbols flat list
 ALL_SYMBOLS: dict[str, dict] = {
@@ -1547,6 +1550,41 @@ STRATEGY_FAMILIES: dict[str, str] = {
     "ag_vt_adx_rsi2_equity":                "momentum",
     "ag_vt_restatement_short": "sentiment",
 
+
+    # -----------------------------------------------------------------------
+    # Bond strategies (bond_strategies.py)
+    # -----------------------------------------------------------------------
+    "bond_yield_momentum":                  "trend",
+    "bond_duration_rotation":               "regime",
+    "bond_mean_reversion":                  "mean_reversion",
+
+    # -----------------------------------------------------------------------
+    # Commodity strategies (commodities_strategies.py)
+    # -----------------------------------------------------------------------
+    "seasonal_momentum": "trend",
+    "gold_safe_haven": "sentiment",
+    "oil_inventory_momentum": "momentum",
+    "metals_mean_reversion": "mean_reversion",
+    "agricultural_spread": "mean_reversion",
+    "energy_momentum_breakout": "trend",
+    "commodity_rsi_divergence": "momentum",
+    "dxy_inverse_commodities": "sentiment",
+
+    # -----------------------------------------------------------------------
+    # Futures strategies (futures_strategies.py)
+    # -----------------------------------------------------------------------
+    "futures_tsmom": "trend",
+    "futures_connors_rsi2": "momentum",
+    "futures_cross_asset_momentum": "trend",
+    "futures_vol_regime_breakout": "volatility",
+
+    # -----------------------------------------------------------------------
+    # ETF strategies (etf_strategies.py)
+    # -----------------------------------------------------------------------
+    "etf_dual_momentum": "trend",
+    "etf_sector_momentum": "trend",
+    "etf_risk_parity_rotation": "regime",
+    "etf_trend_following": "trend",
     # -----------------------------------------------------------------------
     # CTA Bridge strategies (cta_bridge.py)
     # Academic CTA replicators: TSMOM, Donchian, Golden Cross, FX Multi, etc.
