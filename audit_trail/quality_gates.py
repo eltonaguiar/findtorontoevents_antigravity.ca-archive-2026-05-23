@@ -791,6 +791,13 @@ BLOCKED_SYMBOLS = {
     "MSFT",  # n=16, 18.8% WR, -48.0% PnL (Software)
     "PLTR",  # n=12, 16.7% WR, -33.3% PnL (Software)
     "TSLA",  # n=15, 26.7% WR, -24.4% PnL (Auto/tech)
+    # T1-C bottom-symbol blocklist (2026-04-15) - structural anti-edge regardless of strategy
+    # Evidence: 3,500-pick closed ledger, n >= 20, WR < 35%
+    "JTOUSDT",    # n=33, 18.2% WR, PF 0.38, -34.1% PnL
+    "XLMUSDT",    # n=26, 19.2% WR, PF 0.81, -1.7% PnL
+    "ICPUSDT",    # n=53, 22.6% WR, PF 0.65, -6.7% PnL
+    "RENDERUSDT", # n=45, 31.1% WR, PF 0.40, -33.8% PnL
+    "NVDA",        # n=21, 33.3% WR, PF 0.77, -6.3% PnL (equity)
 }
 
 # ÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇ
@@ -2283,6 +2290,16 @@ def _apply_score_penalties(pick: Dict[str, Any]) -> None:
         score += strat_sym_bonus
         penalties.append(f"strat_sym({strategy[:20]}_{symbol}):{strat_sym_bonus:+d}")
 
+    # 6b. PROVEN SYMBOL BOOSTS (T1-D, 2026-04-15)
+    #    Top symbols with WR >= 50% and n >= 20. Nudges picks over gate thresholds.
+    #    Cap: score cannot exceed 100 after boost.
+    #    Skip when a SYMBOL_DIRECTION_BONUS already applies (direction-specific edge
+    #    overrides generic proven boost; avoids double-boosting or partial penalty undo).
+    _proven_boost = PROVEN_SYMBOL_BOOSTS.get(symbol, 0)
+    if _proven_boost != 0 and sym_dir_bonus == 0:
+        score = min(100, score + _proven_boost)
+        penalties.append(f"proven_symbol({symbol}):{_proven_boost:+d}")
+
     # 7. REGIME DRIFT DETECTION ÔÇö DATA 2026-04-04 (regime analysis):
     #    ml_enhanced_stack: BTC 14% WR vs ALT 51% WR (37pp gap) ÔåÆ block BTC
     #    ml_enhanced_lightgbm: LONG 49% vs SHORT 68% (19pp gap) ÔåÆ prefer SHORT
@@ -3274,6 +3291,23 @@ STRATEGY_SYMBOL_BONUSES: Dict[tuple, int] = {
     ("quan_engine_scalp", "KASUSDT"): -15,
     ("quan_engine_scalp", "ONDOUSDT"): -15,
     ("quan_engine_scalp", "ICPUSDT"): -15,
+}
+
+# T1-D proven-symbol score boosts (2026-04-15)
+# Top 10 symbols with n >= 20 and WR >= 50% from closed ledger.
+# Nudges picks on proven combos over Gate 1/2 thresholds without changing any floor.
+# When a SYMBOL_DIRECTION_BONUS applies for the same symbol+direction, proven boost is skipped.
+PROVEN_SYMBOL_BOOSTS: Dict[str, int] = {
+    "BNBUSDT": +5,    # 83.9% WR, PF 12.70, n=31
+    "CVX": +4,        # 72.4% WR, PF 2.25, n=29
+    "XRPUSDT": +4,    # 69.4% WR, PF 4.43, n=36
+    "OPUSDT": +3,     # 63.3% WR, PF 2.37, n=30
+    "NEARUSDT": +3,   # 62.5% WR, PF 2.74, n=24
+    "XOM": +3,        # 60.5% WR, PF 1.53, n=43
+    "WLDUSDT": +3,    # 60.0% WR, PF 2.06, n=20
+    "UNIUSDT": +2,    # 57.6% WR, PF 1.54, n=33
+    "ARBUSDT": +2,    # 54.1% WR, PF 1.92, n=37
+    "SOLUSDT": +2,    # 50.8% WR, PF 1.84, n=130
 }
 
 
