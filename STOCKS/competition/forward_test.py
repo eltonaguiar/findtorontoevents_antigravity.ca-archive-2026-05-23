@@ -569,7 +569,7 @@ def cmd_status():
         print(f"\n  Per Algorithm:")
         by_algo = {}
         for p in picks:
-            a = p['algorithm']
+            a = p.get('algorithm', p.get('strategy', 'unknown'))
             if a not in by_algo:
                 by_algo[a] = {'open': 0, 'won': 0, 'lost': 0, 'pnls': []}
             if p['status'] == 'OPEN': by_algo[a]['open'] += 1
