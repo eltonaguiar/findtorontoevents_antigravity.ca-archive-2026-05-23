@@ -14,6 +14,7 @@
 | Codebuff | [updates/NON_CRYPTO_ASSET_CLASS_DIAGNOSIS_2026-04-18.md](NON_CRYPTO_ASSET_CLASS_DIAGNOSIS_2026-04-18.md) (`diagnosis/non-crypto-asset-class-2026-04-18`) | 413 lines | Confidence cap squeeze math + 13-fix gate-blockage matrix |
 | Copilot | [updates/2026-04-16-non-crypto-active-picks-diagnosis.md](2026-04-16-non-crypto-active-picks-diagnosis.md) (`copilot/investigate-non-crypto-assets-picks`) | ~120 lines | `multi_asset` mirror→payload empirical commodity dropout + 2nd-layer dashboard gate |
 | Codex | [updates/2026-04-16-noncrypto-active-picks-and-fx-equity-diagnosis.md](2026-04-16-noncrypto-active-picks-and-fx-equity-diagnosis.md) (`codex/noncrypto-diagnosis-2026-04-16`) | 144 lines | Forex PF=0.034 = data-corruption artifact; equity loss concentrated in 6 sym + 6 strat; `active_raw` is post-killlist |
+| Antigravity | [updates/2026-04-16-non-crypto-assets-active-picks-diagnosis.md](2026-04-16-non-crypto-assets-active-picks-diagnosis.md) (`docs-non-crypto-picks-diagnosis-2026-04-16`) | 53 lines | **Filename typos in `non_crypto_consensus.py` starve commodity/equity supply; futures file ignored entirely; equity TPs use 12-month yfinance analyst targets** |
 
 ---
 
@@ -48,10 +49,20 @@ FOREX (excl GBPJPY/AUDJPY): n=547  WR=53.56%  PF=2.284  total_pnl=  +25.61%
 
 | # | Action | File(s) | Risk | Status |
 |---|---|---|---|---|
-| 0.1 | Add `pnl_pct` sanity-check helper that flags rows where `|pnl_pct| > 20` AND `|implied_move_pct| < 1` AND prices are sane | [audit_trail/dashboard_generator.py](audit_trail/dashboard_generator.py) | Low — pure exclusion, no recompute | **Implementing in this branch** |
-| 0.2 | Apply check inside `_is_valid_resolved_pick()` so corrupt rows fall out of all PF/WR/total-PnL aggregations | same | Low — single chokepoint | **Implementing in this branch** |
+| 0.1 | Add `pnl_pct` sanity-check helper that flags rows where `|pnl_pct| > 20` AND `|implied_move_pct| < 1` AND prices are sane | [audit_trail/dashboard_generator.py](audit_trail/dashboard_generator.py) | Low — pure exclusion, no recompute | **DONE this branch** |
+| 0.2 | Apply check inside `_is_valid_resolved_pick()` so corrupt rows fall out of all PF/WR/total-PnL aggregations | same | Low — single chokepoint | **DONE this branch** |
 | 0.3 | Investigate upstream writer for the 5 corrupt rows (`copy_trader_intel/multi_asset_copytrader_scraper.py:1587, 2036, 2103`) — likely JPY pip-vs-percent confusion | [copy_trader_intel/multi_asset_copytrader_scraper.py](copy_trader_intel/multi_asset_copytrader_scraper.py) | Medium — needs reproduction | Deferred (P0a fix neutralizes blast radius first) |
 | 0.4 | Move gate-attribution instrumentation **upstream of** [dashboard_generator.py:7173](audit_trail/dashboard_generator.py#L7173) (the kill-list filter that runs *before* `active_raw` snapshot) — Codex finding #3 corrects every other doc's instrumentation proposal | [audit_trail/dashboard_generator.py](audit_trail/dashboard_generator.py) | Low — read-only logging | Deferred to P1 |
+
+### P0.5 — Trivial supply-pipeline bug fixes (Antigravity findings — safe to apply immediately)
+
+These are isolated bugs with no policy implications. Even after fix, downstream Gate 0 still blocks equity/commodity at the alpha_engine layer, so the changes only restore the consensus engine to its designed behavior.
+
+| # | Action | File:line | Bug | Status |
+|---|---|---|---|---|
+| 0.5a | Fix commodity filename typo: looks for `commodities_copytrader_picks.json`, actual is `commodity_copytrader_picks.json` | [copy_trader_intel/non_crypto_consensus.py:161](copy_trader_intel/non_crypto_consensus.py#L161) | 1-char typo, loads 0 picks | **DONE this branch** |
+| 0.5b | Fix equity filename typo: looks for `equity_copytrader_picks.json`, actual is `stocks_copytrader_picks.json` | [copy_trader_intel/non_crypto_consensus.py:166](copy_trader_intel/non_crypto_consensus.py#L166) | Filename mismatch, loads 0 picks | **DONE this branch** |
+| 0.5c | Add futures loader: `futures_copytrader_picks.json` exists and is populated but `non_crypto_consensus.py` never references it | same file | Missing block — not a typo, an omission | **DONE this branch** |
 
 ### P1 — Empirical instrumentation (unblocks informed policy decisions)
 
@@ -101,22 +112,27 @@ FOREX (excl GBPJPY/AUDJPY): n=547  WR=53.56%  PF=2.284  total_pnl=  +25.61%
 
 (See [Coverage matrix in conversation history] — abbreviated here.)
 
-| Topic | Cursor | Kimi | Codebuff | Copilot | Codex |
-|---|---|---|---|---|---|
-| Gate 0 block | ✓ | ✓ | ✓ | ✓ stale-list | ✓ stale-list |
-| Conf cap 0.58 squeeze | ✗ | ~ | ✓ | ✗ | ✗ |
-| TP/SL conflict | ✗ | ✗ | ✓ math wrong | ✗ | ✗ |
-| Empty supply pipeline | ✗ | ~ | ✗ | ✗ | ✗ |
-| Winner filter `crypto/meme` | ✓ | ✗ | ✗ | ✓ | ✗ |
-| Forex WR<30% gate broken | ✓ | ✗ | ✗ | ✗ | ✗ |
-| ETF→equity normalization | ✗ | ✗ | ✓ note | ✗ | **✓ feeder evidence** |
-| Killed-strategy supply gap | ✗ | ✓ | ✗ | ✗ | ✓ |
-| `multi_asset` mirror dropout | ✗ | ✗ | ✗ | ✓ | **✓ + strategy attribution** |
-| Dashboard 2nd-layer gate | ✗ | ✗ | ✗ | ✓ | ✓ |
-| Payoff asymmetry named | ✗ | ✗ | ✗ | ✓ | ✓ |
-| **Forex PF=0.034 = corruption** | ✗ | ✗ | ✗ | ✗ | **✓ only** |
-| **Equity loss concentrated in 6+6** | ✗ | ✗ | ✗ | ✗ | **✓ only** |
-| **`active_raw` is not pre-filter** | ✗ | ✗ | ✗ | ✗ | **✓ only** |
+| Topic | Cursor | Kimi | Codebuff | Copilot | Codex | Antigravity |
+|---|---|---|---|---|---|---|
+| Gate 0 block | ✓ | ✓ | ✓ | ✓ stale-list | ✓ stale-list | ✗ |
+| Conf cap 0.58 squeeze | ✗ | ~ | ✓ | ✗ | ✗ | ✗ |
+| TP/SL conflict | ✗ | ✗ | ✓ math wrong | ✗ | ✗ | ✗ |
+| Empty supply pipeline (alpha_engine side) | ✗ | ~ | ✗ | ✗ | ✗ | ✗ |
+| Winner filter `crypto/meme` | ✓ | ✗ | ✗ | ✓ | ✗ | ✗ |
+| Forex WR<30% gate broken | ✓ | ✗ | ✗ | ✗ | ✗ | ✗ |
+| ETF→equity normalization | ✗ | ✗ | ✓ note | ✗ | **✓ feeder evidence** | ✗ |
+| Killed-strategy supply gap | ✗ | ✓ | ✗ | ✗ | ✓ | ✗ |
+| `multi_asset` mirror dropout | ✗ | ✗ | ✗ | ✓ | **✓ + strategy attribution** | ✗ |
+| Dashboard 2nd-layer gate | ✗ | ✗ | ✗ | ✓ | ✓ | ✗ |
+| Payoff asymmetry named | ✗ | ✗ | ✗ | ✓ | ✓ | ✗ |
+| **Forex PF=0.034 = corruption** | ✗ | ✗ | ✗ | ✗ | **✓ only** | ✗ |
+| **Equity loss concentrated in 6+6** | ✗ | ✗ | ✗ | ✗ | **✓ only** | ✗ |
+| **`active_raw` is not pre-filter** | ✗ | ✗ | ✗ | ✗ | **✓ only** | ✗ |
+| **`non_crypto_consensus.py` filename typos** | ✗ | ✗ | ✗ | ✗ | ✗ | **✓ only** |
+| **Futures consensus loader missing entirely** | ✗ | ✗ | ✗ | ✗ | ✗ | **✓ only** |
+| **Forex 0% close rate (no max-hold expiration)** | ✗ | ✗ | ✗ | ✗ | ✗ | **✓ only** |
+| **Equity TPs from 12-mo yfinance analyst targets** | ✗ | ✗ | ✗ | ✗ | ✗ | **✓ only** |
+| **Equity LONGs below 200d SMA** | ✗ | ✗ | ✗ | ✗ | ✗ | **✓ only** |
 
 ---
 
