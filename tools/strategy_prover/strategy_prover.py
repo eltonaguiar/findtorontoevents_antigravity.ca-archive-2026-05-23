@@ -1026,6 +1026,24 @@ def generate_scorecard() -> str:
 # ---------------------------------------------------------------------------
 # Report Serialization
 # ---------------------------------------------------------------------------
+def _sanitize_for_json(obj: Any) -> Any:
+    """Recursively convert numpy types to Python natives for JSON serialization.
+
+    numpy.bool_ / numpy.int64 / numpy.float64 etc. are not accepted by the
+    stdlib json encoder.  This function walks dicts, lists, and scalar values
+    and converts them to their Python equivalents.
+    """
+    if isinstance(obj, dict):
+        return {k: _sanitize_for_json(v) for k, v in obj.items()}
+    if isinstance(obj, (list, tuple)):
+        return [_sanitize_for_json(v) for v in obj]
+    # numpy scalar types — check via the numpy API so we don't need to
+    # enumerate every dtype variant (bool_, int64, float32, …).
+    if hasattr(obj, "item"):  # numpy scalars expose .item()
+        return obj.item()
+    return obj
+
+
 def report_to_dict(report: StrategyReport) -> dict:
     """Convert a StrategyReport to a JSON-serializable dict."""
     d = {
@@ -1035,11 +1053,11 @@ def report_to_dict(report: StrategyReport) -> dict:
         "final_tier": report.final_tier,
     }
     if report.gate1:
-        d["gate1"] = {"passed": report.gate1.passed, "reason": report.gate1.reason, "metrics": report.gate1.metrics}
+        d["gate1"] = {"passed": bool(report.gate1.passed), "reason": report.gate1.reason, "metrics": report.gate1.metrics}
     if report.gate2:
-        d["gate2"] = {"passed": report.gate2.passed, "reason": report.gate2.reason, "metrics": report.gate2.metrics}
+        d["gate2"] = {"passed": bool(report.gate2.passed), "reason": report.gate2.reason, "metrics": report.gate2.metrics}
     if report.gate3:
-        d["gate3"] = {"passed": report.gate3.passed, "reason": report.gate3.reason, "metrics": report.gate3.metrics}
+        d["gate3"] = {"passed": bool(report.gate3.passed), "reason": report.gate3.reason, "metrics": report.gate3.metrics}
     if report.performance:
         d["performance"] = asdict(report.performance)
     if report.risk:
@@ -1050,7 +1068,7 @@ def report_to_dict(report: StrategyReport) -> dict:
         d["by_symbol"] = report.by_symbol
     if report.by_direction:
         d["by_direction"] = report.by_direction
-    return d
+    return _sanitize_for_json(d)
 
 
 # ---------------------------------------------------------------------------

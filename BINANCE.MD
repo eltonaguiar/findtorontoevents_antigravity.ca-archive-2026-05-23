@@ -67,12 +67,12 @@ From `docs/BINANCE_DEPENDENCY_AUDIT.md` (2026-03-24), 4 workflows are BROKEN (si
 ### Remaining Binance Work
 
 - [x] `hyrotrader_enhanced_scoring.py` — **FIXED** — now uses `api_failover.fetch_klines` (5-source chain)
-- [ ] `ensemble_gate.py` — Binance-only for funding rate + OI + volume (needs Bybit/alternative futures fallback)
-- [ ] `mtf_gate.py` — partial (has CryptoCompare, needs Bybit/KuCoin)
+- [x] `ensemble_gate.py` — **FIXED** — Bybit v5 fallback for funding rate, OI, and klines
+- [x] `mtf_gate.py` — **FIXED** — full fallback chain: Bybit → KuCoin → CryptoCompare
 - [x] Fix 4 BROKEN workflows from original audit — added mirror lists + `shared.binance_api` failover (commit TBD)
-- [ ] Standardize remaining scripts to use `shared/binance_api.py` or `alpha_engine/api_failover.py` instead of inline endpoint lists (`ensemble_gate.py`, `mtf_gate.py`, `mega_mutation_live_tracker.py`, `forward_validator.py`)
-- [ ] Add non-Binance fallback to `mega_mutation_live_tracker.py` (line 268)
-- [ ] Add mirrors to `forward_validator.py` line 2714 (low priority, non-critical path)
+- [x] Standardize remaining scripts to use `shared/binance_api.py` or inline failover — `ensemble_gate.py` (Bybit v5), `mtf_gate.py` (Bybit/KuCoin/CryptoCompare), `mega_mutation_live_tracker.py` (`shared.binance_api` + Bybit/KuCoin), `forward_validator.py` (`shared.binance_api` + inline mirrors)
+- [x] `mega_mutation_live_tracker.py` — **FIXED** — `shared.binance_api` + Bybit/KuCoin inline fallback
+- [x] `forward_validator.py` — **FIXED** — `shared.binance_api` + inline 5-mirror loop in GARCH kline fetch
 
 **Note:** `alpha_engine/api_failover.py` is the reference implementation with full 5-source chain (Binance 6 mirrors → Bybit → KuCoin → CoinGecko → CryptoCompare) and 60s caching. Prefer it over `shared/binance_api.py` for new fixes.
 

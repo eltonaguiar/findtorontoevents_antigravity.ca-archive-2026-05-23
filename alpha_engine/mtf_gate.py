@@ -130,8 +130,72 @@ def _to_cc_symbol(symbol: str) -> Tuple[str, str]:
     return s[:3], s[3:] if len(s) > 3 else "USD"
 
 
+def _fetch_klines_bybit(symbol: str, interval: str, limit: int = 50) -> list:
+    """Fallback OHLCV from Bybit v5 when Binance is geo-blocked (no auth, no geo-block)."""
+    _BYBIT_INTERVAL_MAP = {"1h": "60", "4h": "240", "1d": "D", "5m": "5", "15m": "15"}
+    bybit_interval = _BYBIT_INTERVAL_MAP.get(interval, "60")
+    url = (
+        f"https://api.bybit.com/v5/market/kline"
+        f"?category=spot&symbol={symbol.upper()}"
+        f"&interval={bybit_interval}&limit={min(limit, 200)}"
+    )
+    try:
+        req = urllib.request.Request(url, headers={"User-Agent": "AlphaEngine/1.0"})
+        with urllib.request.urlopen(req, timeout=10, context=_SSL_CTX) as resp:
+            payload = json.loads(resp.read().decode("utf-8"))
+        if payload.get("retCode") != 0:
+            return []
+        rows = []
+        for item in payload["result"]["list"]:
+            # Bybit format: [startTime, open, high, low, close, volume, turnover]
+            rows.append([int(item[0]), item[1], item[2], item[3], item[4], item[5]])
+        return rows[-limit:] if rows else []
+    except Exception:
+        return []
+
+
+def _fetch_klines_kucoin(symbol: str, interval: str, limit: int = 50) -> list:
+    """Fallback OHLCV from KuCoin when Binance + Bybit are unavailable (no auth, no geo-block)."""
+    _KC_INTERVAL_MAP = {"1h": "1hour", "4h": "4hour", "1d": "1day"}
+    kc_interval = _KC_INTERVAL_MAP.get(interval, "1hour")
+    base_sym = symbol.upper().replace("USDT", "-USDT").replace("USDC", "-USDC")
+    if "-" not in base_sym:
+        base_sym = f"{base_sym}-USDT"
+    end_at = int(time.time())
+    start_at = end_at - (limit * 3600 * (4 if interval == "4h" else 24 if interval == "1d" else 1))
+    url = (
+        f"https://api.kucoin.com/api/v1/market/candles"
+        f"?type={kc_interval}&symbol={base_sym}"
+        f"&startAt={start_at}&endAt={end_at}"
+    )
+    try:
+        req = urllib.request.Request(url, headers={"User-Agent": "AlphaEngine/1.0"})
+        with urllib.request.urlopen(req, timeout=10, context=_SSL_CTX) as resp:
+            payload = json.loads(resp.read().decode("utf-8"))
+        if payload.get("code") != "200000":
+            return []
+        rows = []
+        for item in payload.get("data", []):
+            # KuCoin format: [time, open, close, high, low, volume, turnover]
+            rows.append([int(item[0]) * 1000, item[1], item[3], item[4], item[2], item[5]])
+        return rows[-limit:] if rows else []
+    except Exception:
+        return []
+
+
 def _fetch_klines_fallback(symbol: str, interval: str, limit: int = 50) -> list:
-    """Fallback OHLCV from CryptoCompare when Binance is unavailable."""
+    """Fallback OHLCV: try Bybit → KuCoin → CryptoCompare when Binance is unavailable."""
+    # 1. Bybit (fast, no geo-block, no auth)
+    data = _fetch_klines_bybit(symbol, interval, limit)
+    if data:
+        return data
+
+    # 2. KuCoin (good coverage, no geo-block)
+    data = _fetch_klines_kucoin(symbol, interval, limit)
+    if data:
+        return data
+
+    # 3. CryptoCompare (slow, reliable)
     fsym, tsym = _to_cc_symbol(symbol)
     if interval in ("1h", "4h"):
         endpoint = "https://min-api.cryptocompare.com/data/v2/histohour"
@@ -424,6 +488,7 @@ def check_mtf_alignment(symbol: str, direction: str) -> dict:
     klines_1h = _fetch_klines(symbol, "1h", limit=50)
     klines_4h = _fetch_klines(symbol, "4h", limit=50)
     klines_1d = _fetch_klines(symbol, "1d", limit=30)
+    # Fallback chain: Bybit → KuCoin → CryptoCompare (when Binance is geo-blocked)
     if not klines_1h:
         klines_1h = _fetch_klines_fallback(symbol, "1h", limit=50)
     if not klines_4h:

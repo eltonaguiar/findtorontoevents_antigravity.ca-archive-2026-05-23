@@ -515,9 +515,6 @@ def generate_funding_picks() -> list:
 # ─── Portfolio Manager ────────────────────────────────────────────────
 
 def _load_portfolios() -> dict:
-    if PORTFOLIOS_FILE.exists():
-        return json.loads(PORTFOLIOS_FILE.read_text(encoding="utf-8"))
-
     template = {
         "virtual_capital": VIRTUAL_CAPITAL,
         "cash": VIRTUAL_CAPITAL,
@@ -530,20 +527,35 @@ def _load_portfolios() -> dict:
             "current_equity": VIRTUAL_CAPITAL, "total_profit": 0.0,
         },
     }
+
+    ALL_PORTFOLIO_KEYS = [
+        "B_news_sentiment",
+        "C_technical_confluence",
+        "D_funding_contrarian",
+        "E_multi_asset_proven",
+        "F_night_streak_shorts",
+        "G_equity_mean_reversion",
+        "H_forex_carry_reversion",
+        "I_futures_commodity_momentum",
+        "J_etf_rotation",
+        "F_momentum_continuation",
+        "G_atr_compression_breakout",
+    ]
+
+    if PORTFOLIOS_FILE.exists():
+        data = json.loads(PORTFOLIOS_FILE.read_text(encoding="utf-8"))
+        # Back-fill any portfolio keys added after the file was first created
+        portfolios = data.setdefault("portfolios", {})
+        for key in ALL_PORTFOLIO_KEYS:
+            if key not in portfolios:
+                portfolios[key] = json.loads(json.dumps(template))
+                print(f"  [init] Back-filled new portfolio: {key}")
+        return data
+
     return {
         "created_at": datetime.now(timezone.utc).isoformat(),
         "portfolios": {
-            "B_news_sentiment": json.loads(json.dumps(template)),
-            "C_technical_confluence": json.loads(json.dumps(template)),
-            "D_funding_contrarian": json.loads(json.dumps(template)),
-            "E_multi_asset_proven": json.loads(json.dumps(template)),
-            "F_night_streak_shorts": json.loads(json.dumps(template)),
-            "G_equity_mean_reversion": json.loads(json.dumps(template)),
-            "H_forex_carry_reversion": json.loads(json.dumps(template)),
-            "I_futures_commodity_momentum": json.loads(json.dumps(template)),
-            "J_etf_rotation": json.loads(json.dumps(template)),
-            "F_momentum_continuation": json.loads(json.dumps(template)),
-            "G_atr_compression_breakout": json.loads(json.dumps(template)),
+            key: json.loads(json.dumps(template)) for key in ALL_PORTFOLIO_KEYS
         },
     }
 

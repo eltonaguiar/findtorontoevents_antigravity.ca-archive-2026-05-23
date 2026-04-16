@@ -807,7 +807,7 @@ def scan_dune(max_market_picks: int = 15, include_unverified: bool = True) -> tu
     if not api_key:
         print("  [ERROR] DUNE_API_KEY not found. Set it as a Windows env var.")
         print("         Get a free API key at https://dune.com/settings/api")
-        return [], []
+        return {}, []
 
     print("=" * 70)
     print("  DUNE ANALYTICS ON-CHAIN INTELLIGENCE SCANNER")
@@ -950,8 +950,16 @@ def scan_dune(max_market_picks: int = 15, include_unverified: bool = True) -> tu
     return all_data, all_picks
 
 
-def save_dune_results(data: dict, picks: list):
-    """Save Dune results to data files."""
+def save_dune_results(data, picks: list):
+    """Save Dune results to data files.
+
+    ``data`` is normally a dict from ``scan_dune`` but may be an empty list
+    when the scan short-circuits (e.g. missing API key).  Normalise to dict
+    before accessing any keys so callers never hit ``AttributeError``.
+    """
+    if not isinstance(data, dict):
+        data = {}
+
     now_iso = datetime.now(timezone.utc).isoformat()
 
     # Save profiles/data

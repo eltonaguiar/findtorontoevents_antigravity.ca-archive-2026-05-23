@@ -3041,11 +3041,28 @@ def run_generation():
                         _binance_sym = symbol.upper().replace('-USD', 'USDT').replace('-', '')
                         if not _binance_sym.endswith('USDT'):
                             _binance_sym += 'USDT' if 'USD' not in _binance_sym else ''
-                        _kurl = f"https://api.binance.com/api/v3/klines?symbol={_binance_sym}&interval=1d&limit=120"
-                        import urllib.request as _ur
-                        _kreq = _ur.Request(_kurl, headers={"User-Agent": "Mozilla/5.0"})
-                        _kdata = json.loads(_ur.urlopen(_kreq, timeout=10).read())
-                        if _kdata and len(_kdata) >= 50:
+                        # Failover: shared.binance_api (multi-mirror) -> inline mirrors -> yfinance
+                        _kdata = None
+                        try:
+                            from shared.binance_api import binance_get
+                            _kdata = binance_get(
+                                "/api/v3/klines",
+                                params={"symbol": _binance_sym, "interval": "1d", "limit": "120"},
+                            )
+                        except ImportError:
+                            import urllib.request as _ur
+                            for _m in ["https://data-api.binance.vision", "https://api1.binance.com",
+                                       "https://api2.binance.com", "https://api3.binance.com",
+                                       "https://api.binance.com"]:
+                                try:
+                                    _kurl = f"{_m}/api/v3/klines?symbol={_binance_sym}&interval=1d&limit=120"
+                                    _kreq = _ur.Request(_kurl, headers={"User-Agent": "AlphaEngine/2.0"})
+                                    _kdata = json.loads(_ur.urlopen(_kreq, timeout=10).read())
+                                    if _kdata:
+                                        break
+                                except Exception:
+                                    continue
+                        if _kdata and isinstance(_kdata, list) and len(_kdata) >= 50:
                             _garch_symbols_cache[yahoo_sym] = np.array([float(k[4]) for k in _kdata])
                     except Exception:
                         pass

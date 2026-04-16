@@ -3098,11 +3098,17 @@ def _derive_asset_class(
         if v
     )
 
-    # 3. Hard symbol matches.
+    # 3. Hard symbol matches — check ETF and BOND BEFORE equity (they overlap).
+    #    Uses alpha_engine.asset_class canonical sets to avoid classification drift.
+    from alpha_engine.asset_class import ETF_SYMBOLS as _AC_ETF, BOND_SYMBOLS as _AC_BOND
     if stripped_symbol in ("DXY",):
         return "FUTURES"
     if stripped_symbol in ("XAUUSD", "XAGUSD"):
         return "COMMODITY"
+    if stripped_symbol in _AC_BOND:
+        return "BOND"
+    if stripped_symbol in _AC_ETF:
+        return "ETF"
     if stripped_symbol in _KNOWN_EQUITY:
         return "EQUITY"
     # 6-char commodity / forex before *USD crypto suffix (EURUSD is forex, not crypto)

@@ -109,8 +109,8 @@ UNIVERSE = {
     "XLU":   {"name": "Utilities",     "class": "ETF",         "sector": "Utilities"},
     "GLD":   {"name": "Gold ETF",      "class": "ETF",         "sector": "Commodities"},
     "SLV":   {"name": "Silver ETF",    "class": "ETF",         "sector": "Commodities"},
-    "TLT":   {"name": "20+ Yr Treasury","class": "ETF",        "sector": "Bonds"},
-    "HYG":   {"name": "High Yield",    "class": "ETF",         "sector": "Bonds"},
+    "TLT":   {"name": "20+ Yr Treasury","class": "BOND",        "sector": "Bonds"},
+    "HYG":   {"name": "High Yield",    "class": "BOND",        "sector": "Bonds"},
     "DBC":   {"name": "Commodities",   "class": "ETF",         "sector": "Commodities"},
     "SOXX":  {"name": "Semiconductor", "class": "ETF",         "sector": "Technology"},
     "ARKK":  {"name": "ARK Innovation","class": "ETF",         "sector": "Innovation"},
@@ -1429,8 +1429,12 @@ def main():
                         if (price - tp) < 2.0 * (sl - price):
                             tp = price * (1 - _tp_pct)
                 else:
-                    tp = result.get("take_profit", price * (1 + abs(params["tp"])))
-                    sl = price * (1 + params["sl"]) if result["direction"] == "LONG" else price * (1 - params["sl"])
+                    if result["direction"] == "LONG":
+                        tp = result.get("take_profit", price * (1 + abs(params["tp"])))
+                        sl = price * (1 + params["sl"])
+                    else:
+                        tp = result.get("take_profit", price * (1 - abs(params["tp"])))
+                        sl = price * (1 - params["sl"])
 
                 signal = {
                     "strategy": strat_name,

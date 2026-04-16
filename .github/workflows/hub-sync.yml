@@ -16,6 +16,10 @@ jobs:
         with:
           token: ${{ secrets.GH_PAT || github.token }}
 
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
       - name: Collect system data for hub
         run: |
           echo "Hub uses client-side JS (hub/js/consensus_engine.js, hub/js/quality_scorer.js)"
@@ -24,7 +28,7 @@ jobs:
           # Export winning combos if signal_recorder exists
           if [ -f signal_recorder/export_hub_combos.py ]; then
             pip install pandas 2>/dev/null || true
-            python signal_recorder/export_hub_combos.py || echo "Combo export skipped"
+            PYTHONPATH=. python signal_recorder/export_hub_combos.py || echo "::warning::Combo export failed — check signal_recorder module"
           fi
 
       - name: Commit Updates
