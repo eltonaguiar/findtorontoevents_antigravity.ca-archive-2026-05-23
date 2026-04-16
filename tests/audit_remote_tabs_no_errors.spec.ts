@@ -28,6 +28,8 @@ const criticalPatterns = [
 function attachCriticalListeners(page: import('@playwright/test').Page, errors: string[]) {
   page.on('pageerror', (err) => {
     if (/Minified React error #418|418.*HTML/.test(err.message)) return;
+    // Benign: tab switches / in-flight fetch aborts on heavy /audit/ page (not an app bug).
+    if (/aborted a request|AbortError|ERR_ABORTED/i.test(err.message)) return;
     errors.push(`PageError: ${err.message}`);
   });
   page.on('console', (msg) => {

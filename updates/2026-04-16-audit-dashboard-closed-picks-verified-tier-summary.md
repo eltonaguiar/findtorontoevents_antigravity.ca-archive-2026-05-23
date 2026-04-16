@@ -1,7 +1,7 @@
 # Audit dashboard: Closed Picks parity, `getVerifiedTier` fix, and live verification
 
 **Date:** 2026-04-16  
-**Last updated:** 2026-04-16 (rolling — extend this file when new audit-dashboard fixes ship)  
+**Last updated:** 2026-04-16 — non-crypto WR/PnL aggregate alignment (see §3a)  
 **Scope:** Unified Audit Dashboard (`/audit/`) — Active vs Closed pick tables, verified-edge classification, payload shaping, and regression tests.
 
 **Maintenance:** When you fix `/audit/` behavior, add a short subsection under **Fixes** (or **Enhancements**), bump **Last updated**, and add a focused note under **`updates/`** if the change deserves its own file (link it in **Related detail notes**).
@@ -43,6 +43,14 @@ We restored reliable rendering of Active and Closed pick grids, aligned **Closed
 **Change:** Reordered **`audit_dashboard/index.html`** to match **`template.html`**: fill **goldenCombos** and **verifiedStrats** first, then **trackCombos** and **trackStrats**.
 
 **Expected benefit:** Index build always completes; **`init()`** / **`renderPicks()`** succeed after external **`dashboard_data.json`** load; production console clean for this path.
+
+### 3a. Non-crypto aggregate WR / PnL (Ex-killed client recompute)
+
+**Problem:** Aggregate header counted only picks with **non-empty** `asset_class`, so **FOREX** rows like `*=X` with missing class were **dropped** from the aggregate while category cards still counted them. W/L used **`pnl > 0`** instead of **`FLAT_PNL_THRESHOLD` (0.01%)** / **`getResolvedTradePnl`**, diverging from server `compute_non_crypto_performance` and understating or skewing WR vs coin-flip expectations.
+
+**Change:** **`isNonCryptoPickUnified`** + same outcome rules as server/cards; see **`updates/2026-04-16-audit-non-crypto-wr-pnl-measurement-fix.md`**.
+
+**Expected benefit:** Aggregate line matches the non-crypto cards and server bucketing; fewer “broken” sub-40% artifacts driven by **excluded** winning FX volume or mis-bucketed micro-PnL.
 
 ---
 
@@ -105,3 +113,4 @@ $env:VERIFY_REMOTE='1'; npx playwright test tests/audit_remote_tabs_no_errors.sp
 |------|--------|
 | **`updates/2026-04-15-audit-getVerifiedTier-index-corruption.md`** | `getVerifiedTier` merge regression (`idx` before init); deploy / remote test commands. |
 | **`updates/2026-04-16-audit-buildVerifiedEdgeIndex-verifiedStrats-order.md`** | `buildVerifiedEdgeIndex` **trackStrats** vs **verifiedStrats** order; `claude_gainer_1h` / `trackCombos` console errors. |
+| **`updates/2026-04-16-audit-non-crypto-wr-pnl-measurement-fix.md`** | Non-crypto **aggregate** vs **cards** alignment; `FLAT_PNL_THRESHOLD` + symbol heuristics for empty `asset_class`. |

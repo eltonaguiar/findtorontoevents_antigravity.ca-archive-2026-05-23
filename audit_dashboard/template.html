@@ -4306,6 +4306,15 @@ function renderNonCryptoPanel() {
     return false;
   }
 
+  // Align aggregate header + counts with per-card logic and server nc_asset_category_for_pick:
+  // picks with empty asset_class but e.g. EURUSD=X must still count as non-crypto (FOREX).
+  function isNonCryptoPickUnified(pick) {
+    for (var _ci = 0; _ci < categories.length; _ci++) {
+      if (matchCategory(pick, categories[_ci].key)) return true;
+    }
+    return false;
+  }
+
   var hasAnyData = false;
   var cardsHtml = '';
 
@@ -4340,11 +4349,11 @@ function renderNonCryptoPanel() {
       // Recompute stats from client-side filtered list (excludes killed strategies)
       wins = 0; losses = 0; flat = 0; totalPnl = 0;
       catClosed.forEach(function(p) {
-        var pnl = Number(p.pnl_pct || 0);
+        var pnl = getResolvedTradePnl(p);
         var capped = Math.max(-500, Math.min(500, pnl));
         totalPnl += capped;
-        if (pnl > 0) wins++;
-        else if (pnl < 0) losses++;
+        if (pnl > FLAT_PNL_THRESHOLD) wins++;
+        else if (pnl < -FLAT_PNL_THRESHOLD) losses++;
         else flat++;
       });
       resolved = wins + losses + flat;
@@ -4442,20 +4451,22 @@ function renderNonCryptoPanel() {
     var ncWins = 0, ncLosses = 0, ncFlat = 0;
     ncPnl = 0;
     closedPicks.forEach(function(p) {
+      if (!isNonCryptoPickUnified(p)) return;
       var ac = String(p.asset_class || p.category || '').toUpperCase();
-      if (ac === 'CRYPTO' || ac === '' || ac === 'SPORTS') return;
-      var pnl = Number(p.pnl_pct || 0);
+      if (ac === 'CRYPTO' || ac === 'SPORTS') return;
+      var pnl = getResolvedTradePnl(p);
       var capped = Math.max(-500, Math.min(500, pnl));
       ncPnl += capped;
-      if (pnl > 0) ncWins++;
-      else if (pnl < 0) ncLosses++;
+      if (pnl > FLAT_PNL_THRESHOLD) ncWins++;
+      else if (pnl < -FLAT_PNL_THRESHOLD) ncLosses++;
       else ncFlat++;
     });
     ncResolved = ncWins + ncLosses + ncFlat;
     ncWr = ncResolved > 0 ? Math.round(ncWins / ncResolved * 1000) / 10 : null;
     ncActiveTotal = activePicks.filter(function(p) {
       var ac = String(p.asset_class || p.category || '').toUpperCase();
-      return ac !== 'CRYPTO' && ac !== '' && ac !== 'SPORTS';
+      if (ac === 'CRYPTO' || ac === 'SPORTS') return false;
+      return isNonCryptoPickUnified(p);
     }).length;
     ncClosedTotal = ncResolved;
   } else {
