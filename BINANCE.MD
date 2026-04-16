@@ -53,10 +53,10 @@ From `docs/BINANCE_DEPENDENCY_AUDIT.md` (2026-03-24), 4 workflows are BROKEN (si
 
 | Workflow | Script | Status | [skip ci] Added? |
 |----------|--------|--------|------------------|
-| `genome-evolution.yml` | Inline Python | Single endpoint, no fallback | ✅ Yes (multi-line fix) |
-| `live_trading.yml` | `live_trading_bot.py` | Single endpoint, no fallback | ✅ Yes |
-| `real_2hour_challenge.yml` / `2hour_challenge.yml` | `real_2hour_challenge.py` | Single endpoint, no fallback | ✅ Yes (multi-line fix) |
-| `live_spike_trading.yml` | `live_spike_trader.py` | Single endpoint, no fallback | ✅ Yes |
+| `genome-evolution.yml` | Inline Python | **FIXED** — inline mirror list with failover loop | ✅ Yes (multi-line fix) |
+| `live_trading.yml` | `live_trading_bot.py` | **FIXED** — `shared.binance_api` failover | ✅ Yes |
+| `real_2hour_challenge.yml` / `2hour_challenge.yml` | `real_2hour_challenge.py` | **FIXED** — `shared.binance_api` failover | ✅ Yes (multi-line fix) |
+| `live_spike_trading.yml` | `live_spike_trader.py` | **FIXED** — `asyncio.to_thread(binance_get/...)` failover | ✅ Yes |
 
 12 workflows are AT_RISK (Binance with fallback chain) — all now have `[skip ci]`:
 - `alpha-engine-live.yml`, `alpha-engine-fast.yml`, `deploy-riseoftheclaw.yml`
@@ -69,8 +69,8 @@ From `docs/BINANCE_DEPENDENCY_AUDIT.md` (2026-03-24), 4 workflows are BROKEN (si
 - [x] `hyrotrader_enhanced_scoring.py` — **FIXED** — now uses `api_failover.fetch_klines` (5-source chain)
 - [ ] `ensemble_gate.py` — Binance-only for funding rate + OI + volume (needs Bybit/alternative futures fallback)
 - [ ] `mtf_gate.py` — partial (has CryptoCompare, needs Bybit/KuCoin)
-- [ ] Fix 4 BROKEN workflows from original audit — add mirror lists + CoinGecko/KuCoin fallback
-- [ ] Standardize scripts to use `shared/binance_api.py` or `alpha_engine/api_failover.py` instead of inline endpoint lists
+- [x] Fix 4 BROKEN workflows from original audit — added mirror lists + `shared.binance_api` failover (commit TBD)
+- [ ] Standardize remaining scripts to use `shared/binance_api.py` or `alpha_engine/api_failover.py` instead of inline endpoint lists (`ensemble_gate.py`, `mtf_gate.py`, `mega_mutation_live_tracker.py`, `forward_validator.py`)
 - [ ] Add non-Binance fallback to `mega_mutation_live_tracker.py` (line 268)
 - [ ] Add mirrors to `forward_validator.py` line 2714 (low priority, non-critical path)
 

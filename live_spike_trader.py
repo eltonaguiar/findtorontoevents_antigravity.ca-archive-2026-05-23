@@ -8,7 +8,6 @@ import os
 import json
 import time
 import asyncio
-import aiohttp
 from datetime import datetime, timedelta
 from typing import Dict, List, Optional
 import pandas as pd
@@ -17,71 +16,65 @@ import numpy as np
 # Import our spike predictor
 from spike_predictor import SpikePredictor, SpikeSignal, LiveSpikeMonitor
 
+# Failover helpers — tries all Binance mirrors + circuit breaker + Bybit fallback
+from shared.binance_api import binance_get, binance_futures_get
+
 class LiveDataFeed:
-    """Fetches live market data from exchanges"""
+    """Fetches live market data from exchanges (with endpoint failover)."""
     
     def __init__(self):
-        self.session = None
         self.price_cache = {}
         self.last_update = {}
     
-    async def init_session(self):
-        """Initialize aiohttp session"""
-        self.session = aiohttp.ClientSession()
-    
-    async def close(self):
-        """Close session"""
-        if self.session:
-            await self.session.close()
-    
     async def get_binance_price(self, symbol: str) -> Optional[Dict]:
-        """Get current price from Binance"""
+        """Get current price from Binance (with endpoint failover)"""
         try:
-            url = f"https://api.binance.com/api/v3/ticker/24hr?symbol={symbol}"
-            async with self.session.get(url) as response:
-                if response.status == 200:
-                    data = await response.json()
-                    return {
-                        'price': float(data['lastPrice']),
-                        'volume': float(data['volume']),
-                        'price_change': float(data['priceChangePercent']),
-                        'high': float(data['highPrice']),
-                        'low': float(data['lowPrice']),
-                        'timestamp': datetime.utcnow()
-                    }
+            data = await asyncio.to_thread(
+                binance_get, "/api/v3/ticker/24hr", params={"symbol": symbol},
+            )
+            if data:
+                return {
+                    'price': float(data['lastPrice']),
+                    'volume': float(data['volume']),
+                    'price_change': float(data['priceChangePercent']),
+                    'high': float(data['highPrice']),
+                    'low': float(data['lowPrice']),
+                    'timestamp': datetime.utcnow()
+                }
         except Exception as e:
             print(f"Error fetching {symbol}: {e}")
         return None
     
     async def get_binance_klines(self, symbol: str, interval: str = "1m", limit: int = 100) -> Optional[pd.DataFrame]:
-        """Get OHLCV data from Binance"""
+        """Get OHLCV data from Binance (with endpoint failover)"""
         try:
-            url = f"https://api.binance.com/api/v3/klines?symbol={symbol}&interval={interval}&limit={limit}"
-            async with self.session.get(url) as response:
-                if response.status == 200:
-                    data = await response.json()
-                    df = pd.DataFrame(data, columns=[
-                        'timestamp', 'open', 'high', 'low', 'close', 'volume',
-                        'close_time', 'quote_volume', 'trades', 'taker_buy',
-                        'taker_buy_quote', 'ignore'
-                    ])
-                    df['timestamp'] = pd.to_datetime(df['timestamp'], unit='ms')
-                    df[['open', 'high', 'low', 'close', 'volume']] = df[['open', 'high', 'low', 'close', 'volume']].astype(float)
-                    df.set_index('timestamp', inplace=True)
-                    return df
+            data = await asyncio.to_thread(
+                binance_get, "/api/v3/klines",
+                params={"symbol": symbol, "interval": interval, "limit": str(limit)},
+            )
+            if data:
+                df = pd.DataFrame(data, columns=[
+                    'timestamp', 'open', 'high', 'low', 'close', 'volume',
+                    'close_time', 'quote_volume', 'trades', 'taker_buy',
+                    'taker_buy_quote', 'ignore'
+                ])
+                df['timestamp'] = pd.to_datetime(df['timestamp'], unit='ms')
+                df[['open', 'high', 'low', 'close', 'volume']] = df[['open', 'high', 'low', 'close', 'volume']].astype(float)
+                df.set_index('timestamp', inplace=True)
+                return df
         except Exception as e:
             print(f"Error fetching klines for {symbol}: {e}")
         return None
     
     async def get_funding_rate(self, symbol: str) -> Optional[float]:
-        """Get current funding rate for perpetual futures"""
+        """Get current funding rate for perpetual futures (with endpoint failover)"""
         try:
-            url = f"https://fapi.binance.com/fapi/v1/fundingRate?symbol={symbol}&limit=1"
-            async with self.session.get(url) as response:
-                if response.status == 200:
-                    data = await response.json()
-                    if data:
-                        return float(data[0]['fundingRate'])
+            data = await asyncio.to_thread(
+                binance_futures_get, "/fapi/v1/fundingRate",
+                params={"symbol": symbol, "limit": "1"},
+            )
+            if data and isinstance(data, list) and data:
+                return float(data[0]['fundingRate'])
         except Exception as e:
             print(f"Error fetching funding rate: {e}")
         return None
@@ -115,7 +108,7 @@ class AutonomousSpikeTrader:
     
     async def initialize(self):
         """Initialize the trader"""
-        await self.data_feed.init_session()
+        # LiveDataFeed now uses shared.binance_api (no session init needed)
         print("✅ Autonomous Spike Trader initialized")
         print(f"💰 Capital: ${self.capital:,.2f}")
         print(f"📊 Monitoring: {', '.join(self.crypto_assets)}")
@@ -157,12 +150,13 @@ class AutonomousSpikeTrader:
         funding_history = None
         if funding_rate is not None:
             try:
-                url = f"https://fapi.binance.com/fapi/v1/fundingRate?symbol={symbol}&limit=30"
-                async with self.data_feed.session.get(url) as resp:
-                    if resp.status == 200:
-                        data = await resp.json()
-                        funding_history = pd.Series([float(d['fundingRate']) for d in data])
-            except:
+                data = await asyncio.to_thread(
+                    binance_futures_get, "/fapi/v1/fundingRate",
+                    params={"symbol": symbol, "limit": "30"},
+                )
+                if data and isinstance(data, list):
+                    funding_history = pd.Series([float(d['fundingRate']) for d in data])
+            except Exception:
                 pass
         
         # Predict spike
@@ -316,7 +310,7 @@ class AutonomousSpikeTrader:
         """Shutdown the trader"""
         self.running = False
         self.save_results()
-        await self.data_feed.close()
+        # LiveDataFeed no longer uses aiohttp session (no close needed)
         print("\n🛑 Autonomous trader shutdown complete")
 
 # Main execution

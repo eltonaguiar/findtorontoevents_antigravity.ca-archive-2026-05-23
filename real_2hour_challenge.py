@@ -4,8 +4,10 @@ REAL 2-HOUR CHALLENGE - Live Market Data
 Uses actual Binance API for real competition
 """
 
-import requests
 import json
+
+# Failover helper — tries all Binance mirrors + circuit breaker + Bybit fallback
+from shared.binance_api import binance_get, binance_futures_get
 import time
 from datetime import datetime, timedelta
 import pandas as pd
@@ -25,12 +27,13 @@ class RealTimeChallenge:
         self.start_time = None
         
     def get_binance_data(self, symbol: str, interval: str = '1m', limit: int = 100):
-        """Fetch real data from Binance"""
+        """Fetch real data from Binance (with endpoint failover)"""
         try:
-            url = f'https://api.binance.com/api/v3/klines?symbol={symbol}&interval={interval}&limit={limit}'
-            response = requests.get(url, timeout=10)
-            if response.status_code == 200:
-                data = response.json()
+            data = binance_get(
+                "/api/v3/klines",
+                params={"symbol": symbol, "interval": interval, "limit": str(limit)},
+            )
+            if data:
                 df = pd.DataFrame(data, columns=[
                     'timestamp', 'open', 'high', 'low', 'close', 'volume',
                     'close_time', 'quote_volume', 'trades', 'taker_buy',
@@ -45,14 +48,14 @@ class RealTimeChallenge:
         return None
     
     def get_funding_rate(self, symbol: str):
-        """Get funding rate for perpetual futures"""
+        """Get funding rate for perpetual futures (with endpoint failover)"""
         try:
-            url = f'https://fapi.binance.com/fapi/v1/fundingRate?symbol={symbol}&limit=1'
-            response = requests.get(url, timeout=10)
-            if response.status_code == 200:
-                data = response.json()
-                if data:
-                    return float(data[0]['fundingRate'])
+            data = binance_futures_get(
+                "/fapi/v1/fundingRate",
+                params={"symbol": symbol, "limit": "1"},
+            )
+            if data and isinstance(data, list) and data:
+                return float(data[0]['fundingRate'])
         except Exception as e:
             print(f"Error fetching funding: {e}")
         return None

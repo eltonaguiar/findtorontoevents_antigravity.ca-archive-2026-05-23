@@ -22,9 +22,11 @@ import logging
 from datetime import datetime, timedelta
 from typing import Dict, List, Optional, Tuple
 from dataclasses import dataclass, asdict
-import requests
 import pandas as pd
 import numpy as np
+
+# Failover helper — tries all Binance mirrors + circuit breaker + Bybit fallback
+from shared.binance_api import binance_get, binance_futures_get
 
 # Configure logging
 logging.basicConfig(
@@ -75,19 +77,18 @@ class Config:
 # ============================================================================
 
 class DataFetcher:
-    """Fetch live market data from exchanges"""
+    """Fetch live market data from exchanges with automatic endpoint failover."""
     
     def __init__(self):
-        self.base_url = "https://fapi.binance.com"
-        self.spot_url = "https://api.binance.com"
+        pass  # Uses shared.binance_api failover helpers (no single-endpoint dep)
         
     def get_funding_rate(self, symbol: str) -> Dict:
         """Get current funding rate for perpetual futures"""
         try:
-            url = f"{self.base_url}/fapi/v1/fundingRate"
-            params = {'symbol': symbol, 'limit': 1}
-            response = requests.get(url, params=params, timeout=10)
-            data = response.json()
+            data = binance_futures_get(
+                "/fapi/v1/fundingRate",
+                params={"symbol": symbol, "limit": "1"},
+            )
             
             if data:
                 return {
@@ -104,10 +105,12 @@ class DataFetcher:
     def get_order_book(self, symbol: str, limit: int = 100) -> Dict:
         """Get order book data for imbalance calculation"""
         try:
-            url = f"{self.base_url}/fapi/v1/depth"
-            params = {'symbol': symbol, 'limit': limit}
-            response = requests.get(url, params=params, timeout=10)
-            data = response.json()
+            data = binance_futures_get(
+                "/fapi/v1/depth",
+                params={"symbol": symbol, "limit": str(limit)},
+            )
+            if not data:
+                return None
             
             bids = pd.DataFrame(data['bids'], columns=['price', 'qty'], dtype=float)
             asks = pd.DataFrame(data['asks'], columns=['price', 'qty'], dtype=float)
@@ -139,10 +142,10 @@ class DataFetcher:
     def get_liquidation_data(self, symbol: str) -> Dict:
         """Get forced liquidation data"""
         try:
-            url = f"{self.base_url}/fapi/v1/forceOrders"
-            params = {'symbol': symbol, 'limit': 100}
-            response = requests.get(url, params=params, timeout=10)
-            data = response.json()
+            data = binance_futures_get(
+                "/fapi/v1/forceOrders",
+                params={"symbol": symbol, "limit": "100"},
+            )
             
             if isinstance(data, list):
                 long_liq = sum([float(d['executedQty']) for d in data if d['side'] == 'SELL'])
@@ -163,10 +166,12 @@ class DataFetcher:
     def get_24h_stats(self, symbol: str) -> Dict:
         """Get 24h price change and volume"""
         try:
-            url = f"{self.base_url}/fapi/v1/ticker/24hr"
-            params = {'symbol': symbol}
-            response = requests.get(url, params=params, timeout=10)
-            data = response.json()
+            data = binance_futures_get(
+                "/fapi/v1/ticker/24hr",
+                params={"symbol": symbol},
+            )
+            if not data:
+                return None
             
             return {
                 'symbol': symbol,
@@ -186,10 +191,12 @@ class DataFetcher:
     def get_klines(self, symbol: str, interval: str = '1h', limit: int = 100) -> pd.DataFrame:
         """Get candlestick data for technical analysis"""
         try:
-            url = f"{self.base_url}/fapi/v1/klines"
-            params = {'symbol': symbol, 'interval': interval, 'limit': limit}
-            response = requests.get(url, params=params, timeout=10)
-            data = response.json()
+            data = binance_futures_get(
+                "/fapi/v1/klines",
+                params={"symbol": symbol, "interval": interval, "limit": str(limit)},
+            )
+            if not data:
+                return pd.DataFrame()
             
             df = pd.DataFrame(data, columns=[
                 'timestamp', 'open', 'high', 'low', 'close', 'volume',

@@ -44,24 +44,44 @@ jobs:
       - name: Refresh price data
         run: |
           python -c "
-          import sqlite3, json, urllib.request, time
+          import sqlite3, json, urllib.request, time, os
           symbols = ['BTC/USDT','ETH/USDT','SOL/USDT','DOGE/USDT','XRP/USDT',
                      'ADA/USDT','DOT/USDT','AVAX/USDT','LINK/USDT','MATIC/USDT']
+          # Mirror list with failover — data-api.binance.vision is not geo-blocked
+          bases = [
+              'https://data-api.binance.vision',
+              'https://api1.binance.com',
+              'https://api2.binance.com',
+              'https://api3.binance.com',
+              'https://api.binance.com',
+              'https://api.binance.us',
+          ]
+          # In GitHub Actions, prefer non-geo-blocked endpoints
+          if os.environ.get('GITHUB_ACTIONS'):
+              bases = [b for b in bases if b not in ('https://api.binance.com',)] + ['https://api.binance.com']
           conn = sqlite3.connect('crypto_data.db')
           conn.execute('''CREATE TABLE IF NOT EXISTS klines (
               pair TEXT, timestamp TEXT, open REAL, high REAL, low REAL, close REAL, volume REAL,
               PRIMARY KEY (pair, timestamp))''')
           for sym in symbols:
               api_sym = sym.replace('/','')
-              url = f'https://api.binance.com/api/v3/klines?symbol={api_sym}&interval=1h&limit=1000'
-              try:
-                  data = json.loads(urllib.request.urlopen(url, timeout=15).read())
-                  rows = [(sym, str(int(d[0])), float(d[1]), float(d[2]), float(d[3]), float(d[4]), float(d[5])) for d in data]
-                  conn.executemany('INSERT OR REPLACE INTO klines VALUES (?,?,?,?,?,?,?)', rows)
-                  conn.commit()
-                  print(f' Updated {sym}: {len(rows)} bars')
-              except Exception as e:
-                  print(f' SKIP {sym}: {e}')
+              fetched = False
+              for base in bases:
+                  url = f'{base}/api/v3/klines?symbol={api_sym}&interval=1h&limit=1000'
+                  try:
+                      req = urllib.request.Request(url, headers={'User-Agent': 'GenomeEvolution/1.0'})
+                      data = json.loads(urllib.request.urlopen(req, timeout=15).read())
+                      rows = [(sym, str(int(d[0])), float(d[1]), float(d[2]), float(d[3]), float(d[4]), float(d[5])) for d in data]
+                      conn.executemany('INSERT OR REPLACE INTO klines VALUES (?,?,?,?,?,?,?)', rows)
+                      conn.commit()
+                      print(f' Updated {sym}: {len(rows)} bars (via {base})')
+                      fetched = True
+                      break
+                  except Exception as e:
+                      print(f'   {base} failed for {sym}: {e}')
+                      continue
+              if not fetched:
+                  print(f' SKIP {sym}: all endpoints failed')
               time.sleep(0.5)
           conn.close()
           "
