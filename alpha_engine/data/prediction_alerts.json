@@ -1,10 +1,16 @@
 {
   "alerts": [
     {
+      "type": "MODEL_FLAT",
+      "severity": "WARNING",
+      "message": "Prediction variance 0.0060 < 0.01 -- model not discriminating between good and bad picks",
+      "timestamp": "2026-04-16T21:00:19.359896+00:00"
+    },
+    {
       "type": "PSI_SHIFT",
       "severity": "CRITICAL",
-      "message": "PSI = 1.110 (threshold 0.2) -- prediction distribution has shifted significantly, retrain needed",
-      "timestamp": "2026-04-16T20:10:48.663889+00:00"
+      "message": "PSI = 0.761 (threshold 0.2) -- prediction distribution has shifted significantly, retrain needed",
+      "timestamp": "2026-04-16T21:00:19.359896+00:00"
     },
     {
       "type": "CONSECUTIVE_LOSSES",
@@ -12,7 +18,7 @@
       "message": "Strategy 'quan_engine_position' has 26 consecutive losses -- should be auto-paused for 24h (verify risk_controls.py)",
       "strategy": "quan_engine_position",
       "streak": 26,
-      "timestamp": "2026-04-16T20:10:49.076448+00:00"
+      "timestamp": "2026-04-16T21:00:19.863083+00:00"
     },
     {
       "type": "CONSECUTIVE_LOSSES",
@@ -20,7 +26,7 @@
       "message": "Strategy 'quan_engine_swing' has 33 consecutive losses -- should be auto-paused for 24h (verify risk_controls.py)",
       "strategy": "quan_engine_swing",
       "streak": 33,
-      "timestamp": "2026-04-16T20:10:49.076487+00:00"
+      "timestamp": "2026-04-16T21:00:19.863125+00:00"
     },
     {
       "type": "CONSECUTIVE_LOSSES",
@@ -28,7 +34,7 @@
       "message": "Strategy 'stochrsi_macd_combo' has 11 consecutive losses -- should be auto-paused for 24h (verify risk_controls.py)",
       "strategy": "stochrsi_macd_combo",
       "streak": 11,
-      "timestamp": "2026-04-16T20:10:49.076527+00:00"
+      "timestamp": "2026-04-16T21:00:19.863168+00:00"
     },
     {
       "type": "HERDING_BEHAVIOR",
@@ -36,7 +42,7 @@
       "message": "15 consecutive LONG trades system-wide -- possible herding / directional bias",
       "direction": "LONG",
       "streak": 15,
-      "timestamp": "2026-04-16T20:10:49.076942+00:00"
+      "timestamp": "2026-04-16T21:00:19.863597+00:00"
     }
   ],
   "summary": {
@@ -52,9 +58,9 @@
     "center_line": null
   },
   "prediction_dist": {
-    "psi": 1.1098,
-    "mean_shift": 0.0405,
-    "current_var": 0.0107
+    "psi": 0.7614,
+    "mean_shift": 0.037,
+    "current_var": 0.006
   },
-  "updated_at": "2026-04-16T20:10:48.663889+00:00"
+  "updated_at": "2026-04-16T21:00:19.359896+00:00"
 }
