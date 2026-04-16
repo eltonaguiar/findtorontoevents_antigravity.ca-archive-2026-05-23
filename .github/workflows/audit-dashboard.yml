@@ -59,6 +59,7 @@ name: Unified Audit Dashboard
       # --- Commit/push helpers ---
       - '.github/scripts/assert_no_conflict_markers.sh'
       - '.github/scripts/safe_push.sh'
+      - '.github/scripts/verify_dashboard_publish_consistency.py'
       # --- Strategy & workflow ---
       - 'paper_trading/strategies/**'
       - '.github/workflows/audit-dashboard.yml'
@@ -531,38 +532,8 @@ jobs:
               echo "HEAD changed after rebase ($head_before_rebase → $head_after_rebase), re-running generator"
               python -m audit_trail.dashboard_generator 2>/dev/null || echo "Generator re-run failed (non-fatal)"
               git add audit_dashboard/index.html audit_dashboard/data/dashboard_data.json audit_trail/data/dashboard_payload.json 2>/dev/null || true
-              # Single-writer consistency gate
-              python3 - <<'PYEOF'
-              import json
-              from pathlib import Path
-              payload_path = Path("audit_trail/data/dashboard_payload.json")
-              dashboard_path = Path("audit_dashboard/data/dashboard_data.json")
-              if not payload_path.exists() or not dashboard_path.exists():
-                  raise SystemExit("Missing dashboard JSON artifact(s) after regeneration")
-              payload = json.loads(payload_path.read_text(encoding="utf-8"))
-              dashboard = json.loads(dashboard_path.read_text(encoding="utf-8"))
-              if payload != dashboard:
-                  pa = len((payload.get("picks") or {}).get("active") or [])
-                  da = len((dashboard.get("picks") or {}).get("active") or [])
-                  raise SystemExit(
-                      f"Generated JSON mismatch: payload active={pa}, dashboard_data active={da}. "
-                      "Refusing to commit mixed-generation artifacts."
-                  )
-              active = (payload.get("picks") or {}).get("active") or []
-              missing_source = sum(1 for p in active if not ((p.get("source") or p.get("source_system") or "").strip()))
-              missing_system = sum(1 for p in active if not ((p.get("system") or p.get("source_subsystem") or p.get("source_system") or "").strip()))
-              summary = payload.get("summary") or {}
-              if "portfolio_uniqueness" not in summary:
-                  raise SystemExit("Missing summary.portfolio_uniqueness in generated payload")
-              if missing_source or missing_system:
-                  raise SystemExit(
-                      f"Missing attribution fields in active picks: source={missing_source}, system={missing_system}"
-                  )
-              print(
-                  f"Publish consistency OK: active={len(active)} "
-                  f"portfolio_uniqueness=present missing_source={missing_source} missing_system={missing_system}"
-              )
-              PYEOF
+              # Single-writer consistency gate (script file avoids bash heredoc + YAML indent bug)
+              python3 .github/scripts/verify_dashboard_publish_consistency.py
               # Safety check: fail if conflict markers remain
               if grep -rq '<<<<<<' audit_dashboard/index.html 2>/dev/null; then
                 echo "Conflict markers found in index.html — regenerating"
