@@ -3,22 +3,102 @@
     {
       "type": "MODEL_FLAT",
       "severity": "WARNING",
-      "message": "Prediction variance 0.0095 < 0.01 -- model not discriminating between good and bad picks",
-      "timestamp": "2026-04-16T08:58:55.790813+00:00"
+      "message": "Prediction variance 0.0062 < 0.01 -- model not discriminating between good and bad picks",
+      "timestamp": "2026-04-16T09:54:39.398226+00:00"
     },
     {
       "type": "PSI_SHIFT",
       "severity": "CRITICAL",
-      "message": "PSI = 0.723 (threshold 0.2) -- prediction distribution has shifted significantly, retrain needed",
-      "timestamp": "2026-04-16T08:58:55.790813+00:00"
+      "message": "PSI = 1.750 (threshold 0.2) -- prediction distribution has shifted significantly, retrain needed",
+      "timestamp": "2026-04-16T09:54:39.398226+00:00"
+    },
+    {
+      "type": "OUT_OF_DISTRIBUTION",
+      "severity": "WARNING",
+      "message": "RENDERUSDT (ml_enhanced_RENDERUSDT_1h_D_ensemble_stack) is OOD -- 3 features beyond 3.0 sigma, confidence reduced by 0.05",
+      "symbol": "RENDERUSDT",
+      "strategy": "ml_enhanced_RENDERUSDT_1h_D_ensemble_stack",
+      "timestamp": "2026-04-16T09:54:39.409866+00:00"
+    },
+    {
+      "type": "OUT_OF_DISTRIBUTION",
+      "severity": "WARNING",
+      "message": "ETHUSDT (drawdown_recovery_rsi_eth) is OOD -- 2 features beyond 3.0 sigma, confidence reduced by 0.05",
+      "symbol": "ETHUSDT",
+      "strategy": "drawdown_recovery_rsi_eth",
+      "timestamp": "2026-04-16T09:54:39.429336+00:00"
+    },
+    {
+      "type": "OUT_OF_DISTRIBUTION",
+      "severity": "WARNING",
+      "message": "CADJPY=X (forex_carry_momentum) is OOD -- 2 features beyond 3.0 sigma, confidence reduced by 0.05",
+      "symbol": "CADJPY=X",
+      "strategy": "forex_carry_momentum",
+      "timestamp": "2026-04-16T09:54:39.551150+00:00"
+    },
+    {
+      "type": "OUT_OF_DISTRIBUTION",
+      "severity": "WARNING",
+      "message": "ZKUSDT (ml_enhanced_ZKUSDT_4h_D_ensemble_stack) is OOD -- 2 features beyond 3.0 sigma, confidence reduced by 0.05",
+      "symbol": "ZKUSDT",
+      "strategy": "ml_enhanced_ZKUSDT_4h_D_ensemble_stack",
+      "timestamp": "2026-04-16T09:54:39.580320+00:00"
+    },
+    {
+      "type": "OUT_OF_DISTRIBUTION",
+      "severity": "WARNING",
+      "message": "TONUSDT (ml_enhanced_TONUSDT_4h_D_ensemble_stack) is OOD -- 2 features beyond 3.0 sigma, confidence reduced by 0.05",
+      "symbol": "TONUSDT",
+      "strategy": "ml_enhanced_TONUSDT_4h_D_ensemble_stack",
+      "timestamp": "2026-04-16T09:54:39.585183+00:00"
+    },
+    {
+      "type": "OUT_OF_DISTRIBUTION",
+      "severity": "WARNING",
+      "message": "DYDXUSDT (ml_enhanced_DYDXUSDT_15m_D_ensemble_stack) is OOD -- 3 features beyond 3.0 sigma, confidence reduced by 0.05",
+      "symbol": "DYDXUSDT",
+      "strategy": "ml_enhanced_DYDXUSDT_15m_D_ensemble_stack",
+      "timestamp": "2026-04-16T09:54:39.590017+00:00"
+    },
+    {
+      "type": "OUT_OF_DISTRIBUTION",
+      "severity": "WARNING",
+      "message": "USDJPY=X (forex_carry_momentum) is OOD -- 2 features beyond 3.0 sigma, confidence reduced by 0.05",
+      "symbol": "USDJPY=X",
+      "strategy": "forex_carry_momentum",
+      "timestamp": "2026-04-16T09:54:39.614306+00:00"
+    },
+    {
+      "type": "OUT_OF_DISTRIBUTION",
+      "severity": "WARNING",
+      "message": "CADJPY=X (forex_carry_momentum) is OOD -- 2 features beyond 3.0 sigma, confidence reduced by 0.05",
+      "symbol": "CADJPY=X",
+      "strategy": "forex_carry_momentum",
+      "timestamp": "2026-04-16T09:54:39.619146+00:00"
+    },
+    {
+      "type": "OUT_OF_DISTRIBUTION",
+      "severity": "WARNING",
+      "message": "EURJPY=X (ig_contrarian_sentiment) is OOD -- 2 features beyond 3.0 sigma, confidence reduced by 0.05",
+      "symbol": "EURJPY=X",
+      "strategy": "ig_contrarian_sentiment",
+      "timestamp": "2026-04-16T09:54:39.633592+00:00"
     },
     {
       "type": "CONSECUTIVE_LOSSES",
       "severity": "CRITICAL",
-      "message": "Strategy 'quan_engine_position' has 12 consecutive losses -- should be auto-paused for 24h (verify risk_controls.py)",
-      "strategy": "quan_engine_position",
-      "streak": 12,
-      "timestamp": "2026-04-16T08:58:55.973941+00:00"
+      "message": "Strategy 'quan_engine_scalp' has 15 consecutive losses -- should be auto-paused for 24h (verify risk_controls.py)",
+      "strategy": "quan_engine_scalp",
+      "streak": 15,
+      "timestamp": "2026-04-16T09:54:39.870019+00:00"
+    },
+    {
+      "type": "CONSECUTIVE_LOSSES",
+      "severity": "CRITICAL",
+      "message": "Strategy 'quan_engine_swing' has 21 consecutive losses -- should be auto-paused for 24h (verify risk_controls.py)",
+      "strategy": "quan_engine_swing",
+      "streak": 21,
+      "timestamp": "2026-04-16T09:54:39.870043+00:00"
     },
     {
       "type": "CONSECUTIVE_LOSSES",
@@ -26,33 +106,25 @@
       "message": "Strategy 'stochrsi_macd_combo' has 11 consecutive losses -- should be auto-paused for 24h (verify risk_controls.py)",
       "strategy": "stochrsi_macd_combo",
       "streak": 11,
-      "timestamp": "2026-04-16T08:58:55.973992+00:00"
-    },
-    {
-      "type": "CONSECUTIVE_LOSSES",
-      "severity": "CRITICAL",
-      "message": "Strategy 'unknown' has 9 consecutive losses -- should be auto-paused for 24h (verify risk_controls.py)",
-      "strategy": "unknown",
-      "streak": 9,
-      "timestamp": "2026-04-16T08:58:55.974446+00:00"
+      "timestamp": "2026-04-16T09:54:39.870074+00:00"
     }
   ],
   "summary": {
-    "total_alerts": 5,
+    "total_alerts": 14,
     "critical": 4,
-    "warning": 1,
+    "warning": 10,
     "info": 0,
     "sizing_multiplier": 0.5
   },
   "spc": {
     "status": "NORMAL",
-    "rolling_wr": 0.2,
-    "center_line": 0.2953
+    "rolling_wr": 0.4,
+    "center_line": 0.2886
   },
   "prediction_dist": {
-    "psi": 0.723,
-    "mean_shift": 0.002,
-    "current_var": 0.0095
+    "psi": 1.7498,
+    "mean_shift": 0.0694,
+    "current_var": 0.0062
   },
-  "updated_at": "2026-04-16T08:58:55.790813+00:00"
+  "updated_at": "2026-04-16T09:54:39.398226+00:00"
 }
