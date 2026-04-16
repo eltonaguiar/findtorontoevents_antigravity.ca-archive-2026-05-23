@@ -1,66 +1,188 @@
 {
   "alerts": [
     {
-      "type": "MODEL_FLAT",
-      "severity": "WARNING",
-      "message": "Prediction variance 0.0060 < 0.01 -- model not discriminating between good and bad picks",
-      "timestamp": "2026-04-16T21:00:19.359896+00:00"
-    },
-    {
       "type": "PSI_SHIFT",
       "severity": "CRITICAL",
-      "message": "PSI = 0.761 (threshold 0.2) -- prediction distribution has shifted significantly, retrain needed",
-      "timestamp": "2026-04-16T21:00:19.359896+00:00"
+      "message": "PSI = 1.340 (threshold 0.2) -- prediction distribution has shifted significantly, retrain needed",
+      "timestamp": "2026-04-16T22:23:35.173274+00:00"
     },
     {
-      "type": "CONSECUTIVE_LOSSES",
-      "severity": "CRITICAL",
-      "message": "Strategy 'quan_engine_position' has 26 consecutive losses -- should be auto-paused for 24h (verify risk_controls.py)",
-      "strategy": "quan_engine_position",
-      "streak": 26,
-      "timestamp": "2026-04-16T21:00:19.863083+00:00"
-    },
-    {
-      "type": "CONSECUTIVE_LOSSES",
-      "severity": "CRITICAL",
-      "message": "Strategy 'quan_engine_swing' has 33 consecutive losses -- should be auto-paused for 24h (verify risk_controls.py)",
-      "strategy": "quan_engine_swing",
-      "streak": 33,
-      "timestamp": "2026-04-16T21:00:19.863125+00:00"
-    },
-    {
-      "type": "CONSECUTIVE_LOSSES",
-      "severity": "CRITICAL",
-      "message": "Strategy 'stochrsi_macd_combo' has 11 consecutive losses -- should be auto-paused for 24h (verify risk_controls.py)",
-      "strategy": "stochrsi_macd_combo",
-      "streak": 11,
-      "timestamp": "2026-04-16T21:00:19.863168+00:00"
-    },
-    {
-      "type": "HERDING_BEHAVIOR",
+      "type": "OUT_OF_DISTRIBUTION",
       "severity": "WARNING",
-      "message": "15 consecutive LONG trades system-wide -- possible herding / directional bias",
-      "direction": "LONG",
-      "streak": 15,
-      "timestamp": "2026-04-16T21:00:19.863597+00:00"
+      "message": "JTOUSDT (ml_enhanced_JTOUSDT_1d_B_lightgbm) is OOD -- 2 features beyond 3.0 sigma, confidence reduced by 0.05",
+      "symbol": "JTOUSDT",
+      "strategy": "ml_enhanced_JTOUSDT_1d_B_lightgbm",
+      "timestamp": "2026-04-16T22:23:35.179899+00:00"
+    },
+    {
+      "type": "OUT_OF_DISTRIBUTION",
+      "severity": "WARNING",
+      "message": "ZKUSDT (ml_enhanced_ZKUSDT_4h_D_ensemble_stack) is OOD -- 2 features beyond 3.0 sigma, confidence reduced by 0.05",
+      "symbol": "ZKUSDT",
+      "strategy": "ml_enhanced_ZKUSDT_4h_D_ensemble_stack",
+      "timestamp": "2026-04-16T22:23:35.180702+00:00"
+    },
+    {
+      "type": "OUT_OF_DISTRIBUTION",
+      "severity": "WARNING",
+      "message": "ZW=F (cot_positioning) is OOD -- 2 features beyond 3.0 sigma, confidence reduced by 0.05",
+      "symbol": "ZW=F",
+      "strategy": "cot_positioning",
+      "timestamp": "2026-04-16T22:23:35.189952+00:00"
+    },
+    {
+      "type": "OUT_OF_DISTRIBUTION",
+      "severity": "WARNING",
+      "message": "EURJPY=X (ig_contrarian_sentiment) is OOD -- 2 features beyond 3.0 sigma, confidence reduced by 0.05",
+      "symbol": "EURJPY=X",
+      "strategy": "ig_contrarian_sentiment",
+      "timestamp": "2026-04-16T22:23:35.190741+00:00"
+    },
+    {
+      "type": "OUT_OF_DISTRIBUTION",
+      "severity": "WARNING",
+      "message": "AUDJPY=X (myfxbook_retail_contrarian) is OOD -- 2 features beyond 3.0 sigma, confidence reduced by 0.05",
+      "symbol": "AUDJPY=X",
+      "strategy": "myfxbook_retail_contrarian",
+      "timestamp": "2026-04-16T22:23:35.192292+00:00"
+    },
+    {
+      "type": "OUT_OF_DISTRIBUTION",
+      "severity": "WARNING",
+      "message": "ZW=F (cta_commodity_momentum_term) is OOD -- 2 features beyond 3.0 sigma, confidence reduced by 0.05",
+      "symbol": "ZW=F",
+      "strategy": "cta_commodity_momentum_term",
+      "timestamp": "2026-04-16T22:23:35.193074+00:00"
+    },
+    {
+      "type": "OUT_OF_DISTRIBUTION",
+      "severity": "WARNING",
+      "message": "NG=F (cot_positioning) is OOD -- 2 features beyond 3.0 sigma, confidence reduced by 0.05",
+      "symbol": "NG=F",
+      "strategy": "cot_positioning",
+      "timestamp": "2026-04-16T22:23:35.196152+00:00"
+    },
+    {
+      "type": "OUT_OF_DISTRIBUTION",
+      "severity": "WARNING",
+      "message": "USDCAD=X (ig_contrarian_sentiment) is OOD -- 2 features beyond 3.0 sigma, confidence reduced by 0.05",
+      "symbol": "USDCAD=X",
+      "strategy": "ig_contrarian_sentiment",
+      "timestamp": "2026-04-16T22:23:35.200004+00:00"
+    },
+    {
+      "type": "OUT_OF_DISTRIBUTION",
+      "severity": "WARNING",
+      "message": "GBPJPY=X (ig_contrarian_sentiment) is OOD -- 2 features beyond 3.0 sigma, confidence reduced by 0.05",
+      "symbol": "GBPJPY=X",
+      "strategy": "ig_contrarian_sentiment",
+      "timestamp": "2026-04-16T22:23:35.200780+00:00"
+    },
+    {
+      "type": "OUT_OF_DISTRIBUTION",
+      "severity": "WARNING",
+      "message": "EURGBP=X (ig_contrarian_sentiment) is OOD -- 2 features beyond 3.0 sigma, confidence reduced by 0.05",
+      "symbol": "EURGBP=X",
+      "strategy": "ig_contrarian_sentiment",
+      "timestamp": "2026-04-16T22:23:35.201555+00:00"
+    },
+    {
+      "type": "OUT_OF_DISTRIBUTION",
+      "severity": "WARNING",
+      "message": "ZW=F (cftc_cot_commercial_signal) is OOD -- 2 features beyond 3.0 sigma, confidence reduced by 0.05",
+      "symbol": "ZW=F",
+      "strategy": "cftc_cot_commercial_signal",
+      "timestamp": "2026-04-16T22:23:35.202318+00:00"
+    },
+    {
+      "type": "OUT_OF_DISTRIBUTION",
+      "severity": "WARNING",
+      "message": "AUDUSD=X (myfxbook_retail_contrarian) is OOD -- 2 features beyond 3.0 sigma, confidence reduced by 0.05",
+      "symbol": "AUDUSD=X",
+      "strategy": "myfxbook_retail_contrarian",
+      "timestamp": "2026-04-16T22:23:35.203092+00:00"
+    },
+    {
+      "type": "OUT_OF_DISTRIBUTION",
+      "severity": "WARNING",
+      "message": "EURJPY=X (myfxbook_retail_contrarian) is OOD -- 2 features beyond 3.0 sigma, confidence reduced by 0.05",
+      "symbol": "EURJPY=X",
+      "strategy": "myfxbook_retail_contrarian",
+      "timestamp": "2026-04-16T22:23:35.203863+00:00"
+    },
+    {
+      "type": "OUT_OF_DISTRIBUTION",
+      "severity": "WARNING",
+      "message": "CL=F (cftc_cot_commercial_signal) is OOD -- 2 features beyond 3.0 sigma, confidence reduced by 0.05",
+      "symbol": "CL=F",
+      "strategy": "cftc_cot_commercial_signal",
+      "timestamp": "2026-04-16T22:23:35.204636+00:00"
+    },
+    {
+      "type": "OUT_OF_DISTRIBUTION",
+      "severity": "WARNING",
+      "message": "EURUSD=X (myfxbook_retail_contrarian) is OOD -- 2 features beyond 3.0 sigma, confidence reduced by 0.05",
+      "symbol": "EURUSD=X",
+      "strategy": "myfxbook_retail_contrarian",
+      "timestamp": "2026-04-16T22:23:35.205394+00:00"
+    },
+    {
+      "type": "OUT_OF_DISTRIBUTION",
+      "severity": "WARNING",
+      "message": "ZS=F (cot_positioning) is OOD -- 2 features beyond 3.0 sigma, confidence reduced by 0.05",
+      "symbol": "ZS=F",
+      "strategy": "cot_positioning",
+      "timestamp": "2026-04-16T22:23:35.206929+00:00"
+    },
+    {
+      "type": "OUT_OF_DISTRIBUTION",
+      "severity": "WARNING",
+      "message": "CT=F (cot_positioning) is OOD -- 2 features beyond 3.0 sigma, confidence reduced by 0.05",
+      "symbol": "CT=F",
+      "strategy": "cot_positioning",
+      "timestamp": "2026-04-16T22:23:35.207703+00:00"
+    },
+    {
+      "type": "OUT_OF_DISTRIBUTION",
+      "severity": "WARNING",
+      "message": "NQ=F (futures_bb_mean_reversion) is OOD -- 2 features beyond 3.0 sigma, confidence reduced by 0.05",
+      "symbol": "NQ=F",
+      "strategy": "futures_bb_mean_reversion",
+      "timestamp": "2026-04-16T22:23:35.208474+00:00"
+    },
+    {
+      "type": "OUT_OF_DISTRIBUTION",
+      "severity": "WARNING",
+      "message": "CT=F (futures_bb_mean_reversion) is OOD -- 2 features beyond 3.0 sigma, confidence reduced by 0.05",
+      "symbol": "CT=F",
+      "strategy": "futures_bb_mean_reversion",
+      "timestamp": "2026-04-16T22:23:35.209248+00:00"
+    },
+    {
+      "type": "CONSECUTIVE_LOSSES",
+      "severity": "CRITICAL",
+      "message": "Strategy 'quan_engine_swing' has 21 consecutive losses -- should be auto-paused for 24h (verify risk_controls.py)",
+      "strategy": "quan_engine_swing",
+      "streak": 21,
+      "timestamp": "2026-04-16T22:23:35.212244+00:00"
     }
   ],
   "summary": {
-    "total_alerts": 5,
-    "critical": 4,
-    "warning": 1,
+    "total_alerts": 21,
+    "critical": 2,
+    "warning": 19,
     "info": 0,
     "sizing_multiplier": 0.5
   },
   "spc": {
-    "status": "ERROR",
-    "rolling_wr": null,
-    "center_line": null
+    "status": "NORMAL",
+    "rolling_wr": 0.45,
+    "center_line": 0.286
   },
   "prediction_dist": {
-    "psi": 0.7614,
+    "psi": 1.3402,
     "mean_shift": 0.037,
-    "current_var": 0.006
+    "current_var": 0.0129
   },
-  "updated_at": "2026-04-16T21:00:19.359896+00:00"
+  "updated_at": "2026-04-16T22:23:35.173274+00:00"
 }
