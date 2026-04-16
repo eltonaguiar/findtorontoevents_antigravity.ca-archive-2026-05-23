@@ -268,12 +268,11 @@ class EnhancedDataFetcher:
         def _fetch():
             exchange_class = getattr(ccxt, exchange_name)
             exchange = exchange_class({'enableRateLimit': True})
-            
+
             # Format symbol for exchange
-            if '/' not in symbol:
-                symbol = f"{symbol[:-4]}/{symbol[-4:]}"  # BTCUSDT -> BTC/USDT
-            
-            ohlcv = exchange.fetch_ohlcv(symbol, timeframe, limit=limit)
+            formatted_symbol = symbol if '/' in symbol else f"{symbol[:-4]}/{symbol[-4:]}"  # BTCUSDT -> BTC/USDT
+
+            ohlcv = exchange.fetch_ohlcv(formatted_symbol, timeframe, limit=limit)
             
             if not ohlcv:
                 raise ValueError("Empty OHLCV data")
