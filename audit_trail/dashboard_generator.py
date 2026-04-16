@@ -491,6 +491,30 @@ _STRATEGY_BT_ALIAS_TO_CANONICAL: dict[str, str] = {
 }
 
 
+
+# ── ML strategy grouping ──
+# ML sub-strategies like "ml_enhanced_BTCUSDT_1h_B_lightgbm" have only 1-2 trades
+# each, making individual forward stats meaningless. We group them into
+# "ml_enhanced_group" (and similar) so picks inherit meaningful aggregate stats.
+_ML_GROUP_PATTERNS: list[tuple[re.Pattern, str]] = [
+    (re.compile(r"^ml_enhanced_", re.IGNORECASE), "ml_enhanced_group"),
+    (re.compile(r"^ml_crypto_predictor", re.IGNORECASE), "ml_crypto_predictor_group"),
+]
+
+
+def _ml_group_name(strategy: str) -> str | None:
+    """Return the ML group name for an ML sub-strategy, or None if not an ML strat.
+
+    E.g. "ml_enhanced_BTCUSDT_1h_B_lightgbm" -> "ml_enhanced_group".
+    """
+    if not strategy:
+        return None
+    for pat, group in _ML_GROUP_PATTERNS:
+        if pat.match(strategy):
+            return group
+    return None
+
+
 def _normalize_strategy_tooltip_key(name: str) -> str:
     """Match audit_dashboard/template.html normalizeStrategyName (collapse _- and space)."""
     if not name:
@@ -520,6 +544,12 @@ def _leaderboard_name_candidates_for_pick(pick: dict, strat_name: str) -> list[s
         alias = _STRATEGY_BT_ALIAS_TO_CANONICAL.get(key)
         if alias:
             add(alias)
+    # ML group fallback: if strategy is an ML sub-strategy,
+    # also try the ML group name (e.g. "ml_enhanced_group")
+    ml_group = _ml_group_name(strat_name)
+    if ml_group:
+        add(ml_group)
+
     return out
 
 
@@ -8771,6 +8801,142 @@ def collect_strategy_leaderboard(active, closed):
     for sys_key, s in sys_strat_rows.items():
         _finalize_row(s["strategy"], s, _sys_strat_picks, _sys_strat_trades, key=sys_key)
 
+    # ── ML group aggregation ──
+    # ML sub-strategies (ml_enhanced_*) each have only 1-2 trades, making their
+    # individual forward stats meaningless. We aggregate them into group rows
+    # (e.g. "ml_enhanced_group") so picks can inherit meaningful composite stats.
+    _ml_group_agg: dict[str, dict] = {}  # group_name -> aggregated row
+    for r in result:
+        gname = _ml_group_name(r.get("strategy", ""))
+        if not gname:
+            continue
+        if gname not in _ml_group_agg:
+            _ml_group_agg[gname] = {
+                "strategy": gname,
+                "source_system": "",
+                "bt_wr": None, "bt_trades": 0, "bt_sharpe": None,
+                "bt_pf": None, "bt_return": None, "bt_verdict": "",
+                "bt_oos_wr": None, "bt_symbols_profitable": 0, "bt_symbols_tested": 0,
+                "fwd_wr": None, "fwd_trades": 0, "fwd_wins": 0, "fwd_losses": 0,
+                "fwd_avg_pnl": 0.0, "fwd_total_pnl": 0.0,
+                "fwd_avg_win": 0.0, "fwd_avg_loss": 0.0,
+                "fwd_pf": None, "fwd_expectancy": None, "fwd_csr": None,
+                "fwd_max_dd": 0.0,
+                "omega_ratio": None, "tail_ratio": None,
+                "_win_pnl": 0.0, "_loss_pnl": 0.0,
+                "_pnl_series": [],
+                "_trades_series": [],
+                "systems": set(), "portfolio_type": "ml_group",
+                "active_picks": 0, "_is_ml_group": True,
+                "_child_strategies": [],
+            }
+        g = _ml_group_agg[gname]
+        # Accumulate forward stats
+        g["fwd_trades"] += r.get("fwd_trades", 0) or 0
+        g["fwd_wins"] += r.get("fwd_wins", 0) or 0
+        g["fwd_losses"] += r.get("fwd_losses", 0) or 0
+        g["fwd_total_pnl"] += r.get("fwd_total_pnl", 0) or 0
+        wp = r.get("fwd_avg_win", 0) or 0
+        lp = r.get("fwd_avg_loss", 0) or 0
+        w = r.get("fwd_wins", 0) or 0
+        l = r.get("fwd_losses", 0) or 0
+        g["_win_pnl"] += wp * w
+        g["_loss_pnl"] += lp * l
+        g["active_picks"] += r.get("active_picks", 0) or 0
+        # Merge PnL series for omega/tail ratio computation
+        pnl_s = _strat_picks.get(r.get("strategy", ""), [])
+        g["_pnl_series"].extend(pnl_s)
+        trades_s = _strat_trades.get(r.get("strategy", ""), [])
+        g["_trades_series"].extend(trades_s)
+        for sys in (r.get("systems", []) or []):
+            g["systems"].add(sys)
+        g["_child_strategies"].append(r.get("strategy", ""))
+
+    # Finalize ML group rows using the same helper
+    for gname, g in _ml_group_agg.items():
+        # Reuse the same finalization logic
+        total_fwd = g["fwd_wins"] + g["fwd_losses"]
+        g["fwd_wr"] = round(g["fwd_wins"] / total_fwd * 100, 1) if total_fwd > 0 else None
+        g["fwd_avg_pnl"] = round(g["fwd_total_pnl"] / g["fwd_trades"], 2) if g["fwd_trades"] > 0 else 0
+        g["fwd_total_pnl"] = round(g["fwd_total_pnl"], 2)
+        win_pnl = g.pop("_win_pnl", 0.0)
+        loss_pnl = g.pop("_loss_pnl", 0.0)
+        g["fwd_avg_win"] = round(win_pnl / g["fwd_wins"], 2) if g["fwd_wins"] > 0 else 0
+        g["fwd_avg_loss"] = round(abs(loss_pnl) / g["fwd_losses"], 2) if g["fwd_losses"] > 0 else 0
+        g["fwd_pf"] = round(win_pnl / abs(loss_pnl), 2) if loss_pnl < 0 else None
+        wr_frac = g["fwd_wr"] / 100 if g["fwd_wr"] is not None else 0
+        g["fwd_expectancy"] = (
+            round((wr_frac * g["fwd_avg_win"]) - ((1 - wr_frac) * g["fwd_avg_loss"]), 2)
+            if total_fwd > 0 else None
+        )
+        g["fwd_csr"] = None
+        if total_fwd >= 5 and g["fwd_wins"] > 0 and g["fwd_losses"] > 0 and g["fwd_avg_loss"] > 0:
+            g["fwd_csr"] = round(
+                (wr_frac * g["fwd_avg_win"]) / ((1 - wr_frac) * g["fwd_avg_loss"]), 2
+            )
+        # Max drawdown from combined PnL series
+        pnl_series = g.pop("_pnl_series", [])
+        if pnl_series:
+            cum = peak = max_dd = 0.0
+            for pv in pnl_series:
+                cum += pv
+                if cum > peak:
+                    peak = cum
+                dd = peak - cum
+                if dd > max_dd:
+                    max_dd = dd
+            g["fwd_max_dd"] = round(max_dd, 2)
+        else:
+            g["fwd_max_dd"] = 0.0
+        # Omega/tail ratios
+        if len(pnl_series) >= 5:
+            gains_sum = sum(pv for pv in pnl_series if pv > 0)
+            losses_sum = sum(-pv for pv in pnl_series if pv < 0)
+            g["omega_ratio"] = round(gains_sum / losses_sum, 2) if losses_sum > 0 else None
+            pos = sorted([pv for pv in pnl_series if pv > 0])
+            neg = sorted([pv for pv in pnl_series if pv < 0])
+            if len(pos) >= 2 and len(neg) >= 2:
+                def _pct(sorted_data, pct):
+                    n = len(sorted_data)
+                    k = (pct / 100.0) * (n - 1)
+                    f = int(k)
+                    c = f + 1 if f + 1 < n else f
+                    d = k - f
+                    return sorted_data[f] + d * (sorted_data[c] - sorted_data[f])
+                p95 = _pct(pos, 95)
+                p5 = abs(_pct(neg, 5))
+                g["tail_ratio"] = round(p95 / p5, 2) if p5 > 0 else None
+            else:
+                g["tail_ratio"] = None
+        else:
+            g["omega_ratio"] = None
+            g["tail_ratio"] = None
+        # Sample quality
+        if g["fwd_trades"] >= 20:
+            g["sample_quality"] = "strong"
+        elif g["fwd_trades"] >= 10:
+            g["sample_quality"] = "moderate"
+        elif g["fwd_trades"] >= 5:
+            g["sample_quality"] = "weak"
+        else:
+            g["sample_quality"] = "insufficient"
+        g["decay"] = None  # No BT data for ML groups
+        trades_series = g.pop("_trades_series", [])
+        g["fwd_last10_wr"] = round(_rolling_wr(trades_series) * 100, 1) if trades_series else None
+        g["health"] = _health_score(g)
+        g["systems"] = sorted(g["systems"] - {""})
+        # Store child strategy count for UI
+        g["ml_child_count"] = len(g.pop("_child_strategies", []))
+        g["_is_ml_group"] = True
+        result.append(g)
+
+    if _ml_group_agg:
+        log.info(
+            "ML group aggregation: %d group rows from %d ML sub-strategies",
+            len(_ml_group_agg),
+            sum(g.get("ml_child_count", 0) for g in _ml_group_agg.values()),
+        )
+
     # Sort by: strategies with forward data first (by fwd_wr desc), then bt_wr desc
     result.sort(
         key=lambda x: (
@@ -10901,7 +11067,8 @@ def generate():
         pick["system_agreement_count"] = len(symdir_systems[key])
 
     # ── Per (strategy, symbol) closed stats for TRACK column + tooltips ──
-    _strategy_symbol_track_map = _build_strategy_symbol_track_stats(closed)
+    # Use resolved_closed (deduped / metric-grade) so symbol n/WR matches forward ledger truth.
+    _strategy_symbol_track_map = _build_strategy_symbol_track_stats(resolved_closed)
 
     # ── Universal Forward Stats: compute forward_wr/forward_trades for ALL systems ──
     # Build lookup: (source_system, strategy) -> {wins, losses, total, pnl_sum}
@@ -11016,6 +11183,16 @@ def generate():
             lb = strat_lookup_by_sys_strat.get(f"{pick_src}::{strat_name}", {}) or {}
         if not lb:
             lb = _resolve_leaderboard_row(strat_lookup, pick, strat_name)
+        # ML group fallback: if resolved row has < 5 fwd_trades and
+        # strategy is an ML sub-strategy, try the ML group row instead.
+        if not lb or (lb.get("fwd_trades", 0) or 0) < 5:
+            ml_group = _ml_group_name(strat_name)
+            if ml_group and ml_group in strat_lookup:
+                group_lb = strat_lookup[ml_group]
+                # Use group row if it has more trades than individual row
+                if (group_lb.get("fwd_trades", 0) or 0) > (lb.get("fwd_trades", 0) or 0):
+                    lb = group_lb
+
         pick["strat_fwd_wr"] = lb.get("fwd_wr")
         pick["strat_fwd_pf"] = lb.get("fwd_pf")
         pick["strat_fwd_trades"] = lb.get("fwd_trades", 0)
@@ -11085,6 +11262,24 @@ def generate():
                 _sym_st = _strategy_symbol_track_map.get(_tkey_fallback)
                 if _sym_st:
                     pick["track_base_strategy"] = _base  # audit trail for fallback resolution
+        # Fallback: leaderboard name candidates (id prefix, BT alias, ML group) when primary
+        # strategy string does not match closed-pick keys for this symbol.
+        if (
+            (not _sym_st or int(_sym_st.get("sym_track_total", 0) or 0) == 0)
+            and strat_name
+            and _pick_sym
+        ):
+            _seen_try: set[str] = set()
+            for _cand in _leaderboard_name_candidates_for_pick(pick, strat_name):
+                if _cand in _seen_try:
+                    continue
+                _seen_try.add(_cand)
+                _tk2 = _track_stats_key(_cand, _pick_sym)
+                _st2 = _strategy_symbol_track_map.get(_tk2)
+                if _st2 and int(_st2.get("sym_track_total", 0) or 0) > 0:
+                    _sym_st = _st2
+                    pick["track_sym_lookup_strategy"] = _cand
+                    break
         if _sym_st:
             pick["sym_track_total"] = _sym_st["sym_track_total"]
             pick["sym_track_wins"] = _sym_st["sym_track_wins"]

@@ -5916,6 +5916,79 @@ function loadAllPicks() {
     }
   }
 }
+/** Minimum closed picks on this strategy+symbol before Track cell may use symbol WR (must match tooltip + _symTrackSummaryForTooltip). */
+var _SYM_TRACK_MIN_N = 3;
+/** True when Track column uses symbol-specific WR (3+ closes on this strategy+symbol). */
+function _symTrackUseable(p) {
+  const symTot = p.sym_track_total || 0;
+  return symTot >= _SYM_TRACK_MIN_N && p.sym_track_wr != null;
+}
+function _normStratWrPctPick(p) {
+  let w = p.strat_fwd_wr != null ? Number(p.strat_fwd_wr) : (p.forward_wr != null ? Number(p.forward_wr) : null);
+  if (w == null || Number.isNaN(w)) return null;
+  if (w > 0 && w <= 1.5) w *= 100;
+  return w;
+}
+/** WR% color bands used in Track + FWD WR cells (matches cell coloring). */
+function _fwdWrCellColorLegend() {
+  return 'Display rule: green ≥55%, yellow 45–55%, red <45% (applied to the WR% shown in that cell). HIGH CONVICTION uses strategy-wide FWD WR ≥45% base (≥50% on FOREX edge tier); Trust “edge” bonus in scoring uses strategy-wide FWD ≥55% with n≥10 — not symbol WR.';
+}
+/** One line: symbol track for tooltip (WR + n + W/L + progress toward n≥3). Caller may append _fwdWrCellColorLegend(). */
+function _symTrackSummaryForTooltip(p) {
+  const symTot = p.sym_track_total || 0;
+  const symWr = p.sym_track_wr;
+  const symLbl = p.symbol || '?';
+  const w = p.sym_track_wins != null ? p.sym_track_wins : 0;
+  const l = p.sym_track_losses != null ? p.sym_track_losses : 0;
+  const resolved = w + l;
+  const wl = (resolved > 0) ? ('; ' + w + 'W/' + l + 'L') : '';
+  const need = Math.max(0, _SYM_TRACK_MIN_N - symTot);
+  const prog = 'Progress for symbol ' + symLbl + ' on this strategy: ' + symTot + '/' + _SYM_TRACK_MIN_N + ' closes toward symbol-specific Track (need ' + need + ' more).';
+  if (symTot <= 0) {
+    return 'Symbol-specific on ' + symLbl + ': no closes yet. ' + prog + ' Until then the Track cell shows strategy-wide WR (italic + warning when applicable).';
+  }
+  if (symWr == null) {
+    return 'Symbol-specific on ' + symLbl + ': ' + symTot + ' close(s) but no W/L outcome classified yet for this bucket' + (resolved ? (' (' + w + 'W/' + l + 'L)') : '') + '. ' + prog + ' Symbol WR appears once outcomes exist and n≥' + _SYM_TRACK_MIN_N + '.';
+  }
+  const wrS = Number(symWr).toFixed(1);
+  if (symTot < _SYM_TRACK_MIN_N) {
+    return 'Symbol-specific on ' + symLbl + ': ' + wrS + '% WR' + wl + ' (n=' + symTot + ' closes). ' + prog + ' Track cell still uses strategy-wide until n≥' + _SYM_TRACK_MIN_N + '.';
+  }
+  return 'Symbol-specific on ' + symLbl + ': ' + wrS + '% WR' + wl + ' (n=' + symTot + ' closes; threshold n≥' + _SYM_TRACK_MIN_N + ' met — symbol WR eligible for the Track cell).';
+}
+/** One line: resolved closed ledger for this symbol+strategy (tooltips). */
+function _symPairLedgerLine(p) {
+  const sym = p.symbol || '?';
+  const tot = p.sym_track_total || 0;
+  const w = p.sym_track_wins != null ? p.sym_track_wins : 0;
+  const l = p.sym_track_losses != null ? p.sym_track_losses : 0;
+  const wr = p.sym_track_wr;
+  const unresolved = Math.max(0, tot - w - l);
+  var wrS;
+  if (wr != null && !Number.isNaN(Number(wr))) {
+    wrS = Number(wr).toFixed(1) + '%';
+  } else if (tot <= 0) {
+    wrS = 'n/a yet (no rows for this strategy+symbol in resolved closed ledger — if history exists, strategy/symbol keys may not match)';
+  } else {
+    wrS = 'n/a yet (' + unresolved + ' row(s) not classified as W/L; need TP/SL/TIME_EXIT or WON/LOST)';
+  }
+  var line = sym + '+strategy · resolved ledger: n=' + tot + ' closes, ' + w + 'W/' + l + 'L resolved, symbol-specific WR=' + wrS + '.';
+  if (p.track_sym_lookup_strategy || p.track_base_strategy) {
+    line += ' Track key matched via ' + (p.track_sym_lookup_strategy || p.track_base_strategy) + '.';
+  }
+  return line;
+}
+/** One line: strategy-wide forward stats for tooltip. Caller may append _fwdWrCellColorLegend(). */
+function _stratWideSummaryLine(p) {
+  const w = _normStratWrPctPick(p);
+  const n = p.strat_fwd_trades != null ? parseInt(String(p.strat_fwd_trades), 10) : (parseInt(String(p.forward_trades || 0), 10) || 0);
+  if (w == null || Number.isNaN(w)) return 'Strategy-wide forward: WR n/a (n=' + n + ' trades). FWD WR column is always strategy-wide.';
+  return 'Strategy-wide forward: ' + w.toFixed(1) + '% WR on n=' + n + ' resolved trades (all symbols). FWD WR / HC gates use this rate.';
+}
+function _stratFallbackCautionSpan(fullTitle) {
+  const t = String(fullTitle).replace(/"/g, '&quot;');
+  return '<span class="track-strat-warn-icon" style="cursor:help;margin-right:4px;font-size:16px;line-height:1;color:#f59e0b;font-weight:800;vertical-align:middle;display:inline-block;min-width:1em;text-align:center" role="img" aria-label="Strategy-wide Track (not symbol-specific)" title="' + t + '">\u26A0</span>';
+}
 function _picksTableInner(picks, cols) {
   const stratLookup = buildStratLookup();
   const hdrs = cols.map(c => {
@@ -6235,7 +6308,7 @@ function _picksTableInner(picks, cols) {
       }
       if (c.key === '_ic_track') {
         const symTot = p.sym_track_total || 0;
-        const useSym = symTot >= 3 && p.sym_track_wr != null;
+        const useSym = _symTrackUseable(p);
         let dispWr = useSym ? Number(p.sym_track_wr) : (p.strat_fwd_wr != null ? Number(p.strat_fwd_wr) : (p.forward_wr != null ? Number(p.forward_wr) : null));
         if (dispWr != null && !Number.isNaN(dispWr) && dispWr > 0 && dispWr <= 1.5) dispWr *= 100;
         const dispN = useSym ? symTot : (p.strat_fwd_trades != null ? p.strat_fwd_trades : (p.forward_trades || 0));
@@ -6244,11 +6317,25 @@ function _picksTableInner(picks, cols) {
         const wrColor = cappedWr >= 55 ? 'var(--green)' : cappedWr >= 45 ? 'var(--yellow)' : 'var(--red)';
         const symName = p.symbol || '?';
         const tipExtra = String(p.track_record_tooltip || '').replace(/"/g, '&quot;');
-        const tipSuffix = tipExtra ? (' \u2014 ' + tipExtra) : '';
+        const tipSuffix = tipExtra ? (' | ' + tipExtra) : '';
+        const stratLine = _stratWideSummaryLine(p);
+        const symLine = _symTrackSummaryForTooltip(p);
+        const ledgerLine = (typeof _symPairLedgerLine === 'function') ? _symPairLedgerLine(p) : '';
         if (useSym) {
-          return `<td class="num" style="color:${wrColor};font-weight:600" title="${cappedWr.toFixed(1)}% WR on ${symName} (${dispN} closed)${tipSuffix}">${cappedWr.toFixed(0)}%</td>`;
+          const titleBoth = ledgerLine + ' SHOWN IN CELL: ' + cappedWr.toFixed(1) + '% symbol WR on ' + symName + ' (' + dispN + ' closes). ' + stratLine + ' ' + symLine + tipSuffix + ' ' + _fwdWrCellColorLegend();
+          const titleEsc = titleBoth.replace(/"/g, '&quot;');
+          return `<td class="num" style="color:${wrColor};font-weight:600" title="${titleEsc}">${cappedWr.toFixed(0)}%</td>`;
         }
-        return `<td class="num" style="color:${wrColor}" title="${cappedWr.toFixed(1)}% WR strategy-wide (${dispN} trades, no ${symName}-specific WR)${tipSuffix}"><i>${cappedWr.toFixed(0)}%</i></td>`;
+        const dualTip = ledgerLine + ' SHOWN IN CELL (italic): strategy-wide forward WR ' + cappedWr.toFixed(1) + '% (n=' + dispN + ' tr all symbols) — not ' + symName + '-specific in bold yet (need n\u22653 classified closes on this strategy+symbol with computable pair WR). ' + stratLine + ' ' + symLine + tipSuffix + ' ' + _fwdWrCellColorLegend();
+        const dualEsc = dualTip.replace(/"/g, '&quot;');
+        const caut = _stratFallbackCautionSpan(dualTip);
+        const needPair = Math.max(0, _SYM_TRACK_MIN_N - symTot);
+        const pairHint = needPair > 0
+          ? ('<span style="font-size:9px;color:#94a3b8;font-weight:600;display:block;line-height:1.15;margin-top:3px;max-width:7.5em;text-align:right" title="Resolved closes on this strategy+symbol; bold symbol Track % needs n\u2265' + _SYM_TRACK_MIN_N + '">+' + needPair + ' pair close' + (needPair === 1 ? '' : 's') + '</span>')
+          : ((symTot >= _SYM_TRACK_MIN_N && (p.sym_track_wr == null || p.sym_track_wr === ''))
+            ? '<span style="font-size:9px;color:#fbbf24;font-weight:600;display:block;line-height:1.15;margin-top:3px;max-width:7.5em;text-align:right" title="Enough closes but W/L not classified for symbol bucket">sym WR pending</span>'
+            : '');
+        return `<td class="num track-cell-strat-wide" style="color:${wrColor}" title="${dualEsc}"><span style="display:inline-flex;flex-direction:column;align-items:flex-end;text-align:right"><span style="display:inline-flex;align-items:center;flex-wrap:nowrap;gap:1px">${caut}<i style="font-style:italic" title="${dualEsc}">${cappedWr.toFixed(0)}%</i></span>${pairHint}</span></td>`;
       }
       if (c.key === '_ic_htf') {
         const htf = (p.htf_bias || p.htf_alignment || '').toLowerCase();
