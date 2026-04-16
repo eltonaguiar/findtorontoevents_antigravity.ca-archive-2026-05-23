@@ -1,0 +1,818 @@
+[
+  {
+    "strategy": "st_fear_greed_contrarian",
+    "asset_class": "CRYPTO",
+    "generated_at": "2026-04-16T20:33:41.668145+00:00",
+    "final_tier": "UNPROVEN",
+    "gate1": {
+      "passed": false,
+      "reason": "Failed: p_value",
+      "metrics": {
+        "checks": {
+          "n_trades": {
+            "pass": true,
+            "detail": "259 >= 30"
+          },
+          "win_rate_above_breakeven": {
+            "pass": true,
+            "detail": "53.3% > 50%"
+          },
+          "profit_factor": {
+            "pass": true,
+            "detail": "2.44 >= 1.2"
+          },
+          "sharpe": {
+            "pass": true,
+            "detail": "4.09 >= 1.0"
+          },
+          "p_value": {
+            "pass": false,
+            "detail": "1.000000 < 0.01 (Bonferroni)"
+          },
+          "bootstrap_sharpe_lower_positive": {
+            "pass": true,
+            "detail": "lower CI = 2.53 > 0"
+          },
+          "kelly_positive": {
+            "pass": true,
+            "detail": "Kelly = 0.315 > 0"
+          }
+        },
+        "performance": {
+          "n": 259,
+          "wr": 53.3,
+          "pf": 2.44,
+          "sharpe": 4.09,
+          "sortino": 12.08,
+          "calmar": 4.27,
+          "total_pnl": 153.83,
+          "avg_pnl": 0.594,
+          "mdd": 35.07,
+          "var95": 1.77,
+          "cvar95": 2.48,
+          "kelly": 0.3146,
+          "max_consec_losses": 11,
+          "tail_ratio": 3.23
+        },
+        "statistics": {
+          "binomial_p": 0.145409,
+          "alpha_t_stat": 4.151,
+          "alpha_p": 1.7e-05,
+          "bootstrap_sharpe_95ci": [
+            2.53,
+            5.46
+          ],
+          "bonferroni_adjusted_p": 1.0,
+          "significant": false
+        }
+      }
+    },
+    "gate2": {
+      "passed": false,
+      "reason": "sharpe_decay_too_high: IS=5.50, OOS=-2.05 (137% decay > 30%)",
+      "metrics": {
+        "n_train": 181,
+        "n_test": 78,
+        "train_wr": 59.7,
+        "test_wr": 38.5,
+        "wr_decay_pct": 35.5,
+        "train_pf": 3.28,
+        "test_pf": 0.71,
+        "pf_decay_pct": 78.4,
+        "train_sharpe": 5.5,
+        "test_sharpe": -2.05,
+        "sharpe_decay_pct": 137.3,
+        "sharpe_decay_too_high": true
+      }
+    },
+    "gate3": {
+      "passed": false,
+      "reason": "Forward test in progress: n=0 / 30 needed",
+      "metrics": {
+        "n": 0,
+        "required": 30
+      }
+    },
+    "performance": {
+      "n_trades": 259,
+      "n_wins": 138,
+      "n_losses": 121,
+      "win_rate": 0.5328185328185329,
+      "total_pnl_pct": 153.8343000000001,
+      "avg_pnl_pct": 0.5939548262548262,
+      "avg_win_pct": 1.8877166666666667,
+      "avg_loss_pct": -0.8815752066115703,
+      "profit_factor": 2.442143383462736,
+      "annualized_return": 149.67661621621622,
+      "annualized_volatility": 36.55458721502635,
+      "sharpe_ratio": 4.093237747045595,
+      "sortino_ratio": 12.083156711570627,
+      "calmar_ratio": 4.26837702804441,
+      "information_ratio": 0.0,
+      "jensens_alpha": 0.0,
+      "mae_pct": 0.0,
+      "avg_hold_days": 1.0
+    },
+    "risk": {
+      "max_drawdown_pct": 35.06639999999993,
+      "var_95_pct": 1.7657,
+      "var_99_pct": 2.5189,
+      "cvar_95_pct": 2.4811076923076927,
+      "cvar_99_pct": 4.011566666666667,
+      "beta_to_market": 0.0,
+      "max_consecutive_losses": 11,
+      "kelly_fraction": 0.31464193580683525,
+      "tail_ratio": 3.228083437535522
+    },
+    "statistics": {
+      "binomial_p_value": 0.14540905643306803,
+      "alpha_t_stat": 4.151085550614438,
+      "alpha_p_value": 1.6545101941949634e-05,
+      "bootstrap_sharpe_lower": 2.5253559830111425,
+      "bootstrap_sharpe_upper": 5.4624597636904895,
+      "bootstrap_sharpe_median": 4.087120416641705,
+      "is_statistically_significant": false,
+      "multiple_testing_adjusted_p": 1.0
+    },
+    "by_symbol": {
+      "DOTUSDT": {
+        "n": 50,
+        "wr": 68.0,
+        "pf": 4.35,
+        "avg_pnl": 2.189,
+        "total_pnl": 109.43
+      },
+      "BNBUSDT": {
+        "n": 14,
+        "wr": 92.9,
+        "pf": 95.85,
+        "avg_pnl": 1.369,
+        "total_pnl": 19.17
+      },
+      "NEARUSDT": {
+        "n": 16,
+        "wr": 68.8,
+        "pf": 4.22,
+        "avg_pnl": 1.12,
+        "total_pnl": 17.92
+      },
+      "SOLUSDT": {
+        "n": 23,
+        "wr": 60.9,
+        "pf": 5.67,
+        "avg_pnl": 0.665,
+        "total_pnl": 15.29
+      },
+      "OPUSDT": {
+        "n": 17,
+        "wr": 64.7,
+        "pf": 4.41,
+        "avg_pnl": 0.76,
+        "total_pnl": 12.92
+      },
+      "ARBUSDT": {
+        "n": 5,
+        "wr": 100.0,
+        "pf": 5973.9,
+        "avg_pnl": 1.195,
+        "total_pnl": 5.97
+      },
+      "AVAXUSDT": {
+        "n": 7,
+        "wr": 100.0,
+        "pf": 4867.6,
+        "avg_pnl": 0.695,
+        "total_pnl": 4.87
+      },
+      "XRPUSDT": {
+        "n": 2,
+        "wr": 100.0,
+        "pf": 385.0,
+        "avg_pnl": 0.192,
+        "total_pnl": 0.39
+      },
+      "DOGEUSDT": {
+        "n": 2,
+        "wr": 50.0,
+        "pf": 1.41,
+        "avg_pnl": 0.045,
+        "total_pnl": 0.09
+      },
+      "ETHUSDT": {
+        "n": 4,
+        "wr": 0.0,
+        "pf": 0.0,
+        "avg_pnl": -0.217,
+        "total_pnl": -0.87
+      },
+      "ATOMUSDT": {
+        "n": 14,
+        "wr": 35.7,
+        "pf": 0.67,
+        "avg_pnl": -0.11,
+        "total_pnl": -1.54
+      },
+      "ADAUSDT": {
+        "n": 25,
+        "wr": 48.0,
+        "pf": 0.86,
+        "avg_pnl": -0.084,
+        "total_pnl": -2.09
+      },
+      "LINKUSDT": {
+        "n": 13,
+        "wr": 23.1,
+        "pf": 0.21,
+        "avg_pnl": -0.227,
+        "total_pnl": -2.96
+      },
+      "BTCUSDT": {
+        "n": 11,
+        "wr": 36.4,
+        "pf": 0.19,
+        "avg_pnl": -0.373,
+        "total_pnl": -4.1
+      },
+      "UNIUSDT": {
+        "n": 18,
+        "wr": 44.4,
+        "pf": 0.47,
+        "avg_pnl": -0.23,
+        "total_pnl": -4.14
+      },
+      "SUIUSDT": {
+        "n": 15,
+        "wr": 20.0,
+        "pf": 0.2,
+        "avg_pnl": -0.301,
+        "total_pnl": -4.51
+      },
+      "APTUSDT": {
+        "n": 16,
+        "wr": 31.2,
+        "pf": 0.55,
+        "avg_pnl": -0.351,
+        "total_pnl": -5.61
+      },
+      "LTCUSDT": {
+        "n": 7,
+        "wr": 0.0,
+        "pf": 0.0,
+        "avg_pnl": -0.915,
+        "total_pnl": -6.4
+      }
+    },
+    "by_direction": {
+      "LONG": {
+        "n": 259,
+        "wr": 53.3,
+        "pf": 2.44,
+        "avg_pnl": 0.594
+      }
+    }
+  },
+  {
+    "strategy": "keltner_compression_expansion",
+    "asset_class": "CRYPTO",
+    "generated_at": "2026-04-16T20:33:41.937686+00:00",
+    "final_tier": "UNPROVEN",
+    "gate1": {
+      "passed": false,
+      "reason": "Insufficient trades: n=0 < 30",
+      "metrics": {
+        "n": 0,
+        "required": 30
+      }
+    },
+    "gate2": {
+      "passed": false,
+      "reason": "Insufficient trades for split: n=0",
+      "metrics": {}
+    },
+    "gate3": {
+      "passed": false,
+      "reason": "Forward test in progress: n=0 / 30 needed",
+      "metrics": {
+        "n": 0,
+        "required": 30
+      }
+    }
+  },
+  {
+    "strategy": "copy_hl_whale",
+    "asset_class": "CRYPTO",
+    "generated_at": "2026-04-16T20:33:42.101000+00:00",
+    "final_tier": "UNPROVEN",
+    "gate1": {
+      "passed": false,
+      "reason": "Insufficient trades: n=0 < 30",
+      "metrics": {
+        "n": 0,
+        "required": 30
+      }
+    },
+    "gate2": {
+      "passed": false,
+      "reason": "Insufficient trades for split: n=0",
+      "metrics": {}
+    },
+    "gate3": {
+      "passed": false,
+      "reason": "Forward test in progress: n=0 / 30 needed",
+      "metrics": {
+        "n": 0,
+        "required": 30
+      }
+    }
+  },
+  {
+    "strategy": "st_atr_vol_breakout",
+    "asset_class": "CRYPTO",
+    "generated_at": "2026-04-16T20:33:42.268500+00:00",
+    "final_tier": "UNPROVEN",
+    "gate1": {
+      "passed": false,
+      "reason": "Insufficient trades: n=4 < 30",
+      "metrics": {
+        "n": 4,
+        "required": 30
+      }
+    },
+    "gate2": {
+      "passed": false,
+      "reason": "Insufficient trades for split: n=4",
+      "metrics": {}
+    },
+    "gate3": {
+      "passed": false,
+      "reason": "Forward test in progress: n=0 / 30 needed",
+      "metrics": {
+        "n": 0,
+        "required": 30
+      }
+    },
+    "performance": {
+      "n_trades": 4,
+      "n_wins": 1,
+      "n_losses": 3,
+      "win_rate": 0.25,
+      "total_pnl_pct": -0.7421000000000001,
+      "avg_pnl_pct": -0.18552500000000002,
+      "avg_win_pct": 1.1008,
+      "avg_loss_pct": -0.6143000000000001,
+      "profit_factor": 0.5973194421835151,
+      "annualized_return": -46.752300000000005,
+      "annualized_volatility": 15.10008874377896,
+      "sharpe_ratio": -3.0994718504076304,
+      "sortino_ratio": -5.848421641225523,
+      "calmar_ratio": -25.368875142438547,
+      "information_ratio": 0.0,
+      "jensens_alpha": 0.0,
+      "mae_pct": 0.0,
+      "avg_hold_days": 1.0
+    },
+    "risk": {
+      "max_drawdown_pct": 1.8429000000000002,
+      "var_95_pct": 0.0,
+      "var_99_pct": 0.0,
+      "cvar_95_pct": 0.0,
+      "cvar_99_pct": 0.0,
+      "beta_to_market": 0.0,
+      "max_consecutive_losses": 3,
+      "kelly_fraction": 0.0,
+      "tail_ratio": 0.0
+    },
+    "statistics": {
+      "binomial_p_value": 1.0,
+      "alpha_t_stat": 0.0,
+      "alpha_p_value": 1.0,
+      "bootstrap_sharpe_lower": 0.0,
+      "bootstrap_sharpe_upper": 0.0,
+      "bootstrap_sharpe_median": 0.0,
+      "is_statistically_significant": false,
+      "multiple_testing_adjusted_p": 1.0
+    },
+    "by_symbol": {
+      "DOTUSDT": {
+        "n": 4,
+        "wr": 25.0,
+        "pf": 0.6,
+        "avg_pnl": -0.186,
+        "total_pnl": -0.74
+      }
+    },
+    "by_direction": {
+      "LONG": {
+        "n": 4,
+        "wr": 25.0,
+        "pf": 0.6,
+        "avg_pnl": -0.186
+      }
+    }
+  },
+  {
+    "strategy": "connors_rsi2",
+    "asset_class": "EQUITY",
+    "generated_at": "2026-04-16T20:33:42.430253+00:00",
+    "final_tier": "UNPROVEN",
+    "gate1": {
+      "passed": false,
+      "reason": "Insufficient trades: n=0 < 30",
+      "metrics": {
+        "n": 0,
+        "required": 30
+      }
+    },
+    "gate2": {
+      "passed": false,
+      "reason": "Insufficient trades for split: n=0",
+      "metrics": {}
+    },
+    "gate3": {
+      "passed": false,
+      "reason": "Forward test in progress: n=0 / 30 needed",
+      "metrics": {
+        "n": 0,
+        "required": 30
+      }
+    }
+  },
+  {
+    "strategy": "supertrend_vwma",
+    "asset_class": "EQUITY",
+    "generated_at": "2026-04-16T20:33:42.600007+00:00",
+    "final_tier": "UNPROVEN",
+    "gate1": {
+      "passed": false,
+      "reason": "Insufficient trades: n=0 < 30",
+      "metrics": {
+        "n": 0,
+        "required": 30
+      }
+    },
+    "gate2": {
+      "passed": false,
+      "reason": "Insufficient trades for split: n=0",
+      "metrics": {}
+    },
+    "gate3": {
+      "passed": false,
+      "reason": "Forward test in progress: n=0 / 30 needed",
+      "metrics": {
+        "n": 0,
+        "required": 30
+      }
+    }
+  },
+  {
+    "strategy": "quality_value",
+    "asset_class": "EQUITY",
+    "generated_at": "2026-04-16T20:33:42.765075+00:00",
+    "final_tier": "UNPROVEN",
+    "gate1": {
+      "passed": false,
+      "reason": "Insufficient trades: n=0 < 30",
+      "metrics": {
+        "n": 0,
+        "required": 30
+      }
+    },
+    "gate2": {
+      "passed": false,
+      "reason": "Insufficient trades for split: n=0",
+      "metrics": {}
+    },
+    "gate3": {
+      "passed": false,
+      "reason": "Forward test in progress: n=0 / 30 needed",
+      "metrics": {
+        "n": 0,
+        "required": 30
+      }
+    }
+  },
+  {
+    "strategy": "pead_earnings_drift",
+    "asset_class": "EQUITY",
+    "generated_at": "2026-04-16T20:33:42.932310+00:00",
+    "final_tier": "UNPROVEN",
+    "gate1": {
+      "passed": false,
+      "reason": "Insufficient trades: n=0 < 30",
+      "metrics": {
+        "n": 0,
+        "required": 30
+      }
+    },
+    "gate2": {
+      "passed": false,
+      "reason": "Insufficient trades for split: n=0",
+      "metrics": {}
+    },
+    "gate3": {
+      "passed": false,
+      "reason": "Forward test in progress: n=0 / 30 needed",
+      "metrics": {
+        "n": 0,
+        "required": 30
+      }
+    }
+  },
+  {
+    "strategy": "triple_confirmation",
+    "asset_class": "COMMODITY",
+    "generated_at": "2026-04-16T20:33:43.096129+00:00",
+    "final_tier": "UNPROVEN",
+    "gate1": {
+      "passed": false,
+      "reason": "Insufficient trades: n=0 < 30",
+      "metrics": {
+        "n": 0,
+        "required": 30
+      }
+    },
+    "gate2": {
+      "passed": false,
+      "reason": "Insufficient trades for split: n=0",
+      "metrics": {}
+    },
+    "gate3": {
+      "passed": false,
+      "reason": "Forward test in progress: n=0 / 30 needed",
+      "metrics": {
+        "n": 0,
+        "required": 30
+      }
+    }
+  },
+  {
+    "strategy": "supertrend_vwma",
+    "asset_class": "COMMODITY",
+    "generated_at": "2026-04-16T20:33:43.263433+00:00",
+    "final_tier": "UNPROVEN",
+    "gate1": {
+      "passed": false,
+      "reason": "Insufficient trades: n=0 < 30",
+      "metrics": {
+        "n": 0,
+        "required": 30
+      }
+    },
+    "gate2": {
+      "passed": false,
+      "reason": "Insufficient trades for split: n=0",
+      "metrics": {}
+    },
+    "gate3": {
+      "passed": false,
+      "reason": "Forward test in progress: n=0 / 30 needed",
+      "metrics": {
+        "n": 0,
+        "required": 30
+      }
+    }
+  },
+  {
+    "strategy": "supertrend_vwma",
+    "asset_class": "ETF",
+    "generated_at": "2026-04-16T20:33:43.427024+00:00",
+    "final_tier": "UNPROVEN",
+    "gate1": {
+      "passed": false,
+      "reason": "Insufficient trades: n=0 < 30",
+      "metrics": {
+        "n": 0,
+        "required": 30
+      }
+    },
+    "gate2": {
+      "passed": false,
+      "reason": "Insufficient trades for split: n=0",
+      "metrics": {}
+    },
+    "gate3": {
+      "passed": false,
+      "reason": "Forward test in progress: n=0 / 30 needed",
+      "metrics": {
+        "n": 0,
+        "required": 30
+      }
+    }
+  },
+  {
+    "strategy": "connors_rsi2",
+    "asset_class": "ETF",
+    "generated_at": "2026-04-16T20:33:43.594106+00:00",
+    "final_tier": "UNPROVEN",
+    "gate1": {
+      "passed": false,
+      "reason": "Insufficient trades: n=0 < 30",
+      "metrics": {
+        "n": 0,
+        "required": 30
+      }
+    },
+    "gate2": {
+      "passed": false,
+      "reason": "Insufficient trades for split: n=0",
+      "metrics": {}
+    },
+    "gate3": {
+      "passed": false,
+      "reason": "Forward test in progress: n=0 / 30 needed",
+      "metrics": {
+        "n": 0,
+        "required": 30
+      }
+    }
+  },
+  {
+    "strategy": "carry_trade",
+    "asset_class": "FOREX",
+    "generated_at": "2026-04-16T20:33:43.773754+00:00",
+    "final_tier": "UNPROVEN",
+    "gate1": {
+      "passed": false,
+      "reason": "Insufficient trades: n=0 < 30",
+      "metrics": {
+        "n": 0,
+        "required": 30
+      }
+    },
+    "gate2": {
+      "passed": false,
+      "reason": "Insufficient trades for split: n=0",
+      "metrics": {}
+    },
+    "gate3": {
+      "passed": false,
+      "reason": "Forward test in progress: n=0 / 30 needed",
+      "metrics": {
+        "n": 0,
+        "required": 30
+      }
+    }
+  },
+  {
+    "strategy": "forex_rsi2",
+    "asset_class": "FOREX",
+    "generated_at": "2026-04-16T20:33:43.936386+00:00",
+    "final_tier": "UNPROVEN",
+    "gate1": {
+      "passed": false,
+      "reason": "Insufficient trades: n=0 < 30",
+      "metrics": {
+        "n": 0,
+        "required": 30
+      }
+    },
+    "gate2": {
+      "passed": false,
+      "reason": "Insufficient trades for split: n=0",
+      "metrics": {}
+    },
+    "gate3": {
+      "passed": false,
+      "reason": "Forward test in progress: n=0 / 30 needed",
+      "metrics": {
+        "n": 0,
+        "required": 30
+      }
+    }
+  },
+  {
+    "strategy": "short_only_contrarian",
+    "asset_class": "FOREX",
+    "generated_at": "2026-04-16T20:33:44.116508+00:00",
+    "final_tier": "UNPROVEN",
+    "gate1": {
+      "passed": false,
+      "reason": "Insufficient trades: n=0 < 30",
+      "metrics": {
+        "n": 0,
+        "required": 30
+      }
+    },
+    "gate2": {
+      "passed": false,
+      "reason": "Insufficient trades for split: n=0",
+      "metrics": {}
+    },
+    "gate3": {
+      "passed": false,
+      "reason": "Forward test in progress: n=0 / 30 needed",
+      "metrics": {
+        "n": 0,
+        "required": 30
+      }
+    }
+  },
+  {
+    "strategy": "tsmom",
+    "asset_class": "BONDS",
+    "generated_at": "2026-04-16T20:33:44.276375+00:00",
+    "final_tier": "UNPROVEN",
+    "gate1": {
+      "passed": false,
+      "reason": "Insufficient trades: n=0 < 30",
+      "metrics": {
+        "n": 0,
+        "required": 30
+      }
+    },
+    "gate2": {
+      "passed": false,
+      "reason": "Insufficient trades for split: n=0",
+      "metrics": {}
+    },
+    "gate3": {
+      "passed": false,
+      "reason": "Forward test in progress: n=0 / 30 needed",
+      "metrics": {
+        "n": 0,
+        "required": 30
+      }
+    }
+  },
+  {
+    "strategy": "yield_curve_mr",
+    "asset_class": "BONDS",
+    "generated_at": "2026-04-16T20:33:44.456447+00:00",
+    "final_tier": "UNPROVEN",
+    "gate1": {
+      "passed": false,
+      "reason": "Insufficient trades: n=0 < 30",
+      "metrics": {
+        "n": 0,
+        "required": 30
+      }
+    },
+    "gate2": {
+      "passed": false,
+      "reason": "Insufficient trades for split: n=0",
+      "metrics": {}
+    },
+    "gate3": {
+      "passed": false,
+      "reason": "Forward test in progress: n=0 / 30 needed",
+      "metrics": {
+        "n": 0,
+        "required": 30
+      }
+    }
+  },
+  {
+    "strategy": "tsmom",
+    "asset_class": "FUTURES",
+    "generated_at": "2026-04-16T20:33:44.618009+00:00",
+    "final_tier": "UNPROVEN",
+    "gate1": {
+      "passed": false,
+      "reason": "Insufficient trades: n=0 < 30",
+      "metrics": {
+        "n": 0,
+        "required": 30
+      }
+    },
+    "gate2": {
+      "passed": false,
+      "reason": "Insufficient trades for split: n=0",
+      "metrics": {}
+    },
+    "gate3": {
+      "passed": false,
+      "reason": "Forward test in progress: n=0 / 30 needed",
+      "metrics": {
+        "n": 0,
+        "required": 30
+      }
+    }
+  },
+  {
+    "strategy": "momentum_persistence",
+    "asset_class": "FUTURES",
+    "generated_at": "2026-04-16T20:33:44.795848+00:00",
+    "final_tier": "UNPROVEN",
+    "gate1": {
+      "passed": false,
+      "reason": "Insufficient trades: n=0 < 30",
+      "metrics": {
+        "n": 0,
+        "required": 30
+      }
+    },
+    "gate2": {
+      "passed": false,
+      "reason": "Insufficient trades for split: n=0",
+      "metrics": {}
+    },
+    "gate3": {
+      "passed": false,
+      "reason": "Forward test in progress: n=0 / 30 needed",
+      "metrics": {
+        "n": 0,
+        "required": 30
+      }
+    }
+  }
+]
