@@ -199,6 +199,15 @@ This project has several workflows with known patterns:
 - [ ] No new warnings or deprecation notices
 - [ ] If secrets-related: user informed which secrets to add/update (agent cannot set secrets)
 
+## Automated deep scan (latest + prior on failure)
+
+For a **repo-wide** log pass (one latest run per workflow, plus the **prior** run when the latest did not succeed), use:
+
+- **Cursor command:** `/gha-deep-scan-run-logs` → [gha-deep-scan-run-logs.md](../../commands/gha-deep-scan-run-logs.md)
+- **Skill:** [gha-run-log-deep-scan](../gha-run-log-deep-scan/SKILL.md)
+- **Scripts:** `tools/gha_latest_prior_log_scan.py`, `tools/gha_merge_deep_scan_parts.py`
+- **Output:** `docs/GHA_DEEP_SCAN_LATEST_PRIOR.md`
+
 ## Additional resources
 
 - For detailed troubleshooting patterns and API reference, see [reference.md](reference.md)

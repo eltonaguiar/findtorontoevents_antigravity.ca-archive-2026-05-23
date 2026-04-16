@@ -47,7 +47,14 @@ LEADERBOARD_URL = "https://data-api.polymarket.com/v1/leaderboard"
 CRYPTO_LEADERBOARD_PAGE_URL = "https://polymarket.com/leaderboard/crypto/all/profit"
 POSITIONS_URL = "https://data-api.polymarket.com/positions"
 CLOSED_POSITIONS_URL = "https://data-api.polymarket.com/closed-positions"
-BINANCE_PRICE_URL = "https://api.binance.com/api/v3/ticker/price"
+BINANCE_PRICE_URLS = [
+    "https://data-api.binance.vision/api/v3/ticker/price",
+    "https://api.binance.us/api/v3/ticker/price",
+    "https://api1.binance.com/api/v3/ticker/price",
+    "https://api2.binance.com/api/v3/ticker/price",
+    "https://api3.binance.com/api/v3/ticker/price",
+    "https://api.binance.com/api/v3/ticker/price",
+]
 
 REQUEST_TIMEOUT = 20
 REQUEST_HEADERS = {
@@ -1020,13 +1027,29 @@ def _score_wallet(row: dict[str, Any]) -> dict[str, Any] | None:
 def _fetch_spot_price(symbol: str) -> float | None:
     if symbol in _SPOT_CACHE:
         return _SPOT_CACHE[symbol]
-    data = _fetch_json(BINANCE_PRICE_URL, {"symbol": symbol})
-    if isinstance(data, dict):
-        price = _safe_float(data.get("price"), 0.0)
-        _SPOT_CACHE[symbol] = price if price > 0 else None
-    else:
-        _SPOT_CACHE[symbol] = None
-    return _SPOT_CACHE[symbol]
+    # Try Binance mirrors (non-geo-blocked first)
+    for url in BINANCE_PRICE_URLS:
+        data = _fetch_json(url, {"symbol": symbol})
+        if isinstance(data, dict):
+            price = _safe_float(data.get("price"), 0.0)
+            if price > 0:
+                _SPOT_CACHE[symbol] = price
+                return price
+    # Fallback: CoinGecko
+    _CG_IDS = {"BTCUSDT": "bitcoin", "ETHUSDT": "ethereum", "SOLUSDT": "solana",
+                "XRPUSDT": "ripple", "DOGEUSDT": "dogecoin", "BNBUSDT": "binancecoin",
+                "ADAUSDT": "cardano", "AVAXUSDT": "avalanche-2"}
+    cg_id = _CG_IDS.get(symbol)
+    if cg_id:
+        data = _fetch_json("https://api.coingecko.com/api/v3/simple/price",
+                           {"ids": cg_id, "vs_currencies": "usd"})
+        if isinstance(data, dict) and cg_id in data:
+            price = _safe_float(data[cg_id].get("usd"), 0.0)
+            if price > 0:
+                _SPOT_CACHE[symbol] = price
+                return price
+    _SPOT_CACHE[symbol] = None
+    return None
 
 
 def _tp_sl(entry_price: float, hours_to_expiry: float) -> tuple[float, float, str]:

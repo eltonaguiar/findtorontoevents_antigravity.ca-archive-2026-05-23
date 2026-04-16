@@ -400,6 +400,28 @@ except ImportError:
         return s
 
 
+_EQUITY_SYMBOLS = {
+    "SPY", "QQQ", "AAPL", "MSFT", "GOOGL", "GOOG", "AMZN", "TSLA", "META", "NVDA", "AMD", "NFLX",
+    "DIS", "BA", "JPM", "GS", "V", "MA", "PYPL", "SQ", "COIN", "MSTR", "RIOT", "MARA", "HUT", "BITF",
+    "IWM", "DIA", "VTI", "VOO", "ARKK", "XLF", "XLE", "XLK", "GLD", "SLV", "USO", "TLT", "VIX",
+    "UVXY", "SQQQ", "TQQQ", "INTC", "CSCO", "ORCL", "ADBE", "CRM", "SAP", "ASML", "AVGO", "TXN",
+    "QCOM", "MU", "AMAT", "LRCX", "ADI", "KLAC", "SNPS", "CDNS", "MRVL", "NXPI", "MCHP", "ON",
+    "TER", "ENTP", "SMH", "SOXX", "XBI", "KRE", "GDX", "GDXJ", "TLT", "SHV", "IEI", "IEF", "TLH",
+    "BIL", "VGK", "EWJ", "EEM", "EFA", "VWO", "IYW", "IYT", "IBB", "XOP", "XRT", "XME", "XHB",
+    "XLP", "XLV", "XLY", "XLU", "XLB", "XLI", "VGT", "VFH", "VNQ", "VNQI", "SCHD", "VYM", "DGRO",
+    "IBM", "ORCL", "CSCO", "INTC", "QCOM", "TXN", "MU", "AMD", "ADI", "LRCX", "AMAT", "KLAC",
+    "SNPS", "CDNS", "PANW", "FTNT", "CRWD", "DDOG", "NET", "SNOW", "PLTR", "ZS", "OKTA", "NET",
+    "SHOP", "SQ", "U", "TWLO", "DOCU", "ZM", "PYPL", "V", "MA", "AXP", "DFS", "COF", "JPM",
+    "BAC", "WFC", "C", "GS", "MS", "BLK", "SCHW", "TROW", "KRE", "KBE", "XLF", "XLI", "XLY",
+    "CAT", "DE", "HON", "GE", "UPS", "FDX", "MMM", "LMT", "RTX", "NOC", "GD", "BA", "JNJ",
+    "UNH", "PFE", "ABBV", "BMY", "MRK", "MRNA", "AMGEN", "GILD", "VRTX", "ISRG", "TMO", "DHR",
+    "ABT", "MDT", "SYK", "STR", "ZTS", "PG", "KO", "PEP", "COST", "WMT", "TGT", "PM", "MO",
+    "MDLZ", "CL", "KMB", "HSY", "STZ", "XLP", "XLU", "XLE", "XOP", "XME", "FCX", "NEM", "GOLD",
+    "EUG", "OXY", "CVX", "XOM", "COP", "SLB", "HAL", "MPC", "PSX", "VLO",
+    "SOFI", "NIO", "AMC", "GME", "RIVN", "LCID", "GRAB", "SE", "BABA", "JD", "PDD", "LI", "XPEV",
+}
+
+
 def _normalize_symbol(sym: str) -> str:
     """Normalize symbol strings so BTC-USD, BTCUSD, BTCUSDT all become BTCUSDT.
 
@@ -423,25 +445,6 @@ def _normalize_symbol(sym: str) -> str:
     s = s.replace("-", "").replace("_", "").replace("/", "")
 
     # Known equity/index symbols — don't append crypto suffixes
-    _EQUITY_SYMBOLS = {
-        "SPY", "QQQ", "AAPL", "MSFT", "GOOGL", "GOOG", "AMZN", "TSLA", "META", "NVDA", "AMD", "NFLX", 
-        "DIS", "BA", "JPM", "GS", "V", "MA", "PYPL", "SQ", "COIN", "MSTR", "RIOT", "MARA", "HUT", "BITF",
-        "IWM", "DIA", "VTI", "VOO", "ARKK", "XLF", "XLE", "XLK", "GLD", "SLV", "USO", "TLT", "VIX", 
-        "UVXY", "SQQQ", "TQQQ", "INTC", "CSCO", "ORCL", "ADBE", "CRM", "SAP", "ASML", "AVGO", "TXN",
-        "QCOM", "MU", "AMAT", "LRCX", "ADI", "KLAC", "SNPS", "CDNS", "MRVL", "NXPI", "MCHP", "ON",
-        "TER", "ENTP", "SMH", "SOXX", "XBI", "KRE", "GDX", "GDXJ", "TLT", "SHV", "IEI", "IEF", "TLH",
-        "BIL", "VGK", "EWJ", "EEM", "EFA", "VWO", "IYW", "IYT", "IBB", "XOP", "XRT", "XME", "XHB",
-        "XLP", "XLV", "XLY", "XLU", "XLB", "XLI", "VGT", "VFH", "VNQ", "VNQI", "SCHD", "VYM", "DGRO",
-        "IBM", "ORCL", "CSCO", "INTC", "QCOM", "TXN", "MU", "AMD", "ADI", "LRCX", "AMAT", "KLAC",
-        "SNPS", "CDNS", "PANW", "FTNT", "CRWD", "DDOG", "NET", "SNOW", "PLTR", "ZS", "OKTA", "NET",
-        "SHOP", "SQ", "U", "TWLO", "DOCU", "ZM", "PYPL", "V", "MA", "AXP", "DFS", "COF", "JPM",
-        "BAC", "WFC", "C", "GS", "MS", "BLK", "SCHW", "TROW", "KRE", "KBE", "XLF", "XLI", "XLY",
-        "CAT", "DE", "HON", "GE", "UPS", "FDX", "MMM", "LMT", "RTX", "NOC", "GD", "BA", "JNJ",
-        "UNH", "PFE", "ABBV", "BMY", "MRK", "MRNA", "AMGEN", "GILD", "VRTX", "ISRG", "TMO", "DHR",
-        "ABT", "MDT", "SYK", "STR", "ZTS", "PG", "KO", "PEP", "COST", "WMT", "TGT", "PM", "MO",
-        "MDLZ", "CL", "KMB", "HSY", "STZ", "XLP", "XLU", "XLE", "XOP", "XME", "FCX", "NEM", "GOLD",
-        "EUG", "OXY", "CVX", "XOM", "COP", "SLB", "HAL", "MPC", "PSX", "VLO"
-    }
     if s in _EQUITY_SYMBOLS:
         return s
 
@@ -12590,22 +12593,23 @@ def generate():
         # using trust-weighted voting (system_trust_registry). Prevents
         # self-hedging that wastes capital (9 symbols, ~22 minority picks
         # observed on 2026-04-04).
-        try:
-            from audit_trail.direction_conflict_resolver import filter_direction_conflicts
-            _pre_conflict_count = len(payload["picks"]["active"])
-            payload["picks"]["active"] = filter_direction_conflicts(
-                payload["picks"]["active"], strategy="trust_weighted", tag_survivors=True
-            )
-            _conflict_dropped = _pre_conflict_count - len(payload["picks"]["active"])
-            quality_stats["conflict_minority_dropped"] = _conflict_dropped
-            payload["summary"]["quality_stats"] = quality_stats
-            if _conflict_dropped > 0:
-                log.info(
-                    "  Direction conflict filter: dropped %d minority-direction picks (%d -> %d)",
-                    _conflict_dropped, _pre_conflict_count, len(payload["picks"]["active"]),
+        # Uses module-level filter_direction_conflicts (imported at top with fallback stub).
+        if _CONFLICT_RESOLVER_AVAILABLE:
+            try:
+                _pre_conflict_count = len(payload["picks"]["active"])
+                payload["picks"]["active"] = filter_direction_conflicts(
+                    payload["picks"]["active"], strategy="trust_weighted", tag_survivors=True
                 )
-        except Exception as _e:
-            log.warning("Direction conflict filter skipped: %s", _e)
+                _conflict_dropped = _pre_conflict_count - len(payload["picks"]["active"])
+                quality_stats["conflict_minority_dropped"] = _conflict_dropped
+                payload["summary"]["quality_stats"] = quality_stats
+                if _conflict_dropped > 0:
+                    log.info(
+                        "  Direction conflict filter: dropped %d minority-direction picks (%d -> %d)",
+                        _conflict_dropped, _pre_conflict_count, len(payload["picks"]["active"]),
+                    )
+            except Exception as _e:
+                log.warning("Direction conflict filter skipped: %s", _e)
 
         # ── Forward-degradation penalty ──
         # Apply score penalty to picks from strategies whose realized forward

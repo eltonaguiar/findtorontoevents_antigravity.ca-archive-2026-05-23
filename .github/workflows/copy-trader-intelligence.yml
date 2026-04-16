@@ -31,7 +31,7 @@ jobs:
           python-version: '3.11'
 
       - name: Install dependencies
-        run: pip install requests
+        run: pip install requests pymysql
 
       - name: "Step 1: Track performance of existing picks (resolve TP/SL/expiry)"
         run: python copy_trader_intel/performance_tracker.py

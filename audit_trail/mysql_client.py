@@ -57,18 +57,30 @@ _pool_initialized = False
 
 
 def _ensure_pymysql():
-    """Lazy-import pymysql, install if missing."""
+    """Lazy-import pymysql, install if missing.
+
+    Returns the pymysql module or raises ImportError if unavailable and
+    auto-install fails (e.g. restricted CI environment).
+    """
     try:
         import pymysql
         return pymysql
     except ImportError:
+        pass
+    # Attempt auto-install
+    try:
         import subprocess, sys
         subprocess.check_call(
             [sys.executable, "-m", "pip", "install", "pymysql"],
             stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
         )
-        import pymysql
-        return pymysql
+    except Exception as e:
+        raise ImportError(
+            "pymysql is not installed and auto-install failed. "
+            "Add 'pymysql' to the pip install step in the workflow."
+        ) from e
+    import pymysql
+    return pymysql
 
 
 def _create_connection():
