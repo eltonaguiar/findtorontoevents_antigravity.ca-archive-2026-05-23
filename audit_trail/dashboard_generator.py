@@ -4158,6 +4158,94 @@ def _track_stats_key(strategy: str, symbol: str) -> str:
     return f"{strategy}::{symbol}"
 
 
+def _source_symbol_track_key(source_system: str, symbol: str) -> str:
+    """Key for per-(source_system, symbol) stats (super-signal `via` is a system id)."""
+    sys_key = (source_system or "").strip().lower()
+    sym = _normalize_symbol(symbol)
+    return f"{sys_key}::{sym}"
+
+
+def _super_signal_via_feeder_candidates(via_token: str) -> list[str]:
+    """Expand `via` segment to possible source_system values on closed rows.
+
+    Super signals label strategies as ``super signal (tier) via <X>`` where ``X``
+    comes from ``source_system`` of the winning feeder pick, not from that
+    pick's ``strategy`` field (see ``cross_aggregation/super_signal.py``).
+    Closed-trade rows keep real algo names in ``strategy`` and the feeder in
+    ``source_system``, so we must match the ledger by system+symbol too.
+    """
+    v0 = (via_token or "").strip()
+    if not v0:
+        return []
+    v = v0.lower()
+    out: list[str] = []
+    seen: set[str] = set()
+
+    def add(x: str) -> None:
+        x = (x or "").strip()
+        if not x or x.lower() in seen:
+            return
+        seen.add(x.lower())
+        out.append(x)
+
+    add(v0)
+    # Common dashboard / file variants for the same feeder
+    alias_extra: dict[str, tuple[str, ...]] = {
+        "kimi": ("kimi_live_signals", "kimi_live"),
+        "kimi_live": ("kimi", "kimi_live_signals"),
+        "kimi_live_signals": ("kimi", "kimi_live"),
+        "alpha_engine": ("alpha_engine_fast",),
+        "alpha_engine_fast": ("alpha_engine",),
+    }
+    for extra in alias_extra.get(v, ()):
+        add(extra)
+    return out
+
+
+def _build_source_symbol_track_stats(closed_picks: list) -> dict:
+    """Like _build_strategy_symbol_track_stats but keyed by source_system+symbol."""
+    stats: dict[str, dict] = {}
+    for pick in closed_picks:
+        sys_name = (pick.get("source_system") or "").strip()
+        sym = _normalize_symbol(pick.get("symbol", ""))
+        if not sys_name or not sym:
+            continue
+        key = _source_symbol_track_key(sys_name, sym)
+        if key not in stats:
+            stats[key] = {
+                "sym_track_total": 0,
+                "sym_track_wins": 0,
+                "sym_track_losses": 0,
+                "sym_track_wr": None,
+                "sym_track_pnl": 0.0,
+            }
+        entry = stats[key]
+        entry["sym_track_total"] += 1
+        pnl = float(pick.get("pnl_pct", 0) or 0)
+        entry["sym_track_pnl"] = round(entry["sym_track_pnl"] + pnl, 4)
+        status = (pick.get("status") or pick.get("outcome") or "").upper()
+        exit_reason = (pick.get("exit_reason") or "").upper()
+        if exit_reason == "TP_HIT":
+            entry["sym_track_wins"] += 1
+        elif exit_reason == "SL_HIT":
+            entry["sym_track_losses"] += 1
+        elif status in ("WON", "WIN", "TP_HIT", "CLOSED_TP"):
+            entry["sym_track_wins"] += 1
+        elif status in ("LOST", "LOSS", "SL_HIT", "CLOSED_SL"):
+            entry["sym_track_losses"] += 1
+        elif exit_reason == "TIME_EXIT" or status == "CLOSED":
+            if pnl > 0.01:
+                entry["sym_track_wins"] += 1
+            elif pnl < -0.01:
+                entry["sym_track_losses"] += 1
+    for entry in stats.values():
+        resolved = entry["sym_track_wins"] + entry["sym_track_losses"]
+        entry["sym_track_wr"] = (
+            round(entry["sym_track_wins"] / resolved * 100, 1) if resolved > 0 else None
+        )
+    return stats
+
+
 def _build_strategy_symbol_track_stats(closed_picks: list) -> dict:
     """Build per-(strategy, symbol) win statistics from closed picks.
 
@@ -11069,6 +11157,7 @@ def generate():
     # ── Per (strategy, symbol) closed stats for TRACK column + tooltips ──
     # Use resolved_closed (deduped / metric-grade) so symbol n/WR matches forward ledger truth.
     _strategy_symbol_track_map = _build_strategy_symbol_track_stats(resolved_closed)
+    _source_symbol_track_map = _build_source_symbol_track_stats(resolved_closed)
 
     # ── Universal Forward Stats: compute forward_wr/forward_trades for ALL systems ──
     # Build lookup: (source_system, strategy) -> {wins, losses, total, pnl_sum}
@@ -11233,6 +11322,21 @@ def generate():
             if strat_name and _pick_sym
             else 0
         )
+        # Super-signal `via` is source_system; closed rows use real strategy ids — count by feeder system.
+        if strat_name and _pick_sym:
+            _low_tr = strat_name.lower()
+            if _low_tr.startswith("super signal") and "via " in _low_tr:
+                _via_sym = strat_name.split("via ", 1)[-1].strip().strip(",).(")
+                _cand_syss = {
+                    c.lower() for c in _super_signal_via_feeder_candidates(_via_sym)
+                }
+                _sym_trades_src = sum(
+                    1
+                    for cp in resolved_closed
+                    if _normalize_symbol(cp.get("symbol", "")) == _pick_sym
+                    and (cp.get("source_system") or "").strip().lower() in _cand_syss
+                )
+                _sym_trades = max(_sym_trades, _sym_trades_src)
         if _sym_trades >= 3:
             pick["track_level"] = "symbol"
         elif _fwd_t >= 5:
@@ -11280,6 +11384,23 @@ def generate():
                     _sym_st = _st2
                     pick["track_sym_lookup_strategy"] = _cand
                     break
+        # Super-signal: "via X" is feeder source_system, not closed-row strategy name.
+        if (
+            (not _sym_st or int(_sym_st.get("sym_track_total", 0) or 0) == 0)
+            and strat_name
+            and _pick_sym
+        ):
+            _sn_low = strat_name.lower()
+            if _sn_low.startswith("super signal") and "via " in _sn_low:
+                _via_raw = strat_name.split("via ", 1)[-1].strip().strip(",).(")
+                for _via_try in _super_signal_via_feeder_candidates(_via_raw):
+                    _st3 = _source_symbol_track_map.get(
+                        _source_symbol_track_key(_via_try, _pick_sym)
+                    )
+                    if _st3 and int(_st3.get("sym_track_total", 0) or 0) > 0:
+                        _sym_st = _st3
+                        pick["track_sym_lookup_strategy"] = f"source_system:{_via_try}"
+                        break
         if _sym_st:
             pick["sym_track_total"] = _sym_st["sym_track_total"]
             pick["sym_track_wins"] = _sym_st["sym_track_wins"]
