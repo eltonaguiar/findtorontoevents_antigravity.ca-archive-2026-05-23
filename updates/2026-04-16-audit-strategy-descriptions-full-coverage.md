@@ -24,6 +24,10 @@ Blurbs were aligned to **real** module/registry context (`prediction_market_cons
 
 **Live run (2026-04-16):** ~**147** TRACK warning icons on the table (strategy-wide vs symbol-specific — expected when `sym_track_total < 3`). Many tooltips still showed **n=0** symbol ledger lines until the **dashboard generator** redeploys **`00e419f4d4`** super-signal `source_system` ledger fix into `dashboard_data.json`.
 
+## Strategy column tooltip (leaderboard hit)
+
+When a leaderboard row exists, the tooltip previously showed only BT/FWD metrics. It now appends the same **description blurb** as the empty branch (via `_strategyTooltipNarrative`, skipped when the text would only repeat the humanized strategy name).
+
 ## Deploy
 
 `python tools/deploy_to_ftp.py --audit-only` after `acorn` parse check on edited HTML.

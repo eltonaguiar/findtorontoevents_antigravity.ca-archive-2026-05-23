@@ -5815,6 +5815,15 @@ function stratTooltipHtml(stratName, lookup, pick) {
     h += row('History Total PnL', (hist.totalPnl >= 0 ? '+' : '') + hist.totalPnl.toFixed(2) + '%', histPnlColor);
   }
 
+  if (typeof _strategyTooltipNarrative === 'function' && typeof _humanizeExportKey === 'function') {
+    var blurb = _strategyTooltipNarrative(stratName);
+    var humB = _humanizeExportKey(stratName);
+    if (blurb && blurb !== humB) {
+      h += '<div class="tip-divider"></div>';
+      h += '<div style="font-size:11px;line-height:1.45;color:var(--text-dim)">' + blurb + '</div>';
+    }
+  }
+
   h += '</div></span>';
   return h;
 }
