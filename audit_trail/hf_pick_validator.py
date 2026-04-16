@@ -79,6 +79,8 @@ _BLOCKED_STRATEGIES = frozenset({
     "yahoo_analyst_consensus",
     "community_london_breakout_v2_forex",
     "forex_logistic_direction",
+    "futures_ema_stack_momentum",  # 0/4=0% WR, 7 zombie picks — killed 2026-04-02
+    "ema_stack_momentum",            # bare variant (multi_asset/scanner.py), 21.4% WR n=14 — killed
 })
 
 # Strategies with proven edge in closed-book (auto bonus)

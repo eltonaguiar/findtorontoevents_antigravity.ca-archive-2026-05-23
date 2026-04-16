@@ -167,6 +167,7 @@ from config import (
     TRAIL_ACTIVATE_PCT, CRYPTO_SYMBOLS, FOREX_SYMBOLS,
     FAST_MODE, STRATEGY_WEIGHT_OVERRIDES, DEFAULT_ALLOCATION,
     STARTING_CAPITAL,
+    resolve_yf_symbols,
 )
 from position_sizing import annotate_signal_with_kelly, get_position_size
 from elite_scorer import enrich_picks_with_elite_score
@@ -1745,12 +1746,17 @@ def run_generation():
             s = p.get("strategy", "")
             closed_today_by_strategy.setdefault(s, set()).add(p["symbol"])
 
-    # Fetch data
+    # Fetch data (match scanner.py: yfinance tickers + yf_to_key remap for crypto)
     all_syms = list(ALL_SYMBOLS.keys())
-    data = fetch_market_data(all_syms)
-    if not data:
+    yf_tickers, yf_to_key, binance_only = resolve_yf_symbols(all_syms)
+    raw_data = fetch_market_data(yf_tickers + binance_only)
+    if not raw_data:
         print("  No market data. Aborting generation.")
         return
+    data = {}
+    for _sym, _df in raw_data.items():
+        _canonical = yf_to_key.get(_sym, _sym)
+        data[_canonical] = _df
 
     context = fetch_context_data()
     signals = run_strategies(data, context)
@@ -1762,7 +1768,7 @@ def run_generation():
     # Rank with ML
     db = SQLiteStore()
     ranker = MLSignalRanker()
-    ranked = rank_and_filter_signals(signals, ranker, db)
+    ranked = rank_and_filter_signals(signals, ranker, db, market_data=data)
     db.close()
     repaired_streams = _repair_standard_streams()
     if repaired_streams:

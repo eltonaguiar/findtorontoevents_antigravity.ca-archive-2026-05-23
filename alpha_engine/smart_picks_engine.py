@@ -212,6 +212,7 @@ BANNED_SYSTEMS = {
     #   Aggregate 43 trades (32.6% WR, -10.8%) is mixed, but recent BTC-specific trades show edge.
     #   Small sample — unban and monitor. If next 20 trades < 45% WR, re-ban.
     "Dividend Aristocrats",               # 0% WR, 8 trades, -50% PnL — zero edge on equity div plays
+    "futures_ema_stack_momentum",          # 0/4=0% WR, 7 zombie picks — killed 2026-04-02
 }
 
 # ── High Volume FOMO Protection ─────────────────────────────────────
@@ -395,7 +396,8 @@ NON_CRYPTO_POLICY = {
         "allowlist": {
             "futures_momentum", "cftc_cot_commercial_signal", "cot_positioning",
             "cta_cross_asset_tsmom", "cta_commodity_momentum_term",
-            "futures_ema_stack_momentum", "ema_stack_momentum",
+            # "futures_ema_stack_momentum",  # REMOVED: 0/4=0% WR, killed 2026-04-02
+            # "ema_stack_momentum",           # REMOVED: same strategy, also killed
         },
         "min_trades": 10,
         "min_wr": 35.0,
@@ -431,7 +433,7 @@ NON_CRYPTO_POLICY = {
     },
     "futures": {
         "allowlist": {"cot_positioning", "cta_tsmom_blend", "cta_commodity_momentum_term",
-                      "futures_momentum", "futures_ema_stack_momentum"},
+                      "futures_momentum"},  # futures_ema_stack_momentum REMOVED: 0/4=0% WR
         "min_trades": 5,
         "min_wr": 40.0,
         "min_pf": 1.00,

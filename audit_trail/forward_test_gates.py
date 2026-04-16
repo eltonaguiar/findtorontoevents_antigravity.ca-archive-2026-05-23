@@ -19,6 +19,7 @@ BLOCKED_STRATEGIES = frozenset(
         "ml_crypto_predictor",
         "unknown",
         "ema_stack_momentum",
+        "futures_ema_stack_momentum",  # 0/4=0% WR, 7 zombie picks — killed 2026-04-02
     }
 )
 
