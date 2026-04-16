@@ -181,7 +181,7 @@ jobs:
         if git diff --cached --quiet; then
           echo "No changes to commit"
         else
-          git commit -m "Update goldmine data - $(date -u '+%Y-%m-%d %H:%M UTC')"
+          git commit -m "Update goldmine data - $(date -u '+%Y-%m-%d %H:%M UTC') [skip ci]"
           git remote set-url origin "https://x-access-token:${TOKEN_FOR_PUSH}@github.com/${GITHUB_REPOSITORY}.git"
           for i in 1 2 3; do
             git pull --rebase origin main || true

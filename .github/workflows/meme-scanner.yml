@@ -133,7 +133,7 @@ jobs:
         git config --local user.email "meme-scanner@bot"
         git config --local user.name "Meme Scanner Bot"
         git add data/meme_scanner_active.json || true
-        git diff --staged --quiet || git commit -m "Meme scanner: export active picks JSON for audit $(date -u '+%Y-%m-%d %H:%M UTC')"
+        git diff --staged --quiet || git commit -m "Meme scanner: export active picks JSON for audit $(date -u '+%Y-%m-%d %H:%M UTC') [skip ci]"
         git pull --rebase origin main || true
         bash .github/scripts/safe_push.sh
 

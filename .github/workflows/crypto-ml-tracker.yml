@@ -66,6 +66,6 @@ jobs:
           PICKS=$(python3 -c "import json; print(len(json.load(open('crypto_gainer_ml/tracker/live_picks.json'))))" 2>/dev/null || echo "0")
           RESOLVED=$(python3 -c "import json,os; f='crypto_gainer_ml/tracker/pick_history.json'; print(len(json.load(open(f))) if os.path.exists(f) else 0)" 2>/dev/null || echo "0")
           
-          git diff --staged --quiet || git commit -m "ML Tracker: ${PICKS} active, ${RESOLVED} resolved @ ${TIMESTAMP}"
+          git diff --staged --quiet || git commit -m "ML Tracker: ${PICKS} active, ${RESOLVED} resolved @ ${TIMESTAMP} [skip ci]"
           bash .github/scripts/safe_push.sh
 

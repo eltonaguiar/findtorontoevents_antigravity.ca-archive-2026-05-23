@@ -59,7 +59,7 @@ jobs:
           else
             TIMESTAMP=$(date -u +"%Y-%m-%d %H:%M UTC")
             NEW_COUNT=$(python -c "import json; d=json.load(open('alpha_engine/data/universe_expansion.json')); print(len(d.get('new_symbols',[])))" 2>/dev/null || echo "?")
-            git commit -m "data: universe expansion scan - ${NEW_COUNT} new symbols found (${TIMESTAMP})"
+            git commit -m "data: universe expansion scan - ${NEW_COUNT} new symbols found (${TIMESTAMP}) [skip ci]"
             bash .github/scripts/safe_push.sh
           fi
 

@@ -42,7 +42,7 @@ jobs:
           if git diff --cached --quiet; then
             echo "No changes to commit"
           else
-            git commit -m "Auto: Prediction verification - $(date -u '+%Y-%m-%d %H:%M UTC')"
+            git commit -m "Auto: Prediction verification - $(date -u '+%Y-%m-%d %H:%M UTC') [skip ci]"
             bash .github/scripts/safe_push.sh
           fi
 

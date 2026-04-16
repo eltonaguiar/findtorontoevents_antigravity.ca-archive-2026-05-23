@@ -93,7 +93,7 @@ jobs:
           # Remove any accidentally staged cache files
           git reset HEAD paper_trading/data/.cache/ 2>/dev/null || true
           TIMESTAMP=$(date -u +"%Y-%m-%d %H:%M UTC")
-          git diff --cached --quiet || git commit -m "Paper trading scan [$TIMESTAMP] -- ${{ steps.count.outputs.count }} active positions"
+          git diff --cached --quiet || git commit -m "Paper trading scan [$TIMESTAMP] -- ${{ steps.count.outputs.count }} active positions [skip ci]"
 
       - name: Push with retry
         run: |

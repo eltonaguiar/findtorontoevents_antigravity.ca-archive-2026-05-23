@@ -58,7 +58,7 @@ jobs:
           if git diff --cached --quiet; then
             echo "No mutation changes to commit"
           else
-            git commit -m "chore(dna): daily mutation cycle - $(date -u +%Y-%m-%d)"
+            git commit -m "chore(dna): daily mutation cycle - $(date -u +%Y-%m-%d) [skip ci]"
             bash .github/scripts/safe_push.sh
           fi
 

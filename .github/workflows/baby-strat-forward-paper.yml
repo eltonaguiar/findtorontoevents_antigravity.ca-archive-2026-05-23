@@ -129,7 +129,7 @@ jobs:
           git diff --cached --quiet && echo "No changes to commit" && exit 0
           # issue #141: block conflict-marker commits
           bash .github/scripts/assert_no_conflict_markers.sh || exit 1
-          git commit -m "chore: refresh real forward baby picks"
+          git commit -m "chore: refresh real forward baby picks [skip ci]"
           for i in 1 2 3; do
             git stash --include-untracked 2>/dev/null || true
             bash .github/scripts/safe_push.sh && break

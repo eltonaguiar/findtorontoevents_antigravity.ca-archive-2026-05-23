@@ -92,7 +92,7 @@ jobs:
         git diff --cached --quiet && echo "No changes" && exit 0
         # issue #141: block conflict-marker commits
         bash .github/scripts/assert_no_conflict_markers.sh || exit 1
-        git commit -m "ML Engine v3.1: Daily training + XGB ensemble + calibration"
+        git commit -m "ML Engine v3.1: Daily training + XGB ensemble + calibration [skip ci]"
         for i in 1 2 3 4 5; do
           # Stash any remaining unstaged changes before pull
           git stash --include-untracked 2>/dev/null || true

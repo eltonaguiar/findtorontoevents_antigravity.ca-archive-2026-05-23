@@ -59,7 +59,7 @@ jobs:
           if git diff --cached --quiet; then
             echo "No state changes to commit"
           else
-            git commit -m "Sustained Gainer scan: $(date -u '+%Y-%m-%d %H:%M') [AUTO]"
+            git commit -m "Sustained Gainer scan: $(date -u '+%Y-%m-%d %H:%M') [AUTO] [skip ci]"
             echo "created=true" >> "$GITHUB_OUTPUT"
           fi
 

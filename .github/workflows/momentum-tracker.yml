@@ -74,7 +74,7 @@ jobs:
               print('scan complete')
           " 2>/dev/null || echo "scan complete")
 
-            git commit -m "MOMENTUM TRACKER [$(date -u '+%Y-%m-%d %H:%M UTC')] - $ACTIVE"
+            git commit -m "MOMENTUM TRACKER [$(date -u '+%Y-%m-%d %H:%M UTC')] - $ACTIVE [skip ci]"
 
             for i in 1 2 3; do
               git rebase --abort 2>/dev/null || true

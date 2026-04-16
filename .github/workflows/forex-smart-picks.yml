@@ -46,7 +46,7 @@ jobs:
             echo "No changes to commit"
             exit 0
           fi
-          git commit -m "Forex Smart Picks: $(date -u '+%Y-%m-%d %H:%M') UTC scan"
+          git commit -m "Forex Smart Picks: $(date -u '+%Y-%m-%d %H:%M') UTC scan [skip ci]"
           git remote set-url origin "https://x-access-token:${TOKEN_FOR_PUSH}@github.com/${GITHUB_REPOSITORY}.git"
           bash .github/scripts/safe_push.sh
 

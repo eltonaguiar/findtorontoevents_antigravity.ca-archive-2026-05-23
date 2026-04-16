@@ -78,7 +78,7 @@ jobs:
           " 2>/dev/null || echo "?")
 
           git diff --staged --quiet || \
-            git commit -m "Forward test [${TIMESTAMP}] - ${ACTIVE} active, ${CLOSED} closed (WR tracking)"
+            git commit -m "Forward test [${TIMESTAMP}] - ${ACTIVE} active, ${CLOSED} closed (WR tracking) [skip ci]"
 
           for i in 1 2 3; do
             git pull --rebase origin main || true

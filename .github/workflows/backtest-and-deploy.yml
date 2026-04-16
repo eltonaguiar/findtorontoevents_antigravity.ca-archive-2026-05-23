@@ -84,7 +84,7 @@ jobs:
           else
             # issue #141: block conflict-marker commits
             bash .github/scripts/assert_no_conflict_markers.sh || exit 1
-            git commit -m "data: Auto-update backtest results $(date -u '+%Y-%m-%d %H:%M UTC')"
+            git commit -m "data: Auto-update backtest results $(date -u '+%Y-%m-%d %H:%M UTC') [skip ci]"
             git remote set-url origin "https://x-access-token:${TOKEN_FOR_PUSH}@github.com/${GITHUB_REPOSITORY}.git"
             for i in 1 2 3; do
               # Stash unstaged .db changes so git pull --rebase can proceed

@@ -35,6 +35,6 @@ jobs:
           git config user.name "github-actions[bot]"
           git config user.email "github-actions[bot]@users.noreply.github.com"
           git add data/parquet/ || true
-          git diff --cached --quiet || git commit -m "data: Parquet ingest $(date -u +%Y-%m-%dT%H:%M)"
+          git diff --cached --quiet || git commit -m "data: Parquet ingest $(date -u +%Y-%m-%dT%H:%M) [skip ci]"
           bash .github/scripts/safe_push.sh
 

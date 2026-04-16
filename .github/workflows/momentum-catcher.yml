@@ -119,7 +119,7 @@ jobs:
           except: print('scan complete')
           " 2>/dev/null || echo "scan complete")
 
-            git commit -m "MOMENTUM CATCHER [$(date -u '+%Y-%m-%d %H:%M UTC')] - $PICKS"
+            git commit -m "MOMENTUM CATCHER [$(date -u '+%Y-%m-%d %H:%M UTC')] - $PICKS [skip ci]"
 
             for i in 1 2 3; do
               bash .github/scripts/safe_push.sh && break

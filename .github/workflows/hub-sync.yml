@@ -32,6 +32,6 @@ jobs:
           git config user.name "github-actions"
           git config user.email "actions@github.com"
           git add hub/data/
-          git commit -m "Sync hub data $(date +%H:%M)" || echo "No changes"
+          git commit -m "Sync hub data $(date +%H:%M) [skip ci]" || echo "No changes"
           bash .github/scripts/safe_push.sh
 

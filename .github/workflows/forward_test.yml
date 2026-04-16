@@ -110,7 +110,7 @@ jobs:
         git add results/ 2>/dev/null || true
         git add alpha_engine/data/survivor_backtest_results.json 2>/dev/null || true
         git diff --staged --quiet && echo "No changes to commit" && exit 0
-        git commit -m "Forward test results: $(date)" || exit 0
+        git commit -m "Forward test results: $(date) [skip ci]" || exit 0
         for i in 1 2 3; do
           git pull --rebase origin main || true
           bash .github/scripts/safe_push.sh && break

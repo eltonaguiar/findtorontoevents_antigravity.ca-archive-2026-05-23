@@ -60,7 +60,7 @@ jobs:
           git diff --cached --quiet && { echo "No changes to commit"; exit 0; }
           # issue #141: block conflict-marker commits
           bash .github/scripts/assert_no_conflict_markers.sh || exit 1
-          git commit -m "Skyrocket Detector scan $(date -u '+%Y-%m-%d %H:%M UTC')"
+          git commit -m "Skyrocket Detector scan $(date -u '+%Y-%m-%d %H:%M UTC') [skip ci]"
           # Robust push: stash, pull, unstash, push with retry
           for i in 1 2 3; do
             git pull --rebase origin main && break || {
@@ -80,7 +80,7 @@ jobs:
               git add -f skyrocket_detector/data/ || true
               # issue #141: block conflict-marker commits after stash-pop recovery
               bash .github/scripts/assert_no_conflict_markers.sh || exit 1
-              git diff --cached --quiet || git commit -m "Skyrocket Detector scan $(date -u '+%Y-%m-%d %H:%M UTC') [retry]"
+              git diff --cached --quiet || git commit -m "Skyrocket Detector scan $(date -u '+%Y-%m-%d %H:%M UTC') [retry] [skip ci]"
             }
           done
           bash .github/scripts/safe_push.sh

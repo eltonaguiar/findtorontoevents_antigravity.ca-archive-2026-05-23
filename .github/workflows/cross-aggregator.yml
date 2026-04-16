@@ -230,7 +230,7 @@ jobs:
           if git diff --staged --quiet; then
             echo "No changes to commit"
           else
-            git commit -m "Cross-system aggregation $(date -u +'%Y-%m-%d %H:%M UTC')"
+            git commit -m "Cross-system aggregation $(date -u +'%Y-%m-%d %H:%M UTC') [skip ci]"
             push_ok=false
             for i in 1 2 3 4 5; do
               git pull --rebase "https://x-access-token:${GH_TOKEN}@github.com/${{ github.repository }}.git" main 2>/dev/null || true

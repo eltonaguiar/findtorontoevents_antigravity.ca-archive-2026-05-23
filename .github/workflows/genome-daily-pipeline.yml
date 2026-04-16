@@ -253,7 +253,7 @@ jobs:
           fi
           # issue #141: block conflict-marker commits
           bash .github/scripts/assert_no_conflict_markers.sh || exit 1
-          git commit -m "Update DNA picks $(date +%Y-%m-%d-%H:%M)"
+          git commit -m "Update DNA picks $(date +%Y-%m-%d-%H:%M) [skip ci]"
           for i in 1 2 3; do
             git stash --include-untracked 2>/dev/null || true
             if bash .github/scripts/safe_push.sh; then

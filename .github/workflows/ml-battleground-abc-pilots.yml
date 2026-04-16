@@ -64,7 +64,7 @@ jobs:
           git config user.email "github-actions[bot]@users.noreply.github.com"
           git add -A ml_battleground/abc_forward_test/data/ ml_battleground/pilots/data/
           git diff --staged --quiet && echo "No changes to commit" && exit 0
-          git commit -m " ABC + Pilots scan $(date -u +%Y-%m-%dT%H:%M:%SZ)"
+          git commit -m " ABC + Pilots scan $(date -u +%Y-%m-%dT%H:%M:%SZ) [skip ci]"
           for i in 1 2 3; do
             git pull --rebase origin main || true
             bash .github/scripts/safe_push.sh && break

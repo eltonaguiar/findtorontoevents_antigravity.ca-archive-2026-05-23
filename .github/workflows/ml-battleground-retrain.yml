@@ -45,7 +45,7 @@ jobs:
           git add ml_battleground/system_c_deeplearn/models/ || true
           git add ml_battleground/retrain_summary.json || true
           git diff --cached --quiet && echo "No model changes" && exit 0
-          git commit -m "ML Battleground retrain $(date -u +%Y-%m-%dT%H:%M:%SZ)"
+          git commit -m "ML Battleground retrain $(date -u +%Y-%m-%dT%H:%M:%SZ) [skip ci]"
           for i in 1 2 3; do
             bash .github/scripts/safe_push.sh && break
             echo "Push attempt $i failed, retrying in ${i}0s..."

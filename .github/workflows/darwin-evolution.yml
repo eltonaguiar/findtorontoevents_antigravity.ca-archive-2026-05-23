@@ -91,7 +91,7 @@ jobs:
           else
             # issue #141: block conflict-marker commits
             bash .github/scripts/assert_no_conflict_markers.sh || exit 1
-            git commit -m "DARWIN ENGINE: Hourly DNA evolution cycle $(date -u +'%Y-%m-%d %H:%M UTC')"
+            git commit -m "DARWIN ENGINE: Hourly DNA evolution cycle $(date -u +'%Y-%m-%d %H:%M UTC') [skip ci]"
             git stash 2>/dev/null || true
             git pull --rebase origin main || true
             git stash pop 2>/dev/null || true

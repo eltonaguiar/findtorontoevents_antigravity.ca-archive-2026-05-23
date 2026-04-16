@@ -166,7 +166,7 @@ jobs:
           echo "No stats changes to commit"
           exit 0
         fi
-        git commit -m "Update forward tracking stats"
+        git commit -m "Update forward tracking stats [skip ci]"
         for i in 1 2 3; do
           bash .github/scripts/safe_push.sh
           echo "Push attempt $i failed, retrying in 5s..."

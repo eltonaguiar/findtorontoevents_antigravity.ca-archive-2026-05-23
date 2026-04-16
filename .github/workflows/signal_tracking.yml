@@ -100,7 +100,7 @@ jobs:
          Tracking accuracy per strategy per asset
          Auto-tweaking until beating the market
 
-        Run #${{ github.run_number }}" || echo "No changes"
+        Run #${{ github.run_number }} [skip ci]" || echo "No changes"
         
         git pull --rebase origin main || true
         bash .github/scripts/safe_push.sh

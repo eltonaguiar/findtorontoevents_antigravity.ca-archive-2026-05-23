@@ -76,7 +76,7 @@ jobs:
             echo "No changes"
           else
             ACTION="${{ steps.action.outputs.action }}"
-            git commit -m "forward-test: ${ACTION} picks ($(date -u '+%Y-%m-%d %H:%M UTC'))"
+            git commit -m "forward-test: ${ACTION} picks ($(date -u '+%Y-%m-%d %H:%M UTC')) [skip ci]"
             for i in 1 2 3; do
               bash .github/scripts/safe_push.sh && break
               echo "Push attempt $i failed, retrying in 5s..."

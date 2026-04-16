@@ -47,7 +47,7 @@ jobs:
           if git diff --staged --quiet; then
             echo "No changes to commit"
           else
-            git commit -m "Incubator pipeline run [$(date -u +%Y-%m-%d)]  strategy graduation results"
+            git commit -m "Incubator pipeline run [$(date -u +%Y-%m-%d)]  strategy graduation results [skip ci]"
             bash .github/scripts/safe_push.sh
           fi
 

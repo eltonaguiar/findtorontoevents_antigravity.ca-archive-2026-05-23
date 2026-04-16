@@ -124,7 +124,7 @@ jobs:
             echo "No new picks"
           else
             SYMS=$(git diff --cached --stat | head -1)
-            git commit -m "Proven strategies scan $(date -u '+%Y-%m-%d %H:%M') UTC"
+            git commit -m "Proven strategies scan $(date -u '+%Y-%m-%d %H:%M') UTC [skip ci]"
             bash .github/scripts/safe_push.sh
           fi
 

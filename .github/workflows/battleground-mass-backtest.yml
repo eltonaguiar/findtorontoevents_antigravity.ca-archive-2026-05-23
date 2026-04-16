@@ -93,7 +93,7 @@ jobs:
           TIMESTAMP=$(date -u +"%Y-%m-%d %H:%M UTC")
           # issue #141: block conflict-marker commits
           bash .github/scripts/assert_no_conflict_markers.sh || exit 1
-          git commit -m "backtest: mass sweep results [$TIMESTAMP]" || { echo "No changes to commit"; exit 0; }
+          git commit -m "backtest: mass sweep results [$TIMESTAMP] [skip ci]" || { echo "No changes to commit"; exit 0; }
 
           # Push with conflict resolution  our backtest results take priority
           for i in 1 2 3 4 5; do
@@ -120,7 +120,7 @@ jobs:
             git add incubator/backtest_results/*.json battleground/data/*.json incubator/config/*.json 2>/dev/null || true
             # issue #141: block conflict-marker commits after stash-pop recovery
             bash .github/scripts/assert_no_conflict_markers.sh || { echo "Aborting retry loop — conflict markers detected"; exit 1; }
-            git commit -m "backtest: mass sweep results [$TIMESTAMP]" 2>/dev/null || true
+            git commit -m "backtest: mass sweep results [$TIMESTAMP] [skip ci]" 2>/dev/null || true
             bash .github/scripts/safe_push.sh && break
 
             echo "Attempt $i failed, retrying in 10s..."

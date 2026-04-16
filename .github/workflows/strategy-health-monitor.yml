@@ -41,7 +41,7 @@ jobs:
           git config user.name "github-actions[bot]"
           git config user.email "github-actions[bot]@users.noreply.github.com"
           git add strategy_health/data/banned_strategies.json
-          git diff --cached --quiet || git commit -m "strategy-health: update banned_strategies.json [$(date -u '+%Y-%m-%d %H:%M UTC')]"
+          git diff --cached --quiet || git commit -m "strategy-health: update banned_strategies.json [$(date -u '+%Y-%m-%d %H:%M UTC')] [skip ci]"
           for i in 1 2 3; do
             bash .github/scripts/safe_push.sh && break
             echo "Push attempt $i failed, retrying..."

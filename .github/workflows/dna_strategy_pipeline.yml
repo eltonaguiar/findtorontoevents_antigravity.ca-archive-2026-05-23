@@ -201,7 +201,7 @@ jobs:
           if git diff --staged --quiet; then
             echo "No changes to commit"
           else
-            git commit -m "Update active picks - $(date -u +%Y-%m-%d_%H:%M:%S UTC) [${{ steps.gen.outputs.regime }}]"
+            git commit -m "Update active picks - $(date -u +%Y-%m-%d_%H:%M:%S UTC) [${{ steps.gen.outputs.regime }}] [skip ci]"
             bash .github/scripts/safe_push.sh
           fi
 
@@ -301,7 +301,7 @@ jobs:
           if git diff --staged --quiet; then
             echo "No factory changes"
           else
-            git commit -m "DNA Factory registry update $(date -u +%Y-%m-%dT%H:%M:%SZ)"
+            git commit -m "DNA Factory registry update $(date -u +%Y-%m-%dT%H:%M:%SZ) [skip ci]"
             bash .github/scripts/safe_push.sh
           fi
 
@@ -374,7 +374,7 @@ jobs:
           if git diff --staged --quiet; then
             echo "No metric changes"
           else
-            git commit -m "DNA Factory promotion eval $(date -u +%Y-%m-%dT%H:%M:%SZ)"
+            git commit -m "DNA Factory promotion eval $(date -u +%Y-%m-%dT%H:%M:%SZ) [skip ci]"
             bash .github/scripts/safe_push.sh
           fi
 

@@ -89,7 +89,7 @@ jobs:
               print(f\"{total} picks (WR={last.get('win_rate', 0)}%)\")
           except: print('picks')
           ")
-          git commit -m "auto: outcome resolver - resolved ${RESOLVED}"
+          git commit -m "auto: outcome resolver - resolved ${RESOLVED} [skip ci]"
           git remote set-url origin "https://x-access-token:${TOKEN_FOR_PUSH}@github.com/${GITHUB_REPOSITORY}.git"
           bash .github/scripts/safe_push.sh
 

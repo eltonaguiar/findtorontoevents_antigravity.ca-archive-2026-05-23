@@ -81,7 +81,7 @@ jobs:
             echo "No data changes to commit"
             exit 0
           fi
-          git commit -m "Coinglass scan $(date -u +'%Y-%m-%d %H:%M UTC')"
+          git commit -m "Coinglass scan $(date -u +'%Y-%m-%d %H:%M UTC') [skip ci]"
           # safe_push.sh already has 5-attempt exponential backoff retry logic
           bash .github/scripts/safe_push.sh
 

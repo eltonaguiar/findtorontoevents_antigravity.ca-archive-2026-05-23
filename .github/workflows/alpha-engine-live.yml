@@ -695,7 +695,7 @@ jobs:
           print(', '.join(parts) if parts else 'cycle complete')
           " 2>/dev/null || echo "cycle complete")
 
-            git commit -m "ALPHA ENGINE [$(date -u '+%Y-%m-%d %H:%M UTC')] - $MSG"
+            git commit -m "ALPHA ENGINE [$(date -u '+%Y-%m-%d %H:%M UTC')] - $MSG [skip ci]"
             git remote set-url origin "https://x-access-token:${TOKEN_FOR_PUSH}@github.com/${GITHUB_REPOSITORY}.git"
 
             for i in 1 2 3; do

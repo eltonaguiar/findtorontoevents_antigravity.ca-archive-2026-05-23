@@ -220,7 +220,7 @@ jobs:
             echo "No scanner data changes to commit"
           else
             TIMESTAMP=$(date -u '+%Y-%m-%d %H:%M UTC')
-            git commit -m "Scanner data update [$TIMESTAMP]"
+            git commit -m "Scanner data update [$TIMESTAMP] [skip ci]"
             # Retry loop: rebase against any concurrent push before retrying
             for i in 1 2 3; do
               bash .github/scripts/safe_push.sh && break
