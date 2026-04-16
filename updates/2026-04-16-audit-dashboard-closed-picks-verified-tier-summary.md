@@ -1,13 +1,16 @@
 # Audit dashboard: Closed Picks parity, `getVerifiedTier` fix, and live verification
 
 **Date:** 2026-04-16  
+**Last updated:** 2026-04-16 (rolling — extend this file when new audit-dashboard fixes ship)  
 **Scope:** Unified Audit Dashboard (`/audit/`) — Active vs Closed pick tables, verified-edge classification, payload shaping, and regression tests.
+
+**Maintenance:** When you fix `/audit/` behavior, add a short subsection under **Fixes** (or **Enhancements**), bump **Last updated**, and add a focused note under **`updates/`** if the change deserves its own file (link it in **Related detail notes**).
 
 ---
 
 ## Summary
 
-We restored reliable rendering of Active and Closed pick grids, aligned **Closed Picks** default columns with **Active Picks** (with sensible “at signal” vs “after close” semantics for stats that move when a trade hits the book), hardened **verified-edge** tier logic in shipped HTML, extended the dashboard generator so slim closed rows can show **Exit** when only `close_price` exists, added **Playwright** coverage (local + production), and deployed the fixed assets to **`https://findtorontoevents.ca/audit/`**.
+We restored reliable rendering of Active and Closed pick grids, aligned **Closed Picks** default columns with **Active Picks** (with sensible “at signal” vs “after close” semantics for stats that move when a trade hits the book), hardened **verified-edge** tier logic in shipped HTML, fixed **`buildVerifiedEdgeIndex()`** ordering in **`index.html`** so production no longer throws on strategy keys during index build, extended the dashboard generator so slim closed rows can show **Exit** when only `close_price` exists, added **Playwright** coverage (local + production), and deployed the fixed assets to **`https://findtorontoevents.ca/audit/`**.
 
 ---
 
@@ -33,11 +36,19 @@ We restored reliable rendering of Active and Closed pick grids, aligned **Closed
 
 **Expected benefit:** Fewer brittle runtime/parse failures on deploy; consistent EDGE badges between generator output and hand-maintained template.
 
+### 3. `buildVerifiedEdgeIndex()` — `verifiedStrats` used before initialization (`index.html`)
+
+**Problem:** The **trackStrats** loop ran **before** **`verifiedStrats`** was assigned. Accessing **`verifiedStrats[sk3]`** threw (**`Cannot read properties of undefined (reading 'claude_gainer_1h')`** — first strategy key in iteration). That error surfaced inside **`loadExternalDashboardDataIfFresher()`**’s `try` and was reported as an external JSON “fetch failed”. The index was never assigned, so **`getVerifiedTier`** could then throw on **`trackCombos`**. **`template.html`** already had the correct order.
+
+**Change:** Reordered **`audit_dashboard/index.html`** to match **`template.html`**: fill **goldenCombos** and **verifiedStrats** first, then **trackCombos** and **trackStrats**.
+
+**Expected benefit:** Index build always completes; **`init()`** / **`renderPicks()`** succeed after external **`dashboard_data.json`** load; production console clean for this path.
+
 ---
 
 ## Enhancements
 
-### 3. Closed Picks columns mirror Active defaults
+### 4. Closed Picks columns mirror Active defaults
 
 **Behavior:**
 
@@ -48,7 +59,7 @@ We restored reliable rendering of Active and Closed pick grids, aligned **Closed
 
 **Expected benefit:** Users can compare “what we believed at signal” vs “how the strategy book moved after this trade closed” without cross-referencing Active vs Closed mentally; clearer post-mortems and less confusion about EDGE/FWD stats drifting after a close.
 
-### 4. `audit_trail/dashboard_generator.py` — `close_price` on slim closed rows
+### 5. `audit_trail/dashboard_generator.py` — `close_price` on slim closed rows
 
 **Change:** **`_CLOSED_PICK_KEEP_FIELDS`** includes **`close_price`** so `recent_closed` slim rows can populate the **Exit** column when `exit_price` is absent.
 
@@ -88,6 +99,9 @@ $env:VERIFY_REMOTE='1'; npx playwright test tests/audit_remote_tabs_no_errors.sp
 
 ---
 
-## Related detail note
+## Related detail notes
 
-See **`updates/2026-04-15-audit-getVerifiedTier-index-corruption.md`** for a focused write-up of the `getVerifiedTier` regression and the production deploy note.
+| File | Topic |
+|------|--------|
+| **`updates/2026-04-15-audit-getVerifiedTier-index-corruption.md`** | `getVerifiedTier` merge regression (`idx` before init); deploy / remote test commands. |
+| **`updates/2026-04-16-audit-buildVerifiedEdgeIndex-verifiedStrats-order.md`** | `buildVerifiedEdgeIndex` **trackStrats** vs **verifiedStrats** order; `claude_gainer_1h` / `trackCombos` console errors. |
