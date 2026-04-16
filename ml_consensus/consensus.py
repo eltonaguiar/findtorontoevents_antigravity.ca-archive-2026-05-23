@@ -225,14 +225,14 @@ def backtest_consensus():
     single_losses = 0
 
     for key, picks in time_groups.items():
-        sources = set(p.get(source_system) for p in picks)
+        sources = set(p.get("source_system") for p in picks)
         n_systems = len(sources)
 
         if n_systems >= 2:
             # Take best pick (highest elite_score/composite) as the single
             # representative of this consensus event
-            best = max(picks, key=lambda p: p.get(elite_score, 0) or 0)
-            pnl = best[pnl_pct]
+            best = max(picks, key=lambda p: p.get("elite_score", 0) or 0)
+            pnl = best["pnl_pct"]
             consensus_pnls.append(pnl)
             if pnl > 0:
                 consensus_wins += 1
@@ -240,7 +240,7 @@ def backtest_consensus():
                 consensus_losses += 1
         else:
             for p in picks:
-                pnl = p[pnl_pct]
+                pnl = p["pnl_pct"]
                 single_pnls.append(pnl)
                 if pnl > 0:
                     single_wins += 1
