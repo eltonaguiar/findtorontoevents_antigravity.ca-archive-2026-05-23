@@ -1,36 +1,58 @@
 {
   "alerts": [
     {
+      "type": "MODEL_FLAT",
+      "severity": "WARNING",
+      "message": "Prediction variance 0.0095 < 0.01 -- model not discriminating between good and bad picks",
+      "timestamp": "2026-04-16T08:58:55.790813+00:00"
+    },
+    {
       "type": "PSI_SHIFT",
       "severity": "CRITICAL",
-      "message": "PSI = 3.441 (threshold 0.2) -- prediction distribution has shifted significantly, retrain needed",
-      "timestamp": "2026-04-16T08:46:01.186059+00:00"
+      "message": "PSI = 0.723 (threshold 0.2) -- prediction distribution has shifted significantly, retrain needed",
+      "timestamp": "2026-04-16T08:58:55.790813+00:00"
     },
     {
       "type": "CONSECUTIVE_LOSSES",
-      "severity": "WARNING",
-      "message": "Strategy 'quan_engine_scalp' has 7 consecutive losses -- should be auto-paused for 24h (verify risk_controls.py)",
-      "strategy": "quan_engine_scalp",
-      "streak": 7,
-      "timestamp": "2026-04-16T08:46:01.205095+00:00"
+      "severity": "CRITICAL",
+      "message": "Strategy 'quan_engine_position' has 12 consecutive losses -- should be auto-paused for 24h (verify risk_controls.py)",
+      "strategy": "quan_engine_position",
+      "streak": 12,
+      "timestamp": "2026-04-16T08:58:55.973941+00:00"
+    },
+    {
+      "type": "CONSECUTIVE_LOSSES",
+      "severity": "CRITICAL",
+      "message": "Strategy 'stochrsi_macd_combo' has 11 consecutive losses -- should be auto-paused for 24h (verify risk_controls.py)",
+      "strategy": "stochrsi_macd_combo",
+      "streak": 11,
+      "timestamp": "2026-04-16T08:58:55.973992+00:00"
+    },
+    {
+      "type": "CONSECUTIVE_LOSSES",
+      "severity": "CRITICAL",
+      "message": "Strategy 'unknown' has 9 consecutive losses -- should be auto-paused for 24h (verify risk_controls.py)",
+      "strategy": "unknown",
+      "streak": 9,
+      "timestamp": "2026-04-16T08:58:55.974446+00:00"
     }
   ],
   "summary": {
-    "total_alerts": 2,
-    "critical": 1,
+    "total_alerts": 5,
+    "critical": 4,
     "warning": 1,
     "info": 0,
     "sizing_multiplier": 0.5
   },
   "spc": {
-    "status": "ERROR",
-    "rolling_wr": null,
-    "center_line": null
+    "status": "NORMAL",
+    "rolling_wr": 0.2,
+    "center_line": 0.2953
   },
   "prediction_dist": {
-    "psi": 3.4405,
-    "mean_shift": 0.0411,
-    "current_var": 0.0258
+    "psi": 0.723,
+    "mean_shift": 0.002,
+    "current_var": 0.0095
   },
-  "updated_at": "2026-04-16T08:46:01.186059+00:00"
+  "updated_at": "2026-04-16T08:58:55.790813+00:00"
 }
