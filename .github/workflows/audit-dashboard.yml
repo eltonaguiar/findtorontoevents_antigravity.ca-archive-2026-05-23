@@ -504,7 +504,7 @@ jobs:
             # --no-rebase: use merge (not rebase) — avoids replaying our commit
             # -X ours: on conflict, prefer our local (generated) data files
             # --no-edit: auto-generate merge commit message
-            git pull --no-rebase --no-recurse-submodules -X ours origin main --no-edit -m "Merge remote-tracking branch 'origin/main' [skip ci]" || {
+            git pull --no-rebase --no-recurse-submodules -X ours --no-edit origin main || {
               echo "Merge failed on attempt $i, aborting..."
               git merge --abort 2>&1 || true
               # Rare edge case: if merge fails even with -X ours, just retry
