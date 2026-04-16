@@ -1,40 +1,51 @@
 {
-  "generated_at": "2026-04-16T18:37:09.978712+00:00",
+  "generated_at": "2026-04-16T19:36:42.532157+00:00",
   "metrics": {
-    "total_non_crypto": 57,
-    "flagged_count": 2,
-    "pass_count": 55,
-    "pass_rate": 96.5,
-    "avg_confidence": 0.686,
-    "avg_risk_reward": 1.46,
+    "total_non_crypto": 60,
+    "flagged_count": 3,
+    "pass_count": 57,
+    "pass_rate": 95.0,
+    "avg_confidence": 0.671,
+    "avg_risk_reward": 1.48,
     "direction_balance": {
-      "long": 25,
-      "short": 32,
-      "ratio": "25L/32S",
-      "pct_long": 43.9
+      "long": 26,
+      "short": 34,
+      "ratio": "26L/34S",
+      "pct_long": 43.3
     },
     "freshness_hours": 0.0,
     "coverage": {
       "stocks": 5,
-      "forex": 31,
+      "forex": 33,
       "commodity": 15,
-      "equity": 6
+      "equity": 6,
+      "index": 1
     }
   },
   "flagged_picks": [
     {
-      "id": "multi_asset_cftc_cot_commercial_signal::CL=F::2026-04-16_1837",
+      "id": "multi_asset_cftc_cot_commercial_signal::CL=F::2026-04-16_1936",
       "symbol": "CL=F",
       "category": "commodity",
       "strategy": "cftc_cot_commercial_signal",
       "direction": "SHORT",
       "issues": [
-        "TP distance 19.4% exceeds commodity max 15.0%",
-        "SL distance 14.5% exceeds commodity max 10.0%"
+        "TP distance 19.6% exceeds commodity max 15.0%",
+        "SL distance 14.7% exceeds commodity max 10.0%"
       ]
     },
     {
-      "id": "multi_asset_futures_bb_mean_reversion::CT=F::2026-04-16_1836",
+      "id": "multi_asset_futures_bb_mean_reversion::NQ=F::2026-04-16_1935",
+      "symbol": "NQ=F",
+      "category": "index",
+      "strategy": "futures_bb_mean_reversion",
+      "direction": "SHORT",
+      "issues": [
+        "confidence 0.10 < 0.50 minimum"
+      ]
+    },
+    {
+      "id": "multi_asset_futures_bb_mean_reversion::CT=F::2026-04-16_1935",
       "symbol": "CT=F",
       "category": "commodity",
       "strategy": "futures_bb_mean_reversion",
@@ -72,7 +83,7 @@
   },
   "multi_asset_mirror": {
     "path": "/home/runner/work/findtorontoevents_antigravity.ca/findtorontoevents_antigravity.ca/multi_asset/data/active_picks.json",
-    "total_picks": 42,
+    "total_picks": 45,
     "commodity_class_count": 15
   }
 }
