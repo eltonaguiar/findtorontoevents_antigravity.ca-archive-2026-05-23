@@ -803,6 +803,15 @@ BLOCKED_SYMBOLS = {
     "ICPUSDT",    # n=53, 22.6% WR, PF 0.65, -6.7% PnL
     "RENDERUSDT", # n=45, 31.1% WR, PF 0.40, -33.8% PnL
     "NVDA",        # n=21, 33.3% WR, PF 0.77, -6.3% PnL (equity)
+    # 2026-04-18 Codex equity-drain attribution — verified independently against
+    # current dashboard_data.json (693 closed equity rows). These 3 complete the
+    # 6-symbol toxic cluster identified by ChatGPT Codex; the other 3 (ADBE,
+    # CRM, ACN) are already blocked above. Excluding all 6 lifts equity PF
+    # 0.834 → 1.071 with total PnL flipping to +90.65%.
+    # See: updates/2026-04-18-non-crypto-synthesis-and-action-plan.md (P4.3)
+    "NKE",   # n=8,  0.0% WR, -66.78% PnL (Consumer/Apparel)
+    "PG",    # n=8,  0.0% WR, -44.97% PnL (Consumer Staples)
+    "HD",    # n=10, 10.0% WR, PF 0.005, -35.00% PnL (Retail)
 }
 
 # ─────────────────────────────────────────────────────────────────────
@@ -1097,6 +1106,14 @@ BLOCKED_ASSET_STRATEGY_PAIRS = {
     ("CRYPTO", "goldmine_1x_consensus"),
     ("CRYPTO", "goldmine_2x_consensus"),
     ("CRYPTO", "goldmine_3x_consensus"),
+    # 2026-04-18 Codex equity attribution — re-verified locally against
+    # 693-row equity closed ledger. Both goldmine variants already blocked on
+    # CRYPTO; equity equivalents are similarly destructive:
+    #   goldmine_2x_consensus  EQUITY  n=20  WR=20.0%  PF=0.174  total=-110.13%
+    #   goldmine_1x_consensus  EQUITY  n=23  WR=26.1%  PF=0.597  total= -26.74%
+    # See: updates/2026-04-18-non-crypto-synthesis-and-action-plan.md (P4.2)
+    ("EQUITY", "goldmine_1x_consensus"),
+    ("EQUITY", "goldmine_2x_consensus"),
 }
 
 
