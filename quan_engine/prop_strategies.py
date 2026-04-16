@@ -123,7 +123,7 @@ class RSIMomentumStrategy:
         for i in range(period + 1, len(close)):
             avg_gain[i] = (avg_gain[i-1] * (period - 1) + gains[i-1]) / period
             avg_loss[i] = (avg_loss[i-1] * (period - 1) + losses[i-1]) / period
-        rs = np.where(avg_loss > 0, avg_gain / avg_loss, 100)
+        rs = np.divide(avg_gain, avg_loss, out=np.full_like(avg_gain, 100.0), where=avg_loss > 0)
         return 100 - (100 / (1 + rs))
 
     def _atr(self, high, low, close, period):

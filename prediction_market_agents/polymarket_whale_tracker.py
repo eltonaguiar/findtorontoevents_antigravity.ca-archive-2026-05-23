@@ -42,10 +42,12 @@ logger = logging.getLogger(__name__)
 POSITIONS_API = "https://data-api.polymarket.com/positions"
 GAMMA_MARKETS_API = "https://gamma-api.polymarket.com/markets"
 BINANCE_PRICE_URLS = [
-    "https://api.binance.com/api/v3/ticker/price",
+    "https://data-api.binance.vision/api/v3/ticker/price",
+    "https://api.binance.us/api/v3/ticker/price",
     "https://api1.binance.com/api/v3/ticker/price",
     "https://api2.binance.com/api/v3/ticker/price",
     "https://api3.binance.com/api/v3/ticker/price",
+    "https://api.binance.com/api/v3/ticker/price",
 ]
 COINGECKO_IDS = {
     "BTCUSDT": "bitcoin",
