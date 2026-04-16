@@ -6410,12 +6410,17 @@ function _picksTableInner(picks, cols) {
       if (c.key === '_ic_strong') {
         const ssKey = (p.symbol||'') + '|' + String(_resolveStrategyAlias(p.strategy) || p.strategy || '');
         const ss = window._strongSignals ? window._strongSignals[ssKey] : null;
+        // Compute strategy-wide FWD WR for conflict context in tooltip
+        let _strongFwdWr = _normStratWrPctPick(p);
+        const _strongFwdNote = (_strongFwdWr != null && _strongFwdWr < 50)
+          ? (' CAUTION: FWD WR is ' + _strongFwdWr.toFixed(1) + '% (below 50%). Star reflects theoretical conviction signals (score, trust, consensus) but the strategy has not yet proven profitable in live trading. Size smaller.')
+          : (_strongFwdWr != null ? (' FWD WR: ' + _strongFwdWr.toFixed(1) + '% (strategy-wide).') : '');
         if (ss) {
-          return `<td style="text-align:center"><span style="color:#fbbf24;font-size:14px;cursor:help" title="STRONG SIGNAL: Passed 5-filter gate. Score: ${ss.score||0}, R:R: ${ss.rr ? ss.rr.toFixed(2) : '?'}x">\u2605</span></td>`;
+          return `<td style="text-align:center"><span style="color:#fbbf24;font-size:14px;cursor:help" title="STRONG SIGNAL: Passed 5-filter gate. Score: ${ss.score||0}, R:R: ${ss.rr ? ss.rr.toFixed(2) : '?'}x.${_strongFwdNote}">\u2605</span></td>`;
         }
         // Fallback: pick.strong / pick.strong_signal flags from pipeline
         if (p.strong || p.strong_signal) {
-          return `<td style="text-align:center"><span style="color:#fbbf24;font-size:14px;cursor:help" title="STRONG: pick flag set by pipeline (strong=${p.strong||''}, strong_signal=${p.strong_signal||''})">\u2605</span></td>`;
+          return `<td style="text-align:center"><span style="color:#fbbf24;font-size:14px;cursor:help" title="STRONG: Earned via 2+ conviction signals (score>=70, trust=PROVEN, fwd WR>=55%+n>=10, or 3+ source agreement) or technical alignment (3+ timeframes + 4H confirm).${_strongFwdNote}">\u2605</span></td>`;
         }
         return `<td style="text-align:center;color:#333">\u2014</td>`;
       }
@@ -6711,7 +6716,11 @@ function _picksTableInner(picks, cols) {
         const wrColor = capped >= 55 ? 'var(--green)' : capped >= 45 ? 'var(--yellow)' : 'var(--red)';
         const symLine = _symTrackSummaryForTooltip(p);
         const stratLine = _stratWideSummaryLine(p);
-        const tip = stratLine + ' ' + symLine + ' HC gates: >=45% base, >=50% FOREX edge. This column is always strategy-wide (no warning). Symbol-specific WR appears in Track when n>=3. ' + _fwdWrCellColorLegend();
+        const _isStrong = !!(p.strong || p.strong_signal || (window._strongSignals && window._strongSignals[(p.symbol||'') + '|' + String(_resolveStrategyAlias(p.strategy) || p.strategy || '')]));
+        const _fwdConflict = (_isStrong && capped < 50)
+          ? ' CONFLICT: Strong column shows a star but this strategy-wide FWD WR is below 50%. The star reflects theoretical conviction (high score, trust, or consensus) — not live profitability. The forward track record has not confirmed the edge yet. Size smaller or wait for more data.'
+          : '';
+        const tip = stratLine + ' ' + symLine + ' HC gates: >=45% base, >=50% FOREX edge. This column is always strategy-wide (no warning). Symbol-specific WR appears in Track when n>=3.' + _fwdConflict + ' ' + _fwdWrCellColorLegend();
         const tipEsc = tip.replace(/"/g, '&quot;');
         return `<td class="num" style="color:${wrColor};font-weight:600" title="${tipEsc}">${capped.toFixed(0)}%</td>`;
       }
@@ -6993,10 +7002,10 @@ const allActiveCols = [
   {key:'_ic_regime',label:'Regime', default:true, tip:'Market regime at entry. BULL/BEAR/CHOPPY. Picks aligned with regime direction win more often.'},
   {key:'verified_edge',label:'EDGE', default:true, tip:'VERIFIED EDGE badge. Statistically proven edge from closed-pick track record. Computed from closed-pick track record. GOLDEN = strategy+symbol combo has n>=5 closed trades, WR>=60%, PF>=1.5, AND overall strategy n>=30, WR>=50%, PF>=1.3 (non-decayed). Requires at least 1 losing trade for meaningful PF. VERIFIED = strategy-wide n>=15, WR>=55%, PF>=1.3 (non-decayed). TRACK = strategy or combo has 3+ closes with at least 1 win but does not meet GOLDEN/VERIFIED bar (emerging signal, thin sample). Blank = insufficient data (<3 trades). Decayed = strategy WR dropped below threshold or no trades in 30+ days.'},
   {key:'_ic_track',label:'Track', default:true, tip:'Track record. Hover shows symbol n/3 progress toward symbol-specific cell WR. Bold = symbol WR in cell when n>=3 on this strategy+symbol. Italic + warning = strategy-wide WR; hover for W/L + threshold.'},
-  {key:'strat_fwd_wr',label:'FWD WR', default:true, tip:'FWD WR is always strategy-wide (HC filter) — no warning icon. Hover for symbol track context; symbol WR in the Track column when n>=3 on this strategy+symbol.'},
+  {key:'strat_fwd_wr',label:'FWD WR', default:true, tip:'FWD WR = strategy-wide forward (live) win rate across ALL symbols for this strategy. Not symbol-specific. HC filter gates on this value (>=45% base, >=50% FOREX). If Strong shows a star but FWD WR < 50%, the pick has theoretical strength (high score, proven trust, or multi-source consensus) but the strategy has not yet proven a winning live track record — treat with extra caution and smaller position size. Color bands: green >=55%, yellow 45-55%, red <45%.'},
   {key:'strat_fwd_trades',label:'FWD N', default:true, tip:'FWD N is always strategy-wide trade count — no warning icon. Hover compares to symbol-specific n on this pair.'},
   {key:'_ic_htf',label:'HTF', default:true, tip:'Higher Timeframe alignment. Shows if the 4H/1D trend confirms the pick direction. Aligned = higher WR.'},
-  {key:'_ic_strong',label:'Strong', default:true, tip:'Strong Signal flag. Primary: 5-filter gate (confidence >= 75%, HTF aligned, Trust >= MEDIUM). Fallback: pick.strong or pick.strong_signal pipeline flags when map lookup misses.'},
+  {key:'_ic_strong',label:'Strong', default:true, tip:'Strong Signal star. Earned by passing 2+ of these independent conviction signals: (A) Score >= 70, (B) Trust tier = PROVEN, (C) Forward WR >= 55% with n >= 10 trades, (D) 3+ source agreement, or by technical alignment (3+ timeframes confirm direction + 4H STRONG BUY/SELL). A star does NOT guarantee live profitability — if FWD WR < 50%, the forward track record does not yet confirm the theoretical edge. Treat star + sub-50% FWD WR picks with caution.'},
   {key:'symbol',label:'Symbol', default:true},
   {key:'direction',label:'Dir', default:true},
   {key:'source_system',label:'System', default:true},
