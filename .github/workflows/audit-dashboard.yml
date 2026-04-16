@@ -89,7 +89,7 @@ jobs:
     # Scheduled and workflow_dispatch events always pass this check.
     if: github.event_name != 'push' || !contains(github.event.head_commit.message, '[skip ci]')
     runs-on: ${{ inputs.runner || 'ubuntu-latest' }}  # Cloud default, pick self-hosted when local machine is on
-    timeout-minutes: 60  # 2026-04-11: raised from 45 (opus-hc-audit diagnosis).
+    timeout-minutes: 115  # Long generator + commit/push + FTP; 90m still saw mid-step cancellations (stale /audit).
     #
     # 5 consecutive cron runs were cancelling at the 45-min mark in the "Commit updated data"
     # step, specifically during the `python -m audit_trail.dashboard_generator` re-run (needed
@@ -139,7 +139,7 @@ jobs:
       - name: Resolve active picks (TP/SL/time exits) across all systems
         id: resolve_active_picks
         run: python -m audit_trail.universal_pick_resolver
-        timeout-minutes: 8
+        timeout-minutes: 20  # 2026-04-16: was 8 — resolver was hitting step cap under load
         continue-on-error: true
 
       - name: Fetch stock prices (server-side)

@@ -20,6 +20,6 @@ jobs:
       - name: Run payload health check
         env:
           SLACK_WEBHOOK: ${{ secrets.SLACK_WEBHOOK }}
-          # 12h: hourly dashboard runs can be delayed (long job + queue); still catches dead pipelines
-          MAX_AGE_SECONDS: "43200"
+          # 30h: long dashboard + queue can leave payload ~24h old before success; still catches dead pipelines.
+          MAX_AGE_SECONDS: "108000"
         run: python audit_trail/feed_health_check.py --once

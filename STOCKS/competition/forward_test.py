@@ -321,6 +321,32 @@ def save_picks(data):
         json.dump(data, f, indent=2, default=str)
 
 
+def _normalize_open_pick_for_resolve(p: dict) -> None:
+    """Merge alternate pick schemas (e.g. penny / momentum imports) into forward_test shape."""
+    if p.get('ticker'):
+        return
+    sym = (p.get('symbol') or '').strip()
+    if not sym:
+        return
+    p['ticker'] = sym
+    if p.get('tp_price') is None and p.get('take_profit') is not None:
+        p['tp_price'] = float(p['take_profit'])
+    if p.get('sl_price') is None and p.get('stop_loss') is not None:
+        p['sl_price'] = float(p['stop_loss'])
+    if not p.get('expiry_date') and p.get('timestamp'):
+        try:
+            ts = str(p['timestamp']).replace('Z', '+00:00')
+            base = datetime.fromisoformat(ts)
+            if base.tzinfo:
+                base = base.astimezone(timezone.utc).replace(tzinfo=None)
+            hold = int(p.get('hold_days') or 5)
+            p['expiry_date'] = (base + timedelta(days=max(1, hold))).strftime('%Y-%m-%d')
+        except Exception:
+            p['expiry_date'] = (datetime.now() + timedelta(days=5)).strftime('%Y-%m-%d')
+    if not p.get('id'):
+        p['id'] = f"imported_{sym}_{p.get('timestamp', 'na')}"
+
+
 # ── GENERATE: produce today's forward picks ───────────────────────
 
 def cmd_generate():
@@ -413,6 +439,21 @@ def cmd_resolve():
     print(f"=== FORWARD TEST: Resolving picks at {now_est} ===")
 
     data = load_picks()
+    for p in data['picks']:
+        if p.get('status') == 'OPEN':
+            _normalize_open_pick_for_resolve(p)
+
+    open_picks = [p for p in data['picks'] if p['status'] == 'OPEN']
+    for p in open_picks:
+        if not p.get('ticker'):
+            print(f"  WARNING: open pick missing ticker/symbol — closing as MISSING_TICKER ({p.get('id', 'no-id')})")
+            p['status'] = 'LOST'
+            p['resolved_at'] = now_est
+            p['resolved_reason'] = 'MISSING_TICKER'
+            p['resolved_price'] = None
+            p['pnl_pct'] = 0.0
+            p['pnl_dollar'] = 0.0
+
     open_picks = [p for p in data['picks'] if p['status'] == 'OPEN']
 
     if not open_picks:
