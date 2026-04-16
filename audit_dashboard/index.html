@@ -1726,7 +1726,7 @@ function _applyGlobalSportsFilter() {
   if (filtered > 0 && typeof console !== 'undefined' && console.log) {
     console.log('[sports-filter] dropped ' + filtered + ' SPORTS picks at data load');
   }
-  if (typeof buildVerifiedEdgeIndex === 'function') buildVerifiedEdgeIndex();
+  if (typeof buildVerifiedEdgeIndex === 'function') try { buildVerifiedEdgeIndex(); } catch(e) { console.warn('[Audit] buildVerifiedEdgeIndex init failed:', e.message); window._verifiedEdgeIndex = null; }
 }
 _applyGlobalSportsFilter();
 
@@ -1787,7 +1787,7 @@ function buildVerifiedEdgeIndex() {
     return { n: n, wins: wins, losses: losses, flats: flats, wr: wr, pf: pf, sum: sum };
   }
   var goldenCombos = {};  // "strategy||symbol" -> stats
-  var verifiedStrats = {}; // strategy -> stats (must exist before trackStrats loop)
+  var verifiedStrats = {}; // strategy -> stats
   for (var ck in combo) {
     if (!combo.hasOwnProperty(ck)) continue;
     var cs = calcStats(combo[ck]);
@@ -1911,6 +1911,12 @@ async function loadExternalDashboardDataIfFresher() {
       setAuditDataSource(D && D.generated_at ? 'embedded' : 'none', 'Same-origin /audit/data/dashboard_data.json was missing generated_at.');
       return false;
     }
+    // Guard: ensure external data has expected structure
+    if (!_ext.picks) _ext.picks = { active: [], recent_closed: [] };
+    if (!_ext.picks.active) _ext.picks.active = [];
+    if (!_ext.picks.recent_closed) _ext.picks.recent_closed = [];
+    if (!_ext.summary) _ext.summary = {};
+    if (!_ext.summary.systems) _ext.summary.systems = {};
     var _embedded = D;
     var _extActive = ((_ext.picks || {}).active || []).length;
     var _embActive = ((_embedded.picks || {}).active || []).length;
@@ -4391,7 +4397,7 @@ function renderNonCryptoPanel() {
     cardsHtml += '</div>';
 
     if (resolved === 0 && serverActiveCount > 0) {
-      cardsHtml += '<div class="nc-row"><span class="nc-lbl">Active Picks</span><span class="nc-val">' + serverActiveCount + '</span></div>';
+      cardsHtml += '<div class="nc-row"><span class="nc-lbl" title="Open positions in this category after quality gates (published picks.active). Not a strategy count. Unrelated to any ?active= URL on this page." style="cursor:help;text-decoration:underline dotted">Active picks</span><span class="nc-val">' + serverActiveCount + '</span></div>';
       cardsHtml += '<div class="nc-nodata">No closed picks yet</div>';
     } else if (resolved > 0) {
       // Compute unrealized PnL from active positions
@@ -4422,7 +4428,7 @@ function renderNonCryptoPanel() {
       var topStrat = Object.entries(stratMap).sort(function(a,b){ return (b[1].w/(b[1].w+b[1].l)) - (a[1].w/(a[1].w+a[1].l)); })[0];
       var topStratHtml = topStrat ? '<div class="nc-row" style="font-size:10px;color:var(--text-dim);margin-top:2px"><span class="nc-lbl">Top Strategy</span><span class="nc-val" style="color:var(--cyan)" title="' + topStrat[0] + ': ' + topStrat[1].w + 'W/' + topStrat[1].l + 'L, PnL ' + fmt(topStrat[1].pnl,2) + '%">' + topStrat[0].substring(0,22) + (topStrat[0].length>22?'...':'') + '</span></div>' : '';
 
-      cardsHtml += '<div class="nc-row"><span class="nc-lbl">Active</span><span class="nc-val">' + serverActiveCount + '</span></div>';
+      cardsHtml += '<div class="nc-row"><span class="nc-lbl" title="Open positions in this category after quality gates (published picks.active). Not a strategy count. Unrelated to any ?active= URL on this page." style="cursor:help;text-decoration:underline dotted">Active</span><span class="nc-val">' + serverActiveCount + '</span></div>';
       cardsHtml += '<div class="nc-row"><span class="nc-lbl">Closed</span><span class="nc-val">' + serverClosedCount + '</span></div>';
       cardsHtml += '<div class="nc-row"><span class="nc-lbl" title="Wins / Losses / Flat (breakeven) trades. A win is any trade with positive PnL. A loss is negative PnL. Flat means exactly 0% PnL." style="cursor:help;text-decoration:underline dotted">W / L / F</span><span class="nc-val">' + wins + ' / ' + losses + ' / ' + flat + '</span></div>';
       var _pfNote = serverClosedCount < 30 ? ' <span style="font-size:9px;color:var(--text-dim)" title="Small sample size — PF unreliable below n=30">(n=' + serverClosedCount + ')</span>' : '';
@@ -4489,7 +4495,7 @@ function renderNonCryptoPanel() {
     headerStats += '<button id="nc-toggle-killed" title="' + toggleTitle + '" style="background:rgba(255,255,255,0.05);border:1px solid ' + toggleColor + ';color:' + toggleColor + ';cursor:pointer;border-radius:4px;padding:2px 8px;font-size:11px;font-weight:600">' + toggleLbl + '</button>';
     headerStats += 'Aggregate: <span style="color:' + ncWrColor + ';font-weight:600">' + fmt(ncWr, 1) + '% WR</span>';
     headerStats += ' | <span style="color:' + (ncPnl >= 0 ? 'var(--green)' : 'var(--red)') + ';font-weight:600">' + fmtPct(ncPnl) + ' PnL</span>';
-    headerStats += ' | ' + ncActiveTotal + ' active, ' + ncClosedTotal + ' closed';
+    headerStats += ' | <span title="Open non-crypto positions after quality gates (not # of strategies). Leaderboard has a separate &quot;active only&quot; checkbox; this panel does not use ?active= in the URL.">' + ncActiveTotal + ' active</span>, ' + ncClosedTotal + ' closed';
     headerStats += '</span>';
   }
 
@@ -5898,11 +5904,11 @@ const colTips = {
   'bt_profit_factor': 'BT PF = Backtest Profit Factor (gross wins / gross losses). Industry benchmarks: PF >1.2 minimum viable, >1.5 good, >2.0+ excellent. CAUTION: High backtest PF without forward validation may indicate overfitting (Criterion 4: Out-of-Sample). The proven Keltner strategies have PF 2.5-4.3 in BOTH backtest and forward testing.',
   'recent_pnl': 'Recent PnL% = Sum of last 10 closed trades for this strategy. Click to see trade history. INSIGHT: Strategies with positive recent PnL AND gold insight badges are the highest-conviction picks.',
   'recent_max_dd': 'Recent Max DD% = Worst drawdown in last 10 trades. Lower = smoother returns. INSIGHT: The best battleground strategies have <5% max DD. Anything >10% indicates the strategy may be breaking down.',
-  'rsi_at_entry': 'RSI-14 at signal time when the scanner stored it. Dashboard generator bulk-fills missing values for CRYPTO *USDT/*USDC from Binance; browser lazy-fills the same. Forex/equity/commodity rows stay blank unless the source JSON includes rsi_at_entry.',
-  'volume_ratio': 'Current volume vs ~20-period average (>2 = strong). Filled like RSI for *USDT/*USDC crypto; otherwise must come from the pick payload.',
+  'rsi_at_entry': 'RSI-14 at signal time. Crypto: bulk-filled from Binance 1h klines (RSI-14 1H). Non-crypto (forex/equity/commodity/ETF/futures): bulk-filled from yfinance 3mo daily bars (RSI-14 1D). Forex spot often lacks volume so VOL stays blank. Browser lazy-fill only for Binance USDT/USDC.',
+  'volume_ratio': 'Current volume vs ~20-period average (>2 = strong). Crypto: filled from Binance 1h klines. Non-crypto: filled from yfinance daily bars (forex spot often has no volume data). Otherwise must come from the pick payload.',
   'regime_at_entry': 'Market regime when pick was generated. BULL = favor longs, BEAR = favor shorts (81% of longs lose in bear). CHOP = reduce size.',
   '_ic_regime': 'REGIME MATCH (IC=0.190) - #1 winner predictor. Green check = pick direction matches current market regime (LONG in bull, SHORT in bear). Red X = misaligned. Based on IC analysis of 1,927 picks.',
-  '_ic_track': 'TRACK RECORD (IC=0.173) - #2 winner predictor. Bold = symbol-specific WR (3+ resolved closes on this strategy+symbol). Italic = strategy-wide WR from strat_fwd_wr or the same forward_wr fallback as the FWD WR column. When symbol history is thin (e.g. EURJPY=X), Track often matches FWD WR by design. Green >=55%, Yellow 45-55%, Red <45%.',
+  '_ic_track': 'TRACK RECORD (IC=0.173). Bold = symbol WR in cell (n>=3 on this strategy+symbol). Italic + warning icon = strategy-wide WR; trade count in that mode is also strategy-wide. Hover % and warning for details. Green >=55%, Yellow 45-55%, Red <45%.',
   '_ic_htf': 'HTF ALIGNMENT (IC=0.160) - #4 winner predictor. Shows higher-timeframe bias confirmation. Arrow up = HTF bullish, Arrow down = HTF bearish, Dash = neutral/unknown.',
   '_ic_strong': 'STRONG SIGNAL (star) - Loaded from same-origin /audit/data/strong_signals.json when deployed, else GitHub mirror. Strategy column "Strong" uses the same map or pick.strong / pick.strong_signal. Separate from green STRONG insight badge (consensus + forward WR).',
   'antigravity_score': 'ANTIGRAVITY SCORE (0-100) - Institutional-grade safety metric. 80+ = SAFE (Institutional Buy), 60-79 = PROBABLE (Confirmed), 40-59 = SPECULATIVE, <40 = AVOID. Incorporates ML confidence (80+) and Whale Intensity (60+).',
@@ -6111,7 +6117,8 @@ function _picksTableInner(picks, cols) {
         const tipBadge = (
           (noSnap ? 'No at-signal snapshot; showing current only. ' : '') +
           'At signal: ' + (atS != null ? atS + '/10' : '\u2014') + (atT ? ' (' + atT + ')' : '') +
-          '. After close (ledger): ' + (nowS != null ? nowS + '/10' : '\u2014') + (nowT ? ' (' + nowT + ')' : '') + '.'
+          '. After close (ledger): ' + (nowS != null ? nowS + '/10' : '\u2014') + (nowT ? ' (' + nowT + ')' : '') + '. ' +
+          _stratWideSummaryLine(p) + ' ' + _symTrackSummaryForTooltip(p) + ' ' + _fwdWrCellColorLegend()
         ).replace(/"/g, '&quot;');
         const lbl = Math.abs(dispNum - Math.round(dispNum)) < 0.05 ? String(Math.round(dispNum)) : dispNum.toFixed(1);
         return `<td class="num" style="text-align:center"><span style="display:inline-block;min-width:28px;padding:2px 6px;border-radius:8px;font-weight:700;color:#fff;background:${tsColor};font-size:11px;cursor:help" title="${tipBadge}">${lbl}</span>${arrow}</td>`;
@@ -6133,7 +6140,8 @@ function _picksTableInner(picks, cols) {
           arrow = ` <span style="color:${up ? '#22c55e' : '#ef4444'};cursor:help;font-weight:700" title="${tipA}">${up ? '\u2191' : '\u2193'}</span>`;
         }
         const warn = atW != null ? '\u26A0\uFE0F ' : '';
-        const tipCell = ('At signal: ' + (atW != null ? atW.toFixed(1) + '%' : '\u2014') + '. Current ledger: ' + (nowW != null ? nowW.toFixed(1) + '%' : '\u2014') + '.').replace(/"/g, '&quot;');
+        const symC = _symTrackSummaryForTooltip(p) + ' FWD snapshot here is strategy-wide. ' + _fwdWrCellColorLegend();
+        const tipCell = ('At signal (strategy-wide FWD): ' + (atW != null ? atW.toFixed(1) + '%' : '\u2014') + '. Current ledger: ' + (nowW != null ? nowW.toFixed(1) + '%' : '\u2014') + '. ' + symC).replace(/"/g, '&quot;');
         return `<td class="num" style="color:${wrColor};font-weight:600" title="${tipCell}">${warn}${capped.toFixed(0)}%${arrow}</td>`;
       }
       if (c.key === '_closed_delta_strat_fwd_trades') {
@@ -6152,7 +6160,8 @@ function _picksTableInner(picks, cols) {
           arrow = ` <span style="color:${up ? '#22c55e' : '#ef4444'};cursor:help;font-weight:700" title="${tipA}">${up ? '\u2191' : '\u2193'}</span>`;
         }
         const warn = atN != null ? '\u26A0\uFE0F ' : '';
-        const tipCell = ('At signal: N=' + (atN != null ? atN : '\u2014') + '. Current ledger: ' + (nowN != null ? nowN : '\u2014') + '.').replace(/"/g, '&quot;');
+        const symC = _symTrackSummaryForTooltip(p) + ' FWD N snapshot is strategy-wide trade count. ' + _fwdWrCellColorLegend();
+        const tipCell = ('At signal (strategy-wide N): ' + (atN != null ? atN : '\u2014') + '. Current ledger: ' + (nowN != null ? nowN : '\u2014') + '. ' + symC).replace(/"/g, '&quot;');
         return `<td class="num" style="color:${nColor}" title="${tipCell}">${warn}${dispN}${arrow}</td>`;
       }
       if (c.key === 'score') {
@@ -6310,7 +6319,10 @@ function _picksTableInner(picks, cols) {
         const tsColor = ts >= 8 ? '#22c55e' : ts >= 7 ? '#3b82f6' : ts >= 5 ? '#f59e0b' : '#ef4444';
         const tsLabel = ts >= 8 ? 'HIGH' : ts >= 7 ? 'TRUST' : ts >= 5 ? 'MOD' : 'LOW';
         const bd = p.trust_breakdown || {};
-        const tsTip = `Trust Score: ${ts}/10 (${tsLabel})\nFreshness: ${bd.freshness ?? '?'}/2\nEdge: ${bd.edge ?? '?'}/3\nAgreement: ${bd.agreement ?? '?'}/3\nRegime: ${bd.regime ?? '?'}/2\n\nPrefer picks with Trust >= 5`;
+        const symL = _symTrackSummaryForTooltip(p);
+        const stratL = _stratWideSummaryLine(p);
+        const thr = 'Trust is one score per pick (not split into symbol vs strategy). Scoring edge bonus uses strategy-wide FWD WR ≥55% with n≥10. For symbol vs strategy forward WR, see Track + FWD columns: Track shows symbol WR in the cell only when n≥3 on this strategy+symbol.';
+        const tsTip = (`Trust Score: ${ts}/10 (${tsLabel})\nFreshness: ${bd.freshness ?? '?'}/2\nEdge: ${bd.edge ?? '?'}/3 (includes +1.5 when strat FWD ≥55% & n≥10)\nAgreement: ${bd.agreement ?? '?'}/3\nRegime: ${bd.regime ?? '?'}/2\n\n${thr}\n${stratL}\n${symL}\n${_fwdWrCellColorLegend()}\n\nPrefer picks with Trust >= 5`).replace(/"/g, '&quot;');
         return `<td class="num" style="text-align:center"><span style="display:inline-block;min-width:28px;padding:2px 6px;border-radius:8px;font-weight:700;color:#fff;background:${tsColor};font-size:11px;cursor:help" title="${tsTip}">${ts}</span></td>`;
       }
       // ?? IC Winner Predictor Columns (based on IC analysis of 1,927 picks) ??
@@ -6325,7 +6337,7 @@ function _picksTableInner(picks, cols) {
         const misaligned = (isLong && isBear) || (isShort && isBull);
         const regimeLabel = aligned ? 'aligned' : misaligned ? 'misaligned' : 'neutral';
         // Build winner predictor tooltip (prefer symbol WR when 3+ closes on this strat+symbol)
-        const _symN = (p.sym_track_total || 0) >= 3 && p.sym_track_wr != null;
+        const _symN = _symTrackUseable(p);
         let _effStratWr = p.strat_fwd_wr != null ? Number(p.strat_fwd_wr) : (p.forward_wr != null ? Number(p.forward_wr) : null);
         if (_effStratWr != null && !Number.isNaN(_effStratWr) && _effStratWr > 0 && _effStratWr <= 1.5) _effStratWr *= 100;
         const _fwr = _symN ? (Number(p.sym_track_wr).toFixed(1) + '%') : (_effStratWr != null && !Number.isNaN(_effStratWr) ? _effStratWr.toFixed(1) + '%' : 'n/a');
@@ -6573,7 +6585,7 @@ function _picksTableInner(picks, cols) {
         var rsiNum = rsi != null ? Number(rsi) : NaN;
         if (Number.isFinite(rsiNum)) {
           const rc = rsiNum > 70 ? '#ef4444' : rsiNum < 30 ? '#22c55e' : 'var(--text)';
-          return '<td class="num" style="color:' + rc + '" title="RSI-14: ' + Math.round(rsiNum) + ' (' + (rsiNum > 70 ? 'Overbought - consider SHORT' : rsiNum < 30 ? 'Oversold - consider LONG' : 'Neutral') + ')">' + Math.round(rsiNum) + '</td>';
+          var _rsiTag = (p.rsi_source === "yfinance_1d") ? " 1D" : ""; return '<td class="num" style="color:' + rc + '" title="RSI-14' + _rsiTag + ': ' + Math.round(rsiNum) + ' (' + (rsiNum > 70 ? 'Overbought - consider SHORT' : rsiNum < 30 ? 'Oversold - consider LONG' : 'Neutral') + ')">' + Math.round(rsiNum) + _rsiTag + '</td>';
         }
         // Lazy-fetch RSI for Binance USDT spot symbols only (same as generator enrichment).
         var sym = (p.symbol || '').toUpperCase().replace(/-/g, '');
@@ -6609,7 +6621,7 @@ function _picksTableInner(picks, cols) {
             return '<td class="num" style="color:var(--text-dim)" title="RSI loading (Binance)...">...</td>';
           }
         }
-        return '<td class="num" style="color:#6b7280" title="RSI not in pick payload; lazy fill only for *USDT/*USDC on Binance. Stocks/FX/commodities need scanner-supplied rsi_at_entry.">-</td>';
+        return '<td class="num" style="color:#6b7280" title="RSI not in pick payload. Crypto: lazy-filled from Binance 1h klines. Non-crypto (forex/equity/commodity): enriched from yfinance daily bars by dashboard generator.">-</td>';
       }
       if (c.key === 'volume_ratio') {
         let vol = p.volume_ratio || p.vol_ratio || p.volume_acceleration || null;
@@ -6647,7 +6659,7 @@ function _picksTableInner(picks, cols) {
             return '<td class="num" style="color:var(--text-dim)" title="Volume loading (Binance)...">...</td>';
           }
         }
-        return '<td class="num" style="color:#6b7280" title="Volume ratio not in pick payload; lazy fill only for *USDT/*USDC on Binance.">-</td>';
+        return '<td class="num" style="color:#6b7280" title="Volume ratio not in pick payload. Crypto: lazy-filled from Binance. Non-crypto: enriched from yfinance by dashboard generator (forex may lack volume).">-</td>';
       }
       if (c.key === 'regime_at_entry') {
         const reg = p.regime_at_entry || p.regime_trend_direction || p.hmm_regime || p.regime_at_signal || window._marketRegime || '';
@@ -6667,26 +6679,29 @@ function _picksTableInner(picks, cols) {
       if (c.key === 'bt_profit_factor') return `<td class="num">${v != null ? fmt(v,2) : '-'}</td>`;
       if (c.key === 'verified_edge') {
         var vt = (typeof getVerifiedTier === 'function') ? getVerifiedTier(p) : {tier:null};
+        var fwdCtx = ' Forward test: ' + _stratWideSummaryLine(p) + ' ' + _symTrackSummaryForTooltip(p) + ' Track shows symbol WR in the cell when n≥3 on this strategy+symbol. ' + _fwdWrCellColorLegend();
         if (vt.tier === 'GOLDEN') {
           var cs = vt.combo_stats || {}, ss = vt.strat_stats || {};
-          var tip = 'GOLDEN: ' + (p.strategy || '?') + ' on ' + (p.symbol || '?') + ' has WR ' + cs.wr.toFixed(1) + '% / PF ' + cs.pf.toFixed(2) + ' on n=' + cs.n + ' historical closes. Strategy overall is not decayed. Combo sum PnL: ' + (cs.sum >= 0 ? '+' : '') + cs.sum.toFixed(1) + '%.';
+          var tip = 'GOLDEN: ' + (p.strategy || '?') + ' on ' + (p.symbol || '?') + ' has WR ' + cs.wr.toFixed(1) + '% / PF ' + cs.pf.toFixed(2) + ' on n=' + cs.n + ' historical closes. Strategy overall is not decayed. Combo sum PnL: ' + (cs.sum >= 0 ? '+' : '') + cs.sum.toFixed(1) + '%.' + fwdCtx;
           return '<td><span class="verified-edge-badge-golden" title="' + tip.replace(/"/g, '&quot;') + '">&#x1F451; GOLDEN</span></td>';
         }
         if (vt.tier === 'VERIFIED') {
           var ss2 = vt.strat_stats || {};
-          var tip2 = 'VERIFIED: ' + (p.strategy || '?') + ' has WR ' + ss2.wr.toFixed(1) + '% / PF ' + ss2.pf.toFixed(2) + ' on n=' + ss2.n + ' closes across all symbols (strategy-wide, not symbol-specific). Combo WR for this exact symbol is not yet at 60%+ n=5.';
+          var tip2 = 'VERIFIED: ' + (p.strategy || '?') + ' has WR ' + ss2.wr.toFixed(1) + '% / PF ' + ss2.pf.toFixed(2) + ' on n=' + ss2.n + ' closes across all symbols (strategy-wide, not symbol-specific). Combo WR for this exact symbol is not yet at 60%+ n=5.' + fwdCtx;
           return '<td><span class="verified-edge-badge-verified" title="' + tip2.replace(/"/g, '&quot;') + '">&#x2713; VERIFIED</span></td>';
         }
         if (vt.tier === 'TRACK') {
           var tc = vt.combo_stats || vt.strat_stats || {};
           var level = vt.combo_stats ? 'combo' : 'strategy-wide';
-          var tip3 = 'TRACK (' + level + '): ' + (p.strategy || '?') + ' on ' + (p.symbol || '?') + ' has WR ' + (tc.wr||0).toFixed(1) + '% / PF ' + (tc.pf != null ? tc.pf.toFixed(2) : 'N/A') + ' on n=' + (tc.n||0) + ' closes (thin sample — does not qualify for GOLDEN/VERIFIED).';
+          var tip3 = 'TRACK (' + level + '): ' + (p.strategy || '?') + ' on ' + (p.symbol || '?') + ' has WR ' + (tc.wr||0).toFixed(1) + '% / PF ' + (tc.pf != null ? tc.pf.toFixed(2) : 'N/A') + ' on n=' + (tc.n||0) + ' closes (thin sample — does not qualify for GOLDEN/VERIFIED).' + fwdCtx;
           return '<td><span class="verified-edge-badge-track" title="' + tip3.replace(/"/g, '&quot;') + '">&#x1F50D; TRACK</span></td>';
         }
-        return '<td class="num" style="color:#475569" title="No verified track record — neither the (strategy, symbol) combo nor the strategy overall meets the GOLDEN/VERIFIED bar. See EDGE column tooltip for criteria.">&mdash;</td>';
+        var tipDash = ('No verified track record — neither the (strategy, symbol) combo nor the strategy overall meets the GOLDEN/VERIFIED bar. See EDGE column tooltip for criteria.' + fwdCtx).replace(/"/g, '&quot;');
+        return '<td class="num" style="color:#475569" title="' + tipDash + '">&mdash;</td>';
       }
       if (c.key === 'strat_fwd_wr') {
         // Normalize: stored as 0-1 fraction OR 0-100 percent depending on pipeline stage.
+        // No warning icon: this column is always strategy-wide by design (HC gates). Symbol WR is in Track.
         let wr = v;
         if (wr == null) wr = p.forward_wr;
         if (wr == null) return '<td class="num" style="color:#6b7280" title="No forward WR populated (strat_fwd_wr / forward_wr absent). HC filter cannot gate this pick.">\u2014</td>';
@@ -6694,17 +6709,23 @@ function _picksTableInner(picks, cols) {
         if (wr > 0 && wr <= 1.5) wr = wr * 100;
         const capped = Math.min(wr, 100);
         const wrColor = capped >= 55 ? 'var(--green)' : capped >= 45 ? 'var(--yellow)' : 'var(--red)';
-        const nTrades = p.strat_fwd_trades || p.forward_trades || 0;
-        const tip = `Strategy-wide forward WR: ${capped.toFixed(1)}% on ${nTrades} closed trades. HC gates: >=45% base, >=50% FOREX edge.`;
-        return `<td class="num" style="color:${wrColor};font-weight:600" title="${tip}">${capped.toFixed(0)}%</td>`;
+        const symLine = _symTrackSummaryForTooltip(p);
+        const stratLine = _stratWideSummaryLine(p);
+        const tip = stratLine + ' ' + symLine + ' HC gates: >=45% base, >=50% FOREX edge. This column is always strategy-wide (no warning). Symbol-specific WR appears in Track when n>=3. ' + _fwdWrCellColorLegend();
+        const tipEsc = tip.replace(/"/g, '&quot;');
+        return `<td class="num" style="color:${wrColor};font-weight:600" title="${tipEsc}">${capped.toFixed(0)}%</td>`;
       }
       if (c.key === 'strat_fwd_trades') {
         const n = p.strat_fwd_trades != null ? p.strat_fwd_trades : p.forward_trades;
         if (n == null) return '<td class="num" style="color:#6b7280" title="No forward trade count (strat_fwd_trades / forward_trades absent).">\u2014</td>';
         const nNum = parseInt(n, 10) || 0;
         const nColor = nNum >= 30 ? 'var(--green)' : nNum >= 5 ? 'var(--yellow)' : 'var(--red)';
-        const tip = `Strategy has ${nNum} closed trades in forward tracking. HC gate requires N>=5. 30+ = statistically reliable, 5-29 = borderline, <5 = rejected by HC Gate 4.`;
-        return `<td class="num" style="color:${nColor}" title="${tip}">${nNum}</td>`;
+        const symTot = p.sym_track_total || 0;
+        const symLine = _symTrackSummaryForTooltip(p);
+        const stratNLine = 'Strategy-wide forward trade count: ' + nNum + ' (all symbols). HC gate requires N>=5; 30+ = reliable sample.';
+        const tip = stratNLine + ' ' + symLine + ' This column is always strategy-wide (no warning). Symbol resolved count for this pair: n=' + symTot + '. ' + _fwdWrCellColorLegend();
+        const tipEsc = tip.replace(/"/g, '&quot;');
+        return `<td class="num" style="color:${nColor}" title="${tipEsc}">${nNum}</td>`;
       }
       // Recent performance metrics for top 5?10 picks
       if (c.key === 'recent_pnl') {
@@ -6968,12 +6989,12 @@ function _picksTableInner(picks, cols) {
 const allActiveCols = [
   {key:'antigravity_score',label:'AGV', default:true, tip:'Antigravity Safe Trading Score (0-100). Institutional-grade safety metric. Incorporates Whale Intensity (WCI), ML Win Confidence, and Strategy Track Record.'},
   {key:'score',label:'Score', default:true},
-  {key:'trust_score',label:'Trust', default:true, tip:'Trust Score (0-10). Combines: tier weight (0-7), freshness (+1), strategy edge (+1.5), regime alignment (+0.5). 8+ = HIGH (proven edge), 5-7 = MEDIUM (promising), 3-5 = LOW (early data). Prefer picks with Trust >= 5.'},
+  {key:'trust_score',label:'Trust', default:true, tip:'TRUST SCORE (0-10). Composite metric computed from permutation_stats scoring. Weights: tier_weight (0-7, from system category), freshness bonus (+1 if <6h old), strategy edge bonus (+1.5 if strat_fwd_WR>=55% and n>=10), regime alignment (+0.5 if pick direction matches current regime). Tiers: ELITE (>=8) = institutional-grade, TRUSTED (>=7) = high conviction, PROBATION (5-6) = watch closely, WATCH (<5) = low confidence. Influences quality gates, conflict resolution, and position sizing. Same value the HIGH CONVICTION filter uses for the Trust>=MEDIUM threshold.'},
   {key:'_ic_regime',label:'Regime', default:true, tip:'Market regime at entry. BULL/BEAR/CHOPPY. Picks aligned with regime direction win more often.'},
-  {key:'verified_edge',label:'EDGE', default:true, tip:'VERIFIED EDGE tier. GOLDEN / VERIFIED require at least one losing trade so profit factor is meaningful. GOLDEN = (strategy,symbol) n>=5, WR>=60%, PF>=1.5 and strategy not decayed. VERIFIED = strategy-wide n>=15, WR>=55%, PF>=1.3. TRACK = (strategy,symbol) combo or strategy has 3+ closes with at least 1 win, but does not meet GOLDEN/VERIFIED bar (thin sample — still learning). Blank = no track record. See updates/2026-04-14-strategy-consistency-audit.md.'},
-  {key:'_ic_track',label:'Track', default:true, tip:'Track record. Bold = 3+ closes on this strategy+symbol. Italic = strategy-wide WR (strat_fwd_wr or forward_wr like FWD WR). Matching FWD WR means little symbol-specific history, not a bug.'},
-  {key:'strat_fwd_wr',label:'FWD WR', default:true, tip:'FORWARD WIN RATE (strat_fwd_wr). Strategy-wide forward-test win rate from real closed trades. This is the SAME value the HIGH CONVICTION filter reads for the Forward WR >= 50% (FOREX) / Forward WR >= 45% (base gate) thresholds. Sortable and filterable. Green >=55%, Yellow 45-55%, Red <45%.'},
-  {key:'strat_fwd_trades',label:'FWD N', default:true, tip:'FORWARD TRADE COUNT (strat_fwd_trades). Number of closed trades this strategy has produced. Larger N = more reliable FWD WR. HC filter requires N>=5 for base gate.'},
+  {key:'verified_edge',label:'EDGE', default:true, tip:'VERIFIED EDGE badge. Statistically proven edge from closed-pick track record. Computed from closed-pick track record. GOLDEN = strategy+symbol combo has n>=5 closed trades, WR>=60%, PF>=1.5, AND overall strategy n>=30, WR>=50%, PF>=1.3 (non-decayed). Requires at least 1 losing trade for meaningful PF. VERIFIED = strategy-wide n>=15, WR>=55%, PF>=1.3 (non-decayed). TRACK = strategy or combo has 3+ closes with at least 1 win but does not meet GOLDEN/VERIFIED bar (emerging signal, thin sample). Blank = insufficient data (<3 trades). Decayed = strategy WR dropped below threshold or no trades in 30+ days.'},
+  {key:'_ic_track',label:'Track', default:true, tip:'Track record. Hover shows symbol n/3 progress toward symbol-specific cell WR. Bold = symbol WR in cell when n>=3 on this strategy+symbol. Italic + warning = strategy-wide WR; hover for W/L + threshold.'},
+  {key:'strat_fwd_wr',label:'FWD WR', default:true, tip:'FWD WR is always strategy-wide (HC filter) — no warning icon. Hover for symbol track context; symbol WR in the Track column when n>=3 on this strategy+symbol.'},
+  {key:'strat_fwd_trades',label:'FWD N', default:true, tip:'FWD N is always strategy-wide trade count — no warning icon. Hover compares to symbol-specific n on this pair.'},
   {key:'_ic_htf',label:'HTF', default:true, tip:'Higher Timeframe alignment. Shows if the 4H/1D trend confirms the pick direction. Aligned = higher WR.'},
   {key:'_ic_strong',label:'Strong', default:true, tip:'Strong Signal flag. Primary: 5-filter gate (confidence >= 75%, HTF aligned, Trust >= MEDIUM). Fallback: pick.strong or pick.strong_signal pipeline flags when map lookup misses.'},
   {key:'symbol',label:'Symbol', default:true},
@@ -6999,7 +7020,7 @@ const allActiveCols = [
   {key:'recent_max_dd',label:'Recent Max DD%', default:false},
   {key:'price_position',label:'Price Pos', default:true},
   {key:'rr_ratio',label:'R:R', default:true},
-  {key:'max_safe_leverage',label:'LEV', default:true},
+  {key:'max_safe_leverage',label:'LEV', default:true,tip:'MAX SAFE LEVERAGE. Recommended maximum position multiplier based on strategy risk profile. Derived from scoring pipeline: base_leverage = 2 for standard picks, adjusted by trust_tier (ELITE: +2, TRUSTED: +1, WATCH: -1), verified_edge (GOLDEN: +2, VERIFIED: +1), and regime alignment (+1 if aligned, -1 if contra). Capped at 10x. NOT financial advice - use for risk sizing only. Higher leverage = higher risk of liquidation.'},
   {key:'tp_remaining_pct',label:'To TP', default:true},
   {key:'age_hours',label:'Age', default:true},
   {key:'timestamp',label:'Time', default:true},
@@ -7021,12 +7042,12 @@ function getVisibleCols() {
   return allActiveCols.filter(c => c.default);
 }
 let activeCols = getVisibleCols();
-function buildClosedColsFromActiveDefaults() {
+/** Maps one active column def to closed-table column(s). Skips live price; maps TP/Trust/FWD to delta/at-signal columns. */
+function buildClosedColsFromActiveList(colList) {
   const skip = new Set(['_livePrice']);
   const edgeExtra = ' On closed rows, tier reflects the full recent_closed book including this trade (not frozen at entry).';
   const out = [];
-  for (const col of allActiveCols) {
-    if (!col.default) continue;
+  for (const col of colList) {
     if (skip.has(col.key)) continue;
     if (col.key === 'current_price') {
       out.push({ key: 'exit_price', label: 'Exit', tip: colTips.exit_price });
@@ -7055,7 +7076,6 @@ function buildClosedColsFromActiveDefaults() {
   out.push({ key: 'closed_at', label: 'Closed (EST)', tip: 'When the trade was resolved (Eastern Time).' });
   return out;
 }
-const closedCols = buildClosedColsFromActiveDefaults();
 
 // ?? Top-level helper: system name ? hyperlink (used by overview + agreement matrix) ??
 function sysLink(name) {
@@ -8592,7 +8612,7 @@ function renderPicks() {
     renderPicks();
     if (typeof renderVerifiedAlpha === 'function') renderVerifiedAlpha();
   });
-  el('tab-closed').innerHTML = `<h2 style="margin-bottom:12px">Recent Closed Picks (${closedPicks.length})${filterNote}</h2>` + picksTable(closedPicks, closedCols);
+  el('tab-closed').innerHTML = `<h2 style="margin-bottom:12px">Recent Closed Picks (${closedPicks.length})${filterNote}</h2>` + picksTable(closedPicks, buildClosedColsFromActiveList(activeCols));
 
   // Wire sorting
   document.querySelectorAll('.data-table th[data-col]').forEach(th => {
@@ -10649,7 +10669,7 @@ function loadSmartPicks() {
   _smartPickState.raw = data;
   _smartPickState.liveRows = resolved.liveRows;
   _smartPickState.rowMap = resolved.rowMap;
-  var picks = resolved.liveRows.length ? resolved.liveRows : (data.picks || []);
+  var picks = resolved.liveRows.length ? resolved.liveRows : (data?.picks || []);
 
   // Low-count explanation banner: shows WHY count is low when it is.
   // Smart Picks gate = SMART_PICKS_MIN_SCORE (backend threshold, currently 60).
@@ -13765,15 +13785,15 @@ function renderPerformance() {
   s3Html += '<th data-col="sharpe">Sharpe (est)</th><th data-col="lastDate">Last Trade</th>';
   s3Html += '</tr></thead><tbody>';
   const stratEntries = Object.entries(strategyMap).map(([name, data]) => {
-    const stats = calcStats(data.picks);
+    const stats = calcStats(data?.picks || []);
     // Estimated Sharpe: mean / stdev of individual pnl_pct
-    const pnls = data.picks.map(p => p.pnl_pct || 0);
+    const pnls = (data?.picks || []).map(p => p.pnl_pct || 0);
     const mean = pnls.reduce((a, b) => a + b, 0) / pnls.length;
     const variance = pnls.reduce((a, v) => a + (v - mean) ** 2, 0) / pnls.length;
     const stdev = Math.sqrt(variance) || 1;
     const sharpe = mean / stdev;
     // Last trade date
-    const dates = data.picks.map(p => p.close_time || p.timestamp || '').filter(Boolean).sort();
+    const dates = (data?.picks || []).map(p => p.close_time || p.timestamp || '').filter(Boolean).sort();
     const lastDate = dates.length ? dates[dates.length - 1].split('T')[0] : '-';
     return { name, system: data.system, ...stats, sharpe, lastDate };
   }).sort((a, b) => b.totalPnl - a.totalPnl);
@@ -14220,8 +14240,8 @@ function renderPerformance() {
     // Best strategy
     let bestStratName = '-', bestStratWR = 0, bestStratPnl = -Infinity;
     Object.entries(strategyMap).forEach(([name, data]) => {
-      if (data.picks.length >= 3) {
-        const s = calcStats(data.picks);
+      if ((data?.picks || []).length >= 3) {
+        const s = calcStats(data?.picks || []);
         if (s.totalPnl > bestStratPnl) { bestStratPnl = s.totalPnl; bestStratName = name; bestStratWR = s.winRate; }
       }
     });
@@ -14641,10 +14661,10 @@ function renderAIBattle() {
   ];
   function normalizePicks(data, parser) {
     if (!data) return [];
-    if (parser === 'claude') return (data.picks || []).map(p => ({symbol: p.symbol, dir: p.direction, entry: p.entry_price, tp: p.take_profit, sl: p.stop_loss, rr: p.risk_reward, conf: p.confidence, strategy: p.strategy, reason: p.reasoning || p.reason || '', status: p.status, outcome: p.outcome, pnl_pct: p.pnl_pct || 0, realized_usd: p.realized_pnl_usd || null}));
+    if (parser === 'claude') return (data?.picks || []).map(p => ({symbol: p.symbol, dir: p.direction, entry: p.entry_price, tp: p.take_profit, sl: p.stop_loss, rr: p.risk_reward, conf: p.confidence, strategy: p.strategy, reason: p.reasoning || p.reason || '', status: p.status, outcome: p.outcome, pnl_pct: p.pnl_pct || 0, realized_usd: p.realized_pnl_usd || null}));
     if (parser === 'ag') return (data.top_picks || []).map(p => ({symbol: p.symbol, dir: p.signal_type || p.direction || 'BUY', entry: p.entry_price, tp: p.take_profit, sl: p.stop_loss, rr: p.risk_reward || (p.take_profit && p.stop_loss && p.entry_price ? Math.abs((p.entry_price - p.take_profit) / (p.stop_loss - p.entry_price)).toFixed(1) : '?'), conf: p.confidence, strategy: p.strategy || p.signal_type, reason: p.rationale || '', status: p.outcome === 'SL_HIT' || p.outcome === 'TP_HIT' ? 'CLOSED' : (p.status || 'ACTIVE'), outcome: p.outcome || 'PENDING', pnl_pct: p.pnl_pct || 0}));
     if (parser === 'grok') return (data.grok_top_picks || []).map(p => ({symbol: p.symbol, dir: p.signal_type, entry: p.entry_price, tp: p.take_profit, sl: p.stop_loss, rr: p.take_profit && p.stop_loss && p.entry_price ? Math.abs((p.entry_price - p.take_profit) / (p.stop_loss - p.entry_price)).toFixed(1) : '?', conf: p.confidence, strategy: p.strategy, reason: p.rationale || '', status: p.status === 'OPEN' ? 'ACTIVE' : (p.status || 'ACTIVE'), outcome: p.outcome || 'PENDING', pnl_pct: p.pnl_pct || 0}));
-    if (parser === 'kimi') return (data.picks || []).map(p => ({symbol: p.symbol, dir: p.direction || 'BUY', entry: p.entry_price, tp: p.take_profit, sl: p.stop_loss, rr: p.risk_reward, conf: p.confidence, strategy: p.strategy || p.strategy_id, reason: p.rationale || '', status: p.status === 'ACTIVE_ENTRY' ? 'ACTIVE' : (p.outcome === 'SL_HIT' || p.outcome === 'TP_HIT' ? 'CLOSED' : p.status), outcome: p.outcome || 'PENDING', pnl_pct: p.pnl_pct || 0}));
+    if (parser === 'kimi') return (data?.picks || []).map(p => ({symbol: p.symbol, dir: p.direction || 'BUY', entry: p.entry_price, tp: p.take_profit, sl: p.stop_loss, rr: p.risk_reward, conf: p.confidence, strategy: p.strategy || p.strategy_id, reason: p.rationale || '', status: p.status === 'ACTIVE_ENTRY' ? 'ACTIVE' : (p.outcome === 'SL_HIT' || p.outcome === 'TP_HIT' ? 'CLOSED' : p.status), outcome: p.outcome || 'PENDING', pnl_pct: p.pnl_pct || 0}));
     if (parser === 'mercury') return (data.mercury_top_picks || []).map(p => ({symbol: p.symbol, dir: p.signal_type, entry: p.entry_price, tp: p.take_profit, sl: p.stop_loss, rr: p.take_profit && p.stop_loss && p.entry_price ? Math.abs((p.entry_price - p.take_profit) / (p.stop_loss - p.entry_price)).toFixed(1) : '?', conf: p.confidence, strategy: p.strategy, reason: p.rationale || '', status: p.status === 'OPEN' ? 'ACTIVE' : (p.outcome === 'SL_HIT' || p.outcome === 'TP_HIT' ? 'CLOSED' : p.status), outcome: p.outcome || 'PENDING', pnl_pct: p.pnl_pct || 0}));
     return [];
   }
@@ -14965,6 +14985,8 @@ async function init() {
   renderPermutations();
   await yieldToMain();
 
+  // Guard: ensure D.picks structure exists before renderPerformance accesses it
+  if (!D.picks) D.picks = { recent_closed: [], active: [], active_raw: [], smart_picks: [] };
   renderPerformance();
   renderAuditLog();
   renderMLHealth();
