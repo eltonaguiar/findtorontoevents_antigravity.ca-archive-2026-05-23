@@ -1,8 +1,8 @@
 {
-  "is_killed": false,
-  "kill_reason": "Rolling 20-trade WR: 2/20 (10%) -- baseline ~35%",
-  "severity": "critical",
-  "recommended_action": "pause_new_entries",
+  "is_killed": true,
+  "kill_reason": "9 consecutive losses across all strategies",
+  "severity": "emergency",
+  "recommended_action": "close_all",
   "conditions": [
     {
       "condition": "feature_health_degraded",
@@ -10,10 +10,15 @@
       "detail": "Dead features: 22/32 (69%) -- health_score=0.31"
     },
     {
-      "condition": "win_rate_collapse",
-      "severity": "critical",
-      "detail": "Rolling 20-trade WR: 2/20 (10%) -- baseline ~35%"
+      "condition": "win_rate_low",
+      "severity": "warning",
+      "detail": "Rolling 20-trade WR: 4/20 (20%) -- baseline ~35%"
+    },
+    {
+      "condition": "consecutive_losses",
+      "severity": "emergency",
+      "detail": "9 consecutive losses across all strategies"
     }
   ],
-  "checked_at": "2026-04-16T08:14:17.059815+00:00"
+  "checked_at": "2026-04-16T08:46:22.394122+00:00"
 }
