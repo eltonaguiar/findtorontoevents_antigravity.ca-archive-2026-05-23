@@ -1,13 +1,13 @@
 # Fix: Forward Test Daily `KeyError: 'ticker'`
 
-**Date:** 2026-04-19  
+**Date:** 2026-04-16  
 **Author:** Codebuff (Buffy)  
 **Affected workflows:** Forward Test Daily, [torontoevent.net] Forward Test Daily  
 **Root cause:** `STOCKS/competition/forward_test.py` line 466 used direct bracket access `p['ticker']` which threw `KeyError` when a pick dict lacked the `ticker` key  
 
 ## Problem
 
-Both Forward Test Daily workflows failed with:
+Both Forward Test Daily workflows failed with (traceback line numbers are from the failing revision, not necessarily current `main`):
 ```
 KeyError: 'ticker'
   File "STOCKS/competition/forward_test.py", line 425, in cmd_resolve
@@ -20,7 +20,7 @@ The `_normalize_open_pick_for_resolve()` function and the MISSING_TICKER handler
 
 Two changes in `STOCKS/competition/forward_test.py`:
 
-1. **Line ~465** — `tickers_needed` list comprehension:
+1. **Line ~466** — `tickers_needed` list comprehension:
    ```python
    # Before:
    tickers_needed = list(set(p['ticker'] for p in open_picks))
@@ -29,7 +29,7 @@ Two changes in `STOCKS/competition/forward_test.py`:
    ```
    Added `.get()` access and `if p.get('ticker')` filter to skip picks without a ticker (empty strings passed to `yf.download()` would cause silent failures).
 
-2. **Line ~488** — resolve loop ticker extraction:
+2. **Line ~489** — resolve loop ticker extraction:
    ```python
    # Before:
    ticker = pick['ticker']
@@ -40,8 +40,8 @@ Two changes in `STOCKS/competition/forward_test.py`:
 
 ## Verification
 
-- `py_compile.compile('STOCKS/competition/forward_test.py', doraise=True)` → SYNTAX OK
-- Code reviewer confirmed fix is complete; other `p['status']` accesses are safe since `status` is always set by the code itself
+- `py_compile.compile('STOCKS/competition/forward_test.py', doraise=True)` → SYNTAX OK  
+- Other `p['status']` accesses in this path assume `status` is present on pick dicts created by this module; the failure mode here was specifically missing `ticker`.
 
 ## Cascading impact
 

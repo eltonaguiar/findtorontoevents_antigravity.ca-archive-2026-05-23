@@ -513,10 +513,10 @@ jobs:
               continue
             }
             # Safety check: conflict markers in generated files (belt-and-suspenders)
-            if grep -rq '<<<<<<' audit_dashboard/index.html 2>/dev/null; then
+            if grep -rq '<<<<<<' audit_dashboard/index.html; then
               echo "Conflict markers found in index.html after merge — regenerating"
-              python -m audit_trail.dashboard_generator 2>/dev/null || true
-              git add audit_dashboard/index.html audit_dashboard/data/dashboard_data.json audit_trail/data/dashboard_payload.json 2>/dev/null || true
+              python -m audit_trail.dashboard_generator 2>&1 || true
+              git add audit_dashboard/index.html audit_dashboard/data/dashboard_data.json audit_trail/data/dashboard_payload.json 2>&1 || true
               bash .github/scripts/assert_no_conflict_markers.sh || exit 1
               git commit --amend --no-edit
             fi
