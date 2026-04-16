@@ -1,10 +1,10 @@
 {
   "metadata": {
-    "timestamp": "2026-04-15T21:42:20.703337+00:00",
+    "timestamp": "2026-04-16T00:40:44.810470+00:00",
     "total_mutations": 5,
-    "total_picks": 3,
-    "mutations_triggered": 3,
-    "mutations_silent": 2,
+    "total_picks": 0,
+    "mutations_triggered": 0,
+    "mutations_silent": 5,
     "symbols_scanned": 26,
     "interval": "1h",
     "system": "dna_pumpwatch_v2_mutations",
@@ -12,101 +12,13 @@
     "version": "v2",
     "focus": "loss_prevention"
   },
-  "picks": [
-    {
-      "strategy": "pump_trend_confirmed_v2",
-      "symbol": "INJUSDT",
-      "signal_type": "BUY",
-      "direction": "BUY",
-      "entry_price": 3.37,
-      "take_profit": 3.4565,
-      "stop_loss": 3.3051,
-      "confidence": 0.85,
-      "risk_reward": 1.33,
-      "reason": "PumpV2 trend-confirmed: vol=5.1x, price $3.3700 > EMA50=$3.0578 > EMA20=$3.1332 (EMA stack aligned) \u2014 uptrend pump only",
-      "timestamp": "2026-04-15T21:42:20.689080+00:00",
-      "category": "crypto",
-      "source_system": "genome",
-      "trust_tier": "SANDBOX",
-      "trust_weight": 0.3,
-      "parent_system": "pumpwatch_v2",
-      "mutation_type": "trend_filter",
-      "volume_ratio": 5.09,
-      "ema_50": 3.0578,
-      "ema_20": 3.1332,
-      "ema_aligned": true,
-      "trend_strength": 0.1021,
-      "timeframe": "1h"
-    },
-    {
-      "strategy": "pump_momentum_continuation_v2",
-      "symbol": "INJUSDT",
-      "signal_type": "BUY",
-      "direction": "BUY",
-      "entry_price": 3.37,
-      "take_profit": 3.4565,
-      "stop_loss": 3.3051,
-      "confidence": 0.85,
-      "risk_reward": 1.33,
-      "reason": "PumpV2 momentum: vol=5.1x + 3-bar momentum=4.72%, 5 green bars \u2014 continuation confirmed, not dead cat",
-      "timestamp": "2026-04-15T21:42:20.697835+00:00",
-      "category": "crypto",
-      "source_system": "genome",
-      "trust_tier": "SANDBOX",
-      "trust_weight": 0.3,
-      "parent_system": "pumpwatch_v2",
-      "mutation_type": "momentum_continuation",
-      "volume_ratio": 5.09,
-      "momentum_3d": 0.0472,
-      "green_bars": 5,
-      "timeframe": "1h"
-    },
-    {
-      "strategy": "pump_btc_correlated_v2",
-      "symbol": "INJUSDT",
-      "signal_type": "BUY",
-      "direction": "BUY",
-      "entry_price": 3.37,
-      "take_profit": 3.4565,
-      "stop_loss": 3.3051,
-      "confidence": 0.7856,
-      "risk_reward": 1.33,
-      "reason": "PumpV2 BTC-correlated: vol=5.1x, BTC bullish (>$74317 EMA20), price > SMA10 \u2014 alt pump with BTC tailwind",
-      "timestamp": "2026-04-15T21:42:20.693357+00:00",
-      "category": "crypto",
-      "source_system": "genome",
-      "trust_tier": "SANDBOX",
-      "trust_weight": 0.3,
-      "parent_system": "pumpwatch_v2",
-      "mutation_type": "btc_correlation",
-      "volume_ratio": 5.09,
-      "btc_bullish": true,
-      "btc_ema20": 74316.59,
-      "timeframe": "1h"
-    }
-  ],
-  "mutations_triggered": [
-    {
-      "strategy": "pump_trend_confirmed_v2",
-      "parent": "pumpwatch_v2",
-      "mutation": "trend_filter",
-      "picks": 1
-    },
-    {
-      "strategy": "pump_btc_correlated_v2",
-      "parent": "pumpwatch_v2",
-      "mutation": "btc_correlation",
-      "picks": 1
-    },
-    {
-      "strategy": "pump_momentum_continuation_v2",
-      "parent": "pumpwatch_v2",
-      "mutation": "momentum_continuation",
-      "picks": 1
-    }
-  ],
+  "picks": [],
+  "mutations_triggered": [],
   "mutations_silent": [
+    "pump_trend_confirmed_v2",
+    "pump_btc_correlated_v2",
     "pump_large_cap_only_v2",
+    "pump_momentum_continuation_v2",
     "pump_fear_greed_filter_v2"
   ]
 }
