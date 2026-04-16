@@ -51,7 +51,14 @@ Report success/failure for each rerun attempt.
 
 ### Chronically Cancelled Workflows
 
-Also check for workflows whose latest run is `cancelled` with 0 recent successes — these are being killed by concurrency and never completing:
+**Automated (recommended):** the hourly guardian (`scripts/actions_failure_guardian.py`) and local/CI helper (`.github/scripts/workflow_health_check.py`) flag workflows where the **latest completed run on `main` is `cancelled`**, there are **≥4 cancellations** in the last **15** runs, **0 successes** in that window, and there has been **no successful run within 48 hours** in the scanned history (or no success at all in range). Tune with:
+
+- `FAILURE_GUARD_CHRONIC_WINDOW` (default `15`)
+- `FAILURE_GUARD_CHRONIC_MIN_CANCELLED` (default `4`)
+- `FAILURE_GUARD_CHRONIC_MIN_RUNS` (default `5`)
+- `FAILURE_GUARD_CHRONIC_MIN_HOURS_NO_SUCCESS` (default `48`)
+
+For CLI-only ad-hoc scans, workflows whose latest run is `cancelled` with 0 recent successes:
 
 ```bash
 gh run list --branch main --limit 200 --json workflowName,status,conclusion,createdAt \

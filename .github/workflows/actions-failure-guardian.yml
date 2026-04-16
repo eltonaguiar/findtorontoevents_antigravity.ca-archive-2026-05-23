@@ -38,6 +38,11 @@ jobs:
           FAILURE_GUARD_MAX_AGE_HOURS: "72"
           FAILURE_GUARD_WORKFLOW_STALE_HOURS: "168"
           FAILURE_GUARD_WORKFLOW_PAGES: "6"
+          # Chronic cancel: latest=completed/cancelled, many cancels in window, no success in window, no green run in N hours (see actions_failure_guardian.py)
+          FAILURE_GUARD_CHRONIC_WINDOW: "15"
+          FAILURE_GUARD_CHRONIC_MIN_CANCELLED: "4"
+          FAILURE_GUARD_CHRONIC_MIN_RUNS: "5"
+          FAILURE_GUARD_CHRONIC_MIN_HOURS_NO_SUCCESS: "48"
           DISCORD_WEBHOOK_URL: ${{ secrets.DISCORD_WEBHOOK_URL }}
         run: |
           python scripts/actions_failure_guardian.py

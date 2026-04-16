@@ -123,6 +123,103 @@ def find_unresolved_latest_failures(
     return unresolved
 
 
+def find_chronic_cancelled_workflows(
+    runs: List[Dict[str, Any]],
+    target_branch: str,
+    *,
+    window: int = 15,
+    min_cancelled: int = 4,
+    min_runs_in_window: int = 5,
+    min_hours_since_success: float = 48.0,
+    now: Optional[datetime] = None,
+) -> List[Dict[str, Any]]:
+    """
+    Flag workflows that keep finishing as *cancelled* on *target_branch* with no
+    recent *success* — typical of concurrency preemption, queue overload, or
+    timeouts killing every run.
+
+    Uses only runs present in *runs* (same pages as the main scan); tune
+    FAILURE_GUARD_PAGES / per_page if you need a longer lookback.
+    """
+    now = now or datetime.now(timezone.utc)
+    grouped: Dict[Tuple[int, str], List[Dict[str, Any]]] = defaultdict(list)
+    for run in runs:
+        wid = run.get("workflow_id")
+        branch = run.get("head_branch")
+        if wid is None or not branch:
+            continue
+        if target_branch and branch != target_branch:
+            continue
+        grouped[(int(wid), branch)].append(run)
+
+    alerts: List[Dict[str, Any]] = []
+    for (wid, branch), items in grouped.items():
+        items.sort(key=lambda r: r.get("created_at", ""), reverse=True)
+        if not items:
+            continue
+        latest = items[0]
+        if latest.get("status") != "completed":
+            continue
+        if latest.get("conclusion") != "cancelled":
+            continue
+
+        window_items = items[:window]
+        if len(window_items) < min_runs_in_window:
+            continue
+
+        n_cancel = sum(
+            1
+            for r in window_items
+            if r.get("status") == "completed" and r.get("conclusion") == "cancelled"
+        )
+        n_success = sum(
+            1
+            for r in window_items
+            if r.get("status") == "completed" and r.get("conclusion") == "success"
+        )
+        if n_cancel < min_cancelled or n_success > 0:
+            continue
+
+        last_success_at: Optional[str] = None
+        for r in items:
+            if r.get("status") == "completed" and r.get("conclusion") == "success":
+                last_success_at = r.get("created_at")
+                break
+
+        hours_since_success: Optional[float] = None
+        if last_success_at:
+            dt_succ = _iso_to_dt(last_success_at)
+            if dt_succ:
+                hours_since_success = (now - dt_succ).total_seconds() / 3600.0
+        else:
+            hours_since_success = None
+
+        if last_success_at is not None and hours_since_success is not None:
+            if hours_since_success < min_hours_since_success:
+                continue
+
+        wf_name = latest.get("name") or f"workflow-{wid}"
+        alerts.append(
+            {
+                "workflow_id": wid,
+                "workflow_name": wf_name,
+                "branch": branch,
+                "latest_run_id": latest.get("id"),
+                "latest_created_at": latest.get("created_at"),
+                "window_size": len(window_items),
+                "cancelled_in_window": n_cancel,
+                "success_in_window": n_success,
+                "last_success_at": last_success_at,
+                "hours_since_success": round(hours_since_success, 2)
+                if hours_since_success is not None
+                else None,
+            }
+        )
+
+    alerts.sort(key=lambda x: (-(x.get("cancelled_in_window") or 0), x.get("workflow_name", "")))
+    return alerts
+
+
 def evaluate_workflow_health(
     workflows: List[Dict[str, Any]],
     runs: List[Dict[str, Any]],
@@ -210,6 +307,7 @@ def post_discord_summary(webhook: str, report: Dict[str, Any]) -> None:
     unresolved = report.get("unresolved_failures", [])
     disabled = report.get("disabled_workflows", [])
     stale_workflows = report.get("stale_workflows", [])
+    chronic_cancel = report.get("chronic_cancel_workflows", [])
     rerun_ok = [r for r in unresolved if r.get("rerun_triggered")]
     rerun_fail = [r for r in unresolved if r.get("rerun_attempted") and not r.get("rerun_triggered")]
 
@@ -218,6 +316,7 @@ def post_discord_summary(webhook: str, report: Dict[str, Any]) -> None:
         f"Unresolved failures: {len(unresolved)}",
         f"Reruns triggered: {len(rerun_ok)}",
         f"Rerun failures: {len(rerun_fail)}",
+        f"Chronic cancel (no recent success): {len(chronic_cancel)}",
         f"Disabled workflows: {len(disabled)}",
         f"Stale workflows: {len(stale_workflows)}",
     ]
@@ -240,13 +339,23 @@ def post_discord_summary(webhook: str, report: Dict[str, Any]) -> None:
             age = row.get("age_hours")
             age_txt = f"{age:.1f}h" if isinstance(age, (int, float)) else "never"
             lines.append(f"- {row.get('workflow_name')} ({age_txt})")
+    if chronic_cancel:
+        lines.append("")
+        lines.append("Chronic cancellations (latest=cancelled, no success in window):")
+        for row in chronic_cancel[:5]:
+            hs = row.get("hours_since_success")
+            hs_txt = f"last ok {hs:.0f}h ago" if isinstance(hs, (int, float)) else "no success in scan"
+            lines.append(
+                f"- {row.get('workflow_name')} "
+                f"({row.get('cancelled_in_window')}/{row.get('window_size')} cancelled, {hs_txt})"
+            )
 
     payload = {
         "embeds": [
             {
                 "title": "GitHub Actions Failure Guardian",
                 "description": "\n".join(lines),
-                "color": 15158332 if unresolved else 3066993,
+                "color": 15158332 if (unresolved or chronic_cancel) else 3066993,
                 "timestamp": datetime.now(timezone.utc).isoformat(),
             }
         ]
@@ -383,6 +492,12 @@ def main() -> int:
     max_age_hours = float(os.getenv("FAILURE_GUARD_MAX_AGE_HOURS", "72"))
     workflow_stale_hours = float(os.getenv("FAILURE_GUARD_WORKFLOW_STALE_HOURS", "168"))
     workflow_pages = int(os.getenv("FAILURE_GUARD_WORKFLOW_PAGES", "5"))
+    chronic_window = int(os.getenv("FAILURE_GUARD_CHRONIC_WINDOW", "15"))
+    chronic_min_cancelled = int(os.getenv("FAILURE_GUARD_CHRONIC_MIN_CANCELLED", "4"))
+    chronic_min_runs = int(os.getenv("FAILURE_GUARD_CHRONIC_MIN_RUNS", "5"))
+    chronic_min_hours_no_success = float(
+        os.getenv("FAILURE_GUARD_CHRONIC_MIN_HOURS_NO_SUCCESS", "48")
+    )
 
     if not token:
         print("Missing GITHUB_TOKEN/GH_TOKEN")
@@ -395,6 +510,14 @@ def main() -> int:
         workflows=workflows,
         runs=runs,
         stale_hours=workflow_stale_hours,
+    )
+    chronic_cancel_workflows = find_chronic_cancelled_workflows(
+        runs,
+        target_branch=branch,
+        window=chronic_window,
+        min_cancelled=chronic_min_cancelled,
+        min_runs_in_window=chronic_min_runs,
+        min_hours_since_success=chronic_min_hours_no_success,
     )
 
     now = datetime.now(timezone.utc)
@@ -430,6 +553,8 @@ def main() -> int:
         "disabled_workflows": disabled_workflows,
         "stale_workflows_count": len(stale_workflows),
         "stale_workflows": stale_workflows,
+        "chronic_cancel_workflows_count": len(chronic_cancel_workflows),
+        "chronic_cancel_workflows": chronic_cancel_workflows,
     }
 
     report_path = Path("reports/actions_failure_guardian.json")
@@ -455,6 +580,22 @@ def main() -> int:
             print(f"  - {row['workflow_name']} ({age_txt})")
     else:
         print("[Workflow Health] No stale workflows above threshold.")
+
+    if chronic_cancel_workflows:
+        print(
+            f"\n[Chronic cancellations] {len(chronic_cancel_workflows)} workflow(s) "
+            f"(latest=cancelled, ≥{chronic_min_cancelled} in last {chronic_window}, "
+            f"0 success in window, no success in {chronic_min_hours_no_success:.0f}h+):"
+        )
+        for row in chronic_cancel_workflows[:25]:
+            hs = row.get("hours_since_success")
+            hs_txt = f"{hs:.1f}h since last success" if isinstance(hs, (int, float)) else "no success in scan range"
+            print(
+                f"  - {row['workflow_name']}: "
+                f"{row['cancelled_in_window']}/{row['window_size']} cancelled — {hs_txt}"
+            )
+    else:
+        print("\n[Chronic cancellations] No repeating cancel + stale-success pattern on scanned runs.")
 
     # --- Stale Data Watchdog ---
     stale_files = check_stale_data(repo, token)
