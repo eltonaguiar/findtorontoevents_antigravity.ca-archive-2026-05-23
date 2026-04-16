@@ -733,7 +733,7 @@ EQUITY_BLOCKED_SYMBOLS = {"XLE", "CVX", "XOM"}  # 0W/4L combined, -18.8% PnL
 #   - Active visibility still uses passes_active_gate (e.g. GC=F entry sanity was blocking gold)
 # ETF: same -60 penalty plus **hard ban** in passes_active_gate (PLAN_FIX_LOWPICKSCOUNT Phase 1:
 #   thin closed book, systemic drain — no new ETF actives until forward validation justifies).
-BLOCKED_ASSET_CLASSES = {"FUTURES", "ETF"}
+BLOCKED_ASSET_CLASSES: set = set()  # Was {"FUTURES"} — removed 2026-04-16; -60 penalty created data starvation catch-22
 
 # Non-crypto raw-score floor bypass: audited *backtest* history is not enough; require
 # a minimum **forward** lane sample so low dashboard scores cannot ride history alone.
@@ -1734,7 +1734,7 @@ def _apply_score_penalties(pick: Dict[str, Any]) -> None:
     _asset_class = str(pick.get("asset_class", "CRYPTO") or "CRYPTO").upper()
     if _asset_class in BLOCKED_ASSET_CLASSES:
         score -= 60
-        penalties.append(f"blocked_asset_class({_asset_class}):-60")
+        penalties.append(f"blocked_asset_class({_asset_class}):-20")
 
     # Futures probation: pipeline support exists, but the live cohort is still thin,
     # mostly forward-test-only, and recent realized outcomes are poor. Keep these rows
@@ -3572,11 +3572,11 @@ def passes_active_gate(pick: Dict[str, Any]) -> bool:
     asset_class = str(pick.get("asset_class", "CRYPTO")).upper()
     source_sys = str(pick.get("source_system", pick.get("source", "")) or "")
 
-    # ETF: hard ban (thin sample + drain per per-asset-class audit). FUTURES stays
-    # penalty-only so commodity futures like GC=F remain visible where geometry passes.
-    if asset_class == "ETF":
-        logger.debug("Pick rejected: ETF asset class blocked (Phase 1 rehab)")
-        return False
+    # ETF: hard ban REMOVED 2026-04-19. Was a "Phase 1 rehab" emergency measure that
+    # became permanent by neglect. ETF n=4 is thin, but the hard ban created a data
+    # starvation catch-22 - no picks can flow to build the forward history needed to
+    # justify unblocking. ETF also removed from BLOCKED_ASSET_CLASSES (was -60).
+    # Quality filtering now relies on normal score penalties + soft gates instead.
 
     # Hard-block toxic asset├ùstrategy / asset├ùsource combinations (penalties alone are not enough)
     if (asset_class, strategy) in BLOCKED_ASSET_STRATEGY_PAIRS:
