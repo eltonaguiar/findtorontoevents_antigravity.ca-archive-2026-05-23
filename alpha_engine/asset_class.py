@@ -27,10 +27,6 @@ BOND_SYMBOLS: frozenset[str] = frozenset({
     "TLT", "IEF", "SHY", "LQD", "HYG", "AGG", "BND", "EMB",
 })
 
-BOND_SYMBOLS: frozenset[str] = frozenset({
-    "TLT", "IEF", "SHY", "LQD", "HYG", "AGG", "BND", "EMB",
-})
-
 ETF_SYMBOLS: frozenset[str] = frozenset({
     "SPY", "QQQ", "IWM", "DIA", "VTI", "VOO", "ARKK", "XLF", "XLE", "XLK",
     "GLD", "SLV", "USO", "EEM", "EFA", "SQQQ", "TQQQ", "UVXY",

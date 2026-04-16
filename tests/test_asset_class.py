@@ -11,6 +11,7 @@ from alpha_engine.asset_class import (
     asset_class_from_symbol,
     normalize_symbol,
     FOREX_CODES,
+    BOND_SYMBOLS,
     ETF_SYMBOLS,
     EQUITY_SYMBOLS,
 )
@@ -104,6 +105,31 @@ class TestAssetClassFromSymbol:
 
     def test_known_etf_tqqq(self):
         assert asset_class_from_symbol("TQQQ") == "etf"
+
+    # ── Bond (symbol-based — bond ETFs classify as bond, not etf) ──
+    def test_known_bond_tlt(self):
+        assert asset_class_from_symbol("TLT") == "bond"
+
+    def test_known_bond_ief(self):
+        assert asset_class_from_symbol("IEF") == "bond"
+
+    def test_known_bond_agg(self):
+        assert asset_class_from_symbol("AGG") == "bond"
+
+    def test_known_bond_lqd(self):
+        assert asset_class_from_symbol("LQD") == "bond"
+
+    def test_known_bond_shy(self):
+        assert asset_class_from_symbol("SHY") == "bond"
+
+    def test_known_bond_hyg(self):
+        assert asset_class_from_symbol("HYG") == "bond"
+
+    def test_known_bond_bnd(self):
+        assert asset_class_from_symbol("BND") == "bond"
+
+    def test_known_bond_emb(self):
+        assert asset_class_from_symbol("EMB") == "bond"
 
     # ── Equity ──
     def test_known_equity_aapl(self):
@@ -246,20 +272,86 @@ class TestNormalizeAssetClass:
         assert normalize_asset_class(pick) == "equity"
 
     # ── Conflicting signals ──
-    def test_symbol_wins_over_category(self):
-        """Symbol suffix (=X) takes priority over conflicting category."""
+    # ── Priority order: unambiguous suffixes > category > source hints > symbol frozensets ──
+
+    def test_suffix_wins_over_category(self):
+        """Unambiguous symbol suffix (=X) takes priority over conflicting category."""
         pick = {"symbol": "EURUSD=X", "category": "equity"}
         assert normalize_asset_class(pick) == "forex"
 
-    def test_symbol_wins_over_source(self):
-        """Symbol (=F for futures) takes priority over crypto source hint."""
+    def test_suffix_wins_over_source(self):
+        """Unambiguous symbol suffix (=F) takes priority over crypto source hint."""
         pick = {"symbol": "GC=F", "source_system": "binance"}
         assert normalize_asset_class(pick) == "futures"
 
-    def test_category_wins_over_source(self):
-        """Category is checked after source hints, so source wins."""
+    def test_category_wins_over_source_hint(self):
+        """Explicit category field beats source-system crypto hint."""
         pick = {"category": "equity", "source_system": "binance", "symbol": "XYZABC"}
+        assert normalize_asset_class(pick) == "equity"
+
+    def test_category_wins_over_symbol_frozenset(self):
+        """Category='bond' beats IEF being in BOND_SYMBOLS frozenset."""
+        pick = {"symbol": "IEF", "category": "bond"}
+        assert normalize_asset_class(pick) == "bond"
+
+    def test_bond_category_with_unknown_symbol(self):
+        """category='bond' with symbol not in any frozenset → bond (category wins)."""
+        pick = {"symbol": "UNKNOWN999", "category": "bond"}
+        assert normalize_asset_class(pick) == "bond"
+
+    def test_source_hint_wins_over_frozenset(self):
+        """Source hint wins over symbol frozenset when no category."""
+        pick = {"source_system": "binance", "symbol": "SPY"}
         assert normalize_asset_class(pick) == "crypto"
+
+    # ── Bond classification (the bug this fix addresses) ──
+
+    def test_bond_tlt_with_category(self):
+        pick = {"symbol": "TLT", "category": "bond"}
+        assert normalize_asset_class(pick) == "bond"
+
+    def test_bond_ief_with_category(self):
+        pick = {"symbol": "IEF", "category": "bond"}
+        assert normalize_asset_class(pick) == "bond"
+
+    def test_bond_shy_with_category(self):
+        pick = {"symbol": "SHY", "category": "bond"}
+        assert normalize_asset_class(pick) == "bond"
+
+    def test_bond_agg_with_category(self):
+        pick = {"symbol": "AGG", "category": "bond"}
+        assert normalize_asset_class(pick) == "bond"
+
+    def test_bond_lqd_with_category(self):
+        pick = {"symbol": "LQD", "category": "bond"}
+        assert normalize_asset_class(pick) == "bond"
+
+    def test_bond_hyg_with_category(self):
+        pick = {"symbol": "HYG", "category": "bond"}
+        assert normalize_asset_class(pick) == "bond"
+
+    def test_bond_bnd_with_category(self):
+        pick = {"symbol": "BND", "category": "bond"}
+        assert normalize_asset_class(pick) == "bond"
+
+    def test_bond_emb_with_category(self):
+        pick = {"symbol": "EMB", "category": "bond"}
+        assert normalize_asset_class(pick) == "bond"
+
+    def test_bond_tlt_no_category_uses_frozenset(self):
+        """TLT without category should still classify as bond via BOND_SYMBOLS frozenset."""
+        pick = {"symbol": "TLT"}
+        assert normalize_asset_class(pick) == "bond"
+
+    def test_bond_shy_no_category_uses_frozenset(self):
+        """SHY without category should classify as bond via BOND_SYMBOLS frozenset."""
+        pick = {"symbol": "SHY"}
+        assert normalize_asset_class(pick) == "bond"
+
+    def test_bond_agg_no_category_uses_frozenset(self):
+        """AGG without category should classify as bond via BOND_SYMBOLS frozenset."""
+        pick = {"symbol": "AGG"}
+        assert normalize_asset_class(pick) == "bond"
 
     def test_mixed_case_category(self):
         pick = {"category": "CRYPTO", "symbol": "XYZABC"}
@@ -322,8 +414,21 @@ class TestConstants:
             assert code in FOREX_CODES
 
     def test_etf_symbols_has_spys(self):
-        for sym in ("SPY", "QQQ", "IWM", "GLD", "TLT"):
+        for sym in ("SPY", "QQQ", "IWM", "GLD"):
             assert sym in ETF_SYMBOLS
+
+    def test_bond_symbols_has_tlt_ief(self):
+        for sym in ("TLT", "IEF", "SHY", "AGG", "LQD", "HYG", "BND", "EMB"):
+            assert sym in BOND_SYMBOLS
+
+    def test_tlt_ief_not_in_etf_symbols(self):
+        """TLT and IEF are bond ETFs, NOT equity ETFs."""
+        assert "TLT" not in ETF_SYMBOLS
+        assert "IEF" not in ETF_SYMBOLS
+
+    def test_no_overlap_between_bond_and_etf(self):
+        overlap = BOND_SYMBOLS & ETF_SYMBOLS
+        assert len(overlap) == 0, f"Bond and ETF sets overlap: {overlap}"
 
     def test_equity_symbols_has_faang(self):
         for sym in ("AAPL", "MSFT", "GOOGL", "AMZN", "TSLA", "META", "NVDA"):
