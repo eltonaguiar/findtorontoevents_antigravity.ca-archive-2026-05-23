@@ -7,7 +7,7 @@ Usage:
     from alpha_engine.asset_class import (
         normalize_asset_class, is_crypto, is_non_crypto,
         asset_class_from_symbol, normalize_symbol,
-        FOREX_CODES, ETF_SYMBOLS, EQUITY_SYMBOLS,
+        FOREX_CODES, BOND_SYMBOLS, ETF_SYMBOLS, EQUITY_SYMBOLS,
         CRYPTO_SOURCE_HINTS, CRYPTO_STRATEGY_HINTS,
     )
 """
@@ -23,9 +23,18 @@ FOREX_CODES: frozenset[str] = frozenset({
     "ZAR", "TRY", "INR",
 })
 
+BOND_SYMBOLS: frozenset[str] = frozenset({
+    "TLT", "IEF", "SHY", "LQD", "HYG", "AGG", "BND", "EMB",
+})
+
+BOND_SYMBOLS: frozenset[str] = frozenset({
+    "TLT", "IEF", "SHY", "LQD", "HYG", "AGG", "BND", "EMB",
+})
+
 ETF_SYMBOLS: frozenset[str] = frozenset({
     "SPY", "QQQ", "IWM", "DIA", "VTI", "VOO", "ARKK", "XLF", "XLE", "XLK",
-    "GLD", "SLV", "USO", "TLT", "IEF", "EEM", "EFA", "SQQQ", "TQQQ", "UVXY",
+    "GLD", "SLV", "USO", "EEM", "EFA", "SQQQ", "TQQQ", "UVXY",
+    # NOTE: TLT, IEF are in BOND_SYMBOLS above (bond ETFs, not equity ETFs)
 })
 
 EQUITY_SYMBOLS: frozenset[str] = frozenset({
@@ -68,7 +77,7 @@ def normalize_symbol(symbol: str | None) -> str:
 def asset_class_from_symbol(symbol: str | None) -> str:
     """Determine asset class from symbol alone (no pick dict required).
 
-    Returns one of: crypto, forex, futures, etf, equity, unknown.
+    Returns one of: crypto, forex, futures, bond, etf, equity, unknown.
     """
     sym = normalize_symbol(symbol)
 
@@ -93,6 +102,10 @@ def asset_class_from_symbol(symbol: str | None) -> str:
         if base in FOREX_CODES and quote in FOREX_CODES:
             return "forex"
 
+    # ── Known bond symbols (checked before ETF — bond ETFs like TLT/IEF are bonds, not equity ETFs) ──
+    if sym_core in BOND_SYMBOLS:
+        return "bond"
+
     # ── Known ETF symbols ──
     if sym_core in ETF_SYMBOLS:
         return "etf"
@@ -111,9 +124,9 @@ def normalize_asset_class(pick: dict[str, Any]) -> str:
       1. Symbol suffix  (=F → futures, =X → forex)
       2. Stablecoin suffix  (USDT/USDC/BUSD → crypto)
       3. 6-char forex pair detection
-      4. Known ETF / equity symbol sets
+      4. Category / asset_class field mapping  (explicit metadata — beats guessing)
       5. Source-system and strategy hints → crypto
-      6. Category / asset_class field mapping
+      6. Known-symbol frozensets  (bond → ETF → equity, fallback when no category)
       7. Default fallback → equity
 
     Returns: crypto | equity | forex | etf | bond | futures | unknown
@@ -124,13 +137,31 @@ def normalize_asset_class(pick: dict[str, Any]) -> str:
     source = str(pick.get("source_system") or "").lower()
     sym = normalize_symbol(pick.get("symbol"))
 
-    # ── Symbol-based detection (highest priority) ──
-    sym_result = asset_class_from_symbol(sym)
-    if sym_result != "unknown":
-        return sym_result
+    # ── Unambiguous symbol suffixes (=F → futures, =X → forex) — always trusted ──
+    if sym.endswith("=F"):
+        return "futures"
+    if sym.endswith("=X"):
+        return "forex"
 
-    # Strip suffix for hint checks
+    # Strip suffix for further checks
     sym_core = sym[:-2] if sym.endswith(("=X", "=F")) else sym
+
+    # ── Stablecoin suffixes → crypto (unambiguous) ──
+    if sym_core.endswith(_CRYPTO_SUFFIXES):
+        return "crypto"
+
+    # ── 6-char forex pair detection (high confidence) ──
+    if len(sym_core) == 6:
+        base, quote = sym_core[:3], sym_core[3:]
+        if base in FOREX_CODES and quote in FOREX_CODES:
+            return "forex"
+
+    # ── Category / asset_class field (explicit metadata — beats symbol guessing) ──
+    # Non-crypto strategies set category="bond"/"etf"/"futures"/"commodity" etc.
+    # This must come BEFORE known-symbol frozensets so bond ETFs like IEF/TLT
+    # classify as "bond" (not "etf") when the strategy says they're bonds.
+    if raw_cat in _CAT_MAP:
+        return _CAT_MAP[raw_cat]
 
     # ── Source/strategy crypto hints ──
     if any(tag in source for tag in CRYPTO_SOURCE_HINTS):
@@ -138,9 +169,13 @@ def normalize_asset_class(pick: dict[str, Any]) -> str:
     if any(tag in strategy for tag in CRYPTO_STRATEGY_HINTS):
         return "crypto"
 
-    # ── Category mapping ──
-    if raw_cat in _CAT_MAP:
-        return _CAT_MAP[raw_cat]
+    # ── Known-symbol frozensets (fallback when no category set) ──
+    if sym_core in BOND_SYMBOLS:
+        return "bond"
+    if sym_core in ETF_SYMBOLS:
+        return "etf"
+    if sym_core in EQUITY_SYMBOLS:
+        return "equity"
 
     # ── Default fallback ──
     return "equity"
