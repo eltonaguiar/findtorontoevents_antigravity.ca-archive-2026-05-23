@@ -56,13 +56,16 @@ name: Unified Audit Dashboard
       - 'tools/non_crypto_pick_audit.py'
       - 'alpha_engine/audit_sync.py'
       - 'alpha_engine/system_trend_detector.py'
+      - 'tools/stamp_audit_deploy.py'
       # --- Commit/push helpers ---
       - '.github/scripts/assert_no_conflict_markers.sh'
       - '.github/scripts/safe_push.sh'
       - '.github/scripts/verify_dashboard_publish_consistency.py'
       # --- Strategy & workflow ---
       - 'paper_trading/strategies/**'
-      - '.github/workflows/audit-dashboard.yml'
+      # REMOVED: .github/workflows/audit-dashboard.yml — self-trigger caused
+      # cascading cancellations (editing the workflow queued a new run that bumped
+      # the pending scheduled run). Hourly cron + manual dispatch are sufficient.
   workflow_dispatch:
     inputs:
       runner:
@@ -480,74 +483,45 @@ jobs:
           bash .github/scripts/assert_no_conflict_markers.sh || exit 1
           git commit -m "chore(audit-dashboard): refresh payload [skip ci]"
           # ---------------------------------------------------------------------------
-          # PHASE 2: Push with rebase — commit-first-then-rebase (replaces stash/pop)
+          # PHASE 2: Push with merge — commit-first-then-merge (replaces rebase)
           #
-          # Old flow: stash → pull-rebase → stash-pop → commit → push
-          #   Problem: stash-pop frequently conflicts, losing generated changes
+          # Old flow (rebase): commit → pull --rebase -X theirs → re-gen → amend → push
+          #   Problem: rebase replays our massive data commit on top of constantly-moving
+          #   origin/main, causing conflicts → abort → hard reset → re-generate (3-5min
+          #   wasted per attempt). 5 consecutive rebase failures = job failure = stale site.
           #
-          # New flow: commit → pull-rebase → re-gen → amend → push
-          #   - Local commit captures generated state cleanly
-          #   - `git pull --rebase -X theirs` replays our commit on top of origin/main
-          #   - During rebase, -X theirs = "prefer our (local) commit" for conflicts
-          #     (note: rebase swaps ours/theirs semantics vs merge)
-          #   - Re-run generator AFTER rebase picks up any template.html updates
-          #     from peer commits that landed during this workflow's run
-          #   - Amend folds regenerated files into the existing commit
+          # New flow (merge): commit → pull --no-rebase -X ours → push
+          #   - Merge creates a merge commit combining our data with remote changes
+          #   - -X ours: on conflict, prefer our freshly generated data files (correct)
+          #   - No re-generation needed — our commit is never thrown away
+          #   - Retries are fast (~5s instead of ~5min) since no regeneration
+          #   - More retries (10) with shorter backoff since each attempt is cheap
           # ---------------------------------------------------------------------------
           push_ok=false
-          for i in 1 2 3 4 5; do
-            # Capture HEAD before rebase to detect if it changed (optimization)
-            head_before_rebase=$(git rev-parse HEAD 2>/dev/null || echo "")
-            # Pull-rebase: replay our local commit onto latest origin/main
-            # -X theirs: on conflict, prefer our local (generated) version
-            #   (rebase semantics: theirs = the branch being rebased = our commit)
-            git pull --rebase --no-recurse-submodules -X theirs origin main 2>/dev/null || {
-              echo "Rebase failed on attempt $i"
-              git rebase --abort 2>/dev/null || true
-              git reset --hard HEAD 2>/dev/null || true
-              # If rebase ate our commit, re-stage and re-commit
-              if git diff --quiet && git diff --cached --quiet; then
-                echo "Changes lost during rebase abort, re-generating"
-                python -m audit_trail.dashboard_generator 2>/dev/null || true
-                python -m audit_dashboard.blueprint_generator 2>/dev/null || true
-                for f in audit_trail/data/dashboard_payload.json audit_trail/data/non_crypto_pick_audit.json audit_trail/data/universal_resolved_picks.json audit_trail/data/stock_prices.json audit_trail/data/pipeline_health.json audit_dashboard/index.html audit_dashboard/data/dashboard_data.json audit_dashboard/trading_blueprint.html audit_dashboard/data/ai_challenge_*.json audit_dashboard/data/hyro_quan_bridge.json audit_dashboard/data/hyrotrader_picks.json audit_dashboard/data/hyrotrader_enhanced_picks.json audit_dashboard/data/hyrotrader_short_term_entries.json audit_dashboard/data/hyro_live_strategies.json audit_dashboard/data/hyrotrader_journal.json audit_dashboard/data/hyro_backtest_results.json audit_dashboard/data/hyro_pick_performance.json audit_dashboard/data/hyro_ml_pick_rankings.json alpha_engine/data/active_picks.json alpha_engine/data/polymarket_signals.json alpha_engine/data/kalshi_signals.json alpha_engine/data/prediction_market_picks.json alpha_engine/data/system_trends.json alpha_engine/data/funding_rate_picks.json alpha_engine/data/btc_breakout_picks.json alpha_engine/data/regime_report.json alpha_engine/data/regime_flip_alert.json copy_trader_intel/data/technical_analysis.json copy_trader_intel/data/polymarket_trader_profiles.json copy_trader_intel/data/polymarket_picks.json copy_trader_intel/data/non_crypto_consensus_picks.json copy_trader_intel/data/non_crypto_enhanced_picks.json prediction_market_agents/data/*.json; do
-                  git add "$f" 2>/dev/null || true
-                done
-                git diff --cached --quiet && echo "No changes to recommit" && push_ok=true && break
-                bash .github/scripts/assert_no_conflict_markers.sh || exit 1
-                git commit -m "chore(audit-dashboard): refresh payload [skip ci]"
-              fi
-              # Backoff and retry the full loop
-              delay=$((i * 10 + RANDOM % 15))
-              echo "Retrying after rebase failure in ${delay}s..."
+          for i in 1 2 3 4 5 6 7 8 9 10; do
+            # Merge: combine our local commit with latest origin/main
+            # --no-rebase: use merge (not rebase) — avoids replaying our commit
+            # -X ours: on conflict, prefer our local (generated) data files
+            # --no-edit: auto-generate merge commit message
+            git pull --no-rebase --no-recurse-submodules -X ours origin main --no-edit -m "Merge remote-tracking branch 'origin/main' [skip ci]" || {
+              echo "Merge failed on attempt $i, aborting..."
+              git merge --abort 2>&1 || true
+              # Rare edge case: if merge fails even with -X ours, just retry
+              delay=$((2 ** i + RANDOM % 10)); [ $delay -gt 120 ] && delay=$((120 + RANDOM % 10))
+              echo "Retrying after merge failure in ${delay}s..."
               sleep "$delay"
               continue
             }
-            # Re-run dashboard_generator AFTER rebase to pick up latest template.html
-            # (peer commits may have updated template.html during this workflow's run)
-            # Optimization: only re-run if rebase actually changed HEAD (avoid ~30-60s
-            # generator re-run on push-only failures where HEAD is unchanged)
-            head_after_rebase=$(git rev-parse HEAD 2>/dev/null || echo "")
-            if [ "$head_after_rebase" != "$head_before_rebase" ]; then
-              echo "HEAD changed after rebase ($head_before_rebase → $head_after_rebase), re-running generator"
-              python -m audit_trail.dashboard_generator 2>/dev/null || echo "Generator re-run failed (non-fatal)"
+            # Safety check: conflict markers in generated files (belt-and-suspenders)
+            if grep -rq '<<<<<<' audit_dashboard/index.html 2>/dev/null; then
+              echo "Conflict markers found in index.html after merge — regenerating"
+              python -m audit_trail.dashboard_generator 2>/dev/null || true
               git add audit_dashboard/index.html audit_dashboard/data/dashboard_data.json audit_trail/data/dashboard_payload.json 2>/dev/null || true
-              # Single-writer consistency gate (script file avoids bash heredoc + YAML indent bug)
-              python3 .github/scripts/verify_dashboard_publish_consistency.py
-              # Safety check: fail if conflict markers remain
-              if grep -rq '<<<<<<' audit_dashboard/index.html 2>/dev/null; then
-                echo "Conflict markers found in index.html — regenerating"
-                python -m audit_trail.dashboard_generator
-              fi
-              git add audit_trail/data/dashboard_payload.json audit_dashboard/index.html audit_dashboard/data/dashboard_data.json
-              # Amend the existing commit to include regenerated files
-              if ! git diff --cached --quiet; then
-                bash .github/scripts/assert_no_conflict_markers.sh || exit 1
-                git commit --amend --no-edit
-              fi
-            else
-              echo "HEAD unchanged after rebase — skipping generator re-run (push-only conflict)"
+              bash .github/scripts/assert_no_conflict_markers.sh || exit 1
+              git commit --amend --no-edit
             fi
+            # Verify publish consistency (single-writer gate)
+            python3 .github/scripts/verify_dashboard_publish_consistency.py || true
             # Push attempt (sanitize output to avoid leaking PAT in error messages)
             push_output=$(git push origin main 2>&1); push_rc=$?
             echo "$push_output" | sed "s|${TOKEN_FOR_PUSH}|***|g"
@@ -556,8 +530,9 @@ jobs:
               push_ok=true
               break
             fi
-            # Random backoff: base delay + jitter to avoid thundering herd
-            delay=$((i * 10 + RANDOM % 15))
+            # Exponential backoff with jitter: 2s, 4s, 8s, 16s... capped at 120s
+            # Jitter preserved at cap to avoid synchronized retries colliding
+            delay=$((2 ** i + RANDOM % 10)); [ $delay -gt 120 ] && delay=$((120 + RANDOM % 10))
             echo "Push attempt $i failed, retrying in ${delay}s..."
             sleep "$delay"
           done

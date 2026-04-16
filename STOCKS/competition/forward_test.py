@@ -463,7 +463,7 @@ def cmd_resolve():
         return
 
     # Gather all tickers we need prices for
-    tickers_needed = list(set(p['ticker'] for p in open_picks))
+    tickers_needed = list(set(p.get('ticker', '') for p in open_picks if p.get('ticker')))
     print(f"  Fetching current prices for {len(tickers_needed)} tickers...")
 
     try:
@@ -486,7 +486,7 @@ def cmd_resolve():
     today_str = datetime.now().strftime('%Y-%m-%d')
 
     for pick in open_picks:
-        ticker = pick['ticker']
+        ticker = pick.get('ticker', '')
         if ticker not in close_df.columns:
             continue
 
