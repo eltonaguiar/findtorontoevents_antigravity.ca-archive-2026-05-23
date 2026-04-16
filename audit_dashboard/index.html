@@ -1854,28 +1854,30 @@ buildVerifiedEdgeIndex();
  * Everything else returns tier=null.
  */
 function getVerifiedTier(p) {
-  // TRACK: combo or strategy has 3+ trades but doesn't qualify for GOLDEN/VERIFIED
-  var combo_track = idx.trackCombos ? idx.trackCombos[combo_key] : null;
-  if (combo_track) {
-    return { tier: 'TRACK', combo_stats: combo_track, strat_stats: null };
-  }
-  var strat_track = idx.trackStrats ? idx.trackStrats[s] : null;
-  if (strat_track) {
-    return { tier: 'TRACK', combo_stats: null, strat_stats: strat_track };
-  }
-  return { tier: null, combo_stats: null, strat_stats: null };
   var idx = window._verifiedEdgeIndex;
+  // Guard: index must have goldenCombos + verifiedStrats at minimum;
+  // trackCombos/trackStrats can be missing if build was interrupted.
+  if (!idx || !idx.goldenCombos || !idx.verifiedStrats) return { tier: null, combo_stats: null, strat_stats: null };
   var s = String(p.strategy || '');
   var sym = String(p.symbol || '');
   var combo_key = s + '||' + sym;
-  var combo_stats = idx.goldenCombos[combo_key] || null;
-  var strat_stats = idx.verifiedStrats[s] || null;
-  var overall_ok = !!idx.stratOverallOk[s];
+  var combo_stats = (idx.goldenCombos && idx.goldenCombos[combo_key]) || null;
+  var strat_stats = (idx.verifiedStrats && idx.verifiedStrats[s]) || null;
+  var overall_ok = !!(idx.stratOverallOk && idx.stratOverallOk[s]);
   if (combo_stats && overall_ok) {
     return { tier: 'GOLDEN', combo_stats: combo_stats, strat_stats: strat_stats };
   }
   if (strat_stats) {
     return { tier: 'VERIFIED', combo_stats: null, strat_stats: strat_stats };
+  }
+  // TRACK: combo or strategy has 3+ trades but doesn't qualify for GOLDEN/VERIFIED
+  var combo_track = (idx.trackCombos && idx.trackCombos[combo_key]) || null;
+  if (combo_track) {
+    return { tier: 'TRACK', combo_stats: combo_track, strat_stats: null };
+  }
+  var strat_track = (idx.trackStrats && idx.trackStrats[s]) || null;
+  if (strat_track) {
+    return { tier: 'TRACK', combo_stats: null, strat_stats: strat_track };
   }
   return { tier: null, combo_stats: null, strat_stats: null };
 }
@@ -1915,6 +1917,10 @@ async function loadExternalDashboardDataIfFresher() {
     if (!_embedded || !_embedded.generated_at || _ext.generated_at > _embedded.generated_at || _extActive > _embActive) {
       window.DASHBOARD_DATA = _ext;
       D = _ext;
+        // Rebuild verified edge index with new closed-pick data
+        if (typeof buildVerifiedEdgeIndex === "function") {
+          try { buildVerifiedEdgeIndex(); } catch(e) { console.warn("[Audit] buildVerifiedEdgeIndex rebuild failed:", e); }
+        }
       _applyGlobalSportsFilter();
       usedSiteJson = true;
       setAuditDataSource('site_json', 'Loaded from same-origin /audit/data/dashboard_data.json.');
@@ -1928,6 +1934,12 @@ async function loadExternalDashboardDataIfFresher() {
     console.warn('[Audit] External data/dashboard_data.json fetch failed:', e.message);
   }
   window.DASHBOARD_DATA = D;
+    // Safety: ensure D structure is complete after external load
+    if (!D.picks) D.picks = { active: [], recent_closed: [] };
+    if (!D.picks.active) D.picks.active = [];
+    if (!D.picks.recent_closed) D.picks.recent_closed = [];
+    if (!D.summary) D.summary = {};
+    if (!D.summary.systems) D.summary.systems = {};
   return usedSiteJson;
 }
 
@@ -5801,6 +5813,7 @@ const colTips = {
   'strategy': 'Strategy algorithm name. Look for the insight badge next to it: gold star = statistically proven edge (walk-forward validated), red skull = 0% WR dead strategy, orange warning = overfit risk or KIMI solo. Hover the badge for details with trade counts and win rates.',
   'trade_timeframe': 'TF = Trade timeframe / expected hold period. S=Scalp (<4h), I=Intraday (4-24h), W=Swing (1-7d), P=Position (7d+). INSIGHT: A SCALP short and SWING long on the same symbol are NOT conflicts - they can coexist on different time horizons. The conflict checker now accounts for this.',
   'entry_price': 'Entry = Price at which the position was opened. INSIGHT: Entry timing matters more than direction. Our data shows identical strategies winning at lower entries and losing at higher entries (Rule 6 in conflict lessons).',
+  'exit_price': 'Exit = Fill or mark price when the trade closed (TP hit, SL hit, time exit, or manual). On Closed Picks this replaces the live Current column.',
   'take_profit': 'TP = Target price for profit-taking. Trade closes automatically when hit. INSIGHT: Tight TPs (2-3%) capture more wins but smaller gains. Wide TPs (5-8%) hit less often but capture bigger moves. The Keltner strategies use tight TPs and win 64-66% of the time.',
   'stop_loss': 'SL = Maximum acceptable loss. Auto-closes to limit downside. INSIGHT: KIMI strategies have 3.4x more SL hits than TP hits (141 SL vs 42 TP across 265 trades). The Keltner strategies have much better TP/SL balance.',
   'entry_type': 'LIMIT = waiting at specific price for better fill (may not fill). MARKET = immediate execution at current price. LIMIT orders reduce slippage but risk missing fast-moving entries.',
@@ -5814,6 +5827,13 @@ const colTips = {
   'price_position': 'Price Pos = Visual SL-to-TP gauge. Red (left) = near stop loss. Green (right) = near take profit. White dot = current price. Cyan line = entry. Asymmetric if R:R is not 1:1.',
   'timestamp': 'When the signal was generated (auto-converts to Eastern Time). Older signals may have moved significantly from entry.',
   'exit_reason': 'Why the trade closed: TP = profit target hit (avg +5.76% on KIMI, +0.5-2% on battleground). SL = stop loss hit (avg -4.83% on KIMI, -1% on battleground). TIME = max hold period expired (typically breakeven).',
+  'at_issue_strat_fwd_wr': 'Strategy-wide forward WR (%) snapshot before leaderboard merge (generator at_issue_*).',
+  'at_issue_strat_fwd_trades': 'Forward N at snapshot before merge. Closed Picks FWD N column shows at-signal + arrow to NEW.',
+  'at_issue_trust_score': 'Trust score snapshot before enrich. Closed Picks Trust column shows at-signal + arrow to NEW.',
+  'at_issue_trust_tier': 'Trust tier at snapshot before enrich.',
+  '_closed_delta_trust_score': 'Trust at signal (primary). Arrow = vs current after this trade is on the closed book. Hover for NEW.',
+  '_closed_delta_strat_fwd_wr': 'FWD WR at signal when snapshot exists. Arrow = vs current strat_fwd_wr after this close.',
+  '_closed_delta_strat_fwd_trades': 'Forward N at signal. Arrow = vs current count after this close.',
   'score': 'Score (0-120) = How good is this pick? 100+ = SUPER PICK (rare, all signals aligned, highest conviction). 70-99 = A (excellent). 55-69 = B (good). 40-54 = C (decent). <40 = risky/avoid. Scores above 100 require: proven strategy + tight R:R + high confidence + track record. SAFETY TAG: SAFE = strategy has >65% WR on this symbol+direction. LIKELY = >55% WR with 20+ trades. RISKY = <40% WR history.',
   'rr_ratio': 'R:R = Reward / Risk. Distance to TP / Distance to SL. INSIGHT: The proven Keltner strategies average R:R of 1.3-1.8. Picks with R:R < 1.0 have negative expectancy even at 50% WR. Look for R:R >= 1.3 combined with a gold insight badge.',
   'bt_win_rate': 'BT WR% = Backtest win rate from historical data. WARNING: Backtest WR can be misleading - drawdown_recovery_rsi shows 100% backtest WR but collapsed to 16.7% in walk-forward testing. Always check the insight badge for forward-test validation.',
@@ -5845,8 +5865,16 @@ function isMeme(symbol) {
   return _MEME_COINS.has(base) || _MEME_COINS.has(base + 'USDT');
 }
 
+function _normFwdWrPct(x) {
+  if (x == null || x === '') return null;
+  let n = Number(x);
+  if (Number.isNaN(n)) return null;
+  if (n > 0 && n <= 1.5) n *= 100;
+  return n;
+}
+
 // ?? Picks table ??
-const numCols = new Set(['entry_price','take_profit','stop_loss','confidence','rsi_at_entry','volume_ratio','pnl_pct','tp_remaining_pct','sl_remaining_pct','age_hours','rr_ratio','max_safe_leverage','score','bt_win_rate','bt_profit_factor','recent_pnl','recent_max_dd','_livePrice','_ic_track','strat_fwd_wr','strat_fwd_trades','verified_edge']);
+const numCols = new Set(['entry_price','exit_price','take_profit','stop_loss','confidence','rsi_at_entry','volume_ratio','pnl_pct','tp_remaining_pct','sl_remaining_pct','age_hours','rr_ratio','max_safe_leverage','score','bt_win_rate','bt_profit_factor','recent_pnl','recent_max_dd','_livePrice','_ic_track','strat_fwd_wr','strat_fwd_trades','verified_edge','at_issue_strat_fwd_wr','at_issue_strat_fwd_trades','at_issue_trust_score','_closed_delta_trust_score','_closed_delta_strat_fwd_wr','_closed_delta_strat_fwd_trades']);
 var _picksPageSize = 100; // Render 100 rows initially, "Load More" for rest (mobile perf)
 var _picksFullData = null;
 var _picksFullCols = null;
@@ -5880,7 +5908,7 @@ function loadAllPicks() {
 function _picksTableInner(picks, cols) {
   const stratLookup = buildStratLookup();
   const hdrs = cols.map(c => {
-    const tip = colTips[c.key];
+    const tip = colTips[c.key] || c.tip;
     const cls = [numCols.has(c.key) ? 'num' : '', tip ? 'col-tip' : ''].filter(Boolean).join(' ');
     const attrs = [`data-col="${c.key}"`];
     if (cls) attrs.push(`class="${cls}"`);
@@ -5933,6 +5961,68 @@ function _picksTableInner(picks, cols) {
           }
         }
         return `<td><a href="javascript:void(0)" onclick="openSymModal('${v}')" title="${assetTip}" style="text-decoration: underline dotted;cursor:pointer">${v}</a>${dupIcon}${acMini}${symWrBadge}${memeWarn}${liqWarn}</td>`;
+      }
+      if (c.key === '_closed_delta_trust_score') {
+        const atS = p.at_issue_trust_score != null ? Number(p.at_issue_trust_score) : null;
+        const nowS = p.trust_score != null ? Number(p.trust_score) : null;
+        const atT = (p.at_issue_trust_tier || '').trim();
+        const nowT = (p.trust_tier || '').trim();
+        if (atS == null && nowS == null) return '<td class="num" style="color:var(--text-dim)">\u2014</td>';
+        const dispNum = atS != null ? atS : nowS;
+        const tsColor = dispNum >= 8 ? '#22c55e' : dispNum >= 7 ? '#3b82f6' : dispNum >= 5 ? '#f59e0b' : '#ef4444';
+        let arrow = '';
+        if (atS != null && nowS != null && Math.abs(atS - nowS) > 0.001) {
+          const up = nowS > atS;
+          const tipArrow = ('NEW (after close): Trust ' + nowS + '/10' + (nowT ? ' (' + nowT + ')' : '') + '. At signal: ' + atS + (atT ? ' (' + atT + ')' : '') + '.').replace(/"/g, '&quot;');
+          arrow = ` <span style="color:${up ? '#22c55e' : '#ef4444'};cursor:help;font-weight:700" title="${tipArrow}">${up ? '\u2191' : '\u2193'}</span>`;
+        }
+        const noSnap = atS == null && nowS != null;
+        const tipBadge = (
+          (noSnap ? 'No at-signal snapshot; showing current only. ' : '') +
+          'At signal: ' + (atS != null ? atS + '/10' : '\u2014') + (atT ? ' (' + atT + ')' : '') +
+          '. After close (ledger): ' + (nowS != null ? nowS + '/10' : '\u2014') + (nowT ? ' (' + nowT + ')' : '') + '.'
+        ).replace(/"/g, '&quot;');
+        const lbl = Math.abs(dispNum - Math.round(dispNum)) < 0.05 ? String(Math.round(dispNum)) : dispNum.toFixed(1);
+        return `<td class="num" style="text-align:center"><span style="display:inline-block;min-width:28px;padding:2px 6px;border-radius:8px;font-weight:700;color:#fff;background:${tsColor};font-size:11px;cursor:help" title="${tipBadge}">${lbl}</span>${arrow}</td>`;
+      }
+      if (c.key === '_closed_delta_strat_fwd_wr') {
+        const atW = _normFwdWrPct(p.at_issue_strat_fwd_wr);
+        let nowW = _normFwdWrPct(p.strat_fwd_wr);
+        if (nowW == null) nowW = _normFwdWrPct(p.forward_wr);
+        if (atW == null && nowW == null) {
+          return '<td class="num" style="color:#6b7280" title="No forward WR (strat_fwd_wr / forward_wr).">\u2014</td>';
+        }
+        const dispW = atW != null ? atW : nowW;
+        const capped = Math.min(dispW, 100);
+        const wrColor = capped >= 55 ? 'var(--green)' : capped >= 45 ? 'var(--yellow)' : 'var(--red)';
+        let arrow = '';
+        if (atW != null && nowW != null && Math.abs(atW - nowW) > 0.08) {
+          const up = nowW > atW;
+          const tipA = ('NEW (after close): ' + nowW.toFixed(1) + '%. At signal: ' + atW.toFixed(1) + '%.').replace(/"/g, '&quot;');
+          arrow = ` <span style="color:${up ? '#22c55e' : '#ef4444'};cursor:help;font-weight:700" title="${tipA}">${up ? '\u2191' : '\u2193'}</span>`;
+        }
+        const warn = atW != null ? '\u26A0\uFE0F ' : '';
+        const tipCell = ('At signal: ' + (atW != null ? atW.toFixed(1) + '%' : '\u2014') + '. Current ledger: ' + (nowW != null ? nowW.toFixed(1) + '%' : '\u2014') + '.').replace(/"/g, '&quot;');
+        return `<td class="num" style="color:${wrColor};font-weight:600" title="${tipCell}">${warn}${capped.toFixed(0)}%${arrow}</td>`;
+      }
+      if (c.key === '_closed_delta_strat_fwd_trades') {
+        const atN = p.at_issue_strat_fwd_trades != null ? parseInt(p.at_issue_strat_fwd_trades, 10) : null;
+        let nowN = p.strat_fwd_trades != null ? parseInt(p.strat_fwd_trades, 10) : null;
+        if (nowN == null && p.forward_trades != null) nowN = parseInt(p.forward_trades, 10);
+        if (atN == null && nowN == null) {
+          return '<td class="num" style="color:#6b7280" title="No forward trade count (strat_fwd_trades / forward_trades).">\u2014</td>';
+        }
+        const dispN = atN != null ? atN : nowN;
+        const nColor = dispN >= 30 ? 'var(--green)' : dispN >= 5 ? 'var(--yellow)' : 'var(--red)';
+        let arrow = '';
+        if (atN != null && nowN != null && atN !== nowN) {
+          const up = nowN > atN;
+          const tipA = ('NEW (after close): N=' + nowN + '. At signal: N=' + atN + '.').replace(/"/g, '&quot;');
+          arrow = ` <span style="color:${up ? '#22c55e' : '#ef4444'};cursor:help;font-weight:700" title="${tipA}">${up ? '\u2191' : '\u2193'}</span>`;
+        }
+        const warn = atN != null ? '\u26A0\uFE0F ' : '';
+        const tipCell = ('At signal: N=' + (atN != null ? atN : '\u2014') + '. Current ledger: ' + (nowN != null ? nowN : '\u2014') + '.').replace(/"/g, '&quot;');
+        return `<td class="num" style="color:${nColor}" title="${tipCell}">${warn}${dispN}${arrow}</td>`;
       }
       if (c.key === 'score') {
         // elite_score/ml_score fallback: some picks store score in alternate fields
@@ -6261,6 +6351,23 @@ function _picksTableInner(picks, cols) {
         return `<td class="num" style="color:var(--cyan)">${Number(lp).toPrecision(6)}</td>`;
       }
       if (c.key === '_pos_status') {
+        const _hasClosed = !!(p.closed_at || p.resolved_at || (p.exit_reason && String(p.exit_reason).trim()));
+        if (_hasClosed) {
+          const ex = String(p.exit_reason || p.status || p.outcome || '').toUpperCase();
+          if (ex.indexOf('TP') >= 0 || ex.indexOf('TAKE') >= 0 || ex.indexOf('PROFIT') >= 0 || p.status === 'TP_HIT' || p.outcome === 'TP_HIT') {
+            return '<td><span style="color:#22c55e;font-weight:bold;font-size:10px">TP</span></td>';
+          }
+          if (ex.indexOf('SL') >= 0 || ex.indexOf('STOP') >= 0 || p.status === 'SL_HIT' || p.outcome === 'SL_HIT') {
+            return '<td><span style="color:#ef4444;font-weight:bold;font-size:10px">SL</span></td>';
+          }
+          if (ex.indexOf('TIME') >= 0 || ex.indexOf('EXPIR') >= 0) {
+            return '<td><span style="color:#eab308;font-weight:bold;font-size:10px">TIME</span></td>';
+          }
+          const _cp = p.pnl_pct;
+          if (_cp != null && _cp > 0) return '<td><span style="color:#22c55e;font-weight:bold;font-size:10px">WIN</span></td>';
+          if (_cp != null && _cp < 0) return '<td><span style="color:#ef4444;font-weight:bold;font-size:10px">LOSS</span></td>';
+          return '<td><span style="color:var(--text-dim);font-size:10px">OUT</span></td>';
+        }
         if (p._resolved_live === 'TP_HIT' || p.status === 'TP_HIT' || p.outcome === 'TP_HIT') {
           return '<td><span style="color:#22c55e;font-weight:bold;font-size:10px">TP HIT</span></td>';
         }
@@ -6424,12 +6531,12 @@ function _picksTableInner(picks, cols) {
           var ss2 = vt.strat_stats || {};
           var tip2 = 'VERIFIED: ' + (p.strategy || '?') + ' has WR ' + ss2.wr.toFixed(1) + '% / PF ' + ss2.pf.toFixed(2) + ' on n=' + ss2.n + ' closes across all symbols (strategy-wide, not symbol-specific). Combo WR for this exact symbol is not yet at 60%+ n=5.';
           return '<td><span class="verified-edge-badge-verified" title="' + tip2.replace(/"/g, '&quot;') + '">&#x2713; VERIFIED</span></td>';
+        }
         if (vt.tier === 'TRACK') {
           var tc = vt.combo_stats || vt.strat_stats || {};
           var level = vt.combo_stats ? 'combo' : 'strategy-wide';
           var tip3 = 'TRACK (' + level + '): ' + (p.strategy || '?') + ' on ' + (p.symbol || '?') + ' has WR ' + (tc.wr||0).toFixed(1) + '% / PF ' + (tc.pf != null ? tc.pf.toFixed(2) : 'N/A') + ' on n=' + (tc.n||0) + ' closes (thin sample — does not qualify for GOLDEN/VERIFIED).';
           return '<td><span class="verified-edge-badge-track" title="' + tip3.replace(/"/g, '&quot;') + '">&#x1F50D; TRACK</span></td>';
-        }
         }
         return '<td class="num" style="color:#475569" title="No verified track record — neither the (strategy, symbol) combo nor the strategy overall meets the GOLDEN/VERIFIED bar. See EDGE column tooltip for criteria.">&mdash;</td>';
       }
@@ -6502,6 +6609,15 @@ function _picksTableInner(picks, cols) {
         return `<td class="num" style="position:relative"><span class="insight-badge-wrap"><span style="display:inline-block;font-size:11px;font-weight:700;background:${levBg};color:${levColor};border:1px solid ${levColor}66;border-radius:4px;padding:1px 6px;cursor:help">${lev}x</span><div class="insight-tooltip" style="border-top:3px solid ${levColor}">${tipHtml}</div></span></td>`;
       }
       if (c.key === 'entry_price') return `<td class="num">${v ? Number(v).toPrecision(6) : '-'}</td>`;
+      if (c.key === 'exit_price') {
+        const ep = p.exit_price != null ? p.exit_price : p.close_price;
+        if (ep == null || ep === '') return '<td class="num" style="color:var(--text-dim)">\u2014</td>';
+        const entry2 = parseFloat(p.entry_price) || 0;
+        const epn = Number(ep);
+        const priceColor = entry2 ? (epn >= entry2 ? (p.direction === 'SHORT' ? 'var(--red)' : 'var(--green)') : (p.direction === 'SHORT' ? 'var(--green)' : 'var(--red)')) : 'var(--text)';
+        const tipEx = ('Exit / close price for this pick.').replace(/"/g, '&quot;');
+        return `<td class="num" style="color:${priceColor};font-weight:600" title="${tipEx}">${Number(epn).toPrecision(6)}</td>`;
+      }
       if (c.key === 'current_price') {
         const lp = p._livePrice || p.current_price;
         if (!lp) return '<td class="num" style="color:var(--text-dim)">-</td>';
@@ -6573,6 +6689,9 @@ function _picksTableInner(picks, cols) {
       }
       if (c.key === 'price_position') return priceGauge(p);
       if (c.key === 'tp_remaining_pct' || c.key === 'sl_remaining_pct') {
+        if (p.closed_at || p.resolved_at) {
+          return '<td class="num" style="color:var(--text-dim)" title="Trade resolved: remaining distance to TP/SL is 0.">\u2014</td>';
+        }
         if (v == null) return '<td class="num" style="color:var(--text-dim)">-</td>';
         const color = c.key === 'tp_remaining_pct'
           ? (v <= 30 ? 'var(--green)' : v <= 60 ? 'var(--yellow)' : 'var(--text-dim)')
@@ -6757,13 +6876,41 @@ function getVisibleCols() {
   return allActiveCols.filter(c => c.default);
 }
 let activeCols = getVisibleCols();
-const closedCols = [
-  {key:'symbol',label:'Symbol'},{key:'direction',label:'Dir'},{key:'asset_class',label:'Asset'},
-  {key:'source_system',label:'System'},{key:'strategy',label:'Strategy'},
-  {key:'entry_price',label:'Entry'},{key:'pnl_pct',label:'PnL%'},{key:'score',label:'Score'},
-  {key:'exit_reason',label:'Exit Reason'},
-  {key:'timestamp',label:'Entered (EST)'},{key:'closed_at',label:'Closed (EST)'},
-];
+function buildClosedColsFromActiveDefaults() {
+  const skip = new Set(['_livePrice']);
+  const edgeExtra = ' On closed rows, tier reflects the full recent_closed book including this trade (not frozen at entry).';
+  const out = [];
+  for (const col of allActiveCols) {
+    if (!col.default) continue;
+    if (skip.has(col.key)) continue;
+    if (col.key === 'current_price') {
+      out.push({ key: 'exit_price', label: 'Exit', tip: colTips.exit_price });
+      continue;
+    }
+    if (col.key === 'trust_score') {
+      out.push({ key: '_closed_delta_trust_score', label: col.label, tip: colTips._closed_delta_trust_score });
+      continue;
+    }
+    if (col.key === 'strat_fwd_wr') {
+      out.push({ key: '_closed_delta_strat_fwd_wr', label: col.label, tip: colTips._closed_delta_strat_fwd_wr });
+      continue;
+    }
+    if (col.key === 'strat_fwd_trades') {
+      out.push({ key: '_closed_delta_strat_fwd_trades', label: col.label, tip: colTips._closed_delta_strat_fwd_trades });
+      continue;
+    }
+    if (col.key === 'verified_edge') {
+      const baseTip = col.tip || '';
+      out.push({ key: 'verified_edge', label: col.label, tip: baseTip + edgeExtra });
+      continue;
+    }
+    out.push({ key: col.key, label: col.label, tip: col.tip });
+  }
+  out.push({ key: 'exit_reason', label: 'Exit Reason', tip: colTips.exit_reason });
+  out.push({ key: 'closed_at', label: 'Closed (EST)', tip: 'When the trade was resolved (Eastern Time).' });
+  return out;
+}
+const closedCols = buildClosedColsFromActiveDefaults();
 
 // ?? Top-level helper: system name ? hyperlink (used by overview + agreement matrix) ??
 function sysLink(name) {

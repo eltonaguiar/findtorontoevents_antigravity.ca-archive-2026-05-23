@@ -102,7 +102,7 @@ PAYLOAD_SIZE_WARN_KB = 4096  # Warn if payload exceeds 4MB
 
 # v101: Strip heavy fields from closed picks to reduce payload size
 _CLOSED_PICK_KEEP_FIELDS = {
-    "symbol", "direction", "strategy", "entry_price", "exit_price", "take_profit",
+    "symbol", "direction", "strategy", "entry_price", "exit_price", "close_price", "take_profit",
     "stop_loss", "pnl_pct", "net_pnl_pct", "score", "timestamp", "closed_at",
     "exit_reason", "status", "source_system", "asset_class", "category", "confidence",
     "trust_score", "trust_tier", "trade_timeframe", "timeframe", "id",
