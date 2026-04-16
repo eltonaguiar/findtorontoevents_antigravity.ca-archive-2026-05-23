@@ -3,24 +3,8 @@
     {
       "type": "PSI_SHIFT",
       "severity": "CRITICAL",
-      "message": "PSI = 1.243 (threshold 0.2) -- prediction distribution has shifted significantly, retrain needed",
-      "timestamp": "2026-04-15T19:02:19.543023+00:00"
-    },
-    {
-      "type": "OUT_OF_DISTRIBUTION",
-      "severity": "WARNING",
-      "message": "EURJPY=X (ig_contrarian_sentiment) is OOD -- 2 features beyond 3.0 sigma, confidence reduced by 0.05",
-      "symbol": "EURJPY=X",
-      "strategy": "ig_contrarian_sentiment",
-      "timestamp": "2026-04-15T19:02:19.649777+00:00"
-    },
-    {
-      "type": "OUT_OF_DISTRIBUTION",
-      "severity": "WARNING",
-      "message": "EURGBP=X (ig_contrarian_sentiment) is OOD -- 2 features beyond 3.0 sigma, confidence reduced by 0.05",
-      "symbol": "EURGBP=X",
-      "strategy": "ig_contrarian_sentiment",
-      "timestamp": "2026-04-15T19:02:19.691519+00:00"
+      "message": "PSI = 1.737 (threshold 0.2) -- prediction distribution has shifted significantly, retrain needed",
+      "timestamp": "2026-04-16T06:29:17.682604+00:00"
     },
     {
       "type": "OUT_OF_DISTRIBUTION",
@@ -28,7 +12,7 @@
       "message": "ES=F (futures_bb_mean_reversion) is OOD -- 2 features beyond 3.0 sigma, confidence reduced by 0.05",
       "symbol": "ES=F",
       "strategy": "futures_bb_mean_reversion",
-      "timestamp": "2026-04-15T19:02:19.763083+00:00"
+      "timestamp": "2026-04-16T06:29:17.995801+00:00"
     },
     {
       "type": "OUT_OF_DISTRIBUTION",
@@ -36,23 +20,39 @@
       "message": "NQ=F (futures_bb_mean_reversion) is OOD -- 2 features beyond 3.0 sigma, confidence reduced by 0.05",
       "symbol": "NQ=F",
       "strategy": "futures_bb_mean_reversion",
-      "timestamp": "2026-04-15T19:02:19.766895+00:00"
+      "timestamp": "2026-04-16T06:29:18.000766+00:00"
     },
     {
       "type": "OUT_OF_DISTRIBUTION",
       "severity": "WARNING",
-      "message": "HYPEUSDT (clone_hl_copy_ABC_41M) is OOD -- 2 features beyond 3.0 sigma, confidence reduced by 0.05",
-      "symbol": "HYPEUSDT",
-      "strategy": "clone_hl_copy_ABC_41M",
-      "timestamp": "2026-04-15T19:02:19.901434+00:00"
+      "message": "RTY=F (futures_bb_mean_reversion) is OOD -- 2 features beyond 3.0 sigma, confidence reduced by 0.05",
+      "symbol": "RTY=F",
+      "strategy": "futures_bb_mean_reversion",
+      "timestamp": "2026-04-16T06:29:18.005845+00:00"
+    },
+    {
+      "type": "OUT_OF_DISTRIBUTION",
+      "severity": "WARNING",
+      "message": "NKD=F (futures_bb_mean_reversion) is OOD -- 2 features beyond 3.0 sigma, confidence reduced by 0.05",
+      "symbol": "NKD=F",
+      "strategy": "futures_bb_mean_reversion",
+      "timestamp": "2026-04-16T06:29:18.010879+00:00"
     },
     {
       "type": "CONSECUTIVE_LOSSES",
       "severity": "CRITICAL",
-      "message": "Strategy 'quan_engine_swing' has 21 consecutive losses -- should be auto-paused for 24h (verify risk_controls.py)",
+      "message": "Strategy 'quan_engine_position' has 12 consecutive losses -- should be auto-paused for 24h (verify risk_controls.py)",
+      "strategy": "quan_engine_position",
+      "streak": 12,
+      "timestamp": "2026-04-16T06:29:18.254504+00:00"
+    },
+    {
+      "type": "CONSECUTIVE_LOSSES",
+      "severity": "CRITICAL",
+      "message": "Strategy 'quan_engine_swing' has 20 consecutive losses -- should be auto-paused for 24h (verify risk_controls.py)",
       "strategy": "quan_engine_swing",
-      "streak": 21,
-      "timestamp": "2026-04-15T19:02:19.954163+00:00"
+      "streak": 20,
+      "timestamp": "2026-04-16T06:29:18.254537+00:00"
     },
     {
       "type": "CONSECUTIVE_LOSSES",
@@ -60,25 +60,33 @@
       "message": "Strategy 'stochrsi_macd_combo' has 11 consecutive losses -- should be auto-paused for 24h (verify risk_controls.py)",
       "strategy": "stochrsi_macd_combo",
       "streak": 11,
-      "timestamp": "2026-04-15T19:02:19.954200+00:00"
+      "timestamp": "2026-04-16T06:29:18.254560+00:00"
+    },
+    {
+      "type": "HERDING_BEHAVIOR",
+      "severity": "WARNING",
+      "message": "12 consecutive SHORT trades system-wide -- possible herding / directional bias",
+      "direction": "SHORT",
+      "streak": 12,
+      "timestamp": "2026-04-16T06:29:18.255324+00:00"
     }
   ],
   "summary": {
-    "total_alerts": 8,
-    "critical": 3,
+    "total_alerts": 9,
+    "critical": 4,
     "warning": 5,
     "info": 0,
     "sizing_multiplier": 0.5
   },
   "spc": {
-    "status": "NORMAL",
-    "rolling_wr": 0.45,
-    "center_line": 0.2843
+    "status": "ERROR",
+    "rolling_wr": null,
+    "center_line": null
   },
   "prediction_dist": {
-    "psi": 1.2432,
-    "mean_shift": 0.0171,
-    "current_var": 0.015
+    "psi": 1.7372,
+    "mean_shift": 0.035,
+    "current_var": 0.027
   },
-  "updated_at": "2026-04-15T19:02:19.543023+00:00"
+  "updated_at": "2026-04-16T06:29:17.682604+00:00"
 }
