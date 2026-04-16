@@ -18,7 +18,6 @@ from typing import Optional
 
 import numpy as np
 import pandas as pd
-import requests
 
 # Project paths
 _REPO = Path(__file__).resolve().parents[1]
@@ -26,13 +25,12 @@ _PICKS_PATH = _REPO / "audit_dashboard" / "data" / "hyrotrader_picks.json"
 _OUTPUT_PATH = _REPO / "audit_dashboard" / "data" / "hyrotrader_enhanced_picks.json"
 _ML_RANKINGS_PATH = _REPO / "audit_dashboard" / "data" / "hyro_ml_pick_rankings.json"
 
-# Binance API mirrors for failover
-BINANCE_MIRRORS = [
-    "https://api.binance.com",
-    "https://api1.binance.com",
-    "https://api2.binance.com",
-    "https://api3.binance.com",
-]
+# Use centralized API failover (Binance → Bybit → KuCoin → CoinGecko → CryptoCompare)
+try:
+    from alpha_engine.api_failover import fetch_klines as _failover_fetch_klines
+    _HAS_FAILOVER = True
+except ImportError:
+    _HAS_FAILOVER = False
 
 # Technical indicator parameters
 RSI_PERIOD = 14
@@ -46,28 +44,45 @@ VOLUME_MA_PERIOD = 20
 
 
 def fetch_klines(symbol: str, interval: str = "1h", limit: int = 100) -> Optional[list]:
-    """Fetch klines from Binance with mirror failover."""
-    for mirror in BINANCE_MIRRORS:
-        try:
-            url = f"{mirror}/api/v3/klines?symbol={symbol}&interval={interval}&limit={limit}"
-            resp = requests.get(url, timeout=5)
-            if resp.status_code == 200:
-                data = resp.json()
-                # Convert toOHLCV format: [open_time, open, high, low, close, volume, ...]
-                return [
-                    {
-                        "timestamp": k[0],
-                        "open": float(k[1]),
-                        "high": float(k[2]),
-                        "low": float(k[3]),
-                        "close": float(k[4]),
-                        "volume": float(k[5]),
-                    }
-                    for k in data
-                ]
-        except Exception as e:
-            continue
-    return None
+    """Fetch klines with full API failover chain.
+
+    Uses api_failover (Binance → Bybit → KuCoin → CoinGecko → CryptoCompare)
+    and converts to the dict format expected by compute_all_indicators().
+    """
+    if _HAS_FAILOVER:
+        raw = _failover_fetch_klines(symbol, interval, limit)
+    else:
+        # Inline fallback if api_failover unavailable (shouldn't happen)
+        import requests
+        raw = None
+        for base in ["https://api.binance.us", "https://api.binance.com",
+                      "https://api1.binance.com", "https://api2.binance.com"]:
+            try:
+                resp = requests.get(
+                    f"{base}/api/v3/klines?symbol={symbol}&interval={interval}&limit={limit}",
+                    timeout=5,
+                )
+                if resp.status_code == 200:
+                    raw = resp.json()
+                    break
+            except Exception:
+                continue
+
+    if not raw:
+        return None
+
+    # Convert Binance-format lists to dicts for DataFrame consumption
+    return [
+        {
+            "timestamp": k[0] if isinstance(k, list) else k.get("timestamp", 0),
+            "open": float(k[1]) if isinstance(k, list) else float(k.get("open", 0)),
+            "high": float(k[2]) if isinstance(k, list) else float(k.get("high", 0)),
+            "low": float(k[3]) if isinstance(k, list) else float(k.get("low", 0)),
+            "close": float(k[4]) if isinstance(k, list) else float(k.get("close", 0)),
+            "volume": float(k[5]) if isinstance(k, list) else float(k.get("volume", 0)),
+        }
+        for k in raw
+    ]
 
 
 def compute_rsi(closes: pd.Series, period: int = RSI_PERIOD) -> float:
