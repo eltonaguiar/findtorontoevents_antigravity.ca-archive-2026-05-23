@@ -1,23 +1,35 @@
 {
-  "generated_at": "2026-04-16T19:23:48.883299+00:00",
+  "generated_at": "2026-04-16T20:35:31.632006+00:00",
   "source": "cross_market_consensus",
-  "total_signals_aggregated": 7,
+  "total_signals_aggregated": 10,
   "symbols_analyzed": 5,
   "consensus_signals": 4,
-  "high_conviction_count": 0,
+  "high_conviction_count": 1,
   "consensus": {
     "BTCUSDT": {
       "direction": "SHORT",
-      "score": 0.2847,
-      "sources": 1,
+      "score": 0.569,
+      "sources": 3,
       "source_list": [
+        "kalshi_signal_agent",
+        "polymarket_prediction",
         "polymarket_whale_tracker"
+      ],
+      "high_conviction": true
+    },
+    "ETHUSDT": {
+      "direction": "SHORT",
+      "score": 0.3118,
+      "sources": 2,
+      "source_list": [
+        "kalshi_signal_agent",
+        "polymarket_prediction"
       ],
       "high_conviction": false
     },
-    "SOLUSDT": {
-      "direction": "LONG",
-      "score": 0.1762,
+    "DOGEUSDT": {
+      "direction": "SHORT",
+      "score": 0.1674,
       "sources": 1,
       "source_list": [
         "kalshi_signal_agent"
@@ -25,36 +37,27 @@
       "high_conviction": false
     },
     "XRPUSDT": {
-      "direction": "LONG",
-      "score": 0.1538,
-      "sources": 1,
-      "source_list": [
-        "kalshi_signal_agent"
-      ],
-      "high_conviction": false
-    },
-    "BNBUSDT": {
-      "direction": "SHORT",
-      "score": 0.3071,
-      "sources": 2,
-      "source_list": [
-        "polymarket_prediction",
-        "kalshi_signal_agent"
-      ],
-      "high_conviction": false
-    },
-    "ETHUSDT": {
       "direction": "NEUTRAL",
       "score": 0,
       "sources": 0
+    },
+    "BNBUSDT": {
+      "direction": "SHORT",
+      "score": 0.3181,
+      "sources": 2,
+      "source_list": [
+        "kalshi_signal_agent",
+        "polymarket_prediction"
+      ],
+      "high_conviction": false
     }
   },
   "signals": [
     {
-      "id": "pm_consensus_BNBUSDT_202604161923",
-      "symbol": "BNBUSDT",
+      "id": "pm_consensus_BTCUSDT_202604162035",
+      "symbol": "BTCUSDT",
       "direction": "SHORT",
-      "confidence": 0.796,
+      "confidence": 0.95,
       "strategy": "prediction_market_consensus",
       "source_system": "prediction_market_agents",
       "category": "crypto",
@@ -64,18 +67,53 @@
       "take_profit": 0,
       "stop_loss": 0,
       "consensus_data": {
-        "score": 0.3071,
+        "score": 0.569,
+        "num_sources": 3,
+        "sources": [
+          "kalshi_signal_agent",
+          "polymarket_prediction",
+          "polymarket_whale_tracker"
+        ],
+        "high_conviction": true,
+        "long_score": 0.1354,
+        "short_score": 0.569
+      },
+      "reason": "Prediction market consensus: 3 sources agree SHORT BTCUSDT (score: 0.57, HIGH CONVICTION). Sources: kalshi_signal_agent, polymarket_prediction, polymarket_whale_tracker",
+      "timestamp": "2026-04-16T20:35:31.632006+00:00",
+      "entry_date": "2026-04-16",
+      "history_wr_bayes": 0.9289,
+      "history_trades": 37,
+      "forward_wr": 1.0,
+      "forward_trades": 37,
+      "trader_label": "justdance",
+      "type_label": "\ud83d\udd2e PM Consensus"
+    },
+    {
+      "id": "pm_consensus_BNBUSDT_202604162035",
+      "symbol": "BNBUSDT",
+      "direction": "SHORT",
+      "confidence": 0.804,
+      "strategy": "prediction_market_consensus",
+      "source_system": "prediction_market_agents",
+      "category": "crypto",
+      "signal_type": "SELL",
+      "status": "OPEN",
+      "entry_price": 0,
+      "take_profit": 0,
+      "stop_loss": 0,
+      "consensus_data": {
+        "score": 0.3181,
         "num_sources": 2,
         "sources": [
-          "polymarket_prediction",
-          "kalshi_signal_agent"
+          "kalshi_signal_agent",
+          "polymarket_prediction"
         ],
         "high_conviction": false,
         "long_score": 0,
-        "short_score": 0.3071
+        "short_score": 0.3181
       },
-      "reason": "Prediction market consensus: 2 sources agree SHORT BNBUSDT (score: 0.31, moderate). Sources: polymarket_prediction, kalshi_signal_agent",
-      "timestamp": "2026-04-16T19:23:48.883299+00:00",
+      "reason": "Prediction market consensus: 2 sources agree SHORT BNBUSDT (score: 0.32, moderate). Sources: kalshi_signal_agent, polymarket_prediction",
+      "timestamp": "2026-04-16T20:35:31.632006+00:00",
       "entry_date": "2026-04-16",
       "history_wr_bayes": null,
       "history_trades": null,
@@ -85,10 +123,10 @@
       "type_label": "\ud83d\udd2e PM Consensus"
     },
     {
-      "id": "pm_consensus_BTCUSDT_202604161923",
-      "symbol": "BTCUSDT",
+      "id": "pm_consensus_ETHUSDT_202604162035",
+      "symbol": "ETHUSDT",
       "direction": "SHORT",
-      "confidence": 0.778,
+      "confidence": 0.799,
       "strategy": "prediction_market_consensus",
       "source_system": "prediction_market_agents",
       "category": "crypto",
@@ -98,83 +136,51 @@
       "take_profit": 0,
       "stop_loss": 0,
       "consensus_data": {
-        "score": 0.2847,
-        "num_sources": 1,
+        "score": 0.3118,
+        "num_sources": 2,
         "sources": [
-          "polymarket_whale_tracker"
+          "kalshi_signal_agent",
+          "polymarket_prediction"
         ],
         "high_conviction": false,
-        "long_score": 0.1572,
-        "short_score": 0.2847
+        "long_score": 0,
+        "short_score": 0.3118
       },
-      "reason": "Prediction market consensus: 1 sources agree SHORT BTCUSDT (score: 0.28, moderate). Sources: polymarket_whale_tracker",
-      "timestamp": "2026-04-16T19:23:48.883299+00:00",
-      "entry_date": "2026-04-16",
-      "history_wr_bayes": 0.9289,
-      "history_trades": 37,
-      "forward_wr": 1.0,
-      "forward_trades": 37,
-      "trader_label": "justdance",
-      "type_label": null
-    },
-    {
-      "id": "pm_consensus_SOLUSDT_202604161923",
-      "symbol": "SOLUSDT",
-      "direction": "LONG",
-      "confidence": 0.691,
-      "strategy": "prediction_market_consensus",
-      "source_system": "prediction_market_agents",
-      "category": "crypto",
-      "signal_type": "BUY",
-      "status": "OPEN",
-      "entry_price": 0,
-      "take_profit": 0,
-      "stop_loss": 0,
-      "consensus_data": {
-        "score": 0.1762,
-        "num_sources": 1,
-        "sources": [
-          "kalshi_signal_agent"
-        ],
-        "high_conviction": false,
-        "long_score": 0.1762,
-        "short_score": 0
-      },
-      "reason": "Prediction market consensus: 1 sources agree LONG SOLUSDT (score: 0.18, moderate). Sources: kalshi_signal_agent",
-      "timestamp": "2026-04-16T19:23:48.883299+00:00",
+      "reason": "Prediction market consensus: 2 sources agree SHORT ETHUSDT (score: 0.31, moderate). Sources: kalshi_signal_agent, polymarket_prediction",
+      "timestamp": "2026-04-16T20:35:31.632006+00:00",
       "entry_date": "2026-04-16",
       "history_wr_bayes": null,
       "history_trades": null,
       "forward_wr": null,
       "forward_trades": null,
       "trader_label": null,
-      "type_label": null
+      "type_label": "\ud83d\udd2e PM Consensus"
     },
     {
-      "id": "pm_consensus_XRPUSDT_202604161923",
-      "symbol": "XRPUSDT",
-      "direction": "LONG",
-      "confidence": 0.673,
+      "id": "pm_consensus_DOGEUSDT_202604162035",
+      "symbol": "DOGEUSDT",
+      "direction": "SHORT",
+      "confidence": 0.684,
       "strategy": "prediction_market_consensus",
       "source_system": "prediction_market_agents",
       "category": "crypto",
-      "signal_type": "BUY",
+      "signal_type": "SELL",
       "status": "OPEN",
       "entry_price": 0,
       "take_profit": 0,
       "stop_loss": 0,
       "consensus_data": {
-        "score": 0.1538,
+        "score": 0.1674,
         "num_sources": 1,
         "sources": [
           "kalshi_signal_agent"
         ],
         "high_conviction": false,
-        "long_score": 0.1538,
-        "short_score": 0
+        "long_score": 0,
+        "short_score": 0.1674
       },
-      "reason": "Prediction market consensus: 1 sources agree LONG XRPUSDT (score: 0.15, moderate). Sources: kalshi_signal_agent",
-      "timestamp": "2026-04-16T19:23:48.883299+00:00",
+      "reason": "Prediction market consensus: 1 sources agree SHORT DOGEUSDT (score: 0.17, moderate). Sources: kalshi_signal_agent",
+      "timestamp": "2026-04-16T20:35:31.632006+00:00",
       "entry_date": "2026-04-16",
       "history_wr_bayes": null,
       "history_trades": null,
