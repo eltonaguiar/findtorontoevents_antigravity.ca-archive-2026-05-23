@@ -50,8 +50,10 @@ delay=$((2 ** i + RANDOM % 10)); [ $delay -gt 120 ] && delay=$((120 + RANDOM % 1
 
 **Why:** Under heavy concurrent pushes, longer tails on later attempts help. Cap avoids burning the job `timeout-minutes`.
 
-**Worst-case total sleep if every attempt needs a full delay (upper bound):**  
-Per attempt \(i\), delay is at most \(\min(2^i + 9,\, 120 + 9)\). For \(i=1..10\) that caps at **11 + 13 + 17 + 25 + 41 + 73 + � 696 seconds (~11.6 minutes)** of backoff alone (merge-failure path and push-failure path each use the same formula in separate branches of the loop — this is the order of magnitude for “many consecutive failures”). An earlier doc draft (~4.5 min, or120×3) understated this.
+**Worst-case total sleep if every attempt hits the maximum delay (upper bound):**  
+For attempt index `i`, delay is at most `min(2**i + 9, 120 + 9)` seconds (worst jitter). Summing `i = 1..10`:  
+`11 + 13 + 17 + 25 + 41 + 73 + 129 + 129 + 129 + 129 = 696` seconds (~11.6 minutes) of backoff alone (four capped steps for `i = 7..10`, each `120 + 9` max).  
+(The loop has separate merge-failure and push-failure sleeps; this is the scale if one side fails repeatedly.) Earlier drafts (~4.5 min, or `120*3`) understated this; ~9.6 min also understated by omitting the fourth capped step (`i = 7..10`).
 
 ---
 
@@ -95,4 +97,4 @@ Many workflows commit to `main` without `[skip ci]`, which increases push races.
 2. **Old backoff:** Draft mis-quoted `i * 3 + RANDOM % 5`; actual pre-change was `i * 10 + RANDOM % 15`.  
 3. **Worst-case sleep:** Draft ~4.5 min then ~9.6 min; upper bound is **~11.6 min** (see formula above).  
 4. **“Code reviewer approved”:** Draft implied a completed automated review; **code-reviewer-lite was cancelled** mid-flight — misleading.  
-5. **Conflict-hatch generator:** Prefer **not** hiding stderr during recovery. Workflow now uses `python -m audit_trail.dashboard_generator 2>&1 || true` (stderr merged to stdout for CI logs) instead of `2>/dev/null`.
+5. **Conflict-hatch generator:** Prefer **not** hiding stderr during recovery. Workflow uses `python -m audit_trail.dashboard_generator 2>&1 || true` (stderr merged to stdout for CI logs) instead of `2>/dev/null`.
