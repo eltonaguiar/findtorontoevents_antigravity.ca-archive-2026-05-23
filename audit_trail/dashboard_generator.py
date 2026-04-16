@@ -11217,6 +11217,14 @@ def generate():
                 unique_details.append(d)
         pick["agreeing_systems"] = unique_details
 
+        # Normalize forward_wr when upstream stores a win-rate fraction (e.g. 0.8182)
+        # as a float. Integer1 is treated as 1% (percent points), not 100%.
+        _rfw_raw = pick.get("forward_wr")
+        if isinstance(_rfw_raw, float) and not isinstance(_rfw_raw, bool):
+            _rfw = float(_rfw_raw)
+            if 0 < _rfw <= 1.0:
+                pick["forward_wr"] = round(_rfw * 100.0, 1)
+
         # ── Universal forward stats: ensure ALL picks have forward_wr/forward_trades ──
         # Only fill if not already set by a system-specific validator (e.g., alpha_engine)
         if pick.get("forward_trades") is None or pick.get("forward_trades") == 0:
