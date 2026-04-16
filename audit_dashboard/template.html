@@ -11598,6 +11598,24 @@ const _STRATEGY_DESCRIPTIONS = {
   'funding_rate_arbitrage': 'Funding Arbitrage: Market-neutral carry - long spot + short perps when funding is positive. Collects 19-115% annual funding yield.',
   'cross_sectional_momentum': 'Cross-Sectional Momentum: Long top-3 performers by 7-day return, short bottom-3. Liu et al. (2022 JFE), Sharpe ~2.1.',
   'smart_money_consensus': 'Smart Money Consensus - combines analyst ratings (Strong Buy/Buy/Hold/Sell), insider MSPR sentiment, price momentum, and social sentiment into a 0-100 conviction score. Signals generated when score exceeds 60 with MODERATE+ confidence.',
+  // ── Active-pick strategies (dashboard_data 2026-04): sourced from module docstrings / registries ──
+  'CCI Reversal Scout': 'KIMI / Kimi Claw family: CCI stretch reversal scout on liquid crypto majors; counter-trend bounce when CCI is extended.',
+  'MomentumEMA': 'Forex momentum model using EMA trend structure; referenced in forward-test and quality gates for multi-asset FX.',
+  'Multi-Timeframe Trend Alignment': 'KIMI family: requires trend alignment across multiple timeframes (EMA / stack-style scoring) before signaling.',
+  'claude_ml_conservative_mut': 'Genome DNA mutation of claude_gainer_ml_perf: lower pump-score threshold (0.50 vs 0.65) on top-liquid pairs; trades frequency for stricter parent edge.',
+  'contrarian_consensus_flip': 'Contrarian consensus flip: when 3+ independent strategies agree on symbol+direction, emits the opposite trade — treats crowded agreement as adverse selection.',
+  'enhanced_ml': 'ML-enhanced directional stack (LightGBM/XGBoost family) on engineered technical features; per-variant suffix (A/B, booster type) denotes model configuration.',
+  'fx_smart_carry_trade_momentum': 'FX smart carry + momentum: blends carry/rate context with price momentum on G10-style pairs via multi-asset / forex pipeline.',
+  'kalshi_mtf_consensus': 'Kalshi MTF consensus: prediction-market structure across Kalshi timeframes must agree before a crypto-linked pick is emitted (see kalshi_signals.py).',
+  'ml_enhanced': 'Per-symbol ML gatekeeper picks: walk-forward boosted trees (LightGBM/XGBoost) trained on OHLCV features for that ticker; strategy string embeds symbol and horizon.',
+  'non_crypto_consensus': 'Non-crypto consensus: promotes only when 2+ independent sources (CTA replicator, forex/equity alphas, sentiment scrapers, copy traders) agree on direction.',
+  'pm_whale': 'Polymarket whale copy: follows high-performing wallet flow on Polymarket; strategy id suffix is wallet / market routing key.',
+  'prediction_market_consensus': 'Prediction Market Consensus engine: overlap of Polymarket wallet copy, reverse-engineered Polymarket signals, and Kalshi — requires multi-category agreement.',
+  'regime_terminal': 'Regime Terminal: 7-state HMM macro regime (bull/bear/chop/crash) from regime_terminal; signals sized or filtered by live regime_state bridge.',
+  'signal_engine_wide_net_mut': 'Genome mutation of crypto_signal_engine: scans ~15 symbols (vs 3), MIN_CONF 0.45, MIN_VOL_RATIO 0.8 — wider net, moderate filters.',
+  'st_rsi_momentum_confluence': 'Short-term RSI momentum confluence (multi-TF baby strategy): stacks RSI trend signals; forward stats historically weak on some directions — verify live ledger.',
+  'stocks_ema_golden_cross': 'Equity golden/death cross style EMA trend signal from stock / multi-asset copytrader feeds.',
+  'tsmom_volscaled': 'Time-series momentum with vol scaling: ranked lookback momentum, BTC regime filter, vol-targeted sizing per TSMOM literature (see tsmom_strategy.py).',
 };
 
 function _normalizeExportText(v) {

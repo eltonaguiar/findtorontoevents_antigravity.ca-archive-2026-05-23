@@ -92,6 +92,7 @@ export default defineConfig({
     /(?:^|\/)tests\/audit_remote_tabs_no_errors\.spec\.ts$/,
     /(?:^|\/)tests\/audit_agv_col_tip_viewport\.spec\.ts$/,
     /(?:^|\/)tests\/audit_prediction_markets_crossover\.spec\.ts$/,
+    /(?:^|\/)tests\/audit_remote_warn_and_desc\.spec\.ts$/,
     /(?:^|\/)tests\/events_tbd_filter\.spec\.ts$/,
     /(?:^|\/)tests\/events_filter_bugs\.spec\.ts$/,
   ],
