@@ -5475,32 +5475,56 @@ function leaderboardKeysFromPick(pick) {
     const prefix = idStr.slice(0, idx).trim();
     if (/^[A-Za-z][A-Za-z0-9_]*$/.test(prefix)) add(prefix);
   }
-  out.slice().forEach(function (k) {
+  // Super-signal / wrapper labels: "super signal (strong) via chatgpt combined" -> base tag
+  let i = 0;
+  while (i < out.length) {
+    const k = out[i++];
+    const m = String(k).match(/\bvia\s+(.+)$/i);
+    if (m) {
+      let base = m[1].trim().replace(/[),.]+$/g, '').trim();
+      if (base) add(base);
+    }
     const a = LEADERBOARD_STRATEGY_ALIASES[k];
     if (a) add(a);
-  });
+  }
   return out;
 }
+
+function leaderboardLookupKeys(stratName, pick) {
+  const keys = [];
+  const seen = new Set();
+  function consume(p) {
+    if (!p) return;
+    leaderboardKeysFromPick(p).forEach(function (k) {
+      if (k && !seen.has(k)) {
+        seen.add(k);
+        keys.push(k);
+      }
+    });
+  }
+  consume(pick);
+  consume({ strategy: stratName, id: pick && pick.id });
+  return keys;
+}
+
 function resolveLeaderboardRow(stratName, lookup, pick) {
   // Prefer the collision-safe (source_system, strategy) row so picks from
   // two different feeder systems sharing a strategy tag don't cross-
   // contaminate their tooltip metrics. Falls back to legacy name-keyed
   // lookup for rows that have no source_system (e.g. merged BT data).
+  const keys = leaderboardLookupKeys(stratName, pick);
   const bySysStrat = (lookup && lookup.__bySysStrat__) || {};
-  if (pick && pick.source_system && pick.strategy) {
-    const composite = String(pick.source_system) + '::' + String(pick.strategy);
-    if (bySysStrat[composite]) return bySysStrat[composite];
-  }
-  if (pick) {
-    for (const k of leaderboardKeysFromPick(pick)) {
-      let row = lookup[k];
-      if (!row && k) row = lookup[normalizeStrategyName(k)];
-      if (row) return row;
+  if (pick && pick.source_system) {
+    const sys = String(pick.source_system);
+    for (let j = 0; j < keys.length; j++) {
+      const composite = sys + '::' + String(keys[j]);
+      if (bySysStrat[composite]) return bySysStrat[composite];
     }
   }
-  if (stratName) {
-    let row = lookup[stratName];
-    if (!row) row = lookup[normalizeStrategyName(stratName)];
+  for (let j = 0; j < keys.length; j++) {
+    const k = keys[j];
+    let row = lookup[k];
+    if (!row && k) row = lookup[normalizeStrategyName(k)];
     if (row) return row;
   }
   return null;
@@ -5708,12 +5732,22 @@ function buildStratLookup() {
   return map;
 }
 function stratTooltipHtml(stratName, lookup, pick) {
-  // Resolve row using display strategy, pick id prefix (::), and aliases (matches generator)
+  // Resolve row using display strategy, pick id prefix (::), via-base wrappers, and aliases (matches generator)
   let r = resolveLeaderboardRow(stratName, lookup, pick);
 
-  // Get history fallback data from closed trades
+  // Get history fallback data from closed trades (match wrapper + base keys)
   const histMap = getStrategyHistorySummaryMap();
-  const hist = stratName ? histMap[normalizeStrategyName(stratName)] : null;
+  const lbKeys = leaderboardLookupKeys(stratName, pick);
+  let hist = stratName ? histMap[normalizeStrategyName(stratName)] : null;
+  if (!hist || !hist.trades) {
+    for (let hi = 0; hi < lbKeys.length; hi++) {
+      const h2 = histMap[normalizeStrategyName(lbKeys[hi])];
+      if (h2 && h2.trades > 0) {
+        hist = h2;
+        break;
+      }
+    }
+  }
 
   const display = (stratName || '\u2014').replace(/_/g, ' ');
 
@@ -5731,7 +5765,11 @@ function stratTooltipHtml(stratName, lookup, pick) {
       h += '<div class="tip-divider"></div>';
       h += '<div style="font-size:11px;color:var(--text-dim)">No leaderboard data yet. Showing closed trade history.</div>';
     } else {
-      h += '<div class="tip-no-data">No backtest or forward data in leaderboard yet.<br><span style="font-size:11px;color:var(--text-dim)">Strategy may be new or from a system not yet integrated into the leaderboard.</span></div>';
+      const nar = typeof _strategyTooltipNarrative === 'function' ? _strategyTooltipNarrative(stratName) : '';
+      if (nar) {
+        h += '<div style="font-size:11px;line-height:1.45;color:var(--text-dim);margin-bottom:8px">' + nar + '</div>';
+      }
+      h += '<div class="tip-no-data">No backtest or forward data in leaderboard yet.<br><span style="font-size:11px;color:var(--text-dim)">Strategy may be new, still rolling into the leaderboard, or listed under a different key than this display label.</span></div>';
     }
     h += '</div></span>';
     return h;
@@ -11595,6 +11633,20 @@ function _lookupSystemDescription(name) {
 
 function _lookupStrategyDescription(name) {
   return _lookupMappedDescription(name, [_STRATEGY_DESCRIPTIONS], _humanizeExportKey(name));
+}
+
+function _strategyTooltipNarrative(stratName) {
+  const desc = _lookupStrategyDescription(stratName);
+  const hum = _humanizeExportKey(stratName);
+  if (desc && desc !== hum) return desc;
+  const low = (stratName || '').toLowerCase();
+  if (low.indexOf('super signal') >= 0) {
+    return 'Super signal: multiple independent systems agreed on this setup. Text after "via" names the primary feeder; leaderboard rows are often keyed under that base strategy name.';
+  }
+  if (low.indexOf(' via ') >= 0) {
+    return 'Composite label: the segment after "via" is the underlying strategy tag. The tooltip resolves that key (and id-prefix aliases) for forward/backtest stats when the full label is not in the leaderboard.';
+  }
+  return desc || '';
 }
 
 function _parseExportNumber(value) {
