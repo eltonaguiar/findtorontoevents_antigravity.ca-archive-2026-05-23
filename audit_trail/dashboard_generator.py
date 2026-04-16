@@ -3682,6 +3682,67 @@ _NON_PERFORMANCE_STATUSES = {"KILLED"}
 _MIN_REALIZED_PNL_PCT = 0.01
 _MULTI_ASSET_BRIDGE_PREFIXES = ("multi_asset_", "cta_")
 
+# pnl_pct sanity check thresholds (Codex finding 2026-04-18: corrupt JPY rows
+# from copy_trader feeders had |pnl_pct| up to 2305 while actual entry→exit
+# move was < 0.25%. Five such rows alone summed to -4855% PnL and dropped
+# forex headline PF from 2.23 to 0.007.)
+_PNL_PCT_CORRUPT_MIN_REPORTED = 20.0   # only check rows where |reported| > 20%
+_PNL_PCT_CORRUPT_MAX_IMPLIED = 1.0     # implied move must be < 1% to flag
+_PNL_PCT_CORRUPT_DIVERGENCE = 10.0     # reported / implied ratio must exceed this
+
+
+def _implied_move_pct(pick: dict) -> float | None:
+    """Return signed pnl% implied by (entry, exit, direction), or None if unknown.
+
+    Used as ground truth against the recorded ``pnl_pct`` field. A large
+    divergence indicates upstream corruption (e.g. JPY pip-vs-percent confusion
+    in copy-trader feeders).
+    """
+    try:
+        entry = float(pick.get("entry_price") or 0)
+        exit_price = float(pick.get("exit_price") or 0)
+    except (TypeError, ValueError):
+        return None
+    if entry <= 0 or exit_price <= 0:
+        return None
+    raw = (exit_price - entry) / entry * 100.0
+    direction = str(pick.get("direction", "") or "").upper()
+    if direction == "SHORT":
+        raw = -raw
+    return raw
+
+
+def _pnl_pct_looks_corrupt(pick: dict) -> bool:
+    """Detect rows whose ``pnl_pct`` is wildly inconsistent with prices.
+
+    Returns True only when ALL of:
+      * ``|pnl_pct|`` exceeds ``_PNL_PCT_CORRUPT_MIN_REPORTED`` (20%)
+      * implied move from (entry, exit, direction) is computable
+      * ``|implied_move_pct|`` is < ``_PNL_PCT_CORRUPT_MAX_IMPLIED`` (1%)
+      * the ratio of reported to implied exceeds
+        ``_PNL_PCT_CORRUPT_DIVERGENCE`` (10x)
+
+    Conservative on purpose — rows with no exit_price or moderate divergence
+    are kept (the goal is to neutralize the JPY-pip artifact without disturbing
+    legitimate large-PnL outcomes like crypto pumps).
+    """
+    try:
+        reported = float(pick.get("pnl_pct") or 0)
+    except (TypeError, ValueError):
+        return False
+    if abs(reported) <= _PNL_PCT_CORRUPT_MIN_REPORTED:
+        return False
+    implied = _implied_move_pct(pick)
+    if implied is None:
+        return False
+    if abs(implied) >= _PNL_PCT_CORRUPT_MAX_IMPLIED:
+        return False
+    # Avoid divide-by-zero edge case; tiny implied moves with huge reported PnL
+    # are exactly the corruption pattern we want to catch.
+    if abs(implied) < 1e-6:
+        return True
+    return abs(reported / implied) >= _PNL_PCT_CORRUPT_DIVERGENCE
+
 
 def _is_auto_expired_pick(pick: dict) -> bool:
     """Check if a closed pick is an auto-expired stale pick with no real outcome.
@@ -3726,6 +3787,13 @@ def _is_valid_resolved_pick(pick: dict) -> bool:
 
     pnl_raw = pick.get("pnl_pct")
     if pnl_raw is None:
+        return False
+
+    # Reject rows where the recorded pnl_pct is incompatible with
+    # (entry_price, exit_price, direction). These come from JPY-pair feeders
+    # that confuse pips with percent — a single row can swing aggregate PF
+    # by 100×. See _pnl_pct_looks_corrupt() above for thresholds.
+    if _pnl_pct_looks_corrupt(pick):
         return False
 
     exit_reason = str(pick.get("exit_reason", "") or "").upper().strip()
