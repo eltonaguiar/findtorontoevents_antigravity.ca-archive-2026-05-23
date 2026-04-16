@@ -1976,16 +1976,16 @@ def run_strategies(data: dict[str, pd.DataFrame], context: dict,
     if strategy_filter in ("all", "forex") and COT_STRATEGIES:
         strategies.update(COT_STRATEGIES)
     # Commodities: seasonal, metals MR, energy breakout, DXY inverse
-    if strategy_filter in (all, commodity) and COMMODITY_STRATEGIES:
+    if strategy_filter in ("all", "commodity") and COMMODITY_STRATEGIES:
         strategies.update(COMMODITY_STRATEGIES)
     # Futures: TSMOM, ConnorsRSI2, cross-asset momentum, vol-regime breakout
-    if strategy_filter in (all, futures) and FUTURES_STRATEGIES:
+    if strategy_filter in ("all", "futures") and FUTURES_STRATEGIES:
         strategies.update(FUTURES_STRATEGIES)
     # ETF: dual momentum, sector rotation, risk parity, trend following
-    if strategy_filter in (all, etf) and ETF_STRATEGIES:
+    if strategy_filter in ("all", "etf") and ETF_STRATEGIES:
         strategies.update(ETF_STRATEGIES)
     # Bond: yield momentum, duration rotation, BB mean reversion
-    if strategy_filter in (all, bond) and BOND_STRATEGIES:
+    if strategy_filter in ("all", "bond") and BOND_STRATEGIES:
         strategies.update(BOND_STRATEGIES)
     # TVL Momentum: DefiLlama capital flow → tradeable crypto picks
     if strategy_filter in ("all", "crypto") and TVL_MOMENTUM_STRATEGIES:
