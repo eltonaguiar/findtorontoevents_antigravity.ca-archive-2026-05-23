@@ -1,5 +1,7 @@
 # Audit dashboard: TRUST / EDGE / LEV tooltips, closed-pick at-issue snapshots, init hardening
 
+**Status:** Generator **`at_issue_*`** snapshots are implemented in code (`_snapshot_at_issue_for_recent_closed` in `audit_trail/dashboard_generator.py`, 2026-04-16). See **`updates/2026-04-16-audit-backend-at-issue-snapshot-wired.md`**.
+
 ## Issues
 
 1. **TRUST / EDGE / LEV** column header tooltips were too shallow vs actual dashboard logic.
