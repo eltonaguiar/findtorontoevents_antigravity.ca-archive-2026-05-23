@@ -112,6 +112,9 @@ _CLOSED_PICK_KEEP_FIELDS = {
     "_direction_conflict", "has_conflict",
     "tv_edge_score", "tv_edge_bonus", "tv_edge_meta",
     "exit_reason_raw",
+    # ── At-issue snapshot fields: values at time pick was issued ──
+    "at_issue_strat_fwd_wr", "at_issue_strat_fwd_trades",
+    "at_issue_trust_score", "at_issue_trust_tier",
 }
 
 
@@ -125,6 +128,55 @@ def _slim_closed_pick(pick: dict) -> dict:
     elif reason:
         slim["reason"] = reason
     return slim
+
+
+def _snapshot_at_issue_for_recent_closed(
+    recent_closed: list[dict], *, pre_leaderboard: bool
+) -> None:
+    """Populate at_issue_* on published closed rows for dashboard delta columns.
+
+    * ``pre_leaderboard=True``: run immediately before the leaderboard merge loop
+      copies ``strat_fwd_*`` / ``forward_*`` and any existing trust fields from the
+      raw row so post-merge values can be compared to pre-merge.
+    * ``pre_leaderboard=False``: run after that loop, immediately before
+      ``enrich_picks_with_trust_score(recent_closed)``, to capture ``trust_tier`` /
+      ``trust_score`` when they were still missing from the first snapshot.
+
+    See ``updates/2026-04-15-audit-trust-edge-lev-tooltips-closed-snapshot.md``.
+    """
+    for pick in recent_closed or []:
+        if not isinstance(pick, dict):
+            continue
+        if pre_leaderboard:
+            if pick.get("at_issue_strat_fwd_wr") is None:
+                v = pick.get("strat_fwd_wr")
+                if v is None:
+                    v = pick.get("forward_wr")
+                if v is not None:
+                    pick["at_issue_strat_fwd_wr"] = v
+            if pick.get("at_issue_strat_fwd_trades") is None:
+                v = pick.get("strat_fwd_trades")
+                if v is None:
+                    v = pick.get("forward_trades")
+                if v is not None:
+                    pick["at_issue_strat_fwd_trades"] = int(v)
+            if pick.get("at_issue_trust_score") is None and pick.get(
+                "trust_score"
+            ) is not None:
+                pick["at_issue_trust_score"] = pick["trust_score"]
+            tt = pick.get("trust_tier")
+            if pick.get("at_issue_trust_tier") is None and tt:
+                pick["at_issue_trust_tier"] = str(tt).strip()
+        else:
+            tt = pick.get("trust_tier")
+            if pick.get("at_issue_trust_tier") is None and tt:
+                pick["at_issue_trust_tier"] = str(tt).strip()
+            if pick.get("at_issue_trust_score") is None and pick.get(
+                "trust_score"
+            ) is not None:
+                pick["at_issue_trust_score"] = pick["trust_score"]
+
+
 UNIVERSAL_RESOLVER_MAX_AGE_MINUTES = 30
 UNIVERSAL_RESOLVER_WATCH_FILES = (
     "predictions/data/active_predictions.json",
@@ -10950,6 +11002,8 @@ def generate():
         if len(_recent_strat[sn]) < 10:
             _recent_strat[sn].append(pick.get("pnl_pct", 0) or 0)
 
+    _snapshot_at_issue_for_recent_closed(recent_closed, pre_leaderboard=True)
+
     for pick in active + recent_closed:
         strat_name = pick.get("strategy", "")
         pick_src = (pick.get("source_system") or "").strip()
@@ -11197,6 +11251,8 @@ def generate():
                 pick["strat_fwd_trades"] = pick["forward_trades"]
             if (pick.get("track_level") or "none") == "none":
                 pick["track_level"] = "strategy"  # system-level fallback
+
+    _snapshot_at_issue_for_recent_closed(recent_closed, pre_leaderboard=False)
 
     # ── Compute trust scores (0-10) for active + published closed picks ──
     # Closed export rows need the same trust context as active picks; otherwise

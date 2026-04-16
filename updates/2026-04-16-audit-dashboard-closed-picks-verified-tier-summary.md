@@ -1,7 +1,7 @@
 # Audit dashboard: Closed Picks parity, `getVerifiedTier` fix, and live verification
 
 **Date:** 2026-04-16  
-**Last updated:** 2026-04-16 — non-crypto WR/PnL aggregate alignment (see §3a)  
+**Last updated:** 2026-04-16 — backend **`at_issue_*`** snapshots wired in `dashboard_generator.py` (see related note)  
 **Scope:** Unified Audit Dashboard (`/audit/`) — Active vs Closed pick tables, verified-edge classification, payload shaping, and regression tests.
 
 **Maintenance:** When you fix `/audit/` behavior, add a short subsection under **Fixes** (or **Enhancements**), bump **Last updated**, and add a focused note under **`updates/`** if the change deserves its own file (link it in **Related detail notes**).
@@ -114,3 +114,4 @@ $env:VERIFY_REMOTE='1'; npx playwright test tests/audit_remote_tabs_no_errors.sp
 | **`updates/2026-04-15-audit-getVerifiedTier-index-corruption.md`** | `getVerifiedTier` merge regression (`idx` before init); deploy / remote test commands. |
 | **`updates/2026-04-16-audit-buildVerifiedEdgeIndex-verifiedStrats-order.md`** | `buildVerifiedEdgeIndex` **trackStrats** vs **verifiedStrats** order; `claude_gainer_1h` / `trackCombos` console errors. |
 | **`updates/2026-04-16-audit-non-crypto-wr-pnl-measurement-fix.md`** | Non-crypto **aggregate** vs **cards** alignment; `FLAT_PNL_THRESHOLD` + symbol heuristics for empty `asset_class`. |
+| **`updates/2026-04-16-audit-backend-at-issue-snapshot-wired.md`** | **`at_issue_*`** fields now set in **`dashboard_generator.py`** (were allowlist-only). |
