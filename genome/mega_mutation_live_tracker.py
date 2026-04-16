@@ -235,48 +235,119 @@ def _macd(closes, fast, slow, signal):
 # ============================================================================
 # Binance API helpers
 # ============================================================================
+def _klines_from_raw(raw: list) -> Optional[dict]:
+    """Convert raw Binance-style kline list to OHLCV dict."""
+    if not raw:
+        return None
+    return {
+        "open": np.array([float(k[1]) for k in raw]),
+        "high": np.array([float(k[2]) for k in raw]),
+        "low": np.array([float(k[3]) for k in raw]),
+        "close": np.array([float(k[4]) for k in raw]),
+        "volume": np.array([float(k[5]) for k in raw]),
+        "timestamp": [int(k[0]) for k in raw],
+    }
+
+
 def fetch_klines(symbol: str, interval: str = "4h", limit: int = 100) -> Optional[dict]:
-    """Fetch OHLCV from Binance."""
-    import requests
-    mirrors = ["https://api.binance.com", "https://api1.binance.com", "https://api2.binance.com"]
-    for base in mirrors:
-        try:
-            resp = requests.get(f"{base}/api/v3/klines",
-                                params={"symbol": symbol, "interval": interval, "limit": limit},
-                                timeout=15)
-            if resp.status_code == 200:
-                raw = resp.json()
-                if not raw:
-                    return None
-                return {
-                    "open": np.array([float(k[1]) for k in raw]),
-                    "high": np.array([float(k[2]) for k in raw]),
-                    "low": np.array([float(k[3]) for k in raw]),
-                    "close": np.array([float(k[4]) for k in raw]),
-                    "volume": np.array([float(k[5]) for k in raw]),
-                    "timestamp": [int(k[0]) for k in raw],
-                }
-        except Exception:
-            continue
+    """Fetch OHLCV with multi-source failover: Binance mirrors → Bybit → KuCoin."""
+    # 1. Binance mirror failover (using shared helper)
+    try:
+        from shared.binance_api import binance_get
+        data = binance_get(
+            "/api/v3/klines",
+            params={"symbol": symbol, "interval": interval, "limit": str(limit)},
+        )
+        if data and isinstance(data, list):
+            return _klines_from_raw(data)
+    except ImportError:
+        pass
+
+    # 2. Bybit v5 fallback (no geo-block, public)
+    _BYBIT_INTERVAL_MAP = {"1h": "60", "4h": "240", "1d": "D", "5m": "5", "15m": "15"}
+    bybit_interval = _BYBIT_INTERVAL_MAP.get(interval, "240")
+    try:
+        import urllib.request
+        url = f"https://api.bybit.com/v5/market/kline?category=spot&symbol={symbol.upper()}&interval={bybit_interval}&limit={min(limit, 200)}"
+        req = urllib.request.Request(url, headers={"User-Agent": "MegaMutation/1.0"})
+        with urllib.request.urlopen(req, timeout=15) as resp:
+            payload = json.loads(resp.read().decode("utf-8"))
+        if payload.get("retCode") == 0 and payload["result"]["list"]:
+            rows = []
+            for item in payload["result"]["list"]:
+                rows.append([int(item[0]), item[1], item[2], item[3], item[4], item[5]])
+            return _klines_from_raw(rows)
+    except Exception:
+        pass
+
+    # 3. KuCoin fallback
+    _KC_INTERVAL_MAP = {"1h": "1hour", "4h": "4hour", "1d": "1day"}
+    kc_interval = _KC_INTERVAL_MAP.get(interval, "4hour")
+    base_sym = symbol.upper().replace("USDT", "-USDT")
+    if "-" not in base_sym:
+        base_sym = f"{base_sym}-USDT"
+    try:
+        import urllib.request
+        import time as _time_mod
+        end_at = int(_time_mod.time())
+        start_at = end_at - (limit * 3600 * (4 if interval == "4h" else 24 if interval == "1d" else 1))
+        url = f"https://api.kucoin.com/api/v1/market/candles?type={kc_interval}&symbol={base_sym}&startAt={start_at}&endAt={end_at}"
+        req = urllib.request.Request(url, headers={"User-Agent": "MegaMutation/1.0"})
+        with urllib.request.urlopen(req, timeout=15) as resp:
+            payload = json.loads(resp.read().decode("utf-8"))
+        if payload.get("code") == "200000" and payload.get("data"):
+            rows = []
+            for item in payload["data"]:
+                # KuCoin: [time, open, close, high, low, volume, turnover]
+                rows.append([int(item[0]) * 1000, item[1], item[3], item[4], item[2], item[5]])
+            return _klines_from_raw(rows)
+    except Exception:
+        pass
+
     return None
 
 
 def fetch_current_price(symbol: str) -> Optional[float]:
-    """Get current price from Binance (with mirror failover)."""
-    import requests
-    mirrors = [
-        "https://api.binance.com", "https://api1.binance.com",
-        "https://api2.binance.com", "https://api3.binance.com",
-        "https://data-api.binance.vision",
-    ]
-    for base in mirrors:
-        try:
-            resp = requests.get(f"{base}/api/v3/ticker/price",
-                                params={"symbol": symbol}, timeout=10)
-            if resp.status_code == 200:
-                return float(resp.json()["price"])
-        except Exception:
-            continue
+    """Get current price with multi-source failover: Binance → Bybit → KuCoin."""
+    # 1. Binance mirror failover (using shared helper)
+    try:
+        from shared.binance_api import binance_get
+        data = binance_get(
+            "/api/v3/ticker/price",
+            params={"symbol": symbol},
+        )
+        if data and isinstance(data, dict) and "price" in data:
+            return float(data["price"])
+    except ImportError:
+        pass
+
+    # 2. Bybit v5 fallback
+    try:
+        import urllib.request
+        url = f"https://api.bybit.com/v5/market/tickers?category=spot&symbol={symbol.upper()}"
+        req = urllib.request.Request(url, headers={"User-Agent": "MegaMutation/1.0"})
+        with urllib.request.urlopen(req, timeout=10) as resp:
+            payload = json.loads(resp.read().decode("utf-8"))
+        if payload.get("retCode") == 0 and payload["result"]["list"]:
+            return float(payload["result"]["list"][0]["lastPrice"])
+    except Exception:
+        pass
+
+    # 3. KuCoin fallback
+    try:
+        import urllib.request
+        base_sym = symbol.upper().replace("USDT", "-USDT")
+        if "-" not in base_sym:
+            base_sym = f"{base_sym}-USDT"
+        url = f"https://api.kucoin.com/api/v1/market/orderbook/level1?symbol={base_sym}"
+        req = urllib.request.Request(url, headers={"User-Agent": "MegaMutation/1.0"})
+        with urllib.request.urlopen(req, timeout=10) as resp:
+            payload = json.loads(resp.read().decode("utf-8"))
+        if payload.get("code") == "200000" and payload.get("data"):
+            return float(payload["data"]["price"])
+    except Exception:
+        pass
+
     return None
 
 

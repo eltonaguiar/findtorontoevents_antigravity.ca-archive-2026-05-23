@@ -75,6 +75,14 @@ BINANCE_FAPI_MIRRORS = [
 ]
 
 # ---------------------------------------------------------------------------
+# Bybit v5 fallback endpoints (no geo-block, public, no auth)
+# ---------------------------------------------------------------------------
+BYBIT_V5_BASE = "https://api.bybit.com"
+_BYBIT_INTERVAL_MAP = {
+    "1h": "60", "4h": "240", "1d": "D", "5m": "5", "15m": "15",
+}
+
+# ---------------------------------------------------------------------------
 # Cache (10-min TTL)
 # ---------------------------------------------------------------------------
 _cache: Dict[str, Tuple[float, Any]] = {}
@@ -262,6 +270,57 @@ def _check_whale_signal(symbol: str, direction: str) -> Dict[str, Any]:
 # ===================================================================
 # SIGNAL 3: Market Structure (funding rate + OI + volume)
 # ===================================================================
+def _fetch_bybit_funding(symbol: str) -> Optional[dict]:
+    """Fallback: fetch funding rate from Bybit v5 when Binance fapi is geo-blocked."""
+    try:
+        url = f"{BYBIT_V5_BASE}/v5/market/tickers?category=linear&symbol={symbol.upper()}"
+        _rate_limit()
+        req = urllib.request.Request(url, headers={"User-Agent": "AlphaEngine/2.0"})
+        with urllib.request.urlopen(req, timeout=10, context=_SSL_CTX) as resp:
+            payload = json.loads(resp.read().decode("utf-8"))
+        if payload.get("retCode") == 0:
+            return payload["result"]["list"][0] if payload["result"]["list"] else None
+    except Exception as exc:
+        logger.debug("Bybit funding fallback failed for %s: %s", symbol, exc)
+    return None
+
+
+def _fetch_bybit_oi(symbol: str) -> Optional[dict]:
+    """Fallback: fetch open interest from Bybit v5 when Binance fapi is geo-blocked."""
+    try:
+        url = f"{BYBIT_V5_BASE}/v5/market/open-interest?category=linear&symbol={symbol.upper()}&intervalTime=5min&limit=3"
+        _rate_limit()
+        req = urllib.request.Request(url, headers={"User-Agent": "AlphaEngine/2.0"})
+        with urllib.request.urlopen(req, timeout=10, context=_SSL_CTX) as resp:
+            payload = json.loads(resp.read().decode("utf-8"))
+        if payload.get("retCode") == 0:
+            return payload["result"]
+    except Exception as exc:
+        logger.debug("Bybit OI fallback failed for %s: %s", symbol, exc)
+    return None
+
+
+def _fetch_bybit_klines(symbol: str, interval: str = "1h", limit: int = 3) -> Optional[list]:
+    """Fallback: fetch klines from Bybit v5 when Binance spot is geo-blocked."""
+    bybit_interval = _BYBIT_INTERVAL_MAP.get(interval, "60")
+    try:
+        url = f"{BYBIT_V5_BASE}/v5/market/kline?category=spot&symbol={symbol.upper()}&interval={bybit_interval}&limit={limit}"
+        _rate_limit()
+        req = urllib.request.Request(url, headers={"User-Agent": "AlphaEngine/2.0"})
+        with urllib.request.urlopen(req, timeout=10, context=_SSL_CTX) as resp:
+            payload = json.loads(resp.read().decode("utf-8"))
+        if payload.get("retCode") == 0:
+            # Bybit kline format: [[startTime, open, high, low, close, volume, turnover], ...]
+            # Convert to Binance-compatible: [[startTime, open, high, low, close, volume, ...], ...]
+            rows = []
+            for item in payload["result"]["list"]:
+                rows.append([int(item[0]), item[1], item[2], item[3], item[4], item[5]])
+            return rows
+    except Exception as exc:
+        logger.debug("Bybit kline fallback failed for %s: %s", symbol, exc)
+    return None
+
+
 def _check_funding_rate(symbol: str, direction: str) -> Optional[bool]:
     """
     Positive funding = SHORT bias (longs pay shorts -> overheated longs).
@@ -276,6 +335,20 @@ def _check_funding_rate(symbol: str, direction: str) -> Optional[bool]:
         cache_key=f"funding_{symbol}",
     )
     if not data or not isinstance(data, dict):
+        # Bybit fallback: funding rate from linear tickers
+        bybit_data = _fetch_bybit_funding(symbol)
+        if bybit_data and isinstance(bybit_data, dict):
+            try:
+                rate = float(bybit_data.get("fundingRate", 0))
+            except (TypeError, ValueError):
+                return None
+            if abs(rate) < 0.00005:
+                return None
+            direction_up = direction.upper()
+            if direction_up == "LONG":
+                return rate < 0
+            elif direction_up == "SHORT":
+                return rate > 0
         return None
 
     try:
@@ -312,15 +385,26 @@ def _check_oi_change(symbol: str, direction: str) -> Optional[bool]:
         cache_key=f"oi_{symbol}",
     )
     if not data or not isinstance(data, dict):
-        return None
+        # Bybit fallback: OI from linear open-interest endpoint
+        bybit_oi = _fetch_bybit_oi(symbol)
+        if bybit_oi and isinstance(bybit_oi, dict):
+            try:
+                current_oi = float(bybit_oi.get("openInterest", 0))
+            except (TypeError, ValueError):
+                return None
+            if current_oi <= 0:
+                return None
+            # Fall through to price/kline check below with Bybit data
+        else:
+            return None
+    else:
+        try:
+            current_oi = float(data.get("openInterest", 0))
+        except (TypeError, ValueError):
+            return None
 
-    try:
-        current_oi = float(data.get("openInterest", 0))
-    except (TypeError, ValueError):
-        return None
-
-    if current_oi <= 0:
-        return None
+        if current_oi <= 0:
+            return None
 
     # Get recent price action to check if price is rising or falling
     klines = _fetch_json(
@@ -329,6 +413,9 @@ def _check_oi_change(symbol: str, direction: str) -> Optional[bool]:
         f"symbol={symbol.upper()}&interval=1h&limit=3",
         cache_key=f"klines_1h_{symbol}",
     )
+    if not klines or not isinstance(klines, list) or len(klines) < 2:
+        # Bybit fallback for klines
+        klines = _fetch_bybit_klines(symbol, "1h", 3)
     if not klines or not isinstance(klines, list) or len(klines) < 2:
         return None
 
@@ -349,6 +436,20 @@ def _check_oi_change(symbol: str, direction: str) -> Optional[bool]:
         f"symbol={symbol.upper()}&period=5m&limit=3",
         cache_key=f"oi_hist_{symbol}",
     )
+    if not oi_hist or not isinstance(oi_hist, list) or len(oi_hist) < 2:
+        # Bybit fallback: use OI history from v5 open-interest with interval
+        try:
+            url = f"{BYBIT_V5_BASE}/v5/market/open-interest?category=linear&symbol={symbol.upper()}&intervalTime=5min&limit=3"
+            _rate_limit()
+            req = urllib.request.Request(url, headers={"User-Agent": "AlphaEngine/2.0"})
+            with urllib.request.urlopen(req, timeout=10, context=_SSL_CTX) as resp:
+                bybit_payload = json.loads(resp.read().decode("utf-8"))
+            if bybit_payload.get("retCode") == 0:
+                bybit_list = bybit_payload["result"]["list"]
+                if bybit_list and len(bybit_list) >= 2:
+                    oi_hist = [{"sumOpenInterest": item.get("openInterest", 0)} for item in bybit_list]
+        except Exception:
+            pass
     if oi_hist and isinstance(oi_hist, list) and len(oi_hist) >= 2:
         try:
             prev_oi = float(oi_hist[-2].get("sumOpenInterest", 0))
@@ -383,6 +484,9 @@ def _check_volume_spike(symbol: str, direction: str) -> Optional[bool]:
         f"symbol={symbol.upper()}&interval=1h&limit=21",
         cache_key=f"klines_1h_vol_{symbol}",
     )
+    if not klines or not isinstance(klines, list) or len(klines) < 5:
+        # Bybit fallback for volume spike klines
+        klines = _fetch_bybit_klines(symbol, "1h", 21)
     if not klines or not isinstance(klines, list) or len(klines) < 5:
         return None
 
