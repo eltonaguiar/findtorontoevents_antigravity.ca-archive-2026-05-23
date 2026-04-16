@@ -15,14 +15,24 @@ Strategies:
   4. Funding Rate Reversal    -- crypto perps, Binance Futures API
   5. RSI Divergence Scalp     -- 1H crypto/forex, realistic WR 50-60%
 
-Each function returns a signal dict compatible with live_scanner.py signal format:
-  {"signal": "BUY", "reason": "...", "confidence": 0-100, "sl_pct": float, "tp_pct": float}
-  or {"signal": None}
+Each function returns a tuple compatible with live_scanner.py signal format:
+  ("BUY", "reason string")   — signal fired
+  (None, "")                 — no signal
+
+Signature: (symbol: str, df: pd.DataFrame, all_data: dict) -> tuple[str | None, str]
+  - df:       per-symbol DataFrame from live_scanner (unused — these strategies
+              fetch their own intraday bars via _get_bars)
+  - all_data: full data dict from live_scanner (unused by most strategies)
 """
 
 import math
 from datetime import datetime, timezone, timedelta
 from typing import Optional
+
+try:
+    import pandas as pd
+except ImportError:
+    pd = None  # type: ignore[assignment]
 
 try:
     import numpy as np
@@ -141,7 +151,7 @@ def _get_bars(symbol: str, interval="1h", limit=200):
 # STRATEGY 1: VWAP Deviation Scalp
 # ==============================================================================
 
-def signal_vwap_deviation_scalp(symbol: str, data: dict) -> dict:
+def signal_vwap_deviation_scalp(symbol: str, df: "pd.DataFrame", all_data: dict) -> tuple:
     """
     VWAP Deviation Mean Reversion Scalp.
     Source: Institutional standard (Brian Shannon, SMB Capital, Rayner Teo).
@@ -151,18 +161,19 @@ def signal_vwap_deviation_scalp(symbol: str, data: dict) -> dict:
     TP: VWAP midline (+1.5%). SL: -1.5% below VWAP lower band.
 
     Uses Binance 15-min klines for crypto, yfinance 15m for stocks.
+    Args df and all_data are unused (own data fetched via _get_bars).
     """
     result = _get_bars(symbol, interval="15m", limit=100)
     if result is None:
-        return {"signal": None}
+        return None, ""
     opens, highs, lows, closes, vols = result
     n = len(closes)
     if n < 30:
-        return {"signal": None}
+        return None, ""
 
     # Intraday VWAP (simple rolling, not session-anchored — approximation)
     if not HAS_NP:
-        return {"signal": None}
+        return None, ""
     hi = np.array(highs); lo = np.array(lows); cl = np.array(closes); vo = np.array(vols)
     tp = (hi + lo + cl) / 3
     cum_pv  = np.cumsum(tp * vo)
@@ -201,28 +212,18 @@ def signal_vwap_deviation_scalp(symbol: str, data: dict) -> dict:
         sl_pct  = abs(price - (lower_2sd - vwap_std)) / price * 100
         tp_pct  = abs(vwap - price) / price * 100
         if tp_pct < 0.2:
-            return {"signal": None}  # too close to VWAP, skip
-        confidence = min(95, 55 + int((40 - rsi) * 1.5) + int((rvol - 1.2) * 20))
-        return {
-            "signal": "BUY",
-            "reason": f"VWAP Deviation Scalp: price near -2sd ({lower_2sd:.4f}), RSI={rsi:.1f}, RVOL={rvol:.2f}x — mean reversion to VWAP ({vwap:.4f})",
-            "confidence": confidence,
-            "sl_pct": round(max(sl_pct, 0.8), 2),
-            "tp_pct": round(min(tp_pct * 1.2, 2.5), 2),
-            "strategy": "VWAPDeviationScalp",
-            "vwap": round(vwap, 6),
-            "rsi": round(rsi, 1),
-            "rvol": round(rvol, 2),
-        }
+            return None, ""  # too close to VWAP, skip
+        reason = f"VWAP Deviation Scalp: price near -2sd ({lower_2sd:.4f}), RSI={rsi:.1f}, RVOL={rvol:.2f}x — mean reversion to VWAP ({vwap:.4f})"
+        return "BUY", reason
 
-    return {"signal": None}
+    return None, ""
 
 
 # ==============================================================================
 # STRATEGY 2: EMA Ribbon Momentum
 # ==============================================================================
 
-def signal_ema_ribbon_momentum(symbol: str, data: dict) -> dict:
+def signal_ema_ribbon_momentum(symbol: str, df: "pd.DataFrame", all_data: dict) -> tuple:
     """
     EMA Ribbon (5, 8, 13, 21, 34) Momentum Pullback.
     Source: YouTube community consensus; Fibonacci EMA ribbon.
@@ -230,17 +231,18 @@ def signal_ema_ribbon_momentum(symbol: str, data: dict) -> dict:
 
     Entry: Ribbon fanned bullish + pullback to EMA21 + reclaim EMA8.
     TP: +3-5% (swing high). SL: Below EMA34 (~1.5-2%).
+    Args df and all_data are unused (own data fetched via _get_bars).
     """
     result = _get_bars(symbol, interval="1h", limit=200)
     if result is None:
-        return {"signal": None}
+        return None, ""
     opens, highs, lows, closes, vols = result
     n = len(closes)
     if n < 50:
-        return {"signal": None}
+        return None, ""
 
     if not HAS_NP:
-        return {"signal": None}
+        return None, ""
     cl = np.array(closes)
 
     e5  = _ema(cl, 5)
@@ -280,28 +282,19 @@ def signal_ema_ribbon_momentum(symbol: str, data: dict) -> dict:
         rsi_arr = _rsi(closes, 14)
         rsi = rsi_arr[-1]
         if rsi > 75:  # already overbought, skip
-            return {"signal": None}
+            return None, ""
 
-        confidence = min(90, 55 + int(ribbon_expanding * 10) + int((c_e5 - c_e34) / (c_e34 + 1e-9) * 200))
-        return {
-            "signal": "BUY",
-            "reason": f"EMA Ribbon Momentum: ribbon fanned (5>{8}>{13}>{21}>{34}), pullback+reclaim EMA8 ({c_e8:.4f}), SL=EMA34 ({c_e34:.4f})",
-            "confidence": confidence,
-            "sl_pct": round(min(sl_pct, 3.0), 2),
-            "tp_pct": round(tp_pct, 2),
-            "strategy": "EMARibbonMomentum",
-            "ema8": round(c_e8, 6),
-            "ema34": round(c_e34, 6),
-        }
+        reason = f"EMA Ribbon Momentum: ribbon fanned (5>{8}>{13}>{21}>{34}), pullback+reclaim EMA8 ({c_e8:.4f}), SL=EMA34 ({c_e34:.4f})"
+        return "BUY", reason
 
-    return {"signal": None}
+    return None, ""
 
 
 # ==============================================================================
 # STRATEGY 3: Bollinger Band Squeeze Breakout
 # ==============================================================================
 
-def signal_bb_squeeze_breakout(symbol: str, data: dict) -> dict:
+def signal_bb_squeeze_breakout(symbol: str, df: "pd.DataFrame", all_data: dict) -> tuple:
     """
     Bollinger Band Squeeze Breakout (John Carter / TTM Squeeze concept).
     Source: John Carter (Simpler Trading), QuantifiedStrategies backtests.
@@ -310,20 +303,21 @@ def signal_bb_squeeze_breakout(symbol: str, data: dict) -> dict:
 
     Entry: BB inside Keltner Channel (squeeze) for 5+ bars, then close outside BB.
     TP: 1.5x BB width from breakout. SL: BB midline (SMA20).
+    Args df and all_data are unused (own data fetched via _get_bars).
     """
     result = _get_bars(symbol, interval="4h", limit=100)
     if result is None:
         result = _get_bars(symbol, interval="1h", limit=200)
     if result is None:
-        return {"signal": None}
+        return None, ""
 
     opens, highs, lows, closes, vols = result
     n = len(closes)
     if n < 30:
-        return {"signal": None}
+        return None, ""
 
     if not HAS_NP:
-        return {"signal": None}
+        return None, ""
     hi = np.array(highs); lo = np.array(lows); cl = np.array(closes); vo = np.array(vols)
 
     # Bollinger Bands (SMA20, 2 std)
@@ -357,7 +351,7 @@ def signal_bb_squeeze_breakout(symbol: str, data: dict) -> dict:
     bb_u = bb_upper[-1]; bb_l = bb_lower[-1]; bb_m = bb_mid[-1]
 
     if np.isnan(bb_u) or np.isnan(bb_l):
-        return {"signal": None}
+        return None, ""
 
     bb_width = bb_u - bb_l
 
@@ -372,22 +366,12 @@ def signal_bb_squeeze_breakout(symbol: str, data: dict) -> dict:
         sl_pct   = (price - bb_m) / price * 100
 
         if tp_pct < 1.0 or sl_pct < 0.3:
-            return {"signal": None}
+            return None, ""
 
-        confidence = min(88, 50 + squeeze_bars * 4 + int((rvol - 1.3) * 15))
-        return {
-            "signal": "BUY",
-            "reason": f"BB Squeeze Breakout: {squeeze_bars} bars squeezed, price ({price:.4f}) broke above upper BB ({bb_u:.4f}), RVOL={rvol:.2f}x — target +{tp_pct:.1f}%",
-            "confidence": confidence,
-            "sl_pct": round(sl_pct, 2),
-            "tp_pct": round(min(tp_pct, 8.0), 2),
-            "strategy": "BBSqueezeBreakout",
-            "bb_width": round(bb_width, 6),
-            "squeeze_bars": squeeze_bars,
-            "rvol": round(rvol, 2),
-        }
+        reason = f"BB Squeeze Breakout: {squeeze_bars} bars squeezed, price ({price:.4f}) broke above upper BB ({bb_u:.4f}), RVOL={rvol:.2f}x — target +{tp_pct:.1f}%"
+        return "BUY", reason
 
-    return {"signal": None}
+    return None, ""
 
 
 # ==============================================================================
@@ -437,7 +421,7 @@ def _get_open_interest_change(binance_symbol: str) -> Optional[float]:
     return None
 
 
-def signal_funding_rate_reversal(symbol: str, data: dict) -> dict:
+def signal_funding_rate_reversal(symbol: str, df: "pd.DataFrame", all_data: dict) -> tuple:
     """
     Funding Rate Reversal — Crypto Perpetuals.
     Source: Crypto quant research, Binance Futures mechanics.
@@ -447,22 +431,23 @@ def signal_funding_rate_reversal(symbol: str, data: dict) -> dict:
                 + OI declining (shorts covering) + RSI < 40.
     Entry SHORT bias NOT implemented (long-only system).
     TP: +3-5% (funding correction rally). SL: -2.5%.
+    Args df and all_data are unused (own data fetched via _get_bars / API).
     """
     bn = YF_TO_BINANCE.get(symbol)
     if not bn:
-        return {"signal": None}
+        return None, ""
 
     # Funding rate (Binance Futures)
     funding = _get_funding_rate(bn)
     if funding is None:
-        return {"signal": None}
+        return None, ""
 
     # Only fire on extreme NEGATIVE funding (over-leveraged shorts = long squeeze ending)
     # Threshold: -0.05% per 8H (annualizes to -54%) = serious short squeeze territory
     FUNDING_THRESHOLD = -0.0003  # -0.03% per 8H
 
     if funding >= FUNDING_THRESHOLD:
-        return {"signal": None}  # funding not extreme enough
+        return None, ""  # funding not extreme enough
 
     # OI change: check if shorts starting to cover
     oi_change = _get_open_interest_change(bn)
@@ -476,33 +461,24 @@ def signal_funding_rate_reversal(symbol: str, data: dict) -> dict:
         rsi_val = rsi_arr[-1]
 
     if rsi_val > 50:  # not oversold enough for contrarian long
-        return {"signal": None}
+        return None, ""
 
     # Confidence based on how extreme the funding is
     funding_pct = funding * 100
-    confidence = min(90, 55 + int(abs(funding_pct) * 200) + (10 if rsi_val < 35 else 0))
 
     oi_note = ""
     if oi_change is not None:
         oi_note = f", OI change={oi_change:+.2f}%"
 
-    return {
-        "signal": "BUY",
-        "reason": f"Funding Rate Reversal: rate={funding_pct:.4f}% per 8H (shorts over-leveraged), RSI={rsi_val:.1f}{oi_note} — short squeeze setup",
-        "confidence": confidence,
-        "sl_pct": 2.5,
-        "tp_pct": 4.0,
-        "strategy": "FundingRateReversal",
-        "funding_rate": round(funding, 6),
-        "rsi": round(rsi_val, 1),
-    }
+    reason = f"Funding Rate Reversal: rate={funding_pct:.4f}% per 8H (shorts over-leveraged), RSI={rsi_val:.1f}{oi_note} — short squeeze setup"
+    return "BUY", reason
 
 
 # ==============================================================================
 # STRATEGY 5: RSI Divergence Scalp
 # ==============================================================================
 
-def signal_rsi_divergence_scalp(symbol: str, data: dict) -> dict:
+def signal_rsi_divergence_scalp(symbol: str, df: "pd.DataFrame", all_data: dict) -> tuple:
     """
     RSI Divergence Scalp.
     Source: Andrew Cardwell (RSI authority), Rayner Teo, community backtests.
@@ -510,17 +486,18 @@ def signal_rsi_divergence_scalp(symbol: str, data: dict) -> dict:
 
     Entry: Bullish divergence (price LL, RSI HL) + RSI < 40 + confirming candle.
     TP: 1:2 RR from entry. SL: Below divergence low.
+    Args df and all_data are unused (own data fetched via _get_bars).
     """
     result = _get_bars(symbol, interval="1h", limit=120)
     if result is None:
-        return {"signal": None}
+        return None, ""
     opens, highs, lows, closes, vols = result
     n = len(closes)
     if n < 40:
-        return {"signal": None}
+        return None, ""
 
     if not HAS_NP:
-        return {"signal": None}
+        return None, ""
     cl = np.array(closes); lo = np.array(lows)
     rsi_arr = _rsi(closes, 14)
 
@@ -536,7 +513,7 @@ def signal_rsi_divergence_scalp(symbol: str, data: dict) -> dict:
     swing_low_idxs = find_swing_lows(lo, lookback=3)
 
     if len(swing_low_idxs) < 2:
-        return {"signal": None}
+        return None, ""
 
     # Get last two swing lows
     sl2_idx = swing_low_idxs[-1]
@@ -548,13 +525,13 @@ def signal_rsi_divergence_scalp(symbol: str, data: dict) -> dict:
     rsi_level = rsi_arr[sl2_idx] < 42  # must be in oversold zone
 
     if not (price_ll and rsi_hl and rsi_level):
-        return {"signal": None}
+        return None, ""
 
     # Confirmation: current price above the sl2 low and RSI recovering
     # and swing low is recent (within last 15 bars)
     bars_since_sl2 = n - 1 - sl2_idx
     if bars_since_sl2 > 10:
-        return {"signal": None}  # divergence too old
+        return None, ""  # divergence too old
 
     price     = cl[-1]
     rsi_now   = rsi_arr[-1]
@@ -566,26 +543,16 @@ def signal_rsi_divergence_scalp(symbol: str, data: dict) -> dict:
     bullish_candle = cl[-1] > opens[-1]  # green candle
 
     if not (rsi_recovering and price_above_sl and bullish_candle):
-        return {"signal": None}
+        return None, ""
 
     sl_price = lo[sl2_idx] * 0.997  # 0.3% below swing low
     sl_pct   = abs(price - sl_price) / price * 100
     tp_pct   = sl_pct * 2.0  # 1:2 minimum RR
 
     divergence_str = f"RSI at SL1={rsi_arr[sl1_idx]:.1f} -> SL2={rsi_arr[sl2_idx]:.1f} (HL), price SL1={lo[sl1_idx]:.4f} -> SL2={lo[sl2_idx]:.4f} (LL)"
-    confidence = min(88, 55 + int((42 - rsi_arr[sl2_idx]) * 1.5) + int((rsi_hl - 0) * 10))
 
-    return {
-        "signal": "BUY",
-        "reason": f"RSI Divergence Scalp: bullish div {divergence_str}, RSI now={rsi_now:.1f} (recovering), {bars_since_sl2} bars ago",
-        "confidence": confidence,
-        "sl_pct": round(min(sl_pct, 3.0), 2),
-        "tp_pct": round(min(tp_pct, 6.0), 2),
-        "strategy": "RSIDivergenceScalp",
-        "divergence_type": "bullish",
-        "rsi_at_low1": round(rsi_arr[sl1_idx], 1),
-        "rsi_at_low2": round(rsi_arr[sl2_idx], 1),
-    }
+    reason = f"RSI Divergence Scalp: bullish div {divergence_str}, RSI now={rsi_now:.1f} (recovering), {bars_since_sl2} bars ago"
+    return "BUY", reason
 
 
 # ==============================================================================
