@@ -1127,6 +1127,23 @@ BLOCKED_ASSET_STRATEGY_PAIRS = {
     # See: updates/2026-04-18-non-crypto-synthesis-and-action-plan.md (P4.2)
     ("EQUITY", "goldmine_1x_consensus"),
     ("EQUITY", "goldmine_2x_consensus"),
+    # 2026-04-18 top-loser audit additions — found in worst-30 review against
+    # current dashboard ledger. The 3x/4x variants extend the same goldmine
+    # consensus pattern that's already blocked on 1x/2x; per-trade losses on
+    # AMD show the same characteristic SL hits.
+    #   AMD goldmine_3x_consensus -17.51% / goldmine_2x_consensus -13.22% / -10.74%
+    #   CRM goldmine_4x_consensus -9.47% / goldmine_3x_consensus -9.44%
+    ("EQUITY", "goldmine_3x_consensus"),
+    ("EQUITY", "goldmine_4x_consensus"),
+    # ml_enhanced_APEUSDT_1d_D_ensemble_stack: 3 closed picks in current
+    # ledger, all SHORT, all hit SL at 0.1039 (broken or stale SL price),
+    # losing -22.60%, -21.88%, -19.22% = -63.69% total. Symbol-specific
+    # block until the strategy is re-tuned.
+    ("CRYPTO", "ml_enhanced_APEUSDT_1d_D_ensemble_stack"),
+    # penny_deep_oversold (multi_asset_institutional source): IONQ -14.63%,
+    # RIOT -11.80% in worst-30 review. Penny stock mean reversion is a
+    # documented loser pattern (no edge — see updates/non_crypto policy).
+    ("EQUITY", "penny_deep_oversold"),
 }
 
 

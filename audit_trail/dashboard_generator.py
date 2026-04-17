@@ -3700,6 +3700,14 @@ _PNL_PCT_CORRUPT_DIVERGENCE = 10.0     # reported / implied ratio must exceed th
 # from the pip-as-percent pnl_pct corruption).
 _NON_CRYPTO_MAX_REASONABLE_MOVE_PCT = 50.0
 
+# Even crypto can't realistically have a single-trade entry/exit price ratio
+# above ~100x. When entry and exit differ by more than this, the row is
+# almost certainly upstream price-stamping corruption (e.g. ZKUSDT entry=9.41
+# stamped against exit=0.01542 on the real ZKUSDT price ~$0.015 — that's a
+# 612x mismatch and produces a fake -99.84% loss). Bumped to 100x to allow
+# for legitimate 100x crypto pumps but reject orders-of-magnitude data errors.
+_PRICE_MAGNITUDE_RATIO_CORRUPT = 100.0
+
 
 def _implied_move_pct(pick: dict) -> float | None:
     """Return signed pnl% implied by (entry, exit, direction), or None if unknown.
@@ -3784,21 +3792,58 @@ def _price_move_corrupt_for_non_crypto(pick: dict) -> bool:
     return abs(implied) > _NON_CRYPTO_MAX_REASONABLE_MOVE_PCT
 
 
+def _price_magnitude_corrupt(pick: dict) -> bool:
+    """True if entry/exit prices differ by more than 100x.
+
+    Catches a corruption pattern that even affects crypto (where the
+    `_price_move_corrupt_for_non_crypto` check is bypassed). Real example:
+    ZKUSDT entry=9.41, exit=0.01542 (610x mismatch) producing fake -99.84%.
+    Real crypto pumps almost never exceed 100x in a single trade window,
+    so this catches obvious price-stamping bugs without affecting
+    legitimate big winners.
+    """
+    try:
+        entry = float(pick.get("entry_price") or 0)
+        exit_price = float(pick.get("exit_price") or 0)
+    except (TypeError, ValueError):
+        return False
+    if entry <= 0 or exit_price <= 0:
+        return False
+    ratio = max(entry / exit_price, exit_price / entry)
+    return ratio > _PRICE_MAGNITUDE_RATIO_CORRUPT
+
+
 # Lazy-load blocked sets so this module's import order isn't fragile.
 _BLOCKED_SETS_CACHE: dict = {}
 
 
 def _get_blocked_sets() -> dict:
-    """Cache BLOCKED_SYMBOLS and a strategy-blocked checker from quality_gates."""
+    """Cache BLOCKED_SYMBOLS, BLOCKED_ASSET_STRATEGY_PAIRS, and the
+    strategy-blocked checker from quality_gates.
+
+    Both block-sets must be consulted because they have different shapes:
+    BLOCKED_STRATEGIES is `(strategy_name_fragment, asset_class_or_None)` and
+    is checked by is_strategy_blocked() with substring matching;
+    BLOCKED_ASSET_STRATEGY_PAIRS is `(asset_class, strategy)` and is checked
+    by direct tuple lookup at the active-pick gate. Both express the same
+    intent (this strategy is dead on this asset class), so the historical
+    filter has to consult both.
+    """
     if _BLOCKED_SETS_CACHE:
         return _BLOCKED_SETS_CACHE
     try:
-        from audit_trail.quality_gates import BLOCKED_SYMBOLS, is_strategy_blocked
+        from audit_trail.quality_gates import (
+            BLOCKED_SYMBOLS,
+            BLOCKED_ASSET_STRATEGY_PAIRS,
+            is_strategy_blocked,
+        )
         _BLOCKED_SETS_CACHE['symbols'] = BLOCKED_SYMBOLS
         _BLOCKED_SETS_CACHE['is_strategy_blocked'] = is_strategy_blocked
+        _BLOCKED_SETS_CACHE['asset_strategy_pairs'] = BLOCKED_ASSET_STRATEGY_PAIRS
     except Exception:
         _BLOCKED_SETS_CACHE['symbols'] = set()
         _BLOCKED_SETS_CACHE['is_strategy_blocked'] = lambda s, ac: False
+        _BLOCKED_SETS_CACHE['asset_strategy_pairs'] = set()
     return _BLOCKED_SETS_CACHE
 
 
@@ -3824,7 +3869,13 @@ def _is_historical_blocked_pick(pick: dict) -> bool:
     asset_class = (
         str(pick.get("asset_class") or pick.get("category") or "").upper()
     )
-    return bool(blocked['is_strategy_blocked'](strategy, asset_class))
+    if blocked['is_strategy_blocked'](strategy, asset_class):
+        return True
+    # Also check the (asset_class, strategy) tuple set used by active-pick
+    # gating. Same intent, different shape — see _get_blocked_sets() docstring.
+    if (asset_class, str(strategy)) in blocked['asset_strategy_pairs']:
+        return True
+    return False
 
 
 def _is_auto_expired_pick(pick: dict) -> bool:
@@ -3885,6 +3936,13 @@ def _is_valid_resolved_pick(pick: dict) -> bool:
     # exit=76430 vs entry=0.715, contributing -106,700% to forex aggregate).
     # See _price_move_corrupt_for_non_crypto() above.
     if _price_move_corrupt_for_non_crypto(pick):
+        return False
+
+    # Reject ANY row (including crypto) where entry vs exit prices differ
+    # by more than 100x. Catches symbol/price stamping bugs that even
+    # affect crypto. Example: ZKUSDT entry=9.41 vs exit=0.01542 (612x
+    # ratio) producing fake -99.84% wipeout that polluted super_signals.
+    if _price_magnitude_corrupt(pick):
         return False
 
     # Reject historical rows from strategies/symbols we've since blocked.
