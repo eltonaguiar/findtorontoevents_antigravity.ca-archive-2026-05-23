@@ -936,6 +936,19 @@ BLOCKED_STRATEGIES = {
     ("Short-Term Reversal", None),      # 34.2% WR, PF 1.07, n=38 -- WR < 35% gate
     ("st_bb_squeeze_expansion", None),  # 38.7% WR, PF 0.83, n=31 — net negative
     ("vix_reversal", None),             # 26.7% WR, PF 0.13 on n=30 (ALL classes; ETF-specific above)
+    # 2026-04-18 FUTURES toxic strategies dragging the futures card to WR=5.9%.
+    # Verified locally against current dashboard_data.json (26 futures rows).
+    # `futures_momentum` is the ONE winner (4W/3L/1F = +4.94% on n=8) and is
+    # being drowned out by these losers. Strategy-level blocks let it surface.
+    # See: updates/2026-04-18-non-crypto-synthesis-and-action-plan.md
+    ("connors_rsi2", "FUTURES"),               # 0/2/3 = 0% WR n=5 (futures variant)
+    ("hyperopt_connors_rsi2", "FUTURES"),      # 0/1/0 = 0% WR n=1 (variant)
+    ("mean_reversion_bollinger", "FUTURES"),   # 0/2/0 = 0% WR n=2
+    ("extreme_oversold_bounce", "FUTURES"),    # 0/1/1 = 0% WR n=2 (already killed elsewhere)
+    ("vix_reversal", "FUTURES"),               # 0/2/2 = 0% WR n=4 (already killed)
+    ("futures_mean_reversion", "FUTURES"),     # 0/1/0 (already killed; -0.88% bleed)
+    ("ema_stack_momentum", "FUTURES"),         # 1/1/0 marginal but listed as killed by Antigravity
+    # liquidity_sweep_reversal n=1 only F=1 — keep watching, not enough data to kill
 }
 
 

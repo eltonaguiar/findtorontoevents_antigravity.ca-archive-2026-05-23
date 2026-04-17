@@ -34,8 +34,20 @@ jobs:
           python-version: "3.12"
 
       - name: Install dependencies
+        # 3-attempt retry: PyPI/CDN occasionally returns transient SSL errors
+        # (DECRYPTION_FAILED_OR_BAD_RECORD_MAC) that fail single-shot installs.
+        # See run 24534541232 / Codebuff diagnosis updates/NEEDED_FIXES_2026-04-18.md.
         run: |
-          pip install --upgrade pip && pip install pandas numpy requests lightgbm scikit-learn joblib shap optuna yfinance
+          for attempt in 1 2 3; do
+            if pip install --upgrade pip && pip install pandas numpy requests lightgbm scikit-learn joblib shap optuna yfinance; then
+              echo "pip install succeeded on attempt $attempt"
+              exit 0
+            fi
+            echo "pip install attempt $attempt failed; retrying in 10s..."
+            sleep 10
+          done
+          echo "pip install failed after 3 attempts"
+          exit 1
 
       - name: Run Quick Scanner (Proven Strategies)
         env:
