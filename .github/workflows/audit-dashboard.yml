@@ -234,13 +234,9 @@ jobs:
 
       - name: Run Hyro ML pick optimizer (adaptive edge scoring + drift detection)
         id: hyro_ml_optimizer
-<<<<<<< Updated upstream
         run: |
           pip install 'scikit-learn==1.3.2' -q 2>/dev/null || true
           python tools/hyro_ml_pick_optimizer.py --save || echo "Hyro ML optimizer failed (non-fatal)"
-=======
-        run: python tools/hyro_ml_pick_optimizer.py --save || echo "Hyro ML optimizer failed (non-fatal)"
->>>>>>> Stashed changes
         continue-on-error: true
 
       - name: Run Hyro enhanced scoring (technical indicators on picks)
@@ -486,7 +482,6 @@ jobs:
           git config --global submodule.recurse false
           git config --global protocol.version 2
           # Unshallow if needed (fetch-depth: 1 saves clone time but rebase needs history)
-<<<<<<< Updated upstream
           git fetch --unshallow 2>&1 || true
           # ---------------------------------------------------------------------------
           # PHASE 1: Stage and commit generated files locally
@@ -496,11 +491,6 @@ jobs:
             # (e.g. funding_rate_picks.json may not be generated every run)
             [ -f "$f" ] || continue
             git add "$f" 2>&1 || true
-=======
-          git fetch --unshallow 2>/dev/null || true
-          for f in audit_trail/data/dashboard_payload.json audit_trail/data/non_crypto_pick_audit.json audit_trail/data/universal_resolved_picks.json audit_trail/data/stock_prices.json audit_trail/data/pipeline_health.json audit_dashboard/index.html audit_dashboard/data/dashboard_data.json audit_dashboard/trading_blueprint.html audit_dashboard/data/ai_challenge_*.json audit_dashboard/data/hyro_quan_bridge.json audit_dashboard/data/hyrotrader_picks.json audit_dashboard/data/hyrotrader_enhanced_picks.json audit_dashboard/data/hyrotrader_short_term_entries.json audit_dashboard/data/hyro_live_strategies.json audit_dashboard/data/hyrotrader_journal.json audit_dashboard/data/hyro_backtest_results.json audit_dashboard/data/hyro_pick_performance.json audit_dashboard/data/hyro_ml_pick_rankings.json alpha_engine/data/active_picks.json alpha_engine/data/polymarket_signals.json alpha_engine/data/kalshi_signals.json alpha_engine/data/prediction_market_picks.json alpha_engine/data/system_trends.json alpha_engine/data/funding_rate_picks.json alpha_engine/data/btc_breakout_picks.json alpha_engine/data/regime_report.json alpha_engine/data/regime_flip_alert.json copy_trader_intel/data/technical_analysis.json copy_trader_intel/data/polymarket_trader_profiles.json copy_trader_intel/data/polymarket_picks.json copy_trader_intel/data/non_crypto_consensus_picks.json copy_trader_intel/data/non_crypto_enhanced_picks.json prediction_market_agents/data/*.json; do
-            git add "$f" 2>/dev/null || true
->>>>>>> Stashed changes
           done
           git diff --cached --quiet && echo "No changes to commit" && exit 0
           # Block conflict-marker commits on staged payload files (issue #141)
@@ -523,7 +513,6 @@ jobs:
           #   - More retries (10) with shorter backoff since each attempt is cheap
           # ---------------------------------------------------------------------------
           push_ok=false
-<<<<<<< Updated upstream
           for i in 1 2 3 4 5 6 7 8 9 10; do
             # Merge: combine our local commit with latest origin/main
             # --no-rebase: use merge (not rebase) — avoids replaying our commit
@@ -537,28 +526,6 @@ jobs:
               echo "Retrying after merge failure in ${delay}s..."
               sleep "$delay"
               continue
-=======
-          for i in 1 2 3 4 5; do
-            # Fresh pull before each push attempt
-            git pull --rebase -X theirs origin main || {
-              echo "Rebase failed on attempt $i, falling back to merge"
-              git rebase --abort 2>/dev/null || true
-              git reset --hard HEAD 2>/dev/null || true
-              git pull --no-rebase -X theirs origin main || true
-              # Re-apply our commit if it was lost
-              if git diff --cached --quiet && git diff --quiet; then
-                echo "Changes lost during conflict resolution, re-generating"
-                python -m audit_trail.dashboard_generator 2>/dev/null || true
-                python -m audit_dashboard.blueprint_generator 2>/dev/null || true
-                for f in audit_trail/data/dashboard_payload.json audit_trail/data/non_crypto_pick_audit.json audit_trail/data/universal_resolved_picks.json audit_trail/data/stock_prices.json audit_trail/data/pipeline_health.json audit_dashboard/index.html audit_dashboard/data/dashboard_data.json audit_dashboard/trading_blueprint.html audit_dashboard/data/ai_challenge_*.json audit_dashboard/data/hyro_quan_bridge.json audit_dashboard/data/hyrotrader_picks.json audit_dashboard/data/hyrotrader_enhanced_picks.json audit_dashboard/data/hyrotrader_short_term_entries.json audit_dashboard/data/hyro_live_strategies.json audit_dashboard/data/hyrotrader_journal.json audit_dashboard/data/hyro_backtest_results.json audit_dashboard/data/hyro_pick_performance.json audit_dashboard/data/hyro_ml_pick_rankings.json alpha_engine/data/active_picks.json alpha_engine/data/polymarket_signals.json alpha_engine/data/kalshi_signals.json alpha_engine/data/prediction_market_picks.json alpha_engine/data/system_trends.json alpha_engine/data/funding_rate_picks.json alpha_engine/data/btc_breakout_picks.json alpha_engine/data/regime_report.json alpha_engine/data/regime_flip_alert.json copy_trader_intel/data/technical_analysis.json copy_trader_intel/data/polymarket_trader_profiles.json copy_trader_intel/data/polymarket_picks.json copy_trader_intel/data/non_crypto_consensus_picks.json copy_trader_intel/data/non_crypto_enhanced_picks.json prediction_market_agents/data/*.json; do
-                  git add "$f" 2>/dev/null || true
-                done
-                git diff --cached --quiet && echo "No changes to recommit" && push_ok=true && break
-                # issue #141: block conflict-marker commits on staged payload files
-                bash .github/scripts/assert_no_conflict_markers.sh || exit 1
-                git commit -m "chore(audit-dashboard): refresh payload [skip ci]"
-              fi
->>>>>>> Stashed changes
             }
             # Safety check: conflict markers in generated files (belt-and-suspenders)
             if grep -rq '<<<<<<' audit_dashboard/index.html; then
