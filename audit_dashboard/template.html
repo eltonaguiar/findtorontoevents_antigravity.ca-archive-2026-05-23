@@ -11751,6 +11751,7 @@ const _STRATEGY_DESCRIPTIONS = {
   'ml_enhanced_TONUSDT_4h_D_ensemble_stack': 'ML Enhanced — TON/USDT 4h Ensemble Stack: ML ensemble on TONUSDT 4-hour candles. Entry: ensemble majority vote on direction. Features: momentum regime + volume. TP=2x ATR, SL=1.5x ATR. Confidence from model probability.',
   'ml_enhanced_TRXUSDT_1d_B_lightgbm': 'ML Enhanced — TRX/USDT 1d LightGBM: LightGBM on TRXUSDT daily data. Entry: model directional prediction. Features: RSI, MACD, BB, volume z-score. TP=2x ATR, SL=1.5x ATR. Confidence from model probability + forward validation.',
   'ml_enhanced_ZKUSDT_4h_D_ensemble_stack': 'ML Enhanced — ZK/USDT 4h Ensemble Stack: ML ensemble on ZKUSDT 4-hour candles. Entry: ensemble majority vote. Features: momentum + mean-reversion regime indicators. TP=2x ATR, SL=1.5x ATR. Confidence from model agreement score.',
+  'prediction_market_consensus': 'Prediction Market Consensus: Aggregates signals from Polymarket and Kalshi prediction markets. When market-implied probability diverges from model-implied probability by >15% in either direction, take the model side. Entry: prediction market mispricing + technical confirmation. TP=2x ATR, SL=1.5x ATR. Confidence from divergence magnitude + market liquidity.',
 };
 
 function _normalizeExportText(v) {
