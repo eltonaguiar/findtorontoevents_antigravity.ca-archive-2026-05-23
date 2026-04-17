@@ -331,20 +331,15 @@ jobs:
         id: mysql_sync
         continue-on-error: true
         env:
-          # Variable-name bridge fix (2026-04-17): audit_trail/mysql_client.py reads
-          # AUDIT_DB_* but the workflow was exporting MYSQL_*, so the Python code
-          # never saw the secret and fell back to the literal "stocks" placeholder
-          # → 1045 Access denied every run. Now exporting BOTH name variants for
-          # backward compat (other modules may consume MYSQL_*) plus the names the
-          # actual mysql_client.py expects.
-          MYSQL_HOST: ${{ secrets.DB_HOST }}
-          MYSQL_USER: ${{ secrets.DB_USER }}
-          MYSQL_PASS: ${{ secrets.MYSQL_PASSWORD }}
-          MYSQL_DB: ${{ secrets.DB_NAME }}
-          # AUDIT_DB_* are what audit_trail/mysql_client.py actually reads (line 41-45).
-          # MYSQL_PASSWORD is the proven-working secret (used by claude-gainer-short-term
-          # + consensus-outcome-tracker which already work). DB_PASS is duplicate/stale.
+          # 2026-04-17 v2: PREVIOUS revision exported MYSQL_HOST/USER/DB from stale
+          # DB_HOST/DB_USER/DB_NAME secrets (last updated 2026-02-16, point to a
+          # different database). audit_sync.py's env-resolution at line 859-862 takes
+          # MYSQL_* FIRST via `or` chain — so stale user shadowed the correct
+          # AUDIT_DB_USER, producing 1045 Access denied. Drop the MYSQL_* exports
+          # entirely so the AUDIT_DB_* values flow through. consensus-outcome-tracker
+          # uses these exact 4 vars (no MYSQL_*) and runs success every cycle.
           AUDIT_DB_HOST: mysql.50webs.com
+          AUDIT_DB_PORT: '3306'
           AUDIT_DB_USER: ejaguiar1_stocks
           AUDIT_DB_PASS: ${{ secrets.MYSQL_PASSWORD }}
           AUDIT_DB_NAME: ejaguiar1_stocks
