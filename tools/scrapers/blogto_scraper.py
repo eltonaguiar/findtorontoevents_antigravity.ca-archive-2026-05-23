@@ -77,6 +77,8 @@ class BlogTOScraper(BaseScraper):
         for fmt in ["%B %d, %Y", "%b %d, %Y", "%B %d %Y", "%b %d %Y"]:
             try:
                 dt = datetime.strptime(date_str.strip(), fmt)
+                # Noon UTC — same calendar-day fix as the date-only ISO branch above
+                dt = dt.replace(hour=12, minute=0, second=0)
                 return dt.isoformat() + "Z"
             except ValueError:
                 continue
