@@ -846,7 +846,7 @@ a:hover { text-decoration: underline; }
         <strong style="color:#22c55e">Crypto Confidence 0.85&ndash;0.90</strong> &mdash; the strongest single filter: <strong>82% WR</strong>, PF <strong>11.8</strong> (n from per-class audit). Crypto &gt;0.90 hits an overfit cliff (47% WR).<br>
         <strong style="color:#22c55e">Proven ML Strategies</strong> &mdash; 8 ML-enhanced strategies with n&ge;5, WR&gt;55%, PF&ge;1.5: <strong>79.4% WR</strong>, avg +<strong>0.08%</strong>, PF <strong>11.34</strong> (n=199). Top: DYDX 15m (95.5% WR), STRK 15m (95.2% WR), INJ 1d (95.0% WR), BNB 15m (89.5% WR).<br>
         <strong style="color:#22c55e">Proven + High Confidence Combo</strong> &mdash; PROVEN strategy + CONF 0.8&ndash;0.9: <strong>71.3% WR</strong>, avg +<strong>0.11%</strong>, PF <strong>13.21</strong> (n=94).<br>
-        <strong style="color:#fbbf24">R:R Sweet Spot</strong> &mdash; <span style="color:#22c55e">1.5&ndash;2.0</span> is the only profitable band (55.8% WR, PF 3.15, +0.05% avg). <span style="color:#ef4444">R:R &ge;2.0</span> is harmful (29.5% WR, -0.16% avg). <span style="color:#ef4444">R:R &lt;1.0</span> is catastrophic (25.2% WR, -0.28% avg).<br>
+        <strong style="color:#fbbf24">R:R Truth (CRYPTO, verified 2026-04-17 across 1,916 closed picks)</strong> &mdash; <span style="color:#22c55e">R:R 1.0&ndash;1.5</span>: 62.3% WR, PF 1.66, +0.71% avg (n=150 &mdash; highest WR band). <span style="color:#22c55e">R:R 1.5&ndash;2.0</span>: 52.5% WR, PF 1.92, +0.69% avg (n=983 &mdash; volume sweet spot). <span style="color:#22c55e">R:R &ge;2.0</span>: 58.0% WR, PF 3.06, +0.99% avg (n=715 &mdash; highest PF AND avg). <span style="color:#fbbf24">R:R &lt;1.0</span>: 55.9% WR but PF 0.93, -0.19% avg (n=68 &mdash; high WR can&apos;t overcome bad geometry). Prior tooltip claimed R:R&ge;2.0 was 29.5% WR catastrophic &mdash; empirically wrong; triple-verified via DeepSeek + Inception mercury-2 + Ollama Cloud gpt-oss:20b.<br>
         <strong style="color:#ef4444">Confidence is NOT global</strong> &mdash; FOREX peak is 0.75&ndash;0.80 only (49% WR); 0.70&ndash;0.75 is DANGER (25% WR). EQUITY is bipolar: &gt;0.90 works (67% WR) but 0.85&ndash;0.90 is the WORST bucket (20% WR). COMMODITY peak is 0.70&ndash;0.75 (48% WR). A single confidence threshold cannot work across asset classes.<br>
         <strong style="color:#ef4444">Direction = BUY</strong> &mdash; 3,909 picks, 28.9% WR, PF 0.38. <strong style="color:#22c55e">Direction = LONG</strong> &mdash; 441 picks, 54.9% WR, PF 3.14. (The winning cohort is signal_type=BUY + direction=LONG at 62.6% WR.)<br>
         <strong style="color:#ef4444">High-grade A/B</strong> &mdash; <strong>NOT</strong> an edge: 49.3% WR, PF 0.66, -0.08% avg (n=483).<br>
@@ -1709,7 +1709,7 @@ function showStrategyPopup(iconElem, strategyName) {
   popup.style.top = (rect.bottom + window.scrollY) + 'px';
   popup.style.left = (rect.left + window.scrollX) + 'px';
 }
-// Data too large to embed (21MB). Loading from data/dashboard_data.json instead.
+// Data too large to embed (20MB). Loading from data/dashboard_data.json instead.
 // External data/dashboard_data.json is loaded in init() via async fetch only.
 // Sync XHR was removed: it blocked the main thread for seconds on large JSON (mobile "page unresponsive").
 let D = window.DASHBOARD_DATA || {};
@@ -3297,8 +3297,8 @@ function showToast(msg, duration) {
 let _priceRefreshCountdown = 120;
 setInterval(() => {
   _priceRefreshCountdown--;
-  const el = document.getElementById('price-refresh-countdown');
-  if (el) el.textContent = `Next: ${Math.max(0,_priceRefreshCountdown)}s`;
+  const countdownEl = document.getElementById('price-refresh-countdown');
+  if (countdownEl) countdownEl.textContent = `Next: ${Math.max(0,_priceRefreshCountdown)}s`;
   if (_priceRefreshCountdown <= 0) {
     _priceRefreshCountdown = 120;
     showToast('Updating prices...', 2000);
@@ -3309,11 +3309,11 @@ setInterval(() => {
 // ?? Performance Alerts ??
 function renderPerfAlerts() {
   const alerts = D.performance_alerts || [];
-  const el = document.getElementById('perf-alerts-container');
-  if (!el) return;
-  if (!alerts.length) { el.innerHTML = ''; return; }
+  const alertsEl = document.getElementById('perf-alerts-container');
+  if (!alertsEl) return;
+  if (!alerts.length) { alertsEl.innerHTML = ''; return; }
   const icons = { CRITICAL: '\u26a0\ufe0f', HIGH: '\u26a0', MEDIUM: '\u25b2', LOW: '\u2139\ufe0f' };
-  el.innerHTML = alerts.map(a =>
+  alertsEl.innerHTML = alerts.map(a =>
     `<div class="perf-alert sev-${a.severity}">` +
     `<span class="pa-sev">${icons[a.severity]||''} ${a.severity}</span>` +
     `<span class="pa-msg">${a.message}</span>` +
@@ -4245,24 +4245,29 @@ var _PERF_CONVICTION_FILTER = 'all';
 // filter would reduce the per-tile sample below 5, the full list is used.
 var _PERF_RECENT_N = 0;
 
+function _coerceTs(t) {
+  // Forex/commodity feeds emit "2026-04-17 01:44:33" (space, no TZ) which JS Date
+  // parses as local-time and Safari rejects. Coerce to ISO + UTC so all tiles agree.
+  if (!t) return 0;
+  var s = String(t);
+  if (s.indexOf('T') < 0 && s.indexOf(' ') > 0) s = s.replace(' ', 'T');
+  if (s.indexOf('T') > 0 && s.indexOf('+') < 0 && !/Z$/.test(s)) s = s + 'Z';
+  var ms = new Date(s).getTime();
+  return isFinite(ms) ? ms : 0;
+}
+
 function _pickCloseTs(p) {
   // Single source of truth for "when did this pick close" sort key. Fallback
   // chain: closed_at -> resolved_at -> timestamp -> 0 (unknown sinks to bottom).
   if (!p) return 0;
-  var t = p.closed_at || p.resolved_at || p.timestamp;
-  if (!t) return 0;
-  var ms = new Date(t).getTime();
-  return isFinite(ms) ? ms : 0;
+  return _coerceTs(p.closed_at || p.resolved_at || p.timestamp);
 }
 
 function _pickAnyTs(p) {
   // Sort key for "active or closed" combined lists. Active picks lack closed_at,
   // so prefer timestamp (entry time) for them; closed picks fall through to closed_at.
   if (!p) return 0;
-  var t = p.closed_at || p.resolved_at || p.timestamp;
-  if (!t) return 0;
-  var ms = new Date(t).getTime();
-  return isFinite(ms) ? ms : 0;
+  return _coerceTs(p.closed_at || p.resolved_at || p.timestamp);
 }
 
 function _applyRecentN(closedPicks, n) {
@@ -4557,7 +4562,9 @@ function renderNonCryptoPanel() {
       var profitFactor = grossLosses > 0 ? (grossWins / grossLosses) : (grossWins > 0 ? 999 : 0);
       var pfColor = profitFactor >= 1.5 ? 'var(--green)' : profitFactor >= 1.0 ? 'var(--yellow)' : 'var(--red)';
 
-      // Find top strategy
+      // Find top strategy. Require min 5 closed trades so a 1W/0L lucky strategy
+      // doesn't outrank a 50W/30L durable one. Falls back to most-traded if no
+      // strategy clears the n>=5 floor.
       var stratMap = {};
       catClosed.forEach(function(p) {
         var s = p.source || p.strategy || p.source_system || '?';
@@ -4566,8 +4573,27 @@ function renderNonCryptoPanel() {
         stratMap[s].pnl += pnl;
         if (pnl > 0) stratMap[s].w++; else stratMap[s].l++;
       });
-      var topStrat = Object.entries(stratMap).sort(function(a,b){ return (b[1].w/(b[1].w+b[1].l)) - (a[1].w/(a[1].w+a[1].l)); })[0];
-      var topStratHtml = topStrat ? '<div class="nc-row" style="font-size:10px;color:var(--text-dim);margin-top:2px"><span class="nc-lbl">Top Strategy</span><span class="nc-val" style="color:var(--cyan)" title="' + topStrat[0] + ': ' + topStrat[1].w + 'W/' + topStrat[1].l + 'L, PnL ' + fmt(topStrat[1].pnl,2) + '%">' + topStrat[0].substring(0,22) + (topStrat[0].length>22?'...':'') + '</span></div>' : '';
+      var _stratEntries = Object.entries(stratMap);
+      var _qualifying = _stratEntries.filter(function(e) { return (e[1].w + e[1].l) >= 5; });
+      var topStrat;
+      if (_qualifying.length > 0) {
+        topStrat = _qualifying.sort(function(a,b) {
+          var wra = a[1].w / (a[1].w + a[1].l);
+          var wrb = b[1].w / (b[1].w + b[1].l);
+          if (Math.abs(wra - wrb) > 0.001) return wrb - wra;
+          return (b[1].w + b[1].l) - (a[1].w + a[1].l);  // tie-break: more trades
+        })[0];
+      } else {
+        topStrat = _stratEntries.sort(function(a,b) { return (b[1].w + b[1].l) - (a[1].w + a[1].l); })[0];
+      }
+      var topStratHtml = '';
+      if (topStrat) {
+        var _ts = topStrat[1];
+        var _tsN = _ts.w + _ts.l;
+        var _tsWr = _tsN > 0 ? (100 * _ts.w / _tsN).toFixed(1) : '0.0';
+        var _tsTitle = topStrat[0] + ': ' + _ts.w + 'W/' + _ts.l + 'L (n=' + _tsN + '), WR ' + _tsWr + '%, PnL ' + fmt(_ts.pnl, 2) + '%' + (_tsN < 5 ? ' — small sample, use cautiously' : '');
+        topStratHtml = '<div class="nc-row" style="font-size:10px;color:var(--text-dim);margin-top:2px"><span class="nc-lbl">Top Strategy</span><span class="nc-val" style="color:var(--cyan)" title="' + _tsTitle.replace(/"/g, '&quot;') + '">' + topStrat[0].substring(0,22) + (topStrat[0].length>22?'...':'') + '</span></div>';
+      }
 
       cardsHtml += '<div class="nc-row"><span class="nc-lbl" title="Open positions in this category after quality gates (published picks.active). Not a strategy count. Unrelated to any ?active= URL on this page." style="cursor:help;text-decoration:underline dotted">Active</span><span class="nc-val">' + serverActiveCount + '</span></div>';
       cardsHtml += '<div class="nc-row"><span class="nc-lbl">Closed</span><span class="nc-val">' + serverClosedCount + '</span></div>';
@@ -4586,9 +4612,7 @@ function renderNonCryptoPanel() {
       // Click to open full drill-down. Empty if no closed picks.
       var _recentN = 5;
       var _recent = (catClosed || []).slice().sort(function(a, b) {
-        var ta = new Date(a.closed_at || a.resolved_at || a.timestamp || 0).getTime();
-        var tb = new Date(b.closed_at || b.resolved_at || b.timestamp || 0).getTime();
-        return tb - ta;
+        return _pickCloseTs(b) - _pickCloseTs(a);
       }).slice(0, _recentN);
       if (_recent.length > 0) {
         cardsHtml += '<div style="border-top:1px solid rgba(255,255,255,0.08);margin-top:4px;padding-top:4px;font-size:9px">';
@@ -4602,11 +4626,11 @@ function renderNonCryptoPanel() {
           var pnl = parseFloat(p.pnl_pct || 0);
           var clr = pnl > 0 ? 'var(--green)' : pnl < 0 ? 'var(--red)' : 'var(--text-dim)';
           var sign = pnl >= 0 ? '+' : '';
-          var closedAt = p.closed_at || p.resolved_at || p.timestamp;
+          var closedAtMs = _pickCloseTs(p);
           var ago = '';
-          if (closedAt) {
-            var ms = nowMs - new Date(closedAt).getTime();
-            if (!isNaN(ms) && ms > 0) {
+          if (closedAtMs > 0) {
+            var ms = nowMs - closedAtMs;
+            if (ms > 0) {
               var h = ms / 3600000;
               ago = h < 1 ? Math.round(h * 60) + 'm' : h < 48 ? h.toFixed(1) + 'h' : (h / 24).toFixed(1) + 'd';
             }
@@ -11931,7 +11955,7 @@ const _STRATEGY_DESCRIPTIONS = {
   'bond_yield_momentum': 'Bond Yield Momentum: SMA20/SMA50 crossover on bond ETFs (TLT, IEF, SHY, LQD). Entry: SMA20 crosses above SMA50 (BUY) or below (SELL) while RSI confirms direction. TP=2x ATR, SL=1x ATR. Confidence from trend alignment + RSI direction. Captures sustained shifts in yield curve positioning.',
   'bond_duration_rotation': 'Bond Duration Rotation: Rotates between short (SHY), medium (IEF), long (TLT) duration bonds based on 20-day momentum. Entry: buy the duration bucket with highest positive momentum; sell the lowest. TP=2x ATR, SL=1x ATR. Confidence from momentum differential. Yield curve steepening/flattening play.',
   'bond_mean_reversion': 'Bond Mean Reversion: Bollinger Band mean-reversion on bond ETFs. Entry: price touches lower BB (BUY) or upper BB (SELL) with volume >0.9x avg. TP=mid-band, SL=1.5x BB width. Confidence from band penetration depth + volume. Bond ETFs tend to revert to mean more reliably than equities.',
-  'etf_sector_rotation': 'ETF Sector Rotation: Relative momentum rotation among 11 SPDR sector ETFs (XLF, XLE, XLK, etc.). Entry: go long top-3 sectors by 4-week relative momentum vs SPY. Rebalance weekly. TP=trailing 5% ATR, SL=3% ATR. Confidence from momentum persistence + breadth confirmation. Classic sector-rotation strategy from O'Neal (2000).',
+  'etf_sector_rotation': "ETF Sector Rotation: Relative momentum rotation among 11 SPDR sector ETFs (XLF, XLE, XLK, etc.). Entry: go long top-3 sectors by 4-week relative momentum vs SPY. Rebalance weekly. TP=trailing 5% ATR, SL=3% ATR. Confidence from momentum persistence + breadth confirmation. Classic sector-rotation strategy from O'Neal (2000).",
 
 };
 
