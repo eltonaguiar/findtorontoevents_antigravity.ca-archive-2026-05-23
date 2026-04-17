@@ -1,46 +1,77 @@
 {
-  "generated_at": "2026-04-17T13:40:03.061229+00:00",
+  "generated_at": "2026-04-17T14:36:37.095674+00:00",
   "metrics": {
     "total_non_crypto": 63,
-    "flagged_count": 2,
-    "pass_count": 61,
-    "pass_rate": 96.8,
-    "avg_confidence": 0.676,
-    "avg_risk_reward": 1.45,
+    "flagged_count": 5,
+    "pass_count": 58,
+    "pass_rate": 92.1,
+    "avg_confidence": 0.648,
+    "avg_risk_reward": 1.48,
     "direction_balance": {
-      "long": 26,
-      "short": 37,
-      "ratio": "26L/37S",
-      "pct_long": 41.3
+      "long": 27,
+      "short": 36,
+      "ratio": "27L/36S",
+      "pct_long": 42.9
     },
     "freshness_hours": 0.0,
     "coverage": {
       "stocks": 6,
       "forex": 37,
       "commodity": 16,
-      "equity": 4
+      "equity": 2,
+      "index": 2
     }
   },
   "flagged_picks": [
     {
-      "id": "multi_asset_cftc_cot_commercial_signal::CL=F::2026-04-17_1339",
+      "id": "multi_asset_cftc_cot_commercial_signal::CL=F::2026-04-17_1436",
       "symbol": "CL=F",
       "category": "commodity",
       "strategy": "cftc_cot_commercial_signal",
       "direction": "SHORT",
       "issues": [
-        "TP distance 22.4% exceeds commodity max 15.0%",
-        "SL distance 16.8% exceeds commodity max 10.0%"
+        "TP distance 22.9% exceeds commodity max 15.0%",
+        "SL distance 17.2% exceeds commodity max 10.0%"
       ]
     },
     {
-      "id": "multi_asset_futures_bb_mean_reversion::CT=F::2026-04-17_1339",
+      "id": "multi_asset_futures_bb_mean_reversion::YM=F::2026-04-17_1435",
+      "symbol": "YM=F",
+      "category": "index",
+      "strategy": "futures_bb_mean_reversion",
+      "direction": "SHORT",
+      "issues": [
+        "confidence 0.11 < 0.50 minimum"
+      ]
+    },
+    {
+      "id": "multi_asset_futures_bb_mean_reversion::RTY=F::2026-04-17_1435",
+      "symbol": "RTY=F",
+      "category": "index",
+      "strategy": "futures_bb_mean_reversion",
+      "direction": "SHORT",
+      "issues": [
+        "confidence 0.11 < 0.50 minimum"
+      ]
+    },
+    {
+      "id": "multi_asset_futures_bb_mean_reversion::CT=F::2026-04-17_1435",
       "symbol": "CT=F",
       "category": "commodity",
       "strategy": "futures_bb_mean_reversion",
       "direction": "SHORT",
       "issues": [
         "confidence 0.12 < 0.50 minimum"
+      ]
+    },
+    {
+      "id": "multi_asset_futures_bb_mean_reversion::SI=F::2026-04-17_1435",
+      "symbol": "SI=F",
+      "category": "commodity",
+      "strategy": "futures_bb_mean_reversion",
+      "direction": "SHORT",
+      "issues": [
+        "confidence 0.09 < 0.50 minimum"
       ]
     }
   ],
@@ -72,7 +103,7 @@
   },
   "multi_asset_mirror": {
     "path": "/home/runner/work/findtorontoevents_antigravity.ca/findtorontoevents_antigravity.ca/multi_asset/data/active_picks.json",
-    "total_picks": 49,
+    "total_picks": 46,
     "commodity_class_count": 16
   }
 }
