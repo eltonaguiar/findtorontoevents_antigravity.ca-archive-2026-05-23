@@ -48,17 +48,18 @@ class _VenueScraperBase(BaseScraper):
         if m:
             return m.group(1) + "T00:00:00Z"
 
-        # Long month
+        # Long month — noon UTC to keep Toronto calendar day correct
         for fmt in ["%B %d, %Y", "%b %d, %Y", "%B %d %Y", "%b %d %Y"]:
             try:
-                return datetime.strptime(date_str, fmt).isoformat() + "Z"
+                dt = datetime.strptime(date_str, fmt).replace(hour=12, minute=0, second=0)
+                return dt.isoformat() + "Z"
             except ValueError:
                 continue
 
-        # No year
+        # No year — noon UTC
         for fmt in ["%B %d", "%b %d"]:
             try:
-                dt = datetime.strptime(date_str, fmt).replace(year=datetime.now().year)
+                dt = datetime.strptime(date_str, fmt).replace(year=datetime.now().year, hour=12, minute=0, second=0)
                 return dt.isoformat() + "Z"
             except ValueError:
                 continue
