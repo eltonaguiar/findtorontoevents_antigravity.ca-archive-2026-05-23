@@ -964,6 +964,16 @@ BLOCKED_STRATEGIES = {
     # structurally negative-EV math. 53 picks, 43.4% WR, PF 0.52, total -88.3% PnL.
     # Removing this single strategy lifts crypto book WR by ~2pp and saves ~88 PnL pts.
     ("claude_gainer_1h", None),                # 53 picks, 43.4% WR, PF 0.52 (deepscan-4)
+    # 2026-04-17 11-strategy WR-drop subagent investigation:
+    # See updates/2026-04-17-eleven-strategies-decay-investigation.md
+    # volume_spike_breakout: 10.8% WR PF 0.136 n=37 full-history (per
+    # strategy_performance.json); 0% WR last 30d on n=4. Zero active. Already
+    # blocked on FOREX above; this extends to all asset classes.
+    ("volume_spike_breakout", None),           # 10.8% WR PF 0.136 (eleven-strategies)
+    # crypto_bayesian_regime_transition_momentum_v1: 32% WR n=47 BTCUSDT only.
+    # Both LONG and SHORT broken. Binomial-significant. Zero active. Estimated
+    # +30 PnL pts saved over next 30 days.
+    ("crypto_bayesian_regime_transition_momentum_v1", "CRYPTO"),
 }
 
 
@@ -1180,6 +1190,18 @@ BLOCKED_ASSET_STRATEGY_PAIRS = {
 #     current data shows 53.4% WR, +4.3% PnL (still slightly profitable)
 BLOCKED_DIRECTION_TRIPLES = {
     ("CRYPTO", "ml_crypto_predictor", "SHORT"),
+    # 2026-04-17 11-strategy WR-drop subagent (MUTATE recommendations).
+    # See updates/2026-04-17-eleven-strategies-decay-investigation.md
+    # quan_engine_swing LONG: 0% WR last 7d; sister to quan_engine_scalp which
+    # has same LONG-bias bleed (-83% PnL — see deepscan-1 + mutation MD).
+    # SHORT variant of quan_engine_swing remains profitable; keep direction-only.
+    ("CRYPTO", "quan_engine_swing", "LONG"),
+    # crypto_keltner_compression_expansion_v1 LONG = 17% WR -2.7% avg;
+    # SHORT = 55% WR +0.7%. Asymmetric edge — block LONG only.
+    ("CRYPTO", "crypto_keltner_compression_expansion_v1", "LONG"),
+    # keltner_compression_expansion_eth_v1 LONG = 27% WR -3.6%; SHORT 1/1 OK.
+    # Same Keltner family pattern as above.
+    ("CRYPTO", "keltner_compression_expansion_eth_v1", "LONG"),
 }
 
 # Single-axis kill list extension — 2026-04-17 forex bleed forensics.
