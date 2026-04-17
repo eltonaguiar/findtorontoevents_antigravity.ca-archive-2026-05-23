@@ -315,12 +315,12 @@
         "current_price": 1.4987
       },
       "enhanced_scoring": {
-        "enhanced_score": 70,
+        "enhanced_score": 71,
         "breakdown": {
           "base": 85,
           "rsi_overbought": 10,
           "bb_overbought": 5,
-          "ml_edge_blend": -30
+          "ml_edge_blend": -29
         },
         "validation": "high_conviction",
         "notes": [
@@ -455,6 +455,102 @@
       },
       "processed_at": "2026-04-17T16:40:00.362906+00:00",
       "ml_rank": 4
+    },
+    {
+      "id": "hyro-v2-xrp-bbsqueeze",
+      "rank": 4,
+      "asset_class": "CRYPTO",
+      "label": "XRP \u2014 BB Squeeze Breakout",
+      "symbol_hint": "XRPUSDT",
+      "direction": "BOTH",
+      "confidence_pct": 85,
+      "timeframe": "1H",
+      "strategy": "squeeze_breakout",
+      "backtest_grade": "A",
+      "backtest_stats": "+$947 PnL, PF 1.41, 40% WR, $279 max DD, 101 trades/6mo",
+      "thesis": "BB width at 40-bar low (squeeze) + volume breakout above upper/below lower BB + EMA50 trend confirmation. Captures explosive moves after low-vol compression.",
+      "entry_price": null,
+      "stop_loss": null,
+      "take_profit": null,
+      "status": "active",
+      "opened_at": null,
+      "closed_at": null,
+      "pnl_pct": null,
+      "sl_confirmed": false,
+      "stop_plan": "SL = 1.4\u00d7 ATR. Only fires when BB is in squeeze \u2014 avoids choppy conditions.",
+      "take_profit_plan": "TP = 2.2\u00d7 risk. Breakout targets are wider because squeeze precedes volatility expansion.",
+      "technical_indicators": {
+        "rsi": 60.03,
+        "macd": {
+          "macd": 0.1161,
+          "signal": 0.0971,
+          "histogram": 0.019,
+          "direction": "bullish"
+        },
+        "bollinger": {
+          "upper": 9.86,
+          "middle": 9.51,
+          "lower": 9.15,
+          "pct_b": 0.912,
+          "squeeze": false
+        },
+        "atr_pct": 2.061,
+        "volume": {
+          "ratio": 3.24,
+          "expansion": true,
+          "direction": "accumulation"
+        },
+        "trend": "strong_uptrend",
+        "sma_20": 9.51,
+        "sma_50": 9.36,
+        "current_price": 9.8
+      },
+      "enhanced_scoring": {
+        "enhanced_score": 70,
+        "breakdown": {
+          "base": 85,
+          "rsi_overbought": 10,
+          "bb_overbought": 5,
+          "ml_edge_blend": -30
+        },
+        "validation": "high_conviction",
+        "notes": [
+          "RSI overbought (bearish momentum)",
+          "Price at upper Bollinger Band"
+        ],
+        "warnings": [
+          "ML optimizer: F \u2014 weak edge (0.6)"
+        ]
+      },
+      "backtest": {
+        "status": "completed",
+        "win_rate": 26.9,
+        "avg_pnl": -0.77,
+        "total_trades": 160,
+        "wins": 43,
+        "losses": 115,
+        "avg_bars_held": 13.4
+      },
+      "short_term_entry": {
+        "entry_quality": 60,
+        "actionable": false,
+        "horizon": "4-24h",
+        "reasons": [
+          "rsi_rally_short",
+          "atr_in_tradeable_band",
+          "volume_confirmation",
+          "backtest_wr_weak"
+        ]
+      },
+      "ml_edge": {
+        "ml_score": 0.6,
+        "ml_grade": "F",
+        "ml_method": "ml",
+        "ml_boost_applied": true,
+        "ml_cross_strategy_match": true
+      },
+      "processed_at": "2026-04-17T15:53:39.313134+00:00",
+      "ml_rank": 5
     },
     {
       "id": "hyro-v2-sol-multiema",

@@ -38,6 +38,10 @@ jobs:
             exit 0
           fi
 
+          # 2026-04-17 host-guard: high blast radius (many .pine/.html files to root).
+          bash .github/scripts/assert_ftp_host.sh "$FTP_SERVER" reject 50webs
+          bash .github/scripts/assert_ftp_host.sh "$FTP_SERVER" reject ejaguiar
+
           sudo apt-get update -qq && sudo apt-get install -y -qq lftp > /dev/null 2>&1
 
           # torontoevent.net root is / (no subdirectory)

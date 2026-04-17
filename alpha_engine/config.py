@@ -1704,6 +1704,12 @@ STRATEGY_FAMILIES: dict[str, str] = {
     "vt_iwm_spy_ratio_mr_etf":               "mean_reversion",
     "vt_vix_spike_gld_long_etf":             "volatility",
     "vt_sol_btc_ratio_mr_crypto":            "mean_reversion",
+
+    # -----------------------------------------------------------------------
+    # Combined confidence strategy (combined_confidence_strategy.py)
+    # Blends copy-trader edge + prediction market probability
+    # -----------------------------------------------------------------------
+    "combined_confidence":                   "sentiment",
 }
 
 # ---------------------------------------------------------------------------

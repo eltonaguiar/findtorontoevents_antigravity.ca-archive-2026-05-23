@@ -1,6 +1,6 @@
 # Autonomous Trading Bot - Performance Report
 
-**Last Updated:** 2026-04-17 12:37:35 UTC
+**Last Updated:** 2026-04-17 16:35:14 UTC
 
 ## Portfolio Summary
 
@@ -8,7 +8,7 @@
 |--------|-------|
 | Initial Capital | $10,000.00 |
 | Current Equity | $10,000.00 |
-| Cash | $8,000.00 |
+| Cash | $6,000.00 |
 | Return | 0.00% |
 | Total Trades | 0 |
 | Win Rate | 0.0% |
@@ -17,11 +17,12 @@
 | Risk Per Trade | 2.0% |
 | Max Positions | 5 |
 
-## Open Positions (1)
+## Open Positions (2)
 
 | Symbol | Direction | Entry Price | Stop Loss | Take Profit | Strategy |
 |--------|-----------|-------------|-----------|-------------|----------|
-| SOL-USD | LONG | $88.31 | $86.54 | $93.61 | MomentumStrategy |
+| BTC-USD | SHORT | $78,104.00 | $79,666.08 | $73,417.76 | MeanReversion |
+| SOL-USD | LONG | $90.29 | $88.48 | $95.71 | MomentumStrategy |
 
 ---
 
