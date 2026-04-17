@@ -3690,6 +3690,16 @@ _PNL_PCT_CORRUPT_MIN_REPORTED = 20.0   # only check rows where |reported| > 20%
 _PNL_PCT_CORRUPT_MAX_IMPLIED = 1.0     # implied move must be < 1% to flag
 _PNL_PCT_CORRUPT_DIVERGENCE = 10.0     # reported / implied ratio must exceed this
 
+# Sane per-class price-move ceilings (per single closed trade).
+# Forex pairs and bond ETFs cannot move 50%+ in a swing window without the
+# row being corrupted (entry or exit price stamped wrong). Crypto can pump
+# 100%+ legitimately so it's exempt. Equity is rarely > 50% on a single
+# trade window — 50% catches obvious data errors without touching real
+# tail outcomes. Used by _pnl_pct_looks_corrupt as a class-aware sanity
+# check that catches entry/exit price corruption (a different failure mode
+# from the pip-as-percent pnl_pct corruption).
+_NON_CRYPTO_MAX_REASONABLE_MOVE_PCT = 50.0
+
 
 def _implied_move_pct(pick: dict) -> float | None:
     """Return signed pnl% implied by (entry, exit, direction), or None if unknown.
@@ -3744,6 +3754,36 @@ def _pnl_pct_looks_corrupt(pick: dict) -> bool:
     return abs(reported / implied) >= _PNL_PCT_CORRUPT_DIVERGENCE
 
 
+def _looks_like_crypto(pick: dict) -> bool:
+    """True if the pick is a crypto asset (broad, for class-aware sanity)."""
+    sym = str(pick.get("symbol", "") or "").upper()
+    if sym.endswith(("USDT", "USDC", "BUSD", "DAI", "TUSD", "USDP")):
+        return True
+    cat = str(pick.get("asset_class", "") or pick.get("category", "") or "").upper()
+    return cat in {"CRYPTO", "MEME"}
+
+
+def _price_move_corrupt_for_non_crypto(pick: dict) -> bool:
+    """Detect non-crypto rows whose entry/exit prices are inconsistent.
+
+    Catches a failure mode distinct from `_pnl_pct_looks_corrupt`:
+    upstream feeders sometimes stamp the wrong entry or exit price (e.g.
+    AUDUSD=X with `entry=0.715, exit=76430` — exit stamped as bps×price
+    or simply truncated). Such rows produce implied moves of 100x-10000x
+    that get propagated into the aggregate as catastrophic single-trade
+    contributions (one row contributed -106,700% to the forex aggregate).
+
+    Forex pairs cannot move 50%+ in a swing window. Equity rarely does.
+    Crypto can (legit pumps), so this rule is non-crypto only.
+    """
+    if _looks_like_crypto(pick):
+        return False
+    implied = _implied_move_pct(pick)
+    if implied is None:
+        return False
+    return abs(implied) > _NON_CRYPTO_MAX_REASONABLE_MOVE_PCT
+
+
 def _is_auto_expired_pick(pick: dict) -> bool:
     """Check if a closed pick is an auto-expired stale pick with no real outcome.
 
@@ -3794,6 +3834,14 @@ def _is_valid_resolved_pick(pick: dict) -> bool:
     # that confuse pips with percent — a single row can swing aggregate PF
     # by 100×. See _pnl_pct_looks_corrupt() above for thresholds.
     if _pnl_pct_looks_corrupt(pick):
+        return False
+
+    # Reject non-crypto rows whose entry/exit prices imply impossible moves
+    # (>50% on forex/equity). Catches a separate failure mode where the
+    # entry or exit price itself was stamped wrong (one AUDUSD=X row had
+    # exit=76430 vs entry=0.715, contributing -106,700% to forex aggregate).
+    # See _price_move_corrupt_for_non_crypto() above.
+    if _price_move_corrupt_for_non_crypto(pick):
         return False
 
     exit_reason = str(pick.get("exit_reason", "") or "").upper().strip()
