@@ -3353,7 +3353,7 @@
           }
         }
         var cardText = (card.textContent || '').toLowerCase();
-        if (cardText.includes('date unavailable') || cardText.includes('date tbd') || cardText.includes('tbd')) {
+        if (cardText.includes('date unavailable') || cardText.includes('date tbd')) {
           _isTBD = true;
         }
         if (_isTBD) {
@@ -3384,10 +3384,19 @@
         }
       }
       
-      // Past events filter — hide events whose date is before today
+      // Past events filter — hide events whose calendar date is before today.
+      // Compare date strings (YYYY-MM-DD) to avoid UTC→local timezone shift:
+      // e.g. "2026-04-17T00:00:00Z" is Apr 17 in UTC but Apr 16 8 PM EDT,
+      // which would incorrectly be filtered as "past" for Toronto users.
       if (shouldShow && eventData && eventData.date) {
-        var eventDate = new Date(eventData.date);
-        if (!isNaN(eventDate.getTime()) && eventDate < __todayStart) {
+        var _rawDate = String(eventData.date);
+        var _eventDateStr = _rawDate.length >= 10 ? _rawDate.substring(0, 10) : '';
+        var _todayStr = [
+          __todayStart.getFullYear(),
+          String(__todayStart.getMonth() + 1).padStart(2, '0'),
+          String(__todayStart.getDate()).padStart(2, '0')
+        ].join('-');
+        if (_eventDateStr && _eventDateStr < _todayStr) {
           shouldShow = false;
         }
       }
