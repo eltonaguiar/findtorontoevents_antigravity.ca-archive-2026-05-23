@@ -846,12 +846,12 @@ a:hover { text-decoration: underline; }
         <strong style="color:#22c55e">Crypto Confidence 0.85&ndash;0.90</strong> &mdash; the strongest single filter: <strong>82% WR</strong>, PF <strong>11.8</strong> (n from per-class audit). Crypto &gt;0.90 hits an overfit cliff (47% WR).<br>
         <strong style="color:#22c55e">Proven ML Strategies</strong> &mdash; 8 ML-enhanced strategies with n&ge;5, WR&gt;55%, PF&ge;1.5: <strong>79.4% WR</strong>, avg +<strong>0.08%</strong>, PF <strong>11.34</strong> (n=199). Top: DYDX 15m (95.5% WR), STRK 15m (95.2% WR), INJ 1d (95.0% WR), BNB 15m (89.5% WR).<br>
         <strong style="color:#22c55e">Proven + High Confidence Combo</strong> &mdash; PROVEN strategy + CONF 0.8&ndash;0.9: <strong>71.3% WR</strong>, avg +<strong>0.11%</strong>, PF <strong>13.21</strong> (n=94).<br>
-        <strong style="color:#fbbf24">R:R Sweet Spot</strong> &mdash; <span style="color:#22c55e">1.5&ndash;2.0</span> is the only profitable band (55.8% WR, PF 3.15, +0.05% avg). <span style="color:#ef4444">R:R &ge;2.0</span> is harmful (29.5% WR, -0.16% avg). <span style="color:#ef4444">R:R &lt;1.0</span> is catastrophic (25.2% WR, -0.28% avg).<br>
+        <strong style="color:#fbbf24">R:R Reality</strong> &mdash; <span style="color:#22c55e">R:R &lt;1.5</span> is the only profitable band (58.0% WR, PF 1.06, n=243). <span style="color:#ef4444">1.5&ndash;2.0</span> is losing (49.1% WR, -0.06% avg). <span style="color:#ef4444">R:R &ge;2.0</span> is catastrophic (29.1% WR, -0.17% avg, n=3,931). Wide R:R is the single biggest edge killer.<br>
         <strong style="color:#ef4444">Confidence is NOT global</strong> &mdash; FOREX peak is 0.75&ndash;0.80 only (49% WR); 0.70&ndash;0.75 is DANGER (25% WR). EQUITY is bipolar: &gt;0.90 works (67% WR) but 0.85&ndash;0.90 is the WORST bucket (20% WR). COMMODITY peak is 0.70&ndash;0.75 (48% WR). A single confidence threshold cannot work across asset classes.<br>
         <strong style="color:#ef4444">Direction = BUY</strong> &mdash; 3,909 picks, 28.9% WR, PF 0.38. <strong style="color:#22c55e">Direction = LONG</strong> &mdash; 441 picks, 54.9% WR, PF 3.14. (The winning cohort is signal_type=BUY + direction=LONG at 62.6% WR.)<br>
         <strong style="color:#ef4444">High-grade A/B</strong> &mdash; <strong>NOT</strong> an edge: 49.3% WR, PF 0.66, -0.08% avg (n=483).<br>
         <strong style="color:#94a3b8">Asset Class Edge</strong> &mdash; <span style="color:#22c55e">ML-Enhanced (crypto)</span> = 55.1% WR, PF 1.77. <span style="color:#ef4444">Quan Engine (crypto)</span> = 29.0% WR, PF 0.38. Non-crypto closed-book data is thin or unprofitable; size smaller or avoid.<br>
-        <span style="color:#94a3b8;display:block;margin-top:8px">Bottom line: For crypto, prioritize <em>ML-enhanced proven strategies</em> and <em>confidence 0.85&ndash;0.90</em>. Avoid quan_engine scalps, wide R:R, and BUY-only signals. For non-crypto, be aware that tile PnL is now cost-adjusted (net), which can flip the sign on thin edges.</span>
+        <span style="color:#94a3b8;display:block;margin-top:8px">Bottom line: For crypto, prioritize <em>ML-enhanced proven strategies</em>, <em>confidence &ge;0.8</em>, and <em>tight R:R &lt;1.5</em>. Avoid quan_engine scalps, wide R:R, and BUY-only signals. <strong>Non-crypto has zero verified edge</strong> (only 6 closed trades, all losing) &mdash; size to zero or avoid entirely.</span>
       </div>
 
       <h4 style="color:#fbbf24;margin:0 0 8px">Best Filter by Asset Class</h4>
@@ -966,7 +966,7 @@ a:hover { text-decoration: underline; }
   <button id="btn-export-all" style="background:linear-gradient(135deg,#b45309,#f59e0b);color:#fff;border:none;border-radius:6px;padding:6px 16px;font-weight:700;font-size:12px;cursor:pointer;letter-spacing:0.5px;text-transform:uppercase;margin-left:4px;" title="Export all picks (active + closed) to CSV">Export All (CSV)</button>
   <button id="btn-smart-picks" onclick="applySmartPicks()" style="background:linear-gradient(135deg,#f59e0b,#ef4444);color:#fff;border:none;border-radius:6px;padding:6px 14px;font-size:12px;font-weight:700;cursor:pointer;box-shadow:0 0 12px rgba(245,158,11,0.4);margin-left:4px" title="Smart Picks: filters active picks against the live curated feed (smart_picks_feed). Closed-pick analysis shows the underlying confluence/score fields are missing from most historical records, so the Smart Picks filter cannot be verified as an edge on closed data. Use it as a live signal overlay, not as a standalone edge filter.">&#x1F9E0; SMART PICKS</button>
   <button id="btn-verified-alpha" style="background:linear-gradient(135deg,#22d3ee,#0ea5e9);color:#04111f;border:none;border-radius:6px;padding:6px 14px;font-size:12px;font-weight:700;cursor:pointer;box-shadow:0 0 12px rgba(34,211,238,0.25);margin-left:4px" title="Filter Active Picks down to verified prediction-market and auditable pro-trader rows.">Verified Alpha</button>
-  <button id="btn-conviction-picks-hero" type="button" style="background:linear-gradient(135deg,#a855f7,#ec4899);color:#fff;border:none;border-radius:8px;padding:8px 20px;font-size:14px;font-weight:800;cursor:pointer;box-shadow:0 0 18px rgba(168,85,247,0.5),0 0 40px rgba(236,72,153,0.2);margin-left:6px;letter-spacing:0.5px;animation:pulse-glow 2s infinite" title="RECOMMENDED (all asset classes): Applies hc_filter.js gates + stamped S/A/B tier path. Does not restrict to crypto — Asset filter stays All. Purple row highlight = legacy elite crypto symbol+strategy overlay.">&#x1F525; HIGH CONVICTION &#x2B50;</button>
+  <button id="btn-conviction-picks-hero" type="button" style="background:linear-gradient(135deg,#a855f7,#ec4899);color:#fff;border:none;border-radius:8px;padding:8px 20px;font-size:14px;font-weight:800;cursor:pointer;box-shadow:0 0 18px rgba(168,85,247,0.5),0 0 40px rgba(236,72,153,0.2);margin-left:6px;letter-spacing:0.5px;animation:pulse-glow 2s infinite" title="RECOMMENDED (crypto / equity / forex only): Applies hc_filter.js gates + stamped tier path. Strict mode explicitly blocks COMMODITY, BOND, ETF, and FUTURES. Does not mean all asset classes have edge. Purple row highlight = legacy elite crypto symbol+strategy overlay.">&#x1F525; HIGH CONVICTION &#x2B50;</button>
   <style>@keyframes pulse-glow{0%,100%{box-shadow:0 0 18px rgba(168,85,247,0.5),0 0 40px rgba(236,72,153,0.2)}50%{box-shadow:0 0 24px rgba(168,85,247,0.7),0 0 50px rgba(236,72,153,0.35)}}</style>
   <label style="display:inline-flex;align-items:center;gap:4px;margin-left:8px;font-size:12px;color:var(--text-dim);cursor:pointer"><input type="checkbox" id="f-hide-no-price" checked onchange="if(typeof onFilterChange==='function')onFilterChange()">Hide No-Price</label>
   <button id="btn-clear-filters" style="background:var(--card);color:var(--text-dim);border:1px solid var(--border);border-radius:6px;padding:6px 12px;font-size:12px;cursor:pointer;margin-left:4px;">Clear All</button>
@@ -1170,14 +1170,14 @@ a:hover { text-decoration: underline; }
 
     <!-- -?-?-?-?-?-?-?-?-?-?-?-?-?-?-?-?-?-?-?-?-?-?-?-?-?-?-?-?-?-?-?-?-?-?-?-?-?-?-?-?-?-?-?-?-?-?-?-?-?-?-?-?-?-?-?-?-?-?-?-?-?-?-?-?-?-?-?
          WHAT MAKES A WINNER - Decile Test Results (2026-03-24)
-         Backtested on 1,927 closed picks. Spearman rank correlation + WR by decile.
+         Backtested on 4,503 closed picks (n varies by predictor: elite_score n=3,942, ml_score n=472). Spearman rank correlation + WR by percentile.
          -?-?-?-?-?-?-?-?-?-?-?-?-?-?-?-?-?-?-?-?-?-?-?-?-?-?-?-?-?-?-?-?-?-?-?-?-?-?-?-?-?-?-?-?-?-?-?-?-?-?-?-?-?-?-?-?-?-?-?-?-?-?-?-?-?-?-? -->
     <div id="decile-results-panel" style="margin-bottom:16px">
       <div style="background:var(--card);border:1px solid var(--border);border-radius:10px;overflow:hidden">
         <div onclick="var b=this.parentElement.querySelector('.decile-body');b.classList.toggle('collapsed');var h=this.querySelector('.decile-toggle-hint');if(h)h.innerHTML=b.classList.contains('collapsed')?'&#x25B6; click to expand':'&#x25BC; click to collapse'" style="padding:14px 18px;cursor:pointer;display:flex;align-items:center;justify-content:space-between;border-bottom:1px solid var(--border);background:linear-gradient(135deg,rgba(245,158,11,0.12),rgba(239,68,68,0.06))">
           <h3 style="margin:0;font-size:15px;color:#f59e0b;display:flex;align-items:center;gap:8px">
             <span style="font-size:18px">&#x1F3AF;</span> What Makes a Winner - Decile Test Results
-            <span style="font-size:10px;color:var(--text-dim);font-weight:400;background:var(--bg);padding:2px 8px;border-radius:4px">1,927 closed picks</span>
+            <span style="font-size:10px;color:var(--text-dim);font-weight:400;background:var(--bg);padding:2px 8px;border-radius:4px">4,503 closed picks</span>
           </h3>
           <span class="decile-toggle-hint" style="color:var(--text-dim);font-size:11px">&#x25B6; click to expand</span>
         </div>
@@ -1187,20 +1187,23 @@ a:hover { text-decoration: underline; }
           <div style="display:flex;gap:12px;margin-bottom:16px;flex-wrap:wrap">
             <div style="flex:1;min-width:200px;background:linear-gradient(135deg,rgba(34,197,94,0.12),rgba(34,197,94,0.04));border:1px solid rgba(34,197,94,0.3);border-radius:8px;padding:12px 16px;text-align:center">
               <div style="font-size:11px;color:var(--text-dim);text-transform:uppercase;letter-spacing:0.5px">Top 20% ml_score</div>
-              <div style="font-size:28px;font-weight:700;color:#22c55e;margin:4px 0">60% WR</div>
-              <div style="font-size:10px;color:#86efac">+4.2% avg PnL</div>
+              <div style="font-size:28px;font-weight:700;color:#22c55e;margin:4px 0">67.4% WR</div>
+              <div style="font-size:10px;color:#86efac">+0.073% avg PnL</div>
             </div>
             <div style="flex:0 0 40px;display:flex;align-items:center;justify-content:center;font-size:20px;color:var(--text-dim)">vs</div>
-            <div style="flex:1;min-width:200px;background:linear-gradient(135deg,rgba(239,68,68,0.12),rgba(239,68,68,0.04));border:1px solid rgba(239,68,68,0.3);border-radius:8px;padding:12px 16px;text-align:center">
+            <div style="flex:1;min-width:200px;background:linear-gradient(135deg,rgba(96,165,250,0.12),rgba(96,165,250,0.04));border:1px solid rgba(96,165,250,0.3);border-radius:8px;padding:12px 16px;text-align:center">
               <div style="font-size:11px;color:var(--text-dim);text-transform:uppercase;letter-spacing:0.5px">Bottom 20% ml_score (&lt;0.50)</div>
-              <div style="font-size:28px;font-weight:700;color:#ef4444;margin:4px 0">22% WR</div>
-              <div style="font-size:10px;color:#fca5a5">-8.14% avg PnL</div>
+              <div style="font-size:28px;font-weight:700;color:#60a5fa;margin:4px 0">64.9% WR</div>
+              <div style="font-size:10px;color:#93c5fd">+0.009% avg PnL</div>
             </div>
+          </div>
+          <div style="font-size:11px;color:var(--text-dim);margin-bottom:16px">
+            <strong>Note:</strong> ml_score relationship is non-monotonic and noisy (n=472). The bottom 20% is not a kill zone. The real edge comes from <em>strategy family</em> and <em>tight R:R</em>, not score deciles alone.
           </div>
 
           <!-- Predictor Ranking -->
           <h4 style="font-size:13px;color:var(--text);margin:0 0 8px 0;display:flex;align-items:center;gap:6px">
-            <span style="color:#f59e0b">&#x25B6;</span> Predictor Power Ranking <span style="font-size:10px;color:var(--text-dim)">(Spearman rho = rank correlation with win/loss outcome)</span>
+            <span style="color:#f59e0b">&#x25B6;</span> Predictor Power Ranking <span style="font-size:10px;color:var(--text-dim)">(Spearman rho vs realized PnL, n=4,503 where field exists)</span>
           </h4>
           <table style="width:100%;border-collapse:collapse;font-size:12px;margin-bottom:16px">
             <thead>
@@ -1217,38 +1220,37 @@ a:hover { text-decoration: underline; }
             <tbody>
               <tr style="border-bottom:1px solid var(--border);background:rgba(34,197,94,0.06)">
                 <td style="padding:6px 8px;font-weight:700;color:#f59e0b">&#x1F947; 1</td>
-                <td style="padding:6px 8px;font-weight:700">ml_score</td>
-                <td style="padding:6px 8px;color:#22c55e;font-weight:600">+0.33</td>
-                <td style="padding:6px 8px;color:#ef4444">32.5%</td>
-                <td style="padding:6px 8px;color:#22c55e;font-weight:600">60.0%</td>
-                <td style="padding:6px 8px;font-weight:700;color:#22c55e">27.5pp</td>
-                <td style="padding:6px 8px"><span style="background:rgba(34,197,94,0.15);color:#22c55e;padding:2px 8px;border-radius:4px;font-size:10px;font-weight:600">BEST PREDICTOR</span></td>
+                <td style="padding:6px 8px;font-weight:700">elite_score</td>
+                <td style="padding:6px 8px;color:#22c55e;font-weight:600">+0.127</td>
+                <td style="padding:6px 8px;color:#ef4444">34.7%</td>
+                <td style="padding:6px 8px;color:#22c55e;font-weight:600">38.4%</td>
+                <td style="padding:6px 8px;font-weight:700;color:#22c55e">3.7pp</td>
+                <td style="padding:6px 8px"><span style="background:rgba(34,197,94,0.15);color:#22c55e;padding:2px 8px;border-radius:4px;font-size:10px;font-weight:600">STRONG</span></td>
               </tr>
               <tr style="border-bottom:1px solid var(--border);background:rgba(34,197,94,0.03)">
                 <td style="padding:6px 8px;font-weight:700;color:#c0c0c0">&#x1F948; 2</td>
-                <td style="padding:6px 8px;font-weight:700">confidence</td>
-                <td style="padding:6px 8px;color:#22c55e;font-weight:600">+0.27</td>
-                <td style="padding:6px 8px;color:#ef4444">30.8%</td>
-                <td style="padding:6px 8px;color:#22c55e;font-weight:600">51.9%</td>
-                <td style="padding:6px 8px;font-weight:700;color:#22c55e">21.1pp</td>
-                <td style="padding:6px 8px"><span style="background:rgba(34,197,94,0.15);color:#22c55e;padding:2px 8px;border-radius:4px;font-size:10px;font-weight:600">STRONG</span></td>
+                <td style="padding:6px 8px;font-weight:700">ml_score</td>
+                <td style="padding:6px 8px;color:#f59e0b;font-weight:600">+0.087</td>
+                <td style="padding:6px 8px;color:#ef4444">63.1%</td>
+                <td style="padding:6px 8px;color:#22c55e;font-weight:600">62.7%</td>
+                <td style="padding:6px 8px;font-weight:700;color:#ef4444">-0.4pp</td>
+                <td style="padding:6px 8px"><span style="background:rgba(245,158,11,0.15);color:#f59e0b;padding:2px 8px;border-radius:4px;font-size:10px;font-weight:600">NOISY</span></td>
               </tr>
               <tr style="border-bottom:1px solid var(--border)">
                 <td style="padding:6px 8px;font-weight:700;color:#cd7f32">&#x1F949; 3</td>
-                <td style="padding:6px 8px;font-weight:700">elite_score</td>
-                <td style="padding:6px 8px;color:#f59e0b;font-weight:600">+0.012</td>
-                <td style="padding:6px 8px;color:#ef4444">28.0%</td>
-                <td style="padding:6px 8px;color:#eab308">39.4%</td>
-                <td style="padding:6px 8px;font-weight:700;color:#eab308">11.4pp</td>
-                <td style="padding:6px 8px"><span style="background:rgba(245,158,11,0.15);color:#f59e0b;padding:2px 8px;border-radius:4px;font-size:10px;font-weight:600">WEAK</span></td>
+                <td style="padding:6px 8px;font-weight:700">confidence</td>
+                <td style="padding:6px 8px;color:#ef4444;font-weight:600">-0.006</td>
+                <td style="padding:6px 8px;color:#22c55e">38.8%</td>
+                <td style="padding:6px 8px;color:#ef4444">23.1%</td>
+                <td style="padding:6px 8px;font-weight:700;color:#ef4444">-15.7pp</td>
+                <td style="padding:6px 8px"><span style="background:rgba(239,68,68,0.15);color:#ef4444;padding:2px 8px;border-radius:4px;font-size:10px;font-weight:600">RANDOM</span></td>
               </tr>
             </tbody>
           </table>
 
           <!-- Overconfidence Pattern -->
           <div style="background:rgba(245,158,11,0.08);border:1px solid rgba(245,158,11,0.3);border-radius:8px;padding:10px 14px;margin-bottom:16px;font-size:12px;color:#fbbf24">
-            <strong>&#x26A0; Overconfidence Pattern:</strong> D10 (top decile) underperforms D9 in both <code style="background:rgba(0,0,0,0.3);padding:1px 4px;border-radius:3px">confidence</code> and <code style="background:rgba(0,0,0,0.3);padding:1px 4px;border-radius:3px">ml_score</code>.
-            The highest-scoring picks are slightly worse than the second-highest tier. Extreme scores signal overconfidence, not edge.
+            <strong>&#x26A0; Calibration Warning:</strong> In this dataset, <code style="background:rgba(0,0,0,0.3);padding:1px 4px;border-radius:3px">confidence</code> is effectively random (Spearman -0.006). Higher-confidence picks do not win more. The only score with genuine predictive power is <code style="background:rgba(0,0,0,0.3);padding:1px 4px;border-radius:3px">elite_score</code> (+0.127), and even that spread is modest (3.7pp).
           </div>
 
           <!-- Actionable Cutoffs -->
@@ -1257,19 +1259,19 @@ a:hover { text-decoration: underline; }
           </h4>
           <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(250px,1fr));gap:10px;margin-bottom:16px">
             <div style="background:rgba(239,68,68,0.08);border:1px solid rgba(239,68,68,0.25);border-radius:8px;padding:10px 14px">
-              <div style="font-size:11px;color:#fca5a5;text-transform:uppercase;letter-spacing:0.5px;margin-bottom:4px">Kill Zone (auto-filtered)</div>
-              <div style="font-size:13px;color:var(--text)"><strong>ml_score &lt; 0.50</strong> (bottom 20th percentile)</div>
-              <div style="font-size:11px;color:var(--text-dim);margin-top:2px">22% WR | -8.14% avg PnL | <strong>auto-excluded from Smart Picks</strong></div>
+              <div style="font-size:11px;color:#fca5a5;text-transform:uppercase;letter-spacing:0.5px;margin-bottom:4px">Verified Kill Zone</div>
+              <div style="font-size:13px;color:var(--text)"><strong>R:R &ge; 2.0</strong> (wide targets)</div>
+              <div style="font-size:11px;color:var(--text-dim);margin-top:2px">29.1% WR | -0.17% avg | PF 0.39 (n=3,931) | <strong>the single biggest edge killer</strong></div>
             </div>
             <div style="background:rgba(245,158,11,0.08);border:1px solid rgba(245,158,11,0.25);border-radius:8px;padding:10px 14px">
               <div style="font-size:11px;color:#fde047;text-transform:uppercase;letter-spacing:0.5px;margin-bottom:4px">Caution Zone</div>
-              <div style="font-size:13px;color:var(--text)"><strong>confidence &lt; 0.55</strong> AND <strong>ml_score &lt; 0.55</strong></div>
-              <div style="font-size:11px;color:var(--text-dim);margin-top:2px">~31% WR | Needs strong regime + elite alignment to justify</div>
+              <div style="font-size:13px;color:var(--text)"><strong>quan_engine_scalp</strong> with any R:R</div>
+              <div style="font-size:11px;color:var(--text-dim);margin-top:2px">29.2% WR | PF 0.39 | dominates the book and drags aggregate WR down</div>
             </div>
             <div style="background:rgba(34,197,94,0.08);border:1px solid rgba(34,197,94,0.25);border-radius:8px;padding:10px 14px">
-              <div style="font-size:11px;color:#86efac;text-transform:uppercase;letter-spacing:0.5px;margin-bottom:4px">Sweet Spot</div>
-              <div style="font-size:13px;color:var(--text)"><strong>ml_score &ge; 0.65</strong> AND <strong>confidence 0.60-0.70</strong></div>
-              <div style="font-size:11px;color:var(--text-dim);margin-top:2px">~55-60% WR | Confidence 0.60-0.70 = empirical sweet spot (61% WR)</div>
+              <div style="font-size:11px;color:#86efac;text-transform:uppercase;letter-spacing:0.5px;margin-bottom:4px">Verified Sweet Spot</div>
+              <div style="font-size:13px;color:var(--text)"><strong>R:R &lt; 1.5</strong> AND <strong>confidence &gt; 0.75</strong></div>
+              <div style="font-size:11px;color:var(--text-dim);margin-top:2px">68.8% WR | PF 4.96 | n=48 | Only empirically-verified filter combo in the data</div>
             </div>
           </div>
 
