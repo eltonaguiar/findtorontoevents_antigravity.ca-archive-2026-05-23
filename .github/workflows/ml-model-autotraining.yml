@@ -40,17 +40,30 @@ jobs:
           token: ${{ secrets.GH_PAT || github.token }}
           fetch-depth: 0 # Full history for stats
       
+      # Free ~30GB of disk before installing heavy ML deps. xgboost (131MB) +
+      # nvidia-nccl-cu12 (293MB pulled by xgboost) + scipy/sklearn/lightgbm
+      # routinely caused "No space left on device" failures on GHA hosted
+      # runners (default ~14GB free). Fix per run #24565146388.
+      - name: Free disk space (heavy ML install)
+        run: |
+          df -h /
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL || true
+          sudo docker system prune -af --volumes 2>/dev/null || true
+          df -h /
+
       - name: Setup Python
         uses: actions/setup-python@v6
         with:
           update-environment: false
           python-version: '3.11'
           cache: 'pip'
-      
+
       - name: Install dependencies
         run: |
           python -m pip install --upgrade pip
-          pip install pandas numpy scikit-learn xgboost lightgbm joblib requests aiohttp
+          # --no-cache-dir prevents pip from keeping ~500MB of wheels around
+          # after install; we don't need them post-install
+          pip install --no-cache-dir pandas numpy scikit-learn xgboost lightgbm joblib requests aiohttp
       
       - name: Download existing models
         run: |
