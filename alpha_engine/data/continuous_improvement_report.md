@@ -1,19 +1,19 @@
 # Continuous Improvement Report
 
-Generated: 2026-04-17T07:56:24.146948+00:00
+Generated: 2026-04-17T08:56:04.015320+00:00
 
 ## Topline
-- Open positions: 108
-- Price coverage: 97.22%
-- Open average PnL: 36.1456%
-- Directional correctness: 62.86%
+- Open positions: 106
+- Price coverage: 97.17%
+- Open average PnL: 41.0111%
+- Directional correctness: 58.25%
 - Regime: CHOPPY
 
 ## Alerts
 - [CRITICAL] PORTFOLIO_DRAWDOWN_BREACH: Paper portfolio derivatives hit 10.15% drawdown
-- [HIGH] PEER_STALE: alpha_engine data is stale (31422.4m old)
-- [HIGH] PEER_STALE: copy_trader_intel data is stale (81.6m old)
-- [HIGH] PEER_STALE: paper_trading data is stale (59715.4m old)
+- [HIGH] PEER_STALE: alpha_engine data is stale (31482.0m old)
+- [HIGH] PEER_STALE: copy_trader_intel data is stale (141.3m old)
+- [HIGH] PEER_STALE: paper_trading data is stale (59775.1m old)
 - [HIGH] STRATEGY_DECAY: forex_rsi2_mean_reversion is a rehabilitation candidate (WR 0.0%, PF 99.99, Sharpe 0.0)
 - [MEDIUM] PEER_DIRECTION_CONFLICT: Peer systems disagree on AVAXUSDT ({'LONG': 5, 'SHORT': 3})
 
