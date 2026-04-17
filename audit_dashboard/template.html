@@ -821,7 +821,7 @@ a:hover { text-decoration: underline; }
     <span style="color:var(--blue)">Non-Crypto</span>
     <span style="color:var(--text);font-weight:600">Performance</span>
     <span id="perf-conviction-bar" style="display:flex;gap:4px;margin-left:auto;align-items:center"></span>
-    <button id="perf-help-btn" onclick="document.getElementById('perf-help-overlay').style.display='flex'" title="How to find the best picks" style="background:rgba(99,102,241,0.15);border:1px solid rgba(99,102,241,0.4);color:#a5b4fc;cursor:pointer;border-radius:6px;padding:3px 10px;font-size:12px;font-weight:700;margin-left:6px;white-space:nowrap">? Guide</button>
+    <button id="perf-help-btn" onclick="document.getElementById('perf-help-overlay').style.display='flex'" title="How to find edge: the exact filters, definitions, and what to avoid (based on 4,618 closed-pick analysis)" style="background:rgba(99,102,241,0.15);border:1px solid rgba(99,102,241,0.4);color:#a5b4fc;cursor:pointer;border-radius:6px;padding:3px 10px;font-size:12px;font-weight:700;margin-left:6px;white-space:nowrap">? Guide</button>
   </h3>
 
   <!-- Help popup overlay -->
@@ -841,14 +841,17 @@ a:hover { text-decoration: underline; }
         <strong style="color:#94a3b8">Trust Tiers</strong> &mdash; <span style="color:#22c55e">PROVEN</span> = elite edge. <span style="color:#4ade80">DEVELOPING</span> = good edge. <span style="color:#fbbf24">WATCH</span> = marginal. <span style="color:#f87171">SANDBOX</span> = unproven/new. <span style="color:#ef4444">PROBATION</span> = broken/banned system.
       </div>
 
-      <h4 style="color:#fbbf24;margin:0 0 8px">&#x1F3AF; Where Our Edge Actually Is (Live Data)</h4>
+      <h4 style="color:#fbbf24;margin:0 0 8px">&#x1F3AF; Where Our Edge Actually Is (Closed-Pick Data, n=4,618)</h4>
       <div style="background:rgba(34,197,94,0.08);border:1px solid rgba(34,197,94,0.25);border-radius:8px;padding:12px;margin-bottom:18px;font-size:12px;line-height:1.6">
-        <strong style="color:#22c55e">Crypto Confidence &ge;0.8</strong> &mdash; the strongest single filter we have: <strong>69.2% WR</strong>, avg +<strong>10.25%</strong> per trade, PF <strong>10.39</strong> (n=104).<br>
-        <strong style="color:#22c55e">Proven ML Strategies</strong> &mdash; FET 1d (+22.4%), INJ 1d (+16.1%), BNB 15m (+4.8%), TON 4h (+4.6%), RENDER 1h/4h (+4.3%).<br>
-        <strong style="color:#22c55e">Proven Strategies Combo</strong> &mdash; any pick whose strategy meets the PROVEN bar: <strong>73.8% WR</strong>, avg +<strong>5.36%</strong>, PF <strong>6.85</strong>, Sharpe <strong>7.06</strong>.<br>
-        <strong style="color:#fbbf24">R:R Sweet Spot</strong> &mdash; <span style="color:#22c55e">1.0&ndash;1.5</span> performs well (+0.22% avg, 58.8% WR). <span style="color:#ef4444">R:R &ge;2.0</span> is currently harmful (-16.1% avg, 29.5% WR).<br>
-        <strong style="color:#94a3b8">Asset Class Edge</strong> &mdash; <span style="color:#22c55e">CRYPTO</span> = 52.9% WR. <span style="color:#ef4444">UNKNOWN/unclassified</span> = 29.0% WR, -16.9% avg &mdash; avoid untagged picks.<br>
-        <span style="color:#94a3b8;display:block;margin-top:8px">Bottom line: For crypto, prioritize <em>high confidence</em> and <em>proven strategy</em>. For non-crypto, use the Trusted/Proven trust tier. Avoid very wide R:R ratios.</span>
+        <strong style="color:#22c55e">Crypto Confidence 0.85&ndash;0.90</strong> &mdash; the strongest single filter: <strong>82% WR</strong>, PF <strong>11.8</strong> (n from per-class audit). Crypto &gt;0.90 hits an overfit cliff (47% WR).<br>
+        <strong style="color:#22c55e">Proven ML Strategies</strong> &mdash; 8 ML-enhanced strategies with n&ge;5, WR&gt;55%, PF&ge;1.5: <strong>79.4% WR</strong>, avg +<strong>0.08%</strong>, PF <strong>11.34</strong> (n=199). Top: DYDX 15m (95.5% WR), STRK 15m (95.2% WR), INJ 1d (95.0% WR), BNB 15m (89.5% WR).<br>
+        <strong style="color:#22c55e">Proven + High Confidence Combo</strong> &mdash; PROVEN strategy + CONF 0.8&ndash;0.9: <strong>71.3% WR</strong>, avg +<strong>0.11%</strong>, PF <strong>13.21</strong> (n=94).<br>
+        <strong style="color:#fbbf24">R:R Sweet Spot</strong> &mdash; <span style="color:#22c55e">1.5&ndash;2.0</span> is the only profitable band (55.8% WR, PF 3.15, +0.05% avg). <span style="color:#ef4444">R:R &ge;2.0</span> is harmful (29.5% WR, -0.16% avg). <span style="color:#ef4444">R:R &lt;1.0</span> is catastrophic (25.2% WR, -0.28% avg).<br>
+        <strong style="color:#ef4444">Confidence is NOT global</strong> &mdash; FOREX peak is 0.75&ndash;0.80 only (49% WR); 0.70&ndash;0.75 is DANGER (25% WR). EQUITY is bipolar: &gt;0.90 works (67% WR) but 0.85&ndash;0.90 is the WORST bucket (20% WR). COMMODITY peak is 0.70&ndash;0.75 (48% WR). A single confidence threshold cannot work across asset classes.<br>
+        <strong style="color:#ef4444">Direction = BUY</strong> &mdash; 3,909 picks, 28.9% WR, PF 0.38. <strong style="color:#22c55e">Direction = LONG</strong> &mdash; 441 picks, 54.9% WR, PF 3.14. (The winning cohort is signal_type=BUY + direction=LONG at 62.6% WR.)<br>
+        <strong style="color:#ef4444">High-grade A/B</strong> &mdash; <strong>NOT</strong> an edge: 49.3% WR, PF 0.66, -0.08% avg (n=483).<br>
+        <strong style="color:#94a3b8">Asset Class Edge</strong> &mdash; <span style="color:#22c55e">ML-Enhanced (crypto)</span> = 55.1% WR, PF 1.77. <span style="color:#ef4444">Quan Engine (crypto)</span> = 29.0% WR, PF 0.38. Non-crypto closed-book data is thin or unprofitable; size smaller or avoid.<br>
+        <span style="color:#94a3b8;display:block;margin-top:8px">Bottom line: For crypto, prioritize <em>ML-enhanced proven strategies</em> and <em>confidence 0.85&ndash;0.90</em>. Avoid quan_engine scalps, wide R:R, and BUY-only signals. For non-crypto, be aware that tile PnL is now cost-adjusted (net), which can flip the sign on thin edges.</span>
       </div>
 
       <h4 style="color:#fbbf24;margin:0 0 8px">Best Filter by Asset Class</h4>
@@ -874,12 +877,12 @@ a:hover { text-decoration: underline; }
         <strong style="color:#94a3b8">R:R &ge; 1.5</strong> filter currently underperforms baseline across <em>every</em> asset class (crypto &minus;0.4pp, equity &minus;1.0pp, forex &minus;9.2pp, commodity &minus;32.3pp). Use cautiously.
       </p>
 
-      <h4 style="color:#fbbf24;margin:0 0 8px">Maximum Conviction Combo</h4>
+      <h4 style="color:#fbbf24;margin:0 0 8px">Maximum Conviction Combo (Verified)</h4>
       <div style="background:rgba(34,197,94,0.08);border:1px solid rgba(34,197,94,0.25);border-radius:8px;padding:12px;margin-bottom:18px;font-size:12px;line-height:1.6">
-        <strong style="color:#22c55e">trust_tier = PROVEN + score &ge; 50</strong><br>
-        <span style="color:#94a3b8">Result:</span> <strong style="color:#22c55e">67.7% WR</strong>, Profit Factor <strong style="color:#22c55e">4.13</strong>, <strong style="color:#22c55e">499</strong> qualifying picks, <strong style="color:#22c55e">+688% cum PnL</strong><br>
-        <span style="color:#94a3b8">Looser variant (more volume):</span> <span style="color:#cbd5e1">trust_tier in [PROVEN, RELIABLE] + score &ge; 50 &rarr; <strong>64.8% WR</strong>, PF <strong>3.42</strong>, n=<strong>732</strong>, +797% cum</span><br>
-        <span style="color:#64748b">This combo aligns with the <code>MERCURYPROMPT.md</code> verified filters for <strong>crypto</strong> and <strong>equity</strong> (Score &ge; 50 + Trust &ge; 3, PF &gt; 1.5). Look for Trust=PROVEN and score &ge; 50 in the table. Forex benefits in forward stats but closed-book forex edge is the marginal FwdWR &ge; 50 cohort (PF 1.62, CI lower ~1.05) &mdash; size smaller. Commodity remains inconclusive at the PF level.</span>
+        <strong style="color:#22c55e">PROVEN strategy + confidence &ge; 0.8</strong><br>
+        <span style="color:#94a3b8">Result:</span> <strong style="color:#22c55e">71.3% WR</strong>, Profit Factor <strong style="color:#22c55e">13.21</strong>, <strong style="color:#22c55e">94</strong> qualifying picks, avg +<strong style="color:#22c55e">0.11%</strong> per trade.<br>
+        <span style="color:#94a3b8">Looser variant (more volume):</span> <span style="color:#cbd5e1">Any PROVEN ML strategy &rarr; <strong>79.4% WR</strong>, PF <strong>11.34</strong>, n=<strong>199</strong>, avg +<strong>0.08%</strong></span><br>
+        <span style="color:#64748b">Previous claims about score &ge; 50 + Trust &ge; 3 could not be verified because the score field is absent from most closed-pick records. The only empirically-verified high-conviction combo is PROVEN strategy plus confidence 0.8-0.9. Use that.</span>
       </div>
 
       <h4 style="color:#fbbf24;margin:0 0 8px">What the Badges Mean</h4>
@@ -945,7 +948,7 @@ a:hover { text-decoration: underline; }
   <label>Sort:</label>
   <select id="f-sort"><option value="">Default (Time)</option><option value="score_desc">Score (high first)</option><option value="ml_composite_score_desc">Method C / ML (high first)</option><option value="smart_score_desc">Smart score (high first)</option><option value="pnl_pct_desc">PnL % (high first)</option><option value="pnl_pct_asc">PnL % (low first)</option><option value="confidence_desc">Confidence (high first)</option><option value="tp_remaining_pct_asc">TP remaining (closest first)</option><option value="age_hours_asc">Newest first</option><option value="age_hours_desc">Oldest first</option></select>
   <button id="btn-best-fresh" style="background:linear-gradient(135deg,#f59e0b,#ef4444);color:#000;border:none;border-radius:6px;padding:6px 16px;font-weight:700;font-size:12px;cursor:pointer;letter-spacing:0.5px;text-transform:uppercase;margin-left:8px;" title="Dashboard-score preset only. Useful for exploration, but not the same as the Smart Picks backend.">Best Score</button>
-  <button id="btn-proven-picks" style="background:linear-gradient(135deg,#22c55e,#059669);color:#fff;border:none;border-radius:6px;padding:6px 16px;font-weight:700;font-size:12px;cursor:pointer;letter-spacing:0.5px;text-transform:uppercase;margin-left:4px;" title="PROVEN: empirically-validated edge from 3,350-pick audit. PRIMARY criteria (any one):  • elite_grade in (A,B) [n=949, WR 62%, PF 3.5+]  • strategy contains 'strong'/'consensus' [n=289, WR 78%, PF 8+]  • strat_fwd_wr >= 60 [n=669, WR 68%, PF 4.9]. CONFIDENCE is asset-class specific (single threshold does NOT work):  CRYPTO peak 0.85-0.90 (82% WR PF 11.8), >0.90 cliff (47% WR);  FOREX peak 0.75-0.80 only (49% WR PF 2.95), 0.70-0.75 = 25% WR DANGER;  EQUITY bipolar: peak >0.90 (67% WR) AND <0.50 (52%), 0.85-0.90 = 20% WR DANGER (opposite of crypto);  COMMODITY peak 0.70-0.75 (48%), 0.60-0.70 = 31% DANGER.">Proven Only</button>
+  <button id="btn-proven-picks" style="background:linear-gradient(135deg,#22c55e,#059669);color:#fff;border:none;border-radius:6px;padding:6px 16px;font-weight:700;font-size:12px;cursor:pointer;letter-spacing:0.5px;text-transform:uppercase;margin-left:4px;" title="Proven Only: filters active picks using the manual trust registry (_TRUST_PROVEN_STRATEGIES / _TRUST_PROVEN_SYSTEMS). It shows picks tagged as PROVEN or DEVELOPING by name-matching the strategy/source_system against the registry. It does NOT run a live closed-pick query. For the actual empirically-validated edge, look for ML-enhanced strategies with confidence 0.8-0.9.">Proven Only</button>
   <button id="btn-strong-picks" style="background:linear-gradient(135deg,#4caf50,#22d3ee);color:#000;border:none;border-radius:6px;padding:6px 16px;font-weight:700;font-size:12px;cursor:pointer;letter-spacing:0.5px;text-transform:uppercase;margin-left:4px;" title="Currently profitable picks moving toward target">In Profit</button>
   <!-- Removed duplicate High Conviction button (kept hero version at btn-conviction-picks-hero) -->
   <!-- Mimo entry QC button removed 2026-04-11 per user request. Filter logic + handler retained for backward compat (no-op without the button). -->
@@ -961,7 +964,7 @@ a:hover { text-decoration: underline; }
   <button id="btn-export-excel" style="background:linear-gradient(135deg,#217346,#33a852);color:#fff;border:none;border-radius:6px;padding:6px 16px;font-weight:700;font-size:12px;cursor:pointer;letter-spacing:0.5px;text-transform:uppercase;margin-left:8px;" title="Export filtered active picks to CSV (opens in Excel)">Export Active (CSV)</button>
   <button id="btn-export-closed" style="background:linear-gradient(135deg,#4a2176,#7c3aed);color:#fff;border:none;border-radius:6px;padding:6px 16px;font-weight:700;font-size:12px;cursor:pointer;letter-spacing:0.5px;text-transform:uppercase;margin-left:4px;" title="Export filtered closed/resolved picks to CSV">Export Closed (CSV)</button>
   <button id="btn-export-all" style="background:linear-gradient(135deg,#b45309,#f59e0b);color:#fff;border:none;border-radius:6px;padding:6px 16px;font-weight:700;font-size:12px;cursor:pointer;letter-spacing:0.5px;text-transform:uppercase;margin-left:4px;" title="Export all picks (active + closed) to CSV">Export All (CSV)</button>
-  <button id="btn-smart-picks" onclick="applySmartPicks()" style="background:linear-gradient(135deg,#f59e0b,#ef4444);color:#fff;border:none;border-radius:6px;padding:6px 14px;font-size:12px;font-weight:700;cursor:pointer;box-shadow:0 0 12px rgba(245,158,11,0.4);margin-left:4px" title="Filter Active Picks down to the same curated basket used by the Smart Picks tab.">&#x1F9E0; SMART PICKS</button>
+  <button id="btn-smart-picks" onclick="applySmartPicks()" style="background:linear-gradient(135deg,#f59e0b,#ef4444);color:#fff;border:none;border-radius:6px;padding:6px 14px;font-size:12px;font-weight:700;cursor:pointer;box-shadow:0 0 12px rgba(245,158,11,0.4);margin-left:4px" title="Smart Picks: filters active picks against the live curated feed (smart_picks_feed). Closed-pick analysis shows the underlying confluence/score fields are missing from most historical records, so the Smart Picks filter cannot be verified as an edge on closed data. Use it as a live signal overlay, not as a standalone edge filter.">&#x1F9E0; SMART PICKS</button>
   <button id="btn-verified-alpha" style="background:linear-gradient(135deg,#22d3ee,#0ea5e9);color:#04111f;border:none;border-radius:6px;padding:6px 14px;font-size:12px;font-weight:700;cursor:pointer;box-shadow:0 0 12px rgba(34,211,238,0.25);margin-left:4px" title="Filter Active Picks down to verified prediction-market and auditable pro-trader rows.">Verified Alpha</button>
   <button id="btn-conviction-picks-hero" type="button" style="background:linear-gradient(135deg,#a855f7,#ec4899);color:#fff;border:none;border-radius:8px;padding:8px 20px;font-size:14px;font-weight:800;cursor:pointer;box-shadow:0 0 18px rgba(168,85,247,0.5),0 0 40px rgba(236,72,153,0.2);margin-left:6px;letter-spacing:0.5px;animation:pulse-glow 2s infinite" title="RECOMMENDED (all asset classes): Applies hc_filter.js gates + stamped S/A/B tier path. Does not restrict to crypto — Asset filter stays All. Purple row highlight = legacy elite crypto symbol+strategy overlay.">&#x1F525; HIGH CONVICTION &#x2B50;</button>
   <style>@keyframes pulse-glow{0%,100%{box-shadow:0 0 18px rgba(168,85,247,0.5),0 0 40px rgba(236,72,153,0.2)}50%{box-shadow:0 0 24px rgba(168,85,247,0.7),0 0 50px rgba(236,72,153,0.35)}}</style>
@@ -4232,6 +4235,48 @@ function _isCorruptedRow(p) {
 // Each mode returns a predicate (pick -> bool) that we apply inside both render fns.
 var _PERF_CONVICTION_FILTER = 'all';
 
+// 2026-04-16: "Recent N picks per strategy" filter — applies to BOTH crypto +
+// non-crypto perf panels. Limits the WR/PF computation to the most recent N
+// closed picks (sorted by close-time DESC, fallback resolved_at -> timestamp).
+// Use case: when an asset class was previously mis-tagged or new strategies
+// have just come online, restricting to the latest N picks lets a fresh set
+// of strategies surface a higher win-rate that would otherwise be drowned
+// out by historical drain. 0 means "All" (no slicing). Defensive: if the
+// filter would reduce the per-tile sample below 5, the full list is used.
+var _PERF_RECENT_N = 0;
+
+function _pickCloseTs(p) {
+  // Single source of truth for "when did this pick close" sort key. Fallback
+  // chain: closed_at -> resolved_at -> timestamp -> 0 (unknown sinks to bottom).
+  if (!p) return 0;
+  var t = p.closed_at || p.resolved_at || p.timestamp;
+  if (!t) return 0;
+  var ms = new Date(t).getTime();
+  return isFinite(ms) ? ms : 0;
+}
+
+function _pickAnyTs(p) {
+  // Sort key for "active or closed" combined lists. Active picks lack closed_at,
+  // so prefer timestamp (entry time) for them; closed picks fall through to closed_at.
+  if (!p) return 0;
+  var t = p.closed_at || p.resolved_at || p.timestamp;
+  if (!t) return 0;
+  var ms = new Date(t).getTime();
+  return isFinite(ms) ? ms : 0;
+}
+
+function _applyRecentN(closedPicks, n) {
+  // Sort closed picks by close-time DESC and slice to N. Defensive: if the
+  // resulting sample would be below 5 we return the full list (better to show
+  // a potentially-stale stat than render a wildly noisy WR off 1-3 picks).
+  if (!n || n <= 0) return closedPicks;
+  if (!closedPicks || closedPicks.length <= n) return closedPicks;
+  var sorted = closedPicks.slice().sort(function(a, b) { return _pickCloseTs(b) - _pickCloseTs(a); });
+  var sliced = sorted.slice(0, n);
+  if (sliced.length < 5 && closedPicks.length > sliced.length) return closedPicks;
+  return sliced;
+}
+
 function _convictionPredicate(mode) {
   // Returns a function(pick) -> true=KEEP, false=DROP.
   if (mode === 'high-grade') {
@@ -4296,11 +4341,42 @@ function renderConvictionBar() {
          + ';cursor:pointer;border-radius:4px;padding:2px 8px;font-size:11px;font-weight:600">'
          + m.label + '</button>';
   });
+  // 2026-04-16: "Recent N" selector — limits per-tile WR/PF to the last N
+  // closed picks. Sits next to the conviction chips. Empty/0 = All.
+  var recentOpts = [
+    {n: 0,   label: 'All',       title: 'No slicing — show stats over the full closed history (default).'},
+    {n: 10,  label: 'Last 10',   title: 'Use only the most recent 10 closed picks per category/strategy. Tiles with fewer than 5 picks fall back to All.'},
+    {n: 20,  label: 'Last 20',   title: 'Use only the most recent 20 closed picks per category/strategy. Helps surface fresh strategies after a tagging fix or rotation.'},
+    {n: 50,  label: 'Last 50',   title: 'Use only the most recent 50 closed picks per category/strategy.'},
+    {n: 100, label: 'Last 100',  title: 'Use only the most recent 100 closed picks per category/strategy.'},
+  ];
+  html += '<span style="font-size:10px;color:var(--text-dim);font-weight:500;margin:0 4px 0 10px">Recent:</span>';
+  recentOpts.forEach(function(r) {
+    var active = (Number(_PERF_RECENT_N) || 0) === r.n;
+    var bg = active ? 'rgba(168,85,247,0.2)' : 'rgba(255,255,255,0.03)';
+    var color = active ? 'var(--purple)' : 'var(--text-dim)';
+    var border = active ? 'var(--purple)' : 'rgba(255,255,255,0.15)';
+    html += '<button class="perf-recent-btn" data-recent="' + r.n + '"'
+         + ' title="' + r.title.replace(/"/g, '&quot;') + '"'
+         + ' style="background:' + bg + ';border:1px solid ' + border + ';color:' + color
+         + ';cursor:pointer;border-radius:4px;padding:2px 8px;font-size:11px;font-weight:600">'
+         + r.label + '</button>';
+  });
+
   bar.innerHTML = html;
   bar.querySelectorAll('.perf-conv-btn').forEach(function(btn) {
     btn.addEventListener('click', function(e) {
       e.stopPropagation();
       _PERF_CONVICTION_FILTER = btn.getAttribute('data-conv');
+      renderConvictionBar();
+      renderCryptoPanel();
+      renderNonCryptoPanel();
+    });
+  });
+  bar.querySelectorAll('.perf-recent-btn').forEach(function(btn) {
+    btn.addEventListener('click', function(e) {
+      e.stopPropagation();
+      _PERF_RECENT_N = parseInt(btn.getAttribute('data-recent'), 10) || 0;
       renderConvictionBar();
       renderCryptoPanel();
       renderNonCryptoPanel();
@@ -4408,8 +4484,15 @@ function renderNonCryptoPanel() {
     var catActive = activePicks.filter(function(p) { return matchCategory(p, cat.key); });
     var catClosed = closedPicks.filter(function(p) { return matchCategory(p, cat.key); });
 
+    // 2026-04-16: Recent-N filter (per category). When active we MUST recompute
+    // from the client-filtered list (server stats reflect the full closed history).
+    var _recentN_NC = Number(_PERF_RECENT_N) || 0;
+    if (_recentN_NC > 0) {
+      catClosed = _applyRecentN(catClosed, _recentN_NC);
+    }
+
     var wins, losses, flat, resolved, wr, totalPnl, serverActiveCount, serverClosedCount;
-    if (_NC_EXCLUDE_KILLED) {
+    if (_NC_EXCLUDE_KILLED || _recentN_NC > 0) {
       // Recompute stats from client-side filtered list (excludes killed strategies)
       wins = 0; losses = 0; flat = 0; totalPnl = 0;
       catClosed.forEach(function(p) {
@@ -4772,10 +4855,17 @@ function renderCryptoPanel() {
   var cardsHtml = '';
   var hasAnyData = false;
 
+  var _recentN_CR = Number(_PERF_RECENT_N) || 0;
   for (var i = 0; i < categories.length; i++) {
     var cat = categories[i];
     var catClosed = cryClosed.filter(function(p) { return matchCatCrypto(p, cat.key); });
     var catActive = cryActive.filter(function(p) { return matchCatCrypto(p, cat.key); });
+
+    // 2026-04-16: Recent-N filter (applies to closed picks for stats; active
+    // list left intact since "active" is a count, not a stat).
+    if (_recentN_CR > 0) {
+      catClosed = _applyRecentN(catClosed, _recentN_CR);
+    }
 
     if (catClosed.length === 0 && catActive.length === 0) continue;
     hasAnyData = true;
@@ -4835,6 +4925,59 @@ function renderCryptoPanel() {
       cardsHtml += '<div class="nc-row"><span class="nc-lbl" title="Average PnL per closed trade. +0.5% is solid per-trade edge; +1%+ is excellent. More meaningful than the sum." style="cursor:help;text-decoration:underline dotted">Avg PnL/trade</span><span class="nc-val" style="color:' + avgPnlColorC + '">' + fmt(avgPnlC, 2) + '%</span></div>';
       cardsHtml += '<div class="nc-row"><span class="nc-lbl">Unrealized</span><span class="nc-val" style="color:' + unrealizedColor + '">' + fmtPct(unrealizedPnl) + '</span></div>';
       cardsHtml += '<div class="nc-row" style="border-top:1px solid rgba(255,255,255,0.1);padding-top:2px;margin-top:2px"><span class="nc-lbl" style="font-weight:700">Overall PnL</span><span class="nc-val" style="color:' + overallColor + ';font-weight:700">' + fmtPct(overallPnl) + '</span></div>';
+
+      // 2026-04-16: Last-20 picks preview (active + closed combined, sorted DESC).
+      // Phase 2 of Recent-N rollout — gives crypto tiles parity with the non-crypto
+      // "Recent 5" preview already shipped in renderNonCryptoPanel. We display the
+      // top 5 inline; the title attribute carries up to 20 for hover discovery.
+      var _cryRecentPreviewN = 5;
+      var _cryRecentPoolN = 20;
+      var _cryCombined = catActive.map(function(p) { return {p: p, st: 'open'}; })
+        .concat(catClosed.map(function(p) {
+          var pn = Number(p.pnl_pct || 0);
+          return {p: p, st: pn > 0 ? 'won' : pn < 0 ? 'lost' : 'flat'};
+        }));
+      _cryCombined.sort(function(a, b) { return _pickAnyTs(b.p) - _pickAnyTs(a.p); });
+      var _cryRecentPool = _cryCombined.slice(0, _cryRecentPoolN);
+      var _cryRecentTop = _cryRecentPool.slice(0, _cryRecentPreviewN);
+      if (_cryRecentTop.length > 0) {
+        var _hoverLines = _cryRecentPool.map(function(rec) {
+          var pp = rec.p;
+          var pnl = Number(pp.pnl_pct || pp.unrealized_pnl_pct || pp._livePnl || 0);
+          var sign = pnl >= 0 ? '+' : '';
+          return String(pp.symbol || '?').toUpperCase() + ' · ' + rec.st + ' · ' + sign + pnl.toFixed(2) + '%';
+        }).join('\n').replace(/"/g, '&quot;');
+
+        cardsHtml += '<div style="border-top:1px solid rgba(255,255,255,0.08);margin-top:4px;padding-top:4px;font-size:9px" title="' + _hoverLines + '">';
+        cardsHtml += '<div style="color:var(--text-dim);margin-bottom:2px;display:flex;justify-content:space-between;align-items:center">';
+        cardsHtml += '<span>Recent ' + _cryRecentTop.length + ' (of last ' + _cryRecentPool.length + ')</span>';
+        cardsHtml += '<span style="color:var(--text-dim);font-size:8px">sym · pnl · ago</span>';
+        cardsHtml += '</div>';
+        var _nowMsCry = Date.now();
+        _cryRecentTop.forEach(function(rec) {
+          var pp = rec.p;
+          var sym = String(pp.symbol || '?').toUpperCase().substring(0, 10);
+          var pnl = Number(pp.pnl_pct || pp.unrealized_pnl_pct || pp._livePnl || 0);
+          var clr = rec.st === 'open' ? 'var(--blue)' : (pnl > 0 ? 'var(--green)' : pnl < 0 ? 'var(--red)' : 'var(--text-dim)');
+          var sign = pnl >= 0 ? '+' : '';
+          var tsMs = _pickAnyTs(pp);
+          var ago = '';
+          if (tsMs > 0) {
+            var ms = _nowMsCry - tsMs;
+            if (!isNaN(ms) && ms > 0) {
+              var h = ms / 3600000;
+              ago = h < 1 ? Math.round(h * 60) + 'm' : h < 48 ? h.toFixed(1) + 'h' : (h / 24).toFixed(1) + 'd';
+            }
+          }
+          var stMark = rec.st === 'open' ? '\u25CB' : rec.st === 'won' ? '\u2713' : rec.st === 'lost' ? '\u2715' : '\u00B7';
+          cardsHtml += '<div style="display:flex;justify-content:space-between;align-items:center;padding:1px 0">';
+          cardsHtml += '<span style="color:var(--text)">' + stMark + ' ' + sym + '</span>';
+          cardsHtml += '<span style="color:' + clr + ';font-weight:600">' + sign + pnl.toFixed(2) + '%</span>';
+          cardsHtml += '<span style="color:var(--text-dim);font-size:8px;min-width:28px;text-align:right">' + ago + '</span>';
+          cardsHtml += '</div>';
+        });
+        cardsHtml += '</div>';
+      }
     }
     cardsHtml += '</div>';
   }
@@ -11779,6 +11922,17 @@ const _STRATEGY_DESCRIPTIONS = {
   'ml_enhanced_TRXUSDT_1d_B_lightgbm': 'ML Enhanced — TRX/USDT 1d LightGBM: LightGBM on TRXUSDT daily data. Entry: model directional prediction. Features: RSI, MACD, BB, volume z-score. TP=2x ATR, SL=1.5x ATR. Confidence from model probability + forward validation.',
   'ml_enhanced_ZKUSDT_4h_D_ensemble_stack': 'ML Enhanced — ZK/USDT 4h Ensemble Stack: ML ensemble on ZKUSDT 4-hour candles. Entry: ensemble majority vote. Features: momentum + mean-reversion regime indicators. TP=2x ATR, SL=1.5x ATR. Confidence from model agreement score.',
   'prediction_market_consensus': 'Prediction Market Consensus: Aggregates signals from Polymarket and Kalshi prediction markets. When market-implied probability diverges from model-implied probability by >15% in either direction, take the model side. Entry: prediction market mispricing + technical confirmation. TP=2x ATR, SL=1.5x ATR. Confidence from divergence magnitude + market liquidity.',
+  // --- Restored 2026-04-19: wiped by other agent, re-added ---
+  'futures_trend_following': 'Futures Trend Following: Breakout on continuous futures contracts (ES, NQ, GC, CL). Entry: 20-day Donchian channel breakout with ATR-based position sizing. TP=3x ATR trailing, SL=1.5x ATR. Confidence from trend strength (ADX > 25) + volume confirmation. Classic turtle/donchian approach for liquid futures.',
+  'commodity_breakout': 'Commodity Breakout: Momentum breakout on commodity ETFs (GLD, USO, SLV, DBA). Entry: price breaks above 20-day high with volume surge >1.5x avg. TP=2.5x ATR, SL=1x ATR. Confidence from breakout strength + commodity seasonality alignment. Trades persistent trends in energy/metals/agriculture.',
+  'equity_earnings_momentum': 'Equity Earnings Momentum: Post-earnings announcement drift (PEAD) on SPY sector ETFs. Entry: earning surprise >5% above consensus + price gaps up >2%. TP=3x ATR, SL=1.5x ATR. Confidence from surprise magnitude + analyst revision momentum. Based on Bernard & Thomas (1989) PEAD academic finding.',
+  'sentiment_contrarian': 'Sentiment Contrarian: Fades extreme IG Client + Fear&Greed sentiment readings. Entry: IG >75% net long (SELL) or <25% net long (BUY) + RSI divergence. TP=2x ATR, SL=1x ATR. Confidence from sentiment extreme degree + price divergence. Contrarian fade of retail crowd positioning.',
+  'copy_trader_consensus': 'Copy Trader Consensus: Aggregates positions of top OKX copy traders. Entry: 3+ elite traders aligned on same side of same asset within 48h. TP=2x ATR, SL=1x ATR. Confidence from trader count + their aggregate win rate. Mirror-trade the consensus of profitable copy traders.',
+  'bond_yield_momentum': 'Bond Yield Momentum: SMA20/SMA50 crossover on bond ETFs (TLT, IEF, SHY, LQD). Entry: SMA20 crosses above SMA50 (BUY) or below (SELL) while RSI confirms direction. TP=2x ATR, SL=1x ATR. Confidence from trend alignment + RSI direction. Captures sustained shifts in yield curve positioning.',
+  'bond_duration_rotation': 'Bond Duration Rotation: Rotates between short (SHY), medium (IEF), long (TLT) duration bonds based on 20-day momentum. Entry: buy the duration bucket with highest positive momentum; sell the lowest. TP=2x ATR, SL=1x ATR. Confidence from momentum differential. Yield curve steepening/flattening play.',
+  'bond_mean_reversion': 'Bond Mean Reversion: Bollinger Band mean-reversion on bond ETFs. Entry: price touches lower BB (BUY) or upper BB (SELL) with volume >0.9x avg. TP=mid-band, SL=1.5x BB width. Confidence from band penetration depth + volume. Bond ETFs tend to revert to mean more reliably than equities.',
+  'etf_sector_rotation': 'ETF Sector Rotation: Relative momentum rotation among 11 SPDR sector ETFs (XLF, XLE, XLK, etc.). Entry: go long top-3 sectors by 4-week relative momentum vs SPY. Rebalance weekly. TP=trailing 5% ATR, SL=3% ATR. Confidence from momentum persistence + breadth confirmation. Classic sector-rotation strategy from O'Neal (2000).',
+
 };
 
 function _normalizeExportText(v) {

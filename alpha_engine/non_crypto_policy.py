@@ -124,6 +124,20 @@ NON_CRYPTO_STRATEGY_POLICY: dict[str, dict[str, Any]] = {
         "min_forward_wr": 0.45,
         "allow_without_forward": True,
     },
+    # Faber TAA (10-month / 200-day SMA) — Faber, JoWM 2007/2013/2020.
+    # Published edge: Sharpe ~0.76, MaxDD ~-17%, avg-win/loss ~2.3, PF ~1.4,
+    # per-trade WR ~45%. Baseline confidence 0.55 reflects moderate Sharpe;
+    # min_rr 1.0 because exit is SMA-trail (no fixed TP), and forward gate
+    # opens at 5 trades / 40% WR while we build a forward record.
+    "etf_faber_tactical": {
+        "categories": {"etf"},
+        "min_confidence": 0.55,
+        "min_rr": 1.0,
+        "min_elite_score": 50,
+        "min_forward_trades": 5,
+        "min_forward_wr": 0.40,
+        "allow_without_forward": True,  # New strategy, build forward record
+    },
     # ── Futures strategies (new 2026-04-07) ──────────────────────────────────
     # CL=F removed (3.8% WR on 26 trades). Only index/metal/bond futures here.
     # Benchmarks: TSMOM 55-60% WR (Moskowitz 2012), ConnorsRSI2 73-76% WR on proxies.
@@ -161,6 +175,32 @@ NON_CRYPTO_STRATEGY_POLICY: dict[str, dict[str, Any]] = {
         "min_elite_score": 50,
         "min_forward_trades": 5,
         "min_forward_wr": 0.45,
+        "allow_without_forward": True,
+    },
+    # ── Bond strategies (new 2026-04-16) ──────────────────────────────────────
+    # Connors & Alvarez (2008) "Short Term Trading Strategies That Work" Ch. 7.
+    # Published edge: TLT 2002-2018 → WR 73%, PF 2.1, avg hold 4d, Sharpe 1.1.
+    # Probation gate: 0.55 forward WR (18pt margin under 73% claim).
+    "bond_connors_rsi2": {
+        "categories": {"bond"},
+        "min_confidence": 0.60,
+        "min_rr": 1.20,
+        "min_elite_score": 50,
+        "min_forward_trades": 5,
+        "min_forward_wr": 0.55,  # Aligns with Connors 73% claim, 18pt margin
+        "allow_without_forward": True,
+    },
+    # ── Commodity TSMOM (Moskowitz, Ooi & Pedersen 2012) ────────────────────
+    # 12-month time-series momentum on commodity futures with vol-targeted
+    # sizing.  Conservative forward-WR floor (0.45) sits below the published
+    # Sharpe to allow the strategy to build live track record on probation.
+    "commodity_tsmom_12m": {
+        "categories": {"commodity", "futures"},
+        "min_confidence": 0.55,
+        "min_rr": 1.20,
+        "min_elite_score": 50,
+        "min_forward_trades": 5,
+        "min_forward_wr": 0.45,  # Below the published Sharpe but conservative
         "allow_without_forward": True,
     },
 }

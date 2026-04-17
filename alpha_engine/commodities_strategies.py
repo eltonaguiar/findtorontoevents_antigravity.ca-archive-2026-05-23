@@ -901,6 +901,125 @@ def dxy_inverse_commodities(data: dict[str, pd.DataFrame]) -> list[dict]:
 
 
 # =========================================================================
+# STRATEGY 9: Time-Series Momentum (12-month)
+# =========================================================================
+# Cross-sectional time-series momentum (TSMOM) on commodity futures.
+# Long if trailing 12-month return > 0, short if < 0.  Vol-targeted sizing
+# (40% annualized vol target) scales confidence by realized 60d vol.
+# Hold ~1 month (21 bars) or until r12 sign flips.
+# Reference: Moskowitz, Ooi & Pedersen (2012), "Time Series Momentum",
+# Journal of Financial Economics 104(2):228-250.  Diversified TSMOM
+# Sharpe ~1.4; commodity sleeve standalone Sharpe ~0.5-0.7.
+# =========================================================================
+
+# Symbols where 12m momentum is most persistent per Moskowitz et al. (2012).
+_TSMOM_BEST_SYMBOLS = {"CL=F", "GC=F", "HG=F", "ZC=F"}
+
+
+def commodity_tsmom_12m(data: dict[str, pd.DataFrame]) -> list[dict]:
+    """Time-Series Momentum (12-month) on commodity futures.
+
+    Entry: r12 = close.pct_change(252).  r12 > 0 -> BUY, r12 < 0 -> SELL.
+    Sizing: vol-targeted to 40% annualized using realized 60d vol.
+    Exit: 21 trading days hold (~1 month) or until r12 sign flips.
+    TP/SL: 2.5x ATR(14) / 1.5x ATR(14) (capped by commodity TP/SL caps).
+    """
+    signals = []
+
+    for symbol, info in COMMODITY_SYMBOLS.items():
+        if info is None:
+            info = {"name": symbol}
+
+        df = data.get(symbol)
+        if df is None or len(df) < 252:
+            continue
+
+        close = df["Close"]
+        high = df["High"]
+        low = df["Low"]
+        price = float(close.iloc[-1])
+
+        # 12-month (252 trading day) return
+        r12_series = close.pct_change(252)
+        r12 = float(r12_series.iloc[-1])
+        if not np.isfinite(r12) or r12 == 0.0:
+            continue
+
+        # Realized 60d vol (annualized)
+        daily_returns = close.pct_change()
+        if len(daily_returns.dropna()) < 60:
+            continue
+        realized_vol_60d = float(daily_returns.rolling(60).std().iloc[-1] * np.sqrt(252))
+        if not np.isfinite(realized_vol_60d) or realized_vol_60d <= 0:
+            continue
+
+        direction = "BUY" if r12 > 0 else "SELL"
+
+        # Vol-targeted size (40% target).  Used to scale confidence only --
+        # actual position sizing is handled downstream.
+        target_vol = 0.40
+        size_scalar = min(target_vol / realized_vol_60d, 1.0)
+
+        entry, tp, sl = _atr_tp_sl_commodity(
+            close, high, low,
+            tp_mult=2.5, sl_mult=1.5,
+            direction=direction,
+        )
+        if direction == "BUY":
+            rr = (tp - entry) / (entry - sl) if entry > sl else 0
+        else:
+            rr = (entry - tp) / (sl - entry) if sl > entry else 0
+        if rr < 1.0:
+            continue
+
+        rsi_val = float(rsi(close, 14).iloc[-1])
+
+        # Confidence: base + momentum strength + vol component
+        vol_score = min(target_vol / realized_vol_60d, 1.0)
+        mom_score = min(abs(r12) * 5, 1.0)
+        confidence = 0.55 + (mom_score * 0.15) + (vol_score * 0.10)
+        # Bonus for the 4 most persistent commodities per Moskowitz
+        if symbol in _TSMOM_BEST_SYMBOLS:
+            confidence += 0.02
+        conf = round(min(0.80, confidence), 2)
+        conf = _commodity_confidence_cap(conf, "commodity_tsmom_12m")
+
+        commodity_name = info.get("name", symbol)
+
+        signals.append({
+            "strategy": "commodity_tsmom_12m",
+            "symbol": symbol, "category": "commodity",
+            "signal_type": direction,
+            "entry_price": round(entry, 4),
+            "take_profit": round(tp, 4),
+            "stop_loss": round(sl, 4),
+            "confidence": conf,
+            "risk_reward": round(rr, 2),
+            "reason": (
+                f"TSMOM 12m {direction} on {commodity_name}: r12={r12*100:.2f}%, "
+                f"realized_vol_60d={realized_vol_60d*100:.1f}% (target 40%), "
+                f"size_scalar={size_scalar:.2f}, RSI={rsi_val:.1f}"
+            ),
+            "timeframe": "1d",
+            # ~1 month hold per Moskowitz et al.; signal also exits if r12 flips.
+            "max_hold_bars": 21,
+            "rsi_at_entry": round(rsi_val, 1),
+            "extra": {
+                "r12": round(r12, 4),
+                "realized_vol_60d": round(realized_vol_60d, 4),
+                "vol_target": target_vol,
+                "size_scalar": round(size_scalar, 3),
+                "mom_score": round(mom_score, 3),
+                "vol_score": round(vol_score, 3),
+                "is_best_symbol": symbol in _TSMOM_BEST_SYMBOLS,
+                "reference": "Moskowitz, Ooi & Pedersen (2012), JFE 104(2):228-250",
+            },
+            "timestamp": _now_iso(),
+        })
+    return signals
+
+
+# =========================================================================
 # Collector -- all commodity strategies
 # =========================================================================
 
@@ -911,6 +1030,7 @@ def collect_commodity_signals(data: dict[str, pd.DataFrame]) -> list[dict]:
         seasonal_momentum, gold_safe_haven, oil_inventory_momentum,
         metals_mean_reversion, agricultural_spread, energy_momentum_breakout,
         commodity_rsi_divergence, dxy_inverse_commodities,
+        commodity_tsmom_12m,
     ]
     for func in strategies:
         try:
@@ -934,4 +1054,5 @@ COMMODITY_STRATEGIES = {
     "energy_momentum_breakout":  energy_momentum_breakout,
     "commodity_rsi_divergence":  commodity_rsi_divergence,
     "dxy_inverse_commodities":   dxy_inverse_commodities,
+    "commodity_tsmom_12m":       commodity_tsmom_12m,
 }
