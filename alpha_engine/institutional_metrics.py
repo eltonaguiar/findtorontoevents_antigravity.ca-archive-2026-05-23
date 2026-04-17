@@ -399,5 +399,10 @@ def _print_summary(system: dict, per_strategy: dict) -> None:
 # CLI
 # ---------------------------------------------------------------------------
 
+def main():
+    """Module entry point for `from institutional_metrics import main` callers."""
+    return compute_institutional_metrics()
+
+
 if __name__ == "__main__":
-    compute_institutional_metrics()
+    main()

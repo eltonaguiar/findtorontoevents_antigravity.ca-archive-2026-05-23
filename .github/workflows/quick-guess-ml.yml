@@ -10,7 +10,7 @@ permissions:
 
 concurrency:
   group: quick-guess-ml
-  cancel-in-progress: true
+  cancel-in-progress: false  # 2026-04-17: was true, caused 100% cancellation (4C/0S in 12h) per chronic-cancellation triage. Same root cause as PR #239 fix for consensus-outcome-tracker.
 
 jobs:
   quick-guess:
