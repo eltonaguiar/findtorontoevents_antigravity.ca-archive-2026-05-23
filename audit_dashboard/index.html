@@ -1709,7 +1709,7 @@ function showStrategyPopup(iconElem, strategyName) {
   popup.style.top = (rect.bottom + window.scrollY) + 'px';
   popup.style.left = (rect.left + window.scrollX) + 'px';
 }
-// Data too large to embed (20MB). Loading from data/dashboard_data.json instead.
+// Data too large to embed (19MB). Loading from data/dashboard_data.json instead.
 // External data/dashboard_data.json is loaded in init() via async fetch only.
 // Sync XHR was removed: it blocked the main thread for seconds on large JSON (mobile "page unresponsive").
 let D = window.DASHBOARD_DATA || {};
@@ -15534,7 +15534,7 @@ function closeSymModal() {
 }
 document.addEventListener('keydown', function(e) { if (e.key === 'Escape') closeSymModal(); });
 
-setTimeout(function() { init(); }, 0);
+setTimeout(function() { if (typeof init === "function") init(); else console.warn("[Audit] init() not yet defined, deferring..."); }, 0);
 </script>
 
 <!-- Trade Drill-Down Modal -->
