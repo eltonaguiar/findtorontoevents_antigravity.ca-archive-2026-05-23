@@ -92,11 +92,28 @@ LGB_CONFIG = {
     "colsample_bytree": 0.9,
 }
 
-# Feature list (15 core features — all vary per bar, no scalar broadcasts)
+# Feature list — TRIMMED 2026-04-17 to match deployed model schemas.
+# Both the XGBoost ensemble (xgb_*.joblib) and the LightGBM top-gainer model
+# (lgb_top_gainer.txt) were trained on the OLD 12-feature schema. Adding the
+# new 6 features (rsi_slope, close_ema9, atr_ratio, candle_body, high_low_pos,
+# ret_vol_corr) without retraining caused every Crypto Signal Engine run to
+# silently fail with "feature_names mismatch" (verified in run 24567692933).
+#
+# Trimming back to 12 features restores predictions IMMEDIATELY. The 6 new
+# features can be re-added in a follow-up commit ALONGSIDE a successful
+# retrain that produces models matching the new schema.
 FEATURES = [
     "ret_1h", "ret_4h", "ret_24h",
     "rsi_14", "macd", "atr", "bb_width",
     "vol_ratio", "above_200",
+    "fng", "btc_dom", "funding_z",
+]
+
+# NEW_FEATURES_PENDING_RETRAIN — restore these to FEATURES once a retrained
+# model that supports them is shipped to crypto_signal_engine/data/models/.
+# See updates/2026-04-17-quan-engine-scalp-mutation-investigation.md (Plan 4)
+# for the broken retrain attempt that claimed 16 features but produced 12.
+_NEW_FEATURES_PENDING_RETRAIN = [
     "rsi_slope", "close_ema9", "atr_ratio",
     "candle_body", "high_low_pos", "ret_vol_corr",
 ]
