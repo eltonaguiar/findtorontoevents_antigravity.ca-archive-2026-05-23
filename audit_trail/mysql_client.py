@@ -607,6 +607,41 @@ def mysql_close_trade(
     )
 
 
+def mysql_sync_permutations(
+    cross_system_perms: Optional[list] = None,
+    cross_strategy_perms: Optional[list] = None,
+) -> Dict[str, Any]:
+    """Stub: sync cross-system / cross-strategy permutations to MySQL audit table.
+
+    Currently a NO-OP returning success=False. Caller in
+    audit_trail/dashboard_generator.py:10688 expects:
+      {"success": bool, "system_snapshots": int, "strategy_snapshots": int}
+
+    Wired as a stub on 2026-04-17 to silence repeated import-error warning
+    in audit-dashboard.yml runs ("cannot import name 'mysql_sync_permutations'").
+    The function was referenced but never implemented. Until the permutation
+    audit table is designed + MySQL credentials are restored (currently 1045
+    Access denied on every run), this returns a structured no-op so the
+    caller's downstream logging stays clean.
+
+    Future implementation should:
+      - Insert each (system, perm_id, trust_score, n_picks, wr, pnl, ts) row
+        into a `permutation_snapshots` table
+      - Bump system_snapshots / strategy_snapshots counters accordingly
+      - Set success=True only when rows actually committed
+    """
+    n_sys = len(cross_system_perms or [])
+    n_strat = len(cross_strategy_perms or [])
+    return {
+        "success": False,
+        "system_snapshots": 0,
+        "strategy_snapshots": 0,
+        "skipped_reason": "permutation_sync_not_implemented_yet",
+        "candidate_system_perms": n_sys,
+        "candidate_strategy_perms": n_strat,
+    }
+
+
 def mysql_fetch_closed_non_crypto(
     max_age_days: int = 365, limit: int = 5000
 ) -> tuple:
