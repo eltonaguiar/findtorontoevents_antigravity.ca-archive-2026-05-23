@@ -18,7 +18,7 @@ jobs:
     timeout-minutes: 45
 
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v6
         with:
           token: ${{ secrets.GH_PAT || github.token }}
           sparse-checkout: |
@@ -26,7 +26,7 @@ jobs:
             .github
           sparse-checkout-cone-mode: true
 
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@v6
         with:
           update-environment: false
           python-version: "3.11"
@@ -86,7 +86,7 @@ jobs:
     runs-on: ${{ vars.ACTIONS_RUNNER_LABEL || 'ubuntu-latest' }}
     timeout-minutes: 20
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v6
         with:
           token: ${{ secrets.GH_PAT || github.token }}
           ref: main
@@ -95,7 +95,7 @@ jobs:
             .github
           sparse-checkout-cone-mode: true
 
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@v6
         with:
           update-environment: false
           python-version: "3.11"
@@ -125,7 +125,7 @@ jobs:
     runs-on: ${{ vars.ACTIONS_RUNNER_LABEL || 'ubuntu-latest' }}
     timeout-minutes: 20
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v6
         with:
           token: ${{ secrets.GH_PAT || github.token }}
           ref: main
@@ -134,7 +134,7 @@ jobs:
             .github
           sparse-checkout-cone-mode: true
 
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@v6
         with:
           update-environment: false
           python-version: "3.11"
@@ -164,7 +164,7 @@ jobs:
     runs-on: ${{ vars.ACTIONS_RUNNER_LABEL || 'ubuntu-latest' }}
     timeout-minutes: 20
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v6
         with:
           token: ${{ secrets.GH_PAT || github.token }}
           ref: main
@@ -173,7 +173,7 @@ jobs:
             .github
           sparse-checkout-cone-mode: true
 
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@v6
         with:
           update-environment: false
           python-version: "3.11"

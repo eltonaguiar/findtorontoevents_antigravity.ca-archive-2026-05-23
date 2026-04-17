@@ -121,14 +121,14 @@ jobs:
           echo "============================================"
 
       - name: Checkout repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@v6
         with:
           token: ${{ secrets.GH_PAT || github.token }}
           fetch-depth: 1
 
       - name: Set up Python (cloud)
         if: runner.os != 'Windows'
-        uses: actions/setup-python@v5
+        uses: actions/setup-python@v6
         with:
           python-version: '3.11'
           cache: 'pip'

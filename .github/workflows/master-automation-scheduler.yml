@@ -33,12 +33,12 @@ jobs:
     if: github.event.schedule == '0 * * * *' || github.event.inputs.job_type == 'hourly' || github.event.inputs.job_type == 'all'
     runs-on: ${{ vars.ACTIONS_RUNNER_LABEL || 'ubuntu-latest' }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v6
         with:
           token: ${{ secrets.GH_PAT || github.token }}
       
       - name: Setup Python
-        uses: actions/setup-python@v5
+        uses: actions/setup-python@v6
         with:
           update-environment: false
           python-version: '3.11'
@@ -186,12 +186,12 @@ jobs:
     if: github.event.schedule == '0 */4 * * *' || github.event.inputs.job_type == 'four_hourly' || github.event.inputs.job_type == 'all'
     runs-on: ${{ vars.ACTIONS_RUNNER_LABEL || 'ubuntu-latest' }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v6
         with:
           token: ${{ secrets.GH_PAT || github.token }}
       
       - name: Setup Python
-        uses: actions/setup-python@v5
+        uses: actions/setup-python@v6
         with:
           update-environment: false
           python-version: '3.11'
@@ -220,12 +220,12 @@ jobs:
     if: github.event.schedule == '0 3 * * *' || github.event.inputs.job_type == 'daily' || github.event.inputs.job_type == 'all'
     runs-on: ${{ vars.ACTIONS_RUNNER_LABEL || 'ubuntu-latest' }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v6
         with:
           token: ${{ secrets.GH_PAT || github.token }}
       
       - name: Setup Python
-        uses: actions/setup-python@v5
+        uses: actions/setup-python@v6
         with:
           update-environment: false
           python-version: '3.11'
@@ -341,12 +341,12 @@ jobs:
     runs-on: ${{ vars.ACTIONS_RUNNER_LABEL || 'ubuntu-latest' }}
     timeout-minutes: 360 # 6 hours max for evolution
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v6
         with:
           token: ${{ secrets.GH_PAT || github.token }}
       
       - name: Setup Python
-        uses: actions/setup-python@v5
+        uses: actions/setup-python@v6
         with:
           update-environment: false
           python-version: '3.11'

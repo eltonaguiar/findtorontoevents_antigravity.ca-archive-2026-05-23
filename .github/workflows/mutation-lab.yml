@@ -24,7 +24,7 @@ jobs:
     runs-on: ${{ vars.ACTIONS_RUNNER_LABEL || 'ubuntu-latest' }}
     timeout-minutes: 5
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v6
         with:
           token: ${{ secrets.GH_PAT || github.token }}
           fetch-depth: 1
@@ -32,7 +32,7 @@ jobs:
             .github
             genome
 
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@v6
         with:
           update-environment: false
           python-version: "3.11"
@@ -67,7 +67,7 @@ jobs:
         symbol: [BTCUSDT, ETHUSDT, SOLUSDT]
       fail-fast: false
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v6
         with:
           token: ${{ secrets.GH_PAT || github.token }}
           fetch-depth: 1
@@ -75,7 +75,7 @@ jobs:
             .github
             genome
 
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@v6
         with:
           update-environment: false
           python-version: "3.11"
@@ -114,7 +114,7 @@ jobs:
         symbol: [BTCUSDT, ETHUSDT, SOLUSDT]
       fail-fast: false
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v6
         with:
           token: ${{ secrets.GH_PAT || github.token }}
           fetch-depth: 1
@@ -122,7 +122,7 @@ jobs:
             .github
             genome
 
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@v6
         with:
           update-environment: false
           python-version: "3.11"
@@ -161,7 +161,7 @@ jobs:
         symbol: [BTCUSDT, ETHUSDT, SOLUSDT]
       fail-fast: false
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v6
         with:
           token: ${{ secrets.GH_PAT || github.token }}
           fetch-depth: 1
@@ -169,7 +169,7 @@ jobs:
             .github
             genome
 
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@v6
         with:
           update-environment: false
           python-version: "3.11"
@@ -205,7 +205,7 @@ jobs:
     runs-on: ${{ vars.ACTIONS_RUNNER_LABEL || 'ubuntu-latest' }}
     timeout-minutes: 10
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v6
         with:
           token: ${{ secrets.GH_PAT || github.token }}
           fetch-depth: 1
@@ -213,7 +213,7 @@ jobs:
             .github
             genome
 
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@v6
         with:
           update-environment: false
           python-version: "3.11"

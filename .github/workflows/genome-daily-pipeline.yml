@@ -28,12 +28,12 @@ jobs:
   data-collection:
     runs-on: ${{ vars.ACTIONS_RUNNER_LABEL || 'ubuntu-latest' }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v6
         with:
           token: ${{ secrets.GH_PAT || github.token }}
 
       - name: Setup Python
-        uses: actions/setup-python@v5
+        uses: actions/setup-python@v6
         with:
           update-environment: false
           python-version: '3.11'
@@ -118,7 +118,7 @@ jobs:
     needs: data-collection
     runs-on: ${{ vars.ACTIONS_RUNNER_LABEL || 'ubuntu-latest' }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v6
         with:
           token: ${{ secrets.GH_PAT || github.token }}
 
@@ -129,7 +129,7 @@ jobs:
           path: genome/data/market/
 
       - name: Setup Python
-        uses: actions/setup-python@v5
+        uses: actions/setup-python@v6
         with:
           update-environment: false
           python-version: '3.11'
@@ -169,7 +169,7 @@ jobs:
     needs: strategy-permutation
     runs-on: ${{ vars.ACTIONS_RUNNER_LABEL || 'ubuntu-latest' }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v6
         with:
           token: ${{ secrets.GH_PAT || github.token }}
 
@@ -180,7 +180,7 @@ jobs:
           path: genome/
 
       - name: Setup Python
-        uses: actions/setup-python@v5
+        uses: actions/setup-python@v6
         with:
           update-environment: false
           python-version: '3.11'
@@ -272,7 +272,7 @@ jobs:
     needs: quality-scoring
     runs-on: ${{ vars.ACTIONS_RUNNER_LABEL || 'ubuntu-latest' }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v6
         with:
           token: ${{ secrets.GH_PAT || github.token }}
 

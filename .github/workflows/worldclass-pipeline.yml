@@ -29,8 +29,8 @@ jobs:
     runs-on: ${{ vars.ACTIONS_RUNNER_LABEL || 'ubuntu-latest' }}
     timeout-minutes: 15
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@v6
+      - uses: actions/setup-python@v6
         with:
           update-environment: false
           python-version: '3.11'
@@ -66,8 +66,8 @@ jobs:
     timeout-minutes: 15
     needs: regime
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@v6
+      - uses: actions/setup-python@v6
         with:
           update-environment: false
           python-version: '3.11'
@@ -103,8 +103,8 @@ jobs:
     timeout-minutes: 10
     needs: [regime, alphas]
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@v6
+      - uses: actions/setup-python@v6
         with:
           update-environment: false
           python-version: '3.11'
@@ -131,8 +131,8 @@ jobs:
     timeout-minutes: 20
     needs: [regime, bundles]
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@v6
+      - uses: actions/setup-python@v6
         with:
           update-environment: false
           python-version: '3.11'
@@ -226,8 +226,8 @@ jobs:
       github.event.inputs.steps == 'meta'
 
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@v6
+      - uses: actions/setup-python@v6
         with:
           update-environment: false
           python-version: '3.11'

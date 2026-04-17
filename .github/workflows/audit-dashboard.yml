@@ -115,13 +115,13 @@ jobs:
 
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@v6
         with:
           fetch-depth: 1  # Shallow clone  saves 5GB+ on self-hosted first run. Push uses unshallow if needed.
           token: ${{ secrets.GH_PAT || github.token }}
 
       - name: Set up Python
-        uses: actions/setup-python@v5
+        uses: actions/setup-python@v6
         with:
           update-environment: false
           python-version: '3.11'
