@@ -1,20 +1,21 @@
 # Continuous Improvement Report
 
-Generated: 2026-04-17T09:10:23.786170+00:00
+Generated: 2026-04-17T09:45:00.637080+00:00
 
 ## Topline
-- Open positions: 225
-- Price coverage: 87.56%
-- Open average PnL: 21.9762%
-- Directional correctness: 59.39%
+- Open positions: 114
+- Price coverage: 97.37%
+- Open average PnL: 40.3635%
+- Directional correctness: 63.96%
 - Regime: CHOPPY
 
 ## Alerts
 - [CRITICAL] PORTFOLIO_DRAWDOWN_BREACH: Paper portfolio derivatives hit 10.15% drawdown
-- [HIGH] PEER_STALE: alpha_engine data is stale (31496.3m old)
-- [HIGH] PEER_STALE: paper_trading data is stale (59789.4m old)
-- [HIGH] STRATEGY_DECAY: forex_rsi2_mean_reversion is a rehabilitation candidate (WR 0.0%, PF 99.99, Sharpe 0.0)
-- [MEDIUM] PEER_DIRECTION_CONFLICT: Peer systems disagree on BTCUSDT ({'LONG': 10, 'SHORT': 4})
+- [HIGH] PEER_STALE: alpha_engine data is stale (31531.0m old)
+- [HIGH] PEER_STALE: copy_trader_intel data is stale (74.6m old)
+- [HIGH] PEER_STALE: paper_trading data is stale (59824.1m old)
+- [HIGH] STRATEGY_DECAY: forex_rsi2_mean_reversion is a rehabilitation candidate (WR 18.18%, PF 0.503, Sharpe -2.982)
+- [MEDIUM] PEER_DIRECTION_CONFLICT: Peer systems disagree on AVAXUSDT ({'LONG': 5, 'SHORT': 3})
 
 ## Recommendations
 - tighten_risk_and_reduce_gross_exposure: Choppy regime or drawdown breach warrants smaller sizing and tighter review cadence.
