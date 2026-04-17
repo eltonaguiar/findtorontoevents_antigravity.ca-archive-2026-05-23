@@ -10,7 +10,7 @@ permissions:
 
 concurrency:
   group: copy-trader-forward-test
-  cancel-in-progress: true
+  cancel-in-progress: false  # 2026-04-19: was true, caused 100% cancellation of runs that were mid-push
 
 jobs:
   forward-test:
