@@ -3481,8 +3481,15 @@ function getResolvedTradePnl(pick) {
     var ac = (pick.asset_class || pick.category || 'CRYPTO').toUpperCase();
     // Only apply cost adjustment for non-crypto assets; crypto costs are handled elsewhere or already in gross
     if (ac === 'FOREX' || ac === 'EQUITY' || ac === 'COMMODITY' || ac === 'FUTURES' || ac === 'BOND' || ac === 'ETF') {
-      var netResult = window.ValidationMetrics.calculateNetPnL(pnl, pick.symbol, ac);
-      return netResult.netPnlPct;
+      // 2026-04-17 defensive: calculateNetPnL was returning {netPnlPct: NaN} for
+      // some symbols, poisoning the totalPnl sum and producing NaN% on every
+      // non-crypto tile. Validate the result; fall back to gross pnl on failure.
+      try {
+        var netResult = window.ValidationMetrics.calculateNetPnL(pnl, pick.symbol, ac);
+        if (netResult && Number.isFinite(netResult.netPnlPct)) {
+          return netResult.netPnlPct;
+        }
+      } catch (e) { /* fall through to gross */ }
     }
   }
   return pnl;
