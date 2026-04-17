@@ -221,7 +221,14 @@ jobs:
       - name: Push Battleground F picks to Audit Trail
         env:
           PYTHONPATH: ${{ github.workspace }}
-        run: python ml_battleground/audit_push.py 2>&1 || echo "Battleground audit push failed (non-fatal)"
+        run: |
+          # 2026-04-17: audit_push.py needs pymysql for MySQL writes. The
+          # earlier commit claim about adding pymysql to ml-battleground-f.yml
+          # did not actually land — the pip install step above only installs
+          # requests. Without pymysql, every run logged:
+          #   "MySQL write failed after 3 attempts: No module named 'pymysql'"
+          pip install -q pymysql
+          python ml_battleground/audit_push.py 2>&1 || echo "Battleground audit push failed (non-fatal)"
 
       - name: Commit synced data
         run: |
