@@ -35,8 +35,11 @@ log = logging.getLogger(__name__)
 
 REPO = Path(__file__).resolve().parent.parent
 DATA_DIR = REPO / "audit_dashboard" / "data"
+ALPHA_DATA_DIR = REPO / "alpha_engine" / "data"
 SIGNAL_HISTORY_PATH = DATA_DIR / "hyro_signal_history.json"
 QUAN_BRIDGE_PATH = DATA_DIR / "hyro_quan_bridge.json"
+CLOSED_PICKS_PATH = ALPHA_DATA_DIR / "closed_picks.json"
+DASHBOARD_PAYLOAD_PATH = ALPHA_DATA_DIR / "dashboard_payload.json"
 OUTPUT_PATH = DATA_DIR / "hyro_pick_performance.json"
 
 BINANCE_MIRRORS = [
@@ -49,25 +52,32 @@ BINANCE_MIRRORS = [
 
 # Max bars to check forward for TP/SL hit (default SCALP=8h, SWING=24h)
 DEFAULT_MAX_HOLD_BARS = 24
+# Binance API retry count per mirror
+MAX_RETRIES_PER_MIRROR = 2
 
 
 def fetch_klines(symbol: str, interval: str, start_ms: int, limit: int = 500) -> list:
-    """Fetch klines with Binance mirror failover."""
-    for base in BINANCE_MIRRORS:
-        url = (
-            f"{base}/api/v3/klines?"
-            f"symbol={symbol}&interval={interval}"
-            f"&startTime={start_ms}&limit={limit}"
-        )
-        try:
-            req = Request(url, headers={"User-Agent": "HyroValidator/1.0"})
-            with urlopen(req, timeout=10) as resp:
-                data = json.loads(resp.read())
-                return data
-        except (URLError, OSError, json.JSONDecodeError) as e:
-            log.debug(f"Mirror {base} failed for {symbol}: {e}")
-            continue
-    log.warning(f"All Binance mirrors failed for {symbol}")
+    """Fetch klines with Binance mirror failover + retry."""
+    for attempt in range(MAX_RETRIES_PER_MIRROR):
+        for base in BINANCE_MIRRORS:
+            url = (
+                f"{base}/api/v3/klines?"
+                f"symbol={symbol}&interval={interval}"
+                f"&startTime={start_ms}&limit={limit}"
+            )
+            try:
+                req = Request(url, headers={"User-Agent": "HyroValidator/1.0"})
+                with urlopen(req, timeout=15) as resp:
+                    data = json.loads(resp.read())
+                    if data:
+                        return data
+            except (URLError, OSError, json.JSONDecodeError) as e:
+                log.debug(f"Mirror {base} failed for {symbol} (attempt {attempt+1}): {e}")
+                continue
+        if attempt < MAX_RETRIES_PER_MIRROR - 1:
+            log.info(f"  Retrying klines for {symbol} (attempt {attempt+2})...")
+            time.sleep(1.0)
+    log.warning(f"All Binance mirrors failed for {symbol} after {MAX_RETRIES_PER_MIRROR} retries")
     return []
 
 
@@ -217,6 +227,173 @@ def extract_signals_from_history(lookback_days: int = 14) -> list[dict]:
                 "bar_time": sig.get("bar_time", scan_time_str),
             })
 
+    return signals
+
+
+def _normalize_symbol_for_binance(symbol: str) -> str:
+    """Convert various symbol formats to Binance-compatible USDT pairs."""
+    s = symbol.upper().replace("-", "").replace("/", "").replace(" ", "")
+    # Handle formats like BTC-USDT, BTC/USDT, BTCUSDT
+    if s.endswith("USDT"):
+        return s
+    if s.endswith("USD") and not s.endswith("USDT"):
+        return s + "T"
+    if s.endswith("PERP"):
+        return s.replace("PERP", "USDT")
+    return s + "USDT"
+
+
+def extract_signals_from_closed_picks(lookback_days: int = 30) -> list[dict]:
+    """Extract testable signals from closed_picks.json / dashboard_payload.json.
+    
+    Closed picks already have a recorded outcome (exit_reason), so we can
+    build validated signals directly without re-fetching Binance klines.
+    This is the richest data source — typically thousands of entries.
+    """
+    # Try closed_picks.json first, then dashboard_payload.json
+    picks_data = None
+    source = "closed_picks"
+    
+    if CLOSED_PICKS_PATH.exists():
+        try:
+            with open(CLOSED_PICKS_PATH, "r", encoding="utf-8") as f:
+                raw = json.load(f)
+            if isinstance(raw, list):
+                picks_data = raw
+            elif isinstance(raw, dict):
+                picks_data = raw.get("picks", raw.get("closed_picks", []))
+        except (json.JSONDecodeError, OSError) as e:
+            log.warning(f"Failed to load closed_picks.json: {e}")
+    
+    if not picks_data and DASHBOARD_PAYLOAD_PATH.exists():
+        try:
+            with open(DASHBOARD_PAYLOAD_PATH, "r", encoding="utf-8") as f:
+                raw = json.load(f)
+            recent = raw.get("picks", {}).get("recent_closed", [])
+            if recent:
+                picks_data = recent
+                source = "dashboard_payload"
+        except (json.JSONDecodeError, OSError) as e:
+            log.warning(f"Failed to load dashboard_payload.json: {e}")
+    
+    if not picks_data:
+        log.warning("No closed picks data found")
+        return []
+    
+    cutoff = datetime.now(timezone.utc) - timedelta(days=lookback_days)
+    signals = []
+    
+    for p in picks_data:
+        # Filter to crypto only (HyroTrader is crypto perps)
+        asset_class = (p.get("asset_class") or "").upper()
+        if asset_class and asset_class not in ("CRYPTO", ""):
+            continue
+        
+        symbol = p.get("symbol", "")
+        if not symbol:
+            continue
+        symbol = _normalize_symbol_for_binance(symbol)
+        
+        # Need entry/TP/SL for validation
+        entry = p.get("entry_price") or p.get("entry")
+        tp = p.get("take_profit") or p.get("tp")
+        sl = p.get("stop_loss") or p.get("sl")
+        if not entry or not tp or not sl:
+            continue
+        try:
+            entry = float(entry)
+            tp = float(tp)
+            sl = float(sl)
+        except (ValueError, TypeError):
+            continue
+        if entry <= 0 or tp <= 0 or sl <= 0:
+            continue
+        
+        # Parse signal time
+        time_str = p.get("entry_time") or p.get("created_at") or p.get("timestamp") or ""
+        try:
+            sig_dt = datetime.fromisoformat(time_str)
+        except (ValueError, TypeError):
+            continue
+        if sig_dt < cutoff:
+            continue
+        
+        direction = (p.get("signal_type") or p.get("direction") or "BUY").upper()
+        if direction in ("SELL", "SHORT"):
+            direction = "SELL"
+        else:
+            direction = "BUY"
+        
+        strategy = p.get("strategy", "unknown")
+        
+        # For closed picks, we already know the outcome
+        exit_reason = (p.get("exit_reason") or p.get("status") or "").upper()
+        pnl_pct = p.get("pnl_pct") or p.get("pnl_percent") or 0
+        try:
+            pnl_pct = float(pnl_pct)
+        except (ValueError, TypeError):
+            pnl_pct = 0
+        
+        # Map exit_reason to WIN/LOSS/EXPIRED
+        is_win = exit_reason in ("TP_HIT", "TP", "WON", "TAKE_PROFIT") or pnl_pct > 0
+        is_loss = exit_reason in ("SL_HIT", "SL", "LOST", "STOP_LOSS", "FORCE_CLOSED_TOXIC") or (pnl_pct < 0 and not is_win)
+        is_expired = exit_reason in ("TIME_EXPIRY", "EXPIRED", "MAX_HOLD", "STALE_DATA")
+        
+        if is_win:
+            result = "WIN"
+        elif is_expired:
+            result = "EXPIRED"
+        elif is_loss:
+            result = "LOSS"
+        else:
+            result = "UNKNOWN"
+        
+        # Only include signals with clear outcomes
+        if result == "UNKNOWN":
+            continue
+        
+        # Estimate bars based on timeframe + hold duration
+        timeframe = p.get("timeframe", "1d")
+        tf_hours = {"15m": 0.25, "1h": 1, "4h": 4, "1d": 24}.get(timeframe, 24)
+        exit_time_str = p.get("exit_time") or p.get("closed_at") or ""
+        bars = 24  # default estimate
+        if exit_time_str:
+            try:
+                exit_dt = datetime.fromisoformat(exit_time_str)
+                hold_hours = max(1, (exit_dt - sig_dt).total_seconds() / 3600)
+                bars = max(1, int(hold_hours / tf_hours))
+            except (ValueError, TypeError):
+                pass
+        
+        # Build the signal with pre-validated outcome
+        signals.append({
+            "symbol": symbol,
+            "strategy": strategy,
+            "strategy_label": strategy.replace("_", " "),
+            "tier": p.get("trust_tier", "unknown"),
+            "direction": direction,
+            "entry": entry,
+            "tp": tp,
+            "sl": sl,
+            "rr": p.get("risk_reward", round((tp - entry) / (entry - sl), 2) if direction == "BUY" and entry > sl else 0),
+            "trigger": f"closed_pick:{exit_reason}",
+            "signal_time": time_str,
+            "signal_time_ms": int(sig_dt.timestamp() * 1000),
+            "bar_time": time_str,
+            "regime": p.get("regime", ""),
+            "max_hold_bars": bars + 5,
+            # Pre-validated outcome from closed pick record
+            "_prevalidated_outcome": {
+                "result": result,
+                "bars_to_result": bars,
+                "pnl_pct": pnl_pct,
+                "mfe_pct": abs(pnl_pct) * 1.2 if pnl_pct > 0 else 0,  # estimate
+                "mae_pct": abs(pnl_pct) * 0.8 if pnl_pct < 0 else 0,  # estimate
+            },
+            "_source": source,
+        })
+    
+    log.info(f"Extracted {len(signals)} crypto closed-pick signals from {source}")
     return signals
 
 
@@ -399,16 +576,17 @@ def compute_symbol_scores(validated: list[dict]) -> dict:
     return scores
 
 
-def run(lookback_days: int = 14, save: bool = False) -> dict:
+def run(lookback_days: int = 30, save: bool = False) -> dict:
     """Main validator loop."""
     log.info(f"Extracting signals (lookback={lookback_days}d)...")
 
-    # Gather signals from both sources
+    # Gather signals from ALL sources (closed picks is richest)
+    cp_signals = extract_signals_from_closed_picks(lookback_days)
     hist_signals = extract_signals_from_history(lookback_days)
     qb_signals = extract_signals_from_quan_bridge()
-    all_signals = hist_signals + qb_signals
+    all_signals = cp_signals + hist_signals + qb_signals
 
-    log.info(f"Found {len(hist_signals)} history signals + {len(qb_signals)} QuanEngine signals = {len(all_signals)} total")
+    log.info(f"Found {len(cp_signals)} closed-pick + {len(hist_signals)} history + {len(qb_signals)} QuanEngine = {len(all_signals)} total")
 
     if not all_signals:
         log.warning("No signals to validate")
@@ -428,39 +606,64 @@ def run(lookback_days: int = 14, save: bool = False) -> dict:
             log.info(f"Saved empty result to {OUTPUT_PATH}")
         return result
 
-    # Deduplicate (same symbol + strategy + signal_time)
+    # Deduplicate (same symbol + strategy + signal_time + rounded entry)
+    # Round entry to 4 decimal places to avoid false uniqueness from rounding drift
     seen = set()
     unique_signals = []
     for s in all_signals:
-        key = (s["symbol"], s["strategy"], s["signal_time"])
+        entry_rounded = round(s.get("entry", 0), 4)
+        key = (s["symbol"], s["strategy"], s["signal_time"], entry_rounded)
         if key not in seen:
             seen.add(key)
             unique_signals.append(s)
     log.info(f"After dedup: {len(unique_signals)} unique signals")
 
-    # Validate each signal against actual price action
-    validated = []
-    for i, sig in enumerate(unique_signals):
-        max_hold = sig.get("max_hold_bars", DEFAULT_MAX_HOLD_BARS)
-        log.info(f"[{i+1}/{len(unique_signals)}] Checking {sig['symbol']} {sig['strategy']} {sig['direction']} @ {sig['entry']}")
+    # Cap at 500 signals to avoid massive output / slow dashboard rendering
+    MAX_SIGNALS = 500
+    if len(unique_signals) > MAX_SIGNALS:
+        log.info(f"Capping at {MAX_SIGNALS} most recent signals (from {len(unique_signals)})")
+        unique_signals.sort(key=lambda s: s.get("signal_time", ""), reverse=True)
+        unique_signals = unique_signals[:MAX_SIGNALS]
 
-        outcome = check_signal_outcome(
-            symbol=sig["symbol"],
-            direction=sig["direction"],
-            entry=sig["entry"],
-            tp=sig["tp"],
-            sl=sig["sl"],
-            signal_time_ms=sig["signal_time_ms"],
-            max_hold_bars=max_hold,
-        )
+    # Validate each signal against actual price action
+    #   - Pre-validated signals (from closed_picks.json) skip Binance API
+    #   - Live signals fetch klines for validation
+    validated = []
+    n_prevalidated = 0
+    n_fetched = 0
+    n_no_data = 0
+    for i, sig in enumerate(unique_signals):
+        # Use pre-validated outcome if available (from closed picks)
+        if "_prevalidated_outcome" in sig:
+            outcome = sig["_prevalidated_outcome"]
+            n_prevalidated += 1
+            log.info(f"[{i+1}/{len(unique_signals)}] Pre-validated {sig['symbol']} {sig['strategy']} → {outcome['result']}")
+        else:
+            max_hold = sig.get("max_hold_bars", DEFAULT_MAX_HOLD_BARS)
+            log.info(f"[{i+1}/{len(unique_signals)}] Checking {sig['symbol']} {sig['strategy']} {sig['direction']} @ {sig['entry']}")
+            outcome = check_signal_outcome(
+                symbol=sig["symbol"],
+                direction=sig["direction"],
+                entry=sig["entry"],
+                tp=sig["tp"],
+                sl=sig["sl"],
+                signal_time_ms=sig["signal_time_ms"],
+                max_hold_bars=max_hold,
+            )
+            n_fetched += 1
+            if outcome.get("result") == "NO_DATA":
+                n_no_data += 1
+            # Rate limiting between API calls
+            time.sleep(0.15)
 
         validated_entry = {**sig, "outcome": outcome}
-        # Remove signal_time_ms from output (internal)
+        # Remove internal fields from output
         validated_entry.pop("signal_time_ms", None)
+        validated_entry.pop("_prevalidated_outcome", None)
+        validated_entry.pop("_source", None)
         validated.append(validated_entry)
 
-        # Rate limiting between API calls
-        time.sleep(0.15)
+    log.info(f"Validation: {n_prevalidated} pre-validated, {n_fetched} fetched, {n_no_data} NO_DATA")
 
     # Compute scores
     strategy_scores = compute_strategy_scores(validated)
@@ -532,7 +735,7 @@ def run(lookback_days: int = 14, save: bool = False) -> dict:
 def main():
     parser = argparse.ArgumentParser(description="HyroTrader Pick Performance Validator")
     parser.add_argument("--save", action="store_true", help="Save results to JSON")
-    parser.add_argument("--lookback-days", type=int, default=14, help="How many days of signal history to check")
+    parser.add_argument("--lookback-days", type=int, default=30, help="How many days of signal history to check (default 30)")
     args = parser.parse_args()
 
     result = run(lookback_days=args.lookback_days, save=args.save)

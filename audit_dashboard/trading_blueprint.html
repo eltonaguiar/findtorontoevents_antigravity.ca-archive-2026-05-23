@@ -116,7 +116,7 @@ AUDIT DASHBOARD: tracks all picks, monitors TP/SL resolution, computes performan
         <tr><td>Funding rate</td><td>Not included</td><td>Perpetual swap funding can be +/- 0.01-0.10% per 8h. Material for holds &gt;24h.</td></tr>
         <tr><td>PnL calculation</td><td>Entry vs TP/SL hit</td><td>Does NOT include fees. Actual returns ~0.20-0.40% worse than shown per trade.</td></tr>
         <tr><td>Price source</td><td>Binance spot API</td><td>Live prices fetched on page load. During outages, falls back to CoinGecko.</td></tr>
-        <tr><td>Avg hold time</td><td>2h (0.1 days)</td><td>Computed from current active picks. Historical may differ.</td></tr>
+        <tr><td>Avg hold time</td><td>3h (0.1 days)</td><td>Computed from current active picks. Historical may differ.</td></tr>
       </tbody></table>
 
       <h3>System Lifecycle</h3>
@@ -172,6 +172,18 @@ AUDIT DASHBOARD: tracks all picks, monitors TP/SL resolution, computes performan
         <th style="min-width:200px">System</th><th>Grade</th><th>Active</th><th>Closed</th><th>W</th><th>L</th>
         <th>WR</th><th>Total PnL</th><th>PF</th><th>Expect.</th><th>Avg W</th><th>Avg L</th>
       </tr></thead><tbody><tr>
+          <td><b>ml crypto predictor</b><br><span class="dim" style="font-size:11px">ML Crypto Predictor. Enhanced LSTM + XGBoost ensemble for price direction prediction. Uses technical + on-chain + sentim</span></td>
+          <td style="text-align:center;color:#f59e0b;font-weight:700;font-size:18px">C</td>
+          <td class="num">0</td>
+          <td class="num">10795</td>
+          <td class="num">1003</td><td class="num">1070</td>
+          <td class="num" style="color:#ef4444">48.4%</td>
+          <td class="num" style="color:#22c55e">+3819.46%</td>
+          <td class="num" style="color:#22c55e">1.97</td>
+          <td class="num" style="color:#22c55e">+1.84%</td>
+          <td class="num">+7.7%</td>
+          <td class="num">-3.7%</td>
+        </tr><tr>
           <td><b>claude gainer st</b><br><span class="dim" style="font-size:11px">Claude Gainer Short-Term. 1h/4h variant of ML Gainer for faster trades. Tighter TP/SL for intraday holds.</span></td>
           <td style="text-align:center;color:#22c55e;font-weight:700;font-size:18px">A</td>
           <td class="num">3</td>
@@ -231,6 +243,18 @@ AUDIT DASHBOARD: tracks all picks, monitors TP/SL resolution, computes performan
           <td class="num" style="color:#22c55e">+0.14%</td>
           <td class="num">+1.3%</td>
           <td class="num">-0.9%</td>
+        </tr><tr>
+          <td><b>aggregated picks</b><br><span class="dim" style="font-size:11px">Cross-system aggregated picks. Merges picks from all systems with symbol normalization and deduplication.</span></td>
+          <td style="text-align:center;color:#22c55e;font-weight:700;font-size:18px">A</td>
+          <td class="num">11</td>
+          <td class="num">315</td>
+          <td class="num">152</td><td class="num">117</td>
+          <td class="num" style="color:#22c55e">56.5%</td>
+          <td class="num" style="color:#22c55e">+269.13%</td>
+          <td class="num" style="color:#22c55e">2.32</td>
+          <td class="num" style="color:#22c55e">+1.00%</td>
+          <td class="num">+3.1%</td>
+          <td class="num">-1.7%</td>
         </tr><tr>
           <td><b>mercury2</b><br><span class="dim" style="font-size:11px">Mercury2 XGBoost ML ensemble. Gradient-boosted tree model trained on 100+ technical features. Targets crypto momentum wi</span></td>
           <td style="text-align:center;color:#f59e0b;font-weight:700;font-size:18px">C</td>
@@ -1554,12 +1578,12 @@ AUDIT DASHBOARD: tracks all picks, monitors TP/SL resolution, computes performan
           <td><b>ml_enhanced_SEIUSDT</b></td>
           <td class="num">1</td>
           <td class="num">LONG:1</td>
-          <td class="num" style="font-size:11px">SEI</td>
+          <td class="num" style="font-size:11px">BNB</td>
           <td class="num">n/a</td>
-          <td class="num" style="color:#22c55e">50.7%</td>
-          <td class="num">1144</td>
+          <td class="num" style="color:#ef4444">0.0%</td>
+          <td class="num">0</td>
           <td class="num" style="color:#ef4444">0.00</td>
-          <td class="num">0.50</td>
+          <td class="num">0.79</td>
           <td class="num">1.5</td>
           <td class="num" style="color:#ef4444">-1.62%</td>
           <td class="num">healthy:1</td>
@@ -1603,7 +1627,7 @@ AUDIT DASHBOARD: tracks all picks, monitors TP/SL resolution, computes performan
           <td class="num" style="color:#22c55e">+0.54%</td>
           <td class="num">None:1</td>
         </tr><tr>
-          <td><b>ml_enhanced_AVAXUSDT_4h_A_xgboost</b></td>
+          <td><b>Altcoin Season Rotation</b></td>
           <td class="num">1</td>
           <td class="num">LONG:1</td>
           <td class="num" style="font-size:11px">AVAX</td>
@@ -1658,10 +1682,10 @@ AUDIT DASHBOARD: tracks all picks, monitors TP/SL resolution, computes performan
           <td><b>ml_enhanced_ETCUSDT</b></td>
           <td class="num">1</td>
           <td class="num">LONG:1</td>
-          <td class="num" style="font-size:11px">ETC</td>
+          <td class="num" style="font-size:11px">DOGE</td>
           <td class="num">n/a</td>
-          <td class="num" style="color:#22c55e">50.7%</td>
-          <td class="num">1144</td>
+          <td class="num" style="color:#ef4444">0.0%</td>
+          <td class="num">0</td>
           <td class="num" style="color:#ef4444">0.00</td>
           <td class="num">0.50</td>
           <td class="num">1.5</td>
@@ -2103,6 +2127,17 @@ health_multiplier: healthy=1.0, degrading=0.7, other=0.5
           <th>Symbol</th><th>Dir</th><th>Entry</th><th>TP</th><th>SL</th><th>PnL (unreal.)</th>
           <th>Age(h)</th><th>Conf</th><th>R:R</th><th>FWD WR</th><th>Agree</th><th>Strategy</th><th>System</th>
         </tr></thead><tbody><tr>
+              <td>XRP</td>
+              <td style="color:#22c55e">LONG</td>
+              <td class="num">1.43</td><td class="num">1.47</td><td class="num">1.42</td>
+              <td class="num" style="color:#22c55e">+2.41%</td>
+              <td class="num">1h</td>
+              <td class="num">0.82</td><td class="num">4.0</td>
+              <td class="num" style="color:#22c55e">67%</td>
+              <td class="num">7</td>
+              <td class="dim" style="font-size:11px">drawdown_recovery_rsi_xrp</td>
+              <td class="dim" style="font-size:11px">battleground</td>
+            </tr><tr>
               <td>ETH</td>
               <td style="color:#22c55e">LONG</td>
               <td class="num">2352.13</td><td class="num">2511.29071429</td><td class="num">2246.02285714</td>
@@ -2544,7 +2579,7 @@ health_multiplier: healthy=1.0, degrading=0.7, other=0.5
               <td class="num">1h</td>
               <td class="num">0.99</td><td class="num">1.7</td>
               <td class="num" style="color:#22c55e">69%</td>
-              <td class="num">4</td>
+              <td class="num">3</td>
               <td class="dim" style="font-size:11px">super signal (super) via </td>
               <td class="dim" style="font-size:11px">super_signals</td>
             </tr><tr>
@@ -2592,7 +2627,7 @@ health_multiplier: healthy=1.0, degrading=0.7, other=0.5
               <td class="dim" style="font-size:11px">super signal (super) via </td>
               <td class="dim" style="font-size:11px">super_signals</td>
             </tr><tr>
-              <td>DOGE</td>
+              <td>BNB</td>
               <td style="color:#22c55e">LONG</td>
               <td class="num">0.09834</td><td class="num">0.104204</td><td class="num">0.094821</td>
               <td class="num" style="color:#ef4444">-1.42%</td>
@@ -2636,6 +2671,28 @@ health_multiplier: healthy=1.0, degrading=0.7, other=0.5
               <td class="dim" style="font-size:11px">super signal (super) via </td>
               <td class="dim" style="font-size:11px">super_signals</td>
             </tr><tr>
+              <td>NEAR</td>
+              <td style="color:#22c55e">LONG</td>
+              <td class="num">1.355</td><td class="num">1.441429</td><td class="num">1.303143</td>
+              <td class="num" style="color:#22c55e">+3.17%</td>
+              <td class="num">2h</td>
+              <td class="num">0.99</td><td class="num">1.7</td>
+              <td class="num" style="color:#22c55e">69%</td>
+              <td class="num">2</td>
+              <td class="dim" style="font-size:11px">super signal (super) via </td>
+              <td class="dim" style="font-size:11px">super_signals</td>
+            </tr><tr>
+              <td>ZK</td>
+              <td style="color:#22c55e">LONG</td>
+              <td class="num">0.01637</td><td class="num">0.0168611</td><td class="num">0.0160426</td>
+              <td class="num" style="color:#22c55e">+0.37%</td>
+              <td class="num">2h</td>
+              <td class="num">0.87</td><td class="num">1.5</td>
+              <td class="num" style="color:#22c55e">69%</td>
+              <td class="num">3</td>
+              <td class="dim" style="font-size:11px">super signal (strong) via</td>
+              <td class="dim" style="font-size:11px">super_signals</td>
+            </tr><tr>
               <td>LINK</td>
               <td style="color:#22c55e">LONG</td>
               <td class="num">9.31026</td><td class="num">9.96296357</td><td class="num">8.87512429</td>
@@ -2643,7 +2700,18 @@ health_multiplier: healthy=1.0, degrading=0.7, other=0.5
               <td class="num">1h</td>
               <td class="num">0.99</td><td class="num">1.5</td>
               <td class="num" style="color:#22c55e">69%</td>
-              <td class="num">2</td>
+              <td class="num">1</td>
+              <td class="dim" style="font-size:11px">super signal (super) via </td>
+              <td class="dim" style="font-size:11px">super_signals</td>
+            </tr><tr>
+              <td>HBAR</td>
+              <td style="color:#22c55e">LONG</td>
+              <td class="num">0.08885</td><td class="num">0.09393178</td><td class="num">0.08546214</td>
+              <td class="num" style="color:#22c55e">+0.06%</td>
+              <td class="num">2h</td>
+              <td class="num">0.99</td><td class="num">1.5</td>
+              <td class="num" style="color:#22c55e">69%</td>
+              <td class="num">1</td>
               <td class="dim" style="font-size:11px">super signal (super) via </td>
               <td class="dim" style="font-size:11px">super_signals</td>
             </tr><tr>
@@ -2710,6 +2778,17 @@ health_multiplier: healthy=1.0, degrading=0.7, other=0.5
           <th>Symbol</th><th>Dir</th><th>Entry</th><th>TP</th><th>SL</th><th>PnL (unreal.)</th>
           <th>Age(h)</th><th>Conf</th><th>R:R</th><th>FWD WR</th><th>Agree</th><th>Strategy</th><th>System</th>
         </tr></thead><tbody><tr>
+              <td>XRP</td>
+              <td style="color:#22c55e">LONG</td>
+              <td class="num">1.43</td><td class="num">1.47</td><td class="num">1.42</td>
+              <td class="num" style="color:#22c55e">+2.41%</td>
+              <td class="num">1h</td>
+              <td class="num">0.82</td><td class="num">4.0</td>
+              <td class="num" style="color:#22c55e">67%</td>
+              <td class="num">7</td>
+              <td class="dim" style="font-size:11px">drawdown_recovery_rsi_xrp</td>
+              <td class="dim" style="font-size:11px">battleground</td>
+            </tr><tr>
               <td>ETH</td>
               <td style="color:#22c55e">LONG</td>
               <td class="num">2352.13</td><td class="num">2511.29071429</td><td class="num">2246.02285714</td>
@@ -2893,7 +2972,7 @@ health_multiplier: healthy=1.0, degrading=0.7, other=0.5
               <td class="num">1h</td>
               <td class="num">0.99</td><td class="num">1.7</td>
               <td class="num" style="color:#22c55e">69%</td>
-              <td class="num">4</td>
+              <td class="num">3</td>
               <td class="dim" style="font-size:11px">super signal (super) via </td>
               <td class="dim" style="font-size:11px">super_signals</td>
             </tr><tr>
@@ -3061,7 +3140,7 @@ Key change: FWD WR weight increased from 0.25→0.30, R:R removed, trust tier ad
               <td class="num">1h</td>
               <td class="num">0.99</td><td class="num">1.7</td>
               <td class="num" style="color:#22c55e">69%</td>
-              <td class="num">4</td>
+              <td class="num">3</td>
               <td class="dim" style="font-size:11px">super signal (super) via </td>
               <td class="dim" style="font-size:11px">super_signals</td>
             </tr><tr>
@@ -3128,6 +3207,17 @@ Key change: FWD WR weight increased from 0.25→0.30, R:R removed, trust tier ad
               <td class="num">0.99</td><td class="num">1.7</td>
               <td class="num" style="color:#22c55e">69%</td>
               <td class="num">3</td>
+              <td class="dim" style="font-size:11px">super signal (super) via </td>
+              <td class="dim" style="font-size:11px">super_signals</td>
+            </tr><tr>
+              <td>DOGE</td>
+              <td style="color:#22c55e">LONG</td>
+              <td class="num">0.09834</td><td class="num">0.104204</td><td class="num">0.094821</td>
+              <td class="num" style="color:#ef4444">-1.32%</td>
+              <td class="num">2h</td>
+              <td class="num">0.99</td><td class="num">1.7</td>
+              <td class="num" style="color:#22c55e">69%</td>
+              <td class="num">4</td>
               <td class="dim" style="font-size:11px">super signal (super) via </td>
               <td class="dim" style="font-size:11px">super_signals</td>
             </tr><tr>
@@ -3756,22 +3846,22 @@ Key changes:
           <td>USDJPY=X</td>
           <td><span style="background:#06b6d4;color:#000;padding:1px 6px;border-radius:4px;font-size:10px;font-weight:700">FOREX</span></td>
           <td style="color:#22c55e;font-weight:700">BUY</td>
-          <td class="num">159.388</td><td class="num">160.525514</td><td class="num">158.59106</td>
+          <td class="num">159.427994</td><td class="num">160.567222</td><td class="num">158.630854</td>
           <td class="num">0.68</td><td class="num">1.4</td>
           <td class="num" style="color:#888">+0.00%</td>
           <td class="num">0d</td>
           <td class="dim" style="font-size:11px">forex_carry_momentum</td>
-          <td class="dim" style="font-size:11px">Carry yield diff=4.5%, 20d momentum=0.10%, vol_ratio=0.68. Burnside et al. (2011</td>
+          <td class="dim" style="font-size:11px">Carry yield diff=4.5%, 20d momentum=0.12%, vol_ratio=0.68. Burnside et al. (2011</td>
         </tr><tr>
           <td>AUDJPY=X</td>
           <td><span style="background:#06b6d4;color:#000;padding:1px 6px;border-radius:4px;font-size:10px;font-weight:700">FOREX</span></td>
           <td style="color:#ef4444;font-weight:700">SELL</td>
-          <td class="num">114.160004</td><td class="num">113.246724</td><td class="num">114.844964</td>
-          <td class="num">0.68</td><td class="num">1.3</td>
+          <td class="num">114.278</td><td class="num">113.363776</td><td class="num">114.963668</td>
+          <td class="num">0.69</td><td class="num">1.3</td>
           <td class="num" style="color:#888">+0.00%</td>
           <td class="num">0d</td>
           <td class="dim" style="font-size:11px">myfxbook_retail_contrarian</td>
-          <td class="dim" style="font-size:11px">Myfxbook contrarian (proxy): RSI(14)=78&gt;65 + price above 50 SMA; Retail likely L</td>
+          <td class="dim" style="font-size:11px">Myfxbook contrarian (proxy): RSI(14)=79&gt;65 + price above 50 SMA; Retail likely L</td>
         </tr><tr>
           <td>GBPJPY=X</td>
           <td><span style="background:#06b6d4;color:#000;padding:1px 6px;border-radius:4px;font-size:10px;font-weight:700">FOREX</span></td>

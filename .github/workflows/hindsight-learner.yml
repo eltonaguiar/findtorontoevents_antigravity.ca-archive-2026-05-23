@@ -28,7 +28,15 @@ jobs:
           python-version: '3.12'
 
       - name: Install dependencies
-        run: pip install -q requests numpy pandas scikit-learn joblib
+        run: |
+          # Retry up to 3 times — PyPI SSL errors are transient (e.g. DECRYPTION_FAILED_OR_BAD_RECORD_MAC)
+          ok=false
+          for i in 1 2 3; do
+            if pip install -q requests numpy pandas scikit-learn joblib; then ok=true; break; fi
+            echo "pip install attempt $i failed, retrying in ${i}0s..."
+            sleep $((i * 10))
+          done
+          if [ "$ok" = false ]; then echo "ERROR: All 3 pip install attempts failed"; exit 1; fi
 
       - name: Run Hindsight Learner
         run: |
