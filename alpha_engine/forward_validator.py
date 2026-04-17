@@ -395,8 +395,37 @@ FORWARD_GATE_MIN_WR = 0.45    # Lowered from 0.50 -- 45% WR is still above rando
 WINNER_FILTER_ENABLED = True
 
 WINNER_FILTER_CONFIG = {
-    # Asset class: only crypto has proven edge (equity 35.7% WR, forex 31.4% WR)
-    "allowed_asset_classes": ["crypto", "meme"],  # meme = crypto subcategory
+    # Asset class: 2026-04-18 expanded from ["crypto","meme"] to multi-asset.
+    # Original block was set when equity 35.7% WR / forex 31.4% WR dominated.
+    # Per multi-agent diagnosis (Cursor + Kimi + Codebuff + Copilot + Codex +
+    # Antigravity, see updates/2026-04-18-non-crypto-synthesis-and-action-plan.md):
+    # the winner filter was the upstream "crypto-only mode" gate that prevented
+    # any non-crypto signal from being emitted. Downstream gates now do the
+    # actual quality work:
+    #   - production_scanner Gate 0 still blocks equity/stock/commodity
+    #     (these had real-PnL bleed; lifted later when supply pipeline ready)
+    #   - hc_filter.js per-class floors at 40% (commit 8e97a8500d)
+    #   - _is_valid_resolved_pick filters historical blocked rows + price
+    #     corruption (commits 7b26754686, 44d4182a30, 19b8eda365)
+    #   - BLOCKED_STRATEGIES + BLOCKED_ASSET_STRATEGY_PAIRS hit toxic
+    #     per-(asset_class, strategy) combos
+    # bond/etf/futures/forex are LOW-RISK to open here: production_scanner
+    # Gate 0 doesn't block them, and current historical performance is
+    # acceptable (BOND PF=1.6, COMMODITY PF=1.06, ETF/FOREX still building).
+    # equity/stock/commodity included for completeness — they remain blocked
+    # at Gate 0 in production_scanner so this expansion has no immediate
+    # effect for those classes; the change documents intent for when Gate 0
+    # transitions to per-strategy logic.
+    "allowed_asset_classes": [
+        "crypto", "meme",
+        "forex", "fx",
+        "equity", "stock", "stocks",
+        "commodity", "commodities",
+        "futures", "future",
+        "etf",
+        "bond", "bonds",
+        "index",
+    ],
 
     # 2026-03-24: Confidence cap raised from 0.75 to 0.85. Data shows
     # 0.75-0.80 = 79.2% WR (best bucket). Only >0.85 shows overfit (9.1% WR).
