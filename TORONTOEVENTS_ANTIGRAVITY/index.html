@@ -3003,7 +3003,7 @@
 (function() {
   console.log('[FILTERS] Initializing multi-day filter and near me features');
 
-  // Today's date boundary for past-event filtering (recalculated at filter time)
+  // Today's date boundary — recomputed inside applyFilters() so it stays current
   var __todayStart = (function() { var d = new Date(); d.setHours(0,0,0,0); return d; })();
 
   // State
@@ -3309,6 +3309,8 @@
   
   // Apply all filters to event cards
   function applyFilters() {
+    // Recompute today's boundary at call time (handles page left open past midnight)
+    __todayStart = (function() { var d = new Date(); d.setHours(0,0,0,0); return d; })();
     console.log('[FILTERS] Applying filters - showMultiDay:', showMultiDayEvents, 'location:', userLocation, 'maxDistance:', maxDistance);
     
     const cards = document.querySelectorAll('[class*="glass-panel"]:not(.animate-pulse), [class*="event-card"], [class*="EventCard"]');
@@ -3588,8 +3590,22 @@
     });
 
     observer.observe(document.body, { childList: true, subtree: true });
+
+    // Re-apply when Next.js category/date buttons are clicked.
+    // Next.js filters by toggling visibility (not adding nodes), so the MutationObserver
+    // above never fires. This catches those clicks and re-runs TBD + past-event filtering.
+    document.addEventListener('click', function(e) {
+      var btn = e.target && (e.target.closest ? e.target.closest('button, [role="tab"], [data-category], [data-filter]') : null);
+      if (!btn) return;
+      // Skip our own filter control buttons (they already call applyFilters directly)
+      if (btn.closest('#custom-filter-controls')) return;
+      clearTimeout(window._categoryClickTimeout);
+      window._categoryClickTimeout = setTimeout(function() {
+        safeApply();
+      }, 400);
+    }, true);
   }
-  
+
   // Start when DOM is ready
   if (document.readyState === 'loading') {
     document.addEventListener('DOMContentLoaded', init);
