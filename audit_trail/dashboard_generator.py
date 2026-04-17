@@ -3784,6 +3784,49 @@ def _price_move_corrupt_for_non_crypto(pick: dict) -> bool:
     return abs(implied) > _NON_CRYPTO_MAX_REASONABLE_MOVE_PCT
 
 
+# Lazy-load blocked sets so this module's import order isn't fragile.
+_BLOCKED_SETS_CACHE: dict = {}
+
+
+def _get_blocked_sets() -> dict:
+    """Cache BLOCKED_SYMBOLS and a strategy-blocked checker from quality_gates."""
+    if _BLOCKED_SETS_CACHE:
+        return _BLOCKED_SETS_CACHE
+    try:
+        from audit_trail.quality_gates import BLOCKED_SYMBOLS, is_strategy_blocked
+        _BLOCKED_SETS_CACHE['symbols'] = BLOCKED_SYMBOLS
+        _BLOCKED_SETS_CACHE['is_strategy_blocked'] = is_strategy_blocked
+    except Exception:
+        _BLOCKED_SETS_CACHE['symbols'] = set()
+        _BLOCKED_SETS_CACHE['is_strategy_blocked'] = lambda s, ac: False
+    return _BLOCKED_SETS_CACHE
+
+
+def _is_historical_blocked_pick(pick: dict) -> bool:
+    """True if this closed pick is on a strategy/symbol we've since blocked.
+
+    Picks resolved BEFORE we identified a strategy or symbol as toxic stay in
+    the closed ledger forever and continue to drag down headline metrics.
+    Example surfaced 2026-04-18 audit: 7 historical TRXUSDT closes from
+    `ml_enhanced_TRXUSDT_1d_B_light` contributed -554% to alpha_engine
+    aggregate, even though TRXUSDT has been hard-blocked since 2026-04-02
+    (nothing new can land on it). Excluding these from aggregations
+    preserves the row in `recent_closed` but stops the bleed in WR/PF/PnL.
+
+    Also addresses ml_crypto_pred (138/141 picks on `enhanced_ml_A_xgboost`,
+    already in BLOCKED_STRATEGIES) and similar cleanup cases.
+    """
+    blocked = _get_blocked_sets()
+    sym = str(pick.get("symbol") or "").upper()
+    if sym in blocked['symbols']:
+        return True
+    strategy = pick.get("strategy") or ""
+    asset_class = (
+        str(pick.get("asset_class") or pick.get("category") or "").upper()
+    )
+    return bool(blocked['is_strategy_blocked'](strategy, asset_class))
+
+
 def _is_auto_expired_pick(pick: dict) -> bool:
     """Check if a closed pick is an auto-expired stale pick with no real outcome.
 
@@ -3842,6 +3885,14 @@ def _is_valid_resolved_pick(pick: dict) -> bool:
     # exit=76430 vs entry=0.715, contributing -106,700% to forex aggregate).
     # See _price_move_corrupt_for_non_crypto() above.
     if _price_move_corrupt_for_non_crypto(pick):
+        return False
+
+    # Reject historical rows from strategies/symbols we've since blocked.
+    # These rows can't be re-traded but stay in the ledger and drag down
+    # current performance metrics. Example: 7 historical TRXUSDT trades
+    # contribute -554% to alpha_engine aggregate even though TRXUSDT has
+    # been hard-blocked since 2026-04-02. See _is_historical_blocked_pick().
+    if _is_historical_blocked_pick(pick):
         return False
 
     exit_reason = str(pick.get("exit_reason", "") or "").upper().strip()
