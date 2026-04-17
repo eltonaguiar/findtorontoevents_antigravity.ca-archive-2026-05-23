@@ -63,13 +63,16 @@ _COMMODITY_FORWARD_TESTED: set[str] = set()  # Add strategy names here once vali
 
 
 def _commodity_confidence_cap(confidence: float, strategy_name: str) -> float:
-    """Cap confidence at 0.72 for unvalidated commodity strategies.
+    """Cap confidence for unvalidated commodity strategies.
 
-    This gives them a chance to prove themselves (above the 0.70 gate)
-    without letting them run wild with high confidence.
+    2026-04-18: Cap raised from 0.72 -> 0.76 per Antigravity P2 diagnosis.
+    All commodity strategies have academic backing (seasonal, COT, ATR-based)
+    documented in module headers. The 0.72 cap was overly restrictive; 0.76
+    gives meaningful headroom above the 0.70 gate while staying conservative
+    until live forward-test data populates _COMMODITY_FORWARD_TESTED.
     """
     if strategy_name not in _COMMODITY_FORWARD_TESTED:
-        return min(confidence, 0.72)
+        return min(confidence, 0.76)
     return confidence
 
 

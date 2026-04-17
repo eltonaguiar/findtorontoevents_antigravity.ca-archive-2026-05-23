@@ -221,14 +221,23 @@ SMART_PICKS_MIN_SCORE_EQUITY = (
 # - Lowering to 40 lets proven forex strategies through the smart picks gate
 # - The FwdWR≥50 gate (added in PR #191) provides the real quality filtering for forex
 SMART_PICKS_MIN_SCORE_FOREX = 40
-SMART_PICKS_MIN_SCORE_COMMODITY = 60  # RAISED 30->60 (2026-04-05 v2): SMART COMMODITY at floor=30 gave 12.5% WR PF 0.54
-# (n=8 post-gate). Prior 47%WR PF 2.78 was on broader closed cohort pre-gate.
-# Post-gate reality much worse. Aligning with CRYPTO floor=60.
+SMART_PICKS_MIN_SCORE_COMMODITY = 40  # 2026-04-18: LOWERED from 60 -> 40 per
+# Antigravity P2 diagnosis. Floor=60 was unreachable: commodity strategies
+# can't accumulate score booster enrichment (score_booster has crypto-only
+# guards in MTF + ensemble gates), so achievable score range is ~30-55.
+# Floor=60 = silent zero picks. Lowering to 40 (matching ETF/BOND/FOREX)
+# is safe because downstream filters fortified: BLOCKED_STRATEGIES,
+# BLOCKED_ASSET_STRATEGY_PAIRS, _is_valid_resolved_pick (commit 19b8eda365),
+# and hc_filter per-class WR/score floors at 40 (commit 8e97a8500d).
 SMART_PICKS_MIN_SCORE_BOND = (
     40  # NEW 2026-04-05: only 8 closed bonds — conservative default pending more data
 )
-SMART_PICKS_MIN_SCORE_FUTURES = 60  # NEW 2026-04-05: only 5 futures closed (4 losers + 1 phantom 100x-bug from e146c4da13 fix)
-# Conservative floor until FUTURES-REVIVAL Phase 2 TSMOM strategy lands + 60-day validation
+SMART_PICKS_MIN_SCORE_FUTURES = 40  # 2026-04-18: LOWERED from 60 -> 40
+# Same reason as COMMODITY above. n=17 closed futures (was 5 in original
+# comment) but per-strategy WR shows futures_momentum is the winner getting
+# drowned by killed strategies (now blocked in commit 19b8eda365). With the
+# winner filter open + strategy_filter="all" + downstream defenses,
+# floor=40 lets futures_momentum candidates survive the smart picks gate.
 SMART_PICKS_MIN_SCORE_ETF = (
     40  # NEW 2026-04-05: only 4 closed ETFs (3 wins 1 loss) — moderate default
 )
