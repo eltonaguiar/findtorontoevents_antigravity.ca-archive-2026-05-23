@@ -11,7 +11,12 @@ on:
 
 concurrency:
   group: ml-strategy-reviver
-  cancel-in-progress: true
+  # PR #239 / commit 3a9d8d1d30 pattern: do NOT cancel in-progress runs.
+  # Run 24565717535 died mid "Set up Python" after a 2m35s slow checkout
+  # (GHA infra blip). With cancel-in-progress: true, any subsequent cron
+  # firing while a slow run is still inside checkout/setup will kill it
+  # before reviver work + push retry loop ever start. Queue instead.
+  cancel-in-progress: false
 
 permissions:
   contents: write

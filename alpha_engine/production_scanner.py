@@ -72,6 +72,22 @@ except ImportError:
     BINANCE_FUTURES_FALLBACK_URLS = []
 _SPOT_BASES = [BINANCE_BASE] + BINANCE_FALLBACK_URLS
 _FUTURES_BASES = [BINANCE_FUTURES_BASE] + BINANCE_FUTURES_FALLBACK_URLS
+
+# Shared multi-source failover (Binance mirrors -> CoinGecko -> KuCoin -> CryptoCompare).
+# REQUIRED by project rule (CLAUDE.md / feedback_api_failover): never single Binance endpoint.
+# Centralized via failover_imports.py to avoid duplicate dual-import blocks.
+try:
+    from alpha_engine.failover_imports import (
+        fetch_tickers_24h as _shared_fetch_tickers_24h,
+        fetch_klines as _shared_fetch_klines,
+        fetch_funding_rate as _shared_fetch_funding_rate,
+        HAS_SHARED_FAILOVER as _HAS_SHARED_FAILOVER,
+    )
+except ImportError:
+    _HAS_SHARED_FAILOVER = False
+    _shared_fetch_tickers_24h = None  # type: ignore[assignment]
+    _shared_fetch_klines = None  # type: ignore[assignment]
+    _shared_fetch_funding_rate = None  # type: ignore[assignment]
 from forward_validator import (
     run_generation, run_validation, run_tweaker,
     compute_all_strategy_stats,
@@ -1273,7 +1289,29 @@ def deduplicate_picks(picks: list[dict]) -> list[dict]:
 # ---------------------------------------------------------------------------
 
 def _fetch_binance_ticker(symbol: str) -> dict | None:
-    """Fetch 24hr ticker for a single Binance symbol (with endpoint failover)."""
+    """Fetch 24hr ticker for a single symbol via shared multi-source failover.
+
+    Routes through alpha_engine.failover_imports (Binance mirrors -> CoinGecko ->
+    KuCoin -> CryptoCompare). Preserves return shape: {"price": float,
+    "change_pct": float} or None on total failure.
+    """
+    if _HAS_SHARED_FAILOVER and _shared_fetch_tickers_24h is not None:
+        try:
+            tickers, _src = _shared_fetch_tickers_24h()
+            if tickers:
+                for t in tickers:
+                    if t.get("symbol") == symbol:
+                        try:
+                            return {
+                                "price": float(t["lastPrice"]),
+                                "change_pct": float(t["priceChangePercent"]),
+                            }
+                        except (KeyError, ValueError, TypeError):
+                            break
+        except Exception as e:
+            print(f"  [WARN] shared failover ticker {symbol}: {e}")
+
+    # Fallback: direct Binance loop (kept as last resort if shared failover unavailable)
     for base in _SPOT_BASES:
         try:
             r = requests.get(
@@ -1314,6 +1352,14 @@ def _fetch_fear_greed() -> dict | None:
 
 
 def _fetch_top_funding(n: int = 10) -> list[dict] | None:
+    """Return the n most-negative funding-rate symbols.
+
+    Tries the direct Binance futures endpoints first (single batch call is the
+    cheapest path). On total failure, falls back to per-symbol queries via the
+    shared multi-source failover (alpha_engine.failover_imports.fetch_funding_rate)
+    against the configured CRYPTO_SYMBOLS universe so the function can still
+    return >0 picks when geo-blocked.
+    """
     for base in _FUTURES_BASES:
         try:
             r = requests.get(
@@ -1331,6 +1377,25 @@ def _fetch_top_funding(n: int = 10) -> list[dict] | None:
             ]
         except Exception:
             continue
+
+    # Shared failover fallback: per-symbol query against the universe.
+    if _HAS_SHARED_FAILOVER and _shared_fetch_funding_rate is not None:
+        rates: list[dict] = []
+        try:
+            universe = list(CRYPTO_SYMBOLS)[:max(n * 3, 30)]
+        except Exception:
+            universe = []
+        for sym in universe:
+            try:
+                rate = _shared_fetch_funding_rate(sym)
+                if rate is not None:
+                    rates.append({"symbol": sym, "rate": float(rate)})
+            except Exception:
+                continue
+        if rates:
+            rates.sort(key=lambda x: x["rate"])
+            return rates[:n]
+
     print(f"  [WARN] Funding rates: all endpoints failed")
     return None
 
@@ -1563,7 +1628,31 @@ def run_full_cycle() -> dict:
 # ---------------------------------------------------------------------------
 
 def _fetch_all_binance_prices() -> dict[str, float]:
-    """Fetch all Binance spot prices in one call (with endpoint failover)."""
+    """Fetch all spot prices via shared multi-source failover.
+
+    Returns {symbol: price_float} (empty dict on total failure). Routes through
+    alpha_engine.failover_imports.fetch_tickers_24h (lastPrice field) so that
+    geo-blocked Binance calls automatically failover to CoinGecko/KuCoin/etc.
+    """
+    if _HAS_SHARED_FAILOVER and _shared_fetch_tickers_24h is not None:
+        try:
+            tickers, _src = _shared_fetch_tickers_24h()
+            if tickers:
+                out: dict[str, float] = {}
+                for t in tickers:
+                    sym = t.get("symbol")
+                    if not sym:
+                        continue
+                    try:
+                        out[sym] = float(t["lastPrice"])
+                    except (KeyError, ValueError, TypeError):
+                        continue
+                if out:
+                    return out
+        except Exception as e:
+            print(f"  [WARN] shared failover prices: {e}")
+
+    # Fallback: direct Binance loop (kept as last resort)
     for base in _SPOT_BASES:
         try:
             r = requests.get(
@@ -4401,7 +4490,23 @@ def main():
     ]
 
     def _fetch_klines_for_enrichment(symbol, interval="1h", limit=30):
-        """Fetch OHLCV klines from Binance (3+ mirror failover). Returns (closes, volumes) or None."""
+        """Fetch OHLCV klines via shared multi-source failover.
+
+        Returns (closes, volumes) tuple or None. Routes through
+        alpha_engine.failover_imports.fetch_klines (Binance mirrors -> CoinGecko ->
+        KuCoin -> CryptoCompare). Falls back to direct Binance mirror loop only
+        when the shared module is unavailable.
+        """
+        if _HAS_SHARED_FAILOVER and _shared_fetch_klines is not None:
+            try:
+                raw = _shared_fetch_klines(symbol, interval, limit)
+                if isinstance(raw, list) and len(raw) >= 15:
+                    closes = [float(k[4]) for k in raw]
+                    volumes = [float(k[5]) for k in raw]
+                    return closes, volumes
+            except Exception:
+                pass
+
         for mirror in _BINANCE_KLINE_MIRRORS:
             try:
                 resp = requests.get(

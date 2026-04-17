@@ -143,7 +143,12 @@ COINGLASS_FUNDING = "https://open-api.coinglass.com/public/v2/funding_rates_hist
 # ---------------------------------------------------------------------------
 # Symbol helpers
 # ---------------------------------------------------------------------------
-_COINGECKO_IDS = {
+#: Seed mappings used to bootstrap the CoinGecko id cache. These 44 entries
+#: are the original hardcoded set — preserved as a cold-start fallback so
+#: even on first run (or when CoinGecko ``/coins/list`` is unreachable) the
+#: well-known symbols resolve correctly. New symbols are resolved
+#: dynamically via :func:`_resolve_coingecko_id`.
+_COINGECKO_ID_SEED: dict[str, str] = {
     "BTC": "bitcoin", "ETH": "ethereum", "SOL": "solana", "BNB": "binancecoin",
     "XRP": "ripple", "ADA": "cardano", "AVAX": "avalanche-2", "LINK": "chainlink",
     "DOT": "polkadot", "ATOM": "cosmos", "NEAR": "near", "MATIC": "matic-network",
@@ -157,6 +162,30 @@ _COINGECKO_IDS = {
     "STX": "blockstack", "CAKE": "pancakeswap-token", "TAO": "bittensor",
     "KAS": "kaspa", "ONDO": "ondo-finance", "ICP": "internet-computer",
     "HYPE": "hyperliquid",
+}
+
+# Backwards-compatible alias: legacy code (and tests) may still read this dict.
+# Prefer :func:`_resolve_coingecko_id` which handles dynamic lookups.
+_COINGECKO_IDS: dict[str, str] = dict(_COINGECKO_ID_SEED)
+
+# Dynamic resolver state -----------------------------------------------------
+COINGECKO_ID_CACHE_PATH = _DATA_DIR / "coingecko_id_cache.json"
+COINGECKO_LIST_URL = "https://api.coingecko.com/api/v3/coins/list"
+COINGECKO_MARKETS_DISAMBIG_URL = (
+    "https://api.coingecko.com/api/v3/coins/markets"
+    "?vs_currency=usd&ids={ids}&per_page=250&page=1"
+)
+#: TTL for the persistent /coins/list snapshot (24 hours).
+COINGECKO_ID_CACHE_TTL_SECONDS = 24 * 3600
+#: Sentinel persisted when a base coin is genuinely missing from CoinGecko.
+#: Stored in the cache so we don't keep retrying remote fetches for it.
+_COINGECKO_NEGATIVE = "__none__"
+
+_resolve_lock = threading.Lock()
+_resolve_state: dict[str, Any] = {
+    "ids": {},                 # base_coin (UPPER) -> coingecko_id | _COINGECKO_NEGATIVE
+    "list_fetched_at": 0.0,    # epoch seconds of last /coins/list fetch
+    "loaded_from_disk": False, # whether we've hydrated from cache file yet
 }
 
 # CoinGecko symbol (per coin "symbol" field, lowercased) -> binance-style USDT pair
@@ -373,6 +402,188 @@ def _coingecko_throttle() -> None:
         if wait > 0:
             time.sleep(wait)
         _cg_last_call_ts = time.time()
+
+
+# ---------------------------------------------------------------------------
+# Dynamic CoinGecko id resolver
+# ---------------------------------------------------------------------------
+def _coingecko_cache_load() -> None:
+    """Hydrate ``_resolve_state`` from disk on first use.
+
+    Idempotent — only reads disk once per process. Seeds the cache from
+    :data:`_COINGECKO_ID_SEED` so the 44 well-known coins resolve even
+    when no cache file exists yet (cold start) or it lacks them.
+    """
+    if _resolve_state.get("loaded_from_disk"):
+        return
+    seeded: dict[str, str] = {k.upper(): v for k, v in _COINGECKO_ID_SEED.items()}
+    fetched_at = 0.0
+    try:
+        if COINGECKO_ID_CACHE_PATH.exists():
+            with open(COINGECKO_ID_CACHE_PATH, "r", encoding="utf-8") as fh:
+                disk = json.load(fh)
+            if isinstance(disk, dict):
+                disk_ids = disk.get("ids")
+                if isinstance(disk_ids, dict):
+                    for k, v in disk_ids.items():
+                        if isinstance(k, str) and isinstance(v, str):
+                            seeded[k.upper()] = v
+                fa = disk.get("list_fetched_at")
+                if isinstance(fa, (int, float)):
+                    fetched_at = float(fa)
+    except (OSError, json.JSONDecodeError) as exc:
+        _LOG.debug("coingecko id cache load failed: %s", exc)
+    _resolve_state["ids"] = seeded
+    _resolve_state["list_fetched_at"] = fetched_at
+    _resolve_state["loaded_from_disk"] = True
+
+
+def _coingecko_cache_save() -> None:
+    """Persist ``_resolve_state`` to disk via atomic_json.
+
+    Best-effort: a write failure is logged but never raises (callers should
+    still be able to use the in-memory cache).
+    """
+    payload = {
+        "ids": dict(_resolve_state.get("ids") or {}),
+        "list_fetched_at": float(_resolve_state.get("list_fetched_at") or 0.0),
+        "schema_version": 1,
+    }
+    try:
+        from alpha_engine.atomic_json import atomic_write_json
+        atomic_write_json(COINGECKO_ID_CACHE_PATH, payload, indent=2)
+    except ImportError:
+        try:
+            COINGECKO_ID_CACHE_PATH.parent.mkdir(parents=True, exist_ok=True)
+            with open(COINGECKO_ID_CACHE_PATH, "w", encoding="utf-8") as fh:
+                json.dump(payload, fh, indent=2)
+        except OSError as exc:
+            _LOG.debug("coingecko id cache fallback save failed: %s", exc)
+    except Exception as exc:  # noqa: BLE001 — defensive
+        _LOG.debug("coingecko id cache save failed: %s", exc)
+
+
+def _fetch_coingecko_coins_list() -> Optional[list[dict]]:
+    """Fetch the full ``/coins/list`` directory (~5,000 entries).
+
+    Honours :func:`_coingecko_throttle`. Returns ``None`` on geo-block,
+    HTTP error, parse error, or unexpected shape — callers fall back to
+    the seeded cache only.
+    """
+    _coingecko_throttle()
+    data = _http_get_json(COINGECKO_LIST_URL, timeout=15)
+    if data is _GEO_BLOCKED or not isinstance(data, list) or not data:
+        return None
+    return data
+
+
+def _disambiguate_by_market_cap(candidate_ids: list[str]) -> Optional[str]:
+    """When multiple CoinGecko coins share a symbol, pick the highest-cap one.
+
+    Calls ``/coins/markets?ids=<csv>``. Returns the ``id`` of the row with
+    the largest ``market_cap``; falls back to the first candidate on any
+    failure (so resolution never returns ``None`` purely because the
+    disambiguation HTTP call failed).
+    """
+    if not candidate_ids:
+        return None
+    if len(candidate_ids) == 1:
+        return candidate_ids[0]
+    # CoinGecko caps the ids list — we only ever pass a handful of matches
+    ids_csv = ",".join(candidate_ids[:50])
+    _coingecko_throttle()
+    data = _http_get_json(COINGECKO_MARKETS_DISAMBIG_URL.format(ids=ids_csv), timeout=15)
+    if data is _GEO_BLOCKED or not isinstance(data, list) or not data:
+        return candidate_ids[0]
+    best_id: Optional[str] = None
+    best_cap: float = -1.0
+    for row in data:
+        if not isinstance(row, dict):
+            continue
+        rid = row.get("id")
+        if not isinstance(rid, str):
+            continue
+        try:
+            cap = float(row.get("market_cap") or 0)
+        except (TypeError, ValueError):
+            cap = 0.0
+        if cap > best_cap:
+            best_cap = cap
+            best_id = rid
+    return best_id or candidate_ids[0]
+
+
+def _resolve_coingecko_id(base_coin: str) -> Optional[str]:
+    """Resolve a base coin (e.g. ``"BTC"``) to its CoinGecko id (e.g. ``"bitcoin"``).
+
+    Lookup order:
+
+    1. **In-memory cache** — seeded with the original 44 hardcoded mappings
+       plus anything previously persisted to ``coingecko_id_cache.json``.
+    2. **Disk cache** — hydrated lazily on first call.
+    3. **CoinGecko ``/coins/list``** — refreshed if older than 24h
+       (:data:`COINGECKO_ID_CACHE_TTL_SECONDS`). Filters to symbol matches
+       and prefers the highest market-cap candidate when ambiguous.
+
+    Returns ``None`` when no mapping exists; the caller (e.g.
+    :func:`_fetch_coingecko_klines`) then skips CoinGecko for that symbol —
+    same behaviour as the old hardcoded ``.get(base)``.
+
+    Negative results are cached (sentinel :data:`_COINGECKO_NEGATIVE`) to
+    avoid repeated remote fetches for genuinely unknown symbols.
+    """
+    if not base_coin:
+        return None
+    key = base_coin.upper()
+
+    with _resolve_lock:
+        _coingecko_cache_load()
+        cached = _resolve_state["ids"].get(key)
+        if cached == _COINGECKO_NEGATIVE:
+            return None
+        if cached:
+            return cached
+
+        # Cache miss — decide whether to refresh /coins/list
+        now = time.time()
+        age = now - float(_resolve_state.get("list_fetched_at") or 0.0)
+        coins = None
+        if age > COINGECKO_ID_CACHE_TTL_SECONDS or _resolve_state.get("list_fetched_at", 0) == 0:
+            coins = _fetch_coingecko_coins_list()
+            if coins is not None:
+                _resolve_state["list_fetched_at"] = now
+
+        if not coins:
+            # No fresh data; record negative result so we don't loop on it
+            _resolve_state["ids"][key] = _COINGECKO_NEGATIVE
+            _coingecko_cache_save()
+            return None
+
+        # Filter the directory to entries whose symbol matches base_coin.
+        target = key.lower()
+        matches: list[str] = []
+        for c in coins:
+            if not isinstance(c, dict):
+                continue
+            sym = str(c.get("symbol") or "").lower()
+            cid = c.get("id")
+            if sym == target and isinstance(cid, str) and cid:
+                matches.append(cid)
+
+        if not matches:
+            _resolve_state["ids"][key] = _COINGECKO_NEGATIVE
+            _coingecko_cache_save()
+            return None
+
+        chosen = _disambiguate_by_market_cap(matches)
+        if not chosen:
+            _resolve_state["ids"][key] = _COINGECKO_NEGATIVE
+            _coingecko_cache_save()
+            return None
+
+        _resolve_state["ids"][key] = chosen
+        _coingecko_cache_save()
+        return chosen
 
 
 # ---------------------------------------------------------------------------
@@ -697,7 +908,7 @@ def _fetch_kucoin_klines(symbol: str, interval: str, limit: int) -> Optional[lis
 
 def _fetch_coingecko_klines(symbol: str, interval: str, limit: int) -> Optional[list[list]]:
     base = _base_coin(symbol)
-    cg_id = _COINGECKO_IDS.get(base)
+    cg_id = _resolve_coingecko_id(base)
     if not cg_id:
         return None
     secs = _INTERVAL_SECONDS.get(interval, 3600)

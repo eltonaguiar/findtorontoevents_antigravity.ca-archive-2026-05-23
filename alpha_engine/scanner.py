@@ -2547,6 +2547,25 @@ def run_strategies(data: dict[str, pd.DataFrame], context: dict,
         except ValueError:
             pass
 
+    # Quan Engine Scalp Hybrid Inverse (SANDBOX, 0.25x sizing) -- per-symbol
+    # direction matrix: KEEP_LONG TRX/TAO, INVERT 9 chronic-loss symbols, BLOCK MATIC.
+    # See updates/2026-04-17-quan-engine-scalp-mutation-investigation.md (M_HYBRID).
+    # Backtest: WR 71.26%, PF 2.890 on 414 trades. Sandbox: 50-trade live probation.
+    try:
+        from quan_engine_scalp_hybrid_inverse import run as run_quan_hybrid_inverse
+        hybrid_picks = run_quan_hybrid_inverse()
+        if hybrid_picks:
+            all_signals.extend(hybrid_picks)
+            try:
+                print(f"  [quan_engine_scalp_hybrid_inverse] -> {len(hybrid_picks)} sandbox pick(s)")
+            except ValueError:
+                pass
+    except Exception as e:
+        try:
+            print(f"  [quan_engine_scalp_hybrid_inverse] skipped: {e}")
+        except ValueError:
+            pass
+
     # Final GENERATOR_HARD_KILL sweep -- catch any signals that leaked through
     # DNA mutations, contrarian, inverse, or other secondary generators.
     _pre_kill = len(all_signals)

@@ -2,8 +2,8 @@ name: ALPHA ENGINE - Live Autonomous Scanner
 
 on:
   schedule:
-    # Hourly — runs take 45-60min. Was at 0,45 (every 45min) causing overlap cancellations
-    - cron: '3 * * * *'
+    # Every 2 hours at :03 — runs take 45-60min + 17min MySQL sync. See concurrency comment below.
+    - cron: '3 */2 * * *'
   workflow_dispatch:
     inputs:
       mode:
@@ -31,6 +31,11 @@ concurrency:
   # FIX 2026-04-06: changed false->true. With cancel-in-progress=false, two runs
   # would stack and BOTH time out at 55min (observed: 2 consecutive cancels at 55+59min).
   # With true, new trigger cancels the old run so the latest always completes.
+  # FIX 2026-04-17 (Phase A): cron 1h -> 2h + timeout 55 -> 90 min so the 17-min
+  # "Full MySQL sync" step can finish before the next cron fires (was getting
+  # cancelled by hourly trigger). Pick freshness loss (1h -> 2h) is acceptable
+  # because Gainer Capture (15min) + Momentum Tracker (1h) refresh picks faster.
+  # Phase B (delta-only MySQL sync) is a separate future PR.
   cancel-in-progress: true
 
 permissions:
@@ -42,7 +47,7 @@ jobs:
     defaults:
       run:
         shell: bash
-    timeout-minutes: 55  # was 45 — runs consistently take 45-60min
+    timeout-minutes: 90  # 2026-04-17 Phase A: 55 -> 90 to fit 45-60min scan + 17min MySQL sync (was cancelling)
 
     steps:
       - name: Checkout repository
