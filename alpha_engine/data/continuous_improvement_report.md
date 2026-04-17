@@ -1,19 +1,19 @@
 # Continuous Improvement Report
 
-Generated: 2026-04-17T10:38:02.345498+00:00
+Generated: 2026-04-17T11:02:35.081754+00:00
 
 ## Topline
 - Open positions: 113
 - Price coverage: 97.35%
-- Open average PnL: 30.8865%
-- Directional correctness: 60.91%
+- Open average PnL: 25.4825%
+- Directional correctness: 60.0%
 - Regime: CHOPPY
 
 ## Alerts
 - [CRITICAL] PORTFOLIO_DRAWDOWN_BREACH: Paper portfolio derivatives hit 10.15% drawdown
-- [HIGH] PEER_STALE: alpha_engine data is stale (31584.0m old)
-- [HIGH] PEER_STALE: copy_trader_intel data is stale (127.6m old)
-- [HIGH] PEER_STALE: paper_trading data is stale (59877.1m old)
+- [HIGH] PEER_STALE: alpha_engine data is stale (31608.5m old)
+- [HIGH] PEER_STALE: copy_trader_intel data is stale (152.1m old)
+- [HIGH] PEER_STALE: paper_trading data is stale (59901.6m old)
 - [HIGH] STRATEGY_DECAY: forex_rsi2_mean_reversion is a rehabilitation candidate (WR 12.5%, PF 0.503, Sharpe -2.459)
 - [MEDIUM] PEER_DIRECTION_CONFLICT: Peer systems disagree on BTCUSDT ({'LONG': 6, 'SHORT': 3})
 
