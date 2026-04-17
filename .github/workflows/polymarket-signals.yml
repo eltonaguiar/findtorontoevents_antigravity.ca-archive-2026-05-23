@@ -31,7 +31,10 @@ jobs:
           cache: 'pip'
 
       - name: Install dependencies
-        run: pip install requests pandas numpy
+        # 2026-04-17: added yfinance (cherry-pick from PR #243 infra only).
+        # Needed for non-crypto price fetches if multi-asset scanner is enabled
+        # later; harmless when unused (imports are try/except-guarded).
+        run: pip install requests pandas numpy yfinance
 
       - name: Run Polymarket signal scanner
         env:

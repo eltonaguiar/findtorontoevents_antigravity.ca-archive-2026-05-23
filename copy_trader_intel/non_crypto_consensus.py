@@ -26,13 +26,24 @@ DATA_DIR.mkdir(exist_ok=True)
 
 
 def load_json_picks(filepath: Path) -> list[dict]:
-    """Load picks from a JSON file, return empty list on failure."""
+    """Load picks from a JSON file, return empty list on failure.
+
+    Accepts two shapes for backward compat across the pipeline:
+      - legacy list:  [pick, pick, ...]
+      - new dict:     {"picks": [pick, ...], "timestamp": ..., ...}
+    Cherry-picked from PR #243 (skeleton only — the non_crypto_copytrader
+    source-4 wiring from that PR was dropped; this helper is standalone).
+    """
     if not filepath.exists():
         return []
     try:
         with open(filepath) as f:
             data = json.load(f)
-        return data if isinstance(data, list) else []
+        if isinstance(data, list):
+            return data
+        if isinstance(data, dict):
+            return data.get("picks", [])
+        return []
     except Exception:
         return []
 

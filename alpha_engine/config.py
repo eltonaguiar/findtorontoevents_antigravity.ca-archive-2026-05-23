@@ -691,6 +691,86 @@ ALL_SYMBOLS: dict[str, dict] = {
 
 
 # ---------------------------------------------------------------------------
+# Asset-class detection + per-class risk params (added 2026-04-17)
+#
+# Cherry-picked from PR #243 with the 4 BLOCKER fixes applied:
+#   (a) Added `bond` branch (PR version tagged TLT/TIP as "macro" → wrong risk)
+#   (b) Parenthesized the USDT/USD precedence bug (`A or B and C`)
+#   (c) Commodity check BEFORE forex (XAUUSD → commodity, not forex)
+#   (d) Uses EXISTING symbol universes (BOND_SYMBOLS/COMMODITY_SYMBOLS/ETF_SYMBOLS)
+#       instead of shadow hard-coded sets that drift out of sync
+#
+# Called by polymarket_signals.py, kalshi_signals.py, downstream non-crypto
+# consensus to route picks to the right TP/SL calibration from CATEGORY_RISK.
+# ---------------------------------------------------------------------------
+
+def detect_asset_class(symbol: str) -> str:
+    """Classify a symbol into one of: crypto / bond / commodity / futures /
+    etf / forex / equity / unknown. Uses existing symbol universes (not shadow sets).
+    """
+    if not symbol:
+        return "unknown"
+    s = str(symbol).upper().strip()
+
+    # 1. Crypto: USDT/USDC/BUSD suffix, or BTC/ETH quote, or the -USD variants
+    #    Parens wrap the `or` chain to avoid boolean-precedence bugs.
+    if (s.endswith("USDT") or s.endswith("USDC") or s.endswith("BUSD")
+            or (s.endswith("USD") and not (len(s) == 6 and s.isalpha()))):
+        return "crypto"
+    # Catch bare BTC-USD / ETH-USD etc.
+    if s.replace("-", "").replace("/", "") in CRYPTO_SYMBOLS:
+        return "crypto"
+
+    # 2. Bond BEFORE commodity: TLT/TIP/AGG... (these could otherwise fall to
+    #    ETF branch; bond is the more specific tag).
+    if s in BOND_SYMBOLS:
+        return "bond"
+
+    # 3. Commodity BEFORE forex: XAUUSD is BOTH forex-shaped AND a commodity.
+    #    Commodity wins by design (PR #243 had XAUUSD → forex bug).
+    if s in COMMODITY_SYMBOLS:
+        return "commodity"
+    # Precious-metals FX pairs (XAUUSD=gold, XAGUSD=silver, XPTUSD=platinum,
+    # XPDUSD=palladium). Shape-matches forex but risk-wise is commodity.
+    if s[:3] in ("XAU", "XAG", "XPT", "XPD") and s.endswith("USD"):
+        return "commodity"
+
+    # 4. Futures: =F suffix (e.g. ES=F, NQ=F, ZN=F)
+    if s.endswith("=F"):
+        return "futures"
+
+    # 5. ETF: SPY/QQQ/IWM/etc. Must come before the generic equity fallback.
+    if s in ETF_SYMBOLS:
+        return "etf"
+
+    # 6. Forex: 6-letter alpha pairs (EURUSD, GBPJPY, AUDNZD), or in FOREX_SYMBOLS.
+    if s in FOREX_SYMBOLS or (len(s) == 6 and s.isalpha()):
+        return "forex"
+
+    # 7. Equity: single-ticker alpha (AAPL, META, GOOGL, ...)
+    if s in EQUITY_SYMBOLS or (1 <= len(s) <= 5 and s.isalpha()):
+        return "equity"
+
+    return "unknown"
+
+
+def get_risk_params(asset_class: str) -> tuple[float, float, int]:
+    """Return (stop_pct, target_pct, max_hold_days) for an asset class.
+
+    Fallback chain: exact match → equity. PR #243 mapped commodity→stock,
+    macro→equity, no bond entry — we preserve all the dedicated calibrations
+    in CATEGORY_RISK without re-routing.
+    """
+    if not asset_class:
+        return CATEGORY_RISK.get("equity", (-0.03, 0.06, 5))
+    ac = asset_class.strip().lower()
+    # Cross-mapping for PR #243 callers that pass "macro"/"index"/"stock"
+    aliases = {"stock": "equity", "index": "etf", "macro": "equity"}
+    ac = aliases.get(ac, ac)
+    return CATEGORY_RISK.get(ac, CATEGORY_RISK.get("equity", (-0.03, 0.06, 5)))
+
+
+# ---------------------------------------------------------------------------
 # yfinance ticker resolution
 # ---------------------------------------------------------------------------
 # Many crypto keys (e.g. "RNDR-USD") don't match the actual yfinance ticker
