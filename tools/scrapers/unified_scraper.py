@@ -42,6 +42,8 @@ try:
         TOLiveScraper, UofTEventsScraper, TorontoBotanicalGardenScraper,
         BMOFieldScraper, RogersCentreScraper,
     )
+    # Dating & singles events (Eventbrite categories + 25dates.com)
+    from .dating_events_scraper import DatingEventsScraper
     # Manually curated on-demand / TBD experiences (222, Timeleft, ...)
     from .manual_curated_scraper import ManualCuratedScraper
 except ImportError:
@@ -77,6 +79,8 @@ except ImportError:
         TOLiveScraper, UofTEventsScraper, TorontoBotanicalGardenScraper,
         BMOFieldScraper, RogersCentreScraper,
     )
+    # Dating & singles events (Eventbrite categories + 25dates.com)
+    from dating_events_scraper import DatingEventsScraper
     # Manually curated on-demand / TBD experiences (222, Timeleft, ...)
     from manual_curated_scraper import ManualCuratedScraper
 
@@ -126,6 +130,9 @@ class UnifiedTorontoScraper:
             TorontoBotanicalGardenScraper(),  # Garden events
             BMOFieldScraper(),              # TFC, concerts
             RogersCentreScraper(),          # Blue Jays, concerts
+
+            # Dating & singles events (Eventbrite dating categories + 25dates.com)
+            DatingEventsScraper(),
 
             # Manually curated (on-demand / TBD experiences like 222, Timeleft)
             ManualCuratedScraper(),
