@@ -1788,7 +1788,16 @@ def run_generation():
         data[_canonical] = _df
 
     context = fetch_context_data()
-    signals = run_strategies(data, context)
+    # 2026-04-18: pass strategy_filter="all" so scanner.run_strategies loads
+    # BOND_STRATEGIES, ETF_STRATEGIES, FUTURES_STRATEGIES, FOREX_STRATEGIES
+    # alongside crypto. Previously default ("crypto") meant non-crypto strategy
+    # modules were dead code in the production emit path — bonds/futures had
+    # 0 active picks because no source ever generated signals for them.
+    # Antigravity P0 + cross-agent diagnosis convergence; downstream gates
+    # (winner_filter expanded 85c6a67a83, hc_filter 8e97a8500d, etc.) handle
+    # quality. See updates/2026-04-18-non-crypto-synthesis-and-action-plan.md.
+    _strategy_filter = os.environ.get("STRATEGY_FILTER", "all")
+    signals = run_strategies(data, context, strategy_filter=_strategy_filter)
     repaired_streams = _repair_standard_streams()
     if repaired_streams:
         print(f"  [STDIO] Repaired closed stream(s): {', '.join(repaired_streams)}")

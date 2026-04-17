@@ -159,7 +159,12 @@ CATEGORY_RISK: dict[str, tuple[float, float, int]] = {
     "crypto":  (-0.08, 0.15, 7),
     "meme":    (-0.15, 0.35, 3),
     "penny":   (-0.12, 0.25, 5),
-    "forex":   (-0.002, 0.003, 7),     # 0.2% SL, 0.3% TP, 7-day hold (0.3% achievable in 1-2 days)
+    "forex":   (-0.005, 0.0075, 7),    # 2026-04-18: WIDENED from -0.2/+0.3 to
+    # -0.5%/+0.75% per Antigravity P1 diagnosis. Forex daily ranges are
+    # 0.3-0.8%, so SL=0.2% triggered on routine intraday noise (4.3% WR on
+    # 23 prior trades — 22 SL hits, 1 TP). R:R 1.5:1 preserved. Cap in
+    # non_crypto_policy.py (0.005, 0.004) was the prior tightening that
+    # over-corrected; this brings them in alignment.
     "stock":   (-0.06, 0.12, 10),
     "equity":  (-0.03, 0.05, 14),      # 3% SL, 5% TP, 14-day hold (earnings/catalysts need time)
 }
@@ -170,7 +175,7 @@ CATEGORY_RISK_FAST: dict[str, tuple[float, float, int]] = {
     "crypto":  (-0.04, 0.075, 3),
     "meme":    (-0.075, 0.175, 2),
     "penny":   (-0.06, 0.125, 3),
-    "forex":   (-0.002, 0.003, 5),     # 0.2% SL, 0.3% TP, 5-day hold
+    "forex":   (-0.005, 0.0075, 5),    # 2026-04-18: WIDENED from -0.2/+0.3
     "stock":   (-0.03, 0.06, 5),
     "equity":  (-0.015, 0.025, 7),     # 1.5% SL, 2.5% TP, 7-day hold
 }
