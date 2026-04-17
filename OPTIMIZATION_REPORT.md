@@ -1,6 +1,6 @@
 # 🎛️ Optimization Report
 
-**Generated:** 2026-04-17T12:09:31.334942
+**Generated:** 2026-04-17T12:27:50.683711
 
 ## 📊 Overall Accuracy
 - **Total Signals:** 159
@@ -23,7 +23,7 @@
 
 ## 🔧 Recent Tweaks
 
-**2026-04-17T12:09:30**
+**2026-04-17T12:27:48**
 - SYMBOL_DISABLE: DOGE-USD
   - Reason: Accuracy 0.0% below minimum 55.0%
   - Change: enabled → disabled
