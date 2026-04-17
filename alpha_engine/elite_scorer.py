@@ -733,10 +733,22 @@ def rebuild_strategy_performance(closed_picks_path: Optional[str | Path] = None)
             "concentration_warning": concentration.get("concentration_warning") or clean_metrics.get("concentration_warning"),
         }
 
-    # Save
+    # Save — atomic + merge-with-existing to preserve historical entries.
+    # Per updates/2026-04-17-alpha-engine-data-loss-bug.md: previous behavior
+    # ("rebuild from scratch with 3+trade filter") dropped 111 of 161 strategies
+    # per cycle (354k-line git churn, lost trend tracking on 1-2-trade variants).
+    # Now: read existing -> merge current pass on top -> atomic write.
+    # Stamping last_seen on every entry enables 30-day prune in a follow-up step.
     try:
-        with open(perf_path, "w", encoding="utf-8") as f:
-            json.dump(performance, f, indent=2)
+        from alpha_engine.atomic_json import merge_write_json
+        merge_write_json(perf_path, performance, indent=2)
+    except ImportError:
+        # Defensive fallback if atomic_json isn't on path
+        try:
+            with open(perf_path, "w", encoding="utf-8") as f:
+                json.dump(performance, f, indent=2)
+        except Exception as e:
+            print(f"  [ELITE] Failed to save strategy_performance.json: {e}")
     except Exception as e:
         print(f"  [ELITE] Failed to save strategy_performance.json: {e}")
 

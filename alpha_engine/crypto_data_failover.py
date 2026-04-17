@@ -254,10 +254,22 @@ class FailoverConfig:
         return {}
 
     def _save(self) -> None:
+        # Atomic write so multiple worker processes never see partial JSON.
+        # Per Inception code review on commit 9396a5fca8: previously a plain
+        # open(..,'w') exposed mid-write JSONDecodeError to other processes
+        # reading the circuit state. atomic_json.atomic_write_json uses
+        # temp-file + os.replace to make the write atomic on all platforms.
         try:
-            self.path.parent.mkdir(parents=True, exist_ok=True)
-            with open(self.path, "w", encoding="utf-8") as fh:
-                json.dump(self._state, fh, indent=2)
+            from alpha_engine.atomic_json import atomic_write_json
+            atomic_write_json(self.path, self._state, indent=2)
+        except ImportError:
+            # Defensive fallback if atomic_json isn't importable
+            try:
+                self.path.parent.mkdir(parents=True, exist_ok=True)
+                with open(self.path, "w", encoding="utf-8") as fh:
+                    json.dump(self._state, fh, indent=2)
+            except Exception as exc:
+                _LOG.debug("FailoverConfig save fallback failed: %s", exc)
         except Exception as exc:
             _LOG.debug("FailoverConfig save failed: %s", exc)
 
@@ -592,6 +604,8 @@ def _fetch_binance_tickers(base_url: str, futures: bool = False) -> Optional[lis
     else:
         url = f"{base_url}/api/v3/ticker/24hr"
     data = _http_get_json(url)
+    if data is _GEO_BLOCKED:
+        return _GEO_BLOCKED  # propagate sentinel so _try_source skips breaker recording
     if not isinstance(data, list) or len(data) < 5:
         return None
     # Binance shape is already "normalized" — but verify schema.
@@ -602,6 +616,8 @@ def _fetch_binance_tickers(base_url: str, futures: bool = False) -> Optional[lis
 def _fetch_coingecko_tickers() -> Optional[list[dict]]:
     _coingecko_throttle()
     data = _http_get_json(COINGECKO_MARKETS)
+    if data is _GEO_BLOCKED:
+        return _GEO_BLOCKED
     if not isinstance(data, list):
         return None
     out: list[dict] = []
@@ -614,6 +630,8 @@ def _fetch_coingecko_tickers() -> Optional[list[dict]]:
 
 def _fetch_kucoin_tickers() -> Optional[list[dict]]:
     data = _http_get_json(KUCOIN_TICKERS)
+    if data is _GEO_BLOCKED:
+        return _GEO_BLOCKED
     if not isinstance(data, dict) or data.get("code") != "200000":
         return None
     tickers = (data.get("data") or {}).get("ticker") or []
@@ -627,6 +645,8 @@ def _fetch_kucoin_tickers() -> Optional[list[dict]]:
 
 def _fetch_cryptocompare_tickers() -> Optional[list[dict]]:
     data = _http_get_json(CRYPTOCOMPARE_TOP)
+    if data is _GEO_BLOCKED:
+        return _GEO_BLOCKED
     if not isinstance(data, dict):
         return None
     items = data.get("Data") or []
@@ -647,6 +667,8 @@ def _fetch_binance_klines(
     else:
         url = f"{base_url}/api/v3/klines?symbol={symbol}&interval={interval}&limit={limit}"
     data = _http_get_json(url)
+    if data is _GEO_BLOCKED:
+        return _GEO_BLOCKED
     if not isinstance(data, list) or not data:
         return None
     valid = [r for r in data if _is_valid_kline_row(r)]
@@ -664,6 +686,8 @@ def _fetch_kucoin_klines(symbol: str, interval: str, limit: int) -> Optional[lis
         kc_interval=kc_int, kc_sym=_kucoin_symbol(symbol), start=start, end=end
     )
     data = _http_get_json(url)
+    if data is _GEO_BLOCKED:
+        return _GEO_BLOCKED
     if not isinstance(data, dict) or data.get("code") != "200000":
         return None
     raw = data.get("data") or []
@@ -680,6 +704,8 @@ def _fetch_coingecko_klines(symbol: str, interval: str, limit: int) -> Optional[
     days = max(1, min(365, (limit * secs) // 86400 + 1))
     _coingecko_throttle()
     data = _http_get_json(COINGECKO_OHLC.format(cg_id=cg_id, days=days))
+    if data is _GEO_BLOCKED:
+        return _GEO_BLOCKED
     if not isinstance(data, list) or not data:
         return None
     norm = _normalize_coingecko_klines(data, limit)
@@ -697,6 +723,8 @@ def _fetch_cryptocompare_klines(symbol: str, interval: str, limit: int) -> Optio
         endpoint = "histominute"
     url = CRYPTOCOMPARE_HISTO.format(endpoint=endpoint, fsym=base, limit=limit)
     data = _http_get_json(url)
+    if data is _GEO_BLOCKED:
+        return _GEO_BLOCKED
     if not isinstance(data, dict):
         return None
     raw = (data.get("Data") or {}).get("Data") or []
@@ -708,6 +736,8 @@ def _fetch_cryptocompare_klines(symbol: str, interval: str, limit: int) -> Optio
 def _fetch_binance_funding(base_url: str, symbol: str) -> Optional[float]:
     url = f"{base_url}/fapi/v1/fundingRate?symbol={symbol}&limit=1"
     data = _http_get_json(url)
+    if data is _GEO_BLOCKED:
+        return _GEO_BLOCKED
     if not isinstance(data, list) or not data:
         return None
     try:
@@ -719,6 +749,8 @@ def _fetch_binance_funding(base_url: str, symbol: str) -> Optional[float]:
 def _fetch_bybit_funding(symbol: str) -> Optional[float]:
     url = BYBIT_FUNDING.format(sym=_normalize_symbol(symbol))
     data = _http_get_json(url)
+    if data is _GEO_BLOCKED:
+        return _GEO_BLOCKED
     if not isinstance(data, dict) or data.get("retCode") != 0:
         return None
     rows = (data.get("result") or {}).get("list") or []
@@ -734,6 +766,8 @@ def _fetch_okx_funding(symbol: str) -> Optional[float]:
     base = _base_coin(symbol)
     url = OKX_FUNDING.format(base=base)
     data = _http_get_json(url)
+    if data is _GEO_BLOCKED:
+        return _GEO_BLOCKED
     if not isinstance(data, dict) or str(data.get("code", "")) != "0":
         return None
     rows = data.get("data") or []
@@ -754,6 +788,8 @@ def _fetch_coinglass_funding(symbol: str) -> Optional[float]:
         COINGLASS_FUNDING.format(base=base),
         extra_headers={"coinglassSecret": api_key},
     )
+    if data is _GEO_BLOCKED:
+        return _GEO_BLOCKED
     if not isinstance(data, dict) or data.get("code") not in ("0", 0, "00000"):
         return None
     rows = data.get("data") or []

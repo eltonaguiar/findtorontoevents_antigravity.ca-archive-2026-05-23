@@ -811,8 +811,21 @@ def load_strategy_performance() -> dict:
 
 
 def save_strategy_performance(perf: dict):
-    with open(STRATEGY_PERFORMANCE_PATH, "w") as f:
-        json.dump(_sanitize_for_json(perf), f, indent=2)
+    """Atomic write to strategy_performance.json.
+
+    Uses atomic_json.atomic_write_json (temp file + os.replace) so concurrent
+    readers never see a partially-written file. Previously a plain `open(..,'w')`
+    which could expose mid-write JSONDecodeErrors to elite_scorer / dashboard
+    generator running in parallel.
+    """
+    try:
+        from alpha_engine.atomic_json import atomic_write_json
+    except ImportError:
+        # Defensive fallback if atomic_json isn't on path yet (e.g. partial deploy)
+        with open(STRATEGY_PERFORMANCE_PATH, "w") as f:
+            json.dump(_sanitize_for_json(perf), f, indent=2)
+        return
+    atomic_write_json(STRATEGY_PERFORMANCE_PATH, _sanitize_for_json(perf), indent=2)
 
 
 def load_tweaks() -> dict:
