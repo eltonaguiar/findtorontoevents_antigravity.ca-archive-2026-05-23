@@ -15,11 +15,12 @@ concurrency:
 jobs:
   quick-guess:
     runs-on: ${{ vars.ACTIONS_RUNNER_LABEL || 'ubuntu-latest' }}
-    # 2026-04-17: bumped 8→15. ML training (15 symbols × 6 horizons) was eating
-    # ~7min, leaving <1min for Commit results → workflow-level timeout cancelled
-    # during push. Last 3 scheduled runs all cancelled at the 8-min mark with
-    # 0 failed steps. 15 min gives ~7 min buffer for push-contention retries.
-    timeout-minutes: 15
+    # 2026-04-17 v2: bumped 15→22. The earlier 8→15 bump wasn't enough —
+    # SHA 50da50f5 ran exactly 15 min at 18:30 and got cancelled again.
+    # ML training + resolve_outcomes + predict_all takes ~14 min on 15 symbols
+    # × 6 horizons; add 3-5 min of contested push retry and the job needs
+    # closer to 20 min of headroom. 22 gives comfortable slack.
+    timeout-minutes: 22
 
     steps:
       - uses: actions/checkout@v6
