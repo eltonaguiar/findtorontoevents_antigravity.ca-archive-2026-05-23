@@ -186,8 +186,41 @@ UNIVERSAL_RESOLVER_WATCH_FILES = (
 
 
 def _write_text_file(path: Path, text: str) -> None:
-    with open(path, "w", encoding="utf-8", newline="\n") as f:
-        f.write(text)
+    """Atomic text write — writes to temp file in same directory, then os.replace.
+
+    2026-04-17 (per dashboard_payload_health + low_score_tracker failure reports):
+    concurrent readers were hitting JSONDecodeError mid-write on the 25MB payload
+    file. Switch to temp-file + os.replace for cross-process safety. Same pattern
+    as alpha_engine/atomic_json.atomic_write_json (which we don't import directly
+    here to avoid a circular: dashboard_generator is imported by many paths).
+    """
+    import os as _os
+    import tempfile as _tempfile
+    path = Path(path)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    tmp = _tempfile.NamedTemporaryFile(
+        mode="w", dir=str(path.parent), prefix=path.name + ".",
+        suffix=".tmp", delete=False, encoding="utf-8", newline="\n",
+    )
+    try:
+        tmp.write(text)
+        tmp.flush()
+        try:
+            _os.fsync(tmp.fileno())
+        except OSError:
+            pass  # not fatal on some filesystems
+        tmp.close()
+        _os.replace(tmp.name, path)
+    except Exception:
+        try:
+            tmp.close()
+        except Exception:
+            pass
+        try:
+            _os.unlink(tmp.name)
+        except OSError:
+            pass
+        raise
 
 
 def _git_head_meta(repo_root: Path) -> tuple[str | None, str | None, str | None]:
