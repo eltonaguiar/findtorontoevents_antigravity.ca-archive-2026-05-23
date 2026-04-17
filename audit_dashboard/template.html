@@ -3297,8 +3297,8 @@ function showToast(msg, duration) {
 let _priceRefreshCountdown = 120;
 setInterval(() => {
   _priceRefreshCountdown--;
-  const el = document.getElementById('price-refresh-countdown');
-  if (el) el.textContent = `Next: ${Math.max(0,_priceRefreshCountdown)}s`;
+  const countdownEl = document.getElementById('price-refresh-countdown');
+  if (countdownEl) countdownEl.textContent = `Next: ${Math.max(0,_priceRefreshCountdown)}s`;
   if (_priceRefreshCountdown <= 0) {
     _priceRefreshCountdown = 120;
     showToast('Updating prices...', 2000);
@@ -3309,11 +3309,11 @@ setInterval(() => {
 // ?? Performance Alerts ??
 function renderPerfAlerts() {
   const alerts = D.performance_alerts || [];
-  const el = document.getElementById('perf-alerts-container');
-  if (!el) return;
-  if (!alerts.length) { el.innerHTML = ''; return; }
+  const alertsEl = document.getElementById('perf-alerts-container');
+  if (!alertsEl) return;
+  if (!alerts.length) { alertsEl.innerHTML = ''; return; }
   const icons = { CRITICAL: '\u26a0\ufe0f', HIGH: '\u26a0', MEDIUM: '\u25b2', LOW: '\u2139\ufe0f' };
-  el.innerHTML = alerts.map(a =>
+  alertsEl.innerHTML = alerts.map(a =>
     `<div class="perf-alert sev-${a.severity}">` +
     `<span class="pa-sev">${icons[a.severity]||''} ${a.severity}</span>` +
     `<span class="pa-msg">${a.message}</span>` +
