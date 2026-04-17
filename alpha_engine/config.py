@@ -541,6 +541,21 @@ COMMODITY_SYMBOLS: dict[str, dict] = {
     "PL=F":  {"name": "Platinum",    "cat": "commodity", "atr_mult_tp": 2.0, "atr_mult_sl": 1.5, "seasonal_bullish": [1, 4]},
     "CT=F":  {"name": "Cotton",      "cat": "commodity", "atr_mult_tp": 2.5, "atr_mult_sl": 2.0, "seasonal_bullish": [3, 4, 5]},
     "CC=F":  {"name": "Cocoa",        "cat": "commodity", "atr_mult_tp": 3.0, "atr_mult_sl": 2.0, "seasonal_bullish": [10, 11, 12]},
+    # 2026-04-17: expansion per non-crypto-supply-pipeline-investigation Step 5.
+    # Doubles funnel input (12->24). Live ETF proxies provide signal when futures
+    # data is flaky on yfinance.
+    "BZ=F":  {"name": "Brent Crude",  "cat": "commodity", "atr_mult_tp": 2.0, "atr_mult_sl": 1.5},
+    "RB=F":  {"name": "RBOB Gasoline","cat": "commodity", "atr_mult_tp": 2.5, "atr_mult_sl": 1.5},
+    "HO=F":  {"name": "Heating Oil",  "cat": "commodity", "atr_mult_tp": 2.5, "atr_mult_sl": 1.5},
+    "PA=F":  {"name": "Palladium",    "cat": "commodity", "atr_mult_tp": 2.5, "atr_mult_sl": 1.5},
+    "LE=F":  {"name": "Live Cattle",  "cat": "commodity", "atr_mult_tp": 2.0, "atr_mult_sl": 1.5},
+    "GF=F":  {"name": "Feeder Cattle","cat": "commodity", "atr_mult_tp": 2.0, "atr_mult_sl": 1.5},
+    "HE=F":  {"name": "Lean Hogs",    "cat": "commodity", "atr_mult_tp": 2.0, "atr_mult_sl": 1.5},
+    "OJ=F":  {"name": "Orange Juice", "cat": "commodity", "atr_mult_tp": 3.0, "atr_mult_sl": 2.0},
+    # ETF proxies (more reliable yfinance feed; treated as commodities)
+    "USO":   {"name": "US Oil Fund ETF", "cat": "commodity", "atr_mult_tp": 2.0, "atr_mult_sl": 1.5},
+    "UNG":   {"name": "US NatGas ETF",   "cat": "commodity", "atr_mult_tp": 3.0, "atr_mult_sl": 2.0},
+    "DBA":   {"name": "Agricultural ETF","cat": "commodity", "atr_mult_tp": 2.0, "atr_mult_sl": 1.5},
 }
 
 # -- Futures (yfinance tickers) --
@@ -610,7 +625,27 @@ ETF_SYMBOLS: dict[str, dict] = {
     "IWD":  {"name": "Russell 1000 Value", "cat": "etf"},
     "IWF":  {"name": "Russell 1000 Growth", "cat": "etf"},
     "EWJ":  {"name": "Japan MSCI",        "cat": "etf"},
-    "EWZ":  {"name": "Brazil MSCI", "cat": "etf"},
+    "EWZ":  {"name": "Brazil MSCI",       "cat": "etf"},
+    # 2026-04-17: ETF universe expansion per supply-pipeline investigation Step 5.
+    # Was 37 symbols, now ~50. Extra liquid names = more rotation signal.
+    "VTV":  {"name": "Vanguard Value",    "cat": "etf"},
+    "VUG":  {"name": "Vanguard Growth",   "cat": "etf"},
+    "IXN":  {"name": "Global Tech",       "cat": "etf"},
+    "IYR":  {"name": "US Real Estate",    "cat": "etf"},
+    "ACWI": {"name": "All-Country World", "cat": "etf"},
+    "FXI":  {"name": "China Large-Cap",   "cat": "etf"},
+    "INDA": {"name": "India MSCI",        "cat": "etf"},
+    # 3x leveraged ETFs — high signal, high vol; useful for short-term mean reversion
+    "TQQQ": {"name": "ProShares 3x QQQ",  "cat": "etf"},
+    "SQQQ": {"name": "ProShares -3x QQQ", "cat": "etf"},
+    "SOXL": {"name": "Direxion 3x Semis", "cat": "etf"},
+    # Sector / theme additions
+    "ARKG": {"name": "ARK Genomic Rev",   "cat": "etf"},
+    "XBI":  {"name": "Biotech",           "cat": "etf"},
+    "GDX":  {"name": "Gold Miners",       "cat": "etf"},  # higher beta than GLD
+    "GDXJ": {"name": "Junior Gold Miners","cat": "etf"},
+    # Vol ETFs (good for regime gates)
+    "VIXY": {"name": "Short-Term VIX",    "cat": "etf"},
 }
 
 # -- Bond ETF symbols (2026-04-12: new, was missing entirely) --
@@ -626,6 +661,14 @@ BOND_SYMBOLS: dict[str, dict] = {
     "AGG":  {"name": "US Aggregate Bond",   "cat": "bond", "duration": "intermediate"},
     "BND":  {"name": "Total Bond Market",   "cat": "bond", "duration": "intermediate"},
     "EMB":  {"name": "Emerging Market Bond", "cat": "bond", "duration": "long"},
+    # 2026-04-17: BOND universe expansion per supply-pipeline investigation Step 5.
+    # Was 8 symbols, now 14. More duration buckets + credit + intl coverage.
+    "TLH":  {"name": "10-20 Year Treasury",   "cat": "bond", "duration": "long"},
+    "GOVT": {"name": "US Treasury Bond",      "cat": "bond", "duration": "intermediate"},
+    "JNK":  {"name": "High-Yield Bond",       "cat": "bond", "duration": "intermediate"},
+    "MUB":  {"name": "Muni Bond",             "cat": "bond", "duration": "intermediate"},
+    "TIP":  {"name": "TIPS",                  "cat": "bond", "duration": "intermediate"},
+    "BNDX": {"name": "International Bond",    "cat": "bond", "duration": "intermediate"},
 }
 
 # Per-category risk parameters for futures & ETFs

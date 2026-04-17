@@ -59,8 +59,20 @@ jobs:
           from commodities_strategies import (
               seasonal_momentum, gold_safe_haven, oil_inventory_momentum,
               metals_mean_reversion, agricultural_spread,
+              commodity_tsmom_12m,  # 2026-04-17 add: ranks commodities by 12-mo momentum
           )
           from elite_scorer import compute_elite_score
+          # 2026-04-17: per supply-pipeline investigation Step 7. futures_momentum
+          # produced 369 of 438 historical commodity closed picks but wasn't being
+          # invoked here. Adding the dominant historical producer.
+          import sys as _sys
+          _sys.path.insert(0, str(Path("multi_asset").resolve()))
+          try:
+              from commodity_futures_strategies import futures_momentum
+              _HAS_FUTURES_MOMENTUM = True
+          except Exception as _e:
+              print(f"  WARN futures_momentum import failed: {_e}")
+              _HAS_FUTURES_MOMENTUM = False
 
           # ── fetch data ────────────────────────────────────────────────────
           # Note: CL=F (WTI crude) was REMOVED after 26 trades at 3.8% WR — not included.
@@ -78,10 +90,14 @@ jobs:
 
           # ── run strategies ────────────────────────────────────────────────
           picks = []
-          for fn in [
+          _strategy_fns = [
               seasonal_momentum, gold_safe_haven, oil_inventory_momentum,
               metals_mean_reversion, agricultural_spread,
-          ]:
+              commodity_tsmom_12m,  # 2026-04-17: TSMOM 12m
+          ]
+          if _HAS_FUTURES_MOMENTUM:
+              _strategy_fns.append(futures_momentum)  # 2026-04-17: dominant historical producer
+          for fn in _strategy_fns:
               try:
                   picks += fn(data)
               except Exception as e:
