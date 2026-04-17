@@ -680,5 +680,183 @@ def test_public_api_signatures():
     assert callable(cdf.fetch_funding_rate)
 
 
+# ---------------------------------------------------------------------------
+# Dynamic CoinGecko id resolver (Plan 2 — fix/dynamic-coingecko-id-lookup)
+# ---------------------------------------------------------------------------
+class TestDynamicCoinGeckoResolver:
+    """Tests for ``_resolve_coingecko_id`` — the replacement for the
+    hardcoded ``_COINGECKO_IDS`` dict. Each test uses a tmpdir-isolated
+    cache file and resets the in-process resolver state so they don't
+    leak into one another."""
+
+    def setup_method(self):
+        self.tmp_dir = tempfile.TemporaryDirectory()
+        self.cache_path = Path(self.tmp_dir.name) / "coingecko_id_cache.json"
+        # Patch the cache path constant for the duration of the test
+        self._orig_path = cdf.COINGECKO_ID_CACHE_PATH
+        cdf.COINGECKO_ID_CACHE_PATH = self.cache_path
+        # Reset in-memory resolver state so it re-hydrates from our tmp file
+        cdf._resolve_state["ids"] = {}
+        cdf._resolve_state["list_fetched_at"] = 0.0
+        cdf._resolve_state["loaded_from_disk"] = False
+
+    def teardown_method(self):
+        cdf.COINGECKO_ID_CACHE_PATH = self._orig_path
+        cdf._resolve_state["ids"] = {}
+        cdf._resolve_state["list_fetched_at"] = 0.0
+        cdf._resolve_state["loaded_from_disk"] = False
+        self.tmp_dir.cleanup()
+
+    # -- Cache hit path: seed entries resolve without network --------------
+
+    def test_seed_entry_resolves_without_network_call(self):
+        """BTC is in the seed; resolution must not trigger any HTTP call."""
+        with patch.object(cdf, "_http_get_json") as mock_http, \
+             patch.object(cdf, "_coingecko_throttle"):
+            result = cdf._resolve_coingecko_id("BTC")
+        assert result == "bitcoin"
+        assert mock_http.call_count == 0, "Seed lookup should not hit network"
+
+    def test_seed_entry_lowercase_input(self):
+        """Resolution is case-insensitive via .upper() normalization."""
+        with patch.object(cdf, "_http_get_json") as mock_http, \
+             patch.object(cdf, "_coingecko_throttle"):
+            assert cdf._resolve_coingecko_id("eth") == "ethereum"
+        assert mock_http.call_count == 0
+
+    # -- Cache miss path: /coins/list fetched, mapping persisted -----------
+
+    def test_cache_miss_fetches_coins_list_and_resolves(self):
+        """A symbol NOT in the seed (e.g. 'RLB') should trigger /coins/list
+        fetch, find a unique match, persist it, and return the id."""
+        coins_list = [
+            {"id": "rollbit-coin", "symbol": "rlb", "name": "Rollbit Coin"},
+            {"id": "bitcoin", "symbol": "btc", "name": "Bitcoin"},
+            {"id": "ethereum", "symbol": "eth", "name": "Ethereum"},
+        ]
+
+        def fake_http(url, **_):
+            if "coins/list" in url:
+                return coins_list
+            return None
+
+        with patch.object(cdf, "_http_get_json", side_effect=fake_http), \
+             patch.object(cdf, "_coingecko_throttle"):
+            result = cdf._resolve_coingecko_id("RLB")
+
+        assert result == "rollbit-coin"
+        # Cache file written
+        assert self.cache_path.exists()
+        with open(self.cache_path, "r", encoding="utf-8") as fh:
+            cached = json.load(fh)
+        assert cached["ids"]["RLB"] == "rollbit-coin"
+        assert cached["list_fetched_at"] > 0
+
+    def test_ambiguous_symbol_prefers_highest_market_cap(self):
+        """If multiple coins share a symbol, the resolver disambiguates
+        via /coins/markets and picks the highest market_cap entry."""
+        coins_list = [
+            # Two distinct coins both reporting symbol 'gas'
+            {"id": "gas-coin", "symbol": "gas", "name": "Gas Token"},
+            {"id": "gas-real", "symbol": "gas", "name": "Real Gas"},
+            {"id": "bitcoin", "symbol": "btc", "name": "Bitcoin"},
+        ]
+        markets_response = [
+            {"id": "gas-coin", "market_cap": 1_000_000},
+            {"id": "gas-real", "market_cap": 500_000_000},  # bigger -> winner
+        ]
+
+        def fake_http(url, **_):
+            if "coins/list" in url:
+                return coins_list
+            if "coins/markets" in url and "ids=" in url:
+                return markets_response
+            return None
+
+        with patch.object(cdf, "_http_get_json", side_effect=fake_http), \
+             patch.object(cdf, "_coingecko_throttle"):
+            result = cdf._resolve_coingecko_id("GAS")
+
+        assert result == "gas-real"
+
+    def test_unknown_symbol_returns_none_and_caches_negative(self):
+        """A symbol with NO matching entry in /coins/list should return
+        None AND record a negative-cache sentinel so we don't keep
+        retrying the remote fetch for the same dud symbol."""
+        coins_list = [
+            {"id": "bitcoin", "symbol": "btc", "name": "Bitcoin"},
+        ]
+        call_log: list[str] = []
+
+        def fake_http(url, **_):
+            call_log.append(url)
+            if "coins/list" in url:
+                return coins_list
+            return None
+
+        with patch.object(cdf, "_http_get_json", side_effect=fake_http), \
+             patch.object(cdf, "_coingecko_throttle"):
+            assert cdf._resolve_coingecko_id("ZZZNONEXIST") is None
+            # Second call: should NOT re-fetch /coins/list
+            assert cdf._resolve_coingecko_id("ZZZNONEXIST") is None
+
+        list_fetches = [u for u in call_log if "coins/list" in u]
+        assert len(list_fetches) == 1, \
+            f"Negative cache should suppress repeat /coins/list fetches; got {list_fetches}"
+
+    # -- Persistence: cache survives a fresh resolver state ----------------
+
+    def test_cache_persists_to_disk_and_rehydrates(self):
+        """Resolve once -> cache file written -> reset in-mem state ->
+        next resolve reads from disk without any HTTP call."""
+        coins_list = [
+            {"id": "memecoin-meme", "symbol": "meme", "name": "Meme Coin"},
+        ]
+
+        def fake_http(url, **_):
+            if "coins/list" in url:
+                return coins_list
+            return None
+
+        with patch.object(cdf, "_http_get_json", side_effect=fake_http), \
+             patch.object(cdf, "_coingecko_throttle"):
+            first = cdf._resolve_coingecko_id("MEME")
+        assert first == "memecoin-meme"
+        assert self.cache_path.exists()
+
+        # Now wipe in-memory state — simulate fresh process
+        cdf._resolve_state["ids"] = {}
+        cdf._resolve_state["list_fetched_at"] = 0.0
+        cdf._resolve_state["loaded_from_disk"] = False
+
+        # Bump the timestamp on disk so the TTL check thinks the snapshot
+        # is fresh — the resolver should NOT refetch /coins/list.
+        with open(self.cache_path, "r", encoding="utf-8") as fh:
+            disk = json.load(fh)
+        disk["list_fetched_at"] = time.time()
+        with open(self.cache_path, "w", encoding="utf-8") as fh:
+            json.dump(disk, fh)
+
+        with patch.object(cdf, "_http_get_json") as mock_http, \
+             patch.object(cdf, "_coingecko_throttle"):
+            second = cdf._resolve_coingecko_id("MEME")
+
+        assert second == "memecoin-meme"
+        assert mock_http.call_count == 0, \
+            "Re-resolution after disk rehydration should be HTTP-free"
+
+    # -- Geo-block on /coins/list falls back to seed only ------------------
+
+    def test_geo_blocked_coins_list_falls_back_to_seed(self):
+        """If CoinGecko /coins/list is geo-blocked, seeded entries still
+        resolve and unknown symbols return None (no crash)."""
+        with patch.object(cdf, "_http_get_json", return_value=cdf._GEO_BLOCKED), \
+             patch.object(cdf, "_coingecko_throttle"):
+            # Seed entry still resolves
+            assert cdf._resolve_coingecko_id("BTC") == "bitcoin"
+            # Unknown symbol — fetch returns None, resolver returns None
+            assert cdf._resolve_coingecko_id("ZZZUNKNOWN") is None
+
+
 if __name__ == "__main__":
     pytest.main([__file__, "-v"])
