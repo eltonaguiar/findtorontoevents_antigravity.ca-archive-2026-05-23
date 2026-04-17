@@ -219,7 +219,7 @@ a:hover { text-decoration: underline; }
 .data-table tr:hover { background: var(--card-hover); }
 .data-table tr:nth-child(even) { background: rgba(255,255,255,.015); }
 .data-table .num { text-align: right; font-variant-numeric: tabular-nums; font-family: 'Consolas', 'Fira Code', monospace; min-width: 60px; }
-.strat-tip-wrap { position: relative; display: inline-block; cursor: pointer; border-bottom: 1px dashed var(--text-dim); }
+.strat-tip-wrap { position: relative; display: inline-flex; align-items: center; gap: 4px; cursor: pointer; }
 .strat-tip-wrap:hover .strat-tip { display: block; }
 .strat-tip { display: none; position: absolute; z-index: 9999; top: calc(100% + 8px); left: 0; min-width: 300px; max-width: 340px; background: #12122a; border: 1px solid var(--purple); border-radius: 8px; padding: 12px 14px; box-shadow: 0 8px 32px rgba(0,0,0,0.6); pointer-events: none; font-size: 12px; line-height: 1.5; color: var(--text); }
 .strat-tip::before { content: ''; position: absolute; bottom: 100%; left: 24px; border: 6px solid transparent; border-bottom-color: var(--purple); }
@@ -229,6 +229,10 @@ a:hover { text-decoration: underline; }
 .strat-tip .tip-val { font-weight: 600; font-family: 'Consolas', monospace; }
 .strat-tip .tip-divider { border-top: 1px solid var(--border); margin: 5px 0; }
 .strat-tip .tip-no-data { color: var(--text-dim); font-style: italic; text-align: center; padding: 8px 0; }
+
+.strat-info-icon { display: inline-flex; align-items: center; justify-content: center; width: 14px; height: 14px; border-radius: 50%; background: rgba(139,92,246,0.18); border: 1px solid rgba(139,92,246,0.35); color: var(--purple); font-size: 8px; font-weight: 700; cursor: help; flex-shrink: 0; transition: background 0.15s; }
+.strat-info-icon:hover { background: rgba(139,92,246,0.35); }
+.strat-tip .tip-desc { font-size: 11px; color: var(--text-dim); line-height: 1.5; }
 
 /* Price position gauge - mini bar showing where price sits between SL and TP */
 .price-gauge { display: inline-flex; align-items: center; gap: 4px; width: 100%; min-width: 90px; }
@@ -3467,7 +3471,18 @@ const FLAT_PNL_THRESHOLD = 0.01;
 function getResolvedTradePnl(pick) {
   const raw = pick && pick.net_pnl_pct != null ? pick.net_pnl_pct : (pick ? pick.pnl_pct : 0);
   const pnl = Number(raw);
-  return Number.isFinite(pnl) ? pnl : 0;
+  if (!Number.isFinite(pnl)) return 0;
+  // If net_pnl_pct is missing, auto-compute net PnL by subtracting transaction cost.
+  // This fixes the Commodities/ETF tile bug where gross PnL was shown while the modal showed net.
+  if (pick && pick.net_pnl_pct == null && typeof window !== 'undefined' && window.ValidationMetrics && window.ValidationMetrics.calculateNetPnL) {
+    var ac = (pick.asset_class || pick.category || 'CRYPTO').toUpperCase();
+    // Only apply cost adjustment for non-crypto assets; crypto costs are handled elsewhere or already in gross
+    if (ac === 'FOREX' || ac === 'EQUITY' || ac === 'COMMODITY' || ac === 'FUTURES' || ac === 'BOND' || ac === 'ETF') {
+      var netResult = window.ValidationMetrics.calculateNetPnL(pnl, pick.symbol, ac);
+      return netResult.netPnlPct;
+    }
+  }
+  return pnl;
 }
 
 function computeOutcomeStats(trades, opts) {
@@ -5853,9 +5868,14 @@ function stratTooltipHtml(stratName, lookup, pick) {
       h += '<div class="tip-divider"></div>';
       h += '<div style="font-size:11px;color:var(--text-dim)">No leaderboard data yet. Showing closed trade history.</div>';
     } else {
+      // Show _STRATEGY_DESCRIPTIONS as primary description
+      const _sdTip2 = _lookupMappedDescription(stratName || '', [_STRATEGY_DESCRIPTIONS]);
+      if (_sdTip2) {
+        h += '<div class="tip-desc" style="margin-bottom:6px">' + esc(_sdTip2) + '</div>';
+      }
       const nar = typeof _strategyTooltipNarrative === 'function' ? _strategyTooltipNarrative(stratName) : '';
-      if (nar) {
-        h += '<div style="font-size:11px;line-height:1.45;color:var(--text-dim);margin-bottom:8px">' + nar + '</div>';
+      if (nar && nar !== _sdTip2) {
+        h += '<div style="font-size:10px;line-height:1.4;color:var(--text-dim);font-style:italic;margin-bottom:8px">' + nar + '</div>';
       }
       h += '<div class="tip-no-data">No backtest or forward data in leaderboard yet.<br><span style="font-size:11px;color:var(--text-dim)">Strategy may be new, still rolling into the leaderboard, or listed under a different key than this display label.</span></div>';
     }
@@ -5903,12 +5923,17 @@ function stratTooltipHtml(stratName, lookup, pick) {
     h += row('History Total PnL', (hist.totalPnl >= 0 ? '+' : '') + hist.totalPnl.toFixed(2) + '%', histPnlColor);
   }
 
+  // Show _STRATEGY_DESCRIPTIONS in fallback tooltip too
+  var _sdTipFb = _lookupMappedDescription(stratName || '', [_STRATEGY_DESCRIPTIONS]);
+  if (_sdTipFb) {
+    h += '<div class="tip-divider"></div><div class="tip-desc">' + esc(_sdTipFb) + '</div>';
+  }
   if (typeof _strategyTooltipNarrative === 'function' && typeof _humanizeExportKey === 'function') {
     var blurb = _strategyTooltipNarrative(stratName);
     var humB = _humanizeExportKey(stratName);
-    if (blurb && blurb !== humB) {
+    if (blurb && blurb !== humB && blurb !== _sdTipFb) {
       h += '<div class="tip-divider"></div>';
-      h += '<div style="font-size:11px;line-height:1.45;color:var(--text-dim)">' + blurb + '</div>';
+      h += '<div style="font-size:10px;line-height:1.4;color:var(--text-dim);font-style:italic">' + blurb + '</div>';
     }
   }
 
@@ -10520,7 +10545,9 @@ function renderVerifiedAlpha() {
     html += '<td style="padding:8px 10px"><span style="background:rgba(34,211,238,0.12);color:#67e8f9;padding:2px 8px;border-radius:999px;font-weight:700">' + (p.score || 0) + '</span></td>';
     html += '<td style="padding:8px 10px;color:' + (trust.tier === 'PROVEN' ? '#22c55e' : trust.tier === 'DEVELOPING' ? '#60a5fa' : '#f59e0b') + '">' + esc(trust.tier || 'UNKNOWN') + '</td>';
     html += '<td style="padding:8px 10px;color:var(--text-bright)">' + esc(String(p.source_system || '').replace(/_/g, ' ')) + '</td>';
-    html += '<td style="padding:8px 10px;max-width:220px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap" title="' + esc(p.strategy || '') + '">' + esc(p.strategy || '?') + '</td>';
+    var _sn = esc(p.strategy || '?').replace(/_/g, ' ');
+    var _sd = _lookupMappedDescription(p.strategy || '', [_STRATEGY_DESCRIPTIONS]);
+    html += '<td style="padding:8px 10px;max-width:280px"><span class="strat-tip-wrap"><span style="display:inline-block;max-width:240px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">' + _sn + '</span>' + (_sd ? '<span class="strat-info-icon">ℹ</span><div class="strat-tip"><div class="tip-title">' + _sn + '</div><div class="tip-divider"></div><div class="tip-desc">' + esc(_sd) + '</div></div>' : '') + '</span></td>';
     html += '<td style="padding:8px 10px;color:' + (audit && (audit.shrunk_wr_pct || audit.wr_pct) >= 55 ? '#22c55e' : '#f59e0b') + ';font-weight:600">' + auditedLabel + '</td>';
     html += '<td style="padding:8px 10px;color:' + (pnl >= 0 ? '#22c55e' : '#ef4444') + ';font-weight:600">' + (pnl >= 0 ? '+' : '') + fmt(pnl, 2) + '%</td>';
     html += '<td style="padding:8px 10px">' + fmtPrice(p.entry_price) + '</td>';
