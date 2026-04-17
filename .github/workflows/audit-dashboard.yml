@@ -324,10 +324,23 @@ jobs:
         id: mysql_sync
         continue-on-error: true
         env:
+          # Variable-name bridge fix (2026-04-17): audit_trail/mysql_client.py reads
+          # AUDIT_DB_* but the workflow was exporting MYSQL_*, so the Python code
+          # never saw the secret and fell back to the literal "stocks" placeholder
+          # → 1045 Access denied every run. Now exporting BOTH name variants for
+          # backward compat (other modules may consume MYSQL_*) plus the names the
+          # actual mysql_client.py expects.
           MYSQL_HOST: ${{ secrets.DB_HOST }}
           MYSQL_USER: ${{ secrets.DB_USER }}
-          MYSQL_PASS: ${{ secrets.DB_PASS }}
+          MYSQL_PASS: ${{ secrets.MYSQL_PASSWORD }}
           MYSQL_DB: ${{ secrets.DB_NAME }}
+          # AUDIT_DB_* are what audit_trail/mysql_client.py actually reads (line 41-45).
+          # MYSQL_PASSWORD is the proven-working secret (used by claude-gainer-short-term
+          # + consensus-outcome-tracker which already work). DB_PASS is duplicate/stale.
+          AUDIT_DB_HOST: mysql.50webs.com
+          AUDIT_DB_USER: ejaguiar1_stocks
+          AUDIT_DB_PASS: ${{ secrets.MYSQL_PASSWORD }}
+          AUDIT_DB_NAME: ejaguiar1_stocks
         run: |
           pip install pymysql -q 2>/dev/null || true
           python alpha_engine/audit_sync.py 2>&1 || echo "Audit sync failed (non-fatal)"
