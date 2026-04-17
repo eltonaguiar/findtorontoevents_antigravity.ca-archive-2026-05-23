@@ -65,6 +65,17 @@
 ### Round 5 — Edge documentation + PR review
 - `4484c91304` **PR #237 MERGED**: 32 strategy labels + entry criteria from Codebuff (built on top of my work)
 - `1bca91e097` (cherry-picked from `fix/strategy-labels-entry-criteria`)
+- `d4596564a2` **docs: claude session summary** — this file
+
+### Round 6 — OpenClaw-MiMo kill list verification
+- `f9e4a192ab` **fix(historical-filter): consult PERMANENTLY_KILLED_STRATEGIES** —
+  P0 finding from OpenClaw-MiMo `NONCRYPTO_PF_TRUST_INVESTIGATION_*.md`. The
+  `PERMANENTLY_KILLED_STRATEGIES` set in `quality_gates.py:604-712` (50+ strategies)
+  was used at active-pick gate but NOT in the historical filter. Closed rows from
+  `yahoo_analyst_consensus` (0% WR on 55 equity trades, -12.4% PnL), `cta_tsmom_blend`
+  (16.7% WR forex, -3.1%), `binance_smart_money`, `hl_funding_fade`,
+  `winner_pattern_precursor` (-91.9% on 96 trades) were still polluting aggregations.
+  Verified: 5/5 OpenClaw-MiMo kill candidates now caught, 0 false positives.
 
 ---
 
