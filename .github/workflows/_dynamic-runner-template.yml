@@ -53,7 +53,7 @@ jobs:
 
       - name: Setup Python (Cloud)
         if: runner.os != 'Windows' && runner.environment != 'self-hosted'
-        uses: actions/setup-python@v5
+        uses: actions/setup-python@v6
         with:
           update-environment: false
           python-version: '3.11'
@@ -66,7 +66,7 @@ jobs:
           pip3 --version
 
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@v6
         with:
           fetch-depth: 1
 

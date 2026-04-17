@@ -46,7 +46,7 @@ jobs:
     steps:
     #  Step 1: Checkout 
     - name: Checkout repository
-      uses: actions/checkout@v4
+      uses: actions/checkout@v6
       with:
         token: ${{ secrets.GH_PAT || github.token }}
         fetch-depth: 1
@@ -56,7 +56,7 @@ jobs:
 
     #  Step 2: Setup Python 
     - name: Set up Python
-      uses: actions/setup-python@v5
+      uses: actions/setup-python@v6
       with:
         update-environment: false
         python-version: '3.11'
