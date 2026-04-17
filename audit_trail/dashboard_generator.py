@@ -3844,6 +3844,14 @@ def _get_blocked_sets() -> dict:
         _BLOCKED_SETS_CACHE['symbols'] = set()
         _BLOCKED_SETS_CACHE['is_strategy_blocked'] = lambda s, ac: False
         _BLOCKED_SETS_CACHE['asset_strategy_pairs'] = set()
+    # Direction-aware triples (ml_crypto_predictor SHORT etc.) — separate
+    # try/except since it was added in commit 0548fb746d follow-on; avoid
+    # breaking older deployments that don't yet ship BLOCKED_DIRECTION_TRIPLES.
+    try:
+        from audit_trail.quality_gates import BLOCKED_DIRECTION_TRIPLES
+        _BLOCKED_SETS_CACHE['direction_triples'] = BLOCKED_DIRECTION_TRIPLES
+    except Exception:
+        _BLOCKED_SETS_CACHE['direction_triples'] = set()
     return _BLOCKED_SETS_CACHE
 
 
@@ -3874,6 +3882,11 @@ def _is_historical_blocked_pick(pick: dict) -> bool:
     # Also check the (asset_class, strategy) tuple set used by active-pick
     # gating. Same intent, different shape — see _get_blocked_sets() docstring.
     if (asset_class, str(strategy)) in blocked['asset_strategy_pairs']:
+        return True
+    # Direction-aware triples (ml_crypto_predictor SHORT etc.) — use this
+    # when a strategy has edge in only one direction.
+    direction = str(pick.get("direction", "") or "").upper()
+    if direction and (asset_class, str(strategy), direction) in blocked['direction_triples']:
         return True
     return False
 
