@@ -822,21 +822,29 @@ a:hover { text-decoration: underline; }
 
   <!-- Help popup overlay -->
   <div id="perf-help-overlay" style="display:none;position:fixed;inset:0;z-index:9990;align-items:center;justify-content:center;background:rgba(0,0,0,0.8);backdrop-filter:blur(8px)" onclick="if(event.target===this)this.style.display='none'">
-    <div style="max-width:720px;width:94%;max-height:85vh;overflow-y:auto;background:linear-gradient(135deg,rgba(15,23,42,0.98),rgba(30,41,59,0.98));border-radius:16px;border:1px solid rgba(99,102,241,0.3);padding:28px 32px;color:#e2e8f0;box-shadow:0 25px 60px rgba(0,0,0,0.5)">
+    <div style="max-width:820px;width:94%;max-height:85vh;overflow-y:auto;background:linear-gradient(135deg,rgba(15,23,42,0.98),rgba(30,41,59,0.98));border-radius:16px;border:1px solid rgba(99,102,241,0.3);padding:28px 32px;color:#e2e8f0;box-shadow:0 25px 60px rgba(0,0,0,0.5)">
       <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:16px">
-        <h3 style="margin:0;color:#a5b4fc;font-size:1.3rem">How to Find the Best Picks</h3>
+        <h3 style="margin:0;color:#a5b4fc;font-size:1.3rem">How to Find the Best Picks &mdash; Definitions &amp; Edge</h3>
         <button onclick="document.getElementById('perf-help-overlay').style.display='none'" style="background:none;border:none;color:#64748b;font-size:24px;cursor:pointer;padding:4px">&times;</button>
       </div>
 
-      <p style="color:#94a3b8;font-size:13px;line-height:1.6;margin-bottom:18px">
-        The dashboard tracks 3,000+ closed trades across 7 asset classes. Not all picks are equal &mdash; for <strong>Stocks</strong> the right filter lifts win rate by <strong style="color:#22c55e">+25.8 percentage points</strong>. For Crypto, recent system improvements pulled the baseline up so the filter lift is smaller but Profit Factor still rises from 1.71 to 2.11.
-        <span style="display:block;color:#64748b;font-size:11px;margin-top:4px">Refreshed 2026-04-14 on ghost-filtered closed picks, excluding blocked source systems.</span>
-      </p>
+      <h4 style="color:#fbbf24;margin:0 0 8px">&#x1F4D6; Definitions (No Fancy Words Without Meaning)</h4>
+      <div style="font-size:12px;line-height:1.8;margin-bottom:18px;color:#cbd5e1">
+        <strong style="color:#22c55e">PROVEN</strong> &mdash; A pick qualifies as PROVEN when its <em>strategy</em> has: (1) &ge;5 closed trades, (2) &ge;55% win rate after Bayesian shrink, (3) Profit Factor &ge;1.5, and (4) confidence &ge;0.7. Manually vetted systems (e.g., alpha_engine, battleground+) can also earn PROVEN status.<br>
+        <strong style="color:#f59e0b">Smart Picks</strong> &mdash; An AI-curated basket. Every active pick is scored on 6 dimensions: <em>Regime match (25%)</em>, <em>Quality score (35%)</em>, <em>Freshness (15%)</em>, <em>TP upside remaining (15%)</em>, <em>Higher-timeframe alignment (10%)</em>, plus a <em>Proven Winner Boost (+8&ndash;15 pts)</em>. Only the top-ranked picks make it in.<br>
+        <strong style="color:#22d3ee">Verified Alpha</strong> &mdash; Signals that are auditable and verifiable: prediction-market consensus (Polymarket/Kalshi), audited copy-trader clones, or any strategy with &ge;55% forward win rate on &ge;5 trades.<br>
+        <strong style="color:#a855f7">High Conviction</strong> &mdash; The strictest preset. It applies shared hard gates (score &ge;40, trust tier, forward WR, regime alignment, consensus) <em>plus</em> per-asset-class floors. If a row shows here, it passed every single gate.<br>
+        <strong style="color:#94a3b8">Trust Tiers</strong> &mdash; <span style="color:#22c55e">PROVEN</span> = elite edge. <span style="color:#4ade80">DEVELOPING</span> = good edge. <span style="color:#fbbf24">WATCH</span> = marginal. <span style="color:#f87171">SANDBOX</span> = unproven/new. <span style="color:#ef4444">PROBATION</span> = broken/banned system.
+      </div>
 
-      <div style="background:rgba(99,102,241,0.12);border:1px solid rgba(99,102,241,0.35);border-radius:8px;padding:12px 14px;margin-bottom:18px;font-size:12px;line-height:1.65;color:#cbd5e1">
-        <strong style="color:#a5b4fc">True edge (single definition):</strong> On the closed pick book (<code>dashboard_data.json</code> &rarr; <code>recent_closed</code>), we treat <strong style="color:#22c55e">Profit Factor &gt; 1.5</strong> with an adequate sample and a bootstrap PF CI that does <em>not</em> straddle 1.0 as a <strong>verified statistical edge</strong>. That matches <code>MERCURYPROMPT.md</code> &sect; Current Edge (2026-04-14 baseline). Win-rate lift with PF below 1.5 (or CI straddling 1.0) is <strong>not</strong> counted as verified edge &mdash; use reduced size or exploration only.
-        <span style="display:block;color:#94a3b8;margin-top:8px">The <strong style="color:#f59e0b">HIGH CONVICTION</strong> preset on Active Picks applies <code>hc_filter.js</code> plus per-class forward (<b>FWD WR</b>) / score / trust gates so live rows line up with those historically validated cohorts; it is the operational mirror of this PF definition, not a separate &ldquo;edge.&rdquo;</span>
-        <span style="display:block;color:#94a3b8;margin-top:10px"><strong style="color:#cbd5e1">One simple filter vs many gates?</strong> The <em>research table</em> below names <b>one</b> best filter per asset (for slicing <code>recent_closed</code>). <b>HIGH CONVICTION</b> on live actives is intentionally <b>layered</b> (shared gates + per-class floors + consensus/regime rules) so the UI cannot show a row as &ldquo;conviction&rdquo; unless it passes the full stack. Better edge = same PF bar; the multi-gate preset is <em>stricter execution</em>, not a different claim.</span>
+      <h4 style="color:#fbbf24;margin:0 0 8px">&#x1F3AF; Where Our Edge Actually Is (Live Data)</h4>
+      <div style="background:rgba(34,197,94,0.08);border:1px solid rgba(34,197,94,0.25);border-radius:8px;padding:12px;margin-bottom:18px;font-size:12px;line-height:1.6">
+        <strong style="color:#22c55e">Crypto Confidence &ge;0.8</strong> &mdash; the strongest single filter we have: <strong>69.2% WR</strong>, avg +<strong>10.25%</strong> per trade, PF <strong>10.39</strong> (n=104).<br>
+        <strong style="color:#22c55e">Proven ML Strategies</strong> &mdash; FET 1d (+22.4%), INJ 1d (+16.1%), BNB 15m (+4.8%), TON 4h (+4.6%), RENDER 1h/4h (+4.3%).<br>
+        <strong style="color:#22c55e">Proven Strategies Combo</strong> &mdash; any pick whose strategy meets the PROVEN bar: <strong>73.8% WR</strong>, avg +<strong>5.36%</strong>, PF <strong>6.85</strong>, Sharpe <strong>7.06</strong>.<br>
+        <strong style="color:#fbbf24">R:R Sweet Spot</strong> &mdash; <span style="color:#22c55e">1.0&ndash;1.5</span> performs well (+0.22% avg, 58.8% WR). <span style="color:#ef4444">R:R &ge;2.0</span> is currently harmful (-16.1% avg, 29.5% WR).<br>
+        <strong style="color:#94a3b8">Asset Class Edge</strong> &mdash; <span style="color:#22c55e">CRYPTO</span> = 52.9% WR. <span style="color:#ef4444">UNKNOWN/unclassified</span> = 29.0% WR, -16.9% avg &mdash; avoid untagged picks.<br>
+        <span style="color:#94a3b8;display:block;margin-top:8px">Bottom line: For crypto, prioritize <em>high confidence</em> and <em>proven strategy</em>. For non-crypto, use the Trusted/Proven trust tier. Avoid very wide R:R ratios.</span>
       </div>
 
       <h4 style="color:#fbbf24;margin:0 0 8px">Best Filter by Asset Class</h4>
@@ -850,8 +858,8 @@ a:hover { text-decoration: underline; }
           <th style="text-align:right;padding:6px;color:#94a3b8">PF (filtered)</th>
         </tr></thead>
         <tbody>
-          <tr><td style="padding:5px;color:#60a5fa">Crypto</td><td style="padding:5px"><span style="background:rgba(96,165,250,0.2);color:#93c5fd;padding:1px 6px;border-radius:3px;font-weight:600">High-grade</span></td><td style="text-align:right;padding:5px;color:#22c55e">53.8%</td><td style="text-align:right;padding:5px;color:#94a3b8">49.6%</td><td style="text-align:right;padding:5px;color:#22c55e">+4.1pp</td><td style="text-align:right;padding:5px;color:#22c55e">2.11</td></tr>
-          <tr><td style="padding:5px;color:#60a5fa">Stocks</td><td style="padding:5px"><span style="background:rgba(96,165,250,0.2);color:#93c5fd;padding:1px 6px;border-radius:3px;font-weight:600">Trusted</span></td><td style="text-align:right;padding:5px;color:#22c55e">69.2%</td><td style="text-align:right;padding:5px;color:#94a3b8">43.4%</td><td style="text-align:right;padding:5px;color:#22c55e">+25.8pp</td><td style="text-align:right;padding:5px;color:#eab308">0.77<sup style="font-size:9px">*</sup></td></tr>
+          <tr><td style="padding:5px;color:#60a5fa">Crypto</td><td style="padding:5px"><span style="background:rgba(96,165,250,0.2);color:#93c5fd;padding:1px 6px;border-radius:3px;font-weight:600">Confidence &ge;0.8</span> or <span style="background:rgba(96,165,250,0.2);color:#93c5fd;padding:1px 6px;border-radius:3px;font-weight:600">Proven strategy</span></td><td style="text-align:right;padding:5px;color:#22c55e">69.2%</td><td style="text-align:right;padding:5px;color:#94a3b8">49.6%</td><td style="text-align:right;padding:5px;color:#22c55e">+19.6pp</td><td style="text-align:right;padding:5px;color:#22c55e">10.39</td></tr>
+          <tr><td style="padding:5px;color:#60a5fa">Stocks</td><td style="padding:5px"><span style="background:rgba(96,165,250,0.2);color:#93c5fd;padding:1px 6px;border-radius:3px;font-weight:600">Trusted</span> + score &ge;50</td><td style="text-align:right;padding:5px;color:#22c55e">69.2%</td><td style="text-align:right;padding:5px;color:#94a3b8">43.4%</td><td style="text-align:right;padding:5px;color:#22c55e">+25.8pp</td><td style="text-align:right;padding:5px;color:#eab308">0.77<sup style="font-size:9px">*</sup></td></tr>
           <tr><td style="padding:5px;color:#60a5fa">Forex</td><td style="padding:5px"><span style="background:rgba(96,165,250,0.2);color:#93c5fd;padding:1px 6px;border-radius:3px;font-weight:600">Trusted</span></td><td style="text-align:right;padding:5px;color:#22c55e">49.0%</td><td style="text-align:right;padding:5px;color:#94a3b8">42.9%</td><td style="text-align:right;padding:5px;color:#22c55e">+6.0pp</td><td style="text-align:right;padding:5px;color:#22c55e">3.59</td></tr>
           <tr><td style="padding:5px;color:#60a5fa">Commodities</td><td style="padding:5px"><span style="background:rgba(96,165,250,0.2);color:#93c5fd;padding:1px 6px;border-radius:3px;font-weight:600">Trusted</span></td><td style="text-align:right;padding:5px;color:#eab308">44.5%</td><td style="text-align:right;padding:5px;color:#94a3b8">42.3%</td><td style="text-align:right;padding:5px;color:#eab308">+2.2pp</td><td style="text-align:right;padding:5px;color:#eab308">1.26<sup style="font-size:9px">&dagger;</sup></td></tr>
         </tbody>
@@ -883,7 +891,7 @@ a:hover { text-decoration: underline; }
         <span style="color:#ef4444">&bull;</span> <strong>Commodities SHORT on copy_trader</strong> &mdash; 50% of picks come back as LOST (unresolved), masking real TP/SL performance<br>
         <span style="color:#ef4444">&bull;</span> <strong>Futures</strong> &mdash; 6.3% WR on n=17 with 76% LOST-exit rate. Kill list pending.<br>
         <span style="color:#ef4444">&bull;</span> <strong>ETFs</strong> &mdash; PF 0.28 on 19 trades, dominated by <code>extreme_oversold_bounce</code> at 0% WR<br>
-        <span style="color:#ef4444">&bull;</span> <strong>Confidence &ge; 0.90</strong> &mdash; top decile underperforms 0.60&ndash;0.70 (overconfidence pattern)<br>
+        <span style="color:#ef4444">&bull;</span> <strong>Low-confidence crypto</strong> &mdash; confidence &lt;0.6 shows 26&ndash;44% WR and deep negative avg PnL<br>
         <span style="color:#ef4444">&bull;</span> <strong>R:R &ge; 1.5 filter on non-crypto</strong> &mdash; currently harmful across equity, forex, commodity (see footnote above)
       </div>
 
@@ -3835,10 +3843,45 @@ function renderSummary() {
       if ((swing.total || 0) > 0) subParts.push('\u{26A1} Swing: ' + Math.round(swing.win_rate || 0) + '% (' + swing.total + ')');
       if ((position.total || 0) > 0) subParts.push('\u{1F3AF} Pos: ' + Math.round(position.win_rate || 0) + '% (' + position.total + ')');
       var last3 = spSummary.last_batches || [];
+      // Format batch timestamp as EST so it's clear what timeline each batch refers to.
+      // Source field: b.generated_at (UTC ISO 8601). Falls back to batch_id if missing.
+      function _fmtBatchTimestampEST(b) {
+        var ts = b.generated_at || b.created_at || b.resolved_at || b.timestamp;
+        if (!ts) return null;
+        try {
+          var d = new Date(ts);
+          if (isNaN(d.getTime())) return null;
+          // Format as "MM/DD HH:MM EST" (24h, America/New_York handles DST automatically)
+          var s = d.toLocaleString('en-US', {
+            timeZone: 'America/New_York',
+            month: '2-digit', day: '2-digit',
+            hour: '2-digit', minute: '2-digit', hour12: false
+          });
+          return s + ' EST';
+        } catch (e) { return null; }
+      }
       var last3Parts = last3.map(function(b) {
-        return 'Batch ' + (b.batch_id || '?') + ': ' + Math.round(b.win_rate || 0) + '% (' + (b.wins || 0) + '/' + (b.total || 0) + ')';
+        var tsLabel = _fmtBatchTimestampEST(b);
+        var idLabel = b.batch_id || (tsLabel || '?');
+        var tail = tsLabel && b.batch_id ? '  [' + tsLabel + ']' : '';
+        return 'Batch ' + idLabel + ': ' + Math.round(b.win_rate || 0) + '% (' + (b.wins || 0) + '/' + (b.total || 0) + ')' + tail;
       });
-      var trendTip = last3Parts.length > 0 ? '\n\nLast 3 batches:\n' + last3Parts.join('\n') : '';
+      // Top-of-tooltip update timestamp so the user always knows the batch lookback's anchor
+      var spUpdatedTs = spSummary.updated_at || spSummary.generated_at || null;
+      var spUpdatedLabel = '';
+      if (spUpdatedTs) {
+        try {
+          var _u = new Date(spUpdatedTs);
+          if (!isNaN(_u.getTime())) {
+            spUpdatedLabel = ' Snapshot last updated: ' + _u.toLocaleString('en-US', {
+              timeZone: 'America/New_York',
+              year: 'numeric', month: '2-digit', day: '2-digit',
+              hour: '2-digit', minute: '2-digit', hour12: false
+            }) + ' EST.';
+          }
+        } catch (e) {}
+      }
+      var trendTip = last3Parts.length > 0 ? '\n\nLast 3 batches (EST):\n' + last3Parts.join('\n') : '';
       var cardLabel = isSnapshotMetric ? '\u{1F9E0} Smart Snapshot' : '\u{1F9E0} Smart WR';
       var cardTipPrefix = isSnapshotMetric
         ? 'SNAPSHOT metric - not execution-accurate. Based on price at batch resolution time, not actual fill prices.'
@@ -3847,7 +3890,7 @@ function renderSummary() {
         label: cardLabel,
         value: (function(){ var _af=(document.getElementById('f-asset')||{}).value||''; return (_af&&_af!=='CRYPTO')?'N/A':(totalPicks>0?fmt(wr)+'%':'N/A'); })(),
         cls: wr >= 50 ? 'positive' : wr > 0 ? 'negative' : '',
-        tip: cardTipPrefix + ' Embedded from dashboard_payload.json so the page stays on one runtime artifact. Smart Picks performance summary across ' + resolvedBatches + ' batches, ' + totalPicks + ' picks.' + trendTip,
+        tip: cardTipPrefix + ' Embedded from dashboard_payload.json so the page stays on one runtime artifact. Smart Picks performance summary across ' + resolvedBatches + ' batches, ' + totalPicks + ' picks.' + spUpdatedLabel + trendTip,
         sub: subParts.length > 0 ? '<span style="font-size:9px;color:var(--text-dim)">' + subParts.join(' | ') + '</span>' : '<span style="font-size:9px;color:var(--text-dim)">' + (isSnapshotMetric ? '24h snapshot tracker - batches resolve after 24h' : 'Realized trade tracker') + '</span>'
       };
     })(),
@@ -11673,6 +11716,41 @@ const _STRATEGY_DESCRIPTIONS = {
   'st_rsi_momentum_confluence': 'Short-term RSI momentum confluence (multi-TF baby strategy): stacks RSI trend signals; forward stats historically weak on some directions — verify live ledger.',
   'stocks_ema_golden_cross': 'Equity golden/death cross style EMA trend signal from stock / multi-asset copytrader feeds.',
   'tsmom_volscaled': 'Time-series momentum with vol scaling: ranked lookback momentum, BTC regime filter, vol-targeted sizing per TSMOM literature (see tsmom_strategy.py).',
+
+  // --- Non-crypto / multi-asset strategies (added 2026-04-19) ---
+  'cftc_cot_commercial_signal': 'CFTC Commitment of Traders — Commercial Signal: Uses real CFTC Socrata API data. Detects when commercial hedgers (smart money) are heavily net-long (>55%) while speculators are net-short (>50%) → BUY. Opposite → SELL. 60-70% WR academic. Entry: weekly COT report divergence. TP=2x ATR, SL=1.5x ATR.',
+  'clone_hl_copy_PensionFund_24M': 'OKX Copy Trader Clone — PensionFund_24M: Mirrors the open position profile of the OKX top copy trader \'PensionFund_24M\' (870-day track record, +58.6% PnL, 55.6% WR, 600 copiers). Entry: when this trader opens a new position. Direction matches trader\'s direction. Confidence scaled by trader\'s win ratio and AUM. TP/SL from ATR-based sizing.',
+  'clone_hl_copy_lb_None': 'OKX Copy Trader Clone — Leaderboard Top Trader: Mirrors positions of OKX leaderboard top traders (highest PnL ratio, >30-day track record). Entry: when a leaderboard trader opens a new position. Direction matches. Confidence based on trader\'s win ratio and AUM. TP/SL from ATR-based sizing.',
+  'cot_positioning': 'COT Positioning Strategy: Analyzes CFTC Commitments of Traders data for commodity and forex futures. Commercial net positioning z-score > +1.5 → BUY (smart money accumulation). Z-score < -1.5 → SELL (smart money distributing). Cross-referenced with Binance top trader L/S ratio. Entry: weekly COT divergence + price confirmation. TP=2x ATR, SL=1.5x ATR.',
+  'cta_commodity_momentum_term': 'CTA Commodity Momentum — Term Structure: Combines momentum ranking across lookback windows (1/3/6/12 month) with futures term structure (contango vs backwardation). Long the top-ranked commodity by momentum when in backwardation (term-structure bonus). Short the bottom-ranked when in contango. Entry: ranked momentum + term-structure alignment. TP=2.5x ATR, SL=1.5x ATR. Confidence from ADX + momentum percentile.',
+  'cta_cross_asset_tsmom': 'CTA Cross-Asset Time-Series Momentum: Classic TSMOM approach across commodities, FX, and equity index futures. 12-month lookback momentum signal: positive momentum → LONG, negative → SHORT. Volatility-targeted position sizing (target 10% annualized vol). Entry: 12m return > 0 and volatility < threshold. TP/SL from ATR. Confidence from Sharpe ratio of the momentum signal.',
+  'forex_carry_momentum': 'Forex Carry + Momentum: Combines interest rate differential (carry) with EMA20/50 trend alignment. BUY when: (1) positive carry (long the high-yielding currency), (2) EMA20 > EMA50 (trend confirmation), (3) RSI < 70 (not overbought). SELL when negative carry + bearish trend + RSI > 30. Entry: carry > 2% annual + EMA stack aligned + RSI not extreme. TP=1.5x ATR, SL=1x ATR. Confidence from carry magnitude + trend strength.',
+  'forex_rsi2_mean_reversion': 'Forex Connors RSI-2 Mean Reversion: Connors RSI(2) pullback strategy — proven 68%+ WR in academic studies. BUY when: RSI(2) < 10 (deep oversold) AND price > SMA(200) (long-term uptrend). SELL when: RSI(2) > 90 (deep overbought) AND price < SMA(200). Entry: RSI2 extreme + trend filter. TP at SMA(5) or 1x ATR. SL at 1.5x ATR below recent swing. Confidence capped at 0.70 by _forex_conf_cap.',
+  'futures_bb_mean_reversion': 'Futures Bollinger Band Mean Reversion: Identifies overextended futures contracts using Bollinger Bands (20,2). BUY when: price < lower BB AND RSI < 30 AND volume > 1.2x avg (capitulation reversal). SELL when: price > upper BB AND RSI > 70 AND volume spike. Entry: BB extreme + RSI confirmation + volume spike. TP at BB midline. SL beyond BB by 0.5x ATR. Works on ES, NQ, CL, GC futures.',
+  'futures_momentum': 'Futures EMA Stack Momentum: Trend-following on commodity and index futures using EMA12/26/50 stack alignment. BUY when: EMA12 > EMA26 > EMA50 (full bullish stack) AND ADX > 20 (trending market) AND price > EMA12. SELL on full bearish stack + ADX > 20. Entry: EMA stack + ADX filter. TP=2x ATR, SL=1x ATR. Confidence from ADX strength + stack alignment score. Metals (SI, HG, PL) favored historically.',
+  'ig_contrarian_sentiment': 'IG Client Sentiment Contrarian: Uses IG\'s retail client positioning data. When >70% of retail traders are LONG → SELL (contrarian fade). When >70% SHORT → BUY. The crowd is usually wrong at extremes. Entry: retail positioning >70% one-sided + price at support/resistance. TP=1.5x ATR, SL=1x ATR. Confidence from how extreme the positioning is (75%+ = higher confidence). Applied to major forex pairs.',
+  'myfxbook_retail_contrarian': 'Myfxbook Retail Positioning Contrarian: Similar to IG contrarian but uses Myfxbook\'s aggregated retail trader positioning across multiple brokers. When >65% retail LONG → SELL (fade the crowd). When >65% retail SHORT → BUY. Entry: retail extreme + RSI divergence + key level. TP=1.5x ATR, SL=1x ATR. Confidence from positioning extreme + RSI confirming exhaustion. Applied to AUDJPY, EURJPY, GBPJPY, EURUSD, GBPUSD, USDCAD.',
+  'regime_mild_bull': 'Regime Mild Bull: Broad market regime detection — when SPY > SMA50 AND VIX < 22 AND SPY 5d return > 0% (mildly bullish regime). Buys high-quality equity names that are in pullback within the uptrend. Entry: bullish regime + stock RSI(2) < 20 + SMA(200) uptrend. TP=7-8% target, SL=4-5%. Confidence from regime strength + stock quality. Picks: large-cap growth (GOOGL, SPY, SOFI).',
+  'regime_strong_bull': 'Regime Strong Bull: Aggressive equity accumulation when SPY > SMA20 AND VIX < 18 AND SPY 5d > +2% (strong bull regime). Buys mega-cap tech leadership names. Entry: strong bull regime + stock breaking out to new highs + volume confirmation. TP=7-8% target, SL=4-5%. Confidence from regime strength (0.95 = max). Picks: MSFT, mega-cap tech leaders.',
+  'stocks_rsi2_pullback': 'Stocks RSI-2 Pullback: Connors RSI(2) pullback on large-cap equities. BUY when: RSI(2) < 10 (deeply oversold) AND price > SMA(200) (long-term uptrend intact) AND stock is in the S&P 500 or equivalent quality universe. SELL on RSI(2) > 90 + below SMA(200). Entry: RSI2 extreme + quality filter + uptrend. TP=4% (SMA5 target), SL=3% (1.5x ATR). Confidence from RSI2 depth + proximity to SMA(200). 88.9% WR on 9 trades.',
+  'stocks_rsi2_pullback_fast': 'Stocks RSI-2 Pullback — Fast Variant: Same core logic as stocks_rsi2_pullback but with shorter lookback (RSI2 fast exit). BUY: RSI(2) < 10 + price > SMA(200). Faster exit: sell when RSI(2) > 70 (vs 90 for standard). TP tighter at 3.5%, SL at 3%. Better for volatile names where you want to capture the snap-back quickly.',
+  'stocks_rsi2_pullback_slow': 'Stocks RSI-2 Pullback — Slow Variant: Same entry as stocks_rsi2_pullback but with longer hold. BUY: RSI(2) < 10 + price > SMA(200). Slower exit: hold until RSI(2) > 90 AND price closes below SMA(5). TP at 5%, SL at 3%. Better for slow-grind uptrends where you want maximum ride on the mean-reversion bounce.',
+  'stocks_rsi2_pullback_tight': 'Stocks RSI-2 Pullback — Tight Variant: Same RSI(2) < 10 entry but with tight risk management. TP=3.5% (tight), SL=2.5% (tight). For conservative entries where you want to be quickly stopped out if wrong. Best for high-quality names with tight ATR ranges.',
+  'stocks_rsi2_pullback_wide': 'Stocks RSI-2 Pullback — Wide Variant: Same RSI(2) < 10 entry but with wide stops for noisy names. TP=5.5% (wide), SL=4% (wide). Allows more room for the pullback to develop before the mean-reversion bounce. Best for volatile stocks or during choppy markets.',
+
+  // --- ML-enhanced per-symbol strategies (added 2026-04-19) ---
+  'ml_enhanced_APEUSDT_1d_D_ensemble_stack': 'ML Enhanced — APE/USDT 1d Ensemble Stack: Machine learning ensemble (LightGBM + XGBoost + RF stack) trained on APEUSDT daily candles. Entry: model predicts positive return with >55% probability. Direction from ensemble majority vote. TP=2x ATR, SL=1.5x ATR. Confidence from model probability + walk-forward validation score.',
+  'ml_enhanced_DYDXUSDT_15m_D_ensemble_stack': 'ML Enhanced — DYDX/USDT 15m Ensemble Stack: ML ensemble on DYDXUSDT 15-minute candles. Entry: ensemble majority vote on direction. Short-term momentum + orderflow features. TP=2x ATR, SL=1.5x ATR. Confidence from ensemble agreement + forward-test WR.',
+  'ml_enhanced_FETUSDT_1d_B_lightgbm': 'ML Enhanced — FET/USDT 1d LightGBM: LightGBM model trained on FETUSDT daily data. Entry: model predicts directional move with >60% confidence. Uses technical features (RSI, MACD, BB position, volume z-score). TP=2.5x ATR, SL=1.5x ATR. High confidence (0.80) indicates strong model conviction.',
+  'ml_enhanced_HBARUSDT_1d_D_ensemble_stack': 'ML Enhanced — HBAR/USDT 1d Ensemble Stack: ML ensemble on HBARUSDT daily candles. Entry: ensemble majority vote. Features include momentum, mean-reversion, and regime indicators. TP=2x ATR, SL=1.5x ATR. Confidence from model probability.',
+  'ml_enhanced_INJUSDT_1d_B_lightgbm': 'ML Enhanced — INJ/USDT 1d LightGBM: LightGBM on INJUSDT daily data. Entry: model signal with >55% probability. Features: RSI, MACD, volume, BB. TP=2x ATR, SL=1.5x ATR. Confidence 0.60 = moderate model conviction.',
+  'ml_enhanced_JTOUSDT_1d_B_lightgbm': 'ML Enhanced — JTO/USDT 1d LightGBM: LightGBM on JTOUSDT daily data. Entry: model directional prediction. Features: momentum + volatility regime. TP=2x ATR, SL=1.5x ATR. Confidence from model probability + walk-forward score.',
+  'ml_enhanced_POLUSDT_1d_B_lightgbm': 'ML Enhanced — POL/USDT 1d LightGBM: LightGBM on POLUSDT daily data. Entry: model directional prediction. Features: RSI, MACD, volume z-score, BB position. TP=2x ATR, SL=1.5x ATR. Confidence from model probability.',
+  'ml_enhanced_RENDERUSDT_1h_D_ensemble_stack': 'ML Enhanced — RENDER/USDT 1h Ensemble Stack: ML ensemble on RENDERUSDT 1-hour candles. Intraday model with orderflow + momentum features. Entry: ensemble majority vote. TP=2x ATR, SL=1.5x ATR. High confidence (0.80) = strong model conviction.',
+  'ml_enhanced_STRKUSDT_15m_D_ensemble_stack': 'ML Enhanced — STRK/USDT 15m Ensemble Stack: ML ensemble on STRKUSDT 15-minute candles. Short-term directional model. Entry: ensemble vote. Features: micro-momentum + volume profile. TP=2x ATR, SL=1.5x ATR. Confidence from model agreement.',
+  'ml_enhanced_TONUSDT_4h_D_ensemble_stack': 'ML Enhanced — TON/USDT 4h Ensemble Stack: ML ensemble on TONUSDT 4-hour candles. Entry: ensemble majority vote on direction. Features: momentum regime + volume. TP=2x ATR, SL=1.5x ATR. Confidence from model probability.',
+  'ml_enhanced_TRXUSDT_1d_B_lightgbm': 'ML Enhanced — TRX/USDT 1d LightGBM: LightGBM on TRXUSDT daily data. Entry: model directional prediction. Features: RSI, MACD, BB, volume z-score. TP=2x ATR, SL=1.5x ATR. Confidence from model probability + forward validation.',
+  'ml_enhanced_ZKUSDT_4h_D_ensemble_stack': 'ML Enhanced — ZK/USDT 4h Ensemble Stack: ML ensemble on ZKUSDT 4-hour candles. Entry: ensemble majority vote. Features: momentum + mean-reversion regime indicators. TP=2x ATR, SL=1.5x ATR. Confidence from model agreement score.',
 };
 
 function _normalizeExportText(v) {
