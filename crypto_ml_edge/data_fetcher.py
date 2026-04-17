@@ -35,6 +35,22 @@ try:
 except ImportError:
     _HAS_SHARED_FETCHER = False
 
+# Centralized failover (Binance mirrors -> CoinGecko -> KuCoin -> CryptoCompare).
+# REQUIRED by project rule (CLAUDE.md / feedback_api_failover): never single
+# Binance endpoint. Used for tickers, klines, and funding rates.
+try:
+    from alpha_engine.failover_imports import (
+        fetch_tickers_24h as _ae_fetch_tickers_24h,
+        fetch_klines as _ae_fetch_klines,
+        fetch_funding_rate as _ae_fetch_funding_rate,
+        HAS_SHARED_FAILOVER as _HAS_AE_FAILOVER,
+    )
+except ImportError:
+    _HAS_AE_FAILOVER = False
+    _ae_fetch_tickers_24h = None  # type: ignore[assignment]
+    _ae_fetch_klines = None  # type: ignore[assignment]
+    _ae_fetch_funding_rate = None  # type: ignore[assignment]
+
 
 # ─── OHLCV Fetching ─────────────────────────────────────────────────────────
 
@@ -80,7 +96,24 @@ def fetch_klines(symbol: str, interval: str, limit: int = 1000,
 
 
 def _single_fetch_klines(symbol: str, interval: str, limit: int) -> pd.DataFrame:
-    """Fetch up to 1000 candles. Tries Binance first, then shared multi-source failover."""
+    """Fetch up to 1000 candles via centralized failover.
+
+    Order: alpha_engine.failover_imports.fetch_klines (Binance mirrors -> CoinGecko
+    -> KuCoin -> CryptoCompare) first, then direct Binance, then shared/multi_source.
+    Returns Binance-shape DataFrame regardless of which source served the data.
+    """
+    # Primary: centralized alpha_engine failover (covers all 4 sources)
+    if _HAS_AE_FAILOVER and _ae_fetch_klines is not None:
+        try:
+            raw = _ae_fetch_klines(symbol, interval, min(limit, 1000))
+            if isinstance(raw, list) and raw:
+                # Pad each row to 12 cols (Binance shape) for _parse_klines
+                rows = [r + [0, 0, 0, 0, 0, 0] if len(r) < 12 else r for r in raw]
+                return _parse_klines(rows)
+        except Exception as e:
+            print(f"[WARN] failover_imports klines {symbol} {interval}: {e}")
+
+    # Secondary: direct Binance
     url = f"{BINANCE_SPOT_BASE}/api/v3/klines"
     params = {"symbol": symbol, "interval": interval, "limit": min(limit, 1000)}
     try:
@@ -96,7 +129,7 @@ def _single_fetch_klines(symbol: str, interval: str, limit: int) -> pd.DataFrame
             return _shared_failover_fetch(symbol, interval, limit)
         print(f"[WARN] fetch {symbol} {interval}: {e}")
 
-    # Binance returned empty or failed — try shared failover
+    # Tertiary: legacy shared.multi_source_fetcher
     if _HAS_SHARED_FETCHER:
         return _shared_failover_fetch(symbol, interval, limit)
     return pd.DataFrame()
@@ -230,10 +263,15 @@ def fetch_funding_rate_history(symbol: str, days: int = 365,
 
 
 def fetch_current_funding_rates(symbols: Optional[List[str]] = None) -> Dict[str, float]:
-    """Fetch current funding rates for all symbols (batch endpoint)."""
+    """Fetch current funding rates for all symbols.
+
+    Tries direct Binance batch endpoint first (cheapest). On failure, falls back
+    to per-symbol queries via centralized failover (alpha_engine.failover_imports).
+    Returns {symbol: rate_float}.
+    """
     if symbols is None:
         symbols = DEFAULT_PAIRS
-    rates = {}
+    rates: Dict[str, float] = {}
     try:
         url = f"{BINANCE_FUTURES_BASE}/fapi/v1/premiumIndex"
         resp = requests.get(url, timeout=10)
@@ -242,8 +280,20 @@ def fetch_current_funding_rates(symbols: Optional[List[str]] = None) -> Dict[str
             sym = item.get("symbol", "")
             if sym in symbols:
                 rates[sym] = float(item.get("lastFundingRate", 0))
+        if rates:
+            return rates
     except Exception as e:
         print(f"[WARN] current funding rates: {e}")
+
+    # Failover: per-symbol via alpha_engine.failover_imports.fetch_funding_rate
+    if _HAS_AE_FAILOVER and _ae_fetch_funding_rate is not None:
+        for sym in symbols:
+            try:
+                r = _ae_fetch_funding_rate(sym)
+                if r is not None:
+                    rates[sym] = float(r)
+            except Exception:
+                continue
     return rates
 
 
@@ -301,13 +351,26 @@ def get_top_pairs_by_volume(n: int = 10,
     if candidates is None:
         candidates = CANDIDATE_PAIRS
 
-    try:
-        url = f"{BINANCE_SPOT_BASE}/api/v3/ticker/24hr"
-        resp = requests.get(url, timeout=10)
-        resp.raise_for_status()
-        tickers = resp.json()
-    except Exception:
-        return DEFAULT_PAIRS[:n]
+    tickers = None
+
+    # Primary: centralized failover (Binance mirrors -> CoinGecko -> KuCoin -> CryptoCompare)
+    if _HAS_AE_FAILOVER and _ae_fetch_tickers_24h is not None:
+        try:
+            shared_tickers, _src = _ae_fetch_tickers_24h()
+            if shared_tickers:
+                tickers = shared_tickers
+        except Exception:
+            tickers = None
+
+    # Secondary: direct Binance
+    if tickers is None:
+        try:
+            url = f"{BINANCE_SPOT_BASE}/api/v3/ticker/24hr"
+            resp = requests.get(url, timeout=10)
+            resp.raise_for_status()
+            tickers = resp.json()
+        except Exception:
+            return DEFAULT_PAIRS[:n]
 
     volumes = {}
     for t in tickers:

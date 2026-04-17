@@ -26,12 +26,53 @@ _BINANCE_SPOT_BASES = [
     "https://data-api.binance.vision",
 ]
 
+# Shared multi-source failover (Binance mirrors -> CoinGecko -> KuCoin -> CryptoCompare).
+# REQUIRED by project rule (CLAUDE.md / feedback_api_failover): never single Binance endpoint.
+try:
+    from alpha_engine.failover_imports import (
+        fetch_tickers_24h as _shared_fetch_tickers_24h,
+        fetch_klines as _shared_fetch_klines,
+        HAS_SHARED_FAILOVER as _HAS_SHARED_FAILOVER,
+    )
+except ImportError:
+    _HAS_SHARED_FAILOVER = False
+    _shared_fetch_tickers_24h = None  # type: ignore[assignment]
+    _shared_fetch_klines = None  # type: ignore[assignment]
+
 
 # Binance price fetcher
 def fetch_binance_prices(symbols):
-    """Fetch current prices from Binance with endpoint failover."""
+    """Fetch current prices via shared multi-source failover.
+
+    Preserves return shape: {requested_symbol: price_float}.
+    """
+    prices: dict = {}
+
+    # Shared failover path (preferred): one ticker call covers everything
+    if _HAS_SHARED_FAILOVER and _shared_fetch_tickers_24h is not None:
+        try:
+            tickers, _src = _shared_fetch_tickers_24h()
+            if tickers:
+                price_map = {}
+                for t in tickers:
+                    sym = t.get("symbol")
+                    if not sym:
+                        continue
+                    try:
+                        price_map[sym] = float(t["lastPrice"])
+                    except (KeyError, ValueError, TypeError):
+                        continue
+                for sym in symbols:
+                    normalized = sym.replace("-USD", "USDT").replace("-", "")
+                    if normalized in price_map:
+                        prices[sym] = price_map[normalized]
+                if prices:
+                    return prices
+        except Exception as e:
+            print(f"  [WARN] shared failover prices: {e}")
+
+    # Fallback: direct Binance loop
     import urllib.request
-    prices = {}
     for base in _BINANCE_SPOT_BASES:
         try:
             url = f"{base}/api/v3/ticker/price"
@@ -131,17 +172,26 @@ def detect_regime(live_prices):
     fear_greed = 50  # default neutral
     btc_trend = "UNKNOWN"
 
-    # Factor 1: 24h changes (with failover)
+    # Factor 1: 24h changes via shared multi-source failover
     tickers = None
-    for _base in _BINANCE_SPOT_BASES:
+    if _HAS_SHARED_FAILOVER and _shared_fetch_tickers_24h is not None:
         try:
-            url = f"{_base}/api/v3/ticker/24hr"
-            req = urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0"})
-            with urllib.request.urlopen(req, timeout=10) as resp:
-                tickers = json.loads(resp.read().decode())
-            break
+            shared_tickers, _src = _shared_fetch_tickers_24h()
+            if shared_tickers:
+                tickers = shared_tickers
         except Exception:
-            continue
+            tickers = None
+
+    if tickers is None:
+        for _base in _BINANCE_SPOT_BASES:
+            try:
+                url = f"{_base}/api/v3/ticker/24hr"
+                req = urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0"})
+                with urllib.request.urlopen(req, timeout=10) as resp:
+                    tickers = json.loads(resp.read().decode())
+                break
+            except Exception:
+                continue
     try:
         if tickers is None:
             raise ValueError("all endpoints failed")
@@ -179,17 +229,26 @@ def detect_regime(live_prices):
     except Exception as e:
         print(f"  [WARN] F&G fetch failed: {e}")
 
-    # Factor 3: BTC trend (price vs 50-period SMA from daily klines, with failover)
+    # Factor 3: BTC trend (price vs 50-period SMA) via shared multi-source failover
     klines = None
-    for _base in _BINANCE_SPOT_BASES:
+    if _HAS_SHARED_FAILOVER and _shared_fetch_klines is not None:
         try:
-            kline_url = f"{_base}/api/v3/klines?symbol=BTCUSDT&interval=1d&limit=50"
-            req3 = urllib.request.Request(kline_url, headers={"User-Agent": "Mozilla/5.0"})
-            with urllib.request.urlopen(req3, timeout=10) as resp3:
-                klines = json.loads(resp3.read().decode())
-            break
+            shared_klines = _shared_fetch_klines("BTCUSDT", "1d", 50)
+            if isinstance(shared_klines, list) and shared_klines:
+                klines = shared_klines
         except Exception:
-            continue
+            klines = None
+
+    if klines is None:
+        for _base in _BINANCE_SPOT_BASES:
+            try:
+                kline_url = f"{_base}/api/v3/klines?symbol=BTCUSDT&interval=1d&limit=50"
+                req3 = urllib.request.Request(kline_url, headers={"User-Agent": "Mozilla/5.0"})
+                with urllib.request.urlopen(req3, timeout=10) as resp3:
+                    klines = json.loads(resp3.read().decode())
+                break
+            except Exception:
+                continue
     try:
         if klines is None:
             raise ValueError("all endpoints failed")
