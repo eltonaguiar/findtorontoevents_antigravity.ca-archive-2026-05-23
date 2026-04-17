@@ -2136,7 +2136,12 @@ def apply_quality_gates(picks: list[dict], regime: str = "neutral",
         # geometry — TP near entry, SL far away — means every loser is 1.7x
         # bigger than the average winner. Mathematical -EV regardless of WR.
         # Reject at gate; let downstream score boosters take a higher-RR pick.
-        elif (pick.get("rr_ratio") or 0) > 0 and float(pick.get("rr_ratio") or 0) < 0.6:
+        # 2026-04-17 Inception code-review fix: also reject when rr_ratio is
+        # set to exactly 0 (zero reward — TP equals entry — malformed pick).
+        # Picks with missing/None rr_ratio bypass this gate and fall through to
+        # the downstream geometry validator, which is the right behavior for
+        # not-yet-populated TP/SL at emission time.
+        elif pick.get("rr_ratio") is not None and float(pick.get("rr_ratio") or 0) < 0.6:
             _rr_val = float(pick.get("rr_ratio") or 0)
             reject_reason = (f"[R:R STRUCTURAL] rr_ratio={_rr_val:.2f} < 0.60 — "
                              f"PF 0.59 historical (gross loss -117.9% over 23 picks). "
