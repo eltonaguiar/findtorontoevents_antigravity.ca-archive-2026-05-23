@@ -387,6 +387,283 @@ class TestFallbackChain:
 
 
 # ---------------------------------------------------------------------------
+# _GEO_BLOCKED sentinel propagation
+# ---------------------------------------------------------------------------
+class TestGeoBlockedSentinel:
+    """Verify that 451/403 geo-blocked responses propagate the _GEO_BLOCKED
+    sentinel from _http_get_json through per-source fetchers to _try_source,
+    which skips circuit-breaker recording so geo-blocks don't consume budget."""
+
+    def setup_method(self):
+        self.tmp = tempfile.NamedTemporaryFile(suffix=".json", delete=False)
+        self.tmp.close()
+        self.path = Path(self.tmp.name)
+        self.path.unlink(missing_ok=True)
+        self.cfg = cdf.FailoverConfig(path=self.path)
+
+    def teardown_method(self):
+        self.path.unlink(missing_ok=True)
+
+    # -- _http_get_json returns _GEO_BLOCKED for 451/403 --
+
+    def test_http_get_json_returns_geo_blocked_on_451(self):
+        """_http_get_json returns _GEO_BLOCKED when server returns 451."""
+        import urllib.error
+        err = urllib.error.HTTPError(
+            url="https://api.binance.com/test",
+            code=451,
+            msg="Unavailable For Legal Reasons",
+            hdrs=None,
+            fp=None,
+        )
+        with patch("urllib.request.urlopen", side_effect=err):
+            result = cdf._http_get_json("https://api.binance.com/test")
+        assert result is cdf._GEO_BLOCKED
+
+    def test_http_get_json_returns_geo_blocked_on_403(self):
+        """_http_get_json returns _GEO_BLOCKED when server returns 403."""
+        import urllib.error
+        err = urllib.error.HTTPError(
+            url="https://api.binance.com/test",
+            code=403,
+            msg="Forbidden",
+            hdrs=None,
+            fp=None,
+        )
+        with patch("urllib.request.urlopen", side_effect=err):
+            result = cdf._http_get_json("https://api.binance.com/test")
+        assert result is cdf._GEO_BLOCKED
+
+    def test_http_get_json_returns_none_on_500(self):
+        """_http_get_json returns None (NOT _GEO_BLOCKED) for non-geo errors."""
+        import urllib.error
+        err = urllib.error.HTTPError(
+            url="https://api.binance.com/test",
+            code=500,
+            msg="Internal Server Error",
+            hdrs=None,
+            fp=None,
+        )
+        with patch("urllib.request.urlopen", side_effect=err):
+            result = cdf._http_get_json("https://api.binance.com/test")
+        assert result is None
+        assert result is not cdf._GEO_BLOCKED
+
+    # -- Per-source fetchers propagate _GEO_BLOCKED --
+
+    def test_binance_tickers_propagates_geo_blocked(self):
+        """_fetch_binance_tickers returns _GEO_BLOCKED (not None) when
+        _http_get_json returns it."""
+        with patch.object(cdf, "_http_get_json", return_value=cdf._GEO_BLOCKED):
+            result = cdf._fetch_binance_tickers("https://fapi.binance.com", futures=True)
+        assert result is cdf._GEO_BLOCKED
+
+    def test_coingecko_tickers_propagates_geo_blocked(self):
+        with patch.object(cdf, "_http_get_json", return_value=cdf._GEO_BLOCKED):
+            # Need to also throttle or patch it
+            with patch.object(cdf, "_coingecko_throttle"):
+                result = cdf._fetch_coingecko_tickers()
+        assert result is cdf._GEO_BLOCKED
+
+    def test_kucoin_tickers_propagates_geo_blocked(self):
+        with patch.object(cdf, "_http_get_json", return_value=cdf._GEO_BLOCKED):
+            result = cdf._fetch_kucoin_tickers()
+        assert result is cdf._GEO_BLOCKED
+
+    def test_cryptocompare_tickers_propagates_geo_blocked(self):
+        with patch.object(cdf, "_http_get_json", return_value=cdf._GEO_BLOCKED):
+            result = cdf._fetch_cryptocompare_tickers()
+        assert result is cdf._GEO_BLOCKED
+
+    def test_binance_klines_propagates_geo_blocked(self):
+        with patch.object(cdf, "_http_get_json", return_value=cdf._GEO_BLOCKED):
+            result = cdf._fetch_binance_klines(
+                "https://fapi.binance.com", "BTCUSDT", "1h", 10, futures=True
+            )
+        assert result is cdf._GEO_BLOCKED
+
+    def test_kucoin_klines_propagates_geo_blocked(self):
+        with patch.object(cdf, "_http_get_json", return_value=cdf._GEO_BLOCKED):
+            result = cdf._fetch_kucoin_klines("BTCUSDT", "1h", 10)
+        assert result is cdf._GEO_BLOCKED
+
+    def test_coingecko_klines_propagates_geo_blocked(self):
+        with patch.object(cdf, "_http_get_json", return_value=cdf._GEO_BLOCKED):
+            with patch.object(cdf, "_coingecko_throttle"):
+                result = cdf._fetch_coingecko_klines("BTCUSDT", "1h", 10)
+        assert result is cdf._GEO_BLOCKED
+
+    def test_cryptocompare_klines_propagates_geo_blocked(self):
+        with patch.object(cdf, "_http_get_json", return_value=cdf._GEO_BLOCKED):
+            result = cdf._fetch_cryptocompare_klines("BTCUSDT", "1h", 10)
+        assert result is cdf._GEO_BLOCKED
+
+    def test_binance_funding_propagates_geo_blocked(self):
+        with patch.object(cdf, "_http_get_json", return_value=cdf._GEO_BLOCKED):
+            result = cdf._fetch_binance_funding("https://fapi.binance.com", "BTCUSDT")
+        assert result is cdf._GEO_BLOCKED
+
+    def test_bybit_funding_propagates_geo_blocked(self):
+        with patch.object(cdf, "_http_get_json", return_value=cdf._GEO_BLOCKED):
+            result = cdf._fetch_bybit_funding("BTCUSDT")
+        assert result is cdf._GEO_BLOCKED
+
+    def test_okx_funding_propagates_geo_blocked(self):
+        with patch.object(cdf, "_http_get_json", return_value=cdf._GEO_BLOCKED):
+            result = cdf._fetch_okx_funding("BTCUSDT")
+        assert result is cdf._GEO_BLOCKED
+
+    def test_coinglass_funding_propagates_geo_blocked(self):
+        with patch.object(cdf, "_http_get_json", return_value=cdf._GEO_BLOCKED):
+            with patch.dict(os.environ, {"COINGLASS_API_KEY": "test-key"}):
+                result = cdf._fetch_coinglass_funding("BTCUSDT")
+        assert result is cdf._GEO_BLOCKED
+
+    # -- _try_source skips breaker recording for _GEO_BLOCKED --
+
+    def test_try_source_does_not_record_failure_on_geo_blocked(self):
+        """When a per-source fetcher returns _GEO_BLOCKED, _try_source must
+        NOT call record_failure — geo-blocks are permanent and should not
+        consume circuit-breaker budget."""
+        source_name = "binance_fapi:fapi"
+        assert self.cfg.is_open(source_name) is False
+
+        # Simulate geo-blocked response from the fetcher
+        def geo_blocked_fn():
+            return cdf._GEO_BLOCKED
+
+        result = cdf._try_source(
+            self.cfg, source_name, geo_blocked_fn,
+            validate=lambda v: isinstance(v, list),
+        )
+        # Result should be None (chain continues to next source)
+        assert result is None
+        # Breaker should NOT be open — no failure was recorded
+        assert self.cfg.is_open(source_name) is False
+        # No failure count should exist at all
+        snapshot = self.cfg.snapshot()
+        assert source_name not in snapshot
+
+    def test_try_source_records_failure_on_normal_error(self):
+        """When a per-source fetcher returns None (not _GEO_BLOCKED),
+        _try_source DOES call record_failure — normal errors consume budget."""
+        source_name = "kucoin"
+        assert self.cfg.is_open(source_name) is False
+
+        def failing_fn():
+            return None  # Normal failure, not geo-blocked
+
+        for _ in range(3):
+            cdf._try_source(
+                self.cfg, source_name, failing_fn,
+                validate=lambda v: isinstance(v, list),
+            )
+
+        # After 3 normal failures, breaker should be open
+        assert self.cfg.is_open(source_name) is True
+
+    def test_geo_blocked_does_not_trip_breaker_but_normal_failures_still_do(self):
+        """Mix of geo-blocks + normal failures: only normal failures count."""
+        source_name = "binance_spot:api"
+        # 3 geo-blocks — should NOT trip breaker
+        for _ in range(3):
+            cdf._try_source(
+                self.cfg, source_name,
+                lambda: cdf._GEO_BLOCKED,
+                validate=lambda v: isinstance(v, list),
+            )
+        assert self.cfg.is_open(source_name) is False
+
+        # Now 3 normal failures — SHOULD trip breaker
+        for _ in range(3):
+            cdf._try_source(
+                self.cfg, source_name,
+                lambda: None,
+                validate=lambda v: isinstance(v, list),
+            )
+        assert self.cfg.is_open(source_name) is True
+
+    # -- Full end-to-end chain: geo-blocked Binance falls through to KuCoin --
+
+    def test_tickers_chain_succeeds_despite_geo_blocked_binance(self):
+        """When ALL Binance mirrors return 451 (geo-blocked), the chain
+        should still fall through to CoinGecko/KuCoin and return valid data,
+        WITHOUT tripping any Binance breakers."""
+        kucoin_response = {
+            "code": "200000",
+            "data": {"ticker": [
+                {"symbol": "BTC-USDT", "last": "65000", "changePrice": "100",
+                 "changeRate": "0.0015", "vol": "1000", "volValue": "65000000"},
+                {"symbol": "ETH-USDT", "last": "3500", "changePrice": "5",
+                 "changeRate": "0.0014", "vol": "1000", "volValue": "3500000"},
+                {"symbol": "SOL-USDT", "last": "150", "changePrice": "1",
+                 "changeRate": "0.005", "vol": "1000", "volValue": "150000"},
+                {"symbol": "ADA-USDT", "last": "0.4", "changePrice": "0.001",
+                 "changeRate": "0.002", "vol": "1000", "volValue": "400"},
+                {"symbol": "XRP-USDT", "last": "0.6", "changePrice": "0.001",
+                 "changeRate": "0.001", "vol": "1000", "volValue": "600"},
+                {"symbol": "DOGE-USDT", "last": "0.1", "changePrice": "0.001",
+                 "changeRate": "0.005", "vol": "1000", "volValue": "100"},
+            ]},
+        }
+
+        call_log: list[str] = []
+
+        def fake_http(url, **_):
+            call_log.append(url)
+            # All Binance + CoinGecko mirrors are geo-blocked (451)
+            if "binance" in url or "coingecko" in url:
+                return cdf._GEO_BLOCKED
+            # KuCoin works
+            if "kucoin.com" in url and "allTickers" in url:
+                return kucoin_response
+            return None
+
+        with patch.object(cdf, "_http_get_json", side_effect=fake_http):
+            tickers, source = cdf.fetch_tickers_24h(config=self.cfg)
+
+        # KuCoin succeeded
+        assert source == "kucoin"
+        assert len(tickers) >= 5
+        # Verify KuCoin was actually called
+        assert any("kucoin.com" in u for u in call_log), "No KuCoin call was made"
+        # No Binance/CoinGecko breaker was tripped (geo-blocks don't count)
+        snap = self.cfg.snapshot()
+        for key in snap:
+            assert "binance" not in key, f"Binance source {key} has breaker entry despite geo-block: {snap[key]}"
+            assert "coingecko" not in key, f"CoinGecko source {key} has breaker entry despite geo-block: {snap[key]}"
+
+    def test_funding_chain_succeeds_despite_geo_blocked_binance(self):
+        """When Binance funding is geo-blocked, the chain falls through
+        to Bybit/OKX without tripping Binance breaker."""
+        okx_response = {
+            "code": "0",
+            "data": [{"fundingRate": "0.00010000", "instId": "BTC-USDT-SWAP"}],
+        }
+
+        def fake_http(url, **_):
+            if "binance" in url:
+                return cdf._GEO_BLOCKED
+            if "bybit" in url:
+                return None  # Bybit down (normal failure)
+            if "okx" in url:
+                return okx_response
+            return None
+
+        with patch.object(cdf, "_http_get_json", side_effect=fake_http):
+            rate = cdf.fetch_funding_rate("BTCUSDT", config=self.cfg)
+
+        assert rate is not None
+        assert abs(rate - 0.0001) < 1e-9
+        # Binance sources should NOT have breaker entries
+        snap = self.cfg.snapshot()
+        for key in snap:
+            assert "binance" not in key
+        # Bybit (normal failure) SHOULD have a breaker entry
+        assert any("bybit" in key for key in snap)
+
+
+# ---------------------------------------------------------------------------
 # Module-level smoke (does NOT hit network)
 # ---------------------------------------------------------------------------
 def test_module_default_config_singleton():
