@@ -116,7 +116,7 @@ AUDIT DASHBOARD: tracks all picks, monitors TP/SL resolution, computes performan
         <tr><td>Funding rate</td><td>Not included</td><td>Perpetual swap funding can be +/- 0.01-0.10% per 8h. Material for holds &gt;24h.</td></tr>
         <tr><td>PnL calculation</td><td>Entry vs TP/SL hit</td><td>Does NOT include fees. Actual returns ~0.20-0.40% worse than shown per trade.</td></tr>
         <tr><td>Price source</td><td>Binance spot API</td><td>Live prices fetched on page load. During outages, falls back to CoinGecko.</td></tr>
-        <tr><td>Avg hold time</td><td>2h (0.1 days)</td><td>Computed from current active picks. Historical may differ.</td></tr>
+        <tr><td>Avg hold time</td><td>3h (0.1 days)</td><td>Computed from current active picks. Historical may differ.</td></tr>
       </tbody></table>
 
       <h3>System Lifecycle</h3>
@@ -220,6 +220,18 @@ AUDIT DASHBOARD: tracks all picks, monitors TP/SL resolution, computes performan
           <td class="num">+1.3%</td>
           <td class="num">-0.9%</td>
         </tr><tr>
+          <td><b>super signals</b><br><span class="dim" style="font-size:11px">Cross-system consensus super signals. Only fires when multiple independent systems agree on direction + symbol. High-con</span></td>
+          <td style="text-align:center;color:#22c55e;font-weight:700;font-size:18px">A</td>
+          <td class="num">20</td>
+          <td class="num">162</td>
+          <td class="num">88</td><td class="num">29</td>
+          <td class="num" style="color:#22c55e">73.9%</td>
+          <td class="num" style="color:#22c55e">+235.23%</td>
+          <td class="num" style="color:#22c55e">4.80</td>
+          <td class="num" style="color:#22c55e">+1.98%</td>
+          <td class="num">+3.4%</td>
+          <td class="num">-2.1%</td>
+        </tr><tr>
           <td><b>mercury2</b><br><span class="dim" style="font-size:11px">Mercury2 XGBoost ML ensemble. Gradient-boosted tree model trained on 100+ technical features. Targets crypto momentum wi</span></td>
           <td style="text-align:center;color:#f59e0b;font-weight:700;font-size:18px">C</td>
           <td class="num">0</td>
@@ -303,6 +315,18 @@ AUDIT DASHBOARD: tracks all picks, monitors TP/SL resolution, computes performan
           <td class="num" style="color:#22c55e">+2.51%</td>
           <td class="num">+8.1%</td>
           <td class="num">-4.6%</td>
+        </tr><tr>
+          <td><b>predictions</b><br><span class="dim" style="font-size:11px">ML Crypto Predictor. Enhanced ML models for price direction prediction using technical + sentiment features.</span></td>
+          <td style="text-align:center;color:#22c55e;font-weight:700;font-size:18px">A</td>
+          <td class="num">0</td>
+          <td class="num">82</td>
+          <td class="num">45</td><td class="num">36</td>
+          <td class="num" style="color:#22c55e">55.6%</td>
+          <td class="num" style="color:#22c55e">+74.15%</td>
+          <td class="num" style="color:#22c55e">1.94</td>
+          <td class="num" style="color:#22c55e">+0.92%</td>
+          <td class="num">+3.4%</td>
+          <td class="num">-2.2%</td>
         </tr><tr>
           <td><b>ml bg system f</b><br><span class="dim" style="font-size:11px">ML Battleground System F - Claws of Doom. Proprietary multi-factor ML combining KIMI signals with battleground validatio</span></td>
           <td style="text-align:center;color:#f59e0b;font-weight:700;font-size:18px">C</td>
@@ -555,6 +579,18 @@ AUDIT DASHBOARD: tracks all picks, monitors TP/SL resolution, computes performan
           <td class="num" style="color:#22c55e">+2.19%</td>
           <td class="num">+2.2%</td>
           <td class="num">-0.0%</td>
+        </tr><tr>
+          <td><b>quan engine</b><br><span class="dim" style="font-size:11px">QuanEngine Prop Firm. Quant strategies designed for prop firm challenges - strict risk management, max drawdown limits.</span></td>
+          <td style="text-align:center;color:#f59e0b;font-weight:700;font-size:18px">C</td>
+          <td class="num">5</td>
+          <td class="num">657</td>
+          <td class="num">29</td><td class="num">62</td>
+          <td class="num" style="color:#ef4444">31.9%</td>
+          <td class="num" style="color:#22c55e">+4.10%</td>
+          <td class="num" style="color:#22c55e">1.06</td>
+          <td class="num" style="color:#22c55e">+0.05%</td>
+          <td class="num">+2.5%</td>
+          <td class="num">-1.1%</td>
         </tr><tr>
           <td><b>revival mercury2</b><br><span class="dim" style="font-size:11px">Revival: Mercury2. Mutations of Mercury2 XGBoost strategies for dormant periods.</span></td>
           <td style="text-align:center;color:#f59e0b;font-weight:700;font-size:18px">C</td>
@@ -1451,7 +1487,7 @@ AUDIT DASHBOARD: tracks all picks, monitors TP/SL resolution, computes performan
           <td><b>copy_pm_comtruise</b></td>
           <td class="num">2</td>
           <td class="num">LONG:2</td>
-          <td class="num" style="font-size:11px">BTC, ETH</td>
+          <td class="num" style="font-size:11px">APT, OP</td>
           <td class="num">n/a</td>
           <td class="num" style="color:#22c55e">100.0%</td>
           <td class="num">40</td>
@@ -2107,7 +2143,7 @@ health_multiplier: healthy=1.0, degrading=0.7, other=0.5
               <td class="num">633.9</td><td class="num">652.917</td><td class="num">621.222</td>
               <td class="num" style="color:#22c55e">+1.19%</td>
               <td class="num">1h</td>
-              <td class="num">0.67</td><td class="num">1.5</td>
+              <td class="num">0.67</td><td class="num">2.0</td>
               <td class="num" style="color:#22c55e">100%</td>
               <td class="num">5</td>
               <td class="dim" style="font-size:11px">Skyrocket Breakout Scalpe</td>
@@ -2236,7 +2272,7 @@ health_multiplier: healthy=1.0, degrading=0.7, other=0.5
               <td class="num">633.9</td><td class="num">652.917</td><td class="num">621.222</td>
               <td class="num" style="color:#22c55e">+1.19%</td>
               <td class="num">1h</td>
-              <td class="num">0.67</td><td class="num">1.5</td>
+              <td class="num">0.67</td><td class="num">2.0</td>
               <td class="num" style="color:#22c55e">100%</td>
               <td class="num">5</td>
               <td class="dim" style="font-size:11px">Skyrocket Breakout Scalpe</td>
@@ -2797,7 +2833,7 @@ health_multiplier: healthy=1.0, degrading=0.7, other=0.5
               <td class="dim" style="font-size:11px">copy_pm_comtruise</td>
               <td class="dim" style="font-size:11px">polymarket_signals</td>
             </tr><tr>
-              <td>BNB</td>
+              <td>SOL</td>
               <td style="color:#22c55e">LONG</td>
               <td class="num">634.93</td><td class="num">656.27714286</td><td class="num">624.25642857</td>
               <td class="num" style="color:#22c55e">+1.02%</td>
@@ -2953,6 +2989,17 @@ Key change: FWD WR weight increased from 0.25→0.30, R:R removed, trust tier ad
               <td class="num">12</td>
               <td class="dim" style="font-size:11px">copy_pm_comtruise</td>
               <td class="dim" style="font-size:11px">polymarket_signals</td>
+            </tr><tr>
+              <td>BNB</td>
+              <td style="color:#22c55e">LONG</td>
+              <td class="num">634.93</td><td class="num">656.27714286</td><td class="num">624.25642857</td>
+              <td class="num" style="color:#22c55e">+0.39%</td>
+              <td class="num">1h</td>
+              <td class="num">0.99</td><td class="num">2.0</td>
+              <td class="num" style="color:#22c55e">56%</td>
+              <td class="num">4</td>
+              <td class="dim" style="font-size:11px">super signal (super) via </td>
+              <td class="dim" style="font-size:11px">super_signals</td>
             </tr><tr>
               <td>APT</td>
               <td style="color:#22c55e">LONG</td>
@@ -3432,6 +3479,30 @@ score = 0.30 × norm_wr + 0.25 × norm_pf + 0.20 × confidence + 0.15 × (agreem
           <td class="num">70</td>
           <td class="num" style="color:#22c55e">+46.02%</td>
           <td class="num" style="color:#ef4444">-54.3%</td>
+        </tr><tr>
+          <td><b>ml_crypto_pred</b></td>
+          <td class="dim" style="font-size:11px">ml_crypto_pred</td>
+          <td class="num">0.0%</td><td class="num">0</td><td class="num">0.00</td>
+          <td class="num" style="color:#ef4444">28.1%</td>
+          <td class="num">32</td>
+          <td class="num" style="color:#22c55e">+44.56%</td>
+          <td class="num" style="color:#ef4444">-28.1%</td>
+        </tr><tr>
+          <td><b>ml_crypto_pred</b></td>
+          <td class="dim" style="font-size:11px">ml_crypto_pred</td>
+          <td class="num">0.0%</td><td class="num">0</td><td class="num">0.00</td>
+          <td class="num" style="color:#ef4444">28.1%</td>
+          <td class="num">32</td>
+          <td class="num" style="color:#22c55e">+44.56%</td>
+          <td class="num" style="color:#ef4444">-28.1%</td>
+        </tr><tr>
+          <td><b>cci-crypto-reversal</b></td>
+          <td class="dim" style="font-size:11px">kimi_competition, kimi_riseoftheclaw, riseoftheclaw</td>
+          <td class="num">0.0%</td><td class="num">0</td><td class="num">0.00</td>
+          <td class="num" style="color:#22c55e">54.5%</td>
+          <td class="num">22</td>
+          <td class="num" style="color:#22c55e">+44.41%</td>
+          <td class="num" style="color:#ef4444">-54.5%</td>
         </tr></tbody></table>
       </div>
     </div></div>

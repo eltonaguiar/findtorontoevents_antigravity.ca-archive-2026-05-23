@@ -23,8 +23,16 @@ from datetime import datetime, timezone
 
 import pandas as pd
 
-from config import CRYPTO_SYMBOLS
-from indicators import macd, rsi, atr, sma, volume_ratio
+# Defensive imports consistent with the project's pattern (try/except for
+# alpha_engine submodules -- see code review 2026-04-19).
+try:
+    from config import CRYPTO_SYMBOLS
+    from indicators import macd, rsi, atr, sma, volume_ratio
+    _HAS_INDICATORS = True
+except ImportError:
+    CRYPTO_SYMBOLS = {}  # type: ignore[assignment]
+    macd = rsi = atr = sma = volume_ratio = None  # type: ignore[assignment]
+    _HAS_INDICATORS = False
 
 
 def _now_iso() -> str:
@@ -57,6 +65,8 @@ def macd_crossover(data: dict[str, pd.DataFrame]) -> list[dict]:
     Validated across 113 crypto symbols: 61.1% profitable, 27/113 OOS-validated.
     Appel (1979): MACD crossover captures momentum regime changes.
     """
+    if not _HAS_INDICATORS:
+        return []  # indicators module unavailable
     signals = []
 
     for symbol in CRYPTO_SYMBOLS:

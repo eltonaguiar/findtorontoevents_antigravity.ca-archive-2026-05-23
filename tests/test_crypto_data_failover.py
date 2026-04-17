@@ -673,6 +673,198 @@ def test_module_default_config_singleton():
     assert cfg is cdf.get_default_config()
 
 
+# ---------------------------------------------------------------------------
+# Half-open fail-fast (Design #8 from code review)
+# ---------------------------------------------------------------------------
+class TestHalfOpenFailFast:
+    """Verify that after a breaker exits cooldown (half-open), the FIRST
+    failure immediately re-opens the breaker instead of requiring 3 more
+    consecutive failures. This prevents wasting HTTP round-trips on sources
+    we already know are unreliable."""
+
+    def setup_method(self):
+        self.tmp = tempfile.NamedTemporaryFile(suffix=".json", delete=False)
+        self.tmp.close()
+        self.path = Path(self.tmp.name)
+        self.path.unlink(missing_ok=True)
+        self.cfg = cdf.FailoverConfig(
+            path=self.path,
+            cooldown_seconds=300,
+            fail_threshold=3,
+        )
+
+    def teardown_method(self):
+        self.path.unlink(missing_ok=True)
+
+    def test_half_open_reopens_on_first_failure(self):
+        """After cooldown expires, a single failure should re-open the breaker."""
+        now = time.time()
+        # Open the breaker with 3 failures
+        for i in range(3):
+            self.cfg.record_failure("kucoin", now=now + i)
+        assert self.cfg.is_open("kucoin", now=now + 5) is True
+
+        # Cooldown expires at now + 303
+        cooldown_end = now + 303
+        assert self.cfg.is_open("kucoin", now=cooldown_end) is False
+
+        # First failure after cooldown should IMMEDIATELY re-open
+        opened = self.cfg.record_failure("kucoin", now=cooldown_end + 1)
+        assert opened is True
+        assert self.cfg.is_open("kucoin", now=cooldown_end + 2) is True
+
+    def test_cold_start_still_needs_three_failures(self):
+        """A source that was NEVER open should still need 3 failures."""
+        now = time.time()
+        # First failure -- should NOT open breaker
+        opened = self.cfg.record_failure("kucoin", now=now)
+        assert opened is False
+        assert self.cfg.is_open("kucoin", now=now + 1) is False
+
+        # Second failure -- still not open
+        opened = self.cfg.record_failure("kucoin", now=now + 1)
+        assert opened is False
+
+        # Third -- now it opens
+        opened = self.cfg.record_failure("kucoin", now=now + 2)
+        assert opened is True
+
+    def test_success_resets_half_open_state(self):
+        """A successful request after cooldown should fully reset the breaker."""
+        now = time.time()
+        for i in range(3):
+            self.cfg.record_failure("kucoin", now=now + i)
+        # Cooldown expires
+        cooldown_end = now + 303
+        assert self.cfg.is_open("kucoin", now=cooldown_end) is False
+        # Success resets everything
+        self.cfg.record_success("kucoin")
+        # Now it should need 3 fresh failures again
+        opened = self.cfg.record_failure("kucoin", now=cooldown_end + 1)
+        assert opened is False  # first failure, not re-opened
+        self.cfg.record_failure("kucoin", now=cooldown_end + 2)
+        opened = self.cfg.record_failure("kucoin", now=cooldown_end + 3)
+        assert opened is True  # 3rd failure opens it
+
+    def test_reopened_cooldown_is_full_duration(self):
+        """When half-open re-opens, the new cooldown should be the full duration."""
+        now = time.time()
+        for i in range(3):
+            self.cfg.record_failure("kucoin", now=now + i)
+        cooldown_end = now + 303
+        # Re-open with a single failure
+        self.cfg.record_failure("kucoin", now=cooldown_end + 1)
+        # Should still be open for the full 300s from re-open
+        assert self.cfg.is_open("kucoin", now=cooldown_end + 100) is True
+        assert self.cfg.is_open("kucoin", now=cooldown_end + 300) is True
+        assert self.cfg.is_open("kucoin", now=cooldown_end + 304) is False
+
+
+# ---------------------------------------------------------------------------
+# fetch_funding_entry (Design #6 from code review)
+# ---------------------------------------------------------------------------
+class TestFetchFundingEntry:
+    """Verify that fetch_funding_entry returns both the funding rate AND
+    an 8h-aligned funding timestamp instead of the inaccurate
+    int(time.time()*1000) wall-clock time."""
+
+    def setup_method(self):
+        self.tmp = tempfile.NamedTemporaryFile(suffix=".json", delete=False)
+        self.tmp.close()
+        self.path = Path(self.tmp.name)
+        self.path.unlink(missing_ok=True)
+        self.cfg = cdf.FailoverConfig(path=self.path)
+
+    def teardown_method(self):
+        self.path.unlink(missing_ok=True)
+
+    def test_fetch_funding_entry_returns_dict_with_rate_and_time(self):
+        """fetch_funding_entry should return {fundingRate, fundingTime, source}."""
+        bybit_response = {
+            "retCode": 0,
+            "result": {
+                "list": [{"fundingRate": "0.00012345", "fundingRateTimestamp": "1700000000000"}],
+            },
+        }
+
+        def fake_http(url, **_):
+            if "binance" in url:
+                return None
+            if "bybit" in url:
+                return bybit_response
+            return None
+
+        with patch.object(cdf, "_http_get_json", side_effect=fake_http):
+            entry = cdf.fetch_funding_entry("BTCUSDT", config=self.cfg)
+
+        assert entry is not None
+        assert "fundingRate" in entry
+        assert "fundingTime" in entry
+        assert "source" in entry
+        assert isinstance(entry["fundingRate"], float)
+        assert isinstance(entry["fundingTime"], int)
+        assert abs(entry["fundingRate"] - 0.00012345) < 1e-9
+
+    def test_funding_time_is_8h_aligned(self):
+        """fundingTime should be aligned to the most recent 8h boundary."""
+        bybit_response = {
+            "retCode": 0,
+            "result": {"list": [{"fundingRate": "0.0001"}]},
+        }
+
+        def fake_http(url, **_):
+            if "bybit" in url:
+                return bybit_response
+            return None
+
+        with patch.object(cdf, "_http_get_json", side_effect=fake_http):
+            entry = cdf.fetch_funding_entry("BTCUSDT", config=self.cfg)
+
+        assert entry is not None
+        funding_time_s = entry["fundingTime"] // 1000
+        # Must be divisible by 8h (28800s) -- the 8h settlement boundary
+        assert funding_time_s % (8 * 3600) == 0, \
+            f"fundingTime {entry['fundingTime']} not 8h-aligned"
+
+    def test_funding_time_not_wall_clock(self):
+        """fundingTime should NOT equal int(time.time()*1000) -- that would mean
+        it's using wall-clock time instead of the 8h-aligned settlement."""
+        bybit_response = {
+            "retCode": 0,
+            "result": {"list": [{"fundingRate": "0.0001"}]},
+        }
+
+        def fake_http(url, **_):
+            if "bybit" in url:
+                return bybit_response
+            return None
+
+        # Record the wall-clock time during the test
+        wall_clock_ms = int(time.time() * 1000)
+
+        with patch.object(cdf, "_http_get_json", side_effect=fake_http):
+            entry = cdf.fetch_funding_entry("BTCUSDT", config=self.cfg)
+
+        assert entry is not None
+        # The 8h-aligned time should be at most 8h before wall-clock
+        diff_ms = wall_clock_ms - entry["fundingTime"]
+        assert 0 <= diff_ms < 8 * 3600 * 1000, \
+            f"fundingTime too far from wall-clock: diff={diff_ms}ms"
+
+    def test_fetch_funding_entry_returns_none_on_all_failures(self):
+        with patch.object(cdf, "_http_get_json", return_value=None):
+            entry = cdf.fetch_funding_entry("BTCUSDT", config=self.cfg)
+        assert entry is None
+
+    def test_estimate_funding_time_ms_returns_8h_boundary(self):
+        """_estimate_funding_time_ms should return the most recent 8h boundary."""
+        result = cdf._estimate_funding_time_ms()
+        result_s = result // 1000
+        assert result_s % (8 * 3600) == 0
+        # Should be in the past (not future)
+        assert result <= int(time.time() * 1000)
+
+
 def test_public_api_signatures():
     """Make sure the public API matches the documented contract."""
     assert callable(cdf.fetch_tickers_24h)
