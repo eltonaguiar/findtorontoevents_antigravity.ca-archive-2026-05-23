@@ -958,6 +958,12 @@ BLOCKED_STRATEGIES = {
     ("futures_mean_reversion", "FUTURES"),     # 0/1/0 (already killed; -0.88% bleed)
     ("ema_stack_momentum", "FUTURES"),         # 1/1/0 marginal but listed as killed by Antigravity
     # liquidity_sweep_reversal n=1 only F=1 — keep watching, not enough data to kill
+    # 2026-04-17 deepscan-4 loser anatomy (subagent investigation):
+    # Owns the 4 worst absolute losses in the 3,500-pick book (-46.8% FF, -23.8% MMT,
+    # -20.8% MMT, -12.3% VANRY). All entries conf=0.90 paired with R:R 0.05-0.46 =
+    # structurally negative-EV math. 53 picks, 43.4% WR, PF 0.52, total -88.3% PnL.
+    # Removing this single strategy lifts crypto book WR by ~2pp and saves ~88 PnL pts.
+    ("claude_gainer_1h", None),                # 53 picks, 43.4% WR, PF 0.52 (deepscan-4)
 }
 
 
