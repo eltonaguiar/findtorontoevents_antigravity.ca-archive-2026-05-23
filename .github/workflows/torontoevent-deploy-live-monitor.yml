@@ -83,6 +83,12 @@ jobs:
             exit 0
           fi
 
+          # 2026-04-17 host-guard: this step writes to root paths (/live-monitor/...).
+          # If FTPGODADDYHOST_TE_DOTNET ever resolves to a 50webs multi-site host,
+          # files land in 50webs FTP root.
+          bash .github/scripts/assert_ftp_host.sh "$FTP_SERVER" reject 50webs
+          bash .github/scripts/assert_ftp_host.sh "$FTP_SERVER" reject ejaguiar
+
           echo "=== Deploying live-monitor/api/ to torontoevent.net ==="
 
           # Deploy each PHP file individually (create-dirs on first upload)

@@ -1,30 +1,42 @@
 {
-  "generated_at": "2026-04-17T14:36:37.095674+00:00",
+  "generated_at": "2026-04-17T15:58:33.888138+00:00",
   "metrics": {
     "total_non_crypto": 63,
-    "flagged_count": 5,
-    "pass_count": 58,
-    "pass_rate": 92.1,
-    "avg_confidence": 0.648,
-    "avg_risk_reward": 1.48,
+    "flagged_count": 7,
+    "pass_count": 56,
+    "pass_rate": 88.9,
+    "avg_confidence": 0.628,
+    "avg_risk_reward": 1.46,
     "direction_balance": {
-      "long": 27,
-      "short": 36,
-      "ratio": "27L/36S",
-      "pct_long": 42.9
+      "long": 24,
+      "short": 39,
+      "ratio": "24L/39S",
+      "pct_long": 38.1
     },
     "freshness_hours": 0.0,
     "coverage": {
-      "stocks": 6,
-      "forex": 37,
-      "commodity": 16,
+      "forex": 38,
+      "stocks": 3,
+      "commodity": 17,
       "equity": 2,
-      "index": 2
+      "index": 3
     }
   },
   "flagged_picks": [
     {
-      "id": "multi_asset_cftc_cot_commercial_signal::CL=F::2026-04-17_1436",
+      "id": "multi_asset_forex_carry_momentum::GBPJPY=X::2026-04-17_1532",
+      "symbol": "GBPJPY=X",
+      "category": "forex",
+      "strategy": "forex_carry_momentum",
+      "direction": "LONG",
+      "issues": [
+        "LONG but SL (76565.22500291) >= entry (214.264008)",
+        "TP distance 35979.5% exceeds forex max 5.0%",
+        "SL distance 35634.1% exceeds forex max 3.0%"
+      ]
+    },
+    {
+      "id": "multi_asset_cftc_cot_commercial_signal::CL=F::2026-04-17_1558",
       "symbol": "CL=F",
       "category": "commodity",
       "strategy": "cftc_cot_commercial_signal",
@@ -35,7 +47,17 @@
       ]
     },
     {
-      "id": "multi_asset_futures_bb_mean_reversion::YM=F::2026-04-17_1435",
+      "id": "multi_asset_futures_bb_mean_reversion::NQ=F::2026-04-17_1558",
+      "symbol": "NQ=F",
+      "category": "index",
+      "strategy": "futures_bb_mean_reversion",
+      "direction": "SHORT",
+      "issues": [
+        "confidence 0.12 < 0.50 minimum"
+      ]
+    },
+    {
+      "id": "multi_asset_futures_bb_mean_reversion::YM=F::2026-04-17_1558",
       "symbol": "YM=F",
       "category": "index",
       "strategy": "futures_bb_mean_reversion",
@@ -45,7 +67,7 @@
       ]
     },
     {
-      "id": "multi_asset_futures_bb_mean_reversion::RTY=F::2026-04-17_1435",
+      "id": "multi_asset_futures_bb_mean_reversion::RTY=F::2026-04-17_1558",
       "symbol": "RTY=F",
       "category": "index",
       "strategy": "futures_bb_mean_reversion",
@@ -55,7 +77,7 @@
       ]
     },
     {
-      "id": "multi_asset_futures_bb_mean_reversion::CT=F::2026-04-17_1435",
+      "id": "multi_asset_futures_bb_mean_reversion::CT=F::2026-04-17_1558",
       "symbol": "CT=F",
       "category": "commodity",
       "strategy": "futures_bb_mean_reversion",
@@ -65,7 +87,7 @@
       ]
     },
     {
-      "id": "multi_asset_futures_bb_mean_reversion::SI=F::2026-04-17_1435",
+      "id": "multi_asset_futures_bb_mean_reversion::SI=F::2026-04-17_1558",
       "symbol": "SI=F",
       "category": "commodity",
       "strategy": "futures_bb_mean_reversion",
@@ -103,7 +125,7 @@
   },
   "multi_asset_mirror": {
     "path": "/home/runner/work/findtorontoevents_antigravity.ca/findtorontoevents_antigravity.ca/multi_asset/data/active_picks.json",
-    "total_picks": 46,
-    "commodity_class_count": 16
+    "total_picks": 47,
+    "commodity_class_count": 17
   }
 }

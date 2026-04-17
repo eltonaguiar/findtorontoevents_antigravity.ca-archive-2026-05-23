@@ -17,17 +17,20 @@ logger = logging.getLogger("KIMI_DEPLOY")
 # Remote site configurations
 SITES = {
     "findtorontoevents": {
-        "host": os.getenv("FTP_HOST", "findtorontoevents.ca"),
+        # 2026-04-17: was "/KIMI_FEB172026" — would land in 50webs FTP root and
+        # corrupt other sites. Must include the site-prefix for 50webs deploys.
+        "host": os.getenv("FTP_HOST", "ftps2.50webs.com"),
         "user": os.getenv("FTP_USER", ""),
         "pass": os.getenv("FTP_PASS", ""),
-        "remote_path": "/KIMI_FEB172026",
+        "remote_path": "/findtorontoevents.ca/KIMI_FEB172026",
         "type": "ftp"
     },
     "tdotevent": {
-        "host": os.getenv("FTP_HOST2", "tdotevent.ca"),
+        # 2026-04-17: was "/KIMI_FEB172026" — same 50webs multi-tenant trap.
+        "host": os.getenv("FTP_HOST2", "ftps2.50webs.com"),
         "user": os.getenv("FTP_USER2", ""),
         "pass": os.getenv("FTP_PASS2", ""),
-        "remote_path": "/KIMI_FEB172026",
+        "remote_path": "/tdotevent.ca/KIMI_FEB172026",
         "type": "ftp"
     },
     "torontoevent": {

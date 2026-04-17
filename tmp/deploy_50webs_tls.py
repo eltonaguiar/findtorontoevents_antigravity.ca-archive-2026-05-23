@@ -1,11 +1,22 @@
 #!/usr/bin/env python3
-"""Deploy Mercy fix to 50webs using FTP_TLS"""
-from ftplib import FTP_TLS
-import time
+"""Deploy Mercy fix to 50webs using FTP_TLS — ARCHIVED one-shot.
 
-FTP_HOST = "ftps2.50webs.com"
-FTP_USER = "ejaguiar1"
-FTP_PASS = "$a^FzN7BqKapSQMsZxD&^FeTJ"
+2026-04-17: ORIGINAL FILE LEAKED FTP_PASS IN PLAINTEXT. Password is still in
+git history and MUST BE ROTATED on the 50webs side. See tmp/DEPLOY_SCRIPTS_ARCHIVED.md.
+"""
+import os
+import sys
+
+sys.exit(
+    "ARCHIVED: tmp/deploy_50webs_tls.py is disabled. The original leaked a plaintext "
+    "FTP password in git history (rotate at 50webs control panel). If you need "
+    "to re-deploy, use tools/deploy_to_altsite.py with FTP_PASS in env."
+)
+
+# Historical content kept below as an inert comment for forensic reference only.
+# FTP_HOST = "ftps2.50webs.com"
+# FTP_USER = "ejaguiar1"
+# FTP_PASS = os.environ.get("FTP_PASS", "")  # <-- password REMOVED 2026-04-17
 
 def deploy():
     print("=" * 60)

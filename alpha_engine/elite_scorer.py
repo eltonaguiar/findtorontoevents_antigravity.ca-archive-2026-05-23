@@ -2544,10 +2544,20 @@ def compute_elite_score(
     # 12b. Institutional Score Cap (Action 2)
     #      Cap scores at 75 for strategies with fewer than 15 closed trades.
     #      Rationale: Eliminate variance from low-sample "lucky" strategies.
+    #
+    # 2026-04-17 exemption: crypto-only. Non-crypto strategies (bond/commodity/
+    # etf/forex/futures/equity) are new (none have 15 closed trades) and this
+    # cap was starving the non-crypto supply — 0 active commodities, 0 bonds,
+    # 1 ETF despite strategies firing. See updates/2026-04-17-elite-score-
+    # recalibration-plan.md §5. Crypto gate unchanged.
     # =========================================================================
-    if fw_trades < 15 and score > 75:
+    _sc_asset_class = (pick.get("asset_class") or pick.get("category") or "").upper()
+    _sc_is_non_crypto = _sc_asset_class in ("FOREX", "EQUITY", "COMMODITY", "FUTURES", "BOND", "ETF", "STOCK")
+    if fw_trades < 15 and score > 75 and not _sc_is_non_crypto:
         breakdown["_score_cap_applied"] = f"was_{score:.1f}->75 (low sample n={fw_trades})"
         score = 75.0
+    elif fw_trades < 15 and score > 75 and _sc_is_non_crypto:
+        breakdown["_score_cap_exempt"] = f"non_crypto_class={_sc_asset_class} (cap skipped; score={score:.1f})"
 
     # Clamp to 0-183
     score = max(0.0, min(183.0, score))
@@ -2675,10 +2685,17 @@ def compute_elite_score(
     elif fw_trades > 0:
         _strat_closed = fw_trades
 
-    if final_score > 85 and _strat_closed < 10:
+    # 2026-04-17 exemption: crypto-only. Same rationale as the low-sample@75
+    # cap above — non-crypto strategies all have <10 closed trades (they're new
+    # this week) and this cap was pinning them below the 50 floor.
+    _oc_asset_class = (pick.get("asset_class") or pick.get("category") or "").upper()
+    _oc_is_non_crypto = _oc_asset_class in ("FOREX", "EQUITY", "COMMODITY", "FUTURES", "BOND", "ETF", "STOCK")
+    if final_score > 85 and _strat_closed < 10 and not _oc_is_non_crypto:
         final_score = min(final_score, 60)
         breakdown["_overconfidence_capped"] = True
         breakdown["_overconfidence_reason"] = f"score {final_score} but only {_strat_closed} closed trades"
+    elif final_score > 85 and _strat_closed < 10 and _oc_is_non_crypto:
+        breakdown["_overconfidence_exempt"] = f"non_crypto_class={_oc_asset_class} (cap skipped; score={final_score:.1f})"
 
     # =========================================================================
     # Super-signal score cap

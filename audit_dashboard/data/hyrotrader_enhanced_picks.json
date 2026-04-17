@@ -123,13 +123,13 @@
         "current_price": 77672.24
       },
       "enhanced_scoring": {
-        "enhanced_score": 74,
+        "enhanced_score": 73,
         "breakdown": {
           "base": 92,
           "rsi_overbought": 10,
           "bb_overbought": 5,
           "bb_squeeze": 3,
-          "ml_edge_blend": -26
+          "ml_edge_blend": -27
         },
         "validation": "high_conviction",
         "notes": [
@@ -221,13 +221,13 @@
         "current_price": 77672.24
       },
       "enhanced_scoring": {
-        "enhanced_score": 74,
+        "enhanced_score": 73,
         "breakdown": {
           "base": 82,
           "rsi_overbought": 10,
           "bb_overbought": 5,
           "bb_squeeze": 3,
-          "ml_edge_blend": -26
+          "ml_edge_blend": -27
         },
         "validation": "high_conviction",
         "notes": [
@@ -465,18 +465,18 @@
       "ml_rank": 4
     },
     {
-      "id": "hyro-v2-avax-cmf",
-      "rank": 3,
+      "id": "hyro-v2-xrp-bbsqueeze",
+      "rank": 4,
       "asset_class": "CRYPTO",
-      "label": "Avalanche \u2014 CMF Cross",
-      "symbol_hint": "AVAXUSDT",
+      "label": "XRP \u2014 BB Squeeze Breakout",
+      "symbol_hint": "XRPUSDT",
       "direction": "BOTH",
-      "confidence_pct": 87,
+      "confidence_pct": 85,
       "timeframe": "1H",
-      "strategy": "cmf_cross",
+      "strategy": "squeeze_breakout",
       "backtest_grade": "A",
-      "backtest_stats": "+$962 PnL, PF 1.53, 44% WR, $230 max DD, 85 trades/6mo",
-      "thesis": "Chaikin Money Flow detects institutional accumulation/distribution. Cross above +0.05 = long (money flowing in); below -0.05 = short. High trade count ensures consistency rule compliance.",
+      "backtest_stats": "+$947 PnL, PF 1.41, 40% WR, $279 max DD, 101 trades/6mo",
+      "thesis": "BB width at 40-bar low (squeeze) + volume breakout above upper/below lower BB + EMA50 trend confirmation. Captures explosive moves after low-vol compression.",
       "entry_price": null,
       "stop_loss": null,
       "take_profit": null,
@@ -485,8 +485,8 @@
       "closed_at": null,
       "pnl_pct": null,
       "sl_confirmed": false,
-      "stop_plan": "SL = 1.5\u00d7 ATR. CMF direction confirms volume-price agreement.",
-      "take_profit_plan": "TP = 2\u00d7 risk. 85 trades/6mo = ~3-4/week \u2014 good for 10-day minimum.",
+      "stop_plan": "SL = 1.4\u00d7 ATR. Only fires when BB is in squeeze \u2014 avoids choppy conditions.",
+      "take_profit_plan": "TP = 2.2\u00d7 risk. Breakout targets are wider because squeeze precedes volatility expansion.",
       "technical_indicators": {
         "rsi": 60.03,
         "macd": {
@@ -514,14 +514,16 @@
         "current_price": 9.8
       },
       "enhanced_scoring": {
-        "enhanced_score": 65,
+        "enhanced_score": 70,
         "breakdown": {
-          "base": 87,
+          "base": 85,
+          "rsi_overbought": 10,
           "bb_overbought": 5,
-          "ml_edge_blend": -27
+          "ml_edge_blend": -30
         },
         "validation": "high_conviction",
         "notes": [
+          "RSI overbought (bearish momentum)",
           "Price at upper Bollinger Band"
         ],
         "warnings": [
@@ -538,10 +540,11 @@
         "avg_bars_held": 13.4
       },
       "short_term_entry": {
-        "entry_quality": 52,
+        "entry_quality": 60,
         "actionable": false,
         "horizon": "4-24h",
         "reasons": [
+          "rsi_rally_short",
           "atr_in_tradeable_band",
           "volume_confirmation",
           "backtest_wr_weak"
@@ -552,7 +555,7 @@
         "ml_grade": "F",
         "ml_method": "ml",
         "ml_boost_applied": true,
-        "ml_cross_strategy_match": false
+        "ml_cross_strategy_match": true
       },
       "processed_at": "2026-04-17T15:53:39.313134+00:00",
       "ml_rank": 5
