@@ -15534,7 +15534,7 @@ function closeSymModal() {
 }
 document.addEventListener('keydown', function(e) { if (e.key === 'Escape') closeSymModal(); });
 
-setTimeout(function() { init(); }, 0);
+setTimeout(function() { if (typeof init === "function") init(); else console.warn("[Audit] init() not yet defined, deferring..."); }, 0);
 </script>
 
 <!-- Trade Drill-Down Modal -->

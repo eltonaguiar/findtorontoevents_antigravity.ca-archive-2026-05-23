@@ -1,16 +1,45 @@
 {
   "metadata": {
-    "timestamp": "2026-04-17T04:23:51.595199+00:00",
+    "timestamp": "2026-04-17T06:57:10.559158+00:00",
     "total_mutations": 18,
-    "total_picks": 0,
-    "mutations_triggered": 0,
-    "mutations_silent": 18,
+    "total_picks": 1,
+    "mutations_triggered": 1,
+    "mutations_silent": 17,
     "symbols_scanned": 26,
     "interval": "1h",
     "system": "dna_winner_mutations"
   },
-  "picks": [],
-  "mutations_triggered": [],
+  "picks": [
+    {
+      "strategy": "gainer_compression_relaxed_mut",
+      "symbol": "BNBUSDT",
+      "signal_type": "SELL",
+      "entry_price": 628.45,
+      "take_profit": 621.5048,
+      "stop_loss": 632.6171,
+      "confidence": 0.72,
+      "risk_reward": 1.67,
+      "reason": "Gainer compression: BB width=0.009 (<3%), RSI=51.5, vol=0.9x, 10-bar mom=-0.97%",
+      "timestamp": "2026-04-17T06:57:10.432694+00:00",
+      "category": "crypto",
+      "trust_tier": "SANDBOX",
+      "trust_weight": 0.3,
+      "parent_system": "claude_gainer",
+      "mutation_type": "conservative",
+      "bb_width": 0.009,
+      "rsi_14": 51.5,
+      "volume_ratio": 0.89,
+      "timeframe": "1h"
+    }
+  ],
+  "mutations_triggered": [
+    {
+      "strategy": "gainer_compression_relaxed_mut",
+      "parent": "claude_gainer",
+      "mutation": "conservative",
+      "picks": 1
+    }
+  ],
   "mutations_silent": [
     "claude_ml_conservative_mut",
     "claude_ml_moderate_mut",
@@ -19,7 +48,6 @@
     "kimi_flash_crash_relaxed_mut",
     "kimi_bollinger_aggressive_mut",
     "kimi_drought_adaptive_mut",
-    "gainer_compression_relaxed_mut",
     "gainer_obv_divergence_mut",
     "gainer_momentum_streak_mut",
     "battleground_ml_relaxed_mut",

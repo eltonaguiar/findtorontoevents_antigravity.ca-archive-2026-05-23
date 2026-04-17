@@ -2129,6 +2129,19 @@ def apply_quality_gates(picks: list[dict], regime: str = "neutral",
             reject_reason = (f"[TOXIC STRAT+CLASS] {strat_name} on {category} disabled — "
                              f"historical 0-19% WR. Per-strategy block (not blanket).")
 
+        # Gate 0c: R:R structural-fail gate (2026-04-17 deepscan-4 + empirical
+        # recompute against picks.recent_closed n=23 picks with rr_ratio < 0.6):
+        #   PF 0.59, gross losses -117.9%, avg -2.09% per trade.
+        # Even at 63.6% WR (above breakeven for normal R:R) the catastrophic
+        # geometry — TP near entry, SL far away — means every loser is 1.7x
+        # bigger than the average winner. Mathematical -EV regardless of WR.
+        # Reject at gate; let downstream score boosters take a higher-RR pick.
+        elif (pick.get("rr_ratio") or 0) > 0 and float(pick.get("rr_ratio") or 0) < 0.6:
+            _rr_val = float(pick.get("rr_ratio") or 0)
+            reject_reason = (f"[R:R STRUCTURAL] rr_ratio={_rr_val:.2f} < 0.60 — "
+                             f"PF 0.59 historical (gross loss -117.9% over 23 picks). "
+                             f"TP-near-entry / SL-far-away geometry is mathematical -EV.")
+
         # Gate 0b: ML Health Gate (Mar 25 2026)
         # Block ML strategies if feature coverage is < 80% or predictor is stale.
         elif "ml_enhanced" in strat_name and not _ml_trading_enabled:
