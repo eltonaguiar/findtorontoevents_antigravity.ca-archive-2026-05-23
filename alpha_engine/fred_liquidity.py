@@ -35,7 +35,7 @@ _cache: dict = {}
 
 
 def _get_api_key():
-    return os.environ.get("FRED_API_KEY", "")
+    return os.environ.get("FRED_API_KEY", "").strip()
 
 
 def _fred_get(series_id: str, limit: int = 10) -> list[dict]:

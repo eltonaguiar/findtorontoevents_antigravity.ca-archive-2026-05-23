@@ -193,6 +193,13 @@ try:
 except ImportError:
     _HAS_RISK_CONTROLS = False
 
+# Macro data pipeline -- yield curve + Fed policy
+try:
+    from macro_data_pipeline import run_macro_pipeline, get_macro_snapshot
+    _HAS_MACRO_PIPELINE = True
+except ImportError:
+    _HAS_MACRO_PIPELINE = False
+
 # Prediction Anomaly Detector -- SPC, drift, OOD, herding, alert system
 try:
     from prediction_anomaly_detector import (
@@ -208,6 +215,20 @@ try:
     _HAS_DRAWDOWN_TRACKER = True
 except ImportError:
     _HAS_DRAWDOWN_TRACKER = False
+
+# Macro overlay scoring
+try:
+    from macro_overlay_score import attach_macro_overlay
+    _HAS_MACRO_OVERLAY = True
+except ImportError:
+    _HAS_MACRO_OVERLAY = False
+
+# Unified circuit breaker aggregator
+try:
+    from circuit_breaker_aggregator import get_unified_breaker_state
+    _HAS_CB_AGGREGATOR = True
+except ImportError:
+    _HAS_CB_AGGREGATOR = False
 
 # Regime Router: composite regime detection + strategy-family sizing boost/penalty
 try:
@@ -2382,6 +2403,51 @@ def apply_quality_gates(picks: list[dict], regime: str = "neutral",
     return passed, rejected
 
 
+def apply_macro_risk_off_gate(picks: list[dict]) -> tuple[list[dict], list[dict]]:
+    """Filter or size-down picks with strong macro risk-off signals.
+
+    If macro_score < -0.5 for a pick's asset class:
+      - conf >= 0.90: survive with 0.5x sizing reduction
+      - conf < 0.90: filter out
+    """
+    kept = []
+    rejected = []
+    filtered = 0
+    sized_down = 0
+    for pick in picks:
+        macro_score = pick.get("macro_score")
+        if macro_score is None:
+            kept.append(pick)
+            continue
+        try:
+            score = float(macro_score)
+        except (TypeError, ValueError):
+            kept.append(pick)
+            continue
+
+        if score < -0.5:
+            conf = float(pick.get("confidence", 0) or 0)
+            if conf >= 0.90:
+                existing_mult = float(pick.get("sizing_multiplier", 1.0) or 1.0)
+                pick["sizing_multiplier"] = round(existing_mult * 0.5, 4)
+                pick["_macro_risk_off_sized"] = True
+                sized_down += 1
+                kept.append(pick)
+            else:
+                pick["_macro_risk_off_rejected"] = (
+                    f"macro_score={score:.2f} < -0.5 (strong risk-off, conf={conf:.2f} < 0.90)"
+                )
+                rejected.append(pick)
+                filtered += 1
+        else:
+            kept.append(pick)
+
+    if filtered or sized_down:
+        print(f"  [MACRO RISK-OFF GATE] Filtered {filtered}, sized down {sized_down} "
+              f"(macro_score < -0.5) | {len(kept)} passed")
+    return kept, rejected
+
+
 # ---------------------------------------------------------------------------
 # 5. Confidence tier labeling
 # ---------------------------------------------------------------------------
@@ -2684,6 +2750,9 @@ def main():
     start = time.time()
     DATA_DIR.mkdir(parents=True, exist_ok=True)
 
+    # These module-level thresholds may be adjusted by circuit breakers and macro gating.
+    global MAX_ACTIVE_PICKS, QUALITY_GATE_MIN_CONFIDENCE
+
     # -0. MODEL CALIBRATION: Drift detection at startup
     #     Checks if ML predictions have degraded since last calibration.
     #     Non-fatal -- scanner continues even if drift is detected.
@@ -2694,6 +2763,37 @@ def main():
         pass
     except Exception as e:
         print(f"  [CALIBRATION] Startup diagnostics failed (non-fatal): {e}")
+
+    # -0.5. UNIFIED CIRCUIT BREAKER AGGREGATOR
+    #   Combines drawdown, portfolio, and macro circuit breakers into one decision.
+    _cb_state = None
+    if _HAS_CB_AGGREGATOR:
+        try:
+            _cb_state = get_unified_breaker_state()
+            print(f"\n[CIRCUIT BREAKER AGGREGATOR] Level: {_cb_state['level']} | "
+                  f"max_picks={_cb_state['max_picks']} | min_conf={_cb_state['min_confidence']:.2f}")
+            for r in _cb_state.get('reasons', []):
+                print(f"  Reason: {r}")
+
+            if _cb_state['level'] == 'HALT':
+                print("\n[RISK] Unified circuit breaker HALT -- refusing to generate new picks.")
+                write_premium_signals({}, [], {})
+                elapsed = time.time() - start
+                print(f"\nProduction scanner aborted (circuit breaker HALT) in {elapsed:.1f}s")
+                return
+
+            # Apply restrictive settings
+            MAX_ACTIVE_PICKS = min(MAX_ACTIVE_PICKS, _cb_state['max_picks'])
+            QUALITY_GATE_MIN_CONFIDENCE = max(QUALITY_GATE_MIN_CONFIDENCE, _cb_state['min_confidence'])
+            if _cb_state['level'] == 'RED':
+                QUALITY_GATE_MIN_CONFIDENCE = max(QUALITY_GATE_MIN_CONFIDENCE, 0.85)
+            elif _cb_state['level'] == 'YELLOW':
+                QUALITY_GATE_MIN_CONFIDENCE = max(QUALITY_GATE_MIN_CONFIDENCE, 0.70)
+
+            print(f"  [CIRCUIT BREAKER AGGREGATOR] Applied: max_picks={MAX_ACTIVE_PICKS}, "
+                  f"min_conf={QUALITY_GATE_MIN_CONFIDENCE:.2f}")
+        except Exception as _cb_err:
+            print(f"  [CIRCUIT BREAKER AGGREGATOR] Failed (non-fatal): {_cb_err}")
 
     # -1. RISK CONTROLS: Pre-generation safety check (circuit breaker + daily limit)
     #     This is the FIRST check, before any signal generation.
@@ -2712,6 +2812,23 @@ def main():
                 # Allow rest of pipeline to run for monitoring, but flag it
         except Exception as e:
             print(f"  [RISK] Pre-generation check failed (non-fatal): {e}")
+
+    # -0.9. MACRO DATA PIPELINE: refresh yield curve + Fed policy snapshot
+    _macro_snapshot = None
+    if _HAS_MACRO_PIPELINE:
+        try:
+            _macro_snapshot = run_macro_pipeline()
+            _macro_series = _macro_snapshot.get("series") or {}
+            print(f"\n[MACRO] Pipeline refreshed: source={_macro_snapshot.get('source')}, "
+                  f"regime={_macro_series.get('regime_label')}, "
+                  f"score={_macro_series.get('macro_risk_score')}")
+        except Exception as e:
+            print(f"  [MACRO] Pipeline failed (non-fatal): {e}")
+    else:
+        try:
+            _macro_snapshot = get_macro_snapshot()
+        except Exception:
+            pass
 
     # -0.8. FORCE-CLOSE TOXIC STRATEGIES: Remove confirmed 0% WR picks immediately
     try:
@@ -2818,6 +2935,33 @@ def main():
     closed = load_closed_picks()
     if not perf:
         perf = load_strategy_performance()
+
+    # 3.0. MACRO GATING: adjust pick caps and confidence floors based on macro risk
+    _orig_max_picks = MAX_ACTIVE_PICKS
+    _orig_min_conf = QUALITY_GATE_MIN_CONFIDENCE
+    _macro_equity_conf_floor = None
+    if _macro_snapshot:
+        _macro_series = _macro_snapshot.get("series") or {}
+        _macro_risk_score = _macro_series.get("macro_risk_score", 0.0) or 0.0
+        _yield_curve_10y2y = _macro_series.get("yield_curve_10y2y")
+        _fed_change = _macro_series.get("fed_funds_rate_90d_change")
+        _fed_hiking = (_fed_change is not None and _fed_change > 0.05)
+
+        if _macro_risk_score <= -0.8:
+            MAX_ACTIVE_PICKS = int(MAX_ACTIVE_PICKS * 0.50)
+            QUALITY_GATE_MIN_CONFIDENCE = min(0.95, QUALITY_GATE_MIN_CONFIDENCE + 0.10)
+            print(f"  [MACRO GATE] Severe risk-off (score={_macro_risk_score:.2f}): "
+                  f"max picks {MAX_ACTIVE_PICKS}, min conf {QUALITY_GATE_MIN_CONFIDENCE:.2f}")
+        elif _macro_risk_score <= -0.5:
+            MAX_ACTIVE_PICKS = int(MAX_ACTIVE_PICKS * 0.75)
+            QUALITY_GATE_MIN_CONFIDENCE = min(0.95, QUALITY_GATE_MIN_CONFIDENCE + 0.05)
+            print(f"  [MACRO GATE] Risk-off (score={_macro_risk_score:.2f}): "
+                  f"max picks {MAX_ACTIVE_PICKS}, min conf {QUALITY_GATE_MIN_CONFIDENCE:.2f}")
+
+        if _yield_curve_10y2y is not None and _yield_curve_10y2y < 0 and _fed_hiking:
+            _macro_equity_conf_floor = 0.90
+            print(f"  [MACRO GATE] Yield curve inverted + Fed hiking: "
+                  f"EQUITY picks require conf >= 0.90")
 
     # 3a. Data format normalization (fix mixed pnl_pct and confidence formats)
     active = normalize_pnl_format(active)
@@ -3770,11 +3914,44 @@ def main():
     print(f"  [VOLUME GATE] Penalized {_vol_penalized}, boosted {_vol_boosted} / {len(active)} picks")
 
     # 6f. Pick Quality Hard Gates (Phase 12 -- data-driven from 788 closed picks)
+    # Macro equity gate: skip EQUITY picks when yield curve inverted + Fed hiking
+    if _macro_equity_conf_floor is not None:
+        _pre_macro_eq = len(active)
+        _macro_eq_kept = []
+        for _p in active:
+            _cat = str(_p.get("category", "")).lower()
+            if _cat in ("equity", "stock", "etf") and float(_p.get("confidence", 0) or 0) < _macro_equity_conf_floor:
+                _p["_quality_gate_rejected"] = (
+                    f"[MACRO EQUITY GATE] blocked under inversion+hiking (conf < {_macro_equity_conf_floor})"
+                )
+                continue
+            _macro_eq_kept.append(_p)
+        if len(_macro_eq_kept) < _pre_macro_eq:
+            print(f"  [MACRO EQUITY GATE] Blocked {_pre_macro_eq - len(_macro_eq_kept)} "
+                  f"EQUITY picks under macro stress")
+        active = _macro_eq_kept
+
     regime = market_ctx.get("market_regime", "neutral")
     active, rejected = apply_quality_gates(active, regime=regime, closed_picks=closed)
     print(f"  [QUALITY GATES] Passed: {len(active)}, Rejected: {len(rejected)}")
     for r in rejected:
         print(f"    REJECTED: {r.get('symbol')} {r.get('strategy')} -- {r.get('_quality_gate_rejected')}")
+
+    # 6f0a. MACRO OVERLAY: attach per-pick macro scores
+    if _HAS_MACRO_OVERLAY:
+        try:
+            for pick in active:
+                attach_macro_overlay(pick)
+            print(f"  [MACRO OVERLAY] Attached macro scores to {len(active)} picks")
+        except Exception as _mo_err:
+            print(f"  [MACRO OVERLAY] Failed (non-fatal): {_mo_err}")
+
+    # 6f0b. MACRO RISK-OFF GATE: filter or size-down picks with strong risk-off signal
+    active, macro_rejected = apply_macro_risk_off_gate(active)
+    if macro_rejected:
+        print(f"  [MACRO RISK-OFF GATE] Rejected {len(macro_rejected)} picks:")
+        for r in macro_rejected:
+            print(f"    MACRO REJECTED: {r.get('symbol')} {r.get('strategy')} -- {r.get('_macro_risk_off_rejected')}")
 
     # 6f2. Strategy Priority Tier System (cross-AI consensus: "simplify to survive")
     #   ELITE (top 5) -> 3x sizing, conf >= 0.65
@@ -4376,6 +4553,7 @@ def main():
     if "tier_rejected" in locals(): all_rejections.extend(tier_rejected)
     if "risk_rejected" in locals(): all_rejections.extend(risk_rejected)
     if "vol_rejected" in locals(): all_rejections.extend(vol_rejected)
+    if "macro_rejected" in locals(): all_rejections.extend(macro_rejected)
     track["rejected_picks"] = all_rejections
 
     # 6p. Whale Concentration Index: Final enrichment
@@ -4464,6 +4642,10 @@ def main():
         pass
     except Exception as _cim_err:
         print(f"  [CIM] Continuous improvement monitor failed (non-fatal): {_cim_err}")
+
+    # Restore macro-modulated constants to avoid side effects on re-entry
+    MAX_ACTIVE_PICKS = _orig_max_picks
+    QUALITY_GATE_MIN_CONFIDENCE = _orig_min_conf
 
     elapsed = time.time() - start
     elapsed_ms = elapsed * 1000

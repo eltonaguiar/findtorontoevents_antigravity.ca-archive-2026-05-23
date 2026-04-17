@@ -340,8 +340,9 @@ footer { margin-top: 32px; padding-top: 20px; border-top: 1px solid var(--border
       </table>
     </div>
 
-    <h3 style="font-size:0.7rem;text-transform:uppercase;letter-spacing:0.08em;color:var(--cyan);margin:18px 0 6px 0">Individual signal outcomes</h3>
-    <p style="font-size:0.78rem;color:var(--dim);margin-bottom:8px">Each row = one signal that was checked against actual price. <span style="color:#22c55e">WIN</span> = TP hit first. <span style="color:#f87171">LOSS</span> = SL hit first. <span style="color:#fbbf24">EXPIRED</span> = neither within hold window.</p>
+    <h3 style="font-size:0.7rem;text-transform:uppercase;letter-spacing:0.08em;color:var(--cyan);margin:18px 0 6px 0">Individual signal outcomes <span id="perf-signal-count" style="font-size:0.68rem;color:var(--dim);font-weight:400;text-transform:none;letter-spacing:0"></span></h3>
+    <p style="font-size:0.78rem;color:var(--dim);margin-bottom:8px">Showing <strong>recent</strong> validated signals only (not full history). Each row = one signal checked against actual price. <span style="color:#22c55e">WIN</span> = TP hit first. <span style="color:#f87171">LOSS</span> = SL hit first. <span style="color:#fbbf24">EXPIRED</span> = neither within hold window. <span style="color:#8b8b9e">NO_DATA</span> = Binance klines unavailable (API timeout or signal too recent).</p>
+    <div id="perf-signal-no-data-notice" style="display:none;margin-bottom:8px;padding:8px 12px;border:1px solid rgba(251,191,36,0.35);border-radius:8px;background:rgba(251,191,36,0.06);font-size:0.78rem;color:var(--amber);line-height:1.5"></div>
     <div class="table-wrap">
       <table>
         <thead>
@@ -372,6 +373,7 @@ footer { margin-top: 32px; padding-top: 20px; border-top: 1px solid var(--border
       <strong>Drift detection</strong> auto-retrains when accuracy drops below 45%.
     </p>
     <div id="ml-status" class="mono" style="font-size:0.8rem;color:var(--dim);margin-bottom:8px">Loading ML rankings...</div>
+    <div id="ml-sparse-notice" style="display:none;margin-bottom:10px;padding:8px 12px;border:1px solid rgba(168,85,247,0.3);border-radius:8px;background:rgba(168,85,247,0.06);font-size:0.78rem;color:#c4b5fd;line-height:1.5"></div>
 
     <div id="ml-summary" style="display:none;margin-bottom:14px">
       <div class="grid" style="grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:10px">
@@ -499,7 +501,7 @@ footer { margin-top: 32px; padding-top: 20px; border-top: 1px solid var(--border
       );
     } else {
       bits.push(
-        '<div class="mono" style="font-size:0.72rem;color:var(--dim);margin-bottom:8px">No numeric prices in JSON yet — add when you have real levels.</div>'
+        '<div class="mono" style="font-size:0.72rem;color:var(--dim);margin-bottom:8px">Auto-computed prices not yet available — run <span class="mono" style="font-size:0.7rem">python tools/hyro_filter_from_dashboard.py --save</span> to populate from audit, or paste real levels from Hyro terminal.</div>'
       );
     }
     if (p.stop_plan) {
@@ -1674,19 +1676,33 @@ footer { margin-top: 32px; padding-top: 20px; border-top: 1px solid var(--border
     // Sort by time descending
     signals.sort(function(a,b) { return (b.signal_time||'').localeCompare(a.signal_time||''); });
 
+    // Signal count + NO_DATA notice
+    var noDataCount = signals.filter(function(s) { return (s.outcome||{}).result === 'NO_DATA'; }).length;
+    var validCount = signals.length - noDataCount;
+    var countEl = document.getElementById('perf-signal-count');
+    if (countEl) countEl.textContent = '(' + signals.length + ' recent, ' + validCount + ' validated, ' + noDataCount + ' no kline data)';
+    var noticeEl = document.getElementById('perf-signal-no-data-notice');
+    if (noticeEl && noDataCount > 0) {
+      noticeEl.style.display = 'block';
+      noticeEl.innerHTML = '⚠ <strong>' + noDataCount + ' of ' + signals.length + ' signals returned NO_DATA</strong> — Binance klines were unavailable (API timeout, signal too recent, or rate-limited). These rows are dimmed. To populate: run <span class="mono">python tools/hyro_pick_performance_validator.py --save --lookback-days 30</span> during off-peak hours.';
+    }
+
     sigRows.innerHTML = signals.map(function(s) {
       var o = s.outcome || {};
-      var rc = resultColor(o.result);
+      var isNoData = (o.result||'') === 'NO_DATA';
+      var rc = isNoData ? 'var(--dim)' : resultColor(o.result);
       var dirClass = (s.direction||'').toUpperCase() === 'SHORT' || (s.direction||'').toUpperCase() === 'SELL' ? 'short' : 'long';
       var pnl = '—';
       if (o.result === 'WIN' || o.result === 'LOSS') {
         pnl = (o.pnl_pct >= 0 ? '+' : '') + o.pnl_pct.toFixed(2) + '%';
-      } else if (o.unrealized_pnl_pct != null) {
-        pnl = (o.unrealized_pnl_pct >= 0 ? '+' : '') + o.unrealized_pnl_pct.toFixed(2) + '% (unreal)';
+      } else if (o.result === 'EXPIRED' && o.unrealized_pnl_pct != null) {
+        pnl = (o.unrealized_pnl_pct >= 0 ? '+' : '') + o.unrealized_pnl_pct.toFixed(2) + '% (exp)';
       }
-      var bars = o.bars_to_result != null ? o.bars_to_result + 'h' : (o.bars_checked != null ? o.bars_checked + 'h (exp)' : '—');
+      var bars = o.bars_to_result != null ? o.bars_to_result + 'h' : (o.bars_checked != null ? o.bars_checked + 'h' : '—');
       var mfeMae = (o.mfe_pct != null ? '<span style="color:#22c55e">↑' + o.mfe_pct.toFixed(2) + '%</span> / <span style="color:#f87171">↓' + o.mae_pct.toFixed(2) + '%</span>' : '—');
-      return '<tr>'
+      var resultLabel = isNoData ? '<span style="opacity:0.5">NO DATA</span>' : (o.result||'—');
+      var rowOpacity = isNoData ? '0.5' : '1';
+      return '<tr style="opacity:' + rowOpacity + '">'
         + '<td class="mono" style="font-size:0.76rem">' + fmtEtShort(s.signal_time) + '</td>'
         + '<td class="mono">' + (s.symbol||'') + '</td>'
         + '<td style="font-size:0.78rem">' + (s.strategy||'').replace(/_/g,' ') + '</td>'
@@ -1694,7 +1710,7 @@ footer { margin-top: 32px; padding-top: 20px; border-top: 1px solid var(--border
         + '<td class="mono">' + s.entry + '</td>'
         + '<td class="mono" style="color:#22c55e">' + s.tp + '</td>'
         + '<td class="mono" style="color:#f87171">' + s.sl + '</td>'
-        + '<td style="font-weight:700;color:' + rc + '">' + (o.result||'—') + '</td>'
+        + '<td style="font-weight:700;color:' + rc + '">' + resultLabel + '</td>'
         + '<td class="mono" style="color:' + (o.pnl_pct >= 0 ? '#22c55e' : o.pnl_pct < 0 ? '#f87171' : 'var(--dim)') + '">' + pnl + '</td>'
         + '<td style="font-size:0.76rem">' + mfeMae + '</td>'
         + '<td class="mono">' + bars + '</td>'
@@ -1739,9 +1755,36 @@ footer { margin-top: 32px; padding-top: 20px; border-top: 1px solid var(--border
   }
 
   fetch(url, { cache: 'no-store' }).then(function(r) { return r.json(); }).then(function(data) {
-    if (!data || !data.top_10) {
+    if (!data || (!data.top_10 && !data.all_rankings)) {
       statusEl.textContent = 'No ML rankings. Run: python tools/hyro_ml_pick_optimizer.py --save';
+      var sparseEl = document.getElementById('ml-sparse-notice');
+      if (sparseEl) {
+        sparseEl.style.display = 'block';
+        sparseEl.innerHTML = '⚠ ML Edge Optimizer requires validated signal outcomes to train the model. Current data is too sparse. To populate: <br>1. Run <span class="mono">python tools/hyro_pick_performance_validator.py --save --lookback-days 30</span><br>2. Then run <span class="mono">python tools/hyro_ml_pick_optimizer.py --save</span><br>With only heuristic scoring and thin backtest data, most combos will grade F until real validated outcomes accumulate.';
+      }
       return;
+    }
+    // Sparse data notice (even when data exists)
+    var mi = data.model_info || {};
+    var labelsAvail = mi.labels_available || 0;
+    var isHeuristic = (mi.type || 'heuristic') === 'heuristic';
+    var aCount = (data.summary || {}).a_grade_combos || 0;
+    var fCount = (data.summary || {}).f_grade_combos || 0;
+    var sparseEl = document.getElementById('ml-sparse-notice');
+    if (sparseEl) {
+      if (isHeuristic && labelsAvail < 10) {
+        sparseEl.style.display = 'block';
+        sparseEl.innerHTML = '⚠ Using <strong>heuristic scoring</strong> (not ML) — only ' + labelsAvail + ' validated labels available (need 10+ for ML). Most combos grade F because heuristic baseline is 30. As validated outcomes accumulate, ML will auto-activate. To accelerate: run <span class="mono">python tools/hyro_pick_performance_validator.py --save --lookback-days 30</span> then <span class="mono">python tools/hyro_ml_pick_optimizer.py --save</span>';
+      } else if (aCount === 0 && fCount > 100) {
+        sparseEl.style.display = 'block';
+        sparseEl.innerHTML = 'ℹ No A-grade combos yet. This is expected with limited backtest/validated data. As more signals are validated, edge scores will differentiate.';
+      } else if (aCount > 0) {
+        sparseEl.style.display = 'block';
+        sparseEl.style.borderColor = 'rgba(34,197,94,0.3)';
+        sparseEl.style.background = 'rgba(34,197,94,0.06)';
+        sparseEl.style.color = '#86efac';
+        sparseEl.innerHTML = '✓ ' + aCount + ' A-grade combo' + (aCount > 1 ? 's' : '') + ' found — ' + (isHeuristic ? 'heuristic' : 'ML') + ' scoring active.';
+      }
     }
 
     var ts = data.generated_at || '';

@@ -4244,6 +4244,8 @@ var _PERF_CONVICTION_FILTER = 'all';
 // out by historical drain. 0 means "All" (no slicing). Defensive: if the
 // filter would reduce the per-tile sample below 5, the full list is used.
 var _PERF_RECENT_N = 0;
+var _PERF_LAST_N_FILTER = 20; // null = All Time, 10/20/50/100 = Last N picks
+var _NC_LATEST_PER_STRATEGY = false; // non-crypto "latest per strategy" toggle
 
 function _pickCloseTs(p) {
   // Single source of truth for "when did this pick close" sort key. Fallback
@@ -4275,6 +4277,110 @@ function _applyRecentN(closedPicks, n) {
   var sliced = sorted.slice(0, n);
   if (sliced.length < 5 && closedPicks.length > sliced.length) return closedPicks;
   return sliced;
+}
+
+function _applyLastNFilter(activePicks, closedPicks, n) {
+  // Global Last-N filter: keep the N most recent closed picks (by close-time DESC)
+  // plus any active picks opened on or after the oldest of those N closed picks.
+  if (!n || n <= 0) return { active: activePicks, closed: closedPicks };
+  var sortedClosed = closedPicks.slice().sort(function(a, b) { return _pickCloseTs(b) - _pickCloseTs(a); });
+  var sliced = sortedClosed.slice(0, n);
+  if (sliced.length === 0) return { active: activePicks, closed: [] };
+  var oldestTs = Infinity;
+  sliced.forEach(function(p) {
+    var ts = _pickCloseTs(p);
+    if (ts < oldestTs) oldestTs = ts;
+  });
+  var filteredActive = activePicks.filter(function(p) {
+    var openTsStr = p.opened_at || p.timestamp || p.created_at;
+    if (!openTsStr) return false;
+    var openTs = new Date(openTsStr).getTime();
+    return isFinite(openTs) && openTs >= oldestTs;
+  });
+  return { active: filteredActive, closed: sliced };
+}
+
+function _buildLatestStrategyCard(strategyName, stratActive, stratClosed, borderColor, color) {
+  // Renders a card for "Latest Active + Latest Closed per Strategy" view.
+  // Used by both crypto and non-crypto panels.
+  var latestActive = stratActive.slice().sort(function(a, b) {
+    var ta = new Date(a.opened_at || a.timestamp || 0).getTime();
+    var tb = new Date(b.opened_at || b.timestamp || 0).getTime();
+    return tb - ta;
+  })[0] || null;
+
+  var latestClosed = stratClosed.slice().sort(function(a, b) {
+    return _pickCloseTs(b) - _pickCloseTs(a);
+  })[0] || null;
+
+  var last10 = stratClosed.slice().sort(function(a, b) {
+    return _pickCloseTs(b) - _pickCloseTs(a);
+  }).slice(0, 10);
+
+  var wins = 0, losses = 0, flat = 0, totalPnl = 0;
+  last10.forEach(function(p) {
+    var pnl = getResolvedTradePnl(p);
+    var capped = Math.max(-500, Math.min(500, pnl));
+    totalPnl += capped;
+    if (pnl > FLAT_PNL_THRESHOLD) wins++;
+    else if (pnl < -FLAT_PNL_THRESHOLD) losses++;
+    else flat++;
+  });
+  var resolved10 = wins + losses + flat;
+  var wr10 = resolved10 > 0 ? Math.round(wins / resolved10 * 1000) / 10 : null;
+
+  var grossWins = last10.reduce(function(s, p) { var v = getResolvedTradePnl(p); return v > 0 ? s + v : s; }, 0);
+  var grossLosses = Math.abs(last10.reduce(function(s, p) { var v = getResolvedTradePnl(p); return v < 0 ? s + v : s; }, 0));
+  var pf = grossLosses > 0 ? grossWins / grossLosses : (grossWins > 0 ? 999 : 0);
+
+  var pnlColor = totalPnl >= 0 ? 'var(--green)' : 'var(--red)';
+  var wrColor = wr10 === null ? 'var(--text-dim)' : wr10 > 50 ? 'var(--green)' : wr10 >= 40 ? 'var(--yellow)' : 'var(--red)';
+  var pfColor = pf >= 1.5 ? 'var(--green)' : pf >= 1.0 ? 'var(--yellow)' : 'var(--red)';
+
+  var html = '<div class="nc-card" style="border-color:' + (borderColor || 'rgba(255,255,255,0.15)') + '">';
+  html += '<div class="nc-header">';
+  html += '<span class="nc-title" style="color:' + (color || 'var(--text)') + '" title="' + strategyName.replace(/"/g,'&quot;') + '">' + (strategyName.length > 24 ? strategyName.substring(0, 22) + '...' : strategyName) + '</span>';
+  if (resolved10 > 0) {
+    html += '<span class="nc-wr" style="color:' + wrColor + '">' + fmt(wr10, 1) + '%</span>';
+  }
+  html += '</div>';
+
+  if (latestActive) {
+    var upnl = latestActive.unrealized_pnl_pct || latestActive._livePnl || 0;
+    var upnlColor = upnl >= 0 ? 'var(--green)' : 'var(--red)';
+    var signU = upnl >= 0 ? '+' : '';
+    html += '<div class="nc-row" style="font-size:10px"><span class="nc-lbl" style="color:var(--cyan)">\u25CB Active</span><span class="nc-val" style="color:var(--text-dim)">' + String(latestActive.symbol || '?').toUpperCase() + '</span></div>';
+    html += '<div class="nc-row" style="font-size:10px;padding-left:8px"><span class="nc-lbl">Entry</span><span class="nc-val" style="color:var(--text-dim)">' + fmt(Number(latestActive.entry_price || latestActive.price || 0), 4) + '</span></div>';
+    html += '<div class="nc-row" style="font-size:10px;padding-left:8px"><span class="nc-lbl">Unrealized</span><span class="nc-val" style="color:' + upnlColor + '">' + signU + fmt(upnl, 2) + '%</span></div>';
+  }
+
+  if (latestClosed) {
+    var pnlC = getResolvedTradePnl(latestClosed);
+    var pnlCColor = pnlC >= 0 ? 'var(--green)' : 'var(--red)';
+    var signC = pnlC >= 0 ? '+' : '';
+    var exitReason = String(latestClosed.exit_reason || latestClosed.outcome || '\u2014').substring(0, 12);
+    html += '<div class="nc-row" style="font-size:10px"><span class="nc-lbl" style="color:var(--orange)">\u2713 Closed</span><span class="nc-val" style="color:var(--text-dim)">' + String(latestClosed.symbol || '?').toUpperCase() + '</span></div>';
+    html += '<div class="nc-row" style="font-size:10px;padding-left:8px"><span class="nc-lbl">Exit</span><span class="nc-val" style="color:var(--text-dim)">' + exitReason + '</span></div>';
+    html += '<div class="nc-row" style="font-size:10px;padding-left:8px"><span class="nc-lbl">Realized</span><span class="nc-val" style="color:' + pnlCColor + '">' + signC + fmt(pnlC, 2) + '%</span></div>';
+  }
+
+  if (resolved10 > 0) {
+    html += '<div style="border-top:1px solid rgba(255,255,255,0.08);margin-top:4px;padding-top:4px">';
+    html += '<div class="nc-row" style="font-size:10px"><span class="nc-lbl">Last 10</span><span class="nc-val">' + wins + 'W / ' + losses + 'L / ' + flat + 'F</span></div>';
+    html += '<div class="nc-row" style="font-size:10px"><span class="nc-lbl">Profit Factor</span><span class="nc-val" style="color:' + pfColor + '">' + (pf >= 999 ? '\u221e' : fmt(pf, 2)) + '</span></div>';
+    var avgPnl = totalPnl / resolved10;
+    var avgColor = avgPnl >= 0.5 ? 'var(--green)' : avgPnl >= 0 ? 'var(--yellow)' : 'var(--red)';
+    html += '<div class="nc-row" style="font-size:10px"><span class="nc-lbl">Avg PnL</span><span class="nc-val" style="color:' + avgColor + '">' + fmt(avgPnl, 2) + '%</span></div>';
+    html += '<div class="nc-row" style="font-size:10px"><span class="nc-lbl">Total PnL</span><span class="nc-val" style="color:' + pnlColor + '">' + fmtPct(totalPnl) + '</span></div>';
+    html += '</div>';
+  } else if (!latestActive && !latestClosed) {
+    html += '<div class="nc-nodata">No data</div>';
+  } else if (!latestClosed) {
+    html += '<div class="nc-nodata">No closed picks yet</div>';
+  }
+
+  html += '</div>';
+  return html;
 }
 
 function _convictionPredicate(mode) {
@@ -4341,27 +4447,15 @@ function renderConvictionBar() {
          + ';cursor:pointer;border-radius:4px;padding:2px 8px;font-size:11px;font-weight:600">'
          + m.label + '</button>';
   });
-  // 2026-04-16: "Recent N" selector — limits per-tile WR/PF to the last N
-  // closed picks. Sits next to the conviction chips. Empty/0 = All.
-  var recentOpts = [
-    {n: 0,   label: 'All',       title: 'No slicing — show stats over the full closed history (default).'},
-    {n: 10,  label: 'Last 10',   title: 'Use only the most recent 10 closed picks per category/strategy. Tiles with fewer than 5 picks fall back to All.'},
-    {n: 20,  label: 'Last 20',   title: 'Use only the most recent 20 closed picks per category/strategy. Helps surface fresh strategies after a tagging fix or rotation.'},
-    {n: 50,  label: 'Last 50',   title: 'Use only the most recent 50 closed picks per category/strategy.'},
-    {n: 100, label: 'Last 100',  title: 'Use only the most recent 100 closed picks per category/strategy.'},
-  ];
-  html += '<span style="font-size:10px;color:var(--text-dim);font-weight:500;margin:0 4px 0 10px">Recent:</span>';
-  recentOpts.forEach(function(r) {
-    var active = (Number(_PERF_RECENT_N) || 0) === r.n;
-    var bg = active ? 'rgba(168,85,247,0.2)' : 'rgba(255,255,255,0.03)';
-    var color = active ? 'var(--purple)' : 'var(--text-dim)';
-    var border = active ? 'var(--purple)' : 'rgba(255,255,255,0.15)';
-    html += '<button class="perf-recent-btn" data-recent="' + r.n + '"'
-         + ' title="' + r.title.replace(/"/g, '&quot;') + '"'
-         + ' style="background:' + bg + ';border:1px solid ' + border + ';color:' + color
-         + ';cursor:pointer;border-radius:4px;padding:2px 8px;font-size:11px;font-weight:600">'
-         + r.label + '</button>';
-  });
+  // Last N filter select for non-crypto panel
+  html += '<label style="font-size:10px;color:var(--text-dim);font-weight:500;margin:0 4px 0 10px">Last N:</label>';
+  html += '<select id="nc-last-n-select" style="background:var(--bg);color:var(--text);border:1px solid var(--border);border-radius:4px;padding:3px 6px;font-size:12px;cursor:pointer;">';
+  html += '<option value="10"' + (_PERF_LAST_N_FILTER === 10 ? ' selected' : '') + '>Last 10</option>';
+  html += '<option value="20"' + (_PERF_LAST_N_FILTER === 20 ? ' selected' : '') + '>Last 20</option>';
+  html += '<option value="50"' + (_PERF_LAST_N_FILTER === 50 ? ' selected' : '') + '>Last 50</option>';
+  html += '<option value="100"' + (_PERF_LAST_N_FILTER === 100 ? ' selected' : '') + '>Last 100</option>';
+  html += '<option value=""' + (_PERF_LAST_N_FILTER == null ? ' selected' : '') + '>All Time</option>';
+  html += '</select>';
 
   bar.innerHTML = html;
   bar.querySelectorAll('.perf-conv-btn').forEach(function(btn) {
@@ -4373,15 +4467,15 @@ function renderConvictionBar() {
       renderNonCryptoPanel();
     });
   });
-  bar.querySelectorAll('.perf-recent-btn').forEach(function(btn) {
-    btn.addEventListener('click', function(e) {
-      e.stopPropagation();
-      _PERF_RECENT_N = parseInt(btn.getAttribute('data-recent'), 10) || 0;
+  var ncSel = document.getElementById('nc-last-n-select');
+  if (ncSel) {
+    ncSel.addEventListener('change', function() {
+      _PERF_LAST_N_FILTER = ncSel.value ? parseInt(ncSel.value, 10) : null;
       renderConvictionBar();
       renderCryptoPanel();
       renderNonCryptoPanel();
     });
-  });
+  }
 }
 
 function renderNonCryptoPanel() {
@@ -4423,6 +4517,14 @@ function renderNonCryptoPanel() {
     activePicks = activePicks.filter(_convPred);
   }
 
+  // 2026-04-17: Last N global filter — keeps N most recent closed picks plus
+  // active picks opened on or after the oldest of those N closed picks.
+  if (_PERF_LAST_N_FILTER) {
+    var _lastNRes = _applyLastNFilter(activePicks, closedPicks, _PERF_LAST_N_FILTER);
+    activePicks = _lastNRes.active;
+    closedPicks = _lastNRes.closed;
+  }
+
   // Define non-crypto asset categories (only categories with real data)
   var categories = [
     {key: 'EQUITY', label: 'Equities & Stocks', icon: '\u{1F4C8}', color: 'var(--cyan)', borderColor: 'rgba(34,211,238,0.3)'},
@@ -4458,7 +4560,32 @@ function renderNonCryptoPanel() {
   var hasAnyData = false;
   var cardsHtml = '';
 
-  for (var i = 0; i < categories.length; i++) {
+  if (_NC_LATEST_PER_STRATEGY) {
+    // Strategy view: latest active + latest closed per strategy
+    var stratMap = {};
+    activePicks.forEach(function(p) {
+      if (!isNonCryptoPickUnified(p)) return;
+      var s = p.strategy || p.source_system || '?';
+      if (!stratMap[s]) stratMap[s] = { active: [], closed: [] };
+      stratMap[s].active.push(p);
+    });
+    closedPicks.forEach(function(p) {
+      if (!isNonCryptoPickUnified(p)) return;
+      var ac = String(p.asset_class || p.category || '').toUpperCase();
+      if (ac === 'CRYPTO' || ac === 'SPORTS') return;
+      var s = p.strategy || p.source_system || '?';
+      if (!stratMap[s]) stratMap[s] = { active: [], closed: [] };
+      stratMap[s].closed.push(p);
+    });
+    var stratNames = Object.keys(stratMap).sort();
+    stratNames.forEach(function(s) {
+      var g = stratMap[s];
+      if (g.active.length === 0 && g.closed.length === 0) return;
+      hasAnyData = true;
+      cardsHtml += _buildLatestStrategyCard(s, g.active, g.closed, 'rgba(96,165,250,0.3)', 'var(--blue)');
+    });
+  } else {
+    for (var i = 0; i < categories.length; i++) {
     var cat = categories[i];
     // Use server-computed stats for this category (from full dataset)
     // Also check STOCK alias for EQUITY
@@ -4484,15 +4611,8 @@ function renderNonCryptoPanel() {
     var catActive = activePicks.filter(function(p) { return matchCategory(p, cat.key); });
     var catClosed = closedPicks.filter(function(p) { return matchCategory(p, cat.key); });
 
-    // 2026-04-16: Recent-N filter (per category). When active we MUST recompute
-    // from the client-filtered list (server stats reflect the full closed history).
-    var _recentN_NC = Number(_PERF_RECENT_N) || 0;
-    if (_recentN_NC > 0) {
-      catClosed = _applyRecentN(catClosed, _recentN_NC);
-    }
-
     var wins, losses, flat, resolved, wr, totalPnl, serverActiveCount, serverClosedCount;
-    if (_NC_EXCLUDE_KILLED || _recentN_NC > 0) {
+    if (_NC_EXCLUDE_KILLED || _PERF_LAST_N_FILTER) {
       // Recompute stats from client-side filtered list (excludes killed strategies)
       wins = 0; losses = 0; flat = 0; totalPnl = 0;
       catClosed.forEach(function(p) {
@@ -4624,6 +4744,7 @@ function renderNonCryptoPanel() {
       cardsHtml += '<div class="nc-nodata">No data</div>';
     }
     cardsHtml += '</div>';
+    }
   }
 
   if (!hasAnyData) {
@@ -4633,7 +4754,7 @@ function renderNonCryptoPanel() {
 
   // Use server-computed aggregate stats (from full resolved_closed, not capped arrays)
   var ncResolved, ncWr, ncPnl, ncActiveTotal, ncClosedTotal;
-  if (_NC_EXCLUDE_KILLED) {
+  if (_NC_EXCLUDE_KILLED || _PERF_LAST_N_FILTER) {
     var ncWins = 0, ncLosses = 0, ncFlat = 0;
     ncPnl = 0;
     closedPicks.forEach(function(p) {
@@ -4673,6 +4794,12 @@ function renderNonCryptoPanel() {
       ? 'Forward-looking view: picks from PERMANENTLY_KILLED_STRATEGIES are excluded (click to show all-time historical)'
       : 'All-time historical view: includes picks from now-banned strategies (click to switch to forward-looking)';
     headerStats += '<button id="nc-toggle-killed" title="' + toggleTitle + '" style="background:rgba(255,255,255,0.05);border:1px solid ' + toggleColor + ';color:' + toggleColor + ';cursor:pointer;border-radius:4px;padding:2px 8px;font-size:11px;font-weight:600">' + toggleLbl + '</button>';
+    var stratToggleLbl = _NC_LATEST_PER_STRATEGY ? '\u2713 Strategy view' : 'Category view';
+    var stratToggleColor = _NC_LATEST_PER_STRATEGY ? 'var(--purple)' : 'var(--text-dim)';
+    var stratToggleTitle = _NC_LATEST_PER_STRATEGY
+      ? 'Strategy view: shows latest active + closed pick per strategy with last-10 mini stats (click for category view)'
+      : 'Category view: groups by asset class (click for strategy view)';
+    headerStats += '<button id="nc-toggle-strategy" title="' + stratToggleTitle + '" style="background:rgba(255,255,255,0.05);border:1px solid ' + stratToggleColor + ';color:' + stratToggleColor + ';cursor:pointer;border-radius:4px;padding:2px 8px;font-size:11px;font-weight:600;margin-left:4px">' + stratToggleLbl + '</button>';
     headerStats += 'Aggregate: <span style="color:' + ncWrColor + ';font-weight:600">' + fmt(ncWr, 1) + '% WR</span>';
     headerStats += ' | <span style="color:' + (ncPnl >= 0 ? 'var(--green)' : 'var(--red)') + ';font-weight:600">' + fmtPct(ncPnl) + ' PnL</span>';
     headerStats += ' | <span title="Open non-crypto positions after quality gates (not # of strategies). Leaderboard has a separate &quot;active only&quot; checkbox; this panel does not use ?active= in the URL.">' + ncActiveTotal + ' active</span>, ' + ncClosedTotal + ' closed';
@@ -4696,6 +4823,16 @@ function renderNonCryptoPanel() {
       _NC_EXCLUDE_KILLED = !_NC_EXCLUDE_KILLED;
       renderNonCryptoPanel();
       renderCryptoPanel();
+    });
+  }
+
+  // Wire strategy-view toggle button (2026-04-17)
+  var stratToggleBtn = document.getElementById('nc-toggle-strategy');
+  if (stratToggleBtn) {
+    stratToggleBtn.addEventListener('click', function(e) {
+      e.stopPropagation();
+      _NC_LATEST_PER_STRATEGY = !_NC_LATEST_PER_STRATEGY;
+      renderNonCryptoPanel();
     });
   }
 
@@ -4787,6 +4924,13 @@ function renderCryptoPanel() {
   var cryActive = activePicks.filter(isCrypto);
   var cryClosed = closedPicks.filter(isCrypto);
 
+  // 2026-04-17: Last N global filter for crypto panel
+  if (_PERF_LAST_N_FILTER) {
+    var _lastNResC = _applyLastNFilter(cryActive, cryClosed, _PERF_LAST_N_FILTER);
+    cryActive = _lastNResC.active;
+    cryClosed = _lastNResC.closed;
+  }
+
   if (cryClosed.length === 0 && cryActive.length === 0) {
     container.innerHTML = '';
     return;
@@ -4855,17 +4999,31 @@ function renderCryptoPanel() {
   var cardsHtml = '';
   var hasAnyData = false;
 
-  var _recentN_CR = Number(_PERF_RECENT_N) || 0;
-  for (var i = 0; i < categories.length; i++) {
+  if (mode === 'latest-strategy') {
+    // Latest active + latest closed per strategy (crypto)
+    var cryStratMap = {};
+    cryActive.forEach(function(p) {
+      var s = p.strategy || '?';
+      if (!cryStratMap[s]) cryStratMap[s] = { active: [], closed: [] };
+      cryStratMap[s].active.push(p);
+    });
+    cryClosed.forEach(function(p) {
+      var s = p.strategy || '?';
+      if (!cryStratMap[s]) cryStratMap[s] = { active: [], closed: [] };
+      cryStratMap[s].closed.push(p);
+    });
+    var cryStratNames = Object.keys(cryStratMap).sort();
+    cryStratNames.forEach(function(s) {
+      var g = cryStratMap[s];
+      if (g.active.length === 0 && g.closed.length === 0) return;
+      hasAnyData = true;
+      cardsHtml += _buildLatestStrategyCard(s, g.active, g.closed, 'rgba(34,197,94,0.3)', 'var(--green)');
+    });
+  } else {
+    for (var i = 0; i < categories.length; i++) {
     var cat = categories[i];
     var catClosed = cryClosed.filter(function(p) { return matchCatCrypto(p, cat.key); });
     var catActive = cryActive.filter(function(p) { return matchCatCrypto(p, cat.key); });
-
-    // 2026-04-16: Recent-N filter (applies to closed picks for stats; active
-    // list left intact since "active" is a count, not a stat).
-    if (_recentN_CR > 0) {
-      catClosed = _applyRecentN(catClosed, _recentN_CR);
-    }
 
     if (catClosed.length === 0 && catActive.length === 0) continue;
     hasAnyData = true;
@@ -4980,6 +5138,7 @@ function renderCryptoPanel() {
       }
     }
     cardsHtml += '</div>';
+    }
   }
 
   if (!hasAnyData) {
@@ -5007,14 +5166,26 @@ function renderCryptoPanel() {
     return '<button class="crypto-split-btn" data-split="' + modeKey + '" title="' + tooltip + '" style="background:' + bg + ';border:1px solid ' + border + ';color:' + color + ';cursor:pointer;border-radius:4px;padding:2px 8px;font-size:11px;font-weight:600;margin-left:4px">' + label + '</button>';
   }
 
+  var lastNSelectCrypto =
+    '<label style="font-size:10px;color:var(--text-dim);margin-right:2px">Last N:</label>' +
+    '<select id="crypto-last-n-select" style="background:var(--bg);color:var(--text);border:1px solid var(--border);border-radius:4px;padding:3px 6px;font-size:12px;cursor:pointer;">' +
+    '<option value="10"' + (_PERF_LAST_N_FILTER === 10 ? ' selected' : '') + '>Last 10</option>' +
+    '<option value="20"' + (_PERF_LAST_N_FILTER === 20 ? ' selected' : '') + '>Last 20</option>' +
+    '<option value="50"' + (_PERF_LAST_N_FILTER === 50 ? ' selected' : '') + '>Last 50</option>' +
+    '<option value="100"' + (_PERF_LAST_N_FILTER === 100 ? ' selected' : '') + '>Last 100</option>' +
+    '<option value=""' + (_PERF_LAST_N_FILTER == null ? ' selected' : '') + '>All Time</option>' +
+    '</select>';
+
   var splitBar =
     '<span style="font-size:10px;color:var(--text-dim);margin-right:2px">Split by:</span>' +
     splitBtn('score', 'Score', 'Group by elite_score buckets (default; empirical winner on crypto)') +
     splitBtn('source', 'Source', 'Group by top 5 source systems + Other') +
-    splitBtn('strategy', 'Strategy', 'Group by top 5 strategy families + Other');
+    splitBtn('strategy', 'Strategy', 'Group by top 5 strategy families + Other') +
+    splitBtn('latest-strategy', 'Latest/Strat', 'Latest active + closed pick per strategy with last-10 mini stats');
 
   var headerStats =
-    '<span style="font-size:12px;color:var(--text-dim);font-weight:400;margin-left:auto;display:flex;align-items:center;gap:8px">' +
+    '<span style="font-size:12px;color:var(--text-dim);font-weight:400;margin-left:auto;display:flex;align-items:center;gap:8px;flex-wrap:wrap">' +
+    lastNSelectCrypto +
     splitBar +
     '&nbsp;&nbsp;Aggregate: <span style="color:' + aggWrColor + ';font-weight:600">' + fmt(aggWr, 1) + '% WR</span>' +
     ' | <span style="color:' + (aggPnl >= 0 ? 'var(--green)' : 'var(--red)') + ';font-weight:600">' + fmtPct(aggPnl) + ' PnL</span>' +
@@ -5038,6 +5209,17 @@ function renderCryptoPanel() {
       renderCryptoPanel();
     });
   });
+
+  // Wire Last N select for crypto
+  var cryptoSel = document.getElementById('crypto-last-n-select');
+  if (cryptoSel) {
+    cryptoSel.addEventListener('change', function() {
+      _PERF_LAST_N_FILTER = cryptoSel.value ? parseInt(cryptoSel.value, 10) : null;
+      renderCryptoPanel();
+      renderNonCryptoPanel();
+      renderConvictionBar();
+    });
+  }
 }
 
 // ?? Non-Crypto Drill-Down Modal ??
@@ -5287,6 +5469,105 @@ function showNcDrillDown(catKey) {
     h += '</tr></thead><tbody></tbody></table></div>';
   } else {
     h += '<div style="text-align:center;color:var(--text-dim);font-size:12px;padding:12px;font-style:italic">No active picks for ' + catMeta.label + '</div>';
+  }
+
+  // Latest Picks Per Strategy mini table
+  var stratGroups = {};
+  catActive.forEach(function(p) {
+    var s = p.strategy || p.signal_type || 'default';
+    if (!stratGroups[s]) stratGroups[s] = { active: [], closed: [] };
+    stratGroups[s].active.push(p);
+  });
+  catClosed.forEach(function(p) {
+    var s = p.strategy || p.signal_type || 'default';
+    if (!stratGroups[s]) stratGroups[s] = { active: [], closed: [] };
+    stratGroups[s].closed.push(p);
+  });
+
+  var stratSummaries = Object.keys(stratGroups).map(function(s) {
+    var g = stratGroups[s];
+    var latestActive = g.active.slice().sort(function(a, b) {
+      var ta = new Date(a.opened_at || a.timestamp || 0).getTime();
+      var tb = new Date(b.opened_at || b.timestamp || 0).getTime();
+      return tb - ta;
+    })[0] || null;
+    var latestClosed = g.closed.slice().sort(function(a, b) {
+      return _pickCloseTs(b) - _pickCloseTs(a);
+    })[0] || null;
+    var last5 = g.closed.slice().sort(function(a, b) {
+      return _pickCloseTs(b) - _pickCloseTs(a);
+    }).slice(0, 5);
+    var last5Wins = last5.filter(function(p) { return getPnl(p) > 0; }).length;
+    var last5Wr = last5.length >= 5 ? Math.round(last5Wins / last5.length * 1000) / 10 : null;
+    var latestTs = 0;
+    if (latestActive) {
+      var t = new Date(latestActive.opened_at || latestActive.timestamp || 0).getTime();
+      if (t > latestTs) latestTs = t;
+    }
+    if (latestClosed) {
+      var t2 = _pickCloseTs(latestClosed);
+      if (t2 > latestTs) latestTs = t2;
+    }
+    return {
+      strategy: s,
+      latestActive: latestActive,
+      latestClosed: latestClosed,
+      last5Wr: last5Wr,
+      last5N: last5.length,
+      latestTs: latestTs
+    };
+  });
+
+  stratSummaries.sort(function(a, b) { return a.strategy.localeCompare(b.strategy); });
+  if (stratSummaries.length > 10) {
+    stratSummaries.sort(function(a, b) { return b.latestTs - a.latestTs; });
+    stratSummaries = stratSummaries.slice(0, 10);
+    stratSummaries.sort(function(a, b) { return a.strategy.localeCompare(b.strategy); });
+  }
+
+  h += '<h4 style="color:var(--yellow);margin:20px 0 8px;font-size:13px">Latest Picks Per Strategy</h4>';
+  if (stratSummaries.length > 0) {
+    h += '<div style="max-height:30vh;overflow-y:auto;border:1px solid var(--border);border-radius:8px">';
+    h += '<table class="nc-drill-tbl" style="margin-bottom:0"><thead><tr>';
+    h += '<th>Strategy</th>';
+    h += '<th>Latest Active</th>';
+    h += '<th>Latest Closed</th>';
+    h += '<th class="r">Last 5 WR%</th>';
+    h += '</tr></thead><tbody>';
+    stratSummaries.forEach(function(st) {
+      var la = st.latestActive;
+      var lc = st.latestClosed;
+      var activeHtml;
+      if (la) {
+        var laAge = la.age_hours != null ? la.age_hours : ((Date.now() - new Date(la.opened_at || la.timestamp || 0).getTime()) / 3600000);
+        activeHtml = '<span style="color:var(--cyan)">' + (la.symbol || '?') + '</span> ' + (la.direction || '?') + ' @' + (la.entry_price ? parseFloat(la.entry_price).toPrecision(6) : '?') + ' <span style="color:var(--text-dim);font-size:10px">(' + fmtDurationH(laAge) + ')</span>';
+      } else {
+        activeHtml = '<span style="color:var(--text-dim);font-style:italic">None</span>';
+      }
+      var lcHtml;
+      if (lc) {
+        var lcPnl = getPnl(lc);
+        var lcResult = lcPnl > 0 ? 'WON' : lcPnl < 0 ? 'LOST' : 'FLAT';
+        lcHtml = '<span style="color:' + pnlClr(lcPnl) + '">' + (lc.symbol || '?') + '</span> <span style="color:var(--text-dim);font-size:10px">' + (lc.exit_reason || lcResult) + '</span> <span style="font-weight:600;color:' + pnlClr(lcPnl) + '">' + fmtP(lcPnl) + '</span> <span style="color:var(--text-dim);font-size:9px">(' + lcResult + ')</span>';
+      } else {
+        lcHtml = '<span style="color:var(--text-dim);font-style:italic">None</span>';
+      }
+      var wrHtml;
+      if (st.last5Wr !== null) {
+        wrHtml = '<span style="color:' + (st.last5Wr >= 50 ? '#22c55e' : st.last5Wr >= 40 ? 'var(--yellow)' : '#ef4444') + ';font-weight:600">' + st.last5Wr.toFixed(1) + '%</span> <span style="color:var(--text-dim);font-size:9px">(n=' + st.last5N + ')</span>';
+      } else {
+        wrHtml = '<span style="color:var(--text-dim)">n/a</span>';
+      }
+      h += '<tr>';
+      h += '<td style="color:var(--cyan);max-width:180px;overflow:hidden;text-overflow:ellipsis" title="' + st.strategy.replace(/"/g, '&quot;') + '">' + st.strategy + '</td>';
+      h += '<td>' + activeHtml + '</td>';
+      h += '<td>' + lcHtml + '</td>';
+      h += '<td class="r">' + wrHtml + '</td>';
+      h += '</tr>';
+    });
+    h += '</tbody></table></div>';
+  } else {
+    h += '<div style="text-align:center;color:var(--text-dim);font-size:12px;padding:12px;font-style:italic">No strategies found for ' + catMeta.label + '</div>';
   }
 
   h += '</div>';
