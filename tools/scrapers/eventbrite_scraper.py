@@ -78,13 +78,13 @@ class EventbriteScraper(BaseScraper):
             try:
                 # If date only (YYYY-MM-DD), add time
                 if len(start_date) == 10:
-                    start_date = f"{start_date}T00:00:00Z"
+                    start_date = f"{start_date}T12:00:00Z"
                 elif not start_date.endswith("Z") and "+" not in start_date and "-" not in start_date[-6:]:
                     start_date += "Z"
 
                 if end_date:
                     if len(end_date) == 10:
-                        end_date = f"{end_date}T23:59:59Z"
+                        end_date = f"{end_date}T12:00:00Z"
                     elif not end_date.endswith("Z") and "+" not in end_date and "-" not in end_date[-6:]:
                         end_date += "Z"
             except:

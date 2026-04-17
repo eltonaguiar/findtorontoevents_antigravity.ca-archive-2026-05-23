@@ -74,21 +74,21 @@ class TorontoComScraper(BaseScraper):
 
         iso_d = re.match(r"(\d{4}-\d{2}-\d{2})$", date_str)
         if iso_d:
-            return iso_d.group(1) + "T00:00:00Z"
+            return iso_d.group(1) + "T12:00:00Z"
 
-        # "February 15, 2026" etc.
+        # "February 15, 2026" etc. — noon UTC keeps Toronto calendar day correct
         for fmt in ["%B %d, %Y", "%b %d, %Y", "%B %d %Y"]:
             try:
-                dt = datetime.strptime(date_str, fmt)
+                dt = datetime.strptime(date_str, fmt).replace(hour=12, minute=0, second=0)
                 return dt.isoformat() + "Z"
             except ValueError:
                 continue
 
-        # "Feb 15" (no year)
+        # "Feb 15" (no year) — noon UTC keeps Toronto calendar day correct
         for fmt in ["%B %d", "%b %d"]:
             try:
                 dt = datetime.strptime(date_str, fmt)
-                dt = dt.replace(year=datetime.now().year)
+                dt = dt.replace(year=datetime.now().year, hour=12, minute=0, second=0)
                 return dt.isoformat() + "Z"
             except ValueError:
                 continue

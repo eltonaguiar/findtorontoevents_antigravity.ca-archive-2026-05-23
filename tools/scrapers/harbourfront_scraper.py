@@ -67,7 +67,7 @@ class HarbourfrontCentreScraper(BaseScraper):
 
         iso_d = re.match(r"(\d{4}-\d{2}-\d{2})$", date_str)
         if iso_d:
-            return iso_d.group(1) + "T00:00:00Z"
+            return iso_d.group(1) + "T12:00:00Z"
 
         # "February 15, 2026" etc.
         for fmt in ["%B %d, %Y", "%b %d, %Y", "%B %d %Y"]:
