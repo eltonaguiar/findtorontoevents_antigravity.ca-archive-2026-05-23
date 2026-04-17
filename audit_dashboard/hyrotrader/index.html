@@ -1376,14 +1376,42 @@ footer { margin-top: 32px; padding-top: 20px; border-top: 1px solid var(--border
 
       var picks = data.picks || [];
       var tbody = document.getElementById("pick-rows");
+
+      // Data-quality check: warn if picks array contains mostly null/placeholder data
+      var invalidCount = picks.filter(function(p) {
+        return !p || !p.symbol_hint || p.direction == null || p.entry_price == null;
+      }).length;
+      var dqBanner = document.getElementById("hyro-data-quality-banner");
+      if (!dqBanner) {
+        dqBanner = document.createElement("div");
+        dqBanner.id = "hyro-data-quality-banner";
+        dqBanner.style.cssText = "margin-bottom:16px;padding:12px 16px;border-radius:10px;border:1px solid rgba(239,68,68,0.4);background:rgba(239,68,68,0.08);color:#fca5a5;font-size:13px;line-height:1.5;display:none";
+        var tableWrap = tbody.closest(".table-wrap");
+        if (tableWrap && tableWrap.previousElementSibling) {
+          tableWrap.parentNode.insertBefore(dqBanner, tableWrap);
+        }
+      }
+      if (invalidCount > 0 && invalidCount >= picks.length * 0.5) {
+        dqBanner.style.display = "block";
+        dqBanner.innerHTML = '<strong>&#x26A0; Data pipeline alert:</strong> ' + invalidCount + '/' + picks.length + ' picks in <span class="mono">hyrotrader_enhanced_picks.json</span> have missing symbol, direction, or price data. The pipeline may be stale or the upstream generator failed to produce valid signals. Check <span class="mono">audit_dashboard/data/hyrotrader_enhanced_picks.json</span> and the QuanEngine bridge. Last enhanced: ' + (data.enhanced_at || "unknown") + '.';
+      } else if (dqBanner) {
+        dqBanner.style.display = "none";
+      }
+
       if (!picks.length) {
         tbody.innerHTML =
-          '<tr><td colspan="7" style="color:var(--amber);padding:16px">No <span class="mono">picks</span> array in JSON (or empty). Expected 10 rows from <span class="mono">' +
+          '<tr><td colspan="7" style="color:var(--amber);padding:16px">No <span class="mono">picks</span> array in JSON (or empty). Expected rows from <span class="mono">' +
           dataBaseUrl() +
-          'hyrotrader_picks.json</span> — check Network tab for 404.</td></tr>';
+          'hyrotrader_enhanced_picks.json</span> — check Network tab for 404.</td></tr>';
+      } else if (invalidCount >= picks.length) {
+        tbody.innerHTML =
+          '<tr><td colspan="7" style="color:var(--red);padding:16px">All ' + picks.length + ' pick rows contain null/invalid data (symbol, direction, or entry_price missing). The HyroTrader data pipeline needs attention. Run <span class="mono">python tools/hyro_pick_performance_validator.py --save</span> or inspect the upstream generator logs.</td></tr>';
       } else {
         tbody.innerHTML = picks
           .map(function (p) {
+            if (!p || (!p.symbol_hint && !p.symbol) || p.direction == null) {
+              return '<tr style="opacity:0.6"><td colspan="7" style="padding:10px 12px;color:var(--dim);font-size:12px">Invalid pick row (missing core fields) — skipped</td></tr>';
+            }
             var dir = (p.direction || "").toUpperCase();
             var dirClass = dir === "SHORT" ? "short" : "long";
             var levelsHtml = formatLevelsCell(p);
@@ -1407,7 +1435,7 @@ footer { margin-top: 32px; padding-top: 20px; border-top: 1px solid var(--border
               fmtNum(p.confidence_pct) +
               "%</td>" +
               "<td class=\"mono\">" +
-              (p.symbol_hint || "") +
+              (p.symbol_hint || p.symbol || "") +
               "</td>" +
               "<td style=\"max-width:340px\">" +
               levelsHtml +

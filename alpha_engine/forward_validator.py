@@ -1125,6 +1125,18 @@ def validate_picks(active: list[dict], prices: dict[str, dict]) -> tuple[list[di
                 # Price didn't move at all (< 0.01%) -- stale data, not a real outcome
                 exit_reason = "STALE_DATA_NO_PRICE"
 
+            # Data-quality gate: flag exit prices that are >20% beyond the recorded SL.
+            # This prevents corrupted price feeds (e.g., DOGE price leaked as TRX) from entering the dashboard.
+            _sl = pick.get("stop_loss")
+            if _sl and float(_sl) > 0 and exit_reason not in ("STALE_DATA_NO_PRICE", "TIME_EXPIRY"):
+                _sl_val = float(_sl)
+                if signal_type == "BUY":
+                    if exit_price < _sl_val * 0.8:
+                        exit_reason = "INVALID_EXIT_BEYOND_SL"
+                else:
+                    if exit_price > _sl_val * 1.2:
+                        exit_reason = "INVALID_EXIT_BEYOND_SL"
+
             # Calculate PnL
             if signal_type == "BUY":
                 pnl_pct = (exit_price - entry_price) / entry_price
@@ -1142,7 +1154,7 @@ def validate_picks(active: list[dict], prices: dict[str, dict]) -> tuple[list[di
             _alloc = DEFAULT_ALLOCATION * _weight
             pick["pnl_dollar"] = round(pnl_pct * _alloc, 2)
             pick["allocation"] = _alloc
-            if exit_reason == "STALE_DATA_NO_PRICE":
+            if exit_reason in ("STALE_DATA_NO_PRICE", "INVALID_EXIT_BEYOND_SL"):
                 pick["status"] = "STALE"
             else:
                 pick["status"] = "WON" if pnl_pct > 0 else "LOST"
@@ -1177,7 +1189,19 @@ def validate_picks(active: list[dict], prices: dict[str, dict]) -> tuple[list[di
                     "forward_trades": pick.get("forward_trades"),
                 }
 
-            newly_closed.append(pick)
+            # Do not append corrupted exits to the closed book
+            if exit_reason == "INVALID_EXIT_BEYOND_SL":
+                log_entries.append({
+                    "timestamp": _now_iso(),
+                    "symbol": symbol,
+                    "event": "DATA_QUALITY_REJECT",
+                    "reason": exit_reason,
+                    "exit_price": exit_price,
+                    "stop_loss": _sl,
+                    "note": "Exit price exceeded 20% beyond recorded SL — rejected as corrupted data"
+                })
+            else:
+                newly_closed.append(pick)
 
             # --- Online Learning: update after EVERY trade ---
             _won = pnl_pct > 0
