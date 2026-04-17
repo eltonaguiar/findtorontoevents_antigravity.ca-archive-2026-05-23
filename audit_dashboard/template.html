@@ -6009,6 +6009,7 @@ function buildStratLookup() {
   return map;
 }
 function stratTooltipHtml(stratName, lookup, pick) {
+  const esc = s => String(s == null ? '' : s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
   // Resolve row using display strategy, pick id prefix (::), via-base wrappers, and aliases (matches generator)
   let r = resolveLeaderboardRow(stratName, lookup, pick);
 
