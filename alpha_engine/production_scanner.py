@@ -2086,13 +2086,48 @@ def apply_quality_gates(picks: list[dict], regime: str = "neutral",
         reject_reason = None
         conf_suffix = f" (post-soft={conf:.2f})" if abs(conf - gate_conf) >= 0.005 else ""
 
-        # Gate 0: Non-crypto asset class block (HARD BLOCK — Mar 25 2026)
-        # Equity = 0% WR on 92 picks, Commodity = 19% WR on 16 picks.
-        # Forex is EXEMPT (75% WR on 8 trades — small but promising).
-        _BLOCKED_CATEGORIES = {"equity", "stock", "etf", "commodity", "futures", "bond"}
-        if category in _BLOCKED_CATEGORIES:
-            reject_reason = (f"[NON-CRYPTO BLOCK] {category} picks disabled — "
-                             f"0-19% forward WR. Crypto-only mode active.")
+        # Gate 0: Per-strategy/per-class blocks (replaces blanket category block)
+        # REMOVED 2026-04-19: blanket _BLOCKED_CATEGORIES was blocking ALL equity/
+        # commodity/futures/bond/etf picks regardless of strategy quality. The cited
+        # "0% WR on 92 equity picks" and "19% WR on 16 commodity picks" were from
+        # killed strategies (now in BLOCKED_STRATEGIES in quality_gates.py) and toxic
+        # symbols. New academic strategies (TSMOM 12m, Faber TAA, Connors RSI2,
+        # bond_yield_momentum, etc.) can't build forward history if the class is blocked.
+        #
+        # Replacement: per-strategy kill list targeting actual toxic sources surgically,
+        # not entire asset classes. Downstream quality_gates.py already has
+        # BLOCKED_STRATEGIES, BLOCKED_ASSET_STRATEGY_PAIRS, and BLOCKED_DIRECTION_TRIPLES
+        # that catch the remaining bad actors.
+        _BLOCKED_CATEGORY_STRATEGIES = {
+            # Equity losers (0% WR strategies that polluted the 92-pick sample)
+            # NOTE: stock/etf/bond are normalized to "equity" before Gate 0,
+            # so bond/etf strategies must be listed under "equity" to match.
+            ("equity", "yahoo_analyst_consensus"),
+            ("equity", "claude_gainer_ml"),
+            ("equity", "value_quality_factor"),
+            ("equity", "consecutive_beats"),
+            ("equity", "earnings_drift"),
+            ("equity", "dividend_aristocrats"),
+            ("equity", "penny_deep_oversold"),
+            ("equity", "extreme_oversold_bounce"),       # was etf - normalized to equity
+            # Equity goldmine strategies (0% WR, blocked in quality_gates.py too)
+            ("equity", "goldmine_1x_consensus"),
+            ("equity", "goldmine_2x_consensus"),
+            ("equity", "goldmine_3x_consensus"),
+            ("equity", "goldmine_4x_consensus"),
+            # Commodity losers (19% WR on 16 picks)
+            # NOTE: cot_positioning removed from block - it's in _BOOSTED_NON_CRYPTO_STRATEGIES
+            # (1.15x boost) and has 50% WR / positive PnL on forex. Insufficient data on commodity,
+            # not proven bad.
+            ("commodity", "cftc_cot_commercial_signal"),
+            # Futures losers (Gate 5b already catches some)
+            ("futures", "futures_mean_reversion"),
+            ("futures", "ema_stack_momentum"),
+        }
+        _cat_strat_key = (category, strat_name)
+        if _cat_strat_key in _BLOCKED_CATEGORY_STRATEGIES:
+            reject_reason = (f"[TOXIC STRAT+CLASS] {strat_name} on {category} disabled — "
+                             f"historical 0-19% WR. Per-strategy block (not blanket).")
 
         # Gate 0b: ML Health Gate (Mar 25 2026)
         # Block ML strategies if feature coverage is < 80% or predictor is stale.
