@@ -71,3 +71,35 @@ Reviewers: DeepSeek (simple), Inception mercury-2 (complex).
 **Net of review:** 1 actual code fix applied (Gate 0c rr_ratio==0 case), 1 trade-off noted for monitoring (quick-guess-ml queue), 4 unchanged.
 
 Both AIs converged on the same SUGGEST items — high confidence the review caught real issues.
+
+---
+
+## Round 2 — additional triage fixes (post-summary)
+
+User triage report flagged 6 items not in the original v1 doc. After the failover module was dispatched to a subagent (item 1+2+6 group), I shipped 2 more direct fixes:
+
+| Commit | File | Fix |
+|---|---|---|
+| (this commit) | `crypto_signal_engine/engine.py` | LightGBM 16-vs-13 feature drift. Now reads `self.lgb_model.feature_name()` and aligns prediction features to the model's saved schema (instead of current `config.TOP_GAINER_FEATURES`). Restores top-gainer predictions silently skipped due to schema drift. Falls back to config when introspection unavailable. |
+| (this commit) | `.github/workflows/copy-trader-forward-test.yml` | Replaced inline 5-attempt push retry with `bash .github/scripts/safe_push.sh`. Inline loop was 4C/0S in 12h with 7-min push duration before cancel. safe_push.sh has 15-attempt exponential backoff + 120s sleep cap + 180s git net timeout (prevents one hanging call from burning job timeout). Same canonical pattern as PR #239 and `alpha-engine-live.yml`. |
+
+### Round 2 AI review (DeepSeek + Inception mercury-2)
+
+| File | DeepSeek | Inception |
+|---|---|---|
+| `crypto_signal_engine/engine.py` | APPROVE — addresses silent failure | APPROVE — concern: fallback path could still mismatch (acceptable: pre-existing behavior) |
+| `copy-trader-forward-test.yml` | SUGGEST — ensure `safe_push.sh` committed | SUGGEST — verify script exists+executable |
+
+Both SUGGEST items resolved: `safe_push.sh` already on main (commit `4d515ff178`), tracked, executable.
+
+---
+
+## Items still pending from triage
+
+Subagent in flight for items #1, #2 (Binance failover module + 3 caller integrations) — `alpha_engine/crypto_data_failover.py` already created (34 KB, has all 3 source normalizers + circuit breaker class). Awaiting integration completion.
+
+Items deferred:
+- **#5 ALPHA ENGINE Live MySQL sync 17-min cancel** — workflow comment explicitly notes prior cancel-in-progress flip attempts failed; needs cron-frequency or workflow-optimization rather than concurrency tweak. Defer to focused PR.
+- **#6 Audit Dashboard pathspec error** — both `git add` calls in workflow already wrapped with `|| true`; transient self-heal. Low priority.
+
+Cumulative impact today: 15+ commits, 2 critical PROD fixes, ~300 PnL-pts strategy adjustments, 252 workflow Node-version bumps, complete strategy lifecycle policy, 3 deferred-fix proposals in queue with AI review.

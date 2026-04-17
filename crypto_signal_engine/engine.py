@@ -311,7 +311,31 @@ class SignalEngine:
             return []
 
         latest = pd.DataFrame(rows)
-        available_feats = [f for f in config.TOP_GAINER_FEATURES if f in latest.columns]
+
+        # 2026-04-17: align prediction features to MODEL's saved feature_name()
+        # rather than current config.TOP_GAINER_FEATURES. Schema drift was
+        # silently skipping predictions: "number of features in data (16) is
+        # not the same as it was in training data (13)" — TOP_GAINER_FEATURES
+        # grew to 16 (15 base + pair_id) but the saved model has 13. Until the
+        # model is retrained, predict using exactly the features the model knows.
+        model_feats = None
+        try:
+            if hasattr(self.lgb_model, "feature_name"):
+                _mf = self.lgb_model.feature_name()
+                if _mf and isinstance(_mf, list):
+                    model_feats = _mf
+        except Exception:
+            model_feats = None
+
+        if model_feats:
+            available_feats = [f for f in model_feats if f in latest.columns]
+            missing = [f for f in model_feats if f not in latest.columns]
+            if missing:
+                logger.warning(f"Top-gainer model expects features not in current data: {missing}")
+                return []
+        else:
+            # Fallback to config when feature_name introspection unavailable
+            available_feats = [f for f in config.TOP_GAINER_FEATURES if f in latest.columns]
 
         try:
             X_pred = latest[available_feats].astype(float)

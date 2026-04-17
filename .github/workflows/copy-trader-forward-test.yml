@@ -68,26 +68,10 @@ jobs:
           git commit -m "copy-trader forward-test: $(date -u '+%Y-%m-%d %H:%M') UTC [skip ci]" --quiet
           # Unshallow: fetch-depth:1 checkout lacks common ancestor for rebase
           git fetch --unshallow 2>/dev/null || true
-          # Commit-first-then-rebase pattern (replaces snapshot+hard-reset+restore)
-          push_ok=false
-          for i in 1 2 3 4 5; do
-            git pull --rebase --no-recurse-submodules -X theirs origin main 2>/dev/null || {
-              echo "Rebase failed on attempt $i"
-              git rebase --abort 2>/dev/null || true
-              sleep $((i * 5 + RANDOM % 10))
-              continue
-            }
-            push_output=$(git push origin main 2>&1); push_rc=$?
-            echo "$push_output" | sed "s|${TOKEN_FOR_PUSH}|***|g"
-            if [ $push_rc -eq 0 ]; then
-              echo "Pushed successfully on attempt $i"
-              push_ok=true
-              break
-            fi
-            sleep $((i * 5 + RANDOM % 10))
-          done
-          if [ "$push_ok" = false ]; then
-            echo "ERROR: All push attempts failed"
-            exit 1
-          fi
+          # 2026-04-17: replaced 5-attempt inline loop with safe_push.sh.
+          # Inline loop was 4C/0S in 12h with 7-min push duration before cancel
+          # under heavy main-branch contention. safe_push.sh has 15-attempt
+          # exponential backoff with 120s sleep cap + 180s git net timeout
+          # which prevents one hanging call from burning the job timeout.
+          bash .github/scripts/safe_push.sh
 
