@@ -274,7 +274,24 @@ class UnifiedTorontoScraper:
                 event["recurrencePattern"] = "monthly"
 
         return event
-    
+
+    @staticmethod
+    def fix_midnight_utc(event: Dict) -> Dict:
+        """Replace T00:00:00Z with T12:00:00Z so events land on the correct
+        Toronto calendar day.  Midnight UTC is 8 PM EDT / 7 PM EST the
+        previous day, which causes events to appear on the wrong date in the
+        frontend's America/Toronto date filter.  Noon UTC is safe for both
+        EST and EDT offsets.
+
+        Only rewrites bare midnight timestamps that lack a real time;
+        timestamps with any non-zero time component are left untouched.
+        """
+        for key in ("date", "end_date", "endDate"):
+            val = event.get(key)
+            if isinstance(val, str) and val.endswith("T00:00:00Z"):
+                event[key] = val.replace("T00:00:00Z", "T12:00:00Z")
+        return event
+
     def scrape_all(self) -> List[Dict]:
         """Scrape all sources and return combined, deduplicated events"""
         all_events = []
@@ -293,6 +310,10 @@ class UnifiedTorontoScraper:
                     
                     # Detect multi-day
                     event = self.detect_multi_day(event)
+
+                    # Fix midnight-UTC dates (safety net for any scraper
+                    # that still emits T00:00:00Z for date-only values)
+                    event = self.fix_midnight_utc(event)
                     
                     # Check for duplicates
                     if not self.is_duplicate(event, all_events):

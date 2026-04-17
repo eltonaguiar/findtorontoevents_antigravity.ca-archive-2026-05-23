@@ -165,6 +165,82 @@ class DatingEventsScraper(BaseScraper):
                 continue
         return None
 
+    # Simple in-process cache so we only hit each detail page once per run.
+    _organizer_cache: Dict[str, str] = {}
+
+    def _fetch_organizer_name(self, event_url: str) -> Optional[str]:
+        """Fetch the Eventbrite event detail page and extract the organizer name.
+
+        Falls back through:
+          1. JSON-LD @type Event -> organizer.name (most reliable)
+          2. <meta property="event:organizer"> or similar OG/meta tag
+          3. "Organized by <name>" text near the organizer section
+        Returns None on any failure; we keep the original empty host in that case.
+        """
+        if not event_url:
+            return None
+        if event_url in self._organizer_cache:
+            return self._organizer_cache[event_url] or None
+        try:
+            page = self._fetch_page(event_url)
+            if page is None:
+                self._organizer_cache[event_url] = ""
+                return None
+            # Reuse existing JSON-LD extraction helpers.
+            events = self._extract_jsonld(page)
+            for ev in events:
+                org = ev.get("organizer") or {}
+                if isinstance(org, list) and org:
+                    org = org[0]
+                if isinstance(org, dict):
+                    name = (org.get("name") or "").strip()
+                    if name:
+                        self._organizer_cache[event_url] = name
+                        return name
+                elif isinstance(org, str) and org.strip():
+                    self._organizer_cache[event_url] = org.strip()
+                    return org.strip()
+            # Eventbrite occasionally embeds organizer data in a second
+            # Redux/Next state blob rather than at the top level of the page's
+            # Event JSON-LD. Fall back to a direct regex over the raw page body.
+            raw = ""
+            body = getattr(page, "body", None)
+            if isinstance(body, (bytes, bytearray)):
+                raw = body.decode("utf-8", errors="replace")
+            elif isinstance(body, str):
+                raw = body
+            if not raw:
+                # BeautifulSoup fallback
+                raw = str(page)
+            m = re.search(r'"organizer"\s*:\s*\{[^}]*"name"\s*:\s*"([^"]+)"', raw)
+            if m:
+                name = m.group(1).strip()
+                if name and 2 <= len(name) <= 80:
+                    self._organizer_cache[event_url] = name
+                    return name
+            # Secondary: Eventbrite puts the organizer name in an <a> with
+            # `data-testid="organizer-name-link"` or similar; fall back to that.
+            if HAS_SCRAPLING:
+                el = page.css_first('[data-testid="organizer-name-link"]') or \
+                     page.css_first('a[href*="/o/"]')
+                if el:
+                    text = (getattr(el, "text", "") or "").strip()
+                    if text and 2 <= len(text) <= 80:
+                        self._organizer_cache[event_url] = text
+                        return text
+            else:
+                el = page.find(attrs={"data-testid": "organizer-name-link"}) or \
+                     page.find("a", href=re.compile(r"/o/"))
+                if el:
+                    text = el.get_text(strip=True) if hasattr(el, "get_text") else ""
+                    if text and 2 <= len(text) <= 80:
+                        self._organizer_cache[event_url] = text
+                        return text
+        except Exception as ex:
+            logger.debug(f"[{self.SOURCE_NAME}] organizer lookup failed for {event_url}: {ex}")
+        self._organizer_cache[event_url] = ""
+        return None
+
     def _is_dating_event(self, title: str, description: str = "") -> bool:
         """Check if an event is dating-related based on title/description."""
         combined = f"{title} {description}".lower()
@@ -253,9 +329,20 @@ class DatingEventsScraper(BaseScraper):
         # URL
         url = ld.get("url", source_url)
 
-        # Organizer
+        # Organizer. Browse-listing JSON-LD on Eventbrite often omits `organizer`,
+        # which leaves `host` empty and makes the frontend fall back to the scraper
+        # SOURCE_NAME ("Dating Events") — so a singles-mixer hosted by "Toronto
+        # Social" ends up labelled "Dating Events" on the card. When the listing
+        # didn't include it, fetch the event detail page once and pull the name
+        # out of that page's JSON-LD or meta tags.
         org = ld.get("organizer", {})
         host = org.get("name", "") if isinstance(org, dict) else str(org) if org else ""
+        if not host and url:
+            host = self._fetch_organizer_name(url) or ""
+        if not host:
+            # Final fallback: platform name is more accurate than the empty string
+            # (which the UI maps to the scraper SOURCE_NAME).
+            host = "Eventbrite" if "eventbrite." in (url or "") else ""
 
         # Multi-day detection
         is_multi = False

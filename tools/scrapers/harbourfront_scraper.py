@@ -73,6 +73,8 @@ class HarbourfrontCentreScraper(BaseScraper):
         for fmt in ["%B %d, %Y", "%b %d, %Y", "%B %d %Y"]:
             try:
                 dt = datetime.strptime(date_str, fmt)
+                # Noon UTC — same fix as date-only ISO above
+                dt = dt.replace(hour=12, minute=0, second=0)
                 return dt.isoformat() + "Z"
             except ValueError:
                 continue
@@ -81,7 +83,7 @@ class HarbourfrontCentreScraper(BaseScraper):
         for fmt in ["%B %d", "%b %d"]:
             try:
                 dt = datetime.strptime(date_str, fmt)
-                dt = dt.replace(year=datetime.now().year)
+                dt = dt.replace(year=datetime.now().year, hour=12, minute=0, second=0)
                 return dt.isoformat() + "Z"
             except ValueError:
                 continue
