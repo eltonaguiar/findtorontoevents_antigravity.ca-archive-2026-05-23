@@ -16,6 +16,7 @@ try:
         fetch_tickers_24h,
         fetch_klines,
         fetch_funding_rate,
+        fetch_funding_entry,
     )
     HAS_SHARED_FAILOVER = True
 except ImportError:
@@ -24,6 +25,7 @@ except ImportError:
             fetch_tickers_24h,
             fetch_klines,
             fetch_funding_rate,
+            fetch_funding_entry,
         )
         HAS_SHARED_FAILOVER = True
     except ImportError:
@@ -31,3 +33,4 @@ except ImportError:
         fetch_tickers_24h = None  # type: ignore[assignment]
         fetch_klines = None  # type: ignore[assignment]
         fetch_funding_rate = None  # type: ignore[assignment]
+        fetch_funding_entry = None  # type: ignore[assignment]

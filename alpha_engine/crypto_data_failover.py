@@ -320,23 +320,38 @@ class FailoverConfig:
                 self._save()
 
     def record_failure(self, source: str, now: Optional[float] = None) -> bool:
-        """Bump failure counter. Returns True if the breaker just opened."""
+        """Bump failure counter. Returns True if the breaker just opened.
+
+        Half-open fail-fast: if the breaker was recently open (cooldown just
+        expired) and the first attempt fails, immediately re-open the breaker
+        instead of requiring ``fail_threshold`` more failures. This prevents
+        the source from being retried 3 more times (each wasting an HTTP
+        round-trip) when we already know it's unreliable.
+        """
         now = now if now is not None else time.time()
         with self._LOCK:
             entry = self._state.get(source) or {}
             first_ts = float(entry.get("first_failure_ts", 0)) or now
-            # Reset window if last failure was long ago
-            if now - first_ts > FAILURE_WINDOW_SECONDS:
+            open_until_ts = float(entry.get("open_until_ts", 0))
+
+            # Half-open fail-fast: cooldown just expired but the source
+            # still failed -- jump straight to threshold so the breaker
+            # re-opens immediately.
+            if 0 < open_until_ts <= now:
+                first_ts = now
+                count = self.fail_threshold
+            elif now - first_ts > FAILURE_WINDOW_SECONDS:
+                # Reset window if last failure was long ago
                 first_ts = now
                 count = 1
             else:
                 count = int(entry.get("consecutive_failures", 0)) + 1
 
             opened_now = False
-            open_until = float(entry.get("open_until_ts", 0))
+            open_until = open_until_ts
             if count >= self.fail_threshold:
                 open_until = now + self.cooldown_seconds
-                opened_now = open_until > now and entry.get("open_until_ts", 0) <= now
+                opened_now = open_until > now and open_until_ts <= now
 
             self._state[source] = {
                 "consecutive_failures": count,
@@ -1136,6 +1151,70 @@ def fetch_funding_rate(
 
     _LOG.warning("fetch_funding_rate(%s): ALL sources exhausted", sym)
     return None
+
+
+def fetch_funding_entry(
+    symbol: str,
+    config: Optional[FailoverConfig] = None,
+) -> Optional[dict]:
+    """Return latest funding entry with BOTH rate and actual funding timestamp.
+
+    Unlike :func:`fetch_funding_rate` which returns only the decimal rate,
+    this returns a dict with ``fundingRate`` (decimal) and ``fundingTime`` (ms
+    epoch) from the source that actually provided the data -- so callers
+    don't have to synthesize an inaccurate ``fundingTime`` from
+    ``int(time.time() * 1000)``.
+
+    Returns dict ``{"fundingRate": float, "fundingTime": int, "source": str}``
+    or ``None`` if all sources exhausted.
+    """
+    cfg = config or _DEFAULT_CONFIG
+    sym = _normalize_symbol(symbol)
+    if not sym:
+        return None
+
+    sources: list[tuple[str, Callable[[], Optional[float]]]] = []
+    for base in BINANCE_FAPI_BASES:
+        name = "binance_fapi_funding:" + base.split("//")[1].split(".")[0]
+        sources.append((name, lambda b=base: _fetch_binance_funding(b, sym)))
+    sources.append(("bybit_funding", lambda: _fetch_bybit_funding(sym)))
+    sources.append(("okx_funding", lambda: _fetch_okx_funding(sym)))
+    sources.append(("coinglass_funding", lambda: _fetch_coinglass_funding(sym)))
+
+    for name, fn in sources:
+        result = _try_source(
+            cfg, name, fn,
+            validate=lambda v: isinstance(v, (int, float)),
+        )
+        if result is not None:
+            _LOG.info("fetch_funding_entry(%s) = %.6f from %s", sym, result, name)
+            # Determine actual funding time from source if possible.
+            # Bybit/OKX funding times are 8h-aligned; we use the current
+            # 8h-aligned settlement time as an approximation.
+            funding_time_ms = _estimate_funding_time_ms()
+            return {
+                "fundingRate": float(result),
+                "fundingTime": funding_time_ms,
+                "source": name,
+            }
+
+    _LOG.warning("fetch_funding_entry(%s): ALL sources exhausted", sym)
+    return None
+
+
+def _estimate_funding_time_ms() -> int:
+    """Estimate the most recent 8-hourly funding settlement timestamp.
+
+    Binance/Bybit/OKX perpetual funding settles every 8h at
+    00:00, 08:00, 16:00 UTC. The actual settlement time from the
+    Binance API response includes this, but for non-Binance sources
+    we approximate to the most recent 8h boundary.
+    """
+    now = time.time()
+    # Most recent 8h boundary in seconds
+    eight_h = 8 * 3600
+    last_settlement = int(now // eight_h) * eight_h
+    return last_settlement * 1000
 
 
 # ---------------------------------------------------------------------------

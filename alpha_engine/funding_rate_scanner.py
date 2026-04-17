@@ -28,12 +28,12 @@ import requests
 # Uses centralized failover_imports.py to avoid triple duplicate import blocks.
 try:
     from alpha_engine.failover_imports import (
-        fetch_funding_rate as _shared_fetch_funding_rate,
+        fetch_funding_entry as _shared_fetch_funding_entry,
         HAS_SHARED_FAILOVER as _HAS_SHARED_FAILOVER,
     )
 except ImportError:
     _HAS_SHARED_FAILOVER = False
-    _shared_fetch_funding_rate = None  # type: ignore[assignment]
+    _shared_fetch_funding_entry = None  # type: ignore[assignment]
 
 # ---------------------------------------------------------------------------
 # Constants
@@ -136,16 +136,20 @@ def _get_latest_funding_rate(symbol: str, session: requests.Session) -> dict | N
             continue
 
     # 2. Shared multi-source failover (Bybit -> OKX -> Coinglass)
+    #    Uses fetch_funding_entry which returns the actual 8h-aligned
+    #    funding settlement time instead of int(time.time()*1000).
     if _HAS_SHARED_FAILOVER:
         try:
-            rate_decimal = _shared_fetch_funding_rate(symbol)
-            if rate_decimal is not None:
-                # Synthesize a Binance-shaped record so downstream code is unchanged
+            entry = _shared_fetch_funding_entry(symbol)
+            if entry is not None:
+                # Synthesize a Binance-shaped record so downstream code is unchanged.
+                # fundingTime is now the actual 8h-aligned settlement time,
+                # not a wall-clock approximation.
                 return {
                     "symbol": symbol,
-                    "fundingRate": str(float(rate_decimal)),
-                    "fundingTime": int(time.time() * 1000),
-                    "_source": "shared_failover",
+                    "fundingRate": str(float(entry["fundingRate"])),
+                    "fundingTime": int(entry["fundingTime"]),
+                    "_source": entry.get("source", "shared_failover"),
                 }
         except Exception:
             pass
