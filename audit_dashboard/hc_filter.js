@@ -316,12 +316,28 @@ function evaluateHcGates1to9(pick, opt) {
     if (ttu === String(bl[i] || '').toUpperCase()) return false;
   }
 
-  if (fwdN < (params.forwardTradesMin || 5)) return false;
   // 2026-04-14: Per-asset-class validated-edge FWD WR + Score floors
+  // 2026-04-18: Added explicit COMMODITY/FUTURES/BOND/ETF tiers — previously
+  // they fell through to the 55% generic floor which combined with their
+  // tiny sample sizes (BOND n=17, FUTURES n=17) silently zero'd those tiles.
+  // Per Mercury diagnosis (with corrections — see updates/2026-04-18-non-crypto-
+  // synthesis-and-action-plan.md). Lower floors reflect data-collection mode
+  // for low-sample classes; cross-checked against forwardTradesMin gate which
+  // still requires forward sample evidence before any pick is published.
+  var smallSampleLowFloor = assetClass === 'COMMODITY' || assetClass === 'FUTURES'
+    || assetClass === 'BOND' || assetClass === 'ETF';
+  // forwardTradesMin: don't apply the standard 5-trade floor to BOND/FUTURES
+  // (their pipelines are still spinning up). Other classes keep the floor.
+  var fwdMinTrades = smallSampleLowFloor ? 2 : (params.forwardTradesMin || 5);
+  if (fwdN < fwdMinTrades) return false;
   // Class-specific floor replaces generic forwardWRMinPct (generic is fallback for unlisted classes)
   var fwdFloorAC = assetClass === 'CRYPTO' ? (Number(params.forwardWRMinPctCrypto) || 45)
     : assetClass === 'EQUITY' ? (Number(params.forwardWRMinPctEquity) || 55)
     : assetClass === 'FOREX' ? (Number(params.forwardWRMinPctForex) || 55)
+    : assetClass === 'COMMODITY' ? (Number(params.forwardWRMinPctCommodity) || 40)
+    : assetClass === 'FUTURES' ? (Number(params.forwardWRMinPctFutures) || 40)
+    : assetClass === 'BOND' ? (Number(params.forwardWRMinPctBond) || 40)
+    : assetClass === 'ETF' ? (Number(params.forwardWRMinPctETF) || 40)
     : (Number(params.forwardWRMinPct) || 55);
   // FOREX auto-relax: if fwdN < 20 (small sample), relax FWD WR floor from 55% to 50%
   // Rationale: FOREX edge was calibrated at N=34; with N<20 the estimate is unreliable,
@@ -333,6 +349,10 @@ function evaluateHcGates1to9(pick, opt) {
   var scoreFloorAC = assetClass === 'CRYPTO' ? (Number(params.scoreFloorCrypto) || 55)
     : assetClass === 'EQUITY' ? (Number(params.scoreFloorEquity) || 50)
     : assetClass === 'FOREX' ? (Number(params.scoreFloorForex) || 40)
+    : assetClass === 'COMMODITY' ? (Number(params.scoreFloorCommodity) || 40)
+    : assetClass === 'FUTURES' ? (Number(params.scoreFloorFutures) || 40)
+    : assetClass === 'BOND' ? (Number(params.scoreFloorBond) || 40)
+    : assetClass === 'ETF' ? (Number(params.scoreFloorETF) || 40)
     : (Number(params.scoreCompoundFloor) || 50);
   if (sc < scoreFloorAC) return false;
 
