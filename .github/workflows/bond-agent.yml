@@ -1,0 +1,155 @@
+name: Bond Agent
+
+# 2026-04-17: NEW workflow per non-crypto-supply-pipeline-investigation Step 3.
+# Bonds had ZERO active picks because no scheduled emitter existed despite
+# bond_strategies.py defining 4 strategies. Template = etf-agent.yml.
+
+on:
+  schedule:
+    # Once daily on weekdays at 14:32 UTC (offset from etf-agent's :30 by 2 min
+    # to avoid concurrent runner contention; bonds are slower-moving so daily is plenty).
+    - cron: '32 14 * * 1-5'
+  workflow_dispatch:
+    inputs:
+      debug:
+        description: 'Enable verbose debug output'
+        type: boolean
+        required: false
+        default: false
+
+concurrency:
+  group: bond-agent
+  cancel-in-progress: true
+
+permissions:
+  contents: write
+
+jobs:
+  bond-scan:
+    name: Bond Scanner
+    runs-on: ${{ vars.ACTIONS_RUNNER_LABEL || 'ubuntu-latest' }}
+    timeout-minutes: 15
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v6
+        with:
+          token: ${{ secrets.GH_PAT || github.token }}
+
+      - name: Set up Python
+        uses: actions/setup-python@v6
+        with:
+          python-version: '3.12'
+          update-environment: false
+
+      - name: Install dependencies
+        run: pip install yfinance pandas numpy
+
+      - name: Run Bond scanner
+        env:
+          PYTHONPATH: ${{ github.workspace }}
+          PYTHONUNBUFFERED: '1'
+        run: |
+          python - <<'EOF'
+          import sys, json
+          from pathlib import Path
+
+          sys.path.insert(0, str(Path("alpha_engine").resolve()))
+
+          import pandas as pd
+          import yfinance as yf
+
+          from config import BOND_SYMBOLS
+          from bond_strategies import (
+              bond_yield_momentum, bond_duration_rotation,
+              bond_mean_reversion, bond_connors_rsi2,
+          )
+          from elite_scorer import compute_elite_score
+
+          # ── fetch data ────────────────────────────────────────────────────
+          # Bond strategies need ZN=F + ZB=F for yield-curve signals
+          extra_syms = ["ZN=F", "ZB=F", "TLT", "IEF", "^TNX", "^IRX"]
+          print(f"Fetching data for {len(BOND_SYMBOLS)} BOND symbols + {len(extra_syms)} ref tickers...")
+          data = {}
+          for sym in list(BOND_SYMBOLS.keys()) + extra_syms:
+              try:
+                  df = yf.Ticker(sym).history(period="2y")
+                  if not df.empty:
+                      data[sym] = df
+              except Exception as e:
+                  print(f"  WARN fetch failed {sym}: {e}")
+          print(f"  Loaded {len(data)} symbols")
+
+          # ── run strategies ────────────────────────────────────────────────
+          picks = []
+          for fn in [bond_yield_momentum, bond_duration_rotation,
+                     bond_mean_reversion, bond_connors_rsi2]:
+              try:
+                  picks += fn(data)
+              except Exception as e:
+                  print(f"  WARN strategy {fn.__name__} failed: {e}")
+
+          # ── score ─────────────────────────────────────────────────────────
+          for p in picks:
+              p.update(compute_elite_score(p))
+
+          # ── curate (bond floor: 0.50 conf, RR>=1.10 — bonds have lower vol so
+          # tighter RR is acceptable) ──────────────────────────────────────────
+          quality = sorted(
+              [p for p in picks if float(p.get("confidence", 0) or 0) >= 0.50
+               and float(p.get("risk_reward", 0) or 0) >= 1.10
+               and float(p.get("elite_score", 0) or 0) >= 50],
+              key=lambda p: (p.get("elite_score", 0), p.get("confidence", 0)),
+              reverse=True,
+          )
+
+          # Performance note: BOND was completely orphaned — no scheduled emitter
+          # despite bond_strategies.py existing since 2026-04-12. Live BOND closed
+          # picks (n=17, WR 47.1%, PF 1.60, +2.84% PnL) came from futures_momentum
+          # mis-classified on ZN=F. This agent is the proper emitter.
+          perf_note = (
+              "BOND agent v1: first scheduled emitter for the BOND class. "
+              "Strategies: bond_yield_momentum, bond_duration_rotation, "
+              "bond_mean_reversion, bond_connors_rsi2. Universe: 14 ETFs "
+              "(treasury/credit/intl) per config.BOND_SYMBOLS."
+          )
+
+          out = {
+              "agent": "bond",
+              "timestamp": pd.Timestamp.now().isoformat(),
+              "total_raw": len(picks),
+              "quality": len(quality),
+              "symbols_tracked": len(BOND_SYMBOLS),
+              "strategies_run": 4,
+              "live_performance_note": perf_note,
+              "picks": quality,
+          }
+          Path("non_crypto_agent/data").mkdir(parents=True, exist_ok=True)
+          Path("non_crypto_agent/data/bond_picks.json").write_text(
+              json.dumps(out, indent=2, default=str)
+          )
+          print(f"Bond agent: {len(quality)} quality picks from {len(picks)} raw")
+          for p in quality[:5]:
+              print(f"  {p['symbol']} {p.get('signal_type','?')} conf={p.get('confidence',0):.2f} rr={p.get('risk_reward',0):.2f} strategy={p.get('strategy','?')}")
+
+          print(f"\n=== BOND AGENT SUMMARY ===")
+          print(f"Symbols tracked : {len(BOND_SYMBOLS)}")
+          print(f"Raw picks       : {len(picks)}")
+          print(f"Quality picks   : {len(quality)}")
+          print(f"Performance note: {perf_note}")
+          EOF
+
+      - name: Commit results
+        env:
+          TOKEN_FOR_PUSH: ${{ secrets.GH_PAT || github.token }}
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git add non_crypto_agent/data/bond_picks.json
+          if git diff --cached --quiet; then
+            echo "No changes to commit"
+            exit 0
+          fi
+          git commit -m "Bond agent: $(date -u '+%Y-%m-%d %H:%M') UTC scan [skip ci]"
+          git remote set-url origin "https://x-access-token:${TOKEN_FOR_PUSH}@github.com/${GITHUB_REPOSITORY}.git"
+          bash .github/scripts/safe_push.sh
