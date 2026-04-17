@@ -1176,6 +1176,20 @@ BLOCKED_DIRECTION_TRIPLES = {
     ("CRYPTO", "ml_crypto_predictor", "SHORT"),
 }
 
+# Single-axis kill list extension — 2026-04-17 forex bleed forensics.
+# These strategies have a -20 score penalty (`STRATEGY_NEGATIVE_BIAS_SCORES`)
+# but were NOT in PERMANENTLY_KILLED so historical aggregations still
+# included them. Adding here so _is_historical_blocked_pick excludes them
+# AND so they're hard-killed for new picks (not just demoted).
+EXTRA_KILLED_FOREX_STRATEGIES = {
+    "community_london_breakout_v2_forex",  # 0.0% WR on n=16, -7.9% PnL
+                                           # London ORB academic edge is 40-60% WR;
+                                           # this implementation has zero edge
+}
+PERMANENTLY_KILLED_STRATEGIES |= EXTRA_KILLED_FOREX_STRATEGIES
+# Refresh case-insensitive lookup
+_KILLED_STRATEGIES_LOWER = {s.lower() for s in PERMANENTLY_KILLED_STRATEGIES}
+
 
 def _forward_lane_wr_ratio(pick: Dict[str, Any]) -> float:
     """Best win-rate among forward/out-of-sample fields only (0-1). Ignores history_wr."""

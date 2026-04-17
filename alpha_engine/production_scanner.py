@@ -933,13 +933,21 @@ BAD_SYMBOLS = {
 
 # TP cap: max allowed distance from entry (as a fraction)
 TP_CAP_CRYPTO = 0.15   # 15% max for crypto (hedge-fund risk cap)
-TP_CAP_FOREX = 0.003   # 0.3% max for forex (aligned with forex_strategies.py calibration)
+# 2026-04-17: WIDENED from 0.003 -> 0.0075 to align with config.py forex
+# CATEGORY_RISK widening (commit 64506fe56d). Copilot Bug #5 found three
+# conflicting forex caps: config.py (0.0075), non_crypto_policy.py (0.005),
+# production_scanner.py (0.003 - TIGHTEST, was overriding both above).
+# All three now aligned at 0.0075 max so the widening actually takes effect.
+# Forex daily ranges 0.3-0.8%, so 0.3% TP/0.2% SL was triggering on noise.
+TP_CAP_FOREX = 0.0075  # 0.75% max for forex (was 0.003 - silently overriding config widening)
 TP_CAP_COMMODITY = 0.12  # 12% max for commodities (wider than forex)
 TP_CAP_EQUITY = 0.10  # 10% max for stocks/ETF (swing-style picks)
 
 # SL cap: max allowed SL distance from entry (as a fraction)
 SL_CAP_CRYPTO = 0.10   # 10% max SL for crypto
-SL_CAP_FOREX = 0.002   # 0.2% max SL for forex (aligned with forex_strategies.py calibration)
+# 2026-04-17: WIDENED from 0.002 -> 0.005 to align with config.py forex SL.
+# Same Copilot Bug #5 — see TP_CAP_FOREX comment above.
+SL_CAP_FOREX = 0.005   # 0.5% max SL for forex
 SL_CAP_COMMODITY = 0.08
 SL_CAP_EQUITY = 0.07
 

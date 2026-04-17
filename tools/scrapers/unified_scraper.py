@@ -42,6 +42,8 @@ try:
         TOLiveScraper, UofTEventsScraper, TorontoBotanicalGardenScraper,
         BMOFieldScraper, RogersCentreScraper,
     )
+    # Manually curated on-demand / TBD experiences (222, Timeleft, ...)
+    from .manual_curated_scraper import ManualCuratedScraper
 except ImportError:
     # Allow running as standalone
     import sys
@@ -75,6 +77,8 @@ except ImportError:
         TOLiveScraper, UofTEventsScraper, TorontoBotanicalGardenScraper,
         BMOFieldScraper, RogersCentreScraper,
     )
+    # Manually curated on-demand / TBD experiences (222, Timeleft, ...)
+    from manual_curated_scraper import ManualCuratedScraper
 
 
 class UnifiedTorontoScraper:
@@ -122,6 +126,9 @@ class UnifiedTorontoScraper:
             TorontoBotanicalGardenScraper(),  # Garden events
             BMOFieldScraper(),              # TFC, concerts
             RogersCentreScraper(),          # Blue Jays, concerts
+
+            # Manually curated (on-demand / TBD experiences like 222, Timeleft)
+            ManualCuratedScraper(),
         ]
         self.seen_titles: Set[str] = set()
     

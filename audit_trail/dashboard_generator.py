@@ -3852,6 +3852,17 @@ def _get_blocked_sets() -> dict:
         _BLOCKED_SETS_CACHE['direction_triples'] = BLOCKED_DIRECTION_TRIPLES
     except Exception:
         _BLOCKED_SETS_CACHE['direction_triples'] = set()
+    # PERMANENTLY_KILLED_STRATEGIES — kept separate from BLOCKED_STRATEGIES.
+    # Active-pick gating already drops new picks from these (via
+    # _KILLED_STRATEGIES_LOWER), but the historical filter wasn't consulting
+    # this set, so old closed picks from yahoo_analyst_consensus,
+    # cta_tsmom_blend, hl_funding_fade, etc. were still polluting aggregations.
+    # OpenClaw-MiMo 2026-04-17 investigation flagged this as a P0.
+    try:
+        from audit_trail.quality_gates import PERMANENTLY_KILLED_STRATEGIES
+        _BLOCKED_SETS_CACHE['permanently_killed'] = {s.lower() for s in PERMANENTLY_KILLED_STRATEGIES}
+    except Exception:
+        _BLOCKED_SETS_CACHE['permanently_killed'] = set()
     return _BLOCKED_SETS_CACHE
 
 
@@ -3887,6 +3898,13 @@ def _is_historical_blocked_pick(pick: dict) -> bool:
     # when a strategy has edge in only one direction.
     direction = str(pick.get("direction", "") or "").upper()
     if direction and (asset_class, str(strategy), direction) in blocked['direction_triples']:
+        return True
+    # Permanently killed strategies — case-insensitive match. Active-pick
+    # gating already drops these but the historical filter needs this
+    # explicitly (OpenClaw-MiMo 2026-04-17). Includes yahoo_analyst_consensus
+    # (0% WR n=55), cta_tsmom_blend (16.7% WR forex), binance_smart_money,
+    # hl_funding_fade, winner_pattern_precursor, and many others.
+    if str(strategy).lower() in blocked['permanently_killed']:
         return True
     return False
 
