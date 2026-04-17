@@ -1,12 +1,12 @@
 """
-Polymarket Crypto Signal Generator
+Polymarket Signal Generator — Multi-Asset
 
-Strictly converts crypto-only Polymarket markets into directional signals.
-This module is intentionally conservative:
+Converts Polymarket prediction markets into directional signals across
+crypto, equities, commodities, forex, and macro events.
 
-- Only explicit crypto assets are allowed.
+Conservative filter chain:
+- Only explicit asset references (regex-matched) are allowed.
 - Only clear directional market types are allowed.
-- No generic "crypto" keyword fallback to BTC.
 - No sports, politics, weather, or ambiguous event contamination.
 """
 
@@ -56,6 +56,7 @@ PRICE_TARGET_RE = re.compile(
 )
 
 ASSET_RULES: tuple[tuple[str, tuple[re.Pattern[str], ...]], ...] = (
+    # --- Crypto ---
     ("BTCUSDT", (re.compile(r"\bbitcoin\b", re.I), re.compile(r"\bbtc\b", re.I))),
     ("ETHUSDT", (re.compile(r"\bethereum\b", re.I), re.compile(r"\beth\b", re.I))),
     ("SOLUSDT", (re.compile(r"\bsolana\b", re.I), re.compile(r"\bsol\b", re.I))),
@@ -63,12 +64,32 @@ ASSET_RULES: tuple[tuple[str, tuple[re.Pattern[str], ...]], ...] = (
     ("DOGEUSDT", (re.compile(r"\bdogecoin\b", re.I), re.compile(r"\bdoge\b", re.I))),
     ("ADAUSDT", (re.compile(r"\bcardano\b", re.I), re.compile(r"\bada\b", re.I))),
     ("BNBUSDT", (re.compile(r"\bbinance coin\b", re.I), re.compile(r"\bbnb\b", re.I))),
-    # "Avalanche" collides with sports teams. Only trust AVAX ticker.
     ("AVAXUSDT", (re.compile(r"\bavax\b", re.I),)),
     ("LINKUSDT", (re.compile(r"\bchainlink\b", re.I), re.compile(r"\blink\b", re.I))),
     ("DOTUSDT", (re.compile(r"\bpolkadot\b", re.I), re.compile(r"\bdot\b", re.I))),
     ("LTCUSDT", (re.compile(r"\blitecoin\b", re.I), re.compile(r"\bltc\b", re.I))),
     ("SUIUSDT", (re.compile(r"\bsui\b", re.I),)),
+    # --- Equities / Indices ---
+    ("SPY",  (re.compile(r"\bs&p\s*500\b", re.I), re.compile(r"\bspy\b", re.I), re.compile(r"\bspx\b", re.I))),
+    ("QQQ",  (re.compile(r"\bnasdaq\b", re.I), re.compile(r"\bqqq\b", re.I))),
+    ("AAPL", (re.compile(r"\bapple\b", re.I), re.compile(r"\baapl\b", re.I))),
+    ("TSLA", (re.compile(r"\btesla\b", re.I), re.compile(r"\btsla\b", re.I))),
+    ("NVDA", (re.compile(r"\bnvidia\b", re.I), re.compile(r"\bnvda\b", re.I))),
+    ("AMZN", (re.compile(r"\bamazon\b", re.I), re.compile(r"\bamzn\b", re.I))),
+    ("META", (re.compile(r"\bmeta\b", re.I), re.compile(r"\bfacebook\b", re.I))),
+    ("GOOGL",(re.compile(r"\bgoogle\b", re.I), re.compile(r"\bgoogl\b", re.I), re.compile(r"\balphabet\b", re.I))),
+    ("MSFT", (re.compile(r"\bmicrosoft\b", re.I), re.compile(r"\bmsft\b", re.I))),
+    # --- Commodities ---
+    ("XAUUSD", (re.compile(r"\bgold\b", re.I), re.compile(r"\bxau\b", re.I))),
+    ("XAGUSD", (re.compile(r"\bsilver\b", re.I), re.compile(r"\bxag\b", re.I))),
+    ("CLUSD",  (re.compile(r"\bcrude\s*oil\b", re.I), re.compile(r"\bwti\b", re.I), re.compile(r"\boil\s*price\b", re.I))),
+    # --- Macro / Interest Rates ---
+    ("TLT",  (re.compile(r"\bfed\s*(funds|rate)\b", re.I), re.compile(r"\binterest\s*rate\b", re.I), re.compile(r"\brate\s*cut\b", re.I), re.compile(r"\brate\s*hike\b", re.I))),
+    ("TIP",  (re.compile(r"\binflation\b", re.I), re.compile(r"\bcpi\b", re.I))),
+    # --- Forex ---
+    ("EURUSD", (re.compile(r"\beur/?usd\b", re.I), re.compile(r"\beuro\s*(vs|against)\s*(the\s*)?dollar\b", re.I))),
+    ("GBPUSD", (re.compile(r"\bgbp/?usd\b", re.I), re.compile(r"\bpound\b", re.I))),
+    ("USDJPY", (re.compile(r"\busd/?jpy\b", re.I), re.compile(r"\byen\b", re.I))),
 )
 
 
@@ -83,29 +104,59 @@ except Exception:
     except Exception:
         _fetch_price_resilient = None  # type: ignore[assignment]
 
+try:
+    from alpha_engine.config import detect_asset_class as _detect_asset_class, get_risk_params as _get_risk_params
+except Exception:
+    try:
+        from config import detect_asset_class as _detect_asset_class, get_risk_params as _get_risk_params
+    except Exception:
+        def _detect_asset_class(symbol: str) -> str:
+            return "crypto" if str(symbol).upper().endswith("USDT") else "equity"
+        def _get_risk_params(asset_class: str):
+            return (-0.03, 0.05, 14) if asset_class != "crypto" else (-0.08, 0.15, 7)
+
 
 def _fetch_price(symbol: str) -> float | None:
-    """Fetch current price using the shared failover chain, with a minimal
-    inline Binance fallback when api_failover cannot be imported at all.
+    """Fetch current price. Uses Binance failover for crypto, yfinance for
+    equities/commodities/forex.
     """
-    if _fetch_price_resilient is not None:
-        try:
-            price = _fetch_price_resilient(symbol)
-            if price and float(price) > 0:
-                return float(price)
-        except Exception:
-            logger.warning("fetch_price_resilient(%s) raised, trying inline fallback", symbol)
+    asset_class = _detect_asset_class(symbol)
 
-    # Last resort: minimal inline Binance spot fetch
-    for base in ("https://api.binance.com", "https://data-api.binance.vision"):
+    if asset_class == "crypto":
+        if _fetch_price_resilient is not None:
+            try:
+                price = _fetch_price_resilient(symbol)
+                if price and float(price) > 0:
+                    return float(price)
+            except Exception:
+                logger.warning("fetch_price_resilient(%s) raised, trying inline fallback", symbol)
+
+        for base in ("https://api.binance.com", "https://data-api.binance.vision"):
+            try:
+                data = _fetch_json(f"{base}/api/v3/ticker/price?symbol={symbol}")
+                if isinstance(data, dict) and "price" in data:
+                    p = float(data["price"])
+                    if p > 0:
+                        return p
+            except Exception:
+                continue
+    else:
+        # Non-crypto: yfinance
+        yf_map = {
+            "XAUUSD": "GC=F", "XAGUSD": "SI=F", "CLUSD": "CL=F",
+            "NGUSD": "NG=F", "TLT": "TLT", "TIP": "TIP",
+        }
+        yf_symbol = yf_map.get(symbol, symbol)
         try:
-            data = _fetch_json(f"{base}/api/v3/ticker/price?symbol={symbol}")
-            if isinstance(data, dict) and "price" in data:
-                p = float(data["price"])
-                if p > 0:
-                    return p
+            import yfinance as yf
+            ticker = yf.Ticker(yf_symbol)
+            hist = ticker.history(period="1d")
+            if not hist.empty:
+                price = float(hist["Close"].iloc[-1])
+                if price > 0:
+                    return price
         except Exception:
-            continue
+            logger.warning("yfinance price fetch failed for %s", yf_symbol)
 
     logger.warning("All price sources failed for %s — entry_price/TP/SL will be null", symbol)
     return None
@@ -117,12 +168,23 @@ def _snapshot_trade_levels(symbol: str, direction: str) -> tuple[float | None, f
         return (None, None, None)
 
     entry_price = round(float(entry_price), 8)
-    if direction == "SHORT":
-        take_profit = round(entry_price * 0.975, 8)
-        stop_loss = round(entry_price * 1.015, 8)
+    asset_class = _detect_asset_class(symbol)
+    risk = _get_risk_params(asset_class)
+
+    if risk:
+        sl_floor, tp_ceil, _ = risk
+        sl_pct = abs(sl_floor)
+        tp_pct = min(tp_ceil, sl_pct * 1.67)
     else:
-        take_profit = round(entry_price * 1.025, 8)
-        stop_loss = round(entry_price * 0.985, 8)
+        tp_pct = 0.025
+        sl_pct = 0.015
+
+    if direction == "SHORT":
+        take_profit = round(entry_price * (1 - tp_pct), 8)
+        stop_loss = round(entry_price * (1 + sl_pct), 8)
+    else:
+        take_profit = round(entry_price * (1 + tp_pct), 8)
+        stop_loss = round(entry_price * (1 - sl_pct), 8)
     return (entry_price, take_profit, stop_loss)
 
 UPDOWN_RE = re.compile(r"\bup or down\b", re.I)
@@ -633,13 +695,14 @@ def generate_polymarket_picks(markets: list[dict[str, Any]] | None = None) -> li
             data_block["velocity"] = signal.get("velocity")
 
         entry_price, take_profit, stop_loss = _snapshot_trade_levels(symbol, direction)
+        asset_class = _detect_asset_class(symbol)
 
         picks.append(
             {
                 "id": pick_id,
                 "strategy": strategy,
                 "symbol": symbol,
-                "category": "crypto",
+                "category": asset_class,
                 "signal_type": "BUY" if direction == "LONG" else "SELL",
                 "direction": direction,
                 "entry_price": entry_price,

@@ -82,8 +82,65 @@ KALSHI_CRYPTO_SERIES = {
     "KXSHIBAD":   ("SHIBUSDT", "1d"),
 }
 
+# ---------------------------------------------------------------------------
+# Non-crypto / macro series on Kalshi — (symbol, timeframe, asset_class)
+# These cover S&P 500, NASDAQ, gold, oil, and Fed/macro event markets.
+# Kalshi's API may not list all of these at any given time — the scanner
+# handles missing series gracefully (zero signals, no crash).
+# ---------------------------------------------------------------------------
+KALSHI_MACRO_SERIES: dict[str, tuple[str, str, str]] = {
+    # S&P 500 (SPY proxy)
+    "INXD":       ("SPY", "1d", "index"),
+    "INXW":       ("SPY", "1w", "index"),
+    "INXM":       ("SPY", "1M", "index"),
+    "INXY":       ("SPY", "1y", "index"),
+    "KXSPXD":     ("SPY", "1d", "index"),
+    "KXSPY":      ("SPY", "1d", "index"),
+    # NASDAQ-100 (QQQ proxy)
+    "NASD":       ("QQQ", "1d", "index"),
+    "NASW":       ("QQQ", "1w", "index"),
+    "NASM":       ("QQQ", "1M", "index"),
+    "KXNAS":      ("QQQ", "1d", "index"),
+    # Gold
+    "KXGOLD":     ("XAUUSD", "1d", "commodity"),
+    "KXGOLDD":    ("XAUUSD", "1d", "commodity"),
+    "KXGOLDW":    ("XAUUSD", "1w", "commodity"),
+    # Oil (WTI Crude)
+    "KXOIL":      ("CLUSD", "1d", "commodity"),
+    "KXOILD":     ("CLUSD", "1d", "commodity"),
+    # Fed Funds / Interest Rate (proxy: TLT for bond direction)
+    "KXFED":      ("TLT", "event", "macro"),
+    "KXRATE":     ("TLT", "event", "macro"),
+    "FEDRATE":    ("TLT", "event", "macro"),
+    # Inflation / CPI (proxy: TIP for inflation direction)
+    "KXCPI":      ("TIP", "event", "macro"),
+    "KXINFLATION":("TIP", "event", "macro"),
+    # FOMC decision (proxy: SPY — rate decisions move equities)
+    "KXFOMC":     ("SPY", "event", "macro"),
+    # Individual stocks (if Kalshi lists them)
+    "KXAAPL":     ("AAPL", "1d", "equity"),
+    "KXTSLA":     ("TSLA", "1d", "equity"),
+    "KXNVDA":     ("NVDA", "1d", "equity"),
+    "KXAMZN":     ("AMZN", "1d", "equity"),
+    "KXMETA":     ("META", "1d", "equity"),
+    "KXGOOGL":    ("GOOGL", "1d", "equity"),
+    "KXMSFT":     ("MSFT", "1d", "equity"),
+}
+
 # Timeframe priority for consensus weighting (longer timeframes = more weight)
 TF_WEIGHT = {"15m": 1, "1h": 2, "1d": 3, "1w": 4, "1M": 5, "1y": 6, "event": 2}
+
+# Import shared asset class detection
+try:
+    from alpha_engine.config import detect_asset_class as _detect_asset_class, get_risk_params as _get_risk_params
+except Exception:
+    try:
+        from config import detect_asset_class as _detect_asset_class, get_risk_params as _get_risk_params
+    except Exception:
+        def _detect_asset_class(symbol: str) -> str:
+            return "crypto" if str(symbol).upper().endswith("USDT") else "equity"
+        def _get_risk_params(asset_class: str):
+            return (-0.03, 0.05, 14) if asset_class != "crypto" else (-0.08, 0.15, 7)
 
 # ---------------------------------------------------------------------------
 # HTTP helpers
@@ -407,24 +464,41 @@ def build_mtf_consensus(symbol, series_results):
 # 4. Main signal generation
 # ---------------------------------------------------------------------------
 
-def get_kalshi_signals(symbols=None):
+def get_kalshi_signals(symbols=None, asset_classes=None):
     """
     Generate trading signals from Kalshi prediction markets.
 
-    Fetches all available Kalshi crypto series, runs MTF consensus,
-    and returns a list of high-confidence signal dicts.
+    Fetches all available Kalshi series (crypto + macro/equity), runs MTF
+    consensus, and returns a list of high-confidence signal dicts.
 
     Args:
         symbols: Optional list of symbols to filter (e.g., ['BTCUSDT', 'ETHUSDT'])
                  If None, fetches all available.
+        asset_classes: Optional set of asset classes to scan (e.g., {'crypto', 'index'}).
+                       If None, scans all asset classes.
     """
-    # Group series by symbol
+    # Group crypto series by symbol
     symbol_series = {}
+    symbol_asset_class = {}  # track asset class per symbol
     for series_ticker, (sym, tf) in KALSHI_CRYPTO_SERIES.items():
         if symbols and sym not in symbols:
             continue
+        if asset_classes and "crypto" not in asset_classes:
+            continue
         if sym not in symbol_series:
             symbol_series[sym] = []
+            symbol_asset_class[sym] = "crypto"
+        symbol_series[sym].append((series_ticker, tf))
+
+    # Group macro/equity series by symbol
+    for series_ticker, (sym, tf, ac) in KALSHI_MACRO_SERIES.items():
+        if symbols and sym not in symbols:
+            continue
+        if asset_classes and ac not in asset_classes:
+            continue
+        if sym not in symbol_series:
+            symbol_series[sym] = []
+            symbol_asset_class[sym] = ac
         symbol_series[sym].append((series_ticker, tf))
 
     all_signals = []
@@ -444,11 +518,12 @@ def get_kalshi_signals(symbols=None):
         # Build MTF consensus for this symbol
         consensus = build_mtf_consensus(symbol, symbol_results)
         if consensus:
+            consensus["asset_class"] = symbol_asset_class.get(symbol, "crypto")
             all_signals.append(consensus)
             logger.info(
-                "Kalshi %s: %s (conf=%.2f, %d/%d TFs)",
-                symbol, consensus["direction"], consensus["confidence"],
-                consensus["agreeing_tfs"], consensus["total_tfs"]
+                "Kalshi %s (%s): %s (conf=%.2f, %d/%d TFs)",
+                symbol, consensus["asset_class"], consensus["direction"],
+                consensus["confidence"], consensus["agreeing_tfs"], consensus["total_tfs"]
             )
 
     logger.info("Kalshi: generated %d consensus signals from %d symbols", len(all_signals), len(symbol_series))
@@ -470,50 +545,87 @@ except Exception:
 def _fetch_price(symbol: str):
     """Fetch current price using the shared failover chain, with a minimal
     inline Binance fallback when api_failover cannot be imported at all.
+    For non-crypto symbols, attempts yfinance as a fallback.
     Returns float price or None on failure.
     """
-    if _fetch_price_resilient is not None:
-        try:
-            price = _fetch_price_resilient(symbol)
-            if price and float(price) > 0:
-                return float(price)
-        except Exception:
-            logger.warning("fetch_price_resilient(%s) raised, trying inline fallback", symbol)
+    asset_class = _detect_asset_class(symbol)
 
-    # Last resort: minimal inline Binance spot fetch
-    for base in ("https://api.binance.com", "https://data-api.binance.vision"):
+    # For crypto, use the shared failover chain (Binance mirrors + fallbacks)
+    if asset_class == "crypto":
+        if _fetch_price_resilient is not None:
+            try:
+                price = _fetch_price_resilient(symbol)
+                if price and float(price) > 0:
+                    return float(price)
+            except Exception:
+                logger.warning("fetch_price_resilient(%s) raised, trying inline fallback", symbol)
+
+        # Last resort: minimal inline Binance spot fetch
+        for base in ("https://api.binance.com", "https://data-api.binance.vision"):
+            try:
+                data = _fetch_json(f"{base}/api/v3/ticker/price?symbol={symbol}")
+                if isinstance(data, dict) and "price" in data:
+                    p = _safe_float(data["price"])
+                    if p and p > 0:
+                        return p
+            except Exception:
+                continue
+    else:
+        # Non-crypto: try yfinance first, then Alpha Vantage-style APIs
+        yf_symbol = symbol
+        # Map common prediction market symbols to yfinance tickers
+        yf_map = {
+            "XAUUSD": "GC=F", "XAGUSD": "SI=F", "CLUSD": "CL=F",
+            "NGUSD": "NG=F", "TLT": "TLT", "TIP": "TIP",
+        }
+        if symbol in yf_map:
+            yf_symbol = yf_map[symbol]
+
         try:
-            data = _fetch_json(f"{base}/api/v3/ticker/price?symbol={symbol}")
-            if isinstance(data, dict) and "price" in data:
-                p = _safe_float(data["price"])
-                if p and p > 0:
-                    return p
+            import yfinance as yf
+            ticker = yf.Ticker(yf_symbol)
+            hist = ticker.history(period="1d")
+            if not hist.empty:
+                price = float(hist["Close"].iloc[-1])
+                if price > 0:
+                    return price
         except Exception:
-            continue
+            logger.warning("yfinance price fetch failed for %s", yf_symbol)
 
     logger.warning("All price sources failed for %s — entry_price/TP/SL will be null", symbol)
     return None
 
 
-def _derive_trade_levels(entry_price: float, direction: str, confidence: float) -> tuple:
-    """Derive TP/SL from entry price, direction, and confidence."""
+def _derive_trade_levels(entry_price: float, direction: str, confidence: float, asset_class: str = "crypto") -> tuple:
+    """Derive TP/SL from entry price, direction, confidence, and asset class."""
     if not entry_price or entry_price <= 0:
         return (None, None)
     conf = max(0.30, min(0.82, float(confidence or 0.60)))
-    tp_pct = max(0.015, 0.014 + (conf - 0.55) * 0.04)
-    sl_pct = max(0.009, tp_pct / 1.67)
+
+    # Use per-asset-class risk params from config when available
+    risk = _get_risk_params(asset_class)
+    if risk:
+        sl_floor, tp_ceil, _ = risk
+        sl_floor = abs(sl_floor)  # ensure positive
+        tp_pct = max(0.015, min(tp_ceil, 0.014 + (conf - 0.55) * 0.04))
+        sl_pct = max(sl_floor, tp_pct / 1.67)
+    else:
+        tp_pct = max(0.015, 0.014 + (conf - 0.55) * 0.04)
+        sl_pct = max(0.009, tp_pct / 1.67)
+
     if direction == "SHORT":
         return (round(entry_price * (1 - tp_pct), 8), round(entry_price * (1 + sl_pct), 8))
     return (round(entry_price * (1 + tp_pct), 8), round(entry_price * (1 - sl_pct), 8))
 
 
-def generate_kalshi_picks(symbols=None):
+def generate_kalshi_picks(symbols=None, asset_classes=None):
     """
     Generate Kalshi picks in alpha_engine standard format.
 
     Returns list of pick dicts ready for merging into active_picks.json.
+    Supports multi-asset: crypto, index, commodity, equity, macro.
     """
-    signals = get_kalshi_signals(symbols)
+    signals = get_kalshi_signals(symbols, asset_classes=asset_classes)
     now = datetime.now(timezone.utc)
     picks = []
     used_ids: set = set()
@@ -522,6 +634,7 @@ def generate_kalshi_picks(symbols=None):
         symbol = sig["symbol"]
         direction = sig["direction"]
         confidence = sig["confidence"]
+        asset_class = sig.get("asset_class", "crypto")
 
         base_id = f"kalshi_{symbol}_{direction[:1]}_{now.strftime('%Y%m%d%H%M')}"
         pick_id = base_id
@@ -535,7 +648,7 @@ def generate_kalshi_picks(symbols=None):
 
         # Fetch live price for entry/TP/SL
         entry_price = _fetch_price(symbol)
-        take_profit, stop_loss = _derive_trade_levels(entry_price, direction, confidence) if entry_price else (None, None)
+        take_profit, stop_loss = _derive_trade_levels(entry_price, direction, confidence, asset_class) if entry_price else (None, None)
         if entry_price:
             entry_price = round(entry_price, 8)
         status = "OPEN" if entry_price else "SIGNAL"
@@ -544,7 +657,7 @@ def generate_kalshi_picks(symbols=None):
             "id": pick_id,
             "strategy": "kalshi_mtf_consensus",
             "symbol": symbol,
-            "category": "crypto",
+            "category": asset_class,
             "signal_type": signal_type,
             "entry_price": entry_price,
             "entry_date": now.strftime("%Y-%m-%d"),
@@ -605,10 +718,11 @@ def main():
 
     print("=" * 70)
     print("  Kalshi Prediction Market Signals — Multi-Timeframe Consensus")
+    print("  (Crypto + Equities + Commodities + Macro)")
     print("=" * 70)
     print()
 
-    print("[1/3] Fetching Kalshi crypto series (BTC, ETH, SOL...)...")
+    print("[1/3] Fetching Kalshi crypto + macro series...")
     signals = get_kalshi_signals()
     print(f"      Generated {len(signals)} consensus signals")
     print()
@@ -617,8 +731,9 @@ def main():
         arr = "LONG " if sig["direction"] == "LONG" else "SHORT"
         agree = sig["agreeing_tfs"]
         total = sig["total_tfs"]
-        print(f"  {arr} {sig['symbol']:<12s} conf={sig['confidence']:.2f}  "
-              f"[{agree}/{total} TFs agree]  {sig['reason'][:60]}")
+        ac = sig.get("asset_class", "crypto")
+        print(f"  {arr} {sig['symbol']:<12s} [{ac:<9s}] conf={sig['confidence']:.2f}  "
+              f"[{agree}/{total} TFs agree]  {sig['reason'][:50]}")
     print()
 
     print("[2/3] Generating picks...")

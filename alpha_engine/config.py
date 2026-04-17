@@ -1807,7 +1807,6 @@ ZOMBIE_BLACKLIST = {
     "APT-USD",  # Apricot (zombie, $0.86)
 }
 
-
 # ---------------------------------------------------------------------------
 # Strategy Track Aliases — canonical name mapping for track record merging
 # When the same strategy logic appears under different names in closed vs

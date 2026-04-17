@@ -1,4 +1,4 @@
-name: Polymarket Prediction Market Signals
+name: Polymarket Prediction Market Signals (Multi-Asset)
 
 on:
   schedule:
@@ -36,12 +36,13 @@ jobs:
         # later; harmless when unused (imports are try/except-guarded).
         run: pip install requests pandas numpy yfinance
 
-      - name: Run Polymarket signal scanner
+      - name: Run Polymarket signal scanner (multi-asset)
         env:
           PYTHONPATH: ${{ github.workspace }}
         run: |
           echo "============================================"
           echo "  POLYMARKET - Prediction Market Signals"
+          echo "  Multi-Asset: Crypto + Equities + Commodities + Macro"
           echo "  $(date -u '+%Y-%m-%d %H:%M:%S UTC')"
           echo "============================================"
           python alpha_engine/polymarket_signals.py
@@ -51,11 +52,11 @@ jobs:
           echo "  POLYMARKET - Wallet Intelligence"
           python copy_trader_intel/polymarket_scraper.py
 
-      - name: Run Kalshi signals
+      - name: Run Kalshi signals (multi-asset)
         env:
           PYTHONPATH: ${{ github.workspace }}
         run: |
-          echo "  KALSHI - Multi-Timeframe Crypto Consensus"
+          echo "  KALSHI - Multi-Timeframe Consensus (Crypto + Macro + Equities)"
           python alpha_engine/kalshi_signals.py || echo "Kalshi signals failed (non-fatal)"
 
       - name: Run Prediction Market Whales
@@ -65,11 +66,11 @@ jobs:
           echo "  WHALES - Prediction Market Whale Tracker"
           python alpha_engine/prediction_market_whales.py || echo "Whale tracker failed (non-fatal)"
 
-      - name: Run Prediction Market Consensus
+      - name: Run Prediction Market Consensus (multi-asset)
         env:
           PYTHONPATH: ${{ github.workspace }}
         run: |
-          echo "  CONSENSUS - Cross-Market Aggregation"
+          echo "  CONSENSUS - Cross-Market Multi-Asset Aggregation"
           python alpha_engine/prediction_market_consensus.py || echo "Consensus failed (non-fatal)"
 
       - name: Commit results
