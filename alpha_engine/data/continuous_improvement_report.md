@@ -1,28 +1,26 @@
 # Continuous Improvement Report
 
-Generated: 2026-04-17T17:05:40.593289+00:00
+Generated: 2026-04-17T19:03:21.343767+00:00
 
 ## Topline
-- Open positions: 98
-- Price coverage: 96.94%
-- Open average PnL: 45.9341%
-- Directional correctness: 71.58%
+- Open positions: 180
+- Price coverage: 84.44%
+- Open average PnL: 5.364%
+- Directional correctness: 47.37%
 - Regime: BULLISH
 
 ## Alerts
 - [CRITICAL] PORTFOLIO_DRAWDOWN_BREACH: Paper portfolio derivatives hit 10.15% drawdown
-- [HIGH] CONFIDENCE_INVERSION: High-confidence picks are underperforming low-confidence picks (72.7% vs 100.0%)
-- [HIGH] PEER_STALE: alpha_engine data is stale (31971.6m old)
-- [HIGH] PEER_STALE: copy_trader_intel data is stale (155.7m old)
-- [HIGH] PEER_STALE: paper_trading data is stale (60264.7m old)
-- [HIGH] REGIME_SHIFT: Regime changed CHOPPY -> BULLISH while open PnL fell from 52.01% to 45.93%
-- [HIGH] STRATEGY_DECAY: forex_rsi2_mean_reversion is a rehabilitation candidate (WR 5.26%, PF 99.99, Sharpe 3.742)
-- [MEDIUM] PEER_DIRECTION_CONFLICT: Peer systems disagree on BTCUSDT ({'LONG': 5, 'SHORT': 3})
+- [HIGH] PEER_STALE: alpha_engine data is stale (32089.3m old)
+- [HIGH] PEER_STALE: copy_trader_intel data is stale (103.9m old)
+- [HIGH] PEER_STALE: paper_trading data is stale (60382.4m old)
+- [HIGH] STRATEGY_DECAY: futures_momentum is a rehabilitation candidate (WR 22.22%, PF 1.113, Sharpe 0.596)
+- [MEDIUM] PEER_DIRECTION_CONFLICT: Peer systems disagree on BTCUSDT ({'LONG': 6, 'SHORT': 4})
 
 ## Recommendations
 - tighten_risk_and_reduce_gross_exposure: Choppy regime or drawdown breach warrants smaller sizing and tighter review cadence.
 - refresh_local_monitors: Data freshness or pricing gaps need a local refresh cycle before acting on signals. (`refresh_kpis`)
-- audit_confidence_calibration: High-confidence picks are not earning their weight; calibration likely drifted. (`refresh_pick_quality`)
-- route_forex_rsi2_mean_reversion_to_mutation_or_inverse: forex_rsi2_mean_reversion is under threshold. Follow the repo policy: mutate or invert instead of disabling. (`alpha_mutation_scan`)
 - route_futures_momentum_to_mutation_or_inverse: futures_momentum is under threshold. Follow the repo policy: mutate or invert instead of disabling. (`alpha_mutation_scan`)
+- route_ml_enhanced_TRXUSDT_to_mutation_or_inverse: ml_enhanced_TRXUSDT is under threshold. Follow the repo policy: mutate or invert instead of disabling. (`alpha_mutation_scan`)
+- route_ml_enhanced_TRXUSDT_4h_D_ensemble_stack_to_mutation_or_inverse: ml_enhanced_TRXUSDT_4h_D_ensemble_stack is under threshold. Follow the repo policy: mutate or invert instead of disabling. (`alpha_mutation_scan`)
 - review_symbol_level_peer_conflicts: Conflicting peer directions can indicate regime disagreement or stale assumptions. (`refresh_portfolio_monitor`)
