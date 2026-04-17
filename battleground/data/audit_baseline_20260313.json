@@ -1,5 +1,5 @@
 {
-  "snapshot_timestamp": "2026-04-17T12:17:49.284637+00:00",
+  "snapshot_timestamp": "2026-04-17T18:21:05.709554+00:00",
   "audit_cutoff": "2026-03-13T11:30:00+00:00",
   "description": "Baseline snapshot for 7 critical fixes applied 2026-03-13",
   "fixes_applied": [
@@ -15,12 +15,12 @@
     "alpha_engine": {
       "system": "alpha_engine",
       "aggregate": {
-        "total_strategies": 15,
-        "total_closed": 516,
-        "total_wins": 116,
-        "overall_wr": 22.48,
-        "total_sl_hits": 7,
-        "sl_hit_rate": 1.36
+        "total_strategies": 222,
+        "total_closed": 8521,
+        "total_wins": 112,
+        "overall_wr": 1.31,
+        "total_sl_hits": 5,
+        "sl_hit_rate": 0.06
       },
       "before_audit": {
         "total_closed": 11,
@@ -34,34 +34,34 @@
         "sl_hit_rate": 0.0
       },
       "after_audit": {
-        "total_closed": 30,
-        "wins": 10,
-        "losses": 20,
-        "win_rate": 33.33,
-        "avg_pnl_pct": -0.0018,
-        "total_pnl_pct": -0.0551,
-        "sharpe": -1.508,
-        "sl_hit_count": 5,
-        "sl_hit_rate": 16.67
+        "total_closed": 29,
+        "wins": 20,
+        "losses": 9,
+        "win_rate": 68.97,
+        "avg_pnl_pct": 0.0024,
+        "total_pnl_pct": 0.0702,
+        "sharpe": 6.597,
+        "sl_hit_count": 3,
+        "sl_hit_rate": 10.34
       }
     },
     "kimi_scanner": {
       "system": "kimi_scanner",
       "aggregate": {
-        "total_signals": 1013,
-        "wins": 110,
-        "losses": 851,
-        "open": 52,
-        "win_rate": 11.4,
-        "avg_pnl": -0.52,
-        "total_pnl": -500.99
+        "total_signals": 1020,
+        "wins": 114,
+        "losses": 850,
+        "open": 56,
+        "win_rate": 11.8,
+        "avg_pnl": -0.47,
+        "total_pnl": -449.25
       },
       "ml": {
-        "cv_auc_mean": 0.7106,
-        "cv_auc_std": 0.0563,
-        "n_samples": 666,
+        "cv_auc_mean": 0.7011,
+        "cv_auc_std": 0.0727,
+        "n_samples": 688,
         "mode": "random_forest",
-        "trained_at": "2026-04-17T12:02:29.100784+00:00"
+        "trained_at": "2026-04-17T17:49:52.653026+00:00"
       },
       "before_audit": {
         "total": 0,
@@ -81,13 +81,13 @@
     "cross_aggregator": {
       "system": "cross_aggregator",
       "aggregate": {
-        "active_count": 74,
+        "active_count": 68,
         "closed_count": 200,
         "total": 200,
-        "wins": 104,
-        "losses": 96,
-        "wr": 52.0,
-        "avg_pnl": 1.3806
+        "wins": 112,
+        "losses": 88,
+        "wr": 56.0,
+        "avg_pnl": 0.9866
       },
       "before_audit": {
         "total": 0,
@@ -98,17 +98,17 @@
       },
       "after_audit": {
         "total": 200,
-        "wins": 104,
-        "losses": 96,
-        "wr": 52.0,
-        "avg_pnl": 1.3806
+        "wins": 112,
+        "losses": 88,
+        "wr": 56.0,
+        "avg_pnl": 0.9866
       }
     },
     "incubator": {
       "system": "incubator",
       "aggregate": {
         "active_strategies": 5,
-        "closed_count": 96
+        "closed_count": 97
       },
       "before_audit": {
         "total_closed": 0,
@@ -136,75 +136,62 @@
   },
   "strategy_detail": {
     "quan_engine_scalp": {
-      "closed": 434,
-      "wins": 96,
+      "closed": 435,
+      "wins": 97,
       "losses": 338,
-      "wr": 0.2212,
+      "wr": 0.223,
       "sl_hits": 0,
       "sl_hit_rate": 0.0,
       "exit_reasons": {
-        "TIME_EXIT": 159,
-        "SL": 205,
+        "TIME_EXIT": 158,
+        "SL": 207,
         "TP": 70
       },
-      "kelly": -0.6303,
-      "sharpe": -8.519
+      "kelly": -0.6484,
+      "sharpe": -8.526
     },
     "quan_engine_swing": {
-      "closed": 36,
+      "closed": 35,
       "wins": 11,
-      "losses": 25,
-      "wr": 0.3056,
+      "losses": 24,
+      "wr": 0.3143,
       "sl_hits": 0,
       "sl_hit_rate": 0.0,
       "exit_reasons": {
-        "TIME_EXIT": 2,
+        "TIME_EXIT": 1,
         "SL": 23,
         "TP": 11
       },
-      "kelly": 0.0194,
-      "sharpe": 0.472
+      "kelly": 0.0289,
+      "sharpe": 0.695
     },
     "quan_engine_position": {
-      "closed": 12,
+      "closed": 11,
       "wins": 0,
-      "losses": 12,
+      "losses": 11,
       "wr": 0.0,
       "sl_hits": 0,
       "sl_hit_rate": 0.0,
       "exit_reasons": {
-        "SL": 12
+        "SL": 11
       },
       "kelly": 0,
-      "sharpe": -344.806
+      "sharpe": -342.363
     },
-    "ml_enhanced_OPUSDT": {
-      "closed": 1,
+    "fx_smart_carry_trade_momentum": {
+      "closed": 2,
       "wins": 0,
-      "losses": 1,
+      "losses": 2,
       "wr": 0.0,
-      "sl_hits": 1,
+      "sl_hits": 2,
       "sl_hit_rate": 100.0,
       "exit_reasons": {
-        "SL_HIT": 1
+        "SL_HIT": 2
       },
       "kelly": 0,
       "sharpe": 0
     },
-    "ml_enhanced_WUSDT": {
-      "closed": 1,
-      "wins": 0,
-      "losses": 1,
-      "wr": 0.0,
-      "sl_hits": 1,
-      "sl_hit_rate": 100.0,
-      "exit_reasons": {
-        "SL_HIT": 1
-      },
-      "kelly": 0,
-      "sharpe": 0
-    },
-    "cot_positioning": {
+    "fx_smart_forex_rsi2_mean_reversion": {
       "closed": 1,
       "wins": 0,
       "losses": 1,
@@ -218,58 +205,55 @@
       "sharpe": 0
     },
     "forex_rsi2_mean_reversion": {
-      "closed": 16,
-      "wins": 2,
-      "losses": 14,
-      "wr": 0.125,
+      "closed": 19,
+      "wins": 1,
+      "losses": 18,
+      "wr": 0.0526,
       "sl_hits": 0,
       "sl_hit_rate": 0.0,
       "exit_reasons": {
-        "PRICE_RESOLVED": 5,
-        "FORCE_CLOSED_TOXIC": 11
-      },
-      "kelly": -1.0338,
-      "sharpe": -2.459
-    },
-    "futures_momentum": {
-      "closed": 6,
-      "wins": 3,
-      "losses": 3,
-      "wr": 0.5,
-      "sl_hits": 0,
-      "sl_hit_rate": 0.0,
-      "exit_reasons": {
-        "PRICE_RESOLVED": 3,
-        "FORCE_CLOSED_TOXIC": 3
+        "TP_HIT": 1,
+        "FORCE_CLOSED_TOXIC": 18
       },
       "kelly": 0,
-      "sharpe": 15.353
+      "sharpe": 3.742
     },
-    "stocks_rsi2_pullback": {
-      "closed": 2,
+    "futures_momentum": {
+      "closed": 8,
       "wins": 0,
-      "losses": 2,
+      "losses": 8,
       "wr": 0.0,
-      "sl_hits": 2,
-      "sl_hit_rate": 100.0,
+      "sl_hits": 0,
+      "sl_hit_rate": 0.0,
       "exit_reasons": {
-        "SL_HIT": 2
+        "FORCE_CLOSED_TOXIC": 8
       },
       "kelly": 0,
       "sharpe": 0
     },
-    "ml_enhanced_INJUSDT_1d_B_lightgbm": {
-      "closed": 1,
-      "wins": 1,
+    "prediction_market_consensus": {
+      "closed": 8,
+      "wins": 0,
+      "losses": 0,
+      "wr": 0.375,
+      "sl_hits": 0,
+      "sl_hit_rate": 0.0,
+      "exit_reasons": {},
+      "kelly": 0.0,
+      "sharpe": 0.0
+    },
+    "cta_fx_multifactor": {
+      "closed": 2,
+      "wins": 2,
       "losses": 0,
       "wr": 1.0,
       "sl_hits": 0,
       "sl_hit_rate": 0.0,
       "exit_reasons": {
-        "TIME_EXPIRY": 1
+        "TP_HIT": 2
       },
       "kelly": 0,
-      "sharpe": 0
+      "sharpe": 2510.391
     },
     "ml_enhanced_TONUSDT_4h_D_ensemble_stack": {
       "closed": 1,
@@ -285,18 +269,17 @@
       "sharpe": 0
     },
     "ml_enhanced_STRKUSDT_15m_D_ensemble_stack": {
-      "closed": 2,
-      "wins": 1,
+      "closed": 1,
+      "wins": 0,
       "losses": 1,
-      "wr": 0.5,
+      "wr": 0.0,
       "sl_hits": 1,
-      "sl_hit_rate": 50.0,
+      "sl_hit_rate": 100.0,
       "exit_reasons": {
-        "SL_HIT": 1,
-        "TP_HIT": 1
+        "SL_HIT": 1
       },
-      "kelly": -0.1547,
-      "sharpe": -2.127
+      "kelly": 0,
+      "sharpe": 0
     },
     "ml_enhanced_JTOUSDT_1d_B_lightgbm": {
       "closed": 1,
@@ -324,18 +307,2304 @@
       "kelly": 0,
       "sharpe": 0
     },
-    "prediction_market_consensus": {
-      "closed": 1,
-      "wins": 1,
+    "macd_crossover": {
+      "closed": 89,
+      "wins": 0,
+      "losses": 0,
+      "wr": 0.1236,
+      "sl_hits": 0,
+      "sl_hit_rate": 0.0,
+      "exit_reasons": {},
+      "kelly": 0.0,
+      "sharpe": 0.0
+    },
+    "volume_spike_breakout": {
+      "closed": 253,
+      "wins": 0,
+      "losses": 0,
+      "wr": 0.0158,
+      "sl_hits": 0,
+      "sl_hit_rate": 0.0,
+      "exit_reasons": {},
+      "kelly": 0.0,
+      "sharpe": 0.0
+    },
+    "rsi_bounce": {
+      "closed": 60,
+      "wins": 0,
+      "losses": 0,
+      "wr": 0.1,
+      "sl_hits": 0,
+      "sl_hit_rate": 0.0,
+      "exit_reasons": {},
+      "kelly": 0.0,
+      "sharpe": 0.0
+    },
+    "rsi_overbought": {
+      "closed": 40,
+      "wins": 0,
+      "losses": 0,
+      "wr": 0.075,
+      "sl_hits": 0,
+      "sl_hit_rate": 0.0,
+      "exit_reasons": {},
+      "kelly": 0.0,
+      "sharpe": 0.0
+    },
+    "stochrsi_macd_combo": {
+      "closed": 40,
+      "wins": 0,
+      "losses": 0,
+      "wr": 0.0,
+      "sl_hits": 0,
+      "sl_hit_rate": 0.0,
+      "exit_reasons": {},
+      "kelly": 0.0,
+      "sharpe": 0.0
+    },
+    "macd_rsi_confluence": {
+      "closed": 147,
+      "wins": 0,
+      "losses": 0,
+      "wr": 0.068,
+      "sl_hits": 0,
+      "sl_hit_rate": 0.0,
+      "exit_reasons": {},
+      "kelly": 0.0,
+      "sharpe": 0.0
+    },
+    "evolutionary_regime_engine": {
+      "closed": 9,
+      "wins": 0,
+      "losses": 0,
+      "wr": 0.2222,
+      "sl_hits": 0,
+      "sl_hit_rate": 0.0,
+      "exit_reasons": {},
+      "kelly": 0.0,
+      "sharpe": 0.0
+    },
+    "keltner_compression_breakout": {
+      "closed": 3,
+      "wins": 0,
+      "losses": 0,
+      "wr": 0.3333,
+      "sl_hits": 0,
+      "sl_hit_rate": 0.0,
+      "exit_reasons": {},
+      "kelly": 0.0,
+      "sharpe": 0.0
+    },
+    "williams_r_sma_oscillator": {
+      "closed": 3,
+      "wins": 0,
+      "losses": 0,
+      "wr": 0.6667,
+      "sl_hits": 0,
+      "sl_hit_rate": 0.0,
+      "exit_reasons": {},
+      "kelly": 0.0,
+      "sharpe": 0.0
+    },
+    "regime_aware_independent": {
+      "closed": 3,
+      "wins": 0,
+      "losses": 0,
+      "wr": 0.0,
+      "sl_hits": 0,
+      "sl_hit_rate": 0.0,
+      "exit_reasons": {},
+      "kelly": 0.0,
+      "sharpe": 0.0
+    },
+    "data_first_scanner_follow": {
+      "closed": 3,
+      "wins": 0,
+      "losses": 0,
+      "wr": 0.3333,
+      "sl_hits": 0,
+      "sl_hit_rate": 0.0,
+      "exit_reasons": {},
+      "kelly": 0.0,
+      "sharpe": 0.0
+    },
+    "tight_tp_precision": {
+      "closed": 3,
+      "wins": 0,
+      "losses": 0,
+      "wr": 0.3333,
+      "sl_hits": 0,
+      "sl_hit_rate": 0.0,
+      "exit_reasons": {},
+      "kelly": 0.0,
+      "sharpe": 0.0
+    },
+    "tight_tp_precision_long": {
+      "closed": 3,
+      "wins": 0,
+      "losses": 0,
+      "wr": 0.6667,
+      "sl_hits": 0,
+      "sl_hit_rate": 0.0,
+      "exit_reasons": {},
+      "kelly": 0.0,
+      "sharpe": 0.0
+    },
+    "chatgpt_combined_v1 (super)": {
+      "closed": 4,
+      "wins": 0,
       "losses": 0,
       "wr": 1.0,
       "sl_hits": 0,
       "sl_hit_rate": 0.0,
-      "exit_reasons": {
-        "TP_HIT": 1
-      },
-      "kelly": 0,
-      "sharpe": 0
+      "exit_reasons": {},
+      "kelly": 0.0,
+      "sharpe": 0.0
+    },
+    "chatgpt_combined_v1 (strong)": {
+      "closed": 8,
+      "wins": 0,
+      "losses": 0,
+      "wr": 0.75,
+      "sl_hits": 0,
+      "sl_hit_rate": 0.0,
+      "exit_reasons": {},
+      "kelly": 0.0,
+      "sharpe": 0.0
+    },
+    "claude_ml_conservative_mut": {
+      "closed": 24,
+      "wins": 0,
+      "losses": 0,
+      "wr": 0.25,
+      "sl_hits": 0,
+      "sl_hit_rate": 0.0,
+      "exit_reasons": {},
+      "kelly": 0.0,
+      "sharpe": 0.0
+    },
+    "claude_ml_moderate_mut": {
+      "closed": 130,
+      "wins": 0,
+      "losses": 0,
+      "wr": 0.4692,
+      "sl_hits": 0,
+      "sl_hit_rate": 0.0,
+      "exit_reasons": {},
+      "kelly": 0.0,
+      "sharpe": 0.0
+    },
+    "unknown": {
+      "closed": 1525,
+      "wins": 0,
+      "losses": 0,
+      "wr": 0.5777,
+      "sl_hits": 0,
+      "sl_hit_rate": 0.0,
+      "exit_reasons": {},
+      "kelly": 0.0,
+      "sharpe": 0.0
+    },
+    "rl_ppo_agent": {
+      "closed": 5,
+      "wins": 0,
+      "losses": 0,
+      "wr": 0.6,
+      "sl_hits": 0,
+      "sl_hit_rate": 0.0,
+      "exit_reasons": {},
+      "kelly": 0.0,
+      "sharpe": 0.0
+    },
+    "signal_engine_no_premium_mut": {
+      "closed": 5,
+      "wins": 0,
+      "losses": 0,
+      "wr": 0.2,
+      "sl_hits": 0,
+      "sl_hit_rate": 0.0,
+      "exit_reasons": {},
+      "kelly": 0.0,
+      "sharpe": 0.0
+    },
+    "signal_engine_wide_net_mut": {
+      "closed": 16,
+      "wins": 0,
+      "losses": 0,
+      "wr": 0.125,
+      "sl_hits": 0,
+      "sl_hit_rate": 0.0,
+      "exit_reasons": {},
+      "kelly": 0.0,
+      "sharpe": 0.0
+    },
+    "enhanced_ml_A_xgboost": {
+      "closed": 510,
+      "wins": 0,
+      "losses": 0,
+      "wr": 0.3,
+      "sl_hits": 0,
+      "sl_hit_rate": 0.0,
+      "exit_reasons": {},
+      "kelly": 0.0,
+      "sharpe": 0.0
+    },
+    "ensemble": {
+      "closed": 6,
+      "wins": 0,
+      "losses": 0,
+      "wr": 0.6667,
+      "sl_hits": 0,
+      "sl_hit_rate": 0.0,
+      "exit_reasons": {},
+      "kelly": 0.0,
+      "sharpe": 0.0
+    },
+    "st_bb_squeeze_expansion": {
+      "closed": 186,
+      "wins": 0,
+      "losses": 0,
+      "wr": 0.2903,
+      "sl_hits": 0,
+      "sl_hit_rate": 0.0,
+      "exit_reasons": {},
+      "kelly": 0.0,
+      "sharpe": 0.0
+    },
+    "widened_tp_momentum_carry": {
+      "closed": 17,
+      "wins": 0,
+      "losses": 0,
+      "wr": 0.3529,
+      "sl_hits": 0,
+      "sl_hit_rate": 0.0,
+      "exit_reasons": {},
+      "kelly": 0.0,
+      "sharpe": 0.0
+    },
+    "sr_breakout_retest": {
+      "closed": 6,
+      "wins": 0,
+      "losses": 0,
+      "wr": 0.1667,
+      "sl_hits": 0,
+      "sl_hit_rate": 0.0,
+      "exit_reasons": {},
+      "kelly": 0.0,
+      "sharpe": 0.0
+    },
+    "options_25delta_skew": {
+      "closed": 5,
+      "wins": 0,
+      "losses": 0,
+      "wr": 1.0,
+      "sl_hits": 0,
+      "sl_hit_rate": 0.0,
+      "exit_reasons": {},
+      "kelly": 0.0,
+      "sharpe": 0.0
+    },
+    "entropy_regime_breakout": {
+      "closed": 9,
+      "wins": 0,
+      "losses": 0,
+      "wr": 0.4444,
+      "sl_hits": 0,
+      "sl_hit_rate": 0.0,
+      "exit_reasons": {},
+      "kelly": 0.0,
+      "sharpe": 0.0
+    },
+    "volume_profile_poc_reversion": {
+      "closed": 7,
+      "wins": 0,
+      "losses": 0,
+      "wr": 0.4286,
+      "sl_hits": 0,
+      "sl_hit_rate": 0.0,
+      "exit_reasons": {},
+      "kelly": 0.0,
+      "sharpe": 0.0
+    },
+    "swing_structure": {
+      "closed": 8,
+      "wins": 0,
+      "losses": 0,
+      "wr": 0.75,
+      "sl_hits": 0,
+      "sl_hit_rate": 0.0,
+      "exit_reasons": {},
+      "kelly": 0.0,
+      "sharpe": 0.0
+    },
+    "proven_propfirm_conservative": {
+      "closed": 13,
+      "wins": 0,
+      "losses": 0,
+      "wr": 0.1538,
+      "sl_hits": 0,
+      "sl_hit_rate": 0.0,
+      "exit_reasons": {},
+      "kelly": 0.0,
+      "sharpe": 0.0
+    },
+    "ttm_squeeze": {
+      "closed": 7,
+      "wins": 0,
+      "losses": 0,
+      "wr": 0.0,
+      "sl_hits": 0,
+      "sl_hit_rate": 0.0,
+      "exit_reasons": {},
+      "kelly": 0.0,
+      "sharpe": 0.0
+    },
+    "ml_enhanced_FETUSDT_1d_B_lightgbm": {
+      "closed": 3,
+      "wins": 0,
+      "losses": 0,
+      "wr": 0.3333,
+      "sl_hits": 0,
+      "sl_hit_rate": 0.0,
+      "exit_reasons": {},
+      "kelly": 0.0,
+      "sharpe": 0.0
+    },
+    "leap_elliott_impulse": {
+      "closed": 8,
+      "wins": 0,
+      "losses": 0,
+      "wr": 0.375,
+      "sl_hits": 0,
+      "sl_hit_rate": 0.0,
+      "exit_reasons": {},
+      "kelly": 0.0,
+      "sharpe": 0.0
+    },
+    "kimi_lgbm_features": {
+      "closed": 5,
+      "wins": 0,
+      "losses": 0,
+      "wr": 0.0,
+      "sl_hits": 0,
+      "sl_hit_rate": 0.0,
+      "exit_reasons": {},
+      "kelly": 0.0,
+      "sharpe": 0.0
+    },
+    "corr_kama_adaptive": {
+      "closed": 4,
+      "wins": 0,
+      "losses": 0,
+      "wr": 0.0,
+      "sl_hits": 0,
+      "sl_hit_rate": 0.0,
+      "exit_reasons": {},
+      "kelly": 0.0,
+      "sharpe": 0.0
+    },
+    "irb_hoffman": {
+      "closed": 5,
+      "wins": 0,
+      "losses": 0,
+      "wr": 0.0,
+      "sl_hits": 0,
+      "sl_hit_rate": 0.0,
+      "exit_reasons": {},
+      "kelly": 0.0,
+      "sharpe": 0.0
+    },
+    "GPX_Gen10_2a4b0b": {
+      "closed": 8,
+      "wins": 0,
+      "losses": 0,
+      "wr": 0.0,
+      "sl_hits": 0,
+      "sl_hit_rate": 0.0,
+      "exit_reasons": {},
+      "kelly": 0.0,
+      "sharpe": 0.0
+    },
+    "GPM_Gen10_16158d": {
+      "closed": 5,
+      "wins": 0,
+      "losses": 0,
+      "wr": 0.6,
+      "sl_hits": 0,
+      "sl_hit_rate": 0.0,
+      "exit_reasons": {},
+      "kelly": 0.0,
+      "sharpe": 0.0
+    },
+    "GPX_Gen14_da88cc": {
+      "closed": 5,
+      "wins": 0,
+      "losses": 0,
+      "wr": 0.0,
+      "sl_hits": 0,
+      "sl_hit_rate": 0.0,
+      "exit_reasons": {},
+      "kelly": 0.0,
+      "sharpe": 0.0
+    },
+    "macd_classic_crossover": {
+      "closed": 4,
+      "wins": 0,
+      "losses": 0,
+      "wr": 0.0,
+      "sl_hits": 0,
+      "sl_hit_rate": 0.0,
+      "exit_reasons": {},
+      "kelly": 0.0,
+      "sharpe": 0.0
+    },
+    "Revival_Mutated_funding_rate_carry_BTCUSDT": {
+      "closed": 4,
+      "wins": 0,
+      "losses": 0,
+      "wr": 1.0,
+      "sl_hits": 0,
+      "sl_hit_rate": 0.0,
+      "exit_reasons": {},
+      "kelly": 0.0,
+      "sharpe": 0.0
+    },
+    "Revival_Mutated_funding_rate_carry_ETHUSDT": {
+      "closed": 6,
+      "wins": 0,
+      "losses": 0,
+      "wr": 1.0,
+      "sl_hits": 0,
+      "sl_hit_rate": 0.0,
+      "exit_reasons": {},
+      "kelly": 0.0,
+      "sharpe": 0.0
+    },
+    "Revival_Mutated_ensemble": {
+      "closed": 4,
+      "wins": 0,
+      "losses": 0,
+      "wr": 1.0,
+      "sl_hits": 0,
+      "sl_hit_rate": 0.0,
+      "exit_reasons": {},
+      "kelly": 0.0,
+      "sharpe": 0.0
+    },
+    "Revival_Mutated_unknown": {
+      "closed": 10,
+      "wins": 0,
+      "losses": 0,
+      "wr": 0.5,
+      "sl_hits": 0,
+      "sl_hit_rate": 0.0,
+      "exit_reasons": {},
+      "kelly": 0.0,
+      "sharpe": 0.0
+    },
+    "Revival_Mutated_pure_sr_breakout_ETHUSDT": {
+      "closed": 4,
+      "wins": 0,
+      "losses": 0,
+      "wr": 1.0,
+      "sl_hits": 0,
+      "sl_hit_rate": 0.0,
+      "exit_reasons": {},
+      "kelly": 0.0,
+      "sharpe": 0.0
+    },
+    "Revival_Mutated_irb_hoffman": {
+      "closed": 4,
+      "wins": 0,
+      "losses": 0,
+      "wr": 1.0,
+      "sl_hits": 0,
+      "sl_hit_rate": 0.0,
+      "exit_reasons": {},
+      "kelly": 0.0,
+      "sharpe": 0.0
+    },
+    "Revival_Mutated_crypto_keltner_compression_expansion_v1": {
+      "closed": 4,
+      "wins": 0,
+      "losses": 0,
+      "wr": 1.0,
+      "sl_hits": 0,
+      "sl_hit_rate": 0.0,
+      "exit_reasons": {},
+      "kelly": 0.0,
+      "sharpe": 0.0
+    },
+    "Revival_Mutated_regime_xgboost_BTCUSDT": {
+      "closed": 4,
+      "wins": 0,
+      "losses": 0,
+      "wr": 0.5,
+      "sl_hits": 0,
+      "sl_hit_rate": 0.0,
+      "exit_reasons": {},
+      "kelly": 0.0,
+      "sharpe": 0.0
+    },
+    "Revival_Mutated_regime_xgboost_ETHUSDT": {
+      "closed": 4,
+      "wins": 0,
+      "losses": 0,
+      "wr": 0.5,
+      "sl_hits": 0,
+      "sl_hit_rate": 0.0,
+      "exit_reasons": {},
+      "kelly": 0.0,
+      "sharpe": 0.0
+    },
+    "Revival_Mutated_deep_learn_ensemble_ETHUSDT": {
+      "closed": 4,
+      "wins": 0,
+      "losses": 0,
+      "wr": 0.5,
+      "sl_hits": 0,
+      "sl_hit_rate": 0.0,
+      "exit_reasons": {},
+      "kelly": 0.0,
+      "sharpe": 0.0
+    },
+    "Revival_Mutated_deep_learn_ensemble_SOLUSDT": {
+      "closed": 6,
+      "wins": 0,
+      "losses": 0,
+      "wr": 0.5,
+      "sl_hits": 0,
+      "sl_hit_rate": 0.0,
+      "exit_reasons": {},
+      "kelly": 0.0,
+      "sharpe": 0.0
+    },
+    "Revival_Mutated_gainer_momentum_ETHUSDT": {
+      "closed": 4,
+      "wins": 0,
+      "losses": 0,
+      "wr": 0.5,
+      "sl_hits": 0,
+      "sl_hit_rate": 0.0,
+      "exit_reasons": {},
+      "kelly": 0.0,
+      "sharpe": 0.0
+    },
+    "macd-momentum": {
+      "closed": 6,
+      "wins": 0,
+      "losses": 0,
+      "wr": 0.0,
+      "sl_hits": 0,
+      "sl_hit_rate": 0.0,
+      "exit_reasons": {},
+      "kelly": 0.0,
+      "sharpe": 0.0
+    },
+    "luxalgo_confluence": {
+      "closed": 1109,
+      "wins": 0,
+      "losses": 0,
+      "wr": 0.4292,
+      "sl_hits": 0,
+      "sl_hit_rate": 0.0,
+      "exit_reasons": {},
+      "kelly": 0.0,
+      "sharpe": 0.0
+    },
+    "Consecutive Beats": {
+      "closed": 15,
+      "wins": 0,
+      "losses": 0,
+      "wr": 0.2667,
+      "sl_hits": 0,
+      "sl_hit_rate": 0.0,
+      "exit_reasons": {},
+      "kelly": 0.0,
+      "sharpe": 0.0
+    },
+    "Short-Term Reversal": {
+      "closed": 6,
+      "wins": 0,
+      "losses": 0,
+      "wr": 0.5,
+      "sl_hits": 0,
+      "sl_hit_rate": 0.0,
+      "exit_reasons": {},
+      "kelly": 0.0,
+      "sharpe": 0.0
+    },
+    "MomentumEMA": {
+      "closed": 43,
+      "wins": 0,
+      "losses": 0,
+      "wr": 0.6047,
+      "sl_hits": 0,
+      "sl_hit_rate": 0.0,
+      "exit_reasons": {},
+      "kelly": 0.0,
+      "sharpe": 0.0
+    },
+    "MeanReversionBB": {
+      "closed": 111,
+      "wins": 0,
+      "losses": 0,
+      "wr": 0.5586,
+      "sl_hits": 0,
+      "sl_hit_rate": 0.0,
+      "exit_reasons": {},
+      "kelly": 0.0,
+      "sharpe": 0.0
+    },
+    "signal_engine_momentum_mut": {
+      "closed": 33,
+      "wins": 0,
+      "losses": 0,
+      "wr": 0.4242,
+      "sl_hits": 0,
+      "sl_hit_rate": 0.0,
+      "exit_reasons": {},
+      "kelly": 0.0,
+      "sharpe": 0.0
+    },
+    "gainer_momentum_streak_mut": {
+      "closed": 4,
+      "wins": 0,
+      "losses": 0,
+      "wr": 0.25,
+      "sl_hits": 0,
+      "sl_hit_rate": 0.0,
+      "exit_reasons": {},
+      "kelly": 0.0,
+      "sharpe": 0.0
+    },
+    "gainer_compression_relaxed_mut": {
+      "closed": 27,
+      "wins": 0,
+      "losses": 0,
+      "wr": 0.5556,
+      "sl_hits": 0,
+      "sl_hit_rate": 0.0,
+      "exit_reasons": {},
+      "kelly": 0.0,
+      "sharpe": 0.0
+    },
+    "Bollinger MR": {
+      "closed": 6,
+      "wins": 0,
+      "losses": 0,
+      "wr": 1.0,
+      "sl_hits": 0,
+      "sl_hit_rate": 0.0,
+      "exit_reasons": {},
+      "kelly": 0.0,
+      "sharpe": 0.0
+    },
+    "keltner_expansion_continuation": {
+      "closed": 3,
+      "wins": 0,
+      "losses": 0,
+      "wr": 0.3333,
+      "sl_hits": 0,
+      "sl_hit_rate": 0.0,
+      "exit_reasons": {},
+      "kelly": 0.0,
+      "sharpe": 0.0
+    },
+    "autocorrelation_exploiter": {
+      "closed": 21,
+      "wins": 0,
+      "losses": 0,
+      "wr": 0.1429,
+      "sl_hits": 0,
+      "sl_hit_rate": 0.0,
+      "exit_reasons": {},
+      "kelly": 0.0,
+      "sharpe": 0.0
+    },
+    "Earnings Drift": {
+      "closed": 14,
+      "wins": 0,
+      "losses": 0,
+      "wr": 0.2857,
+      "sl_hits": 0,
+      "sl_hit_rate": 0.0,
+      "exit_reasons": {},
+      "kelly": 0.0,
+      "sharpe": 0.0
+    },
+    "williams_r_oversold_recovery": {
+      "closed": 3,
+      "wins": 0,
+      "losses": 0,
+      "wr": 0.3333,
+      "sl_hits": 0,
+      "sl_hit_rate": 0.0,
+      "exit_reasons": {},
+      "kelly": 0.0,
+      "sharpe": 0.0
+    },
+    "kalman_filter_trend": {
+      "closed": 16,
+      "wins": 0,
+      "losses": 0,
+      "wr": 0.1875,
+      "sl_hits": 0,
+      "sl_hit_rate": 0.0,
+      "exit_reasons": {},
+      "kelly": 0.0,
+      "sharpe": 0.0
+    },
+    "bollinger_keltner_squeeze_breakout": {
+      "closed": 13,
+      "wins": 0,
+      "losses": 0,
+      "wr": 0.1538,
+      "sl_hits": 0,
+      "sl_hit_rate": 0.0,
+      "exit_reasons": {},
+      "kelly": 0.0,
+      "sharpe": 0.0
+    },
+    "cyclic_momentum_stack": {
+      "closed": 6,
+      "wins": 0,
+      "losses": 0,
+      "wr": 0.0,
+      "sl_hits": 0,
+      "sl_hit_rate": 0.0,
+      "exit_reasons": {},
+      "kelly": 0.0,
+      "sharpe": 0.0
+    },
+    "cyclic_momentum_adaptive": {
+      "closed": 11,
+      "wins": 0,
+      "losses": 0,
+      "wr": 0.0,
+      "sl_hits": 0,
+      "sl_hit_rate": 0.0,
+      "exit_reasons": {},
+      "kelly": 0.0,
+      "sharpe": 0.0
+    },
+    "incubator_gainer": {
+      "closed": 11,
+      "wins": 0,
+      "losses": 0,
+      "wr": 0.0909,
+      "sl_hits": 0,
+      "sl_hit_rate": 0.0,
+      "exit_reasons": {},
+      "kelly": 0.0,
+      "sharpe": 0.0
+    },
+    "MACD Momentum": {
+      "closed": 14,
+      "wins": 0,
+      "losses": 0,
+      "wr": 0.2143,
+      "sl_hits": 0,
+      "sl_hit_rate": 0.0,
+      "exit_reasons": {},
+      "kelly": 0.0,
+      "sharpe": 0.0
+    },
+    "st_multi_day_momentum": {
+      "closed": 169,
+      "wins": 0,
+      "losses": 0,
+      "wr": 0.5621,
+      "sl_hits": 0,
+      "sl_hit_rate": 0.0,
+      "exit_reasons": {},
+      "kelly": 0.0,
+      "sharpe": 0.0
+    },
+    "keltner_compression_expansion_sol_v1": {
+      "closed": 6,
+      "wins": 0,
+      "losses": 0,
+      "wr": 0.0,
+      "sl_hits": 0,
+      "sl_hit_rate": 0.0,
+      "exit_reasons": {},
+      "kelly": 0.0,
+      "sharpe": 0.0
+    },
+    "kimi_funding_arb_relaxed_mut": {
+      "closed": 22,
+      "wins": 0,
+      "losses": 0,
+      "wr": 0.0455,
+      "sl_hits": 0,
+      "sl_hit_rate": 0.0,
+      "exit_reasons": {},
+      "kelly": 0.0,
+      "sharpe": 0.0
+    },
+    "Bollinger Squeeze Breakout": {
+      "closed": 5,
+      "wins": 0,
+      "losses": 0,
+      "wr": 0.0,
+      "sl_hits": 0,
+      "sl_hit_rate": 0.0,
+      "exit_reasons": {},
+      "kelly": 0.0,
+      "sharpe": 0.0
+    },
+    "Extreme Fear Contrarian Buy": {
+      "closed": 72,
+      "wins": 0,
+      "losses": 0,
+      "wr": 0.6806,
+      "sl_hits": 0,
+      "sl_hit_rate": 0.0,
+      "exit_reasons": {},
+      "kelly": 0.0,
+      "sharpe": 0.0
+    },
+    "ML Ranker": {
+      "closed": 7,
+      "wins": 0,
+      "losses": 0,
+      "wr": 0.1429,
+      "sl_hits": 0,
+      "sl_hit_rate": 0.0,
+      "exit_reasons": {},
+      "kelly": 0.0,
+      "sharpe": 0.0
+    },
+    "crypto_keltner_compression_expansion_v1": {
+      "closed": 5,
+      "wins": 0,
+      "losses": 0,
+      "wr": 0.2,
+      "sl_hits": 0,
+      "sl_hit_rate": 0.0,
+      "exit_reasons": {},
+      "kelly": 0.0,
+      "sharpe": 0.0
+    },
+    "battleground_vwap_1h_mut": {
+      "closed": 42,
+      "wins": 0,
+      "losses": 0,
+      "wr": 0.5238,
+      "sl_hits": 0,
+      "sl_hit_rate": 0.0,
+      "exit_reasons": {},
+      "kelly": 0.0,
+      "sharpe": 0.0
+    },
+    "volume-spike-scout": {
+      "closed": 4,
+      "wins": 0,
+      "losses": 0,
+      "wr": 0.0,
+      "sl_hits": 0,
+      "sl_hit_rate": 0.0,
+      "exit_reasons": {},
+      "kelly": 0.0,
+      "sharpe": 0.0
+    },
+    "Meta Learner": {
+      "closed": 7,
+      "wins": 0,
+      "losses": 0,
+      "wr": 0.1429,
+      "sl_hits": 0,
+      "sl_hit_rate": 0.0,
+      "exit_reasons": {},
+      "kelly": 0.0,
+      "sharpe": 0.0
+    },
+    "fractal_sr_bounce": {
+      "closed": 29,
+      "wins": 0,
+      "losses": 0,
+      "wr": 0.5172,
+      "sl_hits": 0,
+      "sl_hit_rate": 0.0,
+      "exit_reasons": {},
+      "kelly": 0.0,
+      "sharpe": 0.0
+    },
+    "momentum_catcher": {
+      "closed": 3,
+      "wins": 0,
+      "losses": 0,
+      "wr": 0.0,
+      "sl_hits": 0,
+      "sl_hit_rate": 0.0,
+      "exit_reasons": {},
+      "kelly": 0.0,
+      "sharpe": 0.0
+    },
+    "winner_pattern_precursor": {
+      "closed": 9,
+      "wins": 0,
+      "losses": 0,
+      "wr": 0.5556,
+      "sl_hits": 0,
+      "sl_hit_rate": 0.0,
+      "exit_reasons": {},
+      "kelly": 0.0,
+      "sharpe": 0.0
+    },
+    "Volume Spike Scout": {
+      "closed": 5,
+      "wins": 0,
+      "losses": 0,
+      "wr": 0.0,
+      "sl_hits": 0,
+      "sl_hit_rate": 0.0,
+      "exit_reasons": {},
+      "kelly": 0.0,
+      "sharpe": 0.0
+    },
+    "st_obv_support_divergence": {
+      "closed": 390,
+      "wins": 0,
+      "losses": 0,
+      "wr": 0.6487,
+      "sl_hits": 0,
+      "sl_hit_rate": 0.0,
+      "exit_reasons": {},
+      "kelly": 0.0,
+      "sharpe": 0.0
+    },
+    "copy_hl_NMTD_25M": {
+      "closed": 13,
+      "wins": 0,
+      "losses": 0,
+      "wr": 0.5385,
+      "sl_hits": 0,
+      "sl_hit_rate": 0.0,
+      "exit_reasons": {},
+      "kelly": 0.0,
+      "sharpe": 0.0
+    },
+    "copy_hl_lb_None": {
+      "closed": 8,
+      "wins": 0,
+      "losses": 0,
+      "wr": 0.25,
+      "sl_hits": 0,
+      "sl_hit_rate": 0.0,
+      "exit_reasons": {},
+      "kelly": 0.0,
+      "sharpe": 0.0
+    },
+    "clone_hl_copy_whale_433roi": {
+      "closed": 6,
+      "wins": 0,
+      "losses": 0,
+      "wr": 0.0,
+      "sl_hits": 0,
+      "sl_hit_rate": 0.0,
+      "exit_reasons": {},
+      "kelly": 0.0,
+      "sharpe": 0.0
+    },
+    "clone_hl_copy_PensionFund_24M": {
+      "closed": 21,
+      "wins": 0,
+      "losses": 0,
+      "wr": 0.2381,
+      "sl_hits": 0,
+      "sl_hit_rate": 0.0,
+      "exit_reasons": {},
+      "kelly": 0.0,
+      "sharpe": 0.0
+    },
+    "clone_hl_copy_lb_None": {
+      "closed": 42,
+      "wins": 0,
+      "losses": 0,
+      "wr": 0.4048,
+      "sl_hits": 0,
+      "sl_hit_rate": 0.0,
+      "exit_reasons": {},
+      "kelly": 0.0,
+      "sharpe": 0.0
+    },
+    "clone_hl_copy_ABC_41M": {
+      "closed": 9,
+      "wins": 0,
+      "losses": 0,
+      "wr": 0.3333,
+      "sl_hits": 0,
+      "sl_hit_rate": 0.0,
+      "exit_reasons": {},
+      "kelly": 0.0,
+      "sharpe": 0.0
+    },
+    "clone_hl_copy_whale_13M_new": {
+      "closed": 3,
+      "wins": 0,
+      "losses": 0,
+      "wr": 1.0,
+      "sl_hits": 0,
+      "sl_hit_rate": 0.0,
+      "exit_reasons": {},
+      "kelly": 0.0,
+      "sharpe": 0.0
+    },
+    "clone_hl_copy_Auros_66M": {
+      "closed": 31,
+      "wins": 0,
+      "losses": 0,
+      "wr": 0.3226,
+      "sl_hits": 0,
+      "sl_hit_rate": 0.0,
+      "exit_reasons": {},
+      "kelly": 0.0,
+      "sharpe": 0.0
+    },
+    "hs_NMTD_25M": {
+      "closed": 5,
+      "wins": 0,
+      "losses": 0,
+      "wr": 0.8,
+      "sl_hits": 0,
+      "sl_hit_rate": 0.0,
+      "exit_reasons": {},
+      "kelly": 0.0,
+      "sharpe": 0.0
+    },
+    "hs_lb_None": {
+      "closed": 27,
+      "wins": 0,
+      "losses": 0,
+      "wr": 0.6296,
+      "sl_hits": 0,
+      "sl_hit_rate": 0.0,
+      "exit_reasons": {},
+      "kelly": 0.0,
+      "sharpe": 0.0
+    },
+    "proven_tsmom_momentum": {
+      "closed": 10,
+      "wins": 0,
+      "losses": 0,
+      "wr": 0.3,
+      "sl_hits": 0,
+      "sl_hit_rate": 0.0,
+      "exit_reasons": {},
+      "kelly": 0.0,
+      "sharpe": 0.0
+    },
+    "st_rsi_momentum_confluence": {
+      "closed": 364,
+      "wins": 0,
+      "losses": 0,
+      "wr": 0.4505,
+      "sl_hits": 0,
+      "sl_hit_rate": 0.0,
+      "exit_reasons": {},
+      "kelly": 0.0,
+      "sharpe": 0.0
+    },
+    "copy_hl_whale_24.5M": {
+      "closed": 16,
+      "wins": 0,
+      "losses": 0,
+      "wr": 0.6875,
+      "sl_hits": 0,
+      "sl_hit_rate": 0.0,
+      "exit_reasons": {},
+      "kelly": 0.0,
+      "sharpe": 0.0
+    },
+    "hs_whale_433roi": {
+      "closed": 4,
+      "wins": 0,
+      "losses": 0,
+      "wr": 0.0,
+      "sl_hits": 0,
+      "sl_hit_rate": 0.0,
+      "exit_reasons": {},
+      "kelly": 0.0,
+      "sharpe": 0.0
+    },
+    "hs_PensionFund_24M": {
+      "closed": 11,
+      "wins": 0,
+      "losses": 0,
+      "wr": 0.1818,
+      "sl_hits": 0,
+      "sl_hit_rate": 0.0,
+      "exit_reasons": {},
+      "kelly": 0.0,
+      "sharpe": 0.0
+    },
+    "hs_Auros_66M": {
+      "closed": 14,
+      "wins": 0,
+      "losses": 0,
+      "wr": 0.2857,
+      "sl_hits": 0,
+      "sl_hit_rate": 0.0,
+      "exit_reasons": {},
+      "kelly": 0.0,
+      "sharpe": 0.0
+    },
+    "binance_smart_money": {
+      "closed": 5,
+      "wins": 0,
+      "losses": 0,
+      "wr": 0.4,
+      "sl_hits": 0,
+      "sl_hit_rate": 0.0,
+      "exit_reasons": {},
+      "kelly": 0.0,
+      "sharpe": 0.0
+    },
+    "inverse_winner_pattern_precursor": {
+      "closed": 3,
+      "wins": 0,
+      "losses": 0,
+      "wr": 0.3333,
+      "sl_hits": 0,
+      "sl_hit_rate": 0.0,
+      "exit_reasons": {},
+      "kelly": 0.0,
+      "sharpe": 0.0
+    },
+    "inverse_winner_pattern_precursor_tight": {
+      "closed": 3,
+      "wins": 0,
+      "losses": 0,
+      "wr": 0.3333,
+      "sl_hits": 0,
+      "sl_hit_rate": 0.0,
+      "exit_reasons": {},
+      "kelly": 0.0,
+      "sharpe": 0.0
+    },
+    "inverse_winner_pattern_precursor_wide": {
+      "closed": 3,
+      "wins": 0,
+      "losses": 0,
+      "wr": 0.3333,
+      "sl_hits": 0,
+      "sl_hit_rate": 0.0,
+      "exit_reasons": {},
+      "kelly": 0.0,
+      "sharpe": 0.0
+    },
+    "hl_funding_fade": {
+      "closed": 4,
+      "wins": 0,
+      "losses": 0,
+      "wr": 0.25,
+      "sl_hits": 0,
+      "sl_hit_rate": 0.0,
+      "exit_reasons": {},
+      "kelly": 0.0,
+      "sharpe": 0.0
+    },
+    "st_fear_greed_contrarian": {
+      "closed": 968,
+      "wins": 0,
+      "losses": 0,
+      "wr": 0.6643,
+      "sl_hits": 0,
+      "sl_hit_rate": 0.0,
+      "exit_reasons": {},
+      "kelly": 0.0,
+      "sharpe": 0.0
+    },
+    "emergency_gainer_capture": {
+      "closed": 7,
+      "wins": 0,
+      "losses": 0,
+      "wr": 0.5714,
+      "sl_hits": 0,
+      "sl_hit_rate": 0.0,
+      "exit_reasons": {},
+      "kelly": 0.0,
+      "sharpe": 0.0
+    },
+    "CCI Reversal Scout": {
+      "closed": 12,
+      "wins": 0,
+      "losses": 0,
+      "wr": 0.25,
+      "sl_hits": 0,
+      "sl_hit_rate": 0.0,
+      "exit_reasons": {},
+      "kelly": 0.0,
+      "sharpe": 0.0
+    },
+    "Value + Quality": {
+      "closed": 8,
+      "wins": 0,
+      "losses": 0,
+      "wr": 0.5,
+      "sl_hits": 0,
+      "sl_hit_rate": 0.0,
+      "exit_reasons": {},
+      "kelly": 0.0,
+      "sharpe": 0.0
+    },
+    "mvrv_contrarian_dip": {
+      "closed": 5,
+      "wins": 0,
+      "losses": 0,
+      "wr": 0.8,
+      "sl_hits": 0,
+      "sl_hit_rate": 0.0,
+      "exit_reasons": {},
+      "kelly": 0.0,
+      "sharpe": 0.0
+    },
+    "genesis_momentum_blend": {
+      "closed": 4,
+      "wins": 0,
+      "losses": 0,
+      "wr": 0.25,
+      "sl_hits": 0,
+      "sl_hit_rate": 0.0,
+      "exit_reasons": {},
+      "kelly": 0.0,
+      "sharpe": 0.0
+    },
+    "drawdown_recovery_rsi_eth": {
+      "closed": 9,
+      "wins": 0,
+      "losses": 0,
+      "wr": 0.2222,
+      "sl_hits": 0,
+      "sl_hit_rate": 0.0,
+      "exit_reasons": {},
+      "kelly": 0.0,
+      "sharpe": 0.0
+    },
+    "battleground_ml_relaxed_mut": {
+      "closed": 28,
+      "wins": 0,
+      "losses": 0,
+      "wr": 0.3571,
+      "sl_hits": 0,
+      "sl_hit_rate": 0.0,
+      "exit_reasons": {},
+      "kelly": 0.0,
+      "sharpe": 0.0
+    },
+    "ml_enhanced_TRXUSDT_4h_D_ensemble_stack": {
+      "closed": 19,
+      "wins": 0,
+      "losses": 0,
+      "wr": 0.0,
+      "sl_hits": 0,
+      "sl_hit_rate": 0.0,
+      "exit_reasons": {},
+      "kelly": 0.0,
+      "sharpe": 0.0
+    },
+    "ml_enhanced_ARBUSDT_1h_D_ensemble_stack": {
+      "closed": 16,
+      "wins": 0,
+      "losses": 0,
+      "wr": 0.1875,
+      "sl_hits": 0,
+      "sl_hit_rate": 0.0,
+      "exit_reasons": {},
+      "kelly": 0.0,
+      "sharpe": 0.0
+    },
+    "ml_enhanced_TRXUSDT": {
+      "closed": 16,
+      "wins": 0,
+      "losses": 0,
+      "wr": 0.0,
+      "sl_hits": 0,
+      "sl_hit_rate": 0.0,
+      "exit_reasons": {},
+      "kelly": 0.0,
+      "sharpe": 0.0
+    },
+    "ml_enhanced_APTUSDT": {
+      "closed": 9,
+      "wins": 0,
+      "losses": 0,
+      "wr": 0.6667,
+      "sl_hits": 0,
+      "sl_hit_rate": 0.0,
+      "exit_reasons": {},
+      "kelly": 0.0,
+      "sharpe": 0.0
+    },
+    "justin_aggressive_mut": {
+      "closed": 15,
+      "wins": 0,
+      "losses": 0,
+      "wr": 0.4667,
+      "sl_hits": 0,
+      "sl_hit_rate": 0.0,
+      "exit_reasons": {},
+      "kelly": 0.0,
+      "sharpe": 0.0
+    },
+    "justin_scalper_mut": {
+      "closed": 7,
+      "wins": 0,
+      "losses": 0,
+      "wr": 0.7143,
+      "sl_hits": 0,
+      "sl_hit_rate": 0.0,
+      "exit_reasons": {},
+      "kelly": 0.0,
+      "sharpe": 0.0
+    },
+    "justin_moderate_mut": {
+      "closed": 6,
+      "wins": 0,
+      "losses": 0,
+      "wr": 0.1667,
+      "sl_hits": 0,
+      "sl_hit_rate": 0.0,
+      "exit_reasons": {},
+      "kelly": 0.0,
+      "sharpe": 0.0
+    },
+    "A_amp_crypto_soc_micro_noise_fi_v0": {
+      "closed": 3,
+      "wins": 0,
+      "losses": 0,
+      "wr": 0.0,
+      "sl_hits": 0,
+      "sl_hit_rate": 0.0,
+      "exit_reasons": {},
+      "kelly": 0.0,
+      "sharpe": 0.0
+    },
+    "stocktwits:Forever_a_Bagholder": {
+      "closed": 4,
+      "wins": 0,
+      "losses": 0,
+      "wr": 0.5,
+      "sl_hits": 0,
+      "sl_hit_rate": 0.0,
+      "exit_reasons": {},
+      "kelly": 0.0,
+      "sharpe": 0.0
+    },
+    "stocktwits:williams048": {
+      "closed": 5,
+      "wins": 0,
+      "losses": 0,
+      "wr": 1.0,
+      "sl_hits": 0,
+      "sl_hit_rate": 0.0,
+      "exit_reasons": {},
+      "kelly": 0.0,
+      "sharpe": 0.0
+    },
+    "stocktwits:onlandshark": {
+      "closed": 3,
+      "wins": 0,
+      "losses": 0,
+      "wr": 0.6667,
+      "sl_hits": 0,
+      "sl_hit_rate": 0.0,
+      "exit_reasons": {},
+      "kelly": 0.0,
+      "sharpe": 0.0
+    },
+    "stocktwits:DreamTanksTV": {
+      "closed": 6,
+      "wins": 0,
+      "losses": 0,
+      "wr": 0.3333,
+      "sl_hits": 0,
+      "sl_hit_rate": 0.0,
+      "exit_reasons": {},
+      "kelly": 0.0,
+      "sharpe": 0.0
+    },
+    "stocktwits:JaredSotken": {
+      "closed": 31,
+      "wins": 0,
+      "losses": 0,
+      "wr": 1.0,
+      "sl_hits": 0,
+      "sl_hit_rate": 0.0,
+      "exit_reasons": {},
+      "kelly": 0.0,
+      "sharpe": 0.0
+    },
+    "stocktwits:thecryptofire": {
+      "closed": 4,
+      "wins": 0,
+      "losses": 0,
+      "wr": 0.25,
+      "sl_hits": 0,
+      "sl_hit_rate": 0.0,
+      "exit_reasons": {},
+      "kelly": 0.0,
+      "sharpe": 0.0
+    },
+    "stocktwits:QuietZonePlayers": {
+      "closed": 9,
+      "wins": 0,
+      "losses": 0,
+      "wr": 0.0,
+      "sl_hits": 0,
+      "sl_hit_rate": 0.0,
+      "exit_reasons": {},
+      "kelly": 0.0,
+      "sharpe": 0.0
+    },
+    "tv:officialjackofalltrades": {
+      "closed": 4,
+      "wins": 0,
+      "losses": 0,
+      "wr": 0.25,
+      "sl_hits": 0,
+      "sl_hit_rate": 0.0,
+      "exit_reasons": {},
+      "kelly": 0.0,
+      "sharpe": 0.0
+    },
+    "tv:XAUxBTC_Pro": {
+      "closed": 4,
+      "wins": 0,
+      "losses": 0,
+      "wr": 0.25,
+      "sl_hits": 0,
+      "sl_hit_rate": 0.0,
+      "exit_reasons": {},
+      "kelly": 0.0,
+      "sharpe": 0.0
+    },
+    "polymarket:consensus": {
+      "closed": 44,
+      "wins": 0,
+      "losses": 0,
+      "wr": 0.9545,
+      "sl_hits": 0,
+      "sl_hit_rate": 0.0,
+      "exit_reasons": {},
+      "kelly": 0.0,
+      "sharpe": 0.0
+    },
+    "reddit:u/Enough_Angle_7839": {
+      "closed": 5,
+      "wins": 0,
+      "losses": 0,
+      "wr": 0.6,
+      "sl_hits": 0,
+      "sl_hit_rate": 0.0,
+      "exit_reasons": {},
+      "kelly": 0.0,
+      "sharpe": 0.0
+    },
+    "reddit:u/ansi09": {
+      "closed": 3,
+      "wins": 0,
+      "losses": 0,
+      "wr": 0.6667,
+      "sl_hits": 0,
+      "sl_hit_rate": 0.0,
+      "exit_reasons": {},
+      "kelly": 0.0,
+      "sharpe": 0.0
+    },
+    "inverse_ml_enhanced_ADAUSDT_15m_D": {
+      "closed": 10,
+      "wins": 0,
+      "losses": 0,
+      "wr": 0.5,
+      "sl_hits": 0,
+      "sl_hit_rate": 0.0,
+      "exit_reasons": {},
+      "kelly": 0.0,
+      "sharpe": 0.0
+    },
+    "ml_enhanced_SOLUSDT": {
+      "closed": 3,
+      "wins": 0,
+      "losses": 0,
+      "wr": 0.3333,
+      "sl_hits": 0,
+      "sl_hit_rate": 0.0,
+      "exit_reasons": {},
+      "kelly": 0.0,
+      "sharpe": 0.0
+    },
+    "ml_enhanced_SHIBUSDT": {
+      "closed": 7,
+      "wins": 0,
+      "losses": 0,
+      "wr": 0.1429,
+      "sl_hits": 0,
+      "sl_hit_rate": 0.0,
+      "exit_reasons": {},
+      "kelly": 0.0,
+      "sharpe": 0.0
+    },
+    "ml_enhanced_ALGOUSDT": {
+      "closed": 9,
+      "wins": 0,
+      "losses": 0,
+      "wr": 0.2222,
+      "sl_hits": 0,
+      "sl_hit_rate": 0.0,
+      "exit_reasons": {},
+      "kelly": 0.0,
+      "sharpe": 0.0
+    },
+    "ml_enhanced_CHZUSDT": {
+      "closed": 8,
+      "wins": 0,
+      "losses": 0,
+      "wr": 0.625,
+      "sl_hits": 0,
+      "sl_hit_rate": 0.0,
+      "exit_reasons": {},
+      "kelly": 0.0,
+      "sharpe": 0.0
+    },
+    "mega_mutation_macd_rsi_m048": {
+      "closed": 3,
+      "wins": 0,
+      "losses": 0,
+      "wr": 0.3333,
+      "sl_hits": 0,
+      "sl_hit_rate": 0.0,
+      "exit_reasons": {},
+      "kelly": 0.0,
+      "sharpe": 0.0
+    },
+    "ml_enhanced_LTCUSDT_4h_A_xgboost": {
+      "closed": 3,
+      "wins": 0,
+      "losses": 0,
+      "wr": 0.0,
+      "sl_hits": 0,
+      "sl_hit_rate": 0.0,
+      "exit_reasons": {},
+      "kelly": 0.0,
+      "sharpe": 0.0
+    },
+    "GPM_Gen279_12a2d7": {
+      "closed": 20,
+      "wins": 0,
+      "losses": 0,
+      "wr": 0.0,
+      "sl_hits": 0,
+      "sl_hit_rate": 0.0,
+      "exit_reasons": {},
+      "kelly": 0.0,
+      "sharpe": 0.0
+    },
+    "GPM_Gen337_4a026d": {
+      "closed": 20,
+      "wins": 0,
+      "losses": 0,
+      "wr": 0.0,
+      "sl_hits": 0,
+      "sl_hit_rate": 0.0,
+      "exit_reasons": {},
+      "kelly": 0.0,
+      "sharpe": 0.0
+    },
+    "GPM_Gen303_807b9c": {
+      "closed": 16,
+      "wins": 0,
+      "losses": 0,
+      "wr": 0.0,
+      "sl_hits": 0,
+      "sl_hit_rate": 0.0,
+      "exit_reasons": {},
+      "kelly": 0.0,
+      "sharpe": 0.0
+    },
+    "ml_enhanced_APTUSDT_4h_A_xgboost": {
+      "closed": 4,
+      "wins": 0,
+      "losses": 0,
+      "wr": 0.5,
+      "sl_hits": 0,
+      "sl_hit_rate": 0.0,
+      "exit_reasons": {},
+      "kelly": 0.0,
+      "sharpe": 0.0
+    },
+    "ml_enhanced_APEUSDT": {
+      "closed": 8,
+      "wins": 0,
+      "losses": 0,
+      "wr": 0.25,
+      "sl_hits": 0,
+      "sl_hit_rate": 0.0,
+      "exit_reasons": {},
+      "kelly": 0.0,
+      "sharpe": 0.0
+    },
+    "inverse_ml_enhanced_BTCUSDT_15m_D": {
+      "closed": 7,
+      "wins": 0,
+      "losses": 0,
+      "wr": 0.2857,
+      "sl_hits": 0,
+      "sl_hit_rate": 0.0,
+      "exit_reasons": {},
+      "kelly": 0.0,
+      "sharpe": 0.0
+    },
+    "ml_enhanced_ATOMUSDT": {
+      "closed": 3,
+      "wins": 0,
+      "losses": 0,
+      "wr": 0.3333,
+      "sl_hits": 0,
+      "sl_hit_rate": 0.0,
+      "exit_reasons": {},
+      "kelly": 0.0,
+      "sharpe": 0.0
+    },
+    "ml_enhanced_WLDUSDT": {
+      "closed": 10,
+      "wins": 0,
+      "losses": 0,
+      "wr": 0.3,
+      "sl_hits": 0,
+      "sl_hit_rate": 0.0,
+      "exit_reasons": {},
+      "kelly": 0.0,
+      "sharpe": 0.0
+    },
+    "Keltner Bounce Scout": {
+      "closed": 8,
+      "wins": 0,
+      "losses": 0,
+      "wr": 0.125,
+      "sl_hits": 0,
+      "sl_hit_rate": 0.0,
+      "exit_reasons": {},
+      "kelly": 0.0,
+      "sharpe": 0.0
+    },
+    "battleground_rsi_no_regime_mut": {
+      "closed": 17,
+      "wins": 0,
+      "losses": 0,
+      "wr": 0.7647,
+      "sl_hits": 0,
+      "sl_hit_rate": 0.0,
+      "exit_reasons": {},
+      "kelly": 0.0,
+      "sharpe": 0.0
+    },
+    "ml_enhanced_JTOUSDT": {
+      "closed": 12,
+      "wins": 0,
+      "losses": 0,
+      "wr": 0.0833,
+      "sl_hits": 0,
+      "sl_hit_rate": 0.0,
+      "exit_reasons": {},
+      "kelly": 0.0,
+      "sharpe": 0.0
+    },
+    "basket_corr_gate_mut": {
+      "closed": 14,
+      "wins": 0,
+      "losses": 0,
+      "wr": 0.9286,
+      "sl_hits": 0,
+      "sl_hit_rate": 0.0,
+      "exit_reasons": {},
+      "kelly": 0.0,
+      "sharpe": 0.0
+    },
+    "vol_scaler_size_mut": {
+      "closed": 3,
+      "wins": 0,
+      "losses": 0,
+      "wr": 0.6667,
+      "sl_hits": 0,
+      "sl_hit_rate": 0.0,
+      "exit_reasons": {},
+      "kelly": 0.0,
+      "sharpe": 0.0
+    },
+    "mtf_align_mut": {
+      "closed": 7,
+      "wins": 0,
+      "losses": 0,
+      "wr": 0.5714,
+      "sl_hits": 0,
+      "sl_hit_rate": 0.0,
+      "exit_reasons": {},
+      "kelly": 0.0,
+      "sharpe": 0.0
+    },
+    "B_flip_ml_bg_ensemble": {
+      "closed": 3,
+      "wins": 0,
+      "losses": 0,
+      "wr": 0.0,
+      "sl_hits": 0,
+      "sl_hit_rate": 0.0,
+      "exit_reasons": {},
+      "kelly": 0.0,
+      "sharpe": 0.0
+    },
+    "rapid_momentum_filter_mut": {
+      "closed": 38,
+      "wins": 0,
+      "losses": 0,
+      "wr": 0.4211,
+      "sl_hits": 0,
+      "sl_hit_rate": 0.0,
+      "exit_reasons": {},
+      "kelly": 0.0,
+      "sharpe": 0.0
+    },
+    "rapid_rsi_filter_mut": {
+      "closed": 43,
+      "wins": 0,
+      "losses": 0,
+      "wr": 0.4419,
+      "sl_hits": 0,
+      "sl_hit_rate": 0.0,
+      "exit_reasons": {},
+      "kelly": 0.0,
+      "sharpe": 0.0
+    },
+    "rapid_trend_only_mut": {
+      "closed": 22,
+      "wins": 0,
+      "losses": 0,
+      "wr": 0.2273,
+      "sl_hits": 0,
+      "sl_hit_rate": 0.0,
+      "exit_reasons": {},
+      "kelly": 0.0,
+      "sharpe": 0.0
+    },
+    "drawdown_recovery_rsi_sol": {
+      "closed": 12,
+      "wins": 0,
+      "losses": 0,
+      "wr": 0.1667,
+      "sl_hits": 0,
+      "sl_hit_rate": 0.0,
+      "exit_reasons": {},
+      "kelly": 0.0,
+      "sharpe": 0.0
+    },
+    "Calendar Effect Crypto": {
+      "closed": 3,
+      "wins": 0,
+      "losses": 0,
+      "wr": 0.3333,
+      "sl_hits": 0,
+      "sl_hit_rate": 0.0,
+      "exit_reasons": {},
+      "kelly": 0.0,
+      "sharpe": 0.0
+    },
+    "gainer_obv_divergence_mut": {
+      "closed": 3,
+      "wins": 0,
+      "losses": 0,
+      "wr": 0.6667,
+      "sl_hits": 0,
+      "sl_hit_rate": 0.0,
+      "exit_reasons": {},
+      "kelly": 0.0,
+      "sharpe": 0.0
+    },
+    "kimi_flash_crash_relaxed_mut": {
+      "closed": 4,
+      "wins": 0,
+      "losses": 0,
+      "wr": 0.75,
+      "sl_hits": 0,
+      "sl_hit_rate": 0.0,
+      "exit_reasons": {},
+      "kelly": 0.0,
+      "sharpe": 0.0
+    },
+    "rapid_top10_only_mut": {
+      "closed": 7,
+      "wins": 0,
+      "losses": 0,
+      "wr": 0.7143,
+      "sl_hits": 0,
+      "sl_hit_rate": 0.0,
+      "exit_reasons": {},
+      "kelly": 0.0,
+      "sharpe": 0.0
+    },
+    "rapid_volume_gate_mut": {
+      "closed": 5,
+      "wins": 0,
+      "losses": 0,
+      "wr": 0.6,
+      "sl_hits": 0,
+      "sl_hit_rate": 0.0,
+      "exit_reasons": {},
+      "kelly": 0.0,
+      "sharpe": 0.0
+    },
+    "inverse_ml_enhanced_RENDERUSDT_4h_D": {
+      "closed": 5,
+      "wins": 0,
+      "losses": 0,
+      "wr": 0.2,
+      "sl_hits": 0,
+      "sl_hit_rate": 0.0,
+      "exit_reasons": {},
+      "kelly": 0.0,
+      "sharpe": 0.0
+    },
+    "Crypto RSI Scout": {
+      "closed": 8,
+      "wins": 0,
+      "losses": 0,
+      "wr": 0.375,
+      "sl_hits": 0,
+      "sl_hit_rate": 0.0,
+      "exit_reasons": {},
+      "kelly": 0.0,
+      "sharpe": 0.0
+    },
+    "inverse_ml_enhanced_RENDERUSDT_1h_D": {
+      "closed": 5,
+      "wins": 0,
+      "losses": 0,
+      "wr": 0.2,
+      "sl_hits": 0,
+      "sl_hit_rate": 0.0,
+      "exit_reasons": {},
+      "kelly": 0.0,
+      "sharpe": 0.0
+    },
+    "ml_enhanced_TIAUSDT": {
+      "closed": 6,
+      "wins": 0,
+      "losses": 0,
+      "wr": 0.5,
+      "sl_hits": 0,
+      "sl_hit_rate": 0.0,
+      "exit_reasons": {},
+      "kelly": 0.0,
+      "sharpe": 0.0
+    },
+    "ml_enhanced_SEIUSDT": {
+      "closed": 5,
+      "wins": 0,
+      "losses": 0,
+      "wr": 1.0,
+      "sl_hits": 0,
+      "sl_hit_rate": 0.0,
+      "exit_reasons": {},
+      "kelly": 0.0,
+      "sharpe": 0.0
+    },
+    "ml_enhanced_ETCUSDT": {
+      "closed": 4,
+      "wins": 0,
+      "losses": 0,
+      "wr": 0.5,
+      "sl_hits": 0,
+      "sl_hit_rate": 0.0,
+      "exit_reasons": {},
+      "kelly": 0.0,
+      "sharpe": 0.0
+    },
+    "Price Acceleration Detector": {
+      "closed": 3,
+      "wins": 0,
+      "losses": 0,
+      "wr": 1.0,
+      "sl_hits": 0,
+      "sl_hit_rate": 0.0,
+      "exit_reasons": {},
+      "kelly": 0.0,
+      "sharpe": 0.0
+    },
+    "signal_engine_relaxed_mut": {
+      "closed": 3,
+      "wins": 0,
+      "losses": 0,
+      "wr": 0.0,
+      "sl_hits": 0,
+      "sl_hit_rate": 0.0,
+      "exit_reasons": {},
+      "kelly": 0.0,
+      "sharpe": 0.0
+    },
+    "ml_enhanced_FILUSDT": {
+      "closed": 4,
+      "wins": 0,
+      "losses": 0,
+      "wr": 0.0,
+      "sl_hits": 0,
+      "sl_hit_rate": 0.0,
+      "exit_reasons": {},
+      "kelly": 0.0,
+      "sharpe": 0.0
+    },
+    "ml_enhanced_AAVEUSDT": {
+      "closed": 4,
+      "wins": 0,
+      "losses": 0,
+      "wr": 0.5,
+      "sl_hits": 0,
+      "sl_hit_rate": 0.0,
+      "exit_reasons": {},
+      "kelly": 0.0,
+      "sharpe": 0.0
+    },
+    "BTC 4H RSI+MACD Confluence": {
+      "closed": 22,
+      "wins": 0,
+      "losses": 0,
+      "wr": 0.0909,
+      "sl_hits": 0,
+      "sl_hit_rate": 0.0,
+      "exit_reasons": {},
+      "kelly": 0.0,
+      "sharpe": 0.0
+    },
+    "ml_enhanced_ARBUSDT": {
+      "closed": 6,
+      "wins": 0,
+      "losses": 0,
+      "wr": 0.3333,
+      "sl_hits": 0,
+      "sl_hit_rate": 0.0,
+      "exit_reasons": {},
+      "kelly": 0.0,
+      "sharpe": 0.0
+    },
+    "Multi-Timeframe Trend Alignment": {
+      "closed": 38,
+      "wins": 0,
+      "losses": 0,
+      "wr": 0.9211,
+      "sl_hits": 0,
+      "sl_hit_rate": 0.0,
+      "exit_reasons": {},
+      "kelly": 0.0,
+      "sharpe": 0.0
+    },
+    "st_momentum_compression": {
+      "closed": 3,
+      "wins": 0,
+      "losses": 0,
+      "wr": 0.0,
+      "sl_hits": 0,
+      "sl_hit_rate": 0.0,
+      "exit_reasons": {},
+      "kelly": 0.0,
+      "sharpe": 0.0
+    },
+    "AuditEnsemble_LONG": {
+      "closed": 10,
+      "wins": 0,
+      "losses": 0,
+      "wr": 1.0,
+      "sl_hits": 0,
+      "sl_hit_rate": 0.0,
+      "exit_reasons": {},
+      "kelly": 0.0,
+      "sharpe": 0.0
+    },
+    "st_atr_vol_breakout": {
+      "closed": 33,
+      "wins": 0,
+      "losses": 0,
+      "wr": 0.4242,
+      "sl_hits": 0,
+      "sl_hit_rate": 0.0,
+      "exit_reasons": {},
+      "kelly": 0.0,
+      "sharpe": 0.0
+    },
+    "seasonal_factor_rotation": {
+      "closed": 22,
+      "wins": 0,
+      "losses": 0,
+      "wr": 0.3182,
+      "sl_hits": 0,
+      "sl_hit_rate": 0.0,
+      "exit_reasons": {},
+      "kelly": 0.0,
+      "sharpe": 0.0
+    },
+    "order_book_imbalance": {
+      "closed": 13,
+      "wins": 0,
+      "losses": 0,
+      "wr": 0.3846,
+      "sl_hits": 0,
+      "sl_hit_rate": 0.0,
+      "exit_reasons": {},
+      "kelly": 0.0,
+      "sharpe": 0.0
+    },
+    "hurst_mean_reversion": {
+      "closed": 4,
+      "wins": 0,
+      "losses": 0,
+      "wr": 0.75,
+      "sl_hits": 0,
+      "sl_hit_rate": 0.0,
+      "exit_reasons": {},
+      "kelly": 0.0,
+      "sharpe": 0.0
+    },
+    "proven_vwap_mean_reversion": {
+      "closed": 7,
+      "wins": 0,
+      "losses": 0,
+      "wr": 0.4286,
+      "sl_hits": 0,
+      "sl_hit_rate": 0.0,
+      "exit_reasons": {},
+      "kelly": 0.0,
+      "sharpe": 0.0
+    },
+    "cumulative_delta_divergence": {
+      "closed": 5,
+      "wins": 0,
+      "losses": 0,
+      "wr": 0.8,
+      "sl_hits": 0,
+      "sl_hit_rate": 0.0,
+      "exit_reasons": {},
+      "kelly": 0.0,
+      "sharpe": 0.0
+    },
+    "lw_vwap_mean_reversion": {
+      "closed": 3,
+      "wins": 0,
+      "losses": 0,
+      "wr": 0.6667,
+      "sl_hits": 0,
+      "sl_hit_rate": 0.0,
+      "exit_reasons": {},
+      "kelly": 0.0,
+      "sharpe": 0.0
+    },
+    "hurst_regime_adaptive": {
+      "closed": 9,
+      "wins": 0,
+      "losses": 0,
+      "wr": 0.3333,
+      "sl_hits": 0,
+      "sl_hit_rate": 0.0,
+      "exit_reasons": {},
+      "kelly": 0.0,
+      "sharpe": 0.0
+    },
+    "multi_sigma_reversal": {
+      "closed": 3,
+      "wins": 0,
+      "losses": 0,
+      "wr": 0.3333,
+      "sl_hits": 0,
+      "sl_hit_rate": 0.0,
+      "exit_reasons": {},
+      "kelly": 0.0,
+      "sharpe": 0.0
+    },
+    "hayes_liquidity_index": {
+      "closed": 3,
+      "wins": 0,
+      "losses": 0,
+      "wr": 1.0,
+      "sl_hits": 0,
+      "sl_hit_rate": 0.0,
+      "exit_reasons": {},
+      "kelly": 0.0,
+      "sharpe": 0.0
+    },
+    "day_of_week_effect": {
+      "closed": 9,
+      "wins": 0,
+      "losses": 0,
+      "wr": 0.3333,
+      "sl_hits": 0,
+      "sl_hit_rate": 0.0,
+      "exit_reasons": {},
+      "kelly": 0.0,
+      "sharpe": 0.0
+    },
+    "markov_zone_transition": {
+      "closed": 9,
+      "wins": 0,
+      "losses": 0,
+      "wr": 0.3333,
+      "sl_hits": 0,
+      "sl_hit_rate": 0.0,
+      "exit_reasons": {},
+      "kelly": 0.0,
+      "sharpe": 0.0
+    },
+    "proven_triple_ema_pullback": {
+      "closed": 4,
+      "wins": 0,
+      "losses": 0,
+      "wr": 0.0,
+      "sl_hits": 0,
+      "sl_hit_rate": 0.0,
+      "exit_reasons": {},
+      "kelly": 0.0,
+      "sharpe": 0.0
+    },
+    "community_london_breakout_v2_forex": {
+      "closed": 8,
+      "wins": 0,
+      "losses": 0,
+      "wr": 0.0,
+      "sl_hits": 0,
+      "sl_hit_rate": 0.0,
+      "exit_reasons": {},
+      "kelly": 0.0,
+      "sharpe": 0.0
+    },
+    "ctrend_multi_horizon": {
+      "closed": 3,
+      "wins": 0,
+      "losses": 0,
+      "wr": 0.0,
+      "sl_hits": 0,
+      "sl_hit_rate": 0.0,
+      "exit_reasons": {},
+      "kelly": 0.0,
+      "sharpe": 0.0
+    },
+    "tsmom_28d": {
+      "closed": 7,
+      "wins": 0,
+      "losses": 0,
+      "wr": 0.0,
+      "sl_hits": 0,
+      "sl_hit_rate": 0.0,
+      "exit_reasons": {},
+      "kelly": 0.0,
+      "sharpe": 0.0
+    },
+    "cmf_zero_line_cross": {
+      "closed": 3,
+      "wins": 0,
+      "losses": 0,
+      "wr": 0.0,
+      "sl_hits": 0,
+      "sl_hit_rate": 0.0,
+      "exit_reasons": {},
+      "kelly": 0.0,
+      "sharpe": 0.0
+    },
+    "rsi_hidden_divergence": {
+      "closed": 5,
+      "wins": 0,
+      "losses": 0,
+      "wr": 0.0,
+      "sl_hits": 0,
+      "sl_hit_rate": 0.0,
+      "exit_reasons": {},
+      "kelly": 0.0,
+      "sharpe": 0.0
+    },
+    "super_hma_breakout_volume": {
+      "closed": 3,
+      "wins": 0,
+      "losses": 0,
+      "wr": 0.6667,
+      "sl_hits": 0,
+      "sl_hit_rate": 0.0,
+      "exit_reasons": {},
+      "kelly": 0.0,
+      "sharpe": 0.0
+    },
+    "ai_ema_pullback": {
+      "closed": 4,
+      "wins": 0,
+      "losses": 0,
+      "wr": 0.25,
+      "sl_hits": 0,
+      "sl_hit_rate": 0.0,
+      "exit_reasons": {},
+      "kelly": 0.0,
+      "sharpe": 0.0
+    },
+    "carry_trade_momentum": {
+      "closed": 3,
+      "wins": 0,
+      "losses": 0,
+      "wr": 0.0,
+      "sl_hits": 0,
+      "sl_hit_rate": 0.0,
+      "exit_reasons": {},
+      "kelly": 0.0,
+      "sharpe": 0.0
+    },
+    "connors_rsi2_scanner": {
+      "closed": 3,
+      "wins": 0,
+      "losses": 0,
+      "wr": 0.0,
+      "sl_hits": 0,
+      "sl_hit_rate": 0.0,
+      "exit_reasons": {},
+      "kelly": 0.0,
+      "sharpe": 0.0
+    },
+    "momentum_rider_ml": {
+      "closed": 4,
+      "wins": 0,
+      "losses": 0,
+      "wr": 0.5,
+      "sl_hits": 0,
+      "sl_hit_rate": 0.0,
+      "exit_reasons": {},
+      "kelly": 0.0,
+      "sharpe": 0.0
+    },
+    "cross_system_regime_arbitrage": {
+      "closed": 4,
+      "wins": 0,
+      "losses": 0,
+      "wr": 0.0,
+      "sl_hits": 0,
+      "sl_hit_rate": 0.0,
+      "exit_reasons": {},
+      "kelly": 0.0,
+      "sharpe": 0.0
+    },
+    "momentum_rider_base": {
+      "closed": 4,
+      "wins": 0,
+      "losses": 0,
+      "wr": 0.5,
+      "sl_hits": 0,
+      "sl_hit_rate": 0.0,
+      "exit_reasons": {},
+      "kelly": 0.0,
+      "sharpe": 0.0
+    },
+    "st_rsi_vol_bounce": {
+      "closed": 8,
+      "wins": 0,
+      "losses": 0,
+      "wr": 1.0,
+      "sl_hits": 0,
+      "sl_hit_rate": 0.0,
+      "exit_reasons": {},
+      "kelly": 0.0,
+      "sharpe": 0.0
     }
   }
 }
