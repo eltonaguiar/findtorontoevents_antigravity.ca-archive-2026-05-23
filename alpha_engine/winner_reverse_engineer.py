@@ -33,6 +33,26 @@ from pathlib import Path
 import requests
 
 # ---------------------------------------------------------------------------
+# Shared multi-source failover (Binance mirrors -> CoinGecko -> KuCoin ->
+# CryptoCompare). REQUIRED by project rule (CLAUDE.md / feedback_api_failover).
+# ---------------------------------------------------------------------------
+try:
+    from alpha_engine.crypto_data_failover import (
+        fetch_tickers_24h as _shared_fetch_tickers_24h,
+        fetch_klines as _shared_fetch_klines,
+    )
+    _HAS_SHARED_FAILOVER = True
+except ImportError:
+    try:
+        from crypto_data_failover import (  # type: ignore[no-redef]
+            fetch_tickers_24h as _shared_fetch_tickers_24h,
+            fetch_klines as _shared_fetch_klines,
+        )
+        _HAS_SHARED_FAILOVER = True
+    except ImportError:
+        _HAS_SHARED_FAILOVER = False
+
+# ---------------------------------------------------------------------------
 # Paths
 # ---------------------------------------------------------------------------
 DATA_DIR = Path(__file__).resolve().parent / "data"
@@ -95,42 +115,55 @@ def _api_get(url, params=None, timeout=REQUEST_TIMEOUT):
 
 
 def fetch_all_tickers():
-    """Fetch ticker data for all USDT pairs. Returns list of dicts.
-    Failover chain: Binance Futures -> Binance Spot -> Binance Mirror.
+    """Fetch 24h ticker data for all USDT pairs (Binance schema).
+
+    Uses the shared multi-source failover module — Binance mirrors then
+    CoinGecko / KuCoin / CryptoCompare per project rule (CLAUDE.md).
+
+    Returns ``(tickers, source_name)``.
     """
-    # Try futures first (has more volume data)
+    if _HAS_SHARED_FAILOVER:
+        tickers, source = _shared_fetch_tickers_24h()
+        if tickers:
+            return tickers, source
+
+    # Local fallback (kept only for environments where the shared module
+    # cannot be imported — should never trigger in production).
     data = _api_get(BINANCE_FUTURES_TICKER)
     if data and isinstance(data, list) and len(data) > 10:
-        return data, "futures"
-
-    # Fallback to spot
+        return data, "futures_local"
     data = _api_get(BINANCE_SPOT_TICKER)
     if data and isinstance(data, list) and len(data) > 10:
-        return data, "spot"
-
-    # Fallback to mirror
+        return data, "spot_local"
     data = _api_get(BINANCE_MIRROR_TICKER)
     if data and isinstance(data, list) and len(data) > 10:
-        return data, "mirror"
-
+        return data, "mirror_local"
     return [], "none"
 
 
 def fetch_klines(symbol, interval="1h", limit=24, source="futures"):
-    """Fetch kline/candlestick data with failover."""
+    """Fetch kline/candlestick data via shared multi-source failover.
+
+    The ``source`` arg is retained for backward-compat but no longer routes
+    requests; the shared module always tries the full Binance fapi -> spot
+    mirrors -> KuCoin -> CoinGecko -> CryptoCompare chain.
+    """
+    if _HAS_SHARED_FAILOVER:
+        bars = _shared_fetch_klines(symbol, interval, limit)
+        if bars:
+            return bars
+
+    # Local fallback (best-effort, single-binance only)
     endpoints = []
     if source == "futures":
         endpoints = [BINANCE_FUTURES_KLINES, BINANCE_SPOT_KLINES, BINANCE_MIRROR_KLINES]
     else:
         endpoints = [BINANCE_SPOT_KLINES, BINANCE_MIRROR_KLINES, BINANCE_FUTURES_KLINES]
-
     params = {"symbol": symbol, "interval": interval, "limit": limit}
-
     for url in endpoints:
         data = _api_get(url, params=params)
         if data and isinstance(data, list) and len(data) > 0:
             return data
-
     return []
 
 

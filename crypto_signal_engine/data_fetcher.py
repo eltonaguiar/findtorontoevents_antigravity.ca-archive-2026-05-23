@@ -1,10 +1,12 @@
 """5-layer API failover for all data sources.
 
-Layer 1: Binance Global (api.binance.com)
-Layer 2: Binance US (api.binance.us)
-Layer 3: CryptoCompare (min-api.cryptocompare.com)
-Layer 4: CoinGecko (api.coingecko.com)
-Layer 5: Local cache (data/price_cache.json)
+Layer 1: SHARED alpha_engine.crypto_data_failover module (Binance fapi/api/api1/api2/api3
+         -> CoinGecko -> KuCoin -> CryptoCompare with circuit breakers)
+Layer 2: Binance Global (api.binance.com) -- legacy direct call (only if shared module unavailable)
+Layer 3: Binance US (api.binance.us)
+Layer 4: CryptoCompare (min-api.cryptocompare.com)
+Layer 5: CoinGecko (api.coingecko.com)
+Layer 6: Local cache (data/price_cache.json)
 """
 import json
 import logging
@@ -12,6 +14,18 @@ import numpy as np
 import pandas as pd
 import requests
 from pathlib import Path
+
+# Wire in the shared multi-source failover (project rule: never single Binance)
+try:
+    from alpha_engine.failover_imports import (
+        fetch_klines as _shared_fetch_klines,
+        fetch_funding_rate as _shared_fetch_funding_rate,
+        HAS_SHARED_FAILOVER as _HAS_SHARED_FAILOVER,
+    )
+except ImportError:
+    _HAS_SHARED_FAILOVER = False
+    _shared_fetch_klines = None  # type: ignore[assignment]
+    _shared_fetch_funding_rate = None  # type: ignore[assignment]
 
 logger = logging.getLogger(__name__)
 
@@ -42,15 +56,24 @@ class DataFetcher:
     # ================================================================
 
     def fetch_ohlcv(self, symbol, interval="1h", limit=2000):
-        """Fetch OHLCV candles with 5-layer failover."""
-        sources = [
+        """Fetch OHLCV candles with multi-source failover.
+
+        Layer 0 is the shared alpha_engine.crypto_data_failover module which
+        already implements Binance-mirrors -> CoinGecko -> KuCoin ->
+        CryptoCompare with persistent circuit breakers. The legacy direct
+        sources remain as a defensive backstop.
+        """
+        sources = []
+        if _HAS_SHARED_FAILOVER:
+            sources.append(("shared_failover", self._ohlcv_shared))
+        sources.extend([
             ("binance", self._ohlcv_binance),
             ("binance_vision", self._ohlcv_binance_vision),
             ("binance_us", self._ohlcv_binance_us),
             ("cryptocompare", self._ohlcv_cryptocompare),
             ("coingecko", self._ohlcv_coingecko),
             ("cache", self._ohlcv_cache),
-        ]
+        ])
         for name, fn in sources:
             try:
                 df = fn(symbol, interval, limit)
@@ -69,6 +92,22 @@ class DataFetcher:
                 logger.warning(f"OHLCV {name} failed for {symbol}: {e}")
         logger.error(f"ALL OHLCV sources failed for {symbol}")
         return None
+
+    def _ohlcv_shared(self, symbol, interval, limit):
+        """Use the shared multi-source failover module (Binance -> CG -> KuCoin -> CC)."""
+        if not _HAS_SHARED_FAILOVER:
+            return None
+        raw = _shared_fetch_klines(symbol, interval, limit)
+        if not raw:
+            return None
+        # Pad rows to 12 cols (Binance shape) so _parse_binance_klines accepts them
+        padded = []
+        for row in raw:
+            r = list(row)
+            while len(r) < 12:
+                r.append("0")
+            padded.append(r)
+        return self._parse_binance_klines(padded)
 
     def _ohlcv_binance(self, symbol, interval, limit):
         url = (f"https://api.binance.com/api/v3/klines"
@@ -150,8 +189,31 @@ class DataFetcher:
     # ================================================================
 
     def fetch_funding(self, symbol):
-        """Fetch latest funding rate. Returns float (percentage).
-        Failover: Binance futures API → 0.0 (neutral)."""
+        """Fetch latest funding rate. Returns float (PERCENTAGE, e.g. 0.01 = 0.01%).
+
+        Failover chain (per project rule -- never single Binance):
+          1. shared crypto_data_failover (Binance fapi mirrors -> Bybit -> OKX -> Coinglass)
+          2. legacy direct Binance fapi (back-compat only)
+          3. neutral 0.0
+        """
+        # 1. Shared multi-source failover (decimal -> percentage)
+        if _HAS_SHARED_FAILOVER:
+            try:
+                rate_decimal = _shared_fetch_funding_rate(symbol)
+                if rate_decimal is not None:
+                    rate = float(rate_decimal) * 100
+                    self.audit.append({
+                        "source": "shared_failover", "symbol": symbol,
+                        "type": "funding", "status": "OK", "value": rate,
+                    })
+                    return rate
+            except Exception as e:
+                self.audit.append({
+                    "source": "shared_failover", "symbol": symbol,
+                    "type": "funding", "status": "FAIL", "error": str(e)[:80],
+                })
+
+        # 2. Legacy direct Binance fapi (kept for back-compat; usually geo-blocked on GHA)
         try:
             url = f"https://fapi.binance.com/fapi/v1/fundingRate?symbol={symbol}&limit=1"
             r = requests.get(url, timeout=self.timeout)

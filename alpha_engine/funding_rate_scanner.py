@@ -22,6 +22,23 @@ from datetime import datetime, timezone, timedelta
 
 import requests
 
+# Shared multi-source failover (Binance fapi -> Bybit -> OKX -> Coinglass).
+# REQUIRED by project rule (CLAUDE.md / feedback_api_failover): never single
+# Binance endpoint.
+try:
+    from alpha_engine.crypto_data_failover import (
+        fetch_funding_rate as _shared_fetch_funding_rate,
+    )
+    _HAS_SHARED_FAILOVER = True
+except ImportError:
+    try:
+        from crypto_data_failover import (  # type: ignore[no-redef]
+            fetch_funding_rate as _shared_fetch_funding_rate,
+        )
+        _HAS_SHARED_FAILOVER = True
+    except ImportError:
+        _HAS_SHARED_FAILOVER = False
+
 # ---------------------------------------------------------------------------
 # Constants
 # ---------------------------------------------------------------------------
@@ -96,7 +113,14 @@ def _get_spot_price(symbol: str, session: requests.Session) -> float | None:
 
 
 def _get_latest_funding_rate(symbol: str, session: requests.Session) -> dict | None:
-    """Fetch the most recent funding rate entry for a symbol (with failover)."""
+    """Fetch the most recent funding rate entry for a symbol.
+
+    Failover chain (per project rule -- never single Binance):
+      1. Binance fapi mirrors (api / api1 / api2 / api3-equiv via fapi/fapi1/fapi2)
+      2. Shared multi-source: Bybit -> OKX -> Coinglass (if API key)
+    Returns the entry in Binance shape ``{"fundingRate": "<decimal>", "fundingTime": <ms>}``.
+    """
+    # 1. Binance fapi mirrors
     for base in FAPI_BASES:
         try:
             url = f"{base}/fapi/v1/fundingRate"
@@ -114,6 +138,22 @@ def _get_latest_funding_rate(symbol: str, session: requests.Session) -> dict | N
             return data[-1]
         except Exception:
             continue
+
+    # 2. Shared multi-source failover (Bybit -> OKX -> Coinglass)
+    if _HAS_SHARED_FAILOVER:
+        try:
+            rate_decimal = _shared_fetch_funding_rate(symbol)
+            if rate_decimal is not None:
+                # Synthesize a Binance-shaped record so downstream code is unchanged
+                return {
+                    "symbol": symbol,
+                    "fundingRate": str(float(rate_decimal)),
+                    "fundingTime": int(time.time() * 1000),
+                    "_source": "shared_failover",
+                }
+        except Exception:
+            pass
+
     print(f"  [WARN] Could not fetch funding rate for {symbol}: all endpoints failed")
     return None
 
