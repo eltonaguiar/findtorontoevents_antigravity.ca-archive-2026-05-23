@@ -51,13 +51,16 @@ test.describe('Non-crypto picks — post-fix sanity', () => {
     const fxPf = await page.evaluate(async () => {
       const res = await fetch('/audit/data/dashboard_data.json');
       const j = await res.json();
-      const fx = j?.summary?.non_crypto_performance?.categories?.FOREX;
+      // PF lives in performance.by_asset_class (full backtest), not in
+      // summary.non_crypto_performance.categories (which only has WR / total_pnl_pct).
+      const fx = j?.performance?.by_asset_class?.FOREX;
       return fx?.profit_factor ?? fx?.pf ?? null;
     });
     expect(fxPf, 'forex PF should be present').not.toBeNull();
-    // Pre-fix PF was 0.007-0.01 due to the 5 corrupt JPY rows.
-    // Post-fix should be > 0.05 (still bad but no longer corrupt).
-    expect(fxPf, `forex PF=${fxPf} still in pre-fix corrupt range`).toBeGreaterThan(0.05);
+    // Pre-fix PF was 0.0-0.01 due to corrupt entry/exit price rows.
+    // Post-fix (after _price_move_corrupt_for_non_crypto) should be > 0.1
+    // (currently ~0.28 — still bad real edge, but no longer corrupt).
+    expect(fxPf, `forex PF=${fxPf} still in pre-fix corrupt range`).toBeGreaterThan(0.1);
   });
 
   test('forex total_pnl_pct improved by ~+4855 vs corrupt baseline', async ({ page }) => {
@@ -79,9 +82,10 @@ test.describe('Non-crypto picks — post-fix sanity', () => {
       const res = await fetch('/audit/data/dashboard_data.json');
       const j = await res.json();
       const c = j?.performance?.by_asset_class?.CRYPTO;
-      return c?.n ?? c?.trades ?? c?.total ?? null;
+      // Live schema uses 'closed' (e.g. 16424). Other names kept as fallback.
+      return c?.closed ?? c?.n ?? c?.trades ?? c?.total ?? null;
     });
-    // No regression — crypto should be > 3000 closed picks (was 3976)
+    // No regression — crypto should be > 3000 closed picks (current ~16424)
     expect(cryptoN, `crypto N=${cryptoN} regressed`).toBeGreaterThan(3000);
   });
 
@@ -134,7 +138,7 @@ test.describe('Non-crypto picks — post-fix sanity', () => {
     expect(total, `Non-crypto active total=0, breakdown=${JSON.stringify(counts)}`).toBeGreaterThan(0);
   });
 
-  test('forex closed sample size dropped by ~5 (corrupt rows quarantined)', async ({ page }) => {
+  test('forex closed sample size still > 700 (corrupt rows quarantined, sample preserved)', async ({ page }) => {
     await openDashboard(page);
     const fx = await page.evaluate(async () => {
       const res = await fetch('/audit/data/dashboard_data.json');
@@ -142,9 +146,8 @@ test.describe('Non-crypto picks — post-fix sanity', () => {
       return j?.summary?.non_crypto_performance?.categories?.FOREX || null;
     });
     expect(fx).not.toBeNull();
-    // Pre-fix was 729-733 forex closed; post-fix should be 5 lower.
-    // Allow some range since live data shifts.
-    const n = fx?.trades ?? fx?.n ?? fx?.closed ?? 0;
+    // Live schema: closed=731. Pre-fix had ~733 — quarantine drops 5-8 rows.
+    const n = fx?.closed ?? fx?.trades ?? fx?.n ?? 0;
     expect(n, `forex closed=${n}, expected > 700`).toBeGreaterThan(700);
   });
 
