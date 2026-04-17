@@ -35,22 +35,18 @@ import requests
 # ---------------------------------------------------------------------------
 # Shared multi-source failover (Binance mirrors -> CoinGecko -> KuCoin ->
 # CryptoCompare). REQUIRED by project rule (CLAUDE.md / feedback_api_failover).
+# Uses centralized failover_imports.py to avoid triple duplicate import blocks.
 # ---------------------------------------------------------------------------
 try:
-    from alpha_engine.crypto_data_failover import (
+    from alpha_engine.failover_imports import (
         fetch_tickers_24h as _shared_fetch_tickers_24h,
         fetch_klines as _shared_fetch_klines,
+        HAS_SHARED_FAILOVER as _HAS_SHARED_FAILOVER,
     )
-    _HAS_SHARED_FAILOVER = True
 except ImportError:
-    try:
-        from crypto_data_failover import (  # type: ignore[no-redef]
-            fetch_tickers_24h as _shared_fetch_tickers_24h,
-            fetch_klines as _shared_fetch_klines,
-        )
-        _HAS_SHARED_FAILOVER = True
-    except ImportError:
-        _HAS_SHARED_FAILOVER = False
+    _HAS_SHARED_FAILOVER = False
+    _shared_fetch_tickers_24h = None  # type: ignore[assignment]
+    _shared_fetch_klines = None  # type: ignore[assignment]
 
 # ---------------------------------------------------------------------------
 # Paths
