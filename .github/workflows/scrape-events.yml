@@ -1,5 +1,6 @@
 # Scrape Toronto events and update events.json + last_update.json
-# Runs on schedule and manual trigger; commits and pushes so deploy-pages can publish.
+# Runs on schedule and manual trigger; commits and pushes so the core-site deploy
+# workflow can publish the new payload to findtorontoevents.ca.
 name: Scrape events
 
 on:
@@ -62,6 +63,26 @@ jobs:
             exit 1
           fi
 
+      - name: Validate JSON outputs before commit
+        run: |
+          python - <<'PY'
+          import json
+          from pathlib import Path
+
+          root_events = json.loads(Path("events.json").read_text(encoding="utf-8"))
+          next_events = json.loads(Path("next/events.json").read_text(encoding="utf-8"))
+          if len(root_events) != len(next_events):
+              raise SystemExit(
+                  f"events.json ({len(root_events)}) and next/events.json ({len(next_events)}) differ"
+              )
+
+          last_update = Path("last_update.json")
+          if last_update.is_file():
+              json.loads(last_update.read_text(encoding="utf-8"))
+
+          print(f"Validated scrape outputs: {len(root_events)} events mirrored to next/events.json")
+          PY
+
       - name: Commit and push if changed
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
@@ -70,6 +91,7 @@ jobs:
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add events.json last_update.json
           [ -f next/events.json ] && git add next/events.json
+          bash .github/scripts/assert_no_conflict_markers.sh
           if git diff --staged --quiet; then
             echo "No changes to commit"
           else
