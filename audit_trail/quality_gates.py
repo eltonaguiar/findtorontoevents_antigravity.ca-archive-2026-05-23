@@ -1156,6 +1156,27 @@ BLOCKED_ASSET_STRATEGY_PAIRS = {
 }
 
 
+# Direction-aware blocks — kills (asset_class, strategy, direction) triples.
+# Used by historical-blocked filter to exclude rows from aggregations and by
+# active-pick gating to reject new emissions. Adds the missing third axis on
+# top of BLOCKED_ASSET_STRATEGY_PAIRS for cases where a strategy has edge in
+# one direction only.
+#
+# 2026-04-17 deep-dive (subagent A) on ml_crypto_predictor SHORTs:
+#   - Total: 297 SHORTs, 38.4% WR, PF 0.62, -568.3% PnL
+#   - APEUSDT alone: 28 SHORTs, 0% WR, -459.5% PnL (all hit identical SL
+#     at 0.1039 — broken/stale SL logic, NOT real losses)
+#   - 2026-04-16 single-day catastrophe: 69 SHORTs, 0% WR, -558.5% PnL,
+#     all closed at 22:52:26Z (synchronized — exchange/liquidation issue)
+#   - LONG variants remain healthy: 89 picks, 86.5% WR, +270.4% PnL
+#     (do NOT extend block to LONG)
+#   - FETUSDT bonus claim ("100% WR" at line 2748) outdated:
+#     current data shows 53.4% WR, +4.3% PnL (still slightly profitable)
+BLOCKED_DIRECTION_TRIPLES = {
+    ("CRYPTO", "ml_crypto_predictor", "SHORT"),
+}
+
+
 def _forward_lane_wr_ratio(pick: Dict[str, Any]) -> float:
     """Best win-rate among forward/out-of-sample fields only (0-1). Ignores history_wr."""
     return max(

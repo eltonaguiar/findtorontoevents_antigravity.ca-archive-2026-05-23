@@ -1,22 +1,27 @@
 # Continuous Improvement Report
 
-Generated: 2026-04-16T23:14:32.791679+00:00
+Generated: 2026-04-17T03:55:07.040623+00:00
 
 ## Topline
-- Open positions: 99
-- Price coverage: 96.97%
-- Open average PnL: 45.4859%
-- Directional correctness: 58.33%
+- Open positions: 232
+- Price coverage: 83.62%
+- Open average PnL: -4569.8659%
+- Directional correctness: 58.25%
 - Regime: CHOPPY
 
 ## Alerts
 - [CRITICAL] PORTFOLIO_DRAWDOWN_BREACH: Paper portfolio derivatives hit 10.15% drawdown
-- [HIGH] PEER_STALE: alpha_engine data is stale (30900.5m old)
-- [HIGH] PEER_STALE: copy_trader_intel data is stale (117.2m old)
-- [HIGH] PEER_STALE: paper_trading data is stale (59193.6m old)
-- [MEDIUM] PEER_DIRECTION_CONFLICT: Peer systems disagree on BTCUSDT ({'LONG': 5, 'SHORT': 3})
+- [HIGH] PEER_STALE: alpha_engine data is stale (31181.1m old)
+- [HIGH] PEER_STALE: copy_trader_intel data is stale (55.8m old)
+- [HIGH] PEER_STALE: paper_trading data is stale (59474.2m old)
+- [HIGH] STRATEGY_DECAY: ml_enhanced_TRXUSDT_1d_B_lightgbm is a rehabilitation candidate (WR 0.0%, PF 0.0, Sharpe -4743.581)
+- [MEDIUM] PEER_DIRECTION_CONFLICT: Peer systems disagree on BTCUSDT ({'SHORT': 7, 'LONG': 7})
 
 ## Recommendations
 - tighten_risk_and_reduce_gross_exposure: Choppy regime or drawdown breach warrants smaller sizing and tighter review cadence.
 - refresh_local_monitors: Data freshness or pricing gaps need a local refresh cycle before acting on signals. (`refresh_kpis`)
+- route_ml_enhanced_TRXUSDT_1d_B_lightgbm_to_mutation_or_inverse: ml_enhanced_TRXUSDT_1d_B_lightgbm is under threshold. Follow the repo policy: mutate or invert instead of disabling. (`alpha_mutation_scan`)
+- route_ml_enhanced_POLUSDT_1d_B_lightgbm_to_mutation_or_inverse: ml_enhanced_POLUSDT_1d_B_lightgbm is under threshold. Follow the repo policy: mutate or invert instead of disabling. (`alpha_mutation_scan`)
+- route_ml_enhanced_HBARUSDT_1d_D_ensemble_stack_to_mutation_or_inverse: ml_enhanced_HBARUSDT_1d_D_ensemble_stack is under threshold. Follow the repo policy: mutate or invert instead of disabling. (`alpha_mutation_scan`)
 - review_symbol_level_peer_conflicts: Conflicting peer directions can indicate regime disagreement or stale assumptions. (`refresh_portfolio_monitor`)
+- prefer_validated_leaders_for_next_cycle: Current leaders are ml_enhanced_INJUSDT_1d_B_lightgbm, ml_enhanced_DYDXUSDT_15m_D_ensemble_stack, ml_enhanced_BNBUSDT_15m_B_lightgbm. Bias new risk toward proven survivors.
