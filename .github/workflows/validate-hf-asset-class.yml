@@ -50,7 +50,7 @@ jobs:
       - name: Install validation extras
         run: |
           pip install -r tools/requirements-hf-validation.txt
-          pip install scipy numpy
+          pip install scipy numpy pytest
 
       - name: Unit tests (stats + contracts + dashboard mirror)
         run: python -m pytest tests/test_hf_validation_stats.py tests/test_hf_pick_contracts.py tests/test_dashboard_hc_rules.py -q
