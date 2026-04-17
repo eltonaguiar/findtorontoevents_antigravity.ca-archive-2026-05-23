@@ -436,14 +436,20 @@ class BaseScraper:
         return False
     
     def parse_date(self, date_str: str, year: int = None) -> Optional[str]:
-        """Parse various date formats to ISO format"""
+        """Parse various date formats to ISO format.
+
+        Uses noon UTC (T12:00:00Z) instead of midnight so the resulting
+        timestamp always falls on the intended Toronto calendar day.
+        Midnight UTC (T00:00:00Z) is 8 PM EDT / 7 PM EST the previous day,
+        which makes events appear on the wrong date in the frontend.
+        """
         if year is None:
             year = datetime.now().year
         
         # Clean the string
         date_str = date_str.strip()
         
-        # Common date formats
+        # Common date formats (all date-only, no time component)
         formats = [
             "%B %d, %Y",      # January 15, 2026
             "%B %d %Y",       # January 15 2026
@@ -462,6 +468,8 @@ class BaseScraper:
                 # If no year in format, use provided year
                 if dt.year == 1900:
                     dt = dt.replace(year=year)
+                # Use noon UTC so Toronto (UTC-4/-5) stays on the same calendar day
+                dt = dt.replace(hour=12, minute=0, second=0)
                 return dt.isoformat() + "Z"
             except ValueError:
                 continue
