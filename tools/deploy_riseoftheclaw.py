@@ -35,6 +35,20 @@ if _env_file.exists():
 REMOTE_BASE = os.environ.get("FTP_REMOTE_BASE", "")
 LOCAL_BASE = WORKSPACE / "deploy_riseoftheclaw"
 
+# 2026-04-17 host-guard: this script writes to ROOT (REMOTE_BASE="") by default.
+# That's only safe on a single-tenant host like torontoevent.net. If FTP_HOST ever
+# resolves to a 50webs multi-site host, root writes corrupt other sites' layouts
+# (incident: 2026-04-14 dumped /audit/ + /audit_dashboard/ folders to 50webs root).
+# Refuse rather than silently corrupt. Override via FTP_REMOTE_BASE if you really
+# need a 50webs deploy (e.g. FTP_REMOTE_BASE=findtorontoevents.ca).
+_GUARD_HOST = os.environ.get("FTP_HOST", os.environ.get("FTP_SERVER", "")).lower()
+if not REMOTE_BASE and ("50webs" in _GUARD_HOST or "ejaguiar" in _GUARD_HOST):
+    raise SystemExit(
+        f"REFUSED: FTP_HOST={_GUARD_HOST!r} is a 50webs multi-site host but "
+        "REMOTE_BASE is empty (root). Set FTP_REMOTE_BASE=findtorontoevents.ca "
+        "(or another site prefix) before running."
+    )
+
 def _env(key, fallback=""):
     return os.environ.get(key, fallback).strip()
 

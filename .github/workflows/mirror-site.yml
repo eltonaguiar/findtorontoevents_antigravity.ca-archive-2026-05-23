@@ -63,6 +63,13 @@ jobs:
           DST_USER: ${{ secrets.FTPGODADDYUSER }}
           DST_PASS: ${{ secrets.FTPGODADDYPASS }}
         run: |
+          # 2026-04-17 host-guard: this step does `mirror --reverse /tmp/site_mirror/ /`
+          # — a full-site upload to FTP ROOT. If DST_HOST ever resolves to a 50webs
+          # multi-site host, this dumps thousands of files into 50webs FTP root and
+          # corrupts every site on that account. Refuse if so.
+          bash .github/scripts/assert_ftp_host.sh "$DST_HOST" reject 50webs
+          bash .github/scripts/assert_ftp_host.sh "$DST_HOST" reject ejaguiar
+
           echo " Uploading to torontoevent.net ..."
 
           cat > /tmp/lftp_upload.script << LFTPEOF

@@ -94,6 +94,10 @@ jobs:
             echo "::warning::FTP credentials not configured. Skipping FTP deploy."
             exit 0
           fi
+          # 2026-04-17 host-guard: writes to root paths (/STOCKS/competition/...).
+          # Refuse if host is 50webs (multi-tenant, would corrupt other sites).
+          bash .github/scripts/assert_ftp_host.sh "$FTP_SERVER" reject 50webs
+          bash .github/scripts/assert_ftp_host.sh "$FTP_SERVER" reject ejaguiar
           sudo apt-get update -qq && sudo apt-get install -y -qq lftp > /dev/null 2>&1
           # torontoevent.net root is /
           lftp -u "$FTP_USER,$FTP_PASS" "$FTP_SERVER" << FTPEOF

@@ -9,6 +9,12 @@ FTP_SERVER = os.getenv('FTPGODADDYHOST_TE_DOTNET', 'torontoevent.net')
 FTP_USER = os.getenv('FTPGODADDYUSER', 'elton@torontoevent.net')
 FTP_PASS = os.getenv('FTPGODADDYPASS', '')
 
+# 2026-04-17 host-guard: writes to root paths. If FTPGODADDYHOST_TE_DOTNET ever
+# resolves to a 50webs multi-site host, files land in 50webs FTP root and
+# corrupt other sites' layouts.
+if '50webs' in FTP_SERVER.lower() or 'ejaguiar' in FTP_SERVER.lower():
+    sys.exit(f"REFUSED: FTP_SERVER={FTP_SERVER!r} is a 50webs host; this script is GoDaddy-only.")
+
 FILES = [
     ('findcryptopairs/api/meme_scanner_fixed.php', '/findcryptopairs/api/meme_scanner_fixed.php'),
     ('scripts/meme_sentiment_scraper_v2.py', '/scripts/meme_sentiment_scraper_v2.py'),

@@ -709,6 +709,14 @@ jobs:
               if not all([host, user, pwd]):
                   return "torontoevent.net: SKIPPED (no credentials)"
 
+              # 2026-04-17 host-guard: this function uses ROOT-RELATIVE paths
+              # (/audit, /audit/data, /investments) which are only valid on a
+              # single-tenant host. If FTP_GODADDY_HOST ever resolves to a 50webs
+              # multi-site host, every file lands at FTP root and corrupts other
+              # sites' layouts. Refuse loudly instead of silently corrupting.
+              if "50webs" in host.lower() or "ejaguiar" in host.lower():
+                  return f"torontoevent.net: REFUSED — host {host!r} is multi-tenant 50webs; root-relative deploy would corrupt other sites"
+
               label = "torontoevent.net"
               ftp = ftplib.FTP(host, timeout=30)
               ftp.login(user, pwd)
