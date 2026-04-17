@@ -15,7 +15,12 @@ concurrency:
 jobs:
   forward-test:
     runs-on: ${{ vars.ACTIONS_RUNNER_LABEL || 'ubuntu-latest' }}
-    timeout-minutes: 15
+    # 2026-04-17: bumped 15→25. Last 5 scheduled runs all cancelled at exactly
+    # the 15-min mark with 0 failed steps — copy_trader_bridge + outcome_resolver
+    # + 2 portfolio trackers take ~13-14 min combined, leaving <2 min for the
+    # safe_push.sh 15-attempt retry (which can consume 180s per attempt).
+    # 25 min gives ~11 min buffer for push contention + occasional slow fetches.
+    timeout-minutes: 25
 
     steps:
       - name: Checkout repository
