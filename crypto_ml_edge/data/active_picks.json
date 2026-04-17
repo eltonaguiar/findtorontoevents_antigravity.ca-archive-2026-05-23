@@ -593,55 +593,6 @@
           "Base confidence: 0.73"
         ]
       }
-    },
-    {
-      "id": "connors_rsi2::ETH-USD::2026-04-17",
-      "symbol": "ETH-USD",
-      "pair": "ETHUSDT",
-      "symbol_display": "ETH-USD",
-      "asset_class": "Crypto",
-      "asset_description": null,
-      "timeframe": "1d",
-      "direction": "long",
-      "confidence": 0.73,
-      "tier": "MEDIUM",
-      "entry_price": 2328.590088,
-      "tp_price": 2449.212762,
-      "sl_price": 2228.071193,
-      "position_size_usd": 356.0,
-      "position_size_pct": 0.0356,
-      "risk_reward_ratio": 1.2,
-      "max_hold_bars": 10,
-      "signal_time": "2026-04-17T06:46:11Z",
-      "signal_time_est": "2026-04-17 01:46:11 AM EST",
-      "source": "quick_engine",
-      "status": "active",
-      "bars_held": 9,
-      "audit": {
-        "strategy_id": "connors_rsi2",
-        "strategy_name": "Connors RSI-2 Mean Reversion",
-        "reasons": [
-          "RSI-2 = 0.0 (EXTREME OVERSOLD, threshold < 5)",
-          "Connors RSI = 34.3",
-          "Below 200-day SMA (trend: BEAR)",
-          "RSI-2=0.0 EXTREME OVERSOLD (<5.0). ConnorsRSI=34.3. Price below 200SMA ($2875.21). Academic: Connors 2008 -- 73% WR historically."
-        ],
-        "academic_source": "Connors & Alvarez (2008) 'Short Term Trading Strategies That Work'",
-        "market_regime": "bear",
-        "strategy_indicators": {
-          "rsi2": 0.0,
-          "connors_rsi": 34.31,
-          "sma200": 2875.2078,
-          "atr": 100.5189
-        },
-        "confidence_factors": [
-          "Base confidence: 0.73",
-          "Below 200 SMA penalty: -0.10"
-        ]
-      },
-      "current_price": 2354.57,
-      "unrealized_pnl_pct": 1.1157,
-      "last_checked": "2026-04-17T12:01:49Z"
     }
   ],
   "closed_picks": [
@@ -4246,20 +4197,73 @@
       "exit_price": 86.28,
       "closed_at": "2026-04-17T12:01:48Z",
       "pnl_pct": 0.0
+    },
+    {
+      "id": "connors_rsi2::ETH-USD::2026-04-17",
+      "symbol": "ETH-USD",
+      "pair": "ETHUSDT",
+      "symbol_display": "ETH-USD",
+      "asset_class": "Crypto",
+      "asset_description": null,
+      "timeframe": "1d",
+      "direction": "long",
+      "confidence": 0.73,
+      "tier": "MEDIUM",
+      "entry_price": 2328.590088,
+      "tp_price": 2449.212762,
+      "sl_price": 2228.071193,
+      "position_size_usd": 356.0,
+      "position_size_pct": 0.0356,
+      "risk_reward_ratio": 1.2,
+      "max_hold_bars": 10,
+      "signal_time": "2026-04-17T06:46:11Z",
+      "signal_time_est": "2026-04-17 01:46:11 AM EST",
+      "source": "quick_engine",
+      "status": "closed",
+      "bars_held": 10,
+      "audit": {
+        "strategy_id": "connors_rsi2",
+        "strategy_name": "Connors RSI-2 Mean Reversion",
+        "reasons": [
+          "RSI-2 = 0.0 (EXTREME OVERSOLD, threshold < 5)",
+          "Connors RSI = 34.3",
+          "Below 200-day SMA (trend: BEAR)",
+          "RSI-2=0.0 EXTREME OVERSOLD (<5.0). ConnorsRSI=34.3. Price below 200SMA ($2875.21). Academic: Connors 2008 -- 73% WR historically."
+        ],
+        "academic_source": "Connors & Alvarez (2008) 'Short Term Trading Strategies That Work'",
+        "market_regime": "bear",
+        "strategy_indicators": {
+          "rsi2": 0.0,
+          "connors_rsi": 34.31,
+          "sma200": 2875.2078,
+          "atr": 100.5189
+        },
+        "confidence_factors": [
+          "Base confidence: 0.73",
+          "Below 200 SMA penalty: -0.10"
+        ]
+      },
+      "current_price": 2354.57,
+      "unrealized_pnl_pct": 1.1157,
+      "last_checked": "2026-04-17T12:01:49Z",
+      "result": "timeout",
+      "exit_price": 2357.93,
+      "closed_at": "2026-04-17T12:28:58Z",
+      "pnl_pct": 1.26
     }
   ],
-  "generated_at": "2026-04-17T12:02:05Z",
+  "generated_at": "2026-04-17T12:29:12Z",
   "engine_version": "1.0.0",
   "capital_base": 10000,
   "gainer_picks": [],
   "performance": {
-    "total_picks": 70,
+    "total_picks": 71,
     "wins": 1,
     "losses": 3,
-    "timeouts": 66,
-    "win_rate": 0.0143,
-    "total_return_pct": -8.12,
-    "sharpe_estimate": -0.84
+    "timeouts": 67,
+    "win_rate": 0.0141,
+    "total_return_pct": -6.86,
+    "sharpe_estimate": -0.7
   },
   "gainer_performance": {
     "total_picks": 0,
@@ -4272,14 +4276,14 @@
   "model_health": {
     "models_loaded": 10,
     "last_training": "2026-02-25T16:01:47.857078+00:00",
-    "last_scan": "2026-04-17T12:01:28Z",
+    "last_scan": "2026-04-17T12:28:42Z",
     "dsr_pass_count": 10,
     "dsr_fail_count": 3
   },
   "quick_engine": {
     "strategies_active": 3,
-    "last_scan_est": "2026-04-17 07:01:21 AM EST",
-    "last_scan_utc": "2026-04-17T12:01:28Z",
+    "last_scan_est": "2026-04-17 07:28:27 AM EST",
+    "last_scan_utc": "2026-04-17T12:28:42Z",
     "strategy_counts": {},
     "errors": null
   }
