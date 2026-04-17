@@ -18,7 +18,7 @@ import json
 import re
 import time
 import logging
-from datetime import datetime
+from datetime import datetime, timedelta
 from typing import List, Optional, Dict
 
 import requests
@@ -145,15 +145,22 @@ class DatingEventsScraper(BaseScraper):
             if not date_str.endswith("Z") and "+" not in date_str[10:]:
                 date_str += "Z"
             return date_str
-        # Date only
+        # Date only — use end-of-day UTC (23:59) so the event stays visible
+        # throughout the local calendar day. Midnight UTC = 8PM EDT the
+        # PREVIOUS day, which makes events expire before the day even starts.
         if re.match(r"\d{4}-\d{2}-\d{2}$", date_str):
-            return f"{date_str}T00:00:00Z"
+            return f"{date_str}T23:59:00Z"
         for fmt in ["%B %d, %Y", "%b %d, %Y", "%Y-%m-%d", "%m/%d/%Y",
                     "%B %d, %Y %I:%M %p", "%b %d, %Y %I:%M %p",
                     "%A, %B %d, %Y", "%A, %b %d, %Y"]:
             try:
                 dt = datetime.strptime(date_str, fmt)
-                return dt.isoformat() + "Z"
+                if dt.hour == 0 and dt.minute == 0:
+                    # Date-only parse: end-of-day UTC keeps event visible all day
+                    return dt.replace(hour=23, minute=59, second=0).isoformat() + "Z"
+                else:
+                    # Has an actual time — treat as EDT and convert to UTC
+                    return (dt + timedelta(hours=4)).isoformat() + "Z"
             except ValueError:
                 continue
         return None
