@@ -23,6 +23,26 @@ _CLOSED_STATUSES = frozenset({
 
 STALE_HOURS = 48  # picks older than this are stale
 
+# Renamed symbols and known dead symbols for feed cleanup.
+_SYMBOL_ALIASES = {
+    "MATICUSDT": "POLUSDT",
+    "MATICUSD": "POLUSDT",
+}
+
+_DEAD_SYMBOLS = {
+    "LUNAUSDT",
+    "USTUSDT",
+    "FTTUSDT",
+    "SRMUSDT",
+}
+
+
+def _normalize_symbol(symbol: str) -> str:
+    s = str(symbol or "").upper().replace("-", "").replace("/", "")
+    if s.endswith("USD") and not s.endswith("USDT"):
+        s = s + "T"
+    return _SYMBOL_ALIASES.get(s, s)
+
 
 def is_valid_active_pick(pick: dict) -> bool:
     """Return True if pick belongs in active_picks.json."""
@@ -75,27 +95,62 @@ def sanitize_active_picks(picks: list, source_label: str = "unknown") -> list:
         return []
 
     valid = []
-    rejected = {"no_entry": 0, "closed": 0, "has_exit": 0, "no_symbol": 0, "other": 0}
+    rejected = {
+        "no_entry": 0,
+        "closed": 0,
+        "has_exit": 0,
+        "no_symbol": 0,
+        "dead_symbol": 0,
+        "duplicate": 0,
+        "other": 0,
+    }
+    seen_keys = set()
 
     for p in picks:
-        if is_valid_active_pick(p):
-            valid.append(p)
+        if not isinstance(p, dict):
+            rejected["other"] += 1
+            continue
+
+        symbol = _normalize_symbol(p.get("symbol", ""))
+        p_norm = dict(p)
+        if symbol:
+            p_norm["symbol"] = symbol
+
+        if symbol in _DEAD_SYMBOLS:
+            rejected["dead_symbol"] += 1
+            continue
+
+        direction = str(p_norm.get("direction", p_norm.get("signal_type", ""))).upper().strip()
+        dedupe_key = (
+            p_norm.get("strategy", ""),
+            symbol,
+            direction,
+            p_norm.get("source_system", ""),
+        )
+        if symbol and direction and dedupe_key in seen_keys:
+            rejected["duplicate"] += 1
+            continue
+
+        if is_valid_active_pick(p_norm):
+            valid.append(p_norm)
+            if symbol and direction:
+                seen_keys.add(dedupe_key)
         else:
             # Categorize rejection
             entry = 0
             try:
-                entry = float(p.get("entry_price") or 0) if isinstance(p, dict) else 0
+                entry = float(p_norm.get("entry_price") or 0)
             except (TypeError, ValueError):
                 pass
-            status = str(p.get("status", "")).upper() if isinstance(p, dict) else ""
+            status = str(p_norm.get("status", "")).upper()
 
             if entry <= 0:
                 rejected["no_entry"] += 1
             elif status in _CLOSED_STATUSES:
                 rejected["closed"] += 1
-            elif p.get("exit_price") or p.get("resolved_at"):
+            elif p_norm.get("exit_price") or p_norm.get("resolved_at"):
                 rejected["has_exit"] += 1
-            elif not p.get("symbol"):
+            elif not p_norm.get("symbol"):
                 rejected["no_symbol"] += 1
             else:
                 rejected["other"] += 1
@@ -103,10 +158,11 @@ def sanitize_active_picks(picks: list, source_label: str = "unknown") -> list:
     total_rejected = sum(rejected.values())
     if total_rejected > 0:
         logger.info(
-            "[feed_hygiene] %s: %d valid, %d rejected (no_entry=%d, closed=%d, has_exit=%d, no_symbol=%d, other=%d)",
+            "[feed_hygiene] %s: %d valid, %d rejected (no_entry=%d, closed=%d, has_exit=%d, no_symbol=%d, dead_symbol=%d, duplicate=%d, other=%d)",
             source_label, len(valid), total_rejected,
             rejected["no_entry"], rejected["closed"], rejected["has_exit"],
-            rejected["no_symbol"], rejected["other"],
+            rejected["no_symbol"], rejected["dead_symbol"], rejected["duplicate"],
+            rejected["other"],
         )
 
     return valid

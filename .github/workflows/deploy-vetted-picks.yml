@@ -12,7 +12,10 @@ env:
 jobs:
   deploy-vetted-picks:
     runs-on: ${{ vars.ACTIONS_RUNNER_LABEL || 'ubuntu-latest' }}
-    timeout-minutes: 10
+    # 2026-04-17: bumped 10→18. Chronic cancels at 10-min mark (3/3 runs),
+    # same pattern as quick-guess-ml — long generator step starving the push
+    # retry loop. 18 min covers the ~10 min generator + ~8 min push-contention.
+    timeout-minutes: 18
     permissions:
       contents: write
     

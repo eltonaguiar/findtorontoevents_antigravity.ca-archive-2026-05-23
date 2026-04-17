@@ -40,6 +40,7 @@ import time
 import urllib.request
 import urllib.error
 from typing import Optional
+from urllib.parse import urlparse
 
 _log = logging.getLogger("alpha_engine.api_failover")
 
@@ -104,6 +105,12 @@ _COINGECKO_IDS = {
     "FLOKI": "floki", "STX": "blockstack", "CAKE": "pancakeswap-token",
     "TAO": "bittensor", "KAS": "kaspa", "ONDO": "ondo-finance",
     "ICP": "internet-computer", "HYPE": "hyperliquid",
+    "POL": "polygon-ecosystem-token",
+}
+
+_SYMBOL_ALIASES = {
+    "MATICUSDT": "POLUSDT",
+    "MATICUSD": "POLUSDT",
 }
 
 # Interval mapping: Binance interval -> Bybit interval (minutes)
@@ -128,7 +135,7 @@ def _normalize_symbol(symbol: str) -> str:
     s = symbol.upper().replace("-", "").replace("/", "")
     if s.endswith("USD") and not s.endswith("USDT"):
         s = s + "T"
-    return s
+    return _SYMBOL_ALIASES.get(s, s)
 
 
 def _base_coin(symbol: str) -> str:
@@ -159,6 +166,7 @@ def _to_kucoin_symbol(symbol: str) -> str:
 # ---------------------------------------------------------------------------
 _HTTP_TIMEOUT = 5  # 5 seconds per source
 _USER_AGENT = "AlphaEngine-Failover/1.0"
+_GEOBLOCK_WARNED = set()
 
 
 def _http_get_json(url: str, timeout: int = _HTTP_TIMEOUT, _retries: int = 2) -> Optional[dict | list]:
@@ -169,10 +177,25 @@ def _http_get_json(url: str, timeout: int = _HTTP_TIMEOUT, _retries: int = 2) ->
             with urllib.request.urlopen(req, timeout=timeout) as resp:
                 code = resp.getcode()
                 if code == 451:
-                    _log.debug("Geo-blocked (451): %s", url)
+                    parsed = urlparse(url)
+                    key = (parsed.netloc, parsed.path)
+                    if key not in _GEOBLOCK_WARNED:
+                        _log.warning("Geo-blocked (451) on %s%s; suppressing repeated warnings for this endpoint", parsed.netloc, parsed.path)
+                        _GEOBLOCK_WARNED.add(key)
+                    else:
+                        _log.debug("Geo-blocked (451): %s", url)
                     return None
                 return json.loads(resp.read())
         except urllib.error.HTTPError as exc:
+            if exc.code == 451:
+                parsed = urlparse(url)
+                key = (parsed.netloc, parsed.path)
+                if key not in _GEOBLOCK_WARNED:
+                    _log.warning("Geo-blocked (451) on %s%s; suppressing repeated warnings for this endpoint", parsed.netloc, parsed.path)
+                    _GEOBLOCK_WARNED.add(key)
+                else:
+                    _log.debug("Geo-blocked (451): %s", url)
+                return None
             if exc.code == 429 and attempt < _retries:
                 wait = (attempt + 1) * 2  # 2s, 4s backoff
                 _log.info("Rate-limited (429) on %s, retrying in %ds...", url, wait)
