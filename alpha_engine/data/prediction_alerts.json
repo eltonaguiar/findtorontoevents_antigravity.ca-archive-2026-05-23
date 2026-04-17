@@ -1,16 +1,26 @@
 {
   "alerts": [
     {
-      "type": "MODEL_FLAT",
-      "severity": "WARNING",
-      "message": "Prediction variance 0.0087 < 0.01 -- model not discriminating between good and bad picks",
-      "timestamp": "2026-04-17T11:43:12.418505+00:00"
-    },
-    {
       "type": "PSI_SHIFT",
       "severity": "CRITICAL",
-      "message": "PSI = 1.190 (threshold 0.2) -- prediction distribution has shifted significantly, retrain needed",
-      "timestamp": "2026-04-17T11:43:12.418505+00:00"
+      "message": "PSI = 2.112 (threshold 0.2) -- prediction distribution has shifted significantly, retrain needed",
+      "timestamp": "2026-04-17T14:45:41.611535+00:00"
+    },
+    {
+      "type": "OUT_OF_DISTRIBUTION",
+      "severity": "WARNING",
+      "message": "YM=F (futures_bb_mean_reversion) is OOD -- 2 features beyond 3.0 sigma, confidence reduced by 0.05",
+      "symbol": "YM=F",
+      "strategy": "futures_bb_mean_reversion",
+      "timestamp": "2026-04-17T14:45:42.240319+00:00"
+    },
+    {
+      "type": "OUT_OF_DISTRIBUTION",
+      "severity": "WARNING",
+      "message": "RTY=F (futures_bb_mean_reversion) is OOD -- 2 features beyond 3.0 sigma, confidence reduced by 0.05",
+      "symbol": "RTY=F",
+      "strategy": "futures_bb_mean_reversion",
+      "timestamp": "2026-04-17T14:45:42.245499+00:00"
     },
     {
       "type": "OUT_OF_DISTRIBUTION",
@@ -18,45 +28,29 @@
       "message": "CT=F (futures_bb_mean_reversion) is OOD -- 2 features beyond 3.0 sigma, confidence reduced by 0.05",
       "symbol": "CT=F",
       "strategy": "futures_bb_mean_reversion",
-      "timestamp": "2026-04-17T11:43:12.731041+00:00"
+      "timestamp": "2026-04-17T14:45:42.250646+00:00"
+    },
+    {
+      "type": "OUT_OF_DISTRIBUTION",
+      "severity": "WARNING",
+      "message": "SI=F (futures_bb_mean_reversion) is OOD -- 2 features beyond 3.0 sigma, confidence reduced by 0.05",
+      "symbol": "SI=F",
+      "strategy": "futures_bb_mean_reversion",
+      "timestamp": "2026-04-17T14:45:42.255817+00:00"
     },
     {
       "type": "CONSECUTIVE_LOSSES",
       "severity": "CRITICAL",
-      "message": "Strategy 'quan_engine_swing' has 17 consecutive losses -- should be auto-paused for 24h (verify risk_controls.py)",
+      "message": "Strategy 'quan_engine_swing' has 21 consecutive losses -- should be auto-paused for 24h (verify risk_controls.py)",
       "strategy": "quan_engine_swing",
-      "streak": 17,
-      "timestamp": "2026-04-17T11:43:12.731469+00:00"
-    },
-    {
-      "type": "CONSECUTIVE_LOSSES",
-      "severity": "CRITICAL",
-      "message": "Strategy 'quan_engine_scalp' has 19 consecutive losses -- should be auto-paused for 24h (verify risk_controls.py)",
-      "strategy": "quan_engine_scalp",
-      "streak": 19,
-      "timestamp": "2026-04-17T11:43:12.731521+00:00"
-    },
-    {
-      "type": "CONSECUTIVE_LOSSES",
-      "severity": "CRITICAL",
-      "message": "Strategy 'quan_engine_position' has 11 consecutive losses -- should be auto-paused for 24h (verify risk_controls.py)",
-      "strategy": "quan_engine_position",
-      "streak": 11,
-      "timestamp": "2026-04-17T11:43:12.731529+00:00"
-    },
-    {
-      "type": "CONSECUTIVE_LOSSES",
-      "severity": "CRITICAL",
-      "message": "Strategy 'stochrsi_macd_combo' has 11 consecutive losses -- should be auto-paused for 24h (verify risk_controls.py)",
-      "strategy": "stochrsi_macd_combo",
-      "streak": 11,
-      "timestamp": "2026-04-17T11:43:12.731564+00:00"
+      "streak": 21,
+      "timestamp": "2026-04-17T14:45:42.256330+00:00"
     }
   ],
   "summary": {
-    "total_alerts": 7,
-    "critical": 5,
-    "warning": 2,
+    "total_alerts": 6,
+    "critical": 2,
+    "warning": 4,
     "info": 0,
     "sizing_multiplier": 0.5
   },
@@ -66,9 +60,9 @@
     "center_line": null
   },
   "prediction_dist": {
-    "psi": 1.1897,
-    "mean_shift": 0.044,
-    "current_var": 0.0087
+    "psi": 2.1124,
+    "mean_shift": 0.042,
+    "current_var": 0.0203
   },
-  "updated_at": "2026-04-17T11:43:12.418505+00:00"
+  "updated_at": "2026-04-17T14:45:41.611535+00:00"
 }
