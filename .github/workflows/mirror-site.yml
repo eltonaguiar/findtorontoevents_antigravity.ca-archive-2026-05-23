@@ -63,12 +63,20 @@ jobs:
           DST_USER: ${{ secrets.FTPGODADDYUSER }}
           DST_PASS: ${{ secrets.FTPGODADDYPASS }}
         run: |
-          # 2026-04-17 host-guard: this step does `mirror --reverse /tmp/site_mirror/ /`
-          # — a full-site upload to FTP ROOT. If DST_HOST ever resolves to a 50webs
-          # multi-site host, this dumps thousands of files into 50webs FTP root and
-          # corrupts every site on that account. Refuse if so.
-          bash .github/scripts/assert_ftp_host.sh "$DST_HOST" reject 50webs
-          bash .github/scripts/assert_ftp_host.sh "$DST_HOST" reject ejaguiar
+          # 2026-04-17 host-guard (inlined 2026-04-18): this step does
+          # `mirror --reverse /tmp/site_mirror/ /` — a full-site upload to FTP
+          # ROOT. If DST_HOST ever resolves to a 50webs multi-site host, this
+          # dumps thousands of files into 50webs FTP root and corrupts every
+          # site on that account. Refuse if so.
+          # NOTE: This workflow has NO `actions/checkout` step, so we cannot
+          # reference `.github/scripts/assert_ftp_host.sh` (the file doesn't
+          # exist in the runner's filesystem). Inlined as case statements.
+          case "$DST_HOST" in
+            *50webs*|*ejaguiar*)
+              echo "ERROR: DST_HOST '$DST_HOST' looks like a 50webs multi-tenant host; refusing root deploy that would corrupt sibling sites."
+              exit 1
+              ;;
+          esac
 
           echo " Uploading to torontoevent.net ..."
 
