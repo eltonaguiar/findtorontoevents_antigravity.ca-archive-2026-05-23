@@ -582,7 +582,10 @@ footer { margin-top: 32px; padding-top: 20px; border-top: 1px solid var(--border
   }
 
   function fetchQuanBridgeJson(base) {
-    var url = base + "hyro_quan_bridge.json";
+    // Cache-busting query param: Netlify/50webs/CDN was observed serving stale JSON
+    // despite cache:'no-store' (likely because the CDN fronts the static host and
+    // ignores request headers). Stamping ?t= on every call forces a unique URL.
+    var url = base + "hyro_quan_bridge.json?t=" + Date.now();
     return fetch(url, { cache: "no-store" })
       .then(function (r) {
         if (!r.ok) return null;
@@ -1482,7 +1485,8 @@ footer { margin-top: 32px; padding-top: 20px; border-top: 1px solid var(--border
 
   var _qePath = (location.pathname || '').indexOf('/hyrotrader');
   var _qeBase = _qePath >= 0 ? (location.pathname || '').slice(0, _qePath) + '/data/' : '/audit/data/';
-  var url = _qeBase + 'hyro_quan_bridge.json';
+  // Cache-busting query param so CDN can't serve stale bridge JSON on reload.
+  var url = _qeBase + 'hyro_quan_bridge.json?t=' + Date.now();
   fetch(url, { cache: 'no-store' }).then(function(r) { return r.json(); }).then(function(data) {
     var symbols = data.symbols || {};
     var keys = Object.keys(symbols);
