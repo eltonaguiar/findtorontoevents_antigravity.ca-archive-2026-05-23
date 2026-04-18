@@ -3,50 +3,130 @@
     {
       "type": "PSI_SHIFT",
       "severity": "CRITICAL",
-      "message": "PSI = 1.280 (threshold 0.2) -- prediction distribution has shifted significantly, retrain needed",
-      "timestamp": "2026-04-18T08:25:49.634063+00:00"
+      "message": "PSI = 1.092 (threshold 0.2) -- prediction distribution has shifted significantly, retrain needed",
+      "timestamp": "2026-04-18T11:01:07.149991+00:00"
     },
     {
       "type": "OUT_OF_DISTRIBUTION",
       "severity": "WARNING",
-      "message": "USDCAD=X (combined_confidence) is OOD -- 2 features beyond 3.0 sigma, confidence reduced by 0.05",
-      "symbol": "USDCAD=X",
-      "strategy": "combined_confidence",
-      "timestamp": "2026-04-18T08:25:49.690640+00:00"
+      "message": "NQ=F (futures_bb_mean_reversion) is OOD -- 2 features beyond 3.0 sigma, confidence reduced by 0.05",
+      "symbol": "NQ=F",
+      "strategy": "futures_bb_mean_reversion",
+      "timestamp": "2026-04-18T11:01:07.613229+00:00"
+    },
+    {
+      "type": "OUT_OF_DISTRIBUTION",
+      "severity": "WARNING",
+      "message": "RTY=F (futures_bb_mean_reversion) is OOD -- 2 features beyond 3.0 sigma, confidence reduced by 0.05",
+      "symbol": "RTY=F",
+      "strategy": "futures_bb_mean_reversion",
+      "timestamp": "2026-04-18T11:01:07.620531+00:00"
+    },
+    {
+      "type": "OUT_OF_DISTRIBUTION",
+      "severity": "WARNING",
+      "message": "CT=F (futures_bb_mean_reversion) is OOD -- 2 features beyond 3.0 sigma, confidence reduced by 0.05",
+      "symbol": "CT=F",
+      "strategy": "futures_bb_mean_reversion",
+      "timestamp": "2026-04-18T11:01:07.628135+00:00"
+    },
+    {
+      "type": "CONSECUTIVE_LOSSES",
+      "severity": "WARNING",
+      "message": "Strategy 'quan_engine_scalp' has 6 consecutive losses -- should be auto-paused for 24h (verify risk_controls.py)",
+      "strategy": "quan_engine_scalp",
+      "streak": 6,
+      "timestamp": "2026-04-18T11:01:07.629795+00:00"
     },
     {
       "type": "CONSECUTIVE_LOSSES",
       "severity": "CRITICAL",
-      "message": "Strategy 'quan_engine_swing' has 20 consecutive losses -- should be auto-paused for 24h (verify risk_controls.py)",
+      "message": "Strategy 'quan_engine_swing' has 50 consecutive losses -- should be auto-paused for 24h (verify risk_controls.py)",
       "strategy": "quan_engine_swing",
-      "streak": 20,
-      "timestamp": "2026-04-18T08:25:49.693005+00:00"
+      "streak": 50,
+      "timestamp": "2026-04-18T11:01:07.629840+00:00"
     },
     {
-      "type": "HERDING_BEHAVIOR",
+      "type": "CONSECUTIVE_LOSSES",
+      "severity": "CRITICAL",
+      "message": "Strategy 'quan_engine_position' has 26 consecutive losses -- should be auto-paused for 24h (verify risk_controls.py)",
+      "strategy": "quan_engine_position",
+      "streak": 26,
+      "timestamp": "2026-04-18T11:01:07.629855+00:00"
+    },
+    {
+      "type": "CONSECUTIVE_LOSSES",
+      "severity": "CRITICAL",
+      "message": "Strategy 'stochrsi_macd_combo' has 11 consecutive losses -- should be auto-paused for 24h (verify risk_controls.py)",
+      "strategy": "stochrsi_macd_combo",
+      "streak": 11,
+      "timestamp": "2026-04-18T11:01:07.629884+00:00"
+    },
+    {
+      "type": "CONSECUTIVE_LOSSES",
       "severity": "WARNING",
-      "message": "10 consecutive LONG trades system-wide -- possible herding / directional bias",
-      "direction": "LONG",
+      "message": "Strategy 'ml_enhanced_AVAXUSDT_1d_B_lightgbm' has 6 consecutive losses -- should be auto-paused for 24h (verify risk_controls.py)",
+      "strategy": "ml_enhanced_AVAXUSDT_1d_B_lightgbm",
+      "streak": 6,
+      "timestamp": "2026-04-18T11:01:07.630063+00:00"
+    },
+    {
+      "type": "CONSECUTIVE_LOSSES",
+      "severity": "CRITICAL",
+      "message": "Strategy 'ml_enhanced_APEUSDT_1d_D_ensemble_stack' has 8 consecutive losses -- should be auto-paused for 24h (verify risk_controls.py)",
+      "strategy": "ml_enhanced_APEUSDT_1d_D_ensemble_stack",
+      "streak": 8,
+      "timestamp": "2026-04-18T11:01:07.630127+00:00"
+    },
+    {
+      "type": "CONSECUTIVE_LOSSES",
+      "severity": "CRITICAL",
+      "message": "Strategy 'ml_enhanced_TRXUSDT_1d_B_lightgbm' has 22 consecutive losses -- should be auto-paused for 24h (verify risk_controls.py)",
+      "strategy": "ml_enhanced_TRXUSDT_1d_B_lightgbm",
+      "streak": 22,
+      "timestamp": "2026-04-18T11:01:07.630166+00:00"
+    },
+    {
+      "type": "CONSECUTIVE_LOSSES",
+      "severity": "CRITICAL",
+      "message": "Strategy 'ml_enhanced_AVAXUSDT_15m_D_ensemble_stack' has 10 consecutive losses -- should be auto-paused for 24h (verify risk_controls.py)",
+      "strategy": "ml_enhanced_AVAXUSDT_15m_D_ensemble_stack",
       "streak": 10,
-      "timestamp": "2026-04-18T08:25:49.693118+00:00"
+      "timestamp": "2026-04-18T11:01:07.630180+00:00"
+    },
+    {
+      "type": "CONSECUTIVE_LOSSES",
+      "severity": "WARNING",
+      "message": "Strategy 'ml_enhanced_ALGOUSDT_15m_B_lightgbm' has 5 consecutive losses -- should be auto-paused for 24h (verify risk_controls.py)",
+      "strategy": "ml_enhanced_ALGOUSDT_15m_B_lightgbm",
+      "streak": 5,
+      "timestamp": "2026-04-18T11:01:07.630199+00:00"
+    },
+    {
+      "type": "CONSECUTIVE_LOSSES",
+      "severity": "CRITICAL",
+      "message": "Strategy 'unknown' has 8 consecutive losses -- should be auto-paused for 24h (verify risk_controls.py)",
+      "strategy": "unknown",
+      "streak": 8,
+      "timestamp": "2026-04-18T11:01:07.630212+00:00"
     }
   ],
   "summary": {
-    "total_alerts": 4,
-    "critical": 2,
-    "warning": 2,
+    "total_alerts": 14,
+    "critical": 8,
+    "warning": 6,
     "info": 0,
     "sizing_multiplier": 0.5
   },
   "spc": {
     "status": "NORMAL",
-    "rolling_wr": 0.3,
-    "center_line": 0.2653
+    "rolling_wr": 0.2,
+    "center_line": 0.3189
   },
   "prediction_dist": {
-    "psi": 1.2801,
-    "mean_shift": 0.008,
-    "current_var": 0.0139
+    "psi": 1.0924,
+    "mean_shift": 0.0077,
+    "current_var": 0.0168
   },
-  "updated_at": "2026-04-18T08:25:49.634063+00:00"
+  "updated_at": "2026-04-18T11:01:07.149991+00:00"
 }
