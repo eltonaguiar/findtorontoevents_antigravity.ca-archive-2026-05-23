@@ -244,7 +244,11 @@ class ScraplingBaseScraper(BaseScraper):
         )
 
     def _normalize_date(self, date_str: str) -> Optional[str]:
-        """Normalize various date strings to ISO-8601."""
+        """Normalize various date strings to ISO-8601.
+
+        Uses noon UTC (T12:00:00Z) for date-only values to avoid the
+        midnight-UTC timezone bug (T00:00:00Z = previous day in EDT).
+        """
         if not date_str:
             return None
         date_str = date_str.strip()
@@ -252,11 +256,22 @@ class ScraplingBaseScraper(BaseScraper):
         if re.match(r"\d{4}-\d{2}-\d{2}T", date_str):
             if not date_str.endswith("Z") and "+" not in date_str[10:]:
                 date_str += "Z"
+            # Rewrite bare midnight UTC → noon UTC for calendar-day safety
+            if date_str.endswith("T00:00:00Z"):
+                date_str = date_str.replace("T00:00:00Z", "T12:00:00Z")
             return date_str
         # Try common formats
         for fmt in ["%B %d, %Y", "%b %d, %Y", "%Y-%m-%d", "%m/%d/%Y",
-                    "%B %d, %Y %I:%M %p", "%b %d, %Y %I:%M %p",
                     "%A, %B %d, %Y", "%A, %b %d, %Y"]:
+            try:
+                dt = datetime.strptime(date_str, fmt)
+                # Date-only → noon UTC so Toronto stays on same calendar day
+                dt = dt.replace(hour=12, minute=0, second=0)
+                return dt.isoformat() + "Z"
+            except ValueError:
+                continue
+        # Formats with actual time component
+        for fmt in ["%B %d, %Y %I:%M %p", "%b %d, %Y %I:%M %p"]:
             try:
                 dt = datetime.strptime(date_str, fmt)
                 return dt.isoformat() + "Z"
