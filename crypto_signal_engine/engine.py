@@ -88,9 +88,25 @@ class SignalEngine:
         active = load_json(active_path)
         existing_keys = {f"{p['symbol']}_{p['direction']}" for p in active}
 
+        # Emission gate: cooldown + daily cap (shared with alpha_engine).
+        try:
+            from alpha_engine.non_crypto_policy import check_emission_gates as _ceg
+        except Exception:
+            _ceg = None
         for pick in picks:
             key = f"{pick['symbol']}_{pick['direction']}"
             if key not in existing_keys:
+                if _ceg is not None:
+                    try:
+                        _g = _ceg(str(pick.get("symbol") or ""))
+                        if _g.get("blocked"):
+                            logger.debug(
+                                "emission_gate_blocked %s: %s",
+                                pick.get("symbol"), _g.get("reason"),
+                            )
+                            continue
+                    except Exception:
+                        pass
                 pick["opened_at"] = now_est()
                 pick["opened_utc"] = now_utc()
                 pick["status"] = "ACTIVE"

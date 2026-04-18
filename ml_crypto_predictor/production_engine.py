@@ -1199,6 +1199,14 @@ def generate_live_picks(backtest_results, conn=None, active_picks=None, closed_p
             '_source': 'Antigravity ML v3.1',
             '_data_source': data_source
         }
+        # Emission gate: cooldown + daily cap (shared with alpha_engine).
+        try:
+            from alpha_engine.non_crypto_policy import check_emission_gates as _ceg
+            _g = _ceg(str(pick.get("symbol") or ""))
+            if _g.get("blocked"):
+                continue
+        except Exception:
+            pass
         picks.append(pick)
 
     if own_conn and conn is not None:

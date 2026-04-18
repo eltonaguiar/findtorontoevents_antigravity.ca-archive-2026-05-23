@@ -73,7 +73,10 @@ var HC_GATE_PARAMS_EMBEDDED = {
       'copy_trader_consensus',
     ],
     ai_challenge: [
-      'ai_challenge_antigravity', 'ai_challenge_grok', 'ai_challenge_mercury',
+      // Retired 2026-04-18: LLM tournament ended Round 5; removed
+      // ai_challenge_antigravity/grok/mercury/claude/kimi_moonshot.
+      // predictable + scanner remain (auto-regenerated from alpha_engine).
+      'ai_challenge_predictable', 'ai_challenge_scanner',
       'claude_gainer_st', 'chatgpt_combined', 'kimi_riseoftheclaw',
     ],
     fundamentals: [

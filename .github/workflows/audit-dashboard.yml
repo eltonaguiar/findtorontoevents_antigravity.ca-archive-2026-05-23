@@ -128,6 +128,13 @@ jobs:
           update-environment: false
           python-version: '3.11'
 
+      - name: Auto-regenerate predictable + scanner AI-Challenge picks
+        # Round 6+ (2026-04-18): LLM tournament ended, but predictable &
+        # scanner curators are data-driven and can be regenerated from
+        # alpha_engine/data/active_picks.json. Failure is non-blocking.
+        continue-on-error: true
+        run: python tools/regenerate_predictable_scanner_picks.py --write --verbose
+
       - name: Merge AI Challenge round picks into per-curator files
         run: python audit_dashboard/merge_ai_challenge_picks.py
 

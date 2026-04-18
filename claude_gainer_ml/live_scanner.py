@@ -799,6 +799,14 @@ def generate_picks(ranked_coins, threshold=0.5, max_picks=10, regime_info=None):
             "fear_greed": regime_info.get("fear_greed", 50) if regime_info else 50,
             "kelly_mult": regime_info.get("kelly_mult", 1.0) if regime_info else 1.0,
         }
+        # Emission gate: cooldown + daily cap (shared with alpha_engine).
+        try:
+            from alpha_engine.non_crypto_policy import check_emission_gates as _ceg
+            _g = _ceg(str(pick.get("symbol") or ""))
+            if _g.get("blocked"):
+                continue
+        except Exception:
+            pass
         picks.append(pick)
 
     return picks

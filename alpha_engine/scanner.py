@@ -3500,6 +3500,21 @@ def open_new_picks(signals: list[dict], db: SQLiteStore,
         if cat_exposure >= STARTING_CAPITAL * MAX_CORRELATED_EXPOSURE:
             continue
 
+        # Emission gates (cooldown + daily cap) — Fix B/C extended to crypto.
+        # Prevents per-symbol re-entry churn and >MAX_TRADES_PER_DAY bursts.
+        try:
+            from alpha_engine.non_crypto_policy import check_emission_gates as _ceg
+            _gate = _ceg(str(signal.get("symbol") or ""))
+            if _gate.get("blocked"):
+                logger.debug(
+                    "emission_gate_blocked %s %s: %s",
+                    signal.get("strategy", "?"), signal.get("symbol", "?"),
+                    _gate.get("reason"),
+                )
+                continue
+        except Exception:
+            pass
+
         # Tournament tier gate: Challenger strategies are paper-only (feature-flagged)
         try:
             use_tournament = os.environ.get("ALPHA_TOURNAMENT", "0") == "1"
