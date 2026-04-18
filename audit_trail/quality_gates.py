@@ -3581,6 +3581,101 @@ def passes_active_gate(pick: Dict[str, Any]) -> bool:
         )
         return False
 
+    # ── Phase 1 confidence gate (2026-04-17 deep-dive on 4,762 closed picks) ──
+    # Self-reported confidence correlates with PnL at Pearson ρ=+0.04 across the
+    # full ledger (near-noise). Tier analysis showed the *only* profitable band
+    # is conf ≥ 0.80: n=140, WR 45.7%, PF 1.62, +1.17% cum. The 0.65–0.70 tier
+    # (n=1,463, "high confidence") was the *worst* performer at WR 17.6%,
+    # -203.79% — confidence is inverted where it matters most.
+    #
+    # Scoped to crypto since the evidence base is 88% crypto. Env-tunable:
+    #   PHASE1_CONF_GATE_THRESHOLD (float, default 0.80)
+    #   PHASE1_CONF_GATE_ENABLED   (1/0/shadow, default 1 for CRYPTO)
+    # Off by default for non-crypto pending separate analysis.
+    #
+    # Related memory: feedback_confidence_is_not_edge.md,
+    # project_performance_reality.md.
+    _ac_upper = str(pick.get("asset_class", "") or "").upper()
+    _conf_mode = os.environ.get("PHASE1_CONF_GATE_ENABLED", "1").lower()
+    if _conf_mode != "0" and _ac_upper in ("CRYPTO", ""):  # empty => default crypto
+        try:
+            _conf_threshold = float(os.environ.get("PHASE1_CONF_GATE_THRESHOLD", "0.80"))
+        except ValueError:
+            _conf_threshold = 0.80
+        _raw_conf = pick.get("confidence")
+        if _raw_conf is not None:
+            try:
+                _conf_val = float(_raw_conf)
+            except (TypeError, ValueError):
+                _conf_val = None
+            if _conf_val is not None and _conf_val < _conf_threshold:
+                if _conf_mode == "shadow":
+                    pick["_phase1_conf_shadow_reject"] = (
+                        f"confidence={_conf_val:.3f} < {_conf_threshold}"
+                    )
+                else:
+                    logger.debug(
+                        "Pick rejected: confidence=%.3f < Phase1 gate %.2f (%s %s)",
+                        _conf_val, _conf_threshold, symbol, pick.get("strategy", ""),
+                    )
+                    return False
+
+    # ── Phase 1 time-of-day gate (2026-04-17 deep-dive) ──
+    # 08:00–11:00 UTC was the consistent death window across 697 picks:
+    #   08:00 UTC n=175 WR 18.3% total −50.34%
+    #   09:00 UTC n=151 WR 20.5% total −38.77%
+    #   10:00 UTC n=148 WR 27.0% total −30.52%
+    #   11:00 UTC n=223 WR 29.6% total −44.72%
+    # Combined: 697 picks bleeding −164% cumulative. Outside of this window the
+    # aggregate is still negative but materially less bad.
+    #
+    # Env-tunable:
+    #   PHASE1_TOD_GATE_HOURS   (CSV of UTC hours to block, default "8,9,10,11")
+    #   PHASE1_TOD_GATE_ENABLED (1/0/shadow, default 1 for CRYPTO)
+    #
+    # Related memory: feedback_quick_guess_horizons.md,
+    # project_clean_data_symbol_wr.md (22 UTC is best, 08-09 is worst).
+    _tod_mode = os.environ.get("PHASE1_TOD_GATE_ENABLED", "1").lower()
+    if _tod_mode != "0" and _ac_upper in ("CRYPTO", ""):
+        _hours_env = os.environ.get("PHASE1_TOD_GATE_HOURS", "8,9,10,11")
+        try:
+            _blocked_hours = {int(h.strip()) for h in _hours_env.split(",") if h.strip()}
+        except ValueError:
+            _blocked_hours = {8, 9, 10, 11}
+        # Use the pick's intended entry moment; fall back to the row timestamp
+        _entry_ts = (
+            pick.get("entry_time")
+            or pick.get("opened_at")
+            or pick.get("timestamp")
+            or pick.get("created_at")
+        )
+        _entry_hour = None
+        if _entry_ts:
+            try:
+                _entry_dt = datetime.fromisoformat(
+                    str(_entry_ts).replace("Z", "+00:00").split("+")[0]
+                )
+                _entry_hour = _entry_dt.hour
+            except Exception:
+                _entry_hour = None
+        if _entry_hour is None:
+            # Use current UTC hour as best guess — prevents stale picks from slipping
+            # past the window check when the source omits a timestamp.
+            _entry_hour = datetime.now(timezone.utc).hour
+        if _entry_hour in _blocked_hours:
+            if _tod_mode == "shadow":
+                pick["_phase1_tod_shadow_reject"] = (
+                    f"entry_hour={_entry_hour:02d}:00Z in blocked window "
+                    f"{sorted(_blocked_hours)}"
+                )
+            else:
+                logger.debug(
+                    "Pick rejected: entry_hour=%02d:00Z in Phase1 block window %s (%s %s)",
+                    _entry_hour, sorted(_blocked_hours), symbol,
+                    pick.get("strategy", ""),
+                )
+                return False
+
     # ── PSI drift gate (task J / handoff P1) ──
     # Bind on alpha_engine/feature_health.py PSI output. When ANY feature has
     # drifted beyond PSI_BLOCK_THRESHOLD (0.25), downstream ML scores and
