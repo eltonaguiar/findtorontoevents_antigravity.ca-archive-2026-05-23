@@ -94,6 +94,14 @@ def check_signal_outcome(
     Check if a signal hit TP or SL first by fetching klines from signal time.
     Returns outcome dict with result, bars_to_result, max_favorable_excursion, etc.
     """
+    # Guard: if signal is younger than one 1h bar (3600000 ms), no closed candle
+    # exists yet for validation. Mark PENDING so the next workflow run retries,
+    # instead of poisoning the W/L stats with NO_DATA (bug: bridge writes signals
+    # with signal_time=now, validator runs seconds later and gets empty klines).
+    now_ms = int(time.time() * 1000)
+    if now_ms - signal_time_ms < 3_600_000:
+        return {"result": "PENDING", "bars_checked": 0,
+                "reason": "signal younger than 1h — awaiting closed candle"}
     klines = fetch_klines(symbol, "1h", signal_time_ms, limit=max_hold_bars + 5)
     if not klines:
         return {"result": "NO_DATA", "bars_checked": 0}
@@ -674,6 +682,7 @@ def run(lookback_days: int = 30, save: bool = False) -> dict:
     losses = sum(1 for v in validated if v["outcome"].get("result") == "LOSS")
     expired = sum(1 for v in validated if v["outcome"].get("result") == "EXPIRED")
     no_data = sum(1 for v in validated if v["outcome"].get("result") == "NO_DATA")
+    pending = sum(1 for v in validated if v["outcome"].get("result") == "PENDING")
 
     decided = wins + losses
     overall_wr = round(wins / decided, 3) if decided > 0 else 0.0
@@ -692,6 +701,7 @@ def run(lookback_days: int = 30, save: bool = False) -> dict:
             "losses": losses,
             "expired": expired,
             "no_data": no_data,
+            "pending": pending,
             "overall_win_rate": overall_wr,
             "best_strategy": best[0],
             "best_strategy_score": best[1].get("strength_score", 0) if isinstance(best[1], dict) else 0,

@@ -416,8 +416,19 @@ def main() -> int:
     if args.save:
         out_path = Path(args.output)
         out_path.parent.mkdir(parents=True, exist_ok=True)
-        with open(out_path, "w", encoding="utf-8") as f:
+        # Atomic write: serialize fully to a temp file then rename. Prevents
+        # committing a truncated JSON if the CI job is cancelled mid-write
+        # (root cause of prior corrupt hyro_quan_bridge.json incidents).
+        tmp_path = out_path.with_suffix(out_path.suffix + ".tmp")
+        with open(tmp_path, "w", encoding="utf-8") as f:
             json.dump(payload, f, indent=2)
+            f.flush()
+            try:
+                import os as _os
+                _os.fsync(f.fileno())
+            except Exception:
+                pass
+        tmp_path.replace(out_path)
         print(f"Wrote {out_path}")
 
     if args.verbose:
