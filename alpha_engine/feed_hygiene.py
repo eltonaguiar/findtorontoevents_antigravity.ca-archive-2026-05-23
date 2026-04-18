@@ -24,16 +24,29 @@ _CLOSED_STATUSES = frozenset({
 STALE_HOURS = 48  # picks older than this are stale
 
 # Renamed symbols and known dead symbols for feed cleanup.
-_SYMBOL_ALIASES = {
-    "MATICUSDT": "POLUSDT",
-    "MATICUSD": "POLUSDT",
-}
+# 2026-04-18: MATICUSDT alias REMOVED. Scanners emitting MATICUSDT are bugged —
+# the ticker is dead on Binance. Silent remap to POLUSDT was masking the bug
+# and producing 889 deterministic fee-constant losses. MATICUSDT now fails
+# dead-symbol check (below) so scanners get an explicit rejection they can log.
+# Any intentional Polygon exposure must name POLUSDT directly.
+_SYMBOL_ALIASES = {}
 
 _DEAD_SYMBOLS = {
     "LUNAUSDT",
     "USTUSDT",
     "FTTUSDT",
     "SRMUSDT",
+    # 2026-04-18: MATICUSDT was rebranded to POLUSDT on Binance. The ticker is
+    # dead but scanners kept hitting it, getting stale price 0.3794, opening
+    # "trades" that all TIME_EXIT at exactly -0.15% (the fee constant). 889
+    # such deterministic losses in closed_picks.json through 2026-04-18 21:47
+    # UTC. Blocking at the write path so no new MATIC picks are emitted;
+    # legitimate Polygon exposure should use POLUSDT. Note: _SYMBOL_ALIASES
+    # above also maps MATICUSDT -> POLUSDT; that remap still happens first,
+    # and this dead-list is an extra guard for any path that skips alias
+    # resolution. See docs/ANALYSIS_TRADING_FORENSIC_2026_04_18.md.
+    "MATICUSDT",
+    "MATICUSD",
 }
 
 
