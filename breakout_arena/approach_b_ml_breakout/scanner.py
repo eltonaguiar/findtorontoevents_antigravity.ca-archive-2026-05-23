@@ -717,8 +717,8 @@ def write_dashboard(active: list[dict], closed: list[dict], model_status: str):
     win_rate = len(wins) / len(closed) if closed else 0
     avg_win = np.mean([p["pnl_pct"] for p in wins]) if wins else 0
     avg_loss = np.mean([abs(p["pnl_pct"]) for p in losses]) if losses else 0
-    profit_factor = (sum(p["pnl_pct"] for p in wins) /
-                     sum(abs(p["pnl_pct"]) for p in losses)) if losses else 0
+    total_losses = sum(abs(p["pnl_pct"]) for p in losses)
+    profit_factor = (sum(p["pnl_pct"] for p in wins) / total_losses) if total_losses > 0 else (float("inf") if wins else 0)
 
     # Sharpe (annualized from 4h bars)
     if len(closed) >= 5:

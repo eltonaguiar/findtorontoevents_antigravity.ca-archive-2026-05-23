@@ -110,13 +110,25 @@ def _is_stablecoin(symbol: str) -> bool:
     return base in STABLECOIN_BASES
 
 
+def _is_ascii_symbol(symbol: str) -> bool:
+    """Return True if symbol contains only ASCII characters.
+    Binance sometimes returns symbols with CJK characters (e.g., 币安人生USDT)
+    which crash urllib when used in URLs (UnicodeEncodeError: 'ascii' codec)."""
+    try:
+        symbol.encode('ascii')
+        return True
+    except UnicodeEncodeError:
+        return False
+
+
 def get_top_pairs() -> List[str]:
-    """Get top N USDT pairs by volume, excluding stablecoins."""
+    """Get top N USDT pairs by volume, excluding stablecoins and non-ASCII symbols."""
     data = fetch_binance("/api/v3/ticker/24hr")
     if data:
         usdt = [t for t in data if t['symbol'].endswith('USDT')
                 and not any(x in t['symbol'] for x in ['DOWN', 'UP', 'BULL', 'BEAR'])
-                and not _is_stablecoin(t['symbol'])]
+                and not _is_stablecoin(t['symbol'])
+                and _is_ascii_symbol(t['symbol'])]
         usdt.sort(key=lambda t: float(t.get('quoteVolume', 0)), reverse=True)
         return [t['symbol'] for t in usdt[:TOP_N_PAIRS]]
 

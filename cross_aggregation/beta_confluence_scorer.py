@@ -316,11 +316,19 @@ class BetaConfluenceScorer:
 
         # BTC funding rate with failover (Binance fapi mirrors + Bybit)
         try:
-            fr = api_failover.fetch_funding_rate("BTCUSDT")
-            if fr:
-                ctx["btc_funding_rate"] = fr["rate"]
-        except Exception as e:
-            logger.warning(f"Funding rate fetch failed: {e}")
+            from alpha_engine import api_failover as _api_failover
+        except ImportError:
+            try:
+                import api_failover as _api_failover
+            except ImportError:
+                _api_failover = None
+        if _api_failover is not None:
+            try:
+                fr = _api_failover.fetch_funding_rate("BTCUSDT")
+                if fr:
+                    ctx["btc_funding_rate"] = fr["rate"]
+            except Exception as e:
+                logger.warning(f"Funding rate fetch failed: {e}")
 
         _MARKET_CONTEXT_CACHE["data"] = ctx
         _MARKET_CONTEXT_CACHE["ts"] = time.time()

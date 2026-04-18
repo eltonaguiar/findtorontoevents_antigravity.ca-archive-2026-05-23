@@ -46,14 +46,14 @@ try:
     from .dating_events_scraper import DatingEventsScraper
     # Manually curated on-demand / TBD experiences (222, Timeleft, ...)
     from .manual_curated_scraper import ManualCuratedScraper
-    # New Scrapling sources (ToDoCanada, Toronto.ca Calendar, Destination Toronto)
-    from .scrapling_new_sources import (
-        ToDoCanadaScraper, TorontoCaCalendarScraper, DestinationTorontoScraper,
-    )
     # Additional high-volume sources (Songkick, Mirvish, RA, Zoo, Luma, Major Festivals)
     from .additional_sources_scraper import (
         SongkickScraper, MirvishTheatresScraper, ResidentAdvisorScraper,
         TorontoZooScraper, LumaScraper, MajorFestivalsScraper,
+    )
+    # ToDoCanada + Toronto.ca Calendar + Destination Toronto
+    from .scrapling_new_sources import (
+        ToDoCanadaScraper, TorontoCaCalendarScraper, DestinationTorontoScraper,
     )
 except ImportError:
     # Allow running as standalone
@@ -92,14 +92,14 @@ except ImportError:
     from dating_events_scraper import DatingEventsScraper
     # Manually curated on-demand / TBD experiences (222, Timeleft, ...)
     from manual_curated_scraper import ManualCuratedScraper
-    # New Scrapling sources (ToDoCanada, Toronto.ca Calendar, Destination Toronto)
-    from scrapling_new_sources import (
-        ToDoCanadaScraper, TorontoCaCalendarScraper, DestinationTorontoScraper,
-    )
     # Additional high-volume sources (Songkick, Mirvish, RA, Zoo, Luma, Major Festivals)
     from additional_sources_scraper import (
         SongkickScraper, MirvishTheatresScraper, ResidentAdvisorScraper,
         TorontoZooScraper, LumaScraper, MajorFestivalsScraper,
+    )
+    # ToDoCanada + Toronto.ca Calendar + Destination Toronto
+    from scrapling_new_sources import (
+        ToDoCanadaScraper, TorontoCaCalendarScraper, DestinationTorontoScraper,
     )
 
 
@@ -155,18 +155,18 @@ class UnifiedTorontoScraper:
             # Manually curated (on-demand / TBD experiences like 222, Timeleft)
             ManualCuratedScraper(),
 
-            # New Scrapling sources (high-volume event calendars)
-            ToDoCanadaScraper(),           # 24 pages of Toronto events
-            TorontoCaCalendarScraper(),    # City of Toronto official calendar
-            DestinationTorontoScraper(),   # Tourism board events
-
-            # Additional high-volume sources
-            SongkickScraper(),              # Concert/tour API (needs SONGKICK_API_KEY)
-            MirvishTheatresScraper(),        # Princess of Wales, Royal Alex, Ed Mirvish, CAA
-            ResidentAdvisorScraper(),        # Electronic/DJ events
+            # Additional high-volume sources (NEW)
+            MajorFestivalsScraper(),        # Known annual festivals (Luminato, TIFF, CNE, Caribana...)
+            MirvishTheatresScraper(),        # Princess of Wales, Royal Alex, Ed Mirvish, CAA Theatre
+            SongkickScraper(),               # Concert/tour aggregator (API — needs SONGKICK_API_KEY)
+            ResidentAdvisorScraper(),         # Electronic/DJ events (HTML scraping)
             TorontoZooScraper(),             # Family events, seasonal programs
-            LumaScraper(),                   # Tech/community events (needs LUMA_API_KEY)
-            MajorFestivalsScraper(),          # Known annual festivals (Luminato, TIFF, CNE...)
+            LumaScraper(),                   # Tech/community event platform (API + HTML fallback)
+
+            # ToDoCanada + Toronto.ca Calendar + Destination Toronto
+            ToDoCanadaScraper(),
+            TorontoCaCalendarScraper(),
+            DestinationTorontoScraper(),
         ]
         self.seen_titles: Set[str] = set()
     
