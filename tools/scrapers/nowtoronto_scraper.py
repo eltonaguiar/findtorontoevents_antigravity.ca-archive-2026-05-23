@@ -77,10 +77,10 @@ class NOWTorontoScraper(BaseScraper):
         if iso_m:
             return iso_m.group(1) + "Z"
 
-        # ISO date only
+        # ISO date only — noon UTC keeps Toronto calendar day correct
         iso_d = re.match(r"(\d{4}-\d{2}-\d{2})$", date_str)
         if iso_d:
-            return iso_d.group(1) + "T00:00:00Z"
+            return iso_d.group(1) + "T12:00:00Z"
 
         # "February 15, 2026 @ 7:00 pm" (Tribe Events format)
         m = re.match(
