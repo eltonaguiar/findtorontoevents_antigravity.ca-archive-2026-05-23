@@ -44,19 +44,31 @@ Only three source_systems had n≥20 crypto in last 30 days. None are clearing 5
 
 No decay flagged (no source dropped >15pp from 90d→30d; rapid_fire actually improved +6.7pp, quan_engine flat).
 
-## 4. Top 3 Approved Strategy×Symbol Combos
+## 4. Approved Strategy × Symbol × **Direction** Combos
 
-Filtered: crypto, n≥20 in 30d, WR ≥ 55%, positive avg PnL.
+**CRITICAL:** Strategy + symbol without direction is a trap. An aggregate 65% WR may be 75% long / 40% short — trading the wrong side inverts the edge. Only trade these specific direction-split combos.
 
-| # | Strategy | Symbol | WR | n | Avg PnL % |
-|---|---|---|---:|---:|---:|
-| 1 | `ml_enhanced_FETUSDT_1d_B_lightgbm` | FET | **60.0%** | 30 | **+0.19** |
-| 2 | `ml_enhanced_ADAUSDT_15m_B_lightgbm` | ADA | **65.0%** | 20 | ~0 (breakeven) |
-| 3 | `ml_enhanced_RENDERUSDT_1h_D_ensemble_stack` | RENDER | **62.1%** | 29 | +0.004 |
+Filtered: crypto, n≥20 in 30d, split by direction. EDGE = WR≥55% AND positive avg PnL AND n≥10. WEAK = high WR but break-even/negative avg (wins are too small relative to losses).
 
-Honorable mentions with positive PnL but smaller n or sub-60% WR: `ml_enhanced_DOGEUSDT_15m_D_ensemble_stack` (60%, n=20), `ml_enhanced_RENDERUSDT_4h_D_ensemble_stack` (59%, n=22), `ml_enhanced_FETUSDT_15m_B_lightgbm` (57%, n=21). And for **discretionary scalping only on these two pairs**: `quan_engine_scalp` on TRXUSDT (52%, n=184, +0.003) and BNBUSDT (55%, n=44, +0.020).
+| # | Strategy | Symbol | **Dir** | WR | n | Avg PnL % | Tier |
+|---|---|---|:---:|---:|---:|---:|:---:|
+| 1 | `ml_enhanced_FETUSDT_1d_B_lightgbm` | FET | **LONG** | 60.0% | 30 | **+0.19** | ⭐ EDGE |
+| 2 | `ml_enhanced_RENDERUSDT_1h_D_ensemble_stack` | RENDER | **LONG** | 62.1% | 29 | +0.004 | ✅ EDGE |
+| 3 | `ml_enhanced_RENDERUSDT_4h_D_ensemble_stack` | RENDER | **LONG** | 59.1% | 22 | +0.002 | ✅ EDGE |
+| 4 | `ml_enhanced_FETUSDT_15m_B_lightgbm` | FET | **SHORT** | 57.1% | 21 | +0.002 | ✅ EDGE |
+| 5 | `quan_engine_scalp` | BNB | **LONG** | 54.5% | 44 | +0.020 | 🟡 OK |
+| 6 | `quan_engine_scalp` | TRX | **LONG** | 52.2% | 184 | +0.003 | 🟡 OK |
 
-**Everything else — including quan_engine_scalp on HYPE/BTC/KAS/TAO/ICP/RENDER/DOT/DOGE/XLM — is a documented money-loser and must be skipped.**
+**Dropped from approved list after direction split:**
+
+| Combo | WR | Avg PnL % | Why dropped |
+|---|---:|---:|---|
+| `ml_enhanced_ADAUSDT_15m_B_lightgbm` × ADA × **SHORT** | 65.0% | **−0.000** | Wins tiny, losses larger — break-even |
+| `ml_enhanced_DOGEUSDT_15m_D_ensemble_stack` × DOGE × **SHORT** | 60.0% | **−0.000** | Same — high WR illusion |
+
+These had attractive aggregate numbers but negative-to-flat realized PnL once wins and losses are properly sized. **Do not trade them.**
+
+**Everything else — including `quan_engine_scalp` on HYPE/BTC/KAS/TAO/ICP/RENDER/DOT/DOGE/XLM regardless of direction — is a documented money-loser and must be skipped.**
 
 ## 5. Entry / Sizing / Exit Playbook
 
