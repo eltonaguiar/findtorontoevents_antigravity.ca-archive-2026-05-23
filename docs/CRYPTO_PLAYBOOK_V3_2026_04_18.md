@@ -227,3 +227,77 @@ The honest conclusion, on this data: **stand down live crypto directional
 sizing from `quan_engine_scalp` LONG on BTC/HYPE/MATIC immediately, hold TRX
 on paper until Wilson_Bonf > 0.50, and collect better data (MAE/MFE, ATR,
 cross-engine closes) before the next playbook.**
+
+---
+
+## V3.1 Addendum — Post-MATIC-Purge Re-run (2026-04-18)
+
+After tagging 891 `MATICUSDT`/`MATICUSD` rows in `closed_picks.json` with
+`rebrand_artifact: true` + `exclude_from_aggregates: true` (peer-review action
+item #2) and retiring three dead strategies via `alpha_engine/strategy_blocklist.py`
+(action item #6), the Wilson LB > 0.50 + Bonferroni(k) + n ≥ 30 analysis was
+re-run against the cleaned slice.
+
+**Scope note:** this addendum re-runs the methodology on the *full crypto
+USDT* slice of `closed_picks.json` (n=4391 pre-purge). Section 4 of the
+original V3 restricted to a 90d window of 500 rows and found only 4 qualifying
+combos; this addendum works on the full 4391-row file so the raw counts below
+are not directly comparable to §2–4 above. The V3 conclusion on the 495-row
+90d slice is unchanged — that slice did not contain MATIC aggregates that
+would have moved its numbers.
+
+### Before / after row counts
+
+| set                         | rows  |
+|-----------------------------|-------|
+| crypto USDT, closed, pnl≠∅  | 4391  |
+| …after MATIC purge          | 3500  |
+| rows removed                | 891   |
+
+### Direction stats (full-file, all-history)
+
+| window      | dir   | n (before) | WR (before) | avg PnL% (before) | n (after) | WR (after) | avg PnL% (after) |
+|-------------|-------|------------|-------------|-------------------|-----------|------------|------------------|
+| all-history | LONG  | 4295       | 0.2834      | −0.1608           | 3404      | 0.3575     | −0.1636          |
+| all-history | SHORT | 96         | 0.5833      | +0.0957           | 96        | 0.5833     | +0.0957          |
+
+LONG WR improves +7.4pp after removing the 889 deterministic MATIC losers, but
+**avg PnL per trade gets slightly worse** (−0.160% → −0.164%) because the
+MATIC rows lost only −0.15% each (below the LONG-book average loss). The LONG
+book remains a negative-expectancy book; the improvement is cosmetic.
+
+### Combos passing Wilson LB > 0.50 (unadjusted, n ≥ 30)
+
+| set    | k (combos tested) | passing unadj Wilson > 0.50 | passing Bonferroni-adjusted > 0.50 |
+|--------|-------------------|-----------------------------|------------------------------------|
+| before | 23                | 1 (`quan_engine_scalp/TRXUSDT/LONG`, 0.501) | 0 |
+| after  | 21                | 1 (`quan_engine_scalp/TRXUSDT/LONG`, 0.501) | 0 |
+
+Top combo after purge: `quan_engine_scalp/TRXUSDT/LONG` n=66 WR=0.621
+avg=+0.068% total=+4.49 Wilson95=0.501 Wilson_Bonf(k=21,z=3.038)=**0.436**.
+No new combo crossed the bar.
+
+### Did any combos clear the bar that didn't before?
+
+**No.** Purging MATIC reduced k from 23 → 21, which loosened Bonferroni
+slightly (z 3.065 → 3.038), but that lift was not enough to push TRXUSDT's
+Bonferroni-adjusted Wilson LB from 0.434 → above 0.50 (actual: 0.434 → 0.436).
+
+### Updated direction recommendation
+
+**Still neutral. No tilt.** The book remains negative-EV on LONG even after
+the MATIC purge; SHORT's +0.096% avg on n=96 does not meet the §4 contract
+(Wilson_Bonf > 0.50 + n ≥ 30 + total > 0 is met, but WR=0.583 with n=96 gives
+Wilson95_unadj=0.483 — fails the unadjusted 0.50 threshold, so Bonferroni is
+moot). The watch-combo (`quan_engine_scalp/TRXUSDT/LONG`) still needs ~30
+more closes in the same regime before it can clear Bonferroni-adjusted Wilson.
+
+### Artifact count
+
+- `closed_picks.json` rows tagged `rebrand_artifact`: **891**
+  (`symbol ∈ {MATICUSDT, MATICUSD}`)
+- Retired strategies (feed_hygiene blocklist): `fear_greed_contrarian`,
+  `proven_propfirm_cons_prop`, `proven_triple_ema_prop`
+- New pre-emission guard: `feed_hygiene.has_deterministic_loss_pattern()`
+  (flat-feed detector; rejects symbols whose recent prices have
+  stdev/mean < 1%).

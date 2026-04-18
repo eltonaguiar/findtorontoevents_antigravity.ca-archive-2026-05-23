@@ -13,6 +13,12 @@ Usage:
 import logging
 from datetime import datetime, timezone
 
+try:
+    from alpha_engine.strategy_blocklist import is_blocked_strategy
+except ImportError:  # pragma: no cover - defensive for standalone imports
+    def is_blocked_strategy(_name):
+        return False
+
 logger = logging.getLogger(__name__)
 
 _CLOSED_STATUSES = frozenset({
@@ -48,6 +54,29 @@ _DEAD_SYMBOLS = {
     "MATICUSDT",
     "MATICUSD",
 }
+
+
+def has_deterministic_loss_pattern(symbol, recent_prices, threshold_stdev=0.01) -> bool:
+    """Detect symbols returning stale/near-identical prices across scans.
+
+    Catches the next MATIC-style rebrand incident where a symbol returns stale
+    identical prices across scans (e.g. MATICUSDT stuck at 0.3794 post-rebrand,
+    producing 889 deterministic fee-constant losses). Computes the normalized
+    stdev of recent_prices; if stdev/mean < threshold_stdev, the feed is flat
+    and the symbol should be rejected before a pick is emitted.
+    """
+    try:
+        prices = [float(p) for p in (recent_prices or []) if p is not None]
+    except (TypeError, ValueError):
+        return False
+    if len(prices) < 3:
+        return False
+    mean = sum(prices) / len(prices)
+    if mean <= 0:
+        return False
+    var = sum((p - mean) ** 2 for p in prices) / len(prices)
+    stdev = var ** 0.5
+    return (stdev / mean) < threshold_stdev
 
 
 def _normalize_symbol(symbol: str) -> str:
@@ -93,6 +122,15 @@ def is_valid_active_pick(pick: dict) -> bool:
 
     # 4. Must have a symbol
     if not pick.get("symbol"):
+        return False
+
+    # 5. Retired-strategy blocklist
+    if is_blocked_strategy(pick.get("strategy")):
+        return False
+
+    # 6. Deterministic-loss guard (only if caller provides price history)
+    recent = pick.get("price_history") or pick.get("recent_prices")
+    if recent and has_deterministic_loss_pattern(pick.get("symbol"), recent):
         return False
 
     return True
