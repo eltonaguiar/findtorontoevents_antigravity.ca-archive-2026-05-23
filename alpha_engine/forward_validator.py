@@ -945,7 +945,12 @@ def validate_picks(active: list[dict], prices: dict[str, dict]) -> tuple[list[di
         current_price = price_data["price"]
         day_high = price_data["high"]
         day_low = price_data["low"]
-        entry_price = pick["entry_price"]
+        # 2026-04-18: changed pick["entry_price"] -> pick.get(...) after a
+        # KeyError crashed the entire ALPHA ENGINE scheduled run on a single
+        # bad pick. Multiple new emitters (Phase2 strategies, Antigravity
+        # research strategies, prediction-market code) can produce picks
+        # without entry_price; we now skip them rather than fail the run.
+        entry_price = pick.get("entry_price")
         if not entry_price or entry_price == 0:
             still_active.append(pick)
             continue
