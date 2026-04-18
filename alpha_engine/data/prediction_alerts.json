@@ -1,74 +1,16 @@
 {
   "alerts": [
     {
+      "type": "SPC_DEGRADATION",
+      "severity": "CRITICAL",
+      "message": "Rolling WR 0.100 below LCL 0.163 -- model performance degrading",
+      "timestamp": "2026-04-18T18:25:11.738641+00:00"
+    },
+    {
       "type": "PSI_SHIFT",
       "severity": "CRITICAL",
-      "message": "PSI = 1.131 (threshold 0.2) -- prediction distribution has shifted significantly, retrain needed",
-      "timestamp": "2026-04-18T17:41:30.567503+00:00"
-    },
-    {
-      "type": "OUT_OF_DISTRIBUTION",
-      "severity": "WARNING",
-      "message": "NQ=F (futures_bb_mean_reversion) is OOD -- 2 features beyond 3.0 sigma, confidence reduced by 0.05",
-      "symbol": "NQ=F",
-      "strategy": "futures_bb_mean_reversion",
-      "timestamp": "2026-04-18T17:41:31.093659+00:00"
-    },
-    {
-      "type": "OUT_OF_DISTRIBUTION",
-      "severity": "WARNING",
-      "message": "RTY=F (futures_bb_mean_reversion) is OOD -- 2 features beyond 3.0 sigma, confidence reduced by 0.05",
-      "symbol": "RTY=F",
-      "strategy": "futures_bb_mean_reversion",
-      "timestamp": "2026-04-18T17:41:31.101198+00:00"
-    },
-    {
-      "type": "OUT_OF_DISTRIBUTION",
-      "severity": "WARNING",
-      "message": "CT=F (futures_bb_mean_reversion) is OOD -- 2 features beyond 3.0 sigma, confidence reduced by 0.05",
-      "symbol": "CT=F",
-      "strategy": "futures_bb_mean_reversion",
-      "timestamp": "2026-04-18T17:41:31.108729+00:00"
-    },
-    {
-      "type": "CONSECUTIVE_LOSSES",
-      "severity": "CRITICAL",
-      "message": "Strategy 'quan_engine_position' has 27 consecutive losses -- should be auto-paused for 24h (verify risk_controls.py)",
-      "strategy": "quan_engine_position",
-      "streak": 27,
-      "timestamp": "2026-04-18T17:41:31.109902+00:00"
-    },
-    {
-      "type": "CONSECUTIVE_LOSSES",
-      "severity": "CRITICAL",
-      "message": "Strategy 'quan_engine_swing' has 51 consecutive losses -- should be auto-paused for 24h (verify risk_controls.py)",
-      "strategy": "quan_engine_swing",
-      "streak": 51,
-      "timestamp": "2026-04-18T17:41:31.109934+00:00"
-    },
-    {
-      "type": "CONSECUTIVE_LOSSES",
-      "severity": "CRITICAL",
-      "message": "Strategy 'stochrsi_macd_combo' has 12 consecutive losses -- should be auto-paused for 24h (verify risk_controls.py)",
-      "strategy": "stochrsi_macd_combo",
-      "streak": 12,
-      "timestamp": "2026-04-18T17:41:31.109958+00:00"
-    },
-    {
-      "type": "CONSECUTIVE_LOSSES",
-      "severity": "WARNING",
-      "message": "Strategy 'ml_enhanced_TONUSDT_4h_D_ensemble_stack' has 5 consecutive losses -- should be auto-paused for 24h (verify risk_controls.py)",
-      "strategy": "ml_enhanced_TONUSDT_4h_D_ensemble_stack",
-      "streak": 5,
-      "timestamp": "2026-04-18T17:41:31.110014+00:00"
-    },
-    {
-      "type": "CONSECUTIVE_LOSSES",
-      "severity": "WARNING",
-      "message": "Strategy 'ml_enhanced_AVAXUSDT_1d_B_lightgbm' has 6 consecutive losses -- should be auto-paused for 24h (verify risk_controls.py)",
-      "strategy": "ml_enhanced_AVAXUSDT_1d_B_lightgbm",
-      "streak": 6,
-      "timestamp": "2026-04-18T17:41:31.110094+00:00"
+      "message": "PSI = 1.074 (threshold 0.2) -- prediction distribution has shifted significantly, retrain needed",
+      "timestamp": "2026-04-18T18:25:11.738641+00:00"
     },
     {
       "type": "CONSECUTIVE_LOSSES",
@@ -76,15 +18,15 @@
       "message": "Strategy 'ml_enhanced_APEUSDT_1d_D_ensemble_stack' has 8 consecutive losses -- should be auto-paused for 24h (verify risk_controls.py)",
       "strategy": "ml_enhanced_APEUSDT_1d_D_ensemble_stack",
       "streak": 8,
-      "timestamp": "2026-04-18T17:41:31.110143+00:00"
+      "timestamp": "2026-04-18T18:25:11.754394+00:00"
     },
     {
       "type": "CONSECUTIVE_LOSSES",
-      "severity": "CRITICAL",
-      "message": "Strategy 'ml_enhanced_TRXUSDT_1d_B_lightgbm' has 22 consecutive losses -- should be auto-paused for 24h (verify risk_controls.py)",
-      "strategy": "ml_enhanced_TRXUSDT_1d_B_lightgbm",
-      "streak": 22,
-      "timestamp": "2026-04-18T17:41:31.110163+00:00"
+      "severity": "WARNING",
+      "message": "Strategy 'ml_enhanced_TONUSDT_4h_D_ensemble_stack' has 6 consecutive losses -- should be auto-paused for 24h (verify risk_controls.py)",
+      "strategy": "ml_enhanced_TONUSDT_4h_D_ensemble_stack",
+      "streak": 6,
+      "timestamp": "2026-04-18T18:25:11.754433+00:00"
     },
     {
       "type": "CONSECUTIVE_LOSSES",
@@ -92,7 +34,15 @@
       "message": "Strategy 'ml_enhanced_AVAXUSDT_15m_D_ensemble_stack' has 10 consecutive losses -- should be auto-paused for 24h (verify risk_controls.py)",
       "strategy": "ml_enhanced_AVAXUSDT_15m_D_ensemble_stack",
       "streak": 10,
-      "timestamp": "2026-04-18T17:41:31.110172+00:00"
+      "timestamp": "2026-04-18T18:25:11.754443+00:00"
+    },
+    {
+      "type": "CONSECUTIVE_LOSSES",
+      "severity": "WARNING",
+      "message": "Strategy 'ml_enhanced_AVAXUSDT_1d_B_lightgbm' has 6 consecutive losses -- should be auto-paused for 24h (verify risk_controls.py)",
+      "strategy": "ml_enhanced_AVAXUSDT_1d_B_lightgbm",
+      "streak": 6,
+      "timestamp": "2026-04-18T18:25:11.754457+00:00"
     },
     {
       "type": "CONSECUTIVE_LOSSES",
@@ -100,25 +50,25 @@
       "message": "Strategy 'ml_enhanced_ALGOUSDT_15m_B_lightgbm' has 5 consecutive losses -- should be auto-paused for 24h (verify risk_controls.py)",
       "strategy": "ml_enhanced_ALGOUSDT_15m_B_lightgbm",
       "streak": 5,
-      "timestamp": "2026-04-18T17:41:31.110185+00:00"
+      "timestamp": "2026-04-18T18:25:11.754477+00:00"
     }
   ],
   "summary": {
-    "total_alerts": 13,
-    "critical": 7,
-    "warning": 6,
+    "total_alerts": 7,
+    "critical": 4,
+    "warning": 3,
     "info": 0,
     "sizing_multiplier": 0.5
   },
   "spc": {
-    "status": "NORMAL",
-    "rolling_wr": 0.15,
-    "center_line": 0.317
+    "status": "DEGRADATION",
+    "rolling_wr": 0.1,
+    "center_line": 0.498
   },
   "prediction_dist": {
-    "psi": 1.1314,
-    "mean_shift": 0.0013,
-    "current_var": 0.0173
+    "psi": 1.0743,
+    "mean_shift": 0.0273,
+    "current_var": 0.0104
   },
-  "updated_at": "2026-04-18T17:41:30.567503+00:00"
+  "updated_at": "2026-04-18T18:25:11.738641+00:00"
 }
