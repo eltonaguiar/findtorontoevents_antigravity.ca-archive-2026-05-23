@@ -555,6 +555,715 @@ Those are research curiosities, not the highest-probability additions for this r
 - FX hedging-flow distortions
 - Rich alternative-data ingestion
 
+## All-Asset-Class Expansion
+
+The shortlist above is still intentionally selective. If the goal is a broader research inventory across all asset classes, these are additional strategy families worth tracking.
+
+### Equities and Equity-Linked
+
+#### 16. Spin-offs and Split-off Special Situations
+
+**Thesis**
+
+Corporate spin-offs often create forced selling, mandate mismatch, and temporary mispricing in both parent and child securities.
+
+**Data needed**
+
+- Spin-off announcement calendar
+- Deal terms
+- Parent / child sector mapping
+- Post-spin liquidity and ownership changes
+
+**Sources**
+
+- Spin-off wealth creation overview: https://www.nature.com/articles/s41599-021-00807-9
+- Empirical spin-off evidence: https://www.tandfonline.com/doi/full/10.1080/23322039.2022.2109277
+
+#### 17. Hedge Fund Activism / 13D Event Trading
+
+**Thesis**
+
+Schedule 13D filings, activist stake disclosure, and follow-on engagement campaigns create persistent event-driven return patterns that are distinct from standard factor models.
+
+**Data needed**
+
+- 13D / 13D-A filings
+- Activist identity and campaign type
+- Ownership changes
+- Proxy / board / strategic-review milestones
+
+**Sources**
+
+- Hedge fund activism returns: https://law.duke.edu/sites/default/files/centers/gfmc/session_3/2_brav_et_al-hedge_fund_activism-2008.pdf
+- International activism evidence: https://academic.oup.com/rfs/article/30/9/2933/3852480
+
+#### 18. Insider Purchase Clusters
+
+**Thesis**
+
+Single insider trades are noisy; clustered insider buying, especially across multiple officers or directors, carries a stronger signal about valuation and near-term fundamentals.
+
+**Data needed**
+
+- Form 4 filings
+- Insider role classification
+- Cluster timing and transaction size
+- Market-cap and liquidity filters
+
+**Sources**
+
+- Insider informativeness: https://www.nber.org/papers/w6656
+- Forms 3/4/5 reference: https://www.sec.gov/forms/forms-3-4-5.pdf
+
+#### 19. Buyback Signal Quality and Execution Edge
+
+**Thesis**
+
+Repurchase programs matter more when they are credible, sizeable, and launched under valuation stress. The edge is in separating real capital-allocation signals from boilerplate authorizations.
+
+**Data needed**
+
+- Repurchase announcements
+- Actual executed buybacks
+- Program size and method
+- Balance-sheet and valuation context
+
+**Sources**
+
+- Repurchase announcement evidence: https://www.sciencedirect.com/science/article/pii/S0929119920302315
+- Execution and buyback mechanics: https://arxiv.org/abs/2307.09617
+
+#### 20. Closed-End Fund Discount / Holding-Vehicle Discount
+
+**Thesis**
+
+Persistent discounts between market price and net asset value can be traded as sentiment, governance, or liquidity dislocations rather than pure valuation signals.
+
+**Data needed**
+
+- Fund NAV
+- Market price
+- Discount history
+- Corporate actions and sentiment proxies
+
+**Sources**
+
+- Closed-end fund puzzle: https://www.nber.org/papers/w3465
+- Rational discount model: https://www.nber.org/papers/w10412
+
+#### 21. Low-Volatility / Low-Beta Equity Sleeves
+
+**Thesis**
+
+Low-volatility and low-beta portfolios often outperform on a risk-adjusted basis and can be used as standalone sleeves or as financing legs for higher-turnover tactical strategies.
+
+**Data needed**
+
+- Realized volatility
+- Beta estimates
+- Sector-neutral and dollar-neutral construction inputs
+
+**Sources**
+
+- Low-vol anomaly overview: https://arxiv.org/abs/1510.01679
+- Adaptive multi-factor low-vol study: https://arxiv.org/abs/2003.08302
+
+#### 22. Legal / Regulatory Event Drift
+
+**Thesis**
+
+Court rulings, antitrust actions, and regulatory decisions often create underreacted repricing, especially in concentrated sectors or merger situations.
+
+**Data needed**
+
+- Legal-event calendar
+- Company linkage to the case or ruling
+- Historical event windows
+- Sector and factor controls
+
+**Sources**
+
+- Supreme Court abnormal return study: https://arxiv.org/abs/1508.05751
+- Activism and legal-event overlap example: https://www.nber.org/papers/w21227.pdf
+
+#### Extra Equity Families Worth Tracking
+
+- **BAB / low-beta relative value**: long low-beta / low-vol names and short high-beta names, especially when leverage constraints or retail speculation inflate the high-beta leg.
+  Sources: https://www.nber.org/papers/w16601 and https://econpapers.repec.org/RePEc:eee:jfinec:v:111:y:2014:i:1:p:1-25
+- **Illiquidity premium**: use Amihud illiquidity, spreads, and turnover to isolate structurally underowned names rather than simple size exposure.
+  Sources: https://www.cis.upenn.edu/~mkearns/finread/amihud.pdf and https://cfr.ivo-welch.info/published/papers/amihud2020illiquidity.pdf
+- **Days-to-cover / short-constraint squeeze setups**: treat days-to-cover as cleaner than raw short interest when looking for crowding, forced buying, or borrow-driven fragility.
+  Sources: https://www.nber.org/papers/w21166 and https://www.nber.org/papers/w8494
+- **Sector and style flow rotation**: track ETF and institutional style flows to express the trade through sectors or style baskets instead of single names.
+  Sources: https://www.nber.org/papers/w10355 and https://www.sec.gov/rules-regulations/2001/11/actively-managed-exchange-traded-funds
+- **SEO and lockup-expiry supply shocks**: new float, insider unlocks, and secondary issuance create mechanical supply that can dominate narrative in newly public or small-cap names.
+  Sources: https://academic.oup.com/rof/article/18/3/1023/1571800 and https://www.anderson.ucla.edu/documents/areas/fac/finance/subra_lockup.pdf
+
+### Rates and FX
+
+#### 23. Relative Term-Structure RV
+
+**Thesis**
+
+Trade differences in cross-country curve shape, not just spot rate differentials. Forward-rate and multi-tenor curve gaps can forecast both bond and FX excess returns.
+
+**Data needed**
+
+- Sovereign zero curves
+- Swap curves
+- FX spot and forwards
+- Inflation expectations
+
+**Sources**
+
+- Forward rates and FX: https://www.nber.org/papers/w11840
+- Interest-rate-factor FX paper: https://www.sciencedirect.com/science/article/abs/pii/S0927539821000050
+
+#### 24. Unspanned Inflation / Yield-Curve Residuals
+
+**Thesis**
+
+Some inflation and policy uncertainty is not fully captured by standard curve factors. That residual can drive both rates and FX returns.
+
+**Data needed**
+
+- Yield-curve factor model
+- Inflation expectations
+- Macro surprise data
+- Bond and FX excess returns
+
+**Sources**
+
+- BIS spanning puzzle paper: https://www.bis.org/publ/work1320.htm
+- Inflation and term structure: https://www.nber.org/papers/w8246
+
+#### 25. Cross-Currency Basis Mean Reversion
+
+**Thesis**
+
+CIP deviations are often balance-sheet and hedging-demand shocks, not free arbitrage. Extremes in the basis can mean-revert once quarter-end or funding stress passes.
+
+**Data needed**
+
+- Cross-currency basis
+- OIS / funding curves
+- Repo and dealer stress proxies
+- Quarter-end calendar
+
+**Sources**
+
+- Covered interest parity lost: https://www.bis.org/publ/qtrpdf/r_qt1609e.htm
+- Hedging channel of exchange rates: https://www.federalreserve.gov/econres/ifdp/the-hedging-channel-of-exchange-rate-determination.htm
+
+#### 26. Basis Term-Structure Carry
+
+**Thesis**
+
+The basis itself has a curve. Forward-starting or tenor-structure basis trades can harvest roll-down and carry when term structure becomes abnormally steep.
+
+**Data needed**
+
+- Multi-tenor basis curve
+- Funding curves
+- External imbalance data
+- Hedge-flow proxies
+
+**Sources**
+
+- Fed IFDP 1283: https://www.federalreserve.gov/econres/ifdp/files/ifdp1283.pdf
+- BIS on FX swaps and positions: https://www.bis.org/publ/qtrpdf/r_qt2309b.htm
+
+#### 27. Quarter-End Funding Squeeze Trades
+
+**Thesis**
+
+Month-end and quarter-end balance-sheet windows create repeatable funding stress in basis-sensitive currencies and rates instruments.
+
+**Data needed**
+
+- Daily basis series
+- Repo spreads
+- Quarter-end calendar
+- Dealer inventory constraints
+
+**Sources**
+
+- BIS liquidity spillovers: https://www.bis.org/publ/work836.htm
+- Covered interest parity lost: https://www.bis.org/publ/qtrpdf/r_qt1609e.htm
+
+#### 28. Fixing-Flow Window Trades
+
+**Thesis**
+
+WMR, ECB, and Tokyo fixing windows concentrate client flow and can create short-duration price distortions that differ materially from the rest of the trading day.
+
+**Data needed**
+
+- Intraday spot and forward prices
+- Benchmark fix calendar
+- Volume / order-book data
+
+**Sources**
+
+- Bank of England FX investigation: https://www.bankofengland.co.uk/-/media/boe/files/report/2014/foreign-exchange-market-investigation-report-by-lord-grabiner.pdf
+- WM/R fix microstructure: https://www.nber.org/system/files/working_papers/w21518/w21518.pdf
+
+#### 29. Treasury RV: Swap Spreads, On/Off-the-Run, Auction Cycle
+
+**Thesis**
+
+Rates relative value goes well beyond curve carry. Treasury vs swap spread dislocations, on-the-run / off-the-run gaps, and auction-cycle effects are distinct strategy families.
+
+**Data needed**
+
+- Treasury cash and futures prices
+- Swap rates
+- Auction calendar
+- Balance-sheet and hedge-fund positioning proxies
+
+**Sources**
+
+- BIS Treasury and IRS relative-value overview: https://www.bis.org/publ/qtrpdf/r_qt2512y.htm
+- CME Treasury calendar spread material: https://www.cmegroup.com/education/articles-and-reports/treasury-futures-calendar-spreads-with-tails
+
+### Commodities, Energy, and Real Assets
+
+#### 30. Curve Shape / Convenience-Yield State Trades
+
+**Thesis**
+
+Trade the level and curvature of the commodity curve when scarcity and convenience yield change. The edge is in the curve regime, not just outright backwardation.
+
+**Data needed**
+
+- Nearby and deferred futures
+- Spot proxy
+- Funding costs
+- Inventory and storage data
+
+**Sources**
+
+- Commodity futures fundamentals: https://www.nber.org/papers/w13249
+- EIA balance framework: https://www.eia.gov/finance/markets/crudeoil/balance.php
+
+#### 31. Inventory-Level / Stock-to-Use Signals
+
+**Thesis**
+
+Absolute inventories versus seasonal norms can predict convergence pressure and risk premia in nearby futures and calendar spreads.
+
+**Data needed**
+
+- Inventory levels
+- Seasonally adjusted stock-to-use
+- Production and consumption
+- Curve structure
+
+**Sources**
+
+- Commodity futures fundamentals: https://www.nber.org/papers/w13249
+- Macrosynergy inventory overview: https://macrosynergy.com/research/how-inventory-levels-affect-commodity-futures-curves-and-returns/
+
+#### 32. Inventory-Surprise Event Trading
+
+**Thesis**
+
+EIA and USDA report surprises often move the front of the curve faster than the outright complex, creating event-specific spread opportunities.
+
+**Data needed**
+
+- Release calendar
+- Consensus expectations
+- Intraday futures
+- Historical surprise archive
+
+**Sources**
+
+- Short-run commodity dynamics: https://www.nber.org/papers/w3295
+- EIA oil balance material: https://www.eia.gov/finance/markets/crudeoil/balance.php
+
+#### 33. Seasonality / Harvest / Weather Windows
+
+**Thesis**
+
+Planting, harvest, driving season, winter heating, and maintenance cycles create recurring return and volatility windows that can be traded directly or used as filters.
+
+**Data needed**
+
+- Historical futures
+- Crop / weather calendars
+- Seasonal volatility
+- Roll schedule
+
+**Sources**
+
+- Commodity return seasonality: https://www.sciencedirect.com/science/article/pii/S1059056024002934
+- Commodity options seasonality: https://www.sciencedirect.com/science/article/abs/pii/S0378426612002646
+
+#### 34. Freight and Logistics Dislocation Trades
+
+**Thesis**
+
+Port congestion, tanker rates, and route-specific freight spikes can break normal cross-region arbitrage and create location and timing spreads.
+
+**Data needed**
+
+- Freight indices
+- Port and route data
+- Regional spot prices
+- Shipping-capacity data
+
+**Sources**
+
+- ICE freight products: https://www.ice.com/energy/freight
+- IMF shipping-cost paper: https://www.imf.org/en/publications/wp/issues/2022/03/25/shipping-costs-and-inflation-515144
+
+#### 35. Regional Basis / Location-Spread Strategies
+
+**Thesis**
+
+Hub-to-hub spreads such as WTI-Brent or Henry Hub versus regional gas hubs reflect transport constraints, local scarcity, and infrastructure bottlenecks.
+
+**Data needed**
+
+- Regional spot and futures
+- Pipeline and storage data
+- Delivery specs
+- Outage and congestion data
+
+**Sources**
+
+- Geographic barriers and integration: https://www.nber.org/papers/w20247
+- ICE NGX overview: https://www.ice.com/publicdocs/Product_Summary.pdf
+
+#### 36. Crack, Spark, and Crush Margin Trades
+
+**Thesis**
+
+Input-output margin strategies often have cleaner economics than outright commodity direction because they tie directly to refinery, generator, or processor profitability.
+
+**Data needed**
+
+- Crude / gasoline / diesel
+- Gas / power / heat-rate
+- Soybean / meal / oil / biofuel series
+- Utilization and outage data
+
+**Sources**
+
+- Crack spreads: https://www.cmegroup.com/education/articles-and-reports/introduction-to-crack-spreads
+- EIA spark spread explainer: https://www.eia.gov/todayinenergy/includes/sparkspread_explain.php
+- Soybean crush reference: https://www.cmegroup.com/education/courses/introduction-to-grains-and-oilseeds/understanding-soybean-crush
+
+#### 37. Commodity-Producer Equity Linkage
+
+**Thesis**
+
+Producer equities can be treated as levered, imperfect, or nonlinear claims on the underlying commodity, creating relative-value opportunities between equity baskets and futures.
+
+**Data needed**
+
+- Producer equity returns
+- Commodity futures
+- Production mix and hedging disclosures
+- Balance-sheet leverage
+
+**Sources**
+
+- Gold-mining evidence: https://www.nber.org/papers/w7075
+- Energy producer asset-pricing linkages: https://www.nber.org/papers/w22914
+
+### Crypto and Digital Assets
+
+#### 38. Crypto Options Surface Relative Value
+
+**Thesis**
+
+Trade the rich/cheap pockets of BTC and ETH vol surfaces across tenor, skew, and smile rather than treating crypto options as simple directional bets.
+
+**Data needed**
+
+- Full option chain
+- Greeks and IV by delta / tenor
+- Realized vol
+- OI and funding context
+
+**Sources**
+
+- CME options analytics: https://www.cmegroup.com/news/2025/options-analytics-greeks-implied-volatility.html
+- Crypto options modeling paper: https://arxiv.org/abs/2403.16006
+
+#### 39. Stablecoin Peg and Lending-Rate Plumbing
+
+**Thesis**
+
+Peg stress, borrow/lend rates, and redemption pressure can create separate relative-value opportunities that are only loosely connected to broad crypto beta.
+
+**Data needed**
+
+- Stablecoin spot quotes
+- Borrow and lend rates
+- Mint / redeem flows
+- Reserve composition
+
+**Sources**
+
+- Stablecoin pegs paper: https://www.cambridge.org/core/services/aop-cambridge-core/content/view/1BB04806528A0A58032102A6D85D3CC1/S0022109025000134a.pdf/leverage-and-stablecoin-pegs.pdf
+- BIS stablecoin considerations: https://www.bis.org/cpmi/publ/d220.htm
+
+#### 40. Stablecoin FX Spillovers
+
+**Thesis**
+
+Stablecoins can function as parallel dollar rails and create pricing pressure in local FX markets, especially where capital controls or banking frictions matter.
+
+**Data needed**
+
+- Fiat / stablecoin pair quotes
+- Stablecoin inflows
+- Spot and forward FX
+- Cross-market friction proxies
+
+**Sources**
+
+- IMF stablecoin spillover paper: https://www.imf.org/-/media/files/publications/wp/2026/english/wpiea2026056-source-pdf.pdf
+- BIS stablecoin paper: https://www.bis.org/cpmi/publ/d220.htm
+
+#### 41. Staking Unlock / Exit-Queue Basis
+
+**Thesis**
+
+ETH staking withdrawals, validator exit queues, and LST discounts create timing and liquidity trades that are structurally different from spot momentum.
+
+**Data needed**
+
+- Exit-queue data
+- Withdrawal flows
+- LST pricing
+- Staking APR and borrow demand
+
+**Sources**
+
+- Ethereum withdrawals: https://ethereum.org/ur/staking/withdrawals/
+- EIP-4895: https://eips.ethereum.org/EIPS/eip-4895
+
+#### 42. Recursive LSD Leverage / Unwind Risk
+
+**Thesis**
+
+Looped leverage through stETH / wstETH and lending protocols creates nonlinear unwind risk that can be tracked before liquidations show up in price.
+
+**Data needed**
+
+- LST supply
+- Lending utilization
+- Liquidation thresholds
+- Loop-depth proxies
+
+**Sources**
+
+- LSD leverage paper: https://arxiv.org/abs/2401.08610
+- Liquid staking empirical paper: https://arxiv.org/abs/2401.16353
+
+#### 43. Onchain Flow and Exchange-Reserve Regimes
+
+**Thesis**
+
+Exchange inflows/outflows, miner deposits, and stablecoin transfer velocity often shift before spot price fully reflects the change in regime.
+
+**Data needed**
+
+- Exchange balances
+- Entity-adjusted flows
+- Stablecoin transfer volume
+- Cohort and miner metrics
+
+**Sources**
+
+- Glassnode exchange metrics: https://insights.glassnode.com/exchange-metrics/
+- Network-price dynamics paper: https://arxiv.org/abs/1907.03577
+
+#### 44. Perpetual Swap Microstructure
+
+**Thesis**
+
+Perps have unique mark-price, liquidation-band, and OI-reporting mechanics that create short-horizon structure trades beyond plain funding carry.
+
+**Data needed**
+
+- Tick trades
+- Order book
+- Mark, index, and last price
+- Funding, OI, and liquidation prints
+
+**Sources**
+
+- OI and volume reconciliation paper: https://arxiv.org/abs/2310.14973
+- Bybit mark-price methodology: https://www.bybit.com/en/help-center/article/Mark-Price-Calculation-Perpetual-Expiry-Contracts
+
+#### 45. Cross-Exchange Lead-Lag / Venue-Quality Arbitrage
+
+**Thesis**
+
+Crypto price discovery is fragmented. Cleaner or faster venues often lead noisier ones, which creates transient relative-value opportunities if execution quality is strong.
+
+**Data needed**
+
+- Multi-venue trades and quotes
+- Latency stamps
+- Market-quality scores
+- Transfer and withdrawal friction
+
+**Sources**
+
+- Coin Metrics TEF: https://coinmetrics.io/special-insights/trusted-exchange-framework/
+- Latency and price discovery paper: https://www.cambridge.org/core/services/aop-cambridge-core/content/view/524F0B00D8E9BAC8723956A6E2187E57/S002210901900067Xa.pdf/orderflow_segmentation_liquidity_and_price_discovery_the_role_of_latency_delays.pdf
+
+#### 46. Token Unlock / Vesting-Cliff Supply Overhang
+
+**Thesis**
+
+Large unlocks create predictable supply pressure when float is thin, liquidity is weak, and borrow is available.
+
+**Data needed**
+
+- Vesting schedule
+- Unlock size
+- Circulating supply
+- Order-book depth
+
+**Sources**
+
+- Messari token unlocks API: https://docs.messari.io/api-reference/endpoints/token-unlocks/token-unlocks-api
+- Cliff-unlock research note: https://messari.io/report/don-t-look-down-navigating-markets-around-cliff-unlocks
+
+#### 47. Buyback / Burn / Emissions-Governance Repricing
+
+**Thesis**
+
+Protocol treasury policy can create structural repricing when revenue is redirected into buybacks, burns, or emissions reductions.
+
+**Data needed**
+
+- Protocol revenue
+- Burn and buyback cadence
+- Governance proposals
+- Treasury and emissions schedule
+
+**Sources**
+
+- Vertex overview: https://messari.io/report/understanding-vertex-a-comprehensive-overview
+- Binance tokenomics deep dive: https://research.binance.com/static/pdf/Tokenomics_Deep_Dive_Stefan_Piech_Shivam_Sharma.pdf
+
+### Cross-Asset, Credit, and Relative Value
+
+#### 48. Dispersion / Implied Correlation
+
+**Thesis**
+
+Trade the gap between index-implied correlation and single-name implied vol. This is a distinct cross-asset vol family, not just another options overlay.
+
+**Data needed**
+
+- Index and constituent IV
+- Basket weights
+- Realized correlation
+
+**Sources**
+
+- Dispersion trading evidence: https://www.sciencedirect.com/science/article/abs/pii/S1044028309000593
+- Cboe implied correlation: https://www.cboe.com/us/indices/implied/
+
+#### 49. Cross-Asset Volatility Risk Premium
+
+**Thesis**
+
+Rank and trade implied-minus-realized volatility across equities, rates, FX, credit, and commodities rather than running a single-asset short-vol book.
+
+**Data needed**
+
+- Implied vol across asset classes
+- Realized vol
+- Event filters
+- Funding and carry metrics
+
+**Sources**
+
+- Federal Reserve VRP paper: https://www.federalreserve.gov/econres/feds/dynamic-estimation-of-volatility-risk-premia-and-investor-risk-aversion-from-option-implied-and-realized-volatilities.htm
+- Cboe cross-asset VRP discussion: https://www.cboe.com/insights/posts/tariff-and-powell-risk-drive-elevated-cross-asset-vr-ps/
+
+#### 50. Event Volatility / Catalyst Pricing
+
+**Thesis**
+
+Trade the pricing of known catalysts in options markets: earnings, macro releases, policy meetings, and other binary events.
+
+**Data needed**
+
+- Option chain
+- Event calendar
+- Historical post-event moves
+- IV term structure
+
+**Sources**
+
+- CME event volatility calculator: https://www.cmegroup.com/tools-information/quikstrike/event-volatility-calculator.html
+- Earnings vol-spread paper: https://papers.ssrn.com/sol3/papers.cfm?abstract_id=2551260
+
+#### 51. Merger Arbitrage
+
+**Thesis**
+
+Trade deal spreads with financing, regulatory, borrow, and market-regime filters. This is one of the cleanest corporate event-driven families missing from the repo.
+
+**Data needed**
+
+- Deal database
+- Consideration terms
+- Borrow data
+- Antitrust and legal milestones
+
+**Sources**
+
+- Mitchell and Pulvino: https://www.andreisimonov.com/N4106/pdf/MitchellPulvinoJFDec2001.pdf
+- Limited arbitrage in M&A: https://www.sciencedirect.com/science/article/abs/pii/S0304405X02000727
+
+#### 52. Capital Structure Arbitrage
+
+**Thesis**
+
+Exploit inconsistency between a company’s equity, bonds, and CDS / credit spread pricing, especially after shocks that hit one part of the capital structure faster than the others.
+
+**Data needed**
+
+- Equity prices and options
+- Bonds or CDS spreads
+- Structural model inputs
+- Balance-sheet and default-risk variables
+
+**Sources**
+
+- Capital structure arbitrage study: https://www.mdpi.com/1911-8074/10/1/3
+- CDS spread drivers via BIS: https://www.bis.org/publ/work181.htm
+
+#### 53. Convertible Arbitrage
+
+**Thesis**
+
+Trade mispricing between a convertible bond and the embedded equity option, usually hedged against the underlying equity and credit risk.
+
+**Data needed**
+
+- Convertible terms
+- Underlying equity and vol
+- Credit spread inputs
+- Borrow and financing rates
+
+**Sources**
+
+- Fidelity overview: https://institutional.fidelity.com/app/literature/item/9912569.html
+- Tilburg convertible arbitrage analysis: https://research.tilburguniversity.edu/files/779871/98.pdf
+
 ## Bottom Line
 
 The repo does **not** need more generic technical strategies right now.
