@@ -1264,16 +1264,759 @@ Trade mispricing between a convertible bond and the embedded equity option, usua
 - Fidelity overview: https://institutional.fidelity.com/app/literature/item/9912569.html
 - Tilburg convertible arbitrage analysis: https://research.tilburguniversity.edu/files/779871/98.pdf
 
+## Expansion II
+
+This pass is split on purpose:
+
+- **54-160** expand coverage fast across all asset classes without turning the document into filler.
+- **161-200** are the higher-conviction families that are worth taking through [`TESTING_PROTOCOL.MD`](./TESTING_PROTOCOL.MD) with stricter anti-overfit and anti-drift controls.
+
+### Broad Inventory Expansion
+
+These are additional strategy families worth tracking. They are **not** all equally strong. The point of this section is breadth. The protocol-grade section that follows is the quality filter.
+
+### Equities and Equity-Linked Expansion
+
+**Representative sources**
+
+- Momentum and earnings underreaction: https://www.nber.org/papers/w5375
+- Friday / attention-driven drift: https://www.nber.org/papers/w11683
+- Dividend initiation and omission drift: https://www.nber.org/papers/w4778
+- Equity issuance supply effects: https://www.nber.org/papers/w3170
+- Strategic disclosure timing / vesting months: https://www.nber.org/papers/w20476
+
+#### 54. Post-Earnings Announcement Drift with Attention Filters
+- **Edge**: underreaction is stronger when earnings compete with macro noise, Friday timing, or crowded news cycles.
+- **Validation**: event-time backtest by announcement cohort; next-open execution; delisting-adjusted data; borrow-aware short leg.
+
+#### 55. Dividend Initiation / Omission Drift
+- **Edge**: payout policy changes keep drifting after the initial announcement reaction.
+- **Validation**: event study by yield-change bucket and sector; exclude overlapping earnings windows.
+
+#### 56. SEO / Follow-On Offering Supply Shock
+- **Edge**: secondary issuance adds mechanical supply and often pressures post-deal returns.
+- **Validation**: announcement-to-pricing-to-30D windows; separate marketed vs accelerated deals.
+
+#### 57. Rights Offering Mispricing
+- **Edge**: complex deal terms and distressed issuance often create temporary mispricing around ex-rights and subscription periods.
+- **Validation**: include subscription mechanics, dilution math, and borrow constraints.
+
+#### 58. Index Inclusion / Deletion
+- **Edge**: passive demand and benchmark chasing create predictable announcement and rebalance effects.
+- **Validation**: separate announcement drift from rebalance day impact; liquidity-capacity test is mandatory.
+
+#### 59. Russell Reconstitution Flow
+- **Edge**: predictable annual membership changes create front-runnable and reversal-prone flow windows.
+- **Validation**: event-time cohorts by market-cap boundary and crowding.
+
+#### 60. ADR / Local Dual-Listing Basis
+- **Edge**: cross-venue segmentation, FX noise, and local-market frictions create temporary basis dislocations.
+- **Validation**: enforce timestamp normalization, FX conversion parity, and venue-latency haircuts.
+
+#### 61. Share-Class Arbitrage
+- **Edge**: economically similar share classes can drift apart under retail flow and short-sale frictions.
+- **Validation**: corporate-action adjusted spreads; hard borrow and float screens.
+
+#### 62. Holdco Discount / Stub Trades
+- **Edge**: holding-company structures and listed stubs frequently trade at persistent look-through discounts.
+- **Validation**: mark through ownership trees, debt, taxes, and catalyst calendar.
+
+#### 63. Post-Bankruptcy Emergence Drift
+- **Edge**: newly emerged equities are underfollowed, technically forced-sold, and often misclassified by screens.
+- **Validation**: isolate Chapter 11 emergence date, float unlock schedule, and creditor ownership turnover.
+
+#### 64. Earnings-Call Language Dispersion
+- **Edge**: disagreement and tone dispersion across analysts and management can carry information beyond headline beats/misses.
+- **Validation**: forward-only NLP snapshots; no hindsight transcript revisions.
+
+#### 65. Crowdsourced Estimate Divergence
+- **Edge**: gaps between crowd estimates and sell-side consensus can flag underpriced earnings surprise risk.
+- **Validation**: freeze consensus snapshots before release; bucket by liquidity and analyst coverage.
+
+#### 66. Credit-Card Spend Surprise
+- **Edge**: transaction data can lead revenue surprises in consumer names and sector baskets.
+- **Validation**: strict lag discipline; only use point-in-time vendor vintages.
+
+#### 67. App-Download / Web-Traffic Lead Signals
+- **Edge**: user growth often shows up in app rankings and traffic trends before sell-side revisions move.
+- **Validation**: adjust for seasonality, ad campaigns, and geography mix.
+
+#### 68. Job-Postings Growth Predictor
+- **Edge**: hiring acceleration and role mix changes can foreshadow demand growth or cost pressure.
+- **Validation**: lag postings realistically; separate engineering, sales, and fulfillment job families.
+
+#### 69. Patent Filing Momentum
+- **Edge**: innovation cadence and patent quality can matter before revenues catch up in R&D-heavy sectors.
+- **Validation**: use filing date, not grant date; adjust for sector filing norms.
+
+#### 70. Congressional Trading Mimicry
+- **Edge**: reported trades can act as weak but sometimes useful catalyst flags in niche names and sectors.
+- **Validation**: enforce disclosure lag; treat as low-frequency overlay, not high-turn signal.
+
+#### 71. 13F Crowding Reversal
+- **Edge**: crowded hedge-fund ownership can amplify unwind risk after disappointments.
+- **Validation**: account for filing lag and stale positions; use as a crowding overlay.
+
+#### 72. Mutual Fund Window-Dressing Reversal
+- **Edge**: quarter-end holdings cosmetics can create short-lived distortions in recent winners and losers.
+- **Validation**: quarter-end calendar cohorts; separate true trend from reporting effects.
+
+#### 73. Tax-Loss Selling / January Reversal
+- **Edge**: forced year-end selling in prior losers can mean-revert once tax pressure clears.
+- **Validation**: small-cap and retail-heavy buckets; control for liquidity.
+
+#### 74. Buyback Blackout Exit / Restart Effect
+- **Edge**: blackout windows remove a known corporate bid; restart periods can restore support.
+- **Validation**: tie to earnings calendar and actual executed repurchases where possible.
+
+#### 75. Strategic News Release Timing
+- **Edge**: firms cluster negative or low-attention disclosures into distracted windows.
+- **Validation**: compare Friday, holiday-adjacent, and macro-heavy days versus normal disclosure days.
+
+#### 76. Accruals / Earnings Quality Spread
+- **Edge**: low-quality earnings and aggressive accruals still drift negatively after reporting.
+- **Validation**: point-in-time accounting data only; restatement-aware.
+
+#### 77. Net Payout Yield / Shareholder Yield
+- **Edge**: total cash returned via dividends, buybacks, and debt paydown can outperform simple dividend screens.
+- **Validation**: measure realized cash return, not announced intent.
+
+#### 78. Asset Growth / Investment Anomaly
+- **Edge**: aggressive asset growth and empire building often forecast weaker future returns.
+- **Validation**: use filing-date availability; sector-normalize balance-sheet expansion.
+
+#### 79. Closing Auction Imbalance Reversal
+- **Edge**: passive and benchmark flow distorts closing auction prices and often mean-reverts.
+- **Validation**: intraday imbalance data; open-to-close vs close-to-next-open decomposition.
+
+#### 80. Forced-Seller / Liquidation Reversal
+- **Edge**: mechanically sold names often snap back once urgency clears.
+- **Validation**: identify likely forced sellers via flow, leverage, or fund-event proxies; capacity test matters.
+
+### Rates and FX Expansion
+
+**Representative sources**
+
+- Cross-asset carry: https://papers.ssrn.com/sol3/papers.cfm?abstract_id=2311574
+- Currency value: https://papers.ssrn.com/sol3/papers.cfm?abstract_id=2795087
+- Post-FOMC drift in bonds: https://www.nber.org/papers/w25127
+- End-of-month Treasury returns: https://papers.ssrn.com/sol3/Delivery.cfm/SSRN_ID3496962_code382831.pdf?abstractid=3440417&mirid=1
+- Treasury bond risk premia: https://papers.ssrn.com/sol3/Delivery.cfm/SSRN_ID2588853_code598300.pdf?abstractid=1709636&mirid=1
+
+#### 81. Treasury Auction Cycle
+- **Edge**: auctions reshape positioning, liquidity, and short-term relative value around issuance windows.
+- **Validation**: test pre-auction, auction-day, and post-auction windows separately by tenor.
+
+#### 82. End-of-Month Treasury Return Effect
+- **Edge**: benchmark extension and duration demand create predictable month-end bond pressure.
+- **Validation**: separate coupon buckets and duration extension size.
+
+#### 83. On-the-Run / Off-the-Run Spread
+- **Edge**: liquidity premia create repeatable gaps between newest and seasoned Treasury issues.
+- **Validation**: control for specials, repo, and financing costs.
+
+#### 84. Mortgage Convexity Hedging Flow
+- **Edge**: mortgage servicers and MBS investors hedge duration nonlinearly as yields move.
+- **Validation**: state-conditioned backtests by rate level, vol regime, and refi incentive.
+
+#### 85. Swap Spread Mean Reversion
+- **Edge**: Treasury-swap spreads reflect balance-sheet, liquidity, and funding distortions rather than pure macro alone.
+- **Validation**: include repo, issuance calendar, and dealer balance-sheet stress proxies.
+
+#### 86. FRA-OIS / Funding Stress Mean Reversion
+- **Edge**: funding spreads widen mechanically around stress windows and then mean-revert.
+- **Validation**: quarter-end, crisis, and central-bank-liquidity subperiods must be separated.
+
+#### 87. Inflation Breakeven Relative Value
+- **Edge**: TIPS vs nominals can misprice realized inflation risk, liquidity, and policy shocks.
+- **Validation**: decompose liquidity versus pure inflation component; use inflation-swap cross-check.
+
+#### 88. Real-Yield / Nominal-Yield Divergence
+- **Edge**: real-rate shocks often spill into gold, growth equities, and FX before the full cross-asset repricing completes.
+- **Validation**: test as a cross-asset signal, not just a rates trade.
+
+#### 89. Yield-Curve Butterfly Relative Value
+- **Edge**: belly vs wings dislocations can mean-revert faster than outright level or slope trades.
+- **Validation**: duration-neutral construction and auction-calendar conditioning.
+
+#### 90. Post-FOMC Bond Drift
+- **Edge**: mutual fund and asset allocator flow adjusts to policy surprises over days, not just minutes.
+- **Validation**: narrow-window shock classification plus multi-day follow-through test.
+
+#### 91. Central Bank Reaction-Function NLP
+- **Edge**: policy language shifts can forecast rates and FX repricing better than simple surprise metrics.
+- **Validation**: freeze statement text versions and speech timestamps; avoid hindsight labels.
+
+#### 92. Cross-Country Duration Relative Value
+- **Edge**: global curves can diverge beyond what macro fundamentals justify.
+- **Validation**: hedge FX explicitly and separate local-duration from currency return.
+
+#### 93. EM Local-Rates Carry, Hedged vs Unhedged
+- **Edge**: local bond carry may survive or fail depending on whether FX is hedged.
+- **Validation**: split local-currency carry and FX carry; include capital-control and liquidity screens.
+
+#### 94. Currency Value
+- **Edge**: PPP-style or external-balance valuation signals add information beyond carry and momentum.
+- **Validation**: point-in-time macro inputs; long windows and robust persistence tests.
+
+#### 95. Carry + Value + Momentum FX Blend
+- **Edge**: the combo is stronger and more diversified than any one sleeve alone.
+- **Validation**: independently validate each sleeve, then test the blend with clone-penalty logic.
+
+#### 96. Reserve-Manager Hedging Flow Proxy
+- **Edge**: reserve adjustments and sovereign hedging can push FX away from fundamentals near rebalance windows.
+- **Validation**: low-frequency overlay; tie to reserve disclosures and cross-border flow proxies.
+
+#### 97. EMFX Intervention Fade
+- **Edge**: official intervention can create short-horizon overshoots and later normalization.
+- **Validation**: intervention-day cohorts only; execution assumptions must reflect wide spreads.
+
+#### 98. London-New York Overlap Momentum
+- **Edge**: liquidity concentration and institutional handoff create session-specific continuation or reversal.
+- **Validation**: intraday, session-aware backtests with exact clock alignment.
+
+#### 99. COT Positioning Squeeze
+- **Edge**: extreme speculative positioning can set up crowded squeezes in FX and rates.
+- **Validation**: weekly-frequency signal; do not overfit short horizons to a weekly dataset.
+
+#### 100. CTA Crowding / Trend Exhaustion
+- **Edge**: heavily crowded trends can snap when vol spikes and reversals force de-risking.
+- **Validation**: use only public or robust proxies for systematic trend exposure; regime split is essential.
+
+### Commodities, Energy, and Real-Asset Expansion
+
+**Representative sources**
+
+- Commodity tactical strategies and roll yield: https://www.nber.org/papers/w11222
+- Commodity futures fundamentals: https://www.nber.org/papers/w13249
+- Shipping costs and inflation: https://www.imf.org/en/publications/wp/issues/2022/03/25/shipping-costs-and-inflation-515144
+- EIA oil balance framework: https://www.eia.gov/finance/markets/crudeoil/balance.php
+- Spark spread explainer: https://www.eia.gov/todayinenergy/includes/sparkspread_explain.php
+
+#### 101. Commodity Time-Series Momentum
+- **Edge**: trend persistence remains one of the few broad commodity effects with durable cross-market evidence.
+- **Validation**: contract-normalized continuous series; roll method sensitivity test is mandatory.
+
+#### 102. Commodity Carry / Roll Yield
+- **Edge**: front-to-backwardation structure often embeds tradable risk premia.
+- **Validation**: separate static carry from spot moves; include roll-cost accounting.
+
+#### 103. Hedging Pressure / COT Commodity Signal
+- **Edge**: commercial hedging and speculator crowding can forecast risk premia.
+- **Validation**: weekly data only; avoid pretending it supports intraday timing.
+
+#### 104. Seasonal Inventory Spreads
+- **Edge**: normal seasonal builds and draws create predictable spread behavior in energy and ags.
+- **Validation**: compare to seasonal norms, not raw levels alone.
+
+#### 105. Crop-Weather Anomaly
+- **Edge**: temperature, rainfall, and drought stress matter through crop calendars, not generic macro rules.
+- **Validation**: event windows by planting, pollination, and harvest phase.
+
+#### 106. Shipping Rate Momentum
+- **Edge**: freight shocks can lead commodity and industrial supply repricing.
+- **Validation**: tie route-level freight to asset exposure; control for global growth regime.
+
+#### 107. Port Congestion / Location Spread
+- **Edge**: transport bottlenecks create temporary basis and delivery dislocations.
+- **Validation**: use regional prices, pipeline capacity, and outage data.
+
+#### 108. Refinery Outage Crack Spread
+- **Edge**: refinery outages reshape product balances faster than headline crude moves imply.
+- **Validation**: outage calendar and inventory surprise overlays are required.
+
+#### 109. NatGas Storage Surprise / Weather-Adjusted Signal
+- **Edge**: raw storage prints matter less than surprise versus weather-implied expectation.
+- **Validation**: degree-day normalization and contract-specific seasonality.
+
+#### 110. Carbon / Power Cross-Commodity Spread
+- **Edge**: emissions prices, gas, coal, and power pricing can diverge under policy or fuel-switch stress.
+- **Validation**: regional market construction is critical; avoid mixing incompatible contracts.
+
+#### 111. Copper-Gold Macro Growth Spread
+- **Edge**: copper vs gold can encode growth and real-rate shifts before equities fully react.
+- **Validation**: cross-asset validation versus PMIs, cyclicals, and rates.
+
+#### 112. Gold vs Real-Rate Dislocation
+- **Edge**: gold often mean-reverts toward real-yield regime once panic flow or USD noise fades.
+- **Validation**: separate real-rate effect from USD effect and crisis hedge effect.
+
+#### 113. Miners vs Bullion Basis
+- **Edge**: producer equities can overshoot or lag the metal due to leverage and balance-sheet convexity.
+- **Validation**: hedge production mix and currency exposure where possible.
+
+#### 114. Livestock Feed Crush Spread
+- **Edge**: feed costs and livestock pricing create fundamental margin trades that can outrun outright directional bets.
+- **Validation**: margin model must include feed basket and seasonality.
+
+#### 115. Fertilizer Input-Output Spread
+- **Edge**: gas, ammonia, potash, and crop pricing create tradable agricultural margin squeezes.
+- **Validation**: isolate regional pricing and policy/export restrictions.
+
+#### 116. REIT Implied Cap-Rate vs Bonds
+- **Edge**: listed real estate can decouple from rates-implied private-market cap rates.
+- **Validation**: sector-specific REIT baskets; leverage and refinancing risk adjustments.
+
+### Credit, Volatility, and Capital-Structure Expansion
+
+**Representative sources**
+
+- CDS-bond basis and price discovery: https://www.bis.org/publ/work160.htm
+- Sovereign CDS-bond basis with arbitrage costs: https://www.bis.org/publ/work631.pdf
+- Dispersion trading evidence: https://www.sciencedirect.com/science/article/abs/pii/S1044028309000593
+- Closed-end fund puzzle: https://www.nber.org/papers/w3465
+- Closed-end fund discount model: https://www.nber.org/papers/w10412
+
+#### 117. CDS-Bond Basis
+- **Edge**: CDS often leads cash bonds, creating basis and convergence opportunities.
+- **Validation**: include transaction costs, repo, and shorting frictions explicitly.
+
+#### 118. Index vs Single-Name CDS Dispersion
+- **Edge**: credit index pricing can diverge from basket-level credit risk.
+- **Validation**: rolling constituent mapping and liquidity bucket filters.
+
+#### 119. Fallen Angel / Rising Star
+- **Edge**: forced mandate flows around rating changes distort prices before normalization.
+- **Validation**: bucket by index eligibility and ETF ownership.
+
+#### 120. Downgrade / Upgrade Drift
+- **Edge**: credit rating events often keep moving after the headline.
+- **Validation**: distinguish expected vs surprise actions; sector-adjust abnormal returns.
+
+#### 121. New Issue Concession
+- **Edge**: fresh corporate debt frequently prices with concession that partially mean-reverts.
+- **Validation**: compare to matched outstanding curve; account for syndicate stabilization.
+
+#### 122. Distressed Reorg / Post-Default Emergence
+- **Edge**: capital-structure reset names can be technically mispriced after emergence or exchange offers.
+- **Validation**: catalyst-specific windows and liquidity haircuts.
+
+#### 123. Preferred vs Common Capital-Structure Spread
+- **Edge**: preferreds and common stock can react at different speeds to balance-sheet shocks.
+- **Validation**: issuer-level hedge; treat yield and call features correctly.
+
+#### 124. Bond ETF NAV Dislocation
+- **Edge**: ETF premiums/discounts can reflect liquidity transformation stress rather than fair value.
+- **Validation**: compare ETF price, basket estimate, and underlying cash-bond liquidity state.
+
+#### 125. Muni-Treasury Ratio Mean Reversion
+- **Edge**: municipal/Treasury relative value overshoots under tax and fund-flow stress.
+- **Validation**: tax-regime aware and fund-flow conditioned.
+
+#### 126. Agency MBS Basis
+- **Edge**: agency spreads versus Treasuries can gap under convexity and balance-sheet stress.
+- **Validation**: mortgage convexity overlay and financing assumptions required.
+
+#### 127. Callable Bond vs Swaption Relative Value
+- **Edge**: embedded option pricing in callable debt can diverge from listed vol markets.
+- **Validation**: surface-consistent option inputs and liquidity haircut.
+
+#### 128. Skew Risk Premium
+- **Edge**: downside skew often stays rich versus realized crash frequency outside event windows.
+- **Validation**: event blackout and jump-risk stress are mandatory.
+
+#### 129. VIX / VVIX Regime Spread
+- **Edge**: vol-of-vol often signals unstable short-vol regimes before realized vol catches up.
+- **Validation**: treat as regime filter first, standalone trade second.
+
+#### 130. Vol-of-Vol Mean Reversion
+- **Edge**: volatility of implied volatility tends to overshoot in panic episodes.
+- **Validation**: short sample fragility is high; use long history and crisis subsamples.
+
+#### 131. Earnings / Event Volatility Gap
+- **Edge**: markets misprice how much of implied vol is event-specific versus residual.
+- **Validation**: event-vol stripping and post-event bleed decomposition.
+
+#### 132. Variance / Corridor Variance Carry
+- **Edge**: variance risk premia can be harvested more precisely than simple short-option rules.
+- **Validation**: use surface-consistent realized and implied measures; tail stress required.
+
+### Crypto and Digital-Asset Expansion
+
+**Representative sources**
+
+- Stablecoins and safe asset prices: https://www.bis.org/publ/work1270.htm
+- Stablecoins and payments / regulation: https://www.bis.org/cpmi/publ/d220.htm
+- BitMEX funding-rate dynamics: https://arxiv.org/abs/1912.03270
+- Primer on perpetuals: https://arxiv.org/abs/2209.03307
+- Crypto factor investing foundation: https://papers.ssrn.com/sol3/Delivery.cfm/SSRN_ID3061151_code231136.pdf?abstractid=3055498
+
+#### 133. Spot-Perp Cash-and-Carry
+- **Edge**: structural basis and funding demand can create repeatable delta-neutral yield.
+- **Validation**: exchange-specific borrow, haircut, and withdrawal friction must be modeled.
+
+#### 134. Perp Funding Mean Reversion
+- **Edge**: extreme funding usually marks crowded leverage that later mean-reverts.
+- **Validation**: include liquidation, fees, and execution slippage by venue quality.
+
+#### 135. Funding Term-Structure Spread
+- **Edge**: near/far funding differentials can price leverage stress more cleanly than spot funding alone.
+- **Validation**: multi-venue synchronization and point-in-time funding snapshot storage.
+
+#### 136. Open-Interest / Liquidation Squeeze
+- **Edge**: crowded leverage unwinds generate directional continuation followed by reversal opportunities.
+- **Validation**: test pre-liquidation, cascade, and post-cascade phases separately.
+
+#### 137. Crypto GEX Flip / Dealer Gamma
+- **Edge**: options dealer hedging can stabilize or amplify price moves around large strikes and expiries.
+- **Validation**: strike-level OI, IV surface, and expiry clustering are mandatory.
+
+#### 138. Spot ETF Flow Spillover
+- **Edge**: ETF subscriptions and creations can transmit regulated-market flow into spot and basis markets.
+- **Validation**: tie flow timestamps to venue-level spot and derivative response.
+
+#### 139. Stablecoin Issuance Shock
+- **Edge**: new stablecoin supply can act as dry powder and safe-asset demand at the same time.
+- **Validation**: separate issuance, exchange inflow, and reserve-allocation effects.
+
+#### 140. Bridge-Flow Migration
+- **Edge**: cross-chain capital migration often precedes token relative performance.
+- **Validation**: bridge accounting must exclude double-counting and wash loops.
+
+#### 141. DEX LP Concentration Alpha
+- **Edge**: concentrated liquidity placement can telegraph where passive liquidity will defend or fail.
+- **Validation**: pool-level, not token-level, backtests.
+
+#### 142. Airdrop Overhang
+- **Edge**: claim events and farmer distribution create predictable post-distribution supply pressure.
+- **Validation**: tokenomics calendar, claim eligibility, and venue depth must all be modeled.
+
+#### 143. Governance Proposal Repricing
+- **Edge**: token price can move structurally when governance changes fee switch, treasury use, or emissions.
+- **Validation**: point-in-time proposal text and voting milestones only.
+
+#### 144. Protocol Revenue / Fee-Switch
+- **Edge**: the market often reprices slowly when protocol cash-flow rights become more direct.
+- **Validation**: isolate realized revenue from speculative narrative proxies.
+
+#### 145. Lending Utilization Stress
+- **Edge**: borrow utilization and reserve depletion can foreshadow squeezes and depeg risk.
+- **Validation**: protocol-specific utilization and liquidation engine behavior must be modeled.
+
+#### 146. Flash-Loan Volatility Predictor
+- **Edge**: abnormal flash-loan activity can flag imminent exploit, governance, or liquidity events.
+- **Validation**: high false-positive rate; use as a risk overlay unless proven otherwise.
+
+#### 147. MEV Congestion / Failure Signal
+- **Edge**: mempool stress and failed transactions often reveal unstable order-flow conditions before price gaps.
+- **Validation**: chain-specific latency and gas regime segmentation.
+
+#### 148. Exchange Outage / Venue Fragmentation Arbitrage
+- **Edge**: temporary venue outages or degraded connectivity create cross-exchange dislocations.
+- **Validation**: only meaningful with venue-quality and transfer-friction modeling.
+
+#### 149. Miner Capitulation / Hash-Ribbon Regime
+- **Edge**: miner stress can matter as a medium-horizon regime filter more than as a standalone trigger.
+- **Validation**: use as gating signal; avoid overfitting exact crossover thresholds.
+
+#### 150. Entity-Adjusted Whale Flow
+- **Edge**: corrected wallet clustering can reveal large-holder distribution earlier than raw address counts.
+- **Validation**: point-in-time cluster methodology and reclassification drift must be tracked.
+
+### Cross-Asset Flow and Allocation Expansion
+
+**Representative sources**
+
+- Limits of arbitrage: https://www.nber.org/papers/w5167
+- Institutional theory of momentum and reversal: https://www.nber.org/papers/w14523
+- Cross-asset value and momentum: https://papers.ssrn.com/sol3/papers.cfm?abstract_id=2174501
+- Carry across asset classes: https://papers.ssrn.com/sol3/papers.cfm?abstract_id=2311574
+- Closing auction / passive investing: https://papers.ssrn.com/sol3/Delivery.cfm/SSRN_ID3440239_code2427035.pdf?abstractid=3440239&mirid=1
+
+#### 151. Risk-Parity Deleveraging Signal
+- **Edge**: target-vol allocators can force cross-asset selling when realized vol rises abruptly.
+- **Validation**: estimate allocator sensitivity, not just market returns.
+
+#### 152. Vol-Control Fund Rebalance
+- **Edge**: vol-targeted funds adjust exposure mechanically, especially after large realized-vol shocks.
+- **Validation**: daily signal with realized-vol estimator sensitivity test.
+
+#### 153. Pension Month-End Rebalance
+- **Edge**: large benchmarked allocators rebalance equity/bond drift at predictable month-end windows.
+- **Validation**: backtest only the rebalance window; avoid contaminating with generic trend.
+
+#### 154. Quarter-End Window Dressing
+- **Edge**: institutional cosmetics around quarter-end distort leadership and loser baskets.
+- **Validation**: quarter-end-only cohort analysis.
+
+#### 155. Passive Flow Crowding Detector
+- **Edge**: names and sectors with heavy passive ownership can move mechanically on weight changes and flow shocks.
+- **Validation**: combine ownership, turnover, and benchmark-weight sensitivity.
+
+#### 156. Credit Impulse Equity Lead
+- **Edge**: changes in credit creation can lead cyclical equity rotation and commodity demand.
+- **Validation**: long-horizon macro backtest with revision-aware data vintages.
+
+#### 157. Equity-Bond Correlation Regime Switch
+- **Edge**: when stock/bond correlation flips sign, many multi-asset signals need different sizing and hedging.
+- **Validation**: regime classifier must be stable and simple; use as overlay first.
+
+#### 158. Cross-Asset Correlation Breakdown
+- **Edge**: correlation shocks create dispersion opportunities and risk-off contagion trades.
+- **Validation**: use rolling realized correlation with crisis subsample stress.
+
+#### 159. Geopolitical Risk Premium Basket
+- **Edge**: geopolitical shocks can create recurring safe-haven and supply-chain repricing patterns.
+- **Validation**: event-based cohorts only; broad discretionary narratives are not enough.
+
+#### 160. Global Liquidity / RRP Drain Signal
+- **Edge**: liquidity plumbing can influence cross-asset beta and safe-asset scarcity.
+- **Validation**: slow-moving overlay; revision-aware macro data is required.
+
+## Protocol-Grade Validation Stack
+
+If the goal is not just "more strategies" but **extremely strong strategies that survive live trading**, the repo should apply the existing [`TESTING_PROTOCOL.MD`](./TESTING_PROTOCOL.MD) gates plus a few additional layers that are standard in serious quant research.
+
+**Primary validation references**
+
+- Probability of Backtest Overfitting (PBO): https://papers.ssrn.com/sol3/papers.cfm?abstract_id=2326253
+- Deflated Sharpe Ratio (DSR): https://papers.ssrn.com/sol3/papers.cfm?abstract_id=2460551
+- Multiple-testing crisis in finance: https://papers.ssrn.com/sol3/Delivery.cfm/SSRN_ID3299597_code434076.pdf?abstractid=3177057
+- CPCV / purged testing comparison: https://papers.ssrn.com/sol3/Delivery.cfm/SSRN_ID4686376_code4361537.pdf?abstractid=4686376&mirid=1
+- White Reality Check / Hansen SPA usage in trading-rule studies: https://papers.ssrn.com/sol3/Delivery.cfm/SSRN_ID2315379_code2110565.pdf?abstractid=2315379&mirid=1
+- Efficient predictability tests under persistent predictors: https://www.nber.org/papers/w10026
+
+**Hard acceptance stack**
+
+- Start with the repo protocol exactly as written: Layer 0 through Layer 7, next-bar-open execution, asset-specific cost model, walk-forward freshness, Layer 2.5 gates, and forward-sample decay control.
+- Add **purged walk-forward with embargo** for any overlapping label horizon.
+- Add **CPCV or at minimum purged K-fold** for parameter-rich or ML-driven signals.
+- Report **PBO** and **DSR**, not just raw Sharpe.
+- Use **White Reality Check / Hansen SPA style** multiple-model correction whenever large strategy grids or many variants are tried.
+- Reject any family that depends on one symbol, one crisis, one structural break, or one lucky parameter island.
+
+**Monte Carlo and stress methods by asset class**
+
+- **Equities / event strategies**: stratified event-time bootstrap by year, sector, and event bucket; short-leg borrow stress; delisting and halt simulation.
+- **Rates / FX**: block bootstrap around macro days, quarter-ends, and auction windows; curve-factor shock Monte Carlo; spread-widening stress.
+- **Futures / commodities**: contract-roll sensitivity tests, storage/inventory regime bootstrap, weather-seasonality block resampling, and tick-value normalization checks.
+- **Options / vol**: surface-preserving delta/tenor shock Monte Carlo, jump-gap scenarios, vega/gamma liquidity stress, and calendar-spread slippage stress.
+- **Crypto**: venue-aware block bootstrap, outage/depeg/liquidation cascade scenarios, funding-rate shock simulation, and withdrawal-delay stress.
+
+**Anti-drift controls**
+
+- Freeze all features point-in-time and store vendor vintages.
+- Measure **IS vs OOS vs forward decay** explicitly; anything with large unexplained decay is probationary.
+- Track **regime coverage**: no production claim unless the edge survives in at least two materially different regimes.
+- Run **parameter-stability maps** and reject razor-thin peaks.
+- Track **population stability / feature drift** for inputs that come from NLP, clustering, or vendor models.
+- Revalidate after market-structure changes: ETF launches, contract-spec changes, stablecoin reserve changes, exchange rule changes, and benchmark methodology updates.
+
+The next section is therefore a **quality-ranked shortlist**, not just a bigger list.
+
+## Protocol-Grade Strong Candidates
+
+These are the families most worth building if the objective is "strong enough to survive honest testing," not "largest possible idea pile."
+
+#### 161. Multi-Asset Time-Series Momentum
+- **Why strong**: one of the deepest cross-asset literatures with evidence across futures, rates, FX, and commodities.
+- **Best backtests**: contract-normalized continuous futures; purged walk-forward; crisis subsample; carry-interaction split.
+- **Anti-drift**: dynamic crash filter and panic-state sizing are mandatory because momentum crashes are real.
+
+#### 162. Dynamic Crisis-Alpha Trend Following
+- **Why strong**: trend following improves when volatility state and panic regime are used to adapt risk.
+- **Best backtests**: same as 161 plus hidden-state or simple regime overlays tested only out of sample.
+- **Anti-drift**: keep regime model simple; complexity often just hides a vol-timed momentum strategy.
+
+#### 163. Cross-Asset Carry Basket
+- **Why strong**: carry has broad academic support across bonds, FX, commodities, equities, and options.
+- **Best backtests**: asset-specific carry definitions; recession and funding-stress subsamples; CPCV for portfolio construction.
+- **Anti-drift**: strong recession and funding drawdown caps are required.
+
+#### 164. FX Carry + Value + Momentum Composite
+- **Why strong**: the blend is empirically stronger and more diversified than pure carry.
+- **Best backtests**: daily/weekly rebalancing comparison, spread+carry costs, intervention-day exclusions.
+- **Anti-drift**: avoid over-optimizing weights; equal-risk sleeves usually generalize better.
+
+#### 165. PEAD with Attention Filter
+- **Why strong**: underreaction is persistent, and attention filters improve signal quality.
+- **Best backtests**: event-time cohorts, announcement-date holdouts, borrow-aware short leg, delisting-adjusted returns.
+- **Anti-drift**: if the edge disappears outside small caps or Friday clusters, do not market it as broad equity alpha.
+
+#### 166. Analyst Revision Momentum with Borrow Stress
+- **Why strong**: revisions update slower than price in many names, especially outside mega-cap coverage.
+- **Best backtests**: point-in-time estimate history; sector-neutral portfolios; short borrow and crowding haircuts.
+- **Anti-drift**: revision vendors and methodology shifts must be versioned.
+
+#### 167. Spin-Off Forced Selling
+- **Why strong**: it is a structural mandate-mismatch trade, not a fragile chart pattern.
+- **Best backtests**: event studies from announcement through first 3-12 months post distribution.
+- **Anti-drift**: only keep cohorts with true forced-selling mechanics, not every corporate separation.
+
+#### 168. Merger Arbitrage with Regulatory Filter
+- **Why strong**: corporate-action spreads are economically grounded and catalyst-driven.
+- **Best backtests**: deal-by-deal framework with financing, borrow, and antitrust regime features.
+- **Anti-drift**: never evaluate on price spread alone; regulatory climate changes can break old averages.
+
+#### 169. Treasury On/Off-the-Run plus Auction Cycle RV
+- **Why strong**: both edges come from liquidity segmentation and issuance mechanics.
+- **Best backtests**: tenor-specific RV baskets; financing and specials included; auction-state segmentation.
+- **Anti-drift**: balance-sheet regulation changes can alter the edge, so revalidate after market-structure shifts.
+
+#### 170. Cross-Currency Basis Mean Reversion
+- **Why strong**: balance-sheet scarcity and hedging demand repeatedly create basis dislocations.
+- **Best backtests**: quarter-end and stress-window cohorts; tenor-specific basis curves; financing costs.
+- **Anti-drift**: do not assume CIP breaks are free money; capital usage can erase paper alpha.
+
+#### 171. Treasury End-of-Month Rebalance
+- **Why strong**: benchmark extension flow is mechanical and recurring.
+- **Best backtests**: month-end-only windows; duration-extension forecast from index methodology.
+- **Anti-drift**: effect size can compress after broad publication, so trade capacity matters.
+
+#### 172. Inflation Breakeven Relative Value
+- **Why strong**: breakevens reflect both inflation views and liquidity distortions, giving multiple independent drivers.
+- **Best backtests**: TIPS vs nominals vs swaps; policy-shock windows; liquidity-state segmentation.
+- **Anti-drift**: if the edge is really just a liquidity trade, size it as such.
+
+#### 173. Commodity Carry with Inventory State
+- **Why strong**: roll yield is materially stronger when conditioned on inventory scarcity.
+- **Best backtests**: inventory quintiles, roll-method sensitivity, commodity-by-commodity validation.
+- **Anti-drift**: avoid generic pooled rules that ignore contract-specific storage economics.
+
+#### 174. Crack Spread with Outage and Inventory Gating
+- **Why strong**: refinery margins have direct economic interpretation and recurring catalysts.
+- **Best backtests**: outage calendar, seasonal demand, and product inventory surprise interaction.
+- **Anti-drift**: maintain regional contract consistency; mismatched locations create fake alpha.
+
+#### 175. Gold vs Real-Rate Dislocation
+- **Why strong**: gold repeatedly re-prices around real-yield changes with well-known lag/overshoot episodes.
+- **Best backtests**: cross-asset framework using real yields, USD, and risk-off controls.
+- **Anti-drift**: crisis beta can dominate for periods, so treat as conditional RV, not fixed beta.
+
+#### 176. CDS-Bond Basis
+- **Why strong**: the two markets often adjust at different speeds, especially in stress.
+- **Best backtests**: issuer-level basis series with transaction cost and financing model.
+- **Anti-drift**: liquidity and shorting friction are part of the signal, not nuisance noise to ignore.
+
+#### 177. Fallen Angel / Rising Star
+- **Why strong**: forced benchmark turnover and mandate effects are structural.
+- **Best backtests**: rating-event cohorts, ETF ownership overlay, liquidity bucket segmentation.
+- **Anti-drift**: rating-agency policy shifts and index-rule changes require periodic refresh.
+
+#### 178. Bond ETF NAV Dislocation
+- **Why strong**: ETF liquidity transformation creates real tradable stress episodes.
+- **Best backtests**: premium/discount, iNAV proxy, basket liquidity, and primary-market activity.
+- **Anti-drift**: treat this as episodic alpha; outside stress it often disappears.
+
+#### 179. Convertible Arbitrage
+- **Why strong**: embedded option, equity hedge, and credit spread give multiple valuation anchors.
+- **Best backtests**: option-value model, borrow costs, callable features, and credit spread sensitivity.
+- **Anti-drift**: issuance waves and borrow regimes can change economics materially.
+
+#### 180. Dispersion / Implied Correlation
+- **Why strong**: it is one of the cleaner structural vol trades when basket and single-name implementation is disciplined.
+- **Best backtests**: surface-consistent constituent/index options; sector-neutral basket construction.
+- **Anti-drift**: crowding and correlation regime shifts can make static short-index / long-single-name rules dangerous.
+
+#### 181. Event Volatility around Earnings and FOMC
+- **Why strong**: known catalysts create explicit mispricing opportunities in vol term structure.
+- **Best backtests**: event-vol stripping, announcement-specific expected move models, post-event bleed.
+- **Anti-drift**: keep catalyst-specific models separate; do not pool earnings and macro blindly.
+
+#### 182. Equity Index Gamma / Pinning
+- **Why strong**: dealer hedging around large expiries and strikes is structurally grounded.
+- **Best backtests**: strike-level OI and IV history, expiry clustering, intraday execution study.
+- **Anti-drift**: market-maker behavior changes as option market structure evolves, so refresh the map frequently.
+
+#### 183. Volatility Risk Premium with Event Filters
+- **Why strong**: VRP is persistent, but only when you avoid obvious jump-risk windows.
+- **Best backtests**: implied-realized spread with explicit event blackout and tail-gap stress.
+- **Anti-drift**: if most PnL comes from one low-vol era, the strategy is not protocol-grade.
+
+#### 184. Stablecoin Peg and Lending Plumbing
+- **Why strong**: redemptions, reserve frictions, and borrow scarcity create economically grounded dislocations.
+- **Best backtests**: mint/redeem flows, lending rates, depeg windows, and reserve-change events.
+- **Anti-drift**: reserve transparency and exchange policy changes can invalidate old behavior quickly.
+
+#### 185. Spot-Perp Cash-and-Carry
+- **Why strong**: one of the clearest structural crypto yield trades when frictions are honestly modeled.
+- **Best backtests**: venue-level fees, borrow, haircut, transfer delay, and liquidation-risk stress.
+- **Anti-drift**: exchange credit risk and basis compression are the core threats.
+
+#### 186. Perp Funding Mean Reversion
+- **Why strong**: extreme funding usually reflects crowded leverage rather than durable fundamentals.
+- **Best backtests**: funding deciles, liquidation-cluster overlay, cross-venue confirmation.
+- **Anti-drift**: exchange rule changes to funding formulas can alter the signal quickly.
+
+#### 187. Open-Interest / Liquidation Cascade Reversal
+- **Why strong**: forced liquidations create predictable overextension and snapback behavior.
+- **Best backtests**: pre-cascade, cascade, and post-cascade sub-strategies tested separately.
+- **Anti-drift**: if the strategy only works on one exchange or one coin, it stays experimental.
+
+#### 188. Token Unlock Supply Overhang
+- **Why strong**: supply schedule is known in advance and liquidity is often thin.
+- **Best backtests**: unlock size vs float, exchange depth, and borrow availability.
+- **Anti-drift**: treasury behavior and OTC hedging can offset unlock effects, so governance context matters.
+
+#### 189. Exchange-Reserve / Whale-Flow Regime
+- **Why strong**: entity-adjusted flow regimes can shift before price fully reflects them.
+- **Best backtests**: regime classification by exchange balances, stablecoin inflows, and whale transfer patterns.
+- **Anti-drift**: clustering methodology drift must be versioned and audited.
+
+#### 190. ETF Create/Redeem Flow
+- **Why strong**: creation/redemption mechanics are one of the cleanest modern forced-flow edges.
+- **Best backtests**: shares-outstanding changes, AUM flow shocks, basket impact by top holdings.
+- **Anti-drift**: crowding is the main decay risk; keep capacity estimates front and center.
+
+#### 191. Index Inclusion / Russell Reconstitution
+- **Why strong**: passive benchmark effects remain economically real and calendar-based.
+- **Best backtests**: announcement-to-effective-date and reversal-phase decomposition.
+- **Anti-drift**: broad publication has likely compressed the easy part, so execution quality matters.
+
+#### 192. Closing Auction Imbalance Reversal
+- **Why strong**: passive closing flow is structurally motivated and often transient.
+- **Best backtests**: MOC imbalance buckets, overnight reversal, and large-flow day segmentation.
+- **Anti-drift**: changes in closing-auction participation or market-structure rules can alter edge size.
+
+#### 193. Buyback Restart / Blackout Edge
+- **Why strong**: corporate buyback flow is real and recurring, especially in large caps.
+- **Best backtests**: blackout and restart windows tied to earnings calendar and realized repurchase history.
+- **Anti-drift**: authorization headlines are weaker than actual execution; do not confuse them.
+
+#### 194. Dividend Initiation / Omission Drift
+- **Why strong**: payout policy changes have durable, economically intuitive signal content.
+- **Best backtests**: separate initiations, increases, cuts, and omissions; sector-normalize.
+- **Anti-drift**: changing payout norms can dilute pooled averages, so recency weighting helps.
+
+#### 195. Passive Flow Crowding plus Vol-Control Rebalance
+- **Why strong**: both rely on mechanical allocators rather than discretionary narratives.
+- **Best backtests**: ownership-weighted crowding signal plus daily vol-target rebalance estimator.
+- **Anti-drift**: these effects crowd easily, so expected capacity is smaller than headline backtests imply.
+
+#### 196. Risk-Parity Deleveraging
+- **Why strong**: allocator deleveraging is economically grounded and cross-asset by construction.
+- **Best backtests**: realized-vol shocks, cross-asset covariance changes, and target-vol proxy models.
+- **Anti-drift**: only useful if the proxy really tracks allocator behavior; otherwise it is just macro storytelling.
+
+#### 197. Macro Release Surprise Drift
+- **Why strong**: underreaction around major releases shows up in multiple asset classes.
+- **Best backtests**: surprise-signed event studies, cross-asset windows, and no-overlap event filtering.
+- **Anti-drift**: news-vendor methodology and benchmark survey changes must be frozen point in time.
+
+#### 198. Fixing-Flow Window Trade
+- **Why strong**: concentrated benchmark execution is structural, not theoretical.
+- **Best backtests**: intraday trade/quote data by fix window, liquidity bucket, and day type.
+- **Anti-drift**: the edge can decay if too many liquidity providers target the same window.
+
+#### 199. Spark Spread / Carbon-Power Relative Value
+- **Why strong**: fuel-switch economics create direct, explainable margin trades.
+- **Best backtests**: plant-level or regional spread proxies, outage calendar, weather regime tests.
+- **Anti-drift**: policy and grid structure matter; keep regions separate.
+
+#### 200. Capital Structure Arbitrage
+- **Why strong**: equity, debt, and options should not stay inconsistent forever when the issuer is liquid enough.
+- **Best backtests**: structural credit model plus realized event windows; include borrow and financing.
+- **Anti-drift**: most paper alpha dies in frictions, so only the most liquid issuers should graduate.
+
 ## Bottom Line
 
-The repo does **not** need more generic technical strategies right now.
+The catalog is now much broader, but breadth is not the hard part anymore.
 
-The highest-value blind spots are:
+The practical next move is:
 
-- structural flows
-- options-surface and dealer-positioning edges
-- rates / curve RV
-- event-driven corporate actions
-- targeted alternative data with clear causal links
+- use **54-160** as the expanded research inventory
+- treat **161-200** as the serious build queue
+- enforce [`TESTING_PROTOCOL.MD`](./TESTING_PROTOCOL.MD) plus CPCV / PBO / DSR / Reality Check style anti-overfit controls
+- pick only strategies that survive realistic friction, regime, and drift tests
 
-That is the practical expansion path. Everything else is mostly distraction.
+That is the path to more strategies **without** quietly lowering quality.
