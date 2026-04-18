@@ -1,10 +1,10 @@
 # 🎛️ Optimization Report
 
-**Generated:** 2026-04-18T10:29:22.351896
+**Generated:** 2026-04-18T12:21:03.838796
 
 ## 📊 Overall Accuracy
-- **Total Signals:** 163
-- **Accuracy:** 60.9%
+- **Total Signals:** 164
+- **Accuracy:** 61.3%
 - **Target:** 65.0%
 
 ## 📈 Accuracy by Asset Class
@@ -12,7 +12,7 @@
 ### Crypto
 - ✅ **BTC-USD**: 66.7% (13 signals)
 - ✅ **ETH-USD**: 66.7% (20 signals)
-- ✅ **SOL-USD**: 75.0% (9 signals)
+- ✅ **SOL-USD**: 80.0% (10 signals)
 - ✅ **ADA-USD**: 66.7% (12 signals)
 - ✅ **DOT-USD**: 80.0% (18 signals)
 
@@ -23,7 +23,7 @@
 
 ## 🔧 Recent Tweaks
 
-**2026-04-18T10:29:21**
+**2026-04-18T12:21:02**
 - SYMBOL_DISABLE: DOGE-USD
   - Reason: Accuracy 0.0% below minimum 55.0%
   - Change: enabled → disabled
