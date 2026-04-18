@@ -31,11 +31,24 @@ jobs:
         run: |
           python3 - <<'PY'
           import json
+          import re
           from pathlib import Path
+
+          # 2026-04-18: changed from bare `marker in text` substring check to
+          # line-anchored regex. The old check fired on the bare string
+          # '=======' anywhere in the file, which false-positives on event
+          # descriptions that include visual separator lines of equals signs
+          # (e.g. "...call 833-MUSCLE-M=======================Muscle Men..."
+          # in French translation dividers). Real conflict markers are always
+          # at the start of a line with specific formatting.
+          _MARKER_RE = re.compile(r"^(<<<<<<< |=======$|>>>>>>> )", re.MULTILINE)
+
+          def _has_markers(text: str) -> bool:
+              return _MARKER_RE.search(text) is not None
 
           def load_json(path: Path):
               text = path.read_text(encoding="utf-8")
-              if any(marker in text for marker in ("<<<<<<<", "=======", ">>>>>>>")):
+              if _has_markers(text):
                   raise SystemExit(f"{path} contains unresolved git conflict markers")
               return json.loads(text)
 
@@ -43,7 +56,7 @@ jobs:
           if not index_path.is_file():
               raise SystemExit(f"Missing site HTML: {index_path}")
           index_text = index_path.read_text(encoding="utf-8")
-          if any(marker in index_text for marker in ("<<<<<<<", "=======", ">>>>>>>")):
+          if _has_markers(index_text):
               raise SystemExit(f"{index_path} contains unresolved git conflict markers")
 
           root_events = load_json(Path("events.json"))
