@@ -3,15 +3,15 @@
 /opt/hostedtoolcache/Python/3.11.15/x64/lib/python3.11/site-packages/numpy/_core/_methods.py:211: RuntimeWarning: invalid value encountered in scalar divide
   ret = ret.dtype.type(ret / rcount)
 # ASSET CLASS STRATEGY SCORECARD
-## Generated: 2026-04-18 12:30 UTC
+## Generated: 2026-04-18 14:30 UTC
 
 ### CRYPTO
 Strategy                            Tier                n      WR     PF  Sharpe    p-value
 ------------------------------------------------------------------------------------------
-🟠 st_fear_greed_contrarian         BACKTEST_ONLY     444   63.1%  4.08   7.66   0.000000
+🟠 st_fear_greed_contrarian         BACKTEST_ONLY     482   65.4%  4.57   8.55   0.000000
 ❌ keltner_compression_expansion    UNPROVEN          n/a
 ❌ copy_hl_whale                    UNPROVEN          n/a
-❌ st_atr_vol_breakout              UNPROVEN           70   47.1%  1.02   0.14   0.683707
+❌ st_atr_vol_breakout              UNPROVEN           76   46.1%  0.95  -0.30   0.754351
 
 ### EQUITY
 Strategy                            Tier                n      WR     PF  Sharpe    p-value
