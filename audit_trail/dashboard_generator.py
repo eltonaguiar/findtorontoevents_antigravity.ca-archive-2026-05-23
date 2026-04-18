@@ -3660,6 +3660,23 @@ _HIDDEN_SYSTEMS = {
     "stocks_meme_comp",  # Competition results format, not tradeable picks
 }
 
+# Systems whose picks require freshness to be trustworthy. If the source file's
+# mtime is older than this many hours, the system is treated as stale and its
+# picks are skipped entirely (they don't feed consensus or GOLDEN/VERIFIED math).
+# This prevents Apr-12 round5 curators from polluting Apr-18+ consensus when the
+# tournament hasn't advanced. Add here any system where reading 6-day-old picks
+# as "live votes" is actively misleading.
+_FRESHNESS_REQUIRED_HOURS = {
+    "ai_challenge_claude": 24,
+    "ai_challenge_grok": 24,
+    "ai_challenge_kimi_moonshot": 24,
+    "ai_challenge_antigravity": 24,
+    "ai_challenge_mercury": 24,
+    "ai_challenge_predictable": 24,
+    "ai_challenge_scanner": 24,
+}
+_stale_skipped = {}  # module-level counter populated during load, surfaced in summary
+
 # Systems that have NEVER produced data files — skip to avoid noise in logs/stats
 _GHOST_SYSTEMS = {
     "meta_strategy",      # FILE MISSING
@@ -6329,6 +6346,25 @@ def collect_all_picks():
             log.debug("Skipping ghost system: %s", sys_name)
             _ghost_skipped += 1
             continue
+        # Freshness gate: if this system requires fresh data (e.g. tournament
+        # curators) and the file is older than the threshold, skip it entirely
+        # so stale votes don't bias consensus. See _FRESHNESS_REQUIRED_HOURS.
+        if sys_name in _FRESHNESS_REQUIRED_HOURS and active_path:
+            try:
+                _p = ROOT / active_path
+                if _p.exists():
+                    import time as _time
+                    _age_h = (_time.time() - _p.stat().st_mtime) / 3600.0
+                    _max_h = _FRESHNESS_REQUIRED_HOURS[sys_name]
+                    if _age_h > _max_h:
+                        _stale_skipped[sys_name] = round(_age_h, 1)
+                        log.warning(
+                            "[FRESHNESS] Skipping %s: %.1fh stale (max %dh)",
+                            sys_name, _age_h, _max_h,
+                        )
+                        continue
+            except Exception as _e:
+                log.debug("Freshness check failed for %s: %s", sys_name, _e)
         if active_path:
             data = _safe_json(ROOT / active_path)
             if data:
@@ -7519,6 +7555,13 @@ def collect_all_picks():
 
     if _ghost_skipped:
         log.info("Skipped %d ghost systems", _ghost_skipped)
+
+    if _stale_skipped:
+        log.warning(
+            "[FRESHNESS] Skipped %d stale systems (hours old): %s",
+            len(_stale_skipped),
+            ", ".join(f"{k}={v}h" for k, v in sorted(_stale_skipped.items())),
+        )
 
     # ── MySQL non-crypto closed picks ──
     # The local JSON files have sparse non-crypto closed data. Pull from MySQL
