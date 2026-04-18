@@ -3597,7 +3597,7 @@ def passes_active_gate(pick: Dict[str, Any]) -> bool:
     # project_performance_reality.md.
     _ac_upper = str(pick.get("asset_class", "") or "").upper()
     _conf_mode = os.environ.get("PHASE1_CONF_GATE_ENABLED", "1").lower()
-    if _conf_mode != "0" and _ac_upper in ("CRYPTO", ""):  # empty => default crypto
+    if _conf_mode != "0" and _ac_upper == "CRYPTO":  # fail-open on missing asset_class
         try:
             _conf_threshold = float(os.environ.get("PHASE1_CONF_GATE_THRESHOLD", "0.80"))
         except ValueError:
@@ -3636,7 +3636,7 @@ def passes_active_gate(pick: Dict[str, Any]) -> bool:
     # Related memory: feedback_quick_guess_horizons.md,
     # project_clean_data_symbol_wr.md (22 UTC is best, 08-09 is worst).
     _tod_mode = os.environ.get("PHASE1_TOD_GATE_ENABLED", "1").lower()
-    if _tod_mode != "0" and _ac_upper in ("CRYPTO", ""):
+    if _tod_mode != "0" and _ac_upper == "CRYPTO":
         _hours_env = os.environ.get("PHASE1_TOD_GATE_HOURS", "8,9,10,11")
         try:
             _blocked_hours = {int(h.strip()) for h in _hours_env.split(",") if h.strip()}
@@ -3653,8 +3653,10 @@ def passes_active_gate(pick: Dict[str, Any]) -> bool:
         if _entry_ts:
             try:
                 _entry_dt = datetime.fromisoformat(
-                    str(_entry_ts).replace("Z", "+00:00").split("+")[0]
+                    str(_entry_ts).replace("Z", "+00:00")
                 )
+                if _entry_dt.tzinfo is not None:
+                    _entry_dt = _entry_dt.astimezone(timezone.utc)
                 _entry_hour = _entry_dt.hour
             except Exception:
                 _entry_hour = None

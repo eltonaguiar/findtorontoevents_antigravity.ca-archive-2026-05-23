@@ -200,6 +200,31 @@ class Phase1TimeOfDayGateTests(unittest.TestCase):
             )
             self.assertTrue(passes_active_gate(eq))
 
+    def test_non_utc_offset_converted_to_utc(self):
+        """Picks with non-UTC offsets must be converted to UTC before the
+        block-window check. 08:30 at -05:00 = 13:30Z (passes). 18:30 at
+        -05:00 = 23:30Z (passes). 03:30 at -05:00 = 08:30Z (blocks)."""
+        with _ClearPhase1Env():
+            # 13:30 UTC — safe hour
+            self.assertTrue(
+                passes_active_gate(make_pick(entry_time="2026-04-17T08:30:00-05:00"))
+            )
+            # 08:30 UTC — blocked
+            self.assertFalse(
+                passes_active_gate(make_pick(entry_time="2026-04-17T03:30:00-05:00"))
+            )
+
+    def test_missing_asset_class_fails_open(self):
+        """Picks missing asset_class should NOT be silently gated as CRYPTO —
+        unlabeled picks pass the Phase 1 gates (fail-open on missing field)."""
+        with _ClearPhase1Env():
+            # Would fail both gates if treated as CRYPTO (low conf + 09:00 UTC)
+            pick = make_pick(
+                asset_class="", symbol="FOO", confidence=0.5,
+                entry_time="2026-04-17T09:00:00Z",
+            )
+            self.assertTrue(passes_active_gate(pick))
+
     def test_missing_entry_time_uses_now(self):
         """If a source forgets entry_time, fall back to current UTC hour so
         stale picks can't sneak past the window check."""
