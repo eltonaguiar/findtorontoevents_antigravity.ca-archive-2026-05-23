@@ -1,8 +1,8 @@
 """
-Prediction Market Consensus Engine
+Prediction Market Consensus Engine — Multi-Asset
 
-Builds high-conviction crypto signals only when independent prediction-market
-categories agree:
+Builds high-conviction signals when independent prediction-market categories
+agree across crypto, equities, commodities, forex, and macro events:
 
 - Polymarket wallet copy signals from proven traders
 - Reverse-engineered Polymarket market signals
@@ -46,6 +46,16 @@ SOURCE_WEIGHTS = {
     "kalshi": 0.85,
     "polymarket_reverse": 0.65,
 }
+
+# Import shared asset class detection
+try:
+    from alpha_engine.config import detect_asset_class as _detect_asset_class
+except Exception:
+    try:
+        from config import detect_asset_class as _detect_asset_class
+    except Exception:
+        def _detect_asset_class(symbol: str) -> str:
+            return "crypto" if str(symbol).upper().endswith("USDT") else "equity"
 
 
 def _float(value: Any) -> float:
@@ -466,13 +476,14 @@ def aggregate_signals(
             len(source_categories),
         )
         status = "OPEN" if entry_price > 0 else "SIGNAL"
+        asset_class = _detect_asset_class(symbol)
 
         consensus_picks.append(
             {
                 "id": pick_id,
                 "strategy": "prediction_market_consensus",
                 "symbol": symbol,
-                "category": "crypto",
+                "category": asset_class,
                 "signal_type": "BUY" if winning_direction == "LONG" else "SELL",
                 "direction": winning_direction,
                 "entry_price": entry_price or None,
@@ -598,7 +609,7 @@ def merge_into_active_picks(consensus_picks: list[dict[str, Any]]) -> int:
 
 
 def run_consensus(auto_merge: bool = True) -> list[dict[str, Any]]:
-    logger.info("=== Prediction Market Consensus Engine ===")
+    logger.info("=== Prediction Market Consensus Engine (Multi-Asset) ===")
 
     logger.info("[1/3] Loading Polymarket wallet-copy picks...")
     wallet_picks = _get_polymarket_wallet_picks()
@@ -637,7 +648,7 @@ def main() -> None:
     logging.basicConfig(level=logging.INFO, format="%(asctime)s [%(levelname)s] %(message)s")
 
     print("=" * 70)
-    print("  Prediction Market Consensus")
+    print("  Prediction Market Consensus — Multi-Asset")
     print("  Wallet Copy + Polymarket Reverse + Kalshi")
     print("=" * 70)
 
@@ -645,9 +656,10 @@ def main() -> None:
     print(f"\nResults: {len(picks)} consensus picks\n")
     for pick in picks:
         sources = ",".join(pick.get("sources", []))
+        ac = pick.get("category", "crypto")
         print(
             f"  {'LONG ' if pick['direction'] == 'LONG' else 'SHORT'} "
-            f"{pick['symbol']:<12s} conf={pick['confidence']:.2f} [{sources}]"
+            f"{pick['symbol']:<12s} [{ac:<9s}] conf={pick['confidence']:.2f} [{sources}]"
         )
         for detail in pick.get("consensus_data", {}).get("source_details", [])[:3]:
             print(f"    - {detail['source_category']}: {detail['reason']}")
