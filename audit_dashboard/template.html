@@ -5105,6 +5105,17 @@ function showNcDrillDown(catKey) {
   var catActive = activePicks.filter(matchCat);
   var catClosed = closedPicks.filter(matchCat);
 
+  // Apply the Last-N window chosen in the NC panel (_PERF_RECENT_N) so the
+  // drill-down modal shows the same trades that produced the card's headline
+  // WR / PF / PnL. Without this, clicking the magnifier on "Last 10 → 90% WR"
+  // would open all 71 trades and appear to contradict the card.
+  var _ddRecentN = Number(typeof _PERF_RECENT_N !== 'undefined' ? _PERF_RECENT_N : 0) || 0;
+  var _ddFullClosedCount = catClosed.length;
+  if (_ddRecentN > 0) {
+    catClosed = _applyRecentN(catClosed, _ddRecentN);
+  }
+  var _ddWindowLabel = _ddRecentN > 0 ? ('Last ' + _ddRecentN) : 'All';
+
   var capPnl = function(v) { return Math.max(-500, Math.min(500, parseFloat(v || 0))); };
   var pnlClr = function(v) { return v > 0 ? '#22c55e' : v < 0 ? '#ef4444' : 'var(--text-dim)'; };
   var fmtP = function(v) { return (v >= 0 ? '+' : '') + v.toFixed(2) + '%'; };
@@ -5178,7 +5189,7 @@ function showNcDrillDown(catKey) {
   // ?? Build HTML ??
   var h = '<div class="trade-modal" style="max-width:1100px">';
   h += '<button class="trade-modal-close" onclick="this.closest(\'.trade-modal-overlay\').remove()">&times;</button>';
-  h += '<h3 style="color:' + catMeta.color + ';margin-bottom:14px">' + catMeta.icon + ' ' + catMeta.label + ' \u2014 Full Drill-Down</h3>';
+  h += '<h3 style="color:' + catMeta.color + ';margin-bottom:14px">' + catMeta.icon + ' ' + catMeta.label + ' \u2014 Drill-Down <span style="font-size:12px;color:var(--text-dim);font-weight:400;margin-left:8px">Window: <span style="color:' + catMeta.color + '">' + _ddWindowLabel + '</span>' + (_ddRecentN > 0 ? ' <span style="color:var(--text-dim)">(of ' + _ddFullClosedCount + ' total)</span>' : '') + '</span></h3>';
 
   // Summary stat cards
   h += '<div style="display:flex;gap:10px;flex-wrap:wrap;margin-bottom:16px">';
