@@ -1768,20 +1768,65 @@ _applyGlobalSportsFilter();
  * currently zero active picks match. This feature makes that gap visible.
  * ============================================================================ */
 window._verifiedEdgeIndex = null;
+// Normalize live/closed strategy names so we can join across naming generations.
+// Live picks use labels like "super signal (strong) via ml_crypto_pred" or
+// "regime_aware_v3_pure_bear"; closed ledger uses "quan_engine_scalp",
+// "st_fear_greed_contrarian". We extract a canonical token (lowercase, alphanumeric,
+// strip common prefixes/suffixes) so the combo/strat index can match both.
+function _normStratKey(raw) {
+  if (!raw) return '';
+  var s = String(raw).toLowerCase().trim();
+  // strip "super signal (xxx) via " wrapper and "_v\d+" suffixes and "_pure_\w+" markers
+  s = s.replace(/^super\s+signal\s*\([^)]*\)\s*via\s+/, '');
+  s = s.replace(/\s*via\s+/, '_');
+  s = s.replace(/[\s\-]+/g, '_');
+  s = s.replace(/[^a-z0-9_]/g, '');
+  s = s.replace(/_v\d+/g, '');
+  s = s.replace(/_pure_(bear|bull|chop|range)/g, '');
+  return s;
+}
+window._normStratKey = _normStratKey;
 function buildVerifiedEdgeIndex() {
   var closed = (D && D.picks && D.picks.recent_closed) || [];
   var combo = {};      // "strategy||symbol" -> [pnl_pct, ...]
   var strat = {};      // "strategy" -> [pnl_pct, ...]
+  var strat30 = {};    // "strategy" -> [pnl_pct, ...] restricted to last 30d closes (Fix D)
+  var comboN = {};     // normalized "normStrat||symbol" -> [pnl_pct, ...]
+  var stratN = {};     // normalized "normStrat" -> [pnl_pct, ...]
+  var comboSrc = {};   // "source_system||symbol" -> [pnl_pct, ...]
+  var stratSrc = {};   // "source_system" -> [pnl_pct, ...]
+  var _now = Date.now();
+  var _cutoff30 = _now - 30 * 24 * 60 * 60 * 1000;
   for (var i = 0; i < closed.length; i++) {
     var p = closed[i];
     var s = String(p.strategy || '');
     var sym = String(p.symbol || '');
+    var src = String(p.source_system || p.source || '');
     var pnl = Number(p.pnl_pct || 0);
     if (s && sym) {
       var k = s + '||' + sym;
       (combo[k] = combo[k] || []).push(pnl);
     }
     if (s) (strat[s] = strat[s] || []).push(pnl);
+    // Fix D: 30d bucket keyed off closed_at/resolved_at
+    if (s) {
+      var _ca = p.closed_at || p.resolved_at || p.exit_time || null;
+      var _ts = _ca ? Date.parse(_ca) : NaN;
+      if (isFinite(_ts) && _ts >= _cutoff30) {
+        (strat30[s] = strat30[s] || []).push(pnl);
+      }
+    }
+    var ns = _normStratKey(s);
+    if (ns && sym) {
+      var nk = ns + '||' + sym;
+      (comboN[nk] = comboN[nk] || []).push(pnl);
+    }
+    if (ns) (stratN[ns] = stratN[ns] || []).push(pnl);
+    if (src && sym) {
+      var srk = src + '||' + sym;
+      (comboSrc[srk] = comboSrc[srk] || []).push(pnl);
+    }
+    if (src) (stratSrc[src] = stratSrc[src] || []).push(pnl);
   }
   function calcStats(pnls) {
     var n = pnls.length;
@@ -1817,21 +1862,48 @@ function buildVerifiedEdgeIndex() {
       verifiedStrats[sk] = ss;
     }
   }
-  var trackCombos = {};  // combos with 3+ trades that aren't golden
+  var trackCombos = {};  // combos with 2+ trades that aren't golden (lowered from 3 for fresh regimes)
   for (var ck2 in combo) {
     if (!combo.hasOwnProperty(ck2)) continue;
     var tcs = calcStats(combo[ck2]);
-    if (tcs && tcs.n >= 3 && tcs.wins >= 1 && !goldenCombos[ck2]) {
+    if (tcs && tcs.n >= 2 && !goldenCombos[ck2]) {
       trackCombos[ck2] = tcs;
     }
   }
-  var trackStrats = {};  // strategies with 3+ trades that aren't verified
+  var trackStrats = {};  // strategies with 2+ trades that aren't verified
   for (var sk3 in strat) {
     if (!strat.hasOwnProperty(sk3)) continue;
     var tss = calcStats(strat[sk3]);
-    if (tss && tss.n >= 3 && tss.wins >= 1 && !verifiedStrats[sk3]) {
+    if (tss && tss.n >= 2 && !verifiedStrats[sk3]) {
       trackStrats[sk3] = tss;
     }
+  }
+  // Normalized and source-system fallback indexes for Track lookup.
+  // These don't feed GOLDEN/VERIFIED (those stay strict), only TRACK rendering —
+  // so live picks whose strategy names don't exactly match historical names can still surface a track record.
+  var trackCombosNorm = {};
+  for (var nck in comboN) {
+    if (!comboN.hasOwnProperty(nck)) continue;
+    var ncs = calcStats(comboN[nck]);
+    if (ncs && ncs.n >= 2) trackCombosNorm[nck] = ncs;
+  }
+  var trackStratsNorm = {};
+  for (var nsk in stratN) {
+    if (!stratN.hasOwnProperty(nsk)) continue;
+    var nss = calcStats(stratN[nsk]);
+    if (nss && nss.n >= 2) trackStratsNorm[nsk] = nss;
+  }
+  var trackCombosSrc = {};
+  for (var srck in comboSrc) {
+    if (!comboSrc.hasOwnProperty(srck)) continue;
+    var srcs = calcStats(comboSrc[srck]);
+    if (srcs && srcs.n >= 3) trackCombosSrc[srck] = srcs;
+  }
+  var trackStratsSrc = {};
+  for (var srsk in stratSrc) {
+    if (!stratSrc.hasOwnProperty(srsk)) continue;
+    var srss = calcStats(stratSrc[srsk]);
+    if (srss && srss.n >= 5) trackStratsSrc[srsk] = srss;
   }
   // "Strategy not decayed" check — used as a gate on GOLDEN:
   // the strategy overall must have n>=30, WR>=50%, PF>=1.3 OR must be in verifiedStrats
@@ -1843,10 +1915,22 @@ function buildVerifiedEdgeIndex() {
       stratOverallOk[sk2] = true;
     }
   }
+  // Fix D: live-vs-backtest WR divergence alarm.
+  // If 30d WR dropped >15pp below all-time WR on n_30d >= 10, flag strategy.
+  var decayFlags = {};
+  for (var dsk in strat) {
+    if (!strat.hasOwnProperty(dsk)) continue;
+    var _all = calcStats(strat[dsk]);
+    var _30  = strat30[dsk] ? calcStats(strat30[dsk]) : null;
+    if (_all && _30 && _30.n >= 10 && (_all.wr - _30.wr) > 15) {
+      decayFlags[dsk] = { wr_all: _all.wr, wr_30d: _30.wr, n_30d: _30.n, drop_pp: _all.wr - _30.wr };
+    }
+  }
   window._verifiedEdgeIndex = {
     goldenCombos: goldenCombos,
     verifiedStrats: verifiedStrats,
     stratOverallOk: stratOverallOk,
+    decayFlags: decayFlags,
     built_at: new Date().toISOString(),
     n_golden_combos: Object.keys(goldenCombos).length,
     n_verified_strats: Object.keys(verifiedStrats).length,
@@ -1854,6 +1938,10 @@ function buildVerifiedEdgeIndex() {
     trackStrats: trackStrats,
     n_track_combos: Object.keys(trackCombos).length,
     n_track_strats: Object.keys(trackStrats).length,
+    trackCombosNorm: trackCombosNorm,
+    trackStratsNorm: trackStratsNorm,
+    trackCombosSrc: trackCombosSrc,
+    trackStratsSrc: trackStratsSrc,
   };
 }
 buildVerifiedEdgeIndex();
@@ -1879,21 +1967,93 @@ function getVerifiedTier(p) {
   var combo_stats = (idx.goldenCombos && idx.goldenCombos[combo_key]) || null;
   var strat_stats = (idx.verifiedStrats && idx.verifiedStrats[s]) || null;
   var overall_ok = !!(idx.stratOverallOk && idx.stratOverallOk[s]);
+
+  // Regime floor: empirically 0 of 6 regime-misaligned HC picks won today (10 SL / 0 TP).
+  // Demote GOLDEN/VERIFIED → TRACK when direction fights regime, so historical stats stay
+  // visible but the promotional badge doesn't override the regime signal.
+  var _regimeFloor = null;
+  var _hyroContra = false;
+  try {
+    var _rg = (typeof _marketRegime !== 'undefined' && _marketRegime) ? String(_marketRegime).toUpperCase() : '';
+    var _d = String(p.direction || p.dir || '').toUpperCase();
+    var _isLong  = _d === 'LONG' || _d === 'BUY';
+    var _isShort = _d === 'SHORT' || _d === 'SELL';
+    var _bear = _rg.indexOf('BEAR') >= 0;
+    var _bull = _rg.indexOf('BULL') >= 0;
+    if ((_bear && _isLong) || (_bull && _isShort)) _regimeFloor = 'TRACK';
+    // Hyro×Main cross-check: if hyro_quan_bridge loaded and its ensemble direction
+    // opposes this pick's direction with >=60% consensus, demote to TRACK.
+    try {
+      var _hb = window._hyroBridge;
+      if (_hb && _hb.symbols && p.symbol && _hb.symbols[p.symbol]) {
+        var _hs = _hb.symbols[p.symbol];
+        var _hDir = String(((_hs.trade_setup || {}).direction) || '').toUpperCase();
+        var _hCons = Number(((_hs.ensemble || {}).consensus_pct) || 0);
+        var _hLong  = _hDir === 'LONG' || _hDir === 'BUY';
+        var _hShort = _hDir === 'SHORT' || _hDir === 'SELL';
+        if (_hCons >= 0.60 && ((_isLong && _hShort) || (_isShort && _hLong))) {
+          _regimeFloor = 'TRACK';
+          _hyroContra = true;
+        }
+      }
+    } catch (eh) { /* hyro bridge optional */ }
+  } catch (e) { /* fall through */ }
+
+  var _decayFlag = !!(idx.decayFlags && idx.decayFlags[s]);
   if (combo_stats && overall_ok) {
+    if (_regimeFloor === 'TRACK') {
+      return { tier: 'TRACK', combo_stats: combo_stats, strat_stats: strat_stats, regime_demoted: true, hyro_contra: _hyroContra, decay_flag: _decayFlag };
+    }
+    if (_decayFlag) {
+      return { tier: 'TRACK', combo_stats: combo_stats, strat_stats: strat_stats, decay_flag: true };
+    }
     return { tier: 'GOLDEN', combo_stats: combo_stats, strat_stats: strat_stats };
   }
   if (strat_stats) {
+    if (_regimeFloor === 'TRACK') {
+      return { tier: 'TRACK', combo_stats: null, strat_stats: strat_stats, regime_demoted: true, hyro_contra: _hyroContra, decay_flag: _decayFlag };
+    }
+    if (_decayFlag) {
+      return { tier: 'TRACK', combo_stats: null, strat_stats: strat_stats, decay_flag: true };
+    }
     return { tier: 'VERIFIED', combo_stats: null, strat_stats: strat_stats };
   }
-  // TRACK: combo or strategy has 3+ trades but doesn't qualify for GOLDEN/VERIFIED
+  // TRACK: combo or strategy has 2+ trades but doesn't qualify for GOLDEN/VERIFIED.
+  // Fallback chain: exact combo → normalized combo → source_system combo → exact strat → normalized strat → source_system strat.
   var combo_track = (idx.trackCombos && idx.trackCombos[combo_key]) || null;
   if (combo_track) {
     return { tier: 'TRACK', combo_stats: combo_track, strat_stats: null };
   }
+  try {
+    var _ns = (window._normStratKey ? window._normStratKey(s) : '') || '';
+    if (_ns && idx.trackCombosNorm) {
+      var nkey = _ns + '||' + sym;
+      var nct = idx.trackCombosNorm[nkey];
+      if (nct) return { tier: 'TRACK', combo_stats: nct, strat_stats: null, match: 'normalized' };
+    }
+    var _src = String(p.source_system || p.source || '');
+    if (_src && idx.trackCombosSrc) {
+      var skey = _src + '||' + sym;
+      var sct = idx.trackCombosSrc[skey];
+      if (sct) return { tier: 'TRACK', combo_stats: sct, strat_stats: null, match: 'source' };
+    }
+  } catch (e) { /* fall through */ }
   var strat_track = (idx.trackStrats && idx.trackStrats[s]) || null;
   if (strat_track) {
     return { tier: 'TRACK', combo_stats: null, strat_stats: strat_track };
   }
+  try {
+    var _ns2 = (window._normStratKey ? window._normStratKey(s) : '') || '';
+    if (_ns2 && idx.trackStratsNorm) {
+      var nst = idx.trackStratsNorm[_ns2];
+      if (nst) return { tier: 'TRACK', combo_stats: null, strat_stats: nst, match: 'normalized' };
+    }
+    var _src2 = String(p.source_system || p.source || '');
+    if (_src2 && idx.trackStratsSrc) {
+      var sst = idx.trackStratsSrc[_src2];
+      if (sst) return { tier: 'TRACK', combo_stats: null, strat_stats: sst, match: 'source' };
+    }
+  } catch (e) { /* fall through */ }
   return { tier: null, combo_stats: null, strat_stats: null };
 }
 
@@ -1912,6 +2072,24 @@ function getAuditDataSourceMeta() {
   if (_auditDataSource === 'embedded') return { label: 'EMBEDDED', color: '#f59e0b' };
   return { label: 'UNKNOWN', color: '#94a3b8' };
 }
+
+async function loadHyroBridgeIfAvailable() {
+  // Fix A: fetch hyro_quan_bridge.json and cache on window for cross-check gating.
+  try {
+    var r = await fetch('data/hyro_quan_bridge.json', { cache: 'no-store' });
+    if (!r.ok) { window._hyroBridge = null; return false; }
+    var j = await r.json();
+    window._hyroBridge = j || null;
+    if (typeof buildVerifiedEdgeIndex === 'function') {
+      try { buildVerifiedEdgeIndex(); } catch (e) { /* noop */ }
+    }
+    return true;
+  } catch (e) {
+    window._hyroBridge = null;
+    return false;
+  }
+}
+try { loadHyroBridgeIfAvailable(); } catch (e) { /* noop */ }
 
 async function loadExternalDashboardDataIfFresher() {
   var usedSiteJson = false;
@@ -5105,6 +5283,17 @@ function showNcDrillDown(catKey) {
   var catActive = activePicks.filter(matchCat);
   var catClosed = closedPicks.filter(matchCat);
 
+  // Apply the Last-N window chosen in the NC panel (_PERF_RECENT_N) so the
+  // drill-down modal shows the same trades that produced the card's headline
+  // WR / PF / PnL. Without this, clicking the magnifier on "Last 10 → 90% WR"
+  // would open all 71 trades and appear to contradict the card.
+  var _ddRecentN = Number(typeof _PERF_RECENT_N !== 'undefined' ? _PERF_RECENT_N : 0) || 0;
+  var _ddFullClosedCount = catClosed.length;
+  if (_ddRecentN > 0) {
+    catClosed = _applyRecentN(catClosed, _ddRecentN);
+  }
+  var _ddWindowLabel = _ddRecentN > 0 ? ('Last ' + _ddRecentN) : 'All';
+
   var capPnl = function(v) { return Math.max(-500, Math.min(500, parseFloat(v || 0))); };
   var pnlClr = function(v) { return v > 0 ? '#22c55e' : v < 0 ? '#ef4444' : 'var(--text-dim)'; };
   var fmtP = function(v) { return (v >= 0 ? '+' : '') + v.toFixed(2) + '%'; };
@@ -5178,7 +5367,7 @@ function showNcDrillDown(catKey) {
   // ?? Build HTML ??
   var h = '<div class="trade-modal" style="max-width:1100px">';
   h += '<button class="trade-modal-close" onclick="this.closest(\'.trade-modal-overlay\').remove()">&times;</button>';
-  h += '<h3 style="color:' + catMeta.color + ';margin-bottom:14px">' + catMeta.icon + ' ' + catMeta.label + ' \u2014 Full Drill-Down</h3>';
+  h += '<h3 style="color:' + catMeta.color + ';margin-bottom:14px">' + catMeta.icon + ' ' + catMeta.label + ' \u2014 Drill-Down <span style="font-size:12px;color:var(--text-dim);font-weight:400;margin-left:8px">Window: <span style="color:' + catMeta.color + '">' + _ddWindowLabel + '</span>' + (_ddRecentN > 0 ? ' <span style="color:var(--text-dim)">(of ' + _ddFullClosedCount + ' total)</span>' : '') + '</span></h3>';
 
   // Summary stat cards
   h += '<div style="display:flex;gap:10px;flex-wrap:wrap;margin-bottom:16px">';
@@ -6980,8 +7169,15 @@ function _picksTableInner(picks, cols) {
         if (vt.tier === 'TRACK') {
           var tc = vt.combo_stats || vt.strat_stats || {};
           var level = vt.combo_stats ? 'combo' : 'strategy-wide';
-          var tip3 = 'TRACK (' + level + '): ' + (p.strategy || '?') + ' on ' + (p.symbol || '?') + ' has WR ' + (tc.wr||0).toFixed(1) + '% / PF ' + (tc.pf != null ? tc.pf.toFixed(2) : 'N/A') + ' on n=' + (tc.n||0) + ' closes (thin sample — does not qualify for GOLDEN/VERIFIED).' + fwdCtx;
-          return '<td><span class="verified-edge-badge-track" title="' + tip3.replace(/"/g, '&quot;') + '">&#x1F50D; TRACK</span></td>';
+          var demoNote = vt.regime_demoted ? ' [Demoted from GOLDEN/VERIFIED: direction fights current market regime]' : '';
+          var hyroNote = vt.hyro_contra ? ' Hyro bridge OPPOSES direction (>=60% consensus).' : '';
+          var decayNote = vt.decay_flag ? ' [DECAY: 30d WR dropped >15pp below all-time on n>=10]' : '';
+          var tip3 = 'TRACK (' + level + '): ' + (p.strategy || '?') + ' on ' + (p.symbol || '?') + ' has WR ' + (tc.wr||0).toFixed(1) + '% / PF ' + (tc.pf != null ? tc.pf.toFixed(2) : 'N/A') + ' on n=' + (tc.n||0) + ' closes (thin sample — does not qualify for GOLDEN/VERIFIED).' + demoNote + hyroNote + decayNote + fwdCtx;
+          var label = vt.regime_demoted ? '&#x26A0;&#xFE0F; REGIME&#x2011;DEMOTED' : '&#x1F50D; TRACK';
+          if (vt.hyro_contra) label += ' &#x1F534;';
+          if (vt.decay_flag) label += ' &#x1F9DF; DECAY';
+          var badgeClass = vt.regime_demoted ? 'verified-edge-badge-track" style="background:#ef444422;color:#fca5a5;border:1px solid #ef444466' : 'verified-edge-badge-track';
+          return '<td><span class="' + badgeClass + '" title="' + tip3.replace(/"/g, '&quot;') + '">' + label + '</span></td>';
         }
         var tipDash = ('No verified track record — neither the (strategy, symbol) combo nor the strategy overall meets the GOLDEN/VERIFIED bar. See EDGE column tooltip for criteria.' + fwdCtx).replace(/"/g, '&quot;');
         return '<td class="num" style="color:#475569" title="' + tipDash + '">&mdash;</td>';

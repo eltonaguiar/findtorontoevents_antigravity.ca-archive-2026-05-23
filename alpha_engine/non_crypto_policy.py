@@ -1,6 +1,158 @@
 from __future__ import annotations
 
-from typing import Any
+import json
+import os
+from datetime import datetime, timezone
+from pathlib import Path
+from typing import Any, Optional
+
+
+# ── Fix B / C: re-entry cooldown + daily session cap ──────────────────────────
+_DATA_DIR = Path(__file__).resolve().parent / "data"
+_RECENT_EXITS_PATH = _DATA_DIR / "recent_exits.json"
+_CLOSED_PICKS_PATH = _DATA_DIR / "closed_picks.json"
+_ACTIVE_PICKS_PATH = _DATA_DIR / "active_picks.json"
+
+_COOLDOWN_SL_MIN = 60
+_COOLDOWN_TP_MIN = 15
+
+
+def _load_json(path: Path) -> Any:
+    try:
+        if not path.exists():
+            return None
+        with path.open("r", encoding="utf-8") as f:
+            return json.load(f)
+    except Exception:
+        return None
+
+
+def _write_json_atomic(path: Path, data: Any) -> None:
+    try:
+        path.parent.mkdir(parents=True, exist_ok=True)
+        tmp = path.with_suffix(path.suffix + ".tmp")
+        with tmp.open("w", encoding="utf-8") as f:
+            json.dump(data, f, indent=2, sort_keys=True)
+        tmp.replace(path)
+    except Exception:
+        pass
+
+
+def record_recent_exit(symbol: str, exit_kind: str, exit_ts: Optional[str] = None) -> None:
+    """Write/update recent_exits.json with the latest SL/TP/EXPIRED exit for a symbol.
+
+    Called from the outcome resolver at resolution time. Safe on missing file.
+    """
+    if not symbol:
+        return
+    kind = (exit_kind or "").upper()
+    if kind not in ("SL", "TP", "EXPIRED"):
+        # Best-effort normalization from exit_reason strings
+        if "SL" in kind:
+            kind = "SL"
+        elif "TP" in kind:
+            kind = "TP"
+        elif "TIME" in kind or "EXPIR" in kind:
+            kind = "EXPIRED"
+        else:
+            return
+    ts = exit_ts or datetime.now(timezone.utc).isoformat()
+    data = _load_json(_RECENT_EXITS_PATH) or {}
+    if not isinstance(data, dict):
+        data = {}
+    data[str(symbol).upper()] = {"last_exit_ts": ts, "last_exit_kind": kind}
+    _write_json_atomic(_RECENT_EXITS_PATH, data)
+
+
+def is_symbol_cooling_down(symbol: str, now: Optional[datetime] = None) -> dict[str, Any]:
+    """Check whether a symbol is in a re-entry cooldown window.
+
+    Returns a dict {"blocked": bool, "reason": str, "minutes_since": float|None}.
+    SL cools for 60min; TP cools for 15min. EXPIRED does not cool.
+    """
+    if not symbol:
+        return {"blocked": False, "reason": "", "minutes_since": None}
+    data = _load_json(_RECENT_EXITS_PATH) or {}
+    entry = data.get(str(symbol).upper()) if isinstance(data, dict) else None
+    if not entry:
+        return {"blocked": False, "reason": "", "minutes_since": None}
+    try:
+        last = datetime.fromisoformat(str(entry.get("last_exit_ts", "")).replace("Z", "+00:00"))
+    except Exception:
+        return {"blocked": False, "reason": "", "minutes_since": None}
+    if last.tzinfo is None:
+        last = last.replace(tzinfo=timezone.utc)
+    _now = now or datetime.now(timezone.utc)
+    if _now.tzinfo is None:
+        _now = _now.replace(tzinfo=timezone.utc)
+    delta_min = (_now - last).total_seconds() / 60.0
+    kind = str(entry.get("last_exit_kind", "")).upper()
+    if kind == "SL" and delta_min < _COOLDOWN_SL_MIN:
+        return {"blocked": True, "reason": f"cooldown_sl_{int(_COOLDOWN_SL_MIN - delta_min)}min_left", "minutes_since": delta_min}
+    if kind == "TP" and delta_min < _COOLDOWN_TP_MIN:
+        return {"blocked": True, "reason": f"cooldown_tp_{int(_COOLDOWN_TP_MIN - delta_min)}min_left", "minutes_since": delta_min}
+    return {"blocked": False, "reason": "", "minutes_since": delta_min}
+
+
+def count_trades_today(now: Optional[datetime] = None) -> int:
+    """Count picks entered today (UTC day) across active + closed ledgers."""
+    _now = now or datetime.now(timezone.utc)
+    if _now.tzinfo is None:
+        _now = _now.replace(tzinfo=timezone.utc)
+    today = _now.date().isoformat()
+    count = 0
+    for path in (_CLOSED_PICKS_PATH, _ACTIVE_PICKS_PATH):
+        data = _load_json(path)
+        picks = []
+        if isinstance(data, list):
+            picks = data
+        elif isinstance(data, dict):
+            picks = data.get("picks") or data.get("active") or []
+        for p in picks:
+            if not isinstance(p, dict):
+                continue
+            entry_ts = (
+                p.get("entry_date")
+                or p.get("entry_time")
+                or p.get("created_at")
+                or p.get("timestamp")
+                or ""
+            )
+            if not entry_ts:
+                continue
+            if str(entry_ts)[:10] == today:
+                count += 1
+    return count
+
+
+def is_daily_cap_reached(now: Optional[datetime] = None) -> dict[str, Any]:
+    """Block when count_trades_today >= MAX_TRADES_PER_DAY (default 3)."""
+    try:
+        cap = int(os.environ.get("MAX_TRADES_PER_DAY", "3"))
+    except Exception:
+        cap = 3
+    n = count_trades_today(now=now)
+    if n >= cap:
+        return {"blocked": True, "reason": "daily_cap_reached", "count": n, "cap": cap}
+    return {"blocked": False, "reason": "", "count": n, "cap": cap}
+
+
+def check_emission_gates(symbol: str, now: Optional[datetime] = None) -> dict[str, Any]:
+    """Unified gate: cooldown + daily cap. Returns status dict.
+
+    Callers at the pick-emission path should invoke this and, if blocked, tag
+    the pick with status="cooldown_blocked" or status="daily_cap_reached".
+    """
+    cap = is_daily_cap_reached(now=now)
+    if cap.get("blocked"):
+        return {"blocked": True, "status": "daily_cap_reached", "reason": cap["reason"], "detail": cap}
+    cool = is_symbol_cooling_down(symbol, now=now)
+    if cool.get("blocked"):
+        return {"blocked": True, "status": "cooldown_blocked", "reason": cool["reason"], "detail": cool}
+    return {"blocked": False, "status": "ok", "reason": "", "detail": {"daily": cap, "cooldown": cool}}
+
+
+
 
 
 COMMODITY_SYMBOLS = {
@@ -69,12 +221,18 @@ NON_CRYPTO_STRATEGY_POLICY: dict[str, dict[str, Any]] = {
     },
     "forex_rsi2_mean_reversion": {
         "categories": {"forex"},
-        "min_confidence": 0.74,
-        "min_rr": 1.40,
-        "min_elite_score": 70,
-        "min_forward_trades": 50,
-        "min_forward_wr": 0.45,
-        "allow_without_forward": False,
+        "min_confidence": 0.60,
+        "min_rr": 1.20,
+        "min_elite_score": 50,
+        "min_forward_trades": 5,
+        "min_forward_wr": 0.35,
+        "allow_without_forward": True,  # 2026-04-19: Allow on probation to build forward record
+        # ORIGINAL was min_forward_trades=50 (impossible gate — strategy can never
+        # accumulate 50 trades if blocked at every scan). Lowered to 5 + probation
+        # so the strategy can actually build a forward history. Backtest claim:
+        # 57.6% WR on 118 trades (Connors RSI2 mean reversion), so the edge exists.
+        # Also lowered min_confidence 0.74→0.60, min_rr 1.40→1.20, min_elite_score 70→50
+        # to align with other probationary forex strategies.
     },
     "carry_trade_momentum": {
         "categories": {"forex"},
@@ -216,10 +374,15 @@ NON_CRYPTO_TP_SL_CAPS: dict[str, tuple[float, float]] = {
     #   SL < 1% = 60% WR, +0.48% avg | SL 2-3% = 37% WR, -5.05% avg
     #   SL > 5% = 45% WR, -16.88% avg — catastrophic tail losses
     "crypto":    (0.050, 0.020),   # 5.0% TP, 2.0% SL — data shows 2% is the quality cliff
-    # 2026-04-01: Tightened from 1.5%/1.0% — forex daily ATR is 0.3-0.8%.
-    # 23 closed trades at wider levels showed 4.3% WR: 22L hit SL, only 1W.
-    # TP > 0.5% never gets hit on forex daily; SL > 0.5% = catastrophic drawdown.
-    "forex":     (0.005, 0.004),   # 0.5% TP, 0.4% SL — achievable in 1-2 days
+    # 2026-04-19: WIDENED from (0.005, 0.004) to (0.0075, 0.005) — aligned with
+    # production_scanner.py TP_CAP_FOREX=0.0075 / SL_CAP_FOREX=0.005 and config.py
+    # CATEGORY_RISK forex TP=0.0075. Previous 0.5%/0.4% caps were the tightest of
+    # four conflicting cap locations and silently overrode the wider settings in
+    # those files, preventing picks from ever reaching TP.
+    "forex":     (0.0075, 0.005),  # 0.75% TP, 0.5% SL — aligned with production_scanner.py & config.py
+    # 2026-04-19: WIDENED from (0.005, 0.004). Forex daily ATR 0.3-0.8% means
+    # 0.5%/0.4% caps were triggering on noise, preventing picks from ever
+    # reaching TP. All three forex cap locations now aligned at 0.75%/0.5%.
     "equity":    (0.080, 0.050),   # 8.0% TP, 5.0% SL
     "etf":       (0.050, 0.030),   # 5.0% TP, 3.0% SL
     "commodity": (0.030, 0.020),   # 3.0% TP, 2.0% SL (commodities move 1-3%/day)
@@ -342,6 +505,22 @@ def evaluate_non_crypto_candidate(candidate: dict[str, Any], *, context: str = "
         candidate.get("asset_class"),
     )
     strategy = _normalize_strategy(candidate.get("strategy"))
+
+    # Fix B + C: emission gates — re-entry cooldown + daily session cap.
+    # Applied before strategy policy checks so any non-crypto pick is blocked
+    # when the symbol just exited or the daily cap is reached.
+    try:
+        gate = check_emission_gates(str(candidate.get("symbol") or ""))
+        if gate.get("blocked"):
+            return {
+                "allowed": False,
+                "category": category,
+                "strategy": strategy,
+                "reason": gate.get("reason") or gate.get("status") or "emission_gate_blocked",
+                "status": gate.get("status"),
+            }
+    except Exception:
+        pass
 
     if category not in NON_CRYPTO_CATEGORIES:
         return {

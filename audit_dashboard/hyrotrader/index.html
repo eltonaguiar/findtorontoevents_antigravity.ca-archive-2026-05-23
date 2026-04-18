@@ -211,12 +211,14 @@ footer { margin-top: 32px; padding-top: 20px; border-top: 1px solid var(--border
       <div class="table-wrap" id="quan-bridge-table-host"></div>
     </div>
     <div class="live-actions">
-      <button type="button" class="calc-btn" id="live-refresh-btn">Refresh live checks</button>
+      <button type="button" class="calc-btn" id="live-refresh-btn">🔄 Refresh live checks</button>
+      <span id="bridge-staleness-pill" class="mono" style="display:none;font-size:0.75rem;padding:4px 10px;border-radius:999px;border:1px solid var(--border);background:#0a0a0e"></span>
       <label style="font-size:0.8rem;cursor:pointer;margin-left:12px">
         <input type="checkbox" id="filter-no-setup" style="margin-right:4px" checked> Hide "No setup"
       </label>
       <span id="live-signals-status" class="mono" style="font-size:0.8rem;color:var(--dim);margin-left:auto">Not loaded yet.</span>
     </div>
+    <p id="bridge-staleness-note" style="display:none;font-size:0.78rem;color:var(--amber);margin:8px 0 0 0;line-height:1.45">⚠️ <strong>Table 1 (QuanEngine bridge) is generated server-side by GitHub Actions (hourly).</strong> The refresh button re-reads the latest file — it does NOT regenerate the bridge. Table 2 (per-strategy scanner) below DOES pull fresh Binance candles on every click.</p>
     <h3 style="font-size:0.7rem;text-transform:uppercase;letter-spacing:0.08em;color:var(--cyan);margin:14px 0 6px 0">Per-strategy breakdown — which strategies are firing right now?</h3>
     <p style="font-size:0.8rem;color:var(--dim);margin-bottom:10px;line-height:1.45">Each row = one strategy × one symbol. <span style="color:#4ade80">Valid SHORT/LONG</span> means that strategy's entry rules matched the last closed 1h candle. Rows with "No setup" didn't trigger — use the checkbox above to hide them.</p>
     <div class="table-wrap">
@@ -244,26 +246,26 @@ footer { margin-top: 32px; padding-top: 20px; border-top: 1px solid var(--border
     </p>
   </div>
 
-  <h2 class="card" style="background:transparent;border:none;padding:0 0 8px 0;font-size:0.75rem;text-transform:uppercase;letter-spacing:0.08em;color:var(--dim)">Table 3 — Pick list</h2>
-  <div class="card" style="margin-bottom:12px;padding:10px 14px;border:1px solid rgba(34,211,238,0.2);background:rgba(34,211,238,0.04)">
-    <p style="font-size:0.82rem;color:var(--dim);line-height:1.5;margin:0">
-      <strong>What is this?</strong> Your curated trade plan. These are the specific picks you intend to (or already have) executed on the Hyro platform — <strong>not</strong> auto-generated signals.
+  <div id="picks-section" style="margin:32px 0 12px 0;padding:18px 22px;border:2px solid var(--cyan);border-radius:14px;background:linear-gradient(135deg,rgba(34,211,238,0.14),rgba(52,211,153,0.06));box-shadow:0 0 24px rgba(34,211,238,0.18)">
+    <h2 style="font-size:1.35rem;font-weight:700;letter-spacing:-0.01em;color:var(--text);margin:0 0 6px 0;text-transform:none">🎯 Table 3 — Pick List 🚀 <span style="font-size:0.85rem;font-weight:600;color:var(--cyan);letter-spacing:0.04em">★ THE MAIN EVENT ★</span></h2>
+    <p style="font-size:0.9rem;color:var(--text);line-height:1.55;margin:0">
+      ⭐ <strong>Your curated trade plan.</strong> Specific picks you intend to (or already have) executed on the Hyro platform — <strong>not</strong> auto-generated signals.
     </p>
-    <p style="font-size:0.82rem;color:var(--dim);line-height:1.5;margin:6px 0 0 0">
-      <strong>How it differs from Tables 1 &amp; 2:</strong> Tables above are research tools ("what does the data say?"). This table is your action log ("what did I actually trade?"). Update <span class="mono">hyrotrader_picks.json</span> when you enter or close a position. Status tracks whether each pick is watching, open, closed, or skipped.
+    <p style="font-size:0.82rem;color:var(--dim);line-height:1.5;margin:8px 0 0 0">
+      📊 <strong>vs. Tables 1 &amp; 2:</strong> Tables above = research ("what does the data say?"). This table = action log ("what did I actually trade?"). Update <span class="mono">hyrotrader_picks.json</span> on entry/close.
     </p>
   </div>
-  <div class="table-wrap">
-    <table>
+  <div class="table-wrap" style="border:2px solid var(--cyan);box-shadow:0 0 16px rgba(34,211,238,0.15)">
+    <table id="picks-table">
       <thead>
-        <tr>
-          <th>#</th>
-          <th>Asset</th>
-          <th>Dir</th>
-          <th>Conf</th>
-          <th>Symbol hint</th>
-          <th>SL / TP plan + prices</th>
-          <th>Status</th>
+        <tr style="background:linear-gradient(90deg,rgba(34,211,238,0.18),rgba(52,211,153,0.10))">
+          <th>🏆 #</th>
+          <th>💎 Asset</th>
+          <th>📈 Dir</th>
+          <th>🎯 Conf</th>
+          <th>🔖 Symbol</th>
+          <th>💰 SL / TP + prices</th>
+          <th>⚡ Status</th>
         </tr>
       </thead>
       <tbody id="pick-rows"></tbody>
@@ -616,6 +618,24 @@ footer { margin-top: 32px; padding-top: 20px; border-top: 1px solid var(--border
     if (qb.fear_greed != null) meta.push("Fear & Greed " + qb.fear_greed);
     if (qb.lookback_days != null) meta.push(String(qb.lookback_days) + "d lookback");
     lead.textContent = meta.join(" · ");
+    try {
+      var pill = document.getElementById('bridge-staleness-pill');
+      var note = document.getElementById('bridge-staleness-note');
+      if (pill && qb.generated_at) {
+        var genDt = new Date(qb.generated_at);
+        if (!isNaN(genDt.getTime())) {
+          var ageMin = Math.round((Date.now() - genDt.getTime()) / 60000);
+          var ageLabel = ageMin < 60 ? (ageMin + ' min') : ((ageMin/60).toFixed(1) + ' h');
+          var color = ageMin < 75 ? 'var(--green)' : ageMin < 180 ? 'var(--amber)' : 'var(--red)';
+          var icon = ageMin < 75 ? '🟢' : ageMin < 180 ? '🟡' : '🔴';
+          pill.style.display = 'inline-block';
+          pill.style.color = color;
+          pill.style.borderColor = color;
+          pill.innerHTML = icon + ' Bridge data: ' + ageLabel + ' old';
+          if (note) note.style.display = ageMin >= 75 ? 'block' : 'none';
+        }
+      }
+    } catch (e) {}
     var syms = Object.keys(qb.symbols).sort();
     var rows = syms.map(function (sym) {
       var s = qb.symbols[sym];
@@ -1390,9 +1410,11 @@ footer { margin-top: 32px; padding-top: 20px; border-top: 1px solid var(--border
             var st = (p.status || "planned").toLowerCase();
             var perfBadge = window._hyroPerfData ? strengthBadge(p.strategy || '', window._hyroPerfData) : '';
             var mlB = window._hyroMlData ? mlBadge(p.strategy || '', p.symbol_hint || p.symbol || '', window._hyroMlData) : '';
+            var rk = Number(p.rank);
+            var medal = rk === 1 ? "🥇 " : rk === 2 ? "🥈 " : rk === 3 ? "🥉 " : "";
             return (
               "<tr>" +
-              "<td>" + fmtNum(p.rank) + "</td>" +
+              "<td><span style=\"font-size:1.05rem;font-weight:700\">" + medal + fmtNum(p.rank) + "</span></td>" +
               "<td><strong>" +
               (p.label || "") +
               "</strong>" + perfBadge + mlB + "<br><span class=\"mono\" style=\"color:var(--dim);font-size:0.75rem\">" +

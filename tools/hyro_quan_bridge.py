@@ -250,16 +250,39 @@ def run_symbol(
         atr_pct=atr_pct,
     )
 
+    # SL floor: live Hyro trades today showed 4/12 stop-outs in <60s because SL distances
+    # (~0.44-0.83%) were sub-ATR on 1h crypto (ATR 1.3-1.9%). Enforce a minimum stop distance
+    # of 1.2x ATR_pct so normal bar wicks don't auto-stop us. Widen TP proportionally to keep R:R.
+    _sl_out = setup.stop_loss
+    _tp_out = setup.take_profit
+    _rr_out = setup.rr_ratio
+    try:
+        if entry_price and _sl_out is not None and atr_pct and atr_pct > 0:
+            _floor_pct = max(1.2 * atr_pct / 100.0, 0.006)  # at least 1.2x ATR or 0.6% absolute
+            _cur_sl_pct = abs(_sl_out - entry_price) / entry_price
+            if _cur_sl_pct < _floor_pct:
+                _is_long = str(setup.direction or "").upper() in ("LONG", "BUY")
+                _new_sl = entry_price * (1 - _floor_pct) if _is_long else entry_price * (1 + _floor_pct)
+                _risk = abs(entry_price - _new_sl)
+                _reward_mult = setup.rr_ratio if setup.rr_ratio and setup.rr_ratio > 0 else 2.0
+                _new_tp = entry_price + _reward_mult * _risk if _is_long else entry_price - _reward_mult * _risk
+                _sl_out = _new_sl
+                _tp_out = _new_tp
+                _rr_out = _reward_mult
+    except Exception:
+        pass
+
     out["trade_setup"] = {
         "mode": setup.mode,
         "direction": setup.direction,
         "entry_price": setup.entry_price,
-        "take_profit": setup.take_profit,
-        "stop_loss": setup.stop_loss,
+        "take_profit": _tp_out,
+        "stop_loss": _sl_out,
         "trailing_stop": setup.trailing_stop,
-        "rr_ratio": setup.rr_ratio,
+        "rr_ratio": _rr_out,
         "max_hold_bars": setup.max_hold_bars,
         "atr": setup.atr,
+        "sl_floor_applied": _sl_out != setup.stop_loss,
     }
 
     if risk_gate is None:

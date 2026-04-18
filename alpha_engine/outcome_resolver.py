@@ -434,6 +434,19 @@ def resolve_single_pick(pick: dict, live_price: Optional[float] = None) -> dict:
     pick["resolved_at"] = datetime.now(timezone.utc).isoformat()
     pick["resolved_by"] = "outcome_resolver"
 
+    # Fix B: record recent exit for re-entry cooldown.
+    try:
+        from alpha_engine.non_crypto_policy import record_recent_exit as _record_recent_exit
+        _kind = "SL" if "SL" in str(exit_reason).upper() else (
+            "TP" if "TP" in str(exit_reason).upper() else (
+                "EXPIRED" if ("TIME" in str(exit_reason).upper() or "EXPIR" in str(exit_reason).upper()) else ""
+            )
+        )
+        if _kind:
+            _record_recent_exit(str(pick.get("symbol") or ""), _kind, pick["resolved_at"])
+    except Exception:
+        pass
+
     # Backfill entry_date if missing (fixes 97.9% missing entry_date in closed picks)
     if not pick.get("entry_date"):
         pick["entry_date"] = (pick.get("created_at") or pick.get("entry_time") or pick.get("timestamp") or "")[:10]
