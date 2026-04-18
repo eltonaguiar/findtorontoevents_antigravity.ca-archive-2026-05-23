@@ -47,6 +47,35 @@ jobs:
           EVENTS_UPDATE_SOURCE: github_actions
         run: python tools/scrape_and_sync_events.py --sync
 
+      - name: Verify next/events.json is in sync with events.json
+        run: |
+          python -c "
+          import json, sys, shutil
+          # Load both files
+          with open('events.json', encoding='utf-8') as f:
+              root = json.load(f)
+          root_events = root if isinstance(root, list) else root.get('events', [])
+
+          try:
+              with open('next/events.json', encoding='utf-8') as f:
+                  next_data = json.load(f)
+              next_events = next_data if isinstance(next_data, list) else next_data.get('events', [])
+          except Exception:
+              next_events = []
+
+          print(f'events.json: {len(root_events)} events')
+          print(f'next/events.json: {len(next_events)} events')
+
+          # If next/events.json is missing events or significantly smaller, re-sync
+          if len(next_events) < len(root_events) * 0.9 or len(next_events) < 100:
+              print(f'⚠️ next/events.json is out of sync ({len(next_events)} vs {len(root_events)}). Re-syncing...')
+              import shutil
+              shutil.copy2('events.json', 'next/events.json')
+              print('✅ next/events.json re-synced from events.json')
+          else:
+              print('✅ next/events.json is in sync')
+          "
+
       - name: Verify calendar source (sofiaadelgiudice) in events.json
         run: |
           count=$(python -c "
