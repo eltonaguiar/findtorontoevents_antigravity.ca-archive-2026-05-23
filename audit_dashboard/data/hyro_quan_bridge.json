@@ -1,5 +1,5 @@
 {
-  "generated_at": "2026-04-18T14:02:39.254697+00:00",
+  "generated_at": "2026-04-18T14:44:53.562036+00:00",
   "data_source": "hyro_backtest.fetch_candles (Binance mirrors + KuCoin)",
   "lookback_days": 45,
   "fear_greed": 26,
@@ -19,7 +19,7 @@
   "symbols": {
     "BTCUSDT": {
       "regime": "TRENDING",
-      "hurst": 0.5935,
+      "hurst": 0.5931,
       "active_votes": 3,
       "total_votes": 18,
       "buy_votes": 1,
@@ -29,7 +29,7 @@
         {
           "strategy": "corr_hma_trend",
           "direction": "BUY",
-          "confidence": 0.509
+          "confidence": 0.513
         },
         {
           "strategy": "overnight_seasonality_btc",
@@ -79,7 +79,7 @@
         {
           "strategy": "ema_momentum_prop",
           "direction": "SELL",
-          "confidence": 0.525
+          "confidence": 0.524
         },
         {
           "strategy": "fear_greed_contrarian",
@@ -114,13 +114,13 @@
         {
           "strategy": "ema_aggressive_prop",
           "direction": "SELL",
-          "confidence": 0.52
+          "confidence": 0.519
         }
       ],
       "ensemble": {
         "direction": "SELL",
         "consensus_pct": 0.6667,
-        "avg_confidence": 0.5225,
+        "avg_confidence": 0.5215,
         "strategies_agreed": [
           "ema_momentum_prop",
           "ema_aggressive_prop"
@@ -129,40 +129,40 @@
       "trade_setup": {
         "mode": "SCALP",
         "direction": "SELL",
-        "entry_price": 76166.29,
-        "take_profit": 75716.58035714,
-        "stop_loss": 76391.14482143,
+        "entry_price": 76248.67,
+        "take_profit": 75769.09857143,
+        "stop_loss": 76488.45571429,
         "trailing_stop": null,
         "rr_ratio": 2.0,
         "max_hold_bars": 8,
-        "atr": 299.80642857
+        "atr": 319.71428571
       },
       "risk_gate": {
         "approved": false,
         "position_size": 0.0,
-        "reason": "Confidence 0.522 < threshold 0.553",
+        "reason": "Confidence 0.522 < threshold 0.542",
         "health": null
       },
-      "current_price": 76166.29,
-      "atr_pct": 0.3936,
-      "atr_abs": 299.80642857,
+      "current_price": 76248.67,
+      "atr_pct": 0.4193,
+      "atr_abs": 319.71428571,
       "hyro_account_usdt": 5000,
       "hyro_max_risk_usdt_per_trade": 150.0,
       "bars": 1080
     },
     "ETHUSDT": {
       "regime": "TRENDING",
-      "hurst": 0.7226,
+      "hurst": 0.722,
       "active_votes": 4,
       "total_votes": 18,
-      "buy_votes": 2,
-      "sell_votes": 2,
+      "buy_votes": 1,
+      "sell_votes": 3,
       "consensus_met": true,
       "vote_detail": [
         {
           "strategy": "corr_hma_trend",
           "direction": "BUY",
-          "confidence": 0.517
+          "confidence": 0.525
         },
         {
           "strategy": "overnight_seasonality_btc",
@@ -212,7 +212,7 @@
         {
           "strategy": "ema_momentum_prop",
           "direction": "SELL",
-          "confidence": 0.544
+          "confidence": 0.542
         },
         {
           "strategy": "fear_greed_contrarian",
@@ -221,8 +221,8 @@
         },
         {
           "strategy": "proven_keltner_squeeze_prop",
-          "direction": "ABSTAIN",
-          "confidence": 0.0
+          "direction": "SELL",
+          "confidence": 0.75
         },
         {
           "strategy": "proven_triple_ema_prop",
@@ -231,8 +231,8 @@
         },
         {
           "strategy": "proven_vwap_mr_prop",
-          "direction": "BUY",
-          "confidence": 0.68
+          "direction": "ABSTAIN",
+          "confidence": 0.0
         },
         {
           "strategy": "proven_stochrsi_prop",
@@ -247,28 +247,29 @@
         {
           "strategy": "ema_aggressive_prop",
           "direction": "SELL",
-          "confidence": 0.535
+          "confidence": 0.534
         }
       ],
       "ensemble": {
-        "direction": "BUY",
-        "consensus_pct": 0.5,
-        "avg_confidence": 0.5985,
+        "direction": "SELL",
+        "consensus_pct": 0.75,
+        "avg_confidence": 0.6087,
         "strategies_agreed": [
-          "corr_hma_trend",
-          "proven_vwap_mr_prop"
+          "ema_momentum_prop",
+          "proven_keltner_squeeze_prop",
+          "ema_aggressive_prop"
         ]
       },
       "trade_setup": {
         "mode": "SCALP",
-        "direction": "BUY",
-        "entry_price": 2356.55,
-        "take_profit": 2376.88892857,
-        "stop_loss": 2346.38053571,
+        "direction": "SELL",
+        "entry_price": 2360.58,
+        "take_profit": 2339.25642857,
+        "stop_loss": 2371.24178571,
         "trailing_stop": null,
         "rr_ratio": 2.0,
         "max_hold_bars": 8,
-        "atr": 13.55928571
+        "atr": 14.21571429
       },
       "risk_gate": {
         "approved": true,
@@ -276,9 +277,9 @@
         "reason": "",
         "health": "safe"
       },
-      "current_price": 2356.55,
-      "atr_pct": 0.5754,
-      "atr_abs": 13.55928571,
+      "current_price": 2360.58,
+      "atr_pct": 0.6022,
+      "atr_abs": 14.21571429,
       "hyro_account_usdt": 5000,
       "hyro_max_risk_usdt_per_trade": 150.0,
       "bars": 1080
@@ -330,7 +331,7 @@
         {
           "strategy": "volume_profile_deviation",
           "direction": "BUY",
-          "confidence": 0.324
+          "confidence": 0.3104
         },
         {
           "strategy": "rsi_momentum_prop",
@@ -386,7 +387,7 @@
       "ensemble": {
         "direction": "BUY",
         "consensus_pct": 0.5,
-        "avg_confidence": 0.4185,
+        "avg_confidence": 0.4117,
         "strategies_agreed": [
           "corr_hma_trend",
           "volume_profile_deviation"
@@ -396,29 +397,29 @@
         "mode": "SCALP",
         "direction": "BUY",
         "entry_price": 86.79,
-        "take_profit": 87.60107143,
-        "stop_loss": 86.38446429,
+        "take_profit": 87.6375,
+        "stop_loss": 86.36625,
         "trailing_stop": null,
         "rr_ratio": 2.0,
         "max_hold_bars": 8,
-        "atr": 0.54071429
+        "atr": 0.565
       },
       "risk_gate": {
         "approved": false,
         "position_size": 0.0,
-        "reason": "Confidence 0.419 < threshold 0.490",
+        "reason": "Confidence 0.412 < threshold 0.486",
         "health": null
       },
       "current_price": 86.79,
-      "atr_pct": 0.623,
-      "atr_abs": 0.54071429,
+      "atr_pct": 0.651,
+      "atr_abs": 0.565,
       "hyro_account_usdt": 5000,
       "hyro_max_risk_usdt_per_trade": 150.0,
       "bars": 1080
     },
     "AVAXUSDT": {
       "regime": "RANDOM",
-      "hurst": 0.5282,
+      "hurst": 0.5274,
       "active_votes": 3,
       "total_votes": 18,
       "buy_votes": 1,
@@ -428,7 +429,7 @@
         {
           "strategy": "corr_hma_trend",
           "direction": "BUY",
-          "confidence": 0.3584
+          "confidence": 0.3682
         },
         {
           "strategy": "overnight_seasonality_btc",
@@ -478,7 +479,7 @@
         {
           "strategy": "ema_momentum_prop",
           "direction": "SELL",
-          "confidence": 0.562
+          "confidence": 0.559
         },
         {
           "strategy": "fear_greed_contrarian",
@@ -513,13 +514,13 @@
         {
           "strategy": "ema_aggressive_prop",
           "direction": "SELL",
-          "confidence": 0.549
+          "confidence": 0.547
         }
       ],
       "ensemble": {
         "direction": "SELL",
         "consensus_pct": 0.6667,
-        "avg_confidence": 0.5555,
+        "avg_confidence": 0.553,
         "strategies_agreed": [
           "ema_momentum_prop",
           "ema_aggressive_prop"
@@ -528,13 +529,13 @@
       "trade_setup": {
         "mode": "SCALP",
         "direction": "SELL",
-        "entry_price": 9.4,
-        "take_profit": 9.27464286,
-        "stop_loss": 9.46267857,
+        "entry_price": 9.43,
+        "take_profit": 9.29821429,
+        "stop_loss": 9.49589286,
         "trailing_stop": null,
         "rr_ratio": 2.0,
         "max_hold_bars": 8,
-        "atr": 0.08357143
+        "atr": 0.08785714
       },
       "risk_gate": {
         "approved": true,
@@ -542,16 +543,16 @@
         "reason": "",
         "health": "safe"
       },
-      "current_price": 9.4,
-      "atr_pct": 0.8891,
-      "atr_abs": 0.08357143,
+      "current_price": 9.43,
+      "atr_pct": 0.9317,
+      "atr_abs": 0.08785714,
       "hyro_account_usdt": 5000,
       "hyro_max_risk_usdt_per_trade": 150.0,
       "bars": 1080
     },
     "XRPUSDT": {
       "regime": "TRENDING",
-      "hurst": 0.7186,
+      "hurst": 0.7192,
       "active_votes": 3,
       "total_votes": 18,
       "buy_votes": 1,
@@ -561,7 +562,7 @@
         {
           "strategy": "corr_hma_trend",
           "direction": "BUY",
-          "confidence": 0.518
+          "confidence": 0.514
         },
         {
           "strategy": "overnight_seasonality_btc",
@@ -661,13 +662,13 @@
       "trade_setup": {
         "mode": "SCALP",
         "direction": "SELL",
-        "entry_price": 1.4367,
-        "take_profit": 1.42107857,
-        "stop_loss": 1.44451071,
+        "entry_price": 1.4356,
+        "take_profit": 1.41955,
+        "stop_loss": 1.443625,
         "trailing_stop": null,
         "rr_ratio": 2.0,
         "max_hold_bars": 8,
-        "atr": 0.01041429
+        "atr": 0.0107
       },
       "risk_gate": {
         "approved": true,
@@ -675,16 +676,16 @@
         "reason": "",
         "health": "safe"
       },
-      "current_price": 1.4367,
-      "atr_pct": 0.7249,
-      "atr_abs": 0.01041429,
+      "current_price": 1.4356,
+      "atr_pct": 0.7453,
+      "atr_abs": 0.0107,
       "hyro_account_usdt": 5000,
       "hyro_max_risk_usdt_per_trade": 150.0,
       "bars": 1080
     },
     "BNBUSDT": {
       "regime": "TRENDING",
-      "hurst": 0.6759,
+      "hurst": 0.6758,
       "active_votes": 4,
       "total_votes": 18,
       "buy_votes": 2,
@@ -764,7 +765,7 @@
         {
           "strategy": "proven_vwap_mr_prop",
           "direction": "BUY",
-          "confidence": 0.682
+          "confidence": 0.68
         },
         {
           "strategy": "proven_stochrsi_prop",
@@ -785,7 +786,7 @@
       "ensemble": {
         "direction": "BUY",
         "consensus_pct": 0.5,
-        "avg_confidence": 0.5975,
+        "avg_confidence": 0.5965,
         "strategies_agreed": [
           "corr_hma_trend",
           "proven_vwap_mr_prop"
@@ -794,13 +795,13 @@
       "trade_setup": {
         "mode": "SCALP",
         "direction": "BUY",
-        "entry_price": 633.9,
-        "take_profit": 639.23571429,
-        "stop_loss": 631.23214286,
+        "entry_price": 633.94,
+        "take_profit": 639.44714286,
+        "stop_loss": 631.18642857,
         "trailing_stop": null,
         "rr_ratio": 2.0,
         "max_hold_bars": 8,
-        "atr": 3.55714286
+        "atr": 3.67142857
       },
       "risk_gate": {
         "approved": true,
@@ -808,16 +809,16 @@
         "reason": "",
         "health": "safe"
       },
-      "current_price": 633.9,
-      "atr_pct": 0.5612,
-      "atr_abs": 3.55714286,
+      "current_price": 633.94,
+      "atr_pct": 0.5791,
+      "atr_abs": 3.67142857,
       "hyro_account_usdt": 5000,
       "hyro_max_risk_usdt_per_trade": 150.0,
       "bars": 1080
     },
     "DOGEUSDT": {
       "regime": "TRENDING",
-      "hurst": 0.6217,
+      "hurst": 0.6212,
       "active_votes": 5,
       "total_votes": 18,
       "buy_votes": 3,
@@ -827,7 +828,7 @@
         {
           "strategy": "corr_hma_trend",
           "direction": "BUY",
-          "confidence": 0.511
+          "confidence": 0.519
         },
         {
           "strategy": "overnight_seasonality_btc",
@@ -862,7 +863,7 @@
         {
           "strategy": "volume_profile_deviation",
           "direction": "BUY",
-          "confidence": 0.3616
+          "confidence": 0.2896
         },
         {
           "strategy": "rsi_momentum_prop",
@@ -877,7 +878,7 @@
         {
           "strategy": "ema_momentum_prop",
           "direction": "SELL",
-          "confidence": 0.561
+          "confidence": 0.559
         },
         {
           "strategy": "fear_greed_contrarian",
@@ -912,13 +913,13 @@
         {
           "strategy": "ema_aggressive_prop",
           "direction": "SELL",
-          "confidence": 0.549
+          "confidence": 0.548
         }
       ],
       "ensemble": {
         "direction": "BUY",
         "consensus_pct": 0.6,
-        "avg_confidence": 0.4439,
+        "avg_confidence": 0.4225,
         "strategies_agreed": [
           "corr_hma_trend",
           "volume_profile_deviation",
@@ -928,30 +929,30 @@
       "trade_setup": {
         "mode": "SCALP",
         "direction": "BUY",
-        "entry_price": 0.09588,
-        "take_profit": 0.09702964,
-        "stop_loss": 0.09530518,
+        "entry_price": 0.09605,
+        "take_profit": 0.09724786,
+        "stop_loss": 0.09545107,
         "trailing_stop": null,
         "rr_ratio": 2.0,
         "max_hold_bars": 8,
-        "atr": 0.00076643
+        "atr": 0.00079857
       },
       "risk_gate": {
         "approved": false,
         "position_size": 0.0,
-        "reason": "Confidence 0.444 < threshold 0.467",
+        "reason": "Confidence 0.423 < threshold 0.464",
         "health": null
       },
-      "current_price": 0.09588,
-      "atr_pct": 0.7994,
-      "atr_abs": 0.00076643,
+      "current_price": 0.09605,
+      "atr_pct": 0.8314,
+      "atr_abs": 0.00079857,
       "hyro_account_usdt": 5000,
       "hyro_max_risk_usdt_per_trade": 150.0,
       "bars": 1080
     },
     "LINKUSDT": {
       "regime": "TRENDING",
-      "hurst": 0.6941,
+      "hurst": 0.693,
       "active_votes": 3,
       "total_votes": 18,
       "buy_votes": 1,
@@ -961,7 +962,7 @@
         {
           "strategy": "corr_hma_trend",
           "direction": "BUY",
-          "confidence": 0.507
+          "confidence": 0.512
         },
         {
           "strategy": "overnight_seasonality_btc",
@@ -1011,7 +1012,7 @@
         {
           "strategy": "ema_momentum_prop",
           "direction": "SELL",
-          "confidence": 0.546
+          "confidence": 0.545
         },
         {
           "strategy": "fear_greed_contrarian",
@@ -1046,13 +1047,13 @@
         {
           "strategy": "ema_aggressive_prop",
           "direction": "SELL",
-          "confidence": 0.537
+          "confidence": 0.536
         }
       ],
       "ensemble": {
         "direction": "SELL",
         "consensus_pct": 0.6667,
-        "avg_confidence": 0.5415,
+        "avg_confidence": 0.5405,
         "strategies_agreed": [
           "ema_momentum_prop",
           "ema_aggressive_prop"
@@ -1061,13 +1062,13 @@
       "trade_setup": {
         "mode": "SCALP",
         "direction": "SELL",
-        "entry_price": 9.38,
-        "take_profit": 9.2675,
-        "stop_loss": 9.43625,
+        "entry_price": 9.39,
+        "take_profit": 9.27428571,
+        "stop_loss": 9.44785714,
         "trailing_stop": null,
         "rr_ratio": 2.0,
         "max_hold_bars": 8,
-        "atr": 0.075
+        "atr": 0.07714286
       },
       "risk_gate": {
         "approved": true,
@@ -1075,16 +1076,16 @@
         "reason": "",
         "health": "safe"
       },
-      "current_price": 9.38,
-      "atr_pct": 0.7996,
-      "atr_abs": 0.075,
+      "current_price": 9.39,
+      "atr_pct": 0.8215,
+      "atr_abs": 0.07714286,
       "hyro_account_usdt": 5000,
       "hyro_max_risk_usdt_per_trade": 150.0,
       "bars": 1080
     },
     "ADAUSDT": {
       "regime": "TRENDING",
-      "hurst": 0.6575,
+      "hurst": 0.6573,
       "active_votes": 4,
       "total_votes": 18,
       "buy_votes": 2,
@@ -1094,7 +1095,140 @@
         {
           "strategy": "corr_hma_trend",
           "direction": "BUY",
-          "confidence": 0.506
+          "confidence": 0.509
+        },
+        {
+          "strategy": "overnight_seasonality_btc",
+          "direction": "ABSTAIN",
+          "confidence": 0.0
+        },
+        {
+          "strategy": "pairs_spread_btceth",
+          "direction": "ABSTAIN",
+          "confidence": 0.0
+        },
+        {
+          "strategy": "liquidity_sweep_reversal",
+          "direction": "ABSTAIN",
+          "confidence": 0.0
+        },
+        {
+          "strategy": "consecutive_down_rsi",
+          "direction": "ABSTAIN",
+          "confidence": 0.0
+        },
+        {
+          "strategy": "rsi2_bb_squeeze",
+          "direction": "ABSTAIN",
+          "confidence": 0.0
+        },
+        {
+          "strategy": "autocorr_reversion",
+          "direction": "ABSTAIN",
+          "confidence": 0.0
+        },
+        {
+          "strategy": "volume_profile_deviation",
+          "direction": "ABSTAIN",
+          "confidence": 0.0
+        },
+        {
+          "strategy": "rsi_momentum_prop",
+          "direction": "ABSTAIN",
+          "confidence": 0.0
+        },
+        {
+          "strategy": "atr_breakout_prop",
+          "direction": "ABSTAIN",
+          "confidence": 0.0
+        },
+        {
+          "strategy": "ema_momentum_prop",
+          "direction": "SELL",
+          "confidence": 0.556
+        },
+        {
+          "strategy": "fear_greed_contrarian",
+          "direction": "ABSTAIN",
+          "confidence": 0.0
+        },
+        {
+          "strategy": "proven_keltner_squeeze_prop",
+          "direction": "ABSTAIN",
+          "confidence": 0.0
+        },
+        {
+          "strategy": "proven_triple_ema_prop",
+          "direction": "ABSTAIN",
+          "confidence": 0.0
+        },
+        {
+          "strategy": "proven_vwap_mr_prop",
+          "direction": "BUY",
+          "confidence": 0.677
+        },
+        {
+          "strategy": "proven_stochrsi_prop",
+          "direction": "ABSTAIN",
+          "confidence": 0.0
+        },
+        {
+          "strategy": "proven_propfirm_cons_prop",
+          "direction": "ABSTAIN",
+          "confidence": 0.0
+        },
+        {
+          "strategy": "ema_aggressive_prop",
+          "direction": "SELL",
+          "confidence": 0.545
+        }
+      ],
+      "ensemble": {
+        "direction": "BUY",
+        "consensus_pct": 0.5,
+        "avg_confidence": 0.593,
+        "strategies_agreed": [
+          "corr_hma_trend",
+          "proven_vwap_mr_prop"
+        ]
+      },
+      "trade_setup": {
+        "mode": "SCALP",
+        "direction": "BUY",
+        "entry_price": 0.2514,
+        "take_profit": 0.25478571,
+        "stop_loss": 0.24970714,
+        "trailing_stop": null,
+        "rr_ratio": 2.0,
+        "max_hold_bars": 8,
+        "atr": 0.00225714
+      },
+      "risk_gate": {
+        "approved": true,
+        "position_size": 0.03,
+        "reason": "",
+        "health": "safe"
+      },
+      "current_price": 0.2514,
+      "atr_pct": 0.8978,
+      "atr_abs": 0.00225714,
+      "hyro_account_usdt": 5000,
+      "hyro_max_risk_usdt_per_trade": 150.0,
+      "bars": 1080
+    },
+    "DOTUSDT": {
+      "regime": "TRENDING",
+      "hurst": 0.5827,
+      "active_votes": 3,
+      "total_votes": 18,
+      "buy_votes": 1,
+      "sell_votes": 2,
+      "consensus_met": true,
+      "vote_detail": [
+        {
+          "strategy": "corr_hma_trend",
+          "direction": "BUY",
+          "confidence": 0.521
         },
         {
           "strategy": "overnight_seasonality_btc",
@@ -1163,8 +1297,8 @@
         },
         {
           "strategy": "proven_vwap_mr_prop",
-          "direction": "BUY",
-          "confidence": 0.683
+          "direction": "ABSTAIN",
+          "confidence": 0.0
         },
         {
           "strategy": "proven_stochrsi_prop",
@@ -1179,28 +1313,28 @@
         {
           "strategy": "ema_aggressive_prop",
           "direction": "SELL",
-          "confidence": 0.546
+          "confidence": 0.545
         }
       ],
       "ensemble": {
-        "direction": "BUY",
-        "consensus_pct": 0.5,
-        "avg_confidence": 0.5945,
+        "direction": "SELL",
+        "consensus_pct": 0.6667,
+        "avg_confidence": 0.551,
         "strategies_agreed": [
-          "corr_hma_trend",
-          "proven_vwap_mr_prop"
+          "ema_momentum_prop",
+          "ema_aggressive_prop"
         ]
       },
       "trade_setup": {
         "mode": "SCALP",
-        "direction": "BUY",
-        "entry_price": 0.2512,
-        "take_profit": 0.25441429,
-        "stop_loss": 0.24959286,
+        "direction": "SELL",
+        "entry_price": 1.293,
+        "take_profit": 1.27082143,
+        "stop_loss": 1.30408929,
         "trailing_stop": null,
         "rr_ratio": 2.0,
         "max_hold_bars": 8,
-        "atr": 0.00214286
+        "atr": 0.01478571
       },
       "risk_gate": {
         "approved": true,
@@ -1208,26 +1342,26 @@
         "reason": "",
         "health": "safe"
       },
-      "current_price": 0.2512,
-      "atr_pct": 0.853,
-      "atr_abs": 0.00214286,
+      "current_price": 1.293,
+      "atr_pct": 1.1435,
+      "atr_abs": 0.01478571,
       "hyro_account_usdt": 5000,
       "hyro_max_risk_usdt_per_trade": 150.0,
       "bars": 1080
     },
-    "DOTUSDT": {
+    "NEARUSDT": {
       "regime": "TRENDING",
-      "hurst": 0.5831,
-      "active_votes": 3,
+      "hurst": 0.5682,
+      "active_votes": 5,
       "total_votes": 18,
       "buy_votes": 1,
-      "sell_votes": 2,
+      "sell_votes": 4,
       "consensus_met": true,
       "vote_detail": [
         {
           "strategy": "corr_hma_trend",
-          "direction": "BUY",
-          "confidence": 0.514
+          "direction": "SELL",
+          "confidence": 0.529
         },
         {
           "strategy": "overnight_seasonality_btc",
@@ -1277,7 +1411,142 @@
         {
           "strategy": "ema_momentum_prop",
           "direction": "SELL",
-          "confidence": 0.558
+          "confidence": 0.549
+        },
+        {
+          "strategy": "fear_greed_contrarian",
+          "direction": "ABSTAIN",
+          "confidence": 0.0
+        },
+        {
+          "strategy": "proven_keltner_squeeze_prop",
+          "direction": "ABSTAIN",
+          "confidence": 0.0
+        },
+        {
+          "strategy": "proven_triple_ema_prop",
+          "direction": "ABSTAIN",
+          "confidence": 0.0
+        },
+        {
+          "strategy": "proven_vwap_mr_prop",
+          "direction": "BUY",
+          "confidence": 0.688
+        },
+        {
+          "strategy": "proven_stochrsi_prop",
+          "direction": "ABSTAIN",
+          "confidence": 0.0
+        },
+        {
+          "strategy": "proven_propfirm_cons_prop",
+          "direction": "SELL",
+          "confidence": 0.665
+        },
+        {
+          "strategy": "ema_aggressive_prop",
+          "direction": "SELL",
+          "confidence": 0.539
+        }
+      ],
+      "ensemble": {
+        "direction": "SELL",
+        "consensus_pct": 0.8,
+        "avg_confidence": 0.5705,
+        "strategies_agreed": [
+          "corr_hma_trend",
+          "ema_momentum_prop",
+          "proven_propfirm_cons_prop",
+          "ema_aggressive_prop"
+        ]
+      },
+      "trade_setup": {
+        "mode": "SCALP",
+        "direction": "SELL",
+        "entry_price": 1.381,
+        "take_profit": 1.36,
+        "stop_loss": 1.3915,
+        "trailing_stop": null,
+        "rr_ratio": 2.0,
+        "max_hold_bars": 8,
+        "atr": 0.014
+      },
+      "risk_gate": {
+        "approved": true,
+        "position_size": 0.03,
+        "reason": "",
+        "health": "safe"
+      },
+      "current_price": 1.381,
+      "atr_pct": 1.0138,
+      "atr_abs": 0.014,
+      "hyro_account_usdt": 5000,
+      "hyro_max_risk_usdt_per_trade": 150.0,
+      "bars": 1080
+    },
+    "SUIUSDT": {
+      "regime": "RANDOM",
+      "hurst": 0.4925,
+      "active_votes": 4,
+      "total_votes": 18,
+      "buy_votes": 1,
+      "sell_votes": 3,
+      "consensus_met": true,
+      "vote_detail": [
+        {
+          "strategy": "corr_hma_trend",
+          "direction": "BUY",
+          "confidence": 0.3577
+        },
+        {
+          "strategy": "overnight_seasonality_btc",
+          "direction": "ABSTAIN",
+          "confidence": 0.0
+        },
+        {
+          "strategy": "pairs_spread_btceth",
+          "direction": "ABSTAIN",
+          "confidence": 0.0
+        },
+        {
+          "strategy": "liquidity_sweep_reversal",
+          "direction": "ABSTAIN",
+          "confidence": 0.0
+        },
+        {
+          "strategy": "consecutive_down_rsi",
+          "direction": "ABSTAIN",
+          "confidence": 0.0
+        },
+        {
+          "strategy": "rsi2_bb_squeeze",
+          "direction": "ABSTAIN",
+          "confidence": 0.0
+        },
+        {
+          "strategy": "autocorr_reversion",
+          "direction": "ABSTAIN",
+          "confidence": 0.0
+        },
+        {
+          "strategy": "volume_profile_deviation",
+          "direction": "ABSTAIN",
+          "confidence": 0.0
+        },
+        {
+          "strategy": "rsi_momentum_prop",
+          "direction": "ABSTAIN",
+          "confidence": 0.0
+        },
+        {
+          "strategy": "atr_breakout_prop",
+          "direction": "ABSTAIN",
+          "confidence": 0.0
+        },
+        {
+          "strategy": "ema_momentum_prop",
+          "direction": "SELL",
+          "confidence": 0.579
         },
         {
           "strategy": "fear_greed_contrarian",
@@ -1306,34 +1575,35 @@
         },
         {
           "strategy": "proven_propfirm_cons_prop",
-          "direction": "ABSTAIN",
-          "confidence": 0.0
+          "direction": "SELL",
+          "confidence": 0.736
         },
         {
           "strategy": "ema_aggressive_prop",
           "direction": "SELL",
-          "confidence": 0.547
+          "confidence": 0.563
         }
       ],
       "ensemble": {
         "direction": "SELL",
-        "consensus_pct": 0.6667,
-        "avg_confidence": 0.5525,
+        "consensus_pct": 0.75,
+        "avg_confidence": 0.626,
         "strategies_agreed": [
           "ema_momentum_prop",
+          "proven_propfirm_cons_prop",
           "ema_aggressive_prop"
         ]
       },
       "trade_setup": {
         "mode": "SCALP",
         "direction": "SELL",
-        "entry_price": 1.291,
-        "take_profit": 1.26957143,
-        "stop_loss": 1.30171429,
+        "entry_price": 0.9674,
+        "take_profit": 0.95189643,
+        "stop_loss": 0.97515179,
         "trailing_stop": null,
         "rr_ratio": 2.0,
         "max_hold_bars": 8,
-        "atr": 0.01428571
+        "atr": 0.01033571
       },
       "risk_gate": {
         "approved": true,
@@ -1341,26 +1611,26 @@
         "reason": "",
         "health": "safe"
       },
-      "current_price": 1.291,
-      "atr_pct": 1.1066,
-      "atr_abs": 0.01428571,
+      "current_price": 0.9674,
+      "atr_pct": 1.0684,
+      "atr_abs": 0.01033571,
       "hyro_account_usdt": 5000,
       "hyro_max_risk_usdt_per_trade": 150.0,
       "bars": 1080
     },
-    "NEARUSDT": {
+    "ARBUSDT": {
       "regime": "TRENDING",
-      "hurst": 0.5675,
-      "active_votes": 5,
+      "hurst": 0.6175,
+      "active_votes": 4,
       "total_votes": 18,
       "buy_votes": 1,
-      "sell_votes": 4,
+      "sell_votes": 3,
       "consensus_met": true,
       "vote_detail": [
         {
           "strategy": "corr_hma_trend",
           "direction": "SELL",
-          "confidence": 0.525
+          "confidence": 0.523
         },
         {
           "strategy": "overnight_seasonality_btc",
@@ -1439,8 +1709,8 @@
         },
         {
           "strategy": "proven_propfirm_cons_prop",
-          "direction": "SELL",
-          "confidence": 0.685
+          "direction": "ABSTAIN",
+          "confidence": 0.0
         },
         {
           "strategy": "ema_aggressive_prop",
@@ -1450,277 +1720,8 @@
       ],
       "ensemble": {
         "direction": "SELL",
-        "consensus_pct": 0.8,
-        "avg_confidence": 0.5745,
-        "strategies_agreed": [
-          "corr_hma_trend",
-          "ema_momentum_prop",
-          "proven_propfirm_cons_prop",
-          "ema_aggressive_prop"
-        ]
-      },
-      "trade_setup": {
-        "mode": "SCALP",
-        "direction": "SELL",
-        "entry_price": 1.382,
-        "take_profit": 1.36185714,
-        "stop_loss": 1.39207143,
-        "trailing_stop": null,
-        "rr_ratio": 2.0,
-        "max_hold_bars": 8,
-        "atr": 0.01342857
-      },
-      "risk_gate": {
-        "approved": true,
-        "position_size": 0.03,
-        "reason": "",
-        "health": "safe"
-      },
-      "current_price": 1.382,
-      "atr_pct": 0.9717,
-      "atr_abs": 0.01342857,
-      "hyro_account_usdt": 5000,
-      "hyro_max_risk_usdt_per_trade": 150.0,
-      "bars": 1080
-    },
-    "SUIUSDT": {
-      "regime": "RANDOM",
-      "hurst": 0.4928,
-      "active_votes": 4,
-      "total_votes": 18,
-      "buy_votes": 1,
-      "sell_votes": 3,
-      "consensus_met": true,
-      "vote_detail": [
-        {
-          "strategy": "corr_hma_trend",
-          "direction": "BUY",
-          "confidence": 0.3549
-        },
-        {
-          "strategy": "overnight_seasonality_btc",
-          "direction": "ABSTAIN",
-          "confidence": 0.0
-        },
-        {
-          "strategy": "pairs_spread_btceth",
-          "direction": "ABSTAIN",
-          "confidence": 0.0
-        },
-        {
-          "strategy": "liquidity_sweep_reversal",
-          "direction": "ABSTAIN",
-          "confidence": 0.0
-        },
-        {
-          "strategy": "consecutive_down_rsi",
-          "direction": "ABSTAIN",
-          "confidence": 0.0
-        },
-        {
-          "strategy": "rsi2_bb_squeeze",
-          "direction": "ABSTAIN",
-          "confidence": 0.0
-        },
-        {
-          "strategy": "autocorr_reversion",
-          "direction": "ABSTAIN",
-          "confidence": 0.0
-        },
-        {
-          "strategy": "volume_profile_deviation",
-          "direction": "ABSTAIN",
-          "confidence": 0.0
-        },
-        {
-          "strategy": "rsi_momentum_prop",
-          "direction": "ABSTAIN",
-          "confidence": 0.0
-        },
-        {
-          "strategy": "atr_breakout_prop",
-          "direction": "ABSTAIN",
-          "confidence": 0.0
-        },
-        {
-          "strategy": "ema_momentum_prop",
-          "direction": "SELL",
-          "confidence": 0.58
-        },
-        {
-          "strategy": "fear_greed_contrarian",
-          "direction": "ABSTAIN",
-          "confidence": 0.0
-        },
-        {
-          "strategy": "proven_keltner_squeeze_prop",
-          "direction": "ABSTAIN",
-          "confidence": 0.0
-        },
-        {
-          "strategy": "proven_triple_ema_prop",
-          "direction": "ABSTAIN",
-          "confidence": 0.0
-        },
-        {
-          "strategy": "proven_vwap_mr_prop",
-          "direction": "ABSTAIN",
-          "confidence": 0.0
-        },
-        {
-          "strategy": "proven_stochrsi_prop",
-          "direction": "ABSTAIN",
-          "confidence": 0.0
-        },
-        {
-          "strategy": "proven_propfirm_cons_prop",
-          "direction": "SELL",
-          "confidence": 0.736
-        },
-        {
-          "strategy": "ema_aggressive_prop",
-          "direction": "SELL",
-          "confidence": 0.564
-        }
-      ],
-      "ensemble": {
-        "direction": "SELL",
         "consensus_pct": 0.75,
-        "avg_confidence": 0.6267,
-        "strategies_agreed": [
-          "ema_momentum_prop",
-          "proven_propfirm_cons_prop",
-          "ema_aggressive_prop"
-        ]
-      },
-      "trade_setup": {
-        "mode": "SCALP",
-        "direction": "SELL",
-        "entry_price": 0.9664,
-        "take_profit": 0.95148571,
-        "stop_loss": 0.97385714,
-        "trailing_stop": null,
-        "rr_ratio": 2.0,
-        "max_hold_bars": 8,
-        "atr": 0.00994286
-      },
-      "risk_gate": {
-        "approved": true,
-        "position_size": 0.03,
-        "reason": "",
-        "health": "safe"
-      },
-      "current_price": 0.9664,
-      "atr_pct": 1.0289,
-      "atr_abs": 0.00994286,
-      "hyro_account_usdt": 5000,
-      "hyro_max_risk_usdt_per_trade": 150.0,
-      "bars": 1080
-    },
-    "ARBUSDT": {
-      "regime": "TRENDING",
-      "hurst": 0.6164,
-      "active_votes": 3,
-      "total_votes": 18,
-      "buy_votes": 0,
-      "sell_votes": 3,
-      "consensus_met": true,
-      "vote_detail": [
-        {
-          "strategy": "corr_hma_trend",
-          "direction": "SELL",
-          "confidence": 0.51
-        },
-        {
-          "strategy": "overnight_seasonality_btc",
-          "direction": "ABSTAIN",
-          "confidence": 0.0
-        },
-        {
-          "strategy": "pairs_spread_btceth",
-          "direction": "ABSTAIN",
-          "confidence": 0.0
-        },
-        {
-          "strategy": "liquidity_sweep_reversal",
-          "direction": "ABSTAIN",
-          "confidence": 0.0
-        },
-        {
-          "strategy": "consecutive_down_rsi",
-          "direction": "ABSTAIN",
-          "confidence": 0.0
-        },
-        {
-          "strategy": "rsi2_bb_squeeze",
-          "direction": "ABSTAIN",
-          "confidence": 0.0
-        },
-        {
-          "strategy": "autocorr_reversion",
-          "direction": "ABSTAIN",
-          "confidence": 0.0
-        },
-        {
-          "strategy": "volume_profile_deviation",
-          "direction": "ABSTAIN",
-          "confidence": 0.0
-        },
-        {
-          "strategy": "rsi_momentum_prop",
-          "direction": "ABSTAIN",
-          "confidence": 0.0
-        },
-        {
-          "strategy": "atr_breakout_prop",
-          "direction": "ABSTAIN",
-          "confidence": 0.0
-        },
-        {
-          "strategy": "ema_momentum_prop",
-          "direction": "SELL",
-          "confidence": 0.546
-        },
-        {
-          "strategy": "fear_greed_contrarian",
-          "direction": "ABSTAIN",
-          "confidence": 0.0
-        },
-        {
-          "strategy": "proven_keltner_squeeze_prop",
-          "direction": "ABSTAIN",
-          "confidence": 0.0
-        },
-        {
-          "strategy": "proven_triple_ema_prop",
-          "direction": "ABSTAIN",
-          "confidence": 0.0
-        },
-        {
-          "strategy": "proven_vwap_mr_prop",
-          "direction": "ABSTAIN",
-          "confidence": 0.0
-        },
-        {
-          "strategy": "proven_stochrsi_prop",
-          "direction": "ABSTAIN",
-          "confidence": 0.0
-        },
-        {
-          "strategy": "proven_propfirm_cons_prop",
-          "direction": "ABSTAIN",
-          "confidence": 0.0
-        },
-        {
-          "strategy": "ema_aggressive_prop",
-          "direction": "SELL",
-          "confidence": 0.537
-        }
-      ],
-      "ensemble": {
-        "direction": "SELL",
-        "consensus_pct": 1.0,
-        "avg_confidence": 0.531,
+        "avg_confidence": 0.537,
         "strategies_agreed": [
           "corr_hma_trend",
           "ema_momentum_prop",
@@ -1730,13 +1731,13 @@
       "trade_setup": {
         "mode": "SCALP",
         "direction": "SELL",
-        "entry_price": 0.1285,
-        "take_profit": 0.12601429,
-        "stop_loss": 0.12974286,
+        "entry_price": 0.1281,
+        "take_profit": 0.12551786,
+        "stop_loss": 0.12939107,
         "trailing_stop": null,
         "rr_ratio": 2.0,
         "max_hold_bars": 8,
-        "atr": 0.00165714
+        "atr": 0.00172143
       },
       "risk_gate": {
         "approved": true,
@@ -1744,26 +1745,26 @@
         "reason": "",
         "health": "safe"
       },
-      "current_price": 0.1285,
-      "atr_pct": 1.2896,
-      "atr_abs": 0.00165714,
+      "current_price": 0.1281,
+      "atr_pct": 1.3438,
+      "atr_abs": 0.00172143,
       "hyro_account_usdt": 5000,
       "hyro_max_risk_usdt_per_trade": 150.0,
       "bars": 1080
     },
     "APTUSDT": {
       "regime": "RANDOM",
-      "hurst": 0.5455,
-      "active_votes": 5,
+      "hurst": 0.5459,
+      "active_votes": 6,
       "total_votes": 18,
-      "buy_votes": 3,
-      "sell_votes": 2,
+      "buy_votes": 2,
+      "sell_votes": 4,
       "consensus_met": true,
       "vote_detail": [
         {
           "strategy": "corr_hma_trend",
-          "direction": "BUY",
-          "confidence": 0.3528
+          "direction": "SELL",
+          "confidence": 0.3507
         },
         {
           "strategy": "overnight_seasonality_btc",
@@ -1788,7 +1789,7 @@
         {
           "strategy": "rsi2_bb_squeeze",
           "direction": "BUY",
-          "confidence": 0.4851
+          "confidence": 0.5096
         },
         {
           "strategy": "autocorr_reversion",
@@ -1798,7 +1799,7 @@
         {
           "strategy": "volume_profile_deviation",
           "direction": "BUY",
-          "confidence": 0.5544
+          "confidence": 0.5579
         },
         {
           "strategy": "rsi_momentum_prop",
@@ -1813,7 +1814,7 @@
         {
           "strategy": "ema_momentum_prop",
           "direction": "SELL",
-          "confidence": 0.58
+          "confidence": 0.581
         },
         {
           "strategy": "fear_greed_contrarian",
@@ -1822,8 +1823,8 @@
         },
         {
           "strategy": "proven_keltner_squeeze_prop",
-          "direction": "ABSTAIN",
-          "confidence": 0.0
+          "direction": "SELL",
+          "confidence": 0.755
         },
         {
           "strategy": "proven_triple_ema_prop",
@@ -1848,29 +1849,30 @@
         {
           "strategy": "ema_aggressive_prop",
           "direction": "SELL",
-          "confidence": 0.564
+          "confidence": 0.565
         }
       ],
       "ensemble": {
-        "direction": "BUY",
-        "consensus_pct": 0.6,
-        "avg_confidence": 0.4641,
+        "direction": "SELL",
+        "consensus_pct": 0.6667,
+        "avg_confidence": 0.5629,
         "strategies_agreed": [
           "corr_hma_trend",
-          "rsi2_bb_squeeze",
-          "volume_profile_deviation"
+          "ema_momentum_prop",
+          "proven_keltner_squeeze_prop",
+          "ema_aggressive_prop"
         ]
       },
       "trade_setup": {
         "mode": "SCALP",
-        "direction": "BUY",
-        "entry_price": 0.947,
-        "take_profit": 0.96135714,
-        "stop_loss": 0.93982143,
+        "direction": "SELL",
+        "entry_price": 0.946,
+        "take_profit": 0.93110714,
+        "stop_loss": 0.95344643,
         "trailing_stop": null,
         "rr_ratio": 2.0,
         "max_hold_bars": 8,
-        "atr": 0.00957143
+        "atr": 0.00992857
       },
       "risk_gate": {
         "approved": true,
@@ -1878,26 +1880,26 @@
         "reason": "",
         "health": "safe"
       },
-      "current_price": 0.947,
-      "atr_pct": 1.0107,
-      "atr_abs": 0.00957143,
+      "current_price": 0.946,
+      "atr_pct": 1.0495,
+      "atr_abs": 0.00992857,
       "hyro_account_usdt": 5000,
       "hyro_max_risk_usdt_per_trade": 150.0,
       "bars": 1080
     },
     "PEPEUSDT": {
       "regime": "TRENDING",
-      "hurst": 0.7068,
-      "active_votes": 6,
+      "hurst": 0.7043,
+      "active_votes": 4,
       "total_votes": 18,
-      "buy_votes": 3,
-      "sell_votes": 3,
-      "consensus_met": true,
+      "buy_votes": 2,
+      "sell_votes": 2,
+      "consensus_met": false,
       "vote_detail": [
         {
           "strategy": "corr_hma_trend",
-          "direction": "SELL",
-          "confidence": 0.513
+          "direction": "BUY",
+          "confidence": 0.509
         },
         {
           "strategy": "overnight_seasonality_btc",
@@ -1921,8 +1923,8 @@
         },
         {
           "strategy": "rsi2_bb_squeeze",
-          "direction": "BUY",
-          "confidence": 0.5464
+          "direction": "ABSTAIN",
+          "confidence": 0.0
         },
         {
           "strategy": "autocorr_reversion",
@@ -1932,7 +1934,7 @@
         {
           "strategy": "volume_profile_deviation",
           "direction": "BUY",
-          "confidence": 0.3928
+          "confidence": 0.2728
         },
         {
           "strategy": "rsi_momentum_prop",
@@ -1947,7 +1949,7 @@
         {
           "strategy": "ema_momentum_prop",
           "direction": "SELL",
-          "confidence": 0.571
+          "confidence": 0.566
         },
         {
           "strategy": "fear_greed_contrarian",
@@ -1966,8 +1968,8 @@
         },
         {
           "strategy": "proven_vwap_mr_prop",
-          "direction": "BUY",
-          "confidence": 0.685
+          "direction": "ABSTAIN",
+          "confidence": 0.0
         },
         {
           "strategy": "proven_stochrsi_prop",
@@ -1982,38 +1984,37 @@
         {
           "strategy": "ema_aggressive_prop",
           "direction": "SELL",
-          "confidence": 0.557
+          "confidence": 0.553
         }
       ],
       "ensemble": {
         "direction": "BUY",
         "consensus_pct": 0.5,
-        "avg_confidence": 0.5414,
+        "avg_confidence": 0.3909,
         "strategies_agreed": [
-          "rsi2_bb_squeeze",
-          "volume_profile_deviation",
-          "proven_vwap_mr_prop"
+          "corr_hma_trend",
+          "volume_profile_deviation"
         ]
       },
       "trade_setup": {
         "mode": "SCALP",
         "direction": "BUY",
-        "entry_price": 3.81e-06,
-        "take_profit": 3.88e-06,
-        "stop_loss": 3.77e-06,
+        "entry_price": 3.83e-06,
+        "take_profit": 3.91e-06,
+        "stop_loss": 3.79e-06,
         "trailing_stop": null,
         "rr_ratio": 2.0,
         "max_hold_bars": 8,
         "atr": 5e-08
       },
       "risk_gate": {
-        "approved": true,
-        "position_size": 0.03,
-        "reason": "",
-        "health": "safe"
+        "approved": false,
+        "position_size": 0.0,
+        "reason": "Confidence 0.391 < threshold 0.431",
+        "health": null
       },
-      "current_price": 3.81e-06,
-      "atr_pct": 1.2936,
+      "current_price": 3.83e-06,
+      "atr_pct": 1.3428,
       "atr_abs": 5e-08,
       "hyro_account_usdt": 5000,
       "hyro_max_risk_usdt_per_trade": 150.0,
