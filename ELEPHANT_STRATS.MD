@@ -1,54 +1,31 @@
 # Elephant Strategies - Comprehensive Research Repository
 
 ## Overview
-This document compiles advanced trading strategies beyond basic approaches.
+This document compiles advanced trading strategies across all major asset classes.
 
-## 1. Market Microstructure Strategies
-- Order Flow Trading: Reading market prints for institutional footprints
-- Footprint Charts: Visualizing buy/sell pressure
-- Market Profile: Identifying value areas
-- Delta Trading: Following cumulative delta
+## 1. Equity Markets
+### 1.1 Fundamental Strategies
+- Value Investing: Deep value, net-net, Graham-Dodd approaches
+- Growth at Reasonable Price (GARP): Balancing growth and valuation
+- Quality Factor Investing: F-score, Piotroski, DuPont analysis
+- Dividend Growth: Sustainable yield, payout ratio analysis
 
-## 2. Advanced Technical Strategies
-- Multi-Timeframe Analysis: 5-min to Daily confluence
-- Non-Linear Indicators: Hilbert Transform, Wavelet Analysis
-- Regime-Switching Models: Markov, Hidden Markov
+### 1.2 Technical Strategies
+- Momentum Trading: 12-month/1-week, MACD crossover systems
+- Mean Reversion: Bollinger Bands, RSI divergence strategies
+- Breakout Systems: Volume-confirmed, volatility-based entries
+- Chart Pattern Recognition: Head & shoulders, triangles, flags
 
-## 3. Statistical Arbitrage
-- Enhanced Pairs Trading with cointegration
-- Kalman Filter for adaptive beta
-- ML-based mean reversion signals
+## 2. Fixed Income & Bonds
+### 2.1 Duration & Convexity Strategies
+- Barbell vs Bullet: Interest rate environment optimization
+- Laddering: Maturity diversification, reinvestment risk management
+- Barbelling: Combining short and long duration positioning
+- Convexity Positioning: Volatility-based duration adjustments
 
-## 4. Machine Learning & AI Strategies
-- LSTM for time series forecasting
-- Transformer models for price prediction
-- Reinforcement Learning: Q-learning, PPO
-
-## 5. Risk Management
-- Kelly Criterion extensions
-- Optimal f Theory
-- Options-based hedging
-
-## 6. Alternative Data
-- NLP for sentiment analysis
-- Social media sentiment
-- Macroeconomic integration
-
-## 7. Behavioral Finance
-- Contrarian at sentiment extremes
-- Market anomaly trading
-
-## 8. Execution Strategies
-- VWAP/TWAP optimization
-- Slippage prediction
-- Liquidity-aware routing
-
-## 9. Cross-Asset & Crypto
-- DeFi arbitrage
-- NFT valuation
-- Carbon credit trading
-
-## 10. Quantum Computing
-- Quantum annealing for portfolios
-- Quantum ML
+### 2.2 Relative Value Strategies
+- Yield Curve Arbitrage: Steepener/flatteners, butterfly trades
+- Credit Spread Trading: Financial vs non-financial, senior vs sub
+- Sector Rotation: Cyclical vs defensive positioning
+- Momentum in Bonds: Rate-of-change strategies
 
