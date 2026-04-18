@@ -43,10 +43,10 @@ class _VenueScraperBase(BaseScraper):
         if m:
             return m.group(1) + "Z"
 
-        # Date only
+        # Date only — noon UTC keeps Toronto calendar day correct
         m = re.match(r"(\d{4}-\d{2}-\d{2})$", date_str)
         if m:
-            return m.group(1) + "T00:00:00Z"
+            return m.group(1) + "T12:00:00Z"
 
         # Long month — noon UTC to keep Toronto calendar day correct
         for fmt in ["%B %d, %Y", "%b %d, %Y", "%B %d %Y", "%b %d %Y"]:

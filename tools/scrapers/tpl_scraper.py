@@ -51,19 +51,19 @@ class TorontoPublicLibraryScraper(BaseScraper):
             return m.group(1) + "Z"
         m = re.match(r"(\d{4}-\d{2}-\d{2})$", date_str)
         if m:
-            return m.group(1) + "T00:00:00Z"
+            return m.group(1) + "T12:00:00Z"
 
-        # Spelled month
+        # Spelled month — noon UTC keeps Toronto calendar day correct
         for fmt in ["%B %d, %Y", "%b %d, %Y", "%B %d %Y"]:
             try:
-                return datetime.strptime(date_str, fmt).isoformat() + "Z"
+                return datetime.strptime(date_str, fmt).replace(hour=12, minute=0, second=0).isoformat() + "Z"
             except ValueError:
                 continue
 
-        # Without year
+        # Without year — noon UTC keeps Toronto calendar day correct
         for fmt in ["%B %d", "%b %d"]:
             try:
-                dt = datetime.strptime(date_str, fmt).replace(year=datetime.now().year)
+                dt = datetime.strptime(date_str, fmt).replace(year=datetime.now().year, hour=12, minute=0, second=0)
                 return dt.isoformat() + "Z"
             except ValueError:
                 continue

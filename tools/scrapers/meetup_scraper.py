@@ -144,7 +144,7 @@ class MeetupScraper(BaseScraper):
         # Format 4  –  ISO date only: "2026-02-15"
         iso_d = re.match(r"(\d{4}-\d{2}-\d{2})$", date_text)
         if iso_d:
-            return iso_d.group(1) + "T00:00:00Z"
+            return iso_d.group(1) + "T12:00:00Z"
 
         # Fallback to base class date parser
         return self.parse_date(date_text)
