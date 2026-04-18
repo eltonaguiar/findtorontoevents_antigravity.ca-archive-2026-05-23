@@ -1,3 +1,9 @@
+# ⚠️ SUPERSEDED — See [CRYPTO_PLAYBOOK_RETRACTION_2026_04_18.md](CRYPTO_PLAYBOOK_RETRACTION_2026_04_18.md)
+
+**This playbook's core claims (SHORT-ban, 4 EDGE combos, approved size) are empirically wrong.** The SHORT WR 18.2% figure is unreproducible against `closed_picks.json` (actual 7d SHORT WR is 51.2%, the winning side). The 4 "EDGE" ml_enhanced combos have zero rows in realized-trades data — they were backtest numbers presented as live WRs. Do not trade the rules below. See retraction for recomputed numbers and what's actually safe.
+
+---
+
 # Crypto Prop Challenge Playbook — 2026-04-18
 
 Synthesized from in-repo LLM agent picks and `alpha_engine/data/closed_picks.json` (n=4,781 closed picks; ~13MB). See [alpha_engine/data/closed_picks.json](../alpha_engine/data/closed_picks.json).
