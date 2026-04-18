@@ -13426,6 +13426,19 @@ def generate():
     payload_json = json.dumps(payload, indent=2, default=str)
     _write_text_file(out_path, payload_json)
 
+    # ── Post-write integrity check: read back and validate JSON ──
+    try:
+        _readback = out_path.read_text(encoding="utf-8")
+        json.loads(_readback)
+    except json.JSONDecodeError as e:
+        log.error(
+            "CRITICAL: %s is CORRUPTED after write! line %d col %d: %s "
+            "— possible concurrent write or disk issue",
+            out_path.name, e.lineno, e.colno, e.msg,
+        )
+    except OSError as e:
+        log.error("CRITICAL: could not read back %s for validation: %s", out_path.name, e)
+
     size_kb = len(payload_json) / 1024
 
     if size_kb > PAYLOAD_SIZE_WARN_KB:

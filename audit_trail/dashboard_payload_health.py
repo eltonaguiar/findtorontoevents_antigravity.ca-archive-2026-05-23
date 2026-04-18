@@ -66,7 +66,19 @@ def check_dashboard_payload(
             problems=[{"system": "_payload", "reason": "missing_file"}],
         )
 
-    payload = json.loads(payload_path.read_text(encoding="utf-8"))
+    try:
+        payload = json.loads(payload_path.read_text(encoding="utf-8"))
+    except json.JSONDecodeError as e:
+        return DashboardPayloadHealth(
+            ok=False,
+            age_seconds=-1,
+            payload_stale=True,
+            generated_at=None,
+            problems=[{
+                "system": "_payload",
+                "reason": f"corrupted_json: {e.msg} at line {e.lineno} col {e.colno}",
+            }],
+        )
     generated_at = payload.get("generated_at")
     if generated_at:
         ts = datetime.fromisoformat(str(generated_at).replace("Z", "+00:00"))

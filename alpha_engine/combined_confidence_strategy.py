@@ -366,18 +366,27 @@ def merge_into_active_picks(picks: list[dict]) -> int:
         if str(p.get("source_system", "")).lower() != SOURCE_SYSTEM
     ]
 
-    # Only dedupe within this strategy batch. We intentionally allow the same
-    # symbol/direction to exist across different source systems.
-    incoming_keys = set()
+    # Build dedup set from remaining picks (dedupe across source systems —
+    # prevents double exposure on the same (symbol, direction) when another
+    # source has already published it).
+    existing_keys = set()
+    for p in active_picks:
+        sym = str(p.get("symbol", "")).upper()
+        d = str(p.get("direction", p.get("signal_type", ""))).upper()
+        if d in ("BUY", "LONG"):
+            d = "LONG"
+        elif d in ("SELL", "SHORT"):
+            d = "SHORT"
+        existing_keys.add(f"{sym}_{d}")
 
     merged = 0
     for pick in picks:
         key = f"{pick['symbol']}_{pick['direction']}"
-        if key in incoming_keys:
-            logger.debug("SKIP duplicate %s (duplicate within combined batch)", key)
+        if key in existing_keys:
+            logger.debug("SKIP duplicate %s (already in active_picks)", key)
             continue
         active_picks.append(pick)
-        incoming_keys.add(key)
+        existing_keys.add(key)
         merged += 1
 
     # Sanitize via feed_hygiene if available

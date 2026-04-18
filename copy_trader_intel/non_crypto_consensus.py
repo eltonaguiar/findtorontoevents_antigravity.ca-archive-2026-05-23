@@ -23,6 +23,89 @@ from collections import defaultdict
 
 DATA_DIR = Path(__file__).parent / "data"
 DATA_DIR.mkdir(exist_ok=True)
+ROOT = Path(__file__).resolve().parent.parent
+PAYLOAD_PATH = ROOT / "audit_trail" / "data" / "dashboard_payload.json"
+
+# Historical quality-gate thresholds for non-crypto sources.
+MIN_STRATEGY_TRADES = 20
+MIN_STRATEGY_WR = 0.35
+MIN_SYMBOL_TRADES = 30
+MIN_SYMBOL_WR = 0.30
+
+
+def _is_non_crypto_pick(pick: dict) -> bool:
+    cat = str(pick.get("category", "")).lower()
+    asset = str(pick.get("asset_class", pick.get("category", ""))).upper()
+    return cat in {"equity", "forex", "commodity", "futures", "bond", "etf", "index"} or asset in {
+        "EQUITY", "FOREX", "COMMODITY", "FUTURES", "BOND", "ETF", "INDEX"
+    }
+
+
+def _load_quality_blocks() -> tuple[set[str], set[str]]:
+    """Build strategy and symbol blocklists from historical non-crypto closed picks."""
+    if not PAYLOAD_PATH.exists():
+        return set(), set()
+
+    try:
+        with open(PAYLOAD_PATH, encoding="utf-8") as f:
+            payload = json.load(f)
+    except Exception:
+        return set(), set()
+
+    closed = payload.get("picks", {}).get("recent_closed", []) if isinstance(payload, dict) else []
+    if not isinstance(closed, list):
+        return set(), set()
+
+    strat_stats = defaultdict(lambda: {"wins": 0, "total": 0})
+    symbol_stats = defaultdict(lambda: {"wins": 0, "total": 0})
+
+    for pick in closed:
+        if not isinstance(pick, dict) or not _is_non_crypto_pick(pick):
+            continue
+
+        strategy = str(pick.get("strategy", "")).strip()
+        symbol = str(pick.get("symbol", "")).strip().upper()
+        try:
+            pnl = float(pick.get("pnl_pct", pick.get("realized_pnl_pct", 0)) or 0)
+        except Exception:
+            pnl = 0.0
+        win = pnl > 0
+
+        if strategy:
+            strat_stats[strategy]["total"] += 1
+            if win:
+                strat_stats[strategy]["wins"] += 1
+        if symbol:
+            symbol_stats[symbol]["total"] += 1
+            if win:
+                symbol_stats[symbol]["wins"] += 1
+
+    blocked_strategies = {
+        s for s, st in strat_stats.items()
+        if st["total"] >= MIN_STRATEGY_TRADES and (st["wins"] / st["total"]) < MIN_STRATEGY_WR
+    }
+    blocked_symbols = {
+        s for s, st in symbol_stats.items()
+        if st["total"] >= MIN_SYMBOL_TRADES and (st["wins"] / st["total"]) < MIN_SYMBOL_WR
+    }
+    return blocked_strategies, blocked_symbols
+
+
+def _apply_quality_gate(picks: list[dict], blocked_strategies: set[str], blocked_symbols: set[str]) -> tuple[list[dict], dict]:
+    """Filter picks that historically underperform in non-crypto closed-pick data."""
+    kept = []
+    dropped = {"strategy": 0, "symbol": 0}
+    for pick in picks:
+        strategy = str(pick.get("strategy", "")).strip()
+        symbol = str(pick.get("symbol", "")).strip().upper()
+        if strategy and strategy in blocked_strategies:
+            dropped["strategy"] += 1
+            continue
+        if symbol and symbol in blocked_symbols:
+            dropped["symbol"] += 1
+            continue
+        kept.append(pick)
+    return kept, dropped
 
 
 def load_json_picks(filepath: Path) -> list[dict]:
@@ -193,16 +276,31 @@ def run_consensus() -> list[dict]:
         print("[consensus] No picks found from any source")
         return []
 
-    print(f"[consensus] Loaded {len(all_picks)} total picks from "
-          f"CTA({len(cta_picks)}) + ForexCT({len(forex_picks)}) + "
-          f"Multi({len(multi_picks)}) + Commodity({len(commodity_picks)}) + "
-          f"Equity({len(equity_picks)}) + Futures({len(futures_picks)})")
+    blocked_strategies, blocked_symbols = _load_quality_blocks()
+    gated_picks, dropped = _apply_quality_gate(all_picks, blocked_strategies, blocked_symbols)
+
+    print(
+        f"[consensus] Loaded {len(all_picks)} total picks from "
+        f"CTA({len(cta_picks)}) + ForexCT({len(forex_picks)}) + "
+        f"Multi({len(multi_picks)}) + Commodity({len(commodity_picks)}) + "
+        f"Equity({len(equity_picks)}) + Futures({len(futures_picks)})"
+    )
+    print(
+        f"[consensus] Quality gate dropped {dropped['strategy']} strategy-blocked + {dropped['symbol']} symbol-blocked picks "
+        f"(blocked_strategies={len(blocked_strategies)}, blocked_symbols={len(blocked_symbols)})"
+    )
+    if blocked_strategies:
+        sample_strategies = ", ".join(sorted(list(blocked_strategies))[:8])
+        print(f"[consensus] Blocked strategy sample: {sample_strategies}")
+    if blocked_symbols:
+        sample_symbols = ", ".join(sorted(list(blocked_symbols))[:8])
+        print(f"[consensus] Blocked symbol sample: {sample_symbols}")
 
     # Run consensus voting (require ≥2 independent strategies to agree)
-    consensus = consensus_vote(all_picks, min_agreement=2)
+    consensus = consensus_vote(gated_picks, min_agreement=2)
 
     print(f"[consensus] {len(consensus)} consensus picks generated "
-          f"from {len(all_picks)} raw picks")
+            f"from {len(gated_picks)} gated picks ({len(all_picks)} raw)")
 
     # Save consensus picks
     output_path = DATA_DIR / "non_crypto_consensus_picks.json"

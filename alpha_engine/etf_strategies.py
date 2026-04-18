@@ -279,7 +279,9 @@ def etf_risk_parity_rotation(data: dict[str, pd.DataFrame]) -> list[dict]:
     """SPY/TLT risk-on/off regime rotation."""
     signals: list[dict] = []
 
-    spy_df = data.get("SPY") or data.get("QQQ")
+    spy_df = data.get("SPY")
+    if spy_df is None:
+        spy_df = data.get("QQQ")
     tlt_df = data.get("TLT")
 
     if spy_df is None or tlt_df is None:
