@@ -3671,6 +3671,24 @@ _HIDDEN_SYSTEMS = {
     "ai_challenge_kimi_moonshot",
     "ai_challenge_antigravity",
     "ai_challenge_mercury",
+    # ── Retired 2026-04-18 (stale-JSON audit) ────────────────────────────
+    # The "revive_stale_systems" orphan outputs: no workflow writes these
+    # paths (git grep confirms zero producers in .github/workflows/), all
+    # last written 2026-04-11 during a one-off run. Hide from dashboard UI.
+    # Re-add to an active workflow if stale-system revival is resumed.
+    "revival_all",
+    "revival_battleground",
+    "revival_breakout_a",
+    "revival_breakout_b",
+    "revival_breakout_spike",
+    "revival_crypto_gainer_ml",
+    "revival_dormant_strategies",
+    "revival_kimi",
+    "revival_mercury2",
+    "revival_ml_system_b_regime",
+    "revival_ml_system_c_deeplearn",
+    "revival_paper_trading",
+    "revival_signal_engine",
 }
 
 # Systems whose picks require freshness to be trustworthy. If the source file's
@@ -3687,6 +3705,53 @@ _FRESHNESS_REQUIRED_HOURS = {
     "ai_challenge_mercury": 24,
     "ai_challenge_predictable": 24,
     "ai_challenge_scanner": 24,
+    # ── Added 2026-04-18 stale-JSON audit ─────────────────────────────────
+    # Systems whose source files have not been rewritten for ≥24h as of the
+    # 2026-04-18 audit. Most were last touched 2026-04-11 (≈166h) in a mass
+    # commit; underlying GHA workflows either no longer target these paths
+    # or silently swallow failures (see HYROTRADER_PIPELINE_FIXES.md pattern).
+    # Using a 72h soft cutoff lets them re-engage automatically if a writer
+    # produces a fresh file, without corrupting consensus in the meantime.
+    "breakout_a_sr": 72,
+    "breakout_b_ml": 72,
+    "breakout_c_spike": 72,
+    "chatgpt_combined": 72,
+    "coinglass": 72,
+    "contested_picks": 72,
+    "contrarian_consensus": 72,
+    "contrarian_evolver": 72,
+    "copy_trader_clones": 72,
+    "copy_trader_highscore": 72,
+    "copy_trader_variations": 72,
+    "crypto_gainer_ml": 72,
+    "crypto_signal_engine": 72,
+    "failure_evolver": 72,
+    "hyperparam_dna": 72,
+    "incubator_battleground": 72,
+    "leveraged_etf_decay": 72,
+    "macd_dna_mutations": 72,
+    "maplestax_cbc": 72,
+    "ml_bg_ensemble": 72,
+    "ml_bg_system_a": 72,
+    "ml_bg_system_b": 72,
+    "ml_bg_system_c": 72,
+    "ml_bg_system_d": 72,
+    "ml_bg_system_e": 72,
+    "ml_bg_system_f": 72,
+    "ml_consensus": 72,
+    "ml_crypto_pred": 72,
+    "ml_crypto_pred_v12": 72,
+    "ml_gatekeeper": 72,
+    "momentum_evolver": 72,
+    "multi_asset_institutional": 72,
+    "multitf_evolver": 72,
+    "neat_neural": 72,
+    "paper_trading": 72,
+    "prop_firm_strategies": 72,
+    "proven_strategies": 72,
+    "rl_agent": 72,
+    "signal_aggregator": 72,
+    "wf_audit_signals": 72,
 }
 _stale_skipped = {}  # module-level counter populated during load, surfaced in summary
 
