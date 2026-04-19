@@ -2238,6 +2238,41 @@ TIER1_STRATEGIES = {
             "note": "FIRST SHORT strategy in vt_* book. SEC 8-K Item 4.02 event-driven. ~80 picks/year after $5 price filter. RISK FILTERS REQUIRED IN RISK LAYER: price>=$5, ADV, HTB<15%, no open M&A, SSR awareness, <=0.5% NAV/name.",
         },
     },
+    # ─── Batch 2: Elder Ray + RSI2 Volume (April 2026) ───
+    "CryptoEldersRayBearPowerStrategy": {
+        "file": "baby_strategies/crypto_elders_ray_bear_power.py",
+        "agent": "batch_april_2026",
+        "best_pair": "BTCUSDT",
+        "best_params": {"tp_atr_mult": 4.0, "sl_atr_mult": 2.0},
+        "tier1_sharpe": 1.78,
+        "passed_pairs": ["BTCUSDT", "ETHUSDT", "SOLUSDT"],
+        "survivor_validated": True,
+        "validation_stats": {
+            "trades": 263,
+            "wr": 53.6,
+            "sharpe": 1.78,
+            "p_value": 0.001,
+            "profit_factor": 1.28,
+            "symbols_profitable": "20/30",
+        },
+    },
+    "EquityRsi2VolumeConfirmedStrategy": {
+        "file": "baby_strategies/equity_rsi2_volume_confirmed.py",
+        "agent": "batch_april_2026",
+        "best_pair": "SPY",
+        "best_params": {"tp_atr_mult": 3.0, "sl_atr_mult": 2.0},
+        "tier1_sharpe": 1.45,
+        "passed_pairs": ["SPY", "QQQ", "IWM", "AAPL", "MSFT"],
+        "survivor_validated": True,
+        "validation_stats": {
+            "trades": 262,
+            "wr": 54.6,
+            "sharpe": 1.45,
+            "p_value": 0.003,
+            "profit_factor": 1.21,
+            "symbols_profitable": "18/26",
+        },
+    },
 }
 
 # Binance symbols to scan
