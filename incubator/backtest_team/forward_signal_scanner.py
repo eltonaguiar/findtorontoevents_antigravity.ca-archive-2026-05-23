@@ -2273,6 +2273,39 @@ TIER1_STRATEGIES = {
             "symbols_profitable": "18/26",
         },
     },
+    # ─── Batch 3: Stochastic Slow + TRIX (April 2026) ───
+    "StochasticSlowExtremeReversionStrategy": {
+        "file": "baby_strategies/stochastic_slow_extreme_reversion.py",
+        "agent": "batch_april_2026_v3",
+        "best_pair": "BTCUSDT",
+        "best_params": {"tp_atr_mult": 3.0, "sl_atr_mult": 2.0},
+        "tier1_sharpe": 0.0,
+        "passed_pairs": ["BTCUSDT", "ETHUSDT", "SOLUSDT"],
+        "survivor_validated": False,
+        "validation_stats": {
+            "trades": 0,
+            "wr": 0.0,
+            "p_value": 1.0,
+            "symbols_profitable": "pending",
+            "note": "Slow Stochastic extreme < 10 with %K>%D crossover — pending validation",
+        },
+    },
+    "TrixExtremeReversionStrategy": {
+        "file": "baby_strategies/trix_extreme_reversion.py",
+        "agent": "batch_april_2026_v3",
+        "best_pair": "BTCUSDT",
+        "best_params": {"tp_atr_mult": 3.5, "sl_atr_mult": 2.0},
+        "tier1_sharpe": 0.0,
+        "passed_pairs": ["BTCUSDT", "ETHUSDT", "SOLUSDT"],
+        "survivor_validated": False,
+        "validation_stats": {
+            "trades": 0,
+            "wr": 0.0,
+            "p_value": 1.0,
+            "symbols_profitable": "pending",
+            "note": "TRIX(15) extreme < -0.5 with turn-up — pending validation",
+        },
+    },
 }
 
 # Binance symbols to scan
