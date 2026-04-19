@@ -37,6 +37,15 @@ jobs:
           update-environment: false
           python-version: '3.11'
 
+      - name: Install dependencies
+        # 2026-04-19: 3 consecutive weekly runs failed with
+        # ModuleNotFoundError: No module named 'numpy' on the institutional
+        # backtest suite step. Workflow had no pip install at all. Adding the
+        # core scientific stack here so all downstream steps have numpy/pandas/
+        # scipy available. yfinance is also pre-installed (was duplicated in
+        # the forex step on line 80).
+        run: pip install --quiet numpy pandas scipy yfinance scikit-learn
+
       - name: Syntax check
         run: |
           python -m py_compile alpha_engine/walk_forward_backtester.py
