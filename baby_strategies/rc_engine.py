@@ -29,6 +29,12 @@ class RCLongStrategy:
         self.volume_mult = float(p.get("volume_mult", 1.05))
         self.tp_atr_mult = float(p.get("tp_atr_mult", 2.6))
         self.sl_atr_mult = float(p.get("sl_atr_mult", 1.4))
+        # Confidence model tuning constants.
+        self.base_conf = float(p.get("base_conf", 0.55))
+        self.recovery_conf_mult = float(p.get("recovery_conf_mult", 1.7))
+        self.volume_conf_mult = float(p.get("volume_conf_mult", 0.15))
+        self.max_conf = float(p.get("max_conf", 0.90))
+        self.min_conf = float(p.get("min_conf", 0.55))
 
     @staticmethod
     def _col(df: pd.DataFrame, *names: str) -> pd.Series:
@@ -87,13 +93,16 @@ class RCLongStrategy:
 
         tp = current_price + current_atr * self.tp_atr_mult
         sl = current_price - current_atr * self.sl_atr_mult
-        confidence = min(0.55 + recovery_pct * 1.7 + (vol_ratio - 1.0) * 0.15, 0.90)
+        confidence = min(
+            self.base_conf + recovery_pct * self.recovery_conf_mult + (vol_ratio - 1.0) * self.volume_conf_mult,
+            self.max_conf,
+        )
 
         return [
             Signal(
                 symbol=symbol,
                 direction="BUY",
-                confidence=round(max(confidence, 0.55), 3),
+                confidence=round(max(confidence, self.min_conf), 3),
                 entry_price=round(current_price, 8),
                 take_profit=round(tp, 8),
                 stop_loss=round(sl, 8),

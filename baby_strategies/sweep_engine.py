@@ -26,6 +26,13 @@ class SweepShortStrategy:
         self.sweep_buffer = float(p.get("sweep_buffer", 0.002))
         self.tp_atr_mult = float(p.get("tp_atr_mult", 2.2))
         self.sl_atr_mult = float(p.get("sl_atr_mult", 1.3))
+        # Confidence model tuning constants.
+        self.base_conf = float(p.get("base_conf", 0.58))
+        self.volume_conf_mult = float(p.get("volume_conf_mult", 0.15))
+        self.sweep_conf_scale = float(p.get("sweep_conf_scale", 80.0))
+        self.sweep_conf_cap = float(p.get("sweep_conf_cap", 0.12))
+        self.max_conf = float(p.get("max_conf", 0.93))
+        self.min_conf = float(p.get("min_conf", 0.56))
 
     @staticmethod
     def _col(df: pd.DataFrame, *names: str) -> pd.Series:
@@ -78,13 +85,17 @@ class SweepShortStrategy:
 
         tp = current_close - current_atr * self.tp_atr_mult
         sl = current_close + current_atr * self.sl_atr_mult
-        confidence = min(0.58 + (vol_ratio - 1.0) * 0.15 + min((current_high / prev_swing_high - 1.0) * 80, 0.12), 0.93)
+        sweep_strength = min((current_high / prev_swing_high - 1.0) * self.sweep_conf_scale, self.sweep_conf_cap)
+        confidence = min(
+            self.base_conf + (vol_ratio - 1.0) * self.volume_conf_mult + sweep_strength,
+            self.max_conf,
+        )
 
         return [
             Signal(
                 symbol=symbol,
                 direction="SELL",
-                confidence=round(max(confidence, 0.56), 3),
+                confidence=round(max(confidence, self.min_conf), 3),
                 entry_price=round(current_close, 8),
                 take_profit=round(tp, 8),
                 stop_loss=round(sl, 8),

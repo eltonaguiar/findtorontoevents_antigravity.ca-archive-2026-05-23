@@ -12,6 +12,12 @@ from alpha_engine.antigravity_strategies import (
     ag_sweep_short,
 )
 
+STUB_ENTRY = 100.0
+STUB_LONG_TP = 103.0
+STUB_LONG_SL = 98.5
+STUB_SHORT_TP = 97.0
+STUB_SHORT_SL = 101.5
+
 
 def _market_df(rows: int = 120) -> pd.DataFrame:
     base = [100 + i * 0.25 for i in range(rows)]
@@ -35,9 +41,9 @@ def _inject_strategy_module(monkeypatch, module_name: str, class_name: str, dire
                 {
                     "symbol": symbol,
                     "direction": direction,
-                    "entry_price": 100.0,
-                    "take_profit": 103.0 if direction in ("BUY", "LONG") else 97.0,
-                    "stop_loss": 98.5 if direction in ("BUY", "LONG") else 101.5,
+                    "entry_price": STUB_ENTRY,
+                    "take_profit": STUB_LONG_TP if direction in ("BUY", "LONG") else STUB_SHORT_TP,
+                    "stop_loss": STUB_LONG_SL if direction in ("BUY", "LONG") else STUB_SHORT_SL,
                     "confidence": 0.71,
                     "reason": f"{class_name} stub signal",
                 }
