@@ -103,6 +103,11 @@ _PAPER_ONLY_STRATEGIES = frozenset({
     "st_obv_support_divergence",
     # crypto_mtf_ema_slope_alignment_v1: 9.1% WR n=11
     "crypto_mtf_ema_slope_alignment_v1",
+    # 2026-04-19: GitHub Copilot audit converged with Kimi + Cursor + Claude: high-score/low-PnL
+    # cohort (n=395, total -1911.6%) is dominated by copy_trader_intel/copy_hl_lb_None at n=143
+    # avg -11.34%/trade. copy_hl_lb_None is already RETIRED (hard-block). copy_hl_whale shares
+    # the same copy-trader lineage with no S2/S4 evidence — paper-flag defensively.
+    "copy_hl_whale",
     # 2026-04-19: Kimi Code fact-check — luxalgo_confluence appears in every
     # toxic consensus combo with n>=5. luxalgo_confluence + st_obv_support_divergence
     # = 8.3% WR n=12. See .planning/md_review/script_fact_check_feedback.md.
