@@ -317,6 +317,18 @@ jobs:
         continue-on-error: true
 
       - name: Generate dashboard payload and build HTML
+        env:
+          # 2026-04-18: Flip Phase-1 confidence gate to SHADOW mode to unblock
+          # the 267->12 active-picks collapse. The 0.80 threshold (commit
+          # bdd9ab1ed2) was calibrated on one emitter's confidence distribution
+          # but deployed as a universal CRYPTO filter. Emitters like
+          # copy_trader_highscore (conf maxes at 0.68) and claude_gainer_st
+          # (all conf=0.690) cannot clear 0.80 by design and were 100% wiped
+          # from the dashboard. Shadow mode tags picks with
+          # `_phase1_conf_shadow_reject` instead of dropping them, so we
+          # forward-observe real impact for 48h before a proper per-source
+          # recalibration. See filter-chain investigation in session notes.
+          PHASE1_CONF_GATE_ENABLED: shadow
         run: |
           python -m alpha_engine.score_booster || echo "Score booster warning (non-fatal)"
           python -m audit_trail.dashboard_generator
