@@ -9,50 +9,82 @@
     {
       "type": "PSI_SHIFT",
       "severity": "CRITICAL",
-      "message": "PSI = 0.724 (threshold 0.2) -- prediction distribution has shifted significantly, retrain needed",
-      "timestamp": "2026-04-19T08:32:31.613161+00:00"
+      "message": "PSI = 1.390 (threshold 0.2) -- prediction distribution has shifted significantly, retrain needed",
+      "timestamp": "2026-04-19T09:44:23.419515+00:00"
     },
     {
-      "type": "CONSECUTIVE_LOSSES",
-      "severity": "CRITICAL",
-      "message": "Strategy 'quan_engine_swing' has 17 consecutive losses -- should be auto-paused for 24h (verify risk_controls.py)",
-      "strategy": "quan_engine_swing",
-      "streak": 17,
-      "timestamp": "2026-04-19T08:32:31.632088+00:00"
-    },
-    {
-      "type": "CONSECUTIVE_LOSSES",
-      "severity": "CRITICAL",
-      "message": "Strategy 'quan_engine_position' has 11 consecutive losses -- should be auto-paused for 24h (verify risk_controls.py)",
-      "strategy": "quan_engine_position",
-      "streak": 11,
-      "timestamp": "2026-04-19T08:32:31.632108+00:00"
-    },
-    {
-      "type": "HERDING_BEHAVIOR",
+      "type": "OUT_OF_DISTRIBUTION",
       "severity": "WARNING",
-      "message": "13 consecutive SHORT trades system-wide -- possible herding / directional bias",
-      "direction": "SHORT",
-      "streak": 13,
-      "timestamp": "2026-04-19T08:32:31.632195+00:00"
+      "message": "NQ=F (futures_bb_mean_reversion) is OOD -- 2 features beyond 3.0 sigma, confidence reduced by 0.05",
+      "symbol": "NQ=F",
+      "strategy": "futures_bb_mean_reversion",
+      "timestamp": "2026-04-19T09:44:23.869178+00:00"
+    },
+    {
+      "type": "OUT_OF_DISTRIBUTION",
+      "severity": "WARNING",
+      "message": "RTY=F (futures_bb_mean_reversion) is OOD -- 2 features beyond 3.0 sigma, confidence reduced by 0.05",
+      "symbol": "RTY=F",
+      "strategy": "futures_bb_mean_reversion",
+      "timestamp": "2026-04-19T09:44:23.874875+00:00"
+    },
+    {
+      "type": "OUT_OF_DISTRIBUTION",
+      "severity": "WARNING",
+      "message": "CT=F (futures_bb_mean_reversion) is OOD -- 2 features beyond 3.0 sigma, confidence reduced by 0.05",
+      "symbol": "CT=F",
+      "strategy": "futures_bb_mean_reversion",
+      "timestamp": "2026-04-19T09:44:23.880658+00:00"
+    },
+    {
+      "type": "OUT_OF_DISTRIBUTION",
+      "severity": "WARNING",
+      "message": "SI=F (futures_bb_mean_reversion) is OOD -- 2 features beyond 3.0 sigma, confidence reduced by 0.05",
+      "symbol": "SI=F",
+      "strategy": "futures_bb_mean_reversion",
+      "timestamp": "2026-04-19T09:44:23.886506+00:00"
+    },
+    {
+      "type": "CONSECUTIVE_LOSSES",
+      "severity": "CRITICAL",
+      "message": "Strategy 'quan_engine_swing' has 23 consecutive losses -- should be auto-paused for 24h (verify risk_controls.py)",
+      "strategy": "quan_engine_swing",
+      "streak": 23,
+      "timestamp": "2026-04-19T09:44:23.887017+00:00"
+    },
+    {
+      "type": "CONSECUTIVE_LOSSES",
+      "severity": "CRITICAL",
+      "message": "Strategy 'quan_engine_position' has 14 consecutive losses -- should be auto-paused for 24h (verify risk_controls.py)",
+      "strategy": "quan_engine_position",
+      "streak": 14,
+      "timestamp": "2026-04-19T09:44:23.887102+00:00"
+    },
+    {
+      "type": "CONSECUTIVE_LOSSES",
+      "severity": "CRITICAL",
+      "message": "Strategy 'stochrsi_macd_combo' has 12 consecutive losses -- should be auto-paused for 24h (verify risk_controls.py)",
+      "strategy": "stochrsi_macd_combo",
+      "streak": 12,
+      "timestamp": "2026-04-19T09:44:23.887137+00:00"
     }
   ],
   "summary": {
     "total_alerts": 8,
-    "critical": 3,
-    "warning": 5,
+    "critical": 4,
+    "warning": 4,
     "info": 0,
     "sizing_multiplier": 0.5
   },
   "spc": {
     "status": "NORMAL",
-    "rolling_wr": 0.3,
-    "center_line": 0.2311
+    "rolling_wr": 0.25,
+    "center_line": 0.2953
   },
   "prediction_dist": {
-    "psi": 0.7245,
-    "mean_shift": 0.0066,
-    "current_var": 0.0065
+    "psi": 1.3895,
+    "mean_shift": 0.003,
+    "current_var": 0.0222
   },
-  "updated_at": "2026-04-19T08:32:31.613161+00:00"
+  "updated_at": "2026-04-19T09:44:23.419515+00:00"
 }
