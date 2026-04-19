@@ -23,6 +23,56 @@ We **tread lightly** on adding systems to `BLOCKED_SOURCE_SYSTEMS` or ripping ge
 | 4 — Backtest / WF | Evidence: WR, PF, min trades on **held-out** data | `incubator/backtest_team/`, walk-forward reports |
 | 5 — Hard block | Add to `BLOCKED_SOURCE_SYSTEMS` **only** after rehab fails or legal/TOS mandate | `audit_trail/quality_gates.py` (sync `BLOCKED_SYSTEMS` in `audit_dashboard/template.html`) |
 
+## Automated three-axis autopsy workflow
+
+This workflow operationalises the three-axis autopsy (symbol / direction / timeframe) so demotion decisions rest on reproducible evidence. It exports the `closed_picks` ledger, loops `tools/mutation_analysis.py` over every strategy present, consolidates results into `audit_exports/mutation_report.csv`, and optionally appends deterministic losers to `alpha_engine/strategy_blocklist.py` behind an explicit safeguard flag.
+
+### Step 1 — Export ledger
+
+Export `alpha_engine/data/closed_picks.json` to `audit_exports/closed_picks.csv`. A one-shot Python block (json → csv) is sufficient; no dedicated tool required. Required fields:
+
+```bash
+# Export alpha_engine/data/closed_picks.json → audit_exports/closed_picks.csv
+# Fields: strategy, symbol, direction, entry_ts, exit_ts, entry_price, exit_price, pnl_pct, timeframe
+```
+
+### Step 2 — Run per-strategy autopsy
+
+- Driver script `tools/run_all_mutations.sh` iterates the unique `strategy` values in the exported CSV.
+- For each strategy it invokes:
+
+  ```bash
+  python tools/mutation_analysis.py \
+      --input audit_exports/closed_picks.csv \
+      --strategy <name> \
+      --output audit_exports/mutation_<name>.csv \
+      --min-trades 10
+  ```
+
+- Per-strategy reports are consolidated into a single `audit_exports/mutation_report.csv` for review.
+
+Three-axis grouping applied per strategy:
+
+| Axis | Grouping | Flag condition |
+|---|---|---|
+| Symbol | group by `symbol` | WR < 30% OR avg pnl < -0.5% |
+| Direction | split long vs short | strategy wins only on one side |
+| Timeframe | group by `timeframe` | profitable on only one timeframe — suggest grid or regime-gate on others |
+
+### Step 3 — Optional auto-blocklist append (safeguarded)
+
+- Hard-block candidate criteria: `WR < 0.35 AND avg_pnl_pct < -0.5 AND total_trades >= 10`.
+- Writes the union of existing + candidate pairs back to `alpha_engine/strategy_blocklist.py`, deduplicated.
+- **Safeguard:** this step requires the explicit `--auto-block` flag. Default behaviour is a dry-run that prints candidates only — never mutate the blocklist silently.
+
+### Step 4 — Top-10 quick sanity-check
+
+Sort `audit_exports/mutation_report.csv` by `avg_pnl_pct` ascending and take the head — a one-liner pattern (`sort -t, -k<col> -g | head -10`, or equivalent pandas) surfaces the deepest bleeders for manual triage before any block is applied.
+
+### Integration with escalation ladder
+
+Entries auto-flagged by this workflow must still traverse Stages 2–4 of the escalation ladder (rehabilitation → DNA mutation → backtest/WF) before any Stage-5 hard block, UNLESS the loss pattern is deterministic (WR = 0% on n ≥ 20) — in which case the composite-pair block in `alpha_engine/strategy_blocklist.py::_RETIRED_SYSTEM_STRATEGY_PAIRS` (for example `kimi_signal_tracking/default` on forex, added 2026-04-19) is appropriate without further rehab.
+
 ## When hard block is still appropriate
 
 - Sustained negative edge **after** documented rehab attempts (or explicit user sign-off).
@@ -41,3 +91,13 @@ We **tread lightly** on adding systems to `BLOCKED_SOURCE_SYSTEMS` or ripping ge
 - `TESTING_PROTOCOL.MD` — rehabilitation-first philosophy, §7 stages, inverse precedents.
 - `docs/TRADINGVIEW_MCP_GUIDE.md` — execution automation only.
 - `.claude/skills/tv-paper-trade/SKILL.md` — paper TP/SL discipline.
+
+---
+
+## Review feedback — Cursor agent (2026-04-19)
+
+1. **Dashboard-first RCA:** When a strategy “looks bad,” pull **top_symbols + system** slices from `dashboard_data.json` before mutating — the extensive 2026-04-19 summary shows **misleading asset-class totals** when one combo dominates.
+2. **Evidence base:** Prefer **`closed_picks.json`** for kill/mute decisions; `strategy_performance.json` remains secondary per Strategy Factory v1.1.
+3. **Orthogonality after rehab:** A successful mutation may still be redundant — add a correlation check ([correlation_prune_strategies.py](../baby_strategies/correlation_prune_strategies.py)) before re-promoting.
+4. **Blocklist symmetry:** When removing a block, record **why** (which gate failed vs recovered) in the investigation MD so the same mistake isn’t re-merged via Copilot.
+5. **Cross-link:** [STRATEGY_DISCOVERY_PROTOCOL.md](STRATEGY_DISCOVERY_PROTOCOL.md) for new-template discovery; this doc stays the **rehab vs kill** guide for existing routes.

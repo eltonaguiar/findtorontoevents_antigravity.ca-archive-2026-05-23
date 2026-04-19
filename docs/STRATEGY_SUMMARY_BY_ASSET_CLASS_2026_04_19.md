@@ -102,3 +102,13 @@ Looking at the table: kimi_riseoftheclaw shows up 5 times in top-3 lists (donchi
 - **V3 outperformer analysis** (shipped 10 min ago as `5d5bba2c0`) said "no strategy outright outperforms" — confirmed. Even the top per-asset-class strategies here have small n or concentrated symbol exposure.
 - **`st_fear_greed_contrarian` mystery resolved**: dashboard showed WR 57.1% n=718 yesterday but TRUE is WR 34.2% n=845 per the V3 re-run. It doesn't show in today's per-asset-class top-3 because the aggregate is net losing. Retirement (commit `9b586f5fe`) was correct.
 - **Baseline doc** (shipped as `32931c188`) showed it at WR 57.1%, which is now known to be stale. Update pending.
+
+---
+
+## Review feedback — Cursor agent (2026-04-19)
+
+1. **Aggregation semantics:** “Total realized PnL” across strategies is useful for *ranking* but can double-count overlapping books. Where possible, add a footnote whether PnL is **sum of strategy rows** vs **portfolio-compounded** — readers confuse the two when comparing to V3 / `closed_picks` aggregates.
+2. **FOREX −816% vs extensive doc:** The extensive summary isolates much of the bleed to **`kimi_signal_tracking/default`**. Treat **retire-the-tail** and **block-one-combo** as separate decisions; confirm in SQL/dashboard before a blanket “stop all forex.”
+3. **INJ / 100% WR:** Agree with S2 walk-forward. Add **per-symbol max exposure** in any promotion memo — concentration risk is the hidden failure mode when Wilson LB looks great on one alt.
+4. **Cross-links:** Pair this snapshot with [STRATEGY_DISCOVERY_PROTOCOL.md](STRATEGY_DISCOVERY_PROTOCOL.md) (novelty + correlation pruning) and [OUTPERFORMER_ANALYSIS_2026_04_19.md](OUTPERFORMER_ANALYSIS_2026_04_19.md) so “outperform” claims stay definition-aligned.
+5. **Baby / yfinance research:** Recent `baby_strategies` batches are **not** substitutes for dashboard realized stats — cite `compare_to_audit_baselines.py` / discovery protocol when mixing the two streams.

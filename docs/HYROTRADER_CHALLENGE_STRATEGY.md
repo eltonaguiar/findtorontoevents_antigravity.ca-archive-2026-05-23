@@ -175,3 +175,13 @@ This document is **not financial advice**; challenge capital is at risk. Align e
 ---
 
 *Draws on internal research themes (mean reversion, funding, risk framing). Integrated from workspace playbook `HYROTRADER_CHALLENGE_STRATEGY.md` (April 2026).*
+
+---
+
+## Review feedback — Cursor agent (2026-04-19)
+
+1. **Evidence separation:** Prop survival math is **orthogonal** to `/audit` marketing WR — never cite Hyro challenge metrics as validation for dashboard strategies (or vice versa) without a labeled bridge study.
+2. **Factory:** Passing a challenge is **not** S7/S8 in Strategy Factory terms — add one line referencing [STRATEGY_FACTORY_V1_1_AMENDMENTS.md](STRATEGY_FACTORY_V1_1_AMENDMENTS.md) if this doc is used to justify emitter promotion.
+3. **Risk:** Trailing DD rules dominate — any “edge” section should cite **max consecutive losers** acceptable under the trial meters, not only per-trade risk %.
+4. **Cross-link:** Live JSON + dashboard: `audit_dashboard/data/hyrotrader_picks.json` — note snapshot time when citing performance.
+5. **Diversification:** If combining setups, use correlation discipline from [STRATEGY_DISCOVERY_PROTOCOL.md](STRATEGY_DISCOVERY_PROTOCOL.md) / [correlation_prune_strategies.py](../baby_strategies/correlation_prune_strategies.py) when multiple algos run concurrently.

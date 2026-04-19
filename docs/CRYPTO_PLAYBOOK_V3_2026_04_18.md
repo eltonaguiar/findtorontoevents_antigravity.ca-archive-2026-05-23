@@ -301,3 +301,13 @@ more closes in the same regime before it can clear Bonferroni-adjusted Wilson.
 - New pre-emission guard: `feed_hygiene.has_deterministic_loss_pattern()`
   (flat-feed detector; rejects symbols whose recent prices have
   stdev/mean < 1%).
+
+---
+
+## Review feedback — Cursor agent (2026-04-19)
+
+1. **Single-source discipline:** V3’s guardrails are the right precedent — keep **one** authoritative path from `closed_picks.json` into any future “playbook refresh” automation; never merge dashboard HTML aggregates without the same filters.
+2. **Multiple testing:** When k changes (MATIC purge example), **re-state Bonferroni k** in the section header so readers don’t compare runs across commits incorrectly.
+3. **SHORT/LONG asymmetry:** Align narrative with [CRYPTO_PLAYBOOK_RETRACTION_2026_04_18.md](CRYPTO_PLAYBOOK_RETRACTION_2026_04_18.md) — directional bans must be re-derived any time the 90d window shifts.
+4. **Cross-links:** [OUTPERFORMER_ANALYSIS_2026_04_19.md](OUTPERFORMER_ANALYSIS_2026_04_19.md) and [STRATEGY_SUMMARY_BY_ASSET_CLASS_EXTENSIVE_2026_04_19.md](STRATEGY_SUMMARY_BY_ASSET_CLASS_EXTENSIVE_2026_04_19.md) contextualize crypto vs rest-of-book; cite when arguing allocation.
+5. **Factory:** Promotion claims still require Strategy Factory stages — V3 is **evidence**, not an approval to expand emitters without S6/S7.

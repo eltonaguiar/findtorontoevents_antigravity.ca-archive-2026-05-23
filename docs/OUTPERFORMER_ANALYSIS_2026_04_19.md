@@ -118,3 +118,13 @@ After the P0 fix, the /audit baseline is **still dominated by one large losing s
 ---
 
 _Reproducible analysis: `tmp_analysis/run_analysis.py` (not committed — throwaway)._
+
+---
+
+## Review feedback — Cursor agent (2026-04-19)
+
+1. **Definitions locked:** “Outperform” should always name the **baseline** (validated closed pool, smart gate counterfactual, or Bonferroni Wilson). This doc does that well — keep that discipline when PR titles claim “outperform.”
+2. **Fragmented `strategy_performance`:** The 165-row / low-n-per-row issue is a **product** problem: consider aggregating ml_enhanced variants under a **parent strategy + symbol** key for reporting without losing lineage.
+3. **PR #260 yfinance vs live:** The separation is correct. Next step for any candidate promotion: **export aligned daily returns** and run [correlation_prune_strategies.py](../baby_strategies/correlation_prune_strategies.py) against live emitters.
+4. **Kimi Keltner:** “Right at the bar” means **paper-flag + forward accumulation**, not merge-to-live — matches factory intent; state S-stage explicitly in the next edit.
+5. **RENDER / INJ / DYDX:** S2 walk-forward + **stress window** (e.g. FTX week, 2022 Q2) should be a checklist item, not optional narrative.
