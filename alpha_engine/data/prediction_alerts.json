@@ -1,28 +1,10 @@
 {
   "alerts": [
     {
-      "type": "SPC_INVESTIGATE",
-      "severity": "WARNING",
-      "message": "Rolling WR 0.650 above UCL 0.598 -- possible data leakage or survivorship bias",
-      "timestamp": "2026-04-19T02:06:04.419985+00:00"
-    },
-    {
-      "type": "PREDICTION_DRIFT",
-      "severity": "WARNING",
-      "message": "Mean ml_score shifted by 0.178 (baseline=0.629, current=0.807)",
-      "timestamp": "2026-04-19T02:06:04.419985+00:00"
-    },
-    {
-      "type": "MODEL_FLAT",
-      "severity": "WARNING",
-      "message": "Prediction variance 0.0000 < 0.01 -- model not discriminating between good and bad picks",
-      "timestamp": "2026-04-19T02:06:04.419985+00:00"
-    },
-    {
       "type": "PSI_SHIFT",
       "severity": "CRITICAL",
-      "message": "PSI = 20.697 (threshold 0.2) -- prediction distribution has shifted significantly, retrain needed",
-      "timestamp": "2026-04-19T02:06:04.419985+00:00"
+      "message": "PSI = 0.646 (threshold 0.2) -- prediction distribution has shifted significantly, retrain needed",
+      "timestamp": "2026-04-19T03:32:54.779767+00:00"
     },
     {
       "type": "OUT_OF_DISTRIBUTION",
@@ -30,7 +12,7 @@
       "message": "NQ=F (futures_bb_mean_reversion) is OOD -- 2 features beyond 3.0 sigma, confidence reduced by 0.05",
       "symbol": "NQ=F",
       "strategy": "futures_bb_mean_reversion",
-      "timestamp": "2026-04-19T02:06:04.614682+00:00"
+      "timestamp": "2026-04-19T03:32:55.040266+00:00"
     },
     {
       "type": "OUT_OF_DISTRIBUTION",
@@ -38,7 +20,7 @@
       "message": "RTY=F (futures_bb_mean_reversion) is OOD -- 2 features beyond 3.0 sigma, confidence reduced by 0.05",
       "symbol": "RTY=F",
       "strategy": "futures_bb_mean_reversion",
-      "timestamp": "2026-04-19T02:06:04.619083+00:00"
+      "timestamp": "2026-04-19T03:32:55.045782+00:00"
     },
     {
       "type": "OUT_OF_DISTRIBUTION",
@@ -46,31 +28,15 @@
       "message": "CT=F (futures_bb_mean_reversion) is OOD -- 2 features beyond 3.0 sigma, confidence reduced by 0.05",
       "symbol": "CT=F",
       "strategy": "futures_bb_mean_reversion",
-      "timestamp": "2026-04-19T02:06:04.623451+00:00"
-    },
-    {
-      "type": "OUT_OF_DISTRIBUTION",
-      "severity": "WARNING",
-      "message": "BTCUSDT (copy_hl_lb_None) is OOD -- 2 features beyond 3.0 sigma, confidence reduced by 0.05",
-      "symbol": "BTCUSDT",
-      "strategy": "copy_hl_lb_None",
-      "timestamp": "2026-04-19T02:06:04.653370+00:00"
+      "timestamp": "2026-04-19T03:32:55.051341+00:00"
     },
     {
       "type": "CONSECUTIVE_LOSSES",
       "severity": "CRITICAL",
-      "message": "Strategy 'quan_engine_position' has 11 consecutive losses -- should be auto-paused for 24h (verify risk_controls.py)",
-      "strategy": "quan_engine_position",
-      "streak": 11,
-      "timestamp": "2026-04-19T02:06:05.456942+00:00"
-    },
-    {
-      "type": "CONSECUTIVE_LOSSES",
-      "severity": "CRITICAL",
-      "message": "Strategy 'quan_engine_swing' has 16 consecutive losses -- should be auto-paused for 24h (verify risk_controls.py)",
+      "message": "Strategy 'quan_engine_swing' has 20 consecutive losses -- should be auto-paused for 24h (verify risk_controls.py)",
       "strategy": "quan_engine_swing",
-      "streak": 16,
-      "timestamp": "2026-04-19T02:06:05.456965+00:00"
+      "streak": 20,
+      "timestamp": "2026-04-19T03:32:55.073643+00:00"
     },
     {
       "type": "CONSECUTIVE_LOSSES",
@@ -78,33 +44,25 @@
       "message": "Strategy 'stochrsi_macd_combo' has 12 consecutive losses -- should be auto-paused for 24h (verify risk_controls.py)",
       "strategy": "stochrsi_macd_combo",
       "streak": 12,
-      "timestamp": "2026-04-19T02:06:05.456990+00:00"
-    },
-    {
-      "type": "HERDING_BEHAVIOR",
-      "severity": "WARNING",
-      "message": "13 consecutive SHORT trades system-wide -- possible herding / directional bias",
-      "direction": "SHORT",
-      "streak": 13,
-      "timestamp": "2026-04-19T02:06:05.457799+00:00"
+      "timestamp": "2026-04-19T03:32:55.073677+00:00"
     }
   ],
   "summary": {
-    "total_alerts": 12,
-    "critical": 4,
-    "warning": 8,
+    "total_alerts": 6,
+    "critical": 3,
+    "warning": 3,
     "info": 0,
     "sizing_multiplier": 0.5
   },
   "spc": {
-    "status": "INVESTIGATE",
-    "rolling_wr": 0.65,
-    "center_line": 0.2927
+    "status": "NORMAL",
+    "rolling_wr": 0.2,
+    "center_line": 0.2926
   },
   "prediction_dist": {
-    "psi": 20.6973,
-    "mean_shift": 0.1778,
-    "current_var": 0.0
+    "psi": 0.6461,
+    "mean_shift": 0.0025,
+    "current_var": 0.0132
   },
-  "updated_at": "2026-04-19T02:06:04.419985+00:00"
+  "updated_at": "2026-04-19T03:32:54.779767+00:00"
 }
