@@ -109,3 +109,9 @@ Entries auto-flagged by this workflow must still traverse Stages 2–4 of the es
 3. **Exit-reason analysis is missing from the autopsy.** The three-axis protocol covers symbol/direction/timeframe but not **exit reason**. If 80% of losses are SL hits with R:R ≈ 1:1, the strategy has no positive expectancy regardless of symbol or direction — it's a sizing/SL problem, not a selection problem.
 4. **Correlate with `strategy_performance.json` before investigation.** If a strategy has `total_pnl_pct < -50` and `losses > 100`, run the analyzer before exporting closed picks. The JSON already contains per-symbol PnL and exit reasons — no need to re-derive from CSV.
 5. **Link to correlation guard.** Before any Stage-4 backtest/WF promotion of a rehabilitated strategy, mandate `scripts/strategy_correlation_guard.py` pass. The investigation template should include a "Correlation Check" section.
+
+## Review feedback - GitHub Copilot (2026-04-19)
+
+1. The automated three-axis workflow is strong; keep dry-run as default and treat auto-block as an explicit exception path.
+2. Add exit-reason concentration checks (SL/TP/time-exit mix) before mutation work to separate signal failure from execution failure.
+3. Require a post-rehab correlation check before re-promotion to avoid reinstating redundant exposure.

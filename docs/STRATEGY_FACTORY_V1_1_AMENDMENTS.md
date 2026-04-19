@@ -198,3 +198,9 @@ Any PR that modifies `alpha_engine/strategy_validation_gate.py` requires:
 4. **S5 Tiny Live: the data hash firebreak is excellent.** Reinforce it with a concrete example: "If backtest was on Binance BTCUSDT 1h spot and live feed is Binance BTCUSDT perpetual, schema matches but funding-rate mechanics differ — halt and re-validate."
 5. **Rename S0-S3 to "pre-filter stages" and S4-S6 to "promotion stages."** The v1.1 doc mentions this rename in §4 but doesn't apply it throughout the tables. Do the rename — it's load-bearing vocabulary that prevents process theatre.
 
+
+## Review feedback - GitHub Copilot (2026-04-19)
+
+1. S0.5 and live hash-firebreak are the strongest additions; keep both mandatory for any promotion path.
+2. Add one compact "failure mode" table mapping each gate to common false positives/negatives.
+3. Link amendment decisions to concrete implementation tickets so v1.1 remains executable, not aspirational.

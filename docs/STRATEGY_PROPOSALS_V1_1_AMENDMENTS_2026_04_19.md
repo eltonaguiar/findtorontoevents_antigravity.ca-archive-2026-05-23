@@ -169,3 +169,9 @@ Proceed with CR-1 S1 backtest work when you authorize.
 3. **ETF-1 paper-flag:** The checklist in §12 is right — add **owner + date closed** when the blocklist entry ships so the item does not linger open.
 4. **Orthogonality:** v1.1 mandates dependency checks — name **`correlation_prune_strategies.py`** (or portfolio covariance cap) as the mechanical implementation for Tier 4 ensembles.
 5. **Green light caveat:** “Approve to proceed” applies to **research execution**, not live routing — restate S-stage ceiling in one sentence for newcomers.
+
+## Review feedback - GitHub Copilot (2026-04-19)
+
+1. The demotions are well justified; keep a "why demoted" index in one place for future auditability.
+2. Pin one authoritative transaction-cost table and reference it from all related docs to avoid drift.
+3. Add a single sentence in each section clarifying "research approval" versus "live approval".

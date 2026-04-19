@@ -359,3 +359,9 @@ Brief working definitions for terms used throughout this doc. All quantities are
 - **Information Ratio (IR):** (mean strategy return − mean benchmark return) / standard deviation of (strategy − benchmark) return series (tracking error), annualized by √252.
 - **One-sided binomial test at α=0.05:** reject H0 (WR ≤ p0) when P(X ≥ k | n, p0) < 0.05, where X ~ Binomial(n, p0), k = observed wins, p0 = null WR (usually 0.50). Used as the unified kill-switch criterion across all hypotheses.
 - **Pearson ρ (trade-level returns):** correlation coefficient ρ_{A,B} = cov(r_A, r_B) / (σ_A · σ_B), where r_A and r_B are trade-level return vectors aligned by trade close date (padded with 0 on non-trading dates for the other strategy). Used for the S1 early orthogonality gate.
+
+## Review feedback - GitHub Copilot (2026-04-19)
+
+1. Keep S0 proposal quality high by requiring one-line falsification criteria that can fail in under 30 days when possible.
+2. Add expected correlation bands for each proposal family to reduce duplicate hypothesis intake.
+3. Include a minimal data-latency checklist in every proposal handoff to block accidental lookahead bias.

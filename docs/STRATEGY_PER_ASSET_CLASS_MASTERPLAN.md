@@ -615,3 +615,9 @@ Testing: 3/7 (on track for Week 12-16)
 3. **Forex row:** “F_SHORT_Only_Contrarian n=13” conflicts with later **forex rehab** narrative in 2026-04-19 summaries — refresh forex chapter after `kimi_signal_tracking` isolation fix is confirmed.
 4. **Discovery:** Use [STRATEGY_DISCOVERY_PROTOCOL.md](STRATEGY_DISCOVERY_PROTOCOL.md) for new per-class hypotheses; this masterplan is the **coverage target**, not the research method.
 5. **Bonds / futures:** Keep “data desert” language consistent with [STRATEGY_SUMMARY_BY_ASSET_CLASS_2026_04_19.md](STRATEGY_SUMMARY_BY_ASSET_CLASS_2026_04_19.md) — small n means **no promotion**, not “build more untested strategies.”
+
+## Review feedback - GitHub Copilot (2026-04-19)
+
+1. Update historical "proven" labels regularly against current closed-pick evidence to avoid stale confidence.
+2. Add explicit dependencies (data feed, symbol mapping, workflow owner) per asset-class plan row.
+3. Attach a "next validation checkpoint" date for each asset class so the plan remains execution-oriented.

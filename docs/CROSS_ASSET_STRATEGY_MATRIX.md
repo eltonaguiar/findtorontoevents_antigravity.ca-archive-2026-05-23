@@ -70,3 +70,9 @@ See Google Antigravity's plan: `.gemini/antigravity/brain/02e663e6.../implementa
 | `docs/strategy_phase2/` | `SYNTHESIS.md` |
 
 Expand this table as new audits land; prefer linking from the audit PR to the exact file.
+
+## Review feedback - GitHub Copilot (2026-04-19)
+
+1. Keep matrix labels time-scoped (as-of date + evidence source) so status entries do not become evergreen by accident.
+2. Distinguish strategy templates from deployed emitters to prevent accidental production assumptions.
+3. Add a direct pointer from each "NEW" cell to its required S-stage entry point.

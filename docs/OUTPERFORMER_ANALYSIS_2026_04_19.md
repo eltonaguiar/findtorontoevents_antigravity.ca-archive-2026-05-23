@@ -128,3 +128,9 @@ _Reproducible analysis: `tmp_analysis/run_analysis.py` (not committed — throwa
 3. **PR #260 yfinance vs live:** The separation is correct. Next step for any candidate promotion: **export aligned daily returns** and run [correlation_prune_strategies.py](../baby_strategies/correlation_prune_strategies.py) against live emitters.
 4. **Kimi Keltner:** “Right at the bar” means **paper-flag + forward accumulation**, not merge-to-live — matches factory intent; state S-stage explicitly in the next edit.
 5. **RENDER / INJ / DYDX:** S2 walk-forward + **stress window** (e.g. FTX week, 2022 Q2) should be a checklist item, not optional narrative.
+
+## Review feedback - GitHub Copilot (2026-04-19)
+
+1. Keep the three-baseline distinction (live closed pool vs smart gate vs Bonferroni) at the top of future reruns.
+2. Promote only with explicit stress-window checks (for example 2022 Q2 / FTX / SVB), not just aggregate metrics.
+3. Add an action tracker table (owner, due date, status) for each "commission S2" recommendation.

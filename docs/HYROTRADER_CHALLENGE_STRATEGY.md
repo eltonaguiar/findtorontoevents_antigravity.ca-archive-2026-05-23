@@ -185,3 +185,9 @@ This document is **not financial advice**; challenge capital is at risk. Align e
 3. **Risk:** Trailing DD rules dominate — any “edge” section should cite **max consecutive losers** acceptable under the trial meters, not only per-trade risk %.
 4. **Cross-link:** Live JSON + dashboard: `audit_dashboard/data/hyrotrader_picks.json` — note snapshot time when citing performance.
 5. **Diversification:** If combining setups, use correlation discipline from [STRATEGY_DISCOVERY_PROTOCOL.md](STRATEGY_DISCOVERY_PROTOCOL.md) / [correlation_prune_strategies.py](../baby_strategies/correlation_prune_strategies.py) when multiple algos run concurrently.
+
+## Review feedback - GitHub Copilot (2026-04-19)
+
+1. Keep challenge framing explicitly separate from Strategy Factory promotion status to avoid policy conflicts.
+2. Add a pre-session checklist item to verify current challenge rules (targets, trailing DD, minimum days) before execution.
+3. Track realized R-multiple distribution, not only hit rate, because trailing-DD survival depends on loss geometry.

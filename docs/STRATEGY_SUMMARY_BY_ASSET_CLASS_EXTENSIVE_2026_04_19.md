@@ -219,3 +219,9 @@ Passing Wilson 95% LB > 50% AND avg_pnl > 0:
 3. **super_signals consensus:** If consensus underperforms constituents, treat it as a **gating bug** (weights, eligibility, or timing), not a strategy — add a short RCA section when someone picks this up.
 4. **Bond pipeline:** “n too small” may be **product** (few bond tickers) or **instrumentation** — split the hypothesis before investing in new bond strategies.
 5. **Discovery workflow:** Align operational next steps with [STRATEGY_DISCOVERY_PROTOCOL.md](STRATEGY_DISCOVERY_PROTOCOL.md) (cost table, OOS holdout, correlation CSV).
+
+## Review feedback - GitHub Copilot (2026-04-19)
+
+1. The forex isolation finding is high-value; keep it as a recurring "single-point-failure" section in future snapshots.
+2. Add one reproducibility line per critical claim: exact filter tuple (system, strategy, asset class, date window).
+3. Before escalating top candidates to S2 spend, require a novelty/correlation check to avoid paying for redundant curves.

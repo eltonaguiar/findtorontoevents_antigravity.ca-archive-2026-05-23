@@ -120,3 +120,9 @@ Looking at the table: kimi_riseoftheclaw shows up 5 times in top-3 lists (donchi
 3. **Add deterministic-loss exception to kill criteria.** Any strategy-symbol pair with n ≥ 20 and WR = 0% should bypass rehab and go straight to `BLOCKED_STRATEGY_SYMBOL_PAIRS`. This is not noise — it's structural mismatch (MATIC pattern).
 4. **Equity top-3 has config drift.** `fast_stocks_competition/Breakout Momentum` (0% WR, −16%) vs `stocks_competition/Breakout Momentum` (53.2% WR, +49.7%) on identical strategy name suggests parameter or data-source divergence. Before promoting equity strategies, audit for name collisions.
 5. **Correlation guard mandate.** Before any S4 promotion (per `STRATEGY_FACTORY_V1_PROPOSAL.md`), run `scripts/strategy_correlation_guard.py --candidate <strategy> --threshold 0.30`. This prevents rehab from accidentally cloning existing factor exposure.
+
+## Review feedback - GitHub Copilot (2026-04-19)
+
+1. Keep the top-line table, but mark whether totals are strategy-row sums or portfolio-compounded to prevent over-reading headline PnL.
+2. Add a standing check that any severe class-level drawdown (like FOREX) is decomposed into top contributor combos before class-wide policy changes.
+3. Tie every "candidate" callout to an explicit S-stage ceiling (for example: "S2 requested", "paper-only") so readers do not infer live approval.

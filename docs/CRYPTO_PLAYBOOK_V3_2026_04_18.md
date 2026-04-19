@@ -311,3 +311,9 @@ more closes in the same regime before it can clear Bonferroni-adjusted Wilson.
 3. **SHORT/LONG asymmetry:** Align narrative with [CRYPTO_PLAYBOOK_RETRACTION_2026_04_18.md](CRYPTO_PLAYBOOK_RETRACTION_2026_04_18.md) — directional bans must be re-derived any time the 90d window shifts.
 4. **Cross-links:** [OUTPERFORMER_ANALYSIS_2026_04_19.md](OUTPERFORMER_ANALYSIS_2026_04_19.md) and [STRATEGY_SUMMARY_BY_ASSET_CLASS_EXTENSIVE_2026_04_19.md](STRATEGY_SUMMARY_BY_ASSET_CLASS_EXTENSIVE_2026_04_19.md) contextualize crypto vs rest-of-book; cite when arguing allocation.
 5. **Factory:** Promotion claims still require Strategy Factory stages — V3 is **evidence**, not an approval to expand emitters without S6/S7.
+
+## Review feedback - GitHub Copilot (2026-04-19)
+
+1. Preserve single-source discipline (`closed_picks.json`) as non-negotiable in every future playbook refresh.
+2. Keep Bonferroni k visible in each results section to prevent accidental cross-run misinterpretation.
+3. Continue treating directional tilts as conditional and revocable, not permanent doctrine.

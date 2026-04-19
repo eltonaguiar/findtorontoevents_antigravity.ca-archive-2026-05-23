@@ -123,3 +123,9 @@ Given that EMA Stack dominates on PnL while Keltner (wider channel) provides the
 3. **Diversification claim:** Decorrelation of drawdowns should be shown with a **correlation matrix of strategy daily returns**, not only narrative ([correlation_prune_strategies.py](../baby_strategies/correlation_prune_strategies.py)).
 4. **Promotion path:** Align any “deploy” language with Strategy Factory S-stages and [STRATEGY_LIFECYCLE_POLICY.md](STRATEGY_LIFECYCLE_POLICY.md).
 5. **Label:** Rename or banner this file as **historical backtest artifact (2026-03-24)** if still linked from dashboards to avoid confusion with live scorecards.
+
+## Review feedback - GitHub Copilot (2026-04-19)
+
+1. The portfolio section should include out-of-sample and cost-adjusted caveats near every Sharpe-heavy claim.
+2. Add concentration caps by symbol and strategy family to avoid pseudo-diversification.
+3. Convert "expected" metrics into scenario bands (base/stress/adverse) before any live allocation decisions.

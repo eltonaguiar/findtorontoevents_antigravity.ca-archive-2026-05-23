@@ -93,3 +93,9 @@ The +$500 profit target is **not reachable** with negative expectancy. Likely te
 3. **ml_enhanced cluster:** The “one bet dressed as six” point pairs directly with **orthogonality** reviews in [STRATEGY_FACTORY_V1_1_AMENDMENTS.md](STRATEGY_FACTORY_V1_1_AMENDMENTS.md) — use the same vocabulary in ensemble design reviews.
 4. **Restatement:** V3 playbook is the valid successor — ensure README / `docs/RECENT.md` point to V3, not V1 filenames.
 5. **Discovery:** New crypto templates still go through [STRATEGY_DISCOVERY_PROTOCOL.md](STRATEGY_DISCOVERY_PROTOCOL.md); retraction doesn’t lower the bar for *new* claims, it raises evidence hygiene.
+
+## Review feedback - GitHub Copilot (2026-04-19)
+
+1. Keep this retraction linked prominently from any successor playbook to preserve analytical lineage.
+2. Add a short "retraction trigger checklist" so future corrections can be issued faster and consistently.
+3. Pair every retraction claim with reproducible query notes to reduce re-litigation overhead.

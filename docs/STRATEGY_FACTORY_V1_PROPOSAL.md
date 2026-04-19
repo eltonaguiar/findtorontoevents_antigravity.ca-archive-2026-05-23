@@ -236,3 +236,9 @@ If none of these targets hit in 90 days, the answer is "markets are currently to
 3. **Multi-Asset Pyramid data is stale.** Tier 2 claims "Current realized edge is strongest in non-crypto classes (ETFs 48.6%, Equities 52%)" but today's dashboard shows CRYPTO +108% and EQUITY +110% — crypto is competitive. The commodity/bond numbers are too sparse to claim any edge. Update the pyramid preamble with 2026-04-19 data.
 4. **S0 hypothesis doc should cite asset-class-specific cost models.** The factory references realistic fees but doesn't specify per-asset-class assumptions. Cite the table from `scripts/strategy_correlation_guard.py` documentation: crypto 0.34%, forex 0.06%, equity 0.08%, commodity futures 0.36%.
 5. **Promotion ladder needs a "data desert" exception.** For asset classes with <100 total resolved trades (commodity: 250, bond: 12), S4-S7 thresholds are statistically meaningless. Add a footnote: "Asset classes with <100 resolved trades across all strategies are ineligible for full promotion until data depth improves. Sandbox-only deployment."
+
+## Review feedback - GitHub Copilot (2026-04-19)
+
+1. Keep the ladder strict, but track cycle time per stage so process health is measurable (not just pass/fail).
+2. Distinguish ensemble-internal correlation limits from library-wide novelty limits in one explicit policy paragraph.
+3. Add a required-check list for CI wiring so Strategy Factory cannot be bypassed as documentation-only.

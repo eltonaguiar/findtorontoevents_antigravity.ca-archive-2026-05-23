@@ -143,3 +143,9 @@
 3. **Discovery protocol:** Link [STRATEGY_DISCOVERY_PROTOCOL.md](STRATEGY_DISCOVERY_PROTOCOL.md) for **novelty + correlation pruning + cost tables** when generating *new* templates; v1 JSON describes the engine, not the research sweep.
 4. **Evidence discipline:** Reinforce “no live claims from IS backtest alone” — same sentence as Strategy Factory v1.1; newcomers land here first via search.
 5. **Tooling:** Add optional row: `baby_strategies/correlation_prune_strategies.py` under “How this connects to the repo” once return-export plumbing exists.
+
+## Review feedback - GitHub Copilot (2026-04-19)
+
+1. The JSON methodology is clear; add a brief "minimum viable artifact" list per stage for easier compliance reviews.
+2. Keep regime and cost assumptions versioned with dates so historical backtest comparisons stay interpretable.
+3. Add a short caution on concentrated symbol wins to prevent over-allocation from narrow high-WR pockets.

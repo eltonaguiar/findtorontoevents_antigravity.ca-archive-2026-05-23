@@ -221,3 +221,9 @@ Killed strategies don't generate forward data, so once disabled they cannot prov
 3. **Correlation guard before Step 2 promotion.** The policy already cites `correlation_prune_strategies.py` in Cursor's feedback. Reinforce this: **no mutation or inverse strategy may enter SANDBOX without passing `scripts/strategy_correlation_guard.py --threshold 0.30` against all validated strategies.** Rehabilitation can accidentally clone existing factors.
 4. **Auto-demote at S7: add "live data hash firebreak" check.** The factory v1.1 amendments introduced a live-vs-backtest data hash check. The lifecycle policy should reference this: if live data schema/venue changes (e.g., BTCUSDT → BTC-PERP), auto-freeze until S1-S3 are re-run on the new data.
 5. **Extension cap: log reason for extension.** The policy already has the one-additional-180-day-window rule. Add a requirement that the investigation MD must state **why** the initial matrix was inconclusive (regime gap? symbol gap? timeframe gap?) to prevent endless retry loops.
+
+## Review feedback - GitHub Copilot (2026-04-19)
+
+1. The backtest -> mutate -> disable order is solid; add default SLA windows per step to prevent policy stalls.
+2. Require any disable recommendation to include a counterfactual (what was attempted and why it failed).
+3. Include a monthly reinjection review cadence summary in the policy so reversibility is operationalized.
