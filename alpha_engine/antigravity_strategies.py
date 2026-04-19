@@ -678,6 +678,105 @@ def ag_vt_restatement_short(data: dict, context: dict = None) -> list[dict]:
 
 
 # ---------------------------------------------------------------------------
+# 14. ARE_LONG (Accumulation Reclaim Expansion)
+# ---------------------------------------------------------------------------
+def ag_are_long(data: dict, context: dict = None) -> list[dict]:
+    """Antigravity ARE_LONG adapter."""
+    try:
+        from baby_strategies.are_engine import ARELongStrategy
+    except ImportError:
+        return []
+
+    strategy = ARELongStrategy()
+    results = []
+    for sym, df in data.items():
+        if not isinstance(df, pd.DataFrame) or len(df) < 60:
+            continue
+        sym_upper = sym.upper()
+        if not any(
+            c in sym_upper
+            for c in ["BTC", "ETH", "SOL", "BNB", "XRP", "ADA", "AVAX", "LINK", "DOT", "DOGE"]
+        ):
+            continue
+        try:
+            signals = strategy.generate_signals(df, symbol=sym)
+            for sig in signals:
+                d = _signal_to_dict(sig, "ag_are_long", "crypto")
+                if d:
+                    d["symbol"] = sym
+                    results.append(d)
+        except Exception:
+            continue
+    return results
+
+
+# ---------------------------------------------------------------------------
+# 15. RC_LONG (Recovery Continuation)
+# ---------------------------------------------------------------------------
+def ag_rc_long(data: dict, context: dict = None) -> list[dict]:
+    """Antigravity RC_LONG adapter."""
+    try:
+        from baby_strategies.rc_engine import RCLongStrategy
+    except ImportError:
+        return []
+
+    strategy = RCLongStrategy()
+    results = []
+    for sym, df in data.items():
+        if not isinstance(df, pd.DataFrame) or len(df) < 60:
+            continue
+        sym_upper = sym.upper()
+        if not any(
+            c in sym_upper
+            for c in ["BTC", "ETH", "SOL", "BNB", "XRP", "ADA", "AVAX", "LINK", "DOT", "DOGE"]
+        ):
+            continue
+        try:
+            signals = strategy.generate_signals(df, symbol=sym)
+            for sig in signals:
+                d = _signal_to_dict(sig, "ag_rc_long", "crypto")
+                if d:
+                    d["symbol"] = sym
+                    results.append(d)
+        except Exception:
+            continue
+    return results
+
+
+# ---------------------------------------------------------------------------
+# 16. SWEEP_SHORT (Liquidity Sweep Rejection)
+# ---------------------------------------------------------------------------
+def ag_sweep_short(data: dict, context: dict = None) -> list[dict]:
+    """Antigravity SWEEP_SHORT adapter."""
+    try:
+        from baby_strategies.sweep_engine import SweepShortStrategy
+    except ImportError:
+        return []
+
+    strategy = SweepShortStrategy()
+    results = []
+    for sym, df in data.items():
+        if not isinstance(df, pd.DataFrame) or len(df) < 60:
+            continue
+        sym_upper = sym.upper()
+        if not any(
+            c in sym_upper
+            for c in ["BTC", "ETH", "SOL", "BNB", "XRP", "ADA", "AVAX", "LINK", "DOT", "DOGE"]
+        ):
+            continue
+        try:
+            signals = strategy.generate_signals(df, symbol=sym)
+            for sig in signals:
+                d = _signal_to_dict(sig, "ag_sweep_short", "crypto")
+                if d:
+                    d["symbol"] = sym
+                    results.append(d)
+        except Exception:
+            continue
+    return results
+
+
+# ---------------------------------------------------------------------------
 # Export dict for scanner registration
 # ---------------------------------------------------------------------------
 ANTIGRAVITY_STRATEGIES = {
@@ -696,4 +795,7 @@ ANTIGRAVITY_STRATEGIES = {
     "ag_vt_thematic_etf_momentum": ag_vt_thematic_etf_momentum,
     "ag_vt_stat_arb_gdx_slv": ag_vt_stat_arb_gdx_slv,
     "ag_vt_restatement_short": ag_vt_restatement_short,
+    "ag_are_long": ag_are_long,
+    "ag_rc_long": ag_rc_long,
+    "ag_sweep_short": ag_sweep_short,
 }

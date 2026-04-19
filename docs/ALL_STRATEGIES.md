@@ -548,7 +548,7 @@ This document is the **single source of truth** for every trading strategy in th
 
 ---
 
-## 6p. Alpha Engine — Antigravity Strategies (4)
+## 6p. Alpha Engine — Antigravity Strategies (7)
 
 **Location:** `alpha_engine/antigravity_strategies.py`
 **Added:** 2026-03 | Antigravity portfolio core strategies
@@ -559,6 +559,9 @@ This document is the **single source of truth** for every trading strategy in th
 | 2 | `ag_liquidation_cascade_contrarian` | Antigravity liquidation cascade contrarian |
 | 3 | `ag_regime_sentinel_composite` | Antigravity regime sentinel composite |
 | 4 | `ag_rsi_pairs_arbitrage` | Antigravity RSI pairs arbitrage |
+| 5 | `ag_are_long` | Antigravity accumulation reclaim expansion long |
+| 6 | `ag_rc_long` | Antigravity recovery continuation long |
+| 7 | `ag_sweep_short` | Antigravity liquidity sweep rejection short |
 
 ---
 

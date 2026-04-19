@@ -588,6 +588,9 @@ STRATEGY_TYPES: dict[str, str] = {
     "ag_liquidation_cascade_contrarian": "momentum",
     "ag_regime_sentinel_composite": "regime_filter",
     "ag_rsi_pairs_arbitrage": "mean_reversion",
+    "ag_are_long": "trend_following",
+    "ag_rc_long": "momentum",
+    "ag_sweep_short": "mean_reversion",
 
     # Cross-Sectional Reversal (contrarian -- profits when momentum fails)
     "cross_sectional_reversal": "mean_reversion",

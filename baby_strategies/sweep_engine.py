@@ -1,0 +1,96 @@
+from dataclasses import dataclass
+from typing import Dict, List, Optional
+
+import pandas as pd
+
+
+@dataclass
+class Signal:
+    symbol: str
+    direction: str
+    confidence: float
+    entry_price: float
+    take_profit: float
+    stop_loss: float
+    reason: str
+
+
+class SweepShortStrategy:
+    """SWEEP_SHORT: liquidity sweep above swing highs then rejection."""
+
+    def __init__(self, params: Optional[Dict] = None):
+        p = params or {}
+        self.swing_lookback = int(p.get("swing_lookback", 20))
+        self.volume_window = int(p.get("volume_window", 20))
+        self.volume_mult = float(p.get("volume_mult", 1.1))
+        self.sweep_buffer = float(p.get("sweep_buffer", 0.002))
+        self.tp_atr_mult = float(p.get("tp_atr_mult", 2.2))
+        self.sl_atr_mult = float(p.get("sl_atr_mult", 1.3))
+
+    @staticmethod
+    def _col(df: pd.DataFrame, *names: str) -> pd.Series:
+        for n in names:
+            if n in df.columns:
+                return df[n].astype(float)
+        raise KeyError(f"Missing required columns: {names}")
+
+    @staticmethod
+    def _atr(high: pd.Series, low: pd.Series, close: pd.Series, period: int = 14) -> pd.Series:
+        tr = pd.concat(
+            [high - low, (high - close.shift()).abs(), (low - close.shift()).abs()],
+            axis=1,
+        ).max(axis=1)
+        return tr.rolling(period, min_periods=1).mean()
+
+    def generate_signals(self, data: pd.DataFrame, symbol: str = "BTCUSDT") -> List[Signal]:
+        min_bars = max(self.swing_lookback + 3, self.volume_window + 3, 60)
+        if not isinstance(data, pd.DataFrame) or len(data) < min_bars:
+            return []
+
+        open_ = self._col(data, "open", "Open")
+        close = self._col(data, "close", "Close")
+        high = self._col(data, "high", "High")
+        low = self._col(data, "low", "Low")
+        volume = self._col(data, "volume", "Volume")
+
+        ema21 = close.ewm(span=21, adjust=False).mean()
+        ema55 = close.ewm(span=55, adjust=False).mean()
+        atr = self._atr(high, low, close)
+        vol_ma = volume.rolling(self.volume_window).mean()
+
+        i = len(close) - 1
+        prev_swing_high = float(high.iloc[max(0, i - self.swing_lookback) : i].max())
+        current_high = float(high.iloc[i])
+        current_close = float(close.iloc[i])
+        current_open = float(open_.iloc[i])
+        current_atr = float(atr.iloc[i])
+        if current_atr <= 0:
+            return []
+
+        sweep_ok = current_high > prev_swing_high * (1 + self.sweep_buffer)
+        rejection_ok = current_close < prev_swing_high and current_close < current_open
+        trend_ok = float(ema21.iloc[i]) < float(ema55.iloc[i]) or current_close < float(ema21.iloc[i])
+        vol_ratio = float(volume.iloc[i]) / max(float(vol_ma.iloc[i]), 1e-9)
+        volume_ok = vol_ratio >= self.volume_mult
+
+        if not (sweep_ok and rejection_ok and trend_ok and volume_ok):
+            return []
+
+        tp = current_close - current_atr * self.tp_atr_mult
+        sl = current_close + current_atr * self.sl_atr_mult
+        confidence = min(0.58 + (vol_ratio - 1.0) * 0.15 + min((current_high / prev_swing_high - 1.0) * 80, 0.12), 0.93)
+
+        return [
+            Signal(
+                symbol=symbol,
+                direction="SELL",
+                confidence=round(max(confidence, 0.56), 3),
+                entry_price=round(current_close, 8),
+                take_profit=round(tp, 8),
+                stop_loss=round(sl, 8),
+                reason=(
+                    f"SWEEP_SHORT swept {prev_swing_high:.4f} then rejected; "
+                    f"vol={vol_ratio:.2f}x"
+                ),
+            )
+        ]

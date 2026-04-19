@@ -1677,6 +1677,9 @@ STRATEGY_FAMILIES: dict[str, str] = {
     "ag_vt_adx_rsi2_etf":                   "momentum",
     "ag_vt_adx_rsi2_equity":                "momentum",
     "ag_vt_restatement_short": "sentiment",
+    "ag_are_long":                          "trend",
+    "ag_rc_long":                           "momentum",
+    "ag_sweep_short":                       "mean_reversion",
 
 
     # -----------------------------------------------------------------------
