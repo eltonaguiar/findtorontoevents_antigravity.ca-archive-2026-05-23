@@ -1,22 +1,30 @@
 {
-  "generated_at": "2026-04-19T14:57:30.310970+00:00",
+  "generated_at": "2026-04-19T20:51:59.304368+00:00",
   "regime": "CHOPPY",
   "version": "1.0",
   "filter_system": "strong_signals_6filter_v1",
   "filter_stats": {
-    "input": 30,
+    "input": 36,
     "regime_blocked": 0,
     "regime_penalized": 0,
-    "rr_blocked": 0,
+    "rr_blocked": 1,
     "strategy_blocked": 1,
-    "confidence_blocked": 9,
+    "confidence_blocked": 12,
     "banned_blocked": 0,
-    "volume_blocked": 1,
+    "volume_blocked": 0,
     "volume_penalized": 0,
-    "correlation_blocked": 3,
-    "passed": 16
+    "correlation_blocked": 7,
+    "passed": 15
   },
   "strategy_stats_summary": {
+    "forex_rsi2_mean_reversion": {
+      "total": 5,
+      "wr": 0.4
+    },
+    "macd_crossover": {
+      "total": 10,
+      "wr": 0.9
+    },
     "ml_enhanced_BNBUSDT_15m_B_lightgbm": {
       "total": 19,
       "wr": 0.895
@@ -47,7 +55,7 @@
     },
     "ml_enhanced_ADAUSDT_15m_B_lightgbm": {
       "total": 22,
-      "wr": 0.636
+      "wr": 0.682
     },
     "ml_enhanced_RENDERUSDT_1h_D_ensemble_stack": {
       "total": 32,
@@ -90,7 +98,7 @@
       "wr": 1.0
     }
   },
-  "total_strong": 16,
+  "total_strong": 15,
   "picks": [
     {
       "id": "ml_enhanced_RENDERUSDT_1h_D_ensemble_stack::RENDERUSDT::2026-04-19",
@@ -114,9 +122,9 @@
       "status": "OPEN",
       "mfe": 0,
       "mae": 0,
-      "high_water_mark": 1.807,
-      "current_price": 1.807,
-      "unrealized_pnl_pct": 0.010626,
+      "high_water_mark": 1.788,
+      "current_price": 1.752,
+      "unrealized_pnl_pct": -0.020134,
       "hold_days": 0,
       "created_at": "2026-04-19T12:22:09.426822+00:00",
       "confluence_score": 1.0,
@@ -127,11 +135,11 @@
       "forward_status": "insufficient_data (0/15 trades)",
       "forward_trades": 0,
       "forward_wr": 0.0,
-      "last_checked": "2026-04-19T14:57:07.633349+00:00",
+      "last_checked": "2026-04-19T20:51:36.897954+00:00",
       "elite_score": 85,
       "elite_breakdown": {
         "forward_wr": 6.5,
-        "_forward_wr_raw": 0.6585,
+        "_forward_wr_raw": 0.6667,
         "_forward_wr_pre_concentration": 26,
         "forward_pnl": 3,
         "_forward_pnl_raw": 0,
@@ -151,7 +159,7 @@
       "ml_composite_score": 35.5,
       "ml_composite_breakdown": {
         "forward_wr": 6.5,
-        "_forward_wr_raw": 0.6585,
+        "_forward_wr_raw": 0.6667,
         "_forward_wr_pre_concentration": 26,
         "forward_pnl": 3,
         "_forward_pnl_raw": 0,
@@ -168,17 +176,17 @@
         "_strategy_concentration_multiplier": 0.25
       },
       "ml_composite_grade": "D",
-      "method_a_score": 68,
+      "method_a_score": 66,
       "method_a_grade": "B",
       "strategy_top_symbol": "RENDERUSDT",
       "strategy_top_symbol_pnl_pct": 100.0,
       "strategy_distinct_symbols": 1,
-      "strategy_concentration_warning": "WARNING: 100.0% of total PnL comes from RENDERUSDT. Removing RENDERUSDT changes strategy PnL from +1.4% to +0.0%.",
+      "strategy_concentration_warning": "WARNING: 100.0% of total PnL comes from RENDERUSDT. Removing RENDERUSDT changes strategy PnL from +1.7% to +0.0%.",
       "strategy_concentration_risk": "HIGH",
       "strategy_concentration_penalty": -15,
-      "pnl_pct": 1.0626,
-      "tp_progress_pct": 29.57,
-      "sl_progress_pct": 0,
+      "pnl_pct": -2.0134,
+      "tp_progress_pct": 0,
+      "sl_progress_pct": 78.44,
       "mc_verified": true,
       "mc_note": "Monte Carlo verified edge (93% profitable sims)",
       "strong_score": 43,
@@ -235,6 +243,100 @@
       ]
     },
     {
+      "id": "pm_consensus_XRPUSDT_202604192051",
+      "strategy": "prediction_market_consensus",
+      "symbol": "XRPUSDT",
+      "category": "crypto",
+      "signal_type": "SELL",
+      "direction": "SHORT",
+      "entry_price": 1.4126,
+      "entry_date": "2026-04-19",
+      "take_profit": 1.377285,
+      "stop_loss": 1.433789,
+      "confidence": 0.786,
+      "ml_score": null,
+      "status": "OPEN",
+      "source_system": "prediction_market_agents",
+      "source": "prediction_market_agents",
+      "consensus_data": {
+        "score": 0.2945,
+        "num_sources": 2,
+        "sources": [
+          "kalshi_signal_agent",
+          "polymarket_prediction"
+        ],
+        "high_conviction": false,
+        "long_score": 0,
+        "short_score": 0.2945
+      },
+      "whale_data": null,
+      "momentum_data": null,
+      "kalshi_data": null,
+      "reason": "Prediction market consensus: 2 sources agree SHORT XRPUSDT (score: 0.29, moderate). Sources: kalshi_signal_agent, polymarket_prediction",
+      "timestamp": "2026-04-19T20:51:24.178565+00:00",
+      "created_at": "2026-04-19T20:51:24.181535+00:00",
+      "current_price": 1.4127,
+      "last_checked": "2026-04-19T20:51:36.897954+00:00",
+      "pnl_pct": -0.0071,
+      "unrealized_pnl_pct": -7.1e-05,
+      "tp_progress_pct": 0,
+      "sl_progress_pct": 0.47,
+      "high_water_mark": 1.4127,
+      "risk_reward": 1.67,
+      "strong_score": 29,
+      "strong_filters_passed": [
+        "regime_alignment",
+        "risk_reward",
+        "strategy_validation",
+        "confidence",
+        "stop_distance",
+        "volume_liquidity",
+        "correlation_concentration"
+      ],
+      "position_size_pct": 2.0,
+      "kelly_fraction": 0.0,
+      "position_dollar": 200.0,
+      "stop_distance_pct": 1.5,
+      "confidence_norm": 0.786,
+      "_filter_details": [
+        {
+          "filter": "regime_alignment",
+          "passed": true,
+          "reason": "SHORT in neutral (half-scored)"
+        },
+        {
+          "filter": "risk_reward",
+          "passed": true,
+          "reason": "R:R 1.67 passed"
+        },
+        {
+          "filter": "strategy_validation",
+          "passed": true,
+          "reason": "strategy unproven: 2 trades (penalty)"
+        },
+        {
+          "filter": "confidence",
+          "passed": true,
+          "reason": "confidence 0.79 in range"
+        },
+        {
+          "filter": "stop_distance",
+          "passed": true,
+          "reason": "stop 1.5% acceptable"
+        },
+        {
+          "filter": "volume_liquidity",
+          "passed": true,
+          "reason": "volume_ratio not available (skip)"
+        },
+        {
+          "filter": "correlation_concentration",
+          "passed": true,
+          "reason": "passed correlation check"
+        }
+      ]
+    },
+    {
       "id": "ml_enhanced_FETUSDT_1d_B_lightgbm::FETUSDT::2026-04-17",
       "strategy": "ml_enhanced_FETUSDT_1d_B_lightgbm",
       "symbol": "FETUSDT",
@@ -243,7 +345,7 @@
       "direction": "LONG",
       "entry_price": 0.2315,
       "entry_date": "2026-04-19",
-      "timestamp": "2026-04-19T14:53:21.470070+00:00",
+      "timestamp": "2026-04-19T20:47:13.343940+00:00",
       "take_profit": 0.30782143,
       "stop_loss": 0.18570714,
       "confidence": 0.8,
@@ -257,10 +359,10 @@
       "mfe": 0,
       "mae": 0,
       "high_water_mark": 0.2315,
-      "current_price": 0.2192,
-      "unrealized_pnl_pct": -0.053132,
+      "current_price": 0.2145,
+      "unrealized_pnl_pct": -0.073434,
       "hold_days": 0,
-      "created_at": "2026-04-19T14:53:21.470070+00:00",
+      "created_at": "2026-04-19T20:47:13.343940+00:00",
       "confluence_score": 1.0,
       "confluence_reason": "",
       "confluence_strategies": [],
@@ -269,12 +371,12 @@
       "forward_status": "insufficient_data (0/15 trades)",
       "forward_trades": 0,
       "forward_wr": 0.0,
-      "last_checked": "2026-04-19T14:57:07.633349+00:00",
+      "last_checked": "2026-04-19T20:51:36.897954+00:00",
       "elite_score": 85,
       "elite_breakdown": {
-        "forward_wr": 4.2,
-        "_forward_wr_raw": 0.44,
-        "_forward_wr_pre_concentration": 17,
+        "forward_wr": 6.2,
+        "_forward_wr_raw": 0.6316,
+        "_forward_wr_pre_concentration": 25,
         "forward_pnl": 3,
         "_forward_pnl_raw": 0,
         "ml_score": 21,
@@ -290,11 +392,11 @@
         "_strategy_concentration_multiplier": 0.25
       },
       "elite_grade": "D",
-      "ml_composite_score": 31.200000000000003,
+      "ml_composite_score": 33.2,
       "ml_composite_breakdown": {
-        "forward_wr": 4.2,
-        "_forward_wr_raw": 0.44,
-        "_forward_wr_pre_concentration": 17,
+        "forward_wr": 6.2,
+        "_forward_wr_raw": 0.6316,
+        "_forward_wr_pre_concentration": 25,
         "forward_pnl": 3,
         "_forward_pnl_raw": 0,
         "ml_score": 21,
@@ -310,20 +412,21 @@
         "_strategy_concentration_multiplier": 0.25
       },
       "ml_composite_grade": "D",
-      "method_a_score": 61,
-      "method_a_grade": "B",
+      "method_a_score": 78,
+      "method_a_grade": "A",
       "strategy_top_symbol": "FETUSDT",
       "strategy_top_symbol_pnl_pct": 100.0,
       "strategy_distinct_symbols": 1,
-      "strategy_concentration_warning": "WARNING: 100.0% of total PnL comes from FETUSDT. Removing FETUSDT changes strategy PnL from +0.9% to +0.0%.",
+      "strategy_concentration_warning": "WARNING: 100.0% of total PnL comes from FETUSDT. Removing FETUSDT changes strategy PnL from +8.0% to +0.0%.",
       "strategy_concentration_risk": "HIGH",
       "strategy_concentration_penalty": -15,
-      "pnl_pct": -5.3132,
+      "pnl_pct": -7.3434,
       "tp_progress_pct": 0,
-      "sl_progress_pct": 26.86,
+      "sl_progress_pct": 37.12,
       "mc_verified": true,
       "mc_note": "Monte Carlo verified edge (93% profitable sims)",
-      "strong_score": 35,
+      "strong_score": 25,
+      "correlated_risk": true,
       "strong_filters_passed": [
         "regime_alignment",
         "risk_reward",
@@ -377,7 +480,178 @@
       ]
     },
     {
-      "id": "multi_asset_stocks_rsi2_pullback::JNJ::2026-04-19_1334",
+      "id": "cta_golden_cross_200::ZC=F::2026-04-19_1949",
+      "strategy": "cta_golden_cross_200",
+      "symbol": "ZC=F",
+      "category": "commodity",
+      "signal_type": "BUY",
+      "direction": "LONG",
+      "entry_price": 448.75,
+      "entry_date": "2026-04-19",
+      "timestamp": "2026-04-19T19:49:27.968621+00:00",
+      "take_profit": 468.794643,
+      "stop_loss": 436.723214,
+      "confidence": 0.6,
+      "ml_score": 0.6,
+      "risk_reward": 1.67,
+      "reason": "Golden Cross: SMA50=443.92 > SMA200=424.65. ADX=37.1 (trending). Price=448.7500. Established trend. Duke study: 90% of DMAC combos profitable OOS.",
+      "status": "OPEN",
+      "source_system": "cta_replicator",
+      "forward_test_only": true,
+      "exit_price": null,
+      "exit_date": null,
+      "closed_at": null,
+      "pnl_pct": 0.0,
+      "hold_days": 0.86,
+      "asset_class": "COMMODITY",
+      "forward_trades": 0,
+      "forward_wr": 0.5,
+      "forward_validated": false,
+      "source_strategy_type": "academic_cta_replication",
+      "extra": {
+        "academic_reference": "Dual MA Crossover 50/200 - widely validated, Duke University study",
+        "sharpe_expected": 0.55,
+        "lookback_months": 10,
+        "vol_target": 0.2,
+        "position_size_pct": 148.59,
+        "sma50": 443.915,
+        "sma200": 424.65375,
+        "adx": 37.06,
+        "fresh_cross": false
+      },
+      "pnl_dollar": null,
+      "elite_score": 45.0,
+      "elite_breakdown": {
+        "forward_wr": 20.0,
+        "_forward_wr_raw": 0.5,
+        "_forward_wr_pre_concentration": 20,
+        "forward_pnl": 3,
+        "_forward_pnl_raw": 0.0,
+        "ml_score": 15,
+        "confidence": 9,
+        "regime_match": 0,
+        "technical_alignment": 3,
+        "sector_rotation": 0,
+        "strategy_concentration_penalty": 0,
+        "_strategy_top_symbol": "",
+        "_strategy_top_symbol_pnl_pct": 0.0,
+        "_strategy_distinct_symbols": 0,
+        "_strategy_concentration_risk": "NONE",
+        "_strategy_concentration_multiplier": 1.0,
+        "_concentration_penalty": -5,
+        "_concentration_dir": "LONG"
+      },
+      "elite_grade": "C",
+      "ml_composite_score": 50.0,
+      "ml_composite_breakdown": {
+        "forward_wr": 20.0,
+        "_forward_wr_raw": 0.5,
+        "_forward_wr_pre_concentration": 20,
+        "forward_pnl": 3,
+        "_forward_pnl_raw": 0.0,
+        "ml_score": 15,
+        "confidence": 9,
+        "regime_match": 0,
+        "technical_alignment": 3,
+        "sector_rotation": 0,
+        "strategy_concentration_penalty": 0,
+        "_strategy_top_symbol": "",
+        "_strategy_top_symbol_pnl_pct": 0.0,
+        "_strategy_distinct_symbols": 0,
+        "_strategy_concentration_risk": "NONE",
+        "_strategy_concentration_multiplier": 1.0,
+        "_concentration_penalty": -5,
+        "_concentration_dir": "LONG"
+      },
+      "ml_composite_grade": "C",
+      "method_a_score": 34,
+      "method_a_grade": "D",
+      "strategy_top_symbol": "",
+      "strategy_top_symbol_pnl_pct": 0.0,
+      "strategy_distinct_symbols": 0,
+      "strategy_concentration_warning": "",
+      "strategy_concentration_risk": "NONE",
+      "strategy_concentration_penalty": 0,
+      "forward_status": "insufficient_data (0/50 trades)",
+      "entry_timing_score": 0.5,
+      "net_edge_bps": 410.68,
+      "cost_breakdown": {
+        "taker_fee_bps_rt": 20.0,
+        "spread_bps_rt": 10.0,
+        "impact_bps_rt": 4.0,
+        "latency_bps_rt": 2.0,
+        "funding_carry_bps": 0.0
+      },
+      "gross_edge_bps": 446.68,
+      "total_cost_bps": 36.0,
+      "pattern_predicted_wr": null,
+      "matching_pattern": null,
+      "pattern_samples": 0,
+      "mfe": 0.005014,
+      "mae": -0.012256,
+      "high_water_mark": 451.0,
+      "current_price": 448.75,
+      "last_checked": "2026-04-19T20:51:36.897954+00:00",
+      "unrealized_pnl_pct": 0.0,
+      "created_at": "2026-04-19T19:49:27.968621+00:00",
+      "htf_confirmation": "neutral",
+      "tp_progress_pct": 0,
+      "sl_progress_pct": 0,
+      "strong_score": 25,
+      "strong_filters_passed": [
+        "regime_alignment",
+        "risk_reward",
+        "strategy_validation",
+        "confidence",
+        "stop_distance",
+        "volume_liquidity",
+        "correlation_concentration"
+      ],
+      "position_size_pct": 2.0,
+      "kelly_fraction": 0.0,
+      "position_dollar": 200.0,
+      "stop_distance_pct": 2.68,
+      "confidence_norm": 0.6,
+      "_filter_details": [
+        {
+          "filter": "regime_alignment",
+          "passed": true,
+          "reason": "LONG in neutral (half-scored)"
+        },
+        {
+          "filter": "risk_reward",
+          "passed": true,
+          "reason": "R:R 1.67 passed"
+        },
+        {
+          "filter": "strategy_validation",
+          "passed": true,
+          "reason": "strategy 'cta_golden_cross_200' unvalidated (0 trades, penalty)"
+        },
+        {
+          "filter": "confidence",
+          "passed": true,
+          "reason": "confidence 0.60 in range"
+        },
+        {
+          "filter": "stop_distance",
+          "passed": true,
+          "reason": "stop 2.7% optimal (1.5-3%)"
+        },
+        {
+          "filter": "volume_liquidity",
+          "passed": true,
+          "reason": "volume_ratio not available (skip)"
+        },
+        {
+          "filter": "correlation_concentration",
+          "passed": true,
+          "reason": "passed correlation check"
+        }
+      ]
+    },
+    {
+      "id": "multi_asset_stocks_rsi2_pullback::JNJ::2026-04-19_1948",
       "strategy": "stocks_rsi2_pullback",
       "symbol": "JNJ",
       "category": "equity",
@@ -385,7 +659,7 @@
       "direction": "LONG",
       "entry_price": 234.179993,
       "entry_date": "2026-04-19",
-      "timestamp": "2026-04-19T12:22:29.090040+00:00",
+      "timestamp": "2026-04-19T19:48:54.545892+00:00",
       "take_profit": 243.431427,
       "stop_loss": 227.241417,
       "confidence": 0.68,
@@ -399,7 +673,7 @@
       "exit_date": null,
       "closed_at": null,
       "pnl_pct": -0.0,
-      "hold_days": 0.62,
+      "hold_days": 0.86,
       "asset_class": "EQUITY",
       "forward_trades": 0,
       "forward_wr": 0.5,
@@ -455,8 +729,8 @@
         "_concentration_dir": "LONG"
       },
       "ml_composite_grade": "C",
-      "method_a_score": 38,
-      "method_a_grade": "D",
+      "method_a_score": 40,
+      "method_a_grade": "C",
       "strategy_top_symbol": "",
       "strategy_top_symbol_pnl_pct": 0.0,
       "strategy_distinct_symbols": 0,
@@ -482,9 +756,9 @@
       "mae": -0.009138,
       "high_water_mark": 235.5399932861328,
       "current_price": 234.17999267578125,
-      "last_checked": "2026-04-19T14:57:07.633349+00:00",
+      "last_checked": "2026-04-19T20:51:36.897954+00:00",
       "unrealized_pnl_pct": -0.0,
-      "created_at": "2026-04-19T11:20:06.834290+00:00",
+      "created_at": "2026-04-19T19:48:54.545892+00:00",
       "htf_confirmation": "neutral",
       "tp_progress_pct": 0,
       "sl_progress_pct": 0.0,
@@ -542,7 +816,7 @@
       ]
     },
     {
-      "id": "multi_asset_smart_money_accumulation::MRK::2026-04-19_1222",
+      "id": "multi_asset_smart_money_accumulation::MRK::2026-04-19_1949",
       "strategy": "smart_money_accumulation",
       "symbol": "MRK",
       "category": "equity",
@@ -550,7 +824,7 @@
       "direction": "LONG",
       "entry_price": 119.07,
       "entry_date": "2026-04-19",
-      "timestamp": "2026-04-19T12:22:56.365147+00:00",
+      "timestamp": "2026-04-19T19:49:26.462598+00:00",
       "take_profit": 128.335715,
       "stop_loss": 114.437142,
       "confidence": 0.7,
@@ -564,7 +838,7 @@
       "exit_date": null,
       "closed_at": null,
       "pnl_pct": -0.0,
-      "hold_days": 0.62,
+      "hold_days": 0.86,
       "asset_class": "EQUITY",
       "forward_trades": 0,
       "forward_wr": 0.5,
@@ -622,7 +896,7 @@
         "_concentration_dir": "LONG"
       },
       "ml_composite_grade": "C",
-      "method_a_score": 36,
+      "method_a_score": 39,
       "method_a_grade": "D",
       "strategy_top_symbol": "",
       "strategy_top_symbol_pnl_pct": 0.0,
@@ -645,14 +919,13 @@
       "pattern_predicted_wr": null,
       "matching_pattern": null,
       "pattern_samples": 0,
-      "pattern_note": "Golden pattern match (WR=91%, n=11), +10",
       "mfe": 0.001092,
       "mae": -0.029478,
       "high_water_mark": 119.19999694824219,
       "current_price": 119.06999969482422,
-      "last_checked": "2026-04-19T14:57:07.633349+00:00",
+      "last_checked": "2026-04-19T20:51:36.897954+00:00",
       "unrealized_pnl_pct": -0.0,
-      "created_at": "2026-04-19T11:20:34.368781+00:00",
+      "created_at": "2026-04-19T19:49:26.462598+00:00",
       "htf_confirmation": "neutral",
       "tp_progress_pct": 0,
       "sl_progress_pct": 0.0,
@@ -710,353 +983,46 @@
       ]
     },
     {
-      "id": "pm_consensus_SOLUSDT_202604191456",
+      "id": "pm_consensus_ETHUSDT_202604192051",
       "strategy": "prediction_market_consensus",
-      "symbol": "SOLUSDT",
-      "category": "crypto",
-      "signal_type": "SELL",
-      "direction": "SHORT",
-      "entry_price": 86.68,
-      "entry_date": "2026-04-19",
-      "take_profit": 84.513,
-      "stop_loss": 87.9802,
-      "confidence": 0.7,
-      "ml_score": null,
-      "status": "OPEN",
-      "source_system": "prediction_market_agents",
-      "source": "prediction_market_agents",
-      "consensus_data": {
-        "score": 0.188,
-        "num_sources": 1,
-        "sources": [
-          "kalshi_signal_agent"
-        ],
-        "high_conviction": false,
-        "long_score": 0,
-        "short_score": 0.188
-      },
-      "whale_data": null,
-      "momentum_data": null,
-      "kalshi_data": null,
-      "reason": "Prediction market consensus: 1 sources agree SHORT SOLUSDT (score: 0.19, moderate). Sources: kalshi_signal_agent",
-      "timestamp": "2026-04-19T14:56:53.800797+00:00",
-      "created_at": "2026-04-19T14:56:53.803994+00:00",
-      "current_price": 86.63,
-      "last_checked": "2026-04-19T14:57:07.633349+00:00",
-      "pnl_pct": 0.0577,
-      "unrealized_pnl_pct": 0.000577,
-      "tp_progress_pct": 2.31,
-      "sl_progress_pct": 0,
-      "high_water_mark": 86.63,
-      "risk_reward": 1.67,
-      "strong_score": 19,
-      "strong_filters_passed": [
-        "regime_alignment",
-        "risk_reward",
-        "strategy_validation",
-        "confidence",
-        "stop_distance",
-        "volume_liquidity",
-        "correlation_concentration"
-      ],
-      "position_size_pct": 2.0,
-      "kelly_fraction": 0.0,
-      "position_dollar": 200.0,
-      "stop_distance_pct": 1.5,
-      "confidence_norm": 0.7,
-      "_filter_details": [
-        {
-          "filter": "regime_alignment",
-          "passed": true,
-          "reason": "SHORT in neutral (half-scored)"
-        },
-        {
-          "filter": "risk_reward",
-          "passed": true,
-          "reason": "R:R 1.67 passed"
-        },
-        {
-          "filter": "strategy_validation",
-          "passed": true,
-          "reason": "strategy 'prediction_market_consensus' unvalidated (0 trades, penalty)"
-        },
-        {
-          "filter": "confidence",
-          "passed": true,
-          "reason": "confidence 0.70 in range"
-        },
-        {
-          "filter": "stop_distance",
-          "passed": true,
-          "reason": "stop 1.5% acceptable"
-        },
-        {
-          "filter": "volume_liquidity",
-          "passed": true,
-          "reason": "volume_ratio not available (skip)"
-        },
-        {
-          "filter": "correlation_concentration",
-          "passed": true,
-          "reason": "passed correlation check"
-        }
-      ]
-    },
-    {
-      "id": "pm_consensus_DOGEUSDT_202604191456",
-      "strategy": "prediction_market_consensus",
-      "symbol": "DOGEUSDT",
-      "category": "crypto",
-      "signal_type": "SELL",
-      "direction": "SHORT",
-      "entry_price": 0.0955,
-      "entry_date": "2026-04-19",
-      "take_profit": 0.0931125,
-      "stop_loss": 0.0969325,
-      "confidence": 0.699,
-      "ml_score": null,
-      "status": "OPEN",
-      "source_system": "prediction_market_agents",
-      "source": "prediction_market_agents",
-      "consensus_data": {
-        "score": 0.1862,
-        "num_sources": 1,
-        "sources": [
-          "kalshi_signal_agent"
-        ],
-        "high_conviction": false,
-        "long_score": 0,
-        "short_score": 0.1862
-      },
-      "whale_data": null,
-      "momentum_data": null,
-      "kalshi_data": null,
-      "reason": "Prediction market consensus: 1 sources agree SHORT DOGEUSDT (score: 0.19, moderate). Sources: kalshi_signal_agent",
-      "timestamp": "2026-04-19T14:56:53.800797+00:00",
-      "created_at": "2026-04-19T14:56:53.803994+00:00",
-      "current_price": 0.0955,
-      "last_checked": "2026-04-19T14:57:07.633349+00:00",
-      "pnl_pct": 0.0,
-      "unrealized_pnl_pct": 0.0,
-      "tp_progress_pct": 0,
-      "sl_progress_pct": 0,
-      "high_water_mark": 0.0955,
-      "risk_reward": 1.67,
-      "strong_score": 15,
-      "correlated_risk": true,
-      "strong_filters_passed": [
-        "regime_alignment",
-        "risk_reward",
-        "strategy_validation",
-        "confidence",
-        "stop_distance",
-        "volume_liquidity",
-        "correlation_concentration"
-      ],
-      "position_size_pct": 2.0,
-      "kelly_fraction": 0.0,
-      "position_dollar": 200.0,
-      "stop_distance_pct": 1.5,
-      "confidence_norm": 0.699,
-      "_filter_details": [
-        {
-          "filter": "regime_alignment",
-          "passed": true,
-          "reason": "SHORT in neutral (half-scored)"
-        },
-        {
-          "filter": "risk_reward",
-          "passed": true,
-          "reason": "R:R 1.67 passed"
-        },
-        {
-          "filter": "strategy_validation",
-          "passed": true,
-          "reason": "strategy 'prediction_market_consensus' unvalidated (0 trades, penalty)"
-        },
-        {
-          "filter": "confidence",
-          "passed": true,
-          "reason": "confidence 0.70 in range"
-        },
-        {
-          "filter": "stop_distance",
-          "passed": true,
-          "reason": "stop 1.5% optimal (1.5-3%)"
-        },
-        {
-          "filter": "volume_liquidity",
-          "passed": true,
-          "reason": "volume_ratio not available (skip)"
-        },
-        {
-          "filter": "correlation_concentration",
-          "passed": true,
-          "reason": "passed correlation check"
-        }
-      ]
-    },
-    {
-      "id": "cross_sectional_reversal::ZECUSDT::2026-04-19",
-      "strategy": "cross_sectional_reversal",
-      "symbol": "ZECUSDT",
+      "symbol": "ETHUSDT",
       "category": "crypto",
       "signal_type": "BUY",
       "direction": "LONG",
-      "entry_price": 325.41,
+      "entry_price": 2282.27,
       "entry_date": "2026-04-19",
-      "timestamp": "2026-04-19T11:00:01.945629+00:00",
-      "take_profit": 342.77,
-      "stop_loss": 316.73,
-      "confidence": 0.849,
-      "ml_score": 0.742,
-      "risk_reward": 2.0,
-      "reason": "Reversal LONG: ZECUSDT dropped -10.2% in 7d (rank 2/28 by return). RSI=56. Dobrynskaya (2023): short-term crypto reversal. TP=8% SL=4%.",
-      "rsi_at_entry": 56.4,
-      "volume_ratio": 30.53,
-      "atr_at_entry": 8.680000000000026,
-      "market_fear_greed": null,
-      "funding_rate": 0.0,
-      "convergence": 0,
-      "regime_encoded": 0,
+      "take_profit": 2339.32675,
+      "stop_loss": 2248.03595,
+      "confidence": 0.95,
+      "ml_score": null,
       "status": "OPEN",
-      "mfe": 0.036698,
-      "mae": -0.015996,
-      "high_water_mark": 337.351806640625,
-      "current_price": 326.75,
-      "unrealized_pnl_pct": 0.004118,
-      "hold_days": 0.62,
-      "created_at": "2026-04-19T11:00:01.945639+00:00",
-      "confluence_score": 1.0,
-      "confluence_reason": "",
-      "confluence_strategies": [],
-      "ensemble_only": false,
-      "forward_wr": 0.5,
-      "forward_trades": 0,
-      "forward_validated": false,
-      "orderbook_imbalance": null,
-      "ema_position": null,
-      "spread_pct": null,
-      "wick_ratio": null,
-      "entry_distance_vwap": null,
-      "bb_pct_b": null,
-      "vpin": null,
-      "galaxy_score": null,
-      "hma_slope": null,
-      "rsi_1h": null,
-      "rsi_4h": null,
-      "obi_velocity_score": null,
-      "obi_delta_5": null,
-      "obi_delta_15": null,
-      "obi_acceleration": null,
-      "obi_note": null,
-      "winner_filter_time_penalty": 0,
-      "entry_fast_regime": "CHOPPY",
-      "entry_fast_regime_numeric": 0,
-      "trade_worthy": false,
-      "leverage_worthy": false,
-      "take_profit_original": 351.44,
-      "stop_loss_original": 312.39,
-      "tp_sl_regime_adjusted": true,
-      "tp_sl_regime": "SIDEWAYS",
-      "tp_sl_atr_mult": [
-        2.0,
-        1.0
-      ],
-      "forward_status": "insufficient_data (0/50 trades)",
-      "position_size_usd": 750.0,
-      "kelly_fraction": 0.0,
-      "kelly_tier_fraction": 0.0,
-      "kelly_tier": "half",
-      "atr_adjustment": 1.312,
-      "correlation_group": null,
-      "trailing_stop_atr": 13.02,
-      "risk_per_trade_pct": 0.004,
-      "vol_sizing_multiplier": 0.75,
-      "sizing_capped_by": "crypto_cap_20pct",
-      "conformal_size_mult": 0.5,
-      "conformal_width": 1.304,
-      "conformal_calibrated": true,
-      "position_size_usd_pre_conformal": 1500.0,
-      "elite_score": 54.0,
-      "elite_breakdown": {
-        "forward_wr": 20.0,
-        "_forward_wr_raw": 0.5,
-        "_forward_wr_pre_concentration": 20,
-        "forward_pnl": 3,
-        "_forward_pnl_raw": 0.0,
-        "ml_score": 18,
-        "confidence": 15,
-        "regime_match": 0,
-        "technical_alignment": 3,
-        "sector_rotation": 0,
-        "strategy_concentration_penalty": 0,
-        "_strategy_top_symbol": "",
-        "_strategy_top_symbol_pnl_pct": 0.0,
-        "_strategy_distinct_symbols": 0,
-        "_strategy_concentration_risk": "NONE",
-        "_strategy_concentration_multiplier": 1.0,
-        "_concentration_penalty": -5,
-        "_concentration_dir": "LONG"
+      "source_system": "prediction_market_agents",
+      "source": "prediction_market_agents",
+      "consensus_data": {
+        "score": 0.7944,
+        "num_sources": 1,
+        "sources": [
+          "polymarket_whale_tracker"
+        ],
+        "high_conviction": true,
+        "long_score": 0.7944,
+        "short_score": 0.3178
       },
-      "elite_grade": "B",
-      "ml_composite_score": 59.0,
-      "ml_composite_breakdown": {
-        "forward_wr": 20.0,
-        "_forward_wr_raw": 0.5,
-        "_forward_wr_pre_concentration": 20,
-        "forward_pnl": 3,
-        "_forward_pnl_raw": 0.0,
-        "ml_score": 18,
-        "confidence": 15,
-        "regime_match": 0,
-        "technical_alignment": 3,
-        "sector_rotation": 0,
-        "strategy_concentration_penalty": 0,
-        "_strategy_top_symbol": "",
-        "_strategy_top_symbol_pnl_pct": 0.0,
-        "_strategy_distinct_symbols": 0,
-        "_strategy_concentration_risk": "NONE",
-        "_strategy_concentration_multiplier": 1.0,
-        "_concentration_penalty": -5,
-        "_concentration_dir": "LONG"
-      },
-      "ml_composite_grade": "B",
-      "method_a_score": 45,
-      "method_a_grade": "C",
-      "strategy_top_symbol": "",
-      "strategy_top_symbol_pnl_pct": 0.0,
-      "strategy_distinct_symbols": 0,
-      "strategy_concentration_warning": "",
-      "strategy_concentration_risk": "NONE",
-      "strategy_concentration_penalty": 0,
-      "entry_timing_score": 0.5,
-      "garch_note": "GARCH: normal_volatility, neutral",
-      "garch_vol_regime": "normal_volatility",
-      "garch_position_mult": 1.0,
-      "garch_tp_sl_mult": 1.0,
-      "garch_vol_ratio": 0.97,
-      "net_edge_bps": 407.48,
-      "cost_breakdown": {
-        "taker_fee_bps_rt": 20.0,
-        "spread_bps_rt": 100.0,
-        "impact_bps_rt": 4.0,
-        "latency_bps_rt": 2.0,
-        "funding_carry_bps": 0.0
-      },
-      "gross_edge_bps": 533.48,
-      "total_cost_bps": 126.0,
-      "pattern_predicted_wr": null,
-      "matching_pattern": null,
-      "pattern_samples": 0,
-      "last_checked": "2026-04-19T14:57:07.633349+00:00",
-      "htf_confirmation": "neutral",
-      "pnl_pct": 0.4118,
-      "tp_progress_pct": 7.72,
+      "whale_data": null,
+      "momentum_data": null,
+      "kalshi_data": null,
+      "reason": "Prediction market consensus: 1 sources agree LONG ETHUSDT (score: 0.79, HIGH CONVICTION). Sources: polymarket_whale_tracker",
+      "timestamp": "2026-04-19T20:51:24.178565+00:00",
+      "created_at": "2026-04-19T20:51:24.181535+00:00",
+      "current_price": 2283.14,
+      "last_checked": "2026-04-19T20:51:36.897954+00:00",
+      "pnl_pct": 0.0381,
+      "unrealized_pnl_pct": 0.000381,
+      "tp_progress_pct": 1.52,
       "sl_progress_pct": 0,
-      "meta_label_score": 0.6981,
-      "meta_label_model": "xgboost",
-      "strong_score": 13,
+      "high_water_mark": 2283.14,
+      "risk_reward": 1.67,
+      "strong_score": 17,
       "sector_overflow": true,
       "strong_filters_passed": [
         "regime_alignment",
@@ -1068,9 +1034,10 @@
         "correlation_concentration"
       ],
       "position_size_pct": 2.0,
+      "kelly_fraction": 0.0,
       "position_dollar": 200.0,
-      "stop_distance_pct": 2.67,
-      "confidence_norm": 0.849,
+      "stop_distance_pct": 1.5,
+      "confidence_norm": 0.95,
       "_filter_details": [
         {
           "filter": "regime_alignment",
@@ -1080,27 +1047,27 @@
         {
           "filter": "risk_reward",
           "passed": true,
-          "reason": "R:R 2.00 passed"
+          "reason": "R:R 1.67 passed"
         },
         {
           "filter": "strategy_validation",
           "passed": true,
-          "reason": "strategy 'cross_sectional_reversal' unvalidated (0 trades, penalty)"
+          "reason": "strategy unproven: 2 trades (penalty)"
         },
         {
           "filter": "confidence",
           "passed": true,
-          "reason": "confidence 0.85 > 0.80 (overfit penalty)"
+          "reason": "confidence 0.95 > 0.80 (overfit penalty)"
         },
         {
           "filter": "stop_distance",
           "passed": true,
-          "reason": "stop 2.7% optimal (1.5-3%)"
+          "reason": "stop 1.5% optimal (1.5-3%)"
         },
         {
           "filter": "volume_liquidity",
           "passed": true,
-          "reason": "volume_ratio 30.53 > 2.0 (high volume spike bonus)"
+          "reason": "volume_ratio not available (skip)"
         },
         {
           "filter": "correlation_concentration",
@@ -1169,11 +1136,11 @@
       "feature_coverage_class": "LOW",
       "sizing_multiplier": 1.0,
       "regime_alignment": 1.0,
-      "regime_current": "RISK_OFF",
+      "regime_current": "NEUTRAL",
       "regime_family": "unknown",
-      "regime_confidence": 0.6,
+      "regime_confidence": 0.8,
       "regime_alignment_label": "NEUTRAL",
-      "last_checked": "2026-04-19T14:57:07.633349+00:00",
+      "last_checked": "2026-04-19T20:51:36.897954+00:00",
       "pnl_pct": 1.4573,
       "tp_progress_pct": 19.43,
       "sl_progress_pct": 0,
@@ -1223,7 +1190,7 @@
         "_concentration_dir": "LONG"
       },
       "ml_composite_grade": "B",
-      "method_a_score": 39,
+      "method_a_score": 37,
       "method_a_grade": "D",
       "strategy_top_symbol": "",
       "strategy_top_symbol_pnl_pct": 0.0,
@@ -1259,11 +1226,11 @@
       "forward_wr": 0.5,
       "mfe": 0.002014,
       "mae": -0.017787,
-      "hold_days": 0.62,
+      "hold_days": 0.86,
       "sl_distance_pct": 0.045004,
       "tp_distance_pct": 0.075006,
       "rr_asymmetry": 0.249996,
-      "meta_label_score": 0.3656,
+      "meta_label_score": 0.488,
       "meta_label_model": "xgboost",
       "timestamp": "2026-04-16T08:46:28Z",
       "strong_score": 12,
@@ -1338,9 +1305,9 @@
       "status": "OPEN",
       "exit_price": null,
       "exit_date": null,
-      "pnl_pct": -0.0,
+      "pnl_pct": -0.0282,
       "pnl_dollar": null,
-      "hold_days": 1.62,
+      "hold_days": 1.86,
       "forward_trades": 0,
       "forward_wr": 0.5,
       "forward_validated": false,
@@ -1358,11 +1325,11 @@
         "fast_regime_confidence": 0.5
       },
       "fast_regime": "CHOPPY",
-      "current_price": 0.7810999751091003,
-      "unrealized_pnl_pct": -0.0,
+      "current_price": 0.7808799743652344,
+      "unrealized_pnl_pct": -0.000282,
       "tp_progress_pct": 0,
-      "sl_progress_pct": 0.0,
-      "high_water_mark": 0.7810999751091003,
+      "sl_progress_pct": 5.63,
+      "high_water_mark": 0.7817000150680542,
       "_market_mods": "",
       "btc_24h_change": 3.274,
       "strategy_encoded": 0.83,
@@ -1380,9 +1347,9 @@
       "feature_coverage_class": "LOW",
       "sizing_multiplier": 1.0,
       "regime_alignment": 1.0,
-      "regime_current": "RISK_OFF",
+      "regime_current": "NEUTRAL",
       "regime_family": "unknown",
-      "regime_confidence": 0.6,
+      "regime_confidence": 0.8,
       "regime_alignment_label": "NEUTRAL",
       "elite_breakdown": {
         "forward_wr": 20.0,
@@ -1427,8 +1394,8 @@
         "_concentration_dir": "LONG"
       },
       "ml_composite_grade": "C",
-      "method_a_score": 39,
-      "method_a_grade": "D",
+      "method_a_score": 41,
+      "method_a_grade": "C",
       "strategy_top_symbol": "",
       "strategy_top_symbol_pnl_pct": 0.0,
       "strategy_distinct_symbols": 0,
@@ -1442,20 +1409,20 @@
         "support_proximity": {
           "score": 20.0,
           "details": {
-            "dist_to_20low_pct": 0.46,
-            "dist_to_bb_lower_pct": 0.45,
-            "vwap": 0.7811
+            "dist_to_20low_pct": 0.42,
+            "dist_to_bb_lower_pct": 0.42,
+            "vwap": 0.7808
           }
         },
         "momentum_confirmation": {
           "score": 8,
           "details": {
-            "rsi_14": 41.4,
+            "rsi_14": 41.1,
             "rsi_prev": 43.6,
-            "macd_hist": -0.002153,
+            "macd_hist": -0.002169,
             "macd_signal": "histogram_recovering",
-            "stoch_k": 0.9,
-            "stoch_d": 4.7
+            "stoch_k": 0.0,
+            "stoch_d": 4.4
           }
         },
         "volume_confirmation": {
@@ -1476,10 +1443,10 @@
           "score": 15,
           "details": {
             "bb_width_percentile": 82.0,
-            "bb_width": 0.0172,
-            "atr_ratio": 0.336,
+            "bb_width": 0.0173,
+            "atr_ratio": 0.523,
             "atr_signal": "contracting",
-            "body_atr_ratio": 1.0
+            "body_atr_ratio": 0.715
           }
         }
       },
@@ -1497,9 +1464,9 @@
       "pattern_predicted_wr": null,
       "matching_pattern": null,
       "pattern_samples": 0,
-      "mfe": 0.0,
-      "mae": -0.0,
-      "last_checked": "2026-04-19T14:57:07.633349+00:00",
+      "mfe": 0.000768,
+      "mae": -0.001536,
+      "last_checked": "2026-04-19T20:51:36.897954+00:00",
       "created_at": "2026-04-18T03:14:36.145888+00:00",
       "htf_confirmation": "neutral",
       "strong_score": 12,
@@ -1556,7 +1523,7 @@
       ]
     },
     {
-      "id": "multi_asset_stocks_ema_golden_cross::PFE::2026-04-19_1222",
+      "id": "multi_asset_stocks_ema_golden_cross::PFE::2026-04-19_1948",
       "strategy": "stocks_ema_golden_cross",
       "symbol": "PFE",
       "category": "equity",
@@ -1564,7 +1531,7 @@
       "direction": "LONG",
       "entry_price": 27.559999,
       "entry_date": "2026-04-19",
-      "timestamp": "2026-04-19T12:22:29.100901+00:00",
+      "timestamp": "2026-04-19T19:48:54.556726+00:00",
       "take_profit": 29.244284,
       "stop_loss": 26.717857,
       "confidence": 0.6,
@@ -1578,7 +1545,7 @@
       "exit_date": null,
       "closed_at": null,
       "pnl_pct": 0.0,
-      "hold_days": 0.62,
+      "hold_days": 0.86,
       "asset_class": "EQUITY",
       "forward_trades": 0,
       "forward_wr": 0.5,
@@ -1634,7 +1601,7 @@
         "_concentration_dir": "LONG"
       },
       "ml_composite_grade": "C",
-      "method_a_score": 32,
+      "method_a_score": 34,
       "method_a_grade": "D",
       "strategy_top_symbol": "",
       "strategy_top_symbol_pnl_pct": 0.0,
@@ -1657,14 +1624,13 @@
       "pattern_predicted_wr": null,
       "matching_pattern": null,
       "pattern_samples": 0,
-      "pattern_note": "Golden pattern match (WR=91%, n=11), +10",
       "mfe": 0.003991,
       "mae": -0.015965,
       "high_water_mark": 27.670000076293945,
       "current_price": 27.559999465942383,
-      "last_checked": "2026-04-19T14:57:07.633349+00:00",
+      "last_checked": "2026-04-19T20:51:36.897954+00:00",
       "unrealized_pnl_pct": 0.0,
-      "created_at": "2026-04-19T11:20:06.845217+00:00",
+      "created_at": "2026-04-19T19:48:54.556726+00:00",
       "htf_confirmation": "neutral",
       "tp_progress_pct": 0.0,
       "sl_progress_pct": 0,
@@ -1723,7 +1689,219 @@
       ]
     },
     {
-      "id": "multi_asset_stocks_ema_golden_cross::TSLA::2026-04-19_1120",
+      "id": "multi_asset_myfxbook_retail_contrarian::USDCAD=X::2026-04-19_1949",
+      "strategy": "myfxbook_retail_contrarian",
+      "symbol": "USDCAD=X",
+      "category": "forex",
+      "signal_type": "BUY",
+      "direction": "LONG",
+      "entry_price": 1.3687,
+      "entry_date": "2026-04-19",
+      "timestamp": "2026-04-19T19:49:26.261971+00:00",
+      "take_profit": 1.376489,
+      "stop_loss": 1.362209,
+      "confidence": 0.643,
+      "ml_score": 0.643,
+      "risk_reward": 1.2,
+      "reason": "Myfxbook contrarian (proxy): RSI(14)=26<35 + price below 50 SMA; Retail likely SHORT => contrarian LONG (proxy). USD/CAD.",
+      "status": "OPEN",
+      "source_system": "multi_asset_copytrader",
+      "forward_test_only": true,
+      "exit_price": null,
+      "exit_date": null,
+      "closed_at": null,
+      "pnl_pct": 0.0,
+      "hold_days": 0.86,
+      "asset_class": "FOREX",
+      "forward_trades": 0,
+      "forward_wr": 0.5,
+      "forward_validated": false,
+      "source_strategy_type": "reverse_engineered_multi_asset",
+      "extra": {
+        "rsi14": 25.7,
+        "sma50": 1.372313,
+        "atr": 0.006491,
+        "data_source": "rsi_contrarian_proxy"
+      },
+      "pnl_dollar": null,
+      "elite_score": 46.0,
+      "elite_breakdown": {
+        "forward_wr": 20.0,
+        "_forward_wr_raw": 0.5,
+        "_forward_wr_pre_concentration": 20,
+        "forward_pnl": 3,
+        "_forward_pnl_raw": 0.0,
+        "ml_score": 16,
+        "confidence": 9,
+        "regime_match": 0,
+        "technical_alignment": 3,
+        "sector_rotation": 0,
+        "strategy_concentration_penalty": 0,
+        "_strategy_top_symbol": "",
+        "_strategy_top_symbol_pnl_pct": 0.0,
+        "_strategy_distinct_symbols": 0,
+        "_strategy_concentration_risk": "NONE",
+        "_strategy_concentration_multiplier": 1.0,
+        "_concentration_penalty": -5,
+        "_concentration_dir": "LONG"
+      },
+      "elite_grade": "C",
+      "ml_composite_score": 51.0,
+      "ml_composite_breakdown": {
+        "forward_wr": 20.0,
+        "_forward_wr_raw": 0.5,
+        "_forward_wr_pre_concentration": 20,
+        "forward_pnl": 3,
+        "_forward_pnl_raw": 0.0,
+        "ml_score": 16,
+        "confidence": 9,
+        "regime_match": 0,
+        "technical_alignment": 3,
+        "sector_rotation": 0,
+        "strategy_concentration_penalty": 0,
+        "_strategy_top_symbol": "",
+        "_strategy_top_symbol_pnl_pct": 0.0,
+        "_strategy_distinct_symbols": 0,
+        "_strategy_concentration_risk": "NONE",
+        "_strategy_concentration_multiplier": 1.0,
+        "_concentration_penalty": -5,
+        "_concentration_dir": "LONG"
+      },
+      "ml_composite_grade": "C",
+      "method_a_score": 43,
+      "method_a_grade": "C",
+      "strategy_top_symbol": "",
+      "strategy_top_symbol_pnl_pct": 0.0,
+      "strategy_distinct_symbols": 0,
+      "strategy_concentration_warning": "",
+      "strategy_concentration_risk": "NONE",
+      "strategy_concentration_penalty": 0,
+      "forward_status": "insufficient_data (0/50 trades)",
+      "entry_timing_score": 0.5,
+      "entry_zone_score": 40,
+      "entry_zone_factors": {
+        "support_proximity": {
+          "score": 20.0,
+          "details": {
+            "dist_to_20low_pct": 0.27,
+            "dist_to_bb_lower_pct": 0.12,
+            "vwap": 1.3687
+          }
+        },
+        "momentum_confirmation": {
+          "score": 0.0,
+          "details": {
+            "rsi_14": 39.2,
+            "rsi_prev": 40.4,
+            "macd_hist": -0.002784,
+            "stoch_k": 0.0,
+            "stoch_d": 0.0
+          }
+        },
+        "volume_confirmation": {
+          "score": 0.0,
+          "details": {
+            "note": "zero volume"
+          }
+        },
+        "trend_alignment": {
+          "score": 5.0,
+          "details": {
+            "sma200": 1.3818,
+            "sma50": 1.3723,
+            "sma_alignment": "bullish"
+          }
+        },
+        "volatility_compression": {
+          "score": 15,
+          "details": {
+            "bb_width_percentile": 62.0,
+            "bb_width": 0.0115,
+            "atr_ratio": 0.284,
+            "atr_signal": "contracting",
+            "body_atr_ratio": 0.691
+          }
+        }
+      },
+      "entry_zone_recommendation": "WAIT",
+      "net_edge_bps": 20.91,
+      "cost_breakdown": {
+        "taker_fee_bps_rt": 20.0,
+        "spread_bps_rt": 10.0,
+        "impact_bps_rt": 4.0,
+        "latency_bps_rt": 2.0,
+        "funding_carry_bps": 0.0
+      },
+      "gross_edge_bps": 56.91,
+      "total_cost_bps": 36.0,
+      "pattern_predicted_wr": null,
+      "matching_pattern": null,
+      "pattern_samples": 0,
+      "mfe": 0.000438,
+      "mae": -0.000438,
+      "high_water_mark": 1.3693000078201294,
+      "current_price": 1.3687000274658203,
+      "last_checked": "2026-04-19T20:51:36.897954+00:00",
+      "unrealized_pnl_pct": 0.0,
+      "created_at": "2026-04-19T19:49:26.261971+00:00",
+      "htf_confirmation": "neutral",
+      "tp_progress_pct": 0.0,
+      "sl_progress_pct": 0,
+      "strong_score": 9,
+      "strong_filters_passed": [
+        "regime_alignment",
+        "risk_reward",
+        "strategy_validation",
+        "confidence",
+        "stop_distance",
+        "volume_liquidity",
+        "correlation_concentration"
+      ],
+      "position_size_pct": 2.0,
+      "kelly_fraction": 0.0,
+      "position_dollar": 200.0,
+      "stop_distance_pct": 0.47,
+      "confidence_norm": 0.643,
+      "_filter_details": [
+        {
+          "filter": "regime_alignment",
+          "passed": true,
+          "reason": "LONG in neutral (half-scored)"
+        },
+        {
+          "filter": "risk_reward",
+          "passed": true,
+          "reason": "R:R 1.20 passed"
+        },
+        {
+          "filter": "strategy_validation",
+          "passed": true,
+          "reason": "strategy 'myfxbook_retail_contrarian' unvalidated (0 trades, penalty)"
+        },
+        {
+          "filter": "confidence",
+          "passed": true,
+          "reason": "confidence 0.64 in range"
+        },
+        {
+          "filter": "stop_distance",
+          "passed": true,
+          "reason": "stop 0.5% < 1% (shakeout risk)"
+        },
+        {
+          "filter": "volume_liquidity",
+          "passed": true,
+          "reason": "volume_ratio not available (skip)"
+        },
+        {
+          "filter": "correlation_concentration",
+          "passed": true,
+          "reason": "passed correlation check"
+        }
+      ]
+    },
+    {
+      "id": "multi_asset_stocks_ema_golden_cross::TSLA::2026-04-19_1948",
       "strategy": "stocks_ema_golden_cross",
       "symbol": "TSLA",
       "category": "equity",
@@ -1731,7 +1909,7 @@
       "direction": "LONG",
       "entry_price": 400.619995,
       "entry_date": "2026-04-19",
-      "timestamp": "2026-04-19T12:22:29.098440+00:00",
+      "timestamp": "2026-04-19T19:48:54.554195+00:00",
       "take_profit": 451.049994,
       "stop_loss": 375.404996,
       "confidence": 0.6,
@@ -1745,7 +1923,7 @@
       "exit_date": null,
       "closed_at": null,
       "pnl_pct": 0.0,
-      "hold_days": 0.62,
+      "hold_days": 0.86,
       "asset_class": "EQUITY",
       "forward_trades": 0,
       "forward_wr": 0.5,
@@ -1801,7 +1979,7 @@
         "_concentration_dir": "LONG"
       },
       "ml_composite_grade": "C",
-      "method_a_score": 32,
+      "method_a_score": 34,
       "method_a_grade": "D",
       "strategy_top_symbol": "",
       "strategy_top_symbol_pnl_pct": 0.0,
@@ -1824,14 +2002,13 @@
       "pattern_predicted_wr": null,
       "matching_pattern": null,
       "pattern_samples": 0,
-      "pattern_note": "Golden pattern match (WR=91%, n=11), +10",
       "mfe": 0.021617,
       "mae": -0.02239,
       "high_water_mark": 409.2799987792969,
       "current_price": 400.6199951171875,
-      "last_checked": "2026-04-19T14:57:07.633349+00:00",
+      "last_checked": "2026-04-19T20:51:36.897954+00:00",
       "unrealized_pnl_pct": 0.0,
-      "created_at": "2026-04-19T11:20:06.842692+00:00",
+      "created_at": "2026-04-19T19:48:54.554195+00:00",
       "htf_confirmation": "neutral",
       "tp_progress_pct": 0.0,
       "sl_progress_pct": 0,
@@ -1876,102 +2053,6 @@
           "filter": "stop_distance",
           "passed": true,
           "reason": "stop 6.3% > 4% (poor risk mgmt)"
-        },
-        {
-          "filter": "volume_liquidity",
-          "passed": true,
-          "reason": "volume_ratio not available (skip)"
-        },
-        {
-          "filter": "correlation_concentration",
-          "passed": true,
-          "reason": "passed correlation check"
-        }
-      ]
-    },
-    {
-      "id": "pm_consensus_XRPUSDT_202604191456",
-      "strategy": "prediction_market_consensus",
-      "symbol": "XRPUSDT",
-      "category": "crypto",
-      "signal_type": "SELL",
-      "direction": "SHORT",
-      "entry_price": 1.4404,
-      "entry_date": "2026-04-19",
-      "take_profit": 1.40439,
-      "stop_loss": 1.462006,
-      "confidence": 0.95,
-      "ml_score": null,
-      "status": "OPEN",
-      "source_system": "prediction_market_agents",
-      "source": "prediction_market_agents",
-      "consensus_data": {
-        "score": 0.4542,
-        "num_sources": 3,
-        "sources": [
-          "kalshi_signal_agent",
-          "polymarket_prediction",
-          "polymarket_whale_tracker"
-        ],
-        "high_conviction": true,
-        "long_score": 0,
-        "short_score": 0.4542
-      },
-      "whale_data": null,
-      "momentum_data": null,
-      "kalshi_data": null,
-      "reason": "Prediction market consensus: 3 sources agree SHORT XRPUSDT (score: 0.45, HIGH CONVICTION). Sources: kalshi_signal_agent, polymarket_prediction, polymarket_whale_tracker",
-      "timestamp": "2026-04-19T14:56:53.800797+00:00",
-      "created_at": "2026-04-19T14:56:53.803994+00:00",
-      "current_price": 1.4403,
-      "last_checked": "2026-04-19T14:57:07.633349+00:00",
-      "pnl_pct": 0.0069,
-      "unrealized_pnl_pct": 6.9e-05,
-      "tp_progress_pct": 0.28,
-      "sl_progress_pct": 0,
-      "high_water_mark": 1.4403,
-      "risk_reward": 1.67,
-      "strong_score": 5,
-      "sector_overflow": true,
-      "strong_filters_passed": [
-        "regime_alignment",
-        "risk_reward",
-        "strategy_validation",
-        "confidence",
-        "stop_distance",
-        "volume_liquidity",
-        "correlation_concentration"
-      ],
-      "position_size_pct": 2.0,
-      "kelly_fraction": 0.0,
-      "position_dollar": 200.0,
-      "stop_distance_pct": 1.5,
-      "confidence_norm": 0.95,
-      "_filter_details": [
-        {
-          "filter": "regime_alignment",
-          "passed": true,
-          "reason": "SHORT in neutral (half-scored)"
-        },
-        {
-          "filter": "risk_reward",
-          "passed": true,
-          "reason": "R:R 1.67 passed"
-        },
-        {
-          "filter": "strategy_validation",
-          "passed": true,
-          "reason": "strategy 'prediction_market_consensus' unvalidated (0 trades, penalty)"
-        },
-        {
-          "filter": "confidence",
-          "passed": true,
-          "reason": "confidence 0.95 > 0.80 (overfit penalty)"
-        },
-        {
-          "filter": "stop_distance",
-          "passed": true,
-          "reason": "stop 1.5% optimal (1.5-3%)"
         },
         {
           "filter": "volume_liquidity",
@@ -2031,19 +2112,16 @@
       "feature_coverage_class": "VERY_LOW",
       "sizing_multiplier": 1.0,
       "regime_alignment": 1.0,
-      "regime_current": "RISK_OFF",
+      "regime_current": "NEUTRAL",
       "regime_family": "unknown",
-      "regime_confidence": 0.6,
+      "regime_confidence": 0.8,
       "regime_alignment_label": "NEUTRAL",
-      "last_checked": "2026-04-19T14:57:07.633349+00:00",
+      "last_checked": "2026-04-19T20:51:36.897954+00:00",
       "pnl_pct": 3.4061,
       "tp_progress_pct": 45.39,
       "sl_progress_pct": 0,
-      "meta_label_score": 0.2107,
+      "meta_label_score": 0.6104,
       "meta_label_model": "xgboost",
-      "forward_status": "insufficient_data (0/50 trades)",
-      "forward_trades": 0,
-      "forward_wr": 0.5,
       "risk_reward": 1.66,
       "elite_breakdown": {
         "forward_wr": 20.0,
@@ -2088,7 +2166,7 @@
         "_concentration_dir": "LONG"
       },
       "ml_composite_grade": "B",
-      "method_a_score": 21,
+      "method_a_score": 19,
       "method_a_grade": "F",
       "strategy_top_symbol": "",
       "strategy_top_symbol_pnl_pct": 0.0,
@@ -2096,6 +2174,9 @@
       "strategy_concentration_warning": "",
       "strategy_concentration_risk": "NONE",
       "strategy_concentration_penalty": 0,
+      "forward_status": "insufficient_data (0/50 trades)",
+      "forward_trades": 0,
+      "forward_wr": 0.5,
       "entry_timing_score": 0.5,
       "net_edge_bps": 714.4,
       "cost_breakdown": {
@@ -2110,10 +2191,14 @@
       "pattern_predicted_wr": null,
       "matching_pattern": null,
       "pattern_samples": 0,
-      "mfe": 0.0,
+      "mfe": 0.007451,
       "mae": -0.071314,
-      "hold_days": 0.62,
+      "hold_days": 0.86,
       "htf_confirmation": "neutral",
+      "sl_distance_pct": 0.045237,
+      "tp_distance_pct": 0.07504,
+      "rr_asymmetry": 0.247786,
+      "timestamp": "2026-04-16T08:46:28Z",
       "strong_score": 4,
       "strong_filters_passed": [
         "regime_alignment",
@@ -2168,89 +2253,92 @@
       ]
     },
     {
-      "id": "pmconsensus_BTCUSDT_L_202604191455",
-      "strategy": "prediction_market_consensus",
-      "symbol": "BTCUSDT",
+      "id": "ml_enhanced_INJUSDT_1d_B_lightgbm::INJUSDT::2026-04-15",
+      "strategy": "ml_enhanced_INJUSDT_1d_B_lightgbm",
+      "symbol": "INJUSDT",
       "category": "crypto",
       "signal_type": "BUY",
       "direction": "LONG",
-      "entry_price": 76012.0,
+      "entry_price": 3.078,
       "entry_date": "2026-04-19",
-      "take_profit": 80572.72,
-      "stop_loss": 73731.64,
-      "confidence": 0.95,
-      "ml_score": null,
-      "status": "ACTIVE",
-      "source_system": "prediction_market_consensus",
-      "created_at": "2026-04-19T14:55:04.611834+00:00",
-      "has_conflict": false,
-      "type_label": "🔮 PM Consensus",
-      "trader_label": "x6916Cc00AA1c3e75ECf4081DF7caE7D2f3592fd4",
-      "cross_source_agreement": true,
-      "sources": [
-        "kalshi",
-        "polymarket_reverse",
-        "wallet_copy"
-      ],
-      "source_count": 3,
-      "source_systems": [
-        "copy_trader_polymarket",
-        "kalshi",
-        "polymarket"
-      ],
-      "strategies": [
-        "copy_pm_x6916cc00aa1c3e75ecf4081df7cae7d",
-        "kalshi_mtf_consensus",
-        "polymarket_prediction"
-      ],
-      "consensus_count": 5,
-      "history_wr_bayes": 0.9238,
-      "history_trades": 34,
-      "forward_wr": 1.0,
-      "forward_trades": 34,
-      "agreeing_sources": [
-        "🔮 PM"
-      ],
-      "consensus_data": {
-        "winner_score": 2.0577,
-        "loser_score": 0,
-        "long_score": 2.0577,
-        "short_score": 0,
-        "source_category_count": 3,
-        "wallet_copy_present": true,
-        "source_details": [
-          {
-            "source_category": "wallet_copy",
-            "confidence": 0.95,
-            "contributors": 3,
-            "strategy": "copy_pm_x6916cc00aa1c3e75ecf4081df7cae7d",
-            "reason": "Polymarket wallet x6916Cc00AA1c3e75ECf4081DF7caE7D2f3592fd4 rank #8 is net LONG BTCUSDT across 14 open markets; 34 closed crypto decisions, adj WR 92.4% (raw 10"
-          },
-          {
-            "source_category": "polymarket_reverse",
-            "confidence": 0.9,
-            "contributors": 1,
-            "strategy": "polymarket_prediction",
-            "reason": ""
-          },
-          {
-            "source_category": "kalshi",
-            "confidence": 0.615,
-            "contributors": 1,
-            "strategy": "kalshi_mtf_consensus",
-            "reason": ""
-          }
-        ]
+      "timestamp": "2026-04-19T20:47:13.344199+00:00",
+      "take_profit": 3.783,
+      "stop_loss": 2.655,
+      "confidence": 0.6,
+      "ml_score": 0.6875,
+      "risk_reward": 1.67,
+      "reason": "ML INJUSDT_1d_B_lightgbm | TF=1d | prob=0.688",
+      "rsi_at_entry": null,
+      "volume_ratio": null,
+      "atr_at_entry": null,
+      "status": "OPEN",
+      "mfe": 0,
+      "mae": 0,
+      "high_water_mark": 3.245,
+      "current_price": 3.245,
+      "unrealized_pnl_pct": 0.054256,
+      "hold_days": 0,
+      "created_at": "2026-04-19T20:47:13.344199+00:00",
+      "confluence_score": 1.0,
+      "confluence_reason": "",
+      "confluence_strategies": [],
+      "ensemble_only": false,
+      "forward_validated": false,
+      "forward_status": "insufficient_data (0/15 trades)",
+      "forward_trades": 0,
+      "forward_wr": 0.0,
+      "last_checked": "2026-04-19T20:51:36.897954+00:00",
+      "elite_score": 52.0,
+      "elite_breakdown": {
+        "forward_wr": 20.0,
+        "_forward_wr_raw": 0.5,
+        "_forward_wr_pre_concentration": 20,
+        "forward_pnl": 3,
+        "_forward_pnl_raw": 0.0,
+        "ml_score": 17,
+        "confidence": 9,
+        "regime_match": 0,
+        "technical_alignment": 3,
+        "sector_rotation": 0,
+        "strategy_concentration_penalty": 0,
+        "_strategy_top_symbol": "",
+        "_strategy_top_symbol_pnl_pct": 0.0,
+        "_strategy_distinct_symbols": 1,
+        "_strategy_concentration_risk": "NONE",
+        "_strategy_concentration_multiplier": 1.0
       },
-      "reason": "Prediction-market consensus: kalshi, polymarket_reverse, wallet_copy agree LONG BTCUSDT; lead wallet source=x6916Cc00AA1c3e75ECf4081DF7caE7D2f3592fd4",
-      "current_price": 76015.19,
-      "last_checked": "2026-04-19T14:57:07.633349+00:00",
-      "pnl_pct": 0.0042,
-      "unrealized_pnl_pct": 4.2e-05,
-      "tp_progress_pct": 0.07,
+      "elite_grade": "C",
+      "ml_composite_score": 52.0,
+      "ml_composite_breakdown": {
+        "forward_wr": 20.0,
+        "_forward_wr_raw": 0.5,
+        "_forward_wr_pre_concentration": 20,
+        "forward_pnl": 3,
+        "_forward_pnl_raw": 0.0,
+        "ml_score": 17,
+        "confidence": 9,
+        "regime_match": 0,
+        "technical_alignment": 3,
+        "sector_rotation": 0,
+        "strategy_concentration_penalty": 0,
+        "_strategy_top_symbol": "",
+        "_strategy_top_symbol_pnl_pct": 0.0,
+        "_strategy_distinct_symbols": 1,
+        "_strategy_concentration_risk": "NONE",
+        "_strategy_concentration_multiplier": 1.0
+      },
+      "ml_composite_grade": "C",
+      "method_a_score": 35,
+      "method_a_grade": "D",
+      "strategy_top_symbol": "",
+      "strategy_top_symbol_pnl_pct": 0.0,
+      "strategy_distinct_symbols": 1,
+      "strategy_concentration_warning": "",
+      "strategy_concentration_risk": "NONE",
+      "strategy_concentration_penalty": 0,
+      "pnl_pct": 5.4256,
+      "tp_progress_pct": 23.69,
       "sl_progress_pct": 0,
-      "high_water_mark": 76015.19,
-      "risk_reward": 2.0,
       "strong_score": 0,
       "correlated_risk": true,
       "sector_overflow": true,
@@ -2266,8 +2354,8 @@
       "position_size_pct": 2.0,
       "kelly_fraction": 0.0,
       "position_dollar": 200.0,
-      "stop_distance_pct": 3.0,
-      "confidence_norm": 0.95,
+      "stop_distance_pct": 13.74,
+      "confidence_norm": 0.6,
       "_filter_details": [
         {
           "filter": "regime_alignment",
@@ -2277,22 +2365,22 @@
         {
           "filter": "risk_reward",
           "passed": true,
-          "reason": "R:R 2.00 passed"
+          "reason": "R:R 1.67 passed"
         },
         {
           "filter": "strategy_validation",
           "passed": true,
-          "reason": "strategy 'prediction_market_consensus' unvalidated (0 trades, penalty)"
+          "reason": "strategy 'ml_enhanced_INJUSDT_1d_B_lightgbm' unvalidated (0 trades, penalty)"
         },
         {
           "filter": "confidence",
           "passed": true,
-          "reason": "confidence 0.95 > 0.80 (overfit penalty)"
+          "reason": "confidence 0.60 in range"
         },
         {
           "filter": "stop_distance",
           "passed": true,
-          "reason": "stop 3.0% acceptable"
+          "reason": "stop 13.7% > 4% (poor risk mgmt)"
         },
         {
           "filter": "volume_liquidity",
@@ -2352,11 +2440,11 @@
       "feature_coverage_class": "VERY_LOW",
       "sizing_multiplier": 1.0,
       "regime_alignment": 1.0,
-      "regime_current": "RISK_OFF",
+      "regime_current": "NEUTRAL",
       "regime_family": "unknown",
-      "regime_confidence": 0.6,
+      "regime_confidence": 0.8,
       "regime_alignment_label": "NEUTRAL",
-      "last_checked": "2026-04-19T14:57:07.633349+00:00",
+      "last_checked": "2026-04-19T20:51:36.897954+00:00",
       "pnl_pct": 2.8136,
       "tp_progress_pct": 37.52,
       "sl_progress_pct": 0,
@@ -2406,7 +2494,7 @@
         "_concentration_dir": "LONG"
       },
       "ml_composite_grade": "B",
-      "method_a_score": 21,
+      "method_a_score": 19,
       "method_a_grade": "F",
       "strategy_top_symbol": "",
       "strategy_top_symbol_pnl_pct": 0.0,
@@ -2433,7 +2521,7 @@
       "pattern_samples": 0,
       "mfe": 0.0,
       "mae": -0.049511,
-      "hold_days": 0.62,
+      "hold_days": 0.86,
       "htf_confirmation": "neutral",
       "sl_distance_pct": 0.044988,
       "tp_distance_pct": 0.074996,
@@ -2482,134 +2570,6 @@
           "filter": "stop_distance",
           "passed": true,
           "reason": "stop 4.5% > 4% (poor risk mgmt)"
-        },
-        {
-          "filter": "volume_liquidity",
-          "passed": true,
-          "reason": "volume_ratio not available (skip)"
-        },
-        {
-          "filter": "correlation_concentration",
-          "passed": true,
-          "reason": "passed correlation check"
-        }
-      ]
-    },
-    {
-      "id": "pmconsensus_BNBUSDT_S_202604191455",
-      "strategy": "prediction_market_consensus",
-      "symbol": "BNBUSDT",
-      "category": "crypto",
-      "signal_type": "SELL",
-      "direction": "SHORT",
-      "entry_price": 627.74,
-      "entry_date": "2026-04-19",
-      "take_profit": 543.873936,
-      "stop_loss": 677.9592,
-      "confidence": 0.905,
-      "ml_score": null,
-      "status": "ACTIVE",
-      "source_system": "prediction_market_consensus",
-      "created_at": "2026-04-19T14:55:04.611834+00:00",
-      "has_conflict": false,
-      "type_label": "🔮 PM Consensus",
-      "trader_label": null,
-      "cross_source_agreement": true,
-      "sources": [
-        "kalshi",
-        "polymarket_reverse"
-      ],
-      "source_count": 2,
-      "source_systems": [
-        "kalshi",
-        "polymarket"
-      ],
-      "strategies": [
-        "kalshi_mtf_consensus",
-        "polymarket_prediction"
-      ],
-      "consensus_count": 2,
-      "history_wr_bayes": null,
-      "history_trades": null,
-      "forward_wr": null,
-      "forward_trades": null,
-      "agreeing_sources": [
-        "🔮 PM"
-      ],
-      "consensus_data": {
-        "winner_score": 1.2521,
-        "loser_score": 0,
-        "long_score": 0,
-        "short_score": 1.2521,
-        "source_category_count": 2,
-        "wallet_copy_present": false,
-        "source_details": [
-          {
-            "source_category": "polymarket_reverse",
-            "confidence": 0.854,
-            "contributors": 1,
-            "strategy": "polymarket_prediction",
-            "reason": ""
-          },
-          {
-            "source_category": "kalshi",
-            "confidence": 0.82,
-            "contributors": 1,
-            "strategy": "kalshi_mtf_consensus",
-            "reason": ""
-          }
-        ]
-      },
-      "reason": "Prediction-market consensus: kalshi, polymarket_reverse agree SHORT BNBUSDT",
-      "current_price": 627.58,
-      "last_checked": "2026-04-19T14:57:07.633349+00:00",
-      "pnl_pct": 0.0255,
-      "unrealized_pnl_pct": 0.000255,
-      "tp_progress_pct": 0.19,
-      "sl_progress_pct": 0,
-      "high_water_mark": 627.58,
-      "risk_reward": 1.67,
-      "strong_score": 0,
-      "sector_overflow": true,
-      "strong_filters_passed": [
-        "regime_alignment",
-        "risk_reward",
-        "strategy_validation",
-        "confidence",
-        "stop_distance",
-        "volume_liquidity",
-        "correlation_concentration"
-      ],
-      "position_size_pct": 2.0,
-      "kelly_fraction": 0.0,
-      "position_dollar": 200.0,
-      "stop_distance_pct": 8.0,
-      "confidence_norm": 0.905,
-      "_filter_details": [
-        {
-          "filter": "regime_alignment",
-          "passed": true,
-          "reason": "SHORT in neutral (half-scored)"
-        },
-        {
-          "filter": "risk_reward",
-          "passed": true,
-          "reason": "R:R 1.67 passed"
-        },
-        {
-          "filter": "strategy_validation",
-          "passed": true,
-          "reason": "strategy 'prediction_market_consensus' unvalidated (0 trades, penalty)"
-        },
-        {
-          "filter": "confidence",
-          "passed": true,
-          "reason": "confidence 0.91 > 0.80 (overfit penalty)"
-        },
-        {
-          "filter": "stop_distance",
-          "passed": true,
-          "reason": "stop 8.0% > 4% (poor risk mgmt)"
         },
         {
           "filter": "volume_liquidity",

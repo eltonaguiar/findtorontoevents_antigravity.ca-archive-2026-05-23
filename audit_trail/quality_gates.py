@@ -4234,8 +4234,27 @@ def calculate_smart_score(pick: Dict[str, Any]) -> float:
 
     # 1. Base score (0-30 pts) — already encodes source system, strategy,
     #    trust, consensus, HTF, mode, health, overfit, etc.
-    base = _float(pick.get("score", 0))
-    score += min(base * 0.3, 30)
+    # 2026-04-19: Recalibrated per Phase B of AUDIT_PREDICTION_SYSTEM_ENHANCEMENT_PLAN.
+    # Raw-score Spearman vs PnL only +0.08; linear pass-through propagates miscalibration.
+    # Piecewise capped mapping discounts low/mid raw scores, caps top scores at 30.
+    raw = _float(pick.get("score", 0))
+    if raw <= 0:
+        base = 0.0
+    elif raw <= 40:        # bottom decile territory
+        base = raw * 0.10
+    elif raw <= 70:        # middle deciles
+        base = raw * 0.20
+    else:                  # top deciles
+        base = min(raw * 0.30, 30.0)
+
+    # Copy-trader cap: 0.8x when non-BTC-major (mirrors alpha_engine/elite_scorer cap philosophy)
+    strategy_lower = str(pick.get("strategy", "")).lower()
+    is_copy = pick.get("_is_copy_pick") is True or strategy_lower.startswith("copy_hl")
+    symbol = str(pick.get("symbol", "")).upper()
+    is_btc_major = symbol in {"BTC", "ETH", "SOL", "BTCUSDT", "ETHUSDT", "SOLUSDT", "BTC-USD", "ETH-USD", "SOL-USD"}
+    if is_copy and not is_btc_major:
+        base *= 0.8
+    score += base
 
     # 2. R:R quality (0-15 pts) — strongest single technical signal
     entry = _float(pick.get("entry_price", 0))
@@ -4402,16 +4421,38 @@ def calculate_smart_score(pick: Dict[str, Any]) -> float:
 
 def classify_pick_quality(pick: Dict[str, Any]) -> str:
     """
-    Classify a pick's quality tier based on score.
-    Returns: 'SMART', 'ACTIVE', or 'REJECTED'
+    DEPRECATED — use classify_pick_quality_v2.
 
-    All valid picks pass through to the dashboard. Tier is determined
-    by score (which includes all quality penalties/bonuses).
+    Uses a single global score threshold (SMART_PICKS_MIN_SCORE=50), which
+    diverges from passes_smart_gate's per-asset floors + crypto LONG-only +
+    forex forward-WR + RR + SCALP/panic exclusions. Kept for backward compat.
     """
     if not passes_active_gate(pick):
         return "REJECTED"
     score = _float(pick.get("score", 0))
     if score >= SMART_PICKS_MIN_SCORE:
+        return "SMART"
+    return "ACTIVE"
+
+
+def classify_pick_quality_v2(pick: Dict[str, Any]) -> str:
+    """
+    Single source of truth for SMART/ACTIVE/REJECTED classification.
+
+    Delegates to passes_active_gate + passes_smart_gate so analytics labels
+    match production behavior. For post-hoc analytics on closed picks, clones
+    status='ACTIVE' so the classifier evaluates at-issue quality regardless
+    of current resolved state.
+
+    Returns: 'SMART' | 'ACTIVE' | 'REJECTED'
+    """
+    if not isinstance(pick, dict):
+        return "REJECTED"
+    clone = dict(pick)
+    clone["status"] = "ACTIVE"
+    if not passes_active_gate(clone):
+        return "REJECTED"
+    if passes_smart_gate(clone):
         return "SMART"
     return "ACTIVE"
 
