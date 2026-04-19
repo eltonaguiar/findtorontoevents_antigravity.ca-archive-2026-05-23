@@ -4234,8 +4234,27 @@ def calculate_smart_score(pick: Dict[str, Any]) -> float:
 
     # 1. Base score (0-30 pts) — already encodes source system, strategy,
     #    trust, consensus, HTF, mode, health, overfit, etc.
-    base = _float(pick.get("score", 0))
-    score += min(base * 0.3, 30)
+    # 2026-04-19: Recalibrated per Phase B of AUDIT_PREDICTION_SYSTEM_ENHANCEMENT_PLAN.
+    # Raw-score Spearman vs PnL only +0.08; linear pass-through propagates miscalibration.
+    # Piecewise capped mapping discounts low/mid raw scores, caps top scores at 30.
+    raw = _float(pick.get("score", 0))
+    if raw <= 0:
+        base = 0.0
+    elif raw <= 40:        # bottom decile territory
+        base = raw * 0.10
+    elif raw <= 70:        # middle deciles
+        base = raw * 0.20
+    else:                  # top deciles
+        base = min(raw * 0.30, 30.0)
+
+    # Copy-trader cap: 0.8x when non-BTC-major (mirrors alpha_engine/elite_scorer cap philosophy)
+    strategy_lower = str(pick.get("strategy", "")).lower()
+    is_copy = pick.get("_is_copy_pick") is True or strategy_lower.startswith("copy_hl")
+    symbol = str(pick.get("symbol", "")).upper()
+    is_btc_major = symbol in {"BTC", "ETH", "SOL", "BTCUSDT", "ETHUSDT", "SOLUSDT", "BTC-USD", "ETH-USD", "SOL-USD"}
+    if is_copy and not is_btc_major:
+        base *= 0.8
+    score += base
 
     # 2. R:R quality (0-15 pts) — strongest single technical signal
     entry = _float(pick.get("entry_price", 0))
