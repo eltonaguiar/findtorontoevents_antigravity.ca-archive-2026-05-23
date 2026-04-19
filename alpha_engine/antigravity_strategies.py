@@ -45,6 +45,13 @@ PAIRS = [
     ("ADA-USD", "DOT-USD"),
 ]
 
+_CORE_CRYPTO_TICKER_TOKENS = ("BTC", "ETH", "SOL", "BNB", "XRP", "ADA", "AVAX", "LINK", "DOT", "DOGE")
+
+
+def _is_supported_core_crypto(symbol: str) -> bool:
+    sym_upper = symbol.upper()
+    return any(token in sym_upper for token in _CORE_CRYPTO_TICKER_TOKENS)
+
 
 def _signal_to_dict(sig, strategy_name: str, category: str = "crypto") -> dict:
     """Convert baby_strategy Signal dataclass OR plain dict to scanner dict format.
@@ -264,11 +271,7 @@ def ag_moving_average_slope_momentum(data: dict, context: dict = None) -> list[d
     for sym, df in data.items():
         if not isinstance(df, pd.DataFrame) or len(df) < 60:
             continue
-        sym_upper = sym.upper()
-        if not any(
-            c in sym_upper
-            for c in ["BTC", "ETH", "SOL", "BNB", "XRP", "ADA", "AVAX", "LINK", "DOT", "DOGE"]
-        ):
+        if not _is_supported_core_crypto(sym):
             continue
 
         try:
@@ -307,11 +310,7 @@ def ag_multi_timeframe_ema_cloud(data: dict, context: dict = None) -> list[dict]
     for sym, df in data.items():
         if not isinstance(df, pd.DataFrame) or len(df) < 60:
             continue
-        sym_upper = sym.upper()
-        if not any(
-            c in sym_upper
-            for c in ["BTC", "ETH", "SOL", "BNB", "XRP", "ADA", "AVAX", "LINK", "DOT", "DOGE"]
-        ):
+        if not _is_supported_core_crypto(sym):
             continue
 
         try:
@@ -692,11 +691,7 @@ def ag_are_long(data: dict, context: dict = None) -> list[dict]:
     for sym, df in data.items():
         if not isinstance(df, pd.DataFrame) or len(df) < 60:
             continue
-        sym_upper = sym.upper()
-        if not any(
-            c in sym_upper
-            for c in ["BTC", "ETH", "SOL", "BNB", "XRP", "ADA", "AVAX", "LINK", "DOT", "DOGE"]
-        ):
+        if not _is_supported_core_crypto(sym):
             continue
         try:
             signals = strategy.generate_signals(df, symbol=sym)

@@ -83,7 +83,7 @@ class RCLongStrategy:
         local_low = float(low.iloc[max(0, i - self.lookback) : i].min())
         recovery_pct = (current_price / max(local_low, 1e-9)) - 1.0
         continuation_ok = current_price > float(high.iloc[i - 1])
-        ema_support_ok = current_price > float(ema21.iloc[i]) and float(close.iloc[i - 1]) > float(ema21.iloc[i - 1])
+        ema_support_ok = current_price > float(ema21.iloc[i]) and float(ema21.iloc[i]) >= float(ema21.iloc[i - 1])
         rsi_ok = 50 <= float(rsi.iloc[i]) <= 78
         vol_ratio = float(volume.iloc[i]) / max(float(vol_ma.iloc[i]), 1e-9)
         volume_ok = vol_ratio >= self.volume_mult

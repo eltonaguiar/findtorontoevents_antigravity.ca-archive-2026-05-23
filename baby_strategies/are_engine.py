@@ -81,8 +81,9 @@ class ARELongStrategy:
         current_vol_ma = float(vol_ma.iloc[i]) if float(vol_ma.iloc[i]) > 0 else 1.0
 
         comp_start = max(0, i - self.compression_window)
-        compression_high = float(high.iloc[comp_start : i + 1].max())
-        compression_low = float(low.iloc[comp_start : i + 1].min())
+        # Exclude current bar to avoid look-ahead in compression measurement.
+        compression_high = float(high.iloc[comp_start:i].max())
+        compression_low = float(low.iloc[comp_start:i].min())
         compression_pct = (compression_high - compression_low) / max(current_price, 1e-9)
 
         trend_ok = current_price > float(ema34.iloc[i]) and float(ema34.iloc[i]) > float(ema34.iloc[i - 3])

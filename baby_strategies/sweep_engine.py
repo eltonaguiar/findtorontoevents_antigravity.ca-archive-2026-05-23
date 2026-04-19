@@ -66,6 +66,8 @@ class SweepShortStrategy:
         vol_ma = volume.rolling(self.volume_window).mean()
 
         i = len(close) - 1
+        if i < self.swing_lookback:
+            return []
         prev_swing_high = float(high.iloc[max(0, i - self.swing_lookback) : i].max())
         current_high = float(high.iloc[i])
         current_close = float(close.iloc[i])
