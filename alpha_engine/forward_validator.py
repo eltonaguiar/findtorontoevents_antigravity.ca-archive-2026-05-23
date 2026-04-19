@@ -811,21 +811,61 @@ def load_strategy_performance() -> dict:
 
 
 def save_strategy_performance(perf: dict):
-    """Atomic write to strategy_performance.json.
+    """Merge-write to strategy_performance.json (UPSERT semantics).
 
-    Uses atomic_json.atomic_write_json (temp file + os.replace) so concurrent
-    readers never see a partially-written file. Previously a plain `open(..,'w')`
-    which could expose mid-write JSONDecodeErrors to elite_scorer / dashboard
-    generator running in parallel.
+    Prevent regression-to-empty: if new output has fewer strategies than
+    existing file, log warning and either merge OR fail-loud. Never silently
+    shrink coverage. Ref: PR #257/#258 regression findings.
+
+    Historical bug (PR #257/#258): this used atomic_write_json which REPLACED
+    the file. When validator ran on a partial closed_picks source (e.g. FAST
+    mode reading closed_picks_fast.json, or a cycle where validate_picks only
+    touched a few strategies), the full-coverage file was overwritten with the
+    subset — coverage collapsed 161 -> 5 strategies, breaking every Wilson LB
+    consumer (elite_scorer, dashboard, conviction_stack).
+
+    Now uses merge_write_json: reads existing -> merges new entries on top ->
+    atomic write. Each merged entry gets `last_seen` stamped for the 30-day
+    prune cron (`tools/prune_strategy_performance.py`) to age out dead
+    strategies. Never removes entries in a single cycle.
     """
+    sanitized = _sanitize_for_json(perf) if perf else {}
+    if not isinstance(sanitized, dict):
+        sanitized = {}
+
+    # --- Regression guard: warn loudly if new pass shrinks coverage ---
+    try:
+        existing = load_strategy_performance()
+    except Exception:
+        existing = {}
+    existing_n = len(existing) if isinstance(existing, dict) else 0
+    new_n = len(sanitized)
+    if existing_n > 0 and new_n < existing_n:
+        print(
+            f"  [PERF-GUARD] new pass has {new_n} strategies, existing has "
+            f"{existing_n}. Merging (not replacing) to preserve historical "
+            f"entries. Ref: PR #257/#258."
+        )
+
+    try:
+        from alpha_engine.atomic_json import merge_write_json
+        merge_write_json(STRATEGY_PERFORMANCE_PATH, sanitized, indent=2)
+        return
+    except ImportError:
+        pass
+    except Exception as e:
+        print(f"  [PERF-GUARD] merge_write_json failed ({e!r}); falling back to atomic overwrite with manual merge")
+
+    # Defensive fallback: manual merge + atomic write if atomic_json helpers
+    # are unavailable. Still preserves UPSERT semantics.
     try:
         from alpha_engine.atomic_json import atomic_write_json
+        merged = {**(existing if isinstance(existing, dict) else {}), **sanitized}
+        atomic_write_json(STRATEGY_PERFORMANCE_PATH, merged, indent=2)
     except ImportError:
-        # Defensive fallback if atomic_json isn't on path yet (e.g. partial deploy)
+        merged = {**(existing if isinstance(existing, dict) else {}), **sanitized}
         with open(STRATEGY_PERFORMANCE_PATH, "w") as f:
-            json.dump(_sanitize_for_json(perf), f, indent=2)
-        return
-    atomic_write_json(STRATEGY_PERFORMANCE_PATH, _sanitize_for_json(perf), indent=2)
+            json.dump(merged, f, indent=2)
 
 
 def load_tweaks() -> dict:
