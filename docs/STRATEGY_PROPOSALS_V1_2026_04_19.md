@@ -200,9 +200,15 @@ See existing doc. Falsifiable predictions: >5% investor-tier unlocks → CAR ≤
 
 **Evidence base.** CFTC Disaggregated Report weekly. Sanders et al. (2010) "Commodity Hedgers and Price." Pattern documented but weakens when commodity goes into structural shortage (2022 natgas).
 
-**Data source.** CFTC disaggregated COT report (free, weekly Tuesday release).
+**Null hypothesis.** H0: commercials-as-smart-money pattern is broken post-2022; contrarian WR ≤ 50%.
 
-**Kill-switch.** If 2022-2024 subsample WR < 50%, demote (supply shocks may have broken the pattern).
+**Data source.** CFTC disaggregated COT report (free, weekly Tuesday release). **Latency note:** the report covers positions as of prior Tuesday but is released the following Friday (3-business-day embargo). S1 backtests MUST lag signal generation to Friday close at earliest to avoid look-ahead bias.
+
+**Universe.** WTI crude (CL), gold (GC), natural gas (NG), corn (ZC).
+
+**Regime filter.** Suspend the signal for any commodity in a structural shortage regime (front-month backwardation > 5% for 8+ weeks), per the 2022 natgas case.
+
+**Kill-switch.** Required n_min = 40 weekly extreme events across the 4-commodity basket. One-sided binomial test at α=0.05 against H0: WR ≤ 50%. If 2022-2024 subsample WR < 50%, demote (supply shocks may have broken the pattern).
 
 ### COM-2. Weather-Fundamental Signal (HDD/CDD) — Defer
 
@@ -216,13 +222,21 @@ See existing doc. Falsifiable predictions: >5% investor-tier unlocks → CAR ≤
 
 **The inefficiency.** Long-duration bond ETFs (TLT, IEF) have positive expected return from rolling down the curve when the curve is steep (10y-2y > 100 bps). Edge shrinks when curve flattens.
 
-**Specific prediction.** 10y-2y > 100 bps for 5+ days → LONG TLT with 2-week hold; expected 55%+ WR, avg +0.8% per trade.
+**Specific prediction.** 10y-2y > 100 bps for **5+ consecutive trading days (not calendar days)** → LONG TLT with 2-week (10 trading-day) hold; expected 55%+ WR, avg +0.8% per trade.
 
 **Evidence base.** Campbell & Shiller (1991), Duffee (2002). Well-documented empirical fact. Requires rebalancing discipline.
 
-**Data source.** FRED (free, `DGS10`, `DGS2`).
+**Null hypothesis.** H0: post-2020 QE/QT regime has decoupled roll-down from realized long-duration returns; WR ≤ 50%.
 
-**Kill-switch.** Post-inversion regime (2023-2024) reversal may have broken it; require backtest 2020-2025 with WR > 55%.
+**Data source.** FRED (free, `DGS10`, `DGS2`). TLT/IEF from Yahoo.
+
+**Universe.** TLT (primary), IEF (secondary); optional ZN/ZB Treasury futures for sizing.
+
+**Regime filter.** Suspend signal when 10y realized vol (MOVE index proxy) is in top quintile of trailing 3 years — roll-down edge is dominated by duration shocks in vol spikes.
+
+**Transaction-cost model.** TLT: 0.02% commission + 0.03% slippage per side. Treasury futures (ZN): $1.50 per contract + 0.5 tick slippage (~$7.81/side on 10Y note future). Round-trip costs applied in S1 backtest.
+
+**Kill-switch.** Required n_min = 25 qualifying entries over 2020-2025 window. One-sided binomial test at α=0.05 against H0: WR ≤ 50%. Post-inversion regime (2023-2024) reversal may have broken it; require backtest 2020-2025 with WR > 55%.
 
 ### BD-2. FOMC Policy Surprise
 
@@ -232,7 +246,15 @@ See existing doc. Falsifiable predictions: >5% investor-tier unlocks → CAR ≤
 
 **Falsifiable prediction.** Fed decision ≥ 30 percentile points from FedWatch → trade direction of surprise in bond futures next market open; 70%+ WR with +1.5-3% avg on winners.
 
-**Challenge.** Only 8 FOMC meetings per year; n = 40 in 5 years. Tiny sample; long S4/S5 timeline.
+**Null hypothesis.** H0: FedWatch-implied probabilities already incorporate any surprise by next-open liquidity window; WR ≤ 50%.
+
+**Data source.** CME FedWatch (implied probabilities), FOMC statement release times, ZN/ZT futures from CME historical.
+
+**Universe.** ZT (2Y) and ZN (10Y) Treasury futures.
+
+**Regime filter.** **Exclude no-surprise FOMC dates** (|FedWatch implied − actual| < 10 percentile points) — edge is strictly conditional on surprise magnitude. Additionally exclude unscheduled/emergency meetings.
+
+**Kill-switch.** Required n_min = 15 qualifying surprise events (≥30pp gap). One-sided binomial test at α=0.05 against H0: WR ≤ 50%. **Challenge.** Only 8 FOMC meetings per year and most are low-surprise; n = 15 surprise-qualifying events may take 5-10 years to accumulate. Tiny sample; long S4/S5 timeline — candidate for deferral or Bayesian prior incorporation.
 
 ---
 
@@ -242,15 +264,19 @@ Based on (evidence strength × data accessibility × orthogonality to current re
 
 | Rank | Strategy | Asset Class | Evidence | Data | Effort |
 |---|---|---|---|---|---|
-| 1 | **CR-1 Funding Rate Reversion** | Crypto | Strong (Koo & Kitchen 2024) | Free Binance | Code partially exists |
-| 2 | **EQ-1 PEAD (small-cap)** | Equities | Very strong (50 years of papers) | FMP (have key) | 2-3 days |
-| 3 | **COM-1 COT Commercial** | Commodities | Medium (weakens in shortages) | Free CFTC | 3-4 days |
-| 4 | **EQ-2 Credit Spread Short** | Equities | Medium-strong | Free Yahoo | 2 days |
+| 1 | **EQ-1 PEAD (mid-cap)** | Equities | Very strong (50 years of papers, Sharpe pre-validated) | FMP (have key) | 2-3 days |
+| 2 | **CR-1 Funding Rate Reversion** | Crypto | Strong (Koo & Kitchen 2024) | Free Binance | Code partially exists |
+| 3 | **EQ-2 Credit Spread Short** | Equities | Medium-strong; daily-signal cadence | Free Yahoo | 2 days |
+| 4 | **COM-1 COT Commercial** | Commodities | Medium (weakens in shortages); weekly cadence | Free CFTC | 3-4 days |
 | 5 | **BD-1 Yield Curve Carry** | Bonds | Strong (Campbell-Shiller) | Free FRED | 2 days |
 | 6 | **FX-1 Carry Unwind** | FX | Strong (BPN 2008) | ExchangeRate-API | 3 days |
 | 7 | **ETF-2 Sector Rotation Breadth** | ETFs | Medium | Yahoo | 4 days |
 
-Top 3 cover crypto, equities, commodities — the 3 most-liquid asset classes with the clearest edge literature.
+**Reorder rationale (Mercury peer-review 2026-04-19):**
+- EQ-1 promoted above CR-1 because PEAD has higher historical Sharpe (~1.0–1.5 in mid-cap subsample per Engelberg et al.) and FMP earnings data is already pre-validated in repo; CR-1 carries open-question slippage risk on liquidation cohorts.
+- EQ-2 swapped above COM-1 because EQ-2 generates daily signals (HYG-LQD spread evaluated daily) vs COM-1's weekly CFTC Tuesday cadence — faster to accumulate n_min and iterate.
+
+Top 4 cover equities (×2), crypto, commodities — the most-liquid asset classes with the clearest edge literature.
 
 ## What v1.1 requires before ANY of these ship live
 
@@ -262,6 +288,8 @@ For each proposed strategy to reach live emission:
 5. **S2** — 70/15/15 OOS + walk-forward + Wilson LB > 50% Bonferroni
 6. **S3** — 10,000 Monte Carlo sims; Sharpe > 1.0 in ≥4/5 F&G regimes; max DD < 2× avg loss
 7. **S3.5** — Ensemble orthogonality check (pairwise feature correlation < 0.7 if strategy feeds into meta-ensemble)
+
+**Early orthogonality check (NEW, S1 level).** Per Mercury peer-review: do not wait for S3.5 to discover a new strategy correlates with existing emitters. At S1, once the backtest produces a trade-level return series, compute pairwise **Pearson ρ on trade-level returns vs each of the 165 tracked strategy combos** already in the repo. **Require ρ < 0.5** against all existing combos as a hard gate to exit S1. Strategies that cannot clear this bar are rejected before OOS/MC spend, regardless of standalone Sharpe.
 8. **S4** — Forward paper test: 50 resolved trades (sub-daily) OR 10 events (event-driven) OR 30/60/180d calendar
 9. **S5** — Live data hash firebreak + 30-day tiny-live (0.25% risk, 3 trades/day max)
 10. **S6** — Full promotion to dashboard; auto-demote on any gate re-fail
@@ -296,3 +324,38 @@ These common "new strategy" pitches are NOT in scope, based on 4-AI peer review 
 3. **EQ-1 PEAD:** Surviving the post-2010 shrink means **explicit subsample** (e.g. 2018–2025) in S1 acceptance — mirror what academic meta-analyses did.
 4. **Anti-goals alignment:** “Opaque LightGBM” is correct; tie explicitly to **ensemble Tier 4 orthogonality** language in [STRATEGY_FACTORY_V1_1_AMENDMENTS.md](STRATEGY_FACTORY_V1_1_AMENDMENTS.md) so blocklist/review rules stay consistent.
 5. **Traceability:** Link each proposal ID (CR-1, EQ-1, …) to a future `docs/hypotheses/<id>.md` file when created — avoid duplicate prose between this doc and per-hypothesis specs.
+
+---
+
+## Review feedback — Mercury (external AI reviewer, 2026-04-19)
+
+Mercury-driven changes already applied inline above:
+1. **Unified kill-switch criterion** — all kill-switches standardized on one-sided binomial test at α=0.05 with stated per-hypothesis n_min (top-of-doc note + each hypothesis).
+2. **Standardized hypothesis template ordering** — Inefficiency → Falsifiable prediction → Evidence base → Null hypothesis → Data source → Universe → Regime filter → Kill-switch. Missing sections flagged `_TBD — needs population`.
+3. **Per-hypothesis Regime filter rows** added (CR-1 VIX<20; EQ-1 post-2010; EQ-2 VIX>18 + optional 2w MA on spread; BD-2 exclude no-surprise FOMC; etc.).
+4. **Priority ordering** — EQ-1 moved ahead of CR-1 (higher historical Sharpe, data pre-validated); COM-1 and EQ-2 swapped (EQ-2 generates daily signals vs COM-1 weekly).
+5. **Per-hypothesis fixes:**
+   - EQ-1: SUE defined as (actual − consensus)/σ_consensus; mid-cap universe operationalized ($1B–$10B mcap via FMP); transaction-cost model (0.1% comm + 0.05% slippage per side).
+   - EQ-2: optional 2-week MA filter on HYG-LQD spread; VIX source clarified to CBOE official close, not VIX-mid.
+   - FX-1: VIX 5-day change defined precisely as (VIX_t − VIX_{t−5}) / VIX_{t−5} > 0.30.
+   - BD-1: "5+ days" clarified to trading days; Treasury-futures cost model added.
+   - COM-1: 95th percentile clarified to absolute value of commercial net-position; CFTC Tuesday-release latency (3-business-day embargo) noted.
+6. **Early orthogonality check** added at S1: Pearson ρ < 0.5 on trade-level returns vs existing 165 tracked combos, evaluated at S1 (not waiting for S3.5).
+7. **Definitions appendix** added (see below).
+
+---
+
+## Appendix A — Definitions
+
+Brief working definitions for terms used throughout this doc. All quantities are computed on daily data unless noted.
+
+- **CAR (Cumulative Abnormal Return):** sum of daily abnormal returns over an event window, where abnormal return on day t = r_{i,t} − r_{benchmark,t}. Benchmark is SPY for equities, sector ETF for sector strategies, BTC for crypto alt-coins. CAR(τ1, τ2) = Σ_{t=τ1}^{τ2} (r_{i,t} − r_{b,t}).
+- **WR (Win Rate):** wins / total resolved trades. A "win" is a closed trade with net P&L > 0 after modeled transaction costs.
+- **Sharpe Ratio:** (mean excess return − risk-free rate) / standard deviation of excess returns, annualized by √252 for daily return series. Risk-free rate sourced from FRED `DGS3MO`.
+- **Sortino Ratio:** mean excess return / standard deviation of **downside** returns only (returns below 0 or below a MAR), annualized by √252. Penalizes downside vol only.
+- **Wilson 95% Lower Bound (LB):** lower endpoint of the Wilson score interval for a binomial proportion at 95% confidence. Formula: `(p̂ + z²/2n − z·√(p̂(1−p̂)/n + z²/4n²)) / (1 + z²/n)` with z = 1.96 and p̂ = observed WR. Used as the conservative floor on true WR.
+- **Max Drawdown (MDD):** max over t of (peak_equity_{≤t} − equity_t) / peak_equity_{≤t}, expressed as a negative percentage. Computed on the cumulative equity curve including costs.
+- **SUE (Standardized Unexpected Earnings):** (actual EPS − consensus EPS) / σ_consensus, where σ_consensus is cross-analyst standard deviation of EPS estimates at T-1. Values typically range |SUE| ∈ [0, 5].
+- **Information Ratio (IR):** (mean strategy return − mean benchmark return) / standard deviation of (strategy − benchmark) return series (tracking error), annualized by √252.
+- **One-sided binomial test at α=0.05:** reject H0 (WR ≤ p0) when P(X ≥ k | n, p0) < 0.05, where X ~ Binomial(n, p0), k = observed wins, p0 = null WR (usually 0.50). Used as the unified kill-switch criterion across all hypotheses.
+- **Pearson ρ (trade-level returns):** correlation coefficient ρ_{A,B} = cov(r_A, r_B) / (σ_A · σ_B), where r_A and r_B are trade-level return vectors aligned by trade close date (padded with 0 on non-trading dates for the other strategy). Used for the S1 early orthogonality gate.
