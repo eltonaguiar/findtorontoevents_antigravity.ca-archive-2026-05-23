@@ -190,3 +190,11 @@ Any PR that modifies `alpha_engine/strategy_validation_gate.py` requires:
 
 **Technical safeguard:** add a GitHub Actions job that fails CI if `strategy_validation_gate.py` is modified without a matching test-suite update in the same PR.
 
+## Review feedback — Kimi Code CLI (2026-04-19)
+
+1. **S0.5 Data Integrity Audit: add "deterministic loss" check.** Before any data integrity audit completes, run `scripts/loss_driver_analyzer.py --strategy <name>` to check for symbol-specific deterministic losses (n≥20, WR=0%). This is a data-quality signal, not an edge signal — it indicates venue/symbol mismatch, delisting, or vocabulary errors.
+2. **S3 Monte Carlo: Sharpe > 1.0 is good, but add loss-concentration check.** A strategy can pass Sharpe > 1.0 if one big winner offsets many small losses. But if 80% of losses come from one symbol, the strategy is not robust. Require: no single symbol contributes >30% of total loss magnitude in the bootstrap sims.
+3. **S4 Forward Paper: asset-class-specific thresholds are well-designed, but add "data depth" precondition.** Event-driven strategies (FOMC, downgrades) need 10 events — but if the asset class has <100 total resolved trades across ALL strategies, even 10 events may not be statistically meaningful. Add: "Asset class must have ≥100 resolved trades in `closed_picks.json` before any strategy in that class advances to S4."
+4. **S5 Tiny Live: the data hash firebreak is excellent.** Reinforce it with a concrete example: "If backtest was on Binance BTCUSDT 1h spot and live feed is Binance BTCUSDT perpetual, schema matches but funding-rate mechanics differ — halt and re-validate."
+5. **Rename S0-S3 to "pre-filter stages" and S4-S6 to "promotion stages."** The v1.1 doc mentions this rename in §4 but doesn't apply it throughout the tables. Do the rename — it's load-bearing vocabulary that prevents process theatre.
+

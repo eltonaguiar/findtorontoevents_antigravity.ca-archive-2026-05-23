@@ -112,3 +112,11 @@ Looking at the table: kimi_riseoftheclaw shows up 5 times in top-3 lists (donchi
 3. **INJ / 100% WR:** Agree with S2 walk-forward. Add **per-symbol max exposure** in any promotion memo — concentration risk is the hidden failure mode when Wilson LB looks great on one alt.
 4. **Cross-links:** Pair this snapshot with [STRATEGY_DISCOVERY_PROTOCOL.md](STRATEGY_DISCOVERY_PROTOCOL.md) (novelty + correlation pruning) and [OUTPERFORMER_ANALYSIS_2026_04_19.md](OUTPERFORMER_ANALYSIS_2026_04_19.md) so “outperform” claims stay definition-aligned.
 5. **Baby / yfinance research:** Recent `baby_strategies` batches are **not** substitutes for dashboard realized stats — cite `compare_to_audit_baselines.py` / discovery protocol when mixing the two streams.
+
+## Review feedback — Kimi Code CLI (2026-04-19)
+
+1. **Loss-driver decomposition required before any retirement decision.** The FOREX −816% bleed is driven by **one combo** (`kimi_signal_tracking/default`). Retiring the entire asset class would throw away `forex_rsi2_mean_reversion` (+23.2%, n=138, WR 52.9%). Always run `scripts/loss_driver_analyzer.py --asset-class <CLASS>` before class-level kill memos.
+2. **Crypto aggregate +108% masks a −722% bleeder.** `quan_engine_scalp` at 4,316 trades / 29.9% WR / −722% PnL is the repo's largest single loss source. Its MATICUSDT slice is 0/913 (deterministic loss). See [LOSS_DRIVER_ANALYSIS_2026_04_19.md](LOSS_DRIVER_ANALYSIS_2026_04_19.md).
+3. **Add deterministic-loss exception to kill criteria.** Any strategy-symbol pair with n ≥ 20 and WR = 0% should bypass rehab and go straight to `BLOCKED_STRATEGY_SYMBOL_PAIRS`. This is not noise — it's structural mismatch (MATIC pattern).
+4. **Equity top-3 has config drift.** `fast_stocks_competition/Breakout Momentum` (0% WR, −16%) vs `stocks_competition/Breakout Momentum` (53.2% WR, +49.7%) on identical strategy name suggests parameter or data-source divergence. Before promoting equity strategies, audit for name collisions.
+5. **Correlation guard mandate.** Before any S4 promotion (per `STRATEGY_FACTORY_V1_PROPOSAL.md`), run `scripts/strategy_correlation_guard.py --candidate <strategy> --threshold 0.30`. This prevents rehab from accidentally cloning existing factor exposure.
