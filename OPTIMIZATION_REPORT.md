@@ -1,6 +1,6 @@
 # 🎛️ Optimization Report
 
-**Generated:** 2026-04-19T18:29:11.672511
+**Generated:** 2026-04-19T20:19:52.299773
 
 ## 📊 Overall Accuracy
 - **Total Signals:** 170
@@ -23,7 +23,10 @@
 
 ## 🔧 Recent Tweaks
 
-**2026-04-19T18:29:11**
+**2026-04-19T20:19:51**
+- TIMEFRAME_OPTIMIZATION: BTC-USD
+  - Reason: Accuracy 64.3% below target, best at 4h
+  - Change: default → 4h
 - SYMBOL_DISABLE: DOGE-USD
   - Reason: Accuracy 0.0% below minimum 55.0%
   - Change: enabled → disabled
