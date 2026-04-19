@@ -1,14 +1,65 @@
 {
-  "generated_at": "2026-04-19T09:47:36.011400+00:00",
+  "generated_at": "2026-04-19T10:46:42.913099+00:00",
   "market_regime": "NEUTRAL",
   "btc_price": 0.0,
   "fear_greed": 27,
   "portfolio": {
     "positions": [
       {
+        "symbol": "FETUSDT",
+        "direction": "LONG",
+        "score": 62.0,
+        "grade": "B",
+        "entry": 0.2315,
+        "live": 0,
+        "pnl_pct": 0.0,
+        "tp": 0.30782143,
+        "sl": 0.18570714,
+        "rr": 1.67,
+        "size_pct": 2.8,
+        "conviction": "MEDIUM",
+        "strategy": "ml_enhanced_FETUSDT_1d_B_lightgbm",
+        "group": "ai_infra",
+        "reason": "ML FETUSDT_1d_B_lightgbm | TF=1d | prob=0.850"
+      },
+      {
+        "symbol": "XRPUSDT",
+        "direction": "SELL",
+        "score": 60.0,
+        "grade": "B",
+        "entry": 1.4209,
+        "live": 0,
+        "pnl_pct": 0.0,
+        "tp": 1.392482,
+        "sl": 1.435109,
+        "rr": 2.0,
+        "size_pct": 44.3,
+        "conviction": "MEDIUM",
+        "strategy": "cvd_divergence",
+        "group": "other_XRP",
+        "reason": "CVD bearish divergence: price higher high but CVD lower high (hidden selling). Vol z=1.5"
+      },
+      {
+        "symbol": "TRXUSDT",
+        "direction": "LONG",
+        "score": 59.0,
+        "grade": "B",
+        "entry": 0.32348,
+        "live": 0,
+        "pnl_pct": 0.0,
+        "tp": 0.34159071,
+        "sl": 0.31261357,
+        "rr": 1.67,
+        "size_pct": 16.3,
+        "conviction": "MEDIUM",
+        "strategy": "ml_enhanced_TRXUSDT_1d_B_lightgbm",
+        "group": "other_TRX",
+        "reason": "ML TRXUSDT_1d_B_lightgbm | TF=1d | prob=0.564"
+      },
+      {
         "symbol": "ETHUSDT",
         "direction": "LONG",
-        "score": 57.0,
+        "score": 58.0,
         "grade": "B",
         "entry": 2314.9,
         "live": 0,
@@ -16,116 +67,67 @@
         "tp": 2372.7725,
         "sl": 2280.1765,
         "rr": 1.67,
-        "size_pct": 21.2,
+        "size_pct": 36.6,
         "conviction": "MEDIUM",
         "strategy": "prediction_market_consensus",
         "group": "large_cap",
         "reason": "Prediction market consensus: 1 sources agree LONG ETHUSDT (score: 0.55, HIGH CONVICTION). Sources: polymarket_whale_trac"
-      },
-      {
-        "symbol": "DOGEUSDT",
-        "direction": "SHORT",
-        "score": 52.0,
-        "grade": "C",
-        "entry": 0.09406,
-        "live": 0,
-        "pnl_pct": 0.0,
-        "tp": 0.0917085,
-        "sl": 0.0954709,
-        "rr": 1.67,
-        "size_pct": 21.2,
-        "conviction": "MEDIUM",
-        "strategy": "prediction_market_consensus",
-        "group": "meme",
-        "reason": "Prediction market consensus: 1 sources agree SHORT DOGEUSDT (score: 0.16, moderate). Sources: kalshi_signal_agent"
-      },
-      {
-        "symbol": "GBPJPY=X",
-        "direction": "LONG",
-        "score": 52.0,
-        "grade": "C",
-        "entry": 214.410995,
-        "live": 0,
-        "pnl_pct": 0.0,
-        "tp": 216.079855,
-        "sl": 213.338941,
-        "rr": 1.56,
-        "size_pct": 46.8,
-        "conviction": "MEDIUM",
-        "strategy": "forex_carry_momentum",
-        "group": "other_GBPJPY=X",
-        "reason": "Carry yield diff=4.8%, 20d momentum=1.01%, vol_ratio=0.79. Burnside et al. (2011): Sharpe 0.9-1.2."
-      },
-      {
-        "symbol": "JNJ",
-        "direction": "LONG",
-        "score": 52.0,
-        "grade": "C",
-        "entry": 234.179993,
-        "live": 0,
-        "pnl_pct": 0.0,
-        "tp": 243.431427,
-        "sl": 227.241417,
-        "rr": 1.33,
-        "size_pct": 10.8,
-        "conviction": "MEDIUM",
-        "strategy": "stocks_rsi2_pullback",
-        "group": "other_JNJ",
-        "reason": "RSI(2)=0.0 pullback in uptrend (above 200d SMA=201.10). Connors RSI-2 equity variant."
       }
     ],
     "hedge": null,
     "diversification": "A",
     "correlation": 0.0,
-    "long_pct": 78.8,
-    "short_pct": 21.2
+    "long_pct": 55.7,
+    "short_pct": 0
   },
   "watchlist": [
     {
-      "symbol": "MRK",
-      "score": 52.0,
+      "symbol": "USDCAD=X",
+      "score": 53.0,
       "grade": "C",
       "direction": "LONG",
-      "rr": 2.0,
+      "rr": 1.2,
       "conviction": "MEDIUM",
-      "reason": "Smart money accumulation: Price $119.07 above 200d SMA $97.17 (+22.5%); RSI(14)=49 (healthy consolid"
+      "reason": "RSI(2)=0.0 oversold, RSI(14)=26.0. Backtest: 57.6% WR, +32% PnL on 118 trades."
     },
     {
-      "symbol": "SI=F",
-      "score": 52.0,
-      "grade": "C",
-      "direction": "LONG",
-      "rr": 1.25,
-      "conviction": "MEDIUM",
-      "reason": "Commodity Mom+Term: 12m return=+148.6% (rank 1/8), term structure=+148.6% (rank 1/8). Combined rank "
-    },
-    {
-      "symbol": "GC=F",
-      "score": 52.0,
-      "grade": "C",
-      "direction": "LONG",
-      "rr": 1.25,
-      "conviction": "MEDIUM",
-      "reason": "Commodity Mom+Term: 12m return=+46.7% (rank 2/8), term structure=+46.7% (rank 2/8). Combined rank 3/"
-    },
-    {
-      "symbol": "ZC=F",
-      "score": 52.0,
+      "symbol": "EURGBP=X",
+      "score": 53.0,
       "grade": "C",
       "direction": "SHORT",
-      "rr": 1.25,
+      "rr": 1.2,
       "conviction": "MEDIUM",
-      "reason": "Commodity Mom+Term: 12m return=-6.8% (rank 7/8), term structure=-6.8% (rank 7/8). Combined rank 13/1"
+      "reason": "RSI(2)=100.0 overbought, RSI(14)=56.6. Backtest: 57.6% WR, +32% PnL on 118 trades."
     },
     {
-      "symbol": "XRPUSDT",
-      "score": 51.0,
+      "symbol": "CADJPY=X",
+      "score": 53.0,
       "grade": "C",
       "direction": "SHORT",
-      "rr": 1.67,
+      "rr": 1.53,
       "conviction": "MEDIUM",
-      "reason": "Prediction market consensus: 1 sources agree SHORT XRPUSDT (score: 0.15, moderate). Sources: kalshi_"
+      "reason": "RSI(2)=100.0 overbought, RSI(14)=57.7. Backtest: 57.6% WR, +32% PnL on 118 trades."
+    },
+    {
+      "symbol": "USDCAD=X",
+      "score": 53.0,
+      "grade": "C",
+      "direction": "LONG",
+      "rr": 1.2,
+      "conviction": "MEDIUM",
+      "reason": "RSI(2)=0.0 oversold, RSI(14)=26.0. Backtest: 57.6% WR, +32% PnL on 118 trades."
+    },
+    {
+      "symbol": "EURGBP=X",
+      "score": 53.0,
+      "grade": "C",
+      "direction": "SHORT",
+      "rr": 1.2,
+      "conviction": "MEDIUM",
+      "reason": "RSI(2)=100.0 overbought, RSI(14)=56.6. Backtest: 57.6% WR, +32% PnL on 118 trades."
     }
   ],
-  "warnings": []
+  "warnings": [
+    "All-LONG portfolio -- no hedges"
+  ]
 }
