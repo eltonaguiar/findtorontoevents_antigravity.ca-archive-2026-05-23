@@ -2238,6 +2238,24 @@ TIER1_STRATEGIES = {
             "note": "FIRST SHORT strategy in vt_* book. SEC 8-K Item 4.02 event-driven. ~80 picks/year after $5 price filter. RISK FILTERS REQUIRED IN RISK LAYER: price>=$5, ADV, HTB<15%, no open M&A, SSR awareness, <=0.5% NAV/name.",
         },
     },
+    # ─── Batch April 2026: New experimental strategies ───
+    "CommodityRangePositionReversionStrategy": {
+        "file": "baby_strategies/commodity_range_position_reversion.py",
+        "agent": "batch_april_2026",
+        "best_pair": "BTCUSDT",
+        "best_params": {"atr_fast": 14, "atr_slow": 50, "atr_mult": 1.5, "range_threshold": 0.20, "tp_atr_mult": 2.5, "sl_atr_mult": 2.0},
+        "tier1_sharpe": 0.11,
+        "passed_pairs": ["BTCUSDT"],
+        "survivor_validated": False,
+        "validation_stats": {
+            "trades": 652,
+            "wr": 44.3,
+            "pf": 3.38,
+            "sharpe": 0.11,
+            "symbols_profitable": "1/4",
+            "note": "EXPERIMENTAL: crypto edge only (Sharpe 2.11, PF 4.70). Fails on equity/forex/commodity. Uses ATR regime + intraday range position — novel vs oscillator-based pool.",
+        },
+    },
 }
 
 # Binance symbols to scan
