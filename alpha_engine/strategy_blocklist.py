@@ -1,15 +1,22 @@
 """
-Strategy blocklist — retire dead/toxic strategies at the feed level.
+Strategy blocklist - retire dead/toxic strategies at the feed level.
 
 Strategies listed here are rejected by `feed_hygiene.is_valid_active_pick` so
 no new active picks using them are emitted. Add entries only after a proper
 investigation per `docs/STRATEGY_INVESTIGATION_BEFORE_KILL.md` and mutation
 analysis per `docs/MUTATION_THREE_AXIS_PROTOCOL.md`.
+
+Two categories tracked:
+  * RETIRED   - negative-EV proven from realized data (hard-block forever)
+  * PAPER-ONLY - new strategies that haven't passed Strategy Factory S4
+                 (forward paper test; see docs/STRATEGY_FACTORY_V1_1_AMENDMENTS.md).
+                 Hard-blocked from live emission until validated; may still run
+                 in paper-trading mode when feed_hygiene is bypassed intentionally.
 """
 
 # 2026-04-18: retired after V3 playbook review (peer-review external AIs).
 # All three have n >= 1500 closed trades with sub-30% WR and cumulative losses.
-_BLOCKED_STRATEGIES = frozenset({
+_RETIRED_STRATEGIES = frozenset({
     # fear_greed_contrarian: n=3525, WR 28.3%, -456% cumulative PnL
     "fear_greed_contrarian",
     # proven_propfirm_cons_prop: n=1832, WR 19.5%
@@ -18,9 +25,48 @@ _BLOCKED_STRATEGIES = frozenset({
     "proven_triple_ema_prop",
 })
 
+# 2026-04-19: 6 strategies landed on main from 2 different Copilot PRs
+# without passing Strategy Factory v1.1 gate (S0 hypothesis, S1 backtest,
+# S2 OOS, S3 Monte Carlo, S4 forward paper). Paper-flagging until validated.
+# Revive by removing entry here AFTER:
+#   - docs/hypotheses/<strategy>.md with falsifiable claims
+#   - backtest_results/<strategy>_IS.json with Sharpe > 1.0 and realistic costs
+#   - 50 resolved forward-paper trades OR 30-day calendar (whichever first)
+#   - Wilson LB > 50% with Bonferroni correction
+# See docs/STRATEGY_FACTORY_V1_1_AMENDMENTS.md for full ladder.
+_PAPER_ONLY_STRATEGIES = frozenset({
+    # PR #256 (branch copilot/add-integration-strategies) - ARE/RC/SWEEP
+    # Volume threshold 1.15x is below normal breakout bar (1.5-2x); RC RSI
+    # upper 78 buys into overbought territory; no OOS or calibration data.
+    "ARE_LONG",
+    "RC_LONG",
+    "SWEEP_SHORT",
+    # Commit 90c88b53c7 - 3 more strategies added same day, same pattern.
+    # Classic pattern detectors (squeeze breakout, MACD+OBV, Fibonacci RSI)
+    # with no backtest data in the commit.
+    "bollinger_squeeze_stochastic_breakout",
+    "macd_obv_momentum",
+    "fibonacci_rsi_mean_reversion",
+})
+
+# Legacy symbol kept for any caller still importing it.
+_BLOCKED_STRATEGIES = _RETIRED_STRATEGIES | _PAPER_ONLY_STRATEGIES
+
 
 def is_blocked_strategy(name) -> bool:
-    """Return True if the strategy name is retired and must not produce picks."""
+    """Return True if the strategy name is retired or paper-only (not allowed live)."""
     if not name:
         return False
     return str(name).strip() in _BLOCKED_STRATEGIES
+
+
+def block_reason(name) -> str:
+    """Return why a strategy is blocked: 'retired', 'paper-only', or ''."""
+    if not name:
+        return ""
+    s = str(name).strip()
+    if s in _RETIRED_STRATEGIES:
+        return "retired"
+    if s in _PAPER_ONLY_STRATEGIES:
+        return "paper-only"
+    return ""
