@@ -2,7 +2,7 @@
   {
     "strategy": "st_fear_greed_contrarian",
     "asset_class": "CRYPTO",
-    "generated_at": "2026-04-19T10:29:12.628006+00:00",
+    "generated_at": "2026-04-19T12:29:37.140826+00:00",
     "final_tier": "UNPROVEN",
     "gate1": {
       "passed": false,
@@ -11,19 +11,19 @@
         "checks": {
           "n_trades": {
             "pass": true,
-            "detail": "569 >= 30"
+            "detail": "577 >= 30"
           },
           "win_rate_above_breakeven": {
             "pass": false,
-            "detail": "24.8% > 50%"
+            "detail": "23.7% > 50%"
           },
           "profit_factor": {
             "pass": false,
-            "detail": "0.53 >= 1.2"
+            "detail": "0.50 >= 1.2"
           },
           "sharpe": {
             "pass": false,
-            "detail": "-3.54 >= 1.0"
+            "detail": "-3.93 >= 1.0"
           },
           "p_value": {
             "pass": false,
@@ -31,7 +31,7 @@
           },
           "bootstrap_sharpe_lower_positive": {
             "pass": false,
-            "detail": "lower CI = -5.51 > 0"
+            "detail": "lower CI = -5.94 > 0"
           },
           "kelly_positive": {
             "pass": false,
@@ -39,28 +39,28 @@
           }
         },
         "performance": {
-          "n": 569,
-          "wr": 24.8,
-          "pf": 0.53,
-          "sharpe": -3.54,
-          "sortino": -10.18,
+          "n": 577,
+          "wr": 23.7,
+          "pf": 0.5,
+          "sharpe": -3.93,
+          "sortino": -11.67,
           "calmar": -0.27,
-          "total_pnl": -235.05,
-          "avg_pnl": -0.413,
-          "mdd": 388.88,
+          "total_pnl": -262.82,
+          "avg_pnl": -0.455,
+          "mdd": 424.93,
           "var95": 2.1,
           "cvar95": 2.49,
           "kelly": 0.0,
-          "max_consec_losses": 139,
-          "tail_ratio": 1.4
+          "max_consec_losses": 123,
+          "tail_ratio": 1.41
         },
         "statistics": {
           "binomial_p": 1.0,
-          "alpha_t_stat": -5.321,
+          "alpha_t_stat": -5.939,
           "alpha_p": 1.0,
           "bootstrap_sharpe_95ci": [
-            -5.51,
-            -2.02
+            -5.94,
+            -2.26
           ],
           "bonferroni_adjusted_p": 1.0,
           "significant": false
@@ -69,18 +69,18 @@
     },
     "gate2": {
       "passed": false,
-      "reason": "Decay too high: WR decay 143%, PF decay 58%",
+      "reason": "Decay too high: WR decay 316%, PF decay 184%",
       "metrics": {
-        "n_train": 398,
-        "n_test": 171,
-        "train_wr": 17.3,
-        "test_wr": 42.1,
-        "wr_decay_pct": 142.9,
-        "train_pf": 0.48,
-        "test_pf": 0.76,
-        "pf_decay_pct": 58.4,
-        "train_sharpe": -4.19,
-        "test_sharpe": -1.5,
+        "n_train": 403,
+        "n_test": 174,
+        "train_wr": 12.2,
+        "test_wr": 50.6,
+        "wr_decay_pct": 316.0,
+        "train_pf": 0.39,
+        "test_pf": 1.11,
+        "pf_decay_pct": 184.4,
+        "train_sharpe": -5.35,
+        "test_sharpe": 0.6,
         "sharpe_decay_pct": 0.0,
         "sharpe_decay_too_high": false
       }
@@ -94,81 +94,81 @@
       }
     },
     "performance": {
-      "n_trades": 569,
-      "n_wins": 141,
-      "n_losses": 428,
-      "win_rate": 0.2478031634446397,
-      "total_pnl_pct": -235.0469000000001,
-      "avg_pnl_pct": -0.41308769771528997,
-      "avg_win_pct": 1.8507702127659573,
-      "avg_loss_pct": -1.158891355140187,
-      "profit_factor": 0.5261203756813182,
-      "annualized_return": -104.09809982425307,
-      "annualized_volatility": 29.394583769762214,
-      "sharpe_ratio": -3.54310510534899,
-      "sortino_ratio": -10.180740952932146,
-      "calmar_ratio": -0.2676861206565219,
+      "n_trades": 577,
+      "n_wins": 137,
+      "n_losses": 440,
+      "win_rate": 0.23743500866551126,
+      "total_pnl_pct": -262.8176000000002,
+      "avg_pnl_pct": -0.45548977469670704,
+      "avg_win_pct": 1.8814489051094891,
+      "avg_loss_pct": -1.1831274999999999,
+      "profit_factor": 0.49514086413110425,
+      "annualized_return": -114.78342322357017,
+      "annualized_volatility": 29.245068615567153,
+      "sharpe_ratio": -3.9265910001128983,
+      "sortino_ratio": -11.668124275217945,
+      "calmar_ratio": -0.27012218021862383,
       "information_ratio": 0.0,
       "jensens_alpha": 0.0,
       "mae_pct": 0.0,
       "avg_hold_days": 1.0
     },
     "risk": {
-      "max_drawdown_pct": 388.88120000000015,
+      "max_drawdown_pct": 424.9315,
       "var_95_pct": 2.0986,
       "var_99_pct": 2.5761,
       "cvar_95_pct": 2.4946000000000006,
       "cvar_99_pct": 3.3919,
       "beta_to_market": 0.0,
-      "max_consecutive_losses": 139,
+      "max_consecutive_losses": 123,
       "kelly_fraction": 0.0,
-      "tail_ratio": 1.4021797477090607
+      "tail_ratio": 1.4056094409842064
     },
     "statistics": {
       "binomial_p_value": 1.0,
-      "alpha_t_stat": -5.321466714327834,
-      "alpha_p_value": 0.9999999485330265,
-      "bootstrap_sharpe_lower": -5.5095268069945575,
-      "bootstrap_sharpe_upper": -2.0164183283090193,
-      "bootstrap_sharpe_median": -3.614753222473013,
+      "alpha_t_stat": -5.939011472923433,
+      "alpha_p_value": 0.999999998566271,
+      "bootstrap_sharpe_lower": -5.944758200666182,
+      "bootstrap_sharpe_upper": -2.2602429958540458,
+      "bootstrap_sharpe_median": -3.964588515918924,
       "is_statistically_significant": false,
       "multiple_testing_adjusted_p": 1.0
     },
     "by_symbol": {
       "DOTUSDT": {
-        "n": 65,
-        "wr": 52.3,
-        "pf": 2.62,
-        "avg_pnl": 1.353,
-        "total_pnl": 87.94
+        "n": 64,
+        "wr": 51.6,
+        "pf": 2.61,
+        "avg_pnl": 1.362,
+        "total_pnl": 87.16
       },
       "BNBUSDT": {
-        "n": 18,
-        "wr": 72.2,
-        "pf": 4.78,
-        "avg_pnl": 0.851,
-        "total_pnl": 15.32
+        "n": 17,
+        "wr": 76.5,
+        "pf": 5.03,
+        "avg_pnl": 0.913,
+        "total_pnl": 15.52
       },
       "ARBUSDT": {
-        "n": 10,
-        "wr": 50.0,
-        "pf": 1.38,
-        "avg_pnl": 0.164,
-        "total_pnl": 1.64
+        "n": 9,
+        "wr": 44.4,
+        "pf": 1.21,
+        "avg_pnl": 0.102,
+        "total_pnl": 0.92
       },
       "NEARUSDT": {
-        "n": 28,
-        "wr": 39.3,
-        "pf": 0.9,
-        "avg_pnl": -0.089,
-        "total_pnl": -2.49
+        "n": 31,
+        "wr": 38.7,
+        "pf": 0.84,
+        "avg_pnl": -0.147,
+        "total_pnl": -4.56
       },
       "XRPUSDT": {
-        "n": 18,
-        "wr": 22.2,
-        "pf": 0.12,
-        "avg_pnl": -0.226,
-        "total_pnl": -4.07
+        "n": 19,
+        "wr": 21.1,
+        "pf": 0.1,
+        "avg_pnl": -0.261,
+        "total_pnl": -4.96
       },
       "LTCUSDT": {
         "n": 13,
@@ -178,103 +178,103 @@
         "total_pnl": -8.75
       },
       "BTCUSDT": {
-        "n": 20,
-        "wr": 20.0,
-        "pf": 0.09,
-        "avg_pnl": -0.477,
-        "total_pnl": -9.54
+        "n": 23,
+        "wr": 17.4,
+        "pf": 0.07,
+        "avg_pnl": -0.506,
+        "total_pnl": -11.64
       },
       "ATOMUSDT": {
-        "n": 27,
-        "wr": 18.5,
-        "pf": 0.2,
-        "avg_pnl": -0.462,
-        "total_pnl": -12.48
+        "n": 29,
+        "wr": 17.2,
+        "pf": 0.16,
+        "avg_pnl": -0.544,
+        "total_pnl": -15.76
       },
       "SOLUSDT": {
-        "n": 51,
-        "wr": 27.5,
-        "pf": 0.51,
-        "avg_pnl": -0.355,
-        "total_pnl": -18.11
+        "n": 52,
+        "wr": 26.9,
+        "pf": 0.48,
+        "avg_pnl": -0.392,
+        "total_pnl": -20.4
       },
       "ETHUSDT": {
-        "n": 25,
+        "n": 26,
         "wr": 0.0,
         "pf": 0.0,
-        "avg_pnl": -0.845,
-        "total_pnl": -21.13
+        "avg_pnl": -0.848,
+        "total_pnl": -22.04
       },
-      "DOGEUSDT": {
-        "n": 24,
-        "wr": 8.3,
-        "pf": 0.02,
-        "avg_pnl": -1.003,
-        "total_pnl": -24.08
+      "LINKUSDT": {
+        "n": 28,
+        "wr": 10.7,
+        "pf": 0.03,
+        "avg_pnl": -0.926,
+        "total_pnl": -25.92
       },
       "AVAXUSDT": {
         "n": 30,
-        "wr": 23.3,
-        "pf": 0.17,
-        "avg_pnl": -0.805,
-        "total_pnl": -24.14
-      },
-      "LINKUSDT": {
-        "n": 29,
-        "wr": 10.3,
-        "pf": 0.03,
-        "avg_pnl": -0.873,
-        "total_pnl": -25.3
-      },
-      "OPUSDT": {
-        "n": 38,
-        "wr": 28.9,
-        "pf": 0.33,
-        "avg_pnl": -0.905,
-        "total_pnl": -34.4
+        "wr": 16.7,
+        "pf": 0.12,
+        "avg_pnl": -0.934,
+        "total_pnl": -28.03
       },
       "ADAUSDT": {
-        "n": 53,
-        "wr": 22.6,
-        "pf": 0.26,
-        "avg_pnl": -0.649,
-        "total_pnl": -34.41
+        "n": 51,
+        "wr": 23.5,
+        "pf": 0.28,
+        "avg_pnl": -0.618,
+        "total_pnl": -31.54
       },
       "UNIUSDT": {
-        "n": 40,
-        "wr": 20.0,
-        "pf": 0.09,
-        "avg_pnl": -0.893,
+        "n": 38,
+        "wr": 21.1,
+        "pf": 0.1,
+        "avg_pnl": -0.904,
+        "total_pnl": -34.36
+      },
+      "OPUSDT": {
+        "n": 36,
+        "wr": 27.8,
+        "pf": 0.31,
+        "avg_pnl": -0.974,
+        "total_pnl": -35.05
+      },
+      "DOGEUSDT": {
+        "n": 32,
+        "wr": 6.2,
+        "pf": 0.02,
+        "avg_pnl": -1.116,
         "total_pnl": -35.7
       },
       "APTUSDT": {
         "n": 38,
         "wr": 13.2,
         "pf": 0.14,
-        "avg_pnl": -1.097,
-        "total_pnl": -41.68
+        "avg_pnl": -1.142,
+        "total_pnl": -43.39
       },
       "SUIUSDT": {
-        "n": 42,
-        "wr": 7.1,
+        "n": 41,
+        "wr": 7.3,
         "pf": 0.02,
-        "avg_pnl": -1.039,
-        "total_pnl": -43.65
+        "avg_pnl": -1.081,
+        "total_pnl": -44.32
       }
     },
     "by_direction": {
       "LONG": {
-        "n": 569,
-        "wr": 24.8,
-        "pf": 0.53,
-        "avg_pnl": -0.413
+        "n": 577,
+        "wr": 23.7,
+        "pf": 0.5,
+        "avg_pnl": -0.455
       }
     }
   },
   {
     "strategy": "keltner_compression_expansion",
     "asset_class": "CRYPTO",
-    "generated_at": "2026-04-19T10:29:12.920556+00:00",
+    "generated_at": "2026-04-19T12:29:37.458222+00:00",
     "final_tier": "UNPROVEN",
     "gate1": {
       "passed": false,
@@ -301,7 +301,7 @@
   {
     "strategy": "copy_hl_whale",
     "asset_class": "CRYPTO",
-    "generated_at": "2026-04-19T10:29:13.075495+00:00",
+    "generated_at": "2026-04-19T12:29:37.617974+00:00",
     "final_tier": "UNPROVEN",
     "gate1": {
       "passed": false,
@@ -328,7 +328,7 @@
   {
     "strategy": "st_atr_vol_breakout",
     "asset_class": "CRYPTO",
-    "generated_at": "2026-04-19T10:29:13.249605+00:00",
+    "generated_at": "2026-04-19T12:29:37.796509+00:00",
     "final_tier": "UNPROVEN",
     "gate1": {
       "passed": false,
@@ -502,7 +502,7 @@
   {
     "strategy": "connors_rsi2",
     "asset_class": "EQUITY",
-    "generated_at": "2026-04-19T10:29:13.462748+00:00",
+    "generated_at": "2026-04-19T12:29:38.028485+00:00",
     "final_tier": "UNPROVEN",
     "gate1": {
       "passed": false,
@@ -529,7 +529,7 @@
   {
     "strategy": "supertrend_vwma",
     "asset_class": "EQUITY",
-    "generated_at": "2026-04-19T10:29:13.618567+00:00",
+    "generated_at": "2026-04-19T12:29:38.192826+00:00",
     "final_tier": "UNPROVEN",
     "gate1": {
       "passed": false,
@@ -556,7 +556,7 @@
   {
     "strategy": "quality_value",
     "asset_class": "EQUITY",
-    "generated_at": "2026-04-19T10:29:13.779808+00:00",
+    "generated_at": "2026-04-19T12:29:38.360565+00:00",
     "final_tier": "UNPROVEN",
     "gate1": {
       "passed": false,
@@ -583,7 +583,7 @@
   {
     "strategy": "pead_earnings_drift",
     "asset_class": "EQUITY",
-    "generated_at": "2026-04-19T10:29:13.935082+00:00",
+    "generated_at": "2026-04-19T12:29:38.522188+00:00",
     "final_tier": "UNPROVEN",
     "gate1": {
       "passed": false,
@@ -610,7 +610,7 @@
   {
     "strategy": "triple_confirmation",
     "asset_class": "COMMODITY",
-    "generated_at": "2026-04-19T10:29:14.103059+00:00",
+    "generated_at": "2026-04-19T12:29:38.701049+00:00",
     "final_tier": "UNPROVEN",
     "gate1": {
       "passed": false,
@@ -637,7 +637,7 @@
   {
     "strategy": "supertrend_vwma",
     "asset_class": "COMMODITY",
-    "generated_at": "2026-04-19T10:29:14.257778+00:00",
+    "generated_at": "2026-04-19T12:29:38.862534+00:00",
     "final_tier": "UNPROVEN",
     "gate1": {
       "passed": false,
@@ -664,7 +664,7 @@
   {
     "strategy": "supertrend_vwma",
     "asset_class": "ETF",
-    "generated_at": "2026-04-19T10:29:14.432429+00:00",
+    "generated_at": "2026-04-19T12:29:39.024567+00:00",
     "final_tier": "UNPROVEN",
     "gate1": {
       "passed": false,
@@ -691,7 +691,7 @@
   {
     "strategy": "connors_rsi2",
     "asset_class": "ETF",
-    "generated_at": "2026-04-19T10:29:14.588720+00:00",
+    "generated_at": "2026-04-19T12:29:39.193594+00:00",
     "final_tier": "UNPROVEN",
     "gate1": {
       "passed": false,
@@ -718,7 +718,7 @@
   {
     "strategy": "carry_trade",
     "asset_class": "FOREX",
-    "generated_at": "2026-04-19T10:29:14.742120+00:00",
+    "generated_at": "2026-04-19T12:29:39.356969+00:00",
     "final_tier": "UNPROVEN",
     "gate1": {
       "passed": false,
@@ -745,7 +745,7 @@
   {
     "strategy": "forex_rsi2",
     "asset_class": "FOREX",
-    "generated_at": "2026-04-19T10:29:14.906273+00:00",
+    "generated_at": "2026-04-19T12:29:39.536751+00:00",
     "final_tier": "UNPROVEN",
     "gate1": {
       "passed": false,
@@ -772,7 +772,7 @@
   {
     "strategy": "short_only_contrarian",
     "asset_class": "FOREX",
-    "generated_at": "2026-04-19T10:29:15.058736+00:00",
+    "generated_at": "2026-04-19T12:29:39.700038+00:00",
     "final_tier": "UNPROVEN",
     "gate1": {
       "passed": false,
@@ -799,7 +799,7 @@
   {
     "strategy": "tsmom",
     "asset_class": "BONDS",
-    "generated_at": "2026-04-19T10:29:15.227962+00:00",
+    "generated_at": "2026-04-19T12:29:39.860687+00:00",
     "final_tier": "UNPROVEN",
     "gate1": {
       "passed": false,
@@ -826,7 +826,7 @@
   {
     "strategy": "yield_curve_mr",
     "asset_class": "BONDS",
-    "generated_at": "2026-04-19T10:29:15.382787+00:00",
+    "generated_at": "2026-04-19T12:29:40.027972+00:00",
     "final_tier": "UNPROVEN",
     "gate1": {
       "passed": false,
@@ -853,7 +853,7 @@
   {
     "strategy": "tsmom",
     "asset_class": "FUTURES",
-    "generated_at": "2026-04-19T10:29:15.534159+00:00",
+    "generated_at": "2026-04-19T12:29:40.188706+00:00",
     "final_tier": "UNPROVEN",
     "gate1": {
       "passed": false,
@@ -880,7 +880,7 @@
   {
     "strategy": "momentum_persistence",
     "asset_class": "FUTURES",
-    "generated_at": "2026-04-19T10:29:15.692000+00:00",
+    "generated_at": "2026-04-19T12:29:40.360746+00:00",
     "final_tier": "UNPROVEN",
     "gate1": {
       "passed": false,
