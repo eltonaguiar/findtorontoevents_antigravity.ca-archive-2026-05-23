@@ -1,60 +1,156 @@
 {
-  "generated_at": "2026-04-18T18:32:11.112299+00:00",
+  "generated_at": "2026-04-19T01:08:12.876970+00:00",
   "rolling_window_days": 30,
   "correlation_matrix": {
     "BTCUSDT": {
       "BTCUSDT": 1.0,
-      "ETHUSDT": 0.942,
-      "TAOUSDT": 0.304,
-      "ZKUSDT": 0.7546
+      "ETHUSDT": 0.9573,
+      "DOGEUSDT": 0.8483,
+      "SOLUSDT": 0.8907,
+      "TAOUSDT": 0.3168,
+      "XRPUSDT": 0.883,
+      "ZKUSDT": 0.741
     },
     "ETHUSDT": {
-      "BTCUSDT": 0.942,
+      "BTCUSDT": 0.9573,
       "ETHUSDT": 1.0,
-      "TAOUSDT": 0.2916,
-      "ZKUSDT": 0.7852
+      "DOGEUSDT": 0.8266,
+      "SOLUSDT": 0.8493,
+      "TAOUSDT": 0.3297,
+      "XRPUSDT": 0.8627,
+      "ZKUSDT": 0.7619
+    },
+    "DOGEUSDT": {
+      "BTCUSDT": 0.8483,
+      "ETHUSDT": 0.8266,
+      "DOGEUSDT": 1.0,
+      "SOLUSDT": 0.9225,
+      "TAOUSDT": 0.4146,
+      "XRPUSDT": 0.9408,
+      "ZKUSDT": 0.7316
+    },
+    "SOLUSDT": {
+      "BTCUSDT": 0.8907,
+      "ETHUSDT": 0.8493,
+      "DOGEUSDT": 0.9225,
+      "SOLUSDT": 1.0,
+      "TAOUSDT": 0.4017,
+      "XRPUSDT": 0.9129,
+      "ZKUSDT": 0.7434
     },
     "TAOUSDT": {
-      "BTCUSDT": 0.304,
-      "ETHUSDT": 0.2916,
+      "BTCUSDT": 0.3168,
+      "ETHUSDT": 0.3297,
+      "DOGEUSDT": 0.4146,
+      "SOLUSDT": 0.4017,
       "TAOUSDT": 1.0,
-      "ZKUSDT": 0.3515
+      "XRPUSDT": 0.3784,
+      "ZKUSDT": 0.3767
+    },
+    "XRPUSDT": {
+      "BTCUSDT": 0.883,
+      "ETHUSDT": 0.8627,
+      "DOGEUSDT": 0.9408,
+      "SOLUSDT": 0.9129,
+      "TAOUSDT": 0.3784,
+      "XRPUSDT": 1.0,
+      "ZKUSDT": 0.7882
     },
     "ZKUSDT": {
-      "BTCUSDT": 0.7546,
-      "ETHUSDT": 0.7852,
-      "TAOUSDT": 0.3515,
+      "BTCUSDT": 0.741,
+      "ETHUSDT": 0.7619,
+      "DOGEUSDT": 0.7316,
+      "SOLUSDT": 0.7434,
+      "TAOUSDT": 0.3767,
+      "XRPUSDT": 0.7882,
       "ZKUSDT": 1.0
     }
   },
   "symbols": [
     "BTCUSDT",
     "ETHUSDT",
+    "DOGEUSDT",
+    "SOLUSDT",
     "TAOUSDT",
+    "XRPUSDT",
     "ZKUSDT"
   ],
   "diversification": {
-    "avg_pairwise_correlation": 0.5715,
-    "diversification_score": 32.1,
-    "risk_level": "MODERATE",
-    "crypto_symbol_count": 4,
-    "pair_count": 6
+    "avg_pairwise_correlation": 0.7085,
+    "diversification_score": 0.0,
+    "risk_level": "HIGH_RISK",
+    "crypto_symbol_count": 7,
+    "pair_count": 21
   },
   "cross_asset_correlations": {
     "btc_vs_spy": null,
     "btc_vs_dxy": null,
-    "btc_vs_eth": 0.942
+    "btc_vs_eth": 0.9573
   },
-  "alerts": [],
-  "alert_count": 0,
-  "high_severity_alerts": 0,
-  "diversification_history": [
+  "alerts": [
     {
-      "timestamp": "2026-04-09T12:44:07.001207+00:00",
-      "score": 6.1,
-      "avg_corr": 0.6756,
-      "risk_level": "MODERATE"
-    },
+      "type": "HIGH_CORRELATION_CLUSTER",
+      "severity": "HIGH",
+      "pair_count": 10,
+      "threshold": 5,
+      "top_pairs": [
+        {
+          "a": "BTCUSDT",
+          "b": "ETHUSDT",
+          "corr": 0.9573
+        },
+        {
+          "a": "DOGEUSDT",
+          "b": "XRPUSDT",
+          "corr": 0.9408
+        },
+        {
+          "a": "DOGEUSDT",
+          "b": "SOLUSDT",
+          "corr": 0.9225
+        },
+        {
+          "a": "SOLUSDT",
+          "b": "XRPUSDT",
+          "corr": 0.9129
+        },
+        {
+          "a": "BTCUSDT",
+          "b": "SOLUSDT",
+          "corr": 0.8907
+        },
+        {
+          "a": "BTCUSDT",
+          "b": "XRPUSDT",
+          "corr": 0.883
+        },
+        {
+          "a": "ETHUSDT",
+          "b": "XRPUSDT",
+          "corr": 0.8627
+        },
+        {
+          "a": "ETHUSDT",
+          "b": "SOLUSDT",
+          "corr": 0.8493
+        },
+        {
+          "a": "BTCUSDT",
+          "b": "DOGEUSDT",
+          "corr": 0.8483
+        },
+        {
+          "a": "ETHUSDT",
+          "b": "DOGEUSDT",
+          "corr": 0.8266
+        }
+      ],
+      "message": "10 pairs with correlation > 0.8 (threshold: 5)"
+    }
+  ],
+  "alert_count": 1,
+  "high_severity_alerts": 1,
+  "diversification_history": [
     {
       "timestamp": "2026-04-09T18:38:58.927452+00:00",
       "score": 0.0,
@@ -228,6 +324,12 @@
       "score": 32.1,
       "avg_corr": 0.5715,
       "risk_level": "MODERATE"
+    },
+    {
+      "timestamp": "2026-04-19T01:08:12.876970+00:00",
+      "score": 0.0,
+      "avg_corr": 0.7085,
+      "risk_level": "HIGH_RISK"
     }
   ]
 }
