@@ -103,9 +103,17 @@ def engineer_features(signals_df):
         df['ac_' + ac] = (ac_col == ac).astype(int)
 
     # Bundle recent performance (online learning feature)
-    # This gets populated from rolling stats
-    df['bundle_recent_wr'] = pd.to_numeric(df.get('bundle_recent_wr', 0.5), errors='coerce').fillna(0.5)
-    df['algo_recent_wr'] = pd.to_numeric(df.get('algo_recent_wr', 0.5), errors='coerce').fillna(0.5)
+    # This gets populated from rolling stats.
+    # 2026-04-19: fixed AttributeError: 'float' object has no attribute 'fillna'.
+    # df.get(col, scalar) returns the scalar (not a Series) if the column is
+    # absent, so pd.to_numeric(0.5).fillna(...) crashes. Use a Series default
+    # matching the pattern used for hmm_regime / asset_class above.
+    df['bundle_recent_wr'] = pd.to_numeric(
+        df.get('bundle_recent_wr', pd.Series([0.5] * len(df))), errors='coerce'
+    ).fillna(0.5)
+    df['algo_recent_wr'] = pd.to_numeric(
+        df.get('algo_recent_wr', pd.Series([0.5] * len(df))), errors='coerce'
+    ).fillna(0.5)
 
     # Feature columns
     feature_cols = [
