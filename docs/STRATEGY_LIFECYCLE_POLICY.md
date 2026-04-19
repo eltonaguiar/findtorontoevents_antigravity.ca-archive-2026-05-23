@@ -213,3 +213,11 @@ Killed strategies don't generate forward data, so once disabled they cannot prov
 3. **Correlation:** Before promoting a rehabilitated strategy, run [correlation_prune_strategies.py](../baby_strategies/correlation_prune_strategies.py) against incumbent return series — rehabilitation can clone an existing factor by accident.
 4. **Extension cap:** The “one additional 180-day window” rule is good — log **reason for extension** in the investigation MD to prevent endless retries.
 5. **Discovery handoff:** See [STRATEGY_DISCOVERY_PROTOCOL.md](STRATEGY_DISCOVERY_PROTOCOL.md) for green-field hypotheses; lifecycle doc remains the right place for **existing** strategy rehab.
+
+## Review feedback — Kimi Code CLI (2026-04-19)
+
+1. **Add deterministic-loss exception to Step 3 (Disable).** Any strategy-symbol pair with n ≥ 20 and WR = 0% bypasses Steps 1–2 and goes straight to `BLOCKED_STRATEGY_SYMBOL_PAIRS`. Evidence: `quan_engine_scalp` × MATICUSDT (0/913), `copy_hl_lb_None` (0/25). These are not rehab candidates — they are structurally broken.
+2. **Integrate `loss_driver_analyzer.py` into Step 1 (Extend Backtesting).** Before broadening the test matrix, run `scripts/loss_driver_analyzer.py --strategy <name>` to identify whether losses are concentrated in one symbol, one direction, or one exit reason. This narrows the matrix scope and prevents wasted compute.
+3. **Correlation guard before Step 2 promotion.** The policy already cites `correlation_prune_strategies.py` in Cursor's feedback. Reinforce this: **no mutation or inverse strategy may enter SANDBOX without passing `scripts/strategy_correlation_guard.py --threshold 0.30` against all validated strategies.** Rehabilitation can accidentally clone existing factors.
+4. **Auto-demote at S7: add "live data hash firebreak" check.** The factory v1.1 amendments introduced a live-vs-backtest data hash check. The lifecycle policy should reference this: if live data schema/venue changes (e.g., BTCUSDT → BTC-PERP), auto-freeze until S1-S3 are re-run on the new data.
+5. **Extension cap: log reason for extension.** The policy already has the one-additional-180-day-window rule. Add a requirement that the investigation MD must state **why** the initial matrix was inconclusive (regime gap? symbol gap? timeframe gap?) to prevent endless retry loops.
