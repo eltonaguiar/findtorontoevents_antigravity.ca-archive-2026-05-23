@@ -119,7 +119,7 @@ def bond_yield_momentum(data: dict[str, pd.DataFrame]) -> list[dict]:
         )
         rr = abs(tp - entry) / abs(entry - sl) if abs(entry - sl) > 0 else 0.0
 
-        if rr >= 1.20:
+        if rr >= 1.00:
             signals.append({
                 "strategy": "bond_yield_momentum",
                 "symbol": symbol,
@@ -200,7 +200,7 @@ def bond_duration_rotation(data: dict[str, pd.DataFrame]) -> list[dict]:
 
         confidence = round(min(0.80, 0.60 + 0.05 * (best_mom * 10)), 2)
 
-        if rr >= 1.20:
+        if rr >= 1.00:
             signals.append({
                 "strategy": "bond_duration_rotation",
                 "symbol": best_symbol,
@@ -291,7 +291,7 @@ def bond_mean_reversion(data: dict[str, pd.DataFrame]) -> list[dict]:
 
         rr = abs(tp - entry) / abs(entry - sl) if abs(entry - sl) > 0 else 0.0
 
-        if rr >= 1.20:
+        if rr >= 1.00:
             signals.append({
                 "strategy": "bond_mean_reversion",
                 "symbol": symbol,

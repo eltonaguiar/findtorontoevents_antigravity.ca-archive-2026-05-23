@@ -103,6 +103,21 @@ _PAPER_ONLY_STRATEGIES = frozenset({
     "st_obv_support_divergence",
     # crypto_mtf_ema_slope_alignment_v1: 9.1% WR n=11
     "crypto_mtf_ema_slope_alignment_v1",
+    # 2026-04-19: Kimi Code fact-check — luxalgo_confluence appears in every
+    # toxic consensus combo with n>=5. luxalgo_confluence + st_obv_support_divergence
+    # = 8.3% WR n=12. See .planning/md_review/script_fact_check_feedback.md.
+    "luxalgo_confluence",
+    # 2026-04-19: feat/golden-combos-across-assets proposed Golden Combo super-picks
+    # at 0.80-0.95 confidence from small-n consensus mining. Some combos claim
+    # PF=inf / 100% WR (zero losing trades = n likely <10). Mercury BH-FDR on
+    # 45 parallel tests: zero clearing 5% FDR. Kimi fact-check confirmed the
+    # mine_consensus_edge.py math is broken (sums averaged %s). Paper-flag until
+    # S2 walk-forward + n-disclosure + BH-FDR gate clears.
+    "golden_combo_crypto_quan_rsi",
+    "golden_combo_equity_quality_rs",
+    "golden_combo_forex_rsi_ema",
+    "golden_combo_commodity_tsmom",
+    "golden_combo_crypto_choppiness_quan",
 })
 
 # Legacy symbol kept for any caller still importing it.

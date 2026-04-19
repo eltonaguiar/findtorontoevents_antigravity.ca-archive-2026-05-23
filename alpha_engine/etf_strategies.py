@@ -103,7 +103,7 @@ def etf_dual_momentum(data: dict[str, pd.DataFrame]) -> list[dict]:
         confidence = round(min(0.78, 0.60 + min(0.18, top_r12m)), 2)
         entry, tp, sl = _etf_tp_sl(close, top_df["High"], top_df["Low"], "BUY")
         rr = abs(tp - entry) / abs(entry - sl) if abs(entry - sl) > 0 else 0.0
-        if rr >= 1.20:
+        if rr >= 1.00:
             signals.append({
                 "strategy": "etf_dual_momentum",
                 "symbol": top_sym,
@@ -136,7 +136,7 @@ def etf_dual_momentum(data: dict[str, pd.DataFrame]) -> list[dict]:
         confidence = round(min(0.70, 0.55 + min(0.15, abs(bottom_r12m))), 2)
         entry, tp, sl = _etf_tp_sl(close, bottom_df["High"], bottom_df["Low"], "SELL")
         rr = abs(tp - entry) / abs(entry - sl) if abs(entry - sl) > 0 else 0.0
-        if rr >= 1.20:
+        if rr >= 1.00:
             signals.append({
                 "strategy": "etf_dual_momentum",
                 "symbol": bottom_sym,
@@ -317,7 +317,7 @@ def etf_risk_parity_rotation(data: dict[str, pd.DataFrame]) -> list[dict]:
                 tlt_close, tlt_df["High"], tlt_df["Low"], "BUY", tp_mult=2.0, sl_mult=1.3
             )
             rr = abs(tp - entry) / abs(entry - sl) if abs(entry - sl) > 0 else 0.0
-            if rr >= 1.20:
+            if rr >= 1.00:
                 signals.append({
                     "strategy": "etf_risk_parity_rotation",
                     "symbol": "TLT",
@@ -357,7 +357,7 @@ def etf_risk_parity_rotation(data: dict[str, pd.DataFrame]) -> list[dict]:
                     spy_close, spy_df["High"], spy_df["Low"], "BUY"
                 )
                 rr = abs(tp - entry) / abs(entry - sl) if abs(entry - sl) > 0 else 0.0
-                if rr >= 1.20:
+                if rr >= 1.00:
                     signals.append({
                         "strategy": "etf_risk_parity_rotation",
                         "symbol": spy_symbol,
