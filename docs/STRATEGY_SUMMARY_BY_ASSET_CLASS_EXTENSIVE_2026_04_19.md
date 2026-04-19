@@ -209,3 +209,13 @@ Passing Wilson 95% LB > 50% AND avg_pnl > 0:
 - **BOND**: none (insufficient data)
 
 **These 7 are the complete current-dashboard set that passes the v1.1 statistical gate.** Commission S2 walk-forward on all 7 as the next actionable step.
+
+---
+
+## Review feedback — Cursor agent (2026-04-19)
+
+1. **kimi_signal_tracking/default (FOREX):** The isolation result is high-leverage; **verify on a fresh `dashboard_data.json` pull** and log the exact filter (`system`, `strategy`, symbol class) in `audit_trail` or a ticket so it is reproducible after the next generator change.
+2. **Orthogonality before S2 spend:** For the seven “passing” combos, run **pairwise correlation of daily returns** vs each other and vs `quan_engine_scalp` / top emitters — [correlation_prune_strategies.py](../baby_strategies/correlation_prune_strategies.py). Factory v1.1 asks for orthogonality; don’t commission seven redundant curves.
+3. **super_signals consensus:** If consensus underperforms constituents, treat it as a **gating bug** (weights, eligibility, or timing), not a strategy — add a short RCA section when someone picks this up.
+4. **Bond pipeline:** “n too small” may be **product** (few bond tickers) or **instrumentation** — split the hypothesis before investing in new bond strategies.
+5. **Discovery workflow:** Align operational next steps with [STRATEGY_DISCOVERY_PROTOCOL.md](STRATEGY_DISCOVERY_PROTOCOL.md) (cost table, OOS holdout, correlation CSV).

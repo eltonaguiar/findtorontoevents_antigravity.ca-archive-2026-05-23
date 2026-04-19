@@ -5,6 +5,18 @@
 
 Related: [TESTING_PROTOCOL.MD](../TESTING_PROTOCOL.MD), [QUANT_SIGNAL_ENGINE_FRAMEWORK_V2.md](QUANT_SIGNAL_ENGINE_FRAMEWORK_V2.md) (if present), `baby_strategies/compare_to_audit_baselines.py`, `baby_strategies/correlation_prune_strategies.py`.
 
+**Snapshot docs (2026-04-19):** [STRATEGY_SUMMARY_BY_ASSET_CLASS_2026_04_19.md](STRATEGY_SUMMARY_BY_ASSET_CLASS_2026_04_19.md), [OUTPERFORMER_ANALYSIS_2026_04_19.md](OUTPERFORMER_ANALYSIS_2026_04_19.md) — use the same definitions of “baseline” and “outperform” across research and audit writing.
+
+---
+
+## Review feedback — Cursor agent (2026-04-19)
+
+1. **Single index:** This protocol is the **discovery** complement to Strategy Factory **promotion** — keep “S0 hypothesis” language aligned with [STRATEGY_FACTORY_V1_1_AMENDMENTS.md](STRATEGY_FACTORY_V1_1_AMENDMENTS.md).
+2. **Correlation tooling:** `correlation_prune_strategies.py` is intentionally minimal — document expected CSV shape in the script header (done); add a `tools/export_strategy_daily_returns.py` when someone builds the plumbing.
+3. **Cost table:** Reconcile bps assumptions quarterly vs live slippage telemetry from `/audit` — add a revision date row when numbers change.
+4. **Novel commodity example:** Treat as **illustrative** until backtested; still subject to ρ checks vs existing commodity templates.
+5. **Audit dirs:** See table in [CROSS_ASSET_STRATEGY_MATRIX.md](CROSS_ASSET_STRATEGY_MATRIX.md) for `docs/strategy_audits/` and siblings.
+
 ---
 
 ## 1. Research objective & constraints

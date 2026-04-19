@@ -4,6 +4,24 @@
 **Status:** S0 hypothesis drafts (one per asset class). NONE are live. All must pass Strategy Factory v1.1 promotion ladder before emitting live picks.
 **Anchor spec:** [docs/STRATEGY_FACTORY_V1_1_AMENDMENTS.md](STRATEGY_FACTORY_V1_1_AMENDMENTS.md)
 
+## Unified kill-switch criterion (applies to ALL hypotheses)
+
+All per-hypothesis kill-switches below are standardized on a **one-sided binomial test at α = 0.05** against the stated null WR (or null CAR sign). Each hypothesis must declare a **required minimum n** before the kill-switch can be evaluated; evaluations at n below that threshold are non-binding. Where a hypothesis uses a continuous target (e.g. Sharpe, CAR), the equivalent non-parametric sign test at α=0.05 is used. This replaces any per-hypothesis ad-hoc thresholds.
+
+## Hypothesis template (fixed section order)
+
+Every hypothesis below MUST present sections in this order:
+1. Inefficiency
+2. Falsifiable prediction
+3. Evidence base
+4. Null hypothesis
+5. Data source
+6. Universe
+7. Regime filter
+8. Kill-switch (n_min + α=0.05 binomial)
+
+Missing sections are marked `_TBD — needs population` and block S1 entry.
+
 ## What this document is (and is not)
 
 **Is:** A set of falsifiable strategy hypotheses across 6 asset classes, each with cited academic/empirical evidence base, specific predictions, and a kill-switch criterion for when the hypothesis should be abandoned.
@@ -39,7 +57,9 @@ Today two Copilot agents pushed 6 new strategy modules to main without the v1.1 
 
 **Universe.** BTC, ETH perps (majors first; mid-caps may have manipulation risk).
 
-**Kill-switch.** If bootstrap CI on CAR fails p<0.05 at n=200 events, OR if 2023-2024 window edge evaporates, abandon.
+**Regime filter.** Only trigger when VIX < 20 (crypto reversion patterns degrade in broad risk-off; high-VIX tail is dominated by forced liquidations, not funding-driven mean reversion).
+
+**Kill-switch.** Required n_min = 200 events. Apply one-sided binomial test at α=0.05 against H0: WR ≤ 50% (or CAR sign test). If bootstrap CI on CAR fails p<0.05 at n=200, OR if 2023-2024 window edge evaporates, abandon.
 
 ### CR-2. Token Unlock Event-Driven (already drafted at `docs/hypotheses/token_unlock_event_driven.md`)
 
@@ -54,9 +74,12 @@ See existing doc. Falsifiable predictions: >5% investor-tier unlocks → CAR ≤
 **The inefficiency.** Post-earnings announcement drift (PEAD) is one of the most documented anomalies in finance (Ball & Brown 1968; Bernard & Thomas 1989; Chan et al. 1996). Stocks that beat/miss earnings continue drifting in the surprise direction for 30-60 days.
 
 **Specific falsifiable prediction.**
+- SUE defined precisely as **standardized unexpected earnings = (actual EPS − consensus EPS) / σ_consensus**, where σ_consensus is the cross-analyst standard deviation of estimates from FMP/IBES at T-1.
 - Top-decile earnings surprise (SUE > 2.5) → positive 30-day CAR of +1.5-3.5% vs S&P benchmark
 - Bottom-decile (SUE < -2.5) → negative 30-day CAR of -1.0-2.5%
 - Effect stronger for mid-caps ($1B-$10B) than large-caps
+- **Mid-cap universe operationalized** as members of S&P MidCap 400 **or** any US-listed equity with market cap in [$1B, $10B] at T-1 per FMP `profile` endpoint, avg daily dollar volume > $10M over trailing 20 trading days.
+- **Transaction-cost model for S1 backtest:** 0.1% commission per side + 0.05% slippage per side (total 0.3% round-trip), applied on both entry and exit at close prices.
 
 **Evidence base.** Hundreds of academic papers. Decades of data. The edge has shrunk since 2010 but not vanished — ~30-50% of original magnitude remains per Engelberg et al. (2018).
 
@@ -69,7 +92,9 @@ See existing doc. Falsifiable predictions: >5% investor-tier unlocks → CAR ≤
 
 **Universe.** S&P 400 mid-caps with avg daily volume >$10M.
 
-**Kill-switch.** Pre-emption check: if >70% of CAR happens in first 48h (already priced), retail can't capture. Additionally: 2023-2025 subsample must hold edge.
+**Regime filter.** Post-2010 sample only (avoids pre-Reg-FD information-asymmetry regime where PEAD magnitude was structurally different). Additionally exclude earnings announcements within 48h of FOMC decisions to avoid macro contamination.
+
+**Kill-switch.** Required n_min = 150 qualifying earnings events per decile. One-sided binomial test at α=0.05 against H0: CAR sign matches random (50%). Pre-emption check: if >70% of CAR happens in first 48h (already priced), retail can't capture. Additionally: 2023-2025 subsample must hold edge.
 
 ### EQ-2. Credit-Spread Widening as Equity Short Signal
 
@@ -86,11 +111,13 @@ See existing doc. Falsifiable predictions: >5% investor-tier unlocks → CAR ≤
 - H0b: Retail is too slow to execute vs dealer flow
 - H0c: Correlated risk across other signals
 
-**Data source.** Yahoo (HYG, LQD, SPY), FRED for Fed rate.
+**Data source.** Yahoo (HYG, LQD, SPY), FRED for Fed rate. **VIX source: CBOE VIX official close (^VIX via Yahoo or CBOE direct), NOT VIX-mid / intraday mid-quote** — ensures reproducibility.
 
 **Universe.** SPY only (majors with institutional short liquidity).
 
-**Kill-switch.** If n<10 qualifying events in 5-year lookback, statistical significance impossible; demote to S0.
+**Regime filter.** Trigger only when VIX > 18 (as in base prediction). **Optional enhancement:** require the HYG-LQD 14-day return spread to be below its own 2-week moving average (2-week MA filter on the spread) — this suppresses whipsaw during low-volatility credit drift and is evaluated as an on/off variant at S1.
+
+**Kill-switch.** Required n_min = 30 qualifying events (5-year lookback). One-sided binomial test at α=0.05 against H0: WR ≤ 50%. If n<10 events, statistical significance impossible; demote to S0.
 
 ---
 
@@ -107,7 +134,11 @@ See existing doc. Falsifiable predictions: >5% investor-tier unlocks → CAR ≤
 - Document WHY 85% recent vs 52% all-time — is the recent spike signal or survivorship?
 - Monte Carlo with ≥4/5 F&G regimes passing
 
-**Kill-switch.** If 5-year WR < 55% at n ≥ 100, revert to paper-only.
+**Regime filter.** _TBD — needs population_ (candidate: require SPY above 200-day MA to avoid whipsaw in secular bear).
+
+**Null hypothesis.** H0: recent 85% WR is regime-driven (post-2023 bull), not durable edge; full-sample WR ≤ 52%.
+
+**Kill-switch.** Required n_min = 100. One-sided binomial test at α=0.05 against H0: WR ≤ 52%. If 5-year WR < 55% at n ≥ 100, revert to paper-only.
 
 ### ETF-2. Sector Rotation via Breadth (New)
 
@@ -117,7 +148,15 @@ See existing doc. Falsifiable predictions: >5% investor-tier unlocks → CAR ≤
 
 **Falsifiable prediction.** Breadth>70% + ETF above 50MA → 20-day forward return positive 60%+ of the time, avg +1.2% vs SPY.
 
-**Kill-switch.** If 60% WR doesn't replicate at n=50 sector-trigger events, demote.
+**Null hypothesis.** H0: sector breadth confirmation adds no edge over buy-and-hold SPY; WR ≤ 52%.
+
+**Data source.** Yahoo for ETF constituents and prices.
+
+**Universe.** XLK, XLF, XLE, XLY, XLP, XLV, XLI, XLU, XLB, XLRE, XLC.
+
+**Regime filter.** Exclude periods where SPY 50-day realized vol > 2× its 3-year median (breadth signals degrade in crisis).
+
+**Kill-switch.** Required n_min = 50 sector-trigger events. One-sided binomial test at α=0.05 against H0: WR ≤ 52%. If 60% WR doesn't replicate, demote.
 
 ---
 
@@ -129,7 +168,7 @@ See existing doc. Falsifiable predictions: >5% investor-tier unlocks → CAR ≤
 
 **Evidence base.** Brunnermeier, Nagel & Pedersen (2008) "Carry Trades and Currency Crashes." Decades of data. Pattern held through 2015 Swiss Franc unpegging, 2020 COVID spike.
 
-**Falsifiable prediction.** VIX 5-day change > +30% → SHORT AUDJPY and NZDUSD; 10-day hold; expected 70%+ WR with avg +1.8% winners / -1.0% losers.
+**Falsifiable prediction.** VIX 5-day change defined precisely as **(VIX_t − VIX_{t−5}) / VIX_{t−5} > 0.30** using CBOE official daily close values (t indexed in trading days) → SHORT AUDJPY and NZDUSD; 10-day hold; expected 70%+ WR with avg +1.8% winners / -1.0% losers.
 
 **Null hypotheses.**
 - H0a: Too few VIX spike events (n<15 in 5-year window)
@@ -247,3 +286,13 @@ These common "new strategy" pitches are NOT in scope, based on 4-AI peer review 
 ---
 
 **Peer review requested:** this doc will be submitted to DeepSeek + 2 Ollama cloud models for the same critique treatment the Strategy Factory v1.1 received. Expect amendments based on feedback.
+
+---
+
+## Review feedback — Cursor agent (2026-04-19)
+
+1. **Novelty gate:** For each hypothesis, add one bullet: **expected Pearson ρ vs existing live emitters** (or “orthogonal because …”). Operationalize via [STRATEGY_DISCOVERY_PROTOCOL.md](STRATEGY_DISCOVERY_PROTOCOL.md) + daily-return CSV + [correlation_prune_strategies.py](../baby_strategies/correlation_prune_strategies.py) once S1 produces a return series.
+2. **CR-1 vs alt slippage:** v1.1 amendments already flag liquidation slippage — specify **95th percentile** cost scenario in the S1 spec so pass/fail is not ambiguous.
+3. **EQ-1 PEAD:** Surviving the post-2010 shrink means **explicit subsample** (e.g. 2018–2025) in S1 acceptance — mirror what academic meta-analyses did.
+4. **Anti-goals alignment:** “Opaque LightGBM” is correct; tie explicitly to **ensemble Tier 4 orthogonality** language in [STRATEGY_FACTORY_V1_1_AMENDMENTS.md](STRATEGY_FACTORY_V1_1_AMENDMENTS.md) so blocklist/review rules stay consistent.
+5. **Traceability:** Link each proposal ID (CR-1, EQ-1, …) to a future `docs/hypotheses/<id>.md` file when created — avoid duplicate prose between this doc and per-hypothesis specs.

@@ -83,3 +83,13 @@ The +$500 profit target is **not reachable** with negative expectancy. Likely te
 - `7024319ee9` 54 stale systems hidden
 - `86644df8eb` 10 dormant workflows retired + conflict-marker fix
 - `(this commit)` retraction of the playbook's load-bearing trading claims
+
+---
+
+## Review feedback — Cursor agent (2026-04-19)
+
+1. **Permanent value:** This retraction is a **methodology landmark** — cite it in onboarding to explain why `strategy_performance.json` ≠ `closed_picks.json` for marketing claims.
+2. **Automation:** Add a CI check that **fails** if `docs/CRYPTO_PLAYBOOK_2026_04_18.md` (if kept) lacks a supersession banner — prevents doc rot.
+3. **ml_enhanced cluster:** The “one bet dressed as six” point pairs directly with **orthogonality** reviews in [STRATEGY_FACTORY_V1_1_AMENDMENTS.md](STRATEGY_FACTORY_V1_1_AMENDMENTS.md) — use the same vocabulary in ensemble design reviews.
+4. **Restatement:** V3 playbook is the valid successor — ensure README / `docs/RECENT.md` point to V3, not V1 filenames.
+5. **Discovery:** New crypto templates still go through [STRATEGY_DISCOVERY_PROTOCOL.md](STRATEGY_DISCOVERY_PROTOCOL.md); retraction doesn’t lower the bar for *new* claims, it raises evidence hygiene.

@@ -130,3 +130,63 @@ Response to Copilot PR: **"Do not merge. Route all 10 strategies to S0. Each nee
 2. Post a PR comment on copilot/research-other-strategies rejecting challenge_v4 per §8
 3. Draft `docs/HYROTRADER_CHALLENGE_RETIRED.md` per §5
 4. Begin S0.5 data integrity audit on closed_picks.json as a parallel workstream
+
+---
+
+## Review feedback — Cursor agent (2026-04-19)
+
+1. **Collapsed ladder vs bureaucracy:** v1.1 correctly elevates S6/S7 evidence — add an explicit **WIP limit** (max N strategies in active S2–S5 at once) so inventory work doesn’t stall the pipeline.
+2. **Orthogonality implementation:** §9 still lists ensemble audit as open — point to **`baby_strategies/correlation_prune_strategies.py`** on **daily returns** as the minimum viable orthogonality check until LLM feature export exists.
+3. **S0.5 failure remediation:** Add a one-paragraph **playbook** (purge rows vs freeze promotions) under §9 open questions — operators need a default action.
+4. **Inventory doc:** `STRATEGY_FACTORY_INVENTORY.md` should include **last evidence source** (`closed_picks` vs `strategy_performance`) per strategy to prevent mixed-evidence promotions.
+5. **Alignment:** Cross-link [STRATEGY_DISCOVERY_PROTOCOL.md](STRATEGY_DISCOVERY_PROTOCOL.md) for pre-S0 discovery hygiene (novelty, costs, correlation CSV).
+
+## Amendments from 2026-04-19 Mercury peer review
+
+External AI reviewer (Mercury) proposed five tightenings to the v1.1 ladder. Each is incorporated below.
+
+### 1. S5 Monte Carlo bar — rationale + tunability
+
+- **Current:** 10k sims, 95% CI Sharpe > 0.5 (per §3 row S3 / forward-renumbered S5).
+- **Rationale (Mercury):** 10k sims give ±0.05 Sharpe CI stability; a 0.5 lower-bound eliminates outlier-driven strategies while still admitting modest low-volatility edges such as carry and roll-yield.
+- **Escape hatch:** If too many otherwise-valid candidates are being dropped, the bar may be relaxed to **0.4** or the sim count raised to **20k**. Any relaxation requires a written justification recorded in the strategy's hypothesis doc (S0 artifact).
+
+### 2. S6 dual-threshold requirement
+
+Replace any existing "50 resolved trades OR 3 months" phrasing with:
+
+> **"≥50 resolved trades AND ≥30 calendar days elapsed (whichever is later), OR ≥90 calendar days elapsed (whichever hits first) — NEVER both thresholds satisfied in under 30 days."**
+
+**Reason:** prevents trade-clustering false positives — 50 trades in a single week indicates a regime burst, not a durable edge. The 30-day floor guarantees at least one regime-change exposure window before promotion.
+
+### 3. Tier-4 ensemble consensus diversity audit
+
+Before an agreement among multi-agent signals counts as "consensus", run a diversity audit:
+
+- Compute pairwise **Pearson correlation** of each agent's raw signal scores over the trailing 6 months.
+- If any pair has **ρ > 0.7**, flag as "highly correlated" — those agents cannot count as independent votes.
+
+**Weighting rule:** agreeing agents must span **≥2 distinct signal-source tags** drawn from: `price_action`, `fundamental`, `sentiment`, `on_chain`, `macro`.
+
+**Implementation:** add a `signal_source_tag` field to each agent's config; the meta-signal fires only if the unique-tag-count among agreers is ≥ 2.
+
+### 4. Graduated auto-demotion (replaces hard S7 auto-demote)
+
+Instead of immediate demotion on any gate re-fail, escalate in 3 steps:
+
+1. **Warn** — metric within 5pp of threshold → email + GitHub issue, no state change.
+2. **Paper-only demotion** — warn persists across 2 consecutive evaluation windows (~14 days).
+3. **Rehab retirement** — 3 consecutive demotions (~30 days) before graveyard.
+
+This is more forgiving of transient regime shifts while still blocking slow-drift rot. Supersedes the "immediate auto-demote" language in §3 row S6 and the split resolution in §2.
+
+### 5. Admin-override policy for CI gate
+
+Any PR that modifies `alpha_engine/strategy_validation_gate.py` requires:
+
+- **Two-person approval** — one senior engineer and one product owner.
+- **Immutable audit entry** in `strategy_override_log` with timestamp, user, reason, and a **48-hour re-review deadline**.
+- After the deadline, the overridden strategy must re-run the full **S0–S6 ladder** before live emission is restored.
+
+**Technical safeguard:** add a GitHub Actions job that fails CI if `strategy_validation_gate.py` is modified without a matching test-suite update in the same PR.
+
