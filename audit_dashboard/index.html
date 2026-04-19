@@ -2937,6 +2937,9 @@ async function fetchStockPrices(picks) {
   const stockPicks = picks.filter(p => {
     const sym = (p.symbol || '').replace('=F','');
     if (sym.includes('=X') || sym.endsWith('USDT') || sym.endsWith('USD') || sym.endsWith('-USD')) return false;
+    // Guard: even if asset_class mis-tagged as EQUITY, exclude known crypto tickers
+    // (e.g. BOME, PEPE, WIF land here when upstream classifier mislabels them).
+    if (typeof isMeme === 'function' && isMeme(sym)) return false;
     if ((p.asset_class || '').toUpperCase() === 'EQUITY') return true;
     return _KNOWN_STOCKS.has(sym);
   });
@@ -8922,7 +8925,7 @@ function renderPicks() {
   // Small inline link to warnings tab from active picks (non-intrusive)
   let warningSection = '';
   if (warnCount > 0) {
-    warningSection = `<div style="margin-bottom:8px;font-size:12px;color:#ef4444;cursor:pointer" onclick="document.querySelectorAll('.tab-btn').forEach(b=>b.classList.remove('active'));document.querySelectorAll('.tab-content').forEach(c=>c.classList.remove('active'));document.getElementById('tab-btn-warnings').classList.add('active');document.getElementById('tab-warnings').classList.add('active');">\u26a0\ufe0f ${warnCount} warning${warnCount!==1?'s':''} (conflicts & correlated exposure) \u2014 <u>view Warnings tab</u></div>`;
+    warningSection = `<div style="margin-bottom:8px;font-size:12px;color:#ef4444;cursor:pointer" onclick="document.querySelectorAll('.tab-btn').forEach(b=>b.classList.remove('active'));document.querySelectorAll('.tab-content').forEach(c=>c.classList.remove('active'));var wb=document.getElementById('tab-btn-warnings');if(wb)wb.classList.add('active');var wt=document.getElementById('tab-warnings');if(wt)wt.classList.add('active');">\u26a0\ufe0f ${warnCount} warning${warnCount!==1?'s':''} (conflicts & correlated exposure) \u2014 <u>view Warnings tab</u></div>`;
   }
   // Integrity check: warn if visible count is very low with no user filters active
   const _hasUserFilters = !!(getFilters().asset || getFilters().system || getFilters().status || getFilters().dir || getFilters().search || getFilters().pnl || getFilters().conf || getFilters().age || _smartPickState.active || trustBookNarrowed());
@@ -9534,7 +9537,7 @@ function renderOverview() {
         </div>
         <div style="display:flex;flex-direction:column;align-items:flex-end;gap:8px;min-width:220px;">
           <div style="display:inline-flex;align-items:center;gap:8px;background:rgba(239,68,68,0.14);border:1px solid rgba(239,68,68,0.35);border-radius:999px;padding:6px 12px;font-size:11px;color:#fca5a5;text-transform:uppercase;letter-spacing:0.8px;font-weight:700">${ovEsc((report.verdict || {}).label || 'Reviewed')}</div>
-          <button onclick="document.querySelectorAll('.tab-btn').forEach(b=>b.classList.remove('active'));document.querySelectorAll('.tab-content').forEach(c=>c.classList.remove('active'));document.querySelector('.tab-btn[data-tab=&quot;research&quot;]').classList.add('active');document.getElementById('tab-research').classList.add('active');" style="background:linear-gradient(135deg,#8b5cf6,#3b82f6);color:#fff;border:none;border-radius:6px;padding:8px 14px;font-weight:700;font-size:12px;cursor:pointer">Open BTC Audit</button>
+          <button onclick="document.querySelectorAll('.tab-btn').forEach(b=>b.classList.remove('active'));document.querySelectorAll('.tab-content').forEach(c=>c.classList.remove('active'));var rb=document.querySelector('.tab-btn[data-tab=&quot;research&quot;]');if(rb)rb.classList.add('active');var rp=document.getElementById('tab-research');if(rp)rp.classList.add('active');" style="background:linear-gradient(135deg,#8b5cf6,#3b82f6);color:#fff;border:none;border-radius:6px;padding:8px 14px;font-weight:700;font-size:12px;cursor:pointer">Open BTC Audit</button>
         </div>
       </div>
       <div class="summary-row" style="margin:14px 0 0">
@@ -15697,9 +15700,14 @@ async function openSymModal(symbol) {
   body.innerHTML = html;
 }
 
+// Symbols not listed on Binance spot — skip Binance hosts entirely and go straight
+// to CryptoCompare / proxy fallback. Prevents 4× CORS errors per symbol per load.
+const _NOT_ON_BINANCE = new Set(['HYPEUSDT', 'HYPE', 'HYPEUSD']);
+
 async function fetchBinanceKlinesWithFailover(symbol, interval, limit) {
+  const skipBinance = _NOT_ON_BINANCE.has(symbol);
   // data-api.binance.vision is CORS-friendly (no Access-Control-Allow-Origin issues)
-  const hosts = ['data-api.binance.vision', 'api.binance.com', 'api1.binance.com', 'api2.binance.com'];
+  const hosts = skipBinance ? [] : ['data-api.binance.vision', 'api.binance.com', 'api1.binance.com', 'api2.binance.com'];
   for (const host of hosts) {
     try {
       const resp = await fetch(`https://${host}/api/v3/klines?symbol=${symbol}&interval=${interval}&limit=${limit}`, {signal: AbortSignal.timeout(8000)});
