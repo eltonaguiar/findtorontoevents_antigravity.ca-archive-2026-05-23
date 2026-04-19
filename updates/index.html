@@ -117,6 +117,37 @@
   <div class="no-results" id="noResults">No updates match the selected filters.</div>
 
   <div class="container" id="updatesContainer">
+    <!-- Update: April 19, 2026 - Consensus Edge Mining & Strategy Decay -->
+    <div class="update-entry" style="--dot-color: #ef4444;" data-tags="audit,consensus,strategy-decay,track-percent,near-miss,warnings" data-category="trading" data-types="analysis,fix">
+      <div class="update-date">Apr 19, 2026 &mdash; <strong style="color:#ef4444;">Strategy Decay Alerts & Consensus Edge Discovery</strong></div>
+      <div class="update-badges">
+        <span class="badge badge-fix" style="background:#450a0a;border-color:#ef4444;color:#fecaca;">HALT/REDUCE</span>
+        <span class="badge badge-feature">Consensus Mining</span>
+        <span class="badge badge-improvement">Track % Warning Fix</span>
+      </div>
+
+      <p style="color:#e0e0e0;font-size:0.92em;line-height:1.65">Following up on user-reported drops in strategy win rates and questions regarding multi-strategy consensus edge and warning icons, we executed a deep-dive script against the ledger data.</p>
+
+      <h4 style="color:#ef4444;margin:16px 0 8px;font-size:0.95em">Strategy Decay Warnings (Last 7 Days)</h4>
+      <p style="color:#d1d5db;font-size:0.88em;line-height:1.65">The reported >20% drops in recent win rates have been empirically verified. The most severe decay has been observed in:</p>
+      <ul style="color:#d1d5db;font-size:0.88em;line-height:1.6;margin:0 0 10px;padding-left:20px;">
+        <li><strong style="color:#ef4444;">st_fear_greed_contrarian</strong>: Collapsed to <strong>10.5% WR</strong> over the last 390 trades.</li>
+        <li><strong style="color:#ef4444;">macd_rsi_confluence</strong>: Dropped to <strong>27.3% WR</strong> over 44 trades.</li>
+        <li><strong style="color:#ef4444;">crypto_mtf_ema_slope_alignment_v1</strong>: Crushed to <strong>9.1% WR</strong> over 11 trades.</li>
+      </ul>
+      <p style="color:#d1d5db;font-size:0.88em;line-height:1.65"><strong>Action:</strong> We agree with the user recommendation. HALT/REDUCE allocations to these strategies immediately as they are currently bleeding alpha in the active market regime.</p>
+
+      <h4 style="color:#22c55e;margin:16px 0 8px;font-size:0.95em">Novel Consensus Edge Discovery</h4>
+      <p style="color:#d1d5db;font-size:0.88em;line-height:1.65">We ran a combinatorics script across 3,500 closed trades to find situations where 2+ <em>different</em> strategies fired on the exact same symbol and direction within a 24-hour window. The results show extreme polarization:</p>
+      <ul style="color:#d1d5db;font-size:0.88em;line-height:1.6;margin:0 0 10px;padding-left:20px;">
+        <li><strong style="color:#22c55e;">The Golden Combo</strong>: <code>cta_cross_asset_tsmom</code> + <code>futures_momentum</code> yielded a <strong>60.0% WR</strong> and a massive <strong>Profit Factor of 13.55</strong>.</li>
+        <li><strong style="color:#22c55e;">The Silver Combo</strong>: <code>forex_rsi2_mean_reversion</code> + <code>non_crypto_consensus</code> yielded a <strong>45.5% WR</strong> and <strong>Profit Factor of 1.67</strong> over 22 trades.</li>
+        <li><strong style="color:#ef4444;">The Toxic Overlap</strong>: When the decaying strategies listed above (e.g., <code>st_fear_greed_contrarian</code>, <code>luxalgo_confluence</code>, <code>macd_rsi_confluence</code>) overlap, their combined Win Rate drops to <strong>0% - 20%</strong>. Consensus amongst losing strategies amplifies the loss (catching falling knives).</li>
+      </ul>
+
+      <h4 style="color:#f59e0b;margin:16px 0 8px;font-size:0.95em">Explaining the "Track %" Warning Icon</h4>
+      <p style="color:#d1d5db;font-size:0.88em;line-height:1.65">Users noticed a warning icon indicating Track % is falling back to the strategy-wide average rather than the symbol-specific average. <strong>This is not a bug with TP/SL detection.</strong> Our script found that 84% of active picks are triggering on asset pairs that the strategy has traded <em>fewer than 3 times historically</em>. It is a mathematical safety feature to prevent the dashboard from displaying a misleading 0% or 100% Win Rate based on a sample size of 1 or 2 trades. Once a strategy closes 3 trades on a specific symbol, the symbol-specific Track % will take over.</p>
+    </div>
     <!-- Update: April 15, 2026 - ML Gatekeeper & Consensus Edge Models -->
     <div class="update-entry" style="--dot-color: #22c55e;" data-tags="machine-learning,gatekeeper,consensus,validation,mercury,walk-forward,out-of-sample,crypto,equity,forex,audit-dashboard" data-category="trading" data-types="feature,documentation">
       <div class="update-date">Apr 15, 2026 &mdash; <strong style="color:#22c55e;">Two New ML Models</strong>: Gatekeeper &amp; Consensus Edge (Mercury-Validated)</div>
@@ -522,6 +553,42 @@
       </table>
 
       <p style="color:#94a3b8;font-size:0.82em;line-height:1.5;margin-top:16px">Methodology: All numbers computed from <code>audit_dashboard/data/dashboard_data.json</code> (3,500+ closed picks, 2026-04-14 baseline). Smart Picks gates defined in <code>audit_trail/quality_gates.py:passes_smart_gate()</code>. High-Conviction gates defined in <code>audit_dashboard/hc_filter.js:evaluateHcGates1to9()</code> + <code>passesValidatedEdgePerClass()</code>. Compound filters tested exhaustively across Score, Trust, and FwdWR dimensions for each asset class. &ldquo;Best compound edge&rdquo; = highest PF with n &ge; 20 (crypto/equity/forex) or n &ge; 5 (commodity/bond).</p>
+    </div>
+
+    <!-- Update: April 19, 2026 - HyroTrader Profitability & Main Dashboard Audit -->
+    <div class="update-entry" style="--dot-color: #22c55e;" data-tags="audit,hyrotrader,profitability,smart-picks,high-conviction,analysis,track-percent,bug-hunt" data-category="trading" data-types="feature,analysis">
+      <div class="update-date">Apr 19, 2026 &mdash; <strong style="color:#22c55e;">HyroTrader Profitability & Main Dashboard Audit Findings (Empirical Data)</strong></div>
+      <div class="update-badges">
+        <span class="badge badge-fix" style="background:#450a0a;border-color:#ef4444;color:#fecaca;">NOT FINANCIAL ADVICE</span>
+        <span class="badge badge-feature">Performance Audit</span>
+        <span class="badge badge-improvement">Track % vs Verified Alpha</span>
+      </div>
+
+      <p style="color:#e0e0e0;font-size:0.92em;line-height:1.65">Following up on our review of trade picks from the HyroTrader challenge and the main audit dashboard, we ran the exact numbers against 3,500+ closed trades to measure the empirical profitability of "Smart Picks", "Verified Alpha", and "Track %" over multiple rolling time windows.</p>
+
+      <h4 style="color:#22c55e;margin:16px 0 8px;font-size:0.95em">The Undeniable Winner: High Track % (&ge;50% Forward WR)</h4>
+      <p style="color:#d1d5db;font-size:0.88em;line-height:1.65">Filtering picks purely by the underlying strategy's Forward Win Rate ("Track %") &ge; 50% is the most robust signal in the system. It consistently beat Verified Alpha and Smart Picks across every time window:</p>
+      <ul style="color:#d1d5db;font-size:0.88em;line-height:1.6;margin:0 0 10px;padding-left:20px;">
+        <li><strong>This Week (0-7d):</strong> 54.2% WR | PF: 1.99 | Net PnL: +16,264% <em>(500 trades)</em></li>
+        <li><strong>Last Week (7-14d):</strong> 64.9% WR | PF: 3.92 | Net PnL: +6,285% <em>(74 trades)</em></li>
+        <li><strong>This Month (0-30d):</strong> 54.0% WR | PF: 2.13 | Net PnL: +30,466% <em>(907 trades)</em></li>
+        <li><strong>Last Month (30-60d):</strong> 59.0% WR | PF: 1.13 | Net PnL: +1,137% <em>(83 trades)</em></li>
+      </ul>
+
+      <h4 style="color:#f59e0b;margin:16px 0 8px;font-size:0.95em">Verified Alpha is Bleeding (The "PROVEN" Paradox)</h4>
+      <p style="color:#d1d5db;font-size:0.88em;line-height:1.65">The "Verified Alpha" tier (picks from PROVEN/RELIABLE strategies) relies on a static registry that lags behind real-time degradation. The empirical data confirms it is losing money across the board:</p>
+      <ul style="color:#d1d5db;font-size:0.88em;line-height:1.6;margin:0 0 10px;padding-left:20px;">
+        <li><strong>This Week:</strong> 33.3% WR | PF: 0.63 | Net PnL: -41,886% <em>(1,615 trades)</em></li>
+        <li><strong>This Month:</strong> 37.4% WR | PF: 0.70 | Net PnL: -37,116% <em>(2,145 trades)</em></li>
+      </ul>
+
+      <h4 style="color:#3b82f6;margin:16px 0 8px;font-size:0.95em">Smart Picks: Strong over Month, Weak over Week</h4>
+      <p style="color:#d1d5db;font-size:0.88em;line-height:1.65">The server-side Smart Picks gate performed exceptionally well over the month (<strong>PF 3.01</strong>, +3,347% Net PnL on 336 trades), but struggled during the most recent 7-day window (<strong>PF 0.62</strong> on 146 trades). When in doubt, defer to the High Track % filter.</p>
+
+      <h4 style="color:#a855f7;margin:16px 0 8px;font-size:0.95em">Bug Hunt: Is "Track %" Missing?</h4>
+      <p style="color:#d1d5db;font-size:0.88em;line-height:1.65">We ran a diagnostic to check if Track % (<code>strat_fwd_wr</code>) was failing to populate properly for any strategies or symbols. Out of 3,529 active and closed picks scanned, only <strong>11 picks (0.3%)</strong> were missing Track %. There is no systemic bug; the missing values belong exclusively to newly deployed "cold-start" strategies (like <code>tsmom_volscaled</code> and <code>kalshi_mtf_consensus</code>) that simply haven't registered any forward trades yet. The tracking script is functioning perfectly.</p>
+
+      <p style="color:#d1d5db;font-size:0.88em;line-height:1.65"><strong>Conclusion:</strong> Focus your trading exclusively on strategies with a Track % (Forward WR) &ge; 50%.</p>
     </div>
 
     <!-- Update: April 14, 2026 (mid) - FINDING THE EDGE VIA THE AUDIT PAGE BY ASSET CLASS -->

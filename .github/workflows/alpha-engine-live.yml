@@ -177,6 +177,9 @@ jobs:
           PYTHONPATH: ${{ github.workspace }}
         run: python alpha_engine/prediction_market_consensus.py || echo "Prediction market consensus failed (non-fatal)"
 
+      - name: Run Golden Combo Consensus
+        run: python alpha_engine/golden_combo_consensus.py || echo "Golden combo consensus failed (non-fatal)"
+
       #  Prediction Market Agents: quality-gated cross-market consensus into active picks
       - name: Run Prediction Market Agent Orchestrator
         if: steps.mode.outputs.mode == 'full-cycle' || steps.mode.outputs.mode == 'validate-only'

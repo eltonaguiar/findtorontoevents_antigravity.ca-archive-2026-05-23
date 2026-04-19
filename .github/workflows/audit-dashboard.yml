@@ -44,6 +44,7 @@ name: Unified Audit Dashboard
       - 'alpha_engine/polymarket_signals.py'
       - 'alpha_engine/kalshi_signals.py'
       - 'alpha_engine/prediction_market_consensus.py'
+      - 'alpha_engine/golden_combo_consensus.py'
       - 'prediction_market_agents/orchestrator.py'
       # --- Combined confidence strategy ---
       - 'alpha_engine/combined_confidence_strategy.py'
@@ -146,6 +147,7 @@ jobs:
           python alpha_engine/polymarket_signals.py || echo "Polymarket reverse-engineering failed (non-fatal)"
           python alpha_engine/kalshi_signals.py || echo "Kalshi scan failed (non-fatal)"
           python alpha_engine/prediction_market_consensus.py || echo "Prediction market consensus failed (non-fatal)"
+          python alpha_engine/golden_combo_consensus.py || echo "Golden combo consensus failed (non-fatal)"
           python -m prediction_market_agents.orchestrator || echo "Prediction market agents failed (non-fatal)"
           python alpha_engine/combined_confidence_strategy.py || echo "Combined confidence strategy failed (non-fatal)"
 
