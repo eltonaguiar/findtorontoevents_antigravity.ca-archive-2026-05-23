@@ -93,7 +93,8 @@ class ARELongStrategy:
         prev_price = float(close.iloc[i - 1])
         current_atr = float(atr.iloc[i])
         current_vol = float(volume.iloc[i])
-        current_vol_ma = float(vol_ma.iloc[i]) if float(vol_ma.iloc[i]) > 0 else 1.0
+        current_vol_ma_raw = float(vol_ma.iloc[i])
+        current_vol_ma = current_vol_ma_raw if current_vol_ma_raw > 0 else 1.0
 
         comp_start = max(0, i - self.compression_window)
         # Exclude current bar to avoid look-ahead in compression measurement.

@@ -677,7 +677,7 @@ def ag_vt_restatement_short(data: dict, context: dict = None) -> list[dict]:
 
 
 # ---------------------------------------------------------------------------
-# 14. ARE_LONG (Accumulation Reclaim Expansion)
+# ARE_LONG (Accumulation Reclaim Expansion)
 # ---------------------------------------------------------------------------
 def ag_are_long(data: dict, context: dict = None) -> list[dict]:
     """Antigravity ARE_LONG adapter."""
@@ -706,7 +706,7 @@ def ag_are_long(data: dict, context: dict = None) -> list[dict]:
 
 
 # ---------------------------------------------------------------------------
-# 15. RC_LONG (Recovery Continuation)
+# RC_LONG (Recovery Continuation)
 # ---------------------------------------------------------------------------
 def ag_rc_long(data: dict, context: dict = None) -> list[dict]:
     """Antigravity RC_LONG adapter."""
@@ -735,7 +735,7 @@ def ag_rc_long(data: dict, context: dict = None) -> list[dict]:
 
 
 # ---------------------------------------------------------------------------
-# 16. SWEEP_SHORT (Liquidity Sweep Rejection)
+# SWEEP_SHORT (Liquidity Sweep Rejection)
 # ---------------------------------------------------------------------------
 def ag_sweep_short(data: dict, context: dict = None) -> list[dict]:
     """Antigravity SWEEP_SHORT adapter."""
