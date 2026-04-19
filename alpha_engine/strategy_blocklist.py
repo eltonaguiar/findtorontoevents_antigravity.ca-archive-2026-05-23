@@ -47,6 +47,14 @@ _PAPER_ONLY_STRATEGIES = frozenset({
     "bollinger_squeeze_stochastic_breakout",
     "macd_obv_momentum",
     "fibonacci_rsi_mean_reversion",
+    # 2026-04-19: ETF-1 Intermarket-Flow-Scout flagged by DeepSeek-v3.1:671b
+    # peer review: "Recent 85% WR vs all-time 52.2% is a red flag for
+    # overfitting. Immediately paper-trade only until it passes full S1-S3."
+    # Currently wired live in backtest-and-deploy.yml workflow but lacks
+    # hypothesis doc, formal backtest, and Monte Carlo validation.
+    # Lives at KIMI_RISEOFTHECLAW/live_scanner.py:1525-4413.
+    "intermarket-flow-scout",
+    "intermarket_flow_scout",
 })
 
 # Legacy symbol kept for any caller still importing it.
