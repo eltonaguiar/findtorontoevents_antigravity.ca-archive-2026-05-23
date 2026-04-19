@@ -1816,6 +1816,24 @@ STRATEGY_FAMILIES: dict[str, str] = {
     "vt_sol_btc_ratio_mr_crypto":            "mean_reversion",
 
     # -----------------------------------------------------------------------
+    # 2026-04-19 Quant multi-asset expansion (10 new strategies, PR #256)
+    # Covers crypto spread momentum, risk parity, funding contrarian,
+    # OBV divergence, FX Donchian breakout, safe haven rotation,
+    # correlation divergence, equity low-float breakout, value-trend,
+    # and dividend yield pullback.
+    # -----------------------------------------------------------------------
+    "ag_crypto_btc_eth_spread_momentum":     "momentum",
+    "ag_crypto_risk_parity_vol_scaled":      "volatility",
+    "ag_crypto_funding_rate_contrarian":     "mean_reversion",
+    "ag_crypto_obv_price_divergence":        "volume",
+    "ag_forex_range_breakout_donchian":      "trend",
+    "ag_forex_safe_haven_rotation":          "volatility",
+    "ag_forex_correlation_divergence":       "mean_reversion",
+    "ag_equity_low_float_volume_breakout":   "volume",
+    "ag_equity_value_trend_composite":       "trend",
+    "ag_equity_dividend_yield_pullback":     "mean_reversion",
+
+    # -----------------------------------------------------------------------
     # Combined confidence strategy (combined_confidence_strategy.py)
     # Blends copy-trader edge + prediction market probability
     # -----------------------------------------------------------------------

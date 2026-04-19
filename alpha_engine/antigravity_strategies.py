@@ -764,6 +764,303 @@ def ag_sweep_short(data: dict, context: dict = None) -> list[dict]:
 
 
 # ---------------------------------------------------------------------------
+# 2026-04-19 QUANT MULTI-ASSET EXPANSION — 10 new baby_strategies
+# ---------------------------------------------------------------------------
+
+def ag_crypto_btc_eth_spread_momentum(data: dict, context: dict = None) -> list[dict]:
+    """BTC-ETH spread momentum: MA crossover + RSI on the BTC/ETH return differential."""
+    try:
+        from baby_strategies.crypto_btc_eth_spread_momentum import (
+            CryptoBTCETHSpreadMomentumStrategy,
+        )
+    except ImportError:
+        return []
+
+    strategy = CryptoBTCETHSpreadMomentumStrategy()
+    results = []
+    btc_df = data.get("BTCUSDT") or data.get("BTC-USD")
+    eth_df = data.get("ETHUSDT") or data.get("ETH-USD")
+    if not isinstance(btc_df, pd.DataFrame) or not isinstance(eth_df, pd.DataFrame):
+        return []
+    try:
+        signals = strategy.generate_signals(btc_df, eth_df, symbol="BTCUSDT")
+        for sig in signals:
+            d = _signal_to_dict(sig, "ag_crypto_btc_eth_spread_momentum", "crypto")
+            if d:
+                results.append(d)
+    except Exception:
+        pass
+    return results
+
+
+def ag_crypto_risk_parity_vol_scaled(data: dict, context: dict = None) -> list[dict]:
+    """Inverse-volatility allocation across BTC/ETH/alts with momentum gate."""
+    try:
+        from baby_strategies.crypto_risk_parity_vol_scaled import (
+            CryptoRiskParityVolScaledStrategy,
+        )
+    except ImportError:
+        return []
+
+    strategy = CryptoRiskParityVolScaledStrategy()
+    results = []
+    try:
+        signals = strategy.generate_signals(data)
+        for sig in signals:
+            d = _signal_to_dict(sig, "ag_crypto_risk_parity_vol_scaled", "crypto")
+            if d:
+                results.append(d)
+    except Exception:
+        pass
+    return results
+
+
+def ag_crypto_funding_rate_contrarian(data: dict, context: dict = None) -> list[dict]:
+    """Contrarian mean-reversion on extreme perpetual funding rates + Bollinger Bands."""
+    try:
+        from baby_strategies.crypto_funding_rate_contrarian import (
+            CryptoFundingRateContrarianStrategy,
+        )
+    except ImportError:
+        return []
+
+    strategy = CryptoFundingRateContrarianStrategy()
+    results = []
+    for sym, df in data.items():
+        if not isinstance(df, pd.DataFrame) or len(df) < 30:
+            continue
+        if not _is_supported_core_crypto(sym):
+            continue
+        try:
+            signals = strategy.generate_signals(df, symbol=sym)
+            for sig in signals:
+                d = _signal_to_dict(sig, "ag_crypto_funding_rate_contrarian", "crypto")
+                if d:
+                    d["symbol"] = sym
+                    results.append(d)
+        except Exception:
+            continue
+    return results
+
+
+def ag_crypto_obv_price_divergence(data: dict, context: dict = None) -> list[dict]:
+    """OBV vs price divergence for trend-reversal entries on crypto."""
+    try:
+        from baby_strategies.crypto_obv_price_divergence import (
+            CryptoOBVPriceDivergenceStrategy,
+        )
+    except ImportError:
+        return []
+
+    strategy = CryptoOBVPriceDivergenceStrategy()
+    results = []
+    for sym, df in data.items():
+        if not isinstance(df, pd.DataFrame) or len(df) < 60:
+            continue
+        if not _is_supported_core_crypto(sym):
+            continue
+        try:
+            signals = strategy.generate_signals(df, symbol=sym)
+            for sig in signals:
+                d = _signal_to_dict(sig, "ag_crypto_obv_price_divergence", "crypto")
+                if d:
+                    d["symbol"] = sym
+                    results.append(d)
+        except Exception:
+            continue
+    return results
+
+
+_FOREX_SYMBOLS = {
+    "EURUSD", "GBPUSD", "USDJPY", "AUDUSD", "USDCAD",
+    "USDCHF", "NZDUSD", "EURGBP", "EURJPY", "GBPJPY",
+    "AUDJPY", "NZDJPY", "EURCHF",
+}
+
+
+def ag_forex_range_breakout_donchian(data: dict, context: dict = None) -> list[dict]:
+    """Donchian channel breakout on major FX pairs with range-size filter."""
+    try:
+        from baby_strategies.forex_range_breakout_donchian import (
+            ForexRangeBreakoutDonchianStrategy,
+        )
+    except ImportError:
+        return []
+
+    strategy = ForexRangeBreakoutDonchianStrategy()
+    results = []
+    for sym, df in data.items():
+        if not isinstance(df, pd.DataFrame) or len(df) < 40:
+            continue
+        if sym.upper() not in _FOREX_SYMBOLS:
+            continue
+        try:
+            signals = strategy.generate_signals(df, symbol=sym)
+            for sig in signals:
+                d = _signal_to_dict(sig, "ag_forex_range_breakout_donchian", "forex")
+                if d:
+                    d["symbol"] = sym
+                    results.append(d)
+        except Exception:
+            continue
+    return results
+
+
+def ag_forex_safe_haven_rotation(data: dict, context: dict = None) -> list[dict]:
+    """Rotate into CHF/JPY safe havens on vol-regime spikes, carry pairs in calm markets."""
+    try:
+        from baby_strategies.forex_safe_haven_rotation import (
+            ForexSafeHavenRotationStrategy,
+        )
+    except ImportError:
+        return []
+
+    strategy = ForexSafeHavenRotationStrategy()
+    results = []
+    for sym, df in data.items():
+        if not isinstance(df, pd.DataFrame) or len(df) < 90:
+            continue
+        if sym.upper() not in _FOREX_SYMBOLS:
+            continue
+        try:
+            signals = strategy.generate_signals(df, symbol=sym)
+            for sig in signals:
+                d = _signal_to_dict(sig, "ag_forex_safe_haven_rotation", "forex")
+                if d:
+                    d["symbol"] = sym
+                    results.append(d)
+        except Exception:
+            continue
+    return results
+
+
+def ag_forex_correlation_divergence(data: dict, context: dict = None) -> list[dict]:
+    """Sell the outperformer in correlated FX pairs when correlation breaks down."""
+    try:
+        from baby_strategies.forex_correlation_divergence import (
+            ForexCorrelationDivergenceStrategy,
+        )
+    except ImportError:
+        return []
+
+    strategy = ForexCorrelationDivergenceStrategy()
+    results = []
+    baskets = [("EURUSD", "GBPUSD"), ("AUDUSD", "NZDUSD")]
+    for sym_a, sym_b in baskets:
+        df_a = data.get(sym_a) or data.get(sym_a.lower())
+        df_b = data.get(sym_b) or data.get(sym_b.lower())
+        if not isinstance(df_a, pd.DataFrame) or not isinstance(df_b, pd.DataFrame):
+            continue
+        if len(df_a) < 30 or len(df_b) < 30:
+            continue
+        try:
+            signals = strategy.generate_signals(df_a, df_b, sym_a=sym_a, sym_b=sym_b)
+            for sig in signals:
+                d = _signal_to_dict(sig, "ag_forex_correlation_divergence", "forex")
+                if d:
+                    results.append(d)
+        except Exception:
+            continue
+    return results
+
+
+_EQUITY_SYMBOLS = {
+    "AAPL", "MSFT", "NVDA", "AMZN", "GOOGL", "META", "TSLA",
+    "AMD", "SMCI", "PLTR", "JPM", "BAC", "XOM", "JNJ", "PG",
+    "SPY", "QQQ", "IWM", "XLE", "XLF",
+}
+
+_DIVIDEND_SYMBOLS = {
+    "T", "VZ", "MO", "PM", "KO", "PEP", "JNJ",
+    "XOM", "CVX", "VYM", "SCHD", "DVY",
+}
+
+
+def ag_equity_low_float_volume_breakout(data: dict, context: dict = None) -> list[dict]:
+    """Tight-range breakout with 2× volume surge and ADX confirmation on equities."""
+    try:
+        from baby_strategies.equity_low_float_volume_breakout import (
+            EquityLowFloatVolumeBreakoutStrategy,
+        )
+    except ImportError:
+        return []
+
+    strategy = EquityLowFloatVolumeBreakoutStrategy()
+    results = []
+    for sym, df in data.items():
+        if not isinstance(df, pd.DataFrame) or len(df) < 40:
+            continue
+        if sym.upper() not in _EQUITY_SYMBOLS:
+            continue
+        try:
+            signals = strategy.generate_signals(df, symbol=sym)
+            for sig in signals:
+                d = _signal_to_dict(sig, "ag_equity_low_float_volume_breakout", "equity")
+                if d:
+                    d["symbol"] = sym
+                    results.append(d)
+        except Exception:
+            continue
+    return results
+
+
+def ag_equity_value_trend_composite(data: dict, context: dict = None) -> list[dict]:
+    """Value (price below 200-SMA) + trend recovery (SMA50 curl) + RSI confirmation."""
+    try:
+        from baby_strategies.equity_value_trend_composite import (
+            EquityValueTrendCompositeStrategy,
+        )
+    except ImportError:
+        return []
+
+    strategy = EquityValueTrendCompositeStrategy()
+    results = []
+    for sym, df in data.items():
+        if not isinstance(df, pd.DataFrame) or len(df) < 210:
+            continue
+        if sym.upper() not in _EQUITY_SYMBOLS:
+            continue
+        try:
+            signals = strategy.generate_signals(df, symbol=sym)
+            for sig in signals:
+                d = _signal_to_dict(sig, "ag_equity_value_trend_composite", "equity")
+                if d:
+                    d["symbol"] = sym
+                    results.append(d)
+        except Exception:
+            continue
+    return results
+
+
+def ag_equity_dividend_yield_pullback(data: dict, context: dict = None) -> list[dict]:
+    """High-yield dividend stock pullback to lower Bollinger Band in SMA200 uptrend."""
+    try:
+        from baby_strategies.equity_dividend_yield_pullback import (
+            EquityDividendYieldPullbackStrategy,
+        )
+    except ImportError:
+        return []
+
+    strategy = EquityDividendYieldPullbackStrategy()
+    results = []
+    for sym, df in data.items():
+        if not isinstance(df, pd.DataFrame) or len(df) < 210:
+            continue
+        if sym.upper() not in _DIVIDEND_SYMBOLS:
+            continue
+        try:
+            signals = strategy.generate_signals(df, symbol=sym)
+            for sig in signals:
+                d = _signal_to_dict(sig, "ag_equity_dividend_yield_pullback", "equity")
+                if d:
+                    d["symbol"] = sym
+                    results.append(d)
+        except Exception:
+            continue
+    return results
+
+
+# ---------------------------------------------------------------------------
 # Export dict for scanner registration
 # ---------------------------------------------------------------------------
 ANTIGRAVITY_STRATEGIES = {
@@ -785,4 +1082,15 @@ ANTIGRAVITY_STRATEGIES = {
     "ag_are_long": ag_are_long,
     "ag_rc_long": ag_rc_long,
     "ag_sweep_short": ag_sweep_short,
+    # 2026-04-19 quant multi-asset expansion (PR #256 follow-up):
+    "ag_crypto_btc_eth_spread_momentum": ag_crypto_btc_eth_spread_momentum,
+    "ag_crypto_risk_parity_vol_scaled": ag_crypto_risk_parity_vol_scaled,
+    "ag_crypto_funding_rate_contrarian": ag_crypto_funding_rate_contrarian,
+    "ag_crypto_obv_price_divergence": ag_crypto_obv_price_divergence,
+    "ag_forex_range_breakout_donchian": ag_forex_range_breakout_donchian,
+    "ag_forex_safe_haven_rotation": ag_forex_safe_haven_rotation,
+    "ag_forex_correlation_divergence": ag_forex_correlation_divergence,
+    "ag_equity_low_float_volume_breakout": ag_equity_low_float_volume_breakout,
+    "ag_equity_value_trend_composite": ag_equity_value_trend_composite,
+    "ag_equity_dividend_yield_pullback": ag_equity_dividend_yield_pullback,
 }
