@@ -23,6 +23,24 @@ _RETIRED_STRATEGIES = frozenset({
     "proven_propfirm_cons_prop",
     # proven_triple_ema_prop: n=1616, WR 17.2%
     "proven_triple_ema_prop",
+    # Additional deterministic-loser pattern found 2026-04-19:
+    # copy_hl_lb_None on crypto: 25 picks, 0% WR, -270.8% PnL (MATIC-pattern)
+    "copy_hl_lb_None",
+})
+
+# Composite (system, strategy) pairs that are toxic only in a specific combo.
+# Use is_blocked_pick() to check — do not add generic strategy names here.
+# 2026-04-19: kimi_signal_tracking/default on FOREX pairs. Verified from
+# live /audit dashboard:
+#   n=158 resolved, WR 30.4%, avg -6.17%/trade, total -974.66%
+#   USDCHF=X: 8W/27L = 22.9% WR, -441.77% PnL
+#   AUDJPY=X: 0W/18L = 0.0% WR, -208.60% PnL  (deterministic-loser pattern)
+#   NZDJPY=X: 1W/16L = 5.9% WR, -204.47% PnL
+# Accounts for 98% of the entire FOREX asset-class bleed (-816% of -833%).
+# Blocking this flips FOREX aggregate from -816% to +17%.
+# See docs/STRATEGY_SUMMARY_BY_ASSET_CLASS_EXTENSIVE_2026_04_19.md.
+_RETIRED_SYSTEM_STRATEGY_PAIRS = frozenset({
+    ("kimi_signal_tracking", "default"),
 })
 
 # 2026-04-19: 6 strategies landed on main from 2 different Copilot PRs
@@ -89,4 +107,34 @@ def block_reason(name) -> str:
         return "retired"
     if s in _PAPER_ONLY_STRATEGIES:
         return "paper-only"
+    return ""
+
+
+def is_blocked_pick(pick) -> bool:
+    """Return True if the pick should be blocked, checking both strategy name
+    and system-strategy composite pairs.
+
+    Accepts a pick dict with optional 'strategy' and 'source_system' fields."""
+    if not isinstance(pick, dict):
+        return False
+    strat = str(pick.get("strategy") or "").strip()
+    sys_name = str(pick.get("source_system") or "").strip()
+    if is_blocked_strategy(strat):
+        return True
+    if (sys_name, strat) in _RETIRED_SYSTEM_STRATEGY_PAIRS:
+        return True
+    return False
+
+
+def pick_block_reason(pick) -> str:
+    """Return the reason a pick is blocked, or ''."""
+    if not isinstance(pick, dict):
+        return ""
+    strat = str(pick.get("strategy") or "").strip()
+    sys_name = str(pick.get("source_system") or "").strip()
+    r = block_reason(strat)
+    if r:
+        return r
+    if (sys_name, strat) in _RETIRED_SYSTEM_STRATEGY_PAIRS:
+        return "retired-composite"
     return ""
