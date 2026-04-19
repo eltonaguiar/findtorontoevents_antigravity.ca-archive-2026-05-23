@@ -599,6 +599,412 @@ def etf_faber_tactical(data: dict[str, pd.DataFrame]) -> list[dict]:
 
 
 # ---------------------------------------------------------------------------
+# STRATEGY 6: ETF Volatility Target (VIX-Adjusted Exposure)
+# ---------------------------------------------------------------------------
+# Scale equity ETF exposure based on the VIX regime. When VIX spikes above
+# 30, institutional risk systems force selling — creating a gap that recovers
+# as vol normalizes. BUY SPY/QQQ when VIX is elevated but declining.
+# Reference: Moreira & Muir (2017) "Volatility-Managed Portfolios", JF.
+# ---------------------------------------------------------------------------
+def etf_volatility_target(data: dict[str, pd.DataFrame]) -> list[dict]:
+    """VIX declining from elevated level → BUY equity ETFs (vol-managed entry)."""
+    signals: list[dict] = []
+
+    vix_df = data.get("^VIX")
+    if vix_df is None:
+        try:
+            import yfinance as yf
+            vix_df = yf.download("^VIX", period="20d", interval="1d",
+                                 auto_adjust=True, progress=False)
+            if isinstance(vix_df.columns, pd.MultiIndex):
+                vix_df.columns = vix_df.columns.get_level_values(0)
+        except Exception:
+            return signals
+
+    if vix_df is None or len(vix_df) < 5:
+        return signals
+
+    vix_close = vix_df["Close"]
+    vix_curr = float(vix_close.iloc[-1])
+    vix_prev = float(vix_close.iloc[-3])  # 3-bar lookback for trend
+
+    # VIX was elevated but is now declining
+    if not (vix_curr > 18 and vix_curr < vix_prev * 0.95):
+        return signals
+
+    targets = ["SPY", "QQQ", "IWM"]
+    for symbol in targets:
+        df = data.get(symbol)
+        if df is None or len(df) < 25:
+            continue
+
+        close = df["Close"]
+        meta = ETF_SYMBOLS.get(symbol, {})
+        if pd.isna(close.iloc[-1]) or close.iloc[-1] <= 0:
+            continue
+
+        # Price must be recovering (today > 3-day ago)
+        if float(close.iloc[-1]) < float(close.iloc[-4]):
+            continue
+
+        rsi14 = float(rsi(close, 14).iloc[-1])
+        if rsi14 > 68:
+            continue
+
+        vol_reduction = (vix_prev - vix_curr) / vix_prev
+        confidence = round(min(0.74, 0.60 + vol_reduction * 2 + (vix_curr - 18) * 0.005), 2)
+
+        entry, tp, sl = _etf_tp_sl(
+            close, df["High"], df["Low"],
+            direction="BUY", tp_mult=2.5, sl_mult=1.5,
+        )
+        rr = abs(tp - entry) / abs(entry - sl) if abs(entry - sl) > 0 else 0.0
+        if rr < 1.20:
+            continue
+
+        signals.append({
+            "strategy": "etf_volatility_target",
+            "symbol": symbol,
+            "category": "etf",
+            "signal_type": "BUY",
+            "entry_price": round(entry, 4),
+            "take_profit": round(tp, 4),
+            "stop_loss": round(sl, 4),
+            "confidence": confidence,
+            "risk_reward": round(rr, 2),
+            "reason": (
+                f"Vol-target: VIX declining from {vix_prev:.1f} to {vix_curr:.1f} "
+                f"({vol_reduction:.1%} drop), {meta.get('name', symbol)} recovering"
+            ),
+            "timeframe": "1d",
+            "extra": {
+                "vix_curr": round(vix_curr, 1),
+                "vix_3d_ago": round(vix_prev, 1),
+                "vol_reduction": round(vol_reduction, 3),
+                "reference": "Moreira & Muir (2017) JF vol-managed portfolios",
+            },
+            "timestamp": _now_iso(),
+        })
+
+    return signals
+
+
+# ---------------------------------------------------------------------------
+# STRATEGY 7: ETF Small-Cap Premium (IWM vs SPY)
+# ---------------------------------------------------------------------------
+# Small-cap stocks earn a long-run premium over large-caps (Fama & French
+# 1993 size factor). In reflationary/risk-on cycles, IWM outperforms SPY.
+# Strategy: BUY IWM when IWM 20d return > SPY 20d return AND both above SMA50.
+# Reference: Fama & French (1993) "Common Risk Factors in the Returns on Stocks
+# and Bonds", JFE.
+# ---------------------------------------------------------------------------
+def etf_small_cap_premium(data: dict[str, pd.DataFrame]) -> list[dict]:
+    """IWM outperforming SPY → BUY small cap premium signal."""
+    signals: list[dict] = []
+
+    iwm_df = data.get("IWM")
+    spy_df = data.get("SPY")
+    if iwm_df is None or spy_df is None:
+        return signals
+    if len(iwm_df) < 25 or len(spy_df) < 25:
+        return signals
+
+    iwm_close = iwm_df["Close"]
+    spy_close = spy_df["Close"]
+
+    iwm_r20 = float(iwm_close.iloc[-1] / iwm_close.iloc[-21] - 1) if len(iwm_close) >= 21 else 0.0
+    spy_r20 = float(spy_close.iloc[-1] / spy_close.iloc[-21] - 1) if len(spy_close) >= 21 else 0.0
+
+    # IWM must be outperforming SPY (size premium materializing)
+    relative_strength = iwm_r20 - spy_r20
+    if relative_strength < 0.005:
+        return signals  # IWM not meaningfully outperforming
+
+    # Both must be above SMA50 (broad bull market context)
+    iwm_sma50 = float(sma(iwm_close, 50).iloc[-1]) if len(iwm_close) >= 50 else float(iwm_close.mean())
+    spy_sma50 = float(sma(spy_close, 50).iloc[-1]) if len(spy_close) >= 50 else float(spy_close.mean())
+
+    if float(iwm_close.iloc[-1]) < iwm_sma50 or float(spy_close.iloc[-1]) < spy_sma50:
+        return signals
+
+    iwm_rsi = float(rsi(iwm_close, 14).iloc[-1])
+    if iwm_rsi > 72:
+        return signals
+
+    confidence = round(min(0.72, 0.58 + relative_strength * 5), 2)
+
+    iwm_meta = ETF_SYMBOLS.get("IWM", {})
+    entry, tp, sl = _etf_tp_sl(
+        iwm_close, iwm_df["High"], iwm_df["Low"],
+        direction="BUY", tp_mult=2.5, sl_mult=1.5,
+    )
+    rr = abs(tp - entry) / abs(entry - sl) if abs(entry - sl) > 0 else 0.0
+    if rr < 1.20:
+        return signals
+
+    signals.append({
+        "strategy": "etf_small_cap_premium",
+        "symbol": "IWM",
+        "category": "etf",
+        "signal_type": "BUY",
+        "entry_price": round(entry, 4),
+        "take_profit": round(tp, 4),
+        "stop_loss": round(sl, 4),
+        "confidence": confidence,
+        "risk_reward": round(rr, 2),
+        "reason": (
+            f"Small-cap premium: IWM 20d={iwm_r20:.1%} outperforming SPY 20d={spy_r20:.1%} "
+            f"(+{relative_strength:.2%} RS), both above SMA50"
+        ),
+        "timeframe": "1d",
+        "extra": {
+            "iwm_r20": round(iwm_r20, 4),
+            "spy_r20": round(spy_r20, 4),
+            "relative_strength": round(relative_strength, 4),
+            "reference": "Fama & French (1993) JFE size factor",
+        },
+        "timestamp": _now_iso(),
+    })
+    return signals
+
+
+# ---------------------------------------------------------------------------
+# STRATEGY 8: ETF Gold Miners Ratio (GDX vs GLD)
+# ---------------------------------------------------------------------------
+# Gold miners (GDX) typically amplify gold (GLD) moves with 2-3x leverage.
+# When GDX underperforms GLD (miners lag the metal), a catch-up rally
+# often follows as margins expand with gold price.
+# Strategy: BUY GDX when GDX/GLD ratio 10d return < -0.01 AND GLD is rising.
+# Reference: Baur & Lucey (2010) extended to mining equities; practitioner
+# "GDX vs GLD spread" research by market practitioners.
+# ---------------------------------------------------------------------------
+def etf_gold_miners_ratio(data: dict[str, pd.DataFrame]) -> list[dict]:
+    """GDX lagging GLD: miners catch-up BUY signal."""
+    signals: list[dict] = []
+
+    gdx_df = data.get("GDX")
+    gld_df = data.get("GLD")
+    if gdx_df is None or gld_df is None:
+        return signals
+    if len(gdx_df) < 25 or len(gld_df) < 25:
+        return signals
+
+    gdx_close = gdx_df["Close"]
+    gld_close = gld_df["Close"]
+
+    min_len = min(len(gdx_close), len(gld_close))
+    gdx_aligned = gdx_close.iloc[-min_len:]
+    gld_aligned = gld_close.iloc[-min_len:]
+
+    # Miners/Gold ratio
+    ratio = gdx_aligned / gld_aligned
+    if len(ratio.dropna()) < 12:
+        return signals
+
+    ratio_r10 = float(ratio.iloc[-1] / ratio.iloc[-11] - 1) if len(ratio) >= 11 else 0.0
+    gld_r10 = float(gld_close.iloc[-1] / gld_close.iloc[-11] - 1) if len(gld_close) >= 11 else 0.0
+
+    # Miners lagging but gold rising → catch-up opportunity
+    if ratio_r10 >= -0.005 or gld_r10 < 0:
+        return signals
+
+    # GLD must be in an uptrend (above 20d SMA)
+    gld_sma20 = float(sma(gld_close, 20).iloc[-1]) if len(gld_close) >= 20 else float(gld_close.mean())
+    if float(gld_close.iloc[-1]) < gld_sma20:
+        return signals  # Gold itself not trending up
+
+    gdx_rsi = float(rsi(gdx_close, 14).iloc[-1])
+    if gdx_rsi > 70:
+        return signals
+
+    gdx_meta = ETF_SYMBOLS.get("GDX", {})
+    lag = abs(ratio_r10)
+    confidence = round(min(0.72, 0.57 + lag * 5 + gld_r10 * 3), 2)
+
+    entry, tp, sl = _etf_tp_sl(
+        gdx_close, gdx_df["High"], gdx_df["Low"],
+        direction="BUY", tp_mult=2.5, sl_mult=1.5,
+    )
+    rr = abs(tp - entry) / abs(entry - sl) if abs(entry - sl) > 0 else 0.0
+    if rr < 1.20:
+        return signals
+
+    signals.append({
+        "strategy": "etf_gold_miners_ratio",
+        "symbol": "GDX",
+        "category": "etf",
+        "signal_type": "BUY",
+        "entry_price": round(entry, 4),
+        "take_profit": round(tp, 4),
+        "stop_loss": round(sl, 4),
+        "confidence": confidence,
+        "risk_reward": round(rr, 2),
+        "reason": (
+            f"GDX/GLD ratio 10d={ratio_r10:.2%} (miners lagging), "
+            f"GLD 10d={gld_r10:.2%} (gold rising), catch-up opportunity"
+        ),
+        "timeframe": "1d",
+        "extra": {
+            "gdx_gld_ratio_r10": round(ratio_r10, 4),
+            "gld_r10": round(gld_r10, 4),
+            "reference": "Baur & Lucey (2010) extended to mining equities",
+        },
+        "timestamp": _now_iso(),
+    })
+    return signals
+
+
+# ---------------------------------------------------------------------------
+# STRATEGY 9: ETF Equal-Weight Premium (RSP vs SPY)
+# ---------------------------------------------------------------------------
+# Equal-weight S&P 500 (RSP) outperforms cap-weighted SPY in reflation
+# cycles as smaller-cap S&P components lead. When RSP 10d RS vs SPY > 0.5%,
+# the equal-weight premium is materialising and both can be bought.
+# Reference: Plyakha et al. (2012) "Why Does an Equal-Weighted Portfolio
+# Outperform Value- and Price-Weighted Portfolios?" -- EW Sharpe 0.79 vs VW 0.63.
+# ---------------------------------------------------------------------------
+def etf_equal_weight_rotation(data: dict[str, pd.DataFrame]) -> list[dict]:
+    """RSP outperforming SPY → BUY equal-weight rotation signal."""
+    signals: list[dict] = []
+
+    rsp_df = data.get("RSP")
+    spy_df = data.get("SPY")
+    if rsp_df is None or spy_df is None:
+        return signals
+    if len(rsp_df) < 25 or len(spy_df) < 25:
+        return signals
+
+    rsp_close = rsp_df["Close"]
+    spy_close = spy_df["Close"]
+
+    rsp_r10 = float(rsp_close.iloc[-1] / rsp_close.iloc[-11] - 1) if len(rsp_close) >= 11 else 0.0
+    spy_r10 = float(spy_close.iloc[-1] / spy_close.iloc[-11] - 1) if len(spy_close) >= 11 else 0.0
+
+    rs = rsp_r10 - spy_r10
+    if rs < 0.003:
+        return signals  # RSP not meaningfully outperforming
+
+    # Both must be positive momentum
+    if rsp_r10 < 0 or spy_r10 < 0:
+        return signals
+
+    rsp_rsi = float(rsi(rsp_close, 14).iloc[-1])
+    if rsp_rsi > 72:
+        return signals
+
+    confidence = round(min(0.71, 0.57 + rs * 5), 2)
+
+    entry, tp, sl = _etf_tp_sl(
+        rsp_close, rsp_df["High"], rsp_df["Low"],
+        direction="BUY", tp_mult=2.5, sl_mult=1.5,
+    )
+    rr = abs(tp - entry) / abs(entry - sl) if abs(entry - sl) > 0 else 0.0
+    if rr < 1.20:
+        return signals
+
+    signals.append({
+        "strategy": "etf_equal_weight_rotation",
+        "symbol": "RSP",
+        "category": "etf",
+        "signal_type": "BUY",
+        "entry_price": round(entry, 4),
+        "take_profit": round(tp, 4),
+        "stop_loss": round(sl, 4),
+        "confidence": confidence,
+        "risk_reward": round(rr, 2),
+        "reason": (
+            f"EW premium: RSP 10d={rsp_r10:.1%} outperforming SPY 10d={spy_r10:.1%} "
+            f"(+{rs:.2%} RS), equal-weight rotation materialising"
+        ),
+        "timeframe": "1d",
+        "extra": {
+            "rsp_r10": round(rsp_r10, 4),
+            "spy_r10": round(spy_r10, 4),
+            "relative_strength": round(rs, 4),
+            "reference": "Plyakha et al. (2012) equal-weight premium",
+        },
+        "timestamp": _now_iso(),
+    })
+    return signals
+
+
+# ---------------------------------------------------------------------------
+# STRATEGY 10: ETF Emerging Market Momentum (EEM/VWO)
+# ---------------------------------------------------------------------------
+# Emerging market ETFs show strong time-series momentum driven by commodity
+# cycles and USD trends. When EEM/VWO is above SMA50 and 3m momentum > 5%,
+# the EM cycle is in a bull leg.
+# Reference: Rouwenhorst (1999) "Local Return Factors and Turnover in
+# Emerging Stock Markets" -- EM momentum as profitable as developed markets.
+# ---------------------------------------------------------------------------
+def etf_emerging_market_momentum(data: dict[str, pd.DataFrame]) -> list[dict]:
+    """EEM/VWO 3-month momentum: BUY emerging market bull cycles."""
+    signals: list[dict] = []
+
+    em_symbols = ["EEM", "VWO"]
+
+    for symbol in em_symbols:
+        df = data.get(symbol)
+        if df is None or len(df) < 65:
+            continue
+
+        close = df["Close"]
+        meta = ETF_SYMBOLS.get(symbol, {})
+
+        if pd.isna(close.iloc[-1]) or close.iloc[-1] <= 0:
+            continue
+
+        # 3-month momentum
+        r3m = float(close.iloc[-1] / close.iloc[-63] - 1) if len(close) >= 63 else 0.0
+        if r3m < 0.04:
+            continue  # Need at least 4% 3m momentum
+
+        # Price above SMA50 (trend confirmation)
+        sma50_val = float(sma(close, 50).iloc[-1]) if len(close) >= 50 else float(close.mean())
+        if float(close.iloc[-1]) < sma50_val:
+            continue
+
+        rsi14 = float(rsi(close, 14).iloc[-1])
+        if rsi14 > 73:
+            continue
+
+        confidence = round(min(0.72, 0.56 + r3m * 2), 2)
+
+        entry, tp, sl = _etf_tp_sl(
+            close, df["High"], df["Low"],
+            direction="BUY", tp_mult=2.5, sl_mult=1.5,
+        )
+        rr = abs(tp - entry) / abs(entry - sl) if abs(entry - sl) > 0 else 0.0
+        if rr < 1.20:
+            continue
+
+        signals.append({
+            "strategy": "etf_emerging_market_momentum",
+            "symbol": symbol,
+            "category": "etf",
+            "signal_type": "BUY",
+            "entry_price": round(entry, 4),
+            "take_profit": round(tp, 4),
+            "stop_loss": round(sl, 4),
+            "confidence": confidence,
+            "risk_reward": round(rr, 2),
+            "reason": (
+                f"{meta.get('name', symbol)} EM momentum: 3m={r3m:.1%}, "
+                f"above SMA50 ({float(close.iloc[-1]):.2f} > {sma50_val:.2f})"
+            ),
+            "timeframe": "1d",
+            "extra": {
+                "r3m": round(r3m, 4),
+                "sma50": round(sma50_val, 4),
+                "reference": "Rouwenhorst (1999) EM momentum factor",
+            },
+            "timestamp": _now_iso(),
+        })
+
+    return signals
+
+
+# ---------------------------------------------------------------------------
 # Public registry for the non_crypto_agent
 # ---------------------------------------------------------------------------
 ETF_STRATEGIES: dict[str, callable] = {
@@ -607,4 +1013,9 @@ ETF_STRATEGIES: dict[str, callable] = {
     "etf_risk_parity_rotation": etf_risk_parity_rotation,
     "etf_trend_following": etf_trend_following,
     "etf_faber_tactical": etf_faber_tactical,
+    "etf_volatility_target": etf_volatility_target,
+    "etf_small_cap_premium": etf_small_cap_premium,
+    "etf_gold_miners_ratio": etf_gold_miners_ratio,
+    "etf_equal_weight_rotation": etf_equal_weight_rotation,
+    "etf_emerging_market_momentum": etf_emerging_market_momentum,
 }

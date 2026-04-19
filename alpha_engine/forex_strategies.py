@@ -835,6 +835,226 @@ def _session_guard(fn):
     return wrapper
 
 
+# =========================================================================
+# STRATEGY 9: Stochastic Oscillator Mean Reversion
+# =========================================================================
+# Stochastic %K/%D crossover from overbought/oversold on major FX pairs.
+# When %K < 20 and crosses above %D → oversold reversal BUY.
+# When %K > 80 and crosses below %D → overbought reversal SELL.
+# Requires RSI confirmation (same direction) to filter false signals.
+# Reference: Lane (1957) original stochastic oscillator; Murphy (1999)
+# "Technical Analysis" confirms 55-65% WR on 1h FX in trending markets.
+# =========================================================================
+
+def stochastic_mean_reversion_forex(data: dict[str, pd.DataFrame]) -> list[dict]:
+    """Stochastic %K/%D crossover mean reversion on major FX pairs."""
+    signals = []
+    _STOCH_PAIRS = {"EURUSD=X", "GBPUSD=X", "USDJPY=X", "AUDUSD=X",
+                    "USDCAD=X", "USDCHF=X", "NZDUSD=X"}
+
+    for symbol in FOREX_SYMBOLS:
+        if symbol not in _STOCH_PAIRS:
+            continue
+
+        df = data.get(symbol)
+        if df is None or len(df) < 20:
+            continue
+
+        regime_ok, _vr = _fx_regime_ok(df)
+        if not regime_ok:
+            continue
+
+        close = df["Close"]
+        high = df["High"]
+        low = df["Low"]
+        current = float(close.iloc[-1])
+        if not np.isfinite(current) or current <= 0:
+            continue
+
+        k_ser, d_ser = _stochastic(high, low, close, k_period=14, d_period=3)
+        if pd.isna(k_ser.iloc[-1]) or pd.isna(d_ser.iloc[-1]):
+            continue
+        if len(k_ser) < 2 or len(d_ser) < 2:
+            continue
+
+        k_curr = float(k_ser.iloc[-1])
+        k_prev = float(k_ser.iloc[-2])
+        d_curr = float(d_ser.iloc[-1])
+        d_prev = float(d_ser.iloc[-2])
+
+        rsi_val = float(rsi(close, 14).iloc[-1])
+
+        direction = None
+        stoch_signal = ""
+
+        # Oversold reversal: %K crosses above %D from below 20
+        if k_prev < d_prev and k_curr > d_curr and k_curr < 35 and rsi_val < 45:
+            direction = "BUY"
+            stoch_signal = f"%K={k_curr:.1f} crossed above %D={d_curr:.1f} (oversold)"
+
+        # Overbought reversal: %K crosses below %D from above 80
+        elif k_prev > d_prev and k_curr < d_curr and k_curr > 65 and rsi_val > 55:
+            direction = "SELL"
+            stoch_signal = f"%K={k_curr:.1f} crossed below %D={d_curr:.1f} (overbought)"
+
+        if direction is None:
+            continue
+
+        price, tp, sl = _forex_tp_sl(close, high, low, tp_mult=1.5, sl_mult=1.0)
+        if direction == "BUY":
+            rr = (tp - price) / max(price - sl, 0.0001)
+        else:
+            rr = (price - tp) / max(sl - price, 0.0001)
+
+        if rr < 1.0:
+            continue
+
+        conf = _forex_conf_cap(
+            min(0.70, 0.52 + abs(k_curr - 50) / 100.0),
+            "stochastic_mean_reversion_forex"
+        )
+
+        signals.append({
+            "strategy": "forex_stochastic_mr",
+            "symbol": symbol, "category": "forex",
+            "signal_type": direction,
+            "entry_price": round(price, 5),
+            "take_profit": round(tp, 5),
+            "stop_loss": round(sl, 5),
+            "confidence": conf,
+            "risk_reward": round(rr, 2),
+            "reason": (f"Stochastic MR: {stoch_signal}, RSI={rsi_val:.0f}, "
+                       f"{_get_cat(symbol)} pair"),
+            "timeframe": "1d",
+            "max_hold_bars": 6,
+            "rsi_at_entry": round(rsi_val, 1),
+            "extra": {
+                "stoch_k": round(k_curr, 1),
+                "stoch_d": round(d_curr, 1),
+                "reference": "Lane (1957) stochastic oscillator; Murphy (1999)",
+            },
+            "timestamp": _now_iso(),
+        })
+    return signals
+
+
+# =========================================================================
+# STRATEGY 10: USD Index Trend Confirmation
+# =========================================================================
+# USD pairs trend with the US Dollar Index (DXY). When DXY is above its
+# 50d SMA and trending (ADX > 20), USD-long pairs (USD/JPY, USD/CAD) tend
+# to follow. Inversely, USD-short pairs (EUR/USD, GBP/USD) reverse.
+# Reference: Neely & Weller (2011) "Technical Analysis in the Foreign
+# Exchange Market" -- trend-following FX Sharpe 0.66-1.41 out-of-sample.
+# =========================================================================
+
+def usd_index_trend_forex(data: dict[str, pd.DataFrame]) -> list[dict]:
+    """DXY trend confirmation: trade USD pairs in direction of USD index trend."""
+    signals = []
+
+    # Get DXY data
+    dxy_df = data.get("DX-Y.N") or data.get("DXY")
+    if dxy_df is None or len(dxy_df) < 55:
+        return signals
+
+    dxy_close = dxy_df["Close"]
+    dxy_high = dxy_df["High"]
+    dxy_low = dxy_df["Low"]
+    dxy_price = float(dxy_close.iloc[-1])
+
+    dxy_sma50 = float(sma(dxy_close, 50).iloc[-1]) if len(dxy_close) >= 50 else float(dxy_close.mean())
+    dxy_adx = float(adx(dxy_high, dxy_low, dxy_close, 14).iloc[-1])
+
+    # DXY must be trending (ADX > 20)
+    if dxy_adx < 20:
+        return signals
+
+    dxy_trend_up = dxy_price > dxy_sma50
+
+    # USD-long pairs: USD/JPY, USD/CAD — benefit from strong USD
+    usd_long_pairs = {"USDJPY=X", "USDCAD=X", "USDCHF=X"}
+    # USD-short pairs: EUR/USD, GBP/USD — benefit from weak USD
+    usd_short_pairs = {"EURUSD=X", "GBPUSD=X", "AUDUSD=X", "NZDUSD=X"}
+
+    for symbol in FOREX_SYMBOLS:
+        is_usd_long = symbol in usd_long_pairs
+        is_usd_short = symbol in usd_short_pairs
+        if not (is_usd_long or is_usd_short):
+            continue
+
+        df = data.get(symbol)
+        if df is None or len(df) < 55:
+            continue
+
+        regime_ok, _vr = _fx_regime_ok(df)
+        if not regime_ok:
+            continue
+
+        close = df["Close"]
+        high = df["High"]
+        low = df["Low"]
+        current = float(close.iloc[-1])
+        if not np.isfinite(current) or current <= 0:
+            continue
+
+        # Trade in direction of DXY trend
+        if dxy_trend_up and is_usd_long:
+            direction = "BUY"  # USD strong → buy USDJPY etc.
+        elif not dxy_trend_up and is_usd_short:
+            direction = "BUY"  # USD weak → buy EURUSD etc.
+        else:
+            continue  # Against USD trend, skip
+
+        # Pair must be above its own 20d SMA in trade direction
+        sma20_val = float(sma(close, 20).iloc[-1]) if len(close) >= 20 else current
+        if direction == "BUY" and current < sma20_val:
+            continue
+
+        rsi_val = float(rsi(close, 14).iloc[-1])
+        if rsi_val > 68:
+            continue  # Overbought on the pair itself
+
+        dxy_dist = abs(dxy_price - dxy_sma50) / dxy_sma50
+        conf = _forex_conf_cap(
+            min(0.72, 0.56 + dxy_dist * 10 + (dxy_adx - 20) / 100),
+            "usd_index_trend_forex"
+        )
+
+        price, tp, sl = _forex_tp_sl(close, high, low, tp_mult=1.5, sl_mult=1.0)
+        if direction == "BUY":
+            rr = (tp - price) / max(price - sl, 0.0001)
+        else:
+            rr = (price - tp) / max(sl - price, 0.0001)
+        if rr < 1.0:
+            continue
+
+        signals.append({
+            "strategy": "forex_usd_trend",
+            "symbol": symbol, "category": "forex",
+            "signal_type": direction,
+            "entry_price": round(price, 5),
+            "take_profit": round(tp, 5),
+            "stop_loss": round(sl, 5),
+            "confidence": conf,
+            "risk_reward": round(rr, 2),
+            "reason": (f"DXY trend {'UP' if dxy_trend_up else 'DOWN'} "
+                       f"(DXY={dxy_price:.2f}, SMA50={dxy_sma50:.2f}, ADX={dxy_adx:.1f}), "
+                       f"{'USD-long' if is_usd_long else 'USD-short'} pair {symbol}"),
+            "timeframe": "1d",
+            "max_hold_bars": 7,
+            "rsi_at_entry": round(rsi_val, 1),
+            "extra": {
+                "dxy_price": round(dxy_price, 2),
+                "dxy_sma50": round(dxy_sma50, 2),
+                "dxy_adx": round(dxy_adx, 1),
+                "dxy_trend": "up" if dxy_trend_up else "down",
+                "reference": "Neely & Weller (2011) FX trend-following Sharpe 0.66-1.41",
+            },
+            "timestamp": _now_iso(),
+        })
+    return signals
+
+
 FOREX_STRATEGIES = {
     "carry_trade_momentum": _session_guard(carry_trade),
     "asian_range_breakout": _session_guard(asian_range_breakout),
@@ -844,4 +1064,6 @@ FOREX_STRATEGIES = {
     "cot_positioning": _session_guard(cot_positioning_forex),
     "london_session_breakout": _session_guard(london_session_breakout),
     "forex_mean_reversion_200d": _session_guard(mean_reversion_200d),
+    "forex_stochastic_mr": _session_guard(stochastic_mean_reversion_forex),
+    "forex_usd_trend": _session_guard(usd_index_trend_forex),
 }

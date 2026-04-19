@@ -1020,6 +1020,124 @@ def commodity_tsmom_12m(data: dict[str, pd.DataFrame]) -> list[dict]:
 
 
 # =========================================================================
+# STRATEGY 10: Silver/Gold Ratio Breakout
+# =========================================================================
+# Silver outperforms gold in reflationary / risk-on environments because
+# silver has significant industrial demand.  When the Silver/Gold ratio
+# (SI=F / GC=F) breaks above its 20d high, silver momentum is confirmed
+# and both metals may rally — but silver faster.
+# Reference: "Gold-Silver Ratio" practitioner research; Erb & Harvey (2006)
+# "The Strategic and Tactical Value of Commodity Futures".
+# =========================================================================
+
+def silver_gold_ratio_breakout(data: dict[str, pd.DataFrame]) -> list[dict]:
+    """Silver/Gold ratio breakout: trade silver momentum in reflationary regimes.
+
+    BUY SI=F when SI/GC ratio 20d breakout confirmed + SI above SMA50.
+    SELL/skip when ratio breaks down (gold outperforming = risk-off).
+    """
+    signals = []
+
+    si_df = data.get("SI=F")
+    gc_df = data.get("GC=F")
+    if si_df is None or gc_df is None:
+        return signals
+    if len(si_df) < 55 or len(gc_df) < 55:
+        return signals
+
+    si_info = COMMODITY_SYMBOLS.get("SI=F")
+    gc_info = COMMODITY_SYMBOLS.get("GC=F")
+
+    si_close = si_df["Close"]
+    gc_close = gc_df["Close"]
+
+    min_len = min(len(si_close), len(gc_close))
+    si_close_aligned = si_close.iloc[-min_len:]
+    gc_close_aligned = gc_close.iloc[-min_len:]
+
+    # Silver/Gold ratio
+    ratio = si_close_aligned / gc_close_aligned
+    if len(ratio.dropna()) < 22:
+        return signals
+
+    ratio_20d_high = float(ratio.iloc[-22:-1].max())
+    ratio_20d_low = float(ratio.iloc[-22:-1].min())
+    current_ratio = float(ratio.iloc[-1])
+
+    # Breakout above 20d high → silver outperforming → reflationary BUY
+    if current_ratio > ratio_20d_high:
+        direction = "BUY"
+        trade_symbol = "SI=F"
+        trade_df = si_df
+        trade_info = si_info
+        reason_detail = (f"Silver/Gold ratio breakout: ratio={current_ratio:.4f} "
+                         f"> 20d high ({ratio_20d_high:.4f}), silver momentum confirmed")
+    # Breakdown below 20d low → gold outperforming → risk-off BUY gold
+    elif current_ratio < ratio_20d_low:
+        direction = "BUY"
+        trade_symbol = "GC=F"
+        trade_df = gc_df
+        trade_info = gc_info
+        reason_detail = (f"Silver/Gold ratio breakdown: ratio={current_ratio:.4f} "
+                         f"< 20d low ({ratio_20d_low:.4f}), gold safe-haven bid")
+    else:
+        return signals
+
+    if trade_df is None or trade_info is None:
+        return signals
+
+    trade_close = trade_df["Close"]
+    trade_high = trade_df["High"]
+    trade_low = trade_df["Low"]
+    price = float(trade_close.iloc[-1])
+
+    # Trend confirmation: price above SMA50
+    sma50_val = float(sma(trade_close, 50).iloc[-1])
+    if price < sma50_val * 0.98:
+        return signals  # Not in uptrend
+
+    rsi_val = float(rsi(trade_close, 14).iloc[-1])
+    if rsi_val > 78:
+        return signals  # Overbought
+
+    tp_mult = trade_info.get("atr_mult_tp", 2.0)
+    sl_mult = trade_info.get("atr_mult_sl", 1.5)
+    entry, tp, sl = _atr_tp_sl_commodity(trade_close, trade_high, trade_low,
+                                         tp_mult=tp_mult, sl_mult=sl_mult,
+                                         direction=direction)
+    rr = (tp - entry) / (entry - sl) if entry > sl else 0
+    if rr < 1.0:
+        return signals
+
+    conf = round(min(0.76, 0.56 + abs(current_ratio - ratio_20d_high) / ratio_20d_high * 20), 2)
+    conf = _commodity_confidence_cap(conf, "silver_gold_ratio_breakout")
+
+    signals.append({
+        "strategy": "silver_gold_ratio_breakout",
+        "symbol": trade_symbol, "category": "commodity",
+        "signal_type": direction,
+        "entry_price": round(entry, 4),
+        "take_profit": round(tp, 4),
+        "stop_loss": round(sl, 4),
+        "confidence": conf,
+        "risk_reward": round(rr, 2),
+        "reason": reason_detail,
+        "timeframe": "1d",
+        "max_hold_bars": 10,
+        "rsi_at_entry": round(rsi_val, 1),
+        "extra": {
+            "silver_gold_ratio": round(current_ratio, 4),
+            "ratio_20d_high": round(ratio_20d_high, 4),
+            "ratio_20d_low": round(ratio_20d_low, 4),
+            "sma50": round(sma50_val, 4),
+            "reference": "Erb & Harvey (2006) — commodity futures strategic value",
+        },
+        "timestamp": _now_iso(),
+    })
+    return signals
+
+
+# =========================================================================
 # Collector -- all commodity strategies
 # =========================================================================
 
@@ -1030,7 +1148,7 @@ def collect_commodity_signals(data: dict[str, pd.DataFrame]) -> list[dict]:
         seasonal_momentum, gold_safe_haven, oil_inventory_momentum,
         metals_mean_reversion, agricultural_spread, energy_momentum_breakout,
         commodity_rsi_divergence, dxy_inverse_commodities,
-        commodity_tsmom_12m,
+        commodity_tsmom_12m, silver_gold_ratio_breakout,
     ]
     for func in strategies:
         try:
@@ -1046,13 +1164,14 @@ def collect_commodity_signals(data: dict[str, pd.DataFrame]) -> list[dict]:
 # =========================================================================
 
 COMMODITY_STRATEGIES = {
-    "seasonal_momentum":         seasonal_momentum,
-    "gold_safe_haven":           gold_safe_haven,
-    "oil_inventory_momentum":    oil_inventory_momentum,
-    "metals_mean_reversion":     metals_mean_reversion,
-    "agricultural_spread":       agricultural_spread,
-    "energy_momentum_breakout":  energy_momentum_breakout,
-    "commodity_rsi_divergence":  commodity_rsi_divergence,
-    "dxy_inverse_commodities":   dxy_inverse_commodities,
-    "commodity_tsmom_12m":       commodity_tsmom_12m,
+    "seasonal_momentum":            seasonal_momentum,
+    "gold_safe_haven":              gold_safe_haven,
+    "oil_inventory_momentum":       oil_inventory_momentum,
+    "metals_mean_reversion":        metals_mean_reversion,
+    "agricultural_spread":          agricultural_spread,
+    "energy_momentum_breakout":     energy_momentum_breakout,
+    "commodity_rsi_divergence":     commodity_rsi_divergence,
+    "dxy_inverse_commodities":      dxy_inverse_commodities,
+    "commodity_tsmom_12m":          commodity_tsmom_12m,
+    "silver_gold_ratio_breakout":   silver_gold_ratio_breakout,
 }

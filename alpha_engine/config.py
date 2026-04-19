@@ -1688,6 +1688,13 @@ STRATEGY_FAMILIES: dict[str, str] = {
     "bond_yield_momentum":                  "trend",
     "bond_duration_rotation":               "regime",
     "bond_mean_reversion":                  "mean_reversion",
+    "bond_connors_rsi2":                    "momentum",
+    "bond_credit_spread":                   "regime",
+    "bond_inflation_breakeven":             "regime",
+    "bond_high_yield_rotation":             "momentum",
+    "bond_term_premium":                    "sentiment",
+    "bond_curve_steepener":                 "regime",
+    "bond_vol_regime_mr":                   "volatility",
 
     # -----------------------------------------------------------------------
     # Commodity strategies (commodities_strategies.py)
@@ -1700,6 +1707,8 @@ STRATEGY_FAMILIES: dict[str, str] = {
     "energy_momentum_breakout": "trend",
     "commodity_rsi_divergence": "momentum",
     "dxy_inverse_commodities": "sentiment",
+    "commodity_tsmom_12m": "trend",
+    "silver_gold_ratio_breakout": "momentum",
 
     # -----------------------------------------------------------------------
     # Futures strategies (futures_strategies.py)
@@ -1708,6 +1717,12 @@ STRATEGY_FAMILIES: dict[str, str] = {
     "futures_connors_rsi2": "momentum",
     "futures_cross_asset_momentum": "trend",
     "futures_vol_regime_breakout": "volatility",
+    "futures_rsi_divergence": "momentum",
+    "futures_overnight_gap": "mean_reversion",
+    "futures_dollar_trend": "trend",
+    "futures_equity_seasonality": "trend",
+    "futures_macd_momentum": "trend",
+    "futures_metals_momentum": "trend",
 
     # -----------------------------------------------------------------------
     # ETF strategies (etf_strategies.py)
@@ -1716,6 +1731,18 @@ STRATEGY_FAMILIES: dict[str, str] = {
     "etf_sector_momentum": "trend",
     "etf_risk_parity_rotation": "regime",
     "etf_trend_following": "trend",
+    "etf_faber_tactical": "trend",
+    "etf_volatility_target": "volatility",
+    "etf_small_cap_premium": "momentum",
+    "etf_gold_miners_ratio": "momentum",
+    "etf_equal_weight_rotation": "momentum",
+    "etf_emerging_market_momentum": "trend",
+
+    # -----------------------------------------------------------------------
+    # Forex strategies (forex_strategies.py) -- new additions
+    # -----------------------------------------------------------------------
+    "forex_stochastic_mr": "mean_reversion",
+    "forex_usd_trend": "trend",
     # -----------------------------------------------------------------------
     # CTA Bridge strategies (cta_bridge.py)
     # Academic CTA replicators: TSMOM, Donchian, Golden Cross, FX Multi, etc.
