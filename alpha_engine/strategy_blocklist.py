@@ -85,6 +85,24 @@ _PAPER_ONLY_STRATEGIES = frozenset({
     "etf_equal_weight_rotation", "etf_emerging_market_momentum",
     "stochastic_mean_reversion_forex", "forex_stochastic_mr",
     "usd_index_trend_forex", "forex_usd_trend",
+    # 2026-04-19: PR #265 — commodity range-position reversion, no S2/S3/S4
+    "commodity_range_position_reversion",
+    # 2026-04-19: PR #262 — 10 baby strategies, backtest-only evidence
+    "mfi_extreme_reversion", "cmo_extreme_reversion",
+    "keltner_fresh_break_reversion", "aroon_oscillator_reversal",
+    "crypto_elders_ray_bear_power", "equity_rsi2_volume_confirmed",
+    "price_sma_deviation_reversion", "stochastic_slow_extreme_reversion",
+    "trix_extreme_reversion", "daily_range_extreme_reversion",
+    # 2026-04-19: Gemini walkthrough decay analysis — rolling 7d WR < 35% with
+    # large sample size (n>=10) and >20pp drop from all-time baseline. Paper-flag
+    # pending rehab per STRATEGY_INVESTIGATION_BEFORE_KILL.md escalation ladder.
+    # st_fear_greed_contrarian: 10.5% WR n=390 last 7d (st_ prefix variant slipped
+    # past the retired `fear_greed_contrarian` entry — likely same underlying logic)
+    "st_fear_greed_contrarian",
+    # st_obv_support_divergence: 17.0% WR n=53, 35.9pp drop
+    "st_obv_support_divergence",
+    # crypto_mtf_ema_slope_alignment_v1: 9.1% WR n=11
+    "crypto_mtf_ema_slope_alignment_v1",
 })
 
 # Legacy symbol kept for any caller still importing it.

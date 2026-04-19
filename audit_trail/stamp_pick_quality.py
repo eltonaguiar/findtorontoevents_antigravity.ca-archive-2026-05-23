@@ -300,13 +300,23 @@ def stamp_picks(picks: list, strategy_stats: dict, dry_run: bool = False) -> dic
 
         # 3. Stamp trust tier
         trust = _assign_trust_tier(wr, n)
-        # Preserve existing PROVEN/BANNED tiers set by other systems
+        # Preserve BANNED/UNTRUSTED (retirement states — intentional, don't
+        # re-promote on a lucky streak). PROVEN is NO LONGER sticky: if the
+        # strategy's current empirical WR/n no longer meets the PROVEN gate,
+        # demote to the computed tier. This fixes the Verified-Alpha bleed
+        # (docs/POST_GEMINI_ACTIONS_2026_04_19.md) where the sticky guard
+        # kept tagging PROVEN onto strategies decayed to <20% WR.
         existing_trust = str(p.get("trust_tier") or "").upper()
-        if existing_trust not in ("PROVEN", "BANNED", "UNTRUSTED"):
+        if existing_trust in ("BANNED", "UNTRUSTED"):
+            trust = existing_trust
+        elif existing_trust == "PROVEN" and trust == "PROVEN":
+            # Currently PROVEN and still meets PROVEN gate → keep.
+            pass
+        else:
+            # Either not previously PROVEN, or previously PROVEN but no longer
+            # meets gate → stamp computed tier (allows demotion).
             p["trust_tier"] = trust
             summary["trust_stamped"] += 1
-        else:
-            trust = existing_trust
 
         td = summary["trust_breakdown"]
         td[trust] = td.get(trust, 0) + 1
