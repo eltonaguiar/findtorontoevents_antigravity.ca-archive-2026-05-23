@@ -20,6 +20,17 @@ class RCLongStrategy:
 
     Idea: after a local dump, require recovery above EMA support and continuation
     through prior bar highs.
+
+    Signal requirements:
+    - Recovery from local `lookback` low must be >= 3%.
+    - Current close must break above prior bar high.
+    - EMA21 support/trend condition must hold (price above EMA21, EMA21 rising).
+    - RSI(14) must stay in [50, 78] to avoid weak/noisy and late-overbought entries.
+    - Volume must exceed `volume_mult` * rolling `volume_window` average.
+
+    TP/SL:
+    - TP = entry + ATR(14) * `tp_atr_mult`
+    - SL = entry - ATR(14) * `sl_atr_mult`
     """
 
     def __init__(self, params: Optional[Dict] = None):

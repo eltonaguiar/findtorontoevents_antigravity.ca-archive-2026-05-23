@@ -20,6 +20,21 @@ class ARELongStrategy:
 
     Idea: identify a compression phase, then trigger on reclaim above recent range
     high with trend + volume confirmation.
+
+    Signal requirements:
+    - Compression band (last `compression_window` bars, excluding current bar)
+      must be <= `compression_max_pct` of current price.
+    - Current close must reclaim above prior `range_lookback` high.
+    - EMA34 trend must be rising.
+    - Volume must exceed `volume_mult` * rolling `volume_window` average.
+
+    TP/SL:
+    - TP = entry + ATR(14) * `tp_atr_mult`
+    - SL = entry - ATR(14) * `sl_atr_mult`
+
+    Confidence:
+    - Base confidence adjusted by volume expansion and compression quality,
+      then clamped to [min_conf, max_conf].
     """
 
     def __init__(self, params: Optional[Dict] = None):

@@ -16,7 +16,19 @@ class Signal:
 
 
 class SweepShortStrategy:
-    """SWEEP_SHORT: liquidity sweep above swing highs then rejection."""
+    """SWEEP_SHORT: liquidity sweep above swing highs then rejection.
+
+    Signal requirements:
+    - Current high must sweep above prior `swing_lookback` high by `sweep_buffer`.
+    - Rejection confirmation: close back below prior swing high and bearish candle
+      (close < open).
+    - Trend filter: EMA21 < EMA55 OR close below EMA21.
+    - Volume must exceed `volume_mult` * rolling `volume_window` average.
+
+    TP/SL:
+    - TP = entry - ATR(14) * `tp_atr_mult`
+    - SL = entry + ATR(14) * `sl_atr_mult`
+    """
 
     def __init__(self, params: Optional[Dict] = None):
         p = params or {}
