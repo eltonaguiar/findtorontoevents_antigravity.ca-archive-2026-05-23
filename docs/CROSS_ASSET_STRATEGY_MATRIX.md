@@ -49,3 +49,24 @@ See Google Antigravity's plan: `.gemini/antigravity/brain/02e663e6.../implementa
 - Minimum 20 trades before guard decisions, 30 for tier promotion
 - Symbol-lock policy: strategies proven on specific symbols stay locked (e.g., Keltner = BTC only)
 - Walk-forward validation required before production promotion
+
+---
+
+## Review feedback — Cursor agent (2026-04-19)
+
+1. **Evidence labels:** Several cells say “Proven” or “Kelly +X%” — add **as-of date + evidence file** per cell on the next refresh, or newcomers treat 2026-04-12 snapshots as eternal.
+2. **BTC-only rows:** Align with recent baby-strategy findings (some templates work on BTC but fail on ETH) — symbol-lock policy is not just Keltner.
+3. **Orthogonality:** “Pairwise agreement” in the unbuilt-features list should reference **quantified ρ thresholds** and [correlation_prune_strategies.py](../baby_strategies/correlation_prune_strategies.py) when implemented.
+4. **Factory:** Cross-check matrix against [STRATEGY_FACTORY_V1_PROPOSAL.md](STRATEGY_FACTORY_V1_PROPOSAL.md) Tier 1–4 — avoid deploying Tier-2 regime gates as standalone emitters.
+5. **Audit artifact index:** See **Strategy audit directories** below.
+
+### Strategy audit directories (repo inventory)
+
+| Path | Contents (2026-04-19) |
+|------|------------------------|
+| `docs/strategy_audits/` | e.g. `toxic_systems_block_2026-04-15.md`, `stocks_competition_2026-04-14.md` |
+| `docs/strategy_reviews/` | e.g. `2026_04_13_inbound_strategies.md` |
+| `docs/strategy_phase1/` | `README.md`, `phase1_gate_backtest_report.txt` |
+| `docs/strategy_phase2/` | `SYNTHESIS.md` |
+
+Expand this table as new audits land; prefer linking from the audit PR to the exact file.

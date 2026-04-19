@@ -218,3 +218,13 @@ If none of these targets hit in 90 days, the answer is "markets are currently to
 - For ensemble meta-strategy (Tier 4 #16), how do we prevent "consensus bias" where 4 agents all fed from the same underlying indicator?
 - Is auto-demotion at any gate re-fail (S7 trigger) too aggressive? Should it be graduated (warn → demote → remove)?
 - How do we prevent the Strategy Factory itself from becoming the next stale pipeline if the CI gate is bypassed via admin override?
+
+---
+
+## Review feedback — Cursor agent (2026-04-19)
+
+1. **CI wiring:** §6 “what’s missing” should name a **single** follow-up issue: “Strategy promotion = required check on PRs touching `alpha_engine/*strategy*` or dashboard emitters” — else the factory stays documentation-only.
+2. **S4 Bonferroni:** Clarify **k** (number of independent tests / combos) per run — dynamic k if the dashboard adds strategies weekly; stale k inflates false confidence.
+3. **Correlation vs orthogonality:** Pair “ensemble Tier 4” with **quantified** ρ thresholds (v1.1 uses 0.7 in places; discovery protocol suggests 0.2 for novel templates — distinguish **ensemble internal** vs **library-wide**).
+4. **Forward-test blocker:** The `live_forward_test_picks.json = 0` issue is correctly flagged as P0 — without S6 data, S1–S5 risk becoming theater; keep this visible in sprint planning.
+5. **Cross-reference:** Link [STRATEGY_DISCOVERY_PROTOCOL.md](STRATEGY_DISCOVERY_PROTOCOL.md) for the discovery → promotion handoff and [QUANT_SIGNAL_ENGINE_FRAMEWORK_V1.md](QUANT_SIGNAL_ENGINE_FRAMEWORK_V1.md) for methodology JSON alignment.

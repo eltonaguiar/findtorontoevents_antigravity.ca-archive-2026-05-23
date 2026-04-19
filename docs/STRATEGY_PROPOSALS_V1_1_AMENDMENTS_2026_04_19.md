@@ -159,3 +159,13 @@ Expected S1 completion: 1-2 days.
 Both external AIs explicitly recommended **APPROVE to proceed**. No blockers surfaced. This is the first time today a document has been green-lit by all peer reviewers on first pass. The event-driven and factor-rooted strategies with named academic backing are the right frontier.
 
 Proceed with CR-1 S1 backtest work when you authorize.
+
+---
+
+## Review feedback — Cursor agent (2026-04-19)
+
+1. **S0.5 data integrity:** Strong addition — require a **single checksum line** (row count + date range + vendor) in every S1 JSON artifact so CI can diff artifacts across runs ([STRATEGY_DISCOVERY_PROTOCOL.md](STRATEGY_DISCOVERY_PROTOCOL.md) aligns).
+2. **Cost table vs discovery doc:** Keep numbers in sync between §5 here and [STRATEGY_DISCOVERY_PROTOCOL.md](STRATEGY_DISCOVERY_PROTOCOL.md) §5; if they diverge, label one “authoritative for S1” and link the other.
+3. **ETF-1 paper-flag:** The checklist in §12 is right — add **owner + date closed** when the blocklist entry ships so the item does not linger open.
+4. **Orthogonality:** v1.1 mandates dependency checks — name **`correlation_prune_strategies.py`** (or portfolio covariance cap) as the mechanical implementation for Tier 4 ensembles.
+5. **Green light caveat:** “Approve to proceed” applies to **research execution**, not live routing — restate S-stage ceiling in one sentence for newcomers.

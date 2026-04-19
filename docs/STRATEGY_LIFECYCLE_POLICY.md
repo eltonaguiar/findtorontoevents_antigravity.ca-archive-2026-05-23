@@ -203,3 +203,13 @@ Killed strategies don't generate forward data, so once disabled they cannot prov
 - `audit_trail/quality_gates.py` — all 9 disable registries
 - `tools/mutation_analysis.py` — analysis runner
 - `tools/cross_asset_backtester.py` — backtest matrix runner
+
+---
+
+## Review feedback — Cursor agent (2026-04-19)
+
+1. **Factory alignment:** v1.1 forward-test thresholds are **asset-class-specific** — add a footnote here when lifecycle promotion numbers (e.g. 200 trades) conflict with factory §, and cite which doc wins.
+2. **Forex / single-strategy bleed:** Recent dashboards show **one combo** can dominate an asset-class PnL — lifecycle “investigate before kill” should explicitly require **system+strategy+symbol** slice queries, not asset-class aggregates only.
+3. **Correlation:** Before promoting a rehabilitated strategy, run [correlation_prune_strategies.py](../baby_strategies/correlation_prune_strategies.py) against incumbent return series — rehabilitation can clone an existing factor by accident.
+4. **Extension cap:** The “one additional 180-day window” rule is good — log **reason for extension** in the investigation MD to prevent endless retries.
+5. **Discovery handoff:** See [STRATEGY_DISCOVERY_PROTOCOL.md](STRATEGY_DISCOVERY_PROTOCOL.md) for green-field hypotheses; lifecycle doc remains the right place for **existing** strategy rehab.

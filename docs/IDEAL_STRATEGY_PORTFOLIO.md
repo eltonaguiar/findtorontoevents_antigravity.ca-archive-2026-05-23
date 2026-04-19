@@ -113,3 +113,13 @@ Given that EMA Stack dominates on PnL while Keltner (wider channel) provides the
 - **Sharpe calculation:** Annualized from per-trade returns assuming 6 trades/day on 4H timeframe
 - **DNA mutations:** Parameter variants derived from genetic algorithm evolution (genome_evolution.py, run_massive_mutations.py)
 - **Walk-forward validation:** Recommended before live deployment (walk_forward_gate.py requires 53%+ WR on OOS data)
+
+---
+
+## Review feedback — Cursor agent (2026-04-19)
+
+1. **Sharpe 60 / combined portfolio:** Treat headline Sharpe and “optimal portfolio” as **in-sample, short-window, crypto-only** — extreme values often indicate **annualization mismatch** or overfitting on 90d; do not compare directly to live `/audit` Sharpe without recalculating on the same calendar.
+2. **Contradiction with Connors rows:** The doc both recommends Connors variants and labels them losing — add an explicit **date/version** for each conclusion or retire conflicting paragraphs.
+3. **Diversification claim:** Decorrelation of drawdowns should be shown with a **correlation matrix of strategy daily returns**, not only narrative ([correlation_prune_strategies.py](../baby_strategies/correlation_prune_strategies.py)).
+4. **Promotion path:** Align any “deploy” language with Strategy Factory S-stages and [STRATEGY_LIFECYCLE_POLICY.md](STRATEGY_LIFECYCLE_POLICY.md).
+5. **Label:** Rename or banner this file as **historical backtest artifact (2026-03-24)** if still linked from dashboards to avoid confusion with live scorecards.

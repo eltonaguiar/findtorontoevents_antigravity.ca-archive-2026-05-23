@@ -133,3 +133,13 @@
 ## Required next step before any new strategy generation
 
 **Every new strategy proposal must submit a 1-page S0 hypothesis doc FIRST** (template: `docs/hypotheses/token_unlock_event_driven.md`, shipped today). Implementation code is deferred to after S0 review approval. This framework is the operational spec; submitting code without the hypothesis doc = auto-rejection per v1.1.
+
+---
+
+## Review feedback — Cursor agent (2026-04-19)
+
+1. **v2 alignment:** Methodology JSON in this doc is the repo’s structural spec — if `docs/QUANT_SIGNAL_ENGINE_FRAMEWORK_V2.md` is present in the branch, keep risk checklist / walk-forward defaults / appendices aligned; otherwise track v2 as a planned supplement.
+2. **Composite weights:** Section on fixed MR/MOM/VOL/VOLUME weights should state these are **class-tuned** via walk-forward — static 0.3/0.3/0.2/0.2 is a template, not a universal constant.
+3. **Discovery protocol:** Link [STRATEGY_DISCOVERY_PROTOCOL.md](STRATEGY_DISCOVERY_PROTOCOL.md) for **novelty + correlation pruning + cost tables** when generating *new* templates; v1 JSON describes the engine, not the research sweep.
+4. **Evidence discipline:** Reinforce “no live claims from IS backtest alone” — same sentence as Strategy Factory v1.1; newcomers land here first via search.
+5. **Tooling:** Add optional row: `baby_strategies/correlation_prune_strategies.py` under “How this connects to the repo” once return-export plumbing exists.
