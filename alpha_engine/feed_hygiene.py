@@ -14,9 +14,12 @@ import logging
 from datetime import datetime, timezone
 
 try:
-    from alpha_engine.strategy_blocklist import is_blocked_strategy
+    from alpha_engine.strategy_blocklist import is_blocked_strategy, is_blocked_pick
 except ImportError:  # pragma: no cover - defensive for standalone imports
     def is_blocked_strategy(_name):
+        return False
+
+    def is_blocked_pick(_pick):
         return False
 
 logger = logging.getLogger(__name__)
@@ -124,8 +127,9 @@ def is_valid_active_pick(pick: dict) -> bool:
     if not pick.get("symbol"):
         return False
 
-    # 5. Retired-strategy blocklist
-    if is_blocked_strategy(pick.get("strategy")):
+    # 5. Retired-strategy blocklist (checks both strategy name and composite
+    #    (source_system, strategy) pairs — e.g. kimi_signal_tracking/default on FX)
+    if is_blocked_pick(pick):
         return False
 
     # 6. Deterministic-loss guard (only if caller provides price history)
