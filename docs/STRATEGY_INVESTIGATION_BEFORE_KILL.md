@@ -101,11 +101,3 @@ Entries auto-flagged by this workflow must still traverse Stages 2–4 of the es
 3. **Orthogonality after rehab:** A successful mutation may still be redundant — add a correlation check ([correlation_prune_strategies.py](../baby_strategies/correlation_prune_strategies.py)) before re-promoting.
 4. **Blocklist symmetry:** When removing a block, record **why** (which gate failed vs recovered) in the investigation MD so the same mistake isn’t re-merged via Copilot.
 5. **Cross-link:** [STRATEGY_DISCOVERY_PROTOCOL.md](STRATEGY_DISCOVERY_PROTOCOL.md) for new-template discovery; this doc stays the **rehab vs kill** guide for existing routes.
-
-## Review feedback — Kimi Code CLI (2026-04-19)
-
-1. **Add `loss_driver_analyzer.py` to the autopsy workflow.** Step 2 (Run per-strategy autopsy) should begin with `scripts/loss_driver_analyzer.py --strategy <name>` before `tools/mutation_analysis.py`. The analyzer surfaces loss concentration, exit-reason breakdown, and worst symbols in seconds — this informs which mutation axes are worth testing.
-2. **Deterministic-loss fast-path.** The hard-block criteria currently say `WR < 0.35 AND avg_pnl_pct < -0.5 AND total_trades >= 10`. Add a separate fast-path: `WR = 0% AND total_trades >= 20` → immediate surgical block, no rehab. See `LOSS_DRIVER_ANALYSIS_2026_04_19.md` §The MATIC Pattern.
-3. **Exit-reason analysis is missing from the autopsy.** The three-axis protocol covers symbol/direction/timeframe but not **exit reason**. If 80% of losses are SL hits with R:R ≈ 1:1, the strategy has no positive expectancy regardless of symbol or direction — it's a sizing/SL problem, not a selection problem.
-4. **Correlate with `strategy_performance.json` before investigation.** If a strategy has `total_pnl_pct < -50` and `losses > 100`, run the analyzer before exporting closed picks. The JSON already contains per-symbol PnL and exit reasons — no need to re-derive from CSV.
-5. **Link to correlation guard.** Before any Stage-4 backtest/WF promotion of a rehabilitated strategy, mandate `scripts/strategy_correlation_guard.py` pass. The investigation template should include a "Correlation Check" section.
