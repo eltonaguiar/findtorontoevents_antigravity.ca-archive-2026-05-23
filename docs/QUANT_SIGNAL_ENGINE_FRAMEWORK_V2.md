@@ -491,4 +491,102 @@ Expand rows to match every pipeline stage in §1.1 (one row per stage is clearer
 
 ---
 
+## 11. Top Strategy Research Snapshot (Cross-Asset + Hoffman)
+
+This section consolidates strategy candidates repeatedly observed near the top of internal backtest outputs.
+Use this as a starting universe for deeper validation, not as auto-promotion criteria.
+
+### 11.1 Source hierarchy for trust
+
+Use sources in this order when ranking candidates:
+
+1. `multi_asset/data/backtest_results.json` (contains p-values and significance flags).
+2. `baby_strategies/quant_validation_results.json` (bootstrap intervals, probabilistic and deflated Sharpe style checks).
+3. `alpha_engine/data/monte_carlo_results/batch_validation_summary.json` (fragility/overfit diagnostics).
+4. `baby_strategies/new_asset_class_backtest_results.json` and `cross_asset_edge_finder_results.json` (broad scan and discovery).
+5. Narrative markdown reports (lowest trust unless reproducible to JSON metrics).
+
+### 11.2 Cross-asset candidate shortlist
+
+The following are strong documentation candidates by class based on observed win rate, profit factor, Sharpe, and trade count where available.
+
+| Asset class | Candidate strategy | Noted strengths (from repo result files) |
+|-------------|--------------------|-------------------------------------------|
+| Crypto | `crypto_bb_squeeze_breakout_momentum` | High win rate / profit factor on selected symbols in `baby_strategies/new_asset_class_backtest_results.json` |
+| Crypto | `crypto_realized_skew_contrarian` | Diversifies breakout logic with distribution-skew contrarian edge |
+| Forex | `forex_trend_breakout_atr_confirm` | Better trade count than many thin FX variants |
+| Forex | `F_SHORT_Only_Contrarian` | Strong single-pair metrics in `cross_asset_edge_finder_results.json` |
+| Equities | `equity_low_vol_momentum_pullback` | Strong return profile with acceptable trade count on some symbols |
+| Equities | `A_SuperTrend_VWMA` | Solid Sharpe/PF in cross-asset scans |
+| ETFs/Bonds | `hyperopt_connors_rsi2` (multi-asset suite) | Significant p-value and robust PF in `multi_asset/data/backtest_results.json` |
+| Commodities | `commodity_mom12_1_trend_dip` | Strong commodity sleeve returns in asset-class bundle results |
+| Commodities | `C_Triple_Confirmation` | Strong GC=F metrics in cross-asset scan |
+| Multi-class | `connors_rsi2` family | Persistent baseline performer across multiple historical runs |
+
+### 11.3 Hoffman family research notes
+
+Hoffman-related implementations are broad in this repo (`baby_strategies`, `paper_trading/strategies`, root backtest scripts, and `backtest_results/hoffman_*.json`).
+For governance, split the family into three buckets before promotion:
+
+1. **Production candidates:** Hoffman variants with adequate sample size, cost-adjusted PF > 1, and stable OOS folds.
+2. **Watchlist candidates:** Good point estimates but limited trades or narrow symbol dependence.
+3. **Research-only:** High headline metrics not yet replicated in trusted JSON validation suites.
+
+Minimum Hoffman gate before any live/audit promotion:
+
+1. Trades >= 100 in aggregate OOS windows (or documented low-frequency exception).
+2. Cost-adjusted PF >= 1.2.
+3. OOS Sharpe >= 0.5 with deflated Sharpe non-failure.
+4. No catastrophic fold (for example fold DD > 2x median fold DD).
+
+---
+
+## 12. Quant/Hedge-Fund Anti-Drift Backtesting Standard
+
+Backtest drift is the divergence between historical simulation assumptions and real execution behavior.
+This section defines required controls to keep research and live behavior aligned.
+
+### 12.1 Drift taxonomy
+
+1. **Data drift:** distribution changes in returns, spread, volume, or event frequency.
+2. **Feature drift:** indicator distributions shift (for example RSI regime occupancy changes).
+3. **Execution drift:** slippage/fill assumptions understate reality.
+4. **Model drift:** score-to-outcome mapping decays over time.
+
+### 12.2 Required anti-drift controls (mandatory)
+
+1. **Purged walk-forward with embargo:** enforce train/test separation for all parameter searches.
+2. **Cost stress layers:** run base, 1.5x cost, and 2.0x cost scenarios; reject if edge disappears at 1.5x.
+3. **Parameter neighborhood stability:** +/-20% perturbation on key params; reject sharp-peak solutions.
+4. **Regime-sliced attribution:** report performance in trend/chop/high-vol/low-liquidity subsets.
+5. **Live-vs-backtest drift monitor:** compare realized slippage, turnover, hold time, and hit rate to expected bands.
+
+### 12.3 Statistical best practices used by institutional workflows
+
+1. **Deflated Sharpe style correction:** adjust Sharpe significance for multiple testing.
+2. **False discovery rate control:** Benjamini-Hochberg style filtering when many strategies are screened.
+3. **Bootstrap confidence intervals:** report confidence bands for PF, Sharpe, and expectancy.
+4. **Probability of backtest overfitting (PBO) proxy:** use combinatorial/purged validation where search breadth is large.
+
+### 12.4 Deployment safeguards for drift
+
+1. **Canary allocation:** deploy with reduced capital until live metrics match expected bands for N trades.
+2. **Auto-throttle:** reduce position sizes when slippage or drawdown breaches warning thresholds.
+3. **Hard kill switch:** disable new entries when max drift threshold is hit (for example realized slippage > 2x modeled for 20 trades).
+4. **Recalibration cadence:** fixed schedule (monthly/quarterly) plus event-triggered review, never ad-hoc overfitting.
+
+### 12.5 Drift KPI pack (minimum)
+
+| KPI | Baseline source | Alert threshold |
+|-----|------------------|-----------------|
+| Realized slippage bps | Backtest cost model | > 2x model for rolling 20 trades |
+| Rolling hit rate | OOS expected hit rate | Outside 95% binomial interval |
+| Average hold bars | OOS hold distribution | > 1.5x median OOS hold |
+| Rolling Sharpe (live) | OOS Sharpe median | < (median - 0.75) for 2 windows |
+| Max drawdown pace | OOS DD trajectory | DD slope above stress envelope |
+
+These controls are required for all asset classes and strategy families, including Hoffman variants.
+
+---
+
 *End of framework v2.*
