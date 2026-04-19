@@ -720,11 +720,7 @@ def ag_rc_long(data: dict, context: dict = None) -> list[dict]:
     for sym, df in data.items():
         if not isinstance(df, pd.DataFrame) or len(df) < 60:
             continue
-        sym_upper = sym.upper()
-        if not any(
-            c in sym_upper
-            for c in ["BTC", "ETH", "SOL", "BNB", "XRP", "ADA", "AVAX", "LINK", "DOT", "DOGE"]
-        ):
+        if not _is_supported_core_crypto(sym):
             continue
         try:
             signals = strategy.generate_signals(df, symbol=sym)
@@ -753,11 +749,7 @@ def ag_sweep_short(data: dict, context: dict = None) -> list[dict]:
     for sym, df in data.items():
         if not isinstance(df, pd.DataFrame) or len(df) < 60:
             continue
-        sym_upper = sym.upper()
-        if not any(
-            c in sym_upper
-            for c in ["BTC", "ETH", "SOL", "BNB", "XRP", "ADA", "AVAX", "LINK", "DOT", "DOGE"]
-        ):
+        if not _is_supported_core_crypto(sym):
             continue
         try:
             signals = strategy.generate_signals(df, symbol=sym)
