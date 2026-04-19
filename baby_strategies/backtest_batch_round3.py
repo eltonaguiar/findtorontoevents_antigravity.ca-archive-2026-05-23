@@ -10,6 +10,7 @@ Output: baby_strategies/batch_round3_backtest_results.json
 
 from __future__ import annotations
 
+import argparse
 import json
 from dataclasses import asdict, dataclass
 from datetime import datetime, timezone
@@ -143,10 +144,11 @@ def _download(symbol: str, years: str = "10y") -> pd.DataFrame:
     return _to_ohlcv(df)
 
 
-def run() -> dict:
+def run(crypto_symbols: list[str] | None = None) -> dict:
+    crypto_syms = crypto_symbols or ["BTC-USD", "ETH-USD", "SOL-USD", "BNB-USD"]
     universe: dict[str, dict] = {
         "CRYPTO": {
-            "symbols": ["BTC-USD", "ETH-USD", "SOL-USD", "BNB-USD"],
+            "symbols": crypto_syms,
             "strategy": CryptoAtrRatioExpansionLongStrategy(),
         },
         "FOREX": {
@@ -194,4 +196,13 @@ def run() -> dict:
 
 
 if __name__ == "__main__":
-    run()
+    ap = argparse.ArgumentParser(description=__doc__)
+    ap.add_argument(
+        "--crypto-mode",
+        choices=("all", "btc_only"),
+        default="all",
+        help="all=BTC,ETH,SOL,BNB; btc_only=BTC-USD only.",
+    )
+    args = ap.parse_args()
+    crypto_list = ["BTC-USD"] if args.crypto_mode == "btc_only" else None
+    run(crypto_symbols=crypto_list)
