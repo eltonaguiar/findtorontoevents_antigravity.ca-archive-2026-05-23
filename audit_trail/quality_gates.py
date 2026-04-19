@@ -4402,16 +4402,38 @@ def calculate_smart_score(pick: Dict[str, Any]) -> float:
 
 def classify_pick_quality(pick: Dict[str, Any]) -> str:
     """
-    Classify a pick's quality tier based on score.
-    Returns: 'SMART', 'ACTIVE', or 'REJECTED'
+    DEPRECATED — use classify_pick_quality_v2.
 
-    All valid picks pass through to the dashboard. Tier is determined
-    by score (which includes all quality penalties/bonuses).
+    Uses a single global score threshold (SMART_PICKS_MIN_SCORE=50), which
+    diverges from passes_smart_gate's per-asset floors + crypto LONG-only +
+    forex forward-WR + RR + SCALP/panic exclusions. Kept for backward compat.
     """
     if not passes_active_gate(pick):
         return "REJECTED"
     score = _float(pick.get("score", 0))
     if score >= SMART_PICKS_MIN_SCORE:
+        return "SMART"
+    return "ACTIVE"
+
+
+def classify_pick_quality_v2(pick: Dict[str, Any]) -> str:
+    """
+    Single source of truth for SMART/ACTIVE/REJECTED classification.
+
+    Delegates to passes_active_gate + passes_smart_gate so analytics labels
+    match production behavior. For post-hoc analytics on closed picks, clones
+    status='ACTIVE' so the classifier evaluates at-issue quality regardless
+    of current resolved state.
+
+    Returns: 'SMART' | 'ACTIVE' | 'REJECTED'
+    """
+    if not isinstance(pick, dict):
+        return "REJECTED"
+    clone = dict(pick)
+    clone["status"] = "ACTIVE"
+    if not passes_active_gate(clone):
+        return "REJECTED"
+    if passes_smart_gate(clone):
         return "SMART"
     return "ACTIVE"
 
