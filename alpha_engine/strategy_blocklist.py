@@ -55,6 +55,18 @@ _PAPER_ONLY_STRATEGIES = frozenset({
     # Lives at KIMI_RISEOFTHECLAW/live_scanner.py:1525-4413.
     "intermarket-flow-scout",
     "intermarket_flow_scout",
+    # 2026-04-19: PR #256 (copilot/add-integration-strategies) — 20 new
+    # strategies across alpha_engine/{bond,etf,forex,futures}_strategies.py,
+    # no v1.1 gate validation. Paper-flag per Cloud Agent's named list.
+    "bond_credit_spread", "bond_inflation_breakeven", "bond_high_yield_rotation",
+    "bond_term_premium", "bond_curve_steepener", "bond_vol_regime_mr",
+    "silver_gold_ratio_breakout",
+    "futures_rsi_divergence", "futures_overnight_gap", "futures_dollar_trend",
+    "futures_equity_seasonality", "futures_macd_momentum", "futures_metals_momentum",
+    "etf_volatility_target", "etf_small_cap_premium", "etf_gold_miners_ratio",
+    "etf_equal_weight_rotation", "etf_emerging_market_momentum",
+    "stochastic_mean_reversion_forex", "forex_stochastic_mr",
+    "usd_index_trend_forex", "forex_usd_trend",
 })
 
 # Legacy symbol kept for any caller still importing it.
