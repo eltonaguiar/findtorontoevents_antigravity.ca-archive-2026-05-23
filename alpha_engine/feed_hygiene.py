@@ -32,6 +32,21 @@ _CLOSED_STATUSES = frozenset({
 
 STALE_HOURS = 48  # picks older than this are stale
 
+# 2026-04-20 additional-fixes audit: strategy values that are effectively
+# anonymous. Picks carrying these are rejected at ingest to prevent
+# attribution / blocklist / feed-replay breakdowns downstream.
+_ANONYMOUS_STRATEGY_SENTINELS = frozenset({
+    "", "none", "null", "unknown", "n/a", "na",
+    "default", "generic", "unnamed",
+})
+
+# FOREX pnl unit heuristic: values with |pnl| < this threshold are assumed
+# to be in DECIMAL form (e.g. 0.0003 = 3 bps) and will be scaled ×100 to
+# percent form for consistency with the rest of the payload. Derived from
+# the audit finding that multi_asset_copytrader and kimi_signal_tracking
+# emit a mix of decimal (0.0003) and percent (1.28) values.
+_FOREX_PNL_DECIMAL_THRESHOLD = 0.05  # below 5% in decimal ≈ below 0.05% as percent — implausible for a closed FX trade
+
 # Renamed symbols and known dead symbols for feed cleanup.
 # 2026-04-18: MATICUSDT alias REMOVED. Scanners emitting MATICUSDT are bugged —
 # the ticker is dead on Binance. Silent remap to POLUSDT was masking the bug
@@ -127,6 +142,19 @@ def is_valid_active_pick(pick: dict) -> bool:
     if not pick.get("symbol"):
         return False
 
+    # 4a. Must have a non-anonymous strategy name (2026-04-20 additional-fixes
+    # audit: 211 closed picks had strategy == "", "unknown", or mirrored the
+    # source_system, which breaks per-strategy attribution, blocklist checks,
+    # and Smart Picks/HC filter replay. Reject at ingest so those slip paths
+    # are closed at the source rather than papered over downstream.)
+    strat_raw = str(pick.get("strategy") or "").strip()
+    if not strat_raw or strat_raw.lower() in _ANONYMOUS_STRATEGY_SENTINELS:
+        return False
+    sys_raw = str(pick.get("source_system") or "").strip()
+    if strat_raw.lower() == sys_raw.lower() and strat_raw != "":
+        # Self-named strategy (strategy == source_system) — anonymous by convention.
+        return False
+
     # 5. Retired-strategy blocklist (checks both strategy name and composite
     #    (source_system, strategy) pairs — e.g. kimi_signal_tracking/default on FX)
     if is_blocked_pick(pick):
@@ -138,6 +166,62 @@ def is_valid_active_pick(pick: dict) -> bool:
         return False
 
     return True
+
+
+def ensure_entry_time(pick: dict) -> dict:
+    """Return a copy of pick with entry_time populated if missing.
+
+    Falls back to `timestamp` → `created_at` → `opened_at` → `generated_at`.
+    Idempotent: returns pick unchanged if entry_time already non-empty.
+    Added 2026-04-20 after active-pick staleness detection found 14/37
+    active picks missing entry_time, blocking freshness checks.
+    """
+    if not isinstance(pick, dict):
+        return pick
+    if str(pick.get("entry_time") or "").strip():
+        return pick
+    out = dict(pick)
+    for fallback in ("timestamp", "created_at", "opened_at", "generated_at"):
+        val = pick.get(fallback)
+        if val and str(val).strip():
+            out["entry_time"] = val
+            break
+    return out
+
+
+def _is_forex_symbol(symbol: str) -> bool:
+    s = (symbol or "").upper().strip()
+    return s.endswith("=X")
+
+
+def normalize_forex_pnl(pick: dict) -> dict:
+    """Return a copy of pick with `pnl_pct` normalized to percent form for
+    FOREX rows. Decimal-form pnl (|v| < 0.05) is rescaled ×100. No change
+    for non-FOREX picks or percent-form values already in range.
+
+    2026-04-20 additional-fixes audit: multi_asset_copytrader and
+    kimi_signal_tracking emit a mix of decimal (0.0003) and percent
+    (1.28) values in the same payload, making FOREX aggregates
+    uninterpretable. Normalize at ingest so downstream analytics
+    compare apples to apples.
+    """
+    if not isinstance(pick, dict):
+        return pick
+    if not _is_forex_symbol(pick.get("symbol", "")):
+        return pick
+    raw = pick.get("pnl_pct")
+    if raw is None:
+        return pick
+    try:
+        v = float(raw)
+    except (TypeError, ValueError):
+        return pick
+    if 0 < abs(v) < _FOREX_PNL_DECIMAL_THRESHOLD:
+        out = dict(pick)
+        out["pnl_pct"] = round(v * 100.0, 6)
+        out["_pnl_pct_unit_normalized"] = "decimal_to_percent"
+        return out
+    return pick
 
 
 def sanitize_active_picks(picks: list, source_label: str = "unknown") -> list:
@@ -170,6 +254,12 @@ def sanitize_active_picks(picks: list, source_label: str = "unknown") -> list:
         p_norm = dict(p)
         if symbol:
             p_norm["symbol"] = symbol
+
+        # Normalize: default entry_time from timestamp/created_at/opened_at
+        # and rescale FOREX decimal pnl to percent form. Both are no-ops when
+        # the input is already well-formed.
+        p_norm = ensure_entry_time(p_norm)
+        p_norm = normalize_forex_pnl(p_norm)
 
         if symbol in _DEAD_SYMBOLS:
             rejected["dead_symbol"] += 1

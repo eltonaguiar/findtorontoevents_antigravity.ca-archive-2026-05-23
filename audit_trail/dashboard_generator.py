@@ -115,6 +115,15 @@ _CLOSED_PICK_KEEP_FIELDS = {
     # ── At-issue snapshot fields: values at time pick was issued ──
     "at_issue_strat_fwd_wr", "at_issue_strat_fwd_trades",
     "at_issue_trust_score", "at_issue_trust_tier",
+    # ── At-issue feed-membership fields (2026-04-20 effectiveness audit
+    #    recommendation #2). Retained on closed picks so Smart Picks / HC /
+    #    Verified Alpha / Track% cohorts can be audited retroactively. Also
+    #    pulls in ml_score (predictive feature) and entry_time (staleness
+    #    detection), both flagged as 0% populated by the additional-fixes
+    #    survey. ──
+    "ml_score", "hf_conviction_tier", "va_cohort_id",
+    "sym_track_wr", "paper_trade", "entry_time",
+    "is_smart_pick", "is_verified_alpha", "hc_tier",
 }
 
 

@@ -34,6 +34,12 @@ _RETIRED_STRATEGIES = frozenset({
     # as the already-retired `fear_greed_contrarian` but bypassed the block
     # via the `st_` prefix. Hard-retire to match the parent strategy.
     "st_fear_greed_contrarian",
+    # 2026-04-20: st_obv_support_divergence promoted from paper-only to retired
+    # after effectiveness + additional-fixes audit found persistent negative
+    # contribution. 17.0% WR / n=53 / 35.9pp drop from all-time baseline (per
+    # Gemini walkthrough) + presence in every toxic consensus combo (Kimi
+    # fact-check). Paper-only tier insufficient; hard-block emission.
+    "st_obv_support_divergence",
 })
 
 # Composite (system, strategy) pairs that are toxic only in a specific combo.
@@ -49,6 +55,15 @@ _RETIRED_STRATEGIES = frozenset({
 # See docs/STRATEGY_SUMMARY_BY_ASSET_CLASS_EXTENSIVE_2026_04_19.md.
 _RETIRED_SYSTEM_STRATEGY_PAIRS = frozenset({
     ("kimi_signal_tracking", "default"),
+    # 2026-04-20: copy_hl_lb_None is already in _RETIRED_STRATEGIES, but
+    # still emitted 233 closed picks through copy_trader_intel (n=233,
+    # total -766%) and 45 through alpha_engine (-40%) in the current
+    # window. Composite pair added for defense-in-depth so emitters
+    # that bypass is_blocked_strategy(name) but pass through
+    # is_blocked_pick(pick) get caught. See
+    # docs/AUDIT_ADDITIONAL_FIXES_2026_04_20.md Finding #2.
+    ("copy_trader_intel", "copy_hl_lb_None"),
+    ("alpha_engine", "copy_hl_lb_None"),
 })
 
 # 2026-04-19: 6 strategies landed on main from 2 different Copilot PRs
@@ -107,8 +122,8 @@ _PAPER_ONLY_STRATEGIES = frozenset({
     # NOTE: st_fear_greed_contrarian was promoted to _RETIRED_STRATEGIES on
     # 2026-04-20 after 640 closed picks confirmed catastrophic baseline
     # performance (see entry above in _RETIRED_STRATEGIES).
-    # st_obv_support_divergence: 17.0% WR n=53, 35.9pp drop
-    "st_obv_support_divergence",
+    # NOTE: st_obv_support_divergence was promoted to _RETIRED_STRATEGIES on
+    # 2026-04-20 after persistent negative contribution (see entry above).
     # crypto_mtf_ema_slope_alignment_v1: 9.1% WR n=11
     "crypto_mtf_ema_slope_alignment_v1",
     # 2026-04-19: GitHub Copilot audit converged with Kimi + Cursor + Claude: high-score/low-PnL
