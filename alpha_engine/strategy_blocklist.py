@@ -26,6 +26,14 @@ _RETIRED_STRATEGIES = frozenset({
     # Additional deterministic-loser pattern found 2026-04-19:
     # copy_hl_lb_None on crypto: 25 picks, 0% WR, -270.8% PnL (MATIC-pattern)
     "copy_hl_lb_None",
+    # 2026-04-20: st_fear_greed_contrarian promoted from paper-only to retired.
+    # Data-pipeline gap check (docs/AUDIT_DATA_PIPELINE_GAP_CHECKS_2026_04_20.md)
+    # found 640 closed picks under this st_ prefix variant — it's the #1
+    # historical-damage driver in the entire closed ledger. Kimi fact-check
+    # confirmed 10.5% WR / -381.62% cumulative PnL. Same underlying logic
+    # as the already-retired `fear_greed_contrarian` but bypassed the block
+    # via the `st_` prefix. Hard-retire to match the parent strategy.
+    "st_fear_greed_contrarian",
 })
 
 # Composite (system, strategy) pairs that are toxic only in a specific combo.
@@ -96,9 +104,9 @@ _PAPER_ONLY_STRATEGIES = frozenset({
     # 2026-04-19: Gemini walkthrough decay analysis — rolling 7d WR < 35% with
     # large sample size (n>=10) and >20pp drop from all-time baseline. Paper-flag
     # pending rehab per STRATEGY_INVESTIGATION_BEFORE_KILL.md escalation ladder.
-    # st_fear_greed_contrarian: 10.5% WR n=390 last 7d (st_ prefix variant slipped
-    # past the retired `fear_greed_contrarian` entry — likely same underlying logic)
-    "st_fear_greed_contrarian",
+    # NOTE: st_fear_greed_contrarian was promoted to _RETIRED_STRATEGIES on
+    # 2026-04-20 after 640 closed picks confirmed catastrophic baseline
+    # performance (see entry above in _RETIRED_STRATEGIES).
     # st_obv_support_divergence: 17.0% WR n=53, 35.9pp drop
     "st_obv_support_divergence",
     # crypto_mtf_ema_slope_alignment_v1: 9.1% WR n=11
