@@ -15,5 +15,11 @@ jobs:
       - uses: actions/setup-python@v6
         with:
           python-version: '3.11'
+      - name: Install deps
+        # 2026-04-20: run 24673337770 failed with ModuleNotFoundError: numpy.
+        # Script chain imports analyze_audit_scores_vs_pnl.py which needs numpy.
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install numpy
       - name: Check spread vs floor
         run: python tools/weekly_score_quartile_regression.py
