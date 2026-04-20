@@ -67,6 +67,22 @@ MONITOR_N  = 3
 AVOID_WR   = 0.35   # Lost consistently despite sufficient history
 
 # ---------------------------------------------------------------------------
+# Force-demote strategies (cannot be stamped PROVEN regardless of empirical
+# WR/n). Landing here requires:
+#   - Realized WR on the closed ledger contradicts the gate thresholds by a
+#     wide margin (e.g. PROVEN stamped via a historical snapshot but current
+#     rolling WR < 50%), OR
+#   - Cohort analysis shows the strategy is a credibility liability for the
+#     PROVEN badge even when isolated WR calculations would clear 0.55.
+# 2026-04-20: claude_gainer_st added after effectiveness audit
+# (docs/AUDIT_EFFECTIVENESS_AUDIT_2026_04_20.md) found 778 of 790 PROVEN-
+# tagged closes belong to this strategy with realized WR 26.7% / PF 0.52,
+# making PROVEN actively misleading at the pool level.
+_FORCE_DEMOTED_STRATEGIES = frozenset({
+    "claude_gainer_st",
+})
+
+# ---------------------------------------------------------------------------
 # HF quality score weights (from data analysis)
 # ---------------------------------------------------------------------------
 # Feature → (weight, direction, ideal_value)
@@ -300,6 +316,11 @@ def stamp_picks(picks: list, strategy_stats: dict, dry_run: bool = False) -> dic
 
         # 3. Stamp trust tier
         trust = _assign_trust_tier(wr, n)
+        # Force-demote credibility-liability strategies before sticky-preserve
+        # logic so stale PROVEN tags on historical snapshots are overwritten
+        # (docs/AUDIT_EFFECTIVENESS_AUDIT_2026_04_20.md).
+        if strategy in _FORCE_DEMOTED_STRATEGIES and trust == "PROVEN":
+            trust = "WATCH" if n >= WATCH_N and wr >= WATCH_WR else "MONITOR"
         # Preserve BANNED/UNTRUSTED (retirement states — intentional, don't
         # re-promote on a lucky streak). PROVEN is NO LONGER sticky: if the
         # strategy's current empirical WR/n no longer meets the PROVEN gate,
@@ -307,7 +328,14 @@ def stamp_picks(picks: list, strategy_stats: dict, dry_run: bool = False) -> dic
         # (docs/POST_GEMINI_ACTIONS_2026_04_19.md) where the sticky guard
         # kept tagging PROVEN onto strategies decayed to <20% WR.
         existing_trust = str(p.get("trust_tier") or "").upper()
-        if existing_trust in ("BANNED", "UNTRUSTED"):
+        # Also force-demote picks already stamped PROVEN for credibility-
+        # liability strategies, regardless of what _assign_trust_tier
+        # returns this cycle. Covers historical rows that were stamped
+        # before this force-demote logic landed.
+        if existing_trust == "PROVEN" and strategy in _FORCE_DEMOTED_STRATEGIES:
+            p["trust_tier"] = trust
+            summary["trust_stamped"] += 1
+        elif existing_trust in ("BANNED", "UNTRUSTED"):
             trust = existing_trust
         elif existing_trust == "PROVEN" and trust == "PROVEN":
             # Currently PROVEN and still meets PROVEN gate → keep.
