@@ -119,6 +119,8 @@ python tools/edge_decay_monitor.py --json-out audit_trail/data/edge_decay_report
 python tools/walk_forward_thresholds.py --json-out audit_trail/data/walk_forward_report.json
 python tools/backtest_hc_filter.py
 python tools/hc_filter_backtest.py
+python tools/audit_pick_schema.py
+python tools/hc_rolling_impact.py
 python -m pytest tests/test_hf_validation_stats.py tests/test_hf_pick_contracts.py tests/test_dashboard_hc_rules.py -q
 node tests/test_hc_filter.js
 node tools/hc_csv_backtest.js tools/fixtures/sample_hc_picks.csv

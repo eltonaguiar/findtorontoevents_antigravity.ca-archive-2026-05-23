@@ -68,7 +68,7 @@ _EMBEDDED_DEFAULTS: dict[str, Any] = {
             "copy_trader_consensus",
         ],
         "ai_challenge": [
-            "ai_challenge_antigravity", "ai_challenge_grok", "ai_challenge_mercury",
+            "ai_challenge_predictable", "ai_challenge_scanner",
             "claude_gainer_st", "chatgpt_combined", "kimi_riseoftheclaw",
         ],
         "fundamentals": [
