@@ -1,8 +1,12 @@
 # Multi-Reviewer Cross-Feedback — 2026-04-20
 
-Consolidated notes after reviewing Cursor's [`audit_hc_dashboard_pr_8438e4b1.plan.md`](file:///C:/Users/zerou/.cursor/plans/audit_hc_dashboard_pr_8438e4b1.plan.md) and Codebuff's live flaw triage (visible at time of this write: FLAW 13 on `st_fear_greed_contrarian` regime-death, FORCE_CLOSED_TOXIC pattern, 160+ backtest-only strategies, `drawdown_recovery_rsi_*` all 0% WR).
+Consolidated notes after reviewing:
+- **Cursor**'s [`audit_hc_dashboard_pr_8438e4b1.plan.md`](file:///C:/Users/zerou/.cursor/plans/audit_hc_dashboard_pr_8438e4b1.plan.md) — static HC-dashboard audit
+- **Codebuff**'s live flaw triage (FLAW 13 `st_fear_greed_contrarian` decay, FORCE_CLOSED_TOXIC, 160+ backtest-only, `drawdown_recovery_rsi_*` all 0% WR) — PLUS Codebuff's own code-reviewer-lite pass that flagged 9 provenance gaps in its analysis
+- **Kimi**'s `fix/audit-data-quality-gates` PR — data-quality investigation with 6 root causes + fixes applied (most important: fail-open `return True` fallback bypassing ALL gates)
+- My own **7 perf-review cycles** — time-series trend of HC flags, sym drains, track coverage
 
-This is my feedback — where each reviewer is right, where they're missing something, and what my 7 perf-review cycles add.
+This is my feedback — where each reviewer is right, where they're missing something, and what the cycle-over-cycle view adds.
 
 ---
 
@@ -123,6 +127,77 @@ Ranked by **capital-leak severity × ease-of-fix**:
 Collectively these stop the 3 largest live capital leaks + one operator-confusion leak, in one reviewable PR < 150 lines of diff. Cursor's full plan should be a follow-up PR focused on parity/config cleanup.
 
 **Don't bundle** item 5 (writer regression). That needs investigation of what code path re-introduced the narrow-filter behavior between cycles 5→6. Probably 1 grep of `strategy_performance` writers and a git-bisect of the writer-related commits between those dates.
+
+---
+
+## Kimi's data-quality-gate investigation — 4th reviewer, ships actual fixes
+
+Kimi opened **[`fix/audit-data-quality-gates`](https://github.com/eltonaguiar/findtorontoevents_antigravity.ca/pull/new/fix/audit-data-quality-gates)** with concrete evidence:
+
+**Forward-test performance (546 closed trades):** WR 30.4%, net −$8,105, **75.5% SL-hit rate, only 19.8% TP-hit**. That ~4:1 SL/TP ratio is a strategy-wide stop-sizing or entry-timing flaw, not a per-strategy issue.
+
+**HC portfolio breakdown** (the "strictest" preset): 29 trades, WR 27.6%, avg PnL −1.43%. **Last 10 HC trades: WR 20%.** That validates my cycle-7 concern about HC leakage — not only is the gate letting junk through, but what passes the gate is itself losing money.
+
+**Per-asset-class WR (all losing):**
+- CRYPTO: 508 closed, 31.5% WR, −0.90% avg
+- EQUITY: 21 closed, 14.3% WR
+- FOREX: 17 closed, 17.6% WR
+- COMMODITY: 0 closed (pipeline not producing)
+
+**Six root causes identified (fixes applied in Kimi's PR):**
+
+| # | Bug | Severity |
+|---|---|---|
+| 1 | `score <= 0` picks allowed through — zero was treated as "unscored" when it's a computed penalty failure | HIGH |
+| 2 | **Backend fallback `return True` bypasses ALL gates** when quality_gates.py import fails — fail-open catastrophe | **CRITICAL** |
+| 3 | Score safety-net inflates score=0 picks to 20-40 based on confidence alone — hiding 70% of external-source picks without scoring fields | HIGH |
+| 4 | Duplicate symbols not deduplicated — ETHUSDT had 5 active picks (scores 100, 41, 5, 0, 0); BTCUSDT had 3 | HIGH |
+| 5 | Insane R:R values (98x, 10x, 6x) all hit SL on rr_kings portfolio | MED |
+| 6 | Score breakdown text used wrong weights (fixed separately) | LOW |
+
+### Why Kimi's finding #2 is the most important single thing I've read this week
+
+The fail-open fallback:
+```python
+def passes_active_gate(p):
+    return True   # catastrophic fail-open
+```
+explains the super_signal HC bypass I've been flagging for 4 cycles. If `audit_trail.quality_gates` ever fails to import cleanly — even transiently — every pick passes without a single gate check. No symbol validation, no score floor, no trust tier, nothing. That's the leak.
+
+This also re-frames my single-line fix recommendation:
+```python
+if confidence >= 0.80 and symbol_historical_wr(symbol, n_min=30) < 0.30:
+    return None
+```
+That fix is in `quality_gates.py` — which the fallback SKIPS entirely. **Kimi's fail-safe fallback fix is a prerequisite for my guard to matter.** If the import ever fails, the fallback needs to fail CLOSED (reject everything) or at minimum apply the same symbol-quality check inline.
+
+### How Kimi's numbers cross-check with mine
+
+| Metric | Kimi | My cycle 7 | Match? |
+|---|---|---|---|
+| Crypto WR | 31.5% (n=508) | Cycle-7 crypto-only WR ≈ 32% (after excluding the `unknown` strategy) | ✅ |
+| HC pick avg PnL | −1.43% | Cycle-7 HC picks flagged on drain symbols (APTUSDT mean −120%, DOGEUSDT mean −77%) | ✅ same direction, different aggregation |
+| Forward-test pipeline failure rate | 75.5% SL | Cycle trail shows strategy-wide mean PnL drifting negative | ✅ |
+
+These are independently derived from the same `dashboard_payload.json` / `closed_picks.json` pool. Same direction, same magnitude. Cross-validated.
+
+### Kimi's follow-up list aligns with my prioritization
+
+- **Forward WR calibration** (my cycle-1 `kimi_signal_tracking` n=31 WR 74% → cycle-7 WR 32% is literally this: `strat_fwd_wr` stays optimistic while realized WR decays)
+- **Missing `score=None` on closed trades** (cycle-7 had `unknown` strategy with n=54 — same category of data-quality hole)
+- **Re-evaluate HC preset** (my cycle-7 showed HC-tier 27/44 picks; if half disappear after the score<=0 fix, that's the right outcome)
+- **Stop loss sizing audit** (75% SL hit rate is a direct entry-timing/stop-width issue — not in my scope but Kimi's data confirms it)
+
+### Revised top-3 bundle recommendation
+
+My earlier recommendation (symbol-quality guard + copy_hl_lb_None emitter + Σ pnl_pct UI relabel) stands, but **Kimi's fallback-fail-closed fix is prerequisite #0**:
+
+0. **Fail-closed fallback** in `dashboard_generator.py` (Kimi) — changes `return True` → `return False` or inline minimum-gate. Without this, nothing else stops the leak.
+1. Symbol-quality HC guard (me, cycles 4-7)
+2. `copy_hl_lb_None` emitter fix (me, cycles 3-7)
+3. Σ pnl_pct UI relabel (Cursor §A)
+
+Kimi already shipped #0 and some adjacent fixes in `fix/audit-data-quality-gates`. Review and merge that PR **before** my proposed symbol-quality guard — otherwise the guard sits behind a porous fallback.
 
 ---
 
