@@ -2008,6 +2008,64 @@ These are the families most worth building if the objective is "strong enough to
 - **Best backtests**: structural credit model plus realized event windows; include borrow and financing.
 - **Anti-drift**: most paper alpha dies in frictions, so only the most liquid issuers should graduate.
 
+## One More Strong Strategy Per Asset Class
+
+This is the tighter addendum. Each idea below has reasonably strong paper-level support for positive expectancy or solid risk-adjusted returns, but that evidence is **not** a live guarantee. Every one still has to survive [`TESTING_PROTOCOL.MD`](./TESTING_PROTOCOL.MD), realistic costs, and forward decay checks.
+
+#### 201. Equities: Quality Minus Junk
+- **Why this one**: if you want one more equity strategy with a real literature behind it, this is cleaner than another fragile chart pattern. Long profitable, growing, safer, well-managed firms; short low-quality junk.
+- **Paper-level evidence**: Asness, Frazzini, and Pedersen report that QMJ earns significant risk-adjusted returns, with an information ratio above 1 in the U.S. and across 24 countries.
+- **Best backtests**: point-in-time fundamentals only, monthly rebalance, sector-neutral and beta-neutral versions, short borrow costs, and delisting handling.
+- **Main failure mode**: stale accounting data and accidental lookahead will fake the edge immediately.
+- **Sources**:
+  - QMJ paper: https://www.aqr.com/-/media/AQR/Documents/Insights/Working-Papers/Quality-Minus-Junk.pdf
+  - QMJ dataset note: https://www.aqr.com/insights/datasets/quality-minus-junk-factors-daily
+
+#### 202. Rates: Cochrane-Piazzesi Forward-Rate Bond Premium
+- **Why this one**: it is one of the most defensible rates signals in the literature. Use the tent-shaped forward-rate factor to forecast excess Treasury returns and tilt duration or curve exposure accordingly.
+- **Paper-level evidence**: Cochrane and Piazzesi report that a single forward-rate factor predicts 1-year excess returns on 1-5 year maturity bonds, with R2 up to 43%.
+- **Best backtests**: yield-curve snapshots frozen point in time, roll-down separated from forecast alpha, tenor-specific walk-forward, auction-window stress, and financing assumptions.
+- **Main failure mode**: confusing forecast power with implementable trade PnL after duration, financing, and rebalance costs.
+- **Sources**:
+  - NBER working paper: https://www.nber.org/papers/w9178
+  - SSRN version on expected Treasury returns: https://papers.ssrn.com/sol3/Delivery.cfm/SSRN_ID2588853_code598300.pdf?abstractid=1709636&mirid=1
+
+#### 203. FX: Currency Momentum
+- **Why this one**: carry gets crowded and crashy; currency momentum is a distinct sleeve with different drivers and better diversification value.
+- **Paper-level evidence**: Menkhoff, Sarno, Schmeling, and Schrimpf report a cross-sectional spread in excess returns of up to 10% per year between past winner and loser currencies.
+- **Best backtests**: spot-plus-forward total return construction, G10 vs EM split, weekly/monthly rebalance comparison, intervention-day flags, and spread-cost haircuts by currency bucket.
+- **Main failure mode**: using spot-only returns and ignoring forward carry, fix timing, and wide-spread EM execution.
+- **Sources**:
+  - BIS working paper / JFE version listing: https://ideas.repec.org/p/bis/biswps/366.html
+  - Trend-following revisit in currencies: https://papers.ssrn.com/Sol3/Delivery.cfm/SSRN_ID2949379_code2672176.pdf?abstractid=2949379
+
+#### 204. Commodities: Momentum Plus Term-Structure Double Sort
+- **Why this one**: this is stronger than plain commodity momentum because it conditions on curve shape. Long backwardated winners, short contangoed losers.
+- **Paper-level evidence**: Fuertes, Miffre, and Rallis report annualized alphas of 10.14% for momentum, 12.66% for term structure, and 21.02% for the combined double-sort strategy; they also report robustness net of reasonable transaction costs.
+- **Best backtests**: continuous-contract construction sensitivity, roll-method sensitivity, only liquid contracts, slippage by commodity bucket, and seasonality / inventory regime splits.
+- **Main failure mode**: fake alpha from bad back-adjustment or from mixing illiquid contract histories with liquid execution assumptions.
+- **Sources**:
+  - Commodity momentum + term structure: https://www.sciencedirect.com/science/article/pii/S0378426610001354
+  - Curve-aware extension: https://www.sciencedirect.com/science/article/pii/S0378426614002751
+
+#### 205. Credit: Corporate Bond Value plus Short-Maturity Composite
+- **Why this one**: if you want a credit strategy with better odds of surviving costs, start with cross-sectional corporate bond premia that still show up net of transaction costs instead of reaching for exotic distressed trades first.
+- **Paper-level evidence**: Baltussen, Muskens, and Verwijmeren report that, net of costs, four factors offer unique, robust, and sizable corporate bond return premia, led by short maturity and bond value among the cleaner implementation candidates.
+- **Best backtests**: TRACE-style transaction-cost model, duration-matched and rating-matched construction, issue-age controls, ETF-flow stress, and liquidity bucket exclusions.
+- **Main failure mode**: paper alpha disappears if turnover and dealer spread assumptions are too optimistic.
+- **Sources**:
+  - Corporate bond cross-section: https://papers.ssrn.com/sol3/papers.cfm?abstract_id=5130312
+  - New-bond pricing and liquidity effects: https://papers.ssrn.com/sol3/Delivery.cfm/SSRN_ID2161452_code77772.pdf?abstractid=2161452&mirid=1
+
+#### 206. Crypto: Cross-Sectional Cryptocurrency Carry
+- **Why this one**: this is different from basic spot-perp cash-and-carry. Rank liquid cryptocurrencies by carry / interest differential and trade high-carry versus low-carry names in a cross-sectional book.
+- **Paper-level evidence**: Fan, Jiao, Lu, Tong report an annualized return of 43.4% with a Sharpe ratio of 0.74 for a high-interest minus low-interest cryptocurrency carry trade.
+- **Best backtests**: venue-level borrow and funding data, exchange-credit haircuts, delisting and collapse handling, liquidation-cascade stress, and portfolio-level caps by exchange and token family.
+- **Main failure mode**: ignoring exchange failure risk, withdrawal delays, and fake yield signals from thin venues.
+- **Sources**:
+  - Crypto carry trade paper: https://papers.ssrn.com/sol3/papers.cfm?abstract_id=4666425
+  - Realistic crypto momentum benchmark: https://papers.ssrn.com/sol3/papers.cfm?abstract_id=4675565
+
 ## Bottom Line
 
 The catalog is now much broader, but breadth is not the hard part anymore.
@@ -2016,6 +2074,7 @@ The practical next move is:
 
 - use **54-160** as the expanded research inventory
 - treat **161-200** as the serious build queue
+- treat **201-206** as the extra high-conviction per-asset-class addendum
 - enforce [`TESTING_PROTOCOL.MD`](./TESTING_PROTOCOL.MD) plus CPCV / PBO / DSR / Reality Check style anti-overfit controls
 - pick only strategies that survive realistic friction, regime, and drift tests
 
