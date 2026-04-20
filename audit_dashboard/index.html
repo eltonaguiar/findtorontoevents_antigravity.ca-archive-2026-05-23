@@ -8170,7 +8170,7 @@ function computeScore(p) {
   breakdown.regimeLabel = regimeLabel;
 
   // Weighted composite (raw, before trust tier)
-  // v98.1 weights: strategy 15%, signal 15%, freshness 10%, forward 10%, consensus 20%, noConflict 5%, livePnl 20%, timeframe 5% (NEW)
+  // v99.1 weights: strategy 15%, signal 15%, freshness 15%, forward 10%, consensus 20%, noConflict 5%, livePnl 15%, timeframe 5%
   // Changes from v97 based on 1,908-trade backtest (Mar 16 2026):
   //   forward 20%?10%: Forward WR is ANTI-predictive (FW?65% = 25% actual WR)
   //   strategy 20%?15%: Relies on same unreliable forward data
@@ -8190,11 +8190,11 @@ function computeScore(p) {
   const rawTotal = Math.round(
     breakdown.strategy * 0.15 +
     breakdown.signal * 0.15 +
-    breakdown.freshness * 0.10 +
+    breakdown.freshness * 0.15 +
     breakdown.forward * 0.10 +
     breakdown.consensus * 0.20 +
     breakdown.noConflict * 0.05 +
-    breakdown.livePnl * 0.20 +
+    breakdown.livePnl * 0.15 +
     breakdown.timeframe * 0.05
   );
 
@@ -12506,7 +12506,7 @@ function _buildScoreBreakdown(p, scoreResult) {
   // 1. Strategy component
   const fwdWr = p.strat_fwd_wr ?? 0;
   const health = p.strat_health || 'unknown';
-  parts.push(`Strategy: ${b.strategy}/100 (fwd WR=${fwdWr.toFixed(1)}%, health=${health}${b.csr != null ? ', CSR=' + b.csr.toFixed(2) : ''}${b.csrMult !== 100 ? ', CSR mult=' + b.csrMult + '%' : ''}) - 20%`);
+  parts.push(`Strategy: ${b.strategy}/100 (fwd WR=${fwdWr.toFixed(1)}%, health=${health}${b.csr != null ? ', CSR=' + b.csr.toFixed(2) : ''}${b.csrMult !== 100 ? ', CSR mult=' + b.csrMult + '%' : ''}) - 15%`);
   // 2. Signal component
   const conf = ((p.confidence ?? 0) * 100).toFixed(0);
   const entry = parseFloat(p.entry_price) || 0;
@@ -12519,7 +12519,7 @@ function _buildScoreBreakdown(p, scoreResult) {
   const age = (p.age_hours ?? 999).toFixed(1);
   const pickPnl = (p.pnl_pct ?? 0).toFixed(2);
   const freshBranch = parseFloat(pickPnl) > 0 ? 'profitable-slow-decay' : 'losing-fast-decay';
-  parts.push(`Freshness: ${b.freshness}/100 (age=${age}h, PnL=${pickPnl}%, mode=${freshBranch}) - 10%`);
+  parts.push(`Freshness: ${b.freshness}/100 (age=${age}h, PnL=${pickPnl}%, mode=${freshBranch}) - 15%`);
   // 4. Forward
   let fwdDetail = 'no system data';
   if (D.systems) {
@@ -12527,10 +12527,10 @@ function _buildScoreBreakdown(p, scoreResult) {
     if (sys && sys.closed_picks >= 5) fwdDetail = `sys WR=${(sys.win_rate||0).toFixed(1)}%, PF=${(sys.profit_factor||0).toFixed(2)}, ${sys.closed_picks} trades`;
     else if (sys) fwdDetail = `only ${sys.closed_picks} trades (need 5+)`;
   }
-  parts.push(`Forward: ${b.forward}/100 (${fwdDetail}) - 20%`);
+  parts.push(`Forward: ${b.forward}/100 (${fwdDetail}) - 10%`);
   // 5. Consensus
   const agree = p.agreement_count || 0;
-  parts.push(`Consensus: ${b.consensus}/100 (${agree} systems agree) - 15%`);
+  parts.push(`Consensus: ${b.consensus}/100 (${agree} systems agree) - 20%`);
   // 6. No-conflict
   let conflictDetail = 'no conflict';
   if (p.has_conflict && p._conflictInfo) {
@@ -12546,7 +12546,7 @@ function _buildScoreBreakdown(p, scoreResult) {
     parts.push(`TV rule edge: +${Number(p.tv_edge_bonus).toFixed(1)} score pts (edge=${(Number(p.tv_edge_score || 0) * 100).toFixed(0)}%, ${m.mcp_strategy || '?'} vs B&H ${m.period || '?'}/${m.interval || '?'}, WF=${m.wf_verdict_class || '?'})`);
   }
   // 8. Raw total
-  const rawTotal = Math.round(b.strategy*0.20 + b.signal*0.15 + b.freshness*0.10 + b.forward*0.20 + b.consensus*0.15 + b.noConflict*0.05 + b.livePnl*0.15);
+  const rawTotal = Math.round(b.strategy*0.15 + b.signal*0.15 + b.freshness*0.15 + b.forward*0.10 + b.consensus*0.20 + b.noConflict*0.05 + b.livePnl*0.15 + b.timeframe*0.05);
   parts.push(`--- Raw weighted total: ${rawTotal}/100`);
   // 9. Multipliers
   const trust = getTrustTier(p);
