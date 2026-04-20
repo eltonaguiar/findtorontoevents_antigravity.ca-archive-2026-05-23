@@ -83,6 +83,16 @@ _FORCE_DEMOTED_STRATEGIES = frozenset({
 })
 
 # ---------------------------------------------------------------------------
+# Closed-status set for at_issue_* twin snapshotting (Phase 1, feed membership)
+# Must match alpha_engine.feed_hygiene._CLOSED_STATUSES.
+# ---------------------------------------------------------------------------
+_CLOSED_STATUSES_FOR_AT_ISSUE = frozenset({
+    "CLOSED", "RESOLVED", "STALE", "WON", "LOST",
+    "TP_HIT", "SL_HIT", "TIME_EXPIRY", "EXPIRED",
+    "CANCELLED", "KILLED", "ELIMINATED",
+})
+
+# ---------------------------------------------------------------------------
 # HF quality score weights (from data analysis)
 # ---------------------------------------------------------------------------
 # Feature → (weight, direction, ideal_value)
@@ -286,6 +296,18 @@ def stamp_picks(picks: list, strategy_stats: dict, dry_run: bool = False) -> dic
     except ImportError:
         _has_conviction = False
 
+    # Hoisted once above the loop (security reviewer): prevents N dict-lookups.
+    try:
+        from audit_trail.feed_membership import (
+            evaluate_hc_tier as _fm_evaluate_hc_tier,
+            is_smart_pick_per_pick as _fm_is_smart_pick,
+            is_verified_alpha_per_pick as _fm_is_verified_alpha,
+        )
+    except Exception:
+        _fm_is_smart_pick = None  # type: ignore
+        _fm_is_verified_alpha = None  # type: ignore
+        _fm_evaluate_hc_tier = None  # type: ignore
+
     for p in picks:
         if not isinstance(p, dict):
             continue
@@ -363,6 +385,28 @@ def stamp_picks(picks: list, strategy_stats: dict, dry_run: bool = False) -> dic
         # 5. Stamp quality score
         p["hf_quality_score"] = _compute_hf_quality_score(p, trust)
         summary["quality_scored"] += 1
+
+        # 6. Phase-1 feed-membership flags (overwriting semantics on live
+        #    flags; at_issue_* twins are frozen on first ACTIVE->CLOSED
+        #    transition and then immutable). Imports hoisted above the loop.
+        if _fm_is_smart_pick is not None:
+            try:
+                p["is_smart_pick"] = _fm_is_smart_pick(p)
+                p["is_verified_alpha"] = _fm_is_verified_alpha(p)
+                p["hc_tier"] = _fm_evaluate_hc_tier(p)
+
+                status_is_closed = (
+                    str(p.get("status", "")).upper()
+                    in _CLOSED_STATUSES_FOR_AT_ISSUE
+                )
+                if status_is_closed and "at_issue_is_smart_pick" not in p:
+                    p["at_issue_is_smart_pick"] = p["is_smart_pick"]
+                    p["at_issue_is_verified_alpha"] = p["is_verified_alpha"]
+                    p["at_issue_hc_tier"] = p["hc_tier"]
+            except Exception:
+                # Pick-level exception isolation: one bad pick must not abort
+                # the whole stamping loop (reliability reviewer).
+                pass
 
     return summary
 
