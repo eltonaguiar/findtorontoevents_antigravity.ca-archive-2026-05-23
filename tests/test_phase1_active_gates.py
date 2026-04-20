@@ -35,14 +35,35 @@ Both gates are scoped to CRYPTO. Shadow mode tags but doesn't reject.
 import os
 import sys
 import unittest
+from datetime import datetime, timedelta, timezone
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 from audit_trail.quality_gates import passes_active_gate  # noqa: E402
 
 
+def _recent_iso(hours_ago: int = 2) -> str:
+    """Return a fresh ISO timestamp within the last 24h that also lands outside the
+    Phase 1 time-of-day block window [8, 9, 10, 11] UTC. Tests override entry_time
+    explicitly when they need to land in the window; the default must be safe."""
+    now = datetime.now(timezone.utc)
+    candidate = now - timedelta(hours=hours_ago)
+    # If we landed inside the block window, shift back an extra few hours until safe.
+    while candidate.hour in (8, 9, 10, 11):
+        candidate -= timedelta(hours=1)
+    # Guard against crossing the 72h stale threshold
+    if (now - candidate) > timedelta(hours=70):
+        # Shift forward instead — pick the nearest safe hour in the future direction
+        candidate = now - timedelta(hours=hours_ago)
+        while candidate.hour in (8, 9, 10, 11):
+            candidate += timedelta(hours=1)
+    return candidate.strftime("%Y-%m-%dT%H:%M:%SZ")
+
+
 def make_pick(**overrides):
     """Base pick that passes every gate on the path — override to probe one thing."""
+    entry_iso = _recent_iso(2)
+    created_iso = _recent_iso(3)
     pick = dict(
         id="T",
         symbol="BNBUSDT",
@@ -57,13 +78,13 @@ def make_pick(**overrides):
         score=85,
         elite_grade="B",
         trust_score=8,
-        entry_time="2026-04-17T14:00:00Z",
+        entry_time=entry_iso,
         confidence=0.85,
         direction="BUY",
         source="volume_profile_deviation",
         source_system="quan_engine",
-        created_at="2026-04-17T13:00:00Z",
-        timestamp="2026-04-17T13:00:00Z",
+        created_at=created_iso,
+        timestamp=created_iso,
         is_fresh=True,
         risk_reward=2.0,
         signal_type="entry",
