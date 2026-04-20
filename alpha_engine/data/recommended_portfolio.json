@@ -1,5 +1,5 @@
 {
-  "generated_at": "2026-04-20T03:45:40.786127+00:00",
+  "generated_at": "2026-04-20T05:29:51.168701+00:00",
   "market_regime": "NEUTRAL",
   "btc_price": 0.0,
   "fear_greed": 29,
@@ -16,71 +16,107 @@
         "tp": 248.8174261,
         "sl": 237.5439762,
         "rr": 0.23,
-        "size_pct": 11.9,
+        "size_pct": 17.1,
         "conviction": "LOW",
         "strategy": "cross_sectional_reversal",
         "group": "ai_infra",
         "reason": "Reversal LONG: TAOUSDT dropped -9.9% in 7d (rank 2/28 by return). RSI=31. Dobrynskaya (2023): short-term crypto reversal"
       },
       {
-        "symbol": "ETHUSDT",
+        "symbol": "ZROUSDT",
         "direction": "LONG",
-        "score": 57.0,
+        "score": 62.0,
         "grade": "B",
-        "entry": 2289.24,
+        "entry": 1.615,
         "live": 0,
         "pnl_pct": 0.0,
-        "tp": 2346.471,
-        "sl": 2254.9014,
+        "tp": 1.6473,
+        "sl": 0.18570714,
+        "rr": 0.02,
+        "size_pct": 0.7,
+        "conviction": "LOW",
+        "strategy": "ml_enhanced_ZROUSDT",
+        "group": "other_ZRO",
+        "reason": "ML FETUSDT_1d_B_lightgbm | TF=1d | prob=0.850"
+      },
+      {
+        "symbol": "ETHUSDT",
+        "direction": "SHORT",
+        "score": 57.0,
+        "grade": "B",
+        "entry": 2282.55,
+        "live": 0,
+        "pnl_pct": 0.0,
+        "tp": 2225.48625,
+        "sl": 2316.78825,
         "rr": 1.67,
-        "size_pct": 29.4,
+        "size_pct": 41.1,
         "conviction": "MEDIUM",
         "strategy": "prediction_market_consensus",
         "group": "large_cap",
-        "reason": "Prediction market consensus: 2 sources agree LONG ETHUSDT (score: 0.67, HIGH CONVICTION). Sources: polymarket_whale_trac"
+        "reason": "Prediction market consensus: 2 sources agree SHORT ETHUSDT (score: 0.30, moderate). Sources: polymarket_prediction, kals"
       },
       {
         "symbol": "XRPUSDT",
         "direction": "SHORT",
         "score": 57.0,
         "grade": "B",
-        "entry": 1.4111,
+        "entry": 1.4095,
         "live": 0,
         "pnl_pct": 0.0,
-        "tp": 1.3758225,
-        "sl": 1.4322665,
+        "tp": 1.3742625,
+        "sl": 1.4306425,
         "rr": 1.67,
-        "size_pct": 29.4,
+        "size_pct": 41.1,
         "conviction": "MEDIUM",
         "strategy": "prediction_market_consensus",
         "group": "other_XRP",
-        "reason": "Prediction market consensus: 2 sources agree SHORT XRPUSDT (score: 0.30, moderate). Sources: polymarket_prediction, kals"
-      },
-      {
-        "symbol": "DOGEUSDT",
-        "direction": "SHORT",
-        "score": 55.0,
-        "grade": "B",
-        "entry": 0.09386,
-        "live": 0,
-        "pnl_pct": 0.0,
-        "tp": 0.0915135,
-        "sl": 0.0952679,
-        "rr": 1.67,
-        "size_pct": 29.4,
-        "conviction": "MEDIUM",
-        "strategy": "prediction_market_consensus",
-        "group": "meme",
-        "reason": "Prediction market consensus: 1 sources agree SHORT DOGEUSDT (score: 0.19, moderate). Sources: kalshi_signal_agent"
+        "reason": "Prediction market consensus: 2 sources agree SHORT XRPUSDT (score: 0.29, moderate). Sources: polymarket_prediction, kals"
       }
     ],
     "hedge": null,
     "diversification": "A",
     "correlation": 0.0,
-    "long_pct": 41.3,
-    "short_pct": 58.8
+    "long_pct": 17.8,
+    "short_pct": 82.2
   },
   "watchlist": [
+    {
+      "symbol": "BNBUSDT",
+      "score": 55.0,
+      "grade": "B",
+      "direction": "SHORT",
+      "rr": 1.67,
+      "conviction": "MEDIUM",
+      "reason": "Prediction market consensus: 1 sources agree SHORT BNBUSDT (score: 0.19, moderate). Sources: kalshi_"
+    },
+    {
+      "symbol": "USDCAD=X",
+      "score": 53.0,
+      "grade": "C",
+      "direction": "LONG",
+      "rr": 1.2,
+      "conviction": "MEDIUM",
+      "reason": "RSI(2)=0.0 oversold, RSI(14)=25.9. Backtest: 57.6% WR, +32% PnL on 118 trades."
+    },
+    {
+      "symbol": "USDJPY=X",
+      "score": 52.0,
+      "grade": "C",
+      "direction": "LONG",
+      "rr": 1.48,
+      "conviction": "MEDIUM",
+      "reason": "Carry yield diff=4.5%, 20d momentum=0.29%, vol_ratio=0.67. Burnside et al. (2011): Sharpe 0.9-1.2."
+    },
+    {
+      "symbol": "GBPJPY=X",
+      "score": 52.0,
+      "grade": "C",
+      "direction": "LONG",
+      "rr": 1.45,
+      "conviction": "MEDIUM",
+      "reason": "Carry yield diff=4.8%, 20d momentum=0.86%, vol_ratio=0.80. Burnside et al. (2011): Sharpe 0.9-1.2."
+    },
     {
       "symbol": "JNJ",
       "score": 52.0,
@@ -89,42 +125,6 @@
       "rr": 1.33,
       "conviction": "MEDIUM",
       "reason": "RSI(2)=0.0 pullback in uptrend (above 200d SMA=201.10). Connors RSI-2 equity variant."
-    },
-    {
-      "symbol": "MRK",
-      "score": 52.0,
-      "grade": "C",
-      "direction": "LONG",
-      "rr": 2.0,
-      "conviction": "MEDIUM",
-      "reason": "Smart money accumulation: Price $119.07 above 200d SMA $97.17 (+22.5%); RSI(14)=49 (healthy consolid"
-    },
-    {
-      "symbol": "GBPJPY=X",
-      "score": 52.0,
-      "grade": "C",
-      "direction": "LONG",
-      "rr": 1.4,
-      "conviction": "MEDIUM",
-      "reason": "Carry yield diff=4.8%, 20d momentum=0.81%, vol_ratio=0.80. Burnside et al. (2011): Sharpe 0.9-1.2."
-    },
-    {
-      "symbol": "USDJPY=X",
-      "score": 52.0,
-      "grade": "C",
-      "direction": "LONG",
-      "rr": 1.4,
-      "conviction": "MEDIUM",
-      "reason": "Carry yield diff=4.5%, 20d momentum=0.24%, vol_ratio=0.67. Burnside et al. (2011): Sharpe 0.9-1.2."
-    },
-    {
-      "symbol": "TSLA",
-      "score": 50.0,
-      "grade": "C",
-      "direction": "LONG",
-      "rr": 2.0,
-      "conviction": "MEDIUM",
-      "reason": "EMA 9/21 golden cross, above EMA50, RSI=64."
     }
   ],
   "warnings": []
