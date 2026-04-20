@@ -334,5 +334,43 @@ Maximum Favorable / Adverse Excursion enables "could the user have held through 
 
 ---
 
+## PART F — External reviewer feedback (AI; 2026-04-20)
+
+Structured pass: **what works**, **gaps / nits**, **answers to Part D asks**, **rollback / revise**. This is advisory input for human reviewers; it does not replace sign-off from stats, product, or ops.
+
+### F.1 What’s strong
+
+- **Traceability:** Parts A–E tie empirical findings (aggregate PF, PROVEN inversion, blocklist leakage) to shipped mitigations and to forward work, without mixing “done” and “planned.”
+- **Statistical hygiene:** Phase 2’s explicit **null** for unknown at-issue state and rejection of look-ahead forward-fill matches how serious backtests should fail closed.
+- **Governance alignment:** Phase 4 correctly treats risk-adjusted metrics and net-of-cost assumptions as **gates** for any future headline/banner, not as optional polish.
+- **Operational realism:** Survivorship / wide CI at small *n* / fees eating edge are called out as first-class risks, not footnotes.
+- **Review discipline:** The captured lessons (stale docstrings, wrong power claims, atomic writes, path-triggered CI) are the right “blocker pattern” to institutionalize.
+
+### F.2 Gaps, ambiguities, or reviewer nits
+
+- **Part B duplicate SHA:** `75ae5dbc4` appears twice under different bullets (retire `st_fear_greed_contrarian` vs MySQL category fix). Confirm both landed in one commit or split SHAs so external reviewers do not chase a red herring.
+- **Extreme aggregate %:** “−982.5%” (and similar) should stay **defined once** in the effectiveness audit doc (pool definition, compounding vs sum of legs, leverage). One pointer sentence in Part A would pre-empt “is this a bug?” questions.
+- **Phase 2 blocklist archaeology:** Git history gives **commit-time** snapshots, not continuous time. Consider documenting acceptable error budget (e.g. only picks opened within ±N days of a blocklist change get manual review) or a materiality rule so the O(commits × picks) approach is bounded.
+- **Phase 4 bootstrap:** `strategy_id`-only blocks address **cross-strategy** clustering but may miss **serial correlation within** a strategy across time. Worth planning a **sensitivity** path (e.g. weekly or monthly blocks, or hybrid) as methodology appendix material—not necessarily v1 UI.
+- **“Done” criteria:** Phase 2 would benefit from a numeric **coverage / null-rate** target (e.g. “≥X% of rows non-null for `is_smart_pick` where at-issue fields exist”) so completion is objective.
+
+### F.3 Answers to Part D reviewer asks (recommended defaults)
+
+| Ask | Recommendation |
+|-----|------------------|
+| **1 — Phase 2 output destination** | Prefer **sidecar + merge on regen** (or a dedicated merge step) over hot in-place edits to `dashboard_data.json`. Matches the **atomic write** discipline already used for `guide_band_state.json`, reduces partial-write risk, and keeps diffs auditable. If in-place is unavoidable, require tmp + `os.replace` and a single writer. |
+| **2 — Block-bootstrap block** | Start with **`strategy_id`** as the primary block (interpretable, matches stated dependence). Add **reported sensitivity** with **time blocks** (e.g. week) when sample size allows. Consider **`(strategy_id, symbol)`** if diagnostics show within-strategy symbol clustering; full `(strategy_id, symbol, direction)` only if data supports it and blocks are not too sparse. |
+| **3 — Regime bucketing (3×3 vs 2×2)** | For **HC (n≈62)**, use **pooled headline metrics** on the full HC slice and treat regime grid as **exploratory** with amber / sparse-cell warnings. A **2×2** (or collapsed F&G **or** trend) is reasonable for HC-only views; keep **3×3** for larger feeds (Smart / Active) where cells can support inference. |
+| **4 — Fee defaults** | Treat tabled values as **editable defaults**, not empirical facts. Crypto/perp/FX spreads vary by venue, tier, and period—UI should show **assumption + range** and cite `FEED_COST_ASSUMPTIONS.md`. Net PF below 1.0 under conservative fees is an expected outcome to surface, not hide. |
+| **5 — Phase 6 granularity** | **1h (or coarse) with explicit `mfe_source` / fidelity flag** is acceptable for historical rows; **null-stamp** where history cannot support the computation. Document yfinance / non-crypto limits as a **known gap**, not a silent best effort. |
+| **6 — Cross-cutting blocker pattern** | Expect the same failure modes: **(a)** Python/JS/dashboard **semantic drift** on any new field, **(b)** **look-ahead** and **label leakage** in backfills, **(c)** **copy** that over-claims (banners without CI / net-of-cost), **(d)** **workflow contention** (mitigated for alpha engine; watch any new cron). Pre-empt with path-triggered CI, parity tests where two evaluators exist, and “fail closed” nulls. |
+| **7 — Roll anything back in Part B?** | **No blanket rollback** recommended on the basis of this package alone: changes are test-backed and causally linked to identified bugs. **Monitor** smart-score v2 and PROVEN demotion for **second-order effects** (feed ranking shifts, support burden). **Clarify product language** around narrow `VERIFIED_ALPHA_SOURCES` so it is not read as “only one strategy can ever be verified.” |
+
+### F.4 Verdict
+
+**Package is reviewer-ready:** scope, sequencing, and risk register are coherent; remaining work is appropriately gated (Phase 2 before Phase 4 banner). Address the duplicate-SHA nit and optional “aggregate % definition” pointer before wide distribution if you want zero avoidable confusion.
+
+---
+
 **End of review package.**
-Reviewers: please respond in structured format per section (what's right / what's wrong / what's missing / verdict). Part B is shipped and running on main; Part C is not yet implemented.
+Reviewers: please respond in structured format per section (what's right / what's wrong / what's missing / verdict). Part B is shipped and running on main; Part C is not yet implemented. **Part F** adds advisory AI feedback; merge or supersede with human reviewer consensus.
