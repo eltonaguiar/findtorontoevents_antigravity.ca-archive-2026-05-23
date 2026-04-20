@@ -1,6 +1,6 @@
 ---
 name: Audit HC dashboard PR
-overview: "Audit the trading audit dashboard (findtorontoevents.ca/audit): prerequisite fail-closed backend fallback (Kimi); integrate/rebase ChatGPT Codex PR #283 (smart_score + PROVEN/display tiering); then HC manifest/`hc_filter.js`/JSON parity, Claude bundle, schema + rolling tooling, provenance bar, PRs with docs—not a greenfield sklearn pipeline."
+overview: "Audit the trading audit dashboard (findtorontoevents.ca/audit): prerequisite fail-closed backend fallback (Kimi); merge RooCode `fix/audit-scoring-optimizations` (ML scorer, breakdown weights, freshness, asset thresholds); integrate Codex PR #283 (smart_score + tiering); then HC manifest/`hc_filter.js`/JSON parity, Claude bundle, schema + rolling tooling, provenance bar, PRs with docs—not a greenfield sklearn pipeline."
 todos:
   - id: baseline-validate
     content: Run validate_dashboard_parity.py, backtest_hc_filter.py, validate_hf_by_asset_class.py; capture baseline outputs
@@ -34,6 +34,9 @@ todos:
     status: pending
   - id: codex-pr-283-scoring-tiering
     content: "Review/merge draft PR #283 (branch codex/audit-all-asset-review): asset-aware calculate_smart_score, PROVEN requires forward evidence, display_tier/strong routing, template help copy; rebase after Kimi #0 if same files conflict; run pytest + test_hc_filter.js per PR note"
+    status: pending
+  - id: roocode-audit-scoring-pr
+    content: "Review/merge RooCode branch fix/audit-scoring-optimizations (e.g. a1bfa6f6ae): deterministic ml_pick_scorer, score breakdown weight sync, freshness 10%→15%, exit price fmt in claudes_test, asset-class score floors + preferred-pair + confluence bonuses; ensure template.html parity if PR only touched index.html"
     status: pending
 isProject: false
 ---
@@ -275,6 +278,46 @@ Cursor’s broader items (trust manifest vs `hc_filter.js`, `hc_gate_params.json
 
 ---
 
+## RooCode — `fix/audit-scoring-optimizations`
+
+**Branch:** `fix/audit-scoring-optimizations` → `main` (reported commit `a1bfa6f6ae`). **Doc:** [`updates/2026-04-20-audit-scoring-fixes.md`](e:/findtorontoevents_antigravity.ca/updates/2026-04-20-audit-scoring-fixes.md).
+
+### Snapshot metrics cited (verify against payload; cite file+key in reports)
+
+- Overall WR ~**43.4%**, total PnL% ~**-100%** with **TRXUSDT** concentration called out as outlier driver.
+- **133** systems, **85** active picks, **~11,017** valid closed picks (RooCode narrative — re-validate on current `dashboard_data.json` / payload).
+
+### Implemented on branch (per RooCode)
+
+| Item | Detail |
+|------|--------|
+| **Deterministic ML scoring** | [`audit_dashboard/ml_pick_scorer.py`](e:/findtorontoevents_antigravity.ca/audit_dashboard/ml_pick_scorer.py) — remove `np.random` noise (aligns with Kimi / earlier audit notes). |
+| **Score breakdown sync** | Composite weights in UI match actual `_buildScoreBreakdown` / scoring math (Roo: [`audit_dashboard/index.html`](e:/findtorontoevents_antigravity.ca/audit_dashboard/index.html)). |
+| **Freshness weight** | **10% → 15%** (compensated per Roo; e.g. live PnL weight adjusted) — addresses stale-vs-fresh ranking called out in `best_picks_scoring_issue.md`. |
+| **Exit price UI** | [`audit_dashboard/claudes_test.html`](e:/findtorontoevents_antigravity.ca/audit_dashboard/claudes_test.html) — missing exit → `—` not `$0.00`. |
+| **Asset-class floors (Roo)** | CRYPTO **50**, EQUITY **50** (raised from 30), FOREX/COMMODITY/FUTURES/ETF/BOND **40**; **preferred pair** +10; **cross-asset confluence** +8. |
+
+### Asset classification note
+
+RooCode points at [`audit_trail/asset_classification.py`](e:/findtorontoevents_antigravity.ca/audit_trail/asset_classification.py) for class-specific config. This plan’s **freebuff** row on TP/SL inference still references [`alpha_engine/adaptive_tp_sl.py`](e:/findtorontoevents_antigravity.ca/alpha_engine/adaptive_tp_sl.py) — **both** can be valid for different layers (classification vs adaptive exits); do not conflate.
+
+### Alerts / operator UX
+
+Dashboard **performance alerts** (concentration e.g. TRXUSDT, forward degradation, freshness) should be cross-checked with **freebuff §1** (extreme numbers must cite ledger).
+
+### `template.html` vs `index.html`
+
+Repo rule (**CLAUDE.md**): prefer **[`audit_dashboard/template.html`](e:/findtorontoevents_antigravity.ca/audit_dashboard/template.html)** as the editable source; **`index.html`** may be generated or deployed separately. If Roo’s PR only changed `index.html`, **port the same edits to `template.html`** (or regenerate) before deploy so Cursor/local parity tests match production.
+
+### Merge order vs Kimi / Codex
+
+- **Overlaps:** `ml_pick_scorer.py` deterministic fix may already match `main` or Kimi branch — **diff before merge** to avoid duplicate/conflicting edits.
+- **Mostly UI + thresholds:** can often merge **after Kimi #0** or in parallel if conflicts are trivial; **Codex #283** also touches `template.html` / scoring — **one rebase pass** may be needed if both land.
+
+**Todo:** `roocode-audit-scoring-pr`.
+
+---
+
 ## Explicitly out of scope for this PR (unless you expand)
 
 - Full **α·Technical + β·Fundamental** composite with **sklearn GridSearch** on 30 days — no verified feature matrix in repo; would be speculative.  
@@ -284,9 +327,10 @@ Cursor’s broader items (trust manifest vs `hc_filter.js`, `hc_gate_params.json
 ## Execution order
 
 1. **Prereq:** Ensure **fail-closed** `passes_active_gate` fallback when `quality_gates` import fails (Kimi PR / current tree) — verify in code review; without this, guards inside `quality_gates.py` do not run on that path.  
-2. **Integrate [PR #283](https://github.com/eltonaguiar/findtorontoevents_antigravity.ca/pull/283):** rebase/merge `codex/audit-all-asset-review` after step 1; run Codex pytest additions + `test_hc_filter.js` + `validate_dashboard_parity.py` where applicable.  
-3. Run `validate_dashboard_parity.py` + `backtest_hc_filter.py` on current data → baseline (refresh after #283).  
-4. **Capital-leak bundle:** symbol-quality HC guard → `copy_hl_lb_None` fix → Σ `pnl_pct` relabel (+ mean/median/PF as in §A).  
-5. Complete remaining **trust manifest + `hc_gate_params.json` + `dashboard_hc_rules.py`** parity if not covered by #283.  
-6. Add schema + rolling impact scripts; generate report.  
-7. Open PR(s) to `main` with report + summary of HC UX fix and any metric deltas.
+2. **RooCode:** Merge/review **`fix/audit-scoring-optimizations`** (scoring UI sync, freshness, ML scorer, `claudes_test` exit display, asset thresholds); confirm **`template.html`** carries any `index.html` changes.  
+3. **Integrate [PR #283](https://github.com/eltonaguiar/findtorontoevents_antigravity.ca/pull/283):** rebase/merge `codex/audit-all-asset-review` after steps 1–2 as needed; run Codex pytest additions + `test_hc_filter.js` + `validate_dashboard_parity.py` where applicable.  
+4. Run `validate_dashboard_parity.py` + `backtest_hc_filter.py` on current data → baseline (refresh after merges).  
+5. **Capital-leak bundle:** symbol-quality HC guard → `copy_hl_lb_None` fix → Σ `pnl_pct` relabel (+ mean/median/PF as in §A).  
+6. Complete remaining **trust manifest + `hc_gate_params.json` + `dashboard_hc_rules.py`** parity if not covered by #283 / Roo.  
+7. Add schema + rolling impact scripts; generate report.  
+8. Open PR(s) to `main` with report + summary of HC UX fix and any metric deltas.
