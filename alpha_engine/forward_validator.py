@@ -272,6 +272,10 @@ except ImportError:
 _SUFFIX = "_fast" if FAST_MODE else ""
 ACTIVE_PICKS_PATH = DATA_DIR / f"active_picks{_SUFFIX}.json"
 CLOSED_PICKS_PATH = DATA_DIR / f"closed_picks{_SUFFIX}.json"
+# Append-only JSONL archive of closed picks that fall off the hot-file
+# retention cap (see save_closed_picks). Added 2026-04-19 per code review
+# Finding 4 so historical outcomes are never silently lost.
+CLOSED_PICKS_ARCHIVE_PATH = DATA_DIR / f"closed_picks{_SUFFIX}.archive.jsonl"
 STRATEGY_PERFORMANCE_PATH = DATA_DIR / "strategy_performance.json"
 VALIDATION_LOG_PATH = DATA_DIR / "validation_log.json"
 TWEAKS_PATH = DATA_DIR / "strategy_tweaks.json"
@@ -785,6 +789,14 @@ def load_closed_picks() -> list[dict]:
     return []
 
 
+# Hot-file retention cap: keep the most recent N closed picks in the JSON
+# file that validators / dashboards load on every cycle. Older picks are
+# rotated to CLOSED_PICKS_ARCHIVE_PATH (append-only JSONL) so nothing is
+# ever silently lost. Raise only after confirming downstream consumers can
+# handle the larger working set.
+CLOSED_PICKS_RETENTION = 500
+
+
 def save_closed_picks(picks: list[dict]):
     DATA_DIR.mkdir(parents=True, exist_ok=True)
     # Deduplicate by pick ID -- prevents phantom duplicates from re-opening
@@ -798,9 +810,30 @@ def save_closed_picks(picks: list[dict]):
         deduped.append(p)
     if len(deduped) < len(picks):
         print(f"  [DEDUP] Removed {len(picks) - len(deduped)} duplicate closed picks")
-    # Keep last 500 closed picks to avoid file bloat
+
+    # Archive picks that will be dropped by the retention cap so historical
+    # outcomes are never silently lost (2026-04-19 code review, Finding 4).
+    # Format: newline-delimited JSON (JSONL), one pick per line, append-only.
+    # Read via:
+    #     for line in open(CLOSED_PICKS_ARCHIVE_PATH): json.loads(line)
+    # Each pick is archived exactly once, at the cycle where it falls off the
+    # hot file (later save_closed_picks calls load the already-trimmed hot
+    # file, so the same pick cannot be archived twice).
+    if len(deduped) > CLOSED_PICKS_RETENTION:
+        to_archive = deduped[:-CLOSED_PICKS_RETENTION]
+        try:
+            with open(CLOSED_PICKS_ARCHIVE_PATH, "a", encoding="utf-8") as af:
+                for pick in to_archive:
+                    af.write(json.dumps(_sanitize_for_json(pick), ensure_ascii=False))
+                    af.write("\n")
+            print(f"  [ARCHIVE] Appended {len(to_archive)} closed picks to {CLOSED_PICKS_ARCHIVE_PATH.name}")
+        except Exception as _arch_err:
+            # Archive failure must never block the validator; log and continue.
+            print(f"  [ARCHIVE] WARNING: failed to archive {len(to_archive)} picks: {_arch_err}")
+
+    # Trim hot file to the retention cap (archive above preserves the rest).
     with open(CLOSED_PICKS_PATH, "w") as f:
-        json.dump(_sanitize_for_json(deduped[-500:]), f, indent=2)
+        json.dump(_sanitize_for_json(deduped[-CLOSED_PICKS_RETENTION:]), f, indent=2)
 
 
 def load_strategy_performance() -> dict:
@@ -2207,30 +2240,34 @@ def run_generation():
                 continue
 
         # --- Quick Win 2: Alpha Engine Direction Gate (dynamic) ---
-        # Was hardcoded False, now auto-checks live long WR.
-        # If long WR >= 40% across 10+ trades, allow longs. Otherwise gate them.
-        ALPHA_LONG_WR_THRESHOLD = 0.30  # Lowered from 0.40: per-strategy quality gates + confidence >= 0.70 gate handles filtering
-        ALPHA_LONG_MIN_TRADES = 10
+        # NOTE (2026-04-19 code review, Finding 3): gate iterates ALL
+        # strategy_performance entries regardless of direction, so it is a
+        # SYSTEM-WIDE win-rate check, not LONG-only (block only runs when
+        # _direction=="LONG", so SHORTs bypass it and hit the SHORT gate below).
+        # TODO: add per-direction breakdown in strategy_performance.json and
+        # reinstate a true LONG-only gate on top of this system-wide floor.
+        ALPHA_SYSTEM_WR_THRESHOLD = 0.30  # Lowered from 0.40: per-strategy quality gates + confidence >= 0.70 gate handles filtering
+        ALPHA_SYSTEM_MIN_TRADES = 10
         if _direction == "LONG":
             _perf_data = load_strategy_performance()
-            _long_wins = 0
-            _long_total = 0
+            _sys_wins = 0
+            _sys_total = 0
             for _s, _sd in _perf_data.items():
-                _long_wins += _sd.get("wins", 0)
-                _long_total += _sd.get("closed_picks", 0)
-            _long_wr = _long_wins / _long_total if _long_total > 0 else 0.5
-            if _long_total >= ALPHA_LONG_MIN_TRADES and _long_wr < ALPHA_LONG_WR_THRESHOLD:
+                _sys_wins += _sd.get("wins", 0)
+                _sys_total += _sd.get("closed_picks", 0)
+            _sys_wr = _sys_wins / _sys_total if _sys_total > 0 else 0.5
+            if _sys_total >= ALPHA_SYSTEM_MIN_TRADES and _sys_wr < ALPHA_SYSTEM_WR_THRESHOLD:
                 print(f"  [DIRECTION GATE] SKIP LONG {signal['symbol']} {strategy} "
-                      f"(long WR={_long_wr:.1%} < {ALPHA_LONG_WR_THRESHOLD:.0%} across {_long_total} trades)")
+                      f"(system WR={_sys_wr:.1%} < {ALPHA_SYSTEM_WR_THRESHOLD:.0%} across {_sys_total} trades)")
                 try:
                     if record_blocked_signal is not None:
-                        record_blocked_signal(signal, "DIRECTION_GATE", f"long WR={_long_wr:.1%} < {ALPHA_LONG_WR_THRESHOLD:.0%}")
+                        record_blocked_signal(signal, "DIRECTION_GATE", f"system WR={_sys_wr:.1%} < {ALPHA_SYSTEM_WR_THRESHOLD:.0%}")
                 except Exception:
                     pass
                 continue
             else:
                 print(f"  [DIRECTION GATE] ALLOW LONG {signal['symbol']} {strategy} "
-                      f"(long WR={_long_wr:.1%}, {_long_total} trades)")
+                      f"(system WR={_sys_wr:.1%}, {_sys_total} trades)")
 
         # --- Enhanced SHORT Gate (Mar 17 2026 root cause fix) ---
         # SHORT WR = 20.5% (27/132). Multi-layer gate:

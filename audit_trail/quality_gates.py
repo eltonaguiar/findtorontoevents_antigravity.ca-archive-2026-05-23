@@ -242,10 +242,12 @@ SMART_PICKS_MIN_SCORE_ETF = (
     40  # NEW 2026-04-05: only 4 closed ETFs (3 wins 1 loss) — moderate default
 )
 SMART_PICKS_MIN_CONFIDENCE = 0.60  # Sweet spot: 0.60-0.70 = 61% WR per decile test
-SMART_PICKS_MIN_ML_SCORE = (
-    0.60  # NEW: ml_score >= 0.60 required (BEST predictor IC=+0.33)
-)
-# Reject ml_score < 0.50 (22% WR - Kill Zone per dashboard decile test)
+# ML score gate is currently DISABLED — ml_score is not reliably populated upstream,
+# so enforcing a floor rejects large fractions of otherwise-valid picks.
+# Historical target was 0.60 (IC=+0.33 on decile test; <0.50 was the 22% WR kill zone).
+# Re-enable only after validating ml_score fill rate on live picks.
+# Canonical value is the single assignment further below (SMART_PICKS_MIN_ML_SCORE = 0.0).
+# Prior duplicate assignment removed 2026-04-19 per code review (Finding 2).
 
 # ── PREFERRED STRATEGY-SYMBOL PAIRS (HF-P0 ┬º2.4, 2026-04-05 claude-noncrypto-drilldown) ──
 # Whitelist of empirically vetted (asset_class, strategy, symbol, timeframe) combos from
@@ -1853,7 +1855,8 @@ def _apply_score_penalties(pick: Dict[str, Any]) -> None:
     _asset_class = str(pick.get("asset_class", "CRYPTO") or "CRYPTO").upper()
     if _asset_class in BLOCKED_ASSET_CLASSES:
         score -= 60
-        penalties.append(f"blocked_asset_class({_asset_class}):-20")
+        # Breadcrumb label must match the actual delta (2026-04-19 code review, Finding 1).
+        penalties.append(f"blocked_asset_class({_asset_class}):-60")
 
     # Futures probation: pipeline support exists, but the live cohort is still thin,
     # mostly forward-test-only, and recent realized outcomes are poor. Keep these rows
