@@ -43,7 +43,7 @@ jobs:
           echo "============================================"
           echo "  GAP 1 & 2: Risk Metrics + IC"
           echo "============================================"
-          python risk_metrics.py
+          python -m alpha_engine.risk_metrics
 
       - name: Run Rolling Walk-Forward Validation
         env:
@@ -53,7 +53,7 @@ jobs:
           echo "============================================"
           echo "  GAP 3: Rolling Walk-Forward ($WINDOW_DAYS-day)"
           echo "============================================"
-          python rolling_walk_forward.py --window-days "$WINDOW_DAYS"
+          python -m alpha_engine.rolling_walk_forward --window-days "$WINDOW_DAYS"
 
       - name: Commit updated reports
         run: |
