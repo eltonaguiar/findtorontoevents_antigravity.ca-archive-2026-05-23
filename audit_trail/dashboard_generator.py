@@ -13411,6 +13411,65 @@ def generate():
     except Exception as e:
         print(f"  [DUPLICATE TAG] Failed (non-fatal): {e}")
 
+    # ── Phase 5: Wilson-LB gated Guide band (PROVEN + confidence 0.8–0.9) ──
+    # Replaces the unreproducible "Maximum Conviction Combo" block. See
+    # docs/REMAINING_ENHANCEMENT_PROPOSALS_V3_2026_04_20.md. Hysteresis state
+    # persists across dashboard regens via audit_dashboard/data/guide_band_state.json.
+    try:
+        from audit_trail.guide_band_activation import (
+            should_activate_guide_band,
+            wilson_lower_bound,
+        )
+
+        _gb_state_path = ROOT / "audit_dashboard" / "data" / "guide_band_state.json"
+        _gb_last_active = False
+        if _gb_state_path.exists():
+            try:
+                _gb_last_active = bool(
+                    json.loads(_gb_state_path.read_text(encoding="utf-8")).get(
+                        "guide_band_proven_conf_80_90_active", False
+                    )
+                )
+            except Exception:
+                _gb_last_active = False
+
+        _gb_matches = [
+            _p for _p in payload["picks"].get("recent_closed", [])
+            if str(_p.get("trust_tier") or "").upper() == "PROVEN"
+            and isinstance(_p.get("confidence"), (int, float))
+            and 0.8 <= float(_p["confidence"]) <= 0.9
+            and _p.get("pnl_pct") is not None
+        ]
+        _gb_n = len(_gb_matches)
+        _gb_wins = sum(1 for _p in _gb_matches if float(_p.get("pnl_pct") or 0) > 0)
+        _gb_active = should_activate_guide_band(_gb_wins, _gb_n, _gb_last_active)
+        _gb_lb = wilson_lower_bound(_gb_wins, _gb_n) if _gb_n > 0 else None
+
+        payload["summary"]["guide_band_proven_conf_80_90"] = {
+            "active": _gb_active,
+            "n": _gb_n,
+            "wins": _gb_wins,
+            "wilson_lb": _gb_lb,
+        }
+
+        _gb_state_path.parent.mkdir(parents=True, exist_ok=True)
+        # Atomic write (security reviewer): tmp + os.replace avoids leaving a
+        # truncated/empty JSON if the process dies mid-write.
+        _gb_tmp_path = _gb_state_path.with_suffix(".json.tmp")
+        _gb_tmp_path.write_text(
+            json.dumps({"guide_band_proven_conf_80_90_active": _gb_active}),
+            encoding="utf-8",
+        )
+        os.replace(_gb_tmp_path, _gb_state_path)
+        log.info(
+            "  [guide-band] active=%s n=%d wins=%d wilson_lb=%s (was %s)",
+            _gb_active, _gb_n, _gb_wins,
+            f"{_gb_lb:.3f}" if _gb_lb is not None else "n/a",
+            _gb_last_active,
+        )
+    except Exception as _e:  # noqa: BLE001
+        log.warning("[guide-band] failed (non-fatal): %s", _e)
+
     # ── SPORTS leak guard ──
     # SPORTS/BETTING picks are not trading picks — they should never reach the
     # audit dashboard trading view. Upstream goldmine_unified merges sports

@@ -877,11 +877,43 @@ a:hover { text-decoration: underline; }
         <strong style="color:#94a3b8">R:R &ge; 1.5</strong> filter currently underperforms baseline across <em>every</em> asset class (crypto &minus;0.4pp, equity &minus;1.0pp, forex &minus;9.2pp, commodity &minus;32.3pp). Use cautiously.
       </p>
 
-      <h4 style="color:#fbbf24;margin:0 0 8px">Maximum Conviction Combo (under re-validation)</h4>
-      <div style="background:rgba(148,163,184,0.06);border:1px dashed rgba(148,163,184,0.3);border-radius:8px;padding:12px;margin-bottom:18px;font-size:12px;line-height:1.6">
+      <h4 style="color:#fbbf24;margin:0 0 8px" id="guide-band-proven-conf-heading">Maximum Conviction Combo (under re-validation)</h4>
+      <div id="guide-band-proven-conf-body" style="background:rgba(148,163,184,0.06);border:1px dashed rgba(148,163,184,0.3);border-radius:8px;padding:12px;margin-bottom:18px;font-size:12px;line-height:1.6">
         <strong style="color:#94a3b8">PROVEN strategy + confidence 0.8&ndash;0.9 &mdash; <em>insufficient sample</em></strong><br>
         <span style="color:#64748b">Original claim (71.3% WR, PF 13.21, n=94) is not reproducible on the current <code>recent_closed</code> window (n=0 matching picks). The band is hidden from display until it repopulates &ge;20 closed trades under the post-correction PROVEN tier (<code>claude_gainer_st</code> was demoted 2026-04-20). Re-evaluate weekly. See <code>docs/AUDIT_EFFECTIVENESS_AUDIT_2026_04_20.md</code> and <code>docs/REMAINING_ENHANCEMENT_PROPOSALS_V3_2026_04_20.md</code> for the methodology under reconstruction.</span>
       </div>
+      <script>
+        // Phase 5: if Wilson-LB gate clears (summary.guide_band_proven_conf_80_90.active),
+        // rewrite the block with live numbers; otherwise leave the "insufficient sample" caveat.
+        (function () {
+          function renderGuideBand() {
+            try {
+              var d = (window.DASHBOARD_DATA && window.DASHBOARD_DATA.summary) || null;
+              if (!d) return;
+              var gb = d.guide_band_proven_conf_80_90;
+              if (!gb || !gb.active) return;
+              var heading = document.getElementById('guide-band-proven-conf-heading');
+              var body = document.getElementById('guide-band-proven-conf-body');
+              if (!heading || !body) return;
+              heading.textContent = 'Maximum Conviction Combo';
+              var lbPct = (gb.wilson_lb == null ? '--' : (gb.wilson_lb * 100).toFixed(1));
+              body.style.background = 'rgba(34,197,94,0.08)';
+              body.style.border = '1px solid rgba(34,197,94,0.35)';
+              body.innerHTML =
+                '<strong style="color:#86efac">PROVEN strategy + confidence 0.8&ndash;0.9</strong> &mdash; ' +
+                'Wilson LB <strong>' + lbPct + '%</strong> on <strong>n=' + gb.n + '</strong> closed ' +
+                '(' + gb.wins + ' wins; &ge;50-pick statistical floor cleared).';
+            } catch (e) { /* non-fatal */ }
+          }
+          if (document.readyState === 'loading') {
+            document.addEventListener('DOMContentLoaded', renderGuideBand);
+          } else {
+            renderGuideBand();
+          }
+          // Re-render after external data loads (loadExternalDashboardDataIfFresher).
+          window.addEventListener('dashboard-data-loaded', renderGuideBand);
+        })();
+      </script>
 
       <h4 style="color:#fbbf24;margin:0 0 8px">What the Badges Mean</h4>
       <div style="font-size:12px;line-height:1.8;margin-bottom:18px">
