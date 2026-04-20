@@ -119,6 +119,7 @@ const D = {"generated_at": "2026-04-04T12:08:09.126019-05:00", "regime": "BULLIS
 const fmt = (n, d=1) => Number(n||0).toFixed(d);
 const fmtUsd = (n) => '$' + Number(n||0).toLocaleString('en-US', {minimumFractionDigits:2, maximumFractionDigits:2});
 const fmtPct = (n) => (n >= 0 ? '+' : '') + fmt(n, 2) + '%';
+const fmtPrice = (n) => (n && n > 0) ? fmt(n, 2) : '\u2014';
 function toEST(iso) {
   try { return new Date(iso).toLocaleString('en-US', {timeZone:'America/New_York', month:'short', day:'numeric', hour:'2-digit', minute:'2-digit', hour12:true}); }
   catch(e) { return iso || '\u2014'; }
@@ -420,7 +421,7 @@ function render() {
         html += '<td><strong>' + p.symbol + '</strong></td>';
         html += '<td><span class="badge badge-' + p.direction.toLowerCase() + '">' + p.direction + '</span></td>';
         html += '<td class="num">' + fmt(p.entry_price, 2) + '</td>';
-        html += '<td class="num">' + fmt(p.exit_price||0, 2) + '</td>';
+        html += '<td class="num">' + fmtPrice(p.exit_price) + '</td>';
         html += '<td class="num ' + pc + '">' + fmtPct(p.pnl_pct||0) + '</td>';
         html += '<td class="num ' + pc + '">' + fmtUsd(p.net_pnl_usd||0) + '</td>';
         html += '<td>' + rb + '</td>';
