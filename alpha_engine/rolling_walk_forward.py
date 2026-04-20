@@ -104,12 +104,13 @@ def _parse_timestamp(pick: dict) -> datetime | None:
         if val:
             try:
                 if isinstance(val, datetime):
-                    return val
+                    return val if val.tzinfo else val.replace(tzinfo=timezone.utc)
                 # Handle date-only strings
                 s = str(val).strip()
                 if len(s) == 10:  # YYYY-MM-DD
                     return datetime.strptime(s, "%Y-%m-%d").replace(tzinfo=timezone.utc)
-                return datetime.fromisoformat(s.replace("Z", "+00:00"))
+                dt = datetime.fromisoformat(s.replace("Z", "+00:00"))
+                return dt if dt.tzinfo else dt.replace(tzinfo=timezone.utc)
             except (ValueError, TypeError):
                 continue
     return None
