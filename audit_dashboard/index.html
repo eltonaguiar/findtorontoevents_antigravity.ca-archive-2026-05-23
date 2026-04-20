@@ -3636,6 +3636,12 @@ function getBaseVisibleActivePicks(opts) {
     // Hedge-fund quality gate: reject BANNED/UNTRUSTED trust tiers (copilot-quant-audit)
     picks = picks.filter(p => p.trust_tier !== 'BANNED' && p.trust_tier !== 'UNTRUSTED');
 
+    // Reject null/zero/negative scores — these are data-quality orphans, not tradeable picks
+    picks = picks.filter(p => {
+      const s = p.score != null ? parseFloat(p.score) : (p.elite_score != null ? parseFloat(p.elite_score) : 0);
+      return s > 0;
+    });
+
     picks = picks.filter(p => {
       const age = p.age_hours ?? 999;
       const pnl = p.pnl_pct ?? 0;
