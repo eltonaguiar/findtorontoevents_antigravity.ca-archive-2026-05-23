@@ -2207,30 +2207,34 @@ def run_generation():
                 continue
 
         # --- Quick Win 2: Alpha Engine Direction Gate (dynamic) ---
-        # Was hardcoded False, now auto-checks live long WR.
-        # If long WR >= 40% across 10+ trades, allow longs. Otherwise gate them.
-        ALPHA_LONG_WR_THRESHOLD = 0.30  # Lowered from 0.40: per-strategy quality gates + confidence >= 0.70 gate handles filtering
-        ALPHA_LONG_MIN_TRADES = 10
+        # NOTE (2026-04-19 code review, Finding 3): gate iterates ALL
+        # strategy_performance entries regardless of direction, so it is a
+        # SYSTEM-WIDE win-rate check, not LONG-only (block only runs when
+        # _direction=="LONG", so SHORTs bypass it and hit the SHORT gate below).
+        # TODO: add per-direction breakdown in strategy_performance.json and
+        # reinstate a true LONG-only gate on top of this system-wide floor.
+        ALPHA_SYSTEM_WR_THRESHOLD = 0.30  # Lowered from 0.40: per-strategy quality gates + confidence >= 0.70 gate handles filtering
+        ALPHA_SYSTEM_MIN_TRADES = 10
         if _direction == "LONG":
             _perf_data = load_strategy_performance()
-            _long_wins = 0
-            _long_total = 0
+            _sys_wins = 0
+            _sys_total = 0
             for _s, _sd in _perf_data.items():
-                _long_wins += _sd.get("wins", 0)
-                _long_total += _sd.get("closed_picks", 0)
-            _long_wr = _long_wins / _long_total if _long_total > 0 else 0.5
-            if _long_total >= ALPHA_LONG_MIN_TRADES and _long_wr < ALPHA_LONG_WR_THRESHOLD:
+                _sys_wins += _sd.get("wins", 0)
+                _sys_total += _sd.get("closed_picks", 0)
+            _sys_wr = _sys_wins / _sys_total if _sys_total > 0 else 0.5
+            if _sys_total >= ALPHA_SYSTEM_MIN_TRADES and _sys_wr < ALPHA_SYSTEM_WR_THRESHOLD:
                 print(f"  [DIRECTION GATE] SKIP LONG {signal['symbol']} {strategy} "
-                      f"(long WR={_long_wr:.1%} < {ALPHA_LONG_WR_THRESHOLD:.0%} across {_long_total} trades)")
+                      f"(system WR={_sys_wr:.1%} < {ALPHA_SYSTEM_WR_THRESHOLD:.0%} across {_sys_total} trades)")
                 try:
                     if record_blocked_signal is not None:
-                        record_blocked_signal(signal, "DIRECTION_GATE", f"long WR={_long_wr:.1%} < {ALPHA_LONG_WR_THRESHOLD:.0%}")
+                        record_blocked_signal(signal, "DIRECTION_GATE", f"system WR={_sys_wr:.1%} < {ALPHA_SYSTEM_WR_THRESHOLD:.0%}")
                 except Exception:
                     pass
                 continue
             else:
                 print(f"  [DIRECTION GATE] ALLOW LONG {signal['symbol']} {strategy} "
-                      f"(long WR={_long_wr:.1%}, {_long_total} trades)")
+                      f"(system WR={_sys_wr:.1%}, {_sys_total} trades)")
 
         # --- Enhanced SHORT Gate (Mar 17 2026 root cause fix) ---
         # SHORT WR = 20.5% (27/132). Multi-layer gate:
