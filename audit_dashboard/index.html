@@ -877,13 +877,43 @@ a:hover { text-decoration: underline; }
         <strong style="color:#94a3b8">R:R &ge; 1.5</strong> filter currently underperforms baseline across <em>every</em> asset class (crypto &minus;0.4pp, equity &minus;1.0pp, forex &minus;9.2pp, commodity &minus;32.3pp). Use cautiously.
       </p>
 
-      <h4 style="color:#fbbf24;margin:0 0 8px">Maximum Conviction Combo (Verified)</h4>
-      <div style="background:rgba(34,197,94,0.08);border:1px solid rgba(34,197,94,0.25);border-radius:8px;padding:12px;margin-bottom:18px;font-size:12px;line-height:1.6">
-        <strong style="color:#22c55e">PROVEN strategy + confidence &ge; 0.8</strong><br>
-        <span style="color:#94a3b8">Result:</span> <strong style="color:#22c55e">71.3% WR</strong>, Profit Factor <strong style="color:#22c55e">13.21</strong>, <strong style="color:#22c55e">94</strong> qualifying picks, avg +<strong style="color:#22c55e">0.11%</strong> per trade.<br>
-        <span style="color:#94a3b8">Looser variant (more volume):</span> <span style="color:#cbd5e1">Any PROVEN ML strategy &rarr; <strong>79.4% WR</strong>, PF <strong>11.34</strong>, n=<strong>199</strong>, avg +<strong>0.08%</strong></span><br>
-        <span style="color:#64748b">Previous claims about score &ge; 50 + Trust &ge; 3 could not be verified because the score field is absent from most closed-pick records. The only empirically-verified high-conviction combo is PROVEN strategy plus confidence 0.8-0.9. Use that.</span>
+      <h4 style="color:#fbbf24;margin:0 0 8px" id="guide-band-proven-conf-heading">Maximum Conviction Combo (under re-validation)</h4>
+      <div id="guide-band-proven-conf-body" style="background:rgba(148,163,184,0.06);border:1px dashed rgba(148,163,184,0.3);border-radius:8px;padding:12px;margin-bottom:18px;font-size:12px;line-height:1.6">
+        <strong style="color:#94a3b8">PROVEN strategy + confidence 0.8&ndash;0.9 &mdash; <em>insufficient sample</em></strong><br>
+        <span style="color:#64748b">Original claim (71.3% WR, PF 13.21, n=94) is not reproducible on the current <code>recent_closed</code> window (n=0 matching picks). The band is hidden from display until it repopulates &ge;20 closed trades under the post-correction PROVEN tier (<code>claude_gainer_st</code> was demoted 2026-04-20). Re-evaluate weekly. See <code>docs/AUDIT_EFFECTIVENESS_AUDIT_2026_04_20.md</code> and <code>docs/REMAINING_ENHANCEMENT_PROPOSALS_V3_2026_04_20.md</code> for the methodology under reconstruction.</span>
       </div>
+      <script>
+        // Phase 5: if Wilson-LB gate clears (summary.guide_band_proven_conf_80_90.active),
+        // rewrite the block with live numbers; otherwise leave the "insufficient sample" caveat.
+        (function () {
+          function renderGuideBand() {
+            try {
+              var d = (window.DASHBOARD_DATA && window.DASHBOARD_DATA.summary) || null;
+              if (!d) return;
+              var gb = d.guide_band_proven_conf_80_90;
+              if (!gb || !gb.active) return;
+              var heading = document.getElementById('guide-band-proven-conf-heading');
+              var body = document.getElementById('guide-band-proven-conf-body');
+              if (!heading || !body) return;
+              heading.textContent = 'Maximum Conviction Combo';
+              var lbPct = (gb.wilson_lb == null ? '--' : (gb.wilson_lb * 100).toFixed(1));
+              body.style.background = 'rgba(34,197,94,0.08)';
+              body.style.border = '1px solid rgba(34,197,94,0.35)';
+              body.innerHTML =
+                '<strong style="color:#86efac">PROVEN strategy + confidence 0.8&ndash;0.9</strong> &mdash; ' +
+                'Wilson LB <strong>' + lbPct + '%</strong> on <strong>n=' + gb.n + '</strong> closed ' +
+                '(' + gb.wins + ' wins; &ge;50-pick statistical floor cleared).';
+            } catch (e) { /* non-fatal */ }
+          }
+          if (document.readyState === 'loading') {
+            document.addEventListener('DOMContentLoaded', renderGuideBand);
+          } else {
+            renderGuideBand();
+          }
+          // Re-render after external data loads (loadExternalDashboardDataIfFresher).
+          window.addEventListener('dashboard-data-loaded', renderGuideBand);
+        })();
+      </script>
 
       <h4 style="color:#fbbf24;margin:0 0 8px">What the Badges Mean</h4>
       <div style="font-size:12px;line-height:1.8;margin-bottom:18px">
@@ -1004,6 +1034,18 @@ a:hover { text-decoration: underline; }
   <button class="tab-btn" data-tab="links">Links</button>
   <!-- Removed: Warnings tab (conflict data now used by Smart Picks engine internally) -->
   <!-- Removed: Audit Log tab (data available in database, not useful as UI tab) -->
+</div>
+
+<!-- Tier-trust legend (Phase 0, added 2026-04-20 after 6-reviewer consensus)
+     Descriptive only — no point estimates until risk-adjusted metrics pipeline
+     lands (Phase 4). See docs/REMAINING_ENHANCEMENT_PROPOSALS_V3_2026_04_20.md. -->
+<div id="tier-trust-legend" style="margin:6px 0 14px;padding:10px 14px;background:rgba(30,41,59,0.5);border:1px solid rgba(71,85,105,0.4);border-radius:8px;font-size:12px;line-height:1.7;color:#cbd5e1">
+  <strong style="color:#e2e8f0;font-size:13px">How the feeds stack up:</strong><br>
+  <span style="color:#22d3ee">&#x25CF;</span> <strong style="color:#22d3ee">Verified Alpha</strong> &mdash; PROVEN trust tier from vetted source systems. Bimodal: sub-cohort quality varies; check per-strategy stats before sizing.<br>
+  <span style="color:#f59e0b">&#x25CF;</span> <strong style="color:#f59e0b">Smart Picks</strong> &mdash; passes the strictest per-asset gates (min score, RR, forward WR, regime alignment). Tightest filter currently live.<br>
+  <span style="color:#22c55e">&#x25CF;</span> <strong style="color:#22c55e">High Conviction</strong> &mdash; small-sample edge-validation tier under reconstruction post-2026-04-20 trust-tier correction.<br>
+  <span style="color:#94a3b8">&#x25CF;</span> <strong style="color:#94a3b8">Active Picks</strong> &mdash; all live picks that pass hygiene (dead-symbol guard, blocklist, status checks). Broadest feed.<br>
+  <span style="color:#64748b;font-size:11px;display:block;margin-top:4px">Risk-adjusted metrics (Sharpe, max DD, net-of-cost PF, regime decomposition) pending &mdash; no headline point-estimate claims until they land. See <code>docs/REMAINING_ENHANCEMENT_PROPOSALS_V3_2026_04_20.md</code>.</span>
 </div>
 
 
@@ -1709,7 +1751,7 @@ function showStrategyPopup(iconElem, strategyName) {
   popup.style.top = (rect.bottom + window.scrollY) + 'px';
   popup.style.left = (rect.left + window.scrollX) + 'px';
 }
-// Data too large to embed (19MB). Loading from data/dashboard_data.json instead.
+// Data too large to embed (20MB). Loading from data/dashboard_data.json instead.
 // External data/dashboard_data.json is loaded in init() via async fetch only.
 // Sync XHR was removed: it blocked the main thread for seconds on large JSON (mobile "page unresponsive").
 let D = window.DASHBOARD_DATA || {};
