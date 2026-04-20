@@ -1280,6 +1280,11 @@ def _ratio(value: Any) -> float:
     return val
 
 
+def _normalized_confidence_value(value: Any) -> float:
+    """Normalize confidence-like fields onto a bounded 0-1 scale."""
+    return max(0.0, min(_ratio(value), 1.0))
+
+
 def _int(value: Any) -> int:
     """Safely convert to int."""
     return int(round(_float(value)))
@@ -2084,7 +2089,7 @@ def _apply_score_penalties(pick: Dict[str, Any]) -> None:
     #   0.95-1.00 = 43.6% WR (n=78, -1.25% avgPnL).
     # Previous 2026-04-03 claim (87.4% sweet spot, 22.2% overconf) was from n=1000
     # older sample — revised down but pattern holds: 0.75-0.84 is best, 0.90+ worst.
-    conf = _float(pick.get("confidence", 0))
+    conf = _normalized_confidence_value(pick.get("confidence", 0))
     if conf >= 0.95:
         # 43.6% WR but -1.25% avgPnL = still losing money
         score -= 12
@@ -4209,6 +4214,69 @@ def _verified_pm_or_copy_bonus(pick: Dict[str, Any]) -> int:
     return 0
 
 
+def _smart_score_trust_bonus(
+    pick: Dict[str, Any],
+    asset_class: str,
+    proven_edge: bool,
+    decent_edge: bool,
+    weak_edge: bool,
+) -> int:
+    """Treat trust as confirmation, not as standalone alpha."""
+    trust_score_val = _float(pick.get("trust_score", 0))
+    trust_label = str(pick.get("trust_label", "") or "").upper()
+    trust_tier_val = _trust_tier(pick)
+
+    if trust_tier_val in ("BANNED", "AVOID", "UNTRUSTED"):
+        return 0
+    if trust_tier_val == "PROVEN" or trust_label == "PROVEN":
+        if proven_edge:
+            return 8 if asset_class == "CRYPTO" else 10
+        if decent_edge:
+            return 4 if asset_class == "CRYPTO" else 6
+        if weak_edge:
+            return 0
+        return 0
+    if trust_tier_val in ("RELIABLE", "DEVELOPING") or trust_label in ("RELIABLE", "DEVELOPING"):
+        if proven_edge:
+            return 6
+        if decent_edge and asset_class != "CRYPTO":
+            return 3
+        return 0
+    if trust_score_val >= 7:
+        return 6 if decent_edge else 3
+    if trust_score_val >= 5 and decent_edge and asset_class != "CRYPTO":
+        return 2
+    return 0
+
+
+def _smart_score_confidence_bonus(
+    pick: Dict[str, Any],
+    asset_class: str,
+    proven_edge: bool,
+    decent_edge: bool,
+) -> int:
+    """Confidence should calibrate rank lightly and differently by asset class."""
+    conf = _normalized_confidence_value(pick.get("confidence", 0))
+
+    if conf > SMART_PICKS_MAX_CONFIDENCE and not proven_edge:
+        return -6
+    if asset_class == "CRYPTO":
+        if 0.60 <= conf <= 0.75:
+            return 3 if decent_edge else 1
+        if 0.75 < conf <= 0.85:
+            return 0
+        if conf > 0.85 and not proven_edge:
+            return -4
+        return 0
+    if 0.60 <= conf <= 0.75:
+        return 4
+    if 0.75 < conf <= 0.85:
+        return 2
+    if 0.50 <= conf < 0.60:
+        return 1
+    return 0
+
+
 def calculate_smart_score(pick: Dict[str, Any]) -> float:
     """
     Calculate a 0-100 Smart Score for ranking Smart Picks.
@@ -4287,23 +4355,20 @@ def calculate_smart_score(pick: Dict[str, Any]) -> float:
     elif strat_fwd_wr > 0 and strat_fwd_wr < 0.35:
         pass  # No bonus for poor track records
 
-    # 4. Trust tier (0-15 pts) — strongest scalar correlate
-    # 2026-04-05: Closed-pick analysis on 3017 trades shows PROVEN tier
-    # is 2.00x over-represented in winners vs losers (31.6% vs 15.8%).
-    # RELIABLE is 0.76x under-represented in winners (34.7% vs 45.9%)
-    # so it gets no extra boost. Bumping PROVEN strong-edge bonus from
-    # +12 to +15 to reflect the 2x winner over-representation.
+    # 4. Trust tier — only as corroboration.
+    # 2026-04-20 audit: raw PROVEN drifted badly on the current window, so
+    # trust labels must not outrank realized forward evidence.
     trust_score_val = _float(pick.get("trust_score", 0))
     trust_label = str(pick.get("trust_label", "") or "").upper()
     trust_tier_val = _trust_tier(pick)
-    if trust_tier_val == "PROVEN" or trust_label == "PROVEN":
-        score += 5 if weak_edge else 15
-    elif trust_score_val >= 7:
-        score += 10
-    elif trust_score_val >= 5:
-        score += 6
-    elif trust_tier_val in ("BANNED", "AVOID"):
-        pass  # No bonus
+    _asset_cls = str(pick.get("asset_class", "") or "").upper()
+    score += _smart_score_trust_bonus(
+        pick=pick,
+        asset_class=_asset_cls,
+        proven_edge=proven_edge,
+        decent_edge=decent_edge,
+        weak_edge=weak_edge,
+    )
 
     # 2026-04-05: SWING x RELIABLE biggest fixable bleed - 36.4% WR on n=1043.
     # Apply -8 penalty specifically to SWING timeframe picks from RELIABLE tier.
@@ -4317,7 +4382,6 @@ def calculate_smart_score(pick: Dict[str, Any]) -> float:
     # 2026-04-05: Cursor factor-ranking confirms RELIABLE tier is TOXIC across
     # all timeframes: 36.1% WR on n=1377 CRYPTO closed (-7.3pp vs baseline).
     # Apply -5 general penalty on CRYPTO RELIABLE picks not already caught by SWING combo.
-    _asset_cls = str(pick.get("asset_class", "") or "").upper()
     if (
         _asset_cls == "CRYPTO"
         and _tf_upper != "SWING"
@@ -4335,17 +4399,14 @@ def calculate_smart_score(pick: Dict[str, Any]) -> float:
     if _asset_cls == "CRYPTO" and _tf_upper == "POSITION":
         score -= 5
 
-    # 5. Confidence sweet spot (0-10 pts) — 0.7-0.8 = 61.8% WR
-    conf = _float(pick.get("confidence", 0))
-    if 0.70 <= conf <= 0.80:
-        score += 10  # Empirical sweet spot
-    elif 0.55 <= conf < 0.70:
-        score += 5
-    elif 0.80 < conf <= 0.90:
-        score += 6
-    elif conf > SMART_PICKS_MAX_CONFIDENCE and not proven_edge:
-        score -= 6
-    # 0.6-0.7 is NOT penalized here (already done in base score)
+    # 5. Confidence calibration — light-touch and asset-aware.
+    # Confidence is weak or inverse on several asset classes, especially CRYPTO.
+    score += _smart_score_confidence_bonus(
+        pick=pick,
+        asset_class=_asset_cls,
+        proven_edge=proven_edge,
+        decent_edge=decent_edge,
+    )
 
     # 6. Technical alignment (0-10 pts) — 2/3+ alignment = 76-86% WR
     tech_bucket = _technical_alignment_bucket(pick)
@@ -4489,7 +4550,7 @@ def get_pick_rationale(pick: Dict[str, Any]) -> Dict[str, Any]:
     # Smart gate checks (if applicable)
     if all(checks.values()):
         score = _smart_floor_score(pick)
-        conf = _float(pick.get("confidence", 0))
+        conf = _normalized_confidence_value(pick.get("confidence", 0))
         ml = _float(pick.get("ml_score", 0))
 
         smart_checks = {

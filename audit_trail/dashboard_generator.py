@@ -48,6 +48,28 @@ except ImportError:
     def filter_direction_conflicts(picks, strategy="trust_weighted"):
         return picks
 
+try:
+    from audit_trail.display_tiering import (
+        classify_display_tier,
+        conviction_signal_count,
+    )
+    _DISPLAY_TIERING_AVAILABLE = True
+except ImportError:
+    _DISPLAY_TIERING_AVAILABLE = False
+
+    def conviction_signal_count(pick):
+        return 0
+
+    def classify_display_tier(pick, strong=None):
+        score = 0.0
+        try:
+            score = float(pick.get("score") or 0)
+        except (TypeError, ValueError):
+            score = 0.0
+        if score >= 40:
+            return "STANDARD"
+        return "WATCH"
+
 # Quality gates for high-quality picks filtering
 try:
     from audit_trail.quality_gates import (
@@ -13096,37 +13118,7 @@ def generate():
             if _p.get("strong") is True:
                 _strong_cnt += 1
                 continue
-            # Collect conviction signals
-            _sigs = 0
-            _score = 0.0
-            try:
-                _score = float(_p.get("score") or _p.get("elite_score") or 0)
-            except (TypeError, ValueError):
-                _score = 0.0
-            # Signal A: high score (top of distribution)
-            if _score >= 70:
-                _sigs += 1
-            # Signal B: PROVEN trust tier
-            _tier = str(_p.get("trust_tier") or "").upper()
-            if _tier == "PROVEN":
-                _sigs += 1
-            # Signal C: forward-tested edge (55%+ WR with 10+ trades)
-            try:
-                _fwd_wr = float(_p.get("strat_fwd_wr") or 0)
-                _fwd_n = int(_p.get("strat_fwd_total") or _p.get("sym_track_total") or 0)
-                if _fwd_wr >= 55 and _fwd_n >= 10:
-                    _sigs += 1
-            except (TypeError, ValueError):
-                pass
-            # Signal D: multi-source agreement (3+ sources same direction)
-            try:
-                _agree = int(_p.get("agreement_count") or _p.get("agreement_level") or 0)
-                if _agree >= 3:
-                    _sigs += 1
-            except (TypeError, ValueError):
-                pass
-            # Require 2+ independent signals to be strong
-            _p["strong"] = _sigs >= 2
+            _p["strong"] = conviction_signal_count(_p) >= 2
             if _p["strong"]:
                 _strong_cnt += 1
         quality_stats["strong_active_count"] = _strong_cnt
@@ -13139,35 +13131,16 @@ def generate():
         # group and highlight picks by conviction level.
         #
         # Data thresholds (TESTING_PROTOCOL.MD + 1000-pick closed analysis):
-        #   ELITE:   strong=True, trust=PROVEN, score≥70, strat_fwd_wr≥65, n≥10
-        #   PREMIUM: trust in PROVEN/RELIABLE, score≥55, strat_fwd_wr≥50, n≥5
+        #   ELITE:   strong=True, score≥70, forward WR≥65%, n≥10, no negative tier
+        #   PREMIUM: score≥55, forward WR≥50%, n≥5, no negative tier
         #   STANDARD: score≥40 (passes score floor gate)
         #   WATCH:   unscored (score=0/safety-net) or underperforming strategies
         _tier_counts = {"ELITE": 0, "PREMIUM": 0, "STANDARD": 0, "WATCH": 0}
         for _p in payload["picks"]["active"]:
-            _dt_score = 0.0
-            try:
-                _dt_score = float(_p.get("score") or 0)
-            except (TypeError, ValueError):
-                _dt_score = 0.0
-            _dt_trust = str(_p.get("trust_tier") or "").upper()
-            _dt_fwd_wr = 0.0
-            _dt_fwd_n = 0
-            try:
-                _dt_fwd_wr = float(_p.get("strat_fwd_wr") or 0)
-                _dt_fwd_n = int(_p.get("strat_fwd_total") or _p.get("sym_track_total") or 0)
-            except (TypeError, ValueError):
-                pass
-            _dt_strong = bool(_p.get("strong"))
-
-            if _dt_strong and _dt_trust == "PROVEN" and _dt_score >= 70 and _dt_fwd_wr >= 65 and _dt_fwd_n >= 10:
-                _p["display_tier"] = "ELITE"
-            elif _dt_trust in ("PROVEN", "RELIABLE") and _dt_score >= 55 and _dt_fwd_wr >= 50 and _dt_fwd_n >= 5:
-                _p["display_tier"] = "PREMIUM"
-            elif _dt_score >= 40:
-                _p["display_tier"] = "STANDARD"
-            else:
-                _p["display_tier"] = "WATCH"
+            _p["display_tier"] = classify_display_tier(
+                _p,
+                strong=bool(_p.get("strong")),
+            )
             _tier_counts[_p["display_tier"]] = _tier_counts.get(_p["display_tier"], 0) + 1
 
         quality_stats["display_tier_counts"] = _tier_counts
