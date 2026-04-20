@@ -64,13 +64,32 @@ try:
     )
 
     _QUALITY_GATES_AVAILABLE = True
-except ImportError:
+except ImportError as _qge:
+    # CRITICAL: If quality_gates fails to import, we MUST NOT silently let
+    # all picks through. The fallback implements the absolute minimum safety
+    # checks so that corrupt / zero-score picks never reach the dashboard.
+    logging.warning("quality_gates import failed: %s — using SAFE fallback", _qge)
     _QUALITY_GATES_AVAILABLE = False
     CRYPTO_MAX_AGE_HOURS = 168
     NON_CRYPTO_MAX_AGE_HOURS = 240
     is_corrupted_outcome_row = lambda p: False  # type: ignore[assignment]
 
     def passes_active_gate(p):
+        """Safe fallback: reject null symbol, missing entry, score <= 0, closed status."""
+        if not isinstance(p, dict):
+            return False
+        symbol = str(p.get("symbol", "") or "").strip()
+        if not symbol:
+            return False
+        status = str(p.get("status", "") or "").upper().strip()
+        if status and status not in {"OPEN", "ACTIVE", "PENDING", "LIVE", ""}:
+            return False
+        entry = float(p.get("entry_price", 0) or 0)
+        if entry <= 0:
+            return False
+        score = float(p.get("score", 0) or 0)
+        if score <= 0:
+            return False
         return True
 
     def passes_smart_gate(p):
@@ -12989,6 +13008,8 @@ def generate():
         # sources (pm_whale, dna_winner, super_signals, tsmom, wf_audit)
         # don't emit confidence/kelly/strategy_win_rate fields. Force a
         # minimum floor so they rank consistently below enriched picks.
+        # v102: Tightened from 20-40 to 15-25 and require confidence >= 0.5.
+        # Safety-net picks are NOT high-quality; they are data-quality orphans.
         _safety_net_applied = 0
         for _p in payload["picks"]["active"]:
             _s = _p.get("score") or _p.get("elite_score") or 0
@@ -12999,19 +13020,55 @@ def generate():
             if _s < 10:
                 _conf = _p.get("confidence")
                 if _conf is None or _conf == 0:
-                    _conf = 0.5
+                    _conf = 0.0
                 try:
                     _conf = float(_conf)
                 except (TypeError, ValueError):
-                    _conf = 0.5
-                # Minimum score 20, scales up with confidence
-                _p["score"] = max(20, min(40, int(_conf * 40 + 10)))
-                _p["_score_from_safety_net"] = True
-                _safety_net_applied += 1
-        if _safety_net_applied > 0:
+                    _conf = 0.0
+                # Only rescue if there is SOME signal (confidence >= 0.5)
+                if _conf >= 0.5:
+                    _p["score"] = max(15, min(25, int(_conf * 25 + 10)))
+                    _p["_score_from_safety_net"] = True
+                    _safety_net_applied += 1
+                else:
+                    # Zero-confidence orphan — drop it rather than mask the issue
+                    _p["_score_too_low_rejected"] = True
+                    _p["score"] = 0
+        # Remove safety-net rejects that fell to 0
+        _pre_reject_count = len(payload["picks"]["active"])
+        payload["picks"]["active"] = [
+            _p for _p in payload["picks"]["active"]
+            if not _p.get("_score_too_low_rejected")
+        ]
+        _rejected_count = _pre_reject_count - len(payload["picks"]["active"])
+        if _safety_net_applied > 0 or _rejected_count > 0:
             quality_stats["score_safety_net_applied"] = _safety_net_applied
+            quality_stats["score_safety_net_rejected"] = _rejected_count
             payload["summary"]["quality_stats"] = quality_stats
-            log.info("  Score safety-net: applied floor to %d active picks", _safety_net_applied)
+            log.info(
+                "  Score safety-net: rescued %d, rejected %d low-confidence orphans",
+                _safety_net_applied, _rejected_count,
+            )
+
+        # ── Duplicate symbol deduplication ──
+        # Keep only the highest-scored pick per (symbol, direction) pair.
+        # Multiple LONGs on ETHUSDT from different sources is over-concentration,
+        # not diversification. The highest-scored pick wins; others are dropped.
+        # This runs BEFORE direction conflict resolution so the winner pool is clean.
+        _dedup_key = lambda p: (str(p.get("symbol", "")).upper(), str(p.get("direction", "")).upper())
+        _dedup_best = {}
+        for _p in payload["picks"]["active"]:
+            _key = _dedup_key(_p)
+            _score = _float(_p.get("score", 0))
+            if _key not in _dedup_best or _score > _dedup_best[_key][0]:
+                _dedup_best[_key] = (_score, _p)
+        _pre_dedup = len(payload["picks"]["active"])
+        payload["picks"]["active"] = [_p for (_s, _p) in _dedup_best.values()]
+        _dedup_removed = _pre_dedup - len(payload["picks"]["active"])
+        if _dedup_removed > 0:
+            quality_stats["duplicate_symbols_removed"] = _dedup_removed
+            payload["summary"]["quality_stats"] = quality_stats
+            log.info("  Duplicate dedup: removed %d lower-scored duplicate picks", _dedup_removed)
 
         # ── Direction conflict resolution ──
         # Drops minority-direction picks on symbols with LONG+SHORT conflicts,
