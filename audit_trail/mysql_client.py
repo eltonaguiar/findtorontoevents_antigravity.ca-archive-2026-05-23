@@ -686,7 +686,20 @@ def mysql_fetch_closed_non_crypto(
             status_raw = str(r.get("status", "")).strip()
             norm_status = _status_map.get(status_raw, "CLOSED")
             cat_raw = str(r.get("category", "")).strip().lower()
-            asset_class = _cat_map.get(cat_raw, "EQUITY")
+            # 2026-04-20 code review: previously `_cat_map.get(cat_raw, "EQUITY")`
+            # silently defaulted unknown/misaligned DB category values to EQUITY,
+            # causing 7 closed rows to display with wrong asset_class on /audit
+            # (e.g. LINKUSDT → EQUITY). Derive from symbol first; fall back to
+            # the DB category hint only if symbol-derivation fails.
+            asset_class = (
+                resolve_asset_class(
+                    r.get("symbol", ""),
+                    raw={"category": cat_raw},
+                    source_system=r.get("source_system", "") or "mysql_client",
+                    strategy=r.get("strategy", ""),
+                )
+                or _cat_map.get(cat_raw, "EQUITY")
+            )
             # Reconstruct exit_price from entry+PnL if MySQL doesn't have it
             # (bus task 8: 459 closed non-crypto picks were missing exit_price,
             # breaking audit §7.1 traceability).
