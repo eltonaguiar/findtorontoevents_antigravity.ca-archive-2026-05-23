@@ -39,12 +39,6 @@ on:
         default: false
         type: boolean
 
-concurrency:
-  group: dynamic-alpha-engine
-  # Never cancel in-progress: production_scanner often runs 25–30+ min; the next
-  # cron tick would kill the job during git push (same as "cancelled" failures).
-  cancel-in-progress: false
-
 permissions:
   contents: write
 
