@@ -9,8 +9,24 @@
     {
       "type": "PSI_SHIFT",
       "severity": "CRITICAL",
-      "message": "PSI = 0.877 (threshold 0.2) -- prediction distribution has shifted significantly, retrain needed",
-      "timestamp": "2026-04-20T17:52:04.577307+00:00"
+      "message": "PSI = 1.646 (threshold 0.2) -- prediction distribution has shifted significantly, retrain needed",
+      "timestamp": "2026-04-20T18:33:57.291607+00:00"
+    },
+    {
+      "type": "OUT_OF_DISTRIBUTION",
+      "severity": "WARNING",
+      "message": "ZROUSDT (ml_enhanced_ZROUSDT) is OOD -- 2 features beyond 3.0 sigma, confidence reduced by 0.05",
+      "symbol": "ZROUSDT",
+      "strategy": "ml_enhanced_ZROUSDT",
+      "timestamp": "2026-04-20T18:33:57.295265+00:00"
+    },
+    {
+      "type": "OUT_OF_DISTRIBUTION",
+      "severity": "WARNING",
+      "message": "ZKUSDT (ml_enhanced_ZKUSDT_4h_D_ensemble_stack) is OOD -- 2 features beyond 3.0 sigma, confidence reduced by 0.05",
+      "symbol": "ZKUSDT",
+      "strategy": "ml_enhanced_ZKUSDT_4h_D_ensemble_stack",
+      "timestamp": "2026-04-20T18:33:57.319380+00:00"
     },
     {
       "type": "OUT_OF_DISTRIBUTION",
@@ -18,31 +34,23 @@
       "message": "CT=F (futures_bb_mean_reversion) is OOD -- 2 features beyond 3.0 sigma, confidence reduced by 0.05",
       "symbol": "CT=F",
       "strategy": "futures_bb_mean_reversion",
-      "timestamp": "2026-04-20T17:52:05.014106+00:00"
+      "timestamp": "2026-04-20T18:33:57.354515+00:00"
     },
     {
       "type": "CONSECUTIVE_LOSSES",
       "severity": "CRITICAL",
-      "message": "Strategy 'quan_engine_swing' has 21 consecutive losses -- should be auto-paused for 24h (verify risk_controls.py)",
+      "message": "Strategy 'quan_engine_swing' has 18 consecutive losses -- should be auto-paused for 24h (verify risk_controls.py)",
       "strategy": "quan_engine_swing",
-      "streak": 21,
-      "timestamp": "2026-04-20T17:52:05.014786+00:00"
-    },
-    {
-      "type": "CONSECUTIVE_LOSSES",
-      "severity": "WARNING",
-      "message": "Strategy 'myfxbook_retail_contrarian' has 5 consecutive losses -- should be auto-paused for 24h (verify risk_controls.py)",
-      "strategy": "myfxbook_retail_contrarian",
-      "streak": 5,
-      "timestamp": "2026-04-20T17:52:05.014800+00:00"
+      "streak": 18,
+      "timestamp": "2026-04-20T18:33:57.362040+00:00"
     },
     {
       "type": "CONSECUTIVE_LOSSES",
       "severity": "CRITICAL",
-      "message": "Strategy 'stochrsi_macd_combo' has 12 consecutive losses -- should be auto-paused for 24h (verify risk_controls.py)",
-      "strategy": "stochrsi_macd_combo",
+      "message": "Strategy 'quan_engine_position' has 12 consecutive losses -- should be auto-paused for 24h (verify risk_controls.py)",
+      "strategy": "quan_engine_position",
       "streak": 12,
-      "timestamp": "2026-04-20T17:52:05.014840+00:00"
+      "timestamp": "2026-04-20T18:33:57.362051+00:00"
     }
   ],
   "summary": {
@@ -54,13 +62,13 @@
   },
   "spc": {
     "status": "NORMAL",
-    "rolling_wr": 0.3,
-    "center_line": 0.2972
+    "rolling_wr": 0.35,
+    "center_line": 0.2262
   },
   "prediction_dist": {
-    "psi": 0.8768,
-    "mean_shift": 0.0339,
-    "current_var": 0.0087
+    "psi": 1.646,
+    "mean_shift": 0.0223,
+    "current_var": 0.0134
   },
-  "updated_at": "2026-04-20T17:52:04.577307+00:00"
+  "updated_at": "2026-04-20T18:33:57.291607+00:00"
 }
