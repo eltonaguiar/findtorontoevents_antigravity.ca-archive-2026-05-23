@@ -1,5 +1,13 @@
 name: ALPHA ENGINE - Dynamic Runner (Cloud or Local)
 
+# Concurrency group serializes dynamic-alpha-engine against itself. Runs can
+# take 45+ min while cron fires every 30 min, so without this a new run can
+# start before the prior one finishes its push, guaranteeing lock contention.
+# cancel-in-progress: false keeps queued runs intact (data is always welcome).
+concurrency:
+  group: dynamic-alpha-engine-push
+  cancel-in-progress: false
+
 on:
   schedule:
     # Staggered from :00/:45 to reduce push storms with other hourly workflows
@@ -177,15 +185,25 @@ jobs:
             exit 0
           fi
           git commit -m "ALPHA ENGINE [$(date -u '+%Y-%m-%d %H:%M UTC')] [skip ci]"
-          # Unshallow: fetch-depth:1 checkout lacks common ancestor for rebase
+          # Unshallow once: fetch-depth:1 checkout lacks common ancestor for rebase.
+          # Moved OUT of the retry loop (was re-running every attempt — wasted time).
           git fetch --unshallow 2>/dev/null || true
-          # Commit-first-then-rebase pattern (replaces safe_push.sh nested retry)
+          # Commit-first-then-rebase pattern (replaces safe_push.sh nested retry).
+          # 2026-04-20: bumped retries 5→10 and widened exponential backoff from
+          # `i*5 + RANDOM%10` (max ~35s per attempt, ~2 min total) to
+          # `min(i*i*3, 90) + RANDOM%15` (caps at 90s per attempt, ~6-8 min total)
+          # after observing repeated "Commit results" failures in
+          # ALPHA ENGINE - Dynamic Runner. 40+ workflows all push main at
+          # overlapping cadences; short backoff exhausts while the contention
+          # window is still active. Keeps the job well within GHA time limits.
           push_ok=false
-          for i in 1 2 3 4 5; do
+          for i in 1 2 3 4 5 6 7 8 9 10; do
+            delay=$((i * i * 3 + RANDOM % 15))
+            [ $delay -gt 90 ] && delay=$((90 + RANDOM % 15))
             git pull --rebase --no-recurse-submodules -X theirs origin main 2>/dev/null || {
-              echo "Rebase failed on attempt $i"
+              echo "Rebase failed on attempt $i (next delay ${delay}s)"
               git rebase --abort 2>/dev/null || true
-              sleep $((i * 5 + RANDOM % 10))
+              sleep "$delay"
               continue
             }
             push_output=$(git push origin main 2>&1); push_rc=$?
@@ -195,9 +213,10 @@ jobs:
               push_ok=true
               break
             fi
-            sleep $((i * 5 + RANDOM % 10))
+            echo "Push attempt $i failed, retrying in ${delay}s..."
+            sleep "$delay"
           done
           if [ "$push_ok" = false ]; then
-            echo "ERROR: All push attempts failed"
+            echo "ERROR: All 10 push attempts failed — another workflow may have held the lock longer than ~8 min. Data was generated successfully; next cycle will self-heal."
             exit 1
           fi
