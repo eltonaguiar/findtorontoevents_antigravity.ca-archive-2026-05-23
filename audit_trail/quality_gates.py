@@ -717,6 +717,14 @@ PERMANENTLY_KILLED_STRATEGIES = {
     # 2026-04-12: ETF/FUTURES drain strategies identified by per-asset-class audit
     "extreme_oversold_bounce",   # ETF: n=6 0% WR -15.5% PnL; FUTURES: n=2 0% WR — zero wins across all asset classes
     "vix_reversal",              # ETF: n=6 WR 33% -1.7% PnL; FUTURES: n=4 WR 0% -0.4% PnL; overall drain
+    # 2026-04-21 HF-grade audit: Strategies with WR<35% on 15+ non-flat trades (statistically significant)
+    # Each is confirmed negative-edge by dashboard_payload.json closed-pick analysis.
+    "atr_regime_rsi",            # 17.2% WR, 29 trades, -10.4% PnL — anti-predictive
+    "st_atr_vol_breakout",       # 22.2% WR, 27 trades, -21.5% PnL
+    "st_obv_support_divergence", # 23.8% WR, 84 trades, -78.5% PnL — massive sample confirms
+    "carry-trade-momentum",      # 26.7% WR, 15 trades, -2.2% PnL
+    "copy_hl_lb_None",           # 32.0% WR, 278 trades, -806.4% PnL — 2nd worst strategy by total loss
+    "copy_hl_lb_none",           # lowercase variant of above
 }
 
 # FIX: Case-insensitive kill check. Picks arrive as lowercase but kill list has mixed case.
@@ -976,6 +984,13 @@ BLOCKED_STRATEGIES = {
     # Both LONG and SHORT broken. Binomial-significant. Zero active. Estimated
     # +30 PnL pts saved over next 30 days.
     ("crypto_bayesian_regime_transition_momentum_v1", "CRYPTO"),
+    # 2026-04-21 HF-grade audit: per-system-per-asset-class blocks
+    # kimi_riseoftheclaw on CRYPTO: 8.3% WR (1W/11L), -59.8% PnL — works on EQUITY (54.6% WR) but toxic on crypto
+    ("kimi_signal_tracking", "CRYPTO"),  # 0% WR on crypto (0W/3L), -10.9% PnL
+    # goldmine_stocks on EQUITY: 0% WR (0W/5L), -22.3% PnL — dead strategy
+    ("goldmine_stocks", "EQUITY"),       # 0% WR n=5, -22.3% PnL — zero wins ever
+    # fast_stocks_competition on EQUITY: 0% WR (0W/6L), -22.0% PnL
+    ("fast_stocks_competition", "EQUITY"), # 0% WR n=6 — zero wins ever
 }
 
 

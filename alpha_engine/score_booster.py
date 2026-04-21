@@ -727,6 +727,131 @@ def run_score_booster(payload_path: Path | None = None) -> dict:
     if age_decayed:
         log.info("Age-decay penalty: %d picks penalized (stale signals)", age_decayed)
 
+    # ── HF-GRADE FIX 2026-04-21: Per-trade PnL outlier cap ──
+    # Dashboard payload: AUDUSD=X myfxbook_retail_contrarian at -106,700% PnL,
+    # GBPJPY at -2,305%. Physically impossible — distorts Sharpe, expectancy,
+    # profit factor. Cap to [-100%, +100%] (no trade loses more than 100%).
+    pnl_capped_count = 0
+    for pick in active_picks + closed_picks:
+        pnl = _float(pick.get("pnl_pct", 0))
+        if pnl > 100.0:
+            pick["pnl_pct"] = 100.0
+            pick["_pnl_capped"] = True
+            pick["_pnl_original"] = pnl
+            pnl_capped_count += 1
+        elif pnl < -100.0:
+            pick["pnl_pct"] = -100.0
+            pick["_pnl_capped"] = True
+            pick["_pnl_original"] = pnl
+            pnl_capped_count += 1
+    if pnl_capped_count:
+        log.info("PnL outlier cap: %d picks clamped to [-100%%, +100%%]",
+                 pnl_capped_count)
+
+    # ── HF-GRADE FIX 2026-04-21: Symbol-specific WR gate ──
+    # AVAXUSDT scored 99 despite 26% symbol WR. Scoring is blind to per-symbol
+    # failure when strategy-wide WR is OK. Cap score at 50 if symbol WR <35%
+    # on 10+ closed trades.
+    symbol_wr_capped = 0
+    symbol_wr_data: dict[str, dict] = defaultdict(lambda: {"wins": 0, "total": 0})
+    try:
+        for cp in closed_picks:
+            sym = (cp.get("symbol") or "").upper()
+            pnl = _float(cp.get("pnl_pct", 0))
+            if not sym:
+                continue
+            symbol_wr_data[sym]["total"] += 1
+            if pnl > 0:
+                symbol_wr_data[sym]["wins"] += 1
+
+        for pick in active_picks:
+            sym = (pick.get("symbol") or "").upper()
+            if sym not in symbol_wr_data:
+                continue
+            sdata = symbol_wr_data[sym]
+            if sdata["total"] < 10:
+                continue
+            sym_wr = sdata["wins"] / sdata["total"]
+            if sym_wr < 0.35:
+                old = _float(pick.get("score", 0))
+                if old > 50:
+                    pick["score"] = 50
+                    pick["_symbol_wr_capped"] = True
+                    pick["_symbol_wr"] = round(sym_wr * 100, 1)
+                    pick["_symbol_trades"] = sdata["total"]
+                    symbol_wr_capped += 1
+    except Exception as e:
+        log.warning("Symbol WR gate error: %s", e)
+    if symbol_wr_capped:
+        log.info("Symbol WR gate: %d picks capped to 50 (symbol WR <35%% on 10+ trades)",
+                 symbol_wr_capped)
+
+    # ── HF-GRADE FIX 2026-04-21: Non-crypto catastrophe penalty ──
+    # FOREX at 25.8% WR, USDCHF=X -438%, AUDJPY=X -206%. All scoring gates
+    # (MTF, ensemble, liquidity) are crypto-only — non-crypto gets no protection.
+    # Fix: -15 penalty for forex/commodity symbols with <30% WR on 5+ trades.
+    noncrypto_penalized = 0
+    for pick in active_picks:
+        asset_class = str(pick.get("asset_class", "")).upper()
+        if asset_class not in ("FOREX", "COMMODITY"):
+            continue
+        sym = (pick.get("symbol") or "").upper()
+        if sym in symbol_wr_data and symbol_wr_data[sym]["total"] >= 5:
+            sym_wr = symbol_wr_data[sym]["wins"] / symbol_wr_data[sym]["total"]
+            if sym_wr < 0.30:
+                old = _float(pick.get("score", 0))
+                pick["score"] = max(0, int(old - 15))
+                pick["_noncrypto_catastrophe"] = True
+                pick["_noncrypto_sym_wr"] = round(sym_wr * 100, 1)
+                noncrypto_penalized += 1
+    if noncrypto_penalized:
+        log.info("Non-crypto catastrophe: %d picks penalized (-15, WR <30%% on 5+ trades)",
+                 noncrypto_penalized)
+
+    # ── HF-GRADE FIX 2026-04-21: Per-system-per-asset-class WR gate ──
+    # kimi_riseoftheclaw is 54.6% WR on EQUITY but 8.3% WR on CRYPTO.
+    # copy_trader_intel is 34.3% WR on CRYPTO but untested elsewhere.
+    # Cap score based on the system's actual WR for the pick's asset class.
+    sys_ac_wr: dict[str, dict] = defaultdict(lambda: {"wins": 0, "total": 0})
+    sys_ac_capped = 0
+    try:
+        for cp in closed_picks:
+            src = str(cp.get("source_system", "") or "").lower()
+            ac = str(cp.get("asset_class", "") or "").upper()
+            pnl = _float(cp.get("pnl_pct", 0))
+            if not src or not ac:
+                continue
+            key = f"{src}|{ac}"
+            sys_ac_wr[key]["total"] += 1
+            if pnl > 0:
+                sys_ac_wr[key]["wins"] += 1
+
+        for pick in active_picks:
+            src = str(pick.get("source_system", "") or "").lower()
+            ac = str(pick.get("asset_class", "") or "").upper()
+            key = f"{src}|{ac}"
+            if key not in sys_ac_wr:
+                continue
+            sdata = sys_ac_wr[key]
+            if sdata["total"] < 15:  # Need 15+ trades for statistical significance
+                continue
+            wr = sdata["wins"] / sdata["total"]
+            if wr < 0.35:  # System has <35% WR on THIS asset class
+                old = _float(pick.get("score", 0))
+                # Score cap = WR * 100 (so 25% WR -> cap at 25)
+                cap = max(10, int(wr * 100))
+                if old > cap:
+                    pick["score"] = cap
+                    pick["_sys_ac_wr_capped"] = True
+                    pick["_sys_ac_wr"] = round(wr * 100, 1)
+                    pick["_sys_ac_key"] = key
+                    sys_ac_capped += 1
+    except Exception as e:
+        log.warning("Per-system-per-asset WR gate error: %s", e)
+    if sys_ac_capped:
+        log.info("System-asset WR gate: %d picks capped (system WR <35%% on this asset class)",
+                 sys_ac_capped)
+
     # ── Low WR System penalty: -10 for picks from systems with poor forward WR ──
     # Matches the "Low WR System" warning badge shown in the audit dashboard template.
     # Triggers on: forward_status starting with "low_wr", or source_system in WEAK_SYSTEMS.
@@ -1021,9 +1146,15 @@ def run_score_booster(payload_path: Path | None = None) -> dict:
     # high-scoring losers from dragging Q5 below Q4.
     SYSTEM_SCORE_CAPS = {
         "baby_strats_forward": 52,   # 39.8% WR — keep in Q3-Q4
-        "claude_gainer_st": 45,      # 28.3% WR — keep in Q2-Q3
+        "claude_gainer_st": 25,      # 23.8% WR, -463% PnL — LOWERED from 45 (HF-grade 2026-04-21)
         "rapid_fire": 10,            # 25% WR, -429% PnL — force to bottom quintile
         "aggregated_picks": 50,      # 14.3% WR per gap analysis
+        # HF-GRADE FIX 2026-04-21: Systems with proven catastrophic PnL
+        "mercury2_fast": 5,          # TRX -100%, BNB -99.8% — nearly total wipeouts
+        "copy_trader_intel": 35,     # 34.3% WR, -765.9% PnL on CRYPTO — biggest PnL drain
+        "mercury2": 20,              # 18.2% WR, -7.0% PnL on 22 trades
+        "forex_copy_trader": 15,     # 16.7% WR on FOREX (1W/5L)
+        "goldmine_stocks": 10,       # 0% WR on EQUITY (0W/5L), -22.3% PnL
     }
     sys_capped = 0
     for pick in active_picks:
@@ -1088,6 +1219,11 @@ def run_score_booster(payload_path: Path | None = None) -> dict:
         "ensemble_penalized": ens_penalized,
         "proven_winner_boosted": proven_winner_boosted,
         "verified_alpha_floored": verified_alpha_floored,
+        # HF-grade audit fix stats (2026-04-21)
+        "pnl_outlier_capped": pnl_capped_count,
+        "symbol_wr_capped": symbol_wr_capped,
+        "noncrypto_catastrophe_penalized": noncrypto_penalized,
+        "sys_ac_wr_capped": sys_ac_capped,
     }
 
     BOOST_LOG_PATH.parent.mkdir(parents=True, exist_ok=True)
