@@ -50,15 +50,21 @@ def _iso_utc(dt: datetime) -> str:
 
 
 def _default_fixture_times() -> tuple[str, str, str]:
-    """Recent created_at/timestamp/entry_time so crypto staleness (72h) passes."""
+    """Recent created_at/timestamp/entry_time so crypto staleness (72h) passes
+    AND entry_time lands outside both Phase 1 TOD block windows (08-11 + 16-21
+    UTC per PR #291 expansion). Default entry hour is 12:00 UTC — safe in
+    both windows."""
     created = datetime.now(timezone.utc).replace(microsecond=0) - timedelta(hours=2)
     day = created.date()
-    entry_at_14 = datetime(
-        day.year, day.month, day.day, 14, 0, 0, tzinfo=timezone.utc
+    # 12:00 UTC is between the morning block (08-11) and the afternoon block (16-21)
+    entry_at_12 = datetime(
+        day.year, day.month, day.day, 12, 0, 0, tzinfo=timezone.utc
     )
-    if entry_at_14 <= created:
-        entry_at_14 = created + timedelta(hours=1)
-    return _iso_utc(created), _iso_utc(created), _iso_utc(entry_at_14)
+    if entry_at_12 <= created:
+        # If current UTC hour > 12, use yesterday's 12:00 to stay before created
+        # and outside blocked hours
+        entry_at_12 = entry_at_12 - timedelta(days=1)
+    return _iso_utc(created), _iso_utc(created), _iso_utc(entry_at_12)
 
 
 def make_pick(**overrides):
@@ -101,6 +107,9 @@ class _ClearPhase1Env:
         "PHASE1_CONF_GATE_THRESHOLD",
         "PHASE1_TOD_GATE_ENABLED",
         "PHASE1_TOD_GATE_HOURS",
+        "PHASE1_CONF_DEADZONE_ENABLED",
+        "PHASE1_CONF_DEADZONE_LOW",
+        "PHASE1_CONF_DEADZONE_HIGH",
     )
 
     def __enter__(self):
@@ -145,9 +154,12 @@ class Phase1ConfidenceGateTests(unittest.TestCase):
             self.assertTrue(passes_active_gate(make_pick(confidence=0.5)))
 
     def test_env_threshold_override(self):
-        """Threshold is env-tunable — loosen to 0.60 lets 0.65 through."""
+        """Threshold is env-tunable — loosen to 0.60 lets 0.65 through.
+        Disable PHASE1_CONF_DEADZONE_ENABLED separately since 0.65 also
+        falls into the new dead-zone gate (PR #291 expansion)."""
         with _ClearPhase1Env():
             os.environ["PHASE1_CONF_GATE_THRESHOLD"] = "0.60"
+            os.environ["PHASE1_CONF_DEADZONE_ENABLED"] = "0"
             self.assertTrue(passes_active_gate(make_pick(confidence=0.65)))
             self.assertFalse(passes_active_gate(make_pick(confidence=0.55)))
 
