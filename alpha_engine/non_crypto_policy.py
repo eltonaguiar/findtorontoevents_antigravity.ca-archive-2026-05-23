@@ -159,6 +159,11 @@ def check_emission_gates(symbol: str, now: Optional[datetime] = None) -> dict[st
 COMMODITY_SYMBOLS = {
     "GC=F", "SI=F", "CL=F", "NG=F", "HG=F", "ZC=F",
     "ZW=F", "ZS=F", "KC=F", "SB=F", "PL=F", "CT=F",
+    # 2026-04-21: sync with alpha_engine/config.py COMMODITY_SYMBOLS so newly
+    # emitted picks classify as asset_class=COMMODITY rather than falling back
+    # to FUTURES via the sym.endswith("=F") branch below.
+    "PA=F", "BZ=F", "RB=F", "HO=F", "ZM=F", "ZL=F",
+    "CC=F", "OJ=F", "LE=F", "GF=F", "HE=F",
 }
 
 FUTURES_SYMBOLS = {
