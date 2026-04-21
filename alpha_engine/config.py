@@ -197,8 +197,26 @@ TRAIL_ACTIVATE_PCT = 0.04
 # ---------------------------------------------------------------------------
 # binance_smart_money: 45.8% WR, -0.21% PnL — net loser
 # hl_funding_fade: 0/11 = 0% WR — consistently wrong on funding rate reversals
-BLACKLISTED_STRATEGIES = ['binance_smart_money', 'hl_funding_fade']
+BLACKLISTED_STRATEGIES = ['binance_smart_money', 'hl_funding_fade', 'quan_engine_scalp']  # quan_engine_scalp: 0% WR, -794% total PnL zombie
 BLACKLISTED_EXCHANGES = ['bitget']
+
+# ---------------------------------------------------------------------------
+# Minimum elite_score gate for pick admission (2026-04-22 edge analysis)
+# Data: elite_score >= 70 -> 73.7% WR, +4.06% avg PnL, PF 3.59
+#        elite_score < 70  -> 42.1% WR, -0.94% avg PnL, PF 0.87
+# Picks below this threshold are structurally unprofitable.
+# ---------------------------------------------------------------------------
+MIN_ELITE_SCORE_FOR_PICKS = 70
+
+# ---------------------------------------------------------------------------
+# Per-strategy confidence gates (2026-04-22 edge analysis)
+# ml_crypto_predictor: confidence=0.50, elite_score=43 -> worst performer.
+#   8 of 17 crypto picks from this source, avg PnL -0.26%.
+#   Raising min confidence to 0.70 eliminates low-conviction spam.
+# ---------------------------------------------------------------------------
+STRATEGY_MIN_CONFIDENCE: dict[str, float] = {
+    "ml_crypto_predictor": 0.70,
+}
 MIN_COPY_TRADER_PF = 10.01
 MIN_CLOSED_TRADES = 50
 CRYPTO_SYMBOL_REGEX = r'^[A-Z0-9]+USDT$'
