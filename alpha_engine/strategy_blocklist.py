@@ -34,11 +34,15 @@ _RETIRED_STRATEGIES = frozenset({
     # as the already-retired `fear_greed_contrarian` but bypassed the block
     # via the `st_` prefix. Hard-retire to match the parent strategy.
     "st_fear_greed_contrarian",
+    # 2026-04-22: non_crypto_consensus 0% WR on 87 trades (deep strategy investigation).
+    # copy_trader_intel module building consensus from non-crypto copy traders.
+    # Every single trade lost. Hard-retire to block emission.
+    "non_crypto_consensus",
     # 2026-04-20: st_obv_support_divergence promoted from paper-only to retired
     # after effectiveness + additional-fixes audit found persistent negative
     # contribution. 17.0% WR / n=53 / 35.9pp drop from all-time baseline (per
     # Gemini walkthrough) + presence in every toxic consensus combo (Kimi
-    # fact-check). Paper-only tier insufficient; hard-block emission.
+    # fact-check). Paper-only tier insufficient; hold-block emission.
     "st_obv_support_divergence",
 })
 
