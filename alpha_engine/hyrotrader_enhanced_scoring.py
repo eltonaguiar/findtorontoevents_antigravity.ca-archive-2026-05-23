@@ -32,6 +32,14 @@ try:
 except ImportError:
     _HAS_FAILOVER = False
 
+try:
+    from alpha_engine.asset_class import normalize_asset_class as _norm_asset_class
+except ImportError:
+    def _norm_asset_class(pick: dict) -> str:
+        return str(
+            pick.get("category") or pick.get("asset_class") or "crypto"
+        ).lower()
+
 # Technical indicator parameters
 RSI_PERIOD = 14
 MACD_FAST = 12
@@ -259,7 +267,10 @@ def calculate_enhanced_score(pick: dict, indicators: dict) -> dict:
     """
     base_confidence = pick.get("confidence_pct", 50)
     direction = pick.get("direction", "LONG").upper()
-    
+    ac = _norm_asset_class(pick)
+    is_forex = ac == "forex"
+    is_crypto = ac in ("crypto", "meme")
+
     score = base_confidence
     breakdown = {"base": base_confidence}
     validation_notes = []
@@ -274,27 +285,37 @@ def calculate_enhanced_score(pick: dict, indicators: dict) -> dict:
             "warnings": ["Technical indicators unavailable"]
         }
     
-    # RSI validation
+    # RSI validation — FX has smaller typical swings; crypto chop punishes late longs harder.
     rsi = indicators.get("rsi", 50)
+    os_long, ob_long = (28, 72) if is_forex else ((30, 68) if is_crypto else (30, 70))
+    # SHORT favors overbought; thresholds mirror asset-class tuning above.
+    if is_forex:
+        ob_for_short, os_for_short = 72, 28
+    elif is_crypto:
+        ob_for_short, os_for_short = 70, 32
+    else:
+        ob_for_short, os_for_short = 70, 30
     if direction == "LONG":
-        if rsi < 30:
+        if rsi < os_long:
             score += 10
             breakdown["rsi_oversold"] = 10
             validation_notes.append("RSI oversold (bullish momentum)")
-        elif rsi > 70:
-            score -= 5
-            breakdown["rsi_overbought"] = -5
+        elif rsi > ob_long:
+            pen = 7 if is_crypto else 5
+            score -= pen
+            breakdown["rsi_overbought"] = -pen
             warnings.append("RSI overbought - possible pullback")
         else:
             breakdown["rsi_neutral"] = 0
     else:  # SHORT
-        if rsi > 70:
+        if rsi > ob_for_short:
             score += 10
             breakdown["rsi_overbought"] = 10
             validation_notes.append("RSI overbought (bearish momentum)")
-        elif rsi < 30:
-            score -= 5
-            breakdown["rsi_oversold"] = -5
+        elif rsi < os_for_short:
+            pen = 7 if is_crypto else 5
+            score -= pen
+            breakdown["rsi_oversold"] = -pen
             warnings.append("RSI oversold - possible bounce")
     
     # MACD validation
@@ -673,11 +694,13 @@ def main():
                 "ml_boost_applied": True,
                 "ml_cross_strategy_match": ml_cross_strategy,
             }
-            # Blend ML score into enhanced score (30% weight when ML is available)
+            # Blend ML into enhanced score; down-weight ML when cross-strategy fuzzy match.
             orig_score = scoring["enhanced_score"]
-            blended = round(orig_score * 0.7 + ml_score * 0.3)
+            w_base, w_ml = (0.85, 0.15) if ml_cross_strategy else (0.70, 0.30)
+            blended = round(orig_score * w_base + ml_score * w_ml)
             scoring["enhanced_score"] = min(100, max(0, blended))
             scoring["breakdown"]["ml_edge_blend"] = blended - orig_score
+            scoring["breakdown"]["ml_blend_weights"] = f"{w_base:.0%}/{w_ml:.0%}"
             if ml_grade in ("A+", "A"):
                 scoring["notes"].append(f"ML optimizer: {ml_grade} edge ({ml_score})")
             elif ml_grade in ("D", "F"):

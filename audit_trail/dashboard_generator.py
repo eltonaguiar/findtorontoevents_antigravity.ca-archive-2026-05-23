@@ -39,6 +39,8 @@ except Exception:  # pragma: no cover - optional import
     def load_risk_policy(*args, **kwargs):
         return {}
 
+from audit_trail.pnl_ingest_sanity import clamp_pnl_pct_for_pick
+
 # Direction conflict resolver — filters self-hedging LONG+SHORT pairs
 try:
     from audit_trail.direction_conflict_resolver import filter_direction_conflicts
@@ -5941,11 +5943,12 @@ def _normalize_pick(raw, source_system: str, status: str = "OPEN") -> dict:
         if abs(pnl_val) < 0.10:
             pnl_val = round(pnl_val * 100, 4)
 
-    # Guard: cap PnL at ±100% — anything beyond likely indicates bad entry price data
-    # (e.g. HYPEUSDT entry=$0.05 instead of ~$30 = phantom +500% from copy_trader_intel)
-    # v100: lowered from ±500% to ±100% — even ±100% is extreme for any single trade
-    if abs(pnl_val) > 100:
-        pnl_val = 100.0 if pnl_val > 0 else -100.0
+    # Asset-aware cap at ingest: crypto may exceed ±100% legitimately; FX/equity
+    # rows beyond ±200% are almost always pip/price corruption (see pnl_ingest_sanity).
+    _pnl_pre_clamp = float(pnl_val)
+    pnl_val, pnl_was_clamped = clamp_pnl_pct_for_pick(
+        _pnl_pre_clamp, str(asset_class or "UNKNOWN").upper()
+    )
 
     pnl_val = _coerce_closed_zero_pnl_from_outcome(raw, status, pnl_val)
 
@@ -6336,6 +6339,9 @@ def _normalize_pick(raw, source_system: str, status: str = "OPEN") -> dict:
         ),
         "ml_features_at_entry": raw.get("ml_features_at_entry", ""),
     }
+    if pnl_was_clamped:
+        _pick["pnl_pct_ingest_clamped"] = True
+        _pick["pnl_pct_pre_clamp"] = round(_pnl_pre_clamp, 4)
     # VA gate Option A (antigrav-dash-integrity 2026-04-04): stamp research_cohort so
     # UI can filter verified-alpha picks without re-running the gate at render time.
     if _pick.get("research_cohort") is None and _is_verified_alpha_pick(_pick):
@@ -10681,6 +10687,26 @@ def compute_non_crypto_performance(active: list, closed: list) -> dict:
     }
 
 
+def _filter_active_picks_with_gate(active_picks: list[dict]) -> tuple[list[dict], int]:
+    """Re-apply ``passes_active_gate`` to the current in-memory pick state.
+
+    Active rows are mutated after the first gate pass. Late-stage penalties can
+    push a pick below the final visibility floor, so the published
+    ``payload["picks"]["active"]`` must be re-checked against the same gate
+    before downstream summaries are computed.
+    """
+    filtered_active: list[dict] = []
+    filtered_out = 0
+    for pick in active_picks:
+        if passes_active_gate(pick):
+            pick["_gate_passed"] = True
+            filtered_active.append(pick)
+        else:
+            pick["_gate_passed"] = False
+            filtered_out += 1
+    return filtered_active, filtered_out
+
+
 # ── Main generator ──
 
 
@@ -12949,15 +12975,9 @@ def generate():
         # GC=F band, etc). UI toggle switches between picks.active (~35 filtered) and
         # picks.active_raw (~170 full pool). Each pick tagged _gate_passed=True/False.
         _pre_gate_snapshot = list(payload["picks"]["active"])
-        filtered_active = []
-        filtered_out = 0
-        for p in payload["picks"]["active"]:
-            if passes_active_gate(p):
-                p["_gate_passed"] = True
-                filtered_active.append(p)
-            else:
-                p["_gate_passed"] = False
-                filtered_out += 1
+        filtered_active, filtered_out = _filter_active_picks_with_gate(
+            payload["picks"]["active"]
+        )
         payload["picks"]["active"] = filtered_active
         # Sort by score descending so best picks appear first
         payload["picks"]["active"] = sorted(
@@ -12979,6 +12999,7 @@ def generate():
                 "total_active_before_gates": published_active_count,
                 "active_after_gates": len(payload["picks"]["active"]),
                 "active_filtered_out": filtered_out,
+                "active_filtered_out_post_score": 0,
             }
         )
         payload["summary"]["quality_stats"] = quality_stats
@@ -13083,6 +13104,94 @@ def generate():
             )
         except Exception as _e:
             log.warning("Forward degradation tracker skipped: %s", _e)
+
+        # ── v100: Non-crypto quality gate (FINAL pass, after score booster) ──
+        # Systems with zero non-crypto track record should not score 100 on
+        # equity/forex picks. Applied after late score mutations so the final
+        # payload reflects the post-penalty state, not the earlier snapshot.
+        # NOTE: Use resolved_closed (full list) instead of payload["picks"]["recent_closed"]
+        # (capped to 1000). The cap crowded out non-crypto closed picks, causing the gate
+        # to see zero history and apply a 0.35x penalty even to systems with real track records.
+        _nc_sys_closed = {}
+        for _p in resolved_closed:
+            _pac = nc_asset_category_for_pick(_p)
+            if _pac in _NC_ASSET_CLASSES:
+                _psys = _p.get("source_system", "")
+                _nc_sys_closed[_psys] = _nc_sys_closed.get(_psys, 0) + 1
+
+        _nc_penalized = 0
+        for _p in payload["picks"]["active"]:
+            _pac = (_p.get("asset_class") or "").upper()
+            if _pac not in _NC_ASSET_CLASSES:
+                continue
+            _psys = _p.get("source_system", "")
+            _nc_closed_ct = _nc_sys_closed.get(_psys, 0)
+            _old_score = _p.get("score", 0) or 0
+            if _old_score < 1:
+                continue
+            if _nc_closed_ct == 0:
+                _mult = 0.35
+            elif _nc_closed_ct < 5:
+                _mult = 0.50
+            elif _nc_closed_ct < 10:
+                _mult = 0.70
+            else:
+                _mult = 1.0
+            if _mult < 1.0:
+                _new_score = max(1, int(_old_score * _mult))
+                _pnl = _p.get("pnl_pct") or 0
+                if _pnl >= 5:
+                    _new_score = max(_new_score, 45)
+                elif _pnl >= 1:
+                    _new_score = max(_new_score, 30)
+                _p["score"] = _new_score
+                _p["grade"] = (
+                    "A" if _new_score >= 60
+                    else "B" if _new_score >= 45
+                    else "C" if _new_score >= 30
+                    else "D" if _new_score >= 15
+                    else "F"
+                )
+                _nc_penalized += 1
+        if _nc_penalized:
+            log.info(
+                "  Non-crypto quality gate: penalized %d picks from unvalidated systems",
+                _nc_penalized,
+            )
+
+        # ── v101: Clamp ALL scores to [0, 100] — score_booster can push above 100 ──
+        _clamped = 0
+        for _pick_list in [payload["picks"]["active"], payload["picks"]["recent_closed"]]:
+            for _p in _pick_list:
+                _sc = _p.get("score", 0) or 0
+                if _sc > 100:
+                    _p["score"] = 100
+                    _clamped += 1
+                elif _sc < 0:
+                    _p["score"] = 0
+                    _clamped += 1
+        if _clamped:
+            log.info("  Score clamped: %d picks forced to [0, 100]", _clamped)
+
+        # Re-run the active gate after late-stage score mutations. This closes
+        # the leak where a pick can pass early, then get downgraded below the
+        # visibility floor and still remain in payload["picks"]["active"].
+        payload["picks"]["active"], _post_score_filtered_out = _filter_active_picks_with_gate(
+            payload["picks"]["active"]
+        )
+        quality_stats["active_filtered_out_post_score"] = _post_score_filtered_out
+        quality_stats["active_after_gates"] = len(payload["picks"]["active"])
+        quality_stats["active_filtered_out"] = (
+            published_active_count - len(payload["picks"]["active"])
+        )
+        payload["summary"]["quality_stats"] = quality_stats
+        payload["summary"]["total_active_picks"] = len(payload["picks"]["active"])
+        if _post_score_filtered_out:
+            log.info(
+                "  Final active re-gate: dropped %d late-stage picks (%d remain)",
+                _post_score_filtered_out,
+                len(payload["picks"]["active"]),
+            )
 
         # ── STRONG flag — hedge-fund-level conviction signal ──
         # Every active pick gets a `strong` boolean. Previously only set when
@@ -13212,70 +13321,6 @@ def generate():
             published_active_count,
             filtered_out,
         )
-
-    # ── v100: Non-crypto quality gate (FINAL pass, after score booster) ──
-    # Systems with zero non-crypto track record should not score 100 on
-    # equity/forex picks. Applied last so score_booster can't override it.
-    # NOTE: Use resolved_closed (full list) instead of payload["picks"]["recent_closed"]
-    # (capped to 1000). The cap crowded out non-crypto closed picks, causing the gate
-    # to see zero history and apply a 0.35x penalty even to systems with real track records.
-    _nc_sys_closed = {}
-    for _p in resolved_closed:
-        _pac = nc_asset_category_for_pick(_p)
-        if _pac in _NC_ASSET_CLASSES:
-            _psys = _p.get("source_system", "")
-            _nc_sys_closed[_psys] = _nc_sys_closed.get(_psys, 0) + 1
-
-    _nc_penalized = 0
-    for _p in payload["picks"]["active"]:
-        _pac = (_p.get("asset_class") or "").upper()
-        if _pac not in _NC_ASSET_CLASSES:
-            continue
-        _psys = _p.get("source_system", "")
-        _nc_closed_ct = _nc_sys_closed.get(_psys, 0)
-        _old_score = _p.get("score", 0) or 0
-        if _old_score < 1:
-            continue
-        if _nc_closed_ct == 0:
-            _mult = 0.35
-        elif _nc_closed_ct < 5:
-            _mult = 0.50
-        elif _nc_closed_ct < 10:
-            _mult = 0.70
-        else:
-            _mult = 1.0
-        if _mult < 1.0:
-            _new_score = max(1, int(_old_score * _mult))
-            _pnl = _p.get("pnl_pct") or 0
-            if _pnl >= 5:
-                _new_score = max(_new_score, 45)
-            elif _pnl >= 1:
-                _new_score = max(_new_score, 30)
-            _p["score"] = _new_score
-            _p["grade"] = (
-                "A" if _new_score >= 60
-                else "B" if _new_score >= 45
-                else "C" if _new_score >= 30
-                else "D" if _new_score >= 15
-                else "F"
-            )
-            _nc_penalized += 1
-    if _nc_penalized:
-        log.info("  Non-crypto quality gate: penalized %d picks from unvalidated systems", _nc_penalized)
-
-    # ── v101: Clamp ALL scores to [0, 100] — score_booster can push above 100 ──
-    _clamped = 0
-    for _pick_list in [payload["picks"]["active"], payload["picks"]["recent_closed"]]:
-        for _p in _pick_list:
-            _sc = _p.get("score", 0) or 0
-            if _sc > 100:
-                _p["score"] = 100
-                _clamped += 1
-            elif _sc < 0:
-                _p["score"] = 0
-                _clamped += 1
-    if _clamped:
-        log.info("  Score clamped: %d picks forced to [0, 100]", _clamped)
 
     # Re-sort after non-crypto gate
     payload["picks"]["active"] = sorted(
