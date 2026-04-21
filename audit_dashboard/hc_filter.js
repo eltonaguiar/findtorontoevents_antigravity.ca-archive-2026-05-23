@@ -32,10 +32,10 @@ var HC_GATE_PARAMS_EMBEDDED = {
   // 2026-04-14: Per-asset-class validated-edge FWD WR + Score floors (3500-pick analysis)
   forwardWRMinPctCrypto: 40,
   forwardWRMinPctEquity: 50,
-  forwardWRMinPctForex: 60,
+  forwardWRMinPctForex: 55,
   scoreFloorCrypto: 45,
   scoreFloorEquity: 45,
-  scoreFloorForex: 60,
+  scoreFloorForex: 40,
   forexRelaxedWRMinPct: 50,  // FOREX auto-relax: used when fwdN < 20 (small sample)
   confidenceMax: 0.90,
   confidenceFwdTradesMax: 20,
@@ -336,7 +336,7 @@ function evaluateHcGates1to9(pick, opt) {
   // Class-specific floor replaces generic forwardWRMinPct (generic is fallback for unlisted classes)
   var fwdFloorAC = assetClass === 'CRYPTO' ? (Number(params.forwardWRMinPctCrypto) || 40)
     : assetClass === 'EQUITY' ? (Number(params.forwardWRMinPctEquity) || 50)
-    : assetClass === 'FOREX' ? (Number(params.forwardWRMinPctForex) || 60)
+    : assetClass === 'FOREX' ? (Number(params.forwardWRMinPctForex) || 55)
     : assetClass === 'COMMODITY' ? (Number(params.forwardWRMinPctCommodity) || 35)
     : assetClass === 'FUTURES' ? (Number(params.forwardWRMinPctFutures) || 35)
     : assetClass === 'BOND' ? (Number(params.forwardWRMinPctBond) || 35)
@@ -351,7 +351,7 @@ function evaluateHcGates1to9(pick, opt) {
   if (fwdWr < fwdFloorAC / 100) return false;
   var scoreFloorAC = assetClass === 'CRYPTO' ? (Number(params.scoreFloorCrypto) || 45)
     : assetClass === 'EQUITY' ? (Number(params.scoreFloorEquity) || 45)
-    : assetClass === 'FOREX' ? (Number(params.scoreFloorForex) || 60)
+    : assetClass === 'FOREX' ? (Number(params.scoreFloorForex) || 40)
     : assetClass === 'COMMODITY' ? (Number(params.scoreFloorCommodity) || 35)
     : assetClass === 'FUTURES' ? (Number(params.scoreFloorFutures) || 35)
     : assetClass === 'BOND' ? (Number(params.scoreFloorBond) || 35)
