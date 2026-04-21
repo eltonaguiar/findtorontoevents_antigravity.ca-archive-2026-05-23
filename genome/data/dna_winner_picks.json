@@ -1,19 +1,47 @@
 {
   "metadata": {
-    "timestamp": "2026-04-21T00:36:20.781212+00:00",
+    "timestamp": "2026-04-21T04:27:22.380824+00:00",
     "total_mutations": 18,
-    "total_picks": 0,
-    "mutations_triggered": 0,
-    "mutations_silent": 18,
+    "total_picks": 1,
+    "mutations_triggered": 1,
+    "mutations_silent": 17,
     "symbols_scanned": 26,
     "interval": "1h",
     "system": "dna_winner_mutations"
   },
-  "picks": [],
-  "mutations_triggered": [],
+  "picks": [
+    {
+      "strategy": "claude_ml_moderate_mut",
+      "symbol": "JUPUSDT",
+      "signal_type": "BUY",
+      "entry_price": 0.1678,
+      "take_profit": 0.170987,
+      "stop_loss": 0.16541,
+      "confidence": 0.615,
+      "risk_reward": 1.33,
+      "reason": "Claude ML moderate: pump_score=0.45 (threshold>=0.45), RSI=38.5, vol=0.3x, mom7d=-1.70%",
+      "timestamp": "2026-04-21T04:27:22.200398+00:00",
+      "category": "crypto",
+      "trust_tier": "SANDBOX",
+      "trust_weight": 0.3,
+      "parent_system": "claude_gainer_ml_perf",
+      "mutation_type": "moderate",
+      "rsi_14": 38.5,
+      "volume_ratio": 0.33,
+      "pump_score": 0.45,
+      "timeframe": "1h"
+    }
+  ],
+  "mutations_triggered": [
+    {
+      "strategy": "claude_ml_moderate_mut",
+      "parent": "claude_gainer_ml_perf",
+      "mutation": "moderate",
+      "picks": 1
+    }
+  ],
   "mutations_silent": [
     "claude_ml_conservative_mut",
-    "claude_ml_moderate_mut",
     "claude_ml_aggressive_mut",
     "kimi_funding_arb_relaxed_mut",
     "kimi_flash_crash_relaxed_mut",
