@@ -1,19 +1,19 @@
 # Continuous Improvement Report
 
-Generated: 2026-04-21T08:55:46.901193+00:00
+Generated: 2026-04-21T09:14:28.018778+00:00
 
 ## Topline
 - Open positions: 69
 - Price coverage: 98.55%
-- Open average PnL: 46.1342%
-- Directional correctness: 67.65%
+- Open average PnL: 46.6226%
+- Directional correctness: 66.18%
 - Regime: CHOPPY
 
 ## Alerts
 - [CRITICAL] PORTFOLIO_DRAWDOWN_BREACH: Paper portfolio derivatives hit 10.15% drawdown
-- [HIGH] PEER_STALE: alpha_engine data is stale (37241.7m old)
-- [HIGH] PEER_STALE: copy_trader_intel data is stale (219.0m old)
-- [HIGH] PEER_STALE: paper_trading data is stale (65534.8m old)
+- [HIGH] PEER_STALE: alpha_engine data is stale (37260.4m old)
+- [HIGH] PEER_STALE: copy_trader_intel data is stale (237.7m old)
+- [HIGH] PEER_STALE: paper_trading data is stale (65553.5m old)
 - [HIGH] STRATEGY_DECAY: ml_enhanced_JTOUSDT_1d_B_lightgbm is a rehabilitation candidate (WR 30.77%, PF 0.194, Sharpe -11.055)
 - [MEDIUM] PEER_DIRECTION_CONFLICT: Peer systems disagree on BNBUSDT ({'LONG': 2, 'SHORT': 3})
 
