@@ -1,37 +1,57 @@
 {
-  "generated_at": "2026-04-21T05:50:34.961933+00:00",
+  "generated_at": "2026-04-21T06:51:34.494069+00:00",
   "metrics": {
-    "total_non_crypto": 53,
-    "flagged_count": 1,
-    "pass_count": 52,
-    "pass_rate": 98.1,
-    "avg_confidence": 0.669,
-    "avg_risk_reward": 1.43,
+    "total_non_crypto": 68,
+    "flagged_count": 3,
+    "pass_count": 65,
+    "pass_rate": 95.6,
+    "avg_confidence": 0.663,
+    "avg_risk_reward": 1.42,
     "direction_balance": {
-      "long": 28,
-      "short": 25,
-      "ratio": "28L/25S",
-      "pct_long": 52.8
+      "long": 33,
+      "short": 33,
+      "ratio": "33L/33S",
+      "pct_long": 48.5
     },
     "freshness_hours": 0.0,
     "coverage": {
       "stocks": 4,
-      "forex": 26,
-      "equity": 6,
-      "commodity": 16,
+      "forex": 36,
+      "equity": 7,
+      "commodity": 20,
       "bond": 1
     }
   },
   "flagged_picks": [
     {
-      "id": "multi_asset_cot_positioning::CL=F::2026-04-21_0550",
+      "id": "multi_asset_cot_positioning::CL=F::2026-04-21_0651",
       "symbol": "CL=F",
       "category": "commodity",
       "strategy": "cot_positioning",
       "direction": "LONG",
       "issues": [
-        "TP distance 21.2% exceeds commodity max 15.0%",
-        "SL distance 15.9% exceeds commodity max 10.0%"
+        "TP distance 21.0% exceeds commodity max 15.0%",
+        "SL distance 15.8% exceeds commodity max 10.0%"
+      ]
+    },
+    {
+      "id": "multi_asset_ig_contrarian_sentiment::USDCHF=X::2026-04-21_0550",
+      "symbol": "USDCHF=X",
+      "category": "forex",
+      "strategy": "ig_contrarian_sentiment",
+      "direction": "?",
+      "issues": [
+        "entry_price <= 0 or missing"
+      ]
+    },
+    {
+      "id": "multi_asset_myfxbook_retail_contrarian::AUDUSD=X::2026-04-21_0438",
+      "symbol": "AUDUSD=X",
+      "category": "forex",
+      "strategy": "myfxbook_retail_contrarian",
+      "direction": "?",
+      "issues": [
+        "entry_price <= 0 or missing"
       ]
     }
   ],
