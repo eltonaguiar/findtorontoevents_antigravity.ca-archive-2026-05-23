@@ -14,11 +14,14 @@ name: Conflict Marker Check
 jobs:
   scan:
     runs-on: ubuntu-latest
-    timeout-minutes: 3
+    # 2026-04-20: bumped 3->6 min + switched to shallow clone. fetch-depth:0
+    # on the repo's full history was timing out actions/checkout@v6 at 3m+.
+    # This job only runs `git grep` on the working tree — no history needed.
+    timeout-minutes: 6
     steps:
       - uses: actions/checkout@v6
         with:
-          fetch-depth: 0
+          fetch-depth: 1
 
       - name: Scan tracked files for conflict markers
         run: |
