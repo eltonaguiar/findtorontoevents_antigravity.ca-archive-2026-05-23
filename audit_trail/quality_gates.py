@@ -823,6 +823,26 @@ BLOCKED_SYMBOLS = {
     "NKE",   # n=8,  0.0% WR, -66.78% PnL (Consumer/Apparel)
     "PG",    # n=8,  0.0% WR, -44.97% PnL (Consumer Staples)
     "HD",    # n=10, 10.0% WR, PF 0.005, -35.00% PnL (Retail)
+    # ─────────────────────────────────────────────────────────────────
+    # 2026-04-21 CRYPTO bottom-quartile altcoin cluster — hard block.
+    # Identified by cycle 8 + cycle 9 perf-reviews (PR #297, PR #299) AND
+    # per-asset-class subagent analysis 2026-04-21 (PR #302) AND persona-
+    # critic committee backtest (PR #304). All 7 meet the threshold:
+    #   n >= 50 closed picks AND WR < 25% AND cum PnL < -30%.
+    # Combined drag across these 7 symbols: -467% cum PnL on 471 trades
+    # (13.5% of the CRYPTO closed-pick corpus producing 35% of CRYPTO
+    # losses). 4 of them currently appear in the active book as LONG
+    # picks flagged by the dashboard sanity filter.
+    # Hard-block rather than direction-scoped block: SHORT side on these
+    # alts has its own adverse-selection profile (forced liquidations on
+    # mean-reversion rallies) so blanket block is cleaner.
+    "OPUSDT",    # n=59-64, WR 15.6-16.9%, cum -121 to -128% PnL
+    "SUIUSDT",   # n=79-80, WR 17.7-20.3%, cum -88 to -92%
+    "APTUSDT",   # n=66,   WR 22.7%,       cum -82.58%
+    "AVAXUSDT",  # n=68-70, WR 14.7-17.1%, cum -51 to -55%
+    "LINKUSDT",  # n=53-55, WR 18.5-18.9%, cum -35 to -37%
+    "DOGEUSDT",  # n=68,   WR 22.1%,       cum -51.03%
+    "ADAUSDT",   # n=62,   WR 22.6%,       cum -38.15%
 }
 
 # ─────────────────────────────────────────────────────────────────────
