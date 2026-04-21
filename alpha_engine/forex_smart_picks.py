@@ -333,6 +333,13 @@ def download_forex_data() -> dict[str, pd.DataFrame]:
 # ---------------------------------------------------------------------------
 def generate_smart_picks(data: dict[str, pd.DataFrame]) -> list[dict]:
     """Generate forex smart picks using Portfolio C (multi-timeframe) filter."""
+    # Defensive import of pre-emission policy gates. Fail-open if broken.
+    try:
+        from alpha_engine.non_crypto_policy import passes_non_crypto_policy
+        _policy_available = True
+    except Exception:
+        _policy_available = False
+
     now_iso = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
     picks = []
 
@@ -398,6 +405,10 @@ def generate_smart_picks(data: dict[str, pd.DataFrame]) -> list[dict]:
                 "status": "ACTIVE",
                 "created_at": now_iso,
                 "forward_validated": False,
+                # Top-level ATR + hold fields so the ATR-reachability gate can
+                # read them directly without diving into `extra`.
+                "atr_14": round(current_atr, 6),
+                "max_hold_days": MAX_HOLD_DAYS,
                 "extra": {
                     "portfolio_variant": "C_Multi_timeframe",
                     "backtest_sharpe": bt_stats["sharpe"],
@@ -410,6 +421,18 @@ def generate_smart_picks(data: dict[str, pd.DataFrame]) -> list[dict]:
                     "multi_tf_confirmed": True,
                 },
             }
+
+            # Pre-emission policy gates (FX session / ATR reachability).
+            if _policy_available:
+                try:
+                    ok, policy_reason = passes_non_crypto_policy(pick)
+                    if not ok:
+                        print(f"  POLICY BLOCK: {symbol} via {strat_name}: {policy_reason}")
+                        continue
+                except Exception:
+                    # Fail-open on unexpected gate errors.
+                    pass
+
             picks.append(pick)
             print(f"  PICK: {symbol} {direction} via {strat_name} "
                   f"(conf={confidence:.2f}, TP={tp_dist/current_price*100:.3f}%, "

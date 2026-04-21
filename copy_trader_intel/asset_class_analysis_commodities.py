@@ -40,21 +40,32 @@ DATA_DIR.mkdir(exist_ok=True)
 COMMODITY_SYMBOLS = {
     # Energy
     "CL=F": {"name": "Crude Oil WTI", "sector": "energy", "seasonal_strong": [1, 2, 3, 6, 7], "seasonal_weak": [9, 10, 11]},
+    "BZ=F": {"name": "Brent Crude", "sector": "energy", "seasonal_strong": [1, 2, 3, 6, 7], "seasonal_weak": [9, 10, 11]},
     "NG=F": {"name": "Natural Gas", "sector": "energy", "seasonal_strong": [10, 11, 12, 1, 2], "seasonal_weak": [4, 5, 6]},
     "HO=F": {"name": "Heating Oil", "sector": "energy", "seasonal_strong": [10, 11, 12, 1], "seasonal_weak": [5, 6, 7]},
+    "RB=F": {"name": "RBOB Gasoline", "sector": "energy", "seasonal_strong": [3, 4, 5, 6], "seasonal_weak": [10, 11, 12]},
     # Precious Metals
     "GC=F": {"name": "Gold", "sector": "precious_metals", "seasonal_strong": [1, 2, 8, 9], "seasonal_weak": [3, 6]},
     "SI=F": {"name": "Silver", "sector": "precious_metals", "seasonal_strong": [1, 2, 7, 8], "seasonal_weak": [3, 6]},
     "PL=F": {"name": "Platinum", "sector": "precious_metals", "seasonal_strong": [1, 4, 7], "seasonal_weak": [9, 10]},
+    "PA=F": {"name": "Palladium", "sector": "precious_metals", "seasonal_strong": [1, 4, 7], "seasonal_weak": [9, 10]},
     # Base Metals
     "HG=F": {"name": "Copper", "sector": "base_metals", "seasonal_strong": [1, 2, 3, 4], "seasonal_weak": [6, 10]},
     # Agriculture
     "ZC=F": {"name": "Corn", "sector": "agriculture", "seasonal_strong": [3, 4, 5, 6], "seasonal_weak": [9, 10, 11]},
     "ZW=F": {"name": "Wheat", "sector": "agriculture", "seasonal_strong": [3, 4, 5, 6], "seasonal_weak": [9, 10, 11]},
     "ZS=F": {"name": "Soybeans", "sector": "agriculture", "seasonal_strong": [3, 4, 5, 6, 7], "seasonal_weak": [9, 10]},
+    "ZM=F": {"name": "Soybean Meal", "sector": "agriculture", "seasonal_strong": [10, 11, 12, 1, 2], "seasonal_weak": [6, 7]},
+    "ZL=F": {"name": "Soybean Oil", "sector": "agriculture", "seasonal_strong": [10, 11, 12, 1, 2], "seasonal_weak": [6, 7]},
     # Softs
     "KC=F": {"name": "Coffee", "sector": "softs", "seasonal_strong": [5, 6, 7], "seasonal_weak": [11, 12]},
     "SB=F": {"name": "Sugar", "sector": "softs", "seasonal_strong": [2, 3, 4], "seasonal_weak": [7, 8]},
+    "CC=F": {"name": "Cocoa", "sector": "softs", "seasonal_strong": [10, 11, 12], "seasonal_weak": [5, 6]},
+    "OJ=F": {"name": "Orange Juice", "sector": "softs", "seasonal_strong": [11, 12, 1], "seasonal_weak": [5, 6, 7]},
+    # Livestock
+    "LE=F": {"name": "Live Cattle", "sector": "livestock", "seasonal_strong": [2, 3, 4], "seasonal_weak": [9, 10]},
+    "GF=F": {"name": "Feeder Cattle", "sector": "livestock", "seasonal_strong": [2, 3, 4], "seasonal_weak": [9, 10]},
+    "HE=F": {"name": "Lean Hogs", "sector": "livestock", "seasonal_strong": [4, 5, 6], "seasonal_weak": [10, 11]},
 }
 
 INDEX_FUTURES_SYMBOLS = {
@@ -70,18 +81,20 @@ ALL_SYMBOLS = {**COMMODITY_SYMBOLS, **INDEX_FUTURES_SYMBOLS}
 # TP/SL caps per commodity (max TP % allowed)
 # ---------------------------------------------------------------------------
 TP_CAPS = {
-    "GC=F": 5.0, "SI=F": 8.0, "PL=F": 8.0, "HG=F": 8.0,
-    "CL=F": 8.0, "NG=F": 12.0, "HO=F": 8.0,
-    "ZC=F": 6.0, "ZW=F": 6.0, "ZS=F": 6.0,
-    "KC=F": 10.0, "SB=F": 8.0,
+    "GC=F": 5.0, "SI=F": 8.0, "PL=F": 8.0, "PA=F": 8.0, "HG=F": 8.0,
+    "CL=F": 8.0, "BZ=F": 8.0, "NG=F": 12.0, "HO=F": 8.0, "RB=F": 8.0,
+    "ZC=F": 6.0, "ZW=F": 6.0, "ZS=F": 6.0, "ZM=F": 6.0, "ZL=F": 6.0,
+    "KC=F": 10.0, "SB=F": 8.0, "CC=F": 10.0, "OJ=F": 10.0,
+    "LE=F": 6.0, "GF=F": 6.0, "HE=F": 6.0,
     "ES=F": 4.0, "NQ=F": 5.0, "YM=F": 4.0, "RTY=F": 5.0,
 }
 
 SL_CAPS = {
-    "GC=F": 3.0, "SI=F": 5.0, "PL=F": 5.0, "HG=F": 5.0,
-    "CL=F": 5.0, "NG=F": 8.0, "HO=F": 5.0,
-    "ZC=F": 4.0, "ZW=F": 4.0, "ZS=F": 4.0,
-    "KC=F": 6.0, "SB=F": 5.0,
+    "GC=F": 3.0, "SI=F": 5.0, "PL=F": 5.0, "PA=F": 5.0, "HG=F": 5.0,
+    "CL=F": 5.0, "BZ=F": 5.0, "NG=F": 8.0, "HO=F": 5.0, "RB=F": 5.0,
+    "ZC=F": 4.0, "ZW=F": 4.0, "ZS=F": 4.0, "ZM=F": 4.0, "ZL=F": 4.0,
+    "KC=F": 6.0, "SB=F": 5.0, "CC=F": 6.0, "OJ=F": 6.0,
+    "LE=F": 4.0, "GF=F": 4.0, "HE=F": 4.0,
     "ES=F": 2.5, "NQ=F": 3.0, "YM=F": 2.5, "RTY=F": 3.0,
 }
 

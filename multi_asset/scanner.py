@@ -663,15 +663,54 @@ def _validate_non_crypto_signal_quality(sig: dict) -> list[str]:
 
 def _apply_non_crypto_quality_gate(signals: list[dict]) -> tuple[list[dict], dict[str, int]]:
     """Filter non-crypto signals that fail minimum quality constraints."""
+    # Defensive import of pre-emission policy gates (FX session + ATR reach).
+    # Fail-open if the policy module is missing/broken so the scanner still runs.
+    try:
+        from alpha_engine.non_crypto_policy import passes_non_crypto_policy
+        _policy_available = True
+    except Exception:
+        _policy_available = False
+
+    # Map scanner-side `category` strings to the `asset_class` tags the policy
+    # gates expect. The scanner pipeline emits signals with `category` only;
+    # the policy wants an uppercase `asset_class`.
+    _cat_to_asset_class = {
+        "forex": "FOREX",
+        "commodity": "COMMODITY",
+        "futures": "FUTURES",
+        "bond": "BOND",
+        "etf": "ETF",
+        "equity": "EQUITY",
+        "stock": "EQUITY",
+    }
+
     kept = []
     rejected: dict[str, int] = {}
     for sig in signals:
         issues = _validate_non_crypto_signal_quality(sig)
-        if not issues:
-            kept.append(sig)
+        if issues:
+            for issue in set(issues):
+                rejected[issue] = rejected.get(issue, 0) + 1
             continue
-        for issue in set(issues):
-            rejected[issue] = rejected.get(issue, 0) + 1
+
+        # Pre-emission policy gates (FX session, ATR reachability).
+        if _policy_available:
+            try:
+                if not sig.get("asset_class"):
+                    cat = str(sig.get("category", "")).lower()
+                    mapped = _cat_to_asset_class.get(cat)
+                    if mapped:
+                        sig["asset_class"] = mapped
+                ok, reason = passes_non_crypto_policy(sig)
+                if not ok:
+                    key = reason.split(":", 1)[0] if reason else "policy_blocked"
+                    rejected[key] = rejected.get(key, 0) + 1
+                    continue
+            except Exception:
+                # Fail-open on unexpected gate errors.
+                pass
+
+        kept.append(sig)
     return kept, rejected
 
 

@@ -186,18 +186,48 @@ def wti_ensemble_signal(df: pd.DataFrame, symbol: str) -> Optional[Dict]:
 # ============= MAIN SIGNAL GENERATION =============
 def generate_commodity_signals() -> List[Dict]:
     """Generate signals for all commodity strategies"""
-    signals = []
-    
+    # Defensive import of pre-emission policy gates. Fail-open if broken.
+    try:
+        from alpha_engine.non_crypto_policy import passes_non_crypto_policy
+        _policy_available = True
+    except Exception:
+        _policy_available = False
+
+    signals: List[Dict] = []
+
+    def _emit(signal: Optional[Dict], label: str) -> None:
+        """Apply pre-emission policy gates then append the signal.
+
+        Stamps `asset_class='COMMODITY'` (this module only emits commodities)
+        so the policy gate can route correctly.
+        """
+        if signal is None:
+            return
+        signal.setdefault("asset_class", "COMMODITY")
+        signal.setdefault("category", "commodity")
+
+        if _policy_available:
+            try:
+                ok, reason = passes_non_crypto_policy(signal)
+                if not ok:
+                    print(f"  POLICY BLOCK: {signal.get('symbol')} ({label}): {reason}")
+                    return
+            except Exception:
+                # Fail-open on unexpected gate errors.
+                pass
+
+        signals.append(signal)
+        print(f"  {signal.get('symbol')} ({label}): {signal.get('direction')} "
+              f"@ {signal.get('entry_price')} (conf={signal.get('confidence')})")
+
     # Gold symbols (available on Binance)
     gold_symbols = ["PAXGUSDT", "XAUTUSDT"]
     for symbol in gold_symbols:
         df = get_klines(symbol, '15m', 100)
         if df is not None:
             signal = bollinger_mr_signal(df, symbol, "xau_bollinger_mr_rehab", "gold")
-            if signal:
-                signals.append(signal)
-                print(f"  {symbol} (Gold): {signal['direction']} @ {signal['entry_price']} (conf={signal['confidence']})")
-    
+            _emit(signal, "Gold")
+
     # Silver proxy: Use high-volatility crypto as silver proxy
     # Note: XAGUSDT not available on Binance - using RNDR, ARBUSDT as silver-like proxies
     silver_proxies = ["RNDRUSDT", "ARBUSDT"]
@@ -205,10 +235,8 @@ def generate_commodity_signals() -> List[Dict]:
         df = get_klines(symbol, '15m', 100)
         if df is not None:
             signal = bollinger_mr_signal(df, symbol, "silver_proxy_bollinger_mr", "silver")
-            if signal:
-                signals.append(signal)
-                print(f"  {symbol} (Silver proxy): {signal['direction']} @ {signal['entry_price']} (conf={signal['confidence']})")
-    
+            _emit(signal, "Silver proxy")
+
     # Platinum proxy: Use high-volatility crypto as platinum proxy
     # Note: XPTUSDT not available on Binance - using INJ, AVAX as platinum-like proxies
     platinum_proxies = ["INJUSDT", "AVAXUSDT"]
@@ -216,20 +244,16 @@ def generate_commodity_signals() -> List[Dict]:
         df = get_klines(symbol, '15m', 100)
         if df is not None:
             signal = bollinger_mr_signal(df, symbol, "platinum_proxy_bollinger_mr", "platinum")
-            if signal:
-                signals.append(signal)
-                print(f"  {symbol} (Platinum proxy): {signal['direction']} @ {signal['entry_price']} (conf={signal['confidence']})")
-    
+            _emit(signal, "Platinum proxy")
+
     # WTI proxy symbols (high-volatility alternatives since direct WTI not on Binance)
     wti_symbols = ["XLMUSDT", "DOTUSDT"]
     for symbol in wti_symbols:
         df = get_klines(symbol, '15m', 100)
         if df is not None:
             signal = wti_ensemble_signal(df, symbol)
-            if signal:
-                signals.append(signal)
-                print(f"  {symbol} (Oil proxy): {signal['direction']} @ {signal['entry_price']} (conf={signal['confidence']})")
-    
+            _emit(signal, "Oil proxy")
+
     return signals
 
 
