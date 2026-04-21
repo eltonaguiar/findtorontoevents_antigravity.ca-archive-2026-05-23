@@ -1,24 +1,25 @@
 # Continuous Improvement Report
 
-Generated: 2026-04-21T10:30:03.884598+00:00
+Generated: 2026-04-21T11:03:18.166823+00:00
 
 ## Topline
-- Open positions: 67
-- Price coverage: 98.51%
-- Open average PnL: 47.3732%
-- Directional correctness: 60.61%
+- Open positions: 105
+- Price coverage: 96.19%
+- Open average PnL: 32.308%
+- Directional correctness: 41.58%
 - Regime: CHOPPY
 
 ## Alerts
 - [CRITICAL] PORTFOLIO_DRAWDOWN_BREACH: Paper portfolio derivatives hit 10.15% drawdown
-- [HIGH] PEER_STALE: alpha_engine data is stale (37336.0m old)
-- [HIGH] PEER_STALE: copy_trader_intel data is stale (313.3m old)
-- [HIGH] PEER_STALE: paper_trading data is stale (65629.1m old)
+- [HIGH] PEER_STALE: alpha_engine data is stale (37369.3m old)
+- [HIGH] PEER_STALE: copy_trader_intel data is stale (91.8m old)
+- [HIGH] PEER_STALE: paper_trading data is stale (65662.4m old)
 - [HIGH] STRATEGY_DECAY: forex_rsi2_mean_reversion is a rehabilitation candidate (WR 0.0%, PF 99.99, Sharpe 0.0)
-- [MEDIUM] PEER_DIRECTION_CONFLICT: Peer systems disagree on BNBUSDT ({'LONG': 2, 'SHORT': 3})
+- [MEDIUM] PEER_DIRECTION_CONFLICT: Peer systems disagree on BNBUSDT ({'LONG': 4, 'SHORT': 3})
 
 ## Recommendations
 - tighten_risk_and_reduce_gross_exposure: Choppy regime or drawdown breach warrants smaller sizing and tighter review cadence.
 - refresh_local_monitors: Data freshness or pricing gaps need a local refresh cycle before acting on signals. (`refresh_kpis`)
 - route_forex_rsi2_mean_reversion_to_mutation_or_inverse: forex_rsi2_mean_reversion is under threshold. Follow the repo policy: mutate or invert instead of disabling. (`alpha_mutation_scan`)
+- route_futures_momentum_to_mutation_or_inverse: futures_momentum is under threshold. Follow the repo policy: mutate or invert instead of disabling. (`alpha_mutation_scan`)
 - review_symbol_level_peer_conflicts: Conflicting peer directions can indicate regime disagreement or stale assumptions. (`refresh_portfolio_monitor`)
