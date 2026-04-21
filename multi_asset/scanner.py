@@ -256,6 +256,7 @@ NON_CRYPTO_DISTANCE_LIMITS = {
 ASSET_CLASS_24H_REPORT = PROJECT_ROOT / "audit_dashboard" / "data" / "hourly_asset_class_24h_report.json"
 ASSET_CLASS_MIN_SAMPLE_FOR_GATE = 8
 _ASSET_CLASS_HEALTH_CACHE: dict[str, dict] | None = None
+_ASSET_CLASS_HEALTH_MTIME: float | None = None
 
 
 # ---------------------------------------------------------------------------
@@ -624,13 +625,22 @@ def _category_to_asset_class(category: str) -> str:
 
 def _load_asset_class_health() -> dict[str, dict]:
     global _ASSET_CLASS_HEALTH_CACHE
-    if _ASSET_CLASS_HEALTH_CACHE is not None:
+    global _ASSET_CLASS_HEALTH_MTIME
+
+    if not ASSET_CLASS_24H_REPORT.exists():
+        _ASSET_CLASS_HEALTH_CACHE = {}
+        _ASSET_CLASS_HEALTH_MTIME = None
+        return {}
+
+    current_mtime = ASSET_CLASS_24H_REPORT.stat().st_mtime
+    if (
+        _ASSET_CLASS_HEALTH_CACHE is not None
+        and _ASSET_CLASS_HEALTH_MTIME is not None
+        and current_mtime == _ASSET_CLASS_HEALTH_MTIME
+    ):
         return _ASSET_CLASS_HEALTH_CACHE
 
     out: dict[str, dict] = {}
-    if not ASSET_CLASS_24H_REPORT.exists():
-        _ASSET_CLASS_HEALTH_CACHE = out
-        return out
 
     try:
         with open(ASSET_CLASS_24H_REPORT, encoding="utf-8") as f:
@@ -650,10 +660,22 @@ def _load_asset_class_health() -> dict[str, dict]:
         out = {}
 
     _ASSET_CLASS_HEALTH_CACHE = out
+    _ASSET_CLASS_HEALTH_MTIME = current_mtime
     return out
 
 
 def _asset_class_health_issue(category: str) -> str | None:
+    """Return non-crypto health rejection code based on recent 24h class metrics.
+
+    CRYPTO/MEME are excluded because they are governed by their own dedicated
+    crypto quality and prop-risk gates. UNKNOWN is skipped to avoid false
+    negatives when category inference is incomplete.
+
+    Returns:
+      - "asset_class_24h_degraded" when PF<0.8 and WR<40% (enough sample)
+      - "asset_class_24h_pf_below_1" when PF<1.0 (enough sample)
+      - None when class health is acceptable or not enough evidence
+    """
     ac = _category_to_asset_class(category)
     if ac in ("CRYPTO", "MEME", "UNKNOWN"):
         return None

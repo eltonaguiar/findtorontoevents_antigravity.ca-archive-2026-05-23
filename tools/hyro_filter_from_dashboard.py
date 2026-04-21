@@ -198,13 +198,17 @@ def fetch_dashboard(source: str | None) -> dict:
         sys.exit(1)
 
 
-def _derive_hyro_edge_thresholds(dashboard_data: dict) -> dict:
-    """Derive dynamic edge guard thresholds from dashboard crypto performance."""
-    thresholds = dict(HYRO_EDGE_GUARD_DEFAULTS)
-    profile = "normal"
-    crypto = {}
+def _extract_crypto_perf_snapshot(dashboard_data: dict | None) -> tuple[float, float, int]:
+    """Extract (pf, wr_pct, sample) from dashboard performance with precedence.
+
+    WR precedence:
+      wr -> win_rate_pct -> win_rate
+    sample precedence:
+      closed -> picks
+    """
     perf = dashboard_data.get("performance", {}) if isinstance(dashboard_data, dict) else {}
     by_asset = perf.get("by_asset_class", {}) if isinstance(perf, dict) else {}
+    crypto = {}
     if isinstance(by_asset, dict):
         crypto = by_asset.get("crypto") or by_asset.get("CRYPTO") or {}
     if not isinstance(crypto, dict):
@@ -217,6 +221,21 @@ def _derive_hyro_edge_thresholds(dashboard_data: dict) -> dict:
     sample = int(_to_float_safe(crypto.get("closed", crypto.get("picks", 0)), 0.0))
     if wr <= 1.0:
         wr *= 100.0
+    return pf, wr, sample
+
+
+def _derive_hyro_edge_thresholds(dashboard_data: dict | None) -> dict:
+    """Return dynamic Hyro edge thresholds from dashboard crypto performance.
+
+    Args:
+        dashboard_data: Parsed dashboard payload (or None).
+    Returns:
+        Dict containing threshold fields (trust/score mins), selected profile,
+        and extracted crypto PF/WR/sample diagnostics for observability.
+    """
+    thresholds = dict(HYRO_EDGE_GUARD_DEFAULTS)
+    profile = "normal"
+    pf, wr, sample = _extract_crypto_perf_snapshot(dashboard_data)
 
     if sample >= thresholds["min_crypto_sample"] and (
         pf < thresholds["min_crypto_pf"] or wr < thresholds["min_crypto_wr_pct"]
@@ -237,7 +256,8 @@ def _derive_hyro_edge_thresholds(dashboard_data: dict) -> dict:
 
 
 def is_hyro_compatible(pick: dict, edge_thresholds: dict | None = None) -> tuple[bool, str]:
-    edge_thresholds = edge_thresholds or HYRO_EDGE_GUARD_DEFAULTS
+    if edge_thresholds is None:
+        edge_thresholds = dict(HYRO_EDGE_GUARD_DEFAULTS)
     if pick.get("asset_class") != "CRYPTO":
         return False, "not CRYPTO"
 

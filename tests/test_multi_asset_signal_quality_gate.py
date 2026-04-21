@@ -4,6 +4,11 @@ from multi_asset import scanner as mas
 from multi_asset.scanner import _apply_non_crypto_quality_gate
 
 
+def setup_function():
+    mas._ASSET_CLASS_HEALTH_CACHE = {}
+    mas._ASSET_CLASS_HEALTH_MTIME = None
+
+
 def _signal(**overrides):
     base = {
         "strategy": "test_strategy",
@@ -54,8 +59,8 @@ def test_quality_gate_skips_crypto_signals():
 def test_quality_gate_blocks_degraded_asset_class(monkeypatch):
     monkeypatch.setattr(
         mas,
-        "_ASSET_CLASS_HEALTH_CACHE",
-        {"COMMODITY": {"picks": 32, "profit_factor": 0.7, "win_rate_pct": 35.0}},
+        "_load_asset_class_health",
+        lambda: {"COMMODITY": {"picks": 32, "profit_factor": 0.7, "win_rate_pct": 35.0}},
     )
     signals = [_signal(symbol="CL=F", category="commodity", confidence=0.9, risk_reward=2.2)]
     kept, rejected = _apply_non_crypto_quality_gate(signals)
