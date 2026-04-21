@@ -751,6 +751,15 @@ BLOCKED_ASSET_CLASSES: set = set()  # Was {"FUTURES"} — removed 2026-04-16; -6
 NC_RAW_SCORE_BYPASS_MIN_FORWARD_TRADES = 10
 NC_RAW_SCORE_BYPASS_MIN_FORWARD_WR = 0.55
 
+# Large-sample active-feed floors by asset class. These are stricter than
+# ranking penalties but looser than Smart Picks: once a cohort has enough
+# forward history to be statistically meaningful, obviously weak strategies
+# should not remain visible in the main active book.
+ACTIVE_CRYPTO_MIN_FORWARD_TRADES = 50
+ACTIVE_CRYPTO_MIN_FORWARD_WR = 0.40
+ACTIVE_NON_CRYPTO_MIN_FORWARD_TRADES = 20
+ACTIVE_NON_CRYPTO_MIN_FORWARD_WR = 0.45
+
 # Asset-class trust bonuses. The 2026-04-04 attribution (EQUITY 67.2% WR) was
 # reversed by the 2026-04-11 per-asset-class edge report (peer claude-opus-4.6-hyro,
 # updates/2026-04-11-per-asset-class-edge-report.md): EQUITY n=572 cum -395%, with
@@ -3868,6 +3877,36 @@ def passes_active_gate(pick: Dict[str, Any]) -> bool:
         sym_track_total = _int(pick.get("sym_track_total", 0))
         # Only hard-reject: proven 0% WR on this specific strategy+symbol with enough data
         if sym_track_total >= 10 and sym_track_wr < 20:
+            return False
+
+    # Large-sample forward-WR floor: once a cohort has enough forward evidence,
+    # sub-edge win rates should not stay in the active feed just because the
+    # pick is fresh or the score pipeline is noisy.
+    edge_wr = _effective_forward_wr_ratio(pick)
+    edge_trades = _effective_forward_trades(pick)
+    if asset_class == "CRYPTO":
+        if (
+            edge_trades >= ACTIVE_CRYPTO_MIN_FORWARD_TRADES
+            and 0 < edge_wr < ACTIVE_CRYPTO_MIN_FORWARD_WR
+        ):
+            logger.debug(
+                "Pick rejected: crypto forward WR %.1f%% on %d trades below %.1f%% floor",
+                edge_wr * 100.0,
+                edge_trades,
+                ACTIVE_CRYPTO_MIN_FORWARD_WR * 100.0,
+            )
+            return False
+    elif asset_class in ("FOREX", "EQUITY", "COMMODITY", "FUTURES", "ETF", "BOND"):
+        if (
+            edge_trades >= ACTIVE_NON_CRYPTO_MIN_FORWARD_TRADES
+            and 0 < edge_wr < ACTIVE_NON_CRYPTO_MIN_FORWARD_WR
+        ):
+            logger.debug(
+                "Pick rejected: non-crypto forward WR %.1f%% on %d trades below %.1f%% floor",
+                edge_wr * 100.0,
+                edge_trades,
+                ACTIVE_NON_CRYPTO_MIN_FORWARD_WR * 100.0,
+            )
             return False
 
     # ── v101.1 Dashboard Visibility Sync: Hard-rejects from template.html ──
