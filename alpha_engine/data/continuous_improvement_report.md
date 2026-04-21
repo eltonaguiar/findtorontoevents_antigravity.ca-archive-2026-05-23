@@ -1,20 +1,21 @@
 # Continuous Improvement Report
 
-Generated: 2026-04-21T21:05:11.684997+00:00
+Generated: 2026-04-21T23:00:15.208940+00:00
 
 ## Topline
-- Open positions: 274
-- Price coverage: 85.77%
-- Open average PnL: 5.7981%
-- Directional correctness: 43.4%
+- Open positions: 219
+- Price coverage: 84.93%
+- Open average PnL: 4.7995%
+- Directional correctness: 39.78%
 - Regime: CHOPPY
 
 ## Alerts
 - [CRITICAL] PORTFOLIO_DRAWDOWN_BREACH: Paper portfolio derivatives hit 10.15% drawdown
-- [HIGH] PEER_STALE: alpha_engine data is stale (37971.2m old)
-- [HIGH] PEER_STALE: paper_trading data is stale (66264.2m old)
+- [HIGH] PEER_STALE: alpha_engine data is stale (38086.2m old)
+- [HIGH] PEER_STALE: copy_trader_intel data is stale (158.6m old)
+- [HIGH] PEER_STALE: paper_trading data is stale (66379.3m old)
 - [HIGH] STRATEGY_DECAY: ml_enhanced_TRXUSDT_1d_B_lightgbm is a rehabilitation candidate (WR 8.33%, PF 0.002, Sharpe -42.069)
-- [MEDIUM] PEER_DIRECTION_CONFLICT: Peer systems disagree on RENDERUSDT ({'LONG': 7, 'SHORT': 8})
+- [MEDIUM] PEER_DIRECTION_CONFLICT: Peer systems disagree on BTCUSDT ({'LONG': 6, 'SHORT': 4})
 
 ## Recommendations
 - tighten_risk_and_reduce_gross_exposure: Choppy regime or drawdown breach warrants smaller sizing and tighter review cadence.
