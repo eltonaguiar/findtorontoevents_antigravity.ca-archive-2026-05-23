@@ -590,14 +590,46 @@ def _check_market_structure(symbol: str, direction: str) -> Dict[str, Any]:
 
 
 # ===================================================================
+# SIGNAL 4: Sentiment (AutoHedge-inspired addition)
+# ===================================================================
+def _check_sentiment_signal(symbol: str, direction: str) -> Dict[str, Any]:
+    """
+    Sentiment confirmation via UnifiedSentimentAgent.
+    Produces structured sentiment score aligned with the trade direction.
+    """
+    try:
+        from alpha_engine.sentiment_agent import get_sentiment_signal
+    except ImportError:
+        try:
+            from sentiment_agent import get_sentiment_signal
+        except ImportError:
+            return {
+                "name": "sentiment",
+                "agrees": False,
+                "score": 0.5,
+                "reason": "sentiment_agent not available",
+            }
+    return get_sentiment_signal(symbol, direction)
+
+
+# ===================================================================
 # Main ensemble gate
 # ===================================================================
 def check_ensemble(symbol: str, direction: str) -> Dict[str, Any]:
     """
-    2-of-3 ensemble confirmation gate.
+    2-of-4 ensemble confirmation gate (AutoHedge-enhanced).
 
-    Requires at least 2 of 3 independent signal categories to agree
-    on direction before a trade is accepted.
+    Signal categories:
+      1. Price Action     -- baseline (always True for active picks)
+      2. Whale / Copy Trader
+      3. Market Structure -- funding, OI, volume
+      4. Sentiment        -- news, social, futures positioning (NEW)
+
+    Requires at least 2 of 4 to agree.  Confidence boost scales with
+    alignment quality:
+      4/4 aligned -> +0.08 confidence
+      3/4 aligned -> +0.05 confidence
+      2/4 aligned -> +0.00 confidence
 
     Args:
         symbol:    Trading pair (e.g. "BTCUSDT")
@@ -605,33 +637,50 @@ def check_ensemble(symbol: str, direction: str) -> Dict[str, Any]:
 
     Returns:
         dict with keys:
-          - signals_aligned: int (0-3)
+          - signals_aligned: int (0-4)
           - passes: bool (True if >= 2)
+          - quality_tier: str (elite|strong|marginal|weak)
           - details: dict with per-signal results
-          - confidence_boost: float (0.0 if 2/3, +0.05 if 3/3)
+          - confidence_boost: float
     """
     symbol = symbol.upper().strip()
     direction = direction.upper().strip()
 
-    # Collect all 3 signals
+    # Collect all 4 signals
     sig_price = _check_price_action(symbol, direction)
     sig_whale = _check_whale_signal(symbol, direction)
     sig_market = _check_market_structure(symbol, direction)
+    sig_sentiment = _check_sentiment_signal(symbol, direction)
 
-    signals = [sig_price, sig_whale, sig_market]
+    signals = [sig_price, sig_whale, sig_market, sig_sentiment]
     signals_aligned = sum(1 for s in signals if s["agrees"])
 
     passes = signals_aligned >= 2
-    confidence_boost = 0.05 if signals_aligned == 3 else 0.0
+
+    # Quality tiering (AutoHedge-inspired enrichment)
+    if signals_aligned == 4:
+        confidence_boost = 0.08
+        quality_tier = "elite"
+    elif signals_aligned == 3:
+        confidence_boost = 0.05
+        quality_tier = "strong"
+    elif signals_aligned == 2:
+        confidence_boost = 0.0
+        quality_tier = "marginal"
+    else:
+        confidence_boost = 0.0
+        quality_tier = "weak"
 
     return {
         "signals_aligned": signals_aligned,
         "passes": passes,
+        "quality_tier": quality_tier,
         "confidence_boost": confidence_boost,
         "details": {
             "price_action": sig_price,
             "whale_copy_trader": sig_whale,
             "market_structure": sig_market,
+            "sentiment": sig_sentiment,
         },
     }
 
@@ -680,7 +729,7 @@ def run() -> None:
     ]
 
     print("=" * 70)
-    print("ALPHA ENGINE -- 2-of-3 Ensemble Confirmation Gate")
+    print("ALPHA ENGINE -- 2-of-4 Ensemble Confirmation Gate (AutoHedge-enhanced)")
     print("=" * 70)
 
     for symbol, direction in test_cases:
