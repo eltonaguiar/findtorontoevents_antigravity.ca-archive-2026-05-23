@@ -34,7 +34,7 @@ var HC_GATE_PARAMS_EMBEDDED = {
   forwardWRMinPctEquity: 50,
   forwardWRMinPctForex: 60,
   scoreFloorCrypto: 45,
-  scoreFloorEquity: 50,
+  scoreFloorEquity: 45,
   scoreFloorForex: 60,
   forexRelaxedWRMinPct: 50,  // FOREX auto-relax: used when fwdN < 20 (small sample)
   confidenceMax: 0.90,
@@ -350,7 +350,7 @@ function evaluateHcGates1to9(pick, opt) {
   if (forexAutoRelax) fwdFloorAC = (Number(params.forexRelaxedWRMinPct) || 50);
   if (fwdWr < fwdFloorAC / 100) return false;
   var scoreFloorAC = assetClass === 'CRYPTO' ? (Number(params.scoreFloorCrypto) || 45)
-    : assetClass === 'EQUITY' ? (Number(params.scoreFloorEquity) || 50)
+    : assetClass === 'EQUITY' ? (Number(params.scoreFloorEquity) || 45)
     : assetClass === 'FOREX' ? (Number(params.scoreFloorForex) || 60)
     : assetClass === 'COMMODITY' ? (Number(params.scoreFloorCommodity) || 35)
     : assetClass === 'FUTURES' ? (Number(params.scoreFloorFutures) || 35)
@@ -361,7 +361,7 @@ function evaluateHcGates1to9(pick, opt) {
 
   var trustFloor =
     assetClass === 'CRYPTO'
-      ? params.trustScoreMinCrypto || 6
+      ? params.trustScoreMinCrypto || 4
       : params.trustScoreMinOther || 5;
   if (trust < trustFloor) return false;
 
@@ -400,7 +400,7 @@ function evaluateHcGates1to9(pick, opt) {
   var wf = String(p.wf_verdict || p.wf_verdict_class || p.walk_forward_verdict || '').toUpperCase();
   if (params.rejectWalkForwardFailing && wf === 'FAILING') return false;
 
-  var igMin = Number(params.independentGroupsMin) || 0;
+  var igMin = Number(params.independentGroupsMin) || 3;
   if (!skipIndependentConsensus && igMin > 0) {
     var sources = p.source_systems || p.agreeing_sources || '';
     var hasSources = Array.isArray(sources) ? sources.length > 0 : String(sources).trim().length > 0;

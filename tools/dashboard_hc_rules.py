@@ -29,7 +29,7 @@ _EMBEDDED_DEFAULTS: dict[str, Any] = {
     "forwardWRMinPctEquity": 50,
     "forwardWRMinPctForex": 60,
     "scoreFloorCrypto": 45,
-    "scoreFloorEquity": 50,
+    "scoreFloorEquity": 45,
     "scoreFloorForex": 60,
     "forexRelaxedWRMinPct": 50,  # FOREX auto-relax: used when fwdN < 20 (small sample)
     "confidenceMax": 0.90,
@@ -270,7 +270,7 @@ def evaluate_hc_gates_1_to_9(
 
     score_floor_ac = (
         params.get("scoreFloorCrypto", 45) if asset_class == "CRYPTO"
-        else params.get("scoreFloorEquity", 50) if asset_class == "EQUITY"
+        else params.get("scoreFloorEquity", 45) if asset_class == "EQUITY"
         else params.get("scoreFloorForex", 60) if asset_class == "FOREX"
         else params.get("scoreCompoundFloor", 50)
     )
@@ -278,7 +278,7 @@ def evaluate_hc_gates_1_to_9(
         return False
 
     trust_floor = (
-        params.get("trustScoreMinCrypto", 6)
+        params.get("trustScoreMinCrypto", 4)
         if asset_class == "CRYPTO"
         else params.get("trustScoreMinOther", 5)
     )
@@ -320,7 +320,7 @@ def evaluate_hc_gates_1_to_9(
     if params.get("rejectWalkForwardFailing") and wf == "FAILING":
         return False
 
-    ig_min = int(params.get("independentGroupsMin", 0))
+    ig_min = int(params.get("independentGroupsMin", 3))
     if not skip_independent_consensus and ig_min > 0:
         raw_src = p.get("source_systems") or p.get("agreeing_sources") or ""
         has_sources = (isinstance(raw_src, list) and len(raw_src) > 0) or (
