@@ -83,6 +83,90 @@ TIER2_COINS: set[str] = {
 }  # top 50
 
 # ---------------------------------------------------------------------------
+# Non-crypto TIER1/TIER2 symbol sets (FIX-L, 2026-04-22)
+# Before this, market_cap_tier_score returned 0 (neutral) for every non-crypto
+# symbol — so AAPL, EURUSD, XAUUSD, ES, SPY never received the +10/+5 tier
+# bonus that BTCUSDT/ETHUSDT receive. Untiered non-crypto symbols remain
+# neutral (0) — the -5 micro-cap penalty is crypto-specific.
+# Symbols stored in normalized form (uppercase, no hyphen/slash/"=X").
+# ---------------------------------------------------------------------------
+TIER1_EQUITY: set[str] = {
+    'AAPL', 'MSFT', 'GOOGL', 'GOOG', 'AMZN', 'META', 'NVDA', 'TSLA',
+    'BRKB', 'JPM', 'V', 'WMT', 'XOM', 'JNJ', 'UNH', 'LLY', 'AVGO', 'MA',
+    'HD', 'PG',
+}  # top ~20 S&P 500 by market cap
+
+TIER2_EQUITY: set[str] = {
+    'ORCL', 'COST', 'ABBV', 'BAC', 'NFLX', 'ADBE', 'CRM', 'KO', 'PEP',
+    'TMO', 'WFC', 'CSCO', 'MCD', 'PFE', 'DIS', 'INTC', 'AMD', 'CVX',
+    'QCOM', 'PM', 'VZ', 'IBM', 'BA', 'CAT', 'GE', 'NKE', 'ABT', 'ACN',
+}
+
+TIER1_FOREX: set[str] = {
+    'EURUSD', 'GBPUSD', 'USDJPY', 'USDCHF', 'AUDUSD', 'USDCAD', 'NZDUSD',
+    'EURJPY', 'GBPJPY', 'EURGBP',
+}  # G10 majors + top crosses
+
+TIER2_FOREX: set[str] = {
+    'EURAUD', 'EURCAD', 'EURCHF', 'EURNZD',
+    'GBPAUD', 'GBPCAD', 'GBPCHF', 'GBPNZD',
+    'AUDCAD', 'AUDCHF', 'AUDJPY', 'AUDNZD',
+    'CADCHF', 'CADJPY', 'CHFJPY',
+    'NZDCAD', 'NZDCHF', 'NZDJPY',
+}
+
+TIER1_COMMODITY: set[str] = {
+    'GC', 'SI', 'CL', 'NG', 'HG',
+    'XAUUSD', 'XAGUSD', 'XPTUSD', 'XPDUSD',
+    'PL', 'PA',
+}  # gold/silver/oil/gas/copper + spot variants
+
+TIER2_COMMODITY: set[str] = {
+    'BZ', 'HO', 'RB',
+    'ZC', 'ZW', 'ZS', 'ZM', 'ZL',
+    'CT', 'KC', 'SB', 'CC', 'OJ',
+    'LE', 'HE', 'GF',
+}
+
+TIER1_FUTURES: set[str] = {
+    'ES', 'NQ', 'YM', 'RTY',
+    'ZN', 'ZB',
+    '6E', '6J',
+    'VX',
+}  # major index/rate/FX futures
+
+TIER2_FUTURES: set[str] = {
+    'ZF', 'ZT',
+    '6B', '6A', '6C', '6S', '6N', '6M',
+    'NKD', 'FTSE',
+}
+
+TIER1_ETF: set[str] = {
+    'SPY', 'QQQ', 'IWM', 'DIA', 'VOO', 'VTI', 'IVV',
+    'EEM', 'EFA',
+    'GLD', 'SLV', 'TLT', 'HYG', 'LQD',
+    'XLF', 'XLE', 'XLK', 'XLV',
+}
+
+TIER2_ETF: set[str] = {
+    'XLP', 'XLY', 'XLI', 'XLB', 'XLU', 'XLRE', 'XLC',
+    'SMH', 'SOXX', 'ARKK', 'ARKG', 'ARKW',
+    'KRE', 'XBI', 'IBB',
+    'VEA', 'VWO', 'AGG', 'BND', 'BIL',
+}
+
+
+def _normalize_non_crypto_symbol(symbol: str) -> str:
+    """Strip hyphens, slashes, and '=X' Yahoo suffix for tier-set lookup.
+
+    Examples: 'BRK-B' -> 'BRKB', 'EUR/USD' -> 'EURUSD', 'EURUSD=X' -> 'EURUSD'.
+    """
+    s = (symbol or "").upper()
+    if s.endswith("=X"):
+        s = s[:-2]
+    return s.replace("-", "").replace("/", "").replace(".", "")
+
+# ---------------------------------------------------------------------------
 # KOL consensus alignment cache.
 # Loaded once per scoring batch from predictions/data/kol_consensus_picks.json.
 # Provides bonus when non-KOL picks align with KOL consensus direction.
@@ -140,25 +224,73 @@ def _check_kol_alignment(symbol: str, direction: str) -> dict | None:
 
 
 def market_cap_tier_score(symbol: str, category: str = "") -> int:
-    """Return score adjustment based on market cap tier.
+    """Return score adjustment based on market cap / liquidity tier.
 
-    Non-crypto asset classes (forex, commodity, equity, bond, futures) are
-    exempt from the micro-cap penalty — it only applies to crypto altcoins.
-    Forex pairs like EURUSD=X are the most liquid instruments in the world
-    and should not be penalised as 'micro-caps'.
+    Crypto:       TIER1 +10, TIER2 +5, others -5 (micro-cap penalty stands).
+    Non-crypto:   TIER1 +10, TIER2 +5, others 0 (no micro-cap penalty —
+                  the penalty is crypto-altcoin specific; blue-chip ETFs and
+                  G10 forex should reward, not punish, unknown picks neutrally).
+
+    FIX-L (2026-04-22): previously returned 0 for every non-crypto symbol so
+    AAPL/EURUSD/XAUUSD/ES/SPY never received the blue-chip bonus. Now gated
+    per asset class via TIER1_EQUITY / TIER1_FOREX / TIER1_COMMODITY /
+    TIER1_FUTURES / TIER1_ETF (and corresponding TIER2_* sets).
     """
-    # Exempt non-crypto asset classes from this crypto-specific penalty
     _cat = (category or "").lower()
-    if _cat in ("forex", "commodity", "equity", "bond", "futures", "etf", "stock"):
-        return 0   # neutral — no crypto market-cap concept applies
-    # Forex symbols identifiable by =X suffix or / separator even without explicit category
-    if "=X" in symbol or ("/" in symbol and len(symbol) <= 8):
-        return 0   # neutral for forex pairs
-    if symbol in TIER1_COINS:
-        return 10   # large cap bonus
-    if symbol in TIER2_COINS:
-        return 5    # mid cap bonus
-    return -5       # small/micro cap penalty (crypto altcoins only)
+    _sym_raw = (symbol or "").upper()
+
+    # Forex heuristic: explicit category OR identifying suffix/separator
+    is_forex = (
+        _cat == "forex"
+        or "=X" in _sym_raw
+        or ("/" in _sym_raw and len(_sym_raw) <= 8)
+    )
+    if is_forex:
+        norm = _normalize_non_crypto_symbol(_sym_raw)
+        if norm in TIER1_FOREX:
+            return 10
+        if norm in TIER2_FOREX:
+            return 5
+        return 0
+
+    if _cat in ("equity", "stock"):
+        norm = _normalize_non_crypto_symbol(_sym_raw)
+        if norm in TIER1_EQUITY:
+            return 10
+        if norm in TIER2_EQUITY:
+            return 5
+        return 0
+
+    if _cat == "etf":
+        norm = _normalize_non_crypto_symbol(_sym_raw)
+        if norm in TIER1_ETF:
+            return 10
+        if norm in TIER2_ETF:
+            return 5
+        return 0
+
+    if _cat == "commodity":
+        norm = _normalize_non_crypto_symbol(_sym_raw)
+        if norm in TIER1_COMMODITY:
+            return 10
+        if norm in TIER2_COMMODITY:
+            return 5
+        return 0
+
+    if _cat in ("futures", "bond"):
+        norm = _normalize_non_crypto_symbol(_sym_raw)
+        if norm in TIER1_FUTURES:
+            return 10
+        if norm in TIER2_FUTURES:
+            return 5
+        return 0
+
+    # Crypto (default): -5 micro-cap penalty applies
+    if _sym_raw in TIER1_COINS:
+        return 10
+    if _sym_raw in TIER2_COINS:
+        return 5
+    return -5
 
 
 def volatility_predictability_score(
@@ -2154,12 +2286,15 @@ def compute_elite_score(
     score += sym_edge_pts
 
     # =========================================================================
-    # 4b2. Market Cap Tier bonus/penalty (-5 to +10 pts)
+    # 4b2. Market Cap / Liquidity Tier bonus (-5 to +10 pts)
     #      Paper trade evidence: large-cap coins (PAXG, SOL, ZEC, DOGE) ALL won
     #      while micro-caps (REZ, RESOLV) ALL lost — regardless of score.
-    #      Tier 1 (top 20 mcap) = +10, Tier 2 (top 50) = +5, others = -5.
+    #      Crypto:     Tier1 +10, Tier2 +5, others -5.
+    #      Non-crypto: Tier1 +10, Tier2 +5, others 0 (no micro-cap penalty).
+    #      FIX-L (2026-04-22): asset_class now forwarded so EQUITY/FOREX/
+    #      COMMODITY/FUTURES/ETF get their own tier sets.
     # =========================================================================
-    mcap_pts = market_cap_tier_score(_sym)
+    mcap_pts = market_cap_tier_score(_sym, _asset_class)
     breakdown["market_cap_tier"] = mcap_pts
     score += mcap_pts
 
