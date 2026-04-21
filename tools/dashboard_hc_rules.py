@@ -258,7 +258,7 @@ def evaluate_hc_gates_1_to_9(
     fwd_floor_ac = (
         params.get("forwardWRMinPctCrypto", 40) if asset_class == "CRYPTO"
         else params.get("forwardWRMinPctEquity", 50) if asset_class == "EQUITY"
-        else params.get("forwardWRMinPctForex", 60) if asset_class == "FOREX"
+        else params.get("forwardWRMinPctForex", 55) if asset_class == "FOREX"
         else params.get("forwardWRMinPct", 55)
     )
     # FOREX auto-relax: if fwdN < 20 (small sample), relax FWD WR floor from 55% to 50%
@@ -271,7 +271,7 @@ def evaluate_hc_gates_1_to_9(
     score_floor_ac = (
         params.get("scoreFloorCrypto", 45) if asset_class == "CRYPTO"
         else params.get("scoreFloorEquity", 45) if asset_class == "EQUITY"
-        else params.get("scoreFloorForex", 60) if asset_class == "FOREX"
+        else params.get("scoreFloorForex", 40) if asset_class == "FOREX"
         else params.get("scoreCompoundFloor", 50)
     )
     if sc < score_floor_ac:

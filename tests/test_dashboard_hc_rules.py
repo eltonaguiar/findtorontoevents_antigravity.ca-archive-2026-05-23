@@ -346,3 +346,33 @@ def test_forex_relaxed_wr_config_override(monkeypatch):
     assert not mod.passes_high_conviction_pick(
         _forex_base(strat_fwd_wr=0.44, strat_fwd_trades=15)
     )
+
+
+def test_forex_fallback_defaults_match_embedded_contract(monkeypatch):
+    """If FOREX keys are missing from config, fallback must stay aligned with embedded defaults.
+
+    This guards against drift where Python fallback constants diverge from JS/config,
+    which could silently make FOREX gates stricter than intended.
+    """
+    import dashboard_hc_rules as mod
+
+    p = dict(mod.get_hc_gate_params())
+    p.pop("forwardWRMinPctForex", None)
+    p.pop("scoreFloorForex", None)
+    monkeypatch.setattr(mod, "get_hc_gate_params", lambda: p)
+
+    # Fallback FWD WR floor should be 55%.
+    assert mod.passes_high_conviction_pick(
+        _forex_base(strat_fwd_wr=0.55, strat_fwd_trades=25, score=40, trust_score=8)
+    )
+    assert not mod.passes_high_conviction_pick(
+        _forex_base(strat_fwd_wr=0.54, strat_fwd_trades=25, score=40, trust_score=8)
+    )
+
+    # Fallback score floor should be 40.
+    assert mod.passes_high_conviction_pick(
+        _forex_base(score=40, strat_fwd_wr=0.55, strat_fwd_trades=25, trust_score=8)
+    )
+    assert not mod.passes_high_conviction_pick(
+        _forex_base(score=39, strat_fwd_wr=0.55, strat_fwd_trades=25, trust_score=8)
+    )
