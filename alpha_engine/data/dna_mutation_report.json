@@ -1,5 +1,5 @@
 {
-  "generated_at": "2026-04-21T15:22:22.169870+00:00",
+  "generated_at": "2026-04-21T17:07:20.435000+00:00",
   "super_losers": [
     {
       "strategy": "copy_hl_lb_None",
@@ -18,35 +18,51 @@
       ]
     },
     {
-      "strategy": "ensemble",
+      "strategy": "st_fear_greed_contrarian",
       "stats": {
-        "trades": 17,
-        "wr": 0.0,
-        "pnl": -21.15,
-        "avg_pnl": -1.244,
-        "wins": 0,
-        "losses": 17
+        "trades": 627,
+        "wr": 24.6,
+        "pnl": -358.82,
+        "avg_pnl": -0.572,
+        "wins": 154,
+        "losses": 473
       },
       "mutations_created": [
-        "inverse_ensemble",
-        "inverse_ensemble_tight",
-        "inverse_ensemble_wide"
+        "inverse_st_fear_greed_contrarian",
+        "inverse_st_fear_greed_contrarian_tight",
+        "inverse_st_fear_greed_contrarian_wide"
       ]
     },
     {
-      "strategy": "luxalgo_confluence",
+      "strategy": "st_atr_vol_breakout",
       "stats": {
-        "trades": 73,
-        "wr": 32.9,
-        "pnl": -20.4,
-        "avg_pnl": -0.279,
-        "wins": 24,
-        "losses": 49
+        "trades": 27,
+        "wr": 22.2,
+        "pnl": -21.55,
+        "avg_pnl": -0.798,
+        "wins": 6,
+        "losses": 21
       },
       "mutations_created": [
-        "inverse_luxalgo_confluence",
-        "inverse_luxalgo_confluence_tight",
-        "inverse_luxalgo_confluence_wide"
+        "inverse_st_atr_vol_breakout",
+        "inverse_st_atr_vol_breakout_tight",
+        "inverse_st_atr_vol_breakout_wide"
+      ]
+    },
+    {
+      "strategy": "extreme_fear",
+      "stats": {
+        "trades": 10,
+        "wr": 30.0,
+        "pnl": -17.61,
+        "avg_pnl": -1.761,
+        "wins": 3,
+        "losses": 7
+      },
+      "mutations_created": [
+        "inverse_extreme_fear",
+        "inverse_extreme_fear_tight",
+        "inverse_extreme_fear_wide"
       ]
     },
     {
@@ -63,22 +79,6 @@
         "inverse_betting-against-beta",
         "inverse_betting-against-beta_tight",
         "inverse_betting-against-beta_wide"
-      ]
-    },
-    {
-      "strategy": "atr_regime_rsi",
-      "stats": {
-        "trades": 29,
-        "wr": 17.2,
-        "pnl": -10.38,
-        "avg_pnl": -0.358,
-        "wins": 5,
-        "losses": 24
-      },
-      "mutations_created": [
-        "inverse_atr_regime_rsi",
-        "inverse_atr_regime_rsi_tight",
-        "inverse_atr_regime_rsi_wide"
       ]
     }
   ],
@@ -122,12 +122,12 @@
     {
       "strategy": "claude_ml_moderate_mut",
       "stats": {
-        "trades": 15,
-        "wr": 73.3,
-        "pnl": 21.35,
-        "avg_pnl": 1.423,
+        "trades": 16,
+        "wr": 68.8,
+        "pnl": 19.53,
+        "avg_pnl": 1.221,
         "wins": 11,
-        "losses": 4
+        "losses": 5
       },
       "mutations_created": [
         "claude_ml_moderate_mut_tight",
@@ -135,24 +135,6 @@
         "claude_ml_moderate_mut_fast",
         "claude_ml_moderate_mut_slow",
         "claude_ml_moderate_mut_aggressive"
-      ]
-    },
-    {
-      "strategy": "st_obv_support_divergence",
-      "stats": {
-        "trades": 61,
-        "wr": 65.6,
-        "pnl": 16.4,
-        "avg_pnl": 0.269,
-        "wins": 40,
-        "losses": 21
-      },
-      "mutations_created": [
-        "st_obv_support_divergence_tight",
-        "st_obv_support_divergence_wide",
-        "st_obv_support_divergence_fast",
-        "st_obv_support_divergence_slow",
-        "st_obv_support_divergence_aggressive"
       ]
     },
     {
@@ -174,8 +156,8 @@
       ]
     }
   ],
-  "mutations_generated": 5,
-  "merged_into_active": 5,
+  "mutations_generated": 15,
+  "merged_into_active": 15,
   "tracker_summary": {
     "tracked_mutations": 13,
     "killed": 5,
@@ -184,6 +166,6 @@
   },
   "mutation_picks_by_category": {
     "loser_inverse": 0,
-    "winner_amplify": 5
+    "winner_amplify": 15
   }
 }
