@@ -1,21 +1,20 @@
 # Continuous Improvement Report
 
-Generated: 2026-04-21T09:14:28.018778+00:00
+Generated: 2026-04-21T09:40:43.357952+00:00
 
 ## Topline
-- Open positions: 69
-- Price coverage: 98.55%
-- Open average PnL: 46.6226%
-- Directional correctness: 66.18%
+- Open positions: 68
+- Price coverage: 97.06%
+- Open average PnL: 44.5493%
+- Directional correctness: 71.21%
 - Regime: CHOPPY
 
 ## Alerts
 - [CRITICAL] PORTFOLIO_DRAWDOWN_BREACH: Paper portfolio derivatives hit 10.15% drawdown
-- [HIGH] PEER_STALE: alpha_engine data is stale (37260.4m old)
-- [HIGH] PEER_STALE: copy_trader_intel data is stale (237.7m old)
-- [HIGH] PEER_STALE: paper_trading data is stale (65553.5m old)
-- [HIGH] STRATEGY_DECAY: ml_enhanced_JTOUSDT_1d_B_lightgbm is a rehabilitation candidate (WR 30.77%, PF 0.194, Sharpe -11.055)
-- [MEDIUM] PEER_DIRECTION_CONFLICT: Peer systems disagree on BNBUSDT ({'LONG': 2, 'SHORT': 3})
+- [HIGH] PEER_STALE: alpha_engine data is stale (37286.7m old)
+- [HIGH] PEER_STALE: copy_trader_intel data is stale (264.0m old)
+- [HIGH] PEER_STALE: paper_trading data is stale (65579.8m old)
+- [MEDIUM] PEER_DIRECTION_CONFLICT: Peer systems disagree on NZDUSD=X ({'LONG': 1, 'SHORT': 2})
 
 ## Recommendations
 - tighten_risk_and_reduce_gross_exposure: Choppy regime or drawdown breach warrants smaller sizing and tighter review cadence.
