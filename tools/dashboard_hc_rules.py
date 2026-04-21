@@ -27,10 +27,10 @@ _EMBEDDED_DEFAULTS: dict[str, Any] = {
     # 2026-04-14: Per-asset-class validated-edge FWD WR + Score floors (3500-pick analysis)
     "forwardWRMinPctCrypto": 40,
     "forwardWRMinPctEquity": 50,
-    "forwardWRMinPctForex": 60,
+    "forwardWRMinPctForex": 55,
     "scoreFloorCrypto": 45,
     "scoreFloorEquity": 45,
-    "scoreFloorForex": 60,
+    "scoreFloorForex": 40,
     "forexRelaxedWRMinPct": 50,  # FOREX auto-relax: used when fwdN < 20 (small sample)
     "confidenceMax": 0.90,
     "confidenceFwdTradesMax": 20,

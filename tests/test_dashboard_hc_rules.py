@@ -236,46 +236,54 @@ def test_gate7b_applies_to_non_forex():
 
 
 def test_per_class_score_floors():
-    """Per-asset-class score floors: CRYPTO >= 55, EQUITY >= 50, FOREX >= 40."""
-    # CRYPTO score=54 fails (floor is 55)
-    assert not passes_high_conviction_pick(_base(score=54, trust_tier="PROVEN"))
-    # CRYPTO score=55 passes
-    assert passes_high_conviction_pick(_base(score=55, trust_tier="PROVEN"))
-    # EQUITY score=49 fails (floor is 50)
+    """Per-asset-class score floors: CRYPTO >= 45, EQUITY >= 45, FOREX >= 40 (hybrid 2026-04-21).
+
+    Pass cases use trust_score=8 to bypass Gate 2 (scoreCompoundFloor=50 + scoreCompoundTrustMin=8)
+    so the test isolates the per-class floor gate rather than tripping Gate 2 first.
+    """
+    # CRYPTO score=44 fails (floor is 45)
     assert not passes_high_conviction_pick(
-        _base(asset_class="EQUITY", score=49, trust_tier="PROVEN")
+        _base(score=44, trust_score=8, trust_tier="PROVEN")
     )
-    # EQUITY score=50 passes
+    # CRYPTO score=45 passes
     assert passes_high_conviction_pick(
-        _base(asset_class="EQUITY", score=50, trust_tier="PROVEN")
+        _base(score=45, trust_score=8, trust_tier="PROVEN")
+    )
+    # EQUITY score=44 fails (floor is 45)
+    assert not passes_high_conviction_pick(
+        _base(asset_class="EQUITY", score=44, trust_score=8, trust_tier="PROVEN")
+    )
+    # EQUITY score=45 passes
+    assert passes_high_conviction_pick(
+        _base(asset_class="EQUITY", score=45, trust_score=8, trust_tier="PROVEN")
     )
     # FOREX score=39 fails (floor is 40)
     assert not passes_high_conviction_pick(
-        _forex_base(score=39, trust_tier="PROVEN")
+        _forex_base(score=39, trust_score=8, trust_tier="PROVEN")
     )
-    # FOREX score=40 passes (needs trust >= 8 to bypass Gate 2: score < 50 + trust < 8)
+    # FOREX score=40 passes
     assert passes_high_conviction_pick(
         _forex_base(score=40, strat_fwd_trades=25, trust_score=8, trust_tier="PROVEN")
     )
 
 
 def test_per_class_fwd_wr_floors():
-    """Per-asset-class FWD WR floors: CRYPTO >= 45%, EQUITY >= 55%, FOREX >= 55%."""
-    # CRYPTO FWD WR=44% fails (floor is 45%)
+    """Per-asset-class FWD WR floors: CRYPTO >= 40%, EQUITY >= 50%, FOREX >= 55% (hybrid 2026-04-21)."""
+    # CRYPTO FWD WR=39% fails (floor is 40%)
     assert not passes_high_conviction_pick(
-        _base(strat_fwd_wr=0.44, trust_tier="PROVEN")
+        _base(strat_fwd_wr=0.39, trust_tier="PROVEN")
     )
-    # CRYPTO FWD WR=45% passes
+    # CRYPTO FWD WR=40% passes
     assert passes_high_conviction_pick(
-        _base(strat_fwd_wr=0.45, trust_tier="PROVEN")
+        _base(strat_fwd_wr=0.40, trust_tier="PROVEN")
     )
-    # EQUITY FWD WR=54% fails (floor is 55%)
+    # EQUITY FWD WR=49% fails (floor is 50%)
     assert not passes_high_conviction_pick(
-        _base(asset_class="EQUITY", strat_fwd_wr=0.54, trust_tier="PROVEN")
+        _base(asset_class="EQUITY", strat_fwd_wr=0.49, trust_tier="PROVEN")
     )
-    # EQUITY FWD WR=55% passes
+    # EQUITY FWD WR=50% passes
     assert passes_high_conviction_pick(
-        _base(asset_class="EQUITY", strat_fwd_wr=0.55, trust_tier="PROVEN")
+        _base(asset_class="EQUITY", strat_fwd_wr=0.50, trust_tier="PROVEN")
     )
 
 
