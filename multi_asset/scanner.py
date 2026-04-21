@@ -253,6 +253,9 @@ NON_CRYPTO_DISTANCE_LIMITS = {
     "etf": {"tp_max_pct": 30.0, "sl_max_pct": 20.0},
     "bond": {"tp_max_pct": 10.0, "sl_max_pct": 5.0},
 }
+ASSET_CLASS_24H_REPORT = PROJECT_ROOT / "audit_dashboard" / "data" / "hourly_asset_class_24h_report.json"
+ASSET_CLASS_MIN_SAMPLE_FOR_GATE = 8
+_ASSET_CLASS_HEALTH_CACHE: dict[str, dict] | None = None
 
 
 # ---------------------------------------------------------------------------
@@ -602,6 +605,73 @@ def _pct_distance(a: float, b: float) -> float:
     return abs(b - a) / abs(a) * 100.0
 
 
+def _category_to_asset_class(category: str) -> str:
+    c = str(category or "").strip().lower()
+    if c in ("stock", "stocks", "equity"):
+        return "EQUITY"
+    if c == "forex":
+        return "FOREX"
+    if c == "commodity":
+        return "COMMODITY"
+    if c == "futures":
+        return "FUTURES"
+    if c == "bond":
+        return "BOND"
+    if c == "etf":
+        return "ETF"
+    return c.upper() if c else "UNKNOWN"
+
+
+def _load_asset_class_health() -> dict[str, dict]:
+    global _ASSET_CLASS_HEALTH_CACHE
+    if _ASSET_CLASS_HEALTH_CACHE is not None:
+        return _ASSET_CLASS_HEALTH_CACHE
+
+    out: dict[str, dict] = {}
+    if not ASSET_CLASS_24H_REPORT.exists():
+        _ASSET_CLASS_HEALTH_CACHE = out
+        return out
+
+    try:
+        with open(ASSET_CLASS_24H_REPORT, encoding="utf-8") as f:
+            payload = json.load(f)
+        rows = payload.get("by_asset_class_24h", [])
+        if isinstance(rows, list):
+            for row in rows:
+                ac = str(row.get("asset_class", "")).upper()
+                if not ac:
+                    continue
+                out[ac] = {
+                    "picks": int(_to_float(row.get("picks")) or 0),
+                    "profit_factor": float(_to_float(row.get("profit_factor")) or 0.0),
+                    "win_rate_pct": float(_to_float(row.get("win_rate_pct")) or 0.0),
+                }
+    except (OSError, json.JSONDecodeError, TypeError, ValueError):
+        out = {}
+
+    _ASSET_CLASS_HEALTH_CACHE = out
+    return out
+
+
+def _asset_class_health_issue(category: str) -> str | None:
+    ac = _category_to_asset_class(category)
+    if ac in ("CRYPTO", "MEME", "UNKNOWN"):
+        return None
+    health = _load_asset_class_health().get(ac)
+    if not health:
+        return None
+    picks = int(health.get("picks", 0) or 0)
+    if picks < ASSET_CLASS_MIN_SAMPLE_FOR_GATE:
+        return None
+    pf = float(health.get("profit_factor", 0.0) or 0.0)
+    wr = float(health.get("win_rate_pct", 0.0) or 0.0)
+    if pf < 0.8 and wr < 40.0:
+        return "asset_class_24h_degraded"
+    if pf < 1.0:
+        return "asset_class_24h_pf_below_1"
+    return None
+
+
 def _validate_non_crypto_signal_quality(sig: dict) -> list[str]:
     """
     Validate pre-entry quality for non-crypto signals.
@@ -657,6 +727,10 @@ def _validate_non_crypto_signal_quality(sig: dict) -> list[str]:
     if limits and sl and sl > 0:
         if _pct_distance(entry, sl) > limits["sl_max_pct"]:
             issues.append("sl_too_far")
+
+    health_issue = _asset_class_health_issue(category)
+    if health_issue:
+        issues.append(health_issue)
 
     return issues
 

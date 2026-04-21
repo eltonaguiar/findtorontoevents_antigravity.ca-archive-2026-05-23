@@ -152,6 +152,16 @@ HYRO_DEFAULTS = {
     "max_age_hours": 48,
 }
 
+HYRO_EDGE_GUARD_DEFAULTS = {
+    "trust_min": 3,
+    "score_min": 50,
+    "short_trust_min": 5,
+    "short_score_min": 60,
+    "min_crypto_pf": 1.0,
+    "min_crypto_wr_pct": 45.0,
+    "min_crypto_sample": 25,
+}
+
 BYBIT_USDT_SYMBOLS = {
     "BTCUSDT", "ETHUSDT", "SOLUSDT", "BNBUSDT", "XRPUSDT",
     "DOGEUSDT", "ADAUSDT", "AVAXUSDT", "LINKUSDT", "DOTUSDT",
@@ -188,7 +198,46 @@ def fetch_dashboard(source: str | None) -> dict:
         sys.exit(1)
 
 
-def is_hyro_compatible(pick: dict) -> tuple[bool, str]:
+def _derive_hyro_edge_thresholds(dashboard_data: dict) -> dict:
+    """Derive dynamic edge guard thresholds from dashboard crypto performance."""
+    thresholds = dict(HYRO_EDGE_GUARD_DEFAULTS)
+    profile = "normal"
+    crypto = {}
+    perf = dashboard_data.get("performance", {}) if isinstance(dashboard_data, dict) else {}
+    by_asset = perf.get("by_asset_class", {}) if isinstance(perf, dict) else {}
+    if isinstance(by_asset, dict):
+        crypto = by_asset.get("crypto") or by_asset.get("CRYPTO") or {}
+    if not isinstance(crypto, dict):
+        crypto = {}
+
+    pf = _to_float_safe(crypto.get("profit_factor"), 0.0)
+    wr = _to_float_safe(
+        crypto.get("wr", crypto.get("win_rate_pct", crypto.get("win_rate", 0.0))), 0.0
+    )
+    sample = int(_to_float_safe(crypto.get("closed", crypto.get("picks", 0)), 0.0))
+    if wr <= 1.0:
+        wr *= 100.0
+
+    if sample >= thresholds["min_crypto_sample"] and (
+        pf < thresholds["min_crypto_pf"] or wr < thresholds["min_crypto_wr_pct"]
+    ):
+        profile = "recovery"
+        thresholds.update({
+            "trust_min": 4,
+            "score_min": 60,
+            "short_trust_min": 6,
+            "short_score_min": 70,
+        })
+
+    thresholds["profile"] = profile
+    thresholds["crypto_pf"] = round(pf, 4)
+    thresholds["crypto_wr_pct"] = round(wr, 2)
+    thresholds["crypto_sample"] = sample
+    return thresholds
+
+
+def is_hyro_compatible(pick: dict, edge_thresholds: dict | None = None) -> tuple[bool, str]:
+    edge_thresholds = edge_thresholds or HYRO_EDGE_GUARD_DEFAULTS
     if pick.get("asset_class") != "CRYPTO":
         return False, "not CRYPTO"
 
@@ -240,17 +289,30 @@ def is_hyro_compatible(pick: dict) -> tuple[bool, str]:
     _trust = float(pick.get("trust_score") or 0)
     _score = float(pick.get("score") or 0)
 
-    if _trust < 3:
-        return False, f"trust_score {_trust:.0f} < 3 (compound edge filter)"
+    trust_min = int(edge_thresholds.get("trust_min", HYRO_EDGE_GUARD_DEFAULTS["trust_min"]))
+    score_min = int(edge_thresholds.get("score_min", HYRO_EDGE_GUARD_DEFAULTS["score_min"]))
+    short_trust_min = int(
+        edge_thresholds.get("short_trust_min", HYRO_EDGE_GUARD_DEFAULTS["short_trust_min"])
+    )
+    short_score_min = int(
+        edge_thresholds.get("short_score_min", HYRO_EDGE_GUARD_DEFAULTS["short_score_min"])
+    )
+    profile = edge_thresholds.get("profile", "normal")
 
-    if _score < 50:
-        return False, f"score {_score:.0f} < 50 (compound edge filter)"
+    if _trust < trust_min:
+        return False, f"trust_score {_trust:.0f} < {trust_min} (compound edge filter/{profile})"
+
+    if _score < score_min:
+        return False, f"score {_score:.0f} < {score_min} (compound edge filter/{profile})"
 
     if _direction == "SHORT":
         # SHORT crypto picks have PF=1.08 vs LONG PF=1.57 on definitive exits.
         # For prop challenge safety, require higher bar for shorts.
-        if _trust < 5 or _score < 60:
-            return False, f"SHORT requires trust>=5 AND score>=60 (got trust={_trust:.0f}, score={_score:.0f})"
+        if _trust < short_trust_min or _score < short_score_min:
+            return False, (
+                f"SHORT requires trust>={short_trust_min} AND score>={short_score_min} "
+                f"(got trust={_trust:.0f}, score={_score:.0f})"
+            )
 
     return True, "passed"
 
@@ -357,12 +419,13 @@ def filter_and_score(dashboard_data: dict, args: argparse.Namespace) -> tuple[li
     max_risk_usdt = account_size * HYRO_DEFAULTS["max_risk_pct"] / 100
     daily_remaining = account_size * HYRO_DEFAULTS["max_daily_loss_pct"] / 100 - daily_used
     overall_remaining = account_size * HYRO_DEFAULTS["max_overall_loss_pct"] / 100 - overall_used
+    edge_thresholds = _derive_hyro_edge_thresholds(dashboard_data)
 
     results: list[dict] = []
     rejected: list[dict] = []
 
     for pick in picks:
-        compatible, reason = is_hyro_compatible(pick)
+        compatible, reason = is_hyro_compatible(pick, edge_thresholds=edge_thresholds)
         if not compatible:
             rejected.append({"symbol": pick.get("symbol"), "reason": reason})
             continue

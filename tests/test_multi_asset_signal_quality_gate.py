@@ -1,5 +1,6 @@
 """Unit tests for multi-asset non-crypto signal quality gate."""
 
+from multi_asset import scanner as mas
 from multi_asset.scanner import _apply_non_crypto_quality_gate
 
 
@@ -48,3 +49,15 @@ def test_quality_gate_skips_crypto_signals():
     kept, rejected = _apply_non_crypto_quality_gate(signals)
     assert len(kept) == 1
     assert rejected == {}
+
+
+def test_quality_gate_blocks_degraded_asset_class(monkeypatch):
+    monkeypatch.setattr(
+        mas,
+        "_ASSET_CLASS_HEALTH_CACHE",
+        {"COMMODITY": {"picks": 32, "profit_factor": 0.7, "win_rate_pct": 35.0}},
+    )
+    signals = [_signal(symbol="CL=F", category="commodity", confidence=0.9, risk_reward=2.2)]
+    kept, rejected = _apply_non_crypto_quality_gate(signals)
+    assert kept == []
+    assert rejected.get("asset_class_24h_degraded", 0) == 1

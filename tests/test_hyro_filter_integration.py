@@ -287,3 +287,57 @@ def test_hyro_filter_preserves_open_trade_state_from_merge_base(seeded_dashboard
     if captured.out and "{" in captured.out:
         stdout_out = json.loads(captured.out[captured.out.index("{"):])
         assert stdout_out.get("account_snapshot", {}).get("journal_open_trade_count", 0) >= 1
+
+
+def test_hyro_edge_thresholds_switch_to_recovery_profile():
+    import tools.hyro_filter_from_dashboard as hf
+
+    dashboard = {
+        "performance": {
+            "by_asset_class": {
+                "crypto": {"profit_factor": 0.84, "wr": 39.5, "closed": 120}
+            }
+        }
+    }
+    thresholds = hf._derive_hyro_edge_thresholds(dashboard)
+    assert thresholds["profile"] == "recovery"
+    assert thresholds["trust_min"] == 4
+    assert thresholds["score_min"] == 60
+    assert thresholds["short_trust_min"] == 6
+    assert thresholds["short_score_min"] == 70
+
+
+def test_hyro_recovery_profile_rejects_underpowered_compound_edge():
+    import tools.hyro_filter_from_dashboard as hf
+
+    thresholds = {
+        "trust_min": 4,
+        "score_min": 60,
+        "short_trust_min": 6,
+        "short_score_min": 70,
+        "profile": "recovery",
+    }
+    weak = {
+        "asset_class": "CRYPTO",
+        "symbol": "BTCUSDT",
+        "entry_price": 100.0,
+        "stop_loss": 98.0,
+        "take_profit": 104.0,
+        "paper_trade": False,
+        "rr_ratio": 2.0,
+        "ml_score": 0.8,
+        "confidence": 0.8,
+        "age_hours": 1.0,
+        "direction": "LONG",
+        "trust_score": 3,
+        "score": 60,
+    }
+    ok, reason = hf.is_hyro_compatible(weak, edge_thresholds=thresholds)
+    assert not ok
+    assert "trust_score" in reason
+
+    strong = dict(weak)
+    strong["trust_score"] = 4
+    ok, reason = hf.is_hyro_compatible(strong, edge_thresholds=thresholds)
+    assert ok is True
+    assert reason == "passed"
