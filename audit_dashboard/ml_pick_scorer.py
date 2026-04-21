@@ -19,6 +19,14 @@ from pathlib import Path
 
 META_MODEL_PATH = Path("data/meta_model_weights.json")
 
+# HF Quant Scorer integration (optional, fails gracefully)
+try:
+    from audit_dashboard.hf_quant_scorer import HFQuantScorer
+    _HAS_HF_SCORER = True
+except Exception:
+    _HAS_HF_SCORER = False
+    HFQuantScorer = None  # type: ignore[misc,assignment]
+
 PROVEN_STRATS = {
     'crypto_rsi_whaleconfirmed_v1', 'funding_momentum', 'crypto_keltner_compression_expansion',
     'crypto_vwap_deviation_reversion_vol', 'multi_period_rsi_confluence', 'drawdown_recovery_rsi'
@@ -92,16 +100,25 @@ def main(input_path, output_path):
         picks = picks.get('picks', [])
     
     enhanced = [enhance_pick(p, model) for p in picks]
-    enhanced.sort(key=lambda p: p['enhanced_score'], reverse=True)
+    
+    # Layer HF quant scoring on top if available
+    if _HAS_HF_SCORER and HFQuantScorer is not None:
+        hf_scorer = HFQuantScorer()
+        enhanced = hf_scorer.score_batch(enhanced)
+        # Sort by HF score if present, otherwise fallback to enhanced_score
+        enhanced.sort(key=lambda p: p.get('hf_score', p['enhanced_score']), reverse=True)
+        print(f"🔬 HF Quant Scorer applied to {len(enhanced)} picks")
+    else:
+        enhanced.sort(key=lambda p: p['enhanced_score'], reverse=True)
     
     with open(output_path, 'w') as f:
-        json.dump(enhanced, f, indent=2)
+        json.dump(enhanced, f, indent=2, default=str)
     
     print(f"✅ Enhanced {len(enhanced)} picks → {output_path}")
     print("\n🔥 TOP 5 CRYPTO PICKS (ML-enhanced):")
     crypto_top = [p for p in enhanced[:10] if 'USDT' in p.get('symbol', '')]
     for i, p in enumerate(crypto_top[:5], 1):
-        print(f"  {i}. {p['symbol']} ({p['direction']}) | Enhanced: {p['enhanced_score']} | ML Prob: {p['ml_meta_prob']} | Skyrocket: {p['skyrocket_potential']}")
+        print(f"  {i}. {p['symbol']} ({p['direction']}) | Enhanced: {p.get('enhanced_score', 'N/A')} | HF: {p.get('hf_score', 'N/A')} | ML Prob: {p['ml_meta_prob']} | Skyrocket: {p['skyrocket_potential']}")
 
 if __name__ == '__main__':
     input_file = "data/ag_top_picks.json"
