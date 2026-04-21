@@ -1,15 +1,30 @@
 {
-  "timestamp": "2026-04-21T11:18:54.932008+00:00",
+  "timestamp": "2026-04-21T15:22:27.187085+00:00",
   "modules_run": 4,
-  "modules_ok": 1,
-  "modules_failed": 3,
-  "alerts": [],
-  "alert_count": 0,
+  "modules_ok": 3,
+  "modules_failed": 1,
+  "alerts": [
+    {
+      "level": "WARNING",
+      "metric": "loss_streak",
+      "value": 118,
+      "threshold": 12,
+      "message": "Loss streak of 118 trades (threshold: 12)"
+    },
+    {
+      "level": "WARNING",
+      "metric": "scorecard_grade",
+      "value": "D",
+      "threshold": "D",
+      "message": "Institutional scorecard grade D at or below D"
+    }
+  ],
+  "alert_count": 2,
   "critical_alerts": 0,
   "module_status": {
     "institutional_metrics": "ok",
-    "drawdown_tracker": "error",
+    "drawdown_tracker": "ok",
     "overfit_validator": "error",
-    "scorecard": "error"
+    "scorecard": "ok"
   }
 }
