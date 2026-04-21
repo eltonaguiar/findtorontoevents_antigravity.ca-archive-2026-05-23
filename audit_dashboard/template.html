@@ -4790,7 +4790,7 @@ function renderNonCryptoPanel() {
       // Compute profit factor
       var grossWins = catClosed.reduce(function(s,p){ var pnl = getResolvedTradePnl(p); return pnl > 0 ? s + pnl : s; }, 0);
       var grossLosses = Math.abs(catClosed.reduce(function(s,p){ var pnl = getResolvedTradePnl(p); return pnl < 0 ? s + pnl : s; }, 0));
-      var profitFactor = grossLosses > 0 ? (grossWins / grossLosses) : (grossWins > 0 ? 999 : 0);
+      var profitFactor = grossLosses > 0 ? (grossWins / grossLosses) : (grossWins > 0 ? 99.9 : 0);
       var pfColor = profitFactor >= 1.5 ? 'var(--green)' : profitFactor >= 1.0 ? 'var(--yellow)' : 'var(--red)';
 
       // Find top strategy. Require min 5 closed trades so a 1W/0L lucky strategy
@@ -4888,10 +4888,15 @@ function renderNonCryptoPanel() {
 
   // Use server-computed aggregate stats (from full resolved_closed, not capped arrays)
   var ncResolved, ncWr, ncPnl, ncActiveTotal, ncClosedTotal;
-  if (_NC_EXCLUDE_KILLED) {
+  var _recentN_NC_Agg = Number(_PERF_RECENT_N) || 0;
+  if (_NC_EXCLUDE_KILLED || _recentN_NC_Agg > 0) {
     var ncWins = 0, ncLosses = 0, ncFlat = 0;
     ncPnl = 0;
-    closedPicks.forEach(function(p) {
+    var aggClosed = closedPicks;
+    if (_recentN_NC_Agg > 0) {
+      aggClosed = _applyRecentN(aggClosed, _recentN_NC_Agg);
+    }
+    aggClosed.forEach(function(p) {
       if (!isNonCryptoPickUnified(p)) return;
       var ac = String(p.asset_class || p.category || '').toUpperCase();
       if (ac === 'CRYPTO' || ac === 'SPORTS') return;
@@ -5008,10 +5013,10 @@ function _cryptoScoreBucket(p) {
     p.ml_composite_score != null ? p.ml_composite_score :
     0
   );
-  if (s >= 70) return 'S-Tier (70+)';
-  if (s >= 55) return 'A-Tier (55-70)';
-  if (s >= 40) return 'B-Tier (40-55)';
-  return 'C-Tier (<40)';
+  if (s >= 70) return 'Score band S (70+)';
+  if (s >= 55) return 'Score band A (55-70)';
+  if (s >= 40) return 'Score band B (40-55)';
+  return 'Score band C (<40)';
 }
 
 function renderCryptoPanel() {
@@ -5151,9 +5156,9 @@ function renderCryptoPanel() {
 
     var grossWins = catClosed.reduce(function(s, p) { var pv = Number(p.pnl_pct || 0); return pv > 0 ? s + pv : s; }, 0);
     var grossLosses = Math.abs(catClosed.reduce(function(s, p) { var pv = Number(p.pnl_pct || 0); return pv < 0 ? s + pv : s; }, 0));
-    var pf = grossLosses > 0 ? grossWins / grossLosses : (grossWins > 0 ? 999 : 0);
+    var pf = grossLosses > 0 ? grossWins / grossLosses : (grossWins > 0 ? 99.9 : 0);
     var pfColor = pf >= 1.5 ? 'var(--green)' : pf >= 1.0 ? 'var(--yellow)' : 'var(--red)';
-    var pfDisplay = pf >= 999 ? '∞' : fmt(pf, 2);
+    var pfDisplay = grossLosses > 0 ? fmt(pf, 2) : (grossWins > 0 ? 'n/a (no losses)' : fmt(pf, 2));
 
     cardsHtml += '<div class="nc-card" style="border-color:' + cat.borderColor + '">';
     cardsHtml += '<div class="nc-header">';
@@ -11475,15 +11480,16 @@ function passesValidatedEdgePerClass(p) {
   var eqFwdWr = (Number(_hcP.forwardWRMinPctEquity) || 55) / 100;
   var eqScore = Number(_hcP.scoreFloorEquity) || 50;
   var fxScore = Number(_hcP.scoreFloorForex) || 40;
-  if (ac === 'CRYPTO')    return fwdWr >= cryptoFwdWr && score >= cryptoScore && trust >= 3;  // 2026-04-15: FWD+Score combo lifts WR from ~41% to 60%
-  if (ac === 'EQUITY')    return fwdWr >= eqFwdWr && score >= eqScore && trust >= 3;  // 2026-04-15: FWD WR gate isolates 69% WR cohort
+  var trustFloor = (ac === 'CRYPTO') ? (Number(_hcP.trustScoreMinCrypto) || 6) : (Number(_hcP.trustScoreMinOther) || 5);
+  if (ac === 'CRYPTO')    return fwdWr >= cryptoFwdWr && score >= cryptoScore && trust >= trustFloor;  // 2026-04-15: FWD+Score combo lifts WR from ~41% to 60%
+  if (ac === 'EQUITY')    return fwdWr >= eqFwdWr && score >= eqScore && trust >= trustFloor;  // 2026-04-15: FWD WR gate isolates 69% WR cohort
   // FOREX auto-relax: if fwdN < 20 (small sample), relax FWD WR from 55% to 50%
   if (ac === 'FOREX') {
     var fwdN = parseInt(String(p.strat_fwd_trades != null ? p.strat_fwd_trades : p.forward_trades || 0), 10) || 0;
     var forexNormalWR = (Number(_hcP.forwardWRMinPctForex) || 55) / 100;
     var forexRelaxedWR = (Number(_hcP.forexRelaxedWRMinPct) || 50) / 100;
     var forexWRFloor = fwdN < 20 ? forexRelaxedWR : forexNormalWR;
-    return fwdWr >= forexWRFloor && score >= fxScore;
+    return fwdWr >= forexWRFloor && score >= fxScore && trust >= trustFloor;
   }
   // COMMODITY, BOND, ETF, FUTURES: reject from High Conviction view — either
   // weak (inconclusive), nodata, or dead. Shown in explainer so user knows why.
