@@ -1,41 +1,30 @@
 {
-  "generated_at": "2026-04-21T00:54:58.248096+00:00",
+  "generated_at": "2026-04-21T01:43:58.404126+00:00",
   "metrics": {
-    "total_non_crypto": 78,
+    "total_non_crypto": 71,
     "flagged_count": 3,
-    "pass_count": 73,
-    "pass_rate": 93.6,
-    "avg_confidence": 0.654,
-    "avg_risk_reward": 1.39,
+    "pass_count": 68,
+    "pass_rate": 95.8,
+    "avg_confidence": 0.661,
+    "avg_risk_reward": 1.43,
     "direction_balance": {
       "long": 33,
-      "short": 41,
-      "ratio": "33L/41S",
-      "pct_long": 42.3
+      "short": 34,
+      "ratio": "33L/34S",
+      "pct_long": 46.5
     },
     "freshness_hours": 0.0,
     "coverage": {
-      "equity": 13,
-      "stocks": 4,
-      "forex": 43,
-      "commodity": 17,
+      "equity": 12,
+      "stocks": 6,
+      "forex": 36,
+      "commodity": 16,
       "bond": 1
     }
   },
   "flagged_picks": [
     {
-      "id": "multi_asset_stocks_rsi2_pullback::JNJ::2026-04-20_2022",
-      "symbol": "JNJ",
-      "category": "equity",
-      "strategy": "stocks_rsi2_pullback",
-      "direction": "LONG",
-      "issues": [
-        "confidence 0.40 < 0.50 minimum",
-        "SL distance 99.9% exceeds equity max 20.0%"
-      ]
-    },
-    {
-      "id": "multi_asset_cot_positioning::CL=F::2026-04-21_0054",
+      "id": "multi_asset_cot_positioning::CL=F::2026-04-21_0143",
       "symbol": "CL=F",
       "category": "commodity",
       "strategy": "cot_positioning",
@@ -46,13 +35,25 @@
       ]
     },
     {
-      "id": "multi_asset_futures_bb_mean_reversion::CT=F::2026-04-21_0054",
+      "id": "multi_asset_futures_bb_mean_reversion::CT=F::2026-04-21_0143",
       "symbol": "CT=F",
       "category": "commodity",
       "strategy": "futures_bb_mean_reversion",
       "direction": "SHORT",
       "issues": [
         "confidence 0.12 < 0.50 minimum"
+      ]
+    },
+    {
+      "id": "multi_asset_forex_rsi2_mean_reversion::USDCAD=X::2026-04-20_2150",
+      "symbol": "USDCAD=X",
+      "category": "forex",
+      "strategy": "forex_rsi2_mean_reversion",
+      "direction": "LONG",
+      "issues": [
+        "confidence 0.40 < 0.50 minimum",
+        "TP distance 5.6% exceeds forex max 5.0%",
+        "SL distance 3.4% exceeds forex max 3.0%"
       ]
     }
   ],
