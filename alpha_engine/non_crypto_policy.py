@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import json
+import math
 import os
 from datetime import datetime, timezone
 from pathlib import Path
@@ -637,3 +638,168 @@ def evaluate_non_crypto_candidate(candidate: dict[str, Any], *, context: str = "
         "strategy": strategy,
         "reason": "approved_non_crypto_strategy",
     }
+
+
+# ── Pre-emission gates (Phase 1 rollout) ──────────────────────────────────────
+# Audit on 3500 closed picks (2026-04-20) showed:
+#   - 60% of forex picks force-close flat (TP/SL never hit) because they were
+#     emitted outside the London/NY liquid window — sit dead until hold window
+#     expires.
+#   - 65% of commodity picks show the same pattern because TP distances
+#     (avg 5.47%) vastly exceed realistic ATR-walk for the hold window
+#     (avg max reach 0.72% at 24h).
+#
+# Shipped as two env-togglable gates so ops can flip them independently based
+# on observed per-source rejection rates.
+
+# Per-asset-class ATR fallback (percent of price) used when the pick dict does
+# not carry an ATR estimate. These are rough daily-ATR averages based on 12mo
+# history as of 2026-04-21; intentionally conservative.
+_ATR_PCT_DEFAULTS: dict[str, float] = {
+    "FOREX": 0.50,
+    "COMMODITY": 1.20,
+    "EQUITY": 1.80,
+    "ETF": 1.20,
+    "BOND": 0.40,
+}
+
+
+def passes_fx_session_gate(
+    pick: dict[str, Any],
+    now_utc: Optional[datetime] = None,
+) -> tuple[bool, str]:
+    """Block FOREX picks emitted outside the London/NY liquid window [07, 21] UTC.
+
+    Asian-session forex has 30-40% of the tick volume of London/NY; picks
+    emitted in that window tend to sit dead until the session expires and
+    close flat.
+
+    Env: ``FX_SESSION_GATE`` (default ``"1"`` / ON). Set to ``"0"`` to disable.
+
+    Returns ``(True, "")`` to emit, ``(False, reason)`` to block. The reason
+    string starts with ``"fx_session_gate:"`` so rejections group cleanly in
+    counters at call sites.
+    """
+    if os.environ.get("FX_SESSION_GATE", "1") != "1":
+        return True, ""
+
+    asset_class = str(pick.get("asset_class") or "").upper()
+    if asset_class != "FOREX":
+        return True, ""
+
+    if now_utc is None:
+        now_utc = datetime.now(timezone.utc)
+    elif now_utc.tzinfo is None:
+        now_utc = now_utc.replace(tzinfo=timezone.utc)
+
+    hour = now_utc.hour
+    if 7 <= hour <= 21:
+        return True, ""
+
+    return (
+        False,
+        f"fx_session_gate: outside 07-21 UTC liquid window (hour={hour})",
+    )
+
+
+def passes_atr_reachability_gate(pick: dict[str, Any]) -> tuple[bool, str]:
+    """Block non-crypto picks whose TP distance exceeds a heuristic ATR reach.
+
+    Heuristic: ``max_reachable = 0.6 * atr_pct * sqrt(hold_hours / 24)``.
+    If ``tp_dist_pct`` exceeds that, the TP is unlikely to be hit within the
+    hold window and the pick will force-close flat at expiry.
+
+    Env: ``ATR_REACH_GATE`` (default ``"0"`` / OFF). Set to ``"1"`` to enable.
+
+    Shipped OFF initially because audit data (2026-04-21, 3500 closed picks)
+    showed average commodity TP distance at 5.47% vs max reach 0.72% at the
+    default 24h hold window — turning the gate ON at default would block
+    roughly 80% of commodity picks before upstream strategies get a chance
+    to tighten their TPs. Flip ON after observing per-source rejection-rate
+    counters in a dry run and adjusting ``_ATR_PCT_DEFAULTS`` / the 0.6
+    multiplier / strategy-side TP math.
+
+    CRYPTO picks pass through unconditionally (this is a non-crypto gate).
+    Missing fields fail-open: if entry/tp/hold/atr cannot be resolved, the
+    pick emits.
+
+    Returns ``(True, "")`` to emit, ``(False, reason)`` to block. The reason
+    string starts with ``"atr_reachability_gate:"`` so rejections group cleanly
+    in counters at call sites.
+    """
+    if os.environ.get("ATR_REACH_GATE", "0") != "1":
+        return True, ""
+
+    asset_class = str(pick.get("asset_class") or "").upper()
+    if asset_class == "CRYPTO":
+        return True, ""
+
+    entry = _to_float(pick.get("entry_price"))
+    tp = _to_float(pick.get("take_profit"))
+    if tp <= 0:
+        tp = _to_float(pick.get("tp_price"))
+    sl = _to_float(pick.get("stop_loss"))
+    if sl <= 0:
+        sl = _to_float(pick.get("sl_price"))
+
+    hold_hours = _to_float(pick.get("hold_window_hours"))
+    if hold_hours <= 0:
+        max_hold_days = _to_float(pick.get("max_hold_days"))
+        if max_hold_days > 0:
+            hold_hours = max_hold_days * 24.0
+
+    if entry <= 0 or tp <= 0 or sl <= 0 or hold_hours <= 0:
+        # Fail-open: no way to evaluate without all four inputs.
+        return True, ""
+
+    atr_pct = _to_float(pick.get("atr_pct"))
+    if atr_pct <= 0:
+        # Fall back to absolute-ATR fields, convert to percent of entry.
+        for key in ("atr_14", "atr", "atr_at_entry"):
+            raw = _to_float(pick.get(key))
+            if raw > 0:
+                # If the value is already small (< 5), assume it's absolute
+                # price units and convert; if it's already in percent terms
+                # (>= 5 on a forex pair is impossible → clearly percent), use
+                # as-is.
+                # Forex/bond/commodity raw ATRs are < 5 price units almost
+                # always, so the heuristic below is safe.
+                if raw < entry:
+                    atr_pct = raw / entry * 100.0
+                else:
+                    atr_pct = raw
+                break
+    if atr_pct <= 0:
+        atr_pct = _ATR_PCT_DEFAULTS.get(asset_class, 1.00)
+
+    tp_dist_pct = abs(tp - entry) / entry * 100.0
+    max_reachable = 0.6 * atr_pct * math.sqrt(hold_hours / 24.0)
+
+    if tp_dist_pct > max_reachable:
+        return (
+            False,
+            (
+                f"atr_reachability_gate: tp_dist={tp_dist_pct:.2f}% "
+                f"> max_reachable={max_reachable:.2f}% "
+                f"given atr={atr_pct:.2f}% and hold={hold_hours:.0f}h"
+            ),
+        )
+
+    return True, ""
+
+
+def passes_non_crypto_policy(pick: dict[str, Any]) -> tuple[bool, str]:
+    """Compose all pre-emission non-crypto gates. Returns first failure.
+
+    Call sites should invoke this immediately before appending a pick to its
+    output list. On ``(False, reason)``, skip emission and increment a counter
+    keyed by the reason prefix (``fx_session_gate`` / ``atr_reachability_gate``)
+    so rejection causes group cleanly in logs.
+    """
+    ok, reason = passes_fx_session_gate(pick)
+    if not ok:
+        return False, reason
+    ok, reason = passes_atr_reachability_gate(pick)
+    if not ok:
+        return False, reason
+    return True, ""

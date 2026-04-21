@@ -1025,7 +1025,14 @@ def commodity_tsmom_12m(data: dict[str, pd.DataFrame]) -> list[dict]:
 
 def collect_commodity_signals(data: dict[str, pd.DataFrame]) -> list[dict]:
     """Run all commodity strategies and return combined signals."""
-    all_signals = []
+    # Defensive import of pre-emission policy gates. Fail-open if broken.
+    try:
+        from alpha_engine.non_crypto_policy import passes_non_crypto_policy
+        _policy_available = True
+    except Exception:
+        _policy_available = False
+
+    all_signals: list[dict] = []
     strategies = [
         seasonal_momentum, gold_safe_haven, oil_inventory_momentum,
         metals_mean_reversion, agricultural_spread, energy_momentum_breakout,
@@ -1035,9 +1042,28 @@ def collect_commodity_signals(data: dict[str, pd.DataFrame]) -> list[dict]:
     for func in strategies:
         try:
             signals = func(data)
-            all_signals.extend(signals)
         except Exception as e:
             print(f"  [WARN] {func.__name__} failed: {e}")
+            continue
+
+        for sig in signals:
+            # Emissions here only carry `category='commodity'`; inject the
+            # uppercase `asset_class` the policy gate expects.
+            if not sig.get("asset_class"):
+                sig["asset_class"] = "COMMODITY"
+
+            if _policy_available:
+                try:
+                    ok, reason = passes_non_crypto_policy(sig)
+                    if not ok:
+                        print(f"  [POLICY] Blocked {sig.get('symbol')} "
+                              f"via {func.__name__}: {reason}")
+                        continue
+                except Exception:
+                    # Fail-open on unexpected gate errors.
+                    pass
+
+            all_signals.append(sig)
     return all_signals
 
 

@@ -922,6 +922,14 @@ def scan_forex(symbols: dict, data: dict[str, pd.DataFrame],
     Returns:
         list of signal dicts in scanner.py pick format
     """
+    # Defensive import of pre-emission policy gates.
+    # Fail-open if the policy module is missing/broken.
+    try:
+        from alpha_engine.non_crypto_policy import passes_non_crypto_policy
+        _policy_available = True
+    except Exception:
+        _policy_available = False
+
     all_signals = []
     now_iso = datetime.now(timezone.utc).isoformat()
     today = datetime.now(timezone.utc).strftime("%Y-%m-%d")
@@ -971,6 +979,17 @@ def scan_forex(symbols: dict, data: dict[str, pd.DataFrame],
                         tp_dist = abs(sig["take_profit"] - sig["entry_price"])
                         sl_dist = abs(sig["stop_loss"] - sig["entry_price"])
                         sig["risk_reward"] = round(tp_dist / sl_dist, 2) if sl_dist > 0 else 1.0
+
+                    # Pre-emission policy gates (FX session / ATR reachability).
+                    if _policy_available:
+                        try:
+                            ok, reason = passes_non_crypto_policy(sig)
+                            if not ok:
+                                print(f"    [POLICY] Blocked {symbol} {sig.get('direction')} "
+                                      f"via {strat_name}: {reason}")
+                                continue
+                        except Exception:
+                            pass
 
                     all_signals.append(sig)
 
