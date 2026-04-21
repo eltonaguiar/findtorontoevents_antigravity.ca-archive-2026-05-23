@@ -125,3 +125,7 @@ node tools/hc_csv_backtest.js tools/fixtures/sample_hc_picks.csv
 ```
 
 Full narrative for 2026-04-09 changes: **`docs/RECENT.MD`**.
+
+python tools/audit_pick_schema.py
+python tools/hc_rolling_impact.py
+

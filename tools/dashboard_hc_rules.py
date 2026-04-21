@@ -20,17 +20,17 @@ _EMBEDDED_DEFAULTS: dict[str, Any] = {
     "scoreCompoundFloor": 50,
     "scoreCompoundTrustMin": 8,
     "trustTierBlacklist": ["SANDBOX", "UNPROVEN", "PROBATION", "DEMOTED"],
-    "trustScoreMinCrypto": 6,
+    "trustScoreMinCrypto": 4,
     "trustScoreMinOther": 5,
     "forwardTradesMin": 5,
     "forwardWRMinPct": 55,
     # 2026-04-14: Per-asset-class validated-edge FWD WR + Score floors (3500-pick analysis)
-    "forwardWRMinPctCrypto": 45,
-    "forwardWRMinPctEquity": 55,
-    "forwardWRMinPctForex": 55,
-    "scoreFloorCrypto": 55,
+    "forwardWRMinPctCrypto": 40,
+    "forwardWRMinPctEquity": 50,
+    "forwardWRMinPctForex": 60,
+    "scoreFloorCrypto": 45,
     "scoreFloorEquity": 50,
-    "scoreFloorForex": 40,
+    "scoreFloorForex": 60,
     "forexRelaxedWRMinPct": 50,  # FOREX auto-relax: used when fwdN < 20 (small sample)
     "confidenceMax": 0.90,
     "confidenceFwdTradesMax": 20,
@@ -68,7 +68,7 @@ _EMBEDDED_DEFAULTS: dict[str, Any] = {
             "copy_trader_consensus",
         ],
         "ai_challenge": [
-            "ai_challenge_antigravity", "ai_challenge_grok", "ai_challenge_mercury",
+            "ai_challenge_predictable", "ai_challenge_scanner",
             "claude_gainer_st", "chatgpt_combined", "kimi_riseoftheclaw",
         ],
         "fundamentals": [
@@ -256,9 +256,9 @@ def evaluate_hc_gates_1_to_9(
     # 2026-04-14: Per-asset-class validated-edge FWD WR + Score floors
     # Class-specific floor replaces generic forwardWRMinPct (generic is fallback for unlisted classes)
     fwd_floor_ac = (
-        params.get("forwardWRMinPctCrypto", 45) if asset_class == "CRYPTO"
-        else params.get("forwardWRMinPctEquity", 55) if asset_class == "EQUITY"
-        else params.get("forwardWRMinPctForex", 55) if asset_class == "FOREX"
+        params.get("forwardWRMinPctCrypto", 40) if asset_class == "CRYPTO"
+        else params.get("forwardWRMinPctEquity", 50) if asset_class == "EQUITY"
+        else params.get("forwardWRMinPctForex", 60) if asset_class == "FOREX"
         else params.get("forwardWRMinPct", 55)
     )
     # FOREX auto-relax: if fwdN < 20 (small sample), relax FWD WR floor from 55% to 50%
@@ -269,9 +269,9 @@ def evaluate_hc_gates_1_to_9(
         return False
 
     score_floor_ac = (
-        params.get("scoreFloorCrypto", 55) if asset_class == "CRYPTO"
+        params.get("scoreFloorCrypto", 45) if asset_class == "CRYPTO"
         else params.get("scoreFloorEquity", 50) if asset_class == "EQUITY"
-        else params.get("scoreFloorForex", 40) if asset_class == "FOREX"
+        else params.get("scoreFloorForex", 60) if asset_class == "FOREX"
         else params.get("scoreCompoundFloor", 50)
     )
     if sc < score_floor_ac:
