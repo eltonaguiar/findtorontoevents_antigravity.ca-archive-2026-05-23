@@ -1,40 +1,62 @@
 {
-  "generated_at": "2026-04-21T14:43:58.716676+00:00",
+  "generated_at": "2026-04-21T15:38:32.284131+00:00",
   "metrics": {
-    "total_non_crypto": 68,
-    "flagged_count": 2,
-    "pass_count": 66,
-    "pass_rate": 97.1,
-    "avg_confidence": 0.661,
-    "avg_risk_reward": 1.46,
+    "total_non_crypto": 82,
+    "flagged_count": 4,
+    "pass_count": 78,
+    "pass_rate": 95.1,
+    "avg_confidence": 0.665,
+    "avg_risk_reward": 1.45,
     "direction_balance": {
-      "long": 43,
-      "short": 25,
-      "ratio": "43L/25S",
-      "pct_long": 63.2
+      "long": 49,
+      "short": 32,
+      "ratio": "49L/32S",
+      "pct_long": 59.8
     },
     "freshness_hours": 0.0,
     "coverage": {
-      "forex": 35,
+      "forex": 44,
       "stocks": 3,
-      "equity": 14,
-      "commodity": 16
+      "futures": 3,
+      "equity": 13,
+      "commodity": 19
     }
   },
   "flagged_picks": [
     {
-      "id": "multi_asset_cot_positioning::CL=F::2026-04-21_1443",
+      "id": "cta_commodity_momentum_term::CL=F::2026-04-21_1538",
+      "symbol": "CL=F",
+      "category": "commodity",
+      "strategy": "cta_commodity_momentum_term",
+      "direction": "LONG",
+      "issues": [
+        "TP distance 25.4% exceeds commodity max 15.0%",
+        "SL distance 20.3% exceeds commodity max 10.0%"
+      ]
+    },
+    {
+      "id": "multi_asset_cot_positioning::CL=F::2026-04-21_1537",
       "symbol": "CL=F",
       "category": "commodity",
       "strategy": "cot_positioning",
       "direction": "LONG",
       "issues": [
-        "TP distance 20.7% exceeds commodity max 15.0%",
-        "SL distance 15.6% exceeds commodity max 10.0%"
+        "TP distance 20.3% exceeds commodity max 15.0%",
+        "SL distance 15.2% exceeds commodity max 10.0%"
       ]
     },
     {
-      "id": "multi_asset_futures_bb_mean_reversion::CT=F::2026-04-21_1443",
+      "id": "multi_asset_myfxbook_retail_contrarian::AUDUSD=X::2026-04-21_1342",
+      "symbol": "AUDUSD=X",
+      "category": "forex",
+      "strategy": "myfxbook_retail_contrarian",
+      "direction": "?",
+      "issues": [
+        "entry_price <= 0 or missing"
+      ]
+    },
+    {
+      "id": "multi_asset_futures_bb_mean_reversion::CT=F::2026-04-21_1537",
       "symbol": "CT=F",
       "category": "commodity",
       "strategy": "futures_bb_mean_reversion",
