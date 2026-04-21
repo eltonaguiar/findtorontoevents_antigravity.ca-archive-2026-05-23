@@ -3,69 +3,21 @@
     {
       "type": "PSI_SHIFT",
       "severity": "CRITICAL",
-      "message": "PSI = 0.669 (threshold 0.2) -- prediction distribution has shifted significantly, retrain needed",
-      "timestamp": "2026-04-21T07:29:38.551672+00:00"
+      "message": "PSI = 0.663 (threshold 0.2) -- prediction distribution has shifted significantly, retrain needed",
+      "timestamp": "2026-04-21T08:22:16.619175+00:00"
     },
     {
-      "type": "CONSECUTIVE_LOSSES",
-      "severity": "CRITICAL",
-      "message": "Strategy 'quan_engine_scalp' has 49 consecutive losses -- should be auto-paused for 24h (verify risk_controls.py)",
-      "strategy": "quan_engine_scalp",
-      "streak": 49,
-      "timestamp": "2026-04-21T07:29:39.644178+00:00"
-    },
-    {
-      "type": "CONSECUTIVE_LOSSES",
-      "severity": "CRITICAL",
-      "message": "Strategy 'quan_engine_position' has 13 consecutive losses -- should be auto-paused for 24h (verify risk_controls.py)",
-      "strategy": "quan_engine_position",
-      "streak": 13,
-      "timestamp": "2026-04-21T07:29:39.644203+00:00"
-    },
-    {
-      "type": "CONSECUTIVE_LOSSES",
-      "severity": "CRITICAL",
-      "message": "Strategy 'quan_engine_swing' has 18 consecutive losses -- should be auto-paused for 24h (verify risk_controls.py)",
-      "strategy": "quan_engine_swing",
-      "streak": 18,
-      "timestamp": "2026-04-21T07:29:39.644218+00:00"
-    },
-    {
-      "type": "CONSECUTIVE_LOSSES",
-      "severity": "CRITICAL",
-      "message": "Strategy 'ml_enhanced_FETUSDT_1d_B_lightgbm' has 11 consecutive losses -- should be auto-paused for 24h (verify risk_controls.py)",
-      "strategy": "ml_enhanced_FETUSDT_1d_B_lightgbm",
-      "streak": 11,
-      "timestamp": "2026-04-21T07:29:39.644409+00:00"
-    },
-    {
-      "type": "CONSECUTIVE_LOSSES",
+      "type": "OUT_OF_DISTRIBUTION",
       "severity": "WARNING",
-      "message": "Strategy 'ml_enhanced_JTOUSDT_1d_B_lightgbm' has 6 consecutive losses -- should be auto-paused for 24h (verify risk_controls.py)",
-      "strategy": "ml_enhanced_JTOUSDT_1d_B_lightgbm",
-      "streak": 6,
-      "timestamp": "2026-04-21T07:29:39.644425+00:00"
-    },
-    {
-      "type": "CONSECUTIVE_LOSSES",
-      "severity": "CRITICAL",
-      "message": "Strategy 'ml_enhanced_APEUSDT_1d_D_ensemble_stack' has 8 consecutive losses -- should be auto-paused for 24h (verify risk_controls.py)",
-      "strategy": "ml_enhanced_APEUSDT_1d_D_ensemble_stack",
-      "streak": 8,
-      "timestamp": "2026-04-21T07:29:39.644506+00:00"
-    },
-    {
-      "type": "CONSECUTIVE_LOSSES",
-      "severity": "CRITICAL",
-      "message": "Strategy 'ml_enhanced_TRXUSDT_1d_B_lightgbm' has 23 consecutive losses -- should be auto-paused for 24h (verify risk_controls.py)",
-      "strategy": "ml_enhanced_TRXUSDT_1d_B_lightgbm",
-      "streak": 23,
-      "timestamp": "2026-04-21T07:29:39.644536+00:00"
+      "message": "CT=F (futures_bb_mean_reversion) is OOD -- 2 features beyond 3.0 sigma, confidence reduced by 0.05",
+      "symbol": "CT=F",
+      "strategy": "futures_bb_mean_reversion",
+      "timestamp": "2026-04-21T08:22:18.409142+00:00"
     }
   ],
   "summary": {
-    "total_alerts": 8,
-    "critical": 7,
+    "total_alerts": 2,
+    "critical": 1,
     "warning": 1,
     "info": 0,
     "sizing_multiplier": 0.5
@@ -76,9 +28,9 @@
     "center_line": null
   },
   "prediction_dist": {
-    "psi": 0.6687,
-    "mean_shift": 0.0082,
-    "current_var": 0.0103
+    "psi": 0.6625,
+    "mean_shift": 0.0047,
+    "current_var": 0.0106
   },
-  "updated_at": "2026-04-21T07:29:38.551672+00:00"
+  "updated_at": "2026-04-21T08:22:16.619175+00:00"
 }
