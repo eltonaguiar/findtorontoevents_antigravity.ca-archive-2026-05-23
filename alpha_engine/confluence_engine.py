@@ -20,10 +20,21 @@ from __future__ import annotations
 
 import json
 import logging
+import requests
 from collections import defaultdict
 from datetime import datetime, timedelta
 from pathlib import Path
 from typing import Any, Optional
+
+# Default timeout for HTTP requests (seconds)
+HTTP_TIMEOUT = 10
+
+def _http_get(url: str, **kwargs) -> requests.Response:
+    """Helper to perform GET request with a default timeout.
+    Any additional kwargs are passed to `requests.get`.
+    """
+    timeout = kwargs.pop('timeout', HTTP_TIMEOUT)
+    return requests.get(url, timeout=timeout, **kwargs)
 
 logger = logging.getLogger(__name__)
 

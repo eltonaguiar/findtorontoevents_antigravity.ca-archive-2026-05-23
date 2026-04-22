@@ -78,6 +78,166 @@ def extract_strategy_trades(payload: dict, min_trades: int = 5) -> dict[str, lis
 # 3. Walk-forward validation (rolling window on trade sequence)
 # ---------------------------------------------------------------------------
 
+def _sharpe_variance_cv(pnls: list[float], folds_detail: list[dict] | None = None) -> dict:
+    """
+    Compute cross-window Sharpe variance as an overfit / instability detector.
+
+    Uses the ACTUAL OOS fold data from walk_forward_validate (folds_detail)
+    to compute CV -- not a separate re-windowing. This ensures the Sharpe
+    stability metric reflects the exact same windows as the WF validation.
+
+    Metric: Coefficient of Variation (CV) of OOS Sharpe across windows.
+    - CV < 0.30 -> STABLE (green)
+    - CV 0.30-0.60 -> MODERATE (yellow)
+    - CV > 0.60 -> UNSTABLE / OVERFIT (red)
+
+    Also computes Kelly-fraction stability across windows (CV of Kelly %).
+
+    Based on: Lopez de Prado "Advances in Financial Machine Learning" Ch.7
+    "Cross-Validation Without Dancing the Waltz" -- monitors variance across
+    OOS windows as a leak-detection proxy.
+    """
+    # Primary: use the fold-level test_sharpe values from walk_forward_validate
+    if folds_detail and len(folds_detail) >= 2:
+        test_sharpes = [f["test_sharpe"] for f in folds_detail if f.get("test_sharpe") is not None]
+        test_pnls = [
+            pnls[f["test_start"]:f["test_end"]]
+            for f in folds_detail
+            if f.get("test_start") is not None and f.get("test_end") is not None
+        ]
+        n_windows = len(test_sharpes)
+
+        sharpe_std = float(np.std(test_sharpes))
+        sharpe_mean = float(np.mean(test_sharpes))
+        sharpe_cv = abs(sharpe_std / sharpe_mean) if abs(sharpe_mean) > 1e-9 else 999.0
+
+        # Kelly CV per window
+        kelly_results = []
+        for pnl in test_pnls:
+            if len(pnl) < 2:
+                continue
+            mean_p = np.mean(pnl)
+            var_p = np.var(pnl)
+            if var_p > 1e-9:
+                kelly = mean_p / var_p
+                kelly_results.append(max(0.0, min(1.0, kelly)))  # clamp
+
+        kelly_cv = 0.0
+        if len(kelly_results) >= 2:
+            k_std = float(np.std(kelly_results))
+            k_mean = float(np.mean(kelly_results))
+            kelly_cv = abs(k_std / k_mean) if abs(k_mean) > 1e-9 else 999.0
+
+        overfit_flag = sharpe_cv > 0.60 or (sharpe_mean < -0.5 and n_windows >= 3)
+
+        if sharpe_cv < 0.30:
+            stability = "STABLE"
+        elif sharpe_cv < 0.60:
+            stability = "MODERATE"
+        else:
+            stability = "UNSTABLE"
+
+        kelly_stability = "N/A"
+        if kelly_results:
+            if kelly_cv < 0.25:
+                kelly_stability = "STABLE"
+            elif kelly_cv < 0.50:
+                kelly_stability = "MODERATE"
+            else:
+                kelly_stability = "UNSTABLE"
+
+        return {
+            "oos_sharpe_std": round(sharpe_std, 3),
+            "oos_sharpe_cv": round(sharpe_cv, 3),
+            "sharpe_stability": stability,
+            "kelly_cv": round(kelly_cv, 3),
+            "kelly_stability": kelly_stability,
+            "n_windows": n_windows,
+            "overfit_flag": overfit_flag,
+        }
+
+    # Fallback: insufficient fold data -- use own rolling windows (requires >=25 trades)
+    if len(pnls) < 25:
+        return {
+            "oos_sharpe_std": 0.0,
+            "oos_sharpe_cv": 0.0,
+            "sharpe_stability": "N/A",
+            "kelly_cv": 0.0,
+            "kelly_stability": "N/A",
+            "n_windows": 0,
+            "overfit_flag": False,
+        }
+
+    step = max(5, len(pnls) // 10)
+    train_size = max(15, len(pnls) // 4)
+    test_size = max(8, len(pnls) // 8)
+
+    window_results = []
+    kelly_results = []
+    i = 0
+    while i + train_size + test_size <= len(pnls):
+        test_pnl = pnls[i + train_size:i + train_size + test_size]
+        sharpe = _sharpe(test_pnl)
+        window_results.append(sharpe)
+
+        mean_p = np.mean(test_pnl)
+        var_p = np.var(test_pnl)
+        if var_p > 1e-9:
+            kelly = mean_p / var_p
+            kelly_results.append(max(0.0, min(1.0, kelly)))
+
+        i += step
+
+    if len(window_results) < 2:
+        return {
+            "oos_sharpe_std": float(np.std(window_results)) if window_results else 0.0,
+            "oos_sharpe_cv": 0.0,
+            "sharpe_stability": "INSUFFICIENT_WINDOWS",
+            "kelly_cv": 0.0,
+            "kelly_stability": "N/A",
+            "n_windows": len(window_results),
+            "overfit_flag": False,
+        }
+
+    sharpe_std = float(np.std(window_results))
+    sharpe_mean = float(np.mean(window_results))
+    sharpe_cv = abs(sharpe_std / sharpe_mean) if abs(sharpe_mean) > 1e-9 else 999.0
+
+    kelly_cv = 0.0
+    if len(kelly_results) >= 2:
+        k_std = float(np.std(kelly_results))
+        k_mean = float(np.mean(kelly_results))
+        kelly_cv = abs(k_std / k_mean) if abs(k_mean) > 1e-9 else 999.0
+
+    overfit_flag = sharpe_cv > 0.60 or sharpe_mean < -0.5
+
+    if sharpe_cv < 0.30:
+        stability = "STABLE"
+    elif sharpe_cv < 0.60:
+        stability = "MODERATE"
+    else:
+        stability = "UNSTABLE"
+
+    kelly_stability = "N/A"
+    if kelly_results:
+        if kelly_cv < 0.25:
+            kelly_stability = "STABLE"
+        elif kelly_cv < 0.50:
+            kelly_stability = "MODERATE"
+        else:
+            kelly_stability = "UNSTABLE"
+
+    return {
+        "oos_sharpe_std": round(sharpe_std, 3),
+        "oos_sharpe_cv": round(sharpe_cv, 3),
+        "sharpe_stability": stability,
+        "kelly_cv": round(kelly_cv, 3),
+        "kelly_stability": kelly_stability,
+        "n_windows": len(window_results),
+        "overfit_flag": overfit_flag,
+    }
+
+
 def walk_forward_validate(
     trades: list[dict],
     train_size: int = 20,
@@ -87,6 +247,7 @@ def walk_forward_validate(
     """Rolling-window walk-forward on a time-ordered sequence of trades.
 
     Returns per-fold metrics and aggregate out-of-sample performance.
+    Also computes cross-window Sharpe CV (overfit detector) per Lopez de Prado AFML Ch.7.
     """
     # Sort by timestamp
     sorted_trades = sorted(trades, key=lambda t: t.get("timestamp", ""))
@@ -135,6 +296,10 @@ def walk_forward_validate(
     oos_sharpes = [f["test_sharpe"] for f in folds]
     decays = [f["decay"] for f in folds]
 
+    # Cross-window Sharpe CV (overfit detector)
+    # Uses the actual fold data so CV reflects the same windows as WF validation
+    sharpe_cv_metrics = _sharpe_variance_cv(pnls, folds_detail=folds)
+
     return {
         "folds": len(folds),
         "oos_wr": round(np.mean(oos_wrs), 1),
@@ -146,6 +311,13 @@ def walk_forward_validate(
         "worst_fold_wr": round(min(oos_wrs), 1),
         "best_fold_wr": round(max(oos_wrs), 1),
         "folds_detail": folds,
+        # Overfit detection (Lopez de Prado AFML Ch.7)
+        "sharpe_cv": sharpe_cv_metrics.get("oos_sharpe_cv"),
+        "sharpe_cv_std": sharpe_cv_metrics.get("oos_sharpe_std"),
+        "sharpe_stability": sharpe_cv_metrics.get("sharpe_stability"),
+        "kelly_cv": sharpe_cv_metrics.get("kelly_cv"),
+        "kelly_stability": sharpe_cv_metrics.get("kelly_stability"),
+        "overfit_flag": sharpe_cv_metrics.get("overfit_flag", False),
     }
 
 
@@ -360,6 +532,10 @@ def run_validation(min_trades: int = 10) -> dict:
             "wf_decay": wf.get("decay"),
             "wf_consistency": wf.get("consistency"),
             "wf_worst_fold": wf.get("worst_fold_wr"),
+            "wf_sharpe_cv": wf.get("sharpe_cv"),
+            "wf_sharpe_stability": wf.get("sharpe_stability"),
+            "wf_kelly_cv": wf.get("kelly_cv"),
+            "wf_overfit_flag": wf.get("overfit_flag", False),
             # Mercury 2 scores
             "perf_score": ps,
             "proof_score": prs,

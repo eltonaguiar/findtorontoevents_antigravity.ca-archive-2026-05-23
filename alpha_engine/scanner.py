@@ -283,6 +283,16 @@ except Exception:  # broad on purpose: a broken optional must never break scan
     _fingpt_sentiment = None
     _HAS_FINGPT_SENTIMENT = False
 
+# Macro data pipeline — yield curve + Fed policy + composite macro score.
+# Supplements fred_liquidity (Hayes net liquidity) with richer macro context.
+try:
+    from macro_data_pipeline import MacroDataPipeline as _MacroDataPipeline
+    _HAS_MACRO_PIPELINE = True
+    _macro_pipeline = _MacroDataPipeline()
+except Exception:  # optional — must never break scan
+    _HAS_MACRO_PIPELINE = False
+    _macro_pipeline = None
+
 
 def _compute_fingpt_sentiment_safe(signal: dict, category: str) -> Optional[float]:
     """Attach a fingpt_sentiment scalar to non-crypto picks. None on any error.
@@ -3012,6 +3022,27 @@ def rank_and_filter_signals(signals: list[dict], ranker: MLSignalRanker,
     except Exception as e:
         print(f"  FRED macro skipped (non-fatal): {e}")
 
+    # -- Macro data pipeline (yield curve + Fed policy + composite) ----
+    # Supplements FRED liquidity with richer macro context.
+    # API: run_macro_pipeline() returns dict with 'series' sub-dict containing
+    # regime_label (RISK_ON/RISK_OFF/INVERSION/NEUTRAL) and macro_risk_score.
+    try:
+        if _HAS_MACRO_PIPELINE and _macro_pipeline is not None:
+            _macro_snap = _macro_pipeline.run_macro_pipeline()
+            _series = _macro_snap.get("series", {})
+            _macro_regime = _series.get("regime_label", "NEUTRAL")
+            _macro_risk_score = _series.get("macro_risk_score", 0)
+            _t10y2y = _series.get("yield_curve_10y2y", 0)
+            if _macro_regime != "NEUTRAL" or _macro_risk_score != 0:
+                print(f"  Macro pipeline: regime={_macro_regime}, "
+                      f"risk_score={_macro_risk_score:.2f}")
+                for s in signals:
+                    s["macro_regime"] = _macro_regime
+                    s["macro_composite_score"] = _macro_risk_score
+                    s["yield_curve_spread"] = _t10y2y
+    except Exception as e:
+        print(f"  Macro pipeline skipped (non-fatal): {e}")
+
     # -- VPIN injection: informed trading probability before ML scoring ----
     if get_vpin_scores_batch is not None:
         try:
@@ -3730,6 +3761,14 @@ def open_new_picks(signals: list[dict], db: SQLiteStore,
                 # FEATURES on the next full retrain. Requires Boruta re-run +
                 # clearing selected_feature_indices cache — do NOT hot-patch.
                 "fingpt_sentiment": _compute_fingpt_sentiment_safe(signal, category),
+                # --- Macro data pipeline sidecar (supplement to fred_liquidity) ---
+                # Same sidecar pattern as fingpt_sentiment: stored on pick for
+                # forward analysis and future full-retrain promotion to FEATURES.
+                # TODO(ml-ranker-wire): add macro_composite_score and
+                # macro_regime to ml_ranker FEATURES on next full retrain.
+                "macro_regime": signal.get("macro_regime", "NEUTRAL"),
+                "macro_composite_score": signal.get("macro_composite_score", 0),
+                "yield_curve_spread": signal.get("yield_curve_spread", 0),
             },
         })
         opened.append(pick_id)

@@ -9,7 +9,9 @@ _log_file = None
 if os.environ.get("GITHUB_ACTIONS", "").lower() == "true":
     _log_file = None
 else:
-    _log_file = open("scanner_lifecycle.log", "w", encoding="utf-8", buffering=1)
+    # Allow custom log file path via environment variable; default to scanner_lifecycle.log
+    log_path = os.getenv("SCANNER_LOG_PATH", "scanner_lifecycle.log")
+    _log_file = open(log_path, "w", encoding="utf-8", buffering=1)
     sys.stdout = _log_file
     sys.stderr = _log_file
 
@@ -258,6 +260,16 @@ try:
 except ImportError:
     _apply_regime_routing = None
     _HAS_REGIME_ROUTER = False
+try:
+    from regime_orchestrator import RegimeOrchestrator
+    _REGIME_ORCHESTRATOR = RegimeOrchestrator(cache_ttl=300)
+except ImportError:
+    _REGIME_ORCHESTRATOR = None
+try:
+    from data_integrity_monitor import run_data_integrity_audit, reconcile_universe_prices
+    _HAS_DATA_INTEGRITY = True
+except ImportError:
+    _HAS_DATA_INTEGRITY = False
 
 # ---------------------------------------------------------------------------
 # Copy trader detection + source quality tiers.
@@ -3653,6 +3665,42 @@ def main():
             print(f"  [REGIME ROUTER] Failed (non-fatal): {_rr_err}")
     else:
         print("  [REGIME ROUTER] Module not available (import failed)")
+
+    # 4k2. Regime Orchestrator -- unified 4-layer cascade (HMM+tech+composite+position-limits)
+    if _REGIME_ORCHESTRATOR is not None:
+        try:
+            print(f"  [REGIME ORCH] Cascading 4 regime layers on {len(active)} picks...")
+            if active:
+                active = _REGIME_ORCHESTRATOR.apply_to_picks(active)
+                state = _REGIME_ORCHESTRATOR.get_state()
+                print(f"  [REGIME ORCH] composite={state.composite_regime} "
+                      f"HMM={state.hmm_regime}({state.hmm_confidence:.0%}) "
+                      f"maxL={state.max_long} maxS={state.max_short}")
+        except Exception as _e:
+            print(f"  [REGIME ORCH] Failed (non-fatal): {_e}")
+    else:
+        print("  [REGIME ORCH] Module not available")
+
+    # 4k3. Data Integrity Audit -- survivor bias + cross-exchange reconciliation
+    # Runs once per scan to catch delisted/stale symbols before quality gates.
+    # Mercury 2 Phase 1: P3 survivor bias + P5 cross-exchange reconciliation.
+    if _HAS_DATA_INTEGRITY:
+        try:
+            print("  [DATA INTEGRITY] Running survivor bias + cross-exchange reconciliation...")
+            audit = run_data_integrity_audit()
+            status = audit.get('overall_status', 'UNKNOWN')
+            diverged = audit.get('cross_exchange_reconciliation', {}).get('diverged_count', 0)
+            dead_count = sum(1 for v in audit.get('dead_symbols_check', {}).values()
+                           if v.get('status') in ('DELISTED', 'STALE_PRICE'))
+            if 'FAIL' in status or 'WARN' in status:
+                print(f"  [DATA INTEGRITY] {status} -- {dead_count} dead, {diverged} diverged")
+            else:
+                print(f"  [DATA INTEGRITY] {status}")
+        except Exception as _di_err:
+            print(f"  [DATA INTEGRITY] Audit skipped (non-fatal): {_di_err}")
+    else:
+        print("  [DATA INTEGRITY] Module not available")
+
 
     # 4k. CRITICAL ML FIX: Persist enriched ML features back to active_picks.json
     #   The feature_populator (4i) and coverage enforcer (4j) compute real values for

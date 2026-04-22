@@ -92,6 +92,11 @@ def detect_simple_drift(
     Falls back to "none" when scipy is unavailable, sample sizes are below
     `min_n`, or both distributions are constant.
     """
+    # Validate that inputs are numeric sequences
+    if not all(isinstance(x, (int, float)) for x in recent):
+        raise ValueError("All elements in 'recent' must be numeric")
+    if not all(isinstance(x, (int, float)) for x in historical):
+        raise ValueError("All elements in 'historical' must be numeric")
     if not _HAVE_SCIPY:
         return SEVERITY_NONE
     if len(recent) < min_n or len(historical) < min_n:
@@ -197,7 +202,7 @@ class ShadowPredictor:
         result = sp.predict({"symbol": "BTCUSDT", ...})
 
     Logging is best-effort: failure to write the JSONL line is swallowed
-    (noted via `last_log_error`) so a broken disk never blocks predictions.
+    (noted via `last_log_error`) so a broken disk never block predictions.
     """
 
     def __init__(
@@ -207,12 +212,14 @@ class ShadowPredictor:
         log_path: str | Path | None = None,
         diverge_key: Callable[[Any, Any], bool] | None = None,
         inputs_summary_keys: tuple[str, ...] = ("symbol", "strategy", "direction"),
+        divergence_tolerance: float = 0.0,
     ):
         self.production_fn = production_fn
         self.shadow_fn = shadow_fn
         self.log_path = Path(log_path) if log_path else None
         self._diverge_key = diverge_key or self._default_diverge
         self._summary_keys = inputs_summary_keys
+        self._divergence_tolerance = divergence_tolerance
         self._lock = threading.Lock()
         self.last_log_error: str | None = None
         self.calls = 0
@@ -290,6 +297,8 @@ class ShadowPredictor:
                     except OSError:
                         pass
         except Exception as e:  # pragma: no cover - defensive
+            # Log the error for visibility; do not raise to avoid breaking predictions
+            logger.error("Failed to append shadow log: %s", e)
             self.last_log_error = f"{type(e).__name__}: {e}"
 
 

@@ -598,7 +598,9 @@ def run_full_scan():
         for entry in lb[:100]:
             addr = entry.get("ethAddress", entry.get("address", ""))
             if addr and addr.lower() not in addresses:
-                display = entry.get("displayName", addr[:8])
+                display = entry.get("displayName") or addr[:8]
+                # Sanitize: no spaces, no None literals
+                display = str(display).replace(" ", "_").replace("None", "unknown")
                 addresses[addr.lower()] = f"lb_{display}"
     else:
         print("  Leaderboard API unavailable -- using seed wallets only")

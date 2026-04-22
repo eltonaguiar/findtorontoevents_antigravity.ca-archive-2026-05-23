@@ -1,244 +1,335 @@
 #!/usr/bin/env python3
 """
-Migration script to transition from current data providers to OpenBB.
+Migration script to help transition from direct API usage to OpenBB.
 
-This script helps migrate existing code that uses CCXT and other data providers
-to use the unified OpenBB data provider interface.
+This script:
+1. Scans codebase for yfinance/CCXT usage
+2. Identifies migration candidates
+3. Generates OpenBB equivalent code
+4. Creates compatibility wrappers
 """
 
-import os
-import re
 import ast
-import logging
+import re
 from pathlib import Path
-from typing import Dict, List, Set
+from typing import Dict, List, Set, Tuple
+from dataclasses import dataclass
 
-# Set up logging
-logging.basicConfig(level=logging.INFO)
-logger = logging.getLogger(__name__)
 
-class DataProviderMigrator:
-    """
-    Tool to migrate existing data provider code to OpenBB.
-    """
+@dataclass
+class APICall:
+    """Represents an API call found in the codebase."""
+    file_path: str
+    line_number: int
+    api_type: str  # 'yfinance', 'ccxt', 'binance_direct'
+    call_type: str  # 'price', 'ohlcv', 'news', etc.
+    symbol: str = None
     
-    def __init__(self, project_root: str = "."):
-        self.project_root = Path(project_root)
-        self.ccxt_patterns = [
-            r"import ccxt",
-            r"from ccxt",
-            r"ccxt\.[a-zA-Z_]+\(\)",
-            r"exchange\.fetch_ohlcv",
-            r"exchange\.fetch_ticker",
-            r"exchange\.fetch_order_book"
-        ]
-        
-        self.yfinance_patterns = [
-            r"import yfinance",
-            r"from yfinance",
-            r"yf\.download",
-            r"yfinance\.download"
-        ]
-        
-        self.other_provider_patterns = [
-            r"akshare",
-            r"tushare", 
-            r"alpha_vantage",
-            r"polygon"
-        ]
+
+class CodebaseScanner:
+    """Scan codebase for API usage patterns."""
     
-    def find_files_using_providers(self) -> List[Path]:
-        """Find files that use existing data providers."""
-        python_files = list(self.project_root.rglob("*.py"))
+    def __init__(self, root_path: str = "."):
+        self.root = Path(root_path)
+        self.findings: List[APICall] = []
         
-        files_with_providers = []
+    def scan(self) -> List[APICall]:
+        """Scan Python files for API usage."""
+        print("Scanning codebase for API usage...")
+        
+        python_files = list(self.root.rglob("*.py"))
+        print(f"Found {len(python_files)} Python files")
         
         for file_path in python_files:
-            try:
-                content = file_path.read_text(encoding='utf-8')
-                
-                # Check for any provider patterns
-                patterns = self.ccxt_patterns + self.yfinance_patterns + self.other_provider_patterns
-                
-                for pattern in patterns:
-                    if re.search(pattern, content):
-                        files_with_providers.append(file_path)
-                        break
-                        
-            except Exception as e:
-                logger.warning(f"Could not read {file_path}: {e}")
+            if 'venv' in str(file_path) or '__pycache__' in str(file_path):
+                continue
+            self._scan_file(file_path)
         
-        return files_with_providers
+        return self.findings
     
-    def analyze_file_usage(self, file_path: Path) -> Dict[str, List[str]]:
-        """Analyze how a file uses data providers."""
-        content = file_path.read_text(encoding='utf-8')
+    def _scan_file(self, file_path: Path):
+        """Scan a single file for API patterns."""
+        try:
+            content = file_path.read_text(encoding='utf-8', errors='ignore')
+            lines = content.split('\n')
+            
+            for line_num, line in enumerate(lines, 1):
+                # yfinance patterns
+                if 'yfinance' in line or 'yf.' in line:
+                    if any(x in line for x in ['download', 'Ticker', 'history']):
+                        self.findings.append(APICall(
+                            file_path=str(file_path),
+                            line_number=line_num,
+                            api_type='yfinance',
+                            call_type=self._detect_call_type(line)
+                        ))
+                
+                # CCXT patterns
+                if 'ccxt' in line:
+                    if any(x in line for x in ['fetch_ohlcv', 'fetch_ticker']):
+                        self.findings.append(APICall(
+                            file_path=str(file_path),
+                            line_number=line_num,
+                            api_type='ccxt',
+                            call_type=self._detect_call_type(line)
+                        ))
+                
+                # Direct Binance API
+                if 'binance.com/api' in line:
+                    self.findings.append(APICall(
+                        file_path=str(file_path),
+                        line_number=line_num,
+                        api_type='binance_direct',
+                        call_type=self._detect_call_type(line)
+                    ))
+                    
+        except Exception as e:
+            print(f"Warning: Could not read {file_path}: {e}")
+    
+    def _detect_call_type(self, line: str) -> str:
+        """Detect what type of data is being fetched."""
+        line_lower = line.lower()
+        if any(x in line_lower for x in ['klines', 'ohlcv', 'candle']):
+            return 'ohlcv'
+        elif any(x in line_lower for x in ['price', 'ticker']):
+            return 'price'
+        elif any(x in line_lower for x in ['news', 'sentiment']):
+            return 'news'
+        elif any(x in line_lower for x in ['volume', '24hr']):
+            return 'volume'
+        return 'unknown'
+    
+    def generate_report(self) -> str:
+        """Generate migration report."""
+        if not self.findings:
+            return "No API calls found."
         
-        usage = {
-            "ccxt": [],
-            "yfinance": [],
-            "other": [],
-            "imports": []
+        # Group by API type
+        by_api: Dict[str, List[APICall]] = {}
+        for finding in self.findings:
+            by_api.setdefault(finding.api_type, []).append(finding)
+        
+        report = []
+        report.append("="*60)
+        report.append("CODEBASE API USAGE REPORT")
+        report.append("="*60)
+        report.append(f"\nTotal API calls found: {len(self.findings)}\n")
+        
+        for api_type, calls in sorted(by_api.items()):
+            report.append(f"\n{api_type.upper()}: {len(calls)} calls")
+            report.append("-" * 40)
+            
+            # Group by file
+            by_file: Dict[str, List[APICall]] = {}
+            for call in calls:
+                by_file.setdefault(call.file_path, []).append(call)
+            
+            for file_path, file_calls in sorted(by_file.items()):
+                report.append(f"\n  {file_path}")
+                for call in file_calls[:3]:  # Show first 3
+                    report.append(f"    Line {call.line_number}: {call.call_type}")
+                if len(file_calls) > 3:
+                    report.append(f"    ... and {len(file_calls) - 3} more")
+        
+        return '\n'.join(report)
+
+
+class OpenBBMigrationHelper:
+    """Generate OpenBB equivalent code."""
+    
+    MAPPINGS = {
+        'yfinance': {
+            'crypto': {
+                'import': 'from openbb import obb',
+                'ohlcv': 'obb.crypto.price.historical(symbol="{symbol}", start_date="{start}", end_date="{end}", interval="{interval}")',
+                'price': 'obb.crypto.price.quote(symbol="{symbol}")',
+            },
+            'equity': {
+                'import': 'from openbb import obb',
+                'ohlcv': 'obb.equity.price.historical(symbol="{symbol}", start_date="{start}", end_date="{end}", interval="{interval}")',
+                'price': 'obb.equity.price.quote(symbol="{symbol}")',
+                'news': 'obb.news.company(symbol="{symbol}")',
+            }
+        },
+        'ccxt': {
+            'crypto': {
+                'import': 'from openbb import obb',
+                'ohlcv': 'obb.crypto.price.historical(symbol="{symbol}", provider="ccxt")',
+                'price': 'obb.crypto.price.quote(symbol="{symbol}", provider="ccxt")',
+            }
         }
-        
-        # Find imports
-        import_lines = re.findall(r"^(import|from)\s+([a-zA-Z0-9_]+)", content, re.MULTILINE)
-        for imp_type, module in import_lines:
-            if module in ["ccxt", "yfinance", "akshare", "tushare", "alpha_vantage", "polygon"]:
-                usage["imports"].append(f"{imp_type} {module}")
-        
-        # Find CCXT usage
-        for pattern in self.ccxt_patterns:
-            matches = re.findall(pattern, content)
-            usage["ccxt"].extend(matches)
-        
-        # Find yfinance usage  
-        for pattern in self.yfinance_patterns:
-            matches = re.findall(pattern, content)
-            usage["yfinance"].extend(matches)
-        
-        # Find other providers
-        for pattern in self.other_provider_patterns:
-            matches = re.findall(pattern, content)
-            usage["other"].extend(matches)
-        
-        return usage
+    }
     
-    def generate_migration_report(self) -> str:
-        """Generate a comprehensive migration report."""
-        files = self.find_files_using_providers()
+    def generate_wrapper(self, api_type: str, asset_class: str, call_type: str) -> str:
+        """Generate OpenBB wrapper code."""
+        mapping = self.MAPPINGS.get(api_type, {}).get(asset_class, {})
+        template = mapping.get(call_type, '# No direct mapping available')
         
-        report = ["# Data Provider Migration Report", "",]
-        report.append(f"Found {len(files)} files using existing data providers:")
-        report.append("")
-        
-        total_ccxt = 0
-        total_yfinance = 0
-        total_other = 0
-        
-        for file_path in files:
-            relative_path = file_path.relative_to(self.project_root)
-            usage = self.analyze_file_usage(file_path)
-            
-            report.append(f"## {relative_path}")
-            
-            if usage["imports"]:
-                report.append("**Imports:**")
-                for imp in usage["imports"]:
-                    report.append(f"- {imp}")
-            
-            if usage["ccxt"]:
-                report.append("**CCXT Usage:**")
-                for usage_line in set(usage["ccxt"]):
-                    report.append(f"- `{usage_line}`")
-                total_ccxt += len(usage["ccxt"])
-            
-            if usage["yfinance"]:
-                report.append("**yfinance Usage:**")
-                for usage_line in set(usage["yfinance"]):
-                    report.append(f"- `{usage_line}`")
-                total_yfinance += len(usage["yfinance"])
-            
-            if usage["other"]:
-                report.append("**Other Providers:**")
-                for usage_line in set(usage["other"]):
-                    report.append(f"- `{usage_line}`")
-                total_other += len(usage["other"])
-            
-            report.append("")
-        
-        # Summary
-        report.append("## Migration Summary")
-        report.append(f"- Total files to migrate: {len(files)}")
-        report.append(f"- CCXT usage patterns: {total_ccxt}")
-        report.append(f"- yfinance usage patterns: {total_yfinance}")
-        report.append(f"- Other provider patterns: {total_other}")
-        report.append("")
-        
-        # Migration recommendations
-        report.append("## Migration Recommendations")
-        report.append("")
-        report.append("### 1. Import Replacement")
-        report.append("Replace:")
-        report.append("```python")
-        report.append("import ccxt")
-        report.append("import yfinance as yf")
-        report.append("```")
-        report.append("With:")
-        report.append("```python")
-        report.append("from data_providers.openbb_provider import get_openbb_provider")
-        report.append("```")
-        report.append("")
-        
-        report.append("### 2. CCXT Migration Examples")
-        report.append("Replace CCXT code:")
-        report.append("```python")
-        report.append("exchange = ccxt.binance()")
-        report.append("ohlcv = exchange.fetch_ohlcv('BTC/USDT', '1h')")
-        report.append("```")
-        report.append("With OpenBB:")
-        report.append("```python")
-        report.append("provider = get_openbb_provider()")
-        report.append("ohlcv = provider.get_ohlcv('BTCUSD', 'crypto', '1h', provider='yfinance')")
-        report.append("```")
-        report.append("")
-        
-        report.append("### 3. yfinance Migration Examples")
-        report.append("Replace yfinance code:")
-        report.append("```python")
-        report.append("data = yf.download('AAPL', period='1mo', interval='1d')")
-        report.append("```")
-        report.append("With OpenBB:")
-        report.append("```python")
-        report.append("provider = get_openbb_provider()")
-        report.append("data = provider.get_ohlcv('AAPL', 'equity', '1d', provider='yfinance')")
-        report.append("```")
-        report.append("")
-        
-        report.append("### 4. Additional Benefits")
-        report.append("- Unified interface across 100+ data sources")
-        report.append("- Built-in failover between providers")
-        report.append("- News and sentiment data integration")
-        report.append("- Technical indicators support")
-        report.append("- Multiple provider comparison")
-        
-        return "\n".join(report)
+        wrapper = f'''"""
+OpenBB wrapper for {api_type} {call_type} calls.
+
+Original: {api_type}
+Migrated: OpenBB
+"""
+
+from openbb import obb
+import pandas as pd
+from datetime import datetime, timedelta
+
+
+def fetch_{call_type}_{asset_class}(
+    symbol: str,
+    start_date: str = None,
+    end_date: str = None,
+    interval: str = "1d"
+) -> pd.DataFrame:
+    """
+    Fetch {call_type} data using OpenBB.
     
-    def create_migration_plan(self, output_file: str = "MIGRATION_PLAN.md") -> None:
-        """Create a detailed migration plan document."""
-        report = self.generate_migration_report()
-        
-        with open(output_file, 'w', encoding='utf-8') as f:
-            f.write(report)
-        
-        logger.info(f"Migration plan saved to {output_file}")
+    Args:
+        symbol: Trading symbol
+        start_date: Start date (YYYY-MM-DD)
+        end_date: End date (YYYY-MM-DD)
+        interval: Data interval (1d, 1h, etc.)
+    
+    Returns:
+        DataFrame with OHLCV data
+    """
+    if end_date is None:
+        end_date = datetime.now().strftime("%Y-%m-%d")
+    if start_date is None:
+        start = datetime.now() - timedelta(days=30)
+        start_date = start.strftime("%Y-%m-%d")
+    
+    try:
+        data = {template}
+        return data.to_df()
+    except Exception as e:
+        print(f"OpenBB fetch failed: {{e}}")
+        return pd.DataFrame()
+'''
+        return wrapper
+    
+    def generate_migration_guide(self) -> str:
+        """Generate comprehensive migration guide."""
+        guide = '''# OpenBB Migration Guide
+
+## Quick Reference
+
+### yfinance → OpenBB
+
+| Operation | yfinance | OpenBB |
+|-----------|----------|--------|
+| Crypto OHLCV | `yf.download("BTC-USD")` | `obb.crypto.price.historical("BTCUSD")` |
+| Equity OHLCV | `yf.download("AAPL")` | `obb.equity.price.historical("AAPL")` |
+| News | N/A | `obb.news.company("AAPL")` |
+| Fundamentals | `ticker.info` | `obb.equity.fundamental.income("AAPL")` |
+
+### CCXT → OpenBB
+
+| Operation | CCXT | OpenBB |
+|-----------|------|--------|
+| OHLCV | `exchange.fetch_ohlcv()` | `obb.crypto.price.historical()` |
+| Ticker | `exchange.fetch_ticker()` | `obb.crypto.price.quote()` |
+
+## Benefits of Migration
+
+1. **Unified API**: One interface for 100+ data sources
+2. **Provider Failover**: Automatic fallback if one source fails
+3. **Standardized Output**: Consistent DataFrame format
+4. **Extended Data**: Access to alternative data sources
+5. **Active Development**: Regular updates and new features
+
+## Migration Steps
+
+1. **Install OpenBB**: `pip install openbb`
+2. **Test Current Code**: Ensure existing functionality works
+3. **Identify Hotspots**: Use this scanner to find API calls
+4. **Create Wrappers**: Use generated wrapper functions
+5. **Gradual Migration**: Replace one module at a time
+6. **Validate**: Compare outputs between old and new
+
+## Provider Configuration
+
+OpenBB supports multiple providers per asset class:
+
+```python
+from openbb import obb
+
+# Crypto providers: yfinance, ccxt, binance, etc.
+obb.crypto.price.historical("BTCUSD", provider="ccxt")
+
+# Equity providers: yfinance, fmp, polygon, etc.
+obb.equity.price.historical("AAPL", provider="fmp")
+```
+
+## Error Handling
+
+```python
+try:
+    data = obb.crypto.price.historical("BTCUSD")
+    df = data.to_df()
+except Exception as e:
+    # Fallback to yfinance
+    import yfinance as yf
+    df = yf.download("BTC-USD")
+```
+'''
+        return guide
+
 
 def main():
-    """Main function to run migration analysis."""
-    print("=" * 60)
-    print("DATA PROVIDER MIGRATION ANALYSIS")
-    print("=" * 60)
+    """Main migration helper."""
+    print("OpenBB Migration Helper")
+    print("="*60)
     
-    migrator = DataProviderMigrator()
+    # Scan codebase
+    scanner = CodebaseScanner()
+    findings = scanner.scan()
     
-    # Find files using providers
-    files = migrator.find_files_using_providers()
-    print(f"Found {len(files)} files using data providers:")
+    # Print report
+    print(scanner.generate_report())
     
-    for file_path in files:
-        print(f"  - {file_path.relative_to('.')}")
+    # Generate migration files
+    helper = OpenBBMigrationHelper()
     
-    # Generate migration plan
-    migrator.create_migration_plan()
+    # Create wrappers directory
+    wrappers_dir = Path("data_providers/openbb_wrappers")
+    wrappers_dir.mkdir(exist_ok=True)
     
-    print("\n" + "=" * 60)
-    print("✓ Migration analysis completed!")
-    print("✓ Review MIGRATION_PLAN.md for detailed instructions")
-    print("=" * 60)
-    print("\nNext steps:")
-    print("1. Install OpenBB: python tools/install_trading_tools.py")
-    print("2. Test OpenBB provider: python data_providers/openbb_provider.py")
-    print("3. Begin migrating files according to the plan")
+    # Generate wrapper files
+    print("\n" + "="*60)
+    print("GENERATING WRAPPER FILES")
+    print("="*60)
+    
+    wrappers = [
+        ('yfinance', 'crypto', 'ohlcv'),
+        ('yfinance', 'equity', 'ohlcv'),
+        ('yfinance', 'equity', 'news'),
+        ('ccxt', 'crypto', 'ohlcv'),
+    ]
+    
+    for api_type, asset_class, call_type in wrappers:
+        wrapper_code = helper.generate_wrapper(api_type, asset_class, call_type)
+        filename = f"{api_type}_to_openbb_{asset_class}_{call_type}.py"
+        filepath = wrappers_dir / filename
+        filepath.write_text(wrapper_code)
+        print(f"Created: {filepath}")
+    
+    # Generate migration guide
+    guide_path = Path("OPENBB_MIGRATION_GUIDE.md")
+    guide_path.write_text(helper.generate_migration_guide())
+    print(f"\nCreated: {guide_path}")
+    
+    print("\n" + "="*60)
+    print("NEXT STEPS")
+    print("="*60)
+    print("1. Review the API usage report above")
+    print("2. Check generated wrappers in data_providers/openbb_wrappers/")
+    print("3. Read OPENBB_MIGRATION_GUIDE.md")
+    print("4. Start with non-critical modules for migration")
+    print("5. Test thoroughly before replacing production code")
+
 
 if __name__ == "__main__":
     main()
