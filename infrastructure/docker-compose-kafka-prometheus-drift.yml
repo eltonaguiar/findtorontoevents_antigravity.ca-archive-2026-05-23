@@ -1,0 +1,419 @@
+# docker-compose-kafka-prometheus-drift.yml
+# Docker Compose stack for Kafka + Prometheus + Grafana + Drift Detection
+# Based on Top-GitHub-Libraries cheat sheet
+#
+# Services:
+# - Kafka (Confluent): Message bus for multi-asset feature streaming
+# - Zookeeper: Kafka coordination
+# - TimescaleDB: Time-series feature storage
+# - Prometheus: Metrics collection
+# - Grafana: Visualization
+# - Alertmanager: Alert routing
+# - Drift Detection Service: River/KS-based streaming drift detection
+# - MLflow: Model registry
+# - MinIO: S3-compatible artifact storage
+#
+# Usage: docker-compose -f docker-compose-kafka-prometheus-drift.yml up -d
+
+version: '3.8'
+
+services:
+  # ============================================================================
+  # KAFKA MESSAGING LAYER
+  # Library: confluentinc/confluent-kafka-python
+  # ============================================================================
+
+  zookeeper:
+    image: confluentinc/cp-zookeeper:7.5.0
+    container_name: drift_zookeeper
+    environment:
+      ZOOKEEPER_CLIENT_PORT: 2181
+      ZOOKEEPER_TICK_TIME: 2000
+    ports:
+      - "2181:2181"
+    networks:
+      - drift_pipeline
+    restart: unless-stopped
+
+  kafka:
+    image: confluentinc/cp-kafka:7.5.0
+    container_name: drift_kafka
+    depends_on:
+      - zookeeper
+    ports:
+      - "9092:9092"
+      - "29092:29092"
+    environment:
+      KAFKA_BROKER_ID: 1
+      KAFKA_ZOOKEEPER_CONNECT: zookeeper:2181
+      KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: PLAINTEXT:PLAINTEXT,PLAINTEXT_HOST:PLAINTEXT
+      KAFKA_ADVERTISED_LISTENERS: PLAINTEXT://kafka:29092,PLAINTEXT_HOST://localhost:9092
+      KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: 1
+      KAFKA_TRANSACTION_STATE_LOG_MIN_ISR: 1
+      KAFKA_TRANSACTION_STATE_LOG_REPLICATION_FACTOR: 1
+      KAFKA_GROUP_INITIAL_REBALANCE_DELAY_MS: 0
+      # Create topics on startup
+      KAFKA_CREATE_TOPICS: |
+        features-crypto:1:1,
+        features-fx:1:1,
+        features-equities:1:1,
+        features-commodities:1:1,
+        features-bonds:1:1,
+        drift-scores:1:1,
+        model-updates:1:1
+    volumes:
+      - kafka_data:/var/lib/kafka/data
+    networks:
+      - drift_pipeline
+    restart: unless-stopped
+
+  kafka-ui:
+    image: provectuslabs/kafka-ui:latest
+    container_name: drift_kafka_ui
+    depends_on:
+      - kafka
+    ports:
+      - "8080:8080"
+    environment:
+      KAFKA_CLUSTERS_0_NAME: drift-cluster
+      KAFKA_CLUSTERS_0_BOOTSTRAPSERVERS: kafka:29092
+      KAFKA_CLUSTERS_0_ZOOKEEPER: zookeeper:2181
+    networks:
+      - drift_pipeline
+    restart: unless-stopped
+
+  # ============================================================================
+  # TIME-SERIES DATA STORE
+  # Library: timescale/timescaledb (for feature storage)
+  # ============================================================================
+
+  timescaledb:
+    image: timescale/timescaledb:latest-pg15
+    container_name: drift_timescaledb
+    environment:
+      POSTGRES_USER: drift_user
+      POSTGRES_PASSWORD: drift_password
+      POSTGRES_DB: feature_store
+    ports:
+      - "5432:5432"
+    volumes:
+      - timescale_data:/var/lib/postgresql/data
+      - ./sql/init_feature_store.sql:/docker-entrypoint-initdb.d/init.sql
+    networks:
+      - drift_pipeline
+    restart: unless-stopped
+
+  # ============================================================================
+  # OBSERVABILITY STACK
+  # Libraries: prometheus/client_python, grafana/grafana
+  # ============================================================================
+
+  prometheus:
+    image: prom/prometheus:latest
+    container_name: drift_prometheus
+    ports:
+      - "9090:9090"
+    volumes:
+      - ./monitoring/prometheus/prometheus-drift.yml:/etc/prometheus/prometheus.yml:ro
+      - ./monitoring/prometheus/rules:/etc/prometheus/rules:ro
+      - prometheus_data:/prometheus
+    command:
+      - '--config.file=/etc/prometheus/prometheus.yml'
+      - '--storage.tsdb.path=/prometheus'
+      - '--storage.tsdb.retention.time=90d'
+      - '--web.enable-lifecycle'
+    networks:
+      - drift_pipeline
+    restart: unless-stopped
+
+  pushgateway:
+    image: prom/pushgateway:latest
+    container_name: drift_pushgateway
+    ports:
+      - "9091:9091"
+    networks:
+      - drift_pipeline
+    restart: unless-stopped
+
+  grafana:
+    image: grafana/grafana:latest
+    container_name: drift_grafana
+    depends_on:
+      - prometheus
+    ports:
+      - "3000:3000"
+    environment:
+      GF_SECURITY_ADMIN_USER: admin
+      GF_SECURITY_ADMIN_PASSWORD: admin
+      GF_USERS_ALLOW_SIGN_UP: "false"
+      GF_INSTALL_PLUGINS: grafana-piechart-panel,grafana-clock-panel
+    volumes:
+      - ./monitoring/grafana/dashboards-drift:/etc/grafana/provisioning/dashboards:ro
+      - ./monitoring/grafana/datasources:/etc/grafana/provisioning/datasources:ro
+      - grafana_data:/var/lib/grafana
+    networks:
+      - drift_pipeline
+    restart: unless-stopped
+
+  alertmanager:
+    image: prom/alertmanager:latest
+    container_name: drift_alertmanager
+    ports:
+      - "9093:9093"
+    volumes:
+      - ./monitoring/alertmanager/alertmanager-drift.yml:/etc/alertmanager/alertmanager.yml:ro
+      - alertmanager_data:/alertmanager
+    networks:
+      - drift_pipeline
+    restart: unless-stopped
+
+  # ============================================================================
+  # DRIFT DETECTION SERVICE
+  # Libraries: river/river (ADWIN, Page-Hinkley, KS), mlfinlab (statistical tests)
+  # ============================================================================
+
+  drift-detection:
+    build:
+      context: ./services/drift_detection
+      dockerfile: Dockerfile
+    container_name: drift_detector
+    depends_on:
+      - kafka
+      - timescaledb
+      - prometheus
+    ports:
+      - "8000:8000"
+    environment:
+      # Service config
+      SERVICE_NAME: drift-detector
+      LOG_LEVEL: INFO
+
+      # Kafka config
+      KAFKA_BOOTSTRAP_SERVERS: kafka:29092
+      KAFKA_CONSUMER_GROUP: drift-detector-group
+      KAFKA_TOPICS: features-crypto,features-fx,features-equities,features-commodities,features-bonds
+
+      # Database config
+      DATABASE_URL: postgresql://drift_user:drift_password@timescaledb:5432/feature_store
+
+      # Drift detection config (River library)
+      DRIFT_ALGORITHM: ADWIN  # Options: ADWIN, PageHinkley, KS
+      DRIFT_DELTA: 0.002      # ADWIN sensitivity
+      DRIFT_THRESHOLD: 0.05   # KS test threshold
+
+      # Asset-class specific config
+      CRYPTO_DRIFT_THRESHOLD: 0.08    # Higher threshold for crypto volatility
+      FX_DRIFT_THRESHOLD: 0.03        # Lower for FX stability
+      EQUITIES_DRIFT_THRESHOLD: 0.05
+      COMMODITIES_DRIFT_THRESHOLD: 0.06
+      BONDS_DRIFT_THRESHOLD: 0.02    # Lowest for bond stability
+
+      # Prometheus config
+      PROMETHEUS_PUSHGATEWAY: http://pushgateway:9091
+      METRICS_INTERVAL: 30
+
+      # Alerting
+      ALERT_ON_DRIFT: "true"
+      ALERT_WEBHOOK: http://alertmanager:9093
+
+    volumes:
+      - drift_models:/app/models
+      - drift_logs:/app/logs
+    networks:
+      - drift_pipeline
+    restart: unless-stopped
+
+  # ============================================================================
+  # MLFLOW MODEL REGISTRY
+  # Library: mlflow/mlflow
+  # ============================================================================
+
+  mlflow:
+    image: python:3.11-slim
+    container_name: drift_mlflow
+    depends_on:
+      - timescaledb
+      - minio
+    ports:
+      - "5000:5000"
+    environment:
+      MLFLOW_TRACKING_URI: http://localhost:5000
+      MLFLOW_S3_ENDPOINT_URL: http://minio:9000
+      AWS_ACCESS_KEY_ID: minioadmin
+      AWS_SECRET_ACCESS_KEY: minioadmin
+    volumes:
+      - ./services/mlflow_server:/app
+    working_dir: /app
+    command: >
+      bash -c "pip install mlflow psycopg2-binary boto3 &&
+               mlflow server
+               --backend-store-uri postgresql://drift_user:drift_password@timescaledb:5432/mlflow
+               --default-artifact-root s3://mlflow
+               --host 0.0.0.0
+               --port 5000"
+    networks:
+      - drift_pipeline
+    restart: unless-stopped
+
+  # ============================================================================
+  # S3-COMPATIBLE ARTIFACT STORAGE
+  # ============================================================================
+
+  minio:
+    image: minio/minio:latest
+    container_name: drift_minio
+    ports:
+      - "9000:9000"
+      - "9001:9001"
+    environment:
+      MINIO_ROOT_USER: minioadmin
+      MINIO_ROOT_PASSWORD: minioadmin
+    volumes:
+      - minio_data:/data
+    command: server /data --console-address ":9001"
+    networks:
+      - drift_pipeline
+    restart: unless-stopped
+
+  # Create MLflow bucket on startup
+  minio-setup:
+    image: minio/mc:latest
+    container_name: drift_minio_setup
+    depends_on:
+      - minio
+    entrypoint: >
+      /bin/sh -c "
+        sleep 10;
+        mc alias set local http://minio:9000 minioadmin minioadmin;
+        mc mb local/mlflow --ignore-existing;
+        exit 0;
+      "
+    networks:
+      - drift_pipeline
+
+  # ============================================================================
+  # FEATURE ENGINE (TA-Lib + tsfresh)
+  # Libraries: ta-lib/ta-lib, tsfresh
+  # ============================================================================
+
+  feature-engine:
+    build:
+      context: ./services/feature_engine
+      dockerfile: Dockerfile
+    container_name: drift_feature_engine
+    depends_on:
+      - kafka
+      - timescaledb
+    environment:
+      KAFKA_BOOTSTRAP_SERVERS: kafka:29092
+      DATABASE_URL: postgresql://drift_user:drift_password@timescaledb:5432/feature_store
+
+      # TA-Lib indicators
+      TA_INDICATORS: EMA,RSI,MACD,BBANDS,ADX,ATR
+      EMA_PERIODS: 9,20,50
+      RSI_PERIOD: 14
+
+      # tsfresh config
+      TSFRESH_FEATURES: mean,std,skew,kurtosis,trend,seasonality
+      TSFRESH_WINDOW: 100
+
+      # Asset classes to process
+      ASSET_CLASSES: crypto,fx,equities,commodities,bonds
+    networks:
+      - drift_pipeline
+    restart: unless-stopped
+
+  # ============================================================================
+  # PREFECT ORCHESTRATION
+  # Library: prefecthq/prefect
+  # ============================================================================
+
+  prefect-server:
+    image: prefecthq/prefect:2-latest
+    container_name: drift_prefect
+    ports:
+      - "4200:4200"
+    environment:
+      PREFECT_API_URL: http://localhost:4200/api
+      PREFECT_SERVER_ANALYTICS_ENABLED: "false"
+    volumes:
+      - prefect_data:/root/.prefect
+    command: prefect server start --host 0.0.0.0
+    networks:
+      - drift_pipeline
+    restart: unless-stopped
+
+  prefect-worker:
+    image: prefecthq/prefect:2-latest
+    container_name: drift_prefect_worker
+    depends_on:
+      - prefect-server
+      - drift-detection
+      - mlflow
+    environment:
+      PREFECT_API_URL: http://prefect-server:4200/api
+      PREFECT_WORKER_QUERY_SECONDS: 10
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock
+      - ./flows:/opt/prefect/flows
+    command: prefect worker start --pool "drift-pool"
+    networks:
+      - drift_pipeline
+    restart: unless-stopped
+
+  # ============================================================================
+  # DATA INGESTION
+  # Libraries: twelvedata/twelvedata-python, ib-insync, ccxt
+  # ============================================================================
+
+  data-ingestion:
+    build:
+      context: ./services/data_ingestion
+      dockerfile: Dockerfile
+    container_name: drift_data_ingestion
+    depends_on:
+      - kafka
+      - timescaledb
+    environment:
+      KAFKA_BOOTSTRAP_SERVERS: kafka:29092
+      DATABASE_URL: postgresql://drift_user:drift_password@timescaledb:5432/feature_store
+
+      # Data source APIs
+      TWELVEDATA_API_KEY: ${TWELVEDATA_API_KEY}
+      IBKR_ACCOUNT: ${IBKR_ACCOUNT}
+      IBKR_PASSWORD: ${IBKR_PASSWORD}
+
+      # Asset class feeds
+      ENABLE_CRYPTO: "true"
+      ENABLE_FX: "true"
+      ENABLE_EQUITIES: "true"
+      ENABLE_COMMODITIES: "true"
+      ENABLE_BONDS: "true"
+
+      # Polling intervals
+      CRYPTO_INTERVAL: 1m
+      FX_INTERVAL: 1m
+      EQUITIES_INTERVAL: 1d
+      COMMODITIES_INTERVAL: 1h
+      BONDS_INTERVAL: 1d
+    networks:
+      - drift_pipeline
+    restart: unless-stopped
+
+volumes:
+  kafka_data:
+  timescale_data:
+  prometheus_data:
+  grafana_data:
+  alertmanager_data:
+  drift_models:
+  drift_logs:
+  minio_data:
+  prefect_data:
+
+networks:
+  drift_pipeline:
+    driver: bridge
+    ipam:
+      config:
+        - subnet: 172.25.0.0/16
