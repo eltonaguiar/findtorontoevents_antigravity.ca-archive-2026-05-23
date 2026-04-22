@@ -18,15 +18,20 @@ try:
     import alpha_engine.hf_policy_thresholds as hf_policy_thresholds
     import alpha_engine.strategy_pair_affinity as affinity
     from alpha_engine.risk_policy_loader import load_risk_policy
+    # Elite score gate + per-strategy confidence gates (2026-04-22 edge analysis)
+    from alpha_engine.config import MIN_ELITE_SCORE_FOR_PICKS, STRATEGY_MIN_CONFIDENCE
 except ImportError:
     try:
         import hf_policy_thresholds as hf_policy_thresholds
         import strategy_pair_affinity as affinity
         from risk_policy_loader import load_risk_policy
+        from config import MIN_ELITE_SCORE_FOR_PICKS, STRATEGY_MIN_CONFIDENCE
     except ImportError:
         hf_policy_thresholds = None
         affinity = None
         def load_risk_policy(*args, **kwargs): return {}
+        MIN_ELITE_SCORE_FOR_PICKS = 70
+        STRATEGY_MIN_CONFIDENCE = {}
 # Policy cache (safe fallback to {}).
 _RISK_POLICY = load_risk_policy() or {}
 _POLICY_FLAGS = _RISK_POLICY.get("policy_flags", {}) or {}
@@ -213,6 +218,7 @@ BANNED_SYSTEMS = {
     #   Small sample — unban and monitor. If next 20 trades < 45% WR, re-ban.
     "Dividend Aristocrats",               # 0% WR, 8 trades, -50% PnL — zero edge on equity div plays
     "futures_ema_stack_momentum",          # 0/4=0% WR, 7 zombie picks — killed 2026-04-02
+    "quan_engine_scalp",                   # 0% WR, -794% total PnL zombie — killed 2026-04-22
 }
 
 # ── High Volume FOMO Protection ─────────────────────────────────────
@@ -738,6 +744,21 @@ def score_pick(pick, live_price, regime_data, now, fear_greed=0):
         if conf < goldmine_min_conf:
             log.info(f"Filtered {sym}: goldmine conf {conf:.2f} < {goldmine_min_conf}")
             return {"_filter": "goldmine_conf"}
+
+    # Elite score gate (2026-04-22 edge analysis)
+    # Data: elite_score >= 70 -> 73.7% WR, +4.06% avg PnL, PF 3.59
+    #        elite_score < 70  -> 42.1% WR, -0.94% avg PnL, PF 0.87
+    if elite > 0 and elite < MIN_ELITE_SCORE_FOR_PICKS:
+        log.info(f"Filtered {sym}: elite_score {elite} < {MIN_ELITE_SCORE_FOR_PICKS}")
+        return {"_filter": "elite_below_gate"}
+
+    # Per-strategy confidence gate (2026-04-22 edge analysis)
+    # e.g. ml_crypto_predictor: confidence=0.50 -> worst performer; require >=0.70
+    _strat_for_conf = str(pick.get("strategy") or "").strip()
+    _min_conf_for_strat = STRATEGY_MIN_CONFIDENCE.get(_strat_for_conf)
+    if _min_conf_for_strat is not None and conf < _min_conf_for_strat:
+        log.info(f"Filtered {sym}: strategy {_strat_for_conf} conf {conf:.2f} < {_min_conf_for_strat}")
+        return {"_filter": "strategy_conf_gate"}
 
     # High Volume FOMO protection (Enhancement based on March 28 Analysis)
     vol_ratio = _as_float(pick.get("volume_ratio") or pick.get("vol_ratio"), default=0.0)
@@ -1541,7 +1562,9 @@ def run():
                             "consensus_conflict": 0,
                             "missing_source": 0,
                             "min_trades": 0,
-                            "wr_momentum": 0}
+                            "wr_momentum": 0,
+                            "elite_below_gate": 0,
+                            "strategy_conf_gate": 0}
 
     # ── Consensus-conflict gate (2026-04-04 claude-opus-scoring per loser forensics P0) ──
     # Build per-symbol direction consensus from the full pick set.

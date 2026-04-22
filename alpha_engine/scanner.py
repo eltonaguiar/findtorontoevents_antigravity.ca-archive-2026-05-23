@@ -105,6 +105,8 @@ from config import (
     FEAR_GREED_URL, COINGECKO_BASE,
     OBI_SHADOW_MODE,
     resolve_yf_symbols,
+    MIN_ELITE_SCORE_FOR_PICKS,
+    STRATEGY_MIN_CONFIDENCE,
 )
 from database import SQLiteStore
 from elite_scorer import compute_elite_score
@@ -712,6 +714,7 @@ except ImportError:
 GENERATOR_HARD_KILL: set = {
     "binance_smart_money",      # 45.8% WR, 44% copy volume picking illiquid alts, -0.21% PnL
     "winner_pattern_precursor", # 17.7% WR on 96 trades, -91.9% PnL (added 2026-03-26)
+    "quan_engine_scalp",          # 0% WR, -794% total PnL zombie — killed 2026-04-22
 }
 
 VERSION = "2.0"
@@ -2573,6 +2576,39 @@ def run_strategies(data: dict[str, pd.DataFrame], context: dict,
     _killed = _pre_kill - len(all_signals)
     if _killed:
         print(f"  [GENERATOR_HARD_KILL] Removed {_killed} signal(s) from killed strategies")
+
+    # Elite score gate (2026-04-22 edge analysis)
+    # Data: elite_score >= 70 -> 73.7% WR, +4.06% avg PnL, PF 3.59
+    #        elite_score < 70  -> 42.1% WR, -0.94% avg PnL, PF 0.87
+    _pre_elite = len(all_signals)
+    all_signals = [
+        s for s in all_signals
+        if not (
+            s.get("elite_score") is not None
+            and 0 < float(s.get("elite_score", 0)) < MIN_ELITE_SCORE_FOR_PICKS
+        )
+    ]
+    _elite_killed = _pre_elite - len(all_signals)
+    if _elite_killed:
+        print(f"  [ELITE_SCORE_GATE] Removed {_elite_killed} signal(s) with elite_score < {MIN_ELITE_SCORE_FOR_PICKS}")
+
+    # Per-strategy confidence gate (2026-04-22 edge analysis)
+    # e.g. ml_crypto_predictor: confidence=0.50 -> worst performer; require >=0.70
+    if STRATEGY_MIN_CONFIDENCE:
+        _pre_conf = len(all_signals)
+        _conf_filtered = []
+        for s in all_signals:
+            _strat = str(s.get("strategy", "")).strip()
+            _min_conf = STRATEGY_MIN_CONFIDENCE.get(_strat)
+            if _min_conf is not None:
+                _conf = float(s.get("confidence", 0) or 0)
+                if _conf < _min_conf:
+                    continue  # skip
+            _conf_filtered.append(s)
+        all_signals = _conf_filtered
+        _conf_killed = _pre_conf - len(all_signals)
+        if _conf_killed:
+            print(f"  [STRATEGY_CONF_GATE] Removed {_conf_killed} signal(s) below per-strategy confidence threshold")
 
     return all_signals
 

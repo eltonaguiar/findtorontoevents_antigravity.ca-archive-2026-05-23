@@ -3642,28 +3642,81 @@ def passes_active_gate(pick: Dict[str, Any]) -> bool:
                     )
                     return False
 
-    # ── Phase 1 time-of-day gate (2026-04-17 deep-dive) ──
-    # 08:00–11:00 UTC was the consistent death window across 697 picks:
-    #   08:00 UTC n=175 WR 18.3% total −50.34%
-    #   09:00 UTC n=151 WR 20.5% total −38.77%
-    #   10:00 UTC n=148 WR 27.0% total −30.52%
-    #   11:00 UTC n=223 WR 29.6% total −44.72%
-    # Combined: 697 picks bleeding −164% cumulative. Outside of this window the
-    # aggregate is still negative but materially less bad.
+    # ── Phase 1 confidence dead-zone gate (PR #291 deep investigation, 2026-04-21) ──
+    # The 0.65–0.75 confidence band is a non-monotonic dead zone on crypto.
+    # Cross-section (n=1695 closed crypto picks):
+    #   conf 0.00–0.55: n=138  WR 42.8%
+    #   conf 0.55–0.65: n=301  WR 41.9%
+    #   conf 0.65–0.75: n=820  WR 26.2%   ← worst band, largest sample
+    #   conf 0.75–0.85: n=365  WR 34.2%   mean PnL −2.20%
+    #   conf 0.85–1.01: n=71   WR 36.6%
+    # Within HC-pass crypto (n=121, post Kimi calibration): same pattern —
+    # conf 0.55–0.65 → 67.3% WR, conf 0.65–0.75 → 20.0% WR.
+    # The band absorbs picks from systems with mediocre score+trust but no real
+    # alpha; rejecting it drops ~17% of HC volume in exchange for higher mean WR.
     #
     # Env-tunable:
-    #   PHASE1_TOD_GATE_HOURS   (CSV of UTC hours to block, default "8,9,10,11")
+    #   PHASE1_CONF_DEADZONE_ENABLED  (1/0/shadow, default 1 for CRYPTO)
+    #   PHASE1_CONF_DEADZONE_LOW      (float, default 0.65)
+    #   PHASE1_CONF_DEADZONE_HIGH     (float, default 0.75)
+    #
+    # Related: updates/2026-04-21-deep-strategy-investigation-by-asset-class.md (§7).
+    _dz_mode = os.environ.get("PHASE1_CONF_DEADZONE_ENABLED", "1").lower()
+    if _dz_mode != "0" and _ac_upper == "CRYPTO":
+        try:
+            _dz_lo = float(os.environ.get("PHASE1_CONF_DEADZONE_LOW", "0.65"))
+            _dz_hi = float(os.environ.get("PHASE1_CONF_DEADZONE_HIGH", "0.75"))
+        except ValueError:
+            _dz_lo, _dz_hi = 0.65, 0.75
+        _raw_dz_conf = pick.get("confidence")
+        if _raw_dz_conf is not None:
+            try:
+                _dz_conf = float(_raw_dz_conf)
+            except (TypeError, ValueError):
+                _dz_conf = None
+            if _dz_conf is not None and _dz_lo <= _dz_conf < _dz_hi:
+                if _dz_mode == "shadow":
+                    pick["_phase1_dz_shadow_reject"] = (
+                        f"confidence={_dz_conf:.3f} in dead zone [{_dz_lo}, {_dz_hi})"
+                    )
+                else:
+                    logger.debug(
+                        "Pick rejected: confidence=%.3f in dead zone [%.2f, %.2f) (%s %s)",
+                        _dz_conf, _dz_lo, _dz_hi, symbol, pick.get("strategy", ""),
+                    )
+                    return False
+
+    # ── Phase 1 time-of-day gate (2026-04-17 deep-dive + 2026-04-21 PR #291 expansion) ──
+    # Two death windows on crypto:
+    #
+    #   Window A: 08:00–11:00 UTC (original 2026-04-17 finding, n=697 −164% cum)
+    #   Window B: 16:00–21:00 UTC (PR #291 deep investigation, n=460 over 6 hours):
+    #     16:00 UTC n=60  WR 20.0% mean −0.76%
+    #     17:00 UTC n=55  WR 18.2% mean −0.77%
+    #     18:00 UTC n=81  WR 25.9% mean −0.48%
+    #     19:00 UTC n=83  WR 19.3% mean −0.87%
+    #     20:00 UTC n=117 WR 17.1% mean −1.03%   ← worst single hour in dataset
+    #     21:00 UTC n=64  WR 20.3% mean −0.71%
+    #
+    # By contrast, 22:00–23:00 UTC is the BEST window (WR 63–72%, mean +0.81–1.08%).
+    # Filter excludes 10 hours total (45% of trading day); leaves 22-07 UTC + 12-15 UTC
+    # which is where ~60% of the productive volume lives.
+    #
+    # Env-tunable:
+    #   PHASE1_TOD_GATE_HOURS   (CSV of UTC hours to block, default "8,9,10,11,16,17,18,19,20,21")
     #   PHASE1_TOD_GATE_ENABLED (1/0/shadow, default 1 for CRYPTO)
     #
-    # Related memory: feedback_quick_guess_horizons.md,
-    # project_clean_data_symbol_wr.md (22 UTC is best, 08-09 is worst).
+    # Related: PR #291 deep-investigation, feedback_quick_guess_horizons.md,
+    # project_clean_data_symbol_wr.md (22 UTC best, 08-09 + 16-21 worst).
     _tod_mode = os.environ.get("PHASE1_TOD_GATE_ENABLED", "1").lower()
     if _tod_mode != "0" and _ac_upper == "CRYPTO":
-        _hours_env = os.environ.get("PHASE1_TOD_GATE_HOURS", "8,9,10,11")
+        _hours_env = os.environ.get(
+            "PHASE1_TOD_GATE_HOURS", "8,9,10,11,16,17,18,19,20,21"
+        )
         try:
             _blocked_hours = {int(h.strip()) for h in _hours_env.split(",") if h.strip()}
         except ValueError:
-            _blocked_hours = {8, 9, 10, 11}
+            _blocked_hours = {8, 9, 10, 11, 16, 17, 18, 19, 20, 21}
         # Use the pick's intended entry moment; fall back to the row timestamp
         _entry_ts = (
             pick.get("entry_time")
