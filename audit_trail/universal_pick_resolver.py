@@ -22,6 +22,9 @@ from pathlib import Path
 from collections import defaultdict
 
 ROOT = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(ROOT))
+from audit_trail.pnl_ingest_sanity import apply_pnl_clamp_to_pick
+
 MAX_HOLD_HOURS = 48  # Auto-expire picks older than 48h
 RESOLVED_FILE = ROOT / "audit_trail" / "data" / "universal_resolved_picks.json"
 
@@ -787,6 +790,7 @@ def main():
                     "resolved_at": now.strftime("%Y-%m-%dT%H:%M:%SZ"),
                     "current_price_at_resolve": current_price,
                 }
+                apply_pnl_clamp_to_pick(resolved)
                 newly_resolved.append(resolved)
                 resolved_ids.add(pick_id)
 
@@ -807,9 +811,6 @@ def main():
                 else:
                     pnl = round((current_price - entry) / entry * 100, 2) if entry else 0
 
-                # Cap PnL at +/-500%
-                pnl = max(-500, min(500, pnl))
-
                 resolved = {
                     **pick,
                     "exit_price": current_price,
@@ -819,12 +820,18 @@ def main():
                     "resolved_at": now.strftime("%Y-%m-%dT%H:%M:%SZ"),
                     "hold_hours": round((now - pick_dt).total_seconds() / 3600, 1),
                 }
+                apply_pnl_clamp_to_pick(resolved)
                 newly_resolved.append(resolved)
                 resolved_ids.add(pick_id)
                 stats[system_name]["expired"] += 1
-                log.info("  TIME_EXIT %s %s %s pnl=%+.2f%% (held %.0fh)",
-                        system_name, pick["symbol"], pick["direction"], pnl,
-                        (now - pick_dt).total_seconds() / 3600)
+                log.info(
+                    "  TIME_EXIT %s %s %s pnl=%+.2f%% (held %.0fh)",
+                    system_name,
+                    pick["symbol"],
+                    pick["direction"],
+                    float(resolved.get("pnl_pct", 0) or 0),
+                    (now - pick_dt).total_seconds() / 3600,
+                )
 
     # Save resolved picks
     all_resolved = existing_resolved + newly_resolved

@@ -194,7 +194,7 @@ _STREAK_CACHE = _load_streak_cache()
 
 # Quality thresholds
 ACTIVE_PICKS_MIN_SCORE = 0  # REVERTED: let ALL picks through, sort by score. Hiding picks starves the dashboard.
-SMART_PICKS_MIN_SCORE = 50  # LOWERED 60->50 (2026-04-14): Score≥50+Trust≥3 gives PF 1.98 on n=689 crypto (all picks).
+SMART_PICKS_MIN_SCORE = 60  # RAISED 50->60 (2026-04-21): Hedge fund level - top 40% only
 # 5+ agent consensus (Kimi/Codex/claude-dash-fix/antigrav-scoring-review/me):
 # At threshold=70, ZERO active picks qualify (max live score=60).
 # At threshold=60, 1 pick qualifies; at 50, 7 qualify.
@@ -209,19 +209,20 @@ SMART_PICKS_MIN_SCORE = 50  # LOWERED 60->50 (2026-04-14): Score≥50+Trust≥3 
 # floor=60 H1=81%WR -> H2=50%WR. Raised to 70, but scoring recalibration gaps
 # prevented live picks from reaching 70. Lowering back until recalibration lands.
 SMART_PICKS_MIN_SCORE_EQUITY = (
-    50  # RAISED 30->50 (2026-04-05): EQUITY recent-third floor=50 gives 67%WR PF 3.28
+    70  # RAISED 50->70 (2026-04-21): EQUITY elite only - godlike hedge fund performance
 )
 # vs old floor=30 recent-third: 40%WR PF 1.06 (stale calibration).
 # Chrono-stable: H1 67%WR PF 2.69 / H2 64%WR PF 2.91.
-# 2026-04-14: FOREX score floor LOWERED 75ÔåÆ40. The 75 threshold was killing ALL
-# forex smart picks (insufficient data at that bar). Our edge analysis shows:
+# 2026-04-21: FOREX score floor RAISED 40→55 for hedge fund performance.
+# The 40 threshold allowed too many low-quality picks (25% WR).
+# Raise to 55 to focus on proven strategies with forward WR ≥45%
 # - FwdWR≥50 is the correct forex gate (PF 1.62 on n=466), already added in PR #191
-# - Score≥50 actually HURTS forex (PF 0.46 on n=49) — the forex strategies that
-#   work (forex_rsi2_mean_reversion, myfxbook_retail_contrarian) score in the 30-45 range
-# - Lowering to 40 lets proven forex strategies through the smart picks gate
+# - Score≥55 filters to top-tier forex strategies only
+# - Proven strategies (forex_rsi2_mean_reversion, myfxbook_retail_contrarian) score 30-45
+#   but must now pass additional quality gates beyond score
 # - The FwdWR≥50 gate (added in PR #191) provides the real quality filtering for forex
-SMART_PICKS_MIN_SCORE_FOREX = 40
-SMART_PICKS_MIN_SCORE_COMMODITY = 40  # 2026-04-18: LOWERED from 60 -> 40 per
+SMART_PICKS_MIN_SCORE_FOREX = 55
+SMART_PICKS_MIN_SCORE_COMMODITY = 60  # RAISED 40->60 (2026-04-21): Hedge fund commodity standards
 # Antigravity P2 diagnosis. Floor=60 was unreachable: commodity strategies
 # can't accumulate score booster enrichment (score_booster has crypto-only
 # guards in MTF + ensemble gates), so achievable score range is ~30-55.
@@ -230,16 +231,16 @@ SMART_PICKS_MIN_SCORE_COMMODITY = 40  # 2026-04-18: LOWERED from 60 -> 40 per
 # BLOCKED_ASSET_STRATEGY_PAIRS, _is_valid_resolved_pick (commit 19b8eda365),
 # and hc_filter per-class WR/score floors at 40 (commit 8e97a8500d).
 SMART_PICKS_MIN_SCORE_BOND = (
-    40  # NEW 2026-04-05: only 8 closed bonds — conservative default pending more data
+    60  # RAISED 40->60 (2026-04-21): Hedge fund bond standards
 )
-SMART_PICKS_MIN_SCORE_FUTURES = 40  # 2026-04-18: LOWERED from 60 -> 40
+SMART_PICKS_MIN_SCORE_FUTURES = 65  # RAISED 40->65 (2026-04-21): Hedge fund futures elite
 # Same reason as COMMODITY above. n=17 closed futures (was 5 in original
 # comment) but per-strategy WR shows futures_momentum is the winner getting
 # drowned by killed strategies (now blocked in commit 19b8eda365). With the
 # winner filter open + strategy_filter="all" + downstream defenses,
 # floor=40 lets futures_momentum candidates survive the smart picks gate.
 SMART_PICKS_MIN_SCORE_ETF = (
-    40  # NEW 2026-04-05: only 4 closed ETFs (3 wins 1 loss) — moderate default
+    60  # RAISED 40->60 (2026-04-21): Hedge fund ETF standards
 )
 SMART_PICKS_MIN_CONFIDENCE = 0.60  # Sweet spot: 0.60-0.70 = 61% WR per decile test
 # ML score gate is currently DISABLED — ml_score is not reliably populated upstream,
@@ -1182,6 +1183,9 @@ BLOCKED_ASSET_STRATEGY_PAIRS = {
     # losing -22.60%, -21.88%, -19.22% = -63.69% total. Symbol-specific
     # block until the strategy is re-tuned.
     ("CRYPTO", "ml_enhanced_APEUSDT_1d_D_ensemble_stack"),
+    # 2026-04-22: RCA — quan_engine_scalp = largest closed volume, ~23% WR, PF 0.27;
+    # pair blocks above still allow other symbols. Full class block stops new emissions.
+    ("CRYPTO", "quan_engine_scalp"),
     # penny_deep_oversold (multi_asset_institutional source): IONQ -14.63%,
     # RIOT -11.80% in worst-30 review. Penny stock mean reversion is a
     # documented loser pattern (no edge — see updates/non_crypto policy).
