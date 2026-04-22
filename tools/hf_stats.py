@@ -269,7 +269,12 @@ def _max_drawdown_days(pnls: list[float]) -> Optional[int]:
 
 
 def _ulcer_index(pnls: list[float]) -> Optional[float]:
-    """Ulcer Index: RMS of drawdown from running peak."""
+    """Ulcer Index: RMS of drawdown from running peak (on per-trade PnL series).
+    
+    Works on per-trade returns: computes cumulative PnL from trade 1, tracks
+    peak equity, and measures drawdown from peak at each step.
+    Input: per-trade PnL percentages (NOT already-cumulative).
+    """
     if len(pnls) < 2:
         return None
     running = 0.0
@@ -284,7 +289,7 @@ def _ulcer_index(pnls: list[float]) -> Optional[float]:
             dd_squares.append(dd**2)
     if not dd_squares:
         return 0.0
-    return round(math.sqrt(sum(dd_squares) / len(dd_squares)), 4)
+    return round(math.sqrt(sum(dd_squares) / len(dd_squares)), 4
 
 
 def _probabilistic_sharpe_ratio(pnls: list[float], target_sr: float = 0.0) -> Optional[float]:
