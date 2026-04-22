@@ -239,14 +239,18 @@ This does NOT block production — the task runs a stub `_quick_monitor.py` that
 
 ---
 
-## COMMIT LOG (this branch, this session)
+## COMMIT LOG (this branch — awaiting PR merge to main)
 
-| # | Hash | Message |
-|---|---|---|
-| 1 | `2cf6c4b...` | docs: Comprehensive analysis and recommendations for last 20h changes |
-| 2 | `ff6dcd1...` | fix(copytrader_integration): strip XML tool-call artifact from line 294 |
-| 3 | `d61ee717...` | feat(confluence): add macro regime (Stage 6) + FinGPT sentiment (Stage 7) |
-| 4 | `dec26b953...` | fix(dynamic_universe): restore 170-symbol universe + add config fallback chain |
-| 5 | `a70f4b1f...` | docs: update CLAUDE_ACTION_REQUIRED with completed items marked |
+| # | Hash | Message | On main? |
+|---|---|---|---|
+| 1 | `2cf6c4b` | docs: Comprehensive analysis and recommendations for last 20h changes | No |
+| 2 | `ff6dcd1` | fix(copytrader_integration): strip XML tool-call artifact from line 294 | No |
+| 3 | `d61ee71` | feat(confluence): add macro regime (Stage 6) + FinGPT sentiment (Stage 7) | No |
+| 4 | `dec26b9` | fix(dynamic_universe): restore 170-symbol universe + add config fallback chain | No |
+| 5 | `f674cb9` | docs: finalize CLAUDE_ACTION_REQUIRED — all sections complete, commit log added | No |
+
+All 5 commits are on `code-review-2026-04-22`. **Open a PR to merge to main.**
+
+---
 
 *File timestamp: 2026-04-22T05:08:15Z*
