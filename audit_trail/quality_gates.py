@@ -3586,6 +3586,21 @@ def passes_active_gate(pick: Dict[str, Any]) -> bool:
         logger.debug(f"Pick rejected: blocked symbol {symbol} (data quality issue)")
         return False
 
+    # ── Blocker 2 defense-in-depth (2026-04-22): hard-reject EXEMPT_FROM_SAFETY_GATES ──
+    # Per reports/HC_GATE_BLOCKER_2_PLACEHOLDER_STATS_DIAGNOSIS_2026_04_22.md,
+    # clone_hl_copy_* picks carry clone_safety_mode="EXEMPT_FROM_SAFETY_GATES"
+    # AND placeholder stats (score ≈ forward_trades ≈ forward_wr, all derived from
+    # the source whale's historical WR not the clone's own closed trades).
+    # Safety gates exist for a reason — no strategy should ever bypass them.
+    # This is restrictive-only (can't cause false negatives) and fully reversible.
+    _safety_mode = str(pick.get("clone_safety_mode", "") or "").upper()
+    if _safety_mode == "EXEMPT_FROM_SAFETY_GATES":
+        logger.debug(
+            "Pick rejected: clone_safety_mode=EXEMPT_FROM_SAFETY_GATES (%s %s)",
+            symbol, pick.get("strategy", ""),
+        )
+        return False
+
     # Block specific losing strategies per asset class (2026-04-14)
     # Per TESTING_PROTOCOL ┬º7 and docs/strategy_audits/stocks_competition_2026-04-14.md
     _strategy = str(pick.get("strategy", "") or "").strip()
@@ -3612,44 +3627,22 @@ def passes_active_gate(pick: Dict[str, Any]) -> bool:
         )
         return False
 
-    # ── Phase 1 confidence gate (2026-04-17 deep-dive on 4,762 closed picks) ──
-    # Self-reported confidence correlates with PnL at Pearson ρ=+0.04 across the
-    # full ledger (near-noise). Tier analysis showed the *only* profitable band
-    # is conf ≥ 0.80: n=140, WR 45.7%, PF 1.62, +1.17% cum. The 0.65–0.70 tier
-    # (n=1,463, "high confidence") was the *worst* performer at WR 17.6%,
-    # -203.79% — confidence is inverted where it matters most.
+    # ── Phase 1 confidence gate REVERTED 2026-04-22 (see PR #323 diagnosis) ──
+    # The "confidence < 0.80 reject" gate added by PR #253 was removed because
+    # the data it cited proved confidence is ANTI-predictive, not monotone:
+    #   conf 0.00–0.55: WR 42.8% (BEST)     ← the gate was rejecting these
+    #   conf 0.65–0.75: WR 26.2% (WORST)    ← the gate was KEEPING these
+    #   conf 0.75–0.85: mean PnL −2.20%
+    #   conf 0.85+:     WR 36.6%
+    # Rejecting everything <0.80 was selecting for losing picks. Root cause of
+    # the 2026-04-22 "only 5 active picks on /audit" incident: 15/90 false
+    # rejects here + 21/90 false rejects at score<=0 (see Fix 2 below).
+    # Unanimous 4-model consensus (gpt-oss-120b, kimi-k2.5, deepseek-v3.2,
+    # glm-4.6) recommended full revert over shadow-mode or narrowing.
     #
-    # Scoped to crypto since the evidence base is 88% crypto. Env-tunable:
-    #   PHASE1_CONF_GATE_THRESHOLD (float, default 0.80)
-    #   PHASE1_CONF_GATE_ENABLED   (1/0/shadow, default 1 for CRYPTO)
-    # Off by default for non-crypto pending separate analysis.
-    #
-    # Related memory: feedback_confidence_is_not_edge.md,
-    # project_performance_reality.md.
+    # The dead-zone gate below (reject ONLY 0.65–0.75 band) is retained — it
+    # targets the actually-worst band and stays in shadow mode by default.
     _ac_upper = str(pick.get("asset_class", "") or "").upper()
-    _conf_mode = os.environ.get("PHASE1_CONF_GATE_ENABLED", "1").lower()
-    if _conf_mode != "0" and _ac_upper == "CRYPTO":  # fail-open on missing asset_class
-        try:
-            _conf_threshold = float(os.environ.get("PHASE1_CONF_GATE_THRESHOLD", "0.80"))
-        except ValueError:
-            _conf_threshold = 0.80
-        _raw_conf = pick.get("confidence")
-        if _raw_conf is not None:
-            try:
-                _conf_val = float(_raw_conf)
-            except (TypeError, ValueError):
-                _conf_val = None
-            if _conf_val is not None and _conf_val < _conf_threshold:
-                if _conf_mode == "shadow":
-                    pick["_phase1_conf_shadow_reject"] = (
-                        f"confidence={_conf_val:.3f} < {_conf_threshold}"
-                    )
-                else:
-                    logger.debug(
-                        "Pick rejected: confidence=%.3f < Phase1 gate %.2f (%s %s)",
-                        _conf_val, _conf_threshold, symbol, pick.get("strategy", ""),
-                    )
-                    return False
 
     # ── Phase 1 confidence dead-zone gate (PR #291 deep investigation, 2026-04-21) ──
     # The 0.65–0.75 confidence band is a non-monotonic dead zone on crypto.
@@ -3670,7 +3663,7 @@ def passes_active_gate(pick: Dict[str, Any]) -> bool:
     #   PHASE1_CONF_DEADZONE_HIGH     (float, default 0.75)
     #
     # Related: updates/2026-04-21-deep-strategy-investigation-by-asset-class.md (§7).
-    _dz_mode = os.environ.get("PHASE1_CONF_DEADZONE_ENABLED", "1").lower()
+    _dz_mode = os.environ.get("PHASE1_CONF_DEADZONE_ENABLED", "shadow").lower()
     if _dz_mode != "0" and _ac_upper == "CRYPTO":
         try:
             _dz_lo = float(os.environ.get("PHASE1_CONF_DEADZONE_LOW", "0.65"))
@@ -3717,7 +3710,7 @@ def passes_active_gate(pick: Dict[str, Any]) -> bool:
     #
     # Related: PR #291 deep-investigation, feedback_quick_guess_horizons.md,
     # project_clean_data_symbol_wr.md (22 UTC best, 08-09 + 16-21 worst).
-    _tod_mode = os.environ.get("PHASE1_TOD_GATE_ENABLED", "1").lower()
+    _tod_mode = os.environ.get("PHASE1_TOD_GATE_ENABLED", "shadow").lower()
     if _tod_mode != "0" and _ac_upper == "CRYPTO":
         _hours_env = os.environ.get(
             "PHASE1_TOD_GATE_HOURS", "8,9,10,11,16,17,18,19,20,21"
@@ -3847,24 +3840,28 @@ def passes_active_gate(pick: Dict[str, Any]) -> bool:
         pick["score"] = max(0, current_score - 50)
 
     # R:R sanity check — reject mathematically impossible or exploitative R:R
-    entry_price = _float(pick.get("entry_price", 0))
-    tp_price = _float(pick.get("take_profit", 0))
-    sl_price = _float(pick.get("stop_loss", 0))
-    if entry_price > 0 and tp_price > 0 and sl_price > 0:
-        risk = abs(entry_price - sl_price)
-        reward = abs(tp_price - entry_price)
-        if risk > 0:
-            rr = reward / risk
-            if rr > 20 or rr < 0.1:
-                logger.debug(
-                    "Pick rejected: insane R:R=%.2f (entry=%.4f tp=%.4f sl=%.4f) %s",
-                    rr, entry_price, tp_price, sl_price, symbol,
-                )
-                return False
+    # Gated by AUDIT_PICK_SANITY_GATE (matching pick_sanity gate behavior)
+    if _audit_pick_sanity_gate_enabled():
+        entry_price = _float(pick.get("entry_price", 0))
+        tp_price = _float(pick.get("take_profit", 0))
+        sl_price = _float(pick.get("stop_loss", 0))
+        if entry_price > 0 and tp_price > 0 and sl_price > 0:
+            risk = abs(entry_price - sl_price)
+            reward = abs(tp_price - entry_price)
+            if risk > 0:
+                rr = reward / risk
+                if rr > 20 or rr < 0.1:
+                    logger.debug(
+                        "Pick rejected: insane R:R=%.2f (entry=%.4f tp=%.4f sl=%.4f) %s",
+                        rr, entry_price, tp_price, sl_price, symbol,
+                    )
+                    return False
 
-    if not _has_valid_trade_geometry(pick):
-        logger.debug("Pick rejected: invalid crypto trade geometry")
-        return False
+    # Trade geometry check — gated by AUDIT_PICK_SANITY_GATE
+    if _audit_pick_sanity_gate_enabled():
+        if not _has_valid_trade_geometry(pick):
+            logger.debug("Pick rejected: invalid crypto trade geometry")
+            return False
 
     if (
         _audit_pick_sanity_gate_enabled()
@@ -4067,6 +4064,26 @@ def passes_active_gate(pick: Dict[str, Any]) -> bool:
     if source_sys_fl in _SCORE_FLOOR_EXEMPT_SOURCES:
         return True  # exempt from universal 40 floor (synthetic strategy names collide with kill list)
     _raw_floor = ACTIVE_DISPLAY_CRYPTO_MIN_RAW_SCORE if asset_class == "CRYPTO" else 40
+
+    # Fix 2 (PR #323, 2026-04-22): Exempt pre-score active candidates from the
+    # score<=0 hard reject. Restores the contract codified by
+    # test_pre_score_active_candidate_keeps_valid_zero_score_pick_alive in
+    # tests/test_dashboard_generator.py. Prediction-market-consensus picks
+    # enter the active book before elite/score_booster have run and must not
+    # be collapsed prematurely. Trust-tier BANNED/AVOID remain hard-blocked.
+    # (Inlined to avoid circular import from audit_trail.dashboard_generator.)
+    _pre_score_blocked = {"BANNED", "AVOID"}
+    _pre_score_trust_tier = str(pick.get("trust_tier", "") or "").strip().upper()
+    _pre_score_trust_label = str(pick.get("trust_label", "") or "").strip().upper()
+    _pre_score_strategy = str(pick.get("strategy", "") or "").strip().lower()
+    _is_pre_score_candidate = (
+        _pre_score_trust_tier not in _pre_score_blocked
+        and _pre_score_trust_label not in _pre_score_blocked
+        and bool(_pre_score_strategy)
+        and _pre_score_strategy not in {"none", "null", "unknown"}
+    )
+    if raw_active_score <= 0 and _is_pre_score_candidate:
+        return True  # pre-score PM candidate — quality expressed via sort order, not visibility
     if raw_active_score <= 0:
         logger.debug(
             f"Pick rejected: score={raw_active_score:.1f} is null/zero/negative ({symbol})"

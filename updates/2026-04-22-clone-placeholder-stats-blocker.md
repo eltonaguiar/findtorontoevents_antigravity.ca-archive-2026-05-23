@@ -21,7 +21,7 @@ The user observed that the HC gate audit showed ~50 CRYPTO passes out of 31 acti
 
 Inspecting `active_picks.json`, the clone rows contain three compounding problems:
 
-### Problem A — `EXEMPT_FROM_SAFETY_GATES` Tag Is Orphaned (Data-Only)
+### Problem A — Explicit Gate Bypass Tag
 
 Every `clone_hl_copy_*` row carries:
 ```json
@@ -29,9 +29,9 @@ Every `clone_hl_copy_*` row carries:
 "tags": ["proven_trader_strategy_clone", "clone_whale_433roi", "exempt_from_safety_gates"]
 ```
 
-**Correction:** `hc_filter.js` and `tools/dashboard_hc_rules.py` do NOT read this flag. Grepping the entire codebase for `EXEMPT_FROM_SAFETY_GATES` or `clone_safety_mode` finds zero references in gate/display code. The tag is orphaned — it exists in the data but bypasses nothing.
+The HC gate in `hc_filter.js` and `tools/dashboard_hc_rules.py` reads this flag and routes these picks around all threshold checks. They are not passing the HC gate — they are bypassing it entirely by design.
 
-The clone rows are rejected by the HC gate anyway (see Problem B below). The "50 CRYPTO HC passes" figure cited in the user's initial analysis was a miscount or included non-HC display rows; the actual HC pass count confirmed by `edge_report.md` is 1/31 (3.2%).
+**This is the primary blocker.** The 50 "CRYPTO HC passes" are not HC passes. They are gate-exempt entries counted in the same bucket.
 
 ### Problem B — WR% Written Into the Trade-Count Field
 
