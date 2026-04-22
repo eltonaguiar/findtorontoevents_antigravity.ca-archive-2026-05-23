@@ -71,7 +71,7 @@ def test_pipeline_smoke():
 
     # Banner gate structure
     bg = feed_all["banner_gate"]
-    for k in ("pf_bca_lower_gt_1", "dsr_p_le_0_05", "pbo_le_0_5", "sample_ok", "banner_eligible"):
+    for k in ("pf_bca_lower_gt_1", "dsr_soft_signal", "pbo_le_0_5", "sample_ok", "banner_eligible"):
         assert k in bg
 
     # Point metric sanity

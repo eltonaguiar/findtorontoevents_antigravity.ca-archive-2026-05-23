@@ -291,13 +291,31 @@ def _feed_metrics(name: str, picks: list[dict]) -> dict[str, Any]:
     else:
         pbo_res = {"pbo": None, "note": "insufficient strategies/series for CSCV"}
 
-    # Banner gate
-    pf_bca_lower = bca.get("pf", (float("nan"),))[0]
-    gate_pf = bool(np.isfinite(pf_bca_lower) and pf_bca_lower > 1.0)
-    gate_dsr = bool(dsr_pvalue is not None and dsr_pvalue <= 0.05)
+    # ── Banner gate (post methodology sign-off 2026-04-22 by big-pickle + deep review) ──
+    # D2  Net BCa drives the gate; gross retained as advisory. Fees eat the edge —
+    #     the banner quotes what a live trader would actually experience.
+    # D1  DSR relaxed to p<=0.5 and reclassified as SOFT signal (not primary gate).
+    #     DSR p=1.0 is the expected output when n_trials scales with per-feed strategy
+    #     count (100+). PBO via CSCV is the primary combinatorics gate.
+    # PBO fail-closed: when PBO is unavailable (sample too small or n_splits shrunk),
+    #     the banner-gate limb fails rather than silently passing. Banner must not
+    #     render on insufficient evidence.
+    pf_bca_lower_gross = bca.get("pf", (float("nan"),))[0]
+    pf_bca_lower_net = bca_net.get("pf", (float("nan"),))[0]
+    gate_pf = bool(np.isfinite(pf_bca_lower_net) and pf_bca_lower_net > 1.0)  # D2: net drives gate
+    dsr_soft_signal = bool(dsr_pvalue is not None and dsr_pvalue <= 0.5)        # D1: relaxed + soft
     pbo_val = pbo_res.get("pbo")
-    gate_pbo = True if pbo_val is None else bool(pbo_val <= 0.5)
-    banner_eligible = (not insufficient) and gate_pf and gate_dsr and gate_pbo
+    gate_pbo = bool(pbo_val is not None and pbo_val <= 0.5)                     # fail-closed
+    banner_eligible = (not insufficient) and gate_pf and gate_pbo               # PBO primary; DSR advisory
+
+    # D5: regime decomposition is meaningless while `fear_greed` / `btc_trend` fields
+    # are unpopulated in the source picks (all rows collapse to "unknown|unknown").
+    # Surface the grid behind a `gated_off` flag so downstream banner copy can
+    # hide the section until Phase 1 stamping populates those fields.
+    regime_decomp = _regime_decomposition(picks)
+    _regime_has_known = any(
+        k != "unknown|unknown" for cells in regime_decomp.values() if isinstance(cells, dict) for k in cells
+    ) if isinstance(regime_decomp, dict) else False
 
     return {
         "feed": name,
@@ -313,16 +331,19 @@ def _feed_metrics(name: str, picks: list[dict]) -> dict[str, Any]:
         "psr_vs_sr1": psr1,
         "dsr": dsr_v,
         "dsr_p_value": dsr_pvalue,
+        "dsr_soft_signal": dsr_soft_signal,       # D1: advisory flag (p<=0.5); NOT a primary gate
         "sharpe_annualised": sr_ann,
         "pbo": pbo_res,
-        "regime_decomposition": _regime_decomposition(picks),
+        "regime_decomposition": regime_decomp,
+        "regime_decomposition_gated_off": not _regime_has_known,   # D5: true while stamping pending
         "banner_gate": {
-            "pf_bca_lower_gt_1": gate_pf,
-            "dsr_p_le_0_05": gate_dsr,
-            "pbo_le_0_5": gate_pbo,
+            "pf_bca_lower_gt_1": gate_pf,          # computed on NET bca per D2
+            "pbo_le_0_5": gate_pbo,                # primary combinatorics gate
             "pbo_available": pbo_val is not None,
+            "dsr_soft_signal": dsr_soft_signal,    # advisory only; not required
             "sample_ok": not insufficient,
             "banner_eligible": banner_eligible,
+            "gate_formula": "net_pf_bca_lower > 1 AND pbo <= 0.5 AND sample_ok  (DSR advisory)",
         },
     }
 
