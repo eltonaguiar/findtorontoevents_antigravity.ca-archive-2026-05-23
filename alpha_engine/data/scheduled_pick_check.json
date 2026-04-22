@@ -1,55 +1,27 @@
 {
-  "checked_at": "2026-04-22T07:21:29.758276+00:00",
+  "checked_at": "2026-04-22T08:15:52Z",
   "edge_picks_found": [],
+  "blocked_picks_seen": [
+    {"symbol": "XRPUSDT", "direction": "LONG", "source_system": "tsmom_strategy", "reason": "tsmom_strategy n=1 closed, insufficient sample"},
+    {"symbol": "BNBUSDT", "direction": "LONG", "source_system": "tsmom_strategy", "reason": "tsmom_strategy n=1 closed, insufficient sample"},
+    {"symbol": "PEPEUSDT", "direction": "LONG", "source_system": "tsmom_strategy", "reason": "tsmom_strategy n=1 closed, insufficient sample"},
+    {"symbol": "USDJPY=X", "direction": "LONG", "source_system": "alpha_engine", "reason": "alpha_engine LONG 37% WR -$9 cum"},
+    {"symbol": "ETHUSDT", "direction": "LONG", "source_system": "polymarket_signals", "confidence": 0.95, "reason": "confidence >= 0.90 danger zone"},
+    {"symbol": "NEARUSDT", "direction": "LONG", "source_system": "super_signals", "confidence": 0.99, "reason": "confidence >= 0.90 danger zone"},
+    {"symbol": "FILUSDT", "direction": "LONG", "source_system": "super_signals", "confidence": 0.926, "reason": "confidence >= 0.90 danger zone"},
+    {"symbol": "AVAXUSDT", "direction": "LONG", "source_system": "super_signals", "confidence": 0.99, "reason": "confidence >= 0.90 danger zone"},
+    {"symbol": "ATOMUSDT", "direction": "LONG", "source_system": "super_signals", "confidence": 0.99, "reason": "confidence >= 0.90 danger zone"}
+  ],
   "data_freshness": {
-    "okx_picks": {
-      "path": "copy_trader_intel/data/okx_picks.json",
-      "last_modified": "2026-04-22T07:15:35.324119+00:00",
-      "age_hours": 0.1,
-      "stale": false
-    },
-    "bybit_picks": {
-      "path": "copy_trader_intel/data/bybit_picks.json",
-      "last_modified": "2026-04-22T07:15:35.298117+00:00",
-      "age_hours": 0.1,
-      "stale": false
-    },
-    "bitget_picks": {
-      "path": "copy_trader_intel/data/bitget_picks.json",
-      "last_modified": "2026-04-18T06:06:28+00:00",
-      "age_hours": 97.25,
-      "stale": true
-    },
-    "polymarket_picks": {
-      "path": "copy_trader_intel/data/polymarket_picks.json",
-      "last_modified": "2026-04-22T07:21:01.154613+00:00",
-      "age_hours": 0.01,
-      "stale": false
-    },
-    "highscore_active_picks": {
-      "path": "copy_trader_intel/data/highscore_active_picks.json",
-      "last_modified": "2026-04-22T07:15:35.312118+00:00",
-      "age_hours": 0.1,
-      "stale": false
-    },
-    "polymarket_signals": {
-      "path": "alpha_engine/data/polymarket_signals.json",
-      "last_modified": "2026-04-22T07:21:00.902595+00:00",
-      "age_hours": 0.01,
-      "stale": false
-    },
-    "kalshi_signals": {
-      "path": "alpha_engine/data/kalshi_signals.json",
-      "last_modified": "2026-04-22T07:21:00.897595+00:00",
-      "age_hours": 0.01,
-      "stale": false
-    },
-    "prediction_market_whales": {
-      "path": "alpha_engine/data/prediction_market_whales.json",
-      "last_modified": "2026-04-22T07:15:34.701076+00:00",
-      "age_hours": 0.1,
-      "stale": false
-    }
+    "copy_trader_intel/data/okx_picks.json": {"last_modified": "2026-04-22T08:15:23Z", "stale": false},
+    "copy_trader_intel/data/bybit_picks.json": {"last_modified": "2026-04-22T08:15:23Z", "stale": false},
+    "copy_trader_intel/data/bitget_picks.json": {"last_modified": "2026-04-18T06:06:28Z", "stale": true, "age_hours": 98},
+    "copy_trader_intel/data/polymarket_picks.json": {"last_modified": "2026-04-22T08:15:23Z", "stale": false},
+    "copy_trader_intel/data/highscore_active_picks.json": {"last_modified": "2026-04-22T08:15:23Z", "stale": false},
+    "alpha_engine/data/polymarket_signals.json": {"last_modified": "2026-04-22T08:15:22Z", "stale": false},
+    "alpha_engine/data/kalshi_signals.json": {"last_modified": "2026-04-22T08:15:22Z", "stale": false},
+    "alpha_engine/data/prediction_market_whales.json": {"last_modified": "2026-04-22T08:15:22Z", "stale": false}
   },
-  "recommendation": "STALE_DATA"
+  "recommendation": "WAIT",
+  "notes": "No Tier A (fear_greed) or Tier B (claude_gainer_st / dna_winner) picks active. bitget_picks.json stale 98h — investigate feed. All other pipeline sources fresh."
 }
