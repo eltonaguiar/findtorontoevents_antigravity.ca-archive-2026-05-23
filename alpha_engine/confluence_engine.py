@@ -342,7 +342,61 @@ def compute_confluence_scores(
             score *= 1.10
             reasons.append("ensemble-confirmed(+10%)")
 
-        # -- 6. Convergence count bonus / crypto convergence discount --
+        # -- 6. Macro regime booster/suppress --
+        # Uses macro_data_pipeline regime labels: RISK_ON, RISK_OFF, INVERSION.
+        # Only applies when confluence pipeline did NOT already score this signal
+        # (avoid double-counting with pipeline Stage 6 _macro_regime_score).
+        # Engine boost is halved (0.04) vs pipeline (0.08) as fallback only.
+        macro_regime = sig.get("macro_regime", "NEUTRAL")
+        _pipeline_macro_scored = sig.get("_pipeline_macro_scored", False)
+        if macro_regime and macro_regime != "NEUTRAL" and not _pipeline_macro_scored:
+            is_buy_dir = direction in ("BUY", "LONG")
+            regime_risk_on = macro_regime in ("RISK_ON", "risk_on")
+            regime_risk_off = macro_regime in ("RISK_OFF", "risk_off")
+            regime_inversion = macro_regime in ("INVERSION", "inversion")
+            if regime_risk_on and is_buy_dir:
+                score += 0.04
+                reasons.append(f"macro-risk-on-aligned({macro_regime})+0.04")
+            elif regime_risk_on and not is_buy_dir:
+                score -= 0.02
+                reasons.append(f"macro-risk-on-counter-sell({macro_regime})-0.02")
+            elif regime_risk_off and not is_buy_dir:
+                score += 0.04
+                reasons.append(f"macro-risk-off-aligned({macro_regime})+0.04")
+            elif regime_risk_off and is_buy_dir:
+                score -= 0.04
+                reasons.append(f"macro-risk-off-counter-buy({macro_regime})-0.04")
+            elif regime_inversion and is_buy_dir:
+                score -= 0.03
+                reasons.append(f"macro-inversion-counter-buy({macro_regime})-0.03")
+
+        # -- 7. Sentiment alignment booster --
+        # FinGPT headline sentiment: positive + BUY or negative + SELL = boost.
+        # Only applies when sentiment is available AND confluence pipeline did NOT
+        # already score it (avoid double-counting with pipeline Stage 7).
+        # Engine boost is halved (0.02) vs pipeline (0.05) as fallback only.
+        sentiment = sig.get("fingpt_sentiment")
+        _pipeline_sentiment_scored = sig.get("_pipeline_sentiment_scored", False)
+        if sentiment is not None and not _pipeline_sentiment_scored:
+            try:
+                sent_val = float(sentiment)
+                is_buy_dir = direction in ("BUY", "LONG")
+                if sent_val > 0.3 and is_buy_dir:
+                    score += 0.02
+                    reasons.append(f"sentiment-bullish-aligned({sent_val:.2f})+0.02")
+                elif sent_val > 0.3 and not is_buy_dir:
+                    score -= 0.02
+                    reasons.append(f"sentiment-bullish-counter-sell({sent_val:.2f})-0.02")
+                elif sent_val < -0.3 and not is_buy_dir:
+                    score += 0.02
+                    reasons.append(f"sentiment-bearish-aligned({sent_val:.2f})+0.02")
+                elif sent_val < -0.3 and is_buy_dir:
+                    score -= 0.02
+                    reasons.append(f"sentiment-bearish-counter-buy({sent_val:.2f})-0.02")
+            except (TypeError, ValueError):
+                pass  # Non-numeric sentiment, ignore
+
+        # -- 8. Convergence count bonus / crypto convergence discount --
         # Research (49 trades): crypto convergence = 25% WR vs 52.9% solo.
         # Forex convergence = 100% WR.  Apply penalty for crypto, bonus for forex.
         is_crypto = sym.endswith("USDT") or sym.endswith("-USD") or sym.startswith("BTC") or sym.startswith("ETH")

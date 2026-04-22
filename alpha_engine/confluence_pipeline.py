@@ -14,6 +14,8 @@ Architecture:
   Stage 3: Entropy Check    -- Shannon entropy regime for "decided" markets
   Stage 4: Volume Confirm   -- Volume ratio confirmation
   Stage 5: MTF Trend        -- EMA(9)/EMA(21)/EMA(50) directional alignment
+  Stage 6: Macro Regime    -- Yield curve + Fed policy regime alignment
+  Stage 7: Sentiment       -- FinGPT headline sentiment alignment (non-crypto)
 
 References:
   - HMM regime: Hamilton (1989), tradingview_strategies_wave4.py
@@ -56,11 +58,13 @@ _PERSISTENCE_BONUS = 1.5
 # Stage weight defaults (how much each stage contributes to composite score)
 # ---------------------------------------------------------------------------
 _STAGE_WEIGHTS = {
-    "regime": 0.25,
-    "smc": 0.25,
-    "entropy": 0.15,
-    "volume": 0.15,
-    "trend": 0.20,
+    "regime": 0.20,
+    "smc": 0.20,
+    "entropy": 0.12,
+    "volume": 0.12,
+    "trend": 0.16,
+    "macro": 0.10,
+    "sentiment": 0.10,
 }
 
 
@@ -486,6 +490,26 @@ class UnifiedConfluencePipeline:
             "detail": trend_detail,
         }
 
+        # Stage 6: Macro regime alignment
+        macro_adj, macro_detail = self._macro_regime_score(signal)
+        confidence += macro_adj
+        stages["macro"] = {
+            "adjustment": macro_adj,
+            "detail": macro_detail,
+        }
+        # Mark signal so confluence_engine skips its own macro booster (avoid double-count)
+        signal["_pipeline_macro_scored"] = True
+
+        # Stage 7: Sentiment alignment (non-crypto only)
+        sent_adj, sent_detail = self._sentiment_alignment_score(signal)
+        confidence += sent_adj
+        stages["sentiment"] = {
+            "adjustment": sent_adj,
+            "detail": sent_detail,
+        }
+        # Mark signal so confluence_engine skips its own sentiment booster (avoid double-count)
+        signal["_pipeline_sentiment_scored"] = True
+
         # Clamp confidence to [0.10, 0.95]
         confidence = round(max(0.10, min(0.95, confidence)), 4)
 
@@ -678,6 +702,93 @@ class UnifiedConfluencePipeline:
             logger.debug("Trend alignment error: %s", exc)
             return 0.0, f"error:{exc}"
 
+    def _macro_regime_score(self, signal: dict) -> tuple[float, str]:
+        """
+        Stage 6: Macro regime alignment score.
+
+        Uses macro_data_pipeline regime label and risk score:
+          - RISK_ON macro + BUY direction -> boost +0.08
+          - RISK_OFF macro + BUY direction -> reduce -0.08
+          - INVERSION macro + BUY direction -> reduce -0.06 (yield curve inverted)
+          - Inverse for SELL direction (RISK_OFF + SELL = positive)
+          - No macro data -> neutral (no adjustment)
+
+        Regime labels from macro_data_pipeline: RISK_ON, RISK_OFF, INVERSION, NEUTRAL
+        """
+        regime = signal.get("macro_regime", "")
+        composite = signal.get("macro_composite_score", 0)
+        direction = signal.get("direction", "BUY").upper()
+        is_buy = direction in ("BUY", "LONG")
+
+        # No macro data available -> neutral
+        if not regime or regime == "NEUTRAL":
+            return 0.0, "no_macro_data"
+
+        # Map regime to directional bias
+        # RISK_ON = favourable for risk assets (BUY crypto/equity)
+        # RISK_OFF = unfavourable for risk assets (SELL risk, BUY bonds)
+        # INVERSION = yield curve inverted, recession risk (bearish risk assets)
+        regime_risk_on = regime == "RISK_ON"
+        regime_risk_off = regime == "RISK_OFF"
+        regime_inversion = regime == "INVERSION"
+
+        if regime_risk_on and is_buy:
+            return 0.08, f"macro_risk_on_aligned(score={composite:.2f})"
+        elif regime_risk_on and not is_buy:
+            return -0.04, f"macro_risk_on_counter_sell"
+        elif regime_risk_off and is_buy:
+            return -0.08, f"macro_risk_off_counter_buy(score={composite:.2f})"
+        elif regime_risk_off and not is_buy:
+            return 0.08, f"macro_risk_off_aligned"
+        elif regime_inversion and is_buy:
+            return -0.06, f"macro_inversion_counter_buy"
+        elif regime_inversion and not is_buy:
+            return 0.06, f"macro_inversion_aligned"
+        else:
+            return 0.0, f"macro_unknown({regime})"
+
+    def _sentiment_alignment_score(self, signal: dict) -> tuple[float, str]:
+        """
+        Stage 7: Sentiment alignment score (FinGPT headline sentiment).
+
+        Uses fingpt_sentiment score from the signal (non-crypto only):
+          - Positive sentiment (>0.3) + BUY -> boost +0.05
+          - Negative sentiment (<-0.3) + SELL -> boost +0.05
+          - Positive sentiment + SELL -> reduce -0.05
+          - Negative sentiment + BUY -> reduce -0.05
+          - No sentiment data (None/crypto) -> neutral
+          - Moderate sentiment (-0.3 to 0.3) -> neutral
+        """
+        sentiment = signal.get("fingpt_sentiment")
+        direction = signal.get("direction", "BUY").upper()
+        is_buy = direction in ("BUY", "LONG")
+
+        # No sentiment data -> neutral
+        if sentiment is None:
+            return 0.0, "no_sentiment_data"
+
+        # Ensure numeric
+        try:
+            sent_val = float(sentiment)
+        except (TypeError, ValueError):
+            return 0.0, "sentiment_invalid"
+
+        # Strong positive sentiment
+        if sent_val > 0.3:
+            if is_buy:
+                return 0.05, f"sentiment_bullish_aligned({sent_val:.2f})"
+            else:
+                return -0.05, f"sentiment_bullish_counter_sell({sent_val:.2f})"
+        # Strong negative sentiment
+        elif sent_val < -0.3:
+            if not is_buy:
+                return 0.05, f"sentiment_bearish_aligned({sent_val:.2f})"
+            else:
+                return -0.05, f"sentiment_bearish_counter_buy({sent_val:.2f})"
+        # Moderate sentiment -> neutral
+        else:
+            return 0.0, f"sentiment_moderate({sent_val:.2f})"
+
     def _compute_composite(self, stages: dict[str, dict]) -> float:
         """
         Compute weighted composite score (0-100) from stage results.
@@ -739,6 +850,12 @@ def filter_signals_through_pipeline(
         List of enhanced signal dicts that passed the pipeline.
     """
     pipeline = UnifiedConfluencePipeline(min_score=min_score)
+    # Inject macro/sentiment defaults so stages 6-7 have data even if
+    # scanner didn't enrich these signals.
+    for sig in signals:
+        sig.setdefault("macro_regime", "NEUTRAL")
+        sig.setdefault("macro_composite_score", 0)
+        sig.setdefault("fingpt_sentiment", None)
     return pipeline.filter_signals(signals, data)
 
 
