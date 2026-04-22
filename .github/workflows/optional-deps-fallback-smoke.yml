@@ -1,0 +1,134 @@
+name: Optional-Deps Fallback Smoke Test
+
+# Verifies that every new integration module imports cleanly WITHOUT its
+# optional heavy dependencies installed. Prevents accidental hard-requirement
+# on deps like stable-baselines3, ccxt, openbb, vectorbt, mlfinlab, etc.
+#
+# Design intent per reports/MULTI_AGENT_INTEGRATION_CONSENSUS_2026_04_21.md:
+# all integration modules must be SIDECARS — installable-without-deps with
+# a graceful-fallback `_<lib>_AVAILABLE = False` flag. This workflow catches
+# regressions where someone introduces a top-level `import stable_baselines3`
+# that crashes the whole package on a bare Python install.
+#
+# Scope: lightweight. Only checks import + py_compile. Does NOT run behavior
+# tests (those live in tests/test_<module>.py and run in the main CI suite
+# against a full requirements.txt environment).
+
+on:
+  pull_request:
+    paths:
+      - 'alpha_engine/**.py'
+      - 'data_providers/**.py'
+      - 'tools/**.py'
+      - '.github/workflows/optional-deps-fallback-smoke.yml'
+  workflow_dispatch: {}
+
+permissions:
+  contents: read
+
+concurrency:
+  group: optional-deps-fallback-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  import-smoke:
+    name: Import each module with ONLY stdlib + numpy/pandas
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v6
+
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.11'
+
+      - name: Install baseline only (no optional heavy deps)
+        run: |
+          python -m pip install --upgrade pip
+          # Minimal runtime: numpy + pandas + requests, the only 3 things
+          # integration modules may assume exist. Everything else must be
+          # behind try/except ImportError with a *_AVAILABLE fallback flag.
+          pip install numpy pandas requests
+
+      - name: Confirm optional deps NOT installed (sanity check)
+        run: |
+          python - <<'PY'
+          import importlib
+          # These MUST NOT import — if any of them import, the test is meaningless
+          # (we'd be validating the with-deps path, not the without-deps path).
+          must_fail = [
+              'stable_baselines3', 'gymnasium', 'gym', 'ccxt', 'openbb',
+              'vectorbt', 'mlfinlab', 'bt', 'tsfresh', 'skforecast',
+              'skfolio', 'flaml', 'pyod', 'interpret', 'feature_engine',
+              'imbalanced_learn', 'shap', 'optuna', 'mlflow', 'torch',
+              'tensorflow', 'transformers',
+          ]
+          leaked = [m for m in must_fail if importlib.util.find_spec(m) is not None]
+          if leaked:
+              print(f"::error::Optional deps leaked into baseline env: {leaked}")
+              print("Remove from requirements.txt or move to requirements-dev.txt")
+              raise SystemExit(1)
+          print(f"OK — {len(must_fail)} optional deps confirmed absent.")
+          PY
+
+      - name: Import each integration module
+        run: |
+          python - <<'PY'
+          import importlib, sys, traceback
+          MODULES = [
+              # Codebuff's 8 integration modules
+              'alpha_engine.dynamic_universe',
+              'alpha_engine.fingpt_sentiment',
+              'alpha_engine.market_making',
+              'alpha_engine.hifi_backtest',
+              'alpha_engine.multi_exchange_executor',
+              'alpha_engine.finrl_agent',
+              'alpha_engine.catalyst_filter',
+              'alpha_engine.macro_data_pipeline',
+              # vzu7oh3k's 12 integration modules
+              'alpha_engine.mlfinlab_integration',
+              'alpha_engine.skfolio_integration',
+              'alpha_engine.skforecast_integration',
+              'alpha_engine.tsfresh_integration',
+              'alpha_engine.bt_integration',
+              'alpha_engine.flaml_integration',
+              'alpha_engine.interpret_integration',
+              'alpha_engine.pyod_integration',
+              'alpha_engine.feature_engine_integration',
+              'alpha_engine.imbalanced_learn_integration',
+              'alpha_engine.phase5_dashboard_integration',
+              'alpha_engine.copytrader_integration',
+              # My ship-week modules
+              'data_providers.openbb_provider',
+              # Shared tooling
+              'tools.monte_carlo_robustness',
+              'tools.account_dd_circuit_breaker',
+              'tools.platform_signal_exports',
+              'tools.vectorbt_signal_bridge',
+          ]
+          failed = []
+          for m in MODULES:
+              try:
+                  importlib.import_module(m)
+                  print(f"  OK   {m}")
+              except ImportError as e:
+                  failed.append((m, f"ImportError: {e}"))
+                  print(f"  FAIL {m}: {e}")
+              except Exception as e:
+                  failed.append((m, f"{type(e).__name__}: {e}"))
+                  print(f"  FAIL {m}: {type(e).__name__}: {e}")
+                  traceback.print_exc()
+          if failed:
+              print(f"\n::error::{len(failed)}/{len(MODULES)} modules failed to import without optional deps:")
+              for m, err in failed:
+                  print(f"  - {m}: {err}")
+              print("\nEach failing module must either:")
+              print("  1. Wrap heavy imports in try/except ImportError with a _*_AVAILABLE flag, or")
+              print("  2. Make the dependency a required one in requirements.txt")
+              raise SystemExit(1)
+          print(f"\nAll {len(MODULES)} modules import cleanly without optional deps.")
+          PY
+
+      - name: py_compile every .py under alpha_engine/ and data_providers/
+        run: |
+          python -m compileall alpha_engine/ data_providers/ tools/ -q
