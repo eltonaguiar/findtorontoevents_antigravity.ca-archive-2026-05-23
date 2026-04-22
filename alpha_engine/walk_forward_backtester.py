@@ -821,6 +821,8 @@ def backtest_single_strategy(
     test_days: int = 30,
     step_days: int = 15,
     interval: str = "4h",
+    *,
+    n_trials: int = 1,
 ) -> dict:
     """Run walk-forward backtest for a single strategy across symbols.
 
@@ -856,10 +858,21 @@ def backtest_single_strategy(
     combined_oos = _aggregate_metrics(all_oos) if all_oos else {}
     combined_is = _aggregate_metrics(all_is) if all_is else {}
 
-    # Anti-overfit check
+    # Anti-overfit check. FIX-M (2026-04-22): forward n_trials + the flat
+    # per-trade OOS pnl series so DSR + Bonferroni multiple-testing checks
+    # can fire. ``generate_backtest_report`` passes ``n_trials=len(strategies)``;
+    # standalone callers default to n_trials=1 which neutralises the correction.
+    flat_oos_pnls: list = []
+    for sym_result in results_per_symbol.values():
+        for w in sym_result.get("windows", []):
+            flat_oos_pnls.extend(w.get("out_of_sample", {}).get("trades_pnl", []) or [])
     overfit_report = {}
     if combined_is and combined_oos:
-        overfit_report = compute_anti_overfit_metrics(combined_is, combined_oos)
+        overfit_report = compute_anti_overfit_metrics(
+            combined_is, combined_oos,
+            n_trials=max(int(n_trials), 1),
+            oos_trade_pnls=flat_oos_pnls if flat_oos_pnls else None,
+        )
 
     # Aggregate statistical tests across all symbols' OOS trades
     aggregate_stat_tests = None
@@ -943,14 +956,161 @@ def _resolve_strategy(name: str):
 # ===========================================================================
 # 4. compute_anti_overfit_metrics
 # ===========================================================================
+def deflated_sharpe_ratio(
+    observed_sharpe: float,
+    n_trials: int,
+    n_observations: int,
+    skew: float = 0.0,
+    excess_kurt: float = 3.0,
+) -> tuple:
+    """Deflated Sharpe Ratio (López de Prado 2018).
+
+    Adjusts a realized Sharpe ratio for selection bias when N strategies are
+    tested. Returns ``(dsr, p_value)`` where ``dsr`` is the probability the
+    observed SR is greater than the expected maximum SR under the null
+    hypothesis of no skill across ``n_trials`` independent strategies.
+
+    A DSR ≥ 0.95 (i.e. p ≤ 0.05) indicates the SR is unlikely to be
+    selection-bias artifact. ``skew`` and ``excess_kurt`` are moment
+    corrections that matter for fat-tailed PnL distributions; the defaults
+    (0, 3) correspond to a Normal distribution.
+
+    Returns (0.0, 1.0) whenever inputs are degenerate (n_observations ≤ 1,
+    std estimator non-positive). That makes the caller's ``dsr >= 0.95``
+    check a hard-fail for unusable inputs, which matches the intent.
+    """
+    import math
+
+    if n_trials < 1 or n_observations <= 1:
+        return 0.0, 1.0
+    try:
+        from scipy.stats import norm  # type: ignore
+    except Exception:
+        return 0.0, 1.0
+
+    # Expected maximum Sharpe under H0 of no skill across n_trials strategies.
+    # Asymptotic formula from López de Prado (2018), eq. 7.
+    emc = 0.5772156649015329  # Euler–Mascheroni
+    n_eff = max(n_trials, 2)
+    exp_max_sr = (
+        math.sqrt(2.0 * math.log(n_eff)) - (emc / math.sqrt(2.0 * math.log(n_eff)))
+    )
+    # Variance of Sharpe-ratio estimator (Mertens 2002 / Opdyke 2007 / PdlP 2018 eq. 9).
+    # Uses excess kurtosis (Normal = 0), but the common convention in this pipeline's
+    # stats helpers is to pass kurtosis ≈ 3 for Normal; treat ``excess_kurt`` as
+    # "excess" if caller uses the 0-centered convention (negative values clamped).
+    kurt_term = max(excess_kurt, 0.0)
+    var_sr = (
+        1.0 - (skew * observed_sharpe) + ((kurt_term - 1.0) / 4.0) * (observed_sharpe ** 2)
+    ) / float(n_observations - 1)
+    if var_sr <= 0.0:
+        return 0.0, 1.0
+    sr_std = math.sqrt(var_sr)
+    z = (observed_sharpe - exp_max_sr) / sr_std
+    dsr = float(norm.cdf(z))
+    return round(dsr, 6), round(1.0 - dsr, 6)
+
+
+def bonferroni_adjust(p_value: float, n_trials: int) -> float:
+    """Bonferroni-adjusted p-value: ``min(p * n_trials, 1.0)``.
+
+    Conservative family-wise error control. A ``bonferroni_p < 0.05``
+    means the raw per-strategy p-value was tight enough to survive
+    testing ``n_trials`` strategies simultaneously at α = 0.05.
+    """
+    if n_trials < 1:
+        return min(max(float(p_value), 0.0), 1.0)
+    return min(max(float(p_value) * n_trials, 0.0), 1.0)
+
+
+def benjamini_hochberg(p_values, fdr: float = 0.05):
+    """Benjamini–Hochberg FDR control.
+
+    Given a list of raw p-values across ``n_trials`` strategies, return a
+    list of booleans (same length, same order) indicating which pass at
+    the requested false-discovery rate.
+
+    Less conservative than Bonferroni — allows more real edges through at
+    the cost of a controlled fraction of false positives. Use for
+    strategy-selection reporting where discovery matters more than
+    family-wise error guarantees.
+    """
+    n = len(p_values)
+    if n == 0:
+        return []
+    # Sort p's with original indices.
+    order = sorted(range(n), key=lambda i: float(p_values[i]))
+    passing = [False] * n
+    # Find largest k such that p_(k) <= (k / n) * fdr, passing indices 1..k.
+    max_k = 0
+    for rank, idx in enumerate(order, start=1):
+        threshold = (rank / n) * fdr
+        if float(p_values[idx]) <= threshold:
+            max_k = rank
+    for rank, idx in enumerate(order, start=1):
+        if rank <= max_k:
+            passing[idx] = True
+    return passing
+
+
+def _pnl_series_to_sharpe_and_moments(pnl_pcts):
+    """Derive (sharpe, skew, excess_kurt, n) from a per-trade PnL% series.
+
+    Sharpe here is a per-trade ratio (mean / std, no annualisation) to match
+    the DSR formulation — annualisation factors cancel in the ratio z-score.
+    Returns (0, 0, 3, 0) for n < 2.
+    """
+    try:
+        import math
+
+        vals = [float(x) for x in pnl_pcts if x is not None]
+    except Exception:
+        return 0.0, 0.0, 3.0, 0
+    n = len(vals)
+    if n < 2:
+        return 0.0, 0.0, 3.0, n
+    mean = sum(vals) / n
+    var = sum((v - mean) ** 2 for v in vals) / (n - 1)
+    if var <= 0:
+        return 0.0, 0.0, 3.0, n
+    std = math.sqrt(var)
+    sharpe = mean / std
+    # Sample skew (Fisher), sample kurtosis (not excess).
+    m3 = sum((v - mean) ** 3 for v in vals) / n
+    m4 = sum((v - mean) ** 4 for v in vals) / n
+    skew = m3 / (std ** 3) if std > 0 else 0.0
+    kurt = (m4 / (std ** 4)) if std > 0 else 3.0
+    return sharpe, skew, kurt, n
+
+
 def compute_anti_overfit_metrics(
     in_sample_results: dict,
     out_of_sample_results: dict,
+    *,
+    n_trials: int = 1,
+    oos_trade_pnls=None,
 ) -> dict:
-    """Run 8 anti-overfit checks comparing IS vs OOS performance.
+    """Run 10 anti-overfit checks comparing IS vs OOS performance.
 
     Returns dict with each check name, pass/fail, value, threshold, and
     an overall_pass boolean (True only if ALL checks pass).
+
+    Two checks were added in FIX-M (2026-04-22) to correct for
+    multiple-testing selection bias when the caller evaluates many
+    strategies in the same report. With ``n_trials`` = N strategies:
+
+      - Check 9 (``dsr_selection_bias``): López de Prado 2018 Deflated
+        Sharpe Ratio. Requires DSR ≥ 0.95.
+      - Check 10 (``bonferroni_p``): Bonferroni-adjusted per-trade
+        t-test p-value. Requires adjusted p < 0.05.
+
+    Pass ``oos_trade_pnls=[...]`` (the raw per-trade OOS PnL% list) to
+    enable these checks; without it checks 9 and 10 are emitted with
+    ``"skipped": True`` and do not contribute to ``overall_pass``.
+
+    Per ``memory/feedback_mutate_before_kill.md``, DSR/Bonferroni failure
+    should **gate promotion** into production, NOT trigger auto-kill. The
+    three-axis mutation protocol runs first.
     """
     checks = {}
 
@@ -1034,7 +1194,76 @@ def compute_anti_overfit_metrics(
         "description": "OOS win rate must be >= 40% absolute minimum",
     }
 
-    # Overall pass
+    # Checks 9 & 10 (FIX-M, 2026-04-22): Multiple-testing corrections.
+    # Without the raw per-trade OOS pnls we can't compute a per-trade t-test
+    # or a moment-adjusted DSR, so we emit "skipped=True" entries and omit
+    # them from overall_pass. That preserves backward compatibility with
+    # callers that don't yet pass ``oos_trade_pnls``.
+    if oos_trade_pnls is not None and len(oos_trade_pnls) >= 2:
+        sharpe_per_trade, skew, kurt, n_obs = _pnl_series_to_sharpe_and_moments(
+            oos_trade_pnls
+        )
+        # Deflated Sharpe Ratio.
+        dsr, dsr_p = deflated_sharpe_ratio(
+            sharpe_per_trade,
+            n_trials=max(int(n_trials), 1),
+            n_observations=n_obs,
+            skew=skew,
+            excess_kurt=max(kurt - 3.0, 0.0),
+        )
+        checks["dsr_selection_bias"] = {
+            "value": round(dsr, 4),
+            "threshold": 0.95,
+            "pass": dsr >= 0.95,
+            "n_trials": int(n_trials),
+            "n_observations": int(n_obs),
+            "per_trade_sharpe": round(float(sharpe_per_trade), 4),
+            "p_value": round(dsr_p, 4),
+            "description": (
+                "DSR (López de Prado 2018) — SR survives selection-bias "
+                "correction across n_trials strategies. Gates PROMOTION, not kill."
+            ),
+        }
+        # Per-trade t-test on OOS pnls, then Bonferroni-adjust.
+        try:
+            from scipy.stats import ttest_1samp  # type: ignore
+
+            t_stat, raw_p = ttest_1samp(
+                [float(x) for x in oos_trade_pnls], popmean=0.0,
+            )
+            # One-sided (edge > 0) — halve p when t > 0, else 1 - p/2.
+            t_val = float(t_stat) if t_stat == t_stat else 0.0
+            p_two = float(raw_p) if raw_p == raw_p else 1.0
+            p_one = (p_two / 2.0) if t_val > 0 else max(1.0 - (p_two / 2.0), 0.0)
+            bonf_p = bonferroni_adjust(p_one, int(n_trials))
+        except Exception:
+            bonf_p, p_one, t_val = 1.0, 1.0, 0.0
+        checks["bonferroni_p"] = {
+            "value": round(bonf_p, 4),
+            "threshold": 0.05,
+            "pass": bonf_p < 0.05,
+            "raw_p_one_sided": round(p_one, 6),
+            "t_stat": round(t_val, 4),
+            "n_trials": int(n_trials),
+            "description": (
+                "Bonferroni-adjusted per-trade t-test p-value across "
+                "n_trials strategies. FWER control at alpha = 0.05."
+            ),
+        }
+    else:
+        # Skip gracefully; do not contribute to overall_pass.
+        for name in ("dsr_selection_bias", "bonferroni_p"):
+            checks[name] = {
+                "value": None,
+                "threshold": None,
+                "pass": True,  # skip = neutral, don't fail overall
+                "skipped": True,
+                "reason": (
+                    "oos_trade_pnls not provided or n<2 — multiple-testing check skipped"
+                ),
+            }
+
+    # Overall pass (skipped checks don't fail)
     overall = all(c["pass"] for c in checks.values())
 
     return {
@@ -1042,6 +1271,10 @@ def compute_anti_overfit_metrics(
         "overall_pass": overall,
         "checks_passed": sum(1 for c in checks.values() if c["pass"]),
         "checks_total": len(checks),
+        "multiple_testing": {
+            "n_trials": int(n_trials),
+            "applied": oos_trade_pnls is not None and len(oos_trade_pnls) >= 2,
+        },
     }
 
 
@@ -1103,6 +1336,8 @@ def generate_backtest_report(
     passing = []
     failing = []
 
+    n_trials = len(strategies)  # FIX-M: fed to DSR/Bonferroni multiple-testing checks
+
     for strat_name in strategies:
         _log.info("=== Running walk-forward for strategy: %s ===", strat_name)
         result = backtest_single_strategy(
@@ -1112,6 +1347,7 @@ def generate_backtest_report(
             test_days=test_days,
             step_days=step_days,
             interval=interval,
+            n_trials=n_trials,
         )
 
         # Check single-window dominance for each symbol
