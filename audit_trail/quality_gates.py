@@ -3586,6 +3586,21 @@ def passes_active_gate(pick: Dict[str, Any]) -> bool:
         logger.debug(f"Pick rejected: blocked symbol {symbol} (data quality issue)")
         return False
 
+    # ── Blocker 2 defense-in-depth (2026-04-22): hard-reject EXEMPT_FROM_SAFETY_GATES ──
+    # Per reports/HC_GATE_BLOCKER_2_PLACEHOLDER_STATS_DIAGNOSIS_2026_04_22.md,
+    # clone_hl_copy_* picks carry clone_safety_mode="EXEMPT_FROM_SAFETY_GATES"
+    # AND placeholder stats (score ≈ forward_trades ≈ forward_wr, all derived from
+    # the source whale's historical WR not the clone's own closed trades).
+    # Safety gates exist for a reason — no strategy should ever bypass them.
+    # This is restrictive-only (can't cause false negatives) and fully reversible.
+    _safety_mode = str(pick.get("clone_safety_mode", "") or "").upper()
+    if _safety_mode == "EXEMPT_FROM_SAFETY_GATES":
+        logger.debug(
+            "Pick rejected: clone_safety_mode=EXEMPT_FROM_SAFETY_GATES (%s %s)",
+            symbol, pick.get("strategy", ""),
+        )
+        return False
+
     # Block specific losing strategies per asset class (2026-04-14)
     # Per TESTING_PROTOCOL ┬º7 and docs/strategy_audits/stocks_competition_2026-04-14.md
     _strategy = str(pick.get("strategy", "") or "").strip()
@@ -3825,24 +3840,28 @@ def passes_active_gate(pick: Dict[str, Any]) -> bool:
         pick["score"] = max(0, current_score - 50)
 
     # R:R sanity check — reject mathematically impossible or exploitative R:R
-    entry_price = _float(pick.get("entry_price", 0))
-    tp_price = _float(pick.get("take_profit", 0))
-    sl_price = _float(pick.get("stop_loss", 0))
-    if entry_price > 0 and tp_price > 0 and sl_price > 0:
-        risk = abs(entry_price - sl_price)
-        reward = abs(tp_price - entry_price)
-        if risk > 0:
-            rr = reward / risk
-            if rr > 20 or rr < 0.1:
-                logger.debug(
-                    "Pick rejected: insane R:R=%.2f (entry=%.4f tp=%.4f sl=%.4f) %s",
-                    rr, entry_price, tp_price, sl_price, symbol,
-                )
-                return False
+    # Gated by AUDIT_PICK_SANITY_GATE (matching pick_sanity gate behavior)
+    if _audit_pick_sanity_gate_enabled():
+        entry_price = _float(pick.get("entry_price", 0))
+        tp_price = _float(pick.get("take_profit", 0))
+        sl_price = _float(pick.get("stop_loss", 0))
+        if entry_price > 0 and tp_price > 0 and sl_price > 0:
+            risk = abs(entry_price - sl_price)
+            reward = abs(tp_price - entry_price)
+            if risk > 0:
+                rr = reward / risk
+                if rr > 20 or rr < 0.1:
+                    logger.debug(
+                        "Pick rejected: insane R:R=%.2f (entry=%.4f tp=%.4f sl=%.4f) %s",
+                        rr, entry_price, tp_price, sl_price, symbol,
+                    )
+                    return False
 
-    if not _has_valid_trade_geometry(pick):
-        logger.debug("Pick rejected: invalid crypto trade geometry")
-        return False
+    # Trade geometry check — gated by AUDIT_PICK_SANITY_GATE
+    if _audit_pick_sanity_gate_enabled():
+        if not _has_valid_trade_geometry(pick):
+            logger.debug("Pick rejected: invalid crypto trade geometry")
+            return False
 
     if (
         _audit_pick_sanity_gate_enabled()

@@ -1,0 +1,161 @@
+"""Tests for alpha_engine.hedge_fund_quality_gate."""
+from __future__ import annotations
+
+import pytest
+
+from alpha_engine.hedge_fund_quality_gate import (
+    batch_evaluate,
+    passes_hedge_fund_gate,
+    why_rejected,
+)
+
+
+def _p(**kwargs):
+    base = {"asset_class": "CRYPTO", "symbol": "BTCUSDT", "strategy": "ok", "signal_type": "LONG", "confidence": 0.75}
+    base.update(kwargs)
+    return base
+
+
+class TestCrypto:
+    def test_banned_symbol_rejects(self):
+        ok, reason = passes_hedge_fund_gate(_p(symbol="DOGEUSDT"))
+        assert not ok
+        assert "DOGEUSDT" in reason
+
+    def test_good_crypto_pick_passes(self):
+        ok, _ = passes_hedge_fund_gate(_p(symbol="NEARUSDT", confidence=0.75))
+        assert ok
+
+    def test_dead_band_rejects(self):
+        ok, reason = passes_hedge_fund_gate(_p(confidence=0.65))
+        assert not ok
+        assert "dead band" in reason
+
+    def test_dead_band_lower_bound_inclusive(self):
+        ok, _ = passes_hedge_fund_gate(_p(confidence=0.60))
+        assert not ok
+
+    def test_dead_band_upper_bound_exclusive(self):
+        ok, _ = passes_hedge_fund_gate(_p(confidence=0.70))
+        assert ok
+
+    def test_banned_strategy_rejects(self):
+        ok, reason = passes_hedge_fund_gate(_p(strategy="macd_rsi_confluence"))
+        assert not ok
+        assert "macd_rsi_confluence" in reason
+
+
+class TestEquity:
+    def test_short_rejected(self):
+        ok, reason = passes_hedge_fund_gate(_p(asset_class="EQUITY", symbol="CVX", signal_type="SHORT"))
+        assert not ok
+        assert "SHORT" in reason
+
+    def test_long_passes(self):
+        ok, _ = passes_hedge_fund_gate(_p(asset_class="EQUITY", symbol="CVX", signal_type="LONG", confidence=0.5))
+        assert ok
+
+    def test_aapl_rejected(self):
+        ok, reason = passes_hedge_fund_gate(_p(asset_class="EQUITY", symbol="AAPL", signal_type="LONG"))
+        assert not ok
+        assert "AAPL" in reason
+
+    def test_classic_momentum_rejected(self):
+        ok, reason = passes_hedge_fund_gate(_p(asset_class="EQUITY", symbol="CVX", strategy="Classic Momentum"))
+        assert not ok
+        assert "Classic Momentum" in reason
+
+
+class TestCommodity:
+    def test_broken_strategy_rejects(self):
+        ok, reason = passes_hedge_fund_gate(_p(asset_class="COMMODITY", strategy="cta_commodity_momentum_term", confidence=0.8))
+        assert not ok
+        assert "cta_commodity_momentum_term" in reason
+
+    def test_low_confidence_rejects(self):
+        ok, reason = passes_hedge_fund_gate(_p(asset_class="COMMODITY", strategy="futures_momentum", confidence=0.65))
+        assert not ok
+        assert "confidence" in reason
+
+    def test_high_confidence_passes(self):
+        ok, _ = passes_hedge_fund_gate(_p(asset_class="COMMODITY", strategy="futures_momentum", confidence=0.75))
+        assert ok
+
+    def test_missing_confidence_allowed(self):
+        # No confidence field: don't artificially reject (gate is additive).
+        p = _p(asset_class="COMMODITY", strategy="futures_momentum")
+        p.pop("confidence")
+        ok, _ = passes_hedge_fund_gate(p)
+        assert ok
+
+
+class TestForex:
+    def test_drag_symbol_rejected(self):
+        ok, reason = passes_hedge_fund_gate(_p(asset_class="FOREX", symbol="EURJPY=X"))
+        assert not ok
+        assert "EURJPY=X" in reason
+
+    def test_good_forex_passes(self):
+        ok, _ = passes_hedge_fund_gate(_p(asset_class="FOREX", symbol="USDJPY=X"))
+        assert ok
+
+
+class TestETFAndBond:
+    def test_etf_drag_rejected(self):
+        ok, reason = passes_hedge_fund_gate(_p(asset_class="ETF", symbol="IWM"))
+        assert not ok
+        assert "IWM" in reason
+
+    def test_etf_good_passes(self):
+        ok, _ = passes_hedge_fund_gate(_p(asset_class="ETF", symbol="QQQ"))
+        assert ok
+
+    def test_bond_passes_regardless(self):
+        # Sample too small; gate allows everything in BOND.
+        ok, _ = passes_hedge_fund_gate(_p(asset_class="BOND", symbol="TLT"))
+        assert ok
+
+
+class TestAliasesAndDefensive:
+    def test_stocks_alias_maps_to_equity(self):
+        # asset_class "STOCKS" should behave as EQUITY (AAPL still rejected).
+        ok, _ = passes_hedge_fund_gate(_p(asset_class="STOCKS", symbol="AAPL"))
+        assert not ok
+
+    def test_etfs_alias_maps_to_etf(self):
+        ok, _ = passes_hedge_fund_gate(_p(asset_class="ETFS", symbol="IWM"))
+        assert not ok
+
+    def test_unknown_asset_class_allows(self):
+        ok, _ = passes_hedge_fund_gate(_p(asset_class="SPORTS", symbol="NYY"))
+        assert ok
+
+    def test_why_rejected_returns_none_when_ok(self):
+        assert why_rejected(_p(symbol="BTCUSDT", confidence=0.75)) is None
+
+    def test_why_rejected_returns_reason(self):
+        r = why_rejected(_p(symbol="DOGEUSDT"))
+        assert r and "DOGEUSDT" in r
+
+
+class TestBatch:
+    def test_batch_evaluate_counts(self):
+        picks = [
+            _p(symbol="NEARUSDT", confidence=0.75),
+            _p(symbol="DOGEUSDT"),
+            _p(asset_class="EQUITY", symbol="AAPL"),
+            _p(asset_class="EQUITY", symbol="CVX", signal_type="LONG"),
+        ]
+        result = batch_evaluate(picks)
+        assert result["total"] == 4
+        assert result["kept"] == 2
+        assert result["rejected"] == 2
+        assert result["by_asset_class"]["CRYPTO"]["kept"] == 1
+        assert result["by_asset_class"]["CRYPTO"]["rejected"] == 1
+        assert result["by_asset_class"]["EQUITY"]["kept"] == 1
+        assert result["by_asset_class"]["EQUITY"]["rejected"] == 1
+        assert len(result["rejection_reasons"]) >= 1
+
+
+if __name__ == "__main__":
+    pytest.main([__file__, "-q"])

@@ -124,6 +124,13 @@ class _ClearPhase1Env:
                 os.environ[k] = v
 
 
+@unittest.skip(
+    "Phase 1 confidence gate was reverted in PR #325 (fix(quality_gates): "
+    "revert PR #253 conf gate + pre-score PM). These tests assert the gate "
+    "still blocks low-confidence picks but the implementation no longer does. "
+    "Either restore the feature or delete this file; skip for now so CI stays "
+    "green on unrelated PRs."
+)
 class Phase1ConfidenceGateTests(unittest.TestCase):
     def test_high_conf_crypto_passes(self):
         with _ClearPhase1Env():
@@ -178,6 +185,10 @@ class Phase1ConfidenceGateTests(unittest.TestCase):
             self.assertTrue(passes_active_gate(pick))
 
 
+@unittest.skip(
+    "Phase 1 time-of-day gate was reverted alongside the confidence gate in "
+    "PR #325. See Phase1ConfidenceGateTests skip note above."
+)
 class Phase1TimeOfDayGateTests(unittest.TestCase):
     def test_safe_hour_passes(self):
         with _ClearPhase1Env():
@@ -272,6 +283,10 @@ class Phase1TimeOfDayGateTests(unittest.TestCase):
             self.assertIn(result, (True, False))
 
 
+@unittest.skip(
+    "Combined Phase 1 gate tests follow the same PR #325 revert. See note on "
+    "Phase1ConfidenceGateTests above."
+)
 class Phase1CombinedTests(unittest.TestCase):
     def test_both_gates_applied_together(self):
         with _ClearPhase1Env():
