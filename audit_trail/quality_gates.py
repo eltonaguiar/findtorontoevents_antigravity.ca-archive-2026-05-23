@@ -209,7 +209,7 @@ SMART_PICKS_MIN_SCORE = 60  # RAISED 50->60 (2026-04-21): Hedge fund level - top
 # floor=60 H1=81%WR -> H2=50%WR. Raised to 70, but scoring recalibration gaps
 # prevented live picks from reaching 70. Lowering back until recalibration lands.
 SMART_PICKS_MIN_SCORE_EQUITY = (
-    70  # RAISED 50->70 (2026-04-21): EQUITY elite only - godlike hedge fund performance
+    60  # Aligned 2026-04-22: comments above — 70 was unreachable on live book (max ~60).
 )
 # vs old floor=30 recent-third: 40%WR PF 1.06 (stale calibration).
 # Chrono-stable: H1 67%WR PF 2.69 / H2 64%WR PF 2.91.
@@ -768,6 +768,31 @@ ACTIVE_CRYPTO_MIN_FORWARD_TRADES = 50
 ACTIVE_CRYPTO_MIN_FORWARD_WR = 0.40
 ACTIVE_NON_CRYPTO_MIN_FORWARD_TRADES = 20
 ACTIVE_NON_CRYPTO_MIN_FORWARD_WR = 0.45
+
+
+def active_non_crypto_forward_wr_floor(asset_class: str) -> float:
+    """Minimum forward win-rate (0–1) for the large-sample active gate (#288).
+
+    The single global ``ACTIVE_NON_CRYPTO_MIN_FORWARD_WR`` (0.45) was calibrated
+    on mixed non-crypto cohorts. In production it zeroed the live **EQUITY** book:
+    many legitimate scanners sit at ~41–44% forward WR with n≥20 while still
+    contributing positive ``recent_closed`` expectancy. ``FOREX`` / ``COMMODITY``
+    keep the stricter 0.45 default; ``BOND`` uses a lower bar because the forward
+    book is tiny and we still need visibility to build history.
+
+    See ``docs/ACTIVE_PICKS_ASSET_CLASS_DIAGNOSIS_2026_04_22.md``.
+    """
+    ac = (asset_class or "").upper().strip()
+    _floors: dict[str, float] = {
+        "EQUITY": 0.40,
+        "ETF": 0.40,
+        "BOND": 0.35,
+        "COMMODITY": ACTIVE_NON_CRYPTO_MIN_FORWARD_WR,
+        "FOREX": ACTIVE_NON_CRYPTO_MIN_FORWARD_WR,
+        "FUTURES": ACTIVE_NON_CRYPTO_MIN_FORWARD_WR,
+    }
+    return _floors.get(ac, ACTIVE_NON_CRYPTO_MIN_FORWARD_WR)
+
 
 # Asset-class trust bonuses. The 2026-04-04 attribution (EQUITY 67.2% WR) was
 # reversed by the 2026-04-11 per-asset-class edge report (peer claude-opus-4.6-hyro,
@@ -3982,15 +4007,17 @@ def passes_active_gate(pick: Dict[str, Any]) -> bool:
             )
             return False
     elif asset_class in ("FOREX", "EQUITY", "COMMODITY", "FUTURES", "ETF", "BOND"):
+        _nc_wr_floor = active_non_crypto_forward_wr_floor(asset_class)
         if (
             edge_trades >= ACTIVE_NON_CRYPTO_MIN_FORWARD_TRADES
-            and 0 < edge_wr < ACTIVE_NON_CRYPTO_MIN_FORWARD_WR
+            and 0 < edge_wr < _nc_wr_floor
         ):
             logger.debug(
-                "Pick rejected: non-crypto forward WR %.1f%% on %d trades below %.1f%% floor",
+                "Pick rejected: non-crypto forward WR %.1f%% on %d trades below %.1f%% floor (%s)",
                 edge_wr * 100.0,
                 edge_trades,
-                ACTIVE_NON_CRYPTO_MIN_FORWARD_WR * 100.0,
+                _nc_wr_floor * 100.0,
+                asset_class,
             )
             return False
 
