@@ -745,11 +745,15 @@ def score_pick(pick, live_price, regime_data, now, fear_greed=0):
             log.info(f"Filtered {sym}: goldmine conf {conf:.2f} < {goldmine_min_conf}")
             return {"_filter": "goldmine_conf"}
 
-    # Elite score gate (2026-04-22 edge analysis)
-    # Data: elite_score >= 70 -> 73.7% WR, +4.06% avg PnL, PF 3.59
-    #        elite_score < 70  -> 42.1% WR, -0.94% avg PnL, PF 0.87
-    if elite > 0 and elite < MIN_ELITE_SCORE_FOR_PICKS:
-        log.info(f"Filtered {sym}: elite_score {elite} < {MIN_ELITE_SCORE_FOR_PICKS}")
+    # Elite score gate (2026-04-22 edge analysis) — per-asset-class after
+    # CRYPTO-calibrated global floor 70 was found to reject 100% of EQUITY.
+    try:
+        from alpha_engine.config import min_elite_score_for as _min_elite_for
+    except Exception:
+        _min_elite_for = lambda _ac: MIN_ELITE_SCORE_FOR_PICKS
+    _elite_floor = _min_elite_for(pick.get("asset_class") or pick.get("category"))
+    if elite > 0 and elite < _elite_floor:
+        log.info(f"Filtered {sym}: elite_score {elite} < {_elite_floor} (class floor)")
         return {"_filter": "elite_below_gate"}
 
     # Per-strategy confidence gate (2026-04-22 edge analysis)

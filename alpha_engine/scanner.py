@@ -2577,20 +2577,35 @@ def run_strategies(data: dict[str, pd.DataFrame], context: dict,
     if _killed:
         print(f"  [GENERATOR_HARD_KILL] Removed {_killed} signal(s) from killed strategies")
 
-    # Elite score gate (2026-04-22 edge analysis)
-    # Data: elite_score >= 70 -> 73.7% WR, +4.06% avg PnL, PF 3.59
-    #        elite_score < 70  -> 42.1% WR, -0.94% avg PnL, PF 0.87
+    # Elite score gate (2026-04-22 edge analysis) — per-asset-class after
+    # CRYPTO-calibrated global floor of 70 was found to hard-kill 100% of
+    # EQUITY picks (see config.MIN_ELITE_SCORE_BY_CLASS).
+    try:
+        from alpha_engine.config import min_elite_score_for as _min_elite_for
+    except Exception:
+        _min_elite_for = lambda _ac: MIN_ELITE_SCORE_FOR_PICKS
     _pre_elite = len(all_signals)
-    all_signals = [
-        s for s in all_signals
-        if not (
-            s.get("elite_score") is not None
-            and 0 < float(s.get("elite_score", 0)) < MIN_ELITE_SCORE_FOR_PICKS
-        )
-    ]
+    _kill_counts: dict[str, int] = {}
+    _kept = []
+    for s in all_signals:
+        es = s.get("elite_score")
+        if es is None:
+            _kept.append(s); continue
+        try:
+            es_val = float(es)
+        except (TypeError, ValueError):
+            _kept.append(s); continue
+        floor = _min_elite_for(s.get("asset_class") or s.get("category"))
+        if 0 < es_val < floor:
+            _ac = (s.get("asset_class") or s.get("category") or "UNKNOWN").upper()
+            _kill_counts[_ac] = _kill_counts.get(_ac, 0) + 1
+            continue
+        _kept.append(s)
+    all_signals = _kept
     _elite_killed = _pre_elite - len(all_signals)
     if _elite_killed:
-        print(f"  [ELITE_SCORE_GATE] Removed {_elite_killed} signal(s) with elite_score < {MIN_ELITE_SCORE_FOR_PICKS}")
+        _breakdown = ", ".join(f"{k}={v}" for k, v in sorted(_kill_counts.items()))
+        print(f"  [ELITE_SCORE_GATE] Removed {_elite_killed} signal(s) below per-class floor ({_breakdown})")
 
     # Per-strategy confidence gate (2026-04-22 edge analysis)
     # e.g. ml_crypto_predictor: confidence=0.50 -> worst performer; require >=0.70

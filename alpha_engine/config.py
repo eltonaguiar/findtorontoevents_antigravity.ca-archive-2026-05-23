@@ -205,8 +205,38 @@ BLACKLISTED_EXCHANGES = ['bitget']
 # Data: elite_score >= 70 -> 73.7% WR, +4.06% avg PnL, PF 3.59
 #        elite_score < 70  -> 42.1% WR, -0.94% avg PnL, PF 0.87
 # Picks below this threshold are structurally unprofitable.
+#
+# 2026-04-22 REGRESSION FIX: the single global floor of 70 was
+# CRYPTO-calibrated. Audit of closed-pick elite_score distribution:
+#   CRYPTO: median 32, pct>=70 = 1.3%
+#   EQUITY: median 36, pct>=70 = 0.0%
+# The global 70 floor hard-killed 100% of EQUITY picks (active count
+# 8 → 0 after PR #311 merged). Replaced with a per-asset-class dict
+# tuned to each class's score distribution; the global variable is
+# kept as a fallback for callers that don't know the class.
 # ---------------------------------------------------------------------------
-MIN_ELITE_SCORE_FOR_PICKS = 70
+MIN_ELITE_SCORE_FOR_PICKS = 70  # fallback / legacy callers (CRYPTO default)
+MIN_ELITE_SCORE_BY_CLASS: dict[str, int] = {
+    "CRYPTO":    70,  # preserves original intent; CRYPTO pool bleeds at <70
+    "EQUITY":    50,  # top ~22% of closed EQUITY picks; still strict
+    "ETF":       50,  # matches EQUITY calibration (small sample n=75)
+    "FOREX":     50,  # conservative given small recent sample
+    "COMMODITY": 50,
+    "BOND":      40,  # smallest sample (n=17); widest floor
+}
+
+
+def min_elite_score_for(asset_class: str | None) -> int:
+    """Return the per-asset-class elite-score floor, with sensible fallback.
+
+    Callers that don't know the asset class should continue to use
+    MIN_ELITE_SCORE_FOR_PICKS directly; this helper is for the
+    asset-class-aware enforcement path.
+    """
+    if not asset_class:
+        return MIN_ELITE_SCORE_FOR_PICKS
+    key = str(asset_class).upper().strip()
+    return MIN_ELITE_SCORE_BY_CLASS.get(key, MIN_ELITE_SCORE_FOR_PICKS)
 
 # ---------------------------------------------------------------------------
 # Per-strategy confidence gates (2026-04-22 edge analysis)
