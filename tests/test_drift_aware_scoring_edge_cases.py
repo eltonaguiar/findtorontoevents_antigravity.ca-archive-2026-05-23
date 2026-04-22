@@ -23,9 +23,13 @@ def test_detect_simple_drift_historical_too_short():
 
 
 def test_detect_simple_drift_non_iterable_inputs():
+    # Plain scalar fails with TypeError — not iterable at all.
     with pytest.raises(TypeError):
         detect_simple_drift(123, [0.0, 0.1])
-    with pytest.raises(TypeError):
+    # A string is iterable but its elements are chars, not numbers — the
+    # function raises ValueError ("All elements must be numeric") which is
+    # the correct semantic: type is iterable, but value content is invalid.
+    with pytest.raises(ValueError):
         detect_simple_drift([0.0, 0.1], "not a list")
 
 

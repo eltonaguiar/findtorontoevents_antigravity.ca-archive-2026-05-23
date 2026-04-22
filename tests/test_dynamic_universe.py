@@ -143,7 +143,12 @@ class TestFilters(unittest.TestCase):
 
         with mock.patch("alpha_engine.dynamic_universe._OUTPUT_PATH", tmp_path):
             result = load_dynamic_symbols()
-        self.assertEqual(result, [])
+        # Post-fix (commit dec26b9538): stale cache now falls through to the
+        # config fallback chain rather than returning []. This prevents the
+        # scanner-blindness bug where a stale JSON would collapse the universe
+        # to zero symbols. Verify we get a non-empty list of yfinance tickers.
+        self.assertGreater(len(result), 0)
+        self.assertTrue(all(isinstance(s, str) and "-USD" in s for s in result))
         os.unlink(tmp_path)
 
     def test_missing_yfinance_fallback(self):
