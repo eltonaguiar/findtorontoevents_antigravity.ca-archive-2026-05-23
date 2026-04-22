@@ -159,6 +159,29 @@ def test_smart_gate_rejects_source_less_pick() -> None:
     assert passes_smart_gate(pick) is False
 
 
+def test_active_gate_rejects_exempt_safety_mode() -> None:
+    """Blocker 2 defense-in-depth: picks with clone_safety_mode=EXEMPT_FROM_SAFETY_GATES
+    must be hard-rejected by passes_active_gate. See reports/HC_GATE_BLOCKER_2_PLACEHOLDER_STATS_DIAGNOSIS_2026_04_22.md."""
+    # Build a pick that would otherwise pass (strong score, sane fields)
+    pick = _base_pick(
+        source_system="copy_trader_intel",
+        asset_class="CRYPTO",
+        strategy="clone_hl_copy_whale_433roi",
+        symbol="RENDERUSDT",
+        score=85,
+        elite_score=85,
+        elite_grade="A",
+        confidence=0.80,
+    )
+    pick["clone_safety_mode"] = "EXEMPT_FROM_SAFETY_GATES"
+    assert passes_active_gate(pick) is False, "EXEMPT_FROM_SAFETY_GATES picks must be hard-rejected"
+
+    # Same pick WITHOUT the exempt flag must still pass
+    pick2 = dict(pick)
+    pick2.pop("clone_safety_mode", None)
+    assert passes_active_gate(pick2) is True, "Without the exempt flag, the pick should pass"
+
+
 def test_smart_score_prefers_verified_pm_copy_sources() -> None:
     generic = _base_pick(
         source_system="goldmine_stocks",
