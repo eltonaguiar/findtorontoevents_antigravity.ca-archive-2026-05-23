@@ -3063,50 +3063,70 @@ async function fetchStockPrices(picks) {
     }
   } catch(e) { console.warn('[STOCKS] GitHub Pages JSON failed:', e.message); }
 
-  // Tier 1: Yahoo Finance v8 spark - single batch request, free, no key needed
+  // Tier 1: Yahoo Finance v8 spark - batch request, chunked
   try {
-    const syms = uniqueSymbols.join(',');
-    const r = await fetch('https://query1.finance.yahoo.com/v8/finance/spark?symbols=' + encodeURIComponent(syms) + '&range=1d&interval=1d', {signal: AbortSignal.timeout(10000)});
-    if (r.ok) {
-      const data = await r.json();
-      (data.spark?.result || []).forEach(item => {
-        const close = item.response?.[0]?.meta?.regularMarketPrice;
-        if (item.symbol && close) { priceMap[symbolMap[item.symbol] || item.symbol] = close; }
-      });
-      if (Object.keys(priceMap).length > 0) {
-        console.log(`[STOCKS] Yahoo v8: ${Object.keys(priceMap).length}/${uniqueSymbols.length} prices`);
-        if (Object.keys(priceMap).length > uniqueSymbols.length * 0.5) { /* fall through to apply */ }
+    const chunkArray = (arr, size) => arr.length ? [arr.slice(0, size), ...chunkArray(arr.slice(size), size)] : [];
+    const symbolChunks = chunkArray(uniqueSymbols, 50);
+    
+    for (const chunk of symbolChunks) {
+      const syms = chunk.join(',');
+      const yfUrl = 'https://query1.finance.yahoo.com/v8/finance/spark?symbols=' + encodeURIComponent(syms) + '&range=1d&interval=1d';
+      const r = await fetch('https://api.allorigins.win/raw?url=' + encodeURIComponent(yfUrl), {signal: AbortSignal.timeout(10000)});
+      if (r.ok) {
+        const data = await r.json();
+        (data.spark?.result || []).forEach(item => {
+          const close = item.response?.[0]?.meta?.regularMarketPrice;
+          if (item.symbol && close) { priceMap[symbolMap[item.symbol] || item.symbol] = close; }
+        });
       }
+    }
+    if (Object.keys(priceMap).length > 0) {
+      console.log(`[STOCKS] Yahoo v8: ${Object.keys(priceMap).length}/${uniqueSymbols.length} prices`);
+      if (Object.keys(priceMap).length > uniqueSymbols.length * 0.5) { /* fall through to apply */ }
     }
   } catch(e) { console.warn('[STOCKS] Yahoo v8 failed:', e.message); }
 
   // Tier 2: Yahoo Finance v7 quote - batch, free
   if (Object.keys(priceMap).length <= uniqueSymbols.length * 0.5) {
     try {
-      const syms = uniqueSymbols.join(',');
-      const r = await fetch('https://query1.finance.yahoo.com/v7/finance/quote?symbols=' + encodeURIComponent(syms), {signal: AbortSignal.timeout(10000)});
-      if (r.ok) {
-        const data = await r.json();
-        (data.quoteResponse?.result || []).forEach(q => {
-          if (q.symbol && q.regularMarketPrice) { priceMap[symbolMap[q.symbol] || q.symbol] = q.regularMarketPrice; }
-        });
-        if (Object.keys(priceMap).length > 0) console.log(`[STOCKS] Yahoo v7: ${Object.keys(priceMap).length}/${uniqueSymbols.length} prices`);
+      const missing = uniqueSymbols.filter(s => !priceMap[symbolMap[s] || s]);
+      const chunkArray = (arr, size) => arr.length ? [arr.slice(0, size), ...chunkArray(arr.slice(size), size)] : [];
+      const symbolChunks = chunkArray(missing, 50);
+
+      for (const chunk of symbolChunks) {
+        const syms = chunk.join(',');
+        const yfUrl = 'https://query1.finance.yahoo.com/v7/finance/quote?symbols=' + encodeURIComponent(syms);
+        const r = await fetch('https://api.allorigins.win/raw?url=' + encodeURIComponent(yfUrl), {signal: AbortSignal.timeout(10000)});
+        if (r.ok) {
+          const data = await r.json();
+          (data.quoteResponse?.result || []).forEach(q => {
+            if (q.symbol && q.regularMarketPrice) { priceMap[symbolMap[q.symbol] || q.symbol] = q.regularMarketPrice; }
+          });
+        }
       }
+      if (Object.keys(priceMap).length > 0) console.log(`[STOCKS] Yahoo v7: ${Object.keys(priceMap).length}/${uniqueSymbols.length} prices`);
     } catch(e) { console.warn('[STOCKS] Yahoo v7 failed:', e.message); }
   }
 
   // Tier 3: Yahoo v6 via alternate host (query2)
   if (Object.keys(priceMap).length <= uniqueSymbols.length * 0.5) {
     try {
-      const syms = uniqueSymbols.join(',');
-      const r = await fetch('https://query2.finance.yahoo.com/v6/finance/quote?symbols=' + encodeURIComponent(syms), {signal: AbortSignal.timeout(10000)});
-      if (r.ok) {
-        const data = await r.json();
-        (data.quoteResponse?.result || []).forEach(q => {
-          if (q.symbol && q.regularMarketPrice) { priceMap[symbolMap[q.symbol] || q.symbol] = q.regularMarketPrice; }
-        });
-        if (Object.keys(priceMap).length > 0) console.log(`[STOCKS] Yahoo v6: ${Object.keys(priceMap).length}/${uniqueSymbols.length} prices`);
+      const missing = uniqueSymbols.filter(s => !priceMap[symbolMap[s] || s]);
+      const chunkArray = (arr, size) => arr.length ? [arr.slice(0, size), ...chunkArray(arr.slice(size), size)] : [];
+      const symbolChunks = chunkArray(missing, 50);
+
+      for (const chunk of symbolChunks) {
+        const syms = chunk.join(',');
+        const yfUrl = 'https://query2.finance.yahoo.com/v6/finance/quote?symbols=' + encodeURIComponent(syms);
+        const r = await fetch('https://api.allorigins.win/raw?url=' + encodeURIComponent(yfUrl), {signal: AbortSignal.timeout(10000)});
+        if (r.ok) {
+          const data = await r.json();
+          (data.quoteResponse?.result || []).forEach(q => {
+            if (q.symbol && q.regularMarketPrice) { priceMap[symbolMap[q.symbol] || q.symbol] = q.regularMarketPrice; }
+          });
+        }
       }
+      if (Object.keys(priceMap).length > 0) console.log(`[STOCKS] Yahoo v6: ${Object.keys(priceMap).length}/${uniqueSymbols.length} prices`);
     } catch(e) { console.warn('[STOCKS] Yahoo v6 failed:', e.message); }
   }
 
