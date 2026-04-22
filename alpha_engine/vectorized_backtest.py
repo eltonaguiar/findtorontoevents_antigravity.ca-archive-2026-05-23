@@ -24,6 +24,27 @@ import numpy as np
 import time
 import math
 
+# --- Optional Numba JIT acceleration ------------------------------------
+# Graceful degradation: if numba is not installed, fall back to pure numpy.
+# When available, the 3 inner hot loops (EMA recursion, cooldown filter,
+# per-signal TP/SL trade simulation) are JIT-compiled for ~10-50x speedup.
+try:
+    from numba import njit  # type: ignore
+    HAS_NUMBA = True
+except ImportError:  # pragma: no cover - exercised only when numba absent
+    HAS_NUMBA = False
+
+    def njit(*args, **kwargs):  # type: ignore
+        """Identity decorator used when numba is unavailable."""
+        # Support both @njit and @njit(cache=True, ...) usages
+        if args and callable(args[0]) and len(args) == 1 and not kwargs:
+            return args[0]
+
+        def _decorator(func):
+            return func
+
+        return _decorator
+
 # --- Constants -----------------------------------------------------------
 DEFAULT_SLIPPAGE = 0.0005  # 0.05% per trade
 ANNUALIZE_FACTOR = math.sqrt(252 * 24)
@@ -60,27 +81,53 @@ DEFAULT_GENOME = {
 # NUMPY INDICATOR FUNCTIONS -- No loops over candle data
 # ═════════════════════════════════════════════════════════════════════════
 
+@njit(cache=True)
+def _ema_jit(values, period):
+    """Numba-JIT EMA recursion. Strict float64 types.
+
+    Accepts a contiguous float64 1D array and integer period.
+    Returns a new float64 array of the same length.
+    """
+    n = values.shape[0]
+    out = np.empty(n, dtype=np.float64)
+    if n == 0:
+        return out
+    alpha = 2.0 / (period + 1.0)
+    beta = 1.0 - alpha
+    prev = values[0]
+    out[0] = prev
+    for i in range(1, n):
+        prev = alpha * values[i] + beta * prev
+        out[i] = prev
+    return out
+
+
 def _ema_numpy(values, period):
-    """EMA via recursive formula with loop unrolling for speed.
+    """EMA via recursive formula.
 
     For period P, alpha = 2/(P+1).
     EMA[0] = values[0]
     EMA[i] = alpha * values[i] + (1-alpha) * EMA[i-1]
 
-    The recursion is inherently sequential, but we minimize Python
-    overhead by converting to a flat buffer and using 4x unrolling.
+    When numba is installed, dispatches to a JIT kernel (~30-50x faster on
+    long arrays). Otherwise uses a 4x-unrolled pure-Python loop that
+    minimizes numpy scalar boxing overhead.
     """
     n = len(values)
     if n == 0:
-        return values.copy()
+        return values.copy() if hasattr(values, "copy") else np.empty(0, dtype=np.float64)
 
+    # Ensure contiguous float64 for the JIT kernel; also lets the fallback
+    # path index via a flat buffer without per-element dtype conversions.
+    v = np.ascontiguousarray(values, dtype=np.float64)
+
+    if HAS_NUMBA:
+        return _ema_jit(v, int(period))
+
+    # --- Pure-numpy fallback (unchanged semantics) ---
     alpha = 2.0 / (period + 1)
     beta = 1.0 - alpha
     out = np.empty(n, dtype=np.float64)
-
-    # Convert to flat Python float buffer for fastest scalar access
-    # (avoids numpy scalar boxing overhead per element)
-    v = values.ravel()
     prev = float(v[0])
     out[0] = prev
 
@@ -169,6 +216,135 @@ def _rolling_quantile_25_fast(values, window):
     out[window:] = partitioned[:, k]
 
     return out
+
+
+# ═════════════════════════════════════════════════════════════════════════
+# NUMBA JIT KERNELS -- Hot inner loops (cooldown filter, trade simulator)
+# ═════════════════════════════════════════════════════════════════════════
+
+
+@njit(cache=True)
+def _apply_cooldown_jit(signal_indices, cooldown):
+    """Apply reentry cooldown to a sorted array of signal bar indices.
+
+    Returns a new int64 array of indices where consecutive entries are
+    at least `cooldown` bars apart.
+    """
+    n = signal_indices.shape[0]
+    out = np.empty(n, dtype=np.int64)
+    count = 0
+    last_bar = -9999
+    for i in range(n):
+        idx = signal_indices[i]
+        if idx - last_bar >= cooldown:
+            out[count] = idx
+            count += 1
+            last_bar = idx
+    return out[:count]
+
+
+@njit(cache=True)
+def _simulate_trades_jit(
+    signal_indices,
+    long_signal,
+    short_signal,
+    closes,
+    highs,
+    lows,
+    atr_vals,
+    half_size,
+    tp_atr_mult,
+    sl_atr_mult,
+    max_hold,
+    slippage,
+):
+    """Per-signal TP/SL trade simulation -- the innermost per-bar scan.
+
+    Loops over sparse signal bar indices, scans each trade's future window
+    for TP/SL hits, and returns (pnl_pct, direction) per valid signal.
+
+    All arguments are strict float64 / int64 / bool_ arrays or scalars so
+    Numba can compile a type-stable specialization.
+    """
+    n = closes.shape[0]
+    n_signals = signal_indices.shape[0]
+    pnl_out = np.empty(n_signals, dtype=np.float64)
+    dir_out = np.empty(n_signals, dtype=np.int64)
+    valid_out = np.zeros(n_signals, dtype=np.bool_)
+
+    for si in range(n_signals):
+        idx = signal_indices[si]
+
+        if long_signal[idx]:
+            direction = 1
+        elif short_signal[idx]:
+            direction = -1
+        else:
+            pnl_out[si] = 0.0
+            dir_out[si] = 0
+            continue
+
+        dir_out[si] = direction
+        px = closes[idx]
+        slip = px * slippage
+        entry_px = px + slip * direction
+
+        a = atr_vals[idx]
+        tp_dist = tp_atr_mult * a
+        sl_dist = sl_atr_mult * a
+        tp_price = entry_px + tp_dist * direction
+        sl_price = entry_px - sl_dist * direction
+
+        end_bar = idx + 1 + max_hold
+        if end_bar > n:
+            end_bar = n
+
+        # Inline forward scan for first TP and first SL hit
+        tp_bar = 9999
+        sl_bar = 9999
+        for k in range(idx + 1, end_bar):
+            if direction == 1:
+                if tp_bar == 9999 and highs[k] >= tp_price:
+                    tp_bar = k - (idx + 1)
+                if sl_bar == 9999 and lows[k] <= sl_price:
+                    sl_bar = k - (idx + 1)
+            else:
+                if tp_bar == 9999 and lows[k] <= tp_price:
+                    tp_bar = k - (idx + 1)
+                if sl_bar == 9999 and highs[k] >= sl_price:
+                    sl_bar = k - (idx + 1)
+            if tp_bar != 9999 and sl_bar != 9999:
+                break
+
+        if tp_bar <= sl_bar and tp_bar < 9999:
+            exit_px = tp_price - slip * direction
+            if direction == 1:
+                pnl = (exit_px - entry_px) / entry_px * 100.0
+            else:
+                pnl = (entry_px - exit_px) / entry_px * 100.0
+        elif sl_bar < 9999:
+            exit_px = sl_price - slip * direction
+            if direction == 1:
+                pnl = (exit_px - entry_px) / entry_px * 100.0
+            else:
+                pnl = (entry_px - exit_px) / entry_px * 100.0
+        else:
+            exit_bar = idx + max_hold
+            if exit_bar > n - 1:
+                exit_bar = n - 1
+            exit_px = closes[exit_bar]
+            if direction == 1:
+                exit_px -= slip
+                pnl = (exit_px - entry_px) / entry_px * 100.0
+            else:
+                exit_px += slip
+                pnl = (entry_px - exit_px) / entry_px * 100.0
+
+        scale = 0.5 if half_size[idx] else 1.0
+        pnl_out[si] = pnl * scale
+        valid_out[si] = True
+
+    return pnl_out, dir_out, valid_out
 
 
 # ═════════════════════════════════════════════════════════════════════════
@@ -319,97 +495,50 @@ def vectorized_keltner_backtest(candles, genome, slippage=DEFAULT_SLIPPAGE):
         return np.array([]), np.array([], dtype=np.int64), np.array([], dtype=np.int64)
 
     if cooldown > 0:
-        filtered = []
-        last_bar = -9999
-        for idx in signal_indices:
-            if idx - last_bar >= cooldown:
-                filtered.append(idx)
-                last_bar = idx
-        signal_indices = np.array(filtered, dtype=np.int64)
+        if HAS_NUMBA:
+            signal_indices = _apply_cooldown_jit(
+                signal_indices.astype(np.int64, copy=False), int(cooldown)
+            )
+        else:
+            filtered = []
+            last_bar = -9999
+            for idx in signal_indices:
+                if idx - last_bar >= cooldown:
+                    filtered.append(idx)
+                    last_bar = idx
+            signal_indices = np.array(filtered, dtype=np.int64)
         if len(signal_indices) == 0:
             return np.array([]), np.array([], dtype=np.int64), np.array([], dtype=np.int64)
 
     # -- Trade simulation (loop over sparse signals, ~10-50 entries) --
-    n_signals = len(signal_indices)
-    pnl_out = np.empty(n_signals, dtype=np.float64)
-    dir_out = np.empty(n_signals, dtype=np.int64)
-    valid_mask = np.ones(n_signals, dtype=np.bool_)
+    # Hot inner loop; dispatched to a @njit kernel when numba is installed.
+    sig_idx_i64 = np.ascontiguousarray(signal_indices, dtype=np.int64)
+    closes_c = np.ascontiguousarray(closes, dtype=np.float64)
+    highs_c = np.ascontiguousarray(highs, dtype=np.float64)
+    lows_c = np.ascontiguousarray(lows, dtype=np.float64)
+    atr_c = np.ascontiguousarray(atr_vals, dtype=np.float64)
+    long_sig_b = np.ascontiguousarray(long_signal, dtype=np.bool_)
+    short_sig_b = np.ascontiguousarray(short_signal, dtype=np.bool_)
+    half_b = np.ascontiguousarray(half_size, dtype=np.bool_)
 
-    for si in range(n_signals):
-        idx = signal_indices[si]
-
-        if long_signal[idx]:
-            direction = 1  # LONG
-        elif short_signal[idx]:
-            direction = -1  # SHORT
-        else:
-            valid_mask[si] = False
-            pnl_out[si] = 0.0
-            dir_out[si] = 0
-            continue
-
-        dir_out[si] = direction
-        px = closes[idx]
-        slip = px * slippage
-
-        # Entry price with slippage
-        entry_px = px + slip * direction  # Worse fill: +slip for long, -slip for short
-
-        a = atr_vals[idx]
-        tp_dist = tp_atr_mult * a
-        sl_dist = sl_atr_mult * a
-
-        # TP/SL prices
-        tp_price = entry_px + tp_dist * direction
-        sl_price = entry_px - sl_dist * direction
-
-        # Vectorized exit scan over future bars
-        end_bar = min(idx + 1 + max_hold, n)
-        future_highs = highs[idx + 1:end_bar]
-        future_lows = lows[idx + 1:end_bar]
-
-        if direction == 1:  # LONG
-            tp_hits = np.where(future_highs >= tp_price)[0]
-            sl_hits = np.where(future_lows <= sl_price)[0]
-        else:  # SHORT
-            tp_hits = np.where(future_lows <= tp_price)[0]
-            sl_hits = np.where(future_highs >= sl_price)[0]
-
-        tp_bar = tp_hits[0] if len(tp_hits) > 0 else 9999
-        sl_bar = sl_hits[0] if len(sl_hits) > 0 else 9999
-
-        if tp_bar <= sl_bar and tp_bar < 9999:
-            # TP hit -- apply exit slippage
-            exit_px = tp_price - slip * direction
-            if direction == 1:
-                pnl = (exit_px - entry_px) / entry_px * 100
-            else:
-                pnl = (entry_px - exit_px) / entry_px * 100
-        elif sl_bar < 9999:
-            # SL hit -- apply exit slippage
-            exit_px = sl_price - slip * direction
-            if direction == 1:
-                pnl = (exit_px - entry_px) / entry_px * 100
-            else:
-                pnl = (entry_px - exit_px) / entry_px * 100
-        else:
-            # Max hold exit
-            exit_bar = min(idx + max_hold, n - 1)
-            exit_px = closes[exit_bar]
-            if direction == 1:
-                exit_px -= slip
-                pnl = (exit_px - entry_px) / entry_px * 100
-            else:
-                exit_px += slip
-                pnl = (entry_px - exit_px) / entry_px * 100
-
-        # Position scaling for high-vol regime
-        scale = 0.5 if half_size[idx] else 1.0
-        pnl_out[si] = pnl * scale
+    pnl_out, dir_out, valid_mask = _simulate_trades_jit(
+        sig_idx_i64,
+        long_sig_b,
+        short_sig_b,
+        closes_c,
+        highs_c,
+        lows_c,
+        atr_c,
+        half_b,
+        float(tp_atr_mult),
+        float(sl_atr_mult),
+        int(max_hold),
+        float(slippage),
+    )
 
     # Filter out invalid signals
     pnl_out = pnl_out[valid_mask]
-    signal_indices = signal_indices[valid_mask]
+    signal_indices = sig_idx_i64[valid_mask]
     dir_out = dir_out[valid_mask]
 
     return pnl_out, signal_indices, dir_out
