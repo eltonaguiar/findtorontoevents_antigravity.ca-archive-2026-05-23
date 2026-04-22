@@ -475,8 +475,12 @@ def normalize_asset_category(
     raw = {
         "stock": "equity",
         "stocks": "equity",
-        "etf": "equity",
-        "index": "equity",
+        # 2026-04-22 BUG FIX: "etf" was mapped to "equity" which caused ETF
+        # picks to receive equity TP/SL caps (8%/5%) instead of ETF caps (5%/3%),
+        # equity score floors instead of ETF floors, and equity-specific penalties
+        # instead of ETF ones. ETF is a distinct asset class in NON_CRYPTO_TP_SL_CAPS
+        # and quality_gates.py with its own calibrated thresholds.
+        "index": "futures",  # Index symbols are futures-like; maps to futures TP/SL caps
         "fx": "forex",
     }.get(raw, raw)
 

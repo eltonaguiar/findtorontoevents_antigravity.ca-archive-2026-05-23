@@ -727,6 +727,88 @@ def run_score_booster(payload_path: Path | None = None) -> dict:
     if age_decayed:
         log.info("Age-decay penalty: %d picks penalized (stale signals)", age_decayed)
 
+    # ── AUDIT FIX 2026-04-20: Per-trade PnL outlier cap ──
+    # Dashboard payload shows AUDUSD=X myfxbook_retail_contrarian at -106,700% PnL
+    # and GBPJPY at -2,305% PnL. These physically impossible values distort ALL
+    # metrics (Sharpe, expectancy, profit factor). Cap trades at [-100%, +100%].
+    pnl_capped_count = 0
+    for pick in active_picks:
+        pnl = _float(pick.get("pnl_pct", 0))
+        if pnl > 100.0:
+            pick["pnl_pct"] = 100.0
+            pick["_pnl_capped"] = True
+            pick["_pnl_original"] = pnl
+            pnl_capped_count += 1
+        elif pnl < -100.0:
+            pick["pnl_pct"] = -100.0
+            pick["_pnl_capped"] = True
+            pick["_pnl_original"] = pnl
+            pnl_capped_count += 1
+    if pnl_capped_count:
+        log.info("PnL outlier cap: %d picks capped to [-100%%, +100%%] (removes impossible values)",
+                 pnl_capped_count)
+
+    # ── AUDIT FIX 2026-04-20: Symbol-specific WR gate ──
+    # Dashboard shows AVAXUSDT scored 99 despite 26% symbol-specific WR.
+    # Scoring is blind to per-symbol failure when the strategy-wide WR is good.
+    # Fix: if a symbol has <35% WR on 10+ closed trades, cap score at 50.
+    symbol_wr_capped = 0
+    try:
+        # Build per-symbol WR from closed picks
+        symbol_wr_data: dict[str, dict] = defaultdict(lambda: {"wins": 0, "total": 0})
+        for cp in closed_picks:
+            sym = (cp.get("symbol") or "").upper()
+            pnl = _float(cp.get("pnl_pct", 0))
+            if not sym:
+                continue
+            symbol_wr_data[sym]["total"] += 1
+            if pnl > 0:
+                symbol_wr_data[sym]["wins"] += 1
+
+        for pick in active_picks:
+            sym = (pick.get("symbol") or "").upper()
+            if sym not in symbol_wr_data:
+                continue
+            sdata = symbol_wr_data[sym]
+            if sdata["total"] < 10:
+                continue
+            sym_wr = sdata["wins"] / sdata["total"]
+            if sym_wr < 0.35:
+                old = _float(pick.get("score", 0))
+                if old > 50:
+                    pick["score"] = 50
+                    pick["_symbol_wr_capped"] = True
+                    pick["_symbol_wr"] = round(sym_wr * 100, 1)
+                    pick["_symbol_trades"] = sdata["total"]
+                    symbol_wr_capped += 1
+    except Exception as e:
+        log.warning("Symbol-specific WR gate failed: %s", e)
+    if symbol_wr_capped:
+        log.info("Symbol-specific WR cap: %d picks capped to 50 (symbol WR <35%% on 10+ trades)",
+                 symbol_wr_capped)
+
+    # ── AUDIT FIX 2026-04-20: Forex catastrophe penalty ──
+    # Dashboard shows FOREX at 25.8% WR, -13.16% PnL, with USDCHF=X at -438% and
+    # AUDJPY=X at -206%. Non-crypto assets with extreme negative PnL on closed
+    # trades should have their active picks penalized.
+    forex_penalized = 0
+    for pick in active_picks:
+        asset_class = str(pick.get("asset_class", "")).upper()
+        if asset_class not in ("FOREX", "COMMODITY"):
+            continue
+        sym = (pick.get("symbol") or "").upper()
+        if sym in symbol_wr_data and symbol_wr_data[sym]["total"] >= 5:
+            sym_wr = symbol_wr_data[sym]["wins"] / symbol_wr_data[sym]["total"]
+            if sym_wr < 0.30:  # Less than 30% WR on 5+ trades — catastrophic
+                old = _float(pick.get("score", 0))
+                pick["score"] = max(0, int(old - 15))
+                pick["_forex_catastrophe_penalty"] = True
+                pick["_forex_sym_wr"] = round(sym_wr * 100, 1)
+                forex_penalized += 1
+    if forex_penalized:
+        log.info("Forex/Commodity catastrophe penalty: %d picks penalized (-15, WR <30%% on 5+ trades)",
+                 forex_penalized)
+
     # ── Low WR System penalty: -10 for picks from systems with poor forward WR ──
     # Matches the "Low WR System" warning badge shown in the audit dashboard template.
     # Triggers on: forward_status starting with "low_wr", or source_system in WEAK_SYSTEMS.
@@ -1024,6 +1106,10 @@ def run_score_booster(payload_path: Path | None = None) -> dict:
         "claude_gainer_st": 45,      # 28.3% WR — keep in Q2-Q3
         "rapid_fire": 10,            # 25% WR, -429% PnL — force to bottom quintile
         "aggregated_picks": 50,      # 14.3% WR per gap analysis
+        # AUDIT FIX 2026-04-20: Add historically catastrophic systems
+        "mercury2_fast": 5,          # Multiple -99% to -100% PnL trades (TRX, BNB)
+        "myfxbook_retail_contrarian": 5,  # AUDUSD -106,700% PnL — worst system in history
+        "multi_asset_copytrader": 40, # GBPJPY -2305%, AUDJPY -81% — broken PnL calcs
     }
     sys_capped = 0
     for pick in active_picks:
@@ -1088,6 +1174,10 @@ def run_score_booster(payload_path: Path | None = None) -> dict:
         "ensemble_penalized": ens_penalized,
         "proven_winner_boosted": proven_winner_boosted,
         "verified_alpha_floored": verified_alpha_floored,
+        # AUDIT FIX 2026-04-20 stats
+        "pnl_outlier_capped": pnl_capped_count,
+        "symbol_wr_capped": symbol_wr_capped,
+        "forex_catastrophe_penalized": forex_penalized,
     }
 
     BOOST_LOG_PATH.parent.mkdir(parents=True, exist_ok=True)
