@@ -23,6 +23,24 @@ Multiple Claude Code instances work on this repo simultaneously. You MUST coordi
 Never use a single Binance API endpoint. Always use 3+ fallback chain:
 Binance mirrors (api, api1, api2, api3) → CoinGecko → KuCoin → CryptoCompare
 
+## Wire-Up Rule (integration modules)
+
+**New integration modules must include at least one caller in the production pick-generation or scoring path — or be explicitly labeled opt-in with a wiring plan.**
+
+Applies to:
+- `alpha_engine/*_integration.py`
+- `alpha_engine/*_agent.py`, `alpha_engine/fingpt_*.py`, adapters for external libs
+- `tools/*_bridge.py`, `tools/*_integration.py`
+- Any new file importing `mlfinlab`, `skfolio`, `skforecast`, `flaml`, `pyod`, `interpret`, `feature_engine`, `imbalanced`, `vectorbt`, `bt`, `finrl`, `fingpt`, or similar hedge-fund library
+
+Before opening a PR, you must be able to answer yes to at least ONE of these:
+1. **Wired**: `grep -rln "from alpha_engine\.<new_module>\|import <new_module>" audit_trail/ alpha_engine/ tools/` returns at least one file in the production pick/score path (`calculate_smart_score`, `passes_active_gate`, `passes_smart_gate`, `score_pick`, `smart_picks_engine`, `production_scanner`, `dashboard_generator`).
+2. **Opt-in sidecar**: PR title/body explicitly says "opt-in" or "sidecar", the module does not change production behavior, AND the PR body contains a `## Wiring Plan` section naming the target caller file + function + expected PR/date for the wire-up.
+
+Breadth-only PRs ("module importable + tests pass, no callers") are closed with a pointer to the wiring plan. Reference: `reports/HEDGE_LIBS_LEVERAGE_AUDIT_2026_04_22.md` (measured 20/21 orphan rate that triggered this rule).
+
+Rationale: breadth-over-depth contributions — where peers claim "integration complete" because a module imports + tests pass — created a 20/21 orphan rate on the hedge-fund library integrations built 2026-04-21/22. None were improving live picks quality because none had production callers. This rule forces the last mile.
+
 ## Key Commands
 - **Strategy demotion:** Do not expand `BLOCKED_SOURCE_SYSTEMS` without **`docs/STRATEGY_INVESTIGATION_BEFORE_KILL.md`** and **`docs/MUTATION_THREE_AXIS_PROTOCOL.md`** (export closed CSV → `python tools/mutation_analysis.py`). See `TESTING_PROTOCOL.MD` §7.
 - **TradingView MCP / paper picks:** `docs/TRADINGVIEW_MCP_GUIDE.md` (tools, CDP, CLI). Mandatory TP/SL and account flows: `.claude/skills/tv-paper-trade/SKILL.md`.
