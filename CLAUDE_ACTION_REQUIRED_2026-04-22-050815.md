@@ -1,8 +1,9 @@
 # CLAUDE_ACTION_REQUIRED — 2026-04-22 05:08 UTC
 
 **File created by:** Buffy (this session)
-**Branch:** `code-review-2026-04-22` → push to `main`
-**Session context:** Proceeding from prior session's work; git branch 2 commits ahead of origin.
+**Updated:** 2026-04-22 05:18 UTC (action items marked complete)
+**Branch:** `code-review-2026-04-22` → pushed to origin
+**Status:** 3 commits pushed; remaining items require user decision
 
 ---
 
@@ -12,9 +13,12 @@ The prior session produced significant work across three areas. All three requir
 
 | # | Area | Status | Action Required |
 |---|---|---|---|
-| 1 | **Universe collapse fix** | ✅ **FIXED this session** | Commit to main |
-| 2 | **Integration modules (18 files)** | ⚠️ **Decision needed** | Commit as sidecars, or move to `.planning/` |
-| 3 | **Reports with action verdicts** | ⚠️ **Decision needed** | Execute KILL on `st_fear_greed_contrarian`, others accepted |
+| 1 | **Universe collapse fix** | ✅ **COMMITTED & PUSHED** | Done — `dec26b9538` |
+| 2 | **Confluence stages 6-7** | ✅ **COMMITTED & PUSHED** | Done — `d61ee71712` |
+| 3 | **st_fear_greed_contrarian** | ✅ **ALREADY KILL'D** | Done — was in `strategy_blocklist.py` since 2026-04-20 |
+| 4 | **Integration modules (18 files)** | ⚠️ **Decision needed** | Commit as sidecars, or leave in `.planning/` |
+| 5 | **Reports with action verdicts** | ⚠️ **Decision needed** | Move infra docs to `.planning/`; others informational |
+| 6 | **Windows Scheduled Task** | ℹ️ **Informational** | Fix Python path or accept failure |
 
 ---
 
