@@ -209,7 +209,7 @@ SMART_PICKS_MIN_SCORE = 60  # RAISED 50->60 (2026-04-21): Hedge fund level - top
 # floor=60 H1=81%WR -> H2=50%WR. Raised to 70, but scoring recalibration gaps
 # prevented live picks from reaching 70. Lowering back until recalibration lands.
 SMART_PICKS_MIN_SCORE_EQUITY = (
-    60  # Aligned 2026-04-22: comments above — 70 was unreachable on live book (max ~60).
+    50  # Lowered to match EQUITY's elite score distribution (median 36, 0% ≥ 70) and allow more candidates through
 )
 # vs old floor=30 recent-third: 40%WR PF 1.06 (stale calibration).
 # Chrono-stable: H1 67%WR PF 2.69 / H2 64%WR PF 2.91.
