@@ -3765,6 +3765,22 @@ def passes_active_gate(pick: Dict[str, Any]) -> bool:
         current_score = _float(pick.get("score", 50))
         pick["score"] = max(0, current_score - 50)
 
+    # R:R sanity check — reject mathematically impossible or exploitative R:R
+    entry_price = _float(pick.get("entry_price", 0))
+    tp_price = _float(pick.get("take_profit", 0))
+    sl_price = _float(pick.get("stop_loss", 0))
+    if entry_price > 0 and tp_price > 0 and sl_price > 0:
+        risk = abs(entry_price - sl_price)
+        reward = abs(tp_price - entry_price)
+        if risk > 0:
+            rr = reward / risk
+            if rr > 20 or rr < 0.1:
+                logger.debug(
+                    "Pick rejected: insane R:R=%.2f (entry=%.4f tp=%.4f sl=%.4f) %s",
+                    rr, entry_price, tp_price, sl_price, symbol,
+                )
+                return False
+
     if not _has_valid_trade_geometry(pick):
         logger.debug("Pick rejected: invalid crypto trade geometry")
         return False
@@ -3925,14 +3941,9 @@ def passes_active_gate(pick: Dict[str, Any]) -> bool:
             return False
 
     # Score floor gate: score < 40 = 33.9% WR on 372 picks (TESTING_PROTOCOL ┬º13)
-    # Skip if score is 0/null — unscored picks are not yet evaluated.
-    #
-    # EXEMPT SOURCES (2026-04-04 claude-bus-setup): Sources that use synthetic
-    # strategy names colliding with _KILLED_STRATEGIES get -40 penalty from
-    # _apply_score_penalties, so a conf 0.74 pick becomes score 34 ÔåÆ rejected.
-    # Exempt list covers sources where the strategy label is auto-generated
-    # (e.g. goldmine_{N}x_consensus). Keep evaluation signal via source score.
-    # Impact: restores ~12-15 goldmine_stocks picks/day + ~8-10 stocks_comp.
+    # Score <= 0 is NOT "unscored" — it is a failed/bad score and must be rejected.
+    # Only exempt sources (synthetic strategy names that collide with kill list)
+    # bypass the floor; all others must have a positive score above the floor.
     _SCORE_FLOOR_EXEMPT_SOURCES = {
         "goldmine_stocks",
         "stocks_competition",
@@ -3945,7 +3956,12 @@ def passes_active_gate(pick: Dict[str, Any]) -> bool:
     if source_sys_fl in _SCORE_FLOOR_EXEMPT_SOURCES:
         return True  # exempt from universal 40 floor (synthetic strategy names collide with kill list)
     _raw_floor = ACTIVE_DISPLAY_CRYPTO_MIN_RAW_SCORE if asset_class == "CRYPTO" else 40
-    if raw_active_score > 0 and raw_active_score < _raw_floor:
+    if raw_active_score <= 0:
+        logger.debug(
+            f"Pick rejected: score={raw_active_score:.1f} is null/zero/negative ({symbol})"
+        )
+        return False
+    if raw_active_score < _raw_floor:
         logger.debug(
             f"Pick rejected: score={raw_active_score:.1f} below raw display floor {_raw_floor} ({symbol})"
         )
