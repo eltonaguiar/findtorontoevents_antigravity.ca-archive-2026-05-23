@@ -4,13 +4,101 @@
  * Shared by sports_bets.php (settle_by_scores) and sports_picks.php (settle_picks).
  * PHP 5.2 compatible.
  */
+require_once dirname(__FILE__) . '/odds_api_fetch.php';
 
 /**
- * @param array $games decoded JSON array from /scores
- * @return array event_id => array('home'=>int,'away'=>int,'home_name'=>,'away_name'=>)
+ * @param string $name
+ * @return array
  */
-function sports_scores_map_from_games_array($games) {
-    $scoreMap = array();
+function sports_scores_team_aliases($name) {
+    $aliases = array();
+    $base = strtolower(trim($name));
+    $base = preg_replace('/[^a-z0-9 ]+/', ' ', $base);
+    $base = preg_replace('/\s+/', ' ', $base);
+    $base = trim($base);
+    if ($base === '') {
+        return array();
+    }
+    $aliases[$base] = true;
+    if (strpos($base, 'la ') === 0) {
+        $aliases['los angeles ' . substr($base, 3)] = true;
+    }
+    if (strpos($base, 'los angeles ') === 0) {
+        $aliases['la ' . substr($base, 12)] = true;
+    }
+    if (strpos($base, 'ny ') === 0) {
+        $aliases['new york ' . substr($base, 3)] = true;
+    }
+    if (strpos($base, 'new york ') === 0) {
+        $aliases['ny ' . substr($base, 9)] = true;
+    }
+    if (strpos($base, 'st ') === 0) {
+        $aliases['saint ' . substr($base, 3)] = true;
+    }
+    if (strpos($base, 'saint ') === 0) {
+        $aliases['st ' . substr($base, 6)] = true;
+    }
+    $parts = explode(' ', $base);
+    if (count($parts) >= 2) {
+        $aliases[$parts[count($parts) - 2] . ' ' . $parts[count($parts) - 1]] = true;
+    }
+    if (count($parts) >= 1) {
+        $aliases[$parts[count($parts) - 1]] = true;
+    }
+    return array_keys($aliases);
+}
+
+function sports_scores_date_key($dt) {
+    if ($dt === null) {
+        return '';
+    }
+    $txt = trim(strval($dt));
+    if ($txt === '') {
+        return '';
+    }
+    return substr($txt, 0, 10);
+}
+
+function sports_scores_match_alias_keys($sport, $homeTeam, $awayTeam, $commenceTime) {
+    $keys = array();
+    $dateKey = sports_scores_date_key($commenceTime);
+    if ($dateKey === '') {
+        return $keys;
+    }
+    $sportKey = strtolower(trim($sport));
+    $homeAliases = sports_scores_team_aliases($homeTeam);
+    $awayAliases = sports_scores_team_aliases($awayTeam);
+    for ($hi = 0; $hi < count($homeAliases); $hi++) {
+        for ($ai = 0; $ai < count($awayAliases); $ai++) {
+            $keys[] = $sportKey . '|' . $dateKey . '|' . $homeAliases[$hi] . '|' . $awayAliases[$ai];
+        }
+    }
+    return array_values(array_unique($keys));
+}
+
+function sports_scores_add_alias(&$aliasMap, $key, $scoreRow) {
+    if ($key === '') {
+        return;
+    }
+    if (!isset($aliasMap[$key])) {
+        $aliasMap[$key] = $scoreRow;
+        return;
+    }
+    if (!is_array($aliasMap[$key])) {
+        return;
+    }
+    if ($aliasMap[$key]['event_id'] !== $scoreRow['event_id']) {
+        $aliasMap[$key] = false;
+    }
+}
+
+/**
+ * @param string $sport Odds API sport key
+ * @param array $games decoded JSON array from /scores
+ * @return array array('by_event'=>..., 'by_alias'=>...)
+ */
+function sports_scores_map_from_games_array($sport, $games) {
+    $scoreMap = array('by_event' => array(), 'by_alias' => array());
     if (!is_array($games)) {
         return $scoreMap;
     }
@@ -41,12 +129,19 @@ function sports_scores_map_from_games_array($games) {
         if (!isset($g['id'])) {
             continue;
         }
-        $scoreMap[$g['id']] = array(
+        $scoreRow = array(
+            'event_id' => $g['id'],
             'home' => $homeScore,
             'away' => $awayScore,
             'home_name' => $homeName,
             'away_name' => $awayName,
+            'commence_time' => isset($g['commence_time']) ? $g['commence_time'] : '',
         );
+        $scoreMap['by_event'][$g['id']] = $scoreRow;
+        $aliasKeys = sports_scores_match_alias_keys($sport, $homeName, $awayName, isset($g['commence_time']) ? $g['commence_time'] : '');
+        for ($ki = 0; $ki < count($aliasKeys); $ki++) {
+            sports_scores_add_alias($scoreMap['by_alias'], $aliasKeys[$ki], $scoreRow);
+        }
     }
     return $scoreMap;
 }
@@ -56,12 +151,12 @@ function sports_scores_map_from_games_array($games) {
  * @param string $apiKey
  * @param int $daysFrom 1–3 (Odds API limit)
  * @param int $creditsUsed incremented by 2 on attempt
- * @return array|null scoreMap or null if HTTP/JSON failure
+ * @return array|null score index or null if HTTP/JSON failure
  */
 function sports_scores_fetch_score_map($sport, $apiKey, $daysFrom, &$creditsUsed) {
     $creditsUsed += 2;
     $scoresUrl = 'https://api.the-odds-api.com/v4/sports/' . urlencode($sport) . '/scores/?daysFrom=' . intval($daysFrom) . '&apiKey=' . urlencode($apiKey);
-    $raw = @file_get_contents($scoresUrl);
+    $raw = odds_api_http_get($scoresUrl);
     if ($raw === false) {
         return null;
     }
@@ -69,7 +164,31 @@ function sports_scores_fetch_score_map($sport, $apiKey, $daysFrom, &$creditsUsed
     if (!is_array($games)) {
         return null;
     }
-    return sports_scores_map_from_games_array($games);
+    return sports_scores_map_from_games_array($sport, $games);
+}
+
+function sports_scores_completed_count($scoreMap) {
+    if (!is_array($scoreMap) || !isset($scoreMap['by_event']) || !is_array($scoreMap['by_event'])) {
+        return 0;
+    }
+    return count($scoreMap['by_event']);
+}
+
+function sports_scores_find_match($scoreMap, $sport, $eventId, $homeTeam, $awayTeam, $commenceTime) {
+    if (is_array($scoreMap) && isset($scoreMap['by_event']) && $eventId !== '' && isset($scoreMap['by_event'][$eventId])) {
+        return $scoreMap['by_event'][$eventId];
+    }
+    if (!is_array($scoreMap) || !isset($scoreMap['by_alias']) || !is_array($scoreMap['by_alias'])) {
+        return null;
+    }
+    $aliasKeys = sports_scores_match_alias_keys($sport, $homeTeam, $awayTeam, $commenceTime);
+    for ($i = 0; $i < count($aliasKeys); $i++) {
+        $k = $aliasKeys[$i];
+        if (isset($scoreMap['by_alias'][$k]) && is_array($scoreMap['by_alias'][$k])) {
+            return $scoreMap['by_alias'][$k];
+        }
+    }
+    return null;
 }
 
 /**
