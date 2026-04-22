@@ -142,8 +142,41 @@
     window._sportScheduleIntel = window._sportScheduleIntel || {};
     window._sportInjuryIntel = window._sportInjuryIntel || {};
 
-    // ── Fetch team stats for a sport ──
+    // ── Fetch team stats for a sport (with failover) ──
     function fetchSportStats(sportKey) {
+        var cfg = SPORT_CONFIG[sportKey];
+        if (!cfg) return;
+
+        // Try failover proxy first (if sports-failover.js is loaded)
+        if (window.SportsFailover && typeof window.SportsFailover.fetch === 'function') {
+            window.SportsFailover.fetch(sportKey, 'standings', function(result) {
+                if (result.ok && result.data) {
+                    // Normalize failover data into the same shape as the original PHP response
+                    var teams = result.data.data ? result.data.data.teams : (result.data.teams || []);
+                    var teamMap = {};
+                    for (var i = 0; i < teams.length; i++) {
+                        var t = teams[i];
+                        var key = t.abbreviation || t.short_name || t.name;
+                        if (key) teamMap[key] = t;
+                    }
+                    if (Object.keys(teamMap).length > 0) {
+                        window._sportTeamStats[sportKey] = teamMap;
+                        enrichPickCards();
+                        if (sportKey === 'NBA') renderNbaInsightsPanel({ teams: teamMap, updated_at: result.data.timestamp, source: result.source });
+                        if (sportKey === 'NHL') renderNhlInsightsPanel({ teams: teamMap, updated_at: result.data.timestamp, source: result.source });
+                        return; // Failover succeeded
+                    }
+                }
+                // Failover didn't return data — fall through to original PHP endpoint
+                fetchSportStatsDirect(sportKey);
+            });
+        } else {
+            fetchSportStatsDirect(sportKey);
+        }
+    }
+
+    // Original direct PHP fetch (fallback when failover module unavailable)
+    function fetchSportStatsDirect(sportKey) {
         var cfg = SPORT_CONFIG[sportKey];
         if (!cfg) return;
         var xhr = new XMLHttpRequest();
@@ -329,7 +362,7 @@
         var panel = document.createElement('div');
         panel.id = 'nba-intel-panel';
         var html = '<h3 class="section-title" style="margin-top:1.5rem">NBA Intelligence</h3>';
-        html += '<p class="text-dim" style="font-size:0.85rem;margin-bottom:0.5rem">Live team stats powering our NBA predictions. Updated via ESPN + backup scrapers.</p>';
+        html += '<p class="text-dim" style="font-size:0.85rem;margin-bottom:0.5rem">Live team stats powering our NBA predictions. Updated via failover cascade.</p>';
         html += '<div style="max-height:300px;overflow-y:auto"><table><tr><th>Team</th><th>W-L</th><th>Win%</th><th>Home</th><th>Away</th><th>Streak</th><th>L10</th><th>PPG</th><th>Opp PPG</th></tr>';
         for (var i = 0; i < Math.min(teamArr.length, 30); i++) {
             var t = teamArr[i];
@@ -338,7 +371,7 @@
             html += '<tr><td><strong>' + (t.short_name || t.name || '') + '</strong></td><td>' + t.wins + '-' + t.losses + '</td><td>' + winPct + '%</td><td>' + (t.home_record || '--') + '</td><td>' + (t.away_record || '--') + '</td><td style="color:' + sColor + '">' + (t.streak || '--') + '</td><td>' + (t.last10 || '--') + '</td><td>' + (t.ppg || '--') + '</td><td>' + (t.opp_ppg || '--') + '</td></tr>';
         }
         html += '</table></div>';
-        if (data.updated_at) html += '<div style="font-size:0.72rem;color:var(--text-dim);margin-top:0.5rem;text-align:right">Updated: ' + data.updated_at + ' | Sources: ESPN, BallDontLie, NBA.com</div>';
+        if (data.updated_at) html += '<div style="font-size:0.72rem;color:var(--text-dim);margin-top:0.5rem;text-align:right">Updated: ' + data.updated_at + ' | Source: ' + (data.source || 'ESPN + failover') + '</div>';
         panel.innerHTML = html;
         perfTables.appendChild(panel);
     }
@@ -360,7 +393,7 @@
         var panel = document.createElement('div');
         panel.id = 'nhl-intel-panel';
         var html = '<h3 class="section-title" style="margin-top:1.5rem">NHL Intelligence</h3>';
-        html += '<p class="text-dim" style="font-size:0.85rem;margin-bottom:0.5rem">Live NHL standings powering our hockey predictions. Updated via ESPN.</p>';
+        html += '<p class="text-dim" style="font-size:0.85rem;margin-bottom:0.5rem">Live NHL standings powering our hockey predictions. Updated via failover cascade.</p>';
         html += '<div style="max-height:300px;overflow-y:auto"><table><tr><th>Team</th><th>Record</th><th>Pts</th><th>Pts%</th><th>Home</th><th>Away</th><th>Streak</th><th>GF</th><th>GA</th></tr>';
         for (var i = 0; i < Math.min(teamArr.length, 32); i++) {
             var t = teamArr[i];
@@ -368,7 +401,7 @@
             html += '<tr><td><strong>' + (t.short_name || t.name || '') + '</strong></td><td>' + t.wins + '-' + t.losses + '-' + (t.otl || 0) + '</td><td>' + (t.points || '--') + '</td><td>' + ((t.pts_pct || 0) * 100).toFixed(1) + '%</td><td>' + (t.home_record || '--') + '</td><td>' + (t.away_record || '--') + '</td><td style="color:' + sColor + '">' + (t.streak || '--') + '</td><td>' + (t.goals_for || '--') + '</td><td>' + (t.goals_against || '--') + '</td></tr>';
         }
         html += '</table></div>';
-        if (data.updated_at) html += '<div style="font-size:0.72rem;color:var(--text-dim);margin-top:0.5rem;text-align:right">Updated: ' + data.updated_at + ' | Source: ESPN</div>';
+        if (data.updated_at) html += '<div style="font-size:0.72rem;color:var(--text-dim);margin-top:0.5rem;text-align:right">Updated: ' + data.updated_at + ' | Source: ' + (data.source || 'ESPN + failover') + '</div>';
         panel.innerHTML = html;
         perfTables.appendChild(panel);
     }
