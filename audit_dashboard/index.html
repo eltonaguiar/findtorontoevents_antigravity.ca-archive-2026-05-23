@@ -1751,7 +1751,7 @@ function showStrategyPopup(iconElem, strategyName) {
   popup.style.top = (rect.bottom + window.scrollY) + 'px';
   popup.style.left = (rect.left + window.scrollX) + 'px';
 }
-// Data too large to embed (20MB). Loading from data/dashboard_data.json instead.
+// Data too large to embed (19MB). Loading from data/dashboard_data.json instead.
 // External data/dashboard_data.json is loaded in init() via async fetch only.
 // Sync XHR was removed: it blocked the main thread for seconds on large JSON (mobile "page unresponsive").
 let D = window.DASHBOARD_DATA || {};
@@ -5013,10 +5013,10 @@ function _cryptoScoreBucket(p) {
     p.ml_composite_score != null ? p.ml_composite_score :
     0
   );
-  if (s >= 70) return 'S-Tier (70+)';
-  if (s >= 55) return 'A-Tier (55-70)';
-  if (s >= 40) return 'B-Tier (40-55)';
-  return 'C-Tier (<40)';
+  if (s >= 70) return 'Score band S (70+)';
+  if (s >= 55) return 'Score band A (55-70)';
+  if (s >= 40) return 'Score band B (40-55)';
+  return 'Score band C (<40)';
 }
 
 function renderCryptoPanel() {
@@ -11447,11 +11447,13 @@ function hcEdgeManifest() {
   var fxWR      = Number(_p.forwardWRMinPctForex) || 55;
   var fxRelaxed = Number(_p.forexRelaxedWRMinPct) || 50;
   var fxSc      = Number(_p.scoreFloorForex) || 40;
+  var trustCrypto = Number(_p.trustScoreMinCrypto) || 6;
+  var trustOther  = Number(_p.trustScoreMinOther) || 5;
   return [
-    { cls: 'CRYPTO',    status: 'edge',    label: 'FWD WR &#x2265; ' + cryptoWR + '% + Score &#x2265; ' + cryptoSc + ' + Trust &#x2265; 3',  stat: 'WR 60.3% on N=562 (+9.7pp lift)',  note: '2026-04-15: FWD+Score combo gate lifts WR from ~41% to 60%. Thresholds read from config.' },
-    { cls: 'EQUITY',    status: 'edge',    label: 'FWD WR &#x2265; ' + eqWR + '% + Score &#x2265; ' + eqSc + ' + Trust &#x2265; 3',  stat: 'WR 68.1% on N=72 (+29.0pp lift)',  note: '2026-04-15: FWD WR gate isolates 69% WR cohort. Thresholds read from config.' },
-    { cls: 'FOREX',     status: 'edge',    label: 'FWD WR &#x2265; ' + fxWR + '% (' + fxRelaxed + '% if N&lt;20) + Score &#x2265; ' + fxSc,  stat: 'WR 65.8% on N=73 (+17.8pp lift, small sample)',  note: '2026-04-15: Raising FWD 50->55% + Score>=40 jumps WR from 51% to 71%. Thresholds read from config.' },
-    { cls: 'COMMODITY', status: 'weak',    label: 'Trust &#x2265; 3',                              stat: 'PF 1.28 on n=273',  note: 'Inconclusive — tradeable but not gated to conviction. CI straddles 1.0.' },
+    { cls: 'CRYPTO',    status: 'edge',    label: 'FWD WR &#x2265; ' + cryptoWR + '% + Score &#x2265; ' + cryptoSc + ' + Trust &#x2265; ' + trustCrypto,  stat: 'WR 60.3% on N=562 (+9.7pp lift)',  note: '2026-04-15: FWD+Score combo gate lifts WR from ~41% to 60%. Thresholds read from config.' },
+    { cls: 'EQUITY',    status: 'edge',    label: 'FWD WR &#x2265; ' + eqWR + '% + Score &#x2265; ' + eqSc + ' + Trust &#x2265; ' + trustOther,  stat: 'WR 68.1% on N=72 (+29.0pp lift)',  note: '2026-04-15: FWD WR gate isolates 69% WR cohort. Thresholds read from config.' },
+    { cls: 'FOREX',     status: 'edge',    label: 'FWD WR &#x2265; ' + fxWR + '% (' + fxRelaxed + '% if N&lt;20) + Score &#x2265; ' + fxSc + ' + Trust &#x2265; ' + trustOther,  stat: 'WR 65.8% on N=73 (+17.8pp lift, small sample)',  note: '2026-04-15: Raising FWD 50->55% + Score>=40 jumps WR from 51% to 71%. Thresholds read from config.' },
+    { cls: 'COMMODITY', status: 'weak',    label: 'Trust &#x2265; ' + trustOther,                              stat: 'PF 1.28 on n=273',  note: 'Inconclusive — tradeable but not gated to conviction. CI straddles 1.0.' },
     { cls: 'BOND',      status: 'nodata',  label: 'No validated filter',                           stat: 'n=8',                note: 'Insufficient sample size. Scanner now emitting after 2026-04-14 BOND_SYMBOLS fix — needs weeks to accumulate n&#x2265;30.' },
     { cls: 'ETF',       status: 'dead',    label: 'No validated filter',                           stat: 'PF 0.28 on n=19',   note: 'Dead per production data. MIMO rescue strategies failed real-data backtest (v2 harness 2026-04-14).' },
     { cls: 'FUTURES',   status: 'dead',    label: 'No validated filter',                           stat: 'WR 5.9% on n=17',   note: 'Dead per production data. MIMO rescue strategies failed real-data backtest (v2 harness 2026-04-14).' },
@@ -11480,7 +11482,9 @@ function passesValidatedEdgePerClass(p) {
   var eqFwdWr = (Number(_hcP.forwardWRMinPctEquity) || 55) / 100;
   var eqScore = Number(_hcP.scoreFloorEquity) || 50;
   var fxScore = Number(_hcP.scoreFloorForex) || 40;
-  var trustFloor = (ac === 'CRYPTO') ? (Number(_hcP.trustScoreMinCrypto) || 6) : (Number(_hcP.trustScoreMinOther) || 5);
+  var trustFloor = (ac === 'CRYPTO')
+    ? (Number(_hcP.trustScoreMinCrypto) || 6)
+    : (Number(_hcP.trustScoreMinOther) || 5);
   if (ac === 'CRYPTO')    return fwdWr >= cryptoFwdWr && score >= cryptoScore && trust >= trustFloor;  // 2026-04-15: FWD+Score combo lifts WR from ~41% to 60%
   if (ac === 'EQUITY')    return fwdWr >= eqFwdWr && score >= eqScore && trust >= trustFloor;  // 2026-04-15: FWD WR gate isolates 69% WR cohort
   // FOREX auto-relax: if fwdN < 20 (small sample), relax FWD WR from 55% to 50%
