@@ -273,6 +273,41 @@ except ImportError:
     _bond_conf_cap = None
     _HAS_NC_QUALITY_GATE = False
 
+# FinGPT-style sentiment: single scalar per non-crypto pick (sidecar feature).
+# Optional — returns None if transformers/torch or the hosted API are missing.
+# Never returns synthetic/placeholder values; safe to call unconditionally.
+try:
+    from fingpt_sentiment import fingpt_sentiment as _fingpt_sentiment
+    _HAS_FINGPT_SENTIMENT = True
+except Exception:  # broad on purpose: a broken optional must never break scan
+    _fingpt_sentiment = None
+    _HAS_FINGPT_SENTIMENT = False
+
+
+def _compute_fingpt_sentiment_safe(signal: dict, category: str) -> Optional[float]:
+    """Attach a fingpt_sentiment scalar to non-crypto picks. None on any error.
+
+    This is the load-bearing wire point. Lives on the `extra` sidecar of an
+    opened pick (see db.open_pick call below) — it is NOT part of the
+    ml_ranker.FEATURES list, which is frozen by cached-model alignment. A
+    future full retrain can promote this from sidecar to a first-class feature
+    after Boruta re-selects against it.
+    """
+    if not _HAS_FINGPT_SENTIMENT or _fingpt_sentiment is None:
+        return None
+    cat = (category or "").lower()
+    if cat in ("crypto", "meme"):
+        return None
+    sym = str(signal.get("symbol") or "").strip()
+    if not sym:
+        return None
+    try:
+        return _fingpt_sentiment(sym, asset_class=cat)
+    except Exception as e:
+        logger.debug("fingpt_sentiment failed for %s: %s", sym, e)
+        return None
+
+
 # Dynamic Universe: hot symbols from Binance Futures ranked by momentum/volume/volatility
 try:
     from dynamic_universe import load_dynamic_symbols, load_dynamic_symbol_meta
@@ -3685,6 +3720,16 @@ def open_new_picks(signals: list[dict], db: SQLiteStore,
                 "conformal_width": signal.get("conformal_width"),
                 "conformal_multiplier": signal.get("conformal_multiplier"),
                 "conformal_calibrated": signal.get("conformal_calibrated"),
+                # --- FinGPT-style headline sentiment (non-crypto only) ---
+                # Sidecar feature (NOT in ml_ranker.FEATURES yet — that list is
+                # frozen by cached-model feature-count alignment, see Phase 20
+                # comment in ml_ranker.py). Stored here so closed picks carry a
+                # sentiment snapshot for forward analysis and a future full
+                # retrain can promote it into FEATURES.
+                # TODO(ml-ranker-wire): add "fingpt_sentiment" to ml_ranker
+                # FEATURES on the next full retrain. Requires Boruta re-run +
+                # clearing selected_feature_indices cache — do NOT hot-patch.
+                "fingpt_sentiment": _compute_fingpt_sentiment_safe(signal, category),
             },
         })
         opened.append(pick_id)
