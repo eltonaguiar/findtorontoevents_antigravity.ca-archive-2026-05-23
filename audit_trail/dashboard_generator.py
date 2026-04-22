@@ -13700,5 +13700,15 @@ if __name__ == "__main__":
     try:
         payload = generate()
         build_html(payload)
+        
+        # Run sync_strategy_performance (Option B from PR #289)
+        try:
+            import subprocess
+            sync_script = ROOT / "tools" / "sync_strategy_performance.py"
+            if sync_script.exists():
+                log.info("  Syncing strategy performance from dashboard payload...")
+                subprocess.run([sys.executable, str(sync_script)], check=False)
+        except Exception as e:
+            log.error("Failed to run sync_strategy_performance: %s", e)
     finally:
         _release_lock()
