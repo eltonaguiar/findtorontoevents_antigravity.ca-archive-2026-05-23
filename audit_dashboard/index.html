@@ -5013,10 +5013,14 @@ function _cryptoScoreBucket(p) {
     p.ml_composite_score != null ? p.ml_composite_score :
     0
   );
-  if (s >= 70) return 'Score band S (70+)';
-  if (s >= 55) return 'Score band A (55-70)';
-  if (s >= 40) return 'Score band B (40-55)';
-  return 'Score band C (<40)';
+  // Keys MUST match the `key` field in the crypto categories[] array at ~line 5060
+  // (format: 'S-Tier (70+)', not 'Score band S (70+)'). Mismatch causes matchCatCrypto
+  // to return false for every pick and blanks the whole crypto column.
+  // See memory: feedback_diag_commits_can_break_prod.md (2026-04-20 prior incident).
+  if (s >= 70) return 'S-Tier (70+)';
+  if (s >= 55) return 'A-Tier (55-70)';
+  if (s >= 40) return 'B-Tier (40-55)';
+  return 'C-Tier (<40)';
 }
 
 function renderCryptoPanel() {
