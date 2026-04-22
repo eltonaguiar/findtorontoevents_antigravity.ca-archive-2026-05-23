@@ -3627,7 +3627,7 @@ def passes_active_gate(pick: Dict[str, Any]) -> bool:
     # Related memory: feedback_confidence_is_not_edge.md,
     # project_performance_reality.md.
     _ac_upper = str(pick.get("asset_class", "") or "").upper()
-    _conf_mode = os.environ.get("PHASE1_CONF_GATE_ENABLED", "1").lower()
+    _conf_mode = os.environ.get("PHASE1_CONF_GATE_ENABLED", "shadow").lower()
     if _conf_mode != "0" and _ac_upper == "CRYPTO":  # fail-open on missing asset_class
         try:
             _conf_threshold = float(os.environ.get("PHASE1_CONF_GATE_THRESHOLD", "0.80"))
@@ -3670,7 +3670,7 @@ def passes_active_gate(pick: Dict[str, Any]) -> bool:
     #   PHASE1_CONF_DEADZONE_HIGH     (float, default 0.75)
     #
     # Related: updates/2026-04-21-deep-strategy-investigation-by-asset-class.md (§7).
-    _dz_mode = os.environ.get("PHASE1_CONF_DEADZONE_ENABLED", "1").lower()
+    _dz_mode = os.environ.get("PHASE1_CONF_DEADZONE_ENABLED", "shadow").lower()
     if _dz_mode != "0" and _ac_upper == "CRYPTO":
         try:
             _dz_lo = float(os.environ.get("PHASE1_CONF_DEADZONE_LOW", "0.65"))
@@ -3717,7 +3717,7 @@ def passes_active_gate(pick: Dict[str, Any]) -> bool:
     #
     # Related: PR #291 deep-investigation, feedback_quick_guess_horizons.md,
     # project_clean_data_symbol_wr.md (22 UTC best, 08-09 + 16-21 worst).
-    _tod_mode = os.environ.get("PHASE1_TOD_GATE_ENABLED", "1").lower()
+    _tod_mode = os.environ.get("PHASE1_TOD_GATE_ENABLED", "shadow").lower()
     if _tod_mode != "0" and _ac_upper == "CRYPTO":
         _hours_env = os.environ.get(
             "PHASE1_TOD_GATE_HOURS", "8,9,10,11,16,17,18,19,20,21"
