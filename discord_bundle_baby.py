@@ -18,6 +18,8 @@ from typing import Dict, List, Any
 import os
 import requests
 
+from forward_metrics_compat import forward_win_rate_percent
+
 REPO_ROOT = Path(__file__).resolve().parent
 BUNDLE_DB = REPO_ROOT / "battleground" / "data" / "bundle_babies.db"
 BATTLEGROUND = REPO_ROOT / "battleground" / "data" / "baby_strats_dashboard.json"
@@ -149,7 +151,7 @@ Shows forward-tested bundles with live picks
         
         # Calculate win rate decay
         bt_wr = bundle['backtest_win_rate']
-        fw_wr = bundle.get('forward_win_rate', 0)
+        fw_wr = forward_win_rate_percent(bundle)
         decay = fw_wr - bt_wr if fw_trades > 0 else None
         
         msg += f"""**{i}. {stage_emoji} {bundle['name']}**

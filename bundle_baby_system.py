@@ -34,6 +34,7 @@ import sys
 
 sys.path.insert(0, str(Path(__file__).parent))
 from incubator.testing import run_tier1_backtest, run_tier2_backtest, run_full_backtest, check_pass_criteria
+from forward_metrics_compat import forward_win_rate_percent
 
 # Database paths
 DB_PATH = Path("incubator/forward_test.db")
@@ -534,7 +535,7 @@ class BundleBabySystem:
         checks = {}
 
         trades = stats.get("forward_trades", 0)
-        wr = stats.get("forward_win_rate", 0)
+        wr = forward_win_rate_percent(stats)
         sharpe = stats.get("forward_sharpe", 0)
         max_dd = stats.get("forward_max_dd", 0)
         pnl = stats.get("forward_realized_pnl", 0)
@@ -657,7 +658,7 @@ class BundleBabySystem:
         report.append(f"\n[FORWARD METRICS - THE MAIN THING]")
         report.append(f"  Status: {bundle['forward_status'].upper()}")
         report.append(f"  Sharpe: {bundle.get('forward_sharpe', 0):.2f}")
-        report.append(f"  Win Rate: {bundle.get('forward_win_rate', 0):.1f}%")
+        report.append(f"  Win Rate: {forward_win_rate_percent(bundle):.1f}%")
         report.append(f"  Realized P&L: {bundle.get('forward_realized_pnl', 0):+.2f}%")
         report.append(f"  Unrealized P&L: {bundle.get('forward_unrealized_pnl', 0):+.2f}%")
         report.append(f"  Total Trades: {bundle.get('forward_trades', 0)}")
