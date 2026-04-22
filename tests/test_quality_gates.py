@@ -162,24 +162,28 @@ def test_smart_gate_rejects_source_less_pick() -> None:
 def test_active_gate_rejects_exempt_safety_mode() -> None:
     """Blocker 2 defense-in-depth: picks with clone_safety_mode=EXEMPT_FROM_SAFETY_GATES
     must be hard-rejected by passes_active_gate. See reports/HC_GATE_BLOCKER_2_PLACEHOLDER_STATS_DIAGNOSIS_2026_04_22.md."""
-    # Build a pick that would otherwise pass (strong score, sane fields)
-    pick = _base_pick(
-        source_system="copy_trader_intel",
+    # Start from a known-passing pick (same pattern as test_smart_gate_accepts_ml_enhanced
+    # at line 125), then add ONLY the EXEMPT flag. Everything else stays identical,
+    # so any difference in gate outcome is attributable to the EXEMPT check alone.
+    base_pick = _base_pick(
+        source_system="ml_enhanced",
         asset_class="CRYPTO",
-        strategy="clone_hl_copy_whale_433roi",
-        symbol="RENDERUSDT",
-        score=85,
+        strategy="ml_enhanced_FETUSDT_1d_B_lightgbm",
+        symbol="FETUSDT",
+        score=67,
         elite_score=85,
         elite_grade="A",
         confidence=0.80,
+        strat_fwd_wr=58.0,
+        strat_fwd_trades=89,
     )
-    pick["clone_safety_mode"] = "EXEMPT_FROM_SAFETY_GATES"
-    assert passes_active_gate(pick) is False, "EXEMPT_FROM_SAFETY_GATES picks must be hard-rejected"
+    # Sanity check: the baseline pick passes
+    assert passes_active_gate(base_pick) is True, "baseline ml_enhanced pick should pass (sanity)"
 
-    # Same pick WITHOUT the exempt flag must still pass
-    pick2 = dict(pick)
-    pick2.pop("clone_safety_mode", None)
-    assert passes_active_gate(pick2) is True, "Without the exempt flag, the pick should pass"
+    # Add ONLY the EXEMPT flag — must now fail
+    exempt_pick = dict(base_pick)
+    exempt_pick["clone_safety_mode"] = "EXEMPT_FROM_SAFETY_GATES"
+    assert passes_active_gate(exempt_pick) is False, "EXEMPT_FROM_SAFETY_GATES picks must be hard-rejected"
 
 
 def test_smart_score_prefers_verified_pm_copy_sources() -> None:
