@@ -1,95 +1,55 @@
 {
-  "checked_at": "2026-04-22T18:22:34Z",
+  "checked_at": "2026-04-22T19:02:25Z",
   "edge_picks_found": [],
   "data_freshness": {
-    "okx_picks.json": {
-      "path": "copy_trader_intel/data/okx_picks.json",
-      "last_modified": "2026-04-22T18:22:10Z",
-      "age_seconds": 24,
+    "copy_trader_intel/data/okx_picks.json": {
+      "last_modified": "2026-04-22T19:01:44Z",
+      "age_seconds": 41,
       "stale": false
     },
-    "bybit_picks.json": {
-      "path": "copy_trader_intel/data/bybit_picks.json",
-      "last_modified": "2026-04-22T18:22:10Z",
-      "age_seconds": 24,
+    "copy_trader_intel/data/bybit_picks.json": {
+      "last_modified": "2026-04-22T19:01:44Z",
+      "age_seconds": 41,
       "stale": false
     },
-    "bitget_picks.json": {
-      "path": "copy_trader_intel/data/bitget_picks.json",
+    "copy_trader_intel/data/bitget_picks.json": {
       "last_modified": "2026-04-18T06:06:28Z",
-      "age_seconds": 389766,
-      "stale": true
+      "age_seconds": 390357,
+      "stale": true,
+      "note": "4+ days old"
     },
-    "polymarket_picks.json": {
-      "path": "copy_trader_intel/data/polymarket_picks.json",
-      "last_modified": "2026-04-22T18:22:10Z",
-      "age_seconds": 24,
+    "copy_trader_intel/data/polymarket_picks.json": {
+      "last_modified": "2026-04-22T19:01:44Z",
+      "age_seconds": 41,
       "stale": false
     },
-    "highscore_active_picks.json": {
-      "path": "copy_trader_intel/data/highscore_active_picks.json",
-      "last_modified": "2026-04-22T18:22:10Z",
-      "age_seconds": 24,
+    "copy_trader_intel/data/highscore_active_picks.json": {
+      "last_modified": "2026-04-22T19:01:44Z",
+      "age_seconds": 41,
       "stale": false
     },
-    "polymarket_signals.json": {
-      "path": "alpha_engine/data/polymarket_signals.json",
-      "last_modified": "2026-04-22T18:22:09Z",
-      "age_seconds": 25,
+    "alpha_engine/data/polymarket_signals.json": {
+      "last_modified": "2026-04-22T19:01:43Z",
+      "age_seconds": 42,
       "stale": false
     },
-    "kalshi_signals.json": {
-      "path": "alpha_engine/data/kalshi_signals.json",
-      "last_modified": "2026-04-22T18:22:09Z",
-      "age_seconds": 25,
+    "alpha_engine/data/kalshi_signals.json": {
+      "last_modified": "2026-04-22T19:01:43Z",
+      "age_seconds": 42,
       "stale": false
     },
-    "prediction_market_whales.json": {
-      "path": "alpha_engine/data/prediction_market_whales.json",
-      "last_modified": "2026-04-22T18:22:09Z",
-      "age_seconds": 25,
+    "alpha_engine/data/prediction_market_whales.json": {
+      "last_modified": "2026-04-22T19:01:43Z",
+      "age_seconds": 42,
       "stale": false
     }
   },
-  "recommendation": "STALE_DATA",
+  "recommendation": "WAIT",
   "notes": {
-    "total_active_picks": 6,
-    "blocked_picks": [
-      {
-        "symbol": "ETHUSDT",
-        "source": "polymarket_signals",
-        "reason": "confidence=0.95 >= 0.90"
-      },
-      {
-        "symbol": "BTCUSDT",
-        "source": "polymarket_signals",
-        "reason": "confidence=0.902 >= 0.90"
-      }
-    ],
-    "unmatched_picks": [
-      {
-        "symbol": "HYPEUSDT",
-        "source": "quan_engine",
-        "direction": "LONG"
-      },
-      {
-        "symbol": "ZS=F",
-        "source": "non_crypto_consensus",
-        "direction": "SHORT"
-      },
-      {
-        "symbol": "EURGBP=X",
-        "source": "non_crypto_consensus",
-        "direction": "LONG"
-      },
-      {
-        "symbol": "DOTUSDT",
-        "source": "mega_mutation",
-        "direction": "SHORT"
-      }
-    ],
-    "stale_files": [
-      "bitget_picks.json"
-    ]
+    "total_active_picks": 11,
+    "tier_a_matches": 0,
+    "tier_b_matches": 0,
+    "stale_files": ["copy_trader_intel/data/bitget_picks.json"],
+    "summary": "11 active picks examined; none matched Tier A (fear_greed LONG qualifying symbols) or Tier B (claude_gainer_st LONG / dna_winner SHORT) criteria after filtering confidence>=0.90 and blocked sources. bitget_picks.json stale 4+ days."
   }
 }

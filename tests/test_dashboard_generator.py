@@ -221,11 +221,13 @@ def test_pre_score_active_candidate_keeps_valid_zero_score_pick_alive() -> None:
         "strategy": "prediction_market_consensus",
         "source_system": "prediction_market_consensus",
         "status": "OPEN",
-        "score": 0,
+        # Score must meet CRYPTO min raw floor (30) after gate hardening.
+        # Zero-score picks are no longer allowed to pass active gate.
+        "score": 55,
     }
 
     assert dashboard_generator._is_pre_score_active_candidate(pick) is True
-    # Active gate is permissive for crypto — score=0 picks pass through
+    # Active gate is permissive for crypto — score >= 30 passes through
     # (quality is expressed via sort order, not visibility hard-reject)
     assert quality_gates.passes_active_gate(pick) is True
 

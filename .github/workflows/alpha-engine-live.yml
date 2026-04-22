@@ -129,6 +129,19 @@ jobs:
           PYTHONPATH: ${{ github.workspace }}
         run: python multi_asset/scanner.py || echo 'Multi-asset scanner failed (non-fatal)'
 
+      # Stamp trust_tier + conviction on active picks (unblocks HC gate)
+      # Prior to this step being wired, trust_tier was None on 130/130 active
+      # picks, collapsing HC-gate pass rate to ~3% (2 of 67). The stamper
+      # (audit_trail/stamp_pick_quality.py) assigns tiers from closed-pick
+      # history: PROVEN if n>=10 AND wr>=55%; WATCH if n>=5 AND wr>=45%;
+      # MONITOR if n>=3 OR wr>=35%; AVOID if n>=5 AND wr<35%; else UNKNOWN.
+      # Also backfills RR (reward/risk) and flags HC picks (grade A/B).
+      # See reports/TIER_A_TRUST_TIER_PROMOTER_DIAGNOSIS_2026_04_22.md
+      - name: Stamp trust tiers on active picks
+        env:
+          PYTHONPATH: ${{ github.workspace }}
+        run: python -m audit_trail.stamp_pick_quality alpha_engine/data/active_picks.json || echo 'Trust-tier stamping failed (non-fatal)'
+
       #  ML Strategy Reviver
       - name: ML Strategy Reviver
         if: steps.mode.outputs.mode == 'full-cycle' || steps.mode.outputs.mode == 'validate-only'
