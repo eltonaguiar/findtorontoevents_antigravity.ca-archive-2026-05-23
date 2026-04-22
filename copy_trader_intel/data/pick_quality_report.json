@@ -1,27 +1,39 @@
 {
-  "generated_at": "2026-04-22T17:29:25.016754+00:00",
+  "generated_at": "2026-04-22T17:55:43.523911+00:00",
   "metrics": {
-    "total_non_crypto": 55,
-    "flagged_count": 0,
-    "pass_count": 55,
-    "pass_rate": 100.0,
-    "avg_confidence": 0.669,
+    "total_non_crypto": 57,
+    "flagged_count": 1,
+    "pass_count": 56,
+    "pass_rate": 98.2,
+    "avg_confidence": 0.667,
     "avg_risk_reward": 1.4,
     "direction_balance": {
-      "long": 28,
+      "long": 30,
       "short": 25,
-      "ratio": "28L/25S",
-      "pct_long": 50.9
+      "ratio": "30L/25S",
+      "pct_long": 52.6
     },
     "freshness_hours": 0.0,
     "coverage": {
       "stocks": 3,
-      "commodity": 14,
+      "commodity": 15,
       "forex": 26,
-      "equity": 12
+      "equity": 13
     }
   },
-  "flagged_picks": [],
+  "flagged_picks": [
+    {
+      "id": "multi_asset_cot_positioning::CL=F::2026-04-22_1755",
+      "symbol": "CL=F",
+      "category": "commodity",
+      "strategy": "cot_positioning",
+      "direction": "LONG",
+      "issues": [
+        "TP distance 19.9% exceeds commodity max 15.0%",
+        "SL distance 14.9% exceeds commodity max 10.0%"
+      ]
+    }
+  ],
   "thresholds_used": {
     "forex": {
       "tp_max_pct": 5.0,
@@ -50,7 +62,7 @@
   },
   "multi_asset_mirror": {
     "path": "/home/runner/work/findtorontoevents_antigravity.ca/findtorontoevents_antigravity.ca/multi_asset/data/active_picks.json",
-    "total_picks": 46,
-    "commodity_class_count": 14
+    "total_picks": 48,
+    "commodity_class_count": 15
   }
 }
