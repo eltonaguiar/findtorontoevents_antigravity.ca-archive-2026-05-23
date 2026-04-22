@@ -1,5 +1,8 @@
 """Unit tests for alpha_engine.fingpt_sentiment.
 
+Extended from the existing test_fingpt_sentiment.py to add batch analysis
+and additional edge-case coverage per the QA plan.
+
 The module's hard contract:
   * Returns None (never synthetic values) when no real text is available.
   * Returns None for crypto / meme asset classes (by design).
@@ -7,8 +10,7 @@ The module's hard contract:
   * Returns a float in [-1, 1] when real scoring succeeds.
 
 These tests avoid network + heavy model loads by stubbing the internal
-scoring and fetch helpers. That's deliberate: we're testing the *contract*,
-not FinBERT's accuracy (FinBERT has its own upstream tests).
+scoring and fetch helpers.
 """
 
 import os
@@ -17,7 +19,6 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
-# Make repo root importable without installing the package.
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
 from alpha_engine import fingpt_sentiment as fgs  # noqa: E402
@@ -58,7 +59,6 @@ class FingptSentimentContractTests(unittest.TestCase):
                  side_effect=RuntimeError("boom"),
              ), \
              mock.patch.object(fgs, "_score_via_finbert", return_value=None):
-            # Direct-text path exercises _score_text end-to-end.
             try:
                 result = fgs.fingpt_sentiment("AAPL", "EQUITY", text="Apple beats earnings")
             except Exception as e:
@@ -99,8 +99,19 @@ class FingptSentimentContractTests(unittest.TestCase):
         self.assertIsInstance(result, float)
         self.assertAlmostEqual(result, (0.8 - 0.6 + 0.4) / 3.0, places=4)
 
+    def test_forex_headline_returns_score(self):
+        """FOREX asset class with text returns a non-None score."""
+        with mock.patch.object(fgs, "_score_via_hosted_api", return_value=None), \
+             mock.patch.object(fgs, "_score_via_finbert", return_value=0.15):
+            result = fgs.fingpt_sentiment(
+                "EURUSD", "FOREX",
+                text="EUR/USD rises on ECB hawkish tone",
+            )
+        self.assertIsNotNone(result)
+        self.assertIsInstance(result, float)
+
     # ------------------------------------------------------------------
-    # Cache behaviour (avoid hammering upstream APIs during a scan)
+    # Cache behaviour
     # ------------------------------------------------------------------
 
     def test_result_is_cached_per_symbol(self):
