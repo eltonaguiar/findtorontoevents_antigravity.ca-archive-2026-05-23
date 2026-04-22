@@ -3612,44 +3612,22 @@ def passes_active_gate(pick: Dict[str, Any]) -> bool:
         )
         return False
 
-    # ── Phase 1 confidence gate (2026-04-17 deep-dive on 4,762 closed picks) ──
-    # Self-reported confidence correlates with PnL at Pearson ρ=+0.04 across the
-    # full ledger (near-noise). Tier analysis showed the *only* profitable band
-    # is conf ≥ 0.80: n=140, WR 45.7%, PF 1.62, +1.17% cum. The 0.65–0.70 tier
-    # (n=1,463, "high confidence") was the *worst* performer at WR 17.6%,
-    # -203.79% — confidence is inverted where it matters most.
+    # ── Phase 1 confidence gate REVERTED 2026-04-22 (see PR #323 diagnosis) ──
+    # The "confidence < 0.80 reject" gate added by PR #253 was removed because
+    # the data it cited proved confidence is ANTI-predictive, not monotone:
+    #   conf 0.00–0.55: WR 42.8% (BEST)     ← the gate was rejecting these
+    #   conf 0.65–0.75: WR 26.2% (WORST)    ← the gate was KEEPING these
+    #   conf 0.75–0.85: mean PnL −2.20%
+    #   conf 0.85+:     WR 36.6%
+    # Rejecting everything <0.80 was selecting for losing picks. Root cause of
+    # the 2026-04-22 "only 5 active picks on /audit" incident: 15/90 false
+    # rejects here + 21/90 false rejects at score<=0 (see Fix 2 below).
+    # Unanimous 4-model consensus (gpt-oss-120b, kimi-k2.5, deepseek-v3.2,
+    # glm-4.6) recommended full revert over shadow-mode or narrowing.
     #
-    # Scoped to crypto since the evidence base is 88% crypto. Env-tunable:
-    #   PHASE1_CONF_GATE_THRESHOLD (float, default 0.80)
-    #   PHASE1_CONF_GATE_ENABLED   (1/0/shadow, default 1 for CRYPTO)
-    # Off by default for non-crypto pending separate analysis.
-    #
-    # Related memory: feedback_confidence_is_not_edge.md,
-    # project_performance_reality.md.
+    # The dead-zone gate below (reject ONLY 0.65–0.75 band) is retained — it
+    # targets the actually-worst band and stays in shadow mode by default.
     _ac_upper = str(pick.get("asset_class", "") or "").upper()
-    _conf_mode = os.environ.get("PHASE1_CONF_GATE_ENABLED", "shadow").lower()
-    if _conf_mode != "0" and _ac_upper == "CRYPTO":  # fail-open on missing asset_class
-        try:
-            _conf_threshold = float(os.environ.get("PHASE1_CONF_GATE_THRESHOLD", "0.80"))
-        except ValueError:
-            _conf_threshold = 0.80
-        _raw_conf = pick.get("confidence")
-        if _raw_conf is not None:
-            try:
-                _conf_val = float(_raw_conf)
-            except (TypeError, ValueError):
-                _conf_val = None
-            if _conf_val is not None and _conf_val < _conf_threshold:
-                if _conf_mode == "shadow":
-                    pick["_phase1_conf_shadow_reject"] = (
-                        f"confidence={_conf_val:.3f} < {_conf_threshold}"
-                    )
-                else:
-                    logger.debug(
-                        "Pick rejected: confidence=%.3f < Phase1 gate %.2f (%s %s)",
-                        _conf_val, _conf_threshold, symbol, pick.get("strategy", ""),
-                    )
-                    return False
 
     # ── Phase 1 confidence dead-zone gate (PR #291 deep investigation, 2026-04-21) ──
     # The 0.65–0.75 confidence band is a non-monotonic dead zone on crypto.
@@ -4067,6 +4045,26 @@ def passes_active_gate(pick: Dict[str, Any]) -> bool:
     if source_sys_fl in _SCORE_FLOOR_EXEMPT_SOURCES:
         return True  # exempt from universal 40 floor (synthetic strategy names collide with kill list)
     _raw_floor = ACTIVE_DISPLAY_CRYPTO_MIN_RAW_SCORE if asset_class == "CRYPTO" else 40
+
+    # Fix 2 (PR #323, 2026-04-22): Exempt pre-score active candidates from the
+    # score<=0 hard reject. Restores the contract codified by
+    # test_pre_score_active_candidate_keeps_valid_zero_score_pick_alive in
+    # tests/test_dashboard_generator.py. Prediction-market-consensus picks
+    # enter the active book before elite/score_booster have run and must not
+    # be collapsed prematurely. Trust-tier BANNED/AVOID remain hard-blocked.
+    # (Inlined to avoid circular import from audit_trail.dashboard_generator.)
+    _pre_score_blocked = {"BANNED", "AVOID"}
+    _pre_score_trust_tier = str(pick.get("trust_tier", "") or "").strip().upper()
+    _pre_score_trust_label = str(pick.get("trust_label", "") or "").strip().upper()
+    _pre_score_strategy = str(pick.get("strategy", "") or "").strip().lower()
+    _is_pre_score_candidate = (
+        _pre_score_trust_tier not in _pre_score_blocked
+        and _pre_score_trust_label not in _pre_score_blocked
+        and bool(_pre_score_strategy)
+        and _pre_score_strategy not in {"none", "null", "unknown"}
+    )
+    if raw_active_score <= 0 and _is_pre_score_candidate:
+        return True  # pre-score PM candidate — quality expressed via sort order, not visibility
     if raw_active_score <= 0:
         logger.debug(
             f"Pick rejected: score={raw_active_score:.1f} is null/zero/negative ({symbol})"
