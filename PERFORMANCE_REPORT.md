@@ -1,6 +1,6 @@
 # Autonomous Trading Bot - Performance Report
 
-**Last Updated:** 2026-04-22 16:40:47 UTC
+**Last Updated:** 2026-04-22 20:36:19 UTC
 
 ## Portfolio Summary
 
@@ -21,7 +21,7 @@
 
 | Symbol | Direction | Entry Price | Stop Loss | Take Profit | Strategy |
 |--------|-----------|-------------|-----------|-------------|----------|
-| SOL-USD | LONG | $87.95 | $86.19 | $93.23 | MomentumStrategy |
+| SOL-USD | LONG | $87.25 | $85.50 | $92.48 | MomentumStrategy |
 
 ---
 
