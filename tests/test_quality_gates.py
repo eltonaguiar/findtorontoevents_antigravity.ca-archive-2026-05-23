@@ -95,6 +95,54 @@ def test_active_gate_keeps_verified_prediction_market_pick_tradeable() -> None:
     assert passes_active_gate(pick) is True
 
 
+def test_active_gate_blocks_large_sample_crypto_low_forward_wr() -> None:
+    pick = _base_pick(
+        source_system="super_signals",
+        asset_class="CRYPTO",
+        strategy="super signal (strong) via ml_crypto_pred",
+        symbol="ZKUSDT",
+        score=63,
+        trust_score=4,
+        trust_tier="WATCH",
+        strat_fwd_wr=0.345,
+        strat_fwd_trades=110,
+    )
+
+    assert passes_active_gate(pick) is False
+
+
+def test_active_gate_blocks_large_sample_non_crypto_low_forward_wr() -> None:
+    pick = _base_pick(
+        source_system="regime_terminal",
+        asset_class="EQUITY",
+        strategy="regime_terminal",
+        symbol="SPY",
+        score=60,
+        trust_score=4,
+        trust_tier="WATCH",
+        strat_fwd_wr=0.419,
+        strat_fwd_trades=31,
+    )
+
+    assert passes_active_gate(pick) is False
+
+
+def test_active_gate_keeps_large_sample_non_crypto_when_forward_wr_is_good() -> None:
+    pick = _base_pick(
+        source_system="non_crypto_consensus",
+        asset_class="FOREX",
+        strategy="non_crypto_consensus",
+        symbol="EURUSD=X",
+        score=62,
+        trust_score=4,
+        trust_tier="WATCH",
+        strat_fwd_wr=0.542,
+        strat_fwd_trades=89,
+    )
+
+    assert passes_active_gate(pick) is True
+
+
 def test_smart_gate_rejects_source_less_pick() -> None:
     pick = _base_pick(
         source_system=None,
@@ -634,4 +682,3 @@ def test_smart_gate_forex_uses_forward_wr_alias_fields(monkeypatch) -> None:
 
     pick["forward_wr"] = 60
     assert passes_smart_gate(dict(pick)) is True
-
