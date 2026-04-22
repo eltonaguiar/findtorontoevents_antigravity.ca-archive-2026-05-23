@@ -1,10 +1,10 @@
 {
   "metadata": {
-    "timestamp": "2026-04-22T09:50:46.731604+00:00",
+    "timestamp": "2026-04-22T12:42:42.237138+00:00",
     "total_mutations": 4,
-    "total_picks": 2,
-    "mutations_triggered": 2,
-    "mutations_silent": 2,
+    "total_picks": 1,
+    "mutations_triggered": 1,
+    "mutations_silent": 3,
     "symbols_scanned": 15,
     "interval": "1h",
     "system": "dna_signal_engine_mutations"
@@ -12,51 +12,26 @@
   "picks": [
     {
       "strategy": "signal_engine_wide_net_mut",
-      "symbol": "SEIUSDT",
+      "symbol": "APTUSDT",
       "signal_type": "BUY",
-      "entry_price": 0.06236,
-      "take_profit": 0.064338,
-      "stop_loss": 0.060876,
-      "confidence": 0.7,
+      "entry_price": 0.969,
+      "take_profit": 0.997577,
+      "stop_loss": 0.947567,
+      "confidence": 0.65,
       "risk_reward": 1.33,
-      "reason": "Signal engine wide net: conf_score=0.56 (>= 0.45), RSI=75.8, vol=2.5x (>= 0.8), 15-symbol scan",
-      "timestamp": "2026-04-22T09:50:46.627673+00:00",
+      "reason": "Signal engine wide net: conf_score=0.46 (>= 0.45), RSI=57.6, vol=1.9x (>= 0.8), 15-symbol scan",
+      "timestamp": "2026-04-22T12:42:42.130766+00:00",
       "category": "crypto",
       "source_system": "genome",
       "trust_tier": "SANDBOX",
       "trust_weight": 0.3,
       "parent_system": "crypto_signal_engine",
       "mutation_type": "moderate",
-      "conf_score": 0.56,
-      "rsi_14": 75.8,
-      "volume_ratio": 2.46,
-      "bb_position": 0.906,
-      "momentum_3d": 0.0205,
-      "timeframe": "1h"
-    },
-    {
-      "strategy": "signal_engine_momentum_mut",
-      "symbol": "SOLUSDT",
-      "signal_type": "BUY",
-      "entry_price": 88.41,
-      "take_profit": 89.7645,
-      "stop_loss": 87.4317,
-      "confidence": 0.6702,
-      "risk_reward": 1.38,
-      "reason": "Signal engine momentum-only: MACD>0, EMA9>21, RSI=70.5, mom3d=+0.5%, mom7d=+1.1% \u2014 pure trend follow",
-      "timestamp": "2026-04-22T09:50:46.675732+00:00",
-      "category": "crypto",
-      "source_system": "genome",
-      "trust_tier": "SANDBOX",
-      "trust_weight": 0.3,
-      "parent_system": "crypto_signal_engine",
-      "mutation_type": "aggressive",
-      "momentum_score": 0.3,
-      "rsi_14": 70.5,
-      "macd_hist": 0.22395406,
-      "ema_cross": 1,
-      "momentum_3d": 0.0051,
-      "momentum_7d": 0.0113,
+      "conf_score": 0.46,
+      "rsi_14": 57.6,
+      "volume_ratio": 1.88,
+      "bb_position": 0.719,
+      "momentum_3d": -0.0132,
       "timeframe": "1h"
     }
   ],
@@ -66,16 +41,11 @@
       "parent": "crypto_signal_engine",
       "mutation": "moderate",
       "picks": 1
-    },
-    {
-      "strategy": "signal_engine_momentum_mut",
-      "parent": "crypto_signal_engine",
-      "mutation": "aggressive",
-      "picks": 1
     }
   ],
   "mutations_silent": [
     "signal_engine_relaxed_mut",
-    "signal_engine_no_premium_mut"
+    "signal_engine_no_premium_mut",
+    "signal_engine_momentum_mut"
   ]
 }
