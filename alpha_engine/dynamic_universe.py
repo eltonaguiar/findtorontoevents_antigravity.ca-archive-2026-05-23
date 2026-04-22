@@ -1,443 +1,501 @@
 #!/usr/bin/env python3
 """
-Dynamic Universe Scanner
-========================
-Fetches ALL USDT perpetual pairs from Binance Futures, filters for tradeable
-pairs, ranks by momentum + volume spike + volatility, and returns the top 50
-"hottest" symbols. These supplement (never replace) the core static symbols
-from config.py.
+ALPHA_ENGINE -- Dynamic Universe Selection
+==========================================
+Selects symbols dynamically based on volume, volatility, and regime
+instead of relying solely on hardcoded lists in config.py.
 
-Output: data/dynamic_universe.json
-  {
-    "updated_at": "2026-03-18T19:00:00Z",
-    "core_count": 96,
-    "dynamic_count": 50,
-    "total_unique": 80,
-    "core_symbols": ["BTCUSDT", ...],
-    "dynamic_symbols": ["XYZUSDT", ...],
-    "merged_symbols": ["BTCUSDT", "XYZUSDT", ...],
-    "rankings": [{"symbol": "XYZUSDT", "score": 0.87, ...}, ...]
-  }
-
-API failover: Uses Binance mirrors -> Bybit -> CoinGecko (per project rules).
+Inspired by QuantConnect LEAN's universe selection framework.
+Provides pluggable filters that adapt asset sets automatically.
 
 Usage:
-  python -m alpha_engine.dynamic_universe          # standalone
-  python alpha_engine/dynamic_universe.py           # direct
+  from alpha_engine.dynamic_universe import DynamicUniverseSelector
+  selector = DynamicUniverseSelector()
+  active_crypto = selector.select("crypto", top_n=30)
+  active_forex = selector.select("forex", top_n=10)
 """
 from __future__ import annotations
 
 import json
 import logging
 import os
-import sys
-import time
-import urllib.request
 from datetime import datetime, timezone
 from pathlib import Path
+from typing import Dict, List, Optional, Tuple
 
-# Ensure local imports work
-sys.path.insert(0, str(Path(__file__).resolve().parent))
+import numpy as np
+import pandas as pd
 
-from config import CRYPTO_SYMBOLS, DATA_DIR, FAPI_BASES, SPOT_BASES
+from alpha_engine import config
 
-logging.basicConfig(level=logging.INFO, format="%(message)s")
-log = logging.getLogger("dynamic_universe")
+logger = logging.getLogger("alpha_engine.dynamic_universe")
 
 # ---------------------------------------------------------------------------
-# Config
+# Data
 # ---------------------------------------------------------------------------
-MIN_DAILY_VOLUME_USD = 1_000_000    # $1M minimum 24h volume
-MIN_PRICE = 0.001                    # Filter out sub-penny dust
-TOP_N_DYNAMIC = 50                   # Pick top 50 hottest non-core symbols
-OUTPUT_PATH = DATA_DIR / "dynamic_universe.json"
-
-# Bybit fallback for when Binance futures is geo-blocked (GitHub Actions)
-BYBIT_TICKERS_URL = "https://api.bybit.com/v5/market/tickers?category=linear"
+DATA_DIR = config.DATA_DIR
+UNIVERSE_CACHE_PATH = DATA_DIR / "dynamic_universe_cache.json"
+CACHE_TTL_SECONDS = 3600  # 1 hour
 
 
 # ---------------------------------------------------------------------------
-# API Fetching with failover (respects project API failover rule: 3+ fallback)
+# Filters
 # ---------------------------------------------------------------------------
-def _http_get_json(url: str, timeout: int = 15) -> dict | list | None:
-    """Fetch JSON with User-Agent header."""
-    try:
-        req = urllib.request.Request(url, headers={
-            "User-Agent": "AlphaEngine/2.0",
-            "Accept": "application/json",
-        })
-        with urllib.request.urlopen(req, timeout=timeout) as resp:
-            return json.loads(resp.read().decode())
-    except Exception:
-        return None
+
+class UniverseFilter:
+    """Base class for universe filters."""
+    name: str = "base"
+
+    def apply(self, symbols: List[str], data: Dict[str, dict]) -> List[str]:
+        raise NotImplementedError
 
 
-def fetch_all_futures_tickers() -> list[dict]:
-    """Fetch 24hr ticker data for ALL Binance USDT perpetual pairs.
+class VolumeFilter(UniverseFilter):
+    """Filter symbols by minimum 24h quote volume (USD)."""
 
-    Failover chain: Binance fapi mirrors -> Bybit -> empty list.
-    Returns normalized list of dicts with: symbol, price, volume_usd,
-    price_change_pct, high, low.
+    name = "volume"
+
+    def __init__(self, min_volume_usd: float = 5_000_000):
+        self.min_volume_usd = min_volume_usd
+
+    def apply(self, symbols: List[str], data: Dict[str, dict]) -> List[str]:
+        filtered = []
+        for sym in symbols:
+            vol = data.get(sym, {}).get("quote_volume_24h", 0)
+            if vol >= self.min_volume_usd:
+                filtered.append(sym)
+        return filtered
+
+
+class VolatilityFilter(UniverseFilter):
+    """Filter symbols by realized volatility range (annualized)."""
+
+    name = "volatility"
+
+    def __init__(
+        self,
+        min_vol: float = 0.10,
+        max_vol: float = 3.0,
+        vol_window: int = 20,
+    ):
+        self.min_vol = min_vol
+        self.max_vol = max_vol
+        self.vol_window = vol_window
+
+    def apply(self, symbols: List[str], data: Dict[str, dict]) -> List[str]:
+        filtered = []
+        for sym in symbols:
+            vol = data.get(sym, {}).get("realized_vol_annualized", None)
+            if vol is None:
+                filtered.append(sym)  # no data — pass through
+                continue
+            if self.min_vol <= vol <= self.max_vol:
+                filtered.append(sym)
+        return filtered
+
+
+class RegimeFilter(UniverseFilter):
+    """Adjust universe size based on market regime.
+
+    Bull: expand universe (more risk-on assets qualify)
+    Bear: shrink universe (flight to quality, majors only)
+    Range: moderate universe
     """
-    # Try Binance futures endpoints (multiple mirrors)
-    for base in FAPI_BASES:
-        url = f"{base}/fapi/v1/ticker/24hr"
-        data = _http_get_json(url, timeout=20)
-        if data and isinstance(data, list) and len(data) > 50:
-            log.info(f"  Fetched {len(data)} futures tickers from {base}")
-            return _normalize_binance_tickers(data)
 
-    # Fallback: Bybit linear perpetuals
-    log.info("  Binance futures blocked, trying Bybit fallback...")
-    data = _http_get_json(BYBIT_TICKERS_URL, timeout=20)
-    if data and isinstance(data, dict):
-        tickers = data.get("result", {}).get("list", [])
-        if tickers:
-            log.info(f"  Fetched {len(tickers)} linear tickers from Bybit")
-            return _normalize_bybit_tickers(tickers)
+    name = "regime"
 
-    # Fallback: Binance spot (not futures, but better than nothing)
-    for base in SPOT_BASES:
-        url = f"{base}/api/v3/ticker/24hr"
-        data = _http_get_json(url, timeout=20)
-        if data and isinstance(data, list) and len(data) > 50:
-            log.info(f"  Fetched {len(data)} spot tickers from {base} (spot fallback)")
-            return _normalize_binance_spot_tickers(data)
+    # Regime multipliers for top_n
+    REGIME_MULTIPLIERS = {
+        "bull": 1.3,
+        "bear": 0.6,
+        "range": 1.0,
+        "crisis": 0.4,
+    }
 
-    log.warning("  All ticker endpoints failed!")
-    return []
+    def __init__(self, regime: str = "range"):
+        self.regime = regime
+
+    def apply(self, symbols: List[str], data: Dict[str, dict]) -> List[str]:
+        # Regime filter doesn't remove symbols — it adjusts top_n downstream
+        return symbols
+
+    def get_multiplier(self) -> float:
+        return self.REGIME_MULTIPLIERS.get(self.regime, 1.0)
 
 
-def _normalize_binance_tickers(data: list[dict]) -> list[dict]:
-    """Normalize Binance futures 24hr ticker response."""
-    result = []
-    for t in data:
-        sym = t.get("symbol", "")
-        if not sym.endswith("USDT"):
-            continue
-        # Skip margin/index tokens
-        if "_" in sym or sym.endswith("USDT_PERP"):
-            continue
-        try:
-            price = float(t.get("lastPrice", 0))
-            vol_usd = float(t.get("quoteVolume", 0))
-            pct_change = float(t.get("priceChangePercent", 0))
-            high = float(t.get("highPrice", 0))
-            low = float(t.get("lowPrice", 0))
-            result.append({
-                "symbol": sym,
-                "price": price,
-                "volume_usd": vol_usd,
-                "price_change_pct": pct_change,
-                "high": high,
-                "low": low,
-            })
-        except (ValueError, TypeError):
-            continue
-    return result
+class TierFilter(UniverseFilter):
+    """Prefer major/tier-1 symbols, optionally include alts."""
+
+    name = "tier"
+
+    def __init__(self, min_tier: str = "alt"):
+        self.tier_priority = {"major": 0, "alt": 1, "defi": 2, "meme": 3}
+        self.min_tier = min_tier
+
+    def apply(self, symbols: List[str], data: Dict[str, dict]) -> List[str]:
+        filtered = []
+        min_rank = self.tier_priority.get(self.min_tier, 2)
+        for sym in symbols:
+            tier = data.get(sym, {}).get("tier", "alt")
+            rank = self.tier_priority.get(tier, 2)
+            if rank <= min_rank:
+                filtered.append(sym)
+        return filtered
 
 
-def _normalize_bybit_tickers(data: list[dict]) -> list[dict]:
-    """Normalize Bybit v5 linear ticker response to our format."""
-    result = []
-    for t in data:
-        sym = t.get("symbol", "")
-        if not sym.endswith("USDT"):
-            continue
-        try:
-            price = float(t.get("lastPrice", 0))
-            vol_usd = float(t.get("turnover24h", 0))
-            pct_change = float(t.get("price24hPcnt", 0)) * 100  # Bybit uses decimal
-            high = float(t.get("highPrice24h", 0))
-            low = float(t.get("lowPrice24h", 0))
-            result.append({
-                "symbol": sym,
-                "price": price,
-                "volume_usd": vol_usd,
-                "price_change_pct": pct_change,
-                "high": high,
-                "low": low,
-            })
-        except (ValueError, TypeError):
-            continue
-    return result
+class SpreadFilter(UniverseFilter):
+    """Filter out symbols with excessively wide spreads (low liquidity proxy)."""
 
+    name = "spread"
 
-def _normalize_binance_spot_tickers(data: list[dict]) -> list[dict]:
-    """Normalize Binance spot 24hr ticker as last-resort fallback."""
-    result = []
-    for t in data:
-        sym = t.get("symbol", "")
-        if not sym.endswith("USDT"):
-            continue
-        try:
-            price = float(t.get("lastPrice", 0))
-            vol_usd = float(t.get("quoteVolume", 0))
-            pct_change = float(t.get("priceChangePercent", 0))
-            high = float(t.get("highPrice", 0))
-            low = float(t.get("lowPrice", 0))
-            result.append({
-                "symbol": sym,
-                "price": price,
-                "volume_usd": vol_usd,
-                "price_change_pct": pct_change,
-                "high": high,
-                "low": low,
-            })
-        except (ValueError, TypeError):
-            continue
-    return result
+    def __init__(self, max_spread_bps: float = 50.0):
+        self.max_spread_bps = max_spread_bps
+
+    def apply(self, symbols: List[str], data: Dict[str, dict]) -> List[str]:
+        filtered = []
+        for sym in symbols:
+            spread = data.get(sym, {}).get("spread_bps", None)
+            if spread is None:
+                filtered.append(sym)  # no data — pass through
+                continue
+            if spread <= self.max_spread_bps:
+                filtered.append(sym)
+        return filtered
 
 
 # ---------------------------------------------------------------------------
-# Filtering & Ranking
+# Universe Selector
 # ---------------------------------------------------------------------------
-def filter_tradeable(tickers: list[dict]) -> list[dict]:
-    """Filter to tradeable pairs: volume > $1M, price > $0.001."""
-    filtered = [
-        t for t in tickers
-        if t["volume_usd"] >= MIN_DAILY_VOLUME_USD
-        and t["price"] >= MIN_PRICE
-    ]
-    log.info(f"  Filtered: {len(filtered)}/{len(tickers)} pairs meet volume/price thresholds")
-    return filtered
 
+class DynamicUniverseSelector:
+    """Select trading universe dynamically from config symbols + live data.
 
-def rank_by_hotness(tickers: list[dict]) -> list[dict]:
-    """Rank symbols by composite hotness score.
-
-    Score = weighted combination of:
-      - Momentum (1h price change magnitude): 40%
-      - Volume spike (volume vs median): 35%
-      - Volatility (high-low range / price): 25%
-
-    Higher score = more potential for moves.
+    Pipeline:
+      1. Start with all symbols from config for the requested asset class
+      2. Apply filters (volume, volatility, tier, spread)
+      3. Sort by composite score (volume + volatility + tier)
+      4. Take top_n (adjusted by regime)
+      5. Always include configured majors regardless of filters
     """
-    if not tickers:
-        return []
 
-    # Compute median volume for normalization
-    volumes = sorted(t["volume_usd"] for t in tickers)
-    median_vol = volumes[len(volumes) // 2] if volumes else 1
+    def __init__(self, cache_path: Optional[Path] = None):
+        self.cache_path = cache_path or UNIVERSE_CACHE_PATH
+        self._cache: Optional[Dict] = None
 
-    for t in tickers:
-        # Momentum: absolute price change (we want movers in either direction)
-        momentum = abs(t["price_change_pct"])
-
-        # Volume spike: how much above median
-        vol_ratio = t["volume_usd"] / max(median_vol, 1)
-        vol_spike = min(vol_ratio, 20)  # Cap at 20x to avoid extreme outliers
-
-        # Volatility: (high - low) / price as percentage
-        price = t["price"]
-        if price > 0 and t["high"] > 0 and t["low"] > 0:
-            volatility = ((t["high"] - t["low"]) / price) * 100
+    def _get_base_symbols(self, asset_class: str) -> Dict[str, dict]:
+        """Get base symbol universe from config (with safe attribute access)."""
+        if asset_class == "crypto":
+            return getattr(config, "CRYPTO_SYMBOLS", {})
+        elif asset_class == "forex":
+            return getattr(config, "FOREX_SYMBOLS", {})
+        elif asset_class in ("equity", "stock"):
+            return getattr(config, "EQUITY_SYMBOLS", {})
+        elif asset_class == "commodity":
+            return getattr(config, "COMMODITY_SYMBOLS", {})
+        elif asset_class == "futures":
+            return getattr(config, "FUTURES_SYMBOLS", {})
+        elif asset_class == "etf":
+            return getattr(config, "ETF_SYMBOLS", {})
+        elif asset_class == "bond":
+            return getattr(config, "BOND_SYMBOLS", {})
         else:
-            volatility = 0
+            return getattr(config, "ALL_SYMBOLS", getattr(config, "CRYPTO_SYMBOLS", {}))
 
-        # Composite score (normalized roughly to 0-100 range)
-        # momentum: typical 0-20, weight 0.4
-        # vol_spike: typical 0-20, weight 0.35
-        # volatility: typical 0-30, weight 0.25
-        t["momentum_score"] = round(momentum, 2)
-        t["volume_spike"] = round(vol_spike, 2)
-        t["volatility_score"] = round(volatility, 2)
-        t["hotness_score"] = round(
-            momentum * 0.40 + vol_spike * 0.35 + volatility * 0.25,
-            3
+    def _fetch_live_data(self, symbols: Dict[str, dict]) -> Dict[str, dict]:
+        """Fetch live volume/volatility data from Binance API.
+
+        Returns dict of {symbol_key: {quote_volume_24h, realized_vol, ...}}
+        """
+        live_data: Dict[str, dict] = {}
+
+        # Try to load from cache first
+        if self._load_cache():
+            cache = self._cache or {}
+            cache_age = (datetime.now(timezone.utc) - datetime.fromisoformat(
+                cache.get("timestamp", "2000-01-01T00:00:00Z").replace("Z", "+00:00")
+            )).total_seconds()
+            if cache_age < CACHE_TTL_SECONDS:
+                return cache.get("data", {})
+
+        # Fetch from Binance 24h ticker
+        binance_data = self._fetch_binance_24h()
+        for sym_key, sym_meta in symbols.items():
+            binance_sym = sym_meta.get("binance", "")
+            if binance_sym and binance_sym in binance_data:
+                live_data[sym_key] = binance_data[binance_sym]
+
+            # Add config-level metadata
+            if sym_key not in live_data:
+                live_data[sym_key] = {}
+            live_data[sym_key]["tier"] = sym_meta.get("tier", "alt")
+            live_data[sym_key]["cat"] = sym_meta.get("cat", "crypto")
+
+        # Save cache
+        self._save_cache(live_data)
+        return live_data
+
+    def _fetch_binance_24h(self) -> Dict[str, dict]:
+        """Fetch 24h ticker data from Binance for all USDT pairs."""
+        result: Dict[str, dict] = {}
+        try:
+            raw = config.fetch_binance_json("/api/v3/ticker/24hr")
+            if not raw or not isinstance(raw, list):
+                return result
+
+            for item in raw:
+                sym = item.get("symbol", "")
+                if not sym.endswith("USDT"):
+                    continue
+                quote_vol = float(item.get("quoteVolume", 0))
+                price = float(item.get("lastPrice", 0))
+                high = float(item.get("highPrice", 0))
+                low = float(item.get("lowPrice", 0))
+                # Compute daily vol proxy
+                daily_range_pct = (high - low) / price if price > 0 else 0
+                # Annualize: daily_range * sqrt(365) as rough proxy
+                vol_annualized = daily_range_pct * np.sqrt(365) if price > 0 else 0
+
+                # Spread proxy: ask - bid (not available in 24h ticker, estimate from range)
+                result[sym] = {
+                    "quote_volume_24h": quote_vol,
+                    "price": price,
+                    "daily_range_pct": daily_range_pct,
+                    "realized_vol_annualized": vol_annualized,
+                }
+        except Exception as e:
+            logger.warning("Failed to fetch Binance 24h data: %s", e)
+        return result
+
+    def _compute_composite_score(
+        self, sym: str, live_data: Dict[str, dict]
+    ) -> float:
+        """Compute composite ranking score for a symbol.
+
+        Score = volume_rank * 0.4 + vol_suitability * 0.3 + tier_bonus * 0.3
+        """
+        d = live_data.get(sym, {})
+        vol = d.get("quote_volume_24h", 0)
+        vol_ann = d.get("realized_vol_annualized", 1.0)
+        tier = d.get("tier", "alt")
+
+        # Volume score: log-scale (1M = 0.5, 100M = 1.0, 1B+ = 1.5)
+        vol_score = min(np.log10(max(vol, 1)) / 10, 1.5)
+
+        # Vol suitability: sweet spot around 0.5-1.5 annualized
+        vol_suitability = 1.0 - min(abs(vol_ann - 0.8) / 2.0, 1.0)
+
+        # Tier bonus
+        tier_bonus = {"major": 1.0, "alt": 0.5, "defi": 0.4, "meme": 0.2}.get(
+            tier, 0.3
         )
 
-    # Sort by hotness descending
-    tickers.sort(key=lambda t: t["hotness_score"], reverse=True)
-    return tickers
+        return vol_score * 0.4 + vol_suitability * 0.3 + tier_bonus * 0.3
 
+    def select(
+        self,
+        asset_class: str = "crypto",
+        top_n: int = 30,
+        regime: str = "range",
+        min_volume_usd: float = 3_000_000,
+        max_spread_bps: float = 100.0,
+        always_include_majors: bool = True,
+    ) -> List[str]:
+        """Select top symbols for trading based on dynamic criteria.
 
-# ---------------------------------------------------------------------------
-# Core symbol extraction
-# ---------------------------------------------------------------------------
-def get_core_binance_symbols() -> set[str]:
-    """Extract Binance symbol names from the static CRYPTO_SYMBOLS config.
+        Args:
+            asset_class: Which universe to select from
+            top_n: Maximum number of symbols to return
+            regime: Current market regime (bull/bear/range/crisis)
+            min_volume_usd: Minimum 24h volume filter
+            max_spread_bps: Maximum spread filter
+            always_include_majors: Always include tier=major symbols
 
-    Returns set of Binance-format symbols like {"BTCUSDT", "ETHUSDT", ...}.
-    """
-    core = set()
-    for _yf_ticker, meta in CRYPTO_SYMBOLS.items():
-        binance_sym = meta.get("binance", "")
-        if binance_sym:
-            core.add(binance_sym)
-    return core
+        Returns:
+            List of symbol keys (config format, e.g. "BTC-USD")
+        """
+        base = self._get_base_symbols(asset_class)
+        if not base:
+            logger.warning("No symbols found for asset_class=%s", asset_class)
+            return []
 
+        # Fetch live data
+        live_data = self._fetch_live_data(base)
 
-def build_yf_ticker(binance_symbol: str) -> str:
-    """Convert Binance symbol to yfinance ticker format.
+        # Build symbol list
+        symbols = list(base.keys())
 
-    BTCUSDT -> BTC-USD, ETHUSDT -> ETH-USD, etc.
-    """
-    # Strip USDT suffix
-    base = binance_symbol.replace("USDT", "")
-    return f"{base}-USD"
+        # Always-include majors
+        majors = [s for s in symbols if base[s].get("tier") == "major"] if always_include_majors else []
 
+        # Apply filters
+        filters = [
+            VolumeFilter(min_volume_usd=min_volume_usd),
+            VolatilityFilter(min_vol=0.05, max_vol=5.0),
+            TierFilter(min_tier="meme"),  # Include all tiers for crypto
+            SpreadFilter(max_spread_bps=max_spread_bps),
+        ]
 
-# ---------------------------------------------------------------------------
-# Main logic
-# ---------------------------------------------------------------------------
-def generate_dynamic_universe() -> dict:
-    """Fetch, filter, rank, and merge dynamic symbols with core.
+        filtered = symbols
+        for f in filters:
+            filtered = f.apply(filtered, live_data)
 
-    Returns the full universe dict that gets saved to JSON.
-    """
-    log.info("\n=== Dynamic Universe Scanner ===")
-    log.info(f"  Timestamp: {datetime.now(timezone.utc).isoformat()}")
+        # Score and rank
+        scored = [(sym, self._compute_composite_score(sym, live_data)) for sym in filtered]
+        scored.sort(key=lambda x: x[1], reverse=True)
 
-    # Step 1: Fetch all tickers
-    log.info("[1/4] Fetching all USDT perpetual tickers...")
-    all_tickers = fetch_all_futures_tickers()
-    if not all_tickers:
-        log.warning("  No tickers fetched. Returning empty dynamic universe.")
-        return _empty_result()
+        # Adjust top_n by regime
+        regime_mult = RegimeFilter(regime=regime).get_multiplier()
+        adjusted_n = max(5, int(top_n * regime_mult))
 
-    # Step 2: Filter tradeable
-    log.info("[2/4] Filtering tradeable pairs...")
-    tradeable = filter_tradeable(all_tickers)
+        # Take top N, ensuring majors are included
+        selected = [s for s, _ in scored[:adjusted_n]]
+        for m in majors:
+            if m not in selected:
+                selected.append(m)
 
-    # Step 3: Rank by hotness
-    log.info("[3/4] Ranking by momentum + volume spike + volatility...")
-    ranked = rank_by_hotness(tradeable)
+        # Trim to top_n if exceeded
+        selected = selected[:max(top_n, len(majors))]
 
-    # Step 4: Separate core vs dynamic
-    core_symbols = get_core_binance_symbols()
-    log.info(f"  Core static symbols: {len(core_symbols)}")
+        logger.info(
+            "Dynamic universe: %s, regime=%s, selected %d/%d symbols",
+            asset_class, regime, len(selected), len(symbols),
+        )
+        return selected
 
-    # Pick top N non-core symbols
-    dynamic_picks = []
-    for t in ranked:
-        if t["symbol"] not in core_symbols and len(dynamic_picks) < TOP_N_DYNAMIC:
-            dynamic_picks.append(t)
+    def get_regime(self) -> str:
+        """Detect current market regime from BTC price vs 200d SMA.
 
-    dynamic_symbol_set = {t["symbol"] for t in dynamic_picks}
-    merged = sorted(core_symbols | dynamic_symbol_set)
+        Simplified regime detection:
+        - bull: BTC > 200d SMA, vol < 60%
+        - bear: BTC < 200d SMA
+        - crisis: BTC < 200d SMA + vol > 80%
+        - range: default
+        """
+        try:
+            raw = config.fetch_binance_json("/api/v3/klines?symbol=BTCUSDT&interval=1d&limit=200")
+            if not raw or not isinstance(raw, list) or len(raw) < 200:
+                return "range"
 
-    log.info(f"[4/4] Universe built:")
-    log.info(f"  Core symbols:    {len(core_symbols)}")
-    log.info(f"  Dynamic adds:    {len(dynamic_picks)}")
-    log.info(f"  Total unique:    {len(merged)}")
+            closes = [float(k[4]) for k in raw]
+            sma_200 = np.mean(closes)
+            current = closes[-1]
 
-    if dynamic_picks:
-        log.info(f"\n  Top 10 hottest dynamic adds:")
-        for i, t in enumerate(dynamic_picks[:10], 1):
-            log.info(
-                f"    {i:2d}. {t['symbol']:15s}  "
-                f"price=${t['price']:<10.4f}  "
-                f"vol=${t['volume_usd']/1e6:>8.1f}M  "
-                f"change={t['price_change_pct']:+.1f}%  "
-                f"hotness={t['hotness_score']:.1f}"
-            )
+            # Annualized vol from last 20 days
+            returns = np.diff(np.log(closes[-20:]))
+            vol_ann = np.std(returns) * np.sqrt(365) * 100  # in %
 
-    result = {
-        "updated_at": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
-        "core_count": len(core_symbols),
-        "dynamic_count": len(dynamic_picks),
-        "total_unique": len(merged),
-        "core_symbols": sorted(core_symbols),
-        "dynamic_symbols": [t["symbol"] for t in dynamic_picks],
-        "merged_symbols": merged,
-        # Include yfinance ticker mapping for dynamic symbols
-        "dynamic_yf_map": {
-            t["symbol"]: build_yf_ticker(t["symbol"])
-            for t in dynamic_picks
-        },
-        "rankings": [
-            {
-                "symbol": t["symbol"],
-                "price": t["price"],
-                "volume_usd": round(t["volume_usd"], 2),
-                "price_change_pct": t["price_change_pct"],
-                "momentum_score": t["momentum_score"],
-                "volume_spike": t["volume_spike"],
-                "volatility_score": t["volatility_score"],
-                "hotness_score": t["hotness_score"],
+            if current > sma_200 and vol_ann < 60:
+                return "bull"
+            elif current < sma_200 and vol_ann > 80:
+                return "crisis"
+            elif current < sma_200:
+                return "bear"
+            else:
+                return "range"
+        except Exception:
+            return "range"
+
+    # -- Cache --
+
+    def _load_cache(self) -> bool:
+        if self._cache is not None:
+            return True
+        try:
+            if self.cache_path.exists():
+                self._cache = json.loads(self.cache_path.read_text(encoding="utf-8"))
+                return True
+        except Exception:
+            pass
+        return False
+
+    def _save_cache(self, data: Dict[str, dict]) -> None:
+        try:
+            self.cache_path.parent.mkdir(parents=True, exist_ok=True)
+            cache = {
+                "timestamp": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
+                "data": data,
             }
-            for t in dynamic_picks
-        ],
-    }
-    return result
-
-
-def _empty_result() -> dict:
-    """Return an empty-but-valid universe dict when fetch fails."""
-    core_symbols = get_core_binance_symbols()
-    return {
-        "updated_at": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
-        "core_count": len(core_symbols),
-        "dynamic_count": 0,
-        "total_unique": len(core_symbols),
-        "core_symbols": sorted(core_symbols),
-        "dynamic_symbols": [],
-        "merged_symbols": sorted(core_symbols),
-        "dynamic_yf_map": {},
-        "rankings": [],
-        "error": "Failed to fetch tickers from all endpoints",
-    }
-
-
-def save_universe(result: dict) -> Path:
-    """Save universe to JSON file."""
-    DATA_DIR.mkdir(parents=True, exist_ok=True)
-    with open(OUTPUT_PATH, "w", encoding="utf-8") as f:
-        json.dump(result, f, indent=2)
-    log.info(f"\n  Saved to {OUTPUT_PATH}")
-    return OUTPUT_PATH
+            self.cache_path.write_text(json.dumps(cache, indent=2), encoding="utf-8")
+            self._cache = cache
+        except Exception as e:
+            logger.warning("Failed to save universe cache: %s", e)
 
 
 # ---------------------------------------------------------------------------
-# Public API for scanner.py integration
+# Backward-compatible API for scanner.py integration
 # ---------------------------------------------------------------------------
+
+# Cache for the old-style dynamic universe output
+_OUTPUT_PATH = DATA_DIR / "dynamic_universe.json"
+
+
+def _config_symbols_as_yfinance() -> list[str]:
+    """Build yfinance ticker list from config CRYPTO_SYMBOLS.
+
+    Used as fallback when dynamic_universe.json is missing, stale, or collapsed.
+    Maps config Binance symbol -> yfinance ticker (e.g. "BTCUSDT" -> "BTC-USD").
+    Only adds a ticker once: Binance mapping takes priority; yf_ticker only
+    used when binance_sym is absent or empty.
+    """
+    try:
+        symbols = []
+        for _yf_ticker, meta in config.CRYPTO_SYMBOLS.items():
+            binance_sym = meta.get("binance", "")
+            if binance_sym and binance_sym.endswith("USDT"):
+                base = binance_sym.replace("USDT", "")
+                symbols.append(f"{base}-USD")
+            elif _yf_ticker:  # Only when no Binance mapping — avoid double-add
+                symbols.append(_yf_ticker)
+        return sorted(set(symbols))
+    except Exception:
+        return []
+
+
 def load_dynamic_symbols() -> list[str]:
     """Load dynamic symbols from cached JSON. Returns yfinance ticker list.
 
     Called by scanner.py to supplement the static symbol list.
-    Falls back to empty list if file doesn't exist or is stale (>2h).
+    Falls back to config-based symbols if file doesn't exist, is stale (>2h),
+    or is malformed (empty dynamic_yf_map but has merged_symbols).
     """
+    import time as _time
     try:
-        if not OUTPUT_PATH.exists():
-            return []
-
-        # Check staleness (>2 hours = stale, don't use)
-        file_age_s = time.time() - OUTPUT_PATH.stat().st_mtime
-        if file_age_s > 7200:  # 2 hours
-            return []
-
-        with open(OUTPUT_PATH, "r", encoding="utf-8") as f:
-            data = json.load(f)
-
+        if not _OUTPUT_PATH.exists():
+            # No cache — fall back to config Binance symbols as yfinance tickers
+            return _config_symbols_as_yfinance()
+        file_age_s = _time.time() - _OUTPUT_PATH.stat().st_mtime
+        if file_age_s > 7200:
+            return _config_symbols_as_yfinance()
+        data = json.loads(_OUTPUT_PATH.read_text(encoding="utf-8"))
         yf_map = data.get("dynamic_yf_map", {})
-        # Return yfinance tickers for dynamic symbols
-        return list(yf_map.values())
-
+        if yf_map:
+            return list(yf_map.values())
+        # Malformed / collapsed cache (e.g. dynamic_yf_map empty but merged_symbols exist).
+        # Build yfinance tickers from merged_symbols (Binance format: "BTCUSDT" -> "BTC-USD").
+        merged = data.get("merged_symbols", [])
+        if merged:
+            return [f"{s.replace('USDT', '')}-USD" for s in merged if s.endswith('USDT')]
+        # Total collapse — fall back to config
+        return _config_symbols_as_yfinance()
     except Exception:
-        return []
+        return _config_symbols_as_yfinance()
 
 
 def load_dynamic_symbol_meta() -> dict[str, dict]:
     """Load dynamic symbols with metadata for config integration.
 
-    Returns dict compatible with CRYPTO_SYMBOLS format:
-      {"BTC-USD": {"name": "Bitcoin", "tier": "dynamic", "cat": "crypto", "binance": "BTCUSDT"}}
+    Same fallback logic as load_dynamic_symbols — never returns empty on error.
     """
+    import time as _time
     try:
-        if not OUTPUT_PATH.exists():
-            return {}
-
-        file_age_s = time.time() - OUTPUT_PATH.stat().st_mtime
+        if not _OUTPUT_PATH.exists():
+            return _build_meta_from_config()
+        file_age_s = _time.time() - _OUTPUT_PATH.stat().st_mtime
         if file_age_s > 7200:
-            return {}
-
-        with open(OUTPUT_PATH, "r", encoding="utf-8") as f:
-            data = json.load(f)
-
+            return _build_meta_from_config()
+        data = json.loads(_OUTPUT_PATH.read_text(encoding="utf-8"))
         yf_map = data.get("dynamic_yf_map", {})
         rankings = {r["symbol"]: r for r in data.get("rankings", [])}
-
         meta = {}
         for binance_sym, yf_ticker in yf_map.items():
             base = binance_sym.replace("USDT", "")
@@ -448,28 +506,184 @@ def load_dynamic_symbol_meta() -> dict[str, dict]:
                 "cat": "crypto",
                 "binance": binance_sym,
                 "hotness_score": ranking.get("hotness_score", 0),
-                "dynamic": True,  # Flag so strategies know this is a dynamic add
+                "dynamic": True,
             }
-        return meta
-
+        if meta:
+            return meta
+        # Malformed cache — build from merged_symbols or config
+        merged = data.get("merged_symbols", [])
+        if merged:
+            for sym in merged:
+                if not sym.endswith("USDT"):
+                    continue
+                base = sym.replace("USDT", "")
+                yf = f"{base}-USD"
+                meta[yf] = {
+                    "name": base, "tier": "dynamic", "cat": "crypto",
+                    "binance": sym, "hotness_score": 0, "dynamic": True,
+                }
+            if meta:
+                return meta
+        return _build_meta_from_config()
     except Exception:
-        return {}
+        return _build_meta_from_config()
+
+
+def _build_meta_from_config() -> Dict[str, dict]:
+    """Build symbol metadata dict from config CRYPTO_SYMBOLS.
+
+    Used as fallback when dynamic_universe.json is missing or malformed.
+    Binance mapping takes priority; yf_ticker only used when binance_sym absent.
+    """
+    meta = {}
+    try:
+        for yf_ticker, sym_meta in config.CRYPTO_SYMBOLS.items():
+            binance_sym = sym_meta.get("binance", "")
+            if binance_sym and binance_sym.endswith("USDT"):
+                base = binance_sym.replace("USDT", "")
+                binance_out = binance_sym
+            elif yf_ticker:  # Only when no Binance mapping — avoid overwriting
+                base = yf_ticker.replace("-USD", "")
+                binance_out = ""
+            else:
+                continue
+            if not base:  # Guard against empty base (e.g. binance_sym="")
+                base = yf_ticker or "unknown"
+            meta[yf_ticker] = {
+                "name": base,
+                "tier": sym_meta.get("tier", "alt"),
+                "cat": sym_meta.get("cat", "crypto"),
+                "binance": binance_out,
+                "hotness_score": 0,
+                "dynamic": False,
+            }
+    except Exception:
+        pass
+    return meta
+
+
+def generate_dynamic_universe() -> dict:
+    """Generate full dynamic universe dict (backward-compatible with scanner.py).
+
+    Uses the new DynamicUniverseSelector internally but outputs in the
+    legacy format expected by scanner.py and load_dynamic_symbols().
+
+    If Binance fetch fails (core_binance remains empty), falls back to
+    config CRYPTO_SYMBOLS to ensure the universe is never empty.
+    """
+    selector = DynamicUniverseSelector()
+    regime = selector.get_regime()
+
+    # Fetch all Binance USDT pairs
+    binance_data = selector._fetch_binance_24h()
+
+    # Get core symbols from config (always available — not API dependent)
+    core_binance = set()
+    for _yf_ticker, meta in config.CRYPTO_SYMBOLS.items():
+        binance_sym = meta.get("binance", "")
+        if binance_sym:
+            core_binance.add(binance_sym)
+
+    # If Binance fetch failed, core_binance should still have symbols from config.
+    # Guard: if core_binance is empty (config also has no binance mappings), build
+    # fallback from yfinance tickers directly.
+    if not core_binance:
+        logger.warning(
+            "generate_dynamic_universe: no binance mappings in CRYPTO_SYMBOLS, "
+            "using config tickers as symbols directly"
+        )
+        core_binance = set(config.CRYPTO_SYMBOLS.keys())  # yfinance tickers as pseudo-Binance
+
+    # Rank all non-core symbols (only if Binance data is available)
+    ranked = []
+    if binance_data:
+        for sym, d in binance_data.items():
+            if sym in core_binance:
+                continue
+            vol = d.get("quote_volume_24h", 0)
+            price = d.get("price", 0)
+            if vol < 1_000_000 or price < 0.001:
+                continue
+            score = d.get("realized_vol_annualized", 0) * 0.3 + min(vol / 1e8, 1.0) * 0.7
+            ranked.append({
+                "symbol": sym,
+                "price": price,
+                "volume_usd": vol,
+                "price_change_pct": 0,
+                "hotness_score": round(score, 3),
+            })
+        ranked.sort(key=lambda t: t["hotness_score"], reverse=True)
+    else:
+        logger.warning(
+            "generate_dynamic_universe: Binance fetch returned empty, "
+            "universe will be core-only (%d symbols)",
+            len(core_binance),
+        )
+
+    # Top 50 non-core
+    dynamic_picks = ranked[:50]
+    dynamic_syms = {t["symbol"] for t in dynamic_picks}
+
+    # Determine merged: if we have dynamic picks use them; otherwise just core
+    if dynamic_syms:
+        merged = sorted(core_binance | dynamic_syms)
+    else:
+        # No dynamic data — use all config symbols as merged
+        all_syms = set()
+        for _yf_ticker, meta in config.CRYPTO_SYMBOLS.items():
+            bn = meta.get("binance", "")
+            if bn:
+                all_syms.add(bn)
+            elif _yf_ticker:
+                all_syms.add(_yf_ticker)
+        merged = sorted(all_syms) if all_syms else sorted(core_binance)
+
+    def _build_yf(binance_sym: str) -> str:
+        base = binance_sym.replace("USDT", "")
+        return f"{base}-USD"
+
+    result = {
+        "updated_at": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
+        "core_count": len(core_binance),
+        "dynamic_count": len(dynamic_picks),
+        "total_unique": len(merged),
+        "core_symbols": sorted(core_binance),
+        "dynamic_symbols": [t["symbol"] for t in dynamic_picks],
+        "merged_symbols": merged,
+        "dynamic_yf_map": {t["symbol"]: _build_yf(t["symbol"]) for t in dynamic_picks},
+        "rankings": dynamic_picks,
+    }
+
+    # Save
+    try:
+        DATA_DIR.mkdir(parents=True, exist_ok=True)
+        _OUTPUT_PATH.write_text(json.dumps(result, indent=2), encoding="utf-8")
+    except Exception as e:
+        logger.warning("Failed to write dynamic_universe.json: %s", e)
+
+    return result
 
 
 # ---------------------------------------------------------------------------
-# CLI entry point
+# CLI
 # ---------------------------------------------------------------------------
-def main():
-    result = generate_dynamic_universe()
-    save_universe(result)
 
-    # Summary
-    print(f"\n{'='*50}")
-    print(f"  Dynamic Universe: {result['dynamic_count']} hot symbols")
-    print(f"  Core symbols:     {result['core_count']}")
-    print(f"  Total universe:   {result['total_unique']}")
-    print(f"{'='*50}")
+def main() -> int:
+    """Run dynamic universe selection and print results."""
+    selector = DynamicUniverseSelector()
+    regime = selector.get_regime()
+    print(f"Detected regime: {regime}")
+
+    for asset_class in ["crypto", "forex", "etf", "commodity", "bond"]:
+        symbols = selector.select(asset_class, top_n=30, regime=regime)
+        print(f"\n{asset_class.upper()} ({len(symbols)} symbols):")
+        for sym in symbols[:10]:
+            print(f"  {sym}")
+        if len(symbols) > 10:
+            print(f"  ... +{len(symbols) - 10} more")
+
+    return 0
 
 
 if __name__ == "__main__":
-    main()
+    raise SystemExit(main())
