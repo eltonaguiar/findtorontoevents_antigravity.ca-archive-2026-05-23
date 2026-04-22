@@ -4,6 +4,7 @@
  * PHP 5.2 compatible.
  */
 require_once dirname(__FILE__) . '/sports_db.php';
+require_once dirname(__FILE__) . '/odds_api_fetch.php';
 
 $action = isset($_GET['action']) ? $_GET['action'] : 'get';
 
@@ -18,6 +19,8 @@ $SPORT_TARGETS = array(
     array('key' => 'americanfootball_nfl', 'short' => 'NFL', 'title' => 'NFL'),
     array('key' => 'baseball_mlb', 'short' => 'MLB', 'title' => 'MLB'),
     array('key' => 'soccer_usa_mls', 'short' => 'MLS', 'title' => 'MLS'),
+    array('key' => 'americanfootball_cfl', 'short' => 'CFL', 'title' => 'CFL'),
+    array('key' => 'americanfootball_ncaaf', 'short' => 'NCAAF', 'title' => 'NCAAF'),
 );
 
 function sports_odds_ca_flag($bookKey) {
@@ -98,6 +101,7 @@ if ($action === 'get') {
             $where .= " AND sport = '" . $sp . "'";
         }
     }
+
     $r = $sports_mysqli->query("SELECT * FROM lm_sports_odds WHERE " . $where . " ORDER BY commence_time ASC LIMIT 8000");
     $byEvent = array();
     if ($r) {
@@ -135,6 +139,7 @@ if ($action === 'get') {
             );
         }
     }
+
     $events = array();
     foreach ($byEvent as $eid => $ev) {
         $bks = array();
@@ -149,6 +154,7 @@ if ($action === 'get') {
         $ev['bookmakers'] = $bks;
         $events[] = $ev;
     }
+
     echo json_encode(array('ok' => true, 'events' => $events));
     $sports_mysqli->close();
     exit;
@@ -160,16 +166,16 @@ if ($action === 'fetch') {
         $sports_mysqli->close();
         exit;
     }
+
     require_once dirname(__FILE__) . '/db_config.php';
     $apiKey = isset($THE_ODDS_API_KEY) ? $THE_ODDS_API_KEY : '';
-    if ($apiKey === '') {
-        echo json_encode(array('ok' => false, 'error' => 'missing THE_ODDS_API_KEY'));
+    $secondaryApiKey = isset($ODDS_API_IO_KEY) ? $ODDS_API_IO_KEY : '';
+    if ($apiKey === '' && $secondaryApiKey === '') {
+        echo json_encode(array('ok' => false, 'error' => 'missing THE_ODDS_API_KEY and ODDS_API_IO_KEY'));
         $sports_mysqli->close();
         exit;
     }
-    // Hard-stop: if monthly budget is exhausted, skip the fetch entirely.
-    // Prevents hammering The Odds API with doomed requests and wasting its
-    // 1-per-region-per-market cost once quota is depleted. Reserve buffer=20.
+
     $preCu = $sports_mysqli->query("SELECT COALESCE(SUM(credits_used),0) AS u FROM lm_sports_credit_usage WHERE request_time >= DATE_FORMAT(NOW(), '%Y-%m-01 00:00:00')");
     $preUsed = 0;
     if ($preCu && ($preRow = $preCu->fetch_assoc())) {
@@ -200,36 +206,46 @@ if ($action === 'fetch') {
         }
         $budgetRotationGroup = $dayRuns % 2;
         if ($budgetRotationGroup === 0) {
-            $indices = array(0, 1, 2);
+            $indices = array(0, 1, 2, 3);  // NBA, NCAAB, NHL, NFL
         } else {
-            $indices = array(3, 4, 5);
+            $indices = array(4, 5, 6, 7);  // MLB, MLS, CFL, NCAAF
         }
     } else {
         for ($ij = 0; $ij < count($SPORT_TARGETS); $ij++) {
             $indices[] = $ij;
         }
     }
+
     $rowsTotal = 0;
     $eventsCached = 0;
     $details = array();
     $creditsThisRun = 0;
+
     for ($ii = 0; $ii < count($indices); $ii++) {
         $si = $indices[$ii];
         $sk = $SPORT_TARGETS[$si]['key'];
-        $url = 'https://api.the-odds-api.com/v4/sports/' . $sk . '/odds/?regions=us,us2,uk,eu&markets=h2h,spreads,totals&oddsFormat=decimal&apiKey=' . urlencode($apiKey);
-        $raw = @file_get_contents($url);
-        if ($raw === false) {
-            $details[] = array('short_name' => $SPORT_TARGETS[$si]['short'], 'events' => 0, 'odds_rows' => 0, 'error' => 'http_fail');
+        $fr = odds_api_get_events_with_failover($sk, $apiKey, $secondaryApiKey);
+        $data = isset($fr['events']) ? $fr['events'] : array();
+
+        if (!is_array($data) || count($data) === 0) {
+            $details[] = array(
+                'short_name' => $SPORT_TARGETS[$si]['short'],
+                'events' => 0,
+                'odds_rows' => 0,
+                'error' => (isset($fr['errors']) && count($fr['errors']) > 0) ? implode('|', $fr['errors']) : 'no_events',
+                'source' => isset($fr['source']) ? $fr['source'] : 'none',
+                'url' => isset($fr['url_used']) ? $fr['url_used'] : '',
+                'candidates_tried' => isset($fr['candidates_tried']) ? $fr['candidates_tried'] : 0,
+            );
             continue;
         }
-        $data = json_decode($raw, true);
-        if (!is_array($data)) {
-            $details[] = array('short_name' => $SPORT_TARGETS[$si]['short'], 'events' => 0, 'odds_rows' => 0, 'error' => 'json_fail');
-            continue;
-        }
+
         $eventsCached += count($data);
         $rowsSport = 0;
-        $creditsThisRun += 1;
+        if (isset($fr['credits_charged']) && $fr['credits_charged']) {
+            $creditsThisRun += 1;
+        }
+
         for ($ei = 0; $ei < count($data); $ei++) {
             $ev = $data[$ei];
             $eid = isset($ev['id']) ? $ev['id'] : '';
@@ -278,20 +294,35 @@ if ($action === 'fetch') {
                 }
             }
         }
+
         $rowsTotal += $rowsSport;
-        $cu = $sports_mysqli->query("SELECT COALESCE(SUM(credits_used),0) AS u FROM lm_sports_credit_usage WHERE request_time >= DATE_FORMAT(NOW(), '%Y-%m-01 00:00:00')");
-        $monthSoFar = 0;
-        if ($cu && ($crow = $cu->fetch_assoc())) {
-            $monthSoFar = intval($crow['u']);
+
+        if (isset($fr['credits_charged']) && $fr['credits_charged']) {
+            $cu = $sports_mysqli->query("SELECT COALESCE(SUM(credits_used),0) AS u FROM lm_sports_credit_usage WHERE request_time >= DATE_FORMAT(NOW(), '%Y-%m-01 00:00:00')");
+            $monthSoFar = 0;
+            if ($cu && ($crow = $cu->fetch_assoc())) {
+                $monthSoFar = intval($crow['u']);
+            }
+            $newMonthTotal = $monthSoFar + 1;
+            $remAfter = 500 - $newMonthTotal;
+            if ($remAfter < 0) {
+                $remAfter = 0;
+            }
+            $sports_mysqli->query("INSERT INTO lm_sports_credit_usage (request_time, sport, credits_used, credits_remaining) VALUES (NOW(), '" . $sports_mysqli->real_escape_string($sk) . "', 1, " . intval($remAfter) . ")");
         }
-        $newMonthTotal = $monthSoFar + 1;
-        $remAfter = 500 - $newMonthTotal;
-        if ($remAfter < 0) {
-            $remAfter = 0;
-        }
-        $sports_mysqli->query("INSERT INTO lm_sports_credit_usage (request_time, sport, credits_used, credits_remaining) VALUES (NOW(), '" . $sports_mysqli->real_escape_string($sk) . "', 1, " . intval($remAfter) . ")");
-        $details[] = array('short_name' => $SPORT_TARGETS[$si]['short'], 'events' => count($data), 'odds_rows' => $rowsSport);
+
+        $details[] = array(
+            'short_name' => $SPORT_TARGETS[$si]['short'],
+            'events' => count($data),
+            'odds_rows' => $rowsSport,
+            'source' => isset($fr['source']) ? $fr['source'] : 'unknown',
+            'region_profile' => isset($fr['region_profile']) ? $fr['region_profile'] : '',
+            'url' => isset($fr['url_used']) ? $fr['url_used'] : '',
+            'candidates_tried' => isset($fr['candidates_tried']) ? $fr['candidates_tried'] : 0,
+            'fallback_errors' => isset($fr['errors']) ? $fr['errors'] : array(),
+        );
     }
+
     $cu2 = $sports_mysqli->query("SELECT COALESCE(SUM(credits_used),0) AS u FROM lm_sports_credit_usage WHERE request_time >= DATE_FORMAT(NOW(), '%Y-%m-01 00:00:00')");
     $monthUsed = 0;
     if ($cu2 && ($cr2 = $cu2->fetch_assoc())) {
@@ -306,6 +337,7 @@ if ($action === 'fetch') {
     if ($lr && ($lrow = $lr->fetch_assoc()) && $lrow['credits_remaining'] !== null) {
         $creditsRem = intval($lrow['credits_remaining']);
     }
+
     $outFetch = array(
         'ok' => true,
         'sports_fetched' => count($indices),
@@ -321,6 +353,7 @@ if ($action === 'fetch') {
         $outFetch['budget_rotation_group'] = $budgetRotationGroup;
         $outFetch['budget_indices'] = $indices;
     }
+
     echo json_encode($outFetch);
     $sports_mysqli->close();
     exit;
