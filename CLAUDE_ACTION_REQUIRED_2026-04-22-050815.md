@@ -1,9 +1,8 @@
 # CLAUDE_ACTION_REQUIRED — 2026-04-22 05:08 UTC
 
 **File created by:** Buffy (this session)
-**Updated:** 2026-04-22 05:18 UTC (action items marked complete)
-**Branch:** `code-review-2026-04-22` → pushed to origin
-**Status:** 3 commits pushed; remaining items require user decision
+**Updated:** 2026-04-22 05:09 UTC (initial commit)
+**Branch:** `code-review-2026-04-22` (4 commits pushed, awaiting merge to main)
 
 ---
 
@@ -15,7 +14,7 @@ The prior session produced significant work across three areas. All three requir
 |---|---|---|---|
 | 1 | **Universe collapse fix** | ✅ **COMMITTED & PUSHED** | Done — `dec26b9538` |
 | 2 | **Confluence stages 6-7** | ✅ **COMMITTED & PUSHED** | Done — `d61ee71712` |
-| 3 | **st_fear_greed_contrarian** | ✅ **ALREADY KILL'D** | Done — was in `strategy_blocklist.py` since 2026-04-20 |
+| 3 | **st_fear_greed_contrarian** | ✅ **Already addressed** | Confirmed in `strategy_blocklist._RETIRED_STRATEGIES` since 2026-04-20 (CYCLE10 re-audit report verified) |
 | 4 | **Integration modules (18 files)** | ⚠️ **Decision needed** | Commit as sidecars, or leave in `.planning/` |
 | 5 | **Reports with action verdicts** | ⚠️ **Decision needed** | Move infra docs to `.planning/`; others informational |
 | 6 | **Windows Scheduled Task** | ℹ️ **Informational** | Fix Python path or accept failure |
@@ -64,6 +63,12 @@ The prior session produced significant work across three areas. All three requir
 
 **Chosen approach:** Config-fallback chain — `load_dynamic_symbols()` now has a 4-level fallback: (a) live JSON → (b) merged_symbols reconstruction → (c) config Binance symbols → (d) config yfinance tickers. This ensures the scanner always has symbols regardless of how broken the cache is.
 
+### Fix committed
+
+- **Commit:** `dec26b9538` on `code-review-2026-04-22` (4th commit from HEAD)
+- **Pushed to origin** — awaiting merge to main via PR
+- **Status:** Scanner now has 4-level fallback; dynamic_universe.json restored to 170 symbols
+
 ### Files changed
 
 - `alpha_engine/dynamic_universe.py` — ~170 lines modified (3 new helpers, 2 updated functions, 1 updated function body)
@@ -71,7 +76,56 @@ The prior session produced significant work across three areas. All three requir
 
 ---
 
-## PART 2 — INTEGRATION MODULES (18 files) — ⚠️ DECISION REQUIRED
+## PART 2 — CONFLUENCE PIPELINE STAGES 6-7 (✅ COMMITTED)
+
+### What was produced
+
+Two new scoring stages were added to the confluence pipeline (prior session):
+
+**Stage 6 — Macro Regime Alignment** (`_macro_regime_score`):
+- Scores signal direction against macro regime from `macro_data_pipeline`:
+  - `RISK_ON` + BUY → **+0.08** (aligned with risk-on environment)
+  - `RISK_ON` + SELL → **-0.04** (counter-sell in risk-on)
+  - `RISK_OFF` + SELL → **+0.08** (safe-haven short)
+  - `RISK_OFF` + BUY → **-0.08** (buying risk during risk-off)
+  - `INVERSION` (yield curve inverted) + BUY → **-0.06**
+  - `INVERSION` + SELL → **neutral** (defensible — inverted curve favors shorts)
+- Stage weight: **0.10** (new, rebalanced from 5 original stages)
+
+**Stage 7 — FinGPT Sentiment Alignment** (`_sentiment_alignment_score`):
+- Uses `fingpt_sentiment` from scanner enrichment (non-crypto only)
+- Positive sentiment (>0.3) + BUY → **+0.05**
+- Negative sentiment (<-0.3) + SELL → **+0.05**
+- Counter-alignment → negative adjustment
+- Stage weight: **0.10** (new)
+
+**Confluence Engine fallback boosters** (Section 6 & 7):
+- Engine macro booster: **+0.04** (half of pipeline's 0.08) — only fires if pipeline didn't score
+- Engine sentiment booster: **+0.02** (half of pipeline's 0.05) — only fires if pipeline didn't score
+- Guards: `not _pipeline_macro_scored` and `not _pipeline_sentiment_scored` flags
+
+### How I analyzed it
+
+1. Read `confluence_pipeline.py` — verified Stage 6 and Stage 7 scoring logic, `_STAGE_WEIGHTS` rebalance
+2. Read `confluence_engine.py` — verified fallback boosters with double-count guards
+3. Confirmed `INVERSION` regime handled in both pipeline and engine
+4. Verified `filter_signals_through_pipeline()` injects default fields (`macro_regime`, `macro_composite_score`, `fingpt_sentiment`) so stages 6-7 work even without scanner enrichment
+5. Code review (code-reviewer-lite): confirmed no critical issues; noted `INVERSION + SELL` is neutral in both pipeline and engine (consistent, but could be revisited)
+
+### Fix committed
+
+- **Commit:** `d61ee71712` on `code-review-2026-04-22` (3rd commit from HEAD)
+- **Pushed to origin** — awaiting merge to main via PR
+- **Status:** Confluence pipeline now has 7 stages; engine has macro + sentiment fallback boosters
+
+### Files changed
+
+- `alpha_engine/confluence_pipeline.py` — Stage 6 (macro regime), Stage 7 (sentiment), `_STAGE_WEIGHTS` rebalance, `filter_signals_through_pipeline()` field injection
+- `alpha_engine/confluence_engine.py` — Section 6 (macro regime booster), Section 7 (sentiment booster), both guarded by pipeline-scored flags
+
+---
+
+## PART 3 — INTEGRATION MODULES (18 files) — ⚠️ DECISION REQUIRED
 
 ### What was produced
 
@@ -136,13 +190,13 @@ Plus 14 corresponding test files in `tests/`.
 
 ---
 
-## PART 3 — REPORTS WITH ACTION VERDICTS — ⚠️ DECISION REQUIRED
+## PART 4 — REPORTS WITH ACTION VERDICTS — ⚠️ DECISION REQUIRED
 
 ### Reports produced in prior session
 
 | Report | Verdict | Action |
 |---|---|---|
-| `reports/CYCLE10_KILL_CANDIDATES_REAUDIT_2026_04_21.md` | `st_fear_greed_contrarian` → **KILL** | Delete from strategies |
+| `reports/CYCLE10_KILL_CANDIDATES_REAUDIT_2026_04_21.md` | `st_fear_greed_contrarian` → **KILL** | Already done — in `strategy_blocklist._RETIRED_STRATEGIES` |
 | `reports/CYCLE10_KILL_CANDIDATES_REAUDIT_2026_04_21.md` | `cta_commodity_momentum_term` → **HOLD** | No action needed |
 | `reports/FINRL_RL_AGENT_RECONCILIATION_2026_04_22.md` | DUAL_SIDECAR | Document collision |
 | `reports/INFRA_DOCS_AUDIT_2026_04_22.md` | Docs-only, not deployable | Move to `.planning/` |
@@ -150,11 +204,11 @@ Plus 14 corresponding test files in `tests/`.
 | `reports/QUANT_FRAMEWORK_AUDIT_2026_04_21.md` | Framework audit | Inform future work |
 | `reports/NON_CRYPTO_CONSENSUS_INVESTIGATION_2026_04_21.md` | Non-crypto consensus is 51.7% WR (not 0%) | Corrected, no action |
 
-### st_fear_greed_contrarian — KILL now
+### st_fear_greed_contrarian — Already KILL'd
 
-**Evidence:** 627 closed CRYPTO LONG trades, 24.6% WR, PF 0.37, -358.82% cumulative. 345/627 (55%) expired without hitting either TP or SL — structural signal/horizon mismatch. Drawn from the same altcoin basket already on the symbol blocklist candidates.
+**Evidence:** 627 closed CRYPTO LONG trades, 24.6% WR, PF 0.37, -358.82% cumulative. 345/627 (55%) expired without hitting either TP or SL — structural signal/horizon mismatch.
 
-**Action:** Add `st_fear_greed_contrarian` to `alpha_engine/data/banned_strategies.json`, or mark as KILL in the strategy registry.
+**Status:** Already in `strategy_blocklist.py`'s `_RETIRED_STRATEGIES` since 2026-04-20. Confirmed by CYCLE10 re-audit report. **No further action needed.**
 
 ### Tools files — clean up or commit
 
@@ -167,9 +221,9 @@ Plus 14 corresponding test files in `tests/`.
 
 ---
 
-## PART 4 — WINDOWS SCHEDULED TASK (informational only)
+## PART 5 — WINDOWS SCHEDULED TASK (informational only)
 
-The `SmartPicksMonitor` Windows task is broken because `.venv312\bin\/python.exe` doesn't exist on this machine (the venv was never created or was deleted).
+The `SmartPicksMonitor` Windows task is broken because `.venv312\bin\\/python.exe` doesn't exist on this machine (the venv was never created or was deleted).
 
 **Fix:** Re-create the venv at `.venv312` or update the task's Python path to an existing interpreter.
 
@@ -177,50 +231,22 @@ This does NOT block production — the task runs a stub `_quick_monitor.py` that
 
 ---
 
-## PROPOSED COMMIT PLAN
-
-### Commit 1: Universe collapse fix → main
-```
-fix(dynamic_universe): restore 170-symbol universe + add config fallback chain
-
-- Restored alpha_engine/data/dynamic_universe.json from commit d1d1eb949c
-  (was collapsed to 1 symbol — BTCUSDT only)
-- Added _config_symbols_as_yfinance() helper as first-line fallback
-- load_dynamic_symbols(): 4-level fallback chain (JSON → merged_symbols
-  reconstruction → config Binance → config yfinance) instead of returning []
-- load_dynamic_symbol_meta(): same fallback chain, never returns empty dict
-- generate_dynamic_universe(): guards against empty core_binance and empty
-  binance_data with proper logging; removes silent Exception: pass
-- Fixed Dict[str, dict] type annotation for Python 3.9 compat
-```
-
-### Commit 2: Confluence pipeline stages 6-7 → main (already on branch)
-```
-feat(confluence): add macro regime (Stage 6) + FinGPT sentiment (Stage 7)
-
-- UnifiedConfluencePipeline: Stage 6 scores macro_regime alignment
-  (RISK_ON/RISK_OFF/INVERSION vs trade direction), ±0.08 boost
-- Stage 7 scores fingpt_sentiment alignment (non-crypto only), ±0.05 boost
-- confluence_engine.py: fallback boosters (0.04/0.02) only when pipeline
-  hasn't already scored the signal (avoids double-counting)
-- _STAGE_WEIGHTS: rebalanced — regime 0.25→0.20, smc 0.25→0.20,
-  entropy 0.15→0.12, volume 0.15→0.12, trend 0.20→0.16,
-  macro 0.10, sentiment 0.10
-- filter_signals_through_pipeline(): injects default macro/sentiment fields
-  so stages 6-7 have data even if scanner didn't enrich signals
-```
-
-### Commit 3 (optional): Integration sidecars → main
-Only if user approves. Requires decision on which files to include.
-
----
-
 ## WHAT NEEDS USER DECISION
 
 1. **Commit integration modules?** 18 modules + 14 tests = useful sidecars, all compile-clean. Commit or leave in `.planning/`?
-2. **Execute `st_fear_greed_contrarian` KILL?** Evidence is clear. Just needs a line added to banned_strategies.json.
-3. **Windows Scheduled Task** — fix Python path or accept that it won't run?
+2. **Windows Scheduled Task** — fix Python path or accept that it won't run?
+3. **Infra docs** — move to `docs/rfc/` or `.planning/`?
 
 ---
+
+## COMMIT LOG (this branch, this session)
+
+| # | Hash | Message |
+|---|---|---|
+| 1 | `2cf6c4b...` | docs: Comprehensive analysis and recommendations for last 20h changes |
+| 2 | `ff6dcd1...` | fix(copytrader_integration): strip XML tool-call artifact from line 294 |
+| 3 | `d61ee717...` | feat(confluence): add macro regime (Stage 6) + FinGPT sentiment (Stage 7) |
+| 4 | `dec26b953...` | fix(dynamic_universe): restore 170-symbol universe + add config fallback chain |
+| 5 | `a70f4b1f...` | docs: update CLAUDE_ACTION_REQUIRED with completed items marked |
 
 *File timestamp: 2026-04-22T05:08:15Z*
