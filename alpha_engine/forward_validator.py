@@ -795,6 +795,12 @@ def load_closed_picks() -> list[dict]:
 # ever silently lost. Raise only after confirming downstream consumers can
 # handle the larger working set.
 CLOSED_PICKS_RETENTION = 500
+# Archive dedup guard: max lines to scan from the tail of the JSONL archive
+# when checking for already-archived pick IDs. Picks being archived are
+# always recent, so a bounded tail-read is sufficient. The file I/O is
+# still O(n) (every line is read), but only the last N lines are parsed
+# as JSON -- saving CPU on large archives.
+ARCHIVE_DEDUP_TAIL_LINES = 1000
 
 
 def save_closed_picks(picks: list[dict]):
@@ -821,12 +827,47 @@ def save_closed_picks(picks: list[dict]):
     # file, so the same pick cannot be archived twice).
     if len(deduped) > CLOSED_PICKS_RETENTION:
         to_archive = deduped[:-CLOSED_PICKS_RETENTION]
+        # 2026-04-22 DEFENSIVE: deduplicate against existing archive so a
+        # hot-file rotation that runs twice (e.g. two validator processes
+        # racing) cannot write the same pick twice. Each pick is archived
+        # at most once because the hot file is trimmed after archival, but
+        # a crash between archive-write and hot-file-write could leave
+        # duplicates on the next cycle. Guard by pick ID.
+        # Bounded tail-read: only parse last N lines of archive (picks being
+        # archived are always recent; old IDs are irrelevant). File I/O is
+        # still O(n) but JSON parsing is bounded to ARCHIVE_DEDUP_TAIL_LINES.
+        _already_archived_ids: set[str] = set()
+        try:
+            if CLOSED_PICKS_ARCHIVE_PATH.exists():
+                from collections import deque
+                with open(CLOSED_PICKS_ARCHIVE_PATH, "r", encoding="utf-8") as _rf:
+                    _tail = deque(_rf, maxlen=ARCHIVE_DEDUP_TAIL_LINES)
+                for _line in _tail:
+                    _line = _line.strip()
+                    if not _line:
+                        continue
+                    try:
+                        _existing = json.loads(_line)
+                        _pid = _existing.get("id", "")
+                        if _pid:
+                            _already_archived_ids.add(_pid)
+                    except json.JSONDecodeError:
+                        continue
+        except Exception:
+            pass  # Malformed archive is not fatal; skip dedup check
+        _new_to_archive = [
+            p for p in to_archive
+            if p.get("id", "") not in _already_archived_ids
+        ]
         try:
             with open(CLOSED_PICKS_ARCHIVE_PATH, "a", encoding="utf-8") as af:
-                for pick in to_archive:
+                for pick in _new_to_archive:
                     af.write(json.dumps(_sanitize_for_json(pick), ensure_ascii=False))
                     af.write("\n")
-            print(f"  [ARCHIVE] Appended {len(to_archive)} closed picks to {CLOSED_PICKS_ARCHIVE_PATH.name}")
+            if _new_to_archive:
+                print(f"  [ARCHIVE] Appended {len(_new_to_archive)} closed picks to {CLOSED_PICKS_ARCHIVE_PATH.name}")
+            if len(_new_to_archive) < len(to_archive):
+                print(f"  [ARCHIVE] Skipped {len(to_archive) - len(_new_to_archive)} already-archived picks (dedup guard)")
         except Exception as _arch_err:
             # Archive failure must never block the validator; log and continue.
             print(f"  [ARCHIVE] WARNING: failed to archive {len(to_archive)} picks: {_arch_err}")
