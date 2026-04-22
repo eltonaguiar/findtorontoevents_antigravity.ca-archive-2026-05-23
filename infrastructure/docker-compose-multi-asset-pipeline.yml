@@ -1,0 +1,463 @@
+# docker-compose-multi-asset-pipeline.yml
+# --------------------------------------
+# Complete multi-asset prediction pipeline infrastructure
+# Includes: Kafka, Prometheus, Grafana, MLflow, PostgreSQL, Redis, Python inference service
+#
+# Usage: docker-compose -f docker-compose-multi-asset-pipeline.yml up -d
+
+version: '3.8'
+
+services:
+  # ============================================================================
+  # DATA INGESTION LAYER
+  # ============================================================================
+
+  # Zookeeper (required for Kafka)
+  zookeeper:
+    image: confluentinc/cp-zookeeper:7.5.0
+    container_name: hf_zookeeper
+    environment:
+      ZOOKEEPER_CLIENT_PORT: 2181
+      ZOOKEEPER_TICK_TIME: 2000
+    ports:
+      - "2181:2181"
+    networks:
+      - hf_pipeline
+
+  # Kafka - Message bus for market data, signals, and orders
+  kafka:
+    image: confluentinc/cp-kafka:7.5.0
+    container_name: hf_kafka
+    depends_on:
+      - zookeeper
+    ports:
+      - "9092:9092"
+      - "29092:29092"
+    environment:
+      KAFKA_BROKER_ID: 1
+      KAFKA_ZOOKEEPER_CONNECT: zookeeper:2181
+      KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: PLAINTEXT:PLAINTEXT,PLAINTEXT_HOST:PLAINTEXT
+      KAFKA_ADVERTISED_LISTENERS: PLAINTEXT://kafka:29092,PLAINTEXT_HOST://localhost:9092
+      KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: 1
+      KAFKA_TRANSACTION_STATE_LOG_MIN_ISR: 1
+      KAFKA_TRANSACTION_STATE_LOG_REPLICATION_FACTOR: 1
+      KAFKA_GROUP_INITIAL_REBALANCE_DELAY_MS: 0
+    volumes:
+      - kafka_data:/var/lib/kafka/data
+    networks:
+      - hf_pipeline
+
+  # Kafka UI for monitoring topics
+  kafka-ui:
+    image: provectuslabs/kafka-ui:latest
+    container_name: hf_kafka_ui
+    depends_on:
+      - kafka
+    ports:
+      - "8080:8080"
+    environment:
+      KAFKA_CLUSTERS_0_NAME: local
+      KAFKA_CLUSTERS_0_BOOTSTRAPSERVERS: kafka:29092
+      KAFKA_CLUSTERS_0_ZOOKEEPER: zookeeper:2181
+    networks:
+      - hf_pipeline
+
+  # Redis - Caching and pub/sub for real-time signals
+  redis:
+    image: redis:7-alpine
+    container_name: hf_redis
+    ports:
+      - "6379:6379"
+    volumes:
+      - redis_data:/data
+    command: redis-server --appendonly yes
+    networks:
+      - hf_pipeline
+
+  # ============================================================================
+  # DATA STORAGE LAYER
+  # ============================================================================
+
+  # PostgreSQL - Primary database for trades, predictions, and metadata
+  postgres:
+    image: postgres:15-alpine
+    container_name: hf_postgres
+    environment:
+      POSTGRES_USER: hf_user
+      POSTGRES_PASSWORD: hf_password
+      POSTGRES_DB: hedge_fund
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+      - ./sql/init.sql:/docker-entrypoint-initdb.d/init.sql
+    networks:
+      - hf_pipeline
+
+  # TimescaleDB extension for time-series data (market data, OHLCV)
+  timescaledb:
+    image: timescale/timescaledb:latest-pg15
+    container_name: hf_timescaledb
+    environment:
+      POSTGRES_USER: hf_user
+      POSTGRES_PASSWORD: hf_password
+      POSTGRES_DB: market_data
+    ports:
+      - "5433:5432"
+    volumes:
+      - timescale_data:/var/lib/postgresql/data
+    networks:
+      - hf_pipeline
+
+  # MinIO - S3-compatible object storage for model artifacts and raw data
+  minio:
+    image: minio/minio:latest
+    container_name: hf_minio
+    ports:
+      - "9000:9000"
+      - "9001:9001"
+    environment:
+      MINIO_ROOT_USER: minioadmin
+      MINIO_ROOT_PASSWORD: minioadmin
+    volumes:
+      - minio_data:/data
+    command: server /data --console-address ":9001"
+    networks:
+      - hf_pipeline
+
+  # ============================================================================
+  # ML PLATFORM
+  # ============================================================================
+
+  # MLflow tracking server
+  mlflow:
+    image: python:3.11-slim
+    container_name: hf_mlflow
+    depends_on:
+      - postgres
+      - minio
+    ports:
+      - "5000:5000"
+    environment:
+      MLFLOW_TRACKING_URI: http://localhost:5000
+      MLFLOW_S3_ENDPOINT_URL: http://minio:9000
+      AWS_ACCESS_KEY_ID: minioadmin
+      AWS_SECRET_ACCESS_KEY: minioadmin
+    volumes:
+      - ./services/mlflow_server:/app
+    working_dir: /app
+    command: >
+      bash -c "pip install mlflow psycopg2-binary boto3 &&
+               mlflow server
+               --backend-store-uri postgresql://hf_user:hf_password@postgres:5432/mlflow
+               --default-artifact-root s3://mlflow
+               --host 0.0.0.0
+               --port 5000"
+    networks:
+      - hf_pipeline
+
+  # ============================================================================
+  # INFERENCE SERVICES
+  # ============================================================================
+
+  # Python inference service - Multi-asset prediction API
+  inference-service:
+    build:
+      context: ./services/inference
+      dockerfile: Dockerfile
+    container_name: hf_inference
+    depends_on:
+      - kafka
+      - redis
+      - postgres
+      - mlflow
+    ports:
+      - "8000:8000"
+    environment:
+      # Data sources
+      KAFKA_BOOTSTRAP_SERVERS: kafka:29092
+      REDIS_URL: redis://redis:6379/0
+      DATABASE_URL: postgresql://hf_user:hf_password@postgres:5432/hedge_fund
+      TIMESCALE_URL: postgresql://hf_user:hf_password@timescaledb:5432/market_data
+
+      # MLflow
+      MLFLOW_TRACKING_URI: http://mlflow:5000
+      MLFLOW_S3_ENDPOINT_URL: http://minio:9000
+
+      # Feature flags
+      ENABLE_CRYPTO: "true"
+      ENABLE_FOREX: "true"
+      ENABLE_EQUITIES: "true"
+      ENABLE_COMMODITIES: "true"
+
+      # Risk limits
+      MAX_POSITION_PCT: "0.10"
+      MAX_DAILY_LOSS_PCT: "0.05"
+      GLOBAL_KILL_SWITCH: "false"
+
+      # Edge monitoring
+      PROMETHEUS_PUSHGATEWAY: http://pushgateway:9091
+      EDGE_CHECK_INTERVAL: "60"
+
+    volumes:
+      - ./models:/app/models:ro
+      - ./config:/app/config:ro
+      - inference_logs:/app/logs
+    networks:
+      - hf_pipeline
+    restart: unless-stopped
+
+  # Data ingestion service - Feeds from ccxt, yfinance, ib_insync
+  data-ingestion:
+    build:
+      context: ./services/ingestion
+      dockerfile: Dockerfile
+    container_name: hf_ingestion
+    depends_on:
+      - kafka
+      - timescaledb
+    environment:
+      KAFKA_BOOTSTRAP_SERVERS: kafka:29092
+      TIMESCALE_URL: postgresql://hf_user:hf_password@timescaledb:5432/market_data
+
+      # Exchange APIs
+      BINANCE_API_KEY: ${BINANCE_API_KEY}
+      BINANCE_SECRET: ${BINANCE_SECRET}
+      IBKR_ACCOUNT: ${IBKR_ACCOUNT}
+
+      # Data feeds to enable
+      ENABLE_CCXT: "true"
+      ENABLE_YFINANCE: "true"
+      ENABLE_IBKR: "true"
+
+      # Asset classes
+      CRYPTO_SYMBOLS: "BTC/USDT,ETH/USDT,ADA/USDT"
+      FX_SYMBOLS: "EUR/USD,GBP/USD,USD/JPY"
+      EQUITY_SYMBOLS: "SPY,QQQ,IWM"
+
+    networks:
+      - hf_pipeline
+    restart: unless-stopped
+
+  # Feature engineering service
+  feature-engineering:
+    build:
+      context: ./services/features
+      dockerfile: Dockerfile
+    container_name: hf_features
+    depends_on:
+      - kafka
+      - timescaledb
+      - redis
+    environment:
+      KAFKA_BOOTSTRAP_SERVERS: kafka:29092
+      TIMESCALE_URL: postgresql://hf_user:hf_password@timescaledb:5432/market_data
+      REDIS_URL: redis://redis:6379/0
+
+      # Feature computation
+      TA_LIB_ENABLED: "true"
+      TSFRESH_ENABLED: "true"
+      MACRO_FEATURES_ENABLED: "true"
+
+    networks:
+      - hf_pipeline
+    restart: unless-stopped
+
+  # Risk management service
+  risk-service:
+    build:
+      context: ./services/risk
+      dockerfile: Dockerfile
+    container_name: hf_risk
+    depends_on:
+      - postgres
+      - redis
+    ports:
+      - "8001:8000"
+    environment:
+      DATABASE_URL: postgresql://hf_user:hf_password@postgres:5432/hedge_fund
+      REDIS_URL: redis://redis:6379/0
+      RISK_CHECK_INTERVAL: "30"
+    networks:
+      - hf_pipeline
+    restart: unless-stopped
+
+  # ============================================================================
+  # OBSERVABILITY LAYER
+  # ============================================================================
+
+  # Prometheus - Metrics collection
+  prometheus:
+    image: prom/prometheus:latest
+    container_name: hf_prometheus
+    ports:
+      - "9090:9090"
+    volumes:
+      - ./monitoring/prometheus/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - ./monitoring/prometheus/rules:/etc/prometheus/rules:ro
+      - prometheus_data:/prometheus
+    command:
+      - '--config.file=/etc/prometheus/prometheus.yml'
+      - '--storage.tsdb.path=/prometheus'
+      - '--storage.tsdb.retention.time=90d'
+      - '--web.console.libraries=/usr/share/prometheus/console_libraries'
+      - '--web.console.templates=/usr/share/prometheus/consoles'
+      - '--web.enable-lifecycle'
+    networks:
+      - hf_pipeline
+
+  # Prometheus Pushgateway - For batch job metrics
+  pushgateway:
+    image: prom/pushgateway:latest
+    container_name: hf_pushgateway
+    ports:
+      - "9091:9091"
+    networks:
+      - hf_pipeline
+
+  # Grafana - Visualization dashboards
+  grafana:
+    image: grafana/grafana:latest
+    container_name: hf_grafana
+    depends_on:
+      - prometheus
+    ports:
+      - "3000:3000"
+    environment:
+      GF_SECURITY_ADMIN_USER: admin
+      GF_SECURITY_ADMIN_PASSWORD: admin
+      GF_USERS_ALLOW_SIGN_UP: "false"
+      GF_INSTALL_PLUGINS: grafana-piechart-panel
+    volumes:
+      - ./monitoring/grafana/dashboards:/etc/grafana/provisioning/dashboards:ro
+      - ./monitoring/grafana/datasources:/etc/grafana/provisioning/datasources:ro
+      - grafana_data:/var/lib/grafana
+    networks:
+      - hf_pipeline
+
+  # Alertmanager - Alert routing
+  alertmanager:
+    image: prom/alertmanager:latest
+    container_name: hf_alertmanager
+    ports:
+      - "9093:9093"
+    volumes:
+      - ./monitoring/alertmanager/alertmanager.yml:/etc/alertmanager/alertmanager.yml:ro
+      - alertmanager_data:/alertmanager
+    networks:
+      - hf_pipeline
+
+  # Jaeger - Distributed tracing
+  jaeger:
+    image: jaegertracing/all-in-one:latest
+    container_name: hf_jaeger
+    ports:
+      - "6831:6831/udp"
+      - "16686:16686"
+    environment:
+      COLLECTOR_OTLP_ENABLED: "true"
+    networks:
+      - hf_pipeline
+
+  # ============================================================================
+  # EXECUTION LAYER
+  # ============================================================================
+
+  # Paper trading executor (simulated fills)
+  paper-executor:
+    build:
+      context: ./services/executor
+      dockerfile: Dockerfile.paper
+    container_name: hf_paper_executor
+    depends_on:
+      - kafka
+      - postgres
+      - redis
+    environment:
+      EXECUTION_MODE: paper
+      KAFKA_BOOTSTRAP_SERVERS: kafka:29092
+      DATABASE_URL: postgresql://hf_user:hf_password@postgres:5432/hedge_fund
+      REDIS_URL: redis://redis:6379/0
+      SLIPPAGE_MODEL: fixed
+      SLIPPAGE_BPS: 5
+    networks:
+      - hf_pipeline
+    restart: unless-stopped
+
+  # Live executor (uncomment for production)
+  # live-executor:
+  #   build:
+  #     context: ./services/executor
+  #     dockerfile: Dockerfile.live
+  #   container_name: hf_live_executor
+  #   depends_on:
+  #     - kafka
+  #     - postgres
+  #     - redis
+  #   environment:
+  #     EXECUTION_MODE: live
+  #     KAFKA_BOOTSTRAP_SERVERS: kafka:29092
+  #     DATABASE_URL: postgresql://hf_user:hf_password@postgres:5432/hedge_fund
+  #     BINANCE_API_KEY: ${BINANCE_API_KEY}
+  #     BINANCE_SECRET: ${BINANCE_SECRET}
+  #   networks:
+  #     - hf_pipeline
+  #   restart: unless-stopped
+
+  # ============================================================================
+  # MAINTENANCE & UTILITIES
+  # ============================================================================
+
+  # Postgres backup service
+  pgbackup:
+    image: postgres:15-alpine
+    container_name: hf_pgbackup
+    depends_on:
+      - postgres
+      - timescaledb
+    environment:
+      PGHOST: postgres
+      PGUSER: hf_user
+      PGPASSWORD: hf_password
+      BACKUP_DIR: /backups
+    volumes:
+      - postgres_backups:/backups
+    command: >
+      sh -c 'while true; do
+        pg_dump -h postgres -U hf_user hedge_fund > /backups/hedge_fund_$$(date +%Y%m%d_%H%M%S).sql
+        pg_dump -h timescaledb -U hf_user market_data > /backups/market_data_$$(date +%Y%m%d_%H%M%S).sql
+        find /backups -name "*.sql" -mtime +7 -delete
+        sleep 86400
+      done'
+    networks:
+      - hf_pipeline
+
+  # Log aggregation with Loki (optional, for production)
+  # loki:
+  #   image: grafana/loki:latest
+  #   container_name: hf_loki
+  #   ports:
+  #     - "3100:3100"
+  #   volumes:
+  #     - ./monitoring/loki/loki.yml:/etc/loki/local-config.yaml
+  #   networks:
+  #     - hf_pipeline
+
+volumes:
+  kafka_data:
+  redis_data:
+  postgres_data:
+  timescale_data:
+  minio_data:
+  prometheus_data:
+  grafana_data:
+  alertmanager_data:
+  postgres_backups:
+  inference_logs:
+
+networks:
+  hf_pipeline:
+    driver: bridge
+    ipam:
+      config:
+        - subnet: 172.20.0.0/16
