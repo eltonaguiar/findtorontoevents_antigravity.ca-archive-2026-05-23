@@ -230,7 +230,7 @@ These are 8h cycle performance reports. They provide historical data but add PR 
 
 The nine **FIX** PRs were integrated into `main` via local merge of their head branches (some were already merged on GitHub earlier: #285, #293, #295, #313). Landed on `main`: **#315**, **#302**, **#290**, **#284** (HC/template/tools; `score_booster` kept at post-#290 HF gates), **#287** (blended into `config/hc_gate_params.json` with **Forex WR/score restored to 55%/40** so `tests/test_dashboard_hc_rules.py` passes). `docs/OPEN_PR_REVIEW_2026_04_22.md` added from review commit. `config/feature_flags.json`: `enable_conversation_recaps` set **false** (Cursor-style recap toggle for tooling).
 
-**Follow-up (2026-04-22):** **#294** merged to `main` — Phase-1 crypto TOD hours 16–21 UTC + confidence dead-zone gate (`audit_trail/quality_gates.py`, `tests/test_phase1_active_gates.py`). Items **#270** and perf-review cycles **#272–#299** were already closed or merged on GitHub before this pass.
+**Follow-up (2026-04-22):** **#294** merged to `main` — Phase-1 crypto TOD hours 16–21 UTC + confidence dead-zone gate (`audit_trail/quality_gates.py`, `tests/test_phase1_active_gates.py`). **#311** merged — kill `quan_engine_scalp`, throttle `ml_crypto_predictor`, elite_score ≥70 gate (`alpha_engine/config.py`, `scanner.py`, `smart_picks_engine.py`). Items **#270** and perf-review cycles **#272–#299** were already closed or merged on GitHub before this pass.
 
 ### Immediate (Today)
 1. ~~**Merge** #315, #313, #284, #285, #287, #290, #293, #295, #302~~ — done on `main` (see log above); push `origin/main`.
