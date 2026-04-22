@@ -4,6 +4,7 @@
  * PHP 5.2 compatible.
  */
 require_once dirname(__FILE__) . '/sports_db.php';
+require_once dirname(__FILE__) . '/odds_api_fetch.php';
 
 $action = isset($_GET['action']) ? $_GET['action'] : 'get';
 
@@ -216,15 +217,23 @@ if ($action === 'fetch') {
     for ($ii = 0; $ii < count($indices); $ii++) {
         $si = $indices[$ii];
         $sk = $SPORT_TARGETS[$si]['key'];
-        $url = 'https://api.the-odds-api.com/v4/sports/' . $sk . '/odds/?regions=us,us2,uk,eu&markets=h2h,spreads,totals&oddsFormat=decimal&apiKey=' . urlencode($apiKey);
-        $raw = @file_get_contents($url);
+        $fr = odds_api_v4_get_odds_raw($sk, $apiKey);
+        $raw = $fr['raw'];
+        $url = $fr['url_used'];
         if ($raw === false) {
-            $details[] = array('short_name' => $SPORT_TARGETS[$si]['short'], 'events' => 0, 'odds_rows' => 0, 'error' => 'http_fail');
+            $details[] = array(
+                'short_name' => $SPORT_TARGETS[$si]['short'],
+                'events' => 0,
+                'odds_rows' => 0,
+                'error' => 'http_fail',
+                'url' => $url,
+                'candidates_tried' => $fr['candidates_tried'],
+            );
             continue;
         }
         $data = json_decode($raw, true);
         if (!is_array($data)) {
-            $details[] = array('short_name' => $SPORT_TARGETS[$si]['short'], 'events' => 0, 'odds_rows' => 0, 'error' => 'json_fail');
+            $details[] = array('short_name' => $SPORT_TARGETS[$si]['short'], 'events' => 0, 'odds_rows' => 0, 'error' => 'json_fail', 'candidates_tried' => $fr['candidates_tried']);
             continue;
         }
         $eventsCached += count($data);
@@ -290,7 +299,12 @@ if ($action === 'fetch') {
             $remAfter = 0;
         }
         $sports_mysqli->query("INSERT INTO lm_sports_credit_usage (request_time, sport, credits_used, credits_remaining) VALUES (NOW(), '" . $sports_mysqli->real_escape_string($sk) . "', 1, " . intval($remAfter) . ")");
-        $details[] = array('short_name' => $SPORT_TARGETS[$si]['short'], 'events' => count($data), 'odds_rows' => $rowsSport);
+        $details[] = array(
+            'short_name' => $SPORT_TARGETS[$si]['short'],
+            'events' => count($data),
+            'odds_rows' => $rowsSport,
+            'region_profile' => $fr['region_profile'],
+        );
     }
     $cu2 = $sports_mysqli->query("SELECT COALESCE(SUM(credits_used),0) AS u FROM lm_sports_credit_usage WHERE request_time >= DATE_FORMAT(NOW(), '%Y-%m-01 00:00:00')");
     $monthUsed = 0;

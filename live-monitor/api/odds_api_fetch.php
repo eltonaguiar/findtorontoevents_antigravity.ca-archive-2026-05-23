@@ -1,0 +1,385 @@
+<?php
+/**
+ * The Odds API (v4) — shared HTTP and fetch helpers for live-monitor sports.
+ * Use this instead of raw file_get_contents so transient TLS/DNS blips and
+ * allow_url_fopen quirks can fall back to cURL (when available).
+ * Optional region-taper: only runs extra HTTP attempts when the prior attempt
+ * returns no body (connection/empty failure), to reduce load on quota.
+ * PHP 5.2 compatible.
+ */
+
+/**
+ * GET a URL, preferring cURL when the extension is available.
+ * Returns response body on any HTTP code with a non-empty body (callers parse JSON).
+ * Returns false on hard transport failure.
+ *
+ * @param string $url
+ * @return string|false
+ */
+function odds_api_http_get($url) {
+    if (function_exists('curl_init')) {
+        $ch = curl_init();
+        if ($ch) {
+            curl_setopt($ch, CURLOPT_URL, $url);
+            curl_setopt($ch, CURLOPT_RETURNTRANSFER, true);
+            curl_setopt($ch, CURLOPT_FOLLOWLOCATION, true);
+            curl_setopt($ch, CURLOPT_TIMEOUT, 25);
+            curl_setopt($ch, CURLOPT_SSL_VERIFYPEER, false);
+            curl_setopt($ch, CURLOPT_USERAGENT, 'FindTorontoEvents/1.0 (live-monitor; odds v4; findtorontoevents.ca)');
+            $resp = curl_exec($ch);
+            curl_close($ch);
+            if ($resp !== false && $resp !== '') {
+                return $resp;
+            }
+        }
+    }
+    $ctx = stream_context_create(array('http' => array(
+        'timeout' => 25,
+        'user_agent' => 'FindTorontoEvents/1.0 (live-monitor; odds v4; findtorontoevents.ca)',
+    )));
+    $r = @file_get_contents($url, false, $ctx);
+    if ($r !== false && $r !== '') {
+        return $r;
+    }
+    return false;
+}
+
+/**
+ * Build candidate Odds /odds/ URLs: full regions, then us+us2, then us.
+ * Stops on first non-empty response.
+ *
+ * @param string $sk Odds API sport key (e.g. basketball_nba)
+ * @param string $apiKey
+ * @return array with keys: raw, url_used, candidates_tried, region_profile
+ */
+function odds_api_v4_get_odds_raw($sk, $apiKey) {
+    $out = array(
+        'raw' => false,
+        'url_used' => '',
+        'candidates_tried' => 0,
+        'region_profile' => '',
+    );
+    $apiEsc = urlencode($apiKey);
+    $path = 'https://api.the-odds-api.com/v4/sports/' . $sk . '/odds/?regions=';
+    $tail = '&markets=h2h,spreads,totals&oddsFormat=decimal&apiKey=' . $apiEsc;
+    $regionSets = array('us,us2,uk,eu', 'us,us2', 'us');
+    for ($i = 0; $i < count($regionSets); $i++) {
+        $url = $path . $regionSets[$i] . $tail;
+        $out['candidates_tried'] = $i + 1;
+        $out['url_used'] = $url;
+        $raw = odds_api_http_get($url);
+        if ($raw !== false && $raw !== '') {
+            $out['raw'] = $raw;
+            $out['region_profile'] = $regionSets[$i];
+            return $out;
+        }
+    }
+    return $out;
+}
+
+/**
+ * Same as odds_api_v4_get_odds_raw but retries with multiple API keys.
+ *
+ * @param string $sk
+ * @param array $apiKeys
+ * @return array
+ */
+function odds_api_v4_get_odds_raw_multi_key($sk, $apiKeys) {
+    $out = array(
+        'raw' => false,
+        'url_used' => '',
+        'candidates_tried' => 0,
+        'region_profile' => '',
+        'key_index_used' => -1,
+    );
+    for ($ki = 0; $ki < count($apiKeys); $ki++) {
+        $k = isset($apiKeys[$ki]) ? trim($apiKeys[$ki]) : '';
+        if ($k === '') {
+            continue;
+        }
+        $res = odds_api_v4_get_odds_raw($sk, $k);
+        $out['candidates_tried'] += intval($res['candidates_tried']);
+        if ($res['raw'] !== false && $res['raw'] !== '') {
+            $res['key_index_used'] = $ki;
+            $res['candidates_tried'] = $out['candidates_tried'];
+            return $res;
+        }
+        $out['url_used'] = $res['url_used'];
+    }
+    return $out;
+}
+
+function odds_api_espn_sport_path($sk) {
+    if ($sk === 'basketball_nba') {
+        return 'basketball/nba';
+    }
+    if ($sk === 'basketball_ncaab') {
+        return 'basketball/mens-college-basketball';
+    }
+    if ($sk === 'icehockey_nhl') {
+        return 'hockey/nhl';
+    }
+    if ($sk === 'americanfootball_nfl') {
+        return 'football/nfl';
+    }
+    if ($sk === 'americanfootball_ncaaf') {
+        return 'football/college-football';
+    }
+    if ($sk === 'baseball_mlb') {
+        return 'baseball/mlb';
+    }
+    if ($sk === 'soccer_usa_mls') {
+        return 'soccer/usa.1';
+    }
+    if ($sk === 'americanfootball_cfl') {
+        return 'football/cfl';
+    }
+    return '';
+}
+
+function odds_api_american_to_decimal($v) {
+    $a = floatval($v);
+    if ($a === 0.0) {
+        return 0;
+    }
+    if ($a > 0) {
+        return round(1.0 + ($a / 100.0), 4);
+    }
+    return round(1.0 + (100.0 / abs($a)), 4);
+}
+
+function odds_api_events_from_espn($sk, &$urlUsed, &$error) {
+    $path = odds_api_espn_sport_path($sk);
+    if ($path === '') {
+        $error = 'espn_unsupported_sport';
+        return array();
+    }
+    $url = 'https://site.api.espn.com/apis/site/v2/sports/' . $path . '/scoreboard';
+    $urlUsed = $url;
+    $raw = odds_api_http_get($url);
+    if ($raw === false || $raw === '') {
+        $error = 'espn_http_fail';
+        return array();
+    }
+    $json = json_decode($raw, true);
+    if (!is_array($json) || !isset($json['events']) || !is_array($json['events'])) {
+        $error = 'espn_json_fail';
+        return array();
+    }
+
+    $events = array();
+    for ($i = 0; $i < count($json['events']); $i++) {
+        $ev = $json['events'][$i];
+        $competition = (isset($ev['competitions'][0]) && is_array($ev['competitions'][0])) ? $ev['competitions'][0] : array();
+        $competitors = isset($competition['competitors']) ? $competition['competitors'] : array();
+
+        $homeTeam = '';
+        $awayTeam = '';
+        for ($c = 0; $c < count($competitors); $c++) {
+            $side = isset($competitors[$c]['homeAway']) ? $competitors[$c]['homeAway'] : '';
+            $name = isset($competitors[$c]['team']['displayName']) ? $competitors[$c]['team']['displayName'] : '';
+            if ($side === 'home') {
+                $homeTeam = $name;
+            } else if ($side === 'away') {
+                $awayTeam = $name;
+            }
+        }
+        if ($homeTeam === '' || $awayTeam === '') {
+            continue;
+        }
+
+        $odds0 = (isset($ev['odds'][0]) && is_array($ev['odds'][0])) ? $ev['odds'][0] : array();
+        $h2h = array();
+        if (isset($odds0['homeTeamOdds']) && isset($odds0['awayTeamOdds'])) {
+            $homeDec = odds_api_american_to_decimal($odds0['homeTeamOdds']);
+            $awayDec = odds_api_american_to_decimal($odds0['awayTeamOdds']);
+            if ($homeDec > 0 && $awayDec > 0) {
+                $h2h[] = array('name' => $homeTeam, 'price' => $homeDec);
+                $h2h[] = array('name' => $awayTeam, 'price' => $awayDec);
+            }
+        }
+
+        $markets = array();
+        if (count($h2h) > 0) {
+            $markets[] = array('key' => 'h2h', 'outcomes' => $h2h);
+        }
+        if (isset($odds0['spread']) && $odds0['spread'] !== null && is_numeric($odds0['spread'])) {
+            $sp = floatval($odds0['spread']);
+            $markets[] = array('key' => 'spreads', 'outcomes' => array(
+                array('name' => $homeTeam, 'price' => 1.91, 'point' => -$sp),
+                array('name' => $awayTeam, 'price' => 1.91, 'point' => $sp),
+            ));
+        }
+        if (isset($odds0['overUnder']) && $odds0['overUnder'] !== null && is_numeric($odds0['overUnder'])) {
+            $ou = floatval($odds0['overUnder']);
+            $markets[] = array('key' => 'totals', 'outcomes' => array(
+                array('name' => 'Over', 'price' => 1.91, 'point' => $ou),
+                array('name' => 'Under', 'price' => 1.91, 'point' => $ou),
+            ));
+        }
+        if (count($markets) === 0) {
+            continue;
+        }
+
+        $events[] = array(
+            'id' => 'espn_' . (isset($ev['id']) ? $ev['id'] : md5($homeTeam . '_' . $awayTeam . '_' . $sk)),
+            'home_team' => $homeTeam,
+            'away_team' => $awayTeam,
+            'commence_time' => isset($ev['date']) ? $ev['date'] : gmdate('c'),
+            'bookmakers' => array(array(
+                'key' => 'espn_api',
+                'title' => 'ESPN API',
+                'markets' => $markets,
+            )),
+        );
+    }
+
+    if (count($events) === 0) {
+        $error = 'espn_no_odds';
+    }
+    return $events;
+}
+
+function odds_api_events_from_nba_model(&$urlUsed, &$error) {
+    $script = dirname(__FILE__) . '/../nba_odds_scraper.py';
+    if (!file_exists($script)) {
+        $error = 'nba_script_missing';
+        return array();
+    }
+    $urlUsed = 'local_python_script';
+
+    $cmd = 'python ' . escapeshellarg($script) . ' --predict 2>&1';
+    $raw = @shell_exec($cmd);
+    if ($raw === null || $raw === '') {
+        $cmd2 = 'python3 ' . escapeshellarg($script) . ' --predict 2>&1';
+        $raw = @shell_exec($cmd2);
+    }
+    if ($raw === null || $raw === '') {
+        $error = 'nba_script_fail';
+        return array();
+    }
+
+    $json = json_decode($raw, true);
+    if (!is_array($json) || !isset($json['predictions']) || !is_array($json['predictions'])) {
+        $error = 'nba_script_json_fail';
+        return array();
+    }
+
+    $events = array();
+    for ($i = 0; $i < count($json['predictions']); $i++) {
+        $p = $json['predictions'][$i];
+        $homeTeam = isset($p['home_team']) ? $p['home_team'] : '';
+        $awayTeam = isset($p['away_team']) ? $p['away_team'] : '';
+        $homeMl = isset($p['odds']['home_ml']) ? $p['odds']['home_ml'] : null;
+        $awayMl = isset($p['odds']['away_ml']) ? $p['odds']['away_ml'] : null;
+        $homeDec = ($homeMl !== null) ? odds_api_american_to_decimal($homeMl) : 0;
+        $awayDec = ($awayMl !== null) ? odds_api_american_to_decimal($awayMl) : 0;
+        if ($homeTeam === '' || $awayTeam === '' || $homeDec <= 0 || $awayDec <= 0) {
+            continue;
+        }
+        $events[] = array(
+            'id' => 'nba_model_' . (isset($p['game_id']) ? $p['game_id'] : md5($homeTeam . '_' . $awayTeam)),
+            'home_team' => $homeTeam,
+            'away_team' => $awayTeam,
+            'commence_time' => isset($p['date']) ? $p['date'] : gmdate('c'),
+            'bookmakers' => array(array(
+                'key' => 'nba_model_fallback',
+                'title' => 'NBA Model Fallback',
+                'markets' => array(array(
+                    'key' => 'h2h',
+                    'outcomes' => array(
+                        array('name' => $homeTeam, 'price' => $homeDec),
+                        array('name' => $awayTeam, 'price' => $awayDec),
+                    ),
+                )),
+            )),
+        );
+    }
+
+    if (count($events) === 0) {
+        $error = 'nba_script_no_events';
+    }
+    return $events;
+}
+
+/**
+ * Unified failover chain for odds events:
+ * 1) The Odds API (primary + optional secondary key)
+ * 2) ESPN scoreboard API
+ * 3) NBA model fallback (NBA only)
+ *
+ * @param string $sk
+ * @param string $primaryApiKey
+ * @param string $secondaryApiKey
+ * @return array
+ */
+function odds_api_get_events_with_failover($sk, $primaryApiKey, $secondaryApiKey) {
+    $out = array(
+        'events' => array(),
+        'source' => 'none',
+        'url_used' => '',
+        'candidates_tried' => 0,
+        'region_profile' => '',
+        'credits_charged' => false,
+        'errors' => array(),
+    );
+
+    $keys = array();
+    if (trim($primaryApiKey) !== '') {
+        $keys[] = $primaryApiKey;
+    }
+    if (trim($secondaryApiKey) !== '' && $secondaryApiKey !== $primaryApiKey) {
+        $keys[] = $secondaryApiKey;
+    }
+
+    if (count($keys) > 0) {
+        $rawRes = odds_api_v4_get_odds_raw_multi_key($sk, $keys);
+        $out['url_used'] = isset($rawRes['url_used']) ? $rawRes['url_used'] : '';
+        $out['candidates_tried'] = isset($rawRes['candidates_tried']) ? intval($rawRes['candidates_tried']) : 0;
+        $out['region_profile'] = isset($rawRes['region_profile']) ? $rawRes['region_profile'] : '';
+        if ($rawRes['raw'] !== false && $rawRes['raw'] !== '') {
+            $data = json_decode($rawRes['raw'], true);
+            if (is_array($data) && count($data) > 0) {
+                $out['events'] = $data;
+                $out['source'] = 'the_odds_api';
+                $out['credits_charged'] = true;
+                return $out;
+            }
+            $out['errors'][] = 'the_odds_no_events';
+        } else {
+            $out['errors'][] = 'the_odds_http_fail';
+        }
+    } else {
+        $out['errors'][] = 'the_odds_key_missing';
+    }
+
+    $espnUrl = '';
+    $espnErr = '';
+    $espnEvents = odds_api_events_from_espn($sk, $espnUrl, $espnErr);
+    if (count($espnEvents) > 0) {
+        $out['events'] = $espnEvents;
+        $out['source'] = 'espn_scoreboard_api';
+        $out['url_used'] = $espnUrl;
+        return $out;
+    }
+    if ($espnErr !== '') {
+        $out['errors'][] = $espnErr;
+    }
+
+    if ($sk === 'basketball_nba') {
+        $nbaUrl = '';
+        $nbaErr = '';
+        $nbaEvents = odds_api_events_from_nba_model($nbaUrl, $nbaErr);
+        if (count($nbaEvents) > 0) {
+            $out['events'] = $nbaEvents;
+            $out['source'] = 'nba_model_fallback';
+            $out['url_used'] = $nbaUrl;
+            return $out;
+        }
+        if ($nbaErr !== '') {
+            $out['errors'][] = $nbaErr;
+        }
+    }
+
+    return $out;
+}

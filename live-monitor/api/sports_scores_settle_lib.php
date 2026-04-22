@@ -4,6 +4,7 @@
  * Shared by sports_bets.php (settle_by_scores) and sports_picks.php (settle_picks).
  * PHP 5.2 compatible.
  */
+require_once dirname(__FILE__) . '/odds_api_fetch.php';
 
 /**
  * @param array $games decoded JSON array from /scores
@@ -61,7 +62,7 @@ function sports_scores_map_from_games_array($games) {
 function sports_scores_fetch_score_map($sport, $apiKey, $daysFrom, &$creditsUsed) {
     $creditsUsed += 2;
     $scoresUrl = 'https://api.the-odds-api.com/v4/sports/' . urlencode($sport) . '/scores/?daysFrom=' . intval($daysFrom) . '&apiKey=' . urlencode($apiKey);
-    $raw = @file_get_contents($scoresUrl);
+    $raw = odds_api_http_get($scoresUrl);
     if ($raw === false) {
         return null;
     }
