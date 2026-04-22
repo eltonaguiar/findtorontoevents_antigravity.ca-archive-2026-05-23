@@ -1,0 +1,128 @@
+{
+  "generated_at_utc": "2026-04-22T00:54:06Z",
+  "repo_root": "E:/findtorontoevents_antigravity.ca",
+  "summary": {
+    "integrated": 6,
+    "referenced_only": 3,
+    "missing": 1
+  },
+  "stacks": [
+    {
+      "stack": "OpenBB",
+      "status": "integrated",
+      "python_pkg_installed": false,
+      "evidence_found": [
+        "tools/migrate_to_openbb.py"
+      ],
+      "integrated_found": [
+        "data_providers/openbb_provider.py"
+      ],
+      "next_step": "Wire OpenBB fundamentals/news snapshots into feature_store or ML feature builders."
+    },
+    {
+      "stack": "Freqtrade",
+      "status": "integrated",
+      "python_pkg_installed": null,
+      "evidence_found": [
+        "alpha_engine/incubator_strategies.py"
+      ],
+      "integrated_found": [
+        "tools/platform_signal_exports.py",
+        "tools/data/platform_exports/freqtrade_pairlist.json"
+      ],
+      "next_step": "Add optional Freqtrade webhook sink for live paper validation."
+    },
+    {
+      "stack": "Hummingbot",
+      "status": "integrated",
+      "python_pkg_installed": null,
+      "evidence_found": [
+        "alpha_engine/nextgen_strategies.py",
+        "battleground/incubator/strategies/oi_divergence_liquidation_v1.py"
+      ],
+      "integrated_found": [
+        "tools/platform_signal_exports.py",
+        "tools/data/platform_exports/hummingbot_candidates.json"
+      ],
+      "next_step": "Map controller configs or Hummingbot API orchestration on top of hummingbot_candidates.json."
+    },
+    {
+      "stack": "FinGPT",
+      "status": "referenced_only",
+      "python_pkg_installed": null,
+      "evidence_found": [
+        "CRYPTO_ML_WORLDCLASS_RESEARCH/FINAL_SYNTHESIS_REPORT.md"
+      ],
+      "integrated_found": [],
+      "next_step": "Add sentiment feature ingestion contract (headline -> score -> model feature)."
+    },
+    {
+      "stack": "NautilusTrader",
+      "status": "referenced_only",
+      "python_pkg_installed": false,
+      "evidence_found": [
+        "CRYPTO_ML_WORLDCLASS_RESEARCH/researchers_001_030/researcher_022_findings.md"
+      ],
+      "integrated_found": [],
+      "next_step": "Add one paper strategy adapter for BTCUSDT as a migration pilot."
+    },
+    {
+      "stack": "QuantConnect LEAN",
+      "status": "integrated",
+      "python_pkg_installed": null,
+      "evidence_found": [
+        "alpha_engine/community_strategies.py",
+        "alpha_engine/triple_rsi_orb.py"
+      ],
+      "integrated_found": [
+        "tools/platform_signal_exports.py",
+        "tools/data/platform_exports/lean_insights_seed.csv"
+      ],
+      "next_step": "Build LEAN custom data reader for lean_insights_seed.csv and verify insight parity."
+    },
+    {
+      "stack": "Jesse",
+      "status": "integrated",
+      "python_pkg_installed": false,
+      "evidence_found": [
+        "CRYPTO_ML_WORLDCLASS_RESEARCH/researchers_001_030/researcher_022_findings.md"
+      ],
+      "integrated_found": [
+        "tools/platform_signal_exports.py",
+        "tools/data/platform_exports/jesse_routes.json"
+      ],
+      "next_step": "Add a Jesse strategy class bridge reading exported symbols plus local signal file."
+    },
+    {
+      "stack": "vectorbt",
+      "status": "integrated",
+      "python_pkg_installed": false,
+      "evidence_found": [
+        "alpha_engine/vectorized_backtest.py"
+      ],
+      "integrated_found": [
+        "tools/vectorbt_signal_bridge.py"
+      ],
+      "next_step": "Pipe model outputs into vectorbt bridge for parameter sweeps in CI."
+    },
+    {
+      "stack": "FinRL",
+      "status": "referenced_only",
+      "python_pkg_installed": false,
+      "evidence_found": [
+        "alpha_engine/data/ml_integration_report.md",
+        "CRYPTO_ML_WORLDCLASS_RESEARCH/researchers_001_030/researcher_022_findings.md"
+      ],
+      "integrated_found": [],
+      "next_step": "Use FinRL only for offline allocation experiments; keep signal classification in current stack."
+    },
+    {
+      "stack": "AlphaCartel",
+      "status": "missing",
+      "python_pkg_installed": null,
+      "evidence_found": [],
+      "integrated_found": [],
+      "next_step": "Define AlphaCartel interface contract first (feeds, scoring, execution hooks), then add adapter."
+    }
+  ]
+}
