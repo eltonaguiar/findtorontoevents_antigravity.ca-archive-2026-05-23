@@ -1,29 +1,29 @@
 {
-  "generated_at": "2026-04-22T10:40:19.960692+00:00",
+  "generated_at": "2026-04-22T12:00:03.654993+00:00",
   "metrics": {
-    "total_non_crypto": 71,
-    "flagged_count": 2,
-    "pass_count": 69,
-    "pass_rate": 97.2,
-    "avg_confidence": 0.664,
-    "avg_risk_reward": 1.41,
+    "total_non_crypto": 66,
+    "flagged_count": 4,
+    "pass_count": 62,
+    "pass_rate": 93.9,
+    "avg_confidence": 0.657,
+    "avg_risk_reward": 1.43,
     "direction_balance": {
-      "long": 36,
-      "short": 35,
-      "ratio": "36L/35S",
-      "pct_long": 50.7
+      "long": 37,
+      "short": 29,
+      "ratio": "37L/29S",
+      "pct_long": 56.1
     },
     "freshness_hours": 0.0,
     "coverage": {
-      "forex": 37,
+      "forex": 32,
       "stocks": 3,
-      "commodity": 17,
-      "equity": 14
+      "equity": 14,
+      "commodity": 17
     }
   },
   "flagged_picks": [
     {
-      "id": "multi_asset_cot_positioning::CL=F::2026-04-22_1039",
+      "id": "multi_asset_cot_positioning::CL=F::2026-04-22_1159",
       "symbol": "CL=F",
       "category": "commodity",
       "strategy": "cot_positioning",
@@ -34,13 +34,36 @@
       ]
     },
     {
-      "id": "multi_asset_futures_bb_mean_reversion::CT=F::2026-04-22_1039",
+      "id": "multi_asset_futures_bb_mean_reversion::CT=F::2026-04-22_1159",
       "symbol": "CT=F",
       "category": "commodity",
       "strategy": "futures_bb_mean_reversion",
       "direction": "SHORT",
       "issues": [
         "confidence 0.12 < 0.50 minimum"
+      ]
+    },
+    {
+      "id": "multi_asset_forex_rsi2_mean_reversion::EURGBP=X::2026-04-21_2320",
+      "symbol": "EURGBP=X",
+      "category": "forex",
+      "strategy": "forex_rsi2_mean_reversion",
+      "direction": "LONG",
+      "issues": [
+        "LONG but TP (0.06833357) <= entry (0.86931)",
+        "confidence 0.40 < 0.50 minimum",
+        "TP distance 92.1% exceeds forex max 5.0%",
+        "SL distance 86.1% exceeds forex max 3.0%"
+      ]
+    },
+    {
+      "id": "multi_asset_forex_rsi2_mean_reversion::EURGBP=X::2026-04-22_1039",
+      "symbol": "EURGBP=X",
+      "category": "forex",
+      "strategy": "forex_rsi2_mean_reversion",
+      "direction": "LONG",
+      "issues": [
+        "confidence 0.40 < 0.50 minimum"
       ]
     }
   ],
@@ -72,7 +95,7 @@
   },
   "multi_asset_mirror": {
     "path": "/home/runner/work/findtorontoevents_antigravity.ca/findtorontoevents_antigravity.ca/multi_asset/data/active_picks.json",
-    "total_picks": 53,
+    "total_picks": 50,
     "commodity_class_count": 17
   }
 }
