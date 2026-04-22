@@ -54,6 +54,18 @@ def test_detect_drift_constant_distributions_safe():
     assert sev == SEVERITY_NONE
 
 
+def test_detect_drift_raises_on_non_numeric_recent():
+    historical = [0.01] * 50
+    with pytest.raises(ValueError, match="recent"):
+        detect_simple_drift(["not", "a", "number"], historical)  # type: ignore
+
+
+def test_detect_drift_raises_on_non_numeric_historical():
+    recent = [0.01] * 50
+    with pytest.raises(ValueError, match="historical"):
+        detect_simple_drift(recent, [0.01, "bad", 0.02])  # type: ignore
+
+
 def test_severity_at_least_ordering():
     assert severity_at_least(SEVERITY_URGENT, SEVERITY_RETRAIN)
     assert severity_at_least(SEVERITY_RETRAIN, SEVERITY_MONITOR)

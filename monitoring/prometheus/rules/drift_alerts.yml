@@ -1,0 +1,120 @@
+# monitoring/prometheus/rules/drift_alerts.yml
+groups:
+  - name: drift_detection_alerts
+    rules:
+      # Drift detected in crypto features
+      - alert: CryptoFeatureDrift
+        expr: drift_score{asset_class="crypto"} > 0.08
+        for: 5m
+        labels:
+          severity: warning
+          asset_class: crypto
+        annotations:
+          summary: "Feature drift detected in CRYPTO"
+          description: "Drift score {{ $value }} exceeds threshold 0.08 for crypto features"
+
+      # Drift detected in FX features
+      - alert: FXFeatureDrift
+        expr: drift_score{asset_class="fx"} > 0.03
+        for: 5m
+        labels:
+          severity: warning
+          asset_class: fx
+        annotations:
+          summary: "Feature drift detected in FX"
+          description: "Drift score {{ $value }} exceeds threshold 0.03 for FX features"
+
+      # Drift detected in equities
+      - alert: EquitiesFeatureDrift
+        expr: drift_score{asset_class="equities"} > 0.05
+        for: 5m
+        labels:
+          severity: warning
+          asset_class: equities
+        annotations:
+          summary: "Feature drift detected in EQUITIES"
+          description: "Drift score {{ $value }} exceeds threshold 0.05 for equity features"
+
+      # Critical drift - triggers retraining
+      - alert: CriticalDriftDetected
+        expr: drift_score > 0.15
+        for: 2m
+        labels:
+          severity: critical
+        annotations:
+          summary: "CRITICAL: Feature drift requires immediate retraining"
+          description: "Drift score {{ $value }} on {{ $labels.asset_class }} requires model retraining"
+          action: "Trigger automatic retraining pipeline"
+
+      # Model performance degradation
+      - alert: ModelPerformanceDegradation
+        expr: |
+          (
+            model_sharpe_ratio < 0.5
+            or
+            model_information_ratio < 0.3
+          )
+        for: 10m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Model performance degradation detected"
+          description: "Sharpe {{ $value }} below threshold on {{ $labels.model_version }}"
+
+      # Feature staleness
+      - alert: FeatureStaleness
+        expr: time() - feature_last_update_timestamp > 300
+        for: 1m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Feature data is stale"
+          description: "No feature updates for 5+ minutes"
+
+      # High latency in drift detection
+      - alert: DriftDetectionLatency
+        expr: histogram_quantile(0.95, rate(drift_detection_duration_seconds_bucket[5m])) > 1.0
+        for: 2m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Drift detection latency is high"
+          description: "95th percentile latency > 1 second"
+
+      # Data ingestion lag
+      - alert: DataIngestionLag
+        expr: kafka_consumer_lag > 1000
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Kafka consumer lag is high"
+          description: "Lag of {{ $value }} messages on {{ $labels.topic }}"
+
+      # Service health checks
+      - alert: DriftDetectorDown
+        expr: up{job="drift-detector"} == 0
+        for: 1m
+        labels:
+          severity: critical
+        annotations:
+          summary: "Drift detection service is DOWN"
+          description: "Drift detector has been down for 1 minute"
+
+      - alert: FeatureEngineDown
+        expr: up{job="feature-engine"} == 0
+        for: 1m
+        labels:
+          severity: critical
+        annotations:
+          summary: "Feature engine is DOWN"
+
+      # Retraining job failure
+      - alert: RetrainingJobFailed
+        expr: increase(retraining_job_failures_total[1h]) > 0
+        for: 0m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Model retraining job failed"
+          description: "Retraining pipeline failed for {{ $labels.asset_class }}"

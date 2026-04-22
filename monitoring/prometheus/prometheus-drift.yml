@@ -1,0 +1,66 @@
+# monitoring/prometheus/prometheus-drift.yml
+global:
+  scrape_interval: 15s
+  evaluation_interval: 15s
+
+rule_files:
+  - "drift_alerts.yml"
+
+alerting:
+  alertmanagers:
+    - static_configs:
+        - targets: ['alertmanager:9093']
+
+scrape_configs:
+  # Drift detection service metrics
+  - job_name: 'drift-detector'
+    static_configs:
+      - targets: ['drift-detection:8000']
+    metrics_path: /metrics
+
+  # Feature engine metrics
+  - job_name: 'feature-engine'
+    static_configs:
+      - targets: ['feature-engine:8000']
+
+  # Data ingestion metrics
+  - job_name: 'data-ingestion'
+    static_configs:
+      - targets: ['data-ingestion:8000']
+
+  # Pushgateway for batch jobs
+  - job_name: 'pushgateway'
+    static_configs:
+      - targets: ['pushgateway:9091']
+
+  # Kafka metrics (via JMX exporter if enabled)
+  - job_name: 'kafka'
+    static_configs:
+      - targets: ['kafka:9999']
+    relabel_configs:
+      - source_labels: [__address__]
+        regex: '.*:9999'
+        target_label: __address__
+        replacement: 'kafka:9999'
+
+  # TimescaleDB metrics (if pg_exporter enabled)
+  - job_name: 'timescaledb'
+    static_configs:
+      - targets: ['timescaledb:9187']
+
+  # MinIO metrics
+  - job_name: 'minio'
+    static_configs:
+      - targets: ['minio:9000']
+    metrics_path: /minio/prometheus/metrics
+
+  # Prefect metrics
+  - job_name: 'prefect'
+    static_configs:
+      - targets: ['prefect-server:4200']
+
+  # MLflow metrics
+  - job_name: 'mlflow'
+    static_configs:
+      - targets: ['mlflow:5000']
+    metrics_path: /metrics
