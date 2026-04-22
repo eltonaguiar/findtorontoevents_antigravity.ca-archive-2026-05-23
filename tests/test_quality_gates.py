@@ -112,6 +112,7 @@ def test_active_gate_blocks_large_sample_crypto_low_forward_wr() -> None:
 
 
 def test_active_gate_blocks_large_sample_non_crypto_low_forward_wr() -> None:
+    """EQUITY floor is 0.40 (see active_non_crypto_forward_wr_floor); stay below it."""
     pick = _base_pick(
         source_system="regime_terminal",
         asset_class="EQUITY",
@@ -120,11 +121,28 @@ def test_active_gate_blocks_large_sample_non_crypto_low_forward_wr() -> None:
         score=60,
         trust_score=4,
         trust_tier="WATCH",
-        strat_fwd_wr=0.419,
+        strat_fwd_wr=0.35,
         strat_fwd_trades=31,
     )
 
     assert passes_active_gate(pick) is False
+
+
+def test_active_gate_keeps_equity_marginal_forward_wr_above_class_floor() -> None:
+    """41.9% forward WR with n>=20 must remain visible — was false-positive blocked at 0.45."""
+    pick = _base_pick(
+        source_system="multi_asset_copytrader",
+        asset_class="EQUITY",
+        strategy="classic momentum",
+        symbol="AAPL",
+        score=62,
+        trust_score=5,
+        trust_tier="WATCH",
+        strat_fwd_wr=0.419,
+        strat_fwd_trades=31,
+    )
+
+    assert passes_active_gate(pick) is True
 
 
 def test_active_gate_keeps_large_sample_non_crypto_when_forward_wr_is_good() -> None:

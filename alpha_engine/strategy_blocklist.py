@@ -57,6 +57,26 @@ _RETIRED_STRATEGIES = frozenset({
     # Reference: x-post review + per-class analysis
     #   (updates/2026-04-21-x-post-repos-and-tweak-queue.md).
     "non_crypto_consensus",
+    # 2026-04-22: quan_engine_scalp retired after deep asset-class edge analysis
+    # (updates/2026-04-22-deep-asset-class-edge-analysis.md).
+    # n=4741 closed picks, 29.7% WR, -810.12% cumulative PnL. Single largest
+    # alpha destroyer in the entire closed ledger. Already blacklisted in
+    # config.py, scanner.py, smart_picks_engine.py, auto_tuner.py, etc. but
+    # was missing from the canonical _RETIRED_STRATEGIES set, allowing it to
+    # slip through code paths that only check strategy_blocklist.is_blocked_strategy().
+    "quan_engine_scalp",
+    # 2026-04-22: inverse_quan_engine_scalp is the inverse mutation of the
+    # parent quan_engine_scalp. The parent is retired (n=4741, 29.7% WR,
+    # -810% PnL). The inverse mutation inherits the same toxic signal source.
+    # Already blocked in quality_gates.py line 1075 but missing from the
+    # canonical _RETIRED_STRATEGIES. Block here for defense-in-depth.
+    "inverse_quan_engine_scalp",
+    # 2026-04-22: enhanced_ml_A_xgboost retired after deep asset-class edge analysis.
+    # 28% WR, PF 0.42, 189 picks, 0% winning days. Already in quality_gates
+    # BLOCKED_STRATEGIES and forward_degradation_tracker but NOT in the
+    # canonical blocklist. 24 active picks were leaking through code paths
+    # that only check is_blocked_strategy().
+    "enhanced_ml_A_xgboost",
 })
 
 # Composite (system, strategy) pairs that are toxic only in a specific combo.

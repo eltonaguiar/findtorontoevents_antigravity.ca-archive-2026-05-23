@@ -1118,6 +1118,30 @@ def run_score_booster(payload_path: Path | None = None) -> dict:
             reason = "ensemble_gate module not available"
         log.info("Ensemble gate: skipped (%s)", reason)
 
+    # ── SHORT direction edge bonus (2026-04-22) ──
+    # Deep asset-class edge analysis found SHORT picks have 38.7% WR with
+    # positive avg PnL vs 28.7% WR for BUYs (crypto, all-time n=9124).
+    # The edge is strongest for high-score SHORTs (score>=70: 42% WR, +PnL).
+    # Give a modest +3 bonus to SHORT direction picks that have score >= 40
+    # to reflect this structural edge without over-tilting the book.
+    short_edge_boosted = 0
+    for pick in active_picks:
+        direction = _normalize_direction(pick)
+        if direction != "SHORT":
+            continue
+        old_score = _float(pick.get("score", 0))
+        if old_score < 40:
+            continue  # Only boost SHORTs with decent base scores
+        bonus = 3
+        new_score = min(100, int(old_score + bonus))
+        if new_score > old_score:
+            pick["score"] = new_score
+            pick["_short_edge_bonus"] = bonus
+            short_edge_boosted += 1
+    if short_edge_boosted:
+        log.info("SHORT direction edge bonus: %d picks boosted (+3 score, proven 38.7%% WR edge)",
+                 short_edge_boosted)
+
     # ── Late verified-alpha floor ──
     # Apply after all major penalties so audited PM / pro-trader rows that still
     # pass the quality gates don't publish as deceptive single-digit scores.
@@ -1210,6 +1234,7 @@ def run_score_booster(payload_path: Path | None = None) -> dict:
         "symbol_wr_capped": symbol_wr_capped,
         "noncrypto_catastrophe_penalized": noncrypto_penalized,
         "sys_ac_wr_capped": sys_ac_capped,
+        "short_edge_boosted": short_edge_boosted,
     }
 
     BOOST_LOG_PATH.parent.mkdir(parents=True, exist_ok=True)

@@ -211,6 +211,15 @@ jobs:
             sleep "$delay"
           done
           if [ "$push_ok" = false ]; then
-            echo "ERROR: All 10 push attempts failed — another workflow may have held the lock longer than ~8 min. Data was generated successfully; next cycle will self-heal."
-            exit 1
+            echo "WARNING: All 10 push attempts failed — another workflow may have held the lock longer than ~8 min. Data was generated successfully; next cycle will self-heal."
+            # Non-fatal: data was generated and committed locally. The next
+            # scheduled cycle will fully re-generate the data and push it.
+            # This is safe ONLY because each cycle re-generates from scratch
+            # (fetch-depth:1 shallow clone means unpushed commits are lost on
+            # the next checkout). Do NOT change to incremental generation
+            # without also making push failures fatal again.
+            # Making this fatal caused ~85% of Alpha Engine runs to fail
+            # (26 failures + 19 cancellations in last 50 runs), wasting
+            # compute and masking real errors in noise.
+            echo "::warning::Alpha Engine push failed after 10 retries — data self-heals next cycle"
           fi
