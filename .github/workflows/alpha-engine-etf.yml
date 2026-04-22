@@ -1,0 +1,55 @@
+name: ALPHA ENGINE - ETF Emitter
+
+on:
+  schedule:
+    # Run every 6 hours at :05
+    - cron: '5 */6 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  emit-etf-picks:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v6
+        with:
+          token: ${{ secrets.GH_PAT || github.token }}
+
+      - name: Set up Python
+        uses: actions/setup-python@v6
+        with:
+          python-version: '3.11'
+          cache: 'pip'
+
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install yfinance pandas numpy
+
+      - name: Run ETF emitter
+        env:
+          PYTHONPATH: ${{ github.workspace }}
+        run: |
+          python tools/etf_emitter_spike.py
+          # Move draft to final location
+          cp alpha_engine/data/active_picks_etf_draft.json alpha_engine/data/active_picks_etf.json
+
+      - name: Commit ETF picks
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          
+          git add alpha_engine/data/active_picks_etf.json
+          
+          if git diff --cached --quiet; then
+            echo "No changes to commit"
+          else
+            git commit -m "Add ETF picks from emitter [skip ci]"
+            git remote set-url origin "https://x-access-token:${{ secrets.GH_PAT || github.token }}@github.com/${{ github.repository }}.git"
+            git push
+          fi
