@@ -31,7 +31,7 @@ from PIL import ImageGrab
 # ── Configuration ────────────────────────────────────────────────────────────
 
 SCREEN_WIDTH, SCREEN_HEIGHT = pyautogui.size()
-MODEL = "claude-sonnet-4-6"  # sonnet is faster + cheaper for computer use loops
+MODEL = "claude-sonnet-4-20250514"  # vision-capable sonnet, faster + cheaper for computer use
 BETA_FLAG = "computer-use-2025-11-24"
 TOOL_VERSION = "computer_20251124"
 MAX_ITERATIONS = 60  # max agentic loop steps
@@ -43,6 +43,7 @@ pyautogui.PAUSE = 0.3  # small delay between actions
 
 
 # ── Screenshot ───────────────────────────────────────────────────────────────
+
 
 def take_screenshot() -> str:
     """Capture screen, resize to fit Claude's expected resolution, return base64."""
@@ -58,10 +59,15 @@ def take_screenshot() -> str:
 
     buf = io.BytesIO()
     img.save(buf, format="PNG", optimize=True)
-    return base64.standard_b64encode(buf.getvalue()).decode("utf-8"), img.width, img.height
+    return (
+        base64.standard_b64encode(buf.getvalue()).decode("utf-8"),
+        img.width,
+        img.height,
+    )
 
 
 # ── Execute Computer Actions ─────────────────────────────────────────────────
+
 
 def execute_computer_action(action: str, params: dict, scale_x: float, scale_y: float):
     """Translate Claude's computer use actions into pyautogui calls."""
@@ -129,6 +135,7 @@ def execute_computer_action(action: str, params: dict, scale_x: float, scale_y: 
         print(f" '{text[:50]}{'...' if len(text) > 50 else ''}'")
         # Use pyperclip for reliability with special chars
         import pyperclip
+
         pyperclip.copy(text)
         pyautogui.hotkey("ctrl", "v")
         time.sleep(0.1)
@@ -177,6 +184,7 @@ def execute_computer_action(action: str, params: dict, scale_x: float, scale_y: 
 
 
 # ── Agent Loop ───────────────────────────────────────────────────────────────
+
 
 def run_computer_use_agent(task: str):
     """Main agentic loop: Claude sees screen -> requests actions -> we execute -> repeat."""
@@ -255,9 +263,9 @@ STRATEGY CREATION APPROACH:
     ]
 
     for iteration in range(1, MAX_ITERATIONS + 1):
-        print(f"\n{'='*60}")
+        print(f"\n{'=' * 60}")
         print(f"Step {iteration}/{MAX_ITERATIONS}")
-        print(f"{'='*60}")
+        print(f"{'=' * 60}")
 
         # Retry with backoff for rate limits
         response = None
@@ -274,7 +282,9 @@ STRATEGY CREATION APPROACH:
                 break
             except anthropic.RateLimitError as e:
                 wait_time = 30 * (attempt + 1)
-                print(f"Rate limited, waiting {wait_time}s (attempt {attempt+1}/5)...")
+                print(
+                    f"Rate limited, waiting {wait_time}s (attempt {attempt + 1}/5)..."
+                )
                 time.sleep(wait_time)
             except anthropic.APIError as e:
                 print(f"API Error: {e}")
@@ -297,27 +307,40 @@ STRATEGY CREATION APPROACH:
 
                 # If Claude is asking user to do something, pause
                 lower = block.text.lower()
-                if any(phrase in lower for phrase in [
-                    "please log in", "log in", "sign in", "enter your",
-                    "waiting for you", "please click", "your turn"
-                ]):
+                if any(
+                    phrase in lower
+                    for phrase in [
+                        "please log in",
+                        "log in",
+                        "sign in",
+                        "enter your",
+                        "waiting for you",
+                        "please click",
+                        "your turn",
+                    ]
+                ):
                     input("\n⏸️  Press ENTER when you're done with your part...")
                     # Take fresh screenshot after user action
                     screenshot_b64, _, _ = take_screenshot()
-                    messages.append({
-                        "role": "user",
-                        "content": [
-                            {"type": "text", "text": "I'm done. Here's the current screen:"},
-                            {
-                                "type": "image",
-                                "source": {
-                                    "type": "base64",
-                                    "media_type": "image/png",
-                                    "data": screenshot_b64,
+                    messages.append(
+                        {
+                            "role": "user",
+                            "content": [
+                                {
+                                    "type": "text",
+                                    "text": "I'm done. Here's the current screen:",
                                 },
-                            },
-                        ],
-                    })
+                                {
+                                    "type": "image",
+                                    "source": {
+                                        "type": "base64",
+                                        "media_type": "image/png",
+                                        "data": screenshot_b64,
+                                    },
+                                },
+                            ],
+                        }
+                    )
 
             elif block.type == "tool_use":
                 tool_name = block.name
@@ -331,20 +354,22 @@ STRATEGY CREATION APPROACH:
                 time.sleep(0.5)  # let the screen settle
                 screenshot_b64, _, _ = take_screenshot()
 
-                tool_results.append({
-                    "type": "tool_result",
-                    "tool_use_id": block.id,
-                    "content": [
-                        {
-                            "type": "image",
-                            "source": {
-                                "type": "base64",
-                                "media_type": "image/png",
-                                "data": screenshot_b64,
-                            },
-                        }
-                    ],
-                })
+                tool_results.append(
+                    {
+                        "type": "tool_result",
+                        "tool_use_id": block.id,
+                        "content": [
+                            {
+                                "type": "image",
+                                "source": {
+                                    "type": "base64",
+                                    "media_type": "image/png",
+                                    "data": screenshot_b64,
+                                },
+                            }
+                        ],
+                    }
+                )
 
         # If no tools were called and there was text, we might be done
         if not tool_results:
