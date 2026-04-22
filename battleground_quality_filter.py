@@ -17,6 +17,8 @@ from pathlib import Path
 from typing import Dict, List, Optional, Any, Tuple
 from dataclasses import dataclass
 
+from forward_metrics_compat import forward_win_rate_percent
+
 # Strategy trust tiers — sandboxed strategies still generate picks but get lower scores
 # PROVEN: Full weight in portfolio decisions (forward WR > 55%, 50+ trades)
 # SANDBOX: Generate & track picks, but 0.25x weight — needs more forward proof
@@ -424,9 +426,14 @@ class BattlegroundQualityFilter:
         for strat in strategies:
             name = strat['name']
             
-            # Get forward metrics
-            fw_sharpe = strat.get('forward_sharpe', 0) or 0
-            fw_wr = strat.get('forward_win_rate', 0) or 0
+            # Get forward metrics (nested forward_metrics + strat_fwd_wr; legacy key often empty)
+            fm = strat.get("forward_metrics") or {}
+            fw_sharpe = strat.get("forward_sharpe")
+            if fw_sharpe is None:
+                fw_sharpe = fm.get("sharpe")
+            if fw_sharpe is None:
+                fw_sharpe = 0.0
+            fw_wr = forward_win_rate_percent(strat)
             fw_trades = strat.get('forward_trades', 0) or 0
             fw_days = strat.get('forward_days', 0) or 0
             fw_pnl = strat.get('forward_pnl', 0) or 0
