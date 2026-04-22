@@ -489,13 +489,15 @@ def run():
                     "position_sizing": "strategy_clone",
                     "risk_per_trade_pct": 0.02,
                     "max_safe_leverage": min(rules.get("max_leverage", 5), 10),
-                    # Forward validation from original trader
-                    "forward_trades": expected.get("win_rate", 0) * 100,
-                    "forward_wr": expected.get("win_rate", 0),
-                    "forward_validated": expected.get("win_rate", 0) >= 0.52,
-                    # Edge & grading
-                    "elite_score": min(int(expected.get("win_rate", 0.5) * 100), 100),
-                    "elite_grade": "A" if expected.get("win_rate", 0) >= 0.70 else "B" if expected.get("win_rate", 0) >= 0.55 else "C",
+                    # Forward validation (start at zero; pipeline earns these via closed trades)
+                    # Trader's self-reported stats live in clone_expected_wr / clone_expected_pf below
+                    # so the UI can display them as unvalidated expectations, separate from pipeline truth.
+                    "forward_trades": 0,
+                    "forward_wr": 0.0,
+                    "forward_validated": False,
+                    # Edge & grading — ungraded until pipeline validates from closed trades
+                    "elite_score": 0,
+                    "elite_grade": "UNGRADED",
                     # Clone-specific metadata
                     "reason": (f"Strategy Clone of {label} | "
                               f"ExpWR:{expected.get('win_rate',0)*100:.0f}% "

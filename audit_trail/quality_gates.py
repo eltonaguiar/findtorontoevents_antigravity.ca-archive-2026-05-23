@@ -3586,6 +3586,21 @@ def passes_active_gate(pick: Dict[str, Any]) -> bool:
         logger.debug(f"Pick rejected: blocked symbol {symbol} (data quality issue)")
         return False
 
+    # ── Blocker 2 defense-in-depth (2026-04-22): hard-reject EXEMPT_FROM_SAFETY_GATES ──
+    # Per reports/HC_GATE_BLOCKER_2_PLACEHOLDER_STATS_DIAGNOSIS_2026_04_22.md,
+    # clone_hl_copy_* picks carry clone_safety_mode="EXEMPT_FROM_SAFETY_GATES"
+    # AND placeholder stats (score ≈ forward_trades ≈ forward_wr, all derived from
+    # the source whale's historical WR not the clone's own closed trades).
+    # Safety gates exist for a reason — no strategy should ever bypass them.
+    # This is restrictive-only (can't cause false negatives) and fully reversible.
+    _safety_mode = str(pick.get("clone_safety_mode", "") or "").upper()
+    if _safety_mode == "EXEMPT_FROM_SAFETY_GATES":
+        logger.debug(
+            "Pick rejected: clone_safety_mode=EXEMPT_FROM_SAFETY_GATES (%s %s)",
+            symbol, pick.get("strategy", ""),
+        )
+        return False
+
     # Block specific losing strategies per asset class (2026-04-14)
     # Per TESTING_PROTOCOL ┬º7 and docs/strategy_audits/stocks_competition_2026-04-14.md
     _strategy = str(pick.get("strategy", "") or "").strip()
