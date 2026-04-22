@@ -3838,24 +3838,28 @@ def passes_active_gate(pick: Dict[str, Any]) -> bool:
         pick["score"] = max(0, current_score - 50)
 
     # R:R sanity check — reject mathematically impossible or exploitative R:R
-    entry_price = _float(pick.get("entry_price", 0))
-    tp_price = _float(pick.get("take_profit", 0))
-    sl_price = _float(pick.get("stop_loss", 0))
-    if entry_price > 0 and tp_price > 0 and sl_price > 0:
-        risk = abs(entry_price - sl_price)
-        reward = abs(tp_price - entry_price)
-        if risk > 0:
-            rr = reward / risk
-            if rr > 20 or rr < 0.1:
-                logger.debug(
-                    "Pick rejected: insane R:R=%.2f (entry=%.4f tp=%.4f sl=%.4f) %s",
-                    rr, entry_price, tp_price, sl_price, symbol,
-                )
-                return False
+    # Gated by AUDIT_PICK_SANITY_GATE (matching pick_sanity gate behavior)
+    if _audit_pick_sanity_gate_enabled():
+        entry_price = _float(pick.get("entry_price", 0))
+        tp_price = _float(pick.get("take_profit", 0))
+        sl_price = _float(pick.get("stop_loss", 0))
+        if entry_price > 0 and tp_price > 0 and sl_price > 0:
+            risk = abs(entry_price - sl_price)
+            reward = abs(tp_price - entry_price)
+            if risk > 0:
+                rr = reward / risk
+                if rr > 20 or rr < 0.1:
+                    logger.debug(
+                        "Pick rejected: insane R:R=%.2f (entry=%.4f tp=%.4f sl=%.4f) %s",
+                        rr, entry_price, tp_price, sl_price, symbol,
+                    )
+                    return False
 
-    if not _has_valid_trade_geometry(pick):
-        logger.debug("Pick rejected: invalid crypto trade geometry")
-        return False
+    # Trade geometry check — gated by AUDIT_PICK_SANITY_GATE
+    if _audit_pick_sanity_gate_enabled():
+        if not _has_valid_trade_geometry(pick):
+            logger.debug("Pick rejected: invalid crypto trade geometry")
+            return False
 
     if (
         _audit_pick_sanity_gate_enabled()
