@@ -44,6 +44,19 @@ _RETIRED_STRATEGIES = frozenset({
     # Gemini walkthrough) + presence in every toxic consensus combo (Kimi
     # fact-check). Paper-only tier insufficient; hold-block emission.
     "st_obv_support_divergence",
+    # 2026-04-21: non_crypto_consensus retired. Per per-asset-class pick
+    # analysis 2026-04-21 (updates/per_asset_class_pick_analysis_2026-04-21.md)
+    # and cycle-8/9 perf-reviews:
+    #   FOREX: n=85 closed, WR 0.0%, cum +0.01% — the cum label makes it look
+    #   harmless but the 0% WR is unambiguous. Likely TP-at-entry / resolver
+    #   zeroing bug behind the pnl=0 pattern; whatever the cause, the
+    #   strategy is not producing differentiable signal.
+    #   System-wide: n=88 closed with the same pnl=0 pattern. Currently
+    #   generating 2 of the 3 active FOREX picks; every active FOREX pick
+    #   flags on the dashboard sanity filter.
+    # Reference: x-post review + per-class analysis
+    #   (updates/2026-04-21-x-post-repos-and-tweak-queue.md).
+    "non_crypto_consensus",
 })
 
 # Composite (system, strategy) pairs that are toxic only in a specific combo.
