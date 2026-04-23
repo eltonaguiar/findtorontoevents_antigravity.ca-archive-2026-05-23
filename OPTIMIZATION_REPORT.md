@@ -1,6 +1,6 @@
 # 🎛️ Optimization Report
 
-**Generated:** 2026-04-23T10:42:03.528970
+**Generated:** 2026-04-23T10:48:01.267204
 
 ## 📊 Overall Accuracy
 - **Total Signals:** 190
@@ -23,7 +23,7 @@
 
 ## 🔧 Recent Tweaks
 
-**2026-04-23T10:42:02**
+**2026-04-23T10:48:00**
 - TIMEFRAME_OPTIMIZATION: ADA-USD
   - Reason: Accuracy 57.1% below target, best at 4h
   - Change: default → 4h
