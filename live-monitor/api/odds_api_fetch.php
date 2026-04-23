@@ -456,6 +456,25 @@ function odds_api_bovada_sport_path($sk) {
 }
 
 /**
+ * Detect Bovada meta / prop-heading entries that leak into the catalog with
+ * non-team competitor names (e.g. "Away Goals @ Home Goals", "Yes @ No").
+ */
+function odds_api_bovada_looks_like_prop_meta($home, $away) {
+    $blocklist = array('goals', 'yes', 'no', 'over', 'under', 'odd', 'even');
+    $sides = array(strtolower(trim($home)), strtolower(trim($away)));
+    for ($i = 0; $i < count($sides); $i++) {
+        $s = $sides[$i];
+        if ($s === '') { return true; }
+        $tokens = preg_split('/\s+/', $s);
+        if (count($tokens) < 2) { return true; }
+        for ($j = 0; $j < count($tokens); $j++) {
+            if (in_array($tokens[$j], $blocklist, true)) { return true; }
+        }
+    }
+    return false;
+}
+
+/**
  * Convert Bovada American-odds string like "-120", "+110", "EVEN" to decimal.
  */
 function odds_api_bovada_american_to_decimal($v) {
@@ -516,6 +535,7 @@ function odds_api_events_from_bovada($sk, &$urlUsed, &$error) {
             if ($isHome) { $homeTeam = $name; } else { $awayTeam = $name; }
         }
         if ($homeTeam === '' || $awayTeam === '') { continue; }
+        if (odds_api_bovada_looks_like_prop_meta($homeTeam, $awayTeam)) { continue; }
 
         // ISO commence_time from ms epoch
         $startMs = isset($ev['startTime']) ? intval($ev['startTime']) : 0;
@@ -652,6 +672,160 @@ function odds_api_normalize_team_name($name) {
 }
 
 /**
+ * Action Network's public scoreboard endpoint — no auth, aggregates 6+ real books
+ * (FanDuel, BetMGM, Caesars, BetRivers, PointsBet, WynnBET, etc.) per game. This
+ * is the consensus-diversity source: ESPN (Draft Kings) + Bovada alone price
+ * similarly so the analyzer finds no edge. Action Network introduces the other
+ * major US books with genuinely different lines, enabling real value-bet detection.
+ */
+function odds_api_action_network_sport_slug($sk) {
+    if ($sk === 'basketball_nba')         { return 'nba'; }
+    if ($sk === 'icehockey_nhl')          { return 'nhl'; }
+    if ($sk === 'americanfootball_nfl')   { return 'nfl'; }
+    if ($sk === 'baseball_mlb')           { return 'mlb'; }
+    if ($sk === 'basketball_ncaab')       { return 'ncaab'; }
+    if ($sk === 'americanfootball_ncaaf') { return 'ncaaf'; }
+    return '';
+}
+
+function odds_api_action_network_book_name($bookId) {
+    $bid = intval($bookId);
+    if ($bid === 15)  { return array('key' => 'draftkings',   'title' => 'DraftKings'); }
+    if ($bid === 30)  { return array('key' => 'fanduel',      'title' => 'FanDuel'); }
+    if ($bid === 68)  { return array('key' => 'betmgm',       'title' => 'BetMGM'); }
+    if ($bid === 69)  { return array('key' => 'caesars',      'title' => 'Caesars'); }
+    if ($bid === 71)  { return array('key' => 'betrivers',    'title' => 'BetRivers'); }
+    if ($bid === 75)  { return array('key' => 'pointsbet',    'title' => 'PointsBet'); }
+    if ($bid === 76)  { return array('key' => 'wynnbet',      'title' => 'WynnBET'); }
+    if ($bid === 79)  { return array('key' => 'wynnbet',      'title' => 'WynnBET'); }
+    if ($bid === 21)  { return array('key' => 'williamhill',  'title' => 'William Hill'); }
+    if ($bid === 59)  { return array('key' => 'fanatics',     'title' => 'Fanatics'); }
+    if ($bid === 123) { return array('key' => 'unibet',       'title' => 'Unibet'); }
+    if ($bid === 972) { return array('key' => 'espnbet',      'title' => 'ESPN BET'); }
+    return array('key' => 'actionnet_' . $bid, 'title' => 'ActionNet ' . $bid);
+}
+
+function odds_api_events_from_action_network($sk, &$urlUsed, &$error) {
+    $slug = odds_api_action_network_sport_slug($sk);
+    if ($slug === '') {
+        $error = 'actionnet_unsupported_sport';
+        return array();
+    }
+    $bookIds = '30,68,69,71,75,79,123,972,59,21';
+    $url = 'https://api.actionnetwork.com/web/v1/scoreboard/' . $slug . '?bookIds=' . $bookIds;
+    $urlUsed = $url;
+    $raw = odds_api_http_get($url);
+    if (($raw === false || $raw === '') && function_exists('curl_init')) {
+        $ch = curl_init();
+        if ($ch) {
+            curl_setopt($ch, CURLOPT_URL, $url);
+            curl_setopt($ch, CURLOPT_RETURNTRANSFER, true);
+            curl_setopt($ch, CURLOPT_FOLLOWLOCATION, true);
+            curl_setopt($ch, CURLOPT_TIMEOUT, 20);
+            curl_setopt($ch, CURLOPT_SSL_VERIFYPEER, false);
+            curl_setopt($ch, CURLOPT_USERAGENT, 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/128.0 Safari/537.36');
+            curl_setopt($ch, CURLOPT_HTTPHEADER, array('Accept: application/json, text/plain, */*'));
+            $raw = curl_exec($ch);
+            curl_close($ch);
+        }
+    }
+    if ($raw === false || $raw === '') {
+        $error = 'actionnet_http_fail';
+        return array();
+    }
+    $json = json_decode($raw, true);
+    if (!is_array($json) || !isset($json['games']) || !is_array($json['games'])) {
+        $error = 'actionnet_json_fail';
+        return array();
+    }
+    $events = array();
+    for ($g = 0; $g < count($json['games']); $g++) {
+        $game = $json['games'][$g];
+        $homeId = isset($game['home_team_id']) ? intval($game['home_team_id']) : 0;
+        $awayId = isset($game['away_team_id']) ? intval($game['away_team_id']) : 0;
+        $teams  = isset($game['teams']) && is_array($game['teams']) ? $game['teams'] : array();
+        $homeTeam = '';
+        $awayTeam = '';
+        for ($t = 0; $t < count($teams); $t++) {
+            $tm = $teams[$t];
+            $tid = isset($tm['id']) ? intval($tm['id']) : 0;
+            $name = isset($tm['full_name']) ? $tm['full_name'] : (isset($tm['display_name']) ? $tm['display_name'] : '');
+            if ($tid === $homeId) { $homeTeam = $name; }
+            else if ($tid === $awayId) { $awayTeam = $name; }
+        }
+        if ($homeTeam === '' || $awayTeam === '') { continue; }
+        $ct = isset($game['start_time']) ? $game['start_time'] : gmdate('c');
+        $byBook = array();
+        $oddsList = isset($game['odds']) && is_array($game['odds']) ? $game['odds'] : array();
+        for ($oi = 0; $oi < count($oddsList); $oi++) {
+            $row = $oddsList[$oi];
+            if (isset($row['type']) && $row['type'] !== 'game') { continue; }
+            $bid = isset($row['book_id']) ? intval($row['book_id']) : 0;
+            if ($bid <= 0) { continue; }
+            if (!isset($byBook[$bid])) { $byBook[$bid] = $row; }
+        }
+        $bookmakers = array();
+        foreach ($byBook as $bid => $row) {
+            $meta = odds_api_action_network_book_name($bid);
+            $markets = array();
+            $mlH = isset($row['ml_home']) ? $row['ml_home'] : null;
+            $mlA = isset($row['ml_away']) ? $row['ml_away'] : null;
+            if ($mlH !== null && $mlA !== null && is_numeric($mlH) && is_numeric($mlA)) {
+                $homeDec = odds_api_american_to_decimal($mlH);
+                $awayDec = odds_api_american_to_decimal($mlA);
+                if ($homeDec > 1.0 && $awayDec > 1.0) {
+                    $markets[] = array('key' => 'h2h', 'outcomes' => array(
+                        array('name' => $homeTeam, 'price' => round($homeDec, 4)),
+                        array('name' => $awayTeam, 'price' => round($awayDec, 4)),
+                    ));
+                }
+            }
+            $spH  = isset($row['spread_home']) ? $row['spread_home'] : null;
+            $spA  = isset($row['spread_away']) ? $row['spread_away'] : null;
+            $spHL = isset($row['spread_home_line']) ? $row['spread_home_line'] : null;
+            $spAL = isset($row['spread_away_line']) ? $row['spread_away_line'] : null;
+            if ($spH !== null && $spA !== null && $spHL !== null && $spAL !== null && is_numeric($spH) && is_numeric($spA) && is_numeric($spHL) && is_numeric($spAL)) {
+                $hDec = odds_api_american_to_decimal($spH);
+                $aDec = odds_api_american_to_decimal($spA);
+                if ($hDec > 1.0 && $aDec > 1.0) {
+                    $markets[] = array('key' => 'spreads', 'outcomes' => array(
+                        array('name' => $homeTeam, 'price' => round($hDec, 4), 'point' => floatval($spHL)),
+                        array('name' => $awayTeam, 'price' => round($aDec, 4), 'point' => floatval($spAL)),
+                    ));
+                }
+            }
+            $tot = isset($row['total']) ? $row['total'] : null;
+            $ov  = isset($row['over'])  ? $row['over']  : null;
+            $un  = isset($row['under']) ? $row['under'] : null;
+            if ($tot !== null && $ov !== null && $un !== null && is_numeric($tot) && is_numeric($ov) && is_numeric($un)) {
+                $ovDec = odds_api_american_to_decimal($ov);
+                $unDec = odds_api_american_to_decimal($un);
+                if ($ovDec > 1.0 && $unDec > 1.0) {
+                    $markets[] = array('key' => 'totals', 'outcomes' => array(
+                        array('name' => 'Over',  'price' => round($ovDec, 4), 'point' => floatval($tot)),
+                        array('name' => 'Under', 'price' => round($unDec, 4), 'point' => floatval($tot)),
+                    ));
+                }
+            }
+            if (count($markets) === 0) { continue; }
+            $bookmakers[] = array('key' => $meta['key'], 'title' => $meta['title'], 'markets' => $markets);
+        }
+        if (count($bookmakers) === 0) { continue; }
+        $events[] = array(
+            'id' => 'actionnet_' . (isset($game['id']) ? $game['id'] : md5($homeTeam . '_' . $awayTeam . '_' . $sk)),
+            'home_team' => $homeTeam,
+            'away_team' => $awayTeam,
+            'commence_time' => $ct,
+            'bookmakers' => $bookmakers,
+        );
+    }
+    if (count($events) === 0) {
+        $error = 'actionnet_no_odds';
+    }
+    return $events;
+}
+
+/**
  * Merge event lists from multiple sources by (home, away, commence-date). Each source's
  * bookmakers are UNION-ed into the output event. Event id is taken from the first source.
  */
@@ -760,6 +934,14 @@ function odds_api_get_events_with_failover($sk, $primaryApiKey, $secondaryApiKey
     // gets multiple bookmakers — that's what the consensus devig needs. Bovada is a real
     // book (usable for picks); ESPN is a single-provider synthetic (usable for display,
     // excluded from consensus by sports_value_quote_usable).
+    // Fan out to Action Network (6+ real books), Bovada, and ESPN. Merge by team pair +
+    // date so the same game carries bookmakers from all three. Action Network is the
+    // consensus-diversity source — without it, ESPN-DK + Bovada price too similarly to
+    // produce value bets in efficient playoff markets.
+    $actionUrl = '';
+    $actionErr = '';
+    $actionEvents = odds_api_events_from_action_network($sk, $actionUrl, $actionErr);
+
     $bovadaUrl = '';
     $bovadaErr = '';
     $bovadaEvents = odds_api_events_from_bovada($sk, $bovadaUrl, $bovadaErr);
@@ -768,16 +950,18 @@ function odds_api_get_events_with_failover($sk, $primaryApiKey, $secondaryApiKey
     $espnErr = '';
     $espnEvents = odds_api_events_from_espn($sk, $espnUrl, $espnErr);
 
-    if (count($bovadaEvents) > 0 || count($espnEvents) > 0) {
-        $merged = odds_api_merge_events_by_teams(array($bovadaEvents, $espnEvents));
+    if (count($actionEvents) > 0 || count($bovadaEvents) > 0 || count($espnEvents) > 0) {
+        $merged = odds_api_merge_events_by_teams(array($actionEvents, $bovadaEvents, $espnEvents));
         $sources = array();
+        if (count($actionEvents) > 0) { $sources[] = 'action_network'; }
         if (count($bovadaEvents) > 0) { $sources[] = 'bovada'; }
         if (count($espnEvents) > 0)   { $sources[] = 'espn_scoreboard_api'; }
         $out['events'] = $merged;
         $out['source'] = implode('+', $sources);
-        $out['url_used'] = count($bovadaEvents) > 0 ? $bovadaUrl : $espnUrl;
+        $out['url_used'] = count($actionEvents) > 0 ? $actionUrl : (count($bovadaEvents) > 0 ? $bovadaUrl : $espnUrl);
         return $out;
     }
+    if ($actionErr !== '') { $out['errors'][] = $actionErr; }
     if ($bovadaErr !== '') { $out['errors'][] = $bovadaErr; }
     if ($espnErr !== '')   { $out['errors'][] = $espnErr; }
 
