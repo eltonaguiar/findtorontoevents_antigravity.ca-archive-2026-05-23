@@ -8,7 +8,8 @@
 
 ## Root cause
 
-- Re-fetching the same Odds API events re-ran `INSERT` into `lm_sports_odds` without clearing or upserting. **Duplicate key / unique index** (or equivalent) made **every** `INSERT` fail silently (`query()` false), so the row counter stayed 0 and the UI had no data.
+1. **Duplicate `INSERT`:** Re-fetching the same events re-ran `INSERT` into `lm_sports_odds` without clearing, so many hosts hit **unique / duplicate** failures (silent), leaving **odds_rows: 0**. Fixed with **`DELETE` upcoming rows per sport** before insert, plus `sport_details` diagnostics.
+2. **Empty `bookmakers` from The Odds API:** The API sometimes (or in certain shapes) returns **event shells with `bookmakers: []`**. The code **returned that payload immediately** and **never** fell through to the ESPN/secondary chain, so the DB had nothing to store. Fixed in `odds_api_get_events_with_failover`: if no event has any bookmakers, treat as miss and **fall through** to `odds_api_events_from_espn` (and existing NBA model fallback for NBA). Also unwraps a top-level `{"data":[...]}` JSON wrapper if the API ever returns it.
 
 ## Fix (PHP 5.2–safe, `live-monitor/api/sports_odds.php`)
 

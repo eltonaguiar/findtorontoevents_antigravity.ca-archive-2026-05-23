@@ -339,13 +339,32 @@ function odds_api_get_events_with_failover($sk, $primaryApiKey, $secondaryApiKey
         $out['region_profile'] = isset($rawRes['region_profile']) ? $rawRes['region_profile'] : '';
         if ($rawRes['raw'] !== false && $rawRes['raw'] !== '') {
             $data = json_decode($rawRes['raw'], true);
-            if (is_array($data) && count($data) > 0) {
-                $out['events'] = $data;
-                $out['source'] = 'the_odds_api';
-                $out['credits_charged'] = true;
-                return $out;
+            if (is_array($data) && isset($data['data']) && is_array($data['data'])) {
+                $data = $data['data'];
             }
-            $out['errors'][] = 'the_odds_no_events';
+            if (is_array($data) && count($data) > 0) {
+                $anyBooks = false;
+                for ($di = 0; $di < count($data); $di++) {
+                    $ev0 = $data[$di];
+                    if (!is_array($ev0)) {
+                        continue;
+                    }
+                    $bks = isset($ev0['bookmakers']) ? $ev0['bookmakers'] : array();
+                    if (is_array($bks) && count($bks) > 0) {
+                        $anyBooks = true;
+                        break;
+                    }
+                }
+                if ($anyBooks) {
+                    $out['events'] = $data;
+                    $out['source'] = 'the_odds_api';
+                    $out['credits_charged'] = true;
+                    return $out;
+                }
+                $out['errors'][] = 'the_odds_zero_bookmakers';
+            } else {
+                $out['errors'][] = 'the_odds_no_events';
+            }
         } else {
             $out['errors'][] = 'the_odds_http_fail';
         }
