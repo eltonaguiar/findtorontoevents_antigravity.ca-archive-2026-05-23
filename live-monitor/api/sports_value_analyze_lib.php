@@ -88,10 +88,15 @@ function sports_value_quote_usable($bookKey, $price) {
     if (strpos($k, 'espnbet') !== false) {
         return false;
     }
-    // ESPN scoreboard fallback / single-book synthetic — not multi-book sharp; inflates +EV vs consensus
-    if (strpos($k, 'espn_api') !== false) {
-        return false;
-    }
+    // NOTE: The old code filtered out 'espn_api' here, on the premise that the ESPN
+    // scoreboard fallback returned synthetic 1.91 placeholder prices. That premise is
+    // no longer true since PR #352's parser rewrite (reads real moneyline.home.close.odds
+    // etc.) — the ESPN feed now delivers real Draft Kings prices. Letting them through
+    // is what makes NBA/NHL playoff consensus work when Bovada + ESPN are both present
+    // (the-odds-api lines are often empty for playoff markets). Keeping ESPN excluded
+    // would leave us with <2 books after filtering and no picks generated.
+    // If ESPN prices are ever found to be meaningfully stale, re-add an exclusion
+    // that checks a staleness timestamp rather than the bookmaker key.
     return true;
 }
 

@@ -439,10 +439,258 @@ function odds_api_events_from_nba_model(&$urlUsed, &$error) {
 }
 
 /**
+ * Bovada's public JSON catalog — no auth, returns real bookmaker prices for NBA/NHL.
+ * Used as a second real-book source when The Odds API returns empty bookmakers
+ * for playoff NBA/NHL (books post lines irregularly). Bovada's quotes qualify as
+ * a normal bookmaker for consensus devig (unlike the ESPN synthetic fallback).
+ */
+function odds_api_bovada_sport_path($sk) {
+    if ($sk === 'basketball_nba')       { return 'basketball/nba'; }
+    if ($sk === 'icehockey_nhl')        { return 'hockey/nhl'; }
+    if ($sk === 'americanfootball_nfl') { return 'football/nfl'; }
+    if ($sk === 'baseball_mlb')         { return 'baseball/mlb'; }
+    if ($sk === 'basketball_ncaab')     { return 'basketball/college-basketball'; }
+    if ($sk === 'americanfootball_ncaaf') { return 'football/college-football'; }
+    if ($sk === 'soccer_usa_mls')       { return 'soccer/mls'; }
+    return '';
+}
+
+/**
+ * Convert Bovada American-odds string like "-120", "+110", "EVEN" to decimal.
+ */
+function odds_api_bovada_american_to_decimal($v) {
+    if ($v === null) { return 0; }
+    $s = trim((string)$v);
+    if ($s === '' || strtoupper($s) === 'EVEN') { return 2.00; }
+    return odds_api_american_to_decimal($s);
+}
+
+function odds_api_events_from_bovada($sk, &$urlUsed, &$error) {
+    $path = odds_api_bovada_sport_path($sk);
+    if ($path === '') {
+        $error = 'bovada_unsupported_sport';
+        return array();
+    }
+    $url = 'https://www.bovada.lv/services/sports/event/v2/events/A/description/' . $path;
+    $urlUsed = $url;
+
+    // Bovada sometimes 403s on default UA; retry via a browser UA if cURL is available.
+    $raw = odds_api_http_get($url);
+    if (($raw === false || $raw === '') && function_exists('curl_init')) {
+        $ch = curl_init();
+        if ($ch) {
+            curl_setopt($ch, CURLOPT_URL, $url);
+            curl_setopt($ch, CURLOPT_RETURNTRANSFER, true);
+            curl_setopt($ch, CURLOPT_FOLLOWLOCATION, true);
+            curl_setopt($ch, CURLOPT_TIMEOUT, 20);
+            curl_setopt($ch, CURLOPT_SSL_VERIFYPEER, false);
+            curl_setopt($ch, CURLOPT_USERAGENT, 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/128.0 Safari/537.36');
+            curl_setopt($ch, CURLOPT_HTTPHEADER, array('Accept: application/json, text/plain, */*', 'Accept-Language: en-US,en;q=0.9'));
+            $raw = curl_exec($ch);
+            curl_close($ch);
+        }
+    }
+    if ($raw === false || $raw === '') {
+        $error = 'bovada_http_fail';
+        return array();
+    }
+    $json = json_decode($raw, true);
+    if (!is_array($json) || count($json) === 0) {
+        $error = 'bovada_json_fail';
+        return array();
+    }
+    $container = $json[0];
+    $evs = isset($container['events']) && is_array($container['events']) ? $container['events'] : array();
+
+    $events = array();
+    for ($i = 0; $i < count($evs); $i++) {
+        $ev = $evs[$i];
+        // Bovada description is "Away @ Home"; rely on competitors[] with home flag for accuracy.
+        $comps = isset($ev['competitors']) && is_array($ev['competitors']) ? $ev['competitors'] : array();
+        $homeTeam = '';
+        $awayTeam = '';
+        for ($c = 0; $c < count($comps); $c++) {
+            $cmp = $comps[$c];
+            $name = isset($cmp['name']) ? $cmp['name'] : '';
+            $isHome = isset($cmp['home']) ? (bool)$cmp['home'] : false;
+            if ($isHome) { $homeTeam = $name; } else { $awayTeam = $name; }
+        }
+        if ($homeTeam === '' || $awayTeam === '') { continue; }
+
+        // ISO commence_time from ms epoch
+        $startMs = isset($ev['startTime']) ? intval($ev['startTime']) : 0;
+        $ct = $startMs > 0 ? gmdate('c', intval($startMs / 1000)) : gmdate('c');
+
+        // Bovada groups markets under displayGroups -> markets -> outcomes.
+        // We only want Game Lines: Moneyline, Point Spread, Total (period="Game" or Match).
+        $h2h = array();
+        $spreadsHome = null; $spreadsAway = null;
+        $spreadLineHome = null; $spreadLineAway = null;
+        $totalPoint = null; $totalOver = null; $totalUnder = null;
+
+        $groups = isset($ev['displayGroups']) && is_array($ev['displayGroups']) ? $ev['displayGroups'] : array();
+        for ($g = 0; $g < count($groups); $g++) {
+            $grp = $groups[$g];
+            $grpDesc = strtolower(isset($grp['description']) ? $grp['description'] : '');
+            if ($grpDesc !== 'game lines' && strpos($grpDesc, 'main') === false) { continue; }
+            $mkts = isset($grp['markets']) ? $grp['markets'] : array();
+            for ($m = 0; $m < count($mkts); $m++) {
+                $mk = $mkts[$m];
+                $mdesc = strtolower(isset($mk['description']) ? $mk['description'] : '');
+                $pdesc = isset($mk['period']['description']) ? strtolower($mk['period']['description']) : '';
+                // Only game/match period, not halves/quarters.
+                if ($pdesc !== 'game' && $pdesc !== 'match' && $pdesc !== 'regulation' && $pdesc !== '') { continue; }
+                $outs = isset($mk['outcomes']) ? $mk['outcomes'] : array();
+
+                if (strpos($mdesc, 'moneyline') !== false && count($h2h) === 0) {
+                    $tmp = array();
+                    for ($o = 0; $o < count($outs); $o++) {
+                        $oc = $outs[$o];
+                        $ocName = isset($oc['description']) ? $oc['description'] : '';
+                        $priceDec = 0;
+                        if (isset($oc['price']['decimal'])) {
+                            $priceDec = floatval($oc['price']['decimal']);
+                        } else if (isset($oc['price']['american'])) {
+                            $priceDec = odds_api_bovada_american_to_decimal($oc['price']['american']);
+                        }
+                        if ($priceDec > 1.0 && $ocName !== '') {
+                            $tmp[] = array('name' => $ocName, 'price' => round($priceDec, 4));
+                        }
+                    }
+                    if (count($tmp) >= 2) {
+                        $h2h = $tmp;
+                    }
+                } else if (strpos($mdesc, 'point spread') !== false && $spreadsHome === null && $spreadsAway === null) {
+                    for ($o = 0; $o < count($outs); $o++) {
+                        $oc = $outs[$o];
+                        $ocName = isset($oc['description']) ? $oc['description'] : '';
+                        $priceDec = 0;
+                        if (isset($oc['price']['decimal'])) {
+                            $priceDec = floatval($oc['price']['decimal']);
+                        } else if (isset($oc['price']['american'])) {
+                            $priceDec = odds_api_bovada_american_to_decimal($oc['price']['american']);
+                        }
+                        $hcap = isset($oc['price']['handicap']) ? $oc['price']['handicap'] : null;
+                        if (!is_numeric($hcap)) { continue; }
+                        if ($ocName === $homeTeam) {
+                            $spreadsHome = round($priceDec, 4);
+                            $spreadLineHome = floatval($hcap);
+                        } else if ($ocName === $awayTeam) {
+                            $spreadsAway = round($priceDec, 4);
+                            $spreadLineAway = floatval($hcap);
+                        }
+                    }
+                } else if (strpos($mdesc, 'total') === 0 && $totalPoint === null) {
+                    for ($o = 0; $o < count($outs); $o++) {
+                        $oc = $outs[$o];
+                        $ocName = strtolower(isset($oc['description']) ? $oc['description'] : '');
+                        $priceDec = 0;
+                        if (isset($oc['price']['decimal'])) {
+                            $priceDec = floatval($oc['price']['decimal']);
+                        } else if (isset($oc['price']['american'])) {
+                            $priceDec = odds_api_bovada_american_to_decimal($oc['price']['american']);
+                        }
+                        $hcap = isset($oc['price']['handicap']) ? $oc['price']['handicap'] : null;
+                        if (!is_numeric($hcap)) { continue; }
+                        if (strpos($ocName, 'over') !== false) {
+                            $totalOver = round($priceDec, 4);
+                            $totalPoint = floatval($hcap);
+                        } else if (strpos($ocName, 'under') !== false) {
+                            $totalUnder = round($priceDec, 4);
+                            if ($totalPoint === null) { $totalPoint = floatval($hcap); }
+                        }
+                    }
+                }
+            }
+        }
+
+        $markets = array();
+        if (count($h2h) >= 2) {
+            $markets[] = array('key' => 'h2h', 'outcomes' => $h2h);
+        }
+        if ($spreadsHome !== null && $spreadsAway !== null && $spreadLineHome !== null && $spreadLineAway !== null) {
+            $markets[] = array('key' => 'spreads', 'outcomes' => array(
+                array('name' => $homeTeam, 'price' => $spreadsHome, 'point' => $spreadLineHome),
+                array('name' => $awayTeam, 'price' => $spreadsAway, 'point' => $spreadLineAway),
+            ));
+        }
+        if ($totalPoint !== null && $totalOver !== null && $totalUnder !== null) {
+            $markets[] = array('key' => 'totals', 'outcomes' => array(
+                array('name' => 'Over',  'price' => $totalOver,  'point' => $totalPoint),
+                array('name' => 'Under', 'price' => $totalUnder, 'point' => $totalPoint),
+            ));
+        }
+        if (count($markets) === 0) { continue; }
+
+        $events[] = array(
+            'id' => 'bovada_' . (isset($ev['id']) ? $ev['id'] : md5($homeTeam . '_' . $awayTeam . '_' . $sk)),
+            'home_team' => $homeTeam,
+            'away_team' => $awayTeam,
+            'commence_time' => $ct,
+            'bookmakers' => array(array(
+                'key' => 'bovada',
+                'title' => 'Bovada',
+                'markets' => $markets,
+            )),
+        );
+    }
+
+    if (count($events) === 0) {
+        $error = 'bovada_no_odds';
+    }
+    return $events;
+}
+
+/**
+ * Normalize a team name for cross-source matching (case, punctuation, whitespace).
+ */
+function odds_api_normalize_team_name($name) {
+    $s = strtolower((string) $name);
+    $s = preg_replace('/[^a-z0-9]+/', ' ', $s);
+    $s = trim($s);
+    return $s;
+}
+
+/**
+ * Merge event lists from multiple sources by (home, away, commence-date). Each source's
+ * bookmakers are UNION-ed into the output event. Event id is taken from the first source.
+ */
+function odds_api_merge_events_by_teams($sources) {
+    $by = array();
+    $keyOrder = array();
+    for ($si = 0; $si < count($sources); $si++) {
+        $evs = $sources[$si];
+        if (!is_array($evs)) { continue; }
+        for ($i = 0; $i < count($evs); $i++) {
+            $e = $evs[$i];
+            $ht = isset($e['home_team']) ? $e['home_team'] : '';
+            $at = isset($e['away_team']) ? $e['away_team'] : '';
+            $ct = isset($e['commence_time']) ? substr($e['commence_time'], 0, 10) : '';
+            if ($ht === '' || $at === '') { continue; }
+            $k = odds_api_normalize_team_name($ht) . '||' . odds_api_normalize_team_name($at) . '||' . $ct;
+            if (!isset($by[$k])) {
+                $by[$k] = $e;
+                $keyOrder[] = $k;
+            } else {
+                $existing = $by[$k];
+                $existingBks = isset($existing['bookmakers']) ? $existing['bookmakers'] : array();
+                $newBks = isset($e['bookmakers']) ? $e['bookmakers'] : array();
+                $by[$k]['bookmakers'] = array_merge($existingBks, $newBks);
+            }
+        }
+    }
+    $out = array();
+    for ($i = 0; $i < count($keyOrder); $i++) {
+        $out[] = $by[$keyOrder[$i]];
+    }
+    return $out;
+}
+
+/**
  * Unified failover chain for odds events:
  * 1) The Odds API (primary + optional secondary key)
- * 2) ESPN scoreboard API
- * 3) NBA model fallback (NBA only)
+ * 2) Bovada public JSON + ESPN scoreboard API (merged; both run when the-odds-api is empty)
+ * 3) NBA model fallback (NBA only, last resort)
  *
  * @param string $sk
  * @param string $primaryApiKey
@@ -508,18 +756,30 @@ function odds_api_get_events_with_failover($sk, $primaryApiKey, $secondaryApiKey
         $out['errors'][] = 'the_odds_key_missing';
     }
 
+    // Run Bovada + ESPN in sequence and merge by (home, away, date) so the same game
+    // gets multiple bookmakers — that's what the consensus devig needs. Bovada is a real
+    // book (usable for picks); ESPN is a single-provider synthetic (usable for display,
+    // excluded from consensus by sports_value_quote_usable).
+    $bovadaUrl = '';
+    $bovadaErr = '';
+    $bovadaEvents = odds_api_events_from_bovada($sk, $bovadaUrl, $bovadaErr);
+
     $espnUrl = '';
     $espnErr = '';
     $espnEvents = odds_api_events_from_espn($sk, $espnUrl, $espnErr);
-    if (count($espnEvents) > 0) {
-        $out['events'] = $espnEvents;
-        $out['source'] = 'espn_scoreboard_api';
-        $out['url_used'] = $espnUrl;
+
+    if (count($bovadaEvents) > 0 || count($espnEvents) > 0) {
+        $merged = odds_api_merge_events_by_teams(array($bovadaEvents, $espnEvents));
+        $sources = array();
+        if (count($bovadaEvents) > 0) { $sources[] = 'bovada'; }
+        if (count($espnEvents) > 0)   { $sources[] = 'espn_scoreboard_api'; }
+        $out['events'] = $merged;
+        $out['source'] = implode('+', $sources);
+        $out['url_used'] = count($bovadaEvents) > 0 ? $bovadaUrl : $espnUrl;
         return $out;
     }
-    if ($espnErr !== '') {
-        $out['errors'][] = $espnErr;
-    }
+    if ($bovadaErr !== '') { $out['errors'][] = $bovadaErr; }
+    if ($espnErr !== '')   { $out['errors'][] = $espnErr; }
 
     if ($sk === 'basketball_nba') {
         $nbaUrl = '';
