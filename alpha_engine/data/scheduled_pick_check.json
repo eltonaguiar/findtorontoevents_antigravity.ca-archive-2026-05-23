@@ -1,10 +1,10 @@
 {
-  "checked_at": "2026-04-23T07:20:49Z",
+  "checked_at": "2026-04-23T08:13:34Z",
   "edge_picks_found": [],
   "edge_pick_notes": {
     "tier_a_fear_greed": "0 matches — no active picks have strategy containing 'fear_greed'",
-    "tier_b_claude_gainer_st": "0 matches — 'via claude_gainer_st' appears in strategy of super_signals picks but source_system='super_signals', not 'claude_gainer_st'; rule requires source_system exact match",
-    "tier_b_dna_winner": "0 matches — no active picks have 'dna_winner' in source_system",
+    "tier_b_claude_gainer_st": "0 matches — 'via claude_gainer_st' appears in strategy of super_signals picks but source_system='super_signals', not 'claude_gainer_st'; rule requires source_system match",
+    "tier_b_dna_winner": "0 matches — no active picks have 'dna_winner' in source_system or strategy",
     "excluded_high_confidence": [
       "super_signals DOTUSDT LONG (conf=0.99)",
       "super_signals APTUSDT LONG (conf=0.99)",
@@ -12,53 +12,53 @@
       "super_signals INJUSDT LONG (conf=0.99)",
       "super_signals SOLUSDT LONG (conf=0.99)",
       "super_signals AVAXUSDT LONG (conf=0.99)",
-      "super_signals ETHUSDT LONG (conf=0.99)"
+      "super_signals ETHUSDT LONG (conf=0.99)",
+      "super_signals ATOM-USD LONG (conf=0.99)"
     ],
     "excluded_banned_sources": [
       "tsmom_strategy: PENGUUSDT LONG, PEPEUSDT LONG (insufficient sample)",
-      "prediction_market_consensus: BNBUSDT LONG (aggregated_picks), DOGEUSDT SHORT (alpha_engine) — 0 closed picks",
-      "alpha_engine: DOGEUSDT SHORT prediction_market_consensus (37% WR source)"
+      "prediction_market_consensus: BNBUSDT LONG, DOGEUSDT SHORT (0 closed picks, no backtest)"
     ]
   },
   "data_freshness": {
     "copy_trader_intel/data/okx_picks.json": {
-      "last_modified": "2026-04-23T07:20:26Z",
-      "age_minutes": 0,
+      "last_modified": "2026-04-23T08:13:03Z",
+      "age_seconds": 31,
       "stale": false
     },
     "copy_trader_intel/data/bybit_picks.json": {
-      "last_modified": "2026-04-23T07:20:26Z",
-      "age_minutes": 0,
+      "last_modified": "2026-04-23T08:13:03Z",
+      "age_seconds": 31,
       "stale": false
     },
     "copy_trader_intel/data/bitget_picks.json": {
       "last_modified": "2026-04-18T06:06:28Z",
-      "age_hours": 125.24,
+      "age_hours": 122.1,
       "stale": true
     },
     "copy_trader_intel/data/polymarket_picks.json": {
-      "last_modified": "2026-04-23T07:20:26Z",
-      "age_minutes": 0,
+      "last_modified": "2026-04-23T08:13:03Z",
+      "age_seconds": 31,
       "stale": false
     },
     "copy_trader_intel/data/highscore_active_picks.json": {
-      "last_modified": "2026-04-23T07:20:26Z",
-      "age_minutes": 0,
+      "last_modified": "2026-04-23T08:13:03Z",
+      "age_seconds": 31,
       "stale": false
     },
     "alpha_engine/data/polymarket_signals.json": {
-      "last_modified": "2026-04-23T07:20:26Z",
-      "age_minutes": 0,
+      "last_modified": "2026-04-23T08:13:03Z",
+      "age_seconds": 31,
       "stale": false
     },
     "alpha_engine/data/kalshi_signals.json": {
-      "last_modified": "2026-04-23T07:20:26Z",
-      "age_minutes": 0,
+      "last_modified": "2026-04-23T08:13:03Z",
+      "age_seconds": 31,
       "stale": false
     },
     "alpha_engine/data/prediction_market_whales.json": {
-      "last_modified": "2026-04-23T07:20:26Z",
-      "age_minutes": 0,
+      "last_modified": "2026-04-23T08:13:03Z",
+      "age_seconds": 31,
       "stale": false
     }
   },
@@ -66,6 +66,6 @@
     "copy_trader_intel/data/bitget_picks.json"
   ],
   "active_picks_scanned": 30,
-  "recommendation": "WAIT",
-  "recommendation_reason": "No Tier A (fear_greed LONG on target symbols) or Tier B (claude_gainer_st LONG / dna_winner SHORT) edge picks found in 30 active picks. Pipeline mostly fresh; bitget_picks.json is 125h stale (last updated 2026-04-18)."
+  "recommendation": "STALE_DATA",
+  "recommendation_reason": "No Tier A or Tier B edge picks in 30 active picks. bitget_picks.json is 122h stale (last updated 2026-04-18T06:06:28Z). All other pipeline files fresh (<1 min old)."
 }
