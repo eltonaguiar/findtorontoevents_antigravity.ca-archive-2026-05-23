@@ -216,13 +216,14 @@ def run():
                 aligned = True
                 alignment = '?'
 
+            rsi_1h = ta['1h']['rsi'] if ta.get('1h') and ta['1h'].get('rsi') else None
             rsi_4h = ta['4h']['rsi'] if ta.get('4h') and ta['4h'].get('rsi') else None
             vol_4h = ta['4h']['vol_ratio'] if ta.get('4h') else None
 
             results_all.append({
                 'sym': sym, 'dir': direction, 'score': score, 'pnl': pnl_str,
                 'strategy': strategy, 'aligned': aligned, 'alignment': alignment,
-                'rsi_4h': rsi_4h, 'vol_4h': vol_4h,
+                'rsi_1h': rsi_1h, 'rsi_4h': rsi_4h, 'vol_4h': vol_4h,
                 'v_1h': ta.get('1h', {}).get('verdict', '?') if ta.get('1h') else '?',
                 'v_4h': ta.get('4h', {}).get('verdict', '?') if ta.get('4h') else '?',
                 'v_1d': ta.get('1d', {}).get('verdict', '?') if ta.get('1d') else '?',

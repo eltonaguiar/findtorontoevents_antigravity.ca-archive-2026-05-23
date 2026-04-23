@@ -28,12 +28,16 @@ jobs:
           TORONTOEVENT_DB_PASS: ${{ secrets.TORONTOEVENT_DB_PASS }}
           TORONTOEVENT_DB_USER: ${{ secrets.TORONTOEVENT_DB_USER }}
           CURRENCY_LAYER_API_KEY: ${{ secrets.CURRENCY_LAYER_API_KEY }}
+          THE_ODDS_API_KEY: ${{ secrets.THE_ODDS_API_KEY }}
+          ODDS_API_IO_KEY: ${{ secrets.ODDS_API_IO_KEY }}
         run: |
           python3 - <<'PYEOF'
           import os
           db_user = os.environ.get('TORONTOEVENT_DB_USER', 'admin')
           db_pass = os.environ.get('TORONTOEVENT_DB_PASS', '')
           cl_key  = os.environ.get('CURRENCY_LAYER_API_KEY', '')
+          odds_key    = os.environ.get('THE_ODDS_API_KEY', '')
+          odds_io_key = os.environ.get('ODDS_API_IO_KEY', '')
 
           config = f"""<?php
           /**
@@ -59,8 +63,9 @@ jobs:
           $sports_password   = '{db_pass}';
           $sports_dbname     = 'ejaguiar1_sportsbet';
 
-          // The Odds API
-          $THE_ODDS_API_KEY = 'b91c3bedfe2553cf90a5fa2003417b2a';
+          // The Odds API (primary + failover) — from GitHub secrets
+          $THE_ODDS_API_KEY = '{odds_key}';
+          $ODDS_API_IO_KEY  = '{odds_io_key}';
 
           // Supplemental data API keys
           $FMP_API_KEY     = 'iF4K10WedJZINDhUWGXlGAiA57rn4sRD';
@@ -118,14 +123,19 @@ jobs:
         env:
           FTP_USER: ${{ secrets.FTP_USER }}
           FTP_PASS: ${{ secrets.FTP_PASS }}
+          THE_ODDS_API_KEY: ${{ secrets.THE_ODDS_API_KEY }}
+          ODDS_API_IO_KEY: ${{ secrets.ODDS_API_IO_KEY }}
         run: |
           if [ -z "$FTP_USER" ]; then
             echo "::warning::50webs FTP credentials not configured. Skipping."
             exit 0
           fi
           echo "=== Writing 50webs db_config.php ==="
-          cat > live-monitor/api/db_config.php << 'PHPEOF'
-          <?php
+          python3 - <<'PYEOF'
+          import os
+          odds_key    = os.environ.get('THE_ODDS_API_KEY', '')
+          odds_io_key = os.environ.get('ODDS_API_IO_KEY', '')
+          config = f"""<?php
           error_reporting(0);
           ini_set('display_errors', '0');
           $servername = 'mysql.50webs.com';
@@ -139,19 +149,63 @@ jobs:
           $sports_username   = 'ejaguiar1_sportsbet';
           $sports_password   = 'eltonsportsbets';
           $sports_dbname     = 'ejaguiar1_sportsbet';
-          $THE_ODDS_API_KEY = 'b91c3bedfe2553cf90a5fa2003417b2a';
+          $THE_ODDS_API_KEY = '{odds_key}';
+          $ODDS_API_IO_KEY  = '{odds_io_key}';
           $FMP_API_KEY     = 'iF4K10WedJZINDhUWGXlGAiA57rn4sRD';
           $MASSIVE_API_KEY = 'fy4jr0InvOwOQuK43jLspga5xqhQr0Lq';
           ?>
-          PHPEOF
+          """
+          with open('live-monitor/api/db_config.php', 'w') as f:
+              f.write(config)
+          print("50webs db_config.php written")
+          PYEOF
           echo "=== Deploying to findtorontoevents.ca (50webs) ==="
+          # 50webs runs PHP 5.2 — do not deploy PHP 5.4+/7+ files from the repo.
+          # sports_failover_proxy.php / sports_failover_config.php break with parse errors (e.g. ??, []).
+          # torontoevent.net (PHP 8) gets the full files in the first deploy step. Here we:
+          #   1) upload all other PHP; 2) replace those two with tiny PHP-5.2-safe stubs.
           for file in live-monitor/api/*.php; do
             filename=$(basename "$file")
+            if [ "$filename" = "sports_failover_proxy.php" ] || [ "$filename" = "sports_failover_config.php" ]; then
+              echo "  Skipping $filename (repo file needs PHP 5.4+/7+; 50webs stub written below)"
+              continue
+            fi
             echo "  Uploading $filename ..."
             curl -T "$file" \
               "ftp://ftps2.50webs.com/findtorontoevents.ca/live-monitor/api/$filename" \
               --user "$FTP_USER:$FTP_PASS" \
               --ftp-create-dirs --insecure --silent --max-time 30 || echo "  WARNING: failed to upload $filename"
+          done
+          echo "=== 50webs: deploy PHP-5.2-safe sports failover stubs (replaces any broken site-wide parse error) ==="
+          python3 - <<'PYEOF'
+          # PHP 5.2-safe: no ??, no short array [], no closures; json_encode is in 5.2+.
+          msg = (
+              "sports_failover_proxy is not run on this host (PHP 5.2). "
+              "Use https://torontoevent.net/live-monitor/api/sports_failover_proxy.php for the same path."
+          )
+          # Escape for PHP single-quoted string
+          msg_esc = msg.replace("'", "\\'")
+          proxy = (
+              "<?php\n"
+              "header('HTTP/1.1 503 Service Unavailable');\n"
+              "header('Content-Type: application/json; charset=utf-8');\n"
+              "echo json_encode(array(\n"
+              "  'ok' => false,\n"
+              f"  'error' => '{msg_esc}',\n"
+              "  'source' => 'sports_failover_proxy.php',\n"
+              "));\n"
+          )
+          cfg = "<?php\n$FAILOVER_CHAINS = array();\n"
+          open("/tmp/sports_failover_proxy_50webs.php", "w").write(proxy)
+          open("/tmp/sports_failover_config_50webs.php", "w").write(cfg)
+          PYEOF
+          for f in /tmp/sports_failover_proxy_50webs.php /tmp/sports_failover_config_50webs.php; do
+            name=$(basename "$f" | sed 's/_50webs//')
+            echo "  Uploading stub $name"
+            curl -T "$f" \
+              "ftp://ftps2.50webs.com/findtorontoevents.ca/live-monitor/api/$name" \
+              --user "$FTP_USER:$FTP_PASS" \
+              --ftp-create-dirs --insecure --silent --max-time 30 || echo "  WARNING: failed to upload $name"
           done
           for file in live-monitor/*.html live-monitor/*.js; do
             [ -f "$file" ] || continue
@@ -193,6 +247,8 @@ jobs:
       - name: Summary
         run: |
           echo "## [torontoevent.net] Live Monitor APIs Deployed" >> $GITHUB_STEP_SUMMARY
+          echo "" >> $GITHUB_STEP_SUMMARY
+          echo "- **50webs (findtorontoevents.ca, PHP 5.2):** Do not deploy repo sports_failover_proxy.php / sports_failover_config.php; upload PHP-5.2-safe stubs and JSON pointer to torontoevent.net (full proxy)." >> $GITHUB_STEP_SUMMARY
           echo "" >> $GITHUB_STEP_SUMMARY
           echo "**Files deployed to /live-monitor/api/:**" >> $GITHUB_STEP_SUMMARY
           echo "- db_config.php (credentials injected)" >> $GITHUB_STEP_SUMMARY

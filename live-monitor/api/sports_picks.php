@@ -819,7 +819,7 @@ if ($action === 'settle_picks') {
             $details[] = array('sport' => $sport, 'error' => 'http_or_json_fail');
             continue;
         }
-        if (count($scoreMap) === 0) {
+        if (sports_scores_completed_count($scoreMap) === 0) {
             $details[] = array('sport' => $sport, 'completed_games' => 0);
             continue;
         }
@@ -831,10 +831,10 @@ if ($action === 'settle_picks') {
         if ($pq) {
             while ($b = $pq->fetch_assoc()) {
                 $eid = isset($b['event_id']) ? $b['event_id'] : '';
-                if ($eid === '' || !isset($scoreMap[$eid])) {
+                $sm = sports_scores_find_match($scoreMap, $sport, $eid, $b['home_team'], $b['away_team'], isset($b['commence_time']) ? $b['commence_time'] : '');
+                if ($sm === null) {
                     continue;
                 }
-                $sm = $scoreMap[$eid];
                 $hs = $sm['home'];
                 $as = $sm['away'];
                 $pick = isset($b['outcome_name']) ? $b['outcome_name'] : '';

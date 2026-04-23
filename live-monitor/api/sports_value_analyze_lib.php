@@ -89,6 +89,95 @@ function sports_value_quote_usable($bookKey, $price) {
 }
 
 /**
+ * Pinnacle-quoted (sharp) line from The Odds API — use for anchor when present.
+ */
+function sports_value_book_is_pinnacle($bookKey) {
+    if ($bookKey === null || $bookKey === '') {
+        return false;
+    }
+    $k = strtolower($bookKey);
+    return (strpos($k, 'pinnacle') !== false);
+}
+
+/**
+ * Per-outcome mean(1/decimal_odds) over usable quotes, optionally excluding one book.
+ * Normalized to a probability vector. Fixes Jensen: use E[1/price] not 1/E[price].
+ * Returns null if any outcome has zero usable quotes (after exclude).
+ * @return array|null
+ */
+function sports_value_truep_consensus_jensen($outList, $nOut, $excludeBookKey) {
+    $cons = array();
+    for ($oi = 0; $oi < $nOut; $oi++) {
+        $qs = $outList[$oi]['quotes'];
+        $sx = 0.0;
+        $n = 0;
+        for ($qj = 0; $qj < count($qs); $qj++) {
+            $qk = $qs[$qj]['bookmaker_key'];
+            if ($excludeBookKey !== null && $excludeBookKey !== '' && (strtolower($qk) === strtolower($excludeBookKey))) {
+                continue;
+            }
+            if (!sports_value_quote_usable($qk, $qs[$qj]['price'])) {
+                continue;
+            }
+            $sx += 1.0 / $qs[$qj]['price'];
+            $n++;
+        }
+        if ($n < 1) {
+            return null;
+        }
+        $cons[$oi] = $sx / $n;
+    }
+    $sum = 0.0;
+    for ($oi = 0; $oi < $nOut; $oi++) {
+        $sum += $cons[$oi];
+    }
+    if ($sum <= 0.00001) {
+        return null;
+    }
+    $truep = array();
+    for ($oi = 0; $oi < $nOut; $oi++) {
+        $truep[$oi] = $cons[$oi] / $sum;
+    }
+    return $truep;
+}
+
+/**
+ * If every outcome has a Pinnacle line, de-vig using only Pinnacle (normalized inverses).
+ * @return array|null
+ */
+function sports_value_truep_pinnacle($outList, $nOut) {
+    $inv = array();
+    for ($oi = 0; $oi < $nOut; $oi++) {
+        $qs = $outList[$oi]['quotes'];
+        $px = 0.0;
+        for ($qj = 0; $qj < count($qs); $qj++) {
+            if (sports_value_book_is_pinnacle($qs[$qj]['bookmaker_key'])) {
+                if (sports_value_quote_usable($qs[$qj]['bookmaker_key'], $qs[$qj]['price'])) {
+                    $px = floatval($qs[$qj]['price']);
+                    break;
+                }
+            }
+        }
+        if ($px < 1.01) {
+            return null;
+        }
+        $inv[$oi] = 1.0 / $px;
+    }
+    $sum = 0.0;
+    for ($oi = 0; $oi < $nOut; $oi++) {
+        $sum += $inv[$oi];
+    }
+    if ($sum <= 0.00001) {
+        return null;
+    }
+    $truep = array();
+    for ($oi = 0; $oi < $nOut; $oi++) {
+        $truep[$oi] = $inv[$oi] / $sum;
+    }
+    return $truep;
+}
+
+/**
  * @param resource $mysqli
  * @return array
  */
@@ -191,45 +280,30 @@ function sports_value_analyze_run($mysqli, $bankroll, $min_ev_pct) {
         $result['buckets']++;
 
         $nOut = count($outList);
-        $means = array();
-        $inv = array();
-        $sumInv = 0.0;
-        for ($oi = 0; $oi < $nOut; $oi++) {
-            $qs = $outList[$oi]['quotes'];
-            if (count($qs) < 1) {
-                $means[$oi] = 0.0;
-                $inv[$oi] = 0.0;
-                continue;
-            }
-            $s = 0.0;
-            for ($qj = 0; $qj < count($qs); $qj++) {
-                $s += $qs[$qj]['price'];
-            }
-            $means[$oi] = $s / count($qs);
-            if ($means[$oi] <= 1.01) {
-                $inv[$oi] = 0.0;
-            } else {
-                $inv[$oi] = 1.0 / $means[$oi];
-            }
-            $sumInv += $inv[$oi];
-        }
-        if ($sumInv <= 0.00001) {
+        // Jensen fix: fair probabilities from E[1/odds], not 1/E[odds]. See sports_value_truep_consensus_jensen.
+        $truepBase = sports_value_truep_consensus_jensen($outList, $nOut, null);
+        if ($truepBase === null) {
             continue;
         }
+        // When Pinnacle quotes every outcome, anchor "true" prob to sharp de-vig only (soft books vs Pinnacle).
+        $truepPin = sports_value_truep_pinnacle($outList, $nOut);
 
-        $truep = array();
         $consImp = array();
         for ($oi = 0; $oi < $nOut; $oi++) {
-            $truep[$oi] = $inv[$oi] / $sumInv;
             $qs = $outList[$oi]['quotes'];
             if (count($qs) < 1) {
                 $consImp[$oi] = 0.0;
             } else {
                 $sx = 0.0;
+                $nu = 0;
                 for ($qj = 0; $qj < count($qs); $qj++) {
+                    if (!sports_value_quote_usable($qs[$qj]['bookmaker_key'], $qs[$qj]['price'])) {
+                        continue;
+                    }
                     $sx += 1.0 / $qs[$qj]['price'];
+                    $nu++;
                 }
-                $consImp[$oi] = $sx / count($qs);
+                $consImp[$oi] = ($nu > 0) ? ($sx / $nu) : 0.0;
             }
         }
 
@@ -238,7 +312,6 @@ function sports_value_analyze_run($mysqli, $bankroll, $min_ev_pct) {
             if (count($qs) < 3) {
                 continue;
             }
-            $p = $truep[$oi];
             $cq = $consImp[$oi];
             $quotesSorted = $qs;
             usort($quotesSorted, 'sports_value_sort_quotes_desc');
@@ -249,6 +322,18 @@ function sports_value_analyze_run($mysqli, $bankroll, $min_ev_pct) {
                 $price = $quote['price'];
                 if (!sports_value_quote_usable($quote['bookmaker_key'], $price)) {
                     continue;
+                }
+                $bk = $quote['bookmaker_key'];
+                $p = 0.0;
+                if ($truepPin !== null && !sports_value_book_is_pinnacle($bk)) {
+                    $p = $truepPin[$oi];
+                } else {
+                    $tloo = sports_value_truep_consensus_jensen($outList, $nOut, $bk);
+                    if ($tloo !== null) {
+                        $p = $tloo[$oi];
+                    } else {
+                        $p = $truepBase[$oi];
+                    }
                 }
                 $ev = ($p * $price - 1.0) * 100.0;
                 if ($ev < $min_ev_pct) {
