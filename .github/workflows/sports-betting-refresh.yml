@@ -80,12 +80,12 @@ jobs:
         except: print('Parse error')
         " || echo "Analyze: $RESULT"
 
-    - name: Analyze NBA value bets (playoff mode, min EV 2.5%)
+    - name: Analyze NBA value bets (playoff mode, min EV 1.5%)
       continue-on-error: true
       run: |
         # NBA playoff markets are highly efficient — lower EV threshold surfaces real value.
-        echo "=== Analyzing NBA value bets (min_ev=2.5) ==="
-        RESULT=$(curl -s --max-time 30 "https://findtorontoevents.ca/live-monitor/api/sports_picks.php?action=analyze&key=livetrader2026&min_ev=2.5&sport=basketball_nba") || true
+        echo "=== Analyzing NBA value bets (min_ev=1.5) ==="
+        RESULT=$(curl -s --max-time 30 "https://findtorontoevents.ca/live-monitor/api/sports_picks.php?action=analyze&key=livetrader2026&min_ev=1.5&sport=basketball_nba") || true
         echo "$RESULT" | python3 -c "
         import sys, json
         try:
@@ -100,12 +100,12 @@ jobs:
         except: print('Parse error')
         " || echo "NBA Analyze: $RESULT"
 
-    - name: Analyze NHL value bets (playoff mode, min EV 2.5%)
+    - name: Analyze NHL value bets (playoff mode, min EV 1.5%)
       continue-on-error: true
       run: |
         # NHL playoff markets are highly efficient — lower EV threshold surfaces real value.
-        echo "=== Analyzing NHL value bets (min_ev=2.5) ==="
-        RESULT=$(curl -s --max-time 30 "https://findtorontoevents.ca/live-monitor/api/sports_picks.php?action=analyze&key=livetrader2026&min_ev=2.5&sport=icehockey_nhl") || true
+        echo "=== Analyzing NHL value bets (min_ev=1.5) ==="
+        RESULT=$(curl -s --max-time 30 "https://findtorontoevents.ca/live-monitor/api/sports_picks.php?action=analyze&key=livetrader2026&min_ev=1.5&sport=icehockey_nhl") || true
         echo "$RESULT" | python3 -c "
         import sys, json
         try:
