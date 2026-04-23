@@ -85,6 +85,13 @@ function sports_value_quote_usable($bookKey, $price) {
     if (strpos($k, 'betfair') !== false) {
         return false;
     }
+    if (strpos($k, 'espnbet') !== false) {
+        return false;
+    }
+    // ESPN scoreboard fallback / single-book synthetic — not multi-book sharp; inflates +EV vs consensus
+    if (strpos($k, 'espn_api') !== false) {
+        return false;
+    }
     return true;
 }
 
