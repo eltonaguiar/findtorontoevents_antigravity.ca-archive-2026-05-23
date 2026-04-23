@@ -28,12 +28,16 @@ jobs:
           TORONTOEVENT_DB_PASS: ${{ secrets.TORONTOEVENT_DB_PASS }}
           TORONTOEVENT_DB_USER: ${{ secrets.TORONTOEVENT_DB_USER }}
           CURRENCY_LAYER_API_KEY: ${{ secrets.CURRENCY_LAYER_API_KEY }}
+          THE_ODDS_API_KEY: ${{ secrets.THE_ODDS_API_KEY }}
+          ODDS_API_IO_KEY: ${{ secrets.ODDS_API_IO_KEY }}
         run: |
           python3 - <<'PYEOF'
           import os
           db_user = os.environ.get('TORONTOEVENT_DB_USER', 'admin')
           db_pass = os.environ.get('TORONTOEVENT_DB_PASS', '')
           cl_key  = os.environ.get('CURRENCY_LAYER_API_KEY', '')
+          odds_key    = os.environ.get('THE_ODDS_API_KEY', '')
+          odds_io_key = os.environ.get('ODDS_API_IO_KEY', '')
 
           config = f"""<?php
           /**
@@ -59,8 +63,9 @@ jobs:
           $sports_password   = '{db_pass}';
           $sports_dbname     = 'ejaguiar1_sportsbet';
 
-          // The Odds API
-          $THE_ODDS_API_KEY = 'b91c3bedfe2553cf90a5fa2003417b2a';
+          // The Odds API (primary + failover) — from GitHub secrets
+          $THE_ODDS_API_KEY = '{odds_key}';
+          $ODDS_API_IO_KEY  = '{odds_io_key}';
 
           // Supplemental data API keys
           $FMP_API_KEY     = 'iF4K10WedJZINDhUWGXlGAiA57rn4sRD';
@@ -118,14 +123,19 @@ jobs:
         env:
           FTP_USER: ${{ secrets.FTP_USER }}
           FTP_PASS: ${{ secrets.FTP_PASS }}
+          THE_ODDS_API_KEY: ${{ secrets.THE_ODDS_API_KEY }}
+          ODDS_API_IO_KEY: ${{ secrets.ODDS_API_IO_KEY }}
         run: |
           if [ -z "$FTP_USER" ]; then
             echo "::warning::50webs FTP credentials not configured. Skipping."
             exit 0
           fi
           echo "=== Writing 50webs db_config.php ==="
-          cat > live-monitor/api/db_config.php << 'PHPEOF'
-          <?php
+          python3 - <<'PYEOF'
+          import os
+          odds_key    = os.environ.get('THE_ODDS_API_KEY', '')
+          odds_io_key = os.environ.get('ODDS_API_IO_KEY', '')
+          config = f"""<?php
           error_reporting(0);
           ini_set('display_errors', '0');
           $servername = 'mysql.50webs.com';
@@ -139,11 +149,16 @@ jobs:
           $sports_username   = 'ejaguiar1_sportsbet';
           $sports_password   = 'eltonsportsbets';
           $sports_dbname     = 'ejaguiar1_sportsbet';
-          $THE_ODDS_API_KEY = 'b91c3bedfe2553cf90a5fa2003417b2a';
+          $THE_ODDS_API_KEY = '{odds_key}';
+          $ODDS_API_IO_KEY  = '{odds_io_key}';
           $FMP_API_KEY     = 'iF4K10WedJZINDhUWGXlGAiA57rn4sRD';
           $MASSIVE_API_KEY = 'fy4jr0InvOwOQuK43jLspga5xqhQr0Lq';
           ?>
-          PHPEOF
+          """
+          with open('live-monitor/api/db_config.php', 'w') as f:
+              f.write(config)
+          print("50webs db_config.php written")
+          PYEOF
           echo "=== Deploying to findtorontoevents.ca (50webs) ==="
           for file in live-monitor/api/*.php; do
             filename=$(basename "$file")
