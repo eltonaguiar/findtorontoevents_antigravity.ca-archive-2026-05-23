@@ -495,7 +495,7 @@
                         <span class="rec-badge rec-strong-take" style="animation:none;font-size:0.65rem;">STRONG TAKE</span>
                         <span class="rec-badge rec-take" style="font-size:0.65rem;">TAKE</span>
                         <span class="rec-badge rec-lean" style="font-size:0.65rem;">LEAN</span>
-                        <span class="rec-badge rec-wait" style="font-size:0.65rem;">WAIT</span>
+                        <span class="rec-badge rec-wait" style="font-size:0.65rem;" title="Marginal edge: 1-3% EV. Below confident-bet threshold - skip as standalone; monitor for line movement.">LOW EDGE</span>
                         <span class="rec-badge rec-skip" style="font-size:0.65rem;">SKIP</span>
                     </div>
                 </div>
@@ -1183,7 +1183,7 @@
                     <div class="glossary-def">Slight edge detected but <strong>not a slam dunk</strong>. The EV is positive but marginal. Consider placing at half the suggested amount, or skip if your bankroll is tight.</div>
                 </div>
                 <div class="glossary-item">
-                    <div class="glossary-term"><span class="rec-badge rec-wait gt-badge">WAIT</span></div>
+                    <div class="glossary-term"><span class="rec-badge rec-wait gt-badge">LOW EDGE</span></div>
                     <div class="glossary-def">Edge is borderline or the line may move. <strong>Don&rsquo;t bet yet</strong> &mdash; check back closer to game time. Odds often shift and the value may improve (or disappear).</div>
                 </div>
                 <div class="glossary-item">
@@ -1521,7 +1521,7 @@ function fetchPicks() {
             var isCa = b.is_canadian_book ? ' <span class="badge badge-ca">CA Legal</span>' : '';
             var grade = b.rating_grade || 'C';
             var gradeClass = grade.replace('+', 'plus');
-            var rec = b.recommendation || 'WAIT';
+            var rec = b.recommendation || 'LOW EDGE';
             var recClass = 'rec-' + rec.toLowerCase().replace(' ', '-');
             var recDetail = b.rec_detail || '';
             var scoreVal = b.rating_score || 0;
@@ -1579,7 +1579,7 @@ function fetchPicks() {
                 + '<div class="pick-detail">Odds: <strong>' + parseFloat(b.best_odds||0).toFixed(2) + '</strong> (' + amOdds + ') &bull; EV: <span class="text-green"><strong>+' + fmtPct(b.ev_pct) + '</strong></span></div>'
                 + '<div style="margin-top:0.5rem;display:flex;gap:0.6rem;align-items:center;flex-wrap:wrap">'
                 + '<span class="pick-bet-amount"><span class="bet-label">Bet&nbsp;</span>' + fmtUsd(b.kelly_bet||0) + '</span>'
-                + '<span class="rec-badge ' + recClass + '">' + rec + '</span>'
+                + '<span class="rec-badge ' + recClass + '" title="' + (recDetail || '').replace(/"/g, "&quot;") + '">' + rec + '</span>'
                 + '<span class="badge badge-green">+EV ' + fmtPct(b.ev_pct) + '</span>'
                 + '</div>'
                 + (recDetail ? '<div style="font-size:0.75rem;color:var(--text-dim);margin-top:0.3rem">' + recDetail + ((rec === 'STRONG TAKE' || rec === 'TAKE') ? '<span style="color:var(--yellow);font-size:0.68rem;margin-left:0.4rem">&#9888; Paper simulation only. Never bet money you can\'t afford to lose.</span>' : '') + '</div>' : '');
@@ -2199,7 +2199,7 @@ function loadNhlNbaTab(sport) {
                         html += '<div style="font-size:0.72rem;color:var(--green);font-weight:700;text-transform:uppercase;letter-spacing:0.5px;margin-bottom:0.4rem;">Value Bets Found</div>';
                         picks.forEach(function(p) {
                             var rec = p.recommendation || '';
-                            var recCls = rec === 'STRONG TAKE' ? 'rec-strong-take' : rec === 'TAKE' ? 'rec-take' : rec === 'LEAN' ? 'rec-lean' : rec === 'WAIT' ? 'rec-wait' : 'rec-skip';
+                            var recCls = rec === 'STRONG TAKE' ? 'rec-strong-take' : rec === 'TAKE' ? 'rec-take' : rec === 'LEAN' ? 'rec-lean' : (rec === 'LOW EDGE' || rec === 'WAIT') ? 'rec-wait' : 'rec-skip';
                             html += '<div style="display:flex;gap:0.5rem;align-items:center;flex-wrap:wrap;padding:0.3rem 0;border-bottom:1px solid rgba(255,255,255,0.04);">';
                             html += '<span class="rec-badge ' + recCls + '" style="font-size:0.65rem;animation:none;">' + escHtml(rec) + '</span>';
                             html += '<strong style="font-size:0.85rem;">' + escHtml(p.outcome_name || '') + '</strong>';
