@@ -207,3 +207,59 @@ CREATE INDEX IF NOT EXISTS idx_btt_sym   ON bt_backtest_trades(symbol);
 CREATE INDEX IF NOT EXISTS idx_btt_asset ON bt_backtest_trades(asset_class);
 CREATE INDEX IF NOT EXISTS idx_btt_strat ON bt_backtest_trades(strategy);
 CREATE INDEX IF NOT EXISTS idx_btt_run   ON bt_backtest_trades(backtest_run_id);
+
+-- ── Schema v2: ML Score + Feature Persistence ──
+-- Version: 2.0 (2026-04-22)
+-- These columns are appended to raw_picks via pick_feature_store.run_sqlite_migration()
+-- (idempotent ALTER TABLE — safe to apply multiple times).
+-- New tables added below.
+
+-- ── Symbol × Strategy Win-Rate Table ──
+CREATE TABLE IF NOT EXISTS symbol_strategy_stats (
+    symbol          TEXT NOT NULL,
+    strategy        TEXT NOT NULL,
+    source_system   TEXT NOT NULL DEFAULT '',
+    asset_class     TEXT,
+    direction       TEXT DEFAULT 'BOTH',
+    total_picks     INTEGER DEFAULT 0,
+    wins            INTEGER DEFAULT 0,
+    losses          INTEGER DEFAULT 0,
+    win_rate        REAL DEFAULT 0.0,
+    avg_pnl_pct     REAL DEFAULT 0.0,
+    best_pnl        REAL DEFAULT 0.0,
+    worst_pnl       REAL DEFAULT 0.0,
+    avg_rr          REAL DEFAULT 0.0,
+    avg_ml_score    REAL,
+    avg_elite_score REAL,
+    avg_smart_score REAL,
+    avg_rsi         REAL,
+    avg_volume_ratio REAL,
+    last_updated    TEXT,
+    PRIMARY KEY (symbol, strategy, source_system, direction)
+);
+
+CREATE INDEX IF NOT EXISTS idx_sss_sym   ON symbol_strategy_stats(symbol);
+CREATE INDEX IF NOT EXISTS idx_sss_strat ON symbol_strategy_stats(strategy);
+CREATE INDEX IF NOT EXISTS idx_sss_wr    ON symbol_strategy_stats(win_rate);
+
+-- ── Feature × Outcome Edge Snapshot Table ──
+CREATE TABLE IF NOT EXISTS feature_edge_snapshots (
+    id              INTEGER PRIMARY KEY AUTOINCREMENT,
+    computed_at     TEXT NOT NULL,
+    feature_name    TEXT NOT NULL,
+    bucket_label    TEXT NOT NULL,
+    bucket_low      REAL,
+    bucket_high     REAL,
+    n_picks         INTEGER DEFAULT 0,
+    n_wins          INTEGER DEFAULT 0,
+    win_rate        REAL DEFAULT 0.0,
+    avg_pnl_pct     REAL DEFAULT 0.0,
+    edge_score      REAL DEFAULT 0.0,
+    asset_class     TEXT DEFAULT 'ALL',
+    direction       TEXT DEFAULT 'ALL',
+    UNIQUE(computed_at, feature_name, bucket_label, asset_class, direction)
+);
+
+CREATE INDEX IF NOT EXISTS idx_fes_feat ON feature_edge_snapshots(feature_name);
+CREATE INDEX IF NOT EXISTS idx_fes_date ON feature_edge_snapshots(computed_at);
+CREATE INDEX IF NOT EXISTS idx_fes_edge ON feature_edge_snapshots(edge_score);
