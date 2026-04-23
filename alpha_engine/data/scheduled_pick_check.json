@@ -1,68 +1,52 @@
 {
-  "checked_at": "2026-04-23T02:03:01+00:00",
+  "checked_at": "2026-04-23T03:05:08Z",
   "edge_picks_found": [],
-  "picks_screened": 31,
-  "screening_summary": {
-    "tier_a_fear_greed_long": 0,
-    "tier_b_claude_gainer_st_long": 0,
-    "tier_b_dna_winner_short": 0,
-    "blocked_alpha_engine_long": 2,
-    "blocked_confidence_ge090": 8,
-    "blocked_tsmom": 3,
-    "notes": "No active pick has source_system=claude_gainer_st or fear_greed strategy. LTCUSDT/ZECUSDT blocked (alpha_engine LONG). dna_winner_picks only has ETHUSDT LONG (not SHORT)."
-  },
   "data_freshness": {
-    "okx_picks.json": {
-      "last_modified": "2026-04-23T02:02:39+00:00",
-      "age_seconds": 22,
-      "age_human": "0:00:22",
+    "copy_trader_intel/data/okx_picks.json": {
+      "last_modified": "2026-04-23T03:04:39Z",
       "stale": false
     },
-    "bybit_picks.json": {
-      "last_modified": "2026-04-23T02:02:39+00:00",
-      "age_seconds": 22,
-      "age_human": "0:00:22",
+    "copy_trader_intel/data/bybit_picks.json": {
+      "last_modified": "2026-04-23T03:04:39Z",
       "stale": false
     },
-    "bitget_picks.json": {
-      "last_modified": "2026-04-18T06:06:28+00:00",
-      "age_seconds": 417393,
-      "age_human": "4 days, 19:56:33",
+    "copy_trader_intel/data/bitget_picks.json": {
+      "last_modified": "2026-04-18T06:06:28Z",
       "stale": true
     },
-    "polymarket_picks.json": {
-      "last_modified": "2026-04-23T02:02:39+00:00",
-      "age_seconds": 22,
-      "age_human": "0:00:22",
+    "copy_trader_intel/data/polymarket_picks.json": {
+      "last_modified": "2026-04-23T03:04:39Z",
       "stale": false
     },
-    "highscore_active_picks.json": {
-      "last_modified": "2026-04-23T02:02:39+00:00",
-      "age_seconds": 22,
-      "age_human": "0:00:22",
+    "copy_trader_intel/data/highscore_active_picks.json": {
+      "last_modified": "2026-04-23T03:04:39Z",
       "stale": false
     },
-    "polymarket_signals.json": {
-      "last_modified": "2026-04-23T02:02:39+00:00",
-      "age_seconds": 22,
-      "age_human": "0:00:22",
+    "alpha_engine/data/polymarket_signals.json": {
+      "last_modified": "2026-04-23T03:04:38Z",
       "stale": false
     },
-    "kalshi_signals.json": {
-      "last_modified": "2026-04-23T02:02:39+00:00",
-      "age_seconds": 22,
-      "age_human": "0:00:22",
+    "alpha_engine/data/kalshi_signals.json": {
+      "last_modified": "2026-04-23T03:04:38Z",
       "stale": false
     },
-    "prediction_market_whales.json": {
-      "last_modified": "2026-04-23T02:02:39+00:00",
-      "age_seconds": 22,
-      "age_human": "0:00:22",
+    "alpha_engine/data/prediction_market_whales.json": {
+      "last_modified": "2026-04-23T03:04:38Z",
       "stale": false
     }
   },
-  "stale_files": [
-    "bitget_picks.json"
+  "excluded_notes": [
+    "BNBUSDT LONG pm_kalshi_signals: confidence=0.904 (>=0.90 danger zone)",
+    "ATOM-USD LONG regime_terminal: confidence=0.9918 (>=0.90 danger zone)",
+    "NEARUSDT/APTUSDT/OPUSDT/ATOMUSDT LONG super_signals: confidence=0.99 (>=0.90 danger zone)",
+    "SUIUSDT LONG super_signals: confidence=0.931 (>=0.90 danger zone)",
+    "DOGEUSDT SHORT pm_kalshi_signals: confidence=0.928 (>=0.90 danger zone)",
+    "SPKUSDT/METUSDT/PENGUUSDT LONG tsmom_strategy: blocked source",
+    "LTCUSDT/ZECUSDT LONG alpha_engine: blocked (37% WR)",
+    "No fear_greed strategy picks present in active list",
+    "No source_system=claude_gainer_st picks present",
+    "No dna_winner+SHORT picks present"
   ],
-  "recommendation": "WAIT"
+  "recommendation": "WAIT",
+  "recommendation_reason": "No picks matched Tier A or Tier B edge criteria. 1 pipeline file stale (bitget_picks.json, 5 days old). All other data fresh."
 }
