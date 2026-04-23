@@ -1,9 +1,9 @@
 # 🎛️ Optimization Report
 
-**Generated:** 2026-04-23T08:54:57.266421
+**Generated:** 2026-04-23T10:42:03.528970
 
 ## 📊 Overall Accuracy
-- **Total Signals:** 189
+- **Total Signals:** 190
 - **Accuracy:** 60.7%
 - **Target:** 65.0%
 
@@ -14,7 +14,7 @@
 - ✅ **ETH-USD**: 66.7% (26 signals)
 - ✅ **SOL-USD**: 66.7% (11 signals)
 - ⚠️ **ADA-USD**: 57.1% (13 signals)
-- ✅ **DOT-USD**: 80.0% (19 signals)
+- ✅ **DOT-USD**: 80.0% (20 signals)
 
 ### Forex
 - ⚠️ **EUR-USD**: 55.6% (10 signals)
@@ -23,7 +23,7 @@
 
 ## 🔧 Recent Tweaks
 
-**2026-04-23T08:54:56**
+**2026-04-23T10:42:02**
 - TIMEFRAME_OPTIMIZATION: ADA-USD
   - Reason: Accuracy 57.1% below target, best at 4h
   - Change: default → 4h
