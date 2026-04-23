@@ -1,56 +1,91 @@
 {
-  "checked_at": "2026-04-23T04:18:37Z",
+  "checked_at": "2026-04-23T05:08:06+00:00",
+  "active_picks_scanned": 30,
   "edge_picks_found": [],
-  "edge_pick_notes": [
-    "No Tier A picks: zero active picks with fear_greed strategy on qualifying symbols (LTCUSDT/BNBUSDT/TRXUSDT/XRPUSDT/DOTUSDT/LINKUSDT).",
-    "No Tier B claude_gainer_st picks: 4 picks reference claude_gainer_st via super_signals wrapper but source_system='super_signals' and confidence=0.99 (danger zone >=0.90).",
-    "No Tier B dna_winner SHORT picks found.",
-    "30 active picks scanned; all qualifying sources either blocked (alpha_engine, tsmom_strategy, prediction_market_consensus, super_signals high-confidence) or no edge match."
+  "blocked_near_misses": [
+    {
+      "symbol": "DOTUSDT",
+      "direction": "LONG",
+      "confidence": 0.99,
+      "source_system": "super_signals",
+      "strategy": "super signal (super) via claude_gainer_st",
+      "blocked_reason": "confidence >= 0.90 (danger zone)"
+    },
+    {
+      "symbol": "APTUSDT",
+      "direction": "LONG",
+      "confidence": 0.99,
+      "source_system": "super_signals",
+      "strategy": "super signal (super) via claude_gainer_st",
+      "blocked_reason": "confidence >= 0.90 (danger zone)"
+    },
+    {
+      "symbol": "SOLUSDT",
+      "direction": "LONG",
+      "confidence": 0.99,
+      "source_system": "super_signals",
+      "strategy": "super signal (super) via claude_gainer_st",
+      "blocked_reason": "confidence >= 0.90 (danger zone)"
+    },
+    {
+      "symbol": "AVAXUSDT",
+      "direction": "LONG",
+      "confidence": 0.99,
+      "source_system": "super_signals",
+      "strategy": "super signal (super) via claude_gainer_st",
+      "blocked_reason": "confidence >= 0.90 (danger zone)"
+    }
   ],
   "data_freshness": {
     "okx_picks.json": {
-      "last_modified": "2026-04-23T04:18:22Z",
-      "age_seconds": 15,
+      "path": "copy_trader_intel/data/okx_picks.json",
+      "last_modified": "2026-04-23T05:07:48+00:00",
+      "age_seconds": 18,
       "stale": false
     },
     "bybit_picks.json": {
-      "last_modified": "2026-04-23T04:18:22Z",
-      "age_seconds": 15,
+      "path": "copy_trader_intel/data/bybit_picks.json",
+      "last_modified": "2026-04-23T05:07:48+00:00",
+      "age_seconds": 18,
       "stale": false
     },
     "bitget_picks.json": {
-      "last_modified": "2026-04-18T06:06:28Z",
-      "age_seconds": 425529,
+      "path": "copy_trader_intel/data/bitget_picks.json",
+      "last_modified": "2026-04-18T06:06:28+00:00",
+      "age_seconds": 428498,
       "stale": true
     },
     "polymarket_picks.json": {
-      "last_modified": "2026-04-23T04:18:22Z",
-      "age_seconds": 15,
+      "path": "copy_trader_intel/data/polymarket_picks.json",
+      "last_modified": "2026-04-23T05:07:48+00:00",
+      "age_seconds": 18,
       "stale": false
     },
     "highscore_active_picks.json": {
-      "last_modified": "2026-04-23T04:18:22Z",
-      "age_seconds": 15,
+      "path": "copy_trader_intel/data/highscore_active_picks.json",
+      "last_modified": "2026-04-23T05:07:48+00:00",
+      "age_seconds": 18,
       "stale": false
     },
     "polymarket_signals.json": {
-      "last_modified": "2026-04-23T04:18:21Z",
-      "age_seconds": 16,
+      "path": "alpha_engine/data/polymarket_signals.json",
+      "last_modified": "2026-04-23T05:07:47+00:00",
+      "age_seconds": 19,
       "stale": false
     },
     "kalshi_signals.json": {
-      "last_modified": "2026-04-23T04:18:21Z",
-      "age_seconds": 16,
+      "path": "alpha_engine/data/kalshi_signals.json",
+      "last_modified": "2026-04-23T05:07:47+00:00",
+      "age_seconds": 19,
       "stale": false
     },
     "prediction_market_whales.json": {
-      "last_modified": "2026-04-23T04:18:21Z",
-      "age_seconds": 16,
+      "path": "alpha_engine/data/prediction_market_whales.json",
+      "last_modified": "2026-04-23T05:07:47+00:00",
+      "age_seconds": 19,
       "stale": false
     }
   },
-  "stale_files": [
-    "bitget_picks.json"
-  ],
-  "recommendation": "WAIT"
+  "recommendation": "WAIT",
+  "notes": "No Tier-A fear_greed picks active. 4 claude_gainer_st LONG picks (DOTUSDT/APTUSDT/SOLUSDT/AVAXUSDT) blocked: confidence=0.990 >= 0.90 danger-zone threshold. No dna_winner SHORT picks active. bitget_picks.json stale (~4.96 days); all other pipeline files fresh (<30s)."
 }
