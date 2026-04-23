@@ -14,8 +14,9 @@ File: [`.github/workflows/torontoevent-deploy-live-monitor.yml`](../.github/work
 
 1. **Skip** in the 50webs loop: `sports_failover_proxy.php`, `sports_failover_config.php` (repo copies require PHP 5.4+ / 7+).
 2. **Upload generated stubs** to the same paths:
-   - `sports_failover_proxy.php` — minimal PHP 5.2: `json_encode` + static message pointing to `https://torontoevent.net/live-monitor/api/sports_failover_proxy.php`.
+   - `sports_failover_proxy.php` — minimal PHP 5.2: `header('HTTP/1.1 503 Service Unavailable')` + `json_encode` + message pointing to `https://torontoevent.net/.../sports_failover_proxy.php`. **503** makes `sports-failover.js` reject tier 1 so **tier 2 (direct APIs)** runs; 200+`{ok:false}` would incorrectly be treated as success by older JS.
    - `sports_failover_config.php` — `<?php $FAILOVER_CHAINS = array();` only (nothing on 50webs `require_once`s it except the old proxy; the stub proxy does not load the config).
+3. **Client:** `sports-failover.js` rejects tier 1 when the JSON body has `ok: false` (defense in depth for any 200+error response).
 
 The **first** deploy step (torontoevent.net) is unchanged: full repo PHP files, including the real proxy and config.
 

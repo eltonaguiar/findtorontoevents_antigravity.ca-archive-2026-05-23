@@ -187,6 +187,7 @@ jobs:
           msg_esc = msg.replace("'", "\\'")
           proxy = (
               "<?php\n"
+              "header('HTTP/1.1 503 Service Unavailable');\n"
               "header('Content-Type: application/json; charset=utf-8');\n"
               "echo json_encode(array(\n"
               "  'ok' => false,\n"

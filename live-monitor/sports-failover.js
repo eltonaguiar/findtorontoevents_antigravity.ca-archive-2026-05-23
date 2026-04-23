@@ -118,6 +118,10 @@
         var proxyUrl = BASE + 'sports_failover_proxy.php?sport=' + sport + '&type=' + type;
         fetchWithTimeout(proxyUrl, 12000)
             .then(function(result) {
+                // Proxy can return 200 + JSON { ok: false, ... } (e.g. 50webs stub) — must fall through to direct APIs
+                if (result.data && result.data.ok === false) {
+                    return Promise.reject({ ok: false, error: (result.data.error || 'proxy ok:false'), source: proxyUrl });
+                }
                 log.push({ step: 'proxy', ok: true, source: result.data.source || 'proxy', ms: Date.now() - startTime });
                 cacheSet(sport, type, result.data);
                 callback({ ok: true, data: result.data, source: result.data.source || 'proxy', failover_log: log });
