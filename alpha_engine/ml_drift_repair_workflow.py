@@ -23,6 +23,7 @@ import os
 import shlex
 import subprocess
 from dataclasses import dataclass
+from datetime import datetime, timezone
 from enum import Enum
 from pathlib import Path
 from typing import Any, Mapping, Sequence
@@ -37,6 +38,29 @@ class RepairTier(str, Enum):
     MONITOR = "monitor"
     RETRAIN = "retrain"
     HALT = "halt"
+
+
+class DriftHaltError(RuntimeError):
+    """Raised when drift breaches the critical threshold. Callers MUST stop
+    model execution immediately (do not just log). Per memory feedback rule
+    `feedback_halt_flag_must_be_hardcoded.md` — HALT is not advisory."""
+
+
+class LookAheadBiasError(ValueError):
+    """Raised when reference_end_time is not strictly before current_start_time.
+    Prevents silent look-ahead bias when the caller passes overlapping windows."""
+
+
+# Whitelist of allowed repair commands. Maps a short alias (set via
+# ML_REPAIR_COMMAND env var) to the exact pre-split argv list. Adding to the
+# whitelist requires a code change reviewed by a human. Free-form shell
+# commands are NOT supported — prevents the command-injection surface flagged
+# in review of this PR.
+REPAIR_COMMAND_WHITELIST: dict[str, list[str]] = {
+    # Examples; edit this dict when you add a real retrain target.
+    # "retrain_crypto_15m": ["python", "alpha_engine/ml_trainer.py", "--model", "crypto_15m"],
+    # "retrain_equity_1h":  ["python", "alpha_engine/ml_trainer.py", "--model", "equity_1h"],
+}
 
 
 def _psi_equal_frequency(
@@ -92,12 +116,38 @@ def prediction_distribution_drift(
     current: Sequence[float],
     *,
     n_bins: int = 10,
+    reference_end_time: datetime | None = None,
+    current_start_time: datetime | None = None,
+    strict_ordering: bool = True,
 ) -> dict[str, Any]:
     """
     Compare reference vs current prediction streams (or return residuals).
 
     Returns KS statistic / p-value when scipy is available; always returns PSI.
+
+    Look-ahead-bias guard: when both ``reference_end_time`` and
+    ``current_start_time`` are supplied, asserts reference_end_time <=
+    current_start_time (strict when ``strict_ordering=True``). Passing
+    overlapping windows silently hides real drift AND risks training a repair
+    model on test-period data — both dangerous. Pass both or neither; if
+    neither is passed, the caller accepts responsibility for temporal
+    ordering (loudly warned in the docstring).
     """
+    if reference_end_time is not None and current_start_time is not None:
+        # Normalize to UTC-aware for comparison.
+        ref_t = reference_end_time if reference_end_time.tzinfo else reference_end_time.replace(tzinfo=timezone.utc)
+        cur_t = current_start_time if current_start_time.tzinfo else current_start_time.replace(tzinfo=timezone.utc)
+        if strict_ordering and ref_t >= cur_t:
+            raise LookAheadBiasError(
+                f"reference_end_time ({ref_t.isoformat()}) must be strictly "
+                f"before current_start_time ({cur_t.isoformat()}). Overlapping "
+                "windows hide real drift and risk training on test-period data."
+            )
+        if not strict_ordering and ref_t > cur_t:
+            raise LookAheadBiasError(
+                f"reference_end_time ({ref_t.isoformat()}) is after "
+                f"current_start_time ({cur_t.isoformat()}). Windows overlap."
+            )
     ref = np.asarray(reference, dtype=float)
     cur = np.asarray(current, dtype=float)
     ref = ref[np.isfinite(ref)]
@@ -132,11 +182,14 @@ def repair_recommendation(
     ks_alpha: float = 0.01,
     psi_moderate: float = 0.10,
     psi_severe: float = 0.25,
+    psi_critical: float = 0.40,
 ) -> dict[str, Any]:
     """
     Map drift metrics to a discrete repair tier + rationale.
 
-    Thresholds align with common PSI bands (<0.10 stable, 0.10–0.25 moderate, >0.25 high).
+    Thresholds: <0.10 stable, 0.10-0.25 moderate, 0.25-0.40 severe (retrain),
+    >=0.40 critical (HALT). Callers receiving tier='halt' MUST stop model
+    execution — see execute_repair_plan which raises DriftHaltError.
     """
     psi = drift_report.get("psi")
     pval = drift_report.get("ks_pvalue")
@@ -145,7 +198,10 @@ def repair_recommendation(
     tier = RepairTier.NONE
 
     if isinstance(psi, (int, float)):
-        if psi >= psi_severe:
+        if psi >= psi_critical:
+            tier = RepairTier.HALT
+            reasons.append(f"psi>={psi_critical}_critical")
+        elif psi >= psi_severe:
             tier = RepairTier.RETRAIN
             reasons.append(f"psi>={psi_severe}")
         elif psi >= psi_moderate:
@@ -158,6 +214,10 @@ def repair_recommendation(
             tier = RepairTier.MONITOR
         if tier == RepairTier.MONITOR and pval < ks_alpha / 5:
             tier = RepairTier.RETRAIN
+        # Extreme KS p-value (1/100th of alpha) also triggers HALT.
+        if pval < ks_alpha / 100:
+            tier = RepairTier.HALT
+            reasons.append(f"ks_pvalue<{ks_alpha/100:.2e}_critical")
 
     if drift_report.get("note") == "insufficient_samples":
         tier = RepairTier.NONE
@@ -174,40 +234,77 @@ def execute_repair_plan(
     plan: Mapping[str, Any],
     *,
     dry_run: bool = True,
-    command: str | None = None,
+    command_alias: str | None = None,
     env_var: str = "ML_REPAIR_COMMAND",
     timeout_sec: int = 3600,
+    whitelist: Mapping[str, Sequence[str]] | None = None,
 ) -> dict[str, Any]:
     """
-    Optionally run a shell repair command when tier is ``retrain``.
+    Enforce the repair plan. Behavior depends on tier:
 
-    Safety: default ``dry_run=True`` logs only. Set ``dry_run=False`` and
-    ``ML_REPAIR_COMMAND`` (or pass ``command``) in CI only after review.
+    - ``halt``   : raise DriftHaltError. Callers MUST NOT catch and continue.
+    - ``retrain``: look up the command alias in the whitelist and run argv list
+                   via subprocess.run (no shell). Free-form commands are
+                   rejected — whitelist-only by design.
+    - ``monitor``/``none``: log + return without action.
+
+    ``command_alias`` (or env_var ``ML_REPAIR_COMMAND``) names a key in
+    ``whitelist`` (default: REPAIR_COMMAND_WHITELIST). The value is an argv
+    list already split — no shell parsing, no injection surface.
     """
     tier = plan.get("tier", RepairTier.NONE.value)
-    cmd = (command or os.environ.get(env_var) or "").strip()
+    wl = dict(whitelist) if whitelist is not None else dict(REPAIR_COMMAND_WHITELIST)
     out: dict[str, Any] = {"tier": tier, "dry_run": dry_run, "executed": False}
+
+    # HALT: hardcoded refusal to continue. See memory feedback_halt_flag_must_be_hardcoded.md.
+    if tier == RepairTier.HALT.value:
+        msg = (
+            "DRIFT HALT: critical threshold breached — model execution must "
+            f"stop. reasons={plan.get('reasons', [])}"
+        )
+        logger.critical("[ml_drift_repair] %s", msg)
+        if dry_run:
+            out["would_halt"] = True
+            out["halt_reason"] = msg
+            return out
+        raise DriftHaltError(msg)
 
     if tier != RepairTier.RETRAIN.value:
         out["skipped"] = "tier_not_retrain"
         return out
-    if not cmd:
-        out["skipped"] = "no_command"
+
+    alias = (command_alias or os.environ.get(env_var) or "").strip()
+    if not alias:
+        out["skipped"] = "no_command_alias"
         return out
+    if alias not in wl:
+        out["skipped"] = "alias_not_in_whitelist"
+        out["alias"] = alias
+        out["available_aliases"] = sorted(wl.keys())
+        logger.warning("[ml_drift_repair] alias %r not in whitelist", alias)
+        return out
+
+    argv = list(wl[alias])
+    if not argv:
+        out["skipped"] = "empty_argv"
+        return out
+
     if dry_run:
-        out["would_run"] = cmd
-        logger.info("[ml_drift_repair] dry_run would execute: %s", cmd)
+        out["would_run_argv"] = argv
+        logger.info("[ml_drift_repair] dry_run would execute: %s", argv)
         return out
 
     try:
         proc = subprocess.run(
-            shlex.split(cmd, posix=os.name != "nt"),
+            argv,
             check=False,
             timeout=timeout_sec,
             capture_output=True,
             text=True,
+            shell=False,  # explicit: never shell=True (injection safety)
         )
         out["executed"] = True
+        out["argv"] = argv
         out["returncode"] = proc.returncode
         out["stdout_tail"] = (proc.stdout or "")[-4000:]
         out["stderr_tail"] = (proc.stderr or "")[-4000:]
