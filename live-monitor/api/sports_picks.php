@@ -51,9 +51,30 @@ function sports_ev_to_rec($ev) {
         return 'LEAN';
     }
     if ($ev >= 1) {
-        return 'WAIT';
+        return 'LOW EDGE';
     }
     return 'SKIP';
+}
+
+/**
+ * Return a one-line explanation for each recommendation tier, suitable for a
+ * tooltip or secondary text. Context-aware so "LOW EDGE" no longer reads as
+ * a generic "wait for something".
+ */
+function sports_ev_rec_detail($rec) {
+    if ($rec === 'STRONG TAKE') {
+        return 'Strong value: 10%+ EV vs. multi-book consensus. Full Kelly sizing.';
+    }
+    if ($rec === 'TAKE') {
+        return 'Solid value: 6-10% EV. Standard Kelly sizing.';
+    }
+    if ($rec === 'LEAN') {
+        return 'Modest value: 3-6% EV. Smaller stake or part of a portfolio.';
+    }
+    if ($rec === 'LOW EDGE') {
+        return 'Marginal value: 1-3% EV. Below confident-bet threshold - skip as a standalone pick; monitor for line movement or stack with correlated picks.';
+    }
+    return 'No meaningful edge - consensus agrees with the book price.';
 }
 
 function sports_decimal_to_american($dec) {
@@ -115,7 +136,7 @@ function sports_action_today($mysqli) {
             if ($rec === 'TAKE' || $rec === 'STRONG TAKE') {
                 $takes++;
             }
-            if ($rec === 'WAIT' || $rec === 'SKIP') {
+            if ($rec === 'LOW EDGE' || $rec === 'WAIT' || $rec === 'SKIP') {
                 $waits++;
             }
             $grade = sports_ev_to_grade($ev);
@@ -154,7 +175,7 @@ function sports_action_today($mysqli) {
                 'composite_score' => $composite_score,
                 'dual_mode' => $dual_mode,
                 'recommendation' => $rec,
-                'rec_detail' => 'EV-driven paper recommendation.',
+                'rec_detail' => sports_ev_rec_detail($rec),
                 'rating_reasons' => array('EV% from multi-book consensus', 'CA-legal book boost when applicable', 'Composite blends EV, book quality, odds bucket'),
                 'is_canadian_book' => sports_ca_book($bk),
                 'event_id' => $row['event_id'],
