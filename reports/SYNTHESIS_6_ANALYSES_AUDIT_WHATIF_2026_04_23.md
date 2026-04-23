@@ -175,3 +175,79 @@ Big Pickle cited Roo's file (`updates/2026-04-23-whatif-asset-class-hc-filter-sy
 | 3c | Portfolio rules: consensus > 0.7, 20% per-AC cap, direction diversity | Grok |
 
 Layers 1, 4, 5 unchanged from §4.
+
+---
+
+## 9. Addendum — 8th agent: GitHub Copilot Cloud (PR #365)
+
+GitHub Copilot Cloud filed `updates/2026-04-23-asset-class-pick-analysis.md` (PR #365) with arguably the highest-data-quality analysis in the set — 444 lines driven from `audit_trail/data/dashboard_payload.json` + `hc_edge_baseline.json` + `universal_resolved_picks.json` + `data/live_picks.db` (25,279 live_picks + 129,374 pick_history rows).
+
+### Unique findings NOT covered by any other agent
+
+1. **FOREX P&L asymmetry is structural, not filter-able.** 47.5% WR but **profit_factor = 0.26** — avg_loss ($2.55%) is 3.4× avg_win ($0.74%). Root cause: `alpha_engine/config.py` uses `forex: (-0.005, 0.0075, 7)` → SL 0.5%, TP 0.75%. Absolute moves too small — spread drowns the edge. **This is a TP/SL config fix, not an HC gate fix.**
+
+2. **`quan_engine` MATICUSDT data artifact.** Of 1,001 `quan_engine` picks, **755 are MATICUSDT LONG all hitting fixed 2.5% TP** (WR = 100%). Remaining ~250 picks have ~12% WR. Inflates system-level stats. **Relates to memory `project_confidence_rho_matic_artifact`** (660 MATIC 0%-WR ghost rows that flip confidence→WR ρ from +0.023 to -0.127) — same symbol, possibly same underlying data-pipeline bug.
+
+3. **Measured HC lift per AC** (from `hc_edge_baseline.json` audited 2026-04-15):
+   | AC | Ungated WR | HC WR | Lift |
+   |---|---|---|---|
+   | CRYPTO | 50.6% | 60.3% | **+9.7pp** |
+   | EQUITY | 39.1% | 68.1% | **+29.0pp** ⭐ |
+   | FOREX | 48.0% | 65.8% | **+17.8pp** |
+   EQUITY +29pp is the largest observed lift — justifies Cursor's strict path being the primary hero filter for EQUITY.
+
+4. **Source-system cumulative-PnL blacklist candidates** (capped):
+   - `kimi_signal_tracking` **-522.7%** ← worst in fleet
+   - `claude_gainer_st` -204.3%
+   - `alpha_engine_fast` -126.5%
+   - `rapid_fire` -41.6%
+   - `paper_trading` -19.5%
+   - `ml_crypto_pred` -13.7%
+
+   These should be added to `BLOCKED_SOURCE_SYSTEMS` — but per `docs/STRATEGY_INVESTIGATION_BEFORE_KILL.md` + `docs/MUTATION_THREE_AXIS_PROTOCOL.md`, demotion requires mutation-analysis first. Don't skip the kill protocol.
+
+5. **Consensus-only filter**: `aggregated_picks` with 3+ system agreement had **88.9% WR** yesterday. This matches Grok's Layer 3 "consensus_score > 0.7" proposal with a concrete measurement.
+
+### Where Copilot Cloud reinforces prior findings
+
+- **ETF this week: 84.6% WR, +2.50% avg** — corroborates Antigravity (85% WR last-20) + my data (n=78 PF 1.16). 3-way agreement that ETF is NOT dead.
+- **EQUITY premium filter (score≥50, conf≥0.65): 84.6% WR last 7 days** — corroborates MiniMax "EQUITY ≥0.90 OR <0.85" (different threshold, same direction).
+- **FOREX strategy-level edge exists** (Bollinger MR 69.2%, forex-rsi-ema-scout 61.5%) but killed by TP/SL config. Suggests Copilot's TP/SL fix is more leveraged than more filter tightening.
+- **CRYPTO `dna_rapid_fire_mutations` 11.8% WR today** — corroborates convergent 6/6 "CRYPTO needs tightening".
+
+### Where Copilot Cloud *disagrees* with Cursor's conservative read
+
+Cursor: "ETF drop in `filterHcStrict` is policy, not bug. Don't second-guess without OOS."
+
+Copilot: "ETF is performing best this week at 84.6% WR. `hc_edge_baseline.json` rejected it at N=19 — but N has grown to 75+. **Run `audit_trail/hc_edge_revalidation.py` with ETF threshold setting.**"
+
+Reconciliation: Copilot is right that the rejection is stale (2026-04-15, N=19). Cursor is right that we shouldn't change the strict gate without OOS. Compromise: re-run `hc_edge_revalidation.py` on current N=75+ data → IF it passes with purged K-Fold CV → ship ETF admission. This becomes a concrete unblock condition for Layer 4.
+
+### Unified blocker list for any live change
+
+Copilot's analysis crystallizes the pre-conditions for anything shipping to `hc_filter.js` / `passesValidatedEdgePerClass`:
+
+1. **Run `audit_trail/hc_edge_revalidation.py`** with purged K-Fold CV on current data (N=75+ for ETF, N=17 for BOND).
+2. **Fix FOREX TP/SL config** (`alpha_engine/config.py` → TP 1.5–2.0%, SL 0.7–1.0%). Independent of filter logic. Highest-leverage single change in this entire synthesis.
+3. **Fix `quan_engine` MATICUSDT artifact** before any source-system-weighted filter is built on top of `universal_resolved_picks.json`.
+4. **Shadow-mode Layer 2a** (AC-specific confidence) + Layer 3a/3b (TOD + regime) for 2 weeks before enforcement.
+
+### Updated merge-decision table (from §5)
+
+| PR / file | Source | Decision |
+|---|---|---|
+| #361 (Cursor) | Scope-pure tool + methodology | **MERGED** (2026-04-23T20:06Z) |
+| #362 (Antigravity + me) | Per-AC filter findings | **KEEP OPEN** pending OOS |
+| #365 (Copilot Cloud) | 444-line docs-only report | **MERGE** — docs-only, zero risk, highest-data-quality single doc in the set |
+| Roo synthesis | Wrong data source | **FLAGGED** with correction banner (committed) |
+| #364 (this synthesis) | Cross-agent consolidation | **KEEP OPEN** as living audit trail |
+
+### New highest-ROI follow-up (replaces earlier §4 Layer 2 ordering)
+
+1. **FOREX TP/SL config fix** — 1-line change in `alpha_engine/config.py`, unit-testable, shadow-mode friendly. Likely recovers 200+ FOREX picks/week from losing to break-even/winning.
+2. **ETF HC revalidation** — `audit_trail/hc_edge_revalidation.py` rerun with N=75+. If purged K-Fold approves, ship ETF admission to `passesValidatedEdgePerClass`.
+3. **Source-system blacklist update** — per kill protocol, mutation-analyze `kimi_signal_tracking` / `claude_gainer_st` / `alpha_engine_fast` before demoting.
+4. **Layer 2a AC-specific confidence rule** (MiniMax + Big Pickle reconciled).
+5. **Layer 3 portfolio rules** (Grok + Big Pickle TOD + regime blocklist).
+
+(1) is now the single highest-leverage change across all 8 analyses.
