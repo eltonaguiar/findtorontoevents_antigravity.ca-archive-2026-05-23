@@ -46,7 +46,9 @@ _YF_MAP = {
     "BTCUSDT": "BTC-USD", "ETHUSDT": "ETH-USD", "SOLUSDT": "SOL-USD",
     "BNBUSDT": "BNB-USD", "DOGEUSDT": "DOGE-USD", "XRPUSDT": "XRP-USD",
     "ADAUSDT": "ADA-USD", "AVAXUSDT": "AVAX-USD", "DOTUSDT": "DOT-USD",
-    "MATICUSDT": "MATIC-USD", "LTCUSDT": "LTC-USD", "LINKUSDT": "LINK-USD",
+    # MATICUSDT removed 2026-04-23 — Polygon rebrand (MATIC→POL) left the
+    # yfinance MATIC-USD feed frozen; see project_quan_engine_matic_positive_artifact.
+    "LTCUSDT": "LTC-USD", "LINKUSDT": "LINK-USD",
     "UNIUSDT": "UNI-USD", "AAVEUSDT": "AAVE-USD", "ATOMUSDT": "ATOM-USD",
     "NEARUSDT": "NEAR-USD", "APTUSDT": "APT-USD", "SUIUSDT": "SUI-USD",
     "TONUSDT": "TON-USD", "ICPUSDT": "ICP-USD", "ARBUSDT": "ARB-USD",
