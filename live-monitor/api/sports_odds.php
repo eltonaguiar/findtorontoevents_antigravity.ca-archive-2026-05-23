@@ -12,6 +12,23 @@ function sports_odds_key_ok($k) {
     return ($k === 'livetrader2026');
 }
 
+/** The Odds API uses string team names; normalize if an object/array ever appears. PHP 5.2. */
+function sports_odds_norm_team($t) {
+    if (is_array($t)) {
+        if (isset($t['name'])) {
+            return (string) $t['name'];
+        }
+        if (isset($t['title'])) {
+            return (string) $t['title'];
+        }
+        return '';
+    }
+    if ($t === null) {
+        return '';
+    }
+    return (string) $t;
+}
+
 $SPORT_TARGETS = array(
     array('key' => 'basketball_nba', 'short' => 'NBA', 'title' => 'NBA'),
     array('key' => 'basketball_ncaab', 'short' => 'NCAAB', 'title' => 'NCAAB'),
@@ -246,11 +263,18 @@ if ($action === 'fetch') {
             $creditsThisRun += 1;
         }
 
+        // Clear upcoming rows for this sport before insert. Re-fetch hits the same event_ids and
+        // duplicate key (or unique index) would otherwise make every INSERT fail → odds_rows=0 and empty UI.
+        $skEsc = $sports_mysqli->real_escape_string($sk);
+        $sports_mysqli->query("DELETE FROM lm_sports_odds WHERE sport = '" . $skEsc . "' AND commence_time >= NOW()");
+
+        $insertFailures = 0;
+        $firstSqlError = '';
         for ($ei = 0; $ei < count($data); $ei++) {
             $ev = $data[$ei];
             $eid = isset($ev['id']) ? $ev['id'] : '';
-            $ht = isset($ev['home_team']) ? $ev['home_team'] : '';
-            $at = isset($ev['away_team']) ? $ev['away_team'] : '';
+            $ht = sports_odds_norm_team(isset($ev['home_team']) ? $ev['home_team'] : '');
+            $at = sports_odds_norm_team(isset($ev['away_team']) ? $ev['away_team'] : '');
             $ct = isset($ev['commence_time']) ? $ev['commence_time'] : '';
             $ctSql = str_replace('T', ' ', substr($ct, 0, 19));
             $bms = isset($ev['bookmakers']) ? $ev['bookmakers'] : array();
@@ -266,6 +290,13 @@ if ($action === 'fetch') {
                     for ($oi = 0; $oi < count($ocs); $oi++) {
                         $oc = $ocs[$oi];
                         $on = isset($oc['name']) ? $oc['name'] : '';
+                        if (is_array($on)) {
+                            if (isset($on['name'])) {
+                                $on = (string) $on['name'];
+                            } else {
+                                $on = '';
+                            }
+                        }
                         $pr = isset($oc['price']) ? floatval($oc['price']) : 0;
                         $pt = null;
                         if (isset($oc['point'])) {
@@ -289,6 +320,11 @@ if ($action === 'fetch') {
                         }
                         if ($sports_mysqli->query($ins)) {
                             $rowsSport++;
+                        } else {
+                            $insertFailures++;
+                            if ($firstSqlError === '') {
+                                $firstSqlError = $sports_mysqli->error;
+                            }
                         }
                     }
                 }
@@ -311,7 +347,7 @@ if ($action === 'fetch') {
             $sports_mysqli->query("INSERT INTO lm_sports_credit_usage (request_time, sport, credits_used, credits_remaining) VALUES (NOW(), '" . $sports_mysqli->real_escape_string($sk) . "', 1, " . intval($remAfter) . ")");
         }
 
-        $details[] = array(
+        $drow = array(
             'short_name' => $SPORT_TARGETS[$si]['short'],
             'events' => count($data),
             'odds_rows' => $rowsSport,
@@ -321,6 +357,17 @@ if ($action === 'fetch') {
             'candidates_tried' => isset($fr['candidates_tried']) ? $fr['candidates_tried'] : 0,
             'fallback_errors' => isset($fr['errors']) ? $fr['errors'] : array(),
         );
+        if ($insertFailures > 0) {
+            $drow['insert_failures'] = $insertFailures;
+        }
+        if ($firstSqlError !== '') {
+            $drow['first_mysql_error'] = $firstSqlError;
+        }
+        if ($rowsSport === 0 && count($data) > 0) {
+            $bms0 = isset($data[0]['bookmakers']) ? $data[0]['bookmakers'] : array();
+            $drow['first_event_bookmakers'] = is_array($bms0) ? count($bms0) : 0;
+        }
+        $details[] = $drow;
     }
 
     $cu2 = $sports_mysqli->query("SELECT COALESCE(SUM(credits_used),0) AS u FROM lm_sports_credit_usage WHERE request_time >= DATE_FORMAT(NOW(), '%Y-%m-01 00:00:00')");
