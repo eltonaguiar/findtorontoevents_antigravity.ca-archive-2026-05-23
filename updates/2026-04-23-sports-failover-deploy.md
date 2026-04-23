@@ -23,9 +23,15 @@
 
 ## Manual follow-ups (not automated here)
 
-- **E2E failover:** In a safe window, temporarily set an invalid **primary** key in a **staging** or one-off `db_config` test and confirm the **secondary** `ODDS_API_IO_KEY` path serves requests; then restore. This proves failover beyond “CI wrote both variables.”
-- **Key rotation** if the old hardcoded `THE_ODDS` hex was exposed in git history: rotate at the-odds-api.com; update GitHub secret `THE_ODDS_API_KEY`.
-- **PHP 5.2:** Full `validate_php52.py` run when the script exists in the repo; local Windows image had no `php` in PATH for `php -l` spot-checks.
+- **E2E failover:** In a safe window, temporarily set an invalid **primary** key in a **staging** or one-off `db_config` test and confirm the **secondary** `ODDS_API_IO_KEY` path serves requests; then restore. This proves failover beyond “CI wrote both variables.” (Plan item; **not** run in CI here — needs host access / maintenance window.)
+- **Key rotation** if the old hardcoded `THE_ODDS` hex was exposed in git history: rotate at the-odds-api.com; update GitHub secret `THE_ODDS_API_KEY`. See [2026-04-23-sports-secret-audit.md](2026-04-23-sports-secret-audit.md).
+- **PHP 5.2 / language level:** `tools/validate_php52.py` is not in this repo. Manual review: `sports_failover_proxy.php` uses `??`, `[]`, and closures — **incompatible with PHP 5.2**; confirm production runtime for `live-monitor` is **PHP 7+** (or open a fix PR to rewrite for 5.2). [2026-04-23-sports-secret-audit.md](2026-04-23-sports-secret-audit.md).
+
+## Rollback (plan checklist)
+
+- **Code:** `git revert <merge-commit>`, push `main`, let `[torontoevent.net] Deploy Live Monitor APIs` run.
+- **Config-only:** Re-upload last-known-good `db_config.php` to both FTP roots if only secrets broke.
+- **Queue:** Before future high-risk merges, `gh run list --workflow=torontoevent-deploy-live-monitor.yml --limit 5` to avoid overlapping deploys.
 
 ## Rollback (reference)
 
