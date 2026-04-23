@@ -1,28 +1,95 @@
 {
-  "updated_at": "2026-04-23T01:36:40.440255+00:00",
+  "updated_at": "2026-04-23T03:25:38.470090+00:00",
   "source": "prediction_market_consensus",
-  "wallet_input": 4,
+  "wallet_input": 5,
   "polymarket_input": 4,
   "kalshi_input": 8,
   "pick_count": 2,
   "picks": [
     {
-      "id": "pmconsensus_BTCUSDT_L_202604230136",
+      "id": "pmconsensus_ETHUSDT_S_202604230325",
+      "strategy": "prediction_market_consensus",
+      "symbol": "ETHUSDT",
+      "category": "crypto",
+      "signal_type": "SELL",
+      "direction": "SHORT",
+      "entry_price": 2340.51,
+      "entry_date": "2026-04-23",
+      "take_profit": 2200.0794,
+      "stop_loss": 2410.7253,
+      "confidence": 0.95,
+      "ml_score": null,
+      "status": "OPEN",
+      "source_system": "prediction_market_consensus",
+      "created_at": "2026-04-23T03:25:38.469752+00:00",
+      "has_conflict": false,
+      "type_label": "\ud83d\udd2e PM Consensus",
+      "trader_label": "elPolloLoco",
+      "cross_source_agreement": true,
+      "sources": [
+        "polymarket_reverse",
+        "wallet_copy"
+      ],
+      "source_count": 2,
+      "source_systems": [
+        "copy_trader_polymarket",
+        "polymarket"
+      ],
+      "strategies": [
+        "copy_pm_elpolloloco",
+        "polymarket_prediction"
+      ],
+      "consensus_count": 3,
+      "history_wr_bayes": 0.8118,
+      "history_trades": 9,
+      "forward_wr": 1.0,
+      "forward_trades": 9,
+      "agreeing_sources": [
+        "\ud83d\udd2e PM"
+      ],
+      "consensus_data": {
+        "winner_score": 1.535,
+        "loser_score": 0,
+        "long_score": 0,
+        "short_score": 1.535,
+        "source_category_count": 2,
+        "wallet_copy_present": true,
+        "source_details": [
+          {
+            "source_category": "wallet_copy",
+            "confidence": 0.95,
+            "contributors": 2,
+            "strategy": "copy_pm_elpolloloco",
+            "reason": "Polymarket wallet elPolloLoco rank #19 is net SHORT ETHUSDT across 3 open markets; 9 closed crypto decisions, adj WR 81.2% (raw 100.0%), PnL $108,728, archetype"
+          },
+          {
+            "source_category": "polymarket_reverse",
+            "confidence": 0.9,
+            "contributors": 1,
+            "strategy": "polymarket_prediction",
+            "reason": ""
+          }
+        ]
+      },
+      "reason": "Prediction-market consensus: polymarket_reverse, wallet_copy agree SHORT ETHUSDT; lead wallet source=elPolloLoco"
+    },
+    {
+      "id": "pmconsensus_BTCUSDT_L_202604230325",
       "strategy": "prediction_market_consensus",
       "symbol": "BTCUSDT",
       "category": "crypto",
       "signal_type": "BUY",
       "direction": "LONG",
-      "entry_price": 78297.2,
+      "entry_price": 77727.71,
       "entry_date": "2026-04-23",
-      "take_profit": 82995.032,
-      "stop_loss": 75948.284,
-      "confidence": 0.95,
+      "take_profit": 82391.3726,
+      "stop_loss": 75395.8787,
+      "confidence": 0.874,
       "ml_score": null,
       "status": "OPEN",
       "source_system": "prediction_market_consensus",
-      "created_at": "2026-04-23T01:36:40.439987+00:00",
-      "has_conflict": false,
+      "created_at": "2026-04-23T03:25:38.469752+00:00",
+      "has_conflict": true,
       "type_label": "\ud83d\udd2e PM Consensus",
       "trader_label": "justdance",
       "cross_source_agreement": true,
@@ -47,9 +114,9 @@
       "agreeing_sources": null,
       "consensus_data": {
         "winner_score": 1.4728,
-        "loser_score": 0,
+        "loser_score": 0.585,
         "long_score": 1.4728,
-        "short_score": 0,
+        "short_score": 0.585,
         "source_category_count": 2,
         "wallet_copy_present": true,
         "source_details": [
