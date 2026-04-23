@@ -19,6 +19,7 @@ propagates to the audit log and downstream dashboards.
 """
 from __future__ import annotations
 
+import os
 from typing import Any
 
 # ───────────────── CRYPTO rules ─────────────────
@@ -61,6 +62,27 @@ ETF_BANNED_SYMBOLS = frozenset({"IWM", "GLD"})
 # ───────────────── BOND rules ─────────────────
 # Sample too small (n=17) for structural claims. Allow all.
 
+# ───────────────── ML-score rules (cross-AC, ML-sourced picks only) ─────────────────
+# Derived from 486 RESOLVED Claude ML picks in updates/data/claude_ml_picks.json.
+# Only the mid band [0.35, 0.50) was profitable: n=47, WR 57%, PF 2.13, +96% pnl.
+# high [0.50, 0.65): n=336, PF 0.30, -1,038% pnl. very_high >=0.65: n=40, PF 0.18.
+# low <0.35: n=59, PF 0.73. Overconfidence inversion identical to generic confidence.
+# Thresholds are env-overridable for shadow-mode tuning.
+ML_PUMP_PROB_MIN = float(os.environ.get("HF_GATE_ML_PUMP_LO", "0.35"))
+ML_PUMP_PROB_MAX = float(os.environ.get("HF_GATE_ML_PUMP_HI", "0.50"))
+
+# CRYPTO RSI-4h killzone: neutral band (n=159, WR 33%, PF 0.60).
+# Env-overridable; empty string disables.
+CRYPTO_RSI4H_KILL_LO = float(os.environ.get("HF_GATE_CRYPTO_RSI4H_KILL_LO", "40"))
+CRYPTO_RSI4H_KILL_HI = float(os.environ.get("HF_GATE_CRYPTO_RSI4H_KILL_HI", "60"))
+
+# ML sources carry a pump_probability; non-ML sources don't (skip the check).
+ML_SOURCE_SYSTEMS = frozenset({
+    "claude_gainer_st", "claude_gainer", "claude_gainer_ml_perf",
+    "crypto_gainer_ml", "claude_ml_gainer", "antigravity_ml_gainer",
+    "ml_crypto_pred", "crypto_ml_edge",
+})
+
 
 def _ac(pick: dict[str, Any]) -> str:
     ac = str(pick.get("asset_class") or pick.get("category") or "").upper().strip()
@@ -89,6 +111,37 @@ def _symbol(pick: dict[str, Any]) -> str:
     return str(pick.get("symbol") or "").upper().strip()
 
 
+def _pump_probability(pick: dict[str, Any]) -> float | None:
+    """Claude ML's native score, 0..1. None if not an ML pick."""
+    for key in ("ml_pump_probability", "pump_probability"):
+        v = pick.get(key)
+        if v is not None:
+            try:
+                return float(v)
+            except (TypeError, ValueError):
+                pass
+    return None
+
+
+def _rsi_4h(pick: dict[str, Any]) -> float | None:
+    v = pick.get("technical_rsi_4h")
+    if v is None:
+        return None
+    try:
+        return float(v)
+    except (TypeError, ValueError):
+        return None
+
+
+def _is_ml_source(pick: dict[str, Any]) -> bool:
+    src = str(pick.get("source_system") or "").strip()
+    strat = str(pick.get("strategy") or "").strip()
+    if src in ML_SOURCE_SYSTEMS or strat in ML_SOURCE_SYSTEMS:
+        return True
+    # Any pick that has a pump_probability set counts as ML-sourced.
+    return _pump_probability(pick) is not None
+
+
 def passes_hedge_fund_gate(pick: dict[str, Any]) -> tuple[bool, str]:
     """Return (True, "OK") or (False, reason).
 
@@ -110,33 +163,51 @@ def passes_hedge_fund_gate(pick: dict[str, Any]) -> tuple[bool, str]:
         lo, hi = CRYPTO_CONFIDENCE_DEAD_BAND
         if conf is not None and lo <= conf < hi:
             return False, f"HF_GATE: CRYPTO confidence {conf:.3f} in dead band [{lo:.2f},{hi:.2f}) (PF 0.69 on n=882)"
-        return True, "OK"
+        # RSI-4h killzone: neutral band has the worst PF on crypto (n=159, PF 0.60)
+        rsi4h = _rsi_4h(pick)
+        if rsi4h is not None and CRYPTO_RSI4H_KILL_LO <= rsi4h < CRYPTO_RSI4H_KILL_HI:
+            return False, f"HF_GATE: CRYPTO rsi_4h={rsi4h:.1f} in killzone [{CRYPTO_RSI4H_KILL_LO:.0f},{CRYPTO_RSI4H_KILL_HI:.0f}) (PF 0.60 on n=159)"
+        # Fall through to cross-AC ML check below
 
-    if ac == "EQUITY":
+    elif ac == "EQUITY":
         if direction and direction not in EQUITY_ALLOWED_DIRECTIONS:
             return False, f"HF_GATE: EQUITY {direction} rejected (LONG-only historical edge; SHORT n=4 went 0/3)"
         if sym in EQUITY_BANNED_SYMBOLS:
             return False, f"HF_GATE: EQUITY banned symbol {sym} (PF 0.69 on n=15)"
         if strat in EQUITY_BANNED_STRATEGIES:
             return False, f"HF_GATE: EQUITY banned strategy {strat} (PF 0.92 on n=39)"
-        return True, "OK"
 
-    if ac == "COMMODITY":
+    elif ac == "COMMODITY":
         if strat in COMMODITY_BANNED_STRATEGIES:
             return False, f"HF_GATE: COMMODITY banned strategy {strat} (PF 0.02 on n=46)"
         if conf is not None and conf < COMMODITY_CONFIDENCE_MIN:
             return False, f"HF_GATE: COMMODITY confidence {conf:.3f} < {COMMODITY_CONFIDENCE_MIN} (PF 0.20-0.43 below; PF 1.34 above)"
-        return True, "OK"
 
-    if ac == "FOREX":
+    elif ac == "FOREX":
         if sym in FOREX_BANNED_SYMBOLS:
             return False, f"HF_GATE: FOREX banned symbol {sym} (lifetime PF < 0.50 on n>=44)"
-        return True, "OK"
 
-    if ac == "ETF":
+    elif ac == "ETF":
         if sym in ETF_BANNED_SYMBOLS:
             return False, f"HF_GATE: ETF banned symbol {sym} (PF < 0.85)"
-        return True, "OK"
+
+    # ── Cross-AC ML check: only runs on picks carrying a pump_probability ──
+    if _is_ml_source(pick):
+        pump = _pump_probability(pick)
+        if pump is not None:
+            if pump < ML_PUMP_PROB_MIN:
+                return False, (
+                    f"HF_GATE: ML pump_probability={pump:.3f} below sweet-spot floor "
+                    f"{ML_PUMP_PROB_MIN:.2f} (n=59, PF 0.73 in low band)"
+                )
+            if pump >= ML_PUMP_PROB_MAX:
+                return False, (
+                    f"HF_GATE: ML pump_probability={pump:.3f} at/above overconfidence "
+                    f"ceiling {ML_PUMP_PROB_MAX:.2f} (n=336, PF 0.30 in high band; "
+                    f"n=40, PF 0.18 very_high)"
+                )
+
+    return True, "OK"
 
     # BOND or unknown — too small / unhandled. Allow.
     return True, "OK"
@@ -179,8 +250,10 @@ __all__ = [
     "batch_evaluate",
     # Exposed for tests and for callers that want to inspect / override rules.
     "CRYPTO_BANNED_SYMBOLS", "CRYPTO_BANNED_STRATEGIES", "CRYPTO_CONFIDENCE_DEAD_BAND",
+    "CRYPTO_RSI4H_KILL_LO", "CRYPTO_RSI4H_KILL_HI",
     "EQUITY_ALLOWED_DIRECTIONS", "EQUITY_BANNED_SYMBOLS", "EQUITY_BANNED_STRATEGIES",
     "COMMODITY_BANNED_STRATEGIES", "COMMODITY_CONFIDENCE_MIN",
     "FOREX_BANNED_SYMBOLS",
     "ETF_BANNED_SYMBOLS",
+    "ML_PUMP_PROB_MIN", "ML_PUMP_PROB_MAX", "ML_SOURCE_SYSTEMS",
 ]
