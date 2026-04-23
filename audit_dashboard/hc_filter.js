@@ -29,14 +29,15 @@ var HC_GATE_PARAMS_EMBEDDED = {
   trustScoreMinOther: 5,
   forwardTradesMin: 5,
   forwardWRMinPct: 55,
-  // 2026-04-14: Per-asset-class validated-edge FWD WR + Score floors (3500-pick analysis)
-  forwardWRMinPctCrypto: 40,
-  forwardWRMinPctEquity: 50,
-  forwardWRMinPctForex: 55,
-  scoreFloorCrypto: 45,
-  scoreFloorEquity: 45,
-  scoreFloorForex: 40,
-  forexRelaxedWRMinPct: 50,  // FOREX auto-relax: used when fwdN < 20 (small sample)
+  // 2026-04-23: Per-asset-class validated-edge FWD WR + Score floors (3500-pick analysis)
+  // 2026-04-23 UPDATE: Raised all floors to 70 per optimal threshold from whatif-analysis
+  forwardWRMinPctCrypto: 70,  // Raised from 40
+  forwardWRMinPctEquity: 70,  // Raised from 50
+  forwardWRMinPctForex: 70,  // Raised from 55
+  scoreFloorCrypto: 55,       // Raised from 45
+  scoreFloorEquity: 55,       // Raised from 45
+  scoreFloorForex: 45,       // Raised from 40
+  forexRelaxedWRMinPct: 65, // Raised from 50
   confidenceMax: 0.90,
   confidenceFwdTradesMax: 20,
   confidenceExtremeMax: 0.95,
@@ -334,14 +335,15 @@ function evaluateHcGates1to9(pick, opt) {
   var fwdMinTrades = smallSampleLowFloor ? 2 : (params.forwardTradesMin || 5);
   if (fwdN < fwdMinTrades) return false;
   // Class-specific floor replaces generic forwardWRMinPct (generic is fallback for unlisted classes)
-  var fwdFloorAC = assetClass === 'CRYPTO' ? (Number(params.forwardWRMinPctCrypto) || 40)
-    : assetClass === 'EQUITY' ? (Number(params.forwardWRMinPctEquity) || 50)
-    : assetClass === 'FOREX' ? (Number(params.forwardWRMinPctForex) || 55)
-    : assetClass === 'COMMODITY' ? (Number(params.forwardWRMinPctCommodity) || 35)
-    : assetClass === 'FUTURES' ? (Number(params.forwardWRMinPctFutures) || 35)
-    : assetClass === 'BOND' ? (Number(params.forwardWRMinPctBond) || 35)
-    : assetClass === 'ETF' ? (Number(params.forwardWRMinPctETF) || 35)
-    : (Number(params.forwardWRMinPct) || 55);
+  // 2026-04-23: Raised to 70 for all classes per whatif-analysis (optimal threshold)
+  var fwdFloorAC = assetClass === 'CRYPTO' ? (Number(params.forwardWRMinPctCrypto) || 70)
+    : assetClass === 'EQUITY' ? (Number(params.forwardWRMinPctEquity) || 70)
+    : assetClass === 'FOREX' ? (Number(params.forwardWRMinPctForex) || 70)
+    : assetClass === 'COMMODITY' ? (Number(params.forwardWRMinPctCommodity) || 70)
+    : assetClass === 'FUTURES' ? (Number(params.forwardWRMinPctFutures) || 70)
+    : assetClass === 'BOND' ? (Number(params.forwardWRMinPctBond) || 70)
+    : assetClass === 'ETF' ? (Number(params.forwardWRMinPctETF) || 70)
+    : (Number(params.forwardWRMinPct) || 70);
   // FOREX auto-relax: if fwdN < 20 (small sample), relax FWD WR floor from 55% to 50%
   // Rationale: FOREX edge was calibrated at N=34; with N<20 the estimate is unreliable,
   // so we relax rather than reject — picks still need Score>=40 + shared gates.
@@ -372,15 +374,15 @@ function evaluateHcGates1to9(pick, opt) {
   var cFwd = params.confidenceFwdTradesMax || 20;
   if (cf > cMax && fwdN < cFwd) return false;
 
-  // Gate 7b: confidence 0.85-0.95 band with low fwd_n (T1-A, 2026-04-15)
-  // Evidence: PF 0.61 on n=126 picks in 0.85-0.95 confidence range
-  // Exception: skip when FOREX auto-relax is active (small-sample relax already acknowledges low N)
-  if (!forexAutoRelax) {
-    var cfLo = params.confidenceLoBand || 0.85;
-    var cfHi = params.confidenceHiBand || 0.95;
-    var cfLoFwdMin = params.confidenceLoBandFwdTradesMin || 30;
-    if (cf >= cfLo && cf <= cfHi && fwdN < cfLoFwdMin) return false;
-  }
+  // Gate 7b: REMOVED 2026-04-23 per whatif-analysis (confidence is anti-predictive on crypto)
+  // Previous evidence: PF 0.61 on n=126 picks — but larger analysis shows flat/non-predictive
+  // below 0.85+ tier. Now treated as tiebreaker only, not rejection gate.
+  // if (!forexAutoRelax) {
+  //   var cfLo = params.confidenceLoBand || 0.85;
+  //   var cfHi = params.confidenceHiBand || 0.95;
+  //   var cfLoFwdMin = params.confidenceLoBandFwdTradesMin || 30;
+  //   if (cf >= cfLo && cf <= cfHi && fwdN < cfLoFwdMin) return false;
+  // }
 
   var bearList = params.bearRegimes || ['bear', 'trending_down', 'crash', 'distribution'];
   var bullList = params.bullRegimes || ['bull', 'trending_up', 'strong_bull'];
