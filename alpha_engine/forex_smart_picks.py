@@ -173,6 +173,17 @@ def check_carry_trade(df: pd.DataFrame, symbol: str) -> tuple[str, float, str] |
     if direction is None:
         return None
 
+    # Lustig 2011 carry-momentum: direction must match carry sign.
+    # Long the high-yielder (carry > 0); short the low-yielder (carry < 0).
+    # Previously the combined `score = carry + mom_20d*10` could emit BUY on a
+    # negative-carry pair when momentum was strong — a wrong-direction carry
+    # trade that diverges from `forex_strategies.py::carry_trade` which already
+    # rejects carry<=0 entirely. Defense-in-depth for the strategy layer.
+    if direction == "BUY" and carry <= 0:
+        return None
+    if direction == "SELL" and carry >= 0:
+        return None
+
     # Trend filter
     sma50 = float(calc_sma(close, 50).iloc[-1])
     if direction == "BUY" and float(close.iloc[-1]) < sma50:
