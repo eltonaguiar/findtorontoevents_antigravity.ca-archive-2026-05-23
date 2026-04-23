@@ -33,6 +33,12 @@ function sports_auto_place_book_whitelisted($bookKey) {
         'hardrockbet' => 1,
         'thescorebet' => 1,
         'thescore' => 1,
+        // Paper-only fallback sources for NBA/NHL when live bookmaker depth disappears.
+        'fallback_consensus' => 1,
+        'fallback_split' => 1,
+        'fallback_public' => 1,
+        'fallback_contrarian' => 1,
+        'espn_embedded' => 1,
     );
     return isset($ok[$k]);
 }
@@ -635,7 +641,7 @@ if ($action === 'auto_place') {
                 'max_decimal_odds' => 5.0,
                 'min_true_prob' => 0.25,
                 'kelly_halve_if_odds_gt' => 3.0,
-                'placement_book_whitelist' => array('fanduel', 'draftkings', 'betmgm', 'betrivers', 'espnbet', 'pinnacle', 'caesars', 'coolbet', 'ballybet', 'hardrockbet', 'thescorebet', 'thescore'),
+                'placement_book_whitelist' => array('fanduel', 'draftkings', 'betmgm', 'betrivers', 'espnbet', 'pinnacle', 'caesars', 'coolbet', 'ballybet', 'hardrockbet', 'thescorebet', 'thescore', 'fallback_consensus', 'fallback_split', 'fallback_public', 'fallback_contrarian', 'espn_embedded'),
             ),
             'quarter_kelly_note' => 'Kelly from value table is capped at 25% of full Kelly upstream; odds>3 get extra 0.5x dampening; then capped at 5% bankroll per ticket and 20% bankroll pending per sport.',
             'max_single_bet_dollars' => round($maxSingleStake, 2),

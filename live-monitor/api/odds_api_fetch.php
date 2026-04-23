@@ -183,6 +183,105 @@ function odds_api_american_to_decimal($v) {
     return round(1.0 + (100.0 / abs($a)), 4);
 }
 
+function odds_api_supports_model_fallback($sk) {
+    return ($sk === 'basketball_nba' || $sk === 'icehockey_nhl');
+}
+
+function odds_api_events_from_nhl_nba_fallback($sk, &$urlUsed, &$error) {
+    static $cache = array();
+    if (!odds_api_supports_model_fallback($sk)) {
+        $error = 'fallback_unsupported_sport';
+        return array();
+    }
+    if (isset($cache[$sk])) {
+        $urlUsed = $cache[$sk]['url'];
+        $error = $cache[$sk]['error'];
+        return $cache[$sk]['events'];
+    }
+
+    $script = dirname(__FILE__) . '/../nhl_nba_model_fallback.py';
+    if (!file_exists($script)) {
+        $error = 'fallback_script_missing';
+        $cache[$sk] = array('events' => array(), 'url' => '', 'error' => $error);
+        return array();
+    }
+
+    $sport = ($sk === 'basketball_nba') ? 'NBA' : 'NHL';
+    $urlUsed = 'local_python_nhl_nba_fallback';
+
+    $cmd = 'python ' . escapeshellarg($script) . ' --sport ' . escapeshellarg($sport) . ' 2>&1';
+    $raw = @shell_exec($cmd);
+    if ($raw === null || trim($raw) === '') {
+        $cmd2 = 'python3 ' . escapeshellarg($script) . ' --sport ' . escapeshellarg($sport) . ' 2>&1';
+        $raw = @shell_exec($cmd2);
+    }
+    if ($raw === null || trim($raw) === '') {
+        $error = 'fallback_script_fail';
+        $cache[$sk] = array('events' => array(), 'url' => $urlUsed, 'error' => $error);
+        return array();
+    }
+
+    $json = json_decode($raw, true);
+    if (!is_array($json) || !isset($json['events']) || !is_array($json['events'])) {
+        $error = 'fallback_script_json_fail';
+        $cache[$sk] = array('events' => array(), 'url' => $urlUsed, 'error' => $error);
+        return array();
+    }
+
+    $events = $json['events'];
+    if (count($events) < 1) {
+        $error = isset($json['error']) ? $json['error'] : 'fallback_no_events';
+        $cache[$sk] = array('events' => array(), 'url' => $urlUsed, 'error' => $error);
+        return array();
+    }
+
+    $error = '';
+    $cache[$sk] = array('events' => $events, 'url' => $urlUsed, 'error' => '');
+    return $events;
+}
+
+function odds_api_merge_model_events_when_thin($primaryEvents, $modelEvents, $minBooks) {
+    if (!is_array($primaryEvents) || count($primaryEvents) < 1) {
+        return $primaryEvents;
+    }
+    if (!is_array($modelEvents) || count($modelEvents) < 1) {
+        return $primaryEvents;
+    }
+
+    $modelByKey = array();
+    for ($i = 0; $i < count($modelEvents); $i++) {
+        $e = $modelEvents[$i];
+        $ht = isset($e['home_team']) ? $e['home_team'] : '';
+        $at = isset($e['away_team']) ? $e['away_team'] : '';
+        $ct = isset($e['commence_time']) ? substr($e['commence_time'], 0, 10) : '';
+        if ($ht === '' || $at === '') {
+            continue;
+        }
+        $k = odds_api_normalize_team_name($ht) . '||' . odds_api_normalize_team_name($at) . '||' . $ct;
+        $modelByKey[$k] = $e;
+    }
+
+    $out = array();
+    for ($i = 0; $i < count($primaryEvents); $i++) {
+        $e = $primaryEvents[$i];
+        $ht = isset($e['home_team']) ? $e['home_team'] : '';
+        $at = isset($e['away_team']) ? $e['away_team'] : '';
+        $ct = isset($e['commence_time']) ? substr($e['commence_time'], 0, 10) : '';
+        $k = odds_api_normalize_team_name($ht) . '||' . odds_api_normalize_team_name($at) . '||' . $ct;
+        $bookmakers = isset($e['bookmakers']) ? $e['bookmakers'] : array();
+        if (isset($modelByKey[$k]) && (!is_array($bookmakers) || count($bookmakers) < $minBooks)) {
+            $extra = isset($modelByKey[$k]['bookmakers']) ? $modelByKey[$k]['bookmakers'] : array();
+            if (is_array($bookmakers) && count($bookmakers) > 0) {
+                $e['bookmakers'] = array_merge($bookmakers, $extra);
+            } else {
+                $e['bookmakers'] = $extra;
+            }
+        }
+        $out[] = $e;
+    }
+    return $out;
+}
+
 /**
  * Pluck an American odds value (e.g. "+102", "-110") from a nested ESPN odds node.
  * Prefers close line, falls back to open line.
@@ -865,8 +964,9 @@ function odds_api_merge_events_by_teams($sources) {
 /**
  * Unified failover chain for odds events:
  * 1) The Odds API (primary + optional secondary key)
- * 2) Bovada public JSON + ESPN scoreboard API (merged; both run when the-odds-api is empty)
- * 3) NBA model fallback (NBA only, last resort)
+ * 2) Action Network + Bovada + ESPN scoreboard API (merged when live API is empty)
+ * 3) NBA/NHL free-source model books (augment thin markets; also last resort for NBA/NHL)
+ * 4) NBA model fallback (NBA only, last resort)
  *
  * @param string $sk
  * @param string $primaryApiKey
@@ -916,8 +1016,23 @@ function odds_api_get_events_with_failover($sk, $primaryApiKey, $secondaryApiKey
                     }
                 }
                 if ($anyBooks) {
+                    if (odds_api_supports_model_fallback($sk)) {
+                        $modelUrl = '';
+                        $modelErr = '';
+                        $modelEvents = odds_api_events_from_nhl_nba_fallback($sk, $modelUrl, $modelErr);
+                        if (count($modelEvents) > 0) {
+                            $data = odds_api_merge_model_events_when_thin($data, $modelEvents, 3);
+                            $out['source'] = 'the_odds_api+fallback_models';
+                        } else {
+                            $out['source'] = 'the_odds_api';
+                            if ($modelErr !== '') {
+                                $out['errors'][] = $modelErr;
+                            }
+                        }
+                    } else {
+                        $out['source'] = 'the_odds_api';
+                    }
                     $out['events'] = $data;
-                    $out['source'] = 'the_odds_api';
                     $out['credits_charged'] = true;
                     return $out;
                 }
@@ -952,20 +1067,29 @@ function odds_api_get_events_with_failover($sk, $primaryApiKey, $secondaryApiKey
     $espnErr = '';
     $espnEvents = odds_api_events_from_espn($sk, $espnUrl, $espnErr);
 
-    if (count($actionEvents) > 0 || count($bovadaEvents) > 0 || count($espnEvents) > 0) {
-        $merged = odds_api_merge_events_by_teams(array($actionEvents, $bovadaEvents, $espnEvents));
+    $modelUrl = '';
+    $modelErr = '';
+    $modelEvents = array();
+    if (odds_api_supports_model_fallback($sk)) {
+        $modelEvents = odds_api_events_from_nhl_nba_fallback($sk, $modelUrl, $modelErr);
+    }
+
+    if (count($actionEvents) > 0 || count($bovadaEvents) > 0 || count($espnEvents) > 0 || count($modelEvents) > 0) {
+        $merged = odds_api_merge_events_by_teams(array($actionEvents, $bovadaEvents, $espnEvents, $modelEvents));
         $sources = array();
         if (count($actionEvents) > 0) { $sources[] = 'action_network'; }
         if (count($bovadaEvents) > 0) { $sources[] = 'bovada'; }
         if (count($espnEvents) > 0)   { $sources[] = 'espn_scoreboard_api'; }
+        if (count($modelEvents) > 0)  { $sources[] = 'fallback_models'; }
         $out['events'] = $merged;
         $out['source'] = implode('+', $sources);
-        $out['url_used'] = count($actionEvents) > 0 ? $actionUrl : (count($bovadaEvents) > 0 ? $bovadaUrl : $espnUrl);
+        $out['url_used'] = count($actionEvents) > 0 ? $actionUrl : (count($bovadaEvents) > 0 ? $bovadaUrl : (count($espnEvents) > 0 ? $espnUrl : $modelUrl));
         return $out;
     }
     if ($actionErr !== '') { $out['errors'][] = $actionErr; }
     if ($bovadaErr !== '') { $out['errors'][] = $bovadaErr; }
     if ($espnErr !== '')   { $out['errors'][] = $espnErr; }
+    if ($modelErr !== '')  { $out['errors'][] = $modelErr; }
 
     if ($sk === 'basketball_nba') {
         $nbaUrl = '';
