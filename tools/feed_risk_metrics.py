@@ -60,7 +60,14 @@ MIN_N_BANNER = 50
 DATA_IN = REPO / "audit_dashboard" / "data" / "dashboard_data.json"
 DATA_OUT = REPO / "tools" / "data" / "feed_risk_metrics_2026_04_20.json"
 
-# Per-asset-class round-trip cost assumptions (decimal, not %)
+# Per-asset-class round-trip cost assumptions (decimal, not %).
+#
+# D3 caveat (big-pickle review 2026-04-22): CRYPTO spot fee 0.10% assumes a
+# non-discounted retail tier. Users on BNB-discounted, VIP, or maker-rebate
+# tiers see materially lower effective costs; weaker venues may see higher.
+# Net PF/Sharpe should be read as an ASSUMPTION-DEPENDENT lower bound, not
+# an absolute. Sensitivity: a 5bps shift in CRYPTO fee_rt_pct moves net PF
+# by ~0.03 at typical trade counts. Treat banner gate as directional.
 COSTS = {
     "CRYPTO":   {"fee_rt_pct": 0.0010, "slip_pct": 0.0005, "note": "spot 0.10% RT + 0.05% slip"},
     "CRYPTO_PERP": {"fee_rt_pct": 0.0006, "slip_pct": 0.0010, "note": "perp 0.06% RT + 0.10% slip"},
@@ -108,7 +115,11 @@ def _point_metrics(pnls_pct: np.ndarray) -> dict[str, float]:
     out["wr"] = wr_stat(arr)
     mu = float(arr.mean())
     out["mean_pnl_pct"] = mu
-    out["expectancy_R"] = mu  # approximates R-multiple expectancy on %-unit stream
+    # expectancy_R is a legacy alias for mean return in %-units; NOT a true
+    # R-multiple (which requires per-trade initial-risk). Prefer mean_pnl_pct
+    # for new readers. See PR #314 Copilot #4.
+    out["expectancy_R"] = mu
+    out["expectancy_R_note"] = "alias for mean_pnl_pct; not a risk-normalised R-multiple"
     # Sortino
     downside = arr[arr < 0]
     if downside.size >= 2 and downside.std(ddof=1) > 0:

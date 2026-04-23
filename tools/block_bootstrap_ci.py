@@ -150,6 +150,13 @@ def _bootstrap_group_ci(
 
 
 def _block_size(n: int) -> int:
+    """Block length for circular/stationary block bootstrap.
+
+    Cube-root(n) ceil for n>=30, 2..10 band for small samples. Matches
+    Politis-White (2004) asymptotics for near-i.i.d. trade P&L. May
+    under-cover for strongly autocorrelated crypto returns — revisit if BCa
+    coverage diagnostics show miscalibration. Not sqrt(n); see PR #314 Copilot #3.
+    """
     if n < 30:
         return min(10, max(2, n // 2))
     return max(2, math.ceil(n ** (1.0 / 3.0)))
