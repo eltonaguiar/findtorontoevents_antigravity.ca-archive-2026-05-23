@@ -1,21 +1,21 @@
 # Continuous Improvement Report
 
-Generated: 2026-04-22T22:59:30.943757+00:00
+Generated: 2026-04-23T01:14:24.233790+00:00
 
 ## Topline
-- Open positions: 128
-- Price coverage: 87.5%
-- Open average PnL: 12.6947%
-- Directional correctness: 58.93%
+- Open positions: 126
+- Price coverage: 87.3%
+- Open average PnL: -0.5402%
+- Directional correctness: 57.27%
 - Regime: BULLISH
 
 ## Alerts
 - [CRITICAL] PORTFOLIO_DRAWDOWN_BREACH: Paper portfolio derivatives hit 10.15% drawdown
-- [HIGH] PEER_STALE: alpha_engine data is stale (39525.5m old)
-- [HIGH] PEER_STALE: copy_trader_intel data is stale (277.4m old)
-- [HIGH] PEER_STALE: paper_trading data is stale (67818.6m old)
+- [HIGH] PEER_STALE: alpha_engine data is stale (39660.4m old)
+- [HIGH] PEER_STALE: copy_trader_intel data is stale (412.3m old)
+- [HIGH] PEER_STALE: paper_trading data is stale (67953.4m old)
 - [HIGH] STRATEGY_DECAY: ml_enhanced_TRXUSDT_1d_B_lightgbm is a rehabilitation candidate (WR 12.0%, PF 0.004, Sharpe -36.039)
-- [MEDIUM] PEER_DIRECTION_CONFLICT: Peer systems disagree on NZDUSD=X ({'LONG': 2, 'SHORT': 5})
+- [MEDIUM] PEER_DIRECTION_CONFLICT: Peer systems disagree on NZDUSD=X ({'LONG': 2, 'SHORT': 4})
 
 ## Recommendations
 - tighten_risk_and_reduce_gross_exposure: Choppy regime or drawdown breach warrants smaller sizing and tighter review cadence.
