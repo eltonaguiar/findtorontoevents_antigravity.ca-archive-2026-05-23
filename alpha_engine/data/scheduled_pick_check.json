@@ -1,72 +1,88 @@
 {
-  "checked_at": "2026-04-23T13:28:31Z",
+  "checked_at": "2026-04-23T14:08:13+00:00",
   "edge_picks_found": [],
   "data_freshness": {
     "okx_picks.json": {
-      "last_modified": "2026-04-18T06:06:28Z",
-      "age_hours": 127.37,
-      "stale": true
+      "path": "copy_trader_intel/data/okx_picks.json",
+      "last_modified": "2026-04-23T14:07:54+00:00",
+      "age_seconds": 19,
+      "stale": false
     },
     "bybit_picks.json": {
-      "last_modified": "2026-04-18T06:06:28Z",
-      "age_hours": 127.37,
-      "stale": true
+      "path": "copy_trader_intel/data/bybit_picks.json",
+      "last_modified": "2026-04-23T14:07:54+00:00",
+      "age_seconds": 19,
+      "stale": false
     },
     "bitget_picks.json": {
-      "last_modified": "2026-04-18T06:06:28Z",
-      "age_hours": 127.37,
+      "path": "copy_trader_intel/data/bitget_picks.json",
+      "last_modified": "2026-04-18T06:06:28+00:00",
+      "age_seconds": 460905,
       "stale": true
     },
     "polymarket_picks.json": {
-      "last_modified": "2026-04-18T06:06:28Z",
-      "age_hours": 127.37,
-      "stale": true
+      "path": "copy_trader_intel/data/polymarket_picks.json",
+      "last_modified": "2026-04-23T14:07:54+00:00",
+      "age_seconds": 19,
+      "stale": false
     },
     "highscore_active_picks.json": {
-      "last_modified": "2026-04-18T06:06:28Z",
-      "age_hours": 127.37,
-      "stale": true
+      "path": "copy_trader_intel/data/highscore_active_picks.json",
+      "last_modified": "2026-04-23T14:07:54+00:00",
+      "age_seconds": 19,
+      "stale": false
     },
     "polymarket_signals.json": {
-      "last_modified": "2026-04-18T06:06:27Z",
-      "age_hours": 127.37,
-      "stale": true
+      "path": "alpha_engine/data/polymarket_signals.json",
+      "last_modified": "2026-04-23T14:07:54+00:00",
+      "age_seconds": 19,
+      "stale": false
     },
     "kalshi_signals.json": {
-      "last_modified": "2026-04-18T06:06:27Z",
-      "age_hours": 127.37,
-      "stale": true
+      "path": "alpha_engine/data/kalshi_signals.json",
+      "last_modified": "2026-04-23T14:07:54+00:00",
+      "age_seconds": 19,
+      "stale": false
     },
     "prediction_market_whales.json": {
-      "last_modified": "2026-04-18T06:06:27Z",
-      "age_hours": 127.37,
-      "stale": true
+      "path": "alpha_engine/data/prediction_market_whales.json",
+      "last_modified": "2026-04-23T14:07:54+00:00",
+      "age_seconds": 19,
+      "stale": false
     }
   },
   "recommendation": "STALE_DATA",
   "notes": {
-    "active_picks_scanned": 61,
-    "edge_picks_count": 0,
-    "source_systems_present": [
-      "super_signals",
-      "ml_gatekeeper",
-      "ml_consensus",
-      "regime_terminal",
-      "aggregated_picks",
-      "alpha_engine",
-      "multi_asset_copytrader",
-      "tsmom_strategy",
-      "battleground",
-      "pm_kalshi_signals",
-      "mutation_lab",
-      "polymarket_signals",
-      "non_crypto_consensus",
-      "quan_engine",
-      "goldmine_unified"
-    ],
-    "tier_a_reason": "No fear_greed strategy picks in LONG direction for target symbols (LTCUSDT,BNBUSDT,TRXUSDT,XRPUSDT,DOTUSDT,LINKUSDT)",
-    "tier_b_reason": "No claude_gainer_st or dna_winner picks in active set",
-    "all_pipeline_files_stale": true,
-    "max_file_age_hours": 127.37
+    "tier_a_reason": "No fear_greed strategy present in any active pick",
+    "tier_b_reason": "No claude_gainer_st or dna_winner source in active picks",
+    "excluded_summary": {
+      "alpha_engine_long": [
+        "BNBUSDT",
+        "HBARUSDT",
+        "LTCUSDT",
+        "OPUSDT"
+      ],
+      "battleground": [
+        "XRPUSDT",
+        "ETHUSDT"
+      ],
+      "tsmom_strategy": [
+        "SPKUSDT",
+        "STRKUSDT",
+        "PENGUUSDT"
+      ],
+      "confidence_gte_090": [
+        "LINK-USD(0.9498)",
+        "AVAXUSDT(0.99)",
+        "LINKUSDT(0.99)",
+        "SUIUSDT(0.937)"
+      ],
+      "prediction_market_consensus": [
+        "BNBUSDT"
+      ]
+    },
+    "stale_files": [
+      "bitget_picks.json"
+    ]
   }
 }
