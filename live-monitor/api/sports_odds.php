@@ -181,6 +181,47 @@ if ($action === 'get') {
     exit;
 }
 
+if ($action === 'inject_fallback') {
+    // Accepts JSON body: {"rows": [...]} where each row matches lm_sports_odds columns.
+    // Used by live-monitor/nhl_nba_odds_fallback.py to insert ESPN-derived fair-odds
+    // estimates when The Odds API returns sparse data for NBA/NHL.
+    if (!sports_odds_key_ok(isset($_GET['key']) ? $_GET['key'] : '')) {
+        echo json_encode(array('ok' => false, 'error' => 'unauthorized'));
+        $sports_mysqli->close();
+        exit;
+    }
+    $raw = file_get_contents('php://input');
+    $payload = @json_decode($raw, true);
+    $rows = (isset($payload['rows']) && is_array($payload['rows'])) ? $payload['rows'] : array();
+    if (count($rows) === 0) {
+        echo json_encode(array('ok' => false, 'error' => 'no rows'));
+        $sports_mysqli->close();
+        exit;
+    }
+    $inserted = 0;
+    $skipped  = 0;
+    foreach ($rows as $row) {
+        $eid   = $sports_mysqli->real_escape_string(isset($row['event_id'])    ? $row['event_id']    : '');
+        $sport = $sports_mysqli->real_escape_string(isset($row['sport'])       ? $row['sport']       : '');
+        $bk    = $sports_mysqli->real_escape_string(isset($row['bookmaker'])   ? $row['bookmaker']   : '');
+        $mkey  = $sports_mysqli->real_escape_string(isset($row['market'])      ? $row['market']      : 'h2h');
+        $oname = $sports_mysqli->real_escape_string(isset($row['outcome_name'])? $row['outcome_name']: '');
+        $price = floatval(isset($row['outcome_price']) ? $row['outcome_price'] : 0);
+        $home  = $sports_mysqli->real_escape_string(isset($row['home_team'])   ? $row['home_team']   : '');
+        $away  = $sports_mysqli->real_escape_string(isset($row['away_team'])   ? $row['away_team']   : '');
+        $ct    = $sports_mysqli->real_escape_string(isset($row['commence_time'])? $row['commence_time']: '');
+        if ($eid === '' || $sport === '' || $price <= 0) { $skipped++; continue; }
+        // Only insert if this event_id + bookmaker + market + outcome has no record yet
+        $check = $sports_mysqli->query("SELECT id FROM lm_sports_odds WHERE event_id='".$eid."' AND bookmaker='".$bk."' AND market_key='".$mkey."' AND outcome_name='".$oname."' LIMIT 1");
+        if ($check && $check->num_rows > 0) { $skipped++; continue; }
+        $ok = $sports_mysqli->query("INSERT INTO lm_sports_odds (sport, event_id, home_team, away_team, commence_time, bookmaker, market_key, outcome_name, outcome_price) VALUES ('".$sport."','".$eid."','".$home."','".$away."','".$ct."','".$bk."','".$mkey."','".$oname."','".floatval($price)."')");
+        if ($ok) { $inserted++; } else { $skipped++; }
+    }
+    echo json_encode(array('ok' => true, 'inserted' => $inserted, 'skipped' => $skipped));
+    $sports_mysqli->close();
+    exit;
+}
+
 if ($action === 'fetch') {
     if (!sports_odds_key_ok(isset($_GET['key']) ? $_GET['key'] : '')) {
         echo json_encode(array('ok' => false, 'error' => 'unauthorized'));

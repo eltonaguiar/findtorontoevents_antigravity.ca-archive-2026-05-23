@@ -637,7 +637,8 @@ if ($action === 'analyze') {
     require_once dirname(__FILE__) . '/sports_value_analyze_lib.php';
     $bankroll = isset($_GET['bankroll']) ? floatval($_GET['bankroll']) : 1000.0;
     $minEv = isset($_GET['min_ev']) ? floatval($_GET['min_ev']) : 4.0;
-    $res = sports_value_analyze_run($sports_mysqli, $bankroll, $minEv);
+    $sportFilter = isset($_GET['sport']) ? trim($_GET['sport']) : '';
+    $res = sports_value_analyze_run($sports_mysqli, $bankroll, $minEv, $sportFilter);
     echo json_encode(array(
         'ok' => true,
         'value_bets_found' => $res['active_count'],
@@ -645,6 +646,7 @@ if ($action === 'analyze') {
         'expired_prior_active' => $res['expired'],
         'markets_scanned' => $res['buckets'],
         'min_ev_pct' => $minEv,
+        'sport_filter' => $sportFilter,
         'bankroll' => $bankroll,
         'top_bets' => $res['top'],
     ));

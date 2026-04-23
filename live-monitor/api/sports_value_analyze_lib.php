@@ -188,7 +188,7 @@ function sports_value_truep_pinnacle($outList, $nOut) {
  * @param resource $mysqli
  * @return array
  */
-function sports_value_analyze_run($mysqli, $bankroll, $min_ev_pct) {
+function sports_value_analyze_run($mysqli, $bankroll, $min_ev_pct, $sport_filter = '') {
     $result = array(
         'inserted' => 0,
         'buckets' => 0,
@@ -202,19 +202,32 @@ function sports_value_analyze_run($mysqli, $bankroll, $min_ev_pct) {
     if ($min_ev_pct < 0.1) {
         $min_ev_pct = 1.5;
     }
+    $sfEsc = ($sport_filter !== '') ? $mysqli->real_escape_string($sport_filter) : '';
 
     // Expire stale active rows whose game already started (past commence_time),
     // AND wipe current future-game active rows so fresh insert can repopulate.
     // Without the past-check, rows from prior refreshes stay "active" forever
     // once commence_time passes, polluting value_bets_found and top_bets.
-    $mysqli->query("UPDATE lm_sports_value_bets SET status='expired' WHERE status='active' AND commence_time < NOW()");
-    $result['expired'] = $mysqli->affected_rows;
-    $mysqli->query("UPDATE lm_sports_value_bets SET status='expired' WHERE status='active' AND commence_time >= NOW()");
-    $result['expired'] += $mysqli->affected_rows;
+    if ($sport_filter !== '') {
+        // Sport-scoped expiry: only touch rows for this sport so other sports' active bets are unaffected.
+        $mysqli->query("UPDATE lm_sports_value_bets SET status='expired' WHERE status='active' AND sport LIKE '%" . $sfEsc . "%' AND commence_time < NOW()");
+        $result['expired'] = $mysqli->affected_rows;
+        $mysqli->query("UPDATE lm_sports_value_bets SET status='expired' WHERE status='active' AND sport LIKE '%" . $sfEsc . "%' AND commence_time >= NOW()");
+        $result['expired'] += $mysqli->affected_rows;
+    } else {
+        $mysqli->query("UPDATE lm_sports_value_bets SET status='expired' WHERE status='active' AND commence_time < NOW()");
+        $result['expired'] = $mysqli->affected_rows;
+        $mysqli->query("UPDATE lm_sports_value_bets SET status='expired' WHERE status='active' AND commence_time >= NOW()");
+        $result['expired'] += $mysqli->affected_rows;
+    }
 
+    $sportWhere = '';
+    if ($sport_filter !== '') {
+        $sportWhere = " AND sport LIKE '%" . $sfEsc . "%'";
+    }
     $q = $mysqli->query(
         "SELECT id, sport, event_id, home_team, away_team, commence_time, bookmaker, bookmaker_key, market, outcome_name, outcome_price, outcome_point "
-        . "FROM lm_sports_odds WHERE commence_time >= NOW() AND commence_time < DATE_ADD(NOW(), INTERVAL 14 DAY) ORDER BY id DESC"
+        . "FROM lm_sports_odds WHERE commence_time >= NOW() AND commence_time < DATE_ADD(NOW(), INTERVAL 14 DAY)" . $sportWhere . " ORDER BY id DESC"
     );
     $dedupe = array();
     if ($q) {
@@ -316,7 +329,11 @@ function sports_value_analyze_run($mysqli, $bankroll, $min_ev_pct) {
 
         for ($oi = 0; $oi < $nOut; $oi++) {
             $qs = $outList[$oi]['quotes'];
-            if (count($qs) < 3) {
+            // NBA/NHL playoff markets are efficient — only 2 sharp books may quote them.
+            // Lower the minimum bookmaker requirement for these sports.
+            $sportKey = isset($bucket['sport']) ? $bucket['sport'] : '';
+            $minBooks = (strpos($sportKey, 'basketball_nba') !== false || strpos($sportKey, 'icehockey_nhl') !== false) ? 2 : 3;
+            if (count($qs) < $minBooks) {
                 continue;
             }
             $cq = $consImp[$oi];
