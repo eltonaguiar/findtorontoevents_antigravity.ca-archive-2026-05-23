@@ -33,6 +33,7 @@ if (strpos($host, 'findtorontoevents.ca') !== false || file_exists('/home/www/fi
 }
 
 $THE_ODDS_API_KEY = 'b91c3bedfe2553cf90a5fa2003417b2a';
+$ODDS_API_IO_KEY = getenv('ODDS_API_IO_KEY') ? getenv('ODDS_API_IO_KEY') : '';
 $FMP_API_KEY     = 'iF4K10WedJZINDhUWGXlGAiA57rn4sRD';
 $MASSIVE_API_KEY = 'fy4jr0InvOwOQuK43jLspga5xqhQr0Lq';
 ?>
