@@ -104,9 +104,36 @@ function sports_action_today($mysqli) {
     $waits = 0;
     $sumEv = 0.0;
     $line_shops = array();
+    $source_label = 'daily_picks';
+    $rows_to_process = array();
     if ($r) {
         while ($row = $r->fetch_assoc()) {
-            $ev = floatval($row['ev_pct']);
+            $rows_to_process[] = $row;
+        }
+    }
+    if (count($rows_to_process) === 0) {
+        $liveWhere = "status = 'active' AND commence_time >= NOW() AND commence_time < DATE_ADD(NOW(), INTERVAL 48 HOUR)";
+        if ($sport === 'NBA' || $sport === 'basketball_nba') {
+            $liveWhere .= " AND sport LIKE '%basketball_nba%'";
+        } else if ($sport === 'NHL' || $sport === 'icehockey_nhl') {
+            $liveWhere .= " AND sport LIKE '%icehockey_nhl%'";
+        } else if ($sport !== '' && $sport !== 'all') {
+            $liveWhere .= " AND sport = '" . $mysqli->real_escape_string($sport) . "'";
+        } else {
+            $liveWhere .= " AND (sport LIKE '%basketball_nba%' OR sport LIKE '%icehockey_nhl%')";
+        }
+        $rl = $mysqli->query("SELECT *, market AS pick_type, NULL AS all_odds, CURDATE() AS pick_date FROM lm_sports_value_bets WHERE " . $liveWhere . " ORDER BY ev_pct DESC LIMIT 30");
+        if ($rl) {
+            while ($lrow = $rl->fetch_assoc()) {
+                $rows_to_process[] = $lrow;
+            }
+            if (count($rows_to_process) > 0) {
+                $source_label = 'live_value_bets';
+            }
+        }
+    }
+    foreach ($rows_to_process as $row) {
+        $ev = floatval($row['ev_pct']);
             $sumEv += $ev;
             $rec = sports_ev_to_rec($ev);
             if ($rec === 'STRONG TAKE') {
@@ -206,7 +233,6 @@ function sports_action_today($mysqli) {
                 }
             }
         }
-    }
     $n = count($value_bets);
     $avgEv = ($n > 0) ? round($sumEv / $n, 2) : 0;
     echo json_encode(array(
@@ -224,6 +250,7 @@ function sports_action_today($mysqli) {
             'dual_mode' => $dual_mode,
             'scoring_version' => 'composite_v1',
         ),
+        'source' => $source_label,
     ));
 }
 
