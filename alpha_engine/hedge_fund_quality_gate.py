@@ -76,6 +76,15 @@ ML_PUMP_PROB_MAX = float(os.environ.get("HF_GATE_ML_PUMP_HI", "0.50"))
 CRYPTO_RSI4H_KILL_LO = float(os.environ.get("HF_GATE_CRYPTO_RSI4H_KILL_LO", "40"))
 CRYPTO_RSI4H_KILL_HI = float(os.environ.get("HF_GATE_CRYPTO_RSI4H_KILL_HI", "60"))
 
+# CRYPTO RSI-1h overbought killzone: strong + overbought on the fast TF.
+# Per tools/edge_latent_features.py on 3,500-pick ledger (2026-04-23):
+#   strong_60_70:     n=322, WR 31.1%, PF 0.57, total -131 pnl%
+#   overbought_70_80: n=54,  WR 14.8%, PF 0.13, total  -47 pnl%
+# Combined (>=60): n=376 at PF ~0.50. Fast-TF crypto overbought = late-entry.
+# Enabled by commit 680399794b (technical_rsi_1h writer fix; field was null
+# on 100% of closed picks before that).
+CRYPTO_RSI1H_OVERBOUGHT_MIN = float(os.environ.get("HF_GATE_CRYPTO_RSI1H_OVERBOUGHT_MIN", "60"))
+
 # ML sources carry a pump_probability; non-ML sources don't (skip the check).
 ML_SOURCE_SYSTEMS = frozenset({
     "claude_gainer_st", "claude_gainer", "claude_gainer_ml_perf",
@@ -133,6 +142,16 @@ def _rsi_4h(pick: dict[str, Any]) -> float | None:
         return None
 
 
+def _rsi_1h(pick: dict[str, Any]) -> float | None:
+    v = pick.get("technical_rsi_1h")
+    if v is None:
+        return None
+    try:
+        return float(v)
+    except (TypeError, ValueError):
+        return None
+
+
 def _is_ml_source(pick: dict[str, Any]) -> bool:
     src = str(pick.get("source_system") or "").strip()
     strat = str(pick.get("strategy") or "").strip()
@@ -167,6 +186,10 @@ def passes_hedge_fund_gate(pick: dict[str, Any]) -> tuple[bool, str]:
         rsi4h = _rsi_4h(pick)
         if rsi4h is not None and CRYPTO_RSI4H_KILL_LO <= rsi4h < CRYPTO_RSI4H_KILL_HI:
             return False, f"HF_GATE: CRYPTO rsi_4h={rsi4h:.1f} in killzone [{CRYPTO_RSI4H_KILL_LO:.0f},{CRYPTO_RSI4H_KILL_HI:.0f}) (PF 0.60 on n=159)"
+        # RSI-1h overbought: strong 60-70 + overbought 70+ on the fast TF.
+        rsi1h = _rsi_1h(pick)
+        if rsi1h is not None and rsi1h >= CRYPTO_RSI1H_OVERBOUGHT_MIN:
+            return False, f"HF_GATE: CRYPTO rsi_1h={rsi1h:.1f} >= {CRYPTO_RSI1H_OVERBOUGHT_MIN:.0f} overbought (strong 60-70: PF 0.57 n=322; overbought 70+: PF 0.13 n=54)"
         # Fall through to cross-AC ML check below
 
     elif ac == "EQUITY":
@@ -251,6 +274,7 @@ __all__ = [
     # Exposed for tests and for callers that want to inspect / override rules.
     "CRYPTO_BANNED_SYMBOLS", "CRYPTO_BANNED_STRATEGIES", "CRYPTO_CONFIDENCE_DEAD_BAND",
     "CRYPTO_RSI4H_KILL_LO", "CRYPTO_RSI4H_KILL_HI",
+    "CRYPTO_RSI1H_OVERBOUGHT_MIN",
     "EQUITY_ALLOWED_DIRECTIONS", "EQUITY_BANNED_SYMBOLS", "EQUITY_BANNED_STRATEGIES",
     "COMMODITY_BANNED_STRATEGIES", "COMMODITY_CONFIDENCE_MIN",
     "FOREX_BANNED_SYMBOLS",

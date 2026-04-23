@@ -277,6 +277,62 @@ class TestCryptoRSI4hKillzone:
         ok, _ = passes_hedge_fund_gate(p)
         assert ok
 
+class TestCryptoRSI1hOverbought:
+    """CRYPTO RSI-1h strong+overbought bands have catastrophic realized PF.
+    Per tools/edge_latent_features.py on closed_picks (2026-04-23):
+      strong_60_70:     n=322, PF 0.57
+      overbought_70_80: n=54,  PF 0.13
+    Reject rsi_1h >= 60 on crypto."""
+
+    def test_rsi_1h_overbought_rejects(self):
+        ok, reason = passes_hedge_fund_gate(_p(
+            symbol="BTCUSDT", confidence=0.75, technical_rsi_1h=75.0,
+        ))
+        assert not ok
+        assert "rsi_1h" in reason and "overbought" in reason.lower()
+
+    def test_rsi_1h_strong_rejects(self):
+        ok, reason = passes_hedge_fund_gate(_p(
+            symbol="BTCUSDT", confidence=0.75, technical_rsi_1h=65.0,
+        ))
+        assert not ok
+        assert "60" in reason
+
+    def test_rsi_1h_boundary_inclusive(self):
+        ok, _ = passes_hedge_fund_gate(_p(
+            symbol="BTCUSDT", confidence=0.75, technical_rsi_1h=60.0,
+        ))
+        assert not ok
+
+    def test_rsi_1h_below_threshold_passes(self):
+        ok, _ = passes_hedge_fund_gate(_p(
+            symbol="BTCUSDT", confidence=0.75, technical_rsi_1h=59.9,
+        ))
+        assert ok
+
+    def test_rsi_1h_neutral_passes(self):
+        ok, _ = passes_hedge_fund_gate(_p(
+            symbol="BTCUSDT", confidence=0.75, technical_rsi_1h=45.0,
+        ))
+        assert ok
+
+    def test_rsi_1h_killzone_does_not_apply_to_non_crypto(self):
+        ok, _ = passes_hedge_fund_gate(_p(
+            asset_class="FOREX", symbol="USDJPY=X", technical_rsi_1h=80.0,
+        ))
+        assert ok
+
+    def test_rsi_1h_missing_passes(self):
+        p = _p(symbol="BTCUSDT", confidence=0.75)
+        p.pop("technical_rsi_1h", None)
+        ok, _ = passes_hedge_fund_gate(p)
+        assert ok
+
+    def test_rsi_1h_env_const_present(self):
+        from alpha_engine import hedge_fund_quality_gate
+        assert hasattr(hedge_fund_quality_gate, "CRYPTO_RSI1H_OVERBOUGHT_MIN")
+        assert float(hedge_fund_quality_gate.CRYPTO_RSI1H_OVERBOUGHT_MIN) == 60.0
+
 
 if __name__ == "__main__":
     pytest.main([__file__, "-q"])
