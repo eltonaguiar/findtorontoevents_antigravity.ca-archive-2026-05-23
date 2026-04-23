@@ -212,9 +212,9 @@ if ($action === 'inject_fallback') {
         $ct    = $sports_mysqli->real_escape_string(isset($row['commence_time'])? $row['commence_time']: '');
         if ($eid === '' || $sport === '' || $price <= 0) { $skipped++; continue; }
         // Only insert if this event_id + bookmaker + market + outcome has no record yet
-        $check = $sports_mysqli->query("SELECT id FROM lm_sports_odds WHERE event_id='".$eid."' AND bookmaker='".$bk."' AND market_key='".$mkey."' AND outcome_name='".$oname."' LIMIT 1");
+        $check = $sports_mysqli->query("SELECT id FROM lm_sports_odds WHERE event_id='".$eid."' AND bookmaker_key='".$bk."' AND market='".$mkey."' AND outcome_name='".$oname."' LIMIT 1");
         if ($check && $check->num_rows > 0) { $skipped++; continue; }
-        $ok = $sports_mysqli->query("INSERT INTO lm_sports_odds (sport, event_id, home_team, away_team, commence_time, bookmaker, market_key, outcome_name, outcome_price) VALUES ('".$sport."','".$eid."','".$home."','".$away."','".$ct."','".$bk."','".$mkey."','".$oname."','".floatval($price)."')");
+        $ok = $sports_mysqli->query("INSERT INTO lm_sports_odds (sport, event_id, home_team, away_team, commence_time, bookmaker, bookmaker_key, market, outcome_name, outcome_price) VALUES ('".$sport."','".$eid."','".$home."','".$away."','".$ct."','".$bk."','".$bk."','".$mkey."','".$oname."','".floatval($price)."')");
         if ($ok) { $inserted++; } else { $skipped++; }
     }
     echo json_encode(array('ok' => true, 'inserted' => $inserted, 'skipped' => $skipped));
