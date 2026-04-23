@@ -289,7 +289,7 @@ def _ulcer_index(pnls: list[float]) -> Optional[float]:
             dd_squares.append(dd**2)
     if not dd_squares:
         return 0.0
-    return round(math.sqrt(sum(dd_squares) / len(dd_squares), 4)
+    return round(math.sqrt(sum(dd_squares) / len(dd_squares)), 4)
 
 
 def _probabilistic_sharpe_ratio(pnls: list[float], target_sr: float = 0.0) -> Optional[float]:
