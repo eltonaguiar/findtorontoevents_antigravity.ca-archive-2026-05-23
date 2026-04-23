@@ -99,6 +99,54 @@ class TestForex:
         ok, _ = passes_hedge_fund_gate(_p(asset_class="FOREX", symbol="USDJPY=X"))
         assert ok
 
+    def test_forex_breakout_momentum_rejected(self):
+        # "Breakout Momentum" on FOREX: n=20, 45% WR, -0.551% avg in recent 790.
+        ok, reason = passes_hedge_fund_gate(
+            _p(asset_class="FOREX", symbol="USDJPY=X", strategy="Breakout Momentum")
+        )
+        assert not ok
+        assert "Breakout Momentum" in reason
+
+    def test_breakout_momentum_allowed_on_equity(self):
+        # Same strategy is a positive contributor on EQUITY (37 picks, 59.5% WR)
+        # and must still pass the gate there.
+        ok, _ = passes_hedge_fund_gate(
+            _p(asset_class="EQUITY", symbol="CVX", signal_type="LONG",
+               strategy="Breakout Momentum", confidence=0.6)
+        )
+        assert ok
+
+
+class TestPipelineHygiene:
+    def test_empty_strategy_rejected_forex(self):
+        ok, reason = passes_hedge_fund_gate(
+            _p(asset_class="FOREX", symbol="USDJPY=X", strategy="")
+        )
+        assert not ok
+        assert "empty strategy" in reason
+
+    def test_empty_strategy_rejected_crypto(self):
+        # Cross-AC guard: empty strategy is a pipeline defect anywhere.
+        ok, reason = passes_hedge_fund_gate(
+            _p(asset_class="CRYPTO", symbol="BTCUSDT", strategy="", confidence=0.75)
+        )
+        assert not ok
+        assert "empty strategy" in reason
+
+    def test_whitespace_only_strategy_rejected(self):
+        ok, reason = passes_hedge_fund_gate(
+            _p(asset_class="EQUITY", symbol="CVX", signal_type="LONG", strategy="   ")
+        )
+        assert not ok
+        assert "empty strategy" in reason
+
+    def test_missing_strategy_key_rejected(self):
+        p = _p(asset_class="EQUITY", symbol="CVX", signal_type="LONG")
+        p.pop("strategy")
+        ok, reason = passes_hedge_fund_gate(p)
+        assert not ok
+        assert "empty strategy" in reason
+
 
 class TestETFAndBond:
     def test_etf_drag_rejected(self):
