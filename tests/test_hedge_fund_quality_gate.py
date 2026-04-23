@@ -157,5 +157,126 @@ class TestBatch:
         assert len(result["rejection_reasons"]) >= 1
 
 
+class TestMLPumpProbability:
+    """Claude ML's pump_probability has a non-monotonic edge: mid [0.35, 0.50) profitable,
+    high (>=0.50) net-negative, low (<0.35) also weak. See reports/LATENT_FEATURES_AND_PIPELINE_EXTENSION_2026_04_22.md."""
+
+    def test_ml_sweet_spot_passes(self):
+        ok, _ = passes_hedge_fund_gate(_p(
+            source_system="claude_gainer_st", strategy="claude_gainer_st",
+            pump_probability=0.42, confidence=0.75,
+        ))
+        assert ok
+
+    def test_ml_high_pump_rejects(self):
+        ok, reason = passes_hedge_fund_gate(_p(
+            source_system="claude_gainer_st", strategy="claude_gainer_st",
+            pump_probability=0.60, confidence=0.75,
+        ))
+        assert not ok
+        assert "overconfidence" in reason.lower() or "0.50" in reason
+
+    def test_ml_very_high_pump_rejects(self):
+        ok, reason = passes_hedge_fund_gate(_p(
+            source_system="claude_gainer_st", strategy="claude_gainer_st",
+            pump_probability=0.80, confidence=0.75,
+        ))
+        assert not ok
+        assert "0.50" in reason
+
+    def test_ml_low_pump_rejects(self):
+        ok, reason = passes_hedge_fund_gate(_p(
+            source_system="claude_gainer_st", strategy="claude_gainer_st",
+            pump_probability=0.20, confidence=0.75,
+        ))
+        assert not ok
+        assert "0.35" in reason or "floor" in reason.lower()
+
+    def test_ml_boundary_lower_inclusive(self):
+        """0.35 should pass (>= floor)."""
+        ok, _ = passes_hedge_fund_gate(_p(
+            source_system="claude_gainer_st", strategy="claude_gainer_st",
+            pump_probability=0.35, confidence=0.75,
+        ))
+        assert ok
+
+    def test_ml_boundary_upper_exclusive(self):
+        """0.50 should reject (>= ceiling)."""
+        ok, reason = passes_hedge_fund_gate(_p(
+            source_system="claude_gainer_st", strategy="claude_gainer_st",
+            pump_probability=0.50, confidence=0.75,
+        ))
+        assert not ok
+        assert "0.50" in reason
+
+    def test_non_ml_source_skips_pump_check(self):
+        """A normal pick without pump_probability must not get rejected by the ML check."""
+        ok, _ = passes_hedge_fund_gate(_p(
+            source_system="quan_engine", strategy="ok", confidence=0.75,
+        ))
+        assert ok
+
+    def test_pump_prob_on_unknown_source_still_checked(self):
+        """Any pick carrying pump_probability counts as ML-sourced even without source_system match."""
+        ok, reason = passes_hedge_fund_gate(_p(
+            source_system="weird_new_source", strategy="whatever",
+            pump_probability=0.85, confidence=0.75,
+        ))
+        assert not ok
+        assert "0.50" in reason
+
+
+class TestCryptoRSI4hKillzone:
+    """CRYPTO RSI-4h neutral band (n=159, PF 0.60) is the worst slice. Reject."""
+
+    def test_rsi_4h_in_killzone_rejects(self):
+        ok, reason = passes_hedge_fund_gate(_p(
+            symbol="BTCUSDT", confidence=0.75, technical_rsi_4h=50.0,
+        ))
+        assert not ok
+        assert "killzone" in reason.lower()
+
+    def test_rsi_4h_below_killzone_passes(self):
+        ok, _ = passes_hedge_fund_gate(_p(
+            symbol="BTCUSDT", confidence=0.75, technical_rsi_4h=35.0,
+        ))
+        assert ok
+
+    def test_rsi_4h_above_killzone_passes(self):
+        ok, _ = passes_hedge_fund_gate(_p(
+            symbol="BTCUSDT", confidence=0.75, technical_rsi_4h=65.0,
+        ))
+        assert ok
+
+    def test_rsi_4h_boundary_lower_inclusive(self):
+        """40.0 should reject (killzone is [40, 60))."""
+        ok, _ = passes_hedge_fund_gate(_p(
+            symbol="BTCUSDT", confidence=0.75, technical_rsi_4h=40.0,
+        ))
+        assert not ok
+
+    def test_rsi_4h_boundary_upper_exclusive(self):
+        """60.0 should pass (killzone ends at 60 exclusive)."""
+        ok, _ = passes_hedge_fund_gate(_p(
+            symbol="BTCUSDT", confidence=0.75, technical_rsi_4h=60.0,
+        ))
+        assert ok
+
+    def test_rsi_killzone_does_not_apply_to_non_crypto(self):
+        """Non-crypto picks with RSI 4h = 50 should still pass (rule is crypto-only)."""
+        ok, _ = passes_hedge_fund_gate(_p(
+            asset_class="EQUITY", symbol="CVX", signal_type="LONG",
+            technical_rsi_4h=50.0, confidence=0.5,
+        ))
+        assert ok
+
+    def test_missing_rsi_does_not_reject(self):
+        """Picks without technical_rsi_4h pass the RSI check."""
+        p = _p(symbol="BTCUSDT", confidence=0.75)
+        p.pop("technical_rsi_4h", None)
+        ok, _ = passes_hedge_fund_gate(p)
+        assert ok
+
+
 if __name__ == "__main__":
     pytest.main([__file__, "-q"])
