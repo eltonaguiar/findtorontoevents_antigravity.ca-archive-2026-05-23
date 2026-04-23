@@ -183,6 +183,46 @@ function odds_api_american_to_decimal($v) {
     return round(1.0 + (100.0 / abs($a)), 4);
 }
 
+/**
+ * Pluck an American odds value (e.g. "+102", "-110") from a nested ESPN odds node.
+ * Prefers close line, falls back to open line.
+ * Returns '' if nothing usable found.
+ */
+function odds_api_espn_pluck_american($side) {
+    if (!is_array($side)) {
+        return '';
+    }
+    if (isset($side['close']) && is_array($side['close']) && isset($side['close']['odds'])) {
+        return (string) $side['close']['odds'];
+    }
+    if (isset($side['open']) && is_array($side['open']) && isset($side['open']['odds'])) {
+        return (string) $side['open']['odds'];
+    }
+    if (isset($side['odds'])) {
+        return (string) $side['odds'];
+    }
+    return '';
+}
+
+/**
+ * Pluck the spread line (e.g. "-1.5") from a nested ESPN pointSpread node.
+ */
+function odds_api_espn_pluck_spread_line($side) {
+    if (!is_array($side)) {
+        return null;
+    }
+    if (isset($side['close']) && is_array($side['close']) && isset($side['close']['line'])) {
+        return $side['close']['line'];
+    }
+    if (isset($side['open']) && is_array($side['open']) && isset($side['open']['line'])) {
+        return $side['open']['line'];
+    }
+    if (isset($side['line'])) {
+        return $side['line'];
+    }
+    return null;
+}
+
 function odds_api_events_from_espn($sk, &$urlUsed, &$error) {
     $path = odds_api_espn_sport_path($sk);
     if ($path === '') {
@@ -223,35 +263,96 @@ function odds_api_events_from_espn($sk, &$urlUsed, &$error) {
             continue;
         }
 
-        $odds0 = (isset($ev['odds'][0]) && is_array($ev['odds'][0])) ? $ev['odds'][0] : array();
-        $h2h = array();
-        if (isset($odds0['homeTeamOdds']) && isset($odds0['awayTeamOdds'])) {
-            $homeDec = odds_api_american_to_decimal($odds0['homeTeamOdds']);
-            $awayDec = odds_api_american_to_decimal($odds0['awayTeamOdds']);
-            if ($homeDec > 0 && $awayDec > 0) {
-                $h2h[] = array('name' => $homeTeam, 'price' => $homeDec);
-                $h2h[] = array('name' => $awayTeam, 'price' => $awayDec);
-            }
+        // ESPN publishes odds at competitions[0].odds[], NOT events[].odds[].
+        // The old parser read the wrong path and produced 0 events for every sport.
+        $oddsList = isset($competition['odds']) && is_array($competition['odds']) ? $competition['odds'] : array();
+        if (count($oddsList) === 0 && isset($ev['odds']) && is_array($ev['odds'])) {
+            // Legacy path kept as last-resort fallback.
+            $oddsList = $ev['odds'];
+        }
+        $odds0 = (isset($oddsList[0]) && is_array($oddsList[0])) ? $oddsList[0] : array();
+        $providerName = 'ESPN API';
+        if (isset($odds0['provider']['name']) && is_string($odds0['provider']['name'])) {
+            $providerName = 'ESPN: ' . $odds0['provider']['name'];
         }
 
         $markets = array();
+
+        // --- h2h (moneyline) from nested moneyline.home.close.odds / moneyline.away.close.odds
+        $h2h = array();
+        if (isset($odds0['moneyline']) && is_array($odds0['moneyline'])) {
+            $mlHomeAm = isset($odds0['moneyline']['home']) ? odds_api_espn_pluck_american($odds0['moneyline']['home']) : '';
+            $mlAwayAm = isset($odds0['moneyline']['away']) ? odds_api_espn_pluck_american($odds0['moneyline']['away']) : '';
+            if ($mlHomeAm !== '' && $mlAwayAm !== '') {
+                $homeDec = odds_api_american_to_decimal($mlHomeAm);
+                $awayDec = odds_api_american_to_decimal($mlAwayAm);
+                if ($homeDec > 1.0 && $awayDec > 1.0) {
+                    $h2h[] = array('name' => $homeTeam, 'price' => $homeDec);
+                    $h2h[] = array('name' => $awayTeam, 'price' => $awayDec);
+                }
+            }
+        }
         if (count($h2h) > 0) {
             $markets[] = array('key' => 'h2h', 'outcomes' => $h2h);
         }
-        if (isset($odds0['spread']) && $odds0['spread'] !== null && is_numeric($odds0['spread'])) {
-            $sp = floatval($odds0['spread']);
+
+        // --- spreads from nested pointSpread.home.close.line + .odds (with opposite side)
+        if (isset($odds0['pointSpread']) && is_array($odds0['pointSpread'])) {
+            $psHome = isset($odds0['pointSpread']['home']) ? $odds0['pointSpread']['home'] : null;
+            $psAway = isset($odds0['pointSpread']['away']) ? $odds0['pointSpread']['away'] : null;
+            $lineHome = odds_api_espn_pluck_spread_line($psHome);
+            $lineAway = odds_api_espn_pluck_spread_line($psAway);
+            $oddsHomeAm = odds_api_espn_pluck_american($psHome);
+            $oddsAwayAm = odds_api_espn_pluck_american($psAway);
+            if ($lineHome !== null && is_numeric($lineHome) && $lineAway !== null && is_numeric($lineAway)) {
+                $hDec = $oddsHomeAm !== '' ? odds_api_american_to_decimal($oddsHomeAm) : 1.91;
+                $aDec = $oddsAwayAm !== '' ? odds_api_american_to_decimal($oddsAwayAm) : 1.91;
+                if ($hDec <= 1.0) { $hDec = 1.91; }
+                if ($aDec <= 1.0) { $aDec = 1.91; }
+                $markets[] = array('key' => 'spreads', 'outcomes' => array(
+                    array('name' => $homeTeam, 'price' => $hDec, 'point' => floatval($lineHome)),
+                    array('name' => $awayTeam, 'price' => $aDec, 'point' => floatval($lineAway)),
+                ));
+            }
+        }
+        // Fallback: scalar spread + favorite flag on homeTeamOdds/awayTeamOdds (older ESPN shape).
+        if (count($markets) < 2 && isset($odds0['spread']) && is_numeric($odds0['spread'])) {
+            $sp = abs(floatval($odds0['spread']));
+            $homeIsFav = false;
+            if (isset($odds0['homeTeamOdds']['favorite']) && $odds0['homeTeamOdds']['favorite']) {
+                $homeIsFav = true;
+            }
+            $homePt = $homeIsFav ? -$sp : $sp;
+            $awayPt = $homeIsFav ? $sp : -$sp;
             $markets[] = array('key' => 'spreads', 'outcomes' => array(
-                array('name' => $homeTeam, 'price' => 1.91, 'point' => -$sp),
-                array('name' => $awayTeam, 'price' => 1.91, 'point' => $sp),
+                array('name' => $homeTeam, 'price' => 1.91, 'point' => $homePt),
+                array('name' => $awayTeam, 'price' => 1.91, 'point' => $awayPt),
             ));
         }
-        if (isset($odds0['overUnder']) && $odds0['overUnder'] !== null && is_numeric($odds0['overUnder'])) {
+
+        // --- totals: prefer nested total.over.close.odds / total.under.close.odds, else default -110 both sides
+        if (isset($odds0['overUnder']) && is_numeric($odds0['overUnder'])) {
             $ou = floatval($odds0['overUnder']);
+            $overDec = 1.91;
+            $underDec = 1.91;
+            if (isset($odds0['total']['over']) || isset($odds0['total']['under'])) {
+                $ovAm = isset($odds0['total']['over']) ? odds_api_espn_pluck_american($odds0['total']['over']) : '';
+                $unAm = isset($odds0['total']['under']) ? odds_api_espn_pluck_american($odds0['total']['under']) : '';
+                if ($ovAm !== '') {
+                    $d = odds_api_american_to_decimal($ovAm);
+                    if ($d > 1.0) { $overDec = $d; }
+                }
+                if ($unAm !== '') {
+                    $d = odds_api_american_to_decimal($unAm);
+                    if ($d > 1.0) { $underDec = $d; }
+                }
+            }
             $markets[] = array('key' => 'totals', 'outcomes' => array(
-                array('name' => 'Over', 'price' => 1.91, 'point' => $ou),
-                array('name' => 'Under', 'price' => 1.91, 'point' => $ou),
+                array('name' => 'Over', 'price' => $overDec, 'point' => $ou),
+                array('name' => 'Under', 'price' => $underDec, 'point' => $ou),
             ));
         }
+
         if (count($markets) === 0) {
             continue;
         }
@@ -263,7 +364,7 @@ function odds_api_events_from_espn($sk, &$urlUsed, &$error) {
             'commence_time' => isset($ev['date']) ? $ev['date'] : gmdate('c'),
             'bookmakers' => array(array(
                 'key' => 'espn_api',
-                'title' => 'ESPN API',
+                'title' => $providerName,
                 'markets' => $markets,
             )),
         );

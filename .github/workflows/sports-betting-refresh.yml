@@ -15,6 +15,9 @@ jobs:
     timeout-minutes: 5
 
     steps:
+    - name: Checkout
+      uses: actions/checkout@v4
+
     - name: Check active sports
       continue-on-error: true
       run: |
@@ -57,10 +60,10 @@ jobs:
         except: print('Parse error')
         " || echo "Fetch: $RESULT"
 
-    - name: Analyze value bets
+    - name: Analyze value bets (all sports, min EV 4%)
       continue-on-error: true
       run: |
-        echo "=== Analyzing value bets ==="
+        echo "=== Analyzing value bets (all sports) ==="
         RESULT=$(curl -s --max-time 30 "https://findtorontoevents.ca/live-monitor/api/sports_picks.php?action=analyze&key=livetrader2026&min_ev=4") || true
         echo "$RESULT" | python3 -c "
         import sys, json
@@ -69,12 +72,61 @@ jobs:
             if d.get('ok'):
                 print(f'Value bets found: {d.get(\"value_bets_found\",0)}')
                 print(f'New bets inserted: {d.get(\"new_bets_inserted\",0)}')
+                print(f'Sport filter: {d.get(\"sport_filter\",\"all\")}')
                 for vb in d.get('top_bets', [])[:5]:
                     print(f'  {vb.get(\"sport\",\"?\")} {vb.get(\"away_team\",\"?\")} @ {vb.get(\"home_team\",\"?\")}  {vb.get(\"bet_type\",\"?\")} EV={vb.get(\"ev_pct\",0)}%')
             else:
                 print(f'Error: {d.get(\"error\",\"unknown\")}')
         except: print('Parse error')
         " || echo "Analyze: $RESULT"
+
+    - name: Analyze NBA value bets (playoff mode, min EV 2.5%)
+      continue-on-error: true
+      run: |
+        # NBA playoff markets are highly efficient — lower EV threshold surfaces real value.
+        echo "=== Analyzing NBA value bets (min_ev=2.5) ==="
+        RESULT=$(curl -s --max-time 30 "https://findtorontoevents.ca/live-monitor/api/sports_picks.php?action=analyze&key=livetrader2026&min_ev=2.5&sport=basketball_nba") || true
+        echo "$RESULT" | python3 -c "
+        import sys, json
+        try:
+            d = json.load(sys.stdin)
+            if d.get('ok'):
+                print(f'NBA value bets found: {d.get(\"value_bets_found\",0)}')
+                print(f'New bets inserted: {d.get(\"new_bets_inserted\",0)}')
+                for vb in d.get('top_bets', [])[:5]:
+                    print(f'  NBA {vb.get(\"away_team\",\"?\")} @ {vb.get(\"home_team\",\"?\")}  {vb.get(\"bet_type\",\"?\")} EV={vb.get(\"ev_pct\",0)}%')
+            else:
+                print(f'Error: {d.get(\"error\",\"unknown\")}')
+        except: print('Parse error')
+        " || echo "NBA Analyze: $RESULT"
+
+    - name: Analyze NHL value bets (playoff mode, min EV 2.5%)
+      continue-on-error: true
+      run: |
+        # NHL playoff markets are highly efficient — lower EV threshold surfaces real value.
+        echo "=== Analyzing NHL value bets (min_ev=2.5) ==="
+        RESULT=$(curl -s --max-time 30 "https://findtorontoevents.ca/live-monitor/api/sports_picks.php?action=analyze&key=livetrader2026&min_ev=2.5&sport=icehockey_nhl") || true
+        echo "$RESULT" | python3 -c "
+        import sys, json
+        try:
+            d = json.load(sys.stdin)
+            if d.get('ok'):
+                print(f'NHL value bets found: {d.get(\"value_bets_found\",0)}')
+                print(f'New bets inserted: {d.get(\"new_bets_inserted\",0)}')
+                for vb in d.get('top_bets', [])[:5]:
+                    print(f'  NHL {vb.get(\"away_team\",\"?\")} @ {vb.get(\"home_team\",\"?\")}  {vb.get(\"bet_type\",\"?\")} EV={vb.get(\"ev_pct\",0)}%')
+            else:
+                print(f'Error: {d.get(\"error\",\"unknown\")}')
+        except: print('Parse error')
+        " || echo "NHL Analyze: $RESULT"
+
+    - name: NBA/NHL fallback odds (ESPN free source)
+      continue-on-error: true
+      run: |
+        # When The Odds API returns sparse data for NBA/NHL, inject ESPN-sourced
+        # fair-odds estimates so the analyzer has something to work with.
+        echo "=== NBA/NHL Fallback Odds (ESPN) ==="
+        python3 live-monitor/nhl_nba_odds_fallback.py --inject-api --min-ev 2.5 || echo "Fallback skipped or inject endpoint not available"
 
     - name: Generate daily picks snapshot
       continue-on-error: true

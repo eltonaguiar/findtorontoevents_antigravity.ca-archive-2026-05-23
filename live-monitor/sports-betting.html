@@ -476,6 +476,7 @@
 
         <div class="tab-nav">
             <button class="tab-btn active" onclick="switchTab('picks')">Today's Picks</button>
+            <button class="tab-btn" onclick="switchTab('nba_nhl')" style="color:#ef8b47;">🏀🏒 Playoffs</button>
             <button class="tab-btn" onclick="switchTab('odds')">Odds Comparison</button>
             <button class="tab-btn" onclick="switchTab('bets')">My Bets</button>
             <button class="tab-btn" onclick="switchTab('performance')">Performance</button>
@@ -516,6 +517,14 @@
                 <h3 class="section-title">Line Shopping Opportunities</h3>
                 <div id="line-shop-content"></div>
             </div>
+        </div>
+
+        <div class="tab-panel" id="tab-nba_nhl">
+            <div style="display:flex;gap:0.6rem;margin-bottom:1rem;flex-wrap:wrap;">
+                <button class="btn" id="nhl-nba-tab-nba" onclick="loadNhlNbaTab('NBA')" style="background:var(--accent);">🏀 NBA</button>
+                <button class="btn" id="nhl-nba-tab-nhl" onclick="loadNhlNbaTab('NHL')" style="background:var(--bg-card);color:var(--text-dim);border:1px solid var(--border);">🏒 NHL</button>
+            </div>
+            <div id="nhl-nba-content"><div class="loading">Loading NBA &amp; NHL games...</div></div>
         </div>
 
         <div class="tab-panel" id="tab-odds">
@@ -1297,12 +1306,19 @@ function switchTab(tab) {
     for (var i = 0; i < btns.length; i++) {
         if (btns[i].textContent === tabs[tab]) btns[i].classList.add('active');
     }
+    // Mark active for NBA/NHL tab by id match since its label has emoji
+    if (tab === 'nba_nhl') {
+        for (var j = 0; j < btns.length; j++) {
+            if ((btns[j].getAttribute('onclick') || '').indexOf("'nba_nhl'") >= 0) btns[j].classList.add('active');
+        }
+    }
     if (tab === 'picks') fetchPicks();
     if (tab === 'odds') fetchOdds();
     if (tab === 'bets') loadBets('active');
     if (tab === 'performance') fetchPerformance();
     if (tab === 'history') fetchPickHistory();
     if (tab === 'analysis') { fetchMLStatus(); fetchScraperStatus(); }
+    if (tab === 'nba_nhl') loadNhlNbaTab('NBA');
     // Persist tab state for back-navigation
     try { sessionStorage.setItem('sports_tab', tab); } catch(e) {}
 }
@@ -1654,6 +1670,150 @@ function fetchOdds() {
     });
 }
 
+// ── NBA/NHL Playoffs tab ──
+function loadNhlNbaTab(sport) {
+    // Visual state for the NBA/NHL sub-tabs
+    var btnNba = document.getElementById('nhl-nba-tab-nba');
+    var btnNhl = document.getElementById('nhl-nba-tab-nhl');
+    if (btnNba && btnNhl) {
+        if (sport === 'NBA') {
+            btnNba.style.background = 'var(--accent)'; btnNba.style.color = ''; btnNba.style.border = 'none';
+            btnNhl.style.background = 'var(--bg-card)'; btnNhl.style.color = 'var(--text-dim)'; btnNhl.style.border = '1px solid var(--border)';
+        } else {
+            btnNhl.style.background = 'var(--accent)'; btnNhl.style.color = ''; btnNhl.style.border = 'none';
+            btnNba.style.background = 'var(--bg-card)'; btnNba.style.color = 'var(--text-dim)'; btnNba.style.border = '1px solid var(--border)';
+        }
+    }
+    var content = document.getElementById('nhl-nba-content');
+    if (!content) return;
+    content.innerHTML = '<div class="loading">Loading ' + sport + ' playoff games...</div>';
+
+    var sportKey = sport === 'NBA' ? 'basketball_nba' : 'icehockey_nhl';
+    var icon = sport === 'NBA' ? '🏀' : '🏒';
+    var oddsUrl  = API_BASE + 'sports_odds.php?action=get&hours=96&sport=' + sportKey;
+    var picksUrl = API_BASE + 'sports_picks.php?action=today&sport=' + sportKey;
+
+    // Fire both in parallel; render when both finish.
+    var oddsData = null, picksData = null, done = 0;
+    function renderWhenReady() {
+        done++;
+        if (done < 2) return;
+        renderNhlNba(sport, icon, oddsData || {events: []}, picksData || {value_bets: []});
+    }
+    fetchJson(oddsUrl,  function(d) { oddsData = d;  renderWhenReady(); });
+    fetchJson(picksUrl, function(d) { picksData = d; renderWhenReady(); });
+}
+
+function renderNhlNba(sport, icon, oddsData, picksData) {
+    var content = document.getElementById('nhl-nba-content');
+    var events = (oddsData && oddsData.events) ? oddsData.events : [];
+    var valueBets = (picksData && picksData.value_bets) ? picksData.value_bets : [];
+
+    // Index value bets by event_id for quick lookup
+    var vbByEvent = {};
+    for (var i = 0; i < valueBets.length; i++) {
+        var vb = valueBets[i];
+        var k = vb.event_id || ((vb.away_team||'') + '_' + (vb.home_team||''));
+        if (!vbByEvent[k]) vbByEvent[k] = [];
+        vbByEvent[k].push(vb);
+    }
+
+    if (events.length === 0 && valueBets.length === 0) {
+        content.innerHTML = '<div class="empty-state" style="padding:2rem;text-align:center;">' +
+            '<div style="font-size:2rem;margin-bottom:0.5rem;">' + icon + '</div>' +
+            '<p><strong>No ' + sport + ' lines posted yet.</strong></p>' +
+            '<p style="color:var(--text-dim);font-size:0.85rem;">Playoff odds usually post 24–48h before tipoff. The odds pipeline fetches 5× daily; check back soon.</p>' +
+            '<p style="color:var(--text-dim);font-size:0.75rem;margin-top:1rem;">Data sources: The Odds API (primary) &rarr; ESPN (fallback).</p>' +
+            '</div>';
+        return;
+    }
+
+    // Render a card grid similar to the playoff tile layout the user asked for.
+    var html = '<div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:0.9rem;">';
+    for (var e = 0; e < events.length; e++) {
+        var ev = events[e];
+        var eid = ev.event_id || ((ev.away_team||'') + '_' + (ev.home_team||''));
+        var vbs = vbByEvent[eid] || [];
+
+        // Pick best (max) ML for each side across books — mirrors the Odds Comparison logic.
+        var bestHomeMl = 0, bestAwayMl = 0, bestHomeBook = '', bestAwayBook = '';
+        var bestSpreadHome = null, bestSpreadAway = null, spreadPoint = null;
+        var bestTotalPoint = null, bestOverPrice = 0, bestUnderPrice = 0;
+        var bms = ev.bookmakers || [];
+        for (var b = 0; b < bms.length; b++) {
+            var mkts = bms[b].markets || [];
+            for (var m = 0; m < mkts.length; m++) {
+                var mk = mkts[m];
+                var ocs = mk.outcomes || [];
+                for (var o = 0; o < ocs.length; o++) {
+                    var oc = ocs[o];
+                    var p = parseFloat(oc.price) || 0;
+                    if (mk.key === 'h2h') {
+                        if (oc.name === ev.home_team && p > bestHomeMl) { bestHomeMl = p; bestHomeBook = bms[b].name || bms[b].key; }
+                        if (oc.name === ev.away_team && p > bestAwayMl) { bestAwayMl = p; bestAwayBook = bms[b].name || bms[b].key; }
+                    } else if (mk.key === 'spreads') {
+                        if (oc.name === ev.home_team && (bestSpreadHome === null || p > bestSpreadHome)) { bestSpreadHome = p; spreadPoint = oc.point; }
+                        if (oc.name === ev.away_team && (bestSpreadAway === null || p > bestSpreadAway)) { bestSpreadAway = p; }
+                    } else if (mk.key === 'totals') {
+                        if (bestTotalPoint === null) bestTotalPoint = oc.point;
+                        if (oc.name === 'Over'  && p > bestOverPrice)  bestOverPrice  = p;
+                        if (oc.name === 'Under' && p > bestUnderPrice) bestUnderPrice = p;
+                    }
+                }
+            }
+        }
+
+        var gd = fmtGameDate(ev.game_date, ev.commence_time);
+        var tm = fmtTime(ev.commence_time);
+        var hasValue = vbs.length > 0;
+        var borderCol = hasValue ? '#22c55e' : 'var(--border)';
+        var valueBadge = hasValue ? '<span class="badge" style="background:#22c55e;color:#052;font-size:0.65rem;padding:0.15rem 0.4rem;margin-left:0.3rem;">⭐ VALUE</span>' : '';
+
+        html += '<div style="background:var(--bg-card);border:1px solid ' + borderCol + ';border-radius:10px;padding:0.85rem;">';
+        html += '<div style="font-size:0.7rem;color:var(--text-dim);margin-bottom:0.35rem;">' + icon + ' ' + (ev.sport_short || sport) + ' &bull; <strong>' + gd + '</strong> &bull; ' + tm + valueBadge + '</div>';
+        html += '<div style="font-weight:600;margin-bottom:0.5rem;">' + (ev.away_team || '?') + ' @ ' + (ev.home_team || '?') + '</div>';
+
+        html += '<table style="width:100%;font-size:0.78rem;border-collapse:collapse;">';
+        if (bestAwayMl > 0 || bestHomeMl > 0) {
+            html += '<tr><td style="color:var(--text-dim);padding:0.15rem 0;">Moneyline</td>' +
+                    '<td style="text-align:right;padding:0.15rem 0;">' + (bestAwayMl > 0 ? fmtOdds(bestAwayMl) : '--') + ' / ' + (bestHomeMl > 0 ? fmtOdds(bestHomeMl) : '--') + '</td></tr>';
+        }
+        if (spreadPoint !== null) {
+            var sphStr = (spreadPoint > 0 ? '+' : '') + parseFloat(spreadPoint).toFixed(1);
+            html += '<tr><td style="color:var(--text-dim);padding:0.15rem 0;">Spread</td>' +
+                    '<td style="text-align:right;padding:0.15rem 0;">' + (ev.home_team||'H').split(' ').pop() + ' ' + sphStr + '</td></tr>';
+        }
+        if (bestTotalPoint !== null) {
+            html += '<tr><td style="color:var(--text-dim);padding:0.15rem 0;">Total</td>' +
+                    '<td style="text-align:right;padding:0.15rem 0;">O/U ' + parseFloat(bestTotalPoint).toFixed(1) + '</td></tr>';
+        }
+        html += '</table>';
+
+        if (hasValue) {
+            html += '<div style="margin-top:0.5rem;padding-top:0.4rem;border-top:1px dashed var(--border);">';
+            for (var v = 0; v < vbs.length; v++) {
+                var vb = vbs[v];
+                var ev_pct = parseFloat(vb.ev_pct || 0).toFixed(1);
+                html += '<div style="font-size:0.75rem;color:#22c55e;">' +
+                        '<strong>' + (vb.bet_type || vb.outcome_name || '?') + '</strong> @ ' +
+                        (vb.best_book || '?') + ' ' + parseFloat(vb.best_odds || 0).toFixed(2) +
+                        ' <span style="color:var(--text-dim);">(EV +' + ev_pct + '%)</span></div>';
+            }
+            html += '</div>';
+        }
+        html += '</div>';
+    }
+    html += '</div>';
+
+    // If we only have value bets (no odds events — e.g., stored from prior scan), show them as a simple list.
+    if (events.length === 0 && valueBets.length > 0) {
+        html = '<div class="empty-state" style="padding:1rem;">' +
+               '<p>No live odds, but we have ' + valueBets.length + ' active ' + sport + ' value pick(s):</p></div>' + html;
+    }
+
+    content.innerHTML = html;
+}
+
 // ── Sorting infrastructure ──
 var _betsData = []; var _betsType = 'active';
 var _dayPicksData = []; var _dayPicksDate = '';
@@ -1943,6 +2103,149 @@ function fetchScraperStatus() {
         el.innerHTML = h;
     });
 }
+
+
+// ── NBA / NHL Today Tab ───────────────────────────────────────────────────
+var _nhlNbaCache = {};
+function loadNhlNbaTab(sport) {
+    var sportKey = sport === 'NBA' ? 'basketball_nba' : 'icehockey_nhl';
+    var el = document.getElementById('nhl-nba-content');
+
+    // Update sub-tab button styles
+    ['NBA', 'NHL'].forEach(function(s) {
+        var btn = document.getElementById('nhl-nba-tab-' + s.toLowerCase());
+        if (btn) {
+            if (s === sport) {
+                btn.style.background = 'var(--accent)';
+                btn.style.color = '#fff';
+                btn.style.border = '1px solid var(--accent)';
+            } else {
+                btn.style.background = 'var(--bg-card)';
+                btn.style.color = 'var(--text-dim)';
+                btn.style.border = '1px solid var(--border)';
+            }
+        }
+    });
+
+    if (_nhlNbaCache[sport] && (Date.now() - _nhlNbaCache[sport].ts < 300000)) {
+        el.innerHTML = _nhlNbaCache[sport].html;
+        return;
+    }
+    el.innerHTML = '<div class="loading">Loading ' + sport + ' games & odds...</div>';
+
+    var hours = 48;
+    var url = API_BASE + 'sports_odds.php?action=get&sport=' + sport + '&hours=' + hours;
+    fetchJson(url, function(d) {
+        var html = '';
+        var events = (d && d.events) ? d.events : [];
+
+        // Also pull today's picks for this sport
+        var picksUrl = API_BASE + 'sports_picks.php?action=today&sport=' + sport;
+        fetchJson(picksUrl, function(pd) {
+            var picksByEvent = {};
+            if (pd && pd.value_bets) {
+                pd.value_bets.forEach(function(p) { picksByEvent[p.event_id] = picksByEvent[p.event_id] || []; picksByEvent[p.event_id].push(p); });
+            }
+
+            var emoji = sport === 'NBA' ? '🏀' : '🏒';
+            var sportColor = sport === 'NBA' ? 'var(--accent)' : '#3b82f6';
+
+            html += '<div style="display:flex;align-items:center;gap:0.6rem;margin-bottom:1rem;">';
+            html += '<span style="font-size:1.5rem">' + emoji + '</span>';
+            html += '<div><strong style="font-size:1.05rem;color:' + sportColor + '">' + sport + ' Games &amp; Bets</strong>';
+            html += '<div style="font-size:0.75rem;color:var(--text-dim)">Next 48h &bull; Line shopping across Canadian sportsbooks</div></div>';
+            html += '</div>';
+
+            if (events.length === 0) {
+                html += '<div class="empty-state"><p>No upcoming ' + sport + ' games found</p>';
+                html += '<p class="text-dim" style="font-size:0.85rem">Games appear here after the odds refresh runs (every 2-3h). ';
+                html += 'The odds API fetches ' + sport + ' on every refresh cycle.</p></div>';
+            } else {
+                var picksCount = Object.keys(picksByEvent).reduce(function(s, k) { return s + picksByEvent[k].length; }, 0);
+                html += '<div style="background:var(--bg-card);border:1px solid var(--border);border-radius:10px;padding:0.6rem 1rem;margin-bottom:0.8rem;font-size:0.8rem;display:flex;gap:1.5rem;flex-wrap:wrap;">';
+                html += '<span>' + emoji + ' <strong style="color:' + sportColor + '">' + events.length + '</strong> upcoming games</span>';
+                html += '<span>🎯 <strong style="color:var(--green)">' + picksCount + '</strong> value bet' + (picksCount !== 1 ? 's' : '') + '</span>';
+                html += '<span style="color:var(--text-dim)">min EV: 2.5% (playoff efficiency mode)</span>';
+                html += '</div>';
+
+                events.forEach(function(ev) {
+                    var gameTime = ev.commence_time ? new Date(ev.commence_time) : null;
+                    var timeStr = gameTime ? gameTime.toLocaleString('en-CA', {weekday:'short',month:'short',day:'numeric',hour:'numeric',minute:'2-digit',hour12:true,timeZoneName:'short'}) : '--';
+                    var picks = picksByEvent[ev.event_id] || [];
+                    var hasPicks = picks.length > 0;
+
+                    html += '<div class="odds-event" style="' + (hasPicks ? 'border-left:3px solid var(--green)' : '') + '">';
+                    html += '<div class="odds-event-header">';
+                    html += '<div>';
+                    html += '<h3>' + escHtml(ev.away_team) + ' <span style="color:var(--text-dim)">@</span> ' + escHtml(ev.home_team) + '</h3>';
+                    html += '<div style="font-size:0.75rem;color:var(--text-dim);margin-top:0.15rem">' + escHtml(timeStr) + '</div>';
+                    html += '</div>';
+                    if (hasPicks) html += '<span class="badge badge-green" style="font-size:0.72rem;">🎯 ' + picks.length + ' value bet' + (picks.length > 1 ? 's' : '') + '</span>';
+                    html += '</div>';
+
+                    // Best available moneyline odds
+                    var h2hBest = _extractBestH2h(ev.bookmakers, ev.home_team, ev.away_team);
+                    if (h2hBest.homeOdds || h2hBest.awayOdds) {
+                        html += '<div style="padding:0.6rem 1rem;border-bottom:1px solid var(--border);display:flex;gap:1.5rem;flex-wrap:wrap;font-size:0.83rem;">';
+                        if (h2hBest.awayOdds) html += '<span><strong>' + escHtml(ev.away_team.split(' ').pop()) + '</strong> <span class="text-' + (h2hBest.awayOdds < 2.0 ? 'yellow' : 'green') + '">' + _decToAmerican(h2hBest.awayOdds) + '</span> <span class="text-dim">(' + escHtml(h2hBest.awayBook || '') + ')</span></span>';
+                        if (h2hBest.homeOdds) html += '<span><strong>' + escHtml(ev.home_team.split(' ').pop()) + '</strong> <span class="text-' + (h2hBest.homeOdds < 2.0 ? 'yellow' : 'green') + '">' + _decToAmerican(h2hBest.homeOdds) + '</span> <span class="text-dim">(' + escHtml(h2hBest.homeBook || '') + ')</span></span>';
+                        html += '<span class="text-dim" style="font-size:0.72rem;">' + (ev.bookmakers ? ev.bookmakers.length : 0) + ' book' + (ev.bookmakers && ev.bookmakers.length !== 1 ? 's' : '') + '</span>';
+                        html += '</div>';
+                    }
+
+                    // Value bet picks for this game
+                    if (hasPicks) {
+                        html += '<div style="padding:0.6rem 1rem;">';
+                        html += '<div style="font-size:0.72rem;color:var(--green);font-weight:700;text-transform:uppercase;letter-spacing:0.5px;margin-bottom:0.4rem;">Value Bets Found</div>';
+                        picks.forEach(function(p) {
+                            var rec = p.recommendation || '';
+                            var recCls = rec === 'STRONG TAKE' ? 'rec-strong-take' : rec === 'TAKE' ? 'rec-take' : rec === 'LEAN' ? 'rec-lean' : rec === 'WAIT' ? 'rec-wait' : 'rec-skip';
+                            html += '<div style="display:flex;gap:0.5rem;align-items:center;flex-wrap:wrap;padding:0.3rem 0;border-bottom:1px solid rgba(255,255,255,0.04);">';
+                            html += '<span class="rec-badge ' + recCls + '" style="font-size:0.65rem;animation:none;">' + escHtml(rec) + '</span>';
+                            html += '<strong style="font-size:0.85rem;">' + escHtml(p.outcome_name || '') + '</strong>';
+                            html += '<span class="badge badge-blue" style="font-size:0.7rem">' + escHtml(p.bet_type || p.market || '') + '</span>';
+                            html += '<span style="font-size:0.8rem;color:var(--green);">EV: +' + (p.ev_pct || 0).toFixed(1) + '%</span>';
+                            html += '<span class="text-dim" style="font-size:0.75rem;">' + escHtml(p.best_book || '') + ' &bull; ' + escHtml(p.american_odds || '') + '</span>';
+                            if (p.kelly_bet) html += '<span class="pick-bet-amount"><span class="bet-label">Bet</span>$' + parseFloat(p.kelly_bet).toFixed(2) + '</span>';
+                            html += '</div>';
+                        });
+                        html += '</div>';
+                    }
+                    html += '</div>';
+                });
+            }
+
+            _nhlNbaCache[sport] = { html: html, ts: Date.now() };
+            el.innerHTML = html;
+        });
+    });
+}
+
+function _extractBestH2h(bookmakers, homeTeam, awayTeam) {
+    var best = { homeOdds: 0, awayOdds: 0, homeBook: '', awayBook: '' };
+    if (!bookmakers) return best;
+    bookmakers.forEach(function(bm) {
+        (bm.markets || []).forEach(function(m) {
+            if (m.key !== 'h2h') return;
+            (m.outcomes || []).forEach(function(o) {
+                if (o.name === homeTeam && o.price > best.homeOdds) { best.homeOdds = o.price; best.homeBook = bm.name || bm.key || ''; }
+                if (o.name === awayTeam && o.price > best.awayOdds) { best.awayOdds = o.price; best.awayBook = bm.name || bm.key || ''; }
+            });
+        });
+    });
+    return best;
+}
+
+function _decToAmerican(dec) {
+    if (!dec || dec <= 1.01) return '--';
+    if (dec >= 2.0) return '+' + Math.round((dec - 1) * 100);
+    return '' + Math.round(-100 / (dec - 1));
+}
+
+function escHtml(s) {
+    return String(s || '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+}
+// ─────────────────────────────────────────────────────────────────────────────
 
 function fetchPickHistory() {
     document.getElementById('history-content').innerHTML = '<div class="loading">Loading pick history...</div>';
