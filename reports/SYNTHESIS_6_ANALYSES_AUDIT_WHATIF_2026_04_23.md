@@ -133,3 +133,45 @@ Fix the 5,285 NULL `asset_class` rows in `alpha_engine/data/closed_picks.json` s
 - **In-sample optimization**: Antigravity + mine + MiniMax + Grok all suggested filters from the ledger they observed. None has done purged K-Fold. Before ANY of these ship to live picks, run OOS CV.
 - **Concept drift**: `futures_momentum` is the workhorse in 3+ analyses. If it fails, commodity + bond edges collapse simultaneously.
 - **MiniMax confidence danger-zone needs shadow-mode first**: the `[0.85, 0.90)` EQUITY avoid-band is based on one closed-trade sample. Confirm out-of-sample before enforcing.
+
+---
+
+## 8. Addendum — 7th agent: OpenCode Big Pickle
+
+A 7th agent (OpenCode Big Pickle) independently read `audit_dashboard/data/whatif_analysis.json` and the Roo Code `.md`, then proposed:
+
+- **Primary axis: `strat_fwd_wr >= 70`** (stricter than my `>=60` cut).
+- **SHORT bias for crypto** (+10pp edge) — corroborates memory `feedback_long_source_bias`.
+- **Time-of-day filter**: best 21:00–23:59 UTC (45–72% WR), death zone 08:00–09:00 UTC (17–19% WR) — corroborates memory `project_clean_data_symbol_wr.md` (22 UTC = 61.2% WR).
+- **Block RANGING / TRENDING_DOWN regimes** (6.2% WR or worse).
+- **Remove confidence gates entirely** — claims confidence is anti-predictive below 0.85 on crypto.
+
+### Where Big Pickle *conflicts* with MiniMax
+
+Big Pickle: "remove confidence gates." MiniMax: "add confidence danger-zone rejections." These are NOT opposites. Reconciliation:
+
+- **Big Pickle is right for CRYPTO** — confidence below 0.85 is noise, so the existing low floor is wasted.
+- **MiniMax is right for EQUITY/FOREX** — there IS a danger band (0.85–0.90 EQUITY, 0.70–0.75 FOREX) where WR inverts.
+
+The combined rule: "confidence gate should be AC-specific, not a flat floor." This is a concrete unit-testable change to `hc_filter.js` and becomes the highest-ROI Layer 2 update.
+
+### Big Pickle's unique value-adds
+
+1. **TOD filter** (new — no other agent proposed it). Adding to Layer 3 as an execution-step rule.
+2. **Regime blocklist** (block RANGING / TRENDING_DOWN) — cheap to implement, aligns with existing regime plumbing.
+
+### Big Pickle inherits Roo's wrong premise
+
+Big Pickle cited Roo's file (`updates/2026-04-23-whatif-asset-class-hc-filter-synthesis.md`) as a source for "bonds: 0 closed picks." That's Roo's wrong-data-source claim propagating. The dashboard payload has 17 BOND closed picks with full AC tags. Treat Big Pickle's "non-crypto data-starved" framing as secondhand error.
+
+### Updated layered plan with Big Pickle folded in
+
+| Layer | Rule | Source |
+|---|---|---|
+| 2a | AC-specific confidence policy: no floor for CRYPTO; EQUITY reject [0.85, 0.90); FOREX reject [0.70, 0.75) | MiniMax + Big Pickle (reconciled) |
+| 2b | SHORT bias on CRYPTO (require SHORT on red BTC 4h, or +10pp score) | Big Pickle + `feedback_long_source_bias` |
+| 3a | TOD execution filter: skip new entries 08:00–09:00 UTC, prefer 21:00–23:59 UTC | Big Pickle |
+| 3b | Regime blocklist: skip entries when current regime ∈ {RANGING, TRENDING_DOWN} | Big Pickle |
+| 3c | Portfolio rules: consensus > 0.7, 20% per-AC cap, direction diversity | Grok |
+
+Layers 1, 4, 5 unchanged from §4.
