@@ -1,91 +1,55 @@
 {
-  "checked_at": "2026-04-23T05:08:06+00:00",
-  "active_picks_scanned": 30,
+  "checked_at": "2026-04-23T06:32:21Z",
   "edge_picks_found": [],
-  "blocked_near_misses": [
-    {
-      "symbol": "DOTUSDT",
-      "direction": "LONG",
-      "confidence": 0.99,
-      "source_system": "super_signals",
-      "strategy": "super signal (super) via claude_gainer_st",
-      "blocked_reason": "confidence >= 0.90 (danger zone)"
-    },
-    {
-      "symbol": "APTUSDT",
-      "direction": "LONG",
-      "confidence": 0.99,
-      "source_system": "super_signals",
-      "strategy": "super signal (super) via claude_gainer_st",
-      "blocked_reason": "confidence >= 0.90 (danger zone)"
-    },
-    {
-      "symbol": "SOLUSDT",
-      "direction": "LONG",
-      "confidence": 0.99,
-      "source_system": "super_signals",
-      "strategy": "super signal (super) via claude_gainer_st",
-      "blocked_reason": "confidence >= 0.90 (danger zone)"
-    },
-    {
-      "symbol": "AVAXUSDT",
-      "direction": "LONG",
-      "confidence": 0.99,
-      "source_system": "super_signals",
-      "strategy": "super signal (super) via claude_gainer_st",
-      "blocked_reason": "confidence >= 0.90 (danger zone)"
-    }
-  ],
   "data_freshness": {
     "okx_picks.json": {
-      "path": "copy_trader_intel/data/okx_picks.json",
-      "last_modified": "2026-04-23T05:07:48+00:00",
-      "age_seconds": 18,
+      "last_modified": "2026-04-23 06:31:29",
+      "age_hours": 0.01,
       "stale": false
     },
     "bybit_picks.json": {
-      "path": "copy_trader_intel/data/bybit_picks.json",
-      "last_modified": "2026-04-23T05:07:48+00:00",
-      "age_seconds": 18,
+      "last_modified": "2026-04-23 06:31:29",
+      "age_hours": 0.01,
       "stale": false
     },
     "bitget_picks.json": {
-      "path": "copy_trader_intel/data/bitget_picks.json",
-      "last_modified": "2026-04-18T06:06:28+00:00",
-      "age_seconds": 428498,
+      "last_modified": "2026-04-18 06:06:28",
+      "age_hours": 120.43,
       "stale": true
     },
     "polymarket_picks.json": {
-      "path": "copy_trader_intel/data/polymarket_picks.json",
-      "last_modified": "2026-04-23T05:07:48+00:00",
-      "age_seconds": 18,
+      "last_modified": "2026-04-23 06:31:29",
+      "age_hours": 0.01,
       "stale": false
     },
     "highscore_active_picks.json": {
-      "path": "copy_trader_intel/data/highscore_active_picks.json",
-      "last_modified": "2026-04-23T05:07:48+00:00",
-      "age_seconds": 18,
+      "last_modified": "2026-04-23 06:31:29",
+      "age_hours": 0.01,
       "stale": false
     },
     "polymarket_signals.json": {
-      "path": "alpha_engine/data/polymarket_signals.json",
-      "last_modified": "2026-04-23T05:07:47+00:00",
-      "age_seconds": 19,
+      "last_modified": "2026-04-23 06:31:28",
+      "age_hours": 0.01,
       "stale": false
     },
     "kalshi_signals.json": {
-      "path": "alpha_engine/data/kalshi_signals.json",
-      "last_modified": "2026-04-23T05:07:47+00:00",
-      "age_seconds": 19,
+      "last_modified": "2026-04-23 06:31:28",
+      "age_hours": 0.01,
       "stale": false
     },
     "prediction_market_whales.json": {
-      "path": "alpha_engine/data/prediction_market_whales.json",
-      "last_modified": "2026-04-23T05:07:47+00:00",
-      "age_seconds": 19,
+      "last_modified": "2026-04-23 06:31:28",
+      "age_hours": 0.01,
       "stale": false
     }
   },
+  "stale_files": [
+    "bitget_picks.json"
+  ],
   "recommendation": "WAIT",
-  "notes": "No Tier-A fear_greed picks active. 4 claude_gainer_st LONG picks (DOTUSDT/APTUSDT/SOLUSDT/AVAXUSDT) blocked: confidence=0.990 >= 0.90 danger-zone threshold. No dna_winner SHORT picks active. bitget_picks.json stale (~4.96 days); all other pipeline files fresh (<30s)."
+  "notes": [
+    "No Tier A (fear_greed LONG on target symbols) or Tier B (claude_gainer_st LONG / dna_winner SHORT) picks found in active picks.",
+    "Many active picks disqualified: conf>=0.90 (super_signals DOTUSDT/APTUSDT/NEARUSDT/INJUSDT/SOLUSDT/AVAXUSDT/ETHUSDT at 0.99), tsmom_strategy (PENGUUSDT/PEPEUSDT), prediction_market_consensus (BNBUSDT), alpha_engine.",
+    "STALE: bitget_picks.json is 120.4h old (last updated 2026-04-18)."
+  ]
 }
