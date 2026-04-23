@@ -117,6 +117,95 @@
   <div class="no-results" id="noResults">No updates match the selected filters.</div>
 
   <div class="container" id="updatesContainer">
+    <!-- Update: April 23, 2026 - What-If Asset Class Edge Investigation -->
+    <div class="update-entry" style="--dot-color: #a855f7;" data-tags="what-if,asset-class,edge,investigation,filters,crypto,equity,forex,commodity,etf,bond,high-conviction,audit-dashboard" data-category="trading" data-types="feature,documentation">
+      <div class="update-date">Apr 23, 2026 &mdash; <strong style="color:#a855f7;">What-If Asset Class Edge Investigation</strong>: Which Picks Actually Win?</div>
+      <div class="update-badges">
+        <span class="badge badge-fix" style="background:#450a0a;border-color:#ef4444;color:#fecaca;">NOT FINANCIAL ADVICE</span>
+        <span class="badge badge-feature">Per-AC edge analysis</span>
+        <span class="badge badge-feature">Ideal filter discovery</span>
+        <span class="badge badge-improvement">ETF resurrected</span>
+        <span class="badge badge-documentation">3,500 picks analyzed</span>
+      </div>
+
+      <p style="color:#e0e0e0;font-size:0.92em;line-height:1.65"><strong>Question answered:</strong> &ldquo;If we had traded on today&rsquo;s and yesterday&rsquo;s picks, which asset class would have won? How would we have ideally filtered down to them &mdash; even if the current UI can&rsquo;t express the filter?&rdquo;</p>
+
+      <p style="color:#d1d5db;font-size:0.88em;line-height:1.65"><strong>Data:</strong> 3,500 realized closed picks from <code style="background:#1f2937;padding:2px 6px;border-radius:4px;">dashboard_data.json &rarr; picks.recent_closed</code>. Analysis window-sliced across last-20/50/100/200/all-time/today/yesterday, with exhaustive Score&times;Trust&times;FWD_WR grid sweeps per asset class.</p>
+
+      <h4 style="color:#22c55e;margin:16px 0 8px;font-size:0.95em">Asset Class Rankings &mdash; Who Won?</h4>
+      <table style="width:100%;border-collapse:collapse;font-size:0.85em;margin-bottom:12px">
+        <thead><tr style="border-bottom:2px solid #334155;color:#94a3b8">
+          <th style="text-align:left;padding:6px 8px">Asset Class</th>
+          <th style="text-align:right;padding:6px 8px">Last-20 WR</th>
+          <th style="text-align:right;padding:6px 8px">Last-50 WR</th>
+          <th style="text-align:right;padding:6px 8px">Last-50 PF</th>
+          <th style="text-align:left;padding:6px 8px">Verdict</th>
+        </tr></thead>
+        <tbody style="color:#e0e0e0">
+          <tr style="border-bottom:1px solid #1e293b"><td style="padding:6px 8px;color:#60a5fa"><strong>EQUITY</strong></td><td style="text-align:right;padding:6px 8px;color:#22c55e"><strong>80.0%</strong></td><td style="text-align:right;padding:6px 8px;color:#22c55e"><strong>84.0%</strong></td><td style="text-align:right;padding:6px 8px;color:#22c55e"><strong>8.39</strong></td><td style="padding:6px 8px;color:#22c55e">&check; Clear winner</td></tr>
+          <tr style="border-bottom:1px solid #1e293b"><td style="padding:6px 8px;color:#a855f7"><strong>ETF</strong></td><td style="text-align:right;padding:6px 8px;color:#22c55e"><strong>85.0%</strong></td><td style="text-align:right;padding:6px 8px">58.0%</td><td style="text-align:right;padding:6px 8px">1.60</td><td style="padding:6px 8px;color:#22c55e">&check; Resurrected &mdash; NOT dead</td></tr>
+          <tr style="border-bottom:1px solid #1e293b"><td style="padding:6px 8px;color:#22d3ee"><strong>FOREX</strong></td><td style="text-align:right;padding:6px 8px;color:#22c55e">65.0%</td><td style="text-align:right;padding:6px 8px;color:#22c55e">64.0%</td><td style="text-align:right;padding:6px 8px;color:#22c55e">2.99</td><td style="padding:6px 8px;color:#eab308">Edge real, tiny PnL per trade</td></tr>
+          <tr style="border-bottom:1px solid #1e293b"><td style="padding:6px 8px;color:#f59e0b"><strong>CRYPTO</strong></td><td style="text-align:right;padding:6px 8px;color:#ef4444">25.0%</td><td style="text-align:right;padding:6px 8px;color:#ef4444">28.0%</td><td style="text-align:right;padding:6px 8px;color:#ef4444">0.63</td><td style="padding:6px 8px;color:#ef4444">Bleeding &mdash; regime-dependent</td></tr>
+          <tr style="border-bottom:1px solid #1e293b"><td style="padding:6px 8px;color:#eab308">COMMODITY</td><td style="text-align:right;padding:6px 8px">45.0%</td><td style="text-align:right;padding:6px 8px">52.0%</td><td style="text-align:right;padding:6px 8px;color:#ef4444">0.009</td><td style="padding:6px 8px;color:#ef4444">Structurally broken &mdash; PF near zero</td></tr>
+          <tr><td style="padding:6px 8px;color:#94a3b8">BOND</td><td style="text-align:right;padding:6px 8px;color:#94a3b8" colspan="3">n=17 total &mdash; insufficient data for any conclusion</td><td style="padding:6px 8px;color:#94a3b8">Data-starved</td></tr>
+        </tbody>
+      </table>
+
+      <h4 style="color:#a855f7;margin:16px 0 8px;font-size:0.95em">Critical Discovery: ETF is NOT Dead</h4>
+      <p style="color:#d1d5db;font-size:0.88em;line-height:1.65">The dashboard previously labeled ETF as <strong style="color:#ef4444">&ldquo;DEAD &mdash; PF 0.28 on n=19&rdquo;</strong>. This was <strong>stale data from an old snapshot</strong>. Current reality on n=78 closed picks: <strong style="color:#22c55e">PF 1.16 all-time, 85% WR on last-20, PF 7.53</strong>. Adding a <code style="background:#1f2937;padding:2px 6px;border-radius:4px;">FWD WR &ge; 60%</code> filter yields <strong style="color:#22c55e">86.4% WR on n=22 (PF 6.73)</strong>. With Score&ge;50 added: <strong style="color:#22c55e">90% WR on n=10 (PF 11.50)</strong>.</p>
+      <p style="color:#d1d5db;font-size:0.88em;line-height:1.65"><strong>Top ETF strategies:</strong> adx-trend-scout (100% WR), rs-breakout-scout (100% WR), intermarket-flow-scout (60% WR, PF 2.01). <strong>Toxic:</strong> pairs-trading (0% WR), options-flow-scout (0% WR). <strong>Top symbols:</strong> XLK (67% WR), XLE (56%), QQQ (58%). <strong>Bleeders:</strong> IWM (PF 0.45), GLD (PF 0.80).</p>
+
+      <h4 style="color:#22c55e;margin:16px 0 8px;font-size:0.95em">HC Filter Simulation &mdash; Current vs IDEAL</h4>
+      <p style="color:#d1d5db;font-size:0.88em;line-height:1.65">Applied the current High-Conviction button filters to all 3,500 closed picks, then ran an exhaustive grid sweep to find the <em>ideal</em> filter per class. The gap between current and ideal represents unrealized edge:</p>
+      <table style="width:100%;border-collapse:collapse;font-size:0.85em;margin-bottom:12px">
+        <thead><tr style="border-bottom:2px solid #334155;color:#94a3b8">
+          <th style="text-align:left;padding:6px 8px">Class</th>
+          <th style="text-align:left;padding:6px 8px">Current HC Filter</th>
+          <th style="text-align:right;padding:6px 8px">Filt WR</th>
+          <th style="text-align:left;padding:6px 8px">IDEAL Filter</th>
+          <th style="text-align:right;padding:6px 8px">Ideal WR</th>
+          <th style="text-align:right;padding:6px 8px">Ideal PF</th>
+          <th style="text-align:right;padding:6px 8px">n</th>
+        </tr></thead>
+        <tbody style="color:#e0e0e0">
+          <tr style="border-bottom:1px solid #1e293b"><td style="padding:6px 8px;color:#f59e0b"><strong>Crypto</strong></td><td style="padding:6px 8px">Score&ge;55, Trust&ge;6, FWD WR&ge;45%</td><td style="text-align:right;padding:6px 8px">63.4%</td><td style="padding:6px 8px;color:#22c55e"><strong>Score&ge;60, FWD WR&ge;60%</strong></td><td style="text-align:right;padding:6px 8px;color:#22c55e"><strong>77.1%</strong></td><td style="text-align:right;padding:6px 8px;color:#22c55e">7.73</td><td style="text-align:right;padding:6px 8px">35</td></tr>
+          <tr style="border-bottom:1px solid #1e293b"><td style="padding:6px 8px;color:#60a5fa"><strong>Equity</strong></td><td style="padding:6px 8px">Score&ge;50, Trust&ge;5, FWD WR&ge;55%</td><td style="text-align:right;padding:6px 8px">77.8%</td><td style="padding:6px 8px;color:#22c55e"><strong>Score&ge;55, Trust&ge;3, FWD WR&ge;55%</strong></td><td style="text-align:right;padding:6px 8px;color:#22c55e"><strong>83.9%</strong></td><td style="text-align:right;padding:6px 8px;color:#22c55e">13.19</td><td style="text-align:right;padding:6px 8px">31</td></tr>
+          <tr style="border-bottom:1px solid #1e293b"><td style="padding:6px 8px;color:#22d3ee"><strong>Forex</strong></td><td style="padding:6px 8px">Score&ge;40, Trust&ge;2, FWD WR&ge;55%</td><td style="text-align:right;padding:6px 8px">57.8%</td><td style="padding:6px 8px;color:#22c55e"><strong>Score&ge;50, Trust&ge;2, FWD WR&ge;60%</strong></td><td style="text-align:right;padding:6px 8px;color:#22c55e"><strong>71.4%</strong></td><td style="text-align:right;padding:6px 8px;color:#22c55e">151.8</td><td style="text-align:right;padding:6px 8px">35</td></tr>
+          <tr style="border-bottom:1px solid #1e293b"><td style="padding:6px 8px;color:#a855f7"><strong>ETF</strong></td><td style="padding:6px 8px;color:#ef4444">NO FILTER (0% reject)</td><td style="text-align:right;padding:6px 8px">52.6%</td><td style="padding:6px 8px;color:#22c55e"><strong>Score&ge;50, FWD WR&ge;60%</strong></td><td style="text-align:right;padding:6px 8px;color:#22c55e"><strong>90.0%</strong></td><td style="text-align:right;padding:6px 8px;color:#22c55e">11.50</td><td style="text-align:right;padding:6px 8px">10</td></tr>
+          <tr style="border-bottom:1px solid #1e293b"><td style="padding:6px 8px;color:#eab308">Commodity</td><td style="padding:6px 8px">Trust&ge;5 only (n=3)</td><td style="text-align:right;padding:6px 8px">66.7%</td><td style="padding:6px 8px;color:#94a3b8">FWD WR&ge;50% (n=5 only)</td><td style="text-align:right;padding:6px 8px;color:#94a3b8">80.0%*</td><td style="text-align:right;padding:6px 8px;color:#94a3b8">56.3*</td><td style="text-align:right;padding:6px 8px;color:#94a3b8">5*</td></tr>
+          <tr><td style="padding:6px 8px;color:#94a3b8">Bond</td><td style="padding:6px 8px;color:#94a3b8" colspan="6">No filter possible &mdash; n=17 total, kept in data-collection mode</td></tr>
+        </tbody>
+      </table>
+      <p style="color:#94a3b8;font-size:0.78em;line-height:1.5;margin-bottom:12px"><sup>*</sup> Starred values below min n=30 confidence threshold &mdash; treat as directional only.</p>
+
+      <h4 style="color:#f59e0b;margin:16px 0 8px;font-size:0.95em">Yesterday vs Today &mdash; Regime Matters</h4>
+      <p style="color:#d1d5db;font-size:0.88em;line-height:1.65">Crypto yesterday: <strong style="color:#22c55e">55.6% WR on 45 picks, +0.91% mean PnL</strong>. Crypto today: <strong style="color:#ef4444">34.3% WR on 67 picks, &minus;0.20% mean PnL</strong>. A 21pp swing in 24 hours demonstrates pure regime noise. The HC filter correctly rejects 97.5% of crypto picks, recovering a profitable <strong style="color:#22c55e">63.4% WR</strong> slice from the negative-expectancy aggregate.</p>
+      <p style="color:#d1d5db;font-size:0.88em;line-height:1.65">EQUITY and ETF were consistently positive in both windows (yesterday: 100% WR on small n; today: 50&ndash;100% WR). The user&rsquo;s instinct to focus on non-crypto asset classes has empirical support.</p>
+
+      <h4 style="color:#ef4444;margin:16px 0 8px;font-size:0.95em">Commodity &amp; Bond: Actionable Findings</h4>
+      <p style="color:#d1d5db;font-size:0.88em;line-height:1.65"><strong>Commodity (n=607):</strong> Only <code style="background:#1f2937;padding:2px 6px;border-radius:4px;">futures_momentum</code> survives (PF 1.29, n=477). Three strategies are confirmed destroyers: <strong style="color:#ef4444">cot_positioning</strong> (0% WR, n=10), <strong style="color:#ef4444">cftc_cot_commercial_signal</strong> (20% WR), and <strong style="color:#ef4444">cta_commodity_momentum_term</strong> (37% WR, PF 0.02). Four symbols bleed: KC=F (8% WR), CL=F (17%), CT=F (12.5%), SB=F (0%).</p>
+      <p style="color:#d1d5db;font-size:0.88em;line-height:1.65"><strong>Bond (n=17):</strong> ZN=F via futures_momentum is the only profitable slice (4W/3L, PF 25.9 on n=8). TLT via betting-against-beta is net-negative. Kept in data-collection mode with a recommended dashboard warning: &ldquo;Insufficient sample.&rdquo;</p>
+
+      <h4 style="color:#22c55e;margin:16px 0 8px;font-size:0.95em">Prioritized Recommendations</h4>
+      <table style="width:100%;border-collapse:collapse;font-size:0.85em;margin-bottom:12px">
+        <thead><tr style="border-bottom:2px solid #334155;color:#94a3b8">
+          <th style="text-align:left;padding:6px 8px">Priority</th>
+          <th style="text-align:left;padding:6px 8px">Action</th>
+          <th style="text-align:left;padding:6px 8px">Expected Impact</th>
+        </tr></thead>
+        <tbody style="color:#e0e0e0">
+          <tr style="border-bottom:1px solid #1e293b"><td style="padding:6px 8px;color:#ef4444"><strong>P0</strong></td><td style="padding:6px 8px">Add ETF validated gate: <code style="background:#1f2937;padding:2px 6px;border-radius:4px;">FWD WR &ge; 60%</code></td><td style="padding:6px 8px;color:#22c55e">52.6% &rarr; 86%+ WR</td></tr>
+          <tr style="border-bottom:1px solid #1e293b"><td style="padding:6px 8px;color:#ef4444"><strong>P0</strong></td><td style="padding:6px 8px">Block BOND from HC until n&ge;50</td><td style="padding:6px 8px">Prevent trading on n=17 dataset</td></tr>
+          <tr style="border-bottom:1px solid #1e293b"><td style="padding:6px 8px;color:#ef4444"><strong>P0</strong></td><td style="padding:6px 8px">Block toxic commodity symbols: KC=F, CL=F, CT=F, SB=F</td><td style="padding:6px 8px;color:#22c55e">Remove 0&ndash;17% WR bleeders</td></tr>
+          <tr style="border-bottom:1px solid #1e293b"><td style="padding:6px 8px;color:#f59e0b"><strong>P1</strong></td><td style="padding:6px 8px">Tighten CRYPTO HC: Score&ge;60, FWD WR&ge;60%</td><td style="padding:6px 8px;color:#22c55e">+14pp WR (63% &rarr; 77%)</td></tr>
+          <tr style="border-bottom:1px solid #1e293b"><td style="padding:6px 8px;color:#f59e0b"><strong>P1</strong></td><td style="padding:6px 8px">Add &ldquo;Validated Edge&rdquo; badge per-class on dashboard tiles</td><td style="padding:6px 8px">Transparency for user</td></tr>
+          <tr><td style="padding:6px 8px;color:#3b82f6"><strong>P2</strong></td><td style="padding:6px 8px">Raise FOREX Score floor: 40 &rarr; 50</td><td style="padding:6px 8px;color:#22c55e">+13pp WR (58% &rarr; 71%)</td></tr>
+        </tbody>
+      </table>
+
+      <p style="color:#94a3b8;font-size:0.82em;line-height:1.5;margin-top:16px">Methodology: All numbers from <code>audit_dashboard/data/dashboard_data.json</code> (3,500 closed picks). Analysis tools: <code>tools/what_if_trade_analysis.py</code> (window stats, HC simulation, grid sweep) + <code>tools/edge_by_asset_class.py</code> (per-class drill-downs). Full report: <a href="https://github.com/eltonaguiar/findtorontoevents_antigravity.ca/blob/feat/per-ac-ideal-filters-2026-04-23/updates/2026-04-23-whatif-asset-class-edge-investigation.md" style="color:#06b6d4" target="_blank">updates/2026-04-23-whatif-asset-class-edge-investigation.md</a>. PR: <a href="https://github.com/eltonaguiar/findtorontoevents_antigravity.ca/pull/362" style="color:#06b6d4" target="_blank">#362</a>.</p>
+    </div>
+
     <!-- Update: April 15, 2026 - ML Gatekeeper & Consensus Edge Models -->
     <div class="update-entry" style="--dot-color: #22c55e;" data-tags="machine-learning,gatekeeper,consensus,validation,mercury,walk-forward,out-of-sample,crypto,equity,forex,audit-dashboard" data-category="trading" data-types="feature,documentation">
       <div class="update-date">Apr 15, 2026 &mdash; <strong style="color:#22c55e;">Two New ML Models</strong>: Gatekeeper &amp; Consensus Edge (Mercury-Validated)</div>
