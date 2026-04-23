@@ -160,13 +160,51 @@ jobs:
           print("50webs db_config.php written")
           PYEOF
           echo "=== Deploying to findtorontoevents.ca (50webs) ==="
+          # 50webs runs PHP 5.2 — do not deploy PHP 5.4+/7+ files from the repo.
+          # sports_failover_proxy.php / sports_failover_config.php break with parse errors (e.g. ??, []).
+          # torontoevent.net (PHP 8) gets the full files in the first deploy step. Here we:
+          #   1) upload all other PHP; 2) replace those two with tiny PHP-5.2-safe stubs.
           for file in live-monitor/api/*.php; do
             filename=$(basename "$file")
+            if [ "$filename" = "sports_failover_proxy.php" ] || [ "$filename" = "sports_failover_config.php" ]; then
+              echo "  Skipping $filename (repo file needs PHP 5.4+/7+; 50webs stub written below)"
+              continue
+            fi
             echo "  Uploading $filename ..."
             curl -T "$file" \
               "ftp://ftps2.50webs.com/findtorontoevents.ca/live-monitor/api/$filename" \
               --user "$FTP_USER:$FTP_PASS" \
               --ftp-create-dirs --insecure --silent --max-time 30 || echo "  WARNING: failed to upload $filename"
+          done
+          echo "=== 50webs: deploy PHP-5.2-safe sports failover stubs (replaces any broken site-wide parse error) ==="
+          python3 - <<'PYEOF'
+          # PHP 5.2-safe: no ??, no short array [], no closures; json_encode is in 5.2+.
+          msg = (
+              "sports_failover_proxy is not run on this host (PHP 5.2). "
+              "Use https://torontoevent.net/live-monitor/api/sports_failover_proxy.php for the same path."
+          )
+          # Escape for PHP single-quoted string
+          msg_esc = msg.replace("'", "\\'")
+          proxy = (
+              "<?php\n"
+              "header('Content-Type: application/json; charset=utf-8');\n"
+              "echo json_encode(array(\n"
+              "  'ok' => false,\n"
+              f"  'error' => '{msg_esc}',\n"
+              "  'source' => 'sports_failover_proxy.php',\n"
+              "));\n"
+          )
+          cfg = "<?php\n$FAILOVER_CHAINS = array();\n"
+          open("/tmp/sports_failover_proxy_50webs.php", "w").write(proxy)
+          open("/tmp/sports_failover_config_50webs.php", "w").write(cfg)
+          PYEOF
+          for f in /tmp/sports_failover_proxy_50webs.php /tmp/sports_failover_config_50webs.php; do
+            name=$(basename "$f" | sed 's/_50webs//')
+            echo "  Uploading stub $name"
+            curl -T "$f" \
+              "ftp://ftps2.50webs.com/findtorontoevents.ca/live-monitor/api/$name" \
+              --user "$FTP_USER:$FTP_PASS" \
+              --ftp-create-dirs --insecure --silent --max-time 30 || echo "  WARNING: failed to upload $name"
           done
           for file in live-monitor/*.html live-monitor/*.js; do
             [ -f "$file" ] || continue
@@ -208,6 +246,8 @@ jobs:
       - name: Summary
         run: |
           echo "## [torontoevent.net] Live Monitor APIs Deployed" >> $GITHUB_STEP_SUMMARY
+          echo "" >> $GITHUB_STEP_SUMMARY
+          echo "- **50webs (findtorontoevents.ca, PHP 5.2):** Do not deploy repo sports_failover_proxy.php / sports_failover_config.php; upload PHP-5.2-safe stubs and JSON pointer to torontoevent.net (full proxy)." >> $GITHUB_STEP_SUMMARY
           echo "" >> $GITHUB_STEP_SUMMARY
           echo "**Files deployed to /live-monitor/api/:**" >> $GITHUB_STEP_SUMMARY
           echo "- db_config.php (credentials injected)" >> $GITHUB_STEP_SUMMARY

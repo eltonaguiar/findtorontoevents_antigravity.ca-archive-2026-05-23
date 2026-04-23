@@ -13,10 +13,10 @@
 
 3. **PR branches (historical):** `git grep` on `origin/main` for odds-related symbols is limited to expected PHP consumers + the workflow. No new accidental paste of `ODDS_API_IO_KEY` literal values in app code on `main` beyond `db_config.php` and variable **names** in `sports_odds.php` (reads from `db_config`).
 
-4. **Runtime note (not a key leak):** `sports_failover_proxy.php` (from #342) uses **null coalescing `??`**, **short array `[]`**, and **closures** in places — these require **PHP 5.4+** (closures) and **PHP 7+** (`??`). If any live-monitor host is still **PHP 5.2** per [php-server-environment](../../.cursor/rules/php-server-environment.mdc), that endpoint will **not parse** until the runtime is upgraded or the file is rewritten for 5.2. **Verify** the PHP version on torontoevent.net / 50webs for `live-monitor/api/`.
+4. **Runtime / PHP 5.2 on 50webs (not a key leak; production incident):** `sports_failover_proxy.php` (from #342) uses **`??`**, **`[]`**, and **closures** (PHP 7+ / 5.4+), which **do not parse on PHP 5.2** (findtorontoevents.ca/50webs). **torontoevent.net** runs PHP 8.x and is fine. **Fix (2026-04-24):** [`torontoevent-deploy-live-monitor.yml`](../.github/workflows/torontoevent-deploy-live-monitor.yml) no longer deploys the repo’s proxy or `sports_failover_config.php` to 50webs; it uploads small **PHP-5.2-safe stubs** and JSON indicating the real endpoint on torontoevent.net. See [2026-04-24-50webs-sports-failover-php52-stub.md](2026-04-24-50webs-sports-failover-php52-stub.md).
 
 ## Verdict
 
 - **No additional secret strings** to strip from the workflow YAML on current `main`.  
 - **Rotate** legacy committed key in `db_config.php` on next credential rotation.  
-- **Confirm** production PHP version vs `sports_failover_proxy.php` language level.
+- **Done:** 50webs no longer runs the unparseable proxy file; use torontoevent.net for the full API surface.
