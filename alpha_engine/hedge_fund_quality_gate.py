@@ -56,6 +56,16 @@ FOREX_BANNED_SYMBOLS = frozenset({
     "AUDUSD=X", "CADJPY=X", "EURJPY=X", "EURUSD=X",
 })
 
+# FOREX-only strategy block. Strategy name is allowed on other ACs — e.g.
+# "Breakout Momentum" is a 59.5% WR (n=37) positive contributor on EQUITY,
+# but a -0.551% avg / 45% WR (n=20) net loser on FOREX in the last 790
+# closed picks (post-2026-04-18 TP/SL widening). Derived from
+# audit_dashboard/data/dashboard_data.json.picks.recent_closed filtered
+# to asset_class == "FOREX". See reports/SYNTHESIS_6_ANALYSES_AUDIT_WHATIF_2026_04_23.md §9.
+FOREX_BANNED_STRATEGIES = frozenset({
+    "Breakout Momentum",
+})
+
 # ───────────────── ETF rules ─────────────────
 ETF_BANNED_SYMBOLS = frozenset({"IWM", "GLD"})
 
@@ -174,6 +184,13 @@ def passes_hedge_fund_gate(pick: dict[str, Any]) -> tuple[bool, str]:
     direction = _direction(pick)
     conf = _confidence(pick)
 
+    # ── Cross-AC pipeline hygiene: empty/missing strategy is a pipeline defect,
+    # not a legitimate pick. Recent 790 FOREX closed picks show n=10 empty-strat
+    # picks at 10% WR / -1.875% avg — pure noise. Reject regardless of AC so the
+    # same bug can't leak into CRYPTO/EQUITY/etc. ──
+    if not strat or not str(strat).strip():
+        return False, "HF_GATE: empty strategy (pipeline defect; n=10 FOREX showed 10% WR / -1.875% avg)"
+
     if ac == "CRYPTO":
         if sym in CRYPTO_BANNED_SYMBOLS:
             return False, f"HF_GATE: CRYPTO banned symbol {sym} (lifetime PF < 0.50 on n>=52)"
@@ -209,6 +226,11 @@ def passes_hedge_fund_gate(pick: dict[str, Any]) -> tuple[bool, str]:
     elif ac == "FOREX":
         if sym in FOREX_BANNED_SYMBOLS:
             return False, f"HF_GATE: FOREX banned symbol {sym} (lifetime PF < 0.50 on n>=44)"
+        if strat in FOREX_BANNED_STRATEGIES:
+            return False, (
+                f"HF_GATE: FOREX banned strategy {strat} "
+                f"(n=20, WR 45.0%, avg -0.551% in recent 790 post-2026-04-18)"
+            )
 
     elif ac == "ETF":
         if sym in ETF_BANNED_SYMBOLS:
@@ -277,7 +299,7 @@ __all__ = [
     "CRYPTO_RSI1H_OVERBOUGHT_MIN",
     "EQUITY_ALLOWED_DIRECTIONS", "EQUITY_BANNED_SYMBOLS", "EQUITY_BANNED_STRATEGIES",
     "COMMODITY_BANNED_STRATEGIES", "COMMODITY_CONFIDENCE_MIN",
-    "FOREX_BANNED_SYMBOLS",
+    "FOREX_BANNED_SYMBOLS", "FOREX_BANNED_STRATEGIES",
     "ETF_BANNED_SYMBOLS",
     "ML_PUMP_PROB_MIN", "ML_PUMP_PROB_MAX", "ML_SOURCE_SYSTEMS",
 ]
