@@ -54,10 +54,18 @@ MAX_CONCURRENT_TOTAL = 999     # TESTING SPRINT: was 6, uncapped
 CORRELATION_THRESHOLD = 0.70  # Skip if > 0.7 correlated with existing
 
 # --- Symbols ---
+# MATICUSDT removed 2026-04-23: Polygon rebranded to POL in Sep 2024 and the
+# MATIC-USD yfinance feed is frozen at a stale pre-migration price (~$0.3794).
+# Scanner was emitting ~30 MATICUSDT LONG picks/day at the stale entry_price,
+# all resolving TP_HIT because the resolver compared stale entry vs current
+# live/POL price. Net effect: 760 bogus 100%-WR rows in universal_resolved_picks.json
+# inflating quan_engine aggregate WR to 89.5%. Root cause of the artifact
+# logged in memory project_quan_engine_matic_positive_artifact.
+# Reference: reports/SYNTHESIS_6_ANALYSES_AUDIT_WHATIF_2026_04_23.md §9.
 # Core 20 — scanned every run for active signals (expanded 2026-03-18)
 SYMBOLS = [
     "BTCUSDT", "ETHUSDT", "SOLUSDT", "BNBUSDT", "DOGEUSDT",
-    "XRPUSDT", "ADAUSDT", "AVAXUSDT", "DOTUSDT", "MATICUSDT",
+    "XRPUSDT", "ADAUSDT", "AVAXUSDT", "DOTUSDT",
     # Added 2026-03-18: top-100 coins expansion
     "HYPEUSDT", "TRXUSDT", "XLMUSDT", "TAOUSDT", "KASUSDT",
     "RENDERUSDT", "ONDOUSDT", "ICPUSDT", "ETCUSDT", "LTCUSDT",
@@ -67,7 +75,7 @@ SYMBOLS = [
 SYMBOLS_EXTENDED = [
     # Top 10 (also in SYMBOLS)
     "BTCUSDT", "ETHUSDT", "SOLUSDT", "BNBUSDT", "DOGEUSDT",
-    "XRPUSDT", "ADAUSDT", "AVAXUSDT", "DOTUSDT", "MATICUSDT",
+    "XRPUSDT", "ADAUSDT", "AVAXUSDT", "DOTUSDT",
     # Large caps
     "LTCUSDT", "LINKUSDT", "UNIUSDT", "AAVEUSDT", "ATOMUSDT",
     "NEARUSDT", "APTUSDT", "SUIUSDT", "TONUSDT", "ICPUSDT",
