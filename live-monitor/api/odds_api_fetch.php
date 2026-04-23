@@ -780,17 +780,19 @@ function odds_api_events_from_action_network($sk, &$urlUsed, &$error) {
                     ));
                 }
             }
-            $spH  = isset($row['spread_home']) ? $row['spread_home'] : null;
-            $spA  = isset($row['spread_away']) ? $row['spread_away'] : null;
-            $spHL = isset($row['spread_home_line']) ? $row['spread_home_line'] : null;
-            $spAL = isset($row['spread_away_line']) ? $row['spread_away_line'] : null;
-            if ($spH !== null && $spA !== null && $spHL !== null && $spAL !== null && is_numeric($spH) && is_numeric($spA) && is_numeric($spHL) && is_numeric($spAL)) {
-                $hDec = odds_api_american_to_decimal($spH);
-                $aDec = odds_api_american_to_decimal($spA);
+            // Action Network: spread_home = LINE (e.g. 1.5), spread_home_line = American ODDS (e.g. -112).
+            $spLineH = isset($row['spread_home']) ? $row['spread_home'] : null;
+            $spLineA = isset($row['spread_away']) ? $row['spread_away'] : null;
+            $spOddsH = isset($row['spread_home_line']) ? $row['spread_home_line'] : null;
+            $spOddsA = isset($row['spread_away_line']) ? $row['spread_away_line'] : null;
+            if ($spLineH !== null && $spLineA !== null && $spOddsH !== null && $spOddsA !== null
+                && is_numeric($spLineH) && is_numeric($spLineA) && is_numeric($spOddsH) && is_numeric($spOddsA)) {
+                $hDec = odds_api_american_to_decimal($spOddsH);
+                $aDec = odds_api_american_to_decimal($spOddsA);
                 if ($hDec > 1.0 && $aDec > 1.0) {
                     $markets[] = array('key' => 'spreads', 'outcomes' => array(
-                        array('name' => $homeTeam, 'price' => round($hDec, 4), 'point' => floatval($spHL)),
-                        array('name' => $awayTeam, 'price' => round($aDec, 4), 'point' => floatval($spAL)),
+                        array('name' => $homeTeam, 'price' => round($hDec, 4), 'point' => floatval($spLineH)),
+                        array('name' => $awayTeam, 'price' => round($aDec, 4), 'point' => floatval($spLineA)),
                     ));
                 }
             }
