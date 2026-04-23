@@ -326,5 +326,111 @@ if ($action === 'fetch') {
     exit;
 }
 
+if ($action === 'fetch_with_backup') {
+    // Unified failover entrypoint. Runs The Odds API primary fetch (budget-safe),
+    // then for each target sport with zero fresh future rows in lm_sports_odds
+    // calls sports_odds_espn_backup.php (?action=fetch&sport=<short>) so we
+    // never go dark on NHL/NBA/NFL/MLB picks when the primary API is rate-
+    // limited, rotated-out, or returns empty.
+    if (!sports_odds_key_ok(isset($_GET['key']) ? $_GET['key'] : '')) {
+        echo json_encode(array('ok' => false, 'error' => 'unauthorized'));
+        $sports_mysqli->close();
+        exit;
+    }
+
+    // --- Step 1: run the primary fetch in-process by re-dispatching the 'fetch'
+    // action. We do it via an internal cURL hop to the same host so we don't
+    // have to refactor the large primary block into a function right now. This
+    // is safe because the primary script shares the DB connection pool and
+    // enforces its own budget guardrails.
+    $scheme = (isset($_SERVER['HTTPS']) && $_SERVER['HTTPS'] === 'on') ? 'https' : 'http';
+    $host = isset($_SERVER['HTTP_HOST']) ? $_SERVER['HTTP_HOST'] : 'findtorontoevents.ca';
+    $self = $scheme . '://' . $host . '/live-monitor/api/sports_odds.php';
+
+    $primaryUrl = $self . '?action=fetch&budget_safe=1&key=' . urlencode('livetrader2026');
+    if (isset($_GET['no_budget_safe'])) {
+        $primaryUrl = $self . '?action=fetch&key=' . urlencode('livetrader2026');
+    }
+    $primaryRaw = @file_get_contents($primaryUrl);
+    $primary = array('ok' => false, 'error' => 'primary_unreachable');
+    if ($primaryRaw !== false) {
+        $tmp = json_decode($primaryRaw, true);
+        if (is_array($tmp)) {
+            $primary = $tmp;
+        }
+    }
+
+    // --- Step 2: per-sport audit. For each target sport, count fresh future
+    // rows. If zero, invoke the ESPN backup for that sport.
+    $backupDetails = array();
+    $backupRowsTotal = 0;
+    $backupSportsRun = 0;
+    $primaryZeroSports = array();
+
+    for ($si = 0; $si < count($SPORT_TARGETS); $si++) {
+        $sk = $SPORT_TARGETS[$si]['key'];
+        $short = $SPORT_TARGETS[$si]['short'];
+        $skEsc = $sports_mysqli->real_escape_string($sk);
+        // Require rows that are BOTH upcoming and recently updated (<=24h).
+        // Without the freshness clause, a stale row from last week would
+        // silently suppress the backup and NHL/NBA would stay dark.
+        $cq = $sports_mysqli->query(
+            "SELECT COUNT(DISTINCT event_id) AS c FROM lm_sports_odds "
+            . "WHERE sport = '" . $skEsc . "' AND commence_time >= NOW() "
+            . "AND commence_time < DATE_ADD(NOW(), INTERVAL 2 DAY) "
+            . "AND last_updated >= DATE_SUB(NOW(), INTERVAL 24 HOUR)"
+        );
+        $eventsNow = 0;
+        if ($cq && ($crow = $cq->fetch_assoc())) {
+            $eventsNow = intval($crow['c']);
+        }
+        if ($eventsNow > 0) {
+            continue;
+        }
+        $primaryZeroSports[] = $short;
+
+        // Only run ESPN backup for sports we have ESPN coverage for.
+        $espnEligible = array('NBA', 'NHL', 'NFL', 'MLB', 'NCAAB');
+        if (!in_array($short, $espnEligible)) {
+            continue;
+        }
+
+        $backupUrl = $scheme . '://' . $host . '/live-monitor/api/sports_odds_espn_backup.php'
+            . '?action=fetch&key=' . urlencode('livetrader2026') . '&sport=' . urlencode($sk);
+        $backupRaw = @file_get_contents($backupUrl);
+        $backupSportsRun++;
+        if ($backupRaw === false) {
+            $backupDetails[] = array('sport' => $short, 'ok' => false, 'error' => 'backup_unreachable');
+            continue;
+        }
+        $bj = json_decode($backupRaw, true);
+        if (!is_array($bj) || !isset($bj['ok']) || !$bj['ok']) {
+            $backupDetails[] = array('sport' => $short, 'ok' => false, 'error' => 'backup_fail', 'raw' => substr($backupRaw, 0, 200));
+            continue;
+        }
+        $rowsIns = intval($bj['odds_rows_inserted']);
+        $backupRowsTotal += $rowsIns;
+        $backupDetails[] = array(
+            'sport'     => $short,
+            'ok'        => true,
+            'events_seen' => intval($bj['events_seen']),
+            'odds_rows' => $rowsIns,
+            'details'   => isset($bj['sport_details']) ? $bj['sport_details'] : array(),
+        );
+    }
+
+    echo json_encode(array(
+        'ok'                    => true,
+        'primary'               => $primary,
+        'primary_zero_sports'   => $primaryZeroSports,
+        'backup_sports_run'     => $backupSportsRun,
+        'backup_rows_inserted'  => $backupRowsTotal,
+        'backup_details'        => $backupDetails,
+        'generated_at'          => date('c'),
+    ));
+    $sports_mysqli->close();
+    exit;
+}
+
 echo json_encode(array('ok' => false, 'error' => 'unknown action'));
 $sports_mysqli->close();

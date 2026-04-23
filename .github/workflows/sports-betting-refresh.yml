@@ -34,27 +34,38 @@ jobs:
         except: print('Parse error')
         " || echo "Sports: $RESULT"
 
-    - name: Fetch odds (budget-safe)
+    - name: Fetch odds (primary + ESPN backup failover)
       continue-on-error: true
       run: |
-        echo "=== Fetching odds from The Odds API ==="
-        RESULT=$(curl -s --max-time 60 "https://findtorontoevents.ca/live-monitor/api/sports_odds.php?action=fetch&key=livetrader2026&budget_safe=1") || true
+        echo "=== Fetching odds (The Odds API + ESPN failover) ==="
+        # fetch_with_backup runs the primary budget-safe fetch first, then
+        # invokes sports_odds_espn_backup.php for any NBA/NHL/NFL/MLB/NCAAB
+        # target with zero fresh rows so picks stay populated even when the
+        # primary rotation skipped a sport or the monthly quota is thin.
+        # 150s budget: primary ~60s + up to 5 ESPN sport hops (~10s each) under worst case.
+        RESULT=$(curl -s --max-time 150 "https://findtorontoevents.ca/live-monitor/api/sports_odds.php?action=fetch_with_backup&key=livetrader2026") || true
         echo "$RESULT" | python3 -c "
         import sys, json
         try:
             d = json.load(sys.stdin)
-            if d.get('ok'):
-                print(f'Sports fetched: {d.get(\"sports_fetched\",0)}')
-                print(f'Events cached: {d.get(\"events_cached\",0)}')
-                print(f'Odds rows: {d.get(\"odds_rows\",0)}')
-                print(f'Credits used (request): {d.get(\"credits_used\",0)}')
-                print(f'Credits remaining: {d.get(\"credits_remaining\",\"?\")}')
-                print(f'Monthly used: {d.get(\"monthly_used\",\"?\")}')
-                for sd in d.get('sport_details', []):
+            if not d.get('ok'):
+                print(f'Error: {d.get(\"error\",\"unknown\")}'); sys.exit(0)
+            p = d.get('primary', {}) or {}
+            if p.get('ok'):
+                print(f'[PRIMARY] sports={p.get(\"sports_fetched\",0)} events={p.get(\"events_cached\",0)} rows={p.get(\"odds_rows\",0)} credits_used={p.get(\"credits_used\",0)} remaining={p.get(\"credits_remaining\",\"?\")}')
+                for sd in p.get('sport_details', []):
                     print(f'  {sd.get(\"short_name\",sd.get(\"sport\",\"?\"))}: {sd.get(\"events\",0)} events, {sd.get(\"odds_rows\",0)} odds')
             else:
-                print(f'Error: {d.get(\"error\",\"unknown\")}')
-        except: print('Parse error')
+                print(f'[PRIMARY] FAILED error={p.get(\"error\",\"?\")}')
+            zero = d.get('primary_zero_sports') or []
+            print(f'[BACKUP] primary_zero_sports={zero}')
+            print(f'[BACKUP] ESPN ran for {d.get(\"backup_sports_run\",0)} sport(s), inserted {d.get(\"backup_rows_inserted\",0)} rows')
+            for bd in d.get('backup_details', []):
+                if bd.get('ok'):
+                    print(f'  {bd.get(\"sport\",\"?\")}: events_seen={bd.get(\"events_seen\",0)} odds_rows={bd.get(\"odds_rows\",0)}')
+                else:
+                    print(f'  {bd.get(\"sport\",\"?\")}: FAIL {bd.get(\"error\",\"?\")}')
+        except Exception as e: print(f'Parse error: {e}')
         " || echo "Fetch: $RESULT"
 
     - name: Analyze value bets
@@ -193,6 +204,27 @@ jobs:
                 print(f'Error: {d.get(\"error\",\"unknown\")}')
         except: print('Parse error')
         " || echo "Dashboard: $RESULT"
+
+    - name: Backup status probe
+      continue-on-error: true
+      run: |
+        echo "=== ESPN backup status ==="
+        RESULT=$(curl -s --max-time 15 "https://findtorontoevents.ca/live-monitor/api/sports_odds_espn_backup.php?action=status") || true
+        echo "$RESULT" | python3 -c "
+        import sys, json
+        try:
+            d = json.load(sys.stdin)
+            if d.get('ok'):
+                rows = d.get('backup_rows', [])
+                if not rows:
+                    print('No ESPN backup rows currently in lm_sports_odds (primary API fully covering all sports).')
+                else:
+                    for r in rows:
+                        print(f'  {r.get(\"sport\",\"?\")}: {r.get(\"events\",0)} events, {r.get(\"odds_rows\",0)} odds rows (last_updated {r.get(\"last_updated\",\"?\")})')
+            else:
+                print(f'Error: {d.get(\"error\",\"unknown\")}')
+        except Exception as e: print(f'Parse error: {e}')
+        " || echo "Backup status: $RESULT"
 
     - name: Credit usage check
       continue-on-error: true

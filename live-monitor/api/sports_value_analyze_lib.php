@@ -235,7 +235,26 @@ function sports_value_analyze_run($mysqli, $bankroll, $min_ev_pct) {
 
         for ($oi = 0; $oi < $nOut; $oi++) {
             $qs = $outList[$oi]['quotes'];
-            if (count($qs) < 3) {
+            // Minimum-quote guardrail. Normally we require 3+ books so the
+            // consensus devig is meaningful. When the ESPN backup source is
+            // providing the only quotes (bookmaker_key prefixed with 'espn_')
+            // we relax to 1 so NHL/NBA/NFL/MLB picks don't disappear when The
+            // Odds API is empty. ESPN's lines already come from major US books
+            // (DraftKings/Caesars/ESPN BET) so a single-book quote is still a
+            // defensible signal for the paper-trading pipeline.
+            $minQuotes = 3;
+            $allEspn = true;
+            for ($qz = 0; $qz < count($qs); $qz++) {
+                $bkz = isset($qs[$qz]['bookmaker_key']) ? $qs[$qz]['bookmaker_key'] : '';
+                if (strpos($bkz, 'espn_') !== 0) {
+                    $allEspn = false;
+                    break;
+                }
+            }
+            if ($allEspn && count($qs) >= 1) {
+                $minQuotes = 1;
+            }
+            if (count($qs) < $minQuotes) {
                 continue;
             }
             $p = $truep[$oi];
