@@ -43,6 +43,19 @@ EQUITY_ALLOWED_DIRECTIONS = frozenset({"LONG", "BUY"})
 EQUITY_BANNED_SYMBOLS = frozenset({"AAPL"})
 EQUITY_BANNED_STRATEGIES = frozenset({"Classic Momentum"})
 
+# Confidence reject bands for EQUITY. Per 2026-04-23 ledger
+# (audit_dashboard/data/dashboard_data.json.picks.recent_closed filtered to
+# EQUITY, n=347 with confidence>0):
+#   [0.60, 0.65): n=52, WR 35.3%, avg -0.54%, cum -28.1%  ← real danger zone
+# Other bands either have positive edge (<0.60: +167% cum), very small n
+# (<0.85 higher bands), or too-small samples to act on yet (e.g. [0.85, 0.90)
+# n=5 at 25% WR — flagged but deferred until OOS purged K-Fold).
+# Intervals are half-open [lo, hi). Cerebras gpt-oss-120b 2nd opinion ranked
+# this as ship-rank #1 (reports/consult_cerebras_20260423T233207Z.md).
+EQUITY_CONFIDENCE_REJECT_BANDS: tuple[tuple[float, float], ...] = (
+    (0.60, 0.65),
+)
+
 # ───────────────── COMMODITY rules ─────────────────
 # cta_commodity_momentum_term has PF 0.02 on n=46 — mechanical failure.
 COMMODITY_BANNED_STRATEGIES = frozenset({"cta_commodity_momentum_term"})
@@ -65,6 +78,19 @@ FOREX_BANNED_SYMBOLS = frozenset({
 FOREX_BANNED_STRATEGIES = frozenset({
     "Breakout Momentum",
 })
+
+# Confidence reject bands for FOREX. Per 2026-04-23 ledger
+# (audit_dashboard/data/dashboard_data.json.picks.recent_closed filtered to
+# FOREX, n=780 with confidence>0):
+#   [0.95, 1.00]: n=38, WR 39.5%, avg -0.80%, cum -30.3%  ← overconfidence trap
+# MiniMax M2.7 originally proposed [0.70, 0.75) as danger, but our ledger shows
+# [0.70, 0.75) is actually 59.3% WR (positive). The REAL FOREX danger zone is
+# the extreme right tail. Upper bound 1.0001 so 1.00-confidence picks match.
+# Cerebras gpt-oss-120b 2nd opinion ranked this ship-rank #2
+# (reports/consult_cerebras_20260423T233207Z.md).
+FOREX_CONFIDENCE_REJECT_BANDS: tuple[tuple[float, float], ...] = (
+    (0.95, 1.0001),
+)
 
 # ───────────────── ETF rules ─────────────────
 ETF_BANNED_SYMBOLS = frozenset({"IWM", "GLD"})
@@ -216,6 +242,13 @@ def passes_hedge_fund_gate(pick: dict[str, Any]) -> tuple[bool, str]:
             return False, f"HF_GATE: EQUITY banned symbol {sym} (PF 0.69 on n=15)"
         if strat in EQUITY_BANNED_STRATEGIES:
             return False, f"HF_GATE: EQUITY banned strategy {strat} (PF 0.92 on n=39)"
+        if conf is not None:
+            for lo, hi in EQUITY_CONFIDENCE_REJECT_BANDS:
+                if lo <= conf < hi:
+                    return False, (
+                        f"HF_GATE: EQUITY confidence {conf:.3f} in reject band "
+                        f"[{lo:.2f},{hi:.2f}) (n=52, WR 35.3%, cum -28.1%)"
+                    )
 
     elif ac == "COMMODITY":
         if strat in COMMODITY_BANNED_STRATEGIES:
@@ -231,6 +264,14 @@ def passes_hedge_fund_gate(pick: dict[str, Any]) -> tuple[bool, str]:
                 f"HF_GATE: FOREX banned strategy {strat} "
                 f"(n=20, WR 45.0%, avg -0.551% in recent 790 post-2026-04-18)"
             )
+        if conf is not None:
+            for lo, hi in FOREX_CONFIDENCE_REJECT_BANDS:
+                if lo <= conf < hi:
+                    return False, (
+                        f"HF_GATE: FOREX confidence {conf:.3f} in reject band "
+                        f"[{lo:.2f},{hi:.2f}) — overconfidence trap "
+                        f"(n=38, WR 39.5%, cum -30.3%)"
+                    )
 
     elif ac == "ETF":
         if sym in ETF_BANNED_SYMBOLS:
@@ -298,8 +339,10 @@ __all__ = [
     "CRYPTO_RSI4H_KILL_LO", "CRYPTO_RSI4H_KILL_HI",
     "CRYPTO_RSI1H_OVERBOUGHT_MIN",
     "EQUITY_ALLOWED_DIRECTIONS", "EQUITY_BANNED_SYMBOLS", "EQUITY_BANNED_STRATEGIES",
+    "EQUITY_CONFIDENCE_REJECT_BANDS",
     "COMMODITY_BANNED_STRATEGIES", "COMMODITY_CONFIDENCE_MIN",
     "FOREX_BANNED_SYMBOLS", "FOREX_BANNED_STRATEGIES",
+    "FOREX_CONFIDENCE_REJECT_BANDS",
     "ETF_BANNED_SYMBOLS",
     "ML_PUMP_PROB_MIN", "ML_PUMP_PROB_MAX", "ML_SOURCE_SYSTEMS",
 ]
