@@ -28,8 +28,9 @@ import urllib.request
 
 BASE_URL = "https://findtorontoevents.ca/live-monitor/api"
 INJECT_KEY = "livetrader2026"
-BALLDONTLIE_KEY = "4db537a0-cca0-458d-b6a7-34f1e4b1a4f3"
 HTTP_TIMEOUT = 20
+# Home-court / home-ice advantage adjustment applied to win-rate model estimates.
+HOME_ADVANTAGE_ADJ = 0.03
 
 # ---------------------------------------------------------------------------
 # Helpers
@@ -96,25 +97,8 @@ def _post_rows(rows, dry_run=False):
 
 
 # ---------------------------------------------------------------------------
-# NBA — BallDontLie team stats + ESPN game schedule
+# NBA — ESPN game schedule
 # ---------------------------------------------------------------------------
-
-def _fetch_nba_team_stats():
-    """Return {team_name: win_pct} from BallDontLie season averages."""
-    data = _http_get(
-        "https://api.balldontlie.io/v1/season_averages?season=2024",
-        headers={"Authorization": BALLDONTLIE_KEY},
-    )
-    if not data:
-        return {}
-    stats = {}
-    for t in data.get("data", []):
-        name = t.get("team", {}).get("full_name", "")
-        if name:
-            # Use win% proxy: pts / (pts + opp_pts) estimate from ppg alone
-            pts = float(t.get("pts", 0) or 0)
-            stats[name] = pts  # points-per-game as raw proxy
-    return stats
 
 
 def _fetch_nba_espn_games():
@@ -206,8 +190,8 @@ def build_nba_rows(dry_run=False):
             # Blend with 50% prior when record is unavailable
             home_wp = home_wp if home_wp is not None else 0.5
             away_wp = away_wp if away_wp is not None else 0.5
-            # Home-court adjustment (~3 pp)
-            adj = 0.03
+            # Home-court adjustment
+            adj = HOME_ADVANTAGE_ADJ
             total = home_wp + away_wp
             if total > 0:
                 home_p = (home_wp / total) + adj
@@ -316,7 +300,7 @@ def build_nhl_rows(dry_run=False):
             away_wp = _win_pct_from_record(g["away_record"])
             home_wp = home_wp if home_wp is not None else 0.5
             away_wp = away_wp if away_wp is not None else 0.5
-            adj = 0.03
+            adj = HOME_ADVANTAGE_ADJ
             total = home_wp + away_wp
             if total > 0:
                 home_p = (home_wp / total) + adj
