@@ -45,6 +45,18 @@ function sports_scores_team_aliases($name) {
     if (count($parts) >= 1) {
         $aliases[$parts[count($parts) - 1]] = true;
     }
+    // MLS / club names: "Vancouver Whitecaps FC" vs "Vancouver Whitecaps" in scores API
+    $suff = array(' fc', ' sc', ' cf', ' afc');
+    for ($si = 0; $si < count($suff); $si++) {
+        $s = $suff[$si];
+        if (strlen($base) > strlen($s) && substr($base, -strlen($s)) === $s) {
+            $aliases[trim(substr($base, 0, -strlen($s)))] = true;
+        }
+    }
+    // Picks use short name; The Odds API scores may use "… FC" / club suffix
+    if (strlen($base) > 0) {
+        $aliases[$base . ' fc'] = true;
+    }
     return array_keys($aliases);
 }
 

@@ -38,6 +38,10 @@ $SPORT_TARGETS = array(
     array('key' => 'soccer_usa_mls', 'short' => 'MLS', 'title' => 'MLS'),
     array('key' => 'americanfootball_cfl', 'short' => 'CFL', 'title' => 'CFL'),
     array('key' => 'americanfootball_ncaaf', 'short' => 'NCAAF', 'title' => 'NCAAF'),
+    array('key' => 'soccer_epl', 'short' => 'EPL', 'title' => 'English Premier League'),
+    array('key' => 'soccer_spain_la_liga', 'short' => 'La Liga', 'title' => 'La Liga'),
+    array('key' => 'tennis_atp', 'short' => 'ATP', 'title' => 'ATP Tennis'),
+    array('key' => 'tennis_wta', 'short' => 'WTA', 'title' => 'WTA Tennis'),
 );
 
 function sports_odds_ca_flag($bookKey) {
@@ -221,12 +225,16 @@ if ($action === 'fetch') {
         if ($rSlot && ($row = $rSlot->fetch_assoc())) {
             $dayRuns = intval($row['c']);
         }
-        $budgetRotationGroup = $dayRuns % 2;
-        if ($budgetRotationGroup === 0) {
-            $indices = array(0, 1, 2, 3);  // NBA, NCAAB, NHL, NFL
+        // Always include NBA + NHL so core markets get odds every run; rotate the other two slots (4 credits).
+        $slot = $dayRuns % 3;
+        if ($slot === 0) {
+            $indices = array(0, 2, 1, 3);  // NBA, NHL, NCAAB, NFL
+        } else if ($slot === 1) {
+            $indices = array(0, 2, 4, 5);  // NBA, NHL, MLB, MLS
         } else {
-            $indices = array(4, 5, 6, 7);  // MLB, MLS, CFL, NCAAF
+            $indices = array(0, 2, 6, 7);  // NBA, NHL, CFL, NCAAF
         }
+        $budgetRotationGroup = $slot;
     } else {
         for ($ij = 0; $ij < count($SPORT_TARGETS); $ij++) {
             $indices[] = $ij;

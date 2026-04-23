@@ -52,6 +52,33 @@ function odds_api_http_get($url) {
  * @param string $apiKey
  * @return array with keys: raw, url_used, candidates_tried, region_profile
  */
+/**
+ * True if JSON body from /v4/sports/.../odds has at least one event with bookmakers.
+ */
+function odds_api_v4_response_has_any_bookmakers($raw) {
+    if ($raw === false || $raw === '') {
+        return false;
+    }
+    $data = json_decode($raw, true);
+    if (is_array($data) && isset($data['data']) && is_array($data['data'])) {
+        $data = $data['data'];
+    }
+    if (!is_array($data) || count($data) < 1) {
+        return false;
+    }
+    for ($i = 0; $i < count($data); $i++) {
+        $ev = $data[$i];
+        if (!is_array($ev)) {
+            continue;
+        }
+        $bks = isset($ev['bookmakers']) ? $ev['bookmakers'] : array();
+        if (is_array($bks) && count($bks) > 0) {
+            return true;
+        }
+    }
+    return false;
+}
+
 function odds_api_v4_get_odds_raw($sk, $apiKey) {
     $out = array(
         'raw' => false,
@@ -62,17 +89,25 @@ function odds_api_v4_get_odds_raw($sk, $apiKey) {
     $apiEsc = urlencode($apiKey);
     $path = 'https://api.the-odds-api.com/v4/sports/' . $sk . '/odds/?regions=';
     $tail = '&markets=h2h,spreads,totals&oddsFormat=decimal&apiKey=' . $apiEsc;
-    $regionSets = array('us,us2,uk,eu', 'us,us2', 'us');
+    $regionSets = array('us,us2,uk,eu', 'us,us2', 'us', 'au', 'eu', 'uk');
+    $lastRaw = false;
     for ($i = 0; $i < count($regionSets); $i++) {
         $url = $path . $regionSets[$i] . $tail;
         $out['candidates_tried'] = $i + 1;
         $out['url_used'] = $url;
         $raw = odds_api_http_get($url);
         if ($raw !== false && $raw !== '') {
-            $out['raw'] = $raw;
-            $out['region_profile'] = $regionSets[$i];
-            return $out;
+            if (odds_api_v4_response_has_any_bookmakers($raw)) {
+                $out['raw'] = $raw;
+                $out['region_profile'] = $regionSets[$i];
+                return $out;
+            }
+            $lastRaw = $raw;
         }
+    }
+    if ($lastRaw !== false) {
+        $out['raw'] = $lastRaw;
+        $out['region_profile'] = 'empty_bookmakers';
     }
     return $out;
 }
