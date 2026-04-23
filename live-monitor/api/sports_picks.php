@@ -228,6 +228,91 @@ function sports_action_today($mysqli) {
             }
         }
     }
+
+    // NBA/NHL live augmentation: lm_sports_daily_picks is rebuilt once per day,
+    // but NBA/NHL picks land in lm_sports_value_bets as soon as the refresh
+    // workflow's per-sport analyze step runs (using 1.5% EV for playoff mode).
+    // Without this top-up, stale MLS/other-sport rows in the snapshot hide
+    // tonight's playoff value whenever the filter is "all" or NBA/NHL.
+    $seen_keys = array();
+    for ($vi = 0; $vi < count($value_bets); $vi++) {
+        $_v = $value_bets[$vi];
+        $seen_keys[(isset($_v['event_id']) ? $_v['event_id'] : '') . '|'
+                 . (isset($_v['market']) ? $_v['market'] : '') . '|'
+                 . (isset($_v['outcome_name']) ? $_v['outcome_name'] : '')] = true;
+    }
+    $need_live_topup = (count($value_bets) === 0)
+        || ($sport === '' || $sport === 'all'
+            || $sport === 'NBA' || $sport === 'basketball_nba'
+            || $sport === 'NHL' || $sport === 'icehockey_nhl');
+    if ($need_live_topup) {
+        $liveWhere = "status = 'active' AND commence_time >= NOW() AND commence_time < DATE_ADD(NOW(), INTERVAL 48 HOUR)";
+        if ($sport === 'NBA' || $sport === 'basketball_nba') {
+            $liveWhere .= " AND sport LIKE '%basketball_nba%'";
+        } else if ($sport === 'NHL' || $sport === 'icehockey_nhl') {
+            $liveWhere .= " AND sport LIKE '%icehockey_nhl%'";
+        } else if ($sport !== '' && $sport !== 'all') {
+            $liveWhere .= " AND sport = '" . $mysqli->real_escape_string($sport) . "'";
+        } else {
+            $liveWhere .= " AND (sport LIKE '%basketball_nba%' OR sport LIKE '%icehockey_nhl%')";
+        }
+        $rl = $mysqli->query("SELECT * FROM lm_sports_value_bets WHERE " . $liveWhere . " ORDER BY ev_pct DESC LIMIT 30");
+        if ($rl) {
+            while ($lrow = $rl->fetch_assoc()) {
+                $lkey = (isset($lrow['event_id']) ? $lrow['event_id'] : '') . '|'
+                      . (isset($lrow['market']) ? $lrow['market'] : '') . '|'
+                      . (isset($lrow['outcome_name']) ? $lrow['outcome_name'] : '');
+                if (isset($seen_keys[$lkey])) { continue; }
+                $seen_keys[$lkey] = true;
+
+                $ev = floatval($lrow['ev_pct']);
+                $sumEv += $ev;
+                $rec = sports_ev_to_rec($ev);
+                if ($rec === 'STRONG TAKE') { $strong++; }
+                if ($rec === 'TAKE' || $rec === 'STRONG TAKE') { $takes++; }
+                if ($rec === 'LOW EDGE' || $rec === 'WAIT' || $rec === 'SKIP') { $waits++; }
+                $grade = sports_ev_to_grade($ev);
+                $score = min(100, intval(35 + $ev * 4));
+                $bk = isset($lrow['best_book_key']) ? $lrow['best_book_key'] : '';
+                $decOdds = floatval($lrow['best_odds']);
+                $bookBonus = sports_ca_book($bk) ? 6 : 0;
+                $oddNudge = 0;
+                if ($decOdds > 0 && $decOdds < 2.5) { $oddNudge = 4; }
+                else if ($decOdds >= 6.0) { $oddNudge = 2; }
+                $composite_score = min(100, intval(22 + $ev * 2.6 + $bookBonus + $oddNudge));
+                if ($dual_mode === 'stability') {
+                    $composite_score = min(100, intval(30 + $ev * 2.0 + ($bookBonus * 0.5)));
+                }
+                $value_bets[] = array(
+                    'sport' => $lrow['sport'],
+                    'sport_short' => sports_sport_short($lrow['sport']),
+                    'home_team' => $lrow['home_team'],
+                    'away_team' => $lrow['away_team'],
+                    'commence_time' => $lrow['commence_time'],
+                    'game_date' => substr(isset($lrow['commence_time']) ? $lrow['commence_time'] : '', 0, 10),
+                    'market' => $lrow['market'],
+                    'bet_type' => isset($lrow['bet_type']) ? $lrow['bet_type'] : $lrow['outcome_name'],
+                    'outcome_name' => $lrow['outcome_name'],
+                    'best_book' => $lrow['best_book'],
+                    'best_odds' => $decOdds,
+                    'american_odds' => sports_decimal_to_american($lrow['best_odds']),
+                    'ev_pct' => $ev,
+                    'kelly_bet' => floatval(isset($lrow['kelly_bet']) ? $lrow['kelly_bet'] : 0),
+                    'win_probability' => ($lrow['best_odds'] > 0) ? round(100.0 / floatval($lrow['best_odds']), 2) : 0,
+                    'rating_grade' => $grade,
+                    'rating_score' => $score,
+                    'composite_score' => $composite_score,
+                    'dual_mode' => $dual_mode,
+                    'recommendation' => $rec,
+                    'rec_detail' => sports_ev_rec_detail($rec),
+                    'rating_reasons' => array('EV% from multi-book consensus (live augmented)', 'CA-legal book boost when applicable', 'Composite blends EV, book quality, odds bucket'),
+                    'is_canadian_book' => sports_ca_book($bk),
+                    'event_id' => $lrow['event_id'],
+                );
+            }
+        }
+    }
+
     $n = count($value_bets);
     $avgEv = ($n > 0) ? round($sumEv / $n, 2) : 0;
     echo json_encode(array(
@@ -244,6 +329,7 @@ function sports_action_today($mysqli) {
             'avg_ev_pct' => $avgEv,
             'dual_mode' => $dual_mode,
             'scoring_version' => 'composite_v1',
+            'source' => 'daily_picks+live_augment',
         ),
     ));
 }
