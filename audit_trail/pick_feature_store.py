@@ -50,6 +50,14 @@ ML_SCORE_COLUMNS: Dict[str, str] = {
     "forward_wr":         "forward_wr",
     "agreement_count":    "agreement_count",
     "high_conviction_gate_passed": "high_conviction",
+    # Claude ML Gainer + Antigravity ML native scores. Without these, the
+    # gate rules merged in PR #346 (pump_probability band at [0.35, 0.50))
+    # remain dead code because the feature store never persists them.
+    # See review #348 Cerebras consult finding.
+    "pump_probability":   "ml_pump_probability",
+    "confidence_tier":    "ml_confidence_tier",    # str: "VERY HIGH" / "HIGH" / etc.
+    "gainer_score":       "ml_gainer_score",       # Antigravity ML's 0-100 score
+    "ml_signals":         "ml_signals_json",        # JSON-encoded signal list
 }
 
 TECHNICAL_FEATURE_COLUMNS: Dict[str, str] = {
@@ -89,6 +97,12 @@ ALTER TABLE raw_picks ADD COLUMN strat_fwd_wr       REAL;
 ALTER TABLE raw_picks ADD COLUMN forward_wr         REAL;
 ALTER TABLE raw_picks ADD COLUMN agreement_count    INTEGER;
 ALTER TABLE raw_picks ADD COLUMN high_conviction    INTEGER DEFAULT 0;
+
+-- Claude ML / Antigravity ML native scores (complements PR #346 gate rules)
+ALTER TABLE raw_picks ADD COLUMN ml_pump_probability REAL;
+ALTER TABLE raw_picks ADD COLUMN ml_confidence_tier  TEXT;
+ALTER TABLE raw_picks ADD COLUMN ml_gainer_score     REAL;
+ALTER TABLE raw_picks ADD COLUMN ml_signals_json     TEXT;
 
 -- Technical indicator snapshot columns on raw_picks
 ALTER TABLE raw_picks ADD COLUMN feat_rsi           REAL;
