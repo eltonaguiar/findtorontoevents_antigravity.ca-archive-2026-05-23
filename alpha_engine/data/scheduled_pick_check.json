@@ -1,61 +1,83 @@
 {
-  "checked_at": "2026-04-24T12:03:39Z",
+  "checked_at": "2026-04-24T13:25:09Z",
   "edge_picks_found": [],
+  "active_picks_screened": {
+    "total": 27,
+    "blocked_battleground": [
+      "XRPUSDT LONG",
+      "ETHUSDT LONG"
+    ],
+    "blocked_alpha_engine_long": [
+      "DOGEUSDT",
+      "SOLUSDT",
+      "LINKUSDT",
+      "TONUSDT",
+      "WLDUSDT",
+      "HBARUSDT",
+      "SUIUSDT"
+    ],
+    "blocked_tsmom_strategy": [
+      "SPKUSDT LONG",
+      "MOVRUSDT LONG"
+    ],
+    "blocked_prediction_market_consensus": [
+      "BNBUSDT SHORT (strategy field)"
+    ],
+    "no_edge_match": [
+      "signal_validation",
+      "aggregated_picks",
+      "quan_engine",
+      "regime_terminal",
+      "mega_mutation",
+      "ml_gatekeeper",
+      "multi_asset_copytrader"
+    ]
+  },
   "data_freshness": {
-    "okx_picks.json": {
-      "path": "copy_trader_intel/data/okx_picks.json",
-      "last_modified": "2026-04-24T12:03:19Z",
-      "age_seconds": 20,
+    "copy_trader_intel/data/okx_picks.json": {
+      "last_modified": "2026-04-24T13:24:04Z",
+      "age_minutes": 1,
       "stale": false
     },
-    "bybit_picks.json": {
-      "path": "copy_trader_intel/data/bybit_picks.json",
-      "last_modified": "2026-04-24T12:03:19Z",
-      "age_seconds": 20,
+    "copy_trader_intel/data/bybit_picks.json": {
+      "last_modified": "2026-04-24T13:24:04Z",
+      "age_minutes": 1,
       "stale": false
     },
-    "bitget_picks.json": {
-      "path": "copy_trader_intel/data/bitget_picks.json",
+    "copy_trader_intel/data/bitget_picks.json": {
       "last_modified": "2026-04-18T06:06:28Z",
-      "age_seconds": 539831,
+      "age_minutes": 9198,
       "stale": true
     },
-    "polymarket_picks.json": {
-      "path": "copy_trader_intel/data/polymarket_picks.json",
-      "last_modified": "2026-04-24T12:03:19Z",
-      "age_seconds": 20,
+    "copy_trader_intel/data/polymarket_picks.json": {
+      "last_modified": "2026-04-24T13:24:04Z",
+      "age_minutes": 1,
       "stale": false
     },
-    "highscore_active_picks.json": {
-      "path": "copy_trader_intel/data/highscore_active_picks.json",
-      "last_modified": "2026-04-24T12:03:19Z",
-      "age_seconds": 20,
+    "copy_trader_intel/data/highscore_active_picks.json": {
+      "last_modified": "2026-04-24T13:24:04Z",
+      "age_minutes": 1,
       "stale": false
     },
-    "polymarket_signals.json": {
-      "path": "alpha_engine/data/polymarket_signals.json",
-      "last_modified": "2026-04-24T12:03:19Z",
-      "age_seconds": 20,
+    "alpha_engine/data/polymarket_signals.json": {
+      "last_modified": "2026-04-24T13:24:03Z",
+      "age_minutes": 1,
       "stale": false
     },
-    "kalshi_signals.json": {
-      "path": "alpha_engine/data/kalshi_signals.json",
-      "last_modified": "2026-04-24T12:03:19Z",
-      "age_seconds": 20,
+    "alpha_engine/data/kalshi_signals.json": {
+      "last_modified": "2026-04-24T13:24:03Z",
+      "age_minutes": 1,
       "stale": false
     },
-    "prediction_market_whales.json": {
-      "path": "alpha_engine/data/prediction_market_whales.json",
-      "last_modified": "2026-04-24T12:03:19Z",
-      "age_seconds": 20,
+    "alpha_engine/data/prediction_market_whales.json": {
+      "last_modified": "2026-04-24T13:24:03Z",
+      "age_minutes": 1,
       "stale": false
     }
   },
+  "stale_files": [
+    "copy_trader_intel/data/bitget_picks.json (last updated 2026-04-18, ~6 days stale)"
+  ],
   "recommendation": "WAIT",
-  "notes": [
-    "No Tier A (fear_greed) picks active in qualifying symbols.",
-    "No Tier B (claude_gainer_st LONG or dna_winner SHORT) picks active.",
-    "bitget_picks.json is STALE (~150h old).",
-    "35 active picks scanned; all either blocked source/strategy or no edge match."
-  ]
+  "recommendation_reason": "No active picks match Tier A (fear_greed + qualifying symbol LONG) or Tier B (claude_gainer_st LONG / dna_winner SHORT) criteria. All 27 active picks are from blocked or unvalidated source systems. bitget_picks.json is 6 days stale but does not affect pick eligibility."
 }
