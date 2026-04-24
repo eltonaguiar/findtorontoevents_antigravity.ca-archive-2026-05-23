@@ -44,6 +44,8 @@ try:
     )
     # Dating & singles events (Eventbrite categories + 25dates.com)
     from .dating_events_scraper import DatingEventsScraper
+    # Fatsoma Toronto dating events
+    from .fatsoma_scraper import FatsomaScraper
     # Manually curated on-demand / TBD experiences (222, Timeleft, ...)
     from .manual_curated_scraper import ManualCuratedScraper
     # Additional high-volume sources (Songkick, Mirvish, RA, Zoo, Luma, Major Festivals)
@@ -90,6 +92,8 @@ except ImportError:
     )
     # Dating & singles events (Eventbrite categories + 25dates.com)
     from dating_events_scraper import DatingEventsScraper
+    # Fatsoma Toronto dating events
+    from fatsoma_scraper import FatsomaScraper
     # Manually curated on-demand / TBD experiences (222, Timeleft, ...)
     from manual_curated_scraper import ManualCuratedScraper
     # Additional high-volume sources (Songkick, Mirvish, RA, Zoo, Luma, Major Festivals)
@@ -151,6 +155,9 @@ class UnifiedTorontoScraper:
 
             # Dating & singles events (Eventbrite dating categories + 25dates.com)
             DatingEventsScraper(),
+
+            # Fatsoma Toronto dating events (global platform, filtered to Toronto)
+            FatsomaScraper(),
 
             # Manually curated (on-demand / TBD experiences like 222, Timeleft)
             ManualCuratedScraper(),
