@@ -1,60 +1,61 @@
 {
-  "checked_at": "2026-04-24T11:22:38Z",
+  "checked_at": "2026-04-24T12:03:39Z",
   "edge_picks_found": [],
-  "active_picks_scanned": 35,
-  "pick_scan_detail": {
-    "tier_a_fear_greed_long": 0,
-    "tier_b_claude_gainer_st_long": 0,
-    "tier_b_dna_winner_short": 0,
-    "excluded_alpha_engine_long": ["DOGEUSDT","WUSDT","AAVEUSDT","WLDUSDT","SOLUSDT","SUIUSDT","ZKUSDT","AVAXUSDT","HBARUSDT","NEARUSDT","ZROUSDT","INJUSDT","LTCUSDT"],
-    "excluded_tsmom_strategy": ["SPKUSDT","MOVRUSDT","XRPUSDT"],
-    "excluded_battleground": ["ETHUSDT"],
-    "excluded_confidence_danger_zone": ["BTCUSDT:0.941","SEIUSDT:0.912","ALGOUSDT:0.99","LINKUSDT:0.99"],
-    "notes": "XRPUSDT/LTCUSDT/LINKUSDT are in Tier A symbol set but disqualified: XRPUSDT strategy=tsmom_volscaled (not fear_greed); LTCUSDT source=alpha_engine LONG (excluded); LINKUSDT confidence=0.99 danger zone + not fear_greed strategy"
-  },
   "data_freshness": {
-    "copy_trader_intel/data/okx_picks.json": {
-      "last_modified": "2026-04-24T11:21:53Z",
-      "age_minutes": 1,
+    "okx_picks.json": {
+      "path": "copy_trader_intel/data/okx_picks.json",
+      "last_modified": "2026-04-24T12:03:19Z",
+      "age_seconds": 20,
       "stale": false
     },
-    "copy_trader_intel/data/bybit_picks.json": {
-      "last_modified": "2026-04-24T11:21:53Z",
-      "age_minutes": 1,
+    "bybit_picks.json": {
+      "path": "copy_trader_intel/data/bybit_picks.json",
+      "last_modified": "2026-04-24T12:03:19Z",
+      "age_seconds": 20,
       "stale": false
     },
-    "copy_trader_intel/data/bitget_picks.json": {
+    "bitget_picks.json": {
+      "path": "copy_trader_intel/data/bitget_picks.json",
       "last_modified": "2026-04-18T06:06:28Z",
-      "age_minutes": 9075,
-      "stale": true,
-      "note": "6+ days stale — pipeline likely broken"
+      "age_seconds": 539831,
+      "stale": true
     },
-    "copy_trader_intel/data/polymarket_picks.json": {
-      "last_modified": "2026-04-24T11:21:53Z",
-      "age_minutes": 1,
+    "polymarket_picks.json": {
+      "path": "copy_trader_intel/data/polymarket_picks.json",
+      "last_modified": "2026-04-24T12:03:19Z",
+      "age_seconds": 20,
       "stale": false
     },
-    "copy_trader_intel/data/highscore_active_picks.json": {
-      "last_modified": "2026-04-24T11:21:53Z",
-      "age_minutes": 1,
+    "highscore_active_picks.json": {
+      "path": "copy_trader_intel/data/highscore_active_picks.json",
+      "last_modified": "2026-04-24T12:03:19Z",
+      "age_seconds": 20,
       "stale": false
     },
-    "alpha_engine/data/polymarket_signals.json": {
-      "last_modified": "2026-04-24T11:21:53Z",
-      "age_minutes": 1,
+    "polymarket_signals.json": {
+      "path": "alpha_engine/data/polymarket_signals.json",
+      "last_modified": "2026-04-24T12:03:19Z",
+      "age_seconds": 20,
       "stale": false
     },
-    "alpha_engine/data/kalshi_signals.json": {
-      "last_modified": "2026-04-24T11:21:53Z",
-      "age_minutes": 1,
+    "kalshi_signals.json": {
+      "path": "alpha_engine/data/kalshi_signals.json",
+      "last_modified": "2026-04-24T12:03:19Z",
+      "age_seconds": 20,
       "stale": false
     },
-    "alpha_engine/data/prediction_market_whales.json": {
-      "last_modified": "2026-04-24T11:21:53Z",
-      "age_minutes": 1,
+    "prediction_market_whales.json": {
+      "path": "alpha_engine/data/prediction_market_whales.json",
+      "last_modified": "2026-04-24T12:03:19Z",
+      "age_seconds": 20,
       "stale": false
     }
   },
-  "recommendation": "STALE_DATA",
-  "recommendation_reason": "No backtested-edge picks found (0 Tier A fear_greed, 0 Tier B claude_gainer_st/dna_winner). bitget_picks.json is 6+ days stale (since 2026-04-18). 7/8 pipeline files fresh."
+  "recommendation": "WAIT",
+  "notes": [
+    "No Tier A (fear_greed) picks active in qualifying symbols.",
+    "No Tier B (claude_gainer_st LONG or dna_winner SHORT) picks active.",
+    "bitget_picks.json is STALE (~150h old).",
+    "35 active picks scanned; all either blocked source/strategy or no edge match."
+  ]
 }
