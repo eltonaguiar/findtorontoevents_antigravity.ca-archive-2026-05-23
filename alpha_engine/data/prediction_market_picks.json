@@ -1,27 +1,94 @@
 {
-  "updated_at": "2026-04-23T23:08:38.628248+00:00",
+  "updated_at": "2026-04-23T23:54:31.912048+00:00",
   "source": "prediction_market_consensus",
   "wallet_input": 4,
-  "polymarket_input": 6,
+  "polymarket_input": 7,
   "kalshi_input": 8,
-  "pick_count": 1,
+  "pick_count": 3,
   "picks": [
     {
-      "id": "pmconsensus_BTCUSDT_L_202604232308",
+      "id": "pmconsensus_ETHUSDT_S_202604232354",
+      "strategy": "prediction_market_consensus",
+      "symbol": "ETHUSDT",
+      "category": "crypto",
+      "signal_type": "SELL",
+      "direction": "SHORT",
+      "entry_price": 2331.15,
+      "entry_date": "2026-04-23",
+      "take_profit": 2191.281,
+      "stop_loss": 2401.0845,
+      "confidence": 0.95,
+      "ml_score": null,
+      "status": "OPEN",
+      "source_system": "prediction_market_consensus",
+      "created_at": "2026-04-23T23:54:31.911716+00:00",
+      "has_conflict": false,
+      "type_label": "\ud83d\udd2e PM Consensus",
+      "trader_label": "elPolloLoco",
+      "cross_source_agreement": true,
+      "sources": [
+        "polymarket_reverse",
+        "wallet_copy"
+      ],
+      "source_count": 2,
+      "source_systems": [
+        "copy_trader_polymarket",
+        "polymarket"
+      ],
+      "strategies": [
+        "copy_pm_elpolloloco",
+        "polymarket_prediction"
+      ],
+      "consensus_count": 3,
+      "history_wr_bayes": 0.8118,
+      "history_trades": 9,
+      "forward_wr": 1.0,
+      "forward_trades": 9,
+      "agreeing_sources": [
+        "\ud83d\udd2e PM"
+      ],
+      "consensus_data": {
+        "winner_score": 1.5305,
+        "loser_score": 0,
+        "long_score": 0,
+        "short_score": 1.5305,
+        "source_category_count": 2,
+        "wallet_copy_present": true,
+        "source_details": [
+          {
+            "source_category": "wallet_copy",
+            "confidence": 0.95,
+            "contributors": 2,
+            "strategy": "copy_pm_elpolloloco",
+            "reason": "Polymarket wallet elPolloLoco rank #20 is net SHORT ETHUSDT across 3 open markets; 9 closed crypto decisions, adj WR 81.2% (raw 100.0%), PnL $108,728, archetype"
+          },
+          {
+            "source_category": "polymarket_reverse",
+            "confidence": 0.893,
+            "contributors": 1,
+            "strategy": "polymarket_prediction",
+            "reason": ""
+          }
+        ]
+      },
+      "reason": "Prediction-market consensus: polymarket_reverse, wallet_copy agree SHORT ETHUSDT; lead wallet source=elPolloLoco"
+    },
+    {
+      "id": "pmconsensus_BTCUSDT_L_202604232354",
       "strategy": "prediction_market_consensus",
       "symbol": "BTCUSDT",
       "category": "crypto",
       "signal_type": "BUY",
       "direction": "LONG",
-      "entry_price": 78210.21,
+      "entry_price": 78271.47,
       "entry_date": "2026-04-23",
-      "take_profit": 82902.8226,
-      "stop_loss": 75863.9037,
+      "take_profit": 82967.7582,
+      "stop_loss": 75923.3259,
       "confidence": 0.874,
       "ml_score": null,
       "status": "OPEN",
       "source_system": "prediction_market_consensus",
-      "created_at": "2026-04-23T23:08:38.628024+00:00",
+      "created_at": "2026-04-23T23:54:31.911716+00:00",
       "has_conflict": true,
       "type_label": "\ud83d\udd2e PM Consensus",
       "trader_label": "justdance",
@@ -70,6 +137,73 @@
         ]
       },
       "reason": "Prediction-market consensus: kalshi, wallet_copy agree LONG BTCUSDT; lead wallet source=justdance"
+    },
+    {
+      "id": "pmconsensus_SOLUSDT_L_202604232354",
+      "strategy": "prediction_market_consensus",
+      "symbol": "SOLUSDT",
+      "category": "crypto",
+      "signal_type": "BUY",
+      "direction": "LONG",
+      "entry_price": 86.13,
+      "entry_date": "2026-04-23",
+      "take_profit": 97.636968,
+      "stop_loss": 79.2396,
+      "confidence": 0.849,
+      "ml_score": null,
+      "status": "OPEN",
+      "source_system": "prediction_market_consensus",
+      "created_at": "2026-04-23T23:54:31.911716+00:00",
+      "has_conflict": false,
+      "type_label": "\ud83d\udd2e PM Consensus",
+      "trader_label": null,
+      "cross_source_agreement": true,
+      "sources": [
+        "kalshi",
+        "polymarket_reverse"
+      ],
+      "source_count": 2,
+      "source_systems": [
+        "kalshi",
+        "polymarket"
+      ],
+      "strategies": [
+        "kalshi_mtf_consensus",
+        "polymarket_momentum"
+      ],
+      "consensus_count": 2,
+      "history_wr_bayes": null,
+      "history_trades": null,
+      "forward_wr": null,
+      "forward_trades": null,
+      "agreeing_sources": [
+        "\ud83d\udd2e PM"
+      ],
+      "consensus_data": {
+        "winner_score": 0.9946,
+        "loser_score": 0,
+        "long_score": 0.9946,
+        "short_score": 0,
+        "source_category_count": 2,
+        "wallet_copy_present": false,
+        "source_details": [
+          {
+            "source_category": "polymarket_reverse",
+            "confidence": 0.726,
+            "contributors": 1,
+            "strategy": "polymarket_momentum",
+            "reason": ""
+          },
+          {
+            "source_category": "kalshi",
+            "confidence": 0.615,
+            "contributors": 1,
+            "strategy": "kalshi_mtf_consensus",
+            "reason": ""
+          }
+        ]
+      },
+      "reason": "Prediction-market consensus: kalshi, polymarket_reverse agree LONG SOLUSDT"
     }
   ]
 }
