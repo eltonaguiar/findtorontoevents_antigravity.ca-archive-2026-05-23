@@ -1,26 +1,43 @@
 {
-  "generated_at": "2026-04-24T15:55:28.637988+00:00",
+  "generated_at": "2026-04-24T16:49:07.042283+00:00",
   "market_regime": "BULL",
   "btc_price": 0.0,
   "fear_greed": 39,
   "portfolio": {
     "positions": [
       {
-        "symbol": "EURGBP=X",
-        "direction": "LONG",
-        "score": 60.0,
+        "symbol": "GBPJPY=X",
+        "direction": "SHORT",
+        "score": 63.0,
         "grade": "B",
-        "entry": 0.8672,
+        "entry": 215.300995,
         "live": 0,
         "pnl_pct": 0.0,
-        "tp": 0.870216,
-        "sl": 0.864686,
-        "rr": 1.2,
-        "size_pct": 53.7,
+        "tp": 213.906358,
+        "sl": 216.3775,
+        "rr": 1.3,
+        "size_pct": 44.4,
         "conviction": "MEDIUM",
         "strategy": "forex_rsi2_mean_reversion",
-        "group": "other_EURGBP=X",
-        "reason": "RSI(2)=6.6 oversold, RSI(14)=27.0. Backtest: 57.6% WR, +32% PnL on 118 trades."
+        "group": "other_GBPJPY=X",
+        "reason": "RSI(2)=100.0 overbought, RSI(14)=82.8. Backtest: 57.6% WR, +32% PnL on 118 trades."
+      },
+      {
+        "symbol": "BNBUSDT",
+        "direction": "LONG",
+        "score": 61.0,
+        "grade": "B",
+        "entry": 639.4,
+        "live": 0,
+        "pnl_pct": 0.0,
+        "tp": 655.385,
+        "sl": 629.809,
+        "rr": 1.67,
+        "size_pct": 18.5,
+        "conviction": "MEDIUM",
+        "strategy": "prediction_market_consensus",
+        "group": "exchange",
+        "reason": "Prediction market consensus: 2 sources agree LONG BNBUSDT (score: 0.32, moderate). Sources: polymarket_prediction, kalsh"
       },
       {
         "symbol": "OPUSDT",
@@ -33,7 +50,7 @@
         "tp": 0.1212575,
         "sl": 0.1165255,
         "rr": 1.67,
-        "size_pct": 17.0,
+        "size_pct": 18.5,
         "conviction": "MEDIUM",
         "strategy": "rsi_vwap_contrarian",
         "group": "other_OP",
@@ -50,45 +67,46 @@
         "tp": 2256.8715,
         "sl": 2349.4611,
         "rr": 1.67,
-        "size_pct": 17.0,
+        "size_pct": 18.5,
         "conviction": "MEDIUM",
         "strategy": "prediction_market_consensus",
         "group": "large_cap",
         "reason": "Prediction market consensus: 2 sources agree SHORT ETHUSDT (score: 0.95, HIGH CONVICTION). Sources: kalshi_signal_agent,"
-      },
-      {
-        "symbol": "YM=F",
-        "direction": "LONG",
-        "score": 56.0,
-        "grade": "B",
-        "entry": 49308.0,
-        "live": 0,
-        "pnl_pct": 0.0,
-        "tp": 51328.071429,
-        "sl": 48297.964286,
-        "rr": 2.0,
-        "size_pct": 12.4,
-        "conviction": "MEDIUM",
-        "strategy": "futures_connors_rsi2",
-        "group": "other_YM=F",
-        "reason": "RSI(2)=0.0 extreme oversold, above 200d SMA. Connors RSI-2: 75.7% WR on SPY (p=6x10^-6, Sharpe 4.84)."
       }
     ],
     "hedge": null,
     "diversification": "A",
     "correlation": 0.0,
-    "long_pct": 66.1,
-    "short_pct": 17.0
+    "long_pct": 18.5,
+    "short_pct": 62.9
   },
   "watchlist": [
     {
-      "symbol": "DOGEUSDT",
+      "symbol": "YM=F",
+      "score": 56.0,
+      "grade": "B",
+      "direction": "LONG",
+      "rr": 2.0,
+      "conviction": "MEDIUM",
+      "reason": "RSI(2)=0.0 extreme oversold, above 200d SMA. Connors RSI-2: 75.7% WR on SPY (p=6x10^-6, Sharpe 4.84)"
+    },
+    {
+      "symbol": "EURGBP=X",
       "score": 55.0,
       "grade": "B",
-      "direction": "SHORT",
+      "direction": "LONG",
+      "rr": 1.2,
+      "conviction": "MEDIUM",
+      "reason": "RSI(2)=7.8 oversold, RSI(14)=27.2. Backtest: 57.6% WR, +32% PnL on 118 trades."
+    },
+    {
+      "symbol": "SOLUSDT",
+      "score": 55.0,
+      "grade": "B",
+      "direction": "LONG",
       "rr": 1.67,
       "conviction": "MEDIUM",
-      "reason": ""
+      "reason": "Prediction market consensus: 1 sources agree LONG SOLUSDT (score: 0.19, moderate). Sources: kalshi_s"
     },
     {
       "symbol": "HG=F",
@@ -97,16 +115,7 @@
       "direction": "LONG",
       "rr": 1.67,
       "conviction": "MEDIUM",
-      "reason": "20d momentum=10.4%, above 50d SMA, volume 11.1x avg. Copper."
-    },
-    {
-      "symbol": "GBPJPY=X",
-      "score": 53.0,
-      "grade": "C",
-      "direction": "SHORT",
-      "rr": 1.2,
-      "conviction": "MEDIUM",
-      "reason": "Myfxbook contrarian (proxy): RSI(14)=83>65 + price above 50 SMA; Retail likely LONG => contrarian SH"
+      "reason": "20d momentum=10.2%, above 50d SMA, volume 10.6x avg. Copper."
     },
     {
       "symbol": "CADJPY=X",
@@ -116,15 +125,6 @@
       "rr": 1.2,
       "conviction": "MEDIUM",
       "reason": "Myfxbook contrarian (proxy): RSI(14)=83>65 + price above 50 SMA; Retail likely LONG => contrarian SH"
-    },
-    {
-      "symbol": "BNBUSDT",
-      "score": 52.0,
-      "grade": "C",
-      "direction": "SHORT",
-      "rr": 1.67,
-      "conviction": "MEDIUM",
-      "reason": "Prediction market consensus: 1 sources agree SHORT BNBUSDT (score: 0.18, moderate). Sources: kalshi_"
     }
   ],
   "warnings": []
