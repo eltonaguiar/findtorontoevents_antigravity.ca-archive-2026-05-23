@@ -65,6 +65,41 @@ class TestEquity:
         assert not ok
         assert "Classic Momentum" in reason
 
+    def test_equity_reject_band_0_60_0_65_rejects(self):
+        # EQUITY [0.60, 0.65): n=52, WR 35.3%, cum -28.1%.
+        ok, reason = passes_hedge_fund_gate(
+            _p(asset_class="EQUITY", symbol="CVX", signal_type="LONG", confidence=0.62)
+        )
+        assert not ok
+        assert "reject band" in reason
+
+    def test_equity_reject_band_lower_bound_inclusive(self):
+        ok, reason = passes_hedge_fund_gate(
+            _p(asset_class="EQUITY", symbol="CVX", signal_type="LONG", confidence=0.60)
+        )
+        assert not ok
+        assert "reject band" in reason
+
+    def test_equity_reject_band_upper_bound_exclusive(self):
+        # 0.65 is NOT in the reject band; next bucket (0.65-0.70) is strong (+31% cum)
+        ok, _ = passes_hedge_fund_gate(
+            _p(asset_class="EQUITY", symbol="CVX", signal_type="LONG", confidence=0.65)
+        )
+        assert ok
+
+    def test_equity_below_reject_band_passes(self):
+        # EQUITY <0.60 is the strongest bucket (+167% cum on n=176)
+        ok, _ = passes_hedge_fund_gate(
+            _p(asset_class="EQUITY", symbol="CVX", signal_type="LONG", confidence=0.55)
+        )
+        assert ok
+
+    def test_equity_missing_confidence_allowed(self):
+        p = _p(asset_class="EQUITY", symbol="CVX", signal_type="LONG")
+        p.pop("confidence", None)
+        ok, _ = passes_hedge_fund_gate(p)
+        assert ok
+
 
 class TestCommodity:
     def test_broken_strategy_rejects(self):
@@ -99,6 +134,33 @@ class TestForex:
         ok, _ = passes_hedge_fund_gate(_p(asset_class="FOREX", symbol="USDJPY=X"))
         assert ok
 
+    def test_forex_overconfidence_band_rejects_0_95(self):
+        # FOREX [0.95, 1.0001): n=38, WR 39.5%, cum -30.3%.
+        ok, reason = passes_hedge_fund_gate(
+            _p(asset_class="FOREX", symbol="USDJPY=X", confidence=0.96)
+        )
+        assert not ok
+        assert "overconfidence trap" in reason
+
+    def test_forex_overconfidence_band_rejects_1_00(self):
+        ok, reason = passes_hedge_fund_gate(
+            _p(asset_class="FOREX", symbol="USDJPY=X", confidence=1.00)
+        )
+        assert not ok
+        assert "overconfidence trap" in reason
+
+    def test_forex_below_overconfidence_band_passes(self):
+        ok, _ = passes_hedge_fund_gate(
+            _p(asset_class="FOREX", symbol="USDJPY=X", confidence=0.94)
+        )
+        assert ok
+
+    def test_forex_missing_confidence_allowed(self):
+        p = _p(asset_class="FOREX", symbol="USDJPY=X")
+        p.pop("confidence", None)
+        ok, _ = passes_hedge_fund_gate(p)
+        assert ok
+
     def test_forex_breakout_momentum_rejected(self):
         # "Breakout Momentum" on FOREX: n=20, 45% WR, -0.551% avg in recent 790.
         ok, reason = passes_hedge_fund_gate(
@@ -109,10 +171,11 @@ class TestForex:
 
     def test_breakout_momentum_allowed_on_equity(self):
         # Same strategy is a positive contributor on EQUITY (37 picks, 59.5% WR)
-        # and must still pass the gate there.
+        # and must still pass the gate there. Use confidence=0.55 to stay clear
+        # of the new EQUITY reject band [0.60, 0.65).
         ok, _ = passes_hedge_fund_gate(
             _p(asset_class="EQUITY", symbol="CVX", signal_type="LONG",
-               strategy="Breakout Momentum", confidence=0.6)
+               strategy="Breakout Momentum", confidence=0.55)
         )
         assert ok
 
