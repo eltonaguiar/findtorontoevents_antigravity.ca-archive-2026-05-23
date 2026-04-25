@@ -68,8 +68,76 @@ logging.basicConfig(
 logger = logging.getLogger("QuanEngine.Scanner")
 
 
+# Map interval -> max staleness tolerated for the most-recent bar's timestamp
+# (in hours). Pads each interval by ~4x to absorb yfinance/exchange lag and
+# weekend halts. If the latest bar is older than this, the feed is stale.
+_INTERVAL_STALENESS_HOURS = {
+    "15m": 6,
+    "1h": 24,
+    "4h": 72,
+    "1d": 168,  # 7 days — covers long weekends + holidays
+}
+
+# If the last N closes are all identical, the feed is frozen (delisted symbol,
+# rebrand placeholder, etc.). Calibrated against the MATIC->POL artifact where
+# 760 picks in 28 days all carried close=0.3794 — a single 5-bar block was
+# enough signal in retrospect.
+_FROZEN_TAIL_BARS = 5
+
+
+def _is_feed_stale(df: pd.DataFrame, interval: str, *, _now=None) -> tuple[bool, str]:
+    """Return (is_stale, reason) for a fetched OHLCV dataframe.
+
+    Two checks:
+      1. Last bar's timestamp is older than _INTERVAL_STALENESS_HOURS for the
+         given interval. Catches delisted symbols whose feed simply stopped
+         updating (e.g., yfinance `MATIC-USD` post-MATIC->POL rebrand).
+      2. Last `_FROZEN_TAIL_BARS` closes are all bit-identical. Catches the
+         case where a feed continues to emit bars but with frozen prices.
+
+    Either condition returns (True, reason). Caller should drop the symbol.
+
+    `_now` is for test-injection; defaults to UTC now.
+    """
+    from datetime import datetime, timezone, timedelta
+
+    if df is None or df.empty:
+        return False, ""  # Empty df handled by caller; not "stale" per se.
+
+    # --- Check 1: last-bar age ---
+    try:
+        last_ts = df.index[-1]
+        if hasattr(last_ts, "to_pydatetime"):
+            last_ts = last_ts.to_pydatetime()
+        if last_ts.tzinfo is None:
+            last_ts = last_ts.replace(tzinfo=timezone.utc)
+        now = _now if _now is not None else datetime.now(timezone.utc)
+        if now.tzinfo is None:
+            now = now.replace(tzinfo=timezone.utc)
+        age_hours = (now - last_ts).total_seconds() / 3600.0
+        max_age = _INTERVAL_STALENESS_HOURS.get(interval, 24)
+        if age_hours > max_age:
+            return True, f"last-bar age {age_hours:.1f}h > {max_age}h tolerance for interval={interval}"
+    except (AttributeError, TypeError, ValueError):
+        # Index isn't a timestamp — skip this check rather than fail open.
+        pass
+
+    # --- Check 2: frozen tail (last N closes identical) ---
+    if "close" in df.columns and len(df) >= _FROZEN_TAIL_BARS:
+        tail = df["close"].tail(_FROZEN_TAIL_BARS).tolist()
+        if len(set(tail)) == 1:
+            return True, f"last {_FROZEN_TAIL_BARS} closes all = {tail[0]} (frozen feed)"
+
+    return False, ""
+
+
 def _fetch_klines_yfinance(symbol: str, interval: str = "1h", limit: int = 500) -> pd.DataFrame:
-    """Fetch OHLCV via yfinance (works from any geo, including US GitHub Actions)."""
+    """Fetch OHLCV via yfinance (works from any geo, including US GitHub Actions).
+
+    Returns an empty DataFrame when the symbol is unknown, the request fails,
+    or the feed is detected as stale (delisted symbol or frozen prices) per
+    `_is_feed_stale`. The caller treats empty-df as "skip this symbol".
+    """
     yf_ticker = _YF_MAP.get(symbol, symbol.replace("USDT", "-USD"))
     # Map interval: yfinance uses "1h", "1d", etc. — same as our format
     # For limit: yfinance needs a period. 500 bars of 1h ≈ 21 days
@@ -88,6 +156,12 @@ def _fetch_klines_yfinance(symbol: str, interval: str = "1h", limit: int = 500) 
         df = df[["open", "high", "low", "close", "volume"]].dropna()
         if len(df) > limit:
             df = df.tail(limit)
+        # Drop the symbol entirely if the feed looks dead. Prevents the kind
+        # of MATIC-USD-frozen-at-$0.3794 artifact that polluted 760 picks.
+        stale, reason = _is_feed_stale(df, interval)
+        if stale:
+            logger.warning(f"{symbol} ({yf_ticker}): stale feed detected — {reason}; dropping")
+            return pd.DataFrame()
         return df
     except Exception as e:
         logger.warning(f"yfinance failed for {symbol} ({yf_ticker}): {e}")
