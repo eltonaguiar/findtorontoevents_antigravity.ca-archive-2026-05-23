@@ -3327,16 +3327,42 @@
       const title = titleEl.textContent || '';
       const location = locationEl ? locationEl.textContent : '';
       
-      // Try to find event in raw events data
+      // Try to find event in raw events data.
+      // BUG FIX: Use prefer-today/future matching to avoid hiding today's occurrences
+      // of recurring events whose past instances appear first in the array.
       let eventData = null;
       if (window.__RAW_EVENTS__) {
-        eventData = window.__RAW_EVENTS__.find(function(e) {
-          const eTitle = (e.title || '').toLowerCase();
-          const cardTitle = title.toLowerCase();
-          return eTitle === cardTitle || 
-                 eTitle.includes(cardTitle.substring(0, 20)) || 
-                 cardTitle.includes(eTitle.substring(0, 20));
+        var _todayStrLookup = [
+          __todayStart.getFullYear(),
+          String(__todayStart.getMonth() + 1).padStart(2, '0'),
+          String(__todayStart.getDate()).padStart(2, '0')
+        ].join('-');
+        var _cardTitleLower = title.toLowerCase();
+        var _cardPrefix20 = _cardTitleLower.substring(0, 20);
+        var _allMatches = window.__RAW_EVENTS__.filter(function(e) {
+          var eTitle = (e.title || '').toLowerCase();
+          return eTitle === _cardTitleLower ||
+                 eTitle.includes(_cardPrefix20) ||
+                 _cardTitleLower.includes(eTitle.substring(0, 20));
         });
+        if (_allMatches.length === 1) {
+          eventData = _allMatches[0];
+        } else if (_allMatches.length > 1) {
+          // Prefer today/future occurrences so recurring events don't get filtered
+          // as "past" because an older instance was returned first.
+          var _futureMatches = _allMatches.filter(function(e) {
+            if (!e.date) return false;
+            return String(e.date).substring(0, 10) >= _todayStrLookup;
+          });
+          if (_futureMatches.length > 0) {
+            // Pick the soonest today-or-future date
+            eventData = _futureMatches.reduce(function(best, e) {
+              return (!best || String(e.date) < String(best.date)) ? e : best;
+            });
+          } else {
+            eventData = _allMatches[0]; // all past — fall back to first
+          }
+        }
       }
       
       let shouldShow = true;
@@ -3368,11 +3394,29 @@
         }
       }
       
-      // Multi-day filter
+      // Multi-day filter — skip if the event is currently active today (start ≤ today ≤ end_date)
+      // so that e.g. "Speed Dating Weekend" events are not hidden while they're happening.
       if (!showMultiDayEvents) {
         const isMultiDay = eventData ? isMultiDayEvent(eventData) : false;
         if (isMultiDay) {
-          shouldShow = false;
+          // BUG FIX: Don't hide a multi-day event that is active today.
+          var _multiDayActiveToday = false;
+          if (eventData) {
+            var _startStr = eventData.date ? String(eventData.date).substring(0, 10) : '';
+            var _endRaw = eventData.end_date || eventData.endDate || '';
+            var _endStr = _endRaw ? String(_endRaw).substring(0, 10) : _startStr;
+            var _todayMD = [
+              __todayStart.getFullYear(),
+              String(__todayStart.getMonth() + 1).padStart(2, '0'),
+              String(__todayStart.getDate()).padStart(2, '0')
+            ].join('-');
+            if (_startStr && _startStr <= _todayMD && _todayMD <= _endStr) {
+              _multiDayActiveToday = true;
+            }
+          }
+          if (!_multiDayActiveToday) {
+            shouldShow = false;
+          }
           
           // Add multi-day indicator if not exists
           if (!card.querySelector('.multi-day-indicator')) {
@@ -3631,6 +3675,7 @@
     // Re-apply when Next.js category/date buttons are clicked.
     // Next.js filters by toggling visibility (not adding nodes), so the MutationObserver
     // above never fires. This catches those clicks and re-runs TBD + past-event filtering.
+    // Delay is 800ms to let React finish re-rendering before we evaluate card state.
     document.addEventListener('click', function(e) {
       var btn = e.target && (e.target.closest ? e.target.closest('button, [role="tab"], [data-category], [data-filter]') : null);
       if (!btn) return;
@@ -3639,7 +3684,7 @@
       clearTimeout(window._categoryClickTimeout);
       window._categoryClickTimeout = setTimeout(function() {
         safeApply();
-      }, 400);
+      }, 800);
     }, true);
   }
 
