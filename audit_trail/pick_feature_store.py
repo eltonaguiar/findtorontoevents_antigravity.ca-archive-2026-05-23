@@ -422,3 +422,94 @@ def store_pick_features(
     if backend == "mysql":
         return store_pick_features_mysql(pick, conn)
     return store_pick_features_sqlite(pick, conn)
+
+
+# Tiered retention. 18 features per pick × forever would grow without bound;
+# the policy is hot < 90d (per-pick), warm 90-365d (weekly aggregate),
+# cold dropped. Idempotent — safe to call once per dashboard cycle.
+
+RETAIN_SCHEMA = """
+CREATE TABLE IF NOT EXISTS raw_picks_weekly (
+    week           TEXT NOT NULL,
+    symbol         TEXT NOT NULL,
+    strategy       TEXT NOT NULL,
+    direction      TEXT NOT NULL,
+    n              INTEGER NOT NULL,
+    win_rate       REAL,
+    avg_pnl_pct    REAL,
+    avg_rsi        REAL,
+    avg_atr        REAL,
+    avg_volume_ratio REAL,
+    avg_vwap_dev   REAL,
+    avg_macd_hist  REAL,
+    avg_btc_corr   REAL,
+    avg_elite_score REAL,
+    avg_smart_score REAL,
+    avg_ml_score   REAL,
+    PRIMARY KEY (week, symbol, strategy, direction)
+);
+CREATE INDEX IF NOT EXISTS idx_rpw_week    ON raw_picks_weekly(week);
+CREATE INDEX IF NOT EXISTS idx_rpw_symbol  ON raw_picks_weekly(symbol);
+"""
+
+
+def retain_features(
+    conn: sqlite3.Connection,
+    *,
+    hot_days: int = 90,
+    warm_days: int = 365,
+) -> Dict[str, int]:
+    """Tier old per-pick feature rows into weekly aggregates; drop very old.
+
+    Idempotent: INSERT OR IGNORE on (week, symbol, strategy, direction) PK so
+    concurrent dashboard cycles cannot produce duplicate rollups.
+    Returns {"rolled_up", "hot_purged", "warm_purged"} counts.
+    """
+    cur = conn.cursor()
+    for stmt in RETAIN_SCHEMA.strip().split(";"):
+        stmt = stmt.strip()
+        if stmt:
+            try:
+                cur.execute(stmt)
+            except sqlite3.Error as exc:
+                logger.warning("retain_features schema stmt failed: %s", exc)
+
+    rolled = cur.execute(
+        """
+        INSERT OR IGNORE INTO raw_picks_weekly
+            (week, symbol, strategy, direction, n, win_rate, avg_pnl_pct,
+             avg_rsi, avg_atr, avg_volume_ratio, avg_vwap_dev, avg_macd_hist,
+             avg_btc_corr, avg_elite_score, avg_smart_score, avg_ml_score)
+        SELECT strftime('%Y-W%W', closed_at)         AS week,
+               symbol, strategy, direction,
+               COUNT(*) AS n,
+               AVG(CASE WHEN status='WIN' THEN 1.0 ELSE 0.0 END) AS win_rate,
+               AVG(pnl_pct), AVG(rsi), AVG(atr), AVG(volume_ratio),
+               AVG(vwap_dev), AVG(macd_hist), AVG(btc_corr),
+               AVG(elite_score), AVG(smart_score), AVG(ml_score)
+        FROM raw_picks
+        WHERE closed_at IS NOT NULL
+          AND closed_at < datetime('now', '-' || ? || ' days')
+        GROUP BY week, symbol, strategy, direction
+        """,
+        (hot_days,),
+    ).rowcount
+
+    hot_purged = cur.execute(
+        "DELETE FROM raw_picks WHERE closed_at IS NOT NULL "
+        "AND closed_at < datetime('now', '-' || ? || ' days')",
+        (hot_days,),
+    ).rowcount
+
+    warm_purged = cur.execute(
+        "DELETE FROM raw_picks_weekly WHERE week < strftime('%Y-W%W', "
+        "datetime('now', '-' || ? || ' days'))",
+        (warm_days,),
+    ).rowcount
+
+    conn.commit()
+    return {
+        "rolled_up": max(rolled, 0),
+        "hot_purged": max(hot_purged, 0),
+        "warm_purged": max(warm_purged, 0),
+    }
