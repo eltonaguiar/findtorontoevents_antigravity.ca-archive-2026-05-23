@@ -205,6 +205,13 @@ jobs:
           #   - No stash/unstash dance = no conflict-marker risk
           #   - 5 retries with exponential backoff (was 3 with flat 3s)
           # ---------------------------------------------------------------------------
+          # Park unstaged tracked changes so `git pull` can run. Mirrors the fix
+          # applied to audit-dashboard.yml after run 24923115839: dirty working-tree
+          # files (e.g. alpha_engine/data/strategy_performance.json, written by
+          # alpha-engine-live.yml) caused all retries to fail identically with
+          # "would be overwritten by merge". Not popped — those files belong to
+          # other workflows' commit steps; the runner is ephemeral.
+          git stash push -m "meta-strategy: park out-of-scope changes before merge" 2>&1 || true
           push_ok=false
           for i in 1 2 3 4 5; do
             delay=$((i * i * 2 + RANDOM % 5))
