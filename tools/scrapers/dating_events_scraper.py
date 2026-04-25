@@ -33,12 +33,23 @@ from .base_scraper import BaseScraper, ScrapedEvent
 
 logger = logging.getLogger(__name__)
 
-# Eventbrite category search URLs for Toronto dating events
+# Eventbrite category & keyword search URLs for Toronto dating events.
+# Mix of canonical category pages (--events suffix) and keyword search pages
+# (broader recall — surfaces dating-adjacent events not strictly tagged in
+# Eventbrite's dating taxonomy, e.g. "mingle nights", "matchmaking dinners").
 EVENTBRITE_DATING_URLS = [
+    # Canonical category pages
     "https://www.eventbrite.ca/d/canada--toronto/dating--events/",
     "https://www.eventbrite.ca/d/canada--toronto/singles--events/",
     "https://www.eventbrite.ca/d/canada--toronto/speed-dating--events/",
     "https://www.eventbrite.ca/d/canada--toronto/social-mixer--events/",
+    # Broader keyword searches (catch cross-tagged singles events)
+    "https://www.eventbrite.ca/d/canada--toronto/mingle--events/",
+    "https://www.eventbrite.ca/d/canada--toronto/matchmaking--events/",
+    "https://www.eventbrite.ca/d/canada--toronto/single--events/",
+    "https://www.eventbrite.ca/d/canada--toronto/lgbt-singles--events/",
+    "https://www.eventbrite.ca/d/canada--toronto/queer-singles--events/",
+    "https://www.eventbrite.ca/d/canada--toronto/date-night--events/",
 ]
 
 # 25dates.com — popular Toronto speed-dating company
@@ -47,8 +58,12 @@ TWENTYFIVEDATES_URLS = [
     "https://www.25dates.com/en/speed-dating-toronto/",
 ]
 
-# Additional dating event sources
-FASTLIFE_URL = "https://fastlife.ca/toronto/"
+# FastLife — Toronto's largest speed-dating brand. Their /toronto/ landing
+# page lists dated upcoming speed-dating events (JSON-LD + HTML cards).
+FASTLIFE_URLS = [
+    "https://fastlife.ca/toronto/",
+    "https://fastlife.ca/toronto/events/",
+]
 
 # Toronto dating keywords for filtering / boosting
 DATING_KEYWORDS = [
@@ -589,6 +604,37 @@ class DatingEventsScraper(BaseScraper):
             time.sleep(self.DELAY)
         return events
 
+    def _scrape_fastlife(self) -> List[ScrapedEvent]:
+        """Scrape FastLife.ca for Toronto speed-dating / singles events.
+
+        FastLife is one of the largest Toronto speed-dating brands. Their
+        /toronto/ page exposes upcoming events, ideally as JSON-LD; we fall
+        back to a generic HTML card parse if no structured data is found.
+        """
+        events: List[ScrapedEvent] = []
+        for url in FASTLIFE_URLS:
+            page = self._fetch_page(url)
+            if not page:
+                continue
+
+            # Prefer JSON-LD (structured Event data); fall back to HTML cards.
+            ld_events = self._extract_jsonld(page)
+            if ld_events:
+                page_events = [ev for ld in ld_events
+                               if (ev := self._jsonld_to_event(ld, url))]
+            else:
+                page_events = self._parse_html_cards(page, url)
+
+            # Force FastLife branding so dedup + UI labelling stay stable
+            # regardless of which extraction path emitted the event.
+            for ev in page_events:
+                ev.source = "FastLife"
+                ev.host = ev.host or "FastLife"
+                events.append(ev)
+
+            time.sleep(self.DELAY)
+        return events
+
     def scrape(self) -> List[ScrapedEvent]:
         """Scrape all dating event sources."""
         all_events = []
@@ -619,7 +665,19 @@ class DatingEventsScraper(BaseScraper):
         except Exception as e:
             print(f"  25dates.com error: {e}")
 
-        # 3) Paginate Eventbrite results (pages 2-3) for more events
+        # 3) FastLife.ca (major Toronto speed-dating brand)
+        print(f"[{self.SOURCE_NAME}] Scraping FastLife.ca...")
+        try:
+            events_fl = self._scrape_fastlife()
+            for ev in events_fl:
+                if ev.id not in seen_ids:
+                    all_events.append(ev)
+                    seen_ids.add(ev.id)
+            print(f"  FastLife.ca → {len(events_fl)} events")
+        except Exception as e:
+            print(f"  FastLife.ca error: {e}")
+
+        # 4) Paginate Eventbrite results (pages 2-3) for more events
         for url_base in EVENTBRITE_DATING_URLS:
             for page_num in range(2, 4):
                 paginated_url = f"{url_base}?page={page_num}"
