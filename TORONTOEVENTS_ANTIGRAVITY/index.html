@@ -3444,6 +3444,34 @@
     });
     
     console.log('[FILTERS] Shown:', shownCount, 'Hidden:', hiddenCount);
+
+    // Sync the React-rendered events counter with the actual visible count after
+    // the overlay filter has hidden cards. React sets the count to validEvents
+    // (e.g. 11) before this layer runs; we correct it to shownCount (e.g. 4).
+    try {
+      var walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT, null, false);
+      var tNode;
+      while ((tNode = walker.nextNode())) {
+        if ((tNode.textContent || '').indexOf('EVENTS FOUND') !== -1) {
+          // Walk up to find the container that also holds the numeric element
+          var container = tNode.parentNode;
+          if (container) container = container.parentNode;
+          if (container) container = container.parentNode;
+          if (container) {
+            // Find the first leaf element whose text is purely digits — the counter
+            var descendants = container.querySelectorAll ? container.querySelectorAll('*') : [];
+            for (var _di = 0; _di < descendants.length; _di++) {
+              var _d = descendants[_di];
+              if (_d.children.length === 0 && /^\d+$/.test((_d.textContent || '').trim())) {
+                _d.textContent = String(shownCount);
+                break;
+              }
+            }
+          }
+          break;
+        }
+      }
+    } catch(_e) {}
   }
   
   // Generate a stable colour from a string (for thumbnails)
