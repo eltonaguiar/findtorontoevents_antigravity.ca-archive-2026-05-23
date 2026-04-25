@@ -856,6 +856,27 @@ if ($action === 'analyze') {
     $bankroll = isset($_GET['bankroll']) ? floatval($_GET['bankroll']) : 1000.0;
     $minEv = isset($_GET['min_ev']) ? floatval($_GET['min_ev']) : 4.0;
     $sportFilter = isset($_GET['sport']) ? trim($_GET['sport']) : '';
+
+    // Block sports with critically high void rates from generating new value bets.
+    // MLS (soccer_usa_mls): 10/10 voids (100%) — call rejected early to skip the pipeline step.
+    $highVoidSports = array('soccer_usa_mls');
+    $sportBlocked = false;
+    foreach ($highVoidSports as $hvs) {
+        if (strpos($sportFilter, $hvs) !== false) {
+            $sportBlocked = true;
+            break;
+        }
+    }
+    if ($sportBlocked) {
+        echo json_encode(array(
+            'ok' => false,
+            'error' => 'sport_excluded_' . join('_', $highVoidSports),
+            'reason' => 'High void rate - score settlement unreliable'
+        ));
+        $sports_mysqli->close();
+        exit;
+    }
+
     $res = sports_value_analyze_run($sports_mysqli, $bankroll, $minEv, $sportFilter);
     echo json_encode(array(
         'ok' => true,
@@ -883,6 +904,11 @@ if ($action === 'daily_picks') {
     $pickDate = $estNow->format('Y-m-d');
     $now = $estNow->format('Y-m-d H:i:s');
 
+    // Exclude sports with critically high void rates from daily picks.
+    // MLS (soccer_usa_mls) has 10/10 voids (100%) — score matching is unreliable.
+    // Re-evaluate when the odds API scores endpoint reliably returns MLS results.
+    $highVoidSports = array('soccer_usa_mls');
+
     $q = $sports_mysqli->query(
         "SELECT * FROM lm_sports_value_bets WHERE status = 'active'"
         . " AND commence_time >= NOW()"
@@ -892,6 +918,17 @@ if ($action === 'daily_picks') {
     $candidates = array();
     if ($q) {
         while ($row = $q->fetch_assoc()) {
+            $sp = isset($row['sport']) ? $row['sport'] : '';
+            $skip = false;
+            foreach ($highVoidSports as $hvs) {
+                if (strpos($sp, $hvs) !== false) {
+                    $skip = true;
+                    break;
+                }
+            }
+            if ($skip) {
+                continue;
+            }
             $candidates[] = $row;
         }
     }
