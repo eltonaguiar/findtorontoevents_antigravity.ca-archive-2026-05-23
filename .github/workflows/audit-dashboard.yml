@@ -531,6 +531,20 @@ jobs:
           #   - Retries are fast (~5s instead of ~5min) since no regeneration
           #   - More retries (10) with shorter backoff since each attempt is cheap
           # ---------------------------------------------------------------------------
+          # PHASE 2a: Park unstaged tracked changes so `git pull` can run.
+          # Some sibling steps in this workflow (and code they invoke) write to files
+          # outside our documented commit list above — most notably
+          # alpha_engine/data/strategy_performance.json, which is owned by
+          # alpha-engine-live.yml / prune-strategy-performance.yml. Without this stash,
+          # `git pull` aborts with "Your local changes to the following files would be
+          # overwritten by merge" and all 10 retries fail identically (~27 min wasted),
+          # which is the failure pattern observed on run 24923115839.
+          # We do NOT pop the stash: those files belong to other workflows' commit
+          # steps. The runner is ephemeral so an orphaned stash entry is harmless.
+          # Only modified tracked files trigger "would be overwritten by merge" — no -u
+          # (untracked artifacts like __pycache__ never block pull and we don't want
+          # to hide them from the FTP deploy step that runs after this).
+          git stash push -m "audit-dashboard: park out-of-scope changes before merge" 2>&1 || true
           push_ok=false
           for i in 1 2 3 4 5 6 7 8 9 10; do
             # Merge: combine our local commit with latest origin/main
@@ -539,6 +553,9 @@ jobs:
             # --no-edit: auto-generate merge commit message
             git pull --no-rebase --no-recurse-submodules -X ours --no-edit origin main || {
               echo "Merge failed on attempt $i, aborting..."
+              # `git merge --abort` can legitimately fail with "no merge to abort"
+              # when the pull failed at the working-tree check rather than during
+              # an actual merge — that's not an error worth surfacing.
               git merge --abort 2>&1 || true
               # Rare edge case: if merge fails even with -X ours, just retry
               delay=$((2 ** i + RANDOM % 10)); [ $delay -gt 120 ] && delay=$((120 + RANDOM % 10))

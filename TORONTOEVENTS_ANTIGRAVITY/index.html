@@ -3327,16 +3327,41 @@
       const title = titleEl.textContent || '';
       const location = locationEl ? locationEl.textContent : '';
       
-      // Try to find event in raw events data
+      // Try to find event in raw events data.
+      // Recurring events (e.g. weekly "Speed Dating", "Pilates Social") appear
+      // multiple times in __RAW_EVENTS__. .find() returns the FIRST title match,
+      // typically a PAST occurrence — which then gets hidden by the past-events
+      // filter even when today's instance should be visible. Prefer the soonest
+      // occurrence whose date is today-or-later; fall back to first match.
       let eventData = null;
       if (window.__RAW_EVENTS__) {
-        eventData = window.__RAW_EVENTS__.find(function(e) {
-          const eTitle = (e.title || '').toLowerCase();
-          const cardTitle = title.toLowerCase();
-          return eTitle === cardTitle || 
-                 eTitle.includes(cardTitle.substring(0, 20)) || 
+        var _matchPredicate = function(e) {
+          var eTitle = (e.title || '').toLowerCase();
+          var cardTitle = title.toLowerCase();
+          return eTitle === cardTitle ||
+                 eTitle.includes(cardTitle.substring(0, 20)) ||
                  cardTitle.includes(eTitle.substring(0, 20));
-        });
+        };
+        var _matches = window.__RAW_EVENTS__.filter(_matchPredicate);
+        if (_matches.length > 0) {
+          var _todayStrLookup = [
+            __todayStart.getFullYear(),
+            String(__todayStart.getMonth() + 1).padStart(2, '0'),
+            String(__todayStart.getDate()).padStart(2, '0')
+          ].join('-');
+          var _futureMatches = _matches.filter(function(e) {
+            var d = String(e.date || '');
+            return d.length >= 10 && d.substring(0, 10) >= _todayStrLookup;
+          });
+          if (_futureMatches.length > 0) {
+            _futureMatches.sort(function(a, b) {
+              return String(a.date).substring(0, 10).localeCompare(String(b.date).substring(0, 10));
+            });
+            eventData = _futureMatches[0];
+          } else {
+            eventData = _matches[0];
+          }
+        }
       }
       
       let shouldShow = true;
@@ -3372,8 +3397,28 @@
       if (!showMultiDayEvents) {
         const isMultiDay = eventData ? isMultiDayEvent(eventData) : false;
         if (isMultiDay) {
-          shouldShow = false;
-          
+          // Active-today exception: isMultiDayEvent() also keyword-matches
+          // titles like "Speed Dating Weekend", which over-filters events that
+          // are actually running TODAY. If start <= today <= end, keep it
+          // visible (still flag with the multi-day badge for transparency).
+          var _activeToday = false;
+          if (eventData && eventData.date) {
+            var _startStr = String(eventData.date).substring(0, 10);
+            var _endRaw = eventData.end_date || eventData.endDate || eventData.date;
+            var _endStr = String(_endRaw).substring(0, 10);
+            var _todayStrMD = [
+              __todayStart.getFullYear(),
+              String(__todayStart.getMonth() + 1).padStart(2, '0'),
+              String(__todayStart.getDate()).padStart(2, '0')
+            ].join('-');
+            if (_startStr && _endStr && _startStr <= _todayStrMD && _todayStrMD <= _endStr) {
+              _activeToday = true;
+            }
+          }
+          if (!_activeToday) {
+            shouldShow = false;
+          }
+
           // Add multi-day indicator if not exists
           if (!card.querySelector('.multi-day-indicator')) {
             const indicator = document.createElement('span');
@@ -3445,33 +3490,66 @@
     
     console.log('[FILTERS] Shown:', shownCount, 'Hidden:', hiddenCount);
 
-    // Sync the React-rendered events counter with the actual visible count after
-    // the overlay filter has hidden cards. React sets the count to validEvents
-    // (e.g. 11) before this layer runs; we correct it to shownCount (e.g. 4).
+    // ── Sync the "N EVENTS FOUND" counter with actual visible card count ──────
+    // Live DOM (confirmed via tools/inspect_counter_chain.js, April 2026):
+    //
+    //   <div class="flex flex-col">                                  ← Level 1
+    //     <span class="...tabular-nums glow-text">1168</span>        ← counter (Level 0)
+    //     <span class="text-[10px]...">Events Found (4330 node total)</span>
+    //     <span>Displaying first 50 — Scroll down to sync more</span>
+    //     <span>...</span>
+    //   </div>
+    //
+    // The page H1 ("Toronto Events v0.5.2") also has class `glow-text`, so we
+    // match on `.glow-text.tabular-nums` (only the counter has tabular-nums).
+    //
+    // Previous TreeWalker-based approach matched the literal string "events found"
+    // inside this very <script>'s source text and ascended to <body>, then the
+    // fallback rewrote a wrong digit-only element on the page (verified via
+    // tools/debug_main_path.js). We now target the counter span directly.
     try {
-      var walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT, null, false);
-      var tNode;
-      while ((tNode = walker.nextNode())) {
-        if ((tNode.textContent || '').indexOf('EVENTS FOUND') !== -1) {
-          // Walk up to find the container that also holds the numeric element
-          var container = tNode.parentNode;
-          if (container) container = container.parentNode;
-          if (container) container = container.parentNode;
-          if (container) {
-            // Find the first leaf element whose text is purely digits — the counter
-            var descendants = container.querySelectorAll ? container.querySelectorAll('*') : [];
-            for (var _di = 0; _di < descendants.length; _di++) {
-              var _d = descendants[_di];
-              if (_d.children.length === 0 && /^\d+$/.test((_d.textContent || '').trim())) {
-                _d.textContent = String(shownCount);
-                break;
-              }
-            }
+      // Strategy 1 (primary): direct selector. tabular-nums + glow-text uniquely
+      // identifies the big counter span on the live site.
+      var _counter = document.querySelector('.glow-text.tabular-nums');
+
+      // Strategy 2 (fallback): walk RENDERED elements only (skip <script>/<style>),
+      // find a <span> whose previous OR next element sibling's textContent contains
+      // "Events Found".
+      if (!_counter) {
+        var _spans = document.querySelectorAll('span');
+        for (var _si = 0; _si < _spans.length; _si++) {
+          var _sp = _spans[_si];
+          if (_sp.children.length !== 0) continue;
+          if (!/^\d+$/.test((_sp.textContent || '').trim())) continue;
+          var _sib = _sp.nextElementSibling || _sp.previousElementSibling;
+          if (_sib && /events\s+found/i.test(_sib.textContent || '')) {
+            _counter = _sp;
+            break;
           }
+        }
+      }
+
+      if (_counter && (_counter.textContent || '').trim() !== String(shownCount)) {
+        var _prev = (_counter.textContent || '').trim();
+        _counter.textContent = String(shownCount);
+        console.log('[FILTERS] Counter span updated:', _prev, '→', shownCount);
+      }
+
+      // Also rewrite the "(N node total)" sub-label for consistency.
+      // Limit search to spans whose first child is a text node — never a <script>.
+      var _labels = document.querySelectorAll('span');
+      for (var _li = 0; _li < _labels.length; _li++) {
+        var _lab = _labels[_li];
+        if (_lab.children.length !== 0) continue;
+        var _lt = _lab.textContent || '';
+        if (/events\s+found/i.test(_lt) && /\(\d+\s*node\s*total\)/i.test(_lt)) {
+          _lab.textContent = _lt.replace(/\(\d+\s*node\s*total\)/i, '(' + shownCount + ' node total)');
           break;
         }
       }
-    } catch(_e) {}
+    } catch (_e) {
+      console.warn('[FILTERS] Counter sync error:', _e);
+    }
   }
   
   // Generate a stable colour from a string (for thumbnails)
@@ -3638,8 +3716,12 @@
       if (btn.closest('#custom-filter-controls')) return;
       clearTimeout(window._categoryClickTimeout);
       window._categoryClickTimeout = setTimeout(function() {
+        // 800ms (was 400ms): React needs time to finish re-rendering the
+        // filtered card list after a category/date click before we re-apply
+        // our own filters; 400ms races hydration on slower devices and the
+        // counter-sync ran against a stale DOM.
         safeApply();
-      }, 400);
+      }, 800);
     }, true);
   }
 
