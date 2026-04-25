@@ -1,65 +1,54 @@
 {
-  "checked_at": "2026-04-25T03:18:34Z",
+  "checked_at": "2026-04-25T04:03:49Z",
   "edge_picks_found": [],
   "data_freshness": {
-    "copy_trader_intel/data/okx_picks.json": {
-      "last_modified": "2026-04-25T03:17:51Z",
-      "age_seconds": 43,
+    "okx_picks.json": {
+      "last_modified": "2026-04-25T04:02:31Z",
+      "age_hours": 0.02,
       "stale": false
     },
-    "copy_trader_intel/data/bybit_picks.json": {
-      "last_modified": "2026-04-25T03:17:51Z",
-      "age_seconds": 43,
+    "bybit_picks.json": {
+      "last_modified": "2026-04-25T04:02:31Z",
+      "age_hours": 0.02,
       "stale": false
     },
-    "copy_trader_intel/data/bitget_picks.json": {
+    "bitget_picks.json": {
       "last_modified": "2026-04-18T06:06:28Z",
-      "age_seconds": 613326,
+      "age_hours": 165.96,
       "stale": true
     },
-    "copy_trader_intel/data/polymarket_picks.json": {
-      "last_modified": "2026-04-25T03:17:51Z",
-      "age_seconds": 43,
+    "polymarket_picks.json": {
+      "last_modified": "2026-04-25T04:02:31Z",
+      "age_hours": 0.02,
       "stale": false
     },
-    "copy_trader_intel/data/highscore_active_picks.json": {
-      "last_modified": "2026-04-25T03:17:51Z",
-      "age_seconds": 43,
+    "highscore_active_picks.json": {
+      "last_modified": "2026-04-25T04:02:31Z",
+      "age_hours": 0.02,
       "stale": false
     },
-    "alpha_engine/data/polymarket_signals.json": {
-      "last_modified": "2026-04-25T03:17:50Z",
-      "age_seconds": 44,
+    "polymarket_signals.json": {
+      "last_modified": "2026-04-25T04:02:31Z",
+      "age_hours": 0.02,
       "stale": false
     },
-    "alpha_engine/data/kalshi_signals.json": {
-      "last_modified": "2026-04-25T03:17:50Z",
-      "age_seconds": 44,
+    "kalshi_signals.json": {
+      "last_modified": "2026-04-25T04:02:31Z",
+      "age_hours": 0.02,
       "stale": false
     },
-    "alpha_engine/data/prediction_market_whales.json": {
-      "last_modified": "2026-04-25T03:17:50Z",
-      "age_seconds": 44,
+    "prediction_market_whales.json": {
+      "last_modified": "2026-04-25T04:02:31Z",
+      "age_hours": 0.02,
       "stale": false
     }
   },
-  "scan_notes": {
-    "active_picks_scanned": 26,
-    "tier_a_candidates": "0 — no fear_greed strategy picks present",
-    "tier_b_candidates": "0 — no claude_gainer_st or dna_winner source picks present",
-    "blocked_picks": [
-      {"id": "pm_kalshi_signals_XRPUSDT_LONG_kalshi_mtf_consensus_20260425T015416.243956+0000", "reason": "confidence 0.93 >= 0.90 danger zone"},
-      {"id": "pm_kalshi_signals_BNBUSDT_LONG_kalshi_mtf_consensus_20260425T015416.243956+0000", "reason": "confidence 0.95 >= 0.90 danger zone"},
-      {"id": "pm_kalshi_signals_SOLUSDT_LONG_kalshi_mtf_consensus_20260425T015416.243956+0000", "reason": "confidence 0.929 >= 0.90 danger zone"},
-      {"id": "copy_pm_justdance::BTCUSDT::2026-04-25_0154", "reason": "confidence 0.922 >= 0.90 danger zone"},
-      {"id": "pmconsensus_ETHUSDT_S_202604250153", "reason": "source prediction_market_consensus (0 closed picks) + confidence 0.95 >= 0.90"},
-      {"id": "pm_whale_0xa2f1fe::ETHUSDT::2026-04-25_0154", "reason": "confidence 0.95 >= 0.90 danger zone"},
-      {"id": "ml_enhanced_SUIUSDT_1h_A_xgboost::SUIUSDT::2026-04-24", "reason": "source alpha_engine LONG (37% WR)"},
-      {"id": "alpha_engine_OPUSDT_LONG_rsi_vwap_contrarian_20260423T041326.420158+0000", "reason": "source alpha_engine LONG (37% WR)"},
-      {"id": "tsmom_strategy_ENJUSDT_LONG_tsmom_volscaled_20260425T014245.047161+0000", "reason": "source tsmom_strategy (n=1 closed, insufficient sample)"},
-      {"id": "tsmom_strategy_SPKUSDT_LONG_tsmom_volscaled_20260425T014245.047161+0000", "reason": "source tsmom_strategy (n=1 closed, insufficient sample)"}
-    ],
-    "stale_feeds": ["copy_trader_intel/data/bitget_picks.json — 7 days stale (2026-04-18)"]
-  },
-  "recommendation": "WAIT"
+  "recommendation": "STALE_DATA",
+  "notes": [
+    "24 active picks scanned; 0 match Tier A (fear_greed+LONG+apex symbols) or Tier B (claude_gainer_st LONG / dna_winner SHORT) criteria.",
+    "XRPUSDT LONG blocked: source=battleground (demoted, 35.7% WR).",
+    "LTCUSDT LONG blocked: source=alpha_engine LONG (37% WR).",
+    "BNBUSDT LONG blocked: confidence=0.913 >= 0.90 danger zone.",
+    "bitget_picks.json is STALE: last updated 2026-04-18 (165.96h ago)."
+  ]
 }
