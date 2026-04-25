@@ -1,53 +1,70 @@
 {
-  "checked_at": "2026-04-25T08:12:11Z",
+  "checked_at": "2026-04-25T09:20:45Z",
   "edge_picks_found": [],
-  "edge_pick_notes": {
-    "tier_a_scanned": "No active picks match fear_greed strategy + LONG + {LTCUSDT,BNBUSDT,TRXUSDT,XRPUSDT,DOTUSDT,LINKUSDT}. LTCUSDT LONG present but strat=quan_engine (not fear_greed). BNBUSDT LONG present but conf=0.934 (>=0.90 danger zone, blocked). XRPUSDT LONG present but strat=kalshi_mtf_consensus (not fear_greed). DOTUSDT only active as SHORT/mega_mutation.",
-    "tier_b_scanned": "No claude_gainer_st picks active. No dna_winner picks active.",
-    "blocked_picks_skipped": "12x alpha_engine LONG (37% WR), 2x battleground (35.7% WR), 2x tsmom_strategy (n=1 sample), multiple conf>=0.90 (ALGOUSDT/NEARUSDT/DOGEUSDT at 0.99, BNBUSDT 0.934, BTCUSDT 0.937)"
-  },
   "data_freshness": {
     "okx_picks.json": {
+      "path": "copy_trader_intel/data/okx_picks.json",
       "last_modified": "2026-04-25T06:31:32Z",
-      "age_minutes": 100.7,
-      "stale": false
+      "age_seconds": 10153,
+      "stale": true
     },
     "bybit_picks.json": {
+      "path": "copy_trader_intel/data/bybit_picks.json",
       "last_modified": "2026-04-25T06:31:32Z",
-      "age_minutes": 100.7,
-      "stale": false
+      "age_seconds": 10153,
+      "stale": true
     },
     "bitget_picks.json": {
+      "path": "copy_trader_intel/data/bitget_picks.json",
       "last_modified": "2026-04-25T06:31:32Z",
-      "age_minutes": 100.7,
-      "stale": false
+      "age_seconds": 10153,
+      "stale": true
     },
     "polymarket_picks.json": {
-      "last_modified": "2026-04-25T08:11:18Z",
-      "age_minutes": 0.9,
+      "path": "copy_trader_intel/data/polymarket_picks.json",
+      "last_modified": "2026-04-25T09:20:30Z",
+      "age_seconds": 15,
       "stale": false
     },
     "highscore_active_picks.json": {
+      "path": "copy_trader_intel/data/highscore_active_picks.json",
       "last_modified": "2026-04-25T06:31:32Z",
-      "age_minutes": 100.7,
-      "stale": false
+      "age_seconds": 10153,
+      "stale": true
     },
     "polymarket_signals.json": {
-      "last_modified": "2026-04-25T08:11:17Z",
-      "age_minutes": 0.9,
+      "path": "alpha_engine/data/polymarket_signals.json",
+      "last_modified": "2026-04-25T09:20:29Z",
+      "age_seconds": 16,
       "stale": false
     },
     "kalshi_signals.json": {
-      "last_modified": "2026-04-25T08:11:17Z",
-      "age_minutes": 0.9,
+      "path": "alpha_engine/data/kalshi_signals.json",
+      "last_modified": "2026-04-25T09:20:29Z",
+      "age_seconds": 16,
       "stale": false
     },
     "prediction_market_whales.json": {
-      "last_modified": "2026-04-25T08:11:17Z",
-      "age_minutes": 0.9,
+      "path": "alpha_engine/data/prediction_market_whales.json",
+      "last_modified": "2026-04-25T09:20:29Z",
+      "age_seconds": 16,
       "stale": false
     }
   },
-  "recommendation": "WAIT",
-  "recommendation_reason": "0 edge picks found across Tier A (fear_greed) and Tier B (claude_gainer_st/dna_winner). All 33 active picks are either from blocked sources (alpha_engine LONG, battleground, tsmom_strategy) or exceed confidence threshold (>=0.90). Data pipeline is fresh (all files <2h old)."
+  "recommendation": "STALE_DATA",
+  "notes": {
+    "total_active_picks": 36,
+    "excluded_count": 12,
+    "excluded_reasons": [
+      "alpha_engine LONG (37% WR): ZKUSDT, ATOMUSDT, STRKUSDT, AAVEUSDT, SUIUSDT, OPUSDT",
+      "confidence>=0.90 danger zone: BTCUSDT(0.939), SPY(0.95), QQQ(0.95), DOGEUSDT(0.99)",
+      "tsmom_strategy insufficient sample: ORDIUSDT, ENJUSDT"
+    ],
+    "stale_files": [
+      "okx_picks.json",
+      "bybit_picks.json",
+      "bitget_picks.json",
+      "highscore_active_picks.json"
+    ]
+  }
 }
