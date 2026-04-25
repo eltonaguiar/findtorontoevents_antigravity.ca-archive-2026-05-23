@@ -4,6 +4,8 @@
 **Reviewer:** Claude Code (continuing the OLG/Betway/tier_breakdown work shipped as #377)
 **Status:** Recommend changes before merge
 
+> **Update 2026-04-25 06:56 UTC:** PR #381 was subsequently closed (closedAt 2026-04-25T03:20:14Z) — this review is preserved as a historical lesson. The circular-EV finding flagged here informed the close-recommendation for PR #363 in the 2026-04-25 PR triage (`updates/2026-04-25-pr-triage-15-open-prs.md`).
+
 ---
 
 ## TL;DR
