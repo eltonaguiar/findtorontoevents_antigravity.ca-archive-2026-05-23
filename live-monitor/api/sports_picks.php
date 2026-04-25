@@ -88,8 +88,82 @@ function sports_decimal_to_american($dec) {
     return strval(round(-100.0 / ($d - 1.0)));
 }
 
+function sports_pm_norm($s) {
+    $v = strtolower((string)$s);
+    $v = preg_replace('/[^a-z0-9]+/', ' ', $v);
+    $v = trim($v);
+    return $v;
+}
+
+function sports_pm_load_signals() {
+    $candidates = array(
+        dirname(__FILE__) . '/../backfill/sports_prediction_market_signals.json',
+        dirname(__FILE__) . '/../../alpha_engine/data/sports_prediction_market_signals.json',
+    );
+    for ($i = 0; $i < count($candidates); $i++) {
+        $p = $candidates[$i];
+        if (!file_exists($p)) {
+            continue;
+        }
+        $raw = @file_get_contents($p);
+        if ($raw === false || $raw === '') {
+            continue;
+        }
+        $obj = @json_decode($raw, true);
+        if (!is_array($obj) || !isset($obj['signals']) || !is_array($obj['signals'])) {
+            continue;
+        }
+        return $obj['signals'];
+    }
+    return array();
+}
+
+function sports_pm_best_match($signals, $home_team, $away_team) {
+    $home = sports_pm_norm($home_team);
+    $away = sports_pm_norm($away_team);
+    if ($home === '' && $away === '') {
+        return null;
+    }
+
+    $best = null;
+    $bestScore = -1.0;
+    for ($i = 0; $i < count($signals); $i++) {
+        $s = $signals[$i];
+        if (!is_array($s)) {
+            continue;
+        }
+        $q = sports_pm_norm(isset($s['question']) ? $s['question'] : '');
+        if ($q === '') {
+            continue;
+        }
+
+        $score = 0.0;
+        if ($home !== '' && strpos($q, $home) !== false) {
+            $score += 1.0;
+        }
+        if ($away !== '' && strpos($q, $away) !== false) {
+            $score += 1.0;
+        }
+
+        if ($score < 1.0) {
+            continue;
+        }
+
+        $conf = floatval(isset($s['confidence']) ? $s['confidence'] : 0);
+        $vol = floatval(isset($s['volume_usd']) ? $s['volume_usd'] : 0);
+        $quality = $score * 1000000.0 + $conf * 1000.0 + $vol;
+        if ($quality > $bestScore) {
+            $bestScore = $quality;
+            $best = $s;
+        }
+    }
+    return $best;
+}
+
 function sports_action_today($mysqli) {
     $sport = isset($_GET['sport']) ? $_GET['sport'] : 'all';
+    $pmSignals = sports_pm_load_signals();
+    $pmMatchedCount = 0;
     $dual_mode = 'ev_primary';
     if (isset($_GET['dual_mode']) && $_GET['dual_mode'] === 'stability') {
         $dual_mode = 'stability';
@@ -180,6 +254,18 @@ function sports_action_today($mysqli) {
                 'is_canadian_book' => sports_ca_book($bk),
                 'event_id' => $row['event_id'],
             );
+
+            $pm = sports_pm_best_match($pmSignals, $row['home_team'], $row['away_team']);
+            if (is_array($pm)) {
+                $pmMatchedCount++;
+                $pmConf = floatval(isset($pm['confidence']) ? $pm['confidence'] : 0);
+                $pmVol = floatval(isset($pm['volume_usd']) ? $pm['volume_usd'] : 0);
+                $vb['prediction_market_source'] = isset($pm['source']) ? $pm['source'] : 'polymarket';
+                $vb['prediction_market_confidence'] = round($pmConf, 4);
+                $vb['prediction_market_volume_usd'] = round($pmVol, 2);
+                $vb['prediction_market_hint'] = isset($pm['question']) ? $pm['question'] : '';
+                $vb['rating_reasons'][] = 'Prediction market confirmation: conf ' . round($pmConf * 100.0, 1) . '%, vol $' . round($pmVol, 0);
+            }
             $value_bets[] = $vb;
 
             $ao = isset($row['all_odds']) ? $row['all_odds'] : '';
@@ -308,6 +394,21 @@ function sports_action_today($mysqli) {
                     'is_canadian_book' => sports_ca_book($bk),
                     'event_id' => $lrow['event_id'],
                 );
+
+                $lastIdx = count($value_bets) - 1;
+                if ($lastIdx >= 0) {
+                    $pm2 = sports_pm_best_match($pmSignals, $lrow['home_team'], $lrow['away_team']);
+                    if (is_array($pm2)) {
+                        $pmMatchedCount++;
+                        $pmConf2 = floatval(isset($pm2['confidence']) ? $pm2['confidence'] : 0);
+                        $pmVol2 = floatval(isset($pm2['volume_usd']) ? $pm2['volume_usd'] : 0);
+                        $value_bets[$lastIdx]['prediction_market_source'] = isset($pm2['source']) ? $pm2['source'] : 'polymarket';
+                        $value_bets[$lastIdx]['prediction_market_confidence'] = round($pmConf2, 4);
+                        $value_bets[$lastIdx]['prediction_market_volume_usd'] = round($pmVol2, 2);
+                        $value_bets[$lastIdx]['prediction_market_hint'] = isset($pm2['question']) ? $pm2['question'] : '';
+                        $value_bets[$lastIdx]['rating_reasons'][] = 'Prediction market confirmation: conf ' . round($pmConf2 * 100.0, 1) . '%, vol $' . round($pmVol2, 0);
+                    }
+                }
             }
         }
     }
@@ -326,6 +427,7 @@ function sports_action_today($mysqli) {
             'takes' => $takes,
             'waits' => $waits,
             'avg_ev_pct' => $avgEv,
+            'pm_matched_count' => $pmMatchedCount,
             'dual_mode' => $dual_mode,
             'scoring_version' => 'composite_v1',
             'source' => 'daily_picks+live_augment',
@@ -856,6 +958,27 @@ if ($action === 'analyze') {
     $bankroll = isset($_GET['bankroll']) ? floatval($_GET['bankroll']) : 1000.0;
     $minEv = isset($_GET['min_ev']) ? floatval($_GET['min_ev']) : 4.0;
     $sportFilter = isset($_GET['sport']) ? trim($_GET['sport']) : '';
+
+    // Block sports with critically high void rates from generating new value bets.
+    // MLS (soccer_usa_mls): 10/10 voids (100%) — call rejected early to skip the pipeline step.
+    $highVoidSports = array('soccer_usa_mls');
+    $sportBlocked = false;
+    foreach ($highVoidSports as $hvs) {
+        if (strpos($sportFilter, $hvs) !== false) {
+            $sportBlocked = true;
+            break;
+        }
+    }
+    if ($sportBlocked) {
+        echo json_encode(array(
+            'ok' => false,
+            'error' => 'sport_excluded_' . join('_', $highVoidSports),
+            'reason' => 'High void rate - score settlement unreliable'
+        ));
+        $sports_mysqli->close();
+        exit;
+    }
+
     $res = sports_value_analyze_run($sports_mysqli, $bankroll, $minEv, $sportFilter);
     echo json_encode(array(
         'ok' => true,
@@ -883,6 +1006,11 @@ if ($action === 'daily_picks') {
     $pickDate = $estNow->format('Y-m-d');
     $now = $estNow->format('Y-m-d H:i:s');
 
+    // Exclude sports with critically high void rates from daily picks.
+    // MLS (soccer_usa_mls) has 10/10 voids (100%) — score matching is unreliable.
+    // Re-evaluate when the odds API scores endpoint reliably returns MLS results.
+    $highVoidSports = array('soccer_usa_mls');
+
     $q = $sports_mysqli->query(
         "SELECT * FROM lm_sports_value_bets WHERE status = 'active'"
         . " AND commence_time >= NOW()"
@@ -892,6 +1020,17 @@ if ($action === 'daily_picks') {
     $candidates = array();
     if ($q) {
         while ($row = $q->fetch_assoc()) {
+            $sp = isset($row['sport']) ? $row['sport'] : '';
+            $skip = false;
+            foreach ($highVoidSports as $hvs) {
+                if (strpos($sp, $hvs) !== false) {
+                    $skip = true;
+                    break;
+                }
+            }
+            if ($skip) {
+                continue;
+            }
             $candidates[] = $row;
         }
     }
