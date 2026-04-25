@@ -46,18 +46,25 @@ if ($action === 'status') {
     // ensemble-activation training threshold but NOT toward the user-facing
     // "Settled bets / win rate / ROI" honesty banner. Source of truth:
     // live-monitor/sportsbetting_lib/backtest_runner.py + sports_value_analyze_cli.php.
+    //
+    // Aggregate across ALL finished runs so an operator running multiple sport-
+    // scoped backtests (e.g. NBA 2023, then NHL 2024) sees the union counted —
+    // not just the most recent run's contribution. Assumes runs use compatible
+    // devig methodology, which is true today since the CLI wrapper calls the
+    // same sports_value_analyze_run() as production.
     $synthN = 0;
     $synthLatestRun = '';
     $sr = $sports_mysqli->query("SELECT run_id FROM lm_sports_backtest_runs WHERE finished_at IS NOT NULL ORDER BY finished_at DESC LIMIT 1");
     if ($sr && ($srow = $sr->fetch_assoc())) {
         $synthLatestRun = $srow['run_id'];
     }
-    if ($synthLatestRun !== '') {
-        $sqLR = $sports_mysqli->real_escape_string($synthLatestRun);
-        $sq = $sports_mysqli->query("SELECT COUNT(*) AS c FROM lm_sports_synthetic_bets WHERE backtest_run_id='" . $sqLR . "' AND actual_outcome IN ('win','loss','push')");
-        if ($sq && ($srow2 = $sq->fetch_assoc())) {
-            $synthN = intval($srow2['c']);
-        }
+    $sq = $sports_mysqli->query(
+        "SELECT COUNT(*) AS c FROM lm_sports_synthetic_bets "
+        . "WHERE backtest_run_id IN (SELECT run_id FROM lm_sports_backtest_runs WHERE finished_at IS NOT NULL) "
+        . "AND actual_outcome IN ('win','loss','push')"
+    );
+    if ($sq && ($srow2 = $sq->fetch_assoc())) {
+        $synthN = intval($srow2['c']);
     }
     $trainingPool = $settled + $synthN;
     $trained = ($trainN >= $minTrain) || ($predN >= 50 && $trainingPool >= $minTrain);

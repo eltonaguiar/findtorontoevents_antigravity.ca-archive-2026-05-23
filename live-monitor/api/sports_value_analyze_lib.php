@@ -204,13 +204,33 @@ function sports_value_truep_pinnacle($outList, $nOut) {
  *                                 are skipped (synthetic rows are scoped per backtest_run_id).
  * @param string $extraInsertCols  Optional comma-prefixed column list appended to the INSERT
  *                                 (e.g. ", as_of, is_synthetic, backtest_run_id").
+ *                                 SECURITY: this fragment is interpolated into the INSERT
+ *                                 verbatim. Callers MUST whitelist column names themselves.
+ *                                 Today's only caller (sports_value_analyze_cli.php) passes
+ *                                 a fixed string. Do NOT route user input here.
  * @param string $extraInsertVals  Optional comma-prefixed values list matching $extraInsertCols.
+ *                                 SECURITY: same warning as $extraInsertCols. The CLI wrapper
+ *                                 escapes its inputs via real_escape_string before passing.
  * @return array
  */
 function sports_value_analyze_run($mysqli, $bankroll, $min_ev_pct, $sport_filter = '',
                                   $asOfStr = '', $oddsTable = 'lm_sports_odds',
                                   $valueBetsTable = 'lm_sports_value_bets',
                                   $extraInsertCols = '', $extraInsertVals = '') {
+    // Defense-in-depth: $oddsTable and $valueBetsTable are interpolated into raw SQL,
+    // so the only acceptable values are the two pairs we know about. The CLI wrapper
+    // is operator-controlled, but a typo or future caller mistake should not be able
+    // to point the analyzer at arbitrary tables.
+    $allowedOddsTables = array('lm_sports_odds', 'lm_sports_odds_historical');
+    $allowedBetsTables = array('lm_sports_value_bets', 'lm_sports_synthetic_bets');
+    if (!in_array($oddsTable, $allowedOddsTables, true) ||
+        !in_array($valueBetsTable, $allowedBetsTables, true)) {
+        return array(
+            'inserted' => 0, 'buckets' => 0, 'expired' => 0, 'active_count' => 0, 'top' => array(),
+            'error' => 'disallowed_table_name',
+            'odds_table_seen' => $oddsTable, 'bets_table_seen' => $valueBetsTable,
+        );
+    }
     $result = array(
         'inserted' => 0,
         'buckets' => 0,

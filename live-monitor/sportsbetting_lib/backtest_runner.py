@@ -278,6 +278,9 @@ def emit_odds_inserts(rows: List[Dict[str, Any]], out_fh, batch_size: int = 200)
             _sql_num(price),
             _sql_num(r.get('outcome_point')),
             _sql_str(r.get('snapshot_kind', 'close')),
+            # Load-bearing: _normalize_commence("") returns the 1970 epoch literal,
+            # so we MUST pass None when snapshot_at is missing — do not "simplify"
+            # this branch into _normalize_commence(r.get('snapshot_at', '')).
             _sql_str(_normalize_commence(r.get('snapshot_at', '')) if r.get('snapshot_at') else None),
             _sql_str(r.get('source', 'oddsharvester')),
         )
@@ -342,9 +345,10 @@ def emit_grading_sql(run_id: str, results: Dict[str, Dict[str, Any]], out_fh) ->
 
 def build_event_manifest(odds_rows: List[Dict[str, Any]],
                          results_by_eid: Dict[str, Dict[str, Any]],
-                         require_results: bool) -> List[Dict[str, Any]]:
-    '''Pick one (event_id, as_of) pair per event: as-of = commence_time - 1 hour
-    so the analyzer sees the event as upcoming.'''
+                         require_results: bool,
+                         as_of_offset_hours: float = 1.0) -> List[Dict[str, Any]]:
+    '''Pick one (event_id, as_of) pair per event: as-of = commence_time minus
+    as_of_offset_hours so the analyzer sees the event as upcoming.'''
     by_eid: Dict[str, Dict[str, Any]] = {}
     for r in odds_rows:
         eid = r['event_id']
@@ -357,7 +361,7 @@ def build_event_manifest(odds_rows: List[Dict[str, Any]],
             commence_dt = datetime.datetime.strptime(commence_str, '%Y-%m-%d %H:%M:%S')
         except ValueError:
             continue
-        as_of = commence_dt - datetime.timedelta(hours=1)
+        as_of = commence_dt - datetime.timedelta(hours=as_of_offset_hours)
         by_eid[eid] = {
             'event_id': eid,
             'sport': r.get('sport', ''),
@@ -374,25 +378,35 @@ def emit_shell_script(run_id: str, manifest: List[Dict[str, Any]],
     out_fh.write(f'# backtest run: {run_id}\n')
     out_fh.write(f'# events: {len(manifest)}\n')
     out_fh.write('# Run AFTER applying the corresponding .sql file to the DB.\n')
+    out_fh.write('#\n')
+    out_fh.write('# IDEMPOTENCY: lm_sports_synthetic_bets has UNIQUE KEY\n')
+    out_fh.write('#   (backtest_run_id, event_id, market, outcome_name, best_book_key)\n')
+    out_fh.write('# so re-running this script with the same RUN_ID will not duplicate rows;\n')
+    out_fh.write('# the analyzer will INSERT and the DB will skip dup-key collisions silently.\n')
+    out_fh.write('# To start fresh, first:\n')
+    out_fh.write(f'#   DELETE FROM lm_sports_synthetic_bets WHERE backtest_run_id=\'{run_id}\';\n')
     out_fh.write('set -u  # do not -e: a single CLI failure should not abort the run\n')
     out_fh.write('PHP_BIN="${PHP_BIN:-' + php_bin + '}"\n')
     out_fh.write('CLI="${CLI:-' + cli_path + '}"\n')
     out_fh.write(f'RUN_ID="{run_id}"\n')
     out_fh.write(f'BANKROLL={bankroll}\n')
     out_fh.write(f'MIN_EV={min_ev}\n')
+    out_fh.write(f'LOG="${{LOG:-{run_id}.cli.log}}"\n')
     out_fh.write('OK=0\nERR=0\n')
-    out_fh.write('echo "[backtest] starting run $RUN_ID with ' + str(len(manifest)) + ' events"\n')
+    out_fh.write(': > "$LOG"  # truncate prior log\n')
+    out_fh.write('echo "[backtest] starting run $RUN_ID with ' + str(len(manifest)) + ' events; per-CLI output -> $LOG"\n')
     for i, m in enumerate(manifest, 1):
         sport = m.get('sport', '')
         sport_arg = f' --sport "{sport}"' if sport else ''
         out_fh.write(
+            f'echo "--- event {i}/{len(manifest)} as_of={m["as_of"]} sport={sport} ---" >>"$LOG"; '
             f'"$PHP_BIN" "$CLI" --as-of "{m["as_of"]}" --run-id "$RUN_ID"'
-            f'{sport_arg} --bankroll $BANKROLL --min-ev $MIN_EV >/dev/null 2>&1'
+            f'{sport_arg} --bankroll $BANKROLL --min-ev $MIN_EV >>"$LOG" 2>&1'
             f' && OK=$((OK+1)) || ERR=$((ERR+1))\n'
         )
         if i % 100 == 0:
             out_fh.write(f'echo "[backtest] processed {i}/{len(manifest)} (ok=$OK err=$ERR)"\n')
-    out_fh.write('echo "[backtest] CLI loop done: ok=$OK err=$ERR"\n')
+    out_fh.write('echo "[backtest] CLI loop done: ok=$OK err=$ERR (full output in $LOG)"\n')
     out_fh.write('echo "[backtest] now run grading SQL: '
                  + os.path.basename(sql_for_grading) + '"\n')
 
@@ -416,8 +430,13 @@ def main() -> int:
     parser.add_argument('--min-ev', type=float, default=1.5)
     parser.add_argument('--php-bin', default='php')
     parser.add_argument('--cli-path', default='live-monitor/api/sports_value_analyze_cli.php')
-    parser.add_argument('--require-results', action='store_true', default=True,
-                        help='Skip events without a matching result row (default True).')
+    parser.add_argument('--require-results',
+                        action=argparse.BooleanOptionalAction,
+                        default=True,
+                        help='Skip events without a matching result row. Pass --no-require-results to keep them.')
+    parser.add_argument('--as-of-offset-hours', type=float, default=1.0,
+                        help='Hours before commence_time used as the analyzer "as_of" instant. '
+                             'Defaults to 1.0; raise for sports where lines lock earlier (NFL: 3-6h).')
     args = parser.parse_args()
 
     if not args.odds_json:
@@ -453,8 +472,9 @@ def main() -> int:
     results = collect_result_rows(results_payloads)
     print(f'[load] result rows: {len(results)}')
 
-    manifest = build_event_manifest(odds_rows, results, args.require_results)
-    print(f'[plan] events to backtest: {len(manifest)}')
+    manifest = build_event_manifest(odds_rows, results, args.require_results,
+                                    as_of_offset_hours=args.as_of_offset_hours)
+    print(f'[plan] events to backtest: {len(manifest)} (as_of offset={args.as_of_offset_hours}h)')
 
     if not manifest:
         print('ERROR: no events with both odds and results in window', file=sys.stderr)
@@ -478,9 +498,16 @@ def main() -> int:
         fh.write(f'-- Backtest run {run_id}\n')
         fh.write(f'-- Generated: {datetime.datetime.utcnow().isoformat()}Z\n')
         fh.write(f'-- Odds rows: {len(odds_rows)}, events: {len(manifest)}\n\n')
+        # Normalize sports list to the canonical odds-table keys (basketball_nba etc.)
+        # so a DBA joining lm_sports_backtest_runs.sports against
+        # lm_sports_synthetic_bets.sport sees consistent values.
+        if args.sports.strip():
+            sports_canonical = ','.join(_norm_sport(s) for s in args.sports.split(',') if s.strip())
+        else:
+            sports_canonical = 'all'
         fh.write(
             'INSERT IGNORE INTO `lm_sports_backtest_runs` (run_id, sports, start_date, end_date, notes) '
-            f"VALUES ({_sql_str(run_id)}, {_sql_str(args.sports or 'all')}, "
+            f"VALUES ({_sql_str(run_id)}, {_sql_str(sports_canonical)}, "
             f"{_sql_str(args.start_date or '1970-01-01')}, "
             f"{_sql_str(args.end_date or '2099-12-31')}, "
             f"'auto');\n\n"
