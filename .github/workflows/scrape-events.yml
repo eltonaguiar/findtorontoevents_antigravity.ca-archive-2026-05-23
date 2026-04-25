@@ -47,6 +47,9 @@ jobs:
           EVENTS_UPDATE_SOURCE: github_actions
         run: python tools/scrape_and_sync_events.py --sync
 
+      - name: Apply manual event overrides
+        run: python add_missing_events.py
+
       - name: Verify next/events.json is in sync with events.json
         run: |
           python -c "

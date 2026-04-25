@@ -39,6 +39,8 @@ EVENTBRITE_DATING_URLS = [
     "https://www.eventbrite.ca/d/canada--toronto/singles--events/",
     "https://www.eventbrite.ca/d/canada--toronto/speed-dating--events/",
     "https://www.eventbrite.ca/d/canada--toronto/social-mixer--events/",
+    "https://www.eventbrite.ca/d/canada--toronto/dating/",
+    "https://www.eventbrite.ca/d/canada--toronto/singles/",
 ]
 
 # 25dates.com — popular Toronto speed-dating company
