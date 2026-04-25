@@ -46,6 +46,8 @@ try:
     from .dating_events_scraper import DatingEventsScraper
     # Fatsoma Toronto dating events
     from .fatsoma_scraper import FatsomaScraper
+    # Thursday dating events
+    from .thursday_scraper import GetThursdayScraper
     # Manually curated on-demand / TBD experiences (222, Timeleft, ...)
     from .manual_curated_scraper import ManualCuratedScraper
     # Additional high-volume sources (Songkick, Mirvish, RA, Zoo, Luma, Major Festivals)
@@ -158,6 +160,9 @@ class UnifiedTorontoScraper:
 
             # Fatsoma Toronto dating events (global platform, filtered to Toronto)
             FatsomaScraper(),
+
+            # Thursday dating events (getthursday.com/toronto/)
+            GetThursdayScraper(),
 
             # Manually curated (on-demand / TBD experiences like 222, Timeleft)
             ManualCuratedScraper(),
