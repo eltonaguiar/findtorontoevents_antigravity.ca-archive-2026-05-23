@@ -191,9 +191,26 @@ function sports_value_truep_pinnacle($outList, $nOut) {
 
 /**
  * @param resource $mysqli
+ * @param float $bankroll
+ * @param float $min_ev_pct
+ * @param string $sport_filter
+ * @param string $asOfStr  Empty (default) = production: use NOW() and wall-clock detected_at.
+ *                         Non-empty (e.g. '2024-03-15 18:00:00') = backtest: time-travel
+ *                         the analyzer so commence_time comparisons + detected_at use this
+ *                         instant. Used by sports_value_analyze_cli.php for retro-runs.
+ * @param string $oddsTable        Default 'lm_sports_odds'. Backtest passes 'lm_sports_odds_historical'.
+ * @param string $valueBetsTable   Default 'lm_sports_value_bets'. Backtest passes 'lm_sports_synthetic_bets'.
+ *                                 When non-default, the expiry sweep + active_count/top queries
+ *                                 are skipped (synthetic rows are scoped per backtest_run_id).
+ * @param string $extraInsertCols  Optional comma-prefixed column list appended to the INSERT
+ *                                 (e.g. ", as_of, is_synthetic, backtest_run_id").
+ * @param string $extraInsertVals  Optional comma-prefixed values list matching $extraInsertCols.
  * @return array
  */
-function sports_value_analyze_run($mysqli, $bankroll, $min_ev_pct, $sport_filter = '') {
+function sports_value_analyze_run($mysqli, $bankroll, $min_ev_pct, $sport_filter = '',
+                                  $asOfStr = '', $oddsTable = 'lm_sports_odds',
+                                  $valueBetsTable = 'lm_sports_value_bets',
+                                  $extraInsertCols = '', $extraInsertVals = '') {
     $result = array(
         'inserted' => 0,
         'buckets' => 0,
@@ -209,21 +226,31 @@ function sports_value_analyze_run($mysqli, $bankroll, $min_ev_pct, $sport_filter
     }
     $sfEsc = ($sport_filter !== '') ? $mysqli->real_escape_string($sport_filter) : '';
 
-    // Expire stale active rows whose game already started (past commence_time),
-    // AND wipe current future-game active rows so fresh insert can repopulate.
-    // Without the past-check, rows from prior refreshes stay "active" forever
-    // once commence_time passes, polluting value_bets_found and top_bets.
-    if ($sport_filter !== '') {
-        // Sport-scoped expiry: only touch rows for this sport so other sports' active bets are unaffected.
-        $mysqli->query("UPDATE lm_sports_value_bets SET status='expired' WHERE status='active' AND sport LIKE '%" . $sfEsc . "%' AND commence_time < NOW()");
-        $result['expired'] = $mysqli->affected_rows;
-        $mysqli->query("UPDATE lm_sports_value_bets SET status='expired' WHERE status='active' AND sport LIKE '%" . $sfEsc . "%' AND commence_time >= NOW()");
-        $result['expired'] += $mysqli->affected_rows;
-    } else {
-        $mysqli->query("UPDATE lm_sports_value_bets SET status='expired' WHERE status='active' AND commence_time < NOW()");
-        $result['expired'] = $mysqli->affected_rows;
-        $mysqli->query("UPDATE lm_sports_value_bets SET status='expired' WHERE status='active' AND commence_time >= NOW()");
-        $result['expired'] += $mysqli->affected_rows;
+    // Time-travel anchor: in production $asOfStr is empty -> use SQL NOW().
+    // In backtest mode, substitute a quoted literal so commence_time comparisons
+    // act as if the run is happening at $asOfStr.
+    $asOfSql = ($asOfStr === '') ? 'NOW()' : ("'" . $mysqli->real_escape_string($asOfStr) . "'");
+    $isBacktest = ($valueBetsTable !== 'lm_sports_value_bets');
+
+    // Skip expiry sweep entirely in backtest mode: synthetic rows are scoped
+    // per backtest_run_id and never aged out.
+    if (!$isBacktest) {
+        // Expire stale active rows whose game already started (past commence_time),
+        // AND wipe current future-game active rows so fresh insert can repopulate.
+        // Without the past-check, rows from prior refreshes stay "active" forever
+        // once commence_time passes, polluting value_bets_found and top_bets.
+        if ($sport_filter !== '') {
+            // Sport-scoped expiry: only touch rows for this sport so other sports' active bets are unaffected.
+            $mysqli->query("UPDATE " . $valueBetsTable . " SET status='expired' WHERE status='active' AND sport LIKE '%" . $sfEsc . "%' AND commence_time < " . $asOfSql);
+            $result['expired'] = $mysqli->affected_rows;
+            $mysqli->query("UPDATE " . $valueBetsTable . " SET status='expired' WHERE status='active' AND sport LIKE '%" . $sfEsc . "%' AND commence_time >= " . $asOfSql);
+            $result['expired'] += $mysqli->affected_rows;
+        } else {
+            $mysqli->query("UPDATE " . $valueBetsTable . " SET status='expired' WHERE status='active' AND commence_time < " . $asOfSql);
+            $result['expired'] = $mysqli->affected_rows;
+            $mysqli->query("UPDATE " . $valueBetsTable . " SET status='expired' WHERE status='active' AND commence_time >= " . $asOfSql);
+            $result['expired'] += $mysqli->affected_rows;
+        }
     }
 
     $sportWhere = '';
@@ -232,7 +259,7 @@ function sports_value_analyze_run($mysqli, $bankroll, $min_ev_pct, $sport_filter
     }
     $q = $mysqli->query(
         "SELECT id, sport, event_id, home_team, away_team, commence_time, bookmaker, bookmaker_key, market, outcome_name, outcome_price, outcome_point "
-        . "FROM lm_sports_odds WHERE commence_time >= NOW() AND commence_time < DATE_ADD(NOW(), INTERVAL 14 DAY)" . $sportWhere . " ORDER BY id DESC"
+        . "FROM " . $oddsTable . " WHERE commence_time >= " . $asOfSql . " AND commence_time < DATE_ADD(" . $asOfSql . ", INTERVAL 14 DAY)" . $sportWhere . " ORDER BY id DESC"
     );
     $dedupe = array();
     if ($q) {
@@ -293,7 +320,9 @@ function sports_value_analyze_run($mysqli, $bankroll, $min_ev_pct, $sport_filter
     }
 
     $bucketKeys = array_keys($buckets);
-    $detected = date('Y-m-d H:i:s');
+    // In backtest mode anchor detected_at to the as-of instant so synthetic rows
+    // reflect the simulated moment, not wall-clock at runner execution.
+    $detected = ($asOfStr !== '') ? $asOfStr : date('Y-m-d H:i:s');
     for ($bi = 0; $bi < count($bucketKeys); $bi++) {
         $bkey = $bucketKeys[$bi];
         $bucket = $buckets[$bkey];
@@ -406,7 +435,9 @@ function sports_value_analyze_run($mysqli, $bankroll, $min_ev_pct, $sport_filter
                 }
 
                 $eidEsc = $mysqli->real_escape_string($bucket['event_id']);
-                $ins = "INSERT INTO lm_sports_value_bets (event_id, sport, home_team, away_team, commence_time, market, bet_type, outcome_name, best_book, best_book_key, best_odds, consensus_implied_prob, true_prob, edge_pct, ev_pct, kelly_fraction, kelly_bet, all_odds, detected_at, status) VALUES ('"
+                $statusCol = $isBacktest ? '' : ', status';
+                $statusVal = $isBacktest ? '' : ",'active'";
+                $ins = "INSERT INTO " . $valueBetsTable . " (event_id, sport, home_team, away_team, commence_time, market, bet_type, outcome_name, best_book, best_book_key, best_odds, consensus_implied_prob, true_prob, edge_pct, ev_pct, kelly_fraction, kelly_bet, all_odds, detected_at" . $statusCol . $extraInsertCols . ") VALUES ('"
                     . $eidEsc . "','"
                     . $mysqli->real_escape_string($bucket['sport']) . "','"
                     . $mysqli->real_escape_string($bucket['home_team']) . "','"
@@ -425,7 +456,7 @@ function sports_value_analyze_run($mysqli, $bankroll, $min_ev_pct, $sport_filter
                     . round($kfrac, 4) . ","
                     . round($kbet, 2) . ",'"
                     . $mysqli->real_escape_string($allJson) . "','"
-                    . $mysqli->real_escape_string($detected) . "','active')";
+                    . $mysqli->real_escape_string($detected) . "'" . $statusVal . $extraInsertVals . ")";
                 if ($mysqli->query($ins)) {
                     $result['inserted']++;
                 }
@@ -433,22 +464,25 @@ function sports_value_analyze_run($mysqli, $bankroll, $min_ev_pct, $sport_filter
         }
     }
 
-    $nr = $mysqli->query("SELECT COUNT(*) AS c FROM lm_sports_value_bets WHERE status = 'active'");
-    if ($nr && ($row = $nr->fetch_assoc())) {
-        $result['active_count'] = intval($row['c']);
-    }
+    // Skip status-based summary in backtest mode (synthetic table has no `status` col).
+    if (!$isBacktest) {
+        $nr = $mysqli->query("SELECT COUNT(*) AS c FROM " . $valueBetsTable . " WHERE status = 'active'");
+        if ($nr && ($row = $nr->fetch_assoc())) {
+            $result['active_count'] = intval($row['c']);
+        }
 
-    $tr = $mysqli->query("SELECT event_id, sport, bet_type, best_book, best_odds, ev_pct FROM lm_sports_value_bets WHERE status = 'active' ORDER BY ev_pct DESC LIMIT 8");
-    if ($tr) {
-        while ($trow = $tr->fetch_assoc()) {
-            $result['top'][] = array(
-                'event_id' => $trow['event_id'],
-                'sport' => $trow['sport'],
-                'bet_type' => $trow['bet_type'],
-                'best_book' => $trow['best_book'],
-                'best_odds' => floatval($trow['best_odds']),
-                'ev_pct' => floatval($trow['ev_pct']),
-            );
+        $tr = $mysqli->query("SELECT event_id, sport, bet_type, best_book, best_odds, ev_pct FROM " . $valueBetsTable . " WHERE status = 'active' ORDER BY ev_pct DESC LIMIT 8");
+        if ($tr) {
+            while ($trow = $tr->fetch_assoc()) {
+                $result['top'][] = array(
+                    'event_id' => $trow['event_id'],
+                    'sport' => $trow['sport'],
+                    'bet_type' => $trow['bet_type'],
+                    'best_book' => $trow['best_book'],
+                    'best_odds' => floatval($trow['best_odds']),
+                    'ev_pct' => floatval($trow['ev_pct']),
+                );
+            }
         }
     }
 
