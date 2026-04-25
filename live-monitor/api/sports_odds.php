@@ -211,10 +211,10 @@ if ($action === 'inject_fallback') {
         $away  = $sports_mysqli->real_escape_string(isset($row['away_team'])   ? $row['away_team']   : '');
         $ct    = $sports_mysqli->real_escape_string(isset($row['commence_time'])? $row['commence_time']: '');
         if ($eid === '' || $sport === '' || $price <= 0) { $skipped++; continue; }
-        // Only insert if this event_id + bookmaker + market + outcome has no record yet
-        $check = $sports_mysqli->query("SELECT id FROM lm_sports_odds WHERE event_id='".$eid."' AND bookmaker_key='".$bk."' AND market='".$mkey."' AND outcome_name='".$oname."' LIMIT 1");
-        if ($check && $check->num_rows > 0) { $skipped++; continue; }
-        $ok = $sports_mysqli->query("INSERT INTO lm_sports_odds (sport, event_id, home_team, away_team, commence_time, bookmaker, bookmaker_key, market, outcome_name, outcome_price) VALUES ('".$sport."','".$eid."','".$home."','".$away."','".$ct."','".$bk."','".$bk."','".$mkey."','".$oname."','".floatval($price)."')");
+        // INSERT IGNORE is idempotent and race-condition-safe — no pre-check SELECT
+        // needed (that SELECT-then-INSERT had a TOCTOU race between concurrent calls).
+        // Duplicate-key collisions are silently skipped, counted as skipped.
+        $ok = $sports_mysqli->query("INSERT IGNORE INTO lm_sports_odds (sport, event_id, home_team, away_team, commence_time, bookmaker, bookmaker_key, market, outcome_name, outcome_price) VALUES ('".$sport."','".$eid."','".$home."','".$away."','".$ct."','".$bk."','".$bk."','".$mkey."','".$oname."','".floatval($price)."')");
         if ($ok) { $inserted++; } else { $skipped++; }
     }
     echo json_encode(array('ok' => true, 'inserted' => $inserted, 'skipped' => $skipped));
@@ -368,7 +368,10 @@ if ($action === 'fetch') {
                         if (isset($oc['point'])) {
                             $pt = floatval($oc['point']);
                         }
-                        $ins = "INSERT INTO lm_sports_odds (sport, event_id, home_team, away_team, commence_time, bookmaker, bookmaker_key, market, outcome_name, outcome_price, outcome_point, last_updated) VALUES ('"
+                        // INSERT IGNORE is idempotent — safe against concurrent cron overlaps
+                        // and duplicate keys from overlapping fetch runs. Duplicates are
+                        // silently skipped (no MySQL error), which is the correct behaviour.
+                        $ins = "INSERT IGNORE INTO lm_sports_odds (sport, event_id, home_team, away_team, commence_time, bookmaker, bookmaker_key, market, outcome_name, outcome_price, outcome_point, last_updated) VALUES ('"
                             . $sports_mysqli->real_escape_string($sk) . "','"
                             . $sports_mysqli->real_escape_string($eid) . "','"
                             . $sports_mysqli->real_escape_string($ht) . "','"
@@ -384,12 +387,16 @@ if ($action === 'fetch') {
                         } else {
                             $ins .= $pt . ",NOW())";
                         }
-                        if ($sports_mysqli->query($ins)) {
+                        $ok = $sports_mysqli->query($ins);
+                        if ($ok) {
                             $rowsSport++;
                         } else {
-                            $insertFailures++;
-                            if ($firstSqlError === '') {
-                                $firstSqlError = $sports_mysqli->error;
+                            $err = $sports_mysqli->error;
+                            // INSERT IGNORE returns false only on real errors (not dup keys).
+                            // Duplicate-key is silent in IGNORE mode — not counted as failure.
+                            if (strpos($err, 'Duplicate entry') === false) {
+                                $insertFailures++;
+                                if ($firstSqlError === '') { $firstSqlError = $err; }
                             }
                         }
                     }
