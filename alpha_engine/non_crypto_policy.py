@@ -380,15 +380,17 @@ NON_CRYPTO_TP_SL_CAPS: dict[str, tuple[float, float]] = {
     #   SL < 1% = 60% WR, +0.48% avg | SL 2-3% = 37% WR, -5.05% avg
     #   SL > 5% = 45% WR, -16.88% avg — catastrophic tail losses
     "crypto":    (0.050, 0.020),   # 5.0% TP, 2.0% SL — data shows 2% is the quality cliff
-    # 2026-04-19: WIDENED from (0.005, 0.004) to (0.0075, 0.005) — aligned with
-    # production_scanner.py TP_CAP_FOREX=0.0075 / SL_CAP_FOREX=0.005 and config.py
-    # CATEGORY_RISK forex TP=0.0075. Previous 0.5%/0.4% caps were the tightest of
-    # four conflicting cap locations and silently overrode the wider settings in
-    # those files, preventing picks from ever reaching TP.
-    "forex":     (0.0075, 0.005),  # 0.75% TP, 0.5% SL — aligned with production_scanner.py & config.py
-    # 2026-04-19: WIDENED from (0.005, 0.004). Forex daily ATR 0.3-0.8% means
-    # 0.5%/0.4% caps were triggering on noise, preventing picks from ever
-    # reaching TP. All three forex cap locations now aligned at 0.75%/0.5%.
+    # 2026-04-25: WIDENED from (0.0075, 0.005) to (0.015, 0.008) — second
+    # widening this month. The 2026-04-19 widening to 0.75%/0.5% wasn't enough:
+    # realised FX class shows PF=0.26, expectancy=-$0.99/trade across 1,558
+    # closed picks, with SL_HIT rate 44% vs TP_HIT 12% (3.7x more SLs than TPs).
+    # 0.5% SL sits AT the median daily FX ATR (0.3-0.8% per code comment) —
+    # essentially a noise filter, not a risk guard. Two-model Ollama Cloud
+    # consensus (gpt-oss:120b + qwen3-coder:480b) recommends 0.8% SL (above
+    # ATR ceiling) + 1.5% TP (1.875:1 R:R). All three forex cap locations
+    # updated together: production_scanner.py TP_CAP_FOREX/SL_CAP_FOREX and
+    # config.py CATEGORY_RISK forex. See updates/2026-04-25-forex-tpsl-review.md.
+    "forex":     (0.015, 0.008),   # 1.5% TP, 0.8% SL — 2-model consensus, see review doc
     "equity":    (0.080, 0.050),   # 8.0% TP, 5.0% SL
     "etf":       (0.050, 0.030),   # 5.0% TP, 3.0% SL
     "commodity": (0.030, 0.020),   # 3.0% TP, 2.0% SL (commodities move 1-3%/day)

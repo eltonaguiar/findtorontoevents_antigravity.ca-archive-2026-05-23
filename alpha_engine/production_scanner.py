@@ -970,21 +970,22 @@ BAD_SYMBOLS = {
 
 # TP cap: max allowed distance from entry (as a fraction)
 TP_CAP_CRYPTO = 0.15   # 15% max for crypto (hedge-fund risk cap)
-# 2026-04-17: WIDENED from 0.003 -> 0.0075 to align with config.py forex
-# CATEGORY_RISK widening (commit 64506fe56d). Copilot Bug #5 found three
-# conflicting forex caps: config.py (0.0075), non_crypto_policy.py (0.005),
-# production_scanner.py (0.003 - TIGHTEST, was overriding both above).
-# All three now aligned at 0.0075 max so the widening actually takes effect.
-# Forex daily ranges 0.3-0.8%, so 0.3% TP/0.2% SL was triggering on noise.
-TP_CAP_FOREX = 0.0075  # 0.75% max for forex (was 0.003 - silently overriding config widening)
+# 2026-04-25: WIDENED from 0.0075 -> 0.015. Realised FX class shows PF=0.26
+# expectancy=-$0.99/trade on 1558 closed picks; SL_HIT 44% vs TP_HIT 12%.
+# Previous 0.75% TP / 0.5% SL widening (2026-04-17/19) wasn't enough — SL at
+# 0.5% sits AT median daily FX ATR (0.3-0.8%), so stops trigger on routine
+# noise. Two-model Ollama Cloud consensus (gpt-oss:120b + qwen3-coder:480b)
+# recommends 1.5% TP / 0.8% SL. All three forex cap locations updated
+# together: non_crypto_policy.py NON_CRYPTO_TP_SL_CAPS["forex"] and config.py
+# CATEGORY_RISK forex. See updates/2026-04-25-forex-tpsl-review.md.
+TP_CAP_FOREX = 0.015   # 1.5% max for forex (was 0.0075 — see review doc)
 TP_CAP_COMMODITY = 0.12  # 12% max for commodities (wider than forex)
 TP_CAP_EQUITY = 0.10  # 10% max for stocks/ETF (swing-style picks)
 
 # SL cap: max allowed SL distance from entry (as a fraction)
 SL_CAP_CRYPTO = 0.10   # 10% max SL for crypto
-# 2026-04-17: WIDENED from 0.002 -> 0.005 to align with config.py forex SL.
-# Same Copilot Bug #5 — see TP_CAP_FOREX comment above.
-SL_CAP_FOREX = 0.005   # 0.5% max SL for forex
+# 2026-04-25: WIDENED from 0.005 -> 0.008. See TP_CAP_FOREX comment above.
+SL_CAP_FOREX = 0.008   # 0.8% max SL for forex (was 0.005 — see review doc)
 SL_CAP_COMMODITY = 0.08
 SL_CAP_EQUITY = 0.07
 
