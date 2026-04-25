@@ -126,7 +126,7 @@ AUDIT DASHBOARD: tracks all picks, monitors TP/SL resolution, computes performan
         <tr><td>PROVEN</td><td>50+ closed trades, WR ≥ 50%, PF ≥ 1.0, documented forward results.</td><td>0.8−1.0x</td></tr>
         <tr><td>PROBATION</td><td>Documented poor performance: broken risk mgmt, consistently losing, or system errors.</td><td>0.10−0.15x</td></tr>
         <tr><td>DEMOTED</td><td>Strategy works on some assets but fails on others (asset-specific demotion).</td><td>0.25x</td></tr>
-        <tr><td>Killed</td><td>Auto-kill when criteria met (see below). 20 of 79 systems are grade F.</td><td>0x (disabled)</td></tr>
+        <tr><td>Killed</td><td>Auto-kill when criteria met (see below). 19 of 78 systems are grade F.</td><td>0x (disabled)</td></tr>
       </tbody></table>
 
       <h3>Kill Criteria (Mercury AI Recommended)</h3>
@@ -138,7 +138,7 @@ AUDIT DASHBOARD: tracks all picks, monitors TP/SL resolution, computes performan
         <br>• <b>Max Drawdown &gt; 30%</b> on $100 position sizing — unacceptable risk
         <br>• <b>No trades generated</b> in 14+ days — dormant/broken system
         <br>• <b>3 consecutive losing months</b> — persistent underperformance
-        <br><br>⚠️ <b>Current status:</b> Kill mechanism is NOT yet implemented. 20/79 grade-F systems remain active, generating noise and diluting signal quality.
+        <br><br>⚠️ <b>Current status:</b> Kill mechanism is NOT yet implemented. 19/78 grade-F systems remain active, generating noise and diluting signal quality.
       </div>
     </div></div>
 <div id="s1">
@@ -165,7 +165,7 @@ AUDIT DASHBOARD: tracks all picks, monitors TP/SL resolution, computes performan
     </div></div>
 <div id="s2">
     <div class="section">
-      <h2>2. System-by-System Breakdown (79 crypto systems with data)</h2>
+      <h2>2. System-by-System Breakdown (78 crypto systems with data)</h2>
       <p class="dim">Grade: A = proven profitable (WR≥55, PF≥1.5, 20+ trades), B = positive edge, C = marginal, D = insufficient data, F = unprofitable</p>
       <div class="table-wrap">
       <table><thead><tr>
@@ -194,7 +194,7 @@ AUDIT DASHBOARD: tracks all picks, monitors TP/SL resolution, computes performan
           <td class="num" style="color:#22c55e">2.55</td>
           <td class="num" style="color:#22c55e">+1.16%</td>
           <td class="num">+3.3%</td>
-          <td class="num">-1.8%</td>
+          <td class="num">-1.9%</td>
         </tr><tr>
           <td><b>baby strats forward</b><br><span class="dim" style="font-size:11px">Baby Strategies Forward Test. Large collection (~2,700 trades) of simple strategy variants being forward-tested. WARNING</span></td>
           <td style="text-align:center;color:#f59e0b;font-weight:700;font-size:18px">C</td>
@@ -892,6 +892,18 @@ AUDIT DASHBOARD: tracks all picks, monitors TP/SL resolution, computes performan
           <td class="num">+3.1%</td>
           <td class="num">-2.1%</td>
         </tr><tr>
+          <td><b>quan engine</b><br><span class="dim" style="font-size:11px">QuanEngine Prop Firm. Quant strategies designed for prop firm challenges - strict risk management, max drawdown limits.</span></td>
+          <td style="text-align:center;color:#888;font-weight:700;font-size:18px">F</td>
+          <td class="num">7</td>
+          <td class="num">1</td>
+          <td class="num">0</td><td class="num">1</td>
+          <td class="num" style="color:#ef4444">0.0%</td>
+          <td class="num" style="color:#ef4444">-1.00%</td>
+          <td class="num" style="color:#ef4444">0.00</td>
+          <td class="num" style="color:#ef4444">-1.00%</td>
+          <td class="num">+0.0%</td>
+          <td class="num">-1.0%</td>
+        </tr><tr>
           <td><b>proven strategies</b><br><span class="dim" style="font-size:11px">No description available</span></td>
           <td style="text-align:center;color:#ef4444;font-weight:700;font-size:18px">D</td>
           <td class="num">0</td>
@@ -1047,6 +1059,18 @@ AUDIT DASHBOARD: tracks all picks, monitors TP/SL resolution, computes performan
           <td class="num" style="color:#ef4444">-2.88%</td>
           <td class="num">+1.4%</td>
           <td class="num">-3.3%</td>
+        </tr><tr>
+          <td><b>rapid fire</b><br><span class="dim" style="font-size:11px">Rapid Fire 1h Scanner (NOW.py). High-frequency crypto scanner on 1h timeframe. WARNING: High-frequency noise, limited pr</span></td>
+          <td style="text-align:center;color:#f59e0b;font-weight:700;font-size:18px">C</td>
+          <td class="num">0</td>
+          <td class="num">680</td>
+          <td class="num">79</td><td class="num">138</td>
+          <td class="num" style="color:#ef4444">36.1%</td>
+          <td class="num" style="color:#ef4444">-54.77%</td>
+          <td class="num" style="color:#ef4444">0.83</td>
+          <td class="num" style="color:#ef4444">-0.25%</td>
+          <td class="num">+3.4%</td>
+          <td class="num">-2.4%</td>
         </tr><tr>
           <td><b>copy trader highscore</b><br><span class="dim" style="font-size:11px">No description available</span></td>
           <td style="text-align:center;color:#ef4444;font-weight:700;font-size:18px">D</td>
@@ -1236,10 +1260,10 @@ AUDIT DASHBOARD: tracks all picks, monitors TP/SL resolution, computes performan
           <td class="num" style="color:#22c55e">+0.48%</td>
           <td class="num">None:1</td>
         </tr><tr>
-          <td><b>drawdown_recovery_rsi_xrp</b></td>
+          <td><b>strong consensus (ml_crypto_pred, quan_e</b></td>
           <td class="num">1</td>
           <td class="num">LONG:1</td>
-          <td class="num" style="font-size:11px">XRP</td>
+          <td class="num" style="font-size:11px">BNB</td>
           <td class="num">n/a</td>
           <td class="num" style="color:#22c55e">57.1%</td>
           <td class="num">7</td>
@@ -1739,6 +1763,17 @@ health_multiplier: healthy=1.0, degrading=0.7, other=0.5
               <td class="dim" style="font-size:11px">drawdown_recovery_rsi_xrp</td>
               <td class="dim" style="font-size:11px">battleground</td>
             </tr><tr>
+              <td>LTC</td>
+              <td style="color:#22c55e">LONG</td>
+              <td class="num">56.33000183</td><td class="num">56.63535881</td><td class="num">56.17732334</td>
+              <td class="num" style="color:#ef4444">-0.02%</td>
+              <td class="num">1h</td>
+              <td class="num">0.66</td><td class="num">2.0</td>
+              <td class="num" style="color:#ef4444">46%</td>
+              <td class="num">3</td>
+              <td class="dim" style="font-size:11px">quan_engine</td>
+              <td class="dim" style="font-size:11px">quan_engine</td>
+            </tr><tr>
               <td>SUI</td>
               <td style="color:#22c55e">LONG</td>
               <td class="num">0.9433</td><td class="num">0.990465</td><td class="num">0.9102845</td>
@@ -1801,7 +1836,7 @@ health_multiplier: healthy=1.0, degrading=0.7, other=0.5
               <td class="num">10h</td>
               <td class="num">0.50</td><td class="num">1.5</td>
               <td class="num" style="color:#22c55e">54%</td>
-              <td class="num">2</td>
+              <td class="num">1</td>
               <td class="dim" style="font-size:11px">ml_enhanced_STRKUSDT</td>
               <td class="dim" style="font-size:11px">alpha_engine</td>
             </tr><tr>
@@ -1868,6 +1903,17 @@ health_multiplier: healthy=1.0, degrading=0.7, other=0.5
               <td class="dim" style="font-size:11px">drawdown_recovery_rsi_xrp</td>
               <td class="dim" style="font-size:11px">battleground</td>
             </tr><tr>
+              <td>LTC</td>
+              <td style="color:#22c55e">LONG</td>
+              <td class="num">56.33000183</td><td class="num">56.63535881</td><td class="num">56.17732334</td>
+              <td class="num" style="color:#ef4444">-0.02%</td>
+              <td class="num">1h</td>
+              <td class="num">0.66</td><td class="num">2.0</td>
+              <td class="num" style="color:#ef4444">46%</td>
+              <td class="num">3</td>
+              <td class="dim" style="font-size:11px">quan_engine</td>
+              <td class="dim" style="font-size:11px">quan_engine</td>
+            </tr><tr>
               <td>SUI</td>
               <td style="color:#22c55e">LONG</td>
               <td class="num">0.9433</td><td class="num">0.990465</td><td class="num">0.9102845</td>
@@ -1930,7 +1976,7 @@ health_multiplier: healthy=1.0, degrading=0.7, other=0.5
               <td class="num">10h</td>
               <td class="num">0.50</td><td class="num">1.5</td>
               <td class="num" style="color:#22c55e">54%</td>
-              <td class="num">2</td>
+              <td class="num">1</td>
               <td class="dim" style="font-size:11px">ml_enhanced_STRKUSDT</td>
               <td class="dim" style="font-size:11px">alpha_engine</td>
             </tr><tr>
@@ -2459,7 +2505,7 @@ Key change: FWD WR weight increased from 0.25→0.30, R:R removed, trust tier ad
               <td class="dim" style="font-size:11px">super signal (super) via </td>
               <td class="dim" style="font-size:11px">super_signals</td>
             </tr><tr>
-              <td>XRP-USD</td>
+              <td>LTC</td>
               <td style="color:#22c55e">LONG</td>
               <td class="num">1.4337</td><td class="num">1.4695425</td><td class="num">1.4121945</td>
               <td class="num" style="color:#ef4444">-0.16%</td>
