@@ -1,17 +1,84 @@
-"""Mirror of dashboard passesHighConvictionPick v3 — keep aligned with hc_filter.js."""
+"""Mirror of dashboard passesHighConvictionPick v3 — keep aligned with hc_filter.js.
+
+These tests are intentionally isolated from `config/hc_gate_params.json`. They
+encode the v4.2 hybrid contract (per-asset-class FWD WR + Score floors derived
+from the 3,500-pick analysis on 2026-04-14). When the live config is bumped
+(e.g. v4.3 raising all floors to 70%), these tests should remain stable
+because the rule semantics they test — boundary inclusivity, gate ordering,
+class-specific thresholds — are independent of the threshold values themselves.
+
+The autouse fixture below pins `dashboard_hc_rules._PARAMS_CACHE` to v4.2
+values so the tests are deterministic regardless of what's in the live config.
+If you intentionally tighten/loosen the contract, update both the fixture
+defaults AND any boundary tests that read those defaults.
+"""
 
 import sys
 from pathlib import Path
+
+import pytest
 
 _ROOT = Path(__file__).resolve().parents[1]
 _TOOLS = _ROOT / "tools"
 if str(_TOOLS) not in sys.path:
     sys.path.insert(0, str(_TOOLS))
 
+import dashboard_hc_rules  # noqa: E402
 from dashboard_hc_rules import (  # noqa: E402
     filter_high_conviction_ordered,
     passes_high_conviction_pick,
 )
+
+
+# v4.2 hybrid contract — what these tests were originally written against.
+# Pinned here so config drift in production (v4.3+) doesn't break the suite.
+_TEST_PARAMS_V42 = {
+    "scoreAbsoluteFloor": 40,
+    "scoreCompoundFloor": 50,
+    "scoreCompoundTrustMin": 8,
+    "trustTierBlacklist": ["SANDBOX", "UNPROVEN", "PROBATION", "DEMOTED"],
+    "trustScoreMinCrypto": 4,
+    "trustScoreMinOther": 5,
+    "forwardTradesMin": 5,
+    "forwardWRMinPct": 55,
+    "forwardWRMinPctCrypto": 40,
+    "forwardWRMinPctEquity": 50,
+    "forwardWRMinPctForex": 55,
+    "scoreFloorCrypto": 45,
+    "scoreFloorEquity": 45,
+    "scoreFloorForex": 40,
+    "forexRelaxedWRMinPct": 50,
+    "confidenceMax": 0.90,
+    "confidenceFwdTradesMax": 20,
+    "confidenceExtremeMax": 0.95,
+    "confidenceExtremeFwdTradesMax": 30,
+    "confidenceLoBand": 0.85,
+    "confidenceHiBand": 0.95,
+    "confidenceLoBandFwdTradesMin": 30,
+    "longBlockedInBear": True,
+    "bearRegimes": ["bear", "trending_down", "crash", "distribution"],
+    "shortBlockedInBull": True,
+    "bullRegimes": ["bull", "trending_up", "strong_bull"],
+    "shortInBullRequiresProven": True,
+    "rejectWalkForwardFailing": True,
+    "independentGroupsMin": 3,
+    "tierSABypassIndependentConsensus": True,
+}
+
+
+@pytest.fixture(autouse=True)
+def _pin_v42_params(monkeypatch):
+    """Pin params to v4.2 contract for the duration of each test.
+
+    Inherits the live `signalGroups` from config (those don't affect
+    threshold tests) and overlays only the threshold-bearing keys.
+    """
+    live = dict(dashboard_hc_rules.get_hc_gate_params())
+    live.update(_TEST_PARAMS_V42)
+    monkeypatch.setattr(dashboard_hc_rules, "_PARAMS_CACHE", live, raising=False)
+    yield
+    # monkeypatch auto-restores on teardown; explicit reset for safety.
+    monkeypatch.setattr(dashboard_hc_rules, "_PARAMS_CACHE", None, raising=False)
 
 
 def _base(**kwargs):
