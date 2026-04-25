@@ -219,19 +219,60 @@ jobs:
         # all consumer scripts degrade gracefully if any import fails.
         python3 -m pip install --quiet --user -r requirements-sports-extra.txt || echo "Optional deps install partial-failure (non-blocking)"
 
-    - name: NFL fallback scraper (nflreadpy + ESPN, save-json only)
-      if: steps.extra_gate.outputs.run == 'true'
+    # NFL/NHL/CFL fallback scrapers run on EVERY refresh (5x/day) and inject
+    # into lm_sports_odds. They self-tag with `_fallback` suffix in
+    # bookmaker_key (nflreadpy_fallback, nhl_api_fallback, cfl_fallback) so
+    # downstream callers can distinguish from real-book lines. The previous
+    # extra_gate kept these preview-only and starved the funnel of devig
+    # candidates outside The Odds API rotation, which is the main cause of
+    # rare STRONG TAKEs.
+    - name: Install scraper deps for hot-path fallbacks
       continue-on-error: true
       run: |
-        echo "=== NFL fallback scrape (preview mode, no DB writes) ==="
-        python3 live-monitor/nfl_odds_scraper.py --save-json --min-ev 2.5 || echo "NFL scraper skipped"
+        python3 -m pip install --quiet --user nflreadpy nhl-api-py || echo "NFL/NHL helper installs partial-failure (non-blocking; scrapers degrade)"
 
-    - name: NHL enriched scraper (NHL Web API, save-json only)
-      if: steps.extra_gate.outputs.run == 'true'
+    - name: NFL fallback scraper (nflreadpy + ESPN, inject)
       continue-on-error: true
       run: |
-        echo "=== NHL enriched scrape (preview mode, no DB writes) ==="
-        python3 live-monitor/nhl_odds_scraper.py --save-json --min-ev 2.0 || echo "NHL enriched scraper skipped"
+        echo "=== NFL fallback scrape (inject mode) ==="
+        python3 live-monitor/nfl_odds_scraper.py --save-json --inject-api --min-ev 2.5 || echo "NFL scraper skipped"
+
+    - name: NHL enriched scraper (NHL Web API, inject)
+      continue-on-error: true
+      run: |
+        echo "=== NHL enriched scrape (inject mode) ==="
+        python3 live-monitor/nhl_odds_scraper.py --save-json --inject-api --min-ev 2.0 || echo "NHL enriched scraper skipped"
+
+    - name: CFL fallback scraper (ESPN, inject)
+      continue-on-error: true
+      run: |
+        echo "=== CFL fallback scrape (inject mode) ==="
+        echo "CFL season runs June-November. Outside that window, script exits 0 with an info message."
+        python3 live-monitor/cfl_odds_scraper.py --save-json --inject-api --min-ev 3.0 || echo "CFL scraper skipped"
+
+    # --- Playwright-based ON-licensed book scrapers ---------------------------
+    # OLG ProLine+ and Betway are JS-rendered SPAs (Next.js). urllib gets an
+    # empty page shell. We use headless Chromium via Playwright. Both run on
+    # every refresh because they are the de-vig anchors that make STRONG bets
+    # reachable. Each is continue-on-error so a failure never blocks picks.
+
+    - name: Install Playwright + Chromium
+      continue-on-error: true
+      run: |
+        python3 -m pip install --quiet --user playwright || echo "Playwright pip install failed (non-blocking)"
+        python3 -m playwright install --with-deps chromium || echo "Chromium install failed (non-blocking)"
+
+    - name: OLG ProLine+ scraper (Playwright, inject)
+      continue-on-error: true
+      run: |
+        echo "=== OLG ProLine+ scrape (Playwright, inject mode) ==="
+        python3 live-monitor/olg_prolineplus_scraper.py --save-json --inject-api || echo "OLG ProLine+ scraper skipped"
+
+    - name: Betway CA scraper (Playwright, inject, multi-sport)
+      continue-on-error: true
+      run: |
+        echo "=== Betway CA scrape (Playwright, inject mode) ==="
+        python3 live-monitor/betway_ca_scraper.py --save-json --inject-api --sports ice-hockey,basketball,american-football,baseball,soccer || echo "Betway scraper skipped"
 
     - name: sportsdataverse multi-sport history backfill (save-json only)
       if: steps.extra_gate.outputs.run == 'true'
@@ -247,20 +288,11 @@ jobs:
         echo "=== OddsHarvester CLV backfill (preview mode, no DB writes) ==="
         python3 live-monitor/oddsharvester_clv_backfill.py --save-json --preferred-book-only --days-back 7 || echo "OddsHarvester skipped"
 
-    - name: CFL fallback scraper (ESPN, save-json only)
-      if: steps.extra_gate.outputs.run == 'true'
-      continue-on-error: true
-      run: |
-        echo "=== CFL fallback scrape (preview mode, no DB writes) ==="
-        echo "CFL season runs June-November. Outside that window, script exits 0 with an info message."
-        echo "This unblocks Ontario's most-bet Canadian sport when OLG Proline+ has CFL lines."
-        python3 live-monitor/cfl_odds_scraper.py --save-json --min-ev 3.0 || echo "CFL scraper skipped"
-
     - name: OLG line comparison check (preview, no DB writes)
       if: steps.extra_gate.outputs.run == 'true'
       continue-on-error: true
       run: |
-        echo "=== OLG Proline+ line comparison ==="
+        echo "=== OLG Proline+ line comparison (audit only, separate from olg_prolineplus_scraper) ==="
         python3 live-monitor/olg_line_checker.py --save-json || echo "OLG line checker skipped"
 
     - name: Generate daily picks snapshot

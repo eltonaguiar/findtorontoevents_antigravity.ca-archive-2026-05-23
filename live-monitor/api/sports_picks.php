@@ -15,9 +15,9 @@ function sports_picks_key_ok($k) {
 
 function sports_ca_book($key) {
     $k = strtolower($key);
-    $ca = array('fanduel', 'draftkings', 'betmgm', 'betrivers', 'espnbet', 'ballybet', 'hardrockbet', 'pinnacle', 'coolbet', 'leovegas', 'thescorebet');
+    $ca = array('fanduel', 'draftkings', 'betmgm', 'betrivers', 'espnbet', 'ballybet', 'hardrockbet', 'pinnacle', 'coolbet', 'leovegas', 'thescorebet', 'thescore', 'betway', 'unibet', 'olg_prolineplus', 'olg', 'prolineplus');
     for ($i = 0; $i < count($ca); $i++) {
-        if ($ca[$i] === $k) {
+        if (strpos($k, $ca[$i]) !== false) {
             return true;
         }
     }
@@ -229,11 +229,9 @@ function sports_action_today($mysqli) {
         }
     }
 
-    // NBA/NHL live augmentation: lm_sports_daily_picks is rebuilt once per day,
-    // but NBA/NHL picks land in lm_sports_value_bets as soon as the refresh
-    // workflow's per-sport analyze step runs (using 1.5% EV for playoff mode).
-    // Without this top-up, stale MLS/other-sport rows in the snapshot hide
-    // tonight's playoff value whenever the filter is "all" or NBA/NHL.
+    // Live augmentation: daily snapshot lags; value_bets has fresh rows after each
+    // analyze. Merge from lm_sports_value_bets so the UI is not stuck on older
+    // lm_sports_daily_picks only. (Previously "all" only topped up NBA/NHL — that hid NFL/MLB/CFL/MLS +EV.)
     $seen_keys = array();
     for ($vi = 0; $vi < count($value_bets); $vi++) {
         $_v = $value_bets[$vi];
@@ -254,9 +252,10 @@ function sports_action_today($mysqli) {
         } else if ($sport !== '' && $sport !== 'all') {
             $liveWhere .= " AND sport = '" . $mysqli->real_escape_string($sport) . "'";
         } else {
-            $liveWhere .= " AND (sport LIKE '%basketball_nba%' OR sport LIKE '%icehockey_nhl%')";
+            // All-sports: merge top active value rows from any league (not only NBA/NHL), else
+            // daily_picks-only snapshot hides same-day NFL/MLB/CFL/MLS +EV found after the snapshot.
         }
-        $rl = $mysqli->query("SELECT * FROM lm_sports_value_bets WHERE " . $liveWhere . " ORDER BY ev_pct DESC LIMIT 30");
+        $rl = $mysqli->query("SELECT * FROM lm_sports_value_bets WHERE " . $liveWhere . " ORDER BY ev_pct DESC LIMIT 50");
         if ($rl) {
             while ($lrow = $rl->fetch_assoc()) {
                 $lkey = (isset($lrow['event_id']) ? $lrow['event_id'] : '') . '|'
@@ -719,6 +718,118 @@ function sports_action_pick_history($mysqli) {
 
 if ($action === 'today') {
     sports_action_today($sports_mysqli);
+    $sports_mysqli->close();
+    exit;
+}
+
+if ($action === 'tier_breakdown') {
+    // Diagnostic: counts at each EV tier for the current pick date, plus the
+    // upstream funnel — distinct events in lm_sports_odds today and how many
+    // had enough usable books to reach the value-bet table. Helps tell
+    // "few strong picks because few books" from "few strong picks because
+    // model edges are small even with full coverage".
+    $estTz = new DateTimeZone('America/New_York');
+    $estNow = new DateTime('now', $estTz);
+    $today = $estNow->format('Y-m-d');
+    $pickDate = $today;
+    $dr = $sports_mysqli->query("SELECT MAX(pick_date) AS d FROM lm_sports_daily_picks");
+    if ($dr && ($drow = $dr->fetch_assoc()) && $drow['d'] !== null && $drow['d'] !== '') {
+        $pickDate = $drow['d'];
+    }
+
+    $tiers = array(
+        'STRONG TAKE' => 0,
+        'TAKE' => 0,
+        'LEAN' => 0,
+        'LOW EDGE' => 0,
+        'SKIP' => 0,
+    );
+    $bestEv = -999.0;
+    $worstEv = 999.0;
+    $sumEv = 0.0;
+    $nPicks = 0;
+    $r = $sports_mysqli->query("SELECT ev_pct FROM lm_sports_daily_picks WHERE pick_date = '" . $sports_mysqli->real_escape_string($pickDate) . "'");
+    if ($r) {
+        while ($row = $r->fetch_assoc()) {
+            $ev = floatval($row['ev_pct']);
+            $rec = sports_ev_to_rec($ev);
+            if (isset($tiers[$rec])) { $tiers[$rec]++; }
+            $nPicks++;
+            $sumEv += $ev;
+            if ($ev > $bestEv) { $bestEv = $ev; }
+            if ($ev < $worstEv) { $worstEv = $ev; }
+        }
+    }
+
+    // Upstream funnel: how many distinct events / books are in lm_sports_odds
+    // for games starting in the current pick window. A starved funnel here is
+    // the main reason STRONG bets are rare.
+    $books_total = 0;
+    $books_per_book = array();
+    $events_total = 0;
+    $events_with_3plus_books = 0;
+    $sports_seen = array();
+
+    $r2 = $sports_mysqli->query(
+        "SELECT event_id, sport, bookmaker_key, COUNT(*) AS n_outcomes "
+        . "FROM lm_sports_odds "
+        . "WHERE DATE(commence_time) >= '" . $sports_mysqli->real_escape_string($pickDate) . "' "
+        . "GROUP BY event_id, sport, bookmaker_key"
+    );
+    $event_books = array();
+    if ($r2) {
+        while ($row = $r2->fetch_assoc()) {
+            $eid = $row['event_id'];
+            $bk  = $row['bookmaker_key'];
+            $sp  = $row['sport'];
+            if (!isset($event_books[$eid])) { $event_books[$eid] = array('sport' => $sp, 'books' => array()); }
+            $event_books[$eid]['books'][$bk] = 1;
+            $books_total++;
+            if (!isset($books_per_book[$bk])) { $books_per_book[$bk] = 0; }
+            $books_per_book[$bk]++;
+            $sports_seen[$sp] = 1;
+        }
+    }
+    $events_total = count($event_books);
+    foreach ($event_books as $eid => $info) {
+        if (count($info['books']) >= 3) {
+            $events_with_3plus_books++;
+        }
+    }
+    arsort($books_per_book);
+    $top_books = array();
+    $i = 0;
+    foreach ($books_per_book as $bk => $cnt) {
+        if ($i++ >= 12) { break; }
+        $top_books[] = array('book' => $bk, 'rows' => $cnt);
+    }
+
+    $avgEv = ($nPicks > 0) ? round($sumEv / $nPicks, 2) : 0;
+    echo json_encode(array(
+        'ok' => true,
+        'pick_date' => $pickDate,
+        'today' => $today,
+        'picks' => array(
+            'total' => $nPicks,
+            'tiers' => $tiers,
+            'avg_ev_pct' => $avgEv,
+            'best_ev_pct' => ($nPicks > 0) ? round($bestEv, 2) : null,
+            'worst_ev_pct' => ($nPicks > 0) ? round($worstEv, 2) : null,
+        ),
+        'odds_funnel' => array(
+            'distinct_events' => $events_total,
+            'events_with_3plus_books' => $events_with_3plus_books,
+            'devig_eligible_pct' => ($events_total > 0) ? round(100.0 * $events_with_3plus_books / $events_total, 1) : 0,
+            'distinct_sports' => count($sports_seen),
+            'sports' => array_keys($sports_seen),
+            'top_books_by_row_count' => $top_books,
+        ),
+        'thresholds' => array(
+            'strong_take_min_ev_pct' => 10,
+            'take_min_ev_pct' => 6,
+            'lean_min_ev_pct' => 3,
+        ),
+    ));
     $sports_mysqli->close();
     exit;
 }

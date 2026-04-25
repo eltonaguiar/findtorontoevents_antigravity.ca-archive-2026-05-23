@@ -33,8 +33,16 @@ function sports_auto_place_book_whitelisted($bookKey) {
         'hardrockbet' => 1,
         'thescorebet' => 1,
         'thescore' => 1,
+        'betway' => 1,
+        'unibet' => 1,
     );
-    return isset($ok[$k]);
+    if (isset($ok[$k])) {
+        return true;
+    }
+    if (strpos($k, 'betway') !== false || strpos($k, 'unibet') !== false) {
+        return true;
+    }
+    return false;
 }
 
 /**
