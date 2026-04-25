@@ -95,9 +95,19 @@ for attempt in $(seq 1 $MAX_RETRIES); do
     }
 
     # Restore stashed working-tree changes (best-effort — if pop conflicts, drop
-    # since this script only ships the committed HEAD, not working-tree state)
+    # since this script only ships the committed HEAD, not working-tree state).
+    # NOTE: a failed `git stash pop` leaves merge-conflict markers in the
+    # working tree even after `git stash drop` (drop only removes the stash
+    # entry). On the next iteration `git pull --rebase` then aborts with
+    # "needs merge / unmerged files" and every subsequent retry fails the same
+    # way. Reset the index+worktree to HEAD when pop fails so retries can
+    # proceed cleanly.
     if [ "$STASHED" = true ]; then
-        git stash pop --quiet 2>/dev/null || git stash drop --quiet 2>/dev/null || true
+        if ! git stash pop --quiet 2>/dev/null; then
+            git stash drop --quiet 2>/dev/null || true
+            git reset --hard HEAD --quiet 2>/dev/null || true
+            git clean -fd --quiet 2>/dev/null || true
+        fi
     fi
 
     # After git pull --rebase, replayed commits get new SHAs, so PRE_PULL_HEAD is usually NOT an

@@ -8,11 +8,18 @@ on:
     # 5x daily: 10am, 1pm, 4pm, 7pm, 10pm EST (15,18,21,0,3 UTC)
     - cron: '0 15,18,21,0,3 * * *'
   workflow_dispatch:
+    inputs:
+      run_extra_sources:
+        description: 'Run optional extra data-source scrapers (NFL/NHL/sportsdataverse/OddsHarvester)'
+        required: false
+        default: 'false'
+        type: choice
+        options: ['true', 'false']
 
 jobs:
   odds-refresh:
     runs-on: ${{ vars.ACTIONS_RUNNER_LABEL || 'ubuntu-latest' }}
-    timeout-minutes: 5
+    timeout-minutes: 10
 
     steps:
     - name: Checkout
@@ -120,6 +127,56 @@ jobs:
         except: print('Parse error')
         " || echo "NHL Analyze: $RESULT"
 
+    # Other leagues are efficient too — a 4% floor alone often yields zero +EV in DB.
+    # Re-scan NFL/MLB/MLS with a 2% floor (after NBA/NHL passes) the same way we do for basketball/hockey.
+    - name: Analyze NFL value bets (min EV 2%)
+      continue-on-error: true
+      run: |
+        echo "=== Analyzing NFL value bets (min_ev=2) ==="
+        RESULT=$(curl -s --max-time 30 "https://findtorontoevents.ca/live-monitor/api/sports_picks.php?action=analyze&key=livetrader2026&min_ev=2&sport=americanfootball_nfl") || true
+        echo "$RESULT" | python3 -c "
+        import sys, json
+        try:
+            d = json.load(sys.stdin)
+            if d.get('ok'):
+                print(f'NFL value bets found: {d.get(\"value_bets_found\",0)}  inserted: {d.get(\"new_bets_inserted\",0)}')
+            else:
+                print(f'Error: {d.get(\"error\",\"unknown\")}')
+        except: print('Parse error')
+        " || echo "NFL analyze: $RESULT"
+
+    - name: Analyze MLB value bets (min EV 2%)
+      continue-on-error: true
+      run: |
+        echo "=== Analyzing MLB value bets (min_ev=2) ==="
+        RESULT=$(curl -s --max-time 30 "https://findtorontoevents.ca/live-monitor/api/sports_picks.php?action=analyze&key=livetrader2026&min_ev=2&sport=baseball_mlb") || true
+        echo "$RESULT" | python3 -c "
+        import sys, json
+        try:
+            d = json.load(sys.stdin)
+            if d.get('ok'):
+                print(f'MLB value bets found: {d.get(\"value_bets_found\",0)}  inserted: {d.get(\"new_bets_inserted\",0)}')
+            else:
+                print(f'Error: {d.get(\"error\",\"unknown\")}')
+        except: print('Parse error')
+        " || echo "MLB analyze: $RESULT"
+
+    - name: Analyze MLS value bets (min EV 2%)
+      continue-on-error: true
+      run: |
+        echo "=== Analyzing MLS value bets (min_ev=2) ==="
+        RESULT=$(curl -s --max-time 30 "https://findtorontoevents.ca/live-monitor/api/sports_picks.php?action=analyze&key=livetrader2026&min_ev=2&sport=soccer_usa_mls") || true
+        echo "$RESULT" | python3 -c "
+        import sys, json
+        try:
+            d = json.load(sys.stdin)
+            if d.get('ok'):
+                print(f'MLS value bets found: {d.get(\"value_bets_found\",0)}  inserted: {d.get(\"new_bets_inserted\",0)}')
+            else:
+                print(f'Error: {d.get(\"error\",\"unknown\")}')
+        except: print('Parse error')
+        " || echo "MLS analyze: $RESULT"
+
     - name: NBA/NHL fallback odds (ESPN free source)
       continue-on-error: true
       run: |
@@ -127,6 +184,116 @@ jobs:
         # fair-odds estimates so the analyzer has something to work with.
         echo "=== NBA/NHL Fallback Odds (ESPN) ==="
         python3 live-monitor/nhl_nba_odds_fallback.py --inject-api --min-ev 2.5 || echo "Fallback skipped or inject endpoint not available"
+
+    # --- Optional extra data-source scrapers ----------------------------------
+    # All steps below are additive, gated on workflow_dispatch input OR the
+    # 03:00 UTC cron slot only (to avoid hammering free APIs 5x/day). Each is
+    # `continue-on-error` and each script exits 0 when its optional dep is
+    # missing. They never touch the hot path.
+    # See: updates/2026-04-24-sports-data-sources-integration.md
+    #
+    # NOTE: github.event.schedule returns the full cron string as declared
+    # ('0 15,18,21,0,3 * * *'), not the individual triggered slot. We gate on
+    # the actual UTC hour instead.
+
+    - name: Decide whether to run extra data sources
+      id: extra_gate
+      run: |
+        HOUR=$(date -u +%H)
+        if [ "${{ github.event_name }}" = "workflow_dispatch" ] && [ "${{ github.event.inputs.run_extra_sources }}" = "true" ]; then
+          echo "run=true" >> $GITHUB_OUTPUT
+          echo "Extra sources: enabled via manual dispatch"
+        elif [ "${{ github.event_name }}" = "schedule" ] && [ "$HOUR" = "03" ]; then
+          echo "run=true" >> $GITHUB_OUTPUT
+          echo "Extra sources: enabled (nightly 03:00 UTC slot)"
+        else
+          echo "run=false" >> $GITHUB_OUTPUT
+          echo "Extra sources: skipped (hour=$HOUR, event=${{ github.event_name }})"
+        fi
+
+    - name: Install optional sports data deps
+      if: steps.extra_gate.outputs.run == 'true'
+      continue-on-error: true
+      run: |
+        # Loose lower bounds — we tolerate any working version of each lib and
+        # all consumer scripts degrade gracefully if any import fails.
+        python3 -m pip install --quiet --user -r requirements-sports-extra.txt || echo "Optional deps install partial-failure (non-blocking)"
+
+    # NFL/NHL/CFL fallback scrapers run on EVERY refresh (5x/day) and inject
+    # into lm_sports_odds. They self-tag with `_fallback` suffix in
+    # bookmaker_key (nflreadpy_fallback, nhl_api_fallback, cfl_fallback) so
+    # downstream callers can distinguish from real-book lines. The previous
+    # extra_gate kept these preview-only and starved the funnel of devig
+    # candidates outside The Odds API rotation, which is the main cause of
+    # rare STRONG TAKEs.
+    - name: Install scraper deps for hot-path fallbacks
+      continue-on-error: true
+      run: |
+        python3 -m pip install --quiet --user nflreadpy nhl-api-py || echo "NFL/NHL helper installs partial-failure (non-blocking; scrapers degrade)"
+
+    - name: NFL fallback scraper (nflreadpy + ESPN, inject)
+      continue-on-error: true
+      run: |
+        echo "=== NFL fallback scrape (inject mode) ==="
+        python3 live-monitor/nfl_odds_scraper.py --save-json --inject-api --min-ev 2.5 || echo "NFL scraper skipped"
+
+    - name: NHL enriched scraper (NHL Web API, inject)
+      continue-on-error: true
+      run: |
+        echo "=== NHL enriched scrape (inject mode) ==="
+        python3 live-monitor/nhl_odds_scraper.py --save-json --inject-api --min-ev 2.0 || echo "NHL enriched scraper skipped"
+
+    - name: CFL fallback scraper (ESPN, inject)
+      continue-on-error: true
+      run: |
+        echo "=== CFL fallback scrape (inject mode) ==="
+        echo "CFL season runs June-November. Outside that window, script exits 0 with an info message."
+        python3 live-monitor/cfl_odds_scraper.py --save-json --inject-api --min-ev 3.0 || echo "CFL scraper skipped"
+
+    # --- Playwright-based ON-licensed book scrapers ---------------------------
+    # OLG ProLine+ and Betway are JS-rendered SPAs (Next.js). urllib gets an
+    # empty page shell. We use headless Chromium via Playwright. Both run on
+    # every refresh because they are the de-vig anchors that make STRONG bets
+    # reachable. Each is continue-on-error so a failure never blocks picks.
+
+    - name: Install Playwright + Chromium
+      continue-on-error: true
+      run: |
+        python3 -m pip install --quiet --user playwright || echo "Playwright pip install failed (non-blocking)"
+        python3 -m playwright install --with-deps chromium || echo "Chromium install failed (non-blocking)"
+
+    - name: OLG ProLine+ scraper (Playwright, inject)
+      continue-on-error: true
+      run: |
+        echo "=== OLG ProLine+ scrape (Playwright, inject mode) ==="
+        python3 live-monitor/olg_prolineplus_scraper.py --save-json --inject-api || echo "OLG ProLine+ scraper skipped"
+
+    - name: Betway CA scraper (Playwright, inject, multi-sport)
+      continue-on-error: true
+      run: |
+        echo "=== Betway CA scrape (Playwright, inject mode) ==="
+        python3 live-monitor/betway_ca_scraper.py --save-json --inject-api --sports ice-hockey,basketball,american-football,baseball,soccer || echo "Betway scraper skipped"
+
+    - name: sportsdataverse multi-sport history backfill (save-json only)
+      if: steps.extra_gate.outputs.run == 'true'
+      continue-on-error: true
+      run: |
+        echo "=== sportsdataverse backfill (preview mode, no DB writes) ==="
+        python3 live-monitor/sportsdataverse_backfill.py --save-json || echo "sportsdataverse backfill skipped"
+
+    - name: OddsHarvester CLV backfill (save-json only, preferred books)
+      if: steps.extra_gate.outputs.run == 'true'
+      continue-on-error: true
+      run: |
+        echo "=== OddsHarvester CLV backfill (preview mode, no DB writes) ==="
+        python3 live-monitor/oddsharvester_clv_backfill.py --save-json --preferred-book-only --days-back 7 || echo "OddsHarvester skipped"
+
+    - name: OLG line comparison check (preview, no DB writes)
+      if: steps.extra_gate.outputs.run == 'true'
+      continue-on-error: true
+      run: |
+        echo "=== OLG Proline+ line comparison (audit only, separate from olg_prolineplus_scraper) ==="
+        python3 live-monitor/olg_line_checker.py --save-json || echo "OLG line checker skipped"
 
     - name: Generate daily picks snapshot
       continue-on-error: true

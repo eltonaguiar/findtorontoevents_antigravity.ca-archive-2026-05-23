@@ -83,25 +83,34 @@ class BuyNowAnalyzer:
         """Calculate performance metrics for a set of picks"""
         if not picks:
             return {'error': 'No picks to analyze'}
-        
+
+        # dict.get(key, default) returns the default only when the key is absent;
+        # explicit None values fall through and break numeric comparisons.
+        def _pnl(p):
+            for k in ('realized_pnl_pct', 'pnl', 'unrealized_pnl_pct'):
+                v = p.get(k)
+                if v is not None:
+                    return v
+            return 0
+
         total_picks = len(picks)
-        winners = [p for p in picks if p.get('realized_pnl_pct', p.get('pnl', p.get('unrealized_pnl_pct', 0))) > 0]
-        losers = [p for p in picks if p.get('realized_pnl_pct', p.get('pnl', p.get('unrealized_pnl_pct', 0))) <= 0]
-        
+        winners = [p for p in picks if _pnl(p) > 0]
+        losers = [p for p in picks if _pnl(p) <= 0]
+
         # Calculate returns
-        returns = [p.get('realized_pnl_pct', p.get('pnl', p.get('unrealized_pnl_pct', 0))) for p in picks]
+        returns = [_pnl(p) for p in picks]
         total_return_pct = sum(returns)
-        
+
         # Dollar returns (assuming $100 per pick)
         dollar_returns = [(r/100) * INVESTMENT_PER_PICK for r in returns]
         total_profit_loss = sum(dollar_returns)
-        
+
         # Win rate
         win_rate = len(winners) / total_picks * 100 if total_picks > 0 else 0
-        
+
         # Profit factor
-        gross_profit = sum(p.get('realized_pnl_pct', p.get('pnl', 0)) for p in winners)
-        gross_loss = abs(sum(p.get('realized_pnl_pct', p.get('pnl', 0)) for p in losers))
+        gross_profit = sum(_pnl(p) for p in winners)
+        gross_loss = abs(sum(_pnl(p) for p in losers))
         profit_factor = gross_profit / gross_loss if gross_loss > 0 else float('inf')
         
         # Average return per pick
