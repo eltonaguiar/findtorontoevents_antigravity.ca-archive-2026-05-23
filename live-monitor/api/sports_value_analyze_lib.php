@@ -45,7 +45,7 @@ function sports_value_bet_type_label($market, $outcome_name, $pointRaw) {
 
 function sports_value_book_is_canadian($bookKey) {
     $k = strtolower($bookKey);
-    $ca = array('fanduel', 'draftkings', 'betmgm', 'betrivers', 'espnbet', 'pinnacle', 'coolbet', 'ballybet', 'hardrockbet');
+    $ca = array('fanduel', 'draftkings', 'betmgm', 'betrivers', 'espnbet', 'pinnacle', 'coolbet', 'ballybet', 'hardrockbet', 'leovegas', 'thescore', 'betway', 'unibet', 'olg_prolineplus', 'olg', 'prolineplus');
     for ($i = 0; $i < count($ca); $i++) {
         if (strpos($k, $ca[$i]) !== false) {
             return true;
@@ -334,10 +334,14 @@ function sports_value_analyze_run($mysqli, $bankroll, $min_ev_pct, $sport_filter
 
         for ($oi = 0; $oi < $nOut; $oi++) {
             $qs = $outList[$oi]['quotes'];
-            // NBA/NHL playoff markets are efficient — only 2 sharp books may quote them.
-            // Lower the minimum bookmaker requirement for these sports.
+            // NBA/NHL: often only 2 books in time. CFL/MLS: thinner coverage — 2 books or we skip everything.
             $sportKey = isset($bucket['sport']) ? $bucket['sport'] : '';
-            $minBooks = (strpos($sportKey, 'basketball_nba') !== false || strpos($sportKey, 'icehockey_nhl') !== false) ? 2 : 3;
+            $minBooks = 3;
+            if (strpos($sportKey, 'basketball_nba') !== false || strpos($sportKey, 'icehockey_nhl') !== false) {
+                $minBooks = 2;
+            } else if (strpos($sportKey, 'americanfootball_cfl') !== false || strpos($sportKey, 'soccer_usa_mls') !== false) {
+                $minBooks = 2;
+            }
             if (count($qs) < $minBooks) {
                 continue;
             }
