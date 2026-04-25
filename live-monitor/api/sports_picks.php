@@ -716,6 +716,64 @@ function sports_action_pick_history($mysqli) {
     ));
 }
 
+/**
+ * New: Polymarket Whale Sports Signals for sports-betting.html
+ * Loads high-reliability whale bets from scanner JSON. Maps to same
+ * pick format as value bets. Separate from financial audit system.
+ */
+function sports_action_pm_whale() {
+    $jsonPath = __DIR__ . '/../../prediction_market_agents/data/polymarket_sports_whale_analysis.json';
+    if (!file_exists($jsonPath)) {
+        echo json_encode(array('ok' => true, 'picks' => array(), 'source' => 'polymarket_whale', 'error' => 'no_data_file'));
+        return;
+    }
+    $data = json_decode(file_get_contents($jsonPath), true);
+    $picks = array();
+    if (isset($data['reliable_bets']) && is_array($data['reliable_bets'])) {
+        foreach ($data['reliable_bets'] as $b) {
+            $q = isset($b['question']) ? $b['question'] : 'Unknown Market';
+            $prob = max(0.01, floatval($b['probability'] ?? 0.5));
+            $reliability = intval($b['reliability_score'] ?? 60);
+            $picks[] = array(
+                'sport' => 'PM_FUTURES',
+                'sport_short' => 'PM',
+                'home_team' => $q,
+                'away_team' => '',
+                'commence_time' => $b['end_date'] ?? date('c'),
+                'market' => 'Prediction Market Whale',
+                'bet_type' => 'Yes',
+                'outcome_name' => 'Yes',
+                'best_book' => 'Polymarket',
+                'best_book_key' => 'polymarket',
+                'best_odds' => round(1.0 / $prob, 4),
+                'american_odds' => sports_decimal_to_american(1.0 / $prob),
+                'ev_pct' => $reliability,
+                'kelly_bet' => round($reliability / 2000, 3),
+                'win_probability' => round($prob * 100, 1),
+                'rating_grade' => $reliability >= 80 ? 'A+' : 'A',
+                'rating_score' => $reliability,
+                'composite_score' => $reliability,
+                'recommendation' => $reliability >= 80 ? 'STRONG WHALE' : 'WHALE',
+                'rec_detail' => 'Polymarket whale conviction (' . implode(', ', $b['reasons'] ?? array()) . ')',
+                'rating_reasons' => array('High volume', 'Whale wallet activity', 'Reliability ' . $reliability . '/100'),
+                'is_canadian_book' => false,
+                'event_id' => $b['market_id'] ?? '',
+                'source' => 'polymarket_whale',
+                'volume_usd' => round(($b['volume'] ?? 0) / 1000, 1) . 'k',
+                'top_traders' => count($b['top_traders'] ?? array()),
+            );
+        }
+    }
+    echo json_encode(array(
+        'ok' => true,
+        'picks' => $picks,
+        'source' => 'polymarket_whale',
+        'generated_at' => date('c'),
+        'reliable_count' => count($picks),
+        'total_volume' => array_sum(array_column($data['reliable_bets'] ?? array(), 'volume', 0)),
+    ));
+}
+
 if ($action === 'today') {
     sports_action_today($sports_mysqli);
     $sports_mysqli->close();
