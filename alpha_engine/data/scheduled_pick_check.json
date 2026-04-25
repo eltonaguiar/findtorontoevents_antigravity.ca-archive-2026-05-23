@@ -1,67 +1,60 @@
 {
-  "checked_at": "2026-04-25T14:07:16Z",
+  "checked_at": "2026-04-25T15:30:00+00:00",
   "edge_picks_found": [],
+  "edge_pick_notes": {
+    "tier_a_fear_greed": "0 picks \u2014 no active picks with strategy containing 'fear_greed'",
+    "tier_b_claude_gainer_st": "0 picks \u2014 source_system='claude_gainer_st' not present; SOLUSDT appears via super_signals with strategy 'super signal (super) via claude_gainer_st' but conf=0.99 (>0.90 danger zone, filtered)",
+    "tier_b_dna_winner_short": "0 picks \u2014 no source_system containing 'dna_winner' active",
+    "blocked_present": [
+      "ATOMUSDT/STRKUSDT/SUIUSDT/LINKUSDT/OPUSDT \u2014 alpha_engine LONG (37% WR, excluded)",
+      "ETHUSDT \u2014 prediction_market_consensus (no backtest, excluded)",
+      "AXSUSDT/ENJUSDT/API3USDT \u2014 tsmom_strategy (n=1 closed, excluded)",
+      "XRPUSDT battleground \u2014 demoted source (35.7% WR, excluded)",
+      "BTCUSDT/NEARUSDT/BNBUSDT/SOLUSDT/XRP-USD \u2014 confidence>=0.90 (danger zone, excluded)"
+    ]
+  },
   "data_freshness": {
-    "okx_picks": {
-      "path": "copy_trader_intel/data/okx_picks.json",
+    "copy_trader_intel/data/okx_picks.json": {
       "last_modified": "2026-04-25T06:31:32+00:00",
-      "age_minutes": 455.7,
+      "age_seconds": 32308,
       "stale": true
     },
-    "bybit_picks": {
-      "path": "copy_trader_intel/data/bybit_picks.json",
+    "copy_trader_intel/data/bybit_picks.json": {
       "last_modified": "2026-04-25T06:31:32+00:00",
-      "age_minutes": 455.7,
+      "age_seconds": 32308,
       "stale": true
     },
-    "bitget_picks": {
-      "path": "copy_trader_intel/data/bitget_picks.json",
+    "copy_trader_intel/data/bitget_picks.json": {
       "last_modified": "2026-04-25T06:31:32+00:00",
-      "age_minutes": 455.7,
+      "age_seconds": 32308,
       "stale": true
     },
-    "polymarket_picks": {
-      "path": "copy_trader_intel/data/polymarket_picks.json",
-      "last_modified": "2026-04-25T14:06:20+00:00",
-      "age_minutes": 0.9,
+    "copy_trader_intel/data/polymarket_picks.json": {
+      "last_modified": "2026-04-25T15:15:44+00:00",
+      "age_seconds": 856,
       "stale": false
     },
-    "highscore_active_picks": {
-      "path": "copy_trader_intel/data/highscore_active_picks.json",
+    "copy_trader_intel/data/highscore_active_picks.json": {
       "last_modified": "2026-04-25T06:31:32+00:00",
-      "age_minutes": 455.7,
+      "age_seconds": 32308,
       "stale": true
     },
-    "polymarket_signals": {
-      "path": "alpha_engine/data/polymarket_signals.json",
-      "last_modified": "2026-04-25T14:06:19+00:00",
-      "age_minutes": 1.0,
+    "alpha_engine/data/polymarket_signals.json": {
+      "last_modified": "2026-04-25T15:15:42+00:00",
+      "age_seconds": 858,
       "stale": false
     },
-    "kalshi_signals": {
-      "path": "alpha_engine/data/kalshi_signals.json",
-      "last_modified": "2026-04-25T14:06:19+00:00",
-      "age_minutes": 1.0,
+    "alpha_engine/data/kalshi_signals.json": {
+      "last_modified": "2026-04-25T15:15:42+00:00",
+      "age_seconds": 858,
       "stale": false
     },
-    "prediction_market_whales": {
-      "path": "alpha_engine/data/prediction_market_whales.json",
-      "last_modified": "2026-04-25T14:06:19+00:00",
-      "age_minutes": 1.0,
+    "alpha_engine/data/prediction_market_whales.json": {
+      "last_modified": "2026-04-25T15:15:42+00:00",
+      "age_seconds": 858,
       "stale": false
     }
   },
-  "stale_files": ["okx_picks", "bybit_picks", "bitget_picks", "highscore_active_picks"],
-  "recommendation": "STALE_DATA",
-  "notes": [
-    "0 edge picks found across 41 active picks",
-    "No fear_greed strategy active on Tier A symbols (LTCUSDT/BNBUSDT/TRXUSDT/XRPUSDT/DOTUSDT/LINKUSDT)",
-    "No claude_gainer_st source_system LONG picks active",
-    "No dna_winner SHORT picks active",
-    "BNBUSDT LONG excluded: source=super_signals, confidence=0.99 (>=0.90 danger zone)",
-    "SOLUSDT LONG excluded: source=super_signals, confidence=0.99 (>=0.90 danger zone)",
-    "XRPUSDT LONG excluded: source_system=battleground (demoted, 35.7% WR)",
-    "okx/bybit/bitget/highscore feeds stale ~455 min (>7.5h); copy-trader intel unreliable",
-    "polymarket/kalshi/whales feeds fresh (<2 min)"
-  ]
+  "stale_file_count": 4,
+  "recommendation": "STALE_DATA"
 }
