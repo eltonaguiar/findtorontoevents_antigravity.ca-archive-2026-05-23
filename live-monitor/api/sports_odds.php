@@ -46,7 +46,7 @@ $SPORT_TARGETS = array(
 
 function sports_odds_ca_flag($bookKey) {
     $k = strtolower($bookKey);
-    $ca = array('fanduel', 'draftkings', 'betmgm', 'betrivers', 'espnbet', 'pinnacle', 'coolbet');
+    $ca = array('fanduel', 'draftkings', 'betmgm', 'betrivers', 'espnbet', 'pinnacle', 'coolbet', 'betway', 'unibet', 'ballybet', 'leovegas', 'thescore');
     for ($i = 0; $i < count($ca); $i++) {
         if (strpos($k, $ca[$i]) !== false) {
             return true;
@@ -312,10 +312,27 @@ if ($action === 'fetch') {
             $creditsThisRun += 1;
         }
 
-        // Clear upcoming rows for this sport before insert. Re-fetch hits the same event_ids and
-        // duplicate key (or unique index) would otherwise make every INSERT fail → odds_rows=0 and empty UI.
+        // Clear upcoming rows for this sport BEFORE insert. Only do this when we
+        // actually have events — if The Odds API returned 0 (budget rotation gap,
+        // API outage, or sport was skipped), the existing rows are still valid and
+        // should not be wiped. Previously we DELETE'd unconditionally, which left
+        // the table empty for sports that The Odds API skipped that rotation slot.
         $skEsc = $sports_mysqli->real_escape_string($sk);
-        $sports_mysqli->query("DELETE FROM lm_sports_odds WHERE sport = '" . $skEsc . "' AND commence_time >= NOW()");
+        if (is_array($data) && count($data) > 0) {
+            $sports_mysqli->query("DELETE FROM lm_sports_odds WHERE sport = '" . $skEsc . "' AND commence_time >= NOW()");
+        } else {
+            // No new events from The Odds API this slot. Keep existing rows.
+            // This prevents the table going empty when a sport is skipped in
+            // the budget rotation. The existing rows remain queryable.
+            $details[] = array(
+                'short_name' => $SPORT_TARGETS[$si]['short'],
+                'events' => 0,
+                'odds_rows' => 0,
+                'source' => 'skipped_no_events',
+                'note' => 'No events returned (budget rotation gap or API outage). Existing rows preserved.',
+            );
+            continue;
+        }
 
         $insertFailures = 0;
         $firstSqlError = '';
