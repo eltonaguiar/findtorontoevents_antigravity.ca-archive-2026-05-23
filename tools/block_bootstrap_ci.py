@@ -88,6 +88,47 @@ def _bootstrap_ci(
     return (_safe_percentile(vals, CI_LO), _safe_percentile(vals, CI_HI))
 
 
+def _bootstrap_bca_joint(
+    pnls: np.ndarray,
+    block_size: int,
+    n: int = N_RESAMPLES,
+    seed: int = RNG_SEED,
+) -> dict[str, tuple[float, float]]:
+    """BCa 95% CI for a joint vector statistic (PF, Sharpe, WR, MaxDD) via
+    arch.bootstrap.StationaryBootstrap.conf_int(method="bca").
+
+    Returns dict keyed by stat name -> (lo, hi). NaN tuple on failure.
+    """
+    names = ("pf", "sharpe", "wr", "maxdd")
+    nan_out = {k: (float("nan"), float("nan")) for k in names}
+    if pnls.size < 5:
+        return nan_out
+
+    def joint(arr: np.ndarray) -> np.ndarray:
+        arr = np.asarray(arr, dtype=float)
+        eq = np.cumsum(arr)
+        peak = np.maximum.accumulate(eq)
+        dd = eq - peak  # <= 0
+        maxdd = float(dd.min()) if dd.size else 0.0
+        return np.array([pf(arr), sharpe(arr), wr(arr), maxdd], dtype=float)
+
+    try:
+        bs = StationaryBootstrap(block_size, pnls, seed=seed)
+        ci = bs.conf_int(joint, reps=n, method="bca", size=0.95, tail="two")
+        # ci shape: (2, 4) -> lower row 0, upper row 1
+        lo, hi = ci[0], ci[1]
+        return {
+            "pf": (float(lo[0]), float(hi[0])),
+            "sharpe": (float(lo[1]), float(hi[1])),
+            "wr": (float(lo[2]), float(hi[2])),
+            "maxdd": (float(lo[3]), float(hi[3])),
+        }
+    except Exception as e:
+        out = dict(nan_out)
+        out["_error"] = str(e)  # type: ignore[assignment]
+        return out
+
+
 def _bootstrap_group_ci(
     pnls_by_group: list[np.ndarray],
     stat_fn: Callable[[np.ndarray], float],
@@ -109,6 +150,13 @@ def _bootstrap_group_ci(
 
 
 def _block_size(n: int) -> int:
+    """Block length for circular/stationary block bootstrap.
+
+    Cube-root(n) ceil for n>=30, 2..10 band for small samples. Matches
+    Politis-White (2004) asymptotics for near-i.i.d. trade P&L. May
+    under-cover for strongly autocorrelated crypto returns — revisit if BCa
+    coverage diagnostics show miscalibration. Not sqrt(n); see PR #314 Copilot #3.
+    """
     if n < 30:
         return min(10, max(2, n // 2))
     return max(2, math.ceil(n ** (1.0 / 3.0)))
