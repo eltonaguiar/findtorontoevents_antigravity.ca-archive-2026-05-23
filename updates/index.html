@@ -118,6 +118,57 @@
 
   <div class="container" id="updatesContainer">
 
+    <!-- Update: April 25, 2026 - Sports Betting Pipeline Hardening Pass -->
+    <div class="update-entry" style="--dot-color: #06b6d4;" data-tags="sports-betting,backtest,ml-ensemble,mls,polymarket,prediction-market,olg,proline,ev,kelly,devig,oddsharvester,sportsdataverse,fix,feature,research" data-category="trading" data-types="feature,fix,improvement,documentation">
+      <div class="update-date">Apr 25, 2026 &mdash; <strong style="color:#06b6d4;">Sports Betting Pipeline Hardening</strong>: Backtest Harness, MLS Exclusion, Prediction-Market Overlay, OLG/Betway Plan</div>
+      <div class="update-badges">
+        <span class="badge badge-fix" style="background:#450a0a;border-color:#ef4444;color:#fecaca;">NOT FINANCIAL ADVICE / BETTING</span>
+        <span class="badge badge-feature">Backtest Harness</span>
+        <span class="badge badge-fix">MLS Void Fix</span>
+        <span class="badge badge-feature">Polymarket Overlay</span>
+        <span class="badge badge-documentation">OLG ProLine+ Plan</span>
+      </div>
+
+      <p style="color:#e0e0e0;font-size:0.92em;line-height:1.65">A coordinated multi-agent pass on the <a href="https://findtorontoevents.ca/live-monitor/sports-betting.html" style="color:#06b6d4" target="_blank">live sports-betting dashboard</a> shipped four independent improvements today, all preserving the &ldquo;Not yet safe to bet real money&rdquo; honesty banner (gated on 100+ <em>real</em> settled bets &mdash; today&rsquo;s count: 10 settled, +46.6% ROI on a tiny n).</p>
+
+      <h4 style="color:#06b6d4;margin:16px 0 8px;font-size:0.95em">1. Historical Backtest Harness (PR #389)</h4>
+      <p style="color:#d1d5db;font-size:0.88em;line-height:1.65">The stacking ensemble in <code style="background:#1f2937;padding:2px 6px;border-radius:4px;">live-monitor/api/sports_ml.php</code> needs 20+ labeled bets to activate; we have 10. Rather than wait weeks for live bets to settle, this PR retro-runs the existing devig + EV math against historical odds (OddsHarvester closes) and grades against historical results (sportsdataverse). Adds three new tables (<code>lm_sports_odds_historical</code>, <code>lm_sports_synthetic_bets</code>, <code>lm_sports_backtest_runs</code>), a thin PHP CLI wrapper around <code>sports_value_analyze_run()</code> with optional time-travel parameters, and a pure-Python code generator that emits SQL + shell artifacts for the operator to run on the DB host. The production caller per the <code>CLAUDE.md</code> wire-up rule is the ensemble-activation gate, which now sums real + synthetic bets toward the 20-bet threshold &mdash; <strong>without</strong> contaminating the user-facing win rate / ROI / bankroll panels (those still sum <code>lm_sports_bets</code> only).</p>
+
+      <h4 style="color:#ef4444;margin:16px 0 8px;font-size:0.95em">2. MLS Void Rate Fix (PR #388)</h4>
+      <p style="color:#d1d5db;font-size:0.88em;line-height:1.65">Pipeline audit revealed <strong>10/10 MLS bets voided (100%)</strong> &mdash; The Odds API <code>/scores</code> endpoint for <code>soccer_usa_mls</code> doesn&rsquo;t reliably return completed scores that the team-name alias system can match, leaving picks pending until the stale threshold voids them ($85.43 of stranded exposure). Band-aid: a configurable <code>$highVoidSports</code> array in <code>live-monitor/api/sports_picks.php</code> short-circuits MLS in both the <code>analyze</code> and <code>daily_picks</code> actions. NBA / NHL / NFL / MLB / NCAAB unaffected. A follow-up issue is queued to fix the underlying score-matching in <code>sports_scores_settle_lib.php</code>; the band-aid&rsquo;s array is the revert switch when that lands.</p>
+
+      <h4 style="color:#a855f7;margin:16px 0 8px;font-size:0.95em">3. Polymarket Prediction-Market Overlay (PR #381 merged)</h4>
+      <p style="color:#d1d5db;font-size:0.88em;line-height:1.65">Phase 1 of cross-referencing our value bets against Polymarket whale/volume signals shipped: <code>live-monitor/polymarket_sports_scraper.py</code> now extracts player/team entities cleanly (the prior regex was returning &ldquo;Be The&rdquo; / &ldquo;Win The&rdquo; / &ldquo;Opponent&rdquo; instead of names) and emits 24 normalized rows from 12 matched events. The dashboard surfaces a Polymarket badge on picks that align with prediction-market consensus. API injection is wired but currently blocked by ModSecurity on the production host &mdash; tracked separately.</p>
+
+      <h4 style="color:#22c55e;margin:16px 0 8px;font-size:0.95em">4. OLG ProLine+ &amp; Betway CA Scrapers (Plan)</h4>
+      <p style="color:#d1d5db;font-size:0.88em;line-height:1.65">Diagnosed why <em>STRONG TAKE</em> picks (EV &ge; 10%) are rare on the live page: the value-bet algo needs &ge;3 books per outcome to de-vig (&ge;2 for NBA/NHL/CFL/MLS), but The Odds API often surfaces only 2&ndash;3 Canadian books. <strong>Adding OLG ProLine+ and Betway Canada</strong> &mdash; the two Ontario-mandated books &mdash; would meaningfully widen the de-vig anchor. Both sites are Next.js SPAs; <code>urllib</code> returns empty shells (the existing <code>olg_line_checker.py</code> proves this). Plan: Playwright-driven scrapers (<code>olg_prolineplus_scraper.py</code>, <code>betway_ca_scraper.py</code>) modeled on the existing <code>nhl_odds_scraper.py</code> CLI shape, injecting via the existing <code>sports_odds.php?action=inject_fallback</code> endpoint. No PHP changes needed. Implementation pending; plan documented in <code>plans/investigate-why-we-dont-wise-salamander.md</code>.</p>
+
+      <h4 style="color:#f59e0b;margin:16px 0 8px;font-size:0.95em">5. TradingView Screener Sidecar (Wiring Plan)</h4>
+      <p style="color:#d1d5db;font-size:0.88em;line-height:1.65">Cross-asset breadth scan + external TA second-opinion landed as an opt-in sidecar (not in the production pick path) with an explicit <code>## Wiring Plan</code> section per the post-2026-04-22 hedge-libs audit policy that 20/21 newly imported libs were orphans. This PR ships <em>both</em> the module and the named target caller for the next PR, instead of becoming a 21st orphan. Doc: <code>updates/2026-04-25-tradingview-screener-wiring-plan.md</code>.</p>
+
+      <h4 style="color:#06b6d4;margin:16px 0 8px;font-size:0.95em">Pipeline Health Snapshot &mdash; 2026-04-25 ~05:00 UTC</h4>
+      <table style="width:100%;border-collapse:collapse;font-size:0.85em;margin-bottom:12px">
+        <thead><tr style="border-bottom:2px solid #334155;color:#94a3b8">
+          <th style="text-align:left;padding:6px 8px">Metric</th>
+          <th style="text-align:right;padding:6px 8px">Value</th>
+          <th style="text-align:left;padding:6px 8px">Note</th>
+        </tr></thead>
+        <tbody style="color:#e0e0e0">
+          <tr style="border-bottom:1px solid #1e293b"><td style="padding:6px 8px">Bankroll</td><td style="text-align:right;padding:6px 8px;color:#22c55e">$1,045.28</td><td style="padding:6px 8px">+$45.28 from $1,000 seed</td></tr>
+          <tr style="border-bottom:1px solid #1e293b"><td style="padding:6px 8px">Settled directional bets</td><td style="text-align:right;padding:6px 8px">10</td><td style="padding:6px 8px">3W / 7L / 17V (voids excluded from W/L denom)</td></tr>
+          <tr style="border-bottom:1px solid #1e293b"><td style="padding:6px 8px">All-time win rate</td><td style="text-align:right;padding:6px 8px">30.0%</td><td style="padding:6px 8px">small n; not yet statistically meaningful</td></tr>
+          <tr style="border-bottom:1px solid #1e293b"><td style="padding:6px 8px">ROI</td><td style="text-align:right;padding:6px 8px;color:#22c55e">+46.6%</td><td style="padding:6px 8px">small n; do not extrapolate</td></tr>
+          <tr style="border-bottom:1px solid #1e293b"><td style="padding:6px 8px">Active value bets</td><td style="text-align:right;padding:6px 8px">5</td><td style="padding:6px 8px">4 NBA + 1 NHL (post-MLS-exclusion)</td></tr>
+          <tr style="border-bottom:1px solid #1e293b"><td style="padding:6px 8px">ML ensemble status</td><td style="text-align:right;padding:6px 8px;color:#f59e0b">Inactive</td><td style="padding:6px 8px">awaiting 20+ training bets &mdash; backtest harness unblocks this</td></tr>
+          <tr><td style="padding:6px 8px">CLV closing-line data</td><td style="text-align:right;padding:6px 8px;color:#f59e0b">Empty</td><td style="padding:6px 8px"><code>lm_sports_clv.closing_price</code> waiting on OddsHarvester first ingest</td></tr>
+        </tbody>
+      </table>
+
+      <p style="color:#d1d5db;font-size:0.88em;line-height:1.65"><strong>What this means for users:</strong> The sports-betting page remains in <em>educational / observation</em> mode. The honest path to safe-to-bet (100+ real settled bets) is unchanged. Today&rsquo;s pass widens the data funnel (more books incoming, prediction-market overlay live, MLS no longer poisoning the void rate) and unblocks the ML ensemble training gate via synthetic backtests. None of these affect the user-facing P&amp;L numbers, which remain sourced exclusively from real placed bets.</p>
+
+      <p style="color:#999;font-size:0.78em;margin:10px 0 0;border-top:1px solid #333;padding-top:8px;">Sources: PR #381 (Polymarket overlay), PR #388 (MLS exclusion), PR #389 (backtest harness). Markdown notes in <code>updates/2026-04-25-*.md</code>. Plan: <code>plans/investigate-why-we-dont-wise-salamander.md</code>. None of the new code touches the live pick-generation hot path; all changes are additive or strictly isolated to new tables / new opt-in workflow steps.</p>
+    </div>
+
     <!-- Update: April 23, 2026 - What-If Pick Analysis (8 parallel AI agents) -->
     <div class="update-entry" style="--dot-color: #22c55e;" data-tags="what-if,audit,asset-class,high-conviction,hc-filter,crypto,equity,etf,forex,bond,commodity,multi-agent,synthesis,hedge-fund-gate,forex-strategy-block,carry-direction,fix,documentation" data-category="trading" data-types="feature,fix,improvement,documentation">
       <div class="update-date">Apr 23, 2026 &mdash; <strong style="color:#22c55e;">What-If Pick Analysis</strong>: Which Asset Classes Would Have Won the Past 2 Days?</div>

@@ -15,6 +15,12 @@ on:
         default: 'false'
         type: choice
         options: ['true', 'false']
+      generate_backtest_artifacts:
+        description: 'Generate backtest .sql/.sh artifacts for the operator to run on the DB host'
+        required: false
+        default: 'false'
+        type: choice
+        options: ['true', 'false']
 
 jobs:
   odds-refresh:
@@ -294,6 +300,34 @@ jobs:
       run: |
         echo "=== OLG Proline+ line comparison (audit only, separate from olg_prolineplus_scraper) ==="
         python3 live-monitor/olg_line_checker.py --save-json || echo "OLG line checker skipped"
+
+    # --- Backtest artifact generator (manual only) -----------------------------
+    # Pure code-generator: reads OddsHarvester closing-odds JSON +
+    # sportsdataverse results JSON, emits a <run_id>.sql + <run_id>.sh + grading
+    # SQL into live-monitor/backfill/backtests/. Does NOT touch the DB. The
+    # operator downloads the artifact and runs the SQL/shell on the DB host.
+    # See: live-monitor/sportsbetting_lib/backtest_runner.py and
+    # live-monitor/sql/historical_backtest.sql (apply once before first run).
+    - name: Generate backtest artifacts
+      if: github.event_name == 'workflow_dispatch' && github.event.inputs.generate_backtest_artifacts == 'true'
+      continue-on-error: true
+      run: |
+        echo "=== Backtest artifact generator (no DB writes from CI) ==="
+        mkdir -p live-monitor/backfill/backtests
+        python3 live-monitor/sportsbetting_lib/backtest_runner.py \
+          --odds-json live-monitor/backfill/clv \
+          --results-json live-monitor/backfill \
+          --bankroll 1000 --min-ev 1.5 || echo "Backtest runner skipped (likely no input JSONs yet)"
+
+    - name: Upload backtest artifacts
+      if: github.event_name == 'workflow_dispatch' && github.event.inputs.generate_backtest_artifacts == 'true'
+      continue-on-error: true
+      uses: actions/upload-artifact@v4
+      with:
+        name: backtest-artifacts
+        path: live-monitor/backfill/backtests/
+        if-no-files-found: warn
+        retention-days: 14
 
     - name: Generate daily picks snapshot
       continue-on-error: true

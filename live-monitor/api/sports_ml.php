@@ -42,7 +42,32 @@ if ($action === 'status') {
         $trainN = intval($mrow['n_training_bets']);
     }
     $minTrain = 20;
-    $trained = ($trainN >= $minTrain) || ($predN >= 50 && $settled >= $minTrain);
+    // Synthetic bets from the historical backtest harness count toward the
+    // ensemble-activation training threshold but NOT toward the user-facing
+    // "Settled bets / win rate / ROI" honesty banner. Source of truth:
+    // live-monitor/sportsbetting_lib/backtest_runner.py + sports_value_analyze_cli.php.
+    //
+    // Aggregate across ALL finished runs so an operator running multiple sport-
+    // scoped backtests (e.g. NBA 2023, then NHL 2024) sees the union counted —
+    // not just the most recent run's contribution. Assumes runs use compatible
+    // devig methodology, which is true today since the CLI wrapper calls the
+    // same sports_value_analyze_run() as production.
+    $synthN = 0;
+    $synthLatestRun = '';
+    $sr = $sports_mysqli->query("SELECT run_id FROM lm_sports_backtest_runs WHERE finished_at IS NOT NULL ORDER BY finished_at DESC LIMIT 1");
+    if ($sr && ($srow = $sr->fetch_assoc())) {
+        $synthLatestRun = $srow['run_id'];
+    }
+    $sq = $sports_mysqli->query(
+        "SELECT COUNT(*) AS c FROM lm_sports_synthetic_bets "
+        . "WHERE backtest_run_id IN (SELECT run_id FROM lm_sports_backtest_runs WHERE finished_at IS NOT NULL) "
+        . "AND actual_outcome IN ('win','loss','push')"
+    );
+    if ($sq && ($srow2 = $sq->fetch_assoc())) {
+        $synthN = intval($srow2['c']);
+    }
+    $trainingPool = $settled + $synthN;
+    $trained = ($trainN >= $minTrain) || ($predN >= 50 && $trainingPool >= $minTrain);
     $INITIAL = 1000.0;
     $pnlRow = $sports_mysqli->query("SELECT COALESCE(SUM(pnl),0) AS tp FROM lm_sports_bets WHERE result IS NOT NULL AND result != ''");
     $br = $INITIAL;
@@ -61,6 +86,9 @@ if ($action === 'status') {
             'bankroll' => round($br, 2),
             'ml_predictions_rows' => $predN,
             'ml_metrics_train_n' => $trainN,
+            'synthetic_bets_in_pool' => $synthN,
+            'synthetic_run_id' => $synthLatestRun,
+            'training_pool_size' => $trainingPool,
         ),
     ));
     $sports_mysqli->close();
