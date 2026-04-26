@@ -274,6 +274,51 @@ function sports_dashboard($mysqli) {
         );
     }
 
+    // Performance by recommendation tier (derived from ev_pct).
+    // Thresholds match the Today's Picks UI: STRONG TAKE >=8, TAKE >=5,
+    // LEAN >=3, else LOW EDGE.
+    $by_rec = array();
+    $tiers = array(
+        array('label' => 'STRONG TAKE', 'min' => 8.0, 'max' => 1000.0),
+        array('label' => 'TAKE',        'min' => 5.0, 'max' => 8.0),
+        array('label' => 'LEAN',        'min' => 3.0, 'max' => 5.0),
+        array('label' => 'LOW EDGE',    'min' => -1000.0, 'max' => 3.0),
+    );
+    for ($ri = 0; $ri < count($tiers); $ri++) {
+        $t = $tiers[$ri];
+        $where = "b.result IS NOT NULL AND b.result != '' AND b.ev_pct >= " . floatval($t['min']) . " AND b.ev_pct < " . floatval($t['max']);
+        $brec = sports_fetch_bets_rows($mysqli, $where);
+        $rarr = array();
+        for ($bi = 0; $bi < count($brec); $bi++) {
+            $rarr[] = sports_bet_row_to_metric_array($brec[$bi]);
+        }
+        $rm = sports_compute_settled_metrics($rarr);
+        $pnlR = 0.0;
+        for ($bi = 0; $bi < count($brec); $bi++) {
+            $pnlR += floatval($brec[$bi]['pnl']);
+        }
+        $stkR = floatval($rm['total_staked_settled']);
+        $roiR = ($stkR > 0) ? round(100.0 * $pnlR / $stkR, 2) : 0.0;
+        $by_rec[] = array(
+            'tier' => $t['label'],
+            'ev_min' => $t['min'],
+            'ev_max' => ($t['max'] >= 1000.0) ? null : $t['max'],
+            'bets' => $rm['wins'] + $rm['losses'] + $rm['pushes'] + $rm['voids'],
+            'wins' => $rm['wins'],
+            'losses' => $rm['losses'],
+            'pushes' => $rm['pushes'],
+            'voids' => $rm['voids'],
+            'settled_directional' => $rm['wins'] + $rm['losses'],
+            'win_rate' => $rm['win_rate_pct'],
+            'pnl' => round($pnlR, 2),
+            'staked' => round($stkR, 2),
+            'roi' => $roiR,
+            'avg_clv' => $rm['avg_clv'],
+            'clv_beat_rate_pct' => $rm['clv_beat_rate_pct'],
+            'clv_tracked' => $rm['avg_clv_sample'],
+        );
+    }
+
     $pending_by_sport = array();
     $pex = $mysqli->query("SELECT sport, COALESCE(SUM(bet_amount),0) AS s FROM lm_sports_bets WHERE (result IS NULL OR result = '') AND status = 'pending' GROUP BY sport");
     if ($pex) {
@@ -376,6 +421,7 @@ function sports_dashboard($mysqli) {
         'clv_tracked_settled' => $m['avg_clv_sample'],
         'clv_quadrants' => $clv_quadrants,
         'by_market' => $by_market,
+        'by_recommendation' => $by_rec,
         'pending_exposure_by_sport' => $pending_by_sport,
         'pending_stale_14d_count' => $pending_stale_14d,
         'pending_stale_14d_stake' => round($pending_stale_stake, 2),

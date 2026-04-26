@@ -1957,6 +1957,22 @@ function fetchPerformance() {
             for (var i = 0; i < d.by_algorithm.length; i++) { var a = d.by_algorithm[i]; var pc = parseFloat(a.pnl) >= 0 ? 'text-green' : 'text-red'; tablesHtml += '<tr><td><strong>' + a.algorithm + '</strong></td><td>' + a.bets + '</td><td>' + a.wins + '</td><td>' + a.losses + '</td><td>' + fmtPct(a.win_rate) + '</td><td class="' + pc + '">' + fmtUsd(a.pnl) + '</td><td class="' + pc + '">' + fmtPct(a.roi) + '</td></tr>'; }
             tablesHtml += '</table>';
         }
+        if (d.by_recommendation && d.by_recommendation.length > 0) {
+            tablesHtml += '<h3 class="section-title" style="margin-top:1.5rem">Performance by Recommendation Tier</h3>';
+            tablesHtml += '<p class="text-dim" style="font-size:0.78rem;margin-bottom:0.4rem">Tier derived from EV%: STRONG TAKE &ge;8%, TAKE &ge;5%, LEAN &ge;3%, LOW EDGE &lt;3%. Use this to decide which tier of picks is actually profitable for you.</p>';
+            tablesHtml += '<table><tr><th>Tier</th><th>EV band</th><th>Bets</th><th>W</th><th>L</th><th>P/V</th><th>Win Rate</th><th>Staked</th><th>P&amp;L</th><th>ROI</th></tr>';
+            var tierColor = { 'STRONG TAKE': '#22c55e', 'TAKE': '#eab308', 'LEAN': '#3b82f6', 'LOW EDGE': '#8888aa' };
+            for (var i = 0; i < d.by_recommendation.length; i++) {
+                var r = d.by_recommendation[i];
+                var pc = parseFloat(r.pnl) >= 0 ? 'text-green' : 'text-red';
+                var pv = (r.pushes || 0) + (r.voids || 0);
+                var band = (r.ev_max == null) ? ('&ge; ' + parseFloat(r.ev_min).toFixed(0) + '%') : (parseFloat(r.ev_min).toFixed(0) + '–' + parseFloat(r.ev_max).toFixed(0) + '%');
+                var color = tierColor[r.tier] || '#e0e0f0';
+                var smallSample = (r.settled_directional || 0) < 10 ? ' <span class="badge" style="background:rgba(136,136,170,0.2);color:#8888aa;font-size:0.65rem;">small n</span>' : '';
+                tablesHtml += '<tr><td><strong style="color:' + color + '">' + r.tier + '</strong>' + smallSample + '</td><td class="text-dim">' + band + '</td><td>' + r.bets + '</td><td>' + r.wins + '</td><td>' + r.losses + '</td><td>' + pv + '</td><td>' + fmtPct(r.win_rate) + '</td><td class="text-dim">' + fmtUsd(r.staked) + '</td><td class="' + pc + '">' + fmtUsd(r.pnl) + '</td><td class="' + pc + '">' + fmtPct(r.roi) + '</td></tr>';
+            }
+            tablesHtml += '</table>';
+        }
         if (d.clv_quadrants) {
             var q = d.clv_quadrants;
             tablesHtml += '<h3 class="section-title" style="margin-top:1.5rem">CLV × outcome (settled, closing line known)</h3><p class="text-dim" style="font-size:0.78rem;margin-bottom:0.4rem">' + (q.caption || '') + '</p>';
