@@ -294,6 +294,53 @@ function sports_pm_score_nudge($pmConf, $pmVol, $bookOdds = null) {
     return 0;
 }
 
+/**
+ * Annotate a pick payload with goalie overlay metadata when the bucket
+ * (sport/home_team/away_team) matches a confirmed NHL starter pair with
+ * GP >= 10 in nhl_goalies_today.json. No-op for non-NHL or missing data.
+ * Mutates $vb in place.
+ */
+function sports_picks_annotate_goalie_overlay(&$vb) {
+    $bucket = array(
+        'sport' => isset($vb['sport']) ? $vb['sport'] : '',
+        'home_team' => isset($vb['home_team']) ? $vb['home_team'] : '',
+        'away_team' => isset($vb['away_team']) ? $vb['away_team'] : '',
+    );
+    if (strpos(strval($bucket['sport']), 'icehockey_nhl') === false) {
+        return;
+    }
+    $mkt = isset($vb['market']) ? strtolower(strval($vb['market'])) : '';
+    if ($mkt !== '' && $mkt !== 'h2h') {
+        return;
+    }
+    $info = sports_value_nhl_goalie_lookup_for_bucket($bucket);
+    if ($info === null || empty($info['both_confirmed'])) {
+        return;
+    }
+    $hg = $info['home_goalie'];
+    $ag = $info['away_goalie'];
+    $hgp = isset($hg['gp']) ? intval($hg['gp']) : 0;
+    $agp = isset($ag['gp']) ? intval($ag['gp']) : 0;
+    if ($hgp < 10 || $agp < 10) {
+        return;
+    }
+    if (!isset($hg['gsax_per60']) || $hg['gsax_per60'] === null
+            || !isset($ag['gsax_per60']) || $ag['gsax_per60'] === null) {
+        return;
+    }
+    $delta = floatval($hg['gsax_per60']) - floatval($ag['gsax_per60']);
+    $shift = $delta * 5.0;
+    if ($shift > 5.0) { $shift = 5.0; }
+    if ($shift < -5.0) { $shift = -5.0; }
+    if (isset($hg['rest_days']) && intval($hg['rest_days']) === 0) { $shift -= 1.0; }
+    if (isset($ag['rest_days']) && intval($ag['rest_days']) === 0) { $shift += 1.0; }
+    $vb['goalie_overlay_applied'] = true;
+    $vb['goalie_shift_pp'] = round($shift, 2);
+    $vb['goalie_home_name'] = isset($hg['name']) ? $hg['name'] : '';
+    $vb['goalie_away_name'] = isset($ag['name']) ? $ag['name'] : '';
+    $vb['goalie_gsax_delta'] = round($delta, 3);
+}
+
 function sports_action_today($mysqli) {
     $sport = isset($_GET['sport']) ? $_GET['sport'] : 'all';
     $pmSignals = sports_pm_load_signals();
@@ -415,6 +462,7 @@ function sports_action_today($mysqli) {
                     $vb['prediction_market_score_boost'] = $pmNudge;
                 }
             }
+            sports_picks_annotate_goalie_overlay($vb);
             $value_bets[] = $vb;
 
             $ao = isset($row['all_odds']) ? $row['all_odds'] : '';
@@ -554,6 +602,7 @@ function sports_action_today($mysqli) {
                             $value_bets[$lastIdx]['prediction_market_score_boost'] = $pmNudge2;
                         }
                     }
+                    sports_picks_annotate_goalie_overlay($value_bets[$lastIdx]);
                 }
             }
     }

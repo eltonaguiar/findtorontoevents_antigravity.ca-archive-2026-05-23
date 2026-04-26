@@ -3,7 +3,7 @@
 **Date:** 2026-04-26
 **Branch:** `feat/nhl-goalie-scraper`
 **Author:** Claude Opus 4.7
-**Status:** Opt-in sidecar (per CLAUDE.md Wire-Up Rule). Phase 1 ships the data feed only; Phases 2–3 wire it into production behind a flag.
+**Status:** Phase 1 + Phase 2 LANDED (2026-04-26). Phase 2 wired the JSON feed into `sports_value_analyze_lib.php` (Shin output overlay) + surfaced `goalie_overlay_applied` / `goalie_shift_pp` via `sports_picks.php?action=today` + UI "G" badge in `sports-betting.html`. Phase 3 (A/B cohort analysis) still pending.
 
 ## What's in this PR
 
@@ -39,8 +39,8 @@ Hard cap ensures a single bad GSAx number can't move EV by more than 5pp.
 
 | Phase | Action | Target date | Self-deletion if missed |
 |---|---|---|---|
-| Phase 1 (this PR) | Land scraper + add cron entry | 2026-04-30 | n/a |
-| Phase 2 | Wire PHP lib + analyzer hook (after PR #401 merges) | 2026-05-09 | If not landed by 2026-05-16, **delete the scraper + this doc** rather than leave it orphan |
+| Phase 1 (PR #403) | Land scraper + add cron entry | 2026-04-30 | DONE 2026-04-26 |
+| Phase 2 | Wire PHP lib + analyzer hook (after PR #401 merges) | 2026-05-09 | DONE 2026-04-26 (`sports_value_nhl_goalie_lib.php` + analyzer hook + UI badge, branch `feat/nhl-goalie-overlay-phase2`) |
 | Phase 3 | A/B logging + 60-bet cohort analysis | 2026-06-30 | If win rate < 45% with Wilson lower bound, kill the overlay |
 
 ## Operator step (Phase 1)
