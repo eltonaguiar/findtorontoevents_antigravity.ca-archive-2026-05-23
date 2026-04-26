@@ -15,6 +15,74 @@ function sports_api_key_ok($k) {
 }
 
 /**
+ * Sport-specific auto-place policy loader (Copilot Cloud 2026-04-26 Q3).
+ * Reads config/auto_place_policy.json. Returns the policy or null when
+ * disabled / file missing. Static-cached.
+ */
+function sports_auto_place_policy() {
+    static $cache = false;
+    if ($cache !== false) {
+        return $cache;
+    }
+    $cache = null;
+    $p = dirname(__FILE__) . '/../../config/auto_place_policy.json';
+    if (!file_exists($p)) {
+        return $cache;
+    }
+    $raw = @file_get_contents($p);
+    if ($raw === false || $raw === '') {
+        return $cache;
+    }
+    $obj = @json_decode($raw, true);
+    if (!is_array($obj) || empty($obj['enabled'])) {
+        return $cache;
+    }
+    $cache = $obj;
+    return $cache;
+}
+
+/**
+ * Apply policy v2 gate. Returns ['pass'=>bool,'reason'=>string].
+ * Empty/null policy => ['pass'=>true,'reason'=>'legacy'] (no behavior change).
+ */
+function sports_auto_place_policy_check($policy, $row) {
+    if (!is_array($policy)) {
+        return array('pass' => true, 'reason' => 'legacy');
+    }
+    $sport = isset($row['sport']) ? strval($row['sport']) : '';
+    $ev = isset($row['ev_pct']) ? floatval($row['ev_pct']) : 0.0;
+    $tier = 'LOW EDGE';
+    if ($ev >= 8.0) { $tier = 'STRONG TAKE'; }
+    else if ($ev >= 5.0) { $tier = 'TAKE'; }
+    else if ($ev >= 3.0) { $tier = 'LEAN'; }
+    $rule = isset($policy['per_sport'][$sport]) ? $policy['per_sport'][$sport] : (isset($policy['fallback']) ? $policy['fallback'] : (isset($policy['global_baseline']) ? $policy['global_baseline'] : null));
+    if (!is_array($rule)) {
+        return array('pass' => true, 'reason' => 'no_rule');
+    }
+    if (!empty($rule['pause'])) {
+        return array('pass' => false, 'reason' => 'sport_paused:' . $sport);
+    }
+    if (!empty($rule['manual_review_only'])) {
+        return array('pass' => false, 'reason' => 'manual_review_only:' . $sport);
+    }
+    $minEv = isset($rule['min_ev_pct']) ? floatval($rule['min_ev_pct']) : 0.0;
+    if ($ev < $minEv) {
+        return array('pass' => false, 'reason' => 'below_min_ev:' . $sport);
+    }
+    $tierWl = isset($rule['require_recommendation_in']) ? $rule['require_recommendation_in'] : null;
+    if (is_array($tierWl) && count($tierWl) > 0 && !in_array($tier, $tierWl, true)) {
+        return array('pass' => false, 'reason' => 'tier_not_allowed:' . $tier . '_for_' . $sport);
+    }
+    if (!empty($rule['require_goalie_overlay_applied'])) {
+        $goa = isset($row['goalie_overlay_applied']) ? intval($row['goalie_overlay_applied']) : 0;
+        if ($goa !== 1) {
+            return array('pass' => false, 'reason' => 'goalie_overlay_required:' . $sport);
+        }
+    }
+    return array('pass' => true, 'reason' => 'policy_v2_pass');
+}
+
+/**
  * auto_place ticket placement: Odds API bookmaker_key allow-list only (lowercase).
  * CA-legal / sharp bucket per claude-sports-db-fix SHIP PLAN 2026-04-04.
  */
@@ -613,10 +681,23 @@ if ($action === 'auto_place') {
     $placed = 0;
     $skipped = 0;
     $details = array();
+    // Sport-specific auto-place policy (no-op when enabled=false in JSON).
+    $autoPlacePolicy = sports_auto_place_policy();
+    $policy_skip_reasons = array();
     if ($r) {
         while ($row = $r->fetch_assoc()) {
             if ($placed >= $max_bets) {
                 break;
+            }
+            $polRes = sports_auto_place_policy_check($autoPlacePolicy, $row);
+            if (!$polRes['pass']) {
+                $skipped++;
+                $reason = $polRes['reason'];
+                if (!isset($policy_skip_reasons[$reason])) {
+                    $policy_skip_reasons[$reason] = 0;
+                }
+                $policy_skip_reasons[$reason]++;
+                continue;
             }
             $eid = $sports_mysqli->real_escape_string($row['event_id']);
             $chk = $sports_mysqli->query("SELECT id FROM lm_sports_bets WHERE event_id = '" . $eid . "' AND pick = '" . $sports_mysqli->real_escape_string($row['outcome_name']) . "' LIMIT 1");
