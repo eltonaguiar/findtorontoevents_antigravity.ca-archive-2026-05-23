@@ -96,6 +96,7 @@ export default defineConfig({
     /(?:^|\/)tests\/events_tbd_filter\.spec\.ts$/,
     /(?:^|\/)tests\/events_filter_bugs\.spec\.ts$/,
     /(?:^|\/)tests\/non_crypto_picks_postfix\.spec\.ts$/,
+    /(?:^|\/)tests\/audit_page\.spec\.ts$/,
   ],
   timeout: isRemoteVerify ? 90000 : 30000,
   retries: isRemoteVerify ? 1 : 0,
