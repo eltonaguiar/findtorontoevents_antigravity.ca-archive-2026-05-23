@@ -15,6 +15,7 @@ export default defineConfig({
     /(?:^|\/)tests\/debug_nav_menu\.spec\.ts$/,
     /(?:^|\/)tests\/no_js_errors\.spec\.ts$/,
     /(?:^|\/)tests\/sports_api_dashboard\.spec\.ts$/,
+    /(?:^|\/)tests\/sports_betting_js_errors\.spec\.js$/,
     /(?:^|\/)tests\/nav_2xko_after_favcreators\.spec\.ts$/,
     /(?:^|\/)tests\/inspect_quick_nav_order\.spec\.ts$/,
     /(?:^|\/)tests\/promo_banner_alignment\.spec\.ts$/,
