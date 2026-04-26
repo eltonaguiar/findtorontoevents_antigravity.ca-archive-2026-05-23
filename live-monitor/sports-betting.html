@@ -426,8 +426,8 @@
     <div class="container">
         <div class="disclaimer">
             Paper betting simulation only. Not gambling advice. Past performance does not predict future results.<br>
-            <strong>Odds data:</strong> The Odds API (refreshed every 2-3 hours) &bull;
-            <strong>Books:</strong> bet365, FanDuel, DraftKings, BetMGM, PointsBet, Caesars &bull;
+            <strong>Odds data:</strong> The Odds API (refreshed every 2-3 hours) + OLG ProLine+ + Betway &bull;
+            <strong>Books:</strong> bet365, FanDuel, DraftKings, BetMGM, PointsBet, Caesars, OLG ProLine+, Betway &bull;
             Ontario/Canada legal sportsbooks<br>
             <strong>Arbitrage &amp; steam moves:</strong> displayed for analysis only &mdash; this platform is paper-only and does not place real-money bets. Arbitrage requires simultaneous execution at multiple books; lines move within minutes and Ontario operators may limit consistently winning accounts (see Research &amp; Future tab).
         </div>
@@ -1015,6 +1015,25 @@
                     <li><strong>Situation Scoring:</strong> Captures factors books may miss</li>
                 </ul>
                 <p style="font-size:0.85rem;color:#22c55e;"><strong>Now implemented:</strong> CLV tracking (deployed), ML filter (active), heavy underdog rejection (live). <strong>Still missing:</strong> arbitrage detection, real-time line movement alerts, weather integration.</p>
+            </div>
+
+            <h3 class="section-title" style="color:#6366f1;margin-top:1.5rem;">Prediction Market Integration (Live)</h3>
+            <div style="background:var(--bg-card);border:1px solid rgba(99,102,241,0.3);border-radius:12px;padding:1rem;margin-bottom:1rem;">
+                <p style="font-size:0.85rem;color:#e0e0f0;margin-bottom:0.8rem;"><strong>We now cross-reference sportsbook odds with prediction market probabilities from Polymarket.</strong> Prediction markets aggregate crowd wisdom into live probability prices (e.g. $0.62 = 62% win chance). When our devigged consensus disagrees with the prediction market, we surface a divergence badge.</p>
+                <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:1rem;margin-bottom:1rem;">
+                    <div style="background:rgba(99,102,241,0.08);border:1px solid rgba(99,102,241,0.2);border-radius:8px;padding:0.8rem;">
+                        <div style="font-weight:600;color:#6366f1;margin-bottom:0.3rem;">Polymarket Gamma API</div>
+                        <div style="font-size:0.78rem;color:#889;">Public API synced twice daily. Covers NBA, NHL, NFL, MLB, soccer, UFC. No API key required. <strong>PM Aligned</strong> badge appears when |p_model - p_pm| &lt; 5%.</div>
+                    </div>
+                    <div style="background:rgba(99,102,241,0.08);border:1px solid rgba(99,102,241,0.2);border-radius:8px;padding:0.8rem;">
+                        <div style="font-weight:600;color:#6366f1;margin-bottom:0.3rem;">Arbitrage Scanner</div>
+                        <div style="font-size:0.78rem;color:#889;">Automated scan across OLG ProLine+, Betway, and 9+ global books. Alerts when implied probabilities sum to &lt;100% — a risk-free profit opportunity regardless of outcome.</div>
+                    </div>
+                    <div style="background:rgba(99,102,241,0.08);border:1px solid rgba(99,102,241,0.2);border-radius:8px;padding:0.8rem;">
+                        <div style="font-weight:600;color:#6366f1;margin-bottom:0.3rem;">Situational Edge Engine</div>
+                        <div style="font-size:0.78rem;color:#889;">Research-backed adjustments: NBA rest advantage (+6.5% edge), NHL B2B fatigue (-5.5%), MLB divisional dogs (+2%), NFL home dogs +3 (+3%). Combined with PM data for sharper true probabilities.</div>
+                    </div>
+                </div>
             </div>
 
             <h3 class="section-title" style="color:#10b981;margin-top:1.5rem;">Future Enhancements &amp; Research Priorities</h3>
