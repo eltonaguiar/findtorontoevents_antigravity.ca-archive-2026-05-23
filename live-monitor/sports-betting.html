@@ -407,7 +407,8 @@
             Paper betting simulation only. Not gambling advice. Past performance does not predict future results.<br>
             <strong>Odds data:</strong> The Odds API (refreshed every 2-3 hours) &bull;
             <strong>Books:</strong> bet365, FanDuel, DraftKings, BetMGM, PointsBet, Caesars &bull;
-            Ontario/Canada legal sportsbooks
+            Ontario/Canada legal sportsbooks<br>
+            <strong>Arbitrage &amp; steam moves:</strong> displayed for analysis only &mdash; this platform is paper-only and does not place real-money bets. Arbitrage requires simultaneous execution at multiple books; lines move within minutes and Ontario operators may limit consistently winning accounts (see Research &amp; Future tab).
         </div>
 
         <div style="background:linear-gradient(135deg,rgba(99,102,241,0.08),rgba(34,197,94,0.08));border:1px solid rgba(99,102,241,0.3);border-radius:12px;padding:0.8rem 1.2rem;margin-bottom:1rem;font-size:0.85rem;">
@@ -466,6 +467,7 @@
             <button class="sport-btn active" onclick="filterSport('all')">All Sports</button>
             <button class="sport-btn" onclick="filterSport('icehockey_nhl')">NHL</button>
             <button class="sport-btn" onclick="filterSport('basketball_nba')">NBA</button>
+            <button class="sport-btn" onclick="filterSport('basketball_wnba')">WNBA</button>
             <button class="sport-btn" onclick="filterSport('americanfootball_nfl')">NFL</button>
             <button class="sport-btn" onclick="filterSport('baseball_mlb')">MLB</button>
             <button class="sport-btn" onclick="filterSport('americanfootball_cfl')">CFL</button>
@@ -478,6 +480,8 @@
             <button class="tab-btn active" onclick="switchTab('picks')">Today's Picks</button>
             <button class="tab-btn" onclick="switchTab('nba_nhl')" style="color:#ef8b47;">🏀🏒 Playoffs</button>
             <button class="tab-btn" onclick="switchTab('odds')">Odds Comparison</button>
+            <button class="tab-btn" onclick="switchTab('arbs')" style="color:#22c55e;">&#9889; Arbitrage</button>
+            <button class="tab-btn" onclick="switchTab('steam')" style="color:#3b82f6;">&#128293; Steam Moves</button>
             <button class="tab-btn" onclick="switchTab('bets')">My Bets</button>
             <button class="tab-btn" onclick="switchTab('performance')">Performance</button>
             <button class="tab-btn" onclick="switchTab('history')">Pick History</button>
@@ -530,6 +534,37 @@
         <div class="tab-panel" id="tab-odds">
             <div class="loading" id="odds-loading">Loading odds...</div>
             <div id="odds-content" style="display:none;"></div>
+        </div>
+
+        <div class="tab-panel" id="tab-arbs">
+            <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:0.5rem;margin-bottom:0.8rem;">
+                <h3 class="section-title" style="margin:0;">Arbitrage Opportunities <span class="badge badge-green" id="arbs-count">0</span></h3>
+                <div style="display:flex;gap:0.5rem;align-items:center;flex-wrap:wrap;font-size:0.75rem;">
+                    <label style="color:var(--text-dim);"><input type="radio" name="arb-status" value="open" checked onchange="fetchArbs()"> Open</label>
+                    <label style="color:var(--text-dim);"><input type="radio" name="arb-status" value="all" onchange="fetchArbs()"> All (48h)</label>
+                </div>
+            </div>
+            <div style="background:rgba(34,197,94,0.06);border:1px solid rgba(34,197,94,0.25);border-radius:10px;padding:0.7rem 1rem;margin-bottom:1rem;font-size:0.82rem;color:#b0b0d0;">
+                <strong>How this works:</strong> Two-leg arbitrage where 1/odds_A + 1/odds_B &lt; 1. Net edge subtracts a default 0.5% fee assumption. Stake-share splits show the bankroll allocation that locks in the spread regardless of outcome. <em>Paper-only — see footer disclaimer.</em>
+            </div>
+            <div class="loading" id="arbs-loading">Loading arbitrage scan...</div>
+            <div id="arbs-content" style="display:none;"></div>
+        </div>
+
+        <div class="tab-panel" id="tab-steam">
+            <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:0.5rem;margin-bottom:0.8rem;">
+                <h3 class="section-title" style="margin:0;">Steam Moves <span class="badge badge-green" id="steam-count">0</span></h3>
+                <div style="display:flex;gap:0.5rem;align-items:center;flex-wrap:wrap;font-size:0.75rem;color:var(--text-dim);">
+                    <label><input type="radio" name="steam-hours" value="24" checked onchange="fetchSteam()"> 24h</label>
+                    <label><input type="radio" name="steam-hours" value="6" onchange="fetchSteam()"> 6h</label>
+                    <label><input type="radio" name="steam-hours" value="72" onchange="fetchSteam()"> 72h</label>
+                </div>
+            </div>
+            <div style="background:rgba(59,130,246,0.06);border:1px solid rgba(59,130,246,0.25);border-radius:10px;padding:0.7rem 1rem;margin-bottom:1rem;font-size:0.82rem;color:#b0b0d0;">
+                <strong>What is a steam move?</strong> Three or more bookmakers shifting the same line in the same direction within 15 minutes. Often signals sharp money entering the market. The detector reads from the rolling 30-day <code>lm_sports_odds_history</code> table.
+            </div>
+            <div class="loading" id="steam-loading">Loading steam moves...</div>
+            <div id="steam-content" style="display:none;"></div>
         </div>
 
         <div class="tab-panel" id="tab-bets">
@@ -1306,14 +1341,19 @@ function switchTab(tab) {
     for (var i = 0; i < btns.length; i++) {
         if (btns[i].textContent === tabs[tab]) btns[i].classList.add('active');
     }
-    // Mark active for NBA/NHL tab by id match since its label has emoji
-    if (tab === 'nba_nhl') {
-        for (var j = 0; j < btns.length; j++) {
-            if ((btns[j].getAttribute('onclick') || '').indexOf("'nba_nhl'") >= 0) btns[j].classList.add('active');
+    // Mark active for emoji-labeled tabs by id match in the onclick string.
+    var emojiTabs = ['nba_nhl', 'arbs', 'steam'];
+    for (var et = 0; et < emojiTabs.length; et++) {
+        if (tab === emojiTabs[et]) {
+            for (var j = 0; j < btns.length; j++) {
+                if ((btns[j].getAttribute('onclick') || '').indexOf("'" + emojiTabs[et] + "'") >= 0) btns[j].classList.add('active');
+            }
         }
     }
     if (tab === 'picks') fetchPicks();
     if (tab === 'odds') fetchOdds();
+    if (tab === 'arbs') fetchArbs();
+    if (tab === 'steam') fetchSteam();
     if (tab === 'bets') loadBets('active');
     if (tab === 'performance') fetchPerformance();
     if (tab === 'history') fetchPickHistory();
@@ -1868,6 +1908,101 @@ var COL_TIPS = {
     market: 'Bet type: Moneyline (h2h = who wins), Spread (point handicap), Total (over/under points)',
     confidence: 'Algorithm confidence: HIGH (strong signal), MEDIUM (moderate), LOW (speculative)'
 };
+
+// Mercury feedback PR 1 — Arbitrage + Steam Moves UI handlers.
+function _arbStatus() {
+    var rads = document.getElementsByName('arb-status');
+    for (var i = 0; i < rads.length; i++) { if (rads[i].checked) return rads[i].value; }
+    return 'open';
+}
+function _steamHours() {
+    var rads = document.getElementsByName('steam-hours');
+    for (var i = 0; i < rads.length; i++) { if (rads[i].checked) return rads[i].value; }
+    return '24';
+}
+function _esc(s) {
+    if (s === null || s === undefined) return '';
+    return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+}
+function fetchArbs() {
+    var loading = document.getElementById('arbs-loading');
+    var content = document.getElementById('arbs-content');
+    if (!loading || !content) return;
+    loading.style.display = 'block';
+    content.style.display = 'none';
+    var status = _arbStatus();
+    var url = API_BASE + 'sports_arb.php?status=' + encodeURIComponent(status) + '&hours=48' + sportParam();
+    fetchJson(url, function(d) {
+        loading.style.display = 'none';
+        content.style.display = 'block';
+        var countEl = document.getElementById('arbs-count');
+        if (countEl) countEl.textContent = (d && d.rows) ? d.rows.length : 0;
+        if (!d || !d.ok || !d.rows || d.rows.length === 0) {
+            content.innerHTML = '<div class="empty-state"><p>No arbitrage opportunities detected ' + (status === 'open' ? '(open)' : 'in window') + '.</p><p class="text-dim" style="font-size:0.85rem">The scanner is invoked by cron after each odds refresh. Check back after the next pull.</p></div>';
+            return;
+        }
+        var html = '<div class="odds-table"><table><tr><th>Game</th><th>Market</th><th>Leg A</th><th>Leg B</th><th>Net edge</th><th>Detected</th><th>Status</th></tr>';
+        for (var i = 0; i < d.rows.length; i++) {
+            var row = d.rows[i];
+            var net = (row.net_edge_pct * 100).toFixed(2) + '%';
+            var pointStr = (row.point !== null && row.point !== undefined) ? (' ' + row.point) : '';
+            var legA = _esc(row.leg_a.outcome) + pointStr + ' &mdash; ' + _esc(row.leg_a.book) + ' @ ' + row.leg_a.odds.toFixed(2) + ' <span style="color:var(--text-dim);font-size:0.75rem;">(' + row.leg_a.stake_share_pct + '%)</span>';
+            var legB = _esc(row.leg_b.outcome) + pointStr + ' &mdash; ' + _esc(row.leg_b.book) + ' @ ' + row.leg_b.odds.toFixed(2) + ' <span style="color:var(--text-dim);font-size:0.75rem;">(' + row.leg_b.stake_share_pct + '%)</span>';
+            var statusBadge = row.status === 'open' ? '<span class="badge badge-green">OPEN</span>' : '<span class="badge" style="background:var(--bg-card);color:var(--text-dim);">' + _esc(row.status.toUpperCase()) + '</span>';
+            html += '<tr><td>' + _esc(row.away_team) + ' @ ' + _esc(row.home_team) + '<div class="text-dim" style="font-size:0.7rem;">' + _esc((row.sport || '').toUpperCase()) + ' &bull; ' + fmtTime(row.commence_time) + '</div></td>'
+                + '<td>' + _esc((mktLabel[row.market] || row.market)) + '</td>'
+                + '<td>' + legA + '</td>'
+                + '<td>' + legB + '</td>'
+                + '<td><strong style="color:var(--green);">' + net + '</strong></td>'
+                + '<td class="text-dim" style="font-size:0.78rem;">' + fmtTime(row.detected_at) + '</td>'
+                + '<td>' + statusBadge + '</td></tr>';
+        }
+        html += '</table></div>';
+        content.innerHTML = html;
+    });
+}
+function fetchSteam() {
+    var loading = document.getElementById('steam-loading');
+    var content = document.getElementById('steam-content');
+    if (!loading || !content) return;
+    loading.style.display = 'block';
+    content.style.display = 'none';
+    var hours = _steamHours();
+    var url = API_BASE + 'sports_steam.php?hours=' + encodeURIComponent(hours) + sportParam();
+    fetchJson(url, function(d) {
+        loading.style.display = 'none';
+        content.style.display = 'block';
+        var countEl = document.getElementById('steam-count');
+        if (countEl) countEl.textContent = (d && d.rows) ? d.rows.length : 0;
+        if (!d || !d.ok || !d.rows || d.rows.length === 0) {
+            content.innerHTML = '<div class="empty-state"><p>No steam moves detected in the last ' + _esc(hours) + ' hours.</p><p class="text-dim" style="font-size:0.85rem">A move requires &ge;3 books shifting the same direction within 15 minutes. Detector cadence improves once the Odds API paid tier (1-min refresh) is enabled.</p></div>';
+            return;
+        }
+        var html = '<div class="odds-table"><table><tr><th>Game</th><th>Market</th><th>Outcome</th><th>Direction</th><th>Books</th><th>Avg shift</th><th>Detected</th></tr>';
+        for (var i = 0; i < d.rows.length; i++) {
+            var row = d.rows[i];
+            var dirArrow = row.direction === 'up' ? '&uarr;' : '&darr;';
+            var dirColor = row.direction === 'up' ? 'var(--green)' : 'var(--red)';
+            var bookList = '';
+            if (row.books && row.books.length > 0) {
+                var names = [];
+                for (var b = 0; b < row.books.length; b++) {
+                    names.push(_esc(row.books[b].name || row.books[b].book));
+                }
+                bookList = names.join(', ');
+            }
+            html += '<tr><td>' + _esc(row.away_team) + ' @ ' + _esc(row.home_team) + '<div class="text-dim" style="font-size:0.7rem;">' + _esc((row.sport || '').toUpperCase()) + ' &bull; ' + fmtTime(row.commence_time) + '</div></td>'
+                + '<td>' + _esc((mktLabel[row.market] || row.market)) + '</td>'
+                + '<td>' + _esc(row.outcome_name) + '</td>'
+                + '<td><span style="color:' + dirColor + ';font-weight:700;">' + dirArrow + ' ' + _esc(row.direction.toUpperCase()) + '</span></td>'
+                + '<td>' + row.books_moved + '<div class="text-dim" style="font-size:0.7rem;">' + bookList + '</div></td>'
+                + '<td>' + row.magnitude.toFixed(3) + '</td>'
+                + '<td class="text-dim" style="font-size:0.78rem;">' + fmtTime(row.detected_at) + '</td></tr>';
+        }
+        html += '</table></div>';
+        content.innerHTML = html;
+    });
+}
 
 function loadBets(type) {
     _betsType = type;
