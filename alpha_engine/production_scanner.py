@@ -15,6 +15,7 @@ else:
 
 # Robust print replacement (only when redirected)
 if _log_file is not None:
+
     def print(*args, **kwargs):
         if "file" not in kwargs:
             kwargs["file"] = _log_file
@@ -53,14 +54,19 @@ def _sanitize_for_json(obj):
         return v
     return obj
 
+
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))  # repo root for shared/
 
 # Import standardized win rate calculation
 from shared import calculate_win_rate
 
 from config import (
-    DATA_DIR, BINANCE_BASE, BINANCE_FUTURES_BASE,
-    COINGECKO_BASE, FEAR_GREED_URL, CRYPTO_SYMBOLS,
+    DATA_DIR,
+    BINANCE_BASE,
+    BINANCE_FUTURES_BASE,
+    COINGECKO_BASE,
+    FEAR_GREED_URL,
+    CRYPTO_SYMBOLS,
 )
 from config import STRATEGY_TRACK_ALIASES
 
@@ -89,14 +95,19 @@ except ImportError:
     _shared_fetch_klines = None  # type: ignore[assignment]
     _shared_fetch_funding_rate = None  # type: ignore[assignment]
 from forward_validator import (
-    run_generation, run_validation, run_tweaker,
+    run_generation,
+    run_validation,
+    run_tweaker,
     compute_all_strategy_stats,
-    load_active_picks, load_closed_picks, load_strategy_performance,
+    load_active_picks,
+    load_closed_picks,
+    load_strategy_performance,
 )
 
 # Universe manager -- dynamic symbol rotation (KIMI research: swap stale low-vol symbols)
 try:
     from universe_manager import get_dynamic_universe
+
     _HAS_UNIVERSE_MGR = True
 except ImportError:
     _HAS_UNIVERSE_MGR = False
@@ -105,10 +116,14 @@ except ImportError:
 # ELITE (top 5) -> 3x sizing | PROVEN (next 10) -> 1x | EXPERIMENTAL -> 0.5x
 try:
     from strategy_priority import (
-        apply_tier_gates, should_trade_now,
+        apply_tier_gates,
+        should_trade_now,
         compute_portfolio_stress_multiplier,
-        save_kill_list, save_tier_report, refresh_tiers,
+        save_kill_list,
+        save_tier_report,
+        refresh_tiers,
     )
+
     _HAS_STRATEGY_PRIORITY = True
 except ImportError:
     _HAS_STRATEGY_PRIORITY = False
@@ -120,6 +135,7 @@ except ImportError:
 # Adaptive TP/SL: MFE/MAE-driven optimal take-profit / stop-loss
 try:
     from adaptive_tp_sl import apply_adaptive_tp_sl, refresh_adaptive_levels
+
     _HAS_ADAPTIVE_TP_SL = True
 except ImportError:
     _HAS_ADAPTIVE_TP_SL = False
@@ -127,6 +143,7 @@ except ImportError:
 # CoinMetrics: MVRV, NVT, active addresses (free API, no key)
 try:
     from coinmetrics_signal import get_onchain_features
+
     _HAS_COINMETRICS = True
 except ImportError:
     _HAS_COINMETRICS = False
@@ -134,6 +151,7 @@ except ImportError:
 # Mempool.space: BTC mempool congestion & fee pressure
 try:
     from mempool_signal import get_mempool_features
+
     _HAS_MEMPOOL = True
 except ImportError:
     _HAS_MEMPOOL = False
@@ -141,6 +159,7 @@ except ImportError:
 # Causal inference: BTC lead-lag signals + Granger causality
 try:
     from causal_filter import enrich_picks_with_btc_lead, get_btc_lead_boost
+
     _HAS_CAUSAL_FILTER = True
 except ImportError:
     _HAS_CAUSAL_FILTER = False
@@ -148,6 +167,7 @@ except ImportError:
 # Market modifiers: BTC dominance, treasury boost, supply change
 try:
     from market_modifiers import apply_all_modifiers
+
     _HAS_MARKET_MODIFIERS = True
 except ImportError:
     _HAS_MARKET_MODIFIERS = False
@@ -156,6 +176,7 @@ except ImportError:
 # (Phase 16 -- kills 25 dead ML features by wiring real data into every pick)
 try:
     from feature_populator import populate_batch as _populate_features_batch
+
     _HAS_FEATURE_POPULATOR = True
 except ImportError:
     _populate_features_batch = None
@@ -164,6 +185,7 @@ except ImportError:
 # Data Coverage Enforcer: backfill inline features + coverage metrics + penalties
 try:
     from data_coverage_enforcer import enforce_coverage as _enforce_coverage
+
     _HAS_COVERAGE_ENFORCER = True
 except ImportError:
     _enforce_coverage = None
@@ -172,6 +194,7 @@ except ImportError:
 # Missed opportunity analyzer: add symbols we keep missing
 try:
     from missed_opportunity_analyzer import get_universe_additions
+
     _HAS_MISSED_OPP = True
 except ImportError:
     _HAS_MISSED_OPP = False
@@ -185,6 +208,7 @@ try:
     from etherscan_whale_tracker import EtherscanWhaleTracker
     from arkham_smart_money import ArkhamScanner
     from whale_index import get_whale_concentration_index
+
     _HAS_WHALE_INDEX = True
 except ImportError:
     _HAS_WHALE_INDEX = False
@@ -192,9 +216,13 @@ except ImportError:
 # Fast regime detector -- sub-minute microstructure ensemble (replaces 30-min cycle)
 try:
     from fast_regime_detector import (
-        get_fast_regime, get_regime_for_symbol, is_strategy_allowed,
-        regime_to_numeric, load_cached_regime,
+        get_fast_regime,
+        get_regime_for_symbol,
+        is_strategy_allowed,
+        regime_to_numeric,
+        load_cached_regime,
     )
+
     _HAS_FAST_REGIME = True
 except ImportError:
     _HAS_FAST_REGIME = False
@@ -202,9 +230,13 @@ except ImportError:
 # Risk Controls -- circuit breaker, daily loss limit, consecutive loss breaker
 try:
     from risk_controls import (
-        run_all_risk_controls, is_circuit_breaker_locked, is_daily_blocked,
-        check_circuit_breaker, apply_circuit_breaker_to_picks,
+        run_all_risk_controls,
+        is_circuit_breaker_locked,
+        is_daily_blocked,
+        check_circuit_breaker,
+        apply_circuit_breaker_to_picks,
     )
+
     _HAS_RISK_CONTROLS = True
 except ImportError:
     _HAS_RISK_CONTROLS = False
@@ -212,6 +244,7 @@ except ImportError:
 # Macro data pipeline -- yield curve + Fed policy
 try:
     from macro_data_pipeline import run_macro_pipeline, get_macro_snapshot
+
     _HAS_MACRO_PIPELINE = True
 except ImportError:
     _HAS_MACRO_PIPELINE = False
@@ -219,8 +252,11 @@ except ImportError:
 # Prediction Anomaly Detector -- SPC, drift, OOD, herding, alert system
 try:
     from prediction_anomaly_detector import (
-        check_all_anomalies, get_sizing_multiplier, apply_ood_penalties,
+        check_all_anomalies,
+        get_sizing_multiplier,
+        apply_ood_penalties,
     )
+
     _HAS_ANOMALY_DETECTOR = True
 except ImportError:
     _HAS_ANOMALY_DETECTOR = False
@@ -228,6 +264,7 @@ except ImportError:
 # Drawdown Tracker -- per-strategy drawdown + loss streak penalties
 try:
     from drawdown_tracker import compute_all_drawdowns
+
     _HAS_DRAWDOWN_TRACKER = True
 except ImportError:
     _HAS_DRAWDOWN_TRACKER = False
@@ -235,6 +272,7 @@ except ImportError:
 # Macro overlay scoring
 try:
     from macro_overlay_score import attach_macro_overlay
+
     _HAS_MACRO_OVERLAY = True
 except ImportError:
     _HAS_MACRO_OVERLAY = False
@@ -242,6 +280,7 @@ except ImportError:
 # Unified circuit breaker aggregator
 try:
     from circuit_breaker_aggregator import get_unified_breaker_state
+
     _HAS_CB_AGGREGATOR = True
 except ImportError:
     _HAS_CB_AGGREGATOR = False
@@ -249,11 +288,13 @@ except ImportError:
 # Regime Router: composite regime detection + strategy-family sizing boost/penalty
 try:
     from whale_concentration_index import get_wci_boost
+
     _HAS_WCI = True
 except ImportError:
     _HAS_WCI = False
 try:
     from regime_router import apply_regime_routing as _apply_regime_routing
+
     _HAS_REGIME_ROUTER = True
 except ImportError:
     _apply_regime_routing = None
@@ -266,7 +307,12 @@ except ImportError:
 # instead of treating every copy-tagged pick as equal.
 # ---------------------------------------------------------------------------
 _COPY_TRADER_STRATEGY_TAGS = (
-    "copy_hl_", "copy_pm_", "clone_hl_", "bitget_copy", "okx_copy", "binance_smart",
+    "copy_hl_",
+    "copy_pm_",
+    "clone_hl_",
+    "bitget_copy",
+    "okx_copy",
+    "binance_smart",
 )
 _PROVEN_COPY_TRADERS = {
     "copy_hl_NMTD_25M",
@@ -275,12 +321,13 @@ _PROVEN_COPY_TRADERS = {
 
 # Non-crypto strategies with proven WR — get 1.2x confidence boost
 _BOOSTED_NON_CRYPTO_STRATEGIES = {
-    "stocks_rsi2_pullback": 1.3,       # 100% WR on 3 trades
-    "cta_golden_cross_200": 1.3,       # 100% WR on 2 trades
-    "futures_bb_mean_reversion": 1.2,   # 60% WR on 5 trades
-    "cot_positioning": 1.15,            # 50% WR, positive PnL
+    "stocks_rsi2_pullback": 1.3,  # 100% WR on 3 trades
+    "cta_golden_cross_200": 1.3,  # 100% WR on 2 trades
+    "futures_bb_mean_reversion": 1.2,  # 60% WR on 5 trades
+    "cot_positioning": 1.15,  # 50% WR, positive PnL
 }
 _COPY_STRATEGY_STATS_CACHE: dict | None = None
+
 
 def _is_copy_trader_pick(pick: dict) -> bool:
     """Return True if pick originates from a copy trader source."""
@@ -293,6 +340,7 @@ def _is_copy_trader_pick(pick: dict) -> bool:
             return True
     return False
 
+
 # ---------------------------------------------------------------------------
 # ML-composite ranking — replaces elite_score as primary ranker.
 # Weights from Spearman correlation with realised PnL:
@@ -303,6 +351,7 @@ def _is_copy_trader_pick(pick: dict) -> bool:
 #   probationary copy traders get a small boost
 #   sentiment/Bitget/clone sources get penalized or blocked
 # ---------------------------------------------------------------------------
+
 
 def _get_copy_strategy_performance() -> dict:
     """Load strategy performance once for copy-source decisions."""
@@ -318,7 +367,14 @@ def _get_copy_strategy_performance() -> dict:
 def _copy_source_quality(pick: dict) -> dict:
     """Classify a copy-trader pick by audited source quality."""
     if not _is_copy_trader_pick(pick):
-        return {"tier": "not_copy", "reason": "not copy trader", "closed": 0, "wr": 0.0, "avg_pnl": 0.0, "pf": 0.0}
+        return {
+            "tier": "not_copy",
+            "reason": "not copy trader",
+            "closed": 0,
+            "wr": 0.0,
+            "avg_pnl": 0.0,
+            "pf": 0.0,
+        }
 
     strategy = str(pick.get("strategy") or "")
     strategy_l = strategy.lower()
@@ -336,7 +392,9 @@ def _copy_source_quality(pick: dict) -> dict:
     pf = float(stats.get("profit_factor", 0) or 0)
 
     if strategy_l.startswith("copy_pm_"):
-        embedded_closed = int(pick.get("history_trades", pick.get("forward_trades", 0)) or 0)
+        embedded_closed = int(
+            pick.get("history_trades", pick.get("forward_trades", 0)) or 0
+        )
         embedded_wr = float(pick.get("history_wr", pick.get("forward_wr", 0)) or 0)
         if embedded_wr > 1.0:
             embedded_wr = embedded_wr / 100.0
@@ -369,7 +427,9 @@ def _copy_source_quality(pick: dict) -> dict:
             result["reason"] = "Bitget source passed verified-history thresholds"
         else:
             result["tier"] = "blocked"
-            result["reason"] = "Bitget source requires 10+ verified closes, WR>=60%, positive avg PnL, PF<=10"
+            result["reason"] = (
+                "Bitget source requires 10+ verified closes, WR>=60%, positive avg PnL, PF<=10"
+            )
         return result
 
     if "clone_hl_" in strategy_l:
@@ -389,7 +449,9 @@ def _copy_source_quality(pick: dict) -> dict:
     if strategy_l.startswith("copy_pm_"):
         if closed >= 8 and wr >= 0.60 and avg_pnl > 0:
             result["tier"] = "verified"
-            result["reason"] = "Polymarket wallet passed public closed-position thresholds"
+            result["reason"] = (
+                "Polymarket wallet passed public closed-position thresholds"
+            )
         elif closed >= 5 and wr >= 0.55 and avg_pnl >= 0:
             result["tier"] = "probation"
             result["reason"] = "Polymarket wallet has limited but usable public history"
@@ -403,6 +465,7 @@ def _copy_source_quality(pick: dict) -> dict:
         result["reason"] = "limited but non-catastrophic verified history"
 
     return result
+
 
 def _compute_ml_composite(pick: dict) -> tuple[float, str]:
     """Return (ranking_score, ranking_method) for a pick."""
@@ -425,8 +488,10 @@ def _compute_ml_composite(pick: dict) -> tuple[float, str]:
             symbol = pick.get("symbol", "")
             whale_data = get_whale_concentration_index(symbol)
             idx = whale_data.get("index", 50)
-            direction = (pick.get("signal_type") or pick.get("direction") or "BUY").upper()
-            
+            direction = (
+                pick.get("signal_type") or pick.get("direction") or "BUY"
+            ).upper()
+
             # Boost if whale direction matches pick direction
             if direction in ("BUY", "LONG") and idx > 60:
                 bonus = (idx - 60) / 40 * 0.15  # Up to +0.15 boost
@@ -450,24 +515,26 @@ def _compute_ml_composite(pick: dict) -> tuple[float, str]:
 
     copy_quality = _copy_source_quality(pick)
     copy_tier = copy_quality["tier"]
-    
+
     # Antigravity Score & Safe Trading Alignment (Strategic Recap)
     # Rules: Score >= 80, WCI >= 60, WR > 75%
     ag_score = score * 100
     ag_safe = False
     ag_reason = []
-    
+
     if _HAS_WHALE_INDEX:
         try:
             wdata = get_whale_concentration_index(pick.get("symbol", ""))
             wci = wdata.get("index", 50)
             pick["whale_index"] = wci
             pick["whale_direction"] = wdata.get("direction", "neutral")
-            
+
             # Antigravity Logic
-            if ag_score >= 80: ag_reason.append("ML Score >= 80")
-            if wci >= 60: ag_reason.append("Whale Index >= 60")
-            
+            if ag_score >= 80:
+                ag_reason.append("ML Score >= 80")
+            if wci >= 60:
+                ag_reason.append("Whale Index >= 60")
+
             # Check historical WR if available (mocked here or pulled from track)
             # In production, this would look up the strategy's current WR
             # For now, we'll mark as 'Safe' if both ML and Whale agree
@@ -475,10 +542,12 @@ def _compute_ml_composite(pick: dict) -> tuple[float, str]:
                 ag_safe = True
         except Exception:
             pass
-            
+
     pick["antigravity_score"] = round(ag_score, 1)
     pick["antigravity_safe"] = ag_safe
-    pick["antigravity_tooltip"] = "Safe Trading Protocol: " + ("; ".join(ag_reason) if ag_reason else "Under Threshold")
+    pick["antigravity_tooltip"] = "Safe Trading Protocol: " + (
+        "; ".join(ag_reason) if ag_reason else "Under Threshold"
+    )
     if not ag_safe:
         pick["antigravity_tooltip"] += " (REJECTED for Real Money)"
     else:
@@ -524,12 +593,31 @@ HTTP_TIMEOUT = 10
 
 # Stablecoin symbols that should never be traded (pegged to $1, can't hit TP)
 STABLECOIN_SYMBOLS = {
-    "USDCUSDT", "DAIUSDT", "UUSDT", "USD1USDT", "USDEUSDT", "XUSDUSDT",
-    "STABLEUSDT", "FDUSDUSDT", "TUSDUSDT", "BUSDUSDT", "RLUSDUSDT",
-    "BFUSDUSDT", "EURUSDT", "PYUSDUSDT", "USDPUSDT", "GUSDUSDT", "FRAXUSDT",
+    "USDCUSDT",
+    "DAIUSDT",
+    "UUSDT",
+    "USD1USDT",
+    "USDEUSDT",
+    "XUSDUSDT",
+    "STABLEUSDT",
+    "FDUSDUSDT",
+    "TUSDUSDT",
+    "BUSDUSDT",
+    "RLUSDUSDT",
+    "BFUSDUSDT",
+    "EURUSDT",
+    "PYUSDUSDT",
+    "USDPUSDT",
+    "GUSDUSDT",
+    "FRAXUSDT",
     # Non-USDT quote variants
-    "USD1-USD", "USDT-USD", "USDC-USD", "DAI-USD", "TUSD-USD",
-    "BUSD-USD", "FDUSD-USD",
+    "USD1-USD",
+    "USDT-USD",
+    "USDC-USD",
+    "DAI-USD",
+    "TUSD-USD",
+    "BUSD-USD",
+    "FDUSD-USD",
 }
 
 
@@ -551,14 +639,35 @@ def is_stablecoin(symbol: str, price: float | None = None) -> bool:
         return True
     return False
 
+
 # Known stock/ETF symbols that must NOT be categorized as "crypto"
 _STOCK_CATEGORY_OVERRIDES = {
-    "TSLA": "stock", "AAPL": "stock", "MSFT": "stock", "NVDA": "stock",
-    "AMZN": "stock", "GOOGL": "stock", "META": "stock", "AMD": "stock",
-    "COIN": "stock", "MSTR": "stock", "PLTR": "stock", "SOFI": "stock",
-    "AMC": "stock", "RIVN": "stock", "NIO": "stock", "GME": "stock",
-    "SOXX": "etf", "ARKK": "etf", "GLD": "etf", "SPY": "etf", "QQQ": "etf",
-    "TLT": "bond", "HYG": "bond", "BND": "bond", "AGG": "bond", "TIP": "bond",
+    "TSLA": "stock",
+    "AAPL": "stock",
+    "MSFT": "stock",
+    "NVDA": "stock",
+    "AMZN": "stock",
+    "GOOGL": "stock",
+    "META": "stock",
+    "AMD": "stock",
+    "COIN": "stock",
+    "MSTR": "stock",
+    "PLTR": "stock",
+    "SOFI": "stock",
+    "AMC": "stock",
+    "RIVN": "stock",
+    "NIO": "stock",
+    "GME": "stock",
+    "SOXX": "etf",
+    "ARKK": "etf",
+    "GLD": "etf",
+    "SPY": "etf",
+    "QQQ": "etf",
+    "TLT": "bond",
+    "HYG": "bond",
+    "BND": "bond",
+    "AGG": "bond",
+    "TIP": "bond",
 }
 
 # Confidence tier thresholds
@@ -573,8 +682,8 @@ TIER_MED_RR = 1.5
 # Set ALPHA_OPTIMAL_ENTRY=1 env var to activate (does NOT change defaults yet)
 # ---------------------------------------------------------------------------
 OPTIMAL_ENTRY_ENABLED = os.environ.get("ALPHA_OPTIMAL_ENTRY", "0") == "1"
-OPTIMAL_ENTRY_TP_PCT = 0.03   # 3%
-OPTIMAL_ENTRY_SL_PCT = 0.02   # 2%
+OPTIMAL_ENTRY_TP_PCT = 0.03  # 3%
+OPTIMAL_ENTRY_SL_PCT = 0.02  # 2%
 OPTIMAL_ENTRY_BUY_ONLY = True  # filter to BUY/LONG only
 
 # Minimum Risk:Reward ratio -- picks below this are rejected (Issue 5 hard gate)
@@ -597,10 +706,10 @@ def normalize_pnl_format(picks: list[dict]) -> list[dict]:
     to decimal format at load time.
     """
     for p in picks:
-        pnl = p.get('pnl_pct')
+        pnl = p.get("pnl_pct")
         if pnl is not None and abs(pnl) > 1.0:
             # Likely percentage format, convert to decimal
-            p['pnl_pct'] = round(pnl / 100.0, 6)
+            p["pnl_pct"] = round(pnl / 100.0, 6)
     return picks
 
 
@@ -613,14 +722,14 @@ def normalize_confidence(picks: list[dict]) -> list[dict]:
     """
     _normalized = 0
     for p in picks:
-        conf = p.get('confidence', 0)
+        conf = p.get("confidence", 0)
         if conf is not None and conf > 1.0:
-            p['confidence'] = round(min(conf / 100.0, 0.95), 4)
+            p["confidence"] = round(min(conf / 100.0, 0.95), 4)
             _normalized += 1
         # S2 FIX: separate if (not elif) to also cap values in (0.95, 1.0]
         # e.g. 96/100 = 0.96 needs capping too
-        if conf is not None and 0.95 < (p.get('confidence') or 0) <= 1.0:
-            p['confidence'] = 0.95
+        if conf is not None and 0.95 < (p.get("confidence") or 0) <= 1.0:
+            p["confidence"] = 0.95
             _normalized += 1
     if _normalized:
         print(f"  [NORMALIZE] Fixed {_normalized} picks with out-of-range confidence")
@@ -631,11 +740,11 @@ def _get_asset_category(p: dict) -> str:
     """Accurately identify asset category for diversity quota enforcement."""
     cat = (p.get("category") or "").lower()
     symbol = (p.get("symbol") or "").upper().strip()
-    
+
     # Check manual overrides
     if symbol in _STOCK_CATEGORY_OVERRIDES:
         return _STOCK_CATEGORY_OVERRIDES[symbol]
-    
+
     # Explicitly tagged
     if cat in ("stock", "equity", "etf", "forex", "futures", "commodity"):
         return cat
@@ -643,81 +752,97 @@ def _get_asset_category(p: dict) -> str:
         return "forex"
     if "=F" in symbol:
         return "futures"
-    
+
     # Fallback to config lookup
     try:
         from config import ALL_SYMBOLS
+
         meta = ALL_SYMBOLS.get(symbol)
         if meta and "cat" in meta:
             return meta["cat"]
     except ImportError:
         pass
-        
+
     return "crypto"
 
 
-def enforce_portfolio_cap(new_picks: list[dict], existing_active_picks: list[dict]) -> list[dict]:
+def enforce_portfolio_cap(
+    new_picks: list[dict], existing_active_picks: list[dict]
+) -> list[dict]:
     """Hard cap on total active picks with institutional diversity quota (50%).
-    
+
     Prioritizes:
     1. Diversity Assets: Non-Crypto (Equity, Forex, Futures, Commodities)
     2. Elite Copy Traders: Tier core/verified
     3. High-Conviction Alpha: Rest sorted by ml_composite
-    
+
     Goal: Force 50% non-crypto representation to stabilize portfolio WR.
     """
     total_allowed = MAX_ACTIVE_PICKS
     # Current active picks on disk/live
     current_count = len(existing_active_picks)
     available_slots = total_allowed - current_count
-    
+
     if available_slots <= 0:
-        print(f"[PORTFOLIO CAP] {current_count} active picks >= {total_allowed} max, blocking all new picks")
+        print(
+            f"[PORTFOLIO CAP] {current_count} active picks >= {total_allowed} max, blocking all new picks"
+        )
         return []
-    
+
     if len(new_picks) <= available_slots:
         return new_picks
 
     # 1. Categorize new picks
     diversity_picks = []
     other_picks = []
-    
+
     for p in new_picks:
         asset_cat = _get_asset_category(p)
         is_elite_copy = _copy_source_quality(p)["tier"] in ("core", "verified")
-        
-        if asset_cat in ("stock", "forex", "futures", "commodity", "equity", "etf", "bond") or is_elite_copy:
+
+        if (
+            asset_cat
+            in ("stock", "forex", "futures", "commodity", "equity", "etf", "bond")
+            or is_elite_copy
+        ):
             diversity_picks.append(p)
         else:
             other_picks.append(p)
-            
+
     # Sort both pools by ml_composite
     diversity_picks.sort(key=_ml_composite_key, reverse=True)
     other_picks.sort(key=_ml_composite_key, reverse=True)
-    
+
     # 2. Allocate Slots
     # Target 50% for diversity picks, but don't waste slots if we don't have enough
     diversity_target = max(available_slots // 2, 1)
-    
+
     kept_diversity = diversity_picks[:diversity_target]
     remaining_after_diversity = available_slots - len(kept_diversity)
-    
+
     # Fill remaining slots with the best picks from either pool
-    remaining_pool = diversity_picks[len(kept_diversity):] + other_picks
+    remaining_pool = diversity_picks[len(kept_diversity) :] + other_picks
     remaining_pool.sort(key=_ml_composite_key, reverse=True)
-    
+
     kept_others = remaining_pool[:remaining_after_diversity]
-    
+
     kept = kept_diversity + kept_others
     # Final sort for stability
     kept.sort(key=_ml_composite_key, reverse=True)
-    
+
     # Reporting
-    dc = sum(1 for p in kept if _get_asset_category(p) in ("stock", "forex", "futures", "commodity", "equity", "etf", "bond"))
+    dc = sum(
+        1
+        for p in kept
+        if _get_asset_category(p)
+        in ("stock", "forex", "futures", "commodity", "equity", "etf", "bond")
+    )
     ec = sum(1 for p in kept if _copy_source_quality(p)["tier"] in ("core", "verified"))
-    print(f"[PORTFOLIO CAP] Kept {len(kept)}/{len(new_picks)} picks (max {total_allowed}). "
-          f"Diversity: {dc} Institutional, {ec} Elite Copy. Non-crypto representation: {(dc/len(kept)*100):.1f}%")
-    
+    print(
+        f"[PORTFOLIO CAP] Kept {len(kept)}/{len(new_picks)} picks (max {total_allowed}). "
+        f"Diversity: {dc} Institutional, {ec} Elite Copy. Non-crypto representation: {(dc / len(kept) * 100):.1f}%"
+    )
+
     return kept[:available_slots]
 
 
@@ -740,6 +865,7 @@ def enforce_sector_concentration_cap(picks: list[dict]) -> list[dict]:
 
     # Group picks by sector
     from collections import defaultdict
+
     sector_buckets: dict[str, list[int]] = defaultdict(list)
     for idx, p in enumerate(picks):
         sector = _get_sector(p.get("symbol", ""))
@@ -775,11 +901,17 @@ def enforce_sector_concentration_cap(picks: list[dict]) -> list[dict]:
         )
 
     if penalized_count > 0:
-        print(f"  [SECTOR CAP] Penalized {penalized_count} over-concentrated picks "
-              f"(max {MAX_PICKS_PER_SECTOR}/sector): {', '.join(sector_details)}")
+        print(
+            f"  [SECTOR CAP] Penalized {penalized_count} over-concentrated picks "
+            f"(max {MAX_PICKS_PER_SECTOR}/sector): {', '.join(sector_details)}"
+        )
     else:
-        sector_summary = {s: len(idxs) for s, idxs in sector_buckets.items() if len(idxs) > 1}
-        print(f"  [SECTOR CAP] All sectors within limits. Counts: {sector_summary or 'all <=1'}")
+        sector_summary = {
+            s: len(idxs) for s, idxs in sector_buckets.items() if len(idxs) > 1
+        }
+        print(
+            f"  [SECTOR CAP] All sectors within limits. Counts: {sector_summary or 'all <=1'}"
+        )
 
     return picks
 
@@ -810,7 +942,9 @@ def _fetch_bulk_24h_changes() -> dict[str, float]:
                 except (ValueError, TypeError):
                     pass
             if result:
-                print(f"  [VOL_FILTER] Fetched 24h changes for {len(result)} symbols from Binance")
+                print(
+                    f"  [VOL_FILTER] Fetched 24h changes for {len(result)} symbols from Binance"
+                )
                 return result
         except Exception:
             continue
@@ -819,8 +953,13 @@ def _fetch_bulk_24h_changes() -> dict[str, float]:
     try:
         r = requests.get(
             f"{COINGECKO_BASE}/coins/markets",
-            params={"vs_currency": "usd", "order": "market_cap_desc",
-                    "per_page": 250, "page": 1, "sparkline": "false"},
+            params={
+                "vs_currency": "usd",
+                "order": "market_cap_desc",
+                "per_page": 250,
+                "page": 1,
+                "sparkline": "false",
+            },
             timeout=15,
         )
         r.raise_for_status()
@@ -833,7 +972,9 @@ def _fetch_bulk_24h_changes() -> dict[str, float]:
                 sym = (coin.get("symbol", "") or "").upper() + "USDT"
                 result[sym] = abs(float(change))
         if result:
-            print(f"  [VOL_FILTER] Fetched 24h changes for {len(result)} symbols from CoinGecko (fallback)")
+            print(
+                f"  [VOL_FILTER] Fetched 24h changes for {len(result)} symbols from CoinGecko (fallback)"
+            )
             return result
     except Exception as e:
         print(f"  [VOL_FILTER] CoinGecko fallback failed: {e}")
@@ -877,8 +1018,15 @@ def apply_volatility_filter(picks: list[dict]) -> list[dict]:
         category = (p.get("category") or "").lower()
 
         # Determine asset class for threshold selection
-        is_forex = category == "forex" or symbol in _STOCK_CATEGORY_OVERRIDES and _STOCK_CATEGORY_OVERRIDES.get(symbol) not in ("stock", "etf")
-        is_equity = _STOCK_CATEGORY_OVERRIDES.get(symbol) in ("stock", "etf") or category in ("stock", "equity", "etf")
+        is_forex = (
+            category == "forex"
+            or symbol in _STOCK_CATEGORY_OVERRIDES
+            and _STOCK_CATEGORY_OVERRIDES.get(symbol) not in ("stock", "etf")
+        )
+        is_equity = _STOCK_CATEGORY_OVERRIDES.get(symbol) in (
+            "stock",
+            "etf",
+        ) or category in ("stock", "equity", "etf")
 
         # Look up 24h change -- try exact symbol, then common variants
         change_24h = changes.get(symbol)
@@ -939,9 +1087,11 @@ def apply_volatility_filter(picks: list[dict]) -> list[dict]:
             blocked += 1
             # Do NOT append to surviving -- this pick is blocked
 
-    print(f"  [VOL_FILTER] {boosted} picks boosted (HIGH_ATR), "
-          f"{penalized} penalized (LOW_ATR), {blocked} blocked (DEAD), "
-          f"{unknown} unknown | {len(surviving)}/{len(picks)} passed")
+    print(
+        f"  [VOL_FILTER] {boosted} picks boosted (HIGH_ATR), "
+        f"{penalized} penalized (LOW_ATR), {blocked} blocked (DEAD), "
+        f"{unknown} unknown | {len(surviving)}/{len(picks)} passed"
+    )
 
     return surviving
 
@@ -954,22 +1104,44 @@ def _now_iso() -> str:
 # 0. Data quality fixes: symbol sanitizer, direction/timestamp backfill, dedup
 # ---------------------------------------------------------------------------
 
-_COINGECKO_ID_RE = re.compile(r'^([A-Z]+)\d{4,}-(.+)$')
+_COINGECKO_ID_RE = re.compile(r"^([A-Z]+)\d{4,}-(.+)$")
 
 # Known bad/non-Binance symbols (Hyperliquid-specific naming, delisted, etc.)
 BAD_SYMBOLS = {
-    "kPEPEUSDT", "kBONKUSDT", "kSHIBUSDT", "kFLOKIUSDT", "kDOGEUSDT",
-    "0GUSDT", "2ZUSDT",
-    "STABLEUSDT", "USD1USDT", "UUSDT", "USDEUSDT", "XUSDUSDT",
-    "RLUSDUSDT", "BFUSDUSDT", "USDCUSDT", "DAIUSDT", "FDUSDUSDT",
-    "TUSDUSDT", "BUSDUSDT", "EURUSDT", "PYUSDUSDT", "USDPUSDT",
-    "GUSDUSDT", "FRAXUSDT",
-    "WLFIUSDT", "BEATUSDT", "VVVUSDT", "OPNUSDT", "BARDUSDT",
+    "kPEPEUSDT",
+    "kBONKUSDT",
+    "kSHIBUSDT",
+    "kFLOKIUSDT",
+    "kDOGEUSDT",
+    "0GUSDT",
+    "2ZUSDT",
+    "STABLEUSDT",
+    "USD1USDT",
+    "UUSDT",
+    "USDEUSDT",
+    "XUSDUSDT",
+    "RLUSDUSDT",
+    "BFUSDUSDT",
+    "USDCUSDT",
+    "DAIUSDT",
+    "FDUSDUSDT",
+    "TUSDUSDT",
+    "BUSDUSDT",
+    "EURUSDT",
+    "PYUSDUSDT",
+    "USDPUSDT",
+    "GUSDUSDT",
+    "FRAXUSDT",
+    "WLFIUSDT",
+    "BEATUSDT",
+    "VVVUSDT",
+    "OPNUSDT",
+    "BARDUSDT",
     "XPLUSDT",
 }
 
 # TP cap: max allowed distance from entry (as a fraction)
-TP_CAP_CRYPTO = 0.15   # 15% max for crypto (hedge-fund risk cap)
+TP_CAP_CRYPTO = 0.15  # 15% max for crypto (hedge-fund risk cap)
 # 2026-04-25: WIDENED from 0.0075 -> 0.015. Realised FX class shows PF=0.26
 # expectancy=-$0.99/trade on 1558 closed picks; SL_HIT 44% vs TP_HIT 12%.
 # Previous 0.75% TP / 0.5% SL widening (2026-04-17/19) wasn't enough — SL at
@@ -978,14 +1150,14 @@ TP_CAP_CRYPTO = 0.15   # 15% max for crypto (hedge-fund risk cap)
 # recommends 1.5% TP / 0.8% SL. All three forex cap locations updated
 # together: non_crypto_policy.py NON_CRYPTO_TP_SL_CAPS["forex"] and config.py
 # CATEGORY_RISK forex. See updates/2026-04-25-forex-tpsl-review.md.
-TP_CAP_FOREX = 0.015   # 1.5% max for forex (was 0.0075 — see review doc)
+TP_CAP_FOREX = 0.015  # 1.5% max for forex (was 0.0075 — see review doc)
 TP_CAP_COMMODITY = 0.12  # 12% max for commodities (wider than forex)
 TP_CAP_EQUITY = 0.10  # 10% max for stocks/ETF (swing-style picks)
 
 # SL cap: max allowed SL distance from entry (as a fraction)
-SL_CAP_CRYPTO = 0.10   # 10% max SL for crypto
+SL_CAP_CRYPTO = 0.10  # 10% max SL for crypto
 # 2026-04-25: WIDENED from 0.005 -> 0.008. See TP_CAP_FOREX comment above.
-SL_CAP_FOREX = 0.008   # 0.8% max SL for forex (was 0.005 — see review doc)
+SL_CAP_FOREX = 0.008  # 0.8% max SL for forex (was 0.005 — see review doc)
 SL_CAP_COMMODITY = 0.08
 SL_CAP_EQUITY = 0.07
 
@@ -1020,7 +1192,9 @@ def filter_bad_symbols(picks: list[dict]) -> list[dict]:
             reject_reason = f"stablecoin (pegged to $1, price={price})"
 
         if reject_reason:
-            print(f"  [BAD_SYMBOL] Removing {sym} ({pick.get('strategy', '')}): {reject_reason}")
+            print(
+                f"  [BAD_SYMBOL] Removing {sym} ({pick.get('strategy', '')}): {reject_reason}"
+            )
             removed += 1
         else:
             clean.append(pick)
@@ -1055,16 +1229,22 @@ def close_stale_picks(picks: list[dict]) -> tuple[list[dict], list[dict]]:
         if entry_date_str:
             try:
                 if "T" in entry_date_str:
-                    entry_dt = datetime.fromisoformat(entry_date_str.replace("Z", "+00:00"))
+                    entry_dt = datetime.fromisoformat(
+                        entry_date_str.replace("Z", "+00:00")
+                    )
                 else:
-                    entry_dt = datetime.strptime(entry_date_str, "%Y-%m-%d").replace(tzinfo=timezone.utc)
+                    entry_dt = datetime.strptime(entry_date_str, "%Y-%m-%d").replace(
+                        tzinfo=timezone.utc
+                    )
             except Exception:
                 pass
 
         # Check if stale: no price updates AND old enough
         is_never_checked = last_checked is None
         is_price_unchanged = current_price is None or current_price == entry_price
-        is_old_enough = entry_dt and (now - entry_dt).total_seconds() > STALE_HOURS_THRESHOLD * 3600
+        is_old_enough = (
+            entry_dt and (now - entry_dt).total_seconds() > STALE_HOURS_THRESHOLD * 3600
+        )
 
         if is_never_checked and is_price_unchanged and is_old_enough:
             pick["exit_reason"] = "STALE_NO_DATA"
@@ -1073,13 +1253,17 @@ def close_stale_picks(picks: list[dict]) -> tuple[list[dict], list[dict]]:
             pick["pnl_pct"] = 0.0
             pick["pnl_dollar"] = 0.0
             closed_stale.append(pick)
-            print(f"  [STALE] Closing {pick.get('symbol')} ({pick.get('strategy', '')}): "
-                  f"open since {entry_date_str}, never price-checked")
+            print(
+                f"  [STALE] Closing {pick.get('symbol')} ({pick.get('strategy', '')}): "
+                f"open since {entry_date_str}, never price-checked"
+            )
         else:
             still_active.append(pick)
 
     if closed_stale:
-        print(f"  [STALE] Closed {len(closed_stale)} stale picks (>{STALE_HOURS_THRESHOLD}h, no price data)")
+        print(
+            f"  [STALE] Closed {len(closed_stale)} stale picks (>{STALE_HOURS_THRESHOLD}h, no price data)"
+        )
     return still_active, closed_stale
 
 
@@ -1123,16 +1307,20 @@ def cap_tp_targets(picks: list[dict]) -> list[dict]:
                     old_tp = tp
                     pick["take_profit"] = round(entry * (1 - max_tp_dist), 8)
                     tp_capped += 1
-                    print(f"  [TP_CAP] {pick.get('symbol')} SHORT: TP {old_tp:.8f} -> "
-                          f"{pick['take_profit']:.8f} (capped from {tp_dist*100:.1f}% to {max_tp_dist*100:.1f}%)")
+                    print(
+                        f"  [TP_CAP] {pick.get('symbol')} SHORT: TP {old_tp:.8f} -> "
+                        f"{pick['take_profit']:.8f} (capped from {tp_dist * 100:.1f}% to {max_tp_dist * 100:.1f}%)"
+                    )
             else:
                 tp_dist = (tp - entry) / entry
                 if tp_dist > max_tp_dist:
                     old_tp = tp
                     pick["take_profit"] = round(entry * (1 + max_tp_dist), 8)
                     tp_capped += 1
-                    print(f"  [TP_CAP] {pick.get('symbol')} LONG: TP {old_tp:.8f} -> "
-                          f"{pick['take_profit']:.8f} (capped from {tp_dist*100:.1f}% to {max_tp_dist*100:.1f}%)")
+                    print(
+                        f"  [TP_CAP] {pick.get('symbol')} LONG: TP {old_tp:.8f} -> "
+                        f"{pick['take_profit']:.8f} (capped from {tp_dist * 100:.1f}% to {max_tp_dist * 100:.1f}%)"
+                    )
 
         # --- Cap SL ---
         if sl > 0:
@@ -1142,16 +1330,20 @@ def cap_tp_targets(picks: list[dict]) -> list[dict]:
                     old_sl = sl
                     pick["stop_loss"] = round(entry * (1 + max_sl_dist), 8)
                     sl_capped += 1
-                    print(f"  [SL_CAP] {pick.get('symbol')} SHORT: SL {old_sl:.8f} -> "
-                          f"{pick['stop_loss']:.8f} (capped from {sl_dist*100:.1f}% to {max_sl_dist*100:.1f}%)")
+                    print(
+                        f"  [SL_CAP] {pick.get('symbol')} SHORT: SL {old_sl:.8f} -> "
+                        f"{pick['stop_loss']:.8f} (capped from {sl_dist * 100:.1f}% to {max_sl_dist * 100:.1f}%)"
+                    )
             else:
                 sl_dist = (entry - sl) / entry
                 if sl_dist > max_sl_dist:
                     old_sl = sl
                     pick["stop_loss"] = round(entry * (1 - max_sl_dist), 8)
                     sl_capped += 1
-                    print(f"  [SL_CAP] {pick.get('symbol')} LONG: SL {old_sl:.8f} -> "
-                          f"{pick['stop_loss']:.8f} (capped from {sl_dist*100:.1f}% to {max_sl_dist*100:.1f}%)")
+                    print(
+                        f"  [SL_CAP] {pick.get('symbol')} LONG: SL {old_sl:.8f} -> "
+                        f"{pick['stop_loss']:.8f} (capped from {sl_dist * 100:.1f}% to {max_sl_dist * 100:.1f}%)"
+                    )
 
     if tp_capped:
         print(f"  [TP_CAP] Capped {tp_capped} picks to max TP distance")
@@ -1203,12 +1395,18 @@ def resolve_direction_conflicts(picks: list[dict]) -> list[dict]:
 
     resolved: list[dict] = []
     for symbol, sym_picks in by_symbol.items():
-        longs = [p for p in sym_picks
-                 if (p.get("signal_type") or p.get("direction") or "BUY").upper()
-                 in ("BUY", "LONG")]
-        shorts = [p for p in sym_picks
-                  if (p.get("signal_type") or p.get("direction") or "BUY").upper()
-                  in ("SELL", "SHORT")]
+        longs = [
+            p
+            for p in sym_picks
+            if (p.get("signal_type") or p.get("direction") or "BUY").upper()
+            in ("BUY", "LONG")
+        ]
+        shorts = [
+            p
+            for p in sym_picks
+            if (p.get("signal_type") or p.get("direction") or "BUY").upper()
+            in ("SELL", "SHORT")
+        ]
 
         if longs and shorts:
             long_conf = sum(float(p.get("confidence", 0) or 0) for p in longs)
@@ -1218,9 +1416,11 @@ def resolve_direction_conflicts(picks: list[dict]) -> list[dict]:
             else:
                 kept_dir, kept = "SHORT", shorts
             n_long, n_short = len(longs), len(shorts)
-            print(f"  [DIRECTION CONFLICT] {symbol}: had {n_long} LONG "
-                  f"(conf={long_conf:.2f}) + {n_short} SHORT "
-                  f"(conf={short_conf:.2f}), kept {kept_dir}")
+            print(
+                f"  [DIRECTION CONFLICT] {symbol}: had {n_long} LONG "
+                f"(conf={long_conf:.2f}) + {n_short} SHORT "
+                f"(conf={short_conf:.2f}), kept {kept_dir}"
+            )
             resolved.extend(kept)
         else:
             resolved.extend(sym_picks)
@@ -1270,9 +1470,13 @@ def deduplicate_picks(picks: list[dict]) -> list[dict]:
             # Conflict: keep only the highest-confidence pick
             group.sort(key=lambda p: p.get("confidence") or 0, reverse=True)
             winner = group[0]
-            w_dir = (winner.get("signal_type") or winner.get("direction") or "BUY").upper()
-            print(f"  [DEDUP] CONFLICT {sym}: BUY+SELL conflict, keeping {w_dir} "
-                  f"(conf={winner.get('confidence', 0):.2f}, strategy={winner.get('strategy', '')})")
+            w_dir = (
+                winner.get("signal_type") or winner.get("direction") or "BUY"
+            ).upper()
+            print(
+                f"  [DEDUP] CONFLICT {sym}: BUY+SELL conflict, keeping {w_dir} "
+                f"(conf={winner.get('confidence', 0):.2f}, strategy={winner.get('strategy', '')})"
+            )
             final.append(winner)
             conflicts_removed += len(group) - 1
         else:
@@ -1280,14 +1484,17 @@ def deduplicate_picks(picks: list[dict]) -> list[dict]:
 
     removed = len(picks) - len(final)
     if removed:
-        print(f"  [DEDUP] Removed {removed} picks ({conflicts_removed} conflict resolutions), "
-              f"kept {len(final)} unique")
+        print(
+            f"  [DEDUP] Removed {removed} picks ({conflicts_removed} conflict resolutions), "
+            f"kept {len(final)} unique"
+        )
     return final
 
 
 # ---------------------------------------------------------------------------
 # 1. Market context (all free APIs, each wrapped in try/except)
 # ---------------------------------------------------------------------------
+
 
 def _fetch_binance_ticker(symbol: str) -> dict | None:
     """Fetch 24hr ticker for a single symbol via shared multi-source failover.
@@ -1336,6 +1543,7 @@ def _fetch_binance_ticker(symbol: str) -> dict | None:
 
 def _fetch_fear_greed() -> dict | None:
     import time as _time
+
     for attempt in range(3):
         try:
             r = requests.get(FEAR_GREED_URL, timeout=HTTP_TIMEOUT)
@@ -1383,7 +1591,7 @@ def _fetch_top_funding(n: int = 10) -> list[dict] | None:
     if _HAS_SHARED_FAILOVER and _shared_fetch_funding_rate is not None:
         rates: list[dict] = []
         try:
-            universe = list(CRYPTO_SYMBOLS)[:max(n * 3, 30)]
+            universe = list(CRYPTO_SYMBOLS)[: max(n * 3, 30)]
         except Exception:
             universe = []
         for sym in universe:
@@ -1440,9 +1648,9 @@ def _determine_regime(btc_change: float | None, fg: dict | None) -> str:
     # when sentiment is fearful, that's misleadingly calm
     if abs(btc_change) < 1:
         if fg_val < 25:
-            return "bearish"   # Price flat + Fear = bearish, not consolidation
+            return "bearish"  # Price flat + Fear = bearish, not consolidation
         if fg_val > 75:
-            return "bullish"   # Price flat + Greed = bullish
+            return "bullish"  # Price flat + Greed = bullish
         return "consolidation"
 
     if btc_change > 0:
@@ -1468,27 +1676,54 @@ def _compute_cyclical_context(btc_dominance):
 
     # Monthly Seasonality (BTC 2011-2025)
     month = now.month
-    m_names = {1: "January", 2: "February", 3: "March", 4: "April",
-               5: "May", 6: "June", 7: "July", 8: "August",
-               9: "September", 10: "October", 11: "November", 12: "December"}
+    m_names = {
+        1: "January",
+        2: "February",
+        3: "March",
+        4: "April",
+        5: "May",
+        6: "June",
+        7: "July",
+        8: "August",
+        9: "September",
+        10: "October",
+        11: "November",
+        12: "December",
+    }
     m_bias_map = {
-        1: ("BULLISH", "+10.2%"), 2: ("BULLISH", "+8.5%"),
-        3: ("NEUTRAL", "+1.8%"), 4: ("BULLISH", "+13.4%"),
-        5: ("BEARISH", "-3.1%"), 6: ("BEARISH", "-1.2%"),
-        7: ("NEUTRAL", "+2.3%"), 8: ("BEARISH", "-0.5%"),
-        9: ("BEARISH", "-4.8%"), 10: ("BULLISH", "+24.0%"),
-        11: ("BULLISH", "+17.3%"), 12: ("BULLISH", "+12.1%"),
+        1: ("BULLISH", "+10.2%"),
+        2: ("BULLISH", "+8.5%"),
+        3: ("NEUTRAL", "+1.8%"),
+        4: ("BULLISH", "+13.4%"),
+        5: ("BEARISH", "-3.1%"),
+        6: ("BEARISH", "-1.2%"),
+        7: ("NEUTRAL", "+2.3%"),
+        8: ("BEARISH", "-0.5%"),
+        9: ("BEARISH", "-4.8%"),
+        10: ("BULLISH", "+24.0%"),
+        11: ("BULLISH", "+17.3%"),
+        12: ("BULLISH", "+12.1%"),
     }
     m_bias, m_avg = m_bias_map.get(month, ("NEUTRAL", "0%"))
 
     # Day of Week (0=Mon..6=Sun)
     dow = now.weekday()
-    dow_names = ["Monday", "Tuesday", "Wednesday", "Thursday",
-                 "Friday", "Saturday", "Sunday"]
+    dow_names = [
+        "Monday",
+        "Tuesday",
+        "Wednesday",
+        "Thursday",
+        "Friday",
+        "Saturday",
+        "Sunday",
+    ]
     dow_map = {
-        0: ("BULLISH", "+0.82%"), 1: ("NEUTRAL", "+0.21%"),
-        2: ("NEUTRAL", "+0.35%"), 3: ("BEARISH", "-0.88%"),
-        4: ("BULLISH", "+1.24%"), 5: ("NEUTRAL", "+0.15%"),
+        0: ("BULLISH", "+0.82%"),
+        1: ("NEUTRAL", "+0.21%"),
+        2: ("NEUTRAL", "+0.35%"),
+        3: ("BEARISH", "-0.88%"),
+        4: ("BULLISH", "+1.24%"),
+        5: ("NEUTRAL", "+0.15%"),
         6: ("NEUTRAL", "+0.18%"),
     }
     d_bias, d_avg = dow_map.get(dow, ("NEUTRAL", "0%"))
@@ -1533,7 +1768,7 @@ def run_whale_scanners():
     """Run Whale Alert, Etherscan, and Arkham scanners to refresh intelligence."""
     if not _HAS_WHALE_INDEX:
         return
-        
+
     print("\n[WHALE] Refreshing whale intelligence...")
     try:
         wa = WhaleAlertScanner()
@@ -1543,7 +1778,7 @@ def run_whale_scanners():
             print("  [WHALE] Whale Alert: Skipped (no API key)")
     except Exception as e:
         print(f"  [WHALE] Whale Alert: Failed: {e}")
-        
+
     try:
         ew = EtherscanWhaleTracker()
         if os.environ.get("ETHERSCAN_API_KEY") or os.environ.get("ETHERSCAN_KEY"):
@@ -1552,7 +1787,7 @@ def run_whale_scanners():
             print("  [WHALE] Etherscan: Skipped (no API key)")
     except Exception as e:
         print(f"  [WHALE] Etherscan: Failed: {e}")
-        
+
     try:
         ark = ArkhamScanner()
         if os.environ.get("ARKHAM_API_KEY"):
@@ -1561,6 +1796,7 @@ def run_whale_scanners():
             print("  [WHALE] Arkham: Skipped (no API key)")
     except Exception as e:
         print(f"  [WHALE] Arkham: Failed: {e}")
+
 
 def fetch_market_context() -> dict:
     """Fetch all market context data points. Returns dict with None for failures."""
@@ -1598,18 +1834,23 @@ def fetch_market_context() -> dict:
         "btc_dominance": dom,
         "cyclical": cyclical,
     }
-    print(f"  BTC=${ctx['btc_price']}  ETH=${ctx['eth_price']}  "
-          f"F&G={fg['value'] if fg else '?'}  Regime={regime}"
-          f"  FastRegime={fast_regime_str or '?'}")
-    print(f"  Cycle: {cyclical.get('halving_phase')}  "
-          f"Season: {cyclical.get('monthly_bias')}  "
-          f"DOW: {cyclical.get('day_of_week_bias')}")
+    print(
+        f"  BTC=${ctx['btc_price']}  ETH=${ctx['eth_price']}  "
+        f"F&G={fg['value'] if fg else '?'}  Regime={regime}"
+        f"  FastRegime={fast_regime_str or '?'}"
+    )
+    print(
+        f"  Cycle: {cyclical.get('halving_phase')}  "
+        f"Season: {cyclical.get('monthly_bias')}  "
+        f"DOW: {cyclical.get('day_of_week_bias')}"
+    )
     return ctx
 
 
 # ---------------------------------------------------------------------------
 # 2. Run forward_validator full cycle
 # ---------------------------------------------------------------------------
+
 
 def run_full_cycle() -> dict:
     """Run generation -> validation -> stats -> tweaker. Returns perf dict."""
@@ -1627,6 +1868,7 @@ def run_full_cycle() -> dict:
 # ---------------------------------------------------------------------------
 # 3 & 4. Enrich active picks with live Binance prices
 # ---------------------------------------------------------------------------
+
 
 def _fetch_all_binance_prices() -> dict[str, float]:
     """Fetch all spot prices via shared multi-source failover.
@@ -1656,9 +1898,7 @@ def _fetch_all_binance_prices() -> dict[str, float]:
     # Fallback: direct Binance loop (kept as last resort)
     for base in _SPOT_BASES:
         try:
-            r = requests.get(
-                f"{base}/api/v3/ticker/price", timeout=HTTP_TIMEOUT
-            )
+            r = requests.get(f"{base}/api/v3/ticker/price", timeout=HTTP_TIMEOUT)
             if r.status_code in (451, 403):
                 continue
             r.raise_for_status()
@@ -1701,13 +1941,9 @@ def enrich_picks(picks: list[dict]) -> list[dict]:
 
         # Unrealized PnL
         if direction == "BUY":
-            pick["unrealized_pnl_pct"] = round(
-                (live_price - entry) / entry, 6
-            )
+            pick["unrealized_pnl_pct"] = round((live_price - entry) / entry, 6)
         else:
-            pick["unrealized_pnl_pct"] = round(
-                (entry - live_price) / entry, 6
-            )
+            pick["unrealized_pnl_pct"] = round((entry - live_price) / entry, 6)
 
         # TP progress: 0% at entry, 100% at TP
         tp = pick.get("take_profit")
@@ -1754,8 +1990,18 @@ def enrich_forex_stock_picks(picks: list[dict]) -> list[dict]:
     for p in picks:
         cat = (p.get("category") or "").lower()
         sym = p.get("symbol", "")
-        if cat in ("forex", "stocks", "stock", "equity", "etf", "futures",
-                   "commodity", "bond", "penny", "index"):
+        if cat in (
+            "forex",
+            "stocks",
+            "stock",
+            "equity",
+            "etf",
+            "futures",
+            "commodity",
+            "bond",
+            "penny",
+            "index",
+        ):
             non_crypto.append(p)
         elif "=X" in sym or "=F" in sym:
             non_crypto.append(p)
@@ -1768,11 +2014,14 @@ def enrich_forex_stock_picks(picks: list[dict]) -> list[dict]:
     if not symbols:
         return picks
 
-    print(f"[ENRICH] Fetching yfinance prices for {len(symbols)} forex/stock symbols...")
+    print(
+        f"[ENRICH] Fetching yfinance prices for {len(symbols)} forex/stock symbols..."
+    )
 
     price_map = {}
     try:
         import yfinance as yf
+
         # Batch download current prices
         tickers = yf.Tickers(" ".join(symbols))
         for sym in symbols:
@@ -1831,16 +2080,24 @@ def enrich_forex_stock_picks(picks: list[dict]) -> list[dict]:
         tp = pick.get("take_profit")
         if tp and tp != entry:
             if is_short:
-                pick["tp_progress_pct"] = round(max(0, (entry - live_price) / (entry - tp) * 100), 2)
+                pick["tp_progress_pct"] = round(
+                    max(0, (entry - live_price) / (entry - tp) * 100), 2
+                )
             else:
-                pick["tp_progress_pct"] = round(max(0, (live_price - entry) / (tp - entry) * 100), 2)
+                pick["tp_progress_pct"] = round(
+                    max(0, (live_price - entry) / (tp - entry) * 100), 2
+                )
 
         sl = pick.get("stop_loss")
         if sl and sl != entry:
             if is_short:
-                pick["sl_progress_pct"] = round(max(0, (live_price - entry) / (sl - entry) * 100), 2)
+                pick["sl_progress_pct"] = round(
+                    max(0, (live_price - entry) / (sl - entry) * 100), 2
+                )
             else:
-                pick["sl_progress_pct"] = round(max(0, (entry - live_price) / (entry - sl) * 100), 2)
+                pick["sl_progress_pct"] = round(
+                    max(0, (entry - live_price) / (entry - sl) * 100), 2
+                )
 
         # High-water mark tracking
         hwm = pick.get("high_water_mark", live_price)
@@ -1854,6 +2111,7 @@ def enrich_forex_stock_picks(picks: list[dict]) -> list[dict]:
     # --- Forex/stock confluence detection ---
     # Group picks by symbol + direction, detect when multiple strategies agree
     from collections import defaultdict
+
     sym_dir_groups = defaultdict(list)
     for p in non_crypto:
         sym = p.get("symbol", "")
@@ -1877,11 +2135,15 @@ def enrich_forex_stock_picks(picks: list[dict]) -> list[dict]:
                 existing = p.get("confluence_strategies", []) or []
                 merged = list(set(existing + other_strats))
                 p["confluence_strategies"] = merged
-                p["confluence_score"] = max(p.get("confluence_score", 0), len(merged) + 1)
+                p["confluence_score"] = max(
+                    p.get("confluence_score", 0), len(merged) + 1
+                )
                 p["convergence"] = max(p.get("convergence", 0), len(merged))
                 confluence_count += 1
 
-    print(f"  Enriched {enriched}/{len(non_crypto)} forex/stock picks with live yfinance prices")
+    print(
+        f"  Enriched {enriched}/{len(non_crypto)} forex/stock picks with live yfinance prices"
+    )
     if confluence_count:
         print(f"  Detected confluence for {confluence_count} forex/stock picks")
 
@@ -1892,9 +2154,12 @@ def enrich_forex_stock_picks(picks: list[dict]) -> list[dict]:
             "updated_at": __import__("datetime").datetime.utcnow().isoformat() + "Z",
             "prices": {sym: float(p) for sym, p in price_map.items()},
         }
-        prices_path = Path(__file__).resolve().parent / "data" / "stock_forex_prices.json"
+        prices_path = (
+            Path(__file__).resolve().parent / "data" / "stock_forex_prices.json"
+        )
         try:
             import json as _json
+
             with open(prices_path, "w") as f:
                 _json.dump(prices_out, f, indent=2)
             print(f"  Wrote {len(price_map)} prices to stock_forex_prices.json")
@@ -1918,13 +2183,37 @@ def enrich_forex_stock_picks(picks: list[dict]) -> list[dict]:
 
 # Known micro-price tokens where sub-cent prices are legitimate
 _MICRO_PRICE_SYMBOLS = {
-    "BONK-USD", "FLOKI-USD", "SHIB-USD", "PEPE-USD", "BOME-USD",
-    "GALA-USD", "LUNC-USD", "SPELL-USD", "JASMY-USD", "HOT-USD",
-    "WIN-USD", "BTTC-USD", "DOGS-USD", "NOT-USD", "1000SATS-USD",
+    "BONK-USD",
+    "FLOKI-USD",
+    "SHIB-USD",
+    "PEPE-USD",
+    "BOME-USD",
+    "GALA-USD",
+    "LUNC-USD",
+    "SPELL-USD",
+    "JASMY-USD",
+    "HOT-USD",
+    "WIN-USD",
+    "BTTC-USD",
+    "DOGS-USD",
+    "NOT-USD",
+    "1000SATS-USD",
     # Also include USDT/Binance-format variants
-    "BONKUSDT", "FLOKIUSDT", "SHIBUSDT", "PEPEUSDT", "BOMEUSDT",
-    "GALAUSDT", "LUNCUSDT", "SPELLUSDT", "JASMYUSDT", "HOTUSDT",
-    "WINUSDT", "BTTCUSDT", "DOGSUSDT", "NOTUSDT", "1000SATSUSDT",
+    "BONKUSDT",
+    "FLOKIUSDT",
+    "SHIBUSDT",
+    "PEPEUSDT",
+    "BOMEUSDT",
+    "GALAUSDT",
+    "LUNCUSDT",
+    "SPELLUSDT",
+    "JASMYUSDT",
+    "HOTUSDT",
+    "WINUSDT",
+    "BTTCUSDT",
+    "DOGSUSDT",
+    "NOTUSDT",
+    "1000SATSUSDT",
 }
 
 # Minimum expected USD prices for major cryptos (floor, not exact)
@@ -1994,9 +2283,11 @@ def sanity_check_entry_prices(picks: list[dict]) -> list[dict]:
         if min_price and entry < min_price * 0.01:
             # Entry is <1% of the minimum expected price -- definitely wrong
             new_price = current if current > min_price * 0.01 else 0.0
-            print(f"  [SANITY] CORRUPTED {symbol} ({strategy}): "
-                  f"entry=${entry:.8f} is far below floor ${min_price} "
-                  f"-- {'correcting to current=$' + f'{current:.6f}' if new_price else 'zeroing out (no valid current price)'}")
+            print(
+                f"  [SANITY] CORRUPTED {symbol} ({strategy}): "
+                f"entry=${entry:.8f} is far below floor ${min_price} "
+                f"-- {'correcting to current=$' + f'{current:.6f}' if new_price else 'zeroing out (no valid current price)'}"
+            )
             if new_price:
                 _correct_pick_prices(pick, entry, new_price)
             else:
@@ -2010,11 +2301,15 @@ def sanity_check_entry_prices(picks: list[dict]) -> list[dict]:
 
         # Check 1b: BTC-denominated price heuristic -- entry < 0.001 for a non-micro token
         # This catches cases where current_price is ALSO corrupted (same BTC-denominated value)
-        if (entry < 0.001
-                and symbol not in _MICRO_PRICE_SYMBOLS
-                and not symbol.startswith("DEX:")):
-            print(f"  [SANITY] LIKELY BTC-DENOMINATED {symbol} ({strategy}): "
-                  f"entry=${entry:.8f} -- zeroing out (no reliable reference price)")
+        if (
+            entry < 0.001
+            and symbol not in _MICRO_PRICE_SYMBOLS
+            and not symbol.startswith("DEX:")
+        ):
+            print(
+                f"  [SANITY] LIKELY BTC-DENOMINATED {symbol} ({strategy}): "
+                f"entry=${entry:.8f} -- zeroing out (no reliable reference price)"
+            )
             pick["entry_price"] = 0.0
             pick["unrealized_pnl_pct"] = 0.0
             pick["price_corrected"] = True
@@ -2027,15 +2322,19 @@ def sanity_check_entry_prices(picks: list[dict]) -> list[dict]:
             continue
 
         # Check 2: Ratio check against live Binance price
-        ratio = max(entry, current) / min(entry, current) if min(entry, current) > 0 else 0
+        ratio = (
+            max(entry, current) / min(entry, current) if min(entry, current) > 0 else 0
+        )
         if ratio > 10:  # >10x divergence = almost certainly wrong
             # For micro-price tokens, skip the ratio check (their legit prices are tiny)
             if symbol in _MICRO_PRICE_SYMBOLS:
                 continue
 
-            print(f"  [SANITY] CORRUPTED {symbol} ({strategy}): "
-                  f"entry=${entry:.8f} vs current=${current:.6f} "
-                  f"(ratio={ratio:.1f}x) -- correcting to current price")
+            print(
+                f"  [SANITY] CORRUPTED {symbol} ({strategy}): "
+                f"entry=${entry:.8f} vs current=${current:.6f} "
+                f"(ratio={ratio:.1f}x) -- correcting to current price"
+            )
             _correct_pick_prices(pick, entry, current)
             corrected += 1
             continue
@@ -2100,17 +2399,20 @@ def _correct_pick_prices(pick: dict, old_entry: float, new_entry: float):
 #   - Shorts in ranging/consolidation: 60-92% WR -- best regime for shorts
 # ---------------------------------------------------------------------------
 
-QUALITY_GATE_MIN_CONFIDENCE = 0.55  # Lowered from 0.70: decile test shows 0.60-0.70 = best WR (61%)
+QUALITY_GATE_MIN_CONFIDENCE = (
+    0.55  # Lowered from 0.70: decile test shows 0.60-0.70 = best WR (61%)
+)
 QUALITY_GATE_MIN_ML_SCORE = 0.50  # Phase 19 (2026-04-15): raised from 0.40 — model retrained with 313+ alpha_engine picks
 QUALITY_GATE_MAX_VOL_RATIO = 5.0
 # Forex gate is now DATA-DRIVEN (see Gate 3 below) -- no longer config-based
 # This prevents auto_tuner from re-enabling forex while forward WR is still terrible
-QUALITY_GATE_FOREX_MIN_WR = 0.30   # forex must have >= 30% WR on 10+ trades to pass
+QUALITY_GATE_FOREX_MIN_WR = 0.30  # forex must have >= 30% WR on 10+ trades to pass
 QUALITY_GATE_FOREX_MIN_TRADES = 10  # minimum trades before data-driven decision
 
 # Import the short trade validator for sophisticated short gating
 try:
     from short_trade_validator import should_allow_short, get_proven_short_strategies
+
     _PROVEN_SHORT_STRATEGIES = get_proven_short_strategies()
     _SHORT_VALIDATOR_AVAILABLE = True
 except Exception:
@@ -2128,14 +2430,15 @@ _CONTRARIAN_SHORT_EXEMPT = {
     "cot_positioning",
     "cftc_cot_commercial_signal",
     "inverse_winner_pattern_precursor_tight",
-    "macd_crossover",              # 90% WR on 10 short trades
+    "macd_crossover",  # 90% WR on 10 short trades
 }
 # Merge data-driven proven strategies into the exempt set
 _SHORT_EXEMPT_STRATEGIES = _CONTRARIAN_SHORT_EXEMPT | _PROVEN_SHORT_STRATEGIES
 
 
-def apply_quality_gates(picks: list[dict], regime: str = "neutral",
-                        closed_picks: list[dict] | None = None):
+def apply_quality_gates(
+    picks: list[dict], regime: str = "neutral", closed_picks: list[dict] | None = None
+):
     """Filter picks through data-driven quality gates.
 
     Returns (passed, rejected) tuple.
@@ -2152,6 +2455,7 @@ def apply_quality_gates(picks: list[dict], regime: str = "neutral",
     _ml_halt_reason = ""
     try:
         from ml_health_monitor import check_ml_health
+
         _ml_health_status = check_ml_health()
         _ml_trading_enabled = _ml_health_status.get("ml_trading_enabled", True)
         if not _ml_trading_enabled:
@@ -2168,13 +2472,19 @@ def apply_quality_gates(picks: list[dict], regime: str = "neutral",
         # Normalize stock/etf/bond → equity for consistent gating
         if category in ("stock", "etf", "bond"):
             category = "equity"
-        signal_type = (pick.get("signal_type") or pick.get("direction") or "BUY").upper()
-        vol_ratio = pick.get("volume_ratio") or (pick.get("extra", {}) or {}).get("vol_ratio", 1.0)
+        signal_type = (
+            pick.get("signal_type") or pick.get("direction") or "BUY"
+        ).upper()
+        vol_ratio = pick.get("volume_ratio") or (pick.get("extra", {}) or {}).get(
+            "vol_ratio", 1.0
+        )
         if vol_ratio is None:
             vol_ratio = 1.0
 
         reject_reason = None
-        conf_suffix = f" (post-soft={conf:.2f})" if abs(conf - gate_conf) >= 0.005 else ""
+        conf_suffix = (
+            f" (post-soft={conf:.2f})" if abs(conf - gate_conf) >= 0.005 else ""
+        )
 
         # Gate 0: Per-strategy/per-class blocks (replaces blanket category block)
         # REMOVED 2026-04-19: blanket _BLOCKED_CATEGORIES was blocking ALL equity/
@@ -2199,7 +2509,7 @@ def apply_quality_gates(picks: list[dict], regime: str = "neutral",
             ("equity", "earnings_drift"),
             ("equity", "dividend_aristocrats"),
             ("equity", "penny_deep_oversold"),
-            ("equity", "extreme_oversold_bounce"),       # was etf - normalized to equity
+            ("equity", "extreme_oversold_bounce"),  # was etf - normalized to equity
             # Equity goldmine strategies (0% WR, blocked in quality_gates.py too)
             ("equity", "goldmine_1x_consensus"),
             ("equity", "goldmine_2x_consensus"),
@@ -2216,8 +2526,10 @@ def apply_quality_gates(picks: list[dict], regime: str = "neutral",
         }
         _cat_strat_key = (category, strat_name)
         if _cat_strat_key in _BLOCKED_CATEGORY_STRATEGIES:
-            reject_reason = (f"[TOXIC STRAT+CLASS] {strat_name} on {category} disabled — "
-                             f"historical 0-19% WR. Per-strategy block (not blanket).")
+            reject_reason = (
+                f"[TOXIC STRAT+CLASS] {strat_name} on {category} disabled — "
+                f"historical 0-19% WR. Per-strategy block (not blanket)."
+            )
 
         # Gate 0c: R:R structural-fail gate (2026-04-17 deepscan-4 + empirical
         # recompute against picks.recent_closed n=23 picks with rr_ratio < 0.6):
@@ -2231,11 +2543,15 @@ def apply_quality_gates(picks: list[dict], regime: str = "neutral",
         # Picks with missing/None rr_ratio bypass this gate and fall through to
         # the downstream geometry validator, which is the right behavior for
         # not-yet-populated TP/SL at emission time.
-        elif pick.get("rr_ratio") is not None and float(pick.get("rr_ratio") or 0) < 0.6:
+        elif (
+            pick.get("rr_ratio") is not None and float(pick.get("rr_ratio") or 0) < 0.6
+        ):
             _rr_val = float(pick.get("rr_ratio") or 0)
-            reject_reason = (f"[R:R STRUCTURAL] rr_ratio={_rr_val:.2f} < 0.60 — "
-                             f"PF 0.59 historical (gross loss -117.9% over 23 picks). "
-                             f"TP-near-entry / SL-far-away geometry is mathematical -EV.")
+            reject_reason = (
+                f"[R:R STRUCTURAL] rr_ratio={_rr_val:.2f} < 0.60 — "
+                f"PF 0.59 historical (gross loss -117.9% over 23 picks). "
+                f"TP-near-entry / SL-far-away geometry is mathematical -EV."
+            )
 
         # Gate 0b: ML Health Gate (Mar 25 2026)
         # Block ML strategies if feature coverage is < 80% or predictor is stale.
@@ -2246,8 +2562,10 @@ def apply_quality_gates(picks: list[dict], regime: str = "neutral",
         # Drawdown/volume penalties are soft portfolio controls and should not
         # silently become hard rejects by mutating confidence before this gate.
         elif gate_conf < QUALITY_GATE_MIN_CONFIDENCE:
-            reject_reason = (f"conf={gate_conf:.2f} < {QUALITY_GATE_MIN_CONFIDENCE:.2f} "
-                             f"(below quality floor){conf_suffix}")
+            reject_reason = (
+                f"conf={gate_conf:.2f} < {QUALITY_GATE_MIN_CONFIDENCE:.2f} "
+                f"(below quality floor){conf_suffix}"
+            )
 
         # Gate 2: ML score floor (23.5% WR below 0.50)
         elif ml_score < QUALITY_GATE_MIN_ML_SCORE:
@@ -2279,16 +2597,24 @@ def apply_quality_gates(picks: list[dict], regime: str = "neutral",
         # Let forex through when insufficient data (so data can accumulate).
         # Only block if WR < 30% on 10+ closed trades — proven bad.
         elif category == "forex":
-            forex_closed = [c for c in _forex_gate_closed_picks
-                            if (c.get("category") or "").lower() == "forex"
-                            and c.get("status") in ("WON", "LOST")]
+            forex_closed = [
+                c
+                for c in _forex_gate_closed_picks
+                if (c.get("category") or "").lower() == "forex"
+                and c.get("status") in ("WON", "LOST")
+            ]
             forex_total = len(forex_closed)
             forex_wins = sum(1 for c in forex_closed if c.get("status") == "WON")
             # Use standardized win rate calculation (excludes zero-PnL)
             forex_wr = calculate_win_rate(forex_wins, forex_total)
-            if forex_total >= QUALITY_GATE_FOREX_MIN_TRADES and forex_wr < QUALITY_GATE_FOREX_MIN_WR:
-                reject_reason = (f"forex data gate: WR={forex_wr:.1%} on {forex_total} trades "
-                                 f"< {QUALITY_GATE_FOREX_MIN_WR:.0%} threshold")
+            if (
+                forex_total >= QUALITY_GATE_FOREX_MIN_TRADES
+                and forex_wr < QUALITY_GATE_FOREX_MIN_WR
+            ):
+                reject_reason = (
+                    f"forex data gate: WR={forex_wr:.1%} on {forex_total} trades "
+                    f"< {QUALITY_GATE_FOREX_MIN_WR:.0%} threshold"
+                )
             # When < min trades: PASS through so forex picks can accumulate data
 
         # Gate 4: SHORT/SELL quality gate (Updated Mar 26 2026)
@@ -2305,23 +2631,33 @@ def apply_quality_gates(picks: list[dict], regime: str = "neutral",
             if _is_exempt:
                 # Tier A: exempt strategy — softer gate
                 if gate_conf < 0.55:
-                    reject_reason = (f"SHORT soft-gate: exempt strategy '{_strat_name}' "
-                                     f"conf={gate_conf:.2f} < 0.55{conf_suffix}")
+                    reject_reason = (
+                        f"SHORT soft-gate: exempt strategy '{_strat_name}' "
+                        f"conf={gate_conf:.2f} < 0.55{conf_suffix}"
+                    )
                 elif ml_score < 0.50:
-                    reject_reason = (f"SHORT soft-gate: exempt strategy '{_strat_name}' "
-                                     f"ml_score={ml_score:.2f} < 0.50")
+                    reject_reason = (
+                        f"SHORT soft-gate: exempt strategy '{_strat_name}' "
+                        f"ml_score={ml_score:.2f} < 0.50"
+                    )
                 # else: PASS — exempt strategy with adequate confidence
             else:
                 # Tier B: unproven strategy — hard gate
                 if _regime_lower not in ("bearish", "strong_bear", "capitulation"):
-                    reject_reason = (f"SHORT blocked: strategy '{_strat_name}' not exempt, "
-                                     f"regime={regime} not bearish/strong_bear/capitulation")
+                    reject_reason = (
+                        f"SHORT blocked: strategy '{_strat_name}' not exempt, "
+                        f"regime={regime} not bearish/strong_bear/capitulation"
+                    )
                 elif gate_conf < 0.90:
-                    reject_reason = (f"SHORT blocked: unproven strategy '{_strat_name}' "
-                                     f"conf={gate_conf:.2f} < 0.90{conf_suffix}")
+                    reject_reason = (
+                        f"SHORT blocked: unproven strategy '{_strat_name}' "
+                        f"conf={gate_conf:.2f} < 0.90{conf_suffix}"
+                    )
                 elif ml_score < 0.80:
-                    reject_reason = (f"SHORT blocked: unproven strategy '{_strat_name}' "
-                                     f"ml_score={ml_score:.2f} < 0.80")
+                    reject_reason = (
+                        f"SHORT blocked: unproven strategy '{_strat_name}' "
+                        f"ml_score={ml_score:.2f} < 0.80"
+                    )
 
         # Gate 5: Extreme volume spike (17.4% WR when vol_ratio > 5.0)
         elif vol_ratio > QUALITY_GATE_MAX_VOL_RATIO:
@@ -2334,19 +2670,27 @@ def apply_quality_gates(picks: list[dict], regime: str = "neutral",
         #       bollinger_keltner_squeeze_breakout (14%, 7),
         #       quan_engine_position (0%, 26).
         # These are not coin-flips — they are consistent losers.
-        elif (int(pick.get("forward_trades", 0) or 0) >= 5
-              and float(pick.get("forward_wr", 1.0) or 1.0) < 0.25):
+        elif (
+            int(pick.get("forward_trades", 0) or 0) >= 5
+            and float(pick.get("forward_wr", 1.0) or 1.0) < 0.25
+        ):
             _fw_trades = int(pick.get("forward_trades", 0) or 0)
             _fw_wr = float(pick.get("forward_wr", 0) or 0)
-            reject_reason = (f"[TOXIC STRATEGY] {strat_name}: {_fw_wr:.0%} WR on "
-                             f"{_fw_trades} trades (< 25% threshold)")
+            reject_reason = (
+                f"[TOXIC STRATEGY] {strat_name}: {_fw_wr:.0%} WR on "
+                f"{_fw_trades} trades (< 25% threshold)"
+            )
 
         # Gate 6: Block unvalidated strategies with 0 forward trades and low confidence
-        elif (not pick.get("forward_validated", True)
-              and (pick.get("forward_trades", 1) or 0) == 0
-              and gate_conf < 0.80):
-            reject_reason = (f"unvalidated strategy (forward_validated=false, "
-                             f"forward_trades=0, conf={gate_conf:.2f} < 0.80{conf_suffix})")
+        elif (
+            not pick.get("forward_validated", True)
+            and (pick.get("forward_trades", 1) or 0) == 0
+            and gate_conf < 0.80
+        ):
+            reject_reason = (
+                f"unvalidated strategy (forward_validated=false, "
+                f"forward_trades=0, conf={gate_conf:.2f} < 0.80{conf_suffix})"
+            )
 
         # Gate 7: Toxic symbol gate — data-driven, strategy-aware
         # Symbols with overall negative expectancy get higher bar, BUT exempt:
@@ -2355,10 +2699,18 @@ def apply_quality_gates(picks: list[dict], regime: str = "neutral",
         #   - Copy traders with verified track record
         #   - Picks with RSI/technical confirmation signals
         elif (pick.get("symbol", "") or "").replace("-", "").upper() in (
-            "BTCUSD", "BTCUSDT", "BTC-USD",    # 6% WR system-wide (1W/16L)
-            "ADAUSDT", "ADA-USD", "ADAUSD",     # 12% WR system-wide (2W/14L)
-            "BCHUSDT", "BCH-USD", "BCHUSD",     # 0% WR system-wide (0W/5L)
-            "TIAUSDT", "TIA-USD", "TIAUSD",     # 0% WR system-wide (0W/4L)
+            "BTCUSD",
+            "BTCUSDT",
+            "BTC-USD",  # 6% WR system-wide (1W/16L)
+            "ADAUSDT",
+            "ADA-USD",
+            "ADAUSD",  # 12% WR system-wide (2W/14L)
+            "BCHUSDT",
+            "BCH-USD",
+            "BCHUSD",  # 0% WR system-wide (0W/5L)
+            "TIAUSDT",
+            "TIA-USD",
+            "TIAUSD",  # 0% WR system-wide (0W/4L)
         ):
             sym = (pick.get("symbol", "") or "").upper()
             _strat7 = (pick.get("strategy") or "").lower()
@@ -2368,25 +2720,36 @@ def apply_quality_gates(picks: list[dict], regime: str = "neutral",
             try:
                 _sp7 = load_strategy_performance()
                 _sp7e = _sp7.get(pick.get("strategy", ""), {})
-                if _sp7e.get("closed_picks", 0) >= 5 and _sp7e.get("win_rate", 0) >= 0.45:
+                if (
+                    _sp7e.get("closed_picks", 0) >= 5
+                    and _sp7e.get("win_rate", 0) >= 0.45
+                ):
                     _exempt = True
             except Exception:
                 pass
 
             # Exempt: inverse/mutation/DNA strategies ONLY if they have track record
             # Unproven inverse picks on toxic symbols are still toxic.
-            if any(t in _strat7 for t in ["_inv", "inverse", "_mut", "mutation", "dna_"]):
+            if any(
+                t in _strat7 for t in ["_inv", "inverse", "_mut", "mutation", "dna_"]
+            ):
                 try:
                     _sp7_inv = load_strategy_performance()
                     _sp7_inv_entry = _sp7_inv.get(pick.get("strategy", ""), {})
-                    if _sp7_inv_entry.get("closed_picks", 0) >= 5 and _sp7_inv_entry.get("win_rate", 0) >= 0.45:
+                    if (
+                        _sp7_inv_entry.get("closed_picks", 0) >= 5
+                        and _sp7_inv_entry.get("win_rate", 0) >= 0.45
+                    ):
                         _exempt = True
                     # Else: inverse strategy with no/bad track record — NOT exempt
                 except Exception:
                     pass
 
             # Exempt: copy traders with verified track record
-            if any(t in _strat7 for t in ["copy_hl_", "copy_trader", "clone_hl_", "bitget_copy"]):
+            if any(
+                t in _strat7
+                for t in ["copy_hl_", "copy_trader", "clone_hl_", "bitget_copy"]
+            ):
                 _exempt = True
 
             # Exempt: strong technical confirmation (RSI extreme + high confidence)
@@ -2394,9 +2757,11 @@ def apply_quality_gates(picks: list[dict], regime: str = "neutral",
                 _exempt = True
 
             if not _exempt and (gate_conf < 0.90 or ml_score < 0.80):
-                reject_reason = (f"[TOXIC SYMBOL] {sym}: needs conf>=0.90+ml>=0.80, "
-                                 f"or proven strategy/inverse/copy-trader/RSI exempt. "
-                                 f"Got conf={gate_conf:.2f} ml={ml_score:.2f}{conf_suffix}")
+                reject_reason = (
+                    f"[TOXIC SYMBOL] {sym}: needs conf>=0.90+ml>=0.80, "
+                    f"or proven strategy/inverse/copy-trader/RSI exempt. "
+                    f"Got conf={gate_conf:.2f} ml={ml_score:.2f}{conf_suffix}"
+                )
 
         # Gate 8: Algorithmic strategy probation (EMERGENCY Mar 24 2026)
         # Algorithmic strategies: 19% WR -- catastrophic.
@@ -2407,20 +2772,23 @@ def apply_quality_gates(picks: list[dict], regime: str = "neutral",
             _source_sys = (pick.get("source_system") or "").lower()
             # inverse_ strategies are NOT exempt — they have no proven track record
             _is_inverse = "inverse" in _strat_name or "_inv_" in _strat_name
-            _is_copy_or_ml = (
-                not _is_inverse and (
-                    "copy_trader" in _strat_name or "copy_hl_" in _strat_name
-                    or "clone_hl_" in _strat_name or "bitget_copy" in _strat_name
-                    or "okx_copy" in _strat_name or "okx_futures_" in _strat_name
-                    or "copy_trader" in _source_sys
-                    or "ml_enhanced" in _strat_name
-                )
+            _is_copy_or_ml = not _is_inverse and (
+                "copy_trader" in _strat_name
+                or "copy_hl_" in _strat_name
+                or "clone_hl_" in _strat_name
+                or "bitget_copy" in _strat_name
+                or "okx_copy" in _strat_name
+                or "okx_futures_" in _strat_name
+                or "copy_trader" in _source_sys
+                or "ml_enhanced" in _strat_name
             )
             if not _is_copy_or_ml:
                 # Algorithmic strategy -- apply probation rules
                 if gate_conf < 0.80:
-                    reject_reason = (f"[ALGO PROBATION] conf={gate_conf:.2f} < 0.80 "
-                                     f"(algorithmic WR=19%, raised threshold){conf_suffix}")
+                    reject_reason = (
+                        f"[ALGO PROBATION] conf={gate_conf:.2f} < 0.80 "
+                        f"(algorithmic WR=19%, raised threshold){conf_suffix}"
+                    )
                 else:
                     # Check strategy track record from strategy_performance
                     try:
@@ -2433,10 +2801,13 @@ def apply_quality_gates(picks: list[dict], regime: str = "neutral",
                             reject_reason = (
                                 f"[ALGO PROBATION] {_strat_orig}: "
                                 f"{_sp_closed} closed trades, {_sp_wr:.0%} WR "
-                                f"(need 10+ trades at >= 45% WR)")
+                                f"(need 10+ trades at >= 45% WR)"
+                            )
                     except Exception:
-                        reject_reason = (f"[ALGO PROBATION] cannot verify track record "
-                                         f"for {pick.get('strategy', 'unknown')}")
+                        reject_reason = (
+                            f"[ALGO PROBATION] cannot verify track record "
+                            f"for {pick.get('strategy', 'unknown')}"
+                        )
                 if reject_reason and "ALGO PROBATION" in reject_reason:
                     pick["algorithmic_probation"] = True
 
@@ -2452,8 +2823,10 @@ def apply_quality_gates(picks: list[dict], regime: str = "neutral",
                 _risk = abs(_sl - _entry)
                 _rr = _reward / _risk if _risk > 0 else 0
                 if _rr < 1.2:
-                    reject_reason = (f"[R:R GATE] R:R={_rr:.2f} < 1.2 "
-                                     f"(sub-threshold, entry={_entry}, tp={_tp}, sl={_sl})")
+                    reject_reason = (
+                        f"[R:R GATE] R:R={_rr:.2f} < 1.2 "
+                        f"(sub-threshold, entry={_entry}, tp={_tp}, sl={_sl})"
+                    )
                 # Tag the R:R for downstream use
                 pick["_computed_rr"] = round(_rr, 3)
 
@@ -2468,13 +2841,20 @@ def apply_quality_gates(picks: list[dict], regime: str = "neutral",
                 _tp_dist_pct = abs(_tp_9b - _entry_9b) / _entry_9b
                 _MIN_TP_DIST = 0.02  # 2% minimum
                 _strat_9b = pick.get("strategy", "")
-                _is_proven_9b = any(p in _strat_9b for p in (
-                    "ml_enhanced_FET", "ml_enhanced_BNB", "ml_enhanced_RENDER",
-                    "copy_hl_NMTD",
-                ))
+                _is_proven_9b = any(
+                    p in _strat_9b
+                    for p in (
+                        "ml_enhanced_FET",
+                        "ml_enhanced_BNB",
+                        "ml_enhanced_RENDER",
+                        "copy_hl_NMTD",
+                    )
+                )
                 if _tp_dist_pct < _MIN_TP_DIST and not _is_proven_9b:
-                    reject_reason = (f"[MIN TP] TP distance {_tp_dist_pct*100:.2f}% < 2.0% minimum "
-                                     f"(micro-scalp, not suitable for manual trading)")
+                    reject_reason = (
+                        f"[MIN TP] TP distance {_tp_dist_pct * 100:.2f}% < 2.0% minimum "
+                        f"(micro-scalp, not suitable for manual trading)"
+                    )
 
         # Gate 10: Strategy negative expectancy gate
         # Block picks from strategies with avg PnL < 0 on 15+ closed trades.
@@ -2488,8 +2868,10 @@ def apply_quality_gates(picks: list[dict], regime: str = "neutral",
                 _sp2_avg_pnl = _sp2.get("avg_pnl", 0) or 0
                 _sp2_wr = _sp2.get("win_rate", 0)
                 if _sp2_closed >= 15 and _sp2_avg_pnl < -0.005 and _sp2_wr < 0.30:
-                    reject_reason = (f"[NEG EXPECTANCY] {_strat2}: avg_pnl={_sp2_avg_pnl:.4f} "
-                                     f"WR={_sp2_wr:.0%} on {_sp2_closed} trades (proven loser)")
+                    reject_reason = (
+                        f"[NEG EXPECTANCY] {_strat2}: avg_pnl={_sp2_avg_pnl:.4f} "
+                        f"WR={_sp2_wr:.0%} on {_sp2_closed} trades (proven loser)"
+                    )
             except Exception:
                 pass
 
@@ -2498,10 +2880,13 @@ def apply_quality_gates(picks: list[dict], regime: str = "neutral",
         # Require higher conviction for Friday entries.
         if not reject_reason:
             from datetime import datetime, timezone
+
             now_utc = datetime.now(timezone.utc)
             if now_utc.weekday() == 4 and gate_conf < 0.80:  # Friday
-                reject_reason = (f"[FRIDAY GATE] conf={gate_conf:.2f} < 0.80 "
-                                 f"(Friday WR=29% vs 49% avg, higher bar required){conf_suffix}")
+                reject_reason = (
+                    f"[FRIDAY GATE] conf={gate_conf:.2f} < 0.80 "
+                    f"(Friday WR=29% vs 49% avg, higher bar required){conf_suffix}"
+                )
 
         # Gate 12: Elite score floor (Mar 25 2026)
         # Score bands 0-40 have terrible WR (6-35%). Only 60+ shows real signal.
@@ -2509,8 +2894,12 @@ def apply_quality_gates(picks: list[dict], regime: str = "neutral",
         # since they may be ML/copy-trader picks that haven't been scored yet.
         # Mercury sprint item #8: proven ML strategies bypass (historically mis-calculated scores).
         _PROVEN_STRATEGIES = {
-            "ml_enhanced_FET", "ml_enhanced_BNB", "ml_enhanced_RENDER",
-            "ml_enhanced_FETUSDT", "ml_enhanced_BNBUSDT", "ml_enhanced_RENDERUSDT",
+            "ml_enhanced_FET",
+            "ml_enhanced_BNB",
+            "ml_enhanced_RENDER",
+            "ml_enhanced_FETUSDT",
+            "ml_enhanced_BNBUSDT",
+            "ml_enhanced_RENDERUSDT",
             "NMTD",
         }
         if not reject_reason:
@@ -2521,10 +2910,14 @@ def apply_quality_gates(picks: list[dict], regime: str = "neutral",
                     if _elite_score_val < 55 and _elite_score_val > 0:
                         # Allow proven ML strategies through regardless of score
                         _strat_name_12 = pick.get("strategy", "")
-                        _is_proven_12 = any(p in _strat_name_12 for p in _PROVEN_STRATEGIES)
+                        _is_proven_12 = any(
+                            p in _strat_name_12 for p in _PROVEN_STRATEGIES
+                        )
                         if not _is_proven_12:
-                            reject_reason = (f"[SCORE FLOOR] elite_score={_elite_score_val:.1f} "
-                                             f"< 55 minimum threshold")
+                            reject_reason = (
+                                f"[SCORE FLOOR] elite_score={_elite_score_val:.1f} "
+                                f"< 55 minimum threshold"
+                            )
                 except (TypeError, ValueError):
                     pass  # Non-numeric elite_score -- let it through
 
@@ -2532,10 +2925,14 @@ def apply_quality_gates(picks: list[dict], regime: str = "neutral",
         # FETUSDT = 52% of all profits. Limit any symbol to max 3 active picks.
         if not reject_reason:
             _sym_13 = (pick.get("symbol") or "").upper()
-            _sym_count = sum(1 for p in passed if (p.get("symbol") or "").upper() == _sym_13)
+            _sym_count = sum(
+                1 for p in passed if (p.get("symbol") or "").upper() == _sym_13
+            )
             if _sym_count >= 3:
-                reject_reason = (f"[CONCENTRATION] {_sym_13} already has {_sym_count} active picks "
-                                 f"(max 3 per symbol)")
+                reject_reason = (
+                    f"[CONCENTRATION] {_sym_13} already has {_sym_count} active picks "
+                    f"(max 3 per symbol)"
+                )
 
         if reject_reason:
             pick["_quality_gate_rejected"] = reject_reason
@@ -2586,14 +2983,17 @@ def apply_macro_risk_off_gate(picks: list[dict]) -> tuple[list[dict], list[dict]
             kept.append(pick)
 
     if filtered or sized_down:
-        print(f"  [MACRO RISK-OFF GATE] Filtered {filtered}, sized down {sized_down} "
-              f"(macro_score < -0.5) | {len(kept)} passed")
+        print(
+            f"  [MACRO RISK-OFF GATE] Filtered {filtered}, sized down {sized_down} "
+            f"(macro_score < -0.5) | {len(kept)} passed"
+        )
     return kept, rejected
 
 
 # ---------------------------------------------------------------------------
 # 5. Confidence tier labeling
 # ---------------------------------------------------------------------------
+
 
 def assign_tiers(picks: list[dict]) -> list[dict]:
     """Assign HIGH / MEDIUM / WATCH tier and sort accordingly."""
@@ -2608,15 +3008,20 @@ def assign_tiers(picks: list[dict]) -> list[dict]:
             pick["tier"] = "WATCH"
 
     tier_order = {"HIGH": 0, "MEDIUM": 1, "WATCH": 2}
-    picks.sort(key=lambda p: (tier_order.get(p["tier"], 9),
-                               -_ml_composite_key(p),
-                               -(p.get("confidence") or 0)))
+    picks.sort(
+        key=lambda p: (
+            tier_order.get(p["tier"], 9),
+            -_ml_composite_key(p),
+            -(p.get("confidence") or 0),
+        )
+    )
     return picks
 
 
 # ---------------------------------------------------------------------------
 # 6. Track record from closed picks
 # ---------------------------------------------------------------------------
+
 
 def build_track_record(closed: list[dict], perf: dict) -> dict:
     """Build track record summary from closed picks and strategy perf."""
@@ -2661,9 +3066,7 @@ def build_track_record(closed: list[dict], perf: dict) -> dict:
         "win_rate": wr,
         "total_pnl_dollar": round(total_pnl, 2),
         "monthly_pnl": monthly,
-        "by_strategy": {
-            k: v for k, v in perf.items() if not k.startswith("_")
-        },
+        "by_strategy": {k: v for k, v in perf.items() if not k.startswith("_")},
         "best_strategy": best_strat,
         "best_strategy_wr": round(best_wr, 4) if best_wr is not None else None,
     }
@@ -2673,8 +3076,8 @@ def build_track_record(closed: list[dict], perf: dict) -> dict:
 # 7. Write premium_signals.json
 # ---------------------------------------------------------------------------
 
-def write_premium_signals(market_ctx: dict, signals: list[dict],
-                          track: dict) -> Path:
+
+def write_premium_signals(market_ctx: dict, signals: list[dict], track: dict) -> Path:
     """Build and write the premium_signals.json output."""
     tier1 = sum(1 for s in signals if s.get("tier") == "HIGH")
     tier2 = sum(1 for s in signals if s.get("tier") == "MEDIUM")
@@ -2703,7 +3106,9 @@ def write_premium_signals(market_ctx: dict, signals: list[dict],
             "best_strategy_wr": track.get("best_strategy_wr"),
         },
         "signals": signals,
-        "rejected_signals": track.get("rejected_picks", [])[:50], # Cap at 50 for JSON size
+        "rejected_signals": track.get("rejected_picks", [])[
+            :50
+        ],  # Cap at 50 for JSON size
         "track_record": track,
     }
 
@@ -2711,14 +3116,17 @@ def write_premium_signals(market_ctx: dict, signals: list[dict],
     with open(PREMIUM_SIGNALS_PATH, "w") as f:
         json.dump(_sanitize_for_json(payload), f, indent=2)
 
-    print(f"[WRITE] {PREMIUM_SIGNALS_PATH.name}  "
-          f"({len(signals)} signals: {tier1} HIGH / {tier2} MED / {tier3} WATCH)")
+    print(
+        f"[WRITE] {PREMIUM_SIGNALS_PATH.name}  "
+        f"({len(signals)} signals: {tier1} HIGH / {tier2} MED / {tier3} WATCH)"
+    )
     return PREMIUM_SIGNALS_PATH
 
 
 # ---------------------------------------------------------------------------
 # 8. Discord webhook (optional)
 # ---------------------------------------------------------------------------
+
 
 def _load_last_discord_alerts() -> set[str]:
     if LAST_DISCORD_ALERTS_PATH.exists():
@@ -2763,10 +3171,16 @@ def _get_alpha_strategy_record(strategy_name: str) -> str:
         losses = closed - wins
         avg = stats.get("avg_pnl_pct", 0)
         pf = stats.get("profit_factor", 0)
-        pf_str = f"{pf:.2f}" if isinstance(pf, (int, float)) and pf != float("inf") else "\u221e"
-        return (f"**Track Record:** {closed} trades | "
-                f"{wins}W/{losses}L | WR: {wr:.0%} | PF: {pf_str} | "
-                f"Avg: {avg:+.2f}%")
+        pf_str = (
+            f"{pf:.2f}"
+            if isinstance(pf, (int, float)) and pf != float("inf")
+            else "\u221e"
+        )
+        return (
+            f"**Track Record:** {closed} trades | "
+            f"{wins}W/{losses}L | WR: {wr:.0%} | PF: {pf_str} | "
+            f"Avg: {avg:+.2f}%"
+        )
     except Exception:
         return ""
 
@@ -2790,25 +3204,57 @@ def send_discord_alerts(signals: list[dict]):
     embeds = []
     for sig in new_signals[:5]:
         direction = sig.get("signal_type", "BUY")
-        color = 0x22c55e if direction == "BUY" else 0xef4444
-        strategy = sig.get('strategy', '')
+        color = 0x22C55E if direction == "BUY" else 0xEF4444
+        strategy = sig.get("strategy", "")
         fields = [
-            {"name": "Entry", "value": _fmt_price(sig.get('entry_price', 0)), "inline": True},
-            {"name": "TP", "value": _fmt_price(sig.get('take_profit', 0)), "inline": True},
-            {"name": "SL", "value": _fmt_price(sig.get('stop_loss', 0)), "inline": True},
-            {"name": "Confidence", "value": f"{(sig.get('confidence') or 0)*100:.0f}%", "inline": True},
-            {"name": "R:R", "value": f"{sig.get('risk_reward', '?'):.1f}", "inline": True},
-            {"name": "Reason", "value": str(sig.get("reason", ""))[:200], "inline": False},
+            {
+                "name": "Entry",
+                "value": _fmt_price(sig.get("entry_price", 0)),
+                "inline": True,
+            },
+            {
+                "name": "TP",
+                "value": _fmt_price(sig.get("take_profit", 0)),
+                "inline": True,
+            },
+            {
+                "name": "SL",
+                "value": _fmt_price(sig.get("stop_loss", 0)),
+                "inline": True,
+            },
+            {
+                "name": "Confidence",
+                "value": f"{(sig.get('confidence') or 0) * 100:.0f}%",
+                "inline": True,
+            },
+            {
+                "name": "R:R",
+                "value": f"{sig.get('risk_reward', '?'):.1f}",
+                "inline": True,
+            },
+            {
+                "name": "Reason",
+                "value": str(sig.get("reason", ""))[:200],
+                "inline": False,
+            },
         ]
         track_record = _get_alpha_strategy_record(strategy)
         if track_record:
-            fields.append({"name": "\U0001f4c8 Strategy Performance", "value": track_record, "inline": False})
-        embeds.append({
-            "title": f"{direction} {sig.get('symbol', '?')}",
-            "color": color,
-            "fields": fields,
-            "footer": {"text": f"Alpha Engine v2.0 | {strategy}"},
-        })
+            fields.append(
+                {
+                    "name": "\U0001f4c8 Strategy Performance",
+                    "value": track_record,
+                    "inline": False,
+                }
+            )
+        embeds.append(
+            {
+                "title": f"{direction} {sig.get('symbol', '?')}",
+                "color": color,
+                "fields": fields,
+                "footer": {"text": f"Alpha Engine v2.0 | {strategy}"},
+            }
+        )
 
     try:
         r = requests.post(
@@ -2832,6 +3278,7 @@ def send_discord_alerts(signals: list[dict]):
 # 9. Summary printer
 # ---------------------------------------------------------------------------
 
+
 def print_summary(market_ctx: dict, signals: list[dict], track: dict):
     """Print concise summary to stdout for GitHub Actions logs."""
     print()
@@ -2848,7 +3295,11 @@ def print_summary(market_ctx: dict, signals: list[dict], track: dict):
     print(f" ({market_ctx.get('btc_24h_change', 0):+.1f}%)" if btc else "")
     print(f"           ETH ${eth:,.2f}" if eth else "           ETH N/A", end="")
     print(f" ({market_ctx.get('eth_24h_change', 0):+.1f}%)" if eth else "")
-    print(f"           F&G: {fg['value']} ({fg['label']})" if fg else "           F&G: N/A")
+    print(
+        f"           F&G: {fg['value']} ({fg['label']})"
+        if fg
+        else "           F&G: N/A"
+    )
     print(f"           Regime: {market_ctx.get('market_regime', '?')}")
     dom = market_ctx.get("btc_dominance")
     if dom:
@@ -2858,8 +3309,10 @@ def print_summary(market_ctx: dict, signals: list[dict], track: dict):
     tier1 = sum(1 for s in signals if s.get("tier") == "HIGH")
     tier2 = sum(1 for s in signals if s.get("tier") == "MEDIUM")
     tier3 = sum(1 for s in signals if s.get("tier") == "WATCH")
-    print(f"\n  Signals: {len(signals)} active  "
-          f"({tier1} HIGH / {tier2} MEDIUM / {tier3} WATCH)")
+    print(
+        f"\n  Signals: {len(signals)} active  "
+        f"({tier1} HIGH / {tier2} MEDIUM / {tier3} WATCH)"
+    )
 
     # Top HIGH signals
     high_signals = [s for s in signals if s.get("tier") == "HIGH"]
@@ -2867,20 +3320,26 @@ def print_summary(market_ctx: dict, signals: list[dict], track: dict):
         print(f"\n  Top Tier-1 signals:")
         for s in high_signals[:5]:
             pnl = s.get("unrealized_pnl_pct", 0) or 0
-            print(f"    {s.get('signal_type','BUY'):4s} {s.get('symbol','?'):16s} "
-                  f"conf={s.get('confidence',0):.0%}  R:R={s.get('risk_reward',0):.1f}  "
-                  f"PnL={pnl*100:+.2f}%  [{s.get('strategy','')}]")
+            print(
+                f"    {s.get('signal_type', 'BUY'):4s} {s.get('symbol', '?'):16s} "
+                f"conf={s.get('confidence', 0):.0%}  R:R={s.get('risk_reward', 0):.1f}  "
+                f"PnL={pnl * 100:+.2f}%  [{s.get('strategy', '')}]"
+            )
 
     # Track record
     wr = track.get("win_rate")
-    print(f"\n  Track Record: {track['total_closed']} closed  |  "
-          f"{'WR=' + f'{wr*100:.1f}%' if wr else 'accumulating'}  |  "
-          f"P&L=${track.get('total_pnl_dollar', 0):+,.2f}")
+    print(
+        f"\n  Track Record: {track['total_closed']} closed  |  "
+        f"{'WR=' + f'{wr * 100:.1f}%' if wr else 'accumulating'}  |  "
+        f"P&L=${track.get('total_pnl_dollar', 0):+,.2f}"
+    )
 
     best = track.get("best_strategy")
     if best:
-        print(f"  Best strategy: {best} "
-              f"(WR={track.get('best_strategy_wr', 0)*100:.1f}%)")
+        print(
+            f"  Best strategy: {best} "
+            f"(WR={track.get('best_strategy_wr', 0) * 100:.1f}%)"
+        )
 
     print("=" * 70)
 
@@ -2888,6 +3347,7 @@ def print_summary(market_ctx: dict, signals: list[dict], track: dict):
 # ---------------------------------------------------------------------------
 # Main
 # ---------------------------------------------------------------------------
+
 
 def main():
     start = time.time()
@@ -2901,6 +3361,7 @@ def main():
     #     Non-fatal -- scanner continues even if drift is detected.
     try:
         from model_calibration import run_calibration_diagnostics
+
         run_calibration_diagnostics(DATA_DIR)
     except ImportError:
         pass
@@ -2913,28 +3374,38 @@ def main():
     if _HAS_CB_AGGREGATOR:
         try:
             _cb_state = get_unified_breaker_state()
-            print(f"\n[CIRCUIT BREAKER AGGREGATOR] Level: {_cb_state['level']} | "
-                  f"max_picks={_cb_state['max_picks']} | min_conf={_cb_state['min_confidence']:.2f}")
-            for r in _cb_state.get('reasons', []):
+            print(
+                f"\n[CIRCUIT BREAKER AGGREGATOR] Level: {_cb_state['level']} | "
+                f"max_picks={_cb_state['max_picks']} | min_conf={_cb_state['min_confidence']:.2f}"
+            )
+            for r in _cb_state.get("reasons", []):
                 print(f"  Reason: {r}")
 
-            if _cb_state['level'] == 'HALT':
-                print("\n[RISK] Unified circuit breaker HALT -- refusing to generate new picks.")
+            if _cb_state["level"] == "HALT":
+                print(
+                    "\n[RISK] Unified circuit breaker HALT -- refusing to generate new picks."
+                )
                 write_premium_signals({}, [], {})
                 elapsed = time.time() - start
-                print(f"\nProduction scanner aborted (circuit breaker HALT) in {elapsed:.1f}s")
+                print(
+                    f"\nProduction scanner aborted (circuit breaker HALT) in {elapsed:.1f}s"
+                )
                 return
 
             # Apply restrictive settings
-            MAX_ACTIVE_PICKS = min(MAX_ACTIVE_PICKS, _cb_state['max_picks'])
-            QUALITY_GATE_MIN_CONFIDENCE = max(QUALITY_GATE_MIN_CONFIDENCE, _cb_state['min_confidence'])
-            if _cb_state['level'] == 'RED':
+            MAX_ACTIVE_PICKS = min(MAX_ACTIVE_PICKS, _cb_state["max_picks"])
+            QUALITY_GATE_MIN_CONFIDENCE = max(
+                QUALITY_GATE_MIN_CONFIDENCE, _cb_state["min_confidence"]
+            )
+            if _cb_state["level"] == "RED":
                 QUALITY_GATE_MIN_CONFIDENCE = max(QUALITY_GATE_MIN_CONFIDENCE, 0.85)
-            elif _cb_state['level'] == 'YELLOW':
+            elif _cb_state["level"] == "YELLOW":
                 QUALITY_GATE_MIN_CONFIDENCE = max(QUALITY_GATE_MIN_CONFIDENCE, 0.70)
 
-            print(f"  [CIRCUIT BREAKER AGGREGATOR] Applied: max_picks={MAX_ACTIVE_PICKS}, "
-                  f"min_conf={QUALITY_GATE_MIN_CONFIDENCE:.2f}")
+            print(
+                f"  [CIRCUIT BREAKER AGGREGATOR] Applied: max_picks={MAX_ACTIVE_PICKS}, "
+                f"min_conf={QUALITY_GATE_MIN_CONFIDENCE:.2f}"
+            )
         except Exception as _cb_err:
             print(f"  [CIRCUIT BREAKER AGGREGATOR] Failed (non-fatal): {_cb_err}")
 
@@ -2943,15 +3414,23 @@ def main():
     if _HAS_RISK_CONTROLS:
         try:
             if is_circuit_breaker_locked():
-                print("\n[RISK] Circuit breaker LOCKED -- refusing to generate new picks.")
-                print("[RISK] To reset: delete data/circuit_breaker.json or set status=NORMAL")
+                print(
+                    "\n[RISK] Circuit breaker LOCKED -- refusing to generate new picks."
+                )
+                print(
+                    "[RISK] To reset: delete data/circuit_breaker.json or set status=NORMAL"
+                )
                 # Still write premium_signals with empty picks so dashboard updates
                 write_premium_signals({}, [], {})
                 elapsed = time.time() - start
-                print(f"\nProduction scanner aborted (circuit breaker) in {elapsed:.1f}s")
+                print(
+                    f"\nProduction scanner aborted (circuit breaker) in {elapsed:.1f}s"
+                )
                 return
             if is_daily_blocked():
-                print("\n[RISK] Daily loss limit hit -- blocking new pick generation for today.")
+                print(
+                    "\n[RISK] Daily loss limit hit -- blocking new pick generation for today."
+                )
                 # Allow rest of pipeline to run for monitoring, but flag it
         except Exception as e:
             print(f"  [RISK] Pre-generation check failed (non-fatal): {e}")
@@ -2962,9 +3441,11 @@ def main():
         try:
             _macro_snapshot = run_macro_pipeline()
             _macro_series = _macro_snapshot.get("series") or {}
-            print(f"\n[MACRO] Pipeline refreshed: source={_macro_snapshot.get('source')}, "
-                  f"regime={_macro_series.get('regime_label')}, "
-                  f"score={_macro_series.get('macro_risk_score')}")
+            print(
+                f"\n[MACRO] Pipeline refreshed: source={_macro_snapshot.get('source')}, "
+                f"regime={_macro_series.get('regime_label')}, "
+                f"score={_macro_series.get('macro_risk_score')}"
+            )
         except Exception as e:
             print(f"  [MACRO] Pipeline failed (non-fatal): {e}")
     else:
@@ -2976,6 +3457,7 @@ def main():
     # -0.8. FORCE-CLOSE TOXIC STRATEGIES: Remove confirmed 0% WR picks immediately
     try:
         from crypto_risk_gates import force_close_toxic_picks
+
         n_closed = force_close_toxic_picks()
         if n_closed:
             print(f"\n[TOXIC] Force-closed {n_closed} picks from hard-kill strategies")
@@ -2991,8 +3473,10 @@ def main():
             anomaly_alerts = check_all_anomalies()
             _anomaly_sizing = get_sizing_multiplier()
             if _anomaly_sizing < 1.0:
-                print(f"  [ANOMALY] Sizing multiplier = {_anomaly_sizing} "
-                      f"(CRITICAL alerts active)")
+                print(
+                    f"  [ANOMALY] Sizing multiplier = {_anomaly_sizing} "
+                    f"(CRITICAL alerts active)"
+                )
         except Exception as e:
             print(f"  [ANOMALY] Detection failed (non-fatal): {e}")
 
@@ -3000,11 +3484,16 @@ def main():
     if _HAS_UNIVERSE_MGR:
         try:
             print("\n[UNIVERSE] Running dynamic symbol rotation...")
-            updated_symbols, removed, added = get_dynamic_universe(CRYPTO_SYMBOLS, n_swap=3)
+            updated_symbols, removed, added = get_dynamic_universe(
+                CRYPTO_SYMBOLS, n_swap=3
+            )
             if removed or added:
-                print(f"  Universe swap: removed {', '.join(removed)} -- added {', '.join(added)}")
+                print(
+                    f"  Universe swap: removed {', '.join(removed)} -- added {', '.join(added)}"
+                )
                 # Patch the module-level CRYPTO_SYMBOLS for this run
                 import config as _cfg
+
                 _cfg.CRYPTO_SYMBOLS = updated_symbols
             else:
                 print("  Universe unchanged (all symbols have healthy volume)")
@@ -3017,6 +3506,7 @@ def main():
             extra_symbols = get_universe_additions()
             if extra_symbols:
                 import config as _cfg
+
                 current_syms = getattr(_cfg, "CRYPTO_SYMBOLS", {})
                 added_count = 0
                 for sym in extra_symbols:
@@ -3026,8 +3516,10 @@ def main():
                         added_count += 1
                 if added_count:
                     _cfg.CRYPTO_SYMBOLS = current_syms
-                    print(f"  [MISSED-OPP] Added {added_count} symbols from analyzer: "
-                          f"{', '.join(extra_symbols[:5])}{'...' if len(extra_symbols) > 5 else ''}")
+                    print(
+                        f"  [MISSED-OPP] Added {added_count} symbols from analyzer: "
+                        f"{', '.join(extra_symbols[:5])}{'...' if len(extra_symbols) > 5 else ''}"
+                    )
             else:
                 print("  [MISSED-OPP] No new symbols to add")
         except Exception as e:
@@ -3037,6 +3529,7 @@ def main():
     if _HAS_UNIVERSE_EXPANDER:
         try:
             import config as _cfg_exp
+
             current_binance = [
                 meta.get("binance", "")
                 for meta in getattr(_cfg_exp, "CRYPTO_SYMBOLS", {}).values()
@@ -3054,9 +3547,21 @@ def main():
                         added_exp += 1
                 if added_exp:
                     _cfg_exp.CRYPTO_SYMBOLS = current_syms_exp
-                n_trending = sum(1 for m in expansion_adds.values() if "trending" in m.get("expansion_sources", []))
-                n_listings = sum(1 for m in expansion_adds.values() if "new_listing" in m.get("expansion_sources", []))
-                n_gainers = sum(1 for m in expansion_adds.values() if "top_gainer" in m.get("expansion_sources", []))
+                n_trending = sum(
+                    1
+                    for m in expansion_adds.values()
+                    if "trending" in m.get("expansion_sources", [])
+                )
+                n_listings = sum(
+                    1
+                    for m in expansion_adds.values()
+                    if "new_listing" in m.get("expansion_sources", [])
+                )
+                n_gainers = sum(
+                    1
+                    for m in expansion_adds.values()
+                    if "top_gainer" in m.get("expansion_sources", [])
+                )
                 print(f"  {expansion_msg}")
             else:
                 print(f"  {expansion_msg}")
@@ -3088,23 +3593,29 @@ def main():
         _macro_risk_score = _macro_series.get("macro_risk_score", 0.0) or 0.0
         _yield_curve_10y2y = _macro_series.get("yield_curve_10y2y")
         _fed_change = _macro_series.get("fed_funds_rate_90d_change")
-        _fed_hiking = (_fed_change is not None and _fed_change > 0.05)
+        _fed_hiking = _fed_change is not None and _fed_change > 0.05
 
         if _macro_risk_score <= -0.8:
             MAX_ACTIVE_PICKS = int(MAX_ACTIVE_PICKS * 0.50)
             QUALITY_GATE_MIN_CONFIDENCE = min(0.95, QUALITY_GATE_MIN_CONFIDENCE + 0.10)
-            print(f"  [MACRO GATE] Severe risk-off (score={_macro_risk_score:.2f}): "
-                  f"max picks {MAX_ACTIVE_PICKS}, min conf {QUALITY_GATE_MIN_CONFIDENCE:.2f}")
+            print(
+                f"  [MACRO GATE] Severe risk-off (score={_macro_risk_score:.2f}): "
+                f"max picks {MAX_ACTIVE_PICKS}, min conf {QUALITY_GATE_MIN_CONFIDENCE:.2f}"
+            )
         elif _macro_risk_score <= -0.5:
             MAX_ACTIVE_PICKS = int(MAX_ACTIVE_PICKS * 0.75)
             QUALITY_GATE_MIN_CONFIDENCE = min(0.95, QUALITY_GATE_MIN_CONFIDENCE + 0.05)
-            print(f"  [MACRO GATE] Risk-off (score={_macro_risk_score:.2f}): "
-                  f"max picks {MAX_ACTIVE_PICKS}, min conf {QUALITY_GATE_MIN_CONFIDENCE:.2f}")
+            print(
+                f"  [MACRO GATE] Risk-off (score={_macro_risk_score:.2f}): "
+                f"max picks {MAX_ACTIVE_PICKS}, min conf {QUALITY_GATE_MIN_CONFIDENCE:.2f}"
+            )
 
         if _yield_curve_10y2y is not None and _yield_curve_10y2y < 0 and _fed_hiking:
             _macro_equity_conf_floor = 0.90
-            print(f"  [MACRO GATE] Yield curve inverted + Fed hiking: "
-                  f"EQUITY picks require conf >= 0.90")
+            print(
+                f"  [MACRO GATE] Yield curve inverted + Fed hiking: "
+                f"EQUITY picks require conf >= 0.90"
+            )
 
     # 3a. Data format normalization (fix mixed pnl_pct and confidence formats)
     active = normalize_pnl_format(active)
@@ -3129,13 +3640,16 @@ def main():
     #   on reload (P0 fix 2026-03-26: integrated picks were being lost here).
     try:
         from force_close_breached import force_close_all
+
         _fc_summary = force_close_all()
         _fc_closed = _fc_summary.get("total_closed", 0)
         if _fc_closed:
-            print(f"\n[FORCE CLOSE] Closed {_fc_closed} breached picks "
-                  f"(TP={_fc_summary.get('tp_closed', 0)}, "
-                  f"SL={_fc_summary.get('sl_closed', 0)}, "
-                  f"stale={_fc_summary.get('stale_closed', 0)})")
+            print(
+                f"\n[FORCE CLOSE] Closed {_fc_closed} breached picks "
+                f"(TP={_fc_summary.get('tp_closed', 0)}, "
+                f"SL={_fc_summary.get('sl_closed', 0)}, "
+                f"stale={_fc_summary.get('stale_closed', 0)})"
+            )
             # Reload active picks after force-close modified them
             active = load_active_picks()
             closed = load_closed_picks()
@@ -3146,7 +3660,12 @@ def main():
 
     # 3b-FOREX-CT. Merge forex copy trader picks into active pipeline
     #   MOVED after force_close (P0 fix: reload at line ~2651 was wiping merged picks)
-    _fxct_path = Path(__file__).resolve().parent.parent / "copy_trader_intel" / "data" / "forex_copytrader_picks.json"
+    _fxct_path = (
+        Path(__file__).resolve().parent.parent
+        / "copy_trader_intel"
+        / "data"
+        / "forex_copytrader_picks.json"
+    )
     if _fxct_path.exists():
         try:
             with open(_fxct_path, "r", encoding="utf-8") as _fxf:
@@ -3155,7 +3674,11 @@ def main():
                 _fxct_count = 0
                 _existing_keys = set()
                 for _p in active:
-                    _k = (_p.get("symbol", ""), _p.get("strategy", ""), str(_p.get("direction", _p.get("signal_type", ""))))
+                    _k = (
+                        _p.get("symbol", ""),
+                        _p.get("strategy", ""),
+                        str(_p.get("direction", _p.get("signal_type", ""))),
+                    )
                     _existing_keys.add(_k)
                 for _fp in _fxct_raw:
                     if not isinstance(_fp, dict):
@@ -3163,15 +3686,23 @@ def main():
                     _fp["source_system"] = "forex_copy_trader"
                     _fp.setdefault("category", "forex")
                     _fp.setdefault("asset_class", "FOREX")
-                    _fk = (_fp.get("symbol", ""), _fp.get("strategy", ""), str(_fp.get("direction", _fp.get("signal_type", ""))))
+                    _fk = (
+                        _fp.get("symbol", ""),
+                        _fp.get("strategy", ""),
+                        str(_fp.get("direction", _fp.get("signal_type", ""))),
+                    )
                     if _fk not in _existing_keys:
                         active.append(_fp)
                         _existing_keys.add(_fk)
                         _fxct_count += 1
                 if _fxct_count:
-                    print(f"  [FOREX CT] Merged {_fxct_count} forex copy trader picks into pipeline")
+                    print(
+                        f"  [FOREX CT] Merged {_fxct_count} forex copy trader picks into pipeline"
+                    )
         except Exception as _fxct_err:
-            print(f"  [FOREX CT] Failed to load forex_copytrader_picks.json (non-fatal): {_fxct_err}")
+            print(
+                f"  [FOREX CT] Failed to load forex_copytrader_picks.json (non-fatal): {_fxct_err}"
+            )
 
     # 3b-ISO. Integrate picks from isolated crypto signal sources
     #   Pulls from quan_engine, crypto_ml_edge, genome, regime_terminal,
@@ -3179,6 +3710,7 @@ def main():
     #   MOVED after force_close (P0 fix 2026-03-26): was losing picks on reload.
     try:
         from isolated_signal_integrator import integrate_isolated_signals
+
         _iso_new = integrate_isolated_signals(active)
         if _iso_new:
             active.extend(_iso_new)
@@ -3190,43 +3722,88 @@ def main():
     #   Combined 24h: +$1,967 with zero trade overlap. Correlation 0.12.
     try:
         from trio_bot_strategies import scan_all as trio_scan
+
         _trio_picks = trio_scan()
         if _trio_picks:
             # Deduplicate: skip if symbol+direction already in active
-            existing_keys = {(p.get("symbol"), p.get("direction") or p.get("signal_type"))
-                            for p in active}
-            _trio_new = [p for p in _trio_picks
-                         if (p["symbol"], p["direction"]) not in existing_keys]
+            existing_keys = {
+                (p.get("symbol"), p.get("direction") or p.get("signal_type"))
+                for p in active
+            }
+            _trio_new = [
+                p
+                for p in _trio_picks
+                if (p["symbol"], p["direction"]) not in existing_keys
+            ]
             active.extend(_trio_new)
-            print(f"  [TRIO_BOT] Added {len(_trio_new)} picks "
-                  f"(MACD/RSI+VWAP/CVD, {len(_trio_picks)} scanned, "
-                  f"{len(_trio_picks) - len(_trio_new)} deduped)")
+            print(
+                f"  [TRIO_BOT] Added {len(_trio_new)} picks "
+                f"(MACD/RSI+VWAP/CVD, {len(_trio_picks)} scanned, "
+                f"{len(_trio_picks) - len(_trio_new)} deduped)"
+            )
     except Exception as _trio_err:
         print(f"  [TRIO_BOT] Skipped (non-fatal): {_trio_err}")
+
+    # 3b-SPORTS. Sports Betting Edge Scanner (Apr 25 2026)
+    #   Identifies value bets by comparing prediction markets with bookmaker odds
+    #   Focuses on NBA, NHL, NFL, MLB, Soccer for high-probability edges
+    try:
+        from sports_betting_edge import sports_betting_edge_scanner
+
+        _sports_picks = sports_betting_edge_scanner({}, {})
+        if _sports_picks:
+            # Deduplicate: skip if symbol+direction already in active
+            existing_keys = {
+                (p.get("symbol"), p.get("direction") or p.get("signal_type"))
+                for p in active
+            }
+            _sports_new = [
+                p
+                for p in _sports_picks
+                if (p["symbol"], p.get("direction")) not in existing_keys
+            ]
+            active.extend(_sports_new)
+            print(
+                f"  [SPORTS_BETTING] Added {len(_sports_new)} sports betting picks "
+                f"({len(_sports_picks)} scanned, "
+                f"{len(_sports_picks) - len(_sports_new)} deduped)"
+            )
+    except Exception as _sports_err:
+        print(f"  [SPORTS_BETTING] Skipped (non-fatal): {_sports_err}")
 
     # 3b-INV. Inverse Loser Mutations (Mar 29 2026)
     #   Flipps consistent losers into potential winners.
     #   Audit finding: ADA/RENDER experiment showed +42% PnL on inverted signals.
     try:
         from inverse_loser_mutations import run_inverse_mutations
+
         _inv_report = run_inverse_mutations()
         if _inv_report and _inv_report.get("total_mutations_created", 0) > 0:
             # Load the generated inverse picks
-            _inv_picks_path = Path(__file__).resolve().parent / "data" / "inverse_picks.json"
+            _inv_picks_path = (
+                Path(__file__).resolve().parent / "data" / "inverse_picks.json"
+            )
             if _inv_picks_path.exists():
                 with open(_inv_picks_path, "r", encoding="utf-8") as _inv_f:
                     _inv_picks = json.load(_inv_f)
                 if _inv_picks:
                     _inv_added = 0
-                    existing_keys = {(p.get("symbol"), p.get("direction") or p.get("signal_type"))
-                                    for p in active}
+                    existing_keys = {
+                        (p.get("symbol"), p.get("direction") or p.get("signal_type"))
+                        for p in active
+                    }
                     for _ip in _inv_picks:
-                        _ik = (_ip.get("symbol"), _ip.get("direction") or _ip.get("signal_type"))
+                        _ik = (
+                            _ip.get("symbol"),
+                            _ip.get("direction") or _ip.get("signal_type"),
+                        )
                         if _ik not in existing_keys:
                             active.append(_ip)
                             existing_keys.add(_ik)
                             _inv_added += 1
-                    print(f"  [INVERSE_LOSER] Merged {_inv_added} inverse picks into pipeline")
+                    print(
+                        f"  [INVERSE_LOSER] Merged {_inv_added} inverse picks into pipeline"
+                    )
     except Exception as _inv_err:
         print(f"  [INVERSE_LOSER] Failed (non-fatal): {_inv_err}")
 
@@ -3243,19 +3820,25 @@ def main():
                 _last_ts = _rl_data[-1].get("timestamp", "")
                 if _last_ts:
                     from datetime import datetime as _dt_or
+
                     _last_run = _dt_or.fromisoformat(_last_ts.replace("Z", "+00:00"))
                     _since = (datetime.now(timezone.utc) - _last_run).total_seconds()
                     if _since < 3600:  # Less than 1 hour since last run
                         _run_resolver = False
-                        print(f"\n[OUTCOME RESOLVER] Skipped (last run {_since/60:.0f}m ago, runs hourly)")
+                        print(
+                            f"\n[OUTCOME RESOLVER] Skipped (last run {_since / 60:.0f}m ago, runs hourly)"
+                        )
         if _run_resolver:
             from outcome_resolver import run_outcome_resolver
+
             print("\n[OUTCOME RESOLVER] Resolving unresolved closed picks...")
             _or_report = run_outcome_resolver(dry_run=False)
             if _or_report["resolved_count"] > 0:
-                print(f"  Resolved {_or_report['resolved_count']} picks "
-                      f"(WR={_or_report['win_rate']}%, "
-                      f"W={_or_report['won']}/L={_or_report['lost']}/F={_or_report['flat']})")
+                print(
+                    f"  Resolved {_or_report['resolved_count']} picks "
+                    f"(WR={_or_report['win_rate']}%, "
+                    f"W={_or_report['won']}/L={_or_report['lost']}/F={_or_report['flat']})"
+                )
                 # Reload closed picks since outcome_resolver modified them
                 closed = load_closed_picks()
             else:
@@ -3265,33 +3848,43 @@ def main():
 
     # S1 FIX: Institutional Kill List loader
     try:
-        _kill_list_path = os.path.join(os.path.dirname(__file__), "strategy_kill_list.json")
+        _kill_list_path = os.path.join(
+            os.path.dirname(__file__), "strategy_kill_list.json"
+        )
         _institutional_kills = set()
         if os.path.exists(_kill_list_path):
             with open(_kill_list_path) as _kf:
                 _kdata = json.load(_kf)
-                for _ks in _kdata.get("strategies", _kdata.get("institutional_kill_list", [])):
+                for _ks in _kdata.get(
+                    "strategies", _kdata.get("institutional_kill_list", [])
+                ):
                     _institutional_kills.add(_ks.lower())
-        
-        _wl_path = os.path.join(os.path.dirname(__file__), "data", "core_whitelist.json")
+
+        _wl_path = os.path.join(
+            os.path.dirname(__file__), "data", "core_whitelist.json"
+        )
         _core_kills = set()
         if os.path.exists(_wl_path):
             with open(_wl_path) as _wf:
                 _wl_early = json.load(_wf)
                 for _ks in _wl_early.get("kill_list", []):
-                    _ks_bare = _ks.split("::", 1)[1].lower() if "::" in _ks else _ks.lower()
+                    _ks_bare = (
+                        _ks.split("::", 1)[1].lower() if "::" in _ks else _ks.lower()
+                    )
                     _core_kills.add(_ks.lower())
                     _core_kills.add(_ks_bare)
-        
+
         # Combined hard-kill set
         _hard_kills = _institutional_kills.union(_core_kills)
-        
+
         active_before = len(active)
         active = [p for p in active if p.get("strategy", "").lower() not in _hard_kills]
         _n_killed = active_before - len(active)
-        
+
         if _n_killed:
-            print(f"  [HARD KILL] Removed {_n_killed} picks from institutional/core kill list (strategies: {', '.join(list(_hard_kills)[:5])}...)")
+            print(
+                f"  [HARD KILL] Removed {_n_killed} picks from institutional/core kill list (strategies: {', '.join(list(_hard_kills)[:5])}...)"
+            )
 
     except Exception as _e:
         print(f"  [HARD KILL] Failed (non-fatal): {_e}")
@@ -3304,10 +3897,14 @@ def main():
             active, _risk_report = run_all_risk_controls(active, closed)
             cb_status = _risk_report.get("circuit_breaker", "NORMAL")
             if cb_status == "EMERGENCY":
-                print("\n[RISK] EMERGENCY -- all picks closed. Writing empty premium_signals.")
+                print(
+                    "\n[RISK] EMERGENCY -- all picks closed. Writing empty premium_signals."
+                )
                 write_premium_signals(market_ctx, [], build_track_record(closed, perf))
                 elapsed = time.time() - start
-                print(f"\nProduction scanner completed (EMERGENCY halt) in {elapsed:.1f}s")
+                print(
+                    f"\nProduction scanner completed (EMERGENCY halt) in {elapsed:.1f}s"
+                )
                 return
         except Exception as e:
             print(f"  [RISK] Post-generation risk controls failed (non-fatal): {e}")
@@ -3328,8 +3925,12 @@ def main():
                 _fg_raw = json.load(_f)
             _fg_value = float(_fg_raw.get("current", 50))
 
-        _agg_regime = str(_hmm_data.get("aggregate", {}).get("market_regime", "")).lower()
-        _crypto_regime = str(_hmm_data.get("aggregate", {}).get("crypto_regime", "")).lower()
+        _agg_regime = str(
+            _hmm_data.get("aggregate", {}).get("market_regime", "")
+        ).lower()
+        _crypto_regime = str(
+            _hmm_data.get("aggregate", {}).get("crypto_regime", "")
+        ).lower()
         _overview = _hmm_data.get("market_overview", {})
         _bear_count = _overview.get("bear_count", 0)
         _total = _overview.get("total_scanned", 1)
@@ -3349,17 +3950,23 @@ def main():
                 _cat = str(_p.get("category", "")).lower()
                 _score = _ml_composite_key(_p)
                 # ml_composite is 0-1 scale; 0.5 ~ "decent pick"
-                if (_dir in ("LONG", "BUY")
-                        and _cat in ("crypto", "meme")
-                        and _score < 0.5):
-                    print(f"  [REGIME GATE] SUPPRESSED {_p.get('symbol','?')} "
-                          f"{_p.get('strategy','?')[:30]} dir={_dir} score={_score:.1f}")
+                if (
+                    _dir in ("LONG", "BUY")
+                    and _cat in ("crypto", "meme")
+                    and _score < 0.5
+                ):
+                    print(
+                        f"  [REGIME GATE] SUPPRESSED {_p.get('symbol', '?')} "
+                        f"{_p.get('strategy', '?')[:30]} dir={_dir} score={_score:.1f}"
+                    )
                     continue
                 _kept.append(_p)
             _suppressed = _before - len(_kept)
             if _suppressed > 0:
-                print(f"  [REGIME GATE] Bearish (regime={_agg_regime}, F&G={_fg_value}): "
-                      f"suppressed {_suppressed} low-score crypto/meme LONGs")
+                print(
+                    f"  [REGIME GATE] Bearish (regime={_agg_regime}, F&G={_fg_value}): "
+                    f"suppressed {_suppressed} low-score crypto/meme LONGs"
+                )
             active = _kept
     except Exception as _rg_err:
         print(f"  [REGIME GATE] Failed (non-fatal): {_rg_err}")
@@ -3377,7 +3984,9 @@ def main():
             existing_closed.extend(stale_closed)
             with open(closed_path, "w") as f:
                 json.dump(_sanitize_for_json(existing_closed), f, indent=2)
-            print(f"  [STALE] Appended {len(stale_closed)} stale picks to closed_picks.json")
+            print(
+                f"  [STALE] Appended {len(stale_closed)} stale picks to closed_picks.json"
+            )
             closed.extend(stale_closed)
         except Exception as e:
             print(f"  [STALE] Could not persist stale closures: {e}")
@@ -3405,16 +4014,22 @@ def main():
                 # Strategy routing: block mismatched strategies
                 _strat = _p.get("strategy", "")
                 if not is_strategy_allowed(_strat, _fr):
-                    print(f"  [FAST REGIME ROUTE] Blocked {_p.get('symbol','?')} "
-                          f"{_strat[:30]} in {_fr} regime")
+                    print(
+                        f"  [FAST REGIME ROUTE] Blocked {_p.get('symbol', '?')} "
+                        f"{_strat[:30]} in {_fr} regime"
+                    )
                     _blocked_count += 1
                     continue
                 _kept_fr.append(_p)
 
             if _blocked_count:
-                print(f"  [FAST REGIME] Blocked {_blocked_count} picks mismatched with {_fr} regime")
+                print(
+                    f"  [FAST REGIME] Blocked {_blocked_count} picks mismatched with {_fr} regime"
+                )
             active = _kept_fr
-            print(f"  [FAST REGIME] Tagged {_tagged} picks with regime={_fr} score={_fr_score}")
+            print(
+                f"  [FAST REGIME] Tagged {_tagged} picks with regime={_fr} score={_fr_score}"
+            )
         except Exception as _fr_err:
             print(f"  [FAST REGIME] Enrichment failed (non-fatal): {_fr_err}")
 
@@ -3426,9 +4041,12 @@ def main():
         active = enrich_forex_stock_picks(active)
     except Exception as e:
         import traceback
+
         print(f"  [WARN] enrich_forex_stock_picks failed: {e}")
         traceback.print_exc()
-        print(f"  [WARN] Non-crypto picks will have null prices until universal_price_enricher runs")
+        print(
+            f"  [WARN] Non-crypto picks will have null prices until universal_price_enricher runs"
+        )
 
     # 4b. Sanity check: detect & fix corrupted entry prices (yfinance BTC-denomination bug)
     active = sanity_check_entry_prices(active)
@@ -3444,25 +4062,35 @@ def main():
 
         # Skip picks with no entry price (informational only, e.g. insider_filing_scanner)
         if entry <= 0:
-            print(f"  [FILTER] Removing {p.get('symbol')} ({p.get('strategy', '')[:30]}): entry_price={entry}")
+            print(
+                f"  [FILTER] Removing {p.get('symbol')} ({p.get('strategy', '')[:30]}): entry_price={entry}"
+            )
             continue
 
         # Fix negative TP/SL (bug in volume_profile_value_area)
         if tp < 0:
-            print(f"  [FIX] {p.get('symbol')} TP was negative ({tp}), setting to entry +/- 2%")
+            print(
+                f"  [FIX] {p.get('symbol')} TP was negative ({tp}), setting to entry +/- 2%"
+            )
             tp = entry * 0.98 if direction in ("SELL", "SHORT") else entry * 1.02
             p["take_profit"] = round(tp, 8)
         if sl < 0:
-            print(f"  [FIX] {p.get('symbol')} SL was negative ({sl}), setting to entry +/- 2%")
+            print(
+                f"  [FIX] {p.get('symbol')} SL was negative ({sl}), setting to entry +/- 2%"
+            )
             sl = entry * 1.02 if direction in ("SELL", "SHORT") else entry * 0.98
             p["stop_loss"] = round(sl, 8)
 
         # Fix TP on wrong side of entry
         if direction in ("BUY", "LONG") and tp > 0 and tp < entry * 0.5:
-            print(f"  [FIX] {p.get('symbol')} LONG TP ({tp}) below entry ({entry}), swapping")
+            print(
+                f"  [FIX] {p.get('symbol')} LONG TP ({tp}) below entry ({entry}), swapping"
+            )
             p["take_profit"] = entry + abs(entry - tp)
         if direction in ("SELL", "SHORT") and tp > 0 and tp > entry * 1.5:
-            print(f"  [FIX] {p.get('symbol')} SHORT TP ({tp}) above entry ({entry}), swapping")
+            print(
+                f"  [FIX] {p.get('symbol')} SHORT TP ({tp}) above entry ({entry}), swapping"
+            )
             p["take_profit"] = entry - abs(tp - entry)
 
         valid_picks.append(p)
@@ -3503,7 +4131,9 @@ def main():
                         enriched_cm += 1
                 except Exception:
                     pass
-            print(f"  [COINMETRICS] Enriched {enriched_cm}/{len(active)} picks with on-chain data")
+            print(
+                f"  [COINMETRICS] Enriched {enriched_cm}/{len(active)} picks with on-chain data"
+            )
         except Exception as e:
             print(f"  [WARN] CoinMetrics enrichment failed: {e}")
 
@@ -3517,9 +4147,11 @@ def main():
                     cat = (sig.get("category") or "crypto").lower()
                     if cat == "crypto":
                         sig.setdefault("mempool", {}).update(mempool_data)
-                print(f"  [MEMPOOL] Attached mempool data to crypto picks "
-                      f"(fee={mempool_data.get('mempool_fee_fastest', '?')} sat/vB, "
-                      f"{mempool_data.get('mempool_mb', '?')} MB)")
+                print(
+                    f"  [MEMPOOL] Attached mempool data to crypto picks "
+                    f"(fee={mempool_data.get('mempool_fee_fastest', '?')} sat/vB, "
+                    f"{mempool_data.get('mempool_mb', '?')} MB)"
+                )
             else:
                 print(f"  [MEMPOOL] No data returned")
         except Exception as e:
@@ -3528,9 +4160,13 @@ def main():
     # 4f2. Causal inference: BTC lead-lag enrichment (Granger causality)
     if _HAS_CAUSAL_FILTER:
         try:
-            print(f"  [CAUSAL FILTER] Running BTC lead-lag enrichment on {len(active)} picks...")
+            print(
+                f"  [CAUSAL FILTER] Running BTC lead-lag enrichment on {len(active)} picks..."
+            )
             active = enrich_picks_with_btc_lead(active)
-            print(f"  [CAUSAL FILTER] Done -- {len(active)} picks enriched with BTC lead-lag signals")
+            print(
+                f"  [CAUSAL FILTER] Done -- {len(active)} picks enriched with BTC lead-lag signals"
+            )
         except Exception as e:
             print(f"  [WARN] Causal filter enrichment failed: {e}")
     else:
@@ -3545,7 +4181,9 @@ def main():
                 apply_all_modifiers(sig)
                 if sig.get("confidence", old_conf) != old_conf:
                     modified_count += 1
-            print(f"  [MARKET_MOD] Applied modifiers to {modified_count}/{len(active)} picks")
+            print(
+                f"  [MARKET_MOD] Applied modifiers to {modified_count}/{len(active)} picks"
+            )
         except Exception as e:
             print(f"  [WARN] Market modifiers failed: {e}")
 
@@ -3576,9 +4214,11 @@ def main():
             opt_adjusted = 0
             filtered_active = []
             for sig in active:
-                direction = (sig.get("signal_type") or sig.get("direction") or "BUY").upper()
+                direction = (
+                    sig.get("signal_type") or sig.get("direction") or "BUY"
+                ).upper()
                 # BUY_ONLY filter: drop SHORT/SELL picks UNLESS exempt strategy
-                _opt_strat = (sig.get("strategy") or "")
+                _opt_strat = sig.get("strategy") or ""
                 if OPTIMAL_ENTRY_BUY_ONLY and direction in ("SELL", "SHORT"):
                     if _opt_strat not in _SHORT_EXEMPT_STRATEGIES:
                         opt_filtered += 1
@@ -3588,20 +4228,28 @@ def main():
                 entry = sig.get("entry_price", 0) or 0
                 if entry > 0:
                     if direction in ("BUY", "LONG"):
-                        sig["take_profit"] = round(entry * (1 + OPTIMAL_ENTRY_TP_PCT), 8)
+                        sig["take_profit"] = round(
+                            entry * (1 + OPTIMAL_ENTRY_TP_PCT), 8
+                        )
                         sig["stop_loss"] = round(entry * (1 - OPTIMAL_ENTRY_SL_PCT), 8)
                     else:
-                        sig["take_profit"] = round(entry * (1 - OPTIMAL_ENTRY_TP_PCT), 8)
+                        sig["take_profit"] = round(
+                            entry * (1 - OPTIMAL_ENTRY_TP_PCT), 8
+                        )
                         sig["stop_loss"] = round(entry * (1 + OPTIMAL_ENTRY_SL_PCT), 8)
                     # Recalculate R:R
                     tp_dist = abs(sig["take_profit"] - entry)
                     sl_dist = abs(sig["stop_loss"] - entry)
-                    sig["risk_reward"] = round(tp_dist / sl_dist, 2) if sl_dist > 0 else 1.5
+                    sig["risk_reward"] = (
+                        round(tp_dist / sl_dist, 2) if sl_dist > 0 else 1.5
+                    )
                     opt_adjusted += 1
                 filtered_active.append(sig)
             active = filtered_active
-            print(f"  [OPTIMAL_ENTRY] Active: TP={OPTIMAL_ENTRY_TP_PCT*100:.0f}% SL={OPTIMAL_ENTRY_SL_PCT*100:.0f}% "
-                  f"BUY_ONLY={OPTIMAL_ENTRY_BUY_ONLY} -- adjusted {opt_adjusted}, filtered {opt_filtered} shorts")
+            print(
+                f"  [OPTIMAL_ENTRY] Active: TP={OPTIMAL_ENTRY_TP_PCT * 100:.0f}% SL={OPTIMAL_ENTRY_SL_PCT * 100:.0f}% "
+                f"BUY_ONLY={OPTIMAL_ENTRY_BUY_ONLY} -- adjusted {opt_adjusted}, filtered {opt_filtered} shorts"
+            )
         except Exception as e:
             print(f"  [WARN] Optimal entry override failed: {e}")
 
@@ -3610,7 +4258,7 @@ def main():
     #     Done before feature_populator so it can skip re-computing from klines.
     _btc_24h = market_ctx.get("btc_24h_change")
     if _btc_24h is not None:
-        for _sig in (active or []):
+        for _sig in active or []:
             if "btc_24h_change" not in _sig or _sig["btc_24h_change"] is None:
                 _sig["btc_24h_change"] = _btc_24h
 
@@ -3623,7 +4271,9 @@ def main():
             print(f"  [FEATURE POPULATOR] Running on {len(active)} picks...")
             if active:
                 active = _populate_features_batch(active)
-            print(f"  [FEATURE POPULATOR] Done -- {len(active)} picks have OHLCV features")
+            print(
+                f"  [FEATURE POPULATOR] Done -- {len(active)} picks have OHLCV features"
+            )
         except Exception as _fp_err:
             print(f"  [FEATURE POPULATOR] Failed (non-fatal): {_fp_err}")
     else:
@@ -3664,20 +4314,45 @@ def main():
     #   zeros for these features. This write-back fixes that data flow gap.
     #   Source: ML_DATA_FLOW_AUDIT Recommendation 1, ML_BLUEPRINT Section 9.
     _ML_FEATURE_KEYS = [
-        "funding_rate", "funding_rate_raw", "fear_greed", "fear_greed_norm",
-        "orderbook_imbalance", "ema_position", "spread_pct", "wick_ratio",
-        "entry_distance_vwap", "bb_pct_b", "vpin", "galaxy_score",
-        "hma_slope", "rsi_1h", "rsi_4h", "rsi_at_entry", "volume_ratio",
-        "atr_at_entry", "regime_encoded", "convergence",
-        "obi_delta_5", "obi_delta_15", "obi_acceleration",
-        "market_fear_greed", "risk_reward",
-        "forward_wr", "forward_trades", "forward_validated",
+        "funding_rate",
+        "funding_rate_raw",
+        "fear_greed",
+        "fear_greed_norm",
+        "orderbook_imbalance",
+        "ema_position",
+        "spread_pct",
+        "wick_ratio",
+        "entry_distance_vwap",
+        "bb_pct_b",
+        "vpin",
+        "galaxy_score",
+        "hma_slope",
+        "rsi_1h",
+        "rsi_4h",
+        "rsi_at_entry",
+        "volume_ratio",
+        "atr_at_entry",
+        "regime_encoded",
+        "convergence",
+        "obi_delta_5",
+        "obi_delta_15",
+        "obi_acceleration",
+        "market_fear_greed",
+        "risk_reward",
+        "forward_wr",
+        "forward_trades",
+        "forward_validated",
         "hurst_exponent",
-        "wavelet_trend_strength", "wavelet_momentum",
-        "pca_market_exposure", "pca_diversification",
+        "wavelet_trend_strength",
+        "wavelet_momentum",
+        "pca_market_exposure",
+        "pca_diversification",
         "ml_features_at_entry",
-        "regime_alignment", "regime_current", "regime_family",
-        "regime_confidence", "regime_alignment_label",
+        "regime_alignment",
+        "regime_current",
+        "regime_family",
+        "regime_confidence",
+        "regime_alignment_label",
     ]
     if active:
         try:
@@ -3688,10 +4363,17 @@ def main():
             _fv_active_path = DATA_DIR / "active_picks.json"
             _feat_count = sum(1 for p in active if p.get("rsi_at_entry") is not None)
             with open(_fv_active_path, "w", encoding="utf-8") as _fv_f:
-                json.dump(_sanitize_for_json(active), _fv_f, indent=2,
-                          ensure_ascii=False, default=str)
-            print(f"  [ML PERSIST] Wrote {len(active)} picks to active_picks.json "
-                  f"({_feat_count} have RSI features)")
+                json.dump(
+                    _sanitize_for_json(active),
+                    _fv_f,
+                    indent=2,
+                    ensure_ascii=False,
+                    default=str,
+                )
+            print(
+                f"  [ML PERSIST] Wrote {len(active)} picks to active_picks.json "
+                f"({_feat_count} have RSI features)"
+            )
         except Exception as _mlp_err:
             print(f"  [ML PERSIST] Write-back failed (non-fatal): {_mlp_err}")
 
@@ -3707,6 +4389,7 @@ def main():
         if shared_dir not in sys.path:
             sys.path.insert(0, shared_dir)
         from safety_checker import SafetyChecker
+
         safety = SafetyChecker(cache_dir=DATA_DIR / "cache")
         active = safety.enrich_picks(active)
         for p in active:
@@ -3720,6 +4403,7 @@ def main():
     # 6c. Multi-timeframe performance breakdown (1W/1M/3M/YTD/1Y)
     try:
         from performance_breakdown import PerformanceBreakdown
+
         perf_bd = PerformanceBreakdown(cache_dir=DATA_DIR / "cache")
         active = perf_bd.enrich_picks(active)
     except Exception as e:
@@ -3728,6 +4412,7 @@ def main():
     # 6d. Elite scoring -- composite quality score for every active pick
     try:
         from elite_scorer import enrich_picks_with_elite_score
+
         enrich_picks_with_elite_score(active, DATA_DIR)
     except Exception as e:
         print(f"  [ELITE] Scoring failed (non-fatal): {e}")
@@ -3735,6 +4420,7 @@ def main():
     # 6d2. Model calibration -- add calibrated probability + uncertainty to picks
     try:
         from model_calibration import apply_calibration_to_picks
+
         active = apply_calibration_to_picks(active, DATA_DIR)
     except ImportError:
         pass
@@ -3758,8 +4444,12 @@ def main():
         surviving = []
         for _p in active:
             _unc = _p.get("prediction_uncertainty", None)
-            _conf = float(_p.get("calibrated_probability",
-                          _p.get("confidence", _p.get("score", 0))) or 0)
+            _conf = float(
+                _p.get(
+                    "calibrated_probability", _p.get("confidence", _p.get("score", 0))
+                )
+                or 0
+            )
             _sym = _p.get("symbol", "?")
             _strat = _p.get("strategy", "?")
 
@@ -3778,8 +4468,10 @@ def main():
                     f"ensemble disagreement too high: uncertainty={_unc:.3f} > 0.30"
                 )
                 _ensemble_blocked.append(_p)
-                _agreement_log.append(f"    BLOCKED: {_sym} {_strat} "
-                                      f"uncertainty={_unc:.3f} (VERY LOW agreement)")
+                _agreement_log.append(
+                    f"    BLOCKED: {_sym} {_strat} "
+                    f"uncertainty={_unc:.3f} (VERY LOW agreement)"
+                )
                 continue
             elif _unc > 0.20:
                 # LOW agreement -- soft gate: penalize + require high confidence
@@ -3793,12 +4485,14 @@ def main():
                     _ensemble_blocked.append(_p)
                     _agreement_log.append(
                         f"    BLOCKED: {_sym} {_strat} "
-                        f"uncertainty={_unc:.3f}, conf={_conf:.3f} < 0.75 required")
+                        f"uncertainty={_unc:.3f}, conf={_conf:.3f} < 0.75 required"
+                    )
                     continue
                 _ensemble_penalized += 1
                 _agreement_log.append(
                     f"    PENALIZED: {_sym} {_strat} "
-                    f"uncertainty={_unc:.3f} (-3 elite, conf={_conf:.3f} >= 0.75 OK)")
+                    f"uncertainty={_unc:.3f} (-3 elite, conf={_conf:.3f} >= 0.75 OK)"
+                )
                 surviving.append(_p)
             elif _unc < 0.10:
                 # HIGH agreement -- reward
@@ -3814,21 +4508,26 @@ def main():
 
         active = surviving
         _blocked_count = len(_ensemble_blocked)
-        print(f"  [ENSEMBLE GATE] Passed: {len(active)}/{_pre_agreement}, "
-              f"Blocked: {_blocked_count}, "
-              f"Boosted(+2): {_ensemble_boosted}, Penalized(-3): {_ensemble_penalized}")
+        print(
+            f"  [ENSEMBLE GATE] Passed: {len(active)}/{_pre_agreement}, "
+            f"Blocked: {_blocked_count}, "
+            f"Boosted(+2): {_ensemble_boosted}, Penalized(-3): {_ensemble_penalized}"
+        )
         for _line in _agreement_log:
             print(_line)
 
         # Append blocked picks to rejected list so they appear in audit output
         for _bp in _ensemble_blocked:
-            _bp["_quality_gate_rejected"] = _bp.get("_ensemble_blocked", "ensemble gate")
+            _bp["_quality_gate_rejected"] = _bp.get(
+                "_ensemble_blocked", "ensemble gate"
+            )
     except Exception as e:
         print(f"  [ENSEMBLE GATE] Failed (non-fatal): {e}")
 
     # 6e. Dynamic risk sizing -- ATR-based TP/SL + half-Kelly position sizing
     try:
         from dynamic_risk import enrich_picks_with_dynamic_risk
+
         enrich_picks_with_dynamic_risk(active, perf)
     except Exception as e:
         print(f"  [RISK] Dynamic risk failed (non-fatal): {e}")
@@ -3839,6 +4538,7 @@ def main():
     #   Copy/clone strategies get wider minimums (8% TP / 4% SL) to give whales room.
     try:
         from adaptive_stops import apply_adaptive_stops, CALIBRATION_OUTPUT_PATH
+
         _adaptive_cal = {}
         if CALIBRATION_OUTPUT_PATH.exists():
             with open(CALIBRATION_OUTPUT_PATH, "r", encoding="utf-8") as _cal_f:
@@ -3849,12 +4549,12 @@ def main():
             _adapt_applied = 0
             _adapt_whale_widened = 0
             _adapt_total = len(active)
-            _WHALE_MIN_TP_PCT = 0.08   # 8% minimum TP for copy/clone strategies
-            _WHALE_MIN_SL_PCT = 0.04   # 4% minimum SL for copy/clone strategies
+            _WHALE_MIN_TP_PCT = 0.08  # 8% minimum TP for copy/clone strategies
+            _WHALE_MIN_SL_PCT = 0.04  # 4% minimum SL for copy/clone strategies
 
             for _p in active:
                 _strat = _p.get("strategy", "").lower()
-                _is_whale = ("copy" in _strat or "clone" in _strat)
+                _is_whale = "copy" in _strat or "clone" in _strat
 
                 # Widen whale stops BEFORE adaptive tightening so the floor holds
                 if _is_whale:
@@ -3868,15 +4568,23 @@ def main():
                         _widened = False
                         if _sl_dist_pct < _WHALE_MIN_SL_PCT:
                             if _is_long:
-                                _p["stop_loss"] = round(_entry * (1.0 - _WHALE_MIN_SL_PCT), 8)
+                                _p["stop_loss"] = round(
+                                    _entry * (1.0 - _WHALE_MIN_SL_PCT), 8
+                                )
                             else:
-                                _p["stop_loss"] = round(_entry * (1.0 + _WHALE_MIN_SL_PCT), 8)
+                                _p["stop_loss"] = round(
+                                    _entry * (1.0 + _WHALE_MIN_SL_PCT), 8
+                                )
                             _widened = True
                         if _tp_dist_pct < _WHALE_MIN_TP_PCT:
                             if _is_long:
-                                _p["take_profit"] = round(_entry * (1.0 + _WHALE_MIN_TP_PCT), 8)
+                                _p["take_profit"] = round(
+                                    _entry * (1.0 + _WHALE_MIN_TP_PCT), 8
+                                )
                             else:
-                                _p["take_profit"] = round(_entry * (1.0 - _WHALE_MIN_TP_PCT), 8)
+                                _p["take_profit"] = round(
+                                    _entry * (1.0 - _WHALE_MIN_TP_PCT), 8
+                                )
                             _widened = True
                         if _widened:
                             _adapt_whale_widened += 1
@@ -3894,19 +4602,35 @@ def main():
                         _new_sl = float(_p.get("stop_loss", 0) or 0)
                         _new_tp = float(_p.get("take_profit", 0) or 0)
                         _is_long = _new_sl < _entry
-                        if _new_sl > 0 and abs(_new_sl - _entry) / _entry < _WHALE_MIN_SL_PCT:
+                        if (
+                            _new_sl > 0
+                            and abs(_new_sl - _entry) / _entry < _WHALE_MIN_SL_PCT
+                        ):
                             if _is_long:
-                                _p["stop_loss"] = round(_entry * (1.0 - _WHALE_MIN_SL_PCT), 8)
+                                _p["stop_loss"] = round(
+                                    _entry * (1.0 - _WHALE_MIN_SL_PCT), 8
+                                )
                             else:
-                                _p["stop_loss"] = round(_entry * (1.0 + _WHALE_MIN_SL_PCT), 8)
-                        if _new_tp > 0 and abs(_new_tp - _entry) / _entry < _WHALE_MIN_TP_PCT:
+                                _p["stop_loss"] = round(
+                                    _entry * (1.0 + _WHALE_MIN_SL_PCT), 8
+                                )
+                        if (
+                            _new_tp > 0
+                            and abs(_new_tp - _entry) / _entry < _WHALE_MIN_TP_PCT
+                        ):
                             if _is_long:
-                                _p["take_profit"] = round(_entry * (1.0 + _WHALE_MIN_TP_PCT), 8)
+                                _p["take_profit"] = round(
+                                    _entry * (1.0 + _WHALE_MIN_TP_PCT), 8
+                                )
                             else:
-                                _p["take_profit"] = round(_entry * (1.0 - _WHALE_MIN_TP_PCT), 8)
+                                _p["take_profit"] = round(
+                                    _entry * (1.0 - _WHALE_MIN_TP_PCT), 8
+                                )
 
-            print(f"  [ADAPTIVE_STOPS] Applied to {_adapt_applied}/{_adapt_total} picks, "
-                  f"{_adapt_whale_widened} whale-widened")
+            print(
+                f"  [ADAPTIVE_STOPS] Applied to {_adapt_applied}/{_adapt_total} picks, "
+                f"{_adapt_whale_widened} whale-widened"
+            )
         else:
             print("  [ADAPTIVE_STOPS] No calibration data found -- skipped")
     except Exception as e:
@@ -3915,6 +4639,7 @@ def main():
     # 6e2. Pump-and-Dump detection guard -- add pump_risk_score to each pick
     try:
         from pump_guard import enrich_picks_with_pump_risk
+
         active = enrich_picks_with_pump_risk(active)
     except Exception as e:
         print(f"  [PUMP_GUARD] Skipped: {e}")
@@ -3943,22 +4668,32 @@ def main():
 
         # Determine effective minimum R:R based on safety mode
         _safety_mode = _p.get("clone_safety_mode", "")
-        _is_exempt = (_safety_mode == "EXEMPT_FROM_SAFETY_GATES"
-                      or "exempt_from_safety_gates" in (_p.get("tags") or []))
+        _is_exempt = (
+            _safety_mode == "EXEMPT_FROM_SAFETY_GATES"
+            or "exempt_from_safety_gates" in (_p.get("tags") or [])
+        )
         _effective_min_rr = MINIMUM_RR_EVEN_EXEMPT if _is_exempt else MIN_RISK_REWARD
 
         if _rr_val > 0 and _rr_val < _effective_min_rr:
             _exempt_label = " (EXEMPT override)" if _is_exempt else ""
-            print(f"  [R:R GATE] REJECTED {_p.get('symbol','?')} "
-                  f"{_p.get('strategy','?')[:30]} -- R:R={_rr_val:.2f} < {_effective_min_rr}{_exempt_label}")
-            _p["_quality_gate_rejected"] = f"R:R {_rr_val:.2f} < {_effective_min_rr} minimum"
+            print(
+                f"  [R:R GATE] REJECTED {_p.get('symbol', '?')} "
+                f"{_p.get('strategy', '?')[:30]} -- R:R={_rr_val:.2f} < {_effective_min_rr}{_exempt_label}"
+            )
+            _p["_quality_gate_rejected"] = (
+                f"R:R {_rr_val:.2f} < {_effective_min_rr} minimum"
+            )
             continue
         _rr_passed.append(_p)
     _rr_rejected = _rr_before - len(_rr_passed)
     if _rr_computed > 0:
-        print(f"  [R:R GATE] Computed missing R:R for {_rr_computed} picks from TP/SL/entry")
+        print(
+            f"  [R:R GATE] Computed missing R:R for {_rr_computed} picks from TP/SL/entry"
+        )
     if _rr_rejected > 0:
-        print(f"  [R:R GATE] Rejected {_rr_rejected}/{_rr_before} picks with R:R below minimum")
+        print(
+            f"  [R:R GATE] Rejected {_rr_rejected}/{_rr_before} picks with R:R below minimum"
+        )
     active = _rr_passed
 
     # Preserve the raw pre-penalty confidence for later hard-gate checks.
@@ -3968,7 +4703,9 @@ def main():
         if "_quality_gate_confidence" in _p:
             continue
         try:
-            _p["_quality_gate_confidence"] = round(float(_p.get("confidence", 0.5) or 0.5), 4)
+            _p["_quality_gate_confidence"] = round(
+                float(_p.get("confidence", 0.5) or 0.5), 4
+            )
         except (TypeError, ValueError):
             _p["_quality_gate_confidence"] = 0.5
 
@@ -3983,7 +4720,11 @@ def main():
             _dd_penalized = 0
             for _p in active:
                 _p_raw_strat = _p.get("strategy", "")
-                _strat_name = STRATEGY_TRACK_ALIASES.get(_p_raw_strat, _p_raw_strat) if _p_raw_strat else ""
+                _strat_name = (
+                    STRATEGY_TRACK_ALIASES.get(_p_raw_strat, _p_raw_strat)
+                    if _p_raw_strat
+                    else ""
+                )
                 _dd_metrics = _dd_per_strategy.get(_strat_name)
                 if not _dd_metrics:
                     continue
@@ -4013,8 +4754,10 @@ def main():
                     _p["loss_streak"] = _loss_streak
                     _dd_penalized += 1
 
-            print(f"  [DRAWDOWN GATE] Penalized {_dd_penalized}/{len(active)} picks "
-                  f"(strategies: {len(_dd_per_strategy)} tracked)")
+            print(
+                f"  [DRAWDOWN GATE] Penalized {_dd_penalized}/{len(active)} picks "
+                f"(strategies: {len(_dd_per_strategy)} tracked)"
+            )
         except Exception as e:
             print(f"  [DRAWDOWN GATE] Failed (non-fatal): {e}")
     else:
@@ -4054,7 +4797,9 @@ def main():
             _p["volume_liquidity_boost"] = 0.1
             _p["volume_ratio_gate"] = f"high ({_vr:.2f})"
             _vol_boosted += 1
-    print(f"  [VOLUME GATE] Penalized {_vol_penalized}, boosted {_vol_boosted} / {len(active)} picks")
+    print(
+        f"  [VOLUME GATE] Penalized {_vol_penalized}, boosted {_vol_boosted} / {len(active)} picks"
+    )
 
     # 6f. Pick Quality Hard Gates (Phase 12 -- data-driven from 788 closed picks)
     # Macro equity gate: skip EQUITY picks when yield curve inverted + Fed hiking
@@ -4063,22 +4808,29 @@ def main():
         _macro_eq_kept = []
         for _p in active:
             _cat = str(_p.get("category", "")).lower()
-            if _cat in ("equity", "stock", "etf") and float(_p.get("confidence", 0) or 0) < _macro_equity_conf_floor:
+            if (
+                _cat in ("equity", "stock", "etf")
+                and float(_p.get("confidence", 0) or 0) < _macro_equity_conf_floor
+            ):
                 _p["_quality_gate_rejected"] = (
                     f"[MACRO EQUITY GATE] blocked under inversion+hiking (conf < {_macro_equity_conf_floor})"
                 )
                 continue
             _macro_eq_kept.append(_p)
         if len(_macro_eq_kept) < _pre_macro_eq:
-            print(f"  [MACRO EQUITY GATE] Blocked {_pre_macro_eq - len(_macro_eq_kept)} "
-                  f"EQUITY picks under macro stress")
+            print(
+                f"  [MACRO EQUITY GATE] Blocked {_pre_macro_eq - len(_macro_eq_kept)} "
+                f"EQUITY picks under macro stress"
+            )
         active = _macro_eq_kept
 
     regime = market_ctx.get("market_regime", "neutral")
     active, rejected = apply_quality_gates(active, regime=regime, closed_picks=closed)
     print(f"  [QUALITY GATES] Passed: {len(active)}, Rejected: {len(rejected)}")
     for r in rejected:
-        print(f"    REJECTED: {r.get('symbol')} {r.get('strategy')} -- {r.get('_quality_gate_rejected')}")
+        print(
+            f"    REJECTED: {r.get('symbol')} {r.get('strategy')} -- {r.get('_quality_gate_rejected')}"
+        )
 
     # 6f0a. MACRO OVERLAY: attach per-pick macro scores
     if _HAS_MACRO_OVERLAY:
@@ -4094,7 +4846,9 @@ def main():
     if macro_rejected:
         print(f"  [MACRO RISK-OFF GATE] Rejected {len(macro_rejected)} picks:")
         for r in macro_rejected:
-            print(f"    MACRO REJECTED: {r.get('symbol')} {r.get('strategy')} -- {r.get('_macro_risk_off_rejected')}")
+            print(
+                f"    MACRO REJECTED: {r.get('symbol')} {r.get('strategy')} -- {r.get('_macro_risk_off_rejected')}"
+            )
 
     # 6f2. Strategy Priority Tier System (cross-AI consensus: "simplify to survive")
     #   ELITE (top 5) -> 3x sizing, conf >= 0.65
@@ -4114,14 +4868,20 @@ def main():
 
             # Apply tier-specific gates (auto-kill + confidence thresholds)
             active, tier_rejected = apply_tier_gates(active)
-            print(f"  [PRIORITY TIERS] Passed: {len(active)}, Tier-rejected: {len(tier_rejected)}")
+            print(
+                f"  [PRIORITY TIERS] Passed: {len(active)}, Tier-rejected: {len(tier_rejected)}"
+            )
             for r in tier_rejected:
-                print(f"    TIER REJECTED: {r.get('symbol')} {r.get('strategy')} -- "
-                      f"{r.get('_tier_rejected')}")
+                print(
+                    f"    TIER REJECTED: {r.get('symbol')} {r.get('strategy')} -- "
+                    f"{r.get('_tier_rejected')}"
+                )
 
             # "Don't trade" gate: if fewer than 3 strategies have signals, market is unclear
             if not should_trade_now(active):
-                print(f"  [PRIORITY] HALTING: market unclear -- suppressing all {len(active)} picks")
+                print(
+                    f"  [PRIORITY] HALTING: market unclear -- suppressing all {len(active)} picks"
+                )
                 active = []
 
             # Portfolio stress multiplier: halve new positions if portfolio is losing >5%
@@ -4131,27 +4891,35 @@ def main():
                     for p in active:
                         current_mult = p.get("position_multiplier", 1.0)
                         p["position_multiplier"] = round(current_mult * stress_mult, 2)
-                    print(f"  [PRIORITY] Applied stress multiplier {stress_mult}x to all positions")
+                    print(
+                        f"  [PRIORITY] Applied stress multiplier {stress_mult}x to all positions"
+                    )
 
             # Log tier distribution
             tier_counts = {"ELITE": 0, "PROVEN": 0, "EXPERIMENTAL": 0}
             for p in active:
                 t = p.get("tier_priority", "EXPERIMENTAL")
                 tier_counts[t] = tier_counts.get(t, 0) + 1
-            print(f"  [PRIORITY] Tier distribution: "
-                  f"ELITE={tier_counts['ELITE']}, "
-                  f"PROVEN={tier_counts['PROVEN']}, "
-                  f"EXPERIMENTAL={tier_counts['EXPERIMENTAL']}")
+            print(
+                f"  [PRIORITY] Tier distribution: "
+                f"ELITE={tier_counts['ELITE']}, "
+                f"PROVEN={tier_counts['PROVEN']}, "
+                f"EXPERIMENTAL={tier_counts['EXPERIMENTAL']}"
+            )
         except Exception as e:
             print(f"  [PRIORITY] Tier system failed (non-fatal): {e}")
     else:
-        print("  [PRIORITY] strategy_priority module not available -- skipping tier gates")
+        print(
+            "  [PRIORITY] strategy_priority module not available -- skipping tier gates"
+        )
 
     # 6f3. Portfolio cap -- hard limit on total active picks
     before_cap = len(active)
     active = enforce_portfolio_cap(active, [])  # all remaining picks compete for slots
     if len(active) < before_cap:
-        print(f"  [PORTFOLIO CAP] Reduced from {before_cap} to {len(active)} active picks (max {MAX_ACTIVE_PICKS})")
+        print(
+            f"  [PORTFOLIO CAP] Reduced from {before_cap} to {len(active)} active picks (max {MAX_ACTIVE_PICKS})"
+        )
 
     # 6f3b. Sector concentration cap -- penalize correlated same-sector picks
     #   Runs AFTER portfolio cap so we only look at surviving picks.
@@ -4167,25 +4935,38 @@ def main():
     #   Writes data/strong_picks.json with ONLY the strong signals
     #   Does NOT block non-strong picks from active_picks.json
     try:
-        from strong_signal_filter import tag_all_picks, write_strong_picks, get_filter_report
+        from strong_signal_filter import (
+            tag_all_picks,
+            write_strong_picks,
+            get_filter_report,
+        )
+
         active, strong_picks = tag_all_picks(active, regime=regime, closed_picks=closed)
         strong_count = len(strong_picks)
-        print(f"  [STRONG SIGNALS] {strong_count}/{len(active)} picks passed all 5 filters")
+        print(
+            f"  [STRONG SIGNALS] {strong_count}/{len(active)} picks passed all 5 filters"
+        )
 
         # Log filter report
         report = get_filter_report(active, regime=regime, closed_picks=closed)
         for fname, fstats in report.get("filter_stats", {}).items():
-            print(f"    Filter {fname}: passed={fstats['passed']}, failed={fstats['failed']}")
+            print(
+                f"    Filter {fname}: passed={fstats['passed']}, failed={fstats['failed']}"
+            )
 
         # Write strong_picks.json for the smart picks engine
         if strong_picks:
             sp_path = write_strong_picks(strong_picks, DATA_DIR)
             print(f"  [STRONG SIGNALS] Wrote {sp_path.name} ({strong_count} picks)")
             for sp in strong_picks:
-                print(f"    STRONG: {sp.get('symbol')} {sp.get('strategy')} "
-                      f"score={sp.get('strong_signal_score', 0)}")
+                print(
+                    f"    STRONG: {sp.get('symbol')} {sp.get('strategy')} "
+                    f"score={sp.get('strong_signal_score', 0)}"
+                )
         else:
-            print(f"  [STRONG SIGNALS] No strong signals this cycle (expected 5-10 per ~50 input)")
+            print(
+                f"  [STRONG SIGNALS] No strong signals this cycle (expected 5-10 per ~50 input)"
+            )
     except Exception as e:
         print(f"  [STRONG SIGNALS] Filter failed (non-fatal): {e}")
 
@@ -4202,6 +4983,7 @@ def main():
     # 6g. Adaptive Trust Tuner -- adjust confidence based on forward performance
     try:
         from adaptive_trust_tuner import apply_trust_adjustments, get_adjustment_reason
+
         trust_adjusted = 0
         for p in active:
             adj = apply_trust_adjustments(p)
@@ -4209,21 +4991,26 @@ def main():
                 original_conf = p.get("confidence", 0.5)
                 new_conf = min(0.95, max(0.05, original_conf + adj))
                 reason = get_adjustment_reason(p)
-                print(f"  [TRUST] {p.get('strategy','')[:30]} on {p.get('symbol','')}: "
-                      f"{original_conf:.2f} -> {new_conf:.2f} ({reason})")
+                print(
+                    f"  [TRUST] {p.get('strategy', '')[:30]} on {p.get('symbol', '')}: "
+                    f"{original_conf:.2f} -> {new_conf:.2f} ({reason})"
+                )
                 p["confidence"] = round(new_conf, 4)
                 p["_trust_adjustment"] = round(adj, 4)
                 trust_adjusted += 1
         if trust_adjusted:
             print(f"  [TRUST] Adjusted {trust_adjusted}/{len(active)} picks")
         else:
-            print(f"  [TRUST] No adjustments applied (trust_adjustments.json may be empty)")
+            print(
+                f"  [TRUST] No adjustments applied (trust_adjustments.json may be empty)"
+            )
     except Exception as e:
         print(f"  [TRUST] Adaptive tuner skipped (non-fatal): {e}")
 
     # 6h. Kelly Criterion Position Sizing (Half-Kelly + vol scaling + correlation penalty)
     try:
         from kelly_position_sizer import apply_kelly_sizing
+
         portfolio_val = float(os.environ.get("ALPHA_PORTFOLIO_VALUE", "10000"))
         active = apply_kelly_sizing(active, portfolio_value=portfolio_val)
     except Exception as e:
@@ -4232,21 +5019,27 @@ def main():
     # 6h1. risk_policy.json observability (HF §2.5) -- warn only, non-invasive
     try:
         from alpha_engine.risk_policy_check import check_risk_policy
+
         portfolio_val_rp = float(os.environ.get("ALPHA_PORTFOLIO_VALUE", "10000"))
         _rp_summary = check_risk_policy(active, portfolio_value=portfolio_val_rp)
         _rp_breaches = _rp_summary.get("breaches", [])
         if _rp_breaches:
-            print(f"  [RISK_POLICY] {len(_rp_breaches)} cap breach(es) flagged "
-                  f"(v{_rp_summary.get('version', 1)}) -- observability only")
+            print(
+                f"  [RISK_POLICY] {len(_rp_breaches)} cap breach(es) flagged "
+                f"(v{_rp_summary.get('version', 1)}) -- observability only"
+            )
         else:
-            print(f"  [RISK_POLICY] OK -- no cap breaches "
-                  f"(v{_rp_summary.get('version', 1)})")
+            print(
+                f"  [RISK_POLICY] OK -- no cap breaches "
+                f"(v{_rp_summary.get('version', 1)})"
+            )
     except Exception as e:
         print(f"  [RISK_POLICY] Check skipped (non-fatal): {e}")
 
     # 6h2. VaR Enforcement + Stress Testing (Phase 3 hedge fund roadmap)
     try:
         from var_enforcer import apply_var_enforcement
+
         print(f"  [VAR] Running VaR enforcement on {len(active)} picks...")
         active = apply_var_enforcement(active)
         print(f"  [VAR] Done -- {len(active)} picks VaR-checked")
@@ -4258,6 +5051,7 @@ def main():
     # 6h3. Advanced Risk Overlay (vol-target + regime-Kelly + VaR enforcement)
     try:
         from advanced_risk_system import apply_advanced_risk_overlay
+
         print(f"  [ADV-RISK] Running advanced risk overlay on {len(active)} picks...")
         portfolio_val = float(os.environ.get("ALPHA_PORTFOLIO_VALUE", "10000"))
         active = apply_advanced_risk_overlay(active, portfolio_value=portfolio_val)
@@ -4270,6 +5064,7 @@ def main():
     # 6i. Slippage Model + Volatility-Targeted Sizing (blocks negative-edge picks)
     try:
         from slippage_model import apply_slippage_and_vol_sizing
+
         print(f"  [SLIPPAGE] Running slippage model on {len(active)} picks...")
         portfolio_val = float(os.environ.get("ALPHA_PORTFOLIO_VALUE", "10000"))
         active = apply_slippage_and_vol_sizing(active, portfolio_value=portfolio_val)
@@ -4282,6 +5077,7 @@ def main():
     # 6j. Cross-asset correlation penalty (data-driven replacement for binary corr penalty)
     try:
         from correlation_monitor import apply_correlation_penalties
+
         print(f"  [CORR] Running correlation penalties on {len(active)} picks...")
         active = apply_correlation_penalties(active)
         print(f"  [CORR] Done -- {len(active)} picks correlation-checked")
@@ -4303,7 +5099,9 @@ def main():
         for _p in active:
             _cur_mult = _p.get("position_multiplier", 1.0)
             _p["position_multiplier"] = round(_cur_mult * _anomaly_sizing, 2)
-        print(f"  [ANOMALY] Applied sizing multiplier {_anomaly_sizing}x to {len(active)} picks")
+        print(
+            f"  [ANOMALY] Applied sizing multiplier {_anomaly_sizing}x to {len(active)} picks"
+        )
 
     # 6m. FINAL KILL LIST ENFORCEMENT -- runs AFTER all pick sources are merged.
     #     save_active_picks() filters for disk, but the local `active` variable
@@ -4311,13 +5109,18 @@ def main():
     #     no killed strategy ever reaches premium_signals.json or Discord alerts.
     try:
         import fnmatch as _fnmatch
+
         _wl_path = DATA_DIR / "core_whitelist.json"
         if _wl_path.exists():
             with open(_wl_path) as _wl_f:
                 _wl_data = json.load(_wl_f)
             # Build protected set from protected_strategies + core_strategies + incubator_strategies
             _protected_set = set()
-            for _pgroup in ("protected_strategies", "core_strategies", "incubator_strategies"):
+            for _pgroup in (
+                "protected_strategies",
+                "core_strategies",
+                "incubator_strategies",
+            ):
                 for _ps in _wl_data.get(_pgroup, []):
                     if isinstance(_ps, str) and _ps.strip():
                         _protected_set.add(_ps.strip().lower())
@@ -4325,7 +5128,9 @@ def main():
             _kill_set = set()
             for _ks in _wl_data.get("kill_list", []):
                 _ks_lower = _ks.lower()
-                _ks_bare = _ks_lower.split("::", 1)[1] if "::" in _ks_lower else _ks_lower
+                _ks_bare = (
+                    _ks_lower.split("::", 1)[1] if "::" in _ks_lower else _ks_lower
+                )
                 # Skip kill entries whose bare name is protected
                 if _ks_bare in _protected_set:
                     continue
@@ -4353,14 +5158,18 @@ def main():
 
             _total_killed = _pre_kill - len(_surviving)
             if _total_killed > 0:
-                print(f"\n  [KILL LIST ENFORCEMENT] Removed {_total_killed} picks "
-                      f"from {len(_killed_strats)} killed strategies:")
+                print(
+                    f"\n  [KILL LIST ENFORCEMENT] Removed {_total_killed} picks "
+                    f"from {len(_killed_strats)} killed strategies:"
+                )
                 for _ks, _kc in sorted(_killed_strats.items(), key=lambda x: -x[1]):
                     print(f"    {_ks}: {_kc} picks removed")
                 active = _surviving
             else:
-                print(f"  [KILL LIST ENFORCEMENT] All {_pre_kill} picks passed "
-                      f"({len(_kill_set)} strategies on kill list)")
+                print(
+                    f"  [KILL LIST ENFORCEMENT] All {_pre_kill} picks passed "
+                    f"({len(_kill_set)} strategies on kill list)"
+                )
         else:
             print("  [KILL LIST ENFORCEMENT] core_whitelist.json not found -- skipping")
     except Exception as _kl_err:
@@ -4373,12 +5182,17 @@ def main():
     if active:
         _unscored = [p for p in active if p.get("elite_score") is None]
         if _unscored:
-            print(f"  [ELITE SAFETY NET] {len(_unscored)} picks missing elite_score, scoring now...")
+            print(
+                f"  [ELITE SAFETY NET] {len(_unscored)} picks missing elite_score, scoring now..."
+            )
             try:
                 from elite_scorer import enrich_picks_with_elite_score
+
                 enrich_picks_with_elite_score(active, DATA_DIR)
                 _still_unscored = sum(1 for p in active if p.get("elite_score") is None)
-                print(f"  [ELITE SAFETY NET] Scored. Remaining unscored: {_still_unscored}")
+                print(
+                    f"  [ELITE SAFETY NET] Scored. Remaining unscored: {_still_unscored}"
+                )
             except Exception as _esn_err:
                 print(f"  [ELITE SAFETY NET] Failed (non-fatal): {_esn_err}")
 
@@ -4389,8 +5203,12 @@ def main():
     #   that haven't been scored yet.
     #   Mercury sprint item #8: proven ML strategies bypass (historically mis-calculated scores).
     _PROVEN_STRATEGIES_FLOOR = {
-        "ml_enhanced_FET", "ml_enhanced_BNB", "ml_enhanced_RENDER",
-        "ml_enhanced_FETUSDT", "ml_enhanced_BNBUSDT", "ml_enhanced_RENDERUSDT",
+        "ml_enhanced_FET",
+        "ml_enhanced_BNB",
+        "ml_enhanced_RENDER",
+        "ml_enhanced_FETUSDT",
+        "ml_enhanced_BNBUSDT",
+        "ml_enhanced_RENDERUSDT",
         "NMTD",
     }
     if active:
@@ -4402,7 +5220,9 @@ def main():
             if _es is not None:
                 try:
                     _es_val = float(_es)
-                    if _es_val < 20 and _es_val > 0:  # Raised floor: data shows <20 = 37% WR, 20+ = 97% WR
+                    if (
+                        _es_val < 20 and _es_val > 0
+                    ):  # Raised floor: data shows <20 = 37% WR, 20+ = 97% WR
                         # Allow proven ML strategies through regardless of score
                         if _p.get("strategy", "") not in _PROVEN_STRATEGIES_FLOOR:
                             _p["_score_floor_rejected"] = (
@@ -4415,13 +5235,19 @@ def main():
             _floor_passed.append(_p)
         if _floor_rejected:
             active = _floor_passed
-            print(f"  [SCORE FLOOR] Rejected {len(_floor_rejected)}/{_pre_floor} picks "
-                  f"with elite_score < 25:")
+            print(
+                f"  [SCORE FLOOR] Rejected {len(_floor_rejected)}/{_pre_floor} picks "
+                f"with elite_score < 25:"
+            )
             for _fr in _floor_rejected:
-                print(f"    SCORE FLOOR: {_fr.get('symbol')} {_fr.get('strategy')} "
-                      f"elite_score={_fr.get('elite_score')}")
+                print(
+                    f"    SCORE FLOOR: {_fr.get('symbol')} {_fr.get('strategy')} "
+                    f"elite_score={_fr.get('elite_score')}"
+                )
         else:
-            print(f"  [SCORE FLOOR] All {_pre_floor} picks passed (elite_score >= 25 or unscored)")
+            print(
+                f"  [SCORE FLOOR] All {_pre_floor} picks passed (elite_score >= 25 or unscored)"
+            )
 
     # 6n-trust. Compute Trust Score (0-10) for every active pick.
     #   Simple, transparent quality rating: freshness + edge + agreement + regime.
@@ -4429,19 +5255,27 @@ def main():
     if active:
         try:
             from trust_score import enrich_picks_with_trust_score
+
             _ts_perf = {}
             try:
                 _ts_perf = load_strategy_performance() or {}
             except Exception:
                 pass
-            _ts_regime = market_ctx.get("fast_regime") or market_ctx.get("market_regime") or "UNKNOWN"
+            _ts_regime = (
+                market_ctx.get("fast_regime")
+                or market_ctx.get("market_regime")
+                or "UNKNOWN"
+            )
             enrich_picks_with_trust_score(active, _ts_perf, _ts_regime)
             # Freeze entry-time trust snapshot for independent verification
             try:
                 from trust_audit_export import export_trust_audit
+
                 _ta_count = export_trust_audit(active)
                 if _ta_count:
-                    print(f"  [TRUST AUDIT] Exported {_ta_count} entry-time trust snapshots")
+                    print(
+                        f"  [TRUST AUDIT] Exported {_ta_count} entry-time trust snapshots"
+                    )
             except Exception as _ta_err:
                 print(f"  [TRUST AUDIT] Failed (non-fatal): {_ta_err}")
         except Exception as _ts_err:
@@ -4454,6 +5288,7 @@ def main():
     if active:
         try:
             from consensus_tier import enrich_picks_with_consensus
+
             active = enrich_picks_with_consensus(active)
         except Exception as _ct_err:
             print(f"  [CONSENSUS TIER] Failed (non-fatal): {_ct_err}")
@@ -4472,11 +5307,15 @@ def main():
                 _ml_tagged += 1
             else:
                 _fallback_tagged += 1
-        print(f"  [ML COMPOSITE] Tagged {len(active)} picks: "
-              f"{_ml_tagged} ml_composite, {_fallback_tagged} confidence_fallback")
+        print(
+            f"  [ML COMPOSITE] Tagged {len(active)} picks: "
+            f"{_ml_tagged} ml_composite, {_fallback_tagged} confidence_fallback"
+        )
 
     # 6n-regime. Stamp current regime on ALL active picks so dashboard shows correct regime
-    _regime_label = market_ctx.get("fast_regime") or market_ctx.get("market_regime") or "UNKNOWN"
+    _regime_label = (
+        market_ctx.get("fast_regime") or market_ctx.get("market_regime") or "UNKNOWN"
+    )
     if active:
         for _p in active:
             _p["regime"] = _regime_label
@@ -4560,9 +5399,13 @@ def main():
             _strat_perf = {}
         # Build symbol-specific WR lookup from closed picks: {(strategy, symbol): {"wins": N, "total": N}}
         _sym_wr_map = {}
-        for _cp in (closed or []):
+        for _cp in closed or []:
             _cp_raw_strat = _cp.get("strategy", "")
-            _cp_strat = STRATEGY_TRACK_ALIASES.get(_cp_raw_strat, _cp_raw_strat) if _cp_raw_strat else ""
+            _cp_strat = (
+                STRATEGY_TRACK_ALIASES.get(_cp_raw_strat, _cp_raw_strat)
+                if _cp_raw_strat
+                else ""
+            )
             _cp_sym = _cp.get("symbol", "")
             if _cp_strat and _cp_sym:
                 _key = (_cp_strat, _cp_sym)
@@ -4577,7 +5420,11 @@ def main():
             _changed = False
             # Track: symbol-specific WR from closed picks, fallback to strategy-level
             _p_raw_strat = _p.get("strategy", "")
-            _strat_name = STRATEGY_TRACK_ALIASES.get(_p_raw_strat, _p_raw_strat) if _p_raw_strat else ""
+            _strat_name = (
+                STRATEGY_TRACK_ALIASES.get(_p_raw_strat, _p_raw_strat)
+                if _p_raw_strat
+                else ""
+            )
             _sym_name = _p.get("symbol", "")
             _sym_key = (_strat_name, _sym_name)
             _sym_stats = _sym_wr_map.get(_sym_key)
@@ -4589,13 +5436,21 @@ def main():
                 _p["strat_fwd_trades"] = _sym_stats["total"]
                 _p["track_level"] = "symbol"
                 _changed = True
-            elif _strat_name and (_strat_name in _strat_perf or _p_raw_strat in _strat_perf):
-                _sp = _strat_perf[_strat_name] if _strat_name in _strat_perf else _strat_perf.get(_p_raw_strat)
+            elif _strat_name and (
+                _strat_name in _strat_perf or _p_raw_strat in _strat_perf
+            ):
+                _sp = (
+                    _strat_perf[_strat_name]
+                    if _strat_name in _strat_perf
+                    else _strat_perf.get(_p_raw_strat)
+                )
                 _sp_closed = _sp.get("closed_picks", 0)
                 if _sp_closed >= 5:
                     # Strategy-level WR: 5+ trades overall but <3 for this symbol
                     _sp_wr = _sp.get("win_rate", 0)
-                    _p["strat_fwd_wr"] = round(_sp_wr * 100, 1) if _sp_wr <= 1 else round(_sp_wr, 1)
+                    _p["strat_fwd_wr"] = (
+                        round(_sp_wr * 100, 1) if _sp_wr <= 1 else round(_sp_wr, 1)
+                    )
                     _p["strat_fwd_trades"] = _sp_closed
                     _p["track_level"] = "strategy"
                     _changed = True
@@ -4617,7 +5472,9 @@ def main():
                 if _extra.get("htf_bias"):
                     _p["htf_bias"] = _extra["htf_bias"]
                 elif _extra.get("regime") or _extra.get("regime_trend_direction"):
-                    _p["htf_bias"] = _extra.get("regime") or _extra.get("regime_trend_direction")
+                    _p["htf_bias"] = _extra.get("regime") or _extra.get(
+                        "regime_trend_direction"
+                    )
                 elif _p.get("regime_at_entry"):
                     _p["htf_bias"] = _p["regime_at_entry"]
                 else:
@@ -4632,7 +5489,12 @@ def main():
             # RSI: promote rsi / extra.rsi_14 to rsi_at_entry for dashboard
             if not _p.get("rsi_at_entry"):
                 _extra = _p.get("extra") or {}
-                _rsi_val = _p.get("rsi") or _extra.get("rsi_14") or _extra.get("rsi") or _extra.get("rsi_at_entry")
+                _rsi_val = (
+                    _p.get("rsi")
+                    or _extra.get("rsi_14")
+                    or _extra.get("rsi")
+                    or _extra.get("rsi_at_entry")
+                )
                 if _rsi_val is not None:
                     try:
                         _p["rsi_at_entry"] = round(float(_rsi_val), 1)
@@ -4643,7 +5505,11 @@ def main():
             # VOL: promote extra.vol_ratio / volume fields to volume_ratio for dashboard
             if not _p.get("volume_ratio"):
                 _extra = _p.get("extra") or {}
-                _vol_val = _extra.get("vol_ratio") or _extra.get("volume_ratio") or _p.get("vol_ratio")
+                _vol_val = (
+                    _extra.get("vol_ratio")
+                    or _extra.get("volume_ratio")
+                    or _p.get("vol_ratio")
+                )
                 if _vol_val is not None:
                     try:
                         _p["volume_ratio"] = round(float(_vol_val), 2)
@@ -4654,7 +5520,9 @@ def main():
             # RSI/VOL fallback: fetch from Binance klines if still missing after all promotions.
             # Only for crypto symbols (USDT suffix). Uses 1h candles, 30 periods for RSI-14 + vol SMA-20.
             _sym = (_p.get("symbol") or "").upper().replace("-", "")
-            if (not _p.get("rsi_at_entry") or not _p.get("volume_ratio")) and _sym.endswith("USDT"):
+            if (
+                not _p.get("rsi_at_entry") or not _p.get("volume_ratio")
+            ) and _sym.endswith("USDT"):
                 if _sym not in _klines_cache:
                     _klines_cache[_sym] = _fetch_klines_for_enrichment(_sym)
                 _kdata = _klines_cache[_sym]
@@ -4679,40 +5547,55 @@ def main():
 
             if _changed:
                 _enriched_count += 1
-        print(f"  [DASHBOARD ENRICH] Enriched {_enriched_count}/{len(active)} picks with Track/HTF/Strong/RSI/VOL fields")
+        print(
+            f"  [DASHBOARD ENRICH] Enriched {_enriched_count}/{len(active)} picks with Track/HTF/Strong/RSI/VOL fields"
+        )
 
     # 6n-HYGIENE. Active-feed hygiene — ONLY OPEN rows with real entry_price survive.
     #   Removes: resolved/closed rows, zero-entry signal-only rows, stale zombies.
     #   This is a permanent gate — dirty data must never reach the live dashboard.
     _pre_hygiene = len(active)
     active = [
-        p for p in active
+        p
+        for p in active
         if str(p.get("status", "OPEN")).upper() in ("OPEN", "ACTIVE", "NEW", "")
         and float(p.get("entry_price", 0) or 0) > 0
     ]
     _removed = _pre_hygiene - len(active)
     if _removed:
-        print(f"  [HYGIENE] Removed {_removed} dirty rows "
-              f"(resolved/zero-entry/signal-only) — {len(active)} clean picks remain")
+        print(
+            f"  [HYGIENE] Removed {_removed} dirty rows "
+            f"(resolved/zero-entry/signal-only) — {len(active)} clean picks remain"
+        )
 
     # 6n. Write enriched active picks back to active_picks.json
     #     Runs AFTER kill list enforcement so killed picks don't persist on disk.
     if active:
         try:
             from forward_validator import save_active_picks
+
             save_active_picks(active)
-            print(f"  [WRITEBACK] Saved {len(active)} enriched picks to active_picks.json")
+            print(
+                f"  [WRITEBACK] Saved {len(active)} enriched picks to active_picks.json"
+            )
         except Exception as _wb_err:
-            print(f"  [WRITEBACK] Failed to save active_picks.json (non-fatal): {_wb_err}")
+            print(
+                f"  [WRITEBACK] Failed to save active_picks.json (non-fatal): {_wb_err}"
+            )
 
     # 6o. Audit & Monitoring: Collect rejections for dashboard transparency
     # Resolve the structural discrepancy: surface WHY picks were filtered out.
     all_rejections = []
-    if "rejected" in locals(): all_rejections.extend(rejected)
-    if "tier_rejected" in locals(): all_rejections.extend(tier_rejected)
-    if "risk_rejected" in locals(): all_rejections.extend(risk_rejected)
-    if "vol_rejected" in locals(): all_rejections.extend(vol_rejected)
-    if "macro_rejected" in locals(): all_rejections.extend(macro_rejected)
+    if "rejected" in locals():
+        all_rejections.extend(rejected)
+    if "tier_rejected" in locals():
+        all_rejections.extend(tier_rejected)
+    if "risk_rejected" in locals():
+        all_rejections.extend(risk_rejected)
+    if "vol_rejected" in locals():
+        all_rejections.extend(vol_rejected)
+    if "macro_rejected" in locals():
+        all_rejections.extend(macro_rejected)
     track["rejected_picks"] = all_rejections
 
     # 6p. Whale Concentration Index: Final enrichment
@@ -4739,6 +5622,7 @@ def main():
     # 10. KPI monitoring -- never blocks the scan
     try:
         from kpi_monitor import compute_all_kpis, print_kpi_dashboard
+
         kpi_report = compute_all_kpis()
         print_kpi_dashboard(kpi_report)
         green = kpi_report.get("green_count", 0)
@@ -4756,13 +5640,16 @@ def main():
             load_config as _cim_load_config,
             run_cycle as _cim_run_cycle,
         )
+
         _cim_config = _cim_load_config()
         _cim_report = _cim_run_cycle(
             config=_cim_config,
             skip_live_benchmark=True,
         )
         _cim_alerts = _cim_report.get("alerts", [])
-        _cim_rehab = _cim_report.get("strategy_watchlist", {}).get("rehabilitation_candidates", [])
+        _cim_rehab = _cim_report.get("strategy_watchlist", {}).get(
+            "rehabilitation_candidates", []
+        )
         _cim_topline = _cim_report.get("topline", {})
         _cim_recs = _cim_report.get("recommendations", [])
 
@@ -4777,11 +5664,13 @@ def main():
             _cim_grade = "DEGRADED"
         else:
             _cim_grade = "WATCH"
-        print(f"\n  [CIM] Health: {_cim_grade} | "
-              f"Alerts: {len(_cim_alerts)} | "
-              f"Rehab candidates: {len(_cim_rehab)} | "
-              f"Correctness: {_cim_correct}% | "
-              f"Avg PnL: {_cim_avg_pnl}%")
+        print(
+            f"\n  [CIM] Health: {_cim_grade} | "
+            f"Alerts: {len(_cim_alerts)} | "
+            f"Rehab candidates: {len(_cim_rehab)} | "
+            f"Correctness: {_cim_correct}% | "
+            f"Avg PnL: {_cim_avg_pnl}%"
+        )
 
         # Apply auto-recommendations: if drawdown breach detected, reduce sizing
         for _rec in _cim_recs:
@@ -4790,13 +5679,17 @@ def main():
                 for p in active:
                     current_mult = p.get("position_multiplier", 1.0)
                     p["position_multiplier"] = round(current_mult * _cim_stress, 2)
-                print(f"  [CIM] Applied drawdown-breach sizing reduction ({_cim_stress}x) to {len(active)} picks")
+                print(
+                    f"  [CIM] Applied drawdown-breach sizing reduction ({_cim_stress}x) to {len(active)} picks"
+                )
                 break
 
         # Log mutation routing for underperformers
         for _candidate in _cim_rehab[:3]:
-            print(f"  [CIM] Rehab: {_candidate['strategy']} -> {_candidate['mutation_action']} "
-                  f"(WR={_candidate.get('win_rate_pct')}%, PF={_candidate.get('profit_factor')})")
+            print(
+                f"  [CIM] Rehab: {_candidate['strategy']} -> {_candidate['mutation_action']} "
+                f"(WR={_candidate.get('win_rate_pct')}%, PF={_candidate.get('profit_factor')})"
+            )
     except ImportError:
         pass
     except Exception as _cim_err:
@@ -4813,17 +5706,21 @@ def main():
     # Persist production cycle timing to scan_timing.json (rolling window)
     try:
         from scanner import _update_scan_timing
+
         _prod_timing = _update_scan_timing(elapsed_ms)
-        print(f"  Cycle timing: last={elapsed_ms:.0f}ms, "
-              f"avg={_prod_timing['avg_scan_ms']:.0f}ms, "
-              f"P99={_prod_timing['p99_scan_ms']:.0f}ms "
-              f"(n={_prod_timing['scans_recorded']})")
+        print(
+            f"  Cycle timing: last={elapsed_ms:.0f}ms, "
+            f"avg={_prod_timing['avg_scan_ms']:.0f}ms, "
+            f"P99={_prod_timing['p99_scan_ms']:.0f}ms "
+            f"(n={_prod_timing['scans_recorded']})"
+        )
     except Exception as _t_err:
         print(f"  [TIMING] Could not update scan_timing.json: {_t_err}")
 
     # 12. Audit database sync -- consolidate all portfolio results
     try:
         from audit_sync import run_full_sync as _audit_sync
+
         _audit_sync()
     except Exception as _audit_err:
         print(f"  [AUDIT] Sync skipped (non-fatal): {_audit_err}")
