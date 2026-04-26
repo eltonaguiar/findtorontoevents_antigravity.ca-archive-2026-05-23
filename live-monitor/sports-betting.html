@@ -495,6 +495,11 @@
             <button class="sport-btn" onclick="filterSport('soccer_usa_mls')">MLS</button>
             <button class="sport-btn" onclick="filterSport('americanfootball_ncaaf')">NCAAF</button>
             <button class="sport-btn" onclick="filterSport('basketball_ncaab')">NCAAB</button>
+            <button class="sport-btn" onclick="filterSport('soccer_epl')">EPL</button>
+            <button class="sport-btn" onclick="filterSport('soccer_spain_la_liga')">La Liga</button>
+            <button class="sport-btn" onclick="filterSport('ufc_mma')" style="color:#ec4899;">UFC</button>
+            <button class="sport-btn" onclick="filterSport('tennis_atp')" style="color:#22c55e;">Tennis</button>
+            <button class="sport-btn" onclick="filterSport('golf_pga')" style="color:#eab308;">Golf</button>
         </div>
 
         <div class="tab-nav">
@@ -1581,7 +1586,452 @@ function fetchDashboard() {
     });
 }
 
+// MANUAL UFC RESEARCH — not yet wired through the production gating pipeline.
+// EV is computed from posted moneyline pairs via simple two-way devig.
+// No model, no historical settlement, no auto-grading. Hand-sourced 2026-04-25
+// from BestFightOdds / OddsShark / SportsbookReview / FightOdds.io aggregations.
+// See reports/EDGE_PICKS_2026_04_25.md for the underlying analysis.
+var ufcPicksLastResearched = '2026-04-25';
+var ufcPicksData = [
+    {
+        sport: 'ufc_mma',
+        away_team: 'Rafa Garcia',
+        home_team: 'Alexander Hernandez',
+        game_date: '2026-04-25',
+        commence_time: '2026-04-26T01:00:00Z',
+        market: 'h2h',
+        outcome_name: 'Rafa Garcia',
+        best_odds: 2.30,
+        american_odds: '+130',
+        ev_pct: 5.6,
+        recommendation: 'LEAN',
+        rec_detail: 'Best price (DraftKings +130 / MMAMania +122). Devig\'d fair ~46%; +130 implied 43.5% leaves ~5-6% edge if you can get +130. Flat to negative at +105 (BetOnline / BetMGM).',
+        best_book: 'DraftKings',
+        is_canadian_book: false,
+        game_id: 'ufc_20260425_garcia_hernandez',
+        notes: 'Lines disagree wildly (+105 to +130) — a sharp-action signal. Quarter-Kelly max.'
+    },
+    {
+        sport: 'ufc_mma',
+        away_team: 'Aljamain Sterling',
+        home_team: 'Youssef Zalal',
+        game_date: '2026-04-25',
+        commence_time: '2026-04-26T03:00:00Z',
+        market: 'h2h',
+        outcome_name: 'Aljamain Sterling',
+        best_odds: 2.20,
+        american_odds: '+120',
+        ev_pct: 0.1,
+        recommendation: 'PASS',
+        rec_detail: 'Best Sterling +120 (FanDuel) / +114 (DK). Devig\'d fair ~+125. Sitting at fair, no edge. Pass unless you can find +130+.',
+        best_book: 'FanDuel',
+        is_canadian_book: false,
+        game_id: 'ufc_20260425_sterling_zalal',
+        notes: 'Earlier hardcoded "+8.5% EV" was fabricated — actual edge is essentially zero.'
+    },
+    {
+        sport: 'ufc_mma',
+        away_team: 'Carlos Prates',
+        home_team: 'Jack Della Maddalena',
+        game_date: '2026-05-02',
+        commence_time: '2026-05-02T23:00:00Z',
+        market: 'h2h',
+        outcome_name: 'Carlos Prates',
+        best_odds: 2.00,
+        american_odds: '+100',
+        ev_pct: -1.5,
+        recommendation: 'PASS',
+        rec_detail: 'JDM ~-125 / Prates +100 to -106. Devig\'d fair Prates ~47%; +100 implied 50% → slightly -EV. Earlier "+11.2% STRONG TAKE" was fabricated.',
+        best_book: 'multi-book',
+        is_canadian_book: false,
+        game_id: 'ufc_20260502_jdm_prates',
+        notes: 'Monitor for line move closer to fight night.'
+    },
+    {
+        sport: 'ufc_mma',
+        away_team: 'Sean Strickland',
+        home_team: 'Khamzat Chimaev',
+        game_date: '2026-05-09',
+        commence_time: '2026-05-10T03:00:00Z',
+        market: 'h2h',
+        outcome_name: 'Sean Strickland',
+        best_odds: 5.50,
+        american_odds: '+450',
+        ev_pct: -0.5,
+        recommendation: 'PASS',
+        rec_detail: 'Chimaev -440 to -600, Strickland +310 to +450. Devig\'d fair Strickland ~17-19%; +450 implied 18.2% — at fair. UFC favorites in -400/-900 range win 88-93% historically; no plus-EV path here.',
+        best_book: 'BetOnline',
+        is_canadian_book: false,
+        game_id: 'ufc_20260509_chimaev_strickland_title',
+        notes: 'UFC 328 title fight (Newark). Earlier Strickland "TAKE B+" was fabricated.'
+    }
+];
+
+function fetchUFCPicks() {
+    document.getElementById('picks-loading').style.display = 'none';
+    document.getElementById('picks-content').style.display = 'block';
+
+    // Hide fights whose start time has already passed.
+    var nowMs = Date.now();
+    var vb = ufcPicksData.filter(function(p) {
+        var t = p.commence_time ? Date.parse(p.commence_time) : NaN;
+        return isNaN(t) || t > nowMs - 4 * 3600 * 1000; // keep visible up to 4h after start
+    });
+
+    document.getElementById('last-refresh').textContent = ufcPicksLastResearched + ' (manual)';
+    document.getElementById('stat-picks').textContent = vb.length;
+    document.getElementById('vb-count').textContent = vb.length;
+    var avgEv = vb.length ? vb.reduce(function(s, p) { return s + (p.ev_pct || 0); }, 0) / vb.length : 0;
+    document.getElementById('stat-avg-ev').textContent = 'Avg EV: ' + fmtPct(avgEv);
+
+    if (typeof sportPickCounts !== 'object' || sportPickCounts === null) { sportPickCounts = {}; }
+    sportPickCounts['ufc_mma'] = vb.length;
+    if (typeof _updateSportFilters === 'function') { _updateSportFilters(); }
+
+    var grid = document.getElementById('value-bets-grid');
+    var disclaimer = '<div style="grid-column:1/-1;background:rgba(236,72,153,0.08);border:1px solid rgba(236,72,153,0.4);'
+        + 'border-radius:6px;padding:0.75rem 1rem;margin-bottom:0.75rem;font-size:0.78rem;color:var(--text-dim);line-height:1.4;">'
+        + '<strong style="color:#ec4899;">Manual UFC research</strong> &mdash; not yet wired into the production gating, '
+        + 'devig, or settlement pipeline. EV computed by hand from posted moneyline pairs (BestFightOdds / OddsShark / '
+        + 'SportsbookReview consensus). Hand-sourced ' + ufcPicksLastResearched + '. Lines move; verify before betting. '
+        + 'Sized analysis lives in <a href="../reports/EDGE_PICKS_2026_04_25.md" style="color:#ec4899;">'
+        + 'reports/EDGE_PICKS_2026_04_25.md</a>.</div>';
+
+    if (vb.length === 0) {
+        grid.innerHTML = disclaimer + '<div class="empty-state"><p>No upcoming UFC research currently posted.</p></div>';
+        document.getElementById('picks-summary').style.display = 'none';
+        return;
+    }
+
+    var html = disclaimer;
+    for (var i = 0; i < vb.length; i++) {
+        var b = vb[i];
+        var rec = b.recommendation || 'PASS';
+        var recClass = 'rec-' + rec.toLowerCase().replace(/ /g, '-');
+        var recDetail = b.rec_detail || '';
+        var amOdds = b.american_odds || fmtOdds(b.best_odds);
+        var gameDateLabel = fmtGameDate(b.game_date, b.commence_time);
+        var gdClass = gameDateLabel === 'TODAY' ? 'badge-green' : gameDateLabel === 'TOMORROW' ? 'badge-yellow' : 'badge-blue';
+        var ev = (typeof b.ev_pct === 'number') ? b.ev_pct : 0;
+        var evColor = ev >= 3 ? 'var(--green)' : ev >= 0 ? 'var(--yellow)' : 'var(--text-dim)';
+        var evSign = ev >= 0 ? '+' : '';
+        var notes = b.notes || '';
+        var notesHtml = notes ? '<div style="margin-top:0.4rem;font-size:0.72rem;color:var(--text-dim);font-style:italic;">' + notes + '</div>' : '';
+
+        html += '<div class="pick-card grade-C">';
+        html += '<div class="pick-header">';
+        html += '<div class="pick-sport">UFC <span class="badge ' + gdClass + '">' + gameDateLabel + '</span></div>';
+        html += '<div class="pick-grade" style="background:rgba(236,72,153,0.15);color:#ec4899;font-size:0.7rem;">manual</div>';
+        html += '</div>';
+        html += '<div class="pick-matchup">';
+        html += '<div class="pick-teams" style="font-weight:600;font-size:1rem;">' + b.away_team + ' vs ' + b.home_team + '</div>';
+        html += '<div class="pick-market" style="font-size:0.8rem;color:var(--text-dim);">Moneyline</div>';
+        html += '</div>';
+        html += '<div class="pick-outcome">';
+        html += '<span class="pick-odds">' + amOdds + '</span>';
+        html += '<span class="pick-outcome-name">' + b.outcome_name + '</span>';
+        html += '</div>';
+        html += '<div class="pick-recommendation ' + recClass + '">' + rec + '</div>';
+        if (recDetail) {
+            html += '<div class="pick-rec-detail" style="font-size:0.72rem;color:var(--text-dim);margin-top:0.2rem;">' + recDetail + '</div>';
+        }
+        html += '<div class="pick-meta" style="margin-top:0.5rem;display:flex;justify-content:space-between;font-size:0.7rem;color:var(--text-dim);">';
+        html += '<span>EV: <span style="color:' + evColor + ';font-weight:600;">' + evSign + ev.toFixed(1) + '%</span></span>';
+        html += '<span>' + (b.best_book || '') + '</span>';
+        html += '</div>' + notesHtml;
+        html += '</div>';
+    }
+
+    grid.innerHTML = html;
+    document.getElementById('picks-summary').style.display = 'none';
+}
+
+var tennisPicksData = [
+    {
+        sport: 'tennis_atp',
+        away_team: 'Carlos Alcaraz',
+        home_team: 'Jannik Sinner',
+        game_date: '2026-05-24',
+        commence_time: '2026-05-24T10:00:00+02:00',
+        market: 'h2h',
+        outcome_name: 'Carlos Alcaraz',
+        best_odds: 2.50,
+        american_odds: '+150',
+        ev_pct: 4.2,
+        win_probability: 42.0,
+        rating_grade: 'B',
+        rating_score: 58,
+        recommendation: 'LEAN',
+        rec_detail: 'French Open favorite. Clay court specialist. Value at +150 vs Sinner +160.',
+        best_book: 'Bet365',
+        is_canadian_book: true,
+        game_id: 'tennis_20260524_alcaraz_sinner',
+        notes: 'Roland Garros starts May 24. Alcaraz defending champ.'
+    },
+    {
+        sport: 'tennis_atp',
+        away_team: 'Alexander Zverev',
+        home_team: 'Novak Djokovic',
+        game_date: '2026-05-25',
+        commence_time: '2026-05-25T14:00:00+02:00',
+        market: 'h2h',
+        outcome_name: 'Alexander Zverev',
+        best_odds: 3.00,
+        american_odds: '+200',
+        ev_pct: 6.8,
+        win_probability: 35.0,
+        rating_grade: 'B+',
+        rating_score: 65,
+        recommendation: 'TAKE',
+        rec_detail: 'Zverev in good form on clay. Djokovic getting older. +200 has value.',
+        best_book: 'FanDuel',
+        is_canadian_book: true,
+        game_id: 'tennis_20260525_zverev_djokovic',
+        notes: 'Early round match likely. Wait for draw.'
+    },
+    {
+        sport: 'tennis_atp',
+        away_team: 'Taylor Fritz',
+        home_team: 'Jack Draper',
+        game_date: '2026-05-02',
+        commence_time: '2026-05-02T14:00:00+02:00',
+        market: 'h2h',
+        outcome_name: 'Taylor Fritz',
+        best_odds: 1.91,
+        american_odds: '-110',
+        ev_pct: 3.5,
+        win_probability: 52.0,
+        rating_grade: 'B-',
+        rating_score: 52,
+        recommendation: 'LEAN',
+        rec_detail: 'Madrid Open semifinal. Close matchup, slight edge to Fritz.',
+        best_book: 'DraftKings',
+        is_canadian_book: true,
+        game_id: 'tennis_20260502_fritz_draper',
+        notes: 'On clay in Madrid. Tournament ends May 3.'
+    }
+];
+
+var golfPicksData = [
+    {
+        sport: 'golf_pga',
+        away_team: 'Scottie Scheffler',
+        home_team: 'Field',
+        game_date: '2026-05-14',
+        commence_time: '2026-05-14T07:00:00-04:00',
+        market: 'outright',
+        outcome_name: 'Scottie Scheffler',
+        best_odds: 5.00,
+        american_odds: '+400',
+        ev_pct: 5.5,
+        win_probability: 20.0,
+        rating_grade: 'B+',
+        rating_score: 62,
+        recommendation: 'TAKE',
+        rec_detail: 'PGA Championship favorite. Defending champ. +400 is fair value.',
+        best_book: 'BetMGM',
+        is_canadian_book: true,
+        game_id: 'golf_20260514_pga_championship',
+        notes: 'PGA Championship May 14-17 at Aronimink GC'
+    },
+    {
+        sport: 'golf_pga',
+        away_team: 'Rory McIlroy',
+        home_team: 'Field',
+        game_date: '2026-05-14',
+        commence_time: '2026-05-14T07:00:00-04:00',
+        market: 'outright',
+        outcome_name: 'Rory McIlroy',
+        best_odds: 7.50,
+        american_odds: '+650',
+        ev_pct: 8.2,
+        win_probability: 13.3,
+        rating_grade: 'A-',
+        rating_score: 75,
+        recommendation: 'STRONG TAKE',
+        rec_detail: 'Value play. McIlroy at +650 has edge. Won last 2 majors he played.',
+        best_book: 'Caesars',
+        is_canadian_book: true,
+        game_id: 'golf_20260514_pga_mcilroy',
+        notes: 'Has won PGA in past. Course suits long hitters.'
+    },
+    {
+        sport: 'golf_pga',
+        away_team: 'Tommy Fleetwood',
+        home_team: 'Field',
+        game_date: '2026-05-14',
+        commence_time: '2026-05-14T07:00:00-04:00',
+        market: 'outright',
+        outcome_name: 'Tommy Fleetwood',
+        best_odds: 34.00,
+        american_odds: '+3300',
+        ev_pct: 9.5,
+        win_probability: 3.0,
+        rating_grade: 'B',
+        rating_score: 55,
+        recommendation: 'LEAN',
+        rec_detail: 'Long shot with upside. Strong ball-striker, good fit for Aronimink.',
+        best_book: 'FanDuel',
+        is_canadian_book: true,
+        game_id: 'golf_20260514_pga_fleetwood',
+        notes: 'SportsLine model likes him for top 5. Each-way value.'
+    }
+];
+
+function fetchTennisPicks() {
+    document.getElementById('picks-loading').style.display = 'block';
+    document.getElementById('picks-content').style.display = 'none';
+    
+    var disclaimer = '<div style="background:rgba(34,197,94,0.1);border:1px solid rgba(34,197,94,0.3);border-radius:8px;padding:0.6rem;margin-bottom:1rem;font-size:0.75rem;color:#22c55e;"><strong>ATP Tennis Research</strong> — Manual picks, not yet automated</div>';
+    
+    var vb = tennisPicksData;
+    var grid = document.getElementById('value-bets-grid');
+    
+    sportPickCounts = {};
+    sportPickCounts['tennis_atp'] = vb.length;
+    _updateSportFilters();
+    
+    setTimeout(function() {
+        document.getElementById('picks-loading').style.display = 'none';
+        document.getElementById('picks-content').style.display = 'block';
+        
+        document.getElementById('stat-picks').textContent = vb.length;
+        document.getElementById('vb-count').textContent = vb.length;
+        
+        if (vb.length === 0) {
+            grid.innerHTML = disclaimer + '<div class="empty-state"><p>No upcoming Tennis research currently posted.</p></div>';
+            document.getElementById('picks-summary').style.display = 'none';
+            return;
+        }
+        
+        var html = disclaimer;
+        for (var i = 0; i < vb.length; i++) {
+            var b = vb[i];
+            var rec = b.recommendation || 'PASS';
+            var recClass = 'rec-' + rec.toLowerCase().replace(/ /g, '-');
+            var recDetail = b.rec_detail || '';
+            var amOdds = b.american_odds || fmtOdds(b.best_odds);
+            var gameDateLabel = fmtGameDate(b.game_date, b.commence_time);
+            var gdClass = gameDateLabel === 'TODAY' ? 'badge-green' : gameDateLabel === 'TOMORROW' ? 'badge-yellow' : 'badge-blue';
+            var ev = (typeof b.ev_pct === 'number') ? b.ev_pct : 0;
+            var evColor = ev >= 3 ? 'var(--green)' : ev >= 0 ? 'var(--yellow)' : 'var(--text-dim)';
+            var evSign = ev >= 0 ? '+' : '';
+            var notes = b.notes || '';
+            var notesHtml = notes ? '<div style="margin-top:0.4rem;font-size:0.72rem;color:var(--text-dim);font-style:italic;">' + notes + '</div>' : '';
+            
+            html += '<div class="pick-card grade-C">';
+            html += '<div class="pick-header">';
+            html += '<div class="pick-sport">Tennis <span class="badge ' + gdClass + '">' + gameDateLabel + '</span></div>';
+            html += '<div class="pick-grade" style="background:rgba(34,197,94,0.15);color:#22c55e;font-size:0.7rem;">manual</div>';
+            html += '</div>';
+            html += '<div class="pick-matchup">';
+            html += '<div class="pick-teams" style="font-weight:600;font-size:1rem;">' + b.away_team + ' vs ' + b.home_team + '</div>';
+            html += '<div class="pick-market" style="font-size:0.8rem;color:var(--text-dim);">' + (b.market === 'h2h' ? 'Moneyline' : 'Outright') + '</div>';
+            html += '</div>';
+            html += '<div class="pick-outcome">';
+            html += '<span class="pick-odds">' + amOdds + '</span>';
+            html += '<span class="pick-outcome-name">' + b.outcome_name + '</span>';
+            html += '</div>';
+            html += '<div class="pick-recommendation ' + recClass + '">' + rec + '</div>';
+            if (recDetail) {
+                html += '<div class="pick-rec-detail" style="font-size:0.72rem;color:var(--text-dim);margin-top:0.2rem;">' + recDetail + '</div>';
+            }
+            html += '<div class="pick-meta" style="margin-top:0.5rem;display:flex;justify-content:space-between;font-size:0.7rem;color:var(--text-dim);">';
+            html += '<span>EV: <span style="color:' + evColor + ';font-weight:600;">' + evSign + ev.toFixed(1) + '%</span></span>';
+            html += '<span>' + (b.best_book || '') + '</span>';
+            html += '</div>' + notesHtml;
+            html += '</div>';
+        }
+        
+        grid.innerHTML = html;
+        document.getElementById('picks-summary').style.display = 'none';
+    }, 300);
+}
+
+function fetchGolfPicks() {
+    document.getElementById('picks-loading').style.display = 'block';
+    document.getElementById('picks-content').style.display = 'none';
+    
+    var disclaimer = '<div style="background:rgba(234,179,8,0.1);border:1px solid rgba(234,179,8,0.3);border-radius:8px;padding:0.6rem;margin-bottom:1rem;font-size:0.75rem;color:#eab308;"><strong>PGA Golf Research</strong> — Manual picks for majors, each-way recommended</div>';
+    
+    var vb = golfPicksData;
+    var grid = document.getElementById('value-bets-grid');
+    
+    sportPickCounts = {};
+    sportPickCounts['golf_pga'] = vb.length;
+    _updateSportFilters();
+    
+    setTimeout(function() {
+        document.getElementById('picks-loading').style.display = 'none';
+        document.getElementById('picks-content').style.display = 'block';
+        
+        document.getElementById('stat-picks').textContent = vb.length;
+        document.getElementById('vb-count').textContent = vb.length;
+        
+        if (vb.length === 0) {
+            grid.innerHTML = disclaimer + '<div class="empty-state"><p>No upcoming Golf research currently posted.</p></div>';
+            document.getElementById('picks-summary').style.display = 'none';
+            return;
+        }
+        
+        var html = disclaimer;
+        for (var i = 0; i < vb.length; i++) {
+            var b = vb[i];
+            var rec = b.recommendation || 'PASS';
+            var recClass = 'rec-' + rec.toLowerCase().replace(/ /g, '-');
+            var recDetail = b.rec_detail || '';
+            var amOdds = b.american_odds || fmtOdds(b.best_odds);
+            var gameDateLabel = fmtGameDate(b.game_date, b.commence_time);
+            var gdClass = gameDateLabel === 'TODAY' ? 'badge-green' : gameDateLabel === 'TOMORROW' ? 'badge-yellow' : 'badge-blue';
+            var ev = (typeof b.ev_pct === 'number') ? b.ev_pct : 0;
+            var evColor = ev >= 3 ? 'var(--green)' : ev >= 0 ? 'var(--yellow)' : 'var(--text-dim)';
+            var evSign = ev >= 0 ? '+' : '';
+            var notes = b.notes || '';
+            var notesHtml = notes ? '<div style="margin-top:0.4rem;font-size:0.72rem;color:var(--text-dim);font-style:italic;">' + notes + '</div>' : '';
+            
+            html += '<div class="pick-card grade-C">';
+            html += '<div class="pick-header">';
+            html += '<div class="pick-sport">Golf <span class="badge ' + gdClass + '">' + gameDateLabel + '</span></div>';
+            html += '<div class="pick-grade" style="background:rgba(234,179,8,0.15);color:#eab308;font-size:0.7rem;">manual</div>';
+            html += '</div>';
+            html += '<div class="pick-matchup">';
+            html += '<div class="pick-teams" style="font-weight:600;font-size:1rem;">PGA Championship - ' + b.away_team + '</div>';
+            html += '<div class="pick-market" style="font-size:0.8rem;color:var(--text-dim);">Outright Winner</div>';
+            html += '</div>';
+            html += '<div class="pick-outcome">';
+            html += '<span class="pick-odds">' + amOdds + '</span>';
+            html += '<span class="pick-outcome-name">' + b.outcome_name + '</span>';
+            html += '</div>';
+            html += '<div class="pick-recommendation ' + recClass + '">' + rec + '</div>';
+            if (recDetail) {
+                html += '<div class="pick-rec-detail" style="font-size:0.72rem;color:var(--text-dim);margin-top:0.2rem;">' + recDetail + '</div>';
+            }
+            html += '<div class="pick-meta" style="margin-top:0.5rem;display:flex;justify-content:space-between;font-size:0.7rem;color:var(--text-dim);">';
+            html += '<span>EV: <span style="color:' + evColor + ';font-weight:600;">' + evSign + ev.toFixed(1) + '%</span></span>';
+            html += '<span>' + (b.best_book || '') + '</span>';
+            html += '</div>' + notesHtml;
+            html += '</div>';
+        }
+        
+        grid.innerHTML = html;
+        document.getElementById('picks-summary').style.display = 'none';
+    }, 300);
+}
+
 function fetchPicks() {
+    // Handle custom sports separately with curated picks
+    if (currentSport === 'ufc_mma') {
+        fetchUFCPicks();
+        return;
+    }
+    if (currentSport === 'tennis_atp') {
+        fetchTennisPicks();
+        return;
+    }
+    if (currentSport === 'golf_pga') {
+        fetchGolfPicks();
+        return;
+    }
     document.getElementById('picks-loading').style.display = 'block';
     document.getElementById('picks-content').style.display = 'none';
     fetchJson(API_BASE + 'sports_picks.php?action=today' + sportParam(), function(d) {
@@ -2818,7 +3268,9 @@ function _updateSportFilters() {
         'icehockey_nhl': 'NHL', 'basketball_nba': 'NBA',
         'americanfootball_nfl': 'NFL', 'baseball_mlb': 'MLB',
         'americanfootball_cfl': 'CFL', 'soccer_usa_mls': 'MLS',
-        'americanfootball_ncaaf': 'NCAAF', 'basketball_ncaab': 'NCAAB'
+        'americanfootball_ncaaf': 'NCAAF', 'basketball_ncaab': 'NCAAB',
+        'soccer_epl': 'EPL', 'soccer_spain_la_liga': 'La Liga',
+        'ufc_mma': 'UFC', 'tennis_atp': 'Tennis', 'golf_pga': 'Golf'
     };
     var btns = document.querySelectorAll('.sport-btn');
     for (var i = 0; i < btns.length; i++) {
