@@ -4,6 +4,8 @@
  * PHP 5.2 compatible.
  */
 
+require_once dirname(__FILE__) . '/sports_value_nhl_goalie_lib.php';
+
 function sports_value_line_key($market, $outcome_point) {
     $m = strtolower($market);
     if ($m === 'h2h') {
@@ -589,6 +591,35 @@ function sports_value_analyze_run($mysqli, $bankroll, $min_ev_pct, $sport_filter
         // lacks Pinnacle. See sports_value_truep_pinnacle / sports_value_devig_shin /
         // sports_value_load_pinnacle_snapshot above.
         $truepPin = sports_value_truep_pinnacle($outList, $nOut, $bucket);
+
+        // NHL goalie overlay (Phase 2): for h2h 2-way buckets where both starters
+        // are confirmed and have GP >= 10, shift the Shin/Jensen home prob by a
+        // capped GSAx/60 delta. Graceful no-op when the JSON feed is missing or
+        // outcome names don't map cleanly to home_team/away_team.
+        // Spec: updates/2026-04-26-nhl-goalie-overlay-wiring-plan.md
+        if ($truepPin !== null && $nOut === 2
+                && strtolower(strval($bucket['market'])) === 'h2h'
+                && strpos(strval($bucket['sport']), 'icehockey_nhl') !== false) {
+            $oc0 = strtolower(strval(isset($outList[0]['outcome_name']) ? $outList[0]['outcome_name'] : ''));
+            $oc1 = strtolower(strval(isset($outList[1]['outcome_name']) ? $outList[1]['outcome_name'] : ''));
+            $homeName = strtolower(strval($bucket['home_team']));
+            $awayName = strtolower(strval($bucket['away_team']));
+            $homeIdx = -1;
+            if ($oc0 === $homeName && $oc1 === $awayName) {
+                $homeIdx = 0;
+            } else if ($oc0 === $awayName && $oc1 === $homeName) {
+                $homeIdx = 1;
+            }
+            if ($homeIdx >= 0) {
+                $awayIdx = 1 - $homeIdx;
+                $pHome = floatval($truepPin[$homeIdx]);
+                $ov = sports_value_nhl_goalie_apply_overlay($pHome, $bucket);
+                if (isset($ov[2]) && $ov[2]) {
+                    $truepPin[$homeIdx] = floatval($ov[0]);
+                    $truepPin[$awayIdx] = 1.0 - floatval($ov[0]);
+                }
+            }
+        }
 
         $consImp = array();
         for ($oi = 0; $oi < $nOut; $oi++) {

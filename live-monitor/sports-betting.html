@@ -1415,6 +1415,17 @@ function fmtOdds(v) {
     if (v >= 2.0) return '+' + Math.round((v - 1) * 100);
     return '-' + Math.round(100 / (v - 1));
 }
+function renderGoalieBadge(b) {
+    if (!b || !b.goalie_overlay_applied) return '';
+    var shift = (b.goalie_shift_pp != null) ? parseFloat(b.goalie_shift_pp) : 0;
+    var sign = shift >= 0 ? '+' : '';
+    var shiftStr = sign + shift.toFixed(1) + ' pp';
+    var hg = b.goalie_home_name || 'home goalie';
+    var ag = b.goalie_away_name || 'away goalie';
+    var delta = (b.goalie_gsax_delta != null) ? parseFloat(b.goalie_gsax_delta).toFixed(2) : '0.00';
+    var title = ('Goalie shift: ' + shiftStr + ' · ' + hg + ' · ' + ag + ' · GSAx/60 delta ' + delta).replace(/"/g, '&quot;');
+    return '<span class="badge" style="background:rgba(139,92,246,0.18);color:#c4b5fd;border:1px solid rgba(139,92,246,0.4)" title="' + title + '">G ' + shiftStr + '</span>';
+}
 function renderPmBadge(b) {
     if (!b || !b.prediction_market_source) return '';
     var pmConfPct = (b.prediction_market_confidence != null) ? Math.round(parseFloat(b.prediction_market_confidence) * 100) : 0;
@@ -1672,6 +1683,7 @@ function fetchPicks() {
                 + '<span class="rec-badge ' + recClass + '" title="' + (recDetail || '').replace(/"/g, "&quot;") + '">' + rec + '</span>'
                 + '<span class="badge badge-green">+EV ' + fmtPct(b.ev_pct) + '</span>'
                 + renderPmBadge(b)
+                + renderGoalieBadge(b)
                 + '</div>'
                 + (recDetail ? '<div style="font-size:0.75rem;color:var(--text-dim);margin-top:0.3rem">' + recDetail + ((rec === 'STRONG TAKE' || rec === 'TAKE') ? '<span style="color:var(--yellow);font-size:0.68rem;margin-left:0.4rem">&#9888; Paper simulation only. Never bet money you can\'t afford to lose.</span>' : '') + '</div>' : '');
 
