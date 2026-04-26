@@ -371,6 +371,27 @@
         .empty-state { text-align: center; padding: 3rem; color: var(--text-dim); }
         .empty-state p { font-size: 1.1rem; margin-bottom: 0.5rem; }
         .loading { text-align: center; padding: 2rem; color: var(--text-dim); }
+
+        /* Finished-bet filter */
+        body:not(.show-finished) .pick-card-enhanced[data-finished="1"] { display: none; }
+        .finished-filter-bar {
+            display: flex; align-items: center; gap: 0.6rem;
+            padding: 0.5rem 0.7rem; margin: 0.4rem 0 0.8rem;
+            background: rgba(255,255,255,0.03); border-radius: 6px;
+            font-size: 0.85rem; color: var(--text-dim);
+        }
+        .finished-toggle-btn {
+            background: var(--blue, #3b82f6); color: #fff; border: 0;
+            padding: 0.35rem 0.7rem; border-radius: 4px; font-size: 0.8rem;
+            cursor: pointer;
+        }
+        .finished-toggle-btn[aria-pressed="true"] { background: #444; }
+        .badge-finished { background: #555; color: #fff; }
+        .badge-finished.result-won  { background: #16a34a; }
+        .badge-finished.result-lost { background: #dc2626; }
+        .badge-finished.result-push { background: #ca8a04; }
+        .badge-finished.result-void { background: #6b7280; }
+
         @media (max-width: 768px) {
             .header h1 { font-size: 1.5rem; }
             .stats-grid { grid-template-columns: repeat(3, 1fr); }
@@ -512,6 +533,10 @@
                     <span>Takes: <strong style="color:var(--blue)" id="sum-takes">0</strong></span>
                     <span>Waits: <strong class="text-yellow" id="sum-waits">0</strong></span>
                     <span>Avg Win Prob: <strong id="sum-winprob">--%</strong></span>
+                </div>
+                <div class="finished-filter-bar" id="finished-filter-bar" style="display:none;">
+                    <button type="button" class="finished-toggle-btn" id="finished-toggle-btn" aria-pressed="false" onclick="toggleShowFinished()">Show finished bets</button>
+                    <span id="finished-filter-count">0 finished hidden</span>
                 </div>
                 <div class="picks-grid" id="value-bets-grid"></div>
                 <h3 class="section-title">Line Shopping Opportunities</h3>
@@ -1483,7 +1508,11 @@ function fetchPicks() {
         if (!d.ok) { document.getElementById('value-bets-grid').innerHTML = '<div class="empty-state"><p>Failed to load picks</p></div>'; return; }
         if (d.last_updated) document.getElementById('last-refresh').textContent = fmtTime(d.last_updated);
         if (d.generated_at) document.getElementById('last-refresh').textContent = d.generated_at.length > 10 ? fmtTime(d.generated_at) : d.generated_at;
-        document.getElementById('stat-picks').textContent = d.value_bet_count || 0;
+        var _vb_all = d.value_bets || [];
+        var _vb_finished = 0;
+        for (var _fi = 0; _fi < _vb_all.length; _fi++) { if (_vb_all[_fi].is_finished) _vb_finished++; }
+        var _vb_active = (d.value_bet_count || 0) - _vb_finished;
+        document.getElementById('stat-picks').textContent = _vb_active + (_vb_finished ? ' (+' + _vb_finished + ' finished)' : '');
         document.getElementById('vb-count').textContent = d.value_bet_count || 0;
         if (d.summary) document.getElementById('stat-avg-ev').textContent = 'Avg EV: ' + fmtPct(d.summary.avg_ev_pct || 0);
 
@@ -1545,6 +1574,11 @@ function fetchPicks() {
 
             var gameDateLabel = fmtGameDate(b.game_date, b.commence_time);
             var gdClass = gameDateLabel === 'TODAY' ? 'badge-green' : gameDateLabel === 'TOMORROW' ? 'badge-yellow' : 'badge-blue';
+            var isFinished = !!b.is_finished;
+            var resultRaw = (b.result || '').toString().toLowerCase();
+            var resultClass = (resultRaw === 'won' || resultRaw === 'lost' || resultRaw === 'push' || resultRaw === 'void') ? ('result-' + resultRaw) : '';
+            var finishedLabel = resultRaw ? ('FINISHED · ' + resultRaw.toUpperCase()) : 'FINISHED';
+            var finishedPill = isFinished ? ('<span class="badge badge-finished ' + resultClass + '" title="Game finished — outcome: ' + (resultRaw ? resultRaw.toUpperCase() : 'pending grade') + '" style="margin-left:0.4rem">' + finishedLabel + '</span>') : '';
 
             // Build team ranking HTML
             var rankHtml = '';
@@ -1561,10 +1595,10 @@ function fetchPicks() {
                 rankHtml += '</div>';
             }
 
-            html += '<div class="pick-card-enhanced ' + borderGrade + '">'
+            html += '<div class="pick-card-enhanced ' + borderGrade + '"' + (isFinished ? ' data-finished="1"' : '') + '>'
                 + '<div class="pick-top-row">'
                 +   '<div class="pick-main-col">'
-                +     '<div class="pick-header"><span class="pick-sport">' + (b.sport_short || b.sport) + ' &bull; ' + marketDisplay + '</span><span class="pick-time"><span class="badge ' + gdClass + '" style="margin-right:0.4rem">' + gameDateLabel + '</span>' + fmtTime(b.commence_time) + '</span></div>'
+                +     '<div class="pick-header"><span class="pick-sport">' + (b.sport_short || b.sport) + ' &bull; ' + marketDisplay + '</span><span class="pick-time"><span class="badge ' + gdClass + '" style="margin-right:0.4rem">' + gameDateLabel + '</span>' + fmtTime(b.commence_time) + finishedPill + '</span></div>'
                 +     '<div class="pick-teams">' + (b.away_team||'') + ' @ ' + (b.home_team||'') + '</div>'
                 +     rankHtml
                 +   '</div>'
@@ -1601,6 +1635,7 @@ function fetchPicks() {
             html += '</div>';
         }
         grid.innerHTML = html;
+        _updateFinishedFilterBar(vb);
 
         var shops = d.line_shops || [];
         var shopEl = document.getElementById('line-shop-content');
@@ -2347,6 +2382,44 @@ function _renderDayPicksTable() {
 }
 
 // Update sport filter buttons — grey out sports with no picks
+function _updateFinishedFilterBar(vb) {
+    var bar = document.getElementById('finished-filter-bar');
+    var countEl = document.getElementById('finished-filter-count');
+    var btn = document.getElementById('finished-toggle-btn');
+    if (!bar || !countEl || !btn) return;
+    var n = 0;
+    for (var i = 0; i < (vb || []).length; i++) { if (vb[i].is_finished) n++; }
+    if (n === 0) { bar.style.display = 'none'; return; }
+    bar.style.display = 'flex';
+    var showing = document.body.classList.contains('show-finished');
+    btn.setAttribute('aria-pressed', showing ? 'true' : 'false');
+    btn.textContent = showing ? 'Hide finished bets' : 'Show finished bets';
+    countEl.textContent = showing ? (n + ' finished shown') : (n + ' finished hidden');
+}
+
+function toggleShowFinished() {
+    var on = document.body.classList.toggle('show-finished');
+    try { localStorage.setItem('sportsbet.showFinished', on ? '1' : '0'); } catch (e) {}
+    var btn = document.getElementById('finished-toggle-btn');
+    var countEl = document.getElementById('finished-filter-count');
+    if (btn) {
+        btn.setAttribute('aria-pressed', on ? 'true' : 'false');
+        btn.textContent = on ? 'Hide finished bets' : 'Show finished bets';
+    }
+    if (countEl) {
+        var n = document.querySelectorAll('#value-bets-grid .pick-card-enhanced[data-finished="1"]').length;
+        countEl.textContent = on ? (n + ' finished shown') : (n + ' finished hidden');
+    }
+}
+
+(function _initFinishedToggle() {
+    try {
+        if (localStorage.getItem('sportsbet.showFinished') === '1') {
+            document.body.classList.add('show-finished');
+        }
+    } catch (e) {}
+})();
+
 function _updateSportFilters() {
     var sportKeyMap = {
         'icehockey_nhl': 'NHL', 'basketball_nba': 'NBA',
