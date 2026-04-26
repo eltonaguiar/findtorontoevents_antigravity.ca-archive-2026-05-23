@@ -1658,9 +1658,17 @@ function fetchPicks() {
             var gdClass = gameDateLabel === 'TODAY' ? 'badge-green' : gameDateLabel === 'TOMORROW' ? 'badge-yellow' : 'badge-blue';
             var isFinished = !!b.is_finished;
             var resultRaw = (b.result || '').toString().toLowerCase();
-            var resultClass = (resultRaw === 'won' || resultRaw === 'lost' || resultRaw === 'push' || resultRaw === 'void') ? ('result-' + resultRaw) : '';
-            var finishedLabel = resultRaw ? ('FINISHED · ' + resultRaw.toUpperCase()) : 'FINISHED';
-            var finishedPill = isFinished ? ('<span class="badge badge-finished ' + resultClass + '" title="Game finished — outcome: ' + (resultRaw ? resultRaw.toUpperCase() : 'pending grade') + '" style="margin-left:0.4rem">' + finishedLabel + '</span>') : '';
+            var hasGrade = (resultRaw === 'won' || resultRaw === 'lost' || resultRaw === 'push' || resultRaw === 'void');
+            var resultClass = hasGrade ? ('result-' + resultRaw) : '';
+            // Disambiguate: is_finished=true is the FILTER signal (hide from
+            // active list), but if no result is graded yet (game in OT, scrape
+            // not run), label "AWAITING GRADE" in amber, not "FINISHED" with
+            // no W/L color. DeepSeek consult 2026-04-26 caught 3 live rows
+            // showing FINISHED + result=null mid-session.
+            var finishedLabel = hasGrade ? ('FINISHED · ' + resultRaw.toUpperCase()) : 'AWAITING GRADE';
+            var pillExtraStyle = hasGrade ? '' : 'background:rgba(234,179,8,0.18);color:#eab308;border:1px solid rgba(234,179,8,0.4);';
+            var pillTitle = hasGrade ? ('Game finished — outcome: ' + resultRaw.toUpperCase()) : 'Game past start time but result not yet graded (auto-settle still pending or game in OT). Will update once /sports_bets.php?action=settle_by_scores runs.';
+            var finishedPill = isFinished ? ('<span class="badge badge-finished ' + resultClass + '" title="' + pillTitle + '" style="margin-left:0.4rem;' + pillExtraStyle + '">' + finishedLabel + '</span>') : '';
 
             // Build team ranking HTML
             var rankHtml = '';
