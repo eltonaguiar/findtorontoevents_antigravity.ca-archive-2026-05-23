@@ -62,7 +62,18 @@ SPORTS_FILES=(
   "live-monitor/api/sports_ml.php"
   "live-monitor/api/db_config.php"
   "config/auto_place_policy.json"
+  "updates/index.html"
 )
+
+# Also auto-include any updates/*.md or updates/*.html newer than 7 days that
+# git is tracking. Catches the "wrote a new dated update doc, forgot to FTP it"
+# gap that hit us right after the next-steps roadmap merged.
+if [ -d updates ]; then
+  while IFS= read -r f; do
+    [ -n "$f" ] && SPORTS_FILES+=("$f")
+  done < <(find updates -maxdepth 1 -mtime -7 \( -name '*.md' -o -name '*.html' \) -type f 2>/dev/null \
+            | xargs -r -I{} sh -c 'git ls-files --error-unmatch "{}" >/dev/null 2>&1 && echo "{}"')
+fi
 
 # --- Pre-deploy smoke (skip with --force) -----------------------------------
 if [ "$FORCE" -eq 0 ]; then
