@@ -601,11 +601,16 @@
         </div>
 
         <div class="tab-panel" id="tab-performance">
+            <div class="chart-container" id="clv-trend-container" style="display:none;">
+                <h3 id="clv-trend-title">CLV trend (12 weeks)</h3>
+                <canvas id="clv-trend-chart" height="220"></canvas>
+            </div>
             <div class="chart-container">
                 <h3>Bankroll Growth</h3>
                 <canvas id="bankroll-chart" height="250"></canvas>
             </div>
             <div id="perf-tables"></div>
+            <div id="gate-evidence-panel"></div>
         </div>
 
         <div class="tab-panel" id="tab-history">
@@ -1354,6 +1359,7 @@
 var API_BASE = '/live-monitor/api/';
 var currentSport = 'all';
 var bankrollChart = null;
+var clvTrendChart = null;
 var mktLabel = {h2h:'Moneyline',spreads:'Spread',totals:'Total'};
 var sportPickCounts = {};
 
@@ -2112,6 +2118,141 @@ function _renderBetsTable() {
     document.getElementById('bets-content').innerHTML = html;
 }
 
+function renderClvTrend() {
+    var container = document.getElementById('clv-trend-container');
+    if (!container) return;
+    fetchJson(API_BASE + 'sports_ml.php?action=clv', function(c) {
+        if (!c || !c.ok || !c.clv) { container.style.display = 'none'; return; }
+        var trend = c.clv.clv_weekly_trend || [];
+        if (!trend.length || typeof Chart === 'undefined') { container.style.display = 'none'; return; }
+        container.style.display = '';
+        var labels = [], avg = [], pos = [];
+        for (var i = 0; i < trend.length; i++) {
+            labels.push(trend[i].week_start);
+            avg.push(trend[i].avg_clv_pct != null ? parseFloat(trend[i].avg_clv_pct) : null);
+            pos.push(trend[i].positive_clv_pct != null ? parseFloat(trend[i].positive_clv_pct) : null);
+        }
+        // 12-week delta = last - first (using avg_clv_pct)
+        var firstAvg = null, lastAvg = null;
+        for (var j = 0; j < avg.length; j++) { if (avg[j] != null) { if (firstAvg == null) firstAvg = avg[j]; lastAvg = avg[j]; } }
+        var deltaTxt = '';
+        if (firstAvg != null && lastAvg != null) {
+            var dlt = lastAvg - firstAvg;
+            var sign = dlt >= 0 ? '+' : '';
+            deltaTxt = ' &middot; 12wk &Delta; avg CLV ' + sign + dlt.toFixed(2) + 'pp';
+        }
+        var titleEl = document.getElementById('clv-trend-title');
+        if (titleEl) {
+            titleEl.innerHTML = 'CLV trend (12 weeks) <span style="font-size:0.8rem;color:#8888aa;font-weight:400;">'
+                + '&middot; current avg CLV ' + (c.clv.avg_clv_pct != null ? c.clv.avg_clv_pct : '--') + '%'
+                + ' &middot; positive ' + (c.clv.positive_clv_pct != null ? c.clv.positive_clv_pct : '--') + '%'
+                + deltaTxt + '</span>';
+        }
+        if (clvTrendChart) clvTrendChart.destroy();
+        var ctx = document.getElementById('clv-trend-chart').getContext('2d');
+        clvTrendChart = new Chart(ctx, {
+            type: 'line',
+            data: { labels: labels, datasets: [
+                { label: 'Avg CLV %', data: avg, borderColor: '#22c55e', backgroundColor: 'rgba(34,197,94,0.1)', fill: false, tension: 0.3, pointRadius: 3, yAxisID: 'y' },
+                { label: 'Positive CLV %', data: pos, borderColor: '#3b82f6', backgroundColor: 'rgba(59,130,246,0.1)', fill: false, tension: 0.3, pointRadius: 3, yAxisID: 'y1' }
+            ] },
+            options: {
+                responsive: true,
+                plugins: { legend: { labels: { color: '#e0e0f0' } } },
+                scales: {
+                    x: { ticks: { color: '#8888aa' }, grid: { color: 'rgba(42,42,74,0.5)' } },
+                    y: { position: 'left', ticks: { color: '#22c55e', callback: function(v) { return v + '%'; } }, grid: { color: 'rgba(42,42,74,0.5)' }, title: { display: true, text: 'Avg CLV %', color: '#22c55e' } },
+                    y1: { position: 'right', ticks: { color: '#3b82f6', callback: function(v) { return v + '%'; } }, grid: { drawOnChartArea: false }, title: { display: true, text: 'Positive CLV %', color: '#3b82f6' } }
+                }
+            }
+        });
+    });
+}
+
+function renderGateEvidencePanel(rows) {
+    var el = document.getElementById('gate-evidence-panel');
+    if (!el) return;
+    if (!rows || rows.length === 0) { el.innerHTML = ''; return; }
+    var bySport = {}, sportOrder = [];
+    for (var i = 0; i < rows.length; i++) {
+        var r = rows[i];
+        var sp = r.sport_short || r.sport || 'UNK';
+        if (!bySport[sp]) { bySport[sp] = []; sportOrder.push(sp); }
+        bySport[sp].push(r);
+    }
+    var items = [];
+    for (var s = 0; s < sportOrder.length; s++) {
+        var sp2 = sportOrder[s];
+        var tiers = bySport[sp2];
+        var totalBets = 0;
+        var byTier = {};
+        for (var t = 0; t < tiers.length; t++) {
+            totalBets += parseInt(tiers[t].bets || 0, 10);
+            byTier[tiers[t].tier] = tiers[t];
+        }
+        if (totalBets < 3) continue;
+        var eligible = [];
+        for (var t2 = 0; t2 < tiers.length; t2++) {
+            if (parseInt(tiers[t2].settled_directional || 0, 10) >= 3) eligible.push(tiers[t2]);
+        }
+        if (eligible.length === 0) continue;
+        var best = eligible[0];
+        for (var k = 1; k < eligible.length; k++) {
+            if (parseFloat(eligible[k].roi || 0) > parseFloat(best.roi || 0)) best = eligible[k];
+        }
+        var bestRoi = parseFloat(best.roi || 0);
+        var rec = '', color = '#eab308', emoji = 'RAISE';
+        var allNeg = true;
+        for (var k2 = 0; k2 < eligible.length; k2++) {
+            if (parseFloat(eligible[k2].roi || 0) >= 0) { allNeg = false; break; }
+        }
+        if (allNeg) {
+            rec = 'every tier negative -> recommend PAUSE auto-place';
+            color = '#ef4444'; emoji = 'PAUSE';
+        } else {
+            var st = byTier['STRONG TAKE'];
+            var stEligible = st && parseInt(st.settled_directional || 0, 10) >= 3;
+            var stRoi = stEligible ? parseFloat(st.roi || 0) : null;
+            if (best.tier === 'STRONG TAKE') {
+                rec = 'recommend EV >= 8% (STRONG TAKE band)';
+                color = '#22c55e'; emoji = 'CONTINUE';
+            } else if (best.tier === 'TAKE' && stEligible && stRoi < 0) {
+                rec = 'recommend TAKE-only (5-8% EV band)';
+                color = '#eab308'; emoji = 'NARROW';
+            } else {
+                rec = 'recommend EV >= 5%';
+                color = '#eab308'; emoji = 'RAISE';
+            }
+        }
+        var bestRoiTxt = (bestRoi >= 0 ? '+' : '') + bestRoi.toFixed(0) + '%';
+        items.push({
+            sport: sp2,
+            tier: best.tier,
+            roiTxt: bestRoiTxt,
+            n: parseInt(best.settled_directional || 0, 10),
+            rec: rec,
+            color: color,
+            emoji: emoji
+        });
+    }
+    if (items.length === 0) { el.innerHTML = ''; return; }
+    var h = '<h3 class="section-title" style="margin-top:1.5rem">Auto-place gate evidence (settled-directional only)</h3>';
+    h += '<div style="background:rgba(245,158,11,0.08);border-left:3px solid #f59e0b;padding:0.5rem 0.7rem;border-radius:4px;margin-bottom:0.6rem;font-size:0.78rem;color:#e0e0f0;">'
+        + '<strong>Caveat:</strong> Sample sizes are small (n=1-10). Wilson 95% CI is wide. Treat as a prior, not a hard rule. Re-evaluate weekly.'
+        + '</div>';
+    h += '<div style="display:flex;flex-direction:column;gap:0.4rem;">';
+    for (var ii = 0; ii < items.length; ii++) {
+        var it = items[ii];
+        h += '<div style="border-left:4px solid ' + it.color + ';background:rgba(42,42,74,0.4);padding:0.5rem 0.7rem;border-radius:4px;font-size:0.85rem;">'
+            + '<span style="background:' + it.color + ';color:#0c0c1d;padding:0.1rem 0.4rem;border-radius:3px;font-size:0.7rem;font-weight:700;margin-right:0.5rem;">' + it.emoji + '</span>'
+            + '<strong>' + it.sport + ':</strong> '
+            + 'best tier <strong>' + it.tier + '</strong> ROI <strong>' + it.roiTxt + '</strong> (n=' + it.n + ') &rarr; ' + it.rec
+            + '</div>';
+    }
+    h += '</div>';
+    el.innerHTML = h;
+}
+
 function fetchPerformance() {
     fetchJson(API_BASE + 'sports_bets.php?action=dashboard', function(d) {
         if (!d.ok) return;
@@ -2224,7 +2365,9 @@ function fetchPerformance() {
             tablesHtml += '</table>';
         }
         document.getElementById('perf-tables').innerHTML = tablesHtml || '<div class="empty-state"><p>No performance data yet</p></div>';
+        renderGateEvidencePanel(d.by_recommendation_sport || []);
     });
+    renderClvTrend();
     fetchJson(API_BASE + 'sports_picks.php?action=performance', function(d) {
         if (!d.ok) return;
         var html = document.getElementById('perf-tables').innerHTML;
