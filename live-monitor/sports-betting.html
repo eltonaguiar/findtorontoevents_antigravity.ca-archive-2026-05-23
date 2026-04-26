@@ -1410,6 +1410,21 @@ function filterSport(sport) {
 
 function fmtUsd(v) { return '$' + parseFloat(v).toLocaleString('en-US', {minimumFractionDigits: 2, maximumFractionDigits: 2}); }
 function fmtPct(v) { return parseFloat(v).toFixed(1) + '%'; }
+// Wilson 95% binomial CI for win rate. Returns {low, high} as percentages
+// (0-100), or null when n<1. Use this to gate confidence on tier x sport
+// cells with small samples — at n=3 the CI is ~30pp wide, which makes the
+// "do not over-trust" caveat blindingly obvious.
+function wilsonCi95(wins, losses) {
+    var n = wins + losses;
+    if (n < 1) return null;
+    var p = wins / n;
+    var z = 1.959964;  // 95% normal quantile
+    var z2 = z * z;
+    var denom = 1.0 + z2 / n;
+    var center = (p + z2 / (2.0 * n)) / denom;
+    var margin = (z * Math.sqrt(p * (1 - p) / n + z2 / (4.0 * n * n))) / denom;
+    return { low: Math.max(0, (center - margin)) * 100, high: Math.min(1, (center + margin)) * 100 };
+}
 function fmtOdds(v) {
     v = parseFloat(v);
     if (v >= 2.0) return '+' + Math.round((v - 1) * 100);
@@ -2325,7 +2340,19 @@ function fetchPerformance() {
                         }
                         var pc = roi >= 0 ? 'text-green' : 'text-red';
                         var smallTag = dn < 5 ? ' <span class="text-dim" style="font-size:0.7rem;">(small n)</span>' : '';
-                        tablesHtml += '<td style="' + bg + '"><span class="' + pc + '">' + (roi >= 0 ? '+' : '') + roi.toFixed(1) + '%</span><br><span class="text-dim" style="font-size:0.7rem;">n=' + dn + ' (' + cell.bets + ')' + smallTag + '</span></td>';
+                        // Wilson 95% CI on the WIN RATE — surfaces small-sample
+                        // uncertainty even when ROI looks dramatic. A cell at
+                        // +164% ROI / 100% WR / n=3 has a Wilson CI of 30-100%,
+                        // which makes the "don't scale up yet" point obvious.
+                        var ciStr = '';
+                        if (cell.wins != null && cell.losses != null) {
+                            var ci = wilsonCi95(cell.wins, cell.losses);
+                            if (ci) {
+                                var wr = (cell.wins + cell.losses > 0) ? (cell.wins / (cell.wins + cell.losses)) * 100 : 0;
+                                ciStr = '<br><span class="text-dim" style="font-size:0.65rem;" title="Wilson 95% CI on win rate. Tighter band = more reliable.">WR ' + wr.toFixed(0) + '% [' + ci.low.toFixed(0) + '-' + ci.high.toFixed(0) + ']</span>';
+                            }
+                        }
+                        tablesHtml += '<td style="' + bg + '"><span class="' + pc + '">' + (roi >= 0 ? '+' : '') + roi.toFixed(1) + '%</span><br><span class="text-dim" style="font-size:0.7rem;">n=' + dn + ' (' + cell.bets + ')' + smallTag + '</span>' + ciStr + '</td>';
                     }
                 }
                 tablesHtml += '</tr>';
