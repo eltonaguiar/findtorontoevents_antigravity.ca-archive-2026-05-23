@@ -106,3 +106,50 @@ sports_picks.php?action=today
 2. Implement against the v2 plan on this branch (`feat/pinnacle-shin-devig` → may rename).
 3. Open the PR with consult outputs linked in the body.
 4. Do **not** merge until at least one human reviewer has approved.
+
+---
+
+## v2 Plan — synthesis from AI peer review (2026-04-26)
+
+Consultations completed (real responses, see `reports/`):
+- **DeepSeek `deepseek-chat`** — comprehensive 8-point review.
+- **Cerebras `gpt-oss-120b`** — table-format verdicts, very actionable.
+- **Cerebras `llama3.1-8b`** — high-level concerns only, low signal.
+- **xAI `grok-3-latest`** — DROPPED. Hallucinated synthesis of Cerebras+DeepSeek before either had returned. Treat as untrustworthy peer.
+
+### Consensus changes from v1 → v2
+
+| # | Item | v1 plan | v2 plan (consensus) | Source |
+|---|---|---|---|---|
+| 1 | **HCA** | 3.5pp single scalar | **Round-aware: 3.0pp first round, 3.5pp later rounds**. Config constant. Log actual HCA per series for v3 calibration. | DeepSeek (3.0pp NBA playoffs <reg season) + Cerebras (round-aware) |
+| 2 | **Length markets** | Deferred v2 | **Confirmed deferred.** Comment out the `series_length` emission block, keep code path. Re-enable only after ≥60 settled winner bets show Wilson lower bound > 50%. | Both peers strongly concur |
+| 3 | **`p` source** | TBD | **Post-Shin Pinnacle `$p` primary, Jensen fallback. No blending.** Pass `$p_source` through for later cohort analysis. | Both peers strongly concur |
+| 4 | **Auto-place gate** | TBD (default 1.5%) | **EV ≥ 4% for series-winner bets.** Cap volume at 2% bankroll on series bets. Tiered: <2% ignore, 2–4% manual review, ≥4% auto-place. Lower to 3% only after 30+ settled bets show >55% WR. | DeepSeek (4%) + Cerebras (3%) — go with the more conservative 4% for unvalidated model |
+| 5 | **Staleness guards** | 15-min cache + commence_time check | **Add (a) 12h sanity-check warn + skip in `nba_series_pricer.py` (Cerebras), (b) 24h hard-disable cache check in `sports_value_nba_series_lib.php` (DeepSeek), (c) monitoring counter `nba_series_pricer_success_total` / `..._failure_total`.** | Both peers; orthogonal protections |
+| 6 | **DB seeding** | Manual | **Manual seed v1 + auto-update after `settle_by_scores`** (DeepSeek). Ship with one nightly cron that joins settled rows back into `nba_series_state.current_*_wins`. | Both peers |
+| 7 | **Schema** | n/a | **Add `series_id` column to events table** (nullable INT, FK to `nba_series_state`). Populate manually alongside seed. | DeepSeek; missing from v1 |
+| 8 | **Timing** | Daily 6:30 AM cron | **Add second cron run immediately after the last game of the night** (event-driven, triggered by `settle_by_scores`). The 6:30 AM run misses the peak zig-zag window. | DeepSeek; high-EV finding |
+| 9 | **Edge-case unit tests** | n/a | **Add tests** for 3-0, 3-3, 0-3 series states. Sim should naturally handle but verify. | DeepSeek |
+| 10 | **Wire-Up Rule** | Satisfied via `sports_value_nba_series_lib.php` → analyzer | **Confirmed OK.** No change. | Cerebras |
+
+### Items NOT changed from v1
+
+- File targets (same 4 files + 1 new DB table — adding `series_id` column to existing `lm_sports_odds`/events table is +1 small migration)
+- Validation phases (pre-wire self-test → soak → 60-bet decision)
+- Out-of-scope list (per-game `p` adjustments, live in-game pricing, length markets, spread/totals, other sports)
+
+### Items rejected from peer feedback
+
+- **DeepSeek's blended `p` proposal** (70% Pinnacle / 30% Jensen): rejected by both me and Cerebras for the same reason — adds hidden weighting that's hard to audit, no evidence of Pinnacle bias in playoff context worth correcting for.
+- **Cerebras llama3.1-8b's "more advanced time-series for `p`"**: out of scope for v1; per-game `p` adjustment is explicitly v2 work.
+- **xAI's recommendation to set EV at 3.5%**: dropping the entire xAI consult since it was hallucinated.
+
+### Pre-implementation gate
+
+Before wiring code, the operator should confirm:
+
+1. PR #401 (Pinnacle Shin) is **merged and the cron is running** so post-Shin `p` is the live value the series sim will consume.
+2. CLV trend after Shin (4 weeks of data) — does `avg_clv_pct` move from −1.22% toward 0? If it gets worse, do not proceed with series sim until root cause is understood.
+3. The schema change (`series_id` column) is approved.
+
+If any of these are blocked, hold the series-sim wire-up. The plan is reversible — `nba_series_state` empty disables all emissions.
