@@ -257,6 +257,19 @@ function sports_action_edge_policy_audit($mysqli) {
     ));
 }
 
+function sports_pm_score_nudge($pmConf, $pmVol) {
+    if ($pmConf >= 0.70 && $pmVol >= 100000.0) {
+        return 6;
+    }
+    if ($pmConf >= 0.65 && $pmVol >= 25000.0) {
+        return 4;
+    }
+    if ($pmConf >= 0.60 && $pmVol >= 5000.0) {
+        return 2;
+    }
+    return 0;
+}
+
 function sports_action_today($mysqli) {
     $sport = isset($_GET['sport']) ? $_GET['sport'] : 'all';
     $pmSignals = sports_pm_load_signals();
@@ -367,6 +380,16 @@ function sports_action_today($mysqli) {
                 $vb['prediction_market_volume_usd'] = round($pmVol, 2);
                 $vb['prediction_market_hint'] = isset($pm['question']) ? $pm['question'] : '';
                 $vb['rating_reasons'][] = 'Prediction market confirmation: conf ' . round($pmConf * 100.0, 1) . '%, vol $' . round($pmVol, 0);
+
+                // Additive composite-score nudge when a high-quality PM market
+                // confirms the side. Caps at +6 pts; EV%, grade, recommendation
+                // and Kelly are unchanged. A liquid (>= $25k) and confident
+                // (>= 0.65) market is treated as an independent signal channel.
+                $pmNudge = sports_pm_score_nudge($pmConf, $pmVol);
+                if ($pmNudge > 0) {
+                    $vb['composite_score'] = min(100, intval($vb['composite_score']) + $pmNudge);
+                    $vb['prediction_market_score_boost'] = $pmNudge;
+                }
             }
             $value_bets[] = $vb;
 
@@ -500,6 +523,12 @@ function sports_action_today($mysqli) {
                         $value_bets[$lastIdx]['prediction_market_volume_usd'] = round($pmVol2, 2);
                         $value_bets[$lastIdx]['prediction_market_hint'] = isset($pm2['question']) ? $pm2['question'] : '';
                         $value_bets[$lastIdx]['rating_reasons'][] = 'Prediction market confirmation: conf ' . round($pmConf2 * 100.0, 1) . '%, vol $' . round($pmVol2, 0);
+
+                        $pmNudge2 = sports_pm_score_nudge($pmConf2, $pmVol2);
+                        if ($pmNudge2 > 0) {
+                            $value_bets[$lastIdx]['composite_score'] = min(100, intval($value_bets[$lastIdx]['composite_score']) + $pmNudge2);
+                            $value_bets[$lastIdx]['prediction_market_score_boost'] = $pmNudge2;
+                        }
                     }
                 }
             }

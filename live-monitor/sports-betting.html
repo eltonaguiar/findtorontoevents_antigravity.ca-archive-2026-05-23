@@ -1409,6 +1409,16 @@ function fmtOdds(v) {
     if (v >= 2.0) return '+' + Math.round((v - 1) * 100);
     return '-' + Math.round(100 / (v - 1));
 }
+function renderPmBadge(b) {
+    if (!b || !b.prediction_market_source) return '';
+    var pmConfPct = (b.prediction_market_confidence != null) ? Math.round(parseFloat(b.prediction_market_confidence) * 100) : 0;
+    var pmVolUsd = (b.prediction_market_volume_usd != null) ? Math.round(parseFloat(b.prediction_market_volume_usd)) : 0;
+    var src = b.prediction_market_source || 'polymarket';
+    var boostStr = b.prediction_market_score_boost ? ' Composite +' + b.prediction_market_score_boost + '.' : '';
+    var hintStr = b.prediction_market_hint ? ' Market: ' + b.prediction_market_hint : '';
+    var title = ('Prediction market (' + src + ') confirms this side: ' + pmConfPct + '% confidence at $' + pmVolUsd.toLocaleString() + ' volume.' + boostStr + hintStr).replace(/"/g, '&quot;');
+    return '<span class="badge" style="background:rgba(168,85,247,0.18);color:#c4b5fd;border:1px solid rgba(168,85,247,0.35)" title="' + title + '">PM &#10003; ' + pmConfPct + '%</span>';
+}
 function _toEST(d) {
     return new Date(d.toLocaleString('en-US', {timeZone: 'America/New_York'}));
 }
@@ -1655,6 +1665,7 @@ function fetchPicks() {
                 + '<span class="pick-bet-amount"><span class="bet-label">Bet&nbsp;</span>' + fmtUsd(b.kelly_bet||0) + '</span>'
                 + '<span class="rec-badge ' + recClass + '" title="' + (recDetail || '').replace(/"/g, "&quot;") + '">' + rec + '</span>'
                 + '<span class="badge badge-green">+EV ' + fmtPct(b.ev_pct) + '</span>'
+                + renderPmBadge(b)
                 + '</div>'
                 + (recDetail ? '<div style="font-size:0.75rem;color:var(--text-dim);margin-top:0.3rem">' + recDetail + ((rec === 'STRONG TAKE' || rec === 'TAKE') ? '<span style="color:var(--yellow);font-size:0.68rem;margin-left:0.4rem">&#9888; Paper simulation only. Never bet money you can\'t afford to lose.</span>' : '') + '</div>' : '');
 

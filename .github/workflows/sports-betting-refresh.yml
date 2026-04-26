@@ -301,6 +301,21 @@ jobs:
         echo "=== OLG Proline+ line comparison (audit only, separate from olg_prolineplus_scraper) ==="
         python3 live-monitor/olg_line_checker.py --save-json || echo "OLG line checker skipped"
 
+    # Polymarket sports-market bridge: writes a compact signal file consumed
+    # by sports_picks.php (action=today) to overlay PM confirmation context on
+    # value bets. No DB writes; the script only emits JSON to:
+    #   alpha_engine/data/sports_prediction_market_signals.json
+    #   live-monitor/backfill/sports_prediction_market_signals.json
+    # Wired here per the 2026-04-24 follow-up note in
+    # updates/2026-04-24-sports-prediction-market-overlay.md and refreshed on
+    # every scheduled run so PM context tracks live odds. continue-on-error so
+    # a Polymarket Gamma API hiccup never blocks picks.
+    - name: Sports prediction-market bridge (Polymarket signals JSON)
+      continue-on-error: true
+      run: |
+        echo "=== Sports PM bridge (Polymarket Gamma -> signals JSON) ==="
+        python3 prediction_market_agents/sports_prediction_market_bridge.py || echo "Sports PM bridge skipped"
+
     # --- Backtest artifact generator (manual only) -----------------------------
     # Pure code-generator: reads OddsHarvester closing-odds JSON +
     # sportsdataverse results JSON, emits a <run_id>.sql + <run_id>.sh + grading
