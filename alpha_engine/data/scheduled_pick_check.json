@@ -1,54 +1,74 @@
 {
-  "checked_at": "2026-04-26T20:20:05Z",
+  "checked_at": "2026-04-26T21:19:00Z",
   "edge_picks_found": [],
+  "edge_pick_analysis": {
+    "tier_a_fear_greed_long": "No active picks with strategy containing 'fear_greed'",
+    "tier_b_claude_gainer_st_long": "No active picks with source_system='claude_gainer_st' (NEARUSDT has 'via claude_gainer_st' in strategy but source_system='super_signals' — not a direct match)",
+    "tier_b_dna_winner_short": "No active picks with source_system containing 'dna_winner'",
+    "excluded_picks": [
+      {"symbol": "LINKUSDT", "reason": "alpha_engine LONG (37% WR blacklist)"},
+      {"symbol": "SOLUSDT", "reason": "alpha_engine LONG (37% WR blacklist)"},
+      {"symbol": "APTUSDT", "reason": "alpha_engine LONG (37% WR blacklist)"},
+      {"symbol": "LTCUSDT", "reason": "alpha_engine LONG (37% WR blacklist)"},
+      {"symbol": "ATOM-USD", "reason": "confidence=0.9985 >= 0.90 danger zone"},
+      {"symbol": "ETCUSDT", "reason": "confidence=0.938 >= 0.90 danger zone"},
+      {"symbol": "NEARUSDT", "reason": "confidence=0.99 >= 0.90 danger zone"},
+      {"symbol": "STRKUSDT", "reason": "confidence=0.969 >= 0.90 danger zone"},
+      {"symbol": "AVAXUSDT", "reason": "confidence=0.99 >= 0.90 danger zone"},
+      {"symbol": "ZBTUSDT", "reason": "tsmom_strategy (insufficient sample)"},
+      {"symbol": "AXSUSDT", "reason": "tsmom_strategy (insufficient sample)"},
+      {"symbol": "ORCAUSDT", "reason": "tsmom_strategy (insufficient sample)"}
+    ],
+    "active_picks_checked": 28
+  },
   "data_freshness": {
     "copy_trader_intel/data/okx_picks.json": {
-      "last_modified": "2026-04-26T20:19:16Z",
+      "last_modified": "2026-04-26T21:18:36Z",
       "age_hours": 0.01,
       "stale": false
     },
     "copy_trader_intel/data/bybit_picks.json": {
-      "last_modified": "2026-04-26T20:19:16Z",
+      "last_modified": "2026-04-26T21:18:36Z",
       "age_hours": 0.01,
       "stale": false
     },
     "copy_trader_intel/data/bitget_picks.json": {
       "last_modified": "2026-04-25T06:31:32Z",
-      "age_hours": 37.81,
+      "age_hours": 38.79,
       "stale": true
     },
     "copy_trader_intel/data/polymarket_picks.json": {
-      "last_modified": "2026-04-26T20:19:16Z",
+      "last_modified": "2026-04-26T21:18:36Z",
       "age_hours": 0.01,
       "stale": false
     },
     "copy_trader_intel/data/highscore_active_picks.json": {
-      "last_modified": "2026-04-26T20:19:16Z",
+      "last_modified": "2026-04-26T21:18:36Z",
       "age_hours": 0.01,
       "stale": false
     },
     "alpha_engine/data/polymarket_signals.json": {
-      "last_modified": "2026-04-26T20:19:15Z",
+      "last_modified": "2026-04-26T21:18:35Z",
       "age_hours": 0.01,
       "stale": false
     },
     "alpha_engine/data/kalshi_signals.json": {
-      "last_modified": "2026-04-26T20:19:15Z",
+      "last_modified": "2026-04-26T21:18:35Z",
       "age_hours": 0.01,
       "stale": false
     },
     "alpha_engine/data/prediction_market_whales.json": {
-      "last_modified": "2026-04-26T20:19:15Z",
+      "last_modified": "2026-04-26T21:18:35Z",
       "age_hours": 0.01,
       "stale": false
     }
   },
   "recommendation": "WAIT",
   "notes": [
-    "No Tier A (fear_greed) picks found \u2014 LTCUSDT/BNBUSDT/LINKUSDT active picks are from blocked/ineligible sources (alpha_engine or confidence>=0.90).",
-    "No Tier B claude_gainer_st LONG picks active.",
+    "No Tier A (fear_greed) picks found — LTCUSDT/BNBUSDT/LINKUSDT active picks are from blocked/ineligible sources (alpha_engine or confidence>=0.90).",
+    "No Tier B claude_gainer_st LONG picks active (super_signals wrapper does not qualify).",
     "No Tier B dna_winner SHORT picks active.",
-    "bitget_picks.json is STALE (37.81h old) \u2014 copy trader intel from Bitget is degraded.",
-    "29 total active picks reviewed; 0 match backtested edge criteria."
+    "bitget_picks.json is STALE (38.79h old) — copy trader intel from Bitget is degraded.",
+    "28 total active picks reviewed; 0 match backtested edge criteria."
   ]
 }
