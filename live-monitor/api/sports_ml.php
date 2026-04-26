@@ -115,6 +115,38 @@ if ($action === 'clv') {
     if ($n < 1) {
         $interp = 'No CLV rows with closing prices yet. Odds snapshots populate lm_sports_clv over time.';
     }
+
+    // 12-week trend. Tries `settled_at`, then falls back to `created_at` if the
+    // column is absent (older schema variants). Empty array on any failure so
+    // the frontend hides the chart cleanly.
+    $trend = array();
+    $tsCols = array('settled_at', 'created_at');
+    foreach ($tsCols as $col) {
+        $sql = "SELECT DATE_SUB(DATE(`$col`), INTERVAL WEEKDAY(`$col`) DAY) AS week_start,
+                       COUNT(*) AS events,
+                       AVG(clv_pct) AS avg_clv_pct,
+                       100.0 * SUM(CASE WHEN clv_pct > 0 THEN 1 ELSE 0 END) / NULLIF(COUNT(*),0) AS positive_clv_pct
+                FROM lm_sports_clv
+                WHERE closing_price IS NOT NULL AND closing_price > 0
+                  AND `$col` IS NOT NULL
+                  AND `$col` >= DATE_SUB(CURDATE(), INTERVAL 12 WEEK)
+                GROUP BY week_start
+                ORDER BY week_start ASC
+                LIMIT 12";
+        $tr = @$sports_mysqli->query($sql);
+        if ($tr) {
+            while ($trow = $tr->fetch_assoc()) {
+                $trend[] = array(
+                    'week_start' => $trow['week_start'],
+                    'events' => intval($trow['events']),
+                    'avg_clv_pct' => ($trow['avg_clv_pct'] !== null) ? round(floatval($trow['avg_clv_pct']), 3) : null,
+                    'positive_clv_pct' => ($trow['positive_clv_pct'] !== null) ? round(floatval($trow['positive_clv_pct']), 2) : null,
+                );
+            }
+            break; // success: stop trying alternate columns
+        }
+    }
+
     echo json_encode(array(
         'ok' => true,
         'clv' => array(
@@ -122,6 +154,7 @@ if ($action === 'clv') {
             'positive_clv_pct' => ($posPct !== null) ? $posPct : '--',
             'total_events' => $n,
             'interpretation' => $interp,
+            'clv_weekly_trend' => $trend,
         ),
     ));
     $sports_mysqli->close();
