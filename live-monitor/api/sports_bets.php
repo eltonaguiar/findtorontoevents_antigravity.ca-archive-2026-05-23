@@ -319,6 +319,56 @@ function sports_dashboard($mysqli) {
         );
     }
 
+    // Tier x sport matrix: how each recommendation tier performs in each sport.
+    // Same tier thresholds as $by_rec above.
+    $by_rec_sport = array();
+    for ($si = 0; $si < count($sports); $si++) {
+        $sp2 = $sports[$si];
+        $spEsc2 = $mysqli->real_escape_string($sp2);
+        for ($ri = 0; $ri < count($tiers); $ri++) {
+            $t2 = $tiers[$ri];
+            $where2 = "b.sport = '" . $spEsc2 . "' AND b.result IS NOT NULL AND b.result != '' AND b.ev_pct >= " . floatval($t2['min']) . " AND b.ev_pct < " . floatval($t2['max']);
+            $br2 = sports_fetch_bets_rows($mysqli, $where2);
+            if (count($br2) === 0) {
+                continue;
+            }
+            $rarr2 = array();
+            for ($bi = 0; $bi < count($br2); $bi++) {
+                $rarr2[] = sports_bet_row_to_metric_array($br2[$bi]);
+            }
+            $rm2 = sports_compute_settled_metrics($rarr2);
+            $pnlR2 = 0.0;
+            for ($bi = 0; $bi < count($br2); $bi++) {
+                $pnlR2 += floatval($br2[$bi]['pnl']);
+            }
+            $stkR2 = floatval($rm2['total_staked_settled']);
+            $roiR2 = ($stkR2 > 0) ? round(100.0 * $pnlR2 / $stkR2, 2) : 0.0;
+            // Map sport -> short label using existing $by_sport entries.
+            $sportShort = $sp2;
+            for ($bsi = 0; $bsi < count($by_sport); $bsi++) {
+                if ($by_sport[$bsi]['sport'] === $sp2) {
+                    $sportShort = $by_sport[$bsi]['sport_short'];
+                    break;
+                }
+            }
+            $by_rec_sport[] = array(
+                'sport' => $sp2,
+                'sport_short' => $sportShort,
+                'tier' => $t2['label'],
+                'bets' => $rm2['wins'] + $rm2['losses'] + $rm2['pushes'] + $rm2['voids'],
+                'wins' => $rm2['wins'],
+                'losses' => $rm2['losses'],
+                'pushes' => $rm2['pushes'],
+                'voids' => $rm2['voids'],
+                'settled_directional' => $rm2['wins'] + $rm2['losses'],
+                'win_rate' => $rm2['win_rate_pct'],
+                'pnl' => round($pnlR2, 2),
+                'staked' => round($stkR2, 2),
+                'roi' => $roiR2,
+            );
+        }
+    }
+
     $pending_by_sport = array();
     $pex = $mysqli->query("SELECT sport, COALESCE(SUM(bet_amount),0) AS s FROM lm_sports_bets WHERE (result IS NULL OR result = '') AND status = 'pending' GROUP BY sport");
     if ($pex) {
@@ -422,6 +472,7 @@ function sports_dashboard($mysqli) {
         'clv_quadrants' => $clv_quadrants,
         'by_market' => $by_market,
         'by_recommendation' => $by_rec,
+        'by_recommendation_sport' => $by_rec_sport,
         'pending_exposure_by_sport' => $pending_by_sport,
         'pending_stale_14d_count' => $pending_stale_14d,
         'pending_stale_14d_stake' => round($pending_stale_stake, 2),
