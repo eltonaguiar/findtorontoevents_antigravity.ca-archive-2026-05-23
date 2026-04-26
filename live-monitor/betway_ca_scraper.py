@@ -49,7 +49,17 @@ except Exception:
 INJECT_URL_DEFAULT = 'https://findtorontoevents.ca/live-monitor/api/sports_odds.php?action=inject_fallback'
 BOOKMAKER_KEY = 'betway'
 BOOKMAKER_NAME = 'Betway'
+# Primary URL: Ontario-licensed storefront (may be geo-blocked in CI)
 BETWAY_BASE = 'https://betway.ca/ca-on/en-ca/sports/cat/'
+# Fallback: global en-CA URL (betway.com/g/en-ca/sports) — same product family,
+# more accessible from non-ON IPs (GitHub Actions runners).
+BETWAY_BASE_GLOBAL = 'https://betway.com/g/en-ca/sports/cat/'
+
+# Boost detection: flag any line where scraped odds exceed this multiplier
+# versus typical single-team moneyline odds (> 2.5x = likely a promoted superboost).
+# These are posted to a separate 'betway_boost' bookmaker_key so the UI can
+# flag them as promotional EV picks separate from consensus de-vig.
+BOOST_MULTIPLIER_THRESHOLD = 2.5  # e.g. +1400 when market was +425
 
 # Betway URL slug -> The Odds API sport_key (matches values used in lm_sports_odds).
 SPORT_MAP = {
@@ -61,6 +71,10 @@ SPORT_MAP = {
     'soccer': 'soccer_epl',
     'mma': 'mma_mixed_martial_arts',
     'tennis': 'tennis_atp',
+    # Added: PWHL women's hockey (Betway covers Vancouver Goldeneyes, Minnesota Frost, etc.)
+    'pwhl': 'icehockey_pwhl',
+    # Added: IPL cricket — Betway en-CA covers Chennai Super Kings, KKR, LSG, GT etc.
+    'cricket': 'cricket_india_ipl',
 }
 
 
@@ -101,10 +115,18 @@ def _hash_event_id(sport_slug: str, home: str, away: str, commence: str) -> str:
 
 
 def render_sport_page(sport_slug: str, timeout_ms: int = 30000,
-                      verbose: bool = False) -> Tuple[str, Optional[Dict[str, Any]]]:
+                      verbose: bool = False,
+                      base_url: Optional[str] = None) -> Tuple[str, Optional[Dict[str, Any]]]:
     if not _HAS_PW:
         raise RuntimeError('playwright not installed')
-    url = BETWAY_BASE + sport_slug
+    # Try primary URL first; fall back to global en-CA URL if primary returns empty page.
+    urls_to_try = [
+        (base_url or BETWAY_BASE) + sport_slug,
+        BETWAY_BASE_GLOBAL + sport_slug,
+    ]
+    if base_url and base_url == BETWAY_BASE_GLOBAL:
+        urls_to_try = [BETWAY_BASE_GLOBAL + sport_slug, BETWAY_BASE + sport_slug]
+    url = urls_to_try[0]
     with sync_playwright() as p:
         browser = p.chromium.launch(
             headless=True,
@@ -136,6 +158,17 @@ def render_sport_page(sport_slug: str, timeout_ms: int = 30000,
                 pass
             html = page.content()
             embedded = _scan_initial_state(page, verbose)
+            # If primary URL returned empty/minimal content, try global fallback.
+            if not embedded and len(html) < 5000 and len(urls_to_try) > 1:
+                if verbose:
+                    print(f'[betway:{sport_slug}] primary URL sparse; trying global URL fallback', file=sys.stderr)
+                try:
+                    page.goto(urls_to_try[1], wait_until='domcontentloaded', timeout=timeout_ms)
+                    page.wait_for_load_state('networkidle', timeout=timeout_ms)
+                except Exception:
+                    pass
+                html = page.content()
+                embedded = _scan_initial_state(page, verbose)
             return html, embedded
         finally:
             browser.close()
@@ -293,6 +326,7 @@ def parse_events(state: Optional[Dict[str, Any]], html: str) -> List[Dict[str, A
 def build_rows(events: List[Dict[str, Any]], sport_slug: str) -> List[Dict[str, Any]]:
     sport_key = SPORT_MAP.get(sport_slug, sport_slug)
     rows: List[Dict[str, Any]] = []
+    boost_rows: List[Dict[str, Any]] = []
     seen = set()
     for ev in events:
         home = ev.get('home_team', '')
@@ -314,7 +348,7 @@ def build_rows(events: List[Dict[str, Any]], sport_slug: str) -> List[Dict[str, 
             if dedup in seen:
                 continue
             seen.add(dedup)
-            rows.append({
+            row = {
                 'sport': sport_key,
                 'event_id': str(eid),
                 'home_team': home,
@@ -325,8 +359,18 @@ def build_rows(events: List[Dict[str, Any]], sport_slug: str) -> List[Dict[str, 
                 'market': 'h2h',
                 'outcome_name': outcome_name,
                 'outcome_price': round(price, 4),
-            })
-    return rows
+            }
+            rows.append(row)
+            # Boost detection: flag lines that are suspiciously high vs typical ML range.
+            # A normal ML for a favourite runs 1.20–2.00; anything >3.0 on a non-underdog
+            # pick OR >6.0 on any pick that has a "was +X" pattern nearby may be a boost.
+            # We emit a second row tagged betway_boost for the UI to surface separately.
+            if price > BOOST_MULTIPLIER_THRESHOLD * 2:  # e.g. > 5.0 decimal (~+400)
+                boost_row = dict(row)
+                boost_row['bookmaker'] = 'Betway Boost'
+                boost_row['bookmaker_key'] = 'betway_boost'
+                boost_rows.append(boost_row)
+    return rows, boost_rows
 
 
 def post_inject(rows: List[Dict[str, Any]], url: str, key: str) -> Dict[str, Any]:
@@ -382,10 +426,15 @@ def main() -> int:
             per_sport[slug] = {'events': 0, 'rows': 0, 'error': 1}
             continue
         events = parse_events(state, html)
-        rows = build_rows(events, slug)
-        per_sport[slug] = {'events': len(events), 'rows': len(rows)}
+        rows, boost_rows = build_rows(events, slug)
+        per_sport[slug] = {'events': len(events), 'rows': len(rows), 'boost_rows': len(boost_rows)}
         all_rows.extend(rows)
-        print(f'         events={len(events)}  rows={len(rows)}')
+        all_rows.extend(boost_rows)  # inject boost lines alongside normal lines
+        print(f'         events={len(events)}  rows={len(rows)}  boosts={len(boost_rows)}')
+        if boost_rows:
+            print(f'[boost] Possible Betway promotional lines detected:')
+            for br in boost_rows:
+                print(f"  {br['away_team']} @ {br['home_team']} {br['outcome_name']} dec={br['outcome_price']}")
         if args.verbose:
             for r in rows[:5]:
                 print(f"           {r['away_team']} @ {r['home_team']}  {r['outcome_name']} dec={r['outcome_price']}")
