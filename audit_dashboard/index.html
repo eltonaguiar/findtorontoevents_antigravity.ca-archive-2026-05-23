@@ -1751,7 +1751,7 @@ function showStrategyPopup(iconElem, strategyName) {
   popup.style.top = (rect.bottom + window.scrollY) + 'px';
   popup.style.left = (rect.left + window.scrollX) + 'px';
 }
-// Data too large to embed (20MB). Loading from data/dashboard_data.json instead.
+// Data too large to embed (19MB). Loading from data/dashboard_data.json instead.
 // External data/dashboard_data.json is loaded in init() via async fetch only.
 // Sync XHR was removed: it blocked the main thread for seconds on large JSON (mobile "page unresponsive").
 let D = window.DASHBOARD_DATA || {};
@@ -2973,6 +2973,33 @@ const _KNOWN_STOCKS = new Set([
   'NIO','AMC','RIOT','COIN','BB',
   'GC','HG','SI','ZN','YM', // futures
 ]);
+
+// CORS-proxy fetch helper. Yahoo Finance (v6/v7/v8 quote/spark) and Google
+// Finance scrapes are CORS-blocked from browsers, so we MUST tunnel them.
+// Single-proxy reliance (allorigins.win) was the root cause of the 3
+// console errors flagged by tests/audit_js_errors_kimi411.spec.ts —
+// when allorigins is slow/down, the entire stock-price tier degrades.
+//
+// This helper tries allorigins first, then corsproxy.io as a peer
+// fallback (different infra, different CORS policy). Timeout default
+// dropped to 5s so a stuck proxy doesn't block the next tier.
+//
+// Returns a Response object (with r.ok = false on total failure) so
+// existing call sites can keep their `if (r.ok)` guards unchanged.
+async function fetchViaCorsProxy(targetUrl, timeoutMs = 5000) {
+  const proxies = [
+    (u) => 'https://api.allorigins.win/raw?url=' + encodeURIComponent(u),
+    (u) => 'https://corsproxy.io/?' + encodeURIComponent(u),
+  ];
+  for (const wrap of proxies) {
+    try {
+      const r = await fetch(wrap(targetUrl), {signal: AbortSignal.timeout(timeoutMs)});
+      if (r.ok) return r;
+    } catch (e) { /* try next proxy */ }
+  }
+  return new Response(null, {status: 504, statusText: 'all CORS proxies failed'});
+}
+
 async function fetchStockPrices(picks) {
   // Only pick up symbols that are known stocks/ETFs/futures - NOT crypto
   // Also allow explicit asset_class:'EQUITY' picks (e.g. from AI Battle / Claude Top Picks tabs)
@@ -3071,7 +3098,7 @@ async function fetchStockPrices(picks) {
     for (const chunk of symbolChunks) {
       const syms = chunk.join(',');
       const yfUrl = 'https://query1.finance.yahoo.com/v8/finance/spark?symbols=' + encodeURIComponent(syms) + '&range=1d&interval=1d';
-      const r = await fetch('https://api.allorigins.win/raw?url=' + encodeURIComponent(yfUrl), {signal: AbortSignal.timeout(10000)});
+      const r = await fetchViaCorsProxy(yfUrl);
       if (r.ok) {
         const data = await r.json();
         (data.spark?.result || []).forEach(item => {
@@ -3096,7 +3123,7 @@ async function fetchStockPrices(picks) {
       for (const chunk of symbolChunks) {
         const syms = chunk.join(',');
         const yfUrl = 'https://query1.finance.yahoo.com/v7/finance/quote?symbols=' + encodeURIComponent(syms);
-        const r = await fetch('https://api.allorigins.win/raw?url=' + encodeURIComponent(yfUrl), {signal: AbortSignal.timeout(10000)});
+        const r = await fetchViaCorsProxy(yfUrl);
         if (r.ok) {
           const data = await r.json();
           (data.quoteResponse?.result || []).forEach(q => {
@@ -3118,7 +3145,7 @@ async function fetchStockPrices(picks) {
       for (const chunk of symbolChunks) {
         const syms = chunk.join(',');
         const yfUrl = 'https://query2.finance.yahoo.com/v6/finance/quote?symbols=' + encodeURIComponent(syms);
-        const r = await fetch('https://api.allorigins.win/raw?url=' + encodeURIComponent(yfUrl), {signal: AbortSignal.timeout(10000)});
+        const r = await fetchViaCorsProxy(yfUrl);
         if (r.ok) {
           const data = await r.json();
           (data.quoteResponse?.result || []).forEach(q => {
@@ -3208,7 +3235,7 @@ async function fetchStockPrices(picks) {
       try {
         for (const sym of missing7) {
           const cleanSym = sym.replace('=F', '');
-          const r = await fetch('https://api.allorigins.win/raw?url=' + encodeURIComponent('https://www.google.com/finance/quote/' + cleanSym + ':NYSE'), {signal: AbortSignal.timeout(10000)});
+          const r = await fetchViaCorsProxy('https://www.google.com/finance/quote/' + cleanSym + ':NYSE');
           if (r.ok) {
             const html = await r.text();
             const match = html.match(/data-last-price="([0-9.]+)"/);
@@ -15792,13 +15819,50 @@ async function fetchBinanceKlinesWithFailover(symbol, interval, limit) {
       if (Array.isArray(data) && data.length) return data;
     } catch (e) {}
   }
-  // CORS proxy fallback — allorigins wraps the request to bypass browser CORS blocks
+  // CORS proxy fallback — allorigins wraps the request to bypass browser
+  // CORS blocks for symbols that exist on Binance but where the direct call
+  // gets blocked. Skipped entirely for _NOT_ON_BINANCE symbols (proxying a
+  // 400 from Binance for HYPEUSDT wastes ~10s and emits two console errors
+  // per load before CryptoCompare picks it up — surfaced by
+  // tests/audit_js_errors_kimi411.spec.ts). Timeout dropped 10s -> 4s:
+  // this is a soft fallback, not a primary; staying under 5s prevents the
+  // "Failed to load resource: 408" pattern flagged in the same test artifact.
+  if (!skipBinance) {
+    try {
+      const proxyUrl = 'https://api.allorigins.win/raw?url=' + encodeURIComponent(`https://data-api.binance.vision/api/v3/klines?symbol=${symbol}&interval=${interval}&limit=${limit}`);
+      const resp = await fetch(proxyUrl, {signal: AbortSignal.timeout(4000)});
+      if (resp.ok) {
+        const data = await resp.json();
+        if (Array.isArray(data) && data.length) return data;
+      }
+    } catch (e) {}
+  }
+  // KuCoin OHLCV — different exchange, different CORS policy, broader symbol
+  // coverage including listings that aren't on Binance spot (HYPE, etc.).
+  // This is the "3rd host" the CLAUDE.md failover rule asks for on the
+  // client side, mirroring crypto_data_failover.py server-side.
+  // KuCoin returns candles newest-first as
+  //   [time(s), open, close, high, low, volume, turnover]
+  // We reverse, slice to `limit`, and reshape into Binance's
+  //   [openTime(ms), O, H, L, C, V, ...] layout for compatibility.
   try {
-    const proxyUrl = 'https://api.allorigins.win/raw?url=' + encodeURIComponent(`https://data-api.binance.vision/api/v3/klines?symbol=${symbol}&interval=${interval}&limit=${limit}`);
-    const resp = await fetch(proxyUrl, {signal: AbortSignal.timeout(10000)});
+    const base = symbol.replace(/USDT$|USD$/, '');
+    const kuType = interval === '1h' ? '1hour' : interval === '1d' ? '1day' : '1min';
+    const intervalSec = ({'1hour': 3600, '1day': 86400, '1min': 60})[kuType] || 3600;
+    const endAt = Math.floor(Date.now() / 1000);
+    const startAt = endAt - (limit + 5) * intervalSec;
+    const kuUrl = `https://api.kucoin.com/api/v1/market/candles?type=${kuType}&symbol=${base}-USDT&startAt=${startAt}&endAt=${endAt}`;
+    const resp = await fetch(kuUrl, {signal: AbortSignal.timeout(5000)});
     if (resp.ok) {
-      const data = await resp.json();
-      if (Array.isArray(data) && data.length) return data;
+      const json = await resp.json();
+      const entries = (json && json.data) || [];
+      if (entries.length) {
+        return entries.slice().reverse().slice(0, limit).map(e => [
+          parseInt(e[0], 10) * 1000,
+          String(e[1]), String(e[3]), String(e[4]), String(e[2]),
+          String(e[5]), 0, 0, 0, 0, 0, 0,
+        ]);
+      }
     }
   } catch (e) {}
   // CryptoCompare OHLCV fallback — different provider, different CORS policy
