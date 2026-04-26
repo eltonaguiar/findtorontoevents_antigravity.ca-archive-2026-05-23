@@ -2602,6 +2602,22 @@ class MLSignalRanker:
                                     w_each_sec * p for m, p in _ensemble_preds.items() if m != "primary"
                                 )
 
+                        # Apply Isotonic Regression calibration if a calibrator
+                        # was fitted at train time (ml_ranker.py:1024). Without
+                        # this call, predict_proba outputs are uncalibrated and
+                        # the META_LABEL_PROBABILITY_GATE acts on raw scores
+                        # (root cause of the Kimi 2026-04-25 audit's
+                        # Cohen's d=0.011 finding).
+                        # Safety: keep raw value if calibration would collapse
+                        # probabilities (known issue with small val sets).
+                        if self.calibrator is not None:
+                            try:
+                                _cal = float(self.calibrator.predict([win_prob])[0])
+                                if not (win_prob > 0.5 and _cal <= 0.0):
+                                    win_prob = _cal
+                            except Exception:
+                                pass  # keep raw win_prob on any calibrator error
+                        # (Legacy comment block kept for context below.)
                         # Apply Isotonic Regression calibration only if it doesn't
                         # collapse probabilities (known issue with small val sets).
                         # Safety check: calibrated value must be > 0 for raw > 0.5.

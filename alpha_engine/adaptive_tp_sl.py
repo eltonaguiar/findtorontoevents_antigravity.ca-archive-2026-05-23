@@ -775,6 +775,20 @@ def get_optimal_tp_sl(
     tp_pct = max(MIN_TP_PCT, min(tp_pct, MAX_TP_PCT))
     sl_pct = max(MIN_SL_PCT, min(sl_pct, MAX_SL_PCT))
 
+    # Post-clamp R:R re-validation (Kimi audit 2026-04-25 finding #1).
+    # Without this, the floor/cap clamp above can silently emit picks with
+    # R:R as low as 0.05 (e.g. TP clamped to MIN_TP_PCT=0.005, SL clamped
+    # to MAX_SL_PCT=0.10 -> R:R = 0.05). The pre-clamp `has_edge` check at
+    # the per-strategy/symbol level (line ~521) is insufficient because
+    # the floors/caps are applied AFTER it. Falling back to category
+    # defaults preserves a sane R:R for the pick.
+    _post_clamp_ratio = tp_pct / sl_pct if sl_pct > 0 else 0.0
+    if _post_clamp_ratio < MIN_TP_SL_RATIO:
+        defaults = get_tpsl_policy(norm_cat)
+        tp_pct = max(MIN_TP_PCT, min(defaults["tp_pct"], MAX_TP_PCT))
+        sl_pct = max(MIN_SL_PCT, min(defaults["sl_pct"], MAX_SL_PCT))
+        source = f"{source}->default(post_clamp_rr={_post_clamp_ratio:.2f})"
+
     # Convert to prices
     if is_short:
         tp_price = round(entry_price * (1.0 - tp_pct), 8)
