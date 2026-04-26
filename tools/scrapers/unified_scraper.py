@@ -29,7 +29,8 @@ try:
     # Major venues (NEW)
     from .harbourfront_scraper import HarbourfrontCentreScraper
     from .major_venues_scraper import MajorVenuesScraper
-    from .tpl_scraper import TorontoPublicLibraryScraper
+    from .tpl_bibliocommons_scraper import TPLBiblioCommonsScraper as TorontoPublicLibraryScraper
+    from .singles_extras_scraper import SingleInTheCityScraper
     # Community calendars
     from .toronto_events_weekly import TorontoEventsWeeklyScraper
     from .american_arenas import AmericanArenasScraper
@@ -79,7 +80,8 @@ except ImportError:
     # Major venues (NEW)
     from harbourfront_scraper import HarbourfrontCentreScraper
     from major_venues_scraper import MajorVenuesScraper
-    from tpl_scraper import TorontoPublicLibraryScraper
+    from tpl_bibliocommons_scraper import TPLBiblioCommonsScraper as TorontoPublicLibraryScraper
+    from singles_extras_scraper import SingleInTheCityScraper
     # Community calendars
     from toronto_events_weekly import TorontoEventsWeeklyScraper
     from american_arenas import AmericanArenasScraper
@@ -136,7 +138,8 @@ class UnifiedTorontoScraper:
             # Major venues (fills cultural/arts gap)
             HarbourfrontCentreScraper(),
             MajorVenuesScraper(),  # ROM, AGO, TIFF, Bentway, Evergreen
-            TorontoPublicLibraryScraper(),
+            TorontoPublicLibraryScraper(),  # BiblioCommons gateway — ~7,000 free events
+            SingleInTheCityScraper(),       # GTA singles vertical — speed dating, mixers
 
             # Community calendars
             UnityMapsScraper(),
