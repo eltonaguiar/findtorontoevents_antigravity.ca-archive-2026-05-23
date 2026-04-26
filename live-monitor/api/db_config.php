@@ -36,4 +36,10 @@ $THE_ODDS_API_KEY = 'b91c3bedfe2553cf90a5fa2003417b2a';
 $ODDS_API_IO_KEY = getenv('ODDS_API_IO_KEY') ? getenv('ODDS_API_IO_KEY') : '';
 $FMP_API_KEY     = 'iF4K10WedJZINDhUWGXlGAiA57rn4sRD';
 $MASSIVE_API_KEY = 'fy4jr0InvOwOQuK43jLspga5xqhQr0Lq';
+
+// Mercury feedback (April 2026) — Tier-1/Tier-2 paid services. Read from env
+// only; never commit keys here. PR 1 ships schema + free-tier wiring; the
+// callers below are added in PR 2/3 once budget is approved.
+$PREDICTION_HUNT_API_KEY = getenv('PREDICTION_HUNT_API_KEY') ? getenv('PREDICTION_HUNT_API_KEY') : '';
+$OPENWEATHER_API_KEY     = getenv('OPENWEATHER_API_KEY') ? getenv('OPENWEATHER_API_KEY') : '';
 ?>

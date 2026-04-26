@@ -371,6 +371,27 @@
         .empty-state { text-align: center; padding: 3rem; color: var(--text-dim); }
         .empty-state p { font-size: 1.1rem; margin-bottom: 0.5rem; }
         .loading { text-align: center; padding: 2rem; color: var(--text-dim); }
+
+        /* Finished-bet filter */
+        body:not(.show-finished) .pick-card-enhanced[data-finished="1"] { display: none; }
+        .finished-filter-bar {
+            display: flex; align-items: center; gap: 0.6rem;
+            padding: 0.5rem 0.7rem; margin: 0.4rem 0 0.8rem;
+            background: rgba(255,255,255,0.03); border-radius: 6px;
+            font-size: 0.85rem; color: var(--text-dim);
+        }
+        .finished-toggle-btn {
+            background: var(--blue, #3b82f6); color: #fff; border: 0;
+            padding: 0.35rem 0.7rem; border-radius: 4px; font-size: 0.8rem;
+            cursor: pointer;
+        }
+        .finished-toggle-btn[aria-pressed="true"] { background: #444; }
+        .badge-finished { background: #555; color: #fff; }
+        .badge-finished.result-won  { background: #16a34a; }
+        .badge-finished.result-lost { background: #dc2626; }
+        .badge-finished.result-push { background: #ca8a04; }
+        .badge-finished.result-void { background: #6b7280; }
+
         @media (max-width: 768px) {
             .header h1 { font-size: 1.5rem; }
             .stats-grid { grid-template-columns: repeat(3, 1fr); }
@@ -407,7 +428,8 @@
             Paper betting simulation only. Not gambling advice. Past performance does not predict future results.<br>
             <strong>Odds data:</strong> The Odds API (refreshed every 2-3 hours) &bull;
             <strong>Books:</strong> bet365, FanDuel, DraftKings, BetMGM, PointsBet, Caesars &bull;
-            Ontario/Canada legal sportsbooks
+            Ontario/Canada legal sportsbooks<br>
+            <strong>Arbitrage &amp; steam moves:</strong> displayed for analysis only &mdash; this platform is paper-only and does not place real-money bets. Arbitrage requires simultaneous execution at multiple books; lines move within minutes and Ontario operators may limit consistently winning accounts (see Research &amp; Future tab).
         </div>
 
         <div style="background:linear-gradient(135deg,rgba(99,102,241,0.08),rgba(34,197,94,0.08));border:1px solid rgba(99,102,241,0.3);border-radius:12px;padding:0.8rem 1.2rem;margin-bottom:1rem;font-size:0.85rem;">
@@ -466,6 +488,7 @@
             <button class="sport-btn active" onclick="filterSport('all')">All Sports</button>
             <button class="sport-btn" onclick="filterSport('icehockey_nhl')">NHL</button>
             <button class="sport-btn" onclick="filterSport('basketball_nba')">NBA</button>
+            <button class="sport-btn" onclick="filterSport('basketball_wnba')">WNBA</button>
             <button class="sport-btn" onclick="filterSport('americanfootball_nfl')">NFL</button>
             <button class="sport-btn" onclick="filterSport('baseball_mlb')">MLB</button>
             <button class="sport-btn" onclick="filterSport('americanfootball_cfl')">CFL</button>
@@ -478,6 +501,8 @@
             <button class="tab-btn active" onclick="switchTab('picks')">Today's Picks</button>
             <button class="tab-btn" onclick="switchTab('nba_nhl')" style="color:#ef8b47;">🏀🏒 Playoffs</button>
             <button class="tab-btn" onclick="switchTab('odds')">Odds Comparison</button>
+            <button class="tab-btn" onclick="switchTab('arbs')" style="color:#22c55e;">&#9889; Arbitrage</button>
+            <button class="tab-btn" onclick="switchTab('steam')" style="color:#3b82f6;">&#128293; Steam Moves</button>
             <button class="tab-btn" onclick="switchTab('bets')">My Bets</button>
             <button class="tab-btn" onclick="switchTab('performance')">Performance</button>
             <button class="tab-btn" onclick="switchTab('history')">Pick History</button>
@@ -513,6 +538,10 @@
                     <span>Waits: <strong class="text-yellow" id="sum-waits">0</strong></span>
                     <span>Avg Win Prob: <strong id="sum-winprob">--%</strong></span>
                 </div>
+                <div class="finished-filter-bar" id="finished-filter-bar" style="display:none;">
+                    <button type="button" class="finished-toggle-btn" id="finished-toggle-btn" aria-pressed="false" onclick="toggleShowFinished()">Show finished bets</button>
+                    <span id="finished-filter-count">0 finished hidden</span>
+                </div>
                 <div class="picks-grid" id="value-bets-grid"></div>
                 <h3 class="section-title">Line Shopping Opportunities</h3>
                 <div id="line-shop-content"></div>
@@ -530,6 +559,37 @@
         <div class="tab-panel" id="tab-odds">
             <div class="loading" id="odds-loading">Loading odds...</div>
             <div id="odds-content" style="display:none;"></div>
+        </div>
+
+        <div class="tab-panel" id="tab-arbs">
+            <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:0.5rem;margin-bottom:0.8rem;">
+                <h3 class="section-title" style="margin:0;">Arbitrage Opportunities <span class="badge badge-green" id="arbs-count">0</span></h3>
+                <div style="display:flex;gap:0.5rem;align-items:center;flex-wrap:wrap;font-size:0.75rem;">
+                    <label style="color:var(--text-dim);"><input type="radio" name="arb-status" value="open" checked onchange="fetchArbs()"> Open</label>
+                    <label style="color:var(--text-dim);"><input type="radio" name="arb-status" value="all" onchange="fetchArbs()"> All (48h)</label>
+                </div>
+            </div>
+            <div style="background:rgba(34,197,94,0.06);border:1px solid rgba(34,197,94,0.25);border-radius:10px;padding:0.7rem 1rem;margin-bottom:1rem;font-size:0.82rem;color:#b0b0d0;">
+                <strong>How this works:</strong> Two-leg arbitrage where 1/odds_A + 1/odds_B &lt; 1. Net edge subtracts a default 0.5% fee assumption. Stake-share splits show the bankroll allocation that locks in the spread regardless of outcome. <em>Paper-only — see footer disclaimer.</em>
+            </div>
+            <div class="loading" id="arbs-loading">Loading arbitrage scan...</div>
+            <div id="arbs-content" style="display:none;"></div>
+        </div>
+
+        <div class="tab-panel" id="tab-steam">
+            <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:0.5rem;margin-bottom:0.8rem;">
+                <h3 class="section-title" style="margin:0;">Steam Moves <span class="badge badge-green" id="steam-count">0</span></h3>
+                <div style="display:flex;gap:0.5rem;align-items:center;flex-wrap:wrap;font-size:0.75rem;color:var(--text-dim);">
+                    <label><input type="radio" name="steam-hours" value="24" checked onchange="fetchSteam()"> 24h</label>
+                    <label><input type="radio" name="steam-hours" value="6" onchange="fetchSteam()"> 6h</label>
+                    <label><input type="radio" name="steam-hours" value="72" onchange="fetchSteam()"> 72h</label>
+                </div>
+            </div>
+            <div style="background:rgba(59,130,246,0.06);border:1px solid rgba(59,130,246,0.25);border-radius:10px;padding:0.7rem 1rem;margin-bottom:1rem;font-size:0.82rem;color:#b0b0d0;">
+                <strong>What is a steam move?</strong> Three or more bookmakers shifting the same line in the same direction within 15 minutes. Often signals sharp money entering the market. The detector reads from the rolling 30-day <code>lm_sports_odds_history</code> table.
+            </div>
+            <div class="loading" id="steam-loading">Loading steam moves...</div>
+            <div id="steam-content" style="display:none;"></div>
         </div>
 
         <div class="tab-panel" id="tab-bets">
@@ -1306,14 +1366,19 @@ function switchTab(tab) {
     for (var i = 0; i < btns.length; i++) {
         if (btns[i].textContent === tabs[tab]) btns[i].classList.add('active');
     }
-    // Mark active for NBA/NHL tab by id match since its label has emoji
-    if (tab === 'nba_nhl') {
-        for (var j = 0; j < btns.length; j++) {
-            if ((btns[j].getAttribute('onclick') || '').indexOf("'nba_nhl'") >= 0) btns[j].classList.add('active');
+    // Mark active for emoji-labeled tabs by id match in the onclick string.
+    var emojiTabs = ['nba_nhl', 'arbs', 'steam'];
+    for (var et = 0; et < emojiTabs.length; et++) {
+        if (tab === emojiTabs[et]) {
+            for (var j = 0; j < btns.length; j++) {
+                if ((btns[j].getAttribute('onclick') || '').indexOf("'" + emojiTabs[et] + "'") >= 0) btns[j].classList.add('active');
+            }
         }
     }
     if (tab === 'picks') fetchPicks();
     if (tab === 'odds') fetchOdds();
+    if (tab === 'arbs') fetchArbs();
+    if (tab === 'steam') fetchSteam();
     if (tab === 'bets') loadBets('active');
     if (tab === 'performance') fetchPerformance();
     if (tab === 'history') fetchPickHistory();
@@ -1483,7 +1548,11 @@ function fetchPicks() {
         if (!d.ok) { document.getElementById('value-bets-grid').innerHTML = '<div class="empty-state"><p>Failed to load picks</p></div>'; return; }
         if (d.last_updated) document.getElementById('last-refresh').textContent = fmtTime(d.last_updated);
         if (d.generated_at) document.getElementById('last-refresh').textContent = d.generated_at.length > 10 ? fmtTime(d.generated_at) : d.generated_at;
-        document.getElementById('stat-picks').textContent = d.value_bet_count || 0;
+        var _vb_all = d.value_bets || [];
+        var _vb_finished = 0;
+        for (var _fi = 0; _fi < _vb_all.length; _fi++) { if (_vb_all[_fi].is_finished) _vb_finished++; }
+        var _vb_active = (d.value_bet_count || 0) - _vb_finished;
+        document.getElementById('stat-picks').textContent = _vb_active + (_vb_finished ? ' (+' + _vb_finished + ' finished)' : '');
         document.getElementById('vb-count').textContent = d.value_bet_count || 0;
         if (d.summary) document.getElementById('stat-avg-ev').textContent = 'Avg EV: ' + fmtPct(d.summary.avg_ev_pct || 0);
 
@@ -1545,6 +1614,11 @@ function fetchPicks() {
 
             var gameDateLabel = fmtGameDate(b.game_date, b.commence_time);
             var gdClass = gameDateLabel === 'TODAY' ? 'badge-green' : gameDateLabel === 'TOMORROW' ? 'badge-yellow' : 'badge-blue';
+            var isFinished = !!b.is_finished;
+            var resultRaw = (b.result || '').toString().toLowerCase();
+            var resultClass = (resultRaw === 'won' || resultRaw === 'lost' || resultRaw === 'push' || resultRaw === 'void') ? ('result-' + resultRaw) : '';
+            var finishedLabel = resultRaw ? ('FINISHED · ' + resultRaw.toUpperCase()) : 'FINISHED';
+            var finishedPill = isFinished ? ('<span class="badge badge-finished ' + resultClass + '" title="Game finished — outcome: ' + (resultRaw ? resultRaw.toUpperCase() : 'pending grade') + '" style="margin-left:0.4rem">' + finishedLabel + '</span>') : '';
 
             // Build team ranking HTML
             var rankHtml = '';
@@ -1561,10 +1635,10 @@ function fetchPicks() {
                 rankHtml += '</div>';
             }
 
-            html += '<div class="pick-card-enhanced ' + borderGrade + '">'
+            html += '<div class="pick-card-enhanced ' + borderGrade + '"' + (isFinished ? ' data-finished="1"' : '') + '>'
                 + '<div class="pick-top-row">'
                 +   '<div class="pick-main-col">'
-                +     '<div class="pick-header"><span class="pick-sport">' + (b.sport_short || b.sport) + ' &bull; ' + marketDisplay + '</span><span class="pick-time"><span class="badge ' + gdClass + '" style="margin-right:0.4rem">' + gameDateLabel + '</span>' + fmtTime(b.commence_time) + '</span></div>'
+                +     '<div class="pick-header"><span class="pick-sport">' + (b.sport_short || b.sport) + ' &bull; ' + marketDisplay + '</span><span class="pick-time"><span class="badge ' + gdClass + '" style="margin-right:0.4rem">' + gameDateLabel + '</span>' + fmtTime(b.commence_time) + finishedPill + '</span></div>'
                 +     '<div class="pick-teams">' + (b.away_team||'') + ' @ ' + (b.home_team||'') + '</div>'
                 +     rankHtml
                 +   '</div>'
@@ -1601,6 +1675,7 @@ function fetchPicks() {
             html += '</div>';
         }
         grid.innerHTML = html;
+        _updateFinishedFilterBar(vb);
 
         var shops = d.line_shops || [];
         var shopEl = document.getElementById('line-shop-content');
@@ -1869,6 +1944,101 @@ var COL_TIPS = {
     confidence: 'Algorithm confidence: HIGH (strong signal), MEDIUM (moderate), LOW (speculative)'
 };
 
+// Mercury feedback PR 1 — Arbitrage + Steam Moves UI handlers.
+function _arbStatus() {
+    var rads = document.getElementsByName('arb-status');
+    for (var i = 0; i < rads.length; i++) { if (rads[i].checked) return rads[i].value; }
+    return 'open';
+}
+function _steamHours() {
+    var rads = document.getElementsByName('steam-hours');
+    for (var i = 0; i < rads.length; i++) { if (rads[i].checked) return rads[i].value; }
+    return '24';
+}
+function _esc(s) {
+    if (s === null || s === undefined) return '';
+    return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+}
+function fetchArbs() {
+    var loading = document.getElementById('arbs-loading');
+    var content = document.getElementById('arbs-content');
+    if (!loading || !content) return;
+    loading.style.display = 'block';
+    content.style.display = 'none';
+    var status = _arbStatus();
+    var url = API_BASE + 'sports_arb.php?status=' + encodeURIComponent(status) + '&hours=48' + sportParam();
+    fetchJson(url, function(d) {
+        loading.style.display = 'none';
+        content.style.display = 'block';
+        var countEl = document.getElementById('arbs-count');
+        if (countEl) countEl.textContent = (d && d.rows) ? d.rows.length : 0;
+        if (!d || !d.ok || !d.rows || d.rows.length === 0) {
+            content.innerHTML = '<div class="empty-state"><p>No arbitrage opportunities detected ' + (status === 'open' ? '(open)' : 'in window') + '.</p><p class="text-dim" style="font-size:0.85rem">The scanner is invoked by cron after each odds refresh. Check back after the next pull.</p></div>';
+            return;
+        }
+        var html = '<div class="odds-table"><table><tr><th>Game</th><th>Market</th><th>Leg A</th><th>Leg B</th><th>Net edge</th><th>Detected</th><th>Status</th></tr>';
+        for (var i = 0; i < d.rows.length; i++) {
+            var row = d.rows[i];
+            var net = (row.net_edge_pct * 100).toFixed(2) + '%';
+            var pointStr = (row.point !== null && row.point !== undefined) ? (' ' + row.point) : '';
+            var legA = _esc(row.leg_a.outcome) + pointStr + ' &mdash; ' + _esc(row.leg_a.book) + ' @ ' + row.leg_a.odds.toFixed(2) + ' <span style="color:var(--text-dim);font-size:0.75rem;">(' + row.leg_a.stake_share_pct + '%)</span>';
+            var legB = _esc(row.leg_b.outcome) + pointStr + ' &mdash; ' + _esc(row.leg_b.book) + ' @ ' + row.leg_b.odds.toFixed(2) + ' <span style="color:var(--text-dim);font-size:0.75rem;">(' + row.leg_b.stake_share_pct + '%)</span>';
+            var statusBadge = row.status === 'open' ? '<span class="badge badge-green">OPEN</span>' : '<span class="badge" style="background:var(--bg-card);color:var(--text-dim);">' + _esc(row.status.toUpperCase()) + '</span>';
+            html += '<tr><td>' + _esc(row.away_team) + ' @ ' + _esc(row.home_team) + '<div class="text-dim" style="font-size:0.7rem;">' + _esc((row.sport || '').toUpperCase()) + ' &bull; ' + fmtTime(row.commence_time) + '</div></td>'
+                + '<td>' + _esc((mktLabel[row.market] || row.market)) + '</td>'
+                + '<td>' + legA + '</td>'
+                + '<td>' + legB + '</td>'
+                + '<td><strong style="color:var(--green);">' + net + '</strong></td>'
+                + '<td class="text-dim" style="font-size:0.78rem;">' + fmtTime(row.detected_at) + '</td>'
+                + '<td>' + statusBadge + '</td></tr>';
+        }
+        html += '</table></div>';
+        content.innerHTML = html;
+    });
+}
+function fetchSteam() {
+    var loading = document.getElementById('steam-loading');
+    var content = document.getElementById('steam-content');
+    if (!loading || !content) return;
+    loading.style.display = 'block';
+    content.style.display = 'none';
+    var hours = _steamHours();
+    var url = API_BASE + 'sports_steam.php?hours=' + encodeURIComponent(hours) + sportParam();
+    fetchJson(url, function(d) {
+        loading.style.display = 'none';
+        content.style.display = 'block';
+        var countEl = document.getElementById('steam-count');
+        if (countEl) countEl.textContent = (d && d.rows) ? d.rows.length : 0;
+        if (!d || !d.ok || !d.rows || d.rows.length === 0) {
+            content.innerHTML = '<div class="empty-state"><p>No steam moves detected in the last ' + _esc(hours) + ' hours.</p><p class="text-dim" style="font-size:0.85rem">A move requires &ge;3 books shifting the same direction within 15 minutes. Detector cadence improves once the Odds API paid tier (1-min refresh) is enabled.</p></div>';
+            return;
+        }
+        var html = '<div class="odds-table"><table><tr><th>Game</th><th>Market</th><th>Outcome</th><th>Direction</th><th>Books</th><th>Avg shift</th><th>Detected</th></tr>';
+        for (var i = 0; i < d.rows.length; i++) {
+            var row = d.rows[i];
+            var dirArrow = row.direction === 'up' ? '&uarr;' : '&darr;';
+            var dirColor = row.direction === 'up' ? 'var(--green)' : 'var(--red)';
+            var bookList = '';
+            if (row.books && row.books.length > 0) {
+                var names = [];
+                for (var b = 0; b < row.books.length; b++) {
+                    names.push(_esc(row.books[b].name || row.books[b].book));
+                }
+                bookList = names.join(', ');
+            }
+            html += '<tr><td>' + _esc(row.away_team) + ' @ ' + _esc(row.home_team) + '<div class="text-dim" style="font-size:0.7rem;">' + _esc((row.sport || '').toUpperCase()) + ' &bull; ' + fmtTime(row.commence_time) + '</div></td>'
+                + '<td>' + _esc((mktLabel[row.market] || row.market)) + '</td>'
+                + '<td>' + _esc(row.outcome_name) + '</td>'
+                + '<td><span style="color:' + dirColor + ';font-weight:700;">' + dirArrow + ' ' + _esc(row.direction.toUpperCase()) + '</span></td>'
+                + '<td>' + row.books_moved + '<div class="text-dim" style="font-size:0.7rem;">' + bookList + '</div></td>'
+                + '<td>' + row.magnitude.toFixed(3) + '</td>'
+                + '<td class="text-dim" style="font-size:0.78rem;">' + fmtTime(row.detected_at) + '</td></tr>';
+        }
+        html += '</table></div>';
+        content.innerHTML = html;
+    });
+}
+
 function loadBets(type) {
     _betsType = type;
     document.getElementById('bets-tab-active').style.background = type === 'active' ? 'var(--accent)' : 'var(--bg-card)';
@@ -1955,6 +2125,63 @@ function fetchPerformance() {
         if (d.by_algorithm && d.by_algorithm.length > 0) {
             tablesHtml += '<h3 class="section-title" style="margin-top:1.5rem">Performance by Algorithm</h3><table><tr><th>Algorithm</th><th>Bets</th><th>Wins</th><th>Losses</th><th>Win Rate</th><th>P&amp;L</th><th>ROI</th></tr>';
             for (var i = 0; i < d.by_algorithm.length; i++) { var a = d.by_algorithm[i]; var pc = parseFloat(a.pnl) >= 0 ? 'text-green' : 'text-red'; tablesHtml += '<tr><td><strong>' + a.algorithm + '</strong></td><td>' + a.bets + '</td><td>' + a.wins + '</td><td>' + a.losses + '</td><td>' + fmtPct(a.win_rate) + '</td><td class="' + pc + '">' + fmtUsd(a.pnl) + '</td><td class="' + pc + '">' + fmtPct(a.roi) + '</td></tr>'; }
+            tablesHtml += '</table>';
+        }
+        if (d.by_recommendation_sport && d.by_recommendation_sport.length > 0) {
+            // Build a sport x tier ROI matrix — rows = sport, cols = tier.
+            var TIERS = ['STRONG TAKE','TAKE','LEAN','LOW EDGE'];
+            var matrix = {}; // sport_short -> tier -> row
+            var sportOrder = [];
+            for (var i = 0; i < d.by_recommendation_sport.length; i++) {
+                var rs = d.by_recommendation_sport[i];
+                var sp = rs.sport_short || rs.sport;
+                if (!matrix[sp]) { matrix[sp] = {}; sportOrder.push(sp); }
+                matrix[sp][rs.tier] = rs;
+            }
+            tablesHtml += '<h3 class="section-title" style="margin-top:1.5rem">Tier &times; Sport — ROI matrix</h3>';
+            tablesHtml += '<p class="text-dim" style="font-size:0.78rem;margin-bottom:0.4rem">Cell shows ROI% (settled-directional bets in parens). Empty cells: no settled bets in that tier for that sport. Use this to find which tier works for which sport — the universal tier signal can hide sport-specific behaviour.</p>';
+            tablesHtml += '<table style="font-size:0.85rem"><tr><th>Sport</th>';
+            for (var ti = 0; ti < TIERS.length; ti++) { tablesHtml += '<th>' + TIERS[ti] + '</th>'; }
+            tablesHtml += '</tr>';
+            for (var si = 0; si < sportOrder.length; si++) {
+                var sp2 = sportOrder[si];
+                tablesHtml += '<tr><td><strong>' + sp2 + '</strong></td>';
+                for (var ti2 = 0; ti2 < TIERS.length; ti2++) {
+                    var cell = matrix[sp2][TIERS[ti2]];
+                    if (!cell) {
+                        tablesHtml += '<td class="text-dim">—</td>';
+                    } else {
+                        var roi = parseFloat(cell.roi || 0);
+                        var dn = cell.settled_directional || 0;
+                        var bg = '';
+                        if (dn >= 5) {
+                            if (roi >= 15) bg = 'background:rgba(34,197,94,0.18);';
+                            else if (roi >= 0) bg = 'background:rgba(234,179,8,0.12);';
+                            else bg = 'background:rgba(239,68,68,0.18);';
+                        }
+                        var pc = roi >= 0 ? 'text-green' : 'text-red';
+                        var smallTag = dn < 5 ? ' <span class="text-dim" style="font-size:0.7rem;">(small n)</span>' : '';
+                        tablesHtml += '<td style="' + bg + '"><span class="' + pc + '">' + (roi >= 0 ? '+' : '') + roi.toFixed(1) + '%</span><br><span class="text-dim" style="font-size:0.7rem;">n=' + dn + ' (' + cell.bets + ')' + smallTag + '</span></td>';
+                    }
+                }
+                tablesHtml += '</tr>';
+            }
+            tablesHtml += '</table>';
+        }
+        if (d.by_recommendation && d.by_recommendation.length > 0) {
+            tablesHtml += '<h3 class="section-title" style="margin-top:1.5rem">Performance by Recommendation Tier</h3>';
+            tablesHtml += '<p class="text-dim" style="font-size:0.78rem;margin-bottom:0.4rem">Tier derived from EV%: STRONG TAKE &ge;8%, TAKE &ge;5%, LEAN &ge;3%, LOW EDGE &lt;3%. Use this to decide which tier of picks is actually profitable for you.</p>';
+            tablesHtml += '<table><tr><th>Tier</th><th>EV band</th><th>Bets</th><th>W</th><th>L</th><th>P/V</th><th>Win Rate</th><th>Staked</th><th>P&amp;L</th><th>ROI</th></tr>';
+            var tierColor = { 'STRONG TAKE': '#22c55e', 'TAKE': '#eab308', 'LEAN': '#3b82f6', 'LOW EDGE': '#8888aa' };
+            for (var i = 0; i < d.by_recommendation.length; i++) {
+                var r = d.by_recommendation[i];
+                var pc = parseFloat(r.pnl) >= 0 ? 'text-green' : 'text-red';
+                var pv = (r.pushes || 0) + (r.voids || 0);
+                var band = (r.ev_max == null) ? ('&ge; ' + parseFloat(r.ev_min).toFixed(0) + '%') : (parseFloat(r.ev_min).toFixed(0) + '–' + parseFloat(r.ev_max).toFixed(0) + '%');
+                var color = tierColor[r.tier] || '#e0e0f0';
+                var smallSample = (r.settled_directional || 0) < 10 ? ' <span class="badge" style="background:rgba(136,136,170,0.2);color:#8888aa;font-size:0.65rem;">small n</span>' : '';
+                tablesHtml += '<tr><td><strong style="color:' + color + '">' + r.tier + '</strong>' + smallSample + '</td><td class="text-dim">' + band + '</td><td>' + r.bets + '</td><td>' + r.wins + '</td><td>' + r.losses + '</td><td>' + pv + '</td><td>' + fmtPct(r.win_rate) + '</td><td class="text-dim">' + fmtUsd(r.staked) + '</td><td class="' + pc + '">' + fmtUsd(r.pnl) + '</td><td class="' + pc + '">' + fmtPct(r.roi) + '</td></tr>';
+            }
             tablesHtml += '</table>';
         }
         if (d.clv_quadrants) {
@@ -2347,6 +2574,44 @@ function _renderDayPicksTable() {
 }
 
 // Update sport filter buttons — grey out sports with no picks
+function _updateFinishedFilterBar(vb) {
+    var bar = document.getElementById('finished-filter-bar');
+    var countEl = document.getElementById('finished-filter-count');
+    var btn = document.getElementById('finished-toggle-btn');
+    if (!bar || !countEl || !btn) return;
+    var n = 0;
+    for (var i = 0; i < (vb || []).length; i++) { if (vb[i].is_finished) n++; }
+    if (n === 0) { bar.style.display = 'none'; return; }
+    bar.style.display = 'flex';
+    var showing = document.body.classList.contains('show-finished');
+    btn.setAttribute('aria-pressed', showing ? 'true' : 'false');
+    btn.textContent = showing ? 'Hide finished bets' : 'Show finished bets';
+    countEl.textContent = showing ? (n + ' finished shown') : (n + ' finished hidden');
+}
+
+function toggleShowFinished() {
+    var on = document.body.classList.toggle('show-finished');
+    try { localStorage.setItem('sportsbet.showFinished', on ? '1' : '0'); } catch (e) {}
+    var btn = document.getElementById('finished-toggle-btn');
+    var countEl = document.getElementById('finished-filter-count');
+    if (btn) {
+        btn.setAttribute('aria-pressed', on ? 'true' : 'false');
+        btn.textContent = on ? 'Hide finished bets' : 'Show finished bets';
+    }
+    if (countEl) {
+        var n = document.querySelectorAll('#value-bets-grid .pick-card-enhanced[data-finished="1"]').length;
+        countEl.textContent = on ? (n + ' finished shown') : (n + ' finished hidden');
+    }
+}
+
+(function _initFinishedToggle() {
+    try {
+        if (localStorage.getItem('sportsbet.showFinished') === '1') {
+            document.body.classList.add('show-finished');
+        }
+    } catch (e) {}
+})();
+
 function _updateSportFilters() {
     var sportKeyMap = {
         'icehockey_nhl': 'NHL', 'basketball_nba': 'NBA',

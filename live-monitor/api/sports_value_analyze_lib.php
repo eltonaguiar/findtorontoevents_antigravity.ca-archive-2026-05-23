@@ -154,11 +154,204 @@ function sports_value_truep_consensus_jensen($outList, $nOut, $excludeBookKey) {
 }
 
 /**
- * If every outcome has a Pinnacle line, de-vig using only Pinnacle (normalized inverses).
+ * Shin (1993) devig — finds insider-trader fraction z numerically and returns
+ * fair probabilities. Tuned for sharp 2-way books like Pinnacle. Falls back to
+ * proportional inverse-normalize when Shin numerics misbehave (no vig, n<2).
+ *
+ * @param float[] $prices decimal odds, indexed [0..n-1]
+ * @return array|null fair probs same length, or null if input is invalid
+ */
+function sports_value_devig_shin($prices) {
+    $n = count($prices);
+    if ($n < 2) {
+        return null;
+    }
+    $pi = array();
+    $sumPi = 0.0;
+    foreach ($prices as $p) {
+        $p = floatval($p);
+        if ($p < 1.01) {
+            return null;
+        }
+        $inv = 1.0 / $p;
+        $pi[] = $inv;
+        $sumPi += $inv;
+    }
+    // No vig (or negative) — just normalize.
+    if ($sumPi <= 1.0 + 1e-9) {
+        $out = array();
+        foreach ($pi as $v) {
+            $out[] = ($sumPi > 0) ? ($v / $sumPi) : 0.0;
+        }
+        return $out;
+    }
+    // Bisect for z in [0, 0.5] where sum_i shin_p(z) = 1.
+    $shinSum = function ($z) use ($pi, $sumPi) {
+        $s = 0.0;
+        $denom = 2.0 * (1.0 - $z);
+        if ($denom <= 1e-9) {
+            return PHP_FLOAT_MAX;
+        }
+        foreach ($pi as $piI) {
+            $term = $piI * $piI / $sumPi;
+            $s += (sqrt($z * $z + 4.0 * (1.0 - $z) * $term) - $z) / $denom;
+        }
+        return $s;
+    };
+    $lo = 0.0;
+    $hi = 0.5;
+    $fLo = $shinSum($lo) - 1.0; // = sumPi - 1 > 0
+    $fHi = $shinSum($hi) - 1.0;
+    if ($fLo * $fHi > 0) {
+        // Should not normally happen for vigged 2-way book; fall back to multiplicative.
+        $out = array();
+        foreach ($pi as $v) {
+            $out[] = $v / $sumPi;
+        }
+        return $out;
+    }
+    for ($i = 0; $i < 60; $i++) {
+        $mid = 0.5 * ($lo + $hi);
+        $fMid = $shinSum($mid) - 1.0;
+        if ($fMid > 0) {
+            $lo = $mid;
+        } else {
+            $hi = $mid;
+        }
+        if ($hi - $lo < 1e-10) {
+            break;
+        }
+    }
+    $z = 0.5 * ($lo + $hi);
+    $out = array();
+    $denom = 2.0 * (1.0 - $z);
+    if ($denom <= 1e-9) {
+        $out2 = array();
+        foreach ($pi as $v) {
+            $out2[] = $v / $sumPi;
+        }
+        return $out2;
+    }
+    foreach ($pi as $piI) {
+        $term = $piI * $piI / $sumPi;
+        $out[] = (sqrt($z * $z + 4.0 * (1.0 - $z) * $term) - $z) / $denom;
+    }
+    return $out;
+}
+
+/**
+ * Load the newest Pinnacle scraper snapshot (data/pinnacle_snapshots/*.json),
+ * keyed by lowercased "sport|home|away". Stale-protected (15 min). Used as a
+ * secondary anchor source when Pinnacle is missing from the Odds-API feed for
+ * a bucket. See tools/pinnacle_anchor_scrape.py.
+ *
+ * @return array map of "sport|home|away" => [home_dec, away_dec]
+ */
+function sports_value_load_pinnacle_snapshot() {
+    static $cache = null;
+    if ($cache !== null) {
+        return $cache;
+    }
+    $cache = array();
+    $dir = __DIR__ . '/../../data/pinnacle_snapshots';
+    if (!is_dir($dir)) {
+        return $cache;
+    }
+    $files = glob($dir . '/*.json');
+    if (!$files) {
+        return $cache;
+    }
+    $newest = null;
+    $newestMtime = 0;
+    foreach ($files as $f) {
+        $m = @filemtime($f);
+        if ($m && $m > $newestMtime) {
+            $newest = $f;
+            $newestMtime = $m;
+        }
+    }
+    if (!$newest) {
+        return $cache;
+    }
+    // 15-minute staleness guard; older snapshots are silently ignored so we
+    // don't anchor to lines that have already moved.
+    if (time() - $newestMtime > 900) {
+        return $cache;
+    }
+    $raw = @file_get_contents($newest);
+    if (!$raw) {
+        return $cache;
+    }
+    $data = json_decode($raw, true);
+    if (!is_array($data) || !isset($data['events']) || !is_array($data['events'])) {
+        return $cache;
+    }
+    foreach ($data['events'] as $ev) {
+        $sport = isset($ev['sport']) ? strtolower(strval($ev['sport'])) : '';
+        $home = isset($ev['home']) ? strtolower(strval($ev['home'])) : '';
+        $away = isset($ev['away']) ? strtolower(strval($ev['away'])) : '';
+        $hd = isset($ev['home_decimal']) ? floatval($ev['home_decimal']) : 0.0;
+        $ad = isset($ev['away_decimal']) ? floatval($ev['away_decimal']) : 0.0;
+        if (!$sport || !$home || !$away || $hd < 1.01 || $ad < 1.01) {
+            continue;
+        }
+        $cache[$sport . '|' . $home . '|' . $away] = array($hd, $ad);
+    }
+    return $cache;
+}
+
+/**
+ * Resolve Pinnacle decimal prices for a bucket from the scraper snapshot.
+ * Maps the analyzer's sport key (e.g. "basketball_nba") onto the scraper's
+ * sport tag (e.g. "NBA"). Returns [$home_dec, $away_dec] when both are 2-way
+ * matched; null otherwise.
+ *
  * @return array|null
  */
-function sports_value_truep_pinnacle($outList, $nOut) {
-    $inv = array();
+function sports_value_pinnacle_snapshot_lookup_for_bucket($bucket) {
+    if (!is_array($bucket)) {
+        return null;
+    }
+    $sport = isset($bucket['sport']) ? strval($bucket['sport']) : '';
+    $home = isset($bucket['home_team']) ? strtolower(strval($bucket['home_team'])) : '';
+    $away = isset($bucket['away_team']) ? strtolower(strval($bucket['away_team'])) : '';
+    if (!$sport || !$home || !$away) {
+        return null;
+    }
+    // Scraper league_key is one of: nba, nhl, mlb, nfl (uppercased in JSON).
+    $tag = '';
+    if (strpos($sport, 'basketball_nba') !== false) {
+        $tag = 'nba';
+    } else if (strpos($sport, 'icehockey_nhl') !== false) {
+        $tag = 'nhl';
+    } else if (strpos($sport, 'baseball_mlb') !== false) {
+        $tag = 'mlb';
+    } else if (strpos($sport, 'americanfootball_nfl') !== false) {
+        $tag = 'nfl';
+    }
+    if (!$tag) {
+        return null;
+    }
+    $idx = sports_value_load_pinnacle_snapshot();
+    $key = $tag . '|' . $home . '|' . $away;
+    return isset($idx[$key]) ? $idx[$key] : null;
+}
+
+/**
+ * If every outcome has a Pinnacle line (from the Odds-API feed) — or the
+ * 2-way scraper snapshot has matching prices for this bucket — de-vig using
+ * Shin (closed-form for 2-way, numerical otherwise). Falls back to the
+ * proportional method on numerical degeneracy. Soft books are then compared
+ * against this anchor in the caller.
+ *
+ * @param array      $outList outcomes for the bucket
+ * @param int        $nOut    number of outcomes
+ * @param array|null $bucket  bucket meta (sport/home_team/away_team) for snapshot fallback
+ * @return array|null
+ */
+function sports_value_truep_pinnacle($outList, $nOut, $bucket = null) {
+    $prices = array();
+    $haveAll = true;
     for ($oi = 0; $oi < $nOut; $oi++) {
         $qs = $outList[$oi]['quotes'];
         $px = 0.0;
@@ -171,20 +364,51 @@ function sports_value_truep_pinnacle($outList, $nOut) {
             }
         }
         if ($px < 1.01) {
-            return null;
+            $haveAll = false;
+            break;
         }
-        $inv[$oi] = 1.0 / $px;
+        $prices[$oi] = $px;
     }
+    // Fallback: 2-way scraper snapshot when the Odds-API feed lacks Pinnacle.
+    if (!$haveAll && $nOut === 2 && $bucket !== null) {
+        $snap = sports_value_pinnacle_snapshot_lookup_for_bucket($bucket);
+        if ($snap !== null) {
+            // Snapshot is keyed home/away; map to outList outcome order.
+            $homeName = isset($bucket['home_team']) ? strtolower(strval($bucket['home_team'])) : '';
+            $awayName = isset($bucket['away_team']) ? strtolower(strval($bucket['away_team'])) : '';
+            $oc0 = strtolower(strval(isset($outList[0]['outcome_name']) ? $outList[0]['outcome_name'] : ''));
+            $oc1 = strtolower(strval(isset($outList[1]['outcome_name']) ? $outList[1]['outcome_name'] : ''));
+            $hd = $snap[0];
+            $ad = $snap[1];
+            if ($oc0 === $homeName && $oc1 === $awayName) {
+                $prices = array($hd, $ad);
+                $haveAll = true;
+            } else if ($oc0 === $awayName && $oc1 === $homeName) {
+                $prices = array($ad, $hd);
+                $haveAll = true;
+            }
+        }
+    }
+    if (!$haveAll) {
+        return null;
+    }
+    $shin = sports_value_devig_shin($prices);
+    if ($shin !== null) {
+        return $shin;
+    }
+    // Final fallback: proportional inverse-normalize (legacy behavior).
     $sum = 0.0;
-    for ($oi = 0; $oi < $nOut; $oi++) {
-        $sum += $inv[$oi];
+    $inv = array();
+    foreach ($prices as $px) {
+        $inv[] = 1.0 / $px;
+        $sum += 1.0 / $px;
     }
     if ($sum <= 0.00001) {
         return null;
     }
     $truep = array();
-    for ($oi = 0; $oi < $nOut; $oi++) {
-        $truep[$oi] = $inv[$oi] / $sum;
+    foreach ($inv as $v) {
+        $truep[] = $v / $sum;
     }
     return $truep;
 }
@@ -360,7 +584,11 @@ function sports_value_analyze_run($mysqli, $bankroll, $min_ev_pct, $sport_filter
             continue;
         }
         // When Pinnacle quotes every outcome, anchor "true" prob to sharp de-vig only (soft books vs Pinnacle).
-        $truepPin = sports_value_truep_pinnacle($outList, $nOut);
+        // Now applies Shin devig (sharper than proportional inverse) and falls back to the
+        // tools/pinnacle_anchor_scrape.py snapshot for 2-way buckets when the Odds-API feed
+        // lacks Pinnacle. See sports_value_truep_pinnacle / sports_value_devig_shin /
+        // sports_value_load_pinnacle_snapshot above.
+        $truepPin = sports_value_truep_pinnacle($outList, $nOut, $bucket);
 
         $consImp = array();
         for ($oi = 0; $oi < $nOut; $oi++) {
