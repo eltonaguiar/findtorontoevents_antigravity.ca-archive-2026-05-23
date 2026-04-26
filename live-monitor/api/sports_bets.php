@@ -732,10 +732,14 @@ if ($action === 'settle_by_scores') {
     $daysFrom = isset($_GET['days_from']) ? intval($_GET['days_from']) : 3;
     if ($daysFrom < 1) { $daysFrom = 1; }
     if ($daysFrom > 3) { $daysFrom = 3; }
+    // DB lookback for which pending rows to consider (was incorrectly tied to daysFrom=3).
+    $lookbackDays = isset($_GET['lookback_days']) ? intval($_GET['lookback_days']) : 30;
+    if ($lookbackDays < 1) { $lookbackDays = 1; }
+    if ($lookbackDays > 120) { $lookbackDays = 120; }
 
     // Find distinct sports with pending bets in the grading window.
     $sportsWithPending = array();
-    $sw = $sports_mysqli->query("SELECT DISTINCT sport FROM lm_sports_bets WHERE status = 'pending' AND (result IS NULL OR result = '') AND commence_time < NOW() AND commence_time >= DATE_SUB(NOW(), INTERVAL " . intval($daysFrom) . " DAY)");
+    $sw = $sports_mysqli->query("SELECT DISTINCT sport FROM lm_sports_bets WHERE status = 'pending' AND (result IS NULL OR result = '') AND commence_time < NOW() AND commence_time >= DATE_SUB(NOW(), INTERVAL " . intval($lookbackDays) . " DAY)");
     if ($sw) {
         while ($swr = $sw->fetch_assoc()) {
             $sportsWithPending[] = $swr['sport'];
@@ -748,7 +752,9 @@ if ($action === 'settle_by_scores') {
             'won' => 0, 'lost' => 0, 'push' => 0, 'voided' => 0,
             'net_pnl' => 0,
             'sports_scanned' => 0,
-            'note' => 'No pending bets within score-lookup window.',
+            'lookback_days' => $lookbackDays,
+            'scores_api_days_from' => $daysFrom,
+            'note' => 'No pending bets with commence_time in lookback_days (or none started).',
         ));
         $sports_mysqli->close();
         exit;
@@ -768,7 +774,7 @@ if ($action === 'settle_by_scores') {
             continue;
         }
         $sportEsc = $sports_mysqli->real_escape_string($sport);
-        $pq = $sports_mysqli->query("SELECT id, event_id, home_team, away_team, bet_type, market, pick, pick_point, odds, bet_amount, commence_time FROM lm_sports_bets WHERE sport = '" . $sportEsc . "' AND status = 'pending' AND (result IS NULL OR result = '') AND commence_time < NOW() AND commence_time >= DATE_SUB(NOW(), INTERVAL " . intval($daysFrom) . " DAY)");
+        $pq = $sports_mysqli->query("SELECT id, event_id, home_team, away_team, bet_type, market, pick, pick_point, odds, bet_amount, commence_time FROM lm_sports_bets WHERE sport = '" . $sportEsc . "' AND status = 'pending' AND (result IS NULL OR result = '') AND commence_time < NOW() AND commence_time >= DATE_SUB(NOW(), INTERVAL " . intval($lookbackDays) . " DAY)");
         if ($pq) {
             while ($b = $pq->fetch_assoc()) {
                 $eid = $b['event_id'];
@@ -827,6 +833,8 @@ if ($action === 'settle_by_scores') {
         'bankroll' => round($INITIAL_BR + $totalPnlAll, 2),
         'sports_scanned' => count($sportsWithPending),
         'credits_used' => $creditsUsed,
+        'lookback_days' => $lookbackDays,
+        'scores_api_days_from' => $daysFrom,
         'details' => $details,
     ));
     $sports_mysqli->close();
@@ -945,7 +953,7 @@ if ($action === 'grade_manual') {
     foreach ($bySport as $sport => $games) {
         $scoreMap = sports_scores_map_from_games_array($sport, $games);
         $sportEsc = $sports_mysqli->real_escape_string($sport);
-        $pq = $sports_mysqli->query("SELECT id, event_id, home_team, away_team, market, pick, pick_point, odds, bet_amount, commence_time FROM lm_sports_bets WHERE sport = '" . $sportEsc . "' AND status = 'pending' AND (result IS NULL OR result = '')");
+        $pq = $sports_mysqli->query("SELECT id, event_id, home_team, away_team, market, pick, pick_point, bet_type, odds, bet_amount, commence_time FROM lm_sports_bets WHERE sport = '" . $sportEsc . "' AND status = 'pending' AND (result IS NULL OR result = '')");
         if ($pq) {
             while ($b = $pq->fetch_assoc()) {
                 $sm = sports_scores_find_match($scoreMap, $sport, $b['event_id'], $b['home_team'], $b['away_team'], isset($b['commence_time']) ? $b['commence_time'] : '');
@@ -953,6 +961,14 @@ if ($action === 'grade_manual') {
                     continue;
                 }
                 $pt = ($b['pick_point'] === null || $b['pick_point'] === '') ? null : floatval($b['pick_point']);
+                // auto_place historically inserted pick_point=NULL even for spreads/totals,
+                // leaving the line in bet_type only (e.g. "Over 5.50", "Spurs +4.5"). Without
+                // this fallback every backlog totals/spreads ticket is ungradeable.
+                if ($pt === null && isset($b['bet_type']) && $b['bet_type'] !== '') {
+                    if (preg_match('/(-?\d+\.?\d*)\s*$/', trim(strval($b['bet_type'])), $mch)) {
+                        $pt = floatval($mch[1]);
+                    }
+                }
                 $graded = sports_scores_grade_ticket($sm, $b['market'], $b['pick'], $pt, floatval($b['odds']), floatval($b['bet_amount']));
                 if ($graded === null) {
                     continue;

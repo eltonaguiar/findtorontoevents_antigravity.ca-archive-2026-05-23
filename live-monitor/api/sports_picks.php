@@ -802,9 +802,12 @@ function sports_action_pick_history($mysqli) {
         return;
     }
 
+    $sport = isset($_GET['sport']) ? $_GET['sport'] : 'all';
+    $sportClause = sports_picks_vb_sport_and_clause($mysqli, $sport);
+
     $byDate = array();
 
-    $r = $mysqli->query("SELECT pick_date, COUNT(*) AS total_picks, SUM(ev_pct)/COUNT(*) AS avg_ev, SUM(CASE WHEN result='won' OR result='win' THEN 1 ELSE 0 END) AS wins, SUM(CASE WHEN result='lost' OR result='loss' THEN 1 ELSE 0 END) AS losses, SUM(CASE WHEN result IS NULL OR result='' OR result='pending' THEN 1 ELSE 0 END) AS pending, SUM(COALESCE(pnl,0)) AS total_pnl, MAX(generated_at) AS last_generated FROM lm_sports_daily_picks GROUP BY pick_date ORDER BY pick_date DESC LIMIT " . intval($days));
+    $r = $mysqli->query("SELECT pick_date, COUNT(*) AS total_picks, SUM(ev_pct)/COUNT(*) AS avg_ev, SUM(CASE WHEN result='won' OR result='win' THEN 1 ELSE 0 END) AS wins, SUM(CASE WHEN result='lost' OR result='loss' THEN 1 ELSE 0 END) AS losses, SUM(CASE WHEN result IS NULL OR result='' OR result='pending' THEN 1 ELSE 0 END) AS pending, SUM(COALESCE(pnl,0)) AS total_pnl, MAX(generated_at) AS last_generated FROM lm_sports_daily_picks WHERE 1=1" . $sportClause . " GROUP BY pick_date ORDER BY pick_date DESC LIMIT " . intval($days));
     if ($r) {
         while ($row = $r->fetch_assoc()) {
             $pd = $row['pick_date'];
@@ -832,6 +835,7 @@ function sports_action_pick_history($mysqli) {
         . " SUM(COALESCE(pnl,0)) AS total_pnl,"
         . " MAX(placed_at) AS last_placed"
         . " FROM lm_sports_bets"
+        . " WHERE 1=1" . $sportClause
         . " GROUP BY gd HAVING gd IS NOT NULL AND gd <> ''"
         . " ORDER BY gd DESC LIMIT " . intval($days);
     $br = $mysqli->query($betsSql);
@@ -889,14 +893,27 @@ function sports_action_pick_history($mysqli) {
     $wl = $totW + $totL;
     $wr = ($wl > 0) ? round(100.0 * $totW / $wl, 2) : 0;
     $tpnl = 0.0;
-    $pr = $mysqli->query("SELECT SUM(COALESCE(pnl,0)) AS s FROM lm_sports_bets WHERE result IS NOT NULL AND result != ''");
+    $pr = $mysqli->query("SELECT SUM(COALESCE(pnl,0)) AS s FROM lm_sports_bets WHERE 1=1" . $sportClause . " AND result IS NOT NULL AND result != ''");
     if ($pr && ($pro = $pr->fetch_assoc())) {
         $tpnl = floatval($pro['s']);
+    }
+    $dpPnl = 0.0;
+    $dpr = $mysqli->query("SELECT SUM(COALESCE(pnl,0)) AS s FROM lm_sports_daily_picks WHERE 1=1" . $sportClause . " AND result IS NOT NULL AND result != '' AND LOWER(COALESCE(result,'')) != 'pending'");
+    if ($dpr && ($dpro = $dpr->fetch_assoc())) {
+        $dpPnl = floatval($dpro['s']);
     }
     echo json_encode(array(
         'ok' => true,
         'days' => $days_out,
-        'overall' => array('total' => $totP, 'win_rate' => $wr, 'total_pnl' => $tpnl, 'wins' => $totW, 'losses' => $totL),
+        'sport_filter' => $sport,
+        'overall' => array(
+            'total' => $totP,
+            'win_rate' => $wr,
+            'total_pnl' => $tpnl,
+            'daily_picks_pnl' => round($dpPnl, 2),
+            'wins' => $totW,
+            'losses' => $totL,
+        ),
     ));
 }
 
@@ -1224,6 +1241,7 @@ if ($action === 'settle_picks') {
         $sports_mysqli->close();
         exit;
     }
+    // Odds API /scores: daysFrom must be 1-3 (how far back the API returns completed games).
     $daysFrom = isset($_GET['days_from']) ? intval($_GET['days_from']) : 3;
     if ($daysFrom < 1) {
         $daysFrom = 1;
@@ -1231,9 +1249,18 @@ if ($action === 'settle_picks') {
     if ($daysFrom > 3) {
         $daysFrom = 3;
     }
+    // How far back to scan the DB for pending daily picks. Previously this wrongly reused
+    // daysFrom=3, so any game older than 3 days never entered settlement and stayed pending forever.
+    $lookbackDays = isset($_GET['lookback_days']) ? intval($_GET['lookback_days']) : 30;
+    if ($lookbackDays < 1) {
+        $lookbackDays = 1;
+    }
+    if ($lookbackDays > 120) {
+        $lookbackDays = 120;
+    }
     $pendingWhere = "(result IS NULL OR result = '' OR LOWER(result) = 'pending')";
     $sportsWithPending = array();
-    $sw = $sports_mysqli->query("SELECT DISTINCT sport FROM lm_sports_daily_picks WHERE " . $pendingWhere . " AND commence_time < NOW() AND commence_time >= DATE_SUB(NOW(), INTERVAL " . intval($daysFrom) . " DAY)");
+    $sw = $sports_mysqli->query("SELECT DISTINCT sport FROM lm_sports_daily_picks WHERE " . $pendingWhere . " AND commence_time < NOW() AND commence_time >= DATE_SUB(NOW(), INTERVAL " . intval($lookbackDays) . " DAY)");
     if ($sw) {
         while ($swr = $sw->fetch_assoc()) {
             $sportsWithPending[] = $swr['sport'];
@@ -1250,7 +1277,9 @@ if ($action === 'settle_picks') {
             'net_pnl' => 0,
             'sports_scanned' => 0,
             'source' => 'lm_sports_daily_picks',
-            'note' => 'No pending daily picks in score window (days_from).',
+            'lookback_days' => $lookbackDays,
+            'scores_api_days_from' => $daysFrom,
+            'note' => 'No pending daily picks in lookback (commence_time within lookback_days, game already started).',
             'details' => array(),
         ));
         $sports_mysqli->close();
@@ -1277,7 +1306,7 @@ if ($action === 'settle_picks') {
         $sportEsc = $sports_mysqli->real_escape_string($sport);
         $pq = $sports_mysqli->query(
             "SELECT id, event_id, home_team, away_team, market, outcome_name, outcome_point, best_odds, kelly_bet, commence_time FROM lm_sports_daily_picks WHERE sport = '" . $sportEsc . "' AND " . $pendingWhere
-            . " AND commence_time < NOW() AND commence_time >= DATE_SUB(NOW(), INTERVAL " . intval($daysFrom) . " DAY)"
+            . " AND commence_time < NOW() AND commence_time >= DATE_SUB(NOW(), INTERVAL " . intval($lookbackDays) . " DAY)"
         );
         if ($pq) {
             while ($b = $pq->fetch_assoc()) {
@@ -1344,6 +1373,8 @@ if ($action === 'settle_picks') {
         'total_tracked_pick_pnl' => round($tpnl, 2),
         'sports_scanned' => count($sportsWithPending),
         'credits_used' => $creditsUsed,
+        'lookback_days' => $lookbackDays,
+        'scores_api_days_from' => $daysFrom,
         'source' => 'lm_sports_daily_picks',
         'details' => $details,
     ));
@@ -1403,14 +1434,21 @@ if ($action === 'grade_manual') {
     foreach ($bySport as $sport => $games) {
         $scoreMap = sports_scores_map_from_games_array($sport, $games);
         $sportEsc = $sports_mysqli->real_escape_string($sport);
-        $pq = $sports_mysqli->query("SELECT id, event_id, home_team, away_team, market, outcome_name, outcome_point, best_odds, kelly_bet, commence_time FROM lm_sports_daily_picks WHERE sport = '" . $sportEsc . "' AND " . $pendingWhere);
+        // lm_sports_daily_picks does not have an outcome_point column (commit 12f789c396).
+        // Line/total/spread point lives in pick_type as the trailing numeric token (e.g. "Over 5.50").
+        $pq = $sports_mysqli->query("SELECT id, event_id, home_team, away_team, market, outcome_name, pick_type, best_odds, kelly_bet, commence_time FROM lm_sports_daily_picks WHERE sport = '" . $sportEsc . "' AND " . $pendingWhere);
         if ($pq) {
             while ($b = $pq->fetch_assoc()) {
                 $sm = sports_scores_find_match($scoreMap, $sport, isset($b['event_id']) ? $b['event_id'] : '', $b['home_team'], $b['away_team'], isset($b['commence_time']) ? $b['commence_time'] : '');
                 if ($sm === null) {
                     continue;
                 }
-                $pt = ($b['outcome_point'] === null || $b['outcome_point'] === '') ? null : floatval($b['outcome_point']);
+                $pt = null;
+                if (isset($b['pick_type']) && $b['pick_type'] !== '') {
+                    if (preg_match('/(-?\d+\.?\d*)\s*$/', trim(strval($b['pick_type'])), $mch)) {
+                        $pt = floatval($mch[1]);
+                    }
+                }
                 $stake = floatval($b['kelly_bet']);
                 if ($stake <= 0) {
                     $stake = 1.0;
