@@ -31,6 +31,7 @@ function sports_odds_norm_team($t) {
 
 $SPORT_TARGETS = array(
     array('key' => 'basketball_nba', 'short' => 'NBA', 'title' => 'NBA'),
+    array('key' => 'basketball_wnba', 'short' => 'WNBA', 'title' => 'WNBA'),
     array('key' => 'basketball_ncaab', 'short' => 'NCAAB', 'title' => 'NCAAB'),
     array('key' => 'icehockey_nhl', 'short' => 'NHL', 'title' => 'NHL'),
     array('key' => 'americanfootball_nfl', 'short' => 'NFL', 'title' => 'NFL'),
@@ -118,6 +119,8 @@ if ($action === 'get') {
             $where .= " AND sport LIKE '%soccer_usa_mls%'";
         } else if ($sportFilter === 'NCAAB') {
             $where .= " AND sport LIKE '%basketball_ncaab%'";
+        } else if ($sportFilter === 'WNBA') {
+            $where .= " AND sport LIKE '%basketball_wnba%'";
         } else {
             $where .= " AND sport = '" . $sp . "'";
         }
@@ -390,6 +393,28 @@ if ($action === 'fetch') {
                         $ok = $sports_mysqli->query($ins);
                         if ($ok) {
                             $rowsSport++;
+                            // Mercury feedback PR 1 — Phase 1 item 1: rolling odds history.
+                            // Always append a snapshot row even if the lm_sports_odds row was
+                            // a duplicate-ignore: the history table is append-only and has its
+                            // own AUTO_INCREMENT id, so duplicates here are expected.
+                            // Failures are silent — never block the primary write path.
+                            $hist = "INSERT INTO lm_sports_odds_history (sport, event_id, home_team, away_team, commence_time, bookmaker, bookmaker_key, market, outcome_name, outcome_price, outcome_point, last_updated, snapshot_at) VALUES ('"
+                                . $sports_mysqli->real_escape_string($sk) . "','"
+                                . $sports_mysqli->real_escape_string($eid) . "','"
+                                . $sports_mysqli->real_escape_string($ht) . "','"
+                                . $sports_mysqli->real_escape_string($at) . "','"
+                                . $sports_mysqli->real_escape_string($ctSql) . "','"
+                                . $sports_mysqli->real_escape_string($bname) . "','"
+                                . $sports_mysqli->real_escape_string($bkey) . "','"
+                                . $sports_mysqli->real_escape_string($mkey) . "','"
+                                . $sports_mysqli->real_escape_string($on) . "',"
+                                . $pr . ",";
+                            if ($pt === null) {
+                                $hist .= "NULL,NOW(),NOW())";
+                            } else {
+                                $hist .= $pt . ",NOW(),NOW())";
+                            }
+                            @$sports_mysqli->query($hist);
                         } else {
                             $err = $sports_mysqli->error;
                             // INSERT IGNORE returns false only on real errors (not dup keys).
