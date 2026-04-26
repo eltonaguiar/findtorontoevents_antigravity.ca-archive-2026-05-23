@@ -7,6 +7,7 @@ require_once dirname(__FILE__) . '/sports_db.php';
 require_once dirname(__FILE__) . '/sports_metrics_lib.php';
 require_once dirname(__FILE__) . '/sports_scores_settle_lib.php';
 require_once dirname(__FILE__) . '/sports_value_nhl_goalie_lib.php';
+require_once dirname(__FILE__) . '/tennis_elo_lib.php';
 
 $action = isset($_GET['action']) ? $_GET['action'] : 'today';
 
@@ -461,6 +462,7 @@ function sports_action_today($mysqli) {
                 }
             }
             sports_picks_annotate_goalie_overlay($vb);
+            sports_picks_annotate_tennis_elo($vb);
             $value_bets[] = $vb;
 
             $ao = isset($row['all_odds']) ? $row['all_odds'] : '';
@@ -601,6 +603,7 @@ function sports_action_today($mysqli) {
                         }
                     }
                     sports_picks_annotate_goalie_overlay($value_bets[$lastIdx]);
+                    sports_picks_annotate_tennis_elo($value_bets[$lastIdx]);
                 }
             }
     }
