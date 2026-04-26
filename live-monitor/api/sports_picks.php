@@ -253,6 +253,11 @@ function sports_action_today($mysqli) {
                 'rating_reasons' => array('EV% from multi-book consensus', 'CA-legal book boost when applicable', 'Composite blends EV, book quality, odds bucket'),
                 'is_canadian_book' => sports_ca_book($bk),
                 'event_id' => $row['event_id'],
+                'result' => isset($row['result']) ? $row['result'] : null,
+                'is_finished' => (
+                    (isset($row['result']) && $row['result'] !== null && $row['result'] !== '')
+                    || (!empty($row['commence_time']) && strtotime($row['commence_time']) < (time() - 3 * 3600))
+                ),
             );
 
             $pm = sports_pm_best_match($pmSignals, $row['home_team'], $row['away_team']);
@@ -393,6 +398,11 @@ function sports_action_today($mysqli) {
                     'rating_reasons' => array('EV% from multi-book consensus (live augmented)', 'CA-legal book boost when applicable', 'Composite blends EV, book quality, odds bucket'),
                     'is_canadian_book' => sports_ca_book($bk),
                     'event_id' => $lrow['event_id'],
+                    'result' => isset($lrow['result']) ? $lrow['result'] : null,
+                    'is_finished' => (
+                        (isset($lrow['result']) && $lrow['result'] !== null && $lrow['result'] !== '')
+                        || (!empty($lrow['commence_time']) && strtotime($lrow['commence_time']) < (time() - 3 * 3600))
+                    ),
                 );
 
                 $lastIdx = count($value_bets) - 1;
