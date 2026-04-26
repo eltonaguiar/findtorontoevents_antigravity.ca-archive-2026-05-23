@@ -916,11 +916,27 @@ function sports_action_pick_history($mysqli) {
     $sportClause = sports_picks_vb_sport_and_clause($mysqli, $sport);
 
     $byDate = array();
+    // Diagnostic counters so the frontend / operator can tell which source
+    // is empty without DB access (Apr 2026 bug: lm_sports_daily_picks stale
+    // since Feb; bets-fallback was masking '0000-00-00' game_dates as
+    // a single zero-day group).
+    $_diag = array(
+        'daily_picks_rows' => 0,
+        'bets_rows' => 0,
+        'bets_zero_date_skipped' => 0,
+    );
 
+    // Skip zero-date filter in WHERE (PHP 5.2 / MySQL strict-mode casts
+    // DATE column comparisons to empty string oddly). Filter in PHP instead.
     $r = $mysqli->query("SELECT pick_date, COUNT(*) AS total_picks, SUM(ev_pct)/COUNT(*) AS avg_ev, SUM(CASE WHEN result='won' OR result='win' THEN 1 ELSE 0 END) AS wins, SUM(CASE WHEN result='lost' OR result='loss' THEN 1 ELSE 0 END) AS losses, SUM(CASE WHEN result IS NULL OR result='' OR result='pending' THEN 1 ELSE 0 END) AS pending, SUM(COALESCE(pnl,0)) AS total_pnl, MAX(generated_at) AS last_generated FROM lm_sports_daily_picks WHERE 1=1" . $sportClause . " GROUP BY pick_date ORDER BY pick_date DESC LIMIT " . intval($days));
     if ($r) {
         while ($row = $r->fetch_assoc()) {
             $pd = $row['pick_date'];
+            // Filter zero-date / null / empty rows in PHP (avoids strict-mode
+            // DATE comparison quirks on the host's PHP 5.2 / MySQL stack).
+            if ($pd === null || $pd === '' || $pd === '0000-00-00') {
+                continue;
+            }
             $byDate[$pd] = array(
                 'pick_date' => $pd,
                 'total_picks' => intval($row['total_picks']),
@@ -932,11 +948,19 @@ function sports_action_pick_history($mysqli) {
                 'last_generated' => $row['last_generated'],
                 'source' => 'picks',
             );
+            $_diag['daily_picks_rows']++;
         }
         $r->free();
     }
 
-    $betsSql = "SELECT COALESCE(game_date, LEFT(commence_time, 10)) AS gd,"
+    // Use COALESCE(NULLIF(game_date,'0000-00-00'), LEFT(commence_time,10))
+    // so the bets fallback fires when game_date is the MySQL zero-date
+    // (treats '0000-00-00' as NULL for the COALESCE). NULLIF works
+    // reliably on PHP 5.2 / MySQL 5.x; the bare CASE-in-HAVING form
+    // we tried earlier was silently failing under strict_mode. Drop the
+    // HAVING clause; filter in PHP instead.
+    $gdExpr = "COALESCE(NULLIF(game_date, '0000-00-00'), LEFT(commence_time, 10))";
+    $betsSql = "SELECT " . $gdExpr . " AS gd,"
         . " COUNT(*) AS total_bets,"
         . " AVG(ev_pct) AS avg_ev,"
         . " SUM(CASE WHEN result='won' OR result='win' THEN 1 ELSE 0 END) AS wins,"
@@ -946,13 +970,17 @@ function sports_action_pick_history($mysqli) {
         . " MAX(placed_at) AS last_placed"
         . " FROM lm_sports_bets"
         . " WHERE 1=1" . $sportClause
-        . " GROUP BY gd HAVING gd IS NOT NULL AND gd <> ''"
+        . " GROUP BY " . $gdExpr
         . " ORDER BY gd DESC LIMIT " . intval($days);
     $br = $mysqli->query($betsSql);
     if ($br) {
         while ($brow = $br->fetch_assoc()) {
             $gd = $brow['gd'];
-            if ($gd === null || $gd === '') { continue; }
+            if ($gd === null || $gd === '' || $gd === '0000-00-00') {
+                $_diag['bets_zero_date_skipped'] += intval($brow['total_bets']);
+                continue;
+            }
+            $_diag['bets_rows']++;
             if (isset($byDate[$gd])) {
                 $existing = $byDate[$gd];
                 $bWins = intval($brow['wins']);
@@ -1024,6 +1052,7 @@ function sports_action_pick_history($mysqli) {
             'wins' => $totW,
             'losses' => $totL,
         ),
+        '_diag' => $_diag,
     ));
 }
 
