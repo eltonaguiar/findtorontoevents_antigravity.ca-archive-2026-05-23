@@ -86,18 +86,46 @@ jobs:
             --reporter=list \
             --timeout 30000
 
+      - name: Compute last-known-good commit (last green main)
+        id: lkg
+        if: failure() && github.event_name == 'pull_request'
+        run: |
+          # The last commit on main with a green sports-smoke run.
+          # If we can't find one (workflow is new), fall back to the PR's merge-base.
+          LKG=$(gh run list --workflow=sports-smoke-and-e2e.yml --branch=main --status=success --limit=1 --json headSha -q '.[0].headSha' 2>/dev/null || echo '')
+          if [ -z "$LKG" ]; then
+            LKG=$(git merge-base origin/main HEAD)
+          fi
+          echo "lkg=$LKG" >> "$GITHUB_OUTPUT"
+          echo "Last-known-good: $LKG"
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
       - name: Surface failure summary on PR comment
         if: failure() && github.event_name == 'pull_request'
         uses: actions/github-script@v7
+        env:
+          LKG: ${{ steps.lkg.outputs.lkg }}
         with:
           script: |
+            const lkg = (process.env.LKG || '').slice(0, 12) || 'origin/main';
             const body = `❌ **Sports smoke + e2e tests failed** on this PR.\n\n` +
               `These guard against the production-down regressions we hit twice this week ` +
               `(conflict markers in PHP, missing require_once deps).\n\n` +
-              `Run locally:\n\`\`\`\n` +
+              `### Run locally\n\`\`\`\n` +
               `python3 -m pytest tests/test_sports_endpoints_smoke.py -v\n` +
               `npx playwright test tests/sports_betting_js_errors.spec.js --project='Desktop Chrome'\n` +
-              `\`\`\`\n\nSee workflow run for full output.`;
+              `\`\`\`\n\n` +
+              `### Emergency revert (if production is broken)\n` +
+              `Last-known-good main commit (last green sports-smoke run): \`${lkg}\`\n\n` +
+              `\`\`\`bash\n` +
+              `# Restore main to last green state:\n` +
+              `git checkout main && git pull && git revert --no-edit HEAD\n` +
+              `# Or if multiple bad commits: git reset --hard ${lkg} && git push --force-with-lease\n` +
+              `# Then immediately FTP-deploy:\n` +
+              `tools/deploy_sports_files.sh --force\n` +
+              `\`\`\`\n\n` +
+              `See workflow run logs for full output.`;
             github.rest.issues.createComment({
               issue_number: context.issue.number,
               owner: context.repo.owner,

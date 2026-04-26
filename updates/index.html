@@ -118,6 +118,46 @@
 
   <div class="container" id="updatesContainer">
 
+    <!-- Update: April 26, 2026 03:35 UTC — Sports Betting Next Steps Roadmap -->
+    <div class="update-entry" style="--dot-color: #06b6d4;" data-tags="sports-betting,roadmap,next-steps,documentation,operator,ev-gate,polymarket,kalshi,odds-api,backtest" data-category="trading" data-types="documentation">
+      <div class="update-date">Apr 26, 2026 &mdash; 03:35 UTC &mdash; <strong style="color:#06b6d4;">Sports Betting Next Steps Roadmap</strong>: 13 PRs landed, what's next + benefits per option</div>
+      <div class="update-badges">
+        <span class="badge badge-documentation">Roadmap</span>
+        <span class="badge badge-feature">Auto-place Policy v2 (live, disabled)</span>
+        <span class="badge badge-feature">CI Gate (smoke + Playwright + drift)</span>
+        <span class="badge badge-improvement">Deploy Helper</span>
+      </div>
+
+      <p style="color:#e0e0e0;font-size:0.92em;line-height:1.65">An autonomous round shipped <strong>13 PRs</strong> across the sports-betting pipeline this evening (#401&ndash;#410, #412&ndash;#415, #417, #420, #422, #423). Two production outages caused (PR #399 squash committed conflict markers; PR #415 merged a <code>require_once</code> before the file was FTP-deployed) &mdash; both fixed within 5 min and now have automated regression tests. Production is currently green: <strong>6/6 pytest smoke + 20/20 Playwright</strong> passing live across 4 device profiles.</p>
+
+      <h4 style="color:#06b6d4;margin:16px 0 8px;font-size:0.95em">What's now live on the dashboard</h4>
+      <ul style="color:#d1d5db;font-size:0.88em;line-height:1.65">
+        <li><strong>FINISHED-bets filter</strong> on Today's Picks (server-side <code>is_finished</code> + colored WON/LOST/PUSH/VOID pills, hidden by default with toggle).</li>
+        <li><strong>Performance by Recommendation Tier</strong> table + <strong>Tier &times; Sport ROI matrix</strong> showing NBA STRONG TAKE +164% (n=3) vs NHL STRONG TAKE -100% (n=3) &mdash; data argues for sport-specific gates, not one global threshold.</li>
+        <li><strong>CLV trend chart</strong> on the Performance tab (12 weeks) + sport-gate evidence panel.</li>
+        <li><strong>PM badge with delta-vs-bookmaker gate</strong> on each pick (only fires when Polymarket leads the book's raw implied prob by &ge;3pp).</li>
+        <li><strong>NHL goalie overlay</strong> applied to <code>true_prob</code> (clamped &plusmn;5pp) when both starters confirmed and have &ge;10 GP.</li>
+        <li><strong>Pinnacle Shin devig</strong> replacing proportional inverse-normalize (sharper anchor) + <strong>scraper-snapshot fallback</strong> when Odds API drops Pinnacle.</li>
+        <li><strong>Steam-move + 2-leg arb endpoints</strong> (PR #406) responding cleanly; populate once SQL migration v2 lands.</li>
+        <li><strong>Sport-specific auto-place policy v2</strong> (PR #420) shipped + FTP-deployed; <code>enabled: false</code> by default.</li>
+        <li><strong>CI gate</strong> (<code>.github/workflows/sports-smoke-and-e2e.yml</code>) running pytest + Playwright on every sports PR + hourly FTP drift detection.</li>
+        <li><strong>Deploy helper</strong> (<code>tools/deploy_sports_files.sh</code>): one command, runs smoke pre+post + SHA256-diffs vs prod + uploads only changes.</li>
+      </ul>
+
+      <h4 style="color:#22c55e;margin:16px 0 8px;font-size:0.95em">Next steps &mdash; full roadmap with benefits per item</h4>
+      <p style="color:#d1d5db;font-size:0.88em;line-height:1.65">Comprehensive next-steps doc with effort estimates, risk ratings, and one-line benefit per option, organized into 4 tiers: <a href="2026-04-26-sports-next-steps.md" style="color:#06b6d4;">2026-04-26-sports-next-steps.md</a>.</p>
+      <ul style="color:#d1d5db;font-size:0.88em;line-height:1.65">
+        <li><strong>Tier 1 (operator decisions, ~45 min total):</strong> activate auto-place policy v2 / apply 2 SQL migrations / subscribe Odds API $20/mo paid tier / capture 5 Polymarket wallet addresses / re-title + merge stuck PR #397. Each is the gating dependency of one or more downstream improvements.</li>
+        <li><strong>Tier 2 (small code, half-day each):</strong> Wilson 95% CI on every tier&times;sport cell / CI-failure auto-comment / Kalshi UI surface (Phase 2 of PR #413) / re-run Shin backtest after 2 wks of cron / NHL goalie Phase 3 A/B columns / per-bookmaker tier breakdown.</li>
+        <li><strong>Tier 3 (structural, full-day):</strong> steam &amp; reverse-line-movement detection (gated on Odds API tier) / NBA series Monte Carlo (gated on 4wk CLV trend) / cross-platform arb scanner / sport-specific NHL+NBA learned models (gated on 200+ settled bets).</li>
+        <li><strong>Tier 4 (deferred):</strong> WNBA + CS2 niche pilots, real-money execution, Dixon-Coles, promo calendar &mdash; each correctly out of scope until specific gates clear.</li>
+      </ul>
+
+      <p style="color:#d1d5db;font-size:0.88em;line-height:1.65"><strong>Recommended sequence:</strong> finish Tier 1 tonight (45 min, all operator-side), monitor auto-place policy v2 for 24h, then Tier 2.1 + 2.3 + 2.5 over the following week. Tier 3 starts week +4 once the Odds API paid tier has produced enough dense history.</p>
+
+      <p style="color:#999;font-size:0.78em;margin:10px 0 0;border-top:1px solid #333;padding-top:8px;">Sources: <code>updates/2026-04-26-sports-next-steps.md</code> (full doc with effort + risk ratings per item), <code>updates/2026-04-26-sports-betting-improvements.md</code> (currently-shipped state), <code>config/auto_place_policy.json</code> (sport-specific gate, ready to flip on), <code>.github/workflows/sports-smoke-and-e2e.yml</code> (CI gate + drift check). All 13 of this round's PRs are merged to main; the test gate prevents future-conflict-marker / missing-require regressions.</p>
+    </div>
+
     <!-- Update: April 25, 2026 - Sports Betting Pipeline Hardening Pass -->
     <div class="update-entry" style="--dot-color: #06b6d4;" data-tags="sports-betting,backtest,ml-ensemble,mls,polymarket,prediction-market,olg,proline,ev,kelly,devig,oddsharvester,sportsdataverse,fix,feature,research" data-category="trading" data-types="feature,fix,improvement,documentation">
       <div class="update-date">Apr 25, 2026 &mdash; <strong style="color:#06b6d4;">Sports Betting Pipeline Hardening</strong>: Backtest Harness, MLS Exclusion, Prediction-Market Overlay, OLG/Betway Plan</div>

@@ -118,6 +118,8 @@ import pandas as pd
 
 from config import DATA_DIR, ML_MODEL_PATH, ML_WEIGHTS_PATH
 
+logger = logging.getLogger(__name__)
+
 # ---------------------------------------------------------------------------
 # Dynamic ensemble weighting (backwards-compatible import)
 # ---------------------------------------------------------------------------
@@ -2635,8 +2637,21 @@ class MLSignalRanker:
                     if win_prob < META_LABEL_PROBABILITY_GATE:
                         return win_prob * 0.5  # Reduce score below MIN_ML_SCORE threshold
                     return win_prob
-                except Exception:
-                    pass
+                except Exception as _score_err:
+                    # ML-1 (Kimi second-pass, ml_ranker.py:2622): the prior
+                    # `except Exception: pass` swallowed every prediction-time
+                    # error (NaN/inf inputs, sklearn shape mismatches, OOM,
+                    # calibrator collapse) and silently fell through to the
+                    # heuristic scorer. Operators had no way to detect that
+                    # the ranker was effectively offline. Now we log and
+                    # still fall through (preserve the safe-default
+                    # behaviour) so observability is restored without
+                    # changing the safety contract.
+                    logger.warning(
+                        "score_signal: ML path failed (symbol=%s, strategy=%s); "
+                        "falling back to heuristic scorer. err=%r",
+                        signal.get("symbol"), signal.get("strategy"), _score_err,
+                    )
 
         # Heuristic fallback
         return self._heuristic_score(signal, strategy_stats, convergence)
