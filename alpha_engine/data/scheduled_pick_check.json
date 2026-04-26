@@ -1,55 +1,83 @@
 {
-  "checked_at": "2026-04-26T16:22:29Z",
+  "checked_at": "2026-04-26T17:14:10Z",
   "edge_picks_found": [],
+  "edge_pick_analysis": {
+    "tier_a_fear_greed_long": {
+      "criteria": "strategy contains 'fear_greed' AND direction=LONG AND symbol in {LTCUSDT,BNBUSDT,TRXUSDT,XRPUSDT,DOTUSDT,LINKUSDT}",
+      "result": "NO MATCH",
+      "notes": [
+        "LTCUSDT LONG present but source=alpha_engine (BLOCKED: 37% WR)",
+        "BNBUSDT LONG present but confidence=0.934 (BLOCKED: danger zone >=0.90)",
+        "XRPUSDT LONG present but source=battleground (BLOCKED: 35.7% WR)",
+        "LINKUSDT LONG present but confidence=0.99 (BLOCKED: danger zone >=0.90)"
+      ]
+    },
+    "tier_b_claude_gainer_st_long": {
+      "criteria": "source_system='claude_gainer_st' AND direction=LONG",
+      "result": "NO MATCH"
+    },
+    "tier_b_dna_winner_short": {
+      "criteria": "source_system contains 'dna_winner' AND direction=SHORT",
+      "result": "NO MATCH"
+    },
+    "total_active_picks_screened": 30,
+    "blocked_picks": [
+      {"symbol": "ETHUSDT", "source_system": "battleground", "reason": "battleground demoted 35.7% WR"},
+      {"symbol": "XRPUSDT", "source_system": "battleground", "reason": "battleground demoted 35.7% WR"},
+      {"symbol": "NEARUSDT", "confidence": 0.99, "reason": "confidence >= 0.90 danger zone"},
+      {"symbol": "LINKUSDT", "confidence": 0.99, "reason": "confidence >= 0.90 danger zone"},
+      {"symbol": "AVAXUSDT", "confidence": 0.99, "reason": "confidence >= 0.90 danger zone"},
+      {"symbol": "BNBUSDT", "confidence": 0.934, "reason": "confidence >= 0.90 danger zone"},
+      {"symbol": "ATOMUSDT", "source_system": "alpha_engine", "reason": "alpha_engine LONG blocked 37% WR"},
+      {"symbol": "STRKUSDT", "source_system": "alpha_engine", "reason": "alpha_engine LONG blocked 37% WR"},
+      {"symbol": "SOLUSDT", "source_system": "alpha_engine", "reason": "alpha_engine LONG blocked 37% WR"},
+      {"symbol": "LTCUSDT", "source_system": "alpha_engine", "reason": "alpha_engine LONG blocked 37% WR"},
+      {"symbol": "HYPERUSDT", "source_system": "tsmom_strategy", "reason": "tsmom_strategy n=1 insufficient sample"},
+      {"symbol": "AXSUSDT", "source_system": "tsmom_strategy", "reason": "tsmom_strategy n=1 insufficient sample"}
+    ]
+  },
   "data_freshness": {
-    "okx_picks": {
-      "exists": true,
-      "last_modified": "2026-04-26T16:21:33Z",
-      "age_minutes": 0.9,
+    "okx_picks.json": {
+      "last_modified": "2026-04-26T17:13:48Z",
+      "age_seconds": 22,
       "stale": false
     },
-    "bybit_picks": {
-      "exists": true,
-      "last_modified": "2026-04-26T16:21:33Z",
-      "age_minutes": 0.9,
+    "bybit_picks.json": {
+      "last_modified": "2026-04-26T17:13:48Z",
+      "age_seconds": 22,
       "stale": false
     },
-    "bitget_picks": {
-      "exists": true,
+    "bitget_picks.json": {
       "last_modified": "2026-04-25T06:31:32Z",
-      "age_minutes": 2030.9,
+      "age_seconds": 124958,
       "stale": true
     },
-    "polymarket_picks": {
-      "exists": true,
-      "last_modified": "2026-04-26T16:21:33Z",
-      "age_minutes": 0.9,
+    "polymarket_picks.json": {
+      "last_modified": "2026-04-26T17:13:48Z",
+      "age_seconds": 22,
       "stale": false
     },
-    "highscore_active_picks": {
-      "exists": true,
-      "last_modified": "2026-04-26T16:21:33Z",
-      "age_minutes": 0.9,
+    "highscore_active_picks.json": {
+      "last_modified": "2026-04-26T17:13:48Z",
+      "age_seconds": 22,
       "stale": false
     },
-    "polymarket_signals": {
-      "exists": true,
-      "last_modified": "2026-04-26T16:21:33Z",
-      "age_minutes": 0.9,
+    "polymarket_signals.json": {
+      "last_modified": "2026-04-26T17:13:47Z",
+      "age_seconds": 23,
       "stale": false
     },
-    "kalshi_signals": {
-      "exists": true,
-      "last_modified": "2026-04-26T16:21:33Z",
-      "age_minutes": 0.9,
+    "kalshi_signals.json": {
+      "last_modified": "2026-04-26T17:13:47Z",
+      "age_seconds": 23,
       "stale": false
     },
-    "prediction_market_whales": {
-      "exists": true,
-      "last_modified": "2026-04-26T16:21:33Z",
-      "age_minutes": 0.9,
+    "prediction_market_whales.json": {
+      "last_modified": "2026-04-26T17:13:47Z",
+      "age_seconds": 23,
       "stale": false
     }
   },
-  "recommendation": "WAIT"
+  "recommendation": "WAIT",
+  "recommendation_reason": "0/30 active picks match Tier A or Tier B edge criteria. All qualifying symbols blocked by source (alpha_engine LONG, battleground), confidence>=0.90 danger zone, or insufficient backtest sample (tsmom_strategy). bitget_picks.json stale ~34.7h; 7/8 other pipeline files fresh (<30s)."
 }
