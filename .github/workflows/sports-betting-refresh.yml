@@ -280,6 +280,12 @@ jobs:
         echo "=== Betway CA scrape (Playwright, inject mode) ==="
         python3 live-monitor/betway_ca_scraper.py --save-json --inject-api --sports ice-hockey,basketball,american-football,baseball,soccer || echo "Betway scraper skipped"
 
+    - name: Prediction market sports signals (Polymarket, inject)
+      continue-on-error: true
+      run: |
+        echo "=== Sports prediction-market bridge (Polymarket, inject mode) ==="
+        python3 prediction_market_agents/sports_prediction_market_bridge.py --save-json --inject-api || echo "Prediction-market bridge skipped"
+
     - name: sportsdataverse multi-sport history backfill (save-json only)
       if: steps.extra_gate.outputs.run == 'true'
       continue-on-error: true

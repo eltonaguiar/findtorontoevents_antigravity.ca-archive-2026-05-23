@@ -95,11 +95,12 @@ function sports_pm_norm($s) {
     return $v;
 }
 
-function sports_pm_load_signals() {
+function sports_pm_load_bundle() {
     $candidates = array(
         dirname(__FILE__) . '/../backfill/sports_prediction_market_signals.json',
         dirname(__FILE__) . '/../../alpha_engine/data/sports_prediction_market_signals.json',
     );
+    $empty = array('signals' => array(), 'generated_at' => null, 'source' => null, 'count' => 0, 'path' => null);
     for ($i = 0; $i < count($candidates); $i++) {
         $p = $candidates[$i];
         if (!file_exists($p)) {
@@ -113,9 +114,91 @@ function sports_pm_load_signals() {
         if (!is_array($obj) || !isset($obj['signals']) || !is_array($obj['signals'])) {
             continue;
         }
-        return $obj['signals'];
+        return array(
+            'signals' => $obj['signals'],
+            'generated_at' => isset($obj['generated_at']) ? $obj['generated_at'] : null,
+            'source' => isset($obj['source']) ? $obj['source'] : 'sports_prediction_market_bridge',
+            'count' => isset($obj['count']) ? intval($obj['count']) : count($obj['signals']),
+            'path' => $p,
+        );
     }
-    return array();
+    return $empty;
+}
+
+function sports_pm_load_signals() {
+    $bundle = sports_pm_load_bundle();
+    return $bundle['signals'];
+}
+
+function sports_pm_signal_file_path() {
+    return dirname(__FILE__) . '/../backfill/sports_prediction_market_signals.json';
+}
+
+function sports_action_inject_prediction_market_signals() {
+    if (!sports_picks_key_ok(isset($_GET['key']) ? $_GET['key'] : (isset($_POST['key']) ? $_POST['key'] : ''))) {
+        echo json_encode(array('ok' => false, 'error' => 'unauthorized'));
+        return;
+    }
+
+    $raw = file_get_contents('php://input');
+    if ($raw === false || trim($raw) === '') {
+        echo json_encode(array('ok' => false, 'error' => 'empty_body'));
+        return;
+    }
+    if (strlen($raw) > 2000000) {
+        echo json_encode(array('ok' => false, 'error' => 'payload_too_large'));
+        return;
+    }
+
+    $obj = json_decode($raw, true);
+    if (!is_array($obj) || !isset($obj['signals']) || !is_array($obj['signals'])) {
+        echo json_encode(array('ok' => false, 'error' => 'invalid_signals_payload'));
+        return;
+    }
+
+    $signals = array();
+    $maxSignals = 250;
+    for ($i = 0; $i < count($obj['signals']) && $i < $maxSignals; $i++) {
+        $s = $obj['signals'][$i];
+        if (!is_array($s)) {
+            continue;
+        }
+        $question = isset($s['question']) ? trim(strval($s['question'])) : '';
+        if ($question === '') {
+            continue;
+        }
+        $signals[] = array(
+            'id' => isset($s['id']) ? strval($s['id']) : '',
+            'source' => isset($s['source']) ? strval($s['source']) : 'polymarket',
+            'question' => $question,
+            'confidence' => isset($s['confidence']) ? floatval($s['confidence']) : 0,
+            'direction' => isset($s['direction']) ? strval($s['direction']) : '',
+            'yes_probability' => isset($s['yes_probability']) ? floatval($s['yes_probability']) : null,
+            'no_probability' => isset($s['no_probability']) ? floatval($s['no_probability']) : null,
+            'volume_usd' => isset($s['volume_usd']) ? floatval($s['volume_usd']) : 0,
+            'end_date' => isset($s['end_date']) ? $s['end_date'] : null,
+        );
+    }
+
+    $payload = array(
+        'ok' => true,
+        'generated_at' => isset($obj['generated_at']) ? strval($obj['generated_at']) : gmdate('c'),
+        'source' => isset($obj['source']) ? strval($obj['source']) : 'sports_prediction_market_bridge',
+        'count' => count($signals),
+        'signals' => $signals,
+    );
+
+    $path = sports_pm_signal_file_path();
+    $dir = dirname($path);
+    if (!is_dir($dir)) {
+        @mkdir($dir, 0775, true);
+    }
+    $ok = @file_put_contents($path, json_encode($payload), LOCK_EX);
+    if ($ok === false) {
+        echo json_encode(array('ok' => false, 'error' => 'write_failed', 'path' => $path));
+        return;
+    }
+    echo json_encode(array('ok' => true, 'signals_written' => count($signals), 'path' => $path, 'generated_at' => $payload['generated_at']));
 }
 
 function sports_pm_best_match($signals, $home_team, $away_team) {
@@ -160,9 +243,115 @@ function sports_pm_best_match($signals, $home_team, $away_team) {
     return $best;
 }
 
+function sports_picks_sport_and_clause($mysqli, $sport) {
+    if ($sport === '' || $sport === 'all') {
+        return '';
+    }
+    if ($sport === 'NBA') {
+        return " AND sport LIKE '%basketball_nba%'";
+    }
+    if ($sport === 'NHL') {
+        return " AND sport LIKE '%icehockey_nhl%'";
+    }
+    if ($sport === 'NFL') {
+        return " AND sport LIKE '%americanfootball_nfl%'";
+    }
+    if ($sport === 'MLB') {
+        return " AND sport LIKE '%baseball_mlb%'";
+    }
+    if ($sport === 'MLS') {
+        return " AND sport LIKE '%soccer_usa_mls%'";
+    }
+    if ($sport === 'NCAAB') {
+        return " AND sport LIKE '%basketball_ncaab%'";
+    }
+    if ($sport === 'NCAAF') {
+        return " AND sport LIKE '%americanfootball_ncaaf%'";
+    }
+    if ($sport === 'CFL') {
+        return " AND sport LIKE '%americanfootball_cfl%'";
+    }
+    $sp = $mysqli->real_escape_string($sport);
+    return " AND sport = '" . $sp . "'";
+}
+
+function sports_picks_source_coverage($mysqli, $sport) {
+    $where = "commence_time >= NOW() AND commence_time < DATE_ADD(NOW(), INTERVAL 48 HOUR)";
+    $where .= sports_picks_sport_and_clause($mysqli, $sport);
+    $q = $mysqli->query(
+        "SELECT event_id, sport, bookmaker_key, COUNT(*) AS rows_n "
+        . "FROM lm_sports_odds WHERE " . $where . " GROUP BY event_id, sport, bookmaker_key"
+    );
+
+    $eventBooks = array();
+    $bookCounts = array();
+    $sportsSeen = array();
+    $rowsTotal = 0;
+    $olgRows = 0;
+    $betwayRows = 0;
+
+    if ($q) {
+        while ($row = $q->fetch_assoc()) {
+            $eid = $row['event_id'];
+            $bk = strtolower(isset($row['bookmaker_key']) ? $row['bookmaker_key'] : '');
+            $sp = isset($row['sport']) ? $row['sport'] : '';
+            $rn = intval($row['rows_n']);
+            if (!isset($eventBooks[$eid])) {
+                $eventBooks[$eid] = array();
+            }
+            $eventBooks[$eid][$bk] = 1;
+            if (!isset($bookCounts[$bk])) {
+                $bookCounts[$bk] = 0;
+            }
+            $bookCounts[$bk] += $rn;
+            $rowsTotal += $rn;
+            if ($sp !== '') {
+                $sportsSeen[$sp] = 1;
+            }
+            if (strpos($bk, 'olg') !== false || strpos($bk, 'proline') !== false) {
+                $olgRows += $rn;
+            }
+            if (strpos($bk, 'betway') !== false) {
+                $betwayRows += $rn;
+            }
+        }
+    }
+
+    $eventsTotal = count($eventBooks);
+    $eventsThreePlus = 0;
+    foreach ($eventBooks as $eid => $books) {
+        if (count($books) >= 3) {
+            $eventsThreePlus++;
+        }
+    }
+
+    arsort($bookCounts);
+    $topBooks = array();
+    $i = 0;
+    foreach ($bookCounts as $bk => $cnt) {
+        if ($i++ >= 10) {
+            break;
+        }
+        $topBooks[] = array('book' => $bk, 'rows' => $cnt);
+    }
+
+    return array(
+        'window_hours' => 48,
+        'distinct_events' => $eventsTotal,
+        'events_with_3plus_books' => $eventsThreePlus,
+        'devig_eligible_pct' => ($eventsTotal > 0) ? round(100.0 * $eventsThreePlus / $eventsTotal, 1) : 0,
+        'distinct_sports' => count($sportsSeen),
+        'odds_rows' => $rowsTotal,
+        'olg_rows' => $olgRows,
+        'betway_rows' => $betwayRows,
+        'top_books_by_row_count' => $topBooks,
+    );
+}
+
 function sports_action_today($mysqli) {
     $sport = isset($_GET['sport']) ? $_GET['sport'] : 'all';
-    $pmSignals = sports_pm_load_signals();
+    $pmBundle = sports_pm_load_bundle();
+    $pmSignals = $pmBundle['signals'];
     $pmMatchedCount = 0;
     $dual_mode = 'ev_primary';
     if (isset($_GET['dual_mode']) && $_GET['dual_mode'] === 'stability') {
@@ -175,22 +364,7 @@ function sports_action_today($mysqli) {
     }
     $where = "pick_date = '" . $mysqli->real_escape_string($pickDate) . "'";
     if ($sport !== '' && $sport !== 'all') {
-        $sp = $mysqli->real_escape_string($sport);
-        if ($sport === 'NBA') {
-            $where .= " AND sport LIKE '%basketball_nba%'";
-        } else if ($sport === 'NHL') {
-            $where .= " AND sport LIKE '%icehockey_nhl%'";
-        } else if ($sport === 'NFL') {
-            $where .= " AND sport LIKE '%americanfootball_nfl%'";
-        } else if ($sport === 'MLB') {
-            $where .= " AND sport LIKE '%baseball_mlb%'";
-        } else if ($sport === 'MLS') {
-            $where .= " AND sport LIKE '%soccer_usa_mls%'";
-        } else if ($sport === 'NCAAB') {
-            $where .= " AND sport LIKE '%basketball_ncaab%'";
-        } else {
-            $where .= " AND sport = '" . $sp . "'";
-        }
+        $where .= sports_picks_sport_and_clause($mysqli, $sport);
     }
     $r = $mysqli->query("SELECT * FROM lm_sports_daily_picks WHERE " . $where . " ORDER BY ev_pct DESC");
     $value_bets = array();
@@ -325,22 +499,10 @@ function sports_action_today($mysqli) {
                  . (isset($_v['market']) ? $_v['market'] : '') . '|'
                  . (isset($_v['outcome_name']) ? $_v['outcome_name'] : '')] = true;
     }
-    $need_live_topup = (count($value_bets) === 0)
-        || ($sport === '' || $sport === 'all'
-            || $sport === 'NBA' || $sport === 'basketball_nba'
-            || $sport === 'NHL' || $sport === 'icehockey_nhl');
+    $need_live_topup = true;
     if ($need_live_topup) {
         $liveWhere = "status = 'active' AND commence_time >= NOW() AND commence_time < DATE_ADD(NOW(), INTERVAL 48 HOUR)";
-        if ($sport === 'NBA' || $sport === 'basketball_nba') {
-            $liveWhere .= " AND sport LIKE '%basketball_nba%'";
-        } else if ($sport === 'NHL' || $sport === 'icehockey_nhl') {
-            $liveWhere .= " AND sport LIKE '%icehockey_nhl%'";
-        } else if ($sport !== '' && $sport !== 'all') {
-            $liveWhere .= " AND sport = '" . $mysqli->real_escape_string($sport) . "'";
-        } else {
-            // All-sports: merge top active value rows from any league (not only NBA/NHL), else
-            // daily_picks-only snapshot hides same-day NFL/MLB/CFL/MLS +EV found after the snapshot.
-        }
+        $liveWhere .= sports_picks_sport_and_clause($mysqli, $sport);
         $rl = $mysqli->query("SELECT * FROM lm_sports_value_bets WHERE " . $liveWhere . " ORDER BY ev_pct DESC LIMIT 50");
         if ($rl) {
             while ($lrow = $rl->fetch_assoc()) {
@@ -422,12 +584,16 @@ function sports_action_today($mysqli) {
         'value_bet_count' => $n,
         'value_bets' => $value_bets,
         'line_shops' => $line_shops,
+        'source_coverage' => sports_picks_source_coverage($mysqli, $sport),
         'summary' => array(
             'strong_takes' => $strong,
             'takes' => $takes,
             'waits' => $waits,
             'avg_ev_pct' => $avgEv,
             'pm_matched_count' => $pmMatchedCount,
+            'pm_available_count' => isset($pmBundle['count']) ? intval($pmBundle['count']) : count($pmSignals),
+            'pm_generated_at' => isset($pmBundle['generated_at']) ? $pmBundle['generated_at'] : null,
+            'pm_source' => isset($pmBundle['source']) ? $pmBundle['source'] : null,
             'dual_mode' => $dual_mode,
             'scoring_version' => 'composite_v1',
             'source' => 'daily_picks+live_augment',
@@ -816,6 +982,12 @@ function sports_action_pick_history($mysqli) {
         'days' => $days_out,
         'overall' => array('total' => $totP, 'win_rate' => $wr, 'total_pnl' => $tpnl, 'wins' => $totW, 'losses' => $totL),
     ));
+}
+
+if ($action === 'inject_prediction_market_signals') {
+    sports_action_inject_prediction_market_signals();
+    $sports_mysqli->close();
+    exit;
 }
 
 if ($action === 'today') {

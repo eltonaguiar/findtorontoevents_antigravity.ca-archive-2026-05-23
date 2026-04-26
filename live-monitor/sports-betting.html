@@ -513,6 +513,7 @@
                     <span>Waits: <strong class="text-yellow" id="sum-waits">0</strong></span>
                     <span>Avg Win Prob: <strong id="sum-winprob">--%</strong></span>
                 </div>
+                <div id="source-edge-panel" style="display:none;background:linear-gradient(135deg,rgba(59,130,246,0.08),rgba(168,85,247,0.08));border:1px solid rgba(99,102,241,0.28);border-radius:var(--radius);padding:0.75rem 1rem;margin-bottom:1rem;font-size:0.78rem;line-height:1.45;"></div>
                 <div class="picks-grid" id="value-bets-grid"></div>
                 <h3 class="section-title">Line Shopping Opportunities</h3>
                 <div id="line-shop-content"></div>
@@ -1474,6 +1475,36 @@ function fetchDashboard() {
     });
 }
 
+function renderSourceEdgePanel(d) {
+    var el = document.getElementById('source-edge-panel');
+    if (!el) return;
+    var sc = d.source_coverage || {};
+    var summary = d.summary || {};
+    var books = sc.top_books_by_row_count || [];
+    var bookBits = [];
+    for (var i = 0; i < Math.min(books.length, 5); i++) {
+        bookBits.push(escHtml(books[i].book || '?') + ' ' + (books[i].rows || 0));
+    }
+    var pmCount = summary.pm_available_count || 0;
+    var pmMatched = summary.pm_matched_count || 0;
+    var pmWhen = summary.pm_generated_at ? fmtTime(summary.pm_generated_at) : 'not loaded';
+    var devigPct = sc.devig_eligible_pct != null ? fmtPct(sc.devig_eligible_pct) : '--';
+    var olgRows = sc.olg_rows || 0;
+    var betwayRows = sc.betway_rows || 0;
+    var sourceLine = '<strong style="color:var(--blue);">Source edge</strong> '
+        + '<span class="badge badge-blue">OLG rows ' + olgRows + '</span> '
+        + '<span class="badge badge-blue">Betway rows ' + betwayRows + '</span> '
+        + '<span class="badge badge-purple">PM ' + pmMatched + '/' + pmCount + '</span>';
+    var detailLine = 'Next ' + (sc.window_hours || 48) + 'h: '
+        + (sc.distinct_events || 0) + ' events, ' + (sc.events_with_3plus_books || 0)
+        + ' devig-eligible (' + devigPct + '). Top books: '
+        + (bookBits.length ? bookBits.join(', ') : 'none yet') + '. PM refreshed: ' + escHtml(pmWhen) + '.';
+    var caution = 'Research signal only. High win probability is not the same as positive EV; recheck the live price before acting.';
+    el.innerHTML = sourceLine + '<div style="margin-top:0.35rem;color:var(--text-dim);">' + detailLine + '</div>'
+        + '<div style="margin-top:0.25rem;color:var(--yellow);">' + caution + '</div>';
+    el.style.display = 'block';
+}
+
 function fetchPicks() {
     document.getElementById('picks-loading').style.display = 'block';
     document.getElementById('picks-content').style.display = 'none';
@@ -1486,6 +1517,7 @@ function fetchPicks() {
         document.getElementById('stat-picks').textContent = d.value_bet_count || 0;
         document.getElementById('vb-count').textContent = d.value_bet_count || 0;
         if (d.summary) document.getElementById('stat-avg-ev').textContent = 'Avg EV: ' + fmtPct(d.summary.avg_ev_pct || 0);
+        renderSourceEdgePanel(d);
 
         var vb = d.value_bets || [];
         var grid = document.getElementById('value-bets-grid');
@@ -1529,6 +1561,12 @@ function fetchPicks() {
             var scoreColor = compVal >= 80 ? 'var(--green)' : compVal >= 60 ? 'var(--blue)' : compVal >= 40 ? 'var(--yellow)' : 'var(--red)';
             var winProb = b.win_probability ? parseFloat(b.win_probability).toFixed(1) + '%' : '';
             var amOdds = b.american_odds || fmtOdds(b.best_odds);
+            var pmBadge = '';
+            if (b.prediction_market_source) {
+                var pmConf = b.prediction_market_confidence ? (parseFloat(b.prediction_market_confidence) * 100).toFixed(1) + '%' : '--';
+                var pmTitle = b.prediction_market_hint ? escHtml(b.prediction_market_hint) : 'Prediction-market crowd signal';
+                pmBadge = '<span class="badge badge-purple" title="' + pmTitle + '">PM ' + escHtml(b.prediction_market_source) + ' ' + pmConf + '</span>';
+            }
 
             // Translate market key to friendly label (fixes h2h showing raw)
             var marketRaw = (b.market || '').replace(/^\s+|\s+$/g, '');
@@ -1581,6 +1619,7 @@ function fetchPicks() {
                 + '<span class="pick-bet-amount"><span class="bet-label">Bet&nbsp;</span>' + fmtUsd(b.kelly_bet||0) + '</span>'
                 + '<span class="rec-badge ' + recClass + '" title="' + (recDetail || '').replace(/"/g, "&quot;") + '">' + rec + '</span>'
                 + '<span class="badge badge-green">+EV ' + fmtPct(b.ev_pct) + '</span>'
+                + pmBadge
                 + '</div>'
                 + (recDetail ? '<div style="font-size:0.75rem;color:var(--text-dim);margin-top:0.3rem">' + recDetail + ((rec === 'STRONG TAKE' || rec === 'TAKE') ? '<span style="color:var(--yellow);font-size:0.68rem;margin-left:0.4rem">&#9888; Paper simulation only. Never bet money you can\'t afford to lose.</span>' : '') + '</div>' : '');
 

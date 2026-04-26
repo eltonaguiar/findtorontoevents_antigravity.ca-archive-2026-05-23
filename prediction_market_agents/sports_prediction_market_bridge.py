@@ -14,6 +14,7 @@ from __future__ import annotations
 import json
 import logging
 import os
+import argparse
 import urllib.parse
 import urllib.request
 from datetime import datetime, timezone
@@ -41,6 +42,7 @@ OUTPUT_PATHS = (
     os.path.join(ROOT, "alpha_engine", "data", "sports_prediction_market_signals.json"),
     os.path.join(ROOT, "live-monitor", "backfill", "sports_prediction_market_signals.json"),
 )
+INJECT_URL_DEFAULT = "https://findtorontoevents.ca/live-monitor/api/sports_picks.php?action=inject_prediction_market_signals"
 
 
 def _fetch_json(url: str, params: Dict[str, Any]) -> Any:
@@ -142,8 +144,8 @@ def fetch_sports_signals() -> List[Dict[str, Any]]:
     return signals
 
 
-def save_signals(signals: List[Dict[str, Any]]) -> None:
-    payload = {
+def build_payload(signals: List[Dict[str, Any]]) -> Dict[str, Any]:
+    return {
         "ok": True,
         "generated_at": datetime.now(timezone.utc).isoformat(),
         "source": "sports_prediction_market_bridge",
@@ -151,18 +153,53 @@ def save_signals(signals: List[Dict[str, Any]]) -> None:
         "signals": signals,
     }
 
+
+def save_payload(payload: Dict[str, Any]) -> None:
     for path in OUTPUT_PATHS:
         os.makedirs(os.path.dirname(path), exist_ok=True)
         with open(path, "w", encoding="utf-8") as fh:
             json.dump(payload, fh, indent=2)
-        LOG.info("Wrote %d signals -> %s", len(signals), path)
+        LOG.info("Wrote %d signals -> %s", int(payload.get("count", 0)), path)
+
+
+def inject_payload(payload: Dict[str, Any], inject_url: str, key: str) -> Dict[str, Any]:
+    sep = "&" if "?" in inject_url else "?"
+    url = inject_url + sep + urllib.parse.urlencode({"key": key})
+    body = json.dumps(payload).encode("utf-8")
+    req = urllib.request.Request(
+        url,
+        data=body,
+        headers={
+            "User-Agent": "SportsPredictionMarketBridge/1.0",
+            "Content-Type": "application/json",
+            "Accept": "application/json",
+        },
+        method="POST",
+    )
+    with urllib.request.urlopen(req, timeout=REQUEST_TIMEOUT) as resp:
+        return json.loads(resp.read().decode("utf-8"))
 
 
 def main() -> None:
+    parser = argparse.ArgumentParser(description="Export Polymarket sports signals for the sports betting monitor.")
+    parser.add_argument("--save-json", action="store_true", help="Write local signal JSON files (default behavior).")
+    parser.add_argument("--no-save-json", action="store_true", help="Skip local JSON writes.")
+    parser.add_argument("--inject-api", action="store_true", help="POST the signal payload into sports_picks.php on production.")
+    parser.add_argument("--inject-url", default=os.environ.get("SPORTS_PM_INJECT_URL", INJECT_URL_DEFAULT))
+    parser.add_argument("--key", default=os.environ.get("SPORTS_INJECT_KEY", "livetrader2026"))
+    args = parser.parse_args()
+
     try:
         signals = fetch_sports_signals()
-        save_signals(signals)
-        print(json.dumps({"ok": True, "count": len(signals)}))
+        payload = build_payload(signals)
+        if not args.no_save_json:
+            save_payload(payload)
+        injected = None
+        if args.inject_api:
+            injected = inject_payload(payload, args.inject_url, args.key)
+            if not injected.get("ok"):
+                raise RuntimeError("inject failed: %s" % injected)
+        print(json.dumps({"ok": True, "count": len(signals), "injected": injected}))
     except Exception as exc:
         LOG.exception("sports prediction market bridge failed")
         print(json.dumps({"ok": False, "error": str(exc)}))

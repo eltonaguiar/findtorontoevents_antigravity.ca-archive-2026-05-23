@@ -46,7 +46,7 @@ $SPORT_TARGETS = array(
 
 function sports_odds_ca_flag($bookKey) {
     $k = strtolower($bookKey);
-    $ca = array('fanduel', 'draftkings', 'betmgm', 'betrivers', 'espnbet', 'pinnacle', 'coolbet', 'betway', 'unibet', 'ballybet', 'leovegas', 'thescore');
+    $ca = array('fanduel', 'draftkings', 'betmgm', 'betrivers', 'espnbet', 'pinnacle', 'coolbet', 'betway', 'unibet', 'ballybet', 'leovegas', 'thescore', 'olg_prolineplus', 'prolineplus', 'proline', 'olg');
     for ($i = 0; $i < count($ca); $i++) {
         if (strpos($k, $ca[$i]) !== false) {
             return true;

@@ -35,11 +35,15 @@ function sports_auto_place_book_whitelisted($bookKey) {
         'thescore' => 1,
         'betway' => 1,
         'unibet' => 1,
+        'olg_prolineplus' => 1,
+        'prolineplus' => 1,
+        'proline' => 1,
+        'olg' => 1,
     );
     if (isset($ok[$k])) {
         return true;
     }
-    if (strpos($k, 'betway') !== false || strpos($k, 'unibet') !== false) {
+    if (strpos($k, 'betway') !== false || strpos($k, 'unibet') !== false || strpos($k, 'proline') !== false || strpos($k, 'olg') !== false) {
         return true;
     }
     return false;
