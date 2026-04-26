@@ -1,10 +1,10 @@
 # ASSET CLASS STRATEGY SCORECARD
-## Generated: 2026-04-26 06:57 UTC
+## Generated: 2026-04-26 08:42 UTC
 
 ### CRYPTO
 Strategy                            Tier                n      WR     PF  Sharpe    p-value
 ------------------------------------------------------------------------------------------
-❌ st_fear_greed_contrarian         UNPROVEN          413   36.6%  0.69  -2.51   1.000000
+❌ st_fear_greed_contrarian         UNPROVEN          340   44.1%  0.98  -0.11   0.984970
 ❌ keltner_compression_expansion    UNPROVEN          n/a
 ❌ copy_hl_whale                    UNPROVEN          n/a
 ❌ st_atr_vol_breakout              UNPROVEN          n/a
