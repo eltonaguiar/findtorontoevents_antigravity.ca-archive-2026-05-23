@@ -161,6 +161,7 @@ function sports_pm_best_match($signals, $home_team, $away_team) {
 }
 
 /**
+<<<<<<< HEAD
  * AND-clause for filtering lm_sports_value_bets by the same sport / alias
  * rules as WHERE on lm_sports_daily_picks in sports_action_today.
  */
@@ -258,6 +259,29 @@ function sports_action_edge_policy_audit($mysqli) {
 }
 
 function sports_pm_score_nudge($pmConf, $pmVol) {
+=======
+ * Composite-score nudge when a high-quality PM market confirms the side.
+ * Gated on a delta-vs-bookmaker check: PM confidence must beat the
+ * bookmaker's raw implied probability by >= 3pp, otherwise the PM signal
+ * is in agreement-with-vig (not real confirmation) and we skip the nudge.
+ *
+ * Without the delta gate, a PM market at 60% confidence on a sportsbook
+ * 90%-implied favorite would earn a +2 nudge — but that's actually
+ * disagreement, not confirmation. See PR #399 review for rationale.
+ *
+ * Pass $bookOdds (decimal) when available; pass null/<=1.0 to fall back
+ * to the absolute-confidence behavior (preserves call-sites that don't
+ * have odds in scope yet).
+ */
+function sports_pm_score_nudge($pmConf, $pmVol, $bookOdds = null) {
+    if ($bookOdds !== null && floatval($bookOdds) > 1.0) {
+        $bookImplied = 1.0 / floatval($bookOdds);
+        // Require PM to lead the bookmaker raw implied by >= 3pp before any nudge.
+        if (floatval($pmConf) - $bookImplied < 0.03) {
+            return 0;
+        }
+    }
+>>>>>>> 6677093235 (fix(sports): gate PM nudge on delta-vs-bookmaker (>=3pp lead))
     if ($pmConf >= 0.70 && $pmVol >= 100000.0) {
         return 6;
     }
@@ -385,7 +409,7 @@ function sports_action_today($mysqli) {
                 // confirms the side. Caps at +6 pts; EV%, grade, recommendation
                 // and Kelly are unchanged. A liquid (>= $25k) and confident
                 // (>= 0.65) market is treated as an independent signal channel.
-                $pmNudge = sports_pm_score_nudge($pmConf, $pmVol);
+                $pmNudge = sports_pm_score_nudge($pmConf, $pmVol, $vb['best_odds']);
                 if ($pmNudge > 0) {
                     $vb['composite_score'] = min(100, intval($vb['composite_score']) + $pmNudge);
                     $vb['prediction_market_score_boost'] = $pmNudge;
@@ -524,7 +548,7 @@ function sports_action_today($mysqli) {
                         $value_bets[$lastIdx]['prediction_market_hint'] = isset($pm2['question']) ? $pm2['question'] : '';
                         $value_bets[$lastIdx]['rating_reasons'][] = 'Prediction market confirmation: conf ' . round($pmConf2 * 100.0, 1) . '%, vol $' . round($pmVol2, 0);
 
-                        $pmNudge2 = sports_pm_score_nudge($pmConf2, $pmVol2);
+                        $pmNudge2 = sports_pm_score_nudge($pmConf2, $pmVol2, $value_bets[$lastIdx]['best_odds']);
                         if ($pmNudge2 > 0) {
                             $value_bets[$lastIdx]['composite_score'] = min(100, intval($value_bets[$lastIdx]['composite_score']) + $pmNudge2);
                             $value_bets[$lastIdx]['prediction_market_score_boost'] = $pmNudge2;
