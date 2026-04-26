@@ -6,6 +6,7 @@
 require_once dirname(__FILE__) . '/sports_db.php';
 require_once dirname(__FILE__) . '/sports_metrics_lib.php';
 require_once dirname(__FILE__) . '/sports_scores_settle_lib.php';
+require_once dirname(__FILE__) . '/sports_value_nhl_goalie_lib.php';
 
 $action = isset($_GET['action']) ? $_GET['action'] : 'today';
 
@@ -161,7 +162,6 @@ function sports_pm_best_match($signals, $home_team, $away_team) {
 }
 
 /**
-<<<<<<< HEAD
  * AND-clause for filtering lm_sports_value_bets by the same sport / alias
  * rules as WHERE on lm_sports_daily_picks in sports_action_today.
  */
@@ -258,8 +258,7 @@ function sports_action_edge_policy_audit($mysqli) {
     ));
 }
 
-function sports_pm_score_nudge($pmConf, $pmVol) {
-=======
+/**
  * Composite-score nudge when a high-quality PM market confirms the side.
  * Gated on a delta-vs-bookmaker check: PM confidence must beat the
  * bookmaker's raw implied probability by >= 3pp, otherwise the PM signal
@@ -281,7 +280,6 @@ function sports_pm_score_nudge($pmConf, $pmVol, $bookOdds = null) {
             return 0;
         }
     }
->>>>>>> 6677093235 (fix(sports): gate PM nudge on delta-vs-bookmaker (>=3pp lead))
     if ($pmConf >= 0.70 && $pmVol >= 100000.0) {
         return 6;
     }
