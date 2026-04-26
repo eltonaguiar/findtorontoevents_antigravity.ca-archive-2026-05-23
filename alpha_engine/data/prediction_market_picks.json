@@ -2,14 +2,14 @@
   "updated_at": "2026-04-26T14:31:33.441146+00:00",
   "source": "prediction_market_consensus",
   "wallet_input": 3,
-  "polymarket_input": 7,
+  "polymarket_input": 6,
   "kalshi_input": 8,
-  "pick_count": 4,
+  "pick_count": 3,
   "picks": [
     {
       "id": "pmconsensus_ETHUSDT_S_202604261431",
       "strategy": "prediction_market_consensus",
-      "symbol": "ETHUSDT",
+      "symbol": "BTCUSDT",
       "category": "crypto",
       "signal_type": "SELL",
       "direction": "SHORT",
@@ -24,26 +24,29 @@
       "created_at": "2026-04-26T14:31:33.440762+00:00",
       "has_conflict": false,
       "type_label": "\ud83d\udd2e PM Consensus",
-      "trader_label": "ComTruise",
+      "trader_label": "justdance",
       "cross_source_agreement": true,
       "sources": [
+        "kalshi",
         "polymarket_reverse",
         "wallet_copy"
       ],
-      "source_count": 2,
+      "source_count": 3,
       "source_systems": [
         "copy_trader_polymarket",
+        "kalshi",
         "polymarket"
       ],
       "strategies": [
-        "copy_pm_comtruise",
+        "copy_pm_justdance",
+        "kalshi_mtf_consensus",
         "polymarket_prediction"
       ],
-      "consensus_count": 2,
-      "history_wr_bayes": 0.7867,
-      "history_trades": 7,
+      "consensus_count": 4,
+      "history_wr_bayes": 0.9289,
+      "history_trades": 37,
       "forward_wr": 1.0,
-      "forward_trades": 7,
+      "forward_trades": 37,
       "agreeing_sources": [
         "\ud83d\udd2e PM"
       ],
@@ -68,10 +71,17 @@
             "contributors": 1,
             "strategy": "polymarket_prediction",
             "reason": ""
+          },
+          {
+            "source_category": "kalshi",
+            "confidence": 0.615,
+            "contributors": 1,
+            "strategy": "kalshi_mtf_consensus",
+            "reason": ""
           }
         ]
       },
-      "reason": "Prediction-market consensus: polymarket_reverse, wallet_copy agree SHORT ETHUSDT; lead wallet source=ComTruise"
+      "reason": "Prediction-market consensus: kalshi, polymarket_reverse, wallet_copy agree LONG BTCUSDT; lead wallet source=justdance"
     },
     {
       "id": "pmconsensus_BNBUSDT_S_202604261431",
