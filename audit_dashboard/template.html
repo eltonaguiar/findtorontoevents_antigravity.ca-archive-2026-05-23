@@ -15792,15 +15792,24 @@ async function fetchBinanceKlinesWithFailover(symbol, interval, limit) {
       if (Array.isArray(data) && data.length) return data;
     } catch (e) {}
   }
-  // CORS proxy fallback — allorigins wraps the request to bypass browser CORS blocks
-  try {
-    const proxyUrl = 'https://api.allorigins.win/raw?url=' + encodeURIComponent(`https://data-api.binance.vision/api/v3/klines?symbol=${symbol}&interval=${interval}&limit=${limit}`);
-    const resp = await fetch(proxyUrl, {signal: AbortSignal.timeout(10000)});
-    if (resp.ok) {
-      const data = await resp.json();
-      if (Array.isArray(data) && data.length) return data;
-    }
-  } catch (e) {}
+  // CORS proxy fallback — allorigins wraps the request to bypass browser
+  // CORS blocks for symbols that exist on Binance but where the direct call
+  // gets blocked. Skipped entirely for _NOT_ON_BINANCE symbols (proxying a
+  // 400 from Binance for HYPEUSDT wastes ~10s and emits two console errors
+  // per load before CryptoCompare picks it up — surfaced by
+  // tests/audit_js_errors_kimi411.spec.ts). Timeout dropped 10s -> 4s:
+  // this is a soft fallback, not a primary; staying under 5s prevents the
+  // "Failed to load resource: 408" pattern flagged in the same test artifact.
+  if (!skipBinance) {
+    try {
+      const proxyUrl = 'https://api.allorigins.win/raw?url=' + encodeURIComponent(`https://data-api.binance.vision/api/v3/klines?symbol=${symbol}&interval=${interval}&limit=${limit}`);
+      const resp = await fetch(proxyUrl, {signal: AbortSignal.timeout(4000)});
+      if (resp.ok) {
+        const data = await resp.json();
+        if (Array.isArray(data) && data.length) return data;
+      }
+    } catch (e) {}
+  }
   // CryptoCompare OHLCV fallback — different provider, different CORS policy
   try {
     const base = symbol.replace(/USDT$|USD$/, '');
