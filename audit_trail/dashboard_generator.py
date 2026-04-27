@@ -13037,7 +13037,11 @@ def generate():
     except Exception as e:
         log.warning("ML/TV edge enrichment failed (non-fatal): %s", e)
 
-    payload_json = json.dumps(payload, indent=2, default=str)
+    # Sanitize inf/-inf/nan to None — see _sanitize_for_json docstring.
+    # Also patched at the final write (line ~13727), but applying here keeps
+    # the intermediate dashboard_payload.json valid for downstream consumers.
+    payload = _sanitize_for_json(payload)
+    payload_json = json.dumps(payload, indent=2, default=str, allow_nan=False)
     _write_text_file(out_path, payload_json)
 
     # Reapply family/lesson-based score boosts to the freshly written payload.
@@ -13048,7 +13052,8 @@ def generate():
         boost_summary = run_score_booster(out_path)
         if "error" not in boost_summary:
             payload = json.loads(out_path.read_text(encoding="utf-8", errors="replace"))
-            payload_json = json.dumps(payload, indent=2, default=str)
+            payload = _sanitize_for_json(payload)
+            payload_json = json.dumps(payload, indent=2, default=str, allow_nan=False)
     except Exception as e:
         log.warning("Score booster failed (non-fatal): %s", e)
 
