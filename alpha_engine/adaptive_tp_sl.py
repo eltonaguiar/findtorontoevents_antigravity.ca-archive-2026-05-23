@@ -10,8 +10,11 @@ are unreachable. R:R 1.0-1.5 has 52.5% WR (best). This module sets data-driven
 TP/SL per-strategy and per-symbol instead of static percentages.
 
 Algorithm:
-  - TP = 75th percentile of MFE for winning trades (where price actually goes)
-  - SL = 90th percentile of MAE for losing trades (how far it drops before out)
+  - TP = TP_PERCENTILE (default 60) of MFE for winning trades. Lowered from
+    p75 in W1-T5 because winners reached p75 only ~25% of the time before
+    reversing, decaying into TIME_EXIT. p60 is far more triggerable while
+    still on the winner side of the distribution.
+  - SL = SL_PERCENTILE (default 90) of MAE for losing trades.
   - If TP/SL ratio < 1.0, fall back to defaults (no edge)
   - Minimum 10 trades per bucket to compute adaptive levels
   - Per-symbol ATR normalization for volatility differences
@@ -49,6 +52,17 @@ OUTPUT_PATH = DATA_DIR / "adaptive_tp_sl.json"
 MIN_TRADES_STRATEGY = 10      # Minimum closed trades per strategy
 MIN_TRADES_SYMBOL = 8         # Minimum closed trades per symbol
 MIN_TP_SL_RATIO = 1.0         # If adaptive TP/SL < 1.0, no edge -- use defaults
+
+# W1-T5 (Kimi audit 2026-04-25): drop TP target percentile from 75 -> 60.
+# Rationale from the audit: at p75(winner_MFE) the price reaches the level
+# only ~25% of the time before reversing, leaving the remaining winners to
+# decay into TIME_EXIT. p60 is "median of the upper half" -- still on the
+# winner side of the distribution but far more triggerable. Expected
+# effect: TIME_EXIT share drops 3-5pp, mean R per pick stays >= 0.0.
+# The diagnostic dump in _compute_strategy_levels still records the raw
+# p75 stat for visibility (see `p75_winner_mfe_pct` field).
+TP_PERCENTILE = 60.0
+SL_PERCENTILE = 90.0          # Loser MAE percentile -- unchanged from prior
 
 # Hard floors/caps (as fractions, e.g. 0.02 = 2%)
 MIN_TP_PCT = 0.005            # 0.5% floor
@@ -456,8 +470,8 @@ def _compute_strategy_levels(picks: list) -> dict:
     """
     Compute optimal TP/SL per strategy using MFE/MAE percentiles.
 
-    TP = 75th percentile of MFE for winning trades
-    SL = 90th percentile of MAE for losing trades
+    TP = TP_PERCENTILE (default 60) of MFE for winning trades.
+    SL = SL_PERCENTILE (default 90) of MAE for losing trades.
     """
     terminal = {"WON", "LOST", "CLOSED", "EXPIRED"}
 
@@ -498,19 +512,20 @@ def _compute_strategy_levels(picks: list) -> dict:
         if len(all_mfes) < MIN_TRADES_STRATEGY:
             continue
 
-        # TP = p75 of winner MFE (where price actually goes before reversing)
-        # Fallback to p75 of all MFE if few winners
+        # TP = TP_PERCENTILE of winner MFE (where price actually goes before
+        # reversing). W1-T5 lowered this from p75 to p60 -- see TP_PERCENTILE
+        # docstring for rationale. Fallback to all-MFE when few winners.
         if len(winner_mfes) >= 5:
-            optimal_tp_pct = _percentile(winner_mfes, 75.0) / 100.0
+            optimal_tp_pct = _percentile(winner_mfes, TP_PERCENTILE) / 100.0
         else:
-            optimal_tp_pct = _percentile(all_mfes, 75.0) / 100.0
+            optimal_tp_pct = _percentile(all_mfes, TP_PERCENTILE) / 100.0
 
-        # SL = p90 of loser MAE (how far price goes before stopping out)
-        # Fallback to p90 of all MAE if few losers
+        # SL = SL_PERCENTILE of loser MAE (how far price goes before stopping
+        # out). Fallback to all-MAE when few losers.
         if len(loser_maes) >= 5:
-            optimal_sl_pct = _percentile(loser_maes, 90.0) / 100.0
+            optimal_sl_pct = _percentile(loser_maes, SL_PERCENTILE) / 100.0
         else:
-            optimal_sl_pct = _percentile(all_maes, 90.0) / 100.0
+            optimal_sl_pct = _percentile(all_maes, SL_PERCENTILE) / 100.0
 
         # Clamp to floors/caps
         optimal_tp_pct = max(MIN_TP_PCT, min(optimal_tp_pct, MAX_TP_PCT))
@@ -597,9 +612,11 @@ def _compute_symbol_levels(picks: list) -> dict:
         if len(mfes) < MIN_TRADES_SYMBOL:
             continue
 
-        # Optimal levels
-        optimal_tp_pct = _percentile(mfes, 75.0) / 100.0
-        optimal_sl_pct = _percentile(maes, 90.0) / 100.0
+        # Optimal levels (per-symbol). Same TP_PERCENTILE/SL_PERCENTILE as
+        # _compute_strategy_levels -- single source of truth for the
+        # winner-MFE / loser-MAE percentile choice.
+        optimal_tp_pct = _percentile(mfes, TP_PERCENTILE) / 100.0
+        optimal_sl_pct = _percentile(maes, SL_PERCENTILE) / 100.0
 
         optimal_tp_pct = max(MIN_TP_PCT, min(optimal_tp_pct, MAX_TP_PCT))
         optimal_sl_pct = max(MIN_SL_PCT, min(optimal_sl_pct, MAX_SL_PCT))
@@ -774,6 +791,20 @@ def get_optimal_tp_sl(
     # Final clamp
     tp_pct = max(MIN_TP_PCT, min(tp_pct, MAX_TP_PCT))
     sl_pct = max(MIN_SL_PCT, min(sl_pct, MAX_SL_PCT))
+
+    # Post-clamp R:R re-validation (Kimi audit 2026-04-25 finding #1).
+    # Without this, the floor/cap clamp above can silently emit picks with
+    # R:R as low as 0.05 (e.g. TP clamped to MIN_TP_PCT=0.005, SL clamped
+    # to MAX_SL_PCT=0.10 -> R:R = 0.05). The pre-clamp `has_edge` check at
+    # the per-strategy/symbol level (line ~521) is insufficient because
+    # the floors/caps are applied AFTER it. Falling back to category
+    # defaults preserves a sane R:R for the pick.
+    _post_clamp_ratio = tp_pct / sl_pct if sl_pct > 0 else 0.0
+    if _post_clamp_ratio < MIN_TP_SL_RATIO:
+        defaults = get_tpsl_policy(norm_cat)
+        tp_pct = max(MIN_TP_PCT, min(defaults["tp_pct"], MAX_TP_PCT))
+        sl_pct = max(MIN_SL_PCT, min(defaults["sl_pct"], MAX_SL_PCT))
+        source = f"{source}->default(post_clamp_rr={_post_clamp_ratio:.2f})"
 
     # Convert to prices
     if is_short:

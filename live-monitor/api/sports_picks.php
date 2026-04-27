@@ -6,6 +6,7 @@
 require_once dirname(__FILE__) . '/sports_db.php';
 require_once dirname(__FILE__) . '/sports_metrics_lib.php';
 require_once dirname(__FILE__) . '/sports_scores_settle_lib.php';
+require_once dirname(__FILE__) . '/sports_value_nhl_goalie_lib.php';
 
 $action = isset($_GET['action']) ? $_GET['action'] : 'today';
 
@@ -160,6 +161,184 @@ function sports_pm_best_match($signals, $home_team, $away_team) {
     return $best;
 }
 
+/**
+ * AND-clause for filtering lm_sports_value_bets by the same sport / alias
+ * rules as WHERE on lm_sports_daily_picks in sports_action_today.
+ */
+function sports_picks_vb_sport_and_clause($mysqli, $sport) {
+    if ($sport === '' || $sport === 'all') {
+        return '';
+    }
+    if ($sport === 'NBA') {
+        return " AND sport LIKE '%basketball_nba%'";
+    }
+    if ($sport === 'NHL') {
+        return " AND sport LIKE '%icehockey_nhl%'";
+    }
+    if ($sport === 'NFL') {
+        return " AND sport LIKE '%americanfootball_nfl%'";
+    }
+    if ($sport === 'MLB') {
+        return " AND sport LIKE '%baseball_mlb%'";
+    }
+    if ($sport === 'MLS') {
+        return " AND sport LIKE '%soccer_usa_mls%'";
+    }
+    if ($sport === 'NCAAB') {
+        return " AND sport LIKE '%basketball_ncaab%'";
+    }
+    if ($sport === 'NCAAF') {
+        return " AND sport LIKE '%americanfootball_ncaaf%'";
+    }
+    if ($sport === 'CFL') {
+        return " AND sport LIKE '%americanfootball_cfl%'";
+    }
+    $sp = $mysqli->real_escape_string($sport);
+    return " AND sport = '" . $sp . "'";
+}
+
+/**
+ * High-EV active rows in lm_sports_value_bets that do not pass auto_place
+ * policy (true_prob<0.25 or best_odds>5). Key-authenticated; read-only.
+ */
+function sports_action_edge_policy_audit($mysqli) {
+    $minEv = isset($_GET['min_ev']) ? floatval($_GET['min_ev']) : 4.0;
+    if ($minEv < 0) {
+        $minEv = 0.0;
+    }
+    $evSql = (string) $minEv;
+    $base = "SELECT id, event_id, sport, home_team, away_team, market, bet_type, outcome_name, best_book, best_book_key, best_odds, true_prob, ev_pct, edge_pct, commence_time "
+        . "FROM lm_sports_value_bets "
+        . "WHERE status = 'active' AND commence_time >= NOW() AND commence_time < DATE_ADD(NOW(), INTERVAL 48 HOUR) AND ev_pct >= " . $evSql;
+
+    $lowTp = array();
+    $q1 = $mysqli->query($base . " AND (true_prob IS NULL OR true_prob < 0.25) ORDER BY ev_pct DESC LIMIT 30");
+    if ($q1) {
+        while ($row = $q1->fetch_assoc()) {
+            $lowTp[] = array(
+                'id' => intval($row['id']),
+                'event_id' => $row['event_id'],
+                'sport' => $row['sport'],
+                'matchup' => $row['away_team'] . ' @ ' . $row['home_team'],
+                'bet_type' => isset($row['bet_type']) ? $row['bet_type'] : '',
+                'best_book_key' => isset($row['best_book_key']) ? $row['best_book_key'] : '',
+                'best_odds' => floatval($row['best_odds']),
+                'true_prob' => isset($row['true_prob']) ? floatval($row['true_prob']) : null,
+                'ev_pct' => floatval($row['ev_pct']),
+                'commence_time' => $row['commence_time'],
+                'auto_place_block' => 'min_true_prob_0.25',
+            );
+        }
+    }
+    $highOdds = array();
+    $q2 = $mysqli->query($base . " AND best_odds > 5.0 ORDER BY ev_pct DESC LIMIT 30");
+    if ($q2) {
+        while ($row = $q2->fetch_assoc()) {
+            $highOdds[] = array(
+                'id' => intval($row['id']),
+                'event_id' => $row['event_id'],
+                'sport' => $row['sport'],
+                'matchup' => $row['away_team'] . ' @ ' . $row['home_team'],
+                'bet_type' => isset($row['bet_type']) ? $row['bet_type'] : '',
+                'best_book_key' => isset($row['best_book_key']) ? $row['best_book_key'] : '',
+                'best_odds' => floatval($row['best_odds']),
+                'true_prob' => isset($row['true_prob']) ? floatval($row['true_prob']) : null,
+                'ev_pct' => floatval($row['ev_pct']),
+                'commence_time' => $row['commence_time'],
+                'auto_place_block' => 'max_decimal_odds_5.0',
+            );
+        }
+    }
+    echo json_encode(array(
+        'ok' => true,
+        'min_ev_param' => $minEv,
+        'explanation' => 'Rows on both lists may show on the Today page but be skipped or dampened in sports_bets.php auto_place (true_prob, odds, book whitelist, caps).',
+        'low_true_prob' => $lowTp,
+        'high_odds' => $highOdds,
+    ));
+}
+
+/**
+ * Composite-score nudge when a high-quality PM market confirms the side.
+ * Gated on a delta-vs-bookmaker check: PM confidence must beat the
+ * bookmaker's raw implied probability by >= 3pp, otherwise the PM signal
+ * is in agreement-with-vig (not real confirmation) and we skip the nudge.
+ *
+ * Without the delta gate, a PM market at 60% confidence on a sportsbook
+ * 90%-implied favorite would earn a +2 nudge — but that's actually
+ * disagreement, not confirmation. See PR #399 review for rationale.
+ *
+ * Pass $bookOdds (decimal) when available; pass null/<=1.0 to fall back
+ * to the absolute-confidence behavior (preserves call-sites that don't
+ * have odds in scope yet).
+ */
+function sports_pm_score_nudge($pmConf, $pmVol, $bookOdds = null) {
+    if ($bookOdds !== null && floatval($bookOdds) > 1.0) {
+        $bookImplied = 1.0 / floatval($bookOdds);
+        // Require PM to lead the bookmaker raw implied by >= 3pp before any nudge.
+        if (floatval($pmConf) - $bookImplied < 0.03) {
+            return 0;
+        }
+    }
+    if ($pmConf >= 0.70 && $pmVol >= 100000.0) {
+        return 6;
+    }
+    if ($pmConf >= 0.65 && $pmVol >= 25000.0) {
+        return 4;
+    }
+    if ($pmConf >= 0.60 && $pmVol >= 5000.0) {
+        return 2;
+    }
+    return 0;
+}
+
+/**
+ * Annotate a pick payload with goalie overlay metadata when the bucket
+ * (sport/home_team/away_team) matches a confirmed NHL starter pair with
+ * GP >= 10 in nhl_goalies_today.json. No-op for non-NHL or missing data.
+ * Mutates $vb in place.
+ */
+function sports_picks_annotate_goalie_overlay(&$vb) {
+    $bucket = array(
+        'sport' => isset($vb['sport']) ? $vb['sport'] : '',
+        'home_team' => isset($vb['home_team']) ? $vb['home_team'] : '',
+        'away_team' => isset($vb['away_team']) ? $vb['away_team'] : '',
+    );
+    if (strpos(strval($bucket['sport']), 'icehockey_nhl') === false) {
+        return;
+    }
+    $mkt = isset($vb['market']) ? strtolower(strval($vb['market'])) : '';
+    if ($mkt !== '' && $mkt !== 'h2h') {
+        return;
+    }
+    $info = sports_value_nhl_goalie_lookup_for_bucket($bucket);
+    if ($info === null || empty($info['both_confirmed'])) {
+        return;
+    }
+    $hg = $info['home_goalie'];
+    $ag = $info['away_goalie'];
+    $hgp = isset($hg['gp']) ? intval($hg['gp']) : 0;
+    $agp = isset($ag['gp']) ? intval($ag['gp']) : 0;
+    if ($hgp < 10 || $agp < 10) {
+        return;
+    }
+    if (!isset($hg['gsax_per60']) || $hg['gsax_per60'] === null
+            || !isset($ag['gsax_per60']) || $ag['gsax_per60'] === null) {
+        return;
+    }
+    $delta = floatval($hg['gsax_per60']) - floatval($ag['gsax_per60']);
+    $shift = $delta * 5.0;
+    if ($shift > 5.0) { $shift = 5.0; }
+    if ($shift < -5.0) { $shift = -5.0; }
+    if (isset($hg['rest_days']) && intval($hg['rest_days']) === 0) { $shift -= 1.0; }
+    if (isset($ag['rest_days']) && intval($ag['rest_days']) === 0) { $shift += 1.0; }
+    $vb['goalie_overlay_applied'] = true;
+    $vb['goalie_shift_pp'] = round($shift, 2);
+    $vb['goalie_home_name'] = isset($hg['name']) ? $hg['name'] : '';
+    $vb['goalie_away_name'] = isset($ag['name']) ? $ag['name'] : '';
+    $vb['goalie_gsax_delta'] = round($delta, 3);
+}
+
 function sports_action_today($mysqli) {
     $sport = isset($_GET['sport']) ? $_GET['sport'] : 'all';
     $pmSignals = sports_pm_load_signals();
@@ -253,6 +432,11 @@ function sports_action_today($mysqli) {
                 'rating_reasons' => array('EV% from multi-book consensus', 'CA-legal book boost when applicable', 'Composite blends EV, book quality, odds bucket'),
                 'is_canadian_book' => sports_ca_book($bk),
                 'event_id' => $row['event_id'],
+                'result' => isset($row['result']) ? $row['result'] : null,
+                'is_finished' => (
+                    (isset($row['result']) && $row['result'] !== null && $row['result'] !== '')
+                    || (!empty($row['commence_time']) && strtotime($row['commence_time']) < (time() - 3 * 3600))
+                ),
             );
 
             $pm = sports_pm_best_match($pmSignals, $row['home_team'], $row['away_team']);
@@ -265,7 +449,18 @@ function sports_action_today($mysqli) {
                 $vb['prediction_market_volume_usd'] = round($pmVol, 2);
                 $vb['prediction_market_hint'] = isset($pm['question']) ? $pm['question'] : '';
                 $vb['rating_reasons'][] = 'Prediction market confirmation: conf ' . round($pmConf * 100.0, 1) . '%, vol $' . round($pmVol, 0);
+
+                // Additive composite-score nudge when a high-quality PM market
+                // confirms the side. Caps at +6 pts; EV%, grade, recommendation
+                // and Kelly are unchanged. A liquid (>= $25k) and confident
+                // (>= 0.65) market is treated as an independent signal channel.
+                $pmNudge = sports_pm_score_nudge($pmConf, $pmVol, $vb['best_odds']);
+                if ($pmNudge > 0) {
+                    $vb['composite_score'] = min(100, intval($vb['composite_score']) + $pmNudge);
+                    $vb['prediction_market_score_boost'] = $pmNudge;
+                }
             }
+            sports_picks_annotate_goalie_overlay($vb);
             $value_bets[] = $vb;
 
             $ao = isset($row['all_odds']) ? $row['all_odds'] : '';
@@ -316,8 +511,8 @@ function sports_action_today($mysqli) {
     }
 
     // Live augmentation: daily snapshot lags; value_bets has fresh rows after each
-    // analyze. Merge from lm_sports_value_bets so the UI is not stuck on older
-    // lm_sports_daily_picks only. (Previously "all" only topped up NBA/NHL — that hid NFL/MLB/CFL/MLS +EV.)
+    // analyze. Always merge for every sport filter (not only all/NBA/NHL) so
+    // NFL/MLB/NCA* tabs see the same +EV as "All" after analyze runs.
     $seen_keys = array();
     for ($vi = 0; $vi < count($value_bets); $vi++) {
         $_v = $value_bets[$vi];
@@ -325,24 +520,10 @@ function sports_action_today($mysqli) {
                  . (isset($_v['market']) ? $_v['market'] : '') . '|'
                  . (isset($_v['outcome_name']) ? $_v['outcome_name'] : '')] = true;
     }
-    $need_live_topup = (count($value_bets) === 0)
-        || ($sport === '' || $sport === 'all'
-            || $sport === 'NBA' || $sport === 'basketball_nba'
-            || $sport === 'NHL' || $sport === 'icehockey_nhl');
-    if ($need_live_topup) {
-        $liveWhere = "status = 'active' AND commence_time >= NOW() AND commence_time < DATE_ADD(NOW(), INTERVAL 48 HOUR)";
-        if ($sport === 'NBA' || $sport === 'basketball_nba') {
-            $liveWhere .= " AND sport LIKE '%basketball_nba%'";
-        } else if ($sport === 'NHL' || $sport === 'icehockey_nhl') {
-            $liveWhere .= " AND sport LIKE '%icehockey_nhl%'";
-        } else if ($sport !== '' && $sport !== 'all') {
-            $liveWhere .= " AND sport = '" . $mysqli->real_escape_string($sport) . "'";
-        } else {
-            // All-sports: merge top active value rows from any league (not only NBA/NHL), else
-            // daily_picks-only snapshot hides same-day NFL/MLB/CFL/MLS +EV found after the snapshot.
-        }
-        $rl = $mysqli->query("SELECT * FROM lm_sports_value_bets WHERE " . $liveWhere . " ORDER BY ev_pct DESC LIMIT 50");
-        if ($rl) {
+    $liveWhere = "status = 'active' AND commence_time >= NOW() AND commence_time < DATE_ADD(NOW(), INTERVAL 48 HOUR)";
+    $liveWhere .= sports_picks_vb_sport_and_clause($mysqli, $sport);
+    $rl = $mysqli->query("SELECT * FROM lm_sports_value_bets WHERE " . $liveWhere . " ORDER BY ev_pct DESC LIMIT 50");
+    if ($rl) {
             while ($lrow = $rl->fetch_assoc()) {
                 $lkey = (isset($lrow['event_id']) ? $lrow['event_id'] : '') . '|'
                       . (isset($lrow['market']) ? $lrow['market'] : '') . '|'
@@ -393,6 +574,11 @@ function sports_action_today($mysqli) {
                     'rating_reasons' => array('EV% from multi-book consensus (live augmented)', 'CA-legal book boost when applicable', 'Composite blends EV, book quality, odds bucket'),
                     'is_canadian_book' => sports_ca_book($bk),
                     'event_id' => $lrow['event_id'],
+                    'result' => isset($lrow['result']) ? $lrow['result'] : null,
+                    'is_finished' => (
+                        (isset($lrow['result']) && $lrow['result'] !== null && $lrow['result'] !== '')
+                        || (!empty($lrow['commence_time']) && strtotime($lrow['commence_time']) < (time() - 3 * 3600))
+                    ),
                 );
 
                 $lastIdx = count($value_bets) - 1;
@@ -407,10 +593,16 @@ function sports_action_today($mysqli) {
                         $value_bets[$lastIdx]['prediction_market_volume_usd'] = round($pmVol2, 2);
                         $value_bets[$lastIdx]['prediction_market_hint'] = isset($pm2['question']) ? $pm2['question'] : '';
                         $value_bets[$lastIdx]['rating_reasons'][] = 'Prediction market confirmation: conf ' . round($pmConf2 * 100.0, 1) . '%, vol $' . round($pmVol2, 0);
+
+                        $pmNudge2 = sports_pm_score_nudge($pmConf2, $pmVol2, $value_bets[$lastIdx]['best_odds']);
+                        if ($pmNudge2 > 0) {
+                            $value_bets[$lastIdx]['composite_score'] = min(100, intval($value_bets[$lastIdx]['composite_score']) + $pmNudge2);
+                            $value_bets[$lastIdx]['prediction_market_score_boost'] = $pmNudge2;
+                        }
                     }
+                    sports_picks_annotate_goalie_overlay($value_bets[$lastIdx]);
                 }
             }
-        }
     }
 
     $n = count($value_bets);
@@ -720,12 +912,31 @@ function sports_action_pick_history($mysqli) {
         return;
     }
 
-    $byDate = array();
+    $sport = isset($_GET['sport']) ? $_GET['sport'] : 'all';
+    $sportClause = sports_picks_vb_sport_and_clause($mysqli, $sport);
 
-    $r = $mysqli->query("SELECT pick_date, COUNT(*) AS total_picks, SUM(ev_pct)/COUNT(*) AS avg_ev, SUM(CASE WHEN result='won' OR result='win' THEN 1 ELSE 0 END) AS wins, SUM(CASE WHEN result='lost' OR result='loss' THEN 1 ELSE 0 END) AS losses, SUM(CASE WHEN result IS NULL OR result='' OR result='pending' THEN 1 ELSE 0 END) AS pending, SUM(COALESCE(pnl,0)) AS total_pnl, MAX(generated_at) AS last_generated FROM lm_sports_daily_picks GROUP BY pick_date ORDER BY pick_date DESC LIMIT " . intval($days));
+    $byDate = array();
+    // Diagnostic counters so the frontend / operator can tell which source
+    // is empty without DB access (Apr 2026 bug: lm_sports_daily_picks stale
+    // since Feb; bets-fallback was masking '0000-00-00' game_dates as
+    // a single zero-day group).
+    $_diag = array(
+        'daily_picks_rows' => 0,
+        'bets_rows' => 0,
+        'bets_zero_date_skipped' => 0,
+    );
+
+    // Skip zero-date filter in WHERE (PHP 5.2 / MySQL strict-mode casts
+    // DATE column comparisons to empty string oddly). Filter in PHP instead.
+    $r = $mysqli->query("SELECT pick_date, COUNT(*) AS total_picks, SUM(ev_pct)/COUNT(*) AS avg_ev, SUM(CASE WHEN result='won' OR result='win' THEN 1 ELSE 0 END) AS wins, SUM(CASE WHEN result='lost' OR result='loss' THEN 1 ELSE 0 END) AS losses, SUM(CASE WHEN result IS NULL OR result='' OR result='pending' THEN 1 ELSE 0 END) AS pending, SUM(COALESCE(pnl,0)) AS total_pnl, MAX(generated_at) AS last_generated FROM lm_sports_daily_picks WHERE 1=1" . $sportClause . " GROUP BY pick_date ORDER BY pick_date DESC LIMIT " . intval($days));
     if ($r) {
         while ($row = $r->fetch_assoc()) {
             $pd = $row['pick_date'];
+            // Filter zero-date / null / empty rows in PHP (avoids strict-mode
+            // DATE comparison quirks on the host's PHP 5.2 / MySQL stack).
+            if ($pd === null || $pd === '' || $pd === '0000-00-00') {
+                continue;
+            }
             $byDate[$pd] = array(
                 'pick_date' => $pd,
                 'total_picks' => intval($row['total_picks']),
@@ -737,11 +948,19 @@ function sports_action_pick_history($mysqli) {
                 'last_generated' => $row['last_generated'],
                 'source' => 'picks',
             );
+            $_diag['daily_picks_rows']++;
         }
         $r->free();
     }
 
-    $betsSql = "SELECT COALESCE(game_date, LEFT(commence_time, 10)) AS gd,"
+    // Use COALESCE(NULLIF(game_date,'0000-00-00'), LEFT(commence_time,10))
+    // so the bets fallback fires when game_date is the MySQL zero-date
+    // (treats '0000-00-00' as NULL for the COALESCE). NULLIF works
+    // reliably on PHP 5.2 / MySQL 5.x; the bare CASE-in-HAVING form
+    // we tried earlier was silently failing under strict_mode. Drop the
+    // HAVING clause; filter in PHP instead.
+    $gdExpr = "COALESCE(NULLIF(game_date, '0000-00-00'), LEFT(commence_time, 10))";
+    $betsSql = "SELECT " . $gdExpr . " AS gd,"
         . " COUNT(*) AS total_bets,"
         . " AVG(ev_pct) AS avg_ev,"
         . " SUM(CASE WHEN result='won' OR result='win' THEN 1 ELSE 0 END) AS wins,"
@@ -750,13 +969,18 @@ function sports_action_pick_history($mysqli) {
         . " SUM(COALESCE(pnl,0)) AS total_pnl,"
         . " MAX(placed_at) AS last_placed"
         . " FROM lm_sports_bets"
-        . " GROUP BY gd HAVING gd IS NOT NULL AND gd <> ''"
+        . " WHERE 1=1" . $sportClause
+        . " GROUP BY " . $gdExpr
         . " ORDER BY gd DESC LIMIT " . intval($days);
     $br = $mysqli->query($betsSql);
     if ($br) {
         while ($brow = $br->fetch_assoc()) {
             $gd = $brow['gd'];
-            if ($gd === null || $gd === '') { continue; }
+            if ($gd === null || $gd === '' || $gd === '0000-00-00') {
+                $_diag['bets_zero_date_skipped'] += intval($brow['total_bets']);
+                continue;
+            }
+            $_diag['bets_rows']++;
             if (isset($byDate[$gd])) {
                 $existing = $byDate[$gd];
                 $bWins = intval($brow['wins']);
@@ -807,19 +1031,43 @@ function sports_action_pick_history($mysqli) {
     $wl = $totW + $totL;
     $wr = ($wl > 0) ? round(100.0 * $totW / $wl, 2) : 0;
     $tpnl = 0.0;
-    $pr = $mysqli->query("SELECT SUM(COALESCE(pnl,0)) AS s FROM lm_sports_bets WHERE result IS NOT NULL AND result != ''");
+    $pr = $mysqli->query("SELECT SUM(COALESCE(pnl,0)) AS s FROM lm_sports_bets WHERE 1=1" . $sportClause . " AND result IS NOT NULL AND result != ''");
     if ($pr && ($pro = $pr->fetch_assoc())) {
         $tpnl = floatval($pro['s']);
+    }
+    $dpPnl = 0.0;
+    $dpr = $mysqli->query("SELECT SUM(COALESCE(pnl,0)) AS s FROM lm_sports_daily_picks WHERE 1=1" . $sportClause . " AND result IS NOT NULL AND result != '' AND LOWER(COALESCE(result,'')) != 'pending'");
+    if ($dpr && ($dpro = $dpr->fetch_assoc())) {
+        $dpPnl = floatval($dpro['s']);
     }
     echo json_encode(array(
         'ok' => true,
         'days' => $days_out,
-        'overall' => array('total' => $totP, 'win_rate' => $wr, 'total_pnl' => $tpnl, 'wins' => $totW, 'losses' => $totL),
+        'sport_filter' => $sport,
+        'overall' => array(
+            'total' => $totP,
+            'win_rate' => $wr,
+            'total_pnl' => $tpnl,
+            'daily_picks_pnl' => round($dpPnl, 2),
+            'wins' => $totW,
+            'losses' => $totL,
+        ),
+        '_diag' => $_diag,
     ));
 }
 
 if ($action === 'today') {
     sports_action_today($sports_mysqli);
+    $sports_mysqli->close();
+    exit;
+}
+
+if ($action === 'edge_policy_audit') {
+    if (!sports_picks_key_ok(isset($_GET['key']) ? $_GET['key'] : '')) {
+        echo json_encode(array('ok' => false, 'error' => 'unauthorized'));
+    } else {
+        sports_action_edge_policy_audit($sports_mysqli);
+    }
     $sports_mysqli->close();
     exit;
 }
@@ -1132,6 +1380,7 @@ if ($action === 'settle_picks') {
         $sports_mysqli->close();
         exit;
     }
+    // Odds API /scores: daysFrom must be 1-3 (how far back the API returns completed games).
     $daysFrom = isset($_GET['days_from']) ? intval($_GET['days_from']) : 3;
     if ($daysFrom < 1) {
         $daysFrom = 1;
@@ -1139,9 +1388,18 @@ if ($action === 'settle_picks') {
     if ($daysFrom > 3) {
         $daysFrom = 3;
     }
+    // How far back to scan the DB for pending daily picks. Previously this wrongly reused
+    // daysFrom=3, so any game older than 3 days never entered settlement and stayed pending forever.
+    $lookbackDays = isset($_GET['lookback_days']) ? intval($_GET['lookback_days']) : 30;
+    if ($lookbackDays < 1) {
+        $lookbackDays = 1;
+    }
+    if ($lookbackDays > 120) {
+        $lookbackDays = 120;
+    }
     $pendingWhere = "(result IS NULL OR result = '' OR LOWER(result) = 'pending')";
     $sportsWithPending = array();
-    $sw = $sports_mysqli->query("SELECT DISTINCT sport FROM lm_sports_daily_picks WHERE " . $pendingWhere . " AND commence_time < NOW() AND commence_time >= DATE_SUB(NOW(), INTERVAL " . intval($daysFrom) . " DAY)");
+    $sw = $sports_mysqli->query("SELECT DISTINCT sport FROM lm_sports_daily_picks WHERE " . $pendingWhere . " AND commence_time < NOW() AND commence_time >= DATE_SUB(NOW(), INTERVAL " . intval($lookbackDays) . " DAY)");
     if ($sw) {
         while ($swr = $sw->fetch_assoc()) {
             $sportsWithPending[] = $swr['sport'];
@@ -1158,7 +1416,9 @@ if ($action === 'settle_picks') {
             'net_pnl' => 0,
             'sports_scanned' => 0,
             'source' => 'lm_sports_daily_picks',
-            'note' => 'No pending daily picks in score window (days_from).',
+            'lookback_days' => $lookbackDays,
+            'scores_api_days_from' => $daysFrom,
+            'note' => 'No pending daily picks in lookback (commence_time within lookback_days, game already started).',
             'details' => array(),
         ));
         $sports_mysqli->close();
@@ -1185,7 +1445,7 @@ if ($action === 'settle_picks') {
         $sportEsc = $sports_mysqli->real_escape_string($sport);
         $pq = $sports_mysqli->query(
             "SELECT id, event_id, home_team, away_team, market, outcome_name, outcome_point, best_odds, kelly_bet, commence_time FROM lm_sports_daily_picks WHERE sport = '" . $sportEsc . "' AND " . $pendingWhere
-            . " AND commence_time < NOW() AND commence_time >= DATE_SUB(NOW(), INTERVAL " . intval($daysFrom) . " DAY)"
+            . " AND commence_time < NOW() AND commence_time >= DATE_SUB(NOW(), INTERVAL " . intval($lookbackDays) . " DAY)"
         );
         if ($pq) {
             while ($b = $pq->fetch_assoc()) {
@@ -1252,8 +1512,122 @@ if ($action === 'settle_picks') {
         'total_tracked_pick_pnl' => round($tpnl, 2),
         'sports_scanned' => count($sportsWithPending),
         'credits_used' => $creditsUsed,
+        'lookback_days' => $lookbackDays,
+        'scores_api_days_from' => $daysFrom,
         'source' => 'lm_sports_daily_picks',
         'details' => $details,
+    ));
+    $sports_mysqli->close();
+    exit;
+}
+
+if ($action === 'grade_manual') {
+    // Bypass The Odds API /scores when it isn't flagging completed games.
+    // POST JSON {"rows":[{sport,event_id,home_team,away_team,commence_time,home_score,away_score},...]}.
+    // Same logic as sports_bets.php?action=grade_manual but updates lm_sports_daily_picks.
+    if (!sports_picks_key_ok(isset($_GET['key']) ? $_GET['key'] : '')) {
+        echo json_encode(array('ok' => false, 'error' => 'unauthorized'));
+        $sports_mysqli->close();
+        exit;
+    }
+    $raw = file_get_contents('php://input');
+    $payload = @json_decode($raw, true);
+    $rows = (isset($payload['rows']) && is_array($payload['rows'])) ? $payload['rows'] : array();
+    if (count($rows) === 0) {
+        echo json_encode(array(
+            'ok' => false,
+            'error' => 'no rows',
+            'expected' => 'POST {"rows":[{sport,event_id,home_team,away_team,commence_time,home_score,away_score},...]}',
+        ));
+        $sports_mysqli->close();
+        exit;
+    }
+    $bySport = array();
+    for ($ri = 0; $ri < count($rows); $ri++) {
+        $r = $rows[$ri];
+        $sport = isset($r['sport']) ? trim(strval($r['sport'])) : '';
+        $home = isset($r['home_team']) ? strval($r['home_team']) : '';
+        $away = isset($r['away_team']) ? strval($r['away_team']) : '';
+        if ($sport === '' || $home === '' || $away === '') {
+            continue;
+        }
+        $game = array(
+            'id' => isset($r['event_id']) ? strval($r['event_id']) : '',
+            'completed' => true,
+            'home_team' => $home,
+            'away_team' => $away,
+            'commence_time' => isset($r['commence_time']) ? strval($r['commence_time']) : '',
+            'scores' => array(
+                array('name' => $home, 'score' => intval(isset($r['home_score']) ? $r['home_score'] : 0)),
+                array('name' => $away, 'score' => intval(isset($r['away_score']) ? $r['away_score'] : 0)),
+            ),
+        );
+        if (!isset($bySport[$sport])) {
+            $bySport[$sport] = array();
+        }
+        $bySport[$sport][] = $game;
+    }
+    $totalSettled = 0; $totalWon = 0; $totalLost = 0; $totalPush = 0;
+    $netPnl = 0.0; $details = array();
+    $pendingWhere = "(result IS NULL OR result = '' OR LOWER(result) = 'pending')";
+    foreach ($bySport as $sport => $games) {
+        $scoreMap = sports_scores_map_from_games_array($sport, $games);
+        $sportEsc = $sports_mysqli->real_escape_string($sport);
+        // lm_sports_daily_picks does not have an outcome_point column (commit 12f789c396).
+        // Line/total/spread point lives in pick_type as the trailing numeric token (e.g. "Over 5.50").
+        $pq = $sports_mysqli->query("SELECT id, event_id, home_team, away_team, market, outcome_name, pick_type, best_odds, kelly_bet, commence_time FROM lm_sports_daily_picks WHERE sport = '" . $sportEsc . "' AND " . $pendingWhere);
+        if ($pq) {
+            while ($b = $pq->fetch_assoc()) {
+                $sm = sports_scores_find_match($scoreMap, $sport, isset($b['event_id']) ? $b['event_id'] : '', $b['home_team'], $b['away_team'], isset($b['commence_time']) ? $b['commence_time'] : '');
+                if ($sm === null) {
+                    continue;
+                }
+                $pt = null;
+                if (isset($b['pick_type']) && $b['pick_type'] !== '') {
+                    if (preg_match('/(-?\d+\.?\d*)\s*$/', trim(strval($b['pick_type'])), $mch)) {
+                        $pt = floatval($mch[1]);
+                    }
+                }
+                $stake = floatval($b['kelly_bet']);
+                if ($stake <= 0) {
+                    $stake = 1.0;
+                }
+                $graded = sports_scores_grade_ticket($sm, $b['market'], $b['outcome_name'], $pt, floatval($b['best_odds']), $stake);
+                if ($graded === null) {
+                    continue;
+                }
+                $resEsc = $sports_mysqli->real_escape_string($graded['result']);
+                $sports_mysqli->query("UPDATE lm_sports_daily_picks SET result = '" . $resEsc . "', pnl = " . floatval($graded['pnl']) . " WHERE id = " . intval($b['id']));
+                $totalSettled++;
+                $netPnl += $graded['pnl'];
+                if ($graded['result'] === 'won') { $totalWon++; }
+                else if ($graded['result'] === 'lost') { $totalLost++; }
+                else if ($graded['result'] === 'push') { $totalPush++; }
+                $details[] = array(
+                    'id' => intval($b['id']),
+                    'event' => $b['away_team'] . ' @ ' . $b['home_team'],
+                    'sport' => $sport,
+                    'market' => $b['market'],
+                    'pick' => $b['outcome_name'],
+                    'score' => $sm['home'] . '-' . $sm['away'],
+                    'result' => $graded['result'],
+                    'pnl' => $graded['pnl'],
+                );
+            }
+        }
+    }
+    echo json_encode(array(
+        'ok' => true,
+        'settled' => $totalSettled,
+        'won' => $totalWon,
+        'lost' => $totalLost,
+        'push' => $totalPush,
+        'net_pnl' => round($netPnl, 2),
+        'rows_received' => count($rows),
+        'sports_in_payload' => count($bySport),
+        'source' => 'lm_sports_daily_picks',
+        'details' => $details,
+        'note' => 'Manual score grading — bypasses Odds API /scores. Same alias-matching as settle_picks.',
     ));
     $sports_mysqli->close();
     exit;

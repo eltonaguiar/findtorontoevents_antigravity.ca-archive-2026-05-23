@@ -18,6 +18,7 @@ Multiple Claude Code instances work on this repo simultaneously. You MUST coordi
 - **Never push without pulling first** — `git stash && git pull --rebase origin main && git stash pop`
 - **Never overwrite `updates/index.html`** — read the full file before any edits
 - **Never run dashboard generators locally** — they overwrite live HTML files. Use `py_compile` only.
+- **After merging any sports-PR to main, run `tools/deploy_sports_files.sh`** before declaring done. 50webs has no shell — files don't reach production until somebody FTP-uploads them. The script diffs git HEAD against prod, uploads only the changes, and runs smoke tests pre+post. **Two production outages this session came from skipping this step** (PR #399 squash → conflict markers; PR #415 merge → missing require_once). The hourly `sports-smoke-and-e2e.yml` deploy-guard catches drift after the fact, but the helper is the proactive gate.
 
 ## API Failover Rule (ALWAYS)
 Never use a single Binance API endpoint. Always use 3+ fallback chain:

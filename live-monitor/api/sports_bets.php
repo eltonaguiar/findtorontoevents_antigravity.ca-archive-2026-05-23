@@ -15,6 +15,74 @@ function sports_api_key_ok($k) {
 }
 
 /**
+ * Sport-specific auto-place policy loader (Copilot Cloud 2026-04-26 Q3).
+ * Reads config/auto_place_policy.json. Returns the policy or null when
+ * disabled / file missing. Static-cached.
+ */
+function sports_auto_place_policy() {
+    static $cache = false;
+    if ($cache !== false) {
+        return $cache;
+    }
+    $cache = null;
+    $p = dirname(__FILE__) . '/../../config/auto_place_policy.json';
+    if (!file_exists($p)) {
+        return $cache;
+    }
+    $raw = @file_get_contents($p);
+    if ($raw === false || $raw === '') {
+        return $cache;
+    }
+    $obj = @json_decode($raw, true);
+    if (!is_array($obj) || empty($obj['enabled'])) {
+        return $cache;
+    }
+    $cache = $obj;
+    return $cache;
+}
+
+/**
+ * Apply policy v2 gate. Returns ['pass'=>bool,'reason'=>string].
+ * Empty/null policy => ['pass'=>true,'reason'=>'legacy'] (no behavior change).
+ */
+function sports_auto_place_policy_check($policy, $row) {
+    if (!is_array($policy)) {
+        return array('pass' => true, 'reason' => 'legacy');
+    }
+    $sport = isset($row['sport']) ? strval($row['sport']) : '';
+    $ev = isset($row['ev_pct']) ? floatval($row['ev_pct']) : 0.0;
+    $tier = 'LOW EDGE';
+    if ($ev >= 8.0) { $tier = 'STRONG TAKE'; }
+    else if ($ev >= 5.0) { $tier = 'TAKE'; }
+    else if ($ev >= 3.0) { $tier = 'LEAN'; }
+    $rule = isset($policy['per_sport'][$sport]) ? $policy['per_sport'][$sport] : (isset($policy['fallback']) ? $policy['fallback'] : (isset($policy['global_baseline']) ? $policy['global_baseline'] : null));
+    if (!is_array($rule)) {
+        return array('pass' => true, 'reason' => 'no_rule');
+    }
+    if (!empty($rule['pause'])) {
+        return array('pass' => false, 'reason' => 'sport_paused:' . $sport);
+    }
+    if (!empty($rule['manual_review_only'])) {
+        return array('pass' => false, 'reason' => 'manual_review_only:' . $sport);
+    }
+    $minEv = isset($rule['min_ev_pct']) ? floatval($rule['min_ev_pct']) : 0.0;
+    if ($ev < $minEv) {
+        return array('pass' => false, 'reason' => 'below_min_ev:' . $sport);
+    }
+    $tierWl = isset($rule['require_recommendation_in']) ? $rule['require_recommendation_in'] : null;
+    if (is_array($tierWl) && count($tierWl) > 0 && !in_array($tier, $tierWl, true)) {
+        return array('pass' => false, 'reason' => 'tier_not_allowed:' . $tier . '_for_' . $sport);
+    }
+    if (!empty($rule['require_goalie_overlay_applied'])) {
+        $goa = isset($row['goalie_overlay_applied']) ? intval($row['goalie_overlay_applied']) : 0;
+        if ($goa !== 1) {
+            return array('pass' => false, 'reason' => 'goalie_overlay_required:' . $sport);
+        }
+    }
+    return array('pass' => true, 'reason' => 'policy_v2_pass');
+}
+
+/**
  * auto_place ticket placement: Odds API bookmaker_key allow-list only (lowercase).
  * CA-legal / sharp bucket per claude-sports-db-fix SHIP PLAN 2026-04-04.
  */
@@ -274,6 +342,101 @@ function sports_dashboard($mysqli) {
         );
     }
 
+    // Performance by recommendation tier (derived from ev_pct).
+    // Thresholds match the Today's Picks UI: STRONG TAKE >=8, TAKE >=5,
+    // LEAN >=3, else LOW EDGE.
+    $by_rec = array();
+    $tiers = array(
+        array('label' => 'STRONG TAKE', 'min' => 8.0, 'max' => 1000.0),
+        array('label' => 'TAKE',        'min' => 5.0, 'max' => 8.0),
+        array('label' => 'LEAN',        'min' => 3.0, 'max' => 5.0),
+        array('label' => 'LOW EDGE',    'min' => -1000.0, 'max' => 3.0),
+    );
+    for ($ri = 0; $ri < count($tiers); $ri++) {
+        $t = $tiers[$ri];
+        $where = "b.result IS NOT NULL AND b.result != '' AND b.ev_pct >= " . floatval($t['min']) . " AND b.ev_pct < " . floatval($t['max']);
+        $brec = sports_fetch_bets_rows($mysqli, $where);
+        $rarr = array();
+        for ($bi = 0; $bi < count($brec); $bi++) {
+            $rarr[] = sports_bet_row_to_metric_array($brec[$bi]);
+        }
+        $rm = sports_compute_settled_metrics($rarr);
+        $pnlR = 0.0;
+        for ($bi = 0; $bi < count($brec); $bi++) {
+            $pnlR += floatval($brec[$bi]['pnl']);
+        }
+        $stkR = floatval($rm['total_staked_settled']);
+        $roiR = ($stkR > 0) ? round(100.0 * $pnlR / $stkR, 2) : 0.0;
+        $by_rec[] = array(
+            'tier' => $t['label'],
+            'ev_min' => $t['min'],
+            'ev_max' => ($t['max'] >= 1000.0) ? null : $t['max'],
+            'bets' => $rm['wins'] + $rm['losses'] + $rm['pushes'] + $rm['voids'],
+            'wins' => $rm['wins'],
+            'losses' => $rm['losses'],
+            'pushes' => $rm['pushes'],
+            'voids' => $rm['voids'],
+            'settled_directional' => $rm['wins'] + $rm['losses'],
+            'win_rate' => $rm['win_rate_pct'],
+            'pnl' => round($pnlR, 2),
+            'staked' => round($stkR, 2),
+            'roi' => $roiR,
+            'avg_clv' => $rm['avg_clv'],
+            'clv_beat_rate_pct' => $rm['clv_beat_rate_pct'],
+            'clv_tracked' => $rm['avg_clv_sample'],
+        );
+    }
+
+    // Tier x sport matrix: how each recommendation tier performs in each sport.
+    // Same tier thresholds as $by_rec above.
+    $by_rec_sport = array();
+    for ($si = 0; $si < count($sports); $si++) {
+        $sp2 = $sports[$si];
+        $spEsc2 = $mysqli->real_escape_string($sp2);
+        for ($ri = 0; $ri < count($tiers); $ri++) {
+            $t2 = $tiers[$ri];
+            $where2 = "b.sport = '" . $spEsc2 . "' AND b.result IS NOT NULL AND b.result != '' AND b.ev_pct >= " . floatval($t2['min']) . " AND b.ev_pct < " . floatval($t2['max']);
+            $br2 = sports_fetch_bets_rows($mysqli, $where2);
+            if (count($br2) === 0) {
+                continue;
+            }
+            $rarr2 = array();
+            for ($bi = 0; $bi < count($br2); $bi++) {
+                $rarr2[] = sports_bet_row_to_metric_array($br2[$bi]);
+            }
+            $rm2 = sports_compute_settled_metrics($rarr2);
+            $pnlR2 = 0.0;
+            for ($bi = 0; $bi < count($br2); $bi++) {
+                $pnlR2 += floatval($br2[$bi]['pnl']);
+            }
+            $stkR2 = floatval($rm2['total_staked_settled']);
+            $roiR2 = ($stkR2 > 0) ? round(100.0 * $pnlR2 / $stkR2, 2) : 0.0;
+            // Map sport -> short label using existing $by_sport entries.
+            $sportShort = $sp2;
+            for ($bsi = 0; $bsi < count($by_sport); $bsi++) {
+                if ($by_sport[$bsi]['sport'] === $sp2) {
+                    $sportShort = $by_sport[$bsi]['sport_short'];
+                    break;
+                }
+            }
+            $by_rec_sport[] = array(
+                'sport' => $sp2,
+                'sport_short' => $sportShort,
+                'tier' => $t2['label'],
+                'bets' => $rm2['wins'] + $rm2['losses'] + $rm2['pushes'] + $rm2['voids'],
+                'wins' => $rm2['wins'],
+                'losses' => $rm2['losses'],
+                'pushes' => $rm2['pushes'],
+                'voids' => $rm2['voids'],
+                'settled_directional' => $rm2['wins'] + $rm2['losses'],
+                'win_rate' => $rm2['win_rate_pct'],
+                'pnl' => round($pnlR2, 2),
+                'staked' => round($stkR2, 2),
+                'roi' => $roiR2,
+            );
+        }
+    }
+
     $pending_by_sport = array();
     $pex = $mysqli->query("SELECT sport, COALESCE(SUM(bet_amount),0) AS s FROM lm_sports_bets WHERE (result IS NULL OR result = '') AND status = 'pending' GROUP BY sport");
     if ($pex) {
@@ -376,6 +539,8 @@ function sports_dashboard($mysqli) {
         'clv_tracked_settled' => $m['avg_clv_sample'],
         'clv_quadrants' => $clv_quadrants,
         'by_market' => $by_market,
+        'by_recommendation' => $by_rec,
+        'by_recommendation_sport' => $by_rec_sport,
         'pending_exposure_by_sport' => $pending_by_sport,
         'pending_stale_14d_count' => $pending_stale_14d,
         'pending_stale_14d_stake' => round($pending_stale_stake, 2),
@@ -516,10 +681,23 @@ if ($action === 'auto_place') {
     $placed = 0;
     $skipped = 0;
     $details = array();
+    // Sport-specific auto-place policy (no-op when enabled=false in JSON).
+    $autoPlacePolicy = sports_auto_place_policy();
+    $policy_skip_reasons = array();
     if ($r) {
         while ($row = $r->fetch_assoc()) {
             if ($placed >= $max_bets) {
                 break;
+            }
+            $polRes = sports_auto_place_policy_check($autoPlacePolicy, $row);
+            if (!$polRes['pass']) {
+                $skipped++;
+                $reason = $polRes['reason'];
+                if (!isset($policy_skip_reasons[$reason])) {
+                    $policy_skip_reasons[$reason] = 0;
+                }
+                $policy_skip_reasons[$reason]++;
+                continue;
             }
             $eid = $sports_mysqli->real_escape_string($row['event_id']);
             $chk = $sports_mysqli->query("SELECT id FROM lm_sports_bets WHERE event_id = '" . $eid . "' AND pick = '" . $sports_mysqli->real_escape_string($row['outcome_name']) . "' LIMIT 1");
@@ -732,10 +910,14 @@ if ($action === 'settle_by_scores') {
     $daysFrom = isset($_GET['days_from']) ? intval($_GET['days_from']) : 3;
     if ($daysFrom < 1) { $daysFrom = 1; }
     if ($daysFrom > 3) { $daysFrom = 3; }
+    // DB lookback for which pending rows to consider (was incorrectly tied to daysFrom=3).
+    $lookbackDays = isset($_GET['lookback_days']) ? intval($_GET['lookback_days']) : 30;
+    if ($lookbackDays < 1) { $lookbackDays = 1; }
+    if ($lookbackDays > 120) { $lookbackDays = 120; }
 
     // Find distinct sports with pending bets in the grading window.
     $sportsWithPending = array();
-    $sw = $sports_mysqli->query("SELECT DISTINCT sport FROM lm_sports_bets WHERE status = 'pending' AND (result IS NULL OR result = '') AND commence_time < NOW() AND commence_time >= DATE_SUB(NOW(), INTERVAL " . intval($daysFrom) . " DAY)");
+    $sw = $sports_mysqli->query("SELECT DISTINCT sport FROM lm_sports_bets WHERE status = 'pending' AND (result IS NULL OR result = '') AND commence_time < NOW() AND commence_time >= DATE_SUB(NOW(), INTERVAL " . intval($lookbackDays) . " DAY)");
     if ($sw) {
         while ($swr = $sw->fetch_assoc()) {
             $sportsWithPending[] = $swr['sport'];
@@ -748,7 +930,9 @@ if ($action === 'settle_by_scores') {
             'won' => 0, 'lost' => 0, 'push' => 0, 'voided' => 0,
             'net_pnl' => 0,
             'sports_scanned' => 0,
-            'note' => 'No pending bets within score-lookup window.',
+            'lookback_days' => $lookbackDays,
+            'scores_api_days_from' => $daysFrom,
+            'note' => 'No pending bets with commence_time in lookback_days (or none started).',
         ));
         $sports_mysqli->close();
         exit;
@@ -768,7 +952,7 @@ if ($action === 'settle_by_scores') {
             continue;
         }
         $sportEsc = $sports_mysqli->real_escape_string($sport);
-        $pq = $sports_mysqli->query("SELECT id, event_id, home_team, away_team, bet_type, market, pick, pick_point, odds, bet_amount, commence_time FROM lm_sports_bets WHERE sport = '" . $sportEsc . "' AND status = 'pending' AND (result IS NULL OR result = '') AND commence_time < NOW() AND commence_time >= DATE_SUB(NOW(), INTERVAL " . intval($daysFrom) . " DAY)");
+        $pq = $sports_mysqli->query("SELECT id, event_id, home_team, away_team, bet_type, market, pick, pick_point, odds, bet_amount, commence_time FROM lm_sports_bets WHERE sport = '" . $sportEsc . "' AND status = 'pending' AND (result IS NULL OR result = '') AND commence_time < NOW() AND commence_time >= DATE_SUB(NOW(), INTERVAL " . intval($lookbackDays) . " DAY)");
         if ($pq) {
             while ($b = $pq->fetch_assoc()) {
                 $eid = $b['event_id'];
@@ -827,6 +1011,8 @@ if ($action === 'settle_by_scores') {
         'bankroll' => round($INITIAL_BR + $totalPnlAll, 2),
         'sports_scanned' => count($sportsWithPending),
         'credits_used' => $creditsUsed,
+        'lookback_days' => $lookbackDays,
+        'scores_api_days_from' => $daysFrom,
         'details' => $details,
     ));
     $sports_mysqli->close();
@@ -886,6 +1072,123 @@ if ($action === 'void_pending') {
         'stake_freed_est' => round($stakeSum, 2),
         'matched_pending' => $before,
         'note' => 'Void selected pending ids: pnl=0; stake freed for paper bankroll. Use action=active or DB to list ids.',
+    ));
+    $sports_mysqli->close();
+    exit;
+}
+
+if ($action === 'grade_manual') {
+    // Bypass The Odds API /scores when it's not flagging completed games.
+    // Caller posts JSON {"rows":[{sport,event_id,home_team,away_team,commence_time,home_score,away_score},...]}.
+    // We fold each row into an Odds-API-shaped game record, build a scoreMap via
+    // sports_scores_map_from_games_array, then grade pending lm_sports_bets via the
+    // same alias-matching path settle_by_scores uses. event_id match wins; date+team
+    // alias is the fallback so backlog tickets with mismatched/missing event_ids still grade.
+    if (!sports_api_key_ok($key)) {
+        echo json_encode(array('ok' => false, 'error' => 'unauthorized'));
+        $sports_mysqli->close();
+        exit;
+    }
+    $raw = file_get_contents('php://input');
+    $payload = @json_decode($raw, true);
+    $rows = (isset($payload['rows']) && is_array($payload['rows'])) ? $payload['rows'] : array();
+    if (count($rows) === 0) {
+        echo json_encode(array(
+            'ok' => false,
+            'error' => 'no rows',
+            'expected' => 'POST {"rows":[{sport,event_id,home_team,away_team,commence_time,home_score,away_score},...]}',
+        ));
+        $sports_mysqli->close();
+        exit;
+    }
+    $bySport = array();
+    for ($ri = 0; $ri < count($rows); $ri++) {
+        $r = $rows[$ri];
+        $sport = isset($r['sport']) ? trim(strval($r['sport'])) : '';
+        $home = isset($r['home_team']) ? strval($r['home_team']) : '';
+        $away = isset($r['away_team']) ? strval($r['away_team']) : '';
+        if ($sport === '' || $home === '' || $away === '') {
+            continue;
+        }
+        $game = array(
+            'id' => isset($r['event_id']) ? strval($r['event_id']) : '',
+            'completed' => true,
+            'home_team' => $home,
+            'away_team' => $away,
+            'commence_time' => isset($r['commence_time']) ? strval($r['commence_time']) : '',
+            'scores' => array(
+                array('name' => $home, 'score' => intval(isset($r['home_score']) ? $r['home_score'] : 0)),
+                array('name' => $away, 'score' => intval(isset($r['away_score']) ? $r['away_score'] : 0)),
+            ),
+        );
+        if (!isset($bySport[$sport])) {
+            $bySport[$sport] = array();
+        }
+        $bySport[$sport][] = $game;
+    }
+    $totalSettled = 0; $totalWon = 0; $totalLost = 0; $totalPush = 0;
+    $netPnl = 0.0; $details = array();
+    foreach ($bySport as $sport => $games) {
+        $scoreMap = sports_scores_map_from_games_array($sport, $games);
+        $sportEsc = $sports_mysqli->real_escape_string($sport);
+        $pq = $sports_mysqli->query("SELECT id, event_id, home_team, away_team, market, pick, pick_point, bet_type, odds, bet_amount, commence_time FROM lm_sports_bets WHERE sport = '" . $sportEsc . "' AND status = 'pending' AND (result IS NULL OR result = '')");
+        if ($pq) {
+            while ($b = $pq->fetch_assoc()) {
+                $sm = sports_scores_find_match($scoreMap, $sport, $b['event_id'], $b['home_team'], $b['away_team'], isset($b['commence_time']) ? $b['commence_time'] : '');
+                if ($sm === null) {
+                    continue;
+                }
+                $pt = ($b['pick_point'] === null || $b['pick_point'] === '') ? null : floatval($b['pick_point']);
+                // auto_place historically inserted pick_point=NULL even for spreads/totals,
+                // leaving the line in bet_type only (e.g. "Over 5.50", "Spurs +4.5"). Without
+                // this fallback every backlog totals/spreads ticket is ungradeable.
+                if ($pt === null && isset($b['bet_type']) && $b['bet_type'] !== '') {
+                    if (preg_match('/(-?\d+\.?\d*)\s*$/', trim(strval($b['bet_type'])), $mch)) {
+                        $pt = floatval($mch[1]);
+                    }
+                }
+                $graded = sports_scores_grade_ticket($sm, $b['market'], $b['pick'], $pt, floatval($b['odds']), floatval($b['bet_amount']));
+                if ($graded === null) {
+                    continue;
+                }
+                $resEsc = $sports_mysqli->real_escape_string($graded['result']);
+                $sports_mysqli->query("UPDATE lm_sports_bets SET result = '" . $resEsc . "', status = 'settled', pnl = " . floatval($graded['pnl']) . ", settled_at = NOW(), actual_home_score = " . intval($sm['home']) . ", actual_away_score = " . intval($sm['away']) . " WHERE id = " . intval($b['id']));
+                $totalSettled++;
+                $netPnl += $graded['pnl'];
+                if ($graded['result'] === 'won') { $totalWon++; }
+                else if ($graded['result'] === 'lost') { $totalLost++; }
+                else if ($graded['result'] === 'push') { $totalPush++; }
+                $details[] = array(
+                    'id' => intval($b['id']),
+                    'event' => $b['away_team'] . ' @ ' . $b['home_team'],
+                    'sport' => $sport,
+                    'market' => $b['market'],
+                    'pick' => $b['pick'],
+                    'score' => $sm['home'] . '-' . $sm['away'],
+                    'result' => $graded['result'],
+                    'pnl' => $graded['pnl'],
+                );
+            }
+        }
+    }
+    $INITIAL_BR = 1000.0;
+    $prq = $sports_mysqli->query("SELECT COALESCE(SUM(pnl),0) AS tp FROM lm_sports_bets WHERE result IN ('won','win','lost','loss','push')");
+    $totalPnlAll = 0.0;
+    if ($prq && ($prr = $prq->fetch_assoc())) {
+        $totalPnlAll = floatval($prr['tp']);
+    }
+    echo json_encode(array(
+        'ok' => true,
+        'settled' => $totalSettled,
+        'won' => $totalWon,
+        'lost' => $totalLost,
+        'push' => $totalPush,
+        'net_pnl' => round($netPnl, 2),
+        'bankroll' => round($INITIAL_BR + $totalPnlAll, 2),
+        'rows_received' => count($rows),
+        'sports_in_payload' => count($bySport),
+        'details' => $details,
+        'note' => 'Manual score grading — bypasses Odds API /scores. Same alias-matching as settle_by_scores.',
     ));
     $sports_mysqli->close();
     exit;
