@@ -128,7 +128,16 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v6
         with:
-          fetch-depth: 1  # Shallow clone  saves 5GB+ on self-hosted first run. Push uses unshallow if needed.
+          # 2026-04-27: changed fetch-depth 1 -> 0 (full clone). Previous shallow
+          # clone forced `git fetch --unshallow` in the commit step, which takes
+          # 16-18 min on a 5GB+ repo and exhausted the push-retry budget — cron
+          # runs would burn the whole budget on the unshallow then hit a single
+          # contention failure with no time to retry. Full clone adds ~2 min to
+          # checkout but saves ~14 min in the commit step (net ~12 min faster).
+          # Cost on cloud runners is acceptable; on self-hosted the .git is
+          # already populated so the cost is near-zero.
+          # See updates/2026-04-27-workflow-health-investigation.md.
+          fetch-depth: 0
           token: ${{ secrets.GH_PAT || github.token }}
 
       - name: Set up Python
@@ -602,6 +611,16 @@ jobs:
           fi
 
       - name: Deploy to all 3 FTP sites in parallel
+        # 2026-04-27: ADDED `if: always()` so FTP deploy runs even when the
+        # preceding "Commit updated data" step fails. Previously, when commit/push
+        # failed (push-lock contention or auth), GitHub Actions auto-skipped this
+        # step despite continue-on-error=true on the prior step — leaving the
+        # live findtorontoevents.ca/audit/ data file STALE while the green check
+        # at the URL gave a false sense of health. Now the FTP path runs
+        # unconditionally, so the freshly-generated dashboard_data.json reaches
+        # the public site even when the GitHub-side commit lost the push race.
+        # See updates/2026-04-27-workflow-health-investigation.md.
+        if: always()
         continue-on-error: true
         env:
           FTP_50WEBS_HOST: ${{ secrets.FTP_HOST }}
