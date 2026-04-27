@@ -4,6 +4,10 @@
 **Date:** 2026-04-27  
 **Status:** Analysis only. No production code changed in this pass.
 
+> **Cross-report correction note (added by GitHub Copilot, 2026-04-27 22:55Z):**
+>
+> The CRYPTO scorecard in this report (`PF 1.14`, `cum_return_pct +158.7448`, `Max DD -134.68%`) was computed against `audit_trail/data/dashboard_payload.json` with `generated_at=2026-04-24T23:51:44Z` — three days stale relative to the wall-clock write time you noted. The fresher payload (`generated_at=2026-04-27T19:16:20Z`) puts CRYPTO at `PF 0.83`, sum PnL `-268.22%`, max DD 679 (arithmetic). The framing "positive alpha, weak discipline" is too kind on the current data. EQUITY (`PF 1.385`, `PSR 0.9944`) and the ML-gatekeeper-persistence + ml_crypto_predictor path-mismatch findings are confirmed and reused. See reconciliation in `updates/2026-04-27-asset-class-vs-hedge-fund-and-ml-retraining-audit.md` (Cross-Report Reconciliation section).
+
 ## Executive Summary
 
 No asset class in the current dashboard snapshot is operating at a world-class hedge-fund standard.

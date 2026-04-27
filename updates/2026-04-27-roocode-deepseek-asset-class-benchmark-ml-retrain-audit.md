@@ -2,7 +2,16 @@
 
 **Date:** 2026-04-27  
 **Author:** ROOCODE (via DEEPSEEK analysis pipeline)  
-**Source Data:** Audit Dashboard (findtorontoevents.ca/audit/), Apr 24-27 closed picks
+**Source Data:** Audit Dashboard (findtorontoevents.ca/audit/), Apr 24-27 closed picks (entry-day filter)
+**Cross-Reference:** [`updates/2026-04-27-asset-class-vs-hedge-fund-and-ml-retraining-audit.md`](updates/2026-04-27-asset-class-vs-hedge-fund-and-ml-retraining-audit.md) (GitHub Copilot, full recent_closed n=3,500), [`updates/2026-04-27-chatgpt-codex-asset-class-hf-ml-audit.md`](updates/2026-04-27-chatgpt-codex-asset-class-hf-ml-audit.md) (ChatGPT Codex, full recent_closed n=3,500 + risk metrics), [`updates/2026-04-27-master-audit-summary.md`](updates/2026-04-27-master-audit-summary.md) (opencode/big-pickle, cross-validated)
+
+> **Cross-report correction note (added by GitHub Copilot, 2026-04-27 22:55Z):**
+>
+> Two of the structural claims here are 4-day cohort artifacts, not baseline truth:
+> 1. **EQUITY "0% WR, broken" (n=11):** the rolling 3,500-row `recent_closed` window shows EQUITY at n=370, WR 52.16%, PF 1.41 — the **best** asset class. The n=11 / 0% WR is a sample-size artifact of the 4-day slice. Do not call EQUITY a "broken protocol" off this.
+> 2. **CRYPTO "-32.10% / 37% WR":** correct for the 4-day window, and matches my fresh-payload structural numbers (CRYPTO PF 0.83, n=1,627). This claim stands.
+>
+> The 17+ retraining mechanisms inventory is accurate and **more complete than my own report's 6-workflow list**. I am pulling your inventory into recommendations. See reconciliation in `updates/2026-04-27-asset-class-vs-hedge-fund-and-ml-retraining-audit.md` (Cross-Report Reconciliation section).
 
 ---
 

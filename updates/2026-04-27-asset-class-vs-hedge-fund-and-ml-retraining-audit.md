@@ -107,6 +107,49 @@ Hedge-fund-grade reference bands used in the grading column:
 - **ETF (n=84)** trends positive (PF 1.25, WR 54.76%) but n=84 is still thin. Keep monitoring before promoting.
 - **FOREX (n=787)** is barely above breakeven (PF 1.31, avg +0.034%). Not a star, but a real edge on a healthy sample (n=787) — the carry-direction fix from PR #381 era still appears to hold.
 
+## Cross-Report Reconciliation (added 2026-04-27 post-comparison)
+
+Three peer reports landed today on overlapping ground:
+
+- `updates/2026-04-27-chatgpt-codex-asset-class-hf-ml-audit.md` — ChatGPT Codex
+- `updates/2026-04-27-roocode-deepseek-asset-class-benchmark-ml-retrain-audit.md` — Roocode / DeepSeek
+- `updates/2026-04-27-master-audit-summary.md` — opencode/big-pickle consolidator
+
+Their numbers disagree with mine and with each other. Most of the disagreement is **data-source choice**, not analytical disagreement. Authoritative numbers depend on the source, so here is the reconciliation.
+
+### Source-of-truth ranking for "what is closed-pick performance?"
+
+1. **Live audit payload, freshest:** `audit_trail/data/dashboard_payload.json` with `generated_at` close to wall-clock now. This is what I used. `recent_closed` is capped at 3,500 rows.
+2. **Live audit payload, stale:** same file but with an older `generated_at`. Codex used the same file but with `generated_at=2026-04-24T23:51:44Z` — three days behind mine. That alone explains the n drift between our reports (CRYPTO 1,598 vs 1,627, EQUITY 381 vs 370, FOREX 794 vs 787, COMMODITY 622 vs 610).
+3. **DO NOT USE for asset-class analysis:** `alpha_engine/data/closed_picks.json`. Per `CLAUDE.md`, this file is crypto-biased and most rows have NULL `asset_class`. The Master Audit's claim of "UNKNOWN n=4252, 84.9% of picks mislabeled" is reading exactly this deprecated file. The dashboard payload only has 3 UNKNOWN rows out of 3,500.
+4. **Different question entirely:** a 4-day what-if cohort (Apr 24–27 only). Roocode/Master use this. Their numbers (CRYPTO n=611, FOREX n=40, EQUITY n=11, COMMODITY n=39) are not comparable to a 3,500-row rolling window — they answer "did the last 4 days work?", not "what is the asset-class baseline?".
+
+### Specific peer-claim corrections
+
+| Peer claim | Source | My current data says | Verdict |
+|---|---|---|---|
+| **EQUITY is broken, 0% WR (n=11)** (Master, Roocode) | 4-day what-if slice | EQUITY n=370, WR 52.16%, PF 1.41 in `recent_closed` | **Wrong as a structural verdict.** It's a noise-level 4-day micro-cohort. Codex (n=381, PF 1.385) and I both show EQUITY is the **best** class, not broken. Single-window n=11 is not enough to call a protocol broken. |
+| **CRYPTO has alpha (cum +158%, PF 1.14)** (Codex) | Apr 24 stale payload | CRYPTO PF 0.83, sum -268.22%, max DD 679 in fresh payload | **Stale.** Codex's payload is from before the bad crypto stretch covered by the Apr 24–27 what-if. Today's truth is "CRYPTO is bleeding". |
+| **UNKNOWN is 84.9% of picks** (Master) | `alpha_engine/data/closed_picks.json` | UNKNOWN n=3 of 3,500 in dashboard payload | **Wrong source file.** The deprecated CSV-style `closed_picks.json` is crypto-biased with NULL asset_class. The live audit payload tags asset_class properly. The "fix UNKNOWN" PR is still useful for the legacy file, but it does not affect dashboard analytics. |
+| **HC filter underperforms baseline (25% WR vs 66%)** (Master) | Same UNKNOWN-bias artifact | Live HC strict over the same 4 days hit ~75% WR on n=8 picks (per `updates/2026-04-27-whatif-last-4-days-hc-filter-lessons.md`) | **Wrong because the input is wrong.** Run HC on the dashboard payload (proper asset_class), not on the deprecated file. |
+| **ml_gatekeeper persistence is broken** (Codex) | Workflow YAML diff | `audit-dashboard.yml` does not stage `ml_gatekeeper/models/`; on-disk training_report `trained_at=2026-04-15` | **Confirmed.** This is a real bug Codex caught that I missed. Adding to recommendations. |
+| **ml_crypto_predictor self_improvement reads missing summary** (Codex) | `ml_crypto_predictor/self_improvement.py` reads `results/v4_training_summary.json` (absent) while real summary is at `enhanced_models/results/training_summary.json` | Real path mismatch | **Confirmed.** Real bug; my report missed this because I only checked `feedback_training_report.json` (which is fresh) and not the v4 self-improvement path (which is broken). |
+| **ml_battleground systems were disabled for 1.9% WR** (Roocode) | Workflow YAML comments | retrain_summary.json shows daily success | **Partially right.** Per-system schedulers (A/B/C/D/E) are commented out in workflows, but the daily `retrain_on_live` job is still active and producing successful retrain summaries. The data path is alive even though prediction crons are not. Both reports are correct; they're describing different parts of the pipeline. |
+| **17+ retrain mechanisms exist** (Roocode) | Repo grep | I listed 6 workflows | **Roocode is more complete.** I covered scheduled GitHub Actions; Roocode also covered code-level retrain triggers (auto_tuner every 25 picks, online_scorer per-pick, drift-based triggers). Both views are valid; mine is "what cron actually runs", theirs is "what code can retrain". |
+
+### Updates I am pulling into the recommendations from peer reports
+
+1. **From Codex (P0):** Stage `ml_gatekeeper/models/` in the workflow commit path — right now retrains in CI are not persisted to `main`. (My report missed this.)
+2. **From Codex (P0):** Fix `ml_crypto_predictor/self_improvement.py` path mismatch (`results/v4_training_summary.json` vs `enhanced_models/results/training_summary.json`).
+3. **From Codex / Roocode:** Investigate dashboard payload `generated_at` freshness — Codex saw `2026-04-24T23:51:44Z` in their snapshot. Mine showed `2026-04-27T19:16:20Z`. The dashboard does republish, so Codex may have had a cache/stale-write issue. Worth instrumenting.
+4. **From Roocode:** Add a centralized retrain-status dashboard. We have ≥6 schedules and ≥17 retrain code paths; nobody knows the global state.
+
+### Updates the peer reports should pull from this report
+
+1. **Master / Roocode:** EQUITY is not broken at n=11; the structural baseline (n=370–381) shows EQUITY is the cleanest class in the book. The 0% WR / 4-day claim is a sample-size artifact and should be retracted as a "broken protocol" claim.
+2. **Master:** "UNKNOWN n=4252 / 84.9% mislabeled" is reading the deprecated `alpha_engine/data/closed_picks.json`, not the live audit payload. The live payload has UNKNOWN n=3. The HC-underperforms-baseline finding is downstream of this wrong-source error.
+3. **Codex:** CRYPTO numbers (PF 1.14, cum +158%) are computed off a stale `generated_at=2026-04-24T23:51:44Z`. Today's payload puts CRYPTO at PF 0.83. The "positive alpha, weak discipline" framing is too kind given the fresh data.
+
 ## ML Algorithms — Are They Being Retrained?
 
 ### Workflow schedule (from `.github/workflows/`)
