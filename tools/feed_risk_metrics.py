@@ -406,12 +406,16 @@ def main() -> int:
         g = r["banner_gate"]
         mark = "PASS" if g["banner_eligible"] else "fail"
         pf_lo = r["bca_95_gross"].get("pf", [None, None])[0]
+        n = r["n"]
+        pf = r["point_metrics_gross"].get("pf")
+        dsr_p = r["dsr_p_value"]
+        pbo_val = r["pbo"].get("pbo")
+        pf_lo_str = "None" if pf_lo is None else f"{pf_lo:.3f}"
+        dsr_p_str = "None" if dsr_p is None else f"{dsr_p:.4f}"
+        pbo_str = "None" if pbo_val is None else f"{pbo_val:.3f}"
         print(
-            f"  [{mark}] {name:<20} n={r['n']:>4} "
-            f"PF={r['point_metrics_gross'].get('pf'):.3f} "
-            f"PF_BCa_lo={pf_lo if pf_lo is None else f'{pf_lo:.3f}'} "
-            f"DSR_p={r['dsr_p_value'] if r['dsr_p_value'] is None else f'{r['dsr_p_value']:.4f}'} "
-            f"PBO={r['pbo'].get('pbo') if r['pbo'].get('pbo') is None else f'{r['pbo'].get('pbo'):.3f}'}"
+            f"  [{mark}] {name:<20} n={n:>4} "
+            f"PF={pf:.3f} PF_BCa_lo={pf_lo_str} DSR_p={dsr_p_str} PBO={pbo_str}"
         )
     return 0
 
