@@ -200,7 +200,11 @@ jobs:
               sleep "$delay"
               continue
             }
-            push_output=$(git push origin main 2>&1); push_rc=$?
+            # `set -e` (GHA default) exits the step on a failed `$(...)` assignment
+            # BEFORE `push_rc=$?` runs, making the retry loop dead code on push failure.
+            # Same shape fix as audit-dashboard.yml in PR #440.
+            push_rc=0
+            push_output=$(git push origin main 2>&1) || push_rc=$?
             echo "$push_output" | sed "s|${TOKEN_FOR_PUSH}|***|g"
             if [ $push_rc -eq 0 ]; then
               echo "Pushed successfully on attempt $i"
