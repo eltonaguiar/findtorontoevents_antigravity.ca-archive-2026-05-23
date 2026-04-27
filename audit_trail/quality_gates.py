@@ -3942,6 +3942,11 @@ def passes_active_gate(pick: Dict[str, Any]) -> bool:
         # pipeline (per claude-copytrader-merge investigation, docs/COPYTRADER_MERGE_BUG_20260405.md).
         "multi_asset_copytrader",
         "cta_replicator",
+        # 2026-04-27: non_crypto_consensus uses its own internal consensus scoring scale
+        # (scores 27-52 are normal for this system). Verified closed-book edge:
+        # 52.3% WR on 111 forward trades, 55.7% WR on 101 recent_closed picks.
+        # The 55-point floor was incorrectly blocking all its FOREX picks.
+        "non_crypto_consensus",
     }
     if asset_class in ("FOREX", "EQUITY", "COMMODITY", "FUTURES", "ETF", "BOND"):
         trust_score = _float(pick.get("trust_score", 0))
@@ -4086,6 +4091,11 @@ def passes_active_gate(pick: Dict[str, Any]) -> bool:
         "stocks_forex_comp",
         "multi_asset_copytrader",
         "cta_replicator",
+        # 2026-04-27: non_crypto_consensus scores 27-52 by design (consensus scale).
+        # Closed-book verified: 52.3% WR on 111 forward trades. Exempt from the
+        # universal 40-point floor which would still block its lowest-scoring picks
+        # even after the 55-point NC floor exemption above.
+        "non_crypto_consensus",
     }
     source_sys_fl = str(pick.get("source_system", "") or "").lower()
     if source_sys_fl in _SCORE_FLOOR_EXEMPT_SOURCES:
