@@ -1,56 +1,61 @@
 {
-  "updated_at": "2026-04-27T12:57:30.751273+00:00",
+  "updated_at": "2026-04-27T14:22:28.595429+00:00",
   "source": "prediction_market_consensus",
-  "wallet_input": 3,
-  "polymarket_input": 5,
+  "wallet_input": 2,
+  "polymarket_input": 7,
   "kalshi_input": 8,
-  "pick_count": 4,
+  "pick_count": 3,
   "picks": [
     {
-      "id": "pmconsensus_BTCUSDT_L_202604271257",
+      "id": "pmconsensus_BTCUSDT_L_202604271422",
       "strategy": "prediction_market_consensus",
       "symbol": "BTCUSDT",
       "category": "crypto",
       "signal_type": "BUY",
       "direction": "LONG",
-      "entry_price": 77737.74,
+      "entry_price": 77861.01,
       "entry_date": "2026-04-27",
-      "take_profit": 82402.0044,
-      "stop_loss": 75405.6078,
+      "take_profit": 82532.6706,
+      "stop_loss": 75525.1797,
       "confidence": 0.95,
       "ml_score": null,
       "status": "OPEN",
       "source_system": "prediction_market_consensus",
-      "created_at": "2026-04-27T12:57:30.750915+00:00",
+      "created_at": "2026-04-27T14:22:28.595081+00:00",
       "has_conflict": false,
       "type_label": "\ud83d\udd2e PM Consensus",
       "trader_label": "justdance",
       "cross_source_agreement": true,
       "sources": [
         "kalshi",
+        "polymarket_reverse",
         "wallet_copy"
       ],
-      "source_count": 2,
+      "source_count": 3,
       "source_systems": [
         "copy_trader_polymarket",
-        "kalshi"
+        "kalshi",
+        "polymarket"
       ],
       "strategies": [
         "copy_pm_justdance",
-        "kalshi_mtf_consensus"
+        "kalshi_mtf_consensus",
+        "polymarket_prediction"
       ],
-      "consensus_count": 3,
+      "consensus_count": 4,
       "history_wr_bayes": 0.9289,
       "history_trades": 37,
       "forward_wr": 1.0,
       "forward_trades": 37,
-      "agreeing_sources": null,
+      "agreeing_sources": [
+        "\ud83d\udd2e PM"
+      ],
       "consensus_data": {
-        "winner_score": 1.4728,
+        "winner_score": 2.0577,
         "loser_score": 0,
-        "long_score": 1.4728,
+        "long_score": 2.0577,
         "short_score": 0,
-        "source_category_count": 2,
+        "source_category_count": 3,
         "wallet_copy_present": true,
         "source_details": [
           {
@@ -61,6 +66,13 @@
             "reason": "Polymarket wallet justdance rank #4 is net LONG BTCUSDT across 16 open markets; 37 closed crypto decisions, adj WR 92.9% (raw 100.0%), PnL $1,361,042, archetype"
           },
           {
+            "source_category": "polymarket_reverse",
+            "confidence": 0.9,
+            "contributors": 1,
+            "strategy": "polymarket_prediction",
+            "reason": ""
+          },
+          {
             "source_category": "kalshi",
             "confidence": 0.615,
             "contributors": 1,
@@ -69,91 +81,24 @@
           }
         ]
       },
-      "reason": "Prediction-market consensus: kalshi, wallet_copy agree LONG BTCUSDT; lead wallet source=justdance"
+      "reason": "Prediction-market consensus: kalshi, polymarket_reverse, wallet_copy agree LONG BTCUSDT; lead wallet source=justdance"
     },
     {
-      "id": "pmconsensus_ETHUSDT_S_202604271257",
-      "strategy": "prediction_market_consensus",
-      "symbol": "ETHUSDT",
-      "category": "crypto",
-      "signal_type": "SELL",
-      "direction": "SHORT",
-      "entry_price": 2315.41,
-      "entry_date": "2026-04-27",
-      "take_profit": 2006.071224,
-      "stop_loss": 2500.6428,
-      "confidence": 0.945,
-      "ml_score": null,
-      "status": "OPEN",
-      "source_system": "prediction_market_consensus",
-      "created_at": "2026-04-27T12:57:30.750915+00:00",
-      "has_conflict": false,
-      "type_label": "\ud83d\udd2e PM Consensus",
-      "trader_label": "ComTruise",
-      "cross_source_agreement": true,
-      "sources": [
-        "polymarket_reverse",
-        "wallet_copy"
-      ],
-      "source_count": 2,
-      "source_systems": [
-        "copy_trader_polymarket",
-        "polymarket"
-      ],
-      "strategies": [
-        "copy_pm_comtruise",
-        "polymarket_prediction"
-      ],
-      "consensus_count": 2,
-      "history_wr_bayes": 0.7867,
-      "history_trades": 7,
-      "forward_wr": 1.0,
-      "forward_trades": 7,
-      "agreeing_sources": [
-        "\ud83d\udd2e PM"
-      ],
-      "consensus_data": {
-        "winner_score": 1.4333,
-        "loser_score": 0,
-        "long_score": 0,
-        "short_score": 1.4333,
-        "source_category_count": 2,
-        "wallet_copy_present": true,
-        "source_details": [
-          {
-            "source_category": "wallet_copy",
-            "confidence": 0.849,
-            "contributors": 1,
-            "strategy": "copy_pm_comtruise",
-            "reason": "Polymarket wallet ComTruise rank #7 is net SHORT ETHUSDT across 5 open markets; 7 closed crypto decisions, adj WR 78.7% (raw 100.0%), PnL $43,286, archetype hig"
-          },
-          {
-            "source_category": "polymarket_reverse",
-            "confidence": 0.899,
-            "contributors": 1,
-            "strategy": "polymarket_prediction",
-            "reason": ""
-          }
-        ]
-      },
-      "reason": "Prediction-market consensus: polymarket_reverse, wallet_copy agree SHORT ETHUSDT; lead wallet source=ComTruise"
-    },
-    {
-      "id": "pmconsensus_BNBUSDT_S_202604271257",
+      "id": "pmconsensus_BNBUSDT_S_202604271422",
       "strategy": "prediction_market_consensus",
       "symbol": "BNBUSDT",
       "category": "crypto",
       "signal_type": "SELL",
       "direction": "SHORT",
-      "entry_price": 625.98,
+      "entry_price": 625.72,
       "entry_date": "2026-04-27",
-      "take_profit": 542.349072,
-      "stop_loss": 676.0584,
+      "take_profit": 542.123808,
+      "stop_loss": 675.7776,
       "confidence": 0.912,
       "ml_score": null,
       "status": "OPEN",
       "source_system": "prediction_market_consensus",
-      "created_at": "2026-04-27T12:57:30.750915+00:00",
+      "created_at": "2026-04-27T14:22:28.595081+00:00",
       "has_conflict": false,
       "type_label": "\ud83d\udd2e PM Consensus",
       "trader_label": null,
@@ -206,21 +151,21 @@
       "reason": "Prediction-market consensus: kalshi, polymarket_reverse agree SHORT BNBUSDT"
     },
     {
-      "id": "pmconsensus_SOLUSDT_L_202604271257",
+      "id": "pmconsensus_SOLUSDT_L_202604271422",
       "strategy": "prediction_market_consensus",
       "symbol": "SOLUSDT",
       "category": "crypto",
       "signal_type": "BUY",
       "direction": "LONG",
-      "entry_price": 85.17,
+      "entry_price": 85.25,
       "entry_date": "2026-04-27",
-      "take_profit": 96.548712,
-      "stop_loss": 78.3564,
+      "take_profit": 96.6394,
+      "stop_loss": 78.43,
       "confidence": 0.874,
       "ml_score": null,
       "status": "OPEN",
       "source_system": "prediction_market_consensus",
-      "created_at": "2026-04-27T12:57:30.750915+00:00",
+      "created_at": "2026-04-27T14:22:28.595081+00:00",
       "has_conflict": false,
       "type_label": "\ud83d\udd2e PM Consensus",
       "trader_label": null,
