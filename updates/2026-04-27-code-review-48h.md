@@ -18,7 +18,7 @@ Automated bot commits (`[skip ci]`, hourly scans, data snapshots, ML retrains, D
 | Audit / trading pipeline | 7 human commits | 0 | 2 | 3 | 4 |
 | Events site | 4 human commits | 0 | 0 | 1 | 2 |
 | Sports betting | 11 human commits | 1 (confirmed) | 3 | 4 | 5 |
-| CI / infrastructure | ~30 human commits | 0 | 1 | 3 | 6 |
+| CI / infrastructure | ~30 human commits | 0 | 2 | 2 | 6 |
 
 **One critical issue** requiring a fix PR, documented in §4.1. Everything else is either acceptable or a follow-up nit.
 
@@ -158,9 +158,10 @@ if (!sports_picks_key_ok(isset($_GET['key']) ? $_GET['key'] : '')) {
 **Why this is critical:**
 1. **Credential leaks into server access logs.** Every `GET …?action=settle_picks&key=XYZ` URL is written to `access.log` on 50webs, to every upstream proxy, to the browser history of any admin who used the link, and to the `Referer` header of any outbound click from a page that embeds the URL. This is a well-known CWE (CWE-598).
 2. **Credential leaks to every third-party script loaded on the page.** If the admin UI that hits this endpoint is served from the same origin as anything loading analytics / CDN JS, the URL (and the key) is readable via `performance.getEntriesByType('resource')`.
-3. **No CSRF token** — any page the admin visits while logged in can forge an `<img src="…?key=…&action=settle_picks&…">` if the key ever leaks.
-4. **No visible constant-time compare** — `sports_picks_key_ok()` should use a manual constant-time string compare on PHP 5.2 (no `hash_equals`); worth confirming.
-5. **`settle_picks` is a state-changing action** — credential-in-URL for a write endpoint is materially worse than for a read endpoint.
+3. **No CSRF token** (CONFIRMED) — `grep -inE 'csrf|nonce' live-monitor/api/sports_picks.php` returns **zero matches**. Combined with (1) above, any page the admin visits while logged in can forge an `<img src="…?key=…&action=settle_picks&…">` once the key has leaked into logs/Referer.
+4. **No audit log plumbing** (CONFIRMED) — `grep -inE 'audit_log|error_log|session_start|\$_SESSION' live-monitor/api/sports_picks.php` also returns **zero matches**. There is no server-side trail of who settled what, when.
+5. **No visible constant-time compare** — `sports_picks_key_ok()` (definition not inlined in this review) should use a manual constant-time string compare on PHP 5.2 (no `hash_equals`); worth confirming in a follow-up.
+6. **`settle_picks` is a state-changing action** — credential-in-URL for a write endpoint is materially worse than for a read endpoint.
 
 **Concrete remediation (should be a separate small PR, NOT blocking this review):**
 - Move the credential from `$_GET['key']` to a POST body, or (stronger) to a header (`X-Admin-Key`).
@@ -181,7 +182,7 @@ if (!sports_picks_key_ok(isset($_GET['key']) ? $_GET['key'] : '')) {
 Observed in `git status`, not yet committed on the current branch.
 
 - ⚠️ **High:** The new per-host FTP deploy opens a second `ftplib.FTP(host, timeout=120)` connection for every file >10MB *without closing the first connection*. Over 3 parallel hosts × several large files, this leaks connections and may trip per-IP FTP caps on GoDaddy.
-- ⚠️ **Medium:** Path strategy is inconsistent across hosts:
+- 🔴 **High:** Path strategy is inconsistent across hosts (consequence: live dashboard 404 on main host):
   - `generate-and-deploy` main host: writes to `audit/` for `index.html` but to `audit_dashboard/data/` for JSON ← **mixed targets, breaks the fetch path.** `audit_dashboard/index.html` line 2139 uses `fetch('data/dashboard_data.json?' + Date.now(), { cache: 'no-store' })` — a relative path that resolves to `/audit/data/dashboard_data.json` on the live site. If the workflow uploads `index.html` to `/audit/` but the JSON to `/audit_dashboard/data/`, the live dashboard will show the old (cached) JSON or 404.
   - `torontoevent.net`: writes to `audit_dashboard/`.
   - `GoDaddy`: writes to `audit_dashboard/`.
