@@ -189,7 +189,11 @@ jobs:
           bash .github/scripts/assert_no_conflict_markers.sh || exit 1
           git commit -m "Meta-strategy [$MODE]: ${TIMESTAMP} [skip ci]"
           # Unshallow: fetch-depth:1 checkout lacks common ancestor for merge.
-          git fetch --unshallow 2>&1 || true
+          # Guard against running on a complete clone — unconditional --unshallow
+          # logs `fatal: --unshallow on a complete repository does not make sense`.
+          if [ "$(git rev-parse --is-shallow-repository 2>/dev/null)" = "true" ]; then
+            git fetch --unshallow 2>&1 || true
+          fi
           # ---------------------------------------------------------------------------
           # Merge-based push (replaces rebase — matches audit-dashboard pattern)
           #
