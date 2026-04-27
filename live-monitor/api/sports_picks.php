@@ -8,8 +8,14 @@ require_once dirname(__FILE__) . '/sports_metrics_lib.php';
 require_once dirname(__FILE__) . '/sports_scores_settle_lib.php';
 require_once dirname(__FILE__) . '/sports_value_nhl_goalie_lib.php';
 require_once dirname(__FILE__) . '/tennis_elo_lib.php';
+require_once dirname(__FILE__) . '/sports_admin_auth.php';
 
-$action = isset($_GET['action']) ? $_GET['action'] : 'today';
+$action = isset($_GET['action']) ? $_GET['action'] : (isset($_POST['action']) ? $_POST['action'] : 'today');
+
+// 2026-04-27: admin auth is resolved once per request and reused at each
+// gate. Resolution order: X-Admin-Key header > POST body > GET querystring
+// (deprecated, logs a warning). See sports_admin_auth.php.
+$_admin_auth = sports_admin_resolve_key();
 
 function sports_picks_key_ok($k) {
     return ($k === 'livetrader2026');
@@ -1066,7 +1072,7 @@ if ($action === 'today') {
 }
 
 if ($action === 'edge_policy_audit') {
-    if (!sports_picks_key_ok(isset($_GET['key']) ? $_GET['key'] : '')) {
+    if (!sports_picks_key_ok($_admin_auth['key'])) {
         echo json_encode(array('ok' => false, 'error' => 'unauthorized'));
     } else {
         sports_action_edge_policy_audit($sports_mysqli);
@@ -1200,11 +1206,12 @@ if ($action === 'pick_history') {
 }
 
 if ($action === 'analyze') {
-    if (!sports_picks_key_ok(isset($_GET['key']) ? $_GET['key'] : '')) {
+    if (!sports_picks_key_ok($_admin_auth['key'])) {
         echo json_encode(array('ok' => false, 'error' => 'unauthorized'));
         $sports_mysqli->close();
         exit;
     }
+    sports_admin_audit_log('analyze', $_admin_auth['source']);
     require_once dirname(__FILE__) . '/sports_value_analyze_lib.php';
     $bankroll = isset($_GET['bankroll']) ? floatval($_GET['bankroll']) : 1000.0;
     $minEv = isset($_GET['min_ev']) ? floatval($_GET['min_ev']) : 4.0;
@@ -1247,11 +1254,12 @@ if ($action === 'analyze') {
 }
 
 if ($action === 'daily_picks') {
-    if (!sports_picks_key_ok(isset($_GET['key']) ? $_GET['key'] : '')) {
+    if (!sports_picks_key_ok($_admin_auth['key'])) {
         echo json_encode(array('ok' => false, 'error' => 'unauthorized'));
         $sports_mysqli->close();
         exit;
     }
+    sports_admin_audit_log('daily_picks', $_admin_auth['source']);
     $estTz = new DateTimeZone('America/New_York');
     $estNow = new DateTime('now', $estTz);
     $pickDate = $estNow->format('Y-m-d');
@@ -1372,11 +1380,12 @@ if ($action === 'daily_picks') {
 }
 
 if ($action === 'settle_picks') {
-    if (!sports_picks_key_ok(isset($_GET['key']) ? $_GET['key'] : '')) {
+    if (!sports_picks_key_ok($_admin_auth['key'])) {
         echo json_encode(array('ok' => false, 'error' => 'unauthorized'));
         $sports_mysqli->close();
         exit;
     }
+    sports_admin_audit_log('settle_picks', $_admin_auth['source']);
     $apiKey = isset($THE_ODDS_API_KEY) ? $THE_ODDS_API_KEY : '';
     if ($apiKey === '') {
         echo json_encode(array('ok' => false, 'error' => 'missing THE_ODDS_API_KEY'));
@@ -1528,11 +1537,12 @@ if ($action === 'grade_manual') {
     // Bypass The Odds API /scores when it isn't flagging completed games.
     // POST JSON {"rows":[{sport,event_id,home_team,away_team,commence_time,home_score,away_score},...]}.
     // Same logic as sports_bets.php?action=grade_manual but updates lm_sports_daily_picks.
-    if (!sports_picks_key_ok(isset($_GET['key']) ? $_GET['key'] : '')) {
+    if (!sports_picks_key_ok($_admin_auth['key'])) {
         echo json_encode(array('ok' => false, 'error' => 'unauthorized'));
         $sports_mysqli->close();
         exit;
     }
+    sports_admin_audit_log('grade_manual', $_admin_auth['source']);
     $raw = file_get_contents('php://input');
     $payload = @json_decode($raw, true);
     $rows = (isset($payload['rows']) && is_array($payload['rows'])) ? $payload['rows'] : array();

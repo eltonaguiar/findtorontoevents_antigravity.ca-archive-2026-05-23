@@ -6,9 +6,14 @@
 require_once dirname(__FILE__) . '/sports_db.php';
 require_once dirname(__FILE__) . '/sports_metrics_lib.php';
 require_once dirname(__FILE__) . '/sports_scores_settle_lib.php';
+require_once dirname(__FILE__) . '/sports_admin_auth.php';
 
 $action = isset($_GET['action']) ? $_GET['action'] : (isset($_POST['action']) ? $_POST['action'] : 'dashboard');
-$key = isset($_GET['key']) ? $_GET['key'] : (isset($_POST['key']) ? $_POST['key'] : '');
+// 2026-04-27: admin auth resolution. Header (X-Admin-Key) is now the
+// preferred source; POST is acceptable; GET is logged as deprecated.
+// See sports_admin_auth.php.
+$_admin_auth = sports_admin_resolve_key();
+$key = $_admin_auth['key'];
 
 function sports_api_key_ok($k) {
     return ($k === 'livetrader2026');
@@ -621,6 +626,7 @@ if ($action === 'auto_place') {
         $sports_mysqli->close();
         exit;
     }
+    sports_admin_audit_log('auto_place', $_admin_auth['source']);
     $min_ev = isset($_GET['min_ev']) ? floatval($_GET['min_ev']) : 3.0;
     $max_bets = isset($_GET['max_bets']) ? intval($_GET['max_bets']) : 5;
     if ($max_bets < 1) {
@@ -839,6 +845,7 @@ if ($action === 'settle') {
         $sports_mysqli->close();
         exit;
     }
+    sports_admin_audit_log('settle', $_admin_auth['source']);
     // Void any pending bet whose game is > stale_days days in the past and
     // was never graded (no score API settlement ran). Voiding preserves
     // accounting honesty: we don't invent a result, we mark it void with pnl=0,
@@ -900,6 +907,7 @@ if ($action === 'settle_by_scores') {
         $sports_mysqli->close();
         exit;
     }
+    sports_admin_audit_log('settle_by_scores', $_admin_auth['source']);
     require_once dirname(__FILE__) . '/db_config.php';
     $apiKey = isset($THE_ODDS_API_KEY) ? $THE_ODDS_API_KEY : '';
     if ($apiKey === '') {
@@ -1025,6 +1033,7 @@ if ($action === 'void_pending') {
         $sports_mysqli->close();
         exit;
     }
+    sports_admin_audit_log('void_pending', $_admin_auth['source']);
     $idsRaw = isset($_GET['ids']) ? $_GET['ids'] : '';
     $parts = explode(',', $idsRaw);
     $ids = array();
@@ -1089,6 +1098,7 @@ if ($action === 'grade_manual') {
         $sports_mysqli->close();
         exit;
     }
+    sports_admin_audit_log('grade_manual_bets', $_admin_auth['source']);
     $raw = file_get_contents('php://input');
     $payload = @json_decode($raw, true);
     $rows = (isset($payload['rows']) && is_array($payload['rows'])) ? $payload['rows'] : array();

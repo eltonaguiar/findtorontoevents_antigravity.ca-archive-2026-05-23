@@ -5,8 +5,12 @@
  */
 require_once dirname(__FILE__) . '/sports_db.php';
 require_once dirname(__FILE__) . '/odds_api_fetch.php';
+require_once dirname(__FILE__) . '/sports_admin_auth.php';
 
-$action = isset($_GET['action']) ? $_GET['action'] : 'get';
+$action = isset($_GET['action']) ? $_GET['action'] : (isset($_POST['action']) ? $_POST['action'] : 'get');
+
+// 2026-04-27: admin auth resolution. See sports_admin_auth.php.
+$_admin_auth = sports_admin_resolve_key();
 
 function sports_odds_key_ok($k) {
     return ($k === 'livetrader2026');
@@ -188,11 +192,12 @@ if ($action === 'inject_fallback') {
     // Accepts JSON body: {"rows": [...]} where each row matches lm_sports_odds columns.
     // Used by live-monitor/nhl_nba_odds_fallback.py to insert ESPN-derived fair-odds
     // estimates when The Odds API returns sparse data for NBA/NHL.
-    if (!sports_odds_key_ok(isset($_GET['key']) ? $_GET['key'] : '')) {
+    if (!sports_odds_key_ok($_admin_auth['key'])) {
         echo json_encode(array('ok' => false, 'error' => 'unauthorized'));
         $sports_mysqli->close();
         exit;
     }
+    sports_admin_audit_log('inject_fallback', $_admin_auth['source']);
     $raw = file_get_contents('php://input');
     $payload = @json_decode($raw, true);
     $rows = (isset($payload['rows']) && is_array($payload['rows'])) ? $payload['rows'] : array();
@@ -226,11 +231,12 @@ if ($action === 'inject_fallback') {
 }
 
 if ($action === 'fetch') {
-    if (!sports_odds_key_ok(isset($_GET['key']) ? $_GET['key'] : '')) {
+    if (!sports_odds_key_ok($_admin_auth['key'])) {
         echo json_encode(array('ok' => false, 'error' => 'unauthorized'));
         $sports_mysqli->close();
         exit;
     }
+    sports_admin_audit_log('odds_fetch', $_admin_auth['source']);
 
     require_once dirname(__FILE__) . '/db_config.php';
     $apiKey = isset($THE_ODDS_API_KEY) ? $THE_ODDS_API_KEY : '';
