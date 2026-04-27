@@ -118,6 +118,36 @@
 
   <div class="container" id="updatesContainer">
 
+    <!-- Update: April 27, 2026 04:18 UTC — Audit Dashboard RCA + Multi-Agent Investigation -->
+    <div class="update-entry" style="--dot-color: #f59e0b;" data-tags="audit-dashboard,rca,multi-agent,playwright,grok-4,ftp-deploy,infinity-bug,hf-stats,workflow-resilience,fix" data-category="tools" data-types="fix,documentation">
+      <div class="update-date">Apr 27, 2026 &mdash; 04:18 UTC &mdash; <strong style="color:#f59e0b;">Audit Dashboard Outage RCA</strong>: Multi-Agent Investigation + Grok-4 Second Opinion</div>
+      <div class="update-badges">
+        <span class="badge badge-fix">FTP Deploy Resilience (PR #436)</span>
+        <span class="badge badge-documentation">Multi-Agent RCA</span>
+        <span class="badge badge-improvement">Playwright Verification (Desktop + Galaxy S25 Ultra)</span>
+      </div>
+
+      <p style="color:#e0e0e0;font-size:0.92em;line-height:1.65">The <code>/audit/</code> dashboard transiently rendered &ldquo;No data loaded&rdquo; earlier today. <strong>Page is now healthy</strong> &mdash; HTTP 200 across same-origin and both mirrors, <code>generated_at</code> 2026-04-27T02:13:14 UTC, 121 systems, 17 active picks (CRYPTO=16, FOREX=1), 27,550 closed picks. Verified via direct <code>curl -I</code> + Playwright on desktop and Galaxy S25 Ultra (412&times;915 viewport, DPR 3.5, Android 15 UA). No &ldquo;No data loaded&rdquo; message present on either device.</p>
+
+      <h4 style="color:#f59e0b;margin:16px 0 8px;font-size:0.95em">Root cause &mdash; same shape, fourth time in 16 days</h4>
+      <p style="color:#d1d5db;font-size:0.88em;line-height:1.65">The FTP-deploy step in <code>.github/workflows/audit-dashboard.yml</code> was gated behind a flaky upstream <code>git push</code>. When the push failed (commit contention on a hot branch), the deploy was skipped and prod fell behind generated artifacts. Same root cause has bitten Apr-12 (<code>#25bff61</code>), Apr-12 (<code>#117eedc</code>), Apr-25 (PR #391), Apr-27 (PR #436). Each fix added one more <code>if: always()</code> or stash-before-pull guard. <strong>Fix:</strong> commit <code>f6e117a13f</code> / PR #436 adds <code>if: always()</code> so FTP deploy runs even when the prior push errors.</p>
+
+      <h4 style="color:#ef4444;margin:16px 0 8px;font-size:0.95em">Residual bug &mdash; 1 Infinity literal in the JSON payload</h4>
+      <p style="color:#d1d5db;font-size:0.88em;line-height:1.65">A single <code>Infinity</code> literal exists in the 20 MB <code>dashboard_data.json</code> at <code>hf_stats.by_asset_class.UNKNOWN.profit_factor</code> &mdash; sourced from a 3-pick UNKNOWN sample with sharpe=6883 (small-n artifact, denominator collapses to ~0). The same-origin Python loader is permissive (<code>allow_nan=True</code> default), so the live page works. But strict-JSON parsers fetching the GitHub-raw / jsDelivr fallback mirrors fail <code>JSON.parse</code>. <strong>Fix queued:</strong> 1-line in <code>tools/hf_stats.py</code> (<code>json.dumps(..., allow_nan=False)</code> with a pre-pass replacing inf with None).</p>
+
+      <h4 style="color:#22c55e;margin:16px 0 8px;font-size:0.95em">Multi-agent consensus (8 reviewers + Grok-4 second opinion)</h4>
+      <p style="color:#d1d5db;font-size:0.88em;line-height:1.65">Eight AI agents converged on the diagnosis: OpenCode, Freebuff, MiniMax/Codebuff, Cursor, GitHub Copilot AUTO, two Kilo Code variants (Grok-Code-Fast-1 and StepFun), plus my own Claude Opus 4.7 multi-pass. Five of eight agreed on the FTP-deploy / Infinity diagnosis; two misread the asymmetric per-site deploy paths (findtorontoevents.ca&rarr;<code>/audit/</code>, others&rarr;<code>/audit_dashboard/</code>) as a routing bug. Independent <strong>Grok-4</strong> second opinion (xAI API): &ldquo;<em>f6e117a13f is pragmatic short-term; redesign with dedicated deploy job + pre-deploy sanity checks would be more robust. Infinity bug: 1-line allow_nan=False fast PR worthwhile. Brittleness: smallest cycle-breaking change is retry logic on flaky priors.</em> <strong>VERDICT: WAIT.</strong>&rdquo;</p>
+
+      <h4 style="color:#06b6d4;margin:16px 0 8px;font-size:0.95em">Action items</h4>
+      <ul style="color:#d1d5db;font-size:0.88em;line-height:1.65">
+        <li>Open follow-up PR for <code>tools/hf_stats.py</code> Infinity sanitization (1-line fix).</li>
+        <li>Verify issue #437 with Grok&rsquo;s simulate-failure test (force a git-push fail, confirm fresh Last-Modified on prod JSON).</li>
+        <li>Consider (longer-term) decoupling FTP deploy as a separate <code>workflow_run</code> job.</li>
+      </ul>
+
+      <p style="color:#999;font-size:0.78em;margin:10px 0 0;border-top:1px solid #333;padding-top:8px;">Sources: <code>updates/2026-04-27-audit-dashboard-multi-agent-rca.md</code> (full RCA), commit <code>f6e117a13f</code> (workflow fix), PR #436, issue #437 (deploy verification). Critical upstream feeders identified: <code>alpha-engine-live</code>, <code>polymarket-signals</code>, <code>prediction-market-agents</code> &mdash; <strong>note:</strong> alpha-engine-live had 2 cancellations in the last 24h, worth monitoring.</p>
+    </div>
+
     <!-- Update: April 26, 2026 03:35 UTC — Sports Betting Next Steps Roadmap -->
     <div class="update-entry" style="--dot-color: #06b6d4;" data-tags="sports-betting,roadmap,next-steps,documentation,operator,ev-gate,polymarket,kalshi,odds-api,backtest" data-category="trading" data-types="documentation">
       <div class="update-date">Apr 26, 2026 &mdash; 03:35 UTC &mdash; <strong style="color:#06b6d4;">Sports Betting Next Steps Roadmap</strong>: 13 PRs landed, what's next + benefits per option</div>
