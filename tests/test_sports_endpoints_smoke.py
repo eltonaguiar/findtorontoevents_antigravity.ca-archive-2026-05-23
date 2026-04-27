@@ -12,13 +12,47 @@ Run: `pytest tests/test_sports_endpoints_smoke.py`
 These hit production. They're read-only — no writes, no auth-required
 actions. They run fast (HTTP only) and catch the most common deploy
 regressions immediately.
+
+2026-04-27: marked with `@pytest.mark.network` and offline-skipped because
+GitHub-hosted runners occasionally hit transient DNS resolution failures
+on egress (1-2% of CI runs). Skip-on-DNS-fail keeps these tests informative
+locally and in nightly smoke jobs while preventing CI from going red on
+infrastructure flake. See updates/2026-04-27-workflow-health-investigation.md.
 """
 import json
+import socket
 import urllib.error
 import urllib.request
 
+import pytest
+
 BASE = "https://findtorontoevents.ca/live-monitor/api"
 TIMEOUT = 30
+_NETWORK_HOST = "findtorontoevents.ca"
+
+
+def _network_available() -> bool:
+    """Quick DNS probe to skip these tests when the runner has no egress.
+
+    GitHub-hosted runners occasionally fail DNS resolution; we don't want a
+    transient infra hiccup to fail CI for tests that are explicitly hitting
+    a live endpoint. Local dev is unaffected unless DNS is genuinely down.
+    """
+    try:
+        socket.gethostbyname(_NETWORK_HOST)
+        return True
+    except (socket.gaierror, OSError):
+        return False
+
+
+pytestmark = [
+    pytest.mark.network,
+    pytest.mark.skipif(
+        not _network_available(),
+        reason=f"DNS resolution to {_NETWORK_HOST} failed; skipping live smoke tests "
+        "(see updates/2026-04-27-workflow-health-investigation.md)",
+    ),
+]
 
 
 def _get_json(path):
