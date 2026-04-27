@@ -79,6 +79,25 @@ jobs:
             echo "Skipping NHL goalie scrape (hour=$HOUR, runs at 17:00 UTC)"
           fi
 
+      - name: Run tennis ELO refresh (06:00 UTC daily)
+        # Fetches JeffSackmann/tennis_atp CSVs from GitHub raw and computes
+        # surface-specific ELO ratings for active ATP players.
+        # Runs once daily (06:00 UTC) so the ratings are fresh before the
+        # morning sports-betting-refresh. Falls back gracefully on network error.
+        id: tennis_elo
+        continue-on-error: true
+        run: |
+          HOUR=$(date -u +%H)
+          if [ "$HOUR" = "06" ] || [ "$HOUR" = "07" ]; then
+            mkdir -p live-monitor/data
+            python3 live-monitor/tennis_elo_engine.py \
+              --years 6 \
+              --out live-monitor/data/tennis_elo_ratings.json
+            ls -la live-monitor/data/tennis_elo_ratings.json 2>/dev/null || echo "no elo file"
+          else
+            echo "Skipping tennis ELO refresh (hour=$HOUR, runs at 06:00 UTC)"
+          fi
+
       - name: FTP-upload snapshots to live site
         env:
           FTP_SERVER: ${{ secrets.FTP_SERVER }}
@@ -122,6 +141,21 @@ jobs:
           FTPEOF
           else
             echo "No NHL goalies feed to upload (off-hour)"
+          fi
+
+          # Tennis ELO: upload when present (daily step writes it at 06:00 UTC)
+          if [ -f "live-monitor/data/tennis_elo_ratings.json" ]; then
+            echo "Uploading tennis ELO ratings"
+            lftp -u "$FTP_USER,$FTP_PASS" "$FTP_SERVER" <<FTPEOF
+            set ssl:verify-certificate no
+            set net:timeout 30
+            set net:max-retries 3
+            mkdir -p $REMOTE_BASE/live-monitor/data
+            put -O $REMOTE_BASE/live-monitor/data/ "live-monitor/data/tennis_elo_ratings.json" -o "tennis_elo_ratings.json"
+            bye
+          FTPEOF
+          else
+            echo "No tennis ELO ratings to upload (off-hour)"
           fi
 
       - name: Prune old Pinnacle snapshots on host (keep last 50)
