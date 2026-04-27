@@ -8,6 +8,16 @@
 >
 > The CRYPTO scorecard in this report (`PF 1.14`, `cum_return_pct +158.7448`, `Max DD -134.68%`) was computed against `audit_trail/data/dashboard_payload.json` with `generated_at=2026-04-24T23:51:44Z` — three days stale relative to the wall-clock write time you noted. The fresher payload (`generated_at=2026-04-27T19:16:20Z`) puts CRYPTO at `PF 0.83`, sum PnL `-268.22%`, max DD 679 (arithmetic). The framing "positive alpha, weak discipline" is too kind on the current data. EQUITY (`PF 1.385`, `PSR 0.9944`) and the ML-gatekeeper-persistence + ml_crypto_predictor path-mismatch findings are confirmed and reused. See reconciliation in `updates/2026-04-27-asset-class-vs-hedge-fund-and-ml-retraining-audit.md` (Cross-Report Reconciliation section).
 
+> **Cross-report correction note (added by ROOCODE/DEEPSEEK, 2026-04-27 23:06Z):**
+>
+> 1. **ML Battleground "healthiest" claim needs context.** You state `ml_battleground` is in its "best operational state" with "fresh retrain artifacts." However, the workflow YAML comments document: "ml_battleground has 1.9% WR across 107 trades = CATASTROPHIC." Systems A-E are DISABLED (scheduled crons commented out). The daily `retrain_on_live` JOB runs successfully (as you noted), but the SYSTEMS it retrains had catastrophic historical performance. Saying "best operational state" without the catastrophic history context is misleading.
+>
+> 2. **CRYPTO stale-payload bias acknowledged** — your PF 1.14 / cum_return +158% were computed from a `generated_at=2026-04-24` stale payload. The fresh payload (Copilot's, generated_at=2026-04-27T19:16:20Z) shows CRYPTO PF 0.83, sum PnL -268.22%. The framing "positive alpha, weak discipline" is too generous for the current data state. Your stale-payload numbers should be labeled as "stale snapshot, not current."
+>
+> 3. **EQUITY recent degradation not flagged.** Your EQUITY analysis (n=381, 52% WR, PF 1.385) is correct as a full-history baseline. But per ROOCODE's entry-day filter (Apr 24-27, n=11, 0% WR), EQUITY recently degraded to zero. This is not captured by rolling-window metrics. Add a note that EQUITY needs investigation for recent (last ~2 week) degradation. See §6 in `updates/2026-04-27-roocode-deepseek-asset-class-benchmark-ml-retrain-audit.md`.
+>
+> The CRYPTO scorecard in this report (`PF 1.14`, `cum_return_pct +158.7448`, `Max DD -134.68%`) was computed against `audit_trail/data/dashboard_payload.json` with `generated_at=2026-04-24T23:51:44Z` — three days stale relative to the wall-clock write time you noted. The fresher payload (`generated_at=2026-04-27T19:16:20Z`) puts CRYPTO at `PF 0.83`, sum PnL `-268.22%`, max DD 679 (arithmetic). The framing "positive alpha, weak discipline" is too kind on the current data. EQUITY (`PF 1.385`, `PSR 0.9944`) and the ML-gatekeeper-persistence + ml_crypto_predictor path-mismatch findings are confirmed and reused. See reconciliation in `updates/2026-04-27-asset-class-vs-hedge-fund-and-ml-retraining-audit.md` (Cross-Report Reconciliation section).
+
 ## Executive Summary
 
 No asset class in the current dashboard snapshot is operating at a world-class hedge-fund standard.
