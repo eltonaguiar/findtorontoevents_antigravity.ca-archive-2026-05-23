@@ -166,7 +166,12 @@ def compute_hf_metrics(pnls: list[float], fee_bps: float = 20.0, pnl_cap: float 
 
     gross = sum(wins) if wins else 0.0
     gl = abs(sum(losses)) if losses else 0.0
-    m.profit_factor = gross / gl if gl > 0 else (float("inf") if gross > 0 else None)
+    # All-wins case (gl == 0 and gross > 0) is reported as None rather than
+    # float("inf"). Strict-JSON parsers (browsers fetching the GitHub-raw /
+    # jsDelivr fallback mirrors of dashboard_data.json) reject the literal
+    # `Infinity` token with `Unexpected token 'I'`. The "all wins" signal is
+    # still recoverable from win_rate=1.0 with n>0 in any consumer that needs it.
+    m.profit_factor = gross / gl if gl > 0 else None
 
     std = statistics.stdev(pnls_capped)
     downside = [x for x in pnls_capped if x < 0]
