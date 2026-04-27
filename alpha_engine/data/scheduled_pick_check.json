@@ -1,45 +1,64 @@
 {
-  "checked_at": "2026-04-27T02:13:54Z",
+  "checked_at": "2026-04-27T03:19:12Z",
   "edge_picks_found": [],
-  "active_picks_scanned": 12,
+  "active_picks_scanned": 17,
   "data_freshness": {
     "copy_trader_intel/data/okx_picks.json": {
-      "last_modified": "2026-04-27T02:13:18Z",
+      "last_modified": "2026-04-27T03:18:37Z",
       "stale": false
     },
     "copy_trader_intel/data/bybit_picks.json": {
-      "last_modified": "2026-04-27T02:13:18Z",
+      "last_modified": "2026-04-27T03:18:37Z",
       "stale": false
     },
     "copy_trader_intel/data/bitget_picks.json": {
       "last_modified": "2026-04-25T06:31:32Z",
       "stale": true,
-      "age_hours": 43.7
+      "age_hours": 44.8
     },
     "copy_trader_intel/data/polymarket_picks.json": {
-      "last_modified": "2026-04-27T02:13:18Z",
+      "last_modified": "2026-04-27T03:18:37Z",
       "stale": false
     },
     "copy_trader_intel/data/highscore_active_picks.json": {
-      "last_modified": "2026-04-27T02:13:18Z",
+      "last_modified": "2026-04-27T03:18:37Z",
       "stale": false
     },
     "alpha_engine/data/polymarket_signals.json": {
-      "last_modified": "2026-04-27T02:13:18Z",
+      "last_modified": "2026-04-27T03:18:36Z",
       "stale": false
     },
     "alpha_engine/data/kalshi_signals.json": {
-      "last_modified": "2026-04-27T02:13:18Z",
+      "last_modified": "2026-04-27T03:18:36Z",
       "stale": false
     },
     "alpha_engine/data/prediction_market_whales.json": {
-      "last_modified": "2026-04-27T02:13:18Z",
+      "last_modified": "2026-04-27T03:18:36Z",
       "stale": false
     }
   },
   "stale_files": [
     "copy_trader_intel/data/bitget_picks.json"
   ],
+  "disqualified_picks": [
+    {"symbol": "ETHUSDT", "reason": "source=battleground (35.7% WR, demoted)"},
+    {"symbol": "BTCUSDT", "reason": "source=aggregated_picks, no edge criteria match"},
+    {"symbol": "AVAXUSDT", "reason": "source=aggregated_picks, no edge criteria match"},
+    {"symbol": "BNBUSDT", "reason": "confidence=0.95 (danger zone >=0.90); strategy not fear_greed"},
+    {"symbol": "ADAUSDT", "reason": "source=alpha_engine LONG (37% WR, blocked)"},
+    {"symbol": "XRPUSDT", "reason": "source=battleground (demoted); strategy not fear_greed"},
+    {"symbol": "SOLUSDT", "reason": "no edge criteria match"},
+    {"symbol": "ATOMUSDT", "reason": "source=alpha_engine LONG (37% WR, blocked)"},
+    {"symbol": "DOGEUSDT", "reason": "no edge criteria match"},
+    {"symbol": "LINKUSDT", "reason": "source=alpha_engine LONG (blocked); strategy not fear_greed"},
+    {"symbol": "AUDJPY=X", "reason": "no edge criteria match"},
+    {"symbol": "ZKUSDT", "reason": "no edge criteria match"},
+    {"symbol": "HYPEUSDT", "reason": "no edge criteria match"},
+    {"symbol": "AAVEUSDT", "reason": "source=alpha_engine LONG (37% WR, blocked)"},
+    {"symbol": "APTUSDT", "reason": "no edge criteria match"},
+    {"symbol": "LTCUSDT", "reason": "source=alpha_engine LONG (blocked); strategy ml_enhanced_* not fear_greed"},
+    {"symbol": "STRKUSDT", "reason": "source=alpha_engine LONG (37% WR, blocked)"}
+  ],
   "recommendation": "WAIT",
-  "notes": "No active picks matched Tier A (fear_greed LONG in approved symbols) or Tier B (claude_gainer_st LONG / dna_winner SHORT) criteria. bitget_picks.json is stale (~43.7h). All other pipeline files fresh."
+  "notes": "No active picks matched Tier A (fear_greed LONG in approved symbols) or Tier B (claude_gainer_st LONG / dna_winner SHORT) criteria. bitget_picks.json is stale (~44.8h). All other pipeline files fresh (<1 min old)."
 }
