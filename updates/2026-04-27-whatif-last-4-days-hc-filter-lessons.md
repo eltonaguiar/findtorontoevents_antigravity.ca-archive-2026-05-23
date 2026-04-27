@@ -18,6 +18,49 @@ Payload used by the run:
 - `generated_at`: `2026-04-27T19:16:20.729927+00:00`
 - `recent_closed` rows: `3500` (capped)
 
+## Methodology (Agent-Reproducible)
+
+### Files reviewed
+
+1. `tools/audit_what_if_entry_day.js`
+2. `audit_dashboard/hc_filter.js`
+3. `audit_trail/data/dashboard_payload.json`
+4. `updates/2026-04-23-audit-whatif-hc-scoping-methodology.md` (prior methodology reference)
+
+### Cohort definition
+
+1. Data source is `picks.recent_closed` from `audit_trail/data/dashboard_payload.json`.
+2. A pick is assigned to a day by entry timestamp prefix, exactly:
+   - `String(p.timestamp).startsWith('YYYY-MM-DD')`
+3. Dates queried in this run:
+   - `2026-04-24`
+   - `2026-04-25`
+   - `2026-04-26`
+   - `2026-04-27`
+
+### Filters used
+
+1. **All closed** (baseline): no HC filter; day bucket only.
+2. **HC loose**: `hc.filterHighConvictionOrdered(bucket)` from `audit_dashboard/hc_filter.js`.
+3. **HC strict** (used in this report):
+   - `filterHcStrict(bucket)` in `tools/audit_what_if_entry_day.js`
+   - Implemented as HC loose plus `passesValidatedEdgePerClass(p)`
+   - Strict allows validated classes only (CRYPTO, EQUITY, FOREX) with class-specific thresholds from `hc.getHcGateParams()`.
+
+### Calculations
+
+1. **Pick count (`n`)**: number of rows in cohort.
+2. **Win**: `pnl_pct > 0`.
+3. **Win rate**: `wins / n * 100`.
+4. **Sum PnL %**: arithmetic sum of `pnl_pct` values for all rows in cohort.
+5. **4-day aggregate**: arithmetic sum of each day's cohort sums and counts (not compounded return).
+6. **Asset-class totals**: grouped by normalized asset class in script (`STOCKS/EQUITIES -> EQUITY`, etc.), then same arithmetic sum/count rules.
+
+### Important constraints
+
+1. `recent_closed` is capped at 3500 rows by generator policy (`MAX_CLOSED_PICKS`), so this is a snapshot analysis, not full-history recompute.
+2. Results are reproducible for the specific payload timestamp above; future payload refreshes can change counts and totals.
+
 ## Day-by-Day Results
 
 | Day | Cohort | Picks | Sum PnL % | Win Rate |
