@@ -178,6 +178,16 @@ for attempt in $(seq 1 $MAX_RETRIES); do
         exit 1
     fi
 
+    # Detect permanent server-side rejection (pre-receive hook / branch protection /
+    # GitHub error codes GH001 large-file, GH006 protected branch, GH007 signed-commit
+    # required, etc). Retrying produces identical rejection but burns runner clock,
+    # so fail fast.
+    if echo "$push_output" | grep -qiE "pre-receive hook declined|push declined due to|protected branch|GH[0-9]{3}|refusing to (allow|update)"; then
+        echo "ERROR: Push permanently rejected by remote (pre-receive hook / branch protection)"
+        echo "$push_output" | tail -10
+        exit 1
+    fi
+
     # Add jitter (0-3s random) to backoff to reduce thundering herd
     jitter=$((RANDOM % 4))
     wait_time=$((backoff + jitter))

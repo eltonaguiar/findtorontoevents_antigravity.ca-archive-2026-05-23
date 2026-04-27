@@ -518,8 +518,13 @@ jobs:
           # Disable submodule recursion  orphaned .claude/skills/obsidian ref in history causes exit 128
           git config --global submodule.recurse false
           git config --global protocol.version 2
-          # Unshallow if needed (fetch-depth: 1 saves clone time but rebase needs history)
-          git fetch --unshallow 2>&1 || true
+          # Unshallow if needed (fetch-depth: 1 saves clone time but rebase needs history).
+          # Guard against running on a complete clone — unconditional --unshallow logs
+          # `fatal: --unshallow on a complete repository does not make sense` which
+          # pollutes failure diagnostics.
+          if [ "$(git rev-parse --is-shallow-repository 2>/dev/null)" = "true" ]; then
+            git fetch --unshallow 2>&1 || true
+          fi
           # ---------------------------------------------------------------------------
           # PHASE 1: Stage and commit generated files locally
           # ---------------------------------------------------------------------------
@@ -591,8 +596,14 @@ jobs:
             fi
             # Verify publish consistency (advisory check — non-fatal by design)
             python3 .github/scripts/verify_dashboard_publish_consistency.py || true
-            # Push attempt (sanitize output to avoid leaking PAT in error messages)
-            push_output=$(git push origin main 2>&1); push_rc=$?
+            # Push attempt (sanitize output to avoid leaking PAT in error messages).
+            # NOTE: `set -e` (default in GHA shell: bash) exits the step on a failed
+            # command-substitution assignment BEFORE `push_rc=$?` runs. Without the
+            # `|| push_rc=$?` guard the entire 10-attempt retry loop is dead code on
+            # any push failure (verified in run 25002175275: zero "Push attempt N
+            # failed" lines between "Publish consistency OK" and the step error).
+            push_rc=0
+            push_output=$(git push origin main 2>&1) || push_rc=$?
             echo "$push_output" | sed "s|${TOKEN_FOR_PUSH}|***|g"
             if [ $push_rc -eq 0 ]; then
               echo "Pushed successfully on attempt $i"
@@ -879,7 +890,8 @@ jobs:
         run: |
           sleep 8
           echo "=== Checking live URLs ==="
-          s1=$(curl -o /dev/null -s -w "%{http_code}" --max-time 15 "https://eltonaguiar.github.io/findtorontoevents_antigravity.ca/audit_dashboard/" 2>/dev/null || echo "000")
+          # GH Pages publishes to /audit/ (not /audit_dashboard/) per deploy-riseoftheclaw.yml — old URL produced false 404s in monitoring noise.
+          s1=$(curl -o /dev/null -s -w "%{http_code}" --max-time 15 "https://eltonaguiar.github.io/findtorontoevents_antigravity.ca/audit/" 2>/dev/null || echo "000")
           s2=$(curl -o /dev/null -s -w "%{http_code}" --max-time 15 "https://findtorontoevents.ca/audit/" 2>/dev/null || echo "000")
           s3=$(curl -o /dev/null -s -w "%{http_code}" --max-time 15 "https://torontoevent.net/audit/" 2>/dev/null || echo "000")
           echo "GitHub Pages:             $s1"

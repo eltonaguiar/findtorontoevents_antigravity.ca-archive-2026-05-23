@@ -38,7 +38,15 @@ on:
 
 concurrency:
   group: dna-strategy
-  cancel-in-progress: true
+  # 2026-04-27: flipped from `true` to `false`. The 6-job chain (evolve-strategies
+  # → generate-picks → phoenix-revival → factory-register → check-promotions →
+  # evaluate-promotions) routinely exceeds the 4h cron interval, and `true` was
+  # cancelling the entire chain mid-flight on the next firing — observed 2 of 3
+  # most-recent runs cancelled. Job-level `timeout-minutes: 45` per job (already
+  # set) bounds runaway execution, so letting an in-progress chain finish is the
+  # safer default. If queue depth grows >2, profile the slowest job (likely
+  # evolve-strategies backtest step) and shorten work per cycle.
+  cancel-in-progress: false
 
 permissions:
   contents: write
