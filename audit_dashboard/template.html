@@ -2112,7 +2112,7 @@ function setAuditDataSource(kind, note) {
 function getAuditDataSourceMeta() {
   if (_auditDataSource === 'site_json') return { label: 'SITE JSON', color: '#22c55e' };
   if (_auditDataSource === 'embedded') return { label: 'EMBEDDED', color: '#f59e0b' };
-  return { label: 'UNKNOWN', color: '#94a3b8' };
+  return { label: 'NO SOURCE', color: '#94a3b8' };
 }
 
 async function loadHyroBridgeIfAvailable() {
@@ -8622,7 +8622,7 @@ function renderPicks() {
     _detectedRegime = _flipRegime;
     window._regimeFlipRaw = window._regimeFlipData; // store full report for tooltips
   }
-  window._marketRegime = _detectedRegime || 'UNKNOWN';
+  window._marketRegime = _detectedRegime || 'DETECTING...';
   // Filter out BLOCKED systems - proven losers that should never appear as recommendations
   // Bypass when _showAllPicks is ON (show all systems including blocked)
   if (!_showAll) {
@@ -12454,7 +12454,7 @@ function _deriveRegimeSentinel(p, scoreResult) {
     p.regime_at_entry ||
     (typeof _marketRegime !== 'undefined' ? _marketRegime : '')
   );
-  return sentinel || 'UNKNOWN';
+  return sentinel || 'DETECTING...';
 }
 
 function _deriveRegimeAdjustment(scoreResult) {

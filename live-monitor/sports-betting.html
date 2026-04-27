@@ -2059,6 +2059,13 @@ function fetchPicks() {
         if (!d.ok) { document.getElementById('value-bets-grid').innerHTML = '<div class="empty-state"><p>Failed to load picks</p></div>'; return; }
         if (d.last_updated) document.getElementById('last-refresh').textContent = fmtTime(d.last_updated);
         if (d.generated_at) document.getElementById('last-refresh').textContent = d.generated_at.length > 10 ? fmtTime(d.generated_at) : d.generated_at;
+        // Show stale warning if data is older than 3 hours (10800 seconds)
+        var _genAt = d.generated_at ? new Date(d.generated_at) : (d.last_updated ? new Date(d.last_updated) : null);
+        var _staleEl = document.getElementById('stale-warning');
+        if (_staleEl && _genAt && !isNaN(_genAt)) {
+            var _ageSec = (Date.now() - _genAt.getTime()) / 1000;
+            _staleEl.style.display = _ageSec > 10800 ? 'block' : 'none';
+        }
         var _vb_all = d.value_bets || [];
         var _vb_finished = 0;
         for (var _fi = 0; _fi < _vb_all.length; _fi++) { if (_vb_all[_fi].is_finished) _vb_finished++; }
