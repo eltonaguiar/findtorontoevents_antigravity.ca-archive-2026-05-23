@@ -1,0 +1,109 @@
+Loading closed_picks.json...
+Loaded 6906 total picks
+
+=== COHORT: Picks resolved Apr 24-27, 2026 ===
+Total picks in cohort: 159
+
+  ALL (no filter): 159 picks (105W/54L/0T)
+    Sum PnL: 4.68%, Avg: 0.03%, WR: 66.0%
+    Profit Factor: 5.58
+
+=== BY ASSET CLASS ===
+
+  Asset: COMMODITY: 8 picks (0W/8L/0T)
+    Sum PnL: -0.28%, Avg: -0.03%, WR: 0.0%
+    Profit Factor: 0.00
+
+  Asset: CRYPTO: 3 picks (1W/2L/0T)
+    Sum PnL: -0.01%, Avg: -0.00%, WR: 33.3%
+    Profit Factor: 0.75
+
+  Asset: EQUITY: 1 picks (0W/1L/0T)
+    Sum PnL: -0.02%, Avg: -0.02%, WR: 0.0%
+    Profit Factor: 0.00
+
+  Asset: FOREX: 6 picks (3W/3L/0T)
+    Sum PnL: 0.01%, Avg: 0.00%, WR: 50.0%
+    Profit Factor: 2.09
+
+  Asset: UNKNOWN: 141 picks (101W/40L/0T)
+    Sum PnL: 4.99%, Avg: 0.04%, WR: 71.6%
+    Profit Factor: 8.35
+
+=== WHAT-IF: HIGH CONVICTION (elite_score >= 40) ===
+
+  HC (score>=40): 20 picks (5W/15L/0T)
+    Sum PnL: -0.24%, Avg: -0.01%, WR: 25.0%
+    Profit Factor: 0.25
+
+=== HC BY ASSET CLASS ===
+
+  HC Asset: COMMODITY: 6 picks (0W/6L/0T)
+    Sum PnL: -0.21%, Avg: -0.04%, WR: 0.0%
+    Profit Factor: 0.00
+
+  HC Asset: CRYPTO: 3 picks (1W/2L/0T)
+    Sum PnL: -0.01%, Avg: -0.00%, WR: 33.3%
+    Profit Factor: 0.75
+
+  HC Asset: EQUITY: 1 picks (0W/1L/0T)
+    Sum PnL: -0.02%, Avg: -0.02%, WR: 0.0%
+    Profit Factor: 0.00
+
+  HC Asset: FOREX: 6 picks (3W/3L/0T)
+    Sum PnL: 0.01%, Avg: 0.00%, WR: 50.0%
+    Profit Factor: 2.09
+
+  HC Asset: UNKNOWN: 4 picks (1W/3L/0T)
+    Sum PnL: 0.00%, Avg: 0.00%, WR: 25.0%
+    Profit Factor: 1.00
+
+=== BY DAY (resolution date) ===
+
+  Day: 2026-04-23: 7 picks (1W/6L/0T)
+    Sum PnL: -0.14%, Avg: -0.02%, WR: 14.3%
+    Profit Factor: 0.02
+
+  Day: 2026-04-24: 8 picks (1W/7L/0T)
+    Sum PnL: -0.13%, Avg: -0.02%, WR: 12.5%
+    Profit Factor: 0.18
+
+  Day: 2026-04-25: 138 picks (101W/37L/0T)
+    Sum PnL: 5.02%, Avg: 0.04%, WR: 73.2%
+    Profit Factor: 8.80
+
+  Day: 2026-04-26: 2 picks (0W/2L/0T)
+    Sum PnL: -0.00%, Avg: -0.00%, WR: 0.0%
+    Profit Factor: 0.00
+
+  Day: 2026-04-27: 4 picks (2W/2L/0T)
+    Sum PnL: -0.05%, Avg: -0.01%, WR: 50.0%
+    Profit Factor: 0.15
+
+=== UNKNOWN ASSET CLASS DEEP DIVE ===
+Total UNKNOWN: 141 picks
+
+Unique source systems (3):
+  NULL: 139 picks, 100W
+  prediction_market_agents: 1 picks, 0W
+  copy_trader_intel: 1 picks, 1W
+
+Categories (4):
+  crypto: 137
+  commodity: 2
+  forex: 1
+  equity: 1
+
+=== RECOMMENDATION FOR HIGH CONVICTION FILTER ===
+Best performing asset class: UNKNOWN
+  Average PnL/pick: 0.04%
+  Win Rate: 71.6%
+
+LESSON: Focus on UNKNOWN picks when using HC filter.
+  UNKNOWN class has 141 picks but needs asset_class normalization fix.
+
+=== METHODOLOGY SUMMARY ===
+Data source: alpha_engine/data/closed_picks.json
+Cohort: resolved_at startswith '2026-04-2' (Apr 24-27, 2026)
+Metrics: Sum PnL%, Win Rate, Profit Factor
+Reproduce: python3 tools/whatif_4day_deep_analysis.py
