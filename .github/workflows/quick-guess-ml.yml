@@ -85,8 +85,12 @@ jobs:
             exit 0
           fi
           git commit -m "QuickGuess ML: $(date -u +'%Y-%m-%d %H:%M UTC') predictions [skip ci]" --quiet
-          # Unshallow: fetch-depth:1 checkout lacks common ancestor for rebase
-          git fetch --unshallow 2>/dev/null || true
+          # Unshallow: fetch-depth:1 checkout lacks common ancestor for rebase.
+          # Guard against running on a complete clone — unconditional --unshallow
+          # logs `fatal: --unshallow on a complete repository does not make sense`.
+          if [ "$(git rev-parse --is-shallow-repository 2>/dev/null)" = "true" ]; then
+            git fetch --unshallow 2>/dev/null || true
+          fi
           # 2026-04-19: switched from inline 5-attempt loop to safe_push.sh
           # (15 attempts, exponential backoff capped at 120s, 180s git timeout).
           # The 5-attempt loop kept failing under high main-branch contention
