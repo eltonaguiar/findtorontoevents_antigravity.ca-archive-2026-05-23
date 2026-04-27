@@ -167,21 +167,97 @@ jobs:
         except: print('Parse error')
         " || echo "MLB analyze: $RESULT"
 
-    - name: Analyze MLS value bets (min EV 2%)
+    - name: Analyze NCAAB value bets (min EV 2%)
       continue-on-error: true
       run: |
-        echo "=== Analyzing MLS value bets (min_ev=2) ==="
-        RESULT=$(curl -s --max-time 30 "https://findtorontoevents.ca/live-monitor/api/sports_picks.php?action=analyze&key=livetrader2026&min_ev=2&sport=soccer_usa_mls") || true
+        echo "=== Analyzing NCAAB value bets (min_ev=2) ==="
+        RESULT=$(curl -s --max-time 30 "https://findtorontoevents.ca/live-monitor/api/sports_picks.php?action=analyze&key=livetrader2026&min_ev=2&sport=basketball_ncaab") || true
         echo "$RESULT" | python3 -c "
         import sys, json
         try:
             d = json.load(sys.stdin)
             if d.get('ok'):
-                print(f'MLS value bets found: {d.get(\"value_bets_found\",0)}  inserted: {d.get(\"new_bets_inserted\",0)}')
+                print(f'NCAAB value bets found: {d.get(\"value_bets_found\",0)}  inserted: {d.get(\"new_bets_inserted\",0)}')
             else:
                 print(f'Error: {d.get(\"error\",\"unknown\")}')
         except: print('Parse error')
-        " || echo "MLS analyze: $RESULT"
+        " || echo "NCAAB analyze: $RESULT"
+
+    - name: Analyze NCAAF value bets (min EV 2%)
+      continue-on-error: true
+      run: |
+        echo "=== Analyzing NCAAF value bets (min_ev=2) ==="
+        RESULT=$(curl -s --max-time 30 "https://findtorontoevents.ca/live-monitor/api/sports_picks.php?action=analyze&key=livetrader2026&min_ev=2&sport=americanfootball_ncaaf") || true
+        echo "$RESULT" | python3 -c "
+        import sys, json
+        try:
+            d = json.load(sys.stdin)
+            if d.get('ok'):
+                print(f'NCAAF value bets found: {d.get(\"value_bets_found\",0)}  inserted: {d.get(\"new_bets_inserted\",0)}')
+            else:
+                print(f'Error: {d.get(\"error\",\"unknown\")}')
+        except: print('Parse error')
+        " || echo "NCAAF analyze: $RESULT"
+
+    - name: Analyze CFL value bets (min EV 2%)
+      continue-on-error: true
+      run: |
+        echo "=== Analyzing CFL value bets (min_ev=2) ==="
+        RESULT=$(curl -s --max-time 30 "https://findtorontoevents.ca/live-monitor/api/sports_picks.php?action=analyze&key=livetrader2026&min_ev=2&sport=americanfootball_cfl") || true
+        echo "$RESULT" | python3 -c "
+        import sys, json
+        try:
+            d = json.load(sys.stdin)
+            if d.get('ok'):
+                print(f'CFL value bets found: {d.get(\"value_bets_found\",0)}  inserted: {d.get(\"new_bets_inserted\",0)}')
+            else:
+                print(f'Error: {d.get(\"error\",\"unknown\")}')
+        except: print('Parse error')
+        " || echo "CFL analyze: $RESULT"
+
+    # PWHL (Women's Hockey) — Betway en-CA covers live PWHL markets (e.g. Vancouver
+    # Goldeneyes, Minnesota Frost). Analyze after Betway scraper injects these rows.
+    - name: Analyze PWHL value bets (min EV 2%)
+      continue-on-error: true
+      run: |
+        echo "=== Analyzing PWHL value bets (min_ev=2) ==="
+        RESULT=$(curl -s --max-time 30 "https://findtorontoevents.ca/live-monitor/api/sports_picks.php?action=analyze&key=livetrader2026&min_ev=2&sport=icehockey_pwhl") || true
+        echo "$RESULT" | python3 -c "
+        import sys, json
+        try:
+            d = json.load(sys.stdin)
+            if d.get('ok'):
+                print(f'PWHL value bets found: {d.get(\"value_bets_found\",0)}  inserted: {d.get(\"new_bets_inserted\",0)}')
+            else:
+                print(f'Error: {d.get(\"error\",\"unknown\")}')
+        except: print('Parse error - PWHL sport key may not yet be in PHP allow-list')
+        " || echo "PWHL analyze: $RESULT"
+
+    # IPL Cricket — Betway en-CA covers Chennai Super Kings, KKR, LSG, Gujarat Titans,
+    # Royal Challengers Bengaluru, etc. High-volume market with strong public data.
+    - name: Analyze IPL cricket value bets (min EV 2%)
+      continue-on-error: true
+      run: |
+        echo "=== Analyzing IPL Cricket value bets (min_ev=2) ==="
+        RESULT=$(curl -s --max-time 30 "https://findtorontoevents.ca/live-monitor/api/sports_picks.php?action=analyze&key=livetrader2026&min_ev=2&sport=cricket_india_ipl") || true
+        echo "$RESULT" | python3 -c "
+        import sys, json
+        try:
+            d = json.load(sys.stdin)
+            if d.get('ok'):
+                print(f'IPL value bets found: {d.get(\"value_bets_found\",0)}  inserted: {d.get(\"new_bets_inserted\",0)}')
+            else:
+                print(f'Error: {d.get(\"error\",\"unknown\")}')
+        except: print('Parse error - cricket_india_ipl sport key may not yet be in PHP allow-list')
+        " || echo "IPL analyze: $RESULT"
+
+    # action=analyze rejects soccer_usa_mls (high void rate; sports_picks.php highVoidSports). Per-
+    # league rescan is skipped; +EV for MLS can still appear from the all-sports min_ev=4 pass only.
+    - name: MLS per-league analyze (skipped - API blocks MLS)
+      continue-on-error: true
+      run: |
+        echo "=== MLS: no per-league analyze (sports_picks.php excludes soccer_usa_mls; see highVoidSports) ==="
+        echo "Value rows for MLS, if any, come from the first analyze pass (all sports, min_ev=4)."
 
     - name: NBA/NHL fallback odds (ESPN free source)
       continue-on-error: true
@@ -278,7 +354,10 @@ jobs:
       continue-on-error: true
       run: |
         echo "=== Betway CA scrape (Playwright, inject mode) ==="
-        python3 live-monitor/betway_ca_scraper.py --save-json --inject-api --sports ice-hockey,basketball,american-football,baseball,soccer || echo "Betway scraper skipped"
+        # Include pwhl (women's hockey) and cricket (IPL) in addition to core markets.
+        # The scraper now tries betway.ca primary + betway.com/g/en-ca/ global fallback.
+        python3 live-monitor/betway_ca_scraper.py --save-json --inject-api \
+          --sports ice-hockey,basketball,american-football,baseball,soccer,pwhl,cricket || echo "Betway scraper skipped"
 
     - name: sportsdataverse multi-sport history backfill (save-json only)
       if: steps.extra_gate.outputs.run == 'true'
@@ -406,8 +485,8 @@ jobs:
     - name: Grade pending via Odds API scores
       continue-on-error: true
       run: |
-        echo "=== Score-based settlement (settle_by_scores, days_from=3) ==="
-        RESULT=$(curl -s --max-time 60 "https://findtorontoevents.ca/live-monitor/api/sports_bets.php?action=settle_by_scores&key=livetrader2026&days_from=3") || true
+        echo "=== Score-based settlement (settle_by_scores, days_from=3, lookback_days=30) ==="
+        RESULT=$(curl -s --max-time 60 "https://findtorontoevents.ca/live-monitor/api/sports_bets.php?action=settle_by_scores&key=livetrader2026&days_from=3&lookback_days=30") || true
         echo "$RESULT" | python3 -c "
         import sys, json
         try:
@@ -424,8 +503,8 @@ jobs:
     - name: Settle daily picks
       continue-on-error: true
       run: |
-        echo "=== Settling daily picks ==="
-        RESULT=$(curl -s --max-time 30 "https://findtorontoevents.ca/live-monitor/api/sports_picks.php?action=settle_picks&key=livetrader2026") || true
+        echo "=== Settling daily picks (lookback_days=30) ==="
+        RESULT=$(curl -s --max-time 90 "https://findtorontoevents.ca/live-monitor/api/sports_picks.php?action=settle_picks&key=livetrader2026&lookback_days=30&days_from=3") || true
         echo "$RESULT" | python3 -c "
         import sys, json
         try:
@@ -479,4 +558,26 @@ jobs:
                 print(f'Error: {d.get(\"error\",\"unknown\")}')
         except: print('Parse error')
         " || echo "Credits: $RESULT"
+
+  custom-sports-update:
+    runs-on: ${{ vars.ACTIONS_RUNNER_LABEL || 'ubuntu-latest' }}
+    timeout-minutes: 5
+    if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+    
+    steps:
+    - name: Checkout
+      uses: actions/checkout@v4
+    
+    - name: Update custom sports picks (UFC/Tennis/Golf)
+      continue-on-error: true
+      run: |
+        echo "=== Custom Sports Picks Update ==="
+        python3 tools/update_custom_sports_picks.py
+        echo "Updated custom sports picks at $(date)"
+    
+    - name: Commit updated picks
+      uses: stefanzweifel/git-auto-commit-action@v5
+      with:
+        commit_message: "[skip ci] Auto-update custom sports picks"
+        file_pattern: backfill/sports_custom_picks.json
 
