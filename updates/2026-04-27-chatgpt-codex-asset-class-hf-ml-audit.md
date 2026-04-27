@@ -121,7 +121,7 @@ Additional grouping and artifact-age checks were run directly against the files 
 
 #### EQUITY
 
-This is the healthiest asset class in the current book.
+This is the healthiest asset class in the current book (`n=381`).
 
 - `PSR 0.9944` is essentially at the repo's skill-verified bar.
 - `Calmar 3.25` is the only clearly strong cross-asset risk-adjusted number.
@@ -139,7 +139,7 @@ Verdict:
 
 #### CRYPTO
 
-Crypto is better than the older "crypto is hopeless" narrative, but it is still not hedge-fund quality.
+Crypto (`n=1598`) is better than the older "crypto is hopeless" narrative, but it is still not hedge-fund quality.
 
 - `cum_return_pct +158.7448`
 - `PF 1.14`
@@ -158,7 +158,7 @@ Verdict:
 
 #### FOREX
 
-Forex is quietly positive but not impressive.
+Forex (`n=794`) is quietly positive but not impressive.
 
 - `WR 50.38%`
 - `PF 1.349`
@@ -177,7 +177,7 @@ Verdict:
 
 #### ETF
 
-ETF is positive but still weak as a hedge-fund candidate.
+ETF (`n=83`) is positive but still weak as a hedge-fund candidate.
 
 - `WR 54.22%` is the closest to the roadmap win-rate band.
 - `PF 1.22` is acceptable, not elite.
@@ -197,7 +197,7 @@ Verdict:
 
 #### COMMODITY
 
-Commodity is the clearest problem class.
+Commodity (`n=622`) is the clearest problem class.
 
 - `cum_return_pct -9.8209`
 - `PF 0.896`
@@ -217,6 +217,8 @@ Verdict:
 ### What is not ready to judge
 
 #### BOND / FUTURES / UNKNOWN
+
+This bucket is too small to benchmark seriously:
 
 - BOND: `n=17`
 - FUTURES: `n=2`
