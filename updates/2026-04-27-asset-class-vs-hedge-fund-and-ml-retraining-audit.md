@@ -81,7 +81,10 @@ Hedge-fund-grade reference bands used in the grading column:
 
 ### Where we went wrong, by asset class
 
-#### CRYPTO — needs the most work
+> Sample sizes (n) per class, summing to 3,500 closed picks in `recent_closed`:
+> CRYPTO n=1,627 · FOREX n=787 · COMMODITY n=610 · EQUITY n=370 · ETF n=84 · BOND n=17 · UNKNOWN n=3 · FUTURES n=2.
+
+#### CRYPTO (n=1,627) — needs the most work
 
 - WR 36.57% on n=1,627 is well below 50%; profit factor 0.83 means we lose $1.20 for every $1 we win.
 - Drawdown is enormous: cumulative pick-unit DD of 679.58 vs sum PnL of -268.22 — confirms long, ungated losing streaks.
@@ -89,20 +92,20 @@ Hedge-fund-grade reference bands used in the grading column:
 - Specific sources draining capital (from the same report): `alpha_engine` (-$888.96 sum PnL across 6,039 trades), `kimi` (-$536.27 across 981), `paper_trading` (-$124.45 across 34, avg -3.66% per trade — worst per-trade in the system).
 - Single-symbol black hole: `MATICUSDT`, n=1,033, WR 0.0%, total ‑$155 of avg-pnl drain. This one symbol is enough to flip the class.
 
-#### COMMODITY — fixable, not broken
+#### COMMODITY (n=610) — fixable, not broken
 
-- PF 0.93, WR 42.1%. Very low per-trade variance (σ=0.86) suggests we are firing tiny moves on instruments where TP/SL is mis-sized.
+- PF 0.93, WR 42.1% on n=610. Very low per-trade variance (σ=0.86) suggests we are firing tiny moves on instruments where TP/SL is mis-sized.
 - Likely root cause: crypto-style TP/SL templates applied to commodity timeframe — same theme already documented in prior `updates/2026-04-22-deep-asset-class-edge-analysis.md`.
 
-#### BOND, FUTURES — data, not strategy
+#### BOND (n=17), FUTURES (n=2), UNKNOWN (n=3) — data, not strategy
 
-- n=17 (BOND) and n=2 (FUTURES). Anything above "track and observe" would be cargo-culting. Continue to keep these out of HC strict until n ≥ 50 with stable WR.
+- BOND n=17, FUTURES n=2, UNKNOWN n=3. Anything above "track and observe" would be cargo-culting. Continue to keep these out of HC strict until n ≥ 50 with stable WR. UNKNOWN n=3 is a tagging bug — see peer-WIP `tools/fix_unknown_asset_class.py`.
 
 ### What's looking good
 
-- **EQUITY** is the cleanest performer: PF 1.41, WR 52.16%, sum PnL +240.6 across 370 picks. This is Tier 2 territory. Whatever pipeline is feeding equity should be treated as the reference quality bar for the others.
-- **ETF** trends positive (PF 1.25, WR 54.76%) but n=84 is still thin. Keep monitoring before promoting.
-- **FOREX** is barely above breakeven (PF 1.31, avg +0.034%). Not a star, but a real edge on a healthy sample (n=787) — the carry-direction fix from PR #381 era still appears to hold.
+- **EQUITY (n=370)** is the cleanest performer: PF 1.41, WR 52.16%, sum PnL +240.6 across 370 picks. This is Tier 2 territory. Whatever pipeline is feeding equity should be treated as the reference quality bar for the others.
+- **ETF (n=84)** trends positive (PF 1.25, WR 54.76%) but n=84 is still thin. Keep monitoring before promoting.
+- **FOREX (n=787)** is barely above breakeven (PF 1.31, avg +0.034%). Not a star, but a real edge on a healthy sample (n=787) — the carry-direction fix from PR #381 era still appears to hold.
 
 ## ML Algorithms — Are They Being Retrained?
 
