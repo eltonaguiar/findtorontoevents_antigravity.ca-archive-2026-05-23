@@ -44,8 +44,7 @@ set_time_limit(180);
 
 require_once dirname(__FILE__) . '/db_config.php';
 
-$_pf_admin_key_env = getenv('ADMIN_API_KEY');
-$PF_ADMIN_KEY = ($__pf_admin_key_env = getenv('ADMIN_API_KEY')) !== false ? $__pf_admin_key_env : '';
+$PF_ADMIN_KEY = getenv('ADMIN_API_KEY') !== false ? getenv('ADMIN_API_KEY') : '';
 $PF_VERSION   = '1.0.0-CURSORCODE_Feb152026';
 
 // Connect to main stocks DB (has lm_signals, stock_picks, forex data)
