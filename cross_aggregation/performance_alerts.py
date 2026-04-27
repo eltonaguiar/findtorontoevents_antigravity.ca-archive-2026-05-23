@@ -244,9 +244,31 @@ def _data_staleness(active):
     return alerts
 
 
+_OPEN_STATUSES = {"OPEN", "PENDING", ""}
+
+
 def _daily_loss(active):
+    """Sum *unrealized* PnL across truly-open picks only.
+
+    2026-04-27 fix: previously the function used
+        ``p.get("unrealized_pnl_pct") or p.get("pnl_pct") or 0``
+    and counted every row passed in. When the caller's `active` list contained
+    rows whose status was already a terminal one (e.g. WON / LOST / TP_HIT) but
+    that hadn't yet been moved out of the active pool, the fallback picked up
+    each row's *realized* ``pnl_pct``, inflating the negative sum. A single bad
+    snapshot tripped a phantom CRITICAL HALT (-60.27% on n=271 vs reality
+    -7.66% on n=151). See data-dive in `docs/AUDIT_DASHBOARD_ASSET_CLASS_TWEAKS_2026_04_27.md`.
+
+    Now: filter to OPEN/PENDING/unset status, and only sum the explicit
+    ``unrealized_pnl_pct`` field (no realized fallback). Picks without an
+    unrealized field contribute 0.
+    """
     alerts = []
-    total = sum(float(p.get("unrealized_pnl_pct") or p.get("pnl_pct") or 0) for p in active)
+    open_picks = [
+        p for p in active
+        if str(p.get("status", "") or "").upper() in _OPEN_STATUSES
+    ]
+    total = sum(float(p.get("unrealized_pnl_pct") or 0) for p in open_picks)
     if total < -5:
         alerts.append(
             _alert(
@@ -255,7 +277,7 @@ def _daily_loss(active):
                 f"Unrealized portfolio PnL {total:+.1f}% -- daily loss limit approaching",
                 "HALT",
                 total_unrealized_pnl_pct=round(total, 2),
-                pick_count=len(active),
+                pick_count=len(open_picks),
             )
         )
     elif total < -3:
@@ -266,7 +288,7 @@ def _daily_loss(active):
                 f"Unrealized portfolio PnL {total:+.1f}% -- caution",
                 "REDUCE",
                 total_unrealized_pnl_pct=round(total, 2),
-                pick_count=len(active),
+                pick_count=len(open_picks),
             )
         )
     return alerts
