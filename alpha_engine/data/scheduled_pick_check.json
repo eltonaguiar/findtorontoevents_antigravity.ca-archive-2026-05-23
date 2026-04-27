@@ -1,55 +1,53 @@
 {
-  "checked_at": "2026-04-27T18:17:03Z",
+  "checked_at": "2026-04-27T19:13:24.575347+00:00",
   "edge_picks_found": [],
   "data_freshness": {
     "copy_trader_intel/data/okx_picks.json": {
-      "last_modified": "2026-04-27T18:16:36Z",
-      "age_seconds": 27,
+      "last_modified": "2026-04-27T19:12:26Z",
       "stale": false
     },
     "copy_trader_intel/data/bybit_picks.json": {
-      "last_modified": "2026-04-27T18:16:36Z",
-      "age_seconds": 27,
+      "last_modified": "2026-04-27T19:12:26Z",
       "stale": false
     },
     "copy_trader_intel/data/bitget_picks.json": {
       "last_modified": "2026-04-25T06:31:32Z",
-      "age_seconds": 215131,
       "stale": true
     },
     "copy_trader_intel/data/polymarket_picks.json": {
-      "last_modified": "2026-04-27T18:16:36Z",
-      "age_seconds": 27,
+      "last_modified": "2026-04-27T19:12:26Z",
       "stale": false
     },
     "copy_trader_intel/data/highscore_active_picks.json": {
-      "last_modified": "2026-04-27T18:16:36Z",
-      "age_seconds": 27,
+      "last_modified": "2026-04-27T19:12:26Z",
       "stale": false
     },
     "alpha_engine/data/polymarket_signals.json": {
-      "last_modified": "2026-04-27T18:16:35Z",
-      "age_seconds": 28,
+      "last_modified": "2026-04-27T19:12:25Z",
       "stale": false
     },
     "alpha_engine/data/kalshi_signals.json": {
-      "last_modified": "2026-04-27T18:16:35Z",
-      "age_seconds": 28,
+      "last_modified": "2026-04-27T19:12:25Z",
       "stale": false
     },
     "alpha_engine/data/prediction_market_whales.json": {
-      "last_modified": "2026-04-27T18:16:35Z",
-      "age_seconds": 28,
+      "last_modified": "2026-04-27T19:12:25Z",
       "stale": false
     }
   },
-  "recommendation": "STALE_DATA",
+  "recommendation": "WAIT",
   "notes": {
-    "tier_a_matches": 0,
-    "tier_b_matches": 0,
-    "reason_no_edge": "No fear_greed LONG picks in target symbols; no claude_gainer_st LONG picks (super_signals wrapper does not match exact source_system); no dna_winner SHORT picks active",
+    "active_picks_scanned": 32,
+    "no_tier_a_matches": "No fear_greed LONG picks in {LTCUSDT,BNBUSDT,TRXUSDT,XRPUSDT,DOTUSDT,LINKUSDT} \u2014 XRPUSDT active but src=battleground (blocked); LTCUSDT/LINKUSDT active but conf>=0.99 (danger zone)",
+    "no_tier_b_matches": "No claude_gainer_st LONG or dna_winner SHORT picks; SHIBUSDT from dna_winner_picks is LONG (not SHORT)",
     "stale_files": [
-      "copy_trader_intel/data/bitget_picks.json"
+      "copy_trader_intel/data/bitget_picks.json (~61h stale)"
+    ],
+    "blocked_picks_seen": [
+      "XRPUSDT LONG battleground (35.7% WR, demoted)",
+      "SOLUSDT/DOGEUSDT/OPUSDT alpha_engine LONG (37% WR, blocked)",
+      "ATOM-USD regime_terminal conf=0.936 (confidence>=0.90, blocked)",
+      "ALGOUSDT/AAVEUSDT/DOGEUSDT/LTCUSDT/LINKUSDT/NEARUSDT/AVAXUSDT super_signals conf>=0.90 (blocked)"
     ]
   }
 }
