@@ -104,8 +104,49 @@ jobs:
 
     - name: Send Accountability Coach Reminders
       run: |
+        set -euo pipefail
         DRY_RUN="${{ github.event.inputs.dry_run || 'false' }}"
         URL="https://findtorontoevents.ca/fc/api/accountability/send_reminders.php"
+        USER_AGENT="Mozilla/5.0 (compatible; FindTorontoEvents-Reminders/1.0)"
+
+        run_request() {
+          method="$1"
+          target_url="$2"
+          payload="${3:-}"
+
+          set +e
+          if [ "$method" = "POST" ]; then
+            response=$(curl -sS \
+              --connect-timeout 20 \
+              --max-time 120 \
+              --retry 2 \
+              --retry-delay 5 \
+              --retry-all-errors \
+              -X POST \
+              -H "Content-Type: application/json" \
+              -H "X-API-Key: $EVENT_NOTIFY_API_KEY" \
+              -A "$USER_AGENT" \
+              -d "$payload" \
+              -w "\n%{http_code}" \
+              "$target_url")
+          else
+            response=$(curl -sS \
+              --connect-timeout 20 \
+              --max-time 120 \
+              --retry 2 \
+              --retry-delay 5 \
+              --retry-all-errors \
+              -H "X-API-Key: $EVENT_NOTIFY_API_KEY" \
+              -A "$USER_AGENT" \
+              -w "\n%{http_code}" \
+              "$target_url")
+          fi
+          curl_rc=$?
+          set -e
+
+          http_code=$(echo "$response" | tail -n1)
+          body=$(echo "$response" | sed '$d')
+        }
 
         if [ "$DRY_RUN" = "true" ]; then
           URL="${URL}?dry_run=1"
@@ -113,41 +154,45 @@ jobs:
         fi
 
         echo "Sending accountability reminders..."
-        response=$(curl -s -w "\n%{http_code}" \
-          -X POST \
-          -H "Content-Type: application/json" \
-          -H "X-API-Key: $EVENT_NOTIFY_API_KEY" \
-          -A "Mozilla/5.0 (compatible; FindTorontoEvents-Reminders/1.0)" \
-          -d '{"action":"send_reminders"}' \
-          "$URL")
+        run_request "POST" "$URL" '{"action":"send_reminders"}'
 
-        http_code=$(echo "$response" | tail -n1)
-        body=$(echo "$response" | sed '$d')
-
-        # ModSecurity fallback: if POST was blocked (412/403), retry as GET
-        if [ "$http_code" = "412" ] || [ "$http_code" = "403" ]; then
-          echo "POST blocked by ModSecurity (HTTP $http_code), retrying as GET..."
+        # Fallback when POST blocked or transport failed.
+        if [ "$curl_rc" -ne 0 ] || [ "$http_code" = "412" ] || [ "$http_code" = "403" ]; then
+          if [ "$curl_rc" -ne 0 ]; then
+            echo "POST transport failed (curl exit $curl_rc), retrying as GET..."
+          else
+            echo "POST blocked by ModSecurity (HTTP $http_code), retrying as GET..."
+          fi
           if echo "$URL" | grep -q '?'; then
             FALLBACK_URL="${URL}&method=post"
           else
             FALLBACK_URL="${URL}?method=post"
           fi
-          response=$(curl -s -w "\n%{http_code}" \
-            -H "X-API-Key: $EVENT_NOTIFY_API_KEY" \
-            -A "Mozilla/5.0 (compatible; FindTorontoEvents-Reminders/1.0)" \
-            "$FALLBACK_URL")
-          http_code=$(echo "$response" | tail -n1)
-          body=$(echo "$response" | sed '$d')
+          run_request "GET" "$FALLBACK_URL"
         fi
 
+        echo "curl exit: $curl_rc"
         echo "HTTP Status: $http_code"
         echo "Response: $body"
 
-        if [ "$http_code" != "200" ]; then
-          echo "::warning::Failed to send reminders (HTTP $http_code)  server may be blocking requests"
+        if [ "$curl_rc" -ne 0 ]; then
+          echo "::warning::Reminder endpoint transport failed after retries (curl exit $curl_rc). Marking non-fatal."
+          exit 0
         fi
 
-        echo "$body" | python3 -c "
+        if [ "$http_code" != "200" ]; then
+          echo "::warning::Failed to send reminders (HTTP $http_code)  server may be blocking requests"
+          exit 0
+        fi
+
+        if ! echo "$body" | python3 -m json.tool > /tmp/reminder_response.json 2>/tmp/reminder_response.err; then
+          echo "::warning::Reminder endpoint returned non-JSON HTTP 200 payload. Marking non-fatal."
+          cat /tmp/reminder_response.err || true
+          echo "$body"
+          exit 0
+        fi
+
+        cat /tmp/reminder_response.json | python3 -c "
         import sys, json
         data = json.load(sys.stdin)
         print(f\"Discord DMs sent: {data.get('sent_discord', 0)}\")
