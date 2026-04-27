@@ -1,6 +1,6 @@
 # 🎛️ Optimization Report
 
-**Generated:** 2026-04-27T09:00:13.104046
+**Generated:** 2026-04-27T09:11:43.745055
 
 ## 📊 Overall Accuracy
 - **Total Signals:** 202
@@ -23,7 +23,7 @@
 
 ## 🔧 Recent Tweaks
 
-**2026-04-27T09:00:11**
+**2026-04-27T09:11:42**
 - TIMEFRAME_OPTIMIZATION: SOL-USD
   - Reason: Accuracy 57.1% below target, best at 48h
   - Change: default → 48h
