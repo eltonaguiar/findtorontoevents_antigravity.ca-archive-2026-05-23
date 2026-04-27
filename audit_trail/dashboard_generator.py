@@ -41,6 +41,15 @@ except Exception:  # pragma: no cover - optional import
 
 from audit_trail.pnl_ingest_sanity import clamp_pnl_pct_for_pick
 
+# HF-grade statistical toolbox
+try:
+    from tools.hf_stats import compute_metrics as _hf_compute_metrics
+    _HF_STATS_AVAILABLE = True
+except ImportError:
+    _HF_STATS_AVAILABLE = False
+    def _hf_compute_metrics(*args, **kwargs):
+        return {}
+
 # Direction conflict resolver — filters self-hedging LONG+SHORT pairs
 try:
     from audit_trail.direction_conflict_resolver import filter_direction_conflicts
@@ -1633,6 +1642,38 @@ def _safe_json(path: Path):
     except Exception as e:
         log.warning("Failed to load JSON %s: %s", path, e)
         return None
+
+
+def _hf_stats_summary() -> dict:
+    """Compute HF-grade stats from the recent_closed pick set.
+
+    Either loads from cached JSON or computes fresh from dashboard_data.json.
+    Returns {} if hf_stats module unavailable or fewer than 20 closed picks.
+    """
+    if not _HF_STATS_AVAILABLE:
+        return {}
+    hf_cache = ROOT / "tools" / "data" / "hf_stats_summary.json"
+    if hf_cache.exists():
+        data = _safe_json(hf_cache)
+        if data:
+            return data
+    dash_path = ROOT / "audit_dashboard" / "data" / "dashboard_data.json"
+    if not dash_path.exists():
+        return {}
+    try:
+        data = json.loads(dash_path.read_text(encoding="utf-8"))
+        picks = data.get("picks", {}).get("recent_closed") or []
+        if len(picks) < 20:
+            return {}
+        from tools.hf_stats import compute_metrics
+        result = compute_metrics(picks, window_days=30, fee_bps=20.0)
+        hf_cache.parent.mkdir(parents=True, exist_ok=True)
+        hf_cache.write_text(json.dumps(result, indent=2), encoding="utf-8")
+        log.info("Computed fresh HF stats from %d picks", len(picks))
+        return result
+    except Exception as e:
+        log.warning("HF stats compute failed: %s", e)
+        return {}
 
 
 def _safe_text(path: Path) -> str:
@@ -12568,6 +12609,9 @@ def generate():
         },
         "backtest_vs_forward": bt_vs_fwd,
         "hf_decay_watchlist": hf_decay_watchlist,
+
+        # ── HF-Grade Statistical Toolbox ──
+        "hf_stats": _hf_stats_summary(),
         "bundles": bundles,
         "leaderboard": leaderboard,
         "conflicts": _detect_conflicts(active),
