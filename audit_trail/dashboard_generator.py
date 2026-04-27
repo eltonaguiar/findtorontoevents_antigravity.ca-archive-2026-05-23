@@ -244,6 +244,38 @@ UNIVERSAL_RESOLVER_WATCH_FILES = (
 )
 
 
+def _sanitize_for_json(obj):
+    """Recursively replace `inf`/`-inf`/`nan` with `None` for strict-JSON output.
+
+    JSON spec does NOT allow ``Infinity`` / ``-Infinity`` / ``NaN`` literals, but
+    Python's default ``json.dumps`` emits them anyway (``allow_nan=True`` default).
+    Browsers' ``JSON.parse()`` rejects the entire payload on the first such literal,
+    which is exactly what broke ``findtorontoevents.ca/audit`` on 2026-04-27 — the
+    external data fetch failed with ``Unexpected token 'I', "..._factor": Infinity}"``
+    and the dashboard rendered "No data loaded".
+
+    Source: ``profit_factor = gross_wins / gross_losses`` produces ``inf`` when a
+    cohort has zero losses (e.g. a strategy with all wins). This helper walks the
+    payload before ``json.dumps`` and replaces those values with ``None`` so the
+    JSON validates and the dashboard renders.
+
+    Apply to ``payload`` immediately before any ``json.dumps`` call that writes a
+    user-visible artifact (external dashboard_data.json, embedded HTML payload).
+    """
+    import math as _math
+    if isinstance(obj, float):
+        if _math.isnan(obj) or _math.isinf(obj):
+            return None
+        return obj
+    if isinstance(obj, dict):
+        return {k: _sanitize_for_json(v) for k, v in obj.items()}
+    if isinstance(obj, list):
+        return [_sanitize_for_json(v) for v in obj]
+    if isinstance(obj, tuple):
+        return [_sanitize_for_json(v) for v in obj]
+    return obj
+
+
 def _write_text_file(path: Path, text: str) -> None:
     """Atomic text write — writes to temp file in same directory, then os.replace.
 
@@ -13724,7 +13756,11 @@ def generate():
     except Exception as _e:  # noqa: BLE001
         log.warning("ML feature persistence/edge analytics skipped: %s", _e)
 
-    payload_json = json.dumps(payload, indent=2, default=str)
+    # Sanitize inf/-inf/nan to None — JSON spec forbids these literals, and
+    # browser JSON.parse() rejects the whole file on the first occurrence
+    # (which is what broke /audit on 2026-04-27 with "profit_factor": Infinity).
+    payload = _sanitize_for_json(payload)
+    payload_json = json.dumps(payload, indent=2, default=str, allow_nan=False)
     _write_text_file(out_path, payload_json)
 
     # ── Post-write integrity check: read back and validate JSON ──
@@ -13783,8 +13819,13 @@ def build_html(payload):
     external_data_path = ROOT / "audit_dashboard" / "data" / "dashboard_data.json"
 
     # ── Write external JSON data file (always, even if template is missing) ──
+    # Sanitize inf/-inf/nan -> None first; browser JSON.parse rejects them and
+    # bricked the live dashboard 2026-04-27 (see _sanitize_for_json docstring).
+    payload = _sanitize_for_json(payload)
     external_data_path.parent.mkdir(parents=True, exist_ok=True)
-    external_data_path.write_text(json.dumps(payload, default=str), encoding="utf-8")
+    external_data_path.write_text(
+        json.dumps(payload, default=str, allow_nan=False), encoding="utf-8"
+    )
     ext_kb = external_data_path.stat().st_size / 1024
     log.info("  External data: %s (%.1f KB)", external_data_path, ext_kb)
 
@@ -13793,7 +13834,7 @@ def build_html(payload):
         return
 
     html = template_path.read_text(encoding="utf-8", errors="replace")
-    payload_json = json.dumps(payload, default=str)
+    payload_json = json.dumps(payload, default=str, allow_nan=False)
     payload_mb = len(payload_json) / 1024 / 1024
     marker = "// __DASHBOARD_DATA_PLACEHOLDER__"
 
