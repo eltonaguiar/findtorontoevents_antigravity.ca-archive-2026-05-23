@@ -355,7 +355,14 @@ def store_pick_features_sqlite(
     try:
         cur = conn.cursor()
         cur.execute(sql, values)
-        conn.commit()
+        # 2026-04-27 (perf): per-row conn.commit() removed. The dashboard cycle
+        # calls this in a ~3,600-row loop (active + recent_closed + smart_picks)
+        # so per-row commit + per-row fsync was a meaningful chunk of the
+        # workflow runtime that PR #436 just widened. The caller in
+        # dashboard_generator.py:13713 holds the connection in a `with` block
+        # which auto-commits on exit. See docs/CODE_REVIEW_2026_04_27.md
+        # (audit-C3). If you need durability between rows, call
+        # conn.commit() at the call site, not here.
         return cur.rowcount > 0
     except sqlite3.Error as exc:
         logger.warning("store_pick_features_sqlite failed for %s: %s", pick_id, exc)
@@ -401,7 +408,18 @@ def update_pick_outcome(
     conn: sqlite3.Connection,
 ) -> None:
     """Update status + pnl on both raw_picks and at_pick_features after close."""
-    status = "WIN" if pnl_pct > 0 else "LOSS"
+    # 2026-04-27: WIN/LOSS-only classification silently mislabelled break-even
+    # closes (pnl_pct == 0.0) as LOSS, contradicting forward_validator and
+    # outcome_resolver which carry EVEN/FLAT as a third state. Mislabel inflated
+    # the LOSS column in the per-symbol WR table this module feeds. The 1bp
+    # threshold mirrors feedback_noncrypto_resolver_live_close_bug.md and matches
+    # outcome_resolver.py. See docs/CODE_REVIEW_2026_04_27.md (audit-C2).
+    if pnl_pct > 0.0001:
+        status = "WIN"
+    elif pnl_pct < -0.0001:
+        status = "LOSS"
+    else:
+        status = "EVEN"
     try:
         cur = conn.cursor()
         cur.execute(

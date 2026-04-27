@@ -73,7 +73,17 @@ def update_from_closed_pick(pick: Dict[str, Any], conn: sqlite3.Connection) -> N
     if not symbol or pnl is None:
         return
 
-    is_win = 1 if pnl > 0 else 0
+    # 2026-04-27: trinary classification — break-evens count as neither win
+    # nor loss (mirrors update_pick_outcome and forward_validator). The 1bp
+    # threshold matches feedback_noncrypto_resolver_live_close_bug.md and
+    # outcome_resolver. See docs/CODE_REVIEW_2026_04_27.md (audit-C2).
+    if pnl > 0.0001:
+        is_win, is_loss = 1, 0
+    elif pnl < -0.0001:
+        is_win, is_loss = 0, 1
+    else:
+        # EVEN — count toward total_picks but not wins/losses
+        is_win, is_loss = 0, 0
 
     cur = conn.cursor()
 
@@ -92,8 +102,10 @@ def update_from_closed_pick(pick: Dict[str, Any], conn: sqlite3.Connection) -> N
         n, wins, losses, avg_pnl, best, worst, avg_rr, avg_ml, avg_el, avg_sm, avg_rsi_v, avg_vol = row
         n_new = n + 1
         wins_new = wins + is_win
-        losses_new = losses + (1 - is_win)
-        wr_new = wins_new / n_new
+        losses_new = losses + is_loss
+        # WR is wins / decided picks (excludes EVENs); fall back to 0 if all even
+        decided_new = wins_new + losses_new
+        wr_new = (wins_new / decided_new) if decided_new > 0 else 0.0
         avg_pnl_new = (avg_pnl * n + pnl) / n_new
         best_new = max(best or pnl, pnl)
         worst_new = min(worst or pnl, pnl)
@@ -118,7 +130,8 @@ def update_from_closed_pick(pick: Dict[str, Any], conn: sqlite3.Connection) -> N
              symbol, strategy, system, direction),
         )
     else:
-        wr = float(is_win)
+        decided_first = is_win + is_loss
+        wr = (is_win / decided_first) if decided_first > 0 else 0.0
         cur.execute(
             """INSERT INTO symbol_strategy_stats
                (symbol, strategy, source_system, asset_class, direction,
@@ -128,7 +141,7 @@ def update_from_closed_pick(pick: Dict[str, Any], conn: sqlite3.Connection) -> N
                 avg_rsi, avg_volume_ratio, last_updated)
                VALUES (?,?,?,?,?, ?,?,?,?,?, ?,?,?, ?,?,?, ?,?,?)""",
             (symbol, strategy, system, asset_cl, direction,
-             1, is_win, 1 - is_win, wr, pnl,
+             1, is_win, is_loss, wr, pnl,
              pnl, pnl, rr or 0,
              ml, elite, smart,
              rsi, vol_ratio, _now_utc()),

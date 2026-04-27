@@ -13715,10 +13715,22 @@ def generate():
                             + list(payload["picks"].get("recent_closed", []))
                             + list(payload["picks"].get("smart_picks", []))
                         )
+                        # 2026-04-27 (perf, audit-C3): single bulk-commit at
+                        # end of loop. store_pick_features used to commit per
+                        # row; ~3,600 picks × per-row fsync was a meaningful
+                        # chunk of the workflow runtime that PR #436 widened.
+                        # See docs/CODE_REVIEW_2026_04_27.md.
                         for _pick in _candidates:
                             if isinstance(_pick, dict) and _pick.get("id"):
                                 if store_pick_features(_pick, _edge_conn):
                                     _persisted_rows += 1
+                        try:
+                            _edge_conn.commit()
+                        except sqlite3.Error as _commit_exc:
+                            log.warning(
+                                "  Feature persistence commit failed: %s",
+                                _commit_exc,
+                            )
 
                     if _rebuild_symbol_stats:
                         _rebuilt = rebuild_from_closed_picks(_edge_conn)

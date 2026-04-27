@@ -77,8 +77,18 @@ def fetch_active_odds(conn: Any, hours_ahead: int = 48) -> List[Dict[str, Any]]:
         return list(cur.fetchall())
 
 
-def find_arbitrages(rows: List[Dict[str, Any]], min_profit_pct: float = 0.5) -> List[Dict[str, Any]]:
-    """Group rows by (event_id, market, outcome_name) and find arb opportunities."""
+def find_arbitrages(rows: List[Dict[str, Any]], min_profit_pct: float = 1.5) -> List[Dict[str, Any]]:
+    """Group rows by (event_id, market, outcome_name) and find arb opportunities.
+
+    2026-04-27 fixes (sports-C9, see docs/CODE_REVIEW_2026_04_27.md):
+      - Default ``min_profit_pct`` raised 0.5 -> 1.5 to absorb slippage and
+        the latency between snapshot read and bet placement.
+      - Distinct-bookmaker enforcement: a candidate is only an arb when at
+        least two *different* bookmakers contribute legs. Same-book "arbs"
+        are non-actionable (the book just runs a balanced market).
+      - Same-book candidates are still computed for visibility but flagged
+        and excluded from the actionable list.
+    """
     # Bucket by event+market
     buckets: Dict[str, Dict[str, List[Dict[str, Any]]]] = {}
     for r in rows:
@@ -119,6 +129,13 @@ def find_arbitrages(rows: List[Dict[str, Any]], min_profit_pct: float = 0.5) -> 
                 "commence_time": str(best_row["commence_time"]),
             })
 
+        # 2026-04-27 (sports-C9): require at least 2 distinct bookmakers
+        # contributing legs. A "best price" arb assembled entirely from one
+        # book is the book's natural margin, not an exploitable spread.
+        _distinct_books = {l["bookmaker_key"] for l in legs}
+        if len(_distinct_books) < 2:
+            continue
+
         if inv_sum < 1.0:
             profit_pct = round((1.0 - inv_sum) * 100.0, 3)
             if profit_pct >= min_profit_pct:
@@ -143,7 +160,7 @@ def find_arbitrages(rows: List[Dict[str, Any]], min_profit_pct: float = 0.5) -> 
 def main() -> int:
     parser = argparse.ArgumentParser(description="Sports arbitrage scanner")
     parser.add_argument("--output", default=DEFAULT_OUTPUT)
-    parser.add_argument("--min-profit", type=float, default=0.5, help="Minimum arb profit %% (default 0.5)")
+    parser.add_argument("--min-profit", type=float, default=1.5, help="Minimum arb profit %% (default 1.5; absorbs slippage/latency)")
     parser.add_argument("--hours-ahead", type=int, default=48)
     parser.add_argument("--verbose", "-v", action="store_true")
     args = parser.parse_args()

@@ -161,6 +161,32 @@ class SportsEdgeFinder:
             # Try to get true probability from PM
             pm_prob = self._match_pm_prob(home_team, away_team)
 
+            # 2026-04-27 (sports-C3): pre-compute Jensen-normalized devig
+            # ACROSS all outcomes of this event before per-outcome iteration.
+            # The previous implementation took mean(1/price) per outcome
+            # *without* normalizing — that returns the bookmaker's vig-loaded
+            # implied probability, so EV trends to -vig and "+EV" picks were
+            # dispersion noise. Mirror sports_value_truep_consensus_jensen()
+            # in live-monitor/api/sports_value_analyze_lib.php.
+            # See docs/CODE_REVIEW_2026_04_27.md (sports-C3).
+            _oc_invs: Dict[str, float] = {}
+            for _ok, _quotes in outcomes.items():
+                if not _quotes:
+                    continue
+                _ok_invs = [1.0 / float(q["outcome_price"]) for q in _quotes]
+                if _ok_invs:
+                    _oc_invs[_ok] = sum(_ok_invs) / len(_ok_invs)
+            _devig_sum = sum(_oc_invs.values())
+
+            # 2026-04-27 (sports-C2): situational adjustments are gated behind
+            # SPORTS_SITUATIONAL_ADJUSTMENT=1. With default kwargs (no rest
+            # days, no b2b flags, no weather), every adjust_*_prob returns 0,
+            # so the +6.5% NBA-rest / +3% NFL-key edges advertised in PR #400
+            # were always inert. Disabled until upstream feeds are wired.
+            _situational_enabled = (
+                os.environ.get("SPORTS_SITUATIONAL_ADJUSTMENT") == "1"
+            )
+
             for ok, quotes in outcomes.items():
                 if not quotes:
                     continue
@@ -172,24 +198,26 @@ class SportsEdgeFinder:
                 if pm_prob is not None:
                     # If this outcome is the away team, flip probability
                     true_prob = pm_prob if ok.lower() == home_team.lower() else (1.0 - pm_prob)
+                elif _devig_sum > 0 and ok in _oc_invs:
+                    # Jensen-normalized devig across all outcomes (sports-C3).
+                    true_prob = _oc_invs[ok] / _devig_sum
                 else:
-                    # Fallback: use devigged consensus from all quotes for this outcome
-                    invs = [1.0 / float(q["outcome_price"]) for q in quotes]
-                    true_prob = sum(invs) / len(invs) if invs else 0.5
+                    true_prob = 0.5
 
-                # Situational adjustment (sport-specific)
-                if "basketball" in sport:
-                    adj = self.situational.adjust_nba_prob(true_prob)
-                    true_prob = adj["adjusted_prob"]
-                elif "icehockey" in sport:
-                    adj = self.situational.adjust_nhl_prob(true_prob)
-                    true_prob = adj["adjusted_prob"]
-                elif "baseball" in sport:
-                    adj = self.situational.adjust_mlb_prob(true_prob)
-                    true_prob = adj["adjusted_prob"]
-                elif "americanfootball" in sport:
-                    adj = self.situational.adjust_nfl_prob(true_prob)
-                    true_prob = adj["adjusted_prob"]
+                # Situational adjustment (sport-specific) — gated, sports-C2
+                if _situational_enabled:
+                    if "basketball" in sport:
+                        adj = self.situational.adjust_nba_prob(true_prob)
+                        true_prob = adj["adjusted_prob"]
+                    elif "icehockey" in sport:
+                        adj = self.situational.adjust_nhl_prob(true_prob)
+                        true_prob = adj["adjusted_prob"]
+                    elif "baseball" in sport:
+                        adj = self.situational.adjust_mlb_prob(true_prob)
+                        true_prob = adj["adjusted_prob"]
+                    elif "americanfootball" in sport:
+                        adj = self.situational.adjust_nfl_prob(true_prob)
+                        true_prob = adj["adjusted_prob"]
 
                 ev = self.calculate_ev(true_prob, price)
                 if ev > min_ev:
