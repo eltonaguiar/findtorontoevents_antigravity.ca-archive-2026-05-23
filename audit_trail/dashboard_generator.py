@@ -122,6 +122,26 @@ except ImportError as _qge:
         return str(p.get("exit_reason") or "UNKNOWN")
 
 
+# Optional ML feature persistence and edge analytics.
+# Keep this soft-fail so dashboard generation never hard-breaks on analytics code.
+try:
+    from audit_trail.pick_feature_store import run_sqlite_migration, store_pick_features
+    from audit_trail.feature_edge_analyzer import (
+        run_full_analysis,
+        get_feature_edge_summary,
+        get_top_feature_edges,
+    )
+    from audit_trail.symbol_strategy_tracker import (
+        rebuild_from_closed_picks,
+        get_symbol_strategy_summary,
+        get_edge_picks,
+    )
+
+    _EDGE_TRACKING_AVAILABLE = True
+except Exception:
+    _EDGE_TRACKING_AVAILABLE = False
+
+
 ROOT = Path(__file__).resolve().parent.parent
 _GHOST_SYSTEMS: set[str] = set()
 LOCK_FILE = ROOT / "audit_trail" / "data" / ".generator.lock"
@@ -13636,6 +13656,73 @@ def generate():
             log.info("  [sports-filter] dropped %d SPORTS picks from active feed", _before - _after)
     except Exception as _e:  # noqa: BLE001
         log.warning("sports filter failed (non-fatal): %s", _e)
+
+    # ── ML feature persistence + edge analytics (optional, soft-fail) ──
+    # Persists ML/technical fields needed for post-hoc edge validation and
+    # optionally refreshes feature-bucket and symbol-strategy edge summaries.
+    try:
+        if _EDGE_TRACKING_AVAILABLE:
+            _db_path = ROOT / "data" / "audit_trail.db"
+            if _db_path.exists():
+                _persist_enabled = os.environ.get("AUDIT_PERSIST_PICK_FEATURES", "1") != "0"
+                _edge_enabled = os.environ.get("AUDIT_RUN_FEATURE_EDGE_ANALYSIS", "1") != "0"
+                _rebuild_symbol_stats = os.environ.get("AUDIT_REBUILD_SYMBOL_STRATEGY", "0") == "1"
+
+                _persisted_rows = 0
+                with sqlite3.connect(str(_db_path), timeout=15) as _edge_conn:
+                    run_sqlite_migration(_edge_conn)
+
+                    if _persist_enabled:
+                        _candidates = (
+                            list(payload["picks"].get("active", []))
+                            + list(payload["picks"].get("recent_closed", []))
+                            + list(payload["picks"].get("smart_picks", []))
+                        )
+                        for _pick in _candidates:
+                            if isinstance(_pick, dict) and _pick.get("id"):
+                                if store_pick_features(_pick, _edge_conn):
+                                    _persisted_rows += 1
+
+                    if _rebuild_symbol_stats:
+                        _rebuilt = rebuild_from_closed_picks(_edge_conn)
+                        log.info("  Symbol-strategy tracker rebuilt: %d rows", _rebuilt)
+
+                    payload["summary"]["symbol_strategy_edge"] = get_symbol_strategy_summary(
+                        _edge_conn
+                    )
+                    payload["symbol_strategy_top"] = get_edge_picks(
+                        _edge_conn,
+                        min_win_rate=0.55,
+                        min_picks=5,
+                        limit=50,
+                    )
+
+                    if _edge_enabled:
+                        _edge_run = run_full_analysis(_edge_conn)
+                        payload["summary"]["feature_edge"] = get_feature_edge_summary(
+                            _edge_conn
+                        )
+                        payload["feature_edge_top"] = get_top_feature_edges(
+                            _edge_conn,
+                            min_picks=10,
+                            top_n=25,
+                        )
+                        payload["summary"]["feature_edge"].update(
+                            {
+                                "computed_at": _edge_run.get("computed_at"),
+                                "total_buckets": _edge_run.get("total_buckets", 0),
+                            }
+                        )
+
+                payload.setdefault("summary", {}).setdefault("quality_stats", {})[
+                    "feature_rows_persisted"
+                ] = _persisted_rows
+                log.info(
+                    "  Feature persistence: %d rows written to audit_trail.db",
+                    _persisted_rows,
+                )
+    except Exception as _e:  # noqa: BLE001
+        log.warning("ML feature persistence/edge analytics skipped: %s", _e)
 
     payload_json = json.dumps(payload, indent=2, default=str)
     _write_text_file(out_path, payload_json)
