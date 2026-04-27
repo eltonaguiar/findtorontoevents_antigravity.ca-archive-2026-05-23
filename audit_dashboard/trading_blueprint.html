@@ -126,7 +126,7 @@ AUDIT DASHBOARD: tracks all picks, monitors TP/SL resolution, computes performan
         <tr><td>PROVEN</td><td>50+ closed trades, WR ≥ 50%, PF ≥ 1.0, documented forward results.</td><td>0.8−1.0x</td></tr>
         <tr><td>PROBATION</td><td>Documented poor performance: broken risk mgmt, consistently losing, or system errors.</td><td>0.10−0.15x</td></tr>
         <tr><td>DEMOTED</td><td>Strategy works on some assets but fails on others (asset-specific demotion).</td><td>0.25x</td></tr>
-        <tr><td>Killed</td><td>Auto-kill when criteria met (see below). 20 of 79 systems are grade F.</td><td>0x (disabled)</td></tr>
+        <tr><td>Killed</td><td>Auto-kill when criteria met (see below). 18 of 78 systems are grade F.</td><td>0x (disabled)</td></tr>
       </tbody></table>
 
       <h3>Kill Criteria (Mercury AI Recommended)</h3>
@@ -138,7 +138,7 @@ AUDIT DASHBOARD: tracks all picks, monitors TP/SL resolution, computes performan
         <br>• <b>Max Drawdown &gt; 30%</b> on $100 position sizing — unacceptable risk
         <br>• <b>No trades generated</b> in 14+ days — dormant/broken system
         <br>• <b>3 consecutive losing months</b> — persistent underperformance
-        <br><br>⚠️ <b>Current status:</b> Kill mechanism is NOT yet implemented. 20/79 grade-F systems remain active, generating noise and diluting signal quality.
+        <br><br>⚠️ <b>Current status:</b> Kill mechanism is NOT yet implemented. 18/78 grade-F systems remain active, generating noise and diluting signal quality.
       </div>
     </div></div>
 <div id="s1">
@@ -165,7 +165,7 @@ AUDIT DASHBOARD: tracks all picks, monitors TP/SL resolution, computes performan
     </div></div>
 <div id="s2">
     <div class="section">
-      <h2>2. System-by-System Breakdown (79 crypto systems with data)</h2>
+      <h2>2. System-by-System Breakdown (78 crypto systems with data)</h2>
       <p class="dim">Grade: A = proven profitable (WR≥55, PF≥1.5, 20+ trades), B = positive edge, C = marginal, D = insufficient data, F = unprofitable</p>
       <div class="table-wrap">
       <table><thead><tr>
@@ -423,6 +423,18 @@ AUDIT DASHBOARD: tracks all picks, monitors TP/SL resolution, computes performan
           <td class="num" style="color:#22c55e">+1.27%</td>
           <td class="num">+3.5%</td>
           <td class="num">-2.1%</td>
+        </tr><tr>
+          <td><b>quan engine</b><br><span class="dim" style="font-size:11px">QuanEngine Prop Firm. Quant strategies designed for prop firm challenges - strict risk management, max drawdown limits.</span></td>
+          <td style="text-align:center;color:#f59e0b;font-weight:700;font-size:18px">C</td>
+          <td class="num">10</td>
+          <td class="num">2</td>
+          <td class="num">2</td><td class="num">0</td>
+          <td class="num" style="color:#22c55e">100.0%</td>
+          <td class="num" style="color:#22c55e">+5.00%</td>
+          <td class="num" style="color:#ef4444">0.00</td>
+          <td class="num" style="color:#22c55e">+2.50%</td>
+          <td class="num">+2.5%</td>
+          <td class="num">-0.0%</td>
         </tr><tr>
           <td><b>multitf evolver</b><br><span class="dim" style="font-size:11px">DARWIN Multi-Timeframe Evolver. Evolves strategies that combine signals across 1h, 4h, 1d timeframes. Higher timeframe c</span></td>
           <td style="text-align:center;color:#f59e0b;font-weight:700;font-size:18px">C</td>
@@ -892,6 +904,18 @@ AUDIT DASHBOARD: tracks all picks, monitors TP/SL resolution, computes performan
           <td class="num">+3.1%</td>
           <td class="num">-2.1%</td>
         </tr><tr>
+          <td><b>regime terminal</b><br><span class="dim" style="font-size:11px">Regime Terminal. Market regime classifier that identifies bull/bear/sideways conditions and adjusts signal generation ac</span></td>
+          <td style="text-align:center;color:#f59e0b;font-weight:700;font-size:18px">C</td>
+          <td class="num">13</td>
+          <td class="num">46</td>
+          <td class="num">16</td><td class="num">27</td>
+          <td class="num" style="color:#ef4444">36.4%</td>
+          <td class="num" style="color:#ef4444">-1.09%</td>
+          <td class="num" style="color:#ef4444">0.97</td>
+          <td class="num" style="color:#ef4444">-0.02%</td>
+          <td class="num">+2.3%</td>
+          <td class="num">-1.4%</td>
+        </tr><tr>
           <td><b>proven strategies</b><br><span class="dim" style="font-size:11px">No description available</span></td>
           <td style="text-align:center;color:#ef4444;font-weight:700;font-size:18px">D</td>
           <td class="num">0</td>
@@ -1233,7 +1257,46 @@ AUDIT DASHBOARD: tracks all picks, monitors TP/SL resolution, computes performan
           <td class="num" style="color:#ef4444">0.00</td>
           <td class="num">0.50</td>
           <td class="num">1.5</td>
-          <td class="num" style="color:#ef4444">-0.74%</td>
+          <td class="num" style="color:#ef4444">-0.64%</td>
+          <td class="num">healthy:1</td>
+        </tr><tr>
+          <td><b>moderate consensus (ml_crypto_pred, alph</b></td>
+          <td class="num">1</td>
+          <td class="num">LONG:1</td>
+          <td class="num" style="font-size:11px">ZK</td>
+          <td class="num">n/a</td>
+          <td class="num" style="color:#22c55e">60.3%</td>
+          <td class="num">262</td>
+          <td class="num" style="color:#ef4444">0.00</td>
+          <td class="num">0.70</td>
+          <td class="num">1.8</td>
+          <td class="num" style="color:#22c55e">+0.31%</td>
+          <td class="num">None:1</td>
+        </tr><tr>
+          <td><b>quan_engine</b></td>
+          <td class="num">1</td>
+          <td class="num">LONG:1</td>
+          <td class="num" style="font-size:11px">HYPE</td>
+          <td class="num">n/a</td>
+          <td class="num" style="color:#ef4444">30.4%</td>
+          <td class="num">316</td>
+          <td class="num" style="color:#ef4444">0.67</td>
+          <td class="num">0.55</td>
+          <td class="num">2.0</td>
+          <td class="num" style="color:#22c55e">+0.33%</td>
+          <td class="num">healthy:1</td>
+        </tr><tr>
+          <td><b>ml_enhanced_STRKUSDT</b></td>
+          <td class="num">1</td>
+          <td class="num">LONG:1</td>
+          <td class="num" style="font-size:11px">STRK</td>
+          <td class="num">100.0%</td>
+          <td class="num" style="color:#22c55e">53.8%</td>
+          <td class="num">1434</td>
+          <td class="num" style="color:#ef4444">0.00</td>
+          <td class="num">0.50</td>
+          <td class="num">1.5</td>
+          <td class="num" style="color:#ef4444">-1.10%</td>
           <td class="num">healthy:1</td>
         </tr><tr>
           <td><b>ml_enhanced_LINKUSDT_4h_A_xgboost</b></td>
@@ -3007,7 +3070,7 @@ Key changes:
           <td class="num" style="color:#888">+0.00%</td>
           <td class="num">0d</td>
           <td class="dim" style="font-size:11px">myfxbook_retail_contrarian</td>
-          <td class="dim" style="font-size:11px">Myfxbook contrarian (proxy): RSI(14)=82&gt;65 + price above 50 SMA; Retail likely L</td>
+          <td class="dim" style="font-size:11px">CONSENSUS (2 traders, 1 sources) | Myfxbook contrarian (proxy): RSI(14)=82&gt;65 + </td>
         </tr><tr>
           <td>GBPJPY=X</td>
           <td><span style="background:#06b6d4;color:#000;padding:1px 6px;border-radius:4px;font-size:10px;font-weight:700">FOREX</span></td>
@@ -3027,9 +3090,9 @@ Key changes:
           <td class="num" style="color:#888">+0.00%</td>
           <td class="num">0d</td>
           <td class="dim" style="font-size:11px">myfxbook_retail_contrarian</td>
-          <td class="dim" style="font-size:11px">Myfxbook contrarian (proxy): RSI(14)=25&lt;35 + price below 50 SMA; Retail likely S</td>
+          <td class="dim" style="font-size:11px">CONSENSUS (2 traders, 1 sources) | Myfxbook contrarian (proxy): RSI(14)=25&lt;35 + </td>
         </tr><tr>
-          <td>AUDJPY=X</td>
+          <td>GBPJPY=X</td>
           <td><span style="background:#06b6d4;color:#000;padding:1px 6px;border-radius:4px;font-size:10px;font-weight:700">FOREX</span></td>
           <td style="color:#ef4444;font-weight:700">SELL</td>
           <td class="num">114.117996</td><td class="num">113.205052</td><td class="num">114.802704</td>
