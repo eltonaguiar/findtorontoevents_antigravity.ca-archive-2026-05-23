@@ -3933,15 +3933,30 @@ def passes_active_gate(pick: Dict[str, Any]) -> bool:
         "multi_asset",
         "multi_asset_institutional",
         "stocks_competition",
-        "fast_stocks_competition",
         "stocks_forex_comp",
-        "goldmine_stocks",
         # 2026-04-05: copy-trader sources arrive with raw_active_score 20-44 after
         # _apply_score_penalties and were hitting the >=55 non-crypto floor, dropping
         # 68/69 active copytrader picks from dashboard. They're scored via their own
         # pipeline (per claude-copytrader-merge investigation, docs/COPYTRADER_MERGE_BUG_20260405.md).
         "multi_asset_copytrader",
-        "cta_replicator",
+        # 2026-04-27 (joint Claude/Copilot review): non_crypto_consensus is a consensus
+        # engine; its 27-52 score range reflects consensus strength, not pick quality.
+        # Verified directional edge: 53.8% WR (n=104 recent_closed) and 52.3% WR
+        # (n=111 forward). Caveat — see HOLD note below; PnL aggregation is pip-level
+        # so absolute realized edge is tiny, but directional accuracy is real.
+        # See: docs/AUDIT_DASHBOARD_ASSET_CLASS_TWEAKS_2026_04_27.md (synthesis).
+        "non_crypto_consensus",
+        # 2026-04-27 REMOVED from exempt list (proven losers):
+        #   - "fast_stocks_competition": 0% WR, n=6, -22% PnL. Tiny + bad.
+        #   - "goldmine_stocks":         0% WR, n=14, -59% PnL. Hard fail.
+        #   - "cta_replicator":          PF 0.64, -3.2% PnL on n=143. Proven bleed.
+        # These now fall under the standard non-crypto raw-score floor (55). If they
+        # recover edge, re-add via PR with fresh stats.
+        # NOT ADDED: "kimi_riseoftheclaw" — although its closed-book stats are strong
+        # (PF 1.87, n=264), all current kimi NC active picks have trust_tier=UNTRUSTED
+        # which is hard-blocked by BLOCKED_ACTIVE_TRUST_TIERS earlier in this gate.
+        # Score-floor exemption would be a no-op until the trust_tier assignment is
+        # revisited. (Per Copilot agent diagnosis 2026-04-27.)
     }
     if asset_class in ("FOREX", "EQUITY", "COMMODITY", "FUTURES", "ETF", "BOND"):
         trust_score = _float(pick.get("trust_score", 0))
@@ -4080,12 +4095,17 @@ def passes_active_gate(pick: Dict[str, Any]) -> bool:
     # Only exempt sources (synthetic strategy names that collide with kill list)
     # bypass the floor; all others must have a positive score above the floor.
     _SCORE_FLOOR_EXEMPT_SOURCES = {
-        "goldmine_stocks",
         "stocks_competition",
-        "fast_stocks_competition",
         "stocks_forex_comp",
         "multi_asset_copytrader",
-        "cta_replicator",
+        # 2026-04-27: non_crypto_consensus also exempt from the universal 40-point
+        # floor (some picks score 27-32, would still fail post-NC-floor). Same
+        # justification as _NC_SCORE_EXEMPT_SOURCES above. Per Copilot agent
+        # diagnosis: without this, the NC-floor exemption is incomplete.
+        "non_crypto_consensus",
+        # 2026-04-27 REMOVED for consistency with _NC_SCORE_EXEMPT_SOURCES above:
+        #   - "goldmine_stocks", "fast_stocks_competition", "cta_replicator"
+        # All show 0% WR or PF<1 on material samples — proven bleeders.
     }
     source_sys_fl = str(pick.get("source_system", "") or "").lower()
     if source_sys_fl in _SCORE_FLOOR_EXEMPT_SOURCES:
