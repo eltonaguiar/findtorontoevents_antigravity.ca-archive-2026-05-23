@@ -4337,6 +4337,51 @@ function renderSummary() {
     tip: (_mercuryFiltered ? '[Requires daily time-series - unavailable when filtered] ' : '') + 'Calmar = Annual profit / worst drawdown. Target: 3.0+.'
   });
 
+  // ?? HF-grade stats cards ??
+  const hf = s.hf_stats;
+  if (hf && hf.hf_metrics) {
+    const hfm = hf.hf_metrics;
+    mercuryCards.push({
+      label: 'CVaR 95%',
+      value: hfm.cvar_95 != null ? fmt(hfm.cvar_95, 2) + '%' : '\u2014',
+      cls: hfm.cvar_95 != null && hfm.cvar_95 >= -5 ? 'positive' : 'negative',
+      tip: 'CVaR 95% = Expected loss in worst 5% of days. Target: >-5%.'
+    });
+    mercuryCards.push({
+      label: 'CVaR 99%',
+      value: hfm.cvar_99 != null ? fmt(hfm.cvar_99, 2) + '%' : '\u2014',
+      cls: hfm.cvar_99 != null && hfm.cvar_99 >= -10 ? 'positive' : 'negative',
+      tip: 'CVaR 99% = Expected loss in worst 1% of days. Target: >-10%.'
+    });
+    mercuryCards.push({
+      label: 'Max DD%',
+      value: hfm.max_drawdown_pct != null ? fmt(hfm.max_drawdown_pct, 1) + '%' : '\u2014',
+      cls: hfm.max_drawdown_pct != null && hfm.max_drawdown_pct <= 20 ? 'positive' : 'negative',
+      tip: 'Max Drawdown = Largest peak-to-trough decline. Target: <20%.'
+    });
+    mercuryCards.push({
+      label: 'Ulcer Idx',
+      value: hfm.ulcer_index != null ? fmt(hfm.ulcer_index, 1) : '\u2014',
+      cls: hfm.ulcer_index != null && hfm.ulcer_index <= 15 ? 'positive' : 'negative',
+      tip: 'Ulcer Index = Area under drawdown curve. Target: <15.'
+    });
+    mercuryCards.push({
+      label: 'Win Rate',
+      value: hfm.win_rate != null ? fmt(hfm.win_rate * 100, 1) + '%' : '\u2014',
+      cls: hfm.win_rate != null && hfm.win_rate >= 0.5 ? 'positive' : 'negative',
+      tip: 'Win Rate = % of profitable trades. Target: >50%.'
+    });
+  }
+  if (hf && hf.concept_drift) {
+    const cd = hf.concept_drift;
+    mercuryCards.push({
+      label: 'Drift Alert',
+      value: cd.drift_alert ? 'YES' : 'No',
+      cls: cd.drift_alert ? 'negative' : 'positive',
+      tip: 'Concept Drift = KS test (' + fmt(cd.ks_D, 3) + ') vs critical ' + fmt(cd.ks_critical_05, 3) + '. Drift detected: ' + (cd.drift_alert ? 'YES - model may need retraining' : 'No.')
+    });
+  }
+
   // ?? Per-Trade Sharpe card ??
   if (sharpePerTrade != null) {
     mercuryCards.push({
