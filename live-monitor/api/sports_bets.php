@@ -11,7 +11,11 @@ $action = isset($_GET['action']) ? $_GET['action'] : (isset($_POST['action']) ? 
 $key = isset($_GET['key']) ? $_GET['key'] : (isset($_POST['key']) ? $_POST['key'] : '');
 
 function sports_api_key_ok($k) {
-    return ($k === 'livetrader2026');
+    $expected = getenv('ADMIN_API_KEY');
+    if ($expected === false || $expected === '') {
+        return false; // Key not configured — deny all admin access
+    }
+    return ($k === $expected);
 }
 
 /**

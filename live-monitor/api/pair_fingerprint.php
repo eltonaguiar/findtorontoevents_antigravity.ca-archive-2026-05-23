@@ -44,7 +44,8 @@ set_time_limit(180);
 
 require_once dirname(__FILE__) . '/db_config.php';
 
-$PF_ADMIN_KEY = 'livetrader2026';
+$_pf_admin_key_env = getenv('ADMIN_API_KEY');
+$PF_ADMIN_KEY = ($__pf_admin_key_env = getenv('ADMIN_API_KEY')) !== false ? $__pf_admin_key_env : '';
 $PF_VERSION   = '1.0.0-CURSORCODE_Feb152026';
 
 // Connect to main stocks DB (has lm_signals, stock_picks, forex data)
@@ -173,7 +174,8 @@ exit;
 function _pf_require_key($expected) {
     $key = isset($_GET['key']) ? trim($_GET['key']) : '';
     if ($key === '') { $key = isset($_POST['key']) ? trim($_POST['key']) : ''; }
-    if ($key !== $expected) {
+    // Deny if expected key is empty (env var not configured) or key mismatch
+    if ($expected === '' || $key !== $expected) {
         echo json_encode(array('ok' => false, 'error' => 'Unauthorized'));
         exit;
     }

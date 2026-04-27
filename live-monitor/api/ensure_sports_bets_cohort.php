@@ -1,12 +1,13 @@
 <?php
 /**
  * One-time: add lm_sports_bets.cohort and backfill from algorithm tag.
- * PHP 5.2 safe. Call after deploy: ensure_sports_bets_cohort.php?key=livetrader2026
+ * PHP 5.2 safe. Call after deploy: ensure_sports_bets_cohort.php?key=<ADMIN_API_KEY>
  */
 require_once dirname(__FILE__) . '/sports_db.php';
 
 $key = isset($_GET['key']) ? $_GET['key'] : '';
-if ($key !== 'livetrader2026') {
+$_admin_key = getenv('ADMIN_API_KEY');
+if ($_admin_key === false || $_admin_key === '' || $key !== $_admin_key) {
     echo json_encode(array('ok' => false, 'error' => 'unauthorized'));
     $sports_mysqli->close();
     exit;

@@ -12,7 +12,11 @@ require_once dirname(__FILE__) . '/tennis_elo_lib.php';
 $action = isset($_GET['action']) ? $_GET['action'] : 'today';
 
 function sports_picks_key_ok($k) {
-    return ($k === 'livetrader2026');
+    $expected = getenv('ADMIN_API_KEY');
+    if ($expected === false || $expected === '') {
+        return false; // Key not configured — deny all admin access
+    }
+    return ($k === $expected);
 }
 
 function sports_ca_book($key) {

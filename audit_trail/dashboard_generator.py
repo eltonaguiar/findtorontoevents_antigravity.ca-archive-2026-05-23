@@ -2268,17 +2268,20 @@ def _summarize_smart_picks_history():
     }
 
 
-def _safe_sqlite(db_path: Path, query: str):
-    """Run a SELECT query safely, return list of dicts."""
+def _safe_sqlite(db_path: Path, query: str, params: tuple = ()):
+    """Run a SELECT query safely, return list of dicts.
+
+    Always pass user-influenced values via *params* (parameterised query) —
+    never interpolate them directly into the query string.
+    """
     if not db_path.exists():
         log.debug("SQLite DB not found: %s", db_path)
         return []
     try:
-        conn = sqlite3.connect(str(db_path), timeout=10)
-        conn.row_factory = sqlite3.Row
-        rows = conn.execute(query).fetchall()
-        conn.close()
-        return [dict(r) for r in rows]
+        with sqlite3.connect(str(db_path), timeout=10) as conn:
+            conn.row_factory = sqlite3.Row
+            rows = conn.execute(query, params).fetchall()
+            return [dict(r) for r in rows]
     except Exception as e:
         log.warning("SQLite query failed on %s: %s", db_path, e)
         return []
@@ -8469,8 +8472,9 @@ def collect_audit_events(limit=50):
     # Source 1: audit_trail.db
     db_events = _safe_sqlite(
         ROOT / "data" / "audit_trail.db",
-        f"SELECT event_type, pick_id, symbol, payload, origin, timestamp "
-        f"FROM audit_events ORDER BY timestamp DESC LIMIT {limit}",
+        "SELECT event_type, pick_id, symbol, payload, origin, timestamp "
+        "FROM audit_events ORDER BY timestamp DESC LIMIT ?",
+        (limit,),
     )
     events.extend(db_events)
 
@@ -8525,8 +8529,9 @@ def collect_filter_log(limit=50):
     """Read recent filter log entries."""
     return _safe_sqlite(
         ROOT / "data" / "audit_trail.db",
-        f"SELECT filter_reason, symbol, direction, source_system, details, timestamp "
-        f"FROM filter_log ORDER BY timestamp DESC LIMIT {limit}",
+        "SELECT filter_reason, symbol, direction, source_system, details, timestamp "
+        "FROM filter_log ORDER BY timestamp DESC LIMIT ?",
+        (limit,),
     )
 
 

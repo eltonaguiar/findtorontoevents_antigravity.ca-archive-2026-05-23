@@ -9,7 +9,11 @@ require_once dirname(__FILE__) . '/odds_api_fetch.php';
 $action = isset($_GET['action']) ? $_GET['action'] : 'get';
 
 function sports_odds_key_ok($k) {
-    return ($k === 'livetrader2026');
+    $expected = getenv('ADMIN_API_KEY');
+    if ($expected === false || $expected === '') {
+        return false; // Key not configured — deny all admin access
+    }
+    return ($k === $expected);
 }
 
 /** The Odds API uses string team names; normalize if an object/array ever appears. PHP 5.2. */

@@ -27,8 +27,10 @@ def fetch_prices(symbols):
         print("yfinance not available, trying requests fallback")
 
     # Fallback for missing symbols: FMP API (server-side, no CORS issue)
+    # API key is read from the environment — never hardcode credentials in source.
+    fmp_api_key = os.getenv("FMP_API_KEY", "")
     missing = [s for s in symbols if s not in prices]
-    if missing:
+    if missing and fmp_api_key:
         try:
             import requests
             for i in range(0, len(missing), 5):
@@ -36,7 +38,7 @@ def fetch_prices(symbols):
                 for sym in batch:
                     try:
                         r = requests.get(
-                            f"https://financialmodelingprep.com/stable/profile?symbol={sym}&apikey=iF4K10WedJZINDhUWGXlGAiA57rn4sRD",
+                            f"https://financialmodelingprep.com/stable/profile?symbol={sym}&apikey={fmp_api_key}",
                             timeout=10
                         )
                         if r.status_code == 200:
