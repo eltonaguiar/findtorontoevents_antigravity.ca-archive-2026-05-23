@@ -244,9 +244,60 @@ def _data_staleness(active):
     return alerts
 
 
+_OPEN_STATUSES = {"OPEN", "PENDING", "", "ACTIVE"}
+
+
+def _open_pick_mark_to_market_pct(pick):
+    """Return live PnL for a truly-open pick.
+
+    Active rows in this repo are not fully normalized:
+    - some callers provide `unrealized_pnl_pct`
+    - dashboard_generator's active book commonly stores the live mark-to-market in
+      `pnl_pct` while status remains OPEN
+
+    Terminal rows must never contribute realized PnL to the daily-loss alert, but
+    open rows still need a fallback so the alert does not get silently disabled.
+    """
+    status = str(pick.get("status", "") or "").upper()
+    if status not in _OPEN_STATUSES:
+        return None
+
+    for key in ("unrealized_pnl_pct", "pnl_pct"):
+        raw = pick.get(key)
+        if raw in (None, ""):
+            continue
+        try:
+            return float(raw)
+        except (TypeError, ValueError):
+            continue
+    return 0.0
+
+
 def _daily_loss(active):
+    """Sum *unrealized* PnL across truly-open picks only.
+
+    2026-04-27 fix: previously the function used
+        ``p.get("unrealized_pnl_pct") or p.get("pnl_pct") or 0``
+    and counted every row passed in. When the caller's `active` list contained
+    rows whose status was already a terminal one (e.g. WON / LOST / TP_HIT) but
+    that hadn't yet been moved out of the active pool, the fallback picked up
+    each row's *realized* ``pnl_pct``, inflating the negative sum. A single bad
+    snapshot tripped a phantom CRITICAL HALT (-60.27% on n=271 vs reality
+    -7.66% on n=151). See data-dive in `docs/AUDIT_DASHBOARD_ASSET_CLASS_TWEAKS_2026_04_27.md`.
+
+    Now: filter terminal rows out first, then read the live mark-to-market from
+    ``unrealized_pnl_pct`` when present or from ``pnl_pct`` for still-open rows
+    that use the older active-book schema.
+    """
     alerts = []
-    total = sum(float(p.get("unrealized_pnl_pct") or p.get("pnl_pct") or 0) for p in active)
+    open_picks = []
+    total = 0.0
+    for pick in active:
+        pnl = _open_pick_mark_to_market_pct(pick)
+        if pnl is None:
+            continue
+        open_picks.append(pick)
+        total += pnl
     if total < -5:
         alerts.append(
             _alert(
@@ -255,7 +306,7 @@ def _daily_loss(active):
                 f"Unrealized portfolio PnL {total:+.1f}% -- daily loss limit approaching",
                 "HALT",
                 total_unrealized_pnl_pct=round(total, 2),
-                pick_count=len(active),
+                pick_count=len(open_picks),
             )
         )
     elif total < -3:
@@ -266,7 +317,7 @@ def _daily_loss(active):
                 f"Unrealized portfolio PnL {total:+.1f}% -- caution",
                 "REDUCE",
                 total_unrealized_pnl_pct=round(total, 2),
-                pick_count=len(active),
+                pick_count=len(open_picks),
             )
         )
     return alerts

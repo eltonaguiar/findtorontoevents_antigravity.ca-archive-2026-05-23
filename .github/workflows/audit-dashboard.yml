@@ -627,6 +627,7 @@ jobs:
               ftp = ftplib.FTP(host, timeout=30)
               ftp.login(user, pwd)
               ftp.cwd(SITE_ROOT)
+              # The live dashboard and all internal fetches resolve under /audit/.
               ensure_dir(ftp, "audit")
               ftp.cwd("audit")
 
@@ -635,13 +636,27 @@ jobs:
               ftp_upload(ftp, "audit_dashboard/dashboard_enhancements.js", f"/{SITE_ROOT}/audit", "dashboard_enhancements.js", label)
               ftp_upload(ftp, "audit_dashboard/funds.html", f"/{SITE_ROOT}/audit", "funds.html", label)
 
-              # Data folder
+              # Data folder — all *.json from audit_dashboard/data/ including large dashboard_data.json
               ensure_dir(ftp, "data")
               data_dir = Path("audit_dashboard/data")
               if data_dir.exists():
-                  for df in data_dir.glob("*.json"):
+                  for df in sorted(data_dir.glob("*.json"), key=lambda p: p.stat().st_size, reverse=True):
+                      # Large files (dashboard_data.json ~20MB) need longer timeout
+                      timeout_override = df.stat().st_size > 10_000_000
                       try:
-                          ftp_upload(ftp, str(df), f"/{SITE_ROOT}/audit/data", df.name, label)
+                          if timeout_override:
+                              # Re-create FTP with longer timeout for big files.
+                              ftp2 = ftplib.FTP(host, timeout=120)
+                              ftp2.login(user, pwd)
+                              ftp2.cwd(SITE_ROOT)
+                              ftp2.cwd("audit")
+                              ftp2.cwd("data")
+                              with open(str(df), "rb") as f:
+                                  ftp2.storbinary(f"STOR {df.name}", f)
+                              ftp2.quit()
+                              print(f"  [{label}] {df.name} ({df.stat().st_size}B) -> /{SITE_ROOT}/audit/data/ (120s timeout)")
+                          else:
+                              ftp_upload(ftp, str(df), f"/{SITE_ROOT}/audit/data", df.name, label)
                       except Exception as e:
                           print(f"  [{label}] Failed {df.name}: {e}")
 
@@ -696,10 +711,11 @@ jobs:
                   return "torontoevent.net: SKIPPED (no credentials)"
 
               # 2026-04-17 host-guard: this function uses ROOT-RELATIVE paths
-              # (/audit, /audit/data, /investments) which are only valid on a
-              # single-tenant host. If FTP_GODADDY_HOST ever resolves to a 50webs
-              # multi-site host, every file lands at FTP root and corrupts other
-              # sites' layouts. Refuse loudly instead of silently corrupting.
+              # (/audit_dashboard, /audit_dashboard/data, /investments) which are
+              # only valid on a single-tenant host. If FTP_GODADDY_HOST ever
+              # resolves to a 50webs multi-site host, every file lands at FTP root
+              # and corrupts other sites' layouts. Refuse loudly instead of
+              # silently corrupting.
               if "50webs" in host.lower() or "ejaguiar" in host.lower():
                   return f"torontoevent.net: REFUSED — host {host!r} is multi-tenant 50webs; root-relative deploy would corrupt other sites"
 
@@ -712,13 +728,23 @@ jobs:
               # Main dashboard
               ftp_upload(ftp, "audit_dashboard/index.html", "/audit", "index.html", label)
 
-              # Data folder
+              # Data folder — large files (>10MB) get 120s timeout
               ensure_dir(ftp, "data")
               data_dir = Path("audit_dashboard/data")
               if data_dir.exists():
-                  for df in data_dir.glob("*.json"):
+                  for df in sorted(data_dir.glob("*.json"), key=lambda p: p.stat().st_size, reverse=True):
                       try:
-                          ftp_upload(ftp, str(df), "/audit/data", df.name, label)
+                          if df.stat().st_size > 10_000_000:
+                              ftp2 = ftplib.FTP(host, timeout=120)
+                              ftp2.login(user, pwd)
+                              ftp2.cwd("audit")
+                              ftp2.cwd("data")
+                              with open(str(df), "rb") as f:
+                                  ftp2.storbinary(f"STOR {df.name}", f)
+                              ftp2.quit()
+                              print(f"  [{label}] {df.name} ({df.stat().st_size}B) -> /audit/data/ (120s timeout)")
+                          else:
+                              ftp_upload(ftp, str(df), "/audit/data", df.name, label)
                       except Exception as e:
                           print(f"  [{label}] Failed {df.name}: {e}")
 
@@ -774,13 +800,24 @@ jobs:
                   except Exception:
                       pass
 
-              # Data folder
+              # Data folder — large files (>10MB) get 120s timeout
               ensure_dir(ftp, "data")
               data_dir = Path("audit_dashboard/data")
               if data_dir.exists():
-                  for df in data_dir.glob("*.json"):
+                  for df in sorted(data_dir.glob("*.json"), key=lambda p: p.stat().st_size, reverse=True):
                       try:
-                          ftp_upload(ftp, str(df), f"/{SITE_ROOT}/audit/data", df.name, label)
+                          if df.stat().st_size > 10_000_000:
+                              ftp2 = ftplib.FTP(host, timeout=120)
+                              ftp2.login(user, pwd)
+                              ftp2.cwd(SITE_ROOT)
+                              ftp2.cwd("audit")
+                              ftp2.cwd("data")
+                              with open(str(df), "rb") as f:
+                                  ftp2.storbinary(f"STOR {df.name}", f)
+                              ftp2.quit()
+                              print(f"  [{label}] {df.name} ({df.stat().st_size}B) -> /{SITE_ROOT}/audit/data/ (120s timeout)")
+                          else:
+                              ftp_upload(ftp, str(df), f"/{SITE_ROOT}/audit/data", df.name, label)
                       except Exception as e:
                           print(f"  [{label}] Failed {df.name}: {e}")
 
