@@ -80,8 +80,17 @@ name: Unified Audit Dashboard
           - self-hosted
 
 concurrency:
-  group: dashboard-publish
-  cancel-in-progress: false  # queue new runs instead of cancelling — cancellation was preventing completion
+  # 2026-04-27: split concurrency by event type so push-triggered runs auto-supersede
+  # each other (eliminating the manual-cancellation toil observed across 7 days /
+  # 15 cancelled runs, all with cancellation_reason=eltonaguiar). Schedule path
+  # keeps queueing — that's what the original 2026-04-X comment was protecting.
+  # Push: when a fresh commit lands while an older push run is mid-flight, the
+  # older one is now killed automatically rather than via manual click. The
+  # [skip ci] guard at line 95 still prevents self-trigger storms from data
+  # commits, so the cron-kill cascade the previous comment warned about is
+  # already mitigated by an orthogonal mechanism.
+  group: dashboard-publish-${{ github.event_name == 'push' && 'push' || 'cron' }}
+  cancel-in-progress: ${{ github.event_name == 'push' }}
 
 permissions:
   contents: write
