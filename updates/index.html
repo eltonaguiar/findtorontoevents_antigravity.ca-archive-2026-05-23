@@ -118,6 +118,36 @@
 
   <div class="container" id="updatesContainer">
 
+    <!-- Update: April 27, 2026 - 4-Day What-If (Audit Picks) -->
+    <div class="update-entry" style="--dot-color: #22c55e;" data-tags="what-if,audit,high-conviction,hc-filter,asset-class,crypto,forex,etf,trading" data-category="trading" data-types="improvement,documentation">
+      <div class="update-date">Apr 27, 2026 &mdash; <strong style="color:#22c55e;">4-Day What-If Audit</strong>: Would following the last 4 days of picks have been profitable?</div>
+      <div class="update-badges">
+        <span class="badge badge-improvement">What-If Analysis</span>
+        <span class="badge badge-documentation">HC Filter Lessons</span>
+      </div>
+
+      <p style="color:#e0e0e0;font-size:0.92em;line-height:1.65">Ran a strict what-if for picks entered on <strong>2026-04-24 to 2026-04-27</strong> using the same audit payload and HIGH CONVICTION logic as the live dashboard. Result: <strong>all picks were not profitable</strong> over the window, while <strong>HC strict was profitable</strong> on a much smaller sample.</p>
+
+      <table style="width:100%;border-collapse:collapse;font-size:0.85em;margin-bottom:12px">
+        <thead><tr style="border-bottom:2px solid #334155;color:#94a3b8">
+          <th style="text-align:left;padding:6px 8px">Cohort (4-day aggregate)</th>
+          <th style="text-align:right;padding:6px 8px">Picks</th>
+          <th style="text-align:right;padding:6px 8px">Sum PnL %</th>
+          <th style="text-align:left;padding:6px 8px">Verdict</th>
+        </tr></thead>
+        <tbody style="color:#e0e0e0">
+          <tr style="border-bottom:1px solid #1e293b"><td style="padding:6px 8px">All picks</td><td style="text-align:right;padding:6px 8px">756</td><td style="text-align:right;padding:6px 8px;color:#ef4444">-45.0621%</td><td style="padding:6px 8px">Not profitable</td></tr>
+          <tr><td style="padding:6px 8px">HC strict</td><td style="text-align:right;padding:6px 8px">8</td><td style="text-align:right;padding:6px 8px;color:#22c55e">+19.4351%</td><td style="padding:6px 8px">Profitable</td></tr>
+        </tbody>
+      </table>
+
+      <p style="color:#d1d5db;font-size:0.88em;line-height:1.65">By asset class (all-picks view), only <strong>FOREX</strong> and <strong>ETF</strong> were positive, but on tiny samples (n=12 and n=5). Under HC strict, positive contribution came primarily from <strong>CRYPTO</strong> (n=7).</p>
+
+      <p style="color:#d1d5db;font-size:0.88em;line-height:1.65"><strong>Applied lesson:</strong> keep HC strict as default, add explicit sample-size confidence labels by asset class, and show rolling 4-day/7-day all-vs-HC deltas so over/under-filtering is visible early.</p>
+
+      <p style="color:#999;font-size:0.78em;margin:10px 0 0;border-top:1px solid #333;padding-top:8px;">Full report: <a href="2026-04-27-whatif-last-4-days-hc-filter-lessons.md" style="color:#06b6d4">2026-04-27-whatif-last-4-days-hc-filter-lessons.md</a>. Repro command: <code>node tools/audit_what_if_entry_day.js --dates 2026-04-24,2026-04-25,2026-04-26,2026-04-27</code>.</p>
+    </div>
+
     <!-- Update: April 27, 2026 04:18 UTC — Audit Dashboard RCA + Multi-Agent Investigation -->
     <div class="update-entry" style="--dot-color: #f59e0b;" data-tags="audit-dashboard,rca,multi-agent,playwright,grok-4,ftp-deploy,infinity-bug,hf-stats,workflow-resilience,fix" data-category="tools" data-types="fix,documentation">
       <div class="update-date">Apr 27, 2026 &mdash; 04:18 UTC &mdash; <strong style="color:#f59e0b;">Audit Dashboard Outage RCA</strong>: Multi-Agent Investigation + Grok-4 Second Opinion</div>
