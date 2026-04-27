@@ -1,65 +1,6 @@
 {
   "snapshots": [
     {
-      "timestamp": "2026-04-19T10:23:54.228977+00:00",
-      "total_active": 22,
-      "total_low_score_winners": 3,
-      "total_missed_pnl_pct": 3.65,
-      "score_threshold": 50,
-      "by_strategy": {
-        "kimi_signal_tracking": {
-          "count": 1,
-          "pnl": 2.89,
-          "avg_score": 0.0
-        },
-        "copy_trader_highscore": {
-          "count": 1,
-          "pnl": 0.6,
-          "avg_score": 0.0
-        },
-        "super_signals": {
-          "count": 1,
-          "pnl": 0.16,
-          "avg_score": 30.0
-        }
-      },
-      "top_picks": [
-        {
-          "symbol": "XRPUSDT",
-          "pnl": 2.89,
-          "score": 0,
-          "strategy": "ml_enhanced_XRPUSDT",
-          "source_system": "alpha_engine",
-          "family": "kimi_signal_tracking",
-          "direction": "LONG",
-          "boosted": false,
-          "original_score": null
-        },
-        {
-          "symbol": "ETHUSDT",
-          "pnl": 0.6,
-          "score": 0,
-          "strategy": "prediction_market_consensus",
-          "source_system": "alpha_engine",
-          "family": "copy_trader_highscore",
-          "direction": "LONG",
-          "boosted": false,
-          "original_score": null
-        },
-        {
-          "symbol": "WUSDT",
-          "pnl": 0.16,
-          "score": 30,
-          "strategy": "ml_enhanced_WUSDT",
-          "source_system": "alpha_engine",
-          "family": "super_signals",
-          "direction": "LONG",
-          "boosted": false,
-          "original_score": null
-        }
-      ]
-    },
-    {
       "timestamp": "2026-04-19T11:22:15.736923+00:00",
       "total_active": 23,
       "total_low_score_winners": 2,
@@ -20237,18 +20178,77 @@
           "original_score": null
         }
       ]
+    },
+    {
+      "timestamp": "2026-04-27T22:27:57.380934+00:00",
+      "total_active": 30,
+      "total_low_score_winners": 4,
+      "total_missed_pnl_pct": 1.37,
+      "score_threshold": 50,
+      "by_strategy": {
+        "rapid_fire": {
+          "count": 3,
+          "pnl": 1.15,
+          "avg_score": 27.3
+        },
+        "kimi_signal_tracking": {
+          "count": 1,
+          "pnl": 0.22,
+          "avg_score": 43.0
+        }
+      },
+      "top_picks": [
+        {
+          "symbol": "TIAUSDT",
+          "pnl": 0.89,
+          "score": 35,
+          "strategy": "super signal (strong) via ml_crypto_pred",
+          "source_system": "super_signals",
+          "family": "rapid_fire",
+          "direction": "LONG",
+          "boosted": false,
+          "original_score": null
+        },
+        {
+          "symbol": "NEARUSDT",
+          "pnl": 0.22,
+          "score": 43,
+          "strategy": "super signal (super) via chatgpt_combined",
+          "source_system": "super_signals",
+          "family": "kimi_signal_tracking",
+          "direction": "LONG",
+          "boosted": false,
+          "original_score": null
+        },
+        {
+          "symbol": "XRPUSDT",
+          "pnl": 0.18,
+          "score": 47,
+          "strategy": "drawdown_recovery_rsi_xrp",
+          "source_system": "battleground",
+          "family": "rapid_fire",
+          "direction": "LONG",
+          "boosted": false,
+          "original_score": 42.0
+        },
+        {
+          "symbol": "AAVEUSDT",
+          "pnl": 0.08,
+          "score": 0,
+          "strategy": "super signal (strong) via ml_crypto_pred",
+          "source_system": "ml_gatekeeper",
+          "family": "rapid_fire",
+          "direction": "LONG",
+          "boosted": false,
+          "original_score": null
+        }
+      ]
     }
   ],
-  "score_revision_recommendations": {
-    "rapid_fire": {
-      "current_avg_score": 43.3,
-      "recommended_boost": 11,
-      "reason": "3 winners, +5.9% PnL, avg score 43"
-    }
-  },
+  "score_revision_recommendations": {},
   "trend": {
-    "low_score_winners_delta": 0,
-    "missed_pnl_delta": 6.41,
-    "improving": false
+    "low_score_winners_delta": -4,
+    "missed_pnl_delta": -7.5,
+    "improving": true
   }
 }
