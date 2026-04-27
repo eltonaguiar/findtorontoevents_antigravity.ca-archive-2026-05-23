@@ -227,23 +227,23 @@ I searched the entire codebase for retrain-related code and found **activated re
 
 | Component | Status | Evidence |
 |-----------|--------|----------|
-| HC Filter (concept) | ✅ **Validated** | 75% WR on 8 HC passes vs 37.8% on 756 unfiltered |
-| FOREX strategies | ✅ **Working** | +2.43%, positive expectancy |
-| ETF strategies | ✅ **Promising** | 60% WR, positive return |
+| HC Filter (concept) | ✅ **Validated** | 75% WR on 8 HC passes (n=8) vs 37.8% on 756 unfiltered (n=756) |
+| FOREX strategies | ✅ **Working** | n=40, +2.43%, positive expectancy |
+| ETF strategies | ✅ **Promising** | n=10, 60% WR, positive return |
 | ML retraining infra | ✅ **Extensive** | 17+ mechanisms active across 15+ systems |
 | Walk-forward validation | ✅ **Active** | fwd_wr is the dominant predictive axis |
 
 ### 4.2 What Needs Fixing (Ranked by Impact)
 
-| Priority | Component | Issue | Estimated Impact |
-|----------|-----------|-------|-----------------|
-| **P0** | CRYPTO signal pipeline | Flood of low-quality picks (-32.10%) | Portfolio recovery |
-| **P0** | EQUITY strategy protocols | 0% WR — systematic flaw | Legitimacy of asset class |
-| **P1** | HC filter gate parameters | Apr 27 produced ZERO crypto passes | Missed 4 winning picks |
-| **P1** | Symbol-level gates | No per-symbol quality tracking | TAOUSDT -11.30% unblocked |
+| Priority | Component | Issue (n=) | Estimated Impact |
+|----------|-----------|------------|-----------------|
+| **P0** | CRYPTO signal pipeline | n=611, -32.10% — flood of low-quality picks | Portfolio recovery |
+| **P0** | EQUITY strategy protocols | n=11, 0% WR — systematic flaw | Legitimacy of asset class |
+| **P1** | HC filter gate parameters | n=136 on Apr 27, ZERO crypto passes | Missed 4 winning picks |
+| **P1** | Symbol-level gates | No per-symbol quality tracking | TAOUSDT n=62, -11.30% unblocked |
 | **P2** | Retrain state visibility | No centralized retrain dashboard | Operational blind spot |
-| **P2** | COMMODITY filter tuning | -6.58%, 43.6% WR | Marginal improvement |
-| **P3** | BOND supply pipeline | 0 active picks after 2 weeks | Long-term diversification |
+| **P2** | COMMODITY filter tuning | n=39, -6.58%, 43.6% WR | Marginal improvement |
+| **P3** | BOND supply pipeline | n=0 active picks after 2 weeks | Long-term diversification |
 
 ### 4.3 Recommendations
 
