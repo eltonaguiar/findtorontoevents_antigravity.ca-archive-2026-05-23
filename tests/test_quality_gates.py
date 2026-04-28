@@ -727,3 +727,37 @@ def test_smart_gate_forex_uses_forward_wr_alias_fields(monkeypatch) -> None:
 
     pick["forward_wr"] = 60
     assert passes_smart_gate(dict(pick)) is True
+
+
+def test_smart_score_hurst_regime_penalty_on_mismatch(monkeypatch) -> None:
+    pick = _base_pick(
+        strategy="mean_reversion_equity",
+        asset_class="EQUITY",
+        symbol="AAPL",
+        hurst_exponent=0.70,  # trending regime
+        source_system="alpha_engine",
+    )
+
+    monkeypatch.setenv("HURST_REGIME_PENALTY_ENABLED", "1")
+    penalized = calculate_smart_score(dict(pick))
+    monkeypatch.setenv("HURST_REGIME_PENALTY_ENABLED", "0")
+    baseline = calculate_smart_score(dict(pick))
+
+    assert penalized <= baseline - 5.9
+
+
+def test_smart_score_hurst_regime_no_penalty_when_compatible(monkeypatch) -> None:
+    pick = _base_pick(
+        strategy="trend_momentum_breakout",
+        asset_class="EQUITY",
+        symbol="MSFT",
+        hurst_exponent=0.70,  # trending regime fits trend strategy
+        source_system="alpha_engine",
+    )
+
+    monkeypatch.setenv("HURST_REGIME_PENALTY_ENABLED", "1")
+    with_penalty_flag = calculate_smart_score(dict(pick))
+    monkeypatch.setenv("HURST_REGIME_PENALTY_ENABLED", "0")
+    baseline = calculate_smart_score(dict(pick))
+
+    assert with_penalty_flag == baseline
