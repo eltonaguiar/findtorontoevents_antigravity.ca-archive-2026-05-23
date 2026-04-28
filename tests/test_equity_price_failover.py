@@ -346,3 +346,351 @@ def test_normalize_ticker_lowers_and_strips():
     assert epf._normalize_ticker("  aapl  ") == "AAPL"
     assert epf._normalize_ticker("") == ""
     assert epf._normalize_ticker(None) == ""
+
+
+# ---------------------------------------------------------------------------
+# BLOCKER 1 regression — Stooq non-US handling
+# ---------------------------------------------------------------------------
+def test_stooq_skips_non_us_amsterdam_listing(monkeypatch):
+    """ASML.AS is the Amsterdam listing — Stooq must NOT silently issue
+    `asml.as.us` and return wrong-ticker data."""
+    fired = {"http": False}
+
+    def trap(url, **kw):
+        fired["http"] = True
+        return "Symbol,Date,Time,Open,High,Low,Close,Volume\nASML.US,2026-04-28,16:00:00,1,2,1,1.5,100\n"
+
+    monkeypatch.setattr(epf, "_HTTP_GET_TEXT", trap)
+    out = epf._adapter_stooq_quote("ASML.AS")
+    assert out is None
+    assert fired["http"] is False, "Stooq must skip non-US tickers BEFORE making any HTTP call"
+
+
+def test_stooq_skips_non_us_hk_listing(monkeypatch):
+    """9988.HK (Alibaba HK listing) must skip Stooq."""
+    monkeypatch.setattr(epf, "_HTTP_GET_TEXT",
+                        lambda url, **kw: pytest.fail("HTTP must not be called"))
+    assert epf._adapter_stooq_quote("9988.HK") is None
+
+
+def test_stooq_skips_unknown_exchange_suffix(monkeypatch):
+    """An unrecognized suffix is treated as non-US — refuse to guess."""
+    monkeypatch.setattr(epf, "_HTTP_GET_TEXT",
+                        lambda url, **kw: pytest.fail("HTTP must not be called"))
+    assert epf._adapter_stooq_quote("FOO.XYZ") is None
+
+
+def test_stooq_handles_us_class_share_dot_to_hyphen(monkeypatch):
+    """BRK.B is a US class share — Stooq URL must hyphenate to brk-b.us."""
+    captured = {"url": None}
+
+    def capture(url, **kw):
+        captured["url"] = url
+        return ("Symbol,Date,Time,Open,High,Low,Close,Volume\n"
+                "BRK-B.US,2026-04-28,16:00:00,400,401,399,400.5,1000\n")
+
+    monkeypatch.setattr(epf, "_HTTP_GET_TEXT", capture)
+    out = epf._adapter_stooq_quote("BRK.B")
+    assert out is not None
+    assert out["price"] == 400.5
+    assert "brk-b.us" in captured["url"]
+
+
+def test_stooq_plain_us_ticker_still_works(monkeypatch):
+    """Regression check: plain AAPL must still resolve to aapl.us (untouched behavior)."""
+    captured = {"url": None}
+
+    def capture(url, **kw):
+        captured["url"] = url
+        return ("Symbol,Date,Time,Open,High,Low,Close,Volume\n"
+                "AAPL.US,2026-04-28,16:00:00,170,171,169,170.5,1000\n")
+
+    monkeypatch.setattr(epf, "_HTTP_GET_TEXT", capture)
+    out = epf._adapter_stooq_quote("AAPL")
+    assert out is not None
+    assert "aapl.us" in captured["url"]
+
+
+def test_stooq_symbol_helper_returns_none_for_non_us():
+    assert epf._stooq_symbol("ASML.AS") is None
+    assert epf._stooq_symbol("9988.HK") is None
+    assert epf._stooq_symbol("VOD.L") is None
+    assert epf._stooq_symbol("FOO.UNKNOWN") is None
+
+
+def test_stooq_symbol_helper_returns_us_form():
+    assert epf._stooq_symbol("AAPL") == "aapl.us"
+    assert epf._stooq_symbol("MSFT") == "msft.us"
+    assert epf._stooq_symbol("BRK.B") == "brk-b.us"
+
+
+# ---------------------------------------------------------------------------
+# BLOCKER 2 regression — FMP cache bypass / piggyback marketcap caching
+# ---------------------------------------------------------------------------
+def test_fmp_marketcap_uses_quote_cache_no_double_http(monkeypatch):
+    """fetch_quote(FMP) followed by fetch_market_cap(FMP) must NOT
+    issue two HTTP calls — the piggyback marketcap is cached on the
+    first call and re-used on the second.
+    """
+    monkeypatch.setenv("FMP_API_KEY", "k")
+    http_calls = {"n": 0}
+
+    def fmp_response(url, **kw):
+        http_calls["n"] += 1
+        return [{"price": 410.55, "volume": 1234567,
+                 "marketCap": 3_080_000_000_000.0}]
+
+    monkeypatch.setattr(epf, "_HTTP_GET_JSON", fmp_response)
+    # Force chain to be FMP-only so we don't get piggyback from another adapter
+    monkeypatch.setattr(epf, "_QUOTE_CHAIN", [epf._adapter_fmp_quote])
+    monkeypatch.setattr(epf, "_MARKETCAP_CHAIN", [epf._adapter_fmp_marketcap])
+
+    q = epf.fetch_quote("MSFT")
+    assert q["price"] == 410.55
+    # Second call: should reuse the side-channel marketcap cache, no new HTTP
+    mc = epf.fetch_market_cap("MSFT")
+    assert mc == 3_080_000_000_000.0
+    assert http_calls["n"] == 1, (
+        f"FMP must be called exactly once across fetch_quote + fetch_market_cap, "
+        f"got {http_calls['n']}"
+    )
+
+
+def test_fmp_marketcap_writes_piggyback_cache_with_source_tag(monkeypatch):
+    """The side-channel marketcap cache must record source='fmp_piggyback'
+    so a future fetch_market_cap call knows it can short-circuit."""
+    monkeypatch.setenv("FMP_API_KEY", "k")
+    monkeypatch.setattr(
+        epf, "_HTTP_GET_JSON",
+        lambda url, **kw: [{"price": 100.0, "volume": 1, "marketCap": 5e11}],
+    )
+    monkeypatch.setattr(epf, "_QUOTE_CHAIN", [epf._adapter_fmp_quote])
+
+    epf.fetch_quote("PIGGYBACK")
+    cached = epf._cache_read("PIGGYBACK", "marketcap")
+    assert cached is not None
+    assert cached["market_cap"] == 5e11
+    assert cached["source"] == "fmp_piggyback"
+
+
+def test_fetch_quote_does_not_persist_market_cap_in_quote_cache(monkeypatch):
+    """Quote cache must remain free of `_market_cap` (regression on existing behavior)."""
+    monkeypatch.setenv("FMP_API_KEY", "k")
+    monkeypatch.setattr(
+        epf, "_HTTP_GET_JSON",
+        lambda url, **kw: [{"price": 50.0, "volume": 1, "marketCap": 1e11}],
+    )
+    monkeypatch.setattr(epf, "_QUOTE_CHAIN", [epf._adapter_fmp_quote])
+    epf.fetch_quote("HHH")
+    quote_cache = epf._cache_read("HHH", "quote")
+    assert "_market_cap" not in quote_cache
+
+
+# ---------------------------------------------------------------------------
+# BLOCKER 3 regression — parallel batch fetch + circuit breaker
+# ---------------------------------------------------------------------------
+def test_fetch_quotes_batch_runs_in_parallel(monkeypatch):
+    """Parallel batch must complete faster than sequential by a clear margin."""
+    sleep_per_call = 0.05  # 50ms per ticker
+
+    def slow(t):
+        time.sleep(sleep_per_call)
+        return {"price": 1.0, "volume": 0, "asof": "x", "source": "slow"}
+
+    monkeypatch.setattr(epf, "_QUOTE_CHAIN", [slow])
+    tickers = [f"T{i}" for i in range(8)]
+    start = time.perf_counter()
+    out = epf.fetch_quotes_batch(tickers, use_cache=False, max_workers=8)
+    elapsed = time.perf_counter() - start
+    assert len(out) == 8
+    # Sequential would be ~8 * 50ms = 400ms; with 8 workers, expect <250ms.
+    # Allow generous slack for Windows ThreadPoolExecutor warmup.
+    sequential_time = sleep_per_call * len(tickers)
+    assert elapsed < sequential_time * 0.7, (
+        f"parallel fetch took {elapsed:.3f}s; sequential would be {sequential_time:.3f}s — "
+        f"expected <70% of sequential"
+    )
+
+
+def test_fetch_quotes_batch_returns_all_tickers(monkeypatch):
+    monkeypatch.setattr(
+        epf, "_QUOTE_CHAIN",
+        [lambda t: {"price": float(len(t)), "volume": 0, "asof": "x", "source": "stub"}],
+    )
+    out = epf.fetch_quotes_batch(["AAA", "BBBB", "CC"], use_cache=False)
+    assert set(out.keys()) == {"AAA", "BBBB", "CC"}
+    assert out["BBBB"]["price"] == 4.0
+
+
+def test_fetch_quotes_batch_circuit_breaker_aborts_on_consecutive_failures(monkeypatch):
+    """If N tickers in a row return None, the breaker must stop further fetches."""
+    fetch_count = {"n": 0}
+
+    def always_fail(t):
+        fetch_count["n"] += 1
+        return None
+
+    monkeypatch.setattr(epf, "_QUOTE_CHAIN", [always_fail])
+    tickers = [f"T{i}" for i in range(50)]
+    out = epf.fetch_quotes_batch(tickers, use_cache=False, max_workers=1,
+                                  failure_budget=5)
+    assert len(out) == 50
+    # All tickers reported as None
+    assert all(v is None for v in out.values())
+    # Breaker must trip before all 50 are tried — we expect well under 50 calls
+    assert fetch_count["n"] <= 12, (
+        f"circuit breaker should have aborted after ~5-8 failures, "
+        f"saw {fetch_count['n']} calls"
+    )
+
+
+def test_fetch_quotes_batch_circuit_breaker_disabled_when_budget_zero(monkeypatch):
+    """failure_budget=0 disables the breaker (used for debug / always-complete runs)."""
+    fetch_count = {"n": 0}
+
+    def always_fail(t):
+        fetch_count["n"] += 1
+        return None
+
+    monkeypatch.setattr(epf, "_QUOTE_CHAIN", [always_fail])
+    out = epf.fetch_quotes_batch([f"T{i}" for i in range(20)], use_cache=False,
+                                  max_workers=1, failure_budget=0)
+    assert fetch_count["n"] == 20
+    assert all(v is None for v in out.values())
+
+
+def test_fetch_quotes_batch_resets_failure_counter_on_success(monkeypatch):
+    """A success in the middle resets the consecutive-failure counter.
+
+    With budget=5, 4 fails (T0-T3) then a success at T4 must reset the
+    counter; subsequent fails must accumulate again from 0. Without the
+    reset, the breaker would trip too early on streaks broken by sporadic
+    successes.
+    """
+    results_map = {f"T{i}": None for i in range(20)}
+    results_map["T4"] = {"price": 1.0, "volume": 0, "asof": "x", "source": "ok"}
+
+    monkeypatch.setattr(epf, "_QUOTE_CHAIN", [lambda t: results_map.get(t)])
+    out = epf.fetch_quotes_batch(list(results_map.keys()), use_cache=False,
+                                  max_workers=1, failure_budget=5)
+    # T4 success means counter resets to 0; breaker can't trip until T9
+    assert out["T4"] is not None
+    # T0-T3 returned None (4 fails, under budget), T4 success, T5-T9 fails (breaker trips at T9)
+    # T0-T8 must have been called and returned correct results
+    for i in range(9):
+        if i == 4:
+            assert out[f"T{i}"] is not None, f"T{i} should be the success row"
+        else:
+            assert out[f"T{i}"] is None, f"T{i} should have been called (and returned None)"
+
+
+def test_fetch_market_caps_batch_runs_in_parallel(monkeypatch):
+    """Parallel marketcap batch must work the same way."""
+    monkeypatch.setattr(
+        epf, "_MARKETCAP_CHAIN",
+        [lambda t: float(len(t)) * 1e9],
+    )
+    out = epf.fetch_market_caps_batch(["AAA", "BBBB", "CC"], use_cache=False)
+    assert out == {"AAA": 3e9, "BBBB": 4e9, "CC": 2e9}
+
+
+# ---------------------------------------------------------------------------
+# BLOCKER 4 regression — EDGAR price decoupling (no recursion into full quote chain)
+# ---------------------------------------------------------------------------
+def test_edgar_marketcap_does_not_recurse_into_full_quote_chain(monkeypatch):
+    """When fetch_market_cap reaches EDGAR, EDGAR must NOT call fetch_quote()
+    (which walks all 7 quote sources). The minimal price fetch uses ONLY
+    Stooq + Finnhub directly.
+    """
+    fetch_quote_called = {"n": 0}
+
+    def trap_fetch_quote(*a, **kw):
+        fetch_quote_called["n"] += 1
+        return None
+
+    monkeypatch.setattr(epf, "fetch_quote", trap_fetch_quote)
+
+    # Stub the FundamentalsFetcher to return shares_outstanding
+    class _StubFundamentals:
+        def fetch(self, ticker, **kw):
+            class _Rec:
+                balance_sheet = {"shares_outstanding": 1e9}
+            return _Rec()
+
+    import alpha_engine.fundamentals_fetcher as ff
+    monkeypatch.setattr(ff, "FundamentalsFetcher", _StubFundamentals)
+
+    # Stub _adapter_stooq_quote to return a price (the minimal chain's first stop)
+    monkeypatch.setattr(
+        epf, "_adapter_stooq_quote",
+        lambda t: {"price": 50.0, "volume": 0, "asof": "x", "source": "stooq"},
+    )
+
+    mc = epf._adapter_edgar_marketcap("AAPL")
+    assert mc == 5e10  # 1e9 shares * $50
+    assert fetch_quote_called["n"] == 0, (
+        "EDGAR adapter must not recurse into the full quote chain; "
+        "it must use the minimal Stooq+Finnhub price fetch instead"
+    )
+
+
+def test_edgar_marketcap_accepts_explicit_price_kwarg(monkeypatch):
+    """When caller passes a known-good price, EDGAR uses it without fetching."""
+
+    class _StubFundamentals:
+        def fetch(self, ticker, **kw):
+            class _Rec:
+                balance_sheet = {"shares_outstanding": 2e9}
+            return _Rec()
+
+    import alpha_engine.fundamentals_fetcher as ff
+    monkeypatch.setattr(ff, "FundamentalsFetcher", _StubFundamentals)
+
+    # Trap any minimal-price fetch — it must NOT be called
+    def fail_minimal(t):
+        pytest.fail("minimal-price fetch must not run when explicit price provided")
+
+    monkeypatch.setattr(epf, "_edgar_minimal_price", fail_minimal)
+    mc = epf._adapter_edgar_marketcap("AAPL", price=100.0)
+    assert mc == 2e11  # 2e9 * $100
+
+
+def test_edgar_minimal_price_uses_only_stooq_and_finnhub(monkeypatch):
+    """The minimal-price chain must be exactly Stooq + Finnhub, in order."""
+    calls = []
+
+    def stooq(t):
+        calls.append("stooq")
+        return None
+
+    def finnhub(t):
+        calls.append("finnhub")
+        return {"price": 42.0, "volume": 0, "asof": "x", "source": "finnhub"}
+
+    monkeypatch.setattr(epf, "_adapter_stooq_quote", stooq)
+    monkeypatch.setattr(epf, "_adapter_finnhub_quote", finnhub)
+    p = epf._edgar_minimal_price("AAPL")
+    assert p == 42.0
+    assert calls == ["stooq", "finnhub"]
+
+
+def test_fetch_market_cap_passes_price_hint_to_edgar(monkeypatch):
+    """fetch_market_cap pre-fetches the EDGAR price hint and passes it
+    so EDGAR doesn't recompute it. Verifies the orchestrator side."""
+    edgar_received_price = {"value": "not-set"}
+
+    def fake_edgar(ticker, *, price=None):
+        edgar_received_price["value"] = price
+        if price is None:
+            return None
+        return float(price) * 1e9
+
+    monkeypatch.setattr(epf, "_adapter_edgar_marketcap", fake_edgar)
+    monkeypatch.setattr(epf, "_MARKETCAP_CHAIN", [fake_edgar])
+    monkeypatch.setattr(
+        epf, "_adapter_stooq_quote",
+        lambda t: {"price": 75.0, "volume": 0, "asof": "x", "source": "stooq"},
+    )
+    mc = epf.fetch_market_cap("AAPL", use_cache=False)
+    assert edgar_received_price["value"] == 75.0
+    assert mc == 75.0 * 1e9
