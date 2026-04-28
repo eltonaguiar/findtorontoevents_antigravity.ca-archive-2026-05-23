@@ -77,6 +77,16 @@ _RETIRED_STRATEGIES = frozenset({
     # canonical blocklist. 24 active picks were leaking through code paths
     # that only check is_blocked_strategy().
     "enhanced_ml_A_xgboost",
+    # 2026-04-28: TP/SL sensitivity deep dive (research/17) confirms these
+    # remain negative-EV even at optimal SL-tightening (V4_SL0.5). They are
+    # candidates for mutation/rehab, not live emission:
+    #   - volume_spike_breakout: PF 0.28 -> 0.55 (still <1)
+    #   - ml_enhanced_TRXUSDT_1d_B_lightgbm: PF 0.05 -> 0.09 (still <1)
+    #   - ml_enhanced_APEUSDT_1d_D_ensemble_stack: PF 0.15 -> 0.27 (still <1)
+    # Source: updates/long_term_value_project_2026-04-27/research/17_tpsl_sensitivity.md
+    "volume_spike_breakout",
+    "ml_enhanced_TRXUSDT_1d_B_lightgbm",
+    "ml_enhanced_APEUSDT_1d_D_ensemble_stack",
 })
 
 # Composite (system, strategy) pairs that are toxic only in a specific combo.

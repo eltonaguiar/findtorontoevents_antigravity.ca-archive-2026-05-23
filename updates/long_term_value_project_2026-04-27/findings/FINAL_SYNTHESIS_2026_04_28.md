@@ -39,6 +39,13 @@
 >     + injectable `skyrocket_provider`, default OFF.
 >   - Normalizes detector picks into active-pick shape and appends when enabled.
 >   - Regressions cover default-off and opt-in enabled flows.
+> - P3 low-edge deprecations landed:
+>   - Added to canonical retired blocklist (`alpha_engine/strategy_blocklist.py`):
+>     `volume_spike_breakout`, `ml_enhanced_TRXUSDT_1d_B_lightgbm`,
+>     `ml_enhanced_APEUSDT_1d_D_ensemble_stack`.
+>   - Evidence trail references TP/SL sensitivity report where all remain PF<1
+>     even under optimal SL-tightening.
+>   - Regression guard: `tests/test_strategy_blocklist_low_edge.py`.
 
 ---
 
