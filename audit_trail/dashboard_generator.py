@@ -3114,12 +3114,22 @@ _INDEX_FUTURES_ROOTS = {
     "6C",
     "6S",
 }
+# Meme-class routing respects the staged-rollout env flag introduced in
+# alpha_engine/asset_class.py (commit 8b554d10f2). Default ON keeps current
+# behavior (memes counted as CRYPTO); set ASSET_CLASS_MAP_MEME_TO_CRYPTO=0
+# to surface MEME as its own asset class on /audit. Per research/21:
+#   prior hardcode bypassed the alpha_engine env flag entirely.
+import os as _os
+_MEME_ROUTES_TO_CRYPTO = _os.environ.get(
+    "ASSET_CLASS_MAP_MEME_TO_CRYPTO", "1"
+).strip().lower() not in ("0", "false", "no", "off")
+
 _ASSET_CLASS_HINTS = {
     "crypto": "CRYPTO",
     "cryptocurrency": "CRYPTO",
     "coin": "CRYPTO",
     "token": "CRYPTO",
-    "meme": "CRYPTO",
+    "meme": "CRYPTO" if _MEME_ROUTES_TO_CRYPTO else "MEME",
     "forex": "FOREX",
     "fx": "FOREX",
     "currency": "FOREX",
