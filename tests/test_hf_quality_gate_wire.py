@@ -3,9 +3,23 @@
 PR: feat/wire-hf-quality-gate-2026-04-28
 Wire site: audit_trail/quality_gates.py::passes_smart_gate (after high_conviction_gate_passed)
 """
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 
 from audit_trail.quality_gates import passes_smart_gate
+
+
+def _safe_timestamp():
+    """Recent timestamp (fresh, no -35 stale penalty) at an hour outside
+    the PHASE1 dead-zone windows (08-11, 13-15, 16-21 UTC). Falls back to
+    "now" when no safe hour is reachable in the last 24h, since the
+    forward-bypass on the fixture clears the score floor regardless."""
+    now = datetime.now(timezone.utc)
+    # 22:00 UTC is the empirically-best window per the dead_zone_evening
+    # comment block in quality_gates.py.
+    candidate = now.replace(hour=22, minute=0, second=0, microsecond=0)
+    if candidate > now:
+        candidate -= timedelta(days=1)
+    return candidate.isoformat()
 
 
 def _pick(**overrides):
@@ -15,8 +29,17 @@ def _pick(**overrides):
         "status": "OPEN", "direction": "LONG",
         "entry_price": 100.0, "take_profit": 110.0, "stop_loss": 95.0,
         "score": 65, "trust_score": 6, "trust_label": "MODERATE",
-        "confidence": 0.88, "timestamp": datetime.now(timezone.utc).isoformat(),
+        "confidence": 0.88, "timestamp": _safe_timestamp(),
         "source_tier": "PROVEN",
+        # Avoid null_ml_solo_source -20 score penalty.
+        "ml_score": 0.72,
+        # Forward-bypass evidence (≥30 trades @ ≥55% WR) clears the smart-gate
+        # score floor regardless of penalty stacking, so these tests exercise
+        # the HF wire-up rather than the active-gate score path.
+        "forward_trades": 30,
+        "forward_wr": 0.55,
+        "strat_fwd_trades": 30,
+        "strat_fwd_wr": 0.55,
     }
     p.update(overrides)
     return p
