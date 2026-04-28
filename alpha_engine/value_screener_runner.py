@@ -59,6 +59,7 @@ DEFAULT_UNIVERSE: list[str] = [
 
 # Caller-injectable price provider (sandbox-safe — tests pass a stub).
 PriceProvider = Callable[[str], float | None]
+SkyrocketProvider = Callable[[], list[dict]]
 
 
 def fetch_market_caps_via_yfinance(tickers: list[str]) -> dict[str, float | None]:
@@ -251,6 +252,25 @@ def write_run_report(
     return report_path
 
 
+def normalize_skyrocket_pick(raw: dict) -> dict:
+    """Normalize skyrocket detector output into active-picks shape."""
+    pick = dict(raw)
+    pick["pick_type"] = pick.get("pick_type") or "swing"
+    pick["holding_horizon"] = pick.get("holding_horizon") or "1m"
+    pick["exit_mode"] = pick.get("exit_mode") or "tp_sl"
+    pick["category"] = pick.get("category") or "penny"
+    pick["asset_class"] = pick.get("asset_class") or "EQUITY"
+    pick["source_system"] = pick.get("source_system") or "skyrocket_detector"
+    pick["strategy"] = pick.get("strategy") or "skyrocket_detector"
+    pick["status"] = pick.get("status") or "ACTIVE"
+    extra = pick.get("extra")
+    if not isinstance(extra, dict):
+        extra = {}
+    extra["ueps_opt_in_source"] = "skyrocket_detector"
+    pick["extra"] = extra
+    return pick
+
+
 def run(
     universe: list[str] | None = None,
     *,
@@ -261,6 +281,8 @@ def run(
     dividends_fetcher: DividendHistoryFetcher | None = None,
     price_provider: PriceProvider | None = None,
     market_cap_provider: Callable[[list[str]], dict[str, float | None]] | None = None,
+    skyrocket_provider: SkyrocketProvider | None = None,
+    enable_skyrocket: bool = False,
     active_picks_path: Path = ACTIVE_PICKS_PATH,
     dry_run: bool = False,
 ) -> dict[str, int]:
@@ -301,13 +323,24 @@ def run(
     long_picks = [apply_consensus_penalty(p) for p in long_picks]
     short_picks = [apply_consensus_penalty(p) for p in short_picks]
 
+    skyrocket_picks: list[dict] = []
+    if enable_skyrocket:
+        if skyrocket_provider is None:
+            from alpha_engine.strategies.skyrocket_detector import scan as _scan_skyrocket
+            skyrocket_provider = lambda: _scan_skyrocket(save=False)
+        try:
+            skyrocket_picks = [normalize_skyrocket_pick(p) for p in (skyrocket_provider() or [])]
+        except Exception as e:
+            logger.warning("Skyrocket provider failed (non-fatal): %s", e)
+            skyrocket_picks = []
+
     if dry_run:
         logger.info("Dry run — not writing to %s", active_picks_path)
     else:
         existing_picks, full_obj = load_active_picks(active_picks_path)
-        ticker_set = {p["symbol"].upper() for p in long_picks + short_picks if p.get("symbol")}
+        ticker_set = {p["symbol"].upper() for p in long_picks + short_picks + skyrocket_picks if p.get("symbol")}
         cleaned = remove_existing_long_term_value_picks(existing_picks, ticker_set)
-        new_picks = cleaned + long_picks + short_picks
+        new_picks = cleaned + long_picks + short_picks + skyrocket_picks
         save_active_picks(new_picks, full_obj, active_picks_path)
         logger.info("Wrote %d picks to %s", len(new_picks), active_picks_path)
 
@@ -318,6 +351,7 @@ def run(
         "n_filtered_universe": len(inputs),
         "n_long_emitted": len(long_picks),
         "n_short_emitted": len(short_picks),
+        "n_skyrocket_emitted": len(skyrocket_picks),
     }
 
 

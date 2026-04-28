@@ -34,6 +34,11 @@
 >     metadata/scoring through production UEPS runner path.
 >   - Regressions: `tests/test_forward_validator_symbol_strategy_wire.py`,
 >     `tests/test_ueps_consensus_layer.py`, and updated `test_value_screener_runner.py`.
+> - P3 skyrocket opt-in wire landed:
+>   - `alpha_engine/value_screener_runner.py` supports `enable_skyrocket`
+>     + injectable `skyrocket_provider`, default OFF.
+>   - Normalizes detector picks into active-pick shape and appends when enabled.
+>   - Regressions cover default-off and opt-in enabled flows.
 
 ---
 

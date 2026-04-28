@@ -278,6 +278,7 @@ def test_run_returns_summary_dict(tmp_path):
     assert "n_filtered_universe" in summary
     assert "n_long_emitted" in summary
     assert "n_short_emitted" in summary
+    assert "n_skyrocket_emitted" in summary
 
 
 def test_run_with_distressed_universe_emits_short_picks(tmp_path):
@@ -293,3 +294,49 @@ def test_run_with_distressed_universe_emits_short_picks(tmp_path):
     )
     # Distressed company → SafetyGate fails → no LONG; should be picked as SHORT
     assert summary["n_long_emitted"] == 0
+
+
+def test_run_skyrocket_opt_in_default_off(tmp_path):
+    fetcher = _StubFundamentalsFetcher(healthy_tickers={"AAPL"})
+    summary = run(
+        universe=["AAPL"],
+        fundamentals_fetcher=fetcher,
+        earnings_fetcher=None,
+        dividends_fetcher=None,
+        price_provider=lambda t: 150.0,
+        market_cap_provider=lambda ts: {t: 1.5e12 for t in ts},
+        skyrocket_provider=lambda: [{"symbol": "SIDU"}],  # should be ignored while opt-in off
+        active_picks_path=tmp_path / "active.json",
+        enable_skyrocket=False,
+    )
+    assert summary["n_skyrocket_emitted"] == 0
+
+
+def test_run_skyrocket_opt_in_enabled(tmp_path):
+    fetcher = _StubFundamentalsFetcher(healthy_tickers={"AAPL"})
+    picks_path = tmp_path / "active_picks.json"
+    summary = run(
+        universe=["AAPL"],
+        fundamentals_fetcher=fetcher,
+        earnings_fetcher=None,
+        dividends_fetcher=None,
+        price_provider=lambda t: 150.0,
+        market_cap_provider=lambda ts: {t: 1.5e12 for t in ts},
+        active_picks_path=picks_path,
+        enable_skyrocket=True,
+        skyrocket_provider=lambda: [{
+            "symbol": "SIDU",
+            "strategy": "skyrocket_detector",
+            "source_system": "skyrocket_detector",
+            "entry_price": 2.01,
+            "take_profit": 2.81,
+            "stop_loss": 1.71,
+            "confidence": 0.8,
+            "direction": "LONG",
+        }],
+    )
+    assert summary["n_skyrocket_emitted"] == 1
+    picks, _ = load_active_picks(picks_path)
+    s = [p for p in picks if p.get("symbol") == "SIDU"]
+    assert len(s) == 1
+    assert s[0]["pick_type"] == "swing"
