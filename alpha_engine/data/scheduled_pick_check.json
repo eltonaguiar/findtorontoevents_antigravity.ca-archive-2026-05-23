@@ -1,66 +1,68 @@
 {
-  "checked_at": "2026-04-28T09:03:28+00:00",
+  "checked_at": "2026-04-28T10:04:04.881348+00:00",
   "edge_picks_found": [],
   "data_freshness": {
-    "okx_picks.json": {
-      "last_modified": "2026-04-28T09:02:30+00:00",
+    "okx_picks": {
+      "path": "copy_trader_intel/data/okx_picks.json",
+      "last_modified": "2026-04-28T10:03:02.141546+00:00",
       "age_minutes": 1.0,
       "stale": false
     },
-    "bybit_picks.json": {
-      "last_modified": "2026-04-28T09:02:30+00:00",
+    "bybit_picks": {
+      "path": "copy_trader_intel/data/bybit_picks.json",
+      "last_modified": "2026-04-28T10:03:02.117546+00:00",
       "age_minutes": 1.0,
       "stale": false
     },
-    "bitget_picks.json": {
-      "last_modified": "2026-04-25T06:31:32+00:00",
-      "age_minutes": 4471.9,
+    "bitget_picks": {
+      "path": "copy_trader_intel/data/bitget_picks.json",
+      "last_modified": "2026-04-25T06:31:32.710635+00:00",
+      "age_minutes": 4532.5,
       "stale": true
     },
-    "polymarket_picks.json": {
-      "last_modified": "2026-04-28T09:02:30+00:00",
+    "polymarket_picks": {
+      "path": "copy_trader_intel/data/polymarket_picks.json",
+      "last_modified": "2026-04-28T10:03:02.141546+00:00",
       "age_minutes": 1.0,
       "stale": false
     },
-    "highscore_active_picks.json": {
-      "last_modified": "2026-04-28T09:02:30+00:00",
+    "highscore_active_picks": {
+      "path": "copy_trader_intel/data/highscore_active_picks.json",
+      "last_modified": "2026-04-28T10:03:02.125546+00:00",
       "age_minutes": 1.0,
       "stale": false
     },
-    "polymarket_signals.json": {
-      "last_modified": "2026-04-28T09:02:29+00:00",
-      "age_minutes": 1.0,
+    "polymarket_signals": {
+      "path": "alpha_engine/data/polymarket_signals.json",
+      "last_modified": "2026-04-28T10:03:01.285546+00:00",
+      "age_minutes": 1.1,
       "stale": false
     },
-    "kalshi_signals.json": {
-      "last_modified": "2026-04-28T09:02:29+00:00",
-      "age_minutes": 1.0,
+    "kalshi_signals": {
+      "path": "alpha_engine/data/kalshi_signals.json",
+      "last_modified": "2026-04-28T10:03:01.277545+00:00",
+      "age_minutes": 1.1,
       "stale": false
     },
-    "prediction_market_whales.json": {
-      "last_modified": "2026-04-28T09:02:29+00:00",
-      "age_minutes": 1.0,
+    "prediction_market_whales": {
+      "path": "alpha_engine/data/prediction_market_whales.json",
+      "last_modified": "2026-04-28T10:03:01.293545+00:00",
+      "age_minutes": 1.1,
       "stale": false
     }
   },
-  "active_picks_scanned": 29,
-  "rejection_reasons": {
-    "confidence_danger_zone_gte_090": [
-      "BTCUSDT(polymarket_signals,conf=0.90)",
-      "NEARUSDT(super_signals,conf=0.99)",
-      "LTCUSDT(super_signals,conf=0.99)",
-      "LINKUSDT(super_signals,conf=0.99)",
-      "ALGOUSDT(super_signals,conf=0.91)",
-      "ADAUSDT(super_signals,conf=0.92)",
-      "GOOGL(alpha_engine,conf=0.95)"
-    ],
-    "blocked_source_alpha_engine_long": ["BNBUSDT", "DOGEUSDT", "AVAXUSDT", "SOLUSDT", "GOOGL"],
-    "blocked_source_battleground": ["XRPUSDT", "ETHUSDT"],
-    "blocked_source_tsmom_strategy": ["ORCAUSDT", "ZBTUSDT", "LUNCUSDT", "PENGUUSDT", "PEPEUSDT"],
-    "no_fear_greed_strategy_active": true,
-    "no_claude_gainer_st_long_active": true,
-    "no_dna_winner_short_active": true
-  },
   "recommendation": "STALE_DATA",
-  "notes": "0 Tier A (fear_greed) and 0 Tier B (claude_gainer_st/dna_winner) picks found. All 29 active picks rejected: 7 in confidence danger zone >=0.90, 5 from blocked alpha_engine, 2 from battleground, 5 from tsmom_strategy, remainder no edge match. bitget_picks.json stale ~74.5h (last updated 2026-04-25)."
+  "notes": {
+    "total_active_picks": 34,
+    "bitget_stale_reason": "bitget_picks.json is 3+ days old (2026-04-25)",
+    "confidence_filtered": [
+      "BTCUSDT LONG src=polymarket_signals conf=0.903",
+      "ALGOUSDT LONG src=super_signals conf=0.912",
+      "NEARUSDT LONG src=super_signals conf=0.99",
+      "ADAUSDT LONG src=super_signals conf=0.99",
+      "LTCUSDT LONG src=super_signals conf=0.99",
+      "LINKUSDT LONG src=super_signals conf=0.99",
+      "GOOGL SHORT src=alpha_engine conf=0.95"
+    ]
+  }
 }
