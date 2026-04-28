@@ -280,6 +280,18 @@ def test_template_has_thin_sample_badge_for_fwd_columns():
     assert "&#9888; n&lt;30" in template
 
 
+def test_template_surfaces_buried_tier2_strategies_in_goal_banner():
+    """Major-goal banner should call out high-edge strategies previously buried."""
+    template = (ROOT / "audit_dashboard" / "template.html").read_text(
+        encoding="utf-8", errors="replace"
+    )
+    assert "Buried Tier-2 candidates" in template
+    assert "signal_validation" in template
+    assert "mega_mutation" in template
+    assert "rl_agent" in template
+    assert "claude_gainer" in template
+
+
 def test_template_substitution_lands_in_mount_point(tmp_path, monkeypatch):
     """build_html() with one LTV pick: rendered ticker shows up inside
     the #ueps-section-mount div in the output index.html."""
