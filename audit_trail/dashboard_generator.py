@@ -8905,6 +8905,199 @@ def _compute_hf_decay_watchlist(bt_vs_fwd_rows: list, limit: int = 10) -> dict:
     }
 
 
+# ── Tier-2 Hero Card promotion ──
+# Surfaces 4 buried-but-high-edge strategies (signal_validation, mega_mutation,
+# rl_agent, claude_gainer) as DOM hero cards above the alphabetical systems
+# grid on /audit. Honest tier classification per docs/PERFORMANCE_CHARTER.md
+# §2 — strategies that clear the (PF >= 1.5, WR >= 50, MDD <= 20, n >= 100)
+# floor get a "Tier 2" badge; those that don't get the actual classification
+# (Tier 3 / Building / Below Tier 3) and a `flag` reason. Reference:
+# updates/long_term_value_project_2026-04-27/research/13_goldmine_audit.md
+# (research found these 4 in the alphabetical grid; recompute confirms only
+# signal_validation actually meets all 4 thresholds as of 2026-04-28).
+
+_TIER2_PROMOTION_TARGETS = (
+    "signal_validation",
+    "mega_mutation",
+    "rl_agent",
+    "claude_gainer",
+)
+
+
+def _classify_tier(wr_pct, pf, max_dd_pct, n) -> tuple[str, str]:
+    """Return (tier_label, reason) per PERFORMANCE_CHARTER.md §2.
+
+    Tier 1: PF >= 2.0, WR >= 55, MDD <= 10, n >= 200
+    Tier 2: PF >= 1.5, WR >= 50, MDD <= 20, n >= 100
+    Tier 3: PF >= 1.2, WR >= 45, MDD <= 25, n >= 100
+    Below n>=100 floor: "Building"
+    Else: "Below Tier 3"
+    """
+    n = int(n or 0)
+    wr = _float(wr_pct)
+    pf_v = _float(pf)
+    dd = _float(max_dd_pct)
+    if n < 100:
+        return "Building", f"n={n} below 100-pick floor (CHARTER s10)"
+    if pf_v >= 2.0 and wr >= 55 and dd <= 10 and n >= 200:
+        return "Tier 1", "clears Renaissance-grade thresholds"
+    if pf_v >= 1.5 and wr >= 50 and dd <= 20:
+        return "Tier 2", "clears institutional sized-up floor"
+    if pf_v >= 1.2 and wr >= 45 and dd <= 25:
+        return "Tier 3", "paper-trading floor"
+    failed = []
+    if pf_v < 1.5:
+        failed.append(f"PF={pf_v:.2f}<1.5")
+    if wr < 50:
+        failed.append(f"WR={wr:.1f}%<50")
+    if dd > 20:
+        failed.append(f"MDD={dd:.1f}%>20")
+    return "Below Tier 3", "; ".join(failed) if failed else "below thresholds"
+
+
+def _strategy_recent_picks(closed_picks: list, system_name: str, limit: int = 3) -> list:
+    """Return the most-recent `limit` resolved picks for a system, newest first."""
+    if not closed_picks:
+        return []
+    rows = []
+    for p in closed_picks:
+        if (p.get("source_system") or "") != system_name:
+            continue
+        status = (p.get("status") or "").lower()
+        if status not in ("win", "loss", "tp", "sl", "closed", "filled"):
+            # Allow any non-active status that has a real pnl_pct
+            if p.get("pnl_pct") in (None, 0, "0", 0.0):
+                continue
+        rows.append(p)
+    # Sort by closed_at / timestamp, newest first
+    def _ts_key(pick):
+        return (
+            pick.get("closed_at")
+            or pick.get("timestamp")
+            or pick.get("entry_time")
+            or ""
+        )
+    rows.sort(key=_ts_key, reverse=True)
+    out = []
+    for p in rows[:limit]:
+        pnl = _float(p.get("pnl_pct"))
+        out.append({
+            "symbol": (p.get("symbol") or "").upper(),
+            "direction": (p.get("direction") or "").upper(),
+            "pnl_pct": round(pnl, 2),
+            "outcome": "WIN" if pnl > 0 else ("LOSS" if pnl < 0 else "FLAT"),
+            "closed_at": p.get("closed_at") or p.get("timestamp"),
+        })
+    return out
+
+
+def _strategy_pnl_sparkline(
+    closed_picks: list, system_name: str, days: int = 90, max_points: int = 30
+) -> list:
+    """Return cumulative-PnL-percent series for `system_name` over the last
+    `days` days, downsampled to roughly `max_points` points for sparkline use.
+    """
+    if not closed_picks:
+        return []
+    cutoff_iso = (datetime.now(timezone.utc) - timedelta(days=days)).isoformat()
+    series = []
+    for p in closed_picks:
+        if (p.get("source_system") or "") != system_name:
+            continue
+        ts = (
+            p.get("closed_at") or p.get("timestamp") or p.get("entry_time") or ""
+        )
+        if not ts or ts < cutoff_iso[:10]:
+            continue
+        pnl = _float(p.get("pnl_pct"))
+        if pnl == 0:
+            continue
+        series.append((ts, pnl))
+    if not series:
+        return []
+    series.sort(key=lambda x: x[0])
+    # Build cumulative
+    cum = 0.0
+    cum_series = []
+    for _, v in series:
+        cum += v
+        cum_series.append(round(cum, 2))
+    # Downsample
+    if len(cum_series) <= max_points:
+        return cum_series
+    step = max(1, len(cum_series) // max_points)
+    return cum_series[::step][:max_points]
+
+
+def _compute_tier2_proven_strategies(systems: list, closed_picks: list) -> dict:
+    """Surface buried Tier-2 candidates as hero-card data for /audit.
+
+    Looks up the 4 promotion targets in `systems`, recomputes per-CHARTER
+    tier classification, and packages each card with sparkline + recent picks.
+    Returns a dict consumed by template.html `renderTier2Heroes()`.
+
+    NOT FINANCIAL ADVICE — promotional surface for research-grade strategies.
+    """
+    sys_by_name = {s.get("name"): s for s in (systems or [])}
+    cards = []
+    flagged = []
+    for target in _TIER2_PROMOTION_TARGETS:
+        s = sys_by_name.get(target)
+        if not s:
+            flagged.append({"name": target, "reason": "not in systems[] feed"})
+            continue
+        n_resolved = int(s.get("resolved_picks", 0) or 0)
+        wr = _float(s.get("win_rate"))
+        pf = _float(s.get("profit_factor"))
+        mdd = _float(s.get("max_drawdown"))
+        tier_label, tier_reason = _classify_tier(wr, pf, mdd, n_resolved)
+        is_strict_tier2 = (tier_label == "Tier 2")
+        # Thin-sample badge per CHARTER §10
+        thin_sample = n_resolved < 200
+        recent = _strategy_recent_picks(closed_picks, target, limit=3)
+        sparkline = _strategy_pnl_sparkline(closed_picks, target, days=90)
+        # Asset class tags (set in collect_system_stats already, normalised to list)
+        asset_classes = list(s.get("asset_classes") or [])
+        if not is_strict_tier2:
+            flagged.append({
+                "name": target,
+                "reason": f"{tier_label}: {tier_reason}",
+                "n": n_resolved,
+                "wr_pct": wr,
+                "profit_factor": pf,
+                "max_drawdown": mdd,
+            })
+        cards.append({
+            "name": target,
+            "tier": tier_label,
+            "tier_reason": tier_reason,
+            "is_strict_tier2": is_strict_tier2,
+            "thin_sample": thin_sample,
+            "n": n_resolved,
+            "n_closed": int(s.get("closed_picks", 0) or 0),
+            "wins": int(s.get("wins", 0) or 0),
+            "losses": int(s.get("losses", 0) or 0),
+            "wr_pct": round(wr, 1),
+            "profit_factor": round(pf, 2),
+            "max_drawdown": round(mdd, 2),
+            "expectancy_pct": round(_float(s.get("expectancy")), 2),
+            "total_pnl_pct": round(_float(s.get("total_pnl_pct")), 2),
+            "asset_classes": asset_classes,
+            "last_signal_at": s.get("last_signal_at"),
+            "status": s.get("status"),
+            "recent_picks": recent,
+            "pnl_sparkline_90d": sparkline,
+        })
+    return {
+        "cards": cards,
+        "flagged_dropouts": flagged,
+        "promotion_targets": list(_TIER2_PROMOTION_TARGETS),
+        "charter_ref": "docs/PERFORMANCE_CHARTER.md §2",
+        "research_ref": "updates/long_term_value_project_2026-04-27/research/13_goldmine_audit.md",
+        "disclaimer": "NOT FINANCIAL ADVICE — research surface only.",
+    }
+
+
 def collect_strategy_leaderboard(active, closed):
     """Build a per-strategy leaderboard combining backtest + forward metrics."""
     strats = {}
@@ -10968,6 +11161,20 @@ def generate():
     filter_events = collect_filter_log(50)
     bt_vs_fwd = collect_backtest_vs_forward()
     hf_decay_watchlist = _compute_hf_decay_watchlist(bt_vs_fwd)
+    # Tier-2 hero-card promotion surface — surfaces 4 buried-but-high-edge
+    # strategies (signal_validation, mega_mutation, rl_agent, claude_gainer)
+    # as hero cards above the alphabetical /audit systems grid.
+    # See `_compute_tier2_proven_strategies` for honest CHARTER §2 tiering.
+    try:
+        tier2_proven_strategies = _compute_tier2_proven_strategies(systems, closed)
+    except Exception as _t2_exc:
+        log.warning("  Tier-2 hero card computation failed (non-fatal): %s", _t2_exc)
+        tier2_proven_strategies = {
+            "cards": [],
+            "flagged_dropouts": [],
+            "promotion_targets": list(_TIER2_PROMOTION_TARGETS),
+            "error": str(_t2_exc),
+        }
     bundles = collect_bundles()
     leaderboard = collect_strategy_leaderboard(active, closed)
     consensus = collect_consensus_analysis(active, closed)
@@ -12674,6 +12881,7 @@ def generate():
         },
         "backtest_vs_forward": bt_vs_fwd,
         "hf_decay_watchlist": hf_decay_watchlist,
+        "tier2_proven_strategies": tier2_proven_strategies,
 
         # ── HF-Grade Statistical Toolbox ──
         "hf_stats": _hf_stats_summary(),
