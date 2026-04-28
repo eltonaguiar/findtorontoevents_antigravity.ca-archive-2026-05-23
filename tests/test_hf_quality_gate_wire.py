@@ -31,9 +31,13 @@ def test_hf_off_baseline_unchanged(monkeypatch):
 
 
 def test_hf_off_passes_pick_hf_would_reject(monkeypatch):
-    """Smart-gate-passing pick in CRYPTO dead-band [0.60,0.70) must still pass when HF is off."""
+    """Smart-gate-passing pick in CRYPTO dead-band [0.60,0.70) must still pass when HF is off.
+
+    score=80 keeps the pick above the floor after the post-#475 penalty stack
+    (conf_below_avg + long_deadzone_combo on confidence=0.65 trims ~15 pts).
+    """
     monkeypatch.delenv("HF_QUALITY_GATE_ENABLED", raising=False)
-    assert passes_smart_gate(_pick(confidence=0.65, score=70)) is True
+    assert passes_smart_gate(_pick(confidence=0.65, score=80)) is True
 
 
 def test_hf_on_baseline_pick_passes(monkeypatch):
@@ -45,7 +49,7 @@ def test_hf_on_baseline_pick_passes(monkeypatch):
 
 def test_hf_on_tightens_dead_band(monkeypatch):
     monkeypatch.setenv("HF_QUALITY_GATE_ENABLED", "1")
-    p = _pick(confidence=0.65, score=70)
+    p = _pick(confidence=0.65, score=80)
     assert passes_smart_gate(p) is False
     assert "dead band" in p.get("_hf_quality_gate_reason", "")
 
