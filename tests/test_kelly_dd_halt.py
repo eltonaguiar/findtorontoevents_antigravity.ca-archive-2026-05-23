@@ -64,3 +64,82 @@ def test_hyro_overlay_can_reject_on_daily_soft_stop(monkeypatch):
     assert size == 0.0
     assert "hyro_reject_reasons" in p
 
+
+# ---------------------------------------------------------------------------
+# Wave 2 safety: graceful degradation under bad env / failed Hyro overlay.
+# ---------------------------------------------------------------------------
+
+def test_hyro_overlay_falls_back_to_legacy_size_on_import_failure(monkeypatch):
+    """If the Hyro overlay module fails to import, sizing must fall back to the
+    legacy Kelly size — not crash, not silently zero out, not annotate the pick
+    with Hyro fields.
+
+    Implementation note: `_apply_hyro_risk_sizer` lazily imports
+    `tools.hyrotrader_risk_sizer.size_pick` inside a try/except, so we simulate
+    a broken module by injecting a sentinel into `sys.modules` that raises on
+    attribute access — `from X import size_pick` then re-raises ImportError.
+    """
+    import sys
+
+    monkeypatch.setenv("HYRO_RISK_SIZER_ENABLED", "1")
+    monkeypatch.setenv("HYRO_TARGET_RISK_PCT", "0.25")
+    monkeypatch.setenv("HYRO_TODAY_PNL_PCT", "0.0")
+
+    class _BoomModule:
+        def __getattr__(self, name):
+            raise ImportError(f"synthetic import block for {name}")
+
+    monkeypatch.setitem(sys.modules, "tools.hyrotrader_risk_sizer", _BoomModule())
+
+    p = _pick(0.10)
+    p["direction"] = "LONG"
+    p["risk_reward"] = 2.5
+    size = compute_position_size(p, _stats(), active_picks=[], portfolio_value=10000)
+
+    assert size > 0, "should fall back to legacy Kelly size, not zero out"
+    assert "hyro_size_usd" not in p, "no Hyro annotations when overlay unavailable"
+    assert "hyro_reject_reasons" not in p
+
+
+def test_invalid_kelly_dd_halt_max_env_falls_back_to_default(monkeypatch):
+    """Garbage `KELLY_DD_HALT_MAX` (e.g. 'abc') must not crash sizing — the
+    parser falls back to the documented default (0.30) and a 35% drawdown
+    still triggers the halt.
+    """
+    monkeypatch.setenv("KELLY_DD_HALT_ENABLED", "1")
+    monkeypatch.setenv("KELLY_DD_HALT_MAX", "abc")
+    p = _pick(0.35)  # above the default 0.30 threshold
+    size = compute_position_size(p, _stats(), active_picks=[], portfolio_value=10000)
+    assert size == 0.0
+    assert p.get("dd_halt_triggered") is True
+
+
+def test_empty_kelly_dd_halt_max_env_falls_back_to_default(monkeypatch):
+    """Empty-string `KELLY_DD_HALT_MAX` must not crash; default 0.30 applies.
+
+    A 0.10 drawdown is below 0.30, so the halt should NOT fire and we should
+    receive a normal Kelly-sized position.
+    """
+    monkeypatch.setenv("KELLY_DD_HALT_ENABLED", "1")
+    monkeypatch.setenv("KELLY_DD_HALT_MAX", "")
+    p = _pick(0.10)
+    size = compute_position_size(p, _stats(), active_picks=[], portfolio_value=10000)
+    assert size >= 50.0
+    assert "dd_halt_triggered" not in p
+
+
+def test_negative_kelly_dd_halt_max_env_clamps_safely(monkeypatch):
+    """Negative `KELLY_DD_HALT_MAX` must not crash and must be clamped to a
+    safe positive value (the parser clamps to [0.01, 0.95]).
+
+    With the threshold clamped to ~0.01, even a tiny 0.05 drawdown should
+    trigger the halt — proving the clamp is active rather than ignoring the
+    negative value entirely.
+    """
+    monkeypatch.setenv("KELLY_DD_HALT_ENABLED", "1")
+    monkeypatch.setenv("KELLY_DD_HALT_MAX", "-1.0")
+    p = _pick(0.05)
+    size = compute_position_size(p, _stats(), active_picks=[], portfolio_value=10000)
+    assert size == 0.0
+    assert p.get("dd_halt_triggered") is True
+
