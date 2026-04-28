@@ -1,10 +1,13 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
-"""Tests for outcome_resolver v2 (asset-class-gated + bar-replay).
+"""Tests for outcome_resolver v2.1 (asset-class-gated + bar-replay).
 
-These tests pin the v2 fix landing in PR `fix/non-crypto-resolver-bar-replay-2026-04-28`:
-  * Per-asset-class WIN threshold (5bp non-crypto, 0.1bp crypto)
+These tests pin the v2 fix originally landed in
+``fix/non-crypto-resolver-bar-replay-2026-04-28`` plus the v2.1 deltas in
+``fix/outcome-resolver-bar-replay-2026-04-28``:
+  * Per-asset-class WIN threshold (10bp non-crypto [v2.1], 0.1bp crypto)
   * Bar-replay TP/SL detection that mirrors forward_validator's day_high/day_low
+  * Gap-OPEN fill detection (v2.1) and time-stop after N bars (v2.1)
   * No live-spot close when TP/SL was not touched in the OHLC window
   * resolver_version="v2" + _legacy_* preservation
 
@@ -31,11 +34,12 @@ class TestPerAssetClassThreshold(unittest.TestCase):
     def test_crypto_keeps_tight_threshold(self):
         self.assertEqual(orv._win_threshold_for("CRYPTO"), 0.00001)
 
-    def test_non_crypto_classes_use_5bp_floor(self):
+    def test_non_crypto_classes_use_10bp_floor(self):
+        # v2.1 (2026-04-28): bumped from 5bp -> 10bp per Charter §6 directive.
         for cls in ("EQUITY", "ETF", "FOREX", "COMMODITY", "BOND", "FUTURES"):
             self.assertEqual(
-                orv._win_threshold_for(cls), 0.0005,
-                f"{cls} expected 5bp WIN floor",
+                orv._win_threshold_for(cls), 0.001,
+                f"{cls} expected 10bp WIN floor",
             )
 
     def test_unknown_class_falls_back_to_default(self):
@@ -47,7 +51,7 @@ class TestPerAssetClassThreshold(unittest.TestCase):
                          orv.PNL_WIN_THRESHOLD_DEFAULT)
 
     def test_loss_threshold_mirrors_win(self):
-        self.assertEqual(orv._loss_threshold_for("FOREX"), -0.0005)
+        self.assertEqual(orv._loss_threshold_for("FOREX"), -0.001)
         self.assertEqual(orv._loss_threshold_for("CRYPTO"), -0.00001)
 
     def test_aliases_are_normalized(self):
@@ -75,7 +79,7 @@ class TestClassifyOutcomeAssetClassGated(unittest.TestCase):
     """classify_outcome must use the per-class threshold when asset_class is set."""
 
     def test_non_crypto_3bp_is_flat_not_won(self):
-        # 0.0003 = 3bp = below the 5bp non-crypto floor -> FLAT, not WON.
+        # 0.0003 = 3bp = below the 10bp non-crypto floor -> FLAT, not WON.
         self.assertEqual(
             orv.classify_outcome(0.0003, asset_class="FOREX"), "FLAT",
         )
@@ -305,19 +309,25 @@ class TestResolveSinglePickV2(unittest.TestCase):
 
 
 class TestNoiseFilterRegression(unittest.TestCase):
-    """Pin the audit's noise criterion: |pnl| < 5bp on non-crypto -> FLAT, not WON."""
+    """Pin the audit's noise criterion: |pnl| < 10bp on non-crypto -> FLAT, not WON."""
 
     def test_3bp_forex_win_now_flat(self):
         # Reproduces the audit's 'FOREX 253/400 noise wins' pattern: a tiny
-        # positive pnl that under v1 was labeled WON.
+        # positive pnl that under v1 was labeled WON. v2.1: 10bp floor.
         self.assertEqual(orv.classify_outcome(0.0003, asset_class="FOREX"), "FLAT")
 
     def test_3bp_commodity_loss_now_flat(self):
         self.assertEqual(orv.classify_outcome(-0.0003, asset_class="COMMODITY"), "FLAT")
 
-    def test_6bp_forex_win_still_counts(self):
-        # Just above the floor — should remain WON.
-        self.assertEqual(orv.classify_outcome(0.0006, asset_class="FOREX"), "WON")
+    def test_6bp_forex_win_now_flat_under_10bp_floor(self):
+        # v2.1 (2026-04-28): 6bp is below the new 10bp floor -> FLAT.
+        # Under v2 (5bp floor) this would have been WON. Pinning the v2.1
+        # behavior so a future regression to 5bp would fail this test.
+        self.assertEqual(orv.classify_outcome(0.0006, asset_class="FOREX"), "FLAT")
+
+    def test_15bp_forex_win_still_counts(self):
+        # Just above the new 10bp floor — should remain WON.
+        self.assertEqual(orv.classify_outcome(0.0015, asset_class="FOREX"), "WON")
 
     def test_50bp_loss_classifies_as_lost(self):
         self.assertEqual(orv.classify_outcome(-0.005, asset_class="FOREX"), "LOST")

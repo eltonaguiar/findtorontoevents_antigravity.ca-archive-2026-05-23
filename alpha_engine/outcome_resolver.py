@@ -114,16 +114,21 @@ log = logging.getLogger("outcome_resolver")
 # spread on liquid names but above tick noise. Crypto stays at 0.1bp.
 PNL_WIN_THRESHOLD_BY_CLASS = {
     "CRYPTO":    0.00001,   # 0.1bp — keep crypto-tight (high vol, tight TP common)
-    "EQUITY":    0.0005,    # 5bp — institutional standard for stocks
-    "ETF":       0.0005,    # 5bp
-    "FOREX":     0.0005,    # 5bp — tight FX moves are resolver flicker
-    "COMMODITY": 0.0005,    # 5bp
-    "BOND":      0.0005,    # 5bp
-    "FUTURES":   0.0005,    # 5bp
-    "STOCK":     0.0005,    # alias for EQUITY
-    "INDEX":     0.0005,    # alias for ETF
+    "EQUITY":    0.001,     # 10bp — Charter §6 noise filter directive (raised from 5bp)
+    "ETF":       0.001,     # 10bp
+    "FOREX":     0.001,     # 10bp — tight FX moves are resolver flicker
+    "COMMODITY": 0.001,     # 10bp
+    "BOND":      0.001,     # 10bp
+    "FUTURES":   0.001,     # 10bp
+    "STOCK":     0.001,     # alias for EQUITY
+    "INDEX":     0.001,     # alias for ETF
 }
 PNL_WIN_THRESHOLD_DEFAULT = 0.00001  # crypto-tight default preserved for unknown classes
+# Time-stop: how many bars after entry we walk before declaring "no touch".
+# 30 daily bars ~= 6 trading weeks for non-crypto; long enough to catch swing
+# trades without indefinitely scanning forward. Caller can override via the
+# ``time_stop_bars`` parameter to ``_scan_ohlc_for_touch``.
+DEFAULT_TIME_STOP_BARS = 30
 
 
 def _win_threshold_for(asset_class) -> float:
@@ -355,46 +360,115 @@ def _fetch_yfinance_ohlc_window(symbol: str,
 
 
 def _scan_ohlc_for_touch(bars: list[dict], direction: str,
-                          tp: float, sl: float) -> Optional[dict]:
+                          tp: float, sl: float,
+                          time_stop_bars: Optional[int] = None,
+                          entry_price: Optional[float] = None) -> Optional[dict]:
     """Walk daily OHLC bars from entry forward; return first TP or SL touch.
 
-    v2 (2026-04-28). Mirrors the crypto bar-replay logic in
-    ``alpha_engine/forward_validator.py:1180-1213``. Returns
-    ``{"price": <fill>, "reason": "TP_HIT_REPLAY"|"SL_HIT_REPLAY",
-       "bar_date": "YYYY-MM-DD"}`` for the first bar where a touch occurred,
-    or ``None`` if neither TP nor SL was touched in the supplied window.
+    v2.1 (2026-04-28) extends v2 with **gap-OPEN fill detection** and
+    **time-stop**.
 
-    Tie-break: when both TP and SL would fire in the same bar, SL is checked
-    first (conservative — assumes worst-case fill). This mirrors the
-    forward_validator's TP-then-SL ordering only when current_price is closer
-    to TP; the resolver runs after-the-fact so it must be conservative.
+    Detection order, per bar (LONG; mirror for SHORT):
+      1. **Gap-OPEN fill (priority, requires entry_price)** — when a bar opens
+         beyond TP (``open >= tp``) or beyond SL (``open <= sl``), the fill
+         price is the bar's OPEN, not the level. This matches how non-crypto
+         markets (FX, equities, futures) actually fill: stops triggered by an
+         overnight gap are filled at the next session's open.
+      2. **Intra-bar SL touch** — bar LOW pierces SL.
+      3. **Intra-bar TP touch** — bar HIGH pierces TP.
+
+    Tie-break: when both TP and SL would fire in the same bar (no gap-open
+    triggered), SL is checked first (conservative — assumes worst-case fill).
+
+    Time-stop: when ``time_stop_bars`` is provided and we walk that many bars
+    without a touch, returns ``{"reason": "TIME_STOP_REPLAY", ...}`` with the
+    last bar's CLOSE as the fill. Returns ``None`` only when there is genuinely
+    no usable data (empty/malformed bars).
+
+    Returns ``{"price": <fill>, "reason": ..., "bar_date": "YYYY-MM-DD",
+        "is_gap_fill": bool}``.
+
+    v2.0 callers that don't pass ``time_stop_bars``/``entry_price`` keep the
+    unchanged "scan-forever / return None on no-touch" semantics — gap-OPEN
+    detection is gated on entry_price being supplied.
+
+    Reference: ``forward_validator.py:1180-1213`` for the crypto twin.
     """
     if not bars or not (tp > 0 or sl > 0):
         return None
     is_long = str(direction or "").upper() in ("LONG", "BUY")
+    safe_entry = float(entry_price) if (entry_price is not None and entry_price > 0) else 0.0
+    walked = 0
+
     for bar in bars:
         try:
             hi = float(bar.get("high", 0) or 0)
             lo = float(bar.get("low", 0) or 0)
+            op = float(bar.get("open", 0) or 0)
         except (TypeError, ValueError):
             continue
         if hi <= 0 or lo <= 0:
             continue
+        walked += 1
+
         if is_long:
-            # SL first (conservative — assume worst case if both possible)
+            # 1. Gap-OPEN fill (only meaningful when entry_price is known).
+            if op > 0 and safe_entry > 0:
+                if sl > 0 and op <= sl and op < safe_entry:
+                    # Gap DOWN through SL — fill at OPEN (worse than SL).
+                    return {"price": op, "reason": "SL_HIT_REPLAY",
+                            "bar_date": bar.get("date", ""),
+                            "is_gap_fill": True}
+                if tp > 0 and op >= tp and op > safe_entry:
+                    # Gap UP through TP — fill at OPEN (better than TP).
+                    return {"price": op, "reason": "TP_HIT_REPLAY",
+                            "bar_date": bar.get("date", ""),
+                            "is_gap_fill": True}
+
+            # 2./3. Intra-bar touch — SL first (conservative tie-break).
             if sl > 0 and lo <= sl:
                 return {"price": sl, "reason": "SL_HIT_REPLAY",
-                        "bar_date": bar.get("date", "")}
+                        "bar_date": bar.get("date", ""),
+                        "is_gap_fill": False}
             if tp > 0 and hi >= tp:
                 return {"price": tp, "reason": "TP_HIT_REPLAY",
-                        "bar_date": bar.get("date", "")}
+                        "bar_date": bar.get("date", ""),
+                        "is_gap_fill": False}
         else:  # SHORT
+            if op > 0 and safe_entry > 0:
+                if sl > 0 and op >= sl and op > safe_entry:
+                    # SHORT gap UP through SL — fill at OPEN (worse than SL).
+                    return {"price": op, "reason": "SL_HIT_REPLAY",
+                            "bar_date": bar.get("date", ""),
+                            "is_gap_fill": True}
+                if tp > 0 and op <= tp and op < safe_entry:
+                    # SHORT gap DOWN through TP — fill at OPEN (better than TP).
+                    return {"price": op, "reason": "TP_HIT_REPLAY",
+                            "bar_date": bar.get("date", ""),
+                            "is_gap_fill": True}
+
             if sl > 0 and hi >= sl:
                 return {"price": sl, "reason": "SL_HIT_REPLAY",
-                        "bar_date": bar.get("date", "")}
+                        "bar_date": bar.get("date", ""),
+                        "is_gap_fill": False}
             if tp > 0 and lo <= tp:
                 return {"price": tp, "reason": "TP_HIT_REPLAY",
-                        "bar_date": bar.get("date", "")}
+                        "bar_date": bar.get("date", ""),
+                        "is_gap_fill": False}
+
+        # Time-stop: bail after walking N bars without a touch.
+        if time_stop_bars is not None and walked >= int(time_stop_bars):
+            try:
+                close = float(bar.get("close", 0) or 0)
+            except (TypeError, ValueError):
+                close = 0.0
+            if close > 0:
+                return {"price": close, "reason": "TIME_STOP_REPLAY",
+                        "bar_date": bar.get("date", ""),
+                        "is_gap_fill": False}
+            # No usable close on the time-stop bar — fall through to return None.
+            return None
+
     return None
 
 
@@ -609,15 +683,25 @@ def resolve_single_pick(pick: dict, live_price: Optional[float] = None,
         # v2 path — bar-replay TP/SL detection. Replaces the legacy "close at
         # live spot" branch which was the source of FOREX/COMMODITY 63%/67%
         # noise-share. See reports/action_B_resolver_2026_04_27.md §3.2.
-        hit = _scan_ohlc_for_touch(ohlc_window, direction, tp, sl)
+        # v2.1 (2026-04-28): pass ``entry_price`` for gap-OPEN fill detection
+        # and ``time_stop_bars`` so swings that never touch TP/SL still
+        # resolve at the last bar's CLOSE rather than retrying forever.
+        hit = _scan_ohlc_for_touch(
+            ohlc_window, direction, tp, sl,
+            time_stop_bars=DEFAULT_TIME_STOP_BARS,
+            entry_price=entry,
+        )
         if hit:
             effective_exit = float(hit["price"])
-            exit_reason = hit["reason"]  # TP_HIT_REPLAY or SL_HIT_REPLAY
+            exit_reason = hit["reason"]  # TP_HIT_REPLAY / SL_HIT_REPLAY / TIME_STOP_REPLAY
             pick["_replay_bar_date"] = hit.get("bar_date", "")
+            if hit.get("is_gap_fill"):
+                pick["_replay_is_gap_fill"] = True
         else:
-            # Neither TP nor SL was touched in the window. Per the v2 design,
-            # do NOT close at live spot. Mark for later retry and return the
-            # pick unchanged (caller treats this as still_active).
+            # Bars were empty/malformed AND time-stop produced no usable close.
+            # Per the v2 design, do NOT close at live spot. Mark for later
+            # retry and return the pick unchanged (caller treats this as
+            # still_active).
             pick["_resolve_retry_needed"] = True
             pick["_resolver_v2_no_touch"] = True
             return pick
