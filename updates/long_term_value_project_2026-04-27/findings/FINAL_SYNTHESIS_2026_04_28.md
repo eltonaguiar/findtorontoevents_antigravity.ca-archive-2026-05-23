@@ -46,6 +46,10 @@
 >   - Evidence trail references TP/SL sensitivity report where all remain PF<1
 >     even under optimal SL-tightening.
 >   - Regression guard: `tests/test_strategy_blocklist_low_edge.py`.
+> - P3 sports orphans disposition landed:
+>   - Explicitly parked 4 orphan sports modules with phased wiring plan in
+>     `updates/2026-04-28-sports-orphans-wiring-plan.md`.
+>   - Added production-scanner note linking to the plan to prevent silent orphan drift.
 
 ---
 

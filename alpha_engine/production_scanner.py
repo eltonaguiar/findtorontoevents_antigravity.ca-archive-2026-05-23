@@ -3745,8 +3745,10 @@ def main():
         print(f"  [TRIO_BOT] Skipped (non-fatal): {_trio_err}")
 
     # 3b-SPORTS. Sports Betting Edge Scanner (Apr 25 2026)
-    #   Identifies value bets by comparing prediction markets with bookmaker odds
-    #   Focuses on NBA, NHL, NFL, MLB, Soccer for high-probability edges
+    #   Identifies value bets by comparing prediction markets with bookmaker odds.
+    #   Explicitly parked siblings (not wired yet): sports_arbitrage_scanner,
+    #   sports_edge_finder, sports_situational_edge, sports_prediction_market_sync.
+    #   Wiring plan + acceptance criteria: updates/2026-04-28-sports-orphans-wiring-plan.md
     try:
         from sports_betting_edge import sports_betting_edge_scanner
 
