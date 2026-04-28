@@ -3751,6 +3751,34 @@ JSON_PICK_SOURCES = [
     ),
 ]
 
+# ── Orphan-emitter wire-up (2026-04-28) ──────────────────────────────────
+# bond-agent.yml, etf-agent.yml, futures-agent.yml all emit pick JSONs to
+# non_crypto_agent/data/{bond,etf,futures}_picks.json on a daily cron, and
+# alpha_engine/outcome_resolver.py writes audit_dashboard/data/forex_futures_picks.json
+# on every resolver run — but dashboard_generator.py NEVER read any of them.
+# Per reports/asset_class_under_deployment_audit_2026_04_28.md (agent a73a3f8d
+# small-N audit), this is the root cause of "small-N for BOND/ETF/FUTURES":
+# the picks exist on disk; the dashboard pick-load loop just doesn't see them.
+# Behind opt-in env var AUDIT_LOAD_ORPHAN_EMITTERS (default ON — supply, not
+# silence). Each entry uses a unique source_system tag prefixed with
+# "orphan_emitter_" so downstream filters/strategy stats can disambiguate
+# from existing systems. See _normalize_orphan_emitter_pick() for schema
+# normalization (asset_class inference, at_issue_trust_tier defaults).
+ORPHAN_EMITTER_SOURCES = [
+    # (system_name, active_path, closed_path, inferred_asset_class)
+    ("orphan_emitter_bond",
+     "non_crypto_agent/data/bond_picks.json", None, "BOND"),
+    ("orphan_emitter_etf",
+     "non_crypto_agent/data/etf_picks.json", None, "EQUITY"),
+    ("orphan_emitter_futures",
+     "non_crypto_agent/data/futures_picks.json", None, "FUTURES"),
+    ("orphan_emitter_forex_futures",
+     "audit_dashboard/data/forex_futures_picks.json", None, None),  # picks self-tag asset_class
+]
+if os.environ.get("AUDIT_LOAD_ORPHAN_EMITTERS", "1") == "1":
+    for _sys, _act, _cls, _ac in ORPHAN_EMITTER_SOURCES:
+        JSON_PICK_SOURCES.append((_sys, _act, _cls))
+
 PORTFOLIO_SOURCES = [
     ("paper_trading", "paper_trading/data/portfolios.json"),
     ("kimi_algorithms", "KIMI_RISEOFTHECLAW/data/portfolio_state.json"),
@@ -6528,6 +6556,42 @@ def _extract_picks(data):
     return []
 
 
+# ── Orphan-emitter schema normalizer (2026-04-28) ────────────────────────
+# Maps orphan_emitter_* source_system tags to expected asset_class + sane
+# defaults for fields the downstream pipeline expects but the bond/etf/
+# futures-agent emitters don't currently set.
+_ORPHAN_EMITTER_ASSET_CLASS = {
+    "orphan_emitter_bond": "BOND",
+    "orphan_emitter_etf": "EQUITY",  # ETFs roll up to EQUITY in the dashboard
+    "orphan_emitter_futures": "FUTURES",
+    "orphan_emitter_forex_futures": None,  # picks self-tag (FOREX/FUTURES/COMMODITY/STOCKS/EQUITY)
+}
+
+
+def _normalize_orphan_emitter_pick(raw: dict, source_system: str) -> dict:
+    """Pre-normalize an orphan-emitter raw pick before _normalize_pick().
+
+    Fills:
+      - asset_class (if missing) from filename-inferred class
+      - source_system (if missing) so derive_asset_class can use it
+      - at_issue_trust_tier="UNTRUSTED" (these picks bypassed production
+        scanner gates by virtue of going to a sidecar JSON, so they should
+        not be treated as trusted until forward-validated).
+
+    Idempotent: never overwrites a field the emitter set.
+    """
+    if not isinstance(raw, dict):
+        return raw
+    inferred_ac = _ORPHAN_EMITTER_ASSET_CLASS.get(source_system)
+    if inferred_ac and not raw.get("asset_class"):
+        raw["asset_class"] = inferred_ac
+    if not raw.get("source_system"):
+        raw["source_system"] = source_system
+    if not raw.get("at_issue_trust_tier"):
+        raw["at_issue_trust_tier"] = "UNTRUSTED"
+    return raw
+
+
 # ── Data collectors ──
 
 
@@ -6580,6 +6644,12 @@ def collect_all_picks():
                         and int(p.get("agreement_level", 0)) < 5
                     ):
                         continue
+                    # Orphan-emitter pre-normalization: fills asset_class /
+                    # source_system / at_issue_trust_tier defaults for picks
+                    # coming from bond/etf/futures-agent + forex_futures
+                    # JSONs that bypass production_scanner gates.
+                    if sys_name.startswith("orphan_emitter_"):
+                        p = _normalize_orphan_emitter_pick(p, sys_name)
                     bucket_status = (
                         "CLOSED" if _looks_resolved_source_pick(p) else "OPEN"
                     )
