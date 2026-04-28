@@ -118,6 +118,40 @@
 
   <div class="container" id="updatesContainer">
 
+    <!-- Update: April 28, 2026 — Goal #1 Wave 2 — Opt-in HF Strict Smart Gate Wired (PR #478) -->
+    <div class="update-entry" style="--dot-color: #06b6d4;" data-tags="goal-1,wave-2,strict-gate,smart-picks,opt-in,safety-tests,regression-tests,quality-gates,dsr,kelly,hyro,freshness,projected,hedge-fund" data-category="trading" data-types="improvement,documentation">
+      <div class="update-date">Apr 28, 2026 &mdash; <strong style="color:#06b6d4;">Goal #1 Wave 2 &mdash; Opt-in HF Strict Smart Gate Wired (PR #478)</strong></div>
+      <div class="update-badges">
+        <span class="badge badge-improvement">Wiring + Safety Tests</span>
+        <span class="badge badge-feature">Default-Off (Zero Behavior Change at Merge)</span>
+        <span class="badge badge-documentation">Projected Per-Class Benefits</span>
+      </div>
+
+      <p style="color:#e0e0e0;font-size:0.92em;line-height:1.65">PR <a href="https://github.com/eltonaguiar/findtorontoevents_antigravity.ca/pull/478" style="color:#06b6d4" target="_blank" rel="noopener">#478</a> wires the previously orphan <code>audit_trail/hf_strict_smart_gate.strict_smart_gate_fail_reason</code> into the canonical Smart-Picks gate <code>audit_trail/quality_gates.passes_smart_gate</code>, behind env flag <code>HF_AUDIT_SMART_STRICT=1</code> AND a config-file <code>enabled</code> switch. <strong>Default is OFF on both axes &mdash; zero production behavior change at merge.</strong> This is a wiring + safety-test PR, not a tuning PR. Realized impact will be measured only after operator-driven rollout (env flag and config flag both ON) AND a fresh 7-day forward window.</p>
+
+      <h4 style="color:#06b6d4;margin:16px 0 8px;font-size:0.95em">What landed</h4>
+      <ul style="color:#d1d5db;font-size:0.88em;line-height:1.65;margin:0;padding-left:20px">
+        <li><strong>Wire-up:</strong> ~12 lines at the end of <code>passes_smart_gate</code>; lazy import + double-nested try/except so a strict-helper exception falls back to the prior verdict (pass).</li>
+        <li><strong>15 new safety regression tests across 4 modules:</strong> <code>tests/test_quality_gates.py</code> (strict off / on-rejects / exception-swallow), <code>tests/test_stamp_pick_quality_dsr_gate.py</code> (DSR-missing in 4 shapes), <code>tests/test_kelly_dd_halt.py</code> (Hyro import failure + 3 env-validation), <code>tests/test_asset_class_freshness_report.py</code> (empty / missing keys / bad JSON / wrong type).</li>
+        <li><strong>Combined:</strong> 66 tests green, 0 failures across the four files (43 + 2 + 5 + 1 baseline + 15 new).</li>
+        <li><strong>Wire-Up Rule:</strong> satisfies the rule &mdash; adds a caller in the production Smart-Picks gate for a previously-orphan helper. Production behavior unchanged when <code>HF_AUDIT_SMART_STRICT</code> is unset.</li>
+      </ul>
+
+      <h4 style="color:#f59e0b;margin:16px 0 8px;font-size:0.95em">Projected benefits by asset class <span style="color:#999;font-weight:normal;font-size:0.85em">(PROJECTED &mdash; not yet realized; both flags ship OFF)</span></h4>
+      <ul style="color:#d1d5db;font-size:0.88em;line-height:1.65;margin:0;padding-left:20px">
+        <li><strong style="color:#f59e0b">CRYPTO</strong> &mdash; primary target via default <code>apply_asset_classes=["CRYPTO"]</code>. Strict filters (elite&ge;80, R:R&ge;1.2, freshness, trust&ge;WATCH, MTF 2/3) trim low-elite + stale + low-trust picks. Projection: PF &ge;1.5 path narrows when stacked with the vol-targeting fix.</li>
+        <li><strong style="color:#22c55e">EQUITY</strong> &mdash; Tier 2 candidate today (PF 1.385). Strict macro filter projected to deliver +0.05&ndash;0.10 PF on the equity Smart-only feed when EQUITY is opted into <code>apply_asset_classes</code>.</li>
+        <li><strong style="color:#ef4444">FOREX, COMMODITY</strong> &mdash; deferred until the resolver fix lands (<code>alpha_engine/outcome_resolver.py:97</code> + <code>:384-405</code>). 63&ndash;67% noise share today. Strict gate compounds resolver-cleaned data but premature now.</li>
+        <li><strong style="color:#999">ETF, BOND, FUTURES</strong> &mdash; marginal trims, low signal-to-noise impact short-term.</li>
+        <li><strong style="color:#06b6d4">System-wide</strong> &mdash; projection: 5&ndash;15% trim of Smart Picks per cycle when fully enabled, biased toward removing the lowest-quality tail. Operator toggle gives blast-radius control.</li>
+      </ul>
+
+      <h4 style="color:#a78bfa;margin:16px 0 8px;font-size:0.95em">Out of scope (Wave 2.1)</h4>
+      <p style="color:#d1d5db;font-size:0.88em;line-height:1.65">Two real source bugs surfaced while writing the safety tests and are flagged for a narrowly-scoped follow-up PR with their own regression tests: (1) PEAD payload type guard &mdash; <code>alpha_engine/vt_baby_strategies.py:354</code> raises <code>AttributeError</code> when <code>latest.json</code> parses to a non-dict top-level value; (2) Hyro overlay runtime-exception leak &mdash; <code>alpha_engine/kelly_position_sizer.py</code> wraps the lazy import but not the <code>size_pick(...)</code> call itself, so the &ldquo;fail-safe legacy fallback&rdquo; is only half-delivered. Both pinned here would mask the bugs; ship in Wave 2.1.</p>
+
+      <p style="color:#999;font-size:0.78em;margin:10px 0 0;border-top:1px solid #333;padding-top:8px;">Details: <a href="2026-04-28-goal1-wave2-strict-gate-wiring.md" style="color:#06b6d4;">Wave 2 strict-gate wiring writeup</a> &middot; PR: <a href="https://github.com/eltonaguiar/findtorontoevents_antigravity.ca/pull/478" style="color:#06b6d4" target="_blank" rel="noopener">#478</a> &middot; CI checks: <a href="https://github.com/eltonaguiar/findtorontoevents_antigravity.ca/pull/478/checks" style="color:#06b6d4" target="_blank" rel="noopener">PR #478 checks</a>.</p>
+    </div>
+
     <!-- Update: April 28, 2026 06:25 UTC — Goal #1 Integration Wave (PEAD + BOND + Risk + Freshness) -->
     <div class="update-entry" style="--dot-color: #a78bfa;" data-tags="goal-1,integration,pead,bond,risk,hurst,kelly,freshness,ci,hedge-fund" data-category="trading" data-types="improvement,documentation">
       <div class="update-date">Apr 28, 2026 &mdash; 06:25 UTC &mdash; <strong style="color:#a78bfa;">Goal #1 Integration Wave</strong>: PEAD + Bond Credit Spread + DSR Gate + Freshness Watchdog + Hurst/Hyro wiring</div>

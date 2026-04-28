@@ -4358,6 +4358,33 @@ def passes_smart_gate(pick: Dict[str, Any]) -> bool:
         except Exception as exc:  # pragma: no cover — safety net only
             logger.debug(f"Smart gate: HF quality gate raised, soft-failing: {exc}")
 
+    # ── Opt-in HF Audit Strict Smart Gate (Wave 2 wiring 2026-04-28) ──
+    # Lazy/fail-safe wrapper around audit_trail.hf_strict_smart_gate. Only
+    # consulted when env flag HF_AUDIT_SMART_STRICT=1; on any import or
+    # call exception we swallow and proceed (no behavior change). The
+    # helper itself short-circuits to None unless its own config has
+    # ``enabled=true`` in config/hf_audit_smart_strict.json, so this is
+    # double-gated. Imports are deliberately local to keep module-level
+    # import-time behavior of quality_gates unchanged.
+    try:
+        if os.environ.get("HF_AUDIT_SMART_STRICT", "") == "1":
+            try:
+                from audit_trail.hf_strict_smart_gate import (
+                    strict_smart_gate_fail_reason,
+                )
+                reason = strict_smart_gate_fail_reason(pick)
+                if reason:
+                    logger.debug(
+                        f"Smart gate: strict mode rejected ({reason})"
+                    )
+                    return False
+            except Exception as exc:  # pragma: no cover — fail-safe
+                logger.debug(
+                    f"Smart gate: strict helper raised, soft-failing: {exc}"
+                )
+    except Exception as exc:  # pragma: no cover — outer fail-safe
+        logger.debug(f"Smart gate: strict env-check raised, soft-failing: {exc}")
+
     return True
 
 
