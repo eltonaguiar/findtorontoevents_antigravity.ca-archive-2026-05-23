@@ -4824,6 +4824,41 @@ def main():
             )
         active = _macro_eq_kept
 
+    # 6f1. CATALYST FILTER: skip EQUITY/ETF picks within +/-2 trading days (~48h)
+    # of an earnings print. Wire-up of alpha_engine/catalyst_filter.py per
+    # reports/HEDGE_LIBS_LEVERAGE_AUDIT_2026_04_22.md item #1. Soft fallback:
+    # any error is logged + skipped, never blocks the pipeline.
+    try:
+        from alpha_engine.catalyst_filter import hours_to_earnings as _cf_hours_to_earnings
+        _cat_pre = len(active)
+        _cat_kept = []
+        _cat_window_h = 48.0  # +/-2 trading days
+        for _p in active:
+            _cat_lc = str(_p.get("category", "")).lower()
+            if _cat_lc in ("equity", "stock", "etf"):
+                try:
+                    _hrs = _cf_hours_to_earnings(_p.get("symbol", ""))
+                except Exception as _cf_err:
+                    print(f"  [CATALYST FILTER] non-fatal lookup err {_p.get('symbol')}: {_cf_err}")
+                    _hrs = None
+                if _hrs is not None and 0 < _hrs < _cat_window_h:
+                    _p["_catalyst_block"] = f"earnings_in_{_hrs:.1f}h"
+                    _p["_quality_gate_rejected"] = (
+                        f"[CATALYST FILTER] earnings within {_hrs:.1f}h (window {_cat_window_h}h)"
+                    )
+                    continue
+            _cat_kept.append(_p)
+        if len(_cat_kept) < _cat_pre:
+            print(
+                f"  [CATALYST FILTER] Blocked {_cat_pre - len(_cat_kept)} EQUITY/ETF picks "
+                f"within {_cat_window_h}h of earnings"
+            )
+        active = _cat_kept
+    except ImportError as _cf_imp_err:
+        print(f"  [CATALYST FILTER] module unavailable, skipping: {_cf_imp_err}")
+    except Exception as _cf_top_err:
+        print(f"  [CATALYST FILTER] non-fatal top-level: {_cf_top_err}")
+
     regime = market_ctx.get("market_regime", "neutral")
     active, rejected = apply_quality_gates(active, regime=regime, closed_picks=closed)
     print(f"  [QUALITY GATES] Passed: {len(active)}, Rejected: {len(rejected)}")
