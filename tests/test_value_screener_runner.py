@@ -166,6 +166,9 @@ def test_run_writes_to_active_picks_json(tmp_path):
     assert isinstance(data, list)
     symbols = {p["symbol"] for p in data if p.get("pick_type") == "long_term_value"}
     assert symbols == {"AAPL", "MSFT"}
+    for p in data:
+        if p.get("pick_type") == "long_term_value":
+            assert p.get("extra", {}).get("consensus_multiplier") is not None
 
 
 def test_dry_run_does_not_write(tmp_path):

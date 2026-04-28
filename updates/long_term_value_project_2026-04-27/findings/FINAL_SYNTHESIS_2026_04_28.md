@@ -25,6 +25,15 @@
 >   - `alpha_engine/asset_class.py`: `ASSET_CLASS_MAP_MEME_TO_CRYPTO`
 >     safe switch (default ON) for staged unmap rollout.
 >   - Regressions: `tests/test_value_screener.py`, `tests/test_asset_class.py`.
+> - P3 wiring landed:
+>   - `alpha_engine/forward_validator.py` now updates
+>     `symbol_strategy_stats` incrementally from `newly_closed` picks each cycle.
+>   - New module `alpha_engine/ueps_consensus_layer.py` with configurable
+>     6+ system overcrowding penalty.
+>   - `alpha_engine/value_screener_runner.py` now applies consensus penalty
+>     metadata/scoring through production UEPS runner path.
+>   - Regressions: `tests/test_forward_validator_symbol_strategy_wire.py`,
+>     `tests/test_ueps_consensus_layer.py`, and updated `test_value_screener_runner.py`.
 
 ---
 

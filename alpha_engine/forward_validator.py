@@ -166,7 +166,7 @@ from config import (
     DATA_DIR, ALL_SYMBOLS, CATEGORY_RISK, TRAILING_STOP,
     TRAIL_ACTIVATE_PCT, CRYPTO_SYMBOLS, FOREX_SYMBOLS,
     FAST_MODE, STRATEGY_WEIGHT_OVERRIDES, DEFAULT_ALLOCATION,
-    STARTING_CAPITAL,
+    STARTING_CAPITAL, DB_PATH,
     resolve_yf_symbols,
 )
 from position_sizing import annotate_signal_with_kelly, get_position_size
@@ -1707,6 +1707,9 @@ def run_validation():
     all_closed = load_closed_picks()
     all_closed.extend(newly_closed)
     save_closed_picks(all_closed)
+    _ss_updates = _update_symbol_strategy_tracker_from_closures(newly_closed)
+    if _ss_updates > 0:
+        print(f"  [SYMBOL×STRAT] Updated tracker rows for {_ss_updates} closed picks")
 
     # Log events
     if log_entries:
@@ -1741,6 +1744,29 @@ def run_validation():
         print(f"  [EXPECTANCY] Tracker failed (non-fatal): {_exp_err}")
 
     return newly_closed, perf
+
+
+def _update_symbol_strategy_tracker_from_closures(newly_closed: list[dict]) -> int:
+    """Update symbol_strategy_stats incrementally from this cycle's closures."""
+    if not newly_closed:
+        return 0
+    try:
+        import sqlite3
+        from audit_trail.symbol_strategy_tracker import update_from_closed_pick
+
+        conn = sqlite3.connect(str(DB_PATH))
+        try:
+            updated = 0
+            for pick in newly_closed:
+                if isinstance(pick, dict):
+                    update_from_closed_pick(pick, conn)
+                    updated += 1
+            return updated
+        finally:
+            conn.close()
+    except Exception as exc:
+        print(f"  [SYMBOL×STRAT] tracker update failed (non-fatal): {exc}")
+        return 0
 
 
 def compute_rolling_expectancy(closed_picks: list, window: int = 50) -> float:

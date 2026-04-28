@@ -38,6 +38,7 @@ from alpha_engine.dividend_history_fetcher import DividendHistoryFetcher
 from alpha_engine.earnings_calendar_fetcher import EarningsCalendarFetcher
 from alpha_engine.fundamentals_fetcher import FundamentalsFetcher
 from alpha_engine.short_side_screener import ShortSideScreener
+from alpha_engine.ueps_consensus_layer import apply_consensus_penalty
 from alpha_engine.value_screener import ScreenerInput, ValueScreener
 
 logger = logging.getLogger(__name__)
@@ -297,6 +298,8 @@ def run(
     short_screener = ShortSideScreener(fundamentals_fetcher=fundamentals_fetcher)
     short_records = [(inp.ticker, inp.fundamentals, None) for inp in inputs]
     short_picks = short_screener.screen_universe(short_records, top_n=top_n_short)
+    long_picks = [apply_consensus_penalty(p) for p in long_picks]
+    short_picks = [apply_consensus_penalty(p) for p in short_picks]
 
     if dry_run:
         logger.info("Dry run — not writing to %s", active_picks_path)
