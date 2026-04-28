@@ -252,6 +252,34 @@ def test_template_truncated_strategy_cells_preserve_title_tooltip():
     assert "(p.strategy || '?').substring(0, 22)" in template
 
 
+def test_template_proven_definition_matches_stamper_thresholds():
+    """Guide copy must match stamp_pick_quality PROVEN thresholds (n>=10, WR>=55%)."""
+    template = (ROOT / "audit_dashboard" / "template.html").read_text(
+        encoding="utf-8", errors="replace"
+    )
+    assert "at least <strong>10</strong> closed trades" in template
+    assert "at least <strong>55%</strong> win rate" in template
+    assert "stamp_pick_quality.py" in template
+
+
+def test_template_trust_tier_labels_match_stamper_vocabulary():
+    """Avoid stale label set (DEVELOPING/SANDBOX/PROBATION) in definitions copy."""
+    template = (ROOT / "audit_dashboard" / "template.html").read_text(
+        encoding="utf-8", errors="replace"
+    )
+    assert "MONITOR" in template
+    assert "AVOID" in template
+
+
+def test_template_has_thin_sample_badge_for_fwd_columns():
+    """FWD WR and FWD N cells should visibly warn when n<30."""
+    template = (ROOT / "audit_dashboard" / "template.html").read_text(
+        encoding="utf-8", errors="replace"
+    )
+    assert "Thin sample: n<30 closes" in template
+    assert "&#9888; n&lt;30" in template
+
+
 def test_template_substitution_lands_in_mount_point(tmp_path, monkeypatch):
     """build_html() with one LTV pick: rendered ticker shows up inside
     the #ueps-section-mount div in the output index.html."""

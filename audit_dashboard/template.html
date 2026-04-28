@@ -853,16 +853,16 @@ a:hover { text-decoration: underline; }
 
       <h4 style="color:#fbbf24;margin:0 0 8px">&#x1F4D6; Definitions (No Fancy Words Without Meaning)</h4>
       <div style="font-size:12px;line-height:1.8;margin-bottom:18px;color:#cbd5e1">
-        <strong style="color:#22c55e">PROVEN</strong> &mdash; A pick qualifies as PROVEN when its <em>strategy</em> has: (1) &ge;5 closed trades, (2) &ge;55% win rate after Bayesian shrink, (3) Profit Factor &ge;1.5, and (4) confidence &ge;0.7. Manually vetted systems (e.g., alpha_engine, battleground+) can also earn PROVEN status.<br>
+        <strong style="color:#22c55e">PROVEN</strong> &mdash; A pick qualifies as PROVEN when its <em>strategy</em> has at least <strong>10</strong> closed trades and at least <strong>55%</strong> win rate (canonical stamper: <code>audit_trail/stamp_pick_quality.py</code>). PF/confidence are used by separate filters and score boosters, not by the trust-tier stamp.<br>
         <strong style="color:#f59e0b">Smart Picks</strong> &mdash; An AI-curated basket. Every active pick is scored on 6 dimensions: <em>Regime match (25%)</em>, <em>Quality score (35%)</em>, <em>Freshness (15%)</em>, <em>TP upside remaining (15%)</em>, <em>Higher-timeframe alignment (10%)</em>, plus a <em>Proven Winner Boost (+8&ndash;15 pts)</em>. Only the top-ranked picks make it in.<br>
         <strong style="color:#22d3ee">Verified Alpha</strong> &mdash; Signals that are auditable and verifiable: prediction-market consensus (Polymarket/Kalshi), audited copy-trader clones, or any strategy with &ge;55% forward win rate on &ge;5 trades.<br>
         <strong style="color:#a855f7">High Conviction</strong> &mdash; The strictest preset. It applies shared hard gates (score &ge;40, trust tier, forward WR, regime alignment, consensus) <em>plus</em> per-asset-class floors. If a row shows here, it passed every single gate.<br>
-        <strong style="color:#94a3b8">Trust Tiers</strong> &mdash; <span style="color:#22c55e">PROVEN</span> = elite edge. <span style="color:#4ade80">DEVELOPING</span> = good edge. <span style="color:#fbbf24">WATCH</span> = marginal. <span style="color:#f87171">SANDBOX</span> = unproven/new. <span style="color:#ef4444">PROBATION</span> = broken/banned system.
+        <strong style="color:#94a3b8">Trust Tiers</strong> &mdash; <span style="color:#22c55e">PROVEN</span> (n&ge;10, WR&ge;55%), <span style="color:#fbbf24">WATCH</span> (n&ge;5, WR&ge;45%), <span style="color:#f59e0b">MONITOR</span> (n&ge;3 or WR&ge;35%), <span style="color:#ef4444">AVOID</span> (n&ge;5 and WR&lt;35%), else <span style="color:#94a3b8">UNKNOWN</span>.
       </div>
 
       <h4 style="color:#fbbf24;margin:0 0 8px">&#x1F3AF; Where Our Edge Actually Is (Closed-Pick Data, n=4,618)</h4>
       <div style="background:rgba(34,197,94,0.08);border:1px solid rgba(34,197,94,0.25);border-radius:8px;padding:12px;margin-bottom:18px;font-size:12px;line-height:1.6">
-        <strong style="color:#22c55e">Crypto Confidence 0.85&ndash;0.90</strong> &mdash; the strongest single filter: <strong>82% WR</strong>, PF <strong>11.8</strong> (n from per-class audit). Crypto &gt;0.90 hits an overfit cliff (47% WR).<br>
+        <strong style="color:#22c55e">Crypto Confidence 0.85&ndash;0.90</strong> &mdash; this bucket has <strong>drifted</strong>: currently about <strong>25% WR</strong>, PF <strong>~0.01</strong> on very thin sample (n~4). The stronger current cohort is <strong>0.80&ndash;0.85</strong> at roughly <strong>62.3% WR</strong>, PF <strong>4.97</strong> (n~122).<br>
         <strong style="color:#22c55e">Proven ML Strategies</strong> &mdash; 8 ML-enhanced strategies with n&ge;5, WR&gt;55%, PF&ge;1.5: <strong>79.4% WR</strong>, avg +<strong>0.08%</strong>, PF <strong>11.34</strong> (n=199). Top: DYDX 15m (95.5% WR), STRK 15m (95.2% WR), INJ 1d (95.0% WR), BNB 15m (89.5% WR).<br>
         <strong style="color:#22c55e">Proven + High Confidence Combo</strong> &mdash; PROVEN strategy + CONF 0.8&ndash;0.9: <strong>71.3% WR</strong>, avg +<strong>0.11%</strong>, PF <strong>13.21</strong> (n=94).<br>
         <strong style="color:#fbbf24">R:R Truth (CRYPTO, verified 2026-04-17 across 1,916 closed picks)</strong> &mdash; <span style="color:#22c55e">R:R 1.0&ndash;1.5</span>: 62.3% WR, PF 1.66, +0.71% avg (n=150 &mdash; highest WR band). <span style="color:#22c55e">R:R 1.5&ndash;2.0</span>: 52.5% WR, PF 1.92, +0.69% avg (n=983 &mdash; volume sweet spot). <span style="color:#22c55e">R:R &ge;2.0</span>: 58.0% WR, PF 3.06, +0.99% avg (n=715 &mdash; highest PF AND avg). <span style="color:#fbbf24">R:R &lt;1.0</span>: 55.9% WR but PF 0.93, -0.19% avg (n=68 &mdash; high WR can&apos;t overcome bad geometry). Prior tooltip claimed R:R&ge;2.0 was 29.5% WR catastrophic &mdash; empirically wrong; triple-verified via DeepSeek + Inception mercury-2 + Ollama Cloud gpt-oss:20b.<br>
@@ -870,7 +870,7 @@ a:hover { text-decoration: underline; }
         <strong style="color:#ef4444">Direction = BUY</strong> &mdash; 3,909 picks, 28.9% WR, PF 0.38. <strong style="color:#22c55e">Direction = LONG</strong> &mdash; 441 picks, 54.9% WR, PF 3.14. (The winning cohort is signal_type=BUY + direction=LONG at 62.6% WR.)<br>
         <strong style="color:#ef4444">High-grade A/B</strong> &mdash; <strong>NOT</strong> an edge: 49.3% WR, PF 0.66, -0.08% avg (n=483).<br>
         <strong style="color:#94a3b8">Asset Class Edge</strong> &mdash; <span style="color:#22c55e">ML-Enhanced (crypto)</span> = 55.1% WR, PF 1.77. <span style="color:#ef4444">Quan Engine (crypto)</span> = 29.0% WR, PF 0.38. Non-crypto closed-book data is thin or unprofitable; size smaller or avoid.<br>
-        <span style="color:#94a3b8;display:block;margin-top:8px">Bottom line: For crypto, prioritize <em>ML-enhanced proven strategies</em> and <em>confidence 0.85&ndash;0.90</em>. Avoid quan_engine scalps, wide R:R, and BUY-only signals. For non-crypto, be aware that tile PnL is now cost-adjusted (net), which can flip the sign on thin edges.</span>
+        <span style="color:#94a3b8;display:block;margin-top:8px">Bottom line: For crypto, prioritize <em>ML-enhanced proven strategies</em> and currently favor <em>confidence 0.80&ndash;0.85</em> (re-validate weekly as samples move). Avoid quan_engine scalps, wide R:R, and BUY-only signals. For non-crypto, be aware that tile PnL is now cost-adjusted (net), which can flip the sign on thin edges.</span>
       </div>
 
       <h4 style="color:#fbbf24;margin:0 0 8px">Best Filter by Asset Class</h4>
@@ -946,7 +946,7 @@ a:hover { text-decoration: underline; }
         <span style="color:#ef4444">&bull;</span> <strong>Grade D &amp; F picks</strong> &mdash; 725 trades at 33.4% WR, PF 0.82, &minus;131.8% cum PnL (improved from &minus;509% after blocked-source sweep)<br>
         <span style="color:#ef4444">&bull;</span> <strong>Commodities SHORT on copy_trader</strong> &mdash; 50% of picks come back as LOST (unresolved), masking real TP/SL performance<br>
         <span style="color:#ef4444">&bull;</span> <strong>Futures</strong> &mdash; 6.3% WR on n=17 with 76% LOST-exit rate. Kill list pending.<br>
-        <span style="color:#ef4444">&bull;</span> <strong>ETFs</strong> &mdash; PF 0.28 on 19 trades, dominated by <code>extreme_oversold_bounce</code> at 0% WR<br>
+        <span style="color:#f59e0b">&bull;</span> <strong>ETFs</strong> &mdash; no longer auto-avoid: currently ~55.6% WR, PF ~1.22 on n~81 (still below Tier-2 bar; keep size small and strategy-selective)<br>
         <span style="color:#ef4444">&bull;</span> <strong>Low-confidence crypto</strong> &mdash; confidence &lt;0.6 shows 26&ndash;44% WR and deep negative avg PnL<br>
         <span style="color:#ef4444">&bull;</span> <strong>R:R &ge; 1.5 filter on non-crypto</strong> &mdash; currently harmful across equity, forex, commodity (see footnote above)
       </div>
@@ -6377,10 +6377,32 @@ function resolveLeaderboardRow(stratName, lookup, pick) {
   return null;
 }
 
+// De-duplicate mirrored/near-identical closed rows in strategy history views.
+// Headline-level dedup already exists server-side; this keeps per-strategy
+// tooltip/modal counts consistent with distinct trade events.
+function dedupeStrategyHistoryTrades(trades) {
+  const seen = new Set();
+  const out = [];
+  (trades || []).forEach(p => {
+    const sym = String(p.symbol || p.ticker || '').toUpperCase();
+    const strat = normalizeStrategyName(p.strategy || p.signal_type || '');
+    const dir = String(p.direction || '').toUpperCase();
+    const entryTs = String(p.entry_time || p.timestamp || '').slice(0, 19);
+    const closeTs = String(p.closed_at || p.close_time || p.timestamp || '').slice(0, 19);
+    const entry = Number(p.entry_price || 0).toFixed(6);
+    const exit = Number(p.exit_price || p.current_price || 0).toFixed(6);
+    const key = [sym, strat, dir, entryTs, closeTs, entry, exit].join('|');
+    if (seen.has(key)) return;
+    seen.add(key);
+    out.push(p);
+  });
+  return out;
+}
+
 // ?? Build history summary map from closed trades (fallback for tooltips) ??
 function getStrategyHistorySummaryMap() {
   const map = {};
-  const closed = D.picks?.recent_closed || [];
+  const closed = dedupeStrategyHistoryTrades(D.picks?.recent_closed || []);
   // Group by normalized strategy name
   const groups = {};
   closed.forEach(p => {
@@ -6427,7 +6449,7 @@ function showStratHistory(strategy, system) {
 
   // Find all closed trades for this strategy (or system if strategy is empty)
   // Uses normalized comparison and also checks signal_type fallback
-  let trades = (D.picks?.recent_closed || []).filter(p => {
+  let trades = dedupeStrategyHistoryTrades(D.picks?.recent_closed || []).filter(p => {
     if (strategy) {
       const pStrat = p.strategy || '';
       const pSig = p.signal_type || '';
@@ -7575,25 +7597,32 @@ function _picksTableInner(picks, cols) {
         const wrColor = capped >= 55 ? 'var(--green)' : capped >= 45 ? 'var(--yellow)' : 'var(--red)';
         const symLine = _symTrackSummaryForTooltip(p);
         const stratLine = _stratWideSummaryLine(p);
+        const nNum = parseInt(String(p.strat_fwd_trades != null ? p.strat_fwd_trades : (p.forward_trades != null ? p.forward_trades : 0)), 10) || 0;
+        const thinWarn = nNum > 0 && nNum < 30;
         const _isStrong = !!(p.strong || p.strong_signal || (window._strongSignals && window._strongSignals[(p.symbol||'') + '|' + String(_resolveStrategyAlias(p.strategy) || p.strategy || '')]));
         const _fwdConflict = (_isStrong && capped < 50)
           ? ' CONFLICT: Strong column shows a star but this strategy-wide FWD WR is below 50%. The star reflects theoretical conviction (high score, trust, or consensus) — not live profitability. The forward track record has not confirmed the edge yet. Size smaller or wait for more data.'
           : '';
-        const tip = stratLine + ' ' + symLine + ' HC gates: >=45% base, >=50% FOREX edge. This column is always strategy-wide (no warning). Symbol-specific WR appears in Track when n>=3.' + _fwdConflict + ' ' + _fwdWrCellColorLegend();
+        const thinNote = thinWarn ? ' Thin-sample warning: n=' + nNum + ' (<30). Treat this WR as unstable until more closes accumulate.' : '';
+        const tip = stratLine + ' ' + symLine + ' HC gates: >=45% base, >=50% FOREX edge. This column is always strategy-wide (no warning). Symbol-specific WR appears in Track when n>=3.' + thinNote + _fwdConflict + ' ' + _fwdWrCellColorLegend();
         const tipEsc = tip.replace(/"/g, '&quot;');
-        return `<td class="num" style="color:${wrColor};font-weight:600" title="${tipEsc}">${capped.toFixed(0)}%</td>`;
+        const badge = thinWarn ? '<span style="font-size:9px;color:#f59e0b;margin-left:4px;font-weight:700" title="Thin sample: n<30 closes">&#9888; n&lt;30</span>' : '';
+        return `<td class="num" style="color:${wrColor};font-weight:600" title="${tipEsc}">${capped.toFixed(0)}%${badge}</td>`;
       }
       if (c.key === 'strat_fwd_trades') {
         const n = p.strat_fwd_trades != null ? p.strat_fwd_trades : p.forward_trades;
         if (n == null) return '<td class="num" style="color:#6b7280" title="No forward trade count (strat_fwd_trades / forward_trades absent).">\u2014</td>';
         const nNum = parseInt(n, 10) || 0;
         const nColor = nNum >= 30 ? 'var(--green)' : nNum >= 5 ? 'var(--yellow)' : 'var(--red)';
+        const thinWarn = nNum > 0 && nNum < 30;
         const symTot = p.sym_track_total || 0;
         const symLine = _symTrackSummaryForTooltip(p);
         const stratNLine = 'Strategy-wide forward trade count: ' + nNum + ' (all symbols). HC gate requires N>=5; 30+ = reliable sample.';
-        const tip = stratNLine + ' ' + symLine + ' This column is always strategy-wide (no warning). Symbol resolved count for this pair: n=' + symTot + '. ' + _fwdWrCellColorLegend();
+        const thinNote = thinWarn ? ' Thin-sample warning: n=' + nNum + ' (<30).' : '';
+        const tip = stratNLine + thinNote + ' ' + symLine + ' This column is always strategy-wide (no warning). Symbol resolved count for this pair: n=' + symTot + '. ' + _fwdWrCellColorLegend();
         const tipEsc = tip.replace(/"/g, '&quot;');
-        return `<td class="num" style="color:${nColor}" title="${tipEsc}">${nNum}</td>`;
+        const badge = thinWarn ? '<span style="font-size:9px;color:#f59e0b;margin-left:4px;font-weight:700" title="Thin sample: n<30 closes">&#9888; n&lt;30</span>' : '';
+        return `<td class="num" style="color:${nColor}" title="${tipEsc}">${nNum}${badge}</td>`;
       }
       // Recent performance metrics for top 5?10 picks
       if (c.key === 'recent_pnl') {
@@ -14676,14 +14705,14 @@ function renderPerformance() {
   sysEntries.forEach(s => {
     const rowColor = s.totalPnl > 0 ? 'rgba(76,175,80,0.06)' : s.totalPnl < 0 ? 'rgba(244,67,54,0.06)' : '';
     s2Html += `<tr style="background:${rowColor}">`;
-    s2Html += `<td><strong>${s.name.replace(/_/g, ' ')}</strong></td>`;
+    s2Html += `<td><strong title="${String(s.name).replace(/"/g, '&quot;')}">${s.name.replace(/_/g, ' ')}</strong></td>`;
     s2Html += `<td class="num">${s.count}</td>`;
     s2Html += `<td class="num ${s.winRate >= 50 ? 'pnl-pos' : 'pnl-neg'}">${fmt(s.winRate, 1)}%</td>`;
     s2Html += `<td class="num ${pnlClass(s.totalPnl)}"><strong>${fmt(s.totalPnl)}%</strong></td>`;
     s2Html += `<td class="num" style="color:${s.profitFactor >= 1.5 ? 'var(--green)' : s.profitFactor >= 1 ? 'var(--yellow)' : 'var(--red)'}">${s.profitFactor >= 999 ? '?' : fmt(s.profitFactor)}</td>`;
     s2Html += `<td class="num ${pnlClass(s.expectancy)}">${fmt(s.expectancy)}%</td>`;
-    s2Html += `<td style="font-size:12px">${s.bestStrat.replace(/_/g, ' ')}</td>`;
-    s2Html += `<td style="font-size:12px">${s.worstStrat.replace(/_/g, ' ')}</td>`;
+    s2Html += `<td style="font-size:12px" title="${String(s.bestStrat).replace(/"/g, '&quot;')}">${s.bestStrat.replace(/_/g, ' ')}</td>`;
+    s2Html += `<td style="font-size:12px" title="${String(s.worstStrat).replace(/"/g, '&quot;')}">${s.worstStrat.replace(/_/g, ' ')}</td>`;
     const tierBadge = s.trustTier === 'ACTIVE' ? 'badge-active' : s.trustTier === 'RETIRED' ? 'badge-retired' : 'badge-monitoring';
     const tierTip = s.trustTier === 'ACTIVE' ? 'System is live and generating picks with full weight' : s.trustTier === 'RETIRED' ? 'System has been shut down, no longer generating picks' : 'System exists but is not actively generating picks (needs more data or under evaluation)';
     s2Html += `<td><span class="badge ${tierBadge}" title="${tierTip}" style="cursor:help">${s.trustTier}</span></td>`;
@@ -14722,8 +14751,8 @@ function renderPerformance() {
   stratEntries.forEach(s => {
     const rowColor = s.totalPnl > 0 ? 'rgba(76,175,80,0.06)' : s.totalPnl < 0 ? 'rgba(244,67,54,0.06)' : '';
     s3Html += `<tr style="background:${rowColor}">`;
-    s3Html += `<td><strong>${s.name.replace(/_/g, ' ')}</strong></td>`;
-    s3Html += `<td style="font-size:12px">${s.system.replace(/_/g, ' ')}</td>`;
+    s3Html += `<td><strong title="${String(s.name).replace(/"/g, '&quot;')}">${s.name.replace(/_/g, ' ')}</strong></td>`;
+    s3Html += `<td style="font-size:12px" title="${String(s.system).replace(/"/g, '&quot;')}">${s.system.replace(/_/g, ' ')}</td>`;
     s3Html += `<td class="num">${s.count}</td>`;
     s3Html += `<td class="num ${s.winRate >= 50 ? 'pnl-pos' : 'pnl-neg'}">${fmt(s.winRate, 1)}%</td>`;
     s3Html += `<td class="num ${pnlClass(s.avgPnl)}">${fmt(s.avgPnl)}%</td>`;
