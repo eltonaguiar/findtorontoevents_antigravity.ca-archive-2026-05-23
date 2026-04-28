@@ -16,6 +16,8 @@ from __future__ import annotations
 
 import json
 import math
+import os
+import sys
 from pathlib import Path
 
 
@@ -128,6 +130,81 @@ def correlation_adjusted_size(base_size: float, symbol: str,
     return base_size
 
 
+def _dd_halt_enabled() -> bool:
+    return str(os.getenv("KELLY_DD_HALT_ENABLED", "0")).strip().lower() in ("1", "true", "yes", "on")
+
+
+def _dd_halt_threshold() -> float:
+    raw = os.getenv("KELLY_DD_HALT_MAX", "0.30")
+    try:
+        v = float(raw)
+    except (TypeError, ValueError):
+        v = 0.30
+    return max(0.01, min(0.95, v))
+
+
+def _extract_rolling_dd_30d(pick: dict) -> float | None:
+    extra = pick.get("extra")
+    candidates = []
+    if isinstance(extra, dict):
+        candidates.extend([
+            extra.get("rolling_dd_30d"),
+            extra.get("drawdown_30d"),
+            extra.get("dd_30d"),
+        ])
+    candidates.extend([pick.get("rolling_dd_30d"), pick.get("drawdown_30d"), pick.get("dd_30d")])
+    for v in candidates:
+        if v is None:
+            continue
+        try:
+            f = abs(float(v))
+        except (TypeError, ValueError):
+            continue
+        # Accept both decimal (0.32) and percent-point style (32.0)
+        if f > 1.0:
+            f = f / 100.0
+        return f
+    return None
+
+
+def _hyro_overlay_enabled() -> bool:
+    return str(os.getenv("HYRO_RISK_SIZER_ENABLED", "0")).strip().lower() in ("1", "true", "yes", "on")
+
+
+def _apply_hyro_risk_sizer(pick: dict, sized_usd: float, portfolio_value: float) -> float:
+    """Optional conservative cap from tools.hyrotrader_risk_sizer."""
+    if not _hyro_overlay_enabled():
+        return sized_usd
+    repo_root = Path(__file__).resolve().parent.parent
+    if str(repo_root) not in sys.path:
+        sys.path.insert(0, str(repo_root))
+    try:
+        from tools.hyrotrader_risk_sizer import size_pick
+    except Exception:
+        return sized_usd
+
+    direction = str(pick.get("direction") or pick.get("signal_type") or "LONG").upper()
+    wr = float(pick.get("strat_fwd_wr") or 0.0)
+    if wr > 1.0:
+        wr = wr / 100.0
+    hyro = size_pick(
+        pick,
+        account_balance=portfolio_value,
+        target_risk_pct=float(os.getenv("HYRO_TARGET_RISK_PCT", "0.75") or 0.75),
+        todays_realized_pnl_pct=float(os.getenv("HYRO_TODAY_PNL_PCT", "0.0") or 0.0),
+        win_rate_est=max(0.0, min(1.0, wr)) if wr > 0 else None,
+        avg_win_pct=float(pick.get("avg_win_pct") or 2.5),
+        avg_loss_pct=float(pick.get("avg_loss_pct") or 1.0),
+    )
+    if not hyro.get("passed", True):
+        pick["hyro_reject_reasons"] = hyro.get("reject_reasons", [])
+        return 0.0
+    hyro_size = float(hyro.get("size_usd") or sized_usd)
+    pick["hyro_size_usd"] = round(hyro_size, 2)
+    pick["hyro_rationale"] = hyro.get("rationale")
+    return min(sized_usd, hyro_size)
+
+
 # ---------------------------------------------------------------------------
 # 4. Strategy Stats Loader
 # ---------------------------------------------------------------------------
@@ -229,9 +306,18 @@ def compute_position_size(pick: dict, strategy_stats: dict,
     if _sizing_mult < 1.0:
         sized = sized * _sizing_mult
 
+    # Optional hard-halt for severe 30d rolling drawdown. Kept behind env flag.
+    dd30 = _extract_rolling_dd_30d(pick)
+    if _dd_halt_enabled() and dd30 is not None and dd30 >= _dd_halt_threshold():
+        pick["dd_halt_triggered"] = True
+        pick["dd_halt_30d"] = round(dd30, 4)
+        return 0.0
+
     # Hard limits: min $50 (meaningful trade), max 2% of portfolio (hard cap per IC audit)
     # Changed from 5% to 2% to prevent ENJ-style catastrophic allocation (2026-03-24)
-    return round(max(50, min(portfolio_value * 0.02, sized)), 2)
+    sized = round(max(50, min(portfolio_value * 0.02, sized)), 2)
+    sized = _apply_hyro_risk_sizer(pick, sized, portfolio_value)
+    return round(sized, 2)
 
 
 # ---------------------------------------------------------------------------

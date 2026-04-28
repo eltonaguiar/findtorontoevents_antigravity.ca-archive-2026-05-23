@@ -9,11 +9,17 @@ requiring tighter default risk parameters and duration-aware signals.
 from __future__ import annotations
 
 from datetime import datetime, timezone
+import os
 
+import numpy as np
 import pandas as pd
 
-from config import BOND_SYMBOLS, CATEGORY_RISK
-from indicators import sma, ema, rsi, atr, macd, zscore, bollinger_bands, volume_ratio
+try:
+    from config import BOND_SYMBOLS, CATEGORY_RISK
+    from indicators import sma, ema, rsi, atr, macd, zscore, bollinger_bands, volume_ratio
+except ImportError:  # package import path
+    from alpha_engine.config import BOND_SYMBOLS, CATEGORY_RISK
+    from alpha_engine.indicators import sma, ema, rsi, atr, macd, zscore, bollinger_bands, volume_ratio
 
 
 def _now_iso() -> str:
@@ -441,6 +447,86 @@ def bond_connors_rsi2(data: dict[str, pd.DataFrame]) -> list[dict]:
 
 
 # ---------------------------------------------------------------------------
+# STRATEGY 5: LQD-HYG Credit Spread Mean Reversion (opt-in)
+# ---------------------------------------------------------------------------
+def bond_credit_spread_mean_reversion(data: dict[str, pd.DataFrame]) -> list[dict]:
+    """Credit spread proxy mean reversion using HYG/LQD relative strength.
+
+    Enable with ``BOND_ENABLE_CREDIT_SPREAD=1`` (default OFF).
+    Signal logic:
+      - spread = log(HYG close) - log(LQD close)
+      - z = zscore(spread, 60)
+      - z <= -1.25 -> BUY HYG (credit sold off; expect rebound)
+      - z >= +1.25 -> SELL HYG (credit overheated; expect mean reversion)
+    """
+    if os.getenv("BOND_ENABLE_CREDIT_SPREAD", "0").strip().lower() not in ("1", "true", "yes", "on"):
+        return []
+
+    hyg_df = data.get("HYG")
+    lqd_df = data.get("LQD")
+    if hyg_df is None or lqd_df is None:
+        return []
+    if len(hyg_df) < 80 or len(lqd_df) < 80:
+        return []
+
+    hyg = hyg_df["Close"]
+    lqd = lqd_df["Close"]
+    if pd.isna(hyg.iloc[-1]) or pd.isna(lqd.iloc[-1]) or hyg.iloc[-1] <= 0 or lqd.iloc[-1] <= 0:
+        return []
+
+    spread = np.log(hyg.astype(float)) - np.log(lqd.astype(float))
+    z = zscore(spread, 60)
+    if pd.isna(z.iloc[-1]):
+        return []
+
+    z_now = float(z.iloc[-1])
+    direction = None
+    if z_now <= -1.25:
+        direction = "BUY"
+    elif z_now >= 1.25:
+        direction = "SELL"
+    if not direction:
+        return []
+
+    entry, tp, sl = _bond_tp_sl(
+        hyg,
+        hyg_df["High"],
+        hyg_df["Low"],
+        direction=direction,
+        tp_mult=1.8,
+        sl_mult=0.9,
+    )
+    rr = abs(tp - entry) / abs(entry - sl) if abs(entry - sl) > 0 else 0.0
+    if rr < 1.20:
+        return []
+
+    confidence = round(min(0.82, 0.62 + min(abs(z_now), 2.5) * 0.08), 2)
+    return [{
+        "strategy": "bond_credit_spread_mean_reversion",
+        "symbol": "HYG",
+        "category": "bond",
+        "signal_type": direction,
+        "entry_price": round(entry, 4),
+        "take_profit": round(tp, 4),
+        "stop_loss": round(sl, 4),
+        "confidence": confidence,
+        "risk_reward": round(rr, 2),
+        "reason": (
+            f"LQD-HYG spread z={z_now:.2f}; credit "
+            f"{'oversold' if direction == 'BUY' else 'overbought'} -> mean reversion"
+        ),
+        "timeframe": "1d",
+        "extra": {
+            "spread_z60": round(z_now, 3),
+            "lqd_close": round(float(lqd.iloc[-1]), 4),
+            "hyg_close": round(float(hyg.iloc[-1]), 4),
+            "pair": "HYG/LQD",
+        },
+        "timestamp": _now_iso(),
+    }]
+
+
+# ---------------------------------------------------------------------------
 # Public Registry
 # ---------------------------------------------------------------------------
 BOND_STRATEGIES: dict[str, callable] = {
@@ -448,4 +534,5 @@ BOND_STRATEGIES: dict[str, callable] = {
     "bond_duration_rotation": bond_duration_rotation,
     "bond_mean_reversion": bond_mean_reversion,
     "bond_connors_rsi2": bond_connors_rsi2,
+    "bond_credit_spread_mean_reversion": bond_credit_spread_mean_reversion,
 }

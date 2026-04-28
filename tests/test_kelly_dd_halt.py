@@ -1,0 +1,66 @@
+from alpha_engine.kelly_position_sizer import compute_position_size
+
+
+def _pick(dd):
+    return {
+        "symbol": "ETHUSDT",
+        "strategy": "s1",
+        "entry_price": 100.0,
+        "stop_loss": 97.0,
+        "extra": {"atr_pct": 0.03, "rolling_dd_30d": dd},
+    }
+
+
+def _stats():
+    return {"win_rate": 0.6, "avg_win_pct": 0.05, "avg_loss_pct": 0.03}
+
+
+def test_dd_halt_triggers_when_enabled(monkeypatch):
+    monkeypatch.setenv("KELLY_DD_HALT_ENABLED", "1")
+    monkeypatch.setenv("KELLY_DD_HALT_MAX", "0.30")
+    p = _pick(0.35)
+    size = compute_position_size(p, _stats(), active_picks=[], portfolio_value=10000)
+    assert size == 0.0
+    assert p["dd_halt_triggered"] is True
+
+
+def test_dd_halt_respects_disabled_flag(monkeypatch):
+    monkeypatch.setenv("KELLY_DD_HALT_ENABLED", "0")
+    p = _pick(0.60)
+    size = compute_position_size(p, _stats(), active_picks=[], portfolio_value=10000)
+    assert size >= 50.0
+    assert "dd_halt_triggered" not in p
+
+
+def test_dd_halt_recovery_when_drawdown_below_threshold(monkeypatch):
+    monkeypatch.setenv("KELLY_DD_HALT_ENABLED", "1")
+    monkeypatch.setenv("KELLY_DD_HALT_MAX", "0.30")
+    p = _pick(0.12)
+    size = compute_position_size(p, _stats(), active_picks=[], portfolio_value=10000)
+    assert size >= 50.0
+    assert "dd_halt_triggered" not in p
+
+
+def test_hyro_overlay_caps_size_when_enabled(monkeypatch):
+    monkeypatch.setenv("HYRO_RISK_SIZER_ENABLED", "1")
+    monkeypatch.setenv("HYRO_TARGET_RISK_PCT", "0.25")
+    monkeypatch.setenv("HYRO_TODAY_PNL_PCT", "0.0")
+    p = _pick(0.10)
+    p["direction"] = "LONG"
+    p["risk_reward"] = 2.5
+    size = compute_position_size(p, _stats(), active_picks=[], portfolio_value=10000)
+    assert size > 0
+    assert "hyro_size_usd" in p
+    assert size <= p["hyro_size_usd"]
+
+
+def test_hyro_overlay_can_reject_on_daily_soft_stop(monkeypatch):
+    monkeypatch.setenv("HYRO_RISK_SIZER_ENABLED", "1")
+    monkeypatch.setenv("HYRO_TODAY_PNL_PCT", "-3.0")
+    p = _pick(0.10)
+    p["direction"] = "LONG"
+    p["risk_reward"] = 2.5
+    size = compute_position_size(p, _stats(), active_picks=[], portfolio_value=10000)
+    assert size == 0.0
+    assert "hyro_reject_reasons" in p
+
