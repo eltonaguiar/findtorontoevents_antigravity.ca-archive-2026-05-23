@@ -64,6 +64,7 @@ jobs:
           from bond_strategies import (
               bond_yield_momentum, bond_duration_rotation,
               bond_mean_reversion, bond_connors_rsi2,
+              bond_credit_spread_mean_reversion,
           )
           from elite_scorer import compute_elite_score
           _elite_floor = float(os.getenv("BOND_ELITE_FLOOR", "40") or 40)
@@ -85,7 +86,8 @@ jobs:
           # ── run strategies ────────────────────────────────────────────────
           picks = []
           for fn in [bond_yield_momentum, bond_duration_rotation,
-                     bond_mean_reversion, bond_connors_rsi2]:
+                     bond_mean_reversion, bond_connors_rsi2,
+                     bond_credit_spread_mean_reversion]:
               try:
                   picks += fn(data)
               except Exception as e:
@@ -110,9 +112,11 @@ jobs:
           # picks (n=17, WR 47.1%, PF 1.60, +2.84% PnL) came from futures_momentum
           # mis-classified on ZN=F. This agent is the proper emitter.
           perf_note = (
-              "BOND agent v1: first scheduled emitter for the BOND class. "
+              "BOND agent v1.1: scheduled emitter for the BOND class. "
               "Strategies: bond_yield_momentum, bond_duration_rotation, "
-              "bond_mean_reversion, bond_connors_rsi2. Universe: 14 ETFs "
+              "bond_mean_reversion, bond_connors_rsi2, "
+              "bond_credit_spread_mean_reversion (opt-in via "
+              "BOND_ENABLE_CREDIT_SPREAD=1). Universe: 14 ETFs "
               "(treasury/credit/intl) per config.BOND_SYMBOLS."
           )
 
@@ -122,7 +126,7 @@ jobs:
               "total_raw": len(picks),
               "quality": len(quality),
               "symbols_tracked": len(BOND_SYMBOLS),
-              "strategies_run": 4,
+              "strategies_run": 5,
               "live_performance_note": perf_note,
               "picks": quality,
           }
