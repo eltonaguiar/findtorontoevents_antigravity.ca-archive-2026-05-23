@@ -280,7 +280,6 @@ def write_tearsheet(
     ``benchmark`` may be a pandas Series, a ticker string (yfinance
     fetched), or None (offline; no benchmark column).
     """
-    qs = _load_quantstats()
     out = Path(output_path)
     out.parent.mkdir(parents=True, exist_ok=True)
     if returns.empty:
@@ -292,6 +291,7 @@ def write_tearsheet(
             encoding="utf-8",
         )
         return out
+    qs = _load_quantstats()
     qs.reports.html(returns, benchmark=benchmark, title=title, output=str(out))
     return out
 
