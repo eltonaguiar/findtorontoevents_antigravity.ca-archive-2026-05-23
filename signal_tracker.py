@@ -56,7 +56,7 @@ class Config:
 
     # Time-based expiry: close positions that have been open too long
     # This prevents infinite open positions and generates closed trade data faster
-    MAX_HOLD_HOURS_CRYPTO: int = 168   # 7 days for crypto (24/7 markets)
+    MAX_HOLD_HOURS_CRYPTO: int = 240   # 7 days for crypto (24/7 markets)
     MAX_HOLD_HOURS_FOREX: int = 336    # 14 days for forex (slower)
     
     # Accuracy thresholds
