@@ -2187,6 +2187,428 @@ def heal_null_exit_prices_non_crypto(dry_run: bool = False) -> dict:
 
 
 # ---------------------------------------------------------------------------
+# Triple-barrier labeling (Lopez de Prado AFML, Ch. 3) — ADDITIVE labeler
+# ---------------------------------------------------------------------------
+#
+# Wires the orphan ``tools/triple_barrier_labeler.py`` module into the
+# resolver as an ADDITIVE label source. Triple-barrier walks the OHLC bars
+# from each pick's entry forward and returns the first barrier hit (TP, SL,
+# or TIMEOUT). Unlike the legacy resolver path which used a single live spot
+# snapshot + 0.1bp WIN threshold (the source of FOREX 63% / COMMODITY 67%
+# noise share documented in ``reports/action_B_resolver_2026_04_27.md``),
+# bar-replay catches barriers that fired between resolver runs and then
+# mean-reverted.
+#
+# OPT-IN. Default OFF — gated by env var ``TRIPLE_BARRIER_LABEL=1`` or the
+# ``--triple-barrier`` CLI flag. This is intentional: the first deployment
+# writes ``triple_barrier_label`` as an ADDITIONAL field next to the existing
+# ``pnl_pct`` so a follow-up audit can compare the two and decide which to
+# promote to canonical. Live label flip happens in a separate, deliberate PR.
+#
+# Refs:
+#   * tools/triple_barrier_labeler.py — sign-based ``label_pick`` (the
+#     existing public API; we call it for cross-validation only).
+#   * alpha_engine/forward_validator.py:1060,1180-1213 — the crypto
+#     bar-replay reference implementation; same TP/SL detection pattern.
+#   * reports/action_B_resolver_2026_04_27.md — the resolver bug context.
+#   * reports/HEDGE_LIBS_LEVERAGE_AUDIT_2026_04_22.md — orphan-rate audit
+#     this wire-up retires for ``triple_barrier_labeler.py``.
+#
+# Companion PR: ``fix/non-crypto-resolver-bar-replay-2026-04-28`` (PR #463)
+# replaces the live-spot close in ``resolve_single_pick`` itself. This
+# wire-up is COMPLEMENTARY — it adds an INDEPENDENT label source so we can
+# cross-check both resolver versions before promoting either to canonical.
+
+# Per-asset-class default holding window for the time barrier.
+TRIPLE_BARRIER_HOLD_DAYS_BY_CLASS = {
+    "EQUITY":    14,   # 2 weeks for stocks
+    "ETF":       14,
+    "STOCK":     14,
+    "INDEX":     14,
+    "FOREX":     7,    # 1 week for FX
+    "COMMODITY": 7,
+    "FUTURES":   7,
+    "BOND":      14,
+    "CRYPTO":    7,    # default; crypto is skipped by default (forward_validator owns)
+}
+TRIPLE_BARRIER_HOLD_DAYS_DEFAULT = 14
+
+
+def _triple_barrier_asset_class(pick: dict) -> str:
+    """Lightweight asset-class inference for the time-barrier window.
+
+    Self-contained — does NOT depend on any helper added by the
+    resolver-fix PR (#463) so this wire-up can land independently.
+    """
+    raw = str(pick.get("asset_class") or pick.get("category") or "").upper().strip()
+    aliases = {"STOCKS": "EQUITY", "FX": "FOREX", "COMMODITIES": "COMMODITY",
+               "BONDS": "BOND", "INDICES": "INDEX"}
+    if raw:
+        return aliases.get(raw, raw)
+    sym = str(pick.get("symbol", "") or "")
+    if sym.endswith("=X"):
+        return "FOREX"
+    if sym.endswith("=F"):
+        return "COMMODITY"
+    if _is_non_crypto(pick):
+        return "EQUITY"
+    return "CRYPTO"
+
+
+def _triple_barrier_fetch_bars(symbol: str,
+                                 entry_dt: Optional[datetime],
+                                 hold_days: int) -> list[dict]:
+    """Fetch daily OHLC bars covering [entry_dt, entry_dt+hold_days].
+
+    Self-contained yfinance fetcher — kept independent of any helper the
+    resolver-fix PR may add to ``outcome_resolver.py`` so the two PRs can
+    land in either order. Returns a list of bars sorted ascending by date,
+    each with keys: date, open, high, low, close. Empty list on any failure.
+    """
+    if not symbol:
+        return []
+    try:
+        import yfinance as yf
+    except Exception as e:
+        log.debug("triple_barrier: yfinance unavailable: %s", e)
+        return []
+
+    from datetime import timedelta
+    end_dt = datetime.now(timezone.utc)
+    if entry_dt is None:
+        start_dt = end_dt - timedelta(days=hold_days + 2)
+    else:
+        start_dt = entry_dt - timedelta(days=1)
+        cap = entry_dt + timedelta(days=hold_days + 1)
+        if cap < end_dt:
+            end_dt = cap
+
+    try:
+        hist = yf.Ticker(symbol).history(
+            start=start_dt.strftime("%Y-%m-%d"),
+            end=(end_dt + timedelta(days=1)).strftime("%Y-%m-%d"),
+            interval="1d",
+            auto_adjust=False,
+        )
+    except Exception as e:
+        log.debug("triple_barrier: yf.history failed for %s: %s", symbol, e)
+        return []
+
+    if hist is None or hist.empty:
+        return []
+
+    bars: list[dict] = []
+    try:
+        for ts, row in hist.iterrows():
+            try:
+                op = float(row["Open"]); hi = float(row["High"])
+                lo = float(row["Low"]);  cl = float(row["Close"])
+            except (KeyError, TypeError, ValueError):
+                continue
+            if math.isnan(hi) or math.isnan(lo) or math.isnan(cl):
+                continue
+            bars.append({
+                "date": ts.strftime("%Y-%m-%d") if hasattr(ts, "strftime") else str(ts),
+                "open": op, "high": hi, "low": lo, "close": cl,
+            })
+    except Exception:
+        return []
+
+    if entry_dt is not None:
+        cutoff = entry_dt.strftime("%Y-%m-%d")
+        bars = [b for b in bars if b["date"] >= cutoff]
+    return bars
+
+
+def _triple_barrier_label_bar_replay(pick: dict, bars: list[dict],
+                                       hold_days: int) -> dict:
+    """Walk OHLC bars from entry forward; return first TP/SL/TIMEOUT hit.
+
+    Mirrors the crypto bar-replay pattern in
+    ``alpha_engine/forward_validator.py:1180-1213``. Conservative tie-break:
+    if a single bar would touch both TP and SL, SL wins (worst-case fill
+    for retroactive labeling — within-bar order is unobservable from daily
+    bars, so we assume the position got hit on the wrong side first).
+
+    Returns the additive-field schema used by ``apply_triple_barrier_labels``.
+    """
+    out = {
+        "triple_barrier_label": "UNLABELED",
+        "triple_barrier_first_barrier": "NONE",
+        "triple_barrier_resolved_at": "",
+        "triple_barrier_resolution_price": None,
+        "triple_barrier_bars_walked": 0,
+        "triple_barrier_hold_days_cap": int(hold_days),
+    }
+    direction = str(pick.get("direction", "") or "").upper()
+    entry = _safe_float(pick.get("entry_price"))
+    tp = _safe_float(pick.get("take_profit", pick.get("targetPrice", 0)))
+    sl = _safe_float(pick.get("stop_loss", pick.get("stopPrice", 0)))
+    if not bars or entry <= 0 or (tp <= 0 and sl <= 0):
+        return out
+
+    is_long = direction in ("LONG", "BUY")
+    walked = 0
+    last_bar = None
+    for bar in bars[: max(1, int(hold_days))]:
+        walked += 1
+        last_bar = bar
+        try:
+            hi = float(bar.get("high", 0) or 0)
+            lo = float(bar.get("low", 0) or 0)
+        except (TypeError, ValueError):
+            continue
+        if hi <= 0 or lo <= 0:
+            continue
+
+        if is_long:
+            if sl > 0 and lo <= sl:
+                out.update(triple_barrier_label="LOSS",
+                           triple_barrier_first_barrier="SL",
+                           triple_barrier_resolution_price=float(sl),
+                           triple_barrier_resolved_at=bar.get("date", "") or "",
+                           triple_barrier_bars_walked=walked)
+                return out
+            if tp > 0 and hi >= tp:
+                out.update(triple_barrier_label="WIN",
+                           triple_barrier_first_barrier="TP",
+                           triple_barrier_resolution_price=float(tp),
+                           triple_barrier_resolved_at=bar.get("date", "") or "",
+                           triple_barrier_bars_walked=walked)
+                return out
+        else:  # SHORT
+            if sl > 0 and hi >= sl:
+                out.update(triple_barrier_label="LOSS",
+                           triple_barrier_first_barrier="SL",
+                           triple_barrier_resolution_price=float(sl),
+                           triple_barrier_resolved_at=bar.get("date", "") or "",
+                           triple_barrier_bars_walked=walked)
+                return out
+            if tp > 0 and lo <= tp:
+                out.update(triple_barrier_label="WIN",
+                           triple_barrier_first_barrier="TP",
+                           triple_barrier_resolution_price=float(tp),
+                           triple_barrier_resolved_at=bar.get("date", "") or "",
+                           triple_barrier_bars_walked=walked)
+                return out
+
+    # No barrier hit in window → TIMEOUT, resolution price = last close.
+    out["triple_barrier_first_barrier"] = "TIME"
+    out["triple_barrier_bars_walked"] = walked
+    if last_bar:
+        try:
+            close_p = float(last_bar.get("close", 0) or 0)
+        except (TypeError, ValueError):
+            close_p = 0.0
+        if close_p > 0:
+            out["triple_barrier_resolution_price"] = close_p
+            out["triple_barrier_resolved_at"] = last_bar.get("date", "") or ""
+            out["triple_barrier_label"] = "TIMEOUT"
+    return out
+
+
+def apply_triple_barrier_labels(
+    closed_picks: list[dict],
+    fetch_bars: bool = True,
+    skip_crypto: bool = True,
+    dry_run: bool = False,
+) -> dict:
+    """Stamp triple-barrier labels onto closed picks (ADDITIVE — does NOT
+    overwrite ``pnl_pct``, ``status``, ``exit_price``, ``exit_reason``).
+
+    For each closed pick:
+      1. Determine asset class and per-class hold-window (EQUITY=14d, FX=7d).
+      2. Fetch daily OHLC bars from entry forward (yfinance for non-crypto;
+         crypto picks are skipped by default since the crypto path in
+         ``alpha_engine/forward_validator.py`` already does bar-replay).
+      3. Walk the bars to detect first-barrier hit (TP / SL / TIMEOUT).
+      4. ALSO call the existing ``tools.triple_barrier_labeler.label_pick``
+         (sign-based) so both labels are stamped — gives a follow-up audit
+         the bar-replay vs sign-based delta to compare.
+      5. Stamp under additive keys::
+
+            triple_barrier_label              ∈ {WIN, LOSS, TIMEOUT, UNLABELED}
+            triple_barrier_first_barrier      ∈ {TP, SL, TIME, NONE}
+            triple_barrier_resolved_at        "YYYY-MM-DD"
+            triple_barrier_resolution_price   float or None
+            triple_barrier_bars_walked        int
+            triple_barrier_hold_days_cap      int
+            triple_barrier_asset_class        normalized class string
+            triple_barrier_stamped_at         ISO timestamp of this run
+            triple_barrier_labeler_version    "v1"
+            triple_barrier_pnl_sign_label     {WIN, LOSS, TIMEOUT, FLAT_CLOSE_BUG, UNLABELED}
+                (cross-check from the existing sign-based labeler)
+
+    Returns a summary report. Picks are mutated in-place ONLY when
+    ``dry_run`` is False. The original ``pnl_pct`` / ``status`` / etc. are
+    NEVER touched here — promotion to canonical happens in a follow-up PR.
+
+    Args:
+        closed_picks: List of closed pick dicts.
+        fetch_bars: When False, skip yfinance fetch and only stamp picks
+            that already carry an ``ohlc_window`` field. Useful for tests
+            and offline re-labeling runs.
+        skip_crypto: When True (default), skip picks whose asset_class
+            resolves to CRYPTO — the existing forward_validator path is
+            already authoritative for those.
+        dry_run: When True, compute labels but do not mutate picks.
+
+    Refs:
+        * tools/triple_barrier_labeler.py:label_pick (sign-based cross-check)
+        * reports/action_B_resolver_2026_04_27.md (resolver bug context)
+    """
+    # Ensure repo root on sys.path so ``tools.triple_barrier_labeler`` is
+    # importable when the resolver runs from alpha_engine/.
+    repo_root = ENGINE_DIR.parent
+    if str(repo_root) not in sys.path:
+        sys.path.insert(0, str(repo_root))
+    try:
+        from tools.triple_barrier_labeler import label_pick as _tb_label_pick
+    except Exception as e:
+        log.warning("triple_barrier: import failed: %s — sign-based cross-check disabled", e)
+        _tb_label_pick = None  # bar-replay still runs
+
+    report: dict = {
+        "stamped": 0,
+        "skipped_crypto": 0,
+        "skipped_no_bars": 0,
+        "skipped_no_barriers": 0,
+        "errors": 0,
+        "label_counts": defaultdict(int),
+        "by_asset_class": defaultdict(lambda: {"stamped": 0, "label_counts": defaultdict(int)}),
+        "agreement_with_pnl_sign": {"agree": 0, "disagree": 0, "either_unlabeled": 0},
+    }
+
+    bars_cache: dict[tuple[str, int], list[dict]] = {}
+
+    for pick in closed_picks:
+        try:
+            asset_class = _triple_barrier_asset_class(pick)
+            if skip_crypto and asset_class == "CRYPTO":
+                report["skipped_crypto"] += 1
+                continue
+
+            entry = _safe_float(pick.get("entry_price"))
+            tp = _safe_float(pick.get("take_profit", pick.get("targetPrice", 0)))
+            sl = _safe_float(pick.get("stop_loss", pick.get("stopPrice", 0)))
+            if entry <= 0 or (tp <= 0 and sl <= 0):
+                report["skipped_no_barriers"] += 1
+                continue
+
+            hold_days = TRIPLE_BARRIER_HOLD_DAYS_BY_CLASS.get(
+                asset_class, TRIPLE_BARRIER_HOLD_DAYS_DEFAULT,
+            )
+
+            entry_raw = (pick.get("entry_date") or pick.get("entry_time")
+                         or pick.get("created_at") or pick.get("timestamp") or "")
+            entry_dt = _parse_utc_timestamp(str(entry_raw)) if entry_raw else None
+
+            # Test fixtures may pre-supply ``ohlc_window`` — wins over fetch.
+            bars = pick.get("ohlc_window") if isinstance(pick.get("ohlc_window"), list) else None
+            if bars is None and fetch_bars:
+                symbol = str(pick.get("symbol", "") or "")
+                cache_key = (symbol, hold_days)
+                if cache_key not in bars_cache:
+                    bars_cache[cache_key] = _triple_barrier_fetch_bars(
+                        symbol, entry_dt, hold_days,
+                    )
+                bars = bars_cache[cache_key]
+
+            if not bars:
+                report["skipped_no_bars"] += 1
+                if not dry_run:
+                    pick["triple_barrier_label"] = "UNLABELED"
+                    pick["triple_barrier_first_barrier"] = "NONE"
+                    pick["triple_barrier_asset_class"] = asset_class
+                    pick["triple_barrier_hold_days_cap"] = hold_days
+                    pick["triple_barrier_stamped_at"] = datetime.now(timezone.utc).isoformat()
+                    pick["triple_barrier_labeler_version"] = "v1"
+                continue
+
+            # Bar-replay (primary).
+            result = _triple_barrier_label_bar_replay(pick, bars, hold_days)
+
+            # Sign-based cross-check via the existing public API of the labeler.
+            sign_label = "UNLABELED"
+            if _tb_label_pick is not None:
+                try:
+                    sign_rec = _tb_label_pick(pick, default_hold_hours=hold_days * 24.0)
+                    sign_label = str(sign_rec.get("label", "UNLABELED"))
+                except Exception:
+                    sign_label = "UNLABELED"
+
+            # Tally cross-agreement (for the report, regardless of dry_run).
+            tb_lbl = result.get("triple_barrier_label", "UNLABELED")
+            if tb_lbl in ("UNLABELED",) or sign_label in ("UNLABELED", "FLAT_CLOSE_BUG"):
+                report["agreement_with_pnl_sign"]["either_unlabeled"] += 1
+            elif tb_lbl == sign_label:
+                report["agreement_with_pnl_sign"]["agree"] += 1
+            else:
+                # WIN-vs-LOSS or WIN-vs-TIMEOUT etc. count as disagreement.
+                report["agreement_with_pnl_sign"]["disagree"] += 1
+
+            if not dry_run:
+                pick.update(result)
+                pick["triple_barrier_asset_class"] = asset_class
+                pick["triple_barrier_pnl_sign_label"] = sign_label
+                pick["triple_barrier_stamped_at"] = datetime.now(timezone.utc).isoformat()
+                pick["triple_barrier_labeler_version"] = "v1"
+
+            report["stamped"] += 1
+            report["label_counts"][tb_lbl] += 1
+            report["by_asset_class"][asset_class]["stamped"] += 1
+            report["by_asset_class"][asset_class]["label_counts"][tb_lbl] += 1
+        except Exception as e:
+            report["errors"] += 1
+            log.debug("triple_barrier: pick failed (%s): %s",
+                      pick.get("symbol", "?"), e)
+
+    # defaultdicts → plain dicts for JSON serialization
+    report["label_counts"] = dict(report["label_counts"])
+    report["by_asset_class"] = {
+        k: {"stamped": v["stamped"], "label_counts": dict(v["label_counts"])}
+        for k, v in report["by_asset_class"].items()
+    }
+    return report
+
+
+def _triple_barrier_load_closed_picks() -> list[dict]:
+    """Load closed picks from CLOSED_PICKS_FILE for the wire-up step."""
+    if not CLOSED_PICKS_FILE.exists():
+        return []
+    try:
+        with open(CLOSED_PICKS_FILE, "r", encoding="utf-8") as f:
+            data = json.load(f)
+        if isinstance(data, list):
+            return data
+        if isinstance(data, dict) and isinstance(data.get("picks"), list):
+            return data["picks"]
+    except Exception as e:
+        log.warning("triple_barrier: failed to load closed picks: %s", e)
+    return []
+
+
+def _triple_barrier_save_closed_picks(picks: list[dict]) -> bool:
+    """Persist closed picks back to CLOSED_PICKS_FILE preserving wrapper shape."""
+    if not CLOSED_PICKS_FILE.exists() or not picks:
+        return False
+    try:
+        with open(CLOSED_PICKS_FILE, "r", encoding="utf-8") as f:
+            existing = json.load(f)
+        if isinstance(existing, list):
+            payload: object = picks
+        else:
+            existing["picks"] = picks  # type: ignore[index]
+            payload = existing
+        with open(CLOSED_PICKS_FILE, "w", encoding="utf-8") as f:
+            json.dump(payload, f, indent=2, default=str)
+        return True
+    except Exception as e:
+        log.warning("triple_barrier: failed to save closed picks: %s", e)
+        return False
+
+
+# ---------------------------------------------------------------------------
 # CLI
 # ---------------------------------------------------------------------------
 def main():
@@ -2197,6 +2619,9 @@ def main():
                         help="Also resolve active non-crypto picks against live TP/SL")
     parser.add_argument("--heal-null-exit", action="store_true",
                         help="Sweep secondary files and heal forex/commodity picks with null exit_price")
+    parser.add_argument("--triple-barrier", action="store_true",
+                        help="Apply triple-barrier labels to closed picks (additive). "
+                             "Also enabled by env TRIPLE_BARRIER_LABEL=1.")
     args = parser.parse_args()
 
     report = run_outcome_resolver(dry_run=args.dry_run)
@@ -2229,6 +2654,47 @@ def main():
         for ac, counts in heal_report.get("by_asset_class", {}).items():
             print(f"    {ac}: price={counts['healed_with_price']} "
                   f"breakeven={counts['healed_breakeven']}")
+
+    # ------------------------------------------------------------------
+    # Triple-barrier additive labeler (opt-in: --triple-barrier or env var)
+    # ------------------------------------------------------------------
+    # OPT-IN by design. This wire-up adds triple_barrier_label as an
+    # ADDITIONAL field on each closed pick — it does NOT mutate pnl_pct,
+    # status, or any existing resolver field. The flip to canonical happens
+    # in a later, deliberate PR after we audit cross-agreement vs the
+    # existing resolver. See the module-level docstring above for refs.
+    tb_env = os.environ.get("TRIPLE_BARRIER_LABEL", "").strip().lower()
+    tb_enabled = bool(args.triple_barrier) or tb_env in ("1", "true", "yes", "on")
+    if tb_enabled:
+        print("\n  [TRIPLE-BARRIER] Additive labeling enabled "
+              f"(via {'flag' if args.triple_barrier else 'env'}).")
+        closed_picks = _triple_barrier_load_closed_picks()
+        if not closed_picks:
+            print("  [TRIPLE-BARRIER] No closed picks found at "
+                  f"{CLOSED_PICKS_FILE}; skipping.")
+        else:
+            tb_report = apply_triple_barrier_labels(
+                closed_picks, fetch_bars=True, skip_crypto=True, dry_run=args.dry_run,
+            )
+            print(f"  Stamped: {tb_report['stamped']} | "
+                  f"crypto skipped: {tb_report['skipped_crypto']} | "
+                  f"no-bars: {tb_report['skipped_no_bars']} | "
+                  f"no-barriers: {tb_report['skipped_no_barriers']} | "
+                  f"errors: {tb_report['errors']}")
+            for lbl, n in (tb_report.get("label_counts") or {}).items():
+                print(f"    {lbl}: {n}")
+            agree = tb_report.get("agreement_with_pnl_sign", {})
+            if agree.get("agree", 0) + agree.get("disagree", 0) > 0:
+                total = agree["agree"] + agree["disagree"]
+                pct = (agree["agree"] / total * 100) if total else 0.0
+                print(f"  Agreement vs pnl-sign: {agree['agree']}/{total} ({pct:.1f}%) "
+                      f"(unlabeled either side: {agree.get('either_unlabeled', 0)})")
+            for ac, ac_rep in (tb_report.get("by_asset_class") or {}).items():
+                summary = ", ".join(f"{k}={v}" for k, v in ac_rep["label_counts"].items())
+                print(f"    [{ac}] stamped={ac_rep['stamped']} ({summary})")
+            if not args.dry_run and tb_report["stamped"] > 0:
+                _triple_barrier_save_closed_picks(closed_picks)
+                print("  [TRIPLE-BARRIER] Saved updates to closed_picks.json")
 
     if args.dry_run:
         print("\n  [DRY RUN] No files were modified.\n")
