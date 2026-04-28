@@ -4607,7 +4607,18 @@ def calculate_smart_score(pick: Dict[str, Any]) -> float:
     if _has_direction_conflict(pick):
         score -= 10
 
-    return round(max(0.0, min(score, 100)), 1)
+    clamped = round(max(0.0, min(score, 100)), 1)
+
+    # Drift-aware multiplier (post-hoc wrapper).
+    # Halves (or scales 0.5..1.0) the score when the pick's source_system has a
+    # forward-WR drop > DRIFT_THRESHOLD_PP vs its longer baseline. Read-once cache,
+    # O(1) per call. Defensive: a missing/broken drift module never breaks scoring.
+    # See alpha_engine/drift_aware_scoring.py and reports/HEDGE_LIBS_LEVERAGE_AUDIT_2026_04_22.md.
+    try:
+        from alpha_engine.drift_aware_scoring import apply_drift_aware_multiplier
+        return apply_drift_aware_multiplier(clamped, pick.get("source_system"))
+    except Exception:  # pragma: no cover - never let drift wiring break scoring
+        return clamped
 
 
 def classify_pick_quality(pick: Dict[str, Any]) -> str:
