@@ -4341,6 +4341,23 @@ def passes_smart_gate(pick: Dict[str, Any]) -> bool:
         and wf_verdict in {"VIABLE", "STRONG", "ELITE"}
     )
 
+    # ── Opt-in HF Quality Gate companion (PR feat/wire-hf-quality-gate-2026-04-28) ──
+    # Per `reports/HEDGE_FUND_EDGE_FINDINGS_2026_04_22.md` thresholds, AND-combined
+    # with smart-gate so it can only ever tighten, never loosen. Default OFF; set
+    # HF_QUALITY_GATE_ENABLED=1 to activate. Soft-fails on any error so smart-gate
+    # behavior is never broken if the sidecar module raises.
+    if os.environ.get("HF_QUALITY_GATE_ENABLED", "0") == "1":
+        try:
+            from alpha_engine.hedge_fund_quality_gate import passes_hedge_fund_gate
+            hf_ok, hf_reason = passes_hedge_fund_gate(pick)
+            pick["_hf_quality_gate_pass"] = bool(hf_ok)
+            if not hf_ok:
+                pick["_hf_quality_gate_reason"] = hf_reason
+                logger.debug(f"Smart gate: HF quality gate rejected — {hf_reason}")
+                return False
+        except Exception as exc:  # pragma: no cover — safety net only
+            logger.debug(f"Smart gate: HF quality gate raised, soft-failing: {exc}")
+
     return True
 
 
@@ -4458,23 +4475,46 @@ def calculate_smart_score(pick: Dict[str, Any]) -> float:
     elif strat_fwd_wr > 0 and strat_fwd_wr < 0.35:
         pass  # No bonus for poor track records
 
-    # 4. Trust tier (0-15 pts) — strongest scalar correlate
-    # 2026-04-05: Closed-pick analysis on 3017 trades shows PROVEN tier
-    # is 2.00x over-represented in winners vs losers (31.6% vs 15.8%).
-    # RELIABLE is 0.76x under-represented in winners (34.7% vs 45.9%)
-    # so it gets no extra boost. Bumping PROVEN strong-edge bonus from
-    # +12 to +15 to reflect the 2x winner over-representation.
+    # 4. Edge confidence — Probabilistic Sharpe Ratio (0-12 pts)
+    # 2026-04-28: Replaced the legacy trust-tier component (PROVEN/RELIABLE
+    # categorical) with a PSR-based score per source_system. Rationale:
+    #   - Trust tier was a hand-tuned 4-bucket discretisation of the same
+    #     underlying signal (does this source have realised edge?).
+    #   - PSR = P(true_sharpe > 0) is a continuous, statistically grounded
+    #     measure that auto-penalises short track records (small n -> wide
+    #     standard error -> PSR clusters near 0.5).
+    #   - Bailey & Lopez de Prado (2014) treat PSR > 0.95 as "publishable
+    #     confidence in the edge"; our top point (12) maps to that floor.
+    #
+    # Mapping (see alpha_engine.risk_metrics.psr_points docstring):
+    #   PSR <=0.20 -> 0,  PSR=0.50 -> 6,  PSR=0.80 -> 9,  PSR>=0.95 -> 12.
+    #   (linear between anchors)
+    #
+    # Backwards compat: if a source has < MIN_TRADES_FOR_PSR (30) closed
+    # trades, PSR is unreliable and we fall back to the legacy trust-tier
+    # mapping so newly-onboarded sources are not silently zero-pointed.
     trust_score_val = _float(pick.get("trust_score", 0))
     trust_label = str(pick.get("trust_label", "") or "").upper()
     trust_tier_val = _trust_tier(pick)
+
+    # Compute legacy fallback (used when PSR is unreliable due to n<30).
     if trust_tier_val == "PROVEN" or trust_label == "PROVEN":
-        score += 5 if weak_edge else 15
+        _legacy_trust_pts = 5.0 if weak_edge else 15.0
     elif trust_score_val >= 7:
-        score += 10
+        _legacy_trust_pts = 10.0
     elif trust_score_val >= 5:
-        score += 6
-    elif trust_tier_val in ("BANNED", "AVOID"):
-        pass  # No bonus
+        _legacy_trust_pts = 6.0
+    else:
+        _legacy_trust_pts = 0.0
+
+    try:
+        from alpha_engine.risk_metrics import psr_points as _psr_points
+        _src = pick.get("source_system") or pick.get("source") or ""
+        score += _psr_points(str(_src), fallback_pts=_legacy_trust_pts)
+    except Exception:
+        # Defensive: if PSR module/data unavailable, never crash the score
+        # path — degrade gracefully to legacy trust-tier scoring.
+        score += _legacy_trust_pts
 
     # 2026-04-05: SWING x RELIABLE biggest fixable bleed - 36.4% WR on n=1043.
     # Apply -8 penalty specifically to SWING timeframe picks from RELIABLE tier.
@@ -4590,7 +4630,18 @@ def calculate_smart_score(pick: Dict[str, Any]) -> float:
     if _has_direction_conflict(pick):
         score -= 10
 
-    return round(max(0.0, min(score, 100)), 1)
+    clamped = round(max(0.0, min(score, 100)), 1)
+
+    # Drift-aware multiplier (post-hoc wrapper).
+    # Halves (or scales 0.5..1.0) the score when the pick's source_system has a
+    # forward-WR drop > DRIFT_THRESHOLD_PP vs its longer baseline. Read-once cache,
+    # O(1) per call. Defensive: a missing/broken drift module never breaks scoring.
+    # See alpha_engine/drift_aware_scoring.py and reports/HEDGE_LIBS_LEVERAGE_AUDIT_2026_04_22.md.
+    try:
+        from alpha_engine.drift_aware_scoring import apply_drift_aware_multiplier
+        return apply_drift_aware_multiplier(clamped, pick.get("source_system"))
+    except Exception:  # pragma: no cover - never let drift wiring break scoring
+        return clamped
 
 
 def classify_pick_quality(pick: Dict[str, Any]) -> str:

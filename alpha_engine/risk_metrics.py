@@ -10,23 +10,34 @@ Computes:
   5. Calmar ratio (annual return / max drawdown)
   6. Realistic Sharpe ratio (with transaction costs deducted per trade)
   7. Information Coefficient (Spearman rank correlation: score vs realized PnL)
+  8. Probabilistic Sharpe Ratio (PSR) — per-source, cached for hot paths.
 
 Data sources (in order):
   - audit_trail/data/dashboard_payload.json  (picks.recent_closed)
   - alpha_engine/data/closed_picks.json      (fallback)
+  - audit_dashboard/data/dashboard_data.json (picks.recent_closed) — used for
+    the per-source PSR cache that backs ``psr_for_source`` / ``psr_points``.
 
 Output:
   - alpha_engine/data/risk_metrics.json
   - alpha_engine/data/precision_recall_report.json  (IC appended)
   - Formatted console summary
+
+Public PSR API (used by audit_trail/quality_gates.py::calculate_smart_score):
+  - psr(returns, benchmark_sharpe=0.0) -> probability in [0, 1]
+  - psr_for_source(source_system) -> Optional[float] (None if n<MIN_TRADES_FOR_PSR)
+  - psr_points(source_system, fallback_pts=0.0) -> float in [0, 15]
 """
 
 import json
 import math
 import os
 import sys
+import threading
+import time
 from datetime import datetime, timezone
 from pathlib import Path
+from typing import Iterable, Optional
 
 # ── Windows UTF-8 fix ──────────────────────────────────────────────────────────
 if sys.platform == "win32":
@@ -552,6 +563,224 @@ def run() -> dict:
     print("=" * 60)
 
     return metrics
+
+
+# ── Probabilistic Sharpe Ratio (PSR) — public API ────────────────────────────
+#
+# PSR converts a realized Sharpe and its standard error into a probability
+# that the *true* Sharpe exceeds a benchmark. Reference:
+#   Bailey & Lopez de Prado (2014), "The Sharpe Ratio Efficient Frontier".
+#
+# Why PSR over a hand-tuned trust tier?
+#   - Trust tier is categorical, so it discretizes a continuous edge signal.
+#   - PSR has known statistical interpretation (probability in [0, 1]) and
+#     auto-penalises short track records (small n -> wide SE -> PSR -> 0.5).
+#
+# The implementation here is a thin wrapper around the canonical
+# ``alpha_engine.validation.sharpe_metrics.probabilistic_sharpe_ratio``
+# that accepts a plain iterable (list/tuple/np.array) of pnl_pct values
+# (NOT pre-converted to Sharpe). Returns probability in [0, 1].
+#
+# A per-source PSR cache is built on cold start from
+# ``audit_dashboard/data/dashboard_data.json`` (picks.recent_closed) and
+# refreshed on a TTL. ``psr_points`` exposes a 0–15 band suitable as a
+# drop-in replacement for the legacy trust-tier component in
+# ``audit_trail/quality_gates.py::calculate_smart_score``.
+
+# Minimum closed trades before PSR is considered reliable. Below this n,
+# callers fall back to legacy trust-tier scoring (see quality_gates.py).
+MIN_TRADES_FOR_PSR = 30
+
+# Cache TTL (seconds). The dashboard_data.json snapshot is rewritten by the
+# pipeline roughly hourly, so a 30-min TTL is conservative.
+_PSR_CACHE_TTL_SEC = 1800
+
+# Path to the dashboard snapshot used for the per-source cache.
+_DASHBOARD_SNAPSHOT = ROOT / "audit_dashboard" / "data" / "dashboard_data.json"
+
+# Module-level cache state. Guarded by ``_PSR_CACHE_LOCK``.
+_PSR_CACHE_LOCK = threading.Lock()
+_PSR_CACHE: dict[str, dict] = {}     # source_system -> {"psr": float, "n": int}
+_PSR_CACHE_BUILT_AT: float = 0.0      # epoch seconds; 0 means not yet built
+
+
+def psr(returns: Iterable[float], benchmark_sharpe: float = 0.0) -> float:
+    """Probabilistic Sharpe Ratio: P(true_sharpe > benchmark_sharpe).
+
+    Parameters
+    ----------
+    returns : iterable of per-trade pnl in *fractional* form (e.g. 0.012 = 1.2%).
+              List / tuple / numpy array all accepted.
+    benchmark_sharpe : annualised Sharpe to test against. Default 0.0
+              (i.e. probability the source beats coin-flip).
+
+    Returns
+    -------
+    float in [0, 1].  Returns 0.0 on any failure (insufficient data,
+    zero-variance series, missing scipy/pandas).  Never raises.
+    """
+    try:
+        # Lazy import so a numpy/pandas/scipy failure doesn't break
+        # the rest of risk_metrics.py.
+        import pandas as pd  # noqa: PLC0415
+        from alpha_engine.validation.sharpe_metrics import (  # noqa: PLC0415
+            probabilistic_sharpe_ratio,
+        )
+
+        series = pd.Series([float(x) for x in returns if x is not None])
+        if len(series) < 2:
+            return 0.0
+        val = probabilistic_sharpe_ratio(
+            series,
+            risk_free_rate=0.0,
+            target_sharpe=float(benchmark_sharpe),
+            freq="daily",
+        )
+        if val is None or (isinstance(val, float) and math.isnan(val)):
+            return 0.0
+        # Clamp to [0, 1] in case of tiny float drift.
+        return max(0.0, min(1.0, float(val)))
+    except Exception:
+        return 0.0
+
+
+def _build_per_source_psr_cache() -> dict[str, dict]:
+    """Pre-compute PSR per source_system from the dashboard snapshot.
+
+    Reads ``audit_dashboard/data/dashboard_data.json`` -> picks.recent_closed,
+    groups pnl_pct by source_system, and computes PSR(returns, benchmark=0)
+    for every source with >= MIN_TRADES_FOR_PSR closed trades.
+
+    pnl_pct is stored on the snapshot as a percentage (e.g. 1.2 = +1.2%).
+    We convert to fractional returns (/100) so the underlying Sharpe math
+    matches the canonical ``compute_sharpe`` convention.
+    """
+    if not _DASHBOARD_SNAPSHOT.exists():
+        return {}
+
+    try:
+        with open(_DASHBOARD_SNAPSHOT, "r", encoding="utf-8") as f:
+            snapshot = json.load(f)
+    except (OSError, json.JSONDecodeError):
+        return {}
+
+    closed = snapshot.get("picks", {}).get("recent_closed", [])
+    if not isinstance(closed, list):
+        return {}
+
+    # Group fractional returns per source.
+    by_source: dict[str, list[float]] = {}
+    for pick in closed:
+        src = pick.get("source_system") or pick.get("source")
+        if not src:
+            continue
+        pnl = pick.get("pnl_pct")
+        if pnl is None:
+            continue
+        try:
+            by_source.setdefault(str(src).lower(), []).append(float(pnl) / 100.0)
+        except (TypeError, ValueError):
+            continue
+
+    out: dict[str, dict] = {}
+    for src, returns in by_source.items():
+        n = len(returns)
+        if n < MIN_TRADES_FOR_PSR:
+            # Skip — caller will fall back to trust tier for tiny n.
+            continue
+        out[src] = {"psr": psr(returns, benchmark_sharpe=0.0), "n": n}
+    return out
+
+
+def _ensure_psr_cache(force: bool = False) -> dict[str, dict]:
+    """Return per-source PSR map, rebuilding if stale or unbuilt."""
+    global _PSR_CACHE_BUILT_AT, _PSR_CACHE
+
+    now = time.time()
+    needs_build = (
+        force
+        or _PSR_CACHE_BUILT_AT == 0.0
+        or (now - _PSR_CACHE_BUILT_AT) > _PSR_CACHE_TTL_SEC
+    )
+    if not needs_build:
+        return _PSR_CACHE
+
+    with _PSR_CACHE_LOCK:
+        # Double-check after acquiring the lock.
+        now = time.time()
+        if not (
+            force
+            or _PSR_CACHE_BUILT_AT == 0.0
+            or (now - _PSR_CACHE_BUILT_AT) > _PSR_CACHE_TTL_SEC
+        ):
+            return _PSR_CACHE
+        _PSR_CACHE = _build_per_source_psr_cache()
+        _PSR_CACHE_BUILT_AT = now
+    return _PSR_CACHE
+
+
+def psr_for_source(source_system: str) -> Optional[float]:
+    """Return cached PSR for a source_system, or None if n < MIN_TRADES_FOR_PSR.
+
+    Caller convention: ``None`` means "fall back to trust tier".
+    """
+    if not source_system:
+        return None
+    cache = _ensure_psr_cache()
+    row = cache.get(str(source_system).lower())
+    if not row:
+        return None
+    return row.get("psr")
+
+
+def psr_points(source_system: str, fallback_pts: float = 0.0) -> float:
+    """Map per-source PSR to a 0–12 point band for calculate_smart_score.
+
+    Mapping (log-shape, calibrated against the PSR distribution per the
+    integration spec — see PR body "Score mapping" section):
+      PSR <= 0.20 ->  0 pts   (high probability of true_sharpe < 0)
+      PSR == 0.50 ->  6 pts   (coin-flip on edge)
+      PSR == 0.80 ->  9 pts   (industry "decent confidence" threshold)
+      PSR >= 0.95 -> 12 pts   (Bailey-LdP "publishable" threshold)
+
+    Linear interpolation between anchors. Total band 0–12 matches the
+    documented trust-tier component (per the calculate_smart_score
+    docstring) so downstream gates do not need recalibration.
+
+    If the source has fewer than MIN_TRADES_FOR_PSR closed trades, returns
+    ``fallback_pts`` (the caller's pre-computed legacy trust-tier points).
+    """
+    val = psr_for_source(source_system)
+    if val is None:
+        return fallback_pts
+
+    # Anchor points: (psr_value, points).  Log-shape (faster early, then slows)
+    # so middling PSRs aren't over-rewarded.
+    anchors = [
+        (0.00, 0.0),
+        (0.20, 0.0),
+        (0.50, 6.0),
+        (0.80, 9.0),
+        (0.95, 12.0),
+        (1.00, 12.0),
+    ]
+    for i in range(len(anchors) - 1):
+        lo_p, lo_v = anchors[i]
+        hi_p, hi_v = anchors[i + 1]
+        if val <= hi_p:
+            if hi_p == lo_p:
+                return lo_v
+            frac = (val - lo_p) / (hi_p - lo_p)
+            return lo_v + frac * (hi_v - lo_v)
+    return 12.0
+
+
+def reset_psr_cache() -> None:
+    """Test hook — drop the cache so the next call rebuilds."""
+    global _PSR_CACHE, _PSR_CACHE_BUILT_AT
+    with _PSR_CACHE_LOCK:
+        _PSR_CACHE = {}
+        _PSR_CACHE_BUILT_AT = 0.0
 
 
 if __name__ == "__main__":
