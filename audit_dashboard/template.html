@@ -2506,6 +2506,21 @@ function _tier2Sparkline(points, width, height) {
          '<path d="' + path + '" fill="none" stroke="' + stroke + '" stroke-width="1.5"/></svg>';
 }
 
+// XSS-safe HTML escape helper for tier2 hero card rendering.
+// Per CLAUDE.md feedback_js_validation.md: single-quote in interpolated data
+// breaks JS strings; '<' breaks HTML. All user/data-content interpolations
+// inside tier2 render functions MUST use this. Cross-AI PR review (2026-04-28)
+// flagged the prior unescaped paths as a recurring-class XSS BLOCKER.
+function _tier2EscapeHtml(s) {
+  if (s === null || s === undefined) return '';
+  return String(s)
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+}
+
 function _tier2RecentPicksHtml(picks) {
   if (!picks || !picks.length) {
     return '<div style="color:#64748b;font-size:10px;font-style:italic">No recent resolved picks</div>';
@@ -2514,7 +2529,7 @@ function _tier2RecentPicksHtml(picks) {
     var sign = (p.pnl_pct || 0) >= 0 ? '+' : '';
     var color = (p.pnl_pct || 0) > 0 ? '#22c55e' : (p.pnl_pct || 0) < 0 ? '#ef4444' : '#94a3b8';
     return '<div style="display:flex;justify-content:space-between;font-size:10px;color:#cbd5e1;padding:1px 0">' +
-           '<span><strong>' + (p.symbol || '?') + '</strong> ' + (p.direction || '') + '</span>' +
+           '<span><strong>' + _tier2EscapeHtml(p.symbol || '?') + '</strong> ' + _tier2EscapeHtml(p.direction || '') + '</span>' +
            '<span style="color:' + color + ';font-weight:600">' + sign + (p.pnl_pct || 0).toFixed(2) + '%</span>' +
            '</div>';
   }).join('');
@@ -2533,16 +2548,24 @@ function renderTier2Heroes() {
   if (!grid) return;
   var html = data.cards.map(function(c) {
     var b = _tier2BadgeStyle(c.tier);
+    // ALL c.* / interpolations from data.cards MUST go through _tier2EscapeHtml.
+    // Single-quote in name breaks JS string; '<' breaks HTML; both flagged by
+    // cross-AI PR review (Cerebras + Ollama, 2026-04-28). View-detail link uses
+    // data-strategy attribute + event delegation (set up below); inline
+    // onclick handler removed to eliminate JS-string injection vector.
+    var nameEsc = _tier2EscapeHtml(c.name);
+    var tierEsc = _tier2EscapeHtml(c.tier);
+    var tierReasonEsc = _tier2EscapeHtml(c.tier_reason || '');
     var thinBadge = c.thin_sample
-      ? '<span title="Sample n<200; thin-sample caveat (CHARTER s10)" style="background:rgba(251,191,36,0.18);color:#fbbf24;border:1px solid rgba(251,191,36,0.4);border-radius:3px;padding:0 4px;font-size:9px;font-weight:600;margin-left:4px">THIN n=' + c.n + '</span>'
+      ? '<span title="Sample n<200; thin-sample caveat (CHARTER s10)" style="background:rgba(251,191,36,0.18);color:#fbbf24;border:1px solid rgba(251,191,36,0.4);border-radius:3px;padding:0 4px;font-size:9px;font-weight:600;margin-left:4px">THIN n=' + (c.n || 0) + '</span>'
       : '';
     var pfStr = (c.profit_factor != null && isFinite(c.profit_factor)) ? c.profit_factor.toFixed(2) : 'n/a';
     var mddStr = (c.max_drawdown != null && isFinite(c.max_drawdown)) ? c.max_drawdown.toFixed(1) + '%' : 'n/a';
-    var assetClasses = (c.asset_classes || []).join(', ') || 'unspecified';
-    return '<div class="tier2-hero-card" data-strategy="' + c.name + '" style="background:rgba(15,23,42,0.65);border:1px solid ' + b.stripe + ';border-left:4px solid ' + b.stripe + ';border-radius:10px;padding:12px 14px;display:flex;flex-direction:column;gap:8px">' +
+    var assetClassesEsc = _tier2EscapeHtml((c.asset_classes || []).join(', ') || 'unspecified');
+    return '<div class="tier2-hero-card" data-strategy="' + nameEsc + '" style="background:rgba(15,23,42,0.65);border:1px solid ' + b.stripe + ';border-left:4px solid ' + b.stripe + ';border-radius:10px;padding:12px 14px;display:flex;flex-direction:column;gap:8px">' +
            '<div style="display:flex;justify-content:space-between;align-items:start;gap:8px">' +
-             '<div style="font-size:13px;font-weight:700;color:#e0e7ff;word-break:break-word;line-height:1.25" title="' + c.name + '">' + c.name + '</div>' +
-             '<span style="background:' + b.bg + ';color:' + b.fg + ';border:1px solid ' + b.stripe + '55;border-radius:4px;padding:1px 6px;font-size:10px;font-weight:700;white-space:nowrap" title="' + (c.tier_reason || '') + '">' + c.tier + '</span>' +
+             '<div style="font-size:13px;font-weight:700;color:#e0e7ff;word-break:break-word;line-height:1.25" title="' + nameEsc + '">' + nameEsc + '</div>' +
+             '<span style="background:' + b.bg + ';color:' + b.fg + ';border:1px solid ' + b.stripe + '55;border-radius:4px;padding:1px 6px;font-size:10px;font-weight:700;white-space:nowrap" title="' + tierReasonEsc + '">' + tierEsc + '</span>' +
            '</div>' +
            '<div style="display:grid;grid-template-columns:repeat(4,1fr);gap:6px;font-size:11px">' +
              '<div><div style="color:#94a3b8;font-size:9px;letter-spacing:0.4px">WR</div><div style="color:#86efac;font-weight:700">' + (c.wr_pct != null ? c.wr_pct.toFixed(1) + '%' : 'n/a') + '</div></div>' +
@@ -2559,12 +2582,25 @@ function renderTier2Heroes() {
              _tier2RecentPicksHtml(c.recent_picks) +
            '</div>' +
            '<div style="display:flex;justify-content:space-between;align-items:center;font-size:10px;color:#64748b">' +
-             '<span title="Asset classes contributing to this strategy">' + assetClasses + '</span>' +
-             '<a href="#" data-tier2-detail="' + c.name + '" onclick="showTier2Detail(\'' + c.name + '\');return false" style="color:#a5b4fc;text-decoration:none;font-weight:600">View detail &rarr;</a>' +
+             '<span title="Asset classes contributing to this strategy">' + assetClassesEsc + '</span>' +
+             '<a href="#" data-tier2-detail="' + nameEsc + '" style="color:#a5b4fc;text-decoration:none;font-weight:600">View detail &rarr;</a>' +
            '</div>' +
          '</div>';
   }).join('');
   grid.innerHTML = html;
+  // Event delegation replaces the inline onclick="showTier2Detail('${c.name}')" pattern
+  // (which was XSS-vulnerable to single-quote in c.name). The data-tier2-detail
+  // attribute is HTML-escaped above; reading it back via dataset is safe.
+  if (!grid._tier2DelegationWired) {
+    grid.addEventListener('click', function(ev) {
+      var a = ev.target && (ev.target.closest ? ev.target.closest('[data-tier2-detail]') : null);
+      if (!a) return;
+      ev.preventDefault();
+      var stratName = a.getAttribute('data-tier2-detail') || '';
+      try { showTier2Detail(stratName); } catch(_e) { console.warn('[Audit] showTier2Detail failed:', _e); }
+    });
+    grid._tier2DelegationWired = true;
+  }
 
   // Meta line
   var meta = document.getElementById('tier2-hero-meta');
@@ -2578,8 +2614,13 @@ function renderTier2Heroes() {
   if (flagBox) {
     if (data.flagged_dropouts && data.flagged_dropouts.length) {
       flagBox.style.display = 'block';
+      // Both f.name and f.reason are data-driven; escape per recurring-bug-class
+      // memory feedback_js_validation. Cross-AI PR review (2026-04-28) flagged
+      // the prior unescaped path as same XSS class as the hero cards above.
       flagBox.innerHTML = '<strong>&#x26A0; Flagged dropouts since research/13 audit:</strong> ' +
-        data.flagged_dropouts.map(function(f) { return f.name + ' (' + f.reason + ')'; }).join(' | ');
+        data.flagged_dropouts.map(function(f) {
+          return _tier2EscapeHtml(f.name || '') + ' (' + _tier2EscapeHtml(f.reason || '') + ')';
+        }).join(' | ');
     } else {
       flagBox.style.display = 'none';
     }
@@ -2595,20 +2636,35 @@ function showTier2Detail(name) {
   var title = document.getElementById('tier2-detail-title');
   var body = document.getElementById('tier2-detail-body');
   if (!modal || !title || !body) return;
+  // title is set via textContent so it does NOT need escaping (browser handles it).
   title.textContent = card.name + ' · ' + card.tier;
+  // body uses innerHTML below — every card.* / data.* interpolation MUST go
+  // through _tier2EscapeHtml. Cross-AI PR review (2026-04-28) flagged the
+  // unescaped path as part of the same XSS BLOCKER as the hero-card grid.
+  var tierEsc = _tier2EscapeHtml(card.tier);
+  var tierReasonEsc = _tier2EscapeHtml(card.tier_reason || '');
+  var statusEsc = _tier2EscapeHtml(card.status || 'unknown');
+  var winsEsc = _tier2EscapeHtml(String(card.wins));
+  var lossesEsc = _tier2EscapeHtml(String(card.losses));
+  var nEsc = _tier2EscapeHtml(String(card.n));
+  var nClosedEsc = _tier2EscapeHtml(String(card.n_closed));
+  var assetClassesEsc = _tier2EscapeHtml((card.asset_classes || []).join(', ') || 'unspecified');
+  var lastSignalEsc = _tier2EscapeHtml(card.last_signal_at || 'unknown');
+  var researchRefEsc = _tier2EscapeHtml(data.research_ref || 'dashboard_generator.py');
+  var charterRefEsc = _tier2EscapeHtml(data.charter_ref || 'PERFORMANCE_CHARTER');
   var rows = [
-    ['Status', card.status || 'unknown'],
-    ['Tier classification', card.tier + ' (' + (card.tier_reason || '') + ')'],
-    ['Resolved picks (n)', String(card.n)],
-    ['Closed picks (raw)', String(card.n_closed)],
-    ['Wins / Losses', card.wins + ' / ' + card.losses],
+    ['Status', statusEsc],
+    ['Tier classification', tierEsc + ' (' + tierReasonEsc + ')'],
+    ['Resolved picks (n)', nEsc],
+    ['Closed picks (raw)', nClosedEsc],
+    ['Wins / Losses', winsEsc + ' / ' + lossesEsc],
     ['Win rate', (card.wr_pct != null ? card.wr_pct.toFixed(1) + '%' : 'n/a')],
     ['Profit factor', (card.profit_factor != null ? card.profit_factor.toFixed(2) : 'n/a')],
     ['Max drawdown', (card.max_drawdown != null ? card.max_drawdown.toFixed(2) + '%' : 'n/a')],
     ['Expectancy', (card.expectancy_pct != null ? card.expectancy_pct.toFixed(2) + '%' : 'n/a')],
     ['Cumulative PnL', (card.total_pnl_pct != null ? card.total_pnl_pct.toFixed(2) + '%' : 'n/a')],
-    ['Asset classes', (card.asset_classes || []).join(', ') || 'unspecified'],
-    ['Last signal at', card.last_signal_at || 'unknown'],
+    ['Asset classes', assetClassesEsc],
+    ['Last signal at', lastSignalEsc],
   ];
   var html = '<table style="width:100%;border-collapse:collapse;font-size:12px">' +
     rows.map(function(r) {
@@ -2621,7 +2677,7 @@ function showTier2Detail(name) {
       '<div style="font-size:11px;color:#94a3b8;margin-bottom:4px">Recent resolved picks</div>' +
       '<div>' + _tier2RecentPicksHtml(card.recent_picks) + '</div>' +
     '</div>' +
-    '<div style="margin-top:12px;font-size:10px;color:#64748b">Source: <code>' + (data.research_ref || 'dashboard_generator.py') + '</code> &middot; Tier per <code>' + (data.charter_ref || 'PERFORMANCE_CHARTER') + '</code> &middot; <em>NOT FINANCIAL ADVICE.</em></div>';
+    '<div style="margin-top:12px;font-size:10px;color:#64748b">Source: <code>' + researchRefEsc + '</code> &middot; Tier per <code>' + charterRefEsc + '</code> &middot; <em>NOT FINANCIAL ADVICE.</em></div>';
   body.innerHTML = html;
   modal.style.display = 'flex';
 }
