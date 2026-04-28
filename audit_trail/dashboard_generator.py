@@ -3222,9 +3222,31 @@ def _derive_asset_class(
         if _b3 in _FOREX_PREFIXES and _q3 in _FOREX_PREFIXES:
             return "FOREX"
     if is_explicit_futures_contract:
+        # Per research/21: ZN=F (10y Treasury futures) was being mislabeled BOND
+        # because it fell through to the hint-key lookup which picked up
+        # `category="bond"` from upstream metadata. Fix: =F is unambiguously
+        # futures-asset-class. Distinguish only between COMMODITY (oil/gold/grain)
+        # and FUTURES (index/Treasury); never let upstream hints flip it to BOND.
         _fr = stripped_symbol[:2]
         if _fr in _COMMODITY_ROOTS:
             return "COMMODITY"
+        if _fr in _INDEX_FUTURES_ROOTS:
+            return "FUTURES"
+        # Unknown =F root → still FUTURES (never BOND/EQUITY/ETF — =F is unambiguous)
+        return "FUTURES"
+
+    # 1c. Hard-bond symbols (TLT/IEF/SHY/etc.) trump upstream hints.
+    # Per research/21: bond ETFs were being labeled ETF in 5+ rows because
+    # hand-stamped `category="etf"` beat the BOND_SYMBOLS lookup (BOND_SYMBOLS
+    # was checked AFTER the hint loop). Fix: known bond tickers always classify
+    # as BOND regardless of category metadata. The alpha_engine.asset_class
+    # canonical set is the source of truth.
+    try:
+        from alpha_engine.asset_class import BOND_SYMBOLS as _BOND_HARD
+        if stripped_symbol in _BOND_HARD:
+            return "BOND"
+    except Exception:
+        pass
 
     # 2. Explicit hints from the raw payload (after symbol-based crypto lock-in).
     hint_keys = (

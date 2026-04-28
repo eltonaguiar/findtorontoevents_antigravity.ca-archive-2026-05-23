@@ -60,6 +60,13 @@ Cited from `reports/asset_class_independent_recompute_2026_04_27_mercury2_copilo
 **Long-term value tier (UEPS):** newly built 2026-04-28, no closed picks yet → "Building (n=0/100)" until walk-forward backtest produces ≥100 closed.
 **Swing tier (UEPS):** same — Building.
 
+> **Footnote on the CRYPTO row (added 2026-04-28 per `research/24_meme_unmap_recompute.md`):**
+> The numbers above (`n=1,598 / WR 42.18% / PF 1.140 / MaxDD 178%`) describe a CURATED slice from the mercury2/Copilot recompute — strategies with valid resolver outcomes, post-noise-filter, after the standard exclusions documented in the source report. The RAW closed-pick book is materially worse: **n=6,886 / PF 0.409 / MaxDD ~23,500%** (peak-to-trough on cumulative fractional PnL). The 178% figure is the size of the worst peak-to-trough as a percentage of cumulative-peak; the 23,500% figure is on a different scale because cumulative PnL crosses the zero line, making percentage drawdown denominator-fragile. Both are correct under their respective definitions.
+>
+> When citing CRYPTO Tier classification per §2, use the CURATED slice numbers (which reflect what the system would do with proper noise filtering applied). When characterizing the worst-case drag of a single bad cluster (e.g., the `quan_engine_scalp::DOGEUSDT` 2026-03-28 stack per `research/26`), use the raw-book numbers because that cluster sits in the unfiltered raw book.
+>
+> Per `research/24`: removing the 165 meme picks (2.4% of n) does NOT materially improve either slice. Memes had per-pick WR 46.67%, slightly higher than non-meme crypto. The CRYPTO MaxDD problem is dominated by position-stacking on a small number of strategy×symbol pairs, NOT meme contamination.
+
 ## §6 KPI definitions (so everyone uses the same math)
 
 | Metric | Formula |
