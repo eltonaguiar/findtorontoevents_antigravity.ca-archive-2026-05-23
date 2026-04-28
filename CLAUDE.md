@@ -1,5 +1,34 @@
 # FindTorontoEvents Antigravity — Project Instructions
 
+## MAJOR GOALS (north star — every PR should advance one of these)
+
+The repo serves three intertwined goals. Order is by priority, not by domain weight.
+
+### Goal #1 — Phenomenal performance across ALL asset classes on `findtorontoevents.ca/audit`
+
+- **Surface:** the audit dashboard. The MAJOR GOAL banner in `audit_dashboard/template.html` (lines ~808-820) is the canonical reminder for every agent + human reviewer touching `/audit`.
+- **Definition of "phenomenal":** institutional/hedge-fund-grade per `reports/hedge_fund_performance_review_*.md` tier table. Tier 2 minimum (PF>1.5 / WR>50 / MDD<20) for any class we size up; Tier 1 (Renaissance: PF>2 / WR>55 / MDD<10) is the long-run target.
+- **Strategy:** find edge across ALL asset classes, but **prioritize where the edge is best worth the risk**. Today: EQUITY (Tier 2 candidate, PF 1.385) and CRYPTO (edge real PF 1.140, MDD lethal — fixable with vol-targeting per `reports/deep_dive_crypto_mdd_reduction_2026_04_28.md`). FOREX/COMMODITY are blocked on the resolver fix.
+- **Deep-dive process:** when a class is doing extremely badly (PF<1, sub-30% real WR after noise filter, or MDD>2× peak-to-trough vs cumulative-peak), spawn a deep-dive subagent that produces `reports/deep_dive_<class>_*.md` with: per-source autopsy, external-replication options (DBMF/KMLM/MyFXBook/Hyperliquid HLP/QMOM/PIMCO BOND/etc.), 30/60/90 day rescue plan, risk register, acceptance criteria.
+- **Document proven edge** under the audit page. New `<div class="update-entry">` cards on `updates/index.html` cite the exact `reports/` source + reproducer command. Do not promote a class to "proven" without n>=100 clean (post-noise-filter) trades.
+- **Today's gating fix:** `alpha_engine/outcome_resolver.py:97` (`PNL_WIN_THRESHOLD=0.00001` = 0.1bp, never asset-class-gated) + `:384-405` (live yfinance close on every run). FOREX/COMMODITY noise share is 63-67% until this lands. See `reports/action_B_resolver_2026_04_27.md`.
+
+### Goal #2 — Solid sports betting picks with proven performance across all sports
+
+- **Surface:** `findtorontoevents.ca` sports endpoints (live monitor + sports tab).
+- **Definition of "proven":** ≥4-week live track record, sport-specific tier-vs-ROI matrix beats break-even after vig + slippage, CLV (closing-line value) trend non-negative.
+- **Status (Apr 27):** post-13-PR autonomous round, pipeline is green: 6/6 pytest smoke + 20/20 Playwright across 4 device profiles. NBA STRONG TAKE +164% vs NHL STRONG TAKE −100% (n=3 each) → sport-specific gates are the right tuning axis.
+- **Process:** every sports PR ships through `.github/workflows/sports-smoke-and-e2e.yml`. After merge, run `tools/deploy_sports_files.sh` (50webs has no shell). Roadmap: `updates/2026-04-26-sports-next-steps.md`.
+
+### Goal #3 — Solid events listing on `findtorontoevents.ca`
+
+- **Surface:** the homepage events grid + `/next/_next/` SSG bundle.
+- **Definition of "solid":** zero stale/cancelled events on the page; high primary-scraper coverage; event-gap scanner finds <Y missing events per week.
+- **Status:** Apr 23 dating-scraper PR merged; Apr 25 `scan_event_gaps.py` shipped; Apr 27 cancelled-event filter active.
+- **Process:** events scraped via `*_scraper.py` modules; data flows through `events.json` → frontend. Quality issues triaged via `updates/<date>-event-data-quality-audit.md`.
+
+**Daily focus rule:** at the start of a session, name the goal (#1/#2/#3) you're prioritizing. A goal-mismatched PR is rejected unless it's a P0 fix that protects production.
+
 ## Peer Coordination (MANDATORY)
 
 Multiple Claude Code instances work on this repo simultaneously. You MUST coordinate.
@@ -18,7 +47,9 @@ Multiple Claude Code instances work on this repo simultaneously. You MUST coordi
 - **Never push without pulling first** — `git stash && git pull --rebase origin main && git stash pop`
 - **Never overwrite `updates/index.html`** — read the full file before any edits
 - **Never run dashboard generators locally** — they overwrite live HTML files. Use `py_compile` only.
+- **`TORONTOEVENTS_ANTIGRAVITY/index.html` IS the live findtorontoevents.ca / tdotevent.ca / torontoevent.net homepage** — it is NOT auto-generated, NOT a wrapper around the React app, NOT a "shell." It is the entire site: 4,845 lines of hand-coded HTML containing the mega-menu (Movies / System Issues / Stock Ideas / Other Stuff / Mental Health / Connect / Accessibility / Earn / Sign In), the "What's New" panel, the hero category tiles, the custom filter controls, and the imperative `applyThumbnails()` injector that pulls from `window.__RAW_EVENTS__`. The Next.js app at `eltonaguiar/TORONTOEVENTS_ANTIGRAVITY` (separate GitHub repo) only builds the **event-grid widget** that gets embedded inside this HTML — its `EventCard` component is a tiny subset of the live product. **DO NOT replace `/findtorontoevents.ca/index.html` on the FTP server with the Next.js build's `build/index.html`** — that strips ~3,000 lines of product (this exact mistake caused a session outage on 2026-04-27, see `updates/2026-04-27-findtorontoevents-thumbnail-restore-session.md`). Edit the file in this repo, then FTP-upload to `/findtorontoevents.ca/index.html` on `ftps2.50webs.com` (creds in `C:/windows_env_backup_2026-04-14.md` as `FTP_USER`/`FTP_PASS`). The two mirror sites serve the same file from `/tdotevent.ca/index.html` and the GoDaddy host for torontoevent.net.
 - **After merging any sports-PR to main, run `tools/deploy_sports_files.sh`** before declaring done. 50webs has no shell — files don't reach production until somebody FTP-uploads them. The script diffs git HEAD against prod, uploads only the changes, and runs smoke tests pre+post. **Two production outages this session came from skipping this step** (PR #399 squash → conflict markers; PR #415 merge → missing require_once). The hourly `sports-smoke-and-e2e.yml` deploy-guard catches drift after the fact, but the helper is the proactive gate.
+- **`npm run deploy:sftp` in the Next.js source repo has a sequence bug** — it builds SFTP, uploads to root, then builds GITHUB (with basePath) which **overwrites `build/`** locally before subdir uploads. If phase-1 uploads partially fail (FTP TLS drop), you cannot retry because the chunks the live root `index.html` references no longer exist locally. Use `scripts/upload-next-only.mjs` instead (refuses to run if `build/index.html` contains `/TORONTOEVENTS_ANTIGRAVITY/`) for surgical re-uploads. See header comments in both scripts.
 
 ## API Failover Rule (ALWAYS)
 Never use a single Binance API endpoint. Always use 3+ fallback chain:
