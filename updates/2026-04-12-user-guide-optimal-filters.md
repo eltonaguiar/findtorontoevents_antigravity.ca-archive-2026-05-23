@@ -154,6 +154,25 @@ performance is weaker — proceed with caution.
 
 ---
 
+## Active Picks Hero Buttons (Quick Guide)
+
+At the top of the Active Picks tab, six "hero" buttons are shortcuts with
+different semantics. Use them intentionally:
+
+- **HIGH CONVICTION**: Recommended default. Applies per-asset validated-edge
+  gates (forward WR + score + trust) and keeps Asset=All.
+- **SMART PICKS**: Live curated overlay feed. Good discovery tool, but not a
+  standalone closed-book proof of edge.
+- **VERIFIED ALPHA**: Narrows to auditable prediction-market/pro-trader style
+  rows.
+- **PROVEN ONLY**: Trust-registry preset (name-based PROVEN/DEVELOPING tags).
+- **BEST SCORE**: Dashboard-score preset for triage; not equivalent to Smart
+  Picks curation logic.
+- **IN PROFIT**: Snapshot filter for currently green unrealized rows; momentum
+  view, not a full risk-management filter.
+
+---
+
 ## Quick Reference: Best Picks by Asset Class
 
 | Asset | Recommended filter | Expected WR | Expected PF | Key strategy |

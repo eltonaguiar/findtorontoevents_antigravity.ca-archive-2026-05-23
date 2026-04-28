@@ -292,6 +292,31 @@ def test_template_surfaces_buried_tier2_strategies_in_goal_banner():
     assert "claude_gainer" in template
 
 
+def test_template_documents_hero_buttons_and_group_alias_tooltip():
+    """Guard P4 docs: hero button semantics + ml_enhanced_GROUP clarification."""
+    template = (ROOT / "audit_dashboard" / "template.html").read_text(
+        encoding="utf-8", errors="replace"
+    )
+    assert "Active Picks Hero Buttons" in template
+    assert "HIGH CONVICTION" in template
+    assert "SMART PICKS" in template
+    assert "VERIFIED ALPHA" in template
+    assert "PROVEN ONLY" in template
+    assert "BEST SCORE" in template
+    assert "IN PROFIT" in template
+    assert "ml_enhanced_GROUP rows aggregate multiple symbol-specific ML variants" in template
+
+
+def test_template_uses_resolved_denominator_and_small_sample_wr_badge():
+    """WR denominator should include flat outcomes; n<30 should be visibly warned."""
+    template = (ROOT / "audit_dashboard" / "template.html").read_text(
+        encoding="utf-8", errors="replace"
+    )
+    assert "const resolved = wins + losses + flat;" in template
+    assert "Thin sample: FUTURES shows ~100% WR on n=" in template
+    assert "&#9888; n&lt;30" in template
+
+
 def test_template_substitution_lands_in_mount_point(tmp_path, monkeypatch):
     """build_html() with one LTV pick: rendered ticker shows up inside
     the #ueps-section-mount div in the output index.html."""
@@ -426,3 +451,13 @@ def test_normalize_pick_preserves_true_forward_fields_for_non_alias_sources():
     pick = dg._normalize_pick(raw, "alpha_engine")
     assert pick["forward_wr"] == 53.0
     assert pick["forward_trades"] == 1478
+
+
+def test_user_guide_contains_active_picks_hero_buttons_section():
+    guide = (ROOT / "updates" / "2026-04-12-user-guide-optimal-filters.md").read_text(
+        encoding="utf-8", errors="replace"
+    )
+    assert "## Active Picks Hero Buttons (Quick Guide)" in guide
+    assert "**HIGH CONVICTION**" in guide
+    assert "**SMART PICKS**" in guide
+    assert "**VERIFIED ALPHA**" in guide

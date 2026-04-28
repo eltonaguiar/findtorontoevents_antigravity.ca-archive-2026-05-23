@@ -958,6 +958,15 @@ a:hover { text-decoration: underline; }
         <strong style="color:#e2e8f0">HIGH CONVICTION</strong> on Active Picks enforces forward (<b>FWD WR</b>) + score + trust gates from that evidence so the live table stays consistent with these PF-verified cohorts (crypto / equity / forex only in strict mode).<br>
         The <strong>Avg PnL/trade</strong> row grounds the Realized PnL sum &mdash; a +621% PnL on 1,745 trades is really +0.36% per trade on average.
       </div>
+      <h4 style="color:#a78bfa;margin:0 0 8px">Active Picks Hero Buttons</h4>
+      <div style="font-size:12px;line-height:1.7;margin-bottom:12px;color:#cbd5e1">
+        <span style="color:#a78bfa">&bull;</span> <strong>HIGH CONVICTION</strong> &mdash; recommended default; applies per-asset validated edge gates (FWD WR + score + trust), then keeps Asset=All so non-crypto edge classes remain visible.<br>
+        <span style="color:#f59e0b">&bull;</span> <strong>&#x1F9E0; SMART PICKS</strong> &mdash; curated live-feed overlay; useful for exploration but not a standalone closed-book edge proof.<br>
+        <span style="color:#22d3ee">&bull;</span> <strong>VERIFIED ALPHA</strong> &mdash; narrows to auditable prediction-market / pro-trader-tagged rows.<br>
+        <span style="color:#22c55e">&bull;</span> <strong>PROVEN ONLY</strong> &mdash; trust-registry preset (name-based PROVEN/DEVELOPING tags).<br>
+        <span style="color:#facc15">&bull;</span> <strong>BEST SCORE</strong> &mdash; dashboard-score preset for quick triage; not equivalent to Smart Picks backend curation.<br>
+        <span style="color:#4ade80">&bull;</span> <strong>IN PROFIT</strong> &mdash; keeps currently green unrealized rows; momentum snapshot, not a full risk filter.
+      </div>
 
       <div style="text-align:center;margin-top:16px">
         <a href="/updates/2026-04-12-user-guide-optimal-filters.md" target="_blank" style="color:#a5b4fc;font-size:12px;text-decoration:underline">Full User Guide &rarr;</a>
@@ -5094,7 +5103,15 @@ function renderNonCryptoPanel() {
     cardsHtml += '<span class="nc-title" style="color:' + cat.color + '">' + cat.icon + ' ' + cat.label + '</span>';
     cardsHtml += '<span style="display:flex;align-items:center;gap:8px">';
     if (resolved > 0) {
-      cardsHtml += '<span class="nc-wr" style="color:' + wrColor + '">' + wrDisplay + '</span>';
+      var _wrThinBadge = '';
+      if (resolved < 30) {
+        var _thinTitle = 'Thin sample: n<30 closes. Treat WR as unstable.';
+        if (cat.key === 'FUTURES' && wr !== null && wr >= 99.95 && resolved <= 2) {
+          _thinTitle = 'Thin sample: FUTURES shows ~100% WR on n=' + resolved + '. Small-N artifact; do not size up yet.';
+        }
+        _wrThinBadge = ' <span style="font-size:9px;color:#f59e0b;font-weight:700" title="' + _thinTitle.replace(/"/g, '&quot;') + '">&#9888; n&lt;30</span>';
+      }
+      cardsHtml += '<span class="nc-wr" style="color:' + wrColor + '">' + wrDisplay + _wrThinBadge + '</span>';
     }
     cardsHtml += '<button class="nc-drill-btn" data-catkey="' + cat.key + '" title="Drill down into ' + cat.label + ' trades" style="background:none;border:1px solid ' + cat.borderColor + ';color:' + cat.color + ';cursor:pointer;border-radius:5px;padding:2px 6px;font-size:14px;line-height:1;display:flex;align-items:center;justify-content:center;transition:all 0.2s">&#128269;</button>';
     cardsHtml += '</span>';
@@ -9751,15 +9768,17 @@ function renderOverview() {
       return a + Math.round(c * (1 - wr));
     }, 0);
     const totalPnl = systems.reduce((a,s) => a + (s.total_pnl_pct||0), 0);
-    const wr = (wins+losses) > 0 ? (wins/(wins+losses)*100) : 0;
     const closed = systems.reduce((a,s) => a + (s.closed_picks||0), 0);
+    const flat = Math.max(0, closed - wins - losses);
+    const resolved = wins + losses + flat;
+    const wr = resolved > 0 ? (wins / resolved * 100) : 0;
     const active = systems.reduce((a,s) => a + (s.active_picks||0), 0);
     const sysWins = (s) => s.wins != null ? s.wins : Math.round((s.closed_picks||0) * (s.win_rate||0) / 100);
     const sysLosses = (s) => s.losses != null ? s.losses : Math.round((s.closed_picks||0) * (1 - (s.win_rate||0) / 100));
     const grossWin = systems.reduce((a,s) => a + (s.gross_win||s.avg_win||0)*sysWins(s), 0);
     const grossLoss = systems.reduce((a,s) => a + Math.abs(s.gross_loss||s.avg_loss||0)*sysLosses(s), 0);
     const pf = grossLoss > 0 ? grossWin / grossLoss : (grossWin > 0 ? 99 : 0);
-    return {count: systems.length, active, closed, wins, losses, wr, totalPnl, pf};
+    return {count: systems.length, active, closed, wins, losses, flat, wr, totalPnl, pf};
   }
 
   const wrGood = allSys.filter(s => s.win_rate >= 50 && (s.closed_picks||0) >= 5);
@@ -12639,11 +12658,14 @@ function _strategyTooltipNarrative(stratName) {
   const hum = _humanizeExportKey(stratName);
   if (desc && desc !== hum) return desc;
   const low = (stratName || '').toLowerCase();
+  if (low.indexOf('ml_enhanced_group') >= 0) {
+    return 'Group alias label: ml_enhanced_GROUP rows aggregate multiple symbol-specific ML variants. FWD N on this label is group-level trade count, not a single symbol sample.';
+  }
   if (low.indexOf('super signal') >= 0) {
     return 'Super signal: multiple independent systems agreed on this setup. Text after "via" names the primary feeder; leaderboard rows are often keyed under that base strategy name.';
   }
   if (low.indexOf(' via ') >= 0) {
-    return 'Composite label: the segment after "via" is the underlying strategy tag. The tooltip resolves that key (and id-prefix aliases) for forward/backtest stats when the full label is not in the leaderboard.';
+    return 'Composite label: the segment after "via" is the underlying strategy tag. The tooltip resolves that key (and id-prefix aliases) for forward/backtest stats when the full label is not in the leaderboard. For ml_enhanced_GROUP aliases, FWD N is group-level.';
   }
   return desc || '';
 }

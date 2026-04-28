@@ -50,6 +50,16 @@
 >   - Explicitly parked 4 orphan sports modules with phased wiring plan in
 >     `updates/2026-04-28-sports-orphans-wiring-plan.md`.
 >   - Added production-scanner note linking to the plan to prevent silent orphan drift.
+> - P4 dashboard/docs polish landed:
+>   - Added Active Picks hero-button semantics block to dashboard guide modal and
+>     to `updates/2026-04-12-user-guide-optimal-filters.md`.
+>   - Added `ml_enhanced_GROUP` tooltip clarification that FWD N is group-level,
+>     not single-symbol.
+>   - Fixed tier aggregate WR denominator to include flat outcomes
+>     (`wins / (wins + losses + flat)`).
+>   - Added thin-sample WR badges (`&#9888; n&lt;30`) with explicit FUTURES
+>     100%-on-n=2 warning text path.
+>   - Regressions expanded in `tests/test_ueps_dashboard_integration.py`.
 
 ---
 
