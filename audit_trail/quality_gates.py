@@ -4341,6 +4341,23 @@ def passes_smart_gate(pick: Dict[str, Any]) -> bool:
         and wf_verdict in {"VIABLE", "STRONG", "ELITE"}
     )
 
+    # ── Opt-in HF Quality Gate companion (PR feat/wire-hf-quality-gate-2026-04-28) ──
+    # Per `reports/HEDGE_FUND_EDGE_FINDINGS_2026_04_22.md` thresholds, AND-combined
+    # with smart-gate so it can only ever tighten, never loosen. Default OFF; set
+    # HF_QUALITY_GATE_ENABLED=1 to activate. Soft-fails on any error so smart-gate
+    # behavior is never broken if the sidecar module raises.
+    if os.environ.get("HF_QUALITY_GATE_ENABLED", "0") == "1":
+        try:
+            from alpha_engine.hedge_fund_quality_gate import passes_hedge_fund_gate
+            hf_ok, hf_reason = passes_hedge_fund_gate(pick)
+            pick["_hf_quality_gate_pass"] = bool(hf_ok)
+            if not hf_ok:
+                pick["_hf_quality_gate_reason"] = hf_reason
+                logger.debug(f"Smart gate: HF quality gate rejected — {hf_reason}")
+                return False
+        except Exception as exc:  # pragma: no cover — safety net only
+            logger.debug(f"Smart gate: HF quality gate raised, soft-failing: {exc}")
+
     return True
 
 
