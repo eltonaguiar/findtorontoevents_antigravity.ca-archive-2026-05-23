@@ -4,6 +4,7 @@ Covers: USDT/USDC→crypto, =X→forex, =F→futures, known ETF/equity symbols,
 6-char forex pairs, conflicting signals, missing fields, edge cases.
 """
 import pytest
+import alpha_engine.asset_class as asset_class_module
 from alpha_engine.asset_class import (
     normalize_asset_class,
     is_crypto,
@@ -185,6 +186,16 @@ class TestNormalizeAssetClass:
         assert normalize_asset_class(pick) == "crypto"
 
     def test_category_meme(self):
+        pick = {"category": "meme", "symbol": "DOGEUSDT"}
+        assert normalize_asset_class(pick) == "crypto"
+
+    def test_category_meme_switch_off_becomes_unknown(self, monkeypatch):
+        monkeypatch.setattr(asset_class_module, "MAP_MEME_TO_CRYPTO", False)
+        pick = {"category": "meme", "symbol": "PEPE"}
+        assert normalize_asset_class(pick) == "unknown"
+
+    def test_category_meme_switch_off_keeps_unambiguous_crypto_suffix(self, monkeypatch):
+        monkeypatch.setattr(asset_class_module, "MAP_MEME_TO_CRYPTO", False)
         pick = {"category": "meme", "symbol": "DOGEUSDT"}
         assert normalize_asset_class(pick) == "crypto"
 

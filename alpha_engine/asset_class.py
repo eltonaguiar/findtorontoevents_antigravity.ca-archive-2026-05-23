@@ -13,6 +13,7 @@ Usage:
 """
 from __future__ import annotations
 
+import os
 from typing import Any
 
 # ── Constants ────────────────────────────────────────────────────────────────
@@ -51,10 +52,16 @@ CRYPTO_STRATEGY_HINTS: tuple[str, ...] = (
 
 # Stablecoin suffixes that unambiguously indicate crypto pairs
 _CRYPTO_SUFFIXES: tuple[str, ...] = ("USDT", "BUSD", "USDC", "DAI", "TUSD", "USDP")
+MAP_MEME_TO_CRYPTO: bool = str(os.getenv("ASSET_CLASS_MAP_MEME_TO_CRYPTO", "1")).strip().lower() not in {
+    "0",
+    "false",
+    "no",
+    "off",
+}
 
 # Categories that map to each canonical class
 _CAT_MAP: dict[str, str] = {
-    "crypto": "crypto", "meme": "crypto",
+    "crypto": "crypto",
     "forex": "forex", "fx": "forex",
     "etf": "etf",
     "bond": "bond",
@@ -156,6 +163,8 @@ def normalize_asset_class(pick: dict[str, Any]) -> str:
     # Non-crypto strategies set category="bond"/"etf"/"futures"/"commodity" etc.
     # This must come BEFORE known-symbol frozensets so bond ETFs like IEF/TLT
     # classify as "bond" (not "etf") when the strategy says they're bonds.
+    if raw_cat == "meme":
+        return "crypto" if MAP_MEME_TO_CRYPTO else "unknown"
     if raw_cat in _CAT_MAP:
         return _CAT_MAP[raw_cat]
 

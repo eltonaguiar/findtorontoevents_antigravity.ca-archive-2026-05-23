@@ -19,6 +19,12 @@
 >   - `research/20_mega_mutation_artifact_2026_04_28.md` (current ledger: no reproducible sub-1s closes).
 > - Updated guide snapshot values in `updates/2026-04-12-user-guide-optimal-filters.md`
 >   for Crypto confidence drift and ETF reclassification.
+> - P2 scaffolding landed:
+>   - `alpha_engine/value_screener.py`: optional soft SafetyGate scoring path
+>     (`use_soft_safety_gate`, sigmoid floor), default OFF so baseline behavior is preserved.
+>   - `alpha_engine/asset_class.py`: `ASSET_CLASS_MAP_MEME_TO_CRYPTO`
+>     safe switch (default ON) for staged unmap rollout.
+>   - Regressions: `tests/test_value_screener.py`, `tests/test_asset_class.py`.
 
 ---
 

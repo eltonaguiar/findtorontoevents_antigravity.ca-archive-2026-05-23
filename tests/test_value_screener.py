@@ -221,6 +221,27 @@ def test_safety_gate_blocks_when_altman_none():
 
 
 # -----------------------------------------------------------------------------
+# Soft SafetyGate tests (feature-flagged, default off)
+# -----------------------------------------------------------------------------
+def test_soft_safety_gate_default_off_keeps_hard_rejection():
+    screener = ValueScreener()
+    score = screener.score_one(_make_input(ticker="WEAK", record=_weak_record()))
+    assert score.safety_gate_passed is False
+    assert score.rejection_reason == "safety_gate_failed"
+    assert score.total_score == 0.0
+
+
+def test_soft_safety_gate_enabled_allows_nonzero_multiplier():
+    screener = ValueScreener(use_soft_safety_gate=True, soft_safety_gate_floor=0.4)
+    score = screener.score_one(_make_input(ticker="WEAK", record=_weak_record()))
+    assert score.safety_gate_passed is False
+    assert score.rejection_reason is None
+    assert score.total_score > 0.0
+    assert score.extra["safety_gate_multiplier"] >= 0.4
+    assert score.extra["soft_safety_gate_enabled"] is True
+
+
+# -----------------------------------------------------------------------------
 # ValueScreener.score_one tests
 # -----------------------------------------------------------------------------
 def test_score_one_strong_company_passes_all_gates():
@@ -318,6 +339,15 @@ def test_screen_universe_excludes_failed_gates():
     assert "WEAK" not in tickers
     assert "MICRO" not in tickers
     assert "FIN" not in tickers
+
+
+def test_screen_universe_soft_gate_scaffolding_does_not_change_emission_gate():
+    screener = ValueScreener(use_soft_safety_gate=True, soft_safety_gate_floor=0.4)
+    inputs = [_make_input(ticker="WEAK", record=_weak_record())]
+    picks = screener.screen_universe(inputs, top_n=1)
+    # This phase only scaffolds soft-gate scoring; emission still respects the
+    # hard safety gate required by long_term_pick_contract.
+    assert picks == []
 
 
 def test_emitted_picks_pass_validate_long_term_pick():

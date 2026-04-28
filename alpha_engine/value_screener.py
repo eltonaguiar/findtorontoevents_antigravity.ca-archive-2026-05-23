@@ -53,6 +53,9 @@ W_DTE: float = 0.20
 # Safety thresholds
 ALTMAN_Z_DOUBLE_PRIME_MIN: float = 1.10
 BENEISH_M_MAX: float = -1.78
+ENABLE_SOFT_SAFETY_GATE_DEFAULT: bool = False
+SOFT_SAFETY_GATE_FLOOR_DEFAULT: float = 0.40
+SOFT_SAFETY_GATE_STEEPNESS_DEFAULT: float = 6.0
 
 
 # =============================================================================
@@ -324,6 +327,32 @@ def compute_safety_gate(
     return altman_z >= ALTMAN_Z_DOUBLE_PRIME_MIN and beneish_m <= BENEISH_M_MAX
 
 
+def compute_safety_gate_multiplier(
+    altman_z: float | None,
+    beneish_m: float | None,
+    *,
+    use_soft_safety_gate: bool,
+    soft_floor: float,
+    soft_steepness: float,
+) -> float:
+    """Compute gate multiplier (hard gate by default; optional soft gate when enabled)."""
+    if compute_safety_gate(altman_z, beneish_m):
+        return 1.0
+    if not use_soft_safety_gate:
+        return 0.0
+
+    if beneish_m is None:
+        beneish_m = BENEISH_M_PLACEHOLDER
+    if altman_z is None:
+        altman_component = 0.0
+    else:
+        altman_component = 1.0 / (1.0 + math.exp(-soft_steepness * (altman_z - ALTMAN_Z_DOUBLE_PRIME_MIN)))
+    beneish_component = 1.0 / (1.0 + math.exp(-soft_steepness * (BENEISH_M_MAX - beneish_m)))
+    blended = max(0.0, min(1.0, altman_component * beneish_component))
+    floor = max(0.0, min(1.0, soft_floor))
+    return floor + (1.0 - floor) * blended
+
+
 # =============================================================================
 # Universe-gate helper
 # =============================================================================
@@ -376,10 +405,17 @@ class ValueScreener:
         fundamentals_fetcher: Any | None = None,
         earnings_fetcher: Any | None = None,
         dividends_fetcher: Any | None = None,
+        *,
+        use_soft_safety_gate: bool = ENABLE_SOFT_SAFETY_GATE_DEFAULT,
+        soft_safety_gate_floor: float = SOFT_SAFETY_GATE_FLOOR_DEFAULT,
+        soft_safety_gate_steepness: float = SOFT_SAFETY_GATE_STEEPNESS_DEFAULT,
     ):
         self.fundamentals_fetcher = fundamentals_fetcher
         self.earnings_fetcher = earnings_fetcher
         self.dividends_fetcher = dividends_fetcher
+        self.use_soft_safety_gate = bool(use_soft_safety_gate)
+        self.soft_safety_gate_floor = float(max(0.0, min(1.0, soft_safety_gate_floor)))
+        self.soft_safety_gate_steepness = float(max(0.1, soft_safety_gate_steepness))
 
     # ------------------------------------------------------------------
     def score_one(
@@ -413,10 +449,16 @@ class ValueScreener:
 
         value_comp = compute_value_composite(magic_pct, acquirers_pct, fcf_pct)
         quality_comp = compute_quality_composite(piotroski_f, roic, d_to_e_score)
-        gate_mult = 1.0 if safety_gate_passed else 0.0
+        gate_mult = compute_safety_gate_multiplier(
+            altman_z,
+            beneish_m,
+            use_soft_safety_gate=self.use_soft_safety_gate,
+            soft_floor=self.soft_safety_gate_floor,
+            soft_steepness=self.soft_safety_gate_steepness,
+        )
         total = (VALUE_WEIGHT * value_comp + QUALITY_WEIGHT * quality_comp) * gate_mult
 
-        if rejection is None and not safety_gate_passed:
+        if rejection is None and not safety_gate_passed and not self.use_soft_safety_gate:
             rejection = "safety_gate_failed"
 
         return ScreenerScore(
@@ -439,6 +481,8 @@ class ValueScreener:
                 "magic_pct": magic_pct,
                 "acquirers_pct": acquirers_pct,
                 "fcf_pct": fcf_pct,
+                "safety_gate_multiplier": gate_mult,
+                "soft_safety_gate_enabled": self.use_soft_safety_gate,
             },
         )
 
@@ -589,6 +633,8 @@ class ValueScreener:
                     "value_composite": sc.value_composite,
                     "quality_composite": sc.quality_composite,
                     "rank": rank_pos,
+                    "safety_gate_multiplier": sc.extra.get("safety_gate_multiplier"),
+                    "soft_safety_gate_enabled": sc.extra.get("soft_safety_gate_enabled"),
                 },
             )
             picks.append(pick)
