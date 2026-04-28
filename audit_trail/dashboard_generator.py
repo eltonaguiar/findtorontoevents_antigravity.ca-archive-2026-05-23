@@ -3119,8 +3119,11 @@ _INDEX_FUTURES_ROOTS = {
 # behavior (memes counted as CRYPTO); set ASSET_CLASS_MAP_MEME_TO_CRYPTO=0
 # to surface MEME as its own asset class on /audit. Per research/21:
 #   prior hardcode bypassed the alpha_engine env flag entirely.
-import os as _os
-_MEME_ROUTES_TO_CRYPTO = _os.environ.get(
+# os import is hoisted to the top of the module (line 20) — repeated
+# `import os as _os` inside hot paths was an extra dict-lookup per call
+# and added a second alias for the same builtin. Cross-AI PR review
+# (2026-04-28) flagged this as a HIGH cleanup item.
+_MEME_ROUTES_TO_CRYPTO = os.environ.get(
     "ASSET_CLASS_MAP_MEME_TO_CRYPTO", "1"
 ).strip().lower() not in ("0", "false", "no", "off")
 
