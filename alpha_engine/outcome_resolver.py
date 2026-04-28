@@ -94,10 +94,66 @@ log = logging.getLogger("outcome_resolver")
 # ---------------------------------------------------------------------------
 # Constants
 # ---------------------------------------------------------------------------
-PNL_WIN_THRESHOLD = 0.00001   # 0.001% — above this = WON (lowered from 0.01%, Kimi K7)
-PNL_LOSS_THRESHOLD = -0.00001 # -0.001% — below this = LOST
+# v2 (2026-04-28) — Asset-class-gated WIN/LOSS thresholds.
+#
+# The legacy single threshold of 0.00001 (0.1bp / 0.001%) was set for crypto
+# (24x7 markets, sub-bp spreads, tight TPs). When the SAME threshold was applied
+# to FOREX/COMMODITY/EQUITY/etc., it converted normal spread/slippage noise
+# into "WIN" labels — driving 63.25% of FOREX wins and 66.79% of COMMODITY
+# wins to be sub-5bp resolver flicker, not real edge.
+#
+# Refs:
+#   * reports/action_B_resolver_2026_04_27.md (Workstream B investigation)
+#   * reports/asset_class_independent_recompute_2026_04_27.md (Part 2 noise table)
+#   * memory/feedback_noncrypto_resolver_live_close_bug.md
+#   * Copilot Cloud P2 escalation: "Resolver-noise share > 30% on any class"
+#
+# 5bp non-crypto floor justification: FOREX median TP-distance ~30bp (5bp = 1/6
+# of typical TP, well above 1bp spread on majors); COMMODITY median TP-distance
+# ~3-4% (5bp is 70x smaller than typical TP); EQUITY 5bp is below intraday
+# spread on liquid names but above tick noise. Crypto stays at 0.1bp.
+PNL_WIN_THRESHOLD_BY_CLASS = {
+    "CRYPTO":    0.00001,   # 0.1bp — keep crypto-tight (high vol, tight TP common)
+    "EQUITY":    0.0005,    # 5bp — institutional standard for stocks
+    "ETF":       0.0005,    # 5bp
+    "FOREX":     0.0005,    # 5bp — tight FX moves are resolver flicker
+    "COMMODITY": 0.0005,    # 5bp
+    "BOND":      0.0005,    # 5bp
+    "FUTURES":   0.0005,    # 5bp
+    "STOCK":     0.0005,    # alias for EQUITY
+    "INDEX":     0.0005,    # alias for ETF
+}
+PNL_WIN_THRESHOLD_DEFAULT = 0.00001  # crypto-tight default preserved for unknown classes
+
+
+def _win_threshold_for(asset_class) -> float:
+    """Return the per-asset-class WIN PnL threshold.
+
+    Falls back to PNL_WIN_THRESHOLD_DEFAULT (crypto-tight 0.1bp) when the class
+    is unknown — preserving legacy behavior for unclassified picks.
+    """
+    return PNL_WIN_THRESHOLD_BY_CLASS.get(
+        str(asset_class or "").upper(),
+        PNL_WIN_THRESHOLD_DEFAULT,
+    )
+
+
+def _loss_threshold_for(asset_class) -> float:
+    """Return the per-asset-class LOSS PnL threshold (negative mirror)."""
+    return -_win_threshold_for(asset_class)
+
+
+# Legacy single-threshold names retained for backwards-compatibility with any
+# external imports. Prefer _win_threshold_for() / _loss_threshold_for().
+PNL_WIN_THRESHOLD = PNL_WIN_THRESHOLD_DEFAULT       # crypto-tight; legacy alias
+PNL_LOSS_THRESHOLD = -PNL_WIN_THRESHOLD_DEFAULT     # crypto-tight; legacy alias
+
 HTTP_TIMEOUT = 10
 RAPID_FIRE_MAX_HOLD_HOURS = 24
+
+# v2 stamping — picks resolved by the v2 logic carry resolver_version="v2" so
+# downstream consumers can distinguish post-fix data without schema migration.
+RESOLVER_VERSION = "v2"
 
 # ---------------------------------------------------------------------------
 # Yahoo Finance symbols (forex, equity, commodity, bond)
@@ -222,6 +278,126 @@ def _fetch_yfinance_price(symbol: str) -> Optional[float]:
     return None
 
 
+def _fetch_yfinance_ohlc_window(symbol: str,
+                                 entry_dt: Optional[datetime],
+                                 lookback_days: int = 30) -> list[dict]:
+    """Fetch daily OHLC bars from yfinance for the holding window of a pick.
+
+    v2 (2026-04-28). Mirrors the crypto bar-replay path used by
+    ``alpha_engine/forward_validator.py:1060`` (``day_high`` / ``day_low``).
+    Returns a list of bars sorted ascending by date::
+
+        [{"date": "YYYY-MM-DD", "open": .., "high": .., "low": .., "close": ..}, ...]
+
+    On any failure (yfinance import error, network, empty history, missing
+    columns) returns an empty list — the caller MUST treat that as "no
+    bar-replay data available" rather than fabricating a result.
+    """
+    if not symbol:
+        return []
+    try:
+        import yfinance as yf
+    except Exception as e:
+        log.debug("yfinance unavailable for OHLC window: %s", e)
+        return []
+
+    # Determine fetch window: from entry_dt (or lookback fallback) through today.
+    end_dt = datetime.now(timezone.utc)
+    if entry_dt is None:
+        start_dt = end_dt - __import__("datetime").timedelta(days=lookback_days)
+    else:
+        # Always pull at least the entry day; cap window to lookback_days.
+        from datetime import timedelta
+        start_dt = entry_dt - timedelta(days=1)
+        if (end_dt - start_dt).days > lookback_days:
+            start_dt = end_dt - timedelta(days=lookback_days)
+
+    try:
+        ticker = yf.Ticker(symbol)
+        hist = ticker.history(
+            start=start_dt.strftime("%Y-%m-%d"),
+            end=(end_dt + __import__("datetime").timedelta(days=1)).strftime("%Y-%m-%d"),
+            interval="1d",
+            auto_adjust=False,
+        )
+    except Exception as e:
+        log.debug("yfinance history failed for %s: %s", symbol, e)
+        return []
+
+    if hist is None or hist.empty:
+        return []
+
+    bars: list[dict] = []
+    try:
+        for ts, row in hist.iterrows():
+            try:
+                hi = float(row["High"])
+                lo = float(row["Low"])
+                op = float(row["Open"])
+                cl = float(row["Close"])
+            except (KeyError, TypeError, ValueError):
+                continue
+            if math.isnan(hi) or math.isnan(lo) or math.isnan(cl):
+                continue
+            bars.append({
+                "date": ts.strftime("%Y-%m-%d") if hasattr(ts, "strftime") else str(ts),
+                "open": op, "high": hi, "low": lo, "close": cl,
+            })
+    except Exception:
+        return []
+
+    # Filter bars to those at or after the entry date (yfinance can return one
+    # extra leading bar). Keep all bars when entry_dt is unknown.
+    if entry_dt is not None:
+        cutoff = entry_dt.strftime("%Y-%m-%d")
+        bars = [b for b in bars if b["date"] >= cutoff]
+    return bars
+
+
+def _scan_ohlc_for_touch(bars: list[dict], direction: str,
+                          tp: float, sl: float) -> Optional[dict]:
+    """Walk daily OHLC bars from entry forward; return first TP or SL touch.
+
+    v2 (2026-04-28). Mirrors the crypto bar-replay logic in
+    ``alpha_engine/forward_validator.py:1180-1213``. Returns
+    ``{"price": <fill>, "reason": "TP_HIT_REPLAY"|"SL_HIT_REPLAY",
+       "bar_date": "YYYY-MM-DD"}`` for the first bar where a touch occurred,
+    or ``None`` if neither TP nor SL was touched in the supplied window.
+
+    Tie-break: when both TP and SL would fire in the same bar, SL is checked
+    first (conservative — assumes worst-case fill). This mirrors the
+    forward_validator's TP-then-SL ordering only when current_price is closer
+    to TP; the resolver runs after-the-fact so it must be conservative.
+    """
+    if not bars or not (tp > 0 or sl > 0):
+        return None
+    is_long = str(direction or "").upper() in ("LONG", "BUY")
+    for bar in bars:
+        try:
+            hi = float(bar.get("high", 0) or 0)
+            lo = float(bar.get("low", 0) or 0)
+        except (TypeError, ValueError):
+            continue
+        if hi <= 0 or lo <= 0:
+            continue
+        if is_long:
+            # SL first (conservative — assume worst case if both possible)
+            if sl > 0 and lo <= sl:
+                return {"price": sl, "reason": "SL_HIT_REPLAY",
+                        "bar_date": bar.get("date", "")}
+            if tp > 0 and hi >= tp:
+                return {"price": tp, "reason": "TP_HIT_REPLAY",
+                        "bar_date": bar.get("date", "")}
+        else:  # SHORT
+            if sl > 0 and hi >= sl:
+                return {"price": sl, "reason": "SL_HIT_REPLAY",
+                        "bar_date": bar.get("date", "")}
+            if tp > 0 and lo <= tp:
+                return {"price": tp, "reason": "TP_HIT_REPLAY",
+                        "bar_date": bar.get("date", "")}
+    return None
+
+
 def fetch_price_for_pick(pick: dict) -> Optional[float]:
     """Fetch current price for a pick, routing to correct source."""
     symbol = pick.get("symbol", "")
@@ -334,13 +510,52 @@ def compute_pnl(entry: float, exit_price: float, direction: str) -> float:
         return (exit_price - entry) / entry
 
 
-def classify_outcome(pnl_pct: float) -> str:
-    """Classify PnL into WON/LOST/FLAT."""
-    if pnl_pct > PNL_WIN_THRESHOLD:
+def classify_outcome(pnl_pct: float, asset_class: Optional[str] = None) -> str:
+    """Classify PnL into WON/LOST/FLAT using an asset-class-aware threshold.
+
+    v2 (2026-04-28): when ``asset_class`` is provided, the win/loss thresholds
+    come from ``PNL_WIN_THRESHOLD_BY_CLASS`` (5bp for non-crypto, 0.1bp for
+    crypto). When ``asset_class`` is omitted, falls back to the legacy 0.1bp
+    threshold so existing call sites keep their old behavior. New callers
+    SHOULD pass ``asset_class``.
+
+    See ``reports/action_B_resolver_2026_04_27.md`` for the 5bp justification.
+    """
+    if asset_class is not None:
+        win_thr = _win_threshold_for(asset_class)
+        loss_thr = -win_thr
+    else:
+        win_thr = PNL_WIN_THRESHOLD
+        loss_thr = PNL_LOSS_THRESHOLD
+    if pnl_pct > win_thr:
         return "WON"
-    elif pnl_pct < PNL_LOSS_THRESHOLD:
+    elif pnl_pct < loss_thr:
         return "LOST"
     return "FLAT"
+
+
+def _resolve_asset_class(pick: dict) -> str:
+    """Best-effort asset_class string for threshold gating.
+
+    Reads pick["asset_class"] / pick["category"], otherwise infers from the
+    Yahoo Finance suffix or the existing _is_non_crypto() heuristic. Returns
+    the uppercase canonical key the threshold map uses ("CRYPTO", "FOREX", ...)
+    or "" when nothing can be inferred (caller falls back to default).
+    """
+    raw = str(pick.get("asset_class") or pick.get("category") or "").upper().strip()
+    if raw:
+        # Some upstream writers use "STOCKS" / "FX" — normalize a few aliases.
+        aliases = {"STOCKS": "EQUITY", "FX": "FOREX", "COMMODITIES": "COMMODITY",
+                   "BONDS": "BOND", "INDICES": "INDEX"}
+        return aliases.get(raw, raw)
+    sym = str(pick.get("symbol", "") or "")
+    if sym.endswith("=X"):
+        return "FOREX"
+    if sym.endswith("=F"):
+        return "COMMODITY"
+    if _is_non_crypto(pick):
+        return "EQUITY"
+    return "CRYPTO"
 
 
 def _infer_direction(pick: dict) -> str:
@@ -360,17 +575,26 @@ def _infer_direction(pick: dict) -> str:
     return "LONG"  # default
 
 
-def resolve_single_pick(pick: dict, live_price: Optional[float] = None) -> dict:
+def resolve_single_pick(pick: dict, live_price: Optional[float] = None,
+                         ohlc_window: Optional[list[dict]] = None) -> dict:
     """Resolve a single unresolved pick. Returns updated pick dict.
 
-    If live_price is provided, uses that. Otherwise uses pick's exit_price
-    if it meaningfully differs from entry_price.
+    If ``live_price`` is provided, uses that for the legacy crypto path.
+    For non-crypto picks, the v2 fix (2026-04-28) prefers ``ohlc_window`` —
+    a list of daily OHLC bars from entry through today — and walks them for
+    a TP or SL touch via :func:`_scan_ohlc_for_touch`. If no touch is found
+    in the OHLC window, the pick is left as ``still_active`` rather than
+    being closed at live spot (the legacy bug).
+
+    See ``reports/action_B_resolver_2026_04_27.md`` for context.
     """
     entry = _safe_float(pick.get("entry_price"))
     exit_p = _safe_float(pick.get("exit_price"))
     direction = _infer_direction(pick)
     tp = _safe_float(pick.get("take_profit", pick.get("targetPrice", 0)))
     sl = _safe_float(pick.get("stop_loss", pick.get("stopPrice", 0)))
+    asset_class = _resolve_asset_class(pick)
+    is_non_crypto = asset_class != "CRYPTO" and (asset_class != "" or _is_non_crypto(pick))
 
     # Determine the best exit price to use
     effective_exit = None
@@ -381,8 +605,35 @@ def resolve_single_pick(pick: dict, live_price: Optional[float] = None) -> dict:
         effective_exit = exit_p
         if not exit_reason:
             exit_reason = "EXIT_PRICE_RESOLVED"
+    elif is_non_crypto and ohlc_window:
+        # v2 path — bar-replay TP/SL detection. Replaces the legacy "close at
+        # live spot" branch which was the source of FOREX/COMMODITY 63%/67%
+        # noise-share. See reports/action_B_resolver_2026_04_27.md §3.2.
+        hit = _scan_ohlc_for_touch(ohlc_window, direction, tp, sl)
+        if hit:
+            effective_exit = float(hit["price"])
+            exit_reason = hit["reason"]  # TP_HIT_REPLAY or SL_HIT_REPLAY
+            pick["_replay_bar_date"] = hit.get("bar_date", "")
+        else:
+            # Neither TP nor SL was touched in the window. Per the v2 design,
+            # do NOT close at live spot. Mark for later retry and return the
+            # pick unchanged (caller treats this as still_active).
+            pick["_resolve_retry_needed"] = True
+            pick["_resolver_v2_no_touch"] = True
+            return pick
+    elif is_non_crypto and live_price and live_price > 0 and ohlc_window is None:
+        # v2: explicit non-crypto path with NO ohlc_window passed in. Refuse to
+        # close at live spot — this was the legacy bug. Flag for retry by a
+        # caller that can supply OHLC. (Crypto continues to use the live-price
+        # branch below.)
+        pick["_resolve_retry_needed"] = True
+        pick["_resolver_v2_no_ohlc"] = True
+        return pick
     elif live_price and live_price > 0:
-        # Use live price — pick is already closed so this is a retroactive resolution
+        # Crypto-only legacy path (preserved). Use live price — pick is already
+        # closed so this is a retroactive resolution. Crypto pairs trade 24x7
+        # with sub-bp spreads so live spot is a reasonable witness; the noise
+        # audit confirmed CRYPTO did NOT trip the >30% noise-share bar.
         effective_exit = live_price
         # Check if TP or SL was hit based on price movement
         if direction == "LONG":
@@ -423,7 +674,18 @@ def resolve_single_pick(pick: dict, live_price: Optional[float] = None) -> dict:
         return pick
 
     pnl_pct = compute_pnl(entry, effective_exit, direction)
-    outcome = classify_outcome(pnl_pct)
+    # v2: asset-class-gated thresholds. Picks below the per-class noise floor
+    # land as FLAT and are filtered from WR aggregations downstream.
+    outcome = classify_outcome(pnl_pct, asset_class=asset_class or None)
+
+    # v2: preserve legacy values BEFORE overwriting, so audit trail remains
+    # reproducible. Only stamp on the FIRST v2 pass (don't churn legacy fields
+    # if a pick is re-resolved twice).
+    if not pick.get("resolver_version"):
+        if "pnl_pct" in pick and pick.get("pnl_pct") not in (None, 0, 0.0):
+            pick["_legacy_pnl_pct"] = pick.get("pnl_pct")
+        if pick.get("exit_reason"):
+            pick["_legacy_exit_reason"] = pick.get("exit_reason")
 
     # Update pick
     pick["exit_price"] = effective_exit
@@ -433,6 +695,9 @@ def resolve_single_pick(pick: dict, live_price: Optional[float] = None) -> dict:
     pick["direction"] = direction
     pick["resolved_at"] = datetime.now(timezone.utc).isoformat()
     pick["resolved_by"] = "outcome_resolver"
+    pick["resolver_version"] = RESOLVER_VERSION  # "v2"
+    if asset_class:
+        pick["_resolved_asset_class"] = asset_class
 
     # Fix B: record recent exit for re-entry cooldown.
     try:
@@ -486,19 +751,42 @@ def resolve_outcomes(closed_picks: list[dict], fetch_prices: bool = True,
 
     log.info("Fetching prices for %d unique symbols...", len(by_symbol))
 
-    # Fetch prices
+    # Fetch prices (legacy live-spot — still used for crypto)
     price_cache: dict[str, Optional[float]] = {}
+    # v2: per-symbol OHLC window cache for non-crypto bar-replay TP/SL detection.
+    ohlc_cache: dict[str, list[dict]] = {}
     if fetch_prices:
         for sym, picks_for_sym in by_symbol.items():
             if sym in price_cache:
                 continue
             # Use the first pick to determine asset class
-            price = fetch_price_for_pick(picks_for_sym[0])
+            sample_pick = picks_for_sym[0]
+            price = fetch_price_for_pick(sample_pick)
             price_cache[sym] = price
             if price:
                 log.debug("  %s = %.6f", sym, price)
             else:
                 log.debug("  %s = NO PRICE", sym)
+
+            # v2: For non-crypto picks, additionally fetch the OHLC window
+            # spanning entry_date -> today so resolve_single_pick can do
+            # bar-replay TP/SL detection instead of closing at live spot.
+            if _is_non_crypto(sample_pick):
+                # Find earliest entry_date across all picks for this symbol so
+                # the window covers them all.
+                earliest_entry: Optional[datetime] = None
+                for p in picks_for_sym:
+                    raw = (p.get("entry_date") or p.get("entry_time")
+                           or p.get("created_at") or p.get("timestamp") or "")
+                    parsed = _parse_utc_timestamp(str(raw)) if raw else None
+                    if parsed and (earliest_entry is None or parsed < earliest_entry):
+                        earliest_entry = parsed
+                ohlc_cache[sym] = _fetch_yfinance_ohlc_window(sym, earliest_entry)
+                if ohlc_cache[sym]:
+                    log.debug("  %s OHLC bars=%d", sym, len(ohlc_cache[sym]))
+                else:
+                    log.debug("  %s OHLC=EMPTY", sym)
+
             # Rate limit: be gentle with APIs
             time.sleep(0.1)
 
@@ -507,16 +795,19 @@ def resolve_outcomes(closed_picks: list[dict], fetch_prices: bool = True,
     for pick in unresolved:
         sym = pick.get("symbol", "UNKNOWN")
         live_price = price_cache.get(sym)
+        ohlc_window = ohlc_cache.get(sym) or None
 
         if dry_run:
-            # Preview only
+            # Preview only — use the v2 asset-class-gated classifier so the
+            # preview matches what the actual resolver will write.
             entry = _safe_float(pick.get("entry_price"))
             exit_p = _safe_float(pick.get("exit_price"))
             direction = _infer_direction(pick)
             preview_exit = live_price or exit_p
+            asset_class = _resolve_asset_class(pick)
             if preview_exit and entry and abs(preview_exit - entry) / entry > 0.00001:
                 pnl = compute_pnl(entry, preview_exit, direction)
-                outcome = classify_outcome(pnl)
+                outcome = classify_outcome(pnl, asset_class=asset_class or None)
                 resolved.append({
                     "symbol": sym,
                     "strategy": pick.get("strategy", "?"),
@@ -525,12 +816,13 @@ def resolve_outcomes(closed_picks: list[dict], fetch_prices: bool = True,
                     "pnl_pct": round(pnl, 6),
                     "outcome": outcome,
                     "source_system": pick.get("source_system", "?"),
+                    "asset_class": asset_class,
                 })
             continue
 
         original_status = pick.get("status", "")
         original_pnl = pick.get("pnl_pct", 0)
-        updated = resolve_single_pick(pick, live_price)
+        updated = resolve_single_pick(pick, live_price, ohlc_window=ohlc_window)
 
         # Check if pick was actually resolved
         new_pnl = _safe_float(updated.get("pnl_pct"))
@@ -1606,51 +1898,58 @@ def resolve_active_non_crypto(dry_run: bool = False) -> dict:
             report["by_asset_class"][asset_class] = {"checked": 0, "resolved": 0}
         report["by_asset_class"][asset_class]["checked"] += 1
 
-        # Fetch live price
-        live_price = fetch_price_for_pick(pick)
-        if live_price is None or live_price <= 0:
+        # v2 (2026-04-28): Replace one-shot live-spot snapshot with bar-replay
+        # over the daily OHLC window since entry. The legacy "if live_price >= tp"
+        # check missed any TP/SL hit that occurred between resolver runs and
+        # mean-reverted. See reports/action_B_resolver_2026_04_27.md §3.2.
+        entry_dt_raw = (pick.get("entry_date") or pick.get("entry_time")
+                        or pick.get("created_at") or pick.get("timestamp") or "")
+        entry_dt = _parse_utc_timestamp(str(entry_dt_raw)) if entry_dt_raw else None
+        ohlc_window = _fetch_yfinance_ohlc_window(symbol, entry_dt)
+
+        hit = _scan_ohlc_for_touch(ohlc_window, direction, tp, sl) if ohlc_window else None
+
+        if hit is None:
+            # No TP/SL touch found in the bar-replay window. Per v2, leave the
+            # pick still_active rather than closing at live spot.
             report["no_price"] += 1
             continue
 
-        # Check TP/SL
-        hit_tp = False
-        hit_sl = False
+        exit_price = float(hit["price"])
+        hit_tp = hit["reason"] == "TP_HIT_REPLAY"
+        hit_sl = hit["reason"] == "SL_HIT_REPLAY"
 
-        if direction == "LONG":
-            if tp > 0 and live_price >= tp:
-                hit_tp = True
-            if sl > 0 and live_price <= sl:
-                hit_sl = True
-        else:  # SHORT
-            if tp > 0 and live_price <= tp:
-                hit_tp = True
-            if sl > 0 and live_price >= sl:
-                hit_sl = True
+        pnl_pct = compute_pnl(entry, exit_price, direction)
+        outcome = classify_outcome(pnl_pct, asset_class=asset_class or None)
 
-        if hit_tp or hit_sl:
-            exit_price = tp if hit_tp else sl
-            pnl_pct = compute_pnl(entry, exit_price, direction)
-            outcome = classify_outcome(pnl_pct)
+        # v2: stamp resolver_version + preserve legacy fields if present.
+        if not pick.get("resolver_version"):
+            if pick.get("pnl_pct") not in (None, 0, 0.0):
+                pick["_legacy_pnl_pct"] = pick.get("pnl_pct")
+            if pick.get("exit_reason"):
+                pick["_legacy_exit_reason"] = pick.get("exit_reason")
 
-            pick["exit_price"] = exit_price
-            pick["pnl_pct"] = round(pnl_pct, 6)
-            pick["status"] = outcome
-            pick["exit_reason"] = "TP_HIT" if hit_tp else "SL_HIT"
-            pick["resolved_at"] = datetime.now(timezone.utc).isoformat()
-            pick["resolved_by"] = "non_crypto_resolver"
-            pick["direction"] = direction
+        pick["exit_price"] = exit_price
+        pick["pnl_pct"] = round(pnl_pct, 6)
+        pick["status"] = outcome
+        pick["exit_reason"] = hit["reason"]   # TP_HIT_REPLAY or SL_HIT_REPLAY
+        pick["resolved_at"] = datetime.now(timezone.utc).isoformat()
+        pick["resolved_by"] = "non_crypto_resolver"
+        pick["resolver_version"] = RESOLVER_VERSION  # "v2"
+        pick["direction"] = direction
+        pick["_replay_bar_date"] = hit.get("bar_date", "")
 
-            resolved_picks.append(pick)
-            report["resolved"] += 1
-            report["by_asset_class"][asset_class]["resolved"] += 1
-            if hit_tp:
-                report["tp_hits"] += 1
-            else:
-                report["sl_hits"] += 1
+        resolved_picks.append(pick)
+        report["resolved"] += 1
+        report["by_asset_class"][asset_class]["resolved"] += 1
+        if hit_tp:
+            report["tp_hits"] += 1
+        else:
+            report["sl_hits"] += 1
 
-            log.info("RESOLVED: %s %s %s -> %s PnL=%.2f%%",
-                     symbol, direction, "TP_HIT" if hit_tp else "SL_HIT",
-                     asset_class, pnl_pct)
+        log.info("RESOLVED (v2 bar-replay): %s %s %s @%s -> %s PnL=%.4f%%",
+                 symbol, direction, hit["reason"], hit.get("bar_date", "?"),
+                 asset_class, pnl_pct * 100)
 
     # Save resolved picks to closed_picks.json
     if resolved_picks and not dry_run:
@@ -1843,14 +2142,21 @@ def heal_null_exit_prices_non_crypto(dry_run: bool = False) -> dict:
                             effective_exit = sl; exit_reason = "SL_HIT_HEALED"
 
                     if not dry_run:
+                        # v2: preserve legacy + stamp resolver_version
+                        if not pick.get("resolver_version"):
+                            if pick.get("pnl_pct") not in (None, 0, 0.0):
+                                pick["_legacy_pnl_pct"] = pick.get("pnl_pct")
+                            if pick.get("exit_reason"):
+                                pick["_legacy_exit_reason"] = pick.get("exit_reason")
                         pick["exit_price"] = effective_exit
                         pnl_pct = compute_pnl(entry, effective_exit, direction)
                         pick["pnl_pct"] = round(pnl_pct, 6)
-                        pick["status"] = classify_outcome(pnl_pct)
+                        pick["status"] = classify_outcome(pnl_pct, asset_class=asset_class)
                         pick["exit_reason"] = exit_reason
                         pick["direction"] = direction
                         pick["resolved_at"] = datetime.now(timezone.utc).isoformat()
                         pick["resolved_by"] = "heal_null_exit_non_crypto"
+                        pick["resolver_version"] = RESOLVER_VERSION
                     report["healed_with_price"] += 1
                     report["by_asset_class"][asset_class]["healed_with_price"] += 1
                     file_modified = True
