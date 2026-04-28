@@ -3611,6 +3611,21 @@ def passes_active_gate(pick: Dict[str, Any]) -> bool:
         logger.debug(f"Pick rejected: blocked symbol {symbol} (data quality issue)")
         return False
 
+    # ── wf_verdict=FAILING hard block (2026-04-28) ──
+    # Per Copilot deep-dive (copilot/deep-dive-subagents-bad-classes branch) +
+    # GitHub Cloud agent independent confirmation: walk-forward validator's
+    # FAILING bucket has empirically catastrophic realized performance.
+    # Local smoke (audit_dashboard/data/dashboard_data.json, recent_closed n=1194):
+    #   WR=35.6%, PF=0.742, cum pnl_pct=-224.8%
+    # Missing wf_verdict defaults to PASS (15.7% of corpus, don't false-reject).
+    # Only blocks the explicit FAILING label.
+    if str(pick.get("wf_verdict", "") or "").upper().strip() == "FAILING":
+        logger.debug(
+            "Pick rejected: wf_verdict=FAILING (%s %s) — n=1194 WR=35.6%% PF=0.742",
+            symbol, pick.get("strategy", ""),
+        )
+        return False
+
     # ── Blocker 2 defense-in-depth (2026-04-22): hard-reject EXEMPT_FROM_SAFETY_GATES ──
     # Per reports/HC_GATE_BLOCKER_2_PLACEHOLDER_STATS_DIAGNOSIS_2026_04_22.md,
     # clone_hl_copy_* picks carry clone_safety_mode="EXEMPT_FROM_SAFETY_GATES"
