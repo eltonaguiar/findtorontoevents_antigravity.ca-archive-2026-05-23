@@ -118,6 +118,20 @@
 
   <div class="container" id="updatesContainer">
 
+    <!-- Update: April 28, 2026 21:30 UTC — Audit data accuracy + pick quality verification -->
+    <div class="update-entry" style="--dot-color: #06b6d4;" data-tags="audit,data-accuracy,pick-quality,resolver-bug,phantom-halt,circuit-breaker,cross-ai,kimi,qwen,cerebras,playwright,goal-1" data-category="trading" data-types="documentation,fix">
+      <div class="update-date">Apr 28, 2026 &mdash; 21:30 UTC &mdash; <strong style="color:#06b6d4;">Audit Data Accuracy + Pick Quality Verification</strong>: 3 critical bugs confirmed by 2 independent AI reviewers</div>
+      <div class="update-badges">
+        <span class="badge badge-documentation">Drift Recompute (n=3,500 window)</span>
+        <span class="badge badge-fix">3 Critical Bugs Confirmed</span>
+        <span class="badge badge-improvement">Cross-AI Review (Kimi + Qwen)</span>
+      </div>
+
+      <p style="color:#e0e0e0;font-size:0.92em;line-height:1.65">Independent recompute on the live <code>dashboard_data.json</code> (21 MB, <code>generated_at=2026-04-28T20:07:24Z</code>) confirmed CRYPTO/EQUITY/ETF/BOND tile values within 5% drift, but flagged <strong>FOREX PF 0.27 vs recompute 1.17 (77% drift)</strong> and COMMODITY PF 1.26 vs 1.05 (16% drift) &mdash; both tracing to the known <code>outcome_resolver.py</code> non-crypto live-close bug (<code>:97</code> 0.1bp threshold + <code>:384-405</code> live yfinance close). Two recently-fixed bugs are <strong>regressing live on prod</strong>: phantom HALT alert (live: &minus;80.8%/220 picks; recompute: &minus;0.03%/169) and <code>alpha_engine_fast</code> circuit-breaker staleness (111h silent despite 2026-04-27 fix). Last-48h emission was 9 picks total &mdash; <strong>8 CRYPTO + 1 UNKNOWN, zero EQUITY</strong> &mdash; despite EQUITY being the Tier-2 franchise class. Smart Picks live: 12 picks, 100% LONG super_signals crypto, including <code>SHIBUSDT @ 0.918 confidence</code> (danger zone). Direction balance: CRYPTO 33/33 LONG, FOREX 6/6 SHORT, COMMODITY 4/4 SHORT (concentration risk). Banned-source filter clean (<strong>0/46 active from 12 blocked sources</strong>). Cerebras returned 403/Cloudflare 1010 across 4 models &mdash; documented fallback to Ollama Cloud, triangulated kimi-k2.5 + qwen3.5. Both AI reviewers confirm all 3 critical bugs valid and request slippage/transaction-cost/Sharpe/survivorship-bias on the audit surface.</p>
+
+      <p style="color:#999;font-size:0.78em;margin:10px 0 0;border-top:1px solid #333;padding-top:8px;">Full report (3,500&ndash;5,000 words, 8 sections, drift table + 48h emission table + cross-AI verdict + 10 ranked fixes): <a href="2026-04-28-audit-accuracy-and-pick-quality.md" style="color:#06b6d4;">2026-04-28-audit-accuracy-and-pick-quality.md</a> &middot; Branch: <code>chore/audit-accuracy-verification-2026-04-28</code> &middot; HEAD: <code>f61068dec8</code> &middot; Live payload SHA: <code>75d6158432</code> &middot; Reproducers: <code>.tmp_research/final_drift_live.py</code>, <code>.tmp_research/full_ledger_recompute.py</code>, <code>.tmp_research/audit_accuracy_step2.py</code>.</p>
+    </div>
+
     <!-- Update: April 28, 2026 — Goal #1 Wave 2 — Opt-in HF Strict Smart Gate Wired (PR #478) -->
     <div class="update-entry" style="--dot-color: #06b6d4;" data-tags="goal-1,wave-2,strict-gate,smart-picks,opt-in,safety-tests,regression-tests,quality-gates,dsr,kelly,hyro,freshness,projected,hedge-fund" data-category="trading" data-types="improvement,documentation">
       <div class="update-date">Apr 28, 2026 &mdash; <strong style="color:#06b6d4;">Goal #1 Wave 2 &mdash; Opt-in HF Strict Smart Gate Wired (PR #478)</strong></div>
