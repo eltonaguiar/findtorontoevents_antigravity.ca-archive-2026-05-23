@@ -41,6 +41,19 @@ except Exception:  # pragma: no cover - optional import
 
 from audit_trail.pnl_ingest_sanity import clamp_pnl_pct_for_pick
 
+# UEPS section renderer (server-side) — populates the #ueps-section-mount div
+# in audit_dashboard/template.html with long_term_value + swing picks loaded
+# from alpha_engine/data/active_picks.json. Optional: if the module is missing
+# (e.g. minimal install) the dashboard still builds — the template's fallback
+# "Building (n=0/100)" placeholder remains visible.
+# See updates/long_term_value_project_2026-04-27/PROJECT.md
+try:
+    from audit_dashboard.ueps_section_renderer import render_ueps_section as _render_ueps_section
+    _UEPS_RENDERER_AVAILABLE = True
+except Exception:  # pragma: no cover - optional import
+    _render_ueps_section = None
+    _UEPS_RENDERER_AVAILABLE = False
+
 # HF-grade statistical toolbox
 try:
     from tools.hf_stats import compute_metrics as _hf_compute_metrics
@@ -13811,13 +13824,129 @@ def generate():
     return payload
 
 
-def build_html(payload):
+def _build_ueps_aggregate_stats(closed_picks):
+    """Compute aggregate WR / PF / n per strategy from CLOSED long_term_value
+    + swing picks.
+
+    Per docs/PERFORMANCE_CHARTER.md §10 ("n=value" rule), aggregate stats use
+    the closed-pick population only — active picks have no realized outcome.
+    """
+    by_strategy = defaultdict(list)
+    for p in closed_picks or []:
+        if not isinstance(p, dict):
+            continue
+        if p.get("pick_type") not in ("long_term_value", "swing"):
+            continue
+        strategy = p.get("strategy") or "UEPS"
+        by_strategy[strategy].append(p)
+
+    out = {}
+    for strategy, picks in by_strategy.items():
+        n = len(picks)
+        wins = 0
+        gross_profit = 0.0
+        gross_loss = 0.0
+        for p in picks:
+            pnl = _pick_pnl_pct(p)
+            if pnl is None:
+                continue
+            if pnl > 0:
+                wins += 1
+                gross_profit += pnl
+            else:
+                gross_loss += abs(pnl)
+        wr = (wins / n) if n > 0 else None
+        if gross_loss > 0:
+            pf = gross_profit / gross_loss
+        elif gross_profit > 0:
+            pf = float("inf")
+        else:
+            pf = None
+        pf_safe = pf if (pf is not None and pf != float("inf")) else None
+        out[strategy] = {
+            "strategy": strategy,
+            "wr": wr,
+            "pf": pf_safe,
+            "n": n,
+        }
+    return out
+
+
+def _render_ueps_section_html(active_picks, closed_picks):
+    """Render the UEPS dashboard section HTML.
+
+    Replaces the `<!-- __UEPS_SECTION_HTML_PLACEHOLDER__ -->` marker in
+    template.html. Filters picks to pick_type ∈ {long_term_value, swing}.
+    Closed long_term_value/swing picks reach the renderer's "Closed Holds"
+    sub-tab. Aggregate stats use closed picks only per CHARTER §10.
+
+    Returns "" if the renderer module is missing — the template's static
+    "Building (n=0/100)" placeholder stays visible in that case.
+    """
+    if not _UEPS_RENDERER_AVAILABLE or _render_ueps_section is None:
+        return ""
+
+    active_picks = active_picks or []
+    closed_picks = closed_picks or []
+
+    ueps_active = [
+        p for p in active_picks
+        if isinstance(p, dict) and p.get("pick_type") in ("long_term_value", "swing")
+    ]
+    ueps_closed = [
+        p for p in closed_picks
+        if isinstance(p, dict) and p.get("pick_type") in ("long_term_value", "swing")
+    ]
+
+    enriched_closed = []
+    for p in ueps_closed:
+        q = dict(p)
+        q.setdefault("status", "CLOSED")
+        enriched_closed.append(q)
+
+    combined = ueps_active + enriched_closed
+    aggregate_stats_by_strategy = _build_ueps_aggregate_stats(enriched_closed)
+
+    try:
+        return _render_ueps_section(
+            picks=combined,
+            aggregate_stats_by_strategy=aggregate_stats_by_strategy,
+        )
+    except Exception as e:  # pragma: no cover - defensive
+        log.error("UEPS section render failed: %s", e)
+        return ""
+
+
+def _load_ueps_picks_from_disk():
+    """Load (active, closed) UEPS pick lists from
+    alpha_engine/data/{active,closed}_picks.json. Used when build_html() is
+    called without explicit picks. Defensive: missing files return [], not
+    an error."""
+    active_path = ROOT / "alpha_engine" / "data" / "active_picks.json"
+    closed_path = ROOT / "alpha_engine" / "data" / "closed_picks.json"
+    active = _load_json_resilient(active_path) if active_path.exists() else []
+    closed = _load_json_resilient(closed_path) if closed_path.exists() else []
+    active = active or []
+    closed = closed or []
+    if not isinstance(active, list):
+        active = []
+    if not isinstance(closed, list):
+        closed = []
+    return active, closed
+
+
+def build_html(payload, ueps_active_picks=None, ueps_closed_picks=None):
     """Inject payload JSON into the HTML dashboard template.
 
     Reads audit_dashboard/template.html (the clean template with placeholder),
     writes audit_dashboard/index.html (the built version with data).
     Also writes audit_dashboard/data/dashboard_data.json (external data file)
     to prevent merge conflicts — the template can load from either source.
+
+    UEPS section: replaces the `<!-- __UEPS_SECTION_HTML_PLACEHOLDER__ -->`
+    marker in template.html with audit_dashboard.ueps_section_renderer
+    output. If `ueps_active_picks`/`ueps_closed_picks` are not provided,
+    they're loaded from alpha_engine/data/{active,closed}_picks.json.
     """
     template_path = ROOT / "audit_dashboard" / "template.html"
     output_path = ROOT / "audit_dashboard" / "index.html"
@@ -13864,6 +13993,29 @@ def build_html(payload):
         else:
             log.error("Could not inject data into HTML — no </body> tag found")
             return
+
+    # ── UEPS section render (server-side) ──
+    # Replace the `<!-- __UEPS_SECTION_HTML_PLACEHOLDER__ -->` marker with
+    # rendered HTML from audit_dashboard.ueps_section_renderer. With no
+    # qualifying picks (or renderer missing), the marker is left untouched
+    # and the template's static "Building (n=0/100)" placeholder remains
+    # visible — never blank/broken HTML.
+    ueps_marker = "<!-- __UEPS_SECTION_HTML_PLACEHOLDER__ -->"
+    if ueps_marker in html:
+        if ueps_active_picks is None and ueps_closed_picks is None:
+            ueps_active_picks, ueps_closed_picks = _load_ueps_picks_from_disk()
+        ueps_html = _render_ueps_section_html(ueps_active_picks, ueps_closed_picks)
+        if ueps_html:
+            html = html.replace(ueps_marker, ueps_html)
+            log.info(
+                "  UEPS section rendered: %d active + %d closed picks",
+                len(ueps_active_picks or []),
+                len(ueps_closed_picks or []),
+            )
+        else:
+            log.info(
+                "  UEPS section: 0 qualifying picks; static 'Building (n=0/100)' placeholder kept"
+            )
 
     output_path.write_text(html, encoding="utf-8")
     size_kb = output_path.stat().st_size / 1024

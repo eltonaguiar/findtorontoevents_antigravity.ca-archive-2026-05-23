@@ -1643,8 +1643,17 @@ a:hover { text-decoration: underline; }
     <button class="ueps-subtab-btn" data-ueps-subtab="closed" style="background:none;border:none;color:#94a3b8;padding:8px 14px;cursor:pointer;">Closed Holds</button>
   </div>
 
-  <!-- Mount point — ueps_section_renderer.py renders pick cards into this div -->
+  <!-- Mount point — populated server-side by audit_trail/dashboard_generator.py
+       at HTML build time, via audit_dashboard.ueps_section_renderer
+       .render_ueps_section() fed by alpha_engine/data/active_picks.json filtered
+       to pick_type ∈ {long_term_value, swing}. The marker
+       `<!-- (UEPS section marker) -->` below is replaced
+       server-side; the surrounding "Building n=0/100" placeholder remains
+       visible if the marker is not substituted. The client-side IIFE further
+       down ALSO fetches audit_dashboard/data/ueps_picks.json as a refresh
+       path; both layers co-exist by design. -->
   <div id="ueps-section-mount">
+    <!-- __UEPS_SECTION_HTML_PLACEHOLDER__ -->
     <div style="padding:30px;text-align:center;color:#94a3b8;background:rgba(15,23,42,0.4);border-radius:8px;">
       <div style="font-size:14px;margin-bottom:8px;">Building track record &middot; n=0/100</div>
       <div style="font-size:12px;">First weekly value-screener run scheduled. Picks will populate here once the runner emits.</div>
