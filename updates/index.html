@@ -118,6 +118,29 @@
 
   <div class="container" id="updatesContainer">
 
+    <!-- Update: April 28, 2026 06:25 UTC — Goal #1 Integration Wave (PEAD + BOND + Risk + Freshness) -->
+    <div class="update-entry" style="--dot-color: #a78bfa;" data-tags="goal-1,integration,pead,bond,risk,hurst,kelly,freshness,ci,hedge-fund" data-category="trading" data-types="improvement,documentation">
+      <div class="update-date">Apr 28, 2026 &mdash; 06:25 UTC &mdash; <strong style="color:#a78bfa;">Goal #1 Integration Wave</strong>: PEAD + Bond Credit Spread + DSR Gate + Freshness Watchdog + Hurst/Hyro wiring</div>
+      <div class="update-badges">
+        <span class="badge badge-improvement">Integration Wave</span>
+        <span class="badge badge-feature">Risk Controls</span>
+        <span class="badge badge-documentation">Execution Logs</span>
+      </div>
+
+      <p style="color:#e0e0e0;font-size:0.92em;line-height:1.65">Shipped a full integration batch focused on hedge-fund-grade robustness and per-class observability. Added production-callable PEAD and bond credit-spread strategy paths behind opt-in gates, enforced DSR-aware trust promotion, wired non-crypto elite-floor overrides, and added daily asset-class freshness reporting artifacts in CI.</p>
+
+      <h4 style="color:#a78bfa;margin:16px 0 8px;font-size:0.95em">What landed in this wave</h4>
+      <ul style="color:#d1d5db;font-size:0.88em;line-height:1.65;margin:0;padding-left:20px">
+        <li><strong>PEAD wire-up:</strong> <code>vt_earnings_pead</code> in <code>alpha_engine/vt_baby_strategies.py</code> using real <code>data/earnings/*/latest.json</code> cache (<code>UEPS_ENABLE_PEAD=1</code>).</li>
+        <li><strong>Bond credit-spread strategy:</strong> <code>bond_credit_spread_mean_reversion</code> in <code>alpha_engine/bond_strategies.py</code> (<code>BOND_ENABLE_CREDIT_SPREAD=1</code>).</li>
+        <li><strong>Trust-tier promotion guard:</strong> block PROVEN stamp when <code>DSR&lt;0</code> in <code>audit_trail/stamp_pick_quality.py</code>.</li>
+        <li><strong>Freshness automation:</strong> <code>tools/generate_asset_class_freshness_report.py</code> + <code>.github/workflows/asset-class-freshness-watchdog.yml</code> (daily, warn-only).</li>
+        <li><strong>Risk overlays:</strong> Kelly 30d DD hard-halt + Hyro risk-sizer cap in <code>alpha_engine/kelly_position_sizer.py</code>; Hurst regime mismatch penalty in <code>audit_trail/quality_gates.py</code> (both opt-in).</li>
+      </ul>
+
+      <p style="color:#999;font-size:0.78em;margin:10px 0 0;border-top:1px solid #333;padding-top:8px;">Details: <a href="2026-04-28-integration-batch-execution-log.md" style="color:#a78bfa;">integration batch log</a> &middot; <a href="2026-04-28-pead-wireup-vt-baby.md" style="color:#a78bfa;">PEAD</a> &middot; <a href="2026-04-28-bond-credit-spread-wireup.md" style="color:#a78bfa;">Bond spread</a> &middot; <a href="2026-04-28-dsr-trust-promotion-gate.md" style="color:#a78bfa;">DSR gate</a> &middot; <a href="2026-04-28-asset-class-freshness-watchdog.md" style="color:#a78bfa;">freshness watchdog</a> &middot; <a href="2026-04-28-hurst-and-hyro-wiring.md" style="color:#a78bfa;">Hurst + Hyro</a>.</p>
+    </div>
+
     <!-- Update: April 28, 2026 01:13 UTC — Per-Asset-Class Performance Summary -->
     <div class="update-entry" style="--dot-color: #22c55e;" data-tags="performance,asset-class,audit,hedge-fund,resolver-bug,tier-2,equity,crypto,forex,commodity,etf,bond" data-category="trading" data-types="documentation,improvement">
       <div class="update-date">Apr 28, 2026 &mdash; 01:13 UTC &mdash; <strong style="color:#22c55e;">Per-Asset-Class Performance Summary</strong>: 4-day + full-window with hedge-fund tier verdict</div>

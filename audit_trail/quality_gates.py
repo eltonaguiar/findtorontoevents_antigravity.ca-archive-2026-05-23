@@ -4630,6 +4630,29 @@ def calculate_smart_score(pick: Dict[str, Any]) -> float:
     if _has_direction_conflict(pick):
         score -= 10
 
+    # 2026-04-28 (opt-in): Hurst-regime mismatch penalty.
+    # Penalize strategies that are regime-incompatible when a pick already
+    # carries a usable Hurst value from upstream feature enrichment.
+    if str(os.getenv("HURST_REGIME_PENALTY_ENABLED", "0")).strip().lower() in ("1", "true", "yes", "on"):
+        h_val = _float(pick.get("hurst_exponent", 0))
+        if h_val <= 0:
+            extra = pick.get("extra")
+            if isinstance(extra, dict):
+                h_val = _float(extra.get("hurst", 0))
+        if 0 < h_val < 1:
+            regime = "RANDOM_WALK"
+            if h_val > 0.55:
+                regime = "TRENDING"
+            elif h_val < 0.45:
+                regime = "MEAN_REVERTING"
+            try:
+                from tools.hurst_regime import strategy_regime_match
+                if not strategy_regime_match(str(strategy), regime):
+                    score -= 6
+            except Exception:
+                # Keep scorer robust if optional helper module is unavailable.
+                pass
+
     clamped = round(max(0.0, min(score, 100)), 1)
 
     # Drift-aware multiplier (post-hoc wrapper).

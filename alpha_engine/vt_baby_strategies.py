@@ -7,7 +7,10 @@ Each function matches the standard signature: (data, context=None) -> list[dict]
 
 from __future__ import annotations
 
+import json
+import os
 import sys
+from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Dict, Optional
 
@@ -17,7 +20,10 @@ _repo = Path(__file__).resolve().parent.parent
 if str(_repo) not in sys.path:
     sys.path.insert(0, str(_repo))
 
-from antigravity_strategies import _signal_to_dict
+try:
+    from antigravity_strategies import _signal_to_dict
+except ImportError:  # package import path
+    from alpha_engine.antigravity_strategies import _signal_to_dict
 
 
 def _lower_ohlcv(df: pd.DataFrame) -> pd.DataFrame:
@@ -336,6 +342,78 @@ def vt_sc13d_activist(data: dict, context: dict | None = None) -> list[dict]:
     return out
 
 
+def _load_recent_earnings_surprise(symbol: str, earnings_dir: Path, max_age_days: int = 7) -> Optional[float]:
+    """Read latest real earnings surprise from cache if recent enough."""
+    p = earnings_dir / symbol / "latest.json"
+    if not p.exists():
+        return None
+    try:
+        payload = json.loads(p.read_text(encoding="utf-8"))
+    except Exception:
+        return None
+    history = payload.get("history")
+    if not isinstance(history, list):
+        return None
+    today = datetime.now(timezone.utc).date()
+    for row in history:
+        if not isinstance(row, dict):
+            continue
+        surprise = row.get("surprise_pct")
+        date_s = row.get("date")
+        if surprise is None or not date_s:
+            continue
+        try:
+            earn_date = datetime.fromisoformat(str(date_s)).date()
+            val = float(surprise)
+        except Exception:
+            continue
+        age = (today - earn_date).days
+        if 1 <= age <= max_age_days:
+            return val
+    return None
+
+
+def vt_equity_earnings_drift_pead(data: dict, context: dict | None = None) -> list[dict]:
+    """PEAD adapter using real earnings cache; gated by UEPS_ENABLE_PEAD."""
+    if os.getenv("UEPS_ENABLE_PEAD", "0").strip().lower() not in ("1", "true", "yes", "on"):
+        return []
+    try:
+        from baby_strategies.equity_earnings_drift_pead import EquityEarningsDriftPEAD
+    except ImportError:
+        return []
+
+    repo_root = Path(__file__).resolve().parent.parent
+    earnings_dir = repo_root / "data" / "earnings"
+    if context and isinstance(context.get("earnings_dir"), (str, Path)):
+        earnings_dir = Path(context["earnings_dir"])
+    if not earnings_dir.exists():
+        return []
+
+    strat = EquityEarningsDriftPEAD()
+    out: list[dict] = []
+    for sym, raw in data.items():
+        if not isinstance(raw, pd.DataFrame) or len(raw) < 30:
+            continue
+        s = str(sym).upper()
+        if "=X" in s or "=F" in s or "-USD" in s or "USDT" in s:
+            continue
+        surprise = _load_recent_earnings_surprise(s, earnings_dir, max_age_days=7)
+        if surprise is None:
+            continue
+        df = _lower_ohlcv(raw)
+        try:
+            for sig in strat.generate_signals(df, symbol=s, earnings_surprise_pct=surprise):
+                d = _signal_to_dict(sig, "vt_earnings_pead", "equity")
+                if d:
+                    d["symbol"] = s
+                    d["source"] = "vt_baby"
+                    d.setdefault("extra", {})["surprise_pct"] = round(float(surprise), 3)
+                    out.append(d)
+        except Exception:
+            continue
+    return out
+
+
 VT_BABY_STRATEGIES: Dict[str, Any] = {
     "vt_adx_rsi2_etf": vt_adx_rsi2_etf,
     "vt_adx_rsi2_equity": vt_adx_rsi2_equity,
@@ -346,4 +424,5 @@ VT_BABY_STRATEGIES: Dict[str, Any] = {
     "vt_edgar_insider_cluster": vt_edgar_insider_cluster,
     "vt_sc13d_activist": vt_sc13d_activist,
     "vt_csv_edge_luxalgo_alts": vt_csv_edge_luxalgo_alts,
+    "vt_earnings_pead": vt_equity_earnings_drift_pead,
 }
