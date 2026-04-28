@@ -3807,6 +3807,27 @@ def main():
     except Exception as _inv_err:
         print(f"  [INVERSE_LOSER] Failed (non-fatal): {_inv_err}")
 
+    # 3b-MUT. DNA Mutation Engine: apply registered mutations to candidate picks.
+    #   Reads alpha_engine/data/dna_mutations.json (status="active") and emits
+    #   mutated variants alongside originals so they can be tracked independently
+    #   under their `mutated_strategy_name`. Pairs with mutation_lifecycle_runner
+    #   (PR #476) which evaluates emitted mutations and promotes/kills them.
+    #   Default OFF on first ship -- flip with MUTATION_ENGINE_ENABLED=1 once a
+    #   cycle of telemetry confirms picks emit cleanly. See PR feat/wire-mutation-engine.
+    if os.environ.get("MUTATION_ENGINE_ENABLED", "0") == "1":
+        try:
+            from dna_mutation_engine import apply_mutations_to_scanner
+
+            _pre_mut_count = len(active)
+            active = apply_mutations_to_scanner(active)
+            _added_mut = len(active) - _pre_mut_count
+            print(
+                f"  [MUTATION ENGINE] Applied mutations: {_added_mut} variant(s) "
+                f"added (pre={_pre_mut_count}, post={len(active)})"
+            )
+        except Exception as _mut_err:
+            print(f"  [MUTATION ENGINE] Skipped (non-fatal): {_mut_err}")
+
     # 3c2. OUTCOME RESOLVER: Resolve unresolved closed picks (pnl_pct=0/None)
     #   Runs once per hour (checks timestamp of last run). Fetches exit prices
     #   for picks that were tracked but never price-checked.
