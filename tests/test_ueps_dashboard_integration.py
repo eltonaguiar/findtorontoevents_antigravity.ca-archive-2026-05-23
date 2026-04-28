@@ -226,6 +226,32 @@ def test_template_has_ueps_marker_and_mount():
     assert "id=\"tab-ueps\"" in template
 
 
+def test_template_contains_strategy_history_dedup_helper():
+    """Guard against regressions where per-strategy history loses mirror dedup."""
+    template = (ROOT / "audit_dashboard" / "template.html").read_text(
+        encoding="utf-8", errors="replace"
+    )
+    assert "function dedupeStrategyHistoryTrades" in template
+    assert "const closed = dedupeStrategyHistoryTrades(D.picks?.recent_closed || [])" in template
+
+
+def test_template_uses_deduped_history_in_modal_filter():
+    """History modal should filter from deduped trades, not raw recent_closed."""
+    template = (ROOT / "audit_dashboard" / "template.html").read_text(
+        encoding="utf-8", errors="replace"
+    )
+    assert "let trades = dedupeStrategyHistoryTrades(D.picks?.recent_closed || []).filter(" in template
+
+
+def test_template_truncated_strategy_cells_preserve_title_tooltip():
+    """When strategy text is ellipsized, full raw strategy remains in title attr."""
+    template = (ROOT / "audit_dashboard" / "template.html").read_text(
+        encoding="utf-8", errors="replace"
+    )
+    assert "title=\"' + (p.strategy || '') + '\"" in template
+    assert "(p.strategy || '?').substring(0, 22)" in template
+
+
 def test_template_substitution_lands_in_mount_point(tmp_path, monkeypatch):
     """build_html() with one LTV pick: rendered ticker shows up inside
     the #ueps-section-mount div in the output index.html."""
@@ -323,3 +349,40 @@ def test_closed_long_term_value_picks_route_to_closed_subtab():
     assert ibm_idx > closed_panel_idx
     long_term_slice = out[long_term_panel_idx:closed_panel_idx]
     assert "IBM" not in long_term_slice
+
+
+def test_normalize_pick_drops_profile_forward_alias_for_polymarket():
+    """Polymarket profile-history forward_* fields must not be treated as
+    true forward-test stats in Active Picks columns."""
+    raw = {
+        "symbol": "BTCUSDT",
+        "strategy": "copy_pm_comtruise",
+        "direction": "LONG",
+        "entry_price": 100.0,
+        "take_profit": 110.0,
+        "stop_loss": 95.0,
+        "forward_wr": 100.0,
+        "forward_trades": 40,
+        "history_trades": 40,
+    }
+    pick = dg._normalize_pick(raw, "polymarket_signals")
+    assert pick["forward_wr"] is None
+    assert pick["forward_trades"] is None
+    # Profile history remains available for dedicated history columns/tooltips.
+    assert pick["history_trades"] == 40
+
+
+def test_normalize_pick_preserves_true_forward_fields_for_non_alias_sources():
+    raw = {
+        "symbol": "ETHUSDT",
+        "strategy": "ml_enhanced_ETHUSDT",
+        "direction": "LONG",
+        "entry_price": 100.0,
+        "take_profit": 110.0,
+        "stop_loss": 95.0,
+        "forward_wr": 53.0,
+        "forward_trades": 1478,
+    }
+    pick = dg._normalize_pick(raw, "alpha_engine")
+    assert pick["forward_wr"] == 53.0
+    assert pick["forward_trades"] == 1478

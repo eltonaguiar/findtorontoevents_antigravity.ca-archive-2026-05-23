@@ -3,6 +3,17 @@
 **Date**: 2026-04-12
 **Dashboard**: [findtorontoevents.ca/audit](https://findtorontoevents.ca/audit/)
 
+> **Update note (2026-04-28):** Some cohort stats in this guide have drifted as the
+> closed book changed. Two high-impact updates:
+> 1) Crypto confidence edge is currently stronger in `0.80-0.85`
+> (about `62.3% WR`, `PF ~4.97`, `n~122`) while `0.85-0.90` has drifted to a
+> thin-sample bucket (about `25% WR`, `PF ~0.01`, `n~4`).
+> 2) ETFs are no longer strict "avoid"; current cohort is about `55.6% WR`,
+> `PF ~1.22`, `n~81` (still below Tier-2 promotion thresholds from
+> `docs/PERFORMANCE_CHARTER.md`).
+> Treat the values below as a historical snapshot; verify against live `/audit`
+> tiles and `closed_picks.json` before sizing.
+
 ---
 
 ## TL;DR — The 3 Filters That Actually Matter
@@ -147,13 +158,13 @@ performance is weaker — proceed with caution.
 
 | Asset | Recommended filter | Expected WR | Expected PF | Key strategy |
 |---|---|---|---|---|
-| **Crypto** | High-grade | 63.4% | 3.24 | st_fear_greed_contrarian |
+| **Crypto** | High-grade (plus confidence 0.80-0.85 check) | 63.4% | 3.24 | st_fear_greed_contrarian |
 | **Stocks** | Trusted | 69.2% | ~2.0 | strong consensus, quality-minus-junk |
 | **Forex** | Trusted | 49.0% | ~1.5 | forex_rsi2_mean_reversion |
 | **Commodities** | All picks | 43.6% | 1.12 | futures_ema_stack_momentum |
 | **Bonds** | All picks (n=8, too small to filter) | 50.0% | 25.90* | futures_momentum |
 | **Futures** | Blocked (SL bug being fixed) | 6.3% | 0.13 | — |
-| **ETFs** | All picks (n=19, too small) | 42.1% | 0.28 | — |
+| **ETFs** | All picks (n~81, improving but still thin) | 55.6% | 1.22 | strategy-selective only |
 
 *Bonds PF 25.90 is driven by one +5% trade on 8 total trades — unreliable.
 
