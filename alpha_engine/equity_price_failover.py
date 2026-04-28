@@ -53,6 +53,7 @@ that have it installed still get the broadest coverage. Per CLAUDE.md
 """
 from __future__ import annotations
 
+import concurrent.futures
 import csv
 import io
 import json
@@ -162,6 +163,54 @@ def _normalize_ticker(ticker: str) -> str:
 # ---------------------------------------------------------------------------
 # Quote adapters — each returns {"price", "volume", "asof", "source"} | None
 # ---------------------------------------------------------------------------
+# Tickers with these exchange suffixes are non-US listings — the `.us`
+# Stooq snapshot endpoint will silently return wrong-ticker data (e.g.
+# `ASML.AS` -> `asml.as.us` resolves to a different security) so we must
+# detect and skip. Stooq DOES support some of these (`.HK`, `.L`, `.PA`,
+# `.AS`, `.DE`, `.MI`, `.MC`, `.WAR`, `.JP`, `.AX`, `.NZ`) but the EOD
+# coverage is patchy, so we conservatively skip rather than silently
+# return possibly-wrong data. US-listed tickers with internal dots
+# (`BRK.B`, `BRK.A`, `BF.B`) appear without an exchange code on Stooq —
+# the Stooq convention replaces the dot with a hyphen (`brk-b.us`) so
+# we normalize that explicitly.
+_NON_US_EXCHANGE_SUFFIXES = frozenset({
+    "AS", "L", "PA", "DE", "MI", "MC", "WAR", "JP", "AX", "NZ", "HK",
+    "TO", "V", "T", "ST", "OL", "HE", "BR", "VI", "LS", "AT", "IS",
+    "TA", "JK", "KS", "KQ", "SS", "SZ", "TW", "TWO", "BO", "NS", "SI",
+    "SR", "QA", "DU", "AB", "ME", "RG", "VL", "TL", "BK", "MX", "BA",
+    "SA", "SN", "CO", "F",
+})
+
+# US-listed tickers like BRK.B / BF.B that contain a dot use a hyphen on
+# Stooq (e.g. `brk-b.us`). Translate those before building the URL.
+_US_DOTTED_CLASS_SHARES = frozenset({"BRK.A", "BRK.B", "BF.B", "BF.A",
+                                       "RDS.A", "RDS.B"})
+
+
+def _stooq_symbol(ticker: str) -> Optional[str]:
+    """Map a normalized ticker to a Stooq symbol, or None if non-US.
+
+    Returns:
+        - "<ticker>.us" for plain US tickers (e.g. AAPL -> aapl.us)
+        - "brk-b.us" for known US class-share tickers
+        - None when the ticker has a non-US exchange suffix
+    """
+    t = _normalize_ticker(ticker)
+    if not t:
+        return None
+    if "." in t:
+        # Class-share US ticker (BRK.B etc.) → hyphenate
+        if t in _US_DOTTED_CLASS_SHARES:
+            return f"{t.replace('.', '-').lower()}.us"
+        # Otherwise this is an exchange-qualified symbol — check the suffix
+        suffix = t.rsplit(".", 1)[-1]
+        if suffix in _NON_US_EXCHANGE_SUFFIXES:
+            return None  # Stooq `.us` would silently mis-resolve this
+        # Unknown suffix: refuse to guess — skip rather than ship wrong prices
+        return None
+    return f"{t.lower()}.us"
+
+
 def _adapter_stooq_quote(ticker: str) -> Optional[dict]:
     """Stooq anonymous quote endpoint. Free, no key, no rate limit.
 
@@ -169,11 +218,19 @@ def _adapter_stooq_quote(ticker: str) -> Optional[dict]:
     Returns one CSV row with the latest EOD close (delayed during the
     session). The historical bulk CSV is captcha-gated — we only use the
     snapshot endpoint here.
+
+    Non-US tickers (anything with an exchange suffix like .AS, .HK, .L)
+    are skipped — Stooq's `.us` suffix would silently return wrong-ticker
+    data. See `_stooq_symbol` for the mapping rules.
     """
     t = _normalize_ticker(ticker)
     if not t:
         return None
-    sym = f"{t.lower()}.us"
+    sym = _stooq_symbol(t)
+    if sym is None:
+        # Non-US listing or unknown-suffix ticker — let the next adapter handle it
+        logger.debug("stooq: skipping %s (non-US or unknown exchange suffix)", t)
+        return None
     url = f"https://stooq.com/q/l/?s={urllib.parse.quote(sym)}&f=sd2t2ohlcv&h&e=csv"
     body = _HTTP_GET_TEXT(url)
     if not body:
@@ -436,14 +493,47 @@ def _adapter_finnhub_marketcap(ticker: str) -> Optional[float]:
 
 
 def _adapter_fmp_marketcap(ticker: str) -> Optional[float]:
-    """FMP /quote already reports marketCap in USD on the same payload."""
-    quote = _adapter_fmp_quote(ticker)
-    if quote and quote.get("_market_cap") is not None:
+    """FMP /quote already reports marketCap in USD on the same payload.
+
+    Cache strategy: FMP's /quote endpoint returns price + marketCap on the
+    same call. To avoid burning 2x of the 250/day FMP budget when both
+    `fetch_quote` and `fetch_market_cap` are called for the same ticker,
+    we route through `fetch_quote` (which uses the disk cache) and rely
+    on the side-channel marketcap cache that `fetch_quote` writes whenever
+    an adapter returns `_market_cap` piggyback. See `fetch_quote` below.
+    """
+    t = _normalize_ticker(ticker)
+    if not t:
+        return None
+    # First: check if a previous fetch_quote() call for this ticker already
+    # warmed the marketcap cache via piggyback. Bypasses HTTP entirely.
+    cached_mc = _cache_read(t, "marketcap")
+    if cached_mc and cached_mc.get("market_cap"):
         try:
-            mc = float(quote["_market_cap"])
-            return mc if mc > 0 else None
+            mc = float(cached_mc["market_cap"])
+            if mc > 0 and cached_mc.get("source") == "fmp_piggyback":
+                return mc
         except (ValueError, TypeError):
-            return None
+            pass
+    # No piggyback cached yet — call FMP via fetch_quote to populate both
+    # the quote cache AND (via side-channel) the marketcap cache.
+    if not (os.environ.get("FMP_API_KEY")):
+        return None
+    # Use fetch_quote so the disk cache short-circuits any duplicate FMP call
+    # made within the cache TTL. fetch_quote walks the chain in order and
+    # may not actually hit FMP if an earlier adapter (e.g. Stooq) succeeded
+    # — in that case the marketcap cache stays cold and we fall through.
+    fetch_quote(t, use_cache=True)
+    # Re-read the marketcap cache: fetch_quote writes it as a side-effect
+    # when an adapter returns _market_cap piggyback.
+    cached_mc = _cache_read(t, "marketcap")
+    if cached_mc and cached_mc.get("market_cap"):
+        try:
+            mc = float(cached_mc["market_cap"])
+            if mc > 0 and cached_mc.get("source") == "fmp_piggyback":
+                return mc
+        except (ValueError, TypeError):
+            pass
     return None
 
 
@@ -469,7 +559,32 @@ def _adapter_polygon_marketcap(ticker: str) -> Optional[float]:
         return None
 
 
-def _adapter_edgar_marketcap(ticker: str) -> Optional[float]:
+def _edgar_minimal_price(ticker: str) -> Optional[float]:
+    """Minimal price fetch for EDGAR market-cap multiplication.
+
+    Decoupled from the full quote chain so EDGAR's marketcap success
+    doesn't depend on all 7 quote sources — only on Stooq + Finnhub.
+    Per the cross-AI review: a recursive `fetch_quote` call here couples
+    EDGAR success to the full quote chain, which defeats the
+    "independent fallback" intent (if quotes fail across all 7, EDGAR
+    can't price-multiply and we lose the marketcap fallback we built it
+    for). Use a 2-step minimal chain instead.
+    """
+    for adapter in (_adapter_stooq_quote, _adapter_finnhub_quote):
+        try:
+            q = adapter(ticker)
+        except Exception:  # noqa: BLE001
+            continue
+        if q and q.get("price"):
+            try:
+                return float(q["price"])
+            except (ValueError, TypeError):
+                continue
+    return None
+
+
+def _adapter_edgar_marketcap(ticker: str,
+                              *, price: Optional[float] = None) -> Optional[float]:
     """SEC EDGAR-derived: shares_outstanding * latest price.
 
     No auth, no rate limit — but EDGAR shares figures are
@@ -480,6 +595,12 @@ def _adapter_edgar_marketcap(ticker: str) -> Optional[float]:
     Re-uses `alpha_engine.fundamentals_fetcher.FundamentalsFetcher` so we
     don't duplicate the polite-UA + CIK-mapping logic. Imported lazily
     so test sandboxes that don't ship EDGAR fixtures still pass.
+
+    Price decoupling: the optional `price` kwarg lets the caller pass a
+    known-good price (e.g. the one already obtained from `fetch_quote`)
+    so EDGAR doesn't recurse into the full quote chain. When `price` is
+    not provided, falls back to a minimal 2-source price fetch (Stooq +
+    Finnhub) to stay independent of the rest of the chain.
     """
     try:
         from alpha_engine.fundamentals_fetcher import FundamentalsFetcher  # noqa: PLC0415
@@ -494,12 +615,13 @@ def _adapter_edgar_marketcap(ticker: str) -> Optional[float]:
     shares = (rec.balance_sheet or {}).get("shares_outstanding")
     if not shares or float(shares) <= 0:
         return None
-    quote = fetch_quote(ticker)
-    if not quote:
+    if price is None:
+        price = _edgar_minimal_price(ticker)
+    if price is None or price <= 0:
         return None
     try:
-        return float(shares) * float(quote["price"])
-    except (ValueError, TypeError, KeyError):
+        return float(shares) * float(price)
+    except (ValueError, TypeError):
         return None
 
 
@@ -558,6 +680,21 @@ def fetch_quote(ticker: str, *, use_cache: bool = True) -> Optional[dict]:
             persisted = {k: v for k, v in result.items() if not k.startswith("_")}
             if use_cache:
                 _cache_write(t, "quote", persisted)
+                # Side-channel: when an adapter (currently only FMP) returns
+                # `_market_cap` piggyback, persist a separate marketcap cache
+                # entry so a later fetch_market_cap() call doesn't burn a 2nd
+                # HTTP request. See _adapter_fmp_marketcap for the consumer.
+                piggyback_mc = result.get("_market_cap")
+                if piggyback_mc is not None:
+                    try:
+                        mc_val = float(piggyback_mc)
+                        if mc_val > 0:
+                            _cache_write(t, "marketcap", {
+                                "market_cap": mc_val,
+                                "source": f"{result['source']}_piggyback",
+                            })
+                    except (ValueError, TypeError):
+                        pass
             logger.info("fetch_quote(%s) <- %s @ %s", t,
                         result["source"], result["price"])
             return persisted
@@ -566,7 +703,14 @@ def fetch_quote(ticker: str, *, use_cache: bool = True) -> Optional[dict]:
 
 
 def fetch_market_cap(ticker: str, *, use_cache: bool = True) -> Optional[float]:
-    """Return market cap (USD) for `ticker`, or None on total chain failure."""
+    """Return market cap (USD) for `ticker`, or None on total chain failure.
+
+    EDGAR adapter is special: it needs a current price to multiply by
+    shares-outstanding. To avoid recursing into the full quote chain
+    (which couples EDGAR's success to ALL quote sources), we pre-fetch
+    the price ONCE here and pass it as a kwarg. Other adapters take only
+    `ticker`.
+    """
     t = _normalize_ticker(ticker)
     if not t:
         return None
@@ -574,9 +718,20 @@ def fetch_market_cap(ticker: str, *, use_cache: bool = True) -> Optional[float]:
         cached = _cache_read(t, "marketcap")
         if cached and cached.get("market_cap"):
             return float(cached["market_cap"])
+    # Cache for the EDGAR price hint — avoid recomputing if multiple
+    # adapters need it. We only fetch on demand (inside the loop), so the
+    # cost is zero unless EDGAR is actually reached.
+    edgar_price_hint: Optional[float] = None
+    edgar_price_attempted = False
     for adapter in _MARKETCAP_CHAIN:
         try:
-            mc = adapter(t)
+            if adapter is _adapter_edgar_marketcap:
+                if not edgar_price_attempted:
+                    edgar_price_hint = _edgar_minimal_price(t)
+                    edgar_price_attempted = True
+                mc = adapter(t, price=edgar_price_hint)
+            else:
+                mc = adapter(t)
         except Exception as exc:  # noqa: BLE001
             logger.warning("%s marketcap adapter raised for %s: %s",
                            adapter.__name__, t, exc)
@@ -593,21 +748,134 @@ def fetch_market_cap(ticker: str, *, use_cache: bool = True) -> Optional[float]:
     return None
 
 
-def fetch_quotes_batch(tickers: list[str], *, use_cache: bool = True) -> dict[str, Optional[dict]]:
-    """Fetch quotes for a list of tickers. Sequential; cache absorbs duplicates.
+# ---------------------------------------------------------------------------
+# Batch fetching — parallel + per-run circuit breaker for GHA budget safety
+# ---------------------------------------------------------------------------
+# Default ThreadPoolExecutor worker count. Conservative — 8 keeps us well
+# under any single API's per-second rate limit even if all 50 tickers
+# happen to take the same path. Tunable via env for emergency throttle.
+_BATCH_MAX_WORKERS = int(os.environ.get("EQUITY_FAILOVER_MAX_WORKERS", 8))
+
+# Per-run failure budget: if this many tickers in a row return None from
+# every source, abort the rest of the batch. Prevents the 7-adapter ×
+# 50-ticker × 5-second worst case (~30 min) from blowing past GHA's
+# 25-min job budget when ALL upstreams are down. Tunable via env for
+# debugging; set to 0 to disable.
+_BATCH_FAILURE_BUDGET = int(os.environ.get("EQUITY_FAILOVER_FAILURE_BUDGET", 10))
+
+
+def _parallel_fetch(tickers: list[str],
+                    fetcher: Callable[[str], object],
+                    *,
+                    max_workers: Optional[int] = None,
+                    failure_budget: Optional[int] = None) -> dict[str, object]:
+    """Run `fetcher(ticker)` in parallel with a circuit breaker.
+
+    Submits tickers in windows of `max_workers` so the consecutive-failure
+    breaker can trip BEFORE every ticker is in flight. Without windowing,
+    submitting all 50 tickers up front would race the breaker check and
+    blow the GHA budget anyway.
+
+    Concurrency rationale: each fetch is I/O-bound (urllib HTTP). The GIL
+    is released during socket I/O so threading is the right primitive
+    here — no need for asyncio or processes. Stdlib only per project
+    constraint.
+    """
+    if not tickers:
+        return {}
+    workers = max_workers if max_workers is not None else _BATCH_MAX_WORKERS
+    workers = max(1, min(workers, len(tickers)))
+    budget = failure_budget if failure_budget is not None else _BATCH_FAILURE_BUDGET
+    results: dict[str, object] = {}
+    consecutive_failures = 0
+    with concurrent.futures.ThreadPoolExecutor(max_workers=workers) as ex:
+        # Process in windows of `workers` size. Each window is fully fanned out
+        # in parallel, then we wait for all results, update the breaker counter,
+        # and decide whether to start the next window. This caps the worst-case
+        # over-fetch at exactly one window past the breaker trip — far better
+        # than fanning out everything up front.
+        i = 0
+        while i < len(tickers):
+            window = tickers[i:i + workers]
+            futures: dict[concurrent.futures.Future, str] = {
+                ex.submit(fetcher, t): t for t in window
+            }
+            # Collect window results
+            window_results: dict[str, object] = {}
+            for fut in concurrent.futures.as_completed(futures):
+                t = futures[fut]
+                try:
+                    window_results[t] = fut.result()
+                except Exception as exc:  # noqa: BLE001
+                    logger.warning("parallel fetch raised for %s: %s", t, exc)
+                    window_results[t] = None
+            # Apply results in original order so the breaker counter is
+            # deterministic across runs.
+            window_aborted = False
+            for t in window:
+                results[t] = window_results.get(t)
+                if results[t] is None:
+                    consecutive_failures += 1
+                    if budget > 0 and consecutive_failures >= budget and not window_aborted:
+                        logger.error(
+                            "circuit-breaker tripped: %d consecutive failures "
+                            "(budget=%d) — aborting remaining tickers",
+                            consecutive_failures, budget,
+                        )
+                        window_aborted = True
+                else:
+                    consecutive_failures = 0
+            if window_aborted:
+                # Mark all remaining (unsubmitted) tickers as None and stop
+                for t in tickers[i + len(window):]:
+                    results[t] = None
+                break
+            i += len(window)
+    return results
+
+
+def fetch_quotes_batch(tickers: list[str], *,
+                       use_cache: bool = True,
+                       max_workers: Optional[int] = None,
+                       failure_budget: Optional[int] = None,
+                       ) -> dict[str, Optional[dict]]:
+    """Fetch quotes for a list of tickers in parallel.
+
+    Uses `concurrent.futures.ThreadPoolExecutor` (stdlib) to fan out the
+    50-ticker universe across `max_workers` threads. A consecutive-failure
+    circuit breaker aborts the run if `failure_budget` tickers in a row
+    return None — protects the GHA 25-min job budget when all upstreams
+    are down.
 
     Future: when FMP_API_KEY is set, swap to the FMP batch endpoint
     (https://financialmodelingprep.com/api/v3/quote/AAPL,MSFT,...) to cut
     250/day budget consumption. Out of scope for this PR — the dashboard's
     50-ticker baseline universe stays well under all per-source caps.
     """
-    return {t: fetch_quote(t, use_cache=use_cache) for t in tickers or []}
+    raw = _parallel_fetch(
+        tickers or [],
+        lambda t: fetch_quote(t, use_cache=use_cache),
+        max_workers=max_workers,
+        failure_budget=failure_budget,
+    )
+    # raw values are dict | None; cast for the typed return
+    return {t: (v if isinstance(v, dict) else None) for t, v in raw.items()}
 
 
 def fetch_market_caps_batch(tickers: list[str], *,
-                            use_cache: bool = True) -> dict[str, Optional[float]]:
-    """Bulk market-cap fetch. Sequential; cache absorbs duplicates."""
-    return {t: fetch_market_cap(t, use_cache=use_cache) for t in tickers or []}
+                            use_cache: bool = True,
+                            max_workers: Optional[int] = None,
+                            failure_budget: Optional[int] = None,
+                            ) -> dict[str, Optional[float]]:
+    """Bulk market-cap fetch in parallel with circuit breaker."""
+    raw = _parallel_fetch(
+        tickers or [],
+        lambda t: fetch_market_cap(t, use_cache=use_cache),
+        max_workers=max_workers,
+        failure_budget=failure_budget,
+    )
+    return {t: (float(v) if isinstance(v, (int, float)) and v else None)
+            for t, v in raw.items()}
 
 
 # ---------------------------------------------------------------------------
