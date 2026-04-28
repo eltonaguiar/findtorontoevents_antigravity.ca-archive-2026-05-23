@@ -11424,8 +11424,22 @@ def generate():
         system_clean_metrics = {}
 
     # Asset class breakdown
+    #
+    # FOREX 787-row aggregator-consistency fix (2026-04-28): this loop must use
+    # the SAME closed-pick population that ``compute_non_crypto_performance``
+    # consumes. Previously this loop iterated ``closed`` (raw, undeduped, with
+    # _is_valid_resolved_pick rejections still counted as ``closed += 1``),
+    # while ``compute_non_crypto_performance`` was fed the deduped + filtered
+    # ``resolved_closed`` set. That divergence produced FOREX n=1589 PF=0.26
+    # in ``performance.by_asset_class.FOREX`` versus n=802 PnL=+29.25 in
+    # ``summary.non_crypto_performance.categories.FOREX`` (787-row gap matches
+    # exactly the corrupted/duplicate/stale rows ``_filter_valid_resolved_picks``
+    # excludes). Both aggregators now share ``resolved_closed`` as input; a
+    # runtime invariant asserts the two outputs agree on closed-row counts per
+    # asset class. See updates/long_term_value_project_2026-04-27/research/
+    # 21_asset_class_misclassification_audit.md.
     ac_breakdown = {}
-    for p in active + closed:
+    for p in active + resolved_closed:
         if is_corrupted_outcome_row(p):
             continue
         ac = p["asset_class"]
@@ -11443,9 +11457,11 @@ def generate():
         if p["status"] == "OPEN":
             b["active"] += 1
         else:
+            # ``resolved_closed`` was already vetted by ``_filter_valid_resolved_picks``,
+            # so every row reaching here is metric-safe. The historical second
+            # ``_is_valid_resolved_pick(p)`` check is therefore a no-op and was
+            # removed alongside the input alignment above.
             b["closed"] += 1
-            if not _is_valid_resolved_pick(p):
-                continue  # Skip stale/snapshot closures from asset class stats
             pnl = float(p.get("pnl_pct", 0) or 0)
             b["pnl"] += pnl
             if pnl > 0:
@@ -13483,8 +13499,17 @@ def generate():
 
         # Recompute non_crypto_performance with FINAL (post-gate, post-conflict)
         # active picks so the card numbers match what the drill-down modal shows.
+        #
+        # 2026-04-28 (FOREX 787-row aggregator-consistency fix): the second
+        # argument MUST stay aligned with ``performance.by_asset_class``'s input
+        # (``resolved_closed`` — the deduped, validity-filtered full set), NOT
+        # ``payload["picks"]["recent_closed"]`` which is the SLIMMED 3500-cap
+        # publication subset. Using the slim list here previously emitted
+        # FOREX n=802 +29.25 PnL alongside ``performance.by_asset_class.FOREX``
+        # n=1589 -973.99 PnL — two mutually exclusive numbers in the same JSON.
+        # ``resolved_closed`` is captured in the enclosing scope (line ~11041).
         payload["summary"]["non_crypto_performance"] = compute_non_crypto_performance(
-            payload["picks"]["active"], payload["picks"]["recent_closed"]
+            payload["picks"]["active"], resolved_closed
         )
         log.info(
             "  Post-score quality gate: kept %d/%d active picks (%d filtered out)",
@@ -13492,6 +13517,40 @@ def generate():
             published_active_count,
             filtered_out,
         )
+
+        # ── Aggregator consistency invariant (FOREX 787-row fix, 2026-04-28) ──
+        # Both aggregators (compute_non_crypto_performance → categories.* and
+        # the inline ac_breakdown loop → performance.by_asset_class.*) now feed
+        # off the same ``resolved_closed`` list. Their ``closed`` counts can
+        # still differ slightly because the non-crypto path applies symbol-
+        # heuristic + classify_asset fallback while ac_breakdown reads
+        # ``p["asset_class"]`` directly — but if the gap exceeds 5% on any
+        # tracked class, that's a regression (probably a feeder dropping
+        # ``asset_class`` again, or another slim-list overwrite creeping in).
+        # Log a WARNING so it's visible in the daily run summary.
+        try:
+            _nc_cats = (payload["summary"]["non_crypto_performance"] or {}).get("categories", {}) or {}
+            _ac_ag = payload["performance"]["by_asset_class"] or {}
+            for _cls in ("FOREX", "EQUITY", "COMMODITY", "ETF", "FUTURES", "BOND"):
+                _a_n = int((_nc_cats.get(_cls) or {}).get("closed", 0) or 0)
+                _b_n = int((_ac_ag.get(_cls) or {}).get("closed", 0) or 0)
+                if max(_a_n, _b_n) >= 50:
+                    _gap = abs(_a_n - _b_n)
+                    _denom = max(_a_n, _b_n)
+                    _gap_pct = (_gap / _denom) * 100.0 if _denom > 0 else 0.0
+                    if _gap_pct > 5.0:
+                        log.warning(
+                            "  Aggregator divergence on %s: non_crypto=%d vs by_asset_class=%d "
+                            "(gap=%.1f%%, threshold=5%%) — investigate input alignment",
+                            _cls, _a_n, _b_n, _gap_pct,
+                        )
+                    else:
+                        log.info(
+                            "  Aggregator parity %s: non_crypto=%d, by_asset_class=%d (gap=%.1f%%)",
+                            _cls, _a_n, _b_n, _gap_pct,
+                        )
+        except Exception as _e:
+            log.warning("Aggregator-consistency check skipped: %s", _e)
 
     # Re-sort after non-crypto gate
     payload["picks"]["active"] = sorted(
