@@ -1,87 +1,66 @@
 {
-  "checked_at": "2026-04-28T07:08:43+00:00",
-  "active_picks_total": 17,
+  "checked_at": "2026-04-28T08:14:25Z",
   "edge_picks_found": [],
-  "blocked_picks_count": 12,
-  "non_matching_picks": [
-    {
-      "symbol": "BNBUSDT",
-      "direction": "LONG",
-      "source": "aggregated_picks",
-      "confidence": 0.67,
-      "reason": "no_edge_match"
-    },
-    {
-      "symbol": "SHIBUSDT",
-      "direction": "LONG",
-      "source": "super_signals",
-      "confidence": 0.81,
-      "reason": "no_edge_match"
-    },
-    {
-      "symbol": "SUIUSDT",
-      "direction": "LONG",
-      "source": "super_signals",
-      "confidence": 0.88,
-      "reason": "no_edge_match"
-    },
-    {
-      "symbol": "TIAUSDT",
-      "direction": "LONG",
-      "source": "super_signals",
-      "confidence": 0.76,
-      "reason": "no_edge_match"
-    },
-    {
-      "symbol": "RLUSDUSDT",
-      "direction": "LONG",
-      "source": "aggregated_picks",
-      "confidence": 0.67,
-      "reason": "no_edge_match"
-    }
-  ],
   "data_freshness": {
     "okx_picks.json": {
-      "last_modified": "2026-04-28T07:08:26+00:00",
-      "age_seconds": 17,
+      "last_modified": "2026-04-28T08:13:45Z",
+      "age_seconds": 40,
       "stale": false
     },
     "bybit_picks.json": {
-      "last_modified": "2026-04-28T07:08:26+00:00",
-      "age_seconds": 17,
+      "last_modified": "2026-04-28T08:13:45Z",
+      "age_seconds": 40,
       "stale": false
     },
     "bitget_picks.json": {
-      "last_modified": "2026-04-25T06:31:32+00:00",
-      "age_seconds": 261431,
+      "last_modified": "2026-04-25T06:31:32Z",
+      "age_seconds": 243773,
       "stale": true
     },
     "polymarket_picks.json": {
-      "last_modified": "2026-04-28T07:08:26+00:00",
-      "age_seconds": 17,
+      "last_modified": "2026-04-28T08:13:45Z",
+      "age_seconds": 40,
       "stale": false
     },
     "highscore_active_picks.json": {
-      "last_modified": "2026-04-28T07:08:26+00:00",
-      "age_seconds": 17,
+      "last_modified": "2026-04-28T08:13:45Z",
+      "age_seconds": 40,
       "stale": false
     },
     "polymarket_signals.json": {
-      "last_modified": "2026-04-28T07:08:25+00:00",
-      "age_seconds": 18,
+      "last_modified": "2026-04-28T08:13:44Z",
+      "age_seconds": 41,
       "stale": false
     },
     "kalshi_signals.json": {
-      "last_modified": "2026-04-28T07:08:25+00:00",
-      "age_seconds": 18,
+      "last_modified": "2026-04-28T08:13:44Z",
+      "age_seconds": 41,
       "stale": false
     },
     "prediction_market_whales.json": {
-      "last_modified": "2026-04-28T07:08:25+00:00",
-      "age_seconds": 18,
+      "last_modified": "2026-04-28T08:13:44Z",
+      "age_seconds": 41,
       "stale": false
     }
   },
+  "active_picks_scanned": 29,
+  "rejection_reasons": {
+    "confidence_danger_zone_gte_090": [
+      "BTCUSDT(polymarket_signals,conf=0.90)",
+      "NEARUSDT(super_signals,conf=0.99)",
+      "LTCUSDT(super_signals,conf=0.99)",
+      "LINKUSDT(super_signals,conf=0.99)",
+      "ALGOUSDT(super_signals,conf=0.911)",
+      "ADAUSDT(super_signals,conf=0.918)",
+      "GOOGL(alpha_engine,conf=0.95)"
+    ],
+    "blocked_source_alpha_engine_long": ["BNBUSDT", "DOGEUSDT", "AVAXUSDT", "SOLUSDT"],
+    "blocked_source_battleground": ["XRPUSDT", "ETHUSDT"],
+    "blocked_source_tsmom_strategy": ["ORCAUSDT", "ZBTUSDT", "LUNCUSDT", "PENGUUSDT", "PEPEUSDT"],
+    "no_fear_greed_strategy_active": true,
+    "no_claude_gainer_st_long_active": true,
+    "no_dna_winner_short_active": true
+  },
   "recommendation": "WAIT",
-  "notes": "0 edge picks found. 12 picks blocked (8 alpha_engine/battleground/tsmom/prediction_market, 4 confidence>=0.90). No fear_greed+Tier-A, no claude_gainer_st LONG, no dna_winner SHORT in active. bitget_picks.json stale (72.6h). All other pipeline files fresh (<30s)."
+  "notes": "0 Tier A (fear_greed) and 0 Tier B (claude_gainer_st/dna_winner) picks found. All 29 active picks rejected: 7 in confidence danger zone >=0.90, 4 from blocked alpha_engine LONG, 2 from battleground, 5 from tsmom_strategy, remainder no edge match. Pipeline mostly fresh except bitget_picks.json (~67.7h stale)."
 }
