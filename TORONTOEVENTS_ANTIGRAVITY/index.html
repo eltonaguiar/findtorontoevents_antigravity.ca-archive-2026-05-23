@@ -1,4 +1,34 @@
 <!-- CACHE:1770272741.9578552 -->
+<!--
+  CANONICAL HOMEPAGE — DO NOT REPLACE WITH NEXT.JS BUILD OUTPUT.
+
+  This file IS the live findtorontoevents.ca / tdotevent.ca / torontoevent.net
+  homepage. ~4,845 lines of hand-coded HTML containing:
+    - Mega-menu (Movies / System Issues / Stock Ideas / Other Stuff /
+      Mental Health / Connect / Accessibility / Earn / Sign In)
+    - "What's New" announcement panel
+    - Hero category tiles
+    - Custom filter controls
+    - The applyThumbnails() imperative injector (loops [class*="glass-panel"]
+      cards after React renders, prepends <img class="card-thumbnail"> from
+      window.__RAW_EVENTS__)
+    - Color-coded card-thumbnail CSS
+
+  The Next.js app at eltonaguiar/TORONTOEVENTS_ANTIGRAVITY only builds the
+  event-grid widget loaded via /_next/static/chunks/*.js — it does NOT
+  contain the nav, hero tiles, filter controls, or thumbnail injector.
+
+  WORKFLOW for editing the live site:
+    1. Edit this file in the antigravity monorepo
+    2. FTP-upload to /findtorontoevents.ca/index.html on ftps2.50webs.com
+       (mirrors: /tdotevent.ca/index.html on same host; GoDaddy for .net)
+    3. Verify with playwright: 5/6 PASS = good
+       (the 6th fail is unrelated googleads 400 noise)
+
+  Past incident: 2026-04-27 the Next.js build's stripped shell was deployed
+  over this file; the entire mega-menu + "Other Stuff" section was lost.
+  Recovery + lessons: updates/2026-04-27-findtorontoevents-thumbnail-restore-session.md
+-->
 <!DOCTYPE html>
 <html lang="en">
 
@@ -4348,6 +4378,9 @@
 <!-- OTHER STUFF POPUP MENU - Dynamic creation (immune to React hydration) -->
 <script>
 (function() {
+  // #region agent log
+  fetch('http://127.0.0.1:7838/ingest/cbcf5ebc-6da5-4c41-9395-1ff7608baae2',{method:'POST',headers:{'Content-Type':'application/json','X-Debug-Session-Id':'38211e'},body:JSON.stringify({sessionId:'38211e',runId:'pre-fix-1',hypothesisId:'H1',location:'TORONTOEVENTS_ANTIGRAVITY/index.html:4350',message:'OtherStuff script init',data:{readyState:document.readyState},timestamp:Date.now()})}).catch(()=>{});
+  // #endregion
   var POPUP_HTML = '<div class="otherstuff-popup-header">'
     + '<div class="otherstuff-header-left">'
     + '<h3>\u{1F324}\uFE0F Other Stuff</h3>'
@@ -4616,6 +4649,9 @@
     pp.className = 'otherstuff-popup';
     pp.innerHTML = POPUP_HTML;
     document.body.appendChild(pp);
+    // #region agent log
+    fetch('http://127.0.0.1:7838/ingest/cbcf5ebc-6da5-4c41-9395-1ff7608baae2',{method:'POST',headers:{'Content-Type':'application/json','X-Debug-Session-Id':'38211e'},body:JSON.stringify({sessionId:'38211e',runId:'pre-fix-1',hypothesisId:'H2',location:'TORONTOEVENTS_ANTIGRAVITY/index.html:4619',message:'ensurePopup created nodes',data:{overlayExists:!!document.getElementById('otherstuff-overlay'),popupExists:!!document.getElementById('otherstuff-popup')},timestamp:Date.now()})}).catch(()=>{});
+    // #endregion
   }
 
   window.openOtherStuffMenu = function() {
@@ -4625,6 +4661,9 @@
       var pp = document.getElementById('otherstuff-popup');
       if (ov) ov.classList.add('open');
       if (pp) pp.classList.add('open');
+      // #region agent log
+      fetch('http://127.0.0.1:7838/ingest/cbcf5ebc-6da5-4c41-9395-1ff7608baae2',{method:'POST',headers:{'Content-Type':'application/json','X-Debug-Session-Id':'38211e'},body:JSON.stringify({sessionId:'38211e',runId:'pre-fix-1',hypothesisId:'H3',location:'TORONTOEVENTS_ANTIGRAVITY/index.html:4630',message:'openOtherStuffMenu invoked',data:{overlayOpen:!!(ov&&ov.classList.contains('open')),popupOpen:!!(pp&&pp.classList.contains('open')),popupChildCount:pp?pp.querySelectorAll('.otherstuff-item').length:0},timestamp:Date.now()})}).catch(()=>{});
+      // #endregion
     } catch (err) {
       console.warn('[OtherStuff] openOtherStuffMenu error:', err);
     }
@@ -4679,6 +4718,9 @@
     if (promoCard) {
       e.preventDefault();
       e.stopPropagation();
+      // #region agent log
+      fetch('http://127.0.0.1:7838/ingest/cbcf5ebc-6da5-4c41-9395-1ff7608baae2',{method:'POST',headers:{'Content-Type':'application/json','X-Debug-Session-Id':'38211e'},body:JSON.stringify({sessionId:'38211e',runId:'pre-fix-1',hypothesisId:'H4',location:'TORONTOEVENTS_ANTIGRAVITY/index.html:4685',message:'promo card click captured',data:{hasPromoCard:true,targetTag:target&&target.tagName?target.tagName:null},timestamp:Date.now()})}).catch(()=>{});
+      // #endregion
       openOtherStuffMenu();
       return;
     }
@@ -4757,6 +4799,9 @@
   // Create popup immediately and also on delays to survive React hydration
   ensurePopup(); restoreSectionStates();
   [500, 2000, 5000, 8000].forEach(function(d) { setTimeout(function(){ ensurePopup(); restoreSectionStates(); }, d); });
+  // #region agent log
+  fetch('http://127.0.0.1:7838/ingest/cbcf5ebc-6da5-4c41-9395-1ff7608baae2',{method:'POST',headers:{'Content-Type':'application/json','X-Debug-Session-Id':'38211e'},body:JSON.stringify({sessionId:'38211e',runId:'pre-fix-1',hypothesisId:'H5',location:'TORONTOEVENTS_ANTIGRAVITY/index.html:4762',message:'post-init menu snapshot',data:{promoCards:document.querySelectorAll('.otherstuff-promo .promo-banner').length,quickNavButtons:document.querySelectorAll('[title="Quick Navigation"]').length},timestamp:Date.now()})}).catch(()=>{});
+  // #endregion
 })();
 </script>
 
