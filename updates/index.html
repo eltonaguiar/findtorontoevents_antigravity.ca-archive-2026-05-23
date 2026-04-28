@@ -118,6 +118,45 @@
 
   <div class="container" id="updatesContainer">
 
+    <!-- Update: April 28, 2026 01:13 UTC — Per-Asset-Class Performance Summary -->
+    <div class="update-entry" style="--dot-color: #22c55e;" data-tags="performance,asset-class,audit,hedge-fund,resolver-bug,tier-2,equity,crypto,forex,commodity,etf,bond" data-category="trading" data-types="documentation,improvement">
+      <div class="update-date">Apr 28, 2026 &mdash; 01:13 UTC &mdash; <strong style="color:#22c55e;">Per-Asset-Class Performance Summary</strong>: 4-day + full-window with hedge-fund tier verdict</div>
+      <div class="update-badges">
+        <span class="badge badge-documentation">Canonical Recompute (n=3,500)</span>
+        <span class="badge badge-improvement">5-Peer Reconciled</span>
+        <span class="badge badge-feature">Top-5 ROI Action List</span>
+      </div>
+
+      <p style="color:#e0e0e0;font-size:0.92em;line-height:1.65">Five independent agent recomputes converge on these per-class numbers (payload <code>generated_at=2026-04-28T00:09:18Z</code>, n=3,500 closed picks). <strong>EQUITY is the only investable class</strong> at Tier 2 (PF 1.385, 9.1% noise, +232% sum). <strong>CRYPTO has real edge</strong> (PF 1.140) but unsurvivable MaxDD 140%. <strong>FOREX and COMMODITY cannot be evaluated</strong> until <code>alpha_engine/outcome_resolver.py</code> is fixed (63-67% of their wins are sub-bp resolver flicker).</p>
+
+      <h4 style="color:#22c55e;margin:16px 0 8px;font-size:0.95em">Hedge-Fund Tier Verdict (Full Window)</h4>
+      <table style="width:100%;border-collapse:collapse;color:#d1d5db;font-size:0.85em">
+        <thead><tr style="border-bottom:1px solid #333"><th style="text-align:left;padding:6px">Class</th><th style="text-align:right;padding:6px">n</th><th style="text-align:right;padding:6px">WR%</th><th style="text-align:right;padding:6px">PF</th><th style="text-align:right;padding:6px">Sum%</th><th style="text-align:right;padding:6px">MaxDD%</th><th style="text-align:right;padding:6px">Noise%</th><th style="text-align:left;padding:6px">Verdict</th></tr></thead>
+        <tbody>
+          <tr><td style="padding:6px"><strong style="color:#22c55e">EQUITY</strong></td><td style="text-align:right;padding:6px">381</td><td style="text-align:right;padding:6px">51.97</td><td style="text-align:right;padding:6px"><strong>1.385</strong></td><td style="text-align:right;padding:6px;color:#22c55e">+232.13</td><td style="text-align:right;padding:6px">70.95</td><td style="text-align:right;padding:6px">9.1</td><td style="padding:6px;color:#22c55e">Tier 2 &mdash; the franchise</td></tr>
+          <tr><td style="padding:6px"><strong style="color:#f59e0b">CRYPTO</strong></td><td style="text-align:right;padding:6px">1,598</td><td style="text-align:right;padding:6px">42.12</td><td style="text-align:right;padding:6px">1.140</td><td style="text-align:right;padding:6px;color:#22c55e">+161.41</td><td style="text-align:right;padding:6px;color:#ef4444"><strong>140.22</strong></td><td style="text-align:right;padding:6px">1.2</td><td style="padding:6px;color:#f59e0b">Edge real, MDD untenable</td></tr>
+          <tr><td style="padding:6px"><strong style="color:#06b6d4">ETF</strong></td><td style="text-align:right;padding:6px">83</td><td style="text-align:right;padding:6px">54.22</td><td style="text-align:right;padding:6px">1.220</td><td style="text-align:right;padding:6px;color:#22c55e">+20.25</td><td style="text-align:right;padding:6px">45.04</td><td style="text-align:right;padding:6px">6.7</td><td style="padding:6px;color:#06b6d4">Tier 3 borderline (n&lt;100)</td></tr>
+          <tr><td style="padding:6px"><strong style="color:#ef4444">FOREX</strong></td><td style="text-align:right;padding:6px">794</td><td style="text-align:right;padding:6px">50.38</td><td style="text-align:right;padding:6px">1.349</td><td style="text-align:right;padding:6px">+29.63</td><td style="text-align:right;padding:6px">40.97</td><td style="text-align:right;padding:6px;color:#ef4444"><strong>63.2</strong></td><td style="padding:6px;color:#ef4444">Cannot evaluate (resolver bug)</td></tr>
+          <tr><td style="padding:6px"><strong style="color:#ef4444">COMMODITY</strong></td><td style="text-align:right;padding:6px">622</td><td style="text-align:right;padding:6px">42.60</td><td style="text-align:right;padding:6px">0.896</td><td style="text-align:right;padding:6px;color:#ef4444">&minus;9.82</td><td style="text-align:right;padding:6px">25.88</td><td style="text-align:right;padding:6px;color:#ef4444"><strong>66.8</strong></td><td style="padding:6px;color:#ef4444">Cannot evaluate (resolver bug)</td></tr>
+          <tr><td style="padding:6px"><strong style="color:#999">BOND</strong></td><td style="text-align:right;padding:6px">17</td><td style="text-align:right;padding:6px">47.06</td><td style="text-align:right;padding:6px">1.601</td><td style="text-align:right;padding:6px">+2.84</td><td style="text-align:right;padding:6px">3.06</td><td style="text-align:right;padding:6px">12.5</td><td style="padding:6px;color:#999">Insufficient data (n&lt;50)</td></tr>
+        </tbody>
+      </table>
+
+      <h4 style="color:#f59e0b;margin:16px 0 8px;font-size:0.95em">Last 4 Days (Apr 24&ndash;27, entry-time-populated cohort)</h4>
+      <p style="color:#d1d5db;font-size:0.88em;line-height:1.65"><strong>CRYPTO bleeding recently:</strong> PF 0.907 on n=710 (vs 1.140 full-window). PR #461 retirements (4 strategies + 9 poison symbols + SHORT-disable) should reverse this once merged. <strong>EQUITY 4-day anomaly:</strong> 0% WR on n=3 in last 4 days &mdash; consistent with <code>goldmine_stocks</code> zombie blowup hypothesis (n=13, 0% WR, &minus;53% sum). Investigate before next sizing decision.</p>
+
+      <h4 style="color:#06b6d4;margin:16px 0 8px;font-size:0.95em">Top-5 Highest-ROI Actions (next 14 days)</h4>
+      <ol style="color:#d1d5db;font-size:0.88em;line-height:1.65;margin:0;padding-left:20px">
+        <li><strong style="color:#ef4444">P0 &mdash; Resolver fix</strong> (<code>alpha_engine/outcome_resolver.py:97</code> + <code>:384-405</code>). Unblocks FOREX/COMMODITY verdicts; re-resolve ~1,860 historical picks.</li>
+        <li><strong style="color:#ef4444">P0 &mdash; Merge PR #461</strong> (clean re-extraction). 4 CRYPTO retirements + 9 poison-symbol gate. Tests pass. Squash-merge recommended (2 bot commits leaked via rebase).</li>
+        <li><strong style="color:#f59e0b">P1 &mdash; EQUITY zombie kills</strong> (<code>goldmine_stocks</code>, <code>fast_stocks_competition</code>, <code>Classic Momentum</code>) + drop <code>JNJ</code>. Projects PF 1.385 &rarr; ~1.55 (Tier 1 reach).</li>
+        <li><strong style="color:#f59e0b">P1 &mdash; Vol-targeting layer</strong> (<code>alpha_engine/vol_target.py</code>). Single biggest MDD lever: CRYPTO 140% &rarr; ~25% projected.</li>
+        <li><strong style="color:#f59e0b">P1 &mdash; CI freshness assertion</strong> (<code>tools/assert_model_freshness.py</code>). Fails CI when any model artifact's <code>trained_at</code> &gt; 7d. Prevents the next 12-day silent regression.</li>
+      </ol>
+
+      <p style="color:#999;font-size:0.78em;margin:10px 0 0;border-top:1px solid #333;padding-top:8px;">Full report: <a href="2026-04-28-per-asset-class-performance-summary.md" style="color:#06b6d4;">2026-04-28-per-asset-class-performance-summary.md</a> &middot; Sources: <code>reports/asset_class_independent_recompute_2026_04_27.md</code>, <code>reports/canonical_recompute_corrections_2026_04_28.md</code>, <code>reports/hedge_fund_performance_review_detailed_2026_04_27.md</code>, <code>reports/action_B_resolver_2026_04_27.md</code>. Reproducer: <code>node tools/_canonical_recompute_2026_04_28.js</code>. Already shipped on main: HC v4.4 thresholds, ml_gatekeeper persistence, auto_tuner module-path fix, self_improvement.py removal (commit <code>1cd5e6fd5a</code>).</p>
+    </div>
+
     <!-- Update: April 27, 2026 04:18 UTC — Audit Dashboard RCA + Multi-Agent Investigation -->
     <div class="update-entry" style="--dot-color: #f59e0b;" data-tags="audit-dashboard,rca,multi-agent,playwright,grok-4,ftp-deploy,infinity-bug,hf-stats,workflow-resilience,fix" data-category="tools" data-types="fix,documentation">
       <div class="update-date">Apr 27, 2026 &mdash; 04:18 UTC &mdash; <strong style="color:#f59e0b;">Audit Dashboard Outage RCA</strong>: Multi-Agent Investigation + Grok-4 Second Opinion</div>

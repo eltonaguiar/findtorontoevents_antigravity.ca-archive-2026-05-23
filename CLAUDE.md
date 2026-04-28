@@ -1,5 +1,34 @@
 # FindTorontoEvents Antigravity — Project Instructions
 
+## MAJOR GOALS (north star — every PR should advance one of these)
+
+The repo serves three intertwined goals. Order is by priority, not by domain weight.
+
+### Goal #1 — Phenomenal performance across ALL asset classes on `findtorontoevents.ca/audit`
+
+- **Surface:** the audit dashboard. The MAJOR GOAL banner in `audit_dashboard/template.html` (lines ~808-820) is the canonical reminder for every agent + human reviewer touching `/audit`.
+- **Definition of "phenomenal":** institutional/hedge-fund-grade per `reports/hedge_fund_performance_review_*.md` tier table. Tier 2 minimum (PF>1.5 / WR>50 / MDD<20) for any class we size up; Tier 1 (Renaissance: PF>2 / WR>55 / MDD<10) is the long-run target.
+- **Strategy:** find edge across ALL asset classes, but **prioritize where the edge is best worth the risk**. Today: EQUITY (Tier 2 candidate, PF 1.385) and CRYPTO (edge real PF 1.140, MDD lethal — fixable with vol-targeting per `reports/deep_dive_crypto_mdd_reduction_2026_04_28.md`). FOREX/COMMODITY are blocked on the resolver fix.
+- **Deep-dive process:** when a class is doing extremely badly (PF<1, sub-30% real WR after noise filter, or MDD>2× peak-to-trough vs cumulative-peak), spawn a deep-dive subagent that produces `reports/deep_dive_<class>_*.md` with: per-source autopsy, external-replication options (DBMF/KMLM/MyFXBook/Hyperliquid HLP/QMOM/PIMCO BOND/etc.), 30/60/90 day rescue plan, risk register, acceptance criteria.
+- **Document proven edge** under the audit page. New `<div class="update-entry">` cards on `updates/index.html` cite the exact `reports/` source + reproducer command. Do not promote a class to "proven" without n>=100 clean (post-noise-filter) trades.
+- **Today's gating fix:** `alpha_engine/outcome_resolver.py:97` (`PNL_WIN_THRESHOLD=0.00001` = 0.1bp, never asset-class-gated) + `:384-405` (live yfinance close on every run). FOREX/COMMODITY noise share is 63-67% until this lands. See `reports/action_B_resolver_2026_04_27.md`.
+
+### Goal #2 — Solid sports betting picks with proven performance across all sports
+
+- **Surface:** `findtorontoevents.ca` sports endpoints (live monitor + sports tab).
+- **Definition of "proven":** ≥4-week live track record, sport-specific tier-vs-ROI matrix beats break-even after vig + slippage, CLV (closing-line value) trend non-negative.
+- **Status (Apr 27):** post-13-PR autonomous round, pipeline is green: 6/6 pytest smoke + 20/20 Playwright across 4 device profiles. NBA STRONG TAKE +164% vs NHL STRONG TAKE −100% (n=3 each) → sport-specific gates are the right tuning axis.
+- **Process:** every sports PR ships through `.github/workflows/sports-smoke-and-e2e.yml`. After merge, run `tools/deploy_sports_files.sh` (50webs has no shell). Roadmap: `updates/2026-04-26-sports-next-steps.md`.
+
+### Goal #3 — Solid events listing on `findtorontoevents.ca`
+
+- **Surface:** the homepage events grid + `/next/_next/` SSG bundle.
+- **Definition of "solid":** zero stale/cancelled events on the page; high primary-scraper coverage; event-gap scanner finds <Y missing events per week.
+- **Status:** Apr 23 dating-scraper PR merged; Apr 25 `scan_event_gaps.py` shipped; Apr 27 cancelled-event filter active.
+- **Process:** events scraped via `*_scraper.py` modules; data flows through `events.json` → frontend. Quality issues triaged via `updates/<date>-event-data-quality-audit.md`.
+
+**Daily focus rule:** at the start of a session, name the goal (#1/#2/#3) you're prioritizing. A goal-mismatched PR is rejected unless it's a P0 fix that protects production.
+
 ## Peer Coordination (MANDATORY)
 
 Multiple Claude Code instances work on this repo simultaneously. You MUST coordinate.
