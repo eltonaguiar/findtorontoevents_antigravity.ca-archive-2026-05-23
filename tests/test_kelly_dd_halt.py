@@ -101,6 +101,31 @@ def test_hyro_overlay_falls_back_to_legacy_size_on_import_failure(monkeypatch):
     assert "hyro_reject_reasons" not in p
 
 
+def test_hyro_overlay_falls_back_to_legacy_size_on_runtime_exception(monkeypatch):
+    """Bug 2 regression: runtime errors inside size_pick must not propagate.
+
+    On exception, _apply_hyro_risk_sizer must return the legacy sized_usd
+    without mutating the pick (no hyro_size_usd, no hyro_reject_reasons).
+    """
+    monkeypatch.setenv("HYRO_RISK_SIZER_ENABLED", "1")
+
+    import tools.hyrotrader_risk_sizer as risk_mod
+
+    def _boom(*args, **kwargs):
+        raise RuntimeError("simulated")
+
+    monkeypatch.setattr(risk_mod, "size_pick", _boom)
+
+    p = _pick(0.10)
+    p["direction"] = "LONG"
+    p["risk_reward"] = 2.5
+    size = compute_position_size(p, _stats(), active_picks=[], portfolio_value=10000)
+
+    assert size > 0
+    assert "hyro_size_usd" not in p
+    assert "hyro_reject_reasons" not in p
+
+
 def test_invalid_kelly_dd_halt_max_env_falls_back_to_default(monkeypatch):
     """Garbage `KELLY_DD_HALT_MAX` (e.g. 'abc') must not crash sizing — the
     parser falls back to the documented default (0.30) and a 35% drawdown
@@ -142,4 +167,3 @@ def test_negative_kelly_dd_halt_max_env_clamps_safely(monkeypatch):
     size = compute_position_size(p, _stats(), active_picks=[], portfolio_value=10000)
     assert size == 0.0
     assert p.get("dd_halt_triggered") is True
-
