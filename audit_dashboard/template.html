@@ -1040,6 +1040,7 @@ a:hover { text-decoration: underline; }
   <button class="tab-btn tab-btn-active-gold" data-tab="active" id="btn-jump-active" title="View Active Picks - your live positions">&#x2B50; Active Picks</button>
   <button class="tab-btn" data-tab="verifiedalpha" style="color:#22d3ee;background:linear-gradient(135deg,rgba(34,211,238,0.16),rgba(14,165,233,0.08));border:1px solid rgba(34,211,238,0.3);border-radius:6px;font-weight:700">Verified Alpha</button>
   <button class="tab-btn" data-tab="smartpicks" style="color:#f59e0b;background:linear-gradient(135deg,rgba(245,158,11,0.15),rgba(239,68,68,0.08));border:1px solid rgba(245,158,11,0.3);border-radius:6px;font-weight:700" title="AI-curated high-conviction picks. Our ML pipeline scores each signal across 5 dimensions (ML model, forward WR, confidence calibration, regime alignment, trust scoring) and only surfaces picks that have historically led to profitable trades. Hover the ? icon inside for full details.">&#x1F9E0; Smart Picks</button>
+  <button class="tab-btn" data-tab="ueps" style="color:#a78bfa;background:linear-gradient(135deg,rgba(167,139,250,0.16),rgba(124,58,237,0.08));border:1px solid rgba(167,139,250,0.3);border-radius:6px;font-weight:700" title="US Equity Picks (UEPS) — long-term value (1y-3y+) and swing (1w-1m) US equity picks via Magic Formula × Piotroski × Acquirer's Multiple × SafetyGate composite. Building track record (n=0/100) — first weekly run scheduled.">&#x1F4C8; US Equity Picks</button>
   <!-- BTC Audit tab removed v101 — not providing value, cluttering UI -->
   <button class="tab-btn" data-tab="closed">Closed Picks</button>
   <a href="portfolio_history.html" class="tab-btn" style="text-decoration:none;color:#a78bfa;display:inline-flex;align-items:center;gap:4px;background:linear-gradient(135deg,rgba(167,139,250,0.15),rgba(167,139,250,0.08));border:1px solid rgba(167,139,250,0.3);border-radius:6px;" title="Portfolios &amp; Funds - 30 simulated portfolios, strategy funds, forward-test tracking">Portfolios</a>
@@ -1609,6 +1610,82 @@ a:hover { text-decoration: underline; }
   </div>
 </div>
 <div id="tab-mlhealth" class="tab-content"></div>
+<!-- ──────────────────────────────────────────────────────────────────────
+     UEPS — US Equity Prediction System (long-term value + swing) tab
+     Added 2026-04-28 alongside the UEPS module build (commit 1c95eec9f0).
+     Picks emit weekly via .github/workflows/value_screener_weekly.yml.
+     Mount point #ueps-section-mount populated by audit_dashboard/ueps_section_renderer.py
+     reading alpha_engine/data/active_picks.json (long_term_value + swing pick types).
+     ────────────────────────────────────────────────────────────────────── -->
+<div id="tab-ueps" class="tab-content">
+  <div style="margin:12px 0 18px;padding:14px 18px;background:rgba(167,139,250,0.08);border:1px solid rgba(167,139,250,0.3);border-radius:10px;">
+    <div style="display:flex;align-items:center;gap:10px;margin-bottom:6px;">
+      <span style="font-size:18px">&#x1F4C8;</span>
+      <strong style="color:#a78bfa;font-size:15px">US Equity Picks (UEPS)</strong>
+      <span style="margin-left:auto;font-size:11px;color:#94a3b8;background:rgba(15,23,42,0.6);padding:3px 8px;border-radius:4px;">
+        Building track record &middot; <span id="ueps-n-count">n=0</span>/100
+      </span>
+    </div>
+    <div style="font-size:12px;color:#cbd5e1;line-height:1.6">
+      Long-term value (1y&ndash;3y+) and swing (1w&ndash;1m) US equity picks. Composite scoring per <code style="background:rgba(15,23,42,0.6);padding:1px 4px;border-radius:3px;color:#a78bfa">findings/SYNTHESIS.md &sect;3</code>:
+      <code style="background:rgba(15,23,42,0.6);padding:1px 4px;border-radius:3px;color:#a78bfa">0.55 &times; ValueComposite + 0.45 &times; QualityComposite &times; SafetyGate</code>
+      where ValueComposite blends Magic Formula + Acquirer's Multiple + FCF Yield, and SafetyGate requires Altman Z'' &ge; 1.10 AND Beneish M &le; -1.78.
+      <br>
+      Tier classification deferred until n&ge;100 closed picks per <code style="background:rgba(15,23,42,0.6);padding:1px 4px;border-radius:3px;color:#a78bfa">docs/PERFORMANCE_CHARTER.md &sect;10</code>.
+      Resolver (long-term) never closes on price drawdown alone &mdash; thesis-break + IV-attainment + horizon expiry only.
+    </div>
+  </div>
+
+  <!-- Sub-tabs: Long-Term Value / Swing / Closed -->
+  <div class="ueps-subtabs" style="display:flex;gap:8px;margin-bottom:14px;border-bottom:1px solid rgba(71,85,105,0.4);">
+    <button class="ueps-subtab-btn active" data-ueps-subtab="longterm" style="background:none;border:none;color:#a78bfa;font-weight:700;padding:8px 14px;border-bottom:2px solid #a78bfa;cursor:pointer;">Long-Term Value</button>
+    <button class="ueps-subtab-btn" data-ueps-subtab="swing" style="background:none;border:none;color:#94a3b8;padding:8px 14px;cursor:pointer;">Swing Plays</button>
+    <button class="ueps-subtab-btn" data-ueps-subtab="closed" style="background:none;border:none;color:#94a3b8;padding:8px 14px;cursor:pointer;">Closed Holds</button>
+  </div>
+
+  <!-- Mount point — ueps_section_renderer.py renders pick cards into this div -->
+  <div id="ueps-section-mount">
+    <div style="padding:30px;text-align:center;color:#94a3b8;background:rgba(15,23,42,0.4);border-radius:8px;">
+      <div style="font-size:14px;margin-bottom:8px;">Building track record &middot; n=0/100</div>
+      <div style="font-size:12px;">First weekly value-screener run scheduled. Picks will populate here once the runner emits.</div>
+      <div style="font-size:11px;margin-top:10px;color:#64748b;">
+        See <code style="color:#a78bfa">.github/workflows/value_screener_weekly.yml</code> &middot;
+        Charter: <code style="color:#a78bfa">docs/PERFORMANCE_CHARTER.md</code>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // Sub-tab switching for UEPS
+    document.querySelectorAll('.ueps-subtab-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        document.querySelectorAll('.ueps-subtab-btn').forEach(b => {
+          b.classList.remove('active');
+          b.style.color = '#94a3b8';
+          b.style.borderBottom = 'none';
+          b.style.fontWeight = '400';
+        });
+        btn.classList.add('active');
+        btn.style.color = '#a78bfa';
+        btn.style.borderBottom = '2px solid #a78bfa';
+        btn.style.fontWeight = '700';
+        // Filter mount-point cards by data-pick-type attribute (populated by renderer)
+        const subtab = btn.getAttribute('data-ueps-subtab');
+        const mount = document.getElementById('ueps-section-mount');
+        if (mount) {
+          const cards = mount.querySelectorAll('[data-pick-type]');
+          cards.forEach(c => {
+            const pt = c.getAttribute('data-pick-type');
+            if (subtab === 'longterm' && pt === 'long_term_value') c.style.display = '';
+            else if (subtab === 'swing' && pt === 'swing') c.style.display = '';
+            else if (subtab === 'closed' && pt === 'closed') c.style.display = '';
+            else c.style.display = 'none';
+          });
+        }
+      });
+    });
+  </script>
+</div>
 <div id="tab-links" class="tab-content">
   <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(320px,1fr));gap:16px;padding:8px 0">
     <div style="background:var(--card);border:1px solid var(--border);border-radius:10px;padding:18px">
