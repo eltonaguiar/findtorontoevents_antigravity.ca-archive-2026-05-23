@@ -41,6 +41,23 @@ except Exception:  # pragma: no cover - optional import
 
 from audit_trail.pnl_ingest_sanity import clamp_pnl_pct_for_pick
 
+# Cross-AI PR review (2026-04-28) HIGH cleanup item: the canonical
+# BOND_SYMBOLS / ETF_SYMBOLS frozensets were being re-imported on every
+# call to _derive_asset_class (via inline `from ... import` inside the
+# function body — once for the bond-hard guard, once for the late
+# ETF/BOND ranking block). Hoisting these to module top: the names are
+# frozensets defined at alpha_engine/asset_class.py:27/31, safe to
+# import once. Falls back to empty frozensets if alpha_engine is not
+# installed (minimal install path) so the dashboard still builds.
+try:
+    from alpha_engine.asset_class import (
+        BOND_SYMBOLS as _AC_BOND_SYMBOLS,
+        ETF_SYMBOLS as _AC_ETF_SYMBOLS,
+    )
+except Exception:  # pragma: no cover - optional import
+    _AC_BOND_SYMBOLS = frozenset()
+    _AC_ETF_SYMBOLS = frozenset()
+
 # UEPS section renderer (server-side) — populates the #ueps-section-mount div
 # in audit_dashboard/template.html with long_term_value + swing picks loaded
 # from alpha_engine/data/active_picks.json. Optional: if the module is missing
@@ -3240,13 +3257,10 @@ def _derive_asset_class(
     # hand-stamped `category="etf"` beat the BOND_SYMBOLS lookup (BOND_SYMBOLS
     # was checked AFTER the hint loop). Fix: known bond tickers always classify
     # as BOND regardless of category metadata. The alpha_engine.asset_class
-    # canonical set is the source of truth.
-    try:
-        from alpha_engine.asset_class import BOND_SYMBOLS as _BOND_HARD
-        if stripped_symbol in _BOND_HARD:
-            return "BOND"
-    except Exception:
-        pass
+    # canonical set is the source of truth — imported at module top
+    # (cross-AI PR review 2026-04-28; was per-call try/except before).
+    if stripped_symbol in _AC_BOND_SYMBOLS:
+        return "BOND"
 
     # 2. Explicit hints from the raw payload (after symbol-based crypto lock-in).
     hint_keys = (
@@ -3290,15 +3304,16 @@ def _derive_asset_class(
     )
 
     # 3. Hard symbol matches — check ETF and BOND BEFORE equity (they overlap).
-    #    Uses alpha_engine.asset_class canonical sets to avoid classification drift.
-    from alpha_engine.asset_class import ETF_SYMBOLS as _AC_ETF, BOND_SYMBOLS as _AC_BOND
+    #    Uses alpha_engine.asset_class canonical sets imported at module top
+    #    (_AC_BOND_SYMBOLS / _AC_ETF_SYMBOLS) to avoid classification drift.
+    #    Per cross-AI PR review (2026-04-28) the per-call import was hoisted.
     if stripped_symbol in ("DXY",):
         return "FUTURES"
     if stripped_symbol in ("XAUUSD", "XAGUSD"):
         return "COMMODITY"
-    if stripped_symbol in _AC_BOND:
+    if stripped_symbol in _AC_BOND_SYMBOLS:
         return "BOND"
-    if stripped_symbol in _AC_ETF:
+    if stripped_symbol in _AC_ETF_SYMBOLS:
         return "ETF"
     if stripped_symbol in _KNOWN_EQUITY:
         return "EQUITY"
