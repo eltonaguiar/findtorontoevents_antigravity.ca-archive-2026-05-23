@@ -62,14 +62,43 @@ PriceProvider = Callable[[str], float | None]
 SkyrocketProvider = Callable[[], list[dict]]
 
 
+# ---------------------------------------------------------------------------
+# Equity price + market-cap providers — defaults route through the failover
+# chain so GHA runners that fail to install yfinance still emit picks. The
+# legacy `fetch_*_via_yfinance` helpers are preserved (yfinance demoted to
+# tier 5 inside the chain) so dev boxes that have it installed continue to
+# work end-to-end. See `alpha_engine/equity_price_failover.py` for the chain
+# definition + the AI-consultation research note at
+# `updates/long_term_value_project_2026-04-27/research/22_equity_price_failover_research.md`.
+# ---------------------------------------------------------------------------
+try:
+    from alpha_engine.equity_price_failover import (
+        fetch_market_caps_default as _failover_market_caps_default,
+        fetch_prices_default as _failover_prices_default,
+    )
+    _EQUITY_FAILOVER_AVAILABLE = True
+except Exception as _e:  # pragma: no cover — import-time guardrail
+    logger.warning("equity_price_failover unavailable, falling back to yfinance-only: %s", _e)
+    _EQUITY_FAILOVER_AVAILABLE = False
+
+
 def fetch_market_caps_via_yfinance(tickers: list[str]) -> dict[str, float | None]:
-    """Lazy-import yfinance for market cap lookup. Tests should stub this."""
+    """Failover-chain market-cap lookup. yfinance is the LAST resort.
+
+    Name preserved for back-compat with `tools/run_ueps_pickers.py` and
+    existing tests; the implementation now consults Finnhub → FMP →
+    Polygon → SEC EDGAR (shares × price) → yfinance via
+    `alpha_engine.equity_price_failover.fetch_market_caps_default`.
+    """
+    if _EQUITY_FAILOVER_AVAILABLE:
+        return _failover_market_caps_default(tickers)
+    # Fallback path retained verbatim from the original implementation so
+    # environments with neither failover nor yfinance still degrade gracefully.
     try:
         import yfinance as yf
     except ImportError:
         logger.warning("yfinance unavailable — market caps cannot be fetched")
         return dict.fromkeys(tickers, None)
-
     out: dict[str, float | None] = {}
     for t in tickers:
         try:
@@ -82,11 +111,17 @@ def fetch_market_caps_via_yfinance(tickers: list[str]) -> dict[str, float | None
 
 
 def fetch_prices_via_yfinance(tickers: list[str]) -> dict[str, float | None]:
+    """Failover-chain price lookup. yfinance is the LAST resort.
+
+    Name preserved for back-compat. Routes through Stooq → Finnhub → Tiingo
+    → Twelve Data → Alpha Vantage → FMP → yfinance.
+    """
+    if _EQUITY_FAILOVER_AVAILABLE:
+        return _failover_prices_default(tickers)
     try:
         import yfinance as yf
     except ImportError:
         return dict.fromkeys(tickers, None)
-
     out: dict[str, float | None] = {}
     for t in tickers:
         try:
