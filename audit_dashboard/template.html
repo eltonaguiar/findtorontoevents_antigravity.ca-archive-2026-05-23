@@ -825,6 +825,34 @@ a:hover { text-decoration: underline; }
   </div>
 </div>
 
+<!-- TIER-2 PROVEN HERO CARDS — promotes 4 buried high-edge strategies from
+     the alphabetical systems[] grid into a featured panel above the fold.
+     Data source: window.DASHBOARD_DATA.tier2_proven_strategies (computed in
+     audit_trail/dashboard_generator.py via _compute_tier2_proven_strategies).
+     Tier badges follow docs/PERFORMANCE_CHARTER.md s2 — strategies that
+     drop out of Tier-2 at recompute time get an honest "Building" / "Tier 3"
+     / "Below Tier 3" badge instead of a fake Tier-2 stamp. -->
+<div id="tier2-hero-section" style="max-width:1180px;margin:8px auto 12px;padding:14px 20px;background:linear-gradient(135deg,rgba(167,139,250,0.10),rgba(34,211,238,0.06));border:1px solid rgba(167,139,250,0.4);border-radius:12px;color:#e0e7ff;display:none">
+  <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:10px">
+    <span style="font-size:1.05em;font-weight:700;color:#a78bfa;letter-spacing:0.4px">&#x1F3C6; TIER-2 PROVEN</span>
+    <span style="color:#cbd5e1;font-size:0.92em;font-weight:500">Buried high-edge strategies promoted from the alphabetical systems grid. Tier badges per <a href="/docs/PERFORMANCE_CHARTER.md" style="color:#a5b4fc">CHARTER &sect;2</a>.</span>
+    <span id="tier2-hero-meta" style="margin-left:auto;font-size:0.78em;color:#94a3b8"></span>
+  </div>
+  <div id="tier2-hero-cards-grid" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:12px"></div>
+  <div id="tier2-hero-flagged" style="margin-top:10px;font-size:0.78em;color:#fbbf24;display:none"></div>
+</div>
+
+<!-- Tier-2 hero detail modal (per-strategy detail panel triggered by "View detail" link) -->
+<div id="tier2-detail-modal" style="display:none;position:fixed;inset:0;z-index:9990;align-items:center;justify-content:center;background:rgba(0,0,0,0.8);backdrop-filter:blur(8px)" onclick="if(event.target===this)this.style.display='none'">
+  <div style="max-width:780px;width:94%;max-height:85vh;overflow-y:auto;background:linear-gradient(135deg,rgba(15,23,42,0.98),rgba(30,41,59,0.98));border-radius:16px;border:1px solid rgba(167,139,250,0.35);padding:24px 28px;color:#e2e8f0;box-shadow:0 25px 60px rgba(0,0,0,0.5)">
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:14px">
+      <h3 id="tier2-detail-title" style="margin:0;color:#a78bfa;font-size:1.25rem">Strategy detail</h3>
+      <button onclick="document.getElementById('tier2-detail-modal').style.display='none'" style="background:none;border:none;color:#64748b;font-size:24px;cursor:pointer">&times;</button>
+    </div>
+    <div id="tier2-detail-body"></div>
+  </div>
+</div>
+
 <div id="perf-alerts-container" class="perf-alerts"></div>
 <div id="perf-alerts-toggle" class="perf-alerts-toggle" style="display:none" onclick="togglePerfAlerts()"></div>
 <div class="summary-row" id="summary-cards"></div>
@@ -2435,6 +2463,167 @@ function getEmbeddedSmartPicksFeed() {
 
 function getEmbeddedSmartSnapshotSummary() {
   return (window.DASHBOARD_DATA || {}).smart_picks_snapshot_summary || D.smart_picks_snapshot_summary || null;
+}
+
+// ── Tier-2 Hero Cards renderer ───────────────────────────────────────────────
+// Reads `D.tier2_proven_strategies` (computed in dashboard_generator.py) and
+// renders 4 hero cards above the alphabetical systems[] grid. Tier badges
+// follow PERFORMANCE_CHARTER s2 — strategies that drop below the n>=100
+// floor or fail other thresholds get an honest "Building" / "Below Tier 3"
+// badge so we never fake-promote.
+function getTier2ProvenStrategies() {
+  return (window.DASHBOARD_DATA || {}).tier2_proven_strategies || (D || {}).tier2_proven_strategies || null;
+}
+
+function _tier2BadgeStyle(tier) {
+  // Color stripes per CHARTER s2.
+  switch ((tier || '').toLowerCase()) {
+    case 'tier 1': return { bg: 'rgba(34,197,94,0.18)', fg: '#86efac', stripe: '#22c55e' };
+    case 'tier 2': return { bg: 'rgba(167,139,250,0.18)', fg: '#c4b5fd', stripe: '#a78bfa' };
+    case 'tier 3': return { bg: 'rgba(6,182,212,0.18)', fg: '#67e8f9', stripe: '#06b6d4' };
+    case 'building': return { bg: 'rgba(148,163,184,0.18)', fg: '#cbd5e1', stripe: '#94a3b8' };
+    default: return { bg: 'rgba(239,68,68,0.18)', fg: '#fca5a5', stripe: '#ef4444' }; // Below Tier 3
+  }
+}
+
+function _tier2Sparkline(points, width, height) {
+  if (!points || !points.length) {
+    return '<span style="color:#64748b;font-size:10px">no 90-day data</span>';
+  }
+  width = width || 120; height = height || 28;
+  var min = Math.min.apply(null, points);
+  var max = Math.max.apply(null, points);
+  var range = (max - min) || 1;
+  var step = points.length > 1 ? width / (points.length - 1) : width;
+  var path = points.map(function(v, i) {
+    var x = (i * step).toFixed(1);
+    var y = (height - ((v - min) / range) * height).toFixed(1);
+    return (i === 0 ? 'M' : 'L') + x + ',' + y;
+  }).join(' ');
+  var last = points[points.length - 1];
+  var stroke = last >= 0 ? '#22c55e' : '#ef4444';
+  return '<svg width="' + width + '" height="' + height + '" viewBox="0 0 ' + width + ' ' + height + '" style="display:block">' +
+         '<path d="' + path + '" fill="none" stroke="' + stroke + '" stroke-width="1.5"/></svg>';
+}
+
+function _tier2RecentPicksHtml(picks) {
+  if (!picks || !picks.length) {
+    return '<div style="color:#64748b;font-size:10px;font-style:italic">No recent resolved picks</div>';
+  }
+  return picks.map(function(p) {
+    var sign = (p.pnl_pct || 0) >= 0 ? '+' : '';
+    var color = (p.pnl_pct || 0) > 0 ? '#22c55e' : (p.pnl_pct || 0) < 0 ? '#ef4444' : '#94a3b8';
+    return '<div style="display:flex;justify-content:space-between;font-size:10px;color:#cbd5e1;padding:1px 0">' +
+           '<span><strong>' + (p.symbol || '?') + '</strong> ' + (p.direction || '') + '</span>' +
+           '<span style="color:' + color + ';font-weight:600">' + sign + (p.pnl_pct || 0).toFixed(2) + '%</span>' +
+           '</div>';
+  }).join('');
+}
+
+function renderTier2Heroes() {
+  var sec = document.getElementById('tier2-hero-section');
+  if (!sec) return;
+  var data = getTier2ProvenStrategies();
+  if (!data || !Array.isArray(data.cards) || !data.cards.length) {
+    sec.style.display = 'none';
+    return;
+  }
+  sec.style.display = 'block';
+  var grid = document.getElementById('tier2-hero-cards-grid');
+  if (!grid) return;
+  var html = data.cards.map(function(c) {
+    var b = _tier2BadgeStyle(c.tier);
+    var thinBadge = c.thin_sample
+      ? '<span title="Sample n<200; thin-sample caveat (CHARTER s10)" style="background:rgba(251,191,36,0.18);color:#fbbf24;border:1px solid rgba(251,191,36,0.4);border-radius:3px;padding:0 4px;font-size:9px;font-weight:600;margin-left:4px">THIN n=' + c.n + '</span>'
+      : '';
+    var pfStr = (c.profit_factor != null && isFinite(c.profit_factor)) ? c.profit_factor.toFixed(2) : 'n/a';
+    var mddStr = (c.max_drawdown != null && isFinite(c.max_drawdown)) ? c.max_drawdown.toFixed(1) + '%' : 'n/a';
+    var assetClasses = (c.asset_classes || []).join(', ') || 'unspecified';
+    return '<div class="tier2-hero-card" data-strategy="' + c.name + '" style="background:rgba(15,23,42,0.65);border:1px solid ' + b.stripe + ';border-left:4px solid ' + b.stripe + ';border-radius:10px;padding:12px 14px;display:flex;flex-direction:column;gap:8px">' +
+           '<div style="display:flex;justify-content:space-between;align-items:start;gap:8px">' +
+             '<div style="font-size:13px;font-weight:700;color:#e0e7ff;word-break:break-word;line-height:1.25" title="' + c.name + '">' + c.name + '</div>' +
+             '<span style="background:' + b.bg + ';color:' + b.fg + ';border:1px solid ' + b.stripe + '55;border-radius:4px;padding:1px 6px;font-size:10px;font-weight:700;white-space:nowrap" title="' + (c.tier_reason || '') + '">' + c.tier + '</span>' +
+           '</div>' +
+           '<div style="display:grid;grid-template-columns:repeat(4,1fr);gap:6px;font-size:11px">' +
+             '<div><div style="color:#94a3b8;font-size:9px;letter-spacing:0.4px">WR</div><div style="color:#86efac;font-weight:700">' + (c.wr_pct != null ? c.wr_pct.toFixed(1) + '%' : 'n/a') + '</div></div>' +
+             '<div><div style="color:#94a3b8;font-size:9px;letter-spacing:0.4px">PF</div><div style="color:#a78bfa;font-weight:700">' + pfStr + '</div></div>' +
+             '<div><div style="color:#94a3b8;font-size:9px;letter-spacing:0.4px">MDD</div><div style="color:#fca5a5;font-weight:700">' + mddStr + '</div></div>' +
+             '<div><div style="color:#94a3b8;font-size:9px;letter-spacing:0.4px">n</div><div style="color:#cbd5e1;font-weight:700">' + (c.n || 0) + thinBadge + '</div></div>' +
+           '</div>' +
+           '<div style="display:flex;justify-content:space-between;align-items:center;gap:8px">' +
+             '<div style="flex:1">' + _tier2Sparkline(c.pnl_sparkline_90d, 120, 28) + '</div>' +
+             '<div style="font-size:9px;color:#64748b;text-align:right">90d cum<br><span style="color:#cbd5e1;font-weight:600">' + (c.total_pnl_pct != null ? (c.total_pnl_pct >= 0 ? '+' : '') + c.total_pnl_pct.toFixed(1) + '%' : 'n/a') + '</span></div>' +
+           '</div>' +
+           '<div style="border-top:1px dashed rgba(148,163,184,0.2);padding-top:6px">' +
+             '<div style="font-size:9px;color:#94a3b8;letter-spacing:0.4px;margin-bottom:3px">RECENT 3</div>' +
+             _tier2RecentPicksHtml(c.recent_picks) +
+           '</div>' +
+           '<div style="display:flex;justify-content:space-between;align-items:center;font-size:10px;color:#64748b">' +
+             '<span title="Asset classes contributing to this strategy">' + assetClasses + '</span>' +
+             '<a href="#" data-tier2-detail="' + c.name + '" onclick="showTier2Detail(\'' + c.name + '\');return false" style="color:#a5b4fc;text-decoration:none;font-weight:600">View detail &rarr;</a>' +
+           '</div>' +
+         '</div>';
+  }).join('');
+  grid.innerHTML = html;
+
+  // Meta line
+  var meta = document.getElementById('tier2-hero-meta');
+  if (meta) {
+    var strict = data.cards.filter(function(c) { return c.is_strict_tier2; }).length;
+    meta.textContent = strict + '/' + data.cards.length + ' clear strict Tier-2; data ' + (D.generated_at || '').slice(0,10);
+  }
+
+  // Flagged banner
+  var flagBox = document.getElementById('tier2-hero-flagged');
+  if (flagBox) {
+    if (data.flagged_dropouts && data.flagged_dropouts.length) {
+      flagBox.style.display = 'block';
+      flagBox.innerHTML = '<strong>&#x26A0; Flagged dropouts since research/13 audit:</strong> ' +
+        data.flagged_dropouts.map(function(f) { return f.name + ' (' + f.reason + ')'; }).join(' | ');
+    } else {
+      flagBox.style.display = 'none';
+    }
+  }
+}
+
+function showTier2Detail(name) {
+  var data = getTier2ProvenStrategies();
+  if (!data || !data.cards) return;
+  var card = data.cards.filter(function(c) { return c.name === name; })[0];
+  if (!card) return;
+  var modal = document.getElementById('tier2-detail-modal');
+  var title = document.getElementById('tier2-detail-title');
+  var body = document.getElementById('tier2-detail-body');
+  if (!modal || !title || !body) return;
+  title.textContent = card.name + ' · ' + card.tier;
+  var rows = [
+    ['Status', card.status || 'unknown'],
+    ['Tier classification', card.tier + ' (' + (card.tier_reason || '') + ')'],
+    ['Resolved picks (n)', String(card.n)],
+    ['Closed picks (raw)', String(card.n_closed)],
+    ['Wins / Losses', card.wins + ' / ' + card.losses],
+    ['Win rate', (card.wr_pct != null ? card.wr_pct.toFixed(1) + '%' : 'n/a')],
+    ['Profit factor', (card.profit_factor != null ? card.profit_factor.toFixed(2) : 'n/a')],
+    ['Max drawdown', (card.max_drawdown != null ? card.max_drawdown.toFixed(2) + '%' : 'n/a')],
+    ['Expectancy', (card.expectancy_pct != null ? card.expectancy_pct.toFixed(2) + '%' : 'n/a')],
+    ['Cumulative PnL', (card.total_pnl_pct != null ? card.total_pnl_pct.toFixed(2) + '%' : 'n/a')],
+    ['Asset classes', (card.asset_classes || []).join(', ') || 'unspecified'],
+    ['Last signal at', card.last_signal_at || 'unknown'],
+  ];
+  var html = '<table style="width:100%;border-collapse:collapse;font-size:12px">' +
+    rows.map(function(r) {
+      return '<tr style="border-bottom:1px solid rgba(148,163,184,0.15)">' +
+             '<td style="padding:6px 8px;color:#94a3b8;width:42%">' + r[0] + '</td>' +
+             '<td style="padding:6px 8px;color:#e2e8f0;font-weight:500">' + r[1] + '</td></tr>';
+    }).join('') +
+    '</table>' +
+    '<div style="margin-top:14px;padding-top:10px;border-top:1px solid rgba(148,163,184,0.2)">' +
+      '<div style="font-size:11px;color:#94a3b8;margin-bottom:4px">Recent resolved picks</div>' +
+      '<div>' + _tier2RecentPicksHtml(card.recent_picks) + '</div>' +
+    '</div>' +
+    '<div style="margin-top:12px;font-size:10px;color:#64748b">Source: <code>' + (data.research_ref || 'dashboard_generator.py') + '</code> &middot; Tier per <code>' + (data.charter_ref || 'PERFORMANCE_CHARTER') + '</code> &middot; <em>NOT FINANCIAL ADVICE.</em></div>';
+  body.innerHTML = html;
+  modal.style.display = 'flex';
 }
 
 function getVerifiedAlphaSummary() {
@@ -15916,6 +16105,8 @@ async function init() {
   renderPerformance();
   renderAuditLog();
   renderMLHealth();
+  // Tier-2 hero cards (above-the-fold promotion of buried high-edge strategies)
+  try { renderTier2Heroes(); } catch(_t2err) { console.warn('[Audit] renderTier2Heroes failed:', _t2err); }
 
   // Show data age and auto-refresh countdown
   const genAt = new Date(D.generated_at);
