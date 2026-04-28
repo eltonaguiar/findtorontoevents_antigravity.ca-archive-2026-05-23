@@ -528,7 +528,10 @@ jobs:
           # ---------------------------------------------------------------------------
           # PHASE 1: Stage and commit generated files locally
           # ---------------------------------------------------------------------------
-          for f in audit_trail/data/dashboard_payload.json audit_trail/data/non_crypto_pick_audit.json audit_trail/data/universal_resolved_picks.json audit_trail/data/stock_prices.json audit_trail/data/pipeline_health.json audit_dashboard/index.html audit_dashboard/data/dashboard_data.json audit_dashboard/trading_blueprint.html audit_dashboard/data/ai_challenge_*.json audit_dashboard/data/hyro_quan_bridge.json audit_dashboard/data/hyrotrader_picks.json audit_dashboard/data/hyrotrader_enhanced_picks.json audit_dashboard/data/hyrotrader_short_term_entries.json audit_dashboard/data/hyro_live_strategies.json audit_dashboard/data/hyrotrader_journal.json audit_dashboard/data/hyro_backtest_results.json audit_dashboard/data/hyro_pick_performance.json audit_dashboard/data/hyro_ml_pick_rankings.json alpha_engine/data/active_picks.json alpha_engine/data/polymarket_signals.json alpha_engine/data/kalshi_signals.json alpha_engine/data/prediction_market_picks.json alpha_engine/data/system_trends.json alpha_engine/data/funding_rate_picks.json alpha_engine/data/btc_breakout_picks.json alpha_engine/data/regime_report.json alpha_engine/data/regime_flip_alert.json copy_trader_intel/data/technical_analysis.json copy_trader_intel/data/polymarket_trader_profiles.json copy_trader_intel/data/polymarket_picks.json copy_trader_intel/data/non_crypto_consensus_picks.json copy_trader_intel/data/non_crypto_enhanced_picks.json prediction_market_agents/data/*.json; do
+          # ml_gatekeeper/models/* + ml_consensus/models/* added 2026-04-28: trainer runs hourly
+          # via this workflow but no commit step staged the artifacts, so models last refreshed
+          # main on 2026-04-15 and were 12+ days stale despite per-cycle retraining.
+          for f in audit_trail/data/dashboard_payload.json audit_trail/data/non_crypto_pick_audit.json audit_trail/data/universal_resolved_picks.json audit_trail/data/stock_prices.json audit_trail/data/pipeline_health.json audit_dashboard/index.html audit_dashboard/data/dashboard_data.json audit_dashboard/trading_blueprint.html audit_dashboard/data/ai_challenge_*.json audit_dashboard/data/hyro_quan_bridge.json audit_dashboard/data/hyrotrader_picks.json audit_dashboard/data/hyrotrader_enhanced_picks.json audit_dashboard/data/hyrotrader_short_term_entries.json audit_dashboard/data/hyro_live_strategies.json audit_dashboard/data/hyrotrader_journal.json audit_dashboard/data/hyro_backtest_results.json audit_dashboard/data/hyro_pick_performance.json audit_dashboard/data/hyro_ml_pick_rankings.json alpha_engine/data/active_picks.json alpha_engine/data/polymarket_signals.json alpha_engine/data/kalshi_signals.json alpha_engine/data/prediction_market_picks.json alpha_engine/data/system_trends.json alpha_engine/data/funding_rate_picks.json alpha_engine/data/btc_breakout_picks.json alpha_engine/data/regime_report.json alpha_engine/data/regime_flip_alert.json copy_trader_intel/data/technical_analysis.json copy_trader_intel/data/polymarket_trader_profiles.json copy_trader_intel/data/polymarket_picks.json copy_trader_intel/data/non_crypto_consensus_picks.json copy_trader_intel/data/non_crypto_enhanced_picks.json prediction_market_agents/data/*.json ml_gatekeeper/models/*.joblib ml_gatekeeper/models/*.json ml_gatekeeper/models/*.npy ml_consensus/models/*.json; do
             # Guard: skip files that don't exist to avoid noisy pathspec errors
             # (e.g. funding_rate_picks.json may not be generated every run)
             [ -f "$f" ] || continue
@@ -608,6 +611,14 @@ jobs:
             if [ $push_rc -eq 0 ]; then
               echo "Pushed successfully on attempt $i"
               push_ok=true
+              break
+            fi
+            # Permanent rejection: branch protection / pre-receive hook / GitHub
+            # error codes (GH001 large file, GH006 protected branch, GH007 signed
+            # commits, etc). Retrying produces identical rejection but burns
+            # ~20min across 10 attempts, so fail fast (mirrors safe_push.sh:185).
+            if echo "$push_output" | grep -qiE "pre-receive hook declined|push declined due to|protected branch|GH[0-9]{3}|refusing to (allow|update)"; then
+              echo "ERROR: Push permanently rejected by remote (branch protection / pre-receive hook) — aborting retry loop"
               break
             fi
             # Exponential backoff with jitter: 2s, 4s, 8s, 16s... capped at 120s

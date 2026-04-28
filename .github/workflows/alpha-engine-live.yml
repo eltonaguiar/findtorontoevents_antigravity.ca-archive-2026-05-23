@@ -584,12 +584,14 @@ jobs:
           PYTHONPATH: ${{ github.workspace }}
         run: python alpha_engine/portfolio_monitor.py || echo "Portfolio monitor failed (non-fatal)"
 
-      #  Auto-Tuner: evaluate + disable underperformers + boost winners 
+      #  Auto-Tuner: evaluate + disable underperformers + boost winners
+      # Module path was 'auto_tuner' (broken — file is at alpha_engine/auto_tuner.py).
+      # Silent failure swallowed by '|| echo "non-fatal"' for 12+ days, leaving rf_model.pkl stale.
       - name: Run Auto-Tuner (enforce strategy quality)
         if: steps.mode.outputs.mode == 'full-cycle' || steps.mode.outputs.mode == 'validate-only'
         env:
           PYTHONPATH: ${{ github.workspace }}
-        run: python -m auto_tuner || echo "Auto-tuner run failed (non-fatal)"
+        run: python -m alpha_engine.auto_tuner || echo "Auto-tuner run failed (non-fatal)"
 
       #  Auto DNA Mutator: create inverse + amplification mutations 
       - name: Auto DNA Mutator (mutate before kill)
