@@ -270,6 +270,30 @@ def _compute_hf_quality_score(p: dict, trust: str) -> int:
     return min(100, score)
 
 
+def _extract_dsr(p: dict) -> Optional[float]:
+    """Best-effort read of Deflated Sharpe Ratio from common pick fields."""
+    direct_keys = ("dsr", "deflated_sharpe", "deflated_sharpe_ratio")
+    for k in direct_keys:
+        v = p.get(k)
+        if v is None:
+            continue
+        try:
+            return float(v)
+        except (TypeError, ValueError):
+            pass
+    extra = p.get("extra")
+    if isinstance(extra, dict):
+        for k in direct_keys:
+            v = extra.get(k)
+            if v is None:
+                continue
+            try:
+                return float(v)
+            except (TypeError, ValueError):
+                pass
+    return None
+
+
 # ---------------------------------------------------------------------------
 # Main stamping logic
 # ---------------------------------------------------------------------------
@@ -280,6 +304,7 @@ def stamp_picks(picks: list, strategy_stats: dict, dry_run: bool = False) -> dic
         "total": len(picks),
         "rr_computed": 0,
         "trust_stamped": 0,
+        "dsr_promotions_blocked": 0,
         "conviction_stamped": 0,
         "quality_scored": 0,
         "trust_breakdown": {},
@@ -338,6 +363,13 @@ def stamp_picks(picks: list, strategy_stats: dict, dry_run: bool = False) -> dic
 
         # 3. Stamp trust tier
         trust = _assign_trust_tier(wr, n)
+        dsr = _extract_dsr(p)
+        # 2026-04-28: Promotion gate — no PROVEN stamp when DSR is known-bad.
+        # If DSR is absent, fall back to existing WR/N trust logic.
+        if trust == "PROVEN" and dsr is not None and dsr < 0:
+            trust = "WATCH" if n >= WATCH_N and wr >= WATCH_WR else "MONITOR"
+            p["trust_promotion_block_reason"] = f"dsr_lt_zero:{dsr:.4f}"
+            summary["dsr_promotions_blocked"] += 1
         # Force-demote credibility-liability strategies before sticky-preserve
         # logic so stale PROVEN tags on historical snapshots are overwritten
         # (docs/AUDIT_EFFECTIVENESS_AUDIT_2026_04_20.md).
@@ -430,6 +462,7 @@ def run(path: Path, dry_run: bool = False) -> None:
     print(f"[quality-stamper] Results:")
     print(f"  RR backfilled:       {summary['rr_computed']}")
     print(f"  Trust tier stamped:  {summary['trust_stamped']}")
+    print(f"  DSR blocks:          {summary['dsr_promotions_blocked']}")
     print(f"  Conviction stamped:  {summary['conviction_stamped']}")
     print(f"  Quality scored:      {summary['quality_scored']}")
     print(f"  Trust breakdown:     {summary['trust_breakdown']}")

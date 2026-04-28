@@ -49,9 +49,10 @@ jobs:
         env:
           PYTHONPATH: ${{ github.workspace }}
           PYTHONUNBUFFERED: '1'
+          BOND_ELITE_FLOOR: ${{ vars.BOND_ELITE_FLOOR || '40' }}
         run: |
           python - <<'EOF'
-          import sys, json
+          import sys, json, os
           from pathlib import Path
 
           sys.path.insert(0, str(Path("alpha_engine").resolve()))
@@ -65,6 +66,7 @@ jobs:
               bond_mean_reversion, bond_connors_rsi2,
           )
           from elite_scorer import compute_elite_score
+          _elite_floor = float(os.getenv("BOND_ELITE_FLOOR", "40") or 40)
 
           # ── fetch data ────────────────────────────────────────────────────
           # Bond strategies need ZN=F + ZB=F for yield-curve signals
@@ -98,7 +100,7 @@ jobs:
           quality = sorted(
               [p for p in picks if float(p.get("confidence", 0) or 0) >= 0.50
                and float(p.get("risk_reward", 0) or 0) >= 1.10
-               and float(p.get("elite_score", 0) or 0) >= 50],
+               and float(p.get("elite_score", 0) or 0) >= _elite_floor],
               key=lambda p: (p.get("elite_score", 0), p.get("confidence", 0)),
               reverse=True,
           )

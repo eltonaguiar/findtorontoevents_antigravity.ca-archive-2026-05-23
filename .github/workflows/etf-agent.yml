@@ -45,9 +45,10 @@ jobs:
         env:
           PYTHONPATH: ${{ github.workspace }}
           PYTHONUNBUFFERED: '1'
+          ETF_ELITE_FLOOR: ${{ vars.ETF_ELITE_FLOOR || '45' }}
         run: |
           python - <<'EOF'
-          import sys, json
+          import sys, json, os
           from pathlib import Path
 
           sys.path.insert(0, str(Path("alpha_engine").resolve()))
@@ -61,6 +62,7 @@ jobs:
               etf_risk_parity_rotation, etf_trend_following,
           )
           from elite_scorer import compute_elite_score
+          _elite_floor = float(os.getenv("ETF_ELITE_FLOOR", "45") or 45)
 
           # ── fetch data ────────────────────────────────────────────────────
           # ETF strategies need SPY + TLT for risk-parity rotation
@@ -95,7 +97,7 @@ jobs:
           quality = sorted(
               [p for p in picks if float(p.get("confidence", 0) or 0) >= 0.50
                and float(p.get("risk_reward", 0) or 0) >= 1.20
-               and float(p.get("elite_score", 0) or 0) >= 50],
+               and float(p.get("elite_score", 0) or 0) >= _elite_floor],
               key=lambda p: (p.get("elite_score", 0), p.get("confidence", 0)),
               reverse=True,
           )
