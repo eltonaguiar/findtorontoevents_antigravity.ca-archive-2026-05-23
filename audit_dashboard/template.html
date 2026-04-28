@@ -1040,6 +1040,7 @@ a:hover { text-decoration: underline; }
   <button class="tab-btn tab-btn-active-gold" data-tab="active" id="btn-jump-active" title="View Active Picks - your live positions">&#x2B50; Active Picks</button>
   <button class="tab-btn" data-tab="verifiedalpha" style="color:#22d3ee;background:linear-gradient(135deg,rgba(34,211,238,0.16),rgba(14,165,233,0.08));border:1px solid rgba(34,211,238,0.3);border-radius:6px;font-weight:700">Verified Alpha</button>
   <button class="tab-btn" data-tab="smartpicks" style="color:#f59e0b;background:linear-gradient(135deg,rgba(245,158,11,0.15),rgba(239,68,68,0.08));border:1px solid rgba(245,158,11,0.3);border-radius:6px;font-weight:700" title="AI-curated high-conviction picks. Our ML pipeline scores each signal across 5 dimensions (ML model, forward WR, confidence calibration, regime alignment, trust scoring) and only surfaces picks that have historically led to profitable trades. Hover the ? icon inside for full details.">&#x1F9E0; Smart Picks</button>
+  <button class="tab-btn" data-tab="ueps" style="color:#a78bfa;background:linear-gradient(135deg,rgba(167,139,250,0.16),rgba(124,58,237,0.08));border:1px solid rgba(167,139,250,0.3);border-radius:6px;font-weight:700" title="US Equity Picks (UEPS) — long-term value (1y-3y+) and swing (1w-1m) US equity picks via Magic Formula × Piotroski × Acquirer's Multiple × SafetyGate composite. Building track record (n=0/100) — first weekly run scheduled.">&#x1F4C8; US Equity Picks</button>
   <!-- BTC Audit tab removed v101 — not providing value, cluttering UI -->
   <button class="tab-btn" data-tab="closed">Closed Picks</button>
   <a href="portfolio_history.html" class="tab-btn" style="text-decoration:none;color:#a78bfa;display:inline-flex;align-items:center;gap:4px;background:linear-gradient(135deg,rgba(167,139,250,0.15),rgba(167,139,250,0.08));border:1px solid rgba(167,139,250,0.3);border-radius:6px;" title="Portfolios &amp; Funds - 30 simulated portfolios, strategy funds, forward-test tracking">Portfolios</a>
@@ -1609,6 +1610,220 @@ a:hover { text-decoration: underline; }
   </div>
 </div>
 <div id="tab-mlhealth" class="tab-content"></div>
+<!-- ──────────────────────────────────────────────────────────────────────
+     UEPS — US Equity Prediction System (long-term value + swing) tab
+     Added 2026-04-28 alongside the UEPS module build (commit 1c95eec9f0).
+     Picks emit weekly via .github/workflows/value_screener_weekly.yml.
+     Mount point #ueps-section-mount populated by audit_dashboard/ueps_section_renderer.py
+     reading alpha_engine/data/active_picks.json (long_term_value + swing pick types).
+     ────────────────────────────────────────────────────────────────────── -->
+<div id="tab-ueps" class="tab-content">
+  <div style="margin:12px 0 18px;padding:14px 18px;background:rgba(167,139,250,0.08);border:1px solid rgba(167,139,250,0.3);border-radius:10px;">
+    <div style="display:flex;align-items:center;gap:10px;margin-bottom:6px;">
+      <span style="font-size:18px">&#x1F4C8;</span>
+      <strong style="color:#a78bfa;font-size:15px">US Equity Picks (UEPS)</strong>
+      <span style="margin-left:auto;font-size:11px;color:#94a3b8;background:rgba(15,23,42,0.6);padding:3px 8px;border-radius:4px;">
+        Building track record &middot; <span id="ueps-n-count">n=0</span>/100
+      </span>
+    </div>
+    <div style="font-size:12px;color:#cbd5e1;line-height:1.6">
+      Long-term value (1y&ndash;3y+) and swing (1w&ndash;1m) US equity picks. Composite scoring per <code style="background:rgba(15,23,42,0.6);padding:1px 4px;border-radius:3px;color:#a78bfa">findings/SYNTHESIS.md &sect;3</code>:
+      <code style="background:rgba(15,23,42,0.6);padding:1px 4px;border-radius:3px;color:#a78bfa">0.55 &times; ValueComposite + 0.45 &times; QualityComposite &times; SafetyGate</code>
+      where ValueComposite blends Magic Formula + Acquirer's Multiple + FCF Yield, and SafetyGate requires Altman Z'' &ge; 1.10 AND Beneish M &le; -1.78.
+      <br>
+      Tier classification deferred until n&ge;100 closed picks per <code style="background:rgba(15,23,42,0.6);padding:1px 4px;border-radius:3px;color:#a78bfa">docs/PERFORMANCE_CHARTER.md &sect;10</code>.
+      Resolver (long-term) never closes on price drawdown alone &mdash; thesis-break + IV-attainment + horizon expiry only.
+    </div>
+  </div>
+
+  <!-- Sub-tabs: Long-Term Value / Swing / Closed -->
+  <div class="ueps-subtabs" style="display:flex;gap:8px;margin-bottom:14px;border-bottom:1px solid rgba(71,85,105,0.4);">
+    <button class="ueps-subtab-btn active" data-ueps-subtab="longterm" style="background:none;border:none;color:#a78bfa;font-weight:700;padding:8px 14px;border-bottom:2px solid #a78bfa;cursor:pointer;">Long-Term Value</button>
+    <button class="ueps-subtab-btn" data-ueps-subtab="swing" style="background:none;border:none;color:#94a3b8;padding:8px 14px;cursor:pointer;">Swing Plays</button>
+    <button class="ueps-subtab-btn" data-ueps-subtab="closed" style="background:none;border:none;color:#94a3b8;padding:8px 14px;cursor:pointer;">Closed Holds</button>
+  </div>
+
+  <!-- Mount point — populated server-side by audit_trail/dashboard_generator.py
+       at HTML build time, via audit_dashboard.ueps_section_renderer
+       .render_ueps_section() fed by alpha_engine/data/active_picks.json filtered
+       to pick_type ∈ {long_term_value, swing}. The marker
+       `<!-- (UEPS section marker) -->` below is replaced
+       server-side; the surrounding "Building n=0/100" placeholder remains
+       visible if the marker is not substituted. The client-side IIFE further
+       down ALSO fetches audit_dashboard/data/ueps_picks.json as a refresh
+       path; both layers co-exist by design. -->
+  <div id="ueps-section-mount">
+    <!-- __UEPS_SECTION_HTML_PLACEHOLDER__ -->
+    <div style="padding:30px;text-align:center;color:#94a3b8;background:rgba(15,23,42,0.4);border-radius:8px;">
+      <div style="font-size:14px;margin-bottom:8px;">Building track record &middot; n=0/100</div>
+      <div style="font-size:12px;">First weekly value-screener run scheduled. Picks will populate here once the runner emits.</div>
+      <div style="font-size:11px;margin-top:10px;color:#64748b;">
+        See <code style="color:#a78bfa">.github/workflows/value_screener_weekly.yml</code> &middot;
+        Charter: <code style="color:#a78bfa">docs/PERFORMANCE_CHARTER.md</code>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // Sub-tab switching for UEPS
+    document.querySelectorAll('.ueps-subtab-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        document.querySelectorAll('.ueps-subtab-btn').forEach(b => {
+          b.classList.remove('active');
+          b.style.color = '#94a3b8';
+          b.style.borderBottom = 'none';
+          b.style.fontWeight = '400';
+        });
+        btn.classList.add('active');
+        btn.style.color = '#a78bfa';
+        btn.style.borderBottom = '2px solid #a78bfa';
+        btn.style.fontWeight = '700';
+        // Filter mount-point cards by data-pick-type attribute (populated by renderer)
+        const subtab = btn.getAttribute('data-ueps-subtab');
+        const mount = document.getElementById('ueps-section-mount');
+        if (mount) {
+          const cards = mount.querySelectorAll('[data-pick-type]');
+          cards.forEach(c => {
+            const pt = c.getAttribute('data-pick-type');
+            if (subtab === 'longterm' && pt === 'long_term_value') c.style.display = '';
+            else if (subtab === 'swing' && pt === 'swing') c.style.display = '';
+            else if (subtab === 'closed' && pt === 'closed') c.style.display = '';
+            else c.style.display = 'none';
+          });
+        }
+      });
+    });
+
+    // ──────────────────────────────────────────────────────────────────
+    // UEPS client-side fetch + render — wires audit_dashboard/data/ueps_picks.json
+    // (emitted by .github/workflows/ueps-pick-runner.yml every 4h) into the
+    // #ueps-section-mount div. XSS-safe: uses textContent / data-attrs only.
+    // Mirrors audit_dashboard/ueps_section_renderer.py card structure (data-pick-type,
+    // data-symbol) so the existing sub-tab filter above keeps working unchanged.
+    // ──────────────────────────────────────────────────────────────────
+    (function () {
+      function el(tag, attrs, text) {
+        const e = document.createElement(tag);
+        if (attrs) for (const k in attrs) e.setAttribute(k, attrs[k]);
+        if (text !== undefined && text !== null) e.textContent = String(text);
+        return e;
+      }
+      function fmtPct(v, digits) {
+        if (v === null || v === undefined || isNaN(v)) return 'n/a';
+        return (v * 100).toFixed(digits === undefined ? 1 : digits) + '%';
+      }
+      function fmtNum(v, digits) {
+        if (v === null || v === undefined || isNaN(v)) return 'n/a';
+        return Number(v).toFixed(digits === undefined ? 2 : digits);
+      }
+      function renderCard(pick) {
+        const pt = pick.pick_type || 'long_term_value';
+        const card = el('article', {
+          class: 'ueps-pick-card',
+          'data-pick-type': pt,
+          'data-symbol': pick.symbol || '',
+          style: 'background:rgba(15,23,42,0.55);border:1px solid rgba(167,139,250,0.25);border-radius:10px;padding:14px;margin-bottom:10px;'
+        });
+        const head = el('div', { style: 'display:flex;gap:10px;align-items:center;margin-bottom:8px;flex-wrap:wrap;' });
+        head.appendChild(el('strong', { style: 'color:#a78bfa;font-size:15px;' }, pick.symbol || '?'));
+        head.appendChild(el('span', { style: 'font-size:11px;color:#94a3b8;' }, pick.asset_class || 'EQUITY'));
+        head.appendChild(el('span', { style: 'font-size:11px;color:#cbd5e1;background:rgba(167,139,250,0.15);padding:2px 8px;border-radius:3px;' }, pt));
+        if (pick.score !== undefined && pick.score !== null) {
+          head.appendChild(el('span', { style: 'margin-left:auto;font-size:12px;color:#22d3ee;' }, 'Score ' + fmtNum(pick.score, 3)));
+        }
+        card.appendChild(head);
+        if (pick.thesis) {
+          const t = el('div', { style: 'font-size:12px;color:#cbd5e1;line-height:1.5;margin-bottom:6px;' }, pick.thesis);
+          card.appendChild(t);
+        }
+        const snap = pick.fundamental_snapshot || {};
+        const grid = el('div', { style: 'display:grid;grid-template-columns:repeat(auto-fill,minmax(110px,1fr));gap:6px;font-size:11px;' });
+        const fundOrder = [
+          ['piotroski_f', 'F-Score'], ['magic_formula_rank', 'Magic Rank'],
+          ['acquirers_multiple', 'Acquirer M'], ['altman_z_double_prime', "Altman Z''"],
+          ['beneish_m', 'Beneish M'], ['roic', 'ROIC'], ['fcf_yield', 'FCF Yield']
+        ];
+        fundOrder.forEach(function (kv) {
+          const k = kv[0], lbl = kv[1];
+          if (snap[k] === undefined || snap[k] === null) return;
+          const cell = el('div', { style: 'background:rgba(15,23,42,0.6);padding:4px 6px;border-radius:4px;' });
+          cell.appendChild(el('div', { style: 'color:#64748b;font-size:10px;' }, lbl));
+          let disp;
+          if (k === 'roic' || k === 'fcf_yield') disp = fmtPct(snap[k], 1);
+          else if (k === 'magic_formula_rank') disp = '#' + Math.round(snap[k]);
+          else if (k === 'piotroski_f') disp = Math.round(snap[k]) + '/9';
+          else disp = fmtNum(snap[k], 2);
+          cell.appendChild(el('strong', { style: 'color:#e2e8f0;' }, disp));
+          grid.appendChild(cell);
+        });
+        if (grid.children.length > 0) card.appendChild(grid);
+        if (pick.entry_price !== undefined || pick.intrinsic_value !== undefined) {
+          const px = el('div', { style: 'margin-top:8px;font-size:11px;color:#94a3b8;' });
+          if (pick.entry_price !== undefined) px.appendChild(el('span', null, 'Entry: ' + fmtNum(pick.entry_price, 2) + '  '));
+          if (pick.intrinsic_value !== undefined) px.appendChild(el('span', null, 'IV: ' + fmtNum(pick.intrinsic_value, 2)));
+          card.appendChild(px);
+        }
+        return card;
+      }
+      function renderEmpty(label) {
+        const d = el('div', { style: 'padding:24px;text-align:center;color:#94a3b8;background:rgba(15,23,42,0.4);border-radius:8px;' });
+        d.appendChild(el('div', { style: 'font-size:13px;margin-bottom:6px;' }, 'No ' + label + ' picks yet'));
+        d.appendChild(el('div', { style: 'font-size:11px;color:#64748b;' }, 'Building track record · n=0/100'));
+        return d;
+      }
+      function render(payload) {
+        const mount = document.getElementById('ueps-section-mount');
+        if (!mount) return;
+        const longPicks = (payload && payload.long_picks) || [];
+        const swingPicks = (payload && payload.swing_picks) || [];
+        const shortPicks = (payload && payload.short_picks) || [];
+        const closedPicks = []; // closed UEPS picks not yet emitted; stub for filter
+        const total = longPicks.length + swingPicks.length + shortPicks.length;
+
+        const counter = document.getElementById('ueps-n-count');
+        if (counter) counter.textContent = 'n=' + total;
+
+        mount.innerHTML = '';
+        if (total === 0) {
+          mount.appendChild(renderEmpty('UEPS'));
+          return;
+        }
+        // Long-term value cards (visible by default — first sub-tab is longterm).
+        longPicks.forEach(function (p) { p.pick_type = 'long_term_value'; mount.appendChild(renderCard(p)); });
+        swingPicks.forEach(function (p) { p.pick_type = 'swing'; mount.appendChild(renderCard(p)); });
+        // Short picks: render under long_term_value so they appear in the default tab,
+        // but mark direction so users see them. Also tag pick_type=short for future filter.
+        shortPicks.forEach(function (p) {
+          p.pick_type = 'short';
+          const card = renderCard(p);
+          // Hidden by default — none of the 3 sub-tabs match 'short' yet. Show under longterm.
+          card.setAttribute('data-pick-type', 'long_term_value');
+          mount.appendChild(card);
+        });
+        if (payload.generated_at) {
+          mount.appendChild(el('div', {
+            style: 'margin-top:14px;font-size:10px;color:#64748b;text-align:right;'
+          }, 'Updated: ' + payload.generated_at));
+        }
+      }
+      function load() {
+        // Cache-bust so fresh runs are visible without forcing user reload.
+        fetch('data/ueps_picks.json?t=' + Date.now(), { cache: 'no-store' })
+          .then(function (r) { return r.ok ? r.json() : null; })
+          .then(function (payload) { if (payload) render(payload); })
+          .catch(function (err) { console.warn('ueps_picks.json fetch failed:', err); });
+      }
+      // Defer until tab is shown the first time so we don't fight the
+      // dashboard's heavier panes for initial bandwidth.
+      const tabBtn = document.querySelector('[data-tab="ueps"]');
+      let loaded = false;
+      function loadOnce() { if (!loaded) { loaded = true; load(); } }
+      if (tabBtn) tabBtn.addEventListener('click', loadOnce);
+      // Also load if the page boots already on the UEPS tab (URL hash, etc).
+      if (document.querySelector('#tab-ueps.tab-content.active')) loadOnce();
+    })();
+  </script>
+</div>
 <div id="tab-links" class="tab-content">
   <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(320px,1fr));gap:16px;padding:8px 0">
     <div style="background:var(--card);border:1px solid var(--border);border-radius:10px;padding:18px">
