@@ -51,7 +51,11 @@ class TestAnonymousStrategyRejection(unittest.TestCase):
         ))
 
     def test_real_strategy_accepted(self):
-        self.assertTrue(is_valid_active_pick(_base_pick(strategy="rsi_bounce")))
+        # 2026-04-27: rsi_bounce was retired in alpha_engine/strategy_blocklist.py
+        # (n=32, WR 40.6%, PF 0.64). Switched to claude_ml_moderate_mut, which is
+        # a non-retired, non-anonymous strategy name, so the assertion still proves
+        # is_valid_active_pick lets a real strategy through.
+        self.assertTrue(is_valid_active_pick(_base_pick(strategy="claude_ml_moderate_mut")))
 
     def test_case_insensitive_self_named_rejected(self):
         self.assertFalse(is_valid_active_pick(
