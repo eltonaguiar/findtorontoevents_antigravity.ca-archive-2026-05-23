@@ -1,54 +1,53 @@
 {
-  "checked_at": "2026-04-28T14:24:40Z",
+  "checked_at": "2026-04-28T15:14:34.175814+00:00",
   "edge_picks_found": [],
   "data_freshness": {
-    "copy_trader_intel/data/okx_picks.json": {
-      "last_modified": "2026-04-28T14:23:12Z",
-      "age_hours": 0.02,
+    "okx_picks.json": {
+      "last_modified": "2026-04-28T15:13:14+00:00",
+      "age_hours": 0.0,
       "stale": false
     },
-    "copy_trader_intel/data/bybit_picks.json": {
-      "last_modified": "2026-04-28T14:23:12Z",
-      "age_hours": 0.02,
+    "bybit_picks.json": {
+      "last_modified": "2026-04-28T15:13:14+00:00",
+      "age_hours": 0.0,
       "stale": false
     },
-    "copy_trader_intel/data/bitget_picks.json": {
-      "last_modified": "2026-04-25T06:31:32Z",
-      "age_hours": 79.89,
+    "bitget_picks.json": {
+      "last_modified": "2026-04-25T06:31:32+00:00",
+      "age_hours": 80.7,
       "stale": true
     },
-    "copy_trader_intel/data/polymarket_picks.json": {
-      "last_modified": "2026-04-28T14:23:12Z",
-      "age_hours": 0.02,
+    "polymarket_picks.json": {
+      "last_modified": "2026-04-28T15:13:14+00:00",
+      "age_hours": 0.0,
       "stale": false
     },
-    "copy_trader_intel/data/highscore_active_picks.json": {
-      "last_modified": "2026-04-28T14:23:12Z",
-      "age_hours": 0.02,
+    "highscore_active_picks.json": {
+      "last_modified": "2026-04-28T15:13:14+00:00",
+      "age_hours": 0.0,
       "stale": false
     },
-    "alpha_engine/data/polymarket_signals.json": {
-      "last_modified": "2026-04-28T14:23:11Z",
-      "age_hours": 0.02,
+    "polymarket_signals.json": {
+      "last_modified": "2026-04-28T15:13:12+00:00",
+      "age_hours": 0.0,
       "stale": false
     },
-    "alpha_engine/data/kalshi_signals.json": {
-      "last_modified": "2026-04-28T14:23:11Z",
-      "age_hours": 0.02,
+    "kalshi_signals.json": {
+      "last_modified": "2026-04-28T15:13:12+00:00",
+      "age_hours": 0.0,
       "stale": false
     },
-    "alpha_engine/data/prediction_market_whales.json": {
-      "last_modified": "2026-04-28T14:23:11Z",
-      "age_hours": 0.02,
+    "prediction_market_whales.json": {
+      "last_modified": "2026-04-28T15:13:12+00:00",
+      "age_hours": 0.0,
       "stale": false
     }
   },
   "recommendation": "WAIT",
   "notes": [
-    "No Tier A fear_greed LONG picks on target symbols.",
-    "No direct claude_gainer_st LONG source_system picks (referenced only via aggregated_picks/super_signals).",
-    "No dna_winner SHORT picks.",
-    "Excluded: alpha_engine LONG (37% WR), tsmom_strategy (n=1), conf>=0.90 (NEARUSDT/LTCUSDT/LINKUSDT/BTCUSDT/GOOGL).",
-    "bitget_picks.json STALE (>72h old); all other pipeline files fresh (<1h)."
+    "No Tier A (fear_greed) or Tier B (claude_gainer_st LONG / dna_winner SHORT) picks active.",
+    "Active picks screened: 31 total \u2014 all filtered by source blocklist (alpha_engine, tsmom_strategy, battleground) or confidence>=0.90 (NEARUSDT/LTCUSDT/LINKUSDT at 0.99) or no backtested-edge match.",
+    "bitget_picks.json is STALE (80.7h) \u2014 bitget feed needs investigation.",
+    "All other pipeline files fresh (<1 min old)."
   ]
 }
