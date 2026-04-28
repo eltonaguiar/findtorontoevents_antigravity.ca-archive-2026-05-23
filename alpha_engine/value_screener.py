@@ -5,7 +5,7 @@ Wiring plan: Phase 14 GHA workflows + Phase 11 dashboard.
 
 Composite formula (verbatim from SYNTHESIS.md §3):
 
-    LongTermScore = (0.55 * ValueComposite + 0.45 * QualityComposite) * SafetyGate
+    LongTermScore = (0.45 * ValueComposite + 0.55 * QualityComposite) * SafetyGate
 
     ValueComposite = 0.40 * MagicFormulaPercentile
                    + 0.35 * AcquirersMultiplePercentile
@@ -41,8 +41,8 @@ MAX_10K_FILING_AGE_DAYS: int = 540
 EXCLUDED_ASSET_CLASSES: frozenset[str] = frozenset({"Financial", "Utilities"})
 
 # Composite weights
-VALUE_WEIGHT: float = 0.55
-QUALITY_WEIGHT: float = 0.45
+VALUE_WEIGHT: float = 0.45  # v1.1 quality-tilt (was 0.55 in v1.0; see research/08+06)
+QUALITY_WEIGHT: float = 0.55  # v1.1 quality-tilt (was 0.45 in v1.0)
 W_MAGIC: float = 0.40
 W_ACQUIRERS: float = 0.35
 W_FCF: float = 0.25
