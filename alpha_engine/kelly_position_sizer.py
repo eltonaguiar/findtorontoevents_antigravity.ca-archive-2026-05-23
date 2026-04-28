@@ -187,22 +187,27 @@ def _apply_hyro_risk_sizer(pick: dict, sized_usd: float, portfolio_value: float)
     wr = float(pick.get("strat_fwd_wr") or 0.0)
     if wr > 1.0:
         wr = wr / 100.0
-    hyro = size_pick(
-        pick,
-        account_balance=portfolio_value,
-        target_risk_pct=float(os.getenv("HYRO_TARGET_RISK_PCT", "0.75") or 0.75),
-        todays_realized_pnl_pct=float(os.getenv("HYRO_TODAY_PNL_PCT", "0.0") or 0.0),
-        win_rate_est=max(0.0, min(1.0, wr)) if wr > 0 else None,
-        avg_win_pct=float(pick.get("avg_win_pct") or 2.5),
-        avg_loss_pct=float(pick.get("avg_loss_pct") or 1.0),
-    )
-    if not hyro.get("passed", True):
-        pick["hyro_reject_reasons"] = hyro.get("reject_reasons", [])
-        return 0.0
-    hyro_size = float(hyro.get("size_usd") or sized_usd)
-    pick["hyro_size_usd"] = round(hyro_size, 2)
-    pick["hyro_rationale"] = hyro.get("rationale")
-    return min(sized_usd, hyro_size)
+    try:
+        hyro = size_pick(
+            pick,
+            account_balance=portfolio_value,
+            target_risk_pct=float(os.getenv("HYRO_TARGET_RISK_PCT", "0.75") or 0.75),
+            todays_realized_pnl_pct=float(os.getenv("HYRO_TODAY_PNL_PCT", "0.0") or 0.0),
+            win_rate_est=max(0.0, min(1.0, wr)) if wr > 0 else None,
+            avg_win_pct=float(pick.get("avg_win_pct") or 2.5),
+            avg_loss_pct=float(pick.get("avg_loss_pct") or 1.0),
+        )
+        if not hyro.get("passed", True):
+            pick["hyro_reject_reasons"] = hyro.get("reject_reasons", [])
+            return 0.0
+        hyro_size = float(hyro.get("size_usd") or sized_usd)
+        pick["hyro_size_usd"] = round(hyro_size, 2)
+        pick["hyro_rationale"] = hyro.get("rationale")
+        return min(sized_usd, hyro_size)
+    except Exception as e:
+        import logging
+        logging.getLogger(__name__).debug("Hyro size_pick failed: %s", e)
+        return sized_usd
 
 
 # ---------------------------------------------------------------------------
