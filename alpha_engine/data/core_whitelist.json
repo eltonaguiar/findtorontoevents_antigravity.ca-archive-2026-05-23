@@ -70,7 +70,6 @@
     "KC_SCALP_v1",
     "MACD Momentum",
     "ML Ranker",
-    "MeanReversionBB",
     "Meta Learner",
     "VWAP_ELITE_v1",
     "Volume Spike Scout",
@@ -136,7 +135,6 @@
     "alpha_engine_fast::widened_tp_momentum_carry",
     "altcoin_season_rotation",
     "autocorrelation_exploiter",
-    "baby_strats_forward::atr_percentile_gate",
     "baby_strats_forward::atr_regime_rsi",
     "baby_strats_forward::crypto_adx_pullback_trendresume_v1",
     "baby_strats_forward::crypto_bayesian_regime_transition_momentum_v1",
@@ -253,7 +251,6 @@
     "baby_strats_forward::mean_reversion_momentum",
     "baby_strats_forward::multi_period_rsi_confluence",
     "baby_strats_forward::multi_period_rsi_confluence_doge",
-    "baby_strats_forward::multi_period_rsi_confluence_eth",
     "baby_strats_forward::multi_period_rsi_confluence_sol",
     "baby_strats_forward::multi_period_rsi_confluence_xrp",
     "baby_strats_forward::vwap_deviation_reversion_doge_v1",
@@ -261,7 +258,6 @@
     "baby_strats_forward::vwap_deviation_reversion_sol_v1",
     "baby_strats_forward::vwap_deviation_reversion_xrp_v1",
     "battleground::crypto_bayesian_regime_transition_momentum_v1",
-    "battleground::multi_period_rsi_confluence_eth",
     "battleground_ml_relaxed_mut",
     "battleground_vwap_1h_mut",
     "binance_smart_money",
@@ -281,7 +277,6 @@
     "claude_gainer_st::st_multi_day_momentum",
     "claude_gainer_st::st_obv_support_divergence",
     "claude_gainer_st::st_rsi_vol_bounce",
-    "claude_ml_moderate_mut",
     "clone_hl_copy_ABC_41M",
     "clone_hl_copy_Auros_66M",
     "clone_hl_copy_whale_433roi",
@@ -316,7 +311,6 @@
     "cyclic_momentum_stack",
     "data_first_scanner_follow",
     "dna_winner_picks::battleground_vwap_1h_mut",
-    "dna_winner_picks::claude_ml_moderate_mut",
     "dna_winner_picks::kimi_funding_arb_relaxed_mut",
     "double_top_bottom_detector",
     "dxy_correlation_regime",
@@ -507,7 +501,6 @@
     "session_volatility_expansion",
     "signal_aggregator::unknown",
     "signal_engine_momentum_mut",
-    "signal_validation::MeanReversionBB",
     "signal_validation::MomentumEMA",
     "smart_money_fvg",
     "sr_breakout_retest",
@@ -643,6 +636,24 @@
       "new_kills_added": 166,
       "capital_saved": 650483.16,
       "proven_promoted": 5
-    }
+    },
+    "kill_list_max_age_days": 21,
+    "kill_list_unblocks": [
+      {
+        "date": "2026-04-29",
+        "actor": "fix/edge-delivery-3-fixes-2026-04-29",
+        "report": "reports/EDGE_DELIVERY_INVESTIGATION_2026_04_29.md",
+        "rationale": "5-week-stale kill_list (last_kill_run 2026-03-26) blocked 4 S-tier strategies with current PF>1.5/WR>50/n>=10 30d performance. MeanReversionBB was contradictorily in BOTH kill_list and core_strategies; kill won.",
+        "removed_entries": [
+          "MeanReversionBB",
+          "signal_validation::MeanReversionBB",
+          "claude_ml_moderate_mut",
+          "dna_winner_picks::claude_ml_moderate_mut",
+          "baby_strats_forward::atr_percentile_gate",
+          "baby_strats_forward::multi_period_rsi_confluence_eth",
+          "battleground::multi_period_rsi_confluence_eth"
+        ]
+      }
+    ]
   }
 }
