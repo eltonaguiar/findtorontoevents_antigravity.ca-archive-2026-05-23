@@ -1,55 +1,94 @@
 {
-  "checked_at": "2026-04-29T15:07:19+00:00",
+  "checked_at": "2026-04-29T16:05:17.744523+00:00",
   "edge_picks_found": [],
-  "active_picks_scanned": 24,
-  "rejection_summary": {
-    "battleground_blocked": 2,
-    "tsmom_strategy_insufficient_sample": 5,
-    "alpha_engine_long_37pct_wr": 4,
-    "confidence_ge_090_danger_zone": 1,
-    "unqualified_sources": 12
-  },
+  "active_picks_scanned": 18,
+  "blocked_picks": [
+    {
+      "symbol": "XRPUSDT",
+      "reason": "battleground source (35.7% WR)"
+    },
+    {
+      "symbol": "ETHUSDT",
+      "reason": "battleground source (35.7% WR)"
+    },
+    {
+      "symbol": "BTCUSDT",
+      "reason": "confidence 0.937 >= 0.90 danger zone"
+    },
+    {
+      "symbol": "SUIUSDT",
+      "reason": "alpha_engine LONG (37% WR)"
+    },
+    {
+      "symbol": "TAOUSDT",
+      "reason": "tsmom_strategy (n=1, insufficient sample)"
+    },
+    {
+      "symbol": "PENGUUSDT",
+      "reason": "tsmom_strategy (n=1, insufficient sample)"
+    },
+    {
+      "symbol": "GOOGL",
+      "reason": "alpha_engine + confidence 0.95 >= 0.90"
+    },
+    {
+      "symbol": "TONUSDT",
+      "reason": "alpha_engine LONG (37% WR)"
+    }
+  ],
   "data_freshness": {
     "okx_picks.json": {
-      "last_modified": "2026-04-29T15:07:00+00:00",
-      "age_seconds": 19,
+      "last_modified_unix": 1777478645,
+      "last_modified_iso": "2026-04-29T16:04:05+00:00",
+      "age_seconds": 20,
       "stale": false
     },
     "bybit_picks.json": {
-      "last_modified": "2026-04-29T15:07:00+00:00",
-      "age_seconds": 19,
+      "last_modified_unix": 1777478645,
+      "last_modified_iso": "2026-04-29T16:04:05+00:00",
+      "age_seconds": 20,
       "stale": false
     },
     "bitget_picks.json": {
-      "last_modified": "2026-04-25T06:31:32+00:00",
-      "age_seconds": 376547,
+      "last_modified_unix": 1777098692,
+      "last_modified_iso": "2026-04-25T06:31:32+00:00",
+      "age_seconds": 379973,
       "stale": true
     },
     "polymarket_picks.json": {
-      "last_modified": "2026-04-29T15:07:00+00:00",
-      "age_seconds": 19,
+      "last_modified_unix": 1777478645,
+      "last_modified_iso": "2026-04-29T16:04:05+00:00",
+      "age_seconds": 20,
       "stale": false
     },
     "highscore_active_picks.json": {
-      "last_modified": "2026-04-29T15:07:00+00:00",
-      "age_seconds": 19,
+      "last_modified_unix": 1777478645,
+      "last_modified_iso": "2026-04-29T16:04:05+00:00",
+      "age_seconds": 20,
       "stale": false
     },
     "polymarket_signals.json": {
-      "last_modified": "2026-04-29T15:07:00+00:00",
-      "age_seconds": 19,
+      "last_modified_unix": 1777478644,
+      "last_modified_iso": "2026-04-29T16:04:04+00:00",
+      "age_seconds": 21,
       "stale": false
     },
     "kalshi_signals.json": {
-      "last_modified": "2026-04-29T15:07:00+00:00",
-      "age_seconds": 19,
+      "last_modified_unix": 1777478644,
+      "last_modified_iso": "2026-04-29T16:04:04+00:00",
+      "age_seconds": 21,
       "stale": false
     },
     "prediction_market_whales.json": {
-      "last_modified": "2026-04-29T15:07:00+00:00",
-      "age_seconds": 19,
+      "last_modified_unix": 1777478644,
+      "last_modified_iso": "2026-04-29T16:04:04+00:00",
+      "age_seconds": 21,
       "stale": false
     }
   },
-  "recommendation": "WAIT"
+  "stale_files": [
+    "bitget_picks.json"
+  ],
+  "recommendation": "WAIT",
+  "recommendation_reason": "No picks match backtested Tier A/B edge criteria. All active picks are either from blocked sources (battleground, alpha_engine LONG, tsmom_strategy), above the confidence danger threshold (>=0.90), or unvalidated sources. bitget_picks.json is stale by ~105h but other pipeline files are fresh (<30s)."
 }

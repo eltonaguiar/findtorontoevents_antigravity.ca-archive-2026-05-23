@@ -12,7 +12,14 @@ Two categories tracked:
                  (forward paper test; see docs/STRATEGY_FACTORY_V1_1_AMENDMENTS.md).
                  Hard-blocked from live emission until validated; may still run
                  in paper-trading mode when feed_hygiene is bypassed intentionally.
+
+Rollback flags:
+  * RAPID_FIRE_MACD_KILL_DISABLED=1 — temporarily disables the
+    ("rapid_fire", "macd_rsi_confluence") composite kill. Default off
+    (kill active). Added 2026-04-29 alongside the surgical kill.
 """
+
+import os
 
 # 2026-04-18: retired after V3 playbook review (peer-review external AIs).
 # All three have n >= 1500 closed trades with sub-30% WR and cumulative losses.
@@ -101,6 +108,29 @@ _RETIRED_SYSTEM_STRATEGY_PAIRS = frozenset({
     # docs/AUDIT_ADDITIONAL_FIXES_2026_04_20.md Finding #2.
     ("copy_trader_intel", "copy_hl_lb_None"),
     ("alpha_engine", "copy_hl_lb_None"),
+    # 2026-04-29: rapid_fire x macd_rsi_confluence — surgical kill per
+    # round 2 4-AI panel unanimous P0 (5/5 concurrence). This single
+    # composite is the single largest contributor to BANNED-tier closures:
+    #   n=133 closed picks (CRYPTO only, 100% LONG)
+    #   100% BANNED trust_tier (133/133)
+    #   WR 36.8%, sum pnl_pct -48.88%, avg -0.367% / trade
+    #   Accounts for ~39% of all BANNED-tier closures system-wide
+    # Mutation analysis (per docs/MUTATION_THREE_AXIS_PROTOCOL.md):
+    #   - Direction axis: 100% LONG, 0 SHORT — no inverse evidence base.
+    #   - Symbol axis: top 10 symbols (XAUTUSDT, XRPUSDT, ORDIUSDT, LINKUSDT,
+    #     SOLUSDT, LTCUSDT, DOGEUSDT, ZECUSDT, APTUSDT, TAOUSDT) all n<=7;
+    #     individual "winners" (LTCUSDT/ZECUSDT/APTUSDT/TAOUSDT 75% WR) are
+    #     n=4 each — multi-comparison risk per panel Bonferroni caveat.
+    #   - Timeframe axis: all picks have timeframe=None — no slice possible.
+    # Mutation NOT viable: no SHORT data, no TF data, symbol "winners" are
+    # cherry-picks. Surgical kill is the right escalation per
+    # docs/STRATEGY_INVESTIGATION_BEFORE_KILL.md (Stage-5 hard block when
+    # rehab axes are unavailable, not just untested).
+    # Investigation: reports/strategy_kill_rapid_fire_macd_rsi_confluence_2026_04_29.md
+    # Round 2 panel synthesis: reports/ai_round2_synthesis_2026_04_29.md
+    # Rollback: set env RAPID_FIRE_MACD_KILL_DISABLED=1 to bypass (off by
+    # default — hard-block active).
+    ("rapid_fire", "macd_rsi_confluence"),
 })
 
 # 2026-04-19: 6 strategies landed on main from 2 different Copilot PRs
@@ -208,6 +238,30 @@ def block_reason(name) -> str:
     return ""
 
 
+def _rapid_fire_macd_kill_active() -> bool:
+    """Return True iff the ("rapid_fire","macd_rsi_confluence") kill is hot.
+
+    Default: True (kill active). Set env RAPID_FIRE_MACD_KILL_DISABLED=1 to
+    bypass for rollback / investigation. Any non-empty truthy value disables
+    the kill; falsy / unset / "0" / "false" keeps it active.
+    """
+    flag = (os.environ.get("RAPID_FIRE_MACD_KILL_DISABLED") or "").strip().lower()
+    if flag in ("1", "true", "yes", "on"):
+        return False
+    return True
+
+
+def _pair_is_blocked(sys_name: str, strat: str) -> bool:
+    """Composite-pair blocklist check honoring per-pair rollback flags."""
+    pair = (sys_name, strat)
+    if pair not in _RETIRED_SYSTEM_STRATEGY_PAIRS:
+        return False
+    # Per-pair rollback flags
+    if pair == ("rapid_fire", "macd_rsi_confluence") and not _rapid_fire_macd_kill_active():
+        return False
+    return True
+
+
 def is_blocked_pick(pick) -> bool:
     """Return True if the pick should be blocked, checking both strategy name
     and system-strategy composite pairs.
@@ -219,7 +273,7 @@ def is_blocked_pick(pick) -> bool:
     sys_name = str(pick.get("source_system") or "").strip()
     if is_blocked_strategy(strat):
         return True
-    if (sys_name, strat) in _RETIRED_SYSTEM_STRATEGY_PAIRS:
+    if _pair_is_blocked(sys_name, strat):
         return True
     return False
 
@@ -233,6 +287,6 @@ def pick_block_reason(pick) -> str:
     r = block_reason(strat)
     if r:
         return r
-    if (sys_name, strat) in _RETIRED_SYSTEM_STRATEGY_PAIRS:
+    if _pair_is_blocked(sys_name, strat):
         return "retired-composite"
     return ""

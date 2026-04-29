@@ -3626,8 +3626,33 @@ def passes_active_gate(pick: Dict[str, Any]) -> bool:
     # Hard-block BANNED/AVOID trust tiers — catastrophic trust picks must never display
     _pick_trust_tier = str(pick.get("trust_tier", "") or "").upper()
     if _pick_trust_tier in BLOCKED_ACTIVE_TRUST_TIERS:
-        logger.debug(f"Pick rejected: trust_tier={_pick_trust_tier} blocked ({symbol})")
-        return False
+        # Per round 2 4-AI panel (2026-04-29,
+        # reports/ai_round2_synthesis_2026_04_29.md Finding 2):
+        # EQUITY trust-tier is INVERTED. Recent 3500 closed picks:
+        #   EQUITY UNTRUSTED: n=185 WR 58.9% sum +$246.23 (TOP)
+        #   EQUITY BANNED:    n=143 WR 47.6% sum  +$51.05 (positive!)
+        #   EQUITY RELIABLE:  n= 26 WR 61.5% sum  -$10.51 (LOSING)
+        # CRYPTO behaves normally (RELIABLE +$107, BANNED -$57).
+        # Trust model is overfit to CRYPTO mean-reversion and misfires
+        # on EQUITY momentum picks.
+        #
+        # Safety: default-off opt-in flag. When ON, EQUITY picks bypass
+        # the trust-tier gate entirely (regardless of trust_tier).
+        # CRYPTO and other asset classes unchanged.
+        _ac_trust_exempt = str(pick.get("asset_class", "") or "").upper().strip()
+        if (
+            _ac_trust_exempt == "EQUITY"
+            and os.environ.get("EQUITY_TRUST_TIER_EXEMPT_ENABLED", "0") == "1"
+        ):
+            logger.debug(
+                "EQUITY trust-tier gate bypassed via "
+                "EQUITY_TRUST_TIER_EXEMPT_ENABLED=1 "
+                f"(tier={_pick_trust_tier}, symbol={symbol})"
+            )
+            # fall through — skip the trust-tier hard-block for EQUITY
+        else:
+            logger.debug(f"Pick rejected: trust_tier={_pick_trust_tier} blocked ({symbol})")
+            return False
 
     # GC=F Bad Data Protection (audit session 2026-04-05; revised post-diagnostic)
     # Total Active Futures Audit confirmed Gold (GC=F) entry ~4702.
@@ -3659,13 +3684,44 @@ def passes_active_gate(pick: Dict[str, Any]) -> bool:
     # (alpha_engine/walkforward_validator.py:53, back-stamped via
     # audit_trail/dashboard_generator.py:11898), so the n=1194 historical smoke
     # is partially tautological — env-var allows quick rollback without code change.
+    # Hoist wf_verdict read so both blocks below can use it independently.
+    _wf_raw = pick.get("wf_verdict")
+    _wf_norm = str(_wf_raw or "").upper().strip()
+
     if os.environ.get("WF_VERDICT_FAILING_BLOCK_ENABLED", "1") == "1":
-        if str(pick.get("wf_verdict", "") or "").upper().strip() == "FAILING":
+        if _wf_norm == "FAILING":
             logger.debug(
                 "Pick rejected: wf_verdict=FAILING (%s %s) — n=1194 WR=35.6%% PF=0.742",
                 symbol, pick.get("strategy", ""),
             )
             return False
+
+    # ── Null wf_verdict opt-in block (2026-04-29) ──
+    # Per 4-AI panel unanimous P0 verdict
+    # (reports/findings_validation_synthesis_2026_04_29.md, Finding 1):
+    # PR #480's FAILING-only block is functionally inert because 87% of
+    # currently-active picks have wf_verdict=null — the gate only catches
+    # 4/29 of them. Panel recommendation: "Treat null wf_verdict as
+    # FAILING in the gate; reject ingestion or default-fail at the emitter."
+    #
+    # ROLLBACK SEMANTICS (per cross-AI pre-merge review): this block lives
+    # OUTSIDE the WF_VERDICT_FAILING_BLOCK_ENABLED guard so disabling
+    # PR #480's FAILING block (rollback to "0") does NOT silently disable
+    # the null block. Each flag is independently controlled.
+    #
+    # Safety: this flag is DEFAULT-OFF. Flipping ON before backfilling the
+    # 3 high-null emitters (alpha_engine_fast 39/39 null, aggregated_picks
+    # 21/22 null, kimi_riseoftheclaw 119/285 null) would block ~87% of
+    # currently-emitted picks. Operator flips on AFTER >=95% backfill.
+    if (
+        os.environ.get("WF_VERDICT_NULL_TREATED_AS_FAILING_ENABLED", "0") == "1"
+        and (_wf_raw is None or _wf_norm == "")
+    ):
+        logger.debug(
+            "Pick rejected: wf_verdict=null treated as FAILING (%s %s) — opt-in flag ON",
+            symbol, pick.get("strategy", ""),
+        )
+        return False
 
     # ── Blocker 2 defense-in-depth (2026-04-22): hard-reject EXEMPT_FROM_SAFETY_GATES ──
     # Per reports/HC_GATE_BLOCKER_2_PLACEHOLDER_STATS_DIAGNOSIS_2026_04_22.md,
@@ -4329,7 +4385,16 @@ def passes_smart_gate(pick: Dict[str, Any]) -> bool:
         trust_label in BLOCKED_ACTIVE_TRUST_LABELS
         or trust_tier in BLOCKED_ACTIVE_TRUST_TIERS
     ):
-        return False
+        # See passes_active_gate trust-tier comment for the full rationale
+        # (round 2 4-AI panel verdict, reports/ai_round2_synthesis_2026_04_29.md
+        # Finding 2): EQUITY trust-tier is INVERTED. Default-off opt-in
+        # bypass — flag ON means EQUITY skips this hard-block; CRYPTO unchanged.
+        _ac_smart_exempt = str(pick.get("asset_class", "") or "").upper().strip()
+        if not (
+            _ac_smart_exempt == "EQUITY"
+            and os.environ.get("EQUITY_TRUST_TIER_EXEMPT_ENABLED", "0") == "1"
+        ):
+            return False
     if _has_direction_conflict(pick):
         return False
     if sym_track_total >= 3 and sym_track_wr < 45:
