@@ -4734,6 +4734,7 @@ _VERIFIED_ALPHA_COPY_SOURCES = {
     "highscore_pick",
     "alpha_engine",
     "smart_picks",
+    "claude_gainer_st",
 }
 _VERIFIED_ALPHA_CURATED_COPY_STRATEGIES = {
     "forex_rsi2_mean_reversion",
