@@ -518,13 +518,10 @@ jobs:
           # Disable submodule recursion  orphaned .claude/skills/obsidian ref in history causes exit 128
           git config --global submodule.recurse false
           git config --global protocol.version 2
-          # Unshallow if needed (fetch-depth: 1 saves clone time but rebase needs history).
-          # Guard against running on a complete clone — unconditional --unshallow logs
-          # `fatal: --unshallow on a complete repository does not make sense` which
-          # pollutes failure diagnostics.
-          if [ "$(git rev-parse --is-shallow-repository 2>/dev/null)" = "true" ]; then
-            git fetch --unshallow 2>&1 || true
-          fi
+          # safe_push.sh handles shallow repos via --deepen=150 internally;
+          # workflow-level `git fetch --unshallow` was blowing up disk on
+          # ubuntu-latest runners (.git is 37GB). See PR for chronic-failure
+          # context.
           # ---------------------------------------------------------------------------
           # PHASE 1: Stage and commit generated files locally
           # ---------------------------------------------------------------------------

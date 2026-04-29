@@ -351,6 +351,8 @@ def _load_recent_earnings_surprise(symbol: str, earnings_dir: Path, max_age_days
         payload = json.loads(p.read_text(encoding="utf-8"))
     except Exception:
         return None
+    if not isinstance(payload, dict):
+        return None
     history = payload.get("history")
     if not isinstance(history, list):
         return None
