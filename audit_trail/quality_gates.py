@@ -589,6 +589,17 @@ BLOCKED_ACTIVE_TRUST_LABELS = {"AVOID", "BANNED"}
 # UNTRUSTED added: client-side already blocked BANNED+UNTRUSTED; server-side must match.
 # 7 UNTRUSTED picks from kimi_riseoftheclaw were leaking through with score=120 (2026-04-04).
 BLOCKED_ACTIVE_TRUST_TIERS = {"BANNED", "AVOID", "UNTRUSTED"}
+
+# Per Gate 1 Q4 = A (5/5 UNANIMOUS panel + 8-stream consensus 2026-04-29):
+# Trust-tier model is calibrated for CRYPTO. Verified inverted on EQUITY:
+#   EQUITY UNTRUSTED n=185 +$246 (TOP); RELIABLE n=26 -$10 (LOSING)
+#   CRYPTO RELIABLE  n=716 +$107;       BANNED   n=157 -$57 (NORMAL)
+# Therefore: bypass trust-tier gate by default for ALL non-CRYPTO classes.
+# Each class can be force-re-enabled via TRUST_TIER_GATE_FORCE_<CLASS>_ENABLED=1
+# if research validates a class-specific trust model.
+NON_CRYPTO_TRUST_EXEMPT_CLASSES = frozenset(
+    {"EQUITY", "FOREX", "COMMODITY", "ETF", "BOND", "FUTURES"}
+)
 AUDITED_PM_MIN_HISTORY_WR = 0.65
 AUDITED_PM_MIN_HISTORY_TRADES = 20
 AUDITED_PM_MIN_SOURCE_COUNT = 2
@@ -745,6 +756,20 @@ DIRECTION_SPECIFIC_LOSERS = {
 
 # Energy stocks consistently lose — block from equity portfolios
 EQUITY_BLOCKED_SYMBOLS = {"XLE", "CVX", "XOM"}  # 0W/4L combined, -18.8% PnL
+
+# Per Phase 2-C FOREX panel (6/7 unanimous, 2026-04-29):
+# JPY-cross pairs (CADJPY/EURJPY/NZDJPY/GBPJPY/AUDJPY) BUY-direction picks
+# drove ~-45% sum_pnl on the 30d cohort. LONG and SHORT sub-cohorts are
+# profitable (LONG n=102 +5.66%, SHORT n=158 +3.74%). Kill BUY-direction
+# surgically; preserve LONG/SHORT.
+#
+# USDJPY=X excluded from kill set (panel: n=64 PF 9.50 — keep).
+# Default-on. Rollback: JPY_CROSS_BUY_KILL_DISABLED=1
+# See reports/HFPA_PHASE-2-findings-FOREX-2026-04-29.md
+JPY_CROSS_PAIRS = frozenset({
+    "CADJPY=X", "EURJPY=X", "NZDJPY=X",
+    "GBPJPY=X", "AUDJPY=X",
+})
 
 # Asset-class-level blocks — temporarily disable entire classes with systemic issues
 # FUTURES: score penalty (not an active-list hard ban) per kilo-audit-agent + bus (2026-04-04):
@@ -3626,30 +3651,44 @@ def passes_active_gate(pick: Dict[str, Any]) -> bool:
     # Hard-block BANNED/AVOID trust tiers — catastrophic trust picks must never display
     _pick_trust_tier = str(pick.get("trust_tier", "") or "").upper()
     if _pick_trust_tier in BLOCKED_ACTIVE_TRUST_TIERS:
-        # Per round 2 4-AI panel (2026-04-29,
-        # reports/ai_round2_synthesis_2026_04_29.md Finding 2):
-        # EQUITY trust-tier is INVERTED. Recent 3500 closed picks:
+        # Per Gate 1 Q4 = A (5/5 UNANIMOUS panel + 8-stream consensus
+        # 2026-04-29): the trust-tier model is calibrated for CRYPTO and
+        # produces INVERTED results on every other class. Recent 3500
+        # closed picks confirm:
         #   EQUITY UNTRUSTED: n=185 WR 58.9% sum +$246.23 (TOP)
         #   EQUITY BANNED:    n=143 WR 47.6% sum  +$51.05 (positive!)
         #   EQUITY RELIABLE:  n= 26 WR 61.5% sum  -$10.51 (LOSING)
         # CRYPTO behaves normally (RELIABLE +$107, BANNED -$57).
-        # Trust model is overfit to CRYPTO mean-reversion and misfires
-        # on EQUITY momentum picks.
         #
-        # Safety: default-off opt-in flag. When ON, EQUITY picks bypass
-        # the trust-tier gate entirely (regardless of trust_tier).
-        # CRYPTO and other asset classes unchanged.
+        # Default-on bypass: trust-tier gate is now SKIPPED for FOREX,
+        # COMMODITY, EQUITY, ETF, BOND, and FUTURES. CRYPTO is unchanged.
+        # Each non-CRYPTO class can be re-enabled via dedicated env flag
+        # if research validates a class-specific trust model:
+        #   TRUST_TIER_GATE_FORCE_<CLASS>_ENABLED=1
+        #
+        # Back-compat: PR #508's EQUITY_TRUST_TIER_EXEMPT_ENABLED=1 still
+        # works (deprecated; EQUITY now bypassed by default anyway).
         _ac_trust_exempt = str(pick.get("asset_class", "") or "").upper().strip()
-        if (
+        # Deprecated PR #508 flag — kept for back-compat. When set to "1"
+        # for EQUITY, behaves exactly as before (bypass trust-tier gate).
+        _legacy_equity_flag_on = (
             _ac_trust_exempt == "EQUITY"
             and os.environ.get("EQUITY_TRUST_TIER_EXEMPT_ENABLED", "0") == "1"
-        ):
+        )
+        # Default-on bypass for non-CRYPTO classes unless operator has
+        # explicitly force-re-enabled trust-tier gate for this class.
+        _force_flag = f"TRUST_TIER_GATE_FORCE_{_ac_trust_exempt}_ENABLED"
+        _non_crypto_default_bypass = (
+            _ac_trust_exempt in NON_CRYPTO_TRUST_EXEMPT_CLASSES
+            and os.environ.get(_force_flag, "0") != "1"
+        )
+        if _legacy_equity_flag_on or _non_crypto_default_bypass:
             logger.debug(
-                "EQUITY trust-tier gate bypassed via "
-                "EQUITY_TRUST_TIER_EXEMPT_ENABLED=1 "
-                f"(tier={_pick_trust_tier}, symbol={symbol})"
+                "Trust-tier gate bypassed (Q4=A unanimous, default-on for "
+                "non-CRYPTO; class=%s tier=%s symbol=%s)",
+                _ac_trust_exempt, _pick_trust_tier, symbol,
             )
-            # fall through — skip the trust-tier hard-block for EQUITY
+            # fall through — skip the trust-tier hard-block
         else:
             logger.debug(f"Pick rejected: trust_tier={_pick_trust_tier} blocked ({symbol})")
             return False
@@ -3665,6 +3704,31 @@ def passes_active_gate(pick: Dict[str, Any]) -> bool:
     # Block symbols with known data quality issues (redenomination, bad feeds)
     if symbol.upper() in BLOCKED_SYMBOLS:
         logger.debug(f"Pick rejected: blocked symbol {symbol} (data quality issue)")
+        return False
+
+    # ── JPY-cross BUY-direction surgical kill (Phase 2-C 6/7 panel, 2026-04-29) ──
+    # Per Phase 2-C FOREX panel (reports/HFPA_PHASE-2-findings-FOREX-2026-04-29.md):
+    # JPY-cross pairs (CADJPY/EURJPY/NZDJPY/GBPJPY/AUDJPY) BUY-direction picks drove
+    # the ENTIRE -45.43% jpy_cross 30d loss. Local verification (recent_closed):
+    #   CADJPY=X BUY n=1  sum=-7.54%
+    #   EURJPY=X BUY n=1  sum=-13.55%
+    #   NZDJPY=X BUY n=3  sum=-20.69%
+    #   AUDJPY=X BUY n=1  sum=-3.65%
+    # vs LONG (n=102 +5.66%) and SHORT (n=158 +3.74%) which are profitable.
+    # USDJPY=X excluded (n=64 PF 9.50 historical — keep).
+    # Default-on. Rollback: JPY_CROSS_BUY_KILL_DISABLED=1
+    _jpy_ac = str(pick.get("asset_class", "") or "").upper()
+    _jpy_dir = str(pick.get("direction", "") or "").upper()
+    if (
+        _jpy_ac == "FOREX"
+        and symbol.upper() in JPY_CROSS_PAIRS
+        and _jpy_dir == "BUY"
+        and os.environ.get("JPY_CROSS_BUY_KILL_DISABLED", "0") != "1"
+    ):
+        logger.debug(
+            "Pick rejected: jpy_cross_buy_killed (%s BUY) — Phase 2-C 6/7 panel",
+            symbol,
+        )
         return False
 
     # ── wf_verdict=FAILING hard block (2026-04-28) ──
@@ -4254,6 +4318,25 @@ def passes_smart_gate(pick: Dict[str, Any]) -> bool:
     if not passes_active_gate(pick):
         return False
 
+    # ── JPY-cross BUY-direction surgical kill — defense-in-depth (Phase 2-C, 2026-04-29) ──
+    # passes_active_gate already enforces this, but mirror the rule in Smart so that
+    # any future code path bypassing active still respects the panel verdict.
+    # Default-on. Rollback: JPY_CROSS_BUY_KILL_DISABLED=1
+    _jpy_smart_sym = str(pick.get("symbol", "") or "").upper()
+    _jpy_smart_ac = str(pick.get("asset_class", "") or "").upper()
+    _jpy_smart_dir = str(pick.get("direction", "") or "").upper()
+    if (
+        _jpy_smart_ac == "FOREX"
+        and _jpy_smart_sym in JPY_CROSS_PAIRS
+        and _jpy_smart_dir == "BUY"
+        and os.environ.get("JPY_CROSS_BUY_KILL_DISABLED", "0") != "1"
+    ):
+        logger.debug(
+            "Smart gate: jpy_cross_buy_killed (%s BUY) — Phase 2-C 6/7 panel",
+            _jpy_smart_sym,
+        )
+        return False
+
     # HF Threshold A: exclude from Smart Picks when forward WR lags BT by >15pp (n>=20)
     if pick.get("_hf_threshold_a"):
         logger.debug("Smart gate: HF threshold A (BT/FWD decay)")
@@ -4386,14 +4469,21 @@ def passes_smart_gate(pick: Dict[str, Any]) -> bool:
         or trust_tier in BLOCKED_ACTIVE_TRUST_TIERS
     ):
         # See passes_active_gate trust-tier comment for the full rationale
-        # (round 2 4-AI panel verdict, reports/ai_round2_synthesis_2026_04_29.md
-        # Finding 2): EQUITY trust-tier is INVERTED. Default-off opt-in
-        # bypass — flag ON means EQUITY skips this hard-block; CRYPTO unchanged.
+        # (Gate 1 Q4 = A unanimous, 2026-04-29): trust-tier model is
+        # calibrated for CRYPTO; INVERTED on EQUITY/FOREX/etc.
+        # Default-on bypass for non-CRYPTO classes; CRYPTO unchanged.
+        # Back-compat: PR #508 EQUITY_TRUST_TIER_EXEMPT_ENABLED=1 still works.
         _ac_smart_exempt = str(pick.get("asset_class", "") or "").upper().strip()
-        if not (
+        _legacy_equity_flag_on = (
             _ac_smart_exempt == "EQUITY"
             and os.environ.get("EQUITY_TRUST_TIER_EXEMPT_ENABLED", "0") == "1"
-        ):
+        )
+        _force_flag = f"TRUST_TIER_GATE_FORCE_{_ac_smart_exempt}_ENABLED"
+        _non_crypto_default_bypass = (
+            _ac_smart_exempt in NON_CRYPTO_TRUST_EXEMPT_CLASSES
+            and os.environ.get(_force_flag, "0") != "1"
+        )
+        if not (_legacy_equity_flag_on or _non_crypto_default_bypass):
             return False
     if _has_direction_conflict(pick):
         return False

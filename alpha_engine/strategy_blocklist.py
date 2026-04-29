@@ -21,6 +21,9 @@ Rollback flags:
     ("rapid_fire", "rsi_bounce") composite kill. Default off (kill
     active). Added 2026-04-29 as the Phase 2-A panel-driven follow-up to
     the macd_rsi_confluence kill (PR #509).
+  * GOLDMINE_STOCKS_KILL_DISABLED=1 — temporarily disables the
+    ("goldmine_stocks", "goldmine_{5,6,7}x_consensus") composite kills
+    on EQUITY. Default off (kill active). Added 2026-04-29.
 """
 
 import os
@@ -144,28 +147,22 @@ _RETIRED_SYSTEM_STRATEGY_PAIRS = frozenset({
     #   n=23 closed picks (CRYPTO only, 100% LONG)
     #   100% BANNED trust_tier (23/23)
     #   WR 47.8%, sum pnl_pct -11.37%, avg -0.494% / trade
-    # n=23 sits below the n>=30 candidate threshold but the trend is
-    # consistent with the parent rapid_fire source's 30d performance:
-    #   rapid_fire (source-wide): n=155, WR 38.71%, PF 0.736, sum -58.67%
-    # which the Phase 2-A panel marked Accepted for kill (Cluster
-    # "rapid_fire" support 8/8 in reports/HFPA_PHASE-2-findings-CRYPTO-
-    # 2026-04-29.md, Edge killers section).
-    # Mutation analysis (per docs/MUTATION_THREE_AXIS_PROTOCOL.md):
-    #   - Direction axis: 100% LONG, 0 SHORT. NOT VIABLE.
-    #   - Symbol axis: top symbols all n<=3 (XAUTUSDT n=3, AVAXUSDT n=2,
-    #     XRPUSDT n=2, STOUSDT n=2; remaining 14 symbols at n=1 each).
-    #     The 100%-WR cohorts are all n=1-2 — fail Bonferroni cleanly.
-    #     NOT VIABLE.
-    #   - Timeframe axis: all picks have timeframe=None. NOT VIABLE.
     # All three rehab axes blocked -> Stage-5 hard block per
-    # docs/STRATEGY_INVESTIGATION_BEFORE_KILL.md. Composite-pair scope
-    # (not strategy-wide) preserves rsi_bounce from other systems and
-    # other rapid_fire strategies.
+    # docs/STRATEGY_INVESTIGATION_BEFORE_KILL.md.
     # Investigation: reports/strategy_kill_rapid_fire_rsi_bounce_2026_04_29.md
-    # Phase 2-A synthesis: reports/HFPA_PHASE-2-findings-CRYPTO-2026-04-29.md
-    # Rollback: set env RAPID_FIRE_RSI_BOUNCE_KILL_DISABLED=1 to bypass
-    # (off by default — hard-block active).
+    # Rollback: set env RAPID_FIRE_RSI_BOUNCE_KILL_DISABLED=1 to bypass.
     ("rapid_fire", "rsi_bounce"),
+    # 2026-04-29: goldmine_stocks source on EQUITY — surgical kill per
+    # orchestrator + Copilot cross-check (reports/COPILOT_CROSS_CHECK_2026_04_29.md).
+    # Closed-pick evidence: n=13 EQUITY (100% LONG), WR 0.0%,
+    # sum pnl_pct -53.36%, avg -4.10%/trade. All three consensus tiers
+    # (5x/6x/7x) are 0% WR; higher-confluence "7x" lost MORE than lower —
+    # signal itself is broken. Stage-5 hard block per protocol.
+    # Investigation: reports/strategy_kill_goldmine_stocks_2026_04_29.md
+    # Rollback: set env GOLDMINE_STOCKS_KILL_DISABLED=1 to bypass.
+    ("goldmine_stocks", "goldmine_5x_consensus"),
+    ("goldmine_stocks", "goldmine_6x_consensus"),
+    ("goldmine_stocks", "goldmine_7x_consensus"),
 })
 
 # 2026-04-19: 6 strategies landed on main from 2 different Copilot PRs
@@ -290,17 +287,32 @@ def _rapid_fire_rsi_bounce_kill_active() -> bool:
     """Return True iff the ("rapid_fire","rsi_bounce") kill is hot.
 
     Default: True (kill active). Set env RAPID_FIRE_RSI_BOUNCE_KILL_DISABLED=1
-    to bypass for rollback / investigation. Any non-empty truthy value
-    disables the kill; falsy / unset / "0" / "false" keeps it active.
-
-    Mirrors the rollback plumbing of `_rapid_fire_macd_kill_active()` (added
-    in PR #509) so the two surgical kills share an identical operator
-    contract.
+    to bypass for rollback / investigation.
     """
     flag = (os.environ.get("RAPID_FIRE_RSI_BOUNCE_KILL_DISABLED") or "").strip().lower()
     if flag in ("1", "true", "yes", "on"):
         return False
     return True
+
+
+def _goldmine_stocks_kill_active() -> bool:
+    """Return True iff the goldmine_stocks composite kills are hot.
+
+    Default: True (kill active). Set env GOLDMINE_STOCKS_KILL_DISABLED=1 to
+    bypass for rollback / investigation.
+    """
+    flag = (os.environ.get("GOLDMINE_STOCKS_KILL_DISABLED") or "").strip().lower()
+    if flag in ("1", "true", "yes", "on"):
+        return False
+    return True
+
+
+_GOLDMINE_STOCKS_KILLED_PAIRS = frozenset({
+    ("goldmine_stocks", "goldmine_5x_consensus"),
+    ("goldmine_stocks", "goldmine_6x_consensus"),
+    ("goldmine_stocks", "goldmine_7x_consensus"),
+})
+
 
 
 def _pair_is_blocked(sys_name: str, strat: str) -> bool:
@@ -312,6 +324,8 @@ def _pair_is_blocked(sys_name: str, strat: str) -> bool:
     if pair == ("rapid_fire", "macd_rsi_confluence") and not _rapid_fire_macd_kill_active():
         return False
     if pair == ("rapid_fire", "rsi_bounce") and not _rapid_fire_rsi_bounce_kill_active():
+        return False
+    if pair in _GOLDMINE_STOCKS_KILLED_PAIRS and not _goldmine_stocks_kill_active():
         return False
     return True
 
