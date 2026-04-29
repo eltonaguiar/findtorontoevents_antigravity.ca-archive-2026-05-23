@@ -242,13 +242,21 @@ SYSTEM_TRUST = {
     },
 
     # --- WATCH (mixed or insufficient data) ---
-    "kimi": {
-        "tier": TIER_UNTRUSTED,
-        "forward_wr": 0.385,
-        "total_pnl": -219.0,
-        "closed_trades": 270,
-        "notes": "38.5% WR standalone but 68.4% in consensus. CONFIRMER ONLY since 2026-03-15: solo picks blocked, still counts as weight when 2+ other systems agree.",
-    },
+    # NOTE: 2026-04-29 — `kimi` static UNTRUSTED entry deleted (formerly:
+    # 38.5% WR / 270 trades / -219 total_pnl, last edited 2026-03-15).
+    # Lifetime stats drowned the recent EQUITY 30d edge (WR 79%, PF 7.4,
+    # n=82, +304% sum) and forced 6 of 7 dormant S-tier EQUITY strategies
+    # (all 100% kimi-sourced) to zero active picks. Static-deletion lets
+    # `get_trust("kimi")` fall back to TIER_WATCH (1.0x vote, defaults at
+    # SYSTEM_TRUST.get fallback in line ~577 below) and lets
+    # `get_dynamic_system_tier` recompute from closed_picks each run.
+    # See:
+    #   - reports/kimi_riseoftheclaw_promotion_diagnosis_2026_04_29.md
+    #   - Phase 2-B EQUITY panel 9/9 unanimous
+    #   - PR companion: audit_trail/quality_gates.py
+    #     `_NC_SCORE_EXEMPT_SOURCES` += "kimi_riseoftheclaw"
+    # Documented behavior in docs/CHATWITHIT.md:4234 already asserts
+    # `get_tier("kimi") == "WATCH"` (this restores doc-consistency).
     "crypto_signal_engine": {
         "tier": TIER_WATCH,
         "forward_wr": None,
