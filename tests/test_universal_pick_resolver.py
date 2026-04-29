@@ -29,3 +29,44 @@ def test_is_prediction_market_pick_detects_kalshi_rows() -> None:
     }
 
     assert universal_pick_resolver._is_prediction_market_pick("pm_kalshi_signals", pick) is True
+
+
+def test_extract_pick_fields_populates_asset_class() -> None:
+    """Every resolved pick must carry asset_class so direct readers of
+    universal_resolved_picks.json (forensic tools, copytrader_verification,
+    edge analysis scripts) don't see a missing-field 'unknown' state."""
+    crypto_raw = {
+        "symbol": "BTCUSDT",
+        "direction": "LONG",
+        "entry_price": 60000.0,
+        "take_profit": 61800.0,
+        "stop_loss": 59100.0,
+        "timestamp": "2026-04-28T00:00:00Z",
+        "strategy": "ml_crypto",
+    }
+    pick = universal_pick_resolver._extract_pick_fields(crypto_raw, "ml_crypto_pred")
+    assert pick["asset_class"] == "crypto"
+
+    equity_raw = {
+        "symbol": "AAPL",
+        "direction": "LONG",
+        "entry_price": 200.0,
+        "take_profit": 206.0,
+        "stop_loss": 197.0,
+        "timestamp": "2026-04-28T00:00:00Z",
+        "strategy": "stocks_consensus",
+    }
+    pick = universal_pick_resolver._extract_pick_fields(equity_raw, "goldmine_stocks")
+    assert pick["asset_class"] == "equity"
+
+    forex_raw = {
+        "symbol": "EURUSD=X",
+        "direction": "SHORT",
+        "entry_price": 1.08,
+        "take_profit": 1.07,
+        "stop_loss": 1.085,
+        "timestamp": "2026-04-28T00:00:00Z",
+        "strategy": "fx_consensus",
+    }
+    pick = universal_pick_resolver._extract_pick_fields(forex_raw, "stocks_forex_comp")
+    assert pick["asset_class"] == "forex"
