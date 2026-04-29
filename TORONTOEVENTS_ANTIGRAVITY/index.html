@@ -73,6 +73,25 @@
                 return clone.json().then(function (data) {
                   var events = data.events || data;
                   console.log("✅ [DIAGNOSTIC] Success using: " + currentSource + ". Raw count:", events.length);
+                  // Filter out past-dated events still tagged UPCOMING.
+                  // Per CLAUDE.md Goal #3 + 4-AI panel verdict 2026-04-29: 3625 stale
+                  // events (34% of total) were inflating the events grid as of audit
+                  // on 2026-04-29. See reports/findings_validation_synthesis_2026_04_29.md
+                  // (Finding 8). Filter at the data-source so applyThumbnails(),
+                  // _thumbLookupMap, and the React grid all see only fresh events.
+                  try {
+                    var __today = new Date().toISOString().slice(0, 10);
+                    var __preCount = events.length;
+                    events = events.filter(function (e) {
+                      var d = (e && (e.date || e.start_date || e.startDate || '')).toString().slice(0, 10);
+                      return !d || d >= __today;
+                    });
+                    if (__preCount !== events.length) {
+                      console.log("🧹 [DIAGNOSTIC] Filtered " + (__preCount - events.length) + " past-dated events. Fresh count: " + events.length);
+                    }
+                  } catch (e) {
+                    console.warn("⚠️ [DIAGNOSTIC] Date-staleness filter failed:", e);
+                  }
                   window.__RAW_EVENTS__ = events;
 
                   // Diagnostic check for filtering
