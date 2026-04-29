@@ -958,6 +958,37 @@ BLOCKED_SOURCE_SYSTEMS = {
     # RE-BLOCK TRIGGER: if WR drops below 40% on n >= 50 forward-test trades, add this back.
     "ml_bg_system_f",  # 7 trades, 0% WR, -37.8% PnL
     "rocket_scanner",  # 2026-04-05: 5 active picks, 0% WR, -0.81% avg — kimi + noncrypto-drilldown live audit
+    # 2026-04-28: copy_trader_highscore — Hyperliquid leaderboard SHORT replay system.
+    # System aggregate (audit_dashboard/data/dashboard_data.json):
+    #   resolved=234, WR 31.6%, avg -0.34%, sum -78.41%, PF 0.74, MaxDD 106.5%.
+    # Mutation three-axis autopsy (reports/mutation_analysis_copy_trader_highscore_2026_04_28.txt,
+    # n=283 from universal_resolved_picks.json):
+    #   - DIRECTION axis: hs_lb_None SHORT 32.4% WR / -68.82% sum on n=253 (90% of system
+    #     volume), LONG 80% WR but n=5 — well below the n>=30 statistical floor for any
+    #     mutation save (per docs/MUTATION_THREE_AXIS_PROTOCOL.md §5).
+    #   - SYMBOL axis: 6 symbols show 100% WR with identical +3.50% TP_HIT pnl on
+    #     5-7 SHORT trades each — same placeholder-stat artifact flagged in
+    #     feedback_clone_hl_placeholder_stats.md (2026-04-22). Not realized edge.
+    #   - TIMEFRAME axis: no flips above 5pp threshold.
+    # No axis shows PF>1.2 with n>=30. Last signal 2026-04-19 (already dormant).
+    # Convergent kill recommendation from GitHub Cloud agent (Sonnet 4.6) deep-dive
+    # + Cursor convergent finding c720b66d6b. See reports/zombie_kill_protocol_2026_04_28.md.
+    "copy_trader_highscore",
+    # 2026-04-28: goldmine_stocks — equity 6x-consensus zombie. Active-emitter (last
+    # signal 2026-04-27, 80 active picks generated continuously).
+    # System aggregate: resolved=24, WR 12.5% (3W/21L), sum -70.37%, PF 0.03, MaxDD 70.4%
+    # (closed_picks=434 with 410 awaiting resolver — but the resolved sample is unambiguous).
+    # Mutation three-axis autopsy (reports/mutation_analysis_goldmine_stocks_2026_04_28.txt):
+    #   - DIRECTION axis: 24/24 LONG, no SHORT data — no inverse mutation testable.
+    #   - SYMBOL axis: every symbol with n>=2 is 0% WR (JNJ 0/5, ABBV 0/3, XOM 0/3,
+    #     MRK 0/2, CVX 0/2). Only n=1 wins. No symbol-allowlist subset >= n=10.
+    #   - STRATEGY axis: goldmine_6x_consensus dominant variant is 0/17 = 0% WR /
+    #     -58.71% sum (deterministic-loser fast-path candidate per Kimi feedback).
+    #     goldmine_5x_consensus 3W/2L on n=5 is below the n>=30 floor and sum is
+    #     net negative (-0.31%); cannot save the source.
+    # No axis shows PF>1.2 with n>=30. Convergent finding from EQUITY-class team
+    # (a30df0ac) + GitHub Cloud agent. See reports/zombie_kill_protocol_2026_04_28.md.
+    "goldmine_stocks",
     # 2026-04-04: MUTATION CANDIDATES — NOT blocked, moved to inverse pipeline
     # "claude_gainer",        # 14.3% WR ÔåÆ inverse_claude_gainer = 85.7% WR (VALIDATED)
     # "aggregated_picks",     # 16.7% WR ÔåÆ needs confluence filter + symbol-lock mutation
@@ -4366,20 +4397,44 @@ def passes_smart_gate(pick: Dict[str, Any]) -> bool:
         and wf_verdict in {"VIABLE", "STRONG", "ELITE"}
     )
 
-    # ── Opt-in HF Quality Gate companion (PR feat/wire-hf-quality-gate-2026-04-28) ──
+    # ── HF Quality Gate companion (PR feat/wire-hf-quality-gate-default-on-2026-04-28) ──
     # Per `reports/HEDGE_FUND_EDGE_FINDINGS_2026_04_22.md` thresholds, AND-combined
-    # with smart-gate so it can only ever tighten, never loosen. Default OFF; set
-    # HF_QUALITY_GATE_ENABLED=1 to activate. Soft-fails on any error so smart-gate
+    # with smart-gate so it can only ever tighten, never loosen. Default-ON as of
+    # 2026-04-28 per 4-of-5 external-AI consensus
+    # (`reports/external_ai_review_hf_gate_default_on_2026_04_28.md`); flip to OFF
+    # by setting `HF_QUALITY_GATE_ENABLED=0`. Soft-fails on any error so smart-gate
     # behavior is never broken if the sidecar module raises.
-    if os.environ.get("HF_QUALITY_GATE_ENABLED", "0") == "1":
+    #
+    # Guardrails (mandatory from external-AI consensus):
+    #   1) 50-pick rolling circuit-breaker — auto-bypasses if reject rate > 50%
+    #   2) 200-pick attribution audit log — written to audit_trail/data/hf_gate_telemetry.json
+    #   3) Per-asset-class reject counters — same telemetry file
+    #   4) Pre-flip re-smoke gate — tools/run_hf_gate_smoke.py (CLI guard)
+    if os.environ.get("HF_QUALITY_GATE_ENABLED", "1") == "1":
         try:
             from alpha_engine.hedge_fund_quality_gate import passes_hedge_fund_gate
-            hf_ok, hf_reason = passes_hedge_fund_gate(pick)
-            pick["_hf_quality_gate_pass"] = bool(hf_ok)
-            if not hf_ok:
-                pick["_hf_quality_gate_reason"] = hf_reason
-                logger.debug(f"Smart gate: HF quality gate rejected — {hf_reason}")
-                return False
+            from audit_trail import hf_gate_telemetry as _hfgt
+
+            if _hfgt._should_circuit_break_hf_gate():
+                _hfgt.record_circuit_breaker_trip()
+                logger.warning(
+                    "Smart gate: HF circuit-breaker tripped, skipping HF gate this cycle"
+                )
+                pick["_hf_quality_gate_pass"] = None
+                pick["_hf_quality_gate_reason"] = "circuit_breaker_tripped"
+                # Flush telemetry so the trip is visible to dashboards/CI.
+                _hfgt._flush_telemetry_to_disk()
+                # Skip HF gate this cycle but continue down the rest of smart-gate.
+            else:
+                hf_ok, hf_reason = passes_hedge_fund_gate(pick)
+                pick["_hf_quality_gate_pass"] = bool(hf_ok)
+                if not hf_ok:
+                    pick["_hf_quality_gate_reason"] = hf_reason
+                    logger.debug(f"Smart gate: HF quality gate rejected — {hf_reason}")
+                _hfgt.record_hf_gate_decision(pick, bool(hf_ok), hf_reason)
+                _hfgt._flush_telemetry_to_disk()
+                if not hf_ok:
+                    return False
         except Exception as exc:  # pragma: no cover — safety net only
             logger.debug(f"Smart gate: HF quality gate raised, soft-failing: {exc}")
 

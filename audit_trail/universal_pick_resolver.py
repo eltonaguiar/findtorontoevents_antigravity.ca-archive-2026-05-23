@@ -24,6 +24,7 @@ from collections import defaultdict
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
 from audit_trail.pnl_ingest_sanity import apply_pnl_clamp_to_pick
+from alpha_engine.asset_class import normalize_asset_class
 
 MAX_HOLD_HOURS = 48  # Auto-expire picks older than 48h
 RESOLVED_FILE = ROOT / "audit_trail" / "data" / "universal_resolved_picks.json"
@@ -484,6 +485,9 @@ def _extract_pick_fields(raw, system_name):
         "strategy": strategy,
         "source_system": system_name,
     }
+    # Populate asset_class so consumers reading universal_resolved_picks.json
+    # directly (not via dashboard_generator._normalize_pick) see a labeled class.
+    pick["asset_class"] = normalize_asset_class({**raw, **pick})
     
     # ── PRESERVE ALL SCORING METADATA ──
     # This is the critical fix - without this, quality metrics are lost on resolution

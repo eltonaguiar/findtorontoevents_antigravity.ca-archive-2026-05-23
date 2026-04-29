@@ -702,6 +702,9 @@ def test_equity_forward_unproven_still_gets_conf_danger_and_long_deadzone() -> N
 
 
 def test_smart_gate_forex_uses_forward_wr_alias_fields(monkeypatch) -> None:
+    # Isolate from HF gate (PR #495 flipped default-on); this test exercises the
+    # smart-gate forward_wr alias path, not HF banned-symbol behavior.
+    monkeypatch.setenv("HF_QUALITY_GATE_ENABLED", "0")
     pick = _base_pick(
         source_system="copy_trader_myfxbook",
         asset_class="FOREX",
