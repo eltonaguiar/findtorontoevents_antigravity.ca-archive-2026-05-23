@@ -226,3 +226,36 @@ def test_env_flag_default_is_off(monkeypatch):
     pick = _base_pick()
     pick.pop("wf_verdict", None)
     assert passes_active_gate(pick) is True
+
+
+# ──────────────────────────────────────────────────────────────────────
+# Rollback semantics: each flag must be independent (cross-AI review fix)
+# ──────────────────────────────────────────────────────────────────────
+
+
+def test_null_blocked_when_failing_flag_off_but_null_flag_on(monkeypatch):
+    """Critical regression guard from cross-AI pre-merge review.
+
+    Original implementation nested the null-block INSIDE the
+    WF_VERDICT_FAILING_BLOCK_ENABLED guard. Result: an operator rolling
+    back PR #480 (setting FAILING flag to '0') would silently disable the
+    null-block too. This test pins that the null-block fires INDEPENDENTLY
+    of the FAILING flag's state.
+    """
+    monkeypatch.setenv("WF_VERDICT_FAILING_BLOCK_ENABLED", "0")  # PR #480 rollback
+    monkeypatch.setenv("WF_VERDICT_NULL_TREATED_AS_FAILING_ENABLED", "1")
+    pick = _base_pick()
+    pick.pop("wf_verdict", None)
+    assert passes_active_gate(pick) is False, (
+        "null-block must fire independently of WF_VERDICT_FAILING_BLOCK_ENABLED — "
+        "rollback of PR #480 should not silently disable the null block"
+    )
+
+
+def test_failing_blocked_when_failing_flag_on_but_null_flag_off(monkeypatch):
+    """Mirror invariant: PR #480's FAILING block fires regardless of the
+    null flag's state."""
+    monkeypatch.setenv("WF_VERDICT_FAILING_BLOCK_ENABLED", "1")
+    monkeypatch.setenv("WF_VERDICT_NULL_TREATED_AS_FAILING_ENABLED", "0")
+    pick = _base_pick(wf_verdict="FAILING")
+    assert passes_active_gate(pick) is False
