@@ -1,30 +1,41 @@
 {
-  "generated_at": "2026-04-29T01:46:37.450841+00:00",
+  "generated_at": "2026-04-29T03:18:42.281438+00:00",
   "metrics": {
     "total_non_crypto": 50,
-    "flagged_count": 2,
-    "pass_count": 48,
-    "pass_rate": 96.0,
-    "avg_confidence": 0.662,
+    "flagged_count": 3,
+    "pass_count": 47,
+    "pass_rate": 94.0,
+    "avg_confidence": 0.663,
     "avg_risk_reward": 1.45,
     "direction_balance": {
-      "long": 24,
-      "short": 26,
-      "ratio": "24L/26S",
-      "pct_long": 48.0
+      "long": 25,
+      "short": 25,
+      "ratio": "25L/25S",
+      "pct_long": 50.0
     },
     "freshness_hours": 0.0,
     "coverage": {
       "stocks": 6,
-      "forex": 21,
+      "forex": 19,
+      "commodity": 14,
       "futures": 1,
-      "commodity": 12,
       "equity": 10
     }
   },
   "flagged_picks": [
     {
-      "id": "multi_asset_futures_bb_mean_reversion::ZW=F::2026-04-29_0146",
+      "id": "cta_commodity_momentum_term::CL=F::2026-04-29_0318",
+      "symbol": "CL=F",
+      "category": "commodity",
+      "strategy": "cta_commodity_momentum_term",
+      "direction": "LONG",
+      "issues": [
+        "TP distance 17.1% exceeds commodity max 15.0%",
+        "SL distance 13.7% exceeds commodity max 10.0%"
+      ]
+    },
+    {
+      "id": "multi_asset_futures_bb_mean_reversion::ZW=F::2026-04-29_0318",
       "symbol": "ZW=F",
       "category": "commodity",
       "strategy": "futures_bb_mean_reversion",
@@ -34,7 +45,7 @@
       ]
     },
     {
-      "id": "multi_asset_futures_bb_mean_reversion::ZC=F::2026-04-29_0146",
+      "id": "multi_asset_futures_bb_mean_reversion::ZC=F::2026-04-29_0318",
       "symbol": "ZC=F",
       "category": "commodity",
       "strategy": "futures_bb_mean_reversion",
@@ -73,6 +84,6 @@
   "multi_asset_mirror": {
     "path": "/home/runner/work/findtorontoevents_antigravity.ca/findtorontoevents_antigravity.ca/multi_asset/data/active_picks.json",
     "total_picks": 44,
-    "commodity_class_count": 12
+    "commodity_class_count": 14
   }
 }
