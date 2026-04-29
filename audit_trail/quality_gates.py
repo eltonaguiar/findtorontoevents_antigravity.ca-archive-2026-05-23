@@ -105,6 +105,18 @@ try:
 except ImportError:
     apply_governance_score_adjustment = None  # type: ignore
 
+# ── CPCV gate (opt-in sidecar, default-off) ───────────────────────────────────
+# Per 6/6 AI panel consensus (reports/ai_challenge_synthesis_2026_04_29.md Q8).
+# Mirrors WF_VERDICT_FAILING_BLOCK_ENABLED rollback pattern from PR #480.
+# Enable: CPCV_GATE_ENABLED=1.  Promote to default-on after CPCV-validated
+# pf_lower_5pct > 1.5 on EQUITY OOS data (panel Q7 acceptance criterion).
+try:
+    from alpha_engine.integrations.cpcv_gate import compute_cpcv_metrics as _compute_cpcv_metrics
+    _CPCV_GATE_AVAILABLE = True
+except ImportError:
+    _compute_cpcv_metrics = None  # type: ignore[assignment]
+    _CPCV_GATE_AVAILABLE = False
+
 
 logger = logging.getLogger(__name__)
 _TECH_ALIGN_RE = re.compile(
@@ -3666,6 +3678,25 @@ def passes_active_gate(pick: Dict[str, Any]) -> bool:
                 symbol, pick.get("strategy", ""),
             )
             return False
+
+    # ── CPCV strategy-promotion gate (opt-in, default-off, 2026-04-29) ──────
+    # 6/6 AI panel consensus: CPCV OOS validation required before Tier-2 sizing.
+    # (reports/ai_challenge_synthesis_2026_04_29.md Q8)
+    # Enable: CPCV_GATE_ENABLED=1. Default '0' = zero production impact.
+    # Promote to default-on after pf_lower_5pct > 1.5 on EQUITY OOS (panel Q7).
+    if os.environ.get("CPCV_GATE_ENABLED", "0") == "1" and _CPCV_GATE_AVAILABLE:
+        _strat_returns = pick.get("_strat_oos_returns") or []
+        if _strat_returns and len(_strat_returns) >= 20:
+            try:
+                _cpcv = _compute_cpcv_metrics(_strat_returns)
+                if _cpcv.get("pf_lower_5pct", float("nan")) < 1.0:
+                    logger.debug(
+                        "Pick rejected: CPCV pf_lower_5pct=%.3f < 1.0 (%s %s)",
+                        _cpcv["pf_lower_5pct"], symbol, pick.get("strategy", ""),
+                    )
+                    return False
+            except Exception as _cpcv_exc:
+                logger.warning("CPCV gate error (non-blocking): %s", _cpcv_exc)
 
     # ── Blocker 2 defense-in-depth (2026-04-22): hard-reject EXEMPT_FROM_SAFETY_GATES ──
     # Per reports/HC_GATE_BLOCKER_2_PLACEHOLDER_STATS_DIAGNOSIS_2026_04_22.md,
