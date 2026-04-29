@@ -338,36 +338,39 @@ class TestMLPumpProbability:
 
 
 class TestCryptoRSI4hKillzone:
-    """CRYPTO RSI-4h neutral band (n=159, PF 0.60) is the worst slice. Reject."""
+    """CRYPTO RSI-4h killzone DISABLED 2026-04-28 (writer artifact, see
+    `reports/crypto_rsi4h_killzone_review_2026_04_28.md`).
+    Default LO=HI=0 so `LO <= rsi4h < HI` is the empty interval.
+    Tests now assert disabled-by-default; legacy reject behavior is covered
+    by tests/test_crypto_rsi4h_disable.py via env-var override."""
 
-    def test_rsi_4h_in_killzone_rejects(self):
-        ok, reason = passes_hedge_fund_gate(_p(
+    def test_rsi_4h_in_old_killzone_passes_by_default(self):
+        # Was previously a reject at RSI=50 ([40,60) killzone). Now passes.
+        ok, _ = passes_hedge_fund_gate(_p(
             symbol="BTCUSDT", confidence=0.75, technical_rsi_4h=50.0,
         ))
-        assert not ok
-        assert "killzone" in reason.lower()
+        assert ok
 
-    def test_rsi_4h_below_killzone_passes(self):
+    def test_rsi_4h_below_old_killzone_passes(self):
         ok, _ = passes_hedge_fund_gate(_p(
             symbol="BTCUSDT", confidence=0.75, technical_rsi_4h=35.0,
         ))
         assert ok
 
-    def test_rsi_4h_above_killzone_passes(self):
+    def test_rsi_4h_above_old_killzone_passes(self):
         ok, _ = passes_hedge_fund_gate(_p(
             symbol="BTCUSDT", confidence=0.75, technical_rsi_4h=65.0,
         ))
         assert ok
 
-    def test_rsi_4h_boundary_lower_inclusive(self):
-        """40.0 should reject (killzone is [40, 60))."""
+    def test_rsi_4h_old_lower_bound_passes_by_default(self):
+        # 40.0 was previously rejected. Now passes (killzone disabled).
         ok, _ = passes_hedge_fund_gate(_p(
             symbol="BTCUSDT", confidence=0.75, technical_rsi_4h=40.0,
         ))
-        assert not ok
+        assert ok
 
-    def test_rsi_4h_boundary_upper_exclusive(self):
-        """60.0 should pass (killzone ends at 60 exclusive)."""
+    def test_rsi_4h_old_upper_bound_passes(self):
         ok, _ = passes_hedge_fund_gate(_p(
             symbol="BTCUSDT", confidence=0.75, technical_rsi_4h=60.0,
         ))

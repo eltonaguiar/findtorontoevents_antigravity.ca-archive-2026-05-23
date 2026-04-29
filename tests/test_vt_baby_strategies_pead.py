@@ -95,3 +95,74 @@ def test_pead_returns_empty_when_earnings_cache_is_unexpected_type(
     )
     assert out == []
 
+
+def _write_raw_payload(tmp_path, symbol: str, payload: dict) -> None:
+    d = tmp_path / symbol
+    d.mkdir(parents=True, exist_ok=True)
+    (d / "latest.json").write_text(json.dumps(payload), encoding="utf-8")
+
+
+@pytest.mark.parametrize("history_value", ["not a list", 42, 3.14, True])
+def test_pead_handles_non_list_history_field(monkeypatch, tmp_path, history_value):
+    """Wave 2.3 regression: payload['history'] not a list must not raise."""
+    monkeypatch.setenv("UEPS_ENABLE_PEAD", "1")
+    _write_raw_payload(tmp_path, "AAPL", {"ticker": "AAPL", "history": history_value})
+    out = vt_equity_earnings_drift_pead(
+        {"AAPL": _mk_ohlcv()}, {"earnings_dir": str(tmp_path)}
+    )
+    assert out == []
+
+
+@pytest.mark.parametrize(
+    "history_value",
+    [
+        ["a string"],
+        [123],
+        [3.14],
+        [None],
+        [["nested", "list"]],
+        [{"date": "2026-04-26", "surprise_pct": 5.0}, "oops"],
+        [42, {"date": "2026-04-26", "surprise_pct": 5.0}],
+    ],
+)
+def test_pead_handles_non_dict_history_entry(monkeypatch, tmp_path, history_value):
+    """Wave 2.3 regression: non-dict entries inside history list must not raise."""
+    monkeypatch.setenv("UEPS_ENABLE_PEAD", "1")
+    _write_raw_payload(tmp_path, "AAPL", {"ticker": "AAPL", "history": history_value})
+    out = vt_equity_earnings_drift_pead(
+        {"AAPL": _mk_ohlcv()}, {"earnings_dir": str(tmp_path)}
+    )
+    # Either empty (all entries skipped) or a single PEAD signal from the one
+    # well-formed entry. Either way, no AttributeError.
+    assert isinstance(out, list)
+
+
+def test_pead_handles_empty_history_list(monkeypatch, tmp_path):
+    """Wave 2.3 regression: payload['history'] = [] must return [] cleanly."""
+    monkeypatch.setenv("UEPS_ENABLE_PEAD", "1")
+    _write_raw_payload(tmp_path, "AAPL", {"ticker": "AAPL", "history": []})
+    out = vt_equity_earnings_drift_pead(
+        {"AAPL": _mk_ohlcv()}, {"earnings_dir": str(tmp_path)}
+    )
+    assert out == []
+
+
+def test_pead_handles_history_none(monkeypatch, tmp_path):
+    """Wave 2.3 regression: payload['history'] = None must return [] cleanly."""
+    monkeypatch.setenv("UEPS_ENABLE_PEAD", "1")
+    _write_raw_payload(tmp_path, "AAPL", {"ticker": "AAPL", "history": None})
+    out = vt_equity_earnings_drift_pead(
+        {"AAPL": _mk_ohlcv()}, {"earnings_dir": str(tmp_path)}
+    )
+    assert out == []
+
+
+def test_pead_handles_missing_history_key(monkeypatch, tmp_path):
+    """Wave 2.3 regression: payload missing 'history' key entirely must return []."""
+    monkeypatch.setenv("UEPS_ENABLE_PEAD", "1")
+    _write_raw_payload(tmp_path, "AAPL", {"ticker": "AAPL"})
+    out = vt_equity_earnings_drift_pead(
+        {"AAPL": _mk_ohlcv()}, {"earnings_dir": str(tmp_path)}
+    )
+    assert out == []
+
