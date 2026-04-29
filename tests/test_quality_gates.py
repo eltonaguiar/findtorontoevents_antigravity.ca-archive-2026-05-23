@@ -761,3 +761,60 @@ def test_smart_score_hurst_regime_no_penalty_when_compatible(monkeypatch) -> Non
     baseline = calculate_smart_score(dict(pick))
 
     assert with_penalty_flag == baseline
+
+
+# ─────────────────────────────────────────────────────────────────────────
+# HF Audit Strict Smart Gate wiring (Wave 2, 2026-04-28)
+# Tests the opt-in env-gated wrapper that calls
+# audit_trail.hf_strict_smart_gate.strict_smart_gate_fail_reason from inside
+# passes_smart_gate. Wiring must be no-op when flag is unset/0 and fail-safe
+# (treat-as-pass) when the helper raises.
+# ─────────────────────────────────────────────────────────────────────────
+import audit_trail.hf_strict_smart_gate as hfsg  # noqa: E402
+
+
+def test_smart_gate_strict_off_preserves_baseline_behavior(monkeypatch) -> None:
+    """When HF_AUDIT_SMART_STRICT is not set, the strict helper is not consulted
+    and a baseline-passing pick still passes."""
+    monkeypatch.delenv("HF_AUDIT_SMART_STRICT", raising=False)
+
+    # Spy: if strict mode were consulted, this lambda would force a fail —
+    # but with the flag off the function must never even be called.
+    monkeypatch.setattr(
+        hfsg,
+        "strict_smart_gate_fail_reason",
+        lambda *a, **kw: "audit_strict_should_not_be_called",
+    )
+
+    pick = _smart_pick_crypto_long()
+    assert passes_smart_gate(pick) is True
+
+
+def test_smart_gate_strict_on_rejects_when_helper_returns_reason(monkeypatch) -> None:
+    """With HF_AUDIT_SMART_STRICT=1 and a helper that returns a non-None reason,
+    a pick that would otherwise pass the smart gate must be rejected."""
+    monkeypatch.setenv("HF_AUDIT_SMART_STRICT", "1")
+    monkeypatch.setattr(
+        hfsg,
+        "strict_smart_gate_fail_reason",
+        lambda *a, **kw: "audit_strict_elite",
+    )
+
+    pick = _smart_pick_crypto_long()
+    # Sanity: with the helper neutralized, this pick passes baseline.
+    assert passes_smart_gate(dict(pick)) is False
+
+
+def test_smart_gate_strict_on_falls_back_safely_when_helper_raises(monkeypatch) -> None:
+    """If the strict helper raises any exception, the wrapper must swallow it
+    and let the pick pass on baseline rules (fail-safe: helper exceptions
+    must NEVER cause a reject)."""
+    monkeypatch.setenv("HF_AUDIT_SMART_STRICT", "1")
+
+    def _boom(*_a, **_kw):
+        raise RuntimeError("boom")
+
+    monkeypatch.setattr(hfsg, "strict_smart_gate_fail_reason", _boom)
+
+    pick = _smart_pick_crypto_long()
+    assert passes_smart_gate(pick) is True
