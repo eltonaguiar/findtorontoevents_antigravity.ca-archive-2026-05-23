@@ -41,6 +41,23 @@ except Exception:  # pragma: no cover - optional import
 
 from audit_trail.pnl_ingest_sanity import clamp_pnl_pct_for_pick
 
+# Cross-AI PR review (2026-04-28) HIGH cleanup item: the canonical
+# BOND_SYMBOLS / ETF_SYMBOLS frozensets were being re-imported on every
+# call to _derive_asset_class (via inline `from ... import` inside the
+# function body — once for the bond-hard guard, once for the late
+# ETF/BOND ranking block). Hoisting these to module top: the names are
+# frozensets defined at alpha_engine/asset_class.py:27/31, safe to
+# import once. Falls back to empty frozensets if alpha_engine is not
+# installed (minimal install path) so the dashboard still builds.
+try:
+    from alpha_engine.asset_class import (
+        BOND_SYMBOLS as _AC_BOND_SYMBOLS,
+        ETF_SYMBOLS as _AC_ETF_SYMBOLS,
+    )
+except Exception:  # pragma: no cover - optional import
+    _AC_BOND_SYMBOLS = frozenset()
+    _AC_ETF_SYMBOLS = frozenset()
+
 # UEPS section renderer (server-side) — populates the #ueps-section-mount div
 # in audit_dashboard/template.html with long_term_value + swing picks loaded
 # from alpha_engine/data/active_picks.json. Optional: if the module is missing
@@ -3222,9 +3239,28 @@ def _derive_asset_class(
         if _b3 in _FOREX_PREFIXES and _q3 in _FOREX_PREFIXES:
             return "FOREX"
     if is_explicit_futures_contract:
+        # Per research/21: ZN=F (10y Treasury futures) was being mislabeled BOND
+        # because it fell through to the hint-key lookup which picked up
+        # `category="bond"` from upstream metadata. Fix: =F is unambiguously
+        # futures-asset-class. Distinguish only between COMMODITY (oil/gold/grain)
+        # and FUTURES (index/Treasury); never let upstream hints flip it to BOND.
         _fr = stripped_symbol[:2]
         if _fr in _COMMODITY_ROOTS:
             return "COMMODITY"
+        if _fr in _INDEX_FUTURES_ROOTS:
+            return "FUTURES"
+        # Unknown =F root → still FUTURES (never BOND/EQUITY/ETF — =F is unambiguous)
+        return "FUTURES"
+
+    # 1c. Hard-bond symbols (TLT/IEF/SHY/etc.) trump upstream hints.
+    # Per research/21: bond ETFs were being labeled ETF in 5+ rows because
+    # hand-stamped `category="etf"` beat the BOND_SYMBOLS lookup (BOND_SYMBOLS
+    # was checked AFTER the hint loop). Fix: known bond tickers always classify
+    # as BOND regardless of category metadata. The alpha_engine.asset_class
+    # canonical set is the source of truth — imported at module top
+    # (cross-AI PR review 2026-04-28; was per-call try/except before).
+    if stripped_symbol in _AC_BOND_SYMBOLS:
+        return "BOND"
 
     # 2. Explicit hints from the raw payload (after symbol-based crypto lock-in).
     hint_keys = (
@@ -3268,15 +3304,16 @@ def _derive_asset_class(
     )
 
     # 3. Hard symbol matches — check ETF and BOND BEFORE equity (they overlap).
-    #    Uses alpha_engine.asset_class canonical sets to avoid classification drift.
-    from alpha_engine.asset_class import ETF_SYMBOLS as _AC_ETF, BOND_SYMBOLS as _AC_BOND
+    #    Uses alpha_engine.asset_class canonical sets imported at module top
+    #    (_AC_BOND_SYMBOLS / _AC_ETF_SYMBOLS) to avoid classification drift.
+    #    Per cross-AI PR review (2026-04-28) the per-call import was hoisted.
     if stripped_symbol in ("DXY",):
         return "FUTURES"
     if stripped_symbol in ("XAUUSD", "XAGUSD"):
         return "COMMODITY"
-    if stripped_symbol in _AC_BOND:
+    if stripped_symbol in _AC_BOND_SYMBOLS:
         return "BOND"
-    if stripped_symbol in _AC_ETF:
+    if stripped_symbol in _AC_ETF_SYMBOLS:
         return "ETF"
     if stripped_symbol in _KNOWN_EQUITY:
         return "EQUITY"

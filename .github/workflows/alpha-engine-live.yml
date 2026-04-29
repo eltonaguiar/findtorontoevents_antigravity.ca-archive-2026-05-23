@@ -105,7 +105,54 @@ jobs:
           PYTHONPATH: ${{ github.workspace }}
         run: python alpha_engine/scanner.py --train-ml || echo "ML training skipped (insufficient data)"
 
-      #  Full cycle: validate open picks + generate new + auto-tweak 
+      # Bootstrap PEAD earnings cache (per research/25_pead_risk_freshness_audit.md)
+      # PEAD ships in commit 4c65e6698a but emits zero picks because data/earnings/
+      # doesn't exist on disk; the vt_equity_earnings_drift_pead reads from cache,
+      # finds nothing, returns []. This step seeds the cache before the scanner runs.
+      # Step is non-fatal: if the fetcher fails (rate-limit / API down) the rest of
+      # the cycle proceeds with PEAD effectively disabled (current behavior).
+      - name: Bootstrap PEAD earnings cache (non-fatal)
+        if: steps.mode.outputs.mode != 'train-ml'
+        env:
+          PYTHONPATH: ${{ github.workspace }}
+          FINNHUB_API_KEY: ${{ secrets.FINNHUB_API_KEY }}
+          UEPS_ENABLE_PEAD: "1"
+        run: |
+          mkdir -p data/earnings
+          python -c "
+          import os, json, sys
+          from pathlib import Path
+          # Only seed if cache is empty/missing — avoid clobbering fresh data
+          earnings_dir = Path('data/earnings')
+          existing = list(earnings_dir.glob('*/latest.json'))
+          if len(existing) >= 5:
+              print(f'PEAD earnings cache already populated ({len(existing)} tickers); skipping bootstrap')
+              sys.exit(0)
+          try:
+              from alpha_engine.earnings_calendar_fetcher import EarningsCalendarFetcher
+          except ImportError as e:
+              print(f'earnings_calendar_fetcher not importable yet: {e}; skipping bootstrap (non-fatal)')
+              sys.exit(0)
+          # Seed with the S&P 100 baseline (same universe as UEPS value screener)
+          tickers = ['AAPL','MSFT','GOOGL','AMZN','META','NVDA','TSLA','AVGO','LLY','UNH',
+                     'JPM','XOM','V','MA','PG','JNJ','HD','ORCL','COST','MRK',
+                     'CVX','ABBV','BAC','PEP','KO','ADBE','CRM','NFLX','TMO','MCD']
+          fetcher = EarningsCalendarFetcher()
+          ok, fail = 0, 0
+          for t in tickers:
+              try:
+                  rec = fetcher.fetch(t)
+                  if rec is not None and rec.source != 'missing':
+                      ok += 1
+                  else:
+                      fail += 1
+              except Exception as e:
+                  print(f'  {t}: bootstrap fetch failed: {e}')
+                  fail += 1
+          print(f'PEAD bootstrap: {ok} cached, {fail} failed (out of {len(tickers)})')
+          " || echo "PEAD bootstrap step failed (non-fatal — PEAD will return [] this cycle)"
+
+      #  Full cycle: validate open picks + generate new + auto-tweak
       - name: Full cycle (validate + generate + tweak)
         env:
           PYTHONPATH: ${{ github.workspace }}
