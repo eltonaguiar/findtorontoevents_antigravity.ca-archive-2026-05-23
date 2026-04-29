@@ -91,3 +91,9 @@ data/10_123_0_33*.txt
 # Trust audit exports (daily JSONL logs, append-only)
 alpha_engine/data/trust_audit_exports/
 tradingview-mcp/
+
+# Equity quote/marketcap on-disk cache (1h TTL, regenerated per workflow run).
+# See alpha_engine/equity_price_failover.py — these files are write-only by
+# the runner; we keep the dir checked in via data/equity_quote_cache/.gitkeep
+# but ignore the per-ticker JSON snapshots themselves.
+data/equity_quote_cache/*.json
