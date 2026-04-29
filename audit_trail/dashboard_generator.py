@@ -3131,12 +3131,24 @@ _INDEX_FUTURES_ROOTS = {
     "6C",
     "6S",
 }
+# Per research/21 (peer w03yqel9): the `"meme": "CRYPTO"` hint was
+# hardcoded, bypassing the `ASSET_CLASS_MAP_MEME_TO_CRYPTO` env flag
+# convention. Result: 174 memecoin picks (49x DOGE-USD, 12x WIFUSDT,
+# 9x SHIBUSDT, 4x BONK, 3x PENGU) inflated the CRYPTO tile cosmetically.
+# Per research/24, removing them does NOT change CRYPTO MaxDD materially
+# (memes 2.4% of n, per-pick WR 46.67%) — but the dashboard tile still
+# shows wrong volume. Default ON for back-compat. Set the env var to
+# "0" to unmap memes (they will then fall through symbol/hint heuristics
+# in `_derive_asset_class` rather than being short-circuited to CRYPTO
+# by category="meme" alone).
+_MEME_TO_CRYPTO = os.environ.get("ASSET_CLASS_MAP_MEME_TO_CRYPTO", "1") == "1"
+
 _ASSET_CLASS_HINTS = {
     "crypto": "CRYPTO",
     "cryptocurrency": "CRYPTO",
     "coin": "CRYPTO",
     "token": "CRYPTO",
-    "meme": "CRYPTO",
+    **({"meme": "CRYPTO"} if _MEME_TO_CRYPTO else {}),
     "forex": "FOREX",
     "fx": "FOREX",
     "currency": "FOREX",
