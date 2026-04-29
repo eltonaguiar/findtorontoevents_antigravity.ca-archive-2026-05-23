@@ -880,6 +880,50 @@ BLOCKED_SYMBOLS = {
 }
 
 # ─────────────────────────────────────────────────────────────────────
+# COMMODITY sub-class blacklist (Phase 2-D panel verdict 2026-04-29)
+# ─────────────────────────────────────────────────────────────────────
+# Per Phase 2-D COMMODITY panel
+# (reports/HFPA_PHASE-2-findings-COMMODITY-2026-04-29.md):
+#   - COMMODITY 7/7 BELOW Tier 3 all windows
+#   - Sub-class decomposition (audit_dashboard/data/dashboard_data.json
+#     recent_closed verified locally 2026-04-29):
+#       Metals  HG=F (copper):    n=168 WR 47.0% sum +6.64%  KEEP
+#       Metals  PL=F (platinum):  n=138 WR 44.9% sum +5.15%  KEEP
+#       Metals  GC=F (gold):      n= 91 WR 39.6% sum -0.52%  KILL (safety)
+#       Metals  SI=F (silver):    n=181 WR 44.2% sum -4.47%  KILL (6/7)
+#       Energy  CL=F (crude):     n=  6 WR 16.7% sum -5.25%  KILL (5/7)
+#       Soft    CT=F (cotton):    n= 12 WR  8.3% sum -8.41%  KILL (negative;
+#                                                            task hint that CT
+#                                                            was positive
+#                                                            disproven by data)
+#       Soft    KC=F (coffee):    n= 12 WR  8.3% sum -6.02%  KILL (7/7 agro)
+#   - Net effect: COMMODITY universe restricted to HG=F + PL=F.
+#
+# Energy/agro cluster symbols not currently observed in recent_closed are
+# included as a precaution to prevent future leakage into the universe.
+#
+# Default-on. Rollback: COMMODITY_SUBCLASS_KILL_DISABLED=1
+COMMODITY_BLACKLIST = frozenset({
+    # Energy (5/7 KILL)
+    "CL=F",  # WTI crude
+    "BZ=F",  # Brent crude
+    "HO=F",  # Heating oil
+    "RB=F",  # RBOB gasoline
+    "NG=F",  # Natural gas
+    # Agro (7/7 KILL)
+    "ZC=F",  # Corn
+    "ZS=F",  # Soybeans
+    "ZW=F",  # Wheat
+    "LE=F",  # Live cattle
+    "HE=F",  # Lean hogs
+    "KC=F",  # Coffee
+    "CT=F",  # Cotton (verified -8.41% locally 2026-04-29; task hint disproven)
+    # Silver (6/7 KILL) + Gold (cut for safety per metals-only-positive verdict)
+    "SI=F",  # Silver
+    "GC=F",  # Gold
+})
+
+# ─────────────────────────────────────────────────────────────────────
 # Corrupted outcome rows (bulk-resolver double-stamp bug 2026-04-10 22:42Z)
 # ─────────────────────────────────────────────────────────────────────
 # On 2026-04-10 22:42Z a bulk outcome resolver wrote a second WON row for
@@ -3692,6 +3736,21 @@ def passes_active_gate(pick: Dict[str, Any]) -> bool:
         logger.debug(f"Pick rejected: blocked symbol {symbol} (data quality issue)")
         return False
 
+    # ── COMMODITY sub-class blacklist (Phase 2-D 2026-04-29) ──
+    # See COMMODITY_BLACKLIST docstring above. Default-on; rollback flag
+    # COMMODITY_SUBCLASS_KILL_DISABLED=1 restores legacy permissive behavior.
+    _commodity_ac = str(pick.get("asset_class", "") or "").upper().strip()
+    if (
+        _commodity_ac in ("COMMODITY", "COMMODITIES")
+        and symbol.upper() in COMMODITY_BLACKLIST
+        and os.environ.get("COMMODITY_SUBCLASS_KILL_DISABLED", "0") != "1"
+    ):
+        logger.debug(
+            "Pick rejected: COMMODITY sub-class kill (%s) — Phase 2-D panel",
+            symbol,
+        )
+        return False
+
     # ── wf_verdict=FAILING hard block (2026-04-28) ──
     # Per Copilot deep-dive (copilot/deep-dive-subagents-bad-classes branch) +
     # GitHub Cloud agent independent confirmation: walk-forward validator's
@@ -4277,6 +4336,24 @@ def passes_smart_gate(pick: Dict[str, Any]) -> bool:
       - Prefer SWING mode, HTF alignment, R:R 2.0-3.0
     """
     if not passes_active_gate(pick):
+        return False
+
+    # ── COMMODITY sub-class blacklist (Phase 2-D 2026-04-29) ──
+    # Defensive duplicate of the active-gate check so future refactors that
+    # bypass passes_active_gate cannot accidentally re-introduce killed
+    # commodity sub-classes (Phase 2-D panel: 7/7 agro + 6/7 silver +
+    # 5/7 oil + GC=F safety cut). See COMMODITY_BLACKLIST docstring.
+    _smart_symbol = str(pick.get("symbol", "") or "").strip().upper()
+    _smart_ac = str(pick.get("asset_class", "") or "").upper().strip()
+    if (
+        _smart_ac in ("COMMODITY", "COMMODITIES")
+        and _smart_symbol in COMMODITY_BLACKLIST
+        and os.environ.get("COMMODITY_SUBCLASS_KILL_DISABLED", "0") != "1"
+    ):
+        logger.debug(
+            "Smart gate: COMMODITY sub-class kill (%s) — Phase 2-D panel",
+            _smart_symbol,
+        )
         return False
 
     # HF Threshold A: exclude from Smart Picks when forward WR lags BT by >15pp (n>=20)
