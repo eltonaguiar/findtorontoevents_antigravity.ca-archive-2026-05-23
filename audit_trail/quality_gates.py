@@ -4397,20 +4397,44 @@ def passes_smart_gate(pick: Dict[str, Any]) -> bool:
         and wf_verdict in {"VIABLE", "STRONG", "ELITE"}
     )
 
-    # ── Opt-in HF Quality Gate companion (PR feat/wire-hf-quality-gate-2026-04-28) ──
+    # ── HF Quality Gate companion (PR feat/wire-hf-quality-gate-default-on-2026-04-28) ──
     # Per `reports/HEDGE_FUND_EDGE_FINDINGS_2026_04_22.md` thresholds, AND-combined
-    # with smart-gate so it can only ever tighten, never loosen. Default OFF; set
-    # HF_QUALITY_GATE_ENABLED=1 to activate. Soft-fails on any error so smart-gate
+    # with smart-gate so it can only ever tighten, never loosen. Default-ON as of
+    # 2026-04-28 per 4-of-5 external-AI consensus
+    # (`reports/external_ai_review_hf_gate_default_on_2026_04_28.md`); flip to OFF
+    # by setting `HF_QUALITY_GATE_ENABLED=0`. Soft-fails on any error so smart-gate
     # behavior is never broken if the sidecar module raises.
-    if os.environ.get("HF_QUALITY_GATE_ENABLED", "0") == "1":
+    #
+    # Guardrails (mandatory from external-AI consensus):
+    #   1) 50-pick rolling circuit-breaker — auto-bypasses if reject rate > 50%
+    #   2) 200-pick attribution audit log — written to audit_trail/data/hf_gate_telemetry.json
+    #   3) Per-asset-class reject counters — same telemetry file
+    #   4) Pre-flip re-smoke gate — tools/run_hf_gate_smoke.py (CLI guard)
+    if os.environ.get("HF_QUALITY_GATE_ENABLED", "1") == "1":
         try:
             from alpha_engine.hedge_fund_quality_gate import passes_hedge_fund_gate
-            hf_ok, hf_reason = passes_hedge_fund_gate(pick)
-            pick["_hf_quality_gate_pass"] = bool(hf_ok)
-            if not hf_ok:
-                pick["_hf_quality_gate_reason"] = hf_reason
-                logger.debug(f"Smart gate: HF quality gate rejected — {hf_reason}")
-                return False
+            from audit_trail import hf_gate_telemetry as _hfgt
+
+            if _hfgt._should_circuit_break_hf_gate():
+                _hfgt.record_circuit_breaker_trip()
+                logger.warning(
+                    "Smart gate: HF circuit-breaker tripped, skipping HF gate this cycle"
+                )
+                pick["_hf_quality_gate_pass"] = None
+                pick["_hf_quality_gate_reason"] = "circuit_breaker_tripped"
+                # Flush telemetry so the trip is visible to dashboards/CI.
+                _hfgt._flush_telemetry_to_disk()
+                # Skip HF gate this cycle but continue down the rest of smart-gate.
+            else:
+                hf_ok, hf_reason = passes_hedge_fund_gate(pick)
+                pick["_hf_quality_gate_pass"] = bool(hf_ok)
+                if not hf_ok:
+                    pick["_hf_quality_gate_reason"] = hf_reason
+                    logger.debug(f"Smart gate: HF quality gate rejected — {hf_reason}")
+                _hfgt.record_hf_gate_decision(pick, bool(hf_ok), hf_reason)
+                _hfgt._flush_telemetry_to_disk()
+                if not hf_ok:
+                    return False
         except Exception as exc:  # pragma: no cover — safety net only
             logger.debug(f"Smart gate: HF quality gate raised, soft-failing: {exc}")
 
