@@ -54,7 +54,16 @@ try:
         BOND_SYMBOLS as _AC_BOND_SYMBOLS,
         ETF_SYMBOLS as _AC_ETF_SYMBOLS,
     )
-except Exception:  # pragma: no cover - optional import
+except Exception as _ac_import_err:  # pragma: no cover - optional import
+    # Per cross-AI review 2026-04-29: silent fall-through to empty
+    # frozensets undoes #492's BOND/ETF precedence fix without warning.
+    # Log loudly so a misconfigured install surfaces in CI logs.
+    import logging as _logging
+    _logging.getLogger(__name__).error(
+        "alpha_engine.asset_class import failed (BOND/ETF precedence "
+        "DISABLED — bond symbols will not route to BOND, ETFs to ETF): %r",
+        _ac_import_err,
+    )
     _AC_BOND_SYMBOLS = frozenset()
     _AC_ETF_SYMBOLS = frozenset()
 
