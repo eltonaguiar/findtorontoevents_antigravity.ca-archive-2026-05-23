@@ -233,7 +233,18 @@ _PAPER_ONLY_STRATEGIES = frozenset({
     # 2026-04-19: Kimi Code fact-check — luxalgo_confluence appears in every
     # toxic consensus combo with n>=5. luxalgo_confluence + st_obv_support_divergence
     # = 8.3% WR n=12. See .planning/md_review/script_fact_check_feedback.md.
-    "luxalgo_confluence",
+    # 2026-04-29: REMOVED per Near-Miss Deep-Dive panel (3-AI unanimous,
+    # reports/NEAR_MISS_DEEP_DIVE_2026_04_29.md). Standalone metrics:
+    #   n=205, WR 52.2%, PF 1.66 — already past Tier 2 PF>=1.5 threshold.
+    #   Already past PROVEN n>=200 floor (Q6=B graduated thresholds).
+    #   Symmetric LONG/SHORT (52.4%/52.0%) + 73 TP / 73 SL split + win/loss
+    #   magnitude asymmetry (2.21%/1.45% = 1.52x) confirms real edge.
+    # The Apr-19 rationale was a CONSENSUS-COMBO observation, not a
+    # standalone kill — and its partner `st_obv_support_divergence` has
+    # already been retired (see _RETIRED_STRATEGIES above). With the toxic
+    # partner gone, luxalgo_confluence's standalone PROVEN metrics surface.
+    # If consensus-combo toxicity returns, re-add as a composite-pair entry
+    # in _BLOCKED_SOURCE_STRATEGY_PAIRS, not a strategy-wide kill.
     # 2026-04-19: feat/golden-combos-across-assets proposed Golden Combo super-picks
     # at 0.80-0.95 confidence from small-n consensus mining. Some combos claim
     # PF=inf / 100% WR (zero losing trades = n likely <10). Mercury BH-FDR on
