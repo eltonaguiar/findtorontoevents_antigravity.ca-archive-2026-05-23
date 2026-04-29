@@ -3586,6 +3586,44 @@ STRATEGY_SYMBOL_BONUSES: Dict[tuple, int] = {
     ("quan_engine_scalp", "ICPUSDT"): -15,
 }
 
+# Healthcare cluster + GS LONG-momentum blacklist (Phase 2-B, 2026-04-29)
+# Per Phase 2-B EQUITY panel 9/9 UNANIMOUS systematic_sector_bias verdict
+# (reports/HFPA_PHASE-2-findings-EQUITY-2026-04-29.md). Used by passes_active_gate
+# to surgically reject LONG-momentum picks on these 4 symbols only — preserves
+# SHORT exposure and non-momentum strategy types.
+JNJ_HEALTHCARE_GS_LONG_MOMENTUM_BLACKLIST: frozenset = frozenset({
+    "JNJ", "ABBV", "MRK", "GS",
+})
+
+# Strategy name tokens / exact strings that mark a momentum-flavored strategy.
+# Both lower-case forms (config-file style) and exact strings observed in
+# `strategy` field of recent_closed (e.g., "Classic Momentum", "Breakout Momentum")
+# are included. _is_momentum_flavored() also does substring matching for tokens.
+MOMENTUM_STRATEGY_FAMILIES: frozenset = frozenset({
+    "classic_momentum", "breakout_momentum", "momentum",
+    "donchian-stock-breakout", "rs-breakout-scout",
+    "price-accel-scout", "vol-contraction-scout",
+    "Classic Momentum", "Breakout Momentum",
+})
+
+
+def _is_momentum_flavored(strategy_name: str) -> bool:
+    """Return True if strategy_name looks like a momentum/breakout strategy.
+
+    Matches:
+    - exact membership in MOMENTUM_STRATEGY_FAMILIES (case-insensitive),
+    - substring tokens: 'momentum', 'breakout', 'accel', 'scout'.
+
+    Used by the JNJ_HEALTHCARE_GS_LONG_MOMENTUM_BLACKLIST gate.
+    """
+    if not strategy_name:
+        return False
+    s = str(strategy_name).lower()
+    if s in {x.lower() for x in MOMENTUM_STRATEGY_FAMILIES}:
+        return True
+    return any(token in s for token in ("momentum", "breakout", "accel", "scout"))
+
+
 # T1-D proven-symbol score boosts (2026-04-15)
 # Top 10 symbols with n >= 20 and WR >= 50% from closed ledger.
 # Nudges picks on proven combos over Gate 1/2 thresholds without changing any floor.
@@ -3771,6 +3809,40 @@ def passes_active_gate(pick: Dict[str, Any]) -> bool:
         logger.debug(
             "Pick rejected: strategy=%s blocked for asset_class=%s (%s)",
             _strategy, _asset_class, symbol
+        )
+        return False
+
+    # ── Healthcare cluster + GS LONG-momentum blacklist (Phase 2-B, 2026-04-29) ──
+    # Per Phase 2-B EQUITY panel 9/9 UNANIMOUS systematic_sector_bias verdict
+    # (reports/HFPA_PHASE-2-findings-EQUITY-2026-04-29.md), 6/3 preferred surgical
+    # blacklist over sector-wide pharma ban.
+    #
+    # EQUITY 30d data (audit_dashboard/data/dashboard_data.json closed picks):
+    #   JNJ:  n=23 LONG WR 13.0% sum -44.21% (8.2% of all EQUITY losses)
+    #         dominant drag: stocks_competition Breakout Momentum 0/7 -18.70%,
+    #         goldmine_stocks goldmine_6x_consensus 0/4 -18.54%
+    #   ABBV: n=6  LONG WR 16.7% sum -12.99% (Bollinger MR + goldmine drag)
+    #   MRK:  n=22 LONG WR 54.5% sum +2.66% overall, but goldmine_6x_consensus
+    #         0/1 -4.22% (already killed via PR #514 goldmine_stocks). Defensive
+    #         consistency: keep on momentum blacklist for sector-cohort symmetry.
+    #   GS:   n=1  LONG WR 0.0% sum -2.02% (small n, panel cohort symmetry)
+    #
+    # Surgical: blocks LONG-direction on momentum-flavored strategies for these
+    # 4 symbols only. Preserves SHORT exposure (panel: 5/4 stay long-only but
+    # keep optionality). Other strategies (mean-reversion, dividend, etc.) still
+    # allowed on these symbols.
+    #
+    # Default-on. Rollback: HEALTHCARE_LONG_MOMENTUM_BLACKLIST_DISABLED=1
+    if (
+        _asset_class == "EQUITY"
+        and symbol.upper() in JNJ_HEALTHCARE_GS_LONG_MOMENTUM_BLACKLIST
+        and str(pick.get("direction", "") or "").upper() == "LONG"
+        and _is_momentum_flavored(_strategy)
+        and os.environ.get("HEALTHCARE_LONG_MOMENTUM_BLACKLIST_DISABLED", "0") != "1"
+    ):
+        logger.debug(
+            "Pick rejected: healthcare_long_momentum_blacklisted (%s LONG strategy=%s)",
+            symbol, _strategy,
         )
         return False
 
