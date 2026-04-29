@@ -5,7 +5,17 @@ Wire site: audit_trail/quality_gates.py::passes_smart_gate (after high_convictio
 """
 from datetime import datetime, timedelta, timezone
 
+import pytest
+
+from audit_trail import hf_gate_telemetry as _hfgt
 from audit_trail.quality_gates import passes_smart_gate
+
+
+@pytest.fixture(autouse=True)
+def _reset_hf_telemetry():
+    _hfgt._reset_for_tests()
+    yield
+    _hfgt._reset_for_tests()
 
 
 def _safe_timestamp():
@@ -46,16 +56,17 @@ def _pick(**overrides):
 
 
 def test_hf_off_baseline_unchanged(monkeypatch):
-    monkeypatch.delenv("HF_QUALITY_GATE_ENABLED", raising=False)
+    # 2026-04-28: default flipped to ON. Use explicit "0" to assert OFF path.
+    monkeypatch.setenv("HF_QUALITY_GATE_ENABLED", "0")
     p = _pick()
     assert passes_smart_gate(p) is True
-    # Default-OFF must not even consult the HF module:
+    # Explicit OFF must not even consult the HF module:
     assert "_hf_quality_gate_pass" not in p
 
 
 def test_hf_off_passes_pick_hf_would_reject(monkeypatch):
     """Smart-gate-passing pick in CRYPTO dead-band [0.60,0.70) must still pass when HF is off."""
-    monkeypatch.delenv("HF_QUALITY_GATE_ENABLED", raising=False)
+    monkeypatch.setenv("HF_QUALITY_GATE_ENABLED", "0")
     assert passes_smart_gate(_pick(confidence=0.65, score=70)) is True
 
 
