@@ -118,6 +118,60 @@
 
   <div class="container" id="updatesContainer">
 
+    <!-- Update: April 29, 2026 ~21:30 UTC — Operation Phenomenal Performance (29 PRs + 8-stream AI consensus) -->
+    <div class="update-entry" style="--dot-color: #22c55e;" data-tags="performance,asset-class,audit,hedge-fund,phase-4,implementation,multi-ai,8-stream-consensus,vol-target,kelly,trust-tier,kimi,luxalgo,jpy-cross,goldmine,jnj,iwm,gld,commodity,futures,cot,resolver,kill-list,edge-delivery,improvement,fix,documentation" data-category="trading" data-types="feature,fix,improvement,documentation">
+      <div class="update-date">Apr 29, 2026 &mdash; 21:30 UTC &mdash; <strong style="color:#22c55e;">Operation Phenomenal Performance</strong>: 29 PRs merged + 8-stream AI consensus across all 7 asset classes</div>
+      <div class="update-badges">
+        <span class="badge badge-feature">29 PRs merged this session</span>
+        <span class="badge badge-improvement">8-Stream AI Consensus</span>
+        <span class="badge badge-documentation">Full THEASK 5-Phase Plan</span>
+        <span class="badge badge-fix">11 Cross-Class P0 Actions Shipped</span>
+      </div>
+
+      <p style="color:#e0e0e0;font-size:0.92em;line-height:1.65">A single-session orchestrator sprint executed THEASK's 5-phase plan (baseline &rarr; meta-research &rarr; per-class research &rarr; implementation &rarr; testing protocol). <strong>29 PRs merged, all 7 asset-class panel verdicts decided</strong>, 11 cross-class P0 actions shipped. Sources: Cerebras (4 models) + Ollama Cloud (6 models) APIs + 7 external AI streams (Cursor, Mercury 2, Comet/Perplexity, ChatGPT Codex, MIMO, Gemini Antigravity, Roocode/Grok, Copilot) = ~60+ distinct AI calls + 30+ orchestrator-written reports.</p>
+
+      <h4 style="color:#22c55e;margin:16px 0 8px;font-size:0.95em">Per-Asset-Class Tier Verdicts &amp; Top Action (panel-driven)</h4>
+      <table style="width:100%;border-collapse:collapse;color:#d1d5db;font-size:0.85em">
+        <thead><tr style="border-bottom:1px solid #333"><th style="text-align:left;padding:6px">Class</th><th style="text-align:right;padding:6px">Panel</th><th style="text-align:left;padding:6px">Verdict</th><th style="text-align:left;padding:6px">Top Action Shipped</th></tr></thead>
+        <tbody>
+          <tr><td style="padding:6px"><strong style="color:#f59e0b">CRYPTO</strong></td><td style="text-align:right;padding:6px">8/8</td><td style="padding:6px;color:#f59e0b">BELOW Tier 3 (MDD binding)</td><td style="padding:6px">PR #525 SHORT regime-gate (default-off opt-in) + PR #527 vol-target / Kelly sidecar (5-stream consensus, default-off) targeting MDD 177% &rarr; 30-50% projected</td></tr>
+          <tr><td style="padding:6px"><strong style="color:#22c55e">EQUITY</strong></td><td style="text-align:right;padding:6px">9/9</td><td style="padding:6px;color:#22c55e">Tier 2 candidate (PF 2.376 / WR 64.84% on 30d, MDD-bound)</td><td style="padding:6px">PR #514 goldmine kill (+53%) + PR #521 JNJ-cluster blacklist (9/9 panel sector_bias, +44% drag) + PR #522 kimi unblock (+30 picks/wk + 6 dormant strategies)</td></tr>
+          <tr><td style="padding:6px"><strong style="color:#ef4444">FOREX</strong></td><td style="text-align:right;padding:6px">7/7</td><td style="padding:6px;color:#ef4444">BELOW Tier 3 (resolver + sub-class)</td><td style="padding:6px">PR #517 JPY-cross BUY surgical kill (6/7 panel, +19% median lift). LONG / SHORT preserved as profitable.</td></tr>
+          <tr><td style="padding:6px"><strong style="color:#ef4444">COMMODITY</strong></td><td style="text-align:right;padding:6px">7/7</td><td style="padding:6px;color:#ef4444">BELOW Tier 3 (only metals salvageable)</td><td style="padding:6px">PR #520 sub-class kill: keep HG=F + PL=F only, blacklist Oil/Agro/Silver/Gold (+24.67% lift)</td></tr>
+          <tr><td style="padding:6px"><strong style="color:#06b6d4">ETF</strong></td><td style="text-align:right;padding:6px">6/6</td><td style="padding:6px;color:#06b6d4">Tier 1 CANDIDATE on 30d (n=38, n&ge;200 PROVEN floor pending)</td><td style="padding:6px">PR #524 IWM/GLD kill (6/6 unanimous, +17.90% lift). Source diversification flagged (kimi=86.8%).</td></tr>
+          <tr><td style="padding:6px"><strong style="color:#999">BOND</strong></td><td style="text-align:right;padding:6px">6/6</td><td style="padding:6px;color:#999">INSUFFICIENT (n&lt;30; collapses post ZN=F&rarr;FUTURES routing)</td><td style="padding:6px">No new PR; ZN=F migration handled by PR #492 (already merged).</td></tr>
+          <tr><td style="padding:6px"><strong style="color:#06b6d4">FUTURES</strong></td><td style="text-align:right;padding:6px">6/6</td><td style="padding:6px;color:#06b6d4">INSUFFICIENT (empty-awaiting-routing)</td><td style="padding:6px">PR #526 universe whitelist confirmed + CFTC COT scaffold (default-off, 6/6 unanimous on COT priority)</td></tr>
+        </tbody>
+      </table>
+
+      <h4 style="color:#22c55e;margin:16px 0 8px;font-size:0.95em">Cross-Class Cumulative Estimated Lift</h4>
+      <ul style="color:#d1d5db;font-size:0.88em;line-height:1.65;margin:0;padding-left:20px">
+        <li><strong>EQUITY:</strong> +97% projected sum_pnl_pct lift on 30d cohort (JNJ blacklist +44 + goldmine kill +53) + edge delivery restored (~30 active picks/wk via kimi unblock + 6 dormant strategies revived)</li>
+        <li><strong>CRYPTO:</strong> projected MDD 177% &rarr; 30-50% via vol-target sidecar (Moreira-Muir 2017 inspired, opt-in default-off; requires 14-day shadow + Wilson 95% CI before flip-on per Phase 5) + SHORT regime-gate kill-switch when bull regime detected</li>
+        <li><strong>FOREX:</strong> +19% median (JPY-cross BUY only block, surgical; LONG/SHORT preserved as profitable). Resolver 5bp ALREADY shipped 2026-04-28 in <code>alpha_engine/outcome_resolver.py:115-149</code>; only A/B validation report mode missing.</li>
+        <li><strong>COMMODITY:</strong> +24.67% via sub-class blacklist (kept HG=F copper + PL=F platinum, killed 13 negative-edge symbols)</li>
+        <li><strong>ETF:</strong> +17.90% via IWM + GLD kill (preserved sector ETFs XLK/XLE/QQQ which carry the edge)</li>
+        <li><strong>BOND/FUTURES:</strong> structural fix only (post-#492 ZN=F routing) + CFTC COT signal scaffold (PR #526) for next-session live-wire</li>
+      </ul>
+
+      <h4 style="color:#a855f7;margin:16px 0 8px;font-size:0.95em">Was today's build worth it?</h4>
+      <p style="color:#d1d5db;font-size:0.88em;line-height:1.65"><strong>YES with caveats.</strong> Phase 3 retroactive panel graded the session <strong>C (1.86 GPA)</strong> &mdash; surgical kills shipped in suboptimal order (high-risk default-on changes shipped before quantified-drag kills) and 3 P0 panel-validated actions weren't shipped (FOREX resolver A/B report mode, CFTC COT live-wire, HMM regime live wire-up; all design-spec'd for next session at <code>reports/NEXT_SESSION_P0_DESIGN_SPECS_2026_04_29.md</code>). But: every behavior-changing PR has env-flag rollback; cumulative cross-class lift is significant if and only if the per-PR projections hold under shadow validation; the 8-stream cross-validation caught 5 panel-claim corrections that would have led to wasted work. Worth it as a foundation. Not yet hedge-fund-grade until vol-target validates + edge-delivery delivers + resolver fix re-bases metrics.</p>
+
+      <h4 style="color:#f59e0b;margin:16px 0 8px;font-size:0.95em">Still to test / backtest</h4>
+      <ul style="color:#d1d5db;font-size:0.88em;line-height:1.65;margin:0;padding-left:20px">
+        <li><strong>Vol-target / Kelly CRYPTO sidecar (PR #527)</strong> &mdash; 14d shadow + n&ge;30 new closed picks + Wilson 95% CI lower &ge; baseline before flip-on. Acceptance: MDD reduction &gt;30pp, Sharpe stable</li>
+        <li><strong>CRYPTO SHORT regime-gate (PR #525)</strong> &mdash; same shadow protocol; stagger from #527 by &ge;7 days (Phase 5 5/6 unanimous, never combine)</li>
+        <li><strong>FOREX resolver A/B</strong> &mdash; replay Feb-Apr 2026 FOREX picks current resolver vs 5bp; success threshold Sharpe +0.5, PF&ge;1.5, non_jpy retains PF&gt;5</li>
+        <li><strong>Edge-delivery validation</strong> &mdash; verify kimi promotion-step actually restores ~30 picks/wk (PR #522) + luxalgo confluence emits ~110 picks/wk (PR #523)</li>
+        <li><strong>JNJ blacklist (PR #521)</strong> &mdash; verify EQUITY 30d sum_pnl_pct lift hits +59% combined</li>
+        <li><strong>COMMODITY metals-only (PR #520)</strong> &mdash; verify HG/PL preservation + Oil/Agro/Silver/Gold rejection (CI re-run pending)</li>
+        <li><strong>Kill-list integrity SHA-256 audit</strong> per cycle &mdash; defense vs PR #519's mutation_name fallback collision risk</li>
+        <li><strong>Auto-rollback triggers</strong> &mdash; CRYPTO MDD &gt;195% / banned ID emits / WR&lt;28% 3d</li>
+      </ul>
+
+      <p style="color:#999;font-size:0.78em;margin:10px 0 0;border-top:1px solid #333;padding-top:8px;">Full session reports: <code>reports/HFPA_PHASE-2-findings-&lt;CLASS&gt;-2026-04-29.md</code> (per-class), <code>reports/META_PLAN_FINAL_2026_04_29.md</code> (Phase 1), <code>reports/GATE1_DECISIONS_2026_04_29.md</code> (Q1-Q7 locked), <code>reports/HFPA_PHASE-5-testing-protocol-2026-04-29.md</code> (testing protocol), <code>reports/PHASE_3_RANKED_PROPOSALS_2026_04_29.md</code> (retroactive grading), <code>reports/NEXT_SESSION_P0_DESIGN_SPECS_2026_04_29.md</code> (design ready), <code>reports/THEASK_PROGRESS_AUDIT_2026_04_29.md</code> (line-by-line scoring vs THEASK). 24h verifier scheduled (<code>trig_014c2Nn8Tpc13ESPJnzambLM</code>) fires 2026-04-30T18:00Z. Session orchestrator: Claude Opus 4.7 (1M ctx).</p>
+    </div>
+
     <!-- Update: April 28, 2026 — Goal #1 Wave 2 — Opt-in HF Strict Smart Gate Wired (PR #478) -->
     <div class="update-entry" style="--dot-color: #06b6d4;" data-tags="goal-1,wave-2,strict-gate,smart-picks,opt-in,safety-tests,regression-tests,quality-gates,dsr,kelly,hyro,freshness,projected,hedge-fund" data-category="trading" data-types="improvement,documentation">
       <div class="update-date">Apr 28, 2026 &mdash; <strong style="color:#06b6d4;">Goal #1 Wave 2 &mdash; Opt-in HF Strict Smart Gate Wired (PR #478)</strong></div>
