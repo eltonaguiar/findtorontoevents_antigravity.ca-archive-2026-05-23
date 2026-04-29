@@ -757,6 +757,20 @@ DIRECTION_SPECIFIC_LOSERS = {
 # Energy stocks consistently lose — block from equity portfolios
 EQUITY_BLOCKED_SYMBOLS = {"XLE", "CVX", "XOM"}  # 0W/4L combined, -18.8% PnL
 
+# Per Phase 2-C FOREX panel (6/7 unanimous, 2026-04-29):
+# JPY-cross pairs (CADJPY/EURJPY/NZDJPY/GBPJPY/AUDJPY) BUY-direction picks
+# drove ~-45% sum_pnl on the 30d cohort. LONG and SHORT sub-cohorts are
+# profitable (LONG n=102 +5.66%, SHORT n=158 +3.74%). Kill BUY-direction
+# surgically; preserve LONG/SHORT.
+#
+# USDJPY=X excluded from kill set (panel: n=64 PF 9.50 — keep).
+# Default-on. Rollback: JPY_CROSS_BUY_KILL_DISABLED=1
+# See reports/HFPA_PHASE-2-findings-FOREX-2026-04-29.md
+JPY_CROSS_PAIRS = frozenset({
+    "CADJPY=X", "EURJPY=X", "NZDJPY=X",
+    "GBPJPY=X", "AUDJPY=X",
+})
+
 # Asset-class-level blocks — temporarily disable entire classes with systemic issues
 # FUTURES: score penalty (not an active-list hard ban) per kilo-audit-agent + bus (2026-04-04):
 #   - Closed book showed 0% WR / heavy loss on Connors/hyperopt lane (sample n small)
@@ -3692,6 +3706,31 @@ def passes_active_gate(pick: Dict[str, Any]) -> bool:
         logger.debug(f"Pick rejected: blocked symbol {symbol} (data quality issue)")
         return False
 
+    # ── JPY-cross BUY-direction surgical kill (Phase 2-C 6/7 panel, 2026-04-29) ──
+    # Per Phase 2-C FOREX panel (reports/HFPA_PHASE-2-findings-FOREX-2026-04-29.md):
+    # JPY-cross pairs (CADJPY/EURJPY/NZDJPY/GBPJPY/AUDJPY) BUY-direction picks drove
+    # the ENTIRE -45.43% jpy_cross 30d loss. Local verification (recent_closed):
+    #   CADJPY=X BUY n=1  sum=-7.54%
+    #   EURJPY=X BUY n=1  sum=-13.55%
+    #   NZDJPY=X BUY n=3  sum=-20.69%
+    #   AUDJPY=X BUY n=1  sum=-3.65%
+    # vs LONG (n=102 +5.66%) and SHORT (n=158 +3.74%) which are profitable.
+    # USDJPY=X excluded (n=64 PF 9.50 historical — keep).
+    # Default-on. Rollback: JPY_CROSS_BUY_KILL_DISABLED=1
+    _jpy_ac = str(pick.get("asset_class", "") or "").upper()
+    _jpy_dir = str(pick.get("direction", "") or "").upper()
+    if (
+        _jpy_ac == "FOREX"
+        and symbol.upper() in JPY_CROSS_PAIRS
+        and _jpy_dir == "BUY"
+        and os.environ.get("JPY_CROSS_BUY_KILL_DISABLED", "0") != "1"
+    ):
+        logger.debug(
+            "Pick rejected: jpy_cross_buy_killed (%s BUY) — Phase 2-C 6/7 panel",
+            symbol,
+        )
+        return False
+
     # ── wf_verdict=FAILING hard block (2026-04-28) ──
     # Per Copilot deep-dive (copilot/deep-dive-subagents-bad-classes branch) +
     # GitHub Cloud agent independent confirmation: walk-forward validator's
@@ -4277,6 +4316,25 @@ def passes_smart_gate(pick: Dict[str, Any]) -> bool:
       - Prefer SWING mode, HTF alignment, R:R 2.0-3.0
     """
     if not passes_active_gate(pick):
+        return False
+
+    # ── JPY-cross BUY-direction surgical kill — defense-in-depth (Phase 2-C, 2026-04-29) ──
+    # passes_active_gate already enforces this, but mirror the rule in Smart so that
+    # any future code path bypassing active still respects the panel verdict.
+    # Default-on. Rollback: JPY_CROSS_BUY_KILL_DISABLED=1
+    _jpy_smart_sym = str(pick.get("symbol", "") or "").upper()
+    _jpy_smart_ac = str(pick.get("asset_class", "") or "").upper()
+    _jpy_smart_dir = str(pick.get("direction", "") or "").upper()
+    if (
+        _jpy_smart_ac == "FOREX"
+        and _jpy_smart_sym in JPY_CROSS_PAIRS
+        and _jpy_smart_dir == "BUY"
+        and os.environ.get("JPY_CROSS_BUY_KILL_DISABLED", "0") != "1"
+    ):
+        logger.debug(
+            "Smart gate: jpy_cross_buy_killed (%s BUY) — Phase 2-C 6/7 panel",
+            _jpy_smart_sym,
+        )
         return False
 
     # HF Threshold A: exclude from Smart Picks when forward WR lags BT by >15pp (n>=20)
