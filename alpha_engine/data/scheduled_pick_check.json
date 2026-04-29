@@ -1,73 +1,68 @@
 {
-  "checked_at": "2026-04-29T20:06:37+00:00",
+  "checked_at": "2026-04-29T21:08:34.030009+00:00",
   "edge_picks_found": [],
   "active_picks_scanned": 13,
-  "active_picks_rejected": {
-    "BTCUSDT_polymarket_signals": "confidence 0.937 >= 0.90 (danger zone)",
-    "BNBUSDT_pm_kalshi_signals": "confidence 0.901 >= 0.90 (danger zone); strategy not fear_greed",
-    "XRPUSDT_battleground": "battleground source demoted (35.7% WR)",
-    "ETHUSDT_battleground": "battleground source demoted (35.7% WR)",
-    "DOGEUSDT_tsmom_strategy": "tsmom_strategy blocked (n=1 insufficient)",
-    "TAOUSDT_tsmom_strategy": "tsmom_strategy blocked (n=1 insufficient)",
-    "DOTUSDT_mega_mutation": "no backtested edge for mega_mutation",
-    "CADJPY_alpha_engine_SHORT": "no backtested edge for alpha_engine SHORT FOREX",
-    "ZC_alpha_engine_SHORT": "no backtested edge for alpha_engine SHORT COMMODITY",
-    "ZS_alpha_engine_SHORT": "no backtested edge for alpha_engine SHORT COMMODITY",
-    "ZW_alpha_engine_SHORT": "no backtested edge for alpha_engine SHORT COMMODITY",
-    "CT_non_crypto_consensus_SHORT": "no backtested edge for non_crypto_consensus",
-    "GBPJPY_non_crypto_consensus_SHORT": "no backtested edge for non_crypto_consensus"
+  "blocked_reasons": {
+    "alpha_engine_long_blocked": [
+      "CADJPY=X SHORT alpha_engine",
+      "ZC=F SHORT alpha_engine",
+      "ZS=F SHORT alpha_engine",
+      "ZW=F SHORT alpha_engine"
+    ],
+    "confidence_danger_zone_ge090": [
+      "BTCUSDT LONG polymarket_signals conf=0.937",
+      "BNBUSDT LONG pm_kalshi_signals conf=0.901"
+    ],
+    "battleground_demoted": [
+      "XRPUSDT LONG battleground",
+      "ETHUSDT LONG battleground"
+    ],
+    "tsmom_insufficient_sample": [
+      "DOGEUSDT LONG tsmom_strategy",
+      "TAOUSDT LONG tsmom_strategy"
+    ],
+    "no_matching_edge_criteria": [
+      "GBPJPY=X SHORT non_crypto_consensus",
+      "CT=F SHORT non_crypto_consensus",
+      "DOTUSDT LONG mega_mutation"
+    ]
   },
   "data_freshness": {
-    "okx_picks": {
-      "path": "copy_trader_intel/data/okx_picks.json",
-      "last_modified": "2026-04-29T20:05:44+00:00",
-      "age_seconds": 53,
+    "copy_trader_intel/data/okx_picks.json": {
+      "last_modified": "2026-04-29T21:07:35Z",
       "stale": false
     },
-    "bybit_picks": {
-      "path": "copy_trader_intel/data/bybit_picks.json",
-      "last_modified": "2026-04-29T20:05:44+00:00",
-      "age_seconds": 53,
+    "copy_trader_intel/data/bybit_picks.json": {
+      "last_modified": "2026-04-29T21:07:35Z",
       "stale": false
     },
-    "bitget_picks": {
-      "path": "copy_trader_intel/data/bitget_picks.json",
-      "last_modified": "2026-04-25T06:31:32+00:00",
-      "age_seconds": 394504,
-      "stale": true,
-      "note": "4.6 days stale \u2014 pipeline may be down"
+    "copy_trader_intel/data/bitget_picks.json": {
+      "last_modified": "2026-04-25T06:31:32Z",
+      "stale": true
     },
-    "polymarket_picks": {
-      "path": "copy_trader_intel/data/polymarket_picks.json",
-      "last_modified": "2026-04-29T20:05:44+00:00",
-      "age_seconds": 53,
+    "copy_trader_intel/data/polymarket_picks.json": {
+      "last_modified": "2026-04-29T21:07:35Z",
       "stale": false
     },
-    "highscore_active_picks": {
-      "path": "copy_trader_intel/data/highscore_active_picks.json",
-      "last_modified": "2026-04-29T20:05:44+00:00",
-      "age_seconds": 53,
+    "copy_trader_intel/data/highscore_active_picks.json": {
+      "last_modified": "2026-04-29T21:07:35Z",
       "stale": false
     },
-    "polymarket_signals": {
-      "path": "alpha_engine/data/polymarket_signals.json",
-      "last_modified": "2026-04-29T20:05:43+00:00",
-      "age_seconds": 54,
+    "alpha_engine/data/polymarket_signals.json": {
+      "last_modified": "2026-04-29T21:07:34Z",
       "stale": false
     },
-    "kalshi_signals": {
-      "path": "alpha_engine/data/kalshi_signals.json",
-      "last_modified": "2026-04-29T20:05:43+00:00",
-      "age_seconds": 54,
+    "alpha_engine/data/kalshi_signals.json": {
+      "last_modified": "2026-04-29T21:07:34Z",
       "stale": false
     },
-    "prediction_market_whales": {
-      "path": "alpha_engine/data/prediction_market_whales.json",
-      "last_modified": "2026-04-29T20:05:43+00:00",
-      "age_seconds": 54,
+    "alpha_engine/data/prediction_market_whales.json": {
+      "last_modified": "2026-04-29T21:07:34Z",
       "stale": false
     }
   },
-  "recommendation": "STALE_DATA",
-  "recommendation_reason": "bitget_picks.json is 109.6h stale (last updated 2026-04-25). 0 edge picks found across 13 active picks \u2014 no Tier A (fear_greed LONG in approved symbols) or Tier B (claude_gainer_st LONG / dna_winner SHORT) matches."
+  "stale_files": [
+    "copy_trader_intel/data/bitget_picks.json (last modified 2026-04-25, 4+ days stale)"
+  ],
+  "recommendation": "WAIT"
 }

@@ -9,26 +9,27 @@ This satisfies CLAUDE.md Wire-Up Rule for the dashboard surface — the JSON it
 writes is fetched client-side by audit_dashboard/template.html into the
 ``#ueps-section-mount`` div (added in commit 8a9e7e8a2b).
 
-OUTPUT: ``audit_dashboard/data/ueps_picks.json`` — the canonical artifact the
-dashboard fetches at runtime. Schema:
+OUTPUTS:
+  1. ``audit_dashboard/data/ueps_picks.json`` — dashboard-scoped artifact
+     fetched client-side by ``audit_dashboard/template.html``. Schema:
 
-    {
-      "generated_at":   <iso8601 utc>,
-      "universe_size":  <int>,
-      "long_picks":     [<long_term_value pick dict>, ...],
-      "swing_picks":    [<swing pick dict>, ...],
-      "short_picks":    [<short pick dict>, ...],
-      "summary":        {"n_long": int, "n_short": int, "n_swing": int},
-    }
+        {
+          "generated_at":   <iso8601 utc>,
+          "universe_size":  <int>,
+          "long_picks":     [<long_term_value pick dict>, ...],
+          "swing_picks":    [<swing pick dict>, ...],
+          "short_picks":    [<short pick dict>, ...],
+          "summary":        {"n_long": int, "n_short": int, "n_swing": int},
+        }
 
-Why a separate path from ``alpha_engine/data/active_picks.json``:
-  - active_picks.json is the live execution ledger (the existing pipeline
-    writes/reads it). UEPS picks live there for paper-tracking but the
-    dashboard renderer needs a SCOPED artifact so it doesn't have to
-    pick-type-filter the entire active book.
-  - Hourly audit-dashboard.yml regenerates index.html from active_picks.json
-    via dashboard_generator.py; UEPS picks therefore still flow into the
-    main pipeline. ueps_picks.json is the *additional* dashboard-scoped feed.
+  2. ``alpha_engine/data/active_picks.json`` — shared execution ledger.
+     Insert-only sync via ``sync_to_active_picks`` so the 4h cadence does
+     not churn ``entry_price``/``created_at`` on existing entries. The
+     weekly ``alpha_engine.value_screener_runner`` remains authoritative
+     for full refreshes (it replaces matching tickers per its own logic).
+     Without this sync, UEPS picks emit into a void — the dashboard JSON
+     shows them, but the forward tracker never sees them, and no
+     closed-trade stats accumulate.
 
 This script is invoked by ``.github/workflows/ueps-pick-runner.yml`` every 4h
 during US market hours.
@@ -64,6 +65,7 @@ from alpha_engine.value_screener_runner import (
 logger = logging.getLogger(__name__)
 
 UEPS_PICKS_PATH = Path("audit_dashboard/data/ueps_picks.json")
+ACTIVE_PICKS_PATH = Path("alpha_engine/data/active_picks.json")
 
 
 def _price_provider_factory():
@@ -147,6 +149,59 @@ def write_payload(payload: dict[str, Any], path: Path = UEPS_PICKS_PATH) -> None
                 payload["summary"]["n_swing"])
 
 
+def sync_to_active_picks(
+    payload: dict[str, Any],
+    active_picks_path: Path = ACTIVE_PICKS_PATH,
+) -> int:
+    """Promote UEPS picks from `payload` into the shared active_picks.json ledger.
+
+    Insert-only: existing entries matching ``(symbol, source_system)`` are left
+    untouched, so ``entry_price`` and ``created_at`` aren't churned every 4h.
+    The weekly ``alpha_engine.value_screener_runner`` remains the authoritative
+    full-refresh path.
+
+    Without this, ``ueps_picks.json`` is a dashboard-only feed and the picks
+    never accumulate forward stats — the gap flagged in
+    ``updates/2026-04-29-ueps-emit-verification.md`` §5.
+
+    Returns the count of newly-inserted picks.
+    """
+    # Imported lazily so unit tests that exercise sync logic in isolation don't
+    # drag in EDGAR/yfinance side effects.
+    from alpha_engine.value_screener_runner import (
+        load_active_picks,
+        save_active_picks,
+    )
+
+    existing, full_obj = load_active_picks(active_picks_path)
+    seen = {
+        (str(p.get("symbol", "")).upper(), str(p.get("source_system", "")))
+        for p in existing
+    }
+
+    generated_at = payload.get("generated_at")
+    inserted = 0
+    for bucket in ("long_picks", "short_picks", "swing_picks"):
+        for pick in payload.get(bucket, []) or []:
+            sym = str(pick.get("symbol", "")).upper()
+            src = str(pick.get("source_system", ""))
+            if not sym or (sym, src) in seen:
+                continue
+            enriched = dict(pick)
+            enriched.setdefault("created_at", generated_at)
+            enriched.setdefault("id", f"ueps_{src}_{pick.get('symbol', '')}")
+            existing.append(enriched)
+            seen.add((sym, src))
+            inserted += 1
+
+    save_active_picks(existing, full_obj, active_picks_path)
+    logger.info(
+        "Synced %d new UEPS picks into %s (ledger now has %d total entries)",
+        inserted, active_picks_path, len(existing),
+    )
+    return inserted
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--universe", nargs="*", default=None,
@@ -154,6 +209,10 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--top-long", type=int, default=30)
     parser.add_argument("--top-short", type=int, default=20)
     parser.add_argument("--output", type=Path, default=UEPS_PICKS_PATH)
+    parser.add_argument("--active-picks-output", type=Path, default=ACTIVE_PICKS_PATH,
+                        help="Path to active_picks.json ledger (synced after write)")
+    parser.add_argument("--skip-active-sync", action="store_true",
+                        help="Write ueps_picks.json but skip the active_picks.json sync")
     parser.add_argument("--dry-run", action="store_true",
                         help="Run screeners but do not write the JSON")
     args = parser.parse_args(argv)
@@ -172,6 +231,10 @@ def main(argv: list[str] | None = None) -> int:
         logger.info("Dry run — not writing payload to %s", args.output)
     else:
         write_payload(payload, args.output)
+        if args.skip_active_sync:
+            logger.info("Skipping active_picks sync (--skip-active-sync)")
+        else:
+            sync_to_active_picks(payload, active_picks_path=args.active_picks_output)
 
     print(json.dumps(payload["summary"], indent=2))
     return 0
