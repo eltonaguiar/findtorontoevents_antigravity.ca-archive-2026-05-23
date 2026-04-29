@@ -757,6 +757,20 @@ DIRECTION_SPECIFIC_LOSERS = {
 # Energy stocks consistently lose — block from equity portfolios
 EQUITY_BLOCKED_SYMBOLS = {"XLE", "CVX", "XOM"}  # 0W/4L combined, -18.8% PnL
 
+# Per Phase 2-C FOREX panel (6/7 unanimous, 2026-04-29):
+# JPY-cross pairs (CADJPY/EURJPY/NZDJPY/GBPJPY/AUDJPY) BUY-direction picks
+# drove ~-45% sum_pnl on the 30d cohort. LONG and SHORT sub-cohorts are
+# profitable (LONG n=102 +5.66%, SHORT n=158 +3.74%). Kill BUY-direction
+# surgically; preserve LONG/SHORT.
+#
+# USDJPY=X excluded from kill set (panel: n=64 PF 9.50 — keep).
+# Default-on. Rollback: JPY_CROSS_BUY_KILL_DISABLED=1
+# See reports/HFPA_PHASE-2-findings-FOREX-2026-04-29.md
+JPY_CROSS_PAIRS = frozenset({
+    "CADJPY=X", "EURJPY=X", "NZDJPY=X",
+    "GBPJPY=X", "AUDJPY=X",
+})
+
 # Asset-class-level blocks — temporarily disable entire classes with systemic issues
 # FUTURES: score penalty (not an active-list hard ban) per kilo-audit-agent + bus (2026-04-04):
 #   - Closed book showed 0% WR / heavy loss on Connors/hyperopt lane (sample n small)
@@ -3630,6 +3644,44 @@ STRATEGY_SYMBOL_BONUSES: Dict[tuple, int] = {
     ("quan_engine_scalp", "ICPUSDT"): -15,
 }
 
+# Healthcare cluster + GS LONG-momentum blacklist (Phase 2-B, 2026-04-29)
+# Per Phase 2-B EQUITY panel 9/9 UNANIMOUS systematic_sector_bias verdict
+# (reports/HFPA_PHASE-2-findings-EQUITY-2026-04-29.md). Used by passes_active_gate
+# to surgically reject LONG-momentum picks on these 4 symbols only — preserves
+# SHORT exposure and non-momentum strategy types.
+JNJ_HEALTHCARE_GS_LONG_MOMENTUM_BLACKLIST: frozenset = frozenset({
+    "JNJ", "ABBV", "MRK", "GS",
+})
+
+# Strategy name tokens / exact strings that mark a momentum-flavored strategy.
+# Both lower-case forms (config-file style) and exact strings observed in
+# `strategy` field of recent_closed (e.g., "Classic Momentum", "Breakout Momentum")
+# are included. _is_momentum_flavored() also does substring matching for tokens.
+MOMENTUM_STRATEGY_FAMILIES: frozenset = frozenset({
+    "classic_momentum", "breakout_momentum", "momentum",
+    "donchian-stock-breakout", "rs-breakout-scout",
+    "price-accel-scout", "vol-contraction-scout",
+    "Classic Momentum", "Breakout Momentum",
+})
+
+
+def _is_momentum_flavored(strategy_name: str) -> bool:
+    """Return True if strategy_name looks like a momentum/breakout strategy.
+
+    Matches:
+    - exact membership in MOMENTUM_STRATEGY_FAMILIES (case-insensitive),
+    - substring tokens: 'momentum', 'breakout', 'accel', 'scout'.
+
+    Used by the JNJ_HEALTHCARE_GS_LONG_MOMENTUM_BLACKLIST gate.
+    """
+    if not strategy_name:
+        return False
+    s = str(strategy_name).lower()
+    if s in {x.lower() for x in MOMENTUM_STRATEGY_FAMILIES}:
+        return True
+    return any(token in s for token in ("momentum", "breakout", "accel", "scout"))
+
+
 # T1-D proven-symbol score boosts (2026-04-15)
 # Top 10 symbols with n >= 20 and WR >= 50% from closed ledger.
 # Nudges picks on proven combos over Gate 1/2 thresholds without changing any floor.
@@ -3736,6 +3788,25 @@ def passes_active_gate(pick: Dict[str, Any]) -> bool:
         logger.debug(f"Pick rejected: blocked symbol {symbol} (data quality issue)")
         return False
 
+    # ── JPY-cross BUY-direction surgical kill (Phase 2-C 6/7 panel, 2026-04-29) ──
+    # Per Phase 2-C FOREX panel (reports/HFPA_PHASE-2-findings-FOREX-2026-04-29.md):
+    # JPY-cross pairs BUY-direction picks drove -45.43% jpy_cross 30d loss.
+    # USDJPY=X excluded (PF 9.50 historical — keep).
+    # Default-on. Rollback: JPY_CROSS_BUY_KILL_DISABLED=1
+    _jpy_ac = str(pick.get("asset_class", "") or "").upper()
+    _jpy_dir = str(pick.get("direction", "") or "").upper()
+    if (
+        _jpy_ac == "FOREX"
+        and symbol.upper() in JPY_CROSS_PAIRS
+        and _jpy_dir == "BUY"
+        and os.environ.get("JPY_CROSS_BUY_KILL_DISABLED", "0") != "1"
+    ):
+        logger.debug(
+            "Pick rejected: jpy_cross_buy_killed (%s BUY) — Phase 2-C 6/7 panel",
+            symbol,
+        )
+        return False
+
     # ── COMMODITY sub-class blacklist (Phase 2-D 2026-04-29) ──
     # See COMMODITY_BLACKLIST docstring above. Default-on; rollback flag
     # COMMODITY_SUBCLASS_KILL_DISABLED=1 restores legacy permissive behavior.
@@ -3830,6 +3901,40 @@ def passes_active_gate(pick: Dict[str, Any]) -> bool:
         logger.debug(
             "Pick rejected: strategy=%s blocked for asset_class=%s (%s)",
             _strategy, _asset_class, symbol
+        )
+        return False
+
+    # ── Healthcare cluster + GS LONG-momentum blacklist (Phase 2-B, 2026-04-29) ──
+    # Per Phase 2-B EQUITY panel 9/9 UNANIMOUS systematic_sector_bias verdict
+    # (reports/HFPA_PHASE-2-findings-EQUITY-2026-04-29.md), 6/3 preferred surgical
+    # blacklist over sector-wide pharma ban.
+    #
+    # EQUITY 30d data (audit_dashboard/data/dashboard_data.json closed picks):
+    #   JNJ:  n=23 LONG WR 13.0% sum -44.21% (8.2% of all EQUITY losses)
+    #         dominant drag: stocks_competition Breakout Momentum 0/7 -18.70%,
+    #         goldmine_stocks goldmine_6x_consensus 0/4 -18.54%
+    #   ABBV: n=6  LONG WR 16.7% sum -12.99% (Bollinger MR + goldmine drag)
+    #   MRK:  n=22 LONG WR 54.5% sum +2.66% overall, but goldmine_6x_consensus
+    #         0/1 -4.22% (already killed via PR #514 goldmine_stocks). Defensive
+    #         consistency: keep on momentum blacklist for sector-cohort symmetry.
+    #   GS:   n=1  LONG WR 0.0% sum -2.02% (small n, panel cohort symmetry)
+    #
+    # Surgical: blocks LONG-direction on momentum-flavored strategies for these
+    # 4 symbols only. Preserves SHORT exposure (panel: 5/4 stay long-only but
+    # keep optionality). Other strategies (mean-reversion, dividend, etc.) still
+    # allowed on these symbols.
+    #
+    # Default-on. Rollback: HEALTHCARE_LONG_MOMENTUM_BLACKLIST_DISABLED=1
+    if (
+        _asset_class == "EQUITY"
+        and symbol.upper() in JNJ_HEALTHCARE_GS_LONG_MOMENTUM_BLACKLIST
+        and str(pick.get("direction", "") or "").upper() == "LONG"
+        and _is_momentum_flavored(_strategy)
+        and os.environ.get("HEALTHCARE_LONG_MOMENTUM_BLACKLIST_DISABLED", "0") != "1"
+    ):
+        logger.debug(
+            "Pick rejected: healthcare_long_momentum_blacklisted (%s LONG strategy=%s)",
+            symbol, _strategy,
         )
         return False
 
@@ -4138,6 +4243,18 @@ def passes_active_gate(pick: Dict[str, Any]) -> bool:
         # pipeline (per claude-copytrader-merge investigation, docs/COPYTRADER_MERGE_BUG_20260405.md).
         "multi_asset_copytrader",
         "cta_replicator",
+        # 2026-04-29: kimi_riseoftheclaw is currently the best-edge cross-class
+        # generator (EQUITY 30d: WR 79%, PF 7.4, n=82, +304% sum) but its picks
+        # arrive with raw scores 0-20 — the score pipeline doesn't capture
+        # kimi's signal quality. The >=55 non-crypto floor was zeroing every
+        # kimi non-crypto active pick, dragging 6 of 7 dormant S-tier EQUITY
+        # strategies (donchian-stock-breakout, rs-breakout-scout,
+        # price-accel-scout, mtf-align-scout, whale-accum-scout,
+        # vol-contraction-scout — all 100% kimi-sourced) to zero active picks.
+        # Per Phase 2-B EQUITY panel (9/9 unanimous) +
+        # reports/kimi_riseoftheclaw_promotion_diagnosis_2026_04_29.md.
+        # Expected: ~30 active picks/week restored.
+        "kimi_riseoftheclaw",
     }
     if asset_class in ("FOREX", "EQUITY", "COMMODITY", "FUTURES", "ETF", "BOND"):
         trust_score = _float(pick.get("trust_score", 0))
@@ -4338,11 +4455,26 @@ def passes_smart_gate(pick: Dict[str, Any]) -> bool:
     if not passes_active_gate(pick):
         return False
 
+    # ── JPY-cross BUY-direction surgical kill — defense-in-depth (Phase 2-C, 2026-04-29) ──
+    # passes_active_gate already enforces this; mirrored in Smart for defense-in-depth.
+    # Default-on. Rollback: JPY_CROSS_BUY_KILL_DISABLED=1
+    _jpy_smart_sym = str(pick.get("symbol", "") or "").upper()
+    _jpy_smart_ac = str(pick.get("asset_class", "") or "").upper()
+    _jpy_smart_dir = str(pick.get("direction", "") or "").upper()
+    if (
+        _jpy_smart_ac == "FOREX"
+        and _jpy_smart_sym in JPY_CROSS_PAIRS
+        and _jpy_smart_dir == "BUY"
+        and os.environ.get("JPY_CROSS_BUY_KILL_DISABLED", "0") != "1"
+    ):
+        logger.debug(
+            "Smart gate: jpy_cross_buy_killed (%s BUY) — Phase 2-C 6/7 panel",
+            _jpy_smart_sym,
+        )
+        return False
+
     # ── COMMODITY sub-class blacklist (Phase 2-D 2026-04-29) ──
-    # Defensive duplicate of the active-gate check so future refactors that
-    # bypass passes_active_gate cannot accidentally re-introduce killed
-    # commodity sub-classes (Phase 2-D panel: 7/7 agro + 6/7 silver +
-    # 5/7 oil + GC=F safety cut). See COMMODITY_BLACKLIST docstring.
+    # Defense-in-depth duplicate of the active-gate check.
     _smart_symbol = str(pick.get("symbol", "") or "").strip().upper()
     _smart_ac = str(pick.get("asset_class", "") or "").upper().strip()
     if (

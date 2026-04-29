@@ -914,7 +914,16 @@ _ext_kill_set_cache = None
 
 
 def _load_external_kill_set():
-    """Load kill list from core_whitelist.json, cache for reuse."""
+    """Load kill list from core_whitelist.json, cache for reuse.
+
+    Auto-expiry safety valve (added 2026-04-29 per
+    reports/EDGE_DELIVERY_INVESTIGATION_2026_04_29.md): if
+    metadata.last_kill_run is older than metadata.kill_list_max_age_days
+    (default 21d), the entire kill_list is treated as expired and ignored,
+    with a single warning log. This prevents a stale kill_list from
+    silently blocking strategies that have re-developed edge after the last
+    kill run. Re-running tools/strategy_killer.py refreshes last_kill_run.
+    """
     global _ext_kill_set_cache
     if _ext_kill_set_cache is not None:
         return _ext_kill_set_cache
@@ -928,14 +937,38 @@ def _load_external_kill_set():
         )
         if kl_path.exists():
             kl_data = json.loads(kl_path.read_text(encoding="utf-8", errors="replace"))
-            core_strats = {s.lower() for s in kl_data.get("core_strategies", [])}
-            for s in kl_data.get("kill_list", []):
-                _ext_kill_set_cache.add(s.lower())
-                # Also add the bare name after :: prefix, unless it's a core strategy
-                if "::" in s:
-                    bare = s.split("::", 1)[1].lower()
-                    if bare not in core_strats:
-                        _ext_kill_set_cache.add(bare)
+            metadata = kl_data.get("metadata", {}) or {}
+            max_age_days = metadata.get("kill_list_max_age_days", 21)
+            last_kill_run = metadata.get("last_kill_run")
+            kill_list_expired = False
+            if last_kill_run:
+                try:
+                    from datetime import datetime, timezone
+                    # Parse ISO-format timestamp; tolerate timezone variants
+                    ts = last_kill_run.replace("Z", "+00:00")
+                    last_run_dt = datetime.fromisoformat(ts)
+                    if last_run_dt.tzinfo is None:
+                        last_run_dt = last_run_dt.replace(tzinfo=timezone.utc)
+                    age_days = (datetime.now(timezone.utc) - last_run_dt).total_seconds() / 86400.0
+                    if age_days > max_age_days:
+                        kill_list_expired = True
+                        log.warning(
+                            "[DASHBOARD GATE] kill_list is %.1fd stale (>%dd max_age); "
+                            "treating as EXPIRED and unblocking all strategies. "
+                            "Re-run tools/strategy_killer.py to refresh.",
+                            age_days, max_age_days,
+                        )
+                except (ValueError, TypeError, ImportError) as e:
+                    log.warning("[DASHBOARD GATE] could not parse last_kill_run=%r: %s", last_kill_run, e)
+            if not kill_list_expired:
+                core_strats = {s.lower() for s in kl_data.get("core_strategies", [])}
+                for s in kl_data.get("kill_list", []):
+                    _ext_kill_set_cache.add(s.lower())
+                    # Also add the bare name after :: prefix, unless it's a core strategy
+                    if "::" in s:
+                        bare = s.split("::", 1)[1].lower()
+                        if bare not in core_strats:
+                            _ext_kill_set_cache.add(bare)
     except Exception as e:
         log.warning("[DASHBOARD GATE] Failed to load kill list: %s", e)
     return _ext_kill_set_cache
@@ -5956,7 +5989,17 @@ def _normalize_pick(raw, source_system: str, status: str = "OPEN") -> dict:
             sl = raw.get(k)
             break
     conf = _extract_confidence(raw)
-    strategy = raw.get("strategy", raw.get("strategy_name", raw.get("algorithm", "")))
+    # Resolve the strategy label across the producer zoo. mega_mutation engine
+    # writes `mutation_name` (e.g. "ema_momentum_m006") rather than `strategy`,
+    # so picks reached the dashboard unlabeled and were filtered out.
+    # See reports/EDGE_DELIVERY_INVESTIGATION_2026_04_29.md (Fix C).
+    strategy = (
+        raw.get("strategy")
+        or raw.get("strategy_name")
+        or raw.get("algorithm")
+        or raw.get("mutation_name")
+        or ""
+    )
     # Goldmine equity: align strategy with active consensus rows so closed ledger
     # forward stats join as goldmine_stocks::goldmine_Nx_consensus.
     if (
@@ -6662,6 +6705,57 @@ def _normalize_orphan_emitter_pick(raw: dict, source_system: str) -> dict:
     if not raw.get("at_issue_trust_tier"):
         raw["at_issue_trust_tier"] = "UNTRUSTED"
     return raw
+
+
+# Sandbox / test-harness blocklist for non-crypto picks.
+# Per reports/EDGE_DELIVERY_INVESTIGATION_2026_04_29.md (Fix B), the prior
+# rule was a substring check `"rsi2" in strat` that incorrectly killed the
+# legitimate Connors RSI2 family (e.g. stocks_rsi2_pullback, EQUITY 73.7% WR /
+# PF 5.06 / n=19). Replaced with an explicit equality-or-startswith blocklist.
+# Add new test harnesses here with a comment naming the producer.
+_NON_CRYPTO_TEST_STRATEGY_BLOCKLIST = frozenset(
+    s.lower() for s in (
+        # Confirmed test/synthetic strategies — extend conservatively.
+        "rsi2_test",
+        "rsi2_synthetic",
+        "rsi2_sandbox",
+    )
+)
+# Strategy names that are known-good and must NEVER be filtered as test harnesses,
+# even if a future heuristic flags them. Used as a safety whitelist.
+_NON_CRYPTO_LEGIT_STRATEGY_ALLOWLIST = frozenset(
+    s.lower() for s in (
+        "stocks_rsi2_pullback",   # Connors RSI2 — EQUITY S-tier (PF 5.06, WR 73.7%)
+        "forex_rsi2_mean_reversion",  # Connors RSI2 FX variant
+        "connors_rsi2",
+    )
+)
+
+
+def _is_non_crypto_test_harness(src: str, strat: str) -> bool:
+    """Return True if a non-crypto pick should be filtered as a test harness.
+
+    Replaces the prior substring rule (`"rsi2" in strat`) with an explicit
+    blocklist + allowlist. See reports/EDGE_DELIVERY_INVESTIGATION_2026_04_29.md.
+    """
+    src_l = (src or "").lower()
+    strat_l = (strat or "").lower()
+    # Allowlist short-circuits any heuristic.
+    if strat_l in _NON_CRYPTO_LEGIT_STRATEGY_ALLOWLIST:
+        return False
+    # Source-level filter: known sandbox sources.
+    if src_l in {"signal_validation", "kimi_signal_tracking"}:
+        return True
+    # Strategy-level filter: explicit blocklist (exact or prefix-match).
+    if strat_l in _NON_CRYPTO_TEST_STRATEGY_BLOCKLIST:
+        return True
+    # Other test/sandbox markers retained from prior rule (these are not
+    # legitimate live strategies on EQUITY/FOREX/COMMODITY).
+    if "scanner-live" in strat_l:
+        return True
+    if "momentumema" in strat_l:
+        return True
+    return False
 
 
 # ── Data collectors ──
@@ -7487,15 +7581,13 @@ def collect_all_picks():
         if sym == "EURUSDT" and "rapid" in src:
             return False
 
-        # Rule 2: Exclude non-production test harnesses bleeding into live non-crypto stats
+        # Rule 2: Exclude non-production test harnesses bleeding into live non-crypto stats.
+        # Substring rule replaced with explicit blocklist+allowlist to unblock
+        # legitimate Connors RSI2 strategies (stocks_rsi2_pullback, etc.).
+        # See reports/EDGE_DELIVERY_INVESTIGATION_2026_04_29.md (Fix B).
         _non_crypto = ["FOREX", "FX", "EQUITY", "STOCKS", "COMMODITY", "ETF", "BOND"]
         if asset in _non_crypto:
-            if (
-                src in ["signal_validation", "kimi_signal_tracking"]
-                or "scanner-live" in strat
-                or "momentumema" in strat
-                or "rsi2" in strat
-            ):
+            if _is_non_crypto_test_harness(src, strat):
                 return False
 
         # entry_price=0 is allowed (for prediction markets, tests, etc)
