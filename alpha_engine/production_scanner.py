@@ -3812,19 +3812,96 @@ def main():
     #   mutated variants alongside originals so they can be tracked independently
     #   under their `mutated_strategy_name`. Pairs with mutation_lifecycle_runner
     #   (PR #476) which evaluates emitted mutations and promotes/kills them.
+    #
+    #   Two safety gates (added per 5/5 external-AI consensus on PR #484):
+    #     - MUTATION_ENGINE_SHADOW=1 -> compute mutations, log reach, do NOT
+    #       extend `active`. Used for 7-day telemetry collection before any
+    #       pick-displacement risk is taken.
+    #     - MUTATION_SCORE_HAIRCUT (default 0.85) -> multiplicative haircut on
+    #       mutated picks' ml_composite. Breaks tied-rank crowding-out at the
+    #       MAX_ACTIVE_PICKS sort-and-truncate gate (production_scanner.py:769-846,
+    #       applied at :4951-4957). Mutations inherit parent ml_composite via
+    #       copy.deepcopy unchanged, so without a haircut high-composite parents
+    #       spawn tied-rank variants that mechanically displace lower-scoring
+    #       known-good picks. See reports/external_ai_review_pr484_mutation_engine_2026_04_28.md.
+    #
     #   Default OFF on first ship -- flip with MUTATION_ENGINE_ENABLED=1 once a
     #   cycle of telemetry confirms picks emit cleanly. See PR feat/wire-mutation-engine.
-    if os.environ.get("MUTATION_ENGINE_ENABLED", "0") == "1":
+    _ME_ENABLED = os.environ.get("MUTATION_ENGINE_ENABLED", "0") == "1"
+    _ME_SHADOW = os.environ.get("MUTATION_ENGINE_SHADOW", "0") == "1"
+    try:
+        _ME_HAIRCUT = float(os.environ.get("MUTATION_SCORE_HAIRCUT", "0.85") or "0.85")
+    except (TypeError, ValueError):
+        _ME_HAIRCUT = 0.85
+
+    if _ME_ENABLED or _ME_SHADOW:
         try:
             from dna_mutation_engine import apply_mutations_to_scanner
 
             _pre_mut_count = len(active)
-            active = apply_mutations_to_scanner(active)
-            _added_mut = len(active) - _pre_mut_count
-            print(
-                f"  [MUTATION ENGINE] Applied mutations: {_added_mut} variant(s) "
-                f"added (pre={_pre_mut_count}, post={len(active)})"
-            )
+            _maybe_extended = apply_mutations_to_scanner(list(active))
+            _mutated_only = [
+                p for p in _maybe_extended[_pre_mut_count:]
+                if isinstance(p, dict)
+            ]
+            _added_mut = len(_mutated_only)
+
+            if _ME_SHADOW and not _ME_ENABLED:
+                # Shadow mode: log reach, sample, but do NOT mutate `active`.
+                _sample = []
+                for _v in _mutated_only[:5]:
+                    _sample.append(
+                        {
+                            "strategy": _v.get("strategy"),
+                            "symbol": _v.get("symbol"),
+                            "mutation_type": _v.get("mutation_type"),
+                            "mutation_parent": _v.get("mutation_parent"),
+                            "ml_composite": _v.get("ml_composite"),
+                        }
+                    )
+                print(
+                    f"  [MUT-SHADOW] Computed {_added_mut} mutated variant(s) from "
+                    f"{_pre_mut_count} parent picks (NOT EMITTED). Sample: {_sample}"
+                )
+                # Optional telemetry sink for 7-day reach analysis. Best-effort,
+                # never blocks the scan loop.
+                try:
+                    from datetime import datetime as _dt_mut, timezone as _tz_mut
+
+                    _tele_dir = Path(__file__).resolve().parent.parent / "audit_trail" / "data"
+                    _tele_dir.mkdir(parents=True, exist_ok=True)
+                    _tele_path = _tele_dir / "mutation_shadow_log.jsonl"
+                    _tele_row = {
+                        "ts": _dt_mut.now(_tz_mut.utc).isoformat(),
+                        "parents": _pre_mut_count,
+                        "mutations": _added_mut,
+                        "haircut_default": _ME_HAIRCUT,
+                        "sample": _sample,
+                    }
+                    with open(_tele_path, "a", encoding="utf-8") as _tfh:
+                        _tfh.write(json.dumps(_tele_row) + "\n")
+                except Exception as _tele_err:
+                    print(f"  [MUT-SHADOW] Telemetry write skipped: {_tele_err}")
+            elif _ME_ENABLED:
+                # Live mode: apply ml_composite haircut to break tied-rank
+                # crowding-out, then extend `active` with mutated variants.
+                _haircut_applied = 0
+                for _v in _mutated_only:
+                    if _v.get("is_mutation") and "ml_composite" in _v:
+                        try:
+                            _orig = float(_v["ml_composite"])
+                            _v["ml_composite_pre_haircut"] = _orig
+                            _v["ml_composite"] = _orig * _ME_HAIRCUT
+                            _v["mutation_score_haircut"] = _ME_HAIRCUT
+                            _haircut_applied += 1
+                        except (TypeError, ValueError):
+                            pass
+                active = _maybe_extended
+                print(
+                    f"  [MUT-LIVE] Applied mutations: {_added_mut} variant(s) "
+                    f"added (pre={_pre_mut_count}, post={len(active)}, "
+                    f"haircut={_ME_HAIRCUT}, scored={_haircut_applied})"
+                )
         except Exception as _mut_err:
             print(f"  [MUTATION ENGINE] Skipped (non-fatal): {_mut_err}")
 
