@@ -99,3 +99,26 @@ def test_none_verdict_passes():
     """Explicit None wf_verdict must default to pass."""
     pick = _base_pick(wf_verdict=None)
     assert passes_active_gate(pick) is True
+
+
+def test_wf_verdict_failing_block_default_enabled(monkeypatch):
+    """Env unset → block defaults to ON (preserves PR's intended default-on behavior).
+
+    Per 4/5 external-AI consensus on PR #480
+    (reports/external_ai_review_pr480_wf_verdict_2026_04_28.md), the kill-switch
+    env-var WF_VERDICT_FAILING_BLOCK_ENABLED defaults to "1" so unset = blocked.
+    """
+    monkeypatch.delenv("WF_VERDICT_FAILING_BLOCK_ENABLED", raising=False)
+    pick = _base_pick(wf_verdict="FAILING")
+    assert passes_active_gate(pick) is False
+
+
+def test_wf_verdict_failing_block_disabled(monkeypatch):
+    """Env="0" → fast rollback: FAILING pick passes the gate.
+
+    Allows ops to disable the block within ~minutes if WR drops on the next 7
+    days of fresh picks, without requiring a code change / deploy.
+    """
+    monkeypatch.setenv("WF_VERDICT_FAILING_BLOCK_ENABLED", "0")
+    pick = _base_pick(wf_verdict="FAILING")
+    assert passes_active_gate(pick) is True
