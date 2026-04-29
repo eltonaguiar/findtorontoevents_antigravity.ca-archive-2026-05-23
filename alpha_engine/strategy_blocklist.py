@@ -17,6 +17,9 @@ Rollback flags:
   * RAPID_FIRE_MACD_KILL_DISABLED=1 — temporarily disables the
     ("rapid_fire", "macd_rsi_confluence") composite kill. Default off
     (kill active). Added 2026-04-29 alongside the surgical kill.
+  * GOLDMINE_STOCKS_KILL_DISABLED=1 — temporarily disables the
+    ("goldmine_stocks", "goldmine_{5,6,7}x_consensus") composite kills
+    on EQUITY. Default off (kill active). Added 2026-04-29.
 """
 
 import os
@@ -131,6 +134,35 @@ _RETIRED_SYSTEM_STRATEGY_PAIRS = frozenset({
     # Rollback: set env RAPID_FIRE_MACD_KILL_DISABLED=1 to bypass (off by
     # default — hard-block active).
     ("rapid_fire", "macd_rsi_confluence"),
+    # 2026-04-29: goldmine_stocks source on EQUITY — surgical kill per
+    # orchestrator + Copilot cross-check (reports/COPILOT_CROSS_CHECK_2026_04_29.md).
+    # Closed-pick evidence (audit_dashboard/data/dashboard_data.json,
+    # picks.recent_closed):
+    #   n=13 EQUITY (100% LONG), WR 0.0%, sum pnl_pct -53.36%, avg -4.10%/trade
+    #   Per-strategy: goldmine_6x_consensus n=11 sum -45.76%
+    #                 goldmine_5x_consensus n=1  sum -2.02%
+    #                 goldmine_7x_consensus n=1  sum -5.59%
+    #   Per-symbol: JNJ n=4 (-18.54%), XOM n=3 (-15.30%),
+    #               ABBV n=2 (-6.31%), CVX n=2 (-6.99%),
+    #               MRK n=1, GS n=1 (all 0% WR)
+    #   Largest single-source drag on EQUITY 30d cohort.
+    # Mutation analysis (per docs/MUTATION_THREE_AXIS_PROTOCOL.md):
+    #   - Direction axis: 100% LONG, 0 SHORT — no inverse evidence base.
+    #   - Symbol axis: 6 distinct blue-chip defensives (JNJ/ABBV/MRK/XOM/CVX/GS),
+    #     all 0% WR. No winning subset exists; symbol allowlist not viable.
+    #   - Strategy axis: all three consensus tiers (5x/6x/7x) are 0% WR.
+    #     Higher-confluence "7x" pick lost MORE than lower-confluence ones —
+    #     consensus depth is anti-correlated with WR, signal itself is broken.
+    # Mutation NOT viable on any axis. Stage-5 hard block per
+    # docs/STRATEGY_INVESTIGATION_BEFORE_KILL.md is the correct escalation.
+    # Composite-pair scope keeps any other source emitting these strategies
+    # unblocked (no other sources currently do).
+    # Investigation: reports/strategy_kill_goldmine_stocks_2026_04_29.md
+    # Rollback: set env GOLDMINE_STOCKS_KILL_DISABLED=1 to bypass (off by
+    # default — hard-block active).
+    ("goldmine_stocks", "goldmine_5x_consensus"),
+    ("goldmine_stocks", "goldmine_6x_consensus"),
+    ("goldmine_stocks", "goldmine_7x_consensus"),
 })
 
 # 2026-04-19: 6 strategies landed on main from 2 different Copilot PRs
@@ -251,6 +283,26 @@ def _rapid_fire_macd_kill_active() -> bool:
     return True
 
 
+def _goldmine_stocks_kill_active() -> bool:
+    """Return True iff the goldmine_stocks composite kills are hot.
+
+    Default: True (kill active). Set env GOLDMINE_STOCKS_KILL_DISABLED=1 to
+    bypass for rollback / investigation. Any non-empty truthy value disables
+    the kill; falsy / unset / "0" / "false" keeps it active.
+    """
+    flag = (os.environ.get("GOLDMINE_STOCKS_KILL_DISABLED") or "").strip().lower()
+    if flag in ("1", "true", "yes", "on"):
+        return False
+    return True
+
+
+_GOLDMINE_STOCKS_KILLED_PAIRS = frozenset({
+    ("goldmine_stocks", "goldmine_5x_consensus"),
+    ("goldmine_stocks", "goldmine_6x_consensus"),
+    ("goldmine_stocks", "goldmine_7x_consensus"),
+})
+
+
 def _pair_is_blocked(sys_name: str, strat: str) -> bool:
     """Composite-pair blocklist check honoring per-pair rollback flags."""
     pair = (sys_name, strat)
@@ -258,6 +310,8 @@ def _pair_is_blocked(sys_name: str, strat: str) -> bool:
         return False
     # Per-pair rollback flags
     if pair == ("rapid_fire", "macd_rsi_confluence") and not _rapid_fire_macd_kill_active():
+        return False
+    if pair in _GOLDMINE_STOCKS_KILLED_PAIRS and not _goldmine_stocks_kill_active():
         return False
     return True
 
