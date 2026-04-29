@@ -771,6 +771,35 @@ JPY_CROSS_PAIRS = frozenset({
     "GBPJPY=X", "AUDJPY=X",
 })
 
+# ─────────────────────────────────────────────────────────────────────
+# ETF symbol blacklist (Phase 2-E ETF panel verdict 2026-04-29)
+# ─────────────────────────────────────────────────────────────────────
+# Per Phase 2-E ETF panel
+# (reports/HFPA_PHASE-2-findings-ETF-2026-04-29.md), 6/6 UNANIMOUS:
+#
+#   ETF 30d: Tier 1 CANDIDATE (4/6 TIER_1, 2/6 CANDIDATE) — n=38 (under
+#   PROVEN floor of 200) — but IWM and GLD are NEGATIVE-edge symbols
+#   dragging the sector ETF (XLK/XLE/QQQ/SOXX) edge.
+#
+#   Per-symbol verification (audit_dashboard/data/dashboard_data.json
+#   recent_closed, 2026-04-29; n>=3):
+#       IWM (small-cap):   n= 16  WR 43.8%  sum -11.67%  KILL (panel 6/6)
+#       GLD (gold):        n= 11  WR 36.4%  sum  -6.23%  KILL (panel 6/6)
+#       XLF:               n=  3  WR 33.3%  sum  -1.54%  KEEP (small n)
+#       SPY (broad):       n= 10  WR 50.0%  sum  -0.09%  KEEP (flat, not bad)
+#       QQQ (broad-tech):  n= 13  WR 61.5%  sum  +5.24%  KEEP
+#       XLE (energy):      n= 16  WR 56.2%  sum  +7.91%  KEEP
+#       XLK (tech):        n=  7  WR 71.4%  sum +14.55%  KEEP
+#
+# Net effect: removes the two clear drags (sum -17.90%) while preserving
+# the sector ETF + broad-market edge driver.
+#
+# Default-on. Rollback: ETF_IWM_GLD_KILL_DISABLED=1
+ETF_BLACKLIST = frozenset({
+    "IWM",  # Small-cap (Russell 2000): n=16 sum -11.67%
+    "GLD",  # Gold ETF: n=11 WR 36.4% sum -6.23%
+})
+
 # Asset-class-level blocks — temporarily disable entire classes with systemic issues
 # FUTURES: score penalty (not an active-list hard ban) per kilo-audit-agent + bus (2026-04-04):
 #   - Closed book showed 0% WR / heavy loss on Connors/hyperopt lane (sample n small)
@@ -3769,6 +3798,23 @@ def passes_active_gate(pick: Dict[str, Any]) -> bool:
         )
         return False
 
+    # ── ETF surgical blacklist — IWM + GLD (Phase 2-E 6/6 unanimous, 2026-04-29) ──
+    # See ETF_BLACKLIST docstring above. IWM (small-cap, n=16, sum -11.67%) +
+    # GLD (gold, n=11, WR 36.4%, sum -6.23%) drag the sector ETF (XLK/XLE/QQQ/
+    # SOXX) edge. Preserves all other ETFs including broad-market SPY.
+    # Default-on. Rollback: ETF_IWM_GLD_KILL_DISABLED=1
+    _etf_ac = str(pick.get("asset_class", "") or "").upper().strip()
+    if (
+        _etf_ac == "ETF"
+        and symbol.upper() in ETF_BLACKLIST
+        and os.environ.get("ETF_IWM_GLD_KILL_DISABLED", "0") != "1"
+    ):
+        logger.debug(
+            "Pick rejected: etf_iwm_gld_killed (%s) — Phase 2-E 6/6 panel",
+            symbol,
+        )
+        return False
+
     # ── wf_verdict=FAILING hard block (2026-04-28) ──
     # Per Copilot deep-dive (copilot/deep-dive-subagents-bad-classes branch) +
     # GitHub Cloud agent independent confirmation: walk-forward validator's
@@ -4418,6 +4464,23 @@ def passes_smart_gate(pick: Dict[str, Any]) -> bool:
         logger.debug(
             "Smart gate: jpy_cross_buy_killed (%s BUY) — Phase 2-C 6/7 panel",
             _jpy_smart_sym,
+        )
+        return False
+
+    # ── ETF surgical blacklist — defense-in-depth (Phase 2-E, 2026-04-29) ──
+    # passes_active_gate already enforces this, but mirror the rule in Smart so
+    # any future code path bypassing active still respects the panel verdict.
+    # Default-on. Rollback: ETF_IWM_GLD_KILL_DISABLED=1
+    _etf_smart_sym = str(pick.get("symbol", "") or "").upper().strip()
+    _etf_smart_ac = str(pick.get("asset_class", "") or "").upper().strip()
+    if (
+        _etf_smart_ac == "ETF"
+        and _etf_smart_sym in ETF_BLACKLIST
+        and os.environ.get("ETF_IWM_GLD_KILL_DISABLED", "0") != "1"
+    ):
+        logger.debug(
+            "Smart gate: etf_iwm_gld_killed (%s) — Phase 2-E 6/6 panel",
+            _etf_smart_sym,
         )
         return False
 
