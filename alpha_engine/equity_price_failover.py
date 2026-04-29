@@ -59,6 +59,7 @@ import io
 import json
 import logging
 import os
+import re
 import time
 import urllib.parse
 import urllib.request
@@ -78,8 +79,13 @@ CACHE_DIR = Path(os.environ.get(
 CACHE_TTL_SEC = int(os.environ.get("EQUITY_QUOTE_CACHE_TTL_SEC", 60 * 60))
 
 
+_TICKER_SAFE_RE = re.compile(r"[^A-Z0-9._-]+")
+
+
 def _cache_path(ticker: str, kind: str) -> Path:
-    safe = ticker.upper().replace("/", "_")
+    # Only allow alnum + . _ - in the ticker portion of the filename so a
+    # malformed ticker (`..`, `\\foo`, `/etc/passwd`) cannot escape CACHE_DIR.
+    safe = _TICKER_SAFE_RE.sub("_", ticker.upper())
     CACHE_DIR.mkdir(parents=True, exist_ok=True)
     return CACHE_DIR / f"{safe}.{kind}.json"
 
