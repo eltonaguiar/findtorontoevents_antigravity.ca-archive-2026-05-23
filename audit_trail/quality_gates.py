@@ -585,6 +585,102 @@ def _get_max_psi() -> Tuple[float, List[str]]:
         logger.debug("PSI cache load failed: %s", e)
         _PSI_CACHE.update(mtime=st.st_mtime, max_psi=0.0, drifted=[])
         return 0.0, []
+
+
+# ── CRYPTO SHORT regime-gate (Phase 2-A panel 7/8, 2026-04-29) ────────────
+# Phase 2-A CRYPTO panel finding: CRYPTO SHORT picks n=448 PF 1.000 (perfectly
+# break-even). Panel recommendation 7/8: "disable or regime-gate SHORT direction".
+#
+# Implemented as TWO opt-in env-flags (both default-off, no behavior regression):
+#   - CRYPTO_SHORT_DISABLED=1: kill-switch, blocks ALL crypto SHORTs
+#   - CRYPTO_SHORT_REGIME_GATE_ENABLED=1: blocks crypto SHORTs only in BULL regime
+#
+# Bull-regime detection prefers existing `alpha_engine/data/regime_report.json`
+# (BULL/BEAR/CHOPPY produced by alpha_engine/regime_router.py + multi_asset
+# _test_portfolios.py pipeline) — falls back to BTC 50d-MA proxy if missing.
+# Phase 4 will replace this with the HMM regime detector (Gate 1 P1).
+_REGIME_REPORT_PATH = os.path.join(
+    os.path.dirname(os.path.dirname(os.path.abspath(__file__))),
+    "alpha_engine", "data", "regime_report.json",
+)
+_REGIME_CACHE: Dict[str, Any] = {"mtime": 0.0, "is_bull": True}
+
+# Regime labels considered "bull" (block SHORTs when regime-gate is on).
+# Anything NOT in this set (BEAR, BEARISH, CHOPPY, RANGING, NEUTRAL, etc.) is
+# treated as a permissive regime where SHORTs are allowed.
+_BULL_REGIME_LABELS = frozenset({"BULL", "BULLISH", "TRENDING_UP", "STRONG_BULL"})
+
+
+def _is_crypto_bull_regime() -> bool:
+    """Return True if BTC/crypto is in a confirmed bull regime.
+
+    Reading priority:
+      1. alpha_engine/data/regime_report.json["regime"] (canonical source,
+         updated hourly by regime_router.py / multi_asset_test_portfolios.py)
+      2. BTC trend proxy via regime_report["btc_trend"] == "UP"
+         (fallback if regime label is missing/unknown)
+      3. Conservative default: True (preserves "block SHORTs" behavior when
+         regime-gate is on but data is missing — matches operator intent of a
+         cautious gate that errs on the side of NOT shorting)
+
+    Cached per-mtime so we don't re-read the file on every pick.
+    """
+    try:
+        st = os.stat(_REGIME_REPORT_PATH)
+    except (OSError, FileNotFoundError):
+        # No regime artifact — conservative default: assume bull (block SHORTs)
+        return True
+    if st.st_mtime == _REGIME_CACHE.get("mtime"):
+        return bool(_REGIME_CACHE.get("is_bull", True))
+    try:
+        with open(_REGIME_REPORT_PATH, "r", encoding="utf-8") as fh:
+            data = json.load(fh)
+        regime_label = str(data.get("regime", "") or "").upper().strip()
+        btc_trend = str(data.get("btc_trend", "") or "").upper().strip()
+        if regime_label in _BULL_REGIME_LABELS:
+            is_bull = True
+        elif regime_label:
+            # Known non-bull label (BEAR, CHOPPY, RANGING, NEUTRAL, FLAT, ...)
+            is_bull = False
+        elif btc_trend in ("UP", "BULLISH"):
+            is_bull = True
+        else:
+            # Unknown regime + non-bullish trend ÔåÆ allow SHORTs (not bull)
+            is_bull = False
+        _REGIME_CACHE.update(mtime=st.st_mtime, is_bull=is_bull)
+        return is_bull
+    except Exception as e:  # pragma: no cover - defensive
+        logger.debug("Regime cache load failed: %s", e)
+        _REGIME_CACHE.update(mtime=st.st_mtime, is_bull=True)
+        return True
+
+
+def _crypto_short_gate_block_reason(pick: Dict[str, Any]) -> Optional[str]:
+    """Return a block-reason string if this CRYPTO SHORT pick should be
+    blocked under the Phase 2-A regime-gate flags, or None to pass through.
+
+    Both flags default-off ÔåÆ returns None ÔåÆ no behavior change.
+    """
+    asset_class = str(pick.get("asset_class", "") or "").upper()
+    if asset_class != "CRYPTO":
+        return None
+    direction = str(
+        pick.get("direction") or pick.get("signal_type") or ""
+    ).upper()
+    if direction not in ("SHORT", "SELL"):
+        return None
+    # Kill-switch (most aggressive — wins over regime-gate)
+    if os.environ.get("CRYPTO_SHORT_DISABLED", "0") == "1":
+        return "crypto_short_killed_globally"
+    # Regime-gate (moderate)
+    if (
+        os.environ.get("CRYPTO_SHORT_REGIME_GATE_ENABLED", "0") == "1"
+        and _is_crypto_bull_regime()
+    ):
+        return "crypto_short_blocked_in_bull_regime"
+    return None
+
+
 BLOCKED_ACTIVE_TRUST_LABELS = {"AVOID", "BANNED"}
 # UNTRUSTED added: client-side already blocked BANNED+UNTRUSTED; server-side must match.
 # 7 UNTRUSTED picks from kimi_riseoftheclaw were leaking through with score=120 (2026-04-04).
@@ -3648,6 +3744,17 @@ def passes_active_gate(pick: Dict[str, Any]) -> bool:
         logger.debug(f"Pick rejected: closed status={status}")
         return False
 
+    # ── Phase 2-A CRYPTO SHORT regime-gate / kill-switch (default-OFF) ──
+    # Panel finding (7/8, 2026-04-29): CRYPTO SHORT n=448 PF 1.000 (break-even).
+    # Two opt-in env-flags (both default-off ÔåÆ no behavior change):
+    #   CRYPTO_SHORT_DISABLED=1 ÔåÆ kill all crypto SHORTs
+    #   CRYPTO_SHORT_REGIME_GATE_ENABLED=1 ÔåÆ block crypto SHORTs in BULL regime
+    # FOREX/EQUITY/COMMODITY SHORTs and CRYPTO LONGs are unaffected.
+    _short_block_reason = _crypto_short_gate_block_reason(pick)
+    if _short_block_reason is not None:
+        logger.debug("Pick rejected: %s (%s)", _short_block_reason, symbol)
+        return False
+
     # Hard-block BANNED/AVOID trust tiers — catastrophic trust picks must never display
     _pick_trust_tier = str(pick.get("trust_tier", "") or "").upper()
     if _pick_trust_tier in BLOCKED_ACTIVE_TRUST_TIERS:
@@ -4316,6 +4423,15 @@ def passes_smart_gate(pick: Dict[str, Any]) -> bool:
       - Prefer SWING mode, HTF alignment, R:R 2.0-3.0
     """
     if not passes_active_gate(pick):
+        return False
+
+    # ── Phase 2-A CRYPTO SHORT regime-gate / kill-switch (defense-in-depth) ──
+    # passes_active_gate already enforces this, but mirror the rule in Smart so
+    # that any future code path bypassing active still respects the panel verdict.
+    # Both flags default-OFF.
+    _smart_short_reason = _crypto_short_gate_block_reason(pick)
+    if _smart_short_reason is not None:
+        logger.debug("Smart gate: %s", _smart_short_reason)
         return False
 
     # ── JPY-cross BUY-direction surgical kill — defense-in-depth (Phase 2-C, 2026-04-29) ──
