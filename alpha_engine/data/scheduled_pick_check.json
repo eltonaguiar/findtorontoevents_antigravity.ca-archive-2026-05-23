@@ -1,59 +1,55 @@
 {
-  "checked_at": "2026-04-29T18:25:11Z",
+  "checked_at": "2026-04-29T19:02:57.500776+00:00",
   "edge_picks_found": [],
-  "excluded_active_picks": [
-    {"symbol": "XRPUSDT", "direction": "LONG", "reason": "source=battleground (demoted, 35.7% WR)"},
-    {"symbol": "BTCUSDT", "direction": "LONG", "reason": "confidence=0.95 (>=0.90 danger zone)"},
-    {"symbol": "DOGEUSDT", "direction": "LONG", "reason": "source=tsmom_strategy (n=1, insufficient)"},
-    {"symbol": "TAOUSDT", "direction": "LONG", "reason": "source=tsmom_strategy (n=1, insufficient)"},
-    {"symbol": "PENGUUSDT", "direction": "LONG", "reason": "source=tsmom_strategy (n=1, insufficient)"},
-    {"symbol": "SOLUSDT", "direction": "LONG", "reason": "source=alpha_engine LONG (37% WR, excluded)"},
-    {"symbol": "TONUSDT", "direction": "LONG", "reason": "source=alpha_engine LONG (37% WR, excluded)"}
-  ],
   "data_freshness": {
-    "okx_picks.json": {
-      "last_modified": "2026-04-29T18:24:56Z",
-      "age_hours": 0.0,
+    "copy_trader_intel/data/okx_picks.json": {
+      "last_modified": "2026-04-29T19:02:03.756953+00:00",
+      "age_hours": 0.01,
       "stale": false
     },
-    "bybit_picks.json": {
-      "last_modified": "2026-04-29T18:24:56Z",
-      "age_hours": 0.0,
+    "copy_trader_intel/data/bybit_picks.json": {
+      "last_modified": "2026-04-29T19:02:03.736953+00:00",
+      "age_hours": 0.01,
       "stale": false
     },
-    "bitget_picks.json": {
-      "last_modified": "2026-04-25T06:31:32Z",
-      "age_hours": 107.9,
+    "copy_trader_intel/data/bitget_picks.json": {
+      "last_modified": "2026-04-25T06:31:32.710635+00:00",
+      "age_hours": 108.52,
       "stale": true
     },
-    "polymarket_picks.json": {
-      "last_modified": "2026-04-29T18:24:56Z",
-      "age_hours": 0.0,
+    "copy_trader_intel/data/polymarket_picks.json": {
+      "last_modified": "2026-04-29T19:02:03.756953+00:00",
+      "age_hours": 0.01,
       "stale": false
     },
-    "highscore_active_picks.json": {
-      "last_modified": "2026-04-29T18:24:56Z",
-      "age_hours": 0.0,
+    "copy_trader_intel/data/highscore_active_picks.json": {
+      "last_modified": "2026-04-29T19:02:03.744952+00:00",
+      "age_hours": 0.01,
       "stale": false
     },
-    "polymarket_signals.json": {
-      "last_modified": "2026-04-29T18:24:55Z",
-      "age_hours": 0.0,
+    "alpha_engine/data/polymarket_signals.json": {
+      "last_modified": "2026-04-29T19:02:02.644952+00:00",
+      "age_hours": 0.02,
       "stale": false
     },
-    "kalshi_signals.json": {
-      "last_modified": "2026-04-29T18:24:55Z",
-      "age_hours": 0.0,
+    "alpha_engine/data/kalshi_signals.json": {
+      "last_modified": "2026-04-29T19:02:02.632952+00:00",
+      "age_hours": 0.02,
       "stale": false
     },
-    "prediction_market_whales.json": {
-      "last_modified": "2026-04-29T18:24:55Z",
-      "age_hours": 0.0,
+    "alpha_engine/data/prediction_market_whales.json": {
+      "last_modified": "2026-04-29T19:02:02.652952+00:00",
+      "age_hours": 0.02,
       "stale": false
     }
   },
-  "stale_feeds": ["bitget_picks.json"],
-  "active_picks_scanned": 17,
-  "recommendation": "WAIT",
-  "recommendation_reason": "No Tier A (fear_greed+LONG+validated symbol) or Tier B (claude_gainer_st LONG / dna_winner SHORT) picks active. 7/17 picks excluded by source/confidence rules. 1 feed stale: bitget_picks.json (~108h old)."
+  "recommendation": "STALE_DATA",
+  "notes": {
+    "active_picks_scanned": 17,
+    "blocked_by_rules": 7,
+    "stale_files": [
+      "copy_trader_intel/data/bitget_picks.json"
+    ],
+    "no_edge_picks_reason": "No active picks match Tier A (fear_greed+top-symbols) or Tier B (claude_gainer_st LONG / dna_winner SHORT) criteria. XRPUSDT LONG present but from battleground (blocked). BNBUSDT LONG from aggregated_picks (not claude_gainer_st). DOTUSDT LONG from mega_mutation (not fear_greed)."
+  }
 }
