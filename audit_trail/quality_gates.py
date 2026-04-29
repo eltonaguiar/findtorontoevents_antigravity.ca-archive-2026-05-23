@@ -958,6 +958,37 @@ BLOCKED_SOURCE_SYSTEMS = {
     # RE-BLOCK TRIGGER: if WR drops below 40% on n >= 50 forward-test trades, add this back.
     "ml_bg_system_f",  # 7 trades, 0% WR, -37.8% PnL
     "rocket_scanner",  # 2026-04-05: 5 active picks, 0% WR, -0.81% avg — kimi + noncrypto-drilldown live audit
+    # 2026-04-28: copy_trader_highscore — Hyperliquid leaderboard SHORT replay system.
+    # System aggregate (audit_dashboard/data/dashboard_data.json):
+    #   resolved=234, WR 31.6%, avg -0.34%, sum -78.41%, PF 0.74, MaxDD 106.5%.
+    # Mutation three-axis autopsy (reports/mutation_analysis_copy_trader_highscore_2026_04_28.txt,
+    # n=283 from universal_resolved_picks.json):
+    #   - DIRECTION axis: hs_lb_None SHORT 32.4% WR / -68.82% sum on n=253 (90% of system
+    #     volume), LONG 80% WR but n=5 — well below the n>=30 statistical floor for any
+    #     mutation save (per docs/MUTATION_THREE_AXIS_PROTOCOL.md §5).
+    #   - SYMBOL axis: 6 symbols show 100% WR with identical +3.50% TP_HIT pnl on
+    #     5-7 SHORT trades each — same placeholder-stat artifact flagged in
+    #     feedback_clone_hl_placeholder_stats.md (2026-04-22). Not realized edge.
+    #   - TIMEFRAME axis: no flips above 5pp threshold.
+    # No axis shows PF>1.2 with n>=30. Last signal 2026-04-19 (already dormant).
+    # Convergent kill recommendation from GitHub Cloud agent (Sonnet 4.6) deep-dive
+    # + Cursor convergent finding c720b66d6b. See reports/zombie_kill_protocol_2026_04_28.md.
+    "copy_trader_highscore",
+    # 2026-04-28: goldmine_stocks — equity 6x-consensus zombie. Active-emitter (last
+    # signal 2026-04-27, 80 active picks generated continuously).
+    # System aggregate: resolved=24, WR 12.5% (3W/21L), sum -70.37%, PF 0.03, MaxDD 70.4%
+    # (closed_picks=434 with 410 awaiting resolver — but the resolved sample is unambiguous).
+    # Mutation three-axis autopsy (reports/mutation_analysis_goldmine_stocks_2026_04_28.txt):
+    #   - DIRECTION axis: 24/24 LONG, no SHORT data — no inverse mutation testable.
+    #   - SYMBOL axis: every symbol with n>=2 is 0% WR (JNJ 0/5, ABBV 0/3, XOM 0/3,
+    #     MRK 0/2, CVX 0/2). Only n=1 wins. No symbol-allowlist subset >= n=10.
+    #   - STRATEGY axis: goldmine_6x_consensus dominant variant is 0/17 = 0% WR /
+    #     -58.71% sum (deterministic-loser fast-path candidate per Kimi feedback).
+    #     goldmine_5x_consensus 3W/2L on n=5 is below the n>=30 floor and sum is
+    #     net negative (-0.31%); cannot save the source.
+    # No axis shows PF>1.2 with n>=30. Convergent finding from EQUITY-class team
+    # (a30df0ac) + GitHub Cloud agent. See reports/zombie_kill_protocol_2026_04_28.md.
+    "goldmine_stocks",
     # 2026-04-04: MUTATION CANDIDATES — NOT blocked, moved to inverse pipeline
     # "claude_gainer",        # 14.3% WR ÔåÆ inverse_claude_gainer = 85.7% WR (VALIDATED)
     # "aggregated_picks",     # 16.7% WR ÔåÆ needs confluence filter + symbol-lock mutation
