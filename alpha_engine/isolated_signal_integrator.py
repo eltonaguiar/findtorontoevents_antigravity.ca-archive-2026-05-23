@@ -39,6 +39,33 @@ STABLECOINS = {
 
 MIN_CONFIDENCE = 0.50  # Lowered from 0.60: quan_engine 0.50-0.59 band has BEST WR (36.7%)
 
+
+# ---------------------------------------------------------------------------
+# Per-symbol concurrency cap (4-AI panel P0 verdict, 2026-04-29)
+# ---------------------------------------------------------------------------
+# reports/doge_cluster_investigation_2026_04_29.md +
+# reports/findings_validation_synthesis_2026_04_29.md (Finding 2):
+# quan_engine_scalp produced 272 strategy*symbol*day clusters with >=8
+# concurrent stacked positions, totaling 5,293 closes / -960% sum pnl_pct.
+# Worst: KASUSDT 79x on 2026-03-26 (-17.90%). Mechanism: stacked LONGs all
+# hitting SL in same price band when the resolver sweeps hourly.
+#
+# Default 0 = uncapped (current behavior, back-compat). Operator flips to
+# a positive integer (e.g., 1 or 2) to enable the cap.
+def _read_concurrency_cap_env() -> int:
+    """Read MAX_CONCURRENT_PER_SYMBOL env at call time (no module-level cache).
+
+    Reading at call time keeps tests deterministic — they can set the env
+    var with monkeypatch.setenv() and the next integrator run picks it up.
+    Returns 0 (= uncapped) on any parse error or missing var.
+    """
+    raw = os.environ.get("MAX_CONCURRENT_PER_SYMBOL", "0")
+    try:
+        n = int(str(raw).strip())
+        return n if n > 0 else 0
+    except (TypeError, ValueError):
+        return 0
+
 # Source definitions: (file_path_relative_to_repo, json_key_or_None, source_name)
 SOURCES: list[tuple[str, str | None, str]] = [
     ("quan_engine/data/active_signals.json", "active_picks", "quan_engine"),
@@ -528,8 +555,32 @@ def integrate_isolated_signals(existing_picks: list[dict]) -> list[dict]:
         direction = _normalize_direction(p.get("direction", p.get("signal_type")))
         existing_keys.add((sym, direction))
 
+    # ---- Per-symbol concurrency cap setup (4-AI panel P0, 2026-04-29) ----
+    # See _read_concurrency_cap_env above. Default 0 = uncapped (back-compat).
+    # Counts are scoped per (source_system, symbol) so each emitter is gated
+    # against itself (the cluster pattern is intra-strategy, not cross-strategy).
+    _max_concurrent = _read_concurrency_cap_env()
+    _open_status = {"ACTIVE", "OPEN", "PENDING", "FORWARD_PAPER"}
+    _per_source_symbol_open: dict[tuple[str, str], int] = {}
+    if _max_concurrent > 0:
+        for p in existing_picks:
+            try:
+                _src = str(p.get("source_system", "") or "").lower().strip()
+                _sym = str(p.get("symbol", "") or "").upper().strip()
+                if not _src or not _sym:
+                    continue
+                _stat = str(p.get("status", "ACTIVE") or "ACTIVE").upper().strip()
+                if _stat not in _open_status:
+                    continue
+                key = (_src, _sym)
+                _per_source_symbol_open[key] = _per_source_symbol_open.get(key, 0) + 1
+            except Exception:
+                # Defensive: never let stats accounting kill the integrator.
+                continue
+
     new_picks: list[dict] = []
     stats: dict[str, dict[str, int]] = {}
+    _capped_total = 0  # picks rejected by the per-symbol concurrency cap
 
     for rel_path, json_key, source_name in SOURCES:
         src_stats = {"loaded": 0, "passed": 0, "filtered": 0, "dupes": 0}
@@ -617,6 +668,19 @@ def integrate_isolated_signals(existing_picks: list[dict]) -> list[dict]:
                 src_stats["dupes"] += 1
                 continue
 
+            # --- Per-symbol concurrency cap (4-AI panel P0, 2026-04-29) ---
+            # Default 0 = uncapped (back-compat). Reads MAX_CONCURRENT_PER_SYMBOL.
+            # Closes Finding 2 in reports/findings_validation_synthesis_2026_04_29.md
+            # and matches the recommendation in
+            # reports/doge_cluster_investigation_2026_04_29.md.
+            if _max_concurrent > 0:
+                _src_sym_key = (source_name.lower(), symbol)
+                _open_count = _per_source_symbol_open.get(_src_sym_key, 0)
+                if _open_count >= _max_concurrent:
+                    src_stats["filtered"] += 1
+                    _capped_total += 1
+                    continue
+
             # --- Tag and add ---
             normalized["source_integration"] = True
             normalized["original_source"] = source_name
@@ -627,11 +691,25 @@ def integrate_isolated_signals(existing_picks: list[dict]) -> list[dict]:
             if not normalized.get("created_at"):
                 normalized["created_at"] = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
 
+            # Backfill entry_time + timestamp at emit (4-AI panel, 2026-04-29):
+            # Finding 5 reports 63% of closed picks lack entry_time, which
+            # makes duplicate-emission vs stacked-position vs hourly-sweep
+            # impossible to distinguish forensically. Stamp both fields here.
+            _emit_ts = normalized.get("created_at") or datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+            normalized.setdefault("entry_time", _emit_ts)
+            normalized.setdefault("timestamp", _emit_ts)
+
             # Generate an ID if missing
             if not normalized.get("id"):
                 normalized["id"] = f"iso_{source_name}_{symbol}_{hash(f'{symbol}{direction}{normalized.get('created_at', '')}') % 10**10}"
 
             existing_keys.add(dedup_key)
+            # Track this emission against the concurrency cap (so multiple
+            # new picks for the same source+symbol in a single integrator
+            # run also obey the cap, not just picks vs already-active ones).
+            if _max_concurrent > 0:
+                _src_sym_key = (source_name.lower(), symbol)
+                _per_source_symbol_open[_src_sym_key] = _per_source_symbol_open.get(_src_sym_key, 0) + 1
             new_picks.append(normalized)
             src_stats["passed"] += 1
 
@@ -644,6 +722,11 @@ def integrate_isolated_signals(existing_picks: list[dict]) -> list[dict]:
     print(f"  [INTEGRATOR] Scanned {len(SOURCES)} sources: "
           f"{total_loaded} loaded, {total_passed} passed, "
           f"{total_filtered} filtered, {total_dupes} dupes")
+    if _max_concurrent > 0:
+        print(
+            f"  [INTEGRATOR] MAX_CONCURRENT_PER_SYMBOL={_max_concurrent} active; "
+            f"{_capped_total} pick(s) rejected by per-symbol concurrency cap"
+        )
 
     for src, s in stats.items():
         if s["loaded"] > 0:
