@@ -40,7 +40,10 @@ def _build_pick(asset_class: str, **overrides):
     sym_by_class = {
         "EQUITY": "AAPL",
         "FOREX": "EURUSD=X",
-        "COMMODITY": "CL=F",
+        # Use HG=F (copper, KEEP-set) instead of CL=F since #520 (COMMODITY
+        # sub-class kill) blacklists CL/ZW/SI/GC/etc. — pick must use a
+        # non-blacklisted symbol or the gate rejects before trust-tier check.
+        "COMMODITY": "HG=F",
         "ETF": "SPY",
         "BOND": "TLT",
         "FUTURES": "ES=F",
