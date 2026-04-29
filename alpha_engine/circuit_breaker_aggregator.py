@@ -114,13 +114,23 @@ def get_unified_breaker_state() -> dict:
     pf_level = _level_from_portfolio(pf_state)
     macro_level = _level_from_macro(macro_state)
 
-    # Ignore stale states (>2 hours old)
+    # Ignore stale states (>2 hours old). 2026-04-27 fix: previously ONLY the
+    # `*_level` was reset to GREEN here while the per-breaker overrides
+    # (`pf_state["max_picks"]`, `min_confidence`) were still applied below via
+    # min()/max() — so a 5-week-stale `circuit_breaker_state.json` with
+    # level=HALT, max_picks=0, min_confidence=1.0 silently kept production
+    # locked even though the aggregator reported level=GREEN. Symptom on
+    # 2026-04-27: alpha_engine_fast workflow ran every 30 min successfully but
+    # produced 0 new picks for ~115h; log line: "[CIRCUIT BREAKER AGGREGATOR]
+    # Level: GREEN | max_picks=0 | min_conf=1.00".
+    # Fix: when a state file is stale, treat it as an empty `{}` so its keys
+    # don't leak into the per-breaker override step below.
     if _state_age_hours(DRAWDOWN_CB_PATH) > 2.0:
-        dd_level = "GREEN"
+        dd_level, dd_state = "GREEN", {}
     if _state_age_hours(PORTFOLIO_CB_PATH) > 2.0:
-        pf_level = "GREEN"
+        pf_level, pf_state = "GREEN", {}
     if _state_age_hours(MACRO_CB_PATH) > 2.0:
-        macro_level = "GREEN"
+        macro_level, macro_state = "GREEN", {}
 
     levels = [dd_level, pf_level, macro_level]
     worst_level = max(levels, key=lambda x: LEVEL_ORDER.get(x, 0))
@@ -143,7 +153,8 @@ def get_unified_breaker_state() -> dict:
     else:  # HALT
         max_picks, min_conf = 0, 1.0
 
-    # Apply most restrictive settings from individual breakers
+    # Apply most restrictive settings from individual breakers (stale state
+    # was reset to {} above, so its overrides no longer leak in here).
     max_picks = min(
         max_picks,
         pf_state.get("max_picks", max_picks),
