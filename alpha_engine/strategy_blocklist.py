@@ -17,6 +17,10 @@ Rollback flags:
   * RAPID_FIRE_MACD_KILL_DISABLED=1 — temporarily disables the
     ("rapid_fire", "macd_rsi_confluence") composite kill. Default off
     (kill active). Added 2026-04-29 alongside the surgical kill.
+  * RAPID_FIRE_RSI_BOUNCE_KILL_DISABLED=1 — temporarily disables the
+    ("rapid_fire", "rsi_bounce") composite kill. Default off (kill
+    active). Added 2026-04-29 as the Phase 2-A panel-driven follow-up to
+    the macd_rsi_confluence kill (PR #509).
 """
 
 import os
@@ -131,6 +135,37 @@ _RETIRED_SYSTEM_STRATEGY_PAIRS = frozenset({
     # Rollback: set env RAPID_FIRE_MACD_KILL_DISABLED=1 to bypass (off by
     # default — hard-block active).
     ("rapid_fire", "macd_rsi_confluence"),
+    # 2026-04-29: rapid_fire x rsi_bounce — Phase 2-A CRYPTO panel 8/8
+    # unanimous "kill / quarantine rapid_fire source" (Accepted). PR #509
+    # already retired the macd_rsi_confluence sibling pair (n=133, sum
+    # -48.88%); this is the second of the two remaining rapid_fire
+    # composites. Closed-pick evidence (audit_dashboard/data/dashboard_data.json
+    # snapshot 2026-04-29):
+    #   n=23 closed picks (CRYPTO only, 100% LONG)
+    #   100% BANNED trust_tier (23/23)
+    #   WR 47.8%, sum pnl_pct -11.37%, avg -0.494% / trade
+    # n=23 sits below the n>=30 candidate threshold but the trend is
+    # consistent with the parent rapid_fire source's 30d performance:
+    #   rapid_fire (source-wide): n=155, WR 38.71%, PF 0.736, sum -58.67%
+    # which the Phase 2-A panel marked Accepted for kill (Cluster
+    # "rapid_fire" support 8/8 in reports/HFPA_PHASE-2-findings-CRYPTO-
+    # 2026-04-29.md, Edge killers section).
+    # Mutation analysis (per docs/MUTATION_THREE_AXIS_PROTOCOL.md):
+    #   - Direction axis: 100% LONG, 0 SHORT. NOT VIABLE.
+    #   - Symbol axis: top symbols all n<=3 (XAUTUSDT n=3, AVAXUSDT n=2,
+    #     XRPUSDT n=2, STOUSDT n=2; remaining 14 symbols at n=1 each).
+    #     The 100%-WR cohorts are all n=1-2 — fail Bonferroni cleanly.
+    #     NOT VIABLE.
+    #   - Timeframe axis: all picks have timeframe=None. NOT VIABLE.
+    # All three rehab axes blocked -> Stage-5 hard block per
+    # docs/STRATEGY_INVESTIGATION_BEFORE_KILL.md. Composite-pair scope
+    # (not strategy-wide) preserves rsi_bounce from other systems and
+    # other rapid_fire strategies.
+    # Investigation: reports/strategy_kill_rapid_fire_rsi_bounce_2026_04_29.md
+    # Phase 2-A synthesis: reports/HFPA_PHASE-2-findings-CRYPTO-2026-04-29.md
+    # Rollback: set env RAPID_FIRE_RSI_BOUNCE_KILL_DISABLED=1 to bypass
+    # (off by default — hard-block active).
+    ("rapid_fire", "rsi_bounce"),
 })
 
 # 2026-04-19: 6 strategies landed on main from 2 different Copilot PRs
@@ -251,6 +286,23 @@ def _rapid_fire_macd_kill_active() -> bool:
     return True
 
 
+def _rapid_fire_rsi_bounce_kill_active() -> bool:
+    """Return True iff the ("rapid_fire","rsi_bounce") kill is hot.
+
+    Default: True (kill active). Set env RAPID_FIRE_RSI_BOUNCE_KILL_DISABLED=1
+    to bypass for rollback / investigation. Any non-empty truthy value
+    disables the kill; falsy / unset / "0" / "false" keeps it active.
+
+    Mirrors the rollback plumbing of `_rapid_fire_macd_kill_active()` (added
+    in PR #509) so the two surgical kills share an identical operator
+    contract.
+    """
+    flag = (os.environ.get("RAPID_FIRE_RSI_BOUNCE_KILL_DISABLED") or "").strip().lower()
+    if flag in ("1", "true", "yes", "on"):
+        return False
+    return True
+
+
 def _pair_is_blocked(sys_name: str, strat: str) -> bool:
     """Composite-pair blocklist check honoring per-pair rollback flags."""
     pair = (sys_name, strat)
@@ -258,6 +310,8 @@ def _pair_is_blocked(sys_name: str, strat: str) -> bool:
         return False
     # Per-pair rollback flags
     if pair == ("rapid_fire", "macd_rsi_confluence") and not _rapid_fire_macd_kill_active():
+        return False
+    if pair == ("rapid_fire", "rsi_bounce") and not _rapid_fire_rsi_bounce_kill_active():
         return False
     return True
 
