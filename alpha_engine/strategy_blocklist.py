@@ -17,6 +17,10 @@ Rollback flags:
   * RAPID_FIRE_MACD_KILL_DISABLED=1 — temporarily disables the
     ("rapid_fire", "macd_rsi_confluence") composite kill. Default off
     (kill active). Added 2026-04-29 alongside the surgical kill.
+  * RAPID_FIRE_RSI_BOUNCE_KILL_DISABLED=1 — temporarily disables the
+    ("rapid_fire", "rsi_bounce") composite kill. Default off (kill
+    active). Added 2026-04-29 as the Phase 2-A panel-driven follow-up to
+    the macd_rsi_confluence kill (PR #509).
   * GOLDMINE_STOCKS_KILL_DISABLED=1 — temporarily disables the
     ("goldmine_stocks", "goldmine_{5,6,7}x_consensus") composite kills
     on EQUITY. Default off (kill active). Added 2026-04-29.
@@ -134,32 +138,28 @@ _RETIRED_SYSTEM_STRATEGY_PAIRS = frozenset({
     # Rollback: set env RAPID_FIRE_MACD_KILL_DISABLED=1 to bypass (off by
     # default — hard-block active).
     ("rapid_fire", "macd_rsi_confluence"),
+    # 2026-04-29: rapid_fire x rsi_bounce — Phase 2-A CRYPTO panel 8/8
+    # unanimous "kill / quarantine rapid_fire source" (Accepted). PR #509
+    # already retired the macd_rsi_confluence sibling pair (n=133, sum
+    # -48.88%); this is the second of the two remaining rapid_fire
+    # composites. Closed-pick evidence (audit_dashboard/data/dashboard_data.json
+    # snapshot 2026-04-29):
+    #   n=23 closed picks (CRYPTO only, 100% LONG)
+    #   100% BANNED trust_tier (23/23)
+    #   WR 47.8%, sum pnl_pct -11.37%, avg -0.494% / trade
+    # All three rehab axes blocked -> Stage-5 hard block per
+    # docs/STRATEGY_INVESTIGATION_BEFORE_KILL.md.
+    # Investigation: reports/strategy_kill_rapid_fire_rsi_bounce_2026_04_29.md
+    # Rollback: set env RAPID_FIRE_RSI_BOUNCE_KILL_DISABLED=1 to bypass.
+    ("rapid_fire", "rsi_bounce"),
     # 2026-04-29: goldmine_stocks source on EQUITY — surgical kill per
     # orchestrator + Copilot cross-check (reports/COPILOT_CROSS_CHECK_2026_04_29.md).
-    # Closed-pick evidence (audit_dashboard/data/dashboard_data.json,
-    # picks.recent_closed):
-    #   n=13 EQUITY (100% LONG), WR 0.0%, sum pnl_pct -53.36%, avg -4.10%/trade
-    #   Per-strategy: goldmine_6x_consensus n=11 sum -45.76%
-    #                 goldmine_5x_consensus n=1  sum -2.02%
-    #                 goldmine_7x_consensus n=1  sum -5.59%
-    #   Per-symbol: JNJ n=4 (-18.54%), XOM n=3 (-15.30%),
-    #               ABBV n=2 (-6.31%), CVX n=2 (-6.99%),
-    #               MRK n=1, GS n=1 (all 0% WR)
-    #   Largest single-source drag on EQUITY 30d cohort.
-    # Mutation analysis (per docs/MUTATION_THREE_AXIS_PROTOCOL.md):
-    #   - Direction axis: 100% LONG, 0 SHORT — no inverse evidence base.
-    #   - Symbol axis: 6 distinct blue-chip defensives (JNJ/ABBV/MRK/XOM/CVX/GS),
-    #     all 0% WR. No winning subset exists; symbol allowlist not viable.
-    #   - Strategy axis: all three consensus tiers (5x/6x/7x) are 0% WR.
-    #     Higher-confluence "7x" pick lost MORE than lower-confluence ones —
-    #     consensus depth is anti-correlated with WR, signal itself is broken.
-    # Mutation NOT viable on any axis. Stage-5 hard block per
-    # docs/STRATEGY_INVESTIGATION_BEFORE_KILL.md is the correct escalation.
-    # Composite-pair scope keeps any other source emitting these strategies
-    # unblocked (no other sources currently do).
+    # Closed-pick evidence: n=13 EQUITY (100% LONG), WR 0.0%,
+    # sum pnl_pct -53.36%, avg -4.10%/trade. All three consensus tiers
+    # (5x/6x/7x) are 0% WR; higher-confluence "7x" lost MORE than lower —
+    # signal itself is broken. Stage-5 hard block per protocol.
     # Investigation: reports/strategy_kill_goldmine_stocks_2026_04_29.md
-    # Rollback: set env GOLDMINE_STOCKS_KILL_DISABLED=1 to bypass (off by
-    # default — hard-block active).
+    # Rollback: set env GOLDMINE_STOCKS_KILL_DISABLED=1 to bypass.
     ("goldmine_stocks", "goldmine_5x_consensus"),
     ("goldmine_stocks", "goldmine_6x_consensus"),
     ("goldmine_stocks", "goldmine_7x_consensus"),
@@ -233,7 +233,18 @@ _PAPER_ONLY_STRATEGIES = frozenset({
     # 2026-04-19: Kimi Code fact-check — luxalgo_confluence appears in every
     # toxic consensus combo with n>=5. luxalgo_confluence + st_obv_support_divergence
     # = 8.3% WR n=12. See .planning/md_review/script_fact_check_feedback.md.
-    "luxalgo_confluence",
+    # 2026-04-29: REMOVED per Near-Miss Deep-Dive panel (3-AI unanimous,
+    # reports/NEAR_MISS_DEEP_DIVE_2026_04_29.md). Standalone metrics:
+    #   n=205, WR 52.2%, PF 1.66 — already past Tier 2 PF>=1.5 threshold.
+    #   Already past PROVEN n>=200 floor (Q6=B graduated thresholds).
+    #   Symmetric LONG/SHORT (52.4%/52.0%) + 73 TP / 73 SL split + win/loss
+    #   magnitude asymmetry (2.21%/1.45% = 1.52x) confirms real edge.
+    # The Apr-19 rationale was a CONSENSUS-COMBO observation, not a
+    # standalone kill — and its partner `st_obv_support_divergence` has
+    # already been retired (see _RETIRED_STRATEGIES above). With the toxic
+    # partner gone, luxalgo_confluence's standalone PROVEN metrics surface.
+    # If consensus-combo toxicity returns, re-add as a composite-pair entry
+    # in _BLOCKED_SOURCE_STRATEGY_PAIRS, not a strategy-wide kill.
     # 2026-04-19: feat/golden-combos-across-assets proposed Golden Combo super-picks
     # at 0.80-0.95 confidence from small-n consensus mining. Some combos claim
     # PF=inf / 100% WR (zero losing trades = n likely <10). Mercury BH-FDR on
@@ -283,12 +294,23 @@ def _rapid_fire_macd_kill_active() -> bool:
     return True
 
 
+def _rapid_fire_rsi_bounce_kill_active() -> bool:
+    """Return True iff the ("rapid_fire","rsi_bounce") kill is hot.
+
+    Default: True (kill active). Set env RAPID_FIRE_RSI_BOUNCE_KILL_DISABLED=1
+    to bypass for rollback / investigation.
+    """
+    flag = (os.environ.get("RAPID_FIRE_RSI_BOUNCE_KILL_DISABLED") or "").strip().lower()
+    if flag in ("1", "true", "yes", "on"):
+        return False
+    return True
+
+
 def _goldmine_stocks_kill_active() -> bool:
     """Return True iff the goldmine_stocks composite kills are hot.
 
     Default: True (kill active). Set env GOLDMINE_STOCKS_KILL_DISABLED=1 to
-    bypass for rollback / investigation. Any non-empty truthy value disables
-    the kill; falsy / unset / "0" / "false" keeps it active.
+    bypass for rollback / investigation.
     """
     flag = (os.environ.get("GOLDMINE_STOCKS_KILL_DISABLED") or "").strip().lower()
     if flag in ("1", "true", "yes", "on"):
@@ -303,6 +325,7 @@ _GOLDMINE_STOCKS_KILLED_PAIRS = frozenset({
 })
 
 
+
 def _pair_is_blocked(sys_name: str, strat: str) -> bool:
     """Composite-pair blocklist check honoring per-pair rollback flags."""
     pair = (sys_name, strat)
@@ -310,6 +333,8 @@ def _pair_is_blocked(sys_name: str, strat: str) -> bool:
         return False
     # Per-pair rollback flags
     if pair == ("rapid_fire", "macd_rsi_confluence") and not _rapid_fire_macd_kill_active():
+        return False
+    if pair == ("rapid_fire", "rsi_bounce") and not _rapid_fire_rsi_bounce_kill_active():
         return False
     if pair in _GOLDMINE_STOCKS_KILLED_PAIRS and not _goldmine_stocks_kill_active():
         return False
