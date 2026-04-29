@@ -178,9 +178,16 @@ def _apply_hyro_risk_sizer(pick: dict, sized_usd: float, portfolio_value: float)
     repo_root = Path(__file__).resolve().parent.parent
     if str(repo_root) not in sys.path:
         sys.path.insert(0, str(repo_root))
+    import logging
+    _logger = logging.getLogger(__name__)
     try:
         from tools.hyrotrader_risk_sizer import size_pick
-    except Exception:
+    except Exception as e:
+        _logger.warning(
+            "Hyro overlay disabled, falling back to legacy Kelly sizing "
+            "(import failed: %s: %s)",
+            type(e).__name__, e,
+        )
         return sized_usd
 
     direction = str(pick.get("direction") or pick.get("signal_type") or "LONG").upper()
@@ -205,8 +212,11 @@ def _apply_hyro_risk_sizer(pick: dict, sized_usd: float, portfolio_value: float)
         pick["hyro_rationale"] = hyro.get("rationale")
         return min(sized_usd, hyro_size)
     except Exception as e:
-        import logging
-        logging.getLogger(__name__).debug("Hyro size_pick failed: %s", e)
+        _logger.warning(
+            "Hyro overlay disabled, falling back to legacy Kelly sizing "
+            "(size_pick failed: %s: %s)",
+            type(e).__name__, e,
+        )
         return sized_usd
 
 
