@@ -3611,6 +3611,31 @@ def passes_active_gate(pick: Dict[str, Any]) -> bool:
         logger.debug(f"Pick rejected: blocked symbol {symbol} (data quality issue)")
         return False
 
+    # ── wf_verdict=FAILING hard block (2026-04-28) ──
+    # Per Copilot deep-dive (copilot/deep-dive-subagents-bad-classes branch) +
+    # GitHub Cloud agent independent confirmation: walk-forward validator's
+    # FAILING bucket has empirically catastrophic realized performance.
+    # Local smoke (audit_dashboard/data/dashboard_data.json, recent_closed n=1194):
+    #   WR=35.6%, PF=0.742, cum pnl_pct=-224.8%
+    # Missing wf_verdict defaults to PASS (15.7% of corpus, don't false-reject).
+    # Only blocks the explicit FAILING label.
+    #
+    # Safety env-var (added 2026-04-28 per 4/5 external-AI consensus,
+    # reports/external_ai_review_pr480_wf_verdict_2026_04_28.md):
+    #   WF_VERDICT_FAILING_BLOCK_ENABLED defaults to "1" (block ON, current behavior).
+    #   Set to "0" for fast rollback if WR drops on next 7d of fresh picks.
+    # Rationale: wf_verdict is computed from POST-TRADE strategy-aggregate data
+    # (alpha_engine/walkforward_validator.py:53, back-stamped via
+    # audit_trail/dashboard_generator.py:11898), so the n=1194 historical smoke
+    # is partially tautological — env-var allows quick rollback without code change.
+    if os.environ.get("WF_VERDICT_FAILING_BLOCK_ENABLED", "1") == "1":
+        if str(pick.get("wf_verdict", "") or "").upper().strip() == "FAILING":
+            logger.debug(
+                "Pick rejected: wf_verdict=FAILING (%s %s) — n=1194 WR=35.6%% PF=0.742",
+                symbol, pick.get("strategy", ""),
+            )
+            return False
+
     # ── Blocker 2 defense-in-depth (2026-04-22): hard-reject EXEMPT_FROM_SAFETY_GATES ──
     # Per reports/HC_GATE_BLOCKER_2_PLACEHOLDER_STATS_DIAGNOSIS_2026_04_22.md,
     # clone_hl_copy_* picks carry clone_safety_mode="EXEMPT_FROM_SAFETY_GATES"
@@ -4357,6 +4382,33 @@ def passes_smart_gate(pick: Dict[str, Any]) -> bool:
                 return False
         except Exception as exc:  # pragma: no cover — safety net only
             logger.debug(f"Smart gate: HF quality gate raised, soft-failing: {exc}")
+
+    # ── Opt-in HF Audit Strict Smart Gate (Wave 2 wiring 2026-04-28) ──
+    # Lazy/fail-safe wrapper around audit_trail.hf_strict_smart_gate. Only
+    # consulted when env flag HF_AUDIT_SMART_STRICT=1; on any import or
+    # call exception we swallow and proceed (no behavior change). The
+    # helper itself short-circuits to None unless its own config has
+    # ``enabled=true`` in config/hf_audit_smart_strict.json, so this is
+    # double-gated. Imports are deliberately local to keep module-level
+    # import-time behavior of quality_gates unchanged.
+    try:
+        if os.environ.get("HF_AUDIT_SMART_STRICT", "") == "1":
+            try:
+                from audit_trail.hf_strict_smart_gate import (
+                    strict_smart_gate_fail_reason,
+                )
+                reason = strict_smart_gate_fail_reason(pick)
+                if reason:
+                    logger.debug(
+                        f"Smart gate: strict mode rejected ({reason})"
+                    )
+                    return False
+            except Exception as exc:  # pragma: no cover — fail-safe
+                logger.debug(
+                    f"Smart gate: strict helper raised, soft-failing: {exc}"
+                )
+    except Exception as exc:  # pragma: no cover — outer fail-safe
+        logger.debug(f"Smart gate: strict env-check raised, soft-failing: {exc}")
 
     return True
 

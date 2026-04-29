@@ -29,6 +29,13 @@ test.describe('sports-betting.html JS errors + tabs', () => {
     const consoleErrors = [];
     const apiFailures = [];
 
+    // The sports sub-app has no favicon; intercept at the network layer so
+    // the browser never logs the recurring 404 console error that masked
+    // real JS regressions in CI. Other 404s are caught explicitly via the
+    // `apiFailures` listener below, so suppressing favicon at the route
+    // level is narrowly scoped and does not hide other failures.
+    await page.route('**/favicon.ico', route => route.fulfill({ status: 204, body: '' }));
+
     page.on('pageerror', e => consoleErrors.push(`pageerror: ${e.message}`));
     page.on('console', msg => {
       if (msg.type() === 'error') {

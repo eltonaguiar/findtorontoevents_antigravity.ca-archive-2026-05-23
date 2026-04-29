@@ -179,9 +179,10 @@ jobs:
             exit 0
           fi
           git commit -m "ALPHA ENGINE [$(date -u '+%Y-%m-%d %H:%M UTC')] [skip ci]"
-          # Unshallow once: fetch-depth:1 checkout lacks common ancestor for rebase.
-          # Moved OUT of the retry loop (was re-running every attempt — wasted time).
-          git fetch --unshallow 2>/dev/null || true
+          # safe_push.sh handles shallow repos via --deepen=150 internally;
+          # workflow-level `git fetch --unshallow` was blowing up disk on
+          # ubuntu-latest runners (.git is 37GB). See PR for chronic-failure
+          # context.
           # Commit-first-then-rebase pattern (replaces safe_push.sh nested retry).
           # 2026-04-20: bumped retries 5→10 and widened exponential backoff from
           # `i*5 + RANDOM%10` (max ~35s per attempt, ~2 min total) to

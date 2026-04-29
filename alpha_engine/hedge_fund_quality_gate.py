@@ -25,8 +25,14 @@ from typing import Any
 # ───────────────── CRYPTO rules ─────────────────
 # These four symbols account for roughly 170 pct-pnl of the 195 pct-pnl
 # lifetime drawdown on crypto (n=233 / 1650 = 14% of volume).
+# 2026-04-28 expansion: LTCUSDT/TONUSDT added on the empirical PF<0.95, n>=20
+# threshold per `reports/crypto_rsi4h_killzone_review_2026_04_28.md`. DOGEUSDT
+# was already banned for the lifetime PF<0.50 reason; the review re-confirmed
+# the threshold class. This expansion replaces the RSI-4h killzone (disabled
+# below) which was operationally a writer-artifact symbol blocklist anyway.
 CRYPTO_BANNED_SYMBOLS = frozenset({
     "DOGEUSDT", "OPUSDT", "LINKUSDT", "ADAUSDT",
+    "LTCUSDT", "TONUSDT",
 })
 # Strategies with a large sample and realized negative PF.
 CRYPTO_BANNED_STRATEGIES = frozenset({
@@ -107,10 +113,22 @@ ETF_BANNED_SYMBOLS = frozenset({"IWM", "GLD"})
 ML_PUMP_PROB_MIN = float(os.environ.get("HF_GATE_ML_PUMP_LO", "0.35"))
 ML_PUMP_PROB_MAX = float(os.environ.get("HF_GATE_ML_PUMP_HI", "0.50"))
 
-# CRYPTO RSI-4h killzone: neutral band (n=159, WR 33%, PF 0.60).
-# Env-overridable; empty string disables.
-CRYPTO_RSI4H_KILL_LO = float(os.environ.get("HF_GATE_CRYPTO_RSI4H_KILL_LO", "40"))
-CRYPTO_RSI4H_KILL_HI = float(os.environ.get("HF_GATE_CRYPTO_RSI4H_KILL_HI", "60"))
+# CRYPTO RSI-4h killzone: DISABLED 2026-04-28.
+# Per `reports/crypto_rsi4h_killzone_review_2026_04_28.md` (agent a0c9a925),
+# `technical_rsi_4h` is a writer artifact: `audit_trail/dashboard_generator.py:12757`
+# stamps a per-symbol RSI snapshot identically on every pick at every regen.
+# All 850 CRYPTO closed picks show only 28 unique RSI values (one per symbol),
+# making the killzone operationally a symbol blocklist, not a real RSI filter.
+# The [40, 60) window was rejecting profitable symbols (NEAR PF 2.02, INJ PF 2.69,
+# APT PF 1.18, LINK PF 1.14) while missing the truly-bad bin [60, 65) (WR 23.5%,
+# PF 0.55, n=17). Defaults flipped to LO=HI=0 so `LO <= rsi4h < HI` is empty.
+# Env-var override is preserved for shadow-mode tuning if someone wants to
+# re-test (`HF_GATE_CRYPTO_RSI4H_KILL_LO=40 HF_GATE_CRYPTO_RSI4H_KILL_HI=60`).
+# Bad-symbol pressure is now expressed via `CRYPTO_BANNED_SYMBOLS` above
+# (PF<0.95, n>=20 empirical threshold). The deeper fix — making the writer
+# emit per-pick-time RSI rather than per-symbol-snapshot — is a separate PR.
+CRYPTO_RSI4H_KILL_LO = float(os.environ.get("HF_GATE_CRYPTO_RSI4H_KILL_LO", "0"))
+CRYPTO_RSI4H_KILL_HI = float(os.environ.get("HF_GATE_CRYPTO_RSI4H_KILL_HI", "0"))
 
 # CRYPTO RSI-1h overbought killzone: strong + overbought on the fast TF.
 # Per tools/edge_latent_features.py on 3,500-pick ledger (2026-04-23):
@@ -219,7 +237,7 @@ def passes_hedge_fund_gate(pick: dict[str, Any]) -> tuple[bool, str]:
 
     if ac == "CRYPTO":
         if sym in CRYPTO_BANNED_SYMBOLS:
-            return False, f"HF_GATE: CRYPTO banned symbol {sym} (lifetime PF < 0.50 on n>=52)"
+            return False, f"HF_GATE: CRYPTO banned symbol {sym} (empirical PF<0.95, n>=20; see crypto_rsi4h_killzone_review_2026_04_28.md)"
         if strat in CRYPTO_BANNED_STRATEGIES:
             return False, f"HF_GATE: CRYPTO banned strategy {strat} (PF 0.72 on n=92)"
         lo, hi = CRYPTO_CONFIDENCE_DEAD_BAND
