@@ -1,33 +1,6 @@
 {
   "snapshots": [
     {
-      "timestamp": "2026-04-20T13:44:05.711532+00:00",
-      "total_active": 19,
-      "total_low_score_winners": 1,
-      "total_missed_pnl_pct": 0.89,
-      "score_threshold": 50,
-      "by_strategy": {
-        "copy_trader_clones": {
-          "count": 1,
-          "pnl": 0.89,
-          "avg_score": 47.0
-        }
-      },
-      "top_picks": [
-        {
-          "symbol": "BTCUSDT",
-          "pnl": 0.89,
-          "score": 47,
-          "strategy": "clone_hl_copy_pm_x6916cc00aa1c3e75ecf4081df7cae7d",
-          "source_system": "copy_trader_intel",
-          "family": "copy_trader_clones",
-          "direction": "LONG",
-          "boosted": false,
-          "original_score": null
-        }
-      ]
-    },
-    {
       "timestamp": "2026-04-20T14:45:32.236110+00:00",
       "total_active": 31,
       "total_low_score_winners": 7,
@@ -19042,12 +19015,83 @@
           "original_score": null
         }
       ]
+    },
+    {
+      "timestamp": "2026-04-29T07:06:09.730564+00:00",
+      "total_active": 23,
+      "total_low_score_winners": 4,
+      "total_missed_pnl_pct": 5.66,
+      "score_threshold": 50,
+      "by_strategy": {
+        "rapid_fire": {
+          "count": 3,
+          "pnl": 5.37,
+          "avg_score": 47.0
+        },
+        "copy_trader_highscore": {
+          "count": 1,
+          "pnl": 0.29,
+          "avg_score": 0.0
+        }
+      },
+      "top_picks": [
+        {
+          "symbol": "DOGEUSDT",
+          "pnl": 4.33,
+          "score": 48,
+          "strategy": "RSI Divergence Scalp",
+          "source_system": "aggregated_picks",
+          "family": "rapid_fire",
+          "direction": "LONG",
+          "boosted": false,
+          "original_score": null
+        },
+        {
+          "symbol": "DOTUSDT",
+          "pnl": 1.03,
+          "score": 49,
+          "strategy": "moderate consensus (claude_gainer_st, mega_mutation)",
+          "source_system": "aggregated_picks",
+          "family": "rapid_fire",
+          "direction": "LONG",
+          "boosted": false,
+          "original_score": null
+        },
+        {
+          "symbol": "XRPUSDT",
+          "pnl": 0.29,
+          "score": 0,
+          "strategy": "prediction_market_consensus",
+          "source_system": "alpha_engine",
+          "family": "copy_trader_highscore",
+          "direction": "SHORT",
+          "boosted": false,
+          "original_score": null
+        },
+        {
+          "symbol": "RLUSDUSDT",
+          "pnl": 0.01,
+          "score": 44,
+          "strategy": "moderate consensus (rapid_fire, incubator_gainer)",
+          "source_system": "aggregated_picks",
+          "family": "rapid_fire",
+          "direction": "LONG",
+          "boosted": false,
+          "original_score": null
+        }
+      ]
     }
   ],
-  "score_revision_recommendations": {},
+  "score_revision_recommendations": {
+    "rapid_fire": {
+      "current_avg_score": 47.0,
+      "recommended_boost": 10,
+      "reason": "3 winners, +5.4% PnL, avg score 47"
+    }
+  },
   "trend": {
-    "low_score_winners_delta": 2,
-    "missed_pnl_delta": 1.14,
-    "improving": false
+    "low_score_winners_delta": -1,
+    "missed_pnl_delta": -2.78,
+    "improving": true
   }
 }
