@@ -701,7 +701,11 @@ def integrate_isolated_signals(existing_picks: list[dict]) -> list[dict]:
 
             # Generate an ID if missing
             if not normalized.get("id"):
-                normalized["id"] = f"iso_{source_name}_{symbol}_{hash(f'{symbol}{direction}{normalized.get('created_at', '')}') % 10**10}"
+                # Avoid nested-quote f-string syntax (Python 3.11 incompatible
+                # per PEP 701; only allowed on 3.12+). Build the hash key in a
+                # separate statement so CI on 3.11 parses cleanly.
+                _id_key = f"{symbol}{direction}{normalized.get('created_at', '')}"
+                normalized["id"] = f"iso_{source_name}_{symbol}_{hash(_id_key) % 10**10}"
 
             existing_keys.add(dedup_key)
             # Track this emission against the concurrency cap (so multiple
