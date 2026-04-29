@@ -3660,9 +3660,32 @@ def passes_active_gate(pick: Dict[str, Any]) -> bool:
     # audit_trail/dashboard_generator.py:11898), so the n=1194 historical smoke
     # is partially tautological — env-var allows quick rollback without code change.
     if os.environ.get("WF_VERDICT_FAILING_BLOCK_ENABLED", "1") == "1":
-        if str(pick.get("wf_verdict", "") or "").upper().strip() == "FAILING":
+        _wf_raw = pick.get("wf_verdict")
+        _wf_norm = str(_wf_raw or "").upper().strip()
+        if _wf_norm == "FAILING":
             logger.debug(
                 "Pick rejected: wf_verdict=FAILING (%s %s) — n=1194 WR=35.6%% PF=0.742",
+                symbol, pick.get("strategy", ""),
+            )
+            return False
+        # ── Null wf_verdict opt-in block (2026-04-29) ──
+        # Per 4-AI panel unanimous P0 verdict
+        # (reports/findings_validation_synthesis_2026_04_29.md, Finding 1):
+        # PR #480's FAILING-only block is functionally inert because 87% of
+        # currently-active picks have wf_verdict=null — the gate only catches
+        # 4/29 of them. Panel recommendation: "Treat null wf_verdict as
+        # FAILING in the gate; reject ingestion or default-fail at the emitter."
+        #
+        # Safety: this flag is DEFAULT-OFF. Flipping ON before backfilling the
+        # 3 high-null emitters (alpha_engine_fast 39/39 null, aggregated_picks
+        # 21/22 null, kimi_riseoftheclaw 119/285 null) would block ~87% of
+        # currently-emitted picks. Operator flips on AFTER >=95% backfill.
+        if (
+            os.environ.get("WF_VERDICT_NULL_TREATED_AS_FAILING_ENABLED", "0") == "1"
+            and (_wf_raw is None or _wf_norm == "")
+        ):
+            logger.debug(
+                "Pick rejected: wf_verdict=null treated as FAILING (%s %s) — opt-in flag ON",
                 symbol, pick.get("strategy", ""),
             )
             return False
