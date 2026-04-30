@@ -278,15 +278,192 @@ B7.
 
 **Net additions from Gemma4 cross-reference: zero.** Confirmatory review.
 
-### Updated authoritative queue (rows 18-22 appended; ordering by risk × prereq-readiness)
+#### B16 — Forward-only edge audit + per-strategy capacity report (added 2026-04-30 ~20:35 UTC)
+
+Discovered during the live performance/data-health review on 2026-04-30
+when the operator asked "if I put real money in there would I have made
+a profit?". The honest empirical answer surfaced four blind spots that
+the existing audit doesn't cover:
+
+1. **Cumulative paper PnL ignores transaction costs.** With realistic
+   spread + slippage + fees by class (~30bp CRYPTO, ~10bp EQUITY,
+   ~8bp FOREX, ~15bp COMMODITY), the all-time CRYPTO book flips from
+   +283.8% paper to **−178.8% net**, FOREX from +18.2% to **−53.9%**,
+   and COMMODITY from −3.3% to **−103%**. Only EQUITY survives
+   (+138.0%). The dashboard does not currently render after-cost net.
+2. **Backfilled rows mixed with forward-tested rows.** Today's WR/PF/sum
+   conflates pre-promotion backtest data (which has look-ahead and
+   trust-tier inflation per the existing TESTING_PROTOCOL.MD warnings)
+   with post-promotion live emission. The honest question is what's
+   the realized WR/PF on trades that were taken AFTER the strategy was
+   promoted, not the cumulative blended number.
+3. **Wilson 95% lower bound not gating "high conviction" promotion.**
+   `mtf-align-scout` shows 100% WR on n=7, all on AMD. The Wilson 95%
+   lb on (7 wins / 7 trades) is 64.6% — already lower than the
+   advertised 100%. On (5 wins / 7 trades) it's 35.9%. Promoting
+   strategies on point estimates without lower-bound gating is the
+   small-sample trap that destroys real-money portfolios.
+4. **Per-strategy capacity not reported.** The strongest edge in the
+   system, `st_fear_greed_contrarian` LONG CRYPTO, emitted 55 trades
+   over the full dataset window. That's roughly 1 trade/week. Capacity
+   matters because a 90% WR / 1.26%-mean strategy with 1 trade/week is
+   a different product than a 60% WR / 0.4%-mean with 5 trades/day.
+   The dashboard does not surface picks-per-week rate per strategy.
+
+**Files (proposed):**
+
+- `tools/forward_edge_audit.py` (new) — reads `audit_dashboard/data/dashboard_data.json` plus `audit_trail/data/strategy_promotion_log.json` (need to confirm exists; if not, derive promotion timestamps from `kill_list_unblocks` history) and emits a daily artifact at `reports/forward_edge_audit_<date>.md` with these tables:
+  - `Strategy × class × forward-only WR/PF/sum_pnl` filtered to trades emitted AFTER the promotion date.
+  - `Per-strategy capacity` (picks/week, picks/day, peak-hour mix).
+  - `After-cost net PnL` with class-specific bps assumed (CRYPTO 30bp, EQUITY 10bp, FOREX 8bp, COMMODITY 15bp; thresholds in a `tools/data/transaction_costs.json` config so operator can tune).
+  - `Wilson 95% lb on WR` for every pocket with n ≥ 10.
+  - `Symbol concentration` (top-3 share of n) for every pocket.
+- `audit_trail/dashboard_generator.py` — add a new payload section `picks.forward_edge_audit` consuming the artifact, surfaced as a new "After-cost honest read" panel on /audit.
+- New audit-dashboard cron step that runs `forward_edge_audit.py` before the dashboard regen.
+
+**Proposed acceptance criteria:**
+
+- For every strategy with n ≥ 10 in the closed pool, the artifact reports:
+  - paper WR + Wilson 95% lb
+  - paper sum_pnl
+  - after-cost sum_pnl (using the class default cost)
+  - top-3 symbol concentration
+  - capacity (picks/week)
+- The hourly loop consumes the artifact and uses the after-cost net + Wilson 95% lb as additional gates when ranking picks for the "Top High-Conviction" panel.
+- A "Daily honest readout" doc lands under `updates/` each day (or week) showing what the operator would actually realize per asset class if they ran the picks at full size in real money.
+
+**Risk:** LOW. Read-only analytics. No scoring/gating logic changes; the artifact is informational. Promoting it to a gate is a separate follow-up PR (B17).
+
+**Tests:**
+
+- `tests/test_forward_edge_audit.py` — unit tests for the cost-deduction math, Wilson lower-bound calc, symbol-concentration aggregation, and artifact JSON schema.
+
+**Prereqs:**
+
+- B12 (source-liveness watchdog) — ensures the artifact isn't computed off a stale closed-pool dump.
+
+**Why this matters now:**
+
+The session log entry at `updates/index.html:122` (Apr 30, 2026 04:00 UTC)
+claims EQUITY hit "Tier 2 candidate (PF 2.376 / WR 64.84% on 30d cohort)."
+That was a paper-only window aggregate. After realistic costs and
+forward-only filtering, the honest readout is much narrower:
+**`st_fear_greed_contrarian` LONG CRYPTO and `rs-breakout-scout` LONG
+EQUITY are the only two pockets that survive both Wilson 95% lb AND
+after-cost reality on n ≥ 18.** Every other "edge" in the system is
+either too thin to survive transaction costs, too concentrated on 1-3
+symbols, or too small a sample to be statistically credible. The
+operator's million-dollar question deserves an automated daily readout,
+not a one-off ad-hoc analysis.
+
+#### B17 — High-Conviction button audit + after-cost gating (added 2026-04-30 ~20:40 UTC)
+
+The `/audit` dashboard has a "High-Conviction picks" button that is
+*supposed* to filter active picks to the money-makers. The honest
+empirical answer from §6.5 / B16 above shows that the after-cost
+survivors are a narrow set:
+**`st_fear_greed_contrarian` LONG CRYPTO + `rs-breakout-scout` LONG
+EQUITY** (the only two pockets that pass both Wilson 95% lower bound AND
+after-cost reality on n ≥ 18). The HC button needs to be audited to
+confirm whether it actually surfaces these — and if not, enhanced.
+
+**What this PR audits + (if needed) fixes:**
+
+1. **Audit (no code):** read `tools/dashboard_hc_rules.py` +
+   `audit_dashboard/hc_filter.js` + `tools/hc_gates_python.py`. For
+   each currently-active pick, run the HC gate and answer:
+   - How many of the 30 active picks pass HC?
+   - Of the picks that pass HC, what fraction belong to the after-cost
+     survivors (st_fear_greed_contrarian, rs-breakout-scout, plus
+     anything new B16 surfaces)?
+   - Of the picks that DON'T pass HC, are any after-cost survivors
+     being incorrectly excluded?
+2. **If audit shows HC is mis-aligned with after-cost reality, propose
+   enhancements:**
+   - Add an `after_cost_net_per_trade` field to every pick in the
+     dashboard payload (computed from the strategy's mean PnL/trade
+     minus class-specific bps from `tools/data/transaction_costs.json`).
+   - Add a `wilson_lb_wr` field (Wilson 95% lower bound on the
+     strategy's forward-only Win Rate).
+   - Tighten the HC gate to require BOTH `after_cost_net_per_trade > 0`
+     AND `wilson_lb_wr ≥ 50%` (or class-tuned thresholds — the
+     existing scoreFloorEquity 45 / scoreCompoundFloor 45 from PR #539
+     should be re-derived using these new fields).
+   - Surface "would-have-made-money" daily readout panel on /audit
+     that compares (a) all-active book vs (b) HC-only book vs
+     (c) "after-cost survivors only" book on a 30-day rolling window.
+
+**Files:**
+
+- `tools/dashboard_hc_rules.py`, `audit_dashboard/hc_filter.js`,
+  `tools/hc_gates_python.py` — audit + (if needed) extend.
+- `audit_trail/dashboard_generator.py` — emit new fields per pick.
+- `audit_dashboard/template.html` — render the daily readout panel.
+- `tools/data/transaction_costs.json` (new) — per-class bp config.
+
+**Acceptance criteria:**
+
+- Every active pick on /audit carries `after_cost_net_per_trade` +
+  `wilson_lb_wr` fields.
+- HC button passes ⇔ after_cost_net_per_trade > 0 AND wilson_lb_wr ≥
+  the class-tuned floor.
+- A new "Honest Readout" panel shows:
+  - 30-day after-cost net for the all-active book
+  - 30-day after-cost net for the HC-only book (must be ≥ all-active)
+  - 30-day after-cost net for the after-cost-survivors-only book
+  - Per-class breakdown so the operator sees "would I have made money
+    in EQUITY? In CRYPTO? In FOREX? In COMMODITY?"
+- A daily auto-generated `updates/<date>-honest-readout.md` summarizes
+  the answer in plain English.
+
+**Risk:** MEDIUM (changes HC gate criteria — currently exposed as a
+public button). Mitigation: ship behind `HC_AFTER_COST_GATE_ENABLED=1`
+flag for 14-day shadow run; compare HC-pass set under old vs new gate;
+flip default-on only after the new gate's HC-only-book 30-day after-cost
+net beats the old gate's by Wilson 95% lower bound.
+
+**Tests:**
+
+- `tests/test_hc_after_cost_gate.py` — unit tests on the new gate
+  criteria.
+- `tests/test_hc_gate_audit.py` — regression test snapshotting the HC
+  pass/fail set against the current dashboard payload so a future tune
+  change can't silently break the button.
+
+**Prereqs:**
+
+- B16 (forward-only edge audit) — must ship first to provide the
+  `after_cost_net_per_trade` + `wilson_lb_wr` fields on every pick.
+
+### Updated authoritative queue (rows 8 + 18-23; ordering by risk × prereq-readiness × user priority)
+
+The operator escalated B16 + B17 as the highest-priority items: they
+directly answer the "would I have made money" question and validate
+the public-facing HC button. They jump above the previously-listed
+items.
 
 | Order | ID | Title | Risk | Prereqs | Status |
 |------:|---|---|---|---|---|
-| 18 | B11 | ETF source diversification | LOW | none | 🟢 ready |
-| 19 | B12 | Source-liveness watchdog | LOW | none | 🟢 ready |
-| 20 | B14 | Liquidity / slippage stress test | LOW | none | 🟢 ready |
-| 21 | B15 | Cross-asset correlation monitor | LOW | none | 🟢 ready |
-| 22 | B13 | Per-class HMM regime detection | HIGH | B12 ✓ + 7d soak | ⏳ blocked on B12 |
+| **8** | **B16** | **Forward-only edge audit + per-strategy capacity report (daily honest readout)** | LOW | B12 ✓ | 🟢 ready (ahead of B12; can run with stale-cache caveat) |
+| **9** | **B17** | **HC button audit + after-cost gating** | MED | B16 ✓ | ⏳ blocked on B16 |
+| 10 | B1 | LONG-TERM TF dropdown alias | LOW | none | 🟢 ready |
+| 11 | B2 | Asset-Class × TF grid panel | LOW | none | 🟢 ready |
+| 12 | B11 | ETF source diversification | LOW | none | 🟢 ready |
+| 13 | B12 | Source-liveness watchdog | LOW | none | 🟢 ready |
+| 14 | B14 | Liquidity / slippage stress test | LOW | none | 🟢 ready |
+| 15 | B15 | Cross-asset correlation monitor | LOW | none | 🟢 ready |
+| 16 | B3 | Freshness empty_lanes ext | LOW | B2 in flight | 🟢 ready (after B2 starts) |
+| 17 | B4 | Cursor Phase 2 concept registry | MED | #548 ✓ | 🟢 ready |
+| 18 | B8 | Kill-switch leak verify | UNK | none | 🟢 ready |
+| 19 | B9 | TradingAgents wire-in (shadow) | LOW | V1 ✓ | ⏳ blocked on V1 |
+| 20 | B10 | UEPS KPI panel | LOW | V1 ✓ + n≥10 closes | ⏳ blocked on accrual |
+| 21 | B7 | CFTC COT live-wire | MED | V7 ✓ | ⏳ blocked on V7 |
+| 22 | B5 | Cursor Phase 3 scoring | HIGH | B4 ✓ + 48h soak | ⏳ blocked on B4 |
+| 23 | B6 | Cursor Phase 5 UI filters | LOW | B4 ✓ | ⏳ blocked on B4 |
+| 24 | B13 | Per-class HMM regime detection | HIGH | B12 ✓ + 7d soak | ⏳ blocked on B12 |
+
+The hourly loop now picks up B16 first. B16 produces the daily honest
+readout the operator wants and emits the per-pick fields B17 needs.
 
 The hourly loop will pick these up in the same top-down walk after the
 existing rows 1-17 settle. The HIGH-risk B13 (per-class HMM) is gated on
