@@ -708,17 +708,95 @@ fixes. Empirical state on disk **right now**:
 - Phase 5 (Variant-specific guardrails) — not started.
 - Phase 6 (Per-variant dashboard metrics) — not started.
 
-**Status: CODE COMPLETE FOR PHASES 1+2 + A/B SCAFFOLDING (3 partial),
-AWAITING COMMIT + PR.** FreeBuff's session ended without `git add` /
-`git commit` / `git push`. Operator action needed to either commit
-FreeBuff's working-tree changes or have FreeBuff resume to finish the
-PR. Until that happens, none of the work is on origin and the
-autonomous loop CANNOT see it.
+**Status: CODE COMPLETE + COMMITTED + PR #550 MERGED to main at
+21:18 UTC** (justification doc only — `updates/2026-04-30-tradingagents-pick-justification.md`).
+FreeBuff's earlier code work (resolver SYSTEM_SOURCES, watchlist
+expansion, A/B scaffolds, 7 new tests, etc.) was on a separate working
+tree and will need a follow-up PR if not yet on main. The pipeline is
+end-to-end live: `alpha_engine/data/tradingagents_picks.json`
+contains 2 picks (NVDA core + SOFI cheap, both LONG with 0.86 conf,
+12% TP, 5% SL, DeepSeek+xAI unanimous agreement).
 
-**Loop instruction (revised):** the loop should NOT touch any of the
-files in the "On disk" list above (would create merge conflicts with
-FreeBuff's pending PR). The loop SHOULD verify operator commits the
-FreeBuff changes before picking up Cursor Phase 4-6 items.
+**3 production bugs flagged in the live picks (verified empirically
+against `alpha_engine/data/tradingagents_picks.json` 2026-04-30 21:15 UTC):**
+
+1. **Rationale parsing bug** — both picks have `thesis="Thesis text"`,
+   `rationale="Rationale text"`. The LLM is copying placeholder text
+   from the prompt template verbatim instead of generating real
+   per-ticker analysis. Tracked as B24 below.
+2. **Identical-metrics bug** — both picks got `conf=0.86`, `TP=12%`,
+   `SL=5%`. Adjudication is collapsing to defaults; the LLM is NOT
+   actually analyzing each ticker independently. Tracked as B25.
+3. **Entry-price never snapshotted** — both picks have
+   `entry_price=None`. FreeBuff's `_snapshot_tradingagents_entry()`
+   helper should fill on next resolver pass. Verification on next
+   cron cycle.
+
+#### B24 — Fix TradingAgents rationale/thesis parsing bug
+
+**Files:** `alpha_engine/tradingagents_emitter.py` (`_parse_decision_json` + prompt template)
+
+**What:** Audit the prompt template for placeholder text the LLM may
+copy verbatim ("Thesis text", "Rationale text", "x", "y"). Replace
+with explicit "REPLACE THIS WITH..." instructions. Add an
+emitter-level reject if `thesis` or `rationale` matches a known
+placeholder list.
+
+**Risk:** LOW. Single-file edit + safety guard.
+
+**Tests:** Extend `tests/test_tradingagents_emitter.py` with a fixture
+LLM response that includes placeholder text; assert emitter rejects.
+
+**Prereqs:** None.
+
+#### B25 — Fix TradingAgents identical-metrics bug
+
+**Files:** `alpha_engine/tradingagents_emitter.py`,
+`alpha_engine/adversarial_debate.py` (if cross-provider adjudication
+is collapsing).
+
+**What:** When NVDA + SOFI both produce identical 0.86/12%/5%, the
+LLM (or its adjudication step) is not differentiating tickers.
+Diagnostic steps:
+- Add debug log mode that captures raw LLM responses per ticker.
+- Confirm the prompt sent for NVDA vs SOFI differs (ticker, asset
+  class, watchlist hint).
+- If responses genuinely match, the prompt isn't activating
+  per-ticker analysis — re-prompt with explicit "DO NOT use the
+  example values; use real analysis for THIS ticker".
+- If providers differ but adjudication averages to a fixed point,
+  fix adjudication to preserve per-pick variance (min confidence,
+  max stop, weighted-mean target).
+
+**Risk:** MEDIUM. Prompt rewrite could change all picks' character.
+
+**Tests:** Snapshot test that runs N tickers and asserts at least
+N-1 distinct (confidence, TP, SL) tuples — picks should not collapse
+to identical metrics.
+
+**Prereqs:** B24 (likely shares root cause).
+
+#### B26 — End-to-end smoke test for TradingAgents pipeline
+
+**Files:** `tests/test_tradingagents_smoke.py` (new), CI optional.
+
+**What:** Live smoke test gated on `TRADINGAGENTS_LIVE_SMOKE=1`:
+- Run emitter against 3-ticker mini-watchlist with real LLM call.
+- Assert `thesis != "Thesis text"`, `rationale != "Rationale text"`.
+- Assert at least 2 of 3 picks have distinct `(confidence, TP, SL)`.
+- Assert resolver's entry-snapshot fills `entry_price` after one
+  resolution cycle.
+- Log raw LLM responses on failure for diagnosis.
+
+**Risk:** LOW. Live test gated on env flag.
+
+**Prereqs:** B24 + B25 land first (otherwise smoke always fails).
+
+**Loop instruction (final):** The 3 bugs above (B24-B26) are now the
+TradingAgents lane's priority work. Cursor's plan covered the
+architecture (Phases 1-3 done by FreeBuff via PR #550); the bugs are
+the autonomous loop's responsibility. The loop may pick up B24 + B25
+in parallel (independent files) but B26 follows after both bugs ship.
 
 ### Loop instruction
 
