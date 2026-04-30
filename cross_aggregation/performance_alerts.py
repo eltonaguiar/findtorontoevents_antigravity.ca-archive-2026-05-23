@@ -268,6 +268,13 @@ def _daily_loss(active):
         p for p in active
         if str(p.get("status", "") or "").upper() in _OPEN_STATUSES
     ]
+    # TODO(round3-panel-2026-04-29): pnl_pct units mixed across sources
+    # (decimal vs percent); this naive sum can under- or over-trigger HALT
+    # when a window mixes both conventions. See
+    # tests/test_phantom_halt_mixed_units_regression.py and
+    # reports/round3_bugs_qa_synthesis_2026_04_29.md (P0 items #3, #5).
+    # Bundle fix with P0-DATA pnl_pct_unit ingest normalization in
+    # audit_trail/recorder.py before patching this line in isolation.
     total = sum(float(p.get("unrealized_pnl_pct") or 0) for p in open_picks)
     if total < -5:
         alerts.append(
