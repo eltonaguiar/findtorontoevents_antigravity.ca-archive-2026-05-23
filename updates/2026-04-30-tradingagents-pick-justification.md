@@ -62,12 +62,12 @@ The adjudication logic lives in `_adjudicate_decisions()` in `alpha_engine/tradi
 - The 12% TP / 5% SL structure came from the Trader and Risk Manager roles synthesizing consensus target and stop levels
 - Portfolio Manager role approved the position within the 21-day swing-trade horizon
 
-**Inferred substantive reasoning** (actual LLM text was lost to a parsing bug — see Known Issue below):
-- *Fundamentals:* NVDA's AI/datacenter revenue growth, dominant GPU market share, strong free cash flow
-- *Technicals:* Trading above key moving averages with momentum support
-- *Sentiment:* High institutional ownership, positive analyst consensus
-- *Bull case:* AI infrastructure spending accelerating, Blackwell ramp
-- *Bear case:* Export control risk, valuation premium, potential demand normalization
+**⚠️ EDITORIAL RECONSTRUCTION — NOT COMMITTEE OUTPUT:** The actual LLM reasoning text was lost to a parsing bug (thesis/rationale fields show placeholder characters "x"/"y"). The bullet points below are our editorial best-guess of what the 9-role committee *likely* concluded based on NVDA's public profile. They should **not** be treated as the committee's actual analysis.
+- *Fundamentals (inferred):* NVDA's AI/datacenter revenue growth, dominant GPU market share, strong free cash flow
+- *Technicals (inferred):* Trading above key moving averages with momentum support
+- *Sentiment (inferred):* High institutional ownership, positive analyst consensus
+- *Bull case (inferred):* AI infrastructure spending accelerating, Blackwell ramp
+- *Bear case (inferred):* Export control risk, valuation premium, potential demand normalization
 - 86% confidence with 2.4:1 R:R suggests the bull thesis materially outweighed the bear case in the committee's assessment
 
 ### SOFI — BUY (Cheap/Penny Lane)
@@ -90,12 +90,12 @@ The adjudication logic lives in `_adjudicate_decisions()` in `alpha_engine/tradi
 - Same multi-role pipeline as NVDA, but tagged for the cheap/penny experimental lane
 - Unanimous provider agreement required for the cheap lane (stricter than core)
 
-**Inferred substantive reasoning** (actual LLM text was lost to a parsing bug — see Known Issue below):
-- *Fundamentals:* Growing deposit base, expanding lending platform, tech-forward financial services
-- *Technicals:* Potential breakout from consolidation range
-- *Sentiment:* Fintech sector tailwinds, regulatory clarity improvements
-- *Bull case:* Platform economics improving, Galileo API revenue scaling, student loan refinancing volume
-- *Bear case:* Credit risk in downturns, competitive pressure from larger banks, rate sensitivity
+**⚠️ EDITORIAL RECONSTRUCTION — NOT COMMITTEE OUTPUT:** Same parsing bug as NVDA — the real reasoning was lost. Below is our editorial best-guess only.
+- *Fundamentals (inferred):* Growing deposit base, expanding lending platform, tech-forward financial services
+- *Technicals (inferred):* Potential breakout from consolidation range
+- *Sentiment (inferred):* Fintech sector tailwinds, regulatory clarity improvements
+- *Bull case (inferred):* Platform economics improving, Galileo API revenue scaling, student loan refinancing volume
+- *Bear case (inferred):* Credit risk in downturns, competitive pressure from larger banks, rate sensitivity
 - 86% confidence suggests the committee viewed the platform growth thesis as compelling despite cheap-lane risk
 
 ## Known Issue: Placeholder Rationale Text
@@ -103,6 +103,8 @@ The adjudication logic lives in `_adjudicate_decisions()` in `alpha_engine/tradi
 Both picks show `thesis: "y"` and `rationale: "x"` — these should contain the actual 2-sentence thesis and 4-sentence bull/bear synthesis from the LLM output. This is a **parsing bug**: the emitter's `_parse_decision_json` is extracting placeholder characters instead of the full reasoning text. This needs to be fixed so users can see *why* the 9-role committee reached its decision.
 
 **Root cause:** The JSON response from the LLM likely used abbreviated keys or the parser is matching on a substring. The `thesis` and `rationale` fields in the prompt template need to be verified against what the models actually return.
+
+**Additionally:** Both NVDA and SOFI have **identical metrics** (confidence 0.86, score 86, TP 12%, SL 5%). Two fundamentally different stocks analyzed independently should not produce identical numbers. This strongly suggests the adjudication logic is collapsing to defaults rather than computing per-symbol values. This needs investigation alongside the rationale parsing bug.
 
 ## Enhancement Note (next Freebuff iteration)
 
@@ -133,18 +135,10 @@ The consolidated approach trades search-grounding for cost efficiency and multi-
 
 ## License Attribution
 
-This work incorporates concepts from the **tauricresearch/tradingagents** project:
+This work incorporates concepts from the **[tauricresearch/tradingagents](https://github.com/tauricresearch/tradingagents)** project, licensed under the Apache License, Version 2.0.
 
-```
-Copyright 2024 Tauric Research
-Licensed under the Apache License, Version 2.0 (the "License");
 You may obtain a copy of the License at https://www.apache.org/licenses/LICENSE-2.0
 
-Unless required by applicable law or agreed to in writing, software
-distributed under the License is distributed on an "AS IS" BASIS,
-WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
-See the License for the specific language governing permissions and
-limitations under the License.
-```
+Unless required by applicable law or agreed to in writing, software distributed under the License is distributed on an "AS IS" BASIS, WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied. See the License for the specific language governing permissions and limitations under the License.
 
-Original repository: https://github.com/tauricresearch/tradingagents
+> **Note:** The specific copyright holder and year should be verified against the LICENSE file in the tradingagents repository. The attribution above covers the Apache-2.0 requirements as accurately as we can confirm without direct access to the upstream LICENSE file.
