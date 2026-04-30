@@ -116,7 +116,7 @@ AUDIT DASHBOARD: tracks all picks, monitors TP/SL resolution, computes performan
         <tr><td>Funding rate</td><td>Not included</td><td>Perpetual swap funding can be +/- 0.01-0.10% per 8h. Material for holds &gt;24h.</td></tr>
         <tr><td>PnL calculation</td><td>Entry vs TP/SL hit</td><td>Does NOT include fees. Actual returns ~0.20-0.40% worse than shown per trade.</td></tr>
         <tr><td>Price source</td><td>Binance spot API</td><td>Live prices fetched on page load. During outages, falls back to CoinGecko.</td></tr>
-        <tr><td>Avg hold time</td><td>16h (0.7 days)</td><td>Computed from current active picks. Historical may differ.</td></tr>
+        <tr><td>Avg hold time</td><td>15h (0.6 days)</td><td>Computed from current active picks. Historical may differ.</td></tr>
       </tbody></table>
 
       <h3>System Lifecycle</h3>
@@ -1122,6 +1122,19 @@ AUDIT DASHBOARD: tracks all picks, monitors TP/SL resolution, computes performan
           <td class="num" style="color:#22c55e">+1.20%</td>
           <td class="num">healthy:2</td>
         </tr><tr>
+          <td><b>MeanReversionBB</b></td>
+          <td class="num">2</td>
+          <td class="num">LONG:2</td>
+          <td class="num" style="font-size:11px">SOL-USD, XRP-USD</td>
+          <td class="num">n/a</td>
+          <td class="num" style="color:#22c55e">59.7%</td>
+          <td class="num">129</td>
+          <td class="num" style="color:#22c55e">2.25</td>
+          <td class="num">0.00</td>
+          <td class="num">1.5</td>
+          <td class="num" style="color:#22c55e">+1.09%</td>
+          <td class="num">healthy:2</td>
+        </tr><tr>
           <td><b>claude_ml_moderate_mut</b></td>
           <td class="num">2</td>
           <td class="num">LONG:2</td>
@@ -1615,7 +1628,7 @@ health_multiplier: healthy=1.0, degrading=0.7, other=0.5
               <td>LINK</td>
               <td style="color:#22c55e">LONG</td>
               <td class="num">9.114</td><td class="num">9.38742</td><td class="num">8.93172</td>
-              <td class="num" style="color:#22c55e">+0.29%</td>
+              <td class="num" style="color:#22c55e">+0.18%</td>
               <td class="num">5h</td>
               <td class="num">0.71</td><td class="num">1.5</td>
               <td class="num" style="color:#22c55e">94%</td>
@@ -1744,7 +1757,7 @@ health_multiplier: healthy=1.0, degrading=0.7, other=0.5
               <td>LINK</td>
               <td style="color:#22c55e">LONG</td>
               <td class="num">9.114</td><td class="num">9.38742</td><td class="num">8.93172</td>
-              <td class="num" style="color:#22c55e">+0.29%</td>
+              <td class="num" style="color:#22c55e">+0.18%</td>
               <td class="num">5h</td>
               <td class="num">0.71</td><td class="num">1.5</td>
               <td class="num" style="color:#22c55e">94%</td>
@@ -1961,7 +1974,7 @@ health_multiplier: healthy=1.0, degrading=0.7, other=0.5
               <td>LINK</td>
               <td style="color:#22c55e">LONG</td>
               <td class="num">9.114</td><td class="num">9.38742</td><td class="num">8.93172</td>
-              <td class="num" style="color:#22c55e">+0.29%</td>
+              <td class="num" style="color:#22c55e">+0.18%</td>
               <td class="num">5h</td>
               <td class="num">0.71</td><td class="num">1.5</td>
               <td class="num" style="color:#22c55e">94%</td>
@@ -2046,7 +2059,7 @@ health_multiplier: healthy=1.0, degrading=0.7, other=0.5
               <td>LINK</td>
               <td style="color:#22c55e">LONG</td>
               <td class="num">9.114</td><td class="num">9.38742</td><td class="num">8.93172</td>
-              <td class="num" style="color:#22c55e">+0.29%</td>
+              <td class="num" style="color:#22c55e">+0.18%</td>
               <td class="num">5h</td>
               <td class="num">0.71</td><td class="num">1.5</td>
               <td class="num" style="color:#22c55e">94%</td>
@@ -2159,7 +2172,7 @@ Key change: FWD WR weight increased from 0.25→0.30, R:R removed, trust tier ad
               <td>LINK</td>
               <td style="color:#22c55e">LONG</td>
               <td class="num">9.114</td><td class="num">9.38742</td><td class="num">8.93172</td>
-              <td class="num" style="color:#22c55e">+0.29%</td>
+              <td class="num" style="color:#22c55e">+0.18%</td>
               <td class="num">5h</td>
               <td class="num">0.71</td><td class="num">1.5</td>
               <td class="num" style="color:#22c55e">94%</td>
@@ -2211,7 +2224,7 @@ Key change: FWD WR weight increased from 0.25→0.30, R:R removed, trust tier ad
               <td class="dim" style="font-size:11px">drawdown_recovery_rsi_eth</td>
               <td class="dim" style="font-size:11px">battleground</td>
             </tr><tr>
-              <td>SEI</td>
+              <td>XRP-USD</td>
               <td style="color:#22c55e">LONG</td>
               <td class="num">0.05757</td><td class="num">0.058597</td><td class="num">0.0568</td>
               <td class="num" style="color:#ef4444">-0.56%</td>
@@ -2321,6 +2334,17 @@ Key change: FWD WR weight increased from 0.25→0.30, R:R removed, trust tier ad
               <td class="dim" style="font-size:11px">ml_enhanced_ZROUSDT</td>
               <td class="dim" style="font-size:11px">alpha_engine</td>
             </tr><tr>
+              <td>ZRO</td>
+              <td style="color:#22c55e">LONG</td>
+              <td class="num">1.444</td><td class="num">1.48732</td><td class="num">1.41512</td>
+              <td class="num" style="color:#ef4444">-0.62%</td>
+              <td class="num">12h</td>
+              <td class="num">0.50</td><td class="num">1.5</td>
+              <td class="num" style="color:#22c55e">52%</td>
+              <td class="num">0</td>
+              <td class="dim" style="font-size:11px">ml_enhanced_ZROUSDT</td>
+              <td class="dim" style="font-size:11px">alpha_engine</td>
+            </tr><tr>
               <td>ZEC</td>
               <td style="color:#22c55e">LONG</td>
               <td class="num">342.47</td><td class="num">355.3126250000001</td><td class="num">347.17714286</td>
@@ -2396,7 +2420,7 @@ Key change: FWD WR weight increased from 0.25→0.30, R:R removed, trust tier ad
               <td class="dim" style="font-size:11px">claude_ml_moderate_mut</td>
               <td class="dim" style="font-size:11px">ml_gatekeeper</td>
             </tr><tr>
-              <td>SEI</td>
+              <td>XRP-USD</td>
               <td style="color:#22c55e">LONG</td>
               <td class="num">0.05757</td><td class="num">0.058597</td><td class="num">0.0568</td>
               <td class="num" style="color:#ef4444">-0.56%</td>

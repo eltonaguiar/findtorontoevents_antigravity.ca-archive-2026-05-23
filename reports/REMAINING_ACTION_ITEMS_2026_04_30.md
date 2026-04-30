@@ -1,0 +1,801 @@
+# 2026-04-30 — Remaining Action Items + Multi-AI Feedback Request
+
+This doc consolidates **all open follow-ups from the 2026-04-30 session**
+into a single ranked queue for the next autonomous loop. Every item has:
+acceptance criteria, risk classification, target file(s), and a
+prerequisite chain so the loop never picks up an item whose dependency
+isn't ready.
+
+**Authoritative ordering:** the table at section 6 is the single source of
+truth — the loop should walk it top-down. Section 4 has the unranked
+backlog with technical detail; section 5 enumerates the multi-AI feedback
+prompt to use before starting any item.
+
+## 1. Context
+
+Session 2026-04-30 shipped 6 sequenced PRs (#543–#548) that closed the
+"no LONG_TERM Timeframe on EQUITY" complaint. All merged. Empirical
+verification of impact lands once the next dashboard cron rebuilds
+(within 1 hour of merge timestamp 20:12 UTC).
+
+The remaining work falls into three buckets:
+
+- **Bucket A — Verification follow-ups** (do these FIRST; no merge work)
+- **Bucket B — Small UI / CI tweaks** (each ≤2 files, ≤30 minutes)
+- **Bucket C — Phase 2-6 of Cursor's Audit Concepts plan** (each ≥1 PR)
+
+## 2. Decision rules for the autonomous loop
+
+The loop should **only** pick up an item if all of these are true:
+
+1. The item is in the queue at section 6 below, ordered.
+2. Its `prerequisites` column is empty OR every prerequisite is marked
+   ✅ in this same doc (the loop updates this doc as items finish).
+3. No more than **one item from Bucket C** is in flight at a time
+   (Cursor's plan explicitly says scoring/gate enforcement is gated on
+   evidence accruing — don't stack Phase 3 + Phase 5 simultaneously).
+4. Every item PR follows the established session pattern:
+   - branch off latest `main`
+   - per-PR `updates/<date>-<short-name>.md` doc co-shipped
+   - tests added / extended
+   - `safe_push.sh` for any auto-commit workflow
+   - Wire-Up Rule honored: opt-in flag if not yet wired to a production
+     caller, OR explicit wiring plan in the PR body
+
+## 3. Verification before code (Bucket A)
+
+These run BEFORE the loop touches code. They convert the "expected
+benefits" claims from this session into observed reality. No PR
+follows; the loop just records findings under
+`reports/POST_MERGE_VERIFICATION_<date>.md`.
+
+| ID | Verification | How to verify | Pass criterion |
+|----|---|---|---|
+| **V1** | UEPS picks reach `active_picks.json` | `python -c "import json; d=json.load(open('alpha_engine/data/active_picks.json')); print(sum(1 for p in d.get('active_picks', d if isinstance(d,list) else []) if (p.get('id','').startswith('ueps_') or p.get('pick_type')=='long_term_value')))"` after next 4-hour cron | ≥1 row tagged `ueps_*` OR `pick_type=long_term_value` |
+| **V2** | Existing closed equity picks reclassify to POSITION | `tools/asset_class_edge_audit.py` after dashboard rebuild | EQUITY × POSITION row count > 0 in the recent-window table |
+| **V3** | TradingAgents emitter dormant when flag off | `python -m alpha_engine.tradingagents_emitter --dry-run` | "TRADINGAGENTS_EMITTER_ENABLED: OFF" + zero file writes |
+| **V4** | Penny skyrocket cron wired | `gh workflow list --json name | jq '.[] | select(.name | test("Penny Skyrocket"))'` | workflow returned; not disabled |
+| **V5** | PEAD cache persists across runs | After 2 alpha-engine-live cron cycles: `git log --oneline -- data/earnings/ \| head -5` | At least one auto-commit landed touching `data/earnings/` |
+| **V6** | Concept taxonomy stamps on every pick | `python -c "import json; d=json.load(open('audit_dashboard/data/dashboard_data.json')); active=d['picks']['active']; print(f'tagged: {sum(1 for p in active if \"concept_family\" in p)}/{len(active)}')"` | 100% coverage on `picks.active` |
+| **V7** | BOND credit-spread emits | After next bond-agent cron: `python -c "import json; d=json.load(open('non_crypto_agent/data/bond_picks.json')); print(sum(1 for p in d.get('picks',[]) if p.get('strategy')=='bond_credit_spread_mean_reversion'))"` | ≥1 pick (modulo signal-availability — if 0, log diagnostic, don't fail) |
+
+## 4. Action-item backlog (unranked detail)
+
+### B1 — "LONG-TERM" timeframe dropdown alias
+- **Files:** `audit_dashboard/template.html` (one `<option>` add), `audit_dashboard/hc_filter.js` (one mapping)
+- **What:** Add a "Long-Term (1y+)" option to the `<select id="f-timeframe">` dropdown that filters by `pick_type=long_term_value` rather than the system enum POSITION. Pure UI alias.
+- **Risk:** LOW (additive UI option).
+- **Tests:** Optional — UI only.
+- **Prereqs:** None (PR #545's classifier already maps the picks).
+
+### B2 — Asset-Class × Timeframe grid panel (Codebuff Commit 4)
+- **Files:** `audit_trail/dashboard_generator.py` (new payload aggregation), `audit_dashboard/template.html` + `audit_dashboard/dashboard_enhancements.js` (new render)
+- **What:** Render a 4×4 grid (CRYPTO/EQUITY/FOREX/BOND × SCALP/INTRADAY/SWING/POSITION) with active-pick counts per cell + "⚠ empty lane" tooltip on zero cells.
+- **Risk:** LOW (additive panel; no behavior change).
+- **Tests:** Playwright snapshot for the grid render; pytest for the aggregation.
+- **Prereqs:** None.
+
+### B3 — Freshness watchdog `empty_timeframe_lanes` extension (Codebuff Commit 5)
+- **Files:** `tools/generate_asset_class_freshness_report.py` (extend schema)
+- **What:** Add an `empty_timeframe_lanes` list to the daily artifact identifying (asset_class, timeframe) cells with 0 active picks over the trailing 24h.
+- **Risk:** LOW (warn-only artifact).
+- **Tests:** Extend `tests/test_asset_class_freshness_report*.py`.
+- **Prereqs:** B2 lands first OR is in flight (so the human-facing rendering exists when the alert fires).
+
+### B4 — Cursor Phase 2: Concept Producer Wiring + Feature Flags (Audit Concepts plan)
+- **Files:** `audit_trail/dashboard_generator.py` (concept registry + JSON_PICK_SOURCES audit), config / env (staged feature flags `TAXONOMY_EMISSION`, `CONCEPT_SCORING_SHADOW`, `CONCEPT_GATE_ENFORCE`), `alpha_engine/concept_registry.py` (new)
+- **What:** Centralize the source-system → concept-family map into a registry module. For each concept path declare either "wired now" or "explicit opt-in" with a wiring plan target. Add feature-flag rollout gate per Cursor's Phase 2.5.
+- **Risk:** MEDIUM (touches the hot pick-loading path).
+- **Tests:** Registry unit tests + a CI gate that fails if a new `JSON_PICK_SOURCES` entry has no concept mapping.
+- **Prereqs:** PR #548 ✓ merged.
+
+### B5 — Cursor Phase 3: Concept-Aware Scoring (skyrocket reconciliation)
+- **Files:** `alpha_engine/elite_scorer.py` (re-enable the skyrocket boost guarded by a forward-test-n>=30 win-rate check), `alpha_engine/concept_scorer.py` (new shared module), `audit_trail/quality_gates.py` (consistent treatment of concept-tagged rows)
+- **What:** Reconcile the skyrocket inconsistency (dashboard ML enrichment tags it; elite_scorer's contribution was disabled per `alpha_engine/elite_scorer.py:2547` comment). Add bounded scoring modifiers per concept family with explainability fields.
+- **Risk:** HIGH (changes scoring; must ship default-OFF behind shadow flag for ≥7 days).
+- **Tests:** New `tests/test_concept_scorer_*.py`; pre/post score-distribution capture per Cursor's Phase 0 baseline.
+- **Prereqs:** B4 lands first AND has been on production for ≥48h (evidence accrual rule).
+
+### B6 — Cursor Phase 5: Concept UI Chips & Filters
+- **Files:** `audit_dashboard/template.html` (filter chips), `audit_dashboard/hc_filter.js` (concept-aware filter logic)
+- **What:** Surface `concept_family` on /audit as filter chips + concept-level WR/PF aggregation snippets pulled from existing payload stats. Read-only; no client-side computation invented.
+- **Risk:** LOW.
+- **Tests:** Playwright smoke for the chip render + filter behavior.
+- **Prereqs:** B4 lands first (concept_family must be in the payload schema).
+
+### B7 — CFTC COT (Commitments of Traders) live-wire
+- **Files:** `tools/cftc_cot_fetcher.py` (set `CFTC_COT_FETCHER_ENABLED=1` in the relevant cron workflow), `alpha_engine/cot_strategies.py` (existing scaffold from PR #526), JSON_PICK_SOURCES entry
+- **What:** Flip the scaffold from default-OFF to default-ON behind a 14-day shadow run. Provides FOREX/COMMODITY/FUTURES extreme-positioning signal.
+- **Risk:** MEDIUM (new emitter on three asset classes).
+- **Tests:** Existing PR #526 test suite + live-cron monitoring.
+- **Prereqs:** Verification V7 passes (BOND credit-spread emitting confirms the workflow-env-flag pattern works in production).
+
+### B8 — Gemma4-cloud's PR-3: Kill-switch leak verification + fix
+- **Files:** `alpha_engine/isolated_signal_integrator.py` (suspected bypass)
+- **What:** Verify Gemma4's claim that 2 post-kill picks leaked through `isolated_signal_integrator.py`. If verified, patch the bypass; if not, document the false alarm.
+- **Risk:** UNKNOWN (must verify before patching).
+- **Tests:** New test that constructs a synthetic killed-strategy pick and asserts the integrator rejects it.
+- **Prereqs:** None.
+
+### B9 — TradingAgents emitter wire-in PR
+- **Files:** `alpha_engine/long_term_pick_contract.py::emit_long_term_picks` (call `apply_to_picks` from `alpha_engine.adversarial_debate` before final picks.json write)
+- **What:** Connect PR #543's adversarial debate sidecar to the UEPS emitter as a 14-day shadow run. Logs only, no filtering.
+- **Risk:** LOW (default-off via env flag).
+- **Tests:** Shadow-mode tests already exist; add a new integration test for the emitter call site.
+- **Prereqs:** Verification V1 passes (UEPS picks reach active_picks).
+
+### B10 — UEPS scoring KPI panel
+- **Files:** `audit_trail/dashboard_generator.py` + `audit_dashboard/template.html`
+- **What:** Add a KPI panel showing UEPS-only WR/PF/sum-pnl after n>=10 closes, separate from the broader EQUITY panel. Lets the operator validate UEPS as a distinct strategy.
+- **Risk:** LOW (read-only aggregation).
+- **Tests:** Pytest for the aggregation; Playwright snapshot.
+- **Prereqs:** Verification V1 passes; n>=10 UEPS closes accrue (likely 1-2 weeks).
+
+## 5. Multi-AI feedback prompt template
+
+Before starting any item in section 4, run this prompt against **at
+least 2** of: FreeBuff (GLM), Codebuff, OpenCode/DeepSeek, Roocode/Grok,
+Gemma4-cloud, GitHub Copilot. Capture each AI's reply verbatim into
+`reports/feedback/<item-id>-<ai-name>-<date>.md`. Apply consensus
+deltas before writing code.
+
+> **Prompt** (substitute `<ITEM>` with the item ID + title from section 4):
+>
+> Review action item `<ITEM>` from
+> `reports/REMAINING_ACTION_ITEMS_2026_04_30.md` in the
+> `findtorontoevents_antigravity.ca` repository. Verify:
+>
+> 1. Are the proposed file paths the right hook points? Open them and
+>    confirm; cite line numbers where the change applies.
+> 2. Does the PR plan respect the project's Wire-Up Rule
+>    (`CLAUDE.md`)? If the item adds an integration without a production
+>    caller, flag it.
+> 3. Are the prerequisites correctly identified? If you can name a
+>    blocker the doc missed, surface it.
+> 4. Is the test plan reasonable? Is there an existing test file to
+>    extend (reuse-existing) instead of creating a new one?
+> 5. Is the risk classification accurate? Cite specific code that
+>    moves the risk up or down.
+>
+> Reply in 4 sections:
+> A. Confirmed assumptions
+> B. Surfaced contradictions / blockers
+> C. Recommended deltas to the action-item doc
+> D. Net verdict: ready-to-ship / needs-rewrite / blocked-by-X
+
+## 6. Authoritative queue (loop walks this top-down)
+
+| Order | ID | Title | Risk | Prereqs (must be ✅) | Status |
+|------:|---|---|---|---|---|
+| 1 | V1 | UEPS picks reach active_picks | n/a | merge of #547 ✓ | ⏳ pending next 4h cron |
+| 2 | V2 | Equity reclassify to POSITION | n/a | dashboard rebuild | ⏳ pending next hourly cron |
+| 3 | V3 | TradingAgents dry-run dormant | n/a | merge of #544 ✓ | ⏳ pending |
+| 4 | V4 | Penny skyrocket cron wired | n/a | merge of #546 ✓ | ⏳ pending |
+| 5 | V5 | PEAD cache persists | n/a | merge of #545 ✓ + 2 cron cycles | ⏳ pending ≥4h |
+| 6 | V6 | Concept taxonomy 100% coverage | n/a | merge of #548 ✓ | ⏳ pending next dashboard rebuild |
+| 7 | V7 | BOND credit-spread emits | n/a | merge of #545 ✓ + next bond-agent cron | ⏳ pending |
+| 8 | B1 | LONG-TERM TF dropdown alias | LOW | none | 🟢 ready |
+| 9 | B2 | Asset-Class × TF grid panel | LOW | none | 🟢 ready |
+| 10 | B3 | Freshness empty_lanes ext | LOW | B2 in flight | 🟢 ready (after B2 starts) |
+| 11 | B4 | Cursor Phase 2 concept registry | MED | #548 ✓ | 🟢 ready |
+| 12 | B8 | Kill-switch leak verify | UNK | none | 🟢 ready |
+| 13 | B9 | TradingAgents wire-in (shadow) | LOW | V1 ✓ | ⏳ blocked on V1 |
+| 14 | B10 | UEPS KPI panel | LOW | V1 ✓ + n≥10 closes | ⏳ blocked on accrual |
+| 15 | B7 | CFTC COT live-wire | MED | V7 ✓ | ⏳ blocked on V7 |
+| 16 | B5 | Cursor Phase 3 scoring | HIGH | B4 ✓ + 48h soak | ⏳ blocked on B4 |
+| 17 | B6 | Cursor Phase 5 UI filters | LOW | B4 ✓ | ⏳ blocked on B4 |
+
+The loop walks rows 1-7 (verification) every iteration first, marks ✅
+where applicable, then picks the highest-`Order` row whose status is
+🟢 ready. One in-flight item from Bucket C at a time (rule §2.3).
+
+## 6.5. External-AI cross-check log (validated 2026-04-30 ~20:18 UTC)
+
+When external AIs (Grok, Codebuff, FreeBuff, etc.) submit cross-reference
+audits of the live dashboard, the loop should validate their specific
+claims against current state BEFORE adding their items to the queue.
+Many external audits work from **stale dashboard snapshots** (the public
+dashboard rebuilds hourly, but external sessions may quote a snapshot
+from days earlier). The loop must distinguish "stale concern" from
+"real new finding".
+
+### Grok cross-reference (received 2026-04-30 ~20:15 UTC) — empirical validation
+
+| Grok claim | Empirical reality (validated against `audit_dashboard/data/dashboard_data.json` 2026-04-30) | Verdict |
+|---|---|---|
+| "n=0 active equity picks" | 4 active EQUITY picks: AMD (rs-breakout-scout, INTRADAY), AMZN (mtf-align-scout, INTRADAY), PEP (stocks_ema_golden_cross, SWING), LLY (smart_money_accumulation, SWING) | ❌ STALE |
+| "UEPS path NOT producing visible output" | `ueps_picks.json` fresh @ 2026-04-30T17:02 UTC, n_long=30 (ADBE/QCOM/META/PYPL/HD/MSFT/MA/XOM/CRM/GOOG…). PR #547 (active_picks sync) merged 20:12 UTC; next 4h cron at ~23:15 UTC will surface them on the main /audit table | ❌ PARTIALLY STALE — UEPS *generation* working; *active-table sync* fixed in PR #547 (just merged); next cron will resolve. |
+| "1,860 affected picks need re-resolve" | Per `reports/re_resolve_dry_run_2026_04_30.md`: actual scope **73 picks**, 13.7% flip rate. The 1,860 number came from an earlier draft. | ❌ STALE NUMBER |
+| "Resolver bug still blocking Forex/Commodity" | PR #531 shipped; A/B replay measured 13.7% flip; verdict REJECTED on unachievable non-JPY PF≥5 bar (panel itself flagged that bar suspicious). Empirical: JPY pair PF 2.08 OUTPERFORMS non-JPY 1.41. Renegotiation queued (drop non-JPY 5.0→1.5). | ⚠️ MISCHARACTERIZED — the resolver isn't "still blocking"; the project is in threshold-renegotiation phase, not bug-fix phase. |
+| "kimi_riseoftheclaw / luxalgo_confluence edge-delivery validation needed" | Already validated 2026-04-30 ~04:00 UTC: kimi ~294/wk vs 30/wk target; luxalgo ~588/wk vs 110/wk target. Both well above. | ❌ STALE — already verified PASS earlier today |
+| "Vol-target Kelly sidecar (PR #527/#533) not yet shadow-started" | TRUE. Default-off pending 14-day shadow. Tracked in our queue at row 13 (B9 prerequisite path). | ✅ REAL — already in queue |
+| "Full 5-stream consensus weighting not wired" (qwen3.5 audit flag) | TRUE. PR #527 description claims 5-stream but code uses `realized_vol_pct` only. | ✅ REAL — already in 04:00 UTC backlog |
+| "FOREX non-JPY threshold renegotiation 5.0→1.5" | TRUE. Already in 04:00 UTC update as queued action. | ✅ REAL — already tracked |
+| "ETF source diversification (86.8% kimi concentration)" | TRUE. Real risk. | ✅ REAL — add to queue (NEW B11) |
+| "CFTC COT live-wire" | Already in our queue at row 15 (B7). | ✅ REAL — already in queue |
+| "Source-liveness watchdog" | Per `reports/silent_failure_investigation_2026_04_29.md` Fix 4. Design exists, no code yet. | ✅ REAL — add to queue (NEW B12) |
+| "Per-class HMM regime detection" | Design specs in `reports/NEXT_SESSION_P0_DESIGN_SPECS_2026_04_29.md`. Local prototype exists; uncommitted. | ✅ REAL — add to queue (NEW B13) |
+| "Liquidity / slippage stress test before live" | TRUE. CRYPTO sidecars (#525/#527) lack slippage realism in current backtest. | ✅ REAL — add to queue (NEW B14) |
+| "Cross-asset correlation monitor" | TRUE. No monitor exists for cross-class beta shifts when SHORT regime-gate flips. | ✅ REAL — add to queue (NEW B15) |
+
+### Net additions from Grok review
+
+The following items are **genuinely new** and should be appended to the
+backlog. They were NOT in §4 / §6 before this validation pass.
+
+#### B11 — ETF source diversification
+- **Files:** new emitter (TBD — likely `alpha_engine/etf_*` modules), JSON_PICK_SOURCES entry
+- **What:** Reduce kimi 86.8% concentration in the ETF active book by adding ≥1 alternative ETF source. Candidates: SPDR sector-ETF rotation feed, iShares low-vol screen, RAFI factor weights.
+- **Risk:** LOW (additive emitter).
+- **Tests:** New `tests/test_etf_*.py`.
+- **Prereqs:** None.
+
+#### B12 — Source-liveness watchdog
+- **Files:** new `tools/source_liveness_watchdog.py`, optional CI workflow
+- **What:** Per Fix 4 of `reports/silent_failure_investigation_2026_04_29.md`. Measures source-file modification-time + row-count delta to prevent dashboard-layer false-Severity-1 alerts. Warn-only artifact.
+- **Risk:** LOW (warn-only).
+- **Tests:** Unit + workflow YAML.
+- **Prereqs:** None.
+
+#### B13 — Per-class HMM regime detection
+- **Files:** `alpha_engine/risk/regime_filter.py` (uncommitted prototype), `audit_trail/quality_gates.py` (consume)
+- **What:** Replace the CRYPTO-only proxy `_is_crypto_bull_regime` with per-asset-class Hidden Markov Model regime detection. Would catch failures like the goldmine_stocks EQUITY 13-LONG-picks-at-0%-WR pattern.
+- **Risk:** HIGH (changes gating across all asset classes; default-OFF behind shadow flag for ≥7d mandatory).
+- **Tests:** New `tests/test_regime_filter_per_class.py` + pre/post score-distribution capture.
+- **Prereqs:** B12 (source-liveness watchdog) — need to detect silent failures before flipping any new gate on.
+
+#### B14 — Liquidity / slippage stress test before any live flip
+- **Files:** `tools/slippage_stress_test.py` (new), backtest harness extension
+- **What:** Simulate 2× volume-spike scenarios on CRYPTO sidecars (#525, #527) before flipping to live. Currently zero slippage realism in the backtest.
+- **Risk:** LOW (offline analysis tool).
+- **Tests:** Tool tests + a sample stress run on existing data.
+- **Prereqs:** None.
+
+#### B15 — Cross-asset correlation monitor
+- **Files:** new `audit_trail/cross_asset_correlation.py`, dashboard panel
+- **What:** Daily monitor for cross-class beta shifts when SHORT regime-gate / vol-target sidecars flip on. Detects hedge leakage from CRYPTO into EQUITY/FX.
+- **Risk:** LOW (read-only monitor).
+- **Tests:** Unit tests for correlation math + Playwright snapshot.
+- **Prereqs:** None.
+
+### Gemma4-cloud cross-reference (received 2026-04-30 ~20:20 UTC) — empirical validation
+
+Gemma4 ran a code-architecture review listing 11 specific module paths and
+claiming they implement the documented hedge-fund pipeline. **All 11
+verified to exist** (`audit_dashboard/ueps_section_renderer.py`,
+`audit_trail/pead_strategy.py`, `audit_trail/non_crypto_smart_score.py`,
+`alpha_engine/vol_targeted_sizer.py`, `audit_trail/hf_risk_management.py`,
+`audit_dashboard/meta_model_trainer.py`,
+`audit_dashboard/data/meta_model_weights.json`,
+`audit_trail/forward_test_gates.py`, `audit_trail/hf_statistical_rigor.py`,
+`audit_trail/auto_rollback_triggers.py`, `audit_trail/kill_list_audit.py`).
+
+**Gemma4 verdict:** "implementation is mature and consistent with the
+research summary." No new gaps surfaced beyond the items already in our
+queue. The only "new" item (CFTC COT has no `cot_engine` directory) is a
+misread — the scaffold is at `tools/cftc_cot_fetcher.py`, tracked here as
+B7.
+
+**Net additions from Gemma4 cross-reference: zero.** Confirmatory review.
+
+#### B16 — Forward-only edge audit + per-strategy capacity report (added 2026-04-30 ~20:35 UTC)
+
+Discovered during the live performance/data-health review on 2026-04-30
+when the operator asked "if I put real money in there would I have made
+a profit?". The honest empirical answer surfaced four blind spots that
+the existing audit doesn't cover:
+
+1. **Cumulative paper PnL ignores transaction costs.** With realistic
+   spread + slippage + fees by class (~30bp CRYPTO, ~10bp EQUITY,
+   ~8bp FOREX, ~15bp COMMODITY), the all-time CRYPTO book flips from
+   +283.8% paper to **−178.8% net**, FOREX from +18.2% to **−53.9%**,
+   and COMMODITY from −3.3% to **−103%**. Only EQUITY survives
+   (+138.0%). The dashboard does not currently render after-cost net.
+2. **Backfilled rows mixed with forward-tested rows.** Today's WR/PF/sum
+   conflates pre-promotion backtest data (which has look-ahead and
+   trust-tier inflation per the existing TESTING_PROTOCOL.MD warnings)
+   with post-promotion live emission. The honest question is what's
+   the realized WR/PF on trades that were taken AFTER the strategy was
+   promoted, not the cumulative blended number.
+3. **Wilson 95% lower bound not gating "high conviction" promotion.**
+   `mtf-align-scout` shows 100% WR on n=7, all on AMD. The Wilson 95%
+   lb on (7 wins / 7 trades) is 64.6% — already lower than the
+   advertised 100%. On (5 wins / 7 trades) it's 35.9%. Promoting
+   strategies on point estimates without lower-bound gating is the
+   small-sample trap that destroys real-money portfolios.
+4. **Per-strategy capacity not reported.** The strongest edge in the
+   system, `st_fear_greed_contrarian` LONG CRYPTO, emitted 55 trades
+   over the full dataset window. That's roughly 1 trade/week. Capacity
+   matters because a 90% WR / 1.26%-mean strategy with 1 trade/week is
+   a different product than a 60% WR / 0.4%-mean with 5 trades/day.
+   The dashboard does not surface picks-per-week rate per strategy.
+
+**Files (proposed):**
+
+- `tools/forward_edge_audit.py` (new) — reads `audit_dashboard/data/dashboard_data.json` plus `audit_trail/data/strategy_promotion_log.json` (need to confirm exists; if not, derive promotion timestamps from `kill_list_unblocks` history) and emits a daily artifact at `reports/forward_edge_audit_<date>.md` with these tables:
+  - `Strategy × class × forward-only WR/PF/sum_pnl` filtered to trades emitted AFTER the promotion date.
+  - `Per-strategy capacity` (picks/week, picks/day, peak-hour mix).
+  - `After-cost net PnL` with class-specific bps assumed (CRYPTO 30bp, EQUITY 10bp, FOREX 8bp, COMMODITY 15bp; thresholds in a `tools/data/transaction_costs.json` config so operator can tune).
+  - `Wilson 95% lb on WR` for every pocket with n ≥ 10.
+  - `Symbol concentration` (top-3 share of n) for every pocket.
+- `audit_trail/dashboard_generator.py` — add a new payload section `picks.forward_edge_audit` consuming the artifact, surfaced as a new "After-cost honest read" panel on /audit.
+- New audit-dashboard cron step that runs `forward_edge_audit.py` before the dashboard regen.
+
+**Proposed acceptance criteria:**
+
+- For every strategy with n ≥ 10 in the closed pool, the artifact reports:
+  - paper WR + Wilson 95% lb
+  - paper sum_pnl
+  - after-cost sum_pnl (using the class default cost)
+  - top-3 symbol concentration
+  - capacity (picks/week)
+- The hourly loop consumes the artifact and uses the after-cost net + Wilson 95% lb as additional gates when ranking picks for the "Top High-Conviction" panel.
+- A "Daily honest readout" doc lands under `updates/` each day (or week) showing what the operator would actually realize per asset class if they ran the picks at full size in real money.
+
+**Risk:** LOW. Read-only analytics. No scoring/gating logic changes; the artifact is informational. Promoting it to a gate is a separate follow-up PR (B17).
+
+**Tests:**
+
+- `tests/test_forward_edge_audit.py` — unit tests for the cost-deduction math, Wilson lower-bound calc, symbol-concentration aggregation, and artifact JSON schema.
+
+**Prereqs:**
+
+- B12 (source-liveness watchdog) — ensures the artifact isn't computed off a stale closed-pool dump.
+
+**Why this matters now:**
+
+The session log entry at `updates/index.html:122` (Apr 30, 2026 04:00 UTC)
+claims EQUITY hit "Tier 2 candidate (PF 2.376 / WR 64.84% on 30d cohort)."
+That was a paper-only window aggregate. After realistic costs and
+forward-only filtering, the honest readout is much narrower:
+**`st_fear_greed_contrarian` LONG CRYPTO and `rs-breakout-scout` LONG
+EQUITY are the only two pockets that survive both Wilson 95% lb AND
+after-cost reality on n ≥ 18.** Every other "edge" in the system is
+either too thin to survive transaction costs, too concentrated on 1-3
+symbols, or too small a sample to be statistically credible. The
+operator's million-dollar question deserves an automated daily readout,
+not a one-off ad-hoc analysis.
+
+#### B17 — High-Conviction button audit + after-cost gating (added 2026-04-30 ~20:40 UTC)
+
+The `/audit` dashboard has a "High-Conviction picks" button that is
+*supposed* to filter active picks to the money-makers. The honest
+empirical answer from §6.5 / B16 above shows that the after-cost
+survivors are a narrow set:
+**`st_fear_greed_contrarian` LONG CRYPTO + `rs-breakout-scout` LONG
+EQUITY** (the only two pockets that pass both Wilson 95% lower bound AND
+after-cost reality on n ≥ 18). The HC button needs to be audited to
+confirm whether it actually surfaces these — and if not, enhanced.
+
+**What this PR audits + (if needed) fixes:**
+
+1. **Audit (no code):** read `tools/dashboard_hc_rules.py` +
+   `audit_dashboard/hc_filter.js` + `tools/hc_gates_python.py`. For
+   each currently-active pick, run the HC gate and answer:
+   - How many of the 30 active picks pass HC?
+   - Of the picks that pass HC, what fraction belong to the after-cost
+     survivors (st_fear_greed_contrarian, rs-breakout-scout, plus
+     anything new B16 surfaces)?
+   - Of the picks that DON'T pass HC, are any after-cost survivors
+     being incorrectly excluded?
+2. **If audit shows HC is mis-aligned with after-cost reality, propose
+   enhancements:**
+   - Add an `after_cost_net_per_trade` field to every pick in the
+     dashboard payload (computed from the strategy's mean PnL/trade
+     minus class-specific bps from `tools/data/transaction_costs.json`).
+   - Add a `wilson_lb_wr` field (Wilson 95% lower bound on the
+     strategy's forward-only Win Rate).
+   - Tighten the HC gate to require BOTH `after_cost_net_per_trade > 0`
+     AND `wilson_lb_wr ≥ 50%` (or class-tuned thresholds — the
+     existing scoreFloorEquity 45 / scoreCompoundFloor 45 from PR #539
+     should be re-derived using these new fields).
+   - Surface "would-have-made-money" daily readout panel on /audit
+     that compares (a) all-active book vs (b) HC-only book vs
+     (c) "after-cost survivors only" book on a 30-day rolling window.
+
+**Files:**
+
+- `tools/dashboard_hc_rules.py`, `audit_dashboard/hc_filter.js`,
+  `tools/hc_gates_python.py` — audit + (if needed) extend.
+- `audit_trail/dashboard_generator.py` — emit new fields per pick.
+- `audit_dashboard/template.html` — render the daily readout panel.
+- `tools/data/transaction_costs.json` (new) — per-class bp config.
+
+**Acceptance criteria:**
+
+- Every active pick on /audit carries `after_cost_net_per_trade` +
+  `wilson_lb_wr` fields.
+- HC button passes ⇔ after_cost_net_per_trade > 0 AND wilson_lb_wr ≥
+  the class-tuned floor.
+- A new "Honest Readout" panel shows:
+  - 30-day after-cost net for the all-active book
+  - 30-day after-cost net for the HC-only book (must be ≥ all-active)
+  - 30-day after-cost net for the after-cost-survivors-only book
+  - Per-class breakdown so the operator sees "would I have made money
+    in EQUITY? In CRYPTO? In FOREX? In COMMODITY?"
+- A daily auto-generated `updates/<date>-honest-readout.md` summarizes
+  the answer in plain English.
+
+**Risk:** MEDIUM (changes HC gate criteria — currently exposed as a
+public button). Mitigation: ship behind `HC_AFTER_COST_GATE_ENABLED=1`
+flag for 14-day shadow run; compare HC-pass set under old vs new gate;
+flip default-on only after the new gate's HC-only-book 30-day after-cost
+net beats the old gate's by Wilson 95% lower bound.
+
+**Tests:**
+
+- `tests/test_hc_after_cost_gate.py` — unit tests on the new gate
+  criteria.
+- `tests/test_hc_gate_audit.py` — regression test snapshotting the HC
+  pass/fail set against the current dashboard payload so a future tune
+  change can't silently break the button.
+
+**Prereqs:**
+
+- B16 (forward-only edge audit) — must ship first to provide the
+  `after_cost_net_per_trade` + `wilson_lb_wr` fields on every pick.
+
+#### B18 — Shadow-mode auto-promotion for "no closed history" strategies (added 2026-04-30 ~20:50 UTC)
+
+Discovered during the volume-health/buried-pick audit on 2026-04-30: **4
+strategies have currently-emitting active_raw picks but ZERO closed
+history**: `enhanced_ml_A_xgboost` (27 raw), `regime_terminal` (10 raw,
+EQUITY), `smart_money_consensus` (4 raw, EQUITY), and
+`super signal (strong) via ml_crypto_pred` (12 raw, CRYPTO). Combined,
+that is 53 currently-filtered active-raw picks from strategies that
+**cannot prove themselves** because they get filtered before any pick
+ever closes.
+
+This is the **chicken-and-egg trap**: the HC gate requires forward-WR /
+forward-PF / strat_fwd_wr signals to promote → those signals require
+closed picks → closed picks require picks getting through the gate.
+Without a shadow-mode escape hatch the trap is permanent.
+
+**Proposed: add a "shadow-mode auto-promotion" path:**
+
+1. For any strategy with **zero closed history** but **≥10 active_raw
+   emits over a 14-day window**, auto-promote ONE pick per cycle to
+   "shadow active" status (visible on /audit but flagged with a
+   `shadow_mode=true` field).
+2. Shadow-mode picks are sized at **10% of normal** (so a real-money
+   operator's exposure is bounded if the strategy is silently bad).
+3. After ≥10 closed shadow picks, recompute the strategy's WR + Wilson
+   lb. If after-cost net is positive AND Wilson lb ≥ 50%, graduate
+   from shadow → full HC eligibility. Otherwise demote to
+   `BLOCKED_SOURCE_SYSTEMS` per the existing kill-list pattern.
+4. Cap concurrent shadow-mode picks at **5 system-wide** (so the
+   shadow book can't overwhelm the active book).
+
+**Files:**
+
+- `audit_trail/quality_gates.py` — new helper `should_shadow_promote()`
+  consulted by `passes_active_gate`.
+- `audit_trail/dashboard_generator.py` — emit `shadow_mode` field per
+  pick; add a "Shadow Probation" panel.
+- `tools/dashboard_hc_rules.py` — exclude shadow-mode picks from HC.
+
+**Risk:** MEDIUM. Default-OFF behind `SHADOW_MODE_AUTO_PROMOTE_ENABLED=1`
+flag. Caps make the blast radius bounded.
+
+**Tests:** unit tests on the promotion threshold logic; regression test
+that the 5-system-wide cap is enforced.
+
+**Prereqs:** B16 (forward-only edge audit) — needed for the after-cost
+net check.
+
+#### B19 — Pair-level exception carve-out for proven (strategy, symbol) pairs (added 2026-04-30 ~20:50 UTC)
+
+Discovered the same audit: **`atr_percentile_gate` LONG on `BTCUSDT`**
+shows WR 84% (Wilson 95% lower bound 65%) on n=25 closed picks (21/25
+wins on BTCUSDT alone — pure single-symbol pattern). The strategy is
+currently filtered out of the active book because its overall stats
+include alt-coin emissions that drag the average down. The BTC pair
+pattern is real; promoting the whole strategy would over-extrapolate.
+
+**Proposed: pair-level carve-out:**
+
+1. New module `alpha_engine/pair_exceptions.py` — registry of explicit
+   `(strategy, symbol)` carve-outs that bypass the strategy-level HC
+   gate when the **pair-specific** Wilson lb ≥ 60% AND n ≥ 20.
+2. Auto-derive the registry weekly from
+   `_build_strategy_symbol_track_stats` output. New entries require
+   operator sign-off via a doc-only PR (NOT auto-merging).
+3. Carve-out picks are clearly tagged with `exception_carve_out=true`
+   on /audit so the operator can see they're a single-pair allow,
+   not a general strategy promotion.
+
+Initial registry candidates (one verified, more after B16 forward-only
+audit lands):
+- `(atr_percentile_gate, BTCUSDT, LONG)` — WR 84% Wlb 65% on n=25.
+
+**Files:**
+
+- `alpha_engine/pair_exceptions.py` (new).
+- `audit_trail/quality_gates.py` — consult registry before filter
+  decision.
+- `tools/derive_pair_exceptions.py` (new) — weekly cron that proposes
+  new entries based on pair-track stats.
+
+**Risk:** MEDIUM. Default-OFF; new entries require a code-change PR so
+operator review is enforced.
+
+**Tests:** unit tests on the registry-consultation gate; regression
+test that the BTCUSDT carve-out passes; explicit test that an alt-coin
+pair on the same strategy is NOT carved out.
+
+**Prereqs:** None. Can ship in parallel with B16.
+
+#### B20 — Wire fresh penny_picks feed into JSON_PICK_SOURCES (added 2026-04-30 ~21:00 UTC)
+
+External agent submitted a 7-step micro-action plan
+(`updates/2026-04-30-micro-action-plan-audit-integration.md`) proposing
+wiring "Penny Screener / Reverse-Engineered / Meme" feeds. Empirical
+freshness audit revealed the actual gap:
+
+`findstocks/portfolio2/data/penny_picks_latest.json` — emitted FRESH
+(2-day age) by `.github/workflows/penny-stock-picks.yml` on a daily
+weekday cron at 12:00 UTC. **NOT currently registered in
+JSON_PICK_SOURCES**. This is a clean wiring opportunity (separate from
+the skyrocket detector wired in PR #546 — different penny screener,
+different watchlist, different frequency).
+
+**Files:**
+- `audit_trail/dashboard_generator.py` — add `JSON_PICK_SOURCES.append(("penny_screener", "findstocks/portfolio2/data/penny_picks_latest.json", None))` after the existing `tradingagents` / `skyrocket_detector` entries.
+- `tests/test_penny_picks_wireup.py` — pin the registration + verify schema compatibility with `_extract_picks`.
+
+**Acceptance criteria:** after merge + next dashboard rebuild, picks from `penny_screener` source surface on /audit (modulo whatever quality gates filter them; that's a separate concern).
+
+**Risk:** LOW. Pure additive registration. Mirrors the skyrocket-detector pattern from PR #546.
+
+**Prereqs:** None.
+
+**Tests:** verify the JSON schema (top-level `picks` key or similar) is what `_extract_picks` expects before claiming wireup is complete.
+
+#### B21 — Revive stale reverse-engineered emitters OR formally retire (added 2026-04-30 ~21:00 UTC)
+
+Empirical finding from the new plan's audit: three reverse-engineered
+feeds are **ALREADY** in `JSON_PICK_SOURCES`:
+- `gainer_reverse_engineering` (line 3629) — last updated **2026-03-28**, **32 days stale**
+- `top_gainer_predictor` (line 3837) — same age, 32 days stale
+- `winner_pattern_analysis.json` (used in ML enrichment block) — same
+
+Wiring is not the issue. **The emitter pipelines are dead.** Surfacing
+them harder on /audit without first checking what produced these JSONs
+in March would put 32-day-old picks under a fresh "active" label —
+worse than leaving them dormant.
+
+**Two paths to choose from:**
+
+**Path A — Revive:** Find the emitter cron/script for each, fix what
+broke 32 days ago, restore the daily/hourly cycle. Likely candidates
+for the broken emitter:
+- `alpha_engine/winner_reverse_engineer.py`
+- `alpha_engine/strategy_reverse_engineer.py`
+- `alpha_engine/gainer_predictor_score.py`
+
+The path-A investigation is a `git log --since='2026-03-25' -- alpha_engine/data/gainer_reverse_engineering.json` plus a workflow audit to find what stopped writing.
+
+**Path B — Retire:** Remove the three `JSON_PICK_SOURCES` entries; mark
+the strategies in `BLOCKED_SOURCE_SYSTEMS` per the existing kill-list
+pattern; delete the 32-day-old JSONs from the repo to prevent
+accidental revival; document the decision in `updates/`.
+
+**Decision rule:** if `git log` reveals the emitter was working
+recently and broke for a fixable reason (workflow timeout, deps), go
+Path A. If the emitter was experimental and stopped because the team
+moved on, go Path B.
+
+**Files:** TBD by audit. Either revival of the broken cron OR cleanup
+of dead JSON_PICK_SOURCES entries + dead strategy files.
+
+**Risk:** LOW (cleanup) to MEDIUM (revival — may re-emit toxic picks
+if the strategy was abandoned for a reason).
+
+**Prereqs:** None for the audit step. Path A vs B decision only after
+the audit reveals what broke.
+
+#### B22 — Meme producer: build, defer, or formally retire (added 2026-04-30 ~21:00 UTC)
+
+The new plan's Step 4 (Meme Feed Integration) assumes there's a meme
+scanner already emitting; **there is not**. Empirical check of
+`alpha_engine/data/`, `audit_dashboard/data/`, and
+`copy_trader_intel/data/` finds NO meme-tagged JSON output. The
+`meme_coin` family in PR #548's concept registry is a derivation rule
+(triggers on strategy name containing "meme"), not a producer.
+
+There ARE `meme-scanner-live` and `Meme Coin Scout` strategies in the
+TF classifier mapping (both → SCALP / INTRADAY) — they emit picks via
+the broader scanner pipelines, but no dedicated `meme_picks.json`
+exists. The concept tag IS being applied to those picks today via
+PR #548's `assign_concept_fields()`.
+
+**Net: Meme picks already flow into the active book through the
+existing scanners; they get the `concept_family=meme_coin` tag
+correctly.** No additional wiring is required.
+
+**Three options for the operator:**
+
+1. **Status quo (recommended):** Leave the existing path alone. Meme
+   picks tagged via `assign_concept_fields()` already render correctly
+   on /audit. Concept-aware UI filtering lands in B6 (Cursor Phase 5).
+2. **Dedicated meme producer:** Build a new `alpha_engine/meme_scanner.py`
+   with social-sentiment + on-chain whale signals. **Substantial new
+   scope** — equivalent to a new strategy module with full Wire-Up
+   Rule discipline. NOT recommended without operator-approved spec.
+3. **Retire the meme_coin concept:** If the operator does not want
+   meme picks at all, demote `meme-scanner-live` and `Meme Coin
+   Scout` strategies via `BLOCKED_SOURCE_SYSTEMS` and remove the
+   meme_coin family from `assign_concept_fields()`.
+
+**Decision required from operator before this item moves to ready.**
+
+**Files (option 1, recommended):** None — already covered.
+**Files (option 2):** `alpha_engine/meme_scanner.py` (new), workflow,
+JSON_PICK_SOURCES entry, tests, doc.
+**Files (option 3):** `alpha_engine/scanner.py` (block list addition),
+`audit_trail/dashboard_generator.py` (registry edit).
+
+**Risk:** N/A pending decision. Option 2 is HIGH; option 3 is LOW.
+
+**Prereqs:** Operator decision.
+
+## 6.6. External-agent ownership log (2026-04-30 ~21:10 UTC)
+
+The autonomous loop must check this log before picking up an item.
+Items here are owned by another agent (Cursor, FreeBuff, Codebuff,
+Roocode, etc.) on a separate branch; duplicating their work creates
+merge conflicts and wastes cycles.
+
+### Owned by Cursor (plan: `C:\Users\zerou\.cursor\plans\tradingagents_audit_integration_15719bdf.plan.md`)
+
+Cursor's plan covers the full TradingAgents production wireup with 6
+phases. Their todo `wire-workflow-and-resolver` is **in_progress** as
+of 21:10 UTC. The remaining phases are queued in their plan but should
+be considered "claimed":
+
+- Phase 1: Make emitter production-live (workflow step + push paths +
+  resolver SYSTEM_SOURCES entry).
+- Phase 2: Entry-price snapshot for non-crypto tradingagents picks
+  with missing entry.
+- Phase 3: A/B watchlist variants (core liquid vs cheap/penny sleeve)
+  with strategy tags `tradingagents_consensus_a` /
+  `tradingagents_consensus_b`.
+- Phase 4: Multi-model adjudication (DeepSeek + xAI + Ollama Cloud)
+  with quorum rules per lane (2-of-3 directional agreement on core
+  lane, unanimous on penny lane).
+- Phase 5: Variant-specific quality guardrails (R:R floor,
+  same-hour correlated-entry cap for cheap/penny lane).
+- Phase 6: Per-variant dashboard metrics for promotion decisions.
+
+### Owned by FreeBuff (active branch: `feat/tradingagents-ci-integration-2026-04-30`)
+
+**Updated 2026-04-30 ~21:30 UTC — empirical verification of FreeBuff's
+session output.** FreeBuff's session ran ~16:26 → ~16:37 local; per
+their own session log they completed all 9 todos plus the code-review
+fixes. Empirical state on disk **right now**:
+
+**On disk, in working tree (UNCOMMITTED):**
+- ✅ `alpha_engine/data/tradingagents_watchlist.json` — modified
+  (expanded with FOREX/ETF/BOND/COMMODITY tickers, 40 → ~64).
+- ✅ `alpha_engine/data/tradingagents_watchlist_core.json` — created
+  (A/B core liquid lane).
+- ✅ `alpha_engine/data/tradingagents_watchlist_cheap.json` — created
+  (A/B cheap/penny lane).
+- ✅ `audit_trail/universal_pick_resolver.py` — modified:
+  `SYSTEM_SOURCES` includes `tradingagents`, `tradingagents_core`,
+  `tradingagents_cheap`; `_TRADINGAGENTS_SYSTEMS` set added;
+  `_is_tradingagents_pick()` + `_snapshot_tradingagents_entry()`
+  helpers added; resolution loop dispatches them. **This closes B23.**
+- ✅ `alpha_engine/tradingagents_emitter.py` — modified.
+- ✅ `alpha_engine/non_crypto_policy.py` — modified
+  (`tradingagents_consensus` policy entry added).
+- ✅ `tests/test_universal_pick_resolver.py` — modified (7 new
+  resolver tests; per FreeBuff's log, all pass after fixing test
+  fixtures to include `take_profit_pct` / `stop_loss_pct` fields).
+- ✅ `tests/test_tradingagents_emitter.py` — modified.
+- ✅ `updates/2026-04-30-tradingagents-ci-integration.md` — created.
+- ✅ `alpha_engine/data/tradingagents_picks.json` — present (likely
+  from a smoke-test run by FreeBuff).
+
+**NOT on disk (Cursor Phase 3+ remaining):**
+- A/B emitter support — emitter doesn't yet read the
+  `_core` / `_cheap` watchlists; needs `--watchlist` CLI flag.
+- A/B per-pick strategy attribution — picks should carry
+  `tradingagents_consensus_core` / `tradingagents_consensus_cheap`
+  for clean lane attribution. Currently all use `tradingagents_consensus`.
+- Phase 4 (Multi-model adjudication) — the cross-provider quorum logic
+  isn't started.
+- Phase 5 (Variant-specific guardrails) — not started.
+- Phase 6 (Per-variant dashboard metrics) — not started.
+
+**Status: CODE COMPLETE FOR PHASES 1+2 + A/B SCAFFOLDING (3 partial),
+AWAITING COMMIT + PR.** FreeBuff's session ended without `git add` /
+`git commit` / `git push`. Operator action needed to either commit
+FreeBuff's working-tree changes or have FreeBuff resume to finish the
+PR. Until that happens, none of the work is on origin and the
+autonomous loop CANNOT see it.
+
+**Loop instruction (revised):** the loop should NOT touch any of the
+files in the "On disk" list above (would create merge conflicts with
+FreeBuff's pending PR). The loop SHOULD verify operator commits the
+FreeBuff changes before picking up Cursor Phase 4-6 items.
+
+### Loop instruction
+
+**Do NOT pick up TradingAgents-related items** (B23 below or any new
+item touching `alpha_engine/tradingagents_emitter.py`,
+`alpha_engine/data/tradingagents_*.json`, the emitter's workflow
+wiring, or the resolver's tradingagents source registration) **until
+both Cursor's plan and FreeBuff's branch land or are explicitly
+abandoned.** The loop's first action each iteration should be to
+re-check this log. If neither Cursor nor FreeBuff has progressed in
+the prior 24 hours, the loop may pick up the next-most-urgent
+TradingAgents item with an explicit "taking over from stalled agent
+work" note in the PR body.
+
+### B23 — Wire `tradingagents` into `universal_pick_resolver.SYSTEM_SOURCES` (added 2026-04-30, OWNED BY CURSOR)
+
+Empirical: PR #544 added `tradingagents` to `JSON_PICK_SOURCES` (the
+dashboard's source registry in `audit_trail/dashboard_generator.py`)
+but did NOT add it to `SYSTEM_SOURCES` (the resolver's source registry
+at `audit_trail/universal_pick_resolver.py:52`). The resolver tracks
+pick outcomes (TP_HIT / SL_HIT / TIME_EXIT). Without registration,
+every TradingAgents pick that emits will never have its outcome
+resolved — they'll be permanently OPEN.
+
+**Files (per Cursor's plan):** `audit_trail/universal_pick_resolver.py`
+(append `tradingagents` to `SYSTEM_SOURCES` with the same path as in
+`JSON_PICK_SOURCES`).
+
+**Risk:** LOW. Single-file metadata edit.
+
+**Tests:** `tests/test_universal_pick_resolver_sources.py` — pin that
+both `JSON_PICK_SOURCES` and `SYSTEM_SOURCES` contain `tradingagents`
+so a future refactor can't silently drop one or the other.
+
+**Status:** **OWNED BY CURSOR** — autonomous loop SKIPS. If Cursor's
+plan ships within 48h, this item can be marked ✅ done. If not, the
+loop may take over after the 24h check.
+
+### Updated authoritative queue (rows 8 + 18-23; ordering by risk × prereq-readiness × user priority)
+
+The operator escalated B16 + B17 as the highest-priority items: they
+directly answer the "would I have made money" question and validate
+the public-facing HC button. They jump above the previously-listed
+items.
+
+| Order | ID | Title | Risk | Prereqs | Status |
+|------:|---|---|---|---|---|
+| **8** | **B16** | **Forward-only edge audit + per-strategy capacity report (daily honest readout)** | LOW | B12 ✓ | 🟢 ready (ahead of B12; can run with stale-cache caveat) |
+| **9** | **B17** | **HC button audit + after-cost gating** | MED | B16 ✓ | ⏳ blocked on B16 |
+| 10 | B1 | LONG-TERM TF dropdown alias | LOW | none | 🟢 ready |
+| 11 | B2 | Asset-Class × TF grid panel | LOW | none | 🟢 ready |
+| 12 | B11 | ETF source diversification | LOW | none | 🟢 ready |
+| 13 | B12 | Source-liveness watchdog | LOW | none | 🟢 ready |
+| 14 | B14 | Liquidity / slippage stress test | LOW | none | 🟢 ready |
+| 15 | B15 | Cross-asset correlation monitor | LOW | none | 🟢 ready |
+| 16 | B3 | Freshness empty_lanes ext | LOW | B2 in flight | 🟢 ready (after B2 starts) |
+| 17 | B4 | Cursor Phase 2 concept registry | MED | #548 ✓ | 🟢 ready |
+| 18 | B8 | Kill-switch leak verify | UNK | none | 🟢 ready |
+| 19 | B9 | TradingAgents wire-in (shadow) | LOW | V1 ✓ | ⏳ blocked on V1 |
+| 20 | B10 | UEPS KPI panel | LOW | V1 ✓ + n≥10 closes | ⏳ blocked on accrual |
+| 21 | B7 | CFTC COT live-wire | MED | V7 ✓ | ⏳ blocked on V7 |
+| 22 | B5 | Cursor Phase 3 scoring | HIGH | B4 ✓ + 48h soak | ⏳ blocked on B4 |
+| 23 | B6 | Cursor Phase 5 UI filters | LOW | B4 ✓ | ⏳ blocked on B4 |
+| 24 | B13 | Per-class HMM regime detection | HIGH | B12 ✓ + 7d soak | ⏳ blocked on B12 |
+
+The hourly loop now picks up B16 first. B16 produces the daily honest
+readout the operator wants and emits the per-pick fields B17 needs.
+
+The hourly loop will pick these up in the same top-down walk after the
+existing rows 1-17 settle. The HIGH-risk B13 (per-class HMM) is gated on
+the source-liveness watchdog landing first per the Wire-Up Rule's risk-
+ordering principle.
+
+## 7. When to stop
+
+The loop completes when:
+- Every row in §6 is ✅ or 🛑 (escalated to operator with rationale).
+- OR the operator pauses via `/loop` cancel.
+- OR three consecutive iterations produce no progress (then escalate
+  with a rationale doc and stop).
