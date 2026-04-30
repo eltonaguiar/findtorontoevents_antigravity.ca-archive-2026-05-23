@@ -1,48 +1,52 @@
 {
-  "checked_at": "2026-04-30T22:21:15.004016Z",
+  "checked_at": "2026-04-30T23:14:30.346862+00:00",
   "edge_picks_found": [],
   "data_freshness": {
     "copy_trader_intel/data/okx_picks.json": {
-      "last_modified": "2026-04-30T22:20:30+00:00",
-      "age_minutes": 0,
-      "status": "FRESH"
+      "last_modified": "2026-04-30T23:13:29+00:00",
+      "age_minutes": 1.0,
+      "stale": false
     },
     "copy_trader_intel/data/bybit_picks.json": {
-      "last_modified": "2026-04-30T22:20:30+00:00",
-      "age_minutes": 0,
-      "status": "FRESH"
+      "last_modified": "2026-04-30T23:13:29+00:00",
+      "age_minutes": 1.0,
+      "stale": false
     },
     "copy_trader_intel/data/bitget_picks.json": {
       "last_modified": "2026-04-25T06:31:32+00:00",
-      "age_minutes": 8149,
-      "status": "STALE"
+      "age_minutes": 8203.0,
+      "stale": true
     },
     "copy_trader_intel/data/polymarket_picks.json": {
-      "last_modified": "2026-04-30T22:20:30+00:00",
-      "age_minutes": 0,
-      "status": "FRESH"
+      "last_modified": "2026-04-30T23:13:29+00:00",
+      "age_minutes": 1.0,
+      "stale": false
     },
     "copy_trader_intel/data/highscore_active_picks.json": {
-      "last_modified": "2026-04-30T22:20:30+00:00",
-      "age_minutes": 0,
-      "status": "FRESH"
+      "last_modified": "2026-04-30T23:13:29+00:00",
+      "age_minutes": 1.0,
+      "stale": false
     },
     "alpha_engine/data/polymarket_signals.json": {
-      "last_modified": "2026-04-30T22:20:30+00:00",
-      "age_minutes": 0,
-      "status": "FRESH"
+      "last_modified": "2026-04-30T23:13:28+00:00",
+      "age_minutes": 1.0,
+      "stale": false
     },
     "alpha_engine/data/kalshi_signals.json": {
-      "last_modified": "2026-04-30T22:20:30+00:00",
-      "age_minutes": 0,
-      "status": "FRESH"
+      "last_modified": "2026-04-30T23:13:28+00:00",
+      "age_minutes": 1.0,
+      "stale": false
     },
     "alpha_engine/data/prediction_market_whales.json": {
-      "last_modified": "2026-04-30T22:20:30+00:00",
-      "age_minutes": 0,
-      "status": "FRESH"
+      "last_modified": "2026-04-30T23:13:28+00:00",
+      "age_minutes": 1.0,
+      "stale": false
     }
   },
-  "stale_files": 1,
-  "recommendation": "WAIT"
+  "recommendation": "WAIT",
+  "notes": [
+    "0 active picks match Tier A (fear_greed+LONG+{LTC,BNB,XRP,DOT,TRX,LINK}) or Tier B (claude_gainer_st LONG / dna_winner SHORT).",
+    "All 23 active picks are blocked: conf>=0.90, battleground, tsmom_strategy, alpha_engine LONG, polymarket_signals, aggregated_picks, or non-edge sources.",
+    "bitget_picks.json is 5+ days stale \u2014 pipeline issue."
+  ]
 }
