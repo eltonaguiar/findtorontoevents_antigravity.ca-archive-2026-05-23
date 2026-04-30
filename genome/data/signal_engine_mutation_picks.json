@@ -1,20 +1,52 @@
 {
   "metadata": {
-    "timestamp": "2026-04-30T04:37:36.728682+00:00",
+    "timestamp": "2026-04-30T07:12:23.696246+00:00",
     "total_mutations": 4,
-    "total_picks": 0,
-    "mutations_triggered": 0,
-    "mutations_silent": 4,
+    "total_picks": 1,
+    "mutations_triggered": 1,
+    "mutations_silent": 3,
     "symbols_scanned": 15,
     "interval": "1h",
     "system": "dna_signal_engine_mutations"
   },
-  "picks": [],
-  "mutations_triggered": [],
+  "picks": [
+    {
+      "strategy": "signal_engine_momentum_mut",
+      "symbol": "APTUSDT",
+      "signal_type": "BUY",
+      "entry_price": 1.003,
+      "take_profit": 1.0332,
+      "stop_loss": 0.981209,
+      "confidence": 0.688,
+      "risk_reward": 1.38,
+      "reason": "Signal engine momentum-only: MACD>0, EMA9>21, RSI=53.8, mom3d=+0.5%, mom7d=+0.3% \u2014 pure trend follow",
+      "timestamp": "2026-04-30T07:12:23.684043+00:00",
+      "category": "crypto",
+      "source_system": "genome",
+      "trust_tier": "SANDBOX",
+      "trust_weight": 0.3,
+      "parent_system": "crypto_signal_engine",
+      "mutation_type": "aggressive",
+      "momentum_score": 0.33,
+      "rsi_14": 53.8,
+      "macd_hist": 0.00052887,
+      "ema_cross": 1,
+      "momentum_3d": 0.005,
+      "momentum_7d": 0.003,
+      "timeframe": "1h"
+    }
+  ],
+  "mutations_triggered": [
+    {
+      "strategy": "signal_engine_momentum_mut",
+      "parent": "crypto_signal_engine",
+      "mutation": "aggressive",
+      "picks": 1
+    }
+  ],
   "mutations_silent": [
     "signal_engine_relaxed_mut",
     "signal_engine_wide_net_mut",
-    "signal_engine_no_premium_mut",
-    "signal_engine_momentum_mut"
+    "signal_engine_no_premium_mut"
   ]
 }
