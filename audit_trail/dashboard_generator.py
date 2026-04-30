@@ -5370,6 +5370,17 @@ def _build_recent_closed_picks(
     ordered = sorted(
         resolved_closed or [], key=lambda x: x.get("timestamp", ""), reverse=True
     )
+    # Strip banned-source and banned-tier rows before reservation/cap logic so
+    # they never pollute class-level PF/WR/MaxDD metrics in the dashboard.
+    ordered = [
+        pick
+        for pick in ordered
+        if str(get_tier(str(pick.get("source_system") or "")) or "").upper() != "BANNED"
+        and str(
+            pick.get("trust_tier") or pick.get("at_issue_trust_tier") or ""
+        ).upper()
+        not in _HARD_BLOCKED_TRUST_TIERS
+    ]
     if len(ordered) <= max_picks:
         return ordered
 
