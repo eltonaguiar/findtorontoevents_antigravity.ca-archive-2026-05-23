@@ -19,22 +19,31 @@
       "avg_pnl": 0.0342
     },
     "cta_cross_asset_tsmom": {
-      "boost": 0.1,
-      "reason": "60% WR over last 10 trades",
-      "total_trades": 33,
-      "wr_last10": 0.6,
-      "wr_last20": 0.55,
-      "profit_factor": 0.72,
-      "avg_pnl": 0.0002
+      "boost": 0.15,
+      "reason": "70% WR over last 10 trades",
+      "total_trades": 39,
+      "wr_last10": 0.7,
+      "wr_last20": 0.6,
+      "profit_factor": 0.82,
+      "avg_pnl": 0.0004
     },
-    "ig_contrarian_sentiment": {
+    "myfxbook_retail_contrarian": {
       "boost": -0.15,
       "reason": "0% WR over last 10 trades",
-      "total_trades": 15,
+      "total_trades": 10,
       "wr_last10": 0.0,
-      "wr_last20": 0.0667,
-      "profit_factor": 0.52,
-      "avg_pnl": -0.0018
+      "wr_last20": 0.0,
+      "profit_factor": 0.0,
+      "avg_pnl": -0.009
+    },
+    "ig_contrarian_sentiment": {
+      "boost": -0.1,
+      "reason": "30% WR over last 10 trades",
+      "total_trades": 21,
+      "wr_last10": 0.3,
+      "wr_last20": 0.15,
+      "profit_factor": 0.21,
+      "avg_pnl": -0.0013
     },
     "macd_crossover": {
       "boost": 0.15,
@@ -54,14 +63,14 @@
       "profit_factor": 0.0,
       "avg_pnl": -0.0044
     },
-    "stocks_rsi2_pullback": {
-      "boost": -0.05,
-      "reason": "50% WR but PF=0.96 < 1.0, avg_pnl=-0.00% (losing money despite wins)",
-      "total_trades": 18,
-      "wr_last10": 0.5,
-      "wr_last20": 0.3889,
-      "profit_factor": 0.96,
-      "avg_pnl": -0.0007
+    "futures_momentum": {
+      "boost": -0.15,
+      "reason": "0% WR over last 10 trades",
+      "total_trades": 17,
+      "wr_last10": 0.0,
+      "wr_last20": 0.0,
+      "profit_factor": 0.0,
+      "avg_pnl": -0.03
     },
     "ml_enhanced_BNBUSDT_15m_B_lightgbm": {
       "boost": 0.15,
@@ -318,6 +327,10 @@
       }
     },
     "futures_momentum": {
+      "SI=F": {
+        "boost": -0.1,
+        "reason": "0% WR (6 trades)"
+      },
       "ZW=F": {
         "boost": -0.1,
         "reason": "0% WR (7 trades)"
@@ -327,10 +340,6 @@
       "AMD": {
         "boost": -0.1,
         "reason": "0% WR (9 trades)"
-      },
-      "RIOT": {
-        "boost": 0.08,
-        "reason": "83% WR (6 trades)"
       }
     },
     "ml_enhanced_BNBUSDT_15m_B_lightgbm": {
@@ -443,10 +452,10 @@
     }
   },
   "meta": {
-    "total_closed_analyzed": 768,
-    "strategies_analyzed": 150,
+    "total_closed_analyzed": 800,
+    "strategies_analyzed": 152,
     "strategies_boosted": 19,
-    "strategies_penalized": 12
+    "strategies_penalized": 13
   },
-  "last_updated": "2026-04-29T12:55:44.703739+00:00"
+  "last_updated": "2026-04-30T01:12:46.727157+00:00"
 }
