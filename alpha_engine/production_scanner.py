@@ -1236,6 +1236,11 @@ def close_stale_picks(picks: list[dict]) -> tuple[list[dict], list[dict]]:
                     entry_dt = datetime.strptime(entry_date_str, "%Y-%m-%d").replace(
                         tzinfo=timezone.utc
                     )
+                # Guarantee tz-aware: naive ISO strings (no offset) would otherwise
+                # break ``now - entry_dt`` below ("can't subtract offset-naive and
+                # offset-aware datetimes").
+                if entry_dt is not None and entry_dt.tzinfo is None:
+                    entry_dt = entry_dt.replace(tzinfo=timezone.utc)
             except Exception:
                 pass
 
