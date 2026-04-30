@@ -3898,6 +3898,21 @@ JSON_PICK_SOURCES.append((
     None,  # closed picks not yet emitted; outcomes settle via universal resolver
 ))
 
+# Penny skyrocket detector (alpha_engine/strategies/skyrocket_detector.py).
+# Wired by .github/workflows/penny-skyrocket-runner.yml on a daily cron.
+# Output schema: { generated_at, strategy, count, picks: [...] } — the
+# reader's _extract_picks() already recognizes the `picks` key. Picks emit
+# under source_system="skyrocket_detector", strategy="skyrocket_detector",
+# asset_class=EQUITY, category="penny", max_hold_days=5 (→ SWING via the
+# timeframe classifier). Concept tag for the audit_concepts integration
+# (Cursor's plan): concept_family="penny_stock" can be derived from
+# category="penny" downstream when the taxonomy helper lands.
+JSON_PICK_SOURCES.append((
+    "skyrocket_detector",
+    "alpha_engine/data/skyrocket_picks.json",
+    None,  # closed-pick outcomes settle via universal resolver
+))
+
 PORTFOLIO_SOURCES = [
     ("paper_trading", "paper_trading/data/portfolios.json"),
     ("kimi_algorithms", "KIMI_RISEOFTHECLAW/data/portfolio_state.json"),
