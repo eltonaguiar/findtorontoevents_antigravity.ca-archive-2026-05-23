@@ -67,3 +67,26 @@ def test_workflow_advertises_correct_strategy_count(workflow_text: str) -> None:
         f"Expected {needle!r} in bond-agent.yml; the registry has "
         f"{expected} strategies but the workflow advertises a different count."
     )
+
+
+def test_bond_credit_spread_env_flag_is_set(workflow_text: str) -> None:
+    """Regression guard for the 2026-04-30 wire-up.
+
+    ``alpha_engine/bond_strategies.py:462`` gates
+    ``bond_credit_spread_mean_reversion`` on ``BOND_ENABLE_CREDIT_SPREAD``
+    (default OFF). Before this fix the env var only appeared inside a
+    docstring / perf_note in the workflow — never in an ``env:`` block —
+    so the strategy was imported, iterated, and silently returned ``[]``
+    on every run. Empirically: 0 ``bond_credit_spread_mean_reversion``
+    rows in ``audit_dashboard/data/dashboard_data.json`` for ~2 weeks
+    after the strategy code merged.
+
+    This pins the env-flag presence so a future YAML refactor can't
+    silently drop it again.
+    """
+    assert "BOND_ENABLE_CREDIT_SPREAD: '1'" in workflow_text or \
+           'BOND_ENABLE_CREDIT_SPREAD: "1"' in workflow_text, (
+        "BOND_ENABLE_CREDIT_SPREAD must be set to '1' in bond-agent.yml's "
+        "env block so bond_credit_spread_mean_reversion's gate can pass. "
+        "If you intentionally disabled it, update updates/ and this test."
+    )
