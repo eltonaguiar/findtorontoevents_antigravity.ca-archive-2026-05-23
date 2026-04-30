@@ -441,3 +441,63 @@ A 9th reviewer stream landed: **GitHub Copilot Cloud session** (Claude Sonnet 4.
 
 ### Net delta: 2 new close-recommendations posted; #461 HOLD reinforced; #528 disagreement formally captured.
 
+---
+
+## Next-PR Backlog — Items Ready For Conversion (Stream #10, GitHub Copilot Cloud, 2026-04-30)
+
+A 10th reviewer pass searched for items that have implementation docs / branches / explicit "next PR" callouts but **no current open PR**. Results below; verified each via direct file/grep checks.
+
+### Already verified (code or script EXISTS, just needs PR)
+
+| # | Item | Priority | Effort | Verified |
+|---|---|---|---|---|
+| **1** | **vol_target.apply_to_pick → smart_picks_engine wire-up (Step 2 of #527)** | **P0** | ~0.5h | ✅ Module at `alpha_engine/risk/vol_target.py:61` (`apply_to_pick`); grep confirms ZERO wiring in `smart_picks_engine.py` |
+| **2** | **Historical re-resolve of ~1,860 non-crypto picks (post #463)** | **P0** | ~1h | ✅ Script at `tools/re_resolve_historical_v2.py` (12.6KB, executable) — dry-run-default per design |
+
+**⚠ Caveat on Item #1:** wiring `apply_to_pick()` as-is would make `CRYPTO_VOL_TARGET_ENABLED=1` functional, but the qwen3.5 audit (this plan §"Critical Findings This Round") flagged that the description claims "5-stream consensus" while the code uses `realized_vol_pct` only. Two options:
+- (a) Wire as-is + leave default-off (operator-only flip) — gives the env-flag a real effect for cautious shadow testing
+- (b) Add consensus weighting BEFORE wiring — closes the description/code mismatch
+- Recommend (a) since the existing flag is already documented, AND defer (b) to a follow-up PR with explicit consensus-wiring scope
+
+**Item #2 is zero-risk** (dry-run-only); recommend opening immediately.
+
+### High priority — designed but no code yet
+
+| # | Item | Priority | Effort | Source |
+|---|---|---|---|---|
+| 3 | Source-liveness watchdog (`tools/source_emission_audit.py`) | High | ~2h | `reports/silent_failure_investigation_2026_04_29.md` Fix 4 — measure source-file mtime + row count to prevent dashboard-layer-only false SEV-1s |
+| 4 | macd_crossover LONG direction gate | High | ~1h | `reports/what_if_analysis.md` §1 — LONG WR 19.6% vs SHORT 46.2%; n≥30 per direction |
+| 5 | quan_engine_scalp symbol allowlist (TRX + BTC only) | High | ~0.5h | `reports/what_if_analysis.md` §3 — TRX 50.8% / BTC 39.5%; KAS/HYPE/TAO sub-30%; verify quan_engine_scalp isn't already killed before scoping |
+| 6 | st_rsi_momentum_confluence OP symbol block | High | ~0.5h | `reports/what_if_analysis.md` §4 — OP 17.9% WR / -56.57% PnL vs ARB 97.4% / AVAX 79.3% |
+
+### Medium priority — deferred from prior PRs
+
+| # | Item | Priority | Effort | Source |
+|---|---|---|---|---|
+| 7 | kimi_riseoftheclaw → crypto score-floor exempt sources | Med | ~0.5h | `reports/2026-04-27-whatif-4day-asset-class-hc-lessons.md` — PR #446 added NC-side exemptions; crypto-side missing |
+| 8 | luxalgo_confluence SHORT-only gate on SOL/BTC | Med | ~1h | `reports/what_if_analysis.md` §2 — LONG WR 32.3% vs SHORT 43.5%; refinement to PR #523 unblock |
+| 9 | Alphalens factor IC integration | Med | ~3h | `reports/hedge_fund_integration_2026_04_28.md` — explicitly deferred from PR #466; would answer whether any factor has real IC vs forward returns (elite_score r=-0.001 is known) |
+| 10 | Monthly `strategy_killer.py` GHA cron | Low | ~0.5h | PR #528 investigation items — automates the kill cycle so `last_kill_run` stays within 21d window |
+
+### Action sequence for next session
+
+1. **First PR:** Item #2 (historical re-resolve dry-run) — zero-risk, surfaces real correction magnitude on FOREX/COMMODITY noise share
+2. **Second PR:** Item #1 with default-off wiring + explicit "consensus weighting in follow-up" note (or defer until consensus is wired)
+3. **Batch PR (small commits):** Items #4, #5, #6 — all touch `audit_trail/quality_gates.py` directional/symbol gates with clear data backing; can ship as one cohesive blocklist PR
+4. **Batch PR:** Item #7 — small, 1-line addition
+5. **Standalone PRs:** Items #3, #8, #9, #10 — distinct scopes
+
+Total scope of backlog: ~9.5 hours of engineering across 10 items, 2 of which already have shippable code.
+
+### Cross-check: items NOT on this backlog because already merged
+
+- Outcome resolver v2 → PR #463 (merged)
+- Goldmine kill → PR #514 + #487 (merged)
+- rapid_fire × rsi_bounce → PR #516 (merged)
+- rapid_fire × macd_rsi_confluence → PR #509 (merged)
+- claude_gainer_st dashboard fix → PR #510 (merged)
+- PEAD bootstrap → PR #499 (merged)
+- Hedge fund integration (QuantStats + PyPortfolioOpt) → PR #466 (merged)
+
+Total reviewer streams synthesized: **10**.
+
