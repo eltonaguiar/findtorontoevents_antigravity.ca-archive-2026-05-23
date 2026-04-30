@@ -501,3 +501,53 @@ Total scope of backlog: ~9.5 hours of engineering across 10 items, 2 of which al
 
 Total reviewer streams synthesized: **10**.
 
+---
+
+## Backlog Verification Results (2026-04-30 ship pass)
+
+The orchestrator attempted to ship items #1, #2, #4, #5, #6, #8, #10. Direct verification against the codebase + live data revealed **5 of 10 items are moot** in their stated form. Items #1, #2 verified and **shipped**.
+
+### Shipped
+
+| # | Item | PR | Notes |
+|---|---|---|---|
+| 2 | Historical re-resolve dry-run | **PR #532** | 73 picks (NOT ~1,860 as design claimed); 10 status flips (13.7%); largest flip EURUSD `LOST(-0.9%)` → `WON(+2.3%)` |
+| 1 | vol_target wire-up Step 2 | **PR #533** | Module wired into `smart_picks_engine` with default-off env flag; 6/6 tests; **qwen3.5 caveat (consensus-wiring gap) preserved** in PR body |
+
+### Items found MOOT or stale
+
+| # | Item | Verification | Status |
+|---|---|---|---|
+| 4 | macd_crossover LONG direction gate | `quality_gates.py:724` lists `"macd_crossover"` in `PERMANENTLY_KILLED_STRATEGIES` — already wholesale-killed | **REDUNDANT** |
+| 5 | quan_engine_scalp TRX/BTC allowlist | `quality_gates.py:786` lists `"quan_engine_scalp"` in `PERMANENTLY_KILLED_STRATEGIES` (25% WR, 1793 trades, -352.88% PnL); KASUSDT separately on poison-symbol blocklist at line 988 | **REDUNDANT** |
+| 6 | st_rsi_momentum_confluence OP block | `quality_gates.py:799` lists `"st_rsi_momentum_confluence"` in `PERMANENTLY_KILLED_STRATEGIES` ("WORST in entire system: 10% WR LONG, -296.5% PnL!") | **REDUNDANT** |
+| 8 | luxalgo_confluence SHORT-only on SOL/BTC | Live `recent_closed` shows: LONG n=95 WR=45.3% sum_pnl=+20.97%; SHORT n=102 WR=52.0% sum_pnl=+42.33%. **Both directions PROFITABLE** — what_if's "LONG WR 32.3%" claim is stale | **STALE — DO NOT SHIP** |
+| 10 | Monthly strategy_killer.py GHA cron | `tools/strategy_killer.py` does NOT exist | **NO PREREQUISITE** |
+
+### Pattern observation
+
+Stream #10's backlog had several claims that don't hold against current codebase:
+- "~1,860 historical picks" (Item #2) → actual scope 73, **25× off**
+- 3 strategies recommended for surgical gating (Items #4, #5, #6) are already wholesale-killed
+- 1 strategy (Item #8) was active but its claimed bad-direction has since recovered to profitability
+- 1 referenced script (Item #10) doesn't exist at the cited path
+
+**Next-session implication:** treat all backlog items as "candidates needing verification" rather than ready-to-ship. Verify against current codebase + live data BEFORE opening any of items #3, #7, #9.
+
+### Genuinely-actionable remaining items
+
+| # | Item | Status |
+|---|---|---|
+| 3 | Source-liveness watchdog (`tools/source_emission_audit.py`) | NEW CODE — no existing artifact; design exists in `silent_failure_investigation_2026_04_29.md` Fix 4 |
+| 7 | kimi_riseoftheclaw → crypto score-floor exempt | Need to verify NC-side exemption pattern (PR #446 / `_NC_SCORE_EXEMPT_SOURCES`) is genuinely missing on crypto side AND that kimi crypto picks are actually being filtered today |
+| 9 | Alphalens factor IC integration | Larger scope (~3h); would answer whether any factor has real IC vs forward returns (elite_score r=-0.001 known) |
+
+### Operator-decision: items #4, #5, #6 alternative path
+
+Each of these strategies is currently wholesale-killed. The what_if recommendations were SURGICAL gates that would capture residual edge:
+
+- **Path A (current state):** keep wholesale kill. Simple. Misses any surgical-edge residual.
+- **Path B (un-kill + surgical gate):** remove from `PERMANENTLY_KILLED_STRATEGIES`, add the gate from this backlog. Captures residual edge. Higher operational risk.
+
+Recommend Path A unless the residual edge is quantified against current cohorts (the what_if data is stale).
+
