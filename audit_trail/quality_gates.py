@@ -896,6 +896,30 @@ ETF_BLACKLIST = frozenset({
     "GLD",  # Gold ETF: n=11 WR 36.4% sum -6.23%
 })
 
+# ─────────────────────────────────────────────────────────────────────
+# COMMODITY sub-class blacklist (Phase 2-D panel verdict 2026-04-29)
+# ─────────────────────────────────────────────────────────────────────
+# Per Phase 2-D COMMODITY panel:
+#   - COMMODITY 7/7 BELOW Tier 3 all windows
+#   - Sub-class verified locally vs recent_closed:
+#       HG=F (copper) n=168 WR 47.0% sum +6.64% KEEP
+#       PL=F (platinum) n=138 WR 44.9% sum +5.15% KEEP
+#       GC=F (gold) n=91 WR 39.6% sum -0.52% KILL (safety)
+#       SI=F (silver) n=181 WR 44.2% sum -4.47% KILL
+#       CL=F (crude) n=6 WR 16.7% sum -5.25% KILL
+#       CT=F (cotton) n=12 WR 8.3% sum -8.41% KILL
+#       KC=F (coffee) n=12 WR 8.3% sum -6.02% KILL
+# Net: COMMODITY universe restricted to HG=F + PL=F.
+# Default-on. Rollback: COMMODITY_SUBCLASS_KILL_DISABLED=1
+COMMODITY_BLACKLIST = frozenset({
+    # Energy
+    "CL=F", "BZ=F", "HO=F", "RB=F", "NG=F",
+    # Agro
+    "ZC=F", "ZS=F", "ZW=F", "LE=F", "HE=F", "KC=F", "CT=F",
+    # Silver + Gold
+    "SI=F", "GC=F",
+})
+
 # Asset-class-level blocks — temporarily disable entire classes with systemic issues
 # FUTURES: score penalty (not an active-list hard ban) per kilo-audit-agent + bus (2026-04-04):
 #   - Closed book showed 0% WR / heavy loss on Connors/hyperopt lane (sample n small)
@@ -3922,6 +3946,21 @@ def passes_active_gate(pick: Dict[str, Any]) -> bool:
         )
         return False
 
+    # ── COMMODITY sub-class blacklist (Phase 2-D 2026-04-29) ──
+    # See COMMODITY_BLACKLIST docstring above. Default-on; rollback flag
+    # COMMODITY_SUBCLASS_KILL_DISABLED=1 restores legacy permissive behavior.
+    _commodity_ac = str(pick.get("asset_class", "") or "").upper().strip()
+    if (
+        _commodity_ac in ("COMMODITY", "COMMODITIES")
+        and symbol.upper() in COMMODITY_BLACKLIST
+        and os.environ.get("COMMODITY_SUBCLASS_KILL_DISABLED", "0") != "1"
+    ):
+        logger.debug(
+            "Pick rejected: commodity_subclass_killed (%s) — Phase 2-D 7/7 panel",
+            symbol,
+        )
+        return False
+
     # ── wf_verdict=FAILING hard block (2026-04-28) ──
     # Per Copilot deep-dive (copilot/deep-dive-subagents-bad-classes branch) +
     # GitHub Cloud agent independent confirmation: walk-forward validator's
@@ -4597,6 +4636,20 @@ def passes_smart_gate(pick: Dict[str, Any]) -> bool:
         logger.debug(
             "Smart gate: etf_iwm_gld_killed (%s) — Phase 2-E 6/6 panel",
             _etf_smart_sym,
+        )
+        return False
+
+    # ── COMMODITY sub-class blacklist — defense-in-depth (Phase 2-D, 2026-04-29) ──
+    _comm_smart_sym = str(pick.get("symbol", "") or "").upper().strip()
+    _comm_smart_ac = str(pick.get("asset_class", "") or "").upper().strip()
+    if (
+        _comm_smart_ac in ("COMMODITY", "COMMODITIES")
+        and _comm_smart_sym in COMMODITY_BLACKLIST
+        and os.environ.get("COMMODITY_SUBCLASS_KILL_DISABLED", "0") != "1"
+    ):
+        logger.debug(
+            "Smart gate: commodity_subclass_killed (%s) — Phase 2-D 7/7 panel",
+            _comm_smart_sym,
         )
         return False
 
