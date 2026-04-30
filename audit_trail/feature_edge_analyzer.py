@@ -82,6 +82,13 @@ CATEGORICAL_FEATURES: List[str] = [
     "asset_class",
 ]
 
+# 2026-04-27 (security review): SQL identifiers must be whitelisted before
+# being interpolated into f-string queries. Set of all column names this
+# module is permitted to scan, computed once at import time.
+_ALLOWED_FEATURE_COLUMNS: frozenset = frozenset(
+    {entry[0] for entry in NUMERIC_FEATURES} | set(CATEGORICAL_FEATURES)
+)
+
 
 def _bucket_label(low: float, high: Optional[float], prefix: str) -> str:
     if high is None:
@@ -113,6 +120,12 @@ def analyze_numeric_feature(
     computed_at: str = "",
 ) -> List[Dict[str, Any]]:
     """Bucket a numeric feature and compute win rate per bucket."""
+    # 2026-04-27 (security review): whitelist `col` against the known feature
+    # set before f-string interpolation. `asset_class`/`direction` are
+    # bound as parameters below. See docs/CODE_REVIEW_2026_04_27.md (audit-C1).
+    if col not in _ALLOWED_FEATURE_COLUMNS:
+        logger.warning("analyze_numeric_feature: rejected non-whitelist column %r", col)
+        return []
     results = []
     n_edges = len(edges)
     for i in range(n_edges - 1):
@@ -120,18 +133,23 @@ def analyze_numeric_feature(
         high = edges[i + 1]
         label = _bucket_label(low, high, label_prefix)
 
-        # Build SQL
+        # Build SQL. `col` is whitelisted above so identifier-interpolation
+        # is safe; numeric edges are floats; user-controllable string values
+        # (asset_class, direction) are bound as positional parameters.
+        params: List[Any] = []
         conditions = [
             f"rp.{col} IS NOT NULL",
-            f"rp.{col} >= {low}",
-            f"rp.{col} < {high}",
+            f"rp.{col} >= {float(low)}",
+            f"rp.{col} < {float(high)}",
             "rp.status IN ('WIN', 'LOSS', 'CLOSED', 'TP', 'SL')",
             "rp.pnl_pct IS NOT NULL",
         ]
         if asset_class != "ALL":
-            conditions.append(f"rp.asset_class = '{asset_class}'")
+            conditions.append("rp.asset_class = ?")
+            params.append(asset_class)
         if direction != "ALL":
-            conditions.append(f"rp.direction = '{direction}'")
+            conditions.append("rp.direction = ?")
+            params.append(direction)
 
         where = " AND ".join(conditions)
         sql = f"""
@@ -143,7 +161,7 @@ def analyze_numeric_feature(
         """
         try:
             cur = conn.cursor()
-            cur.execute(sql)
+            cur.execute(sql, params)
             row = cur.fetchone()
         except sqlite3.Error as exc:
             logger.debug("analyze_numeric_feature %s skip: %s", col, exc)
@@ -182,6 +200,11 @@ def analyze_categorical_feature(
     computed_at: str = "",
 ) -> List[Dict[str, Any]]:
     """Group by a categorical column and compute win rate per value."""
+    # 2026-04-27 (security review): whitelist `col` before f-string
+    # interpolation as a SQL identifier.
+    if col not in _ALLOWED_FEATURE_COLUMNS:
+        logger.warning("analyze_categorical_feature: rejected non-whitelist column %r", col)
+        return []
     try:
         cur = conn.cursor()
         sql = f"""
