@@ -525,6 +525,120 @@ pair on the same strategy is NOT carved out.
 
 **Prereqs:** None. Can ship in parallel with B16.
 
+#### B20 — Wire fresh penny_picks feed into JSON_PICK_SOURCES (added 2026-04-30 ~21:00 UTC)
+
+External agent submitted a 7-step micro-action plan
+(`updates/2026-04-30-micro-action-plan-audit-integration.md`) proposing
+wiring "Penny Screener / Reverse-Engineered / Meme" feeds. Empirical
+freshness audit revealed the actual gap:
+
+`findstocks/portfolio2/data/penny_picks_latest.json` — emitted FRESH
+(2-day age) by `.github/workflows/penny-stock-picks.yml` on a daily
+weekday cron at 12:00 UTC. **NOT currently registered in
+JSON_PICK_SOURCES**. This is a clean wiring opportunity (separate from
+the skyrocket detector wired in PR #546 — different penny screener,
+different watchlist, different frequency).
+
+**Files:**
+- `audit_trail/dashboard_generator.py` — add `JSON_PICK_SOURCES.append(("penny_screener", "findstocks/portfolio2/data/penny_picks_latest.json", None))` after the existing `tradingagents` / `skyrocket_detector` entries.
+- `tests/test_penny_picks_wireup.py` — pin the registration + verify schema compatibility with `_extract_picks`.
+
+**Acceptance criteria:** after merge + next dashboard rebuild, picks from `penny_screener` source surface on /audit (modulo whatever quality gates filter them; that's a separate concern).
+
+**Risk:** LOW. Pure additive registration. Mirrors the skyrocket-detector pattern from PR #546.
+
+**Prereqs:** None.
+
+**Tests:** verify the JSON schema (top-level `picks` key or similar) is what `_extract_picks` expects before claiming wireup is complete.
+
+#### B21 — Revive stale reverse-engineered emitters OR formally retire (added 2026-04-30 ~21:00 UTC)
+
+Empirical finding from the new plan's audit: three reverse-engineered
+feeds are **ALREADY** in `JSON_PICK_SOURCES`:
+- `gainer_reverse_engineering` (line 3629) — last updated **2026-03-28**, **32 days stale**
+- `top_gainer_predictor` (line 3837) — same age, 32 days stale
+- `winner_pattern_analysis.json` (used in ML enrichment block) — same
+
+Wiring is not the issue. **The emitter pipelines are dead.** Surfacing
+them harder on /audit without first checking what produced these JSONs
+in March would put 32-day-old picks under a fresh "active" label —
+worse than leaving them dormant.
+
+**Two paths to choose from:**
+
+**Path A — Revive:** Find the emitter cron/script for each, fix what
+broke 32 days ago, restore the daily/hourly cycle. Likely candidates
+for the broken emitter:
+- `alpha_engine/winner_reverse_engineer.py`
+- `alpha_engine/strategy_reverse_engineer.py`
+- `alpha_engine/gainer_predictor_score.py`
+
+The path-A investigation is a `git log --since='2026-03-25' -- alpha_engine/data/gainer_reverse_engineering.json` plus a workflow audit to find what stopped writing.
+
+**Path B — Retire:** Remove the three `JSON_PICK_SOURCES` entries; mark
+the strategies in `BLOCKED_SOURCE_SYSTEMS` per the existing kill-list
+pattern; delete the 32-day-old JSONs from the repo to prevent
+accidental revival; document the decision in `updates/`.
+
+**Decision rule:** if `git log` reveals the emitter was working
+recently and broke for a fixable reason (workflow timeout, deps), go
+Path A. If the emitter was experimental and stopped because the team
+moved on, go Path B.
+
+**Files:** TBD by audit. Either revival of the broken cron OR cleanup
+of dead JSON_PICK_SOURCES entries + dead strategy files.
+
+**Risk:** LOW (cleanup) to MEDIUM (revival — may re-emit toxic picks
+if the strategy was abandoned for a reason).
+
+**Prereqs:** None for the audit step. Path A vs B decision only after
+the audit reveals what broke.
+
+#### B22 — Meme producer: build, defer, or formally retire (added 2026-04-30 ~21:00 UTC)
+
+The new plan's Step 4 (Meme Feed Integration) assumes there's a meme
+scanner already emitting; **there is not**. Empirical check of
+`alpha_engine/data/`, `audit_dashboard/data/`, and
+`copy_trader_intel/data/` finds NO meme-tagged JSON output. The
+`meme_coin` family in PR #548's concept registry is a derivation rule
+(triggers on strategy name containing "meme"), not a producer.
+
+There ARE `meme-scanner-live` and `Meme Coin Scout` strategies in the
+TF classifier mapping (both → SCALP / INTRADAY) — they emit picks via
+the broader scanner pipelines, but no dedicated `meme_picks.json`
+exists. The concept tag IS being applied to those picks today via
+PR #548's `assign_concept_fields()`.
+
+**Net: Meme picks already flow into the active book through the
+existing scanners; they get the `concept_family=meme_coin` tag
+correctly.** No additional wiring is required.
+
+**Three options for the operator:**
+
+1. **Status quo (recommended):** Leave the existing path alone. Meme
+   picks tagged via `assign_concept_fields()` already render correctly
+   on /audit. Concept-aware UI filtering lands in B6 (Cursor Phase 5).
+2. **Dedicated meme producer:** Build a new `alpha_engine/meme_scanner.py`
+   with social-sentiment + on-chain whale signals. **Substantial new
+   scope** — equivalent to a new strategy module with full Wire-Up
+   Rule discipline. NOT recommended without operator-approved spec.
+3. **Retire the meme_coin concept:** If the operator does not want
+   meme picks at all, demote `meme-scanner-live` and `Meme Coin
+   Scout` strategies via `BLOCKED_SOURCE_SYSTEMS` and remove the
+   meme_coin family from `assign_concept_fields()`.
+
+**Decision required from operator before this item moves to ready.**
+
+**Files (option 1, recommended):** None — already covered.
+**Files (option 2):** `alpha_engine/meme_scanner.py` (new), workflow,
+JSON_PICK_SOURCES entry, tests, doc.
+**Files (option 3):** `alpha_engine/scanner.py` (block list addition),
+`audit_trail/dashboard_generator.py` (registry edit).
+
+**Risk:** N/A pending decision. Option 2 is HIGH; option 3 is LOW.
+
+**Prereqs:** Operator decision.
+
 ### Updated authoritative queue (rows 8 + 18-23; ordering by risk × prereq-readiness × user priority)
 
 The operator escalated B16 + B17 as the highest-priority items: they
