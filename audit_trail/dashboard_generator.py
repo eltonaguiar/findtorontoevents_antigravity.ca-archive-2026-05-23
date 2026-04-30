@@ -3886,6 +3886,18 @@ if os.environ.get("AUDIT_LOAD_ORPHAN_EMITTERS", "1") == "1":
     for _sys, _act, _cls, _ac in ORPHAN_EMITTER_SOURCES:
         JSON_PICK_SOURCES.append((_sys, _act, _cls))
 
+# TradingAgents-style consensus emitter (alpha_engine.tradingagents_emitter).
+# The emitter is opt-in (TRADINGAGENTS_EMITTER_ENABLED=1) and writes only when
+# enabled; an empty / missing JSON file is a no-op for the loader. Registering
+# the source unconditionally lets picks surface on /audit the moment the cron
+# runs without a separate dashboard-side flag flip. The schema
+# `active_picks: [...]` matches the existing `_safe_json` reader contract.
+JSON_PICK_SOURCES.append((
+    "tradingagents",
+    "alpha_engine/data/tradingagents_picks.json",
+    None,  # closed picks not yet emitted; outcomes settle via universal resolver
+))
+
 PORTFOLIO_SOURCES = [
     ("paper_trading", "paper_trading/data/portfolios.json"),
     ("kimi_algorithms", "KIMI_RISEOFTHECLAW/data/portfolio_state.json"),
