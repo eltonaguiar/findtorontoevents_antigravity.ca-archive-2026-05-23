@@ -151,6 +151,43 @@ jobs:
                   fail += 1
           print(f'PEAD bootstrap: {ok} cached, {fail} failed (out of {len(tickers)})')
           " || echo "PEAD bootstrap step failed (non-fatal — PEAD will return [] this cycle)"
+          # Fail-loud cache-size check (added 2026-04-30 — was silent on
+          # under-population, masking the empty-cache bug that kept
+          # vt_earnings_pead returning [] every run for ~2 weeks).
+          python -c "
+          import pathlib
+          d = pathlib.Path('data/earnings')
+          n = len([p for p in d.iterdir() if p.is_dir() and (p/'latest.json').exists()]) if d.exists() else 0
+          print(f'::notice::PEAD cache populated with {n} tickers')
+          if n < 10:
+              print(f'::warning::PEAD cache under-populated ({n} < 10 tickers) — vt_earnings_pead will return [] this cycle')
+          " || true
+
+      # Persist PEAD earnings cache across runs.
+      # Without this, the bootstrap above writes to data/earnings/ on the
+      # ephemeral runner and the files vanish at job end — so every fresh
+      # checkout starts with an empty cache and the bootstrap reseeds from
+      # scratch (or rate-limits out). Verified empirically 2026-04-30 via
+      # audit_dashboard/data/dashboard_data.json: zero `vt_earnings_pead`
+      # picks despite the strategy being correctly registered + flag-on.
+      # See: updates/2026-04-30-equity-position-tf-wireup.md
+      - name: Commit PEAD earnings cache (insert-only)
+        if: steps.mode.outputs.mode != 'train-ml'
+        continue-on-error: true
+        env:
+          TOKEN_FOR_PUSH: ${{ secrets.GH_PAT || github.token }}
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git add data/earnings/
+          if git diff --cached --quiet; then
+            echo "PEAD cache: no changes to commit"
+          else
+            TS=$(date -u +"%Y-%m-%d %H:%M UTC")
+            N=$(python -c "import pathlib; d=pathlib.Path('data/earnings'); print(len([p for p in d.iterdir() if p.is_dir() and (p/'latest.json').exists()]) if d.exists() else 0)")
+            git commit -m "data: PEAD earnings cache refresh - ${N} tickers (${TS}) [skip ci]"
+            bash .github/scripts/safe_push.sh || echo "PEAD cache push failed (non-fatal — cache stays in this run only)"
+          fi
 
       #  Full cycle: validate open picks + generate new + auto-tweak
       - name: Full cycle (validate + generate + tweak)

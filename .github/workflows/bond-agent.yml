@@ -50,6 +50,11 @@ jobs:
           PYTHONPATH: ${{ github.workspace }}
           PYTHONUNBUFFERED: '1'
           BOND_ELITE_FLOOR: ${{ vars.BOND_ELITE_FLOOR || '40' }}
+          # Wire the 2026-04-28 strategy bond_credit_spread_mean_reversion
+          # (alpha_engine/bond_strategies.py:462). Previously the strategy
+          # was imported + invoked but its own gate kept returning [] because
+          # this env var was never set. See updates/2026-04-30-equity-position-tf-wireup.md.
+          BOND_ENABLE_CREDIT_SPREAD: '1'
         run: |
           python - <<'EOF'
           import sys, json, os

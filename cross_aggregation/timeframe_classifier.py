@@ -112,6 +112,22 @@ STRATEGY_TIMEFRAME = {
     "funding_rate_arbitrage":               "POSITION",
     "connors_rsi2":                         "POSITION",
     "vix_spike_reversal":                   "POSITION",
+
+    # ── EQUITY POSITION (7+ days) — added 2026-04-30 ──
+    # Long-horizon equity strategies that previously fell through to SWING
+    # because no equity strategy was in this map. Per the 4-AI convergence
+    # audit (Claude / FreeBuff GLM-5.1 / Codebuff / Roocode) on 2026-04-30:
+    # zero EQUITY×POSITION picks on /audit out of 281 closed equity rows.
+    # Only strategies with a verified live emitter or a wired registered
+    # source are listed — no speculative placeholders.
+    "vt_earnings_pead":                     "POSITION",  # alpha_engine/vt_baby_strategies.py:429
+    "magic_formula_x_piotroski_x_acquirers":"POSITION",  # alpha_engine/value_screener_runner.py
+    "tradingagents_consensus":              "POSITION",  # alpha_engine/tradingagents_emitter.py (PR #544)
+    "stocks_ema_golden_cross":              "POSITION",  # verified live: producing PEP
+    "smart_money_accumulation":             "POSITION",  # verified live: producing LLY
+
+    # ── BOND SWING (mean-reversion ~3-10d) ──
+    "bond_credit_spread_mean_reversion":    "SWING",     # alpha_engine/bond_strategies.py:537
 }
 
 # ── System-level defaults (when strategy not in map) ──
@@ -155,6 +171,13 @@ SYSTEM_TIMEFRAME_DEFAULT = {
     "ml_crypto_pred":           "POSITION",
     "coinglass":                "POSITION",
     "crypto_ml_edge":           "POSITION",
+
+    # ── Non-crypto POSITION lanes (added 2026-04-30) ──
+    "tradingagents":            "POSITION",  # PR #544 — 5-90d horizon
+    "value_screener":           "POSITION",  # UEPS magic-formula picks (3y+ holding)
+
+    # ── Bond ──
+    "bond_agent":               "SWING",     # .github/workflows/bond-agent.yml
 }
 
 # Tier ordering for adjacency checks
@@ -176,8 +199,17 @@ def classify_timeframe(pick: dict, system_name: str = "") -> str:
     if strategy in STRATEGY_TIMEFRAME:
         return STRATEGY_TIMEFRAME[strategy]
 
-    # 2. max_hold_days field
-    hold_days = pick.get("max_hold_days") or pick.get("maxHoldDays") or pick.get("hold_days")
+    # 2. max_hold_days / time_horizon_days field
+    # `time_horizon_days` was added 2026-04-30 so picks emitted by the
+    # TradingAgents emitter (PR #544) and by other long-horizon producers
+    # that don't set max_hold_days still classify correctly. Order matters
+    # — explicit max_hold_days wins if both are present.
+    hold_days = (
+        pick.get("max_hold_days")
+        or pick.get("maxHoldDays")
+        or pick.get("hold_days")
+        or pick.get("time_horizon_days")
+    )
     if hold_days is not None:
         try:
             d = float(hold_days)
