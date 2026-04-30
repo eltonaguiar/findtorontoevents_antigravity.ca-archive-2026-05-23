@@ -423,6 +423,45 @@ def test_build_recent_closed_picks_reserves_copy_and_pm_track_record_rows() -> N
     assert "prediction_market_consensus" in recent_sources
 
 
+def test_build_recent_closed_picks_excludes_banned_sources_and_tiers() -> None:
+    resolved = [
+        {
+            "symbol": "BTCUSDT",
+            "direction": "LONG",
+            "source_system": "rapid_fire",  # BANNED tier in system_trust_registry
+            "strategy": "macd_rsi_confluence",
+            "timestamp": "2026-04-30T09:00:00+00:00",
+            "status": "WON",
+        },
+        {
+            "symbol": "AAPL",
+            "direction": "LONG",
+            "source_system": "alpha_engine",
+            "strategy": "breakout_momentum",
+            "timestamp": "2026-04-30T08:00:00+00:00",
+            "status": "WON",
+            "trust_tier": "BANNED",  # explicitly banned trust tier
+        },
+        {
+            "symbol": "MSFT",
+            "direction": "LONG",
+            "source_system": "alpha_engine",
+            "strategy": "quality_value",
+            "timestamp": "2026-04-30T07:00:00+00:00",
+            "status": "WON",
+        },
+    ]
+
+    recent = dashboard_generator._build_recent_closed_picks(
+        resolved,
+        max_picks=10,
+        reserved_slots=0,
+        nc_reserved_slots=0,
+    )
+
+    assert [row["symbol"] for row in recent] == ["MSFT"]
+
+
 def test_build_btc_strategy_replication_report_flags_contradictions(
     tmp_path,
 ) -> None:
