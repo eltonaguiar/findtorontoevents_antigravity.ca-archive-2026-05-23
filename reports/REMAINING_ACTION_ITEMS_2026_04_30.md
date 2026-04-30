@@ -639,6 +639,86 @@ JSON_PICK_SOURCES entry, tests, doc.
 
 **Prereqs:** Operator decision.
 
+## 6.6. External-agent ownership log (2026-04-30 ~21:10 UTC)
+
+The autonomous loop must check this log before picking up an item.
+Items here are owned by another agent (Cursor, FreeBuff, Codebuff,
+Roocode, etc.) on a separate branch; duplicating their work creates
+merge conflicts and wastes cycles.
+
+### Owned by Cursor (plan: `C:\Users\zerou\.cursor\plans\tradingagents_audit_integration_15719bdf.plan.md`)
+
+Cursor's plan covers the full TradingAgents production wireup with 6
+phases. Their todo `wire-workflow-and-resolver` is **in_progress** as
+of 21:10 UTC. The remaining phases are queued in their plan but should
+be considered "claimed":
+
+- Phase 1: Make emitter production-live (workflow step + push paths +
+  resolver SYSTEM_SOURCES entry).
+- Phase 2: Entry-price snapshot for non-crypto tradingagents picks
+  with missing entry.
+- Phase 3: A/B watchlist variants (core liquid vs cheap/penny sleeve)
+  with strategy tags `tradingagents_consensus_a` /
+  `tradingagents_consensus_b`.
+- Phase 4: Multi-model adjudication (DeepSeek + xAI + Ollama Cloud)
+  with quorum rules per lane (2-of-3 directional agreement on core
+  lane, unanimous on penny lane).
+- Phase 5: Variant-specific quality guardrails (R:R floor,
+  same-hour correlated-entry cap for cheap/penny lane).
+- Phase 6: Per-variant dashboard metrics for promotion decisions.
+
+### Owned by FreeBuff (active branch: `feat/tradingagents-ci-integration-2026-04-30`)
+
+FreeBuff has staged code on this branch (no PR yet — session
+interrupted at ~16:37 local on 2026-04-30):
+
+- ✅ Expanded `alpha_engine/data/tradingagents_watchlist.json` with
+  FOREX/ETF/BOND/COMMODITY tickers (40 → ~64 tickers).
+- ✅ Added `tradingagents_consensus` → "community" entry in
+  `alpha_engine/config.py` `STRATEGY_FAMILIES`.
+- ✅ Added `TRADINGAGENTS_EMITTER_OUTCOME` env tracking in
+  `audit-dashboard.yml` pipeline-health step.
+- ✅ Added `alpha_engine/data/tradingagents_picks.json` to the
+  workflow's commit-step file list.
+- ⏳ In-progress: dashboard template panel for TradingAgents picks.
+
+### Loop instruction
+
+**Do NOT pick up TradingAgents-related items** (B23 below or any new
+item touching `alpha_engine/tradingagents_emitter.py`,
+`alpha_engine/data/tradingagents_*.json`, the emitter's workflow
+wiring, or the resolver's tradingagents source registration) **until
+both Cursor's plan and FreeBuff's branch land or are explicitly
+abandoned.** The loop's first action each iteration should be to
+re-check this log. If neither Cursor nor FreeBuff has progressed in
+the prior 24 hours, the loop may pick up the next-most-urgent
+TradingAgents item with an explicit "taking over from stalled agent
+work" note in the PR body.
+
+### B23 — Wire `tradingagents` into `universal_pick_resolver.SYSTEM_SOURCES` (added 2026-04-30, OWNED BY CURSOR)
+
+Empirical: PR #544 added `tradingagents` to `JSON_PICK_SOURCES` (the
+dashboard's source registry in `audit_trail/dashboard_generator.py`)
+but did NOT add it to `SYSTEM_SOURCES` (the resolver's source registry
+at `audit_trail/universal_pick_resolver.py:52`). The resolver tracks
+pick outcomes (TP_HIT / SL_HIT / TIME_EXIT). Without registration,
+every TradingAgents pick that emits will never have its outcome
+resolved — they'll be permanently OPEN.
+
+**Files (per Cursor's plan):** `audit_trail/universal_pick_resolver.py`
+(append `tradingagents` to `SYSTEM_SOURCES` with the same path as in
+`JSON_PICK_SOURCES`).
+
+**Risk:** LOW. Single-file metadata edit.
+
+**Tests:** `tests/test_universal_pick_resolver_sources.py` — pin that
+both `JSON_PICK_SOURCES` and `SYSTEM_SOURCES` contain `tradingagents`
+so a future refactor can't silently drop one or the other.
+
+**Status:** **OWNED BY CURSOR** — autonomous loop SKIPS. If Cursor's
+plan ships within 48h, this item can be marked ✅ done. If not, the
+loop may take over after the 24h check.
+
 ### Updated authoritative queue (rows 8 + 18-23; ordering by risk × prereq-readiness × user priority)
 
 The operator escalated B16 + B17 as the highest-priority items: they
