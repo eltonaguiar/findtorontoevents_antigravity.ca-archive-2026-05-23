@@ -11,6 +11,14 @@ from pathlib import Path
 import importlib
 from collections import Counter
 
+# Vol-target sidecar (PR #527 → wire-up Step 2). Default-off via
+# CRYPTO_VOL_TARGET_ENABLED env flag; no-op when flag unset OR
+# asset_class != CRYPTO. See alpha_engine/risk/vol_target.py docstring +
+# reports/PANEL_REVIEW_2026_04_29_OPERATION_PHENOMENAL_FOLLOWUPS.md
+# (qwen3.5 caveat: consensus weighting NOT yet wired — flag remains
+# default-off pending follow-up PR).
+from alpha_engine.risk.vol_target import apply_to_pick as _vol_target_apply
+
 _DIR = Path(__file__).resolve().parent
 _DATA = _DIR / "data"
 
@@ -1665,6 +1673,11 @@ def run():
         if _smart_score < 20.0 and _conf >= 0.95:
             excluded["score_conflict"] += 1
             continue
+        # Vol-target wire-up (PR #527 Step 2). No-op unless
+        # CRYPTO_VOL_TARGET_ENABLED=1 AND result.asset_class == CRYPTO.
+        # When active: stamps result['_vol_target_scale'] and scales
+        # position_size_pct by [0.25, 1.0] based on realized_vol_pct.
+        _vol_target_apply(result)
         scored.append(result)
 
     # ── HEDGE FUND ENHANCEMENTS (2026-04-05) ────────────────────────────────
