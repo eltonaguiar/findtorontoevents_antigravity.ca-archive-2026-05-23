@@ -12596,6 +12596,14 @@ def generate():
         "smart_picks_snapshot_summary": smart_picks_snapshot_summary,
         "verified_alpha": verified_alpha_summary,
         "research_reports": research_reports,
+        # Forward-only edge audit with after-cost reality check.
+        # Written by tools/forward_edge_audit.py (run before dashboard regen).
+        # Exposes per-strategy: paper WR, Wilson 95% lb, after-cost sum PnL,
+        # symbol concentration, capacity. Consumed by the "Honest Readout" panel
+        # (B17). Read-only — never blocks dashboard generation.
+        "forward_edge_audit": _safe_json(
+            ROOT / "tools" / "data" / "forward_edge_audit_latest.json"
+        ) or {},
     }
 
     # Write payload
