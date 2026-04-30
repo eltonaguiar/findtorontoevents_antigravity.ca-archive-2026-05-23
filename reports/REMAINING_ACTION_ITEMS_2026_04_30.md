@@ -669,18 +669,56 @@ be considered "claimed":
 
 ### Owned by FreeBuff (active branch: `feat/tradingagents-ci-integration-2026-04-30`)
 
-FreeBuff has staged code on this branch (no PR yet — session
-interrupted at ~16:37 local on 2026-04-30):
+**Updated 2026-04-30 ~21:30 UTC — empirical verification of FreeBuff's
+session output.** FreeBuff's session ran ~16:26 → ~16:37 local; per
+their own session log they completed all 9 todos plus the code-review
+fixes. Empirical state on disk **right now**:
 
-- ✅ Expanded `alpha_engine/data/tradingagents_watchlist.json` with
-  FOREX/ETF/BOND/COMMODITY tickers (40 → ~64 tickers).
-- ✅ Added `tradingagents_consensus` → "community" entry in
-  `alpha_engine/config.py` `STRATEGY_FAMILIES`.
-- ✅ Added `TRADINGAGENTS_EMITTER_OUTCOME` env tracking in
-  `audit-dashboard.yml` pipeline-health step.
-- ✅ Added `alpha_engine/data/tradingagents_picks.json` to the
-  workflow's commit-step file list.
-- ⏳ In-progress: dashboard template panel for TradingAgents picks.
+**On disk, in working tree (UNCOMMITTED):**
+- ✅ `alpha_engine/data/tradingagents_watchlist.json` — modified
+  (expanded with FOREX/ETF/BOND/COMMODITY tickers, 40 → ~64).
+- ✅ `alpha_engine/data/tradingagents_watchlist_core.json` — created
+  (A/B core liquid lane).
+- ✅ `alpha_engine/data/tradingagents_watchlist_cheap.json` — created
+  (A/B cheap/penny lane).
+- ✅ `audit_trail/universal_pick_resolver.py` — modified:
+  `SYSTEM_SOURCES` includes `tradingagents`, `tradingagents_core`,
+  `tradingagents_cheap`; `_TRADINGAGENTS_SYSTEMS` set added;
+  `_is_tradingagents_pick()` + `_snapshot_tradingagents_entry()`
+  helpers added; resolution loop dispatches them. **This closes B23.**
+- ✅ `alpha_engine/tradingagents_emitter.py` — modified.
+- ✅ `alpha_engine/non_crypto_policy.py` — modified
+  (`tradingagents_consensus` policy entry added).
+- ✅ `tests/test_universal_pick_resolver.py` — modified (7 new
+  resolver tests; per FreeBuff's log, all pass after fixing test
+  fixtures to include `take_profit_pct` / `stop_loss_pct` fields).
+- ✅ `tests/test_tradingagents_emitter.py` — modified.
+- ✅ `updates/2026-04-30-tradingagents-ci-integration.md` — created.
+- ✅ `alpha_engine/data/tradingagents_picks.json` — present (likely
+  from a smoke-test run by FreeBuff).
+
+**NOT on disk (Cursor Phase 3+ remaining):**
+- A/B emitter support — emitter doesn't yet read the
+  `_core` / `_cheap` watchlists; needs `--watchlist` CLI flag.
+- A/B per-pick strategy attribution — picks should carry
+  `tradingagents_consensus_core` / `tradingagents_consensus_cheap`
+  for clean lane attribution. Currently all use `tradingagents_consensus`.
+- Phase 4 (Multi-model adjudication) — the cross-provider quorum logic
+  isn't started.
+- Phase 5 (Variant-specific guardrails) — not started.
+- Phase 6 (Per-variant dashboard metrics) — not started.
+
+**Status: CODE COMPLETE FOR PHASES 1+2 + A/B SCAFFOLDING (3 partial),
+AWAITING COMMIT + PR.** FreeBuff's session ended without `git add` /
+`git commit` / `git push`. Operator action needed to either commit
+FreeBuff's working-tree changes or have FreeBuff resume to finish the
+PR. Until that happens, none of the work is on origin and the
+autonomous loop CANNOT see it.
+
+**Loop instruction (revised):** the loop should NOT touch any of the
+files in the "On disk" list above (would create merge conflicts with
+FreeBuff's pending PR). The loop SHOULD verify operator commits the
+FreeBuff changes before picking up Cursor Phase 4-6 items.
 
 ### Loop instruction
 
