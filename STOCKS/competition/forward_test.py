@@ -560,7 +560,7 @@ def cmd_status():
     lost = sum(1 for p in picks if p['status'] == 'LOST')
     if won + lost > 0:
         print(f"  Win Rate:      {won/(won+lost)*100:.1f}%")
-        pnls = [p['pnl_pct'] for p in picks if p['pnl_pct'] is not None]
+        pnls = [p['pnl_pct'] for p in picks if p.get('pnl_pct') is not None]
         if pnls:
             print(f"  Avg P&L:       {sum(pnls)/len(pnls):+.2f}%")
 
@@ -575,7 +575,7 @@ def cmd_status():
             if p['status'] == 'OPEN': by_algo[a]['open'] += 1
             elif p['status'] == 'WON': by_algo[a]['won'] += 1
             elif p['status'] == 'LOST': by_algo[a]['lost'] += 1
-            if p['pnl_pct'] is not None:
+            if p.get('pnl_pct') is not None:
                 by_algo[a]['pnls'].append(p['pnl_pct'])
         for algo, stats in sorted(by_algo.items(), key=lambda x: -(x[1]['won'])):
             total = stats['won'] + stats['lost']
@@ -589,7 +589,7 @@ def _update_summary(data):
     won = sum(1 for p in picks if p['status'] == 'WON')
     lost = sum(1 for p in picks if p['status'] == 'LOST')
     open_count = sum(1 for p in picks if p['status'] == 'OPEN')
-    pnls = [p['pnl_pct'] for p in picks if p['pnl_pct'] is not None]
+    pnls = [p['pnl_pct'] for p in picks if p.get('pnl_pct') is not None]
     data['summary'] = {
         'total_picks': len(picks),
         'open': open_count,
