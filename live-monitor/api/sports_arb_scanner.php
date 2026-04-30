@@ -44,7 +44,8 @@ if ($isCli) {
     $feesPct = floatval(sas_arg($argv, 'fees-pct', '0.005'));
     $minEdge = floatval(sas_arg($argv, 'min-edge', '0.005'));
 } else {
-    if (sas_param('key', '') !== 'livetrader2026') {
+    $_sas_admin_key = getenv('ADMIN_API_KEY');
+    if ($_sas_admin_key === false || $_sas_admin_key === '' || sas_param('key', '') !== $_sas_admin_key) {
         echo json_encode(array('ok' => false, 'error' => 'unauthorized'));
         exit;
     }

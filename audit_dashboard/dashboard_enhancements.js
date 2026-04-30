@@ -15,6 +15,16 @@
   const el = id => document.getElementById(id);
   const fmt = (n, d) => Number(n).toFixed(d ?? 1);
 
+  /** Escape user/API data before inserting into HTML to prevent XSS. */
+  function htmlEscape(str) {
+    return String(str == null ? '' : str)
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;')
+      .replace(/'/g, '&#39;');
+  }
+
   function isWin(p) {
     const rl = p._resolved_live || '';
     const st = p.status || '';
@@ -272,16 +282,16 @@
     for (const c of consensusData) {
       const badgeCls = c.conviction === 'HIGH' ? 'enh-badge-high' : c.conviction === 'MEDIUM' ? 'enh-badge-med' : 'enh-badge-low';
       const dirColor = (c.direction === 'LONG' || c.direction === 'BUY') ? '#22c55e' : '#ef4444';
-      const sysName = c.sourceSystem.replace(/_/g, ' ');
-      const stratNames = c.winningStrats.map(s => `${s.name.replace(/_/g, ' ')} (${fmt(s.wr, 0)}%)`).join(', ');
+      const sysName = htmlEscape(c.sourceSystem).replace(/_/g, ' ');
+      const stratNames = c.winningStrats.map(s => `${htmlEscape(s.name).replace(/_/g, ' ')} (${fmt(s.wr, 0)}%)`).join(', ');
 
       html += `<tr>`;
-      html += `<td style="font-weight:600;color:var(--text);">${c.symbol}</td>`;
-      html += `<td style="color:${dirColor};font-weight:600;">${c.direction}</td>`;
+      html += `<td style="font-weight:600;color:var(--text);">${htmlEscape(c.symbol)}</td>`;
+      html += `<td style="color:${dirColor};font-weight:600;">${htmlEscape(c.direction)}</td>`;
       html += `<td style="color:var(--text-dim);">${sysName}</td>`;
-      html += `<td><span class="enh-badge ${badgeCls}">${c.conviction}</span> (${c.winningStrats.length}/${c.totalStrats})</td>`;
+      html += `<td><span class="enh-badge ${badgeCls}">${htmlEscape(c.conviction)}</span> (${c.winningStrats.length}/${c.totalStrats})</td>`;
       html += `<td style="font-size:11px;color:var(--text-dim);">${stratNames || '--'}</td>`;
-      html += `<td style="text-align:center;">${c.score}</td>`;
+      html += `<td style="text-align:center;">${fmt(c.score, 2)}</td>`;
       html += `</tr>`;
     }
 

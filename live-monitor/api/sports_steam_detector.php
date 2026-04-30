@@ -54,7 +54,8 @@ if ($isCli) {
     $minMagnitude = floatval(ssd_arg($argv, 'min-magnitude', '0.05'));
 } else {
     $key = ssd_param('key', '');
-    if ($key !== 'livetrader2026') {
+    $_ssd_admin_key = getenv('ADMIN_API_KEY');
+    if ($_ssd_admin_key === false || $_ssd_admin_key === '' || $key !== $_ssd_admin_key) {
         echo json_encode(array('ok' => false, 'error' => 'unauthorized'));
         exit;
     }

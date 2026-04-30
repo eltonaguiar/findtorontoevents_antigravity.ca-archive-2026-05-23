@@ -43,7 +43,7 @@ set_time_limit(120);
 
 require_once dirname(__FILE__) . '/db_config.php';
 
-$SS_ADMIN_KEY = 'livetrader2026';
+$SS_ADMIN_KEY = ($__ss_admin_key_env = getenv('ADMIN_API_KEY')) !== false ? $__ss_admin_key_env : '';
 $SS_VERSION   = '1.0.0-CURSORCODE_Feb152026';
 
 $conn = new mysqli($servername, $username, $password, $dbname);
@@ -141,7 +141,8 @@ exit;
 function _ss_require_key($expected) {
     $key = isset($_GET['key']) ? trim($_GET['key']) : '';
     if ($key === '') { $key = isset($_POST['key']) ? trim($_POST['key']) : ''; }
-    if ($key !== $expected) {
+    // Deny if expected key is empty (env var not configured) or key mismatch
+    if ($expected === '' || $key !== $expected) {
         echo json_encode(array('ok' => false, 'error' => 'Unauthorized'));
         exit;
     }

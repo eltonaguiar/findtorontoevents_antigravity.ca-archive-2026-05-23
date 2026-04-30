@@ -7,7 +7,7 @@ import requests
 from datetime import datetime, timezone
 
 API_BASE = "https://findtorontoevents.ca/live-monitor/api/smart_money.php"
-API_KEY = "livetrader2026"
+API_KEY = os.getenv("ADMIN_API_KEY", "")
 DATA_DIR = os.path.join(os.path.dirname(__file__), "data")
 MIN_SCORE = 60  # minimum consensus score to generate a pick
 MIN_CONFIDENCE = "MODERATE"  # MODERATE or HIGH
@@ -48,14 +48,16 @@ def fetch_price(ticker):
     except:
         pass
     # Fallback: try FMP API
-    try:
-        r = requests.get(f"https://financialmodelingprep.com/api/v3/quote-short/{ticker}?apikey=iF4K10WedJZINDhUWGXlGAiA57rn4sRD", timeout=10)
-        if r.status_code == 200:
-            data = r.json()
-            if data:
-                return float(data[0].get("price", 0))
-    except:
-        pass
+    fmp_key = os.getenv("FMP_API_KEY", "")
+    if fmp_key:
+        try:
+            r = requests.get(f"https://financialmodelingprep.com/api/v3/quote-short/{ticker}?apikey={fmp_key}", timeout=10)
+            if r.status_code == 200:
+                data = r.json()
+                if data:
+                    return float(data[0].get("price", 0))
+        except:
+            pass
     return 0
 
 
