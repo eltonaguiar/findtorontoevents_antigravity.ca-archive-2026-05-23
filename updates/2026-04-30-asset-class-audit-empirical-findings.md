@@ -111,20 +111,29 @@ high beat mid).
 
 ## Active mix vs closed-pocket health
 
-| Class | Active raw | Top active strategy (n) | Closed-pocket status |
-|---|---:|---|---|
-| CRYPTO | 116 | enhanced_ml_A_xgboost (24) | NOT in top closed pockets — concentration mismatch |
-| EQUITY | 25 | regime_terminal (9) | NOT in top closed pockets |
-| FOREX | 14 | non_crypto_consensus (7) | matches `non_crypto_consensus` SHORT (87/59.8%/PF 2.03) |
-| COMMODITY | 7 | non_crypto_consensus (4), cftc_cot (3) | **3 cftc_cot active picks would be killed by symbol blacklist** |
-| ETF | 3 | super signal via kimi (2) | n/a |
-| FUTURES | 2 | futures_connors_rsi2 (2) | n/a |
-| SPORTS | 4 | value_bet (4) | n/a |
+| Class | Active raw | Top active strategy (n) | Active (post-gate) | Closed-pocket status |
+|---|---:|---|---:|---|
+| CRYPTO | 116 | enhanced_ml_A_xgboost (24) | 19 | NOT in top closed pockets — concentration mismatch |
+| EQUITY | 25 | regime_terminal (9) | 2 | NOT in top closed pockets |
+| FOREX | 14 | non_crypto_consensus (7) | 5 | matches `non_crypto_consensus` SHORT (87/59.8%/PF 2.03) |
+| COMMODITY | 6 | non_crypto_consensus (4), cftc_cot (2) | **0** | gate filters all 6 (all on blacklisted symbols) |
+| ETF | 3 | super signal via kimi (2) | 0 | n/a |
+| FUTURES | 2 | futures_connors_rsi2 (2) | 0 | n/a |
+| SPORTS | 4 | value_bet (4) | 0 | n/a |
 
-The 3 `cftc_cot` active COMMODITY picks should be sanity-checked: if they are
-on now-blacklisted CT=F/CL=F/etc., the live gate is letting them through (the
-production path may not enforce COMMODITY_BLACKLIST at the active-book stage,
-only at pick-generation). Worth verifying with the live cron.
+**Live-gate enforcement verified:** the 6 raw COMMODITY picks (4 ZC=F/ZS=F/CT=F/ZW=F
+from `non_crypto_consensus` + 2 ZS=F/ZW=F from `cftc_cot_commercial_signal`,
+all in COMMODITY_BLACKLIST) produce **0** rows in `picks.active`. The gate is
+working as designed.
+
+**Upstream waste finding:** both strategies are still emitting candidates on
+banned symbols every cycle, only to be rejected downstream. For
+`cftc_cot_commercial_signal` this is total — 100% of its closed history is on
+banned symbols, and the 2 active-raw emissions are also banned. **The strategy
+is functionally dead** until its candidate-symbol universe is updated to the
+KEEP set (HG=F, PL=F) or it is removed. Same audit needed on
+`non_crypto_consensus` for the COMMODITY branch — its FOREX branch is fine
+(63 closed / 59.8% / PF 2.03).
 
 ## UEPS / PEAD status (unchanged from raw view)
 
@@ -137,9 +146,14 @@ only at pick-generation). Worth verifying with the live cron.
 
 ## Recommended next moves (revised, highest-EV first)
 
-1. **Verify the 3 active `cftc_cot` COMMODITY picks** — check whether the live
-   gate is enforcing COMMODITY_BLACKLIST at the active-book stage. If not,
-   close them and patch the gate.
+1. **Retire or rewire `cftc_cot_commercial_signal`** — 100% of closed
+   history + both current active-raw emissions are on banned symbols. The
+   live gate filters them all so it's safe, but every cycle wastes CPU
+   generating candidates that cannot reach the active book. Either (a)
+   restrict its candidate universe to `HG=F`/`PL=F` (the KEEP set), or
+   (b) remove it from the production scanner. **Verified the live gate IS
+   enforcing the blacklist** — earlier draft of this doc raised a false
+   alarm on that.
 2. **Promote `st_fear_greed_contrarian` LONG CRYPTO** in HC — n=17, WR 94%,
    diverse symbol set (SUI/UNI/LINK). Strongest credible CRYPTO LONG pocket
    without single-symbol concentration.
