@@ -22,7 +22,7 @@ function hcMergeShallow(base, over) {
 /** Embedded defaults — keep in sync with config/hc_gate_params.json */
 var HC_GATE_PARAMS_EMBEDDED = {
   scoreAbsoluteFloor: 40,
-  scoreCompoundFloor: 50,
+  scoreCompoundFloor: 45,  // 2026-04-30: lowered 50->45 per reports/EDGE_ANALYSIS_2026_04_30.md
   scoreCompoundTrustMin: 8,
   trustTierBlacklist: ['SANDBOX', 'UNPROVEN', 'PROBATION', 'DEMOTED'],
   trustScoreMinCrypto: 4,
@@ -35,7 +35,7 @@ var HC_GATE_PARAMS_EMBEDDED = {
   forwardWRMinPctEquity: 70,  // Raised from 50
   forwardWRMinPctForex: 70,  // Raised from 55
   scoreFloorCrypto: 55,       // Raised from 45
-  scoreFloorEquity: 55,       // Raised from 45
+  scoreFloorEquity: 45,       // 2026-04-30: lowered 55->45 per reports/EDGE_ANALYSIS_2026_04_30.md (16->57 EQUITY HC picks, PF 4.05)
   scoreFloorForex: 45,       // Raised from 40
   forexRelaxedWRMinPct: 65, // Raised from 50
   confidenceMax: 0.90,

@@ -1,7 +1,7 @@
 {
-  "_doc": "Dashboard HC filter v4.4 (2026-04-28, post asset-class audit). v4.3's flat 70% forwardWR floor was above the realized population WR of every class (CRYPTO 42%, EQUITY 52%, ETF 54%). Measured pass rate 5/668 = 0.75% over Apr 25-27 vs 2% over-filter floor, with 0 picks on Apr 27. Lowered investable-class floors to top-quartile of realized population. FOREX/COMMODITY HELD at 70 because their WR is 63-67% sub-bp resolver flicker (alpha_engine/outcome_resolver.py:97 PNL_WIN_THRESHOLD=0.00001) — tuning blocked until Workstream B resolver fix lands. See reports/action_D_hc_filter_2026_04_27.md.",
+  "_doc": "Dashboard HC filter v4.5 (2026-04-30, post EQUITY edge analysis). v4.4 set scoreFloorEquity=55 and scoreCompoundFloor=50 — but EQUITY scout strategies (rs-breakout-scout, mtf-align-scout, donchian-stock-breakout, price-accel-scout, markov_zone_transition) score 44-51 with strong forward-WR (66-100%) and trust=6, so they were rejected en bloc. Lowering both to 45 lifts EQUITY HC pass-set 16→57 picks (+256%) with PF 4.05 (>>Tier 2 floor 1.5) and sum_pnl +35.29→+143.90 (+108pp). Robust on both time-halves (PF 2.0 first / 5.78 second). CRYPTO/FOREX/COMMODITY/ETF unchanged (their per-AC scoreFloor params already lower than scoreCompoundFloor; they were dominated by other gates). FOREX/COMMODITY 70% forwardWR HELD pending alpha_engine/outcome_resolver.py:97 fix. See reports/EDGE_ANALYSIS_2026_04_30.md and reports/action_D_hc_filter_2026_04_27.md.",
   "scoreAbsoluteFloor": 40,
-  "scoreCompoundFloor": 50,
+  "scoreCompoundFloor": 45,
   "scoreCompoundTrustMin": 8,
   "trustTierBlacklist": ["SANDBOX", "UNPROVEN", "PROBATION", "DEMOTED"],
   "trustScoreMinCrypto": 4,
@@ -16,7 +16,7 @@
   "forwardWRMinPctBond": 70,
   "forwardWRMinPctETF": 55,
   "scoreFloorCrypto": 55,
-  "scoreFloorEquity": 55,
+  "scoreFloorEquity": 45,
   "scoreFloorForex": 45,
   "scoreFloorCommodity": 40,
   "scoreFloorFutures": 40,
