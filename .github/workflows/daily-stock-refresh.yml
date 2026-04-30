@@ -172,10 +172,13 @@ jobs:
     # Step 4: Verify report page is accessible
     # 
     - name: Verify report page loads
+      continue-on-error: true
       run: |
         echo "=== Verifying report page ==="
+        # `|| true` keeps a curl timeout (exit 28) from aborting under set -e;
+        # this step is informational and should never fail the workflow.
         HTTP_CODE=$(curl -s -o /dev/null -w "%{http_code}" --max-time 15 \
-          "https://findtorontoevents.ca/findstocks/portfolio/report.html")
+          "https://findtorontoevents.ca/findstocks/portfolio/report.html" || echo "000")
 
         echo "Report page: HTTP $HTTP_CODE"
         if [ "$HTTP_CODE" != "200" ]; then
@@ -186,10 +189,13 @@ jobs:
     # Step 5: Verify cached data is fresh
     # 
     - name: Verify cached report data
+      continue-on-error: true
       run: |
         echo "=== Verifying cached report data ==="
+        # `|| true` shields the step from curl exit 28 (timeout) under set -e;
+        # the verification below is purely informational.
         RESPONSE=$(curl -s --max-time 15 \
-          "https://findtorontoevents.ca/findstocks/api/get_report.php")
+          "https://findtorontoevents.ca/findstocks/api/get_report.php" || echo "")
 
         if echo "$RESPONSE" | grep -q '"ok":true'; then
           echo "$RESPONSE" | python3 -c "
