@@ -5960,6 +5960,103 @@ def _normalize_goldmine_closed_trade(raw: dict) -> dict:
     return pick
 
 
+# ── Concept taxonomy (Phase 1, 2026-04-30) ────────────────────────────────
+# Per the Cursor "Audit Concepts Integration" plan:
+# C:\Users\zerou\.cursor\plans\audit_concepts_integration_2c10565d.plan.md
+#
+# Stamps `concept_family` + `concept_source` on every pick that flows
+# through `_normalize_pick`. Concepts are derived from existing fields
+# (strategy / source_system / category / pick_type) — no new data
+# dependencies, no runtime API calls. Default `concept_family="standard"`
+# preserves backward compatibility for picks that don't match a concept.
+#
+# Concept families currently recognized:
+#   - long_term_value : UEPS picks (pick_type=long_term_value or
+#                       source_system in {value_screener, ueps_*})
+#   - skyrocket       : penny-stock skyrocket detector
+#                       (alpha_engine/strategies/skyrocket_detector.py)
+#   - penny_stock     : any pick with category=penny that isn't already
+#                       tagged skyrocket
+#   - meme_coin       : strategy/source contains "meme" (meme_scanner,
+#                       meme-scanner-live, Meme Coin Scout, etc.)
+#   - mercury2        : Mercury2 + revival_mercury2 + ai_challenge_mercury
+#   - reverse_engineer: winner_reverse_engineer / strategy_reverse_engineer
+#                       / gainer_predictor outputs
+#   - tradingagents   : PR #544 emitter (decision-committee LLM consensus)
+#   - standard        : everything else (default)
+#
+# Phase 2 (separate PR) will use these tags for concept-aware scoring
+# modifiers + UI filters per Cursor's plan.
+
+# Mercury2 source-system identifiers — explicit list per Codebuff review
+# (no glob matching to avoid accidental hits on unrelated systems).
+_MERCURY2_SOURCES = frozenset({
+    "mercury2",
+    "mercury2_fast",
+    "revival_mercury2",
+    "ai_challenge_mercury",
+})
+
+# Reverse-engineer strategy/source names. Strict equality match — adding
+# a new entry requires shipping the corresponding strategy in the same PR.
+_REVERSE_ENGINEER_STRATEGIES = frozenset({
+    "winner_reverse_engineer",
+    "strategy_reverse_engineer",
+    "gainer_predictor",
+    "gainer_predictor_score",
+})
+
+
+def assign_concept_fields(pick: dict) -> dict:
+    """Stamp concept_family + concept_source on a pick dict (mutates in-place).
+
+    Pure helper: no I/O, no globals beyond the registries above. Called
+    at the tail of `_normalize_pick` so every active/closed/raw pick in
+    the dashboard payload carries the same fields.
+
+    Returns the pick dict for chaining.
+    """
+    if not isinstance(pick, dict):
+        return pick
+
+    # Already stamped (e.g. by an upstream emitter that wants to override
+    # the default derivation). Trust the upstream tag.
+    if pick.get("concept_family"):
+        if "concept_source" not in pick:
+            pick["concept_source"] = pick.get("strategy") or pick.get("source_system") or ""
+        return pick
+
+    strategy = str(pick.get("strategy") or "").strip()
+    strategy_lc = strategy.lower()
+    source_system = str(pick.get("source_system") or "").strip()
+    source_lc = source_system.lower()
+    category = str(pick.get("category") or "").strip().lower()
+    pick_type = str(pick.get("pick_type") or "").strip().lower()
+
+    family = "standard"
+    source_for_attribution = strategy or source_system
+
+    # Order matters — most specific tags first.
+    if pick_type == "long_term_value" or source_lc.startswith(("value_screener", "ueps_")):
+        family = "long_term_value"
+    elif strategy == "skyrocket_detector" or source_system == "skyrocket_detector":
+        family = "skyrocket"
+    elif strategy == "tradingagents_consensus" or source_system == "tradingagents":
+        family = "tradingagents"
+    elif category == "penny":
+        family = "penny_stock"
+    elif "meme" in strategy_lc or "meme" in source_lc or category == "meme":
+        family = "meme_coin"
+    elif source_system in _MERCURY2_SOURCES:
+        family = "mercury2"
+    elif strategy in _REVERSE_ENGINEER_STRATEGIES or source_lc.startswith("winner_reverse"):
+        family = "reverse_engineer"
+
+    pick["concept_family"] = family
+    pick["concept_source"] = source_for_attribution
+    return pick
+
+
 def _normalize_pick(raw, source_system: str, status: str = "OPEN") -> dict:
     """Normalize a pick from any source into a common schema."""
     if not isinstance(raw, dict):
@@ -6628,6 +6725,12 @@ def _normalize_pick(raw, source_system: str, status: str = "OPEN") -> dict:
     if _pick.get("research_cohort") is None and _is_verified_alpha_pick(_pick):
         _pick["research_cohort"] = "verified_alpha"
     _enrich_va_cohort_fields(_pick)
+    # Concept taxonomy (Phase 1, 2026-04-30): stamp concept_family +
+    # concept_source on every pick so /audit can filter / aggregate by
+    # concept (penny / meme / skyrocket / mercury2 / long_term_value /
+    # reverse_engineer). Pure derivation from existing fields — no new
+    # data dependencies.
+    assign_concept_fields(_pick)
     return _pick
 
 
