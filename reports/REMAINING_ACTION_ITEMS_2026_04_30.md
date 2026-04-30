@@ -189,6 +189,110 @@ The loop walks rows 1-7 (verification) every iteration first, marks ✅
 where applicable, then picks the highest-`Order` row whose status is
 🟢 ready. One in-flight item from Bucket C at a time (rule §2.3).
 
+## 6.5. External-AI cross-check log (validated 2026-04-30 ~20:18 UTC)
+
+When external AIs (Grok, Codebuff, FreeBuff, etc.) submit cross-reference
+audits of the live dashboard, the loop should validate their specific
+claims against current state BEFORE adding their items to the queue.
+Many external audits work from **stale dashboard snapshots** (the public
+dashboard rebuilds hourly, but external sessions may quote a snapshot
+from days earlier). The loop must distinguish "stale concern" from
+"real new finding".
+
+### Grok cross-reference (received 2026-04-30 ~20:15 UTC) — empirical validation
+
+| Grok claim | Empirical reality (validated against `audit_dashboard/data/dashboard_data.json` 2026-04-30) | Verdict |
+|---|---|---|
+| "n=0 active equity picks" | 4 active EQUITY picks: AMD (rs-breakout-scout, INTRADAY), AMZN (mtf-align-scout, INTRADAY), PEP (stocks_ema_golden_cross, SWING), LLY (smart_money_accumulation, SWING) | ❌ STALE |
+| "UEPS path NOT producing visible output" | `ueps_picks.json` fresh @ 2026-04-30T17:02 UTC, n_long=30 (ADBE/QCOM/META/PYPL/HD/MSFT/MA/XOM/CRM/GOOG…). PR #547 (active_picks sync) merged 20:12 UTC; next 4h cron at ~23:15 UTC will surface them on the main /audit table | ❌ PARTIALLY STALE — UEPS *generation* working; *active-table sync* fixed in PR #547 (just merged); next cron will resolve. |
+| "1,860 affected picks need re-resolve" | Per `reports/re_resolve_dry_run_2026_04_30.md`: actual scope **73 picks**, 13.7% flip rate. The 1,860 number came from an earlier draft. | ❌ STALE NUMBER |
+| "Resolver bug still blocking Forex/Commodity" | PR #531 shipped; A/B replay measured 13.7% flip; verdict REJECTED on unachievable non-JPY PF≥5 bar (panel itself flagged that bar suspicious). Empirical: JPY pair PF 2.08 OUTPERFORMS non-JPY 1.41. Renegotiation queued (drop non-JPY 5.0→1.5). | ⚠️ MISCHARACTERIZED — the resolver isn't "still blocking"; the project is in threshold-renegotiation phase, not bug-fix phase. |
+| "kimi_riseoftheclaw / luxalgo_confluence edge-delivery validation needed" | Already validated 2026-04-30 ~04:00 UTC: kimi ~294/wk vs 30/wk target; luxalgo ~588/wk vs 110/wk target. Both well above. | ❌ STALE — already verified PASS earlier today |
+| "Vol-target Kelly sidecar (PR #527/#533) not yet shadow-started" | TRUE. Default-off pending 14-day shadow. Tracked in our queue at row 13 (B9 prerequisite path). | ✅ REAL — already in queue |
+| "Full 5-stream consensus weighting not wired" (qwen3.5 audit flag) | TRUE. PR #527 description claims 5-stream but code uses `realized_vol_pct` only. | ✅ REAL — already in 04:00 UTC backlog |
+| "FOREX non-JPY threshold renegotiation 5.0→1.5" | TRUE. Already in 04:00 UTC update as queued action. | ✅ REAL — already tracked |
+| "ETF source diversification (86.8% kimi concentration)" | TRUE. Real risk. | ✅ REAL — add to queue (NEW B11) |
+| "CFTC COT live-wire" | Already in our queue at row 15 (B7). | ✅ REAL — already in queue |
+| "Source-liveness watchdog" | Per `reports/silent_failure_investigation_2026_04_29.md` Fix 4. Design exists, no code yet. | ✅ REAL — add to queue (NEW B12) |
+| "Per-class HMM regime detection" | Design specs in `reports/NEXT_SESSION_P0_DESIGN_SPECS_2026_04_29.md`. Local prototype exists; uncommitted. | ✅ REAL — add to queue (NEW B13) |
+| "Liquidity / slippage stress test before live" | TRUE. CRYPTO sidecars (#525/#527) lack slippage realism in current backtest. | ✅ REAL — add to queue (NEW B14) |
+| "Cross-asset correlation monitor" | TRUE. No monitor exists for cross-class beta shifts when SHORT regime-gate flips. | ✅ REAL — add to queue (NEW B15) |
+
+### Net additions from Grok review
+
+The following items are **genuinely new** and should be appended to the
+backlog. They were NOT in §4 / §6 before this validation pass.
+
+#### B11 — ETF source diversification
+- **Files:** new emitter (TBD — likely `alpha_engine/etf_*` modules), JSON_PICK_SOURCES entry
+- **What:** Reduce kimi 86.8% concentration in the ETF active book by adding ≥1 alternative ETF source. Candidates: SPDR sector-ETF rotation feed, iShares low-vol screen, RAFI factor weights.
+- **Risk:** LOW (additive emitter).
+- **Tests:** New `tests/test_etf_*.py`.
+- **Prereqs:** None.
+
+#### B12 — Source-liveness watchdog
+- **Files:** new `tools/source_liveness_watchdog.py`, optional CI workflow
+- **What:** Per Fix 4 of `reports/silent_failure_investigation_2026_04_29.md`. Measures source-file modification-time + row-count delta to prevent dashboard-layer false-Severity-1 alerts. Warn-only artifact.
+- **Risk:** LOW (warn-only).
+- **Tests:** Unit + workflow YAML.
+- **Prereqs:** None.
+
+#### B13 — Per-class HMM regime detection
+- **Files:** `alpha_engine/risk/regime_filter.py` (uncommitted prototype), `audit_trail/quality_gates.py` (consume)
+- **What:** Replace the CRYPTO-only proxy `_is_crypto_bull_regime` with per-asset-class Hidden Markov Model regime detection. Would catch failures like the goldmine_stocks EQUITY 13-LONG-picks-at-0%-WR pattern.
+- **Risk:** HIGH (changes gating across all asset classes; default-OFF behind shadow flag for ≥7d mandatory).
+- **Tests:** New `tests/test_regime_filter_per_class.py` + pre/post score-distribution capture.
+- **Prereqs:** B12 (source-liveness watchdog) — need to detect silent failures before flipping any new gate on.
+
+#### B14 — Liquidity / slippage stress test before any live flip
+- **Files:** `tools/slippage_stress_test.py` (new), backtest harness extension
+- **What:** Simulate 2× volume-spike scenarios on CRYPTO sidecars (#525, #527) before flipping to live. Currently zero slippage realism in the backtest.
+- **Risk:** LOW (offline analysis tool).
+- **Tests:** Tool tests + a sample stress run on existing data.
+- **Prereqs:** None.
+
+#### B15 — Cross-asset correlation monitor
+- **Files:** new `audit_trail/cross_asset_correlation.py`, dashboard panel
+- **What:** Daily monitor for cross-class beta shifts when SHORT regime-gate / vol-target sidecars flip on. Detects hedge leakage from CRYPTO into EQUITY/FX.
+- **Risk:** LOW (read-only monitor).
+- **Tests:** Unit tests for correlation math + Playwright snapshot.
+- **Prereqs:** None.
+
+### Gemma4-cloud cross-reference (received 2026-04-30 ~20:20 UTC) — empirical validation
+
+Gemma4 ran a code-architecture review listing 11 specific module paths and
+claiming they implement the documented hedge-fund pipeline. **All 11
+verified to exist** (`audit_dashboard/ueps_section_renderer.py`,
+`audit_trail/pead_strategy.py`, `audit_trail/non_crypto_smart_score.py`,
+`alpha_engine/vol_targeted_sizer.py`, `audit_trail/hf_risk_management.py`,
+`audit_dashboard/meta_model_trainer.py`,
+`audit_dashboard/data/meta_model_weights.json`,
+`audit_trail/forward_test_gates.py`, `audit_trail/hf_statistical_rigor.py`,
+`audit_trail/auto_rollback_triggers.py`, `audit_trail/kill_list_audit.py`).
+
+**Gemma4 verdict:** "implementation is mature and consistent with the
+research summary." No new gaps surfaced beyond the items already in our
+queue. The only "new" item (CFTC COT has no `cot_engine` directory) is a
+misread — the scaffold is at `tools/cftc_cot_fetcher.py`, tracked here as
+B7.
+
+**Net additions from Gemma4 cross-reference: zero.** Confirmatory review.
+
+### Updated authoritative queue (rows 18-22 appended; ordering by risk × prereq-readiness)
+
+| Order | ID | Title | Risk | Prereqs | Status |
+|------:|---|---|---|---|---|
+| 18 | B11 | ETF source diversification | LOW | none | 🟢 ready |
+| 19 | B12 | Source-liveness watchdog | LOW | none | 🟢 ready |
+| 20 | B14 | Liquidity / slippage stress test | LOW | none | 🟢 ready |
+| 21 | B15 | Cross-asset correlation monitor | LOW | none | 🟢 ready |
+| 22 | B13 | Per-class HMM regime detection | HIGH | B12 ✓ + 7d soak | ⏳ blocked on B12 |
+
+The hourly loop will pick these up in the same top-down walk after the
+existing rows 1-17 settle. The HIGH-risk B13 (per-class HMM) is gated on
+the source-liveness watchdog landing first per the Wire-Up Rule's risk-
+ordering principle.
+
 ## 7. When to stop
 
 The loop completes when:
