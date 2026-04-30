@@ -435,6 +435,96 @@ net beats the old gate's by Wilson 95% lower bound.
 - B16 (forward-only edge audit) — must ship first to provide the
   `after_cost_net_per_trade` + `wilson_lb_wr` fields on every pick.
 
+#### B18 — Shadow-mode auto-promotion for "no closed history" strategies (added 2026-04-30 ~20:50 UTC)
+
+Discovered during the volume-health/buried-pick audit on 2026-04-30: **4
+strategies have currently-emitting active_raw picks but ZERO closed
+history**: `enhanced_ml_A_xgboost` (27 raw), `regime_terminal` (10 raw,
+EQUITY), `smart_money_consensus` (4 raw, EQUITY), and
+`super signal (strong) via ml_crypto_pred` (12 raw, CRYPTO). Combined,
+that is 53 currently-filtered active-raw picks from strategies that
+**cannot prove themselves** because they get filtered before any pick
+ever closes.
+
+This is the **chicken-and-egg trap**: the HC gate requires forward-WR /
+forward-PF / strat_fwd_wr signals to promote → those signals require
+closed picks → closed picks require picks getting through the gate.
+Without a shadow-mode escape hatch the trap is permanent.
+
+**Proposed: add a "shadow-mode auto-promotion" path:**
+
+1. For any strategy with **zero closed history** but **≥10 active_raw
+   emits over a 14-day window**, auto-promote ONE pick per cycle to
+   "shadow active" status (visible on /audit but flagged with a
+   `shadow_mode=true` field).
+2. Shadow-mode picks are sized at **10% of normal** (so a real-money
+   operator's exposure is bounded if the strategy is silently bad).
+3. After ≥10 closed shadow picks, recompute the strategy's WR + Wilson
+   lb. If after-cost net is positive AND Wilson lb ≥ 50%, graduate
+   from shadow → full HC eligibility. Otherwise demote to
+   `BLOCKED_SOURCE_SYSTEMS` per the existing kill-list pattern.
+4. Cap concurrent shadow-mode picks at **5 system-wide** (so the
+   shadow book can't overwhelm the active book).
+
+**Files:**
+
+- `audit_trail/quality_gates.py` — new helper `should_shadow_promote()`
+  consulted by `passes_active_gate`.
+- `audit_trail/dashboard_generator.py` — emit `shadow_mode` field per
+  pick; add a "Shadow Probation" panel.
+- `tools/dashboard_hc_rules.py` — exclude shadow-mode picks from HC.
+
+**Risk:** MEDIUM. Default-OFF behind `SHADOW_MODE_AUTO_PROMOTE_ENABLED=1`
+flag. Caps make the blast radius bounded.
+
+**Tests:** unit tests on the promotion threshold logic; regression test
+that the 5-system-wide cap is enforced.
+
+**Prereqs:** B16 (forward-only edge audit) — needed for the after-cost
+net check.
+
+#### B19 — Pair-level exception carve-out for proven (strategy, symbol) pairs (added 2026-04-30 ~20:50 UTC)
+
+Discovered the same audit: **`atr_percentile_gate` LONG on `BTCUSDT`**
+shows WR 84% (Wilson 95% lower bound 65%) on n=25 closed picks (21/25
+wins on BTCUSDT alone — pure single-symbol pattern). The strategy is
+currently filtered out of the active book because its overall stats
+include alt-coin emissions that drag the average down. The BTC pair
+pattern is real; promoting the whole strategy would over-extrapolate.
+
+**Proposed: pair-level carve-out:**
+
+1. New module `alpha_engine/pair_exceptions.py` — registry of explicit
+   `(strategy, symbol)` carve-outs that bypass the strategy-level HC
+   gate when the **pair-specific** Wilson lb ≥ 60% AND n ≥ 20.
+2. Auto-derive the registry weekly from
+   `_build_strategy_symbol_track_stats` output. New entries require
+   operator sign-off via a doc-only PR (NOT auto-merging).
+3. Carve-out picks are clearly tagged with `exception_carve_out=true`
+   on /audit so the operator can see they're a single-pair allow,
+   not a general strategy promotion.
+
+Initial registry candidates (one verified, more after B16 forward-only
+audit lands):
+- `(atr_percentile_gate, BTCUSDT, LONG)` — WR 84% Wlb 65% on n=25.
+
+**Files:**
+
+- `alpha_engine/pair_exceptions.py` (new).
+- `audit_trail/quality_gates.py` — consult registry before filter
+  decision.
+- `tools/derive_pair_exceptions.py` (new) — weekly cron that proposes
+  new entries based on pair-track stats.
+
+**Risk:** MEDIUM. Default-OFF; new entries require a code-change PR so
+operator review is enforced.
+
+**Tests:** unit tests on the registry-consultation gate; regression
+test that the BTCUSDT carve-out passes; explicit test that an alt-coin
+pair on the same strategy is NOT carved out.
+
+**Prereqs:** None. Can ship in parallel with B16.
+
 ### Updated authoritative queue (rows 8 + 18-23; ordering by risk × prereq-readiness × user priority)
 
 The operator escalated B16 + B17 as the highest-priority items: they
