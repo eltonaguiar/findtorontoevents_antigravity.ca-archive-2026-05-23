@@ -167,19 +167,19 @@ deltas before writing code.
 
 | Order | ID | Title | Risk | Prereqs (must be ✅) | Status |
 |------:|---|---|---|---|---|
-| 1 | V1 | UEPS picks reach active_picks | n/a | merge of #547 ✓ | ⏳ pending next 4h cron |
-| 2 | V2 | Equity reclassify to POSITION | n/a | dashboard rebuild | ⏳ pending next hourly cron |
-| 3 | V3 | TradingAgents dry-run dormant | n/a | merge of #544 ✓ | ⏳ pending |
-| 4 | V4 | Penny skyrocket cron wired | n/a | merge of #546 ✓ | ⏳ pending |
-| 5 | V5 | PEAD cache persists | n/a | merge of #545 ✓ + 2 cron cycles | ⏳ pending ≥4h |
-| 6 | V6 | Concept taxonomy 100% coverage | n/a | merge of #548 ✓ | ⏳ pending next dashboard rebuild |
-| 7 | V7 | BOND credit-spread emits | n/a | merge of #545 ✓ + next bond-agent cron | ⏳ pending |
+| 1 | V1 | UEPS picks reach active_picks | n/a | merge of #547 ✓ | ✅ 30 long_term_value picks (2026-04-30 loop) |
+| 2 | V2 | Equity reclassify to POSITION | n/a | dashboard rebuild | ⏳ partial — 2 active EQUITY POSITION; 0 closed (UEPS not exited yet) |
+| 3 | V3 | TradingAgents dry-run dormant | n/a | merge of #544 ✓ | ✅ ENABLED:OFF confirmed (2026-04-30 loop) |
+| 4 | V4 | Penny skyrocket cron wired | n/a | merge of #546 ✓ | ✅ penny-skyrocket-runner.yml exists (2026-04-30 loop) |
+| 5 | V5 | PEAD cache persists | n/a | merge of #545 ✓ + 2 cron cycles | ⏳ pending — < 2 alpha-engine-live cycles since merge |
+| 6 | V6 | Concept taxonomy 100% coverage | n/a | merge of #548 ✓ | ✅ 28/28 coverage on active picks (2026-04-30 loop) |
+| 7 | V7 | BOND credit-spread emits | n/a | merge of #545 ✓ + next bond-agent cron | ⚠️ diagnostic — 0 picks today (signal-availability gate; not hard fail) |
 | 8 | B1 | LONG-TERM TF dropdown alias | LOW | none | 🟢 ready |
 | 9 | B2 | Asset-Class × TF grid panel | LOW | none | 🟢 ready |
 | 10 | B3 | Freshness empty_lanes ext | LOW | B2 in flight | 🟢 ready (after B2 starts) |
 | 11 | B4 | Cursor Phase 2 concept registry | MED | #548 ✓ | 🟢 ready |
 | 12 | B8 | Kill-switch leak verify | UNK | none | 🟢 ready |
-| 13 | B9 | TradingAgents wire-in (shadow) | LOW | V1 ✓ | ⏳ blocked on V1 |
+| 13 | B9 | TradingAgents wire-in (shadow) | LOW | V1 ✓ | 🟢 ready (V1 ✅ 2026-04-30) |
 | 14 | B10 | UEPS KPI panel | LOW | V1 ✓ + n≥10 closes | ⏳ blocked on accrual |
 | 15 | B7 | CFTC COT live-wire | MED | V7 ✓ | ⏳ blocked on V7 |
 | 16 | B5 | Cursor Phase 3 scoring | HIGH | B4 ✓ + 48h soak | ⏳ blocked on B4 |
