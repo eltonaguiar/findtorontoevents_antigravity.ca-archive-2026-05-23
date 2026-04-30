@@ -952,11 +952,12 @@ def _load_external_kill_set():
                     age_days = (datetime.now(timezone.utc) - last_run_dt).total_seconds() / 86400.0
                     if age_days > max_age_days:
                         kill_list_expired = True
+                        _kl_count = len(kl_data.get("kill_list", []))
                         log.warning(
-                            "[DASHBOARD GATE] kill_list is %.1fd stale (>%dd max_age); "
-                            "treating as EXPIRED and unblocking all strategies. "
-                            "Re-run tools/strategy_killer.py to refresh.",
-                            age_days, max_age_days,
+                            "[DASHBOARD GATE] kill_list AUTO-EXPIRED: %d kill entries IGNORED "
+                            "(last_kill_run age=%.1fd > cap=%dd). Run "
+                            "`python tools/strategy_killer.py` to refresh with current edge data.",
+                            _kl_count, age_days, max_age_days,
                         )
                 except (ValueError, TypeError, ImportError) as e:
                     log.warning("[DASHBOARD GATE] could not parse last_kill_run=%r: %s", last_kill_run, e)

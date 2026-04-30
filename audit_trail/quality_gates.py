@@ -645,7 +645,7 @@ def _is_crypto_bull_regime() -> bool:
         elif btc_trend in ("UP", "BULLISH"):
             is_bull = True
         else:
-            # Unknown regime + non-bullish trend ÔåÆ allow SHORTs (not bull)
+            # Unknown regime + non-bullish trend → allow SHORTs (not bull)
             is_bull = False
         _REGIME_CACHE.update(mtime=st.st_mtime, is_bull=is_bull)
         return is_bull
@@ -659,7 +659,7 @@ def _crypto_short_gate_block_reason(pick: Dict[str, Any]) -> Optional[str]:
     """Return a block-reason string if this CRYPTO SHORT pick should be
     blocked under the Phase 2-A regime-gate flags, or None to pass through.
 
-    Both flags default-off ÔåÆ returns None ÔåÆ no behavior change.
+    Both flags default-off → returns None → no behavior change.
     """
     asset_class = str(pick.get("asset_class", "") or "").upper()
     if asset_class != "CRYPTO":
@@ -3813,9 +3813,9 @@ def passes_active_gate(pick: Dict[str, Any]) -> bool:
 
     # ── Phase 2-A CRYPTO SHORT regime-gate / kill-switch (default-OFF) ──
     # Panel finding (7/8, 2026-04-29): CRYPTO SHORT n=448 PF 1.000 (break-even).
-    # Two opt-in env-flags (both default-off ÔåÆ no behavior change):
-    #   CRYPTO_SHORT_DISABLED=1 ÔåÆ kill all crypto SHORTs
-    #   CRYPTO_SHORT_REGIME_GATE_ENABLED=1 ÔåÆ block crypto SHORTs in BULL regime
+    # Two opt-in env-flags (both default-off → no behavior change):
+    #   CRYPTO_SHORT_DISABLED=1 → kill all crypto SHORTs
+    #   CRYPTO_SHORT_REGIME_GATE_ENABLED=1 → block crypto SHORTs in BULL regime
     # FOREX/EQUITY/COMMODITY SHORTs and CRYPTO LONGs are unaffected.
     _short_block_reason = _crypto_short_gate_block_reason(pick)
     if _short_block_reason is not None:

@@ -302,3 +302,25 @@ The two larger follow-ups (kill-list reader unification per §3.3,
 `EQUITY_TRUST_TIER_EXEMPT_ENABLED` legacy flag retirement per §3.4) are
 documented here for tracking. **This PR is doc-only**; no code rides with
 it.
+
+---
+
+## 6. AI panel consolidation (5 reviewers polled)
+
+This branch was reviewed in parallel by 5 AI reviewers. Consolidated assessment of each:
+
+| Reviewer | Verdict | Quality | Notes |
+|---|---|---|---|
+| **Qwen 3 235B Instruct (Cerebras)** | "no fixes needed" | ❌ shallow | Reviewed only 1 of 19 PRs (#518). Missed all default-on changes. |
+| **opencode mercury-inception** | 5 fictitious fixes | ❌ hallucinated | Cited `pd.DataFrame.append`, missing `from typing import List`, JSON trailing commas — none exist in the actual diffs. Discarded. |
+| **roocode** | "no bugs found" | ❌ shallow | Same scope as Qwen; created the original `bd9afc16f0` shallow doc. |
+| **Claude Opus 4.7 (GitHub Copilot deep-review)** | 14 findings, 3 worth fixing | ✅ thorough | Reviewed all 19 PRs against actual diffs. Identified mojibake + blank line + CFTC URL escape. This doc is its consolidated output. |
+| **GitHub Copilot agent (different scope)** | 10 workflow YAML findings | ⚠️ off-topic | Targeted `.github/workflows/*.yml` — different commit window than the 19-PR set. Useful as a separate workstream; not addressed here. |
+| **ChatGPT Codex** | hedge-fund-grade verdict per asset class | ⚠️ different question | Produced `reports/ULTIMATE_GOAL_*.md` answering a strategic question, not a code review. Tracked separately under THEASK Phase 5 follow-ups. |
+
+**Action taken in this PR:**
+- Applied 2 of 3 surgical fixes documented in `aec6ed0b5d`: mojibake (PR #525, 5 lines) and PEP 8 blank line (PR #516).
+- Skipped CFTC URL escape fix (PR #526 is `CFTC_COT_FETCHER_ENABLED=0` default-off; no live exposure; can ship in a follow-up when wiring lands).
+- Added a new fix not in the original list: `_load_external_kill_set` warning now reports the count of expired kill entries so operators see the blast radius (the kill_list is currently 34d stale and would silently expire 541 entries on next run — visibility, not behavior change).
+
+**Cross-reference for future reviewers:** when multiple AI reviewers disagree, prefer the one that cites specific line numbers and quotes actual diffs. "No fixes needed" verdicts that cover only one of 19 commits should be treated as incomplete, not authoritative.

@@ -325,7 +325,6 @@ _GOLDMINE_STOCKS_KILLED_PAIRS = frozenset({
 })
 
 
-
 def _pair_is_blocked(sys_name: str, strat: str) -> bool:
     """Composite-pair blocklist check honoring per-pair rollback flags."""
     pair = (sys_name, strat)
