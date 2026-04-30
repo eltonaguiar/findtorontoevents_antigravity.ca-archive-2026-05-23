@@ -1,11 +1,11 @@
 {
-  "checked_at": "2026-04-30T14:24:11Z",
+  "checked_at": "2026-04-30T15:18:21Z",
   "edge_picks_found": [],
   "excluded_picks_notes": [
     {
       "symbol": "BTCUSDT",
       "source_system": "polymarket_signals",
-      "reason": "confidence 0.917 >= 0.90 danger zone"
+      "reason": "confidence 0.937 >= 0.90 danger zone"
     },
     {
       "symbol": "AVAXUSDT",
@@ -23,9 +23,9 @@
       "reason": "alpha_engine LONG excluded (37% WR)"
     },
     {
-      "symbol": "BNBUSDT",
-      "source_system": "pm_kalshi_signals",
-      "reason": "confidence 0.95 >= 0.90 danger zone"
+      "symbol": "TONUSDT",
+      "source_system": "alpha_engine",
+      "reason": "alpha_engine LONG excluded (37% WR)"
     },
     {
       "symbol": "PENGUUSDT",
@@ -43,65 +43,60 @@
       "reason": "tsmom_strategy excluded (n=1 closed)"
     },
     {
-      "symbol": "JUPUSDT",
-      "source_system": "dna_winner_picks",
-      "reason": "dna_winner edge is SHORT only; this pick is LONG"
+      "symbol": "ETHUSDT",
+      "source_system": "battleground",
+      "reason": "battleground demoted to WATCH (35.7% WR)"
+    },
+    {
+      "symbol": "XRPUSDT",
+      "source_system": "battleground",
+      "reason": "battleground demoted to WATCH (35.7% WR)"
     },
     {
       "symbol": "LINKUSDT",
       "source_system": "ml_gatekeeper",
       "reason": "strategy is VWAP Deviation Scalp, not fear_greed"
-    },
-    {
-      "symbol": "DOTUSDT",
-      "source_system": "mega_mutation",
-      "reason": "strategy is ema_momentum_m006, not fear_greed"
-    },
-    {
-      "symbol": "XRPUSDT",
-      "source_system": "fc_crypto_pro",
-      "reason": "strategy is drawdown_recovery_rsi_xrp, not fear_greed"
     }
   ],
   "data_freshness": {
     "copy_trader_intel/data/okx_picks.json": {
-      "last_modified": "2026-04-30T14:23:41Z",
+      "last_modified": "2026-04-30T15:17:50Z",
       "stale": false
     },
     "copy_trader_intel/data/bybit_picks.json": {
-      "last_modified": "2026-04-30T14:23:41Z",
+      "last_modified": "2026-04-30T15:17:50Z",
       "stale": false
     },
     "copy_trader_intel/data/bitget_picks.json": {
       "last_modified": "2026-04-25T06:31:32Z",
       "stale": true,
-      "age_days": 5.3
+      "age_days": 5.4
     },
     "copy_trader_intel/data/polymarket_picks.json": {
-      "last_modified": "2026-04-30T14:23:41Z",
+      "last_modified": "2026-04-30T15:17:50Z",
       "stale": false
     },
     "copy_trader_intel/data/highscore_active_picks.json": {
-      "last_modified": "2026-04-30T14:23:41Z",
+      "last_modified": "2026-04-30T15:17:50Z",
       "stale": false
     },
     "alpha_engine/data/polymarket_signals.json": {
-      "last_modified": "2026-04-30T14:23:40Z",
+      "last_modified": "2026-04-30T15:17:49Z",
       "stale": false
     },
     "alpha_engine/data/kalshi_signals.json": {
-      "last_modified": "2026-04-30T14:23:40Z",
+      "last_modified": "2026-04-30T15:17:49Z",
       "stale": false
     },
     "alpha_engine/data/prediction_market_whales.json": {
-      "last_modified": "2026-04-30T14:23:40Z",
+      "last_modified": "2026-04-30T15:17:49Z",
       "stale": false
     }
   },
   "recommendation": "WAIT",
-  "recommendation_reason": "No active picks match backtested Tier A/B edge criteria. 22 active picks reviewed; all either use excluded source systems (alpha_engine LONG, tsmom_strategy), exceed 0.90 confidence danger zone, or lack the required strategy tag (fear_greed). bitget_picks.json is 5.3 days stale.",
+  "recommendation_reason": "No active picks match backtested Tier A/B edge criteria. 21 active picks reviewed; all either use excluded source systems (alpha_engine LONG x4, tsmom_strategy x3, battleground x2), exceed 0.90 confidence danger zone (BTCUSDT conf=0.937), or lack required strategy/source tag. bitget_picks.json is 5.4 days stale — bitget copy-trader lane is dark.",
   "stale_files": [
     "copy_trader_intel/data/bitget_picks.json"
   ],
-  "total_active_picks_reviewed": 22
+  "total_active_picks_reviewed": 21
 }
