@@ -1,60 +1,49 @@
 {
-  "checked_at": "2026-04-30T18:04:12Z",
+  "checked_at": "2026-04-30T19:19:12Z",
+  "active_picks_scanned": 27,
   "edge_picks_found": [],
-  "excluded_picks": {
-    "count": 11,
-    "reasons": [
-      "battleground x1 (35.7% WR, WATCH only)",
-      "confidence>=0.90 x3 (copy_pm_comtruise BTCUSDT 0.938, kalshi_mtf ETHUSDT 0.950, kalshi_mtf BNBUSDT 0.907)",
-      "tsmom_strategy x3 (n=1 sample: PENGUUSDT, PLUMEUSDT, BIOUSDT)",
-      "alpha_engine LONG x4 (37% WR: AVAXUSDT, ADAUSDT, DYDXUSDT, TONUSDT)"
-    ]
-  },
+  "scan_notes": [
+    "No Tier A picks: 0 active picks match fear_greed+LONG+{LTC/BNB/TRX/XRP/DOT/LINK}",
+    "No Tier B picks: 0 active picks match claude_gainer_st+LONG or dna_winner+SHORT",
+    "Filtered out: BTCUSDT (conf=0.931 >= 0.90), XRPUSDT/ETHUSDT (battleground), AVAXUSDT/WLDUSDT/DYDXUSDT/ADAUSDT/TONUSDT (alpha_engine LONG), PENGUUSDT/BIOUSDT (tsmom_strategy)",
+    "NEARUSDT dna_winner_picks present but direction=LONG (need SHORT for edge)"
+  ],
   "data_freshness": {
     "okx_picks.json": {
-      "last_modified": "2026-04-30T18:03:41Z",
-      "age_seconds": 31,
+      "last_modified": "2026-04-30T19:18:55Z",
       "stale": false
     },
     "bybit_picks.json": {
-      "last_modified": "2026-04-30T18:03:41Z",
-      "age_seconds": 31,
+      "last_modified": "2026-04-30T19:18:55Z",
       "stale": false
     },
     "bitget_picks.json": {
       "last_modified": "2026-04-25T06:31:32Z",
-      "age_seconds": 462400,
       "stale": true
     },
     "polymarket_picks.json": {
-      "last_modified": "2026-04-30T18:03:41Z",
-      "age_seconds": 31,
+      "last_modified": "2026-04-30T19:18:55Z",
       "stale": false
     },
     "highscore_active_picks.json": {
-      "last_modified": "2026-04-30T18:03:41Z",
-      "age_seconds": 31,
+      "last_modified": "2026-04-30T19:18:55Z",
       "stale": false
     },
     "polymarket_signals.json": {
-      "last_modified": "2026-04-30T18:03:40Z",
-      "age_seconds": 32,
+      "last_modified": "2026-04-30T19:18:54Z",
       "stale": false
     },
     "kalshi_signals.json": {
-      "last_modified": "2026-04-30T18:03:40Z",
-      "age_seconds": 32,
+      "last_modified": "2026-04-30T19:18:54Z",
       "stale": false
     },
     "prediction_market_whales.json": {
-      "last_modified": "2026-04-30T18:03:40Z",
-      "age_seconds": 32,
+      "last_modified": "2026-04-30T19:18:54Z",
       "stale": false
     }
   },
   "stale_files": [
-    "bitget_picks.json (5 days old, last: 2026-04-25T06:31:32Z)"
+    "bitget_picks.json (last updated 2026-04-25, 5 days stale)"
   ],
-  "recommendation": "WAIT",
-  "recommendation_reason": "0 Tier-A/B edge picks active. All 26 active picks excluded by quality gates (battleground, high-confidence danger zone, tsmom insufficient sample, alpha_engine LONG underperformer). bitget_picks.json is stale (5 days). Monitor for fear_greed LONG entries on LTCUSDT/BNBUSDT/XRPUSDT/DOTUSDT/LINKUSDT or claude_gainer_st LONG signals."
+  "recommendation": "WAIT"
 }
