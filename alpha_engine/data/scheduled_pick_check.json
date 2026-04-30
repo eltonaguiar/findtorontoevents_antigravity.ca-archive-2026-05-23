@@ -1,82 +1,60 @@
 {
-  "checked_at": "2026-04-30T17:02:39Z",
-  "edge_picks_found": [
-    {
-      "id": "claude_gainer_st_LTCUSDT_LONG_st_rsi_momentum_confluence_20260430 150836",
-      "symbol": "LTCUSDT",
-      "direction": "LONG",
-      "strategy": "st_rsi_momentum_confluence_symbol_locked",
-      "source_system": "claude_gainer_st",
-      "confidence": 0.7165,
-      "tier": "B",
-      "reason": "claude_gainer_st LONG 59%WR n=919 +300% cum"
-    }
-  ],
+  "checked_at": "2026-04-30T18:04:12Z",
+  "edge_picks_found": [],
+  "excluded_picks": {
+    "count": 11,
+    "reasons": [
+      "battleground x1 (35.7% WR, WATCH only)",
+      "confidence>=0.90 x3 (copy_pm_comtruise BTCUSDT 0.938, kalshi_mtf ETHUSDT 0.950, kalshi_mtf BNBUSDT 0.907)",
+      "tsmom_strategy x3 (n=1 sample: PENGUUSDT, PLUMEUSDT, BIOUSDT)",
+      "alpha_engine LONG x4 (37% WR: AVAXUSDT, ADAUSDT, DYDXUSDT, TONUSDT)"
+    ]
+  },
   "data_freshness": {
-    "okx_picks": {
-      "path": "copy_trader_intel/data/okx_picks.json",
-      "last_modified_unix": 1777568527,
-      "last_modified_iso": "2026-04-30T17:02:07Z",
-      "age_seconds": 32,
+    "okx_picks.json": {
+      "last_modified": "2026-04-30T18:03:41Z",
+      "age_seconds": 31,
       "stale": false
     },
-    "bybit_picks": {
-      "path": "copy_trader_intel/data/bybit_picks.json",
-      "last_modified_unix": 1777568527,
-      "last_modified_iso": "2026-04-30T17:02:07Z",
-      "age_seconds": 32,
+    "bybit_picks.json": {
+      "last_modified": "2026-04-30T18:03:41Z",
+      "age_seconds": 31,
       "stale": false
     },
-    "bitget_picks": {
-      "path": "copy_trader_intel/data/bitget_picks.json",
-      "last_modified_unix": 1777098692,
-      "last_modified_iso": "2026-04-25T06:31:32Z",
-      "age_seconds": 469867,
+    "bitget_picks.json": {
+      "last_modified": "2026-04-25T06:31:32Z",
+      "age_seconds": 462400,
       "stale": true
     },
-    "polymarket_picks": {
-      "path": "copy_trader_intel/data/polymarket_picks.json",
-      "last_modified_unix": 1777568527,
-      "last_modified_iso": "2026-04-30T17:02:07Z",
+    "polymarket_picks.json": {
+      "last_modified": "2026-04-30T18:03:41Z",
+      "age_seconds": 31,
+      "stale": false
+    },
+    "highscore_active_picks.json": {
+      "last_modified": "2026-04-30T18:03:41Z",
+      "age_seconds": 31,
+      "stale": false
+    },
+    "polymarket_signals.json": {
+      "last_modified": "2026-04-30T18:03:40Z",
       "age_seconds": 32,
       "stale": false
     },
-    "highscore_active_picks": {
-      "path": "copy_trader_intel/data/highscore_active_picks.json",
-      "last_modified_unix": 1777568527,
-      "last_modified_iso": "2026-04-30T17:02:07Z",
+    "kalshi_signals.json": {
+      "last_modified": "2026-04-30T18:03:40Z",
       "age_seconds": 32,
       "stale": false
     },
-    "polymarket_signals": {
-      "path": "alpha_engine/data/polymarket_signals.json",
-      "last_modified_unix": 1777568525,
-      "last_modified_iso": "2026-04-30T17:02:05Z",
-      "age_seconds": 34,
-      "stale": false
-    },
-    "kalshi_signals": {
-      "path": "alpha_engine/data/kalshi_signals.json",
-      "last_modified_unix": 1777568525,
-      "last_modified_iso": "2026-04-30T17:02:05Z",
-      "age_seconds": 34,
-      "stale": false
-    },
-    "prediction_market_whales": {
-      "path": "alpha_engine/data/prediction_market_whales.json",
-      "last_modified_unix": 1777568525,
-      "last_modified_iso": "2026-04-30T17:02:05Z",
-      "age_seconds": 34,
+    "prediction_market_whales.json": {
+      "last_modified": "2026-04-30T18:03:40Z",
+      "age_seconds": 32,
       "stale": false
     }
   },
-  "recommendation": "TRADE_PARTIAL_STALE",
-  "notes": {
-    "stale_files": [
-      "bitget_picks"
-    ],
-    "total_active_picks_scanned": 25,
-    "tier_a_found": 0,
-    "tier_b_found": 1
-  }
+  "stale_files": [
+    "bitget_picks.json (5 days old, last: 2026-04-25T06:31:32Z)"
+  ],
+  "recommendation": "WAIT",
+  "recommendation_reason": "0 Tier-A/B edge picks active. All 26 active picks excluded by quality gates (battleground, high-confidence danger zone, tsmom insufficient sample, alpha_engine LONG underperformer). bitget_picks.json is stale (5 days). Monitor for fear_greed LONG entries on LTCUSDT/BNBUSDT/XRPUSDT/DOTUSDT/LINKUSDT or claude_gainer_st LONG signals."
 }

@@ -30,6 +30,24 @@ UEPS_PICKS = REPO / "audit_dashboard" / "data" / "ueps_picks.json"
 WINDOWS = (30, 100, 250)
 SIGNAL_FIELDS = ("trust_score", "strat_fwd_wr", "strat_fwd_pf", "confidence")
 
+# Without this filter, closed-pocket aggregates over-credit symbols that the
+# live gate now blocks (PR #535 sub-class kill, etc.) — yielding "edge" that is
+# not reachable going forward. Mirror the in-tree blacklists rather than
+# re-importing, to keep this tool stdlib-only.
+COMMODITY_BLACKLIST = frozenset({
+    "CL=F", "BZ=F", "HO=F", "RB=F", "NG=F",
+    "ZC=F", "ZS=F", "ZW=F", "LE=F", "HE=F", "KC=F", "CT=F",
+    "SI=F", "GC=F",
+})
+
+
+def _is_blacklisted(row: dict[str, Any]) -> bool:
+    cls = str(row.get("asset_class") or row.get("category") or "").upper()
+    sym = str(row.get("symbol") or "").upper()
+    if cls == "COMMODITY" and sym in COMMODITY_BLACKLIST:
+        return True
+    return False
+
 
 def _load_json(path: Path) -> Any:
     return json.loads(path.read_text(encoding="utf-8"))
@@ -129,15 +147,22 @@ def _print_table(title: str, lines: list[str]) -> None:
 def main() -> int:
     payload = _load_json(PAYLOAD)
     picks = payload.get("picks", {}) if isinstance(payload, dict) else {}
-    recent_closed = _to_rows(picks.get("recent_closed"))
+    recent_closed_all = _to_rows(picks.get("recent_closed"))
     active_raw = _to_rows(picks.get("active_raw"))
+
+    n_pre = len(recent_closed_all)
+    recent_closed = [r for r in recent_closed_all if not _is_blacklisted(r)]
+    n_filtered = n_pre - len(recent_closed)
 
     _print_table(
         "Inputs",
         [
             f"- payload: {PAYLOAD}",
-            f"- recent_closed rows: {len(recent_closed)}",
+            f"- recent_closed rows (raw): {n_pre}",
+            f"- recent_closed rows after blacklist filter: {len(recent_closed)} (dropped {n_filtered})",
             f"- active_raw rows: {len(active_raw)}",
+            "- blacklist filter: drops COMMODITY rows whose symbol is in COMMODITY_BLACKLIST",
+            "  (PR #535 sub-class kill — those rows can no longer be replicated by the live gate)",
         ],
     )
 
