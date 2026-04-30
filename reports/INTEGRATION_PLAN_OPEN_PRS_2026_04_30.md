@@ -391,3 +391,53 @@ Includes runtime artifacts that should not be in a code-review PR:
 
 *Synthesis complete. Final plan ready for operator review. Total reviewer streams synthesized: 8 (Cursor, gemma4-cloud, artiku348, Subagent B, qwen3.5cloud quant audit, Claude Opus per-PR, FreeBuff, my direct verification + 2-AI panel). Unanimous calls: 4. Adjustments adopted: 5. Disagreements remaining: 0.*
 
+---
+
+## Cross-validation against GitHub Copilot Cloud review (Stream #9, 2026-04-30)
+
+A 9th reviewer stream landed: **GitHub Copilot Cloud session** (Claude Sonnet 4.6) at https://github.com/eltonaguiar/findtorontoevents_antigravity.ca/tasks/c816bd64-47b8-4ffe-bd0b-e926f11ee3be. Largely re-confirms our 8-stream synthesis. **2 new findings, 1 corrected claim, 1 re-opened operator decision.**
+
+### NEW findings (verified, action taken)
+
+1. **PR #455 body is malformed: literal `$(type pr_whatif_body.md)` (unexpanded shell)** — verified via `gh pr view 455 --json body`. Close-comment posted at [PR #455 comment](https://github.com/eltonaguiar/findtorontoevents_antigravity.ca/pull/455#issuecomment-4349002899).
+
+2. **PR #450 is strict subset of PR #457** — verified via `gh pr diff --name-only`:
+   - #450 has 4 files; #457 has all 4 + 8 more (analysis tools + UNKNOWN normalization docs)
+   - Distinct from Subagent B's "#457 NOT superseded by #501/#503" — different layer comparison
+   - Close-comment posted at [PR #450 comment](https://github.com/eltonaguiar/findtorontoevents_antigravity.ca/pull/450#issuecomment-4349003117)
+
+### Corrected claim (Copilot wrong on this point)
+
+3. **PR #461 "clean re-extraction" claim — VERIFIED FALSE.** Copilot said "Clean re-extraction, cherry-picked from contaminated branch." Verified via `gh pr diff 461 --name-only`:
+   ```
+   battle_test.log
+   battle_test_results.json
+   trading_bot.log
+   trading_results.json
+   ```
+   All 4 polluted runtime artifacts are STILL in the PR (23 files total). **Our HOLD verdict stands** — needs another clean re-extraction excluding these data files.
+
+### Re-opened operator decision
+
+4. **PR #528 — Copilot upgraded to "Wave 0 emergency merge"** while our plan says CLOSE. Same facts, different reading:
+
+   | Reading | Verdict | Rationale |
+   |---|---|---|
+   | Our plan + Subagent B + Panel #2 (3 streams) | **CLOSE** | PR #519 commit message explicit: "*the auto-expiry will fire on next run until tools/strategy_killer.py refreshes the list — this is the intended behaviour*" |
+   | Copilot Cloud + original Copilot SWE author (2 streams) | **MERGE EMERGENCY** | The empty kill-set bypasses 540 entries; "active production risk" |
+
+   **Both readings are defensible from the same facts.** The empty kill-set IS PR #519's intended behavior (force re-run of strategy_killer.py), AND it IS a temporary risk window if killer isn't run promptly.
+
+   **Operator decision criteria:**
+   - If the operator can run `python tools/strategy_killer.py` within the next dashboard cycle → **CLOSE #528** (proper fix)
+   - If the operator cannot run it promptly → **MERGE #528 as a stopgap** (fake the timestamp to maintain protection until killer runs)
+
+   Both close-comment (ours) and Copilot's "merge emergency" recommendation are now on PR #528. Operator decides.
+
+### Wave-order differences (minor)
+
+- **#520 vs #461 ordering:** Copilot puts #461 (Wave 2) before #520 (Wave 3); our plan keeps #520 first. With #461 still polluted (per #3 above), #461 is HOLD anyway — moot ordering.
+- **#451 wave assignment:** Copilot puts #451 in Wave 1 (security urgent). Our plan flagged it in AMEND due to sports smoke CI failure. Recommend Copilot's wave 1 only AFTER the smoke regression is fixed.
+
+### Net delta: 2 new close-recommendations posted; #461 HOLD reinforced; #528 disagreement formally captured.
+
