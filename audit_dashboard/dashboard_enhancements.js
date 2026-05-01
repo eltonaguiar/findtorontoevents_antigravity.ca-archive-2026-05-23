@@ -470,3 +470,84 @@
     initEnhancements();
   });
 })();
+
+// ── B2 (2026-05-01): Asset-Class × Timeframe lane grid ───────────────────
+// Reads window.DASHBOARD_DATA.asset_class_timeframe_grid emitted by
+// audit_trail/dashboard_generator._build_asset_class_timeframe_grid().
+// Renders into #ac-tf-grid-table (defined in template.html).
+// Called from init() in template.html after D is set.
+function renderAcTfGrid() {
+  var D = window.DASHBOARD_DATA || {};
+  var grid = D.asset_class_timeframe_grid;
+  var tableEl = document.getElementById('ac-tf-grid-table');
+  if (!tableEl) return;
+
+  if (!grid || !grid.grid) {
+    tableEl.closest('#ac-tf-grid-section').style.display = 'none';
+    return;
+  }
+
+  var classes = grid.asset_classes || [];
+  var timeframes = grid.timeframes || ['SCALP', 'INTRADAY', 'SWING', 'POSITION'];
+  var counts = grid.grid || {};
+  var emptyLanes = grid.empty_lanes || [];
+
+  // Build a Set of empty lane keys for quick lookup
+  var emptySet = new Set(emptyLanes.map(function(l) { return l.asset_class + '|' + l.timeframe; }));
+
+  // TF label map
+  var tfLabels = { SCALP: 'Scalp', INTRADAY: 'Intraday', SWING: 'Swing', POSITION: 'Position' };
+
+  // Color scale by count
+  function cellStyle(count, isEmpty) {
+    if (isEmpty) return 'background:rgba(239,68,68,0.08);color:#f87171;border:1px solid rgba(239,68,68,0.25);';
+    if (count === 0) return 'background:rgba(239,68,68,0.08);color:#f87171;border:1px solid rgba(239,68,68,0.25);';
+    if (count >= 5) return 'background:rgba(34,197,94,0.15);color:#22c55e;border:1px solid rgba(34,197,94,0.3);';
+    if (count >= 2) return 'background:rgba(234,179,8,0.12);color:#fbbf24;border:1px solid rgba(234,179,8,0.3);';
+    return 'background:rgba(99,102,241,0.12);color:#a5b4fc;border:1px solid rgba(99,102,241,0.3);';
+  }
+
+  var html = '<thead><tr>';
+  html += '<th style="text-align:left;padding:4px 8px;color:var(--text-dim);font-size:11px;font-weight:600;border-bottom:1px solid var(--border)">Asset</th>';
+  timeframes.forEach(function(tf) {
+    html += '<th style="text-align:center;padding:4px 8px;color:var(--text-dim);font-size:11px;font-weight:600;border-bottom:1px solid var(--border)">' + (tfLabels[tf] || tf) + '</th>';
+  });
+  html += '</tr></thead><tbody>';
+
+  classes.forEach(function(ac) {
+    html += '<tr>';
+    html += '<td style="padding:4px 8px;font-size:12px;font-weight:600;color:var(--text);border-bottom:1px solid rgba(255,255,255,0.04)">' + ac + '</td>';
+    timeframes.forEach(function(tf) {
+      var count = (counts[ac] || {})[tf] || 0;
+      var key = ac + '|' + tf;
+      var isEmpty = emptySet.has(key);
+      var tooltip = isEmpty ? 'title="Empty lane: ' + ac + ' × ' + tf + ' has no active picks"' : 'title="' + count + ' active pick' + (count !== 1 ? 's' : '') + '"';
+      var icon = (count === 0) ? '⚠' : count;
+      html += '<td ' + tooltip + ' style="text-align:center;padding:4px 8px;border-radius:4px;font-size:12px;font-weight:700;cursor:default;' + cellStyle(count, isEmpty) + '">' + icon + '</td>';
+    });
+    html += '</tr>';
+  });
+
+  html += '</tbody>';
+  tableEl.innerHTML = html;
+
+  // Update empty badge
+  var badge = document.getElementById('ac-tf-empty-badge');
+  if (badge) {
+    if (emptyLanes.length > 0) {
+      badge.textContent = emptyLanes.length + ' empty lane' + (emptyLanes.length !== 1 ? 's' : '') + ' ⚠';
+      badge.style.display = 'inline-block';
+    } else {
+      badge.style.display = 'none';
+    }
+  }
+}
+
+// Wire renderAcTfGrid into the data-loaded lifecycle
+window.addEventListener('dashboard-data-loaded', renderAcTfGrid);
+// Also call on DOMContentLoaded in case data is already present
+if (document.readyState === 'loading') {
+  document.addEventListener('DOMContentLoaded', function() { setTimeout(renderAcTfGrid, 500); });
+} else {
+  setTimeout(renderAcTfGrid, 500);
+}

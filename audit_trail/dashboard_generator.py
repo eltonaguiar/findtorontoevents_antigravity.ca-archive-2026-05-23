@@ -14361,6 +14361,11 @@ def generate():
     except Exception as _e:  # noqa: BLE001
         log.warning("ML feature persistence/edge analytics skipped: %s", _e)
 
+    # B2 (2026-05-01): Asset-Class × Timeframe grid for the /audit lane panel.
+    payload["asset_class_timeframe_grid"] = _build_asset_class_timeframe_grid(
+        payload["picks"]["active"]
+    )
+
     # Sanitize inf/-inf/nan to None — JSON spec forbids these literals, and
     # browser JSON.parse() rejects the whole file on the first occurrence
     # (which is what broke /audit on 2026-04-27 with "profit_factor": Infinity).
@@ -14409,6 +14414,49 @@ def generate():
     log.info("  Written to:    %s", out_path)
 
     return payload
+
+
+def _build_asset_class_timeframe_grid(active_picks):
+    """Build the Asset-Class × Timeframe grid payload for the /audit lane panel (B2).
+
+    Returns a dict with:
+      - asset_classes: sorted list of classes present in active_picks
+      - timeframes: canonical ordered list [SCALP, INTRADAY, SWING, POSITION]
+      - grid: {asset_class: {timeframe: count}}
+      - empty_lanes: list of {asset_class, timeframe} for cells with 0 picks
+    """
+    canonical_timeframes = ["SCALP", "INTRADAY", "SWING", "POSITION"]
+    canonical_classes = ["CRYPTO", "EQUITY", "FOREX", "BOND", "ETF", "COMMODITY"]
+
+    counts: dict[str, dict[str, int]] = {}
+    for p in active_picks or []:
+        if not isinstance(p, dict):
+            continue
+        ac = str(p.get("asset_class") or "UNKNOWN").upper()
+        tf = str(
+            p.get("timeframe") or p.get("trade_timeframe") or "UNKNOWN"
+        ).upper()
+        if ac not in counts:
+            counts[ac] = {}
+        counts[ac][tf] = counts[ac].get(tf, 0) + 1
+
+    # Include all canonical classes even if empty (so the grid is always 6×4)
+    for ac in canonical_classes:
+        counts.setdefault(ac, {})
+
+    empty_lanes = []
+    for ac in canonical_classes:
+        for tf in canonical_timeframes:
+            if counts.get(ac, {}).get(tf, 0) == 0:
+                empty_lanes.append({"asset_class": ac, "timeframe": tf})
+
+    return {
+        "asset_classes": canonical_classes,
+        "timeframes": canonical_timeframes,
+        "grid": {ac: {tf: counts.get(ac, {}).get(tf, 0) for tf in canonical_timeframes} for ac in canonical_classes},
+        "empty_lanes": empty_lanes,
+        "total_active": len(active_picks) if active_picks else 0,
+    }
 
 
 def _build_ueps_aggregate_stats(closed_picks):
