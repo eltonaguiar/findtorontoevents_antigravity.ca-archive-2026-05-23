@@ -167,12 +167,12 @@ deltas before writing code.
 
 | Order | ID | Title | Risk | Prereqs (must be ✅) | Status |
 |------:|---|---|---|---|---|
-| 1 | V1 | UEPS picks reach active_picks | n/a | merge of #547 ✓ | ⏳ pending next 4h cron |
+| 1 | V1 | UEPS picks reach active_picks | n/a | merge of #547 ✓ | ❌ FAIL 2026-05-01: 0 UEPS rows — race: alpha-engine-live cron overwrites active_picks.json; B28 (§6.7) is the root-cause fix |
 | 2 | V2 | Equity reclassify to POSITION | n/a | dashboard rebuild | ⏳ pending next hourly cron |
-| 3 | V3 | TradingAgents dry-run dormant | n/a | merge of #544 ✓ | ⏳ pending |
-| 4 | V4 | Penny skyrocket cron wired | n/a | merge of #546 ✓ | ⏳ pending |
-| 5 | V5 | PEAD cache persists | n/a | merge of #545 ✓ + 2 cron cycles | ⏳ pending ≥4h |
-| 6 | V6 | Concept taxonomy 100% coverage | n/a | merge of #548 ✓ | ⏳ pending next dashboard rebuild |
+| 3 | V3 | TradingAgents dry-run dormant | n/a | merge of #544 ✓ | ✅ PASS 2026-05-01: `--dry-run` prints "TRADINGAGENTS_EMITTER_ENABLED: OFF" and exits |
+| 4 | V4 | Penny skyrocket cron wired | n/a | merge of #546 ✓ | ✅ PASS 2026-05-01: penny-skyrocket-runner.yml exists, cron `48 14 * * 1-5`, not disabled |
+| 5 | V5 | PEAD cache persists | n/a | merge of #545 ✓ + 2 cron cycles | ⏳ pending ≥4h — no git commits to data/earnings/ yet |
+| 6 | V6 | Concept taxonomy 100% coverage | n/a | merge of #548 ✓ | ✅ PASS 2026-05-01: 29/29 active picks have concept_family (100%) |
 | 7 | V7 | BOND credit-spread emits | n/a | merge of #545 ✓ + next bond-agent cron | ⏳ pending |
 | 8 | B1 | LONG-TERM TF dropdown alias | LOW | none | 🟢 ready |
 | 9 | B2 | Asset-Class × TF grid panel | LOW | none | 🟢 ready |

@@ -81,7 +81,7 @@ jobs:
           PYTHONPATH: ${{ github.workspace }}
         run: python -m tools.run_ueps_pickers
 
-      - name: Commit ueps_picks.json + active_picks.json
+      - name: Commit ueps_picks.json
         id: commit
         if: steps.run_pickers.outcome == 'success'
         continue-on-error: true
@@ -90,23 +90,20 @@ jobs:
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "github-actions[bot]@users.noreply.github.com"
-          # Stage BOTH files so UEPS picks reach the shared active ledger
-          # consumed by audit_trail.dashboard_generator. Without staging
-          # active_picks.json, the run_ueps_pickers script's
-          # sync_to_active_picks() output is silently discarded with the
-          # ephemeral runner FS at job end (the bug fixed by this PR —
-          # empirically verified on 2026-04-30: 30 fresh long_picks in
-          # ueps_picks.json vs 0 ueps_-prefixed rows in active_picks.json
-          # despite the script writing to both every cycle).
-          git add audit_dashboard/data/ueps_picks.json \
-                  alpha_engine/data/active_picks.json
+          # B28 (2026-05-01): ueps_picks.json is now registered directly in
+          # JSON_PICK_SOURCES (audit_trail/dashboard_generator.py), so the dashboard
+          # reads it on every rebuild without any sync into active_picks.json.
+          # Dropping active_picks.json from git-add eliminates the race: competing
+          # crons (alpha-engine-live, copy-trader-intelligence) overwrite active_picks.json
+          # every ~4h, which erased all UEPS rows inserted by sync_to_active_picks().
+          git add audit_dashboard/data/ueps_picks.json
           if git diff --cached --quiet; then
             echo "No changes to commit"
           else
             TS=$(date -u +"%Y-%m-%d %H:%M UTC")
             N_LONG=$(python -c "import json; print(json.load(open('audit_dashboard/data/ueps_picks.json'))['summary']['n_long'])" 2>/dev/null || echo "?")
             N_SHORT=$(python -c "import json; print(json.load(open('audit_dashboard/data/ueps_picks.json'))['summary']['n_short'])" 2>/dev/null || echo "?")
-            git commit -m "data: ueps picks refresh + active_picks sync - long=${N_LONG} short=${N_SHORT} (${TS}) [skip ci]"
+            git commit -m "data: ueps picks refresh - long=${N_LONG} short=${N_SHORT} (${TS}) [skip ci]"
             bash .github/scripts/safe_push.sh
           fi
 

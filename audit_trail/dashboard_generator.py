@@ -3913,6 +3913,18 @@ JSON_PICK_SOURCES.append((
     None,  # closed-pick outcomes settle via universal resolver
 ))
 
+# UEPS long-term value picks (B28 — 2026-05-01).
+# Root cause: PR #547's sync_to_active_picks() inserts rows into
+# alpha_engine/data/active_picks.json, but competing crons (alpha-engine-live,
+# copy-trader-intelligence) overwrite the whole file every ~4h, erasing UEPS rows.
+# Fix: register the dedicated ueps_picks.json directly here — same pattern as
+# tradingagents and skyrocket_detector. _extract_picks() now recognises "long_picks".
+JSON_PICK_SOURCES.append((
+    "ueps",
+    "audit_dashboard/data/ueps_picks.json",
+    None,  # closed-pick outcomes settle via universal resolver
+))
+
 PORTFOLIO_SOURCES = [
     ("paper_trading", "paper_trading/data/portfolios.json"),
     ("kimi_algorithms", "KIMI_RISEOFTHECLAW/data/portfolio_state.json"),
@@ -6760,6 +6772,7 @@ def _extract_picks(data):
             "active_picks",
             "open_picks",
             "picks",
+            "long_picks",  # ueps_picks.json (B28 — 2026-05-01)
             "forward_picks",
             "open_trades",
             "trades",

@@ -155,14 +155,14 @@ def sync_to_active_picks(
 ) -> int:
     """Promote UEPS picks from `payload` into the shared active_picks.json ledger.
 
+    DEPRECATED (B28, 2026-05-01): ueps_picks.json is now registered directly in
+    JSON_PICK_SOURCES (audit_trail/dashboard_generator.py). The dashboard reads it
+    on every rebuild without any sync into active_picks.json. Competing crons
+    overwrite active_picks.json every ~4h, erasing any inserts made here.
+    This function is left in place (harmless) until a cleanup PR removes it.
+
     Insert-only: existing entries matching ``(symbol, source_system)`` are left
     untouched, so ``entry_price`` and ``created_at`` aren't churned every 4h.
-    The weekly ``alpha_engine.value_screener_runner`` remains the authoritative
-    full-refresh path.
-
-    Without this, ``ueps_picks.json`` is a dashboard-only feed and the picks
-    never accumulate forward stats — the gap flagged in
-    ``updates/2026-04-29-ueps-emit-verification.md`` §5.
 
     Returns the count of newly-inserted picks.
     """
