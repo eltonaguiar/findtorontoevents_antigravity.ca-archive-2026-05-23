@@ -155,14 +155,19 @@ def sync_to_active_picks(
 ) -> int:
     """Promote UEPS picks from `payload` into the shared active_picks.json ledger.
 
+    DEPRECATED (B28 2026-05-01): UEPS picks now reach /audit's main active-picks
+    table via JSON_PICK_SOURCES registration in audit_trail/dashboard_generator.py
+    (same pattern as tradingagents PR #544, skyrocket PR #546). The insert-only
+    sync to active_picks.json raced with alpha-engine-live.yml full-file overwrites
+    and wiped UEPS rows within ~4h. This function remains callable but the
+    ueps-pick-runner.yml workflow no longer stages active_picks.json — so any
+    rows written here are discarded at runner teardown. Full removal of this
+    function is a follow-up task after B28 soaks for ≥1 week.
+
     Insert-only: existing entries matching ``(symbol, source_system)`` are left
     untouched, so ``entry_price`` and ``created_at`` aren't churned every 4h.
     The weekly ``alpha_engine.value_screener_runner`` remains the authoritative
     full-refresh path.
-
-    Without this, ``ueps_picks.json`` is a dashboard-only feed and the picks
-    never accumulate forward stats — the gap flagged in
-    ``updates/2026-04-29-ueps-emit-verification.md`` §5.
 
     Returns the count of newly-inserted picks.
     """

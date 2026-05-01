@@ -3913,6 +3913,21 @@ JSON_PICK_SOURCES.append((
     None,  # closed-pick outcomes settle via universal resolver
 ))
 
+# UEPS long-term value screener (tools/run_ueps_pickers.py).
+# Runs every 4h via .github/workflows/ueps-pick-runner.yml. Output schema:
+#   { generated_at, long_picks: [...], summary }
+# _extract_picks() recognises the "long_picks" key (added 2026-05-01).
+# Previously UEPS picks reached /audit only via an insert-only sync to
+# alpha_engine/data/active_picks.json — which was overwritten every 4-5h
+# by the alpha-engine-live cron, wiping UEPS rows. Direct registration
+# here (same pattern as tradingagents PR #544, skyrocket PR #546) is the
+# permanent fix. See reports/REMAINING_ACTION_ITEMS_2026_04_30.md §6.7 (B28).
+JSON_PICK_SOURCES.append((
+    "ueps",
+    "audit_dashboard/data/ueps_picks.json",
+    None,  # closed picks settle via universal resolver when added to SYSTEM_SOURCES
+))
+
 PORTFOLIO_SOURCES = [
     ("paper_trading", "paper_trading/data/portfolios.json"),
     ("kimi_algorithms", "KIMI_RISEOFTHECLAW/data/portfolio_state.json"),
@@ -6777,6 +6792,9 @@ def _extract_picks(data):
             # strategy leaderboard never saw goldmine, fwd_trades stayed 0,
             # and goldmine picks could never satisfy hc_filter Gate 4.
             "trades",
+            # 2026-05-01: UEPS picks file (audit_dashboard/data/ueps_picks.json)
+            # uses "long_picks" as the primary key for LONG equity value positions.
+            "long_picks",
         ):
             if key in data and isinstance(data[key], list) and data[key]:
                 picks = data[key]
