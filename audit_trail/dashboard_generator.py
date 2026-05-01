@@ -3913,6 +3913,19 @@ JSON_PICK_SOURCES.append((
     None,  # closed-pick outcomes settle via universal resolver
 ))
 
+# UEPS long-term-value picks (tools/run_ueps_pickers.py, every 4h).
+# Registering the sidecar JSON directly avoids the active_picks.json race
+# condition documented in §6.7 of reports/REMAINING_ACTION_ITEMS_2026_04_30.md:
+# competing crons were overwriting active_picks.json and wiping the UEPS rows
+# inserted by sync_to_active_picks(). The _extract_picks() reader now recognises
+# the `long_picks` key emitted by ueps_picks.json. Closed-pick outcomes settle
+# via the universal resolver once picks carry valid entry_price + exit fields.
+JSON_PICK_SOURCES.append((
+    "ueps",
+    "audit_dashboard/data/ueps_picks.json",
+    None,  # closed picks settle via universal resolver
+))
+
 PORTFOLIO_SOURCES = [
     ("paper_trading", "paper_trading/data/portfolios.json"),
     ("kimi_algorithms", "KIMI_RISEOFTHECLAW/data/portfolio_state.json"),
@@ -6777,6 +6790,11 @@ def _extract_picks(data):
             # strategy leaderboard never saw goldmine, fwd_trades stayed 0,
             # and goldmine picks could never satisfy hc_filter Gate 4.
             "trades",
+            # 2026-05-01: UEPS ueps_picks.json uses long_picks as its top-level
+            # key for long-term-value picks. Adding it here lets a single
+            # JSON_PICK_SOURCES entry surface UEPS long picks on /audit without
+            # the race-condition risk of writing through active_picks.json.
+            "long_picks",
         ):
             if key in data and isinstance(data[key], list) and data[key]:
                 picks = data[key]

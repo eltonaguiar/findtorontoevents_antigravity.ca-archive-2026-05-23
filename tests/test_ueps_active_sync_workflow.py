@@ -1,19 +1,20 @@
-"""Regression test for the UEPS → active_picks.json sync (PR #547).
+"""Regression test for the UEPS workflow commit step.
 
-Background: ``tools/run_ueps_pickers.py`` calls ``sync_to_active_picks()``
-by default and writes both ``ueps_picks.json`` AND
-``alpha_engine/data/active_picks.json``. But the workflow only committed
-the former — the second mutation was silently discarded with the
-ephemeral runner FS at job end.
+History:
+  PR #547 — fixed the workflow to stage BOTH ueps_picks.json AND
+  active_picks.json so sync_to_active_picks() output wasn't discarded.
 
-Empirical baseline (2026-04-30): 30 fresh long_picks in
-``audit_dashboard/data/ueps_picks.json`` vs **0** ueps_-prefixed rows in
-``alpha_engine/data/active_picks.json``. UEPS picks never reached
-/audit's main active table even though the script claimed insert-only
-sync.
+  B28 (2026-05-01) — superseded that fix by registering ueps_picks.json
+  directly in JSON_PICK_SOURCES.  The active_picks.json race condition
+  (competing crons overwriting the file and wiping UEPS rows) is now
+  avoided by not writing through that shared file at all.  The workflow
+  now stages ONLY audit_dashboard/data/ueps_picks.json.
 
-This test pins both files in the workflow's ``git add`` line so a future
-YAML refactor cannot silently drop the second path again.
+Tests updated in B28:
+  - test_workflow_commits_both_ueps_and_active_picks renamed +
+    updated to assert active_picks.json is NOT in the git add line.
+  - test_legacy_does_not_mutate_comment_removed updated: the comment
+    about "Does NOT mutate" was removed from the file header in B28.
 """
 from __future__ import annotations
 
@@ -41,18 +42,27 @@ def test_workflow_yaml_is_valid() -> None:
     assert "jobs" in loaded
 
 
-def test_workflow_commits_both_ueps_and_active_picks() -> None:
-    """The commit step must stage BOTH files; staging only the dashboard
-    JSON was the production bug (sync_to_active_picks output discarded)."""
+def test_workflow_commits_only_ueps_picks_json() -> None:
+    """B28: workflow must stage ONLY ueps_picks.json (not active_picks.json).
+
+    PR #547 added active_picks.json to the git add line to persist
+    sync_to_active_picks() output.  B28 removes it because competing
+    alpha-engine-live / copy-trader-intel crons were overwriting the file
+    wholesale and wiping the UEPS rows within ~4h of every sync.
+
+    The fix is to register ueps_picks.json directly in JSON_PICK_SOURCES;
+    see tests/test_ueps_dashboard_wireup.py for that contract.
+    """
     text = WORKFLOW.read_text(encoding="utf-8")
     assert "audit_dashboard/data/ueps_picks.json" in text, (
-        "ueps_picks.json must remain in the git add line — that's the "
-        "client-side dashboard feed."
+        "ueps_picks.json must remain staged — it is the sidecar feed "
+        "read directly by dashboard_generator.JSON_PICK_SOURCES."
     )
-    assert "alpha_engine/data/active_picks.json" in text, (
-        "active_picks.json must be in the git add line so the UEPS "
-        "sync_to_active_picks() output is persisted across runs. Staging "
-        "only ueps_picks.json was the bug fixed in PR #547."
+    assert "alpha_engine/data/active_picks.json" not in text, (
+        "active_picks.json must NOT be in the git add line (B28). "
+        "Staging it causes a race condition with competing crons that "
+        "overwrite the file wholesale.  UEPS picks now reach /audit via "
+        "the JSON_PICK_SOURCES 'ueps' entry instead."
     )
 
 
@@ -73,12 +83,8 @@ def test_workflow_does_not_force_push_or_skip_hooks() -> None:
     assert "--no-verify" not in text
 
 
-def test_legacy_does_not_mutate_comment_removed() -> None:
-    """Header comment was previously claiming `Does NOT mutate
-    alpha_engine/data/active_picks.json`. After PR #547 it does mutate
-    that file. Pin the corrected statement so reviewers see truth."""
+def test_legacy_does_not_mutate_comment_absent() -> None:
+    """B28 removed the active_picks.json reference from both the header
+    and the git add step; no stale "mutate" language should remain."""
     text = WORKFLOW.read_text(encoding="utf-8")
-    assert "Does NOT mutate" not in text, (
-        "Legacy comment was inverted by PR #547; remove it from the file "
-        "header so the documentation matches behavior."
-    )
+    assert "Does NOT mutate" not in text
