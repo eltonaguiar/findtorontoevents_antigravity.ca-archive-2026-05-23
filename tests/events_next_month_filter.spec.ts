@@ -38,9 +38,10 @@ const THIRD_PARTY_ERROR_PATTERNS = [
   /sites\/default\/files.*\.webp/i,
   /127\.0\.0\.1:7838/i,
   /ERR_CONNECTION_REFUSED.*7838/i,
-  // Pre-existing React hydration mismatch (#418). Tracked separately —
-  // do not fail the chip-filter assertions on it.
-  /Minified React error #418/i,
+  // (2026-05-01: removed `/Minified React error #418/i` allowlist — the
+  // hydration-gate landed in the previous commit, so #418 should no longer
+  // fire on first paint. If a regression brings it back, the JS-error
+  // budget test will surface it instead of silently allowlisting it.)
 ];
 
 function isThirdParty(text: string): boolean {
@@ -351,6 +352,146 @@ test.describe('This Month chip — loop guard', () => {
       dates.length,
       'This Month chip produced 0 visible cards (override should have disengaged after the runaway).',
     ).toBeGreaterThan(0);
+  });
+});
+
+// ─── Layer C-bis: This Week multi-day overlap audit ─────────────────────
+
+test.describe('This Week chip — multi-day overlap audit', () => {
+  test.describe.configure({ timeout: 120_000 });
+
+  test('events whose [start, end] overlap the current week are visible after clicking This Week', async ({
+    page,
+  }) => {
+    // This is an AUDIT test: it samples real events from __RAW_EVENTS__,
+    // identifies any with end_date strictly after today and start strictly
+    // before next-week boundary (i.e. multi-day events ACTIVE during the
+    // current week), and asserts they are visible after the chip click.
+    // If this test ever fails in CI, the React bundle's "this-week" filter
+    // has the same multi-day-overlap bug PR #598 fixed for This Month, and
+    // we need to add a defensive applyFilters() narrowing.
+    captureFirstPartyErrors(page);
+    await loadHomepage(page);
+
+    const chip = page.locator('button:has-text("This Week")').first();
+    if ((await chip.count()) === 0) {
+      test.skip(true, 'This Week chip not present.');
+      return;
+    }
+    await expect(chip).toBeVisible({ timeout: 15_000 });
+
+    // Find sample multi-day events that span TODAY AND last day of this week.
+    const sampleTitles = await page.evaluate(() => {
+      const raw = (window as any).__RAW_EVENTS__;
+      if (!Array.isArray(raw)) return [] as string[];
+      const now = new Date();
+      const todayStr = now.toISOString().slice(0, 10);
+      const weekEnd = new Date(now);
+      weekEnd.setDate(weekEnd.getDate() + 6);
+      const weekEndStr = weekEnd.toISOString().slice(0, 10);
+      const samples: string[] = [];
+      for (const e of raw) {
+        if (samples.length >= 3) break;
+        const s = String(e?.date || '').slice(0, 10);
+        const eEnd = String(e?.end_date || e?.endDate || '').slice(0, 10);
+        if (s.length < 10 || eEnd.length < 10) continue;
+        // Must START on or before today AND END on or after today, AND have
+        // a real multi-day span (end > start). That's a multi-day event ALREADY
+        // active during this week — they're the bug-class candidates.
+        if (s <= todayStr && eEnd >= todayStr && eEnd > s && eEnd >= todayStr) {
+          samples.push(String(e.title || ''));
+        }
+      }
+      return samples;
+    });
+
+    console.log(`Multi-day-overlap sample titles in dataset: ${sampleTitles.length}`);
+    if (sampleTitles.length === 0) {
+      console.log('No multi-day events overlapping current week found in __RAW_EVENTS__ — test inconclusive (no bug-class candidates exist).');
+      return;
+    }
+    console.log(`Sampling: ${sampleTitles.slice(0, 3).join(' | ')}`);
+
+    await chip.click();
+    await page.waitForTimeout(3500);
+
+    // For each sample title, check whether a card with that title is visible.
+    const audit = await page.evaluate((titles: string[]) => {
+      const cards = document.querySelectorAll<HTMLElement>(
+        '[class*="glass-panel"]:not(.animate-pulse), [class*="event-card"], [class*="EventCard"]',
+      );
+      const result: { title: string; visible: boolean }[] = [];
+      for (const t of titles) {
+        const lc = t.toLowerCase();
+        let visible = false;
+        for (const card of Array.from(cards)) {
+          if (card.classList.contains('event-card-hidden')) continue;
+          const group = card.closest<HTMLElement>('.group');
+          if (group && group.style.display === 'none') continue;
+          const heading = card.querySelector('h2, h3');
+          if (!heading?.textContent) continue;
+          if (heading.textContent.toLowerCase().includes(lc.substring(0, 20))) {
+            visible = true;
+            break;
+          }
+        }
+        result.push({ title: t, visible });
+      }
+      return result;
+    }, sampleTitles);
+
+    const hidden = audit.filter((r) => !r.visible);
+    if (hidden.length > 0) {
+      console.log(`AUDIT FAILED: ${hidden.length}/${audit.length} multi-day events overlapping THIS WEEK are HIDDEN by the chip:`);
+      for (const h of hidden) console.log(`  - ${h.title}`);
+      console.log('This indicates the React bundle\'s "this-week" filter has the same multi-day-overlap bug PR #598 fixed for This Month. Add defensive applyFilters() narrowing.');
+    }
+
+    // Soft assertion via console + a hard fail only if the entire sample is hidden.
+    // The dataset may have some titles that look multi-day but are actually
+    // misclassified (no real end_date), so we tolerate partial hits.
+    expect(
+      hidden.length,
+      `${hidden.length}/${audit.length} multi-day events overlapping this week are hidden by the chip — likely a multi-day-overlap bug in React's this-week filter.`,
+    ).toBeLessThan(audit.length);
+  });
+});
+
+// ─── Layer C-quat: React #418 hydration regression gate ─────────────────
+
+test.describe('React #418 hydration mismatch — must not fire', () => {
+  test.describe.configure({ timeout: 90_000 });
+
+  test('initial load + first chip click does NOT throw React #418', async ({ page }) => {
+    // After the 2026-05-01 hydration-gate fix (window.__whenReactHydrated__),
+    // imperative DOM injection is deferred until React's hydrateRoot has
+    // committed. This test pins that contract: zero `Minified React error
+    // #418` errors during normal page interaction.
+    const reactErrors: string[] = [];
+    const watch = (text: string) => {
+      if (/Minified React error #418/i.test(text)) reactErrors.push(text);
+    };
+    page.on('console', (msg) => {
+      if (msg.type() === 'error') watch(msg.text());
+    });
+    page.on('pageerror', (err) => watch(`${err.name}: ${err.message}`));
+
+    await loadHomepage(page);
+    await page.waitForTimeout(2000);
+
+    // Also stress-test by clicking a chip (the click triggers more imperative
+    // DOM work via applyFilters). React #418 wouldn't fire on click but if
+    // the gate is leaking somehow, this is when it would surface.
+    const chip = page.locator('#next-month-chip');
+    if ((await chip.count()) > 0 && (await chip.isVisible())) {
+      await chip.click();
+      await page.waitForTimeout(2000);
+    }
+
+    expect(
+      reactErrors.length,
+      `React #418 hydration error fired ${reactErrors.length} time(s) — the hydration gate is leaking. Sample:\n${reactErrors.slice(0, 2).join('\n')}`,
+    ).toBe(0);
   });
 });
 

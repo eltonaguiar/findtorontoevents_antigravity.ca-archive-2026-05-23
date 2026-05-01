@@ -763,7 +763,29 @@
     .os-sub-link .os-sub-text { flex: 1; }
     .os-sub-link .os-sub-arrow { color: #444; font-size: 0.7rem; transition: color 0.15s; }
     .os-sub-link:hover .os-sub-arrow { color: #888; }
-  
+
+    /* events-chip-tap-targets-2026-05-01: enforce a 48 px minimum touch
+     * area on mobile (Material baseline; covers iOS 44 pt and WCAG 2.2 SC
+     * 2.5.8 target size). Targets the imperatively-injected toggles
+     * (#tbd-toggle, #multiday-toggle, #thumbnail-toggle, #near-me-toggle,
+     * #next-month-chip) AND React's filter-chip class shape so the row
+     * stays consistent. Scoped to `(pointer: coarse)` so desktop pointer
+     * users keep the existing compact chip styling. */
+    @media (hover: none) and (pointer: coarse) {
+      #tbd-toggle,
+      #multiday-toggle,
+      #thumbnail-toggle,
+      #near-me-toggle,
+      #next-month-chip {
+        min-height: 48px;
+        min-width: 48px;
+      }
+      /* React's chip row uses .px-4.py-2.rounded-full.text-sm — narrow to
+       * those button instances so we don't bump unrelated rounded buttons. */
+      button.px-4.py-2.rounded-full.text-sm {
+        min-height: 48px;
+      }
+    }
   </style>
 
 </head>
@@ -4253,12 +4275,65 @@
     }, true);
   }
 
-  // Start when DOM is ready
-  if (document.readyState === 'loading') {
-    document.addEventListener('DOMContentLoaded', init);
-  } else {
-    init();
+  // Defer init until React has hydrated.
+  // Background: until 2026-05-01, init() ran on DOMContentLoaded which fires
+  // BEFORE React's hydrateRoot() commits — our chip / filter-control DOM
+  // mutations then mismatched the React virtual tree and threw React #418
+  // (visible in the console as `Minified React error #418`). Static promo
+  // injection earlier in this file already setTimeout-chains for the same
+  // reason. Now centralised behind __whenReactHydrated__.
+  //
+  // Detection (from peer review 2026-05-01): pure timing heuristics
+  // (`load + 2 rAF + 2 s timeout`) miss the case where React's lazy chunks
+  // commit hydration AFTER `window.load`. Use a witness pattern instead:
+  // hydration is "complete enough" once __RAW_EVENTS__ is non-empty AND a
+  // non-skeleton glass-panel card has rendered with an <h2>. Same DOM
+  // witness the existing Playwright spec polls.
+  if (typeof window.__whenReactHydrated__ !== 'function') {
+    window.__reactHydrated__ = false;
+    window.__whenReactHydrated__ = function (cb) {
+      if (window.__reactHydrated__) { try { cb(); } catch (_) {} return; }
+      var fired = false;
+      function fire() {
+        if (fired) return;
+        fired = true;
+        window.__reactHydrated__ = true;
+        try { cb(); } catch (_) {}
+      }
+      function hydrated() {
+        var raw = window.__RAW_EVENTS__;
+        if (!Array.isArray(raw) || raw.length === 0) return false;
+        var card = document.querySelector(
+          '[class*="glass-panel"]:not(.animate-pulse) h2, ' +
+          '[class*="event-card"] h2, [class*="EventCard"] h2'
+        );
+        return !!(card && (card.textContent || '').trim().length > 0);
+      }
+      function poll() {
+        if (fired) return;
+        if (hydrated()) { fire(); return; }
+        requestAnimationFrame(poll);
+      }
+      function arm() {
+        // Probe immediately, then on each rAF until hydrated.
+        poll();
+        // Hard fallback so a stalled bundle / blocked chunk doesn't strand
+        // the chip injector forever. 5 s is conservative (peer review
+        // recommendation) — covers slow-3G React lazy-chunk loads.
+        setTimeout(fire, 5000);
+      }
+      if (document.readyState === 'complete') arm();
+      else window.addEventListener('load', arm, { once: true });
+    };
   }
+  window.__whenReactHydrated__(function () {
+    // After hydration, mirror the original DOMContentLoaded path:
+    if (document.readyState === 'loading') {
+      document.addEventListener('DOMContentLoaded', init);
+    } else {
+      init();
+    }
+  });
 })();
 </script>
 <!-- Sign-in modal: INJECTED by script so it survives React hydration (same as island). -->
