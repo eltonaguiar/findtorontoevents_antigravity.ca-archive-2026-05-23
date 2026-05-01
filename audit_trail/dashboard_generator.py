@@ -4976,6 +4976,32 @@ def _build_strategy_symbol_track_stats(closed_picks: list) -> dict:
     return stats
 
 
+_STANDARD_ASSET_CLASSES = ["CRYPTO", "EQUITY", "FOREX", "BOND", "COMMODITY"]
+_STANDARD_TIMEFRAMES = ["SCALP", "INTRADAY", "SWING", "POSITION"]
+
+
+def _build_ac_timeframe_grid(active_picks: list) -> dict:
+    """Build a 2-D count grid: {asset_class: {timeframe: active_pick_count}}.
+
+    Always includes the 5 standard asset classes and 4 standard timeframes
+    as row/column seeds (with 0 counts) so empty lanes render as ⚠ cells
+    on the dashboard even when no picks exist for that combination.
+    """
+    grid: dict[str, dict[str, int]] = {
+        ac: {tf: 0 for tf in _STANDARD_TIMEFRAMES}
+        for ac in _STANDARD_ASSET_CLASSES
+    }
+    for pick in active_picks:
+        ac = str(pick.get("asset_class") or "").upper() or "UNKNOWN"
+        tf = str(pick.get("trade_timeframe") or "").upper() or "SWING"
+        if ac not in grid:
+            grid[ac] = {tf2: 0 for tf2 in _STANDARD_TIMEFRAMES}
+        if tf not in grid[ac]:
+            grid[ac][tf] = 0
+        grid[ac][tf] += 1
+    return grid
+
+
 def compute_asset_class_health(ac_breakdown: dict) -> dict:
     """Min-N aware health labels per asset class for dashboard UI.
 
@@ -13245,6 +13271,7 @@ def generate():
             "by_asset_class": ac_breakdown,
             "hourly_24h": hourly_24h,
             "asset_class_health": asset_class_health,
+            "asset_class_timeframe_grid": _build_ac_timeframe_grid(final_active_picks),
         },
         "backtest_vs_forward": bt_vs_fwd,
         "hf_decay_watchlist": hf_decay_watchlist,
