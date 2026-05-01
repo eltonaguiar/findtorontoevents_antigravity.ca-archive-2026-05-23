@@ -847,12 +847,12 @@ items.
 | **8** | **B16** | **Forward-only edge audit + per-strategy capacity report (daily honest readout)** | LOW | B12 ✓ | 🔵 PRs #552/#554 open — awaiting human merge |
 | **9** | **B17** | **HC button audit + after-cost gating** | MED | B16 ✓ | ⏳ blocked on B16 merge |
 | 10 | B1 | LONG-TERM TF dropdown alias | LOW | none | 🔵 PR #556 open — awaiting human merge |
-| 11 | B2 | Asset-Class × TF grid panel | LOW | none | 🟢 ready |
+| 11 | B2 | Asset-Class × TF grid panel | LOW | none | 🔵 PR #588 open — awaiting human merge |
 | 12 | B11 | ETF source diversification | LOW | none | 🟢 ready |
 | 13 | B12 | Source-liveness watchdog | LOW | none | 🟢 ready |
 | 14 | B14 | Liquidity / slippage stress test | LOW | none | 🟢 ready |
 | 15 | B15 | Cross-asset correlation monitor | LOW | none | 🟢 ready |
-| 16 | B3 | Freshness empty_lanes ext | LOW | B2 in flight | 🟢 ready (after B2 starts) |
+| 16 | B3 | Freshness empty_lanes ext | LOW | B2 in flight | 🟢 ready (B2 PR #588 in flight) |
 | 17 | B4 | Cursor Phase 2 concept registry | MED | #548 ✓ | 🟢 ready |
 | 18 | B8 | Kill-switch leak verify | UNK | none | 🟢 ready |
 | 19 | B9 | TradingAgents wire-in (shadow) | LOW | V1 ✓ | ⏳ blocked on V1 |
