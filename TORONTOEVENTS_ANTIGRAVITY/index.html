@@ -3541,24 +3541,53 @@
 
       // This Month override (user report 2026-04-30: React's "this-month"
       // filter buries today's events on later pages because recurring-event
-      // cards render their FIRST occurrence date in the card label). When
-      // our override is active we ignore React's filter and instead key off
-      // the card's *displayed* date heading, hiding everything that isn't
-      // in the current calendar month and ≥ today.
+      // cards render their FIRST occurrence date in the card label).
+      //
+      // 2026-05-01 fix: the original override keyed off the card's *displayed*
+      // first-occurrence date, which hid recurring / multi-day events that
+      // started before this month but are still active. Now we use the actual
+      // event calendar window (eventData.date / end_date) and treat the card
+      // as "in this month" if its [start, end] OVERLAPS [today, last-of-month].
+      // We fall back to the parsed card text only when eventData is unavailable
+      // (e.g. cards rendered before window.__RAW_EVENTS__ resolves).
       if (shouldShow && window.__thisMonthOverrideActive__) {
-        var _disp = window.__parseCardDisplayedDate__ && window.__parseCardDisplayedDate__(card);
-        if (!_disp) {
+        var _now_TM = new Date();
+        var _curY = _now_TM.getFullYear();
+        var _curM0 = _now_TM.getMonth();
+        var _curMStr = String(_curM0 + 1).padStart(2, '0');
+        var _todayDayStr = _curY + '-' + _curMStr + '-' + String(_now_TM.getDate()).padStart(2, '0');
+        var _lastDayTM = new Date(_curY, _curM0 + 1, 0).getDate();
+        var _monthEndStr = _curY + '-' + _curMStr + '-' + String(_lastDayTM).padStart(2, '0');
+
+        var _eStartTM = null;
+        var _eEndTM = null;
+        var _YMD_RE_TM = /^\d{4}-\d{2}-\d{2}/;
+        if (eventData && eventData.date) {
+          var _rsTM = String(eventData.date);
+          if (_YMD_RE_TM.test(_rsTM)) {
+            _eStartTM = _rsTM.substring(0, 10);
+            // Defensive coerce: "TBD"/null/non-string end falls back to start.
+            var _reTM = eventData.end_date != null ? eventData.end_date :
+                        (eventData.endDate != null ? eventData.endDate : _rsTM);
+            _eEndTM = _eStartTM;
+            if (typeof _reTM === 'string' && _YMD_RE_TM.test(_reTM)) {
+              _eEndTM = _reTM.substring(0, 10);
+            }
+            if (_eEndTM < _eStartTM) _eEndTM = _eStartTM;
+          }
+        }
+        if (!_eStartTM) {
+          // Fallback: parse the displayed "MAY 1" header (single-day treatment).
+          var _disp = window.__parseCardDisplayedDate__ && window.__parseCardDisplayedDate__(card);
+          if (_disp) { _eStartTM = _disp; _eEndTM = _disp; }
+        }
+
+        if (!_eStartTM || !_eEndTM) {
           shouldShow = false;
         } else {
-          var _now = new Date();
-          var _curY = _now.getFullYear();
-          var _curM = String(_now.getMonth() + 1).padStart(2, '0');
-          var _curD = String(_now.getDate()).padStart(2, '0');
-          var _todayStrTM = _curY + '-' + _curM + '-' + _curD;
-          var _monthPrefix = _curY + '-' + _curM;
-          if (!_disp.startsWith(_monthPrefix) || _disp < _todayStrTM) {
-            shouldShow = false;
-          }
+          // Window: [today, last-of-month]. Hide if [start,end] doesn't overlap.
+          var _overlapsTM = _eStartTM <= _monthEndStr && _eEndTM >= _todayDayStr;
+          if (!_overlapsTM) shouldShow = false;
         }
       }
 
@@ -3857,21 +3886,37 @@
     var endDay = new Date(nextY, nextM + 1, 0).getDate();
     var endStr = nextY + '-' + String(nextM + 1).padStart(2, '0') + '-' + String(endDay).padStart(2, '0');
 
-    // Direct check on the soonest-future occurrence picked by applyFilters().
+    // Multi-day overlap check (2026-05-01 follow-up): an event that runs
+    // Apr 15 → Jun 15 IS active in next-month even though its start date
+    // is in the past. Treat the event as in-window iff its [start, end]
+    // overlaps [startStr, endStr]. eventData.end_date / endDate is the
+    // canonical end field; falls back to start when absent or invalid.
+    var _YMD_RE = /^\d{4}-\d{2}-\d{2}/;
     if (eventData && eventData.date) {
-      var raw = String(eventData.date);
-      if (raw.length >= 7) {
-        var ymd = raw.substring(0, 10);
-        if (ymd >= startStr && ymd <= endStr) return true;
+      var rawStart = String(eventData.date);
+      if (_YMD_RE.test(rawStart)) {
+        var startYmd = rawStart.substring(0, 10);
+        // Defensively coerce end. Non-string, "TBD", null, or anything that
+        // doesn't lead with YYYY-MM-DD falls back to startYmd to prevent
+        // bad lexicographic comparison (e.g. "TBD" > "2026-12-31" by codepoint).
+        var rawEnd = eventData.end_date != null ? eventData.end_date :
+                     (eventData.endDate != null ? eventData.endDate : rawStart);
+        var endYmd = startYmd;
+        if (typeof rawEnd === 'string' && _YMD_RE.test(rawEnd)) {
+          endYmd = rawEnd.substring(0, 10);
+        }
+        if (endYmd < startYmd) endYmd = startYmd;
+        // Overlap: event.start <= window.end AND event.end >= window.start
+        if (startYmd <= endStr && endYmd >= startStr) return true;
       }
     }
 
     // Recurring-event fallback. applyFilters() picks _futureMatches[0] (the
     // SOONEST future occurrence) for each card title. For weekly / monthly
-    // recurring events, that's typically a current-month date — so a strict
-    // single-date check misses the event even when it ALSO occurs next month.
-    // Scan __RAW_EVENTS__ for any matching-title entry whose date falls in
-    // the window.
+    // recurring events, that's typically a current-month date — so even the
+    // overlap check above misses the event when only a discrete later
+    // occurrence (not a date range) lands in next month. Scan __RAW_EVENTS__
+    // for any matching-title entry whose date falls in the window.
     if (card && Array.isArray(window.__RAW_EVENTS__)) {
       var titleEl = card.querySelector('h2, h3, [class*="title"], [class*="Title"]');
       var cardTitle = ((titleEl && titleEl.textContent) || '').trim().toLowerCase();
