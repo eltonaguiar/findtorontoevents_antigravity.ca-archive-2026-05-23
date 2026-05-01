@@ -431,6 +431,114 @@
     document.querySelectorAll('[id^="enh-tw-panel-"]').forEach(p => p.style.display = p.id === 'enh-tw-panel-' + key ? 'block' : 'none');
   };
 
+  // ── Feature 4: Asset-Class × Timeframe Grid (B2) ─────────────
+  function renderACTimeframeGrid(D) {
+    const active = D.picks?.active || [];
+    if (active.length === 0) return;
+
+    const TF_ORDER  = ['SCALP', 'INTRADAY', 'SWING', 'POSITION', 'UNKNOWN'];
+    const TF_LABELS = { SCALP: 'SCALP', INTRADAY: 'INTRA', SWING: 'SWING', POSITION: 'POS', UNKNOWN: '?' };
+    const TF_COLORS = {
+      SCALP:    '#f472b6',
+      INTRADAY: '#60a5fa',
+      SWING:    '#fbbf24',
+      POSITION: '#a78bfa',
+      UNKNOWN:  '#6b7280',
+    };
+
+    // Build grid from active picks (mirrors Python _compute_ac_timeframe_grid)
+    const grid = D.picks?.ac_timeframe_grid;
+    let cells, assetClasses;
+    if (grid && grid.cells && grid.asset_classes) {
+      cells = grid.cells;
+      assetClasses = grid.asset_classes;
+    } else {
+      // Fallback: compute client-side if payload key absent
+      cells = {};
+      for (const p of active) {
+        const ac = (p.asset_class || 'UNKNOWN').toUpperCase();
+        const tf = (['SCALP','INTRADAY','SWING','POSITION'].includes((p.trade_timeframe || p.timeframe || '').toUpperCase()))
+          ? (p.trade_timeframe || p.timeframe).toUpperCase() : 'UNKNOWN';
+        if (!cells[ac]) cells[ac] = { SCALP: 0, INTRADAY: 0, SWING: 0, POSITION: 0, UNKNOWN: 0 };
+        cells[ac][tf] = (cells[ac][tf] || 0) + 1;
+      }
+      assetClasses = Object.keys(cells).sort((a, b) =>
+        Object.values(cells[b]).reduce((s, v) => s + v, 0) -
+        Object.values(cells[a]).reduce((s, v) => s + v, 0)
+      );
+    }
+
+    if (assetClasses.length === 0) return;
+
+    const totalActive = active.length;
+    let html = '<div class="enh-section" id="enh-ac-tf-grid">';
+    html += '<h3>Active Picks: Asset-Class × Timeframe <span class="enh-badge enh-badge-neutral">COVERAGE</span></h3>';
+    html += `<p style="font-size:12px;color:var(--text-dim);margin-bottom:12px;">`;
+    html += `${totalActive} active pick${totalActive !== 1 ? 's' : ''} across ${assetClasses.length} asset class${assetClasses.length !== 1 ? 'es' : ''}.`;
+    html += ` ⚠ Zero-count cells indicate an empty lane — no active picks in that (class, timeframe) bucket.</p>`;
+
+    // Table header
+    html += '<div style="overflow-x:auto"><table style="width:100%;border-collapse:collapse;font-size:12px;">';
+    html += '<thead><tr><th style="padding:7px 10px;text-align:left;color:var(--text-dim);border-bottom:1px solid var(--border, #2a2a4a);font-weight:600;">Asset Class</th>';
+    for (const tf of TF_ORDER) {
+      html += `<th style="padding:7px 10px;text-align:center;border-bottom:1px solid var(--border, #2a2a4a);font-weight:600;color:${TF_COLORS[tf]};">${TF_LABELS[tf]}</th>`;
+    }
+    html += '<th style="padding:7px 10px;text-align:center;color:var(--text-dim);border-bottom:1px solid var(--border, #2a2a4a);">Total</th></tr></thead>';
+
+    // Table rows
+    html += '<tbody>';
+    for (const ac of assetClasses) {
+      const row = cells[ac] || {};
+      const rowTotal = TF_ORDER.reduce((s, tf) => s + (row[tf] || 0), 0);
+      html += `<tr>`;
+      html += `<td style="padding:7px 10px;font-weight:600;color:var(--text, #e0e0f0);border-bottom:1px solid rgba(42,42,74,0.4);">${htmlEscape(ac)}</td>`;
+      for (const tf of TF_ORDER) {
+        const n = row[tf] || 0;
+        const isEmpty = n === 0;
+        const pct = rowTotal > 0 ? Math.round(n / rowTotal * 100) : 0;
+        const bg = isEmpty
+          ? 'background:rgba(239,68,68,0.08);'
+          : `background:rgba(${tf === 'SCALP' ? '244,114,182' : tf === 'INTRADAY' ? '96,165,250' : tf === 'SWING' ? '251,191,36' : tf === 'POSITION' ? '167,139,250' : '107,114,128'},0.12);`;
+        const tooltip = isEmpty
+          ? `title="⚠ Empty lane: no active ${ac} ${tf} picks"` : `title="${n} pick${n !== 1 ? 's' : ''} (${pct}% of ${ac} active)"`;
+        const countColor = isEmpty ? '#ef4444' : TF_COLORS[tf];
+        html += `<td ${tooltip} style="padding:7px 10px;text-align:center;${bg}border-bottom:1px solid rgba(42,42,74,0.4);cursor:default;">`;
+        if (isEmpty) {
+          html += `<span style="color:#ef4444;font-size:14px;" aria-label="Empty lane: no ${ac} ${tf} picks">⚠</span>`;
+        } else {
+          html += `<span style="color:${countColor};font-weight:700;font-size:14px;">${n}</span>`;
+        }
+        html += '</td>';
+      }
+      const rowColor = rowTotal > 0 ? 'var(--text, #e0e0f0)' : '#ef4444';
+      html += `<td style="padding:7px 10px;text-align:center;font-weight:700;color:${rowColor};border-bottom:1px solid rgba(42,42,74,0.4);">${rowTotal}</td>`;
+      html += '</tr>';
+    }
+    html += '</tbody></table></div>';
+
+    // TF totals row
+    const tfTotals = TF_ORDER.map(tf => TF_ORDER.reduce((s, t) => s, 0));
+    const allTfTotals = {};
+    for (const tf of TF_ORDER) {
+      allTfTotals[tf] = assetClasses.reduce((s, ac) => s + ((cells[ac] || {})[tf] || 0), 0);
+    }
+    const unknownPct = totalActive > 0 ? Math.round((allTfTotals['UNKNOWN'] || 0) / totalActive * 100) : 0;
+    if (unknownPct > 20) {
+      html += `<p style="margin-top:8px;font-size:11px;color:#f59e0b;">`;
+      html += `ℹ ${allTfTotals['UNKNOWN']} of ${totalActive} active picks (${unknownPct}%) have no timeframe — will resolve after next dashboard cron.`;
+      html += '</p>';
+    }
+
+    html += '</div>'; // enh-ac-tf-grid
+
+    // Insert after enh-time-window-leaderboard, or after enh-strategy-consensus, or after tab-overview
+    const anchor = document.getElementById('enh-time-window-leaderboard')
+      || document.getElementById('enh-strategy-consensus')
+      || document.getElementById('enh-system-trends')
+      || el('tab-overview');
+    if (anchor) anchor.insertAdjacentHTML('afterend', html);
+  }
+
   // ── Main initialization ──────────────────────────────────────
   function initEnhancements() {
     if (!window.DASHBOARD_DATA) {
@@ -448,8 +556,9 @@
     try { renderSystemTrends(D); } catch (e) { console.warn('[Enhancements] System Trends error:', e); }
     try { renderStrategyConsensus(D); } catch (e) { console.warn('[Enhancements] Strategy Consensus error:', e); }
     try { renderTimeWindowBreakdown(D); } catch (e) { console.warn('[Enhancements] Time-Window Leaderboard error:', e); }
+    try { renderACTimeframeGrid(D); } catch (e) { console.warn('[Enhancements] AC×TF Grid error:', e); }
 
-    console.log('[Dashboard Enhancements] Loaded: System Trends, Strategy Consensus, Time-Window Leaderboard');
+    console.log('[Dashboard Enhancements] Loaded: System Trends, Strategy Consensus, Time-Window Leaderboard, AC×TF Grid');
   }
 
   // Start on DOM ready or immediately
@@ -463,7 +572,7 @@
   window.addEventListener('dashboard-data-loaded', function () {
     window._enhInitDone = false;
     // Clean up old sections
-    ['enh-system-trends', 'enh-strategy-consensus', 'enh-time-window-leaderboard'].forEach(id => {
+    ['enh-system-trends', 'enh-strategy-consensus', 'enh-time-window-leaderboard', 'enh-ac-tf-grid'].forEach(id => {
       const el = document.getElementById(id);
       if (el) el.remove();
     });

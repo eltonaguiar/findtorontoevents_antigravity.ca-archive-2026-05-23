@@ -3072,6 +3072,54 @@ def _compute_data_freshness(active_picks_path: Path) -> dict:
     return freshness
 
 
+def _compute_ac_timeframe_grid(active_picks: list) -> dict:
+    """Aggregate active picks into an asset-class × trade-timeframe count grid.
+
+    Returns a dict suitable for JSON serialization:
+      {
+        "asset_classes": ["CRYPTO", "EQUITY", ...],   # sorted by total desc
+        "timeframes":    ["SCALP", "INTRADAY", "SWING", "POSITION", "UNKNOWN"],
+        "cells": {
+          "CRYPTO": {"SCALP": 3, "INTRADAY": 5, "SWING": 2, "POSITION": 0, "UNKNOWN": 1},
+          ...
+        },
+        "totals_by_ac":  {"CRYPTO": 11, ...},
+        "totals_by_tf":  {"SCALP": 4, ...},
+      }
+    """
+    _CANONICAL_TFS = ["SCALP", "INTRADAY", "SWING", "POSITION", "UNKNOWN"]
+
+    cells: dict[str, dict[str, int]] = {}
+    for pick in active_picks:
+        ac = str(pick.get("asset_class") or "UNKNOWN").upper()
+        tf_raw = (
+            pick.get("trade_timeframe")
+            or pick.get("timeframe")
+            or pick.get("time_horizon")
+            or pick.get("pick_type")
+            or "UNKNOWN"
+        )
+        tf = str(tf_raw).upper() if tf_raw else "UNKNOWN"
+        if tf not in _CANONICAL_TFS:
+            tf = "UNKNOWN"
+        if ac not in cells:
+            cells[ac] = {t: 0 for t in _CANONICAL_TFS}
+        cells[ac][tf] += 1
+
+    totals_by_ac = {ac: sum(cells[ac].values()) for ac in cells}
+    sorted_acs = sorted(totals_by_ac, key=lambda a: totals_by_ac[a], reverse=True)
+
+    totals_by_tf = {tf: sum(cells.get(ac, {}).get(tf, 0) for ac in cells) for tf in _CANONICAL_TFS}
+
+    return {
+        "asset_classes": sorted_acs,
+        "timeframes": _CANONICAL_TFS,
+        "cells": {ac: cells[ac] for ac in sorted_acs},
+        "totals_by_ac": totals_by_ac,
+        "totals_by_tf": totals_by_tf,
+    }
+
+
 # ── Asset class derivation ──
 
 _CRYPTO_SUFFIXES = ("USDT", "BTC", "ETH", "BUSD", "USDC", "USD")
@@ -14360,6 +14408,13 @@ def generate():
                 )
     except Exception as _e:  # noqa: BLE001
         log.warning("ML feature persistence/edge analytics skipped: %s", _e)
+
+    # ── Asset-class × Timeframe grid (B2) ──
+    # Aggregates the final active picks into a cross-tab so the dashboard
+    # can render the "empty lane" heatmap without any client-side iteration.
+    payload["picks"]["ac_timeframe_grid"] = _compute_ac_timeframe_grid(
+        payload["picks"]["active"]
+    )
 
     # Sanitize inf/-inf/nan to None — JSON spec forbids these literals, and
     # browser JSON.parse() rejects the whole file on the first occurrence
