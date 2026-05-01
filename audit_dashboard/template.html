@@ -1021,7 +1021,7 @@ a:hover { text-decoration: underline; }
   <select id="f-tp-rem"><option value="">All</option><option value="30">&le; 30%</option><option value="50">&le; 50%</option><option value="70">&le; 70%</option></select>
   <label>Conflicts:</label>
   <select id="f-conflicts"><option value="">Show All</option><option value="no-conflict">No Conflicts Only</option><option value="conflict-only">Conflicts Only</option></select>
-  <select id="f-timeframe"><option value="">All Timeframes</option><option value="SCALP">Scalp (&lt;4h)</option><option value="INTRADAY">Intraday (4-24h)</option><option value="SWING">Swing (1-7d)</option><option value="POSITION">Position (7d+)</option></select>
+  <select id="f-timeframe"><option value="">All Timeframes</option><option value="SCALP">Scalp (&lt;4h)</option><option value="INTRADAY">Intraday (4-24h)</option><option value="SWING">Swing (1-7d)</option><option value="POSITION">Position (7d+)</option><option value="LONG_TERM">Long-Term (1y+)</option></select>
   <label>Sort:</label>
   <select id="f-sort"><option value="">Default (Time)</option><option value="score_desc">Score (high first)</option><option value="ml_composite_score_desc">Method C / ML (high first)</option><option value="smart_score_desc">Smart score (high first)</option><option value="pnl_pct_desc">PnL % (high first)</option><option value="pnl_pct_asc">PnL % (low first)</option><option value="confidence_desc">Confidence (high first)</option><option value="tp_remaining_pct_asc">TP remaining (closest first)</option><option value="age_hours_asc">Newest first</option><option value="age_hours_desc">Oldest first</option></select>
   <button id="btn-best-fresh" style="background:linear-gradient(135deg,#f59e0b,#ef4444);color:#000;border:none;border-radius:6px;padding:6px 16px;font-weight:700;font-size:12px;cursor:pointer;letter-spacing:0.5px;text-transform:uppercase;margin-left:8px;" title="Dashboard-score preset only. Useful for exploration, but not the same as the Smart Picks backend.">Best Score</button>
@@ -6500,7 +6500,9 @@ function pickMatchesAssetFilter(pick, wantAsset) {
 }
 function matchFilter(pick, f) {
   if (_smartPickState.active && _smartPickState.keySet && !_smartPickState.keySet.has(smartPickKey(pick)) && !_smartPickState.keySet.has(smartPickLooseKey(pick))) return false;
-  if (f.timeframe && (pick.trade_timeframe||'').toUpperCase() !== f.timeframe) return false;
+  if (f.timeframe === 'LONG_TERM') {
+    if ((pick.pick_type||'').toLowerCase() !== 'long_term_value') return false;
+  } else if (f.timeframe && (pick.trade_timeframe||'').toUpperCase() !== f.timeframe) return false;
   if (f.asset && !pickMatchesAssetFilter(pick, f.asset)) return false;
   if (f.system && pick.source_system !== f.system) return false;
   if (f.status && pick.status !== f.status) return false;
