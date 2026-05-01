@@ -25,6 +25,15 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
 
+try:
+    from alpha_engine.strategy_blocklist import is_blocked_pick, pick_block_reason
+except ImportError:
+    try:
+        from strategy_blocklist import is_blocked_pick, pick_block_reason
+    except ImportError:
+        def is_blocked_pick(_pick): return False
+        def pick_block_reason(_pick): return ""
+
 # ---------------------------------------------------------------------------
 # Constants
 # ---------------------------------------------------------------------------
@@ -654,6 +663,16 @@ def integrate_isolated_signals(existing_picks: list[dict]) -> list[dict]:
             # silently bypass the isinstance guard (B8 fix 2026-05-01).
             strategy = str(normalized.get("strategy") or "").strip()
             if strategy.lower() in kill_list:
+                src_stats["filtered"] += 1
+                continue
+
+            # System+strategy pair blocklist (B11 fix 2026-05-01).
+            # `kill_list` above only matches bare strategy names; this catches
+            # `_RETIRED_SYSTEM_STRATEGY_PAIRS` like ("rapid_fire","macd_rsi_confluence")
+            # that wouldn't trigger on bare-name match. See
+            # reports/24h_verification_2026_04_30.md §C: 2 BANNED picks leaked
+            # through 11h post-kill because this check was missing.
+            if is_blocked_pick({"strategy": strategy, "source_system": source_name}):
                 src_stats["filtered"] += 1
                 continue
 

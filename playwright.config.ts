@@ -96,6 +96,7 @@ export default defineConfig({
     /(?:^|\/)tests\/audit_remote_warn_and_desc\.spec\.ts$/,
     /(?:^|\/)tests\/events_tbd_filter\.spec\.ts$/,
     /(?:^|\/)tests\/events_filter_bugs\.spec\.ts$/,
+    /(?:^|\/)tests\/events_month_filters\.spec\.ts$/,
     /(?:^|\/)tests\/non_crypto_picks_postfix\.spec\.ts$/,
     /(?:^|\/)tests\/audit_page\.spec\.ts$/,
     /(?:^|\/)tests\/live_events_smoke\.spec\.ts$/,
@@ -141,6 +142,20 @@ export default defineConfig({
         userAgent: 'Mozilla/5.0 (Linux; Android 13; SM-G991B) AppleWebKit/537.0.36 (KHTML, like Gecko) Chrome/120.0.0.0 Mobile Safari/537.36',
         viewport: { width: 384, height: 854 },
         hasTouch: true,
+      },
+    },
+    {
+      // Samsung Galaxy S25 Ultra — released Jan 2025. CSS viewport ~412×915
+      // (3120×1440 physical @ DPR ~3.5). UA reflects Android 15 + SM-S938U.
+      // Used to verify event-filter chips remain tappable and the chip row
+      // doesn't overflow on a current flagship Samsung phone.
+      name: 'Samsung Galaxy S25 Ultra',
+      use: {
+        userAgent: 'Mozilla/5.0 (Linux; Android 15; SM-S938U) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Mobile Safari/537.36',
+        viewport: { width: 412, height: 915 },
+        deviceScaleFactor: 3.5,
+        hasTouch: true,
+        isMobile: true,
       },
     },
     {
