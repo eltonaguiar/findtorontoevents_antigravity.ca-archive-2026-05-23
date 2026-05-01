@@ -3505,6 +3505,14 @@
         }
       }
 
+      // Next Month filter (our own chip; React's chip row only goes up to
+      // "This Month"). When active, hide every card whose event.date is not
+      // inside the [first day of next calendar month .. last day of next
+      // calendar month] window in local time.
+      if (shouldShow && window.__nextMonthFilterActive__ && eventData) {
+        shouldShow = window.__eventInNextMonth__ && window.__eventInNextMonth__(eventData);
+      }
+
       // Location filter
       if (shouldShow && filterActive && userLocation && maxDistance > 0) {
         const eventCoords = eventData ? 
@@ -3715,9 +3723,140 @@
   // Persistent thumbnail enforcer — re-injects when React wipes the DOM
   
 
+  // ─── Next Month filter chip ──────────────────────────────────────────────
+  // The Next.js EventFeed bundle ships a chip row that only goes up to
+  // "This Month". User asked for a "Next Month" chip too. Source for that
+  // bundle lives in a separate repo, so we inject the chip imperatively
+  // into the live React row (right after "This Month"), survive rerenders
+  // via a MutationObserver, and gate visibility through the existing
+  // applyFilters() pass via window.__nextMonthFilterActive__ +
+  // window.__eventInNextMonth__.
+  window.__nextMonthFilterActive__ = false;
+
+  window.__eventInNextMonth__ = function (eventData) {
+    if (!eventData || !eventData.date) return false;
+    // Compare on the YYYY-MM string only — same approach the past-events
+    // filter uses to avoid UTC↔EDT shifts at midnight.
+    var raw = String(eventData.date);
+    if (raw.length < 7) return false;
+    var ymd = raw.substring(0, 10);
+    var now = new Date();
+    var nextY = now.getFullYear();
+    var nextM = now.getMonth() + 1; // 0-indexed -> next month is +1, +0 here means current month's index
+    if (nextM > 11) { nextM = 0; nextY++; }
+    var startStr = nextY + '-' + String(nextM + 1).padStart(2, '0') + '-01';
+    var endDay = new Date(nextY, nextM + 1, 0).getDate(); // 0-th day of nextM+1 = last day of nextM
+    var endStr = nextY + '-' + String(nextM + 1).padStart(2, '0') + '-' + String(endDay).padStart(2, '0');
+    return ymd >= startStr && ymd <= endStr;
+  };
+
+  function _findReactChipByText(text) {
+    var btns = document.querySelectorAll('button');
+    for (var i = 0; i < btns.length; i++) {
+      if ((btns[i].textContent || '').trim() === text) return btns[i];
+    }
+    return null;
+  }
+
+  function _setNextMonthChipClass(btn, active) {
+    var base = 'px-4 py-2 rounded-full font-semibold text-sm transition-all';
+    var on = 'bg-gradient-to-r from-[var(--pk-600)] to-[var(--pk-500)] text-white shadow-lg';
+    var off = 'bg-white/5 text-[var(--text-2)] hover:bg-white/10';
+    btn.className = base + ' ' + (active ? on : off);
+  }
+
+  function _activateNextMonth(btn) {
+    // Deactivate React's date filter by simulating "All Dates" click so the
+    // React grid renders the full set; our applyFilters() then narrows it
+    // down to next-month-only.
+    var allBtn = _findReactChipByText('All Dates');
+    if (allBtn) allBtn.click();
+    window.__nextMonthFilterActive__ = true;
+    _setNextMonthChipClass(btn, true);
+    // Let React finish its state update before we re-filter the DOM.
+    setTimeout(function () {
+      try { applyFilters(); applyThumbnails(); } catch (e) {}
+    }, 120);
+  }
+
+  function _deactivateNextMonth(btn) {
+    if (!window.__nextMonthFilterActive__) return;
+    window.__nextMonthFilterActive__ = false;
+    _setNextMonthChipClass(btn, false);
+    setTimeout(function () {
+      try { applyFilters(); applyThumbnails(); } catch (e) {}
+    }, 120);
+  }
+
+  function _injectNextMonthChip() {
+    var existing = document.getElementById('next-month-chip');
+    var thisMonthBtn = _findReactChipByText('This Month');
+    if (!thisMonthBtn) return false;
+    if (existing && existing.previousElementSibling === thisMonthBtn) {
+      // Already in place; keep visual state in sync with the global flag.
+      _setNextMonthChipClass(existing, !!window.__nextMonthFilterActive__);
+      return true;
+    }
+    if (existing && existing.parentNode) existing.parentNode.removeChild(existing);
+
+    var btn = document.createElement('button');
+    btn.id = 'next-month-chip';
+    btn.title = 'Show events happening next calendar month';
+    btn.textContent = 'Next Month';
+    _setNextMonthChipClass(btn, !!window.__nextMonthFilterActive__);
+    btn.addEventListener('click', function (e) {
+      e.preventDefault();
+      e.stopPropagation();
+      if (window.__nextMonthFilterActive__) {
+        _deactivateNextMonth(btn);
+      } else {
+        _activateNextMonth(btn);
+      }
+    });
+    thisMonthBtn.insertAdjacentElement('afterend', btn);
+    return true;
+  }
+
+  // Watch other React chips: if the user picks a different date filter while
+  // Next Month is active, turn ours off so we don't fight React.
+  function _wireSiblingChipDeactivation() {
+    if (window.__nextMonthSiblingClickWired__) return;
+    window.__nextMonthSiblingClickWired__ = true;
+    var siblings = ['All Dates', '🔥 Today', 'Tomorrow', 'This Week', 'This Month', 'Nearby'];
+    document.addEventListener('click', function (e) {
+      if (!window.__nextMonthFilterActive__) return;
+      var btn = e.target && e.target.closest && e.target.closest('button');
+      if (!btn || btn.id === 'next-month-chip') return;
+      if (siblings.indexOf((btn.textContent || '').trim()) !== -1) {
+        var ourBtn = document.getElementById('next-month-chip');
+        window.__nextMonthFilterActive__ = false;
+        if (ourBtn) _setNextMonthChipClass(ourBtn, false);
+      }
+    }, true);
+  }
+
   // Initialize
   function init() {
     createFilterControls();
+    _wireSiblingChipDeactivation();
+    // Initial inject — and re-inject across React rerenders. Debounced so we
+    // don't churn on every body mutation; the existing observer at line ~3743
+    // already handles event-card mutations, ours just keeps the chip alive.
+    var _injectDebounce = null;
+    function _scheduleInject() {
+      if (_injectDebounce) return;
+      _injectDebounce = setTimeout(function () {
+        _injectDebounce = null;
+        _injectNextMonthChip();
+      }, 250);
+    }
+    _scheduleInject();
+    var chipObserver = new MutationObserver(_scheduleInject);
+    chipObserver.observe(document.body, { childList: true, subtree: true });
+    // Stop watching after 30s — the chip row should be stable by then; if it
+    // ever rerenders later it will be re-injected on the next user interaction
+    // via the existing safeApply path. Avoids a permanent observer.
+    setTimeout(function () { chipObserver.disconnect(); }, 30000);
 
     // Ghost-tile fix: hide skeleton pulse cards once real events arrive
     function hideSkeletons() {
