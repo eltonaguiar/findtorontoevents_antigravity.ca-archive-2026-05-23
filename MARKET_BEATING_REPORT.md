@@ -1,6 +1,6 @@
 # 🎯 Market Beating Trading System Report
 
-**Generated:** 2026-05-01T20:37:32.957462
+**Generated:** 2026-05-01T22:36:05.718807
 **Status:** ✅ BEATING MARKET
 
 ---
@@ -15,10 +15,10 @@
 ## 💎 Crypto Performance (Priority)
 | Asset | Accuracy | Signals | Status |
 |-------|----------|---------|--------|
-| BTC-USD | 66.7% | 21 | ✅ |
+| BTC-USD | 61.1% | 21 | ⚠️ |
 | ETH-USD | 71.4% | 34 | ✅ |
 | SOL-USD | 60.0% | 17 | ⚠️ |
-| ADA-USD | 63.6% | 17 | ⚠️ |
+| ADA-USD | 72.7% | 17 | ✅ |
 | DOT-USD | 66.7% | 21 | ✅ |
 
 ## 💱 Forex Performance
