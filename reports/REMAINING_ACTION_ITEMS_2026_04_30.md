@@ -167,23 +167,23 @@ deltas before writing code.
 
 | Order | ID | Title | Risk | Prereqs (must be ✅) | Status |
 |------:|---|---|---|---|---|
-| 1 | V1 | UEPS picks reach active_picks | n/a | B28 PR #582 (pending merge) | ⏳ pending B28 merge (#582) + dashboard rebuild |
+| 1 | V1 | UEPS picks reach active_picks | n/a | B28 ✓ merged #582 | ⏳ pending dashboard rebuild (B28 merged 2026-05-01 21:22 UTC) |
 | 2 | V2 | Equity reclassify to POSITION | n/a | dashboard rebuild | ⏳ pending — 0 EQUITY×POSITION active or closed as of 2026-05-01 |
 | 3 | V3 | TradingAgents dry-run dormant | n/a | merge of #544 ✓ | ✅ 2026-05-01 — "TRADINGAGENTS_EMITTER_ENABLED: OFF" + zero file writes |
 | 4 | V4 | Penny skyrocket cron wired | n/a | merge of #546 ✓ | ✅ 2026-05-01 — penny-skyrocket-runner.yml + penny-stock-picks.yml both present |
 | 5 | V5 | PEAD cache persists | n/a | merge of #545 ✓ + 2 cron cycles | ⏳ pending — data/earnings/ empty; no PEAD cron cycles completed yet |
 | 6 | V6 | Concept taxonomy 100% coverage | n/a | merge of #548 ✓ | ✅ 2026-05-01 — 35/35 active picks carry concept_family |
 | 7 | V7 | BOND credit-spread emits | n/a | merge of #545 ✓ + next bond-agent cron | ✅ 2026-05-01 — non-fail per criterion; 0 picks = signal-availability gap, logged as diagnostic |
-| 8 | B1 | LONG-TERM TF dropdown alias | LOW | none | 🔵 PR #556 open — awaiting human merge |
+| 8 | B1 | LONG-TERM TF dropdown alias | LOW | none | ✅ merged #556 — 2026-05-01 21:24 UTC |
 | 9 | B2 | Asset-Class × TF grid panel | LOW | none | 🔵 PR #584 open — awaiting human merge (close #565 #568 #574 as superseded) |
-| 10 | B3 | Freshness empty_lanes ext | LOW | B2 in flight | 🔵 PR #579 open — awaiting B2 (#584) merge first |
-| 11 | B4 | Cursor Phase 2 concept registry | MED | #548 ✓ | 🔵 PR #566 open — awaiting human merge |
-| 12 | B8 | Kill-switch leak verify | UNK | none | 🔵 PR #567 open — awaiting human merge |
-| 13 | B9 | TradingAgents wire-in (shadow) | LOW | V1 ✓ | ⏳ blocked on V1 (blocked on B28 #582 merge) |
+| 10 | B3 | Freshness empty_lanes ext | LOW | B2 in flight | ✅ merged #579 — 2026-05-01 21:22 UTC |
+| 11 | B4 | Cursor Phase 2 concept registry | MED | #548 ✓ | ✅ merged #566 — 2026-05-01 21:23 UTC; unlocks B5 (after 48h soak) + B6 |
+| 12 | B8 | Kill-switch leak verify | UNK | none | ✅ merged #567 — 2026-05-01 21:22 UTC |
+| 13 | B9 | TradingAgents wire-in (shadow) | LOW | V1 ✓ | ⏳ blocked on V1 (B28 merged; waiting dashboard rebuild) |
 | 14 | B10 | UEPS KPI panel | LOW | V1 ✓ + n≥10 closes | ⏳ blocked on accrual |
-| 15 | B7 | CFTC COT live-wire | MED | V7 ✓ | 🟢 ready (V7 now ✅ non-fail) |
-| 16 | B5 | Cursor Phase 3 scoring | HIGH | B4 ✓ + 48h soak | ⏳ blocked on B4 |
-| 17 | B6 | Cursor Phase 5 UI filters | LOW | B4 ✓ | ⏳ blocked on B4 |
+| 15 | B7 | CFTC COT live-wire | MED | V7 ✓ | ⏳ blocked on investigation — cot_signals.json 46d stale + incompatible schema; needs dedicated audit PR |
+| 16 | B5 | Cursor Phase 3 scoring | HIGH | B4 ✓ + 48h soak | ⏳ blocked on B4 + 48h soak (B4 merged 2026-05-01 21:23 UTC; earliest: 2026-05-03 21:23) |
+| 17 | B6 | Cursor Phase 5 UI filters | LOW | B4 ✓ | 🔵 PR open — awaiting human merge |
 
 The loop walks rows 1-7 (verification) every iteration first, marks ✅
 where applicable, then picks the highest-`Order` row whose status is
@@ -844,30 +844,30 @@ items.
 
 | Order | ID | Title | Risk | Prereqs | Status |
 |------:|---|---|---|---|---|
-| **8** | **B16** | **Forward-only edge audit + per-strategy capacity report (daily honest readout)** | LOW | B12 ✓ | 🔵 PRs #552/#554 open — awaiting human merge |
+| **8** | **B16** | **Forward-only edge audit + per-strategy capacity report** | LOW | B12 ✓ | 🔵 PR #552 open — #554 closed; awaiting human merge |
 | **9** | **B17** | **HC button audit + after-cost gating** | MED | B16 ✓ | ⏳ blocked on B16 merge |
-| 10 | B1 | LONG-TERM TF dropdown alias | LOW | none | 🔵 PR #556 open — awaiting human merge |
-| 11 | B2 | Asset-Class × TF grid panel | LOW | none | 🔵 PR #584 open — awaiting human merge (close #565 #568 #574) |
-| 12 | B11 | ETF source diversification | LOW | none | 🟢 ready |
-| 13 | B12 | Source-liveness watchdog | LOW | none | 🔵 PR #581 open — awaiting human merge (close #576) |
-| 14 | B14 | Liquidity / slippage stress test | LOW | none | 🟢 ready |
-| 15 | B15 | Cross-asset correlation monitor | LOW | none | 🟢 ready |
-| 16 | B3 | Freshness empty_lanes ext | LOW | B2 in flight | 🔵 PR #579 open — awaiting B2 (#584) merge first |
-| 17 | B4 | Cursor Phase 2 concept registry | MED | #548 ✓ | 🔵 PR #566 open — awaiting human merge |
-| 18 | B8 | Kill-switch leak verify | UNK | none | 🔵 PR #567 open — awaiting human merge |
-| 19 | B24 | TradingAgents placeholder fix | LOW | none | 🔵 PR #583 open — awaiting human merge |
-| 20 | B28 | UEPS JSON_PICK_SOURCES race fix | LOW | none | 🔵 PR #582 open — awaiting human merge (close #571 #572 #573 #577 #580) |
-| 21 | B9 | TradingAgents wire-in (shadow) | LOW | V1 ✓ | ⏳ blocked on V1 (V1 blocked on B28 #582 merge) |
+| 10 | B1 | LONG-TERM TF dropdown alias | LOW | none | ✅ merged #556 — 2026-05-01 21:24 UTC |
+| 11 | B2 | Asset-Class × TF grid panel | LOW | none | 🔵 PR #584 open — awaiting human merge |
+| 12 | B11 | ETF source diversification | LOW | none | 🔵 PR #589 open — awaiting human merge |
+| 13 | B12 | Source-liveness watchdog | LOW | none | ✅ merged #581 — 2026-05-01 21:20 UTC |
+| 14 | B14 | Liquidity / slippage stress test | LOW | none | 🔵 PR #586 open — awaiting human merge |
+| 15 | B15 | Cross-asset correlation monitor | LOW | none | 🔵 PR #563 open — awaiting human merge |
+| 16 | B3 | Freshness empty_lanes ext | LOW | B2 in flight | ✅ merged #579 — 2026-05-01 21:22 UTC |
+| 17 | B4 | Cursor Phase 2 concept registry | MED | #548 ✓ | ✅ merged #566 — 2026-05-01 21:23 UTC |
+| 18 | B8 | Kill-switch leak verify | UNK | none | ✅ merged #567 — 2026-05-01 21:22 UTC |
+| 19 | B24 | TradingAgents placeholder fix | LOW | none | ✅ merged #583 — 2026-05-01 21:20 UTC |
+| 20 | B28 | UEPS JSON_PICK_SOURCES race fix | LOW | none | ✅ merged #582 — 2026-05-01 21:22 UTC |
+| 21 | B9 | TradingAgents wire-in (shadow) | LOW | V1 ✓ | ⏳ blocked on V1 (B28 merged; waiting dashboard rebuild) |
 | 22 | B10 | UEPS KPI panel | LOW | V1 ✓ + n≥10 closes | ⏳ blocked on accrual |
-| 23 | B7 | CFTC COT live-wire | MED | V7 ✓ | 🟢 ready (V7 ✅ non-fail 2026-05-01) |
-| 24 | B5 | Cursor Phase 3 scoring | HIGH | B4 ✓ + 48h soak | ⏳ blocked on B4 |
-| 25 | B6 | Cursor Phase 5 UI filters | LOW | B4 ✓ | ⏳ blocked on B4 |
-| 26 | B13 | Per-class HMM regime detection | HIGH | B12 ✓ + 7d soak | ⏳ blocked on B12 |
-| 27 | B11 | ETF source diversification | LOW | none | 🟢 ready |
-| 28 | B14 | Liquidity / slippage stress test | LOW | none | 🟢 ready |
-| 29 | B15 | Cross-asset correlation monitor | LOW | none | 🟢 ready |
-| 30 | B25 | TradingAgents identical-metrics bug | MED | B24 ✓ | ⏳ blocked on B24 |
-| 31 | B26 | TradingAgents end-to-end smoke test | LOW | B24 + B25 ✓ | ⏳ blocked on B24+B25 |
+| 23 | B7 | CFTC COT live-wire | MED | V7 ✓ | ⏳ blocked on investigation — cot_signals.json 46d stale + incompatible schema |
+| 24 | B5 | Cursor Phase 3 scoring | HIGH | B4 ✓ + 48h soak | ⏳ blocked on B4 soak (earliest: 2026-05-03 21:23 UTC) |
+| 25 | B6 | Cursor Phase 5 UI filters | LOW | B4 ✓ | 🔵 PR open — feat/b6-concept-ui-chips-2026-04-30 |
+| 26 | B13 | Per-class HMM regime detection | HIGH | B12 ✓ + 7d soak | ⏳ blocked on B12 + 7d soak (earliest: 2026-05-08) |
+| 27 | B11 | ETF source diversification | LOW | none | 🔵 PR #589 open (same as row 12) |
+| 28 | B14 | Liquidity / slippage stress test | LOW | none | 🔵 PR #586 open (same as row 14) |
+| 29 | B15 | Cross-asset correlation monitor | LOW | none | 🔵 PR #563 open (same as row 15) |
+| 30 | B25 | TradingAgents identical-metrics bug | MED | B24 ✓ | 🟢 ready (B24 merged 2026-05-01 21:20 UTC) |
+| 31 | B26 | TradingAgents end-to-end smoke test | LOW | B24 + B25 ✓ | ⏳ blocked on B25 |
 
 The hourly loop now picks up B16 first. B16 produces the daily honest
 readout the operator wants and emits the per-pick fields B17 needs.
