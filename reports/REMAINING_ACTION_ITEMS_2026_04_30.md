@@ -847,12 +847,12 @@ items.
 | **8** | **B16** | **Forward-only edge audit + per-strategy capacity report (daily honest readout)** | LOW | B12 ✓ | 🔵 PRs #552/#554 open — awaiting human merge |
 | **9** | **B17** | **HC button audit + after-cost gating** | MED | B16 ✓ | ⏳ blocked on B16 merge |
 | 10 | B1 | LONG-TERM TF dropdown alias | LOW | none | 🔵 PR #556 open — awaiting human merge |
-| 11 | B2 | Asset-Class × TF grid panel | LOW | none | 🟢 ready |
-| 12 | B11 | ETF source diversification | LOW | none | 🟢 ready |
-| 13 | B12 | Source-liveness watchdog | LOW | none | 🟢 ready |
+| 11 | B2 | Asset-Class × TF grid panel | LOW | none | 🔵 PR #558 open — awaiting human merge |
+| 12 | B11 | ETF source diversification | LOW | none | 🔵 PR #561 open — awaiting human merge |
+| 13 | B12 | Source-liveness watchdog | LOW | none | 🔵 PR #559 open — awaiting human merge |
 | 14 | B14 | Liquidity / slippage stress test | LOW | none | 🟢 ready |
 | 15 | B15 | Cross-asset correlation monitor | LOW | none | 🟢 ready |
-| 16 | B3 | Freshness empty_lanes ext | LOW | B2 in flight | 🟢 ready (after B2 starts) |
+| 16 | B3 | Freshness empty_lanes ext | LOW | B2 in flight | 🔵 PR #560 open — awaiting human merge |
 | 17 | B4 | Cursor Phase 2 concept registry | MED | #548 ✓ | 🟢 ready |
 | 18 | B8 | Kill-switch leak verify | UNK | none | 🟢 ready |
 | 19 | B9 | TradingAgents wire-in (shadow) | LOW | V1 ✓ | ⏳ blocked on V1 |
@@ -860,7 +860,7 @@ items.
 | 21 | B7 | CFTC COT live-wire | MED | V7 ✓ | ⏳ blocked on V7 |
 | 22 | B5 | Cursor Phase 3 scoring | HIGH | B4 ✓ + 48h soak | ⏳ blocked on B4 |
 | 23 | B6 | Cursor Phase 5 UI filters | LOW | B4 ✓ | ⏳ blocked on B4 |
-| 24 | B13 | Per-class HMM regime detection | HIGH | B12 ✓ + 7d soak | ⏳ blocked on B12 |
+| 24 | B13 | Per-class HMM regime detection | HIGH | B12 merge + 7d soak | ⏳ blocked on B12 merge (PR #559) |
 
 The hourly loop now picks up B16 first. B16 produces the daily honest
 readout the operator wants and emits the per-pick fields B17 needs.
