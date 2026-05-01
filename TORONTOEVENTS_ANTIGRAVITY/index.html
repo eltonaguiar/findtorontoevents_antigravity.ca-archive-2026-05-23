@@ -3561,13 +3561,22 @@
 
         var _eStartTM = null;
         var _eEndTM = null;
+        var _YMD_RE_TM = /^\d{4}-\d{2}-\d{2}/;
         if (eventData && eventData.date) {
           var _rsTM = String(eventData.date);
-          _eStartTM = _rsTM.length >= 10 ? _rsTM.substring(0, 10) : _rsTM;
-          var _reTM = eventData.end_date || eventData.endDate || _rsTM;
-          _eEndTM = String(_reTM).length >= 10 ? String(_reTM).substring(0, 10) : _eStartTM;
-          if (_eEndTM < _eStartTM) _eEndTM = _eStartTM;
-        } else {
+          if (_YMD_RE_TM.test(_rsTM)) {
+            _eStartTM = _rsTM.substring(0, 10);
+            // Defensive coerce: "TBD"/null/non-string end falls back to start.
+            var _reTM = eventData.end_date != null ? eventData.end_date :
+                        (eventData.endDate != null ? eventData.endDate : _rsTM);
+            _eEndTM = _eStartTM;
+            if (typeof _reTM === 'string' && _YMD_RE_TM.test(_reTM)) {
+              _eEndTM = _reTM.substring(0, 10);
+            }
+            if (_eEndTM < _eStartTM) _eEndTM = _eStartTM;
+          }
+        }
+        if (!_eStartTM) {
           // Fallback: parse the displayed "MAY 1" header (single-day treatment).
           var _disp = window.__parseCardDisplayedDate__ && window.__parseCardDisplayedDate__(card);
           if (_disp) { _eStartTM = _disp; _eEndTM = _disp; }
@@ -3881,13 +3890,21 @@
     // Apr 15 → Jun 15 IS active in next-month even though its start date
     // is in the past. Treat the event as in-window iff its [start, end]
     // overlaps [startStr, endStr]. eventData.end_date / endDate is the
-    // canonical end field; falls back to start when absent.
+    // canonical end field; falls back to start when absent or invalid.
+    var _YMD_RE = /^\d{4}-\d{2}-\d{2}/;
     if (eventData && eventData.date) {
       var rawStart = String(eventData.date);
-      if (rawStart.length >= 7) {
-        var startYmd = rawStart.length >= 10 ? rawStart.substring(0, 10) : rawStart;
-        var rawEnd = eventData.end_date || eventData.endDate || rawStart;
-        var endYmd = String(rawEnd).length >= 10 ? String(rawEnd).substring(0, 10) : startYmd;
+      if (_YMD_RE.test(rawStart)) {
+        var startYmd = rawStart.substring(0, 10);
+        // Defensively coerce end. Non-string, "TBD", null, or anything that
+        // doesn't lead with YYYY-MM-DD falls back to startYmd to prevent
+        // bad lexicographic comparison (e.g. "TBD" > "2026-12-31" by codepoint).
+        var rawEnd = eventData.end_date != null ? eventData.end_date :
+                     (eventData.endDate != null ? eventData.endDate : rawStart);
+        var endYmd = startYmd;
+        if (typeof rawEnd === 'string' && _YMD_RE.test(rawEnd)) {
+          endYmd = rawEnd.substring(0, 10);
+        }
         if (endYmd < startYmd) endYmd = startYmd;
         // Overlap: event.start <= window.end AND event.end >= window.start
         if (startYmd <= endStr && endYmd >= startStr) return true;

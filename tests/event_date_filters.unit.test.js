@@ -117,6 +117,38 @@ test('eventInNextMonth: endDate (camelCase) falls back when end_date missing', (
   );
 });
 
+test('eventInNextMonth: malformed end_date does NOT cause false positive', () => {
+  // Cerebras review 2026-05-01: an Apr 15 event with end_date="TBD" must
+  // not match next-month via lex compare ("TBD" > "2026-..." by codepoint).
+  assert.equal(
+    eventInNextMonth({ date: '2026-04-15', end_date: 'TBD' }, NOW),
+    false,
+  );
+  assert.equal(
+    eventInNextMonth({ date: '2026-04-15', end_date: null }, NOW),
+    false,
+  );
+  assert.equal(
+    eventInNextMonth({ date: '2026-04-15', end_date: '' }, NOW),
+    false,
+  );
+  assert.equal(
+    eventInNextMonth({ date: '2026-04-15', end_date: 12345 }, NOW),
+    false,
+  );
+  // Sanity: well-formed Apr 15 → Jun 15 IS still a match.
+  assert.equal(
+    eventInNextMonth({ date: '2026-04-15', end_date: '2026-06-15' }, NOW),
+    true,
+  );
+});
+
+test('eventInNextMonth: malformed start date returns false', () => {
+  assert.equal(eventInNextMonth({ date: 'TBD' }, NOW), false);
+  assert.equal(eventInNextMonth({ date: '04-15-2026' }, NOW), false);
+  assert.equal(eventInNextMonth({ date: 12345 }, NOW), false);
+});
+
 test('eventInNextMonthAnyOccurrence: recurring event with first occurrence in May matches if it has a June occurrence', () => {
   const recurringFriday = {
     date: '2026-05-08',

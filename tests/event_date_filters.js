@@ -31,15 +31,22 @@ function getNextMonthWindow(now) {
   return { start: startStr, end: endStr };
 }
 
+var _YMD_RE = /^\d{4}-\d{2}-\d{2}/;
+
 function eventInNextMonth(eventData, now) {
   if (!eventData || !eventData.date) return false;
   var raw = String(eventData.date);
-  if (raw.length < 7) return false;
-  var startYmd = raw.length >= 10 ? raw.substring(0, 10) : raw;
+  if (!_YMD_RE.test(raw)) return false;
+  var startYmd = raw.substring(0, 10);
   // Multi-day overlap: event runs [start, end]; treat as in-window iff
-  // [start, end] overlaps [window.start, window.end]. end falls back to start.
-  var rawEnd = eventData.end_date || eventData.endDate || raw;
-  var endYmd = String(rawEnd).length >= 10 ? String(rawEnd).substring(0, 10) : startYmd;
+  // [start, end] overlaps [window.start, window.end]. end falls back to
+  // start when missing OR malformed (non-string, "TBD", null, etc.).
+  var rawEnd = eventData.end_date != null ? eventData.end_date :
+               (eventData.endDate != null ? eventData.endDate : raw);
+  var endYmd = startYmd;
+  if (typeof rawEnd === 'string' && _YMD_RE.test(rawEnd)) {
+    endYmd = rawEnd.substring(0, 10);
+  }
   if (endYmd < startYmd) endYmd = startYmd;
   var w = getNextMonthWindow(now);
   return startYmd <= w.end && endYmd >= w.start;
