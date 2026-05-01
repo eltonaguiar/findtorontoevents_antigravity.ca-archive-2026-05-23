@@ -3394,12 +3394,26 @@
       // occurrence whose date is today-or-later; fall back to first match.
       let eventData = null;
       if (window.__RAW_EVENTS__) {
+        // Title match: prefer exact, then prefix -- but require a MIN length
+        // for partial matches so short titles (e.g. "Yoga", "Jazz", "Art")
+        // don't over-match unrelated events and steal their date/image.
+        // Bug fix 2026-05-01: previously substring(0, 20) with no lower bound
+        // let e.g. a 4-char title match any longer title that started with
+        // those 4 chars, causing cards to be filtered with the wrong event's
+        // date -- collapsing entire categories of events from the grid.
+        var _MIN_PARTIAL_MATCH_LEN = 20;
         var _matchPredicate = function(e) {
           var eTitle = (e.title || '').toLowerCase();
           var cardTitle = title.toLowerCase();
-          return eTitle === cardTitle ||
-                 eTitle.includes(cardTitle.substring(0, 20)) ||
-                 cardTitle.includes(eTitle.substring(0, 20));
+          if (!eTitle || !cardTitle) return false;
+          if (eTitle === cardTitle) return true;
+          // Only do prefix match when BOTH titles are long enough that a
+          // 20-char prefix is meaningfully unique.
+          if (cardTitle.length >= _MIN_PARTIAL_MATCH_LEN &&
+              eTitle.includes(cardTitle.substring(0, _MIN_PARTIAL_MATCH_LEN))) return true;
+          if (eTitle.length >= _MIN_PARTIAL_MATCH_LEN &&
+              cardTitle.includes(eTitle.substring(0, _MIN_PARTIAL_MATCH_LEN))) return true;
+          return false;
         };
         var _matches = window.__RAW_EVENTS__.filter(_matchPredicate);
         if (_matches.length > 0) {
@@ -3518,8 +3532,11 @@
       // "This Month"). When active, hide every card whose event.date is not
       // inside the [first day of next calendar month .. last day of next
       // calendar month] window in local time.
-      if (shouldShow && window.__nextMonthFilterActive__ && eventData) {
-        shouldShow = window.__eventInNextMonth__ && window.__eventInNextMonth__(eventData);
+      if (shouldShow && window.__nextMonthFilterActive__) {
+        // Pass `card` so the filter can fall back to scanning __RAW_EVENTS__
+        // for recurring-event occurrences in next month even when eventData
+        // points at the current-month occurrence.
+        shouldShow = !!(window.__eventInNextMonth__ && window.__eventInNextMonth__(eventData, card));
       }
 
       // This Month override (user report 2026-04-30: React's "this-month"
@@ -3589,6 +3606,42 @@
     
     console.log('[FILTERS] Shown:', shownCount, 'Hidden:', hiddenCount);
 
+    // ── This Month override loop guard ─────────────────────────────────────
+    // The override clicks "All Dates" + "Show Ongoing" to surface recurring
+    // events whose first __RAW_EVENTS__ entry is months in the past. That
+    // surfaces 10 000+ events ordered start-date-asc, so the first batches
+    // React renders are 2024/early-2026 ongoing-event cards. Our gate hides
+    // every one of them, and React's lazy-loader keeps fetching more —
+    // producing the user-reported "scroll one day at a time since February"
+    // symptom (Shown:0 Hidden:50 → 100 → 150 → …). When that runaway pattern
+    // is detected we disable the override so the visible cards (whatever
+    // React renders next) at least appear.
+    if (window.__thisMonthOverrideActive__) {
+      if (shownCount === 0 && hiddenCount > 0) {
+        window.__thisMonthHideStreak__ = (window.__thisMonthHideStreak__ || 0) + hiddenCount;
+        if (window.__thisMonthHideStreak__ >= 300) {
+          console.warn('[FILTERS] This-month override hid', window.__thisMonthHideStreak__, 'cards with 0 shown — disabling to break runaway lazy-load loop.');
+          window.__thisMonthOverrideActive__ = false;
+          window.__thisMonthHideStreak__ = 0;
+          // Restore the chip styling without reaching into the IIFE-scoped
+          // helper. Match the inactive class string used by _setThisMonthChipState.
+          try {
+            var _btns = document.querySelectorAll('button');
+            for (var _bi = 0; _bi < _btns.length; _bi++) {
+              if ((_btns[_bi].textContent || '').trim() === 'This Month') {
+                _btns[_bi].className = 'px-4 py-2 rounded-full font-semibold text-sm transition-all bg-white/5 text-[var(--text-2)] hover:bg-white/10';
+                break;
+              }
+            }
+          } catch (_e) { /* cosmetic only */ }
+        }
+      } else if (shownCount > 0) {
+        window.__thisMonthHideStreak__ = 0;
+      }
+    } else if (window.__thisMonthHideStreak__) {
+      window.__thisMonthHideStreak__ = 0;
+    }
+
     // ── Sync the "N EVENTS FOUND" counter with actual visible card count ──────
     // Live DOM (confirmed via tools/inspect_counter_chain.js, April 2026):
     //
@@ -3634,16 +3687,27 @@
         console.log('[FILTERS] Counter span updated:', _prev, '→', shownCount);
       }
 
-      // Also rewrite the "(N node total)" sub-label for consistency.
-      // Limit search to spans whose first child is a text node — never a <script>.
-      var _labels = document.querySelectorAll('span');
-      for (var _li = 0; _li < _labels.length; _li++) {
-        var _lab = _labels[_li];
-        if (_lab.children.length !== 0) continue;
-        var _lt = _lab.textContent || '';
-        if (/events\s+found/i.test(_lt) && /\(\d+\s*node\s*total\)/i.test(_lt)) {
-          _lab.textContent = _lt.replace(/\(\d+\s*node\s*total\)/i, '(' + shownCount + ' node total)');
-          break;
+      // Bug fix 2026-05-01: the "(N node total)" sub-label represents the
+      // TOTAL pool size of events from __RAW_EVENTS__ -- it should NOT be
+      // rewritten to the filtered visible count. Rewriting it made filters
+      // look like events had disappeared from the source data (e.g. going
+      // from "(4330 node total)" to "(47 node total)" when user clicked
+      // "Near Me" or "TBD"). Now we rewrite it to reflect the actual pool
+      // size if __RAW_EVENTS__ is available, otherwise we leave it alone.
+      var _poolTotal = (window.__RAW_EVENTS__ && window.__RAW_EVENTS__.length) || null;
+      if (_poolTotal !== null) {
+        var _labels = document.querySelectorAll('span');
+        for (var _li = 0; _li < _labels.length; _li++) {
+          var _lab = _labels[_li];
+          if (_lab.children.length !== 0) continue;
+          var _lt = _lab.textContent || '';
+          if (/events\s+found/i.test(_lt) && /\(\d+\s*node\s*total\)/i.test(_lt)) {
+            var _expected = '(' + _poolTotal + ' node total)';
+            if (_lt.indexOf(_expected) === -1) {
+              _lab.textContent = _lt.replace(/\(\d+\s*node\s*total\)/i, _expected);
+            }
+            break;
+          }
         }
       }
     } catch (_e) {
@@ -3677,8 +3741,13 @@
   function findEventByTitle(title) {
     var map = getThumbLookup();
     var key = title.toLowerCase().trim();
+    if (!key) return null;
     if (map[key]) return map[key];
-    var prefix = key.substring(0, 15);
+    // Bug fix 2026-05-01: require a minimum length for partial prefix match
+    // so short titles like "Yoga" don't collide with unrelated events.
+    var _MIN = 15;
+    if (key.length < _MIN) return null;
+    var prefix = key.substring(0, _MIN);
     for (var k in map) {
       if (k.includes(prefix)) return map[k];
     }
@@ -3730,14 +3799,14 @@
       if (!titleEl) return;
       var title = (titleEl.textContent || '').trim();
       if (!title) return;
+      // Bug fix 2026-05-01: use the shared findEventByTitle helper (which
+      // has the MIN-prefix-length guard) instead of a duplicated .find()
+      // loop that over-matched short titles and assigned the wrong image.
+      // Also: findEventByTitle uses the O(1) map cache in getThumbLookup.
       var imageUrl = null;
-      if (window.__RAW_EVENTS__) {
-        var ev = window.__RAW_EVENTS__.find(function(e) {
-          return (e.title || '').toLowerCase().includes(title.toLowerCase().substring(0, 15));
-        });
-        if (ev) {
-          imageUrl = ev.image || ev.imageUrl || ev.thumbnail || null;
-        }
+      var ev = findEventByTitle(title);
+      if (ev) {
+        imageUrl = ev.image || ev.imageUrl || ev.thumbnail || null;
       }
       if (!imageUrl) return;
       var thumb = document.createElement('img');
@@ -3765,21 +3834,54 @@
   // window.__eventInNextMonth__.
   window.__nextMonthFilterActive__ = false;
 
-  window.__eventInNextMonth__ = function (eventData) {
-    if (!eventData || !eventData.date) return false;
-    // Compare on the YYYY-MM string only — same approach the past-events
+  window.__eventInNextMonth__ = function (eventData, card) {
+    // Compute the [start, end] inclusive YYYY-MM-DD window for next calendar
+    // month. Compare on the YYYY-MM string only — same approach the past-events
     // filter uses to avoid UTC↔EDT shifts at midnight.
-    var raw = String(eventData.date);
-    if (raw.length < 7) return false;
-    var ymd = raw.substring(0, 10);
     var now = new Date();
     var nextY = now.getFullYear();
-    var nextM = now.getMonth() + 1; // 0-indexed -> next month is +1, +0 here means current month's index
+    var nextM = now.getMonth() + 1; // 0-indexed: next month index
     if (nextM > 11) { nextM = 0; nextY++; }
     var startStr = nextY + '-' + String(nextM + 1).padStart(2, '0') + '-01';
-    var endDay = new Date(nextY, nextM + 1, 0).getDate(); // 0-th day of nextM+1 = last day of nextM
+    var endDay = new Date(nextY, nextM + 1, 0).getDate();
     var endStr = nextY + '-' + String(nextM + 1).padStart(2, '0') + '-' + String(endDay).padStart(2, '0');
-    return ymd >= startStr && ymd <= endStr;
+
+    // Direct check on the soonest-future occurrence picked by applyFilters().
+    if (eventData && eventData.date) {
+      var raw = String(eventData.date);
+      if (raw.length >= 7) {
+        var ymd = raw.substring(0, 10);
+        if (ymd >= startStr && ymd <= endStr) return true;
+      }
+    }
+
+    // Recurring-event fallback. applyFilters() picks _futureMatches[0] (the
+    // SOONEST future occurrence) for each card title. For weekly / monthly
+    // recurring events, that's typically a current-month date — so a strict
+    // single-date check misses the event even when it ALSO occurs next month.
+    // Scan __RAW_EVENTS__ for any matching-title entry whose date falls in
+    // the window.
+    if (card && Array.isArray(window.__RAW_EVENTS__)) {
+      var titleEl = card.querySelector('h2, h3, [class*="title"], [class*="Title"]');
+      var cardTitle = ((titleEl && titleEl.textContent) || '').trim().toLowerCase();
+      if (cardTitle.length >= 8) {
+        var snippet = cardTitle.substring(0, 20);
+        var raw2 = window.__RAW_EVENTS__;
+        for (var i = 0; i < raw2.length; i++) {
+          var e = raw2[i];
+          var et = ((e && e.title) || '').toLowerCase();
+          if (!et) continue;
+          var matches = et === cardTitle ||
+                        et.includes(snippet) ||
+                        cardTitle.includes(et.substring(0, 20));
+          if (!matches) continue;
+          var ed = String((e && e.date) || '').substring(0, 10);
+          if (ed.length >= 10 && ed >= startStr && ed <= endStr) return true;
+        }
+      }
+    }
+
+    return false;
   };
 
   function _findReactChipByText(text) {
