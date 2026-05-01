@@ -450,3 +450,42 @@ def filter_high_conviction_ordered(picks: List[Dict[str, Any]]) -> List[Dict[str
             if sym:
                 registry[sym] = direction
     return out
+
+
+# ── After-cost HC shadow gate (B17, 2026-05-01) ───────────────────────────
+# Mirror of tools/dashboard_hc_rules.passes_hc_after_cost().
+# Enabled only when HC_AFTER_COST_GATE_ENABLED=1 in the environment.
+# See dashboard_hc_rules.py for full documentation.
+
+import os as _os  # noqa: E402 — conditional import
+
+_HC_AFTER_COST_ENABLED: bool = _os.getenv("HC_AFTER_COST_GATE_ENABLED", "0") == "1"
+
+_WILSON_LB_FLOOR: Dict[str, float] = {
+    "CRYPTO": 50.0,
+    "EQUITY": 50.0,
+    "FOREX": 50.0,
+    "COMMODITY": 50.0,
+    "ETF": 50.0,
+    "BOND": 40.0,
+    "FUTURES": 40.0,
+}
+
+
+def passes_hc_after_cost(pick: Optional[Dict[str, Any]]) -> bool:
+    """After-cost aware HC gate (shadow mode; requires HC_AFTER_COST_GATE_ENABLED=1).
+
+    Returns True iff strategy survives after-cost profitability AND Wilson lb floor.
+    Falls back to passes_high_conviction_pick() when flag is OFF or fields are None.
+    """
+    if not _HC_AFTER_COST_ENABLED:
+        return passes_high_conviction_pick(pick)
+    if pick is None:
+        return False
+    ac = pick.get("after_cost_net_per_trade")
+    wlb = pick.get("wilson_lb_wr")
+    if ac is None or wlb is None:
+        return passes_high_conviction_pick(pick)
+    asset_class = str(pick.get("asset_class") or "").upper()
+    floor = _WILSON_LB_FLOOR.get(asset_class, 50.0)
+    return float(ac) > 0.0 and float(wlb) >= floor

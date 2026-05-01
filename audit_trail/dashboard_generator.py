@@ -6089,6 +6089,79 @@ def assign_concept_fields(pick: dict) -> dict:
     return pick
 
 
+# ── After-cost stamping (B17, 2026-05-01) ─────────────────────────────────
+# Stamps per-pick after-cost + Wilson-lb fields from the B16 forward-edge-audit
+# artifact (reports/forward_edge_audit_<date>.json).  Fields stamped:
+#   after_cost_net_per_trade : float | None  — mean PnL/trade minus txn costs
+#   wilson_lb_wr             : float | None  — Wilson 95% lower bound on WR
+#   is_ac_survivor           : bool  | None  — True if both after-cost>0 AND wilson_lb>=50%
+#
+# NOTE: sourced from blended closed-pick history (no strategy_promotion_log.json
+# exists yet).  Differs from strat_fwd_wr (forward-window WR from resolver).
+# Artifact staleness guard: if latest artifact is >25h old, all fields → None.
+
+_FEA_LOOKUP: dict[str, dict] | None = None
+
+
+def _load_fea_lookup() -> None:
+    """Populate _FEA_LOOKUP from the latest forward_edge_audit_*.json artifact."""
+    global _FEA_LOOKUP
+    if _FEA_LOOKUP is not None:
+        return
+    reports_dir = ROOT / "reports"
+    candidates = sorted(reports_dir.glob("forward_edge_audit_*.json"), reverse=True)
+    if not candidates:
+        _FEA_LOOKUP = {}
+        return
+    latest = candidates[0]
+    try:
+        age_h = (datetime.now(timezone.utc).timestamp() - latest.stat().st_mtime) / 3600
+        if age_h > 25:
+            log.warning(
+                "forward_edge_audit artifact is %.1fh old (>25h) — skipping after-cost stamps",
+                age_h,
+            )
+            _FEA_LOOKUP = {}
+            return
+        data = json.loads(latest.read_text(encoding="utf-8"))
+        lookup: dict[str, dict] = {}
+        for row in data.get("strategies", []):
+            strat = row.get("strategy")
+            if strat:
+                lookup[strat] = row
+        _FEA_LOOKUP = lookup
+        log.debug(
+            "Loaded %d strategies from %s (age=%.1fh)", len(lookup), latest.name, age_h
+        )
+    except Exception as exc:
+        log.warning("Failed to load forward_edge_audit artifact: %s", exc)
+        _FEA_LOOKUP = {}
+
+
+def stamp_after_cost_fields(pick: dict) -> dict:
+    """Stamp after_cost_net_per_trade, wilson_lb_wr, is_ac_survivor onto a pick.
+
+    Mutates pick in-place. Returns pick for chaining.
+    """
+    _load_fea_lookup()
+    if not _FEA_LOOKUP:
+        pick.setdefault("after_cost_net_per_trade", None)
+        pick.setdefault("wilson_lb_wr", None)
+        pick.setdefault("is_ac_survivor", None)
+        return pick
+    strategy = str(pick.get("strategy") or "").strip()
+    row = _FEA_LOOKUP.get(strategy)
+    if row is None:
+        pick.setdefault("after_cost_net_per_trade", None)
+        pick.setdefault("wilson_lb_wr", None)
+        pick.setdefault("is_ac_survivor", None)
+    else:
+        pick["after_cost_net_per_trade"] = row.get("after_cost_mean_pnl_pct")
+        pick["wilson_lb_wr"] = row.get("wilson_lb_wr_pct")
+        pick["is_ac_survivor"] = bool(row.get("both_survive", False))
+    return pick
+
+
 def _normalize_pick(raw, source_system: str, status: str = "OPEN") -> dict:
     """Normalize a pick from any source into a common schema."""
     if not isinstance(raw, dict):
@@ -6763,6 +6836,9 @@ def _normalize_pick(raw, source_system: str, status: str = "OPEN") -> dict:
     # reverse_engineer). Pure derivation from existing fields — no new
     # data dependencies.
     assign_concept_fields(_pick)
+    # After-cost fields (B17, 2026-05-01): stamp per-pick after-cost net +
+    # Wilson 95% WR lower bound from the forward-edge-audit artifact.
+    stamp_after_cost_fields(_pick)
     return _pick
 
 

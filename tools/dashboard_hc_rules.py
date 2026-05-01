@@ -410,3 +410,62 @@ def passes_high_conviction_with_stamped_tier(
     if reasons:
         p["hf_conviction_reasons"] = list(reasons)
     return passes_high_conviction_pick(p)
+
+
+# ── After-cost HC shadow gate (B17, 2026-05-01) ───────────────────────────
+# Enabled only when HC_AFTER_COST_GATE_ENABLED=1 in the environment.
+# Requires both:
+#   (a) after_cost_net_per_trade > 0  (strategy is profitable after txn costs)
+#   (b) wilson_lb_wr >= 50.0          (Wilson 95% lower bound on WR ≥ 50%)
+#
+# These fields are stamped by dashboard_generator._normalize_pick via
+# stamp_after_cost_fields(). If the fields are None (no artifact / stale),
+# the gate falls back to passes_high_conviction_pick() to avoid a blackout.
+#
+# 14-day shadow run: set HC_AFTER_COST_GATE_ENABLED=1 to test; compare the
+# HC-pass set under the new gate vs the original gate. Flip default-on only
+# after the new gate's HC-only-book 30-day after-cost net beats the old gate.
+
+import os as _os
+
+_HC_AFTER_COST_ENABLED: bool = _os.getenv("HC_AFTER_COST_GATE_ENABLED", "0") == "1"
+
+# Class-tuned Wilson lower-bound floors (can be overridden via env var)
+_WILSON_LB_FLOOR: dict[str, float] = {
+    "CRYPTO": 50.0,
+    "EQUITY": 50.0,
+    "FOREX": 50.0,
+    "COMMODITY": 50.0,
+    "ETF": 50.0,
+    "BOND": 40.0,   # lower bar for BOND given lower trade frequency
+    "FUTURES": 40.0,
+}
+
+
+def passes_hc_after_cost(pick: Mapping[str, Any] | None) -> bool:
+    """After-cost aware HC gate (shadow mode; requires HC_AFTER_COST_GATE_ENABLED=1).
+
+    Returns True iff the pick's strategy survives both the after-cost profitability
+    check and the Wilson 95% lower-bound WR floor.
+
+    Falls back to passes_high_conviction_pick() when:
+    - The flag is OFF (default)
+    - Fields are None (artifact missing or stale)
+    """
+    if not _HC_AFTER_COST_ENABLED:
+        return passes_high_conviction_pick(pick)
+    if pick is None:
+        return False
+    ac = pick.get("after_cost_net_per_trade")
+    wlb = pick.get("wilson_lb_wr")
+    if ac is None or wlb is None:
+        # Fields not yet stamped — fall back to existing gate so HC button keeps working
+        return passes_high_conviction_pick(pick)
+    asset_class = str(pick.get("asset_class") or "").upper()
+    floor = _WILSON_LB_FLOOR.get(asset_class, 50.0)
+    return float(ac) > 0.0 and float(wlb) >= floor
+
+
+def filter_hc_after_cost(picks: list[Mapping[str, Any]]) -> list[dict[str, Any]]:
+    """Filter picks using after-cost gate; mirrors filter_high_conviction_ordered semantics."""
+    return [dict(p) for p in picks if passes_hc_after_cost(p)]
