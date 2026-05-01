@@ -236,11 +236,47 @@ test.describe('Next Month chip — DOM behaviour', () => {
       'Next Month chip produced 0 visible cards — recurring-event fallback broken?',
     ).toBeGreaterThan(0);
 
-    const outOfWindow = dates.filter((d) => !d.startsWith(expectedWindow.monthLabel));
+    // For recurring events, the React grid renders the card with its
+    // SOONEST occurrence date — even when the next-month occurrence is
+    // what made __eventInNextMonth__ return true. So a "MAY 2" displayed
+    // date is fine *iff* that card's title has at least one matching-title
+    // entry in __RAW_EVENTS__ whose date falls in the next-month window.
+    // We re-do the title-match in the page so the assertion follows the
+    // same semantics as the production filter.
+    const monthLabel = expectedWindow.monthLabel;
+    const orphanCardTitles = await page.evaluate((label: string) => {
+      const cards = document.querySelectorAll<HTMLElement>(
+        '[class*="glass-panel"]:not(.animate-pulse), [class*="event-card"], [class*="EventCard"]',
+      );
+      const raw = (window as any).__RAW_EVENTS__ || [];
+      const orphans: string[] = [];
+      for (const card of Array.from(cards)) {
+        if (card.classList.contains('event-card-hidden')) continue;
+        const group = card.closest<HTMLElement>('.group');
+        if (group && group.style.display === 'none') continue;
+        const titleEl = card.querySelector('h2, h3');
+        const title = (titleEl?.textContent || '').trim().toLowerCase();
+        if (!title) continue;
+        const snippet = title.substring(0, 20);
+        const hasNextMonth = raw.some((e: any) => {
+          const et = ((e && e.title) || '').toLowerCase();
+          if (!et) return false;
+          const matches = et === title ||
+                          (title.length >= 20 && et.includes(snippet)) ||
+                          (et.length >= 20 && title.includes(et.substring(0, 20)));
+          if (!matches) return false;
+          const ed = String((e && e.date) || '').substring(0, 10);
+          return ed.length >= 10 && ed.startsWith(label);
+        });
+        if (!hasNextMonth) orphans.push(title);
+      }
+      return orphans;
+    }, monthLabel);
+
     expect(
-      outOfWindow,
-      `${outOfWindow.length} visible cards are outside next month (${expectedWindow.monthLabel}):\n` +
-        outOfWindow.slice(0, 10).join(', '),
+      orphanCardTitles,
+      `${orphanCardTitles.length} visible cards have NO matching __RAW_EVENTS__ entry in ${monthLabel}:\n` +
+        orphanCardTitles.slice(0, 10).join('\n  '),
     ).toEqual([]);
 
     const captured = errors();

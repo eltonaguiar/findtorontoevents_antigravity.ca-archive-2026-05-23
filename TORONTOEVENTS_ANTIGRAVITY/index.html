@@ -3619,8 +3619,15 @@
     if (window.__thisMonthOverrideActive__) {
       if (shownCount === 0 && hiddenCount > 0) {
         window.__thisMonthHideStreak__ = (window.__thisMonthHideStreak__ || 0) + hiddenCount;
-        if (window.__thisMonthHideStreak__ >= 300) {
-          console.warn('[FILTERS] This-month override hid', window.__thisMonthHideStreak__, 'cards with 0 shown — disabling to break runaway lazy-load loop.');
+        // Threshold lowered from 300 → 50 (2026-05-01 follow-up): the original
+        // value waited for React's lazy-loader to fetch 6+ batches before
+        // bailing, but on a passive page (no scroll) only 1 batch renders, all
+        // 50 cards get hidden, no further applyFilters cycles fire, and the
+        // user sees a permanently empty grid. With 50 we bail after the first
+        // all-hidden pass and re-run applyFilters with the override OFF so
+        // React's currently-rendered cards become visible again.
+        if (window.__thisMonthHideStreak__ >= 50) {
+          console.warn('[FILTERS] This-month override hid', window.__thisMonthHideStreak__, 'cards with 0 shown — disabling and re-running to unhide.');
           window.__thisMonthOverrideActive__ = false;
           window.__thisMonthHideStreak__ = 0;
           // Restore the chip styling without reaching into the IIFE-scoped
@@ -3634,6 +3641,10 @@
               }
             }
           } catch (_e) { /* cosmetic only */ }
+          // Schedule a fresh applyFilters() pass so the cards we just hid get
+          // re-evaluated without the override gate. setTimeout(0) avoids
+          // recursing inside the current call.
+          setTimeout(function () { try { applyFilters(); } catch (_) {} }, 0);
         }
       } else if (shownCount > 0) {
         window.__thisMonthHideStreak__ = 0;
