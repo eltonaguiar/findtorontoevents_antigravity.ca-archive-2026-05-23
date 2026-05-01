@@ -1,20 +1,77 @@
 {
   "metadata": {
-    "timestamp": "2026-05-01T00:40:35.566839+00:00",
+    "timestamp": "2026-05-01T05:11:04.292322+00:00",
     "total_mutations": 4,
-    "total_picks": 0,
-    "mutations_triggered": 0,
-    "mutations_silent": 4,
+    "total_picks": 2,
+    "mutations_triggered": 1,
+    "mutations_silent": 3,
     "symbols_scanned": 15,
     "interval": "1h",
     "system": "dna_signal_engine_mutations"
   },
-  "picks": [],
-  "mutations_triggered": [],
+  "picks": [
+    {
+      "strategy": "signal_engine_momentum_mut",
+      "symbol": "APTUSDT",
+      "signal_type": "BUY",
+      "entry_price": 1.041,
+      "take_profit": 1.0659,
+      "stop_loss": 1.023,
+      "confidence": 0.78,
+      "risk_reward": 1.38,
+      "reason": "Signal engine momentum-only: MACD>0, EMA9>21, RSI=70.2, mom3d=+2.2%, mom7d=+5.0% \u2014 pure trend follow",
+      "timestamp": "2026-05-01T05:11:04.279095+00:00",
+      "category": "crypto",
+      "source_system": "genome",
+      "trust_tier": "SANDBOX",
+      "trust_weight": 0.3,
+      "parent_system": "crypto_signal_engine",
+      "mutation_type": "aggressive",
+      "momentum_score": 0.43,
+      "rsi_14": 70.2,
+      "macd_hist": 0.00479161,
+      "ema_cross": 1,
+      "momentum_3d": 0.0216,
+      "momentum_7d": 0.0505,
+      "timeframe": "1h"
+    },
+    {
+      "strategy": "signal_engine_momentum_mut",
+      "symbol": "SEIUSDT",
+      "signal_type": "BUY",
+      "entry_price": 0.05793,
+      "take_profit": 0.058603,
+      "stop_loss": 0.057444,
+      "confidence": 0.6806,
+      "risk_reward": 1.38,
+      "reason": "Signal engine momentum-only: MACD>0, EMA9>21, RSI=59.5, mom3d=+1.0%, mom7d=+1.6% \u2014 pure trend follow",
+      "timestamp": "2026-05-01T05:11:04.287923+00:00",
+      "category": "crypto",
+      "source_system": "genome",
+      "trust_tier": "SANDBOX",
+      "trust_weight": 0.3,
+      "parent_system": "crypto_signal_engine",
+      "mutation_type": "aggressive",
+      "momentum_score": 0.3,
+      "rsi_14": 59.5,
+      "macd_hist": 0.00013246,
+      "ema_cross": 1,
+      "momentum_3d": 0.0103,
+      "momentum_7d": 0.0158,
+      "timeframe": "1h"
+    }
+  ],
+  "mutations_triggered": [
+    {
+      "strategy": "signal_engine_momentum_mut",
+      "parent": "crypto_signal_engine",
+      "mutation": "aggressive",
+      "picks": 2
+    }
+  ],
   "mutations_silent": [
     "signal_engine_relaxed_mut",
     "signal_engine_wide_net_mut",
-    "signal_engine_no_premium_mut",
-    "signal_engine_momentum_mut"
+    "signal_engine_no_premium_mut"
   ]
 }
