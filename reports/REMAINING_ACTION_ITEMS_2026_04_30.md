@@ -847,7 +847,7 @@ items.
 | **8** | **B16** | **Forward-only edge audit + per-strategy capacity report (daily honest readout)** | LOW | B12 ✓ | 🔵 PRs #552/#554 open — awaiting human merge |
 | **9** | **B17** | **HC button audit + after-cost gating** | MED | B16 ✓ | ⏳ blocked on B16 merge |
 | 10 | B1 | LONG-TERM TF dropdown alias | LOW | none | 🔵 PR #556 open — awaiting human merge |
-| 11 | B2 | Asset-Class × TF grid panel | LOW | none | 🟢 ready |
+| 11 | B2 | Asset-Class × TF grid panel | LOW | none | 🔵 PR #584 open — awaiting human merge |
 | 12 | B11 | ETF source diversification | LOW | none | 🟢 ready |
 | 13 | B12 | Source-liveness watchdog | LOW | none | 🟢 ready |
 | 14 | B14 | Liquidity / slippage stress test | LOW | none | 🟢 ready |
