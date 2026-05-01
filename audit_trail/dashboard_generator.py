@@ -3913,6 +3913,18 @@ JSON_PICK_SOURCES.append((
     None,  # closed-pick outcomes settle via universal resolver
 ))
 
+# UEPS (Undervalued Equity Positioning Strategy) long-term value emitter.
+# Registered directly here instead of via sync_to_active_picks() to avoid the
+# race where the alpha-engine-live cron overwrites active_picks.json and wipes
+# the inserted rows (B28 root-cause fix, 2026-05-01).
+# Schema: { long_picks: [...], swing_picks: [...], short_picks: [...], summary }
+# _extract_picks() recognises `long_picks` (added alongside this entry).
+JSON_PICK_SOURCES.append((
+    "ueps",
+    "audit_dashboard/data/ueps_picks.json",
+    None,  # outcomes settle via universal resolver; no separate closed-picks file
+))
+
 PORTFOLIO_SOURCES = [
     ("paper_trading", "paper_trading/data/portfolios.json"),
     ("kimi_algorithms", "KIMI_RISEOFTHECLAW/data/portfolio_state.json"),
@@ -6754,6 +6766,29 @@ def _extract_picks(data):
     if isinstance(data, list):
         return data
     if isinstance(data, dict):
+        # 2026-05-01 B28: UEPS emitter splits picks across long_picks /
+        # swing_picks / short_picks keys.  Concatenate all three so every
+        # direction surfaces on /audit without triple-registering the source.
+        _UEPS_KEYS = ("long_picks", "swing_picks", "short_picks")
+        if any(k in data for k in _UEPS_KEYS):
+            parent_ts = (
+                data.get("generated_at")
+                or data.get("scan_time")
+                or data.get("timestamp")
+                or data.get("created_at")
+            )
+            combined = []
+            for _k in _UEPS_KEYS:
+                for p in data.get(_k) or []:
+                    if parent_ts and not any(
+                        p.get(_f)
+                        for _f in ("timestamp", "generated_at", "entry_date",
+                                   "entryDate", "detected_at", "created_at")
+                    ):
+                        p["generated_at"] = parent_ts
+                    combined.append(p)
+            if combined:
+                return combined
         for key in (
             "consensus_picks",
             "activePicks",

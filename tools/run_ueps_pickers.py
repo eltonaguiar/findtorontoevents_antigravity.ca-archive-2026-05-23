@@ -153,18 +153,15 @@ def sync_to_active_picks(
     payload: dict[str, Any],
     active_picks_path: Path = ACTIVE_PICKS_PATH,
 ) -> int:
-    """Promote UEPS picks from `payload` into the shared active_picks.json ledger.
+    """[DEPRECATED 2026-05-01 B28] Promote UEPS picks into active_picks.json.
 
-    Insert-only: existing entries matching ``(symbol, source_system)`` are left
-    untouched, so ``entry_price`` and ``created_at`` aren't churned every 4h.
-    The weekly ``alpha_engine.value_screener_runner`` remains the authoritative
-    full-refresh path.
+    Superseded by registering ``audit_dashboard/data/ueps_picks.json``
+    directly in ``audit_trail.dashboard_generator.JSON_PICK_SOURCES``.
+    This function is kept running to avoid breaking any callers, but the
+    active_picks.json write is no longer committed by the workflow (the
+    alpha-engine-live cron would overwrite the file and wipe the rows).
 
-    Without this, ``ueps_picks.json`` is a dashboard-only feed and the picks
-    never accumulate forward stats — the gap flagged in
-    ``updates/2026-04-29-ueps-emit-verification.md`` §5.
-
-    Returns the count of newly-inserted picks.
+    Returns the count of newly-inserted picks (for logging only).
     """
     # Imported lazily so unit tests that exercise sync logic in isolation don't
     # drag in EDGAR/yfinance side effects.
