@@ -431,6 +431,60 @@
     document.querySelectorAll('[id^="enh-tw-panel-"]').forEach(p => p.style.display = p.id === 'enh-tw-panel-' + key ? 'block' : 'none');
   };
 
+  // ── Asset-Class × Timeframe lane grid (B2) ──────────────────
+  function renderAcTfGrid(D) {
+    var section = document.getElementById('ac-tf-grid-section');
+    var container = document.getElementById('ac-tf-grid-container');
+    if (!section || !container) return;
+    var grid = (D.summary || {}).asset_class_timeframe_grid;
+    if (!grid || !Object.keys(grid).length) return;
+
+    var TF_ORDER = ['SCALP', 'INTRADAY', 'SWING', 'POSITION'];
+    var AC_LABELS = {CRYPTO:'Crypto',EQUITY:'Equity',FOREX:'Forex',BOND:'Bond',ETF:'ETF',COMMODITY:'Commodity',FUTURES:'Futures',OTHER:'Other'};
+    var AC_COLORS = {CRYPTO:'#f7931a',EQUITY:'#60a5fa',FOREX:'#a78bfa',BOND:'#6b7280',ETF:'#06b6d4',COMMODITY:'#22c55e',FUTURES:'#ec4899',OTHER:'#9ca3af'};
+
+    // Collect all timeframe columns present across all asset classes
+    var allTfs = TF_ORDER.slice();
+    Object.values(grid).forEach(function(row) {
+      Object.keys(row).forEach(function(tf) { if (allTfs.indexOf(tf) < 0) allTfs.push(tf); });
+    });
+
+    // Canonical row order: CRYPTO, EQUITY, FOREX, BOND, then alphabetical rest
+    var canonical = ['CRYPTO','EQUITY','FOREX','BOND'];
+    var acKeys = canonical.filter(function(k) { return grid[k]; });
+    Object.keys(grid).sort().forEach(function(k) { if (acKeys.indexOf(k) < 0) acKeys.push(k); });
+
+    var html = '<table style="border-collapse:collapse;font-size:0.78em;width:100%">';
+    // Header row
+    html += '<thead><tr><th style="padding:5px 10px 5px 0;text-align:left;color:#64748b;font-weight:600">Class</th>';
+    allTfs.forEach(function(tf) {
+      html += '<th style="padding:5px 8px;text-align:center;color:#94a3b8;font-weight:600">' + tf + '</th>';
+    });
+    html += '</tr></thead><tbody>';
+
+    acKeys.forEach(function(ac) {
+      var row = grid[ac] || {};
+      var color = AC_COLORS[ac] || '#9ca3af';
+      var label = AC_LABELS[ac] || ac;
+      html += '<tr>';
+      html += '<td style="padding:4px 10px 4px 0;font-weight:600;color:' + color + '">' + label + '</td>';
+      allTfs.forEach(function(tf) {
+        var count = row[tf] || 0;
+        var isEmpty = count === 0;
+        var bg = isEmpty ? 'rgba(239,68,68,0.08)' : 'rgba(34,197,94,0.07)';
+        var text = isEmpty
+          ? '<span title="Empty lane: no active picks for ' + label + ' × ' + tf + '" style="color:#ef4444;font-weight:600">⚠ 0</span>'
+          : '<span style="color:#22c55e;font-weight:600">' + count + '</span>';
+        html += '<td style="padding:4px 8px;text-align:center;background:' + bg + ';border-radius:4px">' + text + '</td>';
+      });
+      html += '</tr>';
+    });
+    html += '</tbody></table>';
+
+    container.innerHTML = html;
+    section.style.display = 'block';
+  }
+
   // ── Main initialization ──────────────────────────────────────
   function initEnhancements() {
     if (!window.DASHBOARD_DATA) {
@@ -448,8 +502,9 @@
     try { renderSystemTrends(D); } catch (e) { console.warn('[Enhancements] System Trends error:', e); }
     try { renderStrategyConsensus(D); } catch (e) { console.warn('[Enhancements] Strategy Consensus error:', e); }
     try { renderTimeWindowBreakdown(D); } catch (e) { console.warn('[Enhancements] Time-Window Leaderboard error:', e); }
+    try { renderAcTfGrid(D); } catch (e) { console.warn('[Enhancements] AC-TF Grid error:', e); }
 
-    console.log('[Dashboard Enhancements] Loaded: System Trends, Strategy Consensus, Time-Window Leaderboard');
+    console.log('[Dashboard Enhancements] Loaded: System Trends, Strategy Consensus, Time-Window Leaderboard, AC-TF Grid');
   }
 
   // Start on DOM ready or immediately
@@ -463,7 +518,7 @@
   window.addEventListener('dashboard-data-loaded', function () {
     window._enhInitDone = false;
     // Clean up old sections
-    ['enh-system-trends', 'enh-strategy-consensus', 'enh-time-window-leaderboard'].forEach(id => {
+    ['enh-system-trends', 'enh-strategy-consensus', 'enh-time-window-leaderboard', 'ac-tf-grid-container'].forEach(id => {
       const el = document.getElementById(id);
       if (el) el.remove();
     });

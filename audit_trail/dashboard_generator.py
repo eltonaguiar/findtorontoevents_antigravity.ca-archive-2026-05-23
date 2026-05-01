@@ -13146,6 +13146,28 @@ def generate():
     _last_policy_change_at = (_risk_policy.get("non_crypto") or {}).get("last_policy_change_at")
     _payload_lag_seconds = _compute_payload_lag_seconds(now, _last_code_change_at)
 
+    # Asset-class × timeframe grid: count of active picks per (class, timeframe) cell.
+    # Used by renderAcTfGrid() in dashboard_enhancements.js.
+    _TF_ORDER = ["SCALP", "INTRADAY", "SWING", "POSITION"]
+    _ac_tf_counts: dict[str, dict[str, int]] = {}
+    for _p in final_active_picks:
+        _ac = str(_p.get("asset_class") or "OTHER").upper()
+        _tf = str(_p.get("timeframe") or "UNKNOWN").upper()
+        if _tf == "LONG_TERM":
+            _tf = "POSITION"
+        if _ac not in _ac_tf_counts:
+            _ac_tf_counts[_ac] = {}
+        _ac_tf_counts[_ac][_tf] = _ac_tf_counts[_ac].get(_tf, 0) + 1
+    # Build serializable grid keyed by asset_class → {timeframe: count, ...}
+    ac_tf_grid = {
+        ac: {tf: counts.get(tf, 0) for tf in _TF_ORDER + [t for t in counts if t not in _TF_ORDER]}
+        for ac, counts in _ac_tf_counts.items()
+    }
+    # Ensure canonical asset classes are always present (even with 0 counts)
+    for _ac in ["CRYPTO", "EQUITY", "FOREX", "BOND"]:
+        if _ac not in ac_tf_grid:
+            ac_tf_grid[_ac] = {tf: 0 for tf in _TF_ORDER}
+
     payload = {
         "generated_at": now,
         "metadata": {
@@ -13226,6 +13248,7 @@ def generate():
             "big_mover_monitor_3pct": big_mover_monitor_3pct,
             "concentration_summary": concentration_summary,
             "probation_quarantine": probation_quarantine_summary,
+            "asset_class_timeframe_grid": ac_tf_grid,
         },
         "systems": systems,
         "system_clean_metrics": system_clean_metrics if system_clean_metrics else {},
