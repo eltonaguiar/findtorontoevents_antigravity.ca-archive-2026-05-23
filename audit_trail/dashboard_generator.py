@@ -14361,6 +14361,13 @@ def generate():
     except Exception as _e:  # noqa: BLE001
         log.warning("ML feature persistence/edge analytics skipped: %s", _e)
 
+    # ── Asset-Class × Timeframe grid ──
+    # Additive payload section: counts active_raw picks per (asset_class, timeframe)
+    # cell. UI renders this as a heat-map grid with ⚠ on zero cells.
+    payload["picks"]["asset_class_tf_grid"] = _compute_asset_class_tf_grid(
+        payload["picks"].get("active_raw", [])
+    )
+
     # Sanitize inf/-inf/nan to None — JSON spec forbids these literals, and
     # browser JSON.parse() rejects the whole file on the first occurrence
     # (which is what broke /audit on 2026-04-27 with "profit_factor": Infinity).
@@ -14409,6 +14416,41 @@ def generate():
     log.info("  Written to:    %s", out_path)
 
     return payload
+
+
+def _compute_asset_class_tf_grid(active_raw_picks: list) -> dict:
+    """Compute active-pick counts per (asset_class, timeframe) cell.
+
+    Returns a dict with:
+      - rows: list of {asset_class, cells: {tf: count}}
+      - timeframe_order: canonical column order (SCALP → POSITION → UNKNOWN)
+      - totals: {tf: total_count} across all asset classes
+
+    Zero-count cells are included so the UI can highlight empty lanes.
+    """
+    TF_ORDER = ["SCALP", "INTRADAY", "SWING", "POSITION", "UNKNOWN"]
+
+    counts: dict[str, dict[str, int]] = {}
+    for p in active_raw_picks or []:
+        if not isinstance(p, dict):
+            continue
+        ac = str(p.get("asset_class") or p.get("category") or "UNKNOWN").upper()
+        tf_raw = p.get("trade_timeframe") or p.get("timeframe") or p.get("time_frame") or ""
+        tf = str(tf_raw).upper().strip() if tf_raw else "UNKNOWN"
+        if tf not in TF_ORDER:
+            tf = "UNKNOWN"
+        counts.setdefault(ac, {tf: 0 for tf in TF_ORDER})
+        counts[ac][tf] = counts[ac].get(tf, 0) + 1
+
+    totals = {tf: 0 for tf in TF_ORDER}
+    rows = []
+    for ac in sorted(counts):
+        cells = {tf: counts[ac].get(tf, 0) for tf in TF_ORDER}
+        for tf, n in cells.items():
+            totals[tf] += n
+        rows.append({"asset_class": ac, "cells": cells})
+
+    return {"rows": rows, "timeframe_order": TF_ORDER, "totals": totals}
 
 
 def _build_ueps_aggregate_stats(closed_picks):

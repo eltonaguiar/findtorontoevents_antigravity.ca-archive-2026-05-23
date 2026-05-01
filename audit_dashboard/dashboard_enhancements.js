@@ -78,8 +78,18 @@
       .enh-consensus-table td { padding: 7px 10px; border-bottom: 1px solid rgba(42,42,74,0.4); }
       .enh-trend-bar { display: flex; align-items: center; gap: 6px; }
       .enh-trend-fill { height: 6px; border-radius: 3px; min-width: 2px; transition: width 0.3s; }
+      .ac-tf-grid { width: 100%; border-collapse: collapse; font-size: 12px; table-layout: fixed; }
+      .ac-tf-grid th { padding: 6px 8px; color: var(--text-dim, #888); font-weight: 600; text-align: center; border-bottom: 1px solid var(--border, #2a2a4a); }
+      .ac-tf-grid th:first-child { text-align: left; }
+      .ac-tf-grid td { padding: 5px 8px; text-align: center; border-bottom: 1px solid rgba(42,42,74,0.3); }
+      .ac-tf-grid td:first-child { text-align: left; font-weight: 600; color: var(--text, #e0e0f0); }
+      .ac-tf-cell-zero { color: #f87171; background: rgba(239,68,68,0.07); cursor: help; }
+      .ac-tf-cell-low { color: #fbbf24; }
+      .ac-tf-cell-ok { color: #22c55e; }
+      .ac-tf-totals td { border-top: 1px solid var(--border, #2a2a4a); font-weight: 700; color: var(--text, #e0e0f0); }
       @media (max-width: 640px) {
         .enh-grid { grid-template-columns: 1fr 1fr; }
+        .ac-tf-grid { font-size: 11px; }
       }
     `;
     document.head.appendChild(style);
@@ -432,6 +442,73 @@
   };
 
   // ── Main initialization ──────────────────────────────────────
+  // ── Feature 4: Asset-Class × Timeframe Active-Pick Grid ─────────────────
+  // Reads D.picks.asset_class_tf_grid (computed by dashboard_generator.py
+  // _compute_asset_class_tf_grid). Renders a table: rows = asset classes,
+  // cols = timeframes (SCALP / INTRADAY / SWING / POSITION / UNKNOWN).
+  // Zero cells are highlighted ⚠ so operators can see empty lanes at a glance.
+  function renderAssetClassTFGrid(D) {
+    const grid = D.picks && D.picks.asset_class_tf_grid;
+    if (!grid || !Array.isArray(grid.rows) || grid.rows.length === 0) return;
+
+    const TF_LABELS = { SCALP: 'Scalp', INTRADAY: 'Intraday', SWING: 'Swing', POSITION: 'Position', UNKNOWN: '?' };
+    const tfOrder = grid.timeframe_order || ['SCALP', 'INTRADAY', 'SWING', 'POSITION', 'UNKNOWN'];
+    const AC_COLORS = {
+      CRYPTO: '#60a5fa', EQUITY: '#34d399', FOREX: '#f59e0b',
+      COMMODITY: '#a78bfa', BOND: '#fb7185', ETF: '#22d3ee',
+      FUTURES: '#94a3b8', SPORTS: '#fb923c', UNKNOWN: '#6b7280',
+    };
+
+    let html = '<div class="enh-section" id="enh-ac-tf-grid">';
+    html += '<h3>Active Picks: Asset-Class × Timeframe <span class="enh-badge enh-badge-neutral" style="font-size:10px">LANE MONITOR</span></h3>';
+    html += '<p style="font-size:11px;color:var(--text-dim,#888);margin:0 0 10px">Count of active_raw picks per lane. <span style="color:#f87171">Red = 0 picks (empty lane ⚠)</span>.</p>';
+
+    html += '<div style="overflow-x:auto"><table class="ac-tf-grid"><thead><tr>';
+    html += '<th>Asset Class</th>';
+    for (const tf of tfOrder) {
+      html += `<th>${htmlEscape(TF_LABELS[tf] || tf)}</th>`;
+    }
+    html += '<th>Total</th></tr></thead><tbody>';
+
+    for (const row of grid.rows) {
+      const ac = row.asset_class || 'UNKNOWN';
+      const color = AC_COLORS[ac] || '#94a3b8';
+      let rowTotal = 0;
+      html += `<tr><td style="color:${color}">${htmlEscape(ac)}</td>`;
+      for (const tf of tfOrder) {
+        const n = (row.cells && row.cells[tf]) || 0;
+        rowTotal += n;
+        if (n === 0) {
+          html += `<td class="ac-tf-cell-zero" title="⚠ Empty lane: no active ${htmlEscape(ac)} ${htmlEscape(TF_LABELS[tf] || tf)} picks">0</td>`;
+        } else if (n <= 2) {
+          html += `<td class="ac-tf-cell-low">${n}</td>`;
+        } else {
+          html += `<td class="ac-tf-cell-ok">${n}</td>`;
+        }
+      }
+      html += `<td style="color:var(--text-dim,#888)">${rowTotal}</td></tr>`;
+    }
+
+    // Totals row
+    if (grid.totals) {
+      html += '<tr class="ac-tf-totals"><td>All Classes</td>';
+      let grandTotal = 0;
+      for (const tf of tfOrder) {
+        const t = grid.totals[tf] || 0;
+        grandTotal += t;
+        html += `<td>${t}</td>`;
+      }
+      html += `<td>${grandTotal}</td></tr>`;
+    }
+
+    html += '</tbody></table></div></div>';
+
+    const tabOverview = document.getElementById('tab-overview');
+    if (tabOverview) {
+      tabOverview.insertAdjacentHTML('beforebegin', html);
+    }
+  }
+
   function initEnhancements() {
     if (!window.DASHBOARD_DATA) {
       setTimeout(initEnhancements, 500);
@@ -448,8 +525,9 @@
     try { renderSystemTrends(D); } catch (e) { console.warn('[Enhancements] System Trends error:', e); }
     try { renderStrategyConsensus(D); } catch (e) { console.warn('[Enhancements] Strategy Consensus error:', e); }
     try { renderTimeWindowBreakdown(D); } catch (e) { console.warn('[Enhancements] Time-Window Leaderboard error:', e); }
+    try { renderAssetClassTFGrid(D); } catch (e) { console.warn('[Enhancements] Asset-Class TF Grid error:', e); }
 
-    console.log('[Dashboard Enhancements] Loaded: System Trends, Strategy Consensus, Time-Window Leaderboard');
+    console.log('[Dashboard Enhancements] Loaded: System Trends, Strategy Consensus, Time-Window Leaderboard, Asset-Class TF Grid');
   }
 
   // Start on DOM ready or immediately
@@ -463,7 +541,7 @@
   window.addEventListener('dashboard-data-loaded', function () {
     window._enhInitDone = false;
     // Clean up old sections
-    ['enh-system-trends', 'enh-strategy-consensus', 'enh-time-window-leaderboard'].forEach(id => {
+    ['enh-system-trends', 'enh-strategy-consensus', 'enh-time-window-leaderboard', 'enh-ac-tf-grid'].forEach(id => {
       const el = document.getElementById(id);
       if (el) el.remove();
     });
