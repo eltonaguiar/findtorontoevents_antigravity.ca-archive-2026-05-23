@@ -81,6 +81,42 @@ test('eventInNextMonth: Dec 31 2026 → Jan 5 2027 matches; Dec 31 itself does n
   assert.equal(eventInNextMonth({ date: '2027-02-01' }, dec), false);
 });
 
+test('eventInNextMonth: multi-day event spanning current → next month matches via overlap', () => {
+  // Apr 15 → Jun 15 (running through both May and June). Today is May 1.
+  // The event is active during all of June, so Next Month should keep it.
+  assert.equal(
+    eventInNextMonth({ date: '2026-04-15', end_date: '2026-06-15' }, NOW),
+    true,
+  );
+  // Apr 15 → May 31 (ends before next month starts) — does NOT overlap June.
+  assert.equal(
+    eventInNextMonth({ date: '2026-04-15', end_date: '2026-05-31' }, NOW),
+    false,
+  );
+  // June 15 → July 5 (starts inside next month) — overlaps.
+  assert.equal(
+    eventInNextMonth({ date: '2026-06-15', end_date: '2026-07-05' }, NOW),
+    true,
+  );
+  // July 1 → July 31 (after next month entirely) — no overlap.
+  assert.equal(
+    eventInNextMonth({ date: '2026-07-01', end_date: '2026-07-31' }, NOW),
+    false,
+  );
+  // Malformed end < start: treat as single-day (start), so May 31 still won't match.
+  assert.equal(
+    eventInNextMonth({ date: '2026-05-31', end_date: '2026-05-15' }, NOW),
+    false,
+  );
+});
+
+test('eventInNextMonth: endDate (camelCase) falls back when end_date missing', () => {
+  assert.equal(
+    eventInNextMonth({ date: '2026-04-15', endDate: '2026-06-15' }, NOW),
+    true,
+  );
+});
+
 test('eventInNextMonthAnyOccurrence: recurring event with first occurrence in May matches if it has a June occurrence', () => {
   const recurringFriday = {
     date: '2026-05-08',
