@@ -14361,6 +14361,20 @@ def generate():
     except Exception as _e:  # noqa: BLE001
         log.warning("ML feature persistence/edge analytics skipped: %s", _e)
 
+    # ── Asset-Class × Timeframe grid (B2) ────────────────────────────────────
+    # Additive read-only aggregation; feeds the dashboard_enhancements.js panel
+    # and pre-wires the empty_lanes list consumed by B3 freshness watchdog.
+    try:
+        payload["summary"]["class_tf_grid"] = _build_class_tf_grid(
+            payload["picks"]["active"]
+        )
+        log.info(
+            "  Class×TF grid: %d empty lanes",
+            len(payload["summary"]["class_tf_grid"]["empty_lanes"]),
+        )
+    except Exception as _e:  # noqa: BLE001
+        log.warning("Class×TF grid skipped: %s", _e)
+
     # Sanitize inf/-inf/nan to None — JSON spec forbids these literals, and
     # browser JSON.parse() rejects the whole file on the first occurrence
     # (which is what broke /audit on 2026-04-27 with "profit_factor": Infinity).
@@ -14409,6 +14423,53 @@ def generate():
     log.info("  Written to:    %s", out_path)
 
     return payload
+
+
+def _build_class_tf_grid(active_picks: list) -> dict:
+    """Build asset-class × timeframe active-pick count grid (B2).
+
+    Returns a dict with keys:
+    - ``grid``: ``{asset_class: {timeframe: count}}``
+    - ``asset_classes``: ordered list of tracked asset classes
+    - ``timeframes``: ordered list of tracked timeframes
+    - ``empty_lanes``: list of ``{asset_class, timeframe}`` dicts for zero cells
+    - ``total_active``: total active picks counted (including OTHER bucket)
+
+    The ``empty_lanes`` list is consumed by the B3 freshness watchdog
+    (``tools/generate_asset_class_freshness_report.py``).
+    """
+    CLASSES = ["CRYPTO", "EQUITY", "FOREX", "BOND"]
+    TIMEFRAMES = ["SCALP", "INTRADAY", "SWING", "POSITION"]
+
+    grid: dict[str, dict[str, int]] = {ac: {tf: 0 for tf in TIMEFRAMES} for ac in CLASSES}
+    other_count = 0
+
+    for p in active_picks:
+        ac = str(p.get("asset_class") or "CRYPTO").upper()
+        tf = str(p.get("trade_timeframe") or p.get("timeframe") or "SWING").upper()
+        if tf not in TIMEFRAMES:
+            tf = "SWING"
+        if ac in grid:
+            grid[ac][tf] += 1
+        else:
+            other_count += 1
+
+    empty_lanes = [
+        {"asset_class": ac, "timeframe": tf}
+        for ac in CLASSES
+        for tf in TIMEFRAMES
+        if grid[ac][tf] == 0
+    ]
+
+    total = sum(grid[ac][tf] for ac in CLASSES for tf in TIMEFRAMES) + other_count
+
+    return {
+        "grid": grid,
+        "asset_classes": CLASSES,
+        "timeframes": TIMEFRAMES,
+        "empty_lanes": empty_lanes,
+        "total_active": total,
+    }
 
 
 def _build_ueps_aggregate_stats(closed_picks):

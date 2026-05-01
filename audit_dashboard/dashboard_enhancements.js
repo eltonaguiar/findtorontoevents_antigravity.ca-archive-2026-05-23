@@ -431,6 +431,64 @@
     document.querySelectorAll('[id^="enh-tw-panel-"]').forEach(p => p.style.display = p.id === 'enh-tw-panel-' + key ? 'block' : 'none');
   };
 
+  // ── Asset-Class × Timeframe grid (B2) ────────────────────────
+  function renderClassTfGrid(D) {
+    const gridData = (D.summary || {}).class_tf_grid;
+    if (!gridData || !gridData.grid) return;
+
+    const { grid, asset_classes: acs, timeframes: tfs, empty_lanes: emptyLanes } = gridData;
+    const emptySet = new Set((emptyLanes || []).map(e => e.asset_class + '|' + e.timeframe));
+
+    let html = '<div id="enh-class-tf-grid" style="margin:20px 0;padding:16px;background:var(--card-bg);border:1px solid var(--border);border-radius:8px;">';
+    html += '<h3 style="margin:0 0 12px;font-size:15px;color:var(--text);">Active Picks — Asset Class × Timeframe</h3>';
+    html += '<div style="overflow-x:auto;">';
+    html += '<table style="border-collapse:collapse;width:100%;font-size:13px;">';
+
+    // Header row
+    html += '<thead><tr>';
+    html += '<th style="padding:8px 12px;text-align:left;color:var(--text-dim);font-weight:600;border-bottom:1px solid var(--border);">Class \\ TF</th>';
+    for (const tf of tfs) {
+      html += `<th style="padding:8px 12px;text-align:center;color:var(--text-dim);font-weight:600;border-bottom:1px solid var(--border);">${htmlEscape(tf)}</th>`;
+    }
+    html += '<th style="padding:8px 12px;text-align:center;color:var(--text-dim);font-weight:600;border-bottom:1px solid var(--border);">Total</th>';
+    html += '</tr></thead>';
+
+    html += '<tbody>';
+    for (const ac of acs) {
+      const row = grid[ac] || {};
+      const rowTotal = tfs.reduce((s, tf) => s + (row[tf] || 0), 0);
+      html += '<tr>';
+      html += `<td style="padding:8px 12px;font-weight:600;color:var(--text);border-bottom:1px solid var(--border);">${htmlEscape(ac)}</td>`;
+      for (const tf of tfs) {
+        const count = row[tf] || 0;
+        const isEmpty = emptySet.has(ac + '|' + tf);
+        const cellStyle = `padding:8px 12px;text-align:center;border-bottom:1px solid var(--border);${isEmpty ? 'color:var(--text-dim);' : 'color:var(--text);font-weight:600;'}`;
+        const cellContent = isEmpty
+          ? `<span title="Empty lane: no active ${htmlEscape(ac)} ${htmlEscape(tf)} picks" style="cursor:help;">⚠ 0</span>`
+          : String(count);
+        html += `<td style="${cellStyle}">${cellContent}</td>`;
+      }
+      html += `<td style="padding:8px 12px;text-align:center;font-weight:700;color:var(--text);border-bottom:1px solid var(--border);">${rowTotal}</td>`;
+      html += '</tr>';
+    }
+    html += '</tbody>';
+    html += '</table>';
+    html += '</div>';
+
+    if (emptyLanes && emptyLanes.length > 0) {
+      html += `<p style="margin:10px 0 0;font-size:12px;color:var(--text-dim);">⚠ ${emptyLanes.length} empty lane${emptyLanes.length !== 1 ? 's' : ''} — no active picks in these asset-class × timeframe cells.</p>`;
+    }
+    html += '</div>';
+
+    const anchor = el('enh-time-window-leaderboard');
+    if (anchor) {
+      anchor.insertAdjacentHTML('afterend', html);
+    } else {
+      const tabOverview = el('tab-overview');
+      if (tabOverview) tabOverview.insertAdjacentHTML('afterend', html);
+    }
+  }
+
   // ── Main initialization ──────────────────────────────────────
   function initEnhancements() {
     if (!window.DASHBOARD_DATA) {
@@ -448,8 +506,9 @@
     try { renderSystemTrends(D); } catch (e) { console.warn('[Enhancements] System Trends error:', e); }
     try { renderStrategyConsensus(D); } catch (e) { console.warn('[Enhancements] Strategy Consensus error:', e); }
     try { renderTimeWindowBreakdown(D); } catch (e) { console.warn('[Enhancements] Time-Window Leaderboard error:', e); }
+    try { renderClassTfGrid(D); } catch (e) { console.warn('[Enhancements] Class×TF Grid error:', e); }
 
-    console.log('[Dashboard Enhancements] Loaded: System Trends, Strategy Consensus, Time-Window Leaderboard');
+    console.log('[Dashboard Enhancements] Loaded: System Trends, Strategy Consensus, Time-Window Leaderboard, Class×TF Grid');
   }
 
   // Start on DOM ready or immediately
@@ -463,7 +522,7 @@
   window.addEventListener('dashboard-data-loaded', function () {
     window._enhInitDone = false;
     // Clean up old sections
-    ['enh-system-trends', 'enh-strategy-consensus', 'enh-time-window-leaderboard'].forEach(id => {
+    ['enh-system-trends', 'enh-strategy-consensus', 'enh-time-window-leaderboard', 'enh-class-tf-grid'].forEach(id => {
       const el = document.getElementById(id);
       if (el) el.remove();
     });
