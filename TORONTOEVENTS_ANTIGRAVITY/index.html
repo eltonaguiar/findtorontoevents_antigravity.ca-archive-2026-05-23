@@ -1918,25 +1918,35 @@
   }
   
   // Run AFTER React hydration to avoid error #418 (hydration mismatch).
-  // Don't inject immediately — wait for hydration to complete first.
-  [500, 1000, 1500, 2000, 3000, 5000, 7000, 10000].forEach(delay => {
-    setTimeout(injectPromos, delay);
-  });
-  
-  // Watch for DOM changes (React hydration)
-  const observer = new MutationObserver(() => {
-    // Check if our container was removed
-    if (!document.getElementById('injected-promos')) {
-      injectPromos();
-    }
-  });
-  
-  if (document.body) {
-    observer.observe(document.body, { childList: true, subtree: true });
-  } else {
-    document.addEventListener('DOMContentLoaded', () => {
-      observer.observe(document.body, { childList: true, subtree: true });
+  // 2026-05-01: replaced the previous setTimeout([500,1000,...]) chain with
+  // window.__whenReactHydrated__ — the 500 ms first injection raced React's
+  // hydrateRoot() commit on slow networks and was a primary contributor to
+  // the persistent #418 errors observed in production. The witness pattern
+  // (defined in the chip-injector script block) waits until __RAW_EVENTS__
+  // is populated AND a non-skeleton glass-panel card has rendered.
+  function _bootStaticPromos() {
+    injectPromos();
+    // Watch for React rerenders that might wipe our injection.
+    var observer = new MutationObserver(function () {
+      if (!document.getElementById('injected-promos')) {
+        injectPromos();
+      }
     });
+    observer.observe(document.body, { childList: true, subtree: true });
+  }
+  if (typeof window.__whenReactHydrated__ === 'function') {
+    window.__whenReactHydrated__(_bootStaticPromos);
+  } else {
+    // Fallback if the chip injector hasn't defined the helper yet (script
+    // ordering can vary). Defer until window load + a settle delay so we're
+    // very likely past hydration even without a witness.
+    if (document.readyState === 'complete') {
+      setTimeout(_bootStaticPromos, 1500);
+    } else {
+      window.addEventListener('load', function () {
+        setTimeout(_bootStaticPromos, 1500);
+      }, { once: true });
+    }
   }
   
   // Also run on window load
