@@ -169,11 +169,11 @@ deltas before writing code.
 |------:|---|---|---|---|---|
 | 1 | V1 | UEPS picks reach active_picks | n/a | merge of #547 ✓ | ⏳ pending next 4h cron |
 | 2 | V2 | Equity reclassify to POSITION | n/a | dashboard rebuild | ⏳ pending next hourly cron |
-| 3 | V3 | TradingAgents dry-run dormant | n/a | merge of #544 ✓ | ⏳ pending |
-| 4 | V4 | Penny skyrocket cron wired | n/a | merge of #546 ✓ | ⏳ pending |
-| 5 | V5 | PEAD cache persists | n/a | merge of #545 ✓ + 2 cron cycles | ⏳ pending ≥4h |
-| 6 | V6 | Concept taxonomy 100% coverage | n/a | merge of #548 ✓ | ⏳ pending next dashboard rebuild |
-| 7 | V7 | BOND credit-spread emits | n/a | merge of #545 ✓ + next bond-agent cron | ⏳ pending |
+| 3 | V3 | TradingAgents dry-run dormant | n/a | merge of #544 ✓ | ✅ PASS 2026-05-01 |
+| 4 | V4 | Penny skyrocket cron wired | n/a | merge of #546 ✓ | ✅ PASS 2026-05-01 |
+| 5 | V5 | PEAD cache persists | n/a | merge of #545 ✓ + 2 cron cycles | ✅ PASS 2026-05-01 |
+| 6 | V6 | Concept taxonomy 100% coverage | n/a | merge of #548 ✓ | ✅ PASS 2026-05-01 (23/23) |
+| 7 | V7 | BOND credit-spread emits | n/a | merge of #545 ✓ + next bond-agent cron | ⚠ diagnostic: 0 picks, non-fail |
 | 8 | B1 | LONG-TERM TF dropdown alias | LOW | none | 🟢 ready |
 | 9 | B2 | Asset-Class × TF grid panel | LOW | none | 🟢 ready |
 | 10 | B3 | Freshness empty_lanes ext | LOW | B2 in flight | 🟢 ready (after B2 starts) |
@@ -847,12 +847,12 @@ items.
 | **8** | **B16** | **Forward-only edge audit + per-strategy capacity report (daily honest readout)** | LOW | B12 ✓ | 🔵 PRs #552/#554 open — awaiting human merge |
 | **9** | **B17** | **HC button audit + after-cost gating** | MED | B16 ✓ | ⏳ blocked on B16 merge |
 | 10 | B1 | LONG-TERM TF dropdown alias | LOW | none | 🔵 PR #556 open — awaiting human merge |
-| 11 | B2 | Asset-Class × TF grid panel | LOW | none | 🟢 ready |
+| 11 | B2 | Asset-Class × TF grid panel | LOW | none | 🔵 PR open 2026-05-01 |
 | 12 | B11 | ETF source diversification | LOW | none | 🟢 ready |
 | 13 | B12 | Source-liveness watchdog | LOW | none | 🟢 ready |
 | 14 | B14 | Liquidity / slippage stress test | LOW | none | 🟢 ready |
 | 15 | B15 | Cross-asset correlation monitor | LOW | none | 🟢 ready |
-| 16 | B3 | Freshness empty_lanes ext | LOW | B2 in flight | 🟢 ready (after B2 starts) |
+| 16 | B3 | Freshness empty_lanes ext | LOW | B2 in flight ✓ | 🟢 ready |
 | 17 | B4 | Cursor Phase 2 concept registry | MED | #548 ✓ | 🟢 ready |
 | 18 | B8 | Kill-switch leak verify | UNK | none | 🟢 ready |
 | 19 | B9 | TradingAgents wire-in (shadow) | LOW | V1 ✓ | ⏳ blocked on V1 |

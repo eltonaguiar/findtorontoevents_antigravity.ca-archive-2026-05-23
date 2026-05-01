@@ -425,6 +425,89 @@
     }
   }
 
+  // ── Feature 4: Asset-Class × Timeframe Coverage Grid ──
+  function renderAssetClassTFGrid(D) {
+    const active = (D.picks?.active || []);
+    if (active.length === 0) return;
+
+    const CLASSES = ['CRYPTO', 'EQUITY', 'FOREX', 'BOND'];
+    const TIMEFRAMES = ['SCALP', 'INTRADAY', 'SWING', 'POSITION'];
+    const TF_LABELS = { SCALP: 'Scalp (<4h)', INTRADAY: 'Intraday (4-24h)', SWING: 'Swing (1-7d)', POSITION: 'Position (7d+)' };
+
+    // Use server-side grid if available, otherwise compute client-side
+    let grid;
+    let otherCount = 0;
+    let coveredCount = 0;
+    if (D.asset_class_tf_grid && D.asset_class_tf_grid.grid) {
+      grid = D.asset_class_tf_grid.grid;
+      otherCount = D.asset_class_tf_grid.other_count || 0;
+      coveredCount = D.asset_class_tf_grid.covered_count || 0;
+    } else {
+      grid = {};
+      for (const cls of CLASSES) { grid[cls] = {}; for (const tf of TIMEFRAMES) grid[cls][tf] = 0; }
+      for (const p of active) {
+        const cls = (p.asset_class || '').toUpperCase();
+        const tf = (p.timeframe || '').toUpperCase();
+        if (CLASSES.includes(cls) && TIMEFRAMES.includes(tf)) { grid[cls][tf]++; coveredCount++; }
+        else otherCount++;
+      }
+    }
+
+    // Count empty lanes
+    const emptyLanes = [];
+    for (const cls of CLASSES) for (const tf of TIMEFRAMES) if ((grid[cls] || {})[tf] === 0) emptyLanes.push(`${cls}×${tf}`);
+
+    let html = '<div class="enh-section" id="enh-ac-tf-grid">';
+    html += '<h3>Active Pick Coverage: Asset-Class × Timeframe <span class="enh-badge enh-badge-neutral">COVERAGE</span>';
+    if (emptyLanes.length > 0) html += ` <span class="enh-badge enh-badge-cold" title="Lanes with zero active picks: ${emptyLanes.join(', ')}">⚠ ${emptyLanes.length} empty lane${emptyLanes.length > 1 ? 's' : ''}</span>`;
+    html += '</h3>';
+    html += '<p style="font-size:12px;color:var(--text-dim);margin-bottom:12px;">Count of active picks per asset-class / timeframe cell. Zero = no coverage in that lane right now.</p>';
+
+    // Grid table
+    html += '<div style="overflow-x:auto;">';
+    html += '<table class="enh-consensus-table" style="min-width:420px;">';
+    html += '<thead><tr><th style="text-align:left;">Class \\ TF</th>';
+    for (const tf of TIMEFRAMES) html += `<th title="${TF_LABELS[tf]}">${tf}</th>`;
+    html += '<th style="color:var(--text-dim);">Total</th></tr></thead><tbody>';
+
+    for (const cls of CLASSES) {
+      const rowTotal = TIMEFRAMES.reduce((s, tf) => s + ((grid[cls] || {})[tf] || 0), 0);
+      html += '<tr>';
+      html += `<td style="font-weight:600;color:var(--text);">${cls}</td>`;
+      for (const tf of TIMEFRAMES) {
+        const count = (grid[cls] || {})[tf] || 0;
+        const isEmpty = count === 0;
+        const bg = isEmpty ? 'rgba(239,68,68,0.12)' : count >= 5 ? 'rgba(34,197,94,0.12)' : 'rgba(234,179,8,0.08)';
+        const color = isEmpty ? '#ef4444' : count >= 5 ? '#22c55e' : '#eab308';
+        const tooltip = isEmpty ? `⚠ No active picks in ${cls}×${tf}` : `${count} active pick${count > 1 ? 's' : ''} in ${cls}×${tf}`;
+        html += `<td style="text-align:center;background:${bg};color:${color};font-weight:${isEmpty ? '400' : '700'};" title="${tooltip}">${isEmpty ? '—' : count}</td>`;
+      }
+      html += `<td style="text-align:center;color:var(--text-dim);font-weight:600;">${rowTotal}</td>`;
+      html += '</tr>';
+    }
+
+    html += '</tbody></table></div>';
+
+    // Footer
+    const totalActive = active.length;
+    const pct = totalActive > 0 ? Math.round(coveredCount / totalActive * 100) : 0;
+    html += `<p style="font-size:11px;color:var(--text-dim);margin-top:8px;">`;
+    html += `${coveredCount} of ${totalActive} active picks in 4×4 matrix (${pct}%)`;
+    if (otherCount > 0) html += ` &bull; ${otherCount} in ETF/COMMODITY/other classes`;
+    if (emptyLanes.length > 0) html += ` &bull; <span style="color:#ef4444;">Empty: ${emptyLanes.join(', ')}</span>`;
+    html += '</p>';
+    html += '</div>';
+
+    // Inject after time-window leaderboard if present, else before tab-overview
+    const leaderboard = el('enh-time-window-leaderboard');
+    if (leaderboard) {
+      leaderboard.insertAdjacentHTML('afterend', html);
+    } else {
+      const tabOverview = el('tab-overview');
+      if (tabOverview) tabOverview.insertAdjacentHTML('beforebegin', html);
+    }
+  }
+
   // Tab switching for time-window leaderboard
   window._enhSwitchTW = function (key) {
     document.querySelectorAll('[data-enh-tw]').forEach(t => t.classList.toggle('active', t.dataset.enhTw === key));
@@ -448,8 +531,9 @@
     try { renderSystemTrends(D); } catch (e) { console.warn('[Enhancements] System Trends error:', e); }
     try { renderStrategyConsensus(D); } catch (e) { console.warn('[Enhancements] Strategy Consensus error:', e); }
     try { renderTimeWindowBreakdown(D); } catch (e) { console.warn('[Enhancements] Time-Window Leaderboard error:', e); }
+    try { renderAssetClassTFGrid(D); } catch (e) { console.warn('[Enhancements] Asset-Class×TF Grid error:', e); }
 
-    console.log('[Dashboard Enhancements] Loaded: System Trends, Strategy Consensus, Time-Window Leaderboard');
+    console.log('[Dashboard Enhancements] Loaded: System Trends, Strategy Consensus, Time-Window Leaderboard, Asset-Class×TF Grid');
   }
 
   // Start on DOM ready or immediately
@@ -463,7 +547,7 @@
   window.addEventListener('dashboard-data-loaded', function () {
     window._enhInitDone = false;
     // Clean up old sections
-    ['enh-system-trends', 'enh-strategy-consensus', 'enh-time-window-leaderboard'].forEach(id => {
+    ['enh-system-trends', 'enh-strategy-consensus', 'enh-time-window-leaderboard', 'enh-ac-tf-grid'].forEach(id => {
       const el = document.getElementById(id);
       if (el) el.remove();
     });

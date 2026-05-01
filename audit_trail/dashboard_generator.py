@@ -14202,6 +14202,19 @@ def generate():
     except Exception as e:
         print(f"  [DUPLICATE TAG] Failed (non-fatal): {e}")
 
+    # ── Asset-Class × Timeframe coverage grid ──
+    try:
+        payload["asset_class_tf_grid"] = _build_asset_class_tf_grid(
+            payload["picks"].get("active", [])
+        )
+        _grid_info = payload["asset_class_tf_grid"]
+        print(
+            f"  [AC×TF GRID] covered={_grid_info['covered_count']} other={_grid_info['other_count']}"
+            f" empty_lanes={_grid_info['empty_lane_count']}"
+        )
+    except Exception as e:
+        print(f"  [AC×TF GRID] Failed (non-fatal): {e}")
+
     # ── Phase 5: Wilson-LB gated Guide band (PROVEN + confidence 0.8–0.9) ──
     # Replaces the unreproducible "Maximum Conviction Combo" block. See
     # docs/REMAINING_ENHANCEMENT_PROPOSALS_V3_2026_04_20.md. Hysteresis state
@@ -14409,6 +14422,48 @@ def generate():
     log.info("  Written to:    %s", out_path)
 
     return payload
+
+
+def _build_asset_class_tf_grid(active_picks: list) -> dict:
+    """Build active-pick counts per (asset_class, timeframe) cell for the coverage grid.
+
+    Returns a dict consumed by the dashboard's Asset-Class × Timeframe panel.
+    """
+    CLASSES = ["CRYPTO", "EQUITY", "FOREX", "BOND"]
+    TIMEFRAMES = ["SCALP", "INTRADAY", "SWING", "POSITION"]
+
+    grid: dict[str, dict[str, int]] = {cls: {tf: 0 for tf in TIMEFRAMES} for cls in CLASSES}
+    other_count = 0
+    covered = 0
+
+    for p in active_picks or []:
+        if not isinstance(p, dict):
+            continue
+        cls = (p.get("asset_class") or "UNKNOWN").upper()
+        tf = (p.get("timeframe") or "UNKNOWN").upper()
+        if cls in grid and tf in grid[cls]:
+            grid[cls][tf] += 1
+            covered += 1
+        else:
+            other_count += 1
+
+    empty_lanes = [
+        {"asset_class": cls, "timeframe": tf}
+        for cls in CLASSES
+        for tf in TIMEFRAMES
+        if grid[cls][tf] == 0
+    ]
+
+    return {
+        "grid": grid,
+        "asset_classes": CLASSES,
+        "timeframes": TIMEFRAMES,
+        "empty_lanes": empty_lanes,
+        "empty_lane_count": len(empty_lanes),
+        "other_count": other_count,
+        "covered_count": covered,
+        "total_active": len(active_picks) if active_picks else 0,
+    }
 
 
 def _build_ueps_aggregate_stats(closed_picks):
