@@ -371,3 +371,91 @@ def test_dashboard_compatibility_smoke(monkeypatch, small_watchlist, tmp_path):
     # Mirrors what _extract_picks() in dashboard_generator.py looks for.
     assert "active_picks" in payload
     assert isinstance(payload["active_picks"], list)
+
+
+# ────────────────────────────────────────────────────────────────────────
+# B25 — identical-metrics bug regression tests
+# ────────────────────────────────────────────────────────────────────────
+
+@pytest.fixture
+def three_ticker_watchlist(tmp_path):
+    p = tmp_path / "wl3.json"
+    p.write_text(json.dumps({
+        "tickers": [
+            {"symbol": "NVDA", "asset_class": "EQUITY"},
+            {"symbol": "SOFI", "asset_class": "EQUITY"},
+            {"symbol": "AMD",  "asset_class": "EQUITY"},
+        ],
+    }), encoding="utf-8")
+    return p
+
+
+def test_distinct_metrics_across_tickers(monkeypatch, three_ticker_watchlist, tmp_path):
+    """If the LLM returns distinct per-ticker values, all picks differ. Regression guard."""
+    monkeypatch.setenv(tae.ENV_FLAG, "1")
+    monkeypatch.setenv("DEEPSEEK_API_KEY", "k")
+
+    # Each ticker gets a uniquely-calibrated response (what a well-behaved LLM does).
+    _RESPONSES = {
+        "NVDA": {"action": "BUY", "confidence": 0.91, "target_pct": 14.5, "stop_pct": 6.2,
+                 "thesis": "NVDA AI data-centre backlog driven", "rationale": "Beat-raise, PT raised",
+                 "time_horizon_days": 30, "key_risks": ["valuation"]},
+        "SOFI": {"action": "BUY", "confidence": 0.72, "target_pct": 8.3, "stop_pct": 4.7,
+                 "thesis": "SOFI student-loan rebound", "rationale": "NIM expansion thesis",
+                 "time_horizon_days": 21, "key_risks": ["rate risk"]},
+        "AMD":  {"action": "BUY", "confidence": 0.79, "target_pct": 11.1, "stop_pct": 5.5,
+                 "thesis": "AMD server GPU share gain", "rationale": "MI300X ramp",
+                 "time_horizon_days": 21, "key_risks": ["execution"]},
+    }
+
+    def stub(url, headers, body):
+        ticker = json.loads(body)["messages"][1]["content"].split("Ticker: ")[1].split("\n")[0]
+        return _oai_response(json.dumps(_RESPONSES[ticker]))
+
+    out_path = tmp_path / "out.json"
+    summary = tae.emit_picks(watchlist_path=three_ticker_watchlist, output_path=out_path, http_post=stub)
+
+    assert summary["emitted"] == 3
+    picks = json.loads(out_path.read_text())["active_picks"]
+    tuples = [(round(p["confidence"], 2), round(p["take_profit_pct"], 1), round(p["stop_loss_pct"], 1))
+              for p in picks]
+    # All 3 tuples must be distinct — no two tickers should collapse to the same metrics.
+    assert len(set(tuples)) == 3, f"Expected 3 distinct metric tuples; got: {tuples}"
+
+
+def test_identical_metrics_logs_warning(monkeypatch, three_ticker_watchlist, tmp_path, caplog):
+    """When LLM returns identical metrics for 2+ tickers, a WARNING is logged."""
+    import logging
+    monkeypatch.setenv(tae.ENV_FLAG, "1")
+    monkeypatch.setenv("DEEPSEEK_API_KEY", "k")
+
+    # All 3 tickers get the same conf/TP/SL — the B25 bug scenario.
+    def stub(url, headers, body):
+        return _oai_response(json.dumps({
+            "action": "BUY", "confidence": 0.86,
+            "thesis": "Nvidia Jensen real thesis", "rationale": "Real rationale here beat-raise",
+            "time_horizon_days": 21, "target_pct": 12.0, "stop_pct": 5.0,
+            "key_risks": ["valuation"],
+        }))
+
+    out_path = tmp_path / "out.json"
+    with caplog.at_level(logging.WARNING, logger="alpha_engine.tradingagents_emitter"):
+        tae.emit_picks(watchlist_path=three_ticker_watchlist, output_path=out_path, http_post=stub)
+
+    assert any("identical" in record.message.lower() for record in caplog.records), (
+        "Expected WARNING about identical metrics, got: " + str([r.message for r in caplog.records])
+    )
+
+
+def test_prompt_hardening_line_present():
+    """The SYSTEM_PROMPT must contain the anti-default numeric instruction added in B25."""
+    assert "identical metrics" in tae.SYSTEM_PROMPT.lower() or \
+           "round defaults" in tae.SYSTEM_PROMPT.lower(), (
+        "B25 anti-default prompt instruction missing from SYSTEM_PROMPT"
+    )
+
+
+def test_debug_raw_env_var_defined():
+    """ENV_DEBUG_RAW constant must be present for the debug logging path."""
+    assert hasattr(tae, "ENV_DEBUG_RAW"), "ENV_DEBUG_RAW constant missing from emitter"
+    assert tae.ENV_DEBUG_RAW == "TRADINGAGENTS_DEBUG_RAW"
