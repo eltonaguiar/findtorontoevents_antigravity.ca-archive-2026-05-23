@@ -6013,34 +6013,56 @@ def _normalize_goldmine_closed_trade(raw: dict) -> dict:
 #   - tradingagents   : PR #544 emitter (decision-committee LLM consensus)
 #   - standard        : everything else (default)
 #
-# Phase 2 (separate PR) will use these tags for concept-aware scoring
-# modifiers + UI filters per Cursor's plan.
+# Phase 2: concept taxonomy delegated to alpha_engine.concept_registry.
+# Feature flags (TAXONOMY_EMISSION / CONCEPT_SCORING_SHADOW / CONCEPT_GATE_ENFORCE)
+# are managed there and read from environment at import time.
+try:
+    from alpha_engine.concept_registry import (  # noqa: E402
+        MERCURY2_SOURCES as _MERCURY2_SOURCES,
+        REVERSE_ENGINEER_STRATEGIES as _REVERSE_ENGINEER_STRATEGIES,
+        get_concept_family as _get_concept_family,
+    )
+    _CONCEPT_REGISTRY_AVAILABLE = True
+except ImportError:
+    # Fallback inline definitions — used only when alpha_engine is not on sys.path.
+    _MERCURY2_SOURCES = frozenset({
+        "mercury2", "mercury2_fast", "revival_mercury2", "ai_challenge_mercury",
+    })
+    _REVERSE_ENGINEER_STRATEGIES = frozenset({
+        "winner_reverse_engineer", "strategy_reverse_engineer",
+        "gainer_predictor", "gainer_predictor_score",
+    })
 
-# Mercury2 source-system identifiers — explicit list per Codebuff review
-# (no glob matching to avoid accidental hits on unrelated systems).
-_MERCURY2_SOURCES = frozenset({
-    "mercury2",
-    "mercury2_fast",
-    "revival_mercury2",
-    "ai_challenge_mercury",
-})
+    def _get_concept_family(pick: dict) -> str:  # type: ignore[misc]
+        strategy = str(pick.get("strategy") or "").strip()
+        source_system = str(pick.get("source_system") or "").strip()
+        source_lc = source_system.lower()
+        category = str(pick.get("category") or "").strip().lower()
+        pick_type = str(pick.get("pick_type") or "").strip().lower()
+        if pick_type == "long_term_value" or source_lc.startswith(("value_screener", "ueps_")):
+            return "long_term_value"
+        if strategy == "skyrocket_detector" or source_system == "skyrocket_detector":
+            return "skyrocket"
+        if strategy == "tradingagents_consensus" or source_system == "tradingagents":
+            return "tradingagents"
+        if category == "penny":
+            return "penny_stock"
+        if "meme" in strategy.lower() or "meme" in source_lc or category == "meme":
+            return "meme_coin"
+        if source_system in _MERCURY2_SOURCES:
+            return "mercury2"
+        if strategy in _REVERSE_ENGINEER_STRATEGIES or source_lc.startswith("winner_reverse"):
+            return "reverse_engineer"
+        return "standard"
 
-# Reverse-engineer strategy/source names. Strict equality match — adding
-# a new entry requires shipping the corresponding strategy in the same PR.
-_REVERSE_ENGINEER_STRATEGIES = frozenset({
-    "winner_reverse_engineer",
-    "strategy_reverse_engineer",
-    "gainer_predictor",
-    "gainer_predictor_score",
-})
+    _CONCEPT_REGISTRY_AVAILABLE = False
 
 
 def assign_concept_fields(pick: dict) -> dict:
     """Stamp concept_family + concept_source on a pick dict (mutates in-place).
 
-    Pure helper: no I/O, no globals beyond the registries above. Called
-    at the tail of `_normalize_pick` so every active/closed/raw pick in
-    the dashboard payload carries the same fields.
+    Delegates to :func:`alpha_engine.concept_registry.get_concept_family` when
+    the registry module is available; falls back to inline logic otherwise.
 
     Returns the pick dict for chaining.
     """
@@ -6054,33 +6076,11 @@ def assign_concept_fields(pick: dict) -> dict:
             pick["concept_source"] = pick.get("strategy") or pick.get("source_system") or ""
         return pick
 
-    strategy = str(pick.get("strategy") or "").strip()
-    strategy_lc = strategy.lower()
-    source_system = str(pick.get("source_system") or "").strip()
-    source_lc = source_system.lower()
-    category = str(pick.get("category") or "").strip().lower()
-    pick_type = str(pick.get("pick_type") or "").strip().lower()
-
-    family = "standard"
-    source_for_attribution = strategy or source_system
-
-    # Order matters — most specific tags first.
-    if pick_type == "long_term_value" or source_lc.startswith(("value_screener", "ueps_")):
-        family = "long_term_value"
-    elif strategy == "skyrocket_detector" or source_system == "skyrocket_detector":
-        family = "skyrocket"
-    elif strategy == "tradingagents_consensus" or source_system == "tradingagents":
-        family = "tradingagents"
-    elif category == "penny":
-        family = "penny_stock"
-    elif "meme" in strategy_lc or "meme" in source_lc or category == "meme":
-        family = "meme_coin"
-    elif source_system in _MERCURY2_SOURCES:
-        family = "mercury2"
-    elif strategy in _REVERSE_ENGINEER_STRATEGIES or source_lc.startswith("winner_reverse"):
-        family = "reverse_engineer"
-
-    pick["concept_family"] = family
+    source_for_attribution = (
+        str(pick.get("strategy") or "").strip()
+        or str(pick.get("source_system") or "").strip()
+    )
+    pick["concept_family"] = _get_concept_family(pick)
     pick["concept_source"] = source_for_attribution
     return pick
 
