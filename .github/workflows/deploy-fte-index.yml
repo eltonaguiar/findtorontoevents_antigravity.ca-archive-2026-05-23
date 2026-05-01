@@ -5,6 +5,7 @@ on:
     branches: [main]
     paths:
       - 'TORONTOEVENTS_ANTIGRAVITY/index.html'
+      - 'TORONTOEVENTS_ANTIGRAVITY/next_htaccess'
       - 'events.json'
       - 'next/events.json'
       - 'last_update.json'
@@ -100,6 +101,13 @@ jobs:
               (Path("events.json"), "findtorontoevents.ca/events.json", False),
               (Path("events.json"), "findtorontoevents.ca/next/events.json", False),
           ]
+          # next_htaccess in the repo is uploaded as `.htaccess` to the next/
+          # directory on 50webs. It enables Apache mod_deflate for
+          # application/json so the 16 MB events.json doesn't time out the
+          # React fetch hook on mobile. See file header for full rationale.
+          next_htaccess = Path("TORONTOEVENTS_ANTIGRAVITY/next_htaccess")
+          if next_htaccess.is_file():
+              uploads.append((next_htaccess, "findtorontoevents.ca/next/.htaccess", False))
           last_update = Path("last_update.json")
           if last_update.is_file():
               uploads.append((last_update, "findtorontoevents.ca/last_update.json", False))
