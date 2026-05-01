@@ -3524,24 +3524,54 @@
 
       // This Month override (user report 2026-04-30: React's "this-month"
       // filter buries today's events on later pages because recurring-event
-      // cards render their FIRST occurrence date in the card label). When
-      // our override is active we ignore React's filter and instead key off
-      // the card's *displayed* date heading, hiding everything that isn't
-      // in the current calendar month and ≥ today.
+      // cards render their FIRST occurrence date in the card label).
+      //
+      // 2026-05-01 fix: the original override keyed off the card's *displayed*
+      // first-occurrence date, which hid recurring / multi-day events that
+      // started before this month but are still active. Now we use the actual
+      // event calendar window (eventData.date / end_date) and treat the card
+      // as "in this month" if its [start, end] OVERLAPS [today, last-of-month].
+      // We fall back to the parsed card text only when eventData is unavailable
+      // (e.g. cards rendered before window.__RAW_EVENTS__ resolves).
       if (shouldShow && window.__thisMonthOverrideActive__) {
-        var _disp = window.__parseCardDisplayedDate__ && window.__parseCardDisplayedDate__(card);
-        if (!_disp) {
+        var _now_TM = new Date();
+        var _curY = _now_TM.getFullYear();
+        var _curM0 = _now_TM.getMonth(); // 0-indexed
+        var _curMStr = String(_curM0 + 1).padStart(2, '0');
+        var _todayDayStr = _curY + '-' + _curMStr + '-' +
+          String(_now_TM.getDate()).padStart(2, '0');
+        var _lastDay = new Date(_curY, _curM0 + 1, 0).getDate();
+        var _monthEndStr = _curY + '-' + _curMStr + '-' +
+          String(_lastDay).padStart(2, '0');
+
+        var _eStart = null;
+        var _eEnd = null;
+        if (eventData && eventData.date) {
+          var _rs = String(eventData.date);
+          _eStart = _rs.length >= 10 ? _rs.substring(0, 10) : _rs;
+          var _re = eventData.end_date || eventData.endDate || _rs;
+          _eEnd = String(_re).length >= 10 ? String(_re).substring(0, 10) : _eStart;
+          if (_eEnd < _eStart) _eEnd = _eStart;
+        } else {
+          // Fallback: parse the displayed "MAY 1" header. This treats the
+          // card as a single-day event for filtering purposes.
+          var _disp = window.__parseCardDisplayedDate__ &&
+            window.__parseCardDisplayedDate__(card);
+          if (_disp) {
+            _eStart = _disp;
+            _eEnd = _disp;
+          }
+        }
+
+        if (!_eStart || !_eEnd) {
           shouldShow = false;
         } else {
-          var _now = new Date();
-          var _curY = _now.getFullYear();
-          var _curM = String(_now.getMonth() + 1).padStart(2, '0');
-          var _curD = String(_now.getDate()).padStart(2, '0');
-          var _todayStrTM = _curY + '-' + _curM + '-' + _curD;
-          var _monthPrefix = _curY + '-' + _curM;
-          if (!_disp.startsWith(_monthPrefix) || _disp < _todayStrTM) {
-            shouldShow = false;
-          }
+          // Window: [today, last-of-month]. Hide any event whose [start,end]
+          // does not overlap this window.
+          var _windowStart = _todayDayStr;
+          var _windowEnd = _monthEndStr;
+          var _overlaps = _eStart <= _windowEnd && _eEnd >= _windowStart;
+          if (!_overlaps) shouldShow = false;
         }
       }
 
@@ -3767,19 +3797,31 @@
 
   window.__eventInNextMonth__ = function (eventData) {
     if (!eventData || !eventData.date) return false;
-    // Compare on the YYYY-MM string only — same approach the past-events
+    // Compare on the YYYY-MM-DD string only — same approach the past-events
     // filter uses to avoid UTC↔EDT shifts at midnight.
-    var raw = String(eventData.date);
-    if (raw.length < 7) return false;
-    var ymd = raw.substring(0, 10);
+    //
+    // 2026-05-01 fix: previously only checked eventData.date (start). That
+    // hid multi-day / recurring events whose start was earlier (e.g. an
+    // Apr 15 → Jun 15 run) even though they ARE active during next month.
+    // Now we treat the event as in-next-month iff its [start, end] window
+    // OVERLAPS the [first-of-next-month, last-of-next-month] window.
+    var rawStart = String(eventData.date);
+    if (rawStart.length < 7) return false;
+    var startYmd = rawStart.length >= 10 ? rawStart.substring(0, 10) : rawStart;
+    var rawEnd = eventData.end_date || eventData.endDate || rawStart;
+    var endYmd = String(rawEnd).length >= 10 ? String(rawEnd).substring(0, 10) : startYmd;
+    // Guard against malformed end < start.
+    if (endYmd < startYmd) endYmd = startYmd;
     var now = new Date();
     var nextY = now.getFullYear();
-    var nextM = now.getMonth() + 1; // 0-indexed -> next month is +1, +0 here means current month's index
+    var nextM = now.getMonth() + 1; // 0-indexed: in May (4) -> 5 = June index
     if (nextM > 11) { nextM = 0; nextY++; }
-    var startStr = nextY + '-' + String(nextM + 1).padStart(2, '0') + '-01';
-    var endDay = new Date(nextY, nextM + 1, 0).getDate(); // 0-th day of nextM+1 = last day of nextM
-    var endStr = nextY + '-' + String(nextM + 1).padStart(2, '0') + '-' + String(endDay).padStart(2, '0');
-    return ymd >= startStr && ymd <= endStr;
+    var monthStr = String(nextM + 1).padStart(2, '0');
+    var startStr = nextY + '-' + monthStr + '-01';
+    var endDay = new Date(nextY, nextM + 1, 0).getDate(); // last day of nextM
+    var endStr = nextY + '-' + monthStr + '-' + String(endDay).padStart(2, '0');
+    // Overlap: event.start <= window.end AND event.end >= window.start
+    return startYmd <= endStr && endYmd >= startStr;
   };
 
   function _findReactChipByText(text) {
