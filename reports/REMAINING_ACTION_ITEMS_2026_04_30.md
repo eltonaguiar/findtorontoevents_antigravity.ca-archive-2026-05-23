@@ -847,7 +847,7 @@ items.
 | **8** | **B16** | **Forward-only edge audit + per-strategy capacity report (daily honest readout)** | LOW | B12 ✓ | 🔵 PRs #552/#554 open — awaiting human merge |
 | **9** | **B17** | **HC button audit + after-cost gating** | MED | B16 ✓ | ⏳ blocked on B16 merge |
 | 10 | B1 | LONG-TERM TF dropdown alias | LOW | none | 🔵 PR #556 open — awaiting human merge |
-| 11 | B2 | Asset-Class × TF grid panel | LOW | none | 🟢 ready |
+| 11 | B2 | Asset-Class × TF grid panel | LOW | none | 🔵 PR #574 open — awaiting human merge |
 | 12 | B11 | ETF source diversification | LOW | none | 🟢 ready |
 | 13 | B12 | Source-liveness watchdog | LOW | none | 🟢 ready |
 | 14 | B14 | Liquidity / slippage stress test | LOW | none | 🟢 ready |
@@ -861,6 +861,12 @@ items.
 | 22 | B5 | Cursor Phase 3 scoring | HIGH | B4 ✓ + 48h soak | ⏳ blocked on B4 |
 | 23 | B6 | Cursor Phase 5 UI filters | LOW | B4 ✓ | ⏳ blocked on B4 |
 | 24 | B13 | Per-class HMM regime detection | HIGH | B12 ✓ + 7d soak | ⏳ blocked on B12 |
+
+B28 added to queue (root cause of V1 failure — see §6.7):
+
+| Order | ID | Title | Risk | Prereqs | Status |
+|------:|---|---|---|---|---|
+| 0.5 | B28 | UEPS JSON_PICK_SOURCES registration | LOW | none | 🔵 PR #573 open — awaiting human merge |
 
 The hourly loop now picks up B16 first. B16 produces the daily honest
 readout the operator wants and emits the per-pick fields B17 needs.
