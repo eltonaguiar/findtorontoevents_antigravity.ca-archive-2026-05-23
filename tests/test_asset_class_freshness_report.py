@@ -3,7 +3,12 @@ import json
 
 import pytest
 
-from tools.generate_asset_class_freshness_report import build_report
+from tools.generate_asset_class_freshness_report import (
+    build_report,
+    _empty_timeframe_lanes,
+    _STANDARD_ASSET_CLASSES,
+    _STANDARD_TIMEFRAMES,
+)
 
 
 def test_build_report_computes_metrics_and_staleness(tmp_path):
@@ -131,4 +136,126 @@ def test_freshness_report_handles_unexpected_top_level_type(tmp_path, monkeypatc
         fp = _write(tmp_path, f"{label}.json", raw)
         with pytest.raises(AttributeError):
             build_report(fp, stale_days=2.0, now=_NOW)
+
+
+# ---------------------------------------------------------------------------
+# B3 2026-05-01: empty_timeframe_lanes extension tests
+# ---------------------------------------------------------------------------
+
+
+class TestEmptyTimeframeLanes:
+    def test_no_active_picks_all_lanes_empty(self):
+        """With zero active picks every standard lane is empty."""
+        lanes = _empty_timeframe_lanes([])
+        assert len(lanes) == len(_STANDARD_ASSET_CLASSES) * len(_STANDARD_TIMEFRAMES)
+
+    def test_covered_lane_removed(self):
+        """A pick covering CRYPTO×SCALP removes that lane from empty list."""
+        pick = {"asset_class": "CRYPTO", "timeframe": "SCALP"}
+        lanes = _empty_timeframe_lanes([pick])
+        empty_pairs = {(l["asset_class"], l["timeframe"]) for l in lanes}
+        assert ("CRYPTO", "SCALP") not in empty_pairs
+        assert len(lanes) == len(_STANDARD_ASSET_CLASSES) * len(_STANDARD_TIMEFRAMES) - 1
+
+    def test_unknown_asset_class_ignored(self):
+        """A pick with a non-standard asset_class doesn't cover any standard lane."""
+        pick = {"asset_class": "FOOBAR", "timeframe": "SCALP"}
+        lanes = _empty_timeframe_lanes([pick])
+        assert len(lanes) == len(_STANDARD_ASSET_CLASSES) * len(_STANDARD_TIMEFRAMES)
+
+    def test_unknown_timeframe_ignored(self):
+        """A pick with a non-standard timeframe doesn't cover any standard lane."""
+        pick = {"asset_class": "EQUITY", "timeframe": "MONTHLY"}
+        lanes = _empty_timeframe_lanes([pick])
+        assert len(lanes) == len(_STANDARD_ASSET_CLASSES) * len(_STANDARD_TIMEFRAMES)
+
+    def test_case_insensitive(self):
+        """asset_class and timeframe matching is case-insensitive."""
+        pick = {"asset_class": "crypto", "timeframe": "scalp"}
+        lanes = _empty_timeframe_lanes([pick])
+        empty_pairs = {(l["asset_class"], l["timeframe"]) for l in lanes}
+        assert ("CRYPTO", "SCALP") not in empty_pairs
+
+    def test_all_lanes_covered(self):
+        """When all standard lanes have at least one pick, empty list is empty."""
+        picks = [
+            {"asset_class": ac, "timeframe": tf}
+            for ac in _STANDARD_ASSET_CLASSES
+            for tf in _STANDARD_TIMEFRAMES
+        ]
+        lanes = _empty_timeframe_lanes(picks)
+        assert lanes == []
+
+    def test_output_schema(self):
+        """Each entry has exactly asset_class and timeframe keys."""
+        lanes = _empty_timeframe_lanes([])
+        for lane in lanes[:5]:
+            assert set(lane.keys()) == {"asset_class", "timeframe"}
+            assert lane["asset_class"] in _STANDARD_ASSET_CLASSES
+            assert lane["timeframe"] in _STANDARD_TIMEFRAMES
+
+
+class TestBuildReportEmptyLanes:
+    def test_empty_lanes_in_report_output(self, tmp_path):
+        """build_report includes empty_timeframe_lanes in output."""
+        payload = {
+            "picks": {
+                "recent_closed": [],
+                "active": [{"asset_class": "EQUITY", "timeframe": "SWING"}],
+            }
+        }
+        fp = tmp_path / "dash.json"
+        fp.write_text(json.dumps(payload), encoding="utf-8")
+        out = build_report(fp, stale_days=2.0, now=_NOW)
+
+        assert "empty_timeframe_lanes" in out
+        empty_pairs = {(l["asset_class"], l["timeframe"]) for l in out["empty_timeframe_lanes"]}
+        assert ("EQUITY", "SWING") not in empty_pairs
+        assert ("EQUITY", "SCALP") in empty_pairs
+
+    def test_empty_lanes_all_empty_when_no_active(self, tmp_path):
+        """When picks.active is missing, all lanes are empty."""
+        payload = {"picks": {"recent_closed": []}}
+        fp = tmp_path / "dash.json"
+        fp.write_text(json.dumps(payload), encoding="utf-8")
+        out = build_report(fp, stale_days=2.0, now=_NOW)
+
+        expected_count = len(_STANDARD_ASSET_CLASSES) * len(_STANDARD_TIMEFRAMES)
+        assert len(out["empty_timeframe_lanes"]) == expected_count
+
+    def test_empty_payload_has_empty_lanes_key(self, tmp_path):
+        """Even empty payload produces empty_timeframe_lanes key in output."""
+        fp = tmp_path / "empty.json"
+        fp.write_text(json.dumps({}), encoding="utf-8")
+        out = build_report(fp, stale_days=2.0, now=_NOW)
+
+        assert "empty_timeframe_lanes" in out
+        assert isinstance(out["empty_timeframe_lanes"], list)
+
+    def test_existing_tests_still_pass(self, tmp_path):
+        """Regression: original build_report metrics not broken by B3 extension."""
+        payload = {
+            "picks": {
+                "recent_closed": [
+                    {"asset_class": "EQUITY", "pnl_pct": 0.05,
+                     "closed_at": "2026-04-27T00:00:00+00:00",
+                     "timestamp": "2026-04-27T00:00:00+00:00"},
+                    {"asset_class": "EQUITY", "pnl_pct": -0.02,
+                     "closed_at": "2026-04-26T00:00:00+00:00",
+                     "timestamp": "2026-04-26T00:00:00+00:00"},
+                ],
+                "active": [{"asset_class": "EQUITY", "timeframe": "INTRADAY"}],
+            }
+        }
+        fp = tmp_path / "dash.json"
+        fp.write_text(json.dumps(payload), encoding="utf-8")
+        out = build_report(fp, stale_days=2.0, now=_NOW)
+
+        by = {r["asset_class"]: r for r in out["asset_classes"]}
+        assert by["EQUITY"]["n"] == 2
+        assert by["EQUITY"]["win_rate_pct"] == 50.0
+        # B3 fields present
+        assert "empty_timeframe_lanes" in out
+        empty_pairs = {(l["asset_class"], l["timeframe"]) for l in out["empty_timeframe_lanes"]}
+        assert ("EQUITY", "INTRADAY") not in empty_pairs
 
