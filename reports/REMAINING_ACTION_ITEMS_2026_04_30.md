@@ -912,7 +912,7 @@ JSON_PICK_SOURCES entry + verifying `_extract_picks` returns 30 long
 picks; update `tests/test_ueps_active_sync_workflow.py` with deprecation
 note.
 
-**Prereqs:** None. Independent fix. Status: 🟢 ready.
+**Prereqs:** None. Independent fix. Status: 🔵 PR #577 open — awaiting human merge.
 
 ## 6.8. Empirical /audit performance review (2026-05-01 ~05:30 UTC)
 
