@@ -650,9 +650,10 @@ def integrate_isolated_signals(existing_picks: list[dict]) -> list[dict]:
                 src_stats["filtered"] += 1
                 continue
 
-            # Kill list check
-            strategy = normalized.get("strategy", "")
-            if isinstance(strategy, str) and strategy.lower() in kill_list:
+            # Kill list check — coerce to str so None/int strategy values don't
+            # silently bypass the isinstance guard (B8 fix 2026-05-01).
+            strategy = str(normalized.get("strategy") or "").strip()
+            if strategy.lower() in kill_list:
                 src_stats["filtered"] += 1
                 continue
 
