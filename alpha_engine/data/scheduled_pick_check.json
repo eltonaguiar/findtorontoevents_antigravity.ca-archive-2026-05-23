@@ -1,62 +1,68 @@
 {
-  "checked_at": "2026-05-01T11:20:43.933438+00:00",
+  "checked_at": "2026-05-01T13:09:18Z",
   "edge_picks_found": [],
   "data_freshness": {
     "okx_picks": {
-      "path": "/home/user/findtorontoevents_antigravity.ca/copy_trader_intel/data/okx_picks.json",
-      "last_modified": "2026-05-01T11:19:45+00:00",
-      "age_seconds": 58,
+      "last_modified": "2026-05-01T13:08:35Z",
+      "age_seconds": 43,
       "stale": false
     },
     "bybit_picks": {
-      "path": "/home/user/findtorontoevents_antigravity.ca/copy_trader_intel/data/bybit_picks.json",
-      "last_modified": "2026-05-01T11:19:45+00:00",
-      "age_seconds": 58,
+      "last_modified": "2026-05-01T13:08:35Z",
+      "age_seconds": 43,
       "stale": false
     },
     "bitget_picks": {
-      "path": "/home/user/findtorontoevents_antigravity.ca/copy_trader_intel/data/bitget_picks.json",
-      "last_modified": "2026-04-25T06:31:32+00:00",
-      "age_seconds": 535751,
+      "last_modified": "2026-04-25T06:31:32Z",
+      "age_seconds": 542251,
       "stale": true
     },
     "polymarket_picks": {
-      "path": "/home/user/findtorontoevents_antigravity.ca/copy_trader_intel/data/polymarket_picks.json",
-      "last_modified": "2026-05-01T11:19:45+00:00",
-      "age_seconds": 58,
+      "last_modified": "2026-05-01T13:08:35Z",
+      "age_seconds": 43,
       "stale": false
     },
     "highscore_active_picks": {
-      "path": "/home/user/findtorontoevents_antigravity.ca/copy_trader_intel/data/highscore_active_picks.json",
-      "last_modified": "2026-05-01T11:19:45+00:00",
-      "age_seconds": 58,
+      "last_modified": "2026-05-01T13:08:35Z",
+      "age_seconds": 43,
       "stale": false
     },
     "polymarket_signals": {
-      "path": "/home/user/findtorontoevents_antigravity.ca/alpha_engine/data/polymarket_signals.json",
-      "last_modified": "2026-05-01T11:19:44+00:00",
-      "age_seconds": 59,
+      "last_modified": "2026-05-01T13:08:34Z",
+      "age_seconds": 44,
       "stale": false
     },
     "kalshi_signals": {
-      "path": "/home/user/findtorontoevents_antigravity.ca/alpha_engine/data/kalshi_signals.json",
-      "last_modified": "2026-05-01T11:19:44+00:00",
-      "age_seconds": 59,
+      "last_modified": "2026-05-01T13:08:34Z",
+      "age_seconds": 44,
       "stale": false
     },
     "prediction_market_whales": {
-      "path": "/home/user/findtorontoevents_antigravity.ca/alpha_engine/data/prediction_market_whales.json",
-      "last_modified": "2026-05-01T11:19:44+00:00",
-      "age_seconds": 59,
+      "last_modified": "2026-05-01T13:08:34Z",
+      "age_seconds": 44,
       "stale": false
     }
   },
   "recommendation": "STALE_DATA",
-  "notes": [
-    "0 Tier-A picks (no fear_greed LONG on LTCUSDT/BNBUSDT/TRXUSDT/XRPUSDT/DOTUSDT/LINKUSDT)",
-    "0 Tier-B picks (no claude_gainer_st source_system LONG; no dna_winner SHORT)",
-    "32 active picks scanned; all either blocked source, confidence>=0.90, or no edge pattern match",
-    "bitget_picks.json stale (>6 days old)",
-    "All other pipeline files fresh (<2 min old)"
-  ]
+  "_notes": {
+    "active_picks_total": 32,
+    "tier_a_miss_reason": "No fear_greed strategy picks in active list for LTCUSDT/BNBUSDT/TRXUSDT/XRPUSDT/DOTUSDT/LINKUSDT",
+    "tier_b_miss_reason": "No claude_gainer_st LONG or dna_winner SHORT in active list",
+    "blocked_filtered": [
+      "battleground (3 picks: ETHUSDT/XRPUSDT/SOLUSDT, 35.7% WR — demoted)",
+      "alpha_engine LONG (2 picks: EURJPY, 37% WR)",
+      "tsmom_strategy LONG (4 picks: ORCA/BIO/PENGU/LUNC, n=1 sample — insufficient)",
+      "BTCUSDT polymarket_signals conf=0.906 (>=0.90 danger zone)",
+      "super_signals LINKUSDT/DOTUSDT/FILUSDT/AVAXUSDT/ATOMUSDT/APTUSDT conf=0.99 (>=0.90 danger zone)",
+      "SHIBUSDT super_signals conf=0.938 (>=0.90 danger zone)",
+      "ALGOUSDT super_signals conf=0.915 (>=0.90 danger zone)"
+    ],
+    "stale_files": ["bitget_picks (~6.3 days stale, last modified 2026-04-25)"],
+    "potentially_tradeable_not_in_edge_list": [
+      "AMD LONG kimi_riseoftheclaw rs-breakout-scout conf=0.69 (not a backtested edge source)",
+      "PEP LONG multi_asset_copytrader stocks_ema_golden_cross conf=0.60 (not a backtested edge source)",
+      "LLY LONG multi_asset_copytrader smart_money_accumulation conf=0.695 (not a backtested edge source)",
+      "ADAUSDT SHORT luxalgo_filters conf=0.6225 (not a backtested edge source)"
+    ]
+  }
 }
