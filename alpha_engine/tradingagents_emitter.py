@@ -78,8 +78,8 @@ Produce ONLY a JSON object with these exact keys (no markdown fences, no prose):
 {
   "action": "BUY" | "HOLD" | "SELL",
   "confidence": <float in [0,1]>,
-  "thesis": "<<= 2 sentences capturing the consensus view>",
-  "rationale": "<<= 4 sentences synthesizing bull + bear",
+  "thesis": "<WRITE 2 real sentences specific to THIS ticker's fundamentals/technicals — DO NOT copy example text>",
+  "rationale": "<WRITE 4 real sentences synthesizing bull vs bear case for THIS ticker — DO NOT copy example text>",
   "time_horizon_days": <int between 5 and 90>,
   "target_pct": <float, expected upside in % from current price; positive for BUY, negative for SELL>,
   "stop_pct": <float, max acceptable loss in %, always positive>,
@@ -90,7 +90,8 @@ Rules:
 - BUY only if multi-role agreement is strong; default to HOLD on conflict.
 - target_pct must be ≥ stop_pct × 1.5 (positive risk-reward).
 - For HOLD or SELL, set target_pct sign to match action (HOLD: 0).
-- confidence ≥ 0.65 indicates trade-worthy conviction; below that, prefer HOLD."""
+- confidence ≥ 0.65 indicates trade-worthy conviction; below that, prefer HOLD.
+- thesis and rationale MUST be ticker-specific real analysis, never template text."""
 
 
 def _user_prompt(ticker: str, asset_class: str, today: str) -> str:
@@ -119,6 +120,36 @@ def _load_watchlist(path: Path) -> tuple[list[dict], dict]:
     if not isinstance(tickers, list):
         raise SystemExit("watchlist 'tickers' must be a list")
     return tickers, meta
+
+
+# ────────────────────────────────────────────────────────────────────────
+# Placeholder detection
+# ────────────────────────────────────────────────────────────────────────
+
+# LLMs occasionally echo the example/template values from the prompt verbatim.
+# Any thesis or rationale that matches one of these strings (case-insensitive,
+# after stripping) is treated as a parsing failure and the pick is dropped.
+# Add new patterns here when new placeholder variants are observed in prod.
+_PLACEHOLDER_PATTERNS: frozenset[str] = frozenset({
+    "thesis text",
+    "rationale text",
+    "thesis here",
+    "rationale here",
+    "your thesis here",
+    "your rationale here",
+    "insert thesis",
+    "insert rationale",
+    "consensus view",
+    "<thesis>",
+    "<rationale>",
+    "n/a",
+    "",
+})
+
+
+def _is_placeholder(text: str) -> bool:
+    """Return True if `text` looks like a copied template placeholder."""
+    return text.strip().lower() in _PLACEHOLDER_PATTERNS
 
 
 # ────────────────────────────────────────────────────────────────────────
@@ -157,6 +188,17 @@ def _assemble_pick(decision: dict, ticker: str, asset_class: str, *, ts_iso: str
     if action == "BUY" and target_pct < stop_pct * 1.0:
         return None
     if action == "SELL" and abs(target_pct) < stop_pct * 1.0:
+        return None
+
+    # Reject picks where thesis or rationale is a copied template placeholder.
+    thesis_raw = str(decision.get("thesis") or "")
+    rationale_raw = str(decision.get("rationale") or "")
+    if _is_placeholder(thesis_raw) or _is_placeholder(rationale_raw):
+        logger.warning(
+            "[tradingagents] %s rejected — placeholder thesis/rationale detected "
+            "(thesis=%r rationale=%r). Prompt may not be activating per-ticker analysis.",
+            ticker, thesis_raw[:60], rationale_raw[:60],
+        )
         return None
 
     direction = "LONG" if action == "BUY" else "SHORT"

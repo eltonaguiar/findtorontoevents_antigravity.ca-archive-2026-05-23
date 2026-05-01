@@ -272,6 +272,87 @@ def test_emit_picks_records_per_ticker_errors(monkeypatch, small_watchlist, tmp_
     assert summary["errors"][0]["ticker"] == "TSLA"
 
 
+# ────────────────────────────────────────────────────────────────────────
+# B24 — Placeholder thesis/rationale detection
+# ────────────────────────────────────────────────────────────────────────
+
+_VALID_DECISION = {
+    "action": "BUY", "confidence": 0.78,
+    "target_pct": 12.0, "stop_pct": 5.0,
+    "time_horizon_days": 21,
+    "thesis": "Nvidia's data-center GPU backlog extends 18 months.",
+    "rationale": "Beat-and-raise cycle for 4 consecutive quarters with widening margins.",
+}
+
+
+@pytest.mark.parametrize("placeholder", [
+    "Thesis text",
+    "Rationale text",
+    "thesis text",
+    "THESIS TEXT",
+    "  Thesis Text  ",  # strips before compare
+    "Thesis here",
+    "your thesis here",
+    "n/a",
+    "N/A",
+    "",
+])
+def test_assemble_rejects_placeholder_thesis(placeholder):
+    """_assemble_pick must return None when thesis is a known placeholder."""
+    decision = dict(_VALID_DECISION, thesis=placeholder)
+    assert tae._assemble_pick(decision, "NVDA", "EQUITY", ts_iso="t") is None
+
+
+@pytest.mark.parametrize("placeholder", [
+    "Rationale text",
+    "Thesis text",
+    "rationale here",
+    "your rationale here",
+    "n/a",
+    "",
+])
+def test_assemble_rejects_placeholder_rationale(placeholder):
+    """_assemble_pick must return None when rationale is a known placeholder."""
+    decision = dict(_VALID_DECISION, rationale=placeholder)
+    assert tae._assemble_pick(decision, "NVDA", "EQUITY", ts_iso="t") is None
+
+
+def test_assemble_accepts_real_thesis_and_rationale():
+    """Ensure a legitimate (non-placeholder) thesis+rationale passes through."""
+    pick = tae._assemble_pick(_VALID_DECISION, "NVDA", "EQUITY", ts_iso="t")
+    assert pick is not None
+    assert "Nvidia" in pick["thesis"]
+
+
+def test_emit_picks_skips_placeholder_picks(monkeypatch, small_watchlist, tmp_path):
+    """emit_picks must count placeholder picks as skipped, not emitted."""
+    monkeypatch.setenv(tae.ENV_FLAG, "1")
+    monkeypatch.setenv("DEEPSEEK_API_KEY", "k")
+
+    def stub(url, headers, body):
+        ticker = json.loads(body)["messages"][1]["content"].split("Ticker: ")[1].split("\n")[0]
+        if ticker == "NVDA":
+            # LLM echoed placeholder text verbatim
+            return _oai_response(json.dumps({
+                "action": "BUY", "confidence": 0.82,
+                "thesis": "Thesis text",      # placeholder
+                "rationale": "Rationale text",  # placeholder
+                "time_horizon_days": 21, "target_pct": 11.0, "stop_pct": 5.0,
+            }))
+        return _oai_response(json.dumps({
+            "action": "HOLD", "confidence": 0.4,
+            "thesis": "mixed signals", "rationale": "no clear edge",
+            "time_horizon_days": 14, "target_pct": 0.0, "stop_pct": 3.0,
+        }))
+
+    out_path = tmp_path / "out.json"
+    summary = tae.emit_picks(
+        watchlist_path=small_watchlist, output_path=out_path, http_post=stub,
+    )
+    # NVDA has placeholder text → skipped; TSLA is HOLD → skipped
+    assert summary["emitted"] == 0
+    assert "NVDA" in summary["skipped"]
+
 def test_dashboard_compatibility_smoke(monkeypatch, small_watchlist, tmp_path):
     """The output JSON must contain an `active_picks` key the dashboard reader expects."""
     monkeypatch.setenv(tae.ENV_FLAG, "1")
