@@ -167,13 +167,13 @@ deltas before writing code.
 
 | Order | ID | Title | Risk | Prereqs (must be ✅) | Status |
 |------:|---|---|---|---|---|
-| 1 | V1 | UEPS picks reach active_picks | n/a | merge of #547 ✓ | ⏳ pending next 4h cron |
-| 2 | V2 | Equity reclassify to POSITION | n/a | dashboard rebuild | ⏳ pending next hourly cron |
-| 3 | V3 | TradingAgents dry-run dormant | n/a | merge of #544 ✓ | ⏳ pending |
-| 4 | V4 | Penny skyrocket cron wired | n/a | merge of #546 ✓ | ⏳ pending |
-| 5 | V5 | PEAD cache persists | n/a | merge of #545 ✓ + 2 cron cycles | ⏳ pending ≥4h |
-| 6 | V6 | Concept taxonomy 100% coverage | n/a | merge of #548 ✓ | ⏳ pending next dashboard rebuild |
-| 7 | V7 | BOND credit-spread emits | n/a | merge of #545 ✓ + next bond-agent cron | ⏳ pending |
+| 1 | V1 | UEPS picks reach active_picks | n/a | merge of #547 ✓ | ✅ 7 picks (pick_type=long_term_value) confirmed 2026-05-01 |
+| 2 | V2 | Equity reclassify to POSITION | n/a | dashboard rebuild | ⏳ active picks show timeframe='?' — dashboard not rebuilt post-#545 |
+| 3 | V3 | TradingAgents dry-run dormant | n/a | merge of #544 ✓ | ✅ dry-run shows "TRADINGAGENTS_EMITTER_ENABLED: OFF", 0 file writes confirmed 2026-05-01 |
+| 4 | V4 | Penny skyrocket cron wired | n/a | merge of #546 ✓ | ✅ penny-skyrocket-runner.yml + skyrocket-detector.yml confirmed 2026-05-01 |
+| 5 | V5 | PEAD cache persists | n/a | merge of #545 ✓ + 2 cron cycles | ✅ auto-commit cc32d361 (Alpha Engine FAST 2026-05-01 09:41) touched data/earnings/ |
+| 6 | V6 | Concept taxonomy 100% coverage | n/a | merge of #548 ✓ | ✅ 32/32 active picks have concept_family (100%) confirmed 2026-05-01 |
+| 7 | V7 | BOND credit-spread emits | n/a | merge of #545 ✓ + next bond-agent cron | ⏳ DIAGNOSTIC: bond_picks.json has 0 picks total — bond-agent cron has not emitted yet or workflow not triggering; check .github/workflows for bond-agent schedule |
 | 8 | B1 | LONG-TERM TF dropdown alias | LOW | none | 🟢 ready |
 | 9 | B2 | Asset-Class × TF grid panel | LOW | none | 🟢 ready |
 | 10 | B3 | Freshness empty_lanes ext | LOW | B2 in flight | 🟢 ready (after B2 starts) |
@@ -855,7 +855,7 @@ items.
 | 16 | B3 | Freshness empty_lanes ext | LOW | B2 in flight | 🟢 ready (after B2 starts) |
 | 17 | B4 | Cursor Phase 2 concept registry | MED | #548 ✓ | 🟢 ready |
 | 18 | B8 | Kill-switch leak verify | UNK | none | 🟢 ready |
-| 19 | B9 | TradingAgents wire-in (shadow) | LOW | V1 ✓ | ⏳ blocked on V1 |
+| 19 | B9 | TradingAgents wire-in (shadow) | LOW | V1 ✓ | 🟢 ready (V1 ✅ 2026-05-01; see ownership log — owned by Cursor/FreeBuff) |
 | 20 | B10 | UEPS KPI panel | LOW | V1 ✓ + n≥10 closes | ⏳ blocked on accrual |
 | 21 | B7 | CFTC COT live-wire | MED | V7 ✓ | ⏳ blocked on V7 |
 | 22 | B5 | Cursor Phase 3 scoring | HIGH | B4 ✓ + 48h soak | ⏳ blocked on B4 |
