@@ -3830,6 +3830,10 @@ JSON_PICK_SOURCES = [
     ("inverse_mutations", "alpha_engine/data/inverse_picks.json", None),
     # Leveraged ETF decay-harvest SHORTs (backtest-validated per TESTING_PROTOCOL.MD)
     ("leveraged_etf_decay", "alpha_engine/data/leveraged_etf_decay_picks.json", None),
+    # ETF sector rotation — Faber TAA (SPDR XLK/XLF/XLE/XLV/IWM/TLT/HYG, 10-month SMA filter)
+    # Opt-in sidecar (B11, 2026-05-01): 14-day shadow run before any gate promotion.
+    # Emitter: tools/etf_sector_emitter.py. Workflow: alpha-engine-etf.yml.
+    ("etf_sector_rotation", "alpha_engine/data/etf_sector_picks.json", None),
     # Walk-forward builtins (4h Binance OHLCV; weekly refresh with walk-forward job)
     ("wf_audit_signals", "alpha_engine/data/wf_audit_picks.json", None),
     ("top_gainer_predictor", "alpha_engine/data/top_gainer_predictions.json", None),
