@@ -870,6 +870,89 @@ existing rows 1-17 settle. The HIGH-risk B13 (per-class HMM) is gated on
 the source-liveness watchdog landing first per the Wire-Up Rule's risk-
 ordering principle.
 
+## 6.7. B28 root-cause investigation (2026-05-01 ~05:30 UTC)
+
+**Question:** Why does PR #547's UEPS sync workflow run successfully but
+zero UEPS-tagged rows appear in `alpha_engine/data/active_picks.json`?
+
+**Empirical evidence:**
+
+| Time (UTC) | Event | Commit | Result |
+|---|---|---|---|
+| 2026-04-30 20:12 | PR #547 merged (`git add` extension) | `f8c32ecbb29` | Sync gate fix lands |
+| 2026-04-30 20:55 | UEPS workflow runs + commits sync | `785f4955d64` | active_picks.json gains 30 UEPS rows |
+| 2026-05-01 01:31 | Next UEPS workflow runs + commits | `b345dde1b68` | Sync re-confirmed (workflow log: "Synced 30 new UEPS picks") |
+| 2026-05-01 05:26 | "Auto-update" cron runs alpha-engine pipeline | `0caa785db9a` | **9,824-line wholesale rewrite of active_picks.json — UEPS rows wiped** |
+| Current | active_picks.json read | n/a | **0 UEPS-tagged rows visible** |
+
+**Root cause:** PR #547's `sync_to_active_picks()` is *insert-only at the
+row level*, but other crons (alpha-engine-live, copy-trader-intelligence,
+etc.) write the entire `active_picks.json` from scratch using their own
+pick generators that don't include UEPS picks. Within ~4 hours of every
+UEPS sync, a competing cron overwrites the file and wipes the inserted
+rows. PR #547's fix was correct but architecturally wrong — it papered
+over the race condition rather than eliminating it.
+
+### B28 — Resolution: register `ueps_picks.json` directly in `JSON_PICK_SOURCES`
+
+Same pattern as PR #544 (TradingAgents → `tradingagents_picks.json`)
+and PR #546 (Skyrocket → `skyrocket_picks.json`). Every producer owns
+its own JSON file. UEPS should too.
+
+**Files (proposed, ~10-line PR):**
+- `audit_trail/dashboard_generator.py`: append `("ueps", "audit_dashboard/data/ueps_picks.json", None)` to JSON_PICK_SOURCES; update `_extract_picks()` to recognize the `long_picks` key.
+- `tools/run_ueps_pickers.py`: deprecate `sync_to_active_picks()` (leave running for now, harmless when overwritten).
+- `.github/workflows/ueps-pick-runner.yml`: drop `alpha_engine/data/active_picks.json` from the `git add` line.
+
+**Risk:** LOW. Pure additive registration. UEPS sidecar tab on /audit
+keeps working since it reads the same file.
+
+**Tests:** new `tests/test_ueps_dashboard_wireup.py` pinning the
+JSON_PICK_SOURCES entry + verifying `_extract_picks` returns 30 long
+picks; update `tests/test_ueps_active_sync_workflow.py` with deprecation
+note.
+
+**Prereqs:** None. Independent fix. Status: 🟢 ready.
+
+## 6.8. Empirical /audit performance review (2026-05-01 ~05:30 UTC)
+
+### Latest closed pick per asset class
+
+| Class | Latest close (UTC) | Symbol | Strategy | PnL |
+|---|---|---|---|---:|
+| CRYPTO | 2026-05-01 01:33 | DOGE-USD | unknown | +3.0% |
+| EQUITY | 2026-04-30 17:40 | GOOGL | mtf-align-scout | +4.0% |
+| FOREX | 2026-05-01 00:45 | USDMXN=X | unknown | −0.6% |
+| COMMODITY | 2026-04-30 22:33 | CT=F | futures_momentum | −0.03% |
+| ETF | 2026-04-29 16:36 | IWM | intermarket-flow-scout | −1.7% |
+| BOND | 2026-04-02 01:29 | TLT | quick_engine | −0.0% |
+| FUTURES | 2026-04-23 22:26 | NKD=F | futures_momentum | +0.0004% |
+
+### Recent 50 closed per class — paper vs after-cost net
+
+| Class | n | WR | Paper | Cost | Net | Verdict |
+|---|---:|---:|---:|---:|---:|---|
+| CRYPTO | 50 | 40.0% | −8.96% | 15% | **−23.96%** | ❌ |
+| EQUITY | 50 | 36.7% | −21.08% | 5% | **−26.08%** | ❌ |
+| ETF | 50 | 38.8% | −31.67% | 5% | **−36.67%** | ❌ |
+| FOREX | 50 | 29.3% | +0.06% | 4% | **−3.94%** | ❌ |
+| COMMODITY | 50 | 36.0% | +10.44% | 7.5% | **+2.94%** | ✅ |
+| BOND | 20 | 55.6% | +3.41% | 1.6% | **+1.81%** | ✅ |
+
+### Signs of improvement (verified ✓)
+- EQUITY × POSITION lane no longer empty (PEP + LLY — PR #545 works).
+- Concept taxonomy firing on all 21 active picks (PR #548 works).
+- COMMODITY metals-only edge holding +2.94% after costs (PR #535).
+
+### Signs of regression (verified ✗)
+- CRYPTO/EQUITY/ETF/FOREX all bleeding 24–37% net over recent 50 trades.
+- Active book down to 21 picks (capacity reduction).
+- No special-concept producers active (skyrocket cron pending; TA picks vanished — likely B24/B25 at play).
+- UEPS sync race (B28 above).
+
+### Million-dollar question for the recent window
+**No** equal-weight across all active picks (~25% loss in 4 of 6 classes after costs). **Yes** in COMMODITY (small) and BOND (tiny n). The `st_fear_greed_contrarian` LONG CRYPTO + `rs-breakout-scout` LONG EQUITY hand-picked subset (per the prior audit) remains the only plausibly profitable cherry-pick.
+
 ## 7. When to stop
 
 The loop completes when:
