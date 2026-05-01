@@ -169,10 +169,10 @@ deltas before writing code.
 |------:|---|---|---|---|---|
 | 1 | V1 | UEPS picks reach active_picks | n/a | merge of #547 ✓ | ⏳ pending next 4h cron |
 | 2 | V2 | Equity reclassify to POSITION | n/a | dashboard rebuild | ⏳ pending next hourly cron |
-| 3 | V3 | TradingAgents dry-run dormant | n/a | merge of #544 ✓ | ⏳ pending |
-| 4 | V4 | Penny skyrocket cron wired | n/a | merge of #546 ✓ | ⏳ pending |
-| 5 | V5 | PEAD cache persists | n/a | merge of #545 ✓ + 2 cron cycles | ⏳ pending ≥4h |
-| 6 | V6 | Concept taxonomy 100% coverage | n/a | merge of #548 ✓ | ⏳ pending next dashboard rebuild |
+| 3 | V3 | TradingAgents dry-run dormant | n/a | merge of #544 ✓ | ✅ PASS 2026-05-01 02:24 UTC: `--dry-run` prints "TRADINGAGENTS_EMITTER_ENABLED: OFF" + zero file writes |
+| 4 | V4 | Penny skyrocket cron wired | n/a | merge of #546 ✓ | ✅ PASS 2026-05-01 02:24 UTC: `penny-skyrocket-runner.yml` schedule `48 14 * * 1-5`, not disabled |
+| 5 | V5 | PEAD cache persists | n/a | merge of #545 ✓ + 2 cron cycles | ⏳ pending ≥4h — `data/earnings/` has .gitkeep only; forward-scan commit 0f7d2342 touched path but no earnings JSON yet |
+| 6 | V6 | Concept taxonomy 100% coverage | n/a | merge of #548 ✓ | ✅ PASS 2026-05-01 02:24 UTC: 21/21 active picks in dashboard_data.json carry `concept_family` (100%) |
 | 7 | V7 | BOND credit-spread emits | n/a | merge of #545 ✓ + next bond-agent cron | ⏳ pending |
 | 8 | B1 | LONG-TERM TF dropdown alias | LOW | none | 🟢 ready |
 | 9 | B2 | Asset-Class × TF grid panel | LOW | none | 🟢 ready |
