@@ -167,13 +167,13 @@ deltas before writing code.
 
 | Order | ID | Title | Risk | Prereqs (must be ✅) | Status |
 |------:|---|---|---|---|---|
-| 1 | V1 | UEPS picks reach active_picks | n/a | merge of #547 ✓ | ⏳ pending next 4h cron |
+| 1 | V1 | UEPS picks reach active_picks | n/a | merge of #547 ✓ | ❌ FAIL — B28 race: alpha-engine cron overwrites file; B28 PR in flight |
 | 2 | V2 | Equity reclassify to POSITION | n/a | dashboard rebuild | ⏳ pending next hourly cron |
-| 3 | V3 | TradingAgents dry-run dormant | n/a | merge of #544 ✓ | ⏳ pending |
-| 4 | V4 | Penny skyrocket cron wired | n/a | merge of #546 ✓ | ⏳ pending |
-| 5 | V5 | PEAD cache persists | n/a | merge of #545 ✓ + 2 cron cycles | ⏳ pending ≥4h |
-| 6 | V6 | Concept taxonomy 100% coverage | n/a | merge of #548 ✓ | ⏳ pending next dashboard rebuild |
-| 7 | V7 | BOND credit-spread emits | n/a | merge of #545 ✓ + next bond-agent cron | ⏳ pending |
+| 3 | V3 | TradingAgents dry-run dormant | n/a | merge of #544 ✓ | ✅ PASS 2026-05-01 |
+| 4 | V4 | Penny skyrocket cron wired | n/a | merge of #546 ✓ | ✅ PASS 2026-05-01 |
+| 5 | V5 | PEAD cache persists | n/a | merge of #545 ✓ + 2 cron cycles | ✅ PASS 2026-05-01 (auto-commit b269a095 touches data/earnings) |
+| 6 | V6 | Concept taxonomy 100% coverage | n/a | merge of #548 ✓ | ✅ PASS 2026-05-01 (30/30 = 100%) |
+| 7 | V7 | BOND credit-spread emits | n/a | merge of #545 ✓ + next bond-agent cron | 📋 DIAGNOSTIC — bond_picks.json empty; no signal yet; not a fail per spec |
 | 8 | B1 | LONG-TERM TF dropdown alias | LOW | none | 🟢 ready |
 | 9 | B2 | Asset-Class × TF grid panel | LOW | none | 🟢 ready |
 | 10 | B3 | Freshness empty_lanes ext | LOW | B2 in flight | 🟢 ready (after B2 starts) |
@@ -844,6 +844,7 @@ items.
 
 | Order | ID | Title | Risk | Prereqs | Status |
 |------:|---|---|---|---|---|
+| **7.5** | **B28** | **UEPS race-fix: register ueps_picks.json in JSON_PICK_SOURCES** | LOW | none | 🔵 PR in flight (2026-05-01 loop) |
 | **8** | **B16** | **Forward-only edge audit + per-strategy capacity report (daily honest readout)** | LOW | B12 ✓ | 🔵 PRs #552/#554 open — awaiting human merge |
 | **9** | **B17** | **HC button audit + after-cost gating** | MED | B16 ✓ | ⏳ blocked on B16 merge |
 | 10 | B1 | LONG-TERM TF dropdown alias | LOW | none | 🔵 PR #556 open — awaiting human merge |

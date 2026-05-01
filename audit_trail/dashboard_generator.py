@@ -3913,6 +3913,19 @@ JSON_PICK_SOURCES.append((
     None,  # closed-pick outcomes settle via universal resolver
 ))
 
+# UEPS (Undervalued Equity Picks Scanner) — permanent own-file registration.
+# Previously UEPS rows were insert-synced into alpha_engine/data/active_picks.json
+# via sync_to_active_picks(); a competing alpha-engine-live cron overwrote that
+# file every 4h, wiping the inserts (race condition documented in §6.7 of
+# reports/REMAINING_ACTION_ITEMS_2026_04_30.md, fixed 2026-05-01).
+# Schema: { long_picks: [...], swing_picks: [...], short_picks: [...], ... }
+# _extract_picks() recognises "long_picks" (added 2026-05-01).
+JSON_PICK_SOURCES.append((
+    "ueps",
+    "audit_dashboard/data/ueps_picks.json",
+    None,  # closed-pick outcomes settle via universal resolver
+))
+
 PORTFOLIO_SOURCES = [
     ("paper_trading", "paper_trading/data/portfolios.json"),
     ("kimi_algorithms", "KIMI_RISEOFTHECLAW/data/portfolio_state.json"),
@@ -6777,6 +6790,13 @@ def _extract_picks(data):
             # strategy leaderboard never saw goldmine, fwd_trades stayed 0,
             # and goldmine picks could never satisfy hc_filter Gate 4.
             "trades",
+            # 2026-05-01: UEPS (ueps_picks.json) stores picks under long_picks /
+            # swing_picks / short_picks. long_picks is the primary active key.
+            # Function returns first non-empty match, so long_picks takes
+            # precedence when populated. B28 race-condition fix.
+            "long_picks",
+            "swing_picks",
+            "short_picks",
         ):
             if key in data and isinstance(data[key], list) and data[key]:
                 picks = data[key]
