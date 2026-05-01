@@ -3,31 +3,33 @@
 Liquidity / Slippage Stress Test (B14)
 =======================================
 Offline analysis tool: simulates realistic + stressed slippage on
-CRYPTO sidecar picks to measure true profitability before any live flip.
+CRYPTO (and other class) closed picks to measure true profitability
+before any live-capital flip.
 
 Addresses the gap noted in reports/REMAINING_ACTION_ITEMS_2026_04_30.md §B14:
   "Currently zero slippage realism in the backtest."
 
 Usage:
-  python tools/slippage_stress_test.py                 # CRYPTO, markdown report
+  python tools/slippage_stress_test.py                 # CRYPTO, stdout
   python tools/slippage_stress_test.py --asset-class EQUITY
-  python tools/slippage_stress_test.py --json          # raw JSON output
-  python tools/slippage_stress_test.py --output-dir reports/
+  python tools/slippage_stress_test.py --save          # write to reports/
+  python tools/slippage_stress_test.py --json          # raw JSON
+  python tools/slippage_stress_test.py --all-classes   # run all classes
 
-Methodology:
-  1. Load closed picks from audit_dashboard/data/dashboard_data.json.
-  2. Apply class-specific base round-trip cost from tools/data/transaction_costs.json.
-  3. Stress-test with STRESS_MULTIPLIER × base cost to simulate thin-market
-     fills during 2× average-volume spike days.
-  4. Report per-strategy: paper WR/PF/ΣPnL → base-cost → stress.
-  5. Flag strategies that flip negative under stress (candidate kill list).
+Data sources (tried in order until one is found):
+  1. audit_trail/data/universal_resolved_picks.json  (flat list, ~1 MB)
+  2. alpha_engine/data/closed_picks.json             (flat list, small)
+  3. audit_dashboard/data/dashboard_data.json        (picks.closed key, ~8 MB)
+
+Schema note: pnl_pct values are in PERCENT UNITS (e.g. -2.0 means -2%,
+5.55 means +5.55%).  Cost is converted from basis-points to percent:
+  30 bp = 30 / 100 = 0.30 percent.
 """
 
 from __future__ import annotations
 
 import argparse
 import json
-import os
 import sys
 from collections import defaultdict
 from datetime import datetime, timezone
@@ -38,13 +40,18 @@ from typing import Optional
 # Paths
 # ---------------------------------------------------------------------------
 _REPO_ROOT = Path(__file__).resolve().parent.parent
-_DASHBOARD_DATA = _REPO_ROOT / "audit_dashboard" / "data" / "dashboard_data.json"
 _COSTS_FILE = Path(__file__).resolve().parent / "data" / "transaction_costs.json"
+
+_DATA_SOURCES = [
+    _REPO_ROOT / "audit_trail" / "data" / "universal_resolved_picks.json",
+    _REPO_ROOT / "alpha_engine" / "data" / "closed_picks.json",
+    _REPO_ROOT / "audit_dashboard" / "data" / "dashboard_data.json",
+]
 
 # ---------------------------------------------------------------------------
 # Cost defaults (overridden by transaction_costs.json if present)
 # ---------------------------------------------------------------------------
-_DEFAULT_COSTS_BPS = {
+_DEFAULT_COSTS_BPS: dict[str, int] = {
     "CRYPTO": 30,
     "EQUITY": 10,
     "FOREX": 8,
@@ -54,7 +61,8 @@ _DEFAULT_COSTS_BPS = {
     "FUTURES": 8,
 }
 
-STRESS_MULTIPLIER = 2.0  # 2x volume-spike scenario
+# 2x volume-spike scenario (can be overridden via --stress-multiplier)
+DEFAULT_STRESS_MULTIPLIER = 2.0
 
 
 # ---------------------------------------------------------------------------
@@ -75,48 +83,112 @@ def _load_costs() -> dict[str, int]:
 # ---------------------------------------------------------------------------
 # Data loading
 # ---------------------------------------------------------------------------
+def _picks_from_file(path: Path, asset_class: Optional[str]) -> list[dict]:
+    """Load closed picks from one data file, normalising schema differences."""
+    with open(path) as f:
+        raw = json.load(f)
+
+    # Accept: flat list, {picks:[...]}, {picks:{closed:[...]}}
+    if isinstance(raw, list):
+        picks = raw
+    elif isinstance(raw, dict):
+        if "picks" in raw:
+            sub = raw["picks"]
+            if isinstance(sub, list):
+                picks = sub
+            elif isinstance(sub, dict):
+                picks = sub.get("closed", [])
+            else:
+                picks = []
+        else:
+            picks = []
+    else:
+        picks = []
+
+    # Filter to closed status
+    picks = [
+        p for p in picks
+        if str(p.get("status", "")).upper() in {"CLOSED", "TP_HIT", "SL_HIT",
+                                                  "TIME_EXPIRED", "EXPIRED"}
+        or "pnl_pct" in p and p["pnl_pct"] is not None
+    ]
+
+    if asset_class:
+        ac_upper = asset_class.upper()
+        picks = [
+            p for p in picks
+            if (
+                p.get("asset_class", "").upper() == ac_upper
+                or p.get("category", "").upper() == ac_upper
+                or (ac_upper == "CRYPTO" and p.get("category", "").lower() == "crypto")
+            )
+        ]
+    return picks
+
+
 def load_closed_picks(
     asset_class: Optional[str] = None,
-    data_path: Optional[Path] = None,
-) -> list[dict]:
-    """Load closed picks from dashboard_data.json."""
-    path = data_path or _DASHBOARD_DATA
-    if not path.exists():
-        raise FileNotFoundError(f"dashboard_data.json not found at {path}")
-    with open(path) as f:
-        data = json.load(f)
-    closed = data.get("picks", {}).get("closed", [])
-    if asset_class:
-        closed = [
-            p for p in closed
-            if p.get("asset_class", "").upper() == asset_class.upper()
-        ]
-    return closed
+    data_paths: Optional[list[Path]] = None,
+) -> tuple[list[dict], str]:
+    """
+    Load closed picks, trying data sources in order.
+
+    Returns
+    -------
+    (picks, source_path_used)
+    """
+    sources = data_paths or _DATA_SOURCES
+    for path in sources:
+        if not path.exists():
+            continue
+        try:
+            picks = _picks_from_file(path, asset_class)
+            return picks, str(path)
+        except Exception:
+            continue
+    raise FileNotFoundError(
+        "No closed-pick data file found. Tried:\n"
+        + "\n".join(f"  {p}" for p in sources)
+    )
 
 
 # ---------------------------------------------------------------------------
-# Cost application
+# Cost application  (pnl_pct is in PERCENT units: 5.0 = 5%)
 # ---------------------------------------------------------------------------
 def apply_cost(pnl_pct: float, cost_bps: float) -> float:
-    """Subtract round-trip transaction cost from a raw PnL percentage."""
-    return pnl_pct - (cost_bps / 10_000.0)
+    """
+    Subtract round-trip transaction cost from a raw PnL percentage.
+
+    Both values are in percent units:
+      pnl_pct = 5.0  -> 5%
+      cost_bps = 30  -> 30bp = 0.30%
+      result   = 4.70%
+    """
+    return pnl_pct - (cost_bps / 100.0)  # 1 bp = 0.01%
 
 
 # ---------------------------------------------------------------------------
 # Aggregation
 # ---------------------------------------------------------------------------
-def compute_strategy_stats(picks: list[dict], cost_bps: float) -> dict[str, dict]:
+def compute_strategy_stats(
+    picks: list[dict],
+    cost_bps: float,
+    min_n: int = 0,
+) -> dict[str, dict]:
     """
     Aggregate picks per strategy, computing paper + after-cost metrics.
+
+    pnl_pct values are expected in PERCENT units (e.g. -2.0 = -2%).
 
     Parameters
     ----------
     picks     : list of closed pick dicts
     cost_bps  : round-trip cost in basis points
+    min_n     : skip strategies with fewer than this many picks
 
     Returns
     -------
-    dict keyed by strategy name, each value containing:
+    dict keyed by strategy name; each value contains:
         n, paper_wr, paper_sum_pnl, paper_pf,
         after_cost_wr, after_cost_sum_pnl, after_cost_pf
     """
@@ -131,6 +203,8 @@ def compute_strategy_stats(picks: list[dict], cost_bps: float) -> dict[str, dict
     results: dict[str, dict] = {}
     for strat, pnl_list in buckets.items():
         n = len(pnl_list)
+        if n < min_n:
+            continue
         wins = sum(1 for p in pnl_list if p > 0)
         paper_wr = wins / n
         paper_sum = sum(pnl_list)
@@ -163,23 +237,27 @@ def compute_strategy_stats(picks: list[dict], cost_bps: float) -> dict[str, dict
 # ---------------------------------------------------------------------------
 def run_stress_test(
     asset_class: str = "CRYPTO",
-    data_path: Optional[Path] = None,
+    data_paths: Optional[list[Path]] = None,
     costs: Optional[dict[str, int]] = None,
+    stress_multiplier: float = DEFAULT_STRESS_MULTIPLIER,
+    min_n: int = 0,
 ) -> dict:
-    """Run base + 2x-stressed slippage analysis for one asset class."""
+    """Run base + stressed slippage analysis for one asset class."""
     if costs is None:
         costs = _load_costs()
-    picks = load_closed_picks(asset_class, data_path)
-    base_bps = costs.get(asset_class, _DEFAULT_COSTS_BPS.get(asset_class, 30))
-    stress_bps = int(base_bps * STRESS_MULTIPLIER)
+    picks, source = load_closed_picks(asset_class, data_paths)
+    base_bps = costs.get(asset_class.upper(), _DEFAULT_COSTS_BPS.get(asset_class.upper(), 30))
+    stress_bps = int(base_bps * stress_multiplier)
 
     return {
         "asset_class": asset_class,
         "n_picks": len(picks),
+        "source_file": source,
         "base_bps": base_bps,
         "stress_bps": stress_bps,
-        "base_stats": compute_strategy_stats(picks, base_bps),
-        "stress_stats": compute_strategy_stats(picks, stress_bps),
+        "stress_multiplier": stress_multiplier,
+        "base_stats": compute_strategy_stats(picks, base_bps, min_n),
+        "stress_stats": compute_strategy_stats(picks, stress_bps, min_n),
     }
 
 
@@ -187,72 +265,86 @@ def run_stress_test(
 # Report formatting
 # ---------------------------------------------------------------------------
 def format_markdown_report(results: dict) -> str:
-    """Render stress-test results as a human-readable markdown table."""
+    """Render stress-test results as human-readable markdown."""
     now = datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M UTC")
     ac = results["asset_class"]
-
-    header = [
-        f"# Slippage Stress Test — {ac} ({now})",
-        "",
-        f"**Asset class:** {ac}  ",
-        f"**Closed picks analysed:** {results['n_picks']}  ",
-        f"**Base cost:** {results['base_bps']}bp round-trip  ",
-        f"**Stress cost (2× vol-spike):** {results['stress_bps']}bp round-trip  ",
-        "",
-        "## Per-Strategy Results",
-        "",
-        "| Strategy | n | Paper WR | Paper PF | Paper ΣPnL"
-        " | Base WR | Base ΣPnL | Stress WR | Stress ΣPnL | Survives? |",
-        "|---|---:|---:|---:|---:|---:|---:|---:|---:|---|",
-    ]
+    n = results["n_picks"]
 
     base = results["base_stats"]
     stress = results["stress_stats"]
-    rows = []
-    for strat in sorted(base.keys(), key=lambda s: base[s]["paper_sum_pnl"], reverse=True):
+    stress_survivors = [s for s, d in stress.items() if d.get("after_cost_sum_pnl", -999) > 0]
+
+    lines = [
+        f"# Slippage Stress Test — {ac} ({now})",
+        "",
+        f"**Asset class:** {ac}  ",
+        f"**Closed picks analysed:** {n}  ",
+        f"**Data source:** `{results.get('source_file', 'unknown')}`  ",
+        f"**Base cost:** {results['base_bps']}bp round-trip "
+        f"(= {results['base_bps'] / 100:.2f}% of notional)  ",
+        f"**Stress cost ({results['stress_multiplier']:.0f}× vol-spike):** "
+        f"{results['stress_bps']}bp  ",
+        "",
+    ]
+
+    if len(stress_survivors) == 0 and len(base) > 0:
+        lines += [
+            "> ⚠️ **DANGER: Zero strategies survive 2× volume-spike slippage.**",
+            "> Do **NOT** flip CRYPTO sidecars to live capital until WR improves.",
+            "",
+        ]
+
+    lines += [
+        "## Per-Strategy Results",
+        "",
+        "| Strategy | n | Paper WR | Paper ΣPnL% | Base WR | Base ΣPnL% "
+        "| Stress WR | Stress ΣPnL% | Survives? |",
+        "|---|---:|---:|---:|---:|---:|---:|---:|---|",
+    ]
+
+    for strat in sorted(base.keys(), key=lambda s: stress.get(s, {}).get("after_cost_sum_pnl", -999), reverse=True):
         b = base[strat]
         s = stress.get(strat, {})
         survives = "✅" if s.get("after_cost_sum_pnl", -999) > 0 else "❌"
         pf_str = f"{b['paper_pf']:.2f}" if b["paper_pf"] != float("inf") else "∞"
-        rows.append(
+        lines.append(
             f"| {strat} | {b['n']} "
-            f"| {b['paper_wr']:.0%} | {pf_str} | {b['paper_sum_pnl']:+.2%} "
-            f"| {b['after_cost_wr']:.0%} | {b['after_cost_sum_pnl']:+.2%} "
+            f"| {b['paper_wr']:.0%} "
+            f"| {b['paper_sum_pnl']:+.1f}% "
+            f"| {b['after_cost_wr']:.0%} "
+            f"| {b['after_cost_sum_pnl']:+.1f}% "
             f"| {s.get('after_cost_wr', 0):.0%} "
-            f"| {s.get('after_cost_sum_pnl', 0):+.2%} "
+            f"| {s.get('after_cost_sum_pnl', 0):+.1f}% "
             f"| {survives} |"
         )
 
-    stress_survivors = [s for s, d in stress.items() if d.get("after_cost_sum_pnl", -999) > 0]
-    summary = [
+    lines += [
         "",
         "## Summary",
         "",
-        f"- **Strategies surviving 2× stress:** {len(stress_survivors)}/{len(base)}",
+        f"- **Strategies analysed:** {len(base)}",
+        f"- **Surviving base cost:** {sum(1 for d in base.values() if d['after_cost_sum_pnl'] > 0)}/{len(base)}",
+        f"- **Surviving 2× stress:** {len(stress_survivors)}/{len(base)}",
     ]
     if stress_survivors:
-        summary.append(f"- **Survivors:** {', '.join(sorted(stress_survivors))}")
-    else:
-        summary.append(
-            "- ⚠ **No strategies survive 2× volume-spike slippage.** "
-            "Do NOT flip CRYPTO sidecars to live until WR improves."
-        )
+        lines.append(f"- **Stress survivors:** {', '.join(sorted(stress_survivors))}")
 
-    methodology = [
+    lines += [
         "",
         "## Methodology",
         "",
-        "- Base cost: round-trip spread + commission (class-specific bps from "
-        "`tools/data/transaction_costs.json`).",
-        "- Stress test: 2× base cost — simulates wide bid-ask spreads on "
-        "high-volatility / thin-market days.",
-        "- A strategy 'survives stress' if after-cost ΣPnL > 0 under the 2× scenario.",
-        "- Profit Factor = gross_win / gross_loss computed on after-cost PnL list.",
+        "- **pnl_pct units:** percent (e.g. `-2.0` = -2%, `5.55` = +5.55%).",
+        "- **Cost conversion:** 1 bp = 0.01%, so 30bp = 0.30% per round-trip.",
+        "- **Stress test:** multiply base cost by the stress multiplier "
+        "(default 2×) to simulate wide spreads on high-volatility days.",
+        "- **Profit Factor:** gross_win / gross_loss on after-cost PnL list.",
+        "- **Survives:** after-cost ΣPnL > 0 under the stress scenario.",
+        "- **Config:** `tools/data/transaction_costs.json` (tunable per class).",
         "",
         "*Generated by `tools/slippage_stress_test.py`*",
     ]
 
-    return "\n".join(header + rows + summary + methodology)
+    return "\n".join(lines)
 
 
 # ---------------------------------------------------------------------------
@@ -260,7 +352,7 @@ def format_markdown_report(results: dict) -> str:
 # ---------------------------------------------------------------------------
 def main(argv: Optional[list[str]] = None) -> None:
     parser = argparse.ArgumentParser(
-        description="Offline slippage stress test for pick classes (B14)"
+        description="Offline slippage stress test for asset-class pick pools (B14)"
     )
     parser.add_argument(
         "--asset-class",
@@ -269,30 +361,63 @@ def main(argv: Optional[list[str]] = None) -> None:
         help="Asset class to analyse (default: CRYPTO)",
     )
     parser.add_argument(
+        "--all-classes",
+        action="store_true",
+        help="Run all asset classes and print a combined report",
+    )
+    parser.add_argument(
+        "--stress-multiplier",
+        type=float,
+        default=DEFAULT_STRESS_MULTIPLIER,
+        help=f"Cost multiplier for stress scenario (default: {DEFAULT_STRESS_MULTIPLIER})",
+    )
+    parser.add_argument(
+        "--min-n",
+        type=int,
+        default=0,
+        help="Minimum closed picks per strategy to include (default: 0)",
+    )
+    parser.add_argument(
+        "--save",
+        action="store_true",
+        help="Write markdown report to reports/slippage_stress_<class>_<date>.md",
+    )
+    parser.add_argument(
         "--output-dir",
         default="reports",
-        help="Directory for markdown report (default: reports/)",
+        help="Directory for --save output (default: reports/)",
     )
     parser.add_argument(
         "--json",
         action="store_true",
-        help="Print raw JSON to stdout instead of writing markdown",
+        help="Print raw JSON to stdout instead of markdown",
     )
     args = parser.parse_args(argv)
 
-    results = run_stress_test(args.asset_class)
+    classes = list(_DEFAULT_COSTS_BPS.keys()) if args.all_classes else [args.asset_class]
 
-    if args.json:
-        print(json.dumps(results, indent=2, default=str))
-        return
-
-    report = format_markdown_report(results)
-    out_dir = Path(args.output_dir)
-    out_dir.mkdir(parents=True, exist_ok=True)
-    date_str = datetime.now(timezone.utc).strftime("%Y_%m_%d")
-    out_path = out_dir / f"slippage_stress_{args.asset_class.lower()}_{date_str}.md"
-    out_path.write_text(report, encoding="utf-8")
-    print(f"Report written to {out_path}")
+    for ac in classes:
+        results = run_stress_test(
+            ac,
+            stress_multiplier=args.stress_multiplier,
+            min_n=args.min_n,
+        )
+        if args.json:
+            print(json.dumps(results, indent=2, default=str))
+        else:
+            report = format_markdown_report(results)
+            if args.save:
+                from pathlib import Path as _P
+                out_dir = _P(args.output_dir)
+                out_dir.mkdir(parents=True, exist_ok=True)
+                date_str = datetime.now(timezone.utc).strftime("%Y_%m_%d")
+                out_path = out_dir / f"slippage_stress_{ac.lower()}_{date_str}.md"
+                out_path.write_text(report, encoding="utf-8")
+                print(f"[{ac}] Report written to {out_path}")
+            else:
+                print(report)
+                if len(classes) > 1:
+                    print("\n" + "=" * 80 + "\n")
 
 
 if __name__ == "__main__":
