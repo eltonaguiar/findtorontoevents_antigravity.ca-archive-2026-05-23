@@ -1,60 +1,70 @@
 {
-  "checked_at": "2026-05-01T07:39:02.210307+00:00",
+  "checked_at": "2026-05-01T08:25:46+00:00",
   "edge_picks_found": [],
-  "edge_picks_notes": {
-    "tier_a_fear_greed": "No fear_greed strategy picks in active list",
-    "tier_b1_claude_gainer_st": "No source_system=claude_gainer_st LONG picks (3 super_signals via claude_gainer_st excluded: confidence>=0.99)",
-    "tier_b2_dna_winner": "No dna_winner SHORT picks found",
-    "excluded_high_confidence": [
-      "DOTUSDT(0.99)",
-      "NEARUSDT(0.99)",
-      "ATOMUSDT(0.99)",
-      "LTCUSDT(0.99)",
-      "AVAXUSDT(0.99)",
-      "ALGOUSDT(0.914)",
-      "FILUSDT(0.99)",
-      "BTCUSDT(0.936)"
-    ],
-    "excluded_battleground": [
-      "ETHUSDT",
-      "XRPUSDT"
-    ]
-  },
   "data_freshness": {
-    "copy_trader_intel/data/okx_picks.json": {
-      "last_modified": "2026-05-01T07:38:08Z",
+    "okx_picks.json": {
+      "path": "copy_trader_intel/data/okx_picks.json",
+      "last_modified": "2026-05-01T08:25:20+00:00",
+      "age_seconds": 26,
       "stale": false
     },
-    "copy_trader_intel/data/bybit_picks.json": {
-      "last_modified": "2026-05-01T07:38:08Z",
+    "bybit_picks.json": {
+      "path": "copy_trader_intel/data/bybit_picks.json",
+      "last_modified": "2026-05-01T08:25:20+00:00",
+      "age_seconds": 26,
       "stale": false
     },
-    "copy_trader_intel/data/bitget_picks.json": {
-      "last_modified": "2026-04-25T06:31:32Z",
-      "stale": true,
-      "age_note": "~6 days old"
+    "bitget_picks.json": {
+      "path": "copy_trader_intel/data/bitget_picks.json",
+      "last_modified": "2026-04-25T06:31:32+00:00",
+      "age_seconds": 525254,
+      "stale": true
     },
-    "copy_trader_intel/data/polymarket_picks.json": {
-      "last_modified": "2026-05-01T07:38:08Z",
+    "polymarket_picks.json": {
+      "path": "copy_trader_intel/data/polymarket_picks.json",
+      "last_modified": "2026-05-01T08:25:20+00:00",
+      "age_seconds": 26,
       "stale": false
     },
-    "copy_trader_intel/data/highscore_active_picks.json": {
-      "last_modified": "2026-05-01T07:38:08Z",
+    "highscore_active_picks.json": {
+      "path": "copy_trader_intel/data/highscore_active_picks.json",
+      "last_modified": "2026-05-01T08:25:20+00:00",
+      "age_seconds": 26,
       "stale": false
     },
-    "alpha_engine/data/polymarket_signals.json": {
-      "last_modified": "2026-05-01T07:38:07Z",
+    "polymarket_signals.json": {
+      "path": "alpha_engine/data/polymarket_signals.json",
+      "last_modified": "2026-05-01T08:25:20+00:00",
+      "age_seconds": 26,
       "stale": false
     },
-    "alpha_engine/data/kalshi_signals.json": {
-      "last_modified": "2026-05-01T07:38:07Z",
+    "kalshi_signals.json": {
+      "path": "alpha_engine/data/kalshi_signals.json",
+      "last_modified": "2026-05-01T08:25:20+00:00",
+      "age_seconds": 26,
       "stale": false
     },
-    "alpha_engine/data/prediction_market_whales.json": {
-      "last_modified": "2026-05-01T07:38:07Z",
+    "prediction_market_whales.json": {
+      "path": "alpha_engine/data/prediction_market_whales.json",
+      "last_modified": "2026-05-01T08:25:20+00:00",
+      "age_seconds": 26,
       "stale": false
     }
   },
   "recommendation": "WAIT",
-  "recommendation_reason": "No qualifying edge picks. bitget_picks.json stale 6 days. Active picks either wrong source/strategy, confidence>=0.90, or battleground-demoted."
+  "notes": {
+    "dashboard_generated_at": "2026-05-01T07:43:35+00:00",
+    "active_picks_scanned": 29,
+    "stale_files": [
+      "bitget_picks.json"
+    ],
+    "rejection_reasons": {
+      "XRPUSDT_battleground": "source=battleground (demoted, 35.7% WR)",
+      "BNBUSDT_aggregated": "source_system=aggregated_picks, not claude_gainer_st",
+      "LINKUSDT_ml_gatekeeper": "no fear_greed in strategy",
+      "DOTUSDT_super_signals": "confidence=0.99 >= 0.90 danger zone",
+      "tsmom_picks": "tsmom_strategy source (insufficient sample)",
+      "confidence_ge_90": "FILUSDT, SUIUSDT, ATOMUSDT, ARBUSDT, AVAXUSDT, DOTUSDT, SOLUSDT blocked"
+    }
+  }
 }
