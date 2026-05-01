@@ -1,18 +1,18 @@
 # 🎛️ Optimization Report
 
-**Generated:** 2026-05-01T18:44:22.471694
+**Generated:** 2026-05-01T20:31:57.290556
 
 ## 📊 Overall Accuracy
-- **Total Signals:** 229
-- **Accuracy:** 60.9%
+- **Total Signals:** 231
+- **Accuracy:** 62.2%
 - **Target:** 65.0%
 
 ## 📈 Accuracy by Asset Class
 
 ### Crypto
-- ⚠️ **BTC-USD**: 61.1% (21 signals)
+- ✅ **BTC-USD**: 66.7% (21 signals)
 - ✅ **ETH-USD**: 71.4% (34 signals)
-- ⚠️ **SOL-USD**: 55.6% (16 signals)
+- ⚠️ **SOL-USD**: 60.0% (17 signals)
 - ⚠️ **ADA-USD**: 63.6% (17 signals)
 - ✅ **DOT-USD**: 66.7% (21 signals)
 
@@ -23,12 +23,9 @@
 
 ## 🔧 Recent Tweaks
 
-**2026-05-01T18:44:21**
-- TIMEFRAME_OPTIMIZATION: BTC-USD
-  - Reason: Accuracy 61.1% below target, best at 4h
-  - Change: default → 4h
+**2026-05-01T20:31:55**
 - TIMEFRAME_OPTIMIZATION: SOL-USD
-  - Reason: Accuracy 55.6% below target, best at 48h
+  - Reason: Accuracy 60.0% below target, best at 48h
   - Change: default → 48h
 - TIMEFRAME_OPTIMIZATION: ADA-USD
   - Reason: Accuracy 63.6% below target, best at 4h
