@@ -3029,6 +3029,113 @@ def _enrich_picks_with_tv_edge(picks: list, registry: dict) -> None:
     log.info("TV edge enrichment: score boost on %d/%d picks", enriched, len(picks))
 
 
+# ── B17: After-cost fields + Wilson 95% lb on WR ──
+
+_TX_COSTS_PATH = ROOT / "tools" / "data" / "transaction_costs.json"
+_TX_COSTS_CACHE: dict | None = None
+_TX_COSTS_FALLBACK = {
+    "CRYPTO": 0.30, "EQUITY": 0.10, "FOREX": 0.08,
+    "COMMODITY": 0.15, "ETF": 0.10, "BOND": 0.05,
+    "FUTURES": 0.15,
+}
+
+
+def _load_tx_costs() -> dict:
+    global _TX_COSTS_CACHE
+    if _TX_COSTS_CACHE is not None:
+        return _TX_COSTS_CACHE
+    try:
+        raw = json.loads(_TX_COSTS_PATH.read_text(encoding="utf-8"))
+        _TX_COSTS_CACHE = {k: v["cost_pct"] for k, v in raw["costs"].items()}
+    except Exception:
+        _TX_COSTS_CACHE = dict(_TX_COSTS_FALLBACK)
+    return _TX_COSTS_CACHE
+
+
+def _wilson_lb_wr(fwd_wr_pct: float | None, fwd_trades: int | None) -> float | None:
+    """Return Wilson 95% lower bound on win rate (0..1 scale)."""
+    if fwd_wr_pct is None or fwd_trades is None or fwd_trades < 1:
+        return None
+    wins = round(float(fwd_wr_pct) / 100.0 * int(fwd_trades))
+    n = int(fwd_trades)
+    p = wins / n
+    z2 = 1.96 ** 2
+    denom = 1 + z2 / n
+    centre = (p + z2 / (2 * n)) / denom
+    spread = (1.96 * math.sqrt(p * (1 - p) / n + z2 / (4 * n * n))) / denom
+    return round(max(0.0, centre - spread), 4)
+
+
+def _enrich_picks_with_after_cost_fields(picks: list) -> None:
+    """Stamp each pick with after_cost_net_per_trade and wilson_lb_wr.
+
+    Both fields are additive/informational; they do NOT change active-gate
+    logic unless HC_AFTER_COST_GATE_ENABLED=1 is set in the environment
+    (14-day shadow run gating — see B17).
+    """
+    tx = _load_tx_costs()
+    for pick in picks:
+        ac = (str(pick.get("asset_class") or "UNKNOWN")).upper()
+        cost = tx.get(ac, tx.get("UNKNOWN", 0.20))
+        exp = pick.get("strat_fwd_expectancy")
+        pick["after_cost_net_per_trade"] = (
+            round(float(exp) - cost, 4) if exp is not None else None
+        )
+        pick["wilson_lb_wr"] = _wilson_lb_wr(
+            pick.get("strat_fwd_wr"), pick.get("strat_fwd_trades")
+        )
+
+
+def _build_honest_readout_summary(active: list, closed: list) -> dict:
+    """Aggregate per-class after-cost net from recent closed picks.
+
+    Used by template.html's 'Honest Readout' panel (B17).
+    Closed picks older than 30 days are excluded.
+    """
+    now = datetime.now(timezone.utc)
+    cutoff = now.timestamp() - 30 * 86400
+    tx = _load_tx_costs()
+    classes = ["CRYPTO", "EQUITY", "FOREX", "COMMODITY", "ETF", "BOND"]
+    result: dict = {}
+    for cls in classes:
+        pool = [
+            p for p in closed
+            if str(p.get("asset_class") or "").upper() == cls
+            and p.get("pnl_pct") is not None
+        ]
+        # Filter to last 30 days when closed_at is available
+        recent = []
+        for p in pool:
+            cat = p.get("closed_at") or p.get("exit_time") or ""
+            try:
+                if cat:
+                    ts = datetime.fromisoformat(cat.replace("Z", "+00:00")).timestamp()
+                    if ts >= cutoff:
+                        recent.append(p)
+                else:
+                    recent.append(p)  # no date — include by default
+            except (ValueError, TypeError):
+                recent.append(p)
+        if not recent:
+            result[cls] = None
+            continue
+        cost = tx.get(cls, 0.20)
+        paper_pnls = [float(p["pnl_pct"]) for p in recent]
+        n = len(paper_pnls)
+        wins = sum(1 for x in paper_pnls if x > 0)
+        paper_sum = sum(paper_pnls)
+        after_cost_sum = paper_sum - cost * n
+        result[cls] = {
+            "n": n,
+            "win_rate": round(wins / n * 100, 1) if n else None,
+            "paper_sum_pct": round(paper_sum, 2),
+            "cost_deducted_pct": round(cost * n, 2),
+            "after_cost_sum_pct": round(after_cost_sum, 2),
+            "verdict": "profitable" if after_cost_sum > 0 else "loss",
+        }
+    return result
+
+
 def _compute_data_freshness(active_picks_path: Path) -> dict:
     """Compute data freshness metadata for the payload."""
     now = datetime.now(timezone.utc)
@@ -13672,6 +13779,19 @@ def generate():
             }
     except Exception as e:
         log.warning("ML/TV edge enrichment failed (non-fatal): %s", e)
+
+    # ── B17: after-cost + Wilson lb enrichment ──
+    try:
+        all_picks_b17 = payload["picks"]["active"] + payload["picks"]["recent_closed"]
+        _enrich_picks_with_after_cost_fields(all_picks_b17)
+        payload.setdefault("summary", {})
+        payload["summary"]["honest_readout"] = _build_honest_readout_summary(
+            payload["picks"]["active"],
+            payload["picks"]["recent_closed"],
+        )
+        log.info("[B17] after-cost + wilson_lb stamped on %d picks", len(all_picks_b17))
+    except Exception as _e:
+        log.warning("[B17] after-cost enrichment failed (non-fatal): %s", _e)
 
     # Sanitize inf/-inf/nan to None — see _sanitize_for_json docstring.
     # Also patched at the final write (line ~13727), but applying here keeps

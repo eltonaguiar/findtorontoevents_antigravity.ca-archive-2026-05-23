@@ -7,6 +7,7 @@ by config/hc_gate_params.json — same as browser/Node getHcGateParams().
 from __future__ import annotations
 
 import json
+import os
 import re
 from copy import deepcopy
 from pathlib import Path
@@ -444,6 +445,61 @@ def filter_high_conviction_ordered(picks: List[Dict[str, Any]]) -> List[Dict[str
     out: List[Dict[str, Any]] = []
     for pick in picks:
         if passes_high_conviction_pick(pick, corr_registry=registry):
+            out.append(pick)
+            sym = str(pick.get("symbol") or "").upper()
+            direction = str(pick.get("direction") or pick.get("signal_type") or "LONG").upper()
+            if sym:
+                registry[sym] = direction
+    return out
+
+
+# ── B17: After-cost shadow gate (HC_AFTER_COST_GATE_ENABLED=1) ──
+# Default OFF. 14-day shadow run: compare HC pass set old vs new before flip.
+
+_HC_AFTER_COST_ENABLED: bool = os.getenv("HC_AFTER_COST_GATE_ENABLED", "0") == "1"
+
+# Wilson 95% lower bound floor for HC candidacy (class-agnostic initial threshold).
+# Operator can tune per class by updating config/hc_gate_params.json.
+_WILSON_LB_WR_FLOOR: float = 0.45  # 45% lower bound on WR
+
+
+def _after_cost_gate_passes(pick: Dict[str, Any]) -> bool:
+    """Additional gate applied when HC_AFTER_COST_GATE_ENABLED=1.
+
+    Requires:
+      - after_cost_net_per_trade > 0 (strategy earns after transaction costs)
+      - wilson_lb_wr >= _WILSON_LB_WR_FLOOR (WR is statistically credible)
+
+    Picks without these fields (e.g. strat_fwd_expectancy is None) are
+    allowed through to avoid silently filtering new strategies with no data.
+    """
+    ac_net = pick.get("after_cost_net_per_trade")
+    wlb = pick.get("wilson_lb_wr")
+    if ac_net is None and wlb is None:
+        return True  # no data — don't penalise
+    if ac_net is not None and float(ac_net) <= 0:
+        return False
+    if wlb is not None and float(wlb) < _WILSON_LB_WR_FLOOR:
+        return False
+    return True
+
+
+def passes_high_conviction_with_after_cost(
+    pick: Dict[str, Any], corr_registry: Optional[MutableMapping[str, str]] = None
+) -> bool:
+    """HC gate + optional after-cost shadow gate (when env flag set)."""
+    if not passes_high_conviction_pick(pick, corr_registry=corr_registry):
+        return False
+    if _HC_AFTER_COST_ENABLED and not _after_cost_gate_passes(pick):
+        return False
+    return True
+
+
+def filter_high_conviction_with_after_cost(picks: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
+    registry: Dict[str, str] = {}
+    out: List[Dict[str, Any]] = []
+    for pick in picks:
+        if passes_high_conviction_with_after_cost(pick, corr_registry=registry):
             out.append(pick)
             sym = str(pick.get("symbol") or "").upper()
             direction = str(pick.get("direction") or pick.get("signal_type") or "LONG").upper()

@@ -844,30 +844,28 @@ items.
 
 | Order | ID | Title | Risk | Prereqs | Status |
 |------:|---|---|---|---|---|
-| **8** | **B16** | **Forward-only edge audit + per-strategy capacity report (daily honest readout)** | LOW | B12 ✓ | 🔵 PRs #552/#554 open — awaiting human merge |
-| **9** | **B17** | **HC button audit + after-cost gating** | MED | B16 ✓ | ⏳ blocked on B16 merge |
-| 10 | B1 | LONG-TERM TF dropdown alias | LOW | none | 🔵 PR #556 open — awaiting human merge |
-| 11 | B2 | Asset-Class × TF grid panel | LOW | none | 🔵 PR #584 open — awaiting human merge (close #565 #568 #574) |
-| 12 | B11 | ETF source diversification | LOW | none | 🟢 ready |
-| 13 | B12 | Source-liveness watchdog | LOW | none | 🔵 PR #581 open — awaiting human merge (close #576) |
-| 14 | B14 | Liquidity / slippage stress test | LOW | none | 🟢 ready |
-| 15 | B15 | Cross-asset correlation monitor | LOW | none | 🟢 ready |
-| 16 | B3 | Freshness empty_lanes ext | LOW | B2 in flight | 🔵 PR #579 open — awaiting B2 (#584) merge first |
-| 17 | B4 | Cursor Phase 2 concept registry | MED | #548 ✓ | 🔵 PR #566 open — awaiting human merge |
-| 18 | B8 | Kill-switch leak verify | UNK | none | 🔵 PR #567 open — awaiting human merge |
-| 19 | B24 | TradingAgents placeholder fix | LOW | none | 🔵 PR #583 open — awaiting human merge |
-| 20 | B28 | UEPS JSON_PICK_SOURCES race fix | LOW | none | 🔵 PR #582 open — awaiting human merge (close #571 #572 #573 #577 #580) |
-| 21 | B9 | TradingAgents wire-in (shadow) | LOW | V1 ✓ | ⏳ blocked on V1 (V1 blocked on B28 #582 merge) |
+| **8** | **B16** | **Forward-only edge audit + per-strategy capacity report (daily honest readout)** | LOW | B12 ✓ | ✅ 2026-05-01 — MERGED #554 |
+| **9** | **B17** | **HC button audit + after-cost gating** | MED | B16 ✓ | 🔵 PR open — awaiting human merge (2026-05-01) |
+| 10 | B1 | LONG-TERM TF dropdown alias | LOW | none | ✅ MERGED #556 |
+| 11 | B2 | Asset-Class × TF grid panel | LOW | none | ✅ MERGED #584 |
+| 12 | B11 | ETF source diversification | LOW | none | ✅ MERGED #589 |
+| 13 | B12 | Source-liveness watchdog | LOW | none | ✅ MERGED #581 |
+| 14 | B14 | Liquidity / slippage stress test | LOW | none | ⚠ #586 CLOSED without merge — needs redo |
+| 15 | B15 | Cross-asset correlation monitor | LOW | none | ✅ MERGED #563 |
+| 16 | B3 | Freshness empty_lanes ext | LOW | B2 ✓ | ✅ MERGED #579 |
+| 17 | B4 | Cursor Phase 2 concept registry | MED | #548 ✓ | ✅ MERGED #566 |
+| 18 | B8 | Kill-switch leak verify | UNK | none | ✅ MERGED #567 |
+| 19 | B24 | TradingAgents placeholder fix | LOW | none | ✅ MERGED #583 |
+| 20 | B28 | UEPS JSON_PICK_SOURCES race fix | LOW | none | ✅ MERGED #582 |
+| 21 | B9 | TradingAgents wire-in (shadow) | LOW | V1 ✓ | ⏳ blocked on V1 (B28 ✓ merged; awaiting dashboard rebuild + cron to confirm V1) |
 | 22 | B10 | UEPS KPI panel | LOW | V1 ✓ + n≥10 closes | ⏳ blocked on accrual |
-| 23 | B7 | CFTC COT live-wire | MED | V7 ✓ | 🟢 ready (V7 ✅ non-fail 2026-05-01) |
-| 24 | B5 | Cursor Phase 3 scoring | HIGH | B4 ✓ + 48h soak | ⏳ blocked on B4 |
-| 25 | B6 | Cursor Phase 5 UI filters | LOW | B4 ✓ | ⏳ blocked on B4 |
-| 26 | B13 | Per-class HMM regime detection | HIGH | B12 ✓ + 7d soak | ⏳ blocked on B12 |
-| 27 | B11 | ETF source diversification | LOW | none | 🟢 ready |
-| 28 | B14 | Liquidity / slippage stress test | LOW | none | 🟢 ready |
-| 29 | B15 | Cross-asset correlation monitor | LOW | none | 🟢 ready |
-| 30 | B25 | TradingAgents identical-metrics bug | MED | B24 ✓ | ⏳ blocked on B24 |
-| 31 | B26 | TradingAgents end-to-end smoke test | LOW | B24 + B25 ✓ | ⏳ blocked on B24+B25 |
+| 23 | B7 | CFTC COT live-wire | MED | V7 ✓ | ⏳ needs investigation — cot_signals.json 46d stale + schema mismatch |
+| 24 | B5 | Cursor Phase 3 scoring | HIGH | B4 ✓ + 48h soak | ⏳ blocked on 48h soak (B4 merged 2026-05-01) |
+| 25 | B6 | Cursor Phase 5 UI filters | LOW | B4 ✓ | 🔵 PR #592 open — awaiting human merge |
+| 26 | B13 | Per-class HMM regime detection | HIGH | B12 ✓ + 7d soak | ⏳ blocked on 7d soak (B12 merged 2026-05-01) |
+| 27 | B25 | TradingAgents identical-metrics bug | MED | B24 ✓ | 🔵 PR #593 open — awaiting human merge |
+| 28 | B26 | TradingAgents end-to-end smoke test | LOW | B24 + B25 ✓ | ⏳ blocked on B25 |
+| 29 | B14-redo | Liquidity / slippage stress test | LOW | none | 🟢 ready (was closed without merge; needs redo) |
 
 The hourly loop now picks up B16 first. B16 produces the daily honest
 readout the operator wants and emits the per-pick fields B17 needs.

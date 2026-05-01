@@ -962,6 +962,53 @@ a:hover { text-decoration: underline; }
         })();
       </script>
 
+      <!-- B17: Honest Readout Panel — after-cost 30d net per class -->
+      <h4 style="color:#fbbf24;margin:0 0 8px" id="honest-readout-heading">Honest Readout: After-Cost (30d)</h4>
+      <div id="honest-readout-body" style="background:rgba(148,163,184,0.06);border:1px dashed rgba(148,163,184,0.3);border-radius:8px;padding:12px;margin-bottom:18px;font-size:12px;line-height:1.7;color:#94a3b8">
+        Loading after-cost summary&hellip;
+      </div>
+      <script>
+        (function () {
+          function renderHonestReadout() {
+            try {
+              var D = window.DASHBOARD_DATA;
+              var hr = D && D.summary && D.summary.honest_readout;
+              if (!hr) return;
+              var classes = ['CRYPTO','EQUITY','FOREX','COMMODITY','ETF','BOND'];
+              var rows = '';
+              classes.forEach(function(cls) {
+                var c = hr[cls];
+                if (!c) return;
+                var color = c.verdict === 'profitable' ? '#86efac' : '#f87171';
+                var sign = c.after_cost_sum_pct >= 0 ? '+' : '';
+                rows +=
+                  '<div style="display:flex;justify-content:space-between;padding:2px 0;border-bottom:1px solid rgba(148,163,184,0.1)">' +
+                  '<span style="color:#e2e8f0;font-weight:600;min-width:90px">' + cls + '</span>' +
+                  '<span style="color:#94a3b8">n=' + c.n + ' | WR ' + (c.win_rate != null ? c.win_rate.toFixed(1) : '--') + '% | paper ' +
+                    (c.paper_sum_pct >= 0 ? '+' : '') + c.paper_sum_pct.toFixed(1) + '% | cost &minus;' + c.cost_deducted_pct.toFixed(1) + '%</span>' +
+                  '<span style="color:' + color + ';font-weight:700;min-width:80px;text-align:right">' + sign + c.after_cost_sum_pct.toFixed(1) + '% net</span>' +
+                  '</div>';
+              });
+              if (!rows) return;
+              var body = document.getElementById('honest-readout-body');
+              if (!body) return;
+              body.style.background = 'rgba(99,102,241,0.05)';
+              body.style.borderColor = 'rgba(99,102,241,0.3)';
+              body.innerHTML =
+                '<div style="color:#a5b4fc;font-size:10px;margin-bottom:8px">Recent closed picks (up to 30d). Paper PnL minus class-specific round-trip transaction costs. Informational only. Source: <code>summary.honest_readout</code></div>' +
+                rows +
+                '<div style="color:#64748b;font-size:10px;margin-top:8px">Cost assumptions: CRYPTO 30bp &bull; EQUITY 10bp &bull; FOREX 8bp &bull; COMMODITY 15bp &bull; ETF 10bp &bull; BOND 5bp. Edit <code>tools/data/transaction_costs.json</code> to tune.</div>';
+            } catch (e) { /* non-fatal */ }
+          }
+          if (document.readyState === 'loading') {
+            document.addEventListener('DOMContentLoaded', renderHonestReadout);
+          } else {
+            renderHonestReadout();
+          }
+          window.addEventListener('dashboard-data-loaded', renderHonestReadout);
+        })();
+      </script>
+
       <h4 style="color:#fbbf24;margin:0 0 8px">What the Badges Mean</h4>
       <div style="font-size:12px;line-height:1.8;margin-bottom:18px">
         <span style="font-size:14px">&#x1F3C6;</span> <strong style="color:#86efac">Forward-proven</strong> &mdash; strategy verified in BOTH backtest AND forward testing. The real deal.<br>
