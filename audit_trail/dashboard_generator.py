@@ -3913,6 +3913,19 @@ JSON_PICK_SOURCES.append((
     None,  # closed-pick outcomes settle via universal resolver
 ))
 
+# UEPS (Universal Equity Picking System) direct feed (B28 2026-05-01).
+# Replaces the racy sync_to_active_picks() → active_picks.json path that
+# caused UEPS rows to be wiped within ~4h by competing crons (alpha-engine-
+# live.yml writes active_picks.json from scratch every hour).  Registering
+# here follows the same pattern as tradingagents and skyrocket_detector.
+# Schema: { long_picks: [...], swing_picks: [...], short_picks: [...] }
+# _extract_picks() handles the multi-list format (concatenates all three).
+JSON_PICK_SOURCES.append((
+    "ueps",
+    "audit_dashboard/data/ueps_picks.json",
+    None,  # closed-pick outcomes tracked via universal resolver by pick_type
+))
+
 PORTFOLIO_SOURCES = [
     ("paper_trading", "paper_trading/data/portfolios.json"),
     ("kimi_algorithms", "KIMI_RISEOFTHECLAW/data/portfolio_state.json"),
@@ -6754,6 +6767,37 @@ def _extract_picks(data):
     if isinstance(data, list):
         return data
     if isinstance(data, dict):
+        # UEPS format (B28 2026-05-01): ueps_picks.json splits picks into
+        # long_picks / swing_picks / short_picks sub-lists.  Concatenate all
+        # three so UEPS picks reach the main active-picks table without relying
+        # on the racy sync_to_active_picks() → active_picks.json path.
+        if "long_picks" in data:
+            parent_ts = (
+                data.get("generated_at")
+                or data.get("scan_time")
+                or data.get("timestamp")
+                or data.get("created_at")
+            )
+            combined: list = []
+            for sub_key in ("long_picks", "swing_picks", "short_picks"):
+                sub = data.get(sub_key)
+                if isinstance(sub, list):
+                    combined.extend(sub)
+            if parent_ts:
+                for p in combined:
+                    if not any(
+                        p.get(_k)
+                        for _k in (
+                            "timestamp",
+                            "generated_at",
+                            "entry_date",
+                            "entryDate",
+                            "detected_at",
+                            "created_at",
+                        )
+                    ):
+                        p["generated_at"] = parent_ts
+            return combined
         for key in (
             "consensus_picks",
             "activePicks",
