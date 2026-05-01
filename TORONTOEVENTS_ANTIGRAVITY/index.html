@@ -3667,6 +3667,13 @@
     
     console.log('[FILTERS] Shown:', shownCount, 'Hidden:', hiddenCount);
 
+    // When Next Month is active, refresh the date badges on visible cards
+    // so newly-rendered React cards also show the next-month date instead
+    // of the misleading current-month displayed date.
+    if (window.__nextMonthFilterActive__ && window.__renderNextMonthDateBadges__) {
+      try { window.__renderNextMonthDateBadges__(); } catch (_) {}
+    }
+
     // ── This Month override loop guard ─────────────────────────────────────
     // The override clicks "All Dates" + "Show Ongoing" to surface recurring
     // events whose first __RAW_EVENTS__ entry is months in the past. That
@@ -3987,6 +3994,116 @@
     btn.className = base + ' ' + (active ? on : off);
   }
 
+  // Next-month date badge.
+  //
+  // Bug context (2026-05-01 user report): Next Month chip kept recurring
+  // events visible because the in-page filter found a next-month occurrence
+  // in __RAW_EVENTS__, but the React grid renders the card with the SOONEST
+  // displayed date — which is in the current month for weekly recurrences.
+  // User saw "MAY 2" labels under "Next Month" → confusing.
+  //
+  // Fix: when Next Month is active, find each visible card's earliest
+  // next-month occurrence in __RAW_EVENTS__ and overlay a visible badge
+  // showing the actual next-month date (e.g. "JUN 5"). Non-invasive — just
+  // an absolutely-positioned overlay; doesn't mutate React's tree.
+  var _NM_MONTH_ABBRS = ['JAN','FEB','MAR','APR','MAY','JUN','JUL','AUG','SEP','OCT','NOV','DEC'];
+  function _renderNextMonthDateBadges() {
+    if (!window.__nextMonthFilterActive__) return;
+    var now = new Date();
+    var nextY = now.getFullYear();
+    var nextM = now.getMonth() + 1;
+    if (nextM > 11) { nextM = 0; nextY++; }
+    var prefix = nextY + '-' + String(nextM + 1).padStart(2, '0');
+    var monthAbbr = _NM_MONTH_ABBRS[nextM];
+    var lastDayNext = new Date(nextY, nextM + 1, 0).getDate();
+    var endStr = prefix + '-' + String(lastDayNext).padStart(2, '0');
+    var startStr = prefix + '-01';
+
+    var raw = window.__RAW_EVENTS__ || [];
+    var cards = document.querySelectorAll(
+      '[class*="glass-panel"]:not(.animate-pulse), ' +
+      '[class*="event-card"], [class*="EventCard"]'
+    );
+    for (var i = 0; i < cards.length; i++) {
+      var card = cards[i];
+      if (card.classList.contains('event-card-hidden')) continue;
+      var group = card.closest && card.closest('.group');
+      if (group && group.style.display === 'none') continue;
+      var titleEl = card.querySelector('h2, h3, [class*="title"], [class*="Title"]');
+      var cardTitle = ((titleEl && titleEl.textContent) || '').trim().toLowerCase();
+      if (cardTitle.length < 4) continue;
+      var snippet = cardTitle.substring(0, 20);
+
+      // Find the EARLIEST __RAW_EVENTS__ entry for this title that lands in
+      // next month. Scan all matches; pick the one with the smallest YYYY-MM-DD.
+      var earliest = null;
+      var card_eStart = null, card_eEnd = null;
+      for (var j = 0; j < raw.length; j++) {
+        var e = raw[j];
+        var et = ((e && e.title) || '').toLowerCase();
+        if (!et) continue;
+        var matches = et === cardTitle ||
+                      (cardTitle.length >= 8 && et.includes(snippet)) ||
+                      (et.length >= 8 && cardTitle.includes(et.substring(0, 20)));
+        if (!matches) continue;
+        var ed = String((e && e.date) || '').substring(0, 10);
+        if (ed.length >= 10) {
+          // Candidate date is in next month if either ed itself is in window OR
+          // the [start,end] interval overlaps the window.
+          var rawEnd = e.end_date || e.endDate || ed;
+          var ee = String(rawEnd).substring(0, 10);
+          if (ee.length < 10 || !/^\d{4}-\d{2}-\d{2}/.test(ee)) ee = ed;
+          var inWindow = ed >= startStr && ed <= endStr;
+          var overlaps = ed <= endStr && ee >= startStr;
+          if (inWindow) {
+            if (!earliest || ed < earliest) earliest = ed;
+          } else if (overlaps && !earliest) {
+            // Multi-day event entered next-month window — show first day of
+            // next month as the effective start.
+            earliest = startStr;
+          }
+        }
+      }
+
+      if (!earliest) continue;
+
+      var day = parseInt(earliest.substring(8, 10), 10) || 1;
+      var badge = card.querySelector('.__nm_date_override');
+      if (!badge) {
+        badge = document.createElement('div');
+        badge.className = '__nm_date_override';
+        badge.style.cssText = [
+          'position:absolute',
+          'top:8px',
+          'left:8px',
+          'background:linear-gradient(135deg,var(--pk-600,#8b5cf6),var(--pk-500,#a78bfa))',
+          'color:white',
+          'padding:6px 10px',
+          'border-radius:8px',
+          'font-weight:700',
+          'font-size:13px',
+          'z-index:10',
+          'line-height:1.1',
+          'text-align:center',
+          'box-shadow:0 2px 8px rgba(0,0,0,0.4)',
+          'pointer-events:none',
+        ].join(';');
+        var pos = window.getComputedStyle(card).position;
+        if (pos === 'static') card.style.position = 'relative';
+        card.appendChild(badge);
+      }
+      badge.innerHTML = monthAbbr + '<br>' + day;
+    }
+  }
+  function _removeNextMonthDateBadges() {
+    var badges = document.querySelectorAll('.__nm_date_override');
+    for (var i = 0; i < badges.length; i++) badges[i].remove();
+  }
+  // Re-render badges any time applyFilters runs while Next Month is active —
+  // React lazy-loaded cards need them too.
+  window.__renderNextMonthDateBadges__ = _renderNextMonthDateBadges;
+  window.__removeNextMonthDateBadges__ = _removeNextMonthDateBadges;
+
   function _activateNextMonth(btn) {
     // Deactivate React's date filter by simulating "All Dates" click so the
     // React grid renders the full set; our applyFilters() then narrows it
@@ -3997,7 +4114,7 @@
     _setNextMonthChipClass(btn, true);
     // Let React finish its state update before we re-filter the DOM.
     setTimeout(function () {
-      try { applyFilters(); applyThumbnails(); } catch (e) {}
+      try { applyFilters(); applyThumbnails(); _renderNextMonthDateBadges(); } catch (e) {}
     }, 120);
   }
 
@@ -4005,6 +4122,7 @@
     if (!window.__nextMonthFilterActive__) return;
     window.__nextMonthFilterActive__ = false;
     _setNextMonthChipClass(btn, false);
+    _removeNextMonthDateBadges();
     setTimeout(function () {
       try { applyFilters(); applyThumbnails(); } catch (e) {}
     }, 120);
