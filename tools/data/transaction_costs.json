@@ -1,0 +1,37 @@
+{
+  "CRYPTO": {
+    "round_trip_bps": 30,
+    "description": "15bp entry (taker fee + slippage) + 15bp exit",
+    "notes": "Conservative for liquid pairs (BTC/ETH). Illiquid alts can be 2-3x."
+  },
+  "EQUITY": {
+    "round_trip_bps": 10,
+    "description": "5bp entry + 5bp exit (commission + market impact)",
+    "notes": "US large-cap. Penny stocks and illiquid names can be 50-100x higher."
+  },
+  "FOREX": {
+    "round_trip_bps": 8,
+    "description": "4bp entry + 4bp exit (spread on G10 pairs)",
+    "notes": "Major pairs (EUR/USD, USD/JPY). EM pairs 3-10x higher."
+  },
+  "COMMODITY": {
+    "round_trip_bps": 15,
+    "description": "7.5bp entry + 7.5bp exit (futures roll + slippage)",
+    "notes": "WTI crude, gold, silver. Agricultural commodities can be higher."
+  },
+  "ETF": {
+    "round_trip_bps": 7,
+    "description": "3.5bp entry + 3.5bp exit (tight for large-cap ETFs)",
+    "notes": "SPY/QQQ tier. Niche ETFs (leveraged, small-cap) 5-20x higher."
+  },
+  "BOND": {
+    "round_trip_bps": 4,
+    "description": "2bp entry + 2bp exit (institutional bond market)",
+    "notes": "TLT/IEF tier. Corporate HY bonds can be 10-30x higher."
+  },
+  "FUTURES": {
+    "round_trip_bps": 8,
+    "description": "4bp entry + 4bp exit (exchange fee + slippage)",
+    "notes": "E-mini S&P, CME. Micro futures same fee, lower notional."
+  }
+}
