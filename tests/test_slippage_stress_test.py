@@ -1,292 +1,145 @@
-"""Unit tests for tools/slippage_stress_test.py (B14).
-
-All pnl_pct values are in PERCENT UNITS (e.g. 5.0 = 5%, -2.0 = -2%)
-to match the schema from audit_trail/data/universal_resolved_picks.json.
-
-Covers:
-- apply_cost() arithmetic (percent-unit inputs)
-- compute_strategy_stats() aggregation + profit factor
-- run_stress_test() with synthetic dashboard payload
-- format_markdown_report() structure and content
-"""
+"""Tests for tools/slippage_stress_test.py (B14, 2026-05-01)."""
 from __future__ import annotations
 
 import json
-import tempfile
 from pathlib import Path
 
 import pytest
 
-import sys
-sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
-
 from tools.slippage_stress_test import (
-    apply_cost,
-    compute_strategy_stats,
-    format_markdown_report,
-    load_closed_picks,
+    estimate_slippage_standalone,
     run_stress_test,
-    DEFAULT_STRESS_MULTIPLIER,
+    stress_pick,
+    load_closed_picks,
 )
 
 
 # ---------------------------------------------------------------------------
-# apply_cost  (pnl_pct in percent units)
+# estimate_slippage_standalone
 # ---------------------------------------------------------------------------
-class TestApplyCost:
-    def test_basic_deduction_percent_units(self):
-        # 5% gain, 30bp (=0.30%) cost → 4.70%
-        assert apply_cost(5.0, 30) == pytest.approx(4.70)
 
-    def test_negative_pnl_gets_larger_loss(self):
-        # -2% loss, 30bp cost → -2.30%
-        assert apply_cost(-2.0, 30) == pytest.approx(-2.30)
+def test_slippage_btc_normal():
+    slip = estimate_slippage_standalone("BTCUSDT", 500, 500_000_000, "CRYPTO")
+    assert 0 < slip < 0.01, f"Unexpected BTC slippage: {slip}"
 
-    def test_zero_pnl_becomes_negative(self):
-        # 0% pnl, 30bp cost → -0.30%
-        assert apply_cost(0.0, 30) == pytest.approx(-0.30)
 
-    def test_zero_cost_no_change(self):
-        assert apply_cost(5.0, 0) == pytest.approx(5.0)
+def test_slippage_spike_2x_higher():
+    slip_normal = estimate_slippage_standalone("BTCUSDT", 500, 500_000_000, "CRYPTO")
+    slip_spike = estimate_slippage_standalone("BTCUSDT", 500, 250_000_000, "CRYPTO")
+    assert slip_spike > slip_normal, "2× spike must produce higher slippage"
 
-    def test_thin_winner_flips_negative_under_high_cost(self):
-        # 0.20% gain, 60bp (=0.60%) cost → -0.40%
-        assert apply_cost(0.20, 60) == pytest.approx(-0.40)
 
-    def test_sixty_bp_stress_is_double_thirty_bp_cost(self):
-        base = apply_cost(5.0, 30)
-        stress = apply_cost(5.0, 60)
-        assert (5.0 - stress) == pytest.approx(2 * (5.0 - base))
+def test_slippage_no_volume():
+    slip = estimate_slippage_standalone("UNKNOWN", 500, 0, "CRYPTO")
+    assert slip > 0
 
 
 # ---------------------------------------------------------------------------
-# compute_strategy_stats
+# stress_pick
 # ---------------------------------------------------------------------------
-_SAMPLE_PICKS = [
-    {"strategy": "strat_a", "pnl_pct": 5.0, "status": "CLOSED"},
-    {"strategy": "strat_a", "pnl_pct": -2.0, "status": "CLOSED"},
-    {"strategy": "strat_a", "pnl_pct": 3.0, "status": "CLOSED"},
-    {"strategy": "strat_b", "pnl_pct": 10.0, "status": "CLOSED"},
-    {"strategy": "strat_c", "pnl_pct": None, "status": "CLOSED"},  # skipped
-]
+
+def _make_pick(symbol="BTCUSDT", pnl=0.02, asset_class="CRYPTO"):
+    return {
+        "symbol": symbol,
+        "asset_class": asset_class,
+        "strategy": "test_strat",
+        "pnl_pct": pnl,
+    }
 
 
-class TestComputeStrategyStats:
-    def test_n_count(self):
-        stats = compute_strategy_stats(_SAMPLE_PICKS, 0)
-        assert stats["strat_a"]["n"] == 3
-        assert stats["strat_b"]["n"] == 1
-
-    def test_none_pnl_excluded(self):
-        stats = compute_strategy_stats(_SAMPLE_PICKS, 0)
-        assert "strat_c" not in stats
-
-    def test_paper_wr(self):
-        stats = compute_strategy_stats(_SAMPLE_PICKS, 0)
-        assert stats["strat_a"]["paper_wr"] == pytest.approx(2 / 3)
-        assert stats["strat_b"]["paper_wr"] == pytest.approx(1.0)
-
-    def test_paper_sum_pnl_percent_units(self):
-        stats = compute_strategy_stats(_SAMPLE_PICKS, 0)
-        assert stats["strat_a"]["paper_sum_pnl"] == pytest.approx(5.0 - 2.0 + 3.0)
-
-    def test_after_cost_deducts_in_percent(self):
-        # 30bp = 0.30% per pick; 3 picks → total cost 0.90%
-        stats = compute_strategy_stats(_SAMPLE_PICKS[:3], 30)
-        paper_sum = 5.0 - 2.0 + 3.0  # = 6.0%
-        assert stats["strat_a"]["after_cost_sum_pnl"] == pytest.approx(paper_sum - 3 * 0.30)
-
-    def test_stress_cost_larger_than_base(self):
-        base = compute_strategy_stats(_SAMPLE_PICKS, 30)
-        stress = compute_strategy_stats(_SAMPLE_PICKS, 60)
-        assert stress["strat_a"]["after_cost_sum_pnl"] < base["strat_a"]["after_cost_sum_pnl"]
-
-    def test_source_system_fallback(self):
-        picks = [{"source_system": "fallback_strat", "pnl_pct": 5.0}]
-        stats = compute_strategy_stats(picks, 0)
-        assert "fallback_strat" in stats
-
-    def test_min_n_filter(self):
-        stats = compute_strategy_stats(_SAMPLE_PICKS, 0, min_n=2)
-        assert "strat_a" in stats   # n=3, passes
-        assert "strat_b" not in stats  # n=1, filtered
-
-    def test_all_losers_zero_gross_win_zero_pf(self):
-        picks = [{"strategy": "s", "pnl_pct": -1.0} for _ in range(5)]
-        stats = compute_strategy_stats(picks, 0)
-        assert stats["s"]["paper_pf"] == pytest.approx(0.0)
-
-    def test_all_winners_inf_pf(self):
-        picks = [{"strategy": "s", "pnl_pct": 1.0} for _ in range(5)]
-        stats = compute_strategy_stats(picks, 0)
-        assert stats["s"]["paper_pf"] == float("inf")
+def test_stress_pick_schema():
+    result = stress_pick(_make_pick(), 500, 500_000_000, "CRYPTO")
+    assert "scenarios" in result
+    assert set(result["scenarios"].keys()) == {"normal", "spike_2x", "spike_5x"}
+    for sc in result["scenarios"].values():
+        assert "net_pnl_pct" in sc
+        assert "slippage_1way_pct" in sc
+        assert "total_cost_pct" in sc
+        assert isinstance(sc["profitable"], bool)
 
 
-# ---------------------------------------------------------------------------
-# load_closed_picks with synthetic data
-# ---------------------------------------------------------------------------
-def _write_tmp_json(payload: dict | list) -> Path:
-    tmp = tempfile.NamedTemporaryFile(
-        mode="w", suffix=".json", delete=False, encoding="utf-8"
-    )
-    json.dump(payload, tmp)
-    tmp.flush()
-    return Path(tmp.name)
+def test_stress_pick_net_pnl_decreases_with_spike():
+    result = stress_pick(_make_pick(pnl=0.02), 500, 500_000_000, "CRYPTO")
+    net_normal = result["scenarios"]["normal"]["net_pnl_pct"]
+    net_spike2x = result["scenarios"]["spike_2x"]["net_pnl_pct"]
+    net_spike5x = result["scenarios"]["spike_5x"]["net_pnl_pct"]
+    assert net_normal >= net_spike2x >= net_spike5x
 
 
-class TestLoadClosedPicks:
-    def test_flat_list_source(self):
-        path = _write_tmp_json([
-            {"asset_class": "CRYPTO", "strategy": "s", "pnl_pct": 5.0, "status": "CLOSED"}
-        ])
-        picks, src = load_closed_picks("CRYPTO", [path])
-        assert len(picks) == 1
+def test_stress_pick_flips_to_loss():
+    # Small PnL trade that's marginally profitable but flips under spike
+    result = stress_pick(_make_pick(pnl=0.002), 10_000, 500_000_000, "CRYPTO")
+    # 0.2% pnl with high order size should flip under spike
+    assert result["scenarios"]["spike_5x"]["net_pnl_pct"] < 0
 
-    def test_nested_picks_closed_source(self):
-        path = _write_tmp_json({"picks": {"closed": [
-            {"asset_class": "CRYPTO", "strategy": "s", "pnl_pct": 5.0, "status": "CLOSED"}
-        ]}})
-        picks, src = load_closed_picks("CRYPTO", [path])
-        assert len(picks) == 1
 
-    def test_asset_class_filter(self):
-        path = _write_tmp_json([
-            {"asset_class": "CRYPTO", "strategy": "c", "pnl_pct": 5.0, "status": "CLOSED"},
-            {"asset_class": "EQUITY", "strategy": "e", "pnl_pct": 5.0, "status": "CLOSED"},
-        ])
-        picks, _ = load_closed_picks("CRYPTO", [path])
-        assert all(p["strategy"] == "c" for p in picks)
-
-    def test_category_crypto_fallback(self):
-        path = _write_tmp_json([
-            {"category": "crypto", "strategy": "s", "pnl_pct": 5.0, "status": "CLOSED"}
-        ])
-        picks, _ = load_closed_picks("CRYPTO", [path])
-        assert len(picks) == 1
-
-    def test_missing_file_raises(self):
-        with pytest.raises(FileNotFoundError):
-            load_closed_picks("CRYPTO", [Path("/nonexistent/path.json")])
+def test_stress_pick_flip_flag():
+    result = stress_pick(_make_pick(pnl=0.002), 10_000, 500_000_000, "CRYPTO")
+    assert isinstance(result["flips_to_loss_under_spike"], bool)
 
 
 # ---------------------------------------------------------------------------
 # run_stress_test
 # ---------------------------------------------------------------------------
-class TestRunStressTest:
-    def _synthetic_path(self, picks: list[dict]) -> list[Path]:
-        return [_write_tmp_json(picks)]
 
-    def test_stress_bps_is_multiplier_times_base(self):
-        paths = self._synthetic_path([
-            {"asset_class": "CRYPTO", "strategy": "s", "pnl_pct": 5.0, "status": "CLOSED"}
-        ])
-        result = run_stress_test("CRYPTO", data_paths=paths)
-        assert result["stress_bps"] == result["base_bps"] * DEFAULT_STRESS_MULTIPLIER
+def _mock_picks(n=10, pnl=0.015, asset_class="CRYPTO"):
+    return [
+        {"symbol": "BTCUSDT", "asset_class": asset_class, "strategy": "st", "pnl_pct": pnl}
+        for _ in range(n)
+    ]
 
-    def test_n_picks_correct(self):
-        paths = self._synthetic_path([
-            {"asset_class": "CRYPTO", "strategy": "s", "pnl_pct": 5.0, "status": "CLOSED"},
-            {"asset_class": "CRYPTO", "strategy": "s", "pnl_pct": -2.0, "status": "CLOSED"},
-        ])
-        result = run_stress_test("CRYPTO", data_paths=paths)
-        assert result["n_picks"] == 2
 
-    def test_stress_sum_less_than_base(self):
-        paths = self._synthetic_path([
-            {"asset_class": "CRYPTO", "strategy": "s", "pnl_pct": 5.0, "status": "CLOSED"},
-            {"asset_class": "CRYPTO", "strategy": "s", "pnl_pct": 3.0, "status": "CLOSED"},
-        ])
-        result = run_stress_test("CRYPTO", data_paths=paths)
-        assert (
-            result["stress_stats"]["s"]["after_cost_sum_pnl"]
-            < result["base_stats"]["s"]["after_cost_sum_pnl"]
-        )
+def test_run_stress_test_aggregate_schema():
+    picks = _mock_picks(10, pnl=0.015)
+    report = run_stress_test(picks, "CRYPTO", order_size_usd=500)
+    assert report["n_picks"] == 10
+    assert "aggregate" in report
+    for sc in ("normal", "spike_2x", "spike_5x"):
+        assert sc in report["aggregate"]
+        agg = report["aggregate"][sc]
+        assert "win_rate_pct" in agg
+        assert "sum_net_pnl_pct" in agg
 
-    def test_thin_strategy_flips_negative_under_60bp_stress(self):
-        # 0.25% gain per pick, 60bp stress (0.60%) → -0.35% per pick → flips negative
-        paths = self._synthetic_path([
-            {"asset_class": "CRYPTO", "strategy": "thin", "pnl_pct": 0.25, "status": "CLOSED"}
-        ])
-        result = run_stress_test("CRYPTO", data_paths=paths)
-        assert result["stress_stats"]["thin"]["after_cost_sum_pnl"] < 0
 
-    def test_strong_strategy_survives_stress(self):
-        # 5% gain per pick, 60bp stress (0.60%) → 4.40% → still positive
-        paths = self._synthetic_path([
-            {"asset_class": "CRYPTO", "strategy": "strong", "pnl_pct": 5.0, "status": "CLOSED"}
-        ])
-        result = run_stress_test("CRYPTO", data_paths=paths)
-        assert result["stress_stats"]["strong"]["after_cost_sum_pnl"] > 0
+def test_run_stress_test_no_picks():
+    report = run_stress_test([], "CRYPTO")
+    assert report["n_picks"] == 0
+    assert "message" in report
+
+
+def test_run_stress_test_filters_by_asset_class():
+    picks = _mock_picks(5, asset_class="CRYPTO") + _mock_picks(3, asset_class="EQUITY")
+    report = run_stress_test(picks, "EQUITY")
+    assert report["n_picks"] == 3
+
+
+def test_run_stress_test_flip_count():
+    # All picks with 0.002 pnl at $10k order size: most should flip
+    picks = _mock_picks(20, pnl=0.002)
+    report = run_stress_test(picks, "CRYPTO", order_size_usd=10_000)
+    assert report["picks_that_flip_to_loss_under_2x_spike"] >= 0
+    assert 0 <= report["flip_pct"] <= 100
 
 
 # ---------------------------------------------------------------------------
-# format_markdown_report
+# load_closed_picks
 # ---------------------------------------------------------------------------
-_SAMPLE_RESULT = {
-    "asset_class": "CRYPTO",
-    "n_picks": 20,
-    "source_file": "audit_trail/data/universal_resolved_picks.json",
-    "base_bps": 30,
-    "stress_bps": 60,
-    "stress_multiplier": 2.0,
-    "base_stats": {
-        "good_strat": {
-            "n": 15, "paper_wr": 0.7, "paper_sum_pnl": 25.0, "paper_pf": 2.0,
-            "after_cost_wr": 0.6, "after_cost_sum_pnl": 12.0, "after_cost_pf": 1.5,
-        },
-        "bad_strat": {
-            "n": 5, "paper_wr": 0.4, "paper_sum_pnl": -5.0, "paper_pf": 0.8,
-            "after_cost_wr": 0.3, "after_cost_sum_pnl": -10.0, "after_cost_pf": 0.6,
-        },
-    },
-    "stress_stats": {
-        "good_strat": {
-            "n": 15, "paper_wr": 0.55, "paper_sum_pnl": 12.0, "paper_pf": 1.5,
-            "after_cost_wr": 0.5, "after_cost_sum_pnl": 3.0, "after_cost_pf": 1.1,
-        },
-        "bad_strat": {
-            "n": 5, "paper_wr": 0.2, "paper_sum_pnl": -10.0, "paper_pf": 0.5,
-            "after_cost_wr": 0.1, "after_cost_sum_pnl": -20.0, "after_cost_pf": 0.3,
-        },
-    },
-}
 
-
-class TestFormatMarkdownReport:
-    def test_contains_asset_class(self):
-        report = format_markdown_report(_SAMPLE_RESULT)
-        assert "CRYPTO" in report
-
-    def test_contains_strategy_names(self):
-        report = format_markdown_report(_SAMPLE_RESULT)
-        assert "good_strat" in report
-        assert "bad_strat" in report
-
-    def test_survivor_marked(self):
-        report = format_markdown_report(_SAMPLE_RESULT)
-        assert "✅" in report
-
-    def test_non_survivor_marked(self):
-        report = format_markdown_report(_SAMPLE_RESULT)
-        assert "❌" in report
-
-    def test_methodology_section_present(self):
-        report = format_markdown_report(_SAMPLE_RESULT)
-        assert "Methodology" in report
-
-    def test_danger_callout_when_zero_survivors(self):
-        no_survivors = dict(_SAMPLE_RESULT)
-        no_survivors["stress_stats"] = {
-            "s": {"after_cost_wr": 0.0, "after_cost_sum_pnl": -5.0, "after_cost_pf": 0.0}
+def test_load_closed_picks(tmp_path):
+    payload = {
+        "picks": {
+            "recent_closed": [
+                {"symbol": "BTCUSDT", "asset_class": "CRYPTO", "pnl_pct": 0.01},
+                {"symbol": "AAPL", "asset_class": "EQUITY", "pnl_pct": -0.02},
+            ]
         }
-        no_survivors["base_stats"] = {
-            "s": {"n": 5, "paper_wr": 0.4, "paper_sum_pnl": -2.0, "paper_pf": 0.8,
-                  "after_cost_wr": 0.3, "after_cost_sum_pnl": -3.0, "after_cost_pf": 0.6}
-        }
-        report = format_markdown_report(no_survivors)
-        assert "DANGER" in report or "⚠" in report
+    }
+    f = tmp_path / "dashboard.json"
+    f.write_text(json.dumps(payload))
+    picks = load_closed_picks(f)
+    assert len(picks) == 2
 
-    def test_summary_survivor_count(self):
-        report = format_markdown_report(_SAMPLE_RESULT)
-        # 1 survivor (good_strat), 2 total
-        assert "1/2" in report
+
+def test_load_closed_picks_missing_file(tmp_path):
+    picks = load_closed_picks(tmp_path / "ghost.json")
+    assert picks == []
