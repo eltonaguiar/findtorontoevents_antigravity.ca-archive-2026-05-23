@@ -180,6 +180,13 @@ SYSTEM_SOURCES = [
     ("ai_challenge_scanner",         "audit_dashboard/data/ai_challenge_scanner_active_picks.json"),
     # ── Proven Strategies (backtested, research-backed) ──
     ("proven_strategies",            "proven_strategies/data/proven_strategy_picks.json"),
+    # ── TradingAgents multi-role LLM consensus (B23 wireup, 2026-05-01)
+    # PR #544 added the emitter; PR #582 registered ueps_picks.json in
+    # JSON_PICK_SOURCES (dashboard) but tradingagents was never registered
+    # here in SYSTEM_SOURCES (resolver).  Without this entry, the resolver
+    # never tracks TP/SL/TIME_EXIT outcomes for tradingagents picks —
+    # they would stay permanently OPEN.
+    ("tradingagents",                "alpha_engine/data/tradingagents_picks.json"),
 ]
 
 
