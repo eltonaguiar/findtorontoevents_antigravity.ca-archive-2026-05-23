@@ -167,21 +167,22 @@ deltas before writing code.
 
 | Order | ID | Title | Risk | Prereqs (must be ✅) | Status |
 |------:|---|---|---|---|---|
-| 1 | V1 | UEPS picks reach active_picks | n/a | merge of #547 ✓ | ⏳ pending next 4h cron |
-| 2 | V2 | Equity reclassify to POSITION | n/a | dashboard rebuild | ⏳ pending next hourly cron |
-| 3 | V3 | TradingAgents dry-run dormant | n/a | merge of #544 ✓ | ⏳ pending |
-| 4 | V4 | Penny skyrocket cron wired | n/a | merge of #546 ✓ | ⏳ pending |
-| 5 | V5 | PEAD cache persists | n/a | merge of #545 ✓ + 2 cron cycles | ⏳ pending ≥4h |
-| 6 | V6 | Concept taxonomy 100% coverage | n/a | merge of #548 ✓ | ⏳ pending next dashboard rebuild |
-| 7 | V7 | BOND credit-spread emits | n/a | merge of #545 ✓ + next bond-agent cron | ⏳ pending |
-| 8 | B1 | LONG-TERM TF dropdown alias | LOW | none | 🟢 ready |
+| 1 | V1 | UEPS picks reach active_picks | n/a | merge of #547 ✓ | ✅ 7 ueps_* picks in active_picks.json (2026-05-01 loop) |
+| 2 | V2 | Equity reclassify to POSITION | n/a | dashboard rebuild | ⏳ pending — PEP/LLY still ACTIVE; POSITION lane has no closed picks yet |
+| 3 | V3 | TradingAgents dry-run dormant | n/a | merge of #544 ✓ | ✅ "TRADINGAGENTS_EMITTER_ENABLED: OFF" confirmed; zero file writes |
+| 4 | V4 | Penny skyrocket cron wired | n/a | merge of #546 ✓ | ✅ penny-skyrocket-runner.yml exists and is scheduled |
+| 5 | V5 | PEAD cache persists | n/a | merge of #545 ✓ + 2 cron cycles | ⏳ pending — 1 auto-commit found; awaiting 2nd cron cycle |
+| 6 | V6 | Concept taxonomy 100% coverage | n/a | merge of #548 ✓ | ✅ 32/32 active picks tagged with concept_family |
+| 7 | V7 | BOND credit-spread emits | n/a | merge of #545 ✓ + next bond-agent cron | ✅ diagnostic: 0 bond_credit_spread picks (signal unavailable — modulo clause applied) |
+| 7.5 | B28 | UEPS race fix: register ueps_picks.json in JSON_PICK_SOURCES | LOW | none | 🔵 PR open — awaiting human merge (2026-05-01 loop) |
+| 8 | B1 | LONG-TERM TF dropdown alias | LOW | none | 🔵 PR #556 open — awaiting human merge |
 | 9 | B2 | Asset-Class × TF grid panel | LOW | none | 🟢 ready |
 | 10 | B3 | Freshness empty_lanes ext | LOW | B2 in flight | 🟢 ready (after B2 starts) |
 | 11 | B4 | Cursor Phase 2 concept registry | MED | #548 ✓ | 🟢 ready |
 | 12 | B8 | Kill-switch leak verify | UNK | none | 🟢 ready |
-| 13 | B9 | TradingAgents wire-in (shadow) | LOW | V1 ✓ | ⏳ blocked on V1 |
-| 14 | B10 | UEPS KPI panel | LOW | V1 ✓ + n≥10 closes | ⏳ blocked on accrual |
-| 15 | B7 | CFTC COT live-wire | MED | V7 ✓ | ⏳ blocked on V7 |
+| 13 | B9 | TradingAgents wire-in (shadow) | LOW | V1 ✓ | 🟢 ready (V1 ✅) |
+| 14 | B10 | UEPS KPI panel | LOW | V1 ✓ + n≥10 closes | ⏳ blocked on accrual (V1 ✅; need n≥10 UEPS closes) |
+| 15 | B7 | CFTC COT live-wire | MED | V7 ✓ | 🟢 ready (V7 ✅ via modulo) |
 | 16 | B5 | Cursor Phase 3 scoring | HIGH | B4 ✓ + 48h soak | ⏳ blocked on B4 |
 | 17 | B6 | Cursor Phase 5 UI filters | LOW | B4 ✓ | ⏳ blocked on B4 |
 

@@ -3913,6 +3913,20 @@ JSON_PICK_SOURCES.append((
     None,  # closed-pick outcomes settle via universal resolver
 ))
 
+# UEPS (Undervalued Earnings Power Score) long-term value picks.
+# B28 (2026-05-01): Register directly instead of relying on insert-only
+# sync_to_active_picks() which races against alpha-engine-live crons that
+# wholesale-overwrite active_picks.json every ~4h. Pattern mirrors PR #544
+# (tradingagents) and PR #546 (skyrocket_detector). The "long_picks" key is
+# now recognized by _extract_picks(). Picks carry source_system="value_screener"
+# and pick_type="long_term_value" so the dashboard's UEPS sidecar tab and the
+# main active-picks table both surface them correctly.
+JSON_PICK_SOURCES.append((
+    "ueps",
+    "audit_dashboard/data/ueps_picks.json",
+    None,  # closed-pick outcomes settle via universal resolver
+))
+
 PORTFOLIO_SOURCES = [
     ("paper_trading", "paper_trading/data/portfolios.json"),
     ("kimi_algorithms", "KIMI_RISEOFTHECLAW/data/portfolio_state.json"),
@@ -6777,6 +6791,11 @@ def _extract_picks(data):
             # strategy leaderboard never saw goldmine, fwd_trades stayed 0,
             # and goldmine picks could never satisfy hc_filter Gate 4.
             "trades",
+            # 2026-05-01 B28: ueps_picks.json uses "long_picks" as the top-level
+            # key for UEPS long-term value picks. Adding here so JSON_PICK_SOURCES
+            # can register the file directly instead of relying on the insert-only
+            # sync_to_active_picks() path (which races against competing crons).
+            "long_picks",
         ):
             if key in data and isinstance(data[key], list) and data[key]:
                 picks = data[key]
