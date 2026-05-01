@@ -3488,19 +3488,28 @@
         }
       }
       
-      // Past events filter — hide events whose calendar date is before today.
-      // Compare date strings (YYYY-MM-DD) to avoid UTC→local timezone shift:
-      // e.g. "2026-04-17T00:00:00Z" is Apr 17 in UTC but Apr 16 8 PM EDT,
-      // which would incorrectly be filtered as "past" for Toronto users.
+      // Past events filter — hide events whose calendar window is entirely
+      // before today. Compare date strings (YYYY-MM-DD) to avoid UTC→local
+      // timezone shift: e.g. "2026-04-17T00:00:00Z" is Apr 17 in UTC but
+      // Apr 16 8 PM EDT, which would incorrectly be filtered as "past" for
+      // Toronto users.
+      //
+      // 2026-04-30: extended to also check end_date (or endDate) so that
+      // multi-day events whose start was in December but whose run ends in
+      // May aren't dropped by the start-only check while they're still
+      // active today. Previously hid every "& Juliet" / "Monet Immersive
+      // Experience"-style long-running show on This Month + Today.
       if (shouldShow && eventData && eventData.date) {
         var _rawDate = String(eventData.date);
         var _eventDateStr = _rawDate.length >= 10 ? _rawDate.substring(0, 10) : '';
+        var _endRaw = eventData.end_date || eventData.endDate || eventData.date;
+        var _eventEndStr = String(_endRaw).length >= 10 ? String(_endRaw).substring(0, 10) : _eventDateStr;
         var _todayStr = [
           __todayStart.getFullYear(),
           String(__todayStart.getMonth() + 1).padStart(2, '0'),
           String(__todayStart.getDate()).padStart(2, '0')
         ].join('-');
-        if (_eventDateStr && _eventDateStr < _todayStr) {
+        if (_eventDateStr && _eventDateStr < _todayStr && _eventEndStr < _todayStr) {
           shouldShow = false;
         }
       }
@@ -3511,6 +3520,29 @@
       // calendar month] window in local time.
       if (shouldShow && window.__nextMonthFilterActive__ && eventData) {
         shouldShow = window.__eventInNextMonth__ && window.__eventInNextMonth__(eventData);
+      }
+
+      // This Month override (user report 2026-04-30: React's "this-month"
+      // filter buries today's events on later pages because recurring-event
+      // cards render their FIRST occurrence date in the card label). When
+      // our override is active we ignore React's filter and instead key off
+      // the card's *displayed* date heading, hiding everything that isn't
+      // in the current calendar month and ≥ today.
+      if (shouldShow && window.__thisMonthOverrideActive__) {
+        var _disp = window.__parseCardDisplayedDate__ && window.__parseCardDisplayedDate__(card);
+        if (!_disp) {
+          shouldShow = false;
+        } else {
+          var _now = new Date();
+          var _curY = _now.getFullYear();
+          var _curM = String(_now.getMonth() + 1).padStart(2, '0');
+          var _curD = String(_now.getDate()).padStart(2, '0');
+          var _todayStrTM = _curY + '-' + _curM + '-' + _curD;
+          var _monthPrefix = _curY + '-' + _curM;
+          if (!_disp.startsWith(_monthPrefix) || _disp < _todayStrTM) {
+            shouldShow = false;
+          }
+        }
       }
 
       // Location filter
@@ -3817,6 +3849,145 @@
     return true;
   }
 
+  // ─── This Month override ──────────────────────────────────────────────────
+  // Bug report 2026-04-30: user clicks "This Month" and Apr 30 events don't
+  // show because (a) the bundled React filter hides events whose endDate is
+  // already in the past (default Ongoing-Hidden), and (b) recurring events
+  // (e.g. daily museum activities) inflate the early-month positions so that
+  // the first 50 React renders are mostly Apr 1/Apr 2 cards — Apr 30 lives
+  // way down the page. We can't change the bundle from this repo, so when
+  // "This Month" is clicked we deactivate React's filter (click All Dates)
+  // and run our own imperative pass that keys off the card's *displayed*
+  // date heading, showing only events in the current calendar month with
+  // a displayed date ≥ today.
+  //
+  // applyFilters() inspects window.__thisMonthOverrideActive__ and uses
+  // window.__parseCardDisplayedDate__ to read the YYYY-MM-DD off the
+  // "APR 30" / "MAY 1" header at the top-left of each glass-panel card.
+  window.__thisMonthOverrideActive__ = false;
+
+  var _MONTH_ABBRS = ['JAN','FEB','MAR','APR','MAY','JUN','JUL','AUG','SEP','OCT','NOV','DEC'];
+  window.__parseCardDisplayedDate__ = function (card) {
+    if (!card) return null;
+    var txt = (card.innerText || card.textContent || '').trim();
+    // The Next.js EventCard renders the date as the first two visible lines:
+    //   APR\n30\n... — month abbreviation then day-of-month.
+    var m = txt.match(/^([A-Z]{3})\s*\n?\s*(\d{1,2})\b/i);
+    if (!m) return null;
+    var idx = _MONTH_ABBRS.indexOf(m[1].toUpperCase());
+    if (idx < 0) return null;
+    var now = new Date();
+    var year = now.getFullYear();
+    // Simple wrap-around: if the card month is before this month, assume
+    // next year (shouldn't happen often since past events are filtered).
+    if (idx < now.getMonth()) year += 1;
+    return year + '-' + String(idx + 1).padStart(2, '0') + '-' + String(parseInt(m[2], 10)).padStart(2, '0');
+  };
+
+  function _setThisMonthChipState(active) {
+    var thisMonthBtn = _findReactChipByText('This Month');
+    if (!thisMonthBtn) return;
+    var base = 'px-4 py-2 rounded-full font-semibold text-sm transition-all';
+    var on = 'bg-gradient-to-r from-[var(--pk-600)] to-[var(--pk-500)] text-white shadow-lg';
+    var off = 'bg-white/5 text-[var(--text-2)] hover:bg-white/10';
+    thisMonthBtn.className = base + ' ' + (active ? on : off);
+  }
+
+  function _findOngoingHiddenBtn() {
+    var btns = document.querySelectorAll('button');
+    for (var i = 0; i < btns.length; i++) {
+      // Off state shows "❌ Ongoing Hidden N Hidden"; on state shows "👁
+      // Ongoing On". Match the off label so we only click when needed.
+      if (/Ongoing\s+Hidden/i.test(btns[i].textContent || '')) return btns[i];
+    }
+    return null;
+  }
+
+  // The override has two modes depending on what day of the month we're on:
+  //   - On the last day (April 30 in the bug report): "This Month" reduces
+  //     to "Today", so we just delegate to the Today chip — the bundled
+  //     React filter explicitly skips the ended-event guard for "today",
+  //     so every Apr 30 event renders, started or not, and React's
+  //     lazy-loader doesn't bury them behind 6000 stale early-April rows.
+  //   - On any other day: clicking This Month falls back to All Dates +
+  //     Ongoing-On, then the override gates cards by displayed date so the
+  //     user sees today + remaining days of the month.
+  function _todayIsLastDayOfMonth() {
+    var now = new Date();
+    var test = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1);
+    return test.getMonth() !== now.getMonth();
+  }
+
+  function _wireThisMonthOverride() {
+    if (window.__thisMonthOverrideWired__) return;
+    window.__thisMonthOverrideWired__ = true;
+    document.addEventListener('click', function (e) {
+      var btn = e.target && e.target.closest && e.target.closest('button');
+      if (!btn) return;
+      var label = (btn.textContent || '').trim();
+
+      if (label === 'This Month') {
+        e.preventDefault();
+        e.stopPropagation();
+        e.stopImmediatePropagation();
+
+        // Turn off Next Month override if it was active.
+        if (window.__nextMonthFilterActive__) {
+          window.__nextMonthFilterActive__ = false;
+          var nm = document.getElementById('next-month-chip');
+          if (nm) _setNextMonthChipClass(nm, false);
+        }
+
+        if (_todayIsLastDayOfMonth()) {
+          // Last-day shortcut: This Month == Today. Just trigger Today's
+          // React chip and the ended-event guard is skipped automatically.
+          var todayBtn = _findReactChipByText('🔥 Today');
+          if (todayBtn) todayBtn.click();
+          // Re-stamp This Month as the active-looking chip even though
+          // React internally has dateFilter="today".
+          window.__thisMonthOverrideActive__ = false; // not needed; React handles it
+          setTimeout(function () {
+            _setThisMonthChipState(true);
+            // Demote the Today chip's active styling so only This Month
+            // looks selected to the user.
+            var t = _findReactChipByText('🔥 Today');
+            if (t) {
+              var base = 'px-4 py-2 rounded-full font-semibold text-sm transition-all';
+              t.className = base + ' bg-white/5 text-[var(--text-2)] hover:bg-white/10';
+            }
+          }, 180);
+          return;
+        }
+
+        // Mid-month flow: All Dates + Ongoing On + parsed-date override.
+        var allBtn = _findReactChipByText('All Dates');
+        if (allBtn) allBtn.click();
+        window.__thisMonthOverrideActive__ = true;
+        setTimeout(function () {
+          var ongoing = _findOngoingHiddenBtn();
+          if (ongoing) ongoing.click();
+        }, 80);
+        setTimeout(function () {
+          _setThisMonthChipState(true);
+          try { applyFilters(); applyThumbnails(); } catch (_) {}
+        }, 200);
+      } else if (
+        window.__thisMonthOverrideActive__ &&
+        ['All Dates', '🔥 Today', 'Tomorrow', 'This Week', 'Nearby'].indexOf(label) !== -1
+      ) {
+        // User picked a different React chip — release our override.
+        window.__thisMonthOverrideActive__ = false;
+        _setThisMonthChipState(false);
+      } else if (
+        window.__thisMonthOverrideActive__ &&
+        btn.id === 'next-month-chip'
+      ) {
+        window.__thisMonthOverrideActive__ = false;
+        _setThisMonthChipState(false);
+      }
+    }, true);
+  }
+
   // Watch other React chips: if the user picks a different date filter while
   // Next Month is active, turn ours off so we don't fight React.
   function _wireSiblingChipDeactivation() {
@@ -3839,6 +4010,7 @@
   function init() {
     createFilterControls();
     _wireSiblingChipDeactivation();
+    _wireThisMonthOverride();
     // Initial inject — and re-inject across React rerenders. Debounced so we
     // don't churn on every body mutation; the existing observer at line ~3743
     // already handles event-card mutations, ours just keeps the chip alive.
