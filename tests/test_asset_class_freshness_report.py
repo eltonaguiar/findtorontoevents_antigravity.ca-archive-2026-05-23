@@ -3,7 +3,12 @@ import json
 
 import pytest
 
-from tools.generate_asset_class_freshness_report import build_report
+from tools.generate_asset_class_freshness_report import (
+    build_report,
+    _build_empty_timeframe_lanes,
+    ASSET_CLASSES,
+    TIMEFRAMES,
+)
 
 
 def test_build_report_computes_metrics_and_staleness(tmp_path):
@@ -131,4 +136,69 @@ def test_freshness_report_handles_unexpected_top_level_type(tmp_path, monkeypatc
         fp = _write(tmp_path, f"{label}.json", raw)
         with pytest.raises(AttributeError):
             build_report(fp, stale_days=2.0, now=_NOW)
+
+
+# ---------------------------------------------------------------------------
+# B3 tests: _build_empty_timeframe_lanes and empty_timeframe_lanes in report
+# ---------------------------------------------------------------------------
+
+
+def test_empty_lanes_all_empty_when_no_active_picks():
+    lanes = _build_empty_timeframe_lanes([])
+    assert len(lanes) == len(ASSET_CLASSES) * len(TIMEFRAMES)
+    for lane in lanes:
+        assert lane["active_count"] == 0
+
+
+def test_empty_lanes_covered_cell_not_in_results():
+    active = [{"asset_class": "CRYPTO", "trade_timeframe": "SCALP"}]
+    lanes = _build_empty_timeframe_lanes(active)
+    empty_keys = {(l["asset_class"], l["timeframe"]) for l in lanes}
+    assert ("CRYPTO", "SCALP") not in empty_keys
+    assert ("CRYPTO", "INTRADAY") in empty_keys
+
+
+def test_empty_lanes_uses_timeframe_fallback():
+    active = [{"asset_class": "EQUITY", "timeframe": "SWING"}]
+    lanes = _build_empty_timeframe_lanes(active)
+    empty_keys = {(l["asset_class"], l["timeframe"]) for l in lanes}
+    assert ("EQUITY", "SWING") not in empty_keys
+
+
+def test_empty_lanes_unknown_class_ignored():
+    active = [{"asset_class": "UNKNOWN_CLASS", "trade_timeframe": "SCALP"}]
+    lanes = _build_empty_timeframe_lanes(active)
+    # All canonical grid cells still empty (unknown class not in grid)
+    assert len(lanes) == len(ASSET_CLASSES) * len(TIMEFRAMES)
+
+
+def test_build_report_includes_empty_timeframe_lanes(tmp_path):
+    payload = {
+        "picks": {
+            "recent_closed": [],
+            "active": [
+                {"asset_class": "CRYPTO", "trade_timeframe": "SCALP"},
+                {"asset_class": "EQUITY", "trade_timeframe": "SWING"},
+            ],
+        }
+    }
+    fp = _write(tmp_path, "dash.json", json.dumps(payload))
+    out = build_report(fp, stale_days=2.0, now=_NOW)
+
+    assert "empty_timeframe_lanes" in out
+    filled = {(l["asset_class"], l["timeframe"]) for l in out["empty_timeframe_lanes"]}
+    assert ("CRYPTO", "SCALP") not in filled
+    assert ("EQUITY", "SWING") not in filled
+    assert ("BOND", "POSITION") in filled
+
+
+def test_build_report_accepts_explicit_active_picks(tmp_path):
+    payload = {"picks": {"recent_closed": []}}
+    fp = _write(tmp_path, "dash.json", json.dumps(payload))
+    active = [{"asset_class": "FOREX", "trade_timeframe": "INTRADAY"}]
+    out = build_report(fp, stale_days=2.0, now=_NOW, active_picks=active)
+
+    filled = {(l["asset_class"], l["timeframe"]) for l in out["empty_timeframe_lanes"]}
+    assert ("FOREX", "INTRADAY") not in filled
+    assert ("FOREX", "SCALP") in filled
 

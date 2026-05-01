@@ -4,6 +4,10 @@
 Outputs:
   - JSON artifact for automation / CI
   - Markdown report for human review
+
+Extended by B3 (2026-05-01): adds `empty_timeframe_lanes` list identifying
+(asset_class, timeframe) cells with zero active picks over the trailing window.
+Complements the Asset-Class × Timeframe grid panel shipped in B2 (PR #558).
 """
 from __future__ import annotations
 
@@ -13,6 +17,10 @@ from collections import defaultdict
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
+
+# Canonical grid dimensions — must match B2's dashboard_enhancements.js
+ASSET_CLASSES = ("CRYPTO", "EQUITY", "FOREX", "BOND")
+TIMEFRAMES = ("SCALP", "INTRADAY", "SWING", "POSITION")
 
 
 def _parse_iso(ts: Any) -> datetime | None:
@@ -85,7 +93,46 @@ def _class_rows(picks: list[dict[str, Any]], now: datetime) -> list[dict[str, An
     return rows
 
 
-def build_report(input_path: Path, stale_days: float, now: datetime) -> dict[str, Any]:
+def _build_empty_timeframe_lanes(active_picks: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """Return (asset_class, timeframe) pairs with zero active picks.
+
+    Checks all combinations in ASSET_CLASSES × TIMEFRAMES. The timeframe
+    field on each pick may be `trade_timeframe` or `timeframe`.
+    """
+    counts: dict[tuple[str, str], int] = {
+        (ac, tf): 0 for ac in ASSET_CLASSES for tf in TIMEFRAMES
+    }
+    for p in active_picks:
+        ac = str(p.get("asset_class") or "").upper()
+        tf = str(p.get("trade_timeframe") or p.get("timeframe") or "").upper()
+        key = (ac, tf)
+        if key in counts:
+            counts[key] += 1
+
+    return [
+        {"asset_class": ac, "timeframe": tf, "active_count": cnt}
+        for (ac, tf), cnt in sorted(counts.items())
+        if cnt == 0
+    ]
+
+
+def build_report(
+    input_path: Path,
+    stale_days: float,
+    now: datetime,
+    *,
+    active_picks: list[dict[str, Any]] | None = None,
+) -> dict[str, Any]:
+    """Build the freshness report.
+
+    Args:
+        input_path: dashboard_data.json path (used for closed-pick metrics).
+        stale_days: threshold for stale_asset_classes.
+        now: reference timestamp.
+        active_picks: optional list of active pick dicts. When provided,
+            empty_timeframe_lanes is computed from this list. When None,
+            the function tries payload["picks"]["active"] from input_path.
+    """
     payload = json.loads(input_path.read_text(encoding="utf-8"))
     picks = ((payload.get("picks") or {}).get("recent_closed") or [])
     if not isinstance(picks, list):
@@ -97,12 +144,20 @@ def build_report(input_path: Path, stale_days: float, now: datetime) -> dict[str
         for r in rows
         if r["last_closed_age_days"] is None or r["last_closed_age_days"] > stale_days
     ]
+
+    if active_picks is None:
+        raw_active = (payload.get("picks") or {}).get("active") or []
+        active_picks = [p for p in raw_active if isinstance(p, dict)]
+
+    empty_lanes = _build_empty_timeframe_lanes(active_picks)
+
     return {
         "generated_at": now.isoformat(),
         "input_path": str(input_path),
         "stale_days_threshold": stale_days,
         "asset_classes": rows,
         "stale_asset_classes": stale_classes,
+        "empty_timeframe_lanes": empty_lanes,
     }
 
 
@@ -124,15 +179,27 @@ def _to_markdown(d: dict[str, Any]) -> str:
             f"| {r['asset_class']} | {r['n']} | {r['win_rate_pct']:.2f} | {r['profit_factor']:.3f} | "
             f"{r['avg_pnl_pct']:.4f} | {r['last_closed_age_days']} | {r['last_pick_age_days']} |"
         )
-    lines.extend(
-        [
-            "",
-            "## Stale Classes",
-            "",
-            ", ".join(d["stale_asset_classes"]) if d["stale_asset_classes"] else "None",
-            "",
-        ]
-    )
+    stale_str = ", ".join(d["stale_asset_classes"]) if d["stale_asset_classes"] else "None"
+    lines.extend(["", "## Stale Classes", "", stale_str, ""])
+
+    empty_lanes = d.get("empty_timeframe_lanes", [])
+    if empty_lanes:
+        lines.extend(
+            [
+                "## Empty Timeframe Lanes",
+                "",
+                "| Asset Class | Timeframe | Active Picks |",
+                "|---|---|---:|",
+            ]
+        )
+        for lane in empty_lanes:
+            lines.append(
+                f"| {lane['asset_class']} | {lane['timeframe']} | {lane['active_count']} |"
+            )
+        lines.append("")
+    else:
+        lines.extend(["## Empty Timeframe Lanes", "", "None — all lanes have ≥1 active pick.", ""])
+
     return "\n".join(lines)
 
 
