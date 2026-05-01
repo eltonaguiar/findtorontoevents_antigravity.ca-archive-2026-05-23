@@ -167,13 +167,13 @@ deltas before writing code.
 
 | Order | ID | Title | Risk | Prereqs (must be ✅) | Status |
 |------:|---|---|---|---|---|
-| 1 | V1 | UEPS picks reach active_picks | n/a | merge of #547 ✓ | ⏳ pending next 4h cron |
-| 2 | V2 | Equity reclassify to POSITION | n/a | dashboard rebuild | ⏳ pending next hourly cron |
-| 3 | V3 | TradingAgents dry-run dormant | n/a | merge of #544 ✓ | ⏳ pending |
-| 4 | V4 | Penny skyrocket cron wired | n/a | merge of #546 ✓ | ⏳ pending |
-| 5 | V5 | PEAD cache persists | n/a | merge of #545 ✓ + 2 cron cycles | ⏳ pending ≥4h |
-| 6 | V6 | Concept taxonomy 100% coverage | n/a | merge of #548 ✓ | ⏳ pending next dashboard rebuild |
-| 7 | V7 | BOND credit-spread emits | n/a | merge of #545 ✓ + next bond-agent cron | ⏳ pending |
+| 1 | V1 | UEPS picks reach active_picks | n/a | B28 PR #573 (pending merge) | ⏳ pending B28 merge + dashboard rebuild |
+| 2 | V2 | Equity reclassify to POSITION | n/a | dashboard rebuild | ⏳ pending — 0 EQUITY×POSITION active or closed as of 2026-05-01 |
+| 3 | V3 | TradingAgents dry-run dormant | n/a | merge of #544 ✓ | ✅ 2026-05-01 — "TRADINGAGENTS_EMITTER_ENABLED: OFF" + zero file writes |
+| 4 | V4 | Penny skyrocket cron wired | n/a | merge of #546 ✓ | ✅ 2026-05-01 — penny-skyrocket-runner.yml + penny-stock-picks.yml both present |
+| 5 | V5 | PEAD cache persists | n/a | merge of #545 ✓ + 2 cron cycles | ⏳ pending — data/earnings/ exists with only .gitkeep; no PEAD data files yet |
+| 6 | V6 | Concept taxonomy 100% coverage | n/a | merge of #548 ✓ | ✅ 2026-05-01 — 35/35 active picks carry concept_family |
+| 7 | V7 | BOND credit-spread emits | n/a | merge of #545 ✓ + next bond-agent cron | ⏳ 0 picks; logged as signal-availability issue (non-fail per criterion) |
 | 8 | B1 | LONG-TERM TF dropdown alias | LOW | none | 🟢 ready |
 | 9 | B2 | Asset-Class × TF grid panel | LOW | none | 🟢 ready |
 | 10 | B3 | Freshness empty_lanes ext | LOW | B2 in flight | 🟢 ready (after B2 starts) |
@@ -912,7 +912,7 @@ JSON_PICK_SOURCES entry + verifying `_extract_picks` returns 30 long
 picks; update `tests/test_ueps_active_sync_workflow.py` with deprecation
 note.
 
-**Prereqs:** None. Independent fix. Status: 🟢 ready.
+**Prereqs:** None. Independent fix. Status: 🔵 PR #573 open 2026-05-01 — awaiting human merge.
 
 ## 6.8. Empirical /audit performance review (2026-05-01 ~05:30 UTC)
 
