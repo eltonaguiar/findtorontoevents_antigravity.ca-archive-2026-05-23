@@ -3877,6 +3877,8 @@ ORPHAN_EMITTER_SOURCES = [
      "non_crypto_agent/data/bond_picks.json", None, "BOND"),
     ("orphan_emitter_etf",
      "non_crypto_agent/data/etf_picks.json", None, "EQUITY"),
+    ("etf_lowvol_screen",
+     "non_crypto_agent/data/etf_lowvol_picks.json", None, "EQUITY"),
     ("orphan_emitter_futures",
      "non_crypto_agent/data/futures_picks.json", None, "FUTURES"),
     ("orphan_emitter_forex_futures",
@@ -6822,6 +6824,7 @@ def _extract_picks(data):
 _ORPHAN_EMITTER_ASSET_CLASS = {
     "orphan_emitter_bond": "BOND",
     "orphan_emitter_etf": "EQUITY",  # ETFs roll up to EQUITY in the dashboard
+    "etf_lowvol_screen": "EQUITY",   # B11 low-vol factor screen, also EQUITY
     "orphan_emitter_futures": "FUTURES",
     "orphan_emitter_forex_futures": None,  # picks self-tag (FOREX/FUTURES/COMMODITY/STOCKS/EQUITY)
 }

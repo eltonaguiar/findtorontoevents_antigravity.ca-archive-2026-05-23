@@ -697,6 +697,14 @@ ETF_SYMBOLS: dict[str, dict] = {
     "GDXJ": {"name": "Junior Gold Miners","cat": "etf"},
     # Vol ETFs (good for regime gates)
     "VIXY": {"name": "Short-Term VIX",    "cat": "etf"},
+    # 2026-05-01: iShares/Invesco low-volatility + factor ETFs (B11 source diversification)
+    "USMV": {"name": "iShares MSCI USA Min Vol",     "cat": "etf"},
+    "ACWV": {"name": "iShares MSCI ACWI Min Vol",    "cat": "etf"},
+    "EFAV": {"name": "iShares MSCI EAFE Min Vol",    "cat": "etf"},
+    "SPLV": {"name": "Invesco S&P 500 Low Vol",      "cat": "etf"},
+    "QUAL": {"name": "iShares MSCI USA Quality",     "cat": "etf"},
+    "MTUM": {"name": "iShares MSCI USA Momentum",    "cat": "etf"},
+    "VLUE": {"name": "iShares MSCI USA Value Factor","cat": "etf"},
 }
 
 # -- Bond ETF symbols (2026-04-12: new, was missing entirely) --

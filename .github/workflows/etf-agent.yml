@@ -60,6 +60,7 @@ jobs:
           from etf_strategies import (
               etf_dual_momentum, etf_sector_momentum,
               etf_risk_parity_rotation, etf_trend_following,
+              etf_faber_tactical, etf_lowvol_screen,
           )
           from elite_scorer import compute_elite_score
           _elite_floor = float(os.getenv("ETF_ELITE_FLOOR", "45") or 45)
@@ -83,6 +84,7 @@ jobs:
           for fn in [
               etf_dual_momentum, etf_sector_momentum,
               etf_risk_parity_rotation, etf_trend_following,
+              etf_faber_tactical,
           ]:
               try:
                   picks += fn(data)
@@ -128,6 +130,32 @@ jobs:
               json.dumps(out, indent=2, default=str)
           )
           print(f"ETF agent: {len(quality)} quality picks from {len(picks)} raw")
+
+          # ── B11: low-vol factor screen (separate source_system) ───────────
+          lowvol_raw = []
+          try:
+              lowvol_raw = etf_lowvol_screen(data)
+              for p in lowvol_raw:
+                  p.update(compute_elite_score(p))
+          except Exception as e:
+              print(f"  WARN etf_lowvol_screen failed: {e}")
+          lowvol_quality = sorted(
+              [p for p in lowvol_raw if float(p.get("confidence", 0) or 0) >= 0.50
+               and float(p.get("risk_reward", 0) or 0) >= 1.20],
+              key=lambda p: (p.get("elite_score", 0), p.get("confidence", 0)),
+              reverse=True,
+          )
+          lowvol_out = {
+              "agent": "etf_lowvol_screen",
+              "timestamp": pd.Timestamp.now().isoformat(),
+              "total_raw": len(lowvol_raw),
+              "quality": len(lowvol_quality),
+              "picks": lowvol_quality,
+          }
+          Path("non_crypto_agent/data/etf_lowvol_picks.json").write_text(
+              json.dumps(lowvol_out, indent=2, default=str)
+          )
+          print(f"Low-vol screen: {len(lowvol_quality)} picks from {len(lowvol_raw)} raw")
           for p in quality[:5]:
               print(f"  {p['symbol']} {p.get('signal_type','?')} conf={p.get('confidence',0):.2f} rr={p.get('risk_reward',0):.2f} strategy={p.get('strategy','?')}")
 
@@ -144,7 +172,7 @@ jobs:
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "github-actions[bot]@users.noreply.github.com"
-          git add non_crypto_agent/data/etf_picks.json
+          git add non_crypto_agent/data/etf_picks.json non_crypto_agent/data/etf_lowvol_picks.json
           if git diff --cached --quiet; then
             echo "No changes to commit"
             exit 0

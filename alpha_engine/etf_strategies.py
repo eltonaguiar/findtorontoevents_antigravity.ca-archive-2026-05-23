@@ -599,6 +599,99 @@ def etf_faber_tactical(data: dict[str, pd.DataFrame]) -> list[dict]:
 
 
 # ---------------------------------------------------------------------------
+# STRATEGY 6: iShares / Invesco Low-Volatility Factor Screen (B11)
+# ---------------------------------------------------------------------------
+# Reference: Blitz & van Vliet (2007) "The Volatility Effect" — low-vol stocks
+# deliver higher risk-adjusted returns than CAPM predicts. The effect is
+# anomalously strong in the ETF space because institutional flows compound it.
+# iShares MSCI Min-Vol series (USMV/ACWV/EFAV) was purpose-built to harvest it.
+#
+# Logic (screen, not rotation):
+#   - Universe: iShares/Invesco low-vol + factor ETFs (added 2026-05-01, B11)
+#   - Compute 30-day annualised realized volatility for each candidate
+#   - Filter: price > SMA50 (uptrend only — no catching falling knives)
+#   - Filter: 1-month return > 0 (positive recent momentum)
+#   - Rank by realized vol ascending; emit BUY on the 3 lowest-vol candidates
+#   - TP/SL: tighter than broad ETF strategies (tp_mult=2.0, sl_mult=1.2)
+#
+# Source system: "etf_lowvol_screen" (separate JSON_PICK_SOURCES entry)
+# Output file: non_crypto_agent/data/etf_lowvol_picks.json
+# ---------------------------------------------------------------------------
+_LOWVOL_UNIVERSE = ("USMV", "ACWV", "EFAV", "SPLV", "QUAL", "MTUM", "VLUE")
+
+
+def etf_lowvol_screen(data: dict[str, pd.DataFrame]) -> list[dict]:
+    """iShares/Invesco low-vol factor screen: lowest 30d realized vol, above SMA50."""
+    candidates: list[tuple[float, str, float, pd.DataFrame]] = []
+
+    for symbol in _LOWVOL_UNIVERSE:
+        df = data.get(symbol)
+        if df is None or len(df) < 55:
+            continue
+        close = df["Close"]
+        if pd.isna(close.iloc[-1]) or close.iloc[-1] <= 0:
+            continue
+
+        rets = close.pct_change().dropna()
+        if len(rets) < 30:
+            continue
+        rvol_30d = float(rets.iloc[-30:].std() * (252 ** 0.5))
+
+        sma50_ser = sma(close, 50)
+        if pd.isna(sma50_ser.iloc[-1]) or float(close.iloc[-1]) < float(sma50_ser.iloc[-1]):
+            continue
+
+        r1m = float(close.iloc[-1] / close.iloc[-21] - 1) if len(close) >= 21 else 0.0
+        if r1m <= 0:
+            continue
+
+        candidates.append((rvol_30d, symbol, r1m, df))
+
+    if not candidates:
+        return []
+
+    candidates.sort(key=lambda x: x[0])  # lowest realized vol first
+
+    signals: list[dict] = []
+    for rank, (rvol, symbol, r1m, df) in enumerate(candidates[:3], start=1):
+        close = df["Close"]
+        meta = ETF_SYMBOLS.get(symbol, {"name": symbol})
+        confidence = round(min(0.78, 0.58 + min(0.20, r1m * 5)), 2)
+
+        entry, tp, sl = _etf_tp_sl(close, df["High"], df["Low"], "BUY", tp_mult=2.0, sl_mult=1.2)
+        rr = abs(tp - entry) / abs(entry - sl) if abs(entry - sl) > 0 else 0.0
+        if rr < 1.20:
+            continue
+
+        signals.append({
+            "strategy": "etf_lowvol_screen",
+            "symbol": symbol,
+            "category": "etf",
+            "signal_type": "BUY",
+            "entry_price": round(entry, 4),
+            "take_profit": round(tp, 4),
+            "stop_loss": round(sl, 4),
+            "confidence": confidence,
+            "risk_reward": round(rr, 2),
+            "reason": (
+                f"Low-vol factor screen: 30d rvol={rvol:.1%} (rank #{rank}), "
+                f"above SMA50, 1m={r1m:.1%}, "
+                f"{meta.get('name', symbol)}"
+            ),
+            "timeframe": "1d",
+            "extra": {
+                "rvol_30d_ann": round(rvol, 4),
+                "r1m": round(r1m, 4),
+                "rank_by_rvol": rank,
+                "universe": "lowvol_factor",
+            },
+            "timestamp": _now_iso(),
+        })
+
+    return signals
+
+
+# ---------------------------------------------------------------------------
 # Public registry for the non_crypto_agent
 # ---------------------------------------------------------------------------
 ETF_STRATEGIES: dict[str, callable] = {
@@ -607,4 +700,5 @@ ETF_STRATEGIES: dict[str, callable] = {
     "etf_risk_parity_rotation": etf_risk_parity_rotation,
     "etf_trend_following": etf_trend_following,
     "etf_faber_tactical": etf_faber_tactical,
+    "etf_lowvol_screen": etf_lowvol_screen,
 }
