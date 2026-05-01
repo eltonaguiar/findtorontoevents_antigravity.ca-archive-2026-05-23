@@ -763,7 +763,29 @@
     .os-sub-link .os-sub-text { flex: 1; }
     .os-sub-link .os-sub-arrow { color: #444; font-size: 0.7rem; transition: color 0.15s; }
     .os-sub-link:hover .os-sub-arrow { color: #888; }
-  
+
+    /* events-chip-tap-targets-2026-05-01: enforce a 48 px minimum touch
+     * area on mobile (Material baseline; covers iOS 44 pt and WCAG 2.2 SC
+     * 2.5.8 target size). Targets the imperatively-injected toggles
+     * (#tbd-toggle, #multiday-toggle, #thumbnail-toggle, #near-me-toggle,
+     * #next-month-chip) AND React's filter-chip class shape so the row
+     * stays consistent. Scoped to `(pointer: coarse)` so desktop pointer
+     * users keep the existing compact chip styling. */
+    @media (hover: none) and (pointer: coarse) {
+      #tbd-toggle,
+      #multiday-toggle,
+      #thumbnail-toggle,
+      #near-me-toggle,
+      #next-month-chip {
+        min-height: 48px;
+        min-width: 48px;
+      }
+      /* React's chip row uses .px-4.py-2.rounded-full.text-sm — narrow to
+       * those button instances so we don't bump unrelated rounded buttons. */
+      button.px-4.py-2.rounded-full.text-sm {
+        min-height: 48px;
+      }
+    }
   </style>
 
 </head>
