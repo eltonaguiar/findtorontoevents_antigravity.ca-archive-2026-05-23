@@ -47,79 +47,89 @@
     window.__NEXT_ASSET_PREFIX__ = "/next";
     window.__EVENTS_JSON_PATH__ = "/next/events.json";
     (function () {
-      var f = window.fetch;
-      if (typeof f === "function") {
-        window.fetch = function (input, opts) {
-          var url = typeof input === "string" ? input : (input && input.url);
-          if (url && (url.indexOf("events.json") !== -1)) {
-            var sources = [
-              "/next/events.json",
-              "/events.json",
-              "/data/events.json",
-              "https://raw.githubusercontent.com/eltonaguiar/findtorontoevents.ca/main/next/events.json"
-            ];
+      var nativeFetch = window.fetch;
+      if (typeof nativeFetch !== "function") return;
 
-            function tryFetch(index) {
-              if (index >= sources.length) {
-                console.error("❌ [DIAGNOSTIC] All event sources failed.");
-                return Promise.reject("All sources failed");
-              }
+      // The Next.js useEventsFromGitHub hook does Promise.any() across 4 parallel
+      // event-source fetches. Each one is intercepted here. Without coalescing,
+      // every page load triggers 4×16MB simultaneous downloads — and on slower
+      // mobile networks (real S25 Ultra reports), response.clone() body-sharing
+      // races leave the React caller with an empty body, the hook returns [],
+      // and the user sees the "No Events Loaded" empty state even though the
+      // data is on the server. Coalesce all events.json requests into a single
+      // network fetch held as raw text, and synthesize a fresh Response per
+      // caller from that cached text — guarantees independent, never-consumed
+      // bodies and one HTTP request total.
+      var SOURCES = [
+        "/next/events.json",
+        "/events.json",
+        "/data/events.json",
+        "https://raw.githubusercontent.com/eltonaguiar/findtorontoevents.ca/main/next/events.json"
+      ];
 
-              var currentSource = sources[index];
-              return f.call(this, currentSource, opts).then(function (response) {
-                if (!response.ok) throw new Error("Status " + response.status);
+      var eventsTextPromise = null;
 
-                var clone = response.clone();
-                return clone.json().then(function (data) {
-                  var events = data.events || data;
-                  console.log("✅ [DIAGNOSTIC] Success using: " + currentSource + ". Raw count:", events.length);
-                  // Filter out past-dated events still tagged UPCOMING.
-                  // Per CLAUDE.md Goal #3 + 4-AI panel verdict 2026-04-29: 3625 stale
-                  // events (34% of total) were inflating the events grid as of audit
-                  // on 2026-04-29. See reports/findings_validation_synthesis_2026_04_29.md
-                  // (Finding 8). Filter at the data-source so applyThumbnails(),
-                  // _thumbLookupMap, and the React grid all see only fresh events.
-                  try {
-                    var __today = new Date().toISOString().slice(0, 10);
-                    var __preCount = events.length;
-                    events = events.filter(function (e) {
-                      var d = (e && (e.date || e.start_date || e.startDate || '')).toString().slice(0, 10);
-                      return !d || d >= __today;
-                    });
-                    if (__preCount !== events.length) {
-                      console.log("🧹 [DIAGNOSTIC] Filtered " + (__preCount - events.length) + " past-dated events. Fresh count: " + events.length);
-                    }
-                  } catch (e) {
-                    console.warn("⚠️ [DIAGNOSTIC] Date-staleness filter failed:", e);
-                  }
-                  window.__RAW_EVENTS__ = events;
-
-                  // Diagnostic check for filtering
-                  setTimeout(function () {
-                    var rendered = document.querySelectorAll('[class*="event-card"], [class*="EventCard"]').length;
-                    if (rendered === 0 && events.length > 0) {
-                      console.error("⚠️ [DIAGNOSTIC] Data exists but NO cards rendered. Possible reasons: Hydration fail or strict filters.");
-                    } else if (rendered > 0) {
-                      console.log("✅ [DIAGNOSTIC] Successfully rendered " + rendered + " event cards.");
-                    }
-                  }, 5000);
-
-                  return response;
-                }).catch(function (e) {
-                  console.warn("⚠️ [DIAGNOSTIC] Failed to parse " + currentSource + ". Trying next...");
-                  return tryFetch(index + 1);
-                });
-              }).catch(function (e) {
-                console.warn("⚠️ [DIAGNOSTIC] " + currentSource + " unreachable (" + e.message + "). Trying next...");
-                return tryFetch(index + 1);
-              });
-            }
-
-            return tryFetch(0);
+      function loadEventsText() {
+        if (eventsTextPromise) return eventsTextPromise;
+        eventsTextPromise = (function tryAt(i) {
+          if (i >= SOURCES.length) {
+            console.error("❌ [events-cache] All sources failed.");
+            return Promise.reject(new Error("All sources failed"));
           }
-          return f.apply(this, arguments);
-        };
+          var src = SOURCES[i];
+          return nativeFetch.call(window, src, { cache: "no-store", credentials: "omit" })
+            .then(function (resp) {
+              if (!resp.ok) throw new Error("Status " + resp.status + " from " + src);
+              return resp.text();
+            })
+            .then(function (txt) {
+              // Sanity-parse so we don't cache HTML/error pages that returned 200.
+              var parsed;
+              try { parsed = JSON.parse(txt); }
+              catch (e) { throw new Error("Non-JSON body from " + src); }
+              var events = Array.isArray(parsed) ? parsed
+                          : (parsed && Array.isArray(parsed.events) ? parsed.events : null);
+              if (!events) throw new Error("Unexpected shape from " + src);
+              window.__RAW_EVENTS__ = events;
+              console.log("✅ [events-cache] Loaded " + events.length + " events from " + src);
+              return txt;
+            })
+            .catch(function (e) {
+              console.warn("⚠️ [events-cache] " + src + " failed (" + e.message + "). Trying next...");
+              return tryAt(i + 1);
+            });
+        })(0);
+        // If the entire chain rejects, allow a future retry on the next fetch attempt.
+        eventsTextPromise.catch(function () { eventsTextPromise = null; });
+        return eventsTextPromise;
       }
+
+      // Kick off the single network fetch as soon as the script runs, so the
+      // React bundle finds it warm by the time it asks.
+      loadEventsText();
+
+      window.fetch = function (input, opts) {
+        var url = typeof input === "string" ? input : (input && input.url);
+        if (url && url.indexOf("events.json") !== -1) {
+          return loadEventsText().then(function (txt) {
+            // Each caller gets its own fresh Response — no body sharing, no clone race.
+            return new Response(txt, {
+              status: 200,
+              statusText: "OK",
+              headers: { "Content-Type": "application/json; charset=utf-8" }
+            });
+          }).catch(function (e) {
+            // Last-resort: surface a real failure to the caller so it can retry.
+            return new Response(JSON.stringify({ error: e && e.message || String(e) }), {
+              status: 503,
+              statusText: "Service Unavailable",
+              headers: { "Content-Type": "application/json; charset=utf-8" }
+            });
+          });
+        }
+        return nativeFetch.apply(this, arguments);
+      };
+
       var oldXHR = window.XMLHttpRequest;
       window.XMLHttpRequest = function () {
         var realXHR = new oldXHR();
