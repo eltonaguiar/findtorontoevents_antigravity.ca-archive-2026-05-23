@@ -1022,6 +1022,7 @@ a:hover { text-decoration: underline; }
   <label>Conflicts:</label>
   <select id="f-conflicts"><option value="">Show All</option><option value="no-conflict">No Conflicts Only</option><option value="conflict-only">Conflicts Only</option></select>
   <select id="f-timeframe"><option value="">All Timeframes</option><option value="SCALP">Scalp (&lt;4h)</option><option value="INTRADAY">Intraday (4-24h)</option><option value="SWING">Swing (1-7d)</option><option value="POSITION">Position (7d+)</option><option value="LONG_TERM">Long-Term (1y+)</option></select>
+  <select id="f-concept" title="Filter by strategy concept family (set by concept_registry.py based on strategy name patterns)"><option value="">All Concepts</option><option value="breakout_momentum">Breakout/Momentum</option><option value="mean_reversion">Mean Reversion</option><option value="trend_following">Trend Following</option><option value="value_quality">Value/Quality</option><option value="sentiment_driven">Sentiment Driven</option><option value="statistical_arb">Statistical Arb</option><option value="meme_coin">Meme Coin</option><option value="cta_systematic">CTA Systematic</option><option value="standard">Standard/Other</option></select>
   <label>Sort:</label>
   <select id="f-sort"><option value="">Default (Time)</option><option value="score_desc">Score (high first)</option><option value="ml_composite_score_desc">Method C / ML (high first)</option><option value="smart_score_desc">Smart score (high first)</option><option value="pnl_pct_desc">PnL % (high first)</option><option value="pnl_pct_asc">PnL % (low first)</option><option value="confidence_desc">Confidence (high first)</option><option value="tp_remaining_pct_asc">TP remaining (closest first)</option><option value="age_hours_asc">Newest first</option><option value="age_hours_desc">Oldest first</option></select>
   <button id="btn-best-fresh" style="background:linear-gradient(135deg,#f59e0b,#ef4444);color:#000;border:none;border-radius:6px;padding:6px 16px;font-weight:700;font-size:12px;cursor:pointer;letter-spacing:0.5px;text-transform:uppercase;margin-left:8px;" title="Dashboard-score preset only. Useful for exploration, but not the same as the Smart Picks backend.">Best Score</button>
@@ -4335,7 +4336,7 @@ function resetPickFilters() {
     leverageLabel.style.borderColor = 'rgba(167,139,250,0.3)';
   }
 
-  ['f-asset','f-system','f-status','f-dir','f-pnl','f-conf','f-age','f-tp-rem','f-sort','f-conflicts','f-timeframe'].forEach(id => {
+  ['f-asset','f-system','f-status','f-dir','f-pnl','f-conf','f-age','f-tp-rem','f-sort','f-conflicts','f-timeframe','f-concept'].forEach(id => {
     if (el(id)) el(id).value = '';
   });
   if (el('f-search')) el('f-search').value = '';
@@ -6456,6 +6457,7 @@ function getFilters() {
     sort: el('f-sort').value,
     conflicts: el('f-conflicts').value,
     timeframe: el('f-timeframe') ? el('f-timeframe').value : '',
+    concept: el('f-concept') ? el('f-concept').value : '',
   };
 }
 /** True if symbol is clearly a crypto spot/perp pair (salvage mis-tagged EQUITY rows). */
@@ -6520,6 +6522,7 @@ function matchFilter(pick, f) {
   // Conflict filter
   if (f.conflicts === 'no-conflict' && _conflictSymbols.has(pick.symbol)) return false;
   if (f.conflicts === 'conflict-only' && !_conflictSymbols.has(pick.symbol)) return false;
+  if (f.concept && (pick.concept_family || 'standard') !== f.concept) return false;
   return true;
 }
 
@@ -11314,7 +11317,7 @@ function syncSpAssetBarWithGlobal() {
     else btn.classList.remove('sp-asset-active');
   });
 }
-['f-asset', 'f-system', 'f-status', 'f-dir', 'f-pnl', 'f-conf', 'f-age', 'f-tp-rem', 'f-sort', 'f-conflicts', 'f-timeframe'].forEach(id => {
+['f-asset', 'f-system', 'f-status', 'f-dir', 'f-pnl', 'f-conf', 'f-age', 'f-tp-rem', 'f-sort', 'f-conflicts', 'f-timeframe', 'f-concept'].forEach(id => {
   el(id).addEventListener('change', onFilterChange);
 });
 el('f-search').addEventListener('input', onFilterChange);
