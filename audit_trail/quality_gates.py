@@ -3849,6 +3849,26 @@ def passes_active_gate(pick: Dict[str, Any]) -> bool:
         logger.debug(f"Pick rejected: closed status={status}")
         return False
 
+    # ── Defense-in-depth CRYPTO_BANNED_SYMBOLS check (Issue #622) ──
+    # Per memory `feedback_gate_at_execution_not_generation` and the 2026-04-28
+    # BANNED-tier active-gate investigation: ban enforcement at pick-generation
+    # time alone is not enough — picks must be re-checked at execution
+    # (active-gate) time too. PR #613's Kimi review observed DOGEUSDT in
+    # S-tier active picks despite being entry #1 in CRYPTO_BANNED_SYMBOLS.
+    # Root cause: passes_hedge_fund_gate (which checks the ban) is only
+    # called from passes_smart_gate, NOT from passes_active_gate. So a pick
+    # could fail smart-gate but still appear in active.
+    #
+    # Fix: re-check the ban here at the active-gate boundary.
+    try:
+        from alpha_engine.hedge_fund_quality_gate import CRYPTO_BANNED_SYMBOLS
+        if symbol.upper() in CRYPTO_BANNED_SYMBOLS:
+            logger.debug(f"Pick rejected: symbol in CRYPTO_BANNED_SYMBOLS ({symbol})")
+            return False
+    except ImportError:
+        # Module not importable in this environment (test, alt build) — skip.
+        pass
+
     # ── Phase 2-A CRYPTO SHORT regime-gate / kill-switch (default-OFF) ──
     # Panel finding (7/8, 2026-04-29): CRYPTO SHORT n=448 PF 1.000 (break-even).
     # Two opt-in env-flags (both default-off ÔåÆ no behavior change):
