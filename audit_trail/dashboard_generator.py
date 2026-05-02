@@ -11596,6 +11596,72 @@ def compute_non_crypto_performance(active: list, closed: list) -> dict:
     }
 
 
+# B2 (2026-05-02): Asset-Class × Timeframe coverage grid
+_AC_TF_GRID_ASSET_CLASSES = ["CRYPTO", "EQUITY", "FOREX", "COMMODITY", "BOND", "ETF", "FUTURES"]
+_AC_TF_GRID_TIMEFRAMES = ["SCALP", "INTRADAY", "SWING", "POSITION"]
+
+
+def _build_ac_timeframe_grid(active_picks: list) -> dict:
+    """Build a (asset_class × timeframe) count matrix from active picks.
+
+    Returns a dict with:
+      classes   — ordered list of asset class labels (fixed base + any extras observed)
+      timeframes — ordered list of timeframe labels (fixed order + "UNKNOWN" if needed)
+      cells      — dict mapping "CLASS|TF" to {"count": int, "pick_ids": [str, ...]}
+      totals_by_class — dict mapping class → total active count
+      empty_lanes — list of {"asset_class": str, "timeframe": str} for zero cells
+    """
+    from collections import defaultdict
+
+    cell_data: dict = defaultdict(lambda: {"count": 0, "pick_ids": []})
+    observed_classes: set = set()
+    has_unknown_tf = False
+
+    for pick in active_picks:
+        ac = (pick.get("asset_class") or "UNKNOWN").upper()
+        tf = (pick.get("trade_timeframe") or "").upper().strip() or "UNKNOWN"
+        observed_classes.add(ac)
+        if tf == "UNKNOWN":
+            has_unknown_tf = True
+        key = f"{ac}|{tf}"
+        cell_data[key]["count"] += 1
+        pid = pick.get("id") or pick.get("pick_id") or ""
+        if pid:
+            cell_data[key]["pick_ids"].append(str(pid))
+
+    # Build class list: fixed base first, then any extras observed
+    base_classes = _AC_TF_GRID_ASSET_CLASSES
+    extra_classes = sorted(observed_classes - set(base_classes) - {"UNKNOWN"})
+    all_classes = base_classes + extra_classes
+
+    timeframes = list(_AC_TF_GRID_TIMEFRAMES)
+    if has_unknown_tf:
+        timeframes.append("UNKNOWN")
+
+    cells: dict = {}
+    empty_lanes: list = []
+    totals_by_class: dict = {}
+
+    for ac in all_classes:
+        total = 0
+        for tf in timeframes:
+            key = f"{ac}|{tf}"
+            entry = cell_data.get(key, {"count": 0, "pick_ids": []})
+            cells[key] = {"count": entry["count"], "pick_ids": entry["pick_ids"]}
+            total += entry["count"]
+            if entry["count"] == 0:
+                empty_lanes.append({"asset_class": ac, "timeframe": tf})
+        totals_by_class[ac] = total
+
+    return {
+        "classes": all_classes,
+        "timeframes": timeframes,
+        "cells": cells,
+        "totals_by_class": totals_by_class,
+        "empty_lanes": empty_lanes,
+    }
+
+
 def _filter_active_picks_with_gate(active_picks: list[dict]) -> tuple[list[dict], int]:
     """Re-apply ``passes_active_gate`` to the current in-memory pick state.
 
@@ -13483,6 +13549,7 @@ def generate():
             "by_asset_class": ac_breakdown,
             "hourly_24h": hourly_24h,
             "asset_class_health": asset_class_health,
+            "asset_class_timeframe_grid": _build_ac_timeframe_grid(final_active_picks),
         },
         "backtest_vs_forward": bt_vs_fwd,
         "hf_decay_watchlist": hf_decay_watchlist,
