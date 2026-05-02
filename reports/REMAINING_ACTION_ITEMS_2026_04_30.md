@@ -1007,6 +1007,18 @@ note.
 ### Million-dollar question for the recent window
 **No** equal-weight across all active picks (~25% loss in 4 of 6 classes after costs). **Yes** in COMMODITY (small) and BOND (tiny n). The `st_fear_greed_contrarian` LONG CRYPTO + `rs-breakout-scout` LONG EQUITY hand-picked subset (per the prior audit) remains the only plausibly profitable cherry-pick.
 
+**2026-05-02 loop iteration findings (run ~10:30 UTC):**
+- **V1**: ⏳ still pending — re-checked `active_picks.json` (143 picks, 0 UEPS) and `dashboard_data.json` (19 active, 0 closed). Root cause remains intentional: `UEPS_LONG_HORIZON_GATE_BYPASS_ENABLED` disabled by design; earliest enable 2026-05-15.
+- **V2**: ⏳ still pending — 0 EQUITY×POSITION in `dashboard_data.json`. Self-resolves as POSITION-timeframe picks close naturally.
+- **Open PR audit**: Only 13 open PRs remain (vs 20+ duplicates during escalation). New PRs since last run: #669 (B2 re-impl), #665 (B17 re-impl superseding #601), #664 (audit credibility sidecars), #660 (emergency gate fixes), #661 (infra v2.0). Several previously-tracked items confirmed merged:
+  - **B6 (concept UI chips)**: ✅ confirmed on main — `f-concept` dropdown with 9 options at `template.html:1105`; filter logic at line 6692.
+  - **B7 schema+freshness guard**: ✅ confirmed on main — `cot_signals.json` in `JSON_PICK_SOURCES` at `dashboard_generator.py:3967` with 14-day staleness check at :4096.
+  - **B16 (forward_edge_audit.py)**: ✅ confirmed on main — file exists, referenced as prereq by PR #665.
+  - **B20 (penny_screener)**: ✅ confirmed on main — registered at `dashboard_generator.py:3951`.
+  - **B15 (cross_asset_correlation.py)**: ✅ confirmed on main as opt-in sidecar.
+- **B11 investigation**: existing ETF emitters (`etf_sector_picks.json`, `leveraged_etf_decay_picks.json`, `non_crypto_agent/data/etf_picks.json`) are all stub/metadata files — zero actual picks. 0 ETF active picks in dashboard. The 86.8% kimi concentration figure is stale; B11 should first investigate why existing emitters produce 0 picks before adding more sources. Marking B11 as 🔬 needs-investigation.
+- **B14 (slippage stress test)**: ✅ actionable now — 1514 CRYPTO closed picks in `dashboard_data.json` with full `entry_price/take_profit/stop_loss/pnl_pct` fields. `tools/data/transaction_costs.json` exists from B16. PR #586 closed without merge. **B14 selected for this run.** Branch: `feat/b14-slippage-stress-2026-05-02`.
+
 ## 7. When to stop
 
 The loop completes when:
