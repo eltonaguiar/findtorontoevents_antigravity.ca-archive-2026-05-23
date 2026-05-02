@@ -160,9 +160,33 @@ def hf_smart_pick_post_score_reason(
 
 
 def suggested_kelly_notional_fraction(scored: dict[str, Any], cfg: Optional[dict[str, Any]] = None) -> float:
-    """Conservative fractional Kelly cap (no fake edge); uses forward_wr if present."""
+    """Conservative fractional Kelly cap (no fake edge); uses forward_wr if present.
+
+    CORRECTED 2026-05-02: Foolproof Action Plan v2.1 — Kelly is now dynamic by R:R band.
+    R:R < 1.5 or > 2.0 = 0% (negative-EV bands). R:R 1.5-2.0 = 11.8% max (was uniform 25%).
+    Falls back to legacy kelly_cap_fraction if kelly_by_rr_band is not present in config.
+    """
     cfg = cfg if cfg is not None else load_hf_quality_gates()
-    cap = float(cfg.get("kelly_cap_fraction", 0.25))
+
+    # --- R:R band-aware Kelly (Foolproof v2.1) ---
+    rr = float(scored.get("rr_ratio") or scored.get("risk_reward") or scored.get("rr") or 0)
+    kelly_bands = cfg.get("kelly_by_rr_band")
+    if kelly_bands and isinstance(kelly_bands, dict):
+        if 0 < rr < 1.5:
+            cap = float(kelly_bands.get("below_1.50", 0.0))
+        elif 1.5 <= rr <= 2.0:
+            cap = float(kelly_bands.get("1.50_2.00", 0.118))
+        elif rr > 2.0:
+            cap = float(kelly_bands.get("above_2.00", 0.0))
+        else:
+            cap = float(cfg.get("kelly_cap_fraction", 0.118))
+    else:
+        cap = float(cfg.get("kelly_cap_fraction", 0.25))
+
+    # Zero-cap bands (negative EV) — return immediately without fake edge math
+    if cap <= 0.0:
+        return 0.0
+
     fwd = scored.get("strat_fwd_wr")
     if fwd is None:
         fwd = scored.get("forward_wr")

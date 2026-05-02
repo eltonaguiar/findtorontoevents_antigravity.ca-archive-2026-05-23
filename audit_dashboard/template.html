@@ -905,6 +905,157 @@ a:hover { text-decoration: underline; }
 })();
 </script>
 
+<!-- DAILY EDGE REPORT PANEL — surfaces composite edge scores from
+     scripts/daily_edge_report.py (Foolproof Action Plan v2.1 §6.2).
+     Data source: audit_dashboard/data/edge_report.json (regenerated daily).
+     Renders per-asset-class edge tier (STRONG/MODERATE/WEAK) + danger zone
+     alerts + top-level recommended action. Auto-refreshes every 15 min. -->
+<div id="daily-edge-report-card" style="max-width:1180px;margin:8px auto 12px;padding:14px 20px;background:linear-gradient(135deg,rgba(34,197,94,0.08),rgba(6,182,212,0.06));border:1px solid rgba(34,197,94,0.35);border-radius:12px;color:#e0f7ff;display:none">
+  <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:10px">
+    <span style="font-size:1.05em;font-weight:700;color:#22c55e;letter-spacing:0.4px">&#x1F4C8; Daily Edge Report</span>
+    <span style="color:#cbd5e1;font-size:0.88em">Composite edge scores per asset class — PSR 40% / Sharpe 25% / WR 20% / Skew 15%</span>
+    <span id="daily-edge-report-meta" style="margin-left:auto;font-size:0.78em;color:#94a3b8"></span>
+  </div>
+  <div id="daily-edge-report-body" style="overflow-x:auto">
+    <div style="font-size:0.85em;color:#94a3b8;font-style:italic">Loading edge report&hellip;</div>
+  </div>
+  <div id="daily-edge-report-action" style="margin-top:10px;padding:8px 12px;border-radius:6px;font-size:0.85em;font-weight:600;display:none"></div>
+  <div id="daily-edge-report-danger" style="margin-top:8px;font-size:0.78em;color:#f87171;display:none"></div>
+</div>
+<script>
+(function renderDailyEdgeReport(){
+  function fmt(v, digits){
+    if (v === null || v === undefined || isNaN(v)) return '&mdash;';
+    return Number(v).toFixed(digits == null ? 2 : digits);
+  }
+  function tierColor(tier){
+    if (!tier) return '#94a3b8';
+    tier = String(tier).toUpperCase();
+    if (tier === 'STRONG') return '#22c55e';
+    if (tier === 'MODERATE') return '#f59e0b';
+    if (tier === 'WEAK') return '#ef4444';
+    return '#94a3b8';
+  }
+  function tierBg(tier){
+    if (!tier) return 'rgba(148,163,184,0.08)';
+    tier = String(tier).toUpperCase();
+    if (tier === 'STRONG') return 'rgba(34,197,94,0.12)';
+    if (tier === 'MODERATE') return 'rgba(245,158,11,0.12)';
+    if (tier === 'WEAK') return 'rgba(239,68,68,0.12)';
+    return 'rgba(148,163,184,0.08)';
+  }
+  function render(){
+    var host = document.getElementById('daily-edge-report-body');
+    var meta = document.getElementById('daily-edge-report-meta');
+    var actionEl = document.getElementById('daily-edge-report-action');
+    var dangerEl = document.getElementById('daily-edge-report-danger');
+    var card = document.getElementById('daily-edge-report-card');
+    if (!host || !card) return;
+
+    var data = window.DAILY_EDGE_REPORT_DATA || null;
+    if (!data || !data.asset_classes || Object.keys(data.asset_classes).length === 0){
+      host.innerHTML = '<div style="font-size:0.85em;color:#94a3b8;font-style:italic">No edge report data yet. Run <code>python scripts/daily_edge_report.py</code> to generate <code>audit_dashboard/data/edge_report.json</code>.</div>';
+      if (meta) meta.textContent = '';
+      card.style.display = 'block';
+      if (actionEl) actionEl.style.display = 'none';
+      if (dangerEl) dangerEl.style.display = 'none';
+      return;
+    }
+
+    card.style.display = 'block';
+    if (meta && data.generated_at) meta.textContent = 'updated ' + data.generated_at;
+
+    var classes = Object.keys(data.asset_classes).sort();
+    var rows = classes.map(function(ac){
+      var r = data.asset_classes[ac] || {};
+      var tier = r.tier || 'WEAK';
+      var color = tierColor(tier);
+      var bg = tierBg(tier);
+      var sourceBadge = r.source === 'research_data' ? ' <span style="font-size:0.72em;color:#94a3b8;background:rgba(148,163,184,0.15);padding:1px 4px;border-radius:3px">research</span>' : '';
+      return ''
+        + '<tr style="background:' + bg + '">'
+        + '<td style="padding:6px 10px;font-weight:600;color:#e0f7ff">' + ac + sourceBadge + '</td>'
+        + '<td style="padding:6px 10px;text-align:right;font-weight:700;color:' + color + '">' + tier + '</td>'
+        + '<td style="padding:6px 10px;text-align:right">' + fmt(r.edge_score, 3) + '</td>'
+        + '<td style="padding:6px 10px;text-align:right">' + fmt(r.sharpe, 3) + '</td>'
+        + '<td style="padding:6px 10px;text-align:right">' + fmt(r.psr, 3) + '</td>'
+        + '<td style="padding:6px 10px;text-align:right">' + fmt(r.win_rate, 1) + '%</td>'
+        + '<td style="padding:6px 10px;text-align:right;color:#94a3b8">' + (r.n_samples || 0) + '</td>'
+        + '</tr>';
+    }).join('');
+
+    host.innerHTML = ''
+      + '<table style="width:100%;border-collapse:collapse;font-size:0.86em">'
+      +   '<thead><tr style="border-bottom:1px solid rgba(148,163,184,0.3);color:#94a3b8;text-align:left">'
+      +     '<th style="padding:6px 10px">Asset Class</th>'
+      +     '<th style="padding:6px 10px;text-align:right">Tier</th>'
+      +     '<th style="padding:6px 10px;text-align:right">Edge Score</th>'
+      +     '<th style="padding:6px 10px;text-align:right">Sharpe</th>'
+      +     '<th style="padding:6px 10px;text-align:right">PSR</th>'
+      +     '<th style="padding:6px 10px;text-align:right">Win Rate</th>'
+      +     '<th style="padding:6px 10px;text-align:right">N</th>'
+      +   '</tr></thead>'
+      +   '<tbody>' + rows + '</tbody>'
+      + '</table>';
+
+    // Recommended action banner
+    if (actionEl && data.recommended_action){
+      actionEl.style.display = 'block';
+      var actionColor = '#22c55e', actionBg = 'rgba(34,197,94,0.12)';
+      if (data.recommended_action.indexOf('REDUCE') !== -1 || data.recommended_action.indexOf('HALT') !== -1){
+        actionColor = '#ef4444'; actionBg = 'rgba(239,68,68,0.12)';
+      } else if (data.recommended_action.indexOf('INCREASE') !== -1){
+        actionColor = '#22c55e'; actionBg = 'rgba(34,197,94,0.12)';
+      } else {
+        actionColor = '#f59e0b'; actionBg = 'rgba(245,158,11,0.12)';
+      }
+      actionEl.style.color = actionColor;
+      actionEl.style.background = actionBg;
+      actionEl.style.border = '1px solid ' + actionColor;
+      actionEl.textContent = 'Recommended Action: ' + data.recommended_action;
+    }
+
+    // Danger zone alerts
+    if (dangerEl && data.danger_zone && data.danger_zone.length > 0){
+      dangerEl.style.display = 'block';
+      var dzHtml = data.danger_zone.map(function(dz){
+        return '<span style="display:inline-block;margin-right:12px"><strong>' + dz.asset_class + '</strong>: ' + dz.reason + ' &rarr; ' + dz.action + '</span>';
+      }).join('');
+      dangerEl.innerHTML = '&#x26A0;&#xFE0F; Danger Zone: ' + dzHtml;
+    } else if (dangerEl) {
+      dangerEl.style.display = 'none';
+    }
+  }
+
+  function loadEdgeReport(){
+    fetch('data/edge_report.json?t=' + Date.now(), { cache: 'no-store' })
+      .then(function(r){ return r.ok ? r.json() : null; })
+      .then(function(data){
+        if (data && data.asset_classes){
+          window.DAILY_EDGE_REPORT_DATA = data;
+          render();
+        }
+      })
+      .catch(function(e){
+        console.warn('[EdgeReport] fetch failed:', e.message);
+        // Show empty state on failure so the panel isn't stuck on "Loading..."
+        window.DAILY_EDGE_REPORT_DATA = null;
+        render();
+      });
+  }
+
+  if (document.readyState === 'loading'){
+    document.addEventListener('DOMContentLoaded', loadEdgeReport);
+  } else {
+    loadEdgeReport();
+  }
+  // Re-render once DASHBOARD_DATA arrives (edge report may be embedded in payload)
+  document.addEventListener('dashboard-data-loaded', render);
+  // Auto-refresh every 15 minutes (same cadence as dashboard data)
+  setInterval(loadEdgeReport, 15 * 60 * 1000);
+})();
+</script>
+
 <!-- TIER-2 PROVEN HERO CARDS — promotes 4 buried high-edge strategies from
      the alphabetical systems[] grid into a featured panel above the fold.
      Data source: window.DASHBOARD_DATA.tier2_proven_strategies (computed in

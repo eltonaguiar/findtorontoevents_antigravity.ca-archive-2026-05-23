@@ -253,12 +253,15 @@ SMART_PICKS_MIN_SCORE_ETF = (
     60  # RAISED 40->60 (2026-04-21): Hedge fund ETF standards
 )
 SMART_PICKS_MIN_CONFIDENCE = 0.60  # Sweet spot: 0.60-0.70 = 61% WR per decile test
-# ML score gate is currently DISABLED — ml_score is not reliably populated upstream,
-# so enforcing a floor rejects large fractions of otherwise-valid picks.
-# Historical target was 0.60 (IC=+0.33 on decile test; <0.50 was the 22% WR kill zone).
-# Re-enable only after validating ml_score fill rate on live picks.
-# Canonical value is the single assignment further below (SMART_PICKS_MIN_ML_SCORE = 0.0).
-# Prior duplicate assignment removed 2026-04-19 per code review (Finding 2).
+# CORRECTED 2026-05-02: ml_score gate RE-ENABLED at >= 0.90 per Foolproof Action Plan v2.1.
+# Independent verification on shadow data (n=253): 0.9-1.0 band = 66.7% accuracy.
+# 0.8-0.9 band = 39.3% accuracy (worse than coin flip). 0.0-0.8 = toxic.
+# The previous 0.60 threshold was dangerously low — it passed signals in bands
+# with no verified edge. 0.90 is the only statistically validated floor.
+# Fill-rate caveat: if ml_score is missing on >50% of live picks, the gate will
+# reject too many. Monitor fill rate via dashboard telemetry. If fill rate < 50%,
+# consider hybrid: ml_score >= 0.90 OR (ml_score missing AND score >= 70).
+# Prior 0.0 (disabled) and 0.60 assignments superseded by Foolproof v2.1.
 
 # ── PREFERRED STRATEGY-SYMBOL PAIRS (HF-P0 ┬º2.4, 2026-04-05 claude-noncrypto-drilldown) ──
 # Whitelist of empirically vetted (asset_class, strategy, symbol, timeframe) combos from
@@ -511,8 +514,8 @@ def _compute_cross_asset_confluence(all_picks: List[Dict[str, Any]]) -> Dict[str
 SMART_PICKS_MAX_CONFIDENCE = 0.95  # Cap overconfident picks
 ACTIVE_PICKS_MIN_RR = 1.0
 SMART_PICKS_MIN_RR = 1.5
-SMART_PICKS_MAX_RR = 3.5  # R:R ceiling — widened: docstring golden combo is R:R 2.0-3.0, old 1.75 was too narrow
-SMART_PICKS_MIN_ML_SCORE = 0.0  # Disabled - ML scores not currently populated
+SMART_PICKS_MAX_RR = 2.0  # ACTIVATED 2026-05-02 Phase 0 (Foolproof v2.1): Tightened from 3.5→2.0. R:R > 2.0 band is catastrophic (PF 0.35, avg loss -17.88%). 1.5-2.0 is where ALL alpha lives (PF 5.81, Kelly +47.2%).
+SMART_PICKS_MIN_ML_SCORE = 0.90  # ACTIVATED 2026-05-02 Phase 0 (Foolproof v2.1): Raised from 0.0→0.90. Independent verification on shadow data (n=253): 0.9-1.0 band = 66.7% accuracy. 0.8-0.9 band = 39.3% accuracy (worse than coin flip). 0.0-0.8 = toxic. Fill-rate caveat: if ml_score missing on >50% of live picks, monitor via dashboard telemetry and consider hybrid fallback.
 # 2026-04-14 edge-filter audit (all-picks, no cherry-picking):
 # Trust≥3 outperforms Trust≥5 for crypto (PF 1.98 on n=689 vs PF 1.96 on n=348)
 # and equity (PF 2.62 on n=119 vs PF 2.09 on n=201). Lowering from 5ÔåÆ3 widens

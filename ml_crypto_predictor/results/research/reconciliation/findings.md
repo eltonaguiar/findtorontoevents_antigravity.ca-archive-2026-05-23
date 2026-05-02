@@ -1,6 +1,6 @@
 # reconciliation_researcher — resolver flicker share
 
-_Generated: 2026-05-02T04:02:15.958373+00:00_
+_Generated: 2026-05-02T19:05:53.327558+00:00_
 
 **Question:** rec_001 — How much of the audit's 'wins' is sub-bps flicker?
 

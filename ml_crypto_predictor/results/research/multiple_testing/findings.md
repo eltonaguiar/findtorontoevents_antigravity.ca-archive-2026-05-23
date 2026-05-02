@@ -1,6 +1,6 @@
 # multiple_testing_researcher — BH-FDR over source-systems
 
-_Generated: 2026-05-02T04:02:15.958373+00:00_
+_Generated: 2026-05-02T19:05:53.327558+00:00_
 
 **Question:** mt_001 — How many sources survive 5%-FDR?
 

@@ -1,6 +1,6 @@
 # vol_targeting_researcher — vol-targeting on losing series doesn't help
 
-_Generated: 2026-05-02T04:02:15.958373+00:00_
+_Generated: 2026-05-02T19:05:53.327558+00:00_
 
 **Question:** vt_001 — Does HAR-RV vol-targeting reduce CRYPTO MDD?
 

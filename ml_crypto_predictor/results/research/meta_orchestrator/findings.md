@@ -1,6 +1,6 @@
 # meta_orchestrator_researcher — first trigger watchdog target identified
 
-_Generated: 2026-05-02T04:02:15.958373+00:00_
+_Generated: 2026-05-02T19:05:53.327558+00:00_
 
 **Question:** mo_001 — Which class/source should spawn a deep-dive first?
 

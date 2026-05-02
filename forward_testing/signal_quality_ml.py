@@ -30,7 +30,7 @@ class SignalQualityPredictor:
     """
     
     def __init__(self, db_path: str = "forward_tracking.db", 
-                 quality_threshold: float = 0.6):
+                 quality_threshold: float = 0.90):
         """
         Initialize quality predictor.
         
@@ -50,7 +50,7 @@ class SignalQualityPredictor:
         self.feature_columns = None
         self.model_stats = {}
         
-        logger.info(f"Signal Quality Predictor initialized (threshold: {quality_threshold})")
+        logger.info(f"Signal Quality Predictor initialized (threshold: {quality_threshold}) — Foolproof Action Plan v2.1: ml_score >= 0.90 required per independent verification (66.7% accuracy vs 39.3% at 0.8-0.9)")
     
     def _load_historical_signals(self) -> pd.DataFrame:
         """Load historical signals with outcomes."""

@@ -1,6 +1,6 @@
 # factor_overlay_researcher — net-of-impact baseline must land first
 
-_Generated: 2026-05-02T04:02:15.958373+00:00_
+_Generated: 2026-05-02T19:05:53.327558+00:00_
 
 **Question:** fac_001 — Per-class factor sleeves (12-1 momentum + quality)?
 

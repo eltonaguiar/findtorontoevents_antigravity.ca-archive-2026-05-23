@@ -1,13 +1,13 @@
 {
-  "version": 1,
+  "version": 2.1,
   "enabled": false,
-  "doc": "Hedge-fund-grade optional post-score filters for smart_picks_engine. Set enabled=true after validating thresholds on your book.",
+  "doc": "Foolproof Action Plan v2.1 (2026-05-02) — Corrected per independent quant verification. R:R 1.5-2.0 is where ALL alpha lives (PF 5.81, Kelly +47.2%). ml_score >= 0.90 required (66.7% accuracy vs 39.3% at 0.8-0.9). Tracking window extended to 120h (72.7% of picks still open at 24h). IMPORTANT: enabled=false during 8-week soft rollout (Week 1 log-only, Week 2-3 25% traffic, Week 4-5 50/50, Week 6-7 75/25, Week 8+ full). Set enabled=true ONLY after validating improvement in treatment vs control. Abort trigger: any asset class PF < 0.80 for 5+ consecutive days.",
   "min_elite_score": 80,
-  "min_risk_reward": 0.8,
+  "min_risk_reward": 1.5,
   "max_risk_reward": 2.0,
-  "note_rr_band": "Closed-book: R:R ~1.0–1.5 band strongest; R:R > 2.0 often never hits TP. Cap tightened from 2.5 to 2.0 (2026-04-08).",
-  "max_signal_age_hours": 4,
-  "max_signal_age_hours_copy_trader": 24,
+  "note_rr_band": "CORRECTED 2026-05-02: Independent verification shows 1.25-1.5 band PF 1.01 (unprofitable). 1.5-2.0 band PF 5.81, Kelly +47.2%. >2.0 band catastrophic PF 0.35. Floor raised from 0.8 to 1.5, ceiling kept at 2.0.",
+  "max_signal_age_hours": 120,
+  "max_signal_age_hours_copy_trader": 120,
   "min_mtf_agree_numerator": 2,
   "min_mtf_agree_denominator": 3,
   "trust_tier_order": [
@@ -23,6 +23,36 @@
   "min_trust_tier": "WATCH",
   "require_macro_overlay_when_snapshot_present": true,
   "mtf_strict_if_no_ratio": false,
-  "kelly_cap_fraction": 0.25,
-  "note_elite_vs_ml": "Repo IC work shows ml_score predicts PnL better than elite_score; keep elite gate optional. Prefer enabling min_ml_composite in code if tightening."
+  "kelly_cap_fraction": 0.118,
+  "kelly_by_rr_band": {
+    "1.50_2.00": 0.118,
+    "below_1.50": 0.0,
+    "above_2.00": 0.0
+  },
+  "min_ml_score": 0.90,
+  "ml_score_bands": {
+    "0.70_0.90": {"action": "pass", "sizing": 0.50},
+    "0.90_1.00": {"action": "pass", "sizing": 1.00}
+  },
+  "tracking_window_hours": 120,
+  "transaction_cost_model": {
+    "crypto": 0.0023,
+    "meme": 0.0053,
+    "forex": 0.0003,
+    "equity": 0.0003,
+    "bond": 0.0005
+  },
+  "soft_rollout": {
+    "week_1": "log_only",
+    "week_2_3": "25_pct_traffic",
+    "week_4_5": "50_50_split",
+    "week_6_7": "75_25_split",
+    "week_8_plus": "full_deployment"
+  },
+  "abort_trigger": {
+    "pf_threshold": 0.80,
+    "consecutive_days": 5,
+    "action": "revert_to_previous_gates"
+  },
+  "note_elite_vs_ml": "CORRECTED 2026-05-02: ml_score >= 0.90 required per independent verification (66.7% accuracy). 0.8-0.9 band was 39.3% accuracy (worse than coin flip). Elite gate remains optional fallback."
 }

@@ -1,6 +1,6 @@
 # transaction_cost_researcher — slippage flips PF sign
 
-_Generated: 2026-05-02T04:02:15.958373+00:00_
+_Generated: 2026-05-02T19:05:53.327558+00:00_
 
 **Question:** tc_001 — Does literature-prior slippage flip gross-positive to net-negative?
 

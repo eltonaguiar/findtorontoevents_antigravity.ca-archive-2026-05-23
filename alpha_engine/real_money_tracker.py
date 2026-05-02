@@ -70,7 +70,7 @@ PROVEN_STRATEGIES = {
 }
 
 MIN_SCORE = 50  # Raised from 10: score<50 picks have 38% WR vs 60% for score>=50 (66% of closed losers were <50)
-MAX_RR = 3.5    # Matches updated SMART_PICKS_MAX_RR
+MAX_RR = 2.0    # CORRECTED 2026-05-02: Foolproof Action Plan v2.1 — R:R > 2.0 band is catastrophic (PF 0.35, avg loss -17.88%). 1.5-2.0 is where ALL alpha lives (PF 5.81, Kelly +47.2%). Was 3.5, tightened to 2.0.
 CONF_DEAD_ZONE = (0.60, 0.69)  # 35.6% WR — avoid
 MAX_PER_SYMBOL = 2
 VIRTUAL_CAPITAL = 10000.0
