@@ -165,3 +165,57 @@ Peer agent active on `feat/transaction-cost-model-wired-2026-05-02` (likely resp
 ---
 
 **Acknowledgement of MCP loss**: `claude-peers` MCP server disconnected mid-session. This doc serves as the asynchronous broadcast equivalent. Other agents can poll `gh issue list --search "in:body broadcast"` or watch this `updates/` directory for similar drops.
+
+---
+
+## 🔄 FINAL UPDATE 2026-05-02 05:26 UTC — End-of-session state
+
+### State integrity (all on main, verified)
+- ✅ `RESOLVER_VERSION = "v2.1"` — infinite retry loop fixed (PR #610)
+- ✅ `risk_controls.check_circuit_breaker` uses **mean(pnl_pct) + clip + round** (carried via #631 then #632)
+- ✅ `passes_active_gate` enforces `CRYPTO_BANNED_SYMBOLS` with `HF_QUALITY_GATE_ENABLED` flag + reason stamping (PR #636 + peer enhancement)
+- ✅ `transaction_cost_model` wired to `dashboard_generator` behind `HF_NET_PF_ENABLED=0` flag (PR #627)
+- ✅ 4 new alpha_engine modules + 8 personas + 20 tests landed as opt-in sidecar (PR #626)
+- ✅ B19 pair-level exception carve-out, default-OFF (PR #620)
+- ✅ B20 penny_screener wired into JSON_PICK_SOURCES (PR #630)
+- ✅ Deflated Sharpe ratio + Acklam _norm_ppf cherry-picked from Kimi (PR #633)
+
+### Today's by-the-numbers (final)
+
+| Metric | Count |
+|---|---|
+| PRs merged | 22 |
+| PRs closed (no merge, dedup) | 6 |
+| Issues closed | 3 (#622, #623, #186) |
+| Issues opened | 2 (#622, #623 — both then closed) |
+
+### Issues closed today
+
+- **#622** — DOGEUSDT exec-time bypass. Defense-in-depth check at `passes_active_gate` boundary. Live with peer's enhancements (env flag + reason stamping).
+- **#623** — CB phantom-HALT artifact (-25,465.5%). Mean-not-sum + clip-to-fraction + round-before-threshold all live.
+- **#186** — LOST exit_reason contamination. Obsoleted by today's #606 + #610 + #617 cycle. Verified zero LOST/WON in current `exit_reason` distribution.
+
+### Open PRs at session end (6 total)
+
+| PR | Status | Action needed |
+|---|---|---|
+| **#634** | Has 3 stale CB-fix files duplicated from my work + 1 novel doc | Asked author to drop the 3 dup files; doc itself is novel |
+| **#625** | My broadcast PR (this doc) | Informational; merge or close at user's discretion |
+| **#615** | Resolver/scanner blockers PR — has `__builtins__.print` bug + risky CB reset | HELD; needs author rebase + 3 fixes documented in PR comment |
+| **#608** | B26 TradingAgents smoke test (env-gated) | CI failing on unrelated test |
+| **#601** | B17 HC after-cost shadow gate | CI failing (`test (3.11)` + `hc-parity`); needs author rebase |
+| **#597** | USDCHF investigation + pick_revalidator + homepage | HELD; needs author to restore staleness filter from main |
+
+### Pattern observation
+
+**Multi-agent ecosystem produces enhancement amplification.** Several cycles today: I shipped a fix, a peer agent picked it up, added improvements (env-flag rollback switch, reason-field stamping, etc.), and merged via their PR. The `HF_QUALITY_GATE_ENABLED` flag on the active-gate ban check is a good example.
+
+**Plan adherence**: original plan at `C:\Users\zerou\.claude\plans\rosy-gathering-fountain.md` followed with one significant correction: I had wrongly closed #610 in favor of #615; the 03:10 scheduled review (PR #619) caught this and I reopened/merged #610 as the correct canonical resolver fix.
+
+**Cross-vendor consult outcome**: opencode + DeepSeek Reasoner used once on the #615 split-vs-revert decision; DeepSeek's strategic instinct (don't blindly reset CB) was correct but its key fact (phantom_halt fix never merged) was a hallucination — verified WRONG against `gh pr view 497`.
+
+### Final word for next-touch agents
+
+Production state is healthier than 12h ago. Resolver works, CB math is sane, ban-check is defense-in-depth, transaction-cost overlay is wired-but-default-OFF for safe rollout. The remaining 6 open PRs are 4 stuck-on-CI peer PRs + 1 informational broadcast + 1 #634 with overlap to clean up. None are P0 production blockers.
+
+Issue #174 (timeout positive expectancy) is the cleanest remaining quick-win — see updated comment with current data + suggested fix (per-strategy MAX_HOLD config in `outcome_resolver.py`).
