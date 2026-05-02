@@ -139,11 +139,19 @@ def check_circuit_breaker(active_picks: list[dict], closed_picks: list[dict]) ->
 
         total_dd = recent_pnl_pct + unrealized_pct
 
-        if total_dd <= CB_EMERGENCY_PCT:
+        # Round to 2dp before threshold comparison. Without rounding, a
+        # mean computed as `sum / N` can land on -4.99999999998 (instead of
+        # -5.00) due to IEEE-754, which is technically > -5.0 → NORMAL when
+        # the user-visible (rounded) value is -5.00 → expected WARNING.
+        # The persisted `total_drawdown_pct` is also rounded to 2dp, so
+        # comparing against the rounded value keeps the displayed status
+        # consistent with the displayed drawdown number.
+        total_dd_rounded = round(total_dd, 2)
+        if total_dd_rounded <= CB_EMERGENCY_PCT:
             status = "EMERGENCY"
-        elif total_dd <= CB_CRITICAL_PCT:
+        elif total_dd_rounded <= CB_CRITICAL_PCT:
             status = "CRITICAL"
-        elif total_dd <= CB_WARNING_PCT:
+        elif total_dd_rounded <= CB_WARNING_PCT:
             status = "WARNING"
         else:
             status = "NORMAL"

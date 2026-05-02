@@ -69,9 +69,61 @@ try:
     def _norm_cdf(x: float) -> float:
         return float(_scipy_norm.cdf(x))
 
+    def _norm_ppf(p: float) -> float:
+        """Standard normal inverse CDF (quantile function).
+
+        Used by :func:`deflated_sharpe_ratio` for E[max SR] under the null.
+        Falls back to Acklam's approximation if scipy is unavailable.
+        """
+        return float(_scipy_norm.ppf(p))
+
 except ImportError:  # pragma: no cover - scipy fallback path
     def _norm_cdf(x: float) -> float:
         return 0.5 * (1.0 + math.erf(x / math.sqrt(2.0)))
+
+    def _norm_ppf(p: float) -> float:
+        """Standard normal inverse CDF — Acklam (2003) approximation.
+
+        Accurate to ~1.5e-9 over the entire domain. Falls back to ±inf
+        for p <= 0 or p >= 1. Source: Peter J. Acklam, "An algorithm for
+        computing the inverse normal cumulative distribution function".
+        """
+        if p <= 0.0:
+            return -math.inf
+        if p >= 1.0:
+            return math.inf
+
+        # Acklam coefficients
+        a = (-3.969683028665376e01, 2.209460984245205e02,
+             -2.759285104469687e02, 1.383577518672690e02,
+             -3.066479806614716e01, 2.506628277459239e00)
+        b = (-5.447609879822406e01, 1.615858368580409e02,
+             -1.556989798598866e02, 6.680131188771972e01,
+             -1.328068155288572e01)
+        c = (-7.784894002430293e-03, -3.223964580411365e-01,
+             -2.400758277161838e00, -2.549732539343734e00,
+             4.374664141464968e00, 2.938163982698783e00)
+        d = (7.784695709041462e-03, 3.224671290700398e-01,
+             2.445134137142996e00, 3.754408661907416e00)
+
+        p_low = 0.02425
+        p_high = 1.0 - p_low
+
+        if p < p_low:
+            q = math.sqrt(-2.0 * math.log(p))
+            num = ((((c[0] * q + c[1]) * q + c[2]) * q + c[3]) * q + c[4]) * q + c[5]
+            den = (((d[0] * q + d[1]) * q + d[2]) * q + d[3]) * q + 1.0
+            return num / den
+        if p <= p_high:
+            q = p - 0.5
+            r = q * q
+            num = (((((a[0] * r + a[1]) * r + a[2]) * r + a[3]) * r + a[4]) * r + a[5]) * q
+            den = (((((b[0] * r + b[1]) * r + b[2]) * r + b[3]) * r + b[4]) * r + 1.0)
+            return num / den
+        q = math.sqrt(-2.0 * math.log(1.0 - p))
+        num = ((((c[0] * q + c[1]) * q + c[2]) * q + c[3]) * q + c[4]) * q + c[5]
+        den = (((d[0] * q + d[1]) * q + d[2]) * q + d[3]) * q + 1.0
+        return -num / den
 
 
 # ---------------------------------------------------------------------------
@@ -279,6 +331,101 @@ def probabilistic_sharpe_ratio(
 
 
 # ---------------------------------------------------------------------------
+# Deflated Sharpe Ratio (Bailey & Lopez de Prado 2014)
+# Cherry-picked from Kimi's hedge-fund-uplift work 2026-05-02. Genuinely missing
+# from the original module — required to deflate Sharpe estimates by the
+# multiple-trials selection bias inherent in any backtest sweep.
+# ---------------------------------------------------------------------------
+def deflated_sharpe_ratio(
+    returns: Sequence[float],
+    n_trials: int,
+    skewness: float | None = None,
+    kurtosis: float | None = None,
+) -> float:
+    """Deflated Sharpe Ratio — Sharpe corrected for multiple-testing selection bias.
+
+    DSR = P(SR > E[max(SR_n)] | n_trials, skew, kurtosis)
+
+    When many strategies are backtested and the best one is selected, the
+    headline Sharpe is upward-biased. DSR estimates the probability that the
+    *selected* Sharpe is statistically significant after accounting for the
+    fact that it was the maximum of ``n_trials`` independent draws from the
+    null distribution.
+
+    A DSR >= 0.95 means the selected strategy survives the multiplicity
+    correction at the 5% level.
+
+    Parameters
+    ----------
+    returns : 1-D sequence
+        Periodic returns of the *selected* strategy. Must contain >= 4 finite
+        observations.
+    n_trials : int
+        Number of independent strategy configurations tested. Must be >= 1.
+    skewness : float or None, default None
+        Pre-computed Fisher-adjusted skewness. If None, estimated from returns.
+    kurtosis : float or None, default None
+        Pre-computed Fisher-adjusted excess kurtosis. If None, estimated.
+
+    Returns
+    -------
+    float
+        DSR probability in ``[0, 1]``. Degenerate inputs return 0.0.
+
+    References
+    ----------
+    * Bailey, D. H. & Lopez de Prado, M. (2014). The Deflated Sharpe Ratio:
+      Correcting for Selection Bias, Backtest Overfitting and Non-Normality.
+      *Journal of Portfolio Management*, 40(5), 94-107.
+    * Lopez de Prado, M. (2018). *Advances in Financial Machine Learning*.
+      Wiley. Chapter 14, Equation 14.5.
+    """
+    # Filter to finite values (preserve order; pure-Python implementation)
+    r = [x for x in returns if isinstance(x, (int, float)) and math.isfinite(x)]
+    n = len(r)
+
+    if n < 4:
+        return 0.0
+    if n_trials < 1:
+        return 0.0
+
+    mu = sum(r) / n
+    var = sum((x - mu) ** 2 for x in r) / (n - 1)  # ddof=1
+    sd = math.sqrt(var)
+    if sd < 1e-12:
+        return 1.0 if mu > 0.0 else 0.0
+
+    sharpe = mu / sd
+
+    if skewness is None or kurtosis is None:
+        # Fisher-Pearson moments on standardized residuals
+        z = [(x - mu) / sd for x in r]
+        m3 = sum(zz ** 3 for zz in z) / n
+        m4 = sum(zz ** 4 for zz in z) / n
+        if skewness is None:
+            skewness = (n * n) / ((n - 1) * (n - 2)) * m3
+        if kurtosis is None:
+            # Excess kurtosis (Fisher), bias-corrected
+            kurtosis = ((n + 1) * m4 - 3.0 * (n - 1)) * (n - 1) / ((n - 2) * (n - 3))
+
+    # Variance of Sharpe estimator (non-normality adjusted)
+    sr_var = (1.0 / n) * (1.0 - skewness * sharpe + (kurtosis / 4.0) * sharpe * sharpe)
+    sr_std = math.sqrt(max(sr_var, 1e-16))
+
+    # Expected max SR under the null (mean=0, variance=sr_var)
+    if n_trials == 1:
+        e_max = 0.0
+    else:
+        gamma = 0.5772156649  # Euler-Mascheroni constant
+        e_max = sr_std * (
+            (1.0 - gamma) * _norm_ppf(1.0 - 1.0 / n_trials)
+            + gamma * _norm_ppf(1.0 - 1.0 / (n_trials * math.e))
+        )
+
+    return float(_norm_cdf((sharpe - e_max) / sr_std))
+
+
+# ---------------------------------------------------------------------------
 # Convenience: full per-class statistical block for the audit page
 # ---------------------------------------------------------------------------
 def audit_metrics_block(
@@ -330,6 +477,7 @@ __all__ = [
     "audit_metrics_block",
     "benjamini_hochberg",
     "bootstrap_ci",
+    "deflated_sharpe_ratio",
     "probabilistic_sharpe_ratio",
     "profit_factor",
     "sharpe",
