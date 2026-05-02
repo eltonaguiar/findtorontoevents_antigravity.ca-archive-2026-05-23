@@ -1,22 +1,22 @@
 # Continuous Improvement Report
 
-Generated: 2026-05-02T15:01:42.632643+00:00
+Generated: 2026-05-02T17:01:54.508800+00:00
 
 ## Topline
-- Open positions: 139
-- Price coverage: 84.17%
-- Open average PnL: 20.5594%
+- Open positions: 138
+- Price coverage: 84.78%
+- Open average PnL: 21.2929%
 - Directional correctness: 64.96%
 - Regime: CHOPPY
 
 ## Alerts
 - [CRITICAL] PORTFOLIO_DRAWDOWN_BREACH: Paper portfolio derivatives hit 10.15% drawdown
-- [HIGH] CONFIDENCE_INVERSION: High-confidence picks are underperforming low-confidence picks (54.8% vs 75.0%)
-- [HIGH] PEER_STALE: alpha_engine data is stale (53447.7m old)
-- [HIGH] PEER_STALE: copy_trader_intel data is stale (136.2m old)
-- [HIGH] PEER_STALE: paper_trading data is stale (81740.8m old)
+- [HIGH] CONFIDENCE_INVERSION: High-confidence picks are underperforming low-confidence picks (56.7% vs 73.3%)
+- [HIGH] PEER_STALE: alpha_engine data is stale (53567.9m old)
+- [HIGH] PEER_STALE: copy_trader_intel data is stale (256.4m old)
+- [HIGH] PEER_STALE: paper_trading data is stale (81860.9m old)
 - [HIGH] STRATEGY_DECAY: cot_positioning is a rehabilitation candidate (WR 0.0%, PF 0.0, Sharpe -28.446)
-- [MEDIUM] PEER_DIRECTION_CONFLICT: Peer systems disagree on BNBUSDT ({'LONG': 4, 'SHORT': 3})
+- [MEDIUM] PEER_DIRECTION_CONFLICT: Peer systems disagree on BNBUSDT ({'LONG': 3, 'SHORT': 3})
 
 ## Recommendations
 - tighten_risk_and_reduce_gross_exposure: Choppy regime or drawdown breach warrants smaller sizing and tighter review cadence.
