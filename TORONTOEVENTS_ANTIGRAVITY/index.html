@@ -1940,28 +1940,36 @@
     });
     observer.observe(document.body, { childList: true, subtree: true });
   }
-  if (typeof window.__whenReactHydrated__ === 'function') {
-    window.__whenReactHydrated__(_bootStaticPromos);
-  } else {
-    // Fallback if the chip injector hasn't defined the helper yet (script
-    // ordering can vary). Defer until window load + a settle delay so we're
-    // very likely past hydration even without a witness.
-    if (document.readyState === 'complete') {
-      setTimeout(_bootStaticPromos, 1500);
-    } else {
-      window.addEventListener('load', function () {
-        setTimeout(_bootStaticPromos, 1500);
-      }, { once: true });
+  function _runWhenHydrated(cb) {
+    if (typeof window.__whenReactHydrated__ === 'function') {
+      window.__whenReactHydrated__(cb);
+      return;
     }
+
+    // Script ordering can vary: the helper is declared later in index.html.
+    // Wait briefly for it, then run a conservative load-settled fallback only
+    // if the helper never appears.
+    var started = Date.now();
+    (function waitForHelper() {
+      if (typeof window.__whenReactHydrated__ === 'function') {
+        window.__whenReactHydrated__(cb);
+        return;
+      }
+      if (Date.now() - started > 10000) {
+        if (document.readyState === 'complete') {
+          setTimeout(cb, 2000);
+        } else {
+          window.addEventListener('load', function () {
+            setTimeout(cb, 2000);
+          }, { once: true });
+        }
+        return;
+      }
+      setTimeout(waitForHelper, 50);
+    })();
   }
-  
-  // Also run on window load
-  window.addEventListener('load', () => {
-    setTimeout(injectPromos, 100);
-    setTimeout(injectPromos, 500);
-    setTimeout(injectPromos, 1000);
-    setTimeout(injectPromos, 2000);
-  });
+
+  _runWhenHydrated(_bootStaticPromos);
 })();
 </script>
 

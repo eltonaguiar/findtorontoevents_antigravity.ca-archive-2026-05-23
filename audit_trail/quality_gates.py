@@ -4437,19 +4437,10 @@ def passes_active_gate(pick: Dict[str, Any]) -> bool:
     # Quality filtering now relies on normal score penalties + soft gates instead.
 
     # ── Pair-level exception carve-out (B19, 2026-05-02) ──
-    # When PAIR_EXCEPTION_CARVE_OUT_ENABLED=1, a registry of proven (strategy,
-    # symbol, direction) triples with verified pair-level edge (Wilson 95%
-    # lb ≥ 60%, n ≥ 20) can bypass the asset×strategy and asset×source blocks
-    # below. Catastrophic blocks above (BANNED trust, BLOCKED_SYMBOLS,
-    # is_strategy_blocked, SCALP-mode) are NOT bypassed.
+    # Carve-out scope is intentionally narrow: it can bypass score/forward-WR
+    # floors only. It must NOT bypass hard blocklists (asset×strategy/source,
+    # blocked symbols/systems, strategy kill switches, trust-tier catastrophics).
     _pair_exc_active = _PAIR_EXCEPTIONS_AVAILABLE and should_pair_exception_pass(pick)
-    if _pair_exc_active:
-        pick["exception_carve_out"] = True
-        logger.debug(
-            "Pair exception carve-out granted (active gate) for %s %s %s",
-            pick.get("strategy"), symbol, pick.get("direction"),
-        )
-        return True
 
     # Hard-block toxic asset×strategy / asset×source combinations (penalties alone are not enough)
     if (asset_class, strategy) in BLOCKED_ASSET_STRATEGY_PAIRS:
@@ -4506,6 +4497,7 @@ def passes_active_gate(pick: Dict[str, Any]) -> bool:
             if (
                 raw_active_score > 0
                 and raw_active_score < ACTIVE_DISPLAY_NON_CRYPTO_MIN_RAW_SCORE
+                and not _pair_exc_active
                 and not _non_crypto_active_raw_score_bypass(pick)
                 and not _ueps_long_horizon_bypass_active(pick)
             ):
@@ -4548,6 +4540,7 @@ def passes_active_gate(pick: Dict[str, Any]) -> bool:
         if (
             edge_trades >= ACTIVE_CRYPTO_MIN_FORWARD_TRADES
             and 0 < edge_wr < ACTIVE_CRYPTO_MIN_FORWARD_WR
+            and not _pair_exc_active
         ):
             logger.debug(
                 "Pick rejected: crypto forward WR %.1f%% on %d trades below %.1f%% floor",
@@ -4561,6 +4554,7 @@ def passes_active_gate(pick: Dict[str, Any]) -> bool:
         if (
             edge_trades >= ACTIVE_NON_CRYPTO_MIN_FORWARD_TRADES
             and 0 < edge_wr < _nc_wr_floor
+            and not _pair_exc_active
         ):
             logger.debug(
                 "Pick rejected: non-crypto forward WR %.1f%% on %d trades below %.1f%% floor (%s)",
@@ -4665,6 +4659,13 @@ def passes_active_gate(pick: Dict[str, Any]) -> bool:
     )
     if raw_active_score <= 0 and _is_pre_score_candidate:
         return True  # pre-score PM candidate — quality expressed via sort order, not visibility
+    if _pair_exc_active:
+        pick["exception_carve_out"] = True
+        logger.debug(
+            "Pair exception carve-out granted (active floors bypassed) for %s %s %s",
+            pick.get("strategy"), symbol, pick.get("direction"),
+        )
+        return True
     if raw_active_score <= 0:
         logger.debug(
             f"Pick rejected: score={raw_active_score:.1f} is null/zero/negative ({symbol})"
@@ -4777,6 +4778,14 @@ def passes_smart_gate(pick: Dict[str, Any]) -> bool:
             logger.debug("Smart gate: HIGH concentration risk for non-verified pick")
             return False
 
+    # ── Pair-level exception carve-out (B19, 2026-05-02) ──
+    # Narrow scope: bypass score floor + R:R floor + forward-WR floor only.
+    # Does NOT bypass provenance, concentration risk, SCALP/panic, trust-tier,
+    # or any hard blocks in passes_active_gate.
+    _pair_exc_active = _PAIR_EXCEPTIONS_AVAILABLE and should_pair_exception_pass(pick)
+    if _pair_exc_active:
+        pick["exception_carve_out"] = True
+
     # Primary: score threshold (all quality signals already baked in)
     # EQUITY uses a lower threshold — score 30-50 = 66.7% WR PF 2.61 (different distribution from crypto)
     # FOREX uses a HIGHER threshold — MC sweep (n=367) shows 16% WR baseline, p=0.999 (catastrophic)
@@ -4803,7 +4812,7 @@ def passes_smart_gate(pick: Dict[str, Any]) -> bool:
         # (Score≥50+Trust≥3 HURTS forex: PF 0.46 on n=49 vs baseline PF 2.02)
         # FwdWR≥50 gives PF 1.62 on n=466, beats random. Apply as additional gate.
         _fwd_wr = _effective_forward_wr_ratio(pick) * 100.0
-        if _fwd_wr > 0 and _fwd_wr < 50:
+        if _fwd_wr > 0 and _fwd_wr < 50 and not _pair_exc_active:
             return False
     elif _ac == "COMMODITY" or _ac == "COMMODITIES":
         _min_score = SMART_PICKS_MIN_SCORE_COMMODITY
@@ -4827,7 +4836,7 @@ def passes_smart_gate(pick: Dict[str, Any]) -> bool:
         (_bypass_edge_trades >= 50 and _bypass_edge_wr >= 0.50)
         or (_bypass_edge_trades >= 30 and _bypass_edge_wr >= 0.55)
     )
-    if score < _min_score and not _forward_bypass:
+    if score < _min_score and not _forward_bypass and not _pair_exc_active:
         return False
 
     # Golden criteria disqualifiers — picks that empirically lose
@@ -4842,22 +4851,8 @@ def passes_smart_gate(pick: Dict[str, Any]) -> bool:
     if health == "panic":
         return False
 
-    # ── Pair-level exception carve-out (B19, 2026-05-02) ──
-    # A registry entry with Wilson 95% lb ≥ 60% on n ≥ 20 pair-specific
-    # closed picks bypasses the R:R floor and score/WR floors below.
-    # Does NOT bypass: SCALP-mode, panic-health, trust-tier blocks,
-    # or catastrophic blocks enforced by passes_active_gate above.
-    # Default-OFF (PAIR_EXCEPTION_CARVE_OUT_ENABLED=1 to enable).
-    if _PAIR_EXCEPTIONS_AVAILABLE and should_pair_exception_pass(pick):
-        pick["exception_carve_out"] = True
-        logger.debug(
-            "Pair exception carve-out granted (smart gate) for %s %s %s",
-            pick.get("strategy"), pick.get("symbol"), pick.get("direction"),
-        )
-        return True
-
     rr = _trade_rr(pick)
-    if rr < SMART_PICKS_MIN_RR:
+    if rr < SMART_PICKS_MIN_RR and not _pair_exc_active:
         return False
 
     # R:R ceiling — data shows R:R >= 2.0 has lower hit rate (TP too far)
@@ -4955,11 +4950,16 @@ def passes_smart_gate(pick: Dict[str, Any]) -> bool:
         _float(pick.get("strategy_fwd_trades", 0)),
         _float(pick.get("forward_trades", 0)),
     )
-    if strat_fwd_wr > 0 and strat_fwd_wr < 0.35 and strat_fwd_trades >= 10:
+    if (
+        strat_fwd_wr > 0
+        and strat_fwd_wr < 0.35
+        and strat_fwd_trades >= 10
+        and not _pair_exc_active
+    ):
         return False
 
     # Consensus rows need real edge, not just many agreeing sources.
-    if _is_consensus_pick(pick) and edge_trades >= 10 and edge_wr < 0.45:
+    if _is_consensus_pick(pick) and edge_trades >= 10 and edge_wr < 0.45 and not _pair_exc_active:
         return False
 
     # Trust/high-conviction rework:
@@ -4968,7 +4968,7 @@ def passes_smart_gate(pick: Dict[str, Any]) -> bool:
     if not _is_verified_pm_or_copy_pick(pick):
         if edge_trades < 5:
             return False
-        if edge_wr < 0.45:
+        if edge_wr < 0.45 and not _pair_exc_active:
             return False
 
     _age_h = _float(pick.get("age_hours") or 0)

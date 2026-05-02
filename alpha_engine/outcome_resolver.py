@@ -352,16 +352,38 @@ def _fetch_yfinance_ohlc_window(symbol: str,
             auto_adjust=False,
         )
 
+    _pool = None
+    future = None
     try:
-        with _cf.ThreadPoolExecutor(max_workers=1) as _pool:
-            future = _pool.submit(_fetch_history)
-            hist = future.result(timeout=YFINANCE_TIMEOUT_SECS)
+        _pool = _cf.ThreadPoolExecutor(max_workers=1)
+        future = _pool.submit(_fetch_history)
+        hist = future.result(timeout=YFINANCE_TIMEOUT_SECS)
     except _cf.TimeoutError:
+        if future is not None:
+            future.cancel()
+        if _pool is not None:
+            try:
+                _pool.shutdown(wait=False, cancel_futures=True)
+            except TypeError:
+                _pool.shutdown(wait=False)
         log.debug("yfinance history TIMED OUT (%ds) for %s", YFINANCE_TIMEOUT_SECS, symbol)
         return []
     except Exception as e:
+        if _pool is not None:
+            try:
+                _pool.shutdown(wait=False, cancel_futures=True)
+            except TypeError:
+                _pool.shutdown(wait=False)
         log.debug("yfinance history failed for %s: %s", symbol, e)
         return []
+    finally:
+        # Success path can wait for clean shutdown; timeout/error paths already
+        # returned after non-blocking shutdown above.
+        if _pool is not None and future is not None and future.done():
+            try:
+                _pool.shutdown(wait=True)
+            except Exception:
+                pass
 
     if hist is None or hist.empty:
         return []
