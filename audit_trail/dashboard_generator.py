@@ -3930,6 +3930,17 @@ JSON_PICK_SOURCES.append((
     None,  # closed-pick outcomes tracked via universal resolver by pick_type
 ))
 
+# Penny stock screener (B20 2026-05-02). Emitted daily (weekdays 12:00 UTC)
+# by .github/workflows/penny-stock-picks.yml via scripts/penny_stock_picks.py.
+# Schema: { top_picks: [...], all_scores: [...], generated_at, date, ... }
+# _extract_picks() handles the top_picks key with direction/strategy/asset_class
+# normalization so picks surface on /audit without a racy sync step.
+JSON_PICK_SOURCES.append((
+    "penny_screener",
+    "findstocks/portfolio2/data/penny_picks_latest.json",
+    None,  # closed-pick outcomes tracked via universal resolver
+))
+
 PORTFOLIO_SOURCES = [
     ("paper_trading", "paper_trading/data/portfolios.json"),
     ("kimi_algorithms", "KIMI_RISEOFTHECLAW/data/portfolio_state.json"),
@@ -6802,6 +6813,31 @@ def _extract_picks(data):
                     ):
                         p["generated_at"] = parent_ts
             return combined
+        # B20 (2026-05-02): penny_picks_latest.json uses "top_picks" as its
+        # pick-list key.  Handle it before the generic key loop so the
+        # normalization step (direction + strategy + asset_class) applies.
+        if "top_picks" in data and isinstance(data.get("top_picks"), list) and data["top_picks"]:
+            picks = data["top_picks"]
+            parent_ts = data.get("generated_at") or data.get("date")
+            _rating_to_dir = {
+                "STRONG_BUY": "LONG", "BUY": "LONG", "MODERATE_BUY": "LONG",
+                "STRONG_SELL": "SHORT", "SELL": "SHORT",
+            }
+            for p in picks:
+                if not p.get("direction"):
+                    p["direction"] = _rating_to_dir.get(
+                        str(p.get("rating", "")).upper(), "LONG"
+                    )
+                if not p.get("strategy"):
+                    p["strategy"] = "penny_stock_screener"
+                if not p.get("asset_class"):
+                    p["asset_class"] = "EQUITY"
+                if parent_ts and not any(
+                    p.get(_k)
+                    for _k in ("timestamp", "generated_at", "entry_date", "detected_at", "created_at")
+                ):
+                    p["generated_at"] = parent_ts
+            return picks
         for key in (
             "consensus_picks",
             "activePicks",
