@@ -2584,6 +2584,8 @@ async function loadExternalDashboardDataIfFresher() {
     if (!_embedded || !_embedded.generated_at || _ext.generated_at > _embedded.generated_at || _extActive > _embActive) {
       window.DASHBOARD_DATA = _ext;
       D = _ext;
+      // Notify late-mounted renderers (e.g., walkforward by_class card) that data is now available.
+      try { document.dispatchEvent(new Event('dashboard-data-loaded')); } catch(_) {}
         // Rebuild verified edge index with new closed-pick data
         if (typeof buildVerifiedEdgeIndex === "function") {
           try { buildVerifiedEdgeIndex(); } catch(e) { console.warn("[Audit] buildVerifiedEdgeIndex rebuild failed:", e); }
@@ -2607,6 +2609,8 @@ async function loadExternalDashboardDataIfFresher() {
     if (!D.picks.recent_closed) D.picks.recent_closed = [];
     if (!D.summary) D.summary = {};
     if (!D.summary.systems) D.summary.systems = {};
+  // Notify late-mounted renderers (e.g., walkforward by_class card) that data is now available.
+  try { document.dispatchEvent(new Event('dashboard-data-loaded')); } catch(_) {}
   return usedSiteJson;
 }
 
