@@ -56,9 +56,12 @@ def _load_posterior_stats():
 
 def _parse_iso(s: str) -> datetime | None:
     try:
-        return datetime.fromisoformat(s.replace("Z", "+00:00"))
+        dt = datetime.fromisoformat(s.replace("Z", "+00:00"))
     except (TypeError, ValueError, AttributeError):
         return None
+    if dt.tzinfo is None:
+        dt = dt.replace(tzinfo=timezone.utc)
+    return dt
 
 
 def compute_strategy_timeseries(picks: list[dict],
