@@ -89,16 +89,40 @@ def test_audjpy_buy_blocked() -> None:
     assert passes_active_gate(pick) is False
 
 
-def test_usdjpy_buy_allowed() -> None:
-    """USDJPY=X is NOT in the kill set per panel (PF 9.50 — keep)."""
-    pick = _forex_pick(symbol="USDJPY=X", direction="BUY")
-    # Should NOT be rejected by the JPY-cross BUY rule (other gates may apply,
-    # but the BUY rule specifically must let USDJPY through).
-    # We verify by confirming the rule is not triggered when env-disabled
-    # produces the same result as not in set.
-    with_kill_off = os.environ.copy()
-    # Both with and without kill, USDJPY BUY behaves identically
-    assert passes_active_gate(pick) == passes_active_gate(pick.copy())
+def test_usdjpy_buy_allowed(monkeypatch) -> None:
+    """USDJPY=X is NOT in the kill set per panel (PF 9.50 — keep).
+
+    Verifies the JPY-cross BUY rule does not affect USDJPY by toggling
+    the JPY_CROSS_BUY_KILL_DISABLED flag and confirming the function
+    returns the same verdict either way (the kill rule is a no-op for USDJPY).
+
+    2026-05-02 fix: previous version asserted
+    `passes_active_gate(pick) == passes_active_gate(pick.copy())`
+    which failed nondeterministically when the time-of-day dead-zone
+    penalty (hours 6-12 UTC) interacted with the first call's mutation
+    of `pick._penalties` (the shallow copy shared the list reference).
+    """
+    # Authoritative invariant: USDJPY=X must not be in the JPY-cross ban set.
+    assert "USDJPY=X" not in JPY_CROSS_PAIRS, (
+        "USDJPY=X must be excluded from JPY-cross kill set per Phase 2-C panel"
+    )
+
+    # Behavioral check: toggle the env flag, confirm USDJPY verdict is invariant.
+    pick_default = _forex_pick(symbol="USDJPY=X", direction="BUY")
+    pick_disabled = _forex_pick(symbol="USDJPY=X", direction="BUY")
+
+    monkeypatch.delenv("JPY_CROSS_BUY_KILL_DISABLED", raising=False)
+    result_default = passes_active_gate(pick_default)
+
+    monkeypatch.setenv("JPY_CROSS_BUY_KILL_DISABLED", "1")
+    result_disabled = passes_active_gate(pick_disabled)
+
+    # Both paths must agree — the kill rule is a no-op for USDJPY.
+    assert result_default == result_disabled, (
+        f"USDJPY BUY verdict changed when JPY_CROSS_BUY_KILL_DISABLED toggled: "
+        f"default={result_default} disabled={result_disabled}. "
+        "USDJPY=X should be invariant to that flag."
+    )
 
 
 def test_cadjpy_long_allowed_when_jpy_buy_killed() -> None:
