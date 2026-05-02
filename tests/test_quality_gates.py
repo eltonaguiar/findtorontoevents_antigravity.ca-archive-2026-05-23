@@ -839,7 +839,7 @@ def _atr_btcusdt_pick(**overrides):
         trust_score=6,
         trust_label="MODERATE",
         trust_tier="WATCH",
-        confidence=0.61,
+        confidence=0.78,
         forward_trades=25,
         forward_wr=0.688,
         strat_fwd_trades=25,
@@ -877,10 +877,11 @@ def test_b19_carve_out_enabled_passes_smart_gate(monkeypatch) -> None:
 
 
 def test_b19_carve_out_enabled_passes_active_gate(monkeypatch) -> None:
-    """With the flag ON, the carve-out grants active-gate pass for the registered pair."""
+    """Carve-out can bypass active score floors for a registered pair."""
     monkeypatch.setenv("PAIR_EXCEPTION_CARVE_OUT_ENABLED", "1")
-    pick = _atr_btcusdt_pick()
+    pick = _atr_btcusdt_pick(score=5)
     assert passes_active_gate(pick) is True
+    assert pick.get("exception_carve_out") is True
 
 
 def test_b19_non_registry_pair_unaffected(monkeypatch) -> None:
@@ -904,3 +905,53 @@ def test_b19_carve_out_does_not_bypass_banned_trust(monkeypatch) -> None:
     monkeypatch.delenv("TRUST_TIER_GATE_FORCE_CRYPTO_ENABLED", raising=False)
     pick = _atr_btcusdt_pick(trust_tier="BANNED", trust_label="BANNED")
     assert passes_active_gate(pick) is False
+
+
+def test_b19_carve_out_does_not_bypass_active_hard_blocks(monkeypatch) -> None:
+    """Carve-out must not bypass blocked asset×strategy/source hard blocks."""
+    monkeypatch.setenv("PAIR_EXCEPTION_CARVE_OUT_ENABLED", "1")
+    monkeypatch.setattr(qg, "should_pair_exception_pass", lambda _pick: True)
+    monkeypatch.setattr(qg, "_PAIR_EXCEPTIONS_AVAILABLE", True)
+    monkeypatch.setattr(
+        qg,
+        "BLOCKED_ASSET_STRATEGY_PAIRS",
+        set(qg.BLOCKED_ASSET_STRATEGY_PAIRS) | {("CRYPTO", "forced_blocked_strategy")},
+    )
+    pick = _base_pick(
+        asset_class="CRYPTO",
+        strategy="forced_blocked_strategy",
+        source_system="pm_whale_signals",
+        score=90,
+    )
+    assert passes_active_gate(pick) is False
+    assert pick.get("exception_carve_out") is None
+
+
+def test_b19_carve_out_bypasses_smart_score_rr_and_forex_fwdwr_floors(monkeypatch) -> None:
+    """Carve-out bypasses only the documented smart floors."""
+    monkeypatch.setenv("PAIR_EXCEPTION_CARVE_OUT_ENABLED", "1")
+    monkeypatch.setenv("HF_QUALITY_GATE_ENABLED", "0")
+    monkeypatch.setattr(qg, "_PAIR_EXCEPTIONS_AVAILABLE", True)
+    monkeypatch.setattr(qg, "should_pair_exception_pass", lambda _pick: True)
+    monkeypatch.setattr(qg, "passes_active_gate", lambda _pick: True)
+
+    pick = _base_pick(
+        asset_class="FOREX",
+        symbol="EURUSD=X",
+        direction="LONG",
+        score=5,
+        rr_ratio=0.8,
+        risk_reward=0.8,
+        forward_wr=0.30,
+        forward_trades=40,
+        strat_fwd_wr=0.30,
+        strat_fwd_trades=40,
+        trust_tier="WATCH",
+        trust_label="MODERATE",
+        strategy="forced_pair_exception_test",
+        source_system="pm_whale_signals",
+        confidence=0.80,
+    )
+
+    assert passes_smart_gate(pick) is True
+    assert pick.get("exception_carve_out") is True
