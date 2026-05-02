@@ -194,7 +194,7 @@ class TestResolveSinglePickV2(unittest.TestCase):
         # PnL from entry 1.10 -> 1.105 = ~0.4545% = comfortably above 5bp.
         self.assertGreater(out["pnl_pct"], 0.0040)
         self.assertEqual(out["status"], "WON")
-        self.assertEqual(out["resolver_version"], "v2")
+        self.assertEqual(out["resolver_version"], orv.RESOLVER_VERSION)
 
     def test_long_pick_no_touch_returns_still_active(self):
         # Critical regression: legacy bug closed at live spot -> noise win.
@@ -242,7 +242,7 @@ class TestResolveSinglePickV2(unittest.TestCase):
         # SHORT entry 2400 -> exit 2440 = -1.67% PnL
         self.assertLess(out["pnl_pct"], -0.005)
         self.assertEqual(out["status"], "LOST")
-        self.assertEqual(out["resolver_version"], "v2")
+        self.assertEqual(out["resolver_version"], orv.RESOLVER_VERSION)
 
     def test_legacy_fields_preserved_on_v2_resolution(self):
         pick = {
@@ -263,7 +263,7 @@ class TestResolveSinglePickV2(unittest.TestCase):
                                        ohlc_window=bars)
         self.assertEqual(out["_legacy_pnl_pct"], 0.0001)
         self.assertEqual(out["_legacy_exit_reason"], "FORCE_CLOSED")
-        self.assertEqual(out["resolver_version"], "v2")
+        self.assertEqual(out["resolver_version"], orv.RESOLVER_VERSION)
         # New labels overwrite, not the legacy ones.
         self.assertEqual(out["exit_reason"], "TP_HIT_REPLAY")
 
@@ -302,6 +302,74 @@ class TestResolveSinglePickV2(unittest.TestCase):
         self.assertTrue(out.get("_resolver_v2_no_ohlc"))
         # status must NOT be WON/LOST/FLAT — pick is unchanged.
         self.assertNotIn(out.get("status", ""), ("WON", "LOST", "FLAT"))
+
+
+class TestRetryCounterIncrement(unittest.TestCase):
+    """Pin Bug 2: retry counter must be incremented in all early-return paths.
+
+    Before this fix, empty-OHLC and no-touch paths returned early WITHOUT
+    incrementing _resolve_retry_count, so retries stayed at 0 forever and
+    MAX_RESOLVE_RETRIES was never reached — an infinite retry loop.
+    """
+
+    def _base_pick(self):
+        return {
+            "symbol": "EURUSD=X",
+            "asset_class": "FOREX",
+            "direction": "LONG",
+            "entry_price": 1.10000,
+            "take_profit": 1.10500,
+            "stop_loss":   1.09500,
+            "status": "CLOSED",
+        }
+
+    def test_empty_ohlc_increments_retry_counter(self):
+        pick = self._base_pick()
+        out = orv.resolve_single_pick(pick, live_price=None, ohlc_window=[])
+        self.assertEqual(out.get("_resolve_retry_count"), 1,
+                         "counter must be 1 after first empty-OHLC retry")
+        self.assertTrue(out.get("_resolve_retry_needed"))
+
+    def test_empty_ohlc_increments_counter_across_calls(self):
+        # Simulate MAX_RESOLVE_RETRIES consecutive runs with empty OHLC.
+        # Each run should increment the counter; the (MAX+1)th run should
+        # fall through to the breakeven FLAT fallback and stop retrying.
+        pick = self._base_pick()
+        for expected in range(1, orv.MAX_RESOLVE_RETRIES + 1):
+            pick = orv.resolve_single_pick(pick, live_price=None, ohlc_window=[])
+            self.assertEqual(pick.get("_resolve_retry_count"), expected,
+                             f"counter should be {expected} after retry #{expected}")
+            self.assertTrue(pick.get("_resolve_retry_needed"),
+                            f"should still retry at count {expected}")
+        # One more call exhausts retries; pick resolves to FLAT
+        pick = orv.resolve_single_pick(pick, live_price=None, ohlc_window=[])
+        self.assertFalse(pick.get("_resolve_retry_needed"),
+                         "must not retry after max retries")
+        self.assertEqual(pick.get("status"), "FLAT")
+        self.assertEqual(pick.get("exit_reason"), "RESOLVE_FAILED_MAX_RETRIES")
+
+    def test_no_touch_ohlc_increments_retry_counter(self):
+        # OHLC bars that never touch TP or SL — should increment counter
+        pick = self._base_pick()
+        bars = [
+            {"date": "2026-04-25", "open": 1.1005, "high": 1.1010,
+             "low": 1.1000, "close": 1.1008},
+        ]
+        out = orv.resolve_single_pick(pick, live_price=None, ohlc_window=bars)
+        self.assertEqual(out.get("_resolve_retry_count"), 1,
+                         "counter must be 1 after first no-touch retry")
+        self.assertTrue(out.get("_resolve_retry_needed"))
+        self.assertTrue(out.get("_resolver_v2_no_touch"))
+
+    def test_max_retried_exit_reason_is_resolve_failed_max_retries(self):
+        # When max retries are exhausted via breakeven fallback, exit_reason
+        # must be RESOLVE_FAILED_MAX_RETRIES so WR aggregators can filter it.
+        pick = self._base_pick()
+        pick["_resolve_retry_count"] = orv.MAX_RESOLVE_RETRIES
+        out = orv.resolve_single_pick(pick, live_price=None, ohlc_window=[])
+        self.assertEqual(out.get("exit_reason"), "RESOLVE_FAILED_MAX_RETRIES")
+        self.assertEqual(out.get("status"), "FLAT")
+        self.assertFalse(out.get("_resolve_retry_needed"))
 
 
 class TestNoiseFilterRegression(unittest.TestCase):

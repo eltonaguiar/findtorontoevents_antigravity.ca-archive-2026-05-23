@@ -34,6 +34,7 @@ import time
 import urllib.error
 import urllib.request
 from collections import defaultdict
+from concurrent.futures import ThreadPoolExecutor, TimeoutError as FuturesTimeoutError
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Optional
@@ -155,7 +156,7 @@ RAPID_FIRE_MAX_HOLD_HOURS = 24
 
 # v2 stamping — picks resolved by the v2 logic carry resolver_version="v2" so
 # downstream consumers can distinguish post-fix data without schema migration.
-RESOLVER_VERSION = "v2"
+RESOLVER_VERSION = "v2.1"
 
 # ---------------------------------------------------------------------------
 # Yahoo Finance symbols (forex, equity, commodity, bond)
@@ -254,13 +255,30 @@ def _fetch_crypto_price_fallback(symbol: str) -> Optional[float]:
 
 
 def _fetch_yfinance_price(symbol: str) -> Optional[float]:
-    """Fetch forex/equity/commodity price via yfinance (if available)."""
-    try:
+    """Fetch forex/equity/commodity price via yfinance (if available).
+
+    Uses ThreadPoolExecutor for the timeout so it works on both Unix and Windows
+    (signal.alarm is Unix-only).
+    """
+    def _do_fetch():
         import yfinance as yf
         ticker = yf.Ticker(symbol)
         hist = ticker.history(period="1d")
         if hist is not None and not hist.empty:
             return float(hist["Close"].iloc[-1])
+        return None
+
+    try:
+        with ThreadPoolExecutor(max_workers=1) as executor:
+            future = executor.submit(_do_fetch)
+            try:
+                result = future.result(timeout=15)
+                if result is not None:
+                    return result
+            except FuturesTimeoutError:
+                log.debug("yfinance price fetch timed out for %s", symbol)
+            except Exception as e:
+                log.debug("yfinance failed for %s: %s", symbol, e)
     except Exception as e:
         log.debug("yfinance failed for %s: %s", symbol, e)
 
@@ -631,6 +649,7 @@ def resolve_single_pick(pick: dict, live_price: Optional[float] = None,
             if retries >= MAX_RESOLVE_RETRIES:
                 pass  # fall through to breakeven fallback below
             else:
+                pick["_resolve_retry_count"] = retries + 1
                 pick["_resolve_retry_needed"] = True
                 pick["_resolver_v2_empty_ohlc"] = True
                 return pick
@@ -647,6 +666,7 @@ def resolve_single_pick(pick: dict, live_price: Optional[float] = None,
                 if retries >= MAX_RESOLVE_RETRIES:
                     pass  # fall through to breakeven fallback below
                 else:
+                    pick["_resolve_retry_count"] = retries + 1
                     pick["_resolve_retry_needed"] = True
                     pick["_resolver_v2_no_touch"] = True
                     return pick
@@ -697,7 +717,10 @@ def resolve_single_pick(pick: dict, live_price: Optional[float] = None,
             pick["pnl_pct"] = 0.0
             pick["status"] = "FLAT"
             if not pick.get("exit_reason") or pick.get("exit_reason") == "CLOSED":
-                pick["exit_reason"] = "RESOLVE_FAILED_BREAKEVEN"
+                if retries >= MAX_RESOLVE_RETRIES:
+                    pick["exit_reason"] = "RESOLVE_FAILED_MAX_RETRIES"
+                else:
+                    pick["exit_reason"] = "RESOLVE_FAILED_BREAKEVEN"
             pick["direction"] = direction
             pick["resolved_at"] = datetime.now(timezone.utc).isoformat()
             pick["resolved_by"] = "outcome_resolver_fallback"
