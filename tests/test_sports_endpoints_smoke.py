@@ -32,16 +32,28 @@ _NETWORK_HOST = "findtorontoevents.ca"
 
 
 def _network_available() -> bool:
-    """Quick DNS probe to skip these tests when the runner has no egress.
+    """TCP-reachability probe so CI doesn't go red when the live host is unreachable.
 
-    GitHub-hosted runners occasionally fail DNS resolution; we don't want a
-    transient infra hiccup to fail CI for tests that are explicitly hitting
-    a live endpoint. Local dev is unaffected unless DNS is genuinely down.
+    GitHub-hosted runners can fail at two layers:
+      1. DNS resolution failure (rare — ~1-2% of runs)
+      2. DNS resolves but TCP connect is refused / times out (the host's CDN
+         or origin returns RST to runner IP ranges). The 2026-05-02 cascade
+         saw `URLError: <urlopen error timed out>` on the smoke tests —
+         DNS-only probe passed, actual connect timed out, tests went red on
+         infra flake. That single flake cascaded across PRs #597, #601,
+         #608, #615 (all blocked by the same flaky test).
+
+    Probe both layers: DNS first (cheap), then a short TCP connect on 443.
+    If either fails, skip the live-smoke tests instead of hard-failing CI.
     """
     try:
         socket.gethostbyname(_NETWORK_HOST)
-        return True
     except (socket.gaierror, OSError):
+        return False
+    try:
+        with socket.create_connection((_NETWORK_HOST, 443), timeout=3):
+            return True
+    except (socket.gaierror, OSError, TimeoutError):
         return False
 
 
