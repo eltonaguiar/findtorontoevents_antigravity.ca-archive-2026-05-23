@@ -12580,6 +12580,12 @@ def generate():
 
     # ── Load walk-forward validation results for strategy enrichment ──
     _wf_lookup = {}
+    # Per-asset-class walk-forward block (added by PR #654 walk_forward_by_class()).
+    # Surfaced on /audit dashboard under the MAJOR GOAL banner. The kill-list
+    # sweep above only filters the `active` picks list, not top-level payload
+    # keys, so this block flows through untouched.
+    _wf_by_class: dict = {}
+    _wf_results_generated_at = None
     try:
         _wf_path = ROOT / "alpha_engine" / "data" / "walkforward_results.json"
         if _wf_path.exists():
@@ -12587,6 +12593,14 @@ def generate():
             for _wfs in _wf_data.get("strategies", []):
                 _wf_lookup[(_wfs.get("strategy") or "").lower()] = _wfs
             log.info("  Walk-forward results loaded: %d strategies", len(_wf_lookup))
+            # Pull the by_class block written by walkforward_validator.run_validation
+            # (see alpha_engine/walkforward_validator.py:424). Treat missing/empty
+            # block as a graceful no-op — the template renders "no data".
+            _wf_by_class_raw = _wf_data.get("by_class") or {}
+            if isinstance(_wf_by_class_raw, dict):
+                _wf_by_class = _wf_by_class_raw
+            _wf_results_generated_at = _wf_data.get("generated_at")
+            log.info("  Walk-forward by_class: %d asset classes", len(_wf_by_class))
     except Exception as e:
         log.warning("  Walk-forward results failed (non-fatal): %s", e)
 
@@ -13470,6 +13484,18 @@ def generate():
         "backtest_vs_forward": bt_vs_fwd,
         "hf_decay_watchlist": hf_decay_watchlist,
         "tier2_proven_strategies": tier2_proven_strategies,
+
+        # ── Walk-forward per-asset-class block (PR #654, surfaced on /audit) ──
+        # Schema (per alpha_engine/walkforward_validator.walk_forward_by_class):
+        #   {<ASSET_CLASS>: {folds, oos_wr, oos_sharpe, decay, consistency,
+        #                     worst_fold_wr, best_fold_wr, oos_wr_std,
+        #                     oos_sharpe_std, folds_detail}}
+        # Top-level payload key — NOT touched by kill-list filter (which only
+        # gates the active picks list). Template renders under MAJOR GOAL banner.
+        "walkforward": {
+            "by_class": _wf_by_class,
+            "generated_at": _wf_results_generated_at,
+        },
 
         # ── HF-Grade Statistical Toolbox ──
         "hf_stats": _hf_stats_summary(),
