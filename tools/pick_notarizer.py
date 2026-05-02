@@ -151,7 +151,7 @@ def cmd_verify(args) -> int:
 
     matches = []
     for e in entries:
-        if args.git_sha and e.get("git_sha", "").startswith(args.git_sha):
+        if args.git_sha and len(args.git_sha) >= 7 and e.get("git_sha", "").startswith(args.git_sha):
             matches.append(e)
         elif args.ts and e.get("ts_utc", "") == args.ts:
             matches.append(e)

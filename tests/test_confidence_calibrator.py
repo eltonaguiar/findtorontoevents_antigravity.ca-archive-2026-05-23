@@ -64,6 +64,32 @@ class CalibratorContractTests(unittest.TestCase):
         self.assertGreaterEqual(pick["confidence"], 0.0)
         self.assertLessEqual(pick["confidence"], 1.0)
 
+    def test_isotonic_fit_can_represent_inverted_relationship(self) -> None:
+        """Regression test for code-review H5: IsotonicRegression must allow
+        direction flip (`increasing='auto'`) so CRYPTO/ETF inversion can
+        actually be fit, not flattened by a forced increasing-monotonic."""
+        # Synthetic inverted data: high X -> low Y
+        x = ([0.10] * 30 + [0.20] * 30 + [0.30] * 30 + [0.40] * 30
+             + [0.50] * 30 + [0.60] * 30 + [0.70] * 30 + [0.80] * 30)
+        y = ([1] * 25 + [0] * 5
+             + [1] * 22 + [0] * 8
+             + [1] * 18 + [0] * 12
+             + [1] * 15 + [0] * 15
+             + [1] * 12 + [0] * 18
+             + [1] * 8 + [0] * 22
+             + [1] * 5 + [0] * 25
+             + [1] * 2 + [0] * 28)
+        table = self.cc._isotonic_fit(x, y)
+        pred_at_low = self.cc._apply_isotonic(table, 0.10)
+        pred_at_high = self.cc._apply_isotonic(table, 0.80)
+        self.assertGreater(
+            pred_at_low, pred_at_high,
+            f"Isotonic fit must preserve inverted direction; got "
+            f"pred(0.10)={pred_at_low:.3f} vs pred(0.80)={pred_at_high:.3f}. "
+            "Likely cause: IsotonicRegression(increasing=True) default; "
+            "use increasing='auto' instead."
+        )
+
 
 class SmartPicksWireUpTests(unittest.TestCase):
     """Ensure smart_picks_engine._compute_ml_composite calls calibrate()."""
