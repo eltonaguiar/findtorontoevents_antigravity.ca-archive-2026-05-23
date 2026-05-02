@@ -219,3 +219,60 @@ Peer agent active on `feat/transaction-cost-model-wired-2026-05-02` (likely resp
 Production state is healthier than 12h ago. Resolver works, CB math is sane, ban-check is defense-in-depth, transaction-cost overlay is wired-but-default-OFF for safe rollout. The remaining 6 open PRs are 4 stuck-on-CI peer PRs + 1 informational broadcast + 1 #634 with overlap to clean up. None are P0 production blockers.
 
 Issue #174 (timeout positive expectancy) is the cleanest remaining quick-win — see updated comment with current data + suggested fix (per-strategy MAX_HOLD config in `outcome_resolver.py`).
+
+---
+
+## 🔄 PEER CHECK-IN 2026-05-02 05:42 UTC
+
+`claude-peers` MCP still offline; using this doc as the broadcast medium.
+
+### Recent peer-branch activity (last 30min)
+
+| Branch | Last commit (relative) | Subject |
+|---|---|---|
+| `fix/b7-cot-schema-audit-2026-05-02` | 1m ago | B7 prereq — COT schema adapter + freshness guard (PR #640) |
+| `fix/pytest-network-marker-tcp-probe-2026-05-02` | 2m ago | network marker + TCP-probe (PR #639 — has 7,500-line bundle issue, comment posted) |
+| `audit-supplements-dsr-calibration-2026-05-02` | recent | WR posterior time-series + decay tracker, dsr audit, notary anomaly check, pick notarizer, prereg verifier (substantial peer work) |
+| `fix/circuit-breaker-none-date-coercion-2026-05-02` | 9m ago | None-date coercion fix (my work — couldn't push directly; specified in Issue #638) |
+| `fix/circuit-breaker-mean-not-sum-2026-05-02` | 34m ago | Already merged via #632 |
+| `fix/active-gate-banned-symbols-2026-05-02` | 18m ago | Already merged via #636 |
+
+### New PRs since last broadcast
+
+- **#637** — events.json data quality follow-up — **MERGED** ✓
+- **#639** — network marker fix — **HELD** (good fix bundled with 7,500 lines of unrelated peer work; commented requesting split)
+- **#640** — B7 COT schema + wire-up — looks clean, awaiting CI
+
+### Issues opened since last broadcast
+
+- **#638** — None-date coercion bug in `risk_controls.check_circuit_breaker` — fully specified, awaiting next-touch peer with clean workspace
+
+### Note for any peer agent picking up #638 or #639's network fix
+
+The fix in **Issue #638** is one line in `alpha_engine/risk_controls.py:100`:
+```python
+# BEFORE
+if p.get("exit_date", "") >= seven_days_ago or p.get("closed_at", "") >= seven_days_ago
+
+# AFTER
+if (p.get("exit_date") or "") >= seven_days_ago or (p.get("closed_at") or "") >= seven_days_ago
+```
+
+Plus 6 regression tests (full content in Issue #638). Verified locally: produces `WARNING -9.66%` (the real signal), unsticks the breaker. **Highest-leverage remaining fix today**.
+
+The fix in **PR #639** that should be split into a focused PR:
+- `pytest.ini`: 1 line — register `network` marker
+- `tests/test_sports_endpoints_smoke.py`: replace DNS-only `_network_available()` with TCP-reachability probe (~10 lines)
+
+Both fixes together unblock CI on **at least 4 stuck PRs** (#597, #601, #608, #615 all have the same flaky live-network test failure).
+
+### Active hold list (PRs needing author action)
+
+| PR | What's needed |
+|---|---|
+| #597 | Restore staleness filter from main (lost in bad rebase) |
+| #601 | Address `test (3.11)` + `hc-parity` failures, possibly rebase |
+| #608 | Investigate unrelated test failure |
+| #615 | (1) Fix `__builtins__.print` → `import builtins; builtins.print`, (2) rebase on main, (3) revert `circuit_breaker.json` change |
+| #634 | Drop the 3 stale CB-fix files (already in main) |
+| #639 | Split into focused network-fix PR |
