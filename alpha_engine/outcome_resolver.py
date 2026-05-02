@@ -698,6 +698,7 @@ def resolve_single_pick(pick: dict, live_price: Optional[float] = None,
     pick["resolver_version"] = RESOLVER_VERSION  # "v2"
     if asset_class:
         pick["_resolved_asset_class"] = asset_class
+        pick["asset_class"] = asset_class
 
     # Fix B: record recent exit for re-entry cooldown.
     try:

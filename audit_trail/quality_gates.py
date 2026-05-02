@@ -1675,8 +1675,9 @@ def normalize_exit_reason(pick: Dict[str, Any]) -> str:
                 return "TP_HIT"
             if sl_dist < EPS and sl_dist < tp_dist:
                 return "SL_HIT"
-            # Neither — this is a force-close, not a real TP/SL event
-            return "FORCE_CLOSED"
+            # Neither — return the original raw label (WON/LOST/etc.)
+            # instead of defaulting to FORCE_CLOSED
+            return raw if raw not in ("", "UNKNOWN") else "FORCE_CLOSED"
 
     return canonical
 
