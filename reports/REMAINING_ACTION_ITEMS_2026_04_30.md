@@ -842,14 +842,14 @@ items.
 
 | Order | ID | Title | Risk | Prereqs | Status |
 |------:|---|---|---|---|---|
-| **8** | **B16** | **Forward-only edge audit + per-strategy capacity report** | LOW | B12 ✓ | 🔵 PR #552 open — #554 closed; awaiting human merge |
-| **9** | **B17** | **HC button audit + after-cost gating** | MED | B16 ✓ | 🔵 PR #601 open — awaiting human merge |
+| **8** | **B16** | **Forward-only edge audit + per-strategy capacity report** | LOW | B12 ✓ | ✅ confirmed on main — `tools/forward_edge_audit.py` exists |
+| **9** | **B17** | **HC button audit + after-cost gating** | MED | B16 ✓ | 🔵 PR #665 open — feat/b17-hc-after-cost-gate-2026-05-02; awaiting human merge |
 | 10 | B1 | LONG-TERM TF dropdown alias | LOW | none | ✅ merged #556 — 2026-05-01 21:24 UTC |
-| 11 | B2 | Asset-Class × TF grid panel | LOW | none | 🔵 PR #584 open — awaiting human merge |
-| 12 | B11 | ETF source diversification | LOW | none | 🔵 PR #589 open — awaiting human merge |
+| 11 | B2 | Asset-Class × TF grid panel | LOW | none | 🔵 PR #669 open — feat/b2-ac-timeframe-grid-2026-05-02; awaiting human merge |
+| 12 | B11 | ETF source diversification | LOW | none | 🔬 needs-investigation — PR #589 closed; existing emitters are stubs (0 ETF picks) |
 | 13 | B12 | Source-liveness watchdog | LOW | none | ✅ merged #581 — 2026-05-01 21:20 UTC |
-| 14 | B14 | Liquidity / slippage stress test | LOW | none | 🔵 PR #586 open — awaiting human merge |
-| 15 | B15 | Cross-asset correlation monitor | LOW | none | 🔵 PR #563 open — awaiting human merge |
+| 14 | B14 | Liquidity / slippage stress test | LOW | none | 🔵 PR #673 open — feat/b14-slippage-stress-2026-05-02; awaiting human merge |
+| 15 | B15 | Cross-asset correlation monitor | LOW | none | ✅ confirmed on main — `audit_trail/cross_asset_correlation.py` as opt-in sidecar |
 | 16 | B3 | Freshness empty_lanes ext | LOW | B2 in flight | ✅ merged #579 — 2026-05-01 21:22 UTC |
 | 17 | B4 | Cursor Phase 2 concept registry | MED | #548 ✓ | ✅ merged #566 — 2026-05-01 21:23 UTC |
 | 18 | B8 | Kill-switch leak verify | UNK | none | ✅ merged #567 — 2026-05-01 21:22 UTC |
@@ -859,11 +859,11 @@ items.
 | 22 | B10 | UEPS KPI panel | LOW | V1 ✓ + n≥10 closes | ⏳ blocked on accrual |
 | 23 | B7 | CFTC COT live-wire | MED | V7 ✓ | 🔵 PR open — fix/b7-cot-schema-audit-2026-05-02 (prerequisite: schema fix + freshness guard + JSON_PICK_SOURCES entry; B7 proper flag-flip in next PR after merge) |
 | 24 | B5 | Cursor Phase 3 scoring | HIGH | B4 ✓ + 48h soak | ⏳ blocked on B4 soak (earliest: 2026-05-03 21:23 UTC) |
-| 25 | B6 | Cursor Phase 5 UI filters | LOW | B4 ✓ | 🔵 PR open — feat/b6-concept-ui-chips-2026-04-30 |
+| 25 | B6 | Cursor Phase 5 UI filters | LOW | B4 ✓ | ✅ confirmed on main — `f-concept` dropdown at `template.html:1105`, filter at :6692 |
 | 26 | B13 | Per-class HMM regime detection | HIGH | B12 ✓ + 7d soak | ⏳ blocked on B12 + 7d soak (earliest: 2026-05-08) |
-| 27 | B11 | ETF source diversification | LOW | none | 🔵 PR #589 open (same as row 12) |
-| 28 | B14 | Liquidity / slippage stress test | LOW | none | 🔵 PR #586 open (same as row 14) |
-| 29 | B15 | Cross-asset correlation monitor | LOW | none | 🔵 PR #563 open (same as row 15) |
+| 27 | B11 | ETF source diversification | LOW | none | 🔬 needs-investigation — existing ETF emitters are stubs (0 picks emitted); investigate why before adding new source |
+| 28 | B14 | Liquidity / slippage stress test | LOW | none | 🔵 PR #673 open — feat/b14-slippage-stress-2026-05-02 (2026-05-02) |
+| 29 | B15 | Cross-asset correlation monitor | LOW | none | ✅ confirmed on main — `audit_trail/cross_asset_correlation.py` as opt-in sidecar |
 | 30 | B25 | TradingAgents identical-metrics bug | MED | B24 ✓ | ✅ merged #593 — 2026-05-02 |
 | 31 | B26 | TradingAgents end-to-end smoke test | LOW | B24 + B25 ✓ | 🔵 PR #608 open — awaiting human merge |
 | 32 | B19 | Pair-level exception carve-out | MED | none | ✅ merged #620 — 2026-05-02 |
