@@ -31,13 +31,19 @@ var HC_GATE_PARAMS_EMBEDDED = {
   forwardWRMinPct: 55,
   // 2026-04-23: Per-asset-class validated-edge FWD WR + Score floors (3500-pick analysis)
   // 2026-04-23 UPDATE: Raised all floors to 70 per optimal threshold from whatif-analysis
+  // 2026-05-02 UPDATE: Per Faquet strategy-improver insights:
+  //   - FOREX in 0/20 emergency: forwardWRMinPctForex 70->75, scoreFloorForex 45->55,
+  //     forexRelaxedWRMinPct 65->70 (no auto-relax for small-sample forex).
+  //   - COMMODITY Last-100 declining: scoreFloorCommodity 40->45.
+  //   - ETF Last-100 PF 1.32 but under-published: scoreFloorETF 40->35.
+  //   See reports/STRATEGY_IMPROVER_INSIGHTS_2026_05_02.md.
   forwardWRMinPctCrypto: 70,  // Raised from 40
   forwardWRMinPctEquity: 70,  // Raised from 50
-  forwardWRMinPctForex: 70,  // Raised from 55
+  forwardWRMinPctForex: 75,  // 2026-05-02: 70->75 (Last-20 = 0% WR emergency)
   scoreFloorCrypto: 55,       // Raised from 45
   scoreFloorEquity: 45,       // 2026-04-30: lowered 55->45 per reports/EDGE_ANALYSIS_2026_04_30.md (16->57 EQUITY HC picks, PF 4.05)
-  scoreFloorForex: 45,       // Raised from 40
-  forexRelaxedWRMinPct: 65, // Raised from 50
+  scoreFloorForex: 55,       // 2026-05-02: 45->55 (Faquet insights — emergency tighten)
+  forexRelaxedWRMinPct: 70, // 2026-05-02: 65->70 (no auto-relax for small-sample forex)
   confidenceMax: 0.90,
   confidenceFwdTradesMax: 20,
   confidenceExtremeMax: 0.95,

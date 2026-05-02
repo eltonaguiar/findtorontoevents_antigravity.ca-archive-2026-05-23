@@ -1,5 +1,5 @@
 {
-  "_doc": "Dashboard HC filter v4.5 (2026-04-30, post EQUITY edge analysis). v4.4 set scoreFloorEquity=55 and scoreCompoundFloor=50 — but EQUITY scout strategies (rs-breakout-scout, mtf-align-scout, donchian-stock-breakout, price-accel-scout, markov_zone_transition) score 44-51 with strong forward-WR (66-100%) and trust=6, so they were rejected en bloc. Lowering both to 45 lifts EQUITY HC pass-set 16→57 picks (+256%) with PF 4.05 (>>Tier 2 floor 1.5) and sum_pnl +35.29→+143.90 (+108pp). Robust on both time-halves (PF 2.0 first / 5.78 second). CRYPTO/FOREX/COMMODITY/ETF unchanged (their per-AC scoreFloor params already lower than scoreCompoundFloor; they were dominated by other gates). FOREX/COMMODITY 70% forwardWR HELD pending alpha_engine/outcome_resolver.py:97 fix. See reports/EDGE_ANALYSIS_2026_04_30.md and reports/action_D_hc_filter_2026_04_27.md.",
+  "_doc": "Dashboard HC filter v4.6 (2026-05-02, post strategy-improver insights review). v4.5 (2026-04-30) lowered scoreFloorEquity 55->45 and held FOREX/COMMODITY 70% forwardWR pending the resolver fix. v4.6 responds to the Faquet insights doc: FOREX is in a 0/20 emergency (Last-20 = 0% WR / -10%), COMMODITY Last-100 declining (PF 0.95), ETF Last-100 PF 1.32 (Tier 2 +) but under-published. Changes: (1) FOREX score floor 45->55 + forwardWRMinPctForex 70->75 + forexRelaxedWRMinPct 65->70 to stop the bleed during the resolver-fix window, (2) COMMODITY score floor 35->45 to react to declining trend (effective value was 35 due to duplicate-key bug; nominal was 40), (3) ETF score floor 35 (unchanged effective; nominal was 40 — duplicate-key bug fixed). Also fixed a pre-existing duplicate-key bug at the end of this file where scoreFloorCommodity/Futures/Bond/ETF=35 were silently overriding the per-AC block. Now single-source. CRYPTO and EQUITY unchanged (working as intended). Symbol/strategy ban lists in alpha_engine/hedge_fund_quality_gate.py NOT changed (insights doc lacked per-symbol ledger data). See reports/STRATEGY_IMPROVER_INSIGHTS_2026_05_02.md and updates/2026-05-02-strategy-improver-insights.md.",
   "scoreAbsoluteFloor": 40,
   "scoreCompoundFloor": 45,
   "scoreCompoundTrustMin": 8,
@@ -10,19 +10,19 @@
   "forwardWRMinPct": 60,
   "forwardWRMinPctCrypto": 60,
   "forwardWRMinPctEquity": 55,
-  "forwardWRMinPctForex": 70,
+  "forwardWRMinPctForex": 75,
   "forwardWRMinPctCommodity": 70,
   "forwardWRMinPctFutures": 70,
   "forwardWRMinPctBond": 70,
   "forwardWRMinPctETF": 55,
   "scoreFloorCrypto": 55,
   "scoreFloorEquity": 45,
-  "scoreFloorForex": 45,
-  "scoreFloorCommodity": 40,
-  "scoreFloorFutures": 40,
-  "scoreFloorBond": 40,
-  "scoreFloorETF": 40,
-  "forexRelaxedWRMinPct": 65,
+  "scoreFloorForex": 55,
+  "scoreFloorCommodity": 45,
+  "scoreFloorFutures": 35,
+  "scoreFloorBond": 35,
+  "scoreFloorETF": 35,
+  "forexRelaxedWRMinPct": 70,
   "confidenceMax": 0.9,
   "confidenceFwdTradesMax": 20,
   "confidenceExtremeMax": 0.95,
@@ -125,9 +125,5 @@
       "ETHUSDT",
       "SOLUSDT"
     ]
-  },
-  "scoreFloorCommodity": 35,
-  "scoreFloorFutures": 35,
-  "scoreFloorBond": 35,
-  "scoreFloorETF": 35
+  }
 }
