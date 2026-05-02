@@ -295,7 +295,16 @@ def compute_max_consecutive_losses(closed):
 
 
 def compute_profit_factor(closed, hours=None):
-    """Gross wins / gross losses. If hours provided, filter by exit_date."""
+    """Gross wins / gross losses. If hours provided, filter by exit_date.
+
+    Delegates the divide-by-zero / flat-trade handling to the canonical
+    `alpha_engine.utils.math_utils.compute_profit_factor` helper, then maps
+    its `inf` return back to the legacy `999.0` JSON-wire sentinel so
+    downstream consumers (`profit_factor_7d`, `profit_factor_all` in
+    forward_tracking.json) remain JSON-serializable without code changes.
+    """
+    from .utils.math_utils import compute_profit_factor as _canonical_pf
+
     now = datetime.now(timezone.utc)
     picks = closed
     if hours is not None:
@@ -306,9 +315,13 @@ def compute_profit_factor(closed, hours=None):
         ]
     gross_wins = sum((p.get("pnl_pct") or 0) * 100 for p in picks if (p.get("pnl_pct") or 0) > 0)
     gross_losses = abs(sum((p.get("pnl_pct") or 0) * 100 for p in picks if (p.get("pnl_pct") or 0) < 0))
-    if gross_losses == 0:
-        return None if gross_wins == 0 else 999.0
-    return round(gross_wins / gross_losses, 4)
+
+    pf = _canonical_pf(gross_wins, gross_losses, threshold=0.0)
+    if pf is None:
+        return None
+    if pf == float("inf"):
+        return 999.0
+    return round(pf, 4)
 
 
 def compute_win_rate(closed, hours):
