@@ -27,6 +27,31 @@ Persisted calibrators: alpha_engine/data/confidence_calibrators.json
 
 Wire-Up Rule status: WIRED. Caller is alpha_engine/smart_picks_engine.py
 in `_compute_ml_composite()` (default-off env flag).
+
+Known limitations (cross-AI review 2026-05-02)
+----------------------------------------------
+1. **Training-label contamination by the resolver bug.** The closed-pick
+   labels (`pnl_pct > 0`) used for fitting are produced by
+   `alpha_engine/outcome_resolver.py`, which currently uses a 0.1bp WIN
+   threshold (`PNL_WIN_THRESHOLD = 0.00001` legacy alias) and re-closes
+   non-crypto picks at live yfinance spot every run. ~63-67% of FOREX /
+   COMMODITY "wins" are 1bp resolver flicker. The CRYPTO inversion the
+   calibrator detects is plausibly real (CRYPTO has its own resolver
+   path), but FOREX / COMMODITY / EQUITY calibrators are partially
+   regressing on resolver noise. Re-fit after the resolver fix lands
+   (GH Actions cloud agent Theme B / `reports/action_B_resolver_2026_04_27.md`).
+
+2. **Trust-tier interaction.** `smart_picks_engine._compute_ml_composite`
+   applies `tier_penalty = 0.3` for SANDBOX/UNTRUSTED/UNPROVEN/DEMOTED
+   tiers AFTER calibration. Calibration is per-class, tier penalty is
+   per-strategy — they are orthogonal and stack multiplicatively. This
+   is intended (calibration produces an honest P(win), tier penalty
+   layers a "we don't trust this strategy yet" discount), but document
+   the interaction here so future agents don't mistake it for a bug.
+
+3. **Drift over time.** Calibrators are stale the moment they're fit.
+   Re-fit cadence should be at least daily (GH Actions step; not yet
+   wired). Consider Beta-Bernoulli online updating in v2.
 """
 from __future__ import annotations
 
