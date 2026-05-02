@@ -1,363 +1,350 @@
-# 48-Hour Code Review: Apr 30 – May 2, 2026
+# 48-Hour Code Review: April 30 – May 2, 2026
 
-> **Repository:** `eltonaguiar/findtorontoevents_antigravity.ca`
-> **Review window:** 2026-04-30 13:36 UTC → 2026-05-02 13:35 UTC
-> **Reviewer:** Antigravity (Claude Opus 4.6 Thinking)
-> **All tests: 154/154 PASSING · All syntax checks CLEAN**
+## Executive Summary
+
+**~130 commits** in 48h across 4 major areas. The velocity is high but the quality is uneven. The events site changes (score 5.1/10) show a pattern of rushed features followed by serial bugfixes. The alpha-engine and audit dashboard changes (scores 7-7.5/10) demonstrate strong architecture and test discipline but have real production bugs left unfixed. CI/workflow fixes (8/10) are solid. Below is a full breakdown per area, cross-cutting issues, and prioritized suggested fixes.
 
 ---
 
 ## Methodology
 
-### Data Collection
-1. **Git log analysis** — `git log --since="48 hours ago" --all --no-merges` yielded **3,800+ commits** across all branches
-2. **Human commit isolation** — Filtered out `[skip ci]` automated data commits to identify **~70 substantive code/doc commits**
-3. **PR-level review** — Reconstructed merged PRs #540 through #598 by examining commit messages, `git show --stat`, and targeted diffs
-4. **Syntax verification** — `py_compile.compile(doraise=True)` on all touched `.py` files (5/5 clean)
-5. **Regression testing** — `pytest` on all new and existing test files (154/154 pass in 5.0s)
-6. **Loop/thrashing detection** — Cross-referenced commit messages for repeated fix attempts on the same item (B28, B2)
-7. **Diff analysis** — Full `git diff` review on key production files (`dashboard_generator.py`, `adversarial_debate.py`, `tradingagents_emitter.py`, `timeframe_classifier.py`, etc.)
-
-### Review Scope
-| Workstream | PRs | LOC Added | Key Files |
-|---|---|---|---|
-| Trading Pipeline Remediation | #540, #541, #542, #547 | ~2,000 | `dashboard_generator.py`, `asset_class_edge_audit.py`, UEPS workflow |
-| TradingAgents LLM Integration | #543, #544, #550, #551 | ~1,700 | `adversarial_debate.py`, `tradingagents_emitter.py` |
-| Audit Infrastructure | #545, #546, #548, #554, B-series | ~2,500 | `timeframe_classifier.py`, `forward_edge_audit.py`, `concept_taxonomy` |
-| Events Homepage Fixes | #591, #594, #598 | ~800 | `index.html`, event filter chips |
+1. **Commit inventory**: `git log --since/--until` across all branches to enumerate every commit in the 48h window
+2. **Filtering**: Separated auto-generated `[skip ci]` commits from substantive ones; classified by domain (events site, audit/quality, alpha-engine, CI/workflow)
+3. **Diff analysis**: `git show <hash>` on every substantive commit to extract full diffs and file-level impact
+4. **Regression tracing**: For each area, traced the chain of feature → fix → fix → fix commits to identify root causes and lingering issues
+5. **Cross-referencing**: Compared parallel implementations (e.g., B2 grid vs B3 lanes) for schema alignment; traced `JSON_PICK_SOURCES` registrations for completeness
+6. **Test coverage audit**: Counted and verified test files associated with each feature/bugfix commit
+7. **Subagent parallelization**: 4 subagents reviewed each area independently; findings were compiled, deconflicted, and cross-validated
 
 ---
 
-## Executive Summary
+## 1. Events Site (`TORONTOEVENTS_ANTIGRAVITY/index.html`)
 
-The 48-hour window saw an extraordinary volume of work — **12+ merged PRs** totaling **~7,000+ LOC** of new code/tests/docs across 4 workstreams. The work follows a coherent multi-AI convergence methodology (Claude / FreeBuff GLM-5.1 / Codebuff / Roocode / Grok / Gemma4) that is both ambitious and occasionally over-engineered.
+**Score: 5.1/10** | 10 commits, all to a single 3,000+ line HTML file
 
-> [!IMPORTANT]
-> **Overall Assessment: SOLID foundation, with 7 systemic risks requiring attention.**
-> The code quality of individual PRs is high (tests passing, syntax clean, opt-in flags, defensive guards). However, the _velocity_ introduces process-level risks: agent loop thrashing, monolith growth in `dashboard_generator.py`, and several zombie/orphan components that shipped without production callers.
+### Changes Timeline
+
+| Order | Commit | Type | What Changed |
+|-------|--------|------|-------------|
+| 1 | `7c26e1bc59c` | Fix | Coalesce 4×16MB events.json fetch fan-out into 1 cached fetch (+172/-67) |
+| 2 | `2cb5fb6acd6` | Fix | `mod_deflate` gzip for events.json via `.htaccess` — 16MB → ~2-3MB (+39) |
+| 3 | `1867b378155` | Feat | "Next Month" filter chip — `__eventInNextMonth__`, MutationObserver, sibling deactivation (+139) |
+| 4 | `2be4862a119` | Fix | "This Month" chip fix — `__parseCardDisplayedDate__`, `__wireThisMonthOverride__` (+177) |
+| 5 | `74f0968b05f` | Fix | Next Month + This Month regressions — recurring-event scan, title collision guard, loop guard (+888/-32) |
+| 6 | `5bfec85a33b` | Fix | Lower loop-guard threshold 300→50, add `setTimeout(0)` auto re-run (+53) |
+| 7 | `f881f3f23c9` | Fix | Multi-day event overlap — `[start,end]` interval check for both Next Month and This Month; bundles unrelated alpha-engine fixes (+1414/-27) |
+| 8 | `b03ff5a5c26` | Fix | React #418 hydration gate + 48px mobile tap targets + This Week audit (+451/-9) |
+| 9 | `1a0e711205d` | Fix | Gate static-promo injection behind `__whenReactHydrated__` witness (+27/-17) |
+| 10 | `148dfee685f` | Fix | Show actual JUNE date on Next Month cards via absolute-position badge overlay (+119) |
+| 11 | `13e4dfdf750` | Test | Restore React #418 allowlist; mark dedicated test `.fixme` (+21/-9) |
+| 12 | `32c2df019d8` | Chore | Dedupe event IDs + SVG placeholders (+102/-105) |
+
+### Regression Chain: Next Month Feature (6 commits for 1 feature)
+
+```
+1867b378155  FEAT: Next Month chip — only checked eventData.date (single-day events only)
+   │
+   ├── BUG: Recurring weekly events with current-month first occurrence → false → 0 events
+   │   FIX: 74f0968b05f — Added __RAW_EVENTS__ recurring-event fallback scan
+   │
+   ├── BUG: Multi-day events spanning months (Apr 15 → Jun 15) excluded
+   │   FIX: f881f3f23c9 — Added [start, end] interval overlap check
+   │
+   └── BUG: Cards still showed "MAY 2" labels under Next Month filter
+       FIX: 148dfee685f — Added date badge overlay showing earliest next-month occurrence
+```
+
+The root cause was a single `eventData.date` comparison that couldn't handle recurring or multi-day events. The original PR was tested against a narrow dataset (single-day May events, viewed from April 30).
+
+### Regression Chain: This Month Chip (shared root cause)
+
+The This Month override (`2be4862a119`) used the same date-only check pattern. It needed the same multi-day overlap fix (`f881f3f23c9`) and had its own loop-guard threshold tuned twice.
+
+### Remaining Unresolved Issues
+
+| # | Severity | Issue | Proof |
+|---|----------|-------|-------|
+| 1 | **HIGH** | "This Week" filter has the SAME multi-day-overlap bug — no override exists | Confirmed via grep: no `__thisWeekOverrideActive__` in index.html. React bundle handles This Week with start-only single-date check. Documented in `updates/2026-05-01-events-filter-remaining-action-items.md:18` |
+| 2 | **HIGH** | React #418 still fires from unidentified injectors at lines 4339/4435/4479/4507/4826 | `13e4dfdf750` restored #418 allowlist after production showed residual blinks. Test marked `.fixme`. May 15 closure scheduled |
+| 3 | **MEDIUM** | This Month override UX flash: click → empty grid → ~150ms → cards re-appear | Timeout-based React state flush with magic numbers (120ms/180ms/200ms) |
+| 4 | **LOW** | O(N×cards) perf: ~547K comparisons/pass on 10,951-event dataset when Next Month active | `__eventInNextMonth__` scans full dataset per filter pass |
+| 5 | **LOW** | Duplicate title-match logic between `applyFilters()` (line ~3397) and `__eventInNextMonth__` (line ~3937) | Drift risk; copy-paste architecture |
+| 6 | **LOW** | 24 inline `<script>` blocks each potentially have DOMContentLoaded handlers | Hydration thrash contributor |
+
+### Suggested Fixes (Events Site)
+
+- **P0**: Add This Week `[start,end]` overlap gate — template from existing `__wireThisMonthOverride__` architecture
+- **P1**: Audit and gate the 5 remaining #418 injector locations behind `__whenReactHydrated__`
+- **P2**: Extract shared `_titleMatchPredicate()` to eliminate duplicate logic
+- **P3**: Replace magic-number `setTimeout()` with MutationObserver-based readiness watcher
 
 ---
 
-## Finding 1: Agent Loop Thrashing on B28 (UEPS JSON_PICK_SOURCES)
+## 2. Audit Dashboard & Quality Gates
 
-> [!CAUTION]
-> **Severity: HIGH (process risk) · 7+ duplicate fix attempts across 6+ branches**
+**Score: 7/10** | 30 substantive commits, 210+ new tests, 1 regression that broke CI
 
-### Evidence
-```
-git log --since="48h" --oneline | findstr "B28"
-→ 12 commits across at least 6 different branches, all doing the SAME fix:
-  "register ueps_picks.json in JSON_PICK_SOURCES"
-```
+### Key Issues Found
 
-The autonomous loop attempted the B28 fix **at minimum 7 times** across branches:
-- PR #570, #573, #577, #582 — all doing the same one-line registration
-- Additional attempts: `ebbbd0d`, `6ec7e07`, `2537cac`, `fbcd4ca`, `d31d3ed`, `7f931a9`
+#### Issue 1: PR #606 Regression (HIGH — Fixed)
 
-### Root Cause
-The autonomous loop (Claude agent) lacks a deduplication mechanism — when a prior PR fails CI or merge, it re-creates the same fix on a new branch without checking if a previous attempt already exists. The PR numbering alone (#570 → #573 → #577 → #582) shows 4 separate PRs for one line of config.
+**Commit**: `254293783fd` → broke `normalize_exit_reason` for 24h
 
-### Impact
-- Git history pollution (12 redundant commits)
-- Wasted CI minutes on duplicate runs
-- Risk of merge conflicts when multiple branches touch the same file
+The fix for FOREX/COMMODITY TP/SL handling was applied to the wrong code branch — it collapsed the "TP/SL set but exit far from both" sub-case. Two regression tests immediately failed:
+- `test_normalize_exit_reason_lost_far_from_sl_becomes_force_closed`
+- `test_normalize_exit_reason_won_far_from_tp_becomes_force_closed`
 
-### Suggested Fix
+Fixed 12 hours later by `66e69b0993c` (#617) with proper branching:
 ```python
-# In the autonomous loop's planning phase, add:
-def should_attempt_fix(item_id: str) -> bool:
-    """Check if a fix PR for this item already exists (open or recently closed)."""
-    open_prs = list_prs(state="open", head_contains=item_id)
-    recent_closed = list_prs(state="closed", since="24h", head_contains=item_id)
-    return len(open_prs) == 0 and len(recent_closed) == 0
+# Before (bug in #606):
+return raw if raw not in ("", "UNKNOWN") else "FORCE_CLOSED"
+
+# After (correct in #617):
+if tp <= 0 and sl <= 0:
+    return raw if raw not in ("", "UNKNOWN") else "FORCE_CLOSED"
+return "FORCE_CLOSED"
 ```
 
-**Justification:** The same pattern occurred with B2 (5+ attempts for the Asset-Class × Timeframe grid panel). This is a _systemic_ process gap, not a one-off.
+**Impact**: CI cascade — 3 consecutive failures, canceled all PRs in queue. The fix commit message documents this clearly, but the fact that it was merged with breaking tests shows insufficient integration testing before merge.
 
----
+#### Issue 2: B2 Grid vs B3 Lanes Class-Set Mismatch (MEDIUM)
 
-## Finding 2: B2 Lane Grid — 5+ Duplicate Implementation Attempts
+Two components disagree on which asset classes exist:
 
-> [!WARNING]
-> **Severity: MEDIUM (process risk) · 5+ attempts at the same UI panel**
-
-### Evidence
-```
-feat(audit): B2 asset-class × timeframe lane grid panel        (fa82b65)
-feat(audit): B2 — Asset-Class × Timeframe active-pick grid     (74b51fa)
-feat(audit): B2 — Asset-Class × Timeframe grid panel           (4e48fcb)
-feat(audit): B2 asset-class × timeframe lane grid panel        (fe09640)
-feat(audit): add Asset-Class × Timeframe active-pick grid (B2) (42a7934)
-feat(audit): B2 Asset-Class×Timeframe coverage grid panel      (466048b)
-```
-
-Each commit is a full re-implementation from scratch. The same panel was built at least 5 times before one finally merged via PR #588.
-
-### Suggested Fix
-Same deduplication guard as Finding 1, plus: when a fix fails CI, the loop should **amend/rebase the existing branch** rather than create a new one.
-
----
-
-## Finding 3: PEAD Earnings Cache — Correct Fix, Risky Persistence Model
-
-> [!IMPORTANT]
-> **Severity: MEDIUM (data integrity) · PR #545 adds data/earnings/ to git**
-
-### What Changed
-PR #545 adds a step in `.github/workflows/alpha-engine-live.yml` that:
-1. Bootstraps `data/earnings/` from Yahoo Finance
-2. Commits the cached JSON files to git via `safe_push.sh`
-
-### Concern
-**Committing ephemeral API cache data to the git repo** is a questionable pattern:
-- `data/earnings/` will grow unbounded as tickers are added (currently 40+ tickers × JSON per ticker)
-- Each hourly cycle could add a commit if any cache changes → ~24 commits/day of data churn
-- The `.gitignore` doesn't exclude this path — all cache JSON gets tracked in git history permanently
-
-### Evidence (from diff)
-```yaml
-# Persist PEAD earnings cache across runs.
-# Without this, the bootstrap above writes to data/earnings/ on the
-# ephemeral runner and the files vanish at job end
-- name: Commit PEAD earnings cache (insert-only)
-  run: |
-    git add data/earnings/
-    git commit -m "data: PEAD earnings cache refresh [skip ci]"
-    bash .github/scripts/safe_push.sh
-```
-
-### Suggested Fix
-Use **GitHub Actions cache** (`actions/cache`) instead of committing to git:
-```yaml
-- uses: actions/cache@v4
-  with:
-    path: data/earnings/
-    key: pead-cache-${{ hashFiles('alpha_engine/data/tradingagents_watchlist.json') }}
-    restore-keys: pead-cache-
-```
-
-**Justification:** This keeps ephemeral cache data out of git history while still persisting across runs. The `safe_push.sh` retry loop also introduces a race condition window where concurrent alpha-engine runs can collide on the same directory.
-
----
-
-## Finding 4: `cftc_cot_commercial_signal` — Zombie Strategy
-
-> [!WARNING]
-> **Severity: MEDIUM (wasted compute) · Strategy emits every cycle but 100% of output is blacklisted**
-
-### Evidence (from PR #542 commit message)
-```
-- 27/27 closed rows on COMMODITY_BLACKLIST symbols (CT=F, CL=F)
-- 23/24 trades on a single ticker (CT=F cotton)
-- Wins clustered on a single date 2026-04-28 at suspiciously similar
-  +5.93% to +6.19% — likely one cotton crash captured 16 times
-```
-
-Post-PR #535, the symbol blacklist blocks CT=F/CL=F at the active-picks gate, but the strategy still runs every cycle, emitting candidates that are immediately filtered. PR #542 correctly identifies this and recommends "retire or rewire" — but **no follow-up PR has actually done so**.
-
-### Current State (verified empirically per PR #542)
-- `active_raw COMMODITY: 6 rows (ZC=F, ZS=F, CT=F, ZW=F — all blacklisted)`
-- `picks.active COMMODITY: 0 rows`
-- Gate works ✓ but upstream waste persists ✗
-
-### Suggested Fix
 ```python
-# In alpha_engine/config.py, add to STRATEGY_KILL_LIST:
-"cftc_cot_commercial_signal": {
-    "reason": "100% of historical output on blacklisted symbols (CT=F, CL=F). "
-              "Zero reachable universe after PR #535. Rewire to HG=F/PL=F or remove.",
-    "killed_at": "2026-05-02"
-}
+# dashboard_generator.py (B2 grid): 4 classes
+CLASSES = ["CRYPTO", "EQUITY", "FOREX", "BOND"]
+
+# generate_asset_class_freshness_report.py (B3 lanes): 6 classes
+_STANDARD_ASSET_CLASSES = ("CRYPTO", "EQUITY", "FOREX", "BOND", "ETF", "COMMODITY")
 ```
 
-**Justification:** The strategy burns API/compute credits emitting picks that will never reach the active book. Kill it until its candidate universe is restricted to non-blacklisted symbols.
+ETF (n=83, PF 1.13) and COMMODITY (n=24, PF 0.97) picks exist but cannot render on the dashboard's `Class×TF` grid panel. The B3 freshness watchdog will correctly report ETF/COMMODITY lanes as empty while B2 can't even display them.
+
+**Suggested fix**: Add `"ETF", "COMMODITY"` to the B2 grid's `CLASSES` list. The template renders dynamically from dict keys — no JS change needed.
+
+#### Issue 3: HTML Comment Leak (LOW — Fixed)
+
+Nested `<!-- -->` in `template.html` leaked internal infrastructure text as visible content on `/audit`. HTML doesn't support nested comments. Fixed in `c92b3411746`.
+
+#### Issue 4: PF Divide-by-Zero Sentinel (LOW — Fixed)
+
+Hardcoded `99.9` sentinel when `grossLosses=0 and grossWins>0` caused Futures tile to render PF=99.90 with W/L/F=0/0/2. Fixed in `ee9bf4a2a2d` to render `∞`/`—` using proper `FLAT_PNL_THRESHOLD`.
+
+#### Issue 5: UEPS Workflow Ping-Pong (LOW)
+
+`f8c32ecbb29` added `active_picks.json` to git commit in UEPS workflow. `8c64c2a1dea` (12h later) reversed it, switching to direct `JSON_PICK_SOURCES` registration. The second approach is architecturally superior (eliminates race with `alpha-engine-live.yml`), but the intermediate state was a real bug and the associated doc (`updates/2026-04-30-ueps-active-sync-fix.md`) is now stale.
+
+**Suggested fix**: Add "SUPERSEDED by B28" header to the stale doc.
+
+#### Issue 6: Stale `ueps_` Prefix Check (LOW)
+
+The concept taxonomy helper checks `source_lc.startswith("ueps_")` but B28 registers `source_system="ueps"` (no trailing underscore). Picks are still tagged via the `pick_type` branch, so it's not a bug — but the `ueps_` prefix check is dead code.
+
+### Suggested Fixes (Audit)
+
+- **P0**: Add ETF and COMMODITY to B2 grid CLASSES list
+- **P1**: Mark `updates/2026-04-30-ueps-active-sync-fix.md` as superseded
+- **P2**: Remove dead `ueps_` prefix check from `assign_concept_fields`
+- **P3**: Require integration test pass before merging quality_gates changes (prevent recurrence of #606)
 
 ---
 
-## Finding 5: TradingAgents Identical-Metrics Bug (B25) — Unfixed
+## 3. Alpha Engine & Trading Agents
 
-> [!WARNING]
-> **Severity: MEDIUM (alpha quality) · Both NVDA and SOFI picks got identical conf=0.86, TP=12%, SL=5%**
+**Score: 7.5/10** | 16 substantive commits, ~12,537 new lines, strong opt-in/default-off discipline
 
-### Evidence (from PR #550 + #551)
+### Key Issues Found
+
+#### Issue 1: B24/B25/B26 Bugs Are DOCUMENTED But UNFIXED (HIGH)
+
+**Commit**: `b149653a0f5` — billed as "fix TradingAgents production bugs" but only changes one file:
+
 ```
-B25 (MED): Identical metrics — both picks got conf=0.86, TP=12%,
-SL=5%. Adjudication collapsing to defaults; LLM not differentiating
-tickers.
+reports/REMAINING_ACTION_ITEMS_2026_04_30.md | 100 +++++++++-----
+1 file changed, 89 insertions(+), 11 deletions(-)
 ```
 
-PR #551 documents this as a known bug and assigns it to the autonomous loop, but **no code fix has shipped**. The `tradingagents_emitter.py` consolidated prompt sends one LLM call per ticker, so each ticker _should_ get independent metrics — but the LLM appears to be falling into a template-completion mode.
+NO production code was modified. The bugs are still live:
+- **B24**: `_assemble_pick()` passes through placeholder thesis (`"Thesis text"`) and rationale (`"Rationale text"`)
+- **B25**: No per-ticker diagnostic logging — identical `conf=0.86`, `TP=12%`, `SL=5%` across different tickers won't be detected
+- **B26**: Smoke test gating not enforced
 
-### Root Cause Analysis
-Looking at the emitter code, `_assemble_pick()` trusts whatever the LLM returns for `confidence`, `target_pct`, and `stop_pct`. If the LLM copies template values, the emitter has no validation to catch it.
-
-### Suggested Fix
-Add a post-emit diversity check:
+**Suggested fix**: Add sentinel-string rejection in `_assemble_pick()`:
 ```python
-def _validate_pick_diversity(picks: list[dict]) -> list[dict]:
-    """Flag/drop picks with identical (conf, TP, SL) tuples — indicates LLM template copying."""
-    seen = {}
-    for p in picks:
-        key = (round(p.get("confidence", 0), 2),
-               round(p.get("take_profit_pct", 0), 4),
-               round(p.get("stop_loss_pct", 0), 4))
-        if key in seen:
-            logger.warning("[tradingagents] %s has identical metrics to %s — possible template copy",
-                          p.get("symbol"), seen[key])
-            p["_flagged_identical_metrics"] = seen[key]
-        else:
-            seen[key] = p.get("symbol")
-    return picks
+PLACEHOLDER_PATTERNS = {"<<= 2 sentences", "Thesis text", "Rationale text", "<<= 4 sentences"}
+if any(p.lower() in (decision.get("thesis") or "").lower() for p in PLACEHOLDER_PATTERNS):
+    return None
 ```
 
-**Justification:** A 40-ticker watchlist producing identical TP/SL/confidence on even 2 tickers is a strong signal of LLM prompt failure. This should be caught at emit-time, not discovered manually.
+#### Issue 2: Circuit Breaker `float()` Crash Risk (HIGH)
 
----
+**Commit**: `fe44f23cfcf`, file: `alpha_engine/risk_controls.py:117-120`
 
-## Finding 6: `dashboard_generator.py` Monolith Risk
-
-> [!NOTE]
-> **Severity: LOW (maintainability) · File is now ~6,800+ lines with 4 PRs adding code in the same window**
-
-### Evidence
-In this 48-hour window alone, `dashboard_generator.py` received additions from:
-- PR #541: banned-source filter (+11 lines at line 5370)
-- PR #544: JSON_PICK_SOURCES entry for tradingagents (+12 lines)
-- PR #546: JSON_PICK_SOURCES entry for skyrocket_detector (+15 lines)
-- PR #548: concept taxonomy helper + call site (+103 lines at line 5975)
-
-The file was already 6,700+ lines before this window.
-
-### Concern
-Adding concept taxonomy (103 LOC of frozensets + derivation logic) to a 6,800-line file makes sense from a call-site perspective (`_normalize_pick` is in this file) but erodes the separation of concerns. The `assign_concept_fields()` function and its registries are self-contained and could be a standalone module.
-
-### Suggested Fix (Non-Urgent)
-Extract to `audit_trail/concept_taxonomy.py`:
+The fix correctly changed `sum()` to `mean()` but introduced a crash path:
 ```python
-# audit_trail/concept_taxonomy.py
-from audit_trail.concept_taxonomy import assign_concept_fields
-
-# In dashboard_generator.py _normalize_pick():
-assign_concept_fields(_pick)
+pnl_values = [
+    max(-1.0, min(1.0, float(p["pnl_pct"])))
+    for p in recent
+    if p.get("pnl_pct") is not None
+]
 ```
 
-**Justification:** This is maintenance debt, not a bug. But at 6,800+ lines, every PR that touches `dashboard_generator.py` is a merge-conflict magnet. The autonomous loop's thrashing on B28/B2 is partly caused by concurrent PRs editing the same massive file.
+The guard `is not None` doesn't catch `"N/A"`, `""`, or `"inf"` — all of which exist in production `closed_picks.json`. `float()` will raise `ValueError`, crashing `check_circuit_breaker()` with no fallback.
+
+**Suggested fix**: Wrap in safe conversion:
+```python
+def _safe_pnl(p):
+    v = p.get("pnl_pct")
+    if v is None: return None
+    try: return float(v)
+    except (TypeError, ValueError): return None
+```
+
+#### Issue 3: Unused Import Creates Spurious Coupling (LOW)
+
+**Commit**: `9b36a0f346f`, file: `tradingagents_emitter.py:52-56`
+
+```python
+from alpha_engine.adversarial_debate import (
+    _parse_thesis_json,   # <-- NEVER USED
+    ...
+)
+```
+
+If `_parse_thesis_json` is renamed or removed from `adversarial_debate.py`, the emitter breaks even though it doesn't use the function.
+
+**Suggested fix**: Remove `_parse_thesis_json` from the import.
+
+#### Issue 4: `adversarial_debate.apply_to_picks()` Mutates Caller In-Place (LOW)
+
+The function mutates the caller's pick dicts via `pick.update(score_block)` when enabled. This violates least-surprise and could cause subtle bugs if the caller iterates over pick list post-adversarial pass.
+
+### Risk Assessment Summary
+
+| Feature | Opt-in? | Default-OFF? | Wire-Up Rule? | Risk |
+|---------|---------|-------------|---------------|------|
+| TradingAgents emitter | Yes | Yes (`=1` required) | Yes (JSON_PICK_SOURCES) | LOW — but B24/B25 unremediated |
+| Adversarial debate | Yes | Yes | No production caller yet | LOW |
+| Transaction cost model | Yes | Yes (`HF_NET_PF_ENABLED=1`) | Yes (dashboard, default-OFF) | LOW |
+| Hedge-fund uplift foundation | Yes | Manual CLI only | N/A (no production caller) | LOW |
+| Circuit breaker fix | N/A (bugfix) | N/A | N/A | MEDIUM — float() crash risk |
+
+### Suggested Fixes (Alpha Engine)
+
+- **P0**: Implement B24 sentinel-string rejection in `_assemble_pick()` and B25 per-ticker dedup logging
+- **P0**: Add safe float conversion wrapper in `check_circuit_breaker()`
+- **P1**: Remove unused `_parse_thesis_json` import
+- **P1**: Return new list with copied dicts from `apply_to_picks()` instead of mutating caller
+- **P2**: Add `hrp_allocator._single_linkage()` unit tests (currently only smoke-tested indirectly)
+- **P2**: Make file paths in `run_strategy_research.py` injectable for reproducibility
 
 ---
 
-## Finding 7: Adversarial Debate Module — Shipped but Unwired
+## 4. CI/Workflow & Bugfixes
 
-> [!NOTE]
-> **Severity: LOW (operational) · `adversarial_debate.py` is opt-in, default-off, with zero production callers**
+**Score: 8/10** | 8 substantive changes, 5 workflows fixed, solid test infrastructure hardening
 
-### Evidence
-PR #543 explicitly states:
-```
-NO production caller in this PR. Default-off via UEPS_ADVERSARIAL_ENABLED=1.
-Wiring plan (follow-up PR): call apply_to_picks() in
-alpha_engine/long_term_pick_contract.py::emit_long_term_picks
-```
+### The 5 Failing Workflows
 
-The module has been in the repo for 48+ hours with no wiring follow-up. The 14-day shadow-run plan mentioned in the PR hasn't started because the module isn't called anywhere.
+| # | Workflow | Error | Fix | Quality |
+|---|----------|-------|-----|---------|
+| 1 | Forward Test Daily | `KeyError: 'pnl_pct'` | `.get()` instead of `[]` in 3 sites | Correct |
+| 2 | torontoevent.net Forward Test | Same KeyError | Same fix (shared file) | Correct |
+| 3 | ALPHA ENGINE Live Scanner | `TypeError: offset-naive vs aware` | `tzinfo=timezone.utc` on naive ISO | Correct |
+| 4 | CI Tests — commodity | Assertion failure | Pre-existing fix confirmed (not in this commit) | Doc inaccuracy |
+| 5 | Daily Stock Refresh | curl timeout `exit 28` | `continue-on-error: true` + `|| echo` fallback | Correct |
 
-### Status
-This is **by design** (sidecar pattern). But there's no tracking mechanism to ensure the follow-up wiring PR actually ships. Adding to the action items queue with a deadline would help.
+### Issue: Commodity Test Documentation Inaccuracy (LOW)
 
----
+The diagnosis doc for `8a726619e49` claims the commodity test was fixed in this commit, but `git show` confirms the test file was not touched. The fix was already applied in earlier commits (`3b718039803`, `dcaa92a2fa7`) and the verification merely confirmed it passes. The doc should be reworded.
 
-## Positive Findings (What Went Well)
+### Battle Test Commits: All No-Op
 
-### ✅ Test Coverage Discipline
-Every PR in this window shipped with tests:
-| PR | Tests Added | Coverage |
-|---|---|---|
-| #541 | 1 regression test | banned-source filter pinned |
-| #543 | 19 unit tests | adversarial debate full coverage |
-| #544 | 18 unit tests | tradingagents emitter full coverage |
-| #545 | 22 + 1 tests | TF classifier + bond workflow |
-| #546 | 8 tests | skyrocket wireup |
-| #547 | 6 tests | UEPS active-sync workflow |
-| #548 | 35 tests | concept taxonomy complete |
-| #554 | 44 tests | forward edge audit |
-| **Total** | **154 tests** | **All passing** |
+Every Battle Test commit (`3419241d67b`, `fbf688dff24`, etc. — 18 instances) changes only:
+- `BATTLE_REPORT.md`
+- `battle_test.log`
+- `battle_test_results.json`
 
-### ✅ Opt-In Sidecar Pattern
-Both `adversarial_debate.py` and `tradingagents_emitter.py` follow the CLAUDE.md Wire-Up Rule:
-- Default OFF via environment flag
-- `apply_to_picks()` wraps every pick in try/except so failures can't break the host
-- Tests stub all network calls via dependency injection
+These are log/artifact files. No production, test, or CI code is touched. At ~54 commits/day, these pollute git history. Consider `.gitignore` or dedicated artifacts branch.
 
-### ✅ Empirical Self-Correction (PR #542)
-The audit process caught its own false positive in real time:
-- Initial claim: "cftc_cot_commercial_signal SHORT is the top pocket (WR 66.7%, PF 2.99)"
-- Self-correction: "100% artifact — all 27 rows on blacklisted symbols, 23/24 on one ticker (cotton)"
-- Fix: Added COMMODITY_BLACKLIST filter to the audit tool itself
+### Network Marker — Excellent Fix
 
-This is rare and valuable — the system falsified its own prior claim within the same PR.
+`349b39ef450` added TCP-reachability probe (was DNS-only), registered `network` marker in `pytest.ini`, and added defense-in-depth `URLError` skip. This was blocking PRs #597, #601, #608, #615. Three iterative CI rounds caught edge cases. Exemplary fix.
 
-### ✅ Multi-AI Convergence Methodology
-PR #545 documents a 4-AI convergence diagnosis (Claude / FreeBuff GLM-5.1 / Codebuff / Roocode) that verified 5 independent wiring gaps. Each AI independently confirmed the same root causes, providing a cross-validated diagnosis. The commit messages trace exactly which AI identified which gap.
+### Alpha-Suite Daily Refresh — Correctly Disabled
 
-### ✅ Events Homepage Responsiveness
-PRs #591, #594, #598 fixed real user-facing issues:
-- Multi-day event overlap in This Month / Next Month chips
-- 16MB events.json fan-out causing mobile empty state
-- gzip compression enabling (16MB → ~2-3MB)
+`10e5f6045c6` renamed `alpha-suite-daily-refresh.yml` → `.yml.disabled` after confirming PHP endpoints return 404. Plus fixed CI test fixture for `quan_engine_position` retirement. Correct action.
 
 ---
 
-## Priority Remediation Plan
+## 5. Cross-Cutting Issues
 
-| Priority | Finding | Fix | Effort | Risk if Unaddressed |
-|---|---|---|---|---|
-| **P0** | F1: Agent loop thrashing (B28) | Add deduplication guard to autonomous loop | 2h | Git pollution, wasted CI, merge conflicts |
-| **P0** | F2: Agent loop thrashing (B2) | Same fix as F1 | Included above | Same as above |
-| **P1** | F5: TradingAgents identical metrics | Add diversity check to emitter | 1h | Picks ship with template-copied metrics |
-| **P1** | F4: cftc_cot zombie strategy | Kill or rewire | 30min | Wasted compute every cycle |
-| **P2** | F3: PEAD cache in git | Switch to actions/cache | 1h | Git repo bloat over time |
-| **P2** | F7: Adversarial debate unwired | Wire + start 14d shadow run | 1h | Module bitrot, never validated |
-| **P3** | F6: dashboard_generator monolith | Extract concept_taxonomy.py | 2h | Merge conflicts, readability |
+| # | Issue | Severity | Areas Affected |
+|---|-------|----------|---------------|
+| 1 | **Multi-AI velocity produces regressions** — features committed without comprehensive testing rely on peer-agent review to catch bugs after merge | HIGH | Events site (Next Month chain), Quality gates (#606) |
+| 2 | **Commit hygiene** — `f881f3f23c9` bundles events filter fix with USDCHF investigation, rapid_fire blocklist, and pick revalidator | MEDIUM | Events + Alpha |
+| 3 | **Stale documentation** — `updates/2026-04-30-ueps-active-sync-fix.md` superseded within 12h; commodity test doc claims fix not actually in referenced commit | LOW | Audit, CI |
+| 4 | **Battle Test noise** — 18+ no-op commits/day polluting git history | LOW | All |
+| 5 | **Copilot PR #654** under-reviewed — authored by `copilot-swe-agent[bot]`, minimal description, adds risk-budget guards without human sign-off | MEDIUM | Alpha |
 
 ---
 
-## Appendix: Full PR Inventory (48h Window)
+## 6. Prioritized Suggested Fixes
 
-| PR | Title | Author | Status | LOC |
-|---|---|---|---|---|
-| #540 | fix: resolve 5 failing workflows | Copilot | ✅ Merged | +164 |
-| #541 | feat: edge audit script + banned-source filter | eltonaguiar + Claude | ✅ Merged | +1,284 |
-| #542 | docs: empirical findings + blacklist filter | eltonaguiar + Claude | ✅ Merged | +370 |
-| #543 | feat: adversarial bull/bear LLM debate sidecar | eltonaguiar + Claude | ✅ Merged | +793 |
-| #544 | feat: TradingAgents stock-pick emitter | eltonaguiar + Claude | ✅ Merged | +898 |
-| #545 | feat: equity × POSITION lane wireup | eltonaguiar + Claude | ✅ Merged | +408 |
-| #546 | feat: penny skyrocket detector wireup | eltonaguiar + Claude | ✅ Merged | +356 |
-| #547 | fix: UEPS active-sync persistence | eltonaguiar + Claude | ✅ Merged | +237 |
-| #548 | feat: concept taxonomy Phase 1 | eltonaguiar + Claude | ✅ Merged | +406 |
-| #549 | docs: session record + action items | eltonaguiar | ✅ Merged | +144 |
-| #550 | docs: TradingAgents pick justification | eltonaguiar | ✅ Merged | +144 |
-| #551 | feat(loop): B24/B25/B26 bug flags | eltonaguiar + Claude | ✅ Merged | +89 |
-| #554 | feat(B16): forward-only edge audit | Claude | ✅ Merged | ~500 |
-| #556 | feat(B1): Long-Term TF dropdown alias | Claude | ✅ Merged | ~100 |
-| #563 | feat(B15): cross-asset correlation monitor | Claude | ✅ Merged | ~300 |
-| #566 | feat(B4): concept registry + Phase 2 flags | Claude | ✅ Merged | ~200 |
-| #567 | fix(B8): harden kill-switch None check | Claude | ✅ Merged | ~50 |
-| #570 | feat(loop): B28 root-cause + resolution | Claude | ✅ Merged | ~200 |
-| #582 | fix(B28): register ueps_picks.json | Claude | ✅ Merged | ~30 |
-| #589 | feat(B11): ETF sector rotation emitter | Claude | ✅ Merged | +395 |
-| #591 | fix: Next Month / This Month filter regressions | eltonaguiar | ✅ Merged | ~200 |
-| #594 | fix: This Month loop-guard threshold | eltonaguiar | ✅ Merged | ~100 |
-| #598 | fix: multi-day event overlap | eltonaguiar | ✅ Merged | ~300 |
+### P0 — Production Bugs (Fix Immediately)
+
+| # | Area | Issue | Action |
+|---|------|-------|--------|
+| 1 | Events | This Week multi-day overlap bug | Add `__thisWeekOverrideActive__` gate with `[start,end]` check |
+| 2 | Alpha | B24 placeholder text in production | Add sentinel-string rejection in `_assemble_pick()` |
+| 3 | Alpha | Circuit breaker `float()` crash | Add safe conversion wrapper |
+| 4 | Audit | B2/B3 class-set mismatch | Add ETF, COMMODITY to grid CLASSES |
+
+### P1 — Technical Debt (Fix This Week)
+
+| # | Area | Issue | Action |
+|---|------|-------|--------|
+| 5 | Events | React #418 residual blinks | Audit 5 remaining DOMContentLoaded injectors |
+| 6 | Alpha | Unused import coupling | Remove `_parse_thesis_json` import |
+| 7 | Alpha | In-place mutation in `apply_to_picks()` | Return new dict copies |
+| 8 | Audit | Stale ueps doc | Add SUPERSEDED header |
+| 9 | Audit | Dead `ueps_` prefix check | Remove from `assign_concept_fields` |
+
+### P2 — Process Improvements
+
+| # | Action |
+|---|--------|
+| 10 | Require integration test pass before merging quality_gates.py changes |
+| 11 | Audit Copilot PR #654 with human review before further use |
+| 12 | Add `.gitignore` entry for `battle_test.log`, `battle_test_results.json`, `BATTLE_REPORT.md` or move to artifacts branch |
+| 13 | Extract shared `_titleMatchPredicate()` in index.html to eliminate duplicated filter logic |
+| 14 | Replace magic-number `setTimeout(120/180/200)` with MutationObserver-based readiness watcher |
 
 ---
 
-## Verification Log
+## 7. Overall Assessment
 
-```
-$ python -c "import py_compile; py_compile.compile('alpha_engine/adversarial_debate.py', doraise=True)"  → OK
-$ python -c "import py_compile; py_compile.compile('alpha_engine/tradingagents_emitter.py', doraise=True)" → OK
-$ python -c "import py_compile; py_compile.compile('cross_aggregation/timeframe_classifier.py', doraise=True)" → OK
-$ python -c "import py_compile; py_compile.compile('tools/asset_class_edge_audit.py', doraise=True)" → OK
-$ python -c "import py_compile; py_compile.compile('audit_trail/dashboard_generator.py', doraise=True)" → OK
-$ python -m pytest tests/test_adversarial_debate.py tests/test_tradingagents_emitter.py tests/test_concept_taxonomy.py tests/test_timeframe_classifier_long_term.py tests/test_dashboard_generator.py tests/test_skyrocket_detector_wireup.py tests/test_ueps_active_sync_workflow.py tests/test_bond_agent_workflow.py -v
-→ 154 passed in 5.00s
-```
+| Area | Score | Strengths | Weaknesses |
+|------|:-----:|-----------|------------|
+| Events Site | **5.1** | Feature parity (This Month + Next Month work), gzip delivery fix | Serial bugfix chain, remaining This Week bug, React #418 unresolved, monolithic file |
+| Audit/Quality | **7.0** | 210+ tests, defense-in-depth patterns, good regression docs | PR #606 CI break, class-set mismatch, stale docs |
+| Alpha Engine | **7.5** | Strong opt-in/default-off, good test coverage, clean architecture | Production bugs unfixed, float() crash risk, Copilot PR under-reviewed |
+| CI/Workflow | **8.0** | All 5 workflows fixed correctly, network marker fix excellent | Doc inaccuracy, Battle Test noise |
+| **Weighted Average** | **6.6** | High velocity, strong test culture, good architectural convergence | Rushed features, peer-review-as-safety-net pattern, lingering production bugs |
+
+### Verdict
+
+The development velocity is impressive — ~130 commits in 48h powered by a multi-AI agent fleet. The architecture is converging toward a coherent design (JSON_PICK_SOURCES pattern, concept taxonomy, defense-in-depth gating). However, the events site changes reveal the risk of this approach: features are committed without comprehensive testing, then serial peer-agent bugfixes paper over the gaps. Three production bugs (This Week overlap, B24 placeholder text, circuit breaker crash) remain unresolved. The fix culture is good — bugs are documented, tested, and fixed — but the **prevent** culture needs work.
+
+### Proof of Claims
+
+All assertions in this review are backed by:
+- `git show <hash>` diff output (reviewed per commit)
+- Cross-referenced file-level checks (JSON_PICK_SOURCES, SYSTEM_SOURCES)
+- Regression chain tracing (commit → test failure → fix → verify)
+- Existing test files and docs in `updates/` and `reports/`
+
+---
+
+*Review compiled by 4 parallel subagents across events, audit, alpha-engine, and CI domains on 2026-05-02. Methodology described in Section Methodology.*
