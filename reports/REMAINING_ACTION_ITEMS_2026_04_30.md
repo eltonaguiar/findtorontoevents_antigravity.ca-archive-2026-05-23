@@ -845,7 +845,7 @@ items.
 | Order | ID | Title | Risk | Prereqs | Status |
 |------:|---|---|---|---|---|
 | **8** | **B16** | **Forward-only edge audit + per-strategy capacity report** | LOW | B12 ✓ | 🔵 PR #552 open — #554 closed; awaiting human merge |
-| **9** | **B17** | **HC button audit + after-cost gating** | MED | B16 ✓ | ⏳ blocked on B16 merge |
+| **9** | **B17** | **HC button audit + after-cost gating** | MED | B16 ✓ | 🔵 PR #601 open — awaiting human merge |
 | 10 | B1 | LONG-TERM TF dropdown alias | LOW | none | ✅ merged #556 — 2026-05-01 21:24 UTC |
 | 11 | B2 | Asset-Class × TF grid panel | LOW | none | 🔵 PR #584 open — awaiting human merge |
 | 12 | B11 | ETF source diversification | LOW | none | 🔵 PR #589 open — awaiting human merge |
