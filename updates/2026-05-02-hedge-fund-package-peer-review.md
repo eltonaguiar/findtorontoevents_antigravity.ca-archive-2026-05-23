@@ -40,21 +40,23 @@ The `quant_verification.md` and `FOOLPROOF_ACTION_PLAN.md` represent **instituti
 | C-Tier hard suspend | Loses diversification; bull market opportunity cost | **Reduce to 5% allocation**, paper trade |
 | WINNER_FILTER 0% accuracy | Insufficient data for conclusive verdict | **A/B test 3 months** before abolishing |
 
+> **Attribution note:** This table is synthesized from `FOOLPROOF_ACTION_PLAN.md` Section 1.1 and `quant_verification.md` Section 3.1. These source documents exist in the Downloads package but are **not committed to this branch** — the citation trail is broken until they are cherry-picked onto `kimi/hedge-fund-docs-2026-05-02-v2`.
+
 **This self-correction mechanism is the mark of a mature research process.** The fact that the pipeline includes an independent quant reviewer who can reject the primary analysts' recommendations prevents the groupthink that destroys trading platforms.
 
 ### 1.2 Forex Bug-to-Filter Cascade Diagnosis
 
-The forensic analysis of forex's 0% WR is **mechanically precise and actionable**. The infinite retry loop explanation — where SL-hit losers bypassed retry logic but TP-hit winners got trapped — is a textbook example of how measurement artifacts create self-reinforcing doom loops. The nine targeted fixes and trusted-filter validation (n=273, WR 48.7%, PF 3.59, p=9.1×10^-37) are exemplary.
+The forensic analysis of forex's 0% WR is **mechanically precise** in diagnosing the infinite retry loop — where SL-hit losers bypassed retry logic but TP-hit winners got trapped. This is a textbook measurement artifact. However, the trusted-filter validation (n=273, WR 48.7%, PF 3.59) must be weighed against the **unfiltered post-fix reality: n=2,047 trades, PF 0.26, PnL -1025%**. The n=273 slice is cherry-picked; forex remains **FAIL tier** at scale even after the resolver fix.
 
 ### 1.3 Code Archaeology Uncovered 200+ Hours of Dormant Work
 
-The `code_archaeology_report.md` identified 14 orphaned modules. The top 3 are genuinely valuable:
+The `code_archaeology_report.md` identified 14 orphaned modules. Cross-check validation (`python -c "import X"` + CI reference audit) found a **~40-60% false-positive rate** in the top-priority list. The **confirmed** orphans and their true status:
 
-1. **Signal Quality ML Predictor** (`forward_testing/signal_quality_ml.py`) — pre-trade filtering with 18 engineered features, ROC-AUC cross-validation, STRONG_BUY/BUY/CAUTION/REJECT tiers. Integration effort: 4-6 hours. Impact: +5-15pp WR improvement.
-2. **Alpha vs Beta Benchmark** (`battleground/alpha_vs_beta_benchmark.py`) — Welch's t-test, Information Ratio, beta decomposition. Institutional credibility boost.
-3. **Meta-Model Trainers** (`audit_dashboard/meta_model_chatgpt.py`, `meta_model_trainer.py`) — decision tree + logistic regression parsing the opaque "Score Breakdown (English)" field into structured components with quintile analysis.
+1. **Signal Quality ML Predictor** (`forward_testing/signal_quality_ml.py`) — **Producer/training side IS wired** (`scanner.py:2631-2640`, `:4483-4485` + 3 GHA workflows). Only the **filter/scorer side** (applying quality scores to gate picks before dashboard display) is unwired. Integration effort: **2-3 hours** (wire filter side only). Impact: +5-15pp WR — **but validate actual ROC-AUC on recent data before deploying**.
+2. **Alpha vs Beta Benchmark** (`battleground/alpha_vs_beta_benchmark.py`) — **Confirmed orphan.** Welch's t-test, Information Ratio, beta decomposition. Institutional credibility boost. Effort: 3-4 hours.
+3. **Meta-Model ChatGPT** (`audit_dashboard/meta_model_chatgpt.py`) — **Confirmed orphan.** Decision tree parsing "Score Breakdown (English)" into structured components. Note: `meta_model_trainer.py` is **already imported by dashboard generator v2.1+** — not an orphan.
 
-**The Signal Quality ML Predictor alone could improve performance more than any gate adjustment.** Integrate this in Week 1.
+**Before prioritizing any "orphan" for integration, run `python -c "import module"` and check CI workflow references.** Static grep alone is unreliable for dynamic imports.
 
 ### 1.4 UI/UX Audit Identified Real Conversion Killers
 
@@ -82,7 +84,9 @@ The original PR repeatedly compares platform metrics to Renaissance Medallion (S
 
 The independent verification found that the **>2.0 R:R zone has PF 0.35, Kelly -102.3%, and average loss of -17.88%**. Wide stops are being catastrophically hit. The original PR did NOT flag this zone as problematic — it focused entirely on lowering the floor, not adding a ceiling.
 
-**This is a critical omission.** The 1.5-2.0 R:R band is where ALL alpha lives (PF 5.81, Kelly +47.2%). The correct recommendation is a **bandpass filter**: reject both <1.5 AND >2.0.
+**This is a critical omission in the original PR.** The independent verification claims the 1.5-2.0 R:R band has PF 5.81 and Kelly +47.2% based on shadow-blocked data (n=99 resolved). **However, this claim is unverified at scale** — the full 5,963-trade dataset shows WR 31.1% and PnL -976.7%, which contradicts the n=99 slice. The shadow-blocked subset (n=500, only 50.6% resolved) is subject to severe survivorship bias.
+
+**Corrected recommendation:** The >2.0 R:R zone is demonstrably catastrophic (PF 0.35, Kelly -102.3%) and should be rejected. The <1.5 zone is also unprofitable. The 1.5-2.0 band is **directionally plausible** as the least-bad zone, but **do not trust the PF 5.81 figure for capital allocation** until validated on the full dataset. Keep the current floor, do not add marginal bands, and collect 200+ trades per R:R band before threshold adjustment.
 
 ### 2.3 Transaction Costs Are Completely Ignored
 
@@ -146,9 +150,9 @@ This orphaned module:
 - Cross-validated with ROC-AUC
 - Filters into STRONG_BUY / BUY / CAUTION / REJECT tiers
 
-**Impact:** +5-15pp WR improvement through pre-trade filtering.  
-**Effort:** 4-6 hours.  
-**Risk:** Near zero — it's already implemented, just not wired.
+**Impact:** +5-15pp WR improvement through pre-trade filtering — **validate actual ROC-AUC on recent data before deploying**.  
+**Effort:** 2-3 hours (wire filter/scorer side only; producer side already wired in `scanner.py` + GHAs).  
+**Risk:** Low — training pipeline exists, but filter integration requires dashboard pipeline changes.
 
 This single integration would improve performance more than any gate threshold adjustment.
 
@@ -157,11 +161,11 @@ This single integration would improve performance more than any gate threshold a
 ## 5. Priority Action List (Corrected)
 
 ### Day 1 (Emergency — Zero Capital Risk)
-1. **Integrate Signal Quality ML Predictor** into dashboard pipeline
-2. **Fix R:R gate:** Floor 1.5, ceiling 2.0 (bandpass filter)
-3. **Fix ml_score threshold:** >= 0.90 (not 0.82)
-4. **Enable gates in SOFT mode** for 2 weeks (log blocks but don't enforce)
-5. **Extend tracking window** from 24h to 120h minimum
+1. **Integrate Signal Quality ML filter/scorer side** into dashboard pipeline (producer side already wired)
+2. **Enable gates in SOFT mode** for 2 weeks (log blocks but don't enforce)
+3. **Extend tracking window** from 24h to 120h minimum
+4. **Validate orphan status** (`python -c "import X"`) before prioritizing integration
+5. **Re-run R:R band analysis on full 5,963-trade dataset** — do not trust n=99 shadow sample for capital allocation
 
 ### Week 1 (Infrastructure)
 6. Build `track_calculator.py` with strategy-symbol-direction granularity
@@ -235,7 +239,7 @@ The entire analysis is based on shadow-blocked picks and resolved trades. There 
 
 **This package represents 200+ hours of high-quality research across 10 specialized domains. The independent verification mechanism prevented what would have been damaging implementation of overfitted gate thresholds. The FOOLPROOF_ACTION_PLAN.md should be treated as the canonical implementation guide.**
 
-**Grade: A- for the package as a whole. B+ for the original PR. A for the verification and correction process.**
+**Grade: B+ conditional approval for the package as a whole.** The original PR earns a B+ (comprehensive but overconfident). The independent verification and correction process earns an A (self-correction prevented capital destruction). The peer review itself required 5 corrections from cross-check, detailed in `updates/2026-05-02-hedge-fund-package-peer-review-ADDENDUM.md`.
 
 **The platform contains genuine edge — particularly in equities (PF 2.90, n=100) and crypto B-Tier (PF 2.71, n=911). The infrastructure gaps are fixable. The gates are misconfigured, not the signal engine. With the corrected FOOLPROOF plan, institutional-grade performance is achievable within 12 weeks — but capital deployment should remain conservative ($1M max) until L200 confirmation and PSR>0.95 validation.**
 
@@ -270,11 +274,12 @@ The entire analysis is based on shadow-blocked picks and resolved trades. There 
 
 | Priority | Module | Effort | Impact |
 |---|---|---|---|
-| 1 | Signal Quality ML Predictor | 4-6 hrs | +5-15pp WR |
+| 1 | Signal Quality ML filter/scorer side | 2-3 hrs | +5-15pp WR (validate ROC-AUC first) |
 | 2 | Alpha vs Beta Benchmark | 3-4 hrs | Institutional credibility |
-| 3 | Meta-Model Trainers | 4-6 hrs | Score transparency |
-| 4 | Audit Impact Tracker | 3-4 hrs | Audit effectiveness validation |
-| 5 | Phoenix Revival Tracker | 2-3 hrs | Turn dead strategies profitable |
+| 3 | Meta-Model ChatGPT | 4-6 hrs | Score transparency |
+| 4 | Phoenix Revival Tracker | 2-3 hrs | Turn dead strategies profitable |
+| — | Meta-Model Trainer | Already wired | Skip — imported by dashboard generator v2.1+ |
+| — | Audit Impact Tracker | Already wired in CI | Skip — referenced in audit trail workflow |
 
 ### C. Risk Assessment Summary
 
