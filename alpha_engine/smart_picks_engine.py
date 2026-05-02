@@ -19,6 +19,17 @@ from collections import Counter
 # default-off pending follow-up PR).
 from alpha_engine.risk.vol_target import apply_to_pick as _vol_target_apply
 
+# Per-class confidence calibration. Default-off via
+# CONFIDENCE_CALIBRATION_ENABLED env flag. CRYPTO/ETF confidence is
+# miscalibrated (high-conf WR < low-conf WR for CRYPTO on n=1514, see
+# alpha_engine/confidence_calibrator.py). Re-fit daily via
+# `python -m alpha_engine.confidence_calibrator fit`.
+try:
+    from alpha_engine.confidence_calibrator import calibrate as _calibrate_confidence
+except ImportError:
+    def _calibrate_confidence(pick):
+        return pick
+
 _DIR = Path(__file__).resolve().parent
 _DATA = _DIR / "data"
 
@@ -68,6 +79,9 @@ def _compute_ml_composite(pick: dict) -> tuple[float, str]:
       (b) require min_agreeing_systems for fallback to stay competitive.
           Single-source fallback picks get further -20% hit.
     """
+    # Calibrate confidence in-place if CONFIDENCE_CALIBRATION_ENABLED is set.
+    # No-op otherwise — preserves current production behavior.
+    _calibrate_confidence(pick)
     ml = pick.get("ml_score")
     conf = float(pick.get("confidence", 0) or 0)
     fwd_wr = float(_trusted_forward_wr(pick) or 0)
