@@ -3841,7 +3841,10 @@ JSON_PICK_SOURCES = [
     ("contrarian_consensus", "alpha_engine/data/contrarian_picks.json", None),
     ("inverse_mutations", "alpha_engine/data/inverse_picks.json", None),
     # Leveraged ETF decay-harvest SHORTs (backtest-validated per TESTING_PROTOCOL.MD)
-    ("leveraged_etf_decay", "alpha_engine/data/leveraged_etf_decay_picks.json", None),
+    # B11 fix (2026-05-02): path updated to etf_decay_picks.json — the actual output
+    # of alpha_engine/strategies/etf_decay_shorts.py. The legacy leveraged_etf_decay_picks.json
+    # was a manually-crafted stub; the script writes etf_decay_picks.json.
+    ("leveraged_etf_decay", "alpha_engine/data/etf_decay_picks.json", None),
     # ETF sector rotation — Faber TAA (SPDR XLK/XLF/XLE/XLV/IWM/TLT/HYG, 10-month SMA filter)
     # Opt-in sidecar (B11, 2026-05-01): 14-day shadow run before any gate promotion.
     # Emitter: tools/etf_sector_emitter.py. Workflow: alpha-engine-etf.yml.
