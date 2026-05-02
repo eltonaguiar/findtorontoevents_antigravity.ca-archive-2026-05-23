@@ -1666,21 +1666,79 @@ a:hover { text-decoration: underline; }
   </div>
 
   <!-- Sub-tabs: Long-Term Value / Swing / Closed -->
-  <div class="ueps-subtabs" style="display:flex;gap:8px;margin-bottom:14px;border-bottom:1px solid rgba(71,85,105,0.4);">
-    <button class="ueps-subtab-btn active" data-ueps-subtab="longterm" style="background:none;border:none;color:#a78bfa;font-weight:700;padding:8px 14px;border-bottom:2px solid #a78bfa;cursor:pointer;">Long-Term Value</button>
-    <button class="ueps-subtab-btn" data-ueps-subtab="swing" style="background:none;border:none;color:#94a3b8;padding:8px 14px;cursor:pointer;">Swing Plays</button>
-    <button class="ueps-subtab-btn" data-ueps-subtab="closed" style="background:none;border:none;color:#94a3b8;padding:8px 14px;cursor:pointer;">Closed Holds</button>
+  <div class="ueps-subtabs" style="display:flex;gap:8px;margin-bottom:14px;border-bottom:1px solid rgba(71,85,105,0.4);align-items:center;">
+    <button class="ueps-subtab-btn active" data-ueps-subtab="longterm" style="background:none;border:none;color:#a78bfa;font-weight:700;padding:8px 14px;border-bottom:2px solid #a78bfa;cursor:pointer;" title="Long-Term Value Holds: 1y-3y+ horizon. Resolver never closes on price drawdown alone — thesis-break + IV-attainment + horizon expiry only.">Long-Term Value</button>
+    <button class="ueps-subtab-btn" data-ueps-subtab="swing" style="background:none;border:none;color:#94a3b8;padding:8px 14px;cursor:pointer;" title="Swing Plays: 1w-1m horizon. Same composite scoring (Magic Formula x Piotroski x Acquirer x SafetyGate) but exits on TP/SL/time-stop within 1-30 days.">Swing Plays</button>
+    <button class="ueps-subtab-btn" data-ueps-subtab="closed" style="background:none;border:none;color:#94a3b8;padding:8px 14px;cursor:pointer;" title="Closed Holds: positions that exited via thesis-break, IV-attainment, horizon-expiry (long-term) or TP/SL/time-stop (swing). Realized PnL shown.">Closed Holds</button>
+    <button id="ueps-glossary-btn" type="button" style="margin-left:auto;background:rgba(167,139,250,0.12);border:1px solid rgba(167,139,250,0.3);color:#a78bfa;font-size:11px;padding:4px 10px;border-radius:4px;cursor:pointer;" title="Show definitions of F-Score, Magic Rank, Acquirer M, Altman Z'', Beneish M, ROIC, FCF Yield">? Glossary</button>
   </div>
 
-  <!-- Mount point — populated server-side by audit_trail/dashboard_generator.py
-       at HTML build time, via audit_dashboard.ueps_section_renderer
-       .render_ueps_section() fed by alpha_engine/data/active_picks.json filtered
-       to pick_type ∈ {long_term_value, swing}. The marker
-       `<!-- (UEPS section marker) -->` below is replaced
-       server-side; the surrounding "Building n=0/100" placeholder remains
-       visible if the marker is not substituted. The client-side IIFE further
-       down ALSO fetches audit_dashboard/data/ueps_picks.json as a refresh
-       path; both layers co-exist by design. -->
+  <!-- UEPS Fundamentals Glossary — collapsed by default; toggled by ? Glossary button -->
+  <div id="ueps-glossary" style="display:none;background:rgba(15,23,42,0.55);border:1px solid rgba(71,85,105,0.45);border-radius:6px;padding:14px 16px;margin-bottom:14px;font-size:12px;color:#cbd5e1;line-height:1.55;">
+    <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:8px;">
+      <strong style="color:#a78bfa;font-size:13px;">UEPS Fundamentals Glossary</strong>
+      <button type="button" id="ueps-glossary-close" style="background:none;border:none;color:#64748b;cursor:pointer;font-size:14px;line-height:1;" title="Hide glossary">&#x2715;</button>
+    </div>
+    <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:10px 18px;">
+      <div>
+        <div style="color:#a78bfa;font-weight:600;">F-Score (Piotroski) <span style="color:#64748b;font-weight:400;">/9</span></div>
+        Joseph Piotroski's 9-point fundamental quality score (2000). Adds 1 point each for: positive ROA, positive operating cash flow, ROA improvement, OCF&gt;net income, lower long-term debt ratio, higher current ratio, no new shares, higher gross margin, higher asset turnover. Score &ge;7 historically outperforms; &le;3 underperforms.
+      </div>
+      <div>
+        <div style="color:#a78bfa;font-weight:600;">Magic Rank <span style="color:#64748b;font-weight:400;">(#)</span></div>
+        Joel Greenblatt's "Magic Formula" rank (2006): combined ranking of earnings yield (EBIT/EV) and return on capital (EBIT/(NWC+net fixed assets)). Lower number = better combined rank. Top-30 typically forms the Magic Formula portfolio.
+      </div>
+      <div>
+        <div style="color:#a78bfa;font-weight:600;">Acquirer M (Acquirer's Multiple)</div>
+        Tobias Carlisle's enterprise multiple: Enterprise Value / Operating Earnings (EBIT). Lower = cheaper from an acquirer's perspective. Carlisle's research: lowest-decile Acquirer's Multiple beats the Magic Formula on 26-year US backtest. Typically &lt;7x is "deep value".
+      </div>
+      <div>
+        <div style="color:#a78bfa;font-weight:600;">Altman Z'' <span style="color:#64748b;font-weight:400;">(safety)</span></div>
+        Edward Altman's Z-score variant for non-manufacturers: 6.56(WC/TA) + 3.26(RE/TA) + 6.72(EBIT/TA) + 1.05(BV equity / total liabilities). Z'' &ge; 2.6 safe; 1.10-2.6 grey zone; &lt;1.10 distress. SafetyGate requires &ge; 1.10.
+      </div>
+      <div>
+        <div style="color:#a78bfa;font-weight:600;">Beneish M <span style="color:#64748b;font-weight:400;">(fraud)</span></div>
+        Messod Beneish's earnings-manipulation probability score (1999). Combines 8 ratios (DSRI, GMI, AQI, SGI, DEPI, SGAI, LVGI, TATA). M &gt; -1.78 flags elevated manipulation likelihood. SafetyGate requires &le; -1.78 (clean of statistical fraud signals).
+      </div>
+      <div>
+        <div style="color:#a78bfa;font-weight:600;">ROIC <span style="color:#64748b;font-weight:400;">(quality)</span></div>
+        Return on Invested Capital = NOPAT / (Debt + Equity - Cash). Measures how efficiently a business converts capital into after-tax profit. Sustainable ROIC &gt; cost of capital (typically &gt;10-12%) is the hallmark of a compounder.
+      </div>
+      <div>
+        <div style="color:#a78bfa;font-weight:600;">FCF Yield</div>
+        Free Cash Flow / Enterprise Value. The cash-on-cash yield an acquirer would receive at today's price. &gt;6% historically rich; 3-6% reasonable; &lt;3% expensive. Used in ValueComposite alongside Magic Formula and Acquirer's Multiple.
+      </div>
+      <div>
+        <div style="color:#a78bfa;font-weight:600;">Composite Score</div>
+        <code style="color:#a78bfa;background:rgba(15,23,42,0.6);padding:1px 4px;border-radius:3px;">0.55 &times; ValueComposite + 0.45 &times; QualityComposite &times; SafetyGate</code>. ValueComposite blends Magic Rank + Acquirer M + FCF Yield. QualityComposite blends F-Score + ROIC. SafetyGate is binary (1 if Altman Z'' &ge; 1.10 AND Beneish M &le; -1.78, else 0 = pick rejected).
+      </div>
+      <div>
+        <div style="color:#a78bfa;font-weight:600;">IV (Intrinsic Value)</div>
+        Per-pick analyst-derived fair value (DCF or comparable-company). Long-term resolver closes the position when price reaches IV ("IV-attainment"), the thesis breaks, or the horizon expires. Drawdowns alone never trigger an exit on long-term picks.
+      </div>
+      <div>
+        <div style="color:#a78bfa;font-weight:600;">Horizon</div>
+        Long-Term Value: 1y-3y+ holding period. Swing: 1w-1m. The horizon determines which exit triggers apply (long-term: thesis/IV/horizon; swing: TP/SL/time-stop).
+      </div>
+    </div>
+    <div style="margin-top:10px;padding-top:10px;border-top:1px dashed rgba(71,85,105,0.4);font-size:11px;color:#64748b;">
+      Sources: Piotroski 2000 ("Value Investing: The Use of Historical Financial Statement Information") &middot; Greenblatt 2006 ("The Little Book That Beats the Market") &middot; Carlisle 2014 ("Deep Value") &middot; Altman 1968/2002 &middot; Beneish 1999 ("The Detection of Earnings Manipulation"). Composite spec: <code style="color:#a78bfa">findings/SYNTHESIS.md &sect;3</code>.
+    </div>
+  </div>
+
+  <!--
+    Mount point — populated server-side by audit_trail/dashboard_generator.py
+    at HTML build time, via audit_dashboard.ueps_section_renderer
+    .render_ueps_section() fed by alpha_engine/data/active_picks.json filtered
+    to pick_type in {long_term_value, swing}. The marker placeholder below
+    (UEPS_SECTION_HTML_PLACEHOLDER) is replaced server-side; the surrounding
+    "Building n=0/100" placeholder remains visible if the marker is not
+    substituted. The client-side IIFE further down ALSO fetches
+    audit_dashboard/data/ueps_picks.json as a refresh path; both layers
+    co-exist by design.
+    Note: do NOT nest `<\!-- ... -->` inside this block — HTML does not
+    support nested comments and the inner `-->` would close the outer.
+  -->
   <div id="ueps-section-mount">
     <!-- __UEPS_SECTION_HTML_PLACEHOLDER__ -->
     <div style="padding:30px;text-align:center;color:#94a3b8;background:rgba(15,23,42,0.4);border-radius:8px;">
@@ -1694,6 +1752,20 @@ a:hover { text-decoration: underline; }
   </div>
 
   <script>
+    // UEPS Glossary toggle
+    (function () {
+      var btn = document.getElementById('ueps-glossary-btn');
+      var panel = document.getElementById('ueps-glossary');
+      var closeBtn = document.getElementById('ueps-glossary-close');
+      if (!btn || !panel) return;
+      btn.addEventListener('click', function () {
+        panel.style.display = (panel.style.display === 'none' || !panel.style.display) ? 'block' : 'none';
+      });
+      if (closeBtn) {
+        closeBtn.addEventListener('click', function () { panel.style.display = 'none'; });
+      }
+    })();
+
     // Sub-tab switching for UEPS
     document.querySelectorAll('.ueps-subtab-btn').forEach(btn => {
       btn.addEventListener('click', () => {
@@ -1767,6 +1839,16 @@ a:hover { text-decoration: underline; }
         }
         const snap = pick.fundamental_snapshot || {};
         const grid = el('div', { style: 'display:grid;grid-template-columns:repeat(auto-fill,minmax(110px,1fr));gap:6px;font-size:11px;' });
+        // Per-metric tooltip definitions — keep in sync with the UEPS Glossary block above.
+        const FUND_TOOLTIPS = {
+          'piotroski_f': "Piotroski F-Score (0-9): 9-point fundamental quality screen (Piotroski 2000). >=7 outperforms; <=3 underperforms. Click ? Glossary above for the 9 components.",
+          'magic_formula_rank': "Magic Formula Rank (Greenblatt 2006): combined rank of earnings yield (EBIT/EV) + ROC. Lower # = better. Top-30 typically forms the Magic Formula portfolio.",
+          'acquirers_multiple': "Acquirer's Multiple (Carlisle 2014): EV / Operating Earnings (EBIT). Lower = cheaper. Lowest-decile beats Magic Formula on 26-yr US backtest. <7x = deep value.",
+          'altman_z_double_prime': "Altman Z'' (non-manufacturer variant): bankruptcy-distress score. >=2.6 safe; 1.10-2.6 grey; <1.10 distress. SafetyGate requires >=1.10.",
+          'beneish_m': "Beneish M-Score (1999): earnings-manipulation probability. >-1.78 flags elevated manipulation risk. SafetyGate requires <=-1.78.",
+          'roic': "Return on Invested Capital = NOPAT / (Debt + Equity - Cash). Sustainable ROIC > cost of capital (~>10-12%) is the hallmark of a compounder.",
+          'fcf_yield': "Free Cash Flow / Enterprise Value. Cash-on-cash yield at today's price. >6% rich; 3-6% reasonable; <3% expensive."
+        };
         const fundOrder = [
           ['piotroski_f', 'F-Score'], ['magic_formula_rank', 'Magic Rank'],
           ['acquirers_multiple', 'Acquirer M'], ['altman_z_double_prime', "Altman Z''"],
@@ -1775,7 +1857,8 @@ a:hover { text-decoration: underline; }
         fundOrder.forEach(function (kv) {
           const k = kv[0], lbl = kv[1];
           if (snap[k] === undefined || snap[k] === null) return;
-          const cell = el('div', { style: 'background:rgba(15,23,42,0.6);padding:4px 6px;border-radius:4px;' });
+          const tt = FUND_TOOLTIPS[k] || '';
+          const cell = el('div', { style: 'background:rgba(15,23,42,0.6);padding:4px 6px;border-radius:4px;cursor:help;', title: tt });
           cell.appendChild(el('div', { style: 'color:#64748b;font-size:10px;' }, lbl));
           let disp;
           if (k === 'roic' || k === 'fcf_yield') disp = fmtPct(snap[k], 1);
