@@ -45,6 +45,10 @@ jobs:
           python tools/etf_emitter_spike.py
           # Move draft to final location
           cp alpha_engine/data/active_picks_etf_draft.json alpha_engine/data/active_picks_etf.json
+          # B11 (2026-05-02): run the production sector-rotation emitter registered
+          # in JSON_PICK_SOURCES at audit_trail/dashboard_generator.py:3848.
+          # Output: alpha_engine/data/etf_sector_picks.json → reaches /audit dashboard.
+          python tools/etf_sector_emitter.py
 
       - name: Commit ETF picks
         env:
@@ -53,6 +57,7 @@ jobs:
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add alpha_engine/data/active_picks_etf.json
+          git add alpha_engine/data/etf_sector_picks.json
           if git diff --cached --quiet; then
             echo "No changes to commit"
             exit 0
