@@ -1,68 +1,54 @@
 {
-  "checked_at": "2026-05-02T12:08:21.763391+00:00",
+  "checked_at": "2026-05-02T13:10:04.945588+00:00",
   "edge_picks_found": [],
   "data_freshness": {
     "okx_picks": {
-      "last_modified": "2026-05-02T07:06:52.425703+00:00",
-      "stale": true,
-      "age_minutes": 301.5
+      "last_modified": "2026-05-02T13:09:04.353545+00:00",
+      "age_hours": 0.01,
+      "stale": false
     },
     "bybit_picks": {
-      "last_modified": "2026-05-02T07:06:52.395671+00:00",
-      "stale": true,
-      "age_minutes": 301.5
+      "last_modified": "2026-05-02T13:09:04.337545+00:00",
+      "age_hours": 0.01,
+      "stale": false
     },
     "bitget_picks": {
       "last_modified": "2026-05-02T07:06:52.395671+00:00",
-      "stale": true,
-      "age_minutes": 301.5
+      "age_hours": 6.05,
+      "stale": true
     },
     "polymarket_picks": {
-      "last_modified": "2026-05-02T12:07:08.389710+00:00",
-      "stale": false,
-      "age_minutes": 1.2
+      "last_modified": "2026-05-02T13:09:04.353545+00:00",
+      "age_hours": 0.01,
+      "stale": false
     },
     "highscore_active_picks": {
-      "last_modified": "2026-05-02T07:06:52.409703+00:00",
-      "stale": true,
-      "age_minutes": 301.5
+      "last_modified": "2026-05-02T13:09:04.337545+00:00",
+      "age_hours": 0.01,
+      "stale": false
     },
     "polymarket_signals": {
-      "last_modified": "2026-05-02T12:07:06.501711+00:00",
-      "stale": false,
-      "age_minutes": 1.3
+      "last_modified": "2026-05-02T13:09:03.749545+00:00",
+      "age_hours": 0.01,
+      "stale": false
     },
     "kalshi_signals": {
-      "last_modified": "2026-05-02T12:07:06.493711+00:00",
-      "stale": false,
-      "age_minutes": 1.3
+      "last_modified": "2026-05-02T13:09:03.741545+00:00",
+      "age_hours": 0.01,
+      "stale": false
     },
     "prediction_market_whales": {
-      "last_modified": "2026-05-02T12:07:06.509711+00:00",
-      "stale": false,
-      "age_minutes": 1.3
+      "last_modified": "2026-05-02T13:09:03.753545+00:00",
+      "age_hours": 0.01,
+      "stale": false
     }
   },
-  "recommendation": "STALE_DATA",
-  "notes": {
-    "active_picks_scanned": 19,
-    "tier_a_criteria": "fear_greed LONG in {LTCUSDT,BNBUSDT,TRXUSDT,XRPUSDT,DOTUSDT,LINKUSDT} \u2014 0 matches",
-    "tier_b_criteria": "claude_gainer_st LONG or dna_winner SHORT \u2014 0 matches",
-    "skipped_confidence_gte_090": [
-      "BTCUSDT (0.95)"
-    ],
-    "skipped_blocked_source": [
-      "BIOUSDT/tsmom",
-      "ZECUSDT/tsmom",
-      "ORCAUSDT/tsmom",
-      "PENGUUSDT/tsmom",
-      "ETHUSDT/prediction_market_consensus"
-    ],
-    "stale_files": [
-      "okx_picks",
-      "bybit_picks",
-      "bitget_picks",
-      "highscore_active_picks"
-    ]
-  }
+  "recommendation": "WAIT",
+  "notes": [
+    "No Tier A picks: 0 fear_greed+LONG picks in eligible symbols (LTCUSDT/BNBUSDT/TRXUSDT/XRPUSDT/DOTUSDT/LINKUSDT)",
+    "No Tier B picks: 0 claude_gainer_st LONG, 0 dna_winner SHORT in active picks",
+    "Blocked/skipped: BTCUSDT confidence=0.95 (>=0.90 danger zone); BNBUSDT confidence=0.892 (>=0.90); ETHUSDT source=alpha_engine+prediction_market_consensus (both blocked); tsmom_strategy picks blocked (insufficient sample)",
+    "STALE: bitget_picks.json is 6.05h old (last updated 2026-05-02T07:06:52Z)",
+    "Pipeline otherwise fresh: 7/8 files updated within last 2h"
+  ]
 }
