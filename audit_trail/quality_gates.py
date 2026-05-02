@@ -1439,6 +1439,22 @@ BLOCKED_ASSET_STRATEGY_PAIRS = {
     # RIOT -11.80% in worst-30 review. Penny stock mean reversion is a
     # documented loser pattern (no edge — see updates/non_crypto policy).
     ("EQUITY", "penny_deep_oversold"),
+    # ── 2026-05-02 live-data kills (issues #686, #688, #689) ──
+    # forex_carry_momentum: PR #687 fixed the JPY-cross BUY rule bypass
+    # (was -23% sum on 49 JPY-cross LONGs in 7d), but the strategy's non-JPY
+    # component is also dead: n=8 NZDUSD=X picks, 0% WR, -4% sum (30d).
+    # Strategy has zero edge anywhere. Cross-AI consensus (Kimi #688 + Claude
+    # subagents + Grok-4 review of #687): kill outright. Gate-level block
+    # still allows historical attribution; mutations of the strategy can be
+    # researched separately per docs/MUTATION_THREE_AXIS_PROTOCOL.md.
+    ("FOREX", "forex_carry_momentum"),
+    # goldmine_6x_consensus EQUITY: extends the same goldmine consensus
+    # destruction pattern blocked on 1x/2x/3x/4x above. Live data 2026-05-02:
+    # n=16 closed picks over 30d, 0% WR, -55.41% sum PnL. The previous
+    # comment on goldmine_2x/3x/4x cited the same per-trade SL pattern; 6x
+    # is the highest-leverage variant of the same broken signal source.
+    # Cross-AI consensus (Kimi #689 + Claude subagent verification).
+    ("EQUITY", "goldmine_6x_consensus"),
 }
 
 
