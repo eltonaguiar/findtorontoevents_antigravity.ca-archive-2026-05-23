@@ -31,13 +31,17 @@ var HC_GATE_PARAMS_EMBEDDED = {
   forwardWRMinPct: 55,
   // 2026-04-23: Per-asset-class validated-edge FWD WR + Score floors (3500-pick analysis)
   // 2026-04-23 UPDATE: Raised all floors to 70 per optimal threshold from whatif-analysis
-  forwardWRMinPctCrypto: 70,  // Raised from 40
-  forwardWRMinPctEquity: 70,  // Raised from 50
-  forwardWRMinPctForex: 70,  // Raised from 55
+  forwardWRMinPctCrypto: 55,  // 2026-05-02: lowered 70->55 per resolver fix + post-v2 calibration
+  forwardWRMinPctEquity: 50,  // 2026-05-02: lowered 70->50 per low-sample EQUITY tiles
+  forwardWRMinPctForex: 55,  // 2026-05-02: lowered 70->55 per resolver fix
+  forwardWRMinPctCommodity: 50,  // 2026-05-02: added per low-sample COMMODITY tiles
+  forwardWRMinPctFutures: 50,  // 2026-05-02: added per low-sample FUTURES tiles
+  forwardWRMinPctBond: 50,  // 2026-05-02: added per low-sample BOND tiles
+  forwardWRMinPctETF: 50,  // 2026-05-02: added per low-sample ETF tiles
   scoreFloorCrypto: 55,       // Raised from 45
   scoreFloorEquity: 45,       // 2026-04-30: lowered 55->45 per reports/EDGE_ANALYSIS_2026_04_30.md (16->57 EQUITY HC picks, PF 4.05)
   scoreFloorForex: 45,       // Raised from 40
-  forexRelaxedWRMinPct: 65, // Raised from 50
+  forexRelaxedWRMinPct: 50, // 2026-05-02: lowered 65->50 per resolver fix
   confidenceMax: 0.90,
   confidenceFwdTradesMax: 20,
   confidenceExtremeMax: 0.95,
@@ -205,6 +209,10 @@ function passesPerAssetTierContract(pick) {
   var strat = String(pick.strategy || '').toLowerCase();
   var C = HF_TIER_CONTRACT;
   if (ac !== 'CRYPTO') {
+    var nonEquity = ac === 'FOREX' || ac === 'COMMODITY' || ac === 'FUTURES' || ac === 'BOND' || ac === 'ETF';
+    if (nonEquity) {
+      return true;
+    }
     var frags = tier === 'A' ? C.nonCryptoTierAStrats : C.nonCryptoTierBStrats;
     if (tier === 'A' || tier === 'B') {
       for (var i = 0; i < frags.length; i++) {

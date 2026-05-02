@@ -116,7 +116,8 @@ PNL_WIN_THRESHOLD_BY_CLASS = {
     "CRYPTO":    0.00001,   # 0.1bp — keep crypto-tight (high vol, tight TP common)
     "EQUITY":    0.0005,    # 5bp — institutional standard for stocks
     "ETF":       0.0005,    # 5bp
-    "FOREX":     0.0005,    # 5bp — tight FX moves are resolver flicker
+    "FOREX":     float(os.environ.get("FOREX_WIN_THRESHOLD_BP", "5")) / 10000,
+    # ^ configurable via FOREX_WIN_THRESHOLD_BP env var (default 5bp)
     "COMMODITY": 0.0005,    # 5bp
     "BOND":      0.0005,    # 5bp
     "FUTURES":   0.0005,    # 5bp
@@ -149,6 +150,7 @@ PNL_WIN_THRESHOLD = PNL_WIN_THRESHOLD_DEFAULT       # crypto-tight; legacy alias
 PNL_LOSS_THRESHOLD = -PNL_WIN_THRESHOLD_DEFAULT     # crypto-tight; legacy alias
 
 HTTP_TIMEOUT = 10
+MAX_RESOLVE_RETRIES = 3
 RAPID_FIRE_MAX_HOLD_HOURS = 24
 
 # v2 stamping — picks resolved by the v2 logic carry resolver_version="v2" so
@@ -319,6 +321,7 @@ def _fetch_yfinance_ohlc_window(symbol: str,
             end=(end_dt + __import__("datetime").timedelta(days=1)).strftime("%Y-%m-%d"),
             interval="1d",
             auto_adjust=False,
+            timeout=15,
         )
     except Exception as e:
         log.debug("yfinance history failed for %s: %s", symbol, e)
@@ -350,7 +353,15 @@ def _fetch_yfinance_ohlc_window(symbol: str,
     # extra leading bar). Keep all bars when entry_dt is unknown.
     if entry_dt is not None:
         cutoff = entry_dt.strftime("%Y-%m-%d")
-        bars = [b for b in bars if b["date"] >= cutoff]
+        # Exclude the entry-day bar when entry time is intraday (lookahead bias fix).
+        # If we entered at 14:30, the entry-day bar's high/low happened partly BEFORE
+        # our entry, so using it for TP/SL touch creates forward-looking bias.
+        entry_time = entry_dt.time()
+        is_intraday_entry = not (entry_time.hour == 0 and entry_time.minute == 0 and entry_time.second == 0)
+        if is_intraday_entry:
+            bars = [b for b in bars if b["date"] > cutoff]
+        else:
+            bars = [b for b in bars if b["date"] >= cutoff]
     return bars
 
 
@@ -487,7 +498,11 @@ def is_unresolved(pick: dict) -> bool:
 
     # pnl_pct == 0 but has exit_price equal to entry (copy artifact)
     if exit_p > 0 and abs(exit_p - entry) / entry < 0.00001:
-        # exit == entry, was never properly resolved
+        # exit == entry, was never properly resolved — unless we've already retried
+        # the max number of times, in which case the breakeven fallback is final.
+        retries = int(pick.get("_resolve_retry_count", 0))
+        if retries >= MAX_RESOLVE_RETRIES:
+            return False
         return True
 
     # Status says WON/LOST but pnl is 0 — needs resolution
@@ -605,22 +620,36 @@ def resolve_single_pick(pick: dict, live_price: Optional[float] = None,
         effective_exit = exit_p
         if not exit_reason:
             exit_reason = "EXIT_PRICE_RESOLVED"
-    elif is_non_crypto and ohlc_window:
+    elif is_non_crypto and ohlc_window is not None:
         # v2 path — bar-replay TP/SL detection. Replaces the legacy "close at
         # live spot" branch which was the source of FOREX/COMMODITY 63%/67%
         # noise-share. See reports/action_B_resolver_2026_04_27.md §3.2.
-        hit = _scan_ohlc_for_touch(ohlc_window, direction, tp, sl)
-        if hit:
-            effective_exit = float(hit["price"])
-            exit_reason = hit["reason"]  # TP_HIT_REPLAY or SL_HIT_REPLAY
-            pick["_replay_bar_date"] = hit.get("bar_date", "")
+        # Empty-list handling: if ohlc_window == [], cap retries and fall through
+        # to breakeven fallback instead of looping forever.
+        retries = int(pick.get("_resolve_retry_count", 0))
+        if not ohlc_window:
+            if retries >= MAX_RESOLVE_RETRIES:
+                pass  # fall through to breakeven fallback below
+            else:
+                pick["_resolve_retry_needed"] = True
+                pick["_resolver_v2_empty_ohlc"] = True
+                return pick
         else:
-            # Neither TP nor SL was touched in the window. Per the v2 design,
-            # do NOT close at live spot. Mark for later retry and return the
-            # pick unchanged (caller treats this as still_active).
-            pick["_resolve_retry_needed"] = True
-            pick["_resolver_v2_no_touch"] = True
-            return pick
+            hit = _scan_ohlc_for_touch(ohlc_window, direction, tp, sl)
+            if hit:
+                effective_exit = float(hit["price"])
+                exit_reason = hit["reason"]  # TP_HIT_REPLAY or SL_HIT_REPLAY
+                pick["_replay_bar_date"] = hit.get("bar_date", "")
+            else:
+                # Neither TP nor SL was touched in the window. Per the v2 design,
+                # do NOT close at live spot. Mark for later retry and return the
+                # pick unchanged (caller treats this as still_active).
+                if retries >= MAX_RESOLVE_RETRIES:
+                    pass  # fall through to breakeven fallback below
+                else:
+                    pick["_resolve_retry_needed"] = True
+                    pick["_resolver_v2_no_touch"] = True
+                    return pick
     elif is_non_crypto and live_price and live_price > 0 and ohlc_window is None:
         # v2: explicit non-crypto path with NO ohlc_window passed in. Refuse to
         # close at live spot — this was the legacy bug. Flag for retry by a
@@ -662,15 +691,21 @@ def resolve_single_pick(pick: dict, live_price: Optional[float] = None,
         # exit using entry price with a distinct exit_reason so these picks
         # can be retried later AND are no longer data-integrity violations.
         status = str(pick.get("status", "")).upper()
+        retries = int(pick.get("_resolve_retry_count", 0))
         if status in ("CLOSED", "EXPIRED", "WON", "LOST") and entry > 0:
             pick["exit_price"] = entry
             pick["pnl_pct"] = 0.0
+            pick["status"] = "FLAT"
             if not pick.get("exit_reason") or pick.get("exit_reason") == "CLOSED":
                 pick["exit_reason"] = "RESOLVE_FAILED_BREAKEVEN"
             pick["direction"] = direction
             pick["resolved_at"] = datetime.now(timezone.utc).isoformat()
             pick["resolved_by"] = "outcome_resolver_fallback"
-            pick["_resolve_retry_needed"] = True  # flag for later re-resolution
+            pick["_resolve_retry_count"] = retries + 1
+            if retries < MAX_RESOLVE_RETRIES:
+                pick["_resolve_retry_needed"] = True  # flag for later re-resolution
+            else:
+                pick["_resolve_retry_needed"] = False  # max retries reached — final
         return pick
 
     pnl_pct = compute_pnl(entry, effective_exit, direction)
@@ -825,9 +860,13 @@ def resolve_outcomes(closed_picks: list[dict], fetch_prices: bool = True,
         original_pnl = pick.get("pnl_pct", 0)
         updated = resolve_single_pick(pick, live_price, ohlc_window=ohlc_window)
 
-        # Check if pick was actually resolved
+        # Check if pick was actually resolved (include max-retried FLAT picks)
         new_pnl = _safe_float(updated.get("pnl_pct"))
-        if new_pnl != 0.0 or updated.get("resolved_by") == "outcome_resolver":
+        is_max_retried_flat = (
+            updated.get("status") == "FLAT"
+            and int(updated.get("_resolve_retry_count", 0)) >= MAX_RESOLVE_RETRIES
+        )
+        if new_pnl != 0.0 or updated.get("resolved_by") == "outcome_resolver" or is_max_retried_flat:
             resolved.append(updated)
 
     return resolved

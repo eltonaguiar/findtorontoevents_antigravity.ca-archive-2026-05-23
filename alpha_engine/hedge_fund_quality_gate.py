@@ -71,9 +71,7 @@ COMMODITY_CONFIDENCE_MIN = 0.70
 
 # ───────────────── FOREX rules ─────────────────
 # Symbols with realized PF below 0.50 on n >= 44 each.
-FOREX_BANNED_SYMBOLS = frozenset({
-    "AUDUSD=X", "CADJPY=X", "EURJPY=X", "EURUSD=X",
-})
+FOREX_BANNED_SYMBOLS = frozenset()  # 2026-05-02: removed blanket major-pair ban — 0% WR was caused by picks never resolving, not bad alpha
 
 # FOREX-only strategy block. Strategy name is allowed on other ACs — e.g.
 # "Breakout Momentum" is a 59.5% WR (n=37) positive contributor on EQUITY,
@@ -94,9 +92,7 @@ FOREX_BANNED_STRATEGIES = frozenset({
 # the extreme right tail. Upper bound 1.0001 so 1.00-confidence picks match.
 # Cerebras gpt-oss-120b 2nd opinion ranked this ship-rank #2
 # (reports/consult_cerebras_20260423T233207Z.md).
-FOREX_CONFIDENCE_REJECT_BANDS: tuple[tuple[float, float], ...] = (
-    (0.95, 1.0001),
-)
+FOREX_CONFIDENCE_REJECT_BANDS: tuple[tuple[float, float], ...] = ()  # disabled pending post-v2 data
 
 # ───────────────── ETF rules ─────────────────
 ETF_BANNED_SYMBOLS = frozenset({"IWM", "GLD"})
