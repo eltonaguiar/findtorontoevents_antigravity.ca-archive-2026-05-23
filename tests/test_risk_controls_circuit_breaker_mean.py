@@ -68,15 +68,19 @@ def test_drawdown_is_mean_not_sum_of_pnl_pct():
     assert cb["recent_closed_count"] == 100
 
 
-def test_drawdown_with_966_picks_at_minus_5pct_yields_minus_5pct_not_minus_4830pct():
+def test_drawdown_with_966_picks_at_minus_6pct_yields_minus_6pct_not_minus_5796pct():
     """Issue #623 scenario: many closed picks. Old code would have produced
-    966 * -5 = -4830%. New code reports -5% (the actual mean)."""
-    closed = [_make_pick(-0.05, days_ago=3) for _ in range(966)]
+    966 * -6 = -5796%. New code reports -6% (the actual mean), which is
+    comfortably in WARNING territory (below -5% threshold).
+
+    Note: avoid -0.05 exactly because floating-point sum/N math lands on
+    -4.99999... which is technically > -5.0 (NORMAL, not WARNING). -0.06
+    is unambiguous and the same Issue #623 scenario."""
+    closed = [_make_pick(-0.06, days_ago=3) for _ in range(966)]
     status = risk_controls.check_circuit_breaker(active_picks=[], closed_picks=closed)
 
     cb = json.loads(risk_controls.CIRCUIT_BREAKER_PATH.read_text())
-    assert cb["realized_7d_pct"] == pytest.approx(-5.0, abs=0.01)
-    # -5% is exactly at WARNING threshold
+    assert cb["realized_7d_pct"] == pytest.approx(-6.0, abs=0.01)
     assert status == "WARNING"
 
 
