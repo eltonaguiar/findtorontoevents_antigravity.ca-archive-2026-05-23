@@ -4830,6 +4830,12 @@ def passes_smart_gate(pick: Dict[str, Any]) -> bool:
     if score < _min_score and not _forward_bypass:
         return False
 
+    # Require forward validation for Smart Picks (Phase 3 implementation)
+    # Only strategies with validated forward performance can be Smart Picks
+    if not pick.get("forward_validated"):
+        logger.debug("Smart gate: requires forward_validated=True")
+        return False
+
     # Golden criteria disqualifiers — picks that empirically lose
     mode = str(pick.get("mode", pick.get("trade_mode", "")) or "").upper()
     health = str(pick.get("health_at_entry", "") or "").lower()
