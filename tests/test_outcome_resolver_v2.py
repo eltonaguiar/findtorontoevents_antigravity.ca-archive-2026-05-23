@@ -341,6 +341,13 @@ class TestRetryCounterIncrement(unittest.TestCase):
                              f"counter should be {expected} after retry #{expected}")
             self.assertTrue(pick.get("_resolve_retry_needed"),
                             f"should still retry at count {expected}")
+            # Verify critical pick fields are preserved across retries
+            self.assertEqual(pick["entry_price"], 1.10000,
+                             "entry_price must not change across retries")
+            self.assertEqual(pick["take_profit"], 1.10500,
+                             "take_profit must not change across retries")
+            self.assertEqual(pick["stop_loss"], 1.09500,
+                             "stop_loss must not change across retries")
         # One more call exhausts retries; pick resolves to FLAT
         pick = orv.resolve_single_pick(pick, live_price=None, ohlc_window=[])
         self.assertFalse(pick.get("_resolve_retry_needed"),
