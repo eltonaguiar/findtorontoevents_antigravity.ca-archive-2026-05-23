@@ -3995,12 +3995,12 @@ def passes_active_gate(pick: Dict[str, Any]) -> bool:
     if (
         _jpy_ac == "FOREX"
         and symbol.upper() in JPY_CROSS_PAIRS
-        and _jpy_dir == "BUY"
+        and _jpy_dir in ("BUY", "LONG", "BULLISH")
         and os.environ.get("JPY_CROSS_BUY_KILL_DISABLED", "0") != "1"
     ):
         logger.debug(
-            "Pick rejected: jpy_cross_buy_killed (%s BUY) — Phase 2-C 6/7 panel",
-            symbol,
+            "Pick rejected: jpy_cross_buy_killed (%s %s) — Phase 2-C 6/7 panel",
+            symbol, _jpy_dir,
         )
         return False
 
@@ -4716,12 +4716,12 @@ def passes_smart_gate(pick: Dict[str, Any]) -> bool:
     if (
         _jpy_smart_ac == "FOREX"
         and _jpy_smart_sym in JPY_CROSS_PAIRS
-        and _jpy_smart_dir == "BUY"
+        and _jpy_smart_dir in ("BUY", "LONG", "BULLISH")
         and os.environ.get("JPY_CROSS_BUY_KILL_DISABLED", "0") != "1"
     ):
         logger.debug(
-            "Smart gate: jpy_cross_buy_killed (%s BUY) — Phase 2-C 6/7 panel",
-            _jpy_smart_sym,
+            "Smart gate: jpy_cross_buy_killed (%s %s) — Phase 2-C 6/7 panel",
+            _jpy_smart_sym, _jpy_smart_dir,
         )
         return False
 

@@ -125,16 +125,36 @@ def test_usdjpy_buy_allowed(monkeypatch) -> None:
     )
 
 
-def test_cadjpy_long_allowed_when_jpy_buy_killed() -> None:
-    """LONG direction profitable per panel — must NOT be blocked by the BUY rule."""
+def test_cadjpy_long_blocked_by_jpy_buy_rule() -> None:
+    """LONG direction must be blocked — taxonomy fix 2026-05-02.
+
+    Original 2026-04-29 test asserted LONG should pass. That assertion was
+    tautologically true because the rule's `_jpy_dir == "BUY"` check never
+    fired against production picks (which arrive tagged direction="LONG"
+    after `_normalize_direction()` upstream). Live data 2026-05-02 confirmed
+    the bypass: 90 LONG JPY-cross picks landed in 7d with -40.8% sum PnL.
+    The rule's intent was to block long-side bets on JPY crosses; "LONG" is
+    the canonical long-side label, so it must be blocked along with raw "BUY".
+    """
     pick = _forex_pick(symbol="CADJPY=X", direction="LONG")
-    # Should pass gate (LONG not in BUY kill rule).
-    assert passes_active_gate(pick) is True
+    assert passes_active_gate(pick) is False
+
+
+def test_cadjpy_bullish_blocked_by_jpy_buy_rule() -> None:
+    """BULLISH direction (alias of LONG) must also be blocked."""
+    pick = _forex_pick(symbol="CADJPY=X", direction="BULLISH")
+    assert passes_active_gate(pick) is False
 
 
 def test_cadjpy_short_allowed_when_jpy_buy_killed() -> None:
     """SHORT direction profitable per panel — must NOT be blocked by the BUY rule."""
     pick = _forex_pick(symbol="CADJPY=X", direction="SHORT")
+    assert passes_active_gate(pick) is True
+
+
+def test_cadjpy_sell_allowed_when_jpy_buy_killed() -> None:
+    """SELL direction (alias of SHORT) — must NOT be blocked by the BUY rule."""
+    pick = _forex_pick(symbol="CADJPY=X", direction="SELL")
     assert passes_active_gate(pick) is True
 
 
