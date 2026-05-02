@@ -367,12 +367,16 @@ def evaluate_hc_gates_1to9(
     if cf > c_max and fwd_n < c_fwd:
         return False
 
-    if not forex_auto_relax:
-        cf_lo = float(params.get("confidenceLoBand") or 0.85)
-        cf_hi = float(params.get("confidenceHiBand") or 0.95)
-        cf_lo_fwd_min = int(params.get("confidenceLoBandFwdTradesMin") or 30)
-        if cf_lo <= cf <= cf_hi and fwd_n < cf_lo_fwd_min:
-            return False
+    # Gate 7b: REMOVED 2026-04-23 (matches hc_filter.js line 381).
+    # Prior evidence: PF 0.61 on n=126 picks, but larger analysis showed
+    # flat/non-predictive at 0.85–0.95 band. Now a tiebreaker, not rejection.
+    # Python parity fix (2026-05-02): comment this out to match JS behavior.
+    # if not forex_auto_relax:
+    #     cf_lo = float(params.get("confidenceLoBand") or 0.85)
+    #     cf_hi = float(params.get("confidenceHiBand") or 0.95)
+    #     cf_lo_fwd_min = int(params.get("confidenceLoBandFwdTradesMin") or 30)
+    #     if cf_lo <= cf <= cf_hi and fwd_n < cf_lo_fwd_min:
+    #         return False
 
     bear_list = params.get("bearRegimes") or []
     bull_list = params.get("bullRegimes") or []
