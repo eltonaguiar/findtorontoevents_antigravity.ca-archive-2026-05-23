@@ -3930,6 +3930,18 @@ JSON_PICK_SOURCES.append((
     None,  # closed-pick outcomes tracked via universal resolver by pick_type
 ))
 
+# Penny screener direct feed (B20 2026-05-02).
+# Produced daily (weekdays) by .github/workflows/penny-stock-picks.yml at 12:00 UTC.
+# Schema: { top_picks: [{symbol, price, score, rating, stop_loss, take_profit, ...}] }
+# _extract_picks() recognises "top_picks" key (added alongside this entry).
+# _normalize_pick() maps: price→entry_price, rating(BUY)→LONG, stop_loss/take_profit as-is.
+# Picks will land in active_raw and accrue track record before passing HC quality gates.
+JSON_PICK_SOURCES.append((
+    "penny_screener",
+    "findstocks/portfolio2/data/penny_picks_latest.json",
+    None,
+))
+
 PORTFOLIO_SOURCES = [
     ("paper_trading", "paper_trading/data/portfolios.json"),
     ("kimi_algorithms", "KIMI_RISEOFTHECLAW/data/portfolio_state.json"),
@@ -6811,6 +6823,9 @@ def _extract_picks(data):
             "forward_picks",
             "open_trades",
             "trades",
+            # B20 2026-05-02: penny_picks_latest.json uses "top_picks" as its picks list.
+            # Must appear before "top" so the more-specific key wins on ambiguous files.
+            "top_picks",
             "top",
             "winners",
             "super_signals",
