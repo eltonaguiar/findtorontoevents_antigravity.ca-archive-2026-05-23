@@ -181,7 +181,7 @@ deltas before writing code.
 | 12 | B8 | Kill-switch leak verify | UNK | none | ✅ merged #567 — 2026-05-01 21:22 UTC |
 | 13 | B9 | TradingAgents wire-in (shadow) | LOW | V1 ✓ | ⏳ blocked on V1 (B28 merged; waiting dashboard rebuild) |
 | 14 | B10 | UEPS KPI panel | LOW | V1 ✓ + n≥10 closes | ⏳ blocked on accrual |
-| 15 | B7 | CFTC COT live-wire | MED | V7 ✓ | ⏳ blocked on investigation — cot_signals.json 46d stale + incompatible schema; needs dedicated audit PR |
+| 15 | B7 | CFTC COT live-wire | MED | V7 ✓ | 🔵 PR open — fix/b7-cot-schema-audit-2026-05-02 (2026-05-02) |
 | 16 | B5 | Cursor Phase 3 scoring | HIGH | B4 ✓ + 48h soak | ⏳ blocked on B4 + 48h soak (B4 merged 2026-05-01 21:23 UTC; earliest: 2026-05-03 21:23) |
 | 17 | B6 | Cursor Phase 5 UI filters | LOW | B4 ✓ | 🔵 PR open — awaiting human merge |
 
@@ -859,7 +859,7 @@ items.
 | 20 | B28 | UEPS JSON_PICK_SOURCES race fix | LOW | none | ✅ merged #582 — 2026-05-01 21:22 UTC |
 | 21 | B9 | TradingAgents wire-in (shadow) | LOW | V1 ✓ | ⏳ blocked on V1 (B28 merged; waiting dashboard rebuild) |
 | 22 | B10 | UEPS KPI panel | LOW | V1 ✓ + n≥10 closes | ⏳ blocked on accrual |
-| 23 | B7 | CFTC COT live-wire | MED | V7 ✓ | ⏳ blocked on investigation — cot_signals.json 46d stale + incompatible schema |
+| 23 | B7 | CFTC COT live-wire | MED | V7 ✓ | 🔵 PR open — fix/b7-cot-schema-audit-2026-05-02 (prerequisite: schema fix + freshness guard + JSON_PICK_SOURCES entry; B7 proper flag-flip in next PR after merge) |
 | 24 | B5 | Cursor Phase 3 scoring | HIGH | B4 ✓ + 48h soak | ⏳ blocked on B4 soak (earliest: 2026-05-03 21:23 UTC) |
 | 25 | B6 | Cursor Phase 5 UI filters | LOW | B4 ✓ | 🔵 PR open — feat/b6-concept-ui-chips-2026-04-30 |
 | 26 | B13 | Per-class HMM regime detection | HIGH | B12 ✓ + 7d soak | ⏳ blocked on B12 + 7d soak (earliest: 2026-05-08) |
@@ -895,6 +895,11 @@ ordering principle.
 - **CI regression PR #617**: ✅ merged — no longer blocking.
 - **B19**: ✅ merged #620.
 - **B20**: 🔵 PR opened — `feat/b20-penny-picks-wire-2026-05-02`. Wires `penny_picks_latest.json` (fresh 2d, emitted daily by penny-stock-picks.yml) into JSON_PICK_SOURCES. 11 tests pass. Feedback docs at `reports/feedback/B20-*.md`.
+
+**2026-05-02 loop iteration findings (this run ~06:00 UTC):**
+- **V1**: ⏳ still pending — re-checked `audit_dashboard/data/dashboard_data.json`: 0/35 active picks carry pick_type=long_term_value or id prefix ueps_. B28 confirmed merged (ueps entry at dashboard_generator.py:3928). Dashboard cron has not yet rebuilt with B28 pick. Re-check next iteration.
+- **V2**: ⏳ still pending — all 35 active picks have `timeframe: null` in dashboard_data.json. PR #545 merged; classifier not yet reflected in dashboard rebuild.
+- **B7 (CFTC COT)**: Root-cause investigation complete. `alpha_engine/cot_signals.json` uses simplified `{pair, signal, confidence, percentile}` schema (written by `cot_positioning.py` `__main__` block); `_extract_picks` + `_normalize_pick` partially handle it but `strategy` and `asset_class` are missing. Content `generated_at: 2026-03-16` (47d stale). `_FRESHNESS_REQUIRED_HOURS` not yet populated for this source. **Fix: add `_extract_picks` COT adapter + freshness guard (14d) + JSON_PICK_SOURCES entry + fix `cot_positioning.py` __main__ schema**. PR in progress as `fix/b7-cot-schema-audit-2026-05-02`. Feedback docs at `reports/feedback/B7-*.md`.
 
 **⚠ LOOP ESCALATION — 2026-05-01 ~17:40 UTC:** The loop fired 8+ iterations
 today and created 20 duplicate PRs — none were merged by a human. The loop
