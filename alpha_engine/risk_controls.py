@@ -94,24 +94,48 @@ def check_circuit_breaker(active_picks: list[dict], closed_picks: list[dict]) ->
         now = _now_utc()
         seven_days_ago = (now - timedelta(days=7)).strftime("%Y-%m-%d")
 
-        # Compute portfolio drawdown from recent closed picks (last 7 days)
+        # Compute portfolio drawdown from recent closed picks (last 7 days).
+        #
+        # FIX (Issue #623, 2026-05-02): the previous implementation summed per-pick
+        # `pnl_pct` and multiplied by 100, producing a 5-figure "drawdown" that has
+        # no portfolio meaning (sum of N independent pick PnLs is N times too large
+        # for an equal-weight portfolio). With 966 closed picks since 2026-04-23
+        # and an average per-pick PnL of -0.186, the old formula returned
+        # -17,950% to -25,465% — meaningless and tripped a permanent EMERGENCY
+        # lock that took the scanner offline for 8+ days.
+        #
+        # The corrected formula treats picks as equal-weight and reports the
+        # mean per-pick PnL as the drawdown signal. This is approximate (a
+        # truly accurate calc would need allocation per pick + portfolio
+        # equity curve), but it produces a sane number that maps cleanly to
+        # the existing -5/-10/-15 thresholds.
+        #
+        # Defensive note: clip per-pick `pnl_pct` to [-1.0, 1.0] before
+        # averaging — the closed_picks.json has 58 picks (out of 966) where
+        # pnl_pct was stored as a percentage (e.g. -2.5) instead of fraction
+        # (-0.025). Without the clip, those outliers drag the mean ~30%
+        # lower than reality. Upstream fix tracked separately.
         recent = [
             p for p in closed_picks
             if p.get("exit_date", "") >= seven_days_ago or p.get("closed_at", "") >= seven_days_ago
         ]
-        recent_pnl = sum(
-            p.get("pnl_pct", 0) for p in recent
+        pnl_values = [
+            max(-1.0, min(1.0, float(p["pnl_pct"])))
+            for p in recent
             if p.get("pnl_pct") is not None
-        )
-        # pnl_pct is in decimal (0.05 = 5%), convert to percentage for comparison
-        recent_pnl_pct = recent_pnl * 100.0
+        ]
+        recent_pnl_mean = (sum(pnl_values) / len(pnl_values)) if pnl_values else 0.0
+        # mean per-pick PnL is fractional (0.05 = 5%); convert to percentage
+        recent_pnl_pct = recent_pnl_mean * 100.0
 
-        # Also check unrealized P/L on active picks
-        unrealized = sum(
-            p.get("unrealized_pnl_pct", 0) for p in active_picks
+        # Also check unrealized P/L on active picks (same equal-weight mean)
+        unrealized_values = [
+            max(-1.0, min(1.0, float(p["unrealized_pnl_pct"])))
+            for p in active_picks
             if p.get("unrealized_pnl_pct") is not None
-        )
-        unrealized_pct = unrealized * 100.0
+        ]
+        unrealized_mean = (sum(unrealized_values) / len(unrealized_values)) if unrealized_values else 0.0
+        unrealized_pct = unrealized_mean * 100.0
 
         total_dd = recent_pnl_pct + unrealized_pct
 
