@@ -866,8 +866,9 @@ items.
 | 27 | B11 | ETF source diversification | LOW | none | 🔵 PR #589 open (same as row 12) |
 | 28 | B14 | Liquidity / slippage stress test | LOW | none | 🔵 PR #586 open (same as row 14) |
 | 29 | B15 | Cross-asset correlation monitor | LOW | none | 🔵 PR #563 open (same as row 15) |
-| 30 | B25 | TradingAgents identical-metrics bug | MED | B24 ✓ | 🟢 ready (B24 merged 2026-05-01 21:20 UTC) |
-| 31 | B26 | TradingAgents end-to-end smoke test | LOW | B24 + B25 ✓ | ⏳ blocked on B25 |
+| 30 | B25 | TradingAgents identical-metrics bug | MED | B24 ✓ | ✅ merged #593 — 2026-05-02 |
+| 31 | B26 | TradingAgents end-to-end smoke test | LOW | B24 + B25 ✓ | 🔵 PR #608 open — awaiting human merge |
+| 32 | B19 | Pair-level exception carve-out | MED | none | 🟢 ready (verified: atr_percentile_gate BTCUSDT n=25 WR=84% Wilson lb=65.3%) |
 
 The hourly loop now picks up B16 first. B16 produces the daily honest
 readout the operator wants and emits the per-pick fields B17 needs.
@@ -876,6 +877,11 @@ The hourly loop will pick these up in the same top-down walk after the
 existing rows 1-17 settle. The HIGH-risk B13 (per-class HMM) is gated on
 the source-liveness watchdog landing first per the Wire-Up Rule's risk-
 ordering principle.
+
+**2026-05-02 loop iteration findings:**
+- **B21 investigation complete**: `gainer_reverse_engineering.json` and `winner_pattern_analysis.json` are analysis files (not pick files) and are being updated by active crons (last updated 2026-04-25, confirmed by git log). `top_gainer_predictions.json` IS in JSON_PICK_SOURCES and active. B21 verdict: **Path A already in effect — no intervention needed.** B21 is ✅ resolved (closed without action).
+- **CI regression**: PR #617 (`fix(quality_gates): normalize_exit_reason FORCE_CLOSED regression from #606`) is blocking all CI. `test_normalize_exit_reason_lost_far_from_sl_becomes_force_closed` and `test_normalize_exit_reason_won_far_from_tp_becomes_force_closed` fail locally. Awaiting human merge of #617.
+- **B19 added** to queue (row 32) as next actionable item. Self-review feedback docs at `reports/feedback/B19-*.md`.
 
 **⚠ LOOP ESCALATION — 2026-05-01 ~17:40 UTC:** The loop fired 8+ iterations
 today and created 20 duplicate PRs — none were merged by a human. The loop

@@ -821,3 +821,86 @@ def test_smart_gate_strict_on_falls_back_safely_when_helper_raises(monkeypatch) 
 
     pick = _smart_pick_crypto_long()
     assert passes_smart_gate(pick) is True
+
+
+# ── B19 Pair-level exception carve-out tests ──────────────────────────────
+
+
+def _atr_btcusdt_pick(**overrides):
+    """Minimal pick matching the initial registry entry (atr_percentile_gate BTCUSDT LONG).
+    Has R:R=0.91 (below SMART_PICKS_MIN_RR=1.5) so it fails smart gate without carve-out.
+    """
+    p = _base_pick(
+        strategy="atr_percentile_gate",
+        symbol="BTCUSDT",
+        asset_class="CRYPTO",
+        direction="LONG",
+        score=85,
+        trust_score=6,
+        trust_label="MODERATE",
+        trust_tier="WATCH",
+        confidence=0.61,
+        forward_trades=25,
+        forward_wr=0.688,
+        strat_fwd_trades=25,
+        strat_fwd_wr=0.688,
+        entry_price=60000.0,
+        take_profit=60546.0,
+        stop_loss=59406.0,
+        rr_ratio=0.91,
+        risk_reward=0.91,
+        mode="SWING",
+        wf_verdict="STRONG",
+        health_at_entry="healthy",
+        source_system="battleground",
+    )
+    p.update(overrides)
+    return p
+
+
+def test_b19_carve_out_disabled_by_default_smart_gate(monkeypatch) -> None:
+    """Without PAIR_EXCEPTION_CARVE_OUT_ENABLED=1, atr_percentile_gate BTCUSDT LONG
+    fails passes_smart_gate because R:R=0.91 < SMART_PICKS_MIN_RR=1.5."""
+    monkeypatch.delenv("PAIR_EXCEPTION_CARVE_OUT_ENABLED", raising=False)
+    pick = _atr_btcusdt_pick()
+    assert passes_smart_gate(pick) is False
+    assert pick.get("exception_carve_out") is None
+
+
+def test_b19_carve_out_enabled_passes_smart_gate(monkeypatch) -> None:
+    """With PAIR_EXCEPTION_CARVE_OUT_ENABLED=1, the registered pair bypasses
+    the R:R floor and passes passes_smart_gate."""
+    monkeypatch.setenv("PAIR_EXCEPTION_CARVE_OUT_ENABLED", "1")
+    pick = _atr_btcusdt_pick()
+    assert passes_smart_gate(pick) is True
+    assert pick.get("exception_carve_out") is True
+
+
+def test_b19_carve_out_enabled_passes_active_gate(monkeypatch) -> None:
+    """With the flag ON, the carve-out grants active-gate pass for the registered pair."""
+    monkeypatch.setenv("PAIR_EXCEPTION_CARVE_OUT_ENABLED", "1")
+    pick = _atr_btcusdt_pick()
+    assert passes_active_gate(pick) is True
+
+
+def test_b19_non_registry_pair_unaffected(monkeypatch) -> None:
+    """A different symbol on the same strategy is NOT carved out."""
+    monkeypatch.setenv("PAIR_EXCEPTION_CARVE_OUT_ENABLED", "1")
+    pick = _atr_btcusdt_pick(symbol="ETHUSDT")
+    assert passes_smart_gate(pick) is False
+    assert pick.get("exception_carve_out") is None
+
+
+def test_b19_carve_out_does_not_bypass_scalp_mode(monkeypatch) -> None:
+    """Carve-out does NOT override SCALP mode (24.8% WR kill zone)."""
+    monkeypatch.setenv("PAIR_EXCEPTION_CARVE_OUT_ENABLED", "1")
+    pick = _atr_btcusdt_pick(mode="SCALP")
+    assert passes_smart_gate(pick) is False
+
+
+def test_b19_carve_out_does_not_bypass_banned_trust(monkeypatch) -> None:
+    """Carve-out does NOT bypass BANNED trust tier in passes_active_gate."""
+    monkeypatch.setenv("PAIR_EXCEPTION_CARVE_OUT_ENABLED", "1")
+    monkeypatch.delenv("TRUST_TIER_GATE_FORCE_CRYPTO_ENABLED", raising=False)
+    pick = _atr_btcusdt_pick(trust_tier="BANNED", trust_label="BANNED")
+    assert passes_active_gate(pick) is False

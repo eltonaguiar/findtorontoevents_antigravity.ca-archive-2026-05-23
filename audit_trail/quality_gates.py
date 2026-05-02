@@ -27,6 +27,16 @@ import sys
 from typing import Dict, Any, List, Optional, Set, Tuple
 from datetime import datetime, timezone
 
+# Pair-level exception carve-out registry (B19)
+try:
+    from alpha_engine.pair_exceptions import should_pair_exception_pass
+    _PAIR_EXCEPTIONS_AVAILABLE = True
+except ImportError:
+    _PAIR_EXCEPTIONS_AVAILABLE = False
+
+    def should_pair_exception_pass(_pick: "Dict[str, Any]") -> bool:  # type: ignore[misc]
+        return False
+
 # Mutation filter — enforce symbol-lock and direction-filter constraints
 # for CANDIDATE strategies derived from banned parents
 try:
@@ -1516,6 +1526,31 @@ def _non_crypto_active_raw_score_bypass(pick: Dict[str, Any]) -> bool:
     if fwd_n < NC_RAW_SCORE_BYPASS_MIN_FORWARD_TRADES:
         return False
     if fwd_wr < NC_RAW_SCORE_BYPASS_MIN_FORWARD_WR:
+        return False
+    return True
+
+
+def _ueps_long_horizon_bypass_active(pick: Dict[str, Any]) -> bool:
+    """Per reports/UEPS_GATE_FIX_PLAN_2026_05_01.md (3-AI unanimous Option B).
+
+    Long-horizon (3y+) UEPS value picks are currently rejected by three
+    short-term-calibrated filters that don't apply to the value horizon:
+    raw-score-55 floor, BLOCKED_SYMBOLS data-feed blacklist, elite_grade D
+    short-term momentum grade. When this flag is ON, those three filters
+    are skipped *only* for source_system=ueps + trade_timeframe=POSITION.
+
+    All real-safety gates (trust_score, status, wf_verdict, forward_wr
+    floor, EXEMPT_FROM_SAFETY_GATES, jpy_cross_buy_kill, healthcare_long_
+    momentum_blacklist, entry_price sanity) continue to apply.
+
+    Default-OFF (Wire-Up Rule + 14-day shadow rule). Operator flips ON
+    after monitoring `picks.active` count for non-UEPS leak.
+    """
+    if os.environ.get("UEPS_LONG_HORIZON_GATE_BYPASS_ENABLED", "0") != "1":
+        return False
+    if str(pick.get("source_system", "") or "").lower() != "ueps":
+        return False
+    if str(pick.get("trade_timeframe", "") or "").upper() != "POSITION":
         return False
     return True
 
@@ -3913,8 +3948,10 @@ def passes_active_gate(pick: Dict[str, Any]) -> bool:
             logger.debug(f"Pick rejected: insane gold entry {entry}")
             return False
 
-    # Block symbols with known data quality issues (redenomination, bad feeds)
-    if symbol.upper() in BLOCKED_SYMBOLS:
+    # Block symbols with known data quality issues (redenomination, bad feeds).
+    # UEPS long-horizon (3y+) value picks bypass this when the env flag is ON;
+    # short-term feed issues don't apply to a 3-year holding period.
+    if symbol.upper() in BLOCKED_SYMBOLS and not _ueps_long_horizon_bypass_active(pick):
         logger.debug(f"Pick rejected: blocked symbol {symbol} (data quality issue)")
         return False
 
@@ -4099,7 +4136,12 @@ def passes_active_gate(pick: Dict[str, Any]) -> bool:
     # remaining pool PF from 1.24 to ~2.0+. Verified via Playwright on live
     # site + confirmed by cursor peer coordination in CHATWITHIT.MD.
     _pick_grade = str(pick.get("elite_grade", "") or "").upper()
-    if _pick_grade in ("D", "F"):
+    # UEPS long-horizon (3y+) value picks bypass elite_grade D when flag ON;
+    # elite_grade is calibrated for short-term momentum, not 3y value picks.
+    # Grade F is still blocked unconditionally.
+    if _pick_grade == "F" or (
+        _pick_grade == "D" and not _ueps_long_horizon_bypass_active(pick)
+    ):
         logger.debug(
             "Pick rejected: elite_grade=%s hard-blocked (%s %s)",
             _pick_grade, symbol, pick.get("strategy", ""),
@@ -4370,7 +4412,22 @@ def passes_active_gate(pick: Dict[str, Any]) -> bool:
     # justify unblocking. ETF also removed from BLOCKED_ASSET_CLASSES (was -60).
     # Quality filtering now relies on normal score penalties + soft gates instead.
 
-    # Hard-block toxic asset├ùstrategy / asset├ùsource combinations (penalties alone are not enough)
+    # ── Pair-level exception carve-out (B19, 2026-05-02) ──
+    # When PAIR_EXCEPTION_CARVE_OUT_ENABLED=1, a registry of proven (strategy,
+    # symbol, direction) triples with verified pair-level edge (Wilson 95%
+    # lb ≥ 60%, n ≥ 20) can bypass the asset×strategy and asset×source blocks
+    # below. Catastrophic blocks above (BANNED trust, BLOCKED_SYMBOLS,
+    # is_strategy_blocked, SCALP-mode) are NOT bypassed.
+    _pair_exc_active = _PAIR_EXCEPTIONS_AVAILABLE and should_pair_exception_pass(pick)
+    if _pair_exc_active:
+        pick["exception_carve_out"] = True
+        logger.debug(
+            "Pair exception carve-out granted (active gate) for %s %s %s",
+            pick.get("strategy"), symbol, pick.get("direction"),
+        )
+        return True
+
+    # Hard-block toxic asset×strategy / asset×source combinations (penalties alone are not enough)
     if (asset_class, strategy) in BLOCKED_ASSET_STRATEGY_PAIRS:
         logger.debug("Pick rejected: blocked asset class + strategy")
         return False
@@ -4420,10 +4477,13 @@ def passes_active_gate(pick: Dict[str, Any]) -> bool:
         if source_sys not in _NC_SCORE_EXEMPT_SOURCES:
             # Only apply floor for picks that have an explicit pre-penalty score.
             # raw_active_score == 0 means unscored (no score field) — not bad score.
+            # UEPS long-horizon (3y+) value picks bypass the 55 floor when flag ON;
+            # the floor is calibrated for short-term technical scoring.
             if (
                 raw_active_score > 0
                 and raw_active_score < ACTIVE_DISPLAY_NON_CRYPTO_MIN_RAW_SCORE
                 and not _non_crypto_active_raw_score_bypass(pick)
+                and not _ueps_long_horizon_bypass_active(pick)
             ):
                 logger.debug(
                     "Pick rejected: non-crypto raw score below active-display floor"
@@ -4556,6 +4616,10 @@ def passes_active_gate(pick: Dict[str, Any]) -> bool:
     source_sys_fl = str(pick.get("source_system", "") or "").lower()
     if source_sys_fl in _SCORE_FLOOR_EXEMPT_SOURCES:
         return True  # exempt from universal 40 floor (synthetic strategy names collide with kill list)
+    # UEPS long-horizon (3y+) value scoring is calibrated lower than short-term
+    # technical scoring; bypass the universal 40 floor when flag ON.
+    if _ueps_long_horizon_bypass_active(pick):
+        return True
     _raw_floor = ACTIVE_DISPLAY_CRYPTO_MIN_RAW_SCORE if asset_class == "CRYPTO" else 40
 
     # Fix 2 (PR #323, 2026-04-22): Exempt pre-score active candidates from the
@@ -4753,6 +4817,20 @@ def passes_smart_gate(pick: Dict[str, Any]) -> bool:
     # Panic health: 24% WR — not Smart Pick material
     if health == "panic":
         return False
+
+    # ── Pair-level exception carve-out (B19, 2026-05-02) ──
+    # A registry entry with Wilson 95% lb ≥ 60% on n ≥ 20 pair-specific
+    # closed picks bypasses the R:R floor and score/WR floors below.
+    # Does NOT bypass: SCALP-mode, panic-health, trust-tier blocks,
+    # or catastrophic blocks enforced by passes_active_gate above.
+    # Default-OFF (PAIR_EXCEPTION_CARVE_OUT_ENABLED=1 to enable).
+    if _PAIR_EXCEPTIONS_AVAILABLE and should_pair_exception_pass(pick):
+        pick["exception_carve_out"] = True
+        logger.debug(
+            "Pair exception carve-out granted (smart gate) for %s %s %s",
+            pick.get("strategy"), pick.get("symbol"), pick.get("direction"),
+        )
+        return True
 
     rr = _trade_rr(pick)
     if rr < SMART_PICKS_MIN_RR:
