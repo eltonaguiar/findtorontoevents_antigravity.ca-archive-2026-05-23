@@ -167,11 +167,11 @@ deltas before writing code.
 
 | Order | ID | Title | Risk | Prereqs (must be ✅) | Status |
 |------:|---|---|---|---|---|
-| 1 | V1 | UEPS picks reach active_picks | n/a | B28 ✓ merged #582 | ⏳ pending dashboard rebuild (B28 merged 2026-05-01 21:22 UTC) |
-| 2 | V2 | Equity reclassify to POSITION | n/a | dashboard rebuild | ⏳ pending — 0 EQUITY×POSITION active or closed as of 2026-05-01 |
+| 1 | V1 | UEPS picks reach active_picks | n/a | B28 ✓ merged #582 | ⏳ pending dashboard rebuild — NOTE: B28 routes UEPS via JSON_PICK_SOURCES (dashboard_data.json not active_picks.json); V1 check command must query dashboard_data.json (2026-05-02) |
+| 2 | V2 | Equity reclassify to POSITION | n/a | dashboard rebuild | ⏳ pending — 0 EQUITY×POSITION in dashboard_data.json active or closed (2026-05-02 re-verified) |
 | 3 | V3 | TradingAgents dry-run dormant | n/a | merge of #544 ✓ | ✅ 2026-05-01 — "TRADINGAGENTS_EMITTER_ENABLED: OFF" + zero file writes |
 | 4 | V4 | Penny skyrocket cron wired | n/a | merge of #546 ✓ | ✅ 2026-05-01 — penny-skyrocket-runner.yml + penny-stock-picks.yml both present |
-| 5 | V5 | PEAD cache persists | n/a | merge of #545 ✓ + 2 cron cycles | ⏳ pending — data/earnings/ empty; no PEAD cron cycles completed yet |
+| 5 | V5 | PEAD cache persists | n/a | merge of #545 ✓ + 2 cron cycles | ⏳ pending — no PEAD-specific earnings files present; no completed PEAD cron cycles (2026-05-02 re-verified) |
 | 6 | V6 | Concept taxonomy 100% coverage | n/a | merge of #548 ✓ | ✅ 2026-05-01 — 35/35 active picks carry concept_family |
 | 7 | V7 | BOND credit-spread emits | n/a | merge of #545 ✓ + next bond-agent cron | ✅ 2026-05-01 — non-fail per criterion; 0 picks = signal-availability gap, logged as diagnostic |
 | 8 | B1 | LONG-TERM TF dropdown alias | LOW | none | ✅ merged #556 — 2026-05-01 21:24 UTC |
@@ -866,8 +866,8 @@ items.
 | 27 | B11 | ETF source diversification | LOW | none | 🔵 PR #589 open (same as row 12) |
 | 28 | B14 | Liquidity / slippage stress test | LOW | none | 🔵 PR #586 open (same as row 14) |
 | 29 | B15 | Cross-asset correlation monitor | LOW | none | 🔵 PR #563 open (same as row 15) |
-| 30 | B25 | TradingAgents identical-metrics bug | MED | B24 ✓ | 🟢 ready (B24 merged 2026-05-01 21:20 UTC) |
-| 31 | B26 | TradingAgents end-to-end smoke test | LOW | B24 + B25 ✓ | ⏳ blocked on B25 |
+| 30 | B25 | TradingAgents identical-metrics bug | MED | B24 ✓ | ✅ on main — code + 4 tests present; all pass (2026-05-02 loop verified) |
+| 31 | B26 | TradingAgents end-to-end smoke test | LOW | B24 + B25 ✓ | 🔵 PR open — feat/b26-tradingagents-smoke-2026-05-02 (2026-05-02) |
 
 The hourly loop now picks up B16 first. B16 produces the daily honest
 readout the operator wants and emits the per-pick fields B17 needs.
