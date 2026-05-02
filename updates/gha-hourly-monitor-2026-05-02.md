@@ -227,3 +227,64 @@
   - Action: author should isolate and fix failing tests before merging.
 
 **Action required:** authors of #661 and #608 should investigate and fix test failures. #615 and #597 are pre-existing held PRs. PRs #673, #669, and #665 are CI-green and merge-ready. Monitor PR #664 CI result (in_progress at time of scan). No action required on main branch.
+
+---
+
+## 12:00 UTC
+
+**Verdict:** GREEN
+
+**Main CI Tests (last 5 observable runs):** 5 success, 0 failure, 0 in_progress
+
+> Note: `gh` CLI unavailable; CI status inferred from PR check runs. Main branch HEAD is a
+> [skip ci] bot commit ("Cross-system aggregation 2026-05-02 12:01 UTC"). CI Tests not triggered
+> directly on main. Most recent code PR with full test run: PR #664 (11:52–11:58Z) — 3/3 pass.
+> PR #673 (10:36–10:41Z) — 3/3 pass. No main-branch regressions detected.
+
+**CI check runs observed (code PRs, 2026-05-02):**
+
+| PR | Branch | test(3.11) | test(3.12) | scan | other | verdict |
+|----|--------|-----------|-----------|------|-------|---------|
+| #673 (open) | feat/b14-slippage-stress | ✅ (10:41Z) | ✅ (10:39Z) | ✅ | — | PASS |
+| #669 (open) | feat/b2-ac-timeframe-grid | ✅ | ✅ | ✅ | drift ✅ | PASS |
+| #665 (open) | feat/b17-hc-after-cost-gate | ✅ | ✅ | ✅ | validate ✅, hc-parity ✅ | PASS |
+| #664 (open) | audit-credibility-supplements | ✅ (11:58Z) | ✅ (11:58Z) | ✅ | — | PASS ✅ recovered |
+| #661 (open) | infrastructure-modules-2026-05-02 | ❌ failure | cancelled | ✅ | — | FAIL |
+| #608 (open) | feat/b26-tradingagents-smoke | ❌ failure | cancelled | ✅ | drift ✅ | FAIL |
+| #615 (open, HELD) | scanner-fixes-2026-05-01 | cancelled | ❌ failure | ✅ | — | FAIL |
+| #597 (open) | investigate/usdchf-concentration | ❌ failure | cancelled | ✅ | — | FAIL |
+
+**Delta from 11:00 UTC:**
+- **PR #664** resolved PENDING → GREEN: new test run at 11:52Z passes all 3 checks ✅. No longer "monitor pending."
+- **PRs #661, #608, #615, #597** unchanged — no new pushes, failures pre-existing.
+- No new PRs opened or merged between 11:00–12:00 UTC (main HEAD unchanged from prior [skip ci] bot run).
+
+**Chronic workflows:** none
+
+> Per-workflow gh CLI query unavailable. Cascade cancellations on #661, #608, #615, #597 are
+> intra-run fail-fast artifacts. Chronic-cancellation threshold (0 successes + ≥4 cancels in last
+> 15 per-workflow runs) not met for any individual workflow based on available data.
+
+**Open PRs RED:**
+
+- **#661** — `Infrastructure v2.0 — Track Calculator, PSR/DSR Validation, Decay Tracker`
+  - `test (3.11)`: failure | `test (3.12)`: cancelled (run 07:36–07:39Z) — pre-existing, no new push
+  - Classification: **AUTHOR_FIX** — known fatal ImportError in `statistical_rigor.py`; duplicate file issue per REQUEST_CHANGES review.
+  - Action: author should fix ImportError, deduplicate `statistical_rigor.py`, re-push.
+
+- **#608** — `test(tradingagents): B26 — live smoke test gated on TRADINGAGENTS_LIVE_SMOKE=1`
+  - `test (3.11)`: failure | `test (3.12)`: cancelled (run 06:13–06:17Z) — pre-existing, no new push
+  - Classification: **AUTHOR_FIX** — failure first observed at 06:13Z; same batch as #615 and #597. No activity since.
+  - Action: author should investigate `test(3.11)` log and re-push or request CI rerun.
+
+- **#615** — `fix: resolve 5 scanner blockers (circuit breaker, stdout crashes, earnings dict bug)`
+  - `test (3.12)`: failure | `test (3.11)`: cancelled (run 06:13–06:18Z) — pre-existing, HELD
+  - Classification: **AUTHOR_FIX** — HELD per broadcast PR #625: "10 test failures + risky CB reset, do not merge."
+  - Action: author should fix 10 failing tests and address CB reset risk.
+
+- **#597** — `P0 fixes + USDCHF investigation: rapid_fire pair-block, pick revalidator`
+  - `test (3.11)`: failure | `test (3.12)`: cancelled (06:14Z, two runs) — pre-existing, no new push
+  - Classification: **AUTHOR_FIX** — bundled multi-purpose PR; test failures on both Python versions.
+  - Action: author should isolate and fix failing tests before merging.
+
+**Action required:** authors of #661 and #608 should investigate and fix test failures. #615 and #597 are pre-existing held PRs. PRs #673, #669, #665, and #664 are CI-green and merge-ready. No action required on main branch.
