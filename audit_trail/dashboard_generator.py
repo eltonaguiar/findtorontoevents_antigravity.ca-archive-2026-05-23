@@ -3941,6 +3941,21 @@ JSON_PICK_SOURCES.append((
     None,  # closed-pick outcomes tracked via universal resolver
 ))
 
+# COT positioning (B7 prereq 2026-05-02).  Emitted by alpha_engine/cot_positioning.py
+# when run on the forex-agent cron (CFTC weekly, Fridays ~15:30 ET).
+# Schema: { scanner: "cot_positioning", generated_at, picks: [{symbol, direction,
+#   strategy, asset_class, timeframe, confidence, pair, signal, percentile, ...}] }
+# _extract_picks() applies a content-freshness guard (>14d → []) and normalises the
+# legacy {pair, signal} format to the full pick schema.
+# _FRESHNESS_REQUIRED_HOURS["cot_positioning"] = 14*24 provides mtime belt-and-suspenders.
+# NOTE: The actual "flip to live" step (adding a cron job call to cot_positioning.py in
+# forex-agent.yml) belongs in B7 proper, not this prerequisite audit PR.
+JSON_PICK_SOURCES.append((
+    "cot_positioning",
+    "alpha_engine/data/cot_signals.json",
+    None,  # no separate closed-pick file; resolved via universal resolver
+))
+
 PORTFOLIO_SOURCES = [
     ("paper_trading", "paper_trading/data/portfolios.json"),
     ("kimi_algorithms", "KIMI_RISEOFTHECLAW/data/portfolio_state.json"),
@@ -4065,6 +4080,11 @@ _FRESHNESS_REQUIRED_HOURS = {
     "rl_agent": 72,
     "signal_aggregator": 72,
     "wf_audit_signals": 72,
+    # COT positioning: CFTC data is released weekly (Friday ~15:30 ET).
+    # Reject cot_signals.json if the file is older than 14 days (2 missed releases).
+    # The content-level check in _extract_picks handles the mtime ≠ generated_at
+    # divergence case; this mtime guard is belt-and-suspenders.
+    "cot_positioning": 14 * 24,
 }
 _stale_skipped = {}  # module-level counter populated during load, surfaced in summary
 
@@ -6836,6 +6856,52 @@ def _extract_picks(data):
                     ):
                         p["generated_at"] = parent_ts
             return combined
+        # B7 prereq (2026-05-02): cot_signals.json written by alpha_engine/cot_positioning.py
+        # uses scanner="cot_positioning" as the discriminator.  Legacy __main__ output used
+        # {pair, signal, confidence, percentile} without symbol/direction/strategy/asset_class;
+        # the __main__ block was fixed in this PR to write the full schema, but the adapter
+        # handles both old and new format as defence-in-depth.
+        # Content-freshness guard: CFTC COT data is weekly; reject if generated_at > 14d stale.
+        if data.get("scanner") == "cot_positioning":
+            from datetime import timedelta as _td
+            parent_ts = data.get("generated_at")
+            if parent_ts:
+                try:
+                    import datetime as _dt
+                    _cot_age = _dt.datetime.now(_dt.timezone.utc) - _dt.datetime.fromisoformat(
+                        parent_ts.replace("Z", "+00:00")
+                    )
+                    if _cot_age > _td(days=14):
+                        log.warning(
+                            "[COT] Skipping cot_signals.json: content is %dd stale (max 14d). "
+                            "Re-run alpha_engine/cot_positioning.py to refresh.",
+                            _cot_age.days,
+                        )
+                        return []
+                except Exception:
+                    pass
+            picks = data.get("picks", [])
+            for p in picks:
+                # Legacy format uses "pair" instead of "symbol" and lacks =X suffix.
+                if not p.get("symbol") and p.get("pair"):
+                    p["symbol"] = p["pair"] + "=X"
+                # Map BUY/SELL signal to canonical direction (normalize_pick also does this,
+                # but setting it here ensures it survives any early-exit paths).
+                if not p.get("direction") and p.get("signal"):
+                    _sig = str(p["signal"]).upper()
+                    p["direction"] = "SHORT" if "SELL" in _sig else "LONG"
+                if not p.get("strategy"):
+                    p["strategy"] = "cftc_cot_commercial_signal"
+                if not p.get("asset_class"):
+                    p["asset_class"] = "FOREX"
+                if not p.get("timeframe"):
+                    p["timeframe"] = "1w"
+                if parent_ts and not any(
+                    p.get(_k)
+                    for _k in ("timestamp", "generated_at", "entry_date", "detected_at", "created_at")
+                ):
+                    p["generated_at"] = parent_ts
+            return picks
         # B20 (2026-05-02): penny_picks_latest.json uses "top_picks" as its
         # pick-list key.  Handle it before the generic key loop so the
         # normalization step (direction + strategy + asset_class) applies.
