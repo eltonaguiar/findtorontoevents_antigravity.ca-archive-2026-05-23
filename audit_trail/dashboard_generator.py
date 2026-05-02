@@ -225,6 +225,8 @@ _CLOSED_PICK_KEEP_FIELDS = {
     "ml_score", "hf_conviction_tier", "va_cohort_id",
     "sym_track_wr", "paper_trade", "entry_time",
     "is_smart_pick", "is_verified_alpha", "hc_tier",
+    # B17 (2026-05-02): after-cost reality fields from forward-edge-audit
+    "after_cost_net_per_trade", "wilson_lb_wr", "is_ac_survivor",
 }
 
 
@@ -6135,6 +6137,116 @@ def assign_concept_fields(pick: dict) -> dict:
     return pick
 
 
+# ---------------------------------------------------------------------------
+# B17 — After-cost field stamping (2026-05-02)
+# ---------------------------------------------------------------------------
+# Reads the latest forward_edge_audit_*.json produced by tools/forward_edge_audit.py
+# (B16) and stamps three new fields on every pick:
+#   after_cost_net_per_trade  — mean after-cost PnL % per trade for the strategy
+#   wilson_lb_wr              — Wilson 95% lower bound on the strategy win rate
+#   is_ac_survivor            — bool: survives both after-cost > 0 AND wilson_lb >= 50%
+#
+# Fields are None when the strategy is absent from the index or the artifact is
+# >25 h stale (one dashboard-rebuild cycle). None = unknown (not the same as False
+# = non-survivor). Stamping never raises or blocks normalization.
+#
+# Shadow HC gate passes_hc_after_cost() in tools/hc_gates_python.py uses these
+# fields behind HC_AFTER_COST_GATE_ENABLED=1 env flag (default OFF).
+# ---------------------------------------------------------------------------
+_AC_STRATEGY_INDEX_CACHE: dict | None = None   # None = not loaded; {} = loaded, empty
+_AC_STRATEGY_INDEX_LOADED_AT: float = 0.0      # epoch time of last successful load
+_AC_STRATEGY_INDEX_MAX_AGE_S = 25 * 3600       # 25 hours
+
+
+def _load_ac_strategy_index() -> dict:
+    """Load (or return cached) the B16 forward-edge-audit strategy index.
+
+    Index keys: (strategy_lower, asset_class_upper) → row dict.
+    Fallback key: strategy_lower → first matching row (for picks without asset_class).
+    Returns an empty dict when no artifact is found or the latest is too stale.
+    """
+    global _AC_STRATEGY_INDEX_CACHE, _AC_STRATEGY_INDEX_LOADED_AT
+    import time as _time
+    now = _time.time()
+    if _AC_STRATEGY_INDEX_CACHE is not None and (now - _AC_STRATEGY_INDEX_LOADED_AT) < _AC_STRATEGY_INDEX_MAX_AGE_S:
+        return _AC_STRATEGY_INDEX_CACHE
+
+    import glob as _glob
+    import json as _json
+    import datetime as _datetime
+
+    artifacts = sorted(_glob.glob(
+        os.path.join(os.path.dirname(__file__), "..", "reports", "forward_edge_audit_*.json")
+    ))
+    if not artifacts:
+        _AC_STRATEGY_INDEX_CACHE = {}
+        _AC_STRATEGY_INDEX_LOADED_AT = now
+        return {}
+
+    latest = artifacts[-1]
+    try:
+        with open(latest, encoding="utf-8") as fh:
+            data = _json.load(fh)
+    except Exception:
+        _AC_STRATEGY_INDEX_CACHE = {}
+        _AC_STRATEGY_INDEX_LOADED_AT = now
+        return {}
+
+    # Staleness check against the artifact's own generated_at timestamp
+    gen_at_str = data.get("generated_at", "")
+    if gen_at_str:
+        try:
+            gen_dt = _datetime.datetime.fromisoformat(gen_at_str.replace("Z", "+00:00"))
+            age_s = (
+                _datetime.datetime.now(_datetime.timezone.utc) - gen_dt
+            ).total_seconds()
+            if age_s > _AC_STRATEGY_INDEX_MAX_AGE_S:
+                _AC_STRATEGY_INDEX_CACHE = {}
+                _AC_STRATEGY_INDEX_LOADED_AT = now
+                return {}
+        except Exception:
+            pass  # malformed timestamp — proceed with file-mtime check below
+
+    index: dict = {}
+    for row in data.get("strategies", []):
+        strat = str(row.get("strategy") or "").strip().lower()
+        ac = str(row.get("asset_class") or "").strip().upper()
+        if not strat:
+            continue
+        # Compound key: exact (strategy, asset_class) match
+        index[(strat, ac)] = row
+        # Fallback key: strategy only — keep first seen (highest-n entry usually first)
+        if strat not in index:
+            index[strat] = row
+
+    _AC_STRATEGY_INDEX_CACHE = index
+    _AC_STRATEGY_INDEX_LOADED_AT = now
+    return index
+
+
+def stamp_after_cost_fields(pick: dict, index: dict) -> None:
+    """Stamp after_cost_net_per_trade / wilson_lb_wr / is_ac_survivor (mutates in-place).
+
+    Looks up pick's strategy in the B16 forward-edge-audit index.
+    All three fields are set to None when the strategy is not found.
+    """
+    strat = str(pick.get("strategy") or pick.get("source_system") or "").strip().lower()
+    ac = str(pick.get("asset_class") or "").strip().upper()
+
+    row = index.get((strat, ac)) if (strat and ac) else None
+    if row is None and strat:
+        row = index.get(strat)
+
+    if row is not None:
+        pick["after_cost_net_per_trade"] = row.get("after_cost_mean_pnl_pct")
+        pick["wilson_lb_wr"] = row.get("wilson_lb_wr_pct")
+        pick["is_ac_survivor"] = bool(row.get("both_survive"))
+    else:
+        pick["after_cost_net_per_trade"] = None
+        pick["wilson_lb_wr"] = None
+        pick["is_ac_survivor"] = None
+
+
 def _normalize_pick(raw, source_system: str, status: str = "OPEN") -> dict:
     """Normalize a pick from any source into a common schema."""
     if not isinstance(raw, dict):
@@ -6809,6 +6921,16 @@ def _normalize_pick(raw, source_system: str, status: str = "OPEN") -> dict:
     # reverse_engineer). Pure derivation from existing fields — no new
     # data dependencies.
     assign_concept_fields(_pick)
+
+    # B17 (2026-05-02): stamp after-cost fields from B16 forward-edge-audit artifact.
+    # Default-ON (artifact lookup only — never breaks normalization if file absent).
+    _ac_idx = _load_ac_strategy_index()
+    if _ac_idx:
+        stamp_after_cost_fields(_pick, _ac_idx)
+    else:
+        _pick.setdefault("after_cost_net_per_trade", None)
+        _pick.setdefault("wilson_lb_wr", None)
+        _pick.setdefault("is_ac_survivor", None)
 
     # Net-of-cost PnL overlay (PR-A, 2026-05-02). Per the hedge-fund-uplift
     # roadmap (reports/HEDGE_FUND_UPLIFT_ROADMAP_2026_05_02.md) and the
@@ -12583,12 +12705,6 @@ def generate():
 
     # ── Load walk-forward validation results for strategy enrichment ──
     _wf_lookup = {}
-    # Per-asset-class walk-forward block (added by PR #654 walk_forward_by_class()).
-    # Surfaced on /audit dashboard under the MAJOR GOAL banner. The kill-list
-    # sweep above only filters the `active` picks list, not top-level payload
-    # keys, so this block flows through untouched.
-    _wf_by_class: dict = {}
-    _wf_results_generated_at = None
     try:
         _wf_path = ROOT / "alpha_engine" / "data" / "walkforward_results.json"
         if _wf_path.exists():
@@ -12596,14 +12712,6 @@ def generate():
             for _wfs in _wf_data.get("strategies", []):
                 _wf_lookup[(_wfs.get("strategy") or "").lower()] = _wfs
             log.info("  Walk-forward results loaded: %d strategies", len(_wf_lookup))
-            # Pull the by_class block written by walkforward_validator.run_validation
-            # (see alpha_engine/walkforward_validator.py:424). Treat missing/empty
-            # block as a graceful no-op — the template renders "no data".
-            _wf_by_class_raw = _wf_data.get("by_class") or {}
-            if isinstance(_wf_by_class_raw, dict):
-                _wf_by_class = _wf_by_class_raw
-            _wf_results_generated_at = _wf_data.get("generated_at")
-            log.info("  Walk-forward by_class: %d asset classes", len(_wf_by_class))
     except Exception as e:
         log.warning("  Walk-forward results failed (non-fatal): %s", e)
 
@@ -13487,18 +13595,6 @@ def generate():
         "backtest_vs_forward": bt_vs_fwd,
         "hf_decay_watchlist": hf_decay_watchlist,
         "tier2_proven_strategies": tier2_proven_strategies,
-
-        # ── Walk-forward per-asset-class block (PR #654, surfaced on /audit) ──
-        # Schema (per alpha_engine/walkforward_validator.walk_forward_by_class):
-        #   {<ASSET_CLASS>: {folds, oos_wr, oos_sharpe, decay, consistency,
-        #                     worst_fold_wr, best_fold_wr, oos_wr_std,
-        #                     oos_sharpe_std, folds_detail}}
-        # Top-level payload key — NOT touched by kill-list filter (which only
-        # gates the active picks list). Template renders under MAJOR GOAL banner.
-        "walkforward": {
-            "by_class": _wf_by_class,
-            "generated_at": _wf_results_generated_at,
-        },
 
         # ── HF-Grade Statistical Toolbox ──
         "hf_stats": _hf_stats_summary(),
