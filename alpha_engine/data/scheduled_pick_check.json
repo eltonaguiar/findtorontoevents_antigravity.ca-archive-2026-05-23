@@ -1,16 +1,16 @@
 {
-  "checked_at": "2026-05-02T03:20:07Z",
+  "checked_at": "2026-05-02T04:09:30Z",
   "edge_picks_found": [],
   "edge_picks_screened": {
     "tier_a_fear_greed": {
       "criteria": "strategy contains 'fear_greed' AND direction=LONG AND symbol in {LTCUSDT,BNBUSDT,TRXUSDT,XRPUSDT,DOTUSDT,LINKUSDT}",
       "matches": [],
-      "notes": "Zero strategy strings contain 'fear_greed'. LTCUSDT active (aggregated_picks, no fear_greed). BNBUSDT active (alpha_engine LONG — DO NOT). XRPUSDT active (battleground — DO NOT). DOTUSDT active (conf=0.99 — danger zone). LINKUSDT active (conf=0.99 — danger zone)."
+      "notes": "Zero strategy strings contain 'fear_greed'. BNBUSDT active (alpha_engine/prediction_market_consensus LONG — DO NOT). XRPUSDT active (battleground — DO NOT). DOTUSDT active (super_signals, conf=0.99 — danger zone)."
     },
     "tier_b_claude_gainer_st_long": {
       "criteria": "source_system='claude_gainer_st' AND direction=LONG",
       "matches": [],
-      "notes": "No pick has source_system exactly 'claude_gainer_st'. Aggregated picks referencing claude_gainer_st in strategy string excluded (source_system='aggregated_picks')."
+      "notes": "No pick has source_system='claude_gainer_st' in active set."
     },
     "tier_b_dna_winner_short": {
       "criteria": "source_system contains 'dna_winner' AND direction=SHORT",
@@ -19,67 +19,66 @@
     }
   },
   "excluded_picks": [
-    {"symbol": "BNBUSDT", "direction": "LONG", "source_system": "alpha_engine", "reason": "alpha_engine LONG (37% WR, -$9 cum)"},
-    {"symbol": "ETHUSDT", "direction": "LONG", "source_system": "battleground", "reason": "battleground demoted (35.7% WR)"},
     {"symbol": "XRPUSDT", "direction": "LONG", "source_system": "battleground", "reason": "battleground demoted (35.7% WR)"},
-    {"symbol": "ATOMUSDT", "direction": "LONG", "source_system": "super_signals", "reason": "confidence=0.99 >= 0.90 danger zone"},
+    {"symbol": "BNBUSDT", "direction": "LONG", "source_system": "alpha_engine", "reason": "alpha_engine LONG (37% WR, -$9 cum)"},
     {"symbol": "DOTUSDT", "direction": "LONG", "source_system": "super_signals", "reason": "confidence=0.99 >= 0.90 danger zone"},
-    {"symbol": "ARBUSDT", "direction": "LONG", "source_system": "super_signals", "reason": "confidence=0.99 >= 0.90 danger zone"},
-    {"symbol": "FILUSDT", "direction": "LONG", "source_system": "super_signals", "reason": "confidence=0.99 >= 0.90 danger zone"},
     {"symbol": "NEARUSDT", "direction": "LONG", "source_system": "super_signals", "reason": "confidence=0.99 >= 0.90 danger zone"},
-    {"symbol": "LINKUSDT", "direction": "LONG", "source_system": "super_signals", "reason": "confidence=0.99 >= 0.90 danger zone"},
-    {"symbol": "SHIBUSDT", "direction": "LONG", "source_system": "super_signals", "reason": "confidence=0.959 >= 0.90 danger zone"},
+    {"symbol": "ATOMUSDT", "direction": "LONG", "source_system": "super_signals", "reason": "confidence=0.99 >= 0.90 danger zone"},
+    {"symbol": "FILUSDT", "direction": "LONG", "source_system": "super_signals", "reason": "confidence=0.99 >= 0.90 danger zone"},
     {"symbol": "BIOUSDT", "direction": "LONG", "source_system": "tsmom_strategy", "reason": "tsmom_strategy insufficient sample (n=1)"},
-    {"symbol": "ORCAUSDT", "direction": "LONG", "source_system": "tsmom_strategy", "reason": "tsmom_strategy insufficient sample (n=1)"},
     {"symbol": "PENGUUSDT", "direction": "LONG", "source_system": "tsmom_strategy", "reason": "tsmom_strategy insufficient sample (n=1)"},
-    {"symbol": "ZECUSDT", "direction": "LONG", "source_system": "tsmom_strategy", "reason": "tsmom_strategy insufficient sample (n=1)"}
+    {"symbol": "ORCAUSDT", "direction": "LONG", "source_system": "tsmom_strategy", "reason": "tsmom_strategy insufficient sample (n=1)"},
+    {"symbol": "ZECUSDT", "direction": "LONG", "source_system": "tsmom_strategy", "reason": "tsmom_strategy insufficient sample (n=1)"},
+    {"symbol": "DOGEUSDT", "direction": "LONG", "source_system": "alpha_engine", "reason": "alpha_engine LONG (37% WR, -$9 cum)"},
+    {"symbol": "ETHUSDT", "direction": "SHORT", "source_system": "alpha_engine", "reason": "alpha_engine (blocked source)"},
+    {"symbol": "ZKUSDT", "direction": "LONG", "source_system": "alpha_engine", "reason": "alpha_engine LONG (37% WR, -$9 cum)"}
   ],
   "data_freshness": {
     "copy_trader_intel/data/okx_picks.json": {
-      "last_modified": "2026-05-02T03:19:18Z",
-      "age_seconds": 49,
+      "last_modified": "2026-05-02T04:08:44Z",
+      "age_hours": 0.01,
       "stale": false
     },
     "copy_trader_intel/data/bybit_picks.json": {
-      "last_modified": "2026-05-02T03:19:18Z",
-      "age_seconds": 49,
+      "last_modified": "2026-05-02T04:08:44Z",
+      "age_hours": 0.01,
       "stale": false
     },
     "copy_trader_intel/data/bitget_picks.json": {
       "last_modified": "2026-04-25T06:31:32Z",
-      "age_seconds": 601595,
+      "age_hours": 165.6,
       "stale": true,
-      "note": "~167h old (last updated 2026-04-25)"
+      "note": "~166h old — last updated 2026-04-25"
     },
     "copy_trader_intel/data/polymarket_picks.json": {
-      "last_modified": "2026-05-02T03:19:18Z",
-      "age_seconds": 49,
+      "last_modified": "2026-05-02T04:08:44Z",
+      "age_hours": 0.01,
       "stale": false
     },
     "copy_trader_intel/data/highscore_active_picks.json": {
-      "last_modified": "2026-05-02T03:19:18Z",
-      "age_seconds": 49,
+      "last_modified": "2026-05-02T04:08:44Z",
+      "age_hours": 0.01,
       "stale": false
     },
     "alpha_engine/data/polymarket_signals.json": {
-      "last_modified": "2026-05-02T03:19:17Z",
-      "age_seconds": 50,
+      "last_modified": "2026-05-02T04:08:42Z",
+      "age_hours": 0.01,
       "stale": false
     },
     "alpha_engine/data/kalshi_signals.json": {
-      "last_modified": "2026-05-02T03:19:17Z",
-      "age_seconds": 50,
+      "last_modified": "2026-05-02T04:08:42Z",
+      "age_hours": 0.01,
       "stale": false
     },
     "alpha_engine/data/prediction_market_whales.json": {
-      "last_modified": "2026-05-02T03:19:17Z",
-      "age_seconds": 50,
+      "last_modified": "2026-05-02T04:08:42Z",
+      "age_hours": 0.01,
       "stale": false
     }
   },
   "stale_files": [
-    "copy_trader_intel/data/bitget_picks.json (~167h — last updated 2026-04-25)"
+    "copy_trader_intel/data/bitget_picks.json (~166h — last updated 2026-04-25)"
   ],
   "recommendation": "WAIT",
-  "recommendation_reason": "No Tier A (fear_greed) or Tier B (claude_gainer_st LONG / dna_winner SHORT) edge picks passed all filters. 14 active picks excluded by DO-NOT rules. 7/8 pipeline files fresh (<1 min); bitget_picks.json is 167h stale but does not gate the edge criteria checked."
+  "recommendation_reason": "No Tier A (fear_greed) or Tier B (claude_gainer_st LONG / dna_winner SHORT) edge picks passed all filters in 37 active picks. 13 picks excluded by DO-NOT rules. 7/8 pipeline files fresh (<1 min); bitget_picks.json is 166h stale but does not gate the edge criteria checked."
 }
