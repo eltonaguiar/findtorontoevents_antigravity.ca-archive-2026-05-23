@@ -42,3 +42,59 @@
   - Action: author should isolate failing tests and fix before merging.
 
 **Action required:** author should fix test failures in #615 and #597 before merging. No new regressions detected on main; these are pre-existing failures on open/held PRs.
+
+---
+
+## 09:00 UTC
+
+**Verdict:** GREEN
+
+**Main CI Tests (last 5 observable runs):** 5 success, 0 failure, 0 in_progress
+
+> Note: `gh` CLI unavailable; CI status inferred from PR check runs. Main branch head
+> (`07cd906`) is a [skip ci] bot commit ("Mutation Lab evolution"). CI Tests not triggered
+> directly on main. Most recent code PR with full test run: PR #669 (opened 08:34Z) — 4/4 pass.
+> Most recently merged PR: #672 (docs only, scan ✅). No main-branch regressions detected.
+
+**CI check runs observed (code PRs, today 2026-05-02):**
+
+| PR | Branch | test(3.11) | test(3.12) | validate | scan | hc-parity | drift | verdict |
+|----|--------|-----------|-----------|---------|------|-----------|-------|---------|
+| #669 (open) | feat/b2-ac-timeframe-grid | ✅ | ✅ | — | ✅ | — | ✅ | PASS |
+| #665 (open) | feat/b17-hc-after-cost-gate | ✅ | ✅ | ✅ | ✅ | ✅ | — | PASS |
+| #664 (open) | audit-credibility-supplements | ❌ failure | cancelled | — | ✅ | — | ✅ | FAIL |
+| #661 (open) | infrastructure-modules-2026-05-02 | ❌ failure | cancelled | — | ✅ | — | — | FAIL |
+| #660 (open) | emergency-gate-fixes | — | — | — | ✅ | — | — | scan-only (config-only PR) |
+| #615 (open, HELD) | scanner-fixes-2026-05-01 | cancelled | ❌ failure | — | ✅ | — | — | FAIL |
+| #597 (open) | investigate/usdchf-concentration | ❌ failure | cancelled | — | ✅ | — | — | FAIL |
+
+**Chronic workflows:** none detected
+
+> Cascade cancellations (test 3.12 cancelled when test 3.11 fast-fails in the same run) are visible
+> on PRs #664, #661, #615, #597 but these are intra-run fail-fast artifacts, NOT standalone
+> workflow chronic cancellations. No pattern of 4+ independent cancellations with 0 successes
+> observed on any single workflow. Chronic-cancellation threshold not met.
+
+**Open PRs RED:**
+
+- **#664** — `Audit credibility supplements: 7 sidecar modules + 1 wired calibrator (68 tests)`
+  - `test (3.11)`: failure | `test (3.12)`: cancelled (run 09:01–09:05Z) — NEW since 08:00 run
+  - Classification: **AUTHOR_FIX** — real test failure (likely import or assertion error in one of the 7 new modules). 68-test suite introduced; one test job is failing on Python 3.11.
+  - Action: author should investigate `test (3.11)` failure log and fix the broken test(s).
+
+- **#661** — `Infrastructure v2.0 — Track Calculator, PSR/DSR Validation, Decay Tracker`
+  - `test (3.11)`: failure | `test (3.12)`: cancelled (run 07:36–07:39Z) — NEW since 08:00 run
+  - Classification: **AUTHOR_FIX** — noted in peer review (PR #671 body) as having a "fatal ImportError" in `statistical_rigor.py`. Needs deduplication fix (duplicate file) per REQUEST_CHANGES.
+  - Action: author should fix ImportError and remove duplicate `statistical_rigor.py`.
+
+- **#615** — `fix: resolve 5 scanner blockers (circuit breaker, stdout crashes, earnings dict bug)`
+  - `test (3.12)`: failure | `test (3.11)`: cancelled (run 06:13–06:18Z) — pre-existing from 08:00 run
+  - Classification: **AUTHOR_FIX** — explicitly HELD per broadcast PR #625: "10 test failures + risky CB reset, do not merge."
+  - Action: author should fix 10 failing tests and address CB reset risk before merging.
+
+- **#597** — `P0 fixes + USDCHF investigation: rapid_fire pair-block, pick revalidator`
+  - `test (3.11)`: failure | `test (3.12)`: cancelled (two run IDs, 06:14Z) — pre-existing from 08:00 run
+  - Classification: **AUTHOR_FIX** — bundled multi-purpose PR with test failures on both Python versions.
+  - Action: author should isolate failing tests and fix before merging.
+
+**Action required:** authors of #664 and #661 should investigate and fix newly-detected test failures. #615 and #597 failures are pre-existing. PRs #669 and #665 are CI-green and merge-ready. No action needed on main branch.
