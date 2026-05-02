@@ -44,8 +44,11 @@ from pathlib import Path
 
 # ── Windows UTF-8 fix ────────────────────────────────────────────
 if sys.platform == "win32":
-    sys.stdout = io.TextIOWrapper(sys.stdout.buffer, encoding="utf-8", errors="replace")
-    sys.stderr = io.TextIOWrapper(sys.stderr.buffer, encoding="utf-8", errors="replace")
+    try:
+        sys.stdout = io.TextIOWrapper(sys.stdout.buffer, encoding="utf-8", errors="replace")
+        sys.stderr = io.TextIOWrapper(sys.stderr.buffer, encoding="utf-8", errors="replace")
+    except (ValueError, OSError):
+        pass
 
 # ── Paths ────────────────────────────────────────────────────────
 BASE = Path(__file__).resolve().parent.parent

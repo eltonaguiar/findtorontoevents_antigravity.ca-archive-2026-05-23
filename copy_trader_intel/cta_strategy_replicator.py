@@ -29,8 +29,11 @@ from pathlib import Path
 from typing import Optional
 
 if sys.platform == "win32":
-    sys.stdout = open(sys.stdout.fileno(), mode='w', encoding='utf-8', closefd=False, errors='replace')
-    sys.stderr = open(sys.stderr.fileno(), mode='w', encoding='utf-8', closefd=False, errors='replace')
+    try:
+        sys.stdout = open(sys.stdout.fileno(), mode='w', encoding='utf-8', closefd=False, errors='replace')
+        sys.stderr = open(sys.stderr.fileno(), mode='w', encoding='utf-8', closefd=False, errors='replace')
+    except (ValueError, OSError):
+        pass
 
 try:
     import numpy as np
