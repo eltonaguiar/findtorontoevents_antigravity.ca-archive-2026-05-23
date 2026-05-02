@@ -25,7 +25,7 @@ jobs:
         if: ${{ github.event.inputs.step == '' || github.event.inputs.step == 'setup' }}
         run: |
           echo "=== ALPHA SUITE: Setup ==="
-          RESULT=$(curl -s --max-time 60 "$BASE_URL/alpha_refresh.php?key=$REFRESH_KEY&step=setup")
+          RESULT=$(curl -sf --retry 3 --retry-delay 5 --max-time 60 "$BASE_URL/alpha_refresh.php?key=$REFRESH_KEY&step=setup" || echo '{"error":"curl_failed"}')
           echo "$RESULT" | python3 -c "import sys,json; d=json.load(sys.stdin); print(json.dumps(d,indent=2))" 2>/dev/null || echo "$RESULT"
           echo ""
 
@@ -33,7 +33,7 @@ jobs:
         if: ${{ github.event.inputs.step == '' || github.event.inputs.step == 'fetch_macro' }}
         run: |
           echo "=== ALPHA SUITE: Fetch Macro ==="
-          RESULT=$(curl -s --max-time 120 "$BASE_URL/alpha_fetch.php?key=$REFRESH_KEY&action=macro")
+          RESULT=$(curl -sf --retry 3 --retry-delay 5 --max-time 120 "$BASE_URL/alpha_fetch.php?key=$REFRESH_KEY&action=macro" || echo '{"error":"curl_failed"}')
           echo "$RESULT" | python3 -c "import sys,json; d=json.load(sys.stdin); print('Macro fetched:', d.get('data',{}).get('macro',{}))" 2>/dev/null || echo "$RESULT"
           echo ""
 
@@ -41,7 +41,7 @@ jobs:
         if: ${{ github.event.inputs.step == '' || github.event.inputs.step == 'fetch_fundamentals' }}
         run: |
           echo "=== ALPHA SUITE: Fetch Fundamentals ==="
-          RESULT=$(curl -s --max-time 120 "$BASE_URL/alpha_fetch.php?key=$REFRESH_KEY&action=fundamentals")
+          RESULT=$(curl -sf --retry 3 --retry-delay 5 --max-time 120 "$BASE_URL/alpha_fetch.php?key=$REFRESH_KEY&action=fundamentals" || echo '{"error":"curl_failed"}')
           echo "$RESULT" | python3 -c "import sys,json; d=json.load(sys.stdin); print('Fundamentals:', d.get('data',{}).get('fundamentals',{}))" 2>/dev/null || echo "$RESULT"
           echo ""
 
@@ -51,7 +51,7 @@ jobs:
           echo "=== ALPHA SUITE: Fetch Earnings ==="
           for BATCH in 1 2 3 4 5; do
             echo "--- Batch $BATCH ---"
-            RESULT=$(curl -s --max-time 120 "$BASE_URL/alpha_fetch.php?key=$REFRESH_KEY&action=earnings&batch=$BATCH")
+            RESULT=$(curl -sf --retry 3 --retry-delay 5 --max-time 120 "$BASE_URL/alpha_fetch.php?key=$REFRESH_KEY&action=earnings&batch=$BATCH" || echo '{"error":"curl_failed"}')
             echo "$RESULT" | python3 -c "import sys,json; d=json.load(sys.stdin); print('Batch $BATCH:', d.get('data',{}).get('earnings',{}))" 2>/dev/null || echo "$RESULT"
             sleep 2
           done
@@ -62,12 +62,12 @@ jobs:
         run: |
           echo "=== ALPHA SUITE: Fetch Prices ==="
           # First check which tickers need updates
-          CHECK=$(curl -s --max-time 30 "$BASE_URL/alpha_fetch.php?action=prices_check")
+          CHECK=$(curl -sf --retry 3 --retry-delay 5 --max-time 30 "$BASE_URL/alpha_fetch.php?action=prices_check" || echo '{"error":"curl_failed"}')
           BATCHES=$(echo "$CHECK" | python3 -c "import sys,json; d=json.load(sys.stdin); print(d.get('data',{}).get('batches_needed',6))" 2>/dev/null || echo "6")
           echo "Batches needed: $BATCHES"
           for BATCH in $(seq 1 $BATCHES); do
             echo "--- Price Batch $BATCH ---"
-            RESULT=$(curl -s --max-time 120 "$BASE_URL/alpha_fetch.php?key=$REFRESH_KEY&action=prices&batch=$BATCH")
+            RESULT=$(curl -sf --retry 3 --retry-delay 5 --max-time 120 "$BASE_URL/alpha_fetch.php?key=$REFRESH_KEY&action=prices&batch=$BATCH" || echo '{"error":"curl_failed"}')
             echo "$RESULT" | python3 -c "import sys,json; d=json.load(sys.stdin); print('Prices batch $BATCH:', d.get('data',{}).get('prices',{}))" 2>/dev/null || echo "$RESULT"
             sleep 3
           done
@@ -77,7 +77,7 @@ jobs:
         if: ${{ github.event.inputs.step == '' || github.event.inputs.step == 'compute' }}
         run: |
           echo "=== ALPHA SUITE: Compute Factors & Generate Picks ==="
-          RESULT=$(curl -s --max-time 120 "$BASE_URL/alpha_engine.php?key=$REFRESH_KEY&action=all")
+          RESULT=$(curl -sf --retry 3 --retry-delay 5 --max-time 120 "$BASE_URL/alpha_engine.php?key=$REFRESH_KEY&action=all" || echo '{"error":"curl_failed"}')
           echo "$RESULT" | python3 -c "
           import sys,json
           d=json.load(sys.stdin)
@@ -102,7 +102,7 @@ jobs:
         if: ${{ github.event.inputs.step == '' }}
         run: |
           echo "=== ALPHA SUITE: Final Status ==="
-          RESULT=$(curl -s --max-time 30 "$BASE_URL/alpha_data.php?type=status")
+          RESULT=$(curl -sf --retry 3 --retry-delay 5 --max-time 30 "$BASE_URL/alpha_data.php?type=status" || echo '{"error":"curl_failed"}')
           echo "$RESULT" | python3 -c "
           import sys,json
           d=json.load(sys.stdin)
@@ -123,7 +123,7 @@ jobs:
         run: |
           echo "## Alpha Suite Refresh Summary" >> $GITHUB_STEP_SUMMARY
           echo "" >> $GITHUB_STEP_SUMMARY
-          RESULT=$(curl -s --max-time 15 "$BASE_URL/alpha_data.php?type=status" 2>/dev/null || echo '{}')
+          RESULT=$(curl -sf --retry 3 --retry-delay 5 --max-time 15 "$BASE_URL/alpha_data.php?type=status" || echo '{}')
           STATUS=$(echo "$RESULT" | python3 -c "import sys,json; d=json.load(sys.stdin); print(d.get('data',{}).get('status',{}).get('last_refresh_status','unknown'))" 2>/dev/null || echo "unknown")
           echo "- **Status**: $STATUS" >> $GITHUB_STEP_SUMMARY
           echo "- **Dashboard**: [Alpha Suite](https://findtorontoevents.ca/findstocks/alpha/)" >> $GITHUB_STEP_SUMMARY
