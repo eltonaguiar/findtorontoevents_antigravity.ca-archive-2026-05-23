@@ -1,25 +1,27 @@
 # Continuous Improvement Report
 
-Generated: 2026-05-02T13:04:33.301870+00:00
+Generated: 2026-05-02T15:01:42.632643+00:00
 
 ## Topline
-- Open positions: 186
-- Price coverage: 87.1%
-- Open average PnL: -4.7279%
-- Directional correctness: 56.17%
+- Open positions: 139
+- Price coverage: 84.17%
+- Open average PnL: 20.5594%
+- Directional correctness: 64.96%
 - Regime: CHOPPY
 
 ## Alerts
 - [CRITICAL] PORTFOLIO_DRAWDOWN_BREACH: Paper portfolio derivatives hit 10.15% drawdown
-- [HIGH] PEER_STALE: alpha_engine data is stale (53330.5m old)
-- [HIGH] PEER_STALE: copy_trader_intel data is stale (604.1m old)
-- [HIGH] PEER_STALE: paper_trading data is stale (81623.6m old)
+- [HIGH] CONFIDENCE_INVERSION: High-confidence picks are underperforming low-confidence picks (54.8% vs 75.0%)
+- [HIGH] PEER_STALE: alpha_engine data is stale (53447.7m old)
+- [HIGH] PEER_STALE: copy_trader_intel data is stale (136.2m old)
+- [HIGH] PEER_STALE: paper_trading data is stale (81740.8m old)
 - [HIGH] STRATEGY_DECAY: cot_positioning is a rehabilitation candidate (WR 0.0%, PF 0.0, Sharpe -28.446)
-- [MEDIUM] PEER_DIRECTION_CONFLICT: Peer systems disagree on BTCUSDT ({'SHORT': 3, 'LONG': 7})
+- [MEDIUM] PEER_DIRECTION_CONFLICT: Peer systems disagree on BNBUSDT ({'LONG': 4, 'SHORT': 3})
 
 ## Recommendations
 - tighten_risk_and_reduce_gross_exposure: Choppy regime or drawdown breach warrants smaller sizing and tighter review cadence.
 - refresh_local_monitors: Data freshness or pricing gaps need a local refresh cycle before acting on signals. (`refresh_kpis`)
+- audit_confidence_calibration: High-confidence picks are not earning their weight; calibration likely drifted. (`refresh_pick_quality`)
 - route_cot_positioning_to_mutation_or_inverse: cot_positioning is under threshold. Follow the repo policy: mutate or invert instead of disabling. (`alpha_mutation_scan`)
 - review_symbol_level_peer_conflicts: Conflicting peer directions can indicate regime disagreement or stale assumptions. (`refresh_portfolio_monitor`)
-- prefer_validated_leaders_for_next_cycle: Current leaders are ml_enhanced_ZKUSDT_4h_D_ensemble_stack, ml_enhanced_BNBUSDT_15m_B_lightgbm, ml_enhanced_INJUSDT_1d_B_lightgbm. Bias new risk toward proven survivors.
+- prefer_validated_leaders_for_next_cycle: Current leaders are ml_enhanced_ZKUSDT_4h_D_ensemble_stack, ml_enhanced_BNBUSDT_15m_B_lightgbm, ml_enhanced_FETUSDT_1d_B_lightgbm. Bias new risk toward proven survivors.
