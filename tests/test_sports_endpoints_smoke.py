@@ -32,16 +32,27 @@ _NETWORK_HOST = "findtorontoevents.ca"
 
 
 def _network_available() -> bool:
-    """Quick DNS probe to skip these tests when the runner has no egress.
+    """TCP-reachability probe so CI doesn't go red when the live host is unreachable.
 
-    GitHub-hosted runners occasionally fail DNS resolution; we don't want a
-    transient infra hiccup to fail CI for tests that are explicitly hitting
-    a live endpoint. Local dev is unaffected unless DNS is genuinely down.
+    GitHub-hosted runners can fail at two layers:
+      1. DNS resolution failure (rare — ~1-2% of runs)
+      2. DNS resolves but TCP connect is refused / times out (the host's CDN
+         or origin returns RST to runner IP ranges). 2026-05-02 main CI saw
+         `ConnectionRefusedError` on `test_clv_endpoint_returns_trend_array`
+         and `test_steam_and_arb_endpoints_respond` — DNS-only probe passed,
+         actual connect failed, tests went red on infra flake.
+
+    Probe both: DNS first (cheap), then a short TCP connect on 443. If either
+    fails, skip the live-smoke tests instead of hard-failing CI.
     """
     try:
         socket.gethostbyname(_NETWORK_HOST)
-        return True
     except (socket.gaierror, OSError):
+        return False
+    try:
+        with socket.create_connection((_NETWORK_HOST, 443), timeout=5):
+            return True
+    except (socket.timeout, ConnectionRefusedError, OSError):
         return False
 
 
