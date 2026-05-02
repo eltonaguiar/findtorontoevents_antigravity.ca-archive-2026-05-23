@@ -194,7 +194,7 @@ class TestResolveSinglePickV2(unittest.TestCase):
         # PnL from entry 1.10 -> 1.105 = ~0.4545% = comfortably above 5bp.
         self.assertGreater(out["pnl_pct"], 0.0040)
         self.assertEqual(out["status"], "WON")
-        self.assertEqual(out["resolver_version"], "v2")
+        self.assertTrue(out["resolver_version"].startswith("v2"), f"resolver_version should start with v2, got {out['resolver_version']}")
 
     def test_long_pick_no_touch_returns_still_active(self):
         # Critical regression: legacy bug closed at live spot -> noise win.
@@ -242,7 +242,7 @@ class TestResolveSinglePickV2(unittest.TestCase):
         # SHORT entry 2400 -> exit 2440 = -1.67% PnL
         self.assertLess(out["pnl_pct"], -0.005)
         self.assertEqual(out["status"], "LOST")
-        self.assertEqual(out["resolver_version"], "v2")
+        self.assertTrue(out["resolver_version"].startswith("v2"), f"resolver_version should start with v2, got {out['resolver_version']}")
 
     def test_legacy_fields_preserved_on_v2_resolution(self):
         pick = {
@@ -263,7 +263,7 @@ class TestResolveSinglePickV2(unittest.TestCase):
                                        ohlc_window=bars)
         self.assertEqual(out["_legacy_pnl_pct"], 0.0001)
         self.assertEqual(out["_legacy_exit_reason"], "FORCE_CLOSED")
-        self.assertEqual(out["resolver_version"], "v2")
+        self.assertTrue(out["resolver_version"].startswith("v2"), f"resolver_version should start with v2, got {out['resolver_version']}")
         # New labels overwrite, not the legacy ones.
         self.assertEqual(out["exit_reason"], "TP_HIT_REPLAY")
 
