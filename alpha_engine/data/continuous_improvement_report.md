@@ -1,21 +1,21 @@
 # Continuous Improvement Report
 
-Generated: 2026-05-01T23:02:27.616326+00:00
+Generated: 2026-05-02T01:19:32.118920+00:00
 
 ## Topline
-- Open positions: 197
-- Price coverage: 85.79%
-- Open average PnL: -28.3256%
-- Directional correctness: 49.11%
+- Open positions: 198
+- Price coverage: 85.86%
+- Open average PnL: -22.2943%
+- Directional correctness: 50.0%
 - Regime: BULLISH
 
 ## Alerts
 - [CRITICAL] PORTFOLIO_DRAWDOWN_BREACH: Paper portfolio derivatives hit 10.15% drawdown
-- [HIGH] PEER_STALE: alpha_engine data is stale (52488.4m old)
-- [HIGH] PEER_STALE: copy_trader_intel data is stale (213.1m old)
-- [HIGH] PEER_STALE: paper_trading data is stale (80781.5m old)
+- [HIGH] PEER_STALE: alpha_engine data is stale (52625.5m old)
+- [HIGH] PEER_STALE: copy_trader_intel data is stale (350.2m old)
+- [HIGH] PEER_STALE: paper_trading data is stale (80918.6m old)
 - [HIGH] STRATEGY_DECAY: cot_positioning is a rehabilitation candidate (WR 0.0%, PF 0.0, Sharpe -28.446)
-- [MEDIUM] PEER_DIRECTION_CONFLICT: Peer systems disagree on BTCUSDT ({'SHORT': 3, 'LONG': 7})
+- [MEDIUM] PEER_DIRECTION_CONFLICT: Peer systems disagree on BTCUSDT ({'SHORT': 3, 'LONG': 8})
 
 ## Recommendations
 - tighten_risk_and_reduce_gross_exposure: Choppy regime or drawdown breach warrants smaller sizing and tighter review cadence.
