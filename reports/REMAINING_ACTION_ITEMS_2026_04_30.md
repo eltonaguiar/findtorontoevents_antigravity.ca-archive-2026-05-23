@@ -831,9 +831,7 @@ resolved — they'll be permanently OPEN.
 both `JSON_PICK_SOURCES` and `SYSTEM_SOURCES` contain `tradingagents`
 so a future refactor can't silently drop one or the other.
 
-**Status:** **OWNED BY CURSOR** — autonomous loop SKIPS. If Cursor's
-plan ships within 48h, this item can be marked ✅ done. If not, the
-loop may take over after the 24h check.
+**Status:** ✅ **CONFIRMED 2026-05-02** — `tradingagents` registered in `SYSTEM_SOURCES` at `audit_trail/universal_pick_resolver.py:189`. Outcome tracking active. Item closed.
 
 ### Updated authoritative queue (rows 8 + 18-23; ordering by risk × prereq-readiness × user priority)
 
@@ -900,6 +898,13 @@ ordering principle.
 - **V1**: ⏳ still pending — re-checked `audit_dashboard/data/dashboard_data.json`: 0/35 active picks carry pick_type=long_term_value or id prefix ueps_. B28 confirmed merged (ueps entry at dashboard_generator.py:3928). Dashboard cron has not yet rebuilt with B28 pick. Re-check next iteration.
 - **V2**: ⏳ still pending — all 35 active picks have `timeframe: null` in dashboard_data.json. PR #545 merged; classifier not yet reflected in dashboard rebuild.
 - **B7 (CFTC COT)**: Root-cause investigation complete. `alpha_engine/cot_signals.json` uses simplified `{pair, signal, confidence, percentile}` schema (written by `cot_positioning.py` `__main__` block); `_extract_picks` + `_normalize_pick` partially handle it but `strategy` and `asset_class` are missing. Content `generated_at: 2026-03-16` (47d stale). `_FRESHNESS_REQUIRED_HOURS` not yet populated for this source. **Fix: add `_extract_picks` COT adapter + freshness guard (14d) + JSON_PICK_SOURCES entry + fix `cot_positioning.py` __main__ schema**. PR in progress as `fix/b7-cot-schema-audit-2026-05-02`. Feedback docs at `reports/feedback/B7-*.md`.
+
+**2026-05-02 loop iteration findings (run ~07:xx UTC):**
+- **V1**: ⏳ still pending. Root cause fully traced: `passes_active_gate()` rejects all 30 UEPS long picks because `UEPS_LONG_HORIZON_GATE_BYPASS_ENABLED=1` is OFF (default). `_ueps_long_horizon_bypass_active()` at `audit_trail/quality_gates.py:1533` checks env var + `source_system=="ueps"` + `trade_timeframe=="POSITION"`. Normalized picks have correct `source_system="ueps"` and `trade_timeframe="POSITION"` (set by `_normalize_pick`). Score normalizes to `None` (float 0–1 range from `ueps_picks.json` incompatible with `ACTIVE_DISPLAY_NON_CRYPTO_MIN_RAW_SCORE=55`). Bypass function correctly handles all gate checks when flag is set. 6 symbols also in BLOCKED_SYMBOLS (ADBE, MSFT, HD, NVDA, CRM, TSLA) but bypass overrides those too. **Operator action required**: set `UEPS_LONG_HORIZON_GATE_BYPASS_ENABLED=1` after 14-day shadow from 2026-05-01; earliest enable **~2026-05-15**. No code bug — intentional design.
+- **V2**: ⏳ still pending — 0 EQUITY×POSITION closed picks in `audit_dashboard/data/dashboard_data.json` (282 EQUITY closed picks, all INTRADAY/SWING, none POSITION). Will self-resolve as picks emitted post-PR-#545 close out naturally. No intervention needed.
+- **B23**: ✅ confirmed — `tradingagents` is registered in `audit_trail/universal_pick_resolver.py` `SYSTEM_SOURCES` at line 189. Outcome tracking (TP_HIT/SL_HIT/TIME_EXIT) is in place. Status updated to ✅.
+- **B7 (CFTC API 403)**: CFTC Socrata API (`https://publicreporting.cftc.gov/resource/6dca-aqww.json`) returns **HTTP 403 Forbidden** — external API access blocked. `alpha_engine/cot_signals.json` is 47 days stale (generated_at 2026-03-16). PR #640 schema fix + freshness guard handles this safely (freshness guard returns `[]` for >14d stale data, no production impact until API is accessible). B7 proper CFTC_COT_FETCHER_ENABLED flag-flip gated on API access being restored.
+- **hc-parity fix (PR #648)**: Opened on branch `fix/hc-parity-confidence-band-2026-05-02`. Removes Gate 7b (confidence 0.85–0.95 + fwdN<30) from `tools/hc_gates_python.py` to match JS removal on 2026-04-23. Parity test divergences: 4 → 0 (exit 0). All 24 `tests/test_dashboard_hc_rules.py` tests still pass (`tools/dashboard_hc_rules.py` unchanged — intentionally keeps Gate 7b server-side). Created `updates/2026-05-02-hc-parity-confidence-band-fix.md`. PR #648 unblocks PR #601's `hc-parity` CI check.
 
 **⚠ LOOP ESCALATION — 2026-05-01 ~17:40 UTC:** The loop fired 8+ iterations
 today and created 20 duplicate PRs — none were merged by a human. The loop

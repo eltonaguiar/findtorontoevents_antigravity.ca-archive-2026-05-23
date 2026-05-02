@@ -12,6 +12,7 @@ Usage:
 
 import logging
 from datetime import datetime, timezone
+from functools import wraps
 
 try:
     from alpha_engine.strategy_blocklist import is_blocked_strategy, is_blocked_pick
@@ -224,6 +225,117 @@ def normalize_forex_pnl(pick: dict) -> dict:
     return pick
 
 
+# ---------------------------------------------------------------------------
+# Schema validation (2026-05-02)
+#
+# Tier-1 (HARD) fields are already enforced by is_valid_active_pick() above:
+# symbol, entry_price, strategy, source_system. The decorator below adds two
+# orthogonal checks that the existing gates do NOT cover:
+#
+#   1. Look-ahead guard — picks with timestamp > now are dropped (feature
+#      leakage from back-tests bleeding into the active feed).
+#   2. Soft-fill — back-fills downstream-required fields (ml_score,
+#      hf_conviction_tier, va_cohort_id) with sentinels rather than dropping
+#      the pick. This keeps gates that read those fields from raising
+#      KeyError / silently treating None as 0 in different ways.
+#
+# Wire-up: validate_pick_schema() is called from sanitize_active_picks() below,
+# so every existing caller of sanitize_active_picks (copy_trader_bridge,
+# dashboard_generator, smart_picks_engine, etc.) picks it up automatically.
+# ---------------------------------------------------------------------------
+
+# Soft-fill defaults. Missing fields are filled, not rejected.
+_SCHEMA_SOFT_DEFAULTS = {
+    "ml_score": 0.0,
+    "hf_conviction_tier": "UNKNOWN",
+    "va_cohort_id": "none",
+    "asset_class": "CRYPTO",
+}
+
+
+def validate_pick_schema(pick: dict) -> dict | None:
+    """Apply schema-level validation BEFORE the existing is_valid_active_pick
+    business-rule gate.
+
+    Returns a (possibly enriched) pick on success, or None to reject.
+
+    Rejections (return None):
+      * non-dict input
+      * timestamp parses as a future datetime (look-ahead leakage)
+
+    Soft-fills (mutates a copy of the pick):
+      * any field in _SCHEMA_SOFT_DEFAULTS that is missing or None/empty
+    """
+    if not isinstance(pick, dict):
+        return None
+
+    # 1. Look-ahead guard. Tolerate non-ISO/empty timestamps — other gates
+    #    catch staleness; this only rejects clearly future timestamps.
+    ts = pick.get("timestamp")
+    if isinstance(ts, str) and ts.strip():
+        try:
+            pick_ts = datetime.fromisoformat(ts.replace("Z", "+00:00"))
+            if pick_ts.tzinfo is None:
+                pick_ts = pick_ts.replace(tzinfo=timezone.utc)
+            # 60-second clock-skew tolerance.
+            if (pick_ts - datetime.now(timezone.utc)).total_seconds() > 60:
+                logger.warning(
+                    "[feed_hygiene] future-timestamp drop: symbol=%s ts=%s",
+                    pick.get("symbol"), ts,
+                )
+                return None
+        except ValueError:
+            pass
+
+    # 2. Soft-fill missing downstream-required fields.
+    out = pick
+    for field, default in _SCHEMA_SOFT_DEFAULTS.items():
+        v = pick.get(field)
+        if v is None or v == "":
+            if out is pick:
+                out = dict(pick)
+            out[field] = default
+    return out
+
+
+def require_fields(soft: dict | None = None):
+    """Decorator factory: drop picks whose timestamp is in the future and
+    soft-fill missing fields from `soft` (defaults to _SCHEMA_SOFT_DEFAULTS).
+
+    The wrapped callable must accept a pick dict as its first argument and
+    return either an (optionally enriched) pick or None.
+    """
+    fill = dict(_SCHEMA_SOFT_DEFAULTS)
+    if soft:
+        fill.update(soft)
+
+    def deco(fn):
+        @wraps(fn)
+        def wrapper(pick, *args, **kwargs):
+            if not isinstance(pick, dict):
+                return None
+            ts = pick.get("timestamp")
+            if isinstance(ts, str) and ts.strip():
+                try:
+                    pick_ts = datetime.fromisoformat(ts.replace("Z", "+00:00"))
+                    if pick_ts.tzinfo is None:
+                        pick_ts = pick_ts.replace(tzinfo=timezone.utc)
+                    if (pick_ts - datetime.now(timezone.utc)).total_seconds() > 60:
+                        return None
+                except ValueError:
+                    pass
+            out = pick
+            for field, default in fill.items():
+                v = pick.get(field)
+                if v is None or v == "":
+                    if out is pick:
+                        out = dict(pick)
+                    out[field] = default
+            return fn(out, *args, **kwargs)
+        return wrapper
+    return deco
+
+
 def sanitize_active_picks(picks: list, source_label: str = "unknown") -> list:
     """Filter a list of picks, returning only valid active ones.
 
@@ -241,6 +353,7 @@ def sanitize_active_picks(picks: list, source_label: str = "unknown") -> list:
         "no_symbol": 0,
         "dead_symbol": 0,
         "duplicate": 0,
+        "future_ts": 0,
         "other": 0,
     }
     seen_keys = set()
@@ -260,6 +373,14 @@ def sanitize_active_picks(picks: list, source_label: str = "unknown") -> list:
         # the input is already well-formed.
         p_norm = ensure_entry_time(p_norm)
         p_norm = normalize_forex_pnl(p_norm)
+
+        # Schema validation: reject look-ahead timestamps + soft-fill the
+        # downstream-required fields (ml_score, hf_conviction_tier, etc.)
+        validated = validate_pick_schema(p_norm)
+        if validated is None:
+            rejected["future_ts"] += 1
+            continue
+        p_norm = validated
 
         if symbol in _DEAD_SYMBOLS:
             rejected["dead_symbol"] += 1
@@ -303,11 +424,11 @@ def sanitize_active_picks(picks: list, source_label: str = "unknown") -> list:
     total_rejected = sum(rejected.values())
     if total_rejected > 0:
         logger.info(
-            "[feed_hygiene] %s: %d valid, %d rejected (no_entry=%d, closed=%d, has_exit=%d, no_symbol=%d, dead_symbol=%d, duplicate=%d, other=%d)",
+            "[feed_hygiene] %s: %d valid, %d rejected (no_entry=%d, closed=%d, has_exit=%d, no_symbol=%d, dead_symbol=%d, duplicate=%d, future_ts=%d, other=%d)",
             source_label, len(valid), total_rejected,
             rejected["no_entry"], rejected["closed"], rejected["has_exit"],
             rejected["no_symbol"], rejected["dead_symbol"], rejected["duplicate"],
-            rejected["other"],
+            rejected["future_ts"], rejected["other"],
         )
 
     return valid
