@@ -23,10 +23,11 @@ The "no fwd_wr" theory was empirically falsified. The actual blockers are calibr
 
 **Option B**: long-horizon source bypass behind env flag `UEPS_LONG_HORIZON_GATE_BYPASS_ENABLED` (default-OFF, 14-day shadow).
 
-When flag is ON AND `pick.source_system == "ueps"` AND `pick.trade_timeframe == "POSITION"`, skip three short-term-calibrated filters:
-1. score-55 non-crypto floor
-2. BLOCKED_SYMBOLS hard-block (mega-caps blocked for short-term feed/redenomination issues — UEPS 3y horizon is not exposed to those)
-3. elite_grade D hard-block (short-term momentum grade)
+When flag is ON AND `pick.source_system == "ueps"` AND `pick.trade_timeframe == "POSITION"`, skip **four** short-term-calibrated filters:
+1. score-55 non-crypto floor (`ACTIVE_DISPLAY_NON_CRYPTO_MIN_RAW_SCORE`)
+2. universal score-40 floor (the `score < 40` early-reject at `quality_gates.py:4577`) — discovered empirically: with only filters 1+2+3 bypassed, only 20/30 UEPS picks passed (META=19, IBM=38, AVGO=37, BMY=34, BA=31, XOM=25, AAPL=21 still failed the universal-40 floor). Adding filter 2 got 29/30 through. The universal-40 floor is also short-term-calibrated; bypassing it is consistent with the plan's intent. **Test 8** in `tests/test_ueps_long_horizon_gate_bypass.py` pins this as intentional.
+3. BLOCKED_SYMBOLS hard-block (mega-caps blocked for short-term feed/redenomination issues — UEPS 3y horizon is not exposed to those)
+4. elite_grade D hard-block (short-term momentum grade)
 
 The gate continues to enforce: trust_score, status (SL_HIT/closed), wf_verdict=FAILING, EXEMPT_FROM_SAFETY_GATES, jpy_cross_buy_kill, healthcare_long_momentum_blacklist, forward_wr_floor, entry_price sanity. Long-horizon picks still must pass real safety checks.
 
@@ -51,9 +52,10 @@ def _ueps_long_horizon_bypass_active(pick) -> bool:
     """Return True if the UEPS long-horizon bypass should skip
     short-term-calibrated rejecters for this pick. Default-OFF.
 
-    Bypasses score-55 floor, BLOCKED_SYMBOLS, and elite_grade D for
-    source_system=ueps + trade_timeframe=POSITION. Other safety gates
-    (trust_score, wf_verdict, status, forward_wr_floor) still apply.
+    Bypasses score-55 floor, universal score-40 floor, BLOCKED_SYMBOLS,
+    and elite_grade D for source_system=ueps + trade_timeframe=POSITION.
+    Other safety gates (trust_score, wf_verdict, status, forward_wr_floor)
+    still apply.
     """
     if os.environ.get("UEPS_LONG_HORIZON_GATE_BYPASS_ENABLED", "0") != "1":
         return False
@@ -64,7 +66,7 @@ def _ueps_long_horizon_bypass_active(pick) -> bool:
     return True
 ```
 
-Then guard each of the three filters with the bypass check.
+Then guard each of the four filters (score-55, universal-40, BLOCKED_SYMBOLS, elite_grade D) with the bypass check.
 
 ## Canary (14-day shadow review)
 
