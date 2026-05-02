@@ -175,7 +175,7 @@ def update_posteriors(picks: list[dict],
         delta_mean = new_mean - prior_mean
         drift_flag = abs(delta_mean) > drift_threshold
 
-        stats = posterior_stats(int(new_alpha - alpha0), new_total)
+        stats = posterior_stats(int(new_alpha - alpha0), new_total, alpha0=alpha0, beta0=beta0)
 
         new_state["strategies"][strat] = {
             "alpha": float(new_alpha),

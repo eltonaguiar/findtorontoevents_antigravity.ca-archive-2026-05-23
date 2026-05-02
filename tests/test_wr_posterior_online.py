@@ -13,8 +13,12 @@ wp = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(wp)
 
 
-def _fake_stats(wins: int, n: int):
-    """Deterministic test stats — avoids importlib of wr_posterior."""
+def _fake_stats(wins: int, n: int, **kwargs):
+    """Deterministic test stats — avoids importlib of wr_posterior.
+
+    Accepts kwargs (alpha0, beta0) so the production callsite that passes
+    those through doesn't break tests.
+    """
     if n <= 0:
         return {"p_wr_above_50": 0.5, "ci_low_95": 0.0, "ci_high_95": 1.0}
     p = wins / n
