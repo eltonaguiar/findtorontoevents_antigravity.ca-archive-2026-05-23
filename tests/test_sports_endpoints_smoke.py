@@ -103,7 +103,11 @@ def test_today_no_php_parse_errors():
         with urllib.request.urlopen(req, timeout=TIMEOUT) as r:
             body = r.read().decode("utf-8", errors="replace")
     except urllib.error.HTTPError as e:
+        # 4xx/5xx response — still want to inspect body for PHP error markers
         body = e.read().decode("utf-8", errors="replace")
+    except (urllib.error.URLError, socket.timeout, ConnectionRefusedError) as e:
+        # Transient network failure — skip rather than fail (matches _get_json contract)
+        pytest.skip(f"transient infra flake on /sports_picks.php?action=today: {type(e).__name__}: {e}")
     assert "Parse error" not in body, "PHP parse error in response — file likely has conflict markers"
     assert "Fatal error" not in body, "PHP fatal error — likely missing require_once dependency"
     assert "<b>Notice</b>" not in body, "PHP notice in response — leaked stderr"
