@@ -1520,6 +1520,31 @@ def _non_crypto_active_raw_score_bypass(pick: Dict[str, Any]) -> bool:
     return True
 
 
+def _ueps_long_horizon_bypass_active(pick: Dict[str, Any]) -> bool:
+    """Per reports/UEPS_GATE_FIX_PLAN_2026_05_01.md (3-AI unanimous Option B).
+
+    Long-horizon (3y+) UEPS value picks are currently rejected by three
+    short-term-calibrated filters that don't apply to the value horizon:
+    raw-score-55 floor, BLOCKED_SYMBOLS data-feed blacklist, elite_grade D
+    short-term momentum grade. When this flag is ON, those three filters
+    are skipped *only* for source_system=ueps + trade_timeframe=POSITION.
+
+    All real-safety gates (trust_score, status, wf_verdict, forward_wr
+    floor, EXEMPT_FROM_SAFETY_GATES, jpy_cross_buy_kill, healthcare_long_
+    momentum_blacklist, entry_price sanity) continue to apply.
+
+    Default-OFF (Wire-Up Rule + 14-day shadow rule). Operator flips ON
+    after monitoring `picks.active` count for non-UEPS leak.
+    """
+    if os.environ.get("UEPS_LONG_HORIZON_GATE_BYPASS_ENABLED", "0") != "1":
+        return False
+    if str(pick.get("source_system", "") or "").lower() != "ueps":
+        return False
+    if str(pick.get("trade_timeframe", "") or "").upper() != "POSITION":
+        return False
+    return True
+
+
 def _float(value: Any) -> float:
     """Safely convert to float."""
     if value is None:
@@ -1675,9 +1700,22 @@ def normalize_exit_reason(pick: Dict[str, Any]) -> str:
                 return "TP_HIT"
             if sl_dist < EPS and sl_dist < tp_dist:
                 return "SL_HIT"
-            # Neither — return the original raw label (WON/LOST/etc.)
-            # instead of defaulting to FORCE_CLOSED
-            return raw if raw not in ("", "UNKNOWN") else "FORCE_CLOSED"
+            # Neither TP nor SL was hit. Distinguish two sub-cases:
+            #   (a) TP/SL were not set (both <= 0) — trust the raw WON/LOST
+            #       label (per PR #606 — FOREX/COMMODITY picks where the
+            #       resolver couldn't compute price-distance because TP/SL
+            #       were missing).
+            #   (b) TP/SL were set but exit_price is far from both — this is
+            #       a force-close (copy-trader leader exit, scanner pruning,
+            #       mark-to-market reconciliation). Per docstring + the
+            #       _far_from_sl_becomes_force_closed / _far_from_tp_becomes_
+            #       force_closed regression tests.
+            #
+            # PR #606 collapsed both cases to "return raw"; this regressed
+            # case (b) and broke the FORCE_CLOSED tests. Fixed 2026-05-02.
+            if tp <= 0 and sl <= 0:
+                return raw if raw not in ("", "UNKNOWN") else "FORCE_CLOSED"
+            return "FORCE_CLOSED"
 
     return canonical
 
@@ -3900,8 +3938,10 @@ def passes_active_gate(pick: Dict[str, Any]) -> bool:
             logger.debug(f"Pick rejected: insane gold entry {entry}")
             return False
 
-    # Block symbols with known data quality issues (redenomination, bad feeds)
-    if symbol.upper() in BLOCKED_SYMBOLS:
+    # Block symbols with known data quality issues (redenomination, bad feeds).
+    # UEPS long-horizon (3y+) value picks bypass this when the env flag is ON;
+    # short-term feed issues don't apply to a 3-year holding period.
+    if symbol.upper() in BLOCKED_SYMBOLS and not _ueps_long_horizon_bypass_active(pick):
         logger.debug(f"Pick rejected: blocked symbol {symbol} (data quality issue)")
         return False
 
@@ -4086,7 +4126,12 @@ def passes_active_gate(pick: Dict[str, Any]) -> bool:
     # remaining pool PF from 1.24 to ~2.0+. Verified via Playwright on live
     # site + confirmed by cursor peer coordination in CHATWITHIT.MD.
     _pick_grade = str(pick.get("elite_grade", "") or "").upper()
-    if _pick_grade in ("D", "F"):
+    # UEPS long-horizon (3y+) value picks bypass elite_grade D when flag ON;
+    # elite_grade is calibrated for short-term momentum, not 3y value picks.
+    # Grade F is still blocked unconditionally.
+    if _pick_grade == "F" or (
+        _pick_grade == "D" and not _ueps_long_horizon_bypass_active(pick)
+    ):
         logger.debug(
             "Pick rejected: elite_grade=%s hard-blocked (%s %s)",
             _pick_grade, symbol, pick.get("strategy", ""),
@@ -4407,10 +4452,13 @@ def passes_active_gate(pick: Dict[str, Any]) -> bool:
         if source_sys not in _NC_SCORE_EXEMPT_SOURCES:
             # Only apply floor for picks that have an explicit pre-penalty score.
             # raw_active_score == 0 means unscored (no score field) — not bad score.
+            # UEPS long-horizon (3y+) value picks bypass the 55 floor when flag ON;
+            # the floor is calibrated for short-term technical scoring.
             if (
                 raw_active_score > 0
                 and raw_active_score < ACTIVE_DISPLAY_NON_CRYPTO_MIN_RAW_SCORE
                 and not _non_crypto_active_raw_score_bypass(pick)
+                and not _ueps_long_horizon_bypass_active(pick)
             ):
                 logger.debug(
                     "Pick rejected: non-crypto raw score below active-display floor"
@@ -4543,6 +4591,10 @@ def passes_active_gate(pick: Dict[str, Any]) -> bool:
     source_sys_fl = str(pick.get("source_system", "") or "").lower()
     if source_sys_fl in _SCORE_FLOOR_EXEMPT_SOURCES:
         return True  # exempt from universal 40 floor (synthetic strategy names collide with kill list)
+    # UEPS long-horizon (3y+) value scoring is calibrated lower than short-term
+    # technical scoring; bypass the universal 40 floor when flag ON.
+    if _ueps_long_horizon_bypass_active(pick):
+        return True
     _raw_floor = ACTIVE_DISPLAY_CRYPTO_MIN_RAW_SCORE if asset_class == "CRYPTO" else 40
 
     # Fix 2 (PR #323, 2026-04-22): Exempt pre-score active candidates from the
