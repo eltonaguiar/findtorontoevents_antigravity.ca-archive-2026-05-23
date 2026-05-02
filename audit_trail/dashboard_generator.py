@@ -6763,6 +6763,29 @@ def _normalize_pick(raw, source_system: str, status: str = "OPEN") -> dict:
     # reverse_engineer). Pure derivation from existing fields — no new
     # data dependencies.
     assign_concept_fields(_pick)
+
+    # Net-of-cost PnL overlay (PR-A, 2026-05-02). Per the hedge-fund-uplift
+    # roadmap (reports/HEDGE_FUND_UPLIFT_ROADMAP_2026_05_02.md) and the
+    # PR #626 backtest empirical finding ("transaction-cost overlay flips
+    # every class except CRYPTO from gross-positive to net-negative at
+    # literature-prior slippage"), this stamps `net_of_cost_pnl_pct`
+    # alongside the existing `pnl_pct` so the audit dashboard can surface
+    # cost-adjusted PF without breaking any consumer of `pnl_pct`.
+    #
+    # Default-OFF behind HF_NET_PF_ENABLED env flag per CLAUDE.md 14-day
+    # shadow rule. When OFF: no behavior change. When ON: net_of_cost_pnl_pct
+    # is added to every normalized pick; downstream PF aggregators can
+    # opt in by reading the new field.
+    if os.environ.get("HF_NET_PF_ENABLED", "0") == "1":
+        try:
+            from audit_trail.transaction_cost_model import apply_costs_to_pick as _apply_costs
+            _pick = _apply_costs(_pick)
+        except Exception:
+            # Cost overlay must never break pick normalization. Swallow
+            # silently and leave the pick unchanged. The flag-OFF default
+            # means this code path is dormant in production unless flipped.
+            pass
+
     return _pick
 
 
