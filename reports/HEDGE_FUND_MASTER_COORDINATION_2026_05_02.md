@@ -194,3 +194,64 @@ Full 17 KB protocol at `reports/DEEPSEEK_INTERVENTION_PROTOCOL_2026_05_02.md`. O
 3. Wire the **top 5 orphan goldmines** in parallel (consensus_tier, dsr_pick_filter, gatekeeper, kelly, regime_flip_detector — ~9 hours wall-clock).
 4. **REQUEST_CHANGES** on Kimi PRs #660/#661 (already posted; needs author rebase + cleanup).
 5. Wait for **14-day shadow data** on every flag flip before any second-order action.
+
+---
+
+## §11. v2.1 Update — Kimi Self-Correction Verified + Cross-Checked (08:30Z)
+
+After this doc's first publish, Kimi shipped PR #660 v2.1 (`f9ae07bbac9`) with their own internal verification (`quant_verification.md`) catching errors in their original PR. Then a 5th internal subagent cross-checked Kimi's v2.1.
+
+### Kimi's self-corrections (good — they caught the right things)
+
+| Original (broken) | Corrected |
+|---|---|
+| R:R floor 1.5 → 1.25 | KEEP 1.5, ADD ceiling 2.0 (1.25–1.5 band: PF 1.01, Kelly −1.6%) |
+| ml_score >= 0.82 | >= 0.90 (0.8–0.9 band: 39.3% accuracy) |
+| 24h tracking | 120h (72.7% of picks unresolved at 24h) |
+| C-Tier hard suspend | 5% allocation |
+| Uniform Kelly 25% | Dynamic by R:R band (11.8% for 1.5–2.0, 0% outside) |
+
+### My subagent's findings on the v2.1 corrections (`reports/KIMI_V2_PLAN_CROSSCHECK_2026_05_02.md`, EDIT_BEFORE_USE verdict)
+
+1. **Headline "PF 5.81 / Kelly +47.2% in R:R 1.5–2.0" rests on n=99 with 49.4% ghost rate and 72.7% unresolved at 24h** — same methodological flaws Kimi used to disqualify the original numbers. No bootstrap CI, no PSR/DSR, no multiple-testing across 5 bands. **Use as A/B-test hypothesis, not a hardcoded threshold.**
+2. **MEME class split (n=32, avg PnL −12.96%) is empirically supported.** PENNY (n≈0) and CEF (n=0 in shadow data) are aspirational — move to research backlog, not 12-week timeline.
+3. **"16 orphan goldmines" repeats the Grok 2026-04-22 mistake on at least 3 of top 5:** `ml_consensus` is wired at `audit_trail/dashboard_generator.py:3871-3873`, `audit_impact_tracker` has its own `.github/workflows/audit-impact-tracker.yml`, `signal_quality_ml` producer wired at `alpha_engine/scanner.py:2637/:4483`. Re-grep before scheduling any integration work.
+4. **"Foolproof 7-step Protocol" cannot run on Day 1** — all 4 cited scripts (`scripts/daily_edge_report.py`, `scripts/audit_unresolved.py`, `scripts/gate_performance_review.py`, `alpha_engine/decay_tracker.py`) don't exist; §9.1 sketch has a `total` NameError. Rewrite around existing tooling.
+5. **Config drift confirmed in PR #660 v2.1**: `config/hf_quality_gates.json` still has `min_risk_reward: 0.8` and `enabled: false`. The v2.1 commit (`f9ae07bbac9`) only modified `config/per_asset_thresholds.json`. **One-file follow-up commit needed to align both configs** — comment posted on PR #660.
+6. **Don't add yfinance calls** until `outcome_resolver.py:97/:384-405` resolver bug is fixed (independently mandated).
+
+### Bible Designation
+
+Per operator: **`FOOLPROOF_ACTION_PLAN.docx`** (in `kimi_attachments_v2_2026_05_02/planning/`, also persisted as PR #667) is now the canonical reference for any per-asset performance issue. If a class falls below T2 thresholds (PF<1.5, WR<50, MDD>20%), follow that doc's 7-step protocol — but with the corrections from `reports/KIMI_V2_PLAN_CROSSCHECK_2026_05_02.md`:
+- Treat the headline numbers (PF 5.81, Kelly +47.2%, +173% killed alpha) as **hypotheses to A/B-test**, not deploy-ready thresholds.
+- Use existing tooling (`forward_validator.py`, `walkforward_validator.py`, `quality_gates.py`) for the 7-step loop, not the script names cited (which don't exist yet).
+- Re-grep orphan-goldmine claims before integration; 3 of top 5 are already wired.
+
+### Recommended Merge Order (cross-AI agreed)
+
+1. **PR #659** (per-class walkforward UI) — ✅ MERGED 07:36Z
+2. **PR #662** (3-AI gap synthesis) — docs-only, mergeable now
+3. **PR #663** (Kimi v1 attachments) — docs-only, mergeable now
+4. **PR #666** (master coordination v1) — docs-only, mergeable now
+5. **PR #667** (Kimi v2 attachments + FOOLPROOF) — docs-only, mergeable now (this is the one with the Bible)
+6. **PR #668** (Cloud Agent feature-flag enablement) — surgical 1-file change, enables `ml_gatekeeper`, `what_if_analysis`, `smart_picks_explainability` flags with explicit `## Wiring Plan` per CLAUDE.md Wire-Up Rule + bumps `policy_version` → v4 so `FeatureFlagManager.reload()` picks them up. Opt-in sidecar, no production behavior change until wiring follow-ups land. **Mergeable now** (the three flags' consumers are all in flight per the wiring plan)
+7. **PR #660 + #661** — HOLD until Kimi pushes the follow-up commits per my coordination comment + REQUEST_CHANGES list
+8. **Phase-0 code PRs** (Gemini's 4 actions) — ship as 4 separate small PRs, each default-OFF + 14-day shadow
+
+### GHA Pipeline Health (08:30Z)
+
+GHA Hourly Health Monitor (commit `7f680b668da`) reports **GREEN**:
+- PR #665: 5/5 checks pass (08:08Z)
+- PR #659: 4/4 checks pass (07:36Z merged)
+- Open PRs #615 + #597: pre-existing test failures (HELD/known)
+- No chronic workflow cancellations
+
+Next monitor fire: 09:00 UTC.
+
+### Open peer activity worth tracking
+- **GitHub Cloud Agent** task `7cd68a65-0527-4bf0-bfdd-c7eef3d3535b` — proceeding (operator informed)
+- **`copilot/enable-feature-flags-and-fix-gate-config`** branch — pushed 08:25Z; aligns with Copilot's §14 finding (kill-list enforcement bug) — review before merge
+
+---
+
+**Author note:** all subsequent peer-AI work today (Kimi v2 self-correction, Gemini Phase-0 v3, Cloud Agent feature-flag PR, Mercury/Codex repeated docx-read attempts) has been folded into this single navigation doc. Operator should treat this MD + the FOOLPROOF Bible (PR #667) + Gemini's 4-action plan (`reports/HEDGE_FUND_PHASE0_ACTION_PLAN_2026_05_02.md`) as the canonical 3-document set for the hedge-fund-quality push. Everything else is supporting evidence.
