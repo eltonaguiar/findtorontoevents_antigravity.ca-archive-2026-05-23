@@ -10377,6 +10377,76 @@ function renderOverview() {
     </tr></thead><tbody>${acRows}</tbody></table>
     </div>
 
+    ${(function() {
+      // B2: Asset-Class \u00D7 Timeframe coverage lane grid
+      const grid = D.performance?.asset_class_timeframe_grid;
+      // Fallback: compute client-side from active picks if payload key absent
+      const gridData = grid || (function() {
+        const active = D.picks?.active || [];
+        const TFS = ['SCALP','INTRADAY','SWING','POSITION'];
+        const ACS = ['CRYPTO','EQUITY','FOREX','COMMODITY','BOND','ETF','FUTURES'];
+        const cells = {}, tots = {}, empties = [];
+        let hasUnk = false;
+        active.forEach(p => {
+          const ac = (p.asset_class||'UNKNOWN').toUpperCase();
+          const tf = (p.trade_timeframe||'').toUpperCase().trim()||'UNKNOWN';
+          if (tf==='UNKNOWN') hasUnk = true;
+          const key = ac+'|'+tf;
+          if (!cells[key]) cells[key]={count:0,pick_ids:[]};
+          cells[key].count++;
+          if (p.id) cells[key].pick_ids.push(p.id);
+        });
+        const tfs = hasUnk ? [...TFS,'UNKNOWN'] : TFS;
+        const obsACs = [...new Set(active.map(p=>(p.asset_class||'UNKNOWN').toUpperCase()))];
+        const allACs = [...ACS, ...obsACs.filter(a=>!ACS.includes(a)&&a!=='UNKNOWN')];
+        allACs.forEach(ac => {
+          tots[ac]=0;
+          tfs.forEach(tf => { tots[ac]+=(cells[ac+'|'+tf]||{count:0}).count; if(!(cells[ac+'|'+tf])) empties.push({asset_class:ac,timeframe:tf}); });
+        });
+        return {classes:allACs, timeframes:tfs, cells, totals_by_class:tots, empty_lanes:empties};
+      })();
+      if (!gridData || !gridData.classes || !gridData.timeframes) return '';
+      const classes = gridData.classes;
+      const tfs = gridData.timeframes;
+      const cells = gridData.cells || {};
+      const tots = gridData.totals_by_class || {};
+      const emptyCount = (gridData.empty_lanes||[]).length;
+      const totalActive = classes.reduce((s,ac)=>s+(tots[ac]||0),0);
+      // Build header row
+      let hdr = '<th style="text-align:left;padding:4px 8px;font-size:11px;color:var(--text-dim)">Asset Class</th>';
+      tfs.forEach(tf => { hdr += '<th class="num" style="font-size:11px;color:var(--text-dim);padding:4px 6px">'+tf+'</th>'; });
+      hdr += '<th class="num" style="font-size:11px;color:var(--text-dim);padding:4px 6px;border-left:1px solid rgba(255,255,255,0.1)">Total</th>';
+      // Build data rows
+      let rows = '';
+      classes.forEach(ac => {
+        const rowTotal = tots[ac] || 0;
+        let tds = '';
+        tfs.forEach(tf => {
+          const key = ac+'|'+tf;
+          const entry = cells[key]||{count:0};
+          const cnt = entry.count||0;
+          if (cnt === 0) {
+            tds += '<td class="num" style="color:#f59e0b;font-size:11px" title="\u26A0 No active picks in '+ac+' \u00D7 '+tf+' lane">\u26A0 0</td>';
+          } else {
+            const tip = cnt + ' active ' + ac + ' ' + tf + ' pick' + (cnt!==1?'s':'');
+            tds += '<td class="num" style="color:var(--green);font-size:12px;font-weight:600" title="'+tip+'">'+
+              '<a href="#" class="drill-link" data-filter-key="f-asset" data-filter-val="'+ac+'" data-tab="active" style="color:var(--green);text-decoration:none" onclick="event.preventDefault();applyFilters({\'f-asset\':\''+ac+'\'});switchTab(\'active\')" title="'+tip+'">'+cnt+'</a></td>';
+          }
+        });
+        const rowClass = rowTotal > 0 ? 'var(--text-bright)' : 'var(--text-dim)';
+        rows += '<tr><td style="padding:3px 8px;font-size:12px;color:'+rowClass+';font-weight:'+(rowTotal>0?'600':'400')+'">'+acBadge(ac)+'</td>'+tds+'<td class="num" style="font-size:12px;font-weight:700;color:'+(rowTotal>0?'var(--cyan)':'var(--text-dim)')+';border-left:1px solid rgba(255,255,255,0.1)">'+rowTotal+'</td></tr>';
+      });
+      return '<div style="cursor:pointer;display:flex;align-items:center;gap:8px;margin:20px 0 8px" onclick="var t=document.getElementById(\'ov-ac-tf-body\');t.style.display=t.style.display===\'none\'?\'block\':\'none\';this.querySelector(\'.ov-arrow\').textContent=t.style.display===\'none\'?\'\u25B6\':\'\u25BC\'">' +
+        '<span class="ov-arrow" style="font-size:12px;color:var(--text-dim)">\u25BC</span>' +
+        '<h2 style="margin:0">Active Pick Coverage Lane Grid</h2>' +
+        '<span style="font-size:11px;color:var(--text-dim);font-weight:400;margin-left:4px">' + totalActive + ' active \u00B7 ' + emptyCount + ' empty lane' + (emptyCount!==1?'s':'') + '</span>' +
+        '</div>' +
+        '<div id="ov-ac-tf-body">' +
+        '<p style="color:var(--text-dim);font-size:12px;margin:0 0 8px">Active pick count per (asset class \u00D7 timeframe) cell. \u26A0 = empty lane \u2014 no active picks in that combination.</p>' +
+        '<div style="overflow-x:auto"><table class="data-table" style="min-width:400px"><thead><tr>' + hdr + '</tr></thead><tbody>' + rows + '</tbody></table></div>' +
+        '</div>';
+    })()}
+
     <div style="cursor:pointer;display:flex;align-items:center;gap:8px;margin:20px 0 8px" onclick="var t=document.getElementById('ov-leaderboard-body');t.style.display=t.style.display==='none'?'block':'none';this.querySelector('.ov-arrow').textContent=t.style.display==='none'?'\u25B6':'\u25BC'">
       <span class="ov-arrow" style="font-size:12px;color:var(--text-dim)">\u25BC</span>
       <h2 style="margin:0">System Leaderboard <span style="font-size:12px;color:var(--text-dim);font-weight:400">-- Composite Ranking (min 5 closed trades)</span></h2>
