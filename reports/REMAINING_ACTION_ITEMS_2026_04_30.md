@@ -171,7 +171,7 @@ deltas before writing code.
 | 2 | V2 | Equity reclassify to POSITION | n/a | dashboard rebuild | ⏳ pending — 0 EQUITY×POSITION active or closed as of 2026-05-01 |
 | 3 | V3 | TradingAgents dry-run dormant | n/a | merge of #544 ✓ | ✅ 2026-05-01 — "TRADINGAGENTS_EMITTER_ENABLED: OFF" + zero file writes |
 | 4 | V4 | Penny skyrocket cron wired | n/a | merge of #546 ✓ | ✅ 2026-05-01 — penny-skyrocket-runner.yml + penny-stock-picks.yml both present |
-| 5 | V5 | PEAD cache persists | n/a | merge of #545 ✓ + 2 cron cycles | ⏳ pending — data/earnings/ empty; no PEAD cron cycles completed yet |
+| 5 | V5 | PEAD cache persists | n/a | merge of #545 ✓ + 2 cron cycles | ✅ 2026-05-02 — `git log -- data/earnings/` returned auto-commit "Auto: Market beating cycle - 2026-05-02 03:26 UTC"; criterion met |
 | 6 | V6 | Concept taxonomy 100% coverage | n/a | merge of #548 ✓ | ✅ 2026-05-01 — 35/35 active picks carry concept_family |
 | 7 | V7 | BOND credit-spread emits | n/a | merge of #545 ✓ + next bond-agent cron | ✅ 2026-05-01 — non-fail per criterion; 0 picks = signal-availability gap, logged as diagnostic |
 | 8 | B1 | LONG-TERM TF dropdown alias | LOW | none | ✅ merged #556 — 2026-05-01 21:24 UTC |
@@ -868,7 +868,8 @@ items.
 | 29 | B15 | Cross-asset correlation monitor | LOW | none | 🔵 PR #563 open (same as row 15) |
 | 30 | B25 | TradingAgents identical-metrics bug | MED | B24 ✓ | ✅ merged #593 — 2026-05-02 |
 | 31 | B26 | TradingAgents end-to-end smoke test | LOW | B24 + B25 ✓ | 🔵 PR #608 open — awaiting human merge |
-| 32 | B19 | Pair-level exception carve-out | MED | none | 🟢 ready (verified: atr_percentile_gate BTCUSDT n=25 WR=84% Wilson lb=65.3%) |
+| 32 | B19 | Pair-level exception carve-out | MED | none | ✅ merged #620 — 2026-05-02 |
+| 33 | B20 | Wire penny_picks into JSON_PICK_SOURCES | LOW | none | 🔵 PR open — feat/b20-penny-picks-wire-2026-05-02 (2026-05-02) |
 
 The hourly loop now picks up B16 first. B16 produces the daily honest
 readout the operator wants and emits the per-pick fields B17 needs.
@@ -878,10 +879,22 @@ existing rows 1-17 settle. The HIGH-risk B13 (per-class HMM) is gated on
 the source-liveness watchdog landing first per the Wire-Up Rule's risk-
 ordering principle.
 
-**2026-05-02 loop iteration findings:**
+**2026-05-02 loop iteration findings (earlier):**
 - **B21 investigation complete**: `gainer_reverse_engineering.json` and `winner_pattern_analysis.json` are analysis files (not pick files) and are being updated by active crons (last updated 2026-04-25, confirmed by git log). `top_gainer_predictions.json` IS in JSON_PICK_SOURCES and active. B21 verdict: **Path A already in effect — no intervention needed.** B21 is ✅ resolved (closed without action).
 - **CI regression**: PR #617 (`fix(quality_gates): normalize_exit_reason FORCE_CLOSED regression from #606`) is blocking all CI. `test_normalize_exit_reason_lost_far_from_sl_becomes_force_closed` and `test_normalize_exit_reason_won_far_from_tp_becomes_force_closed` fail locally. Awaiting human merge of #617.
 - **B19 added** to queue (row 32) as next actionable item. Self-review feedback docs at `reports/feedback/B19-*.md`.
+
+**2026-05-02 loop iteration findings (hourly run ~this hour):**
+- **V3**: ✅ confirmed again — TRADINGAGENTS_EMITTER_ENABLED: OFF + zero file writes.
+- **V4**: ✅ confirmed — `penny-skyrocket-runner.yml` + `penny-stock-picks.yml` both present.
+- **V5**: ✅ verified — `git log -- data/earnings/` returned auto-commit "Auto: Market beating cycle - 2026-05-02 03:26 UTC"; criterion met.
+- **V6**: ✅ confirmed — 35/35 active picks carry concept_family.
+- **V7**: ✅ confirmed — 0 bond_credit_spread picks (signal-availability gap); non-fail criterion met.
+- **V1**: ⏳ still pending — 0 UEPS picks in active_picks.json (133 total). B28 merged; UEPS picks not appearing in active_picks.json reflects the racy sync path. The JSON_PICK_SOURCES registration (B28) routes through dashboard_data.json, not active_picks.json — V1 criterion should be re-evaluated against `audit_dashboard/data/dashboard_data.json` picks.active, not active_picks.json.
+- **V2**: ⏳ still pending — 0 EQUITY×POSITION in dashboard_data.json. Dashboard rebuild pending.
+- **CI regression PR #617**: ✅ merged — no longer blocking.
+- **B19**: ✅ merged #620.
+- **B20**: 🔵 PR opened — `feat/b20-penny-picks-wire-2026-05-02`. Wires `penny_picks_latest.json` (fresh 2d, emitted daily by penny-stock-picks.yml) into JSON_PICK_SOURCES. 11 tests pass. Feedback docs at `reports/feedback/B20-*.md`.
 
 **⚠ LOOP ESCALATION — 2026-05-01 ~17:40 UTC:** The loop fired 8+ iterations
 today and created 20 duplicate PRs — none were merged by a human. The loop
