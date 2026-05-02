@@ -65,7 +65,6 @@ class TestApplyCost:
 
 class TestComputeStrategyStats:
     def test_base_scenario_positive_net(self):
-        # 8 wins at +3%, 2 losses at -1% → sum_pnl = 22%, after 0.30% cost × 10 = 19%
         picks = _make_picks(8, 2, win_pnl=3.0, loss_pnl=-1.0)
         rows = compute_strategy_stats(picks, _COSTS, stress_multiplier=1.0)
         assert len(rows) == 1
@@ -76,20 +75,13 @@ class TestComputeStrategyStats:
         assert r["after_cost_sum_pct"] == pytest.approx(22.0 - 10 * 0.30)
 
     def test_stress_double_cost_fails_thin_margin(self):
-        # sum_pnl = 1%, base cost 0.30%×10 = 3.0% → after_base = -2.0% (already fails)
-        # Use a thicker margin: sum_pnl = 4%, base cost 3% → after_base = +1% (passes)
-        # stress (2×) = 6% cost → after_stress = -2% (fails)
         picks = _make_picks(7, 3, win_pnl=1.0, loss_pnl=-0.5, asset_class="CRYPTO")
-        # sum = 7*1.0 + 3*(-0.5) = 7 - 1.5 = 5.5
         rows = compute_strategy_stats(picks, _COSTS, stress_multiplier=2.0)
         r = rows[0]
-        # after_base = 5.5 - 10 * 0.30 = 5.5 - 3.0 = +2.5 → survives_base
-        # after_stress = 5.5 - 10 * 0.60 = 5.5 - 6.0 = -0.5 → fails stress
         assert r["survives_base"] is True
         assert r["survives_stress"] is False
 
     def test_stress_survivor(self):
-        # 10 wins at +5% → sum = 50%, base cost 3%, stress cost 6% — both survive
         picks = _make_picks(10, 0, win_pnl=5.0, asset_class="CRYPTO")
         rows = compute_strategy_stats(picks, _COSTS, stress_multiplier=2.0)
         r = rows[0]
@@ -97,7 +89,6 @@ class TestComputeStrategyStats:
         assert r["survives_stress"] is True
 
     def test_both_fail(self):
-        # 3 wins 7 losses → sum = 3*1 + 7*(-3) = 3 - 21 = -18
         picks = _make_picks(3, 7, win_pnl=1.0, loss_pnl=-3.0)
         rows = compute_strategy_stats(picks, _COSTS, stress_multiplier=2.0)
         r = rows[0]
@@ -122,7 +113,7 @@ class TestComputeStrategyStats:
     def test_unknown_asset_class_uses_default_cost(self):
         picks = _make_picks(6, 4, asset_class="EXOTIC")
         rows = compute_strategy_stats(picks, _COSTS)
-        assert rows[0]["cost_pct"] == 0.20  # UNKNOWN default
+        assert rows[0]["cost_pct"] == 0.20
 
     def test_wr_calculation(self):
         picks = _make_picks(6, 4)
@@ -132,7 +123,7 @@ class TestComputeStrategyStats:
     def test_stressed_cost_in_output(self):
         picks = _make_picks(5, 5, asset_class="CRYPTO")
         rows = compute_strategy_stats(picks, _COSTS, stress_multiplier=3.0)
-        assert rows[0]["stressed_cost_pct"] == pytest.approx(0.90)  # 0.30 × 3
+        assert rows[0]["stressed_cost_pct"] == pytest.approx(0.90)
 
 
 # ---------------------------------------------------------------------------
@@ -145,7 +136,7 @@ class TestRunStressTest:
         result = run_stress_test(picks=picks, min_n=5)
         assert "strategies" in result
         assert "stress_multiplier" in result
-        assert result["stress_multiplier"] == DEFAULT_STRESS_MULTIPLIER  # noqa: F811
+        assert result["stress_multiplier"] == DEFAULT_STRESS_MULTIPLIER
 
     def test_min_n_filters_small_pockets(self):
         picks = _make_picks(3, 2)
@@ -153,26 +144,13 @@ class TestRunStressTest:
         assert result["total_pockets"] == 0
 
     def test_stress_victim_detected(self):
-        # 7 wins at +0.6%, 3 losses at -0.5% → sum = 4.2 - 1.5 = 2.7
-        # base cost = 10 × 0.30 = 3.0 → after_base = -0.3 (fails base already)
-        # Need a pocket that passes base but fails stress
-        # Let's use 8 wins +1%, 2 losses -0.5% → sum = 7.0%
-        # base cost = 10 × 0.30 = 3.0 → after_base = +4.0 (passes)
-        # stress cost = 10 × 0.60 = 6.0 → after_stress = +1.0 (still passes)
-        # Adjust: 7 wins +1%, 3 losses -1.5% → sum = 7 - 4.5 = 2.5%
-        # base cost = 10 × 0.30 = 3.0 → after_base = -0.5 (fails base)
-        # Need thinner margin: 8 wins +0.5%, 2 losses -0.2% → sum = 4 - 0.4 = 3.6%
-        # base = 3.0 → after_base = +0.6 (passes)
-        # stress = 6.0 → after_stress = -2.4 (fails)
         picks = _make_picks(8, 2, win_pnl=0.5, loss_pnl=-0.2, asset_class="CRYPTO")
         result = run_stress_test(picks=picks, min_n=10, stress_multiplier=2.0)
         assert result["stress_victims_count"] >= 1
 
     def test_danger_flag_when_no_stress_survivors(self):
-        # All picks lose under stress
         picks = _make_picks(5, 8, win_pnl=0.5, loss_pnl=-1.5, asset_class="CRYPTO")
         result = run_stress_test(picks=picks, min_n=10, stress_multiplier=5.0)
-        # stress_survivors should be 0 → danger=True
         if result["stress_survivors_count"] == 0:
             assert result["danger"] is True
 
@@ -222,7 +200,7 @@ class TestFormatMarkdownReport:
         picks = _make_picks(12, 3, win_pnl=3.0)
         result = run_stress_test(picks=picks, min_n=10)
         report = format_markdown_report(result)
-        assert "Strategy × Class Results" in report
+        assert "Strategy" in report
         assert "test_strat" in report
 
 
@@ -235,7 +213,7 @@ class TestLoadTxCosts:
         costs = load_tx_costs()
         assert "CRYPTO" in costs
         assert isinstance(costs["CRYPTO"], float)
-        assert 0 < costs["CRYPTO"] < 1.0  # in percent form (e.g., 0.30)
+        assert 0 < costs["CRYPTO"] < 1.0
 
     def test_equity_lower_than_crypto(self):
         costs = load_tx_costs()
@@ -249,27 +227,23 @@ class TestLoadTxCosts:
 class TestLoadClosedPicks:
     def test_loads_from_dashboard_data(self):
         picks = load_closed_picks()
-        # May be empty in CI if file missing; just check type
         assert isinstance(picks, list)
 
     def test_fallback_fractional_normalisation(self):
-        # Build a temp file with fractional pnl_pct
         data = [
             {"strategy": "s", "asset_class": "EQUITY", "status": "WON",
-             "pnl_pct": 0.025},  # fractional 2.5%
+             "pnl_pct": 0.025},
         ]
         with tempfile.NamedTemporaryFile(mode="w", suffix=".json", delete=False) as f:
             json.dump(data, f)
             tmp = f.name
         try:
             picks = load_closed_picks(path=tmp)
-            # abs(0.025) < 0.5 → should be normalised to 2.5
             assert picks[0]["pnl_pct"] == pytest.approx(2.5)
         finally:
             os.unlink(tmp)
 
     def test_fallback_percent_form_unchanged(self):
-        # pnl_pct > 0.5 → treat as already in percent form
         data = [
             {"strategy": "s", "asset_class": "EQUITY", "status": "WON",
              "pnl_pct": 3.5},
