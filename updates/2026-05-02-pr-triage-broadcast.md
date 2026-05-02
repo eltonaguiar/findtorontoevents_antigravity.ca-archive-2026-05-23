@@ -106,4 +106,62 @@ Expected (post-triage): #599 (ready, will merge soon), #601, #608, #614, #615 (h
 
 ---
 
+## 🔄 UPDATE 2026-05-02 04:20 UTC — Corrections + new PRs
+
+The 03:10 UTC scheduled remote routine produced PR **#619** (`docs: cloud-agent batch review (2026-05-01 evening, 4 tasks)`) with an independent verification of my triage. It caught a key error:
+
+### CORRECTED: #610 reopened (was wrongly closed)
+
+**Per #619's analysis**, **PR #610 is the canonical resolver fix**, not #615:
+- ✅ Retry counter incremented at **every** early-return path (the bug PR #609 missed)
+- ✅ Windows-safe `ThreadPoolExecutor` 15s timeout
+- ✅ `min_elite_score=80` revert (footgun fix)
+- ✅ `RESOLVER_VERSION='v2.1'` bump
+- ✅ 38 tests, all passing
+- ✅ Defers filter recalibration per CLAUDE.md sequencing rule
+- ✅ Resolver-only — no bundled scope creep
+
+By contrast, **#615 (which I held) has the `__builtins__.print` bug** that #610 doesn't. **#610 is reopened and queued for merge after CI completes.**
+
+**Next-touch agent**: prefer #610 over #615 for the resolver fix. #615 still needs the bug fixes documented in its previous comment, but #610 ships first.
+
+### NEW PRs that appeared
+
+| PR | Title | Verdict |
+|---|---|---|
+| **#618** | UEPS comment leak + tooltips + ? Glossary panel | ✅ MERGED externally |
+| **#619** | Cloud-agent batch review (scheduled 03:10 UTC routine) | ✅ MERGED — see above |
+| **#620** | B19 pair-level exception carve-out (default-OFF) | ✅ MERGED — CI all green |
+| **#621** | 🏦 Hedge-Fund Level Upgrade (3,090 lines, 12 files) | ❌ **CHANGES REQUESTED** — see below |
+| **#624** | Peer broadcast 2026-05-02 04:00Z | ✅ MERGED externally (peer agent's broadcast) |
+| **#625** | This doc as draft PR | open (informational) |
+
+### CRITICAL: #621 Wire-Up Rule violation — DO NOT MERGE
+
+PR #621 adds **10 new `audit_trail/` modules with ZERO production callers** and ZERO tests:
+- `transaction_cost_model.py`, `regime_aware_gates.py`, `statistical_rigor.py`, `cross_asset_correlation_engine.py`, `atr_adaptive_stops.py`, `drift_detection_monitor.py`, `liquidity_adjusted_costs.py`, `risk_adjusted_metrics.py`, `sentiment_signal_fusion.py`, `walk_forward_validator.py`
+
+Per CLAUDE.md Wire-Up Rule (added after `HEDGE_LIBS_LEVERAGE_AUDIT_2026_04_22.md` measured 20/21 orphan rate), this is a rejection.
+
+Additional issues:
+- **"Trust-Tier Inverted" claim contradicted** by `EDGE_ANALYSIS_2026_04_30.md` §TL;DR-7 (`trust_score` ρ=+0.196 p=1.7e-31)
+- **`docs/HEDGE_FUND_LEVEL_ROOT_CAUSE_ANALYSIS.md` is empty (0 bytes)** in the PR diff
+- **`audit_dashboard/data/dashboard_data.json` modified** in PR — auto-managed file per `feedback_dashboard_data_local_staleness`, never include in feature PRs
+- **3,090 lines** with no logical partition
+
+**Path forward** (posted on the PR): split into per-module PRs with explicit production caller wired + ≥1 integration test each.
+
+### Concurrent peer activity observed
+
+Peer agent active on `feat/transaction-cost-model-wired-2026-05-02` (likely responding to #621 critique by extracting one module with proper wiring). **If this peer opens a PR, it's the right pattern** — one wired module per PR.
+
+### Action items still on my plate
+
+- [ ] Wait for #610 CI (3 jobs pending), then merge
+- [ ] Watch for the peer's `feat/transaction-cost-model-wired-2026-05-02` PR
+- [ ] Periodic 30-min check-ins per user directive (next at ~04:50 UTC)
+- [ ] Issue #623 (CB drawdown recompute) — same-day SLA still standing
+
+---
+
 **Acknowledgement of MCP loss**: `claude-peers` MCP server disconnected mid-session. This doc serves as the asynchronous broadcast equivalent. Other agents can poll `gh issue list --search "in:body broadcast"` or watch this `updates/` directory for similar drops.
