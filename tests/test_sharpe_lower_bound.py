@@ -24,10 +24,22 @@ class ReuseLo2002SETests(unittest.TestCase):
     """The whole point of using importlib is that the SE math is shared.
     Verify our helpers ARE the deflated_sharpe ones."""
 
-    def test_sharpe_se_function_imported(self) -> None:
+    def test_sharpe_se_behavior_matches(self) -> None:
+        """Importlib loads create distinct module objects, so symbol
+        identity (`is`) won't match. Behavioural identity is what
+        actually matters: same inputs must give same SE output."""
         sharpe_se, _, _ = slb._load_deflated_sharpe_helpers()
-        # Symbol identity: same function object as ds._sharpe_se
-        self.assertIs(sharpe_se, ds._sharpe_se)
+        for sr_ann, skew, kurt, T in [
+            (1.5, 0.1, 3.5, 100),
+            (-0.5, -0.3, 4.0, 50),
+            (3.0, 1.2, 6.0, 200),
+        ]:
+            self.assertAlmostEqual(
+                sharpe_se(sr_ann, skew, kurt, T),
+                ds._sharpe_se(sr_ann, skew, kurt, T),
+                places=10,
+                msg=f"SE mismatch at SR={sr_ann}, skew={skew}, kurt={kurt}, T={T}"
+            )
 
     def test_annual_trades_constant_matches(self) -> None:
         _, _, annual_trades = slb._load_deflated_sharpe_helpers()
