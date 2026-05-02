@@ -377,11 +377,18 @@ def _fetch_yfinance_ohlc_window(symbol: str,
         log.debug("yfinance history failed for %s: %s", symbol, e)
         return []
     finally:
-        # Success path can wait for clean shutdown; timeout/error paths already
-        # returned after non-blocking shutdown above.
-        if _pool is not None and future is not None and future.done():
+        # Success path: clean blocking shutdown. Not-done path (BaseException
+        # like KeyboardInterrupt / SystemExit propagating through future.result)
+        # gets a non-blocking shutdown so the worker thread doesn't outlive the
+        # interpreter holding the yfinance HTTP socket.
+        if _pool is not None:
             try:
-                _pool.shutdown(wait=True)
+                if future is not None and future.done():
+                    _pool.shutdown(wait=True)
+                else:
+                    if future is not None:
+                        future.cancel()
+                    _pool.shutdown(wait=False, cancel_futures=True)
             except Exception:
                 pass
 

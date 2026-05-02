@@ -18,8 +18,11 @@ def compute_profit_factor(
         gross_losses: Sum of absolute negative PnL values.
         threshold: Minimum |PnL| to count toward wins/losses.  Trades with
             |pnl| <= threshold are treated as flat (ignored).  Default 0.0
-            preserves legacy behavior; use 0.01 to match the dashboard's
-            FLAT_PNL_THRESHOLD.
+            preserves legacy behavior.  IMPORTANT — units must match callers'
+            pnl scale: dashboard JS passes raw decimal pnl (use 0.01 = 1bp
+            to match its FLAT_PNL_THRESHOLD); `prediction_quality_tracker`
+            pre-scales pnl by 100 (use 1.0 = 1%).  Always pass `threshold`
+            in the same scale as `gross_wins`/`gross_losses`.
 
     Returns:
         float('inf') if there are real wins above threshold and no real losses.

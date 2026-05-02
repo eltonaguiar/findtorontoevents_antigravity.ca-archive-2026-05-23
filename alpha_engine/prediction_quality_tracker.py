@@ -313,6 +313,11 @@ def compute_profit_factor(closed, hours=None):
             p for p in closed
             if _parse_date(p.get("exit_date")) and _parse_date(p.get("exit_date")) >= cutoff
         ]
+    # NOTE: pnl_pct is pre-scaled to % units here (multiplied by 100), so any
+    # threshold passed to the canonical helper must also be in % units (e.g.
+    # 1.0 = 1% = 100bp, NOT 0.01). The dashboard JS uses raw decimal pnl with
+    # 0.01 = 1bp — different unit scale, same helper. Keeping threshold=0.0
+    # here preserves legacy semantics; promote to a per-class float later.
     gross_wins = sum((p.get("pnl_pct") or 0) * 100 for p in picks if (p.get("pnl_pct") or 0) > 0)
     gross_losses = abs(sum((p.get("pnl_pct") or 0) * 100 for p in picks if (p.get("pnl_pct") or 0) < 0))
 
