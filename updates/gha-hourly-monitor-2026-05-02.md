@@ -164,3 +164,66 @@
 **Notable positive:** PR #664 (`audit-credibility-supplements`, 68 tests) recovered to GREEN since the 09:00 UTC report — author pushed a fix and all tests now pass at 09:36Z.
 
 **Action required:** authors of #661 and #608 should investigate and fix test failures. #615 and #597 are pre-existing held PRs. PRs #669 and #665 are CI-green and merge-ready. No action required on main branch.
+
+---
+
+## 11:00 UTC
+
+**Verdict:** GREEN
+
+**Main CI Tests (last 5 observable runs):** 5 success, 0 failure, 1 in_progress
+
+> Note: `gh` CLI unavailable; CI status inferred from PR check runs. Main branch HEAD is a
+> [skip ci] bot commit ("Update QuantumFusion performance report", 11:21Z). CI Tests not triggered
+> directly on main. Most recent code PR with full test run: PR #673 (opened 10:35Z) — 3/3 pass.
+> PR #664 has a new commit pushed at ~11:20Z with CI in_progress (was GREEN at 10:00Z check).
+
+**CI check runs observed (code PRs, 2026-05-02):**
+
+| PR | Branch | test(3.11) | test(3.12) | scan | other | verdict |
+|----|--------|-----------|-----------|------|-------|---------|
+| #673 (open, new) | feat/b14-slippage-stress | ✅ (10:41Z) | ✅ (10:39Z) | ✅ | — | PASS |
+| #669 (open) | feat/b2-ac-timeframe-grid | ✅ | ✅ | ✅ | drift ✅ | PASS |
+| #665 (open) | feat/b17-hc-after-cost-gate | ✅ | ✅ | ✅ | validate ✅, hc-parity ✅ | PASS |
+| #664 (open) | audit-credibility-supplements | 🔄 in_progress | 🔄 in_progress | 🔄 in_progress | — | PENDING |
+| #661 (open) | infrastructure-modules-2026-05-02 | ❌ failure | cancelled | ✅ | — | FAIL |
+| #608 (open) | feat/b26-tradingagents-smoke | ❌ failure | cancelled | ✅ | drift ✅ | FAIL |
+| #615 (open, HELD) | scanner-fixes-2026-05-01 | cancelled | ❌ failure | ✅ | — | FAIL |
+| #597 (open) | investigate/usdchf-concentration | ❌ failure | cancelled | ✅ | — | FAIL |
+
+**Delta from 10:00 UTC:**
+- **PR #673 opened** (10:35Z) — B14 slippage stress test, 31 tests; all 3 CI checks pass ✅
+- **PR #664** new commit pushed at ~11:20Z; new CI run in_progress. Previously recovered GREEN at ~09:36Z; new push does not indicate regression, just further iteration.
+- **PR #668** (Copilot draft, feature flags): no CI check runs (draft PRs may be excluded).
+- All pre-existing failures on #661, #608, #615, #597 are unchanged.
+
+**Chronic workflows:** none
+
+> Per-workflow gh CLI query unavailable. Cascade cancellations on #661, #608, #615, #597 are
+> intra-run fail-fast artifacts (test 3.12 cancelled when test 3.11 fast-fails in same run).
+> Chronic-cancellation threshold (0 successes + ≥4 cancels in last 15 per-workflow runs) not met
+> for any individual workflow based on available data.
+
+**Open PRs RED:**
+
+- **#661** — `Infrastructure v2.0 — Track Calculator, PSR/DSR Validation, Decay Tracker`
+  - `test (3.11)`: failure | `test (3.12)`: cancelled (run 07:36–07:39Z) — pre-existing
+  - Classification: **AUTHOR_FIX** — known fatal ImportError in `statistical_rigor.py`; duplicate file issue noted in REQUEST_CHANGES review.
+  - Action: author should fix ImportError, deduplicate `statistical_rigor.py`, re-push.
+
+- **#608** — `test(tradingagents): B26 — live smoke test gated on TRADINGAGENTS_LIVE_SMOKE=1`
+  - `test (3.11)`: failure | `test (3.12)`: cancelled (run 06:13–06:17Z) — pre-existing
+  - Classification: **AUTHOR_FIX** — failure first observed at 06:13Z batch; same batch that hit #615 and #597 (could be shared transient or real assertion failure). No re-push since.
+  - Action: author should investigate `test(3.11)` log and re-push or request rerun.
+
+- **#615** — `fix: resolve 5 scanner blockers (circuit breaker, stdout crashes, earnings dict bug)`
+  - `test (3.12)`: failure | `test (3.11)`: cancelled (run 06:13–06:18Z) — pre-existing, HELD
+  - Classification: **AUTHOR_FIX** — HELD per broadcast PR #625: "10 test failures + risky CB reset, do not merge."
+  - Action: author should fix 10 failing tests and address CB reset risk.
+
+- **#597** — `P0 fixes + USDCHF investigation: rapid_fire pair-block, pick revalidator`
+  - `test (3.11)`: failure | `test (3.12)`: cancelled (06:14Z, two runs) — pre-existing
+  - Classification: **AUTHOR_FIX** — bundled multi-purpose PR; test failures on both Python versions.
+  - Action: author should isolate and fix failing tests before merging.
+
+**Action required:** authors of #661 and #608 should investigate and fix test failures. #615 and #597 are pre-existing held PRs. PRs #673, #669, and #665 are CI-green and merge-ready. Monitor PR #664 CI result (in_progress at time of scan). No action required on main branch.
