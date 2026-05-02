@@ -347,7 +347,12 @@ def bt_transaction_cost(picks: list[dict]) -> dict:
 def write_findings(persona_id: str, title: str, body: str):
     out = RESEARCH_OUT / persona_id / "findings.md"
     out.parent.mkdir(parents=True, exist_ok=True)
-    out.write_text(f"# {title}\n\n_Generated: {NOW.isoformat()}_\n\n{body}\n")
+    # encoding="utf-8" required: docstrings contain Unicode arrows (→) etc.
+    # which crash on Windows cp1252 default. Linux CI was unaffected.
+    out.write_text(
+        f"# {title}\n\n_Generated: {NOW.isoformat()}_\n\n{body}\n",
+        encoding="utf-8",
+    )
     return out
 
 
@@ -389,7 +394,7 @@ def main():
         "transaction_cost": bt8,
     }
     out_json = REPORTS / "strategy_research_data_2026_05_02.json"
-    out_json.write_text(json.dumps(summary, indent=2, default=str))
+    out_json.write_text(json.dumps(summary, indent=2, default=str), encoding="utf-8")
     print(f"[write] {out_json}")
     return summary
 
