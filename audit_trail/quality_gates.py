@@ -27,6 +27,16 @@ import sys
 from typing import Dict, Any, List, Optional, Set, Tuple
 from datetime import datetime, timezone
 
+# Pair-level exception carve-out registry (B19)
+try:
+    from alpha_engine.pair_exceptions import should_pair_exception_pass
+    _PAIR_EXCEPTIONS_AVAILABLE = True
+except ImportError:
+    _PAIR_EXCEPTIONS_AVAILABLE = False
+
+    def should_pair_exception_pass(_pick: "Dict[str, Any]") -> bool:  # type: ignore[misc]
+        return False
+
 # Mutation filter — enforce symbol-lock and direction-filter constraints
 # for CANDIDATE strategies derived from banned parents
 try:
@@ -4357,7 +4367,22 @@ def passes_active_gate(pick: Dict[str, Any]) -> bool:
     # justify unblocking. ETF also removed from BLOCKED_ASSET_CLASSES (was -60).
     # Quality filtering now relies on normal score penalties + soft gates instead.
 
-    # Hard-block toxic asset├ùstrategy / asset├ùsource combinations (penalties alone are not enough)
+    # ── Pair-level exception carve-out (B19, 2026-05-02) ──
+    # When PAIR_EXCEPTION_CARVE_OUT_ENABLED=1, a registry of proven (strategy,
+    # symbol, direction) triples with verified pair-level edge (Wilson 95%
+    # lb ≥ 60%, n ≥ 20) can bypass the asset×strategy and asset×source blocks
+    # below. Catastrophic blocks above (BANNED trust, BLOCKED_SYMBOLS,
+    # is_strategy_blocked, SCALP-mode) are NOT bypassed.
+    _pair_exc_active = _PAIR_EXCEPTIONS_AVAILABLE and should_pair_exception_pass(pick)
+    if _pair_exc_active:
+        pick["exception_carve_out"] = True
+        logger.debug(
+            "Pair exception carve-out granted (active gate) for %s %s %s",
+            pick.get("strategy"), symbol, pick.get("direction"),
+        )
+        return True
+
+    # Hard-block toxic asset×strategy / asset×source combinations (penalties alone are not enough)
     if (asset_class, strategy) in BLOCKED_ASSET_STRATEGY_PAIRS:
         logger.debug("Pick rejected: blocked asset class + strategy")
         return False
@@ -4740,6 +4765,20 @@ def passes_smart_gate(pick: Dict[str, Any]) -> bool:
     # Panic health: 24% WR — not Smart Pick material
     if health == "panic":
         return False
+
+    # ── Pair-level exception carve-out (B19, 2026-05-02) ──
+    # A registry entry with Wilson 95% lb ≥ 60% on n ≥ 20 pair-specific
+    # closed picks bypasses the R:R floor and score/WR floors below.
+    # Does NOT bypass: SCALP-mode, panic-health, trust-tier blocks,
+    # or catastrophic blocks enforced by passes_active_gate above.
+    # Default-OFF (PAIR_EXCEPTION_CARVE_OUT_ENABLED=1 to enable).
+    if _PAIR_EXCEPTIONS_AVAILABLE and should_pair_exception_pass(pick):
+        pick["exception_carve_out"] = True
+        logger.debug(
+            "Pair exception carve-out granted (smart gate) for %s %s %s",
+            pick.get("strategy"), pick.get("symbol"), pick.get("direction"),
+        )
+        return True
 
     rr = _trade_rr(pick)
     if rr < SMART_PICKS_MIN_RR:
