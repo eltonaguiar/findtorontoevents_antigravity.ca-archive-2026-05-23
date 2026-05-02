@@ -8982,8 +8982,14 @@ def _build_strategy_breakdown(strat_dict):
                     row["_stat_rigor_block"] = _audit_metrics_block(
                         _series, n_resamples=200, seed=42
                     )
-                except Exception:
-                    pass  # never let a metrics computation break the dashboard
+                except Exception as _e:
+                    # Never let a metrics computation break the dashboard, but
+                    # surface the failure — silent except: pass made bugs
+                    # invisible (DeepSeek + Grok external review, 2026-05-02).
+                    log.warning(
+                        "stat_rigor_block computation failed for strategy=%s n=%d: %s",
+                        strat_name, len(_series_pct), _e,
+                    )
         result.append(row)
     result.sort(key=lambda x: x["resolved"], reverse=True)
     return result
