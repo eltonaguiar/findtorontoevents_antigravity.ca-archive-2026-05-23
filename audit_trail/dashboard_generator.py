@@ -89,6 +89,18 @@ except ImportError:
     def _hf_compute_metrics(*args, **kwargs):
         return {}
 
+# Phase 2 of the Hedge-Fund-Uplift Roadmap (PR-B): per-strategy
+# audit_metrics_block stamping. Default-OFF behind STAT_RIGOR_ENABLED env
+# flag (14-day shadow per CLAUDE.md gate-change rule). Cherry-picked from
+# alpha_engine.statistical_rigor (PR #626 foundation + PR #633 DSR add-on).
+try:
+    from alpha_engine.statistical_rigor import audit_metrics_block as _audit_metrics_block
+    _STAT_RIGOR_AVAILABLE = True
+except ImportError:
+    _STAT_RIGOR_AVAILABLE = False
+    def _audit_metrics_block(*args, **kwargs):
+        return {}
+
 # Direction conflict resolver — filters self-hedging LONG+SHORT pairs
 try:
     from audit_trail.direction_conflict_resolver import filter_direction_conflicts
@@ -8527,6 +8539,11 @@ def collect_system_stats(active, closed, all_closed=None):
                 "short_flat": 0,
                 "symbols": {},
                 "last_ts": "",
+                # Per-strategy realized-pnl series (percent units, capped at
+                # ±500% by MAX_PNL above). Feeds the optional
+                # STAT_RIGOR_ENABLED audit_metrics_block stamping in
+                # _build_strategy_breakdown.
+                "pnl_series": [],
             }
         strat = sys_strategies[sys_name][strat_name]
         if ts:
@@ -8621,6 +8638,7 @@ def collect_system_stats(active, closed, all_closed=None):
         s["total_pnl"] += pnl
         s["pnl_series"].append(pnl)
         strat["total_pnl"] += pnl
+        strat["pnl_series"].append(pnl)
         symbol = pick.get("symbol", "")
         if symbol not in strat["symbols"]:
             strat["symbols"][symbol] = {"wins": 0, "losses": 0, "flat": 0, "pnl": 0.0}
@@ -8885,7 +8903,17 @@ def collect_system_stats(active, closed, all_closed=None):
 
 
 def _build_strategy_breakdown(strat_dict):
-    """Build per-strategy stats list from raw strategy dict."""
+    """Build per-strategy stats list from raw strategy dict.
+
+    Optional STAT_RIGOR_ENABLED=1 stamps a `_stat_rigor_block` field per
+    strategy with bootstrap-CI'd PF / WR / Sharpe + PSR-vs-zero (see
+    alpha_engine.statistical_rigor.audit_metrics_block). Default-OFF;
+    intended for a 14-day shadow before promotion to a default-on field.
+    """
+    _stat_rigor_on = (
+        _STAT_RIGOR_AVAILABLE
+        and os.environ.get("STAT_RIGOR_ENABLED", "0") == "1"
+    )
     result = []
     for strat_name, sd in sorted(strat_dict.items()):
         resolved = sd["wins"] + sd["losses"] + sd["flat"]
@@ -8922,27 +8950,41 @@ def _build_strategy_breakdown(strat_dict):
                     "pnl": round(sym_stats["pnl"], 2),
                 }
             )
-        result.append(
-            {
-                "name": strat_name,
-                "active": sd["active"],
-                "resolved": resolved,
-                "wins": sd["wins"],
-                "losses": sd["losses"],
-                "flat": sd["flat"],
-                "win_rate": wr,
-                "avg_pnl": avg_pnl,
-                "total_pnl": round(sd["total_pnl"], 2),
-                "long_wins": sd["long_wins"],
-                "long_losses": sd["long_losses"],
-                "long_wr": long_wr,
-                "short_wins": sd["short_wins"],
-                "short_losses": sd["short_losses"],
-                "short_wr": short_wr,
-                "last_signal_at": sd["last_ts"],
-                "top_symbols": top_syms,
-            }
-        )
+        row = {
+            "name": strat_name,
+            "active": sd["active"],
+            "resolved": resolved,
+            "wins": sd["wins"],
+            "losses": sd["losses"],
+            "flat": sd["flat"],
+            "win_rate": wr,
+            "avg_pnl": avg_pnl,
+            "total_pnl": round(sd["total_pnl"], 2),
+            "long_wins": sd["long_wins"],
+            "long_losses": sd["long_losses"],
+            "long_wr": long_wr,
+            "short_wins": sd["short_wins"],
+            "short_losses": sd["short_losses"],
+            "short_wr": short_wr,
+            "last_signal_at": sd["last_ts"],
+            "top_symbols": top_syms,
+        }
+        # Phase 2 wire-in: STAT_RIGOR_ENABLED=1 stamps bootstrap-CI'd
+        # PF / WR / Sharpe + PSR-vs-zero per strategy. Default-OFF
+        # (14-day shadow). Skipped for n<4 (audit_metrics_block degenerates).
+        # pnl_pct is percent-typed; convert to fractional (÷100) before passing
+        # in. n_resamples=200 keeps dashboard generation under perf budget.
+        if _stat_rigor_on:
+            _series_pct = sd.get("pnl_series") or []
+            if len(_series_pct) >= 4:
+                try:
+                    _series = [float(p) / 100.0 for p in _series_pct]
+                    row["_stat_rigor_block"] = _audit_metrics_block(
+                        _series, n_resamples=200, seed=42
+                    )
+                except Exception:
+                    pass  # never let a metrics computation break the dashboard
+        result.append(row)
     result.sort(key=lambda x: x["resolved"], reverse=True)
     return result
 
