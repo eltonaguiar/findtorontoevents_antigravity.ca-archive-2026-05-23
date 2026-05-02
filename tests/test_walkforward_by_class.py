@@ -1,0 +1,79 @@
+"""Tests for the 2026-05-02 walk_forward_by_class helper.
+
+Covers per-asset-class slicing of the dashboard payload and propagation of
+walk_forward_validate's metrics keys for each class with sufficient trades.
+"""
+import unittest
+
+from alpha_engine.walkforward_validator import walk_forward_by_class
+
+
+def _payload(closed):
+    return {"picks": {"recent_closed": closed}}
+
+
+def _trade(asset_class: str, pnl: float, ts: str = "2026-04-01T00:00:00Z"):
+    return {
+        "asset_class": asset_class,
+        "pnl_pct": pnl,
+        "timestamp": ts,
+        "strategy": "s1",
+        "_outcome": "WIN" if pnl > 0 else "LOSS",
+    }
+
+
+class WalkForwardByClassTests(unittest.TestCase):
+    def test_empty_payload(self):
+        self.assertEqual(walk_forward_by_class({}), {})
+        self.assertEqual(walk_forward_by_class({"picks": {}}), {})
+
+    def test_below_min_trades_skipped(self):
+        # 5 trades total < default min_trades=30 → empty result
+        closed = [_trade("CRYPTO", 1.0) for _ in range(5)]
+        self.assertEqual(walk_forward_by_class(_payload(closed)), {})
+
+    def test_flat_outcomes_excluded(self):
+        closed = []
+        for i in range(40):
+            closed.append({
+                "asset_class": "CRYPTO",
+                "pnl_pct": 0.0,
+                "timestamp": "2026-04-01",
+                "_outcome": "FLAT",
+            })
+        self.assertEqual(walk_forward_by_class(_payload(closed)), {})
+
+    def test_class_slicing(self):
+        # 35 CRYPTO + 35 EQUITY trades, alternating wins/losses
+        closed = []
+        for i in range(35):
+            closed.append(_trade("CRYPTO", 1.0 if i % 2 == 0 else -1.0))
+        for i in range(35):
+            closed.append(_trade("EQUITY", 0.5 if i % 3 == 0 else -0.5))
+        # FOREX has only 5 trades — should be filtered out
+        for i in range(5):
+            closed.append(_trade("FOREX", 0.1))
+
+        result = walk_forward_by_class(_payload(closed), min_trades=30)
+        self.assertIn("CRYPTO", result)
+        self.assertIn("EQUITY", result)
+        self.assertNotIn("FOREX", result)
+
+    def test_returns_walk_forward_metrics(self):
+        # 50 trades to ensure folds form
+        closed = [_trade("CRYPTO", 1.0 if i % 2 == 0 else -0.5) for i in range(50)]
+        result = walk_forward_by_class(_payload(closed), min_trades=30)
+        self.assertIn("CRYPTO", result)
+        crypto = result["CRYPTO"]
+        # Keys produced by walk_forward_validate
+        for key in ("folds", "oos_wr", "oos_sharpe", "decay"):
+            self.assertIn(key, crypto)
+
+    def test_default_class_when_missing(self):
+        closed = [{"pnl_pct": 1.0, "timestamp": "2026-04-01"} for _ in range(35)]
+        result = walk_forward_by_class(_payload(closed), min_trades=30)
+        self.assertIn("CRYPTO", result)
+
+
+if __name__ == "__main__":
+    unittest.main()
