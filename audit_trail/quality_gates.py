@@ -3894,15 +3894,19 @@ def passes_active_gate(pick: Dict[str, Any]) -> bool:
     # called from passes_smart_gate, NOT from passes_active_gate. So a pick
     # could fail smart-gate but still appear in active.
     #
-    # Fix: re-check the ban here at the active-gate boundary.
-    try:
-        from alpha_engine.hedge_fund_quality_gate import CRYPTO_BANNED_SYMBOLS
-        if symbol.upper() in CRYPTO_BANNED_SYMBOLS:
-            logger.debug(f"Pick rejected: symbol in CRYPTO_BANNED_SYMBOLS ({symbol})")
-            return False
-    except ImportError:
-        # Module not importable in this environment (test, alt build) — skip.
-        pass
+    # Gated on the same HF_QUALITY_GATE_ENABLED flag as the upstream gate so
+    # operators get a single rollback switch (default-on, set "0" to bypass).
+    if os.environ.get("HF_QUALITY_GATE_ENABLED", "1") != "0":
+        try:
+            from alpha_engine.hedge_fund_quality_gate import CRYPTO_BANNED_SYMBOLS
+            if symbol.upper() in CRYPTO_BANNED_SYMBOLS:
+                _reason = f"banned_symbol: {symbol.upper()} (active-gate defense-in-depth)"
+                pick["_hf_quality_gate_pass"] = False
+                pick["_hf_quality_gate_reason"] = _reason
+                logger.debug(f"Pick rejected: {_reason}")
+                return False
+        except ImportError:
+            pass
 
     # ── Phase 2-A CRYPTO SHORT regime-gate / kill-switch (default-OFF) ──
     # Panel finding (7/8, 2026-04-29): CRYPTO SHORT n=448 PF 1.000 (break-even).
