@@ -825,6 +825,86 @@ a:hover { text-decoration: underline; }
   </div>
 </div>
 
+<!-- WALK-FORWARD BY ASSET CLASS — surfaces the by_class block written by
+     alpha_engine/walkforward_validator.walk_forward_by_class() (added in PR #654).
+     Renders one row per asset class with OOS metrics. Color-coded by oos_sharpe.
+     Renders "no data" gracefully if window.DASHBOARD_DATA.walkforward.by_class
+     is missing or empty (e.g., before the first per-class walk-forward run).
+     Source key: walkforward.by_class (top-level payload, NOT gated by kill-list). -->
+<div id="walkforward-by-class-card" style="max-width:1180px;margin:8px auto 12px;padding:14px 20px;background:linear-gradient(135deg,rgba(99,102,241,0.10),rgba(168,85,247,0.06));border:1px solid rgba(139,92,246,0.4);border-radius:12px;color:#e0e7ff">
+  <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:8px">
+    <span style="font-size:1.05em;font-weight:700;color:#a78bfa;letter-spacing:0.4px">&#x1F4CA; Per-asset-class walk-forward (OOS)</span>
+    <span style="color:#cbd5e1;font-size:0.88em">Out-of-sample metrics from <code style="color:#a5b4fc">walk_forward_by_class()</code> &mdash; Sharpe colored: green &gt; 0.5, yellow 0&ndash;0.5, red &lt; 0.</span>
+    <span id="walkforward-by-class-meta" style="margin-left:auto;font-size:0.78em;color:#94a3b8"></span>
+  </div>
+  <div id="walkforward-by-class-body" style="overflow-x:auto">
+    <div style="font-size:0.85em;color:#94a3b8;font-style:italic">Loading&hellip;</div>
+  </div>
+</div>
+<script>
+(function renderWalkforwardByClass(){
+  function pickColor(sharpe){
+    if (sharpe === null || sharpe === undefined || isNaN(sharpe)) return '#94a3b8';
+    if (sharpe > 0.5) return '#22c55e';
+    if (sharpe >= 0)  return '#f59e0b';
+    return '#ef4444';
+  }
+  function fmt(v, digits){
+    if (v === null || v === undefined || isNaN(v)) return '&mdash;';
+    return Number(v).toFixed(digits == null ? 1 : digits);
+  }
+  function render(){
+    var host = document.getElementById('walkforward-by-class-body');
+    var meta = document.getElementById('walkforward-by-class-meta');
+    if (!host) return;
+    var data = (window.DASHBOARD_DATA && window.DASHBOARD_DATA.walkforward) || {};
+    var by_class = (data && data.by_class) || {};
+    var classes = Object.keys(by_class);
+    if (!classes.length){
+      host.innerHTML = '<div style="font-size:0.85em;color:#94a3b8;font-style:italic">No per-asset-class walk-forward data yet. Will populate after the next <code>alpha_engine/walkforward_validator.py</code> run writes a <code>by_class</code> block (PR #654).</div>';
+      if (meta) meta.textContent = '';
+      return;
+    }
+    if (meta && data.generated_at) meta.textContent = 'updated ' + data.generated_at;
+    var rows = classes.sort().map(function(cls){
+      var r = by_class[cls] || {};
+      var sharpe = r.oos_sharpe;
+      var color = pickColor(sharpe);
+      return ''
+        + '<tr>'
+        + '<td style="padding:6px 10px;font-weight:600;color:#e0e7ff">' + cls + '</td>'
+        + '<td style="padding:6px 10px;text-align:right">' + fmt(r.folds, 0) + '</td>'
+        + '<td style="padding:6px 10px;text-align:right">' + fmt(r.oos_wr, 1) + '%</td>'
+        + '<td style="padding:6px 10px;text-align:right;color:' + color + ';font-weight:600">' + fmt(sharpe, 3) + '</td>'
+        + '<td style="padding:6px 10px;text-align:right">' + fmt(r.decay, 1) + '</td>'
+        + '<td style="padding:6px 10px;text-align:right">' + fmt(r.consistency, 1) + '%</td>'
+        + '<td style="padding:6px 10px;text-align:right">' + fmt(r.worst_fold_wr, 1) + '%</td>'
+        + '</tr>';
+    }).join('');
+    host.innerHTML = ''
+      + '<table style="width:100%;border-collapse:collapse;font-size:0.86em">'
+      +   '<thead><tr style="border-bottom:1px solid rgba(148,163,184,0.3);color:#94a3b8;text-align:left">'
+      +     '<th style="padding:6px 10px">Class</th>'
+      +     '<th style="padding:6px 10px;text-align:right">Folds</th>'
+      +     '<th style="padding:6px 10px;text-align:right">OOS WR</th>'
+      +     '<th style="padding:6px 10px;text-align:right">OOS Sharpe</th>'
+      +     '<th style="padding:6px 10px;text-align:right">Decay</th>'
+      +     '<th style="padding:6px 10px;text-align:right">Consistency</th>'
+      +     '<th style="padding:6px 10px;text-align:right">Worst-fold WR</th>'
+      +   '</tr></thead>'
+      +   '<tbody>' + rows + '</tbody>'
+      + '</table>';
+  }
+  if (document.readyState === 'loading'){
+    document.addEventListener('DOMContentLoaded', render);
+  } else {
+    render();
+  }
+  // Re-render once DASHBOARD_DATA arrives if it loads asynchronously.
+  document.addEventListener('dashboard-data-loaded', render);
+})();
+</script>
+
 <!-- TIER-2 PROVEN HERO CARDS — promotes 4 buried high-edge strategies from
      the alphabetical systems[] grid into a featured panel above the fold.
      Data source: window.DASHBOARD_DATA.tier2_proven_strategies (computed in
