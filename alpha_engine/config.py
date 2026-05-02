@@ -198,7 +198,7 @@ TRAIL_ACTIVATE_PCT = 0.04
 # ---------------------------------------------------------------------------
 # binance_smart_money: 45.8% WR, -0.21% PnL — net loser
 # hl_funding_fade: 0/11 = 0% WR — consistently wrong on funding rate reversals
-BLACKLISTED_STRATEGIES = ['binance_smart_money', 'hl_funding_fade', 'quan_engine_scalp']  # quan_engine_scalp: 0% WR, -794% total PnL zombie
+BLACKLISTED_STRATEGIES = ['binance_smart_money', 'hl_funding_fade', 'quan_engine_scalp', 'claude_gainer_st']  # claude_gainer_st: 26.5% WR, -355% total PnL, 778/790 PROVEN picks (2026-05-01 fix)
 BLACKLISTED_EXCHANGES = ['bitget']
 
 # ---------------------------------------------------------------------------
@@ -248,8 +248,8 @@ def min_elite_score_for(asset_class: str | None) -> int:
 STRATEGY_MIN_CONFIDENCE: dict[str, float] = {
     "ml_crypto_predictor": 0.70,
 }
-MIN_COPY_TRADER_PF = 10.01
-MIN_CLOSED_TRADES = 50
+MIN_COPY_TRADER_PF = 1.5    # Was 10.01 — too strict, blocked 90% of sources (2026-05-01 fix)
+MIN_CLOSED_TRADES = 10     # Was 50 — too strict for newer sources (2026-05-01 fix)
 CRYPTO_SYMBOL_REGEX = r'^[A-Z0-9]+USDT$'
 
 # ---------------------------------------------------------------------------
