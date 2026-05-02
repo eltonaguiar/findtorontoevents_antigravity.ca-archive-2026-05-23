@@ -1,10 +1,10 @@
 # 🎛️ Optimization Report
 
-**Generated:** 2026-05-02T12:39:32.846725
+**Generated:** 2026-05-02T14:38:16.166782
 
 ## 📊 Overall Accuracy
-- **Total Signals:** 233
-- **Accuracy:** 61.3%
+- **Total Signals:** 234
+- **Accuracy:** 60.1%
 - **Target:** 65.0%
 
 ## 📈 Accuracy by Asset Class
@@ -13,7 +13,7 @@
 - ⚠️ **BTC-USD**: 61.1% (21 signals)
 - ✅ **ETH-USD**: 71.4% (34 signals)
 - ⚠️ **SOL-USD**: 60.0% (17 signals)
-- ✅ **ADA-USD**: 72.7% (17 signals)
+- ⚠️ **ADA-USD**: 63.6% (17 signals)
 - ✅ **DOT-USD**: 66.7% (21 signals)
 
 ### Forex
@@ -23,13 +23,16 @@
 
 ## 🔧 Recent Tweaks
 
-**2026-05-02T12:39:32**
+**2026-05-02T14:38:15**
 - TIMEFRAME_OPTIMIZATION: BTC-USD
   - Reason: Accuracy 61.1% below target, best at 4h
   - Change: default → 4h
 - TIMEFRAME_OPTIMIZATION: SOL-USD
   - Reason: Accuracy 60.0% below target, best at 48h
   - Change: default → 48h
+- TIMEFRAME_OPTIMIZATION: ADA-USD
+  - Reason: Accuracy 63.6% below target, best at 4h
+  - Change: default → 4h
 - SYMBOL_DISABLE: DOGE-USD
   - Reason: Accuracy 33.3% below minimum 55.0%
   - Change: enabled → disabled
@@ -43,7 +46,7 @@
   - Reason: Accuracy 46.2% below minimum 55.0%
   - Change: enabled → disabled
 - SYMBOL_DISABLE: USD-CHF
-  - Reason: Accuracy 50.0% below minimum 55.0%
+  - Reason: Accuracy 44.4% below minimum 55.0%
   - Change: enabled → disabled
 
 ---
