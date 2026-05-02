@@ -1038,7 +1038,10 @@ a:hover { text-decoration: underline; }
             renderGuideBand();
           }
           // Re-render after external data loads (loadExternalDashboardDataIfFresher).
-          window.addEventListener('dashboard-data-loaded', renderGuideBand);
+          // Bug fix (2026-05-02): listener was on `window` but loadExternalData() dispatches the
+          // event on `document` (lines ~2588 and ~2613). Twin of the PR #670 fix on the
+          // walkforward-by-class card. Use `document` to match the dispatcher.
+          document.addEventListener('dashboard-data-loaded', renderGuideBand);
         })();
       </script>
 
@@ -5526,11 +5529,16 @@ function renderNonCryptoPanel() {
       var unrealizedColor = unrealizedPnl >= 0 ? 'var(--green)' : 'var(--red)';
       var overallColor = overallPnl >= 0 ? 'var(--green)' : 'var(--red)';
 
-      // Compute profit factor
-      var grossWins = catClosed.reduce(function(s,p){ var pnl = getResolvedTradePnl(p); return pnl > 0 ? s + pnl : s; }, 0);
-      var grossLosses = Math.abs(catClosed.reduce(function(s,p){ var pnl = getResolvedTradePnl(p); return pnl < 0 ? s + pnl : s; }, 0));
-      var profitFactor = grossLosses > 0 ? (grossWins / grossLosses) : (grossWins > 0 ? 99.9 : 0);
-      var pfColor = profitFactor >= 1.5 ? 'var(--green)' : profitFactor >= 1.0 ? 'var(--yellow)' : 'var(--red)';
+      // Compute profit factor. Match W/L counter classification (FLAT_PNL_THRESHOLD = 0.01) so
+      // sub-1bp resolver dust doesn't get charged toward grossWins. Bug fix (2026-05-02): Futures
+      // tile rendered PF 99.90 with W/L/F = 0/0/2 because both NKD=F closes were 0.06bp / 0.04bp
+      // resolver dust — they fell below the 1bp threshold for `wins` but above the 0.0 threshold
+      // for `grossWins`, hitting the divide-by-zero sentinel.
+      var grossWins = catClosed.reduce(function(s,p){ var pnl = getResolvedTradePnl(p); return pnl > FLAT_PNL_THRESHOLD ? s + pnl : s; }, 0);
+      var grossLosses = Math.abs(catClosed.reduce(function(s,p){ var pnl = getResolvedTradePnl(p); return pnl < -FLAT_PNL_THRESHOLD ? s + pnl : s; }, 0));
+      var profitFactor = grossLosses > 0 ? (grossWins / grossLosses) : (grossWins > 0 ? Infinity : null);
+      var pfColor = profitFactor === null ? 'var(--text-dim)' : profitFactor === Infinity ? 'var(--green)' : profitFactor >= 1.5 ? 'var(--green)' : profitFactor >= 1.0 ? 'var(--yellow)' : 'var(--red)';
+      var pfDisplay = profitFactor === null ? '—' : profitFactor === Infinity ? '∞' : fmt(profitFactor, 2);
 
       // Find top strategy. Require min 5 closed trades so a 1W/0L lucky strategy
       // doesn't outrank a 50W/30L durable one. Falls back to most-traded if no
@@ -5569,7 +5577,7 @@ function renderNonCryptoPanel() {
       cardsHtml += '<div class="nc-row"><span class="nc-lbl">Closed</span><span class="nc-val">' + serverClosedCount + '</span></div>';
       cardsHtml += '<div class="nc-row"><span class="nc-lbl" title="Wins / Losses / Flat (breakeven) trades. A win is any trade with positive PnL. A loss is negative PnL. Flat means exactly 0% PnL." style="cursor:help;text-decoration:underline dotted">W / L / F</span><span class="nc-val">' + wins + ' / ' + losses + ' / ' + flat + '</span></div>';
       var _pfNote = serverClosedCount < 30 ? ' <span style="font-size:9px;color:var(--text-dim)" title="Small sample size — PF unreliable below n=30">(n=' + serverClosedCount + ')</span>' : '';
-      cardsHtml += '<div class="nc-row"><span class="nc-lbl" title="Profit Factor = Gross Wins / Gross Losses. n=' + serverClosedCount + ' closed trades. Above 1.0 = profitable. Above 1.5 = strong. PF on small samples (n<30) can be dominated by single outlier trades." style="cursor:help;text-decoration:underline dotted">Profit Factor</span><span class="nc-val" style="color:' + pfColor + '">' + fmt(profitFactor, 2) + _pfNote + '</span></div>';
+      cardsHtml += '<div class="nc-row"><span class="nc-lbl" title="Profit Factor = Gross Wins / Gross Losses. n=' + serverClosedCount + ' closed trades. Above 1.0 = profitable. Above 1.5 = strong. PF on small samples (n<30) can be dominated by single outlier trades. \'—\' = no resolved wins or losses (only flat picks)." style="cursor:help;text-decoration:underline dotted">Profit Factor</span><span class="nc-val" style="color:' + pfColor + '">' + pfDisplay + _pfNote + '</span></div>';
       cardsHtml += '<div class="nc-row"><span class="nc-lbl" title="Sum of per-trade % returns across all closed trades (not compounded portfolio return). Divide by n for avg per-trade edge." style="cursor:help;text-decoration:underline dotted">Realized PnL</span><span class="nc-val" style="color:' + pnlColor + '">' + pnlDisplay + '</span></div>';
       var avgPnl = resolved > 0 ? totalPnl / resolved : 0;
       var avgPnlColor = avgPnl >= 0.5 ? 'var(--green)' : avgPnl >= 0 ? 'var(--yellow)' : 'var(--red)';
@@ -5897,11 +5905,14 @@ function renderCryptoPanel() {
     var overallColor = overallPnl >= 0 ? 'var(--green)' : 'var(--red)';
     var unrealizedColor = unrealizedPnl >= 0 ? 'var(--green)' : 'var(--red)';
 
-    var grossWins = catClosed.reduce(function(s, p) { var pv = Number(p.pnl_pct || 0); return pv > 0 ? s + pv : s; }, 0);
-    var grossLosses = Math.abs(catClosed.reduce(function(s, p) { var pv = Number(p.pnl_pct || 0); return pv < 0 ? s + pv : s; }, 0));
-    var pf = grossLosses > 0 ? grossWins / grossLosses : (grossWins > 0 ? 99.9 : 0);
-    var pfColor = pf >= 1.5 ? 'var(--green)' : pf >= 1.0 ? 'var(--yellow)' : 'var(--red)';
-    var pfDisplay = grossLosses > 0 ? fmt(pf, 2) : (grossWins > 0 ? 'n/a (no losses)' : fmt(pf, 2));
+    // Match :5530 PF compute with FLAT_PNL_THRESHOLD (defined at :4390) so sub-1bp
+    // resolver dust doesn't trigger the divide-by-zero sentinel. Render '—' when there
+    // are no real wins or losses (only flat picks).
+    var grossWins = catClosed.reduce(function(s, p) { var pv = Number(p.pnl_pct || 0); return pv > FLAT_PNL_THRESHOLD ? s + pv : s; }, 0);
+    var grossLosses = Math.abs(catClosed.reduce(function(s, p) { var pv = Number(p.pnl_pct || 0); return pv < -FLAT_PNL_THRESHOLD ? s + pv : s; }, 0));
+    var pf = grossLosses > 0 ? grossWins / grossLosses : (grossWins > 0 ? Infinity : null);
+    var pfColor = pf === null ? 'var(--text-dim)' : pf === Infinity ? 'var(--green)' : pf >= 1.5 ? 'var(--green)' : pf >= 1.0 ? 'var(--yellow)' : 'var(--red)';
+    var pfDisplay = pf === null ? '—' : pf === Infinity ? '∞' : fmt(pf, 2);
 
     cardsHtml += '<div class="nc-card" style="border-color:' + cat.borderColor + '">';
     cardsHtml += '<div class="nc-header">';
