@@ -91,6 +91,18 @@ _RETIRED_STRATEGIES = frozenset({
     # canonical blocklist. 24 active picks were leaking through code paths
     # that only check is_blocked_strategy().
     "enhanced_ml_A_xgboost",
+    # 2026-05-02: cftc_cot_commercial_signal retired per 48h code review
+    # (updates/2026-05-02-48h-code-review.md Finding #4). PR #542 drill-down:
+    #   - 27/27 closed rows on COMMODITY_BLACKLIST symbols (CT=F, CL=F)
+    #   - 23/24 on single ticker (CT=F cotton)
+    #   - Wins clustered on one date (2026-04-28) at suspiciously similar %
+    #   - Post-PR #535 blacklist, 0% of emitted candidates reach active book
+    #   - Current active_raw: 3 picks, ALL on blacklisted symbols (CL=F, CT=F, ZW=F)
+    # Strategy is CFTC-specific (Commitments of Traders) — commodity-only by
+    # design. With its entire candidate universe blacklisted, it burns compute
+    # every cycle for zero reachable picks. Kill until rewired to HG=F/PL=F.
+    # Rollback: set CFTC_COT_KILL_DISABLED=1 to bypass.
+    "cftc_cot_commercial_signal",
 })
 
 # Composite (system, strategy) pairs that are toxic only in a specific combo.

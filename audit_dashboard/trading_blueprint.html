@@ -126,7 +126,7 @@ AUDIT DASHBOARD: tracks all picks, monitors TP/SL resolution, computes performan
         <tr><td>PROVEN</td><td>50+ closed trades, WR ≥ 50%, PF ≥ 1.0, documented forward results.</td><td>0.8−1.0x</td></tr>
         <tr><td>PROBATION</td><td>Documented poor performance: broken risk mgmt, consistently losing, or system errors.</td><td>0.10−0.15x</td></tr>
         <tr><td>DEMOTED</td><td>Strategy works on some assets but fails on others (asset-specific demotion).</td><td>0.25x</td></tr>
-        <tr><td>Killed</td><td>Auto-kill when criteria met (see below). 16 of 76 systems are grade F.</td><td>0x (disabled)</td></tr>
+        <tr><td>Killed</td><td>Auto-kill when criteria met (see below). 17 of 77 systems are grade F.</td><td>0x (disabled)</td></tr>
       </tbody></table>
 
       <h3>Kill Criteria (Mercury AI Recommended)</h3>
@@ -138,7 +138,7 @@ AUDIT DASHBOARD: tracks all picks, monitors TP/SL resolution, computes performan
         <br>• <b>Max Drawdown &gt; 30%</b> on $100 position sizing — unacceptable risk
         <br>• <b>No trades generated</b> in 14+ days — dormant/broken system
         <br>• <b>3 consecutive losing months</b> — persistent underperformance
-        <br><br>⚠️ <b>Current status:</b> Kill mechanism is NOT yet implemented. 16/76 grade-F systems remain active, generating noise and diluting signal quality.
+        <br><br>⚠️ <b>Current status:</b> Kill mechanism is NOT yet implemented. 17/77 grade-F systems remain active, generating noise and diluting signal quality.
       </div>
     </div></div>
 <div id="s1">
@@ -165,7 +165,7 @@ AUDIT DASHBOARD: tracks all picks, monitors TP/SL resolution, computes performan
     </div></div>
 <div id="s2">
     <div class="section">
-      <h2>2. System-by-System Breakdown (76 crypto systems with data)</h2>
+      <h2>2. System-by-System Breakdown (77 crypto systems with data)</h2>
       <p class="dim">Grade: A = proven profitable (WR≥55, PF≥1.5, 20+ trades), B = positive edge, C = marginal, D = insufficient data, F = unprofitable</p>
       <div class="table-wrap">
       <table><thead><tr>
@@ -354,7 +354,7 @@ AUDIT DASHBOARD: tracks all picks, monitors TP/SL resolution, computes performan
         </tr><tr>
           <td><b>battleground</b><br><span class="dim" style="font-size:11px">Forward-testing arena. Runs proven winners (VWAP Deviation +332%, RSI ETH +291%) against live market. Gold standard for </span></td>
           <td style="text-align:center;color:#f59e0b;font-weight:700;font-size:18px">C</td>
-          <td class="num">4</td>
+          <td class="num">3</td>
           <td class="num">205</td>
           <td class="num">84</td><td class="num">91</td>
           <td class="num" style="color:#ef4444">48.0%</td>
@@ -572,6 +572,18 @@ AUDIT DASHBOARD: tracks all picks, monitors TP/SL resolution, computes performan
           <td style="text-align:center;color:#888;font-weight:700;font-size:18px">F</td>
           <td class="num">0</td>
           <td class="num">3</td>
+          <td class="num">0</td><td class="num">0</td>
+          <td class="num" style="color:#ef4444">0.0%</td>
+          <td class="num" style="color:#888">+0.00%</td>
+          <td class="num" style="color:#ef4444">0.00</td>
+          <td class="num" style="color:#888">+0.00%</td>
+          <td class="num">+0.0%</td>
+          <td class="num">-0.0%</td>
+        </tr><tr>
+          <td><b>fc crypto pro</b><br><span class="dim" style="font-size:11px">FC Crypto Pro. Professional crypto signal feed with curated picks.</span></td>
+          <td style="text-align:center;color:#888;font-weight:700;font-size:18px">F</td>
+          <td class="num">1</td>
+          <td class="num">0</td>
           <td class="num">0</td><td class="num">0</td>
           <td class="num" style="color:#ef4444">0.0%</td>
           <td class="num" style="color:#888">+0.00%</td>
@@ -1177,7 +1189,7 @@ AUDIT DASHBOARD: tracks all picks, monitors TP/SL resolution, computes performan
           <td><b>drawdown_recovery_rsi_eth</b></td>
           <td class="num">1</td>
           <td class="num">LONG:1</td>
-          <td class="num" style="font-size:11px">ETH</td>
+          <td class="num" style="font-size:11px">AVAX</td>
           <td class="num">n/a</td>
           <td class="num" style="color:#ef4444">43.5%</td>
           <td class="num">23</td>
@@ -1234,7 +1246,7 @@ AUDIT DASHBOARD: tracks all picks, monitors TP/SL resolution, computes performan
           <td class="num" style="color:#ef4444">41.0%</td>
           <td class="num">117</td>
           <td class="num" style="color:#ef4444">0.00</td>
-          <td class="num">0.99</td>
+          <td class="num">0.67</td>
           <td class="num">1.5</td>
           <td class="num" style="color:#22c55e">+1.41%</td>
           <td class="num">None:1</td>
@@ -1255,7 +1267,7 @@ AUDIT DASHBOARD: tracks all picks, monitors TP/SL resolution, computes performan
           <td><b>prediction_market_consensus</b></td>
           <td class="num">1</td>
           <td class="num">SHORT:1</td>
-          <td class="num" style="font-size:11px">XRP</td>
+          <td class="num" style="font-size:11px">ETH</td>
           <td class="num">100.0%</td>
           <td class="num" style="color:#ef4444">33.3%</td>
           <td class="num">3</td>
@@ -1615,10 +1627,10 @@ health_multiplier: healthy=1.0, degrading=0.7, other=0.5
               <td class="num" style="color:#22c55e">+0.29%</td>
               <td class="num">1h</td>
               <td class="num">0.82</td><td class="num">4.0</td>
-              <td class="num" style="color:#22c55e">57%</td>
+              <td class="num" style="color:#22c55e">72%</td>
               <td class="num">4</td>
               <td class="dim" style="font-size:11px">drawdown_recovery_rsi_xrp</td>
-              <td class="dim" style="font-size:11px">battleground</td>
+              <td class="dim" style="font-size:11px">fc_crypto_pro</td>
             </tr><tr>
               <td>ZK</td>
               <td style="color:#22c55e">LONG</td>
@@ -1692,7 +1704,7 @@ health_multiplier: healthy=1.0, degrading=0.7, other=0.5
               <td class="num" style="color:#22c55e">+0.15%</td>
               <td class="num">1h</td>
               <td class="num">0.99</td><td class="num">1.5</td>
-              <td class="num" style="color:#ef4444">41%</td>
+              <td class="num" style="color:#ef4444">40%</td>
               <td class="num">4</td>
               <td class="dim" style="font-size:11px">super signal (super) via </td>
               <td class="dim" style="font-size:11px">super_signals</td>
@@ -1703,7 +1715,7 @@ health_multiplier: healthy=1.0, degrading=0.7, other=0.5
               <td class="num" style="color:#22c55e">+1.93%</td>
               <td class="num">1h</td>
               <td class="num">0.84</td><td class="num">2.3</td>
-              <td class="num" style="color:#ef4444">41%</td>
+              <td class="num" style="color:#ef4444">40%</td>
               <td class="num">2</td>
               <td class="dim" style="font-size:11px">super signal (strong) via</td>
               <td class="dim" style="font-size:11px">super_signals</td>
@@ -1867,7 +1879,7 @@ health_multiplier: healthy=1.0, degrading=0.7, other=0.5
               <td class="num">0.98</td><td class="num">1.5</td>
               <td class="num" style="color:#ef4444">41%</td>
               <td class="num">1</td>
-              <td class="dim" style="font-size:11px">super signal (strong) via</td>
+              <td class="dim" style="font-size:11px">super signal (super) via </td>
               <td class="dim" style="font-size:11px">super_signals</td>
             </tr><tr>
               <td>ETC</td>
@@ -1895,10 +1907,10 @@ health_multiplier: healthy=1.0, degrading=0.7, other=0.5
               <td>SHIB</td>
               <td style="color:#22c55e">LONG</td>
               <td class="num">6.302e-06</td><td class="num">6.49e-06</td><td class="num">6.18e-06</td>
-              <td class="num" style="color:#ef4444">-0.51%</td>
+              <td class="num" style="color:#ef4444">-0.35%</td>
               <td class="num">1h</td>
               <td class="num">0.93</td><td class="num">1.5</td>
-              <td class="num" style="color:#ef4444">41%</td>
+              <td class="num" style="color:#ef4444">40%</td>
               <td class="num">1</td>
               <td class="dim" style="font-size:11px">super signal (super) via </td>
               <td class="dim" style="font-size:11px">super_signals</td>
@@ -1920,7 +1932,18 @@ health_multiplier: healthy=1.0, degrading=0.7, other=0.5
               <td class="num" style="color:#ef4444">-1.00%</td>
               <td class="num">1h</td>
               <td class="num">0.91</td><td class="num">1.4</td>
-              <td class="num" style="color:#ef4444">41%</td>
+              <td class="num" style="color:#ef4444">40%</td>
+              <td class="num">1</td>
+              <td class="dim" style="font-size:11px">super signal (strong) via</td>
+              <td class="dim" style="font-size:11px">super_signals</td>
+            </tr><tr>
+              <td>ALGO</td>
+              <td style="color:#22c55e">LONG</td>
+              <td class="num">0.10862</td><td class="num">0.1118786</td><td class="num">0.1064476</td>
+              <td class="num" style="color:#22c55e">+0.72%</td>
+              <td class="num">1h</td>
+              <td class="num">0.87</td><td class="num">1.5</td>
+              <td class="num" style="color:#ef4444">40%</td>
               <td class="num">1</td>
               <td class="dim" style="font-size:11px">super signal (strong) via</td>
               <td class="dim" style="font-size:11px">super_signals</td>
@@ -1953,7 +1976,7 @@ health_multiplier: healthy=1.0, degrading=0.7, other=0.5
               <td class="num" style="color:#ef4444">-0.09%</td>
               <td class="num">1h</td>
               <td class="num">0.76</td><td class="num">1.5</td>
-              <td class="num" style="color:#ef4444">41%</td>
+              <td class="num" style="color:#ef4444">40%</td>
               <td class="num">2</td>
               <td class="dim" style="font-size:11px">super signal (strong) via</td>
               <td class="dim" style="font-size:11px">super_signals</td>
@@ -2035,7 +2058,7 @@ health_multiplier: healthy=1.0, degrading=0.7, other=0.5
               <td class="num" style="color:#22c55e">+0.29%</td>
               <td class="num">1h</td>
               <td class="num">0.82</td><td class="num">4.0</td>
-              <td class="num" style="color:#22c55e">57%</td>
+              <td class="num" style="color:#22c55e">72%</td>
               <td class="num">4</td>
               <td class="dim" style="font-size:11px">drawdown_recovery_rsi_xrp</td>
               <td class="dim" style="font-size:11px">battleground</td>
@@ -2090,7 +2113,7 @@ health_multiplier: healthy=1.0, degrading=0.7, other=0.5
               <td class="num" style="color:#22c55e">+0.15%</td>
               <td class="num">1h</td>
               <td class="num">0.99</td><td class="num">1.5</td>
-              <td class="num" style="color:#ef4444">41%</td>
+              <td class="num" style="color:#ef4444">40%</td>
               <td class="num">4</td>
               <td class="dim" style="font-size:11px">super signal (super) via </td>
               <td class="dim" style="font-size:11px">super_signals</td>
@@ -2159,10 +2182,10 @@ Key change: FWD WR weight increased from 0.25→0.30, R:R removed, trust tier ad
               <td class="num" style="color:#22c55e">+0.29%</td>
               <td class="num">1h</td>
               <td class="num">0.82</td><td class="num">4.0</td>
-              <td class="num" style="color:#22c55e">57%</td>
+              <td class="num" style="color:#22c55e">72%</td>
               <td class="num">4</td>
               <td class="dim" style="font-size:11px">drawdown_recovery_rsi_xrp</td>
-              <td class="dim" style="font-size:11px">battleground</td>
+              <td class="dim" style="font-size:11px">fc_crypto_pro</td>
             </tr><tr>
               <td>BTC</td>
               <td style="color:#22c55e">LONG</td>
@@ -2269,7 +2292,7 @@ Key change: FWD WR weight increased from 0.25→0.30, R:R removed, trust tier ad
               <td class="num" style="color:#ef4444">-0.09%</td>
               <td class="num">1h</td>
               <td class="num">0.76</td><td class="num">1.5</td>
-              <td class="num" style="color:#ef4444">41%</td>
+              <td class="num" style="color:#ef4444">40%</td>
               <td class="num">2</td>
               <td class="dim" style="font-size:11px">super signal (strong) via</td>
               <td class="dim" style="font-size:11px">super_signals</td>
@@ -2290,8 +2313,8 @@ Key change: FWD WR weight increased from 0.25→0.30, R:R removed, trust tier ad
               <td class="num">0.15093</td><td class="num">0.1554579</td><td class="num">0.1479114</td>
               <td class="num" style="color:#22c55e">+2.46%</td>
               <td class="num">1h</td>
-              <td class="num">0.74</td><td class="num">1.5</td>
-              <td class="num" style="color:#ef4444">41%</td>
+              <td class="num">0.75</td><td class="num">1.5</td>
+              <td class="num" style="color:#ef4444">40%</td>
               <td class="num">2</td>
               <td class="dim" style="font-size:11px">super signal (strong) via</td>
               <td class="dim" style="font-size:11px">super_signals</td>
@@ -2313,7 +2336,7 @@ Key change: FWD WR weight increased from 0.25→0.30, R:R removed, trust tier ad
               <td class="num" style="color:#22c55e">+0.88%</td>
               <td class="num">1h</td>
               <td class="num">0.98</td><td class="num">1.5</td>
-              <td class="num" style="color:#ef4444">41%</td>
+              <td class="num" style="color:#ef4444">40%</td>
               <td class="num">1</td>
               <td class="dim" style="font-size:11px">super signal (strong) via</td>
               <td class="dim" style="font-size:11px">super_signals</td>
@@ -2332,10 +2355,10 @@ Key change: FWD WR weight increased from 0.25→0.30, R:R removed, trust tier ad
               <td>SHIB</td>
               <td style="color:#22c55e">LONG</td>
               <td class="num">6.302e-06</td><td class="num">6.49e-06</td><td class="num">6.18e-06</td>
-              <td class="num" style="color:#ef4444">-0.51%</td>
+              <td class="num" style="color:#ef4444">-0.35%</td>
               <td class="num">1h</td>
               <td class="num">0.93</td><td class="num">1.5</td>
-              <td class="num" style="color:#ef4444">41%</td>
+              <td class="num" style="color:#ef4444">40%</td>
               <td class="num">1</td>
               <td class="dim" style="font-size:11px">super signal (super) via </td>
               <td class="dim" style="font-size:11px">super_signals</td>
@@ -2346,7 +2369,7 @@ Key change: FWD WR weight increased from 0.25→0.30, R:R removed, trust tier ad
               <td class="num" style="color:#ef4444">-1.00%</td>
               <td class="num">1h</td>
               <td class="num">0.91</td><td class="num">1.4</td>
-              <td class="num" style="color:#ef4444">41%</td>
+              <td class="num" style="color:#ef4444">40%</td>
               <td class="num">1</td>
               <td class="dim" style="font-size:11px">super signal (strong) via</td>
               <td class="dim" style="font-size:11px">super_signals</td>
@@ -2357,7 +2380,7 @@ Key change: FWD WR weight increased from 0.25→0.30, R:R removed, trust tier ad
               <td class="num" style="color:#22c55e">+2.74%</td>
               <td class="num">1h</td>
               <td class="num">0.87</td><td class="num">1.5</td>
-              <td class="num" style="color:#ef4444">41%</td>
+              <td class="num" style="color:#ef4444">40%</td>
               <td class="num">1</td>
               <td class="dim" style="font-size:11px">super signal (strong) via</td>
               <td class="dim" style="font-size:11px">super_signals</td>
