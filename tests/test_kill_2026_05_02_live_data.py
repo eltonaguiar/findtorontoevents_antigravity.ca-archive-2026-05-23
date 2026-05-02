@@ -75,3 +75,20 @@ def test_goldmine_5x_still_passes_class_check():
     """Sanity: 5x is NOT in the kill list; only 1x/2x/3x/4x/6x are.
     5x had +75% WR / +1.71% sum in 7d live data (issue #686 EQUITY table)."""
     assert ("EQUITY", "goldmine_5x_consensus") not in BLOCKED_ASSET_STRATEGY_PAIRS
+
+
+def test_quan_engine_hypeusdt_in_strategy_symbol_blocklist():
+    """Issue #691 — quan_engine HYPEUSDT n=553, WR 41.6%, -0.22% avg.
+    Mutation-analysis-based symbol-allowlist kill (not class-wide kill —
+    XRPUSDT/TRXUSDT/BNBUSDT variants retain edge per the same analysis)."""
+    from audit_trail.quality_gates import BLOCKED_STRATEGY_SYMBOL_PAIRS
+    assert ("quan_engine", "HYPEUSDT") in BLOCKED_STRATEGY_SYMBOL_PAIRS
+
+
+def test_quan_engine_xrpusdt_still_passes_blocklist_check():
+    """Sanity: only HYPEUSDT is blocked; quan_engine on XRPUSDT (51% WR, n=51,
+    the BEST symbol per mutation analysis) must NOT be blocked."""
+    from audit_trail.quality_gates import BLOCKED_STRATEGY_SYMBOL_PAIRS
+    assert ("quan_engine", "XRPUSDT") not in BLOCKED_STRATEGY_SYMBOL_PAIRS
+    assert ("quan_engine", "TRXUSDT") not in BLOCKED_STRATEGY_SYMBOL_PAIRS
+    assert ("quan_engine", "BNBUSDT") not in BLOCKED_STRATEGY_SYMBOL_PAIRS

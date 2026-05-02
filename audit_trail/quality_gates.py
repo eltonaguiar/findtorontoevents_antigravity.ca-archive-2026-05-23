@@ -1383,6 +1383,15 @@ BLOCKED_STRATEGY_SYMBOL_PAIRS = {
     # Losers:
     ("claude_ml_moderate_mut", "IMXUSDT"),  # 1/7 WR (12%), -10.1% PnL — worst
     ("claude_ml_moderate_mut", "TIAUSDT"),  # 0/3 WR, -4.2% PnL
+    # 2026-05-02 mutation analysis (issue #691, tools/mutation_analysis.py):
+    # quan_engine bare strategy has 51pp WR spread by symbol. HYPEUSDT is the
+    # dominant drag: n=553, WR 41.6%, avg -0.22% per trade = ~-121% sum PnL.
+    # Symbol-allowlist mutation per CLAUDE.md MUTATION_THREE_AXIS_PROTOCOL —
+    # block only the worst symbol; XRPUSDT (51% WR) / TRXUSDT (49% WR) /
+    # BNBUSDT (46% WR) variants of the same strategy retain edge.
+    # Cross-AI consensus: Claude per-asset audit + Kimi #691 + Grok-4 review.
+    # Expected lift: CRYPTO 30d PF 1.33 -> ~1.40-1.45 (Grok estimate +0.15-0.20).
+    ("quan_engine", "HYPEUSDT"),
 }
 
 # Symbols with known data quality issues (token redenomination, bad price feeds)
