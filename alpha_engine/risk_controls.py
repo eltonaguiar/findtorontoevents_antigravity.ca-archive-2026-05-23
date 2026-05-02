@@ -94,10 +94,19 @@ def check_circuit_breaker(active_picks: list[dict], closed_picks: list[dict]) ->
         now = _now_utc()
         seven_days_ago = (now - timedelta(days=7)).strftime("%Y-%m-%d")
 
-        # Compute portfolio drawdown from recent closed picks (last 7 days)
+        # Compute portfolio drawdown from recent closed picks (last 7 days).
+        #
+        # Issue #638 (2026-05-02): `pick.get("exit_date", "")` only returns the
+        # default `""` when the key is MISSING. When the key exists with value
+        # `None` (89.5% of closed_picks per measurement), `get()` returns None
+        # and `None >= seven_days_ago` raises TypeError. The function was
+        # falling through to safe-fallback `return "NORMAL"` without writing
+        # the file, leaving circuit_breaker.json stuck at the stale 2026-04-23
+        # EMERGENCY values for 8+ days. Coerce None to "" before comparison.
         recent = [
             p for p in closed_picks
-            if p.get("exit_date", "") >= seven_days_ago or p.get("closed_at", "") >= seven_days_ago
+            if (p.get("exit_date") or "") >= seven_days_ago
+            or (p.get("closed_at") or "") >= seven_days_ago
         ]
         recent_pnl = sum(
             p.get("pnl_pct", 0) for p in recent
