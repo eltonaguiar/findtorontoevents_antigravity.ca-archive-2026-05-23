@@ -195,6 +195,7 @@ if __name__ == "__main__":
     print(f"  {datetime.now(timezone.utc).strftime('%Y-%m-%d %H:%M:%S')} UTC")
     print("=" * 60)
 
+    now = datetime.now(timezone.utc).isoformat()
     all_picks = []
     for pair, info in COT_CONTRACTS.items():
         print(f"\n  Fetching COT for {pair} ({info['name']})...")
@@ -205,11 +206,24 @@ if __name__ == "__main__":
             print(f"    Signal: {result['signal']} | Confidence: {result['confidence']}%")
             print(f"    Reason: {result['reason']}")
             if result["signal"] != "NEUTRAL":
+                direction = "SHORT" if result["signal"] == "SELL" else "LONG"
                 all_picks.append({
+                    # Full pick schema compatible with dashboard_generator._extract_picks
+                    "symbol": pair + "=X",
+                    "direction": direction,
+                    "strategy": "cftc_cot_commercial_signal",
+                    "asset_class": "FOREX",
+                    "timeframe": "1w",
+                    "confidence": result["confidence"],
+                    "generated_at": now,
+                    # COT-specific extras
                     "pair": pair,
                     "signal": result["signal"],
-                    "confidence": result["confidence"],
                     "percentile": result["percentile_rank"],
+                    "cot_reason": result["reason"],
+                    "current_net": result.get("current_net"),
+                    "lookback_weeks": result.get("lookback_weeks"),
+                    "latest_cot_date": result.get("latest_date"),
                 })
         else:
             print(f"    No data available")
@@ -217,7 +231,7 @@ if __name__ == "__main__":
     print(f"\n{'='*60}")
     print(f"  RESULTS: {len(all_picks)} COT signals")
     for p in all_picks:
-        print(f"    {p['signal']:4s} {p['pair']:8s} conf={p['confidence']}% rank={p['percentile']}")
+        print(f"    {p['direction']:5s} {p['pair']:8s} conf={p['confidence']}% rank={p['percentile']}")
 
     # Save results
     out_dir = os.path.join(os.path.dirname(os.path.abspath(__file__)), "data")

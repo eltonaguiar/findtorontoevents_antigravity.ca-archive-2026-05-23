@@ -19,6 +19,17 @@ from collections import Counter
 # default-off pending follow-up PR).
 from alpha_engine.risk.vol_target import apply_to_pick as _vol_target_apply
 
+# Per-class confidence calibration. Default-off via
+# CONFIDENCE_CALIBRATION_ENABLED env flag. CRYPTO/ETF confidence is
+# miscalibrated (high-conf WR < low-conf WR for CRYPTO on n=1514, see
+# alpha_engine/confidence_calibrator.py). Re-fit daily via
+# `python -m alpha_engine.confidence_calibrator fit`.
+try:
+    from alpha_engine.confidence_calibrator import calibrate as _calibrate_confidence
+except ImportError:
+    def _calibrate_confidence(pick):
+        return pick
+
 _DIR = Path(__file__).resolve().parent
 _DATA = _DIR / "data"
 
@@ -68,6 +79,9 @@ def _compute_ml_composite(pick: dict) -> tuple[float, str]:
       (b) require min_agreeing_systems for fallback to stay competitive.
           Single-source fallback picks get further -20% hit.
     """
+    # Calibrate confidence in-place if CONFIDENCE_CALIBRATION_ENABLED is set.
+    # No-op otherwise — preserves current production behavior.
+    _calibrate_confidence(pick)
     ml = pick.get("ml_score")
     conf = float(pick.get("confidence", 0) or 0)
     fwd_wr = float(_trusted_forward_wr(pick) or 0)
@@ -737,6 +751,20 @@ def score_pick(pick, live_price, regime_data, now, fear_greed=0):
     if not live_price or not entry: return {"_filter": "no_price_or_entry"}
     if not _has_source_provenance(pick):
         return {"_filter": "missing_source"}
+
+    # 2026-05-03: Enforce BLACKLISTED_STRATEGIES from alpha_engine.config.
+    # Bug: 3,517 quan_engine_scalp picks bypassed the blacklist 2026-04-03 -> 04-25
+    # (sum PnL -600.3% / 32.7% WR) because the blacklist was only enforced in
+    # copy_trader_bridge.py, not at this pick-intake gate. Per
+    # reports/HEDGE_FUND_PR_MERGE_AUDIT_2026_05_03.md section 5.
+    try:
+        from alpha_engine.config import BLACKLISTED_STRATEGIES as _BLACKLIST
+    except Exception:
+        _BLACKLIST = []
+    _strat_for_blacklist = (pick.get("strategy") or "").strip().lower()
+    if _strat_for_blacklist and _strat_for_blacklist in {s.lower() for s in _BLACKLIST}:
+        log.info(f"Filtered {sym}: blacklisted strategy {_strat_for_blacklist}")
+        return {"_filter": "blacklisted_strategy"}
 
     # Score floor: CSV audit shows score < 20 = 37.1% WR vs 20+ = 97% WR
     if elite > 0 and elite < 20:  # Restored — score < 20 = 37.1% WR

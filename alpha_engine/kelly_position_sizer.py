@@ -78,7 +78,8 @@ def kelly_fraction(win_rate: float, avg_win_pct: float, avg_loss_pct: float) -> 
 # ---------------------------------------------------------------------------
 
 def vol_adjusted_size(base_size: float, current_atr_pct: float,
-                      target_vol: float = 0.15) -> float:
+                      target_vol: float = 0.15,
+                      min_scale: float | None = None) -> float:
     """Scale position by inverse volatility to normalize risk across assets.
 
     High-vol assets get smaller positions, low-vol assets get larger.
@@ -88,18 +89,36 @@ def vol_adjusted_size(base_size: float, current_atr_pct: float,
         base_size: Base position size in dollars
         current_atr_pct: Current ATR as percentage of price (e.g., 0.03 = 3%)
         target_vol: Target annualized volatility (default 15%)
+        min_scale: Minimum scale floor. Default reads
+            KELLY_VOL_MIN_SCALE env var (fallback 0.05). Was hard-coded
+            0.25 before 2026-05-03 — that clamp prevented effective MDD
+            reduction on high-vol crypto: a 162% realized vol asset
+            needs ~0.092x scaling for 15% target, but old 0.25x floor
+            left residual portfolio vol ~40% and MDD ~60% (vs projected
+            9-25% per reports/audit_vol_targeting_clamp_2026_04_28.md).
 
     Returns:
-        Volatility-adjusted position size (0.25x to 2.0x of base)
+        Volatility-adjusted position size (min_scale to 2.0x of base).
+
+    Rollback: KELLY_VOL_MIN_SCALE=0.25 restores pre-2026-05-03 behavior.
     """
     # Annualize daily ATR% (crypto trades 365 days)
     realized_vol = current_atr_pct * math.sqrt(365)
     if realized_vol <= 0:
         return base_size
 
+    if min_scale is None:
+        try:
+            min_scale = float(os.environ.get("KELLY_VOL_MIN_SCALE", "0.05"))
+        except (TypeError, ValueError):
+            min_scale = 0.05
+    # Safety bounds on min_scale itself: never below 0.01 (1% of base — still
+    # has skin in game) and never above 1.0 (no scaling = degenerate).
+    min_scale = max(0.01, min(1.0, min_scale))
+
     vol_scale = target_vol / realized_vol
-    # Clamp: never less than 0.25x (still get exposure), never more than 2x (overleveraged)
-    return base_size * max(0.25, min(2.0, vol_scale))
+    # Clamp: never less than min_scale, never more than 2x (overleveraged).
+    return base_size * max(min_scale, min(2.0, vol_scale))
 
 
 # ---------------------------------------------------------------------------

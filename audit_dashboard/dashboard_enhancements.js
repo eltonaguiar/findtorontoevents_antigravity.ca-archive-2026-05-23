@@ -460,7 +460,7 @@
   }
 
   // Also re-run when data refreshes (if the dashboard triggers a custom event)
-  window.addEventListener('dashboard-data-loaded', function () {
+  document.addEventListener('dashboard-data-loaded', function () {
     window._enhInitDone = false;
     // Clean up old sections
     ['enh-system-trends', 'enh-strategy-consensus', 'enh-time-window-leaderboard'].forEach(id => {

@@ -5,6 +5,7 @@ Base Researcher — Common Interface for All Academic Researchers
 Defines the standard interface that all specialized researchers must implement.
 Ensures consistency across the multi-agent research framework.
 """
+from __future__ import annotations
 
 from abc import ABC, abstractmethod
 from dataclasses import dataclass, field
@@ -15,11 +16,20 @@ import json
 
 # Import data access types (with fallbacks for type hints)
 try:
-    from .data_access import Exchange, OnChainMetric, SentimentSource, DataFrequency
+    from .data_access import (
+        Exchange,
+        OnChainMetric,
+        SentimentSource,
+        DataFrequency,
+        DataManager,
+    )
     HAS_DATA_ACCESS_TYPES = True
+    HAS_DATA_ACCESS = True
 except ImportError:
     # Define placeholder types for type hints if data_access not available
     HAS_DATA_ACCESS_TYPES = False
+    HAS_DATA_ACCESS = False
+    DataManager = None  # type: ignore[assignment]
     
     class Exchange:
         BINANCE = "binance"
