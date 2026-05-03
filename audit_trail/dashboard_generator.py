@@ -13884,7 +13884,11 @@ def generate():
                         if score >= 15
                         else "F"
                     )
-                    pick["_scoreBreakdown"] = result["elite_breakdown"]
+                    # _scoreBreakdown was a byte-identical duplicate of elite_breakdown
+                    # adding ~4.4 MB to dashboard_data.json (1267 B/pick * 3500 picks).
+                    # Removed 2026-05-03 to cut mobile load times. JS reads now prefer
+                    # elite_breakdown directly. The L14016 _fallback marker still ships
+                    # for picks that did not get a breakdown computed.
                     for meta_key in (
                         "strategy_top_symbol",
                         "strategy_top_symbol_pnl_pct",
