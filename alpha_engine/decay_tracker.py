@@ -18,10 +18,12 @@ import json
 import math
 import os
 from dataclasses import dataclass, field
-from datetime import datetime, timedelta
-from typing import Any
+from datetime import datetime, timedelta, timezone
+from typing import Any, Iterable
 
 import numpy as np
+
+from .statistical_rigor import sharpe as _sharpe
 
 
 @dataclass
@@ -281,7 +283,120 @@ class DecayTracker:
         return alerts
 
 
+# ---------------------------------------------------------------------------
+# Per-source decay blocks (Theme F): rolling-90d vs rolling-365d Sharpe
+# ---------------------------------------------------------------------------
+# Stateless function used by tools/run_strategy_research.py and tests. Restored
+# after a91419 (DecayTracker class refactor) accidentally dropped it. Original
+# spec lives in PR #626 (commit c3e109f0a6c).
+def _parse_ts(ts) -> datetime | None:
+    """Best-effort parse of the closed_picks.json timestamp formats."""
+    if isinstance(ts, datetime):
+        return ts if ts.tzinfo else ts.replace(tzinfo=timezone.utc)
+    if not isinstance(ts, str) or not ts:
+        return None
+    s = ts.strip()
+    if s.endswith("Z"):
+        s = s[:-1] + "+00:00"
+    try:
+        dt = datetime.fromisoformat(s)
+    except ValueError:
+        try:
+            dt = datetime.strptime(s[:19], "%Y-%m-%dT%H:%M:%S").replace(
+                tzinfo=timezone.utc
+            )
+        except ValueError:
+            return None
+    return dt if dt.tzinfo else dt.replace(tzinfo=timezone.utc)
+
+
+def compute_decay_blocks(
+    closed_picks: Iterable[dict],
+    *,
+    short_days: int = 90,
+    long_days: int = 365,
+    min_short_window_trades: int = 10,
+    min_long_window_trades: int = 30,
+    decay_threshold: float = 0.5,
+    now: datetime | None = None,
+    pnl_field: str = "pnl_pct",
+    ts_field: str = "closed_at",
+    source_field: str = "source_system",
+) -> dict:
+    """Per-source-system decay block.
+
+    Returns ``{source_system: {sharpe_short, sharpe_long, ratio, status,
+    n_short, n_long}}``. ``status`` is one of:
+
+        * ``"healthy"``      -- ratio >= decay_threshold
+        * ``"decaying"``     -- ratio < decay_threshold
+        * ``"insufficient"`` -- not enough trades in either window
+    """
+    ref = now or datetime.now(timezone.utc)
+    if ref.tzinfo is None:
+        ref = ref.replace(tzinfo=timezone.utc)
+    short_cut = ref - timedelta(days=short_days)
+    long_cut = ref - timedelta(days=long_days)
+
+    short_pnl: dict[str, list[float]] = {}
+    long_pnl: dict[str, list[float]] = {}
+    for p in closed_picks:
+        src = p.get(source_field) or "unknown"
+        ts = _parse_ts(p.get(ts_field) or p.get("resolved_at") or p.get("timestamp"))
+        if ts is None:
+            continue
+        pnl = p.get(pnl_field)
+        if pnl is None:
+            continue
+        try:
+            pnl_f = float(pnl)
+        except (TypeError, ValueError):
+            continue
+        if not math.isfinite(pnl_f):
+            continue
+        if ts >= long_cut:
+            long_pnl.setdefault(src, []).append(pnl_f)
+        if ts >= short_cut:
+            short_pnl.setdefault(src, []).append(pnl_f)
+
+    out: dict[str, dict] = {}
+    sources = set(long_pnl) | set(short_pnl)
+    for src in sources:
+        short_returns = short_pnl.get(src, [])
+        long_returns = long_pnl.get(src, [])
+        n_short = len(short_returns)
+        n_long = len(long_returns)
+        if n_short < min_short_window_trades or n_long < min_long_window_trades:
+            out[src] = {
+                "sharpe_short": None,
+                "sharpe_long": None,
+                "ratio": None,
+                "status": "insufficient",
+                "n_short": n_short,
+                "n_long": n_long,
+            }
+            continue
+        sh_short = _sharpe(short_returns, periods_per_year=252.0)
+        sh_long = _sharpe(long_returns, periods_per_year=252.0)
+        if sh_long == 0:
+            ratio = None
+            status = "insufficient"
+        else:
+            ratio = sh_short / sh_long
+            status = "healthy" if ratio >= decay_threshold else "decaying"
+        out[src] = {
+            "sharpe_short": sh_short,
+            "sharpe_long": sh_long,
+            "ratio": ratio,
+            "status": status,
+            "n_short": n_short,
+            "n_long": n_long,
+        }
+    return out
+
+
 __all__ = [
     "StrategyStatus",
     "DecayTracker",
+    "compute_decay_blocks",
 ]
