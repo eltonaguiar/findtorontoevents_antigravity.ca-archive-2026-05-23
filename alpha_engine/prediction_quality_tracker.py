@@ -303,7 +303,7 @@ def compute_profit_factor(closed, hours=None):
     downstream consumers (`profit_factor_7d`, `profit_factor_all` in
     forward_tracking.json) remain JSON-serializable without code changes.
     """
-    from .utils.math_utils import compute_profit_factor as _canonical_pf
+    from alpha_engine.utils.math_utils import compute_profit_factor as _canonical_pf
 
     now = datetime.now(timezone.utc)
     picks = closed
