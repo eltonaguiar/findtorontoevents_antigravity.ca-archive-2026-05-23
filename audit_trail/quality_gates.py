@@ -1555,6 +1555,42 @@ def _non_crypto_active_raw_score_bypass(pick: Dict[str, Any]) -> bool:
     return True
 
 
+# ── B18: Shadow-mode auto-promotion constants (default-OFF) ──
+# Strategies with zero closed history but active emission are trapped in the
+# chicken-and-egg problem: the HC gate requires forward-WR to promote, but
+# forward-WR requires closed picks, which requires passing the gate.
+# Shadow promotion breaks the trap by allowing ONE pick per qualifying strategy
+# through as a labeled "shadow active" pick (visible on /audit, sized 10% of normal).
+# Operator flips SHADOW_MODE_AUTO_PROMOTE_ENABLED=1 to activate.
+_SHADOW_EMIT_WINDOW_DAYS = 14  # look-back window for raw-emit count
+_SHADOW_MIN_RAW_EMITS = 10     # minimum raw emits in window to qualify
+_SHADOW_MAX_CONCURRENT = 5     # global cap on simultaneous shadow picks
+_SHADOW_SIZE_MULTIPLIER = 0.1  # informational sizing hint (10% of normal)
+
+
+def should_shadow_promote(
+    strategy: str,
+    raw_emit_count: int,
+    closed_count: int,
+) -> bool:
+    """Return True when a zero-history strategy qualifies for shadow promotion.
+
+    Requires SHADOW_MODE_AUTO_PROMOTE_ENABLED=1 (default=0 → no behavior change).
+    A strategy qualifies when it has no closed-pick history yet is actively
+    emitting picks (≥10 in the current raw-active pool, used as a proxy for
+    the 14-day window since the raw pool is refreshed each cycle).
+    """
+    if os.environ.get("SHADOW_MODE_AUTO_PROMOTE_ENABLED", "0") != "1":
+        return False
+    if not strategy:
+        return False
+    if closed_count > 0:
+        return False  # strategy already has history; gate applies normally
+    if raw_emit_count < _SHADOW_MIN_RAW_EMITS:
+        return False
+    return True
+
+
 def _ueps_long_horizon_bypass_active(pick: Dict[str, Any]) -> bool:
     """Per reports/UEPS_GATE_FIX_PLAN_2026_05_01.md (3-AI unanimous Option B).
 

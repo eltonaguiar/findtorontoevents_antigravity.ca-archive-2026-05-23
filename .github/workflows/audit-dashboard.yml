@@ -700,6 +700,15 @@ jobs:
               ftp_upload(ftp, "audit_dashboard/dashboard_enhancements.js", f"/{SITE_ROOT}/audit", "dashboard_enhancements.js", label)
               ftp_upload(ftp, "audit_dashboard/funds.html", f"/{SITE_ROOT}/audit", "funds.html", label)
 
+              # Apache config: gzip + cache-control. Without mod_deflate the
+              # 17-22 MB dashboard_data.json times out on mobile cellular and
+              # surfaces the misleading "No data loaded" empty state from
+              # template.html:16375.
+              try:
+                  ftp_upload(ftp, "audit_dashboard/.htaccess", f"/{SITE_ROOT}/audit", ".htaccess", label)
+              except Exception as e:
+                  print(f"  [{label}] .htaccess upload failed (non-fatal): {e}")
+
               # Data folder
               ensure_dir(ftp, "data")
               data_dir = Path("audit_dashboard/data")

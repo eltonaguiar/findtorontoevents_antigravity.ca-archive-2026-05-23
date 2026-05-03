@@ -7450,7 +7450,7 @@ function _picksTableInner(picks, cols) {
         const _rawScore = p.score != null ? p.score : (p.elite_score != null ? p.elite_score : p.ml_score);
         if (_rawScore == null) return '<td class="num" style="color:var(--text-dim)">\u2014</td>';
         const s = _rawScore ?? 0;
-        const b = p._scoreBreakdown || {};
+        const b = p.elite_breakdown || p._scoreBreakdown || {};
         const color = s > 100 ? '#f59e0b' : s >= 70 ? 'var(--green)' : s >= 45 ? 'var(--yellow)' : 'var(--red)';
         // v99: ADJUSTED GRADE THRESHOLDS - 98% F grades was meaningless
         // Old: 80=A, 70=B, 55=C, 40=D, <40=F - with punitive scoring, 98% got F
@@ -15055,7 +15055,7 @@ function renderPerformance() {
     p.has_conflict = p.has_conflict ?? false;
     p.recent_pnl = p.recent_pnl ?? 0;
     p.recent_max_dd = p.recent_max_dd ?? 0;
-    const result = Number.isFinite(Number(p.score)) ? { score: Number(p.score), breakdown: p._scoreBreakdown || {} } : computeScore(p);
+    const result = Number.isFinite(Number(p.score)) ? { score: Number(p.score), breakdown: (p.elite_breakdown || p._scoreBreakdown || {}) } : computeScore(p);
     p._perfScore = result.score;
     p._perfScored = true;
   });
@@ -16756,7 +16756,7 @@ setTimeout(function() { if (typeof init === "function") init(); else console.war
         const t = new Date(p.timestamp).getTime();
         if (!isNaN(t)) p.age_hours = Math.max(0, (_now - t) / 3600000);
       }
-      const result = Number.isFinite(Number(p.score)) ? { score: Number(p.score), breakdown: p._scoreBreakdown || {} } : computeScore(p);
+      const result = Number.isFinite(Number(p.score)) ? { score: Number(p.score), breakdown: (p.elite_breakdown || p._scoreBreakdown || {}) } : computeScore(p);
       p._score = result.score;
     });
     // Take top N by score
@@ -17035,7 +17035,7 @@ setTimeout(function() { if (typeof init === "function") init(); else console.war
 
   // ?? Main analysis generator ??
   function generateAnalysis(p) {
-    const b = p._scoreBreakdown || {};
+    const b = p.elite_breakdown || p._scoreBreakdown || {};
     const score = p.score || 0;
     // v99: ADJUSTED GRADE THRESHOLDS - 98% F grades was meaningless
     const grade = score >= 70 ? 'A' : score >= 55 ? 'B' : score >= 40 ? 'C' : score >= 25 ? 'D' : 'F';
