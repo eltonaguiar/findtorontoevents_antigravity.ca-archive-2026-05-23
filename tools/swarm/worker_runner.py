@@ -34,6 +34,7 @@ SWARM_DIR = REPO / "swarm_runs"
 API_CONSULT = REPO / "tools" / "swarm" / "api_consult.py"
 
 CLI_ENGINES = {"claude", "gemini", "opencode", "kilo", "copilot"}
+PTY_ENGINES = {"freebuff"}
 API_ENGINES = {"deepseek", "cerebras", "xai", "inception", "ollama_cloud"}
 
 
@@ -173,6 +174,17 @@ def call_copilot(prompt: str, args: argparse.Namespace) -> tuple[str, str]:
     return out, ""
 
 
+def call_pty_engine(engine: str, prompt: str, args: argparse.Namespace) -> tuple[str, str]:
+    """Drive freebuff (or other TUI-only engines) via pty_driver.py."""
+    pty_script = REPO / "tools" / "swarm" / "pty_driver.py"
+    cmd = [sys.executable, str(pty_script), "--cli", engine, "-",
+           "--hard-timeout", "300", "--idle-secs", "15"]
+    rc, out, err = _run(cmd, stdin_data=prompt, timeout=420)
+    if rc != 0:
+        sys.stderr.write(f"[{engine} pty rc={rc}] {err[-500:]}\n")
+    return out, ""
+
+
 def call_api_consultant(engine: str, prompt: str, args: argparse.Namespace) -> tuple[str, str]:
     """Drive tools/swarm/api_consult.py with stdin prompt."""
     if not API_CONSULT.exists():
@@ -218,6 +230,8 @@ def main() -> int:
                 raw, sid = call_opencode_or_kilo(eng, prompt, args)
             elif eng == "copilot":
                 raw, sid = call_copilot(prompt, args)
+            elif eng in PTY_ENGINES:
+                raw, sid = call_pty_engine(eng, prompt, args)
             elif eng in API_ENGINES:
                 raw, sid = call_api_consultant(eng, prompt, args)
             else:
