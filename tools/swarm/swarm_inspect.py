@@ -88,12 +88,43 @@ def _preview(raw: str, n: int = 80) -> str:
 
 
 def inspect_run(run_dir: Path) -> dict:
-    """Walk a swarm_runs/<TS>/ dir and return per-engine inspection report."""
+    """Walk a swarm_runs/<TS>/ dir and return per-engine inspection report.
+
+    Two run shapes are supported:
+
+    - **Fan-out** (default, written by `swarm_run.py`): files like
+      `engine.json` or `pr_<N>.<engine>.json`. Engine name is derived from
+      the last dot-segment of the filename stem.
+    - **Chain** (written by `swarm_followup.py`): files like
+      `turn_<N>_<name>.json`, all from a single engine recorded in
+      `_chain_summary.json::engine`. Each row is labelled
+      ``<engine>:turn_<N>`` so a multi-turn deep-dive doesn't masquerade
+      as N different "engines" called `turn_1_priming`, `turn_2_analysis`,
+      etc. Detection rule: presence of `_chain_summary.json` in run_dir.
+    """
     if not run_dir.exists():
         raise FileNotFoundError(f"{run_dir} does not exist")
+
+    # Detect chain vs fan-out.
+    chain_summary_path = run_dir / "_chain_summary.json"
+    is_chain = chain_summary_path.exists()
+    chain_engine = ""
+    if is_chain:
+        try:
+            chain_meta = json.loads(
+                chain_summary_path.read_text(encoding="utf-8", errors="replace"))
+            chain_engine = chain_meta.get("engine") or ""
+        except Exception:
+            chain_meta = {}
+            chain_engine = ""
+
+    # Chain prompt sidecars (written by swarm_followup._resolve_turn_prompt)
+    # are `_turn_<N>_<name>_prompt.md` — already covered by the `_*` skip,
+    # but be explicit about excluding non-JSON anyway.
     engines: list[dict] = []
-    # Match engine.json (single fan-out) and pr_<N>.<engine>.json (PR dispatch).
     for f in sorted(run_dir.iterdir()):
+        if not f.is_file():
+            continue
         if f.suffix != ".json":
             continue
         if f.name.startswith("_"):
@@ -109,12 +140,25 @@ def inspect_run(run_dir: Path) -> dict:
             raw = raw_path.read_text(encoding="utf-8", errors="replace") if raw_path.exists() else ""
         except Exception:
             raw = ""
-        # Prefer filename-derived engine (what the worker invoked) over the
-        # envelope's engine field (which the model can spoof — e.g. cerebras
-        # responses sometimes claim engine="gpt-4o").
-        engine_name = f.stem.split(".")[-1]
-        if envelope and isinstance(envelope, dict) and not engine_name:
-            engine_name = envelope.get("engine") or ""
+
+        if is_chain:
+            # Chain filenames are `turn_<N>_<name>.json`. Label as
+            # `<engine>:turn_<N>` so the table reflects the real engine.
+            stem = f.stem  # e.g. "turn_1_priming"
+            turn_label = stem
+            m = re.match(r"^(turn_\d+)(?:_.+)?$", stem)
+            if m:
+                turn_label = m.group(1)
+            engine_name = (f"{chain_engine}:{turn_label}"
+                           if chain_engine else turn_label)
+        else:
+            # Fan-out: prefer filename-derived engine (what the worker
+            # invoked) over the envelope's engine field (which the model can
+            # spoof — e.g. cerebras responses sometimes claim engine="gpt-4o").
+            engine_name = f.stem.split(".")[-1]
+            if envelope and isinstance(envelope, dict) and not engine_name:
+                engine_name = envelope.get("engine") or ""
+
         rec = {
             "file": f.name,
             "engine": engine_name,
@@ -128,12 +172,20 @@ def inspect_run(run_dir: Path) -> dict:
         engines.append(rec)
 
     summary = {}
-    summary_path = run_dir / "_summary.json"
-    if summary_path.exists():
+    if is_chain:
+        # Surface the chain summary as the inspection summary so callers
+        # (and --json consumers) can see ok_count / total / session ids.
         try:
-            summary = json.loads(summary_path.read_text(encoding="utf-8"))
+            summary = chain_meta  # already parsed above
         except Exception:
             summary = {}
+    else:
+        summary_path = run_dir / "_summary.json"
+        if summary_path.exists():
+            try:
+                summary = json.loads(summary_path.read_text(encoding="utf-8"))
+            except Exception:
+                summary = {}
 
     # Status verdict per engine.
     healthy = sum(1 for e in engines if "HEALTHY" in e["flags"])
@@ -142,6 +194,8 @@ def inspect_run(run_dir: Path) -> dict:
                                                   "CREDITS?", "AUTH?", "TUI_ONLY")))
     return {
         "run_dir": str(run_dir),
+        "run_kind": "chain" if is_chain else "fanout",
+        "chain_engine": chain_engine,
         "engines": engines,
         "engine_count": len(engines),
         "healthy": healthy,
@@ -151,8 +205,17 @@ def inspect_run(run_dir: Path) -> dict:
 
 
 def render_table(report: dict) -> str:
-    lines = [f"=== swarm_inspect: {report['run_dir']} ==="]
-    lines.append(f"engines={report['engine_count']}  healthy={report['healthy']}  suspect={report['suspect']}")
+    kind = report.get("run_kind", "fanout")
+    chain_engine = report.get("chain_engine") or ""
+    header = f"=== swarm_inspect: {report['run_dir']} ==="
+    lines = [header]
+    if kind == "chain":
+        lines.append(f"run_kind=chain  engine={chain_engine or '(unknown)'}  "
+                     f"turns={report['engine_count']}  "
+                     f"healthy={report['healthy']}  suspect={report['suspect']}")
+    else:
+        lines.append(f"run_kind=fanout  engines={report['engine_count']}  "
+                     f"healthy={report['healthy']}  suspect={report['suspect']}")
     lines.append("")
     headers = ["engine", "raw_B", "env_B", "flags", "preview"]
     rows = [headers]
@@ -186,7 +249,7 @@ def find_latest_run() -> Path | None:
         return None
     candidates = []
     for p in SWARM_DIR.iterdir():
-        if p.is_dir() and p.name.startswith(("run_", "20")):
+        if p.is_dir() and p.name.startswith(("run_", "followup_", "20")):
             candidates.append(p)
     if not candidates:
         return None

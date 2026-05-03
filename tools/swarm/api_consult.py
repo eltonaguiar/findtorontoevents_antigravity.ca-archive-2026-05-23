@@ -120,6 +120,127 @@ def call_cerebras(prompt: str, model_override: str | None) -> str:
     return resp.choices[0].message.content or ""
 
 
+# Smart punctuation -> ASCII. Local `ollama` CLI line-wraps + cloud models
+# emit U+2018/2019/201C/201D/2011 etc. that break json.loads downstream.
+_OLLAMA_SMART_PUNCT = {
+    "‘": "'", "’": "'", "‚": "'", "‛": "'",
+    "“": '"', "”": '"', "„": '"', "‟": '"',
+    "′": "'", "″": '"',
+    "‑": "-", "–": "-", "—": "-",
+    "…": "...",
+}
+
+
+def _ollama_normalize_smart_punct(s: str) -> str:
+    if not s:
+        return s
+    for src, dst in _OLLAMA_SMART_PUNCT.items():
+        if src in s:
+            s = s.replace(src, dst)
+    return s
+
+
+def _ollama_repair_wrap_dup(s: str) -> str:
+    """The local `ollama` CLI on Windows soft-wraps output at terminal
+    width even when piped, AND replays the wrapped suffix at the start of
+    the next line. Two flavors observed:
+
+      A) Wrap mid-string, continuation:
+           "...long-short tilt (value, momentum, quality) \\ncalibrated on MSCI..."
+         (literal LF inside JSON string — invalid.)
+
+      B) Wrap mid-token, replay duplicate:
+           "...fallback chain"\\nchain",
+           "...multi-pro\\nmulti-provider sanity checks"
+           "...risk model\\nmodel",
+         (the suffix from the truncated line gets re-emitted on next line.)
+
+    Repair strategy (line-based, run BEFORE structural JSON parsing):
+      1. Split on '\\n'. For each adjacent pair (prev, cur):
+         - If cur starts with a token T and prev ends with that same T
+           (with optional trailing punctuation like ',' or '"' or ' ' on prev),
+           treat as wrap-dup: drop the duplicate prefix from cur.
+         - Specifically: find the longest k>=2 such that the last k chars
+           of prev's trailing word equal the first k chars of cur's leading
+           word; if found, strip those k chars from the head of cur.
+      2. Then handle flavor (A): inside any remaining JSON string literal,
+         replace bare LF with space.
+    """
+    if not s:
+        return s
+    import re as _re
+    lines = s.split("\n")
+    if len(lines) < 2:
+        return s
+    repaired: list[str] = [lines[0]]
+    for cur in lines[1:]:
+        prev = repaired[-1]
+        # Extract trailing word of prev (alnum + apostrophe + hyphen).
+        m_prev = _re.search(r"([A-Za-z0-9'\-]+)([\"',\s]*)$", prev)
+        m_cur = _re.match(r"^([A-Za-z0-9'\-]+)", cur)
+        new_cur = cur
+        if m_prev and m_cur:
+            prev_word = m_prev.group(1)
+            cur_word = m_cur.group(1)
+            # Check prefix-overlap: is cur_word a prefix-replay that finishes prev_word?
+            # Pattern (B1): prev_word == cur_word -> drop cur_word.
+            # Pattern (B2): cur_word startswith prev_word -> cur is the completed token.
+            #               Replace prev_word in prev with cur_word, drop cur_word from cur.
+            # Pattern (B3): prev_word endswith some prefix of cur_word -> overlap.
+            if prev_word == cur_word:
+                # Exact replay: drop the duplicate token at start of cur.
+                new_cur = cur[len(cur_word):]
+                # If prev already ends with the structural punct that cur
+                # tried to re-emit (e.g. prev=`...chain"`, cur=`chain",` ->
+                # new_cur=`",`), drop those redundant chars from cur.
+                prev_tail = m_prev.group(2)  # punct after prev_word in prev
+                # Strip from new_cur any leading chars that are already in prev_tail.
+                k = 0
+                while k < len(new_cur) and k < len(prev_tail) and new_cur[k] == prev_tail[k]:
+                    k += 1
+                # Also: a common pattern is prev ends `chain"` and cur is `chain",` ->
+                # after dropping `chain`, new_cur=`",`. The `"` is redundant
+                # (prev already closed the string). Drop matching close-quote.
+                if k == 0 and new_cur.startswith('"') and prev_tail.endswith('"'):
+                    new_cur = new_cur[1:]
+                else:
+                    new_cur = new_cur[k:]
+            elif cur_word.startswith(prev_word) and len(cur_word) > len(prev_word):
+                # cur has the FULL token; prev was truncated. Replace in prev.
+                # Only safe if prev_word appears at end of prev's content
+                # (allowing punct tail like `"`).
+                prev_tail = m_prev.group(2)
+                idx = prev.rfind(prev_word + prev_tail)
+                if idx >= 0 and idx + len(prev_word) + len(prev_tail) == len(prev):
+                    repaired[-1] = prev[:idx] + cur_word + prev_tail
+                    new_cur = cur[len(cur_word):]
+        repaired.append(new_cur)
+    joined = "\n".join(repaired)
+
+    # Now flavor (A): replace bare LF inside JSON string literals with space.
+    out: list[str] = []
+    in_str = False
+    escape = False
+    for ch in joined:
+        if escape:
+            out.append(ch)
+            escape = False
+            continue
+        if ch == "\\" and in_str:
+            out.append(ch)
+            escape = True
+            continue
+        if ch == '"':
+            in_str = not in_str
+            out.append(ch)
+            continue
+        if in_str and ch in ("\n", "\r"):
+            out.append(" ")
+            continue
+        out.append(ch)
+    return "".join(out)
+
+
 def call_ollama_cloud(prompt: str, model_override: str | None) -> str:
     """Use local `ollama` CLI (it's signed-in for cloud-tagged models).
     OLLAMA_CLOUD_KEY env is an SSH push-key, NOT a chat token; do not use it for HTTP.
@@ -139,7 +260,23 @@ def call_ollama_cloud(prompt: str, model_override: str | None) -> str:
     import re
     out = re.sub(r"\x1b\[[0-9?;]*[a-zA-Z]", "", out)
     out = re.sub(r"Thinking\.\.\..*?\.\.\.done thinking\.\s*", "", out, flags=re.DOTALL)
-    return out.strip()
+    out = _ollama_normalize_smart_punct(out)
+    out = _ollama_repair_wrap_dup(out)
+    # Sanity: try parsing as JSON; if it fails, log first/last 200 chars to
+    # stderr so downstream debug has signal. Don't raise — caller's
+    # _extract_json_object has its own repair path.
+    candidate = out.strip()
+    if candidate.startswith("{") and candidate.endswith("}"):
+        try:
+            json.loads(candidate)
+        except json.JSONDecodeError as e:
+            sys.stderr.write(
+                f"[ollama_cloud parse-warn] {type(e).__name__}: {e.msg} "
+                f"@ line {getattr(e, 'lineno', '?')} col {getattr(e, 'colno', '?')}\n"
+                f"  head: {candidate[:200]!r}\n"
+                f"  tail: {candidate[-200:]!r}\n"
+            )
+    return candidate
 
 
 def main() -> int:

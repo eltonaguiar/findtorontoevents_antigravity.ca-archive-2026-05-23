@@ -133,3 +133,14 @@ xai          |   2   |  2 | 100 |    0    |  0  | -
 1. **ETF direction (momentum vs mean-reversion):** 4/5 momentum, 1/5 mean-reversion. Opposite trades on same instruments. → A/B paper-trade for 60d.
 2. **BOND viability:** 3/5 propose yield-curve steepness arb; 2/5 say no defensible approach until n>=100. → Passive data-collection only.
 3. **30d FOREX dragger handling:** 2/5 say kill outright, 3/5 say mutate-then-kill. Internal `MUTATION_THREE_AXIS_PROTOCOL.md` already mandates mutate-first; v2 reinforces.
+
+## FOREX deep-dive chain (Run #3)
+
+- **Output:** [`FOREX_DEEP_DIVE.md`](FOREX_DEEP_DIVE.md)
+- **Run dir:** [`followup_forex_20260503T155122Z/`](followup_forex_20260503T155122Z/) (`_chain_summary.json`)
+- **Engine:** `deepseek` (deepseek-chat) — single-engine 4-turn sequential chain (priming → analysis → critique → final).
+- **Outcome:** 4/4 turns ok (rc=0). Total elapsed ~52.3 s (32.85 + 8.32 + 6.72 + 4.38). Sizes: 9.2 KB / 2.1 KB / 1.9 KB / 1.1 KB.
+- **Verdict:** FOREX drag (PF 0.27 / WR 46.4% / n=1169 post-resolver-v2) is concentrated in `forex_rsi2_mean_reversion` (n=616, raw PF 1.52, after-cost –32.2%) and `forex_carry_momentum` (n=66, PF 0.02). Together: 58.3% of class volume, 100% of net drag. Recommended axis per `docs/MUTATION_THREE_AXIS_PROTOCOL.md`: **regime** (ATR percentile gate). Confidence MEDIUM — turn-3 self-critique correctly flagged that "high-vol regimes have tighter spreads" assumption is empirically false for FX, so a negative falsification result may be regime-variable failure rather than strategy-edge failure.
+- **Cost:** within ~$0.15 budget (4 deepseek-chat calls, 9.2 KB priming + 3 follow-ups).
+- **Chain runner notes:** prior partial run (`followup_forex_20260503T154733Z/`) was deleted before re-run (Option A); turn-1 elapsed dropped from ~33 s to identical because the briefing was already in the API replay cache. The runner's `--from-session` chained correctly across all 4 turns (same `session_id_db` 55a2a7d3).
+- **Companion fix:** [`tools/swarm/swarm_inspect.py`](../tools/swarm/swarm_inspect.py) now detects chain runs via `_chain_summary.json` and labels rows as `<engine>:turn_<N>` instead of treating each `turn_<N>_<name>.json` as a separate fake-engine. Verified on this run dir + regression-tested on `run_20260503T153438Z/`.

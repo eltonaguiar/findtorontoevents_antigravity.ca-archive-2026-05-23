@@ -3,11 +3,10 @@
     Fan-out swarm dispatcher: runs (PR x engine) review jobs in parallel,
     aggregates with merge-captain, optionally runs red-team pass.
 
-    TODO: AutoResume currently parses the human-readable table output of
-    `python tools/swarm/session_manager.py list`. If session_manager.py grows a
-    `list --json` mode, switch Resolve-SessionsForPRs to use it for robustness
-    (the table parser is tolerant of variable column widths but breaks if
-    column headers/order change).
+    AutoResume prefers `python tools/swarm/session_manager.py list --json`
+    (added 2026-05-03) and parses metadata_json.out_file directly to map
+    sessions back to PRs. Falls back to the legacy table parser if --json
+    is unavailable (older session_manager.py).
 
 .EXAMPLE
     pwsh tools/swarm/swarm_dispatch.ps1 -Prs 669,676,665 -Engines claude,gemini,deepseek
@@ -110,6 +109,49 @@ function Resolve-SessionsForPRs {
     )
 
     $result = @{}
+
+    # Prefer --json mode (added 2026-05-03) for robustness; metadata_json is
+    # already parsed into an object so we can read out_file directly without
+    # a per-row `show` round-trip. Fall back to table parser if --json fails
+    # (older session_manager.py that doesn't recognise the flag).
+    $jsonOutput = & python $sessionMgrScript list --since-hours 72 --json 2>$null
+    if ($LASTEXITCODE -eq 0 -and $jsonOutput) {
+        try {
+            $sessions = ($jsonOutput | Out-String) | ConvertFrom-Json
+        } catch {
+            $sessions = $null
+            Write-Warning "[swarm] session_manager.py list --json parse failed: $($_.Exception.Message); falling back to table parser."
+        }
+        if ($sessions) {
+            # JSON path — list is already ORDER BY last_used_utc DESC, first
+            # hit per (engine, pr) wins.
+            foreach ($s in $sessions) {
+                $sid = "$($s.session_id)".Trim()
+                $eng = "$($s.engine)".Trim()
+                if (-not ($Engines -contains $eng)) { continue }
+                if (-not $sid) { continue }
+
+                # Pull out_file from parsed metadata_json (dict) and grep PR num.
+                $outFile = $null
+                if ($s.metadata_json -and $s.metadata_json.PSObject.Properties['out_file']) {
+                    $outFile = "$($s.metadata_json.out_file)"
+                }
+                if (-not $outFile) { continue }
+                $prMatch = ([regex]'pr_(\d+)\.[a-z_]+\.json').Match($outFile)
+                if (-not $prMatch.Success) { continue }
+                $prNum = [int]$prMatch.Groups[1].Value
+                if (-not ($Prs -contains $prNum)) { continue }
+
+                if (-not $result.ContainsKey($prNum)) { $result[$prNum] = @{} }
+                if (-not $result[$prNum].ContainsKey($eng)) {
+                    $result[$prNum][$eng] = $sid
+                }
+            }
+            return $result
+        }
+    }
+
+    # Fallback: legacy table parser.
     $listOutput = & python $sessionMgrScript list --since-hours 72 2>&1
     if ($LASTEXITCODE -ne 0) {
         Write-Warning "[swarm] session_manager.py list rc=$LASTEXITCODE; AutoResume yields empty map."
