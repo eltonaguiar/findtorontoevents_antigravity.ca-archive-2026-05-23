@@ -8,7 +8,6 @@ Modules:
 - outcome_resolver: trade outcome resolution engine
 """
 from alpha_engine.track_calculator import TrackCalculator, get_track_wr, find_asymmetries
-from alpha_engine.statistical_rigor import StrategyValidator, batch_validate, ValidationResult
 from alpha_engine.decay_tracker import DecayTracker, StrategyStatus
 
 __version__ = "2.0.0"
@@ -16,9 +15,6 @@ __all__ = [
     "TrackCalculator",
     "get_track_wr",
     "find_asymmetries",
-    "StrategyValidator",
-    "batch_validate",
-    "ValidationResult",
     "DecayTracker",
     "StrategyStatus",
 ]
