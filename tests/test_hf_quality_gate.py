@@ -9,12 +9,17 @@ from alpha_engine.hf_quality_gate import (
 )
 
 
-def test_disabled_by_default():
+def test_enabled_by_default():
+    # v2 (PR #660, 2026-05-03) flipped enabled -> True as the P0 fix.
+    # The previous v1 default (enabled=False) is intentionally retired.
     cfg = load_hf_quality_gates()
-    assert cfg.get("enabled") is False
+    assert cfg.get("enabled") is True
 
 
-def test_passes_when_disabled():
+def test_blocks_low_quality_pick_when_enabled():
+    # v2 gate is always-enabled; a pick with weak elite_score / RR / stale age
+    # must be rejected with an "hf_gate_*" reason rather than passing through
+    # like it did under v1's enabled=False default.
     scored = {
         "elite_score": 10,
         "rr_ratio": 0.5,
@@ -22,7 +27,9 @@ def test_passes_when_disabled():
         "trust_tier": "SANDBOX",
         "asset_class": "CRYPTO",
     }
-    assert hf_smart_pick_post_score_reason(scored, {}, cfg=load_hf_quality_gates()) is None
+    reason = hf_smart_pick_post_score_reason(scored, {}, cfg=load_hf_quality_gates())
+    assert reason is not None
+    assert reason.startswith("hf_gate_")
 
 
 def test_elite_and_rr_when_enabled(tmp_path: Path):
