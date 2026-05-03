@@ -13,6 +13,7 @@ Usage:
     python tools/hc_gate_failure_report.py
     python tools/hc_gate_failure_report.py --json  # machine-readable
     python tools/hc_gate_failure_report.py --class EQUITY  # filter to one class
+    python tools/hc_gate_failure_report.py --promote  # write promoted near-miss picks
 """
 from __future__ import annotations
 
@@ -125,6 +126,7 @@ def main():
     parser.add_argument("--json", action="store_true", help="JSON output")
     parser.add_argument("--class", dest="asset_class", default=None, help="Filter to one asset class")
     parser.add_argument("--data", default="audit_dashboard/data/dashboard_data.json")
+    parser.add_argument("--promote", action="store_true", help="Write promoted near-miss picks to data/near_miss_promoted.json")
     args = parser.parse_args()
 
     d = json.load(open(args.data, encoding="utf-8"))
@@ -166,6 +168,36 @@ def main():
                     "source": p.get("source_system"),
                     "strategy": p.get("strategy"),
                 })
+
+    if args.promote:
+        # Write near-miss picks to data/near_miss_promoted.json for ingestion
+        out_path = Path("data/near_miss_promoted.json")
+        out_path.parent.mkdir(parents=True, exist_ok=True)
+        with open(out_path, "w") as f:
+            json.dump(
+                {
+                    "generated_at": datetime.now(timezone.utc).isoformat(),
+                    "total_near_miss": sum(len(v) for v in near_miss.values()),
+                    "near_miss_by_class": {k: len(v) for k, v in near_miss.items()},
+                    "picks": [
+                        {
+                            "symbol": p["symbol"],
+                            "class": ac,
+                            "score": p["score"],
+                            "fwd_wr": p["fwd_wr"],
+                            "fwd_n": p["fwd_n"],
+                            "source": p["source"],
+                            "strategy": p["strategy"],
+                        }
+                        for ac, picks in near_miss.items()
+                        for p in picks[:10]  # cap per class
+                    ],
+                },
+                f, indent=2, default=str
+            )
+        print(f"  [PROMOTE] Wrote {sum(len(v) for v in near_miss.values())} near-miss picks to {out_path}")
+        print("  [PROMOTE] Ingest via: python tools/ingest_near_miss.py (or production_scanner.py will auto-promote)")
+        return 0
 
     if args.json:
         out = {
