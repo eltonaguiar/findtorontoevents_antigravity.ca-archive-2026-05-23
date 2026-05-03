@@ -102,8 +102,8 @@ Commit made to `docs/buffy-pr-review-2026-05-03` branch, pushed to origin.
 
 | PR | Title | Verdict | Blocker |
 |----|-------|---------|---------|
+| #703 | kelly vol-target clamp | **MERGED** | Already merged at session start |
 | #704 | walkforward payload restore | MERGE | None |
-| #703 | kelly vol-target clamp | MERGED | — |
 | #700 | PR action plan + 14-day timeline | MERGE | None |
 | #699 | Unified gate framework + audit script | MERGE | None |
 | #681 | strategy-decay guard | REQUEST CHANGES | Data path error, profitable strategies flagged, no env gate, no WF validation |
@@ -119,6 +119,8 @@ Commit made to `docs/buffy-pr-review-2026-05-03` branch, pushed to origin.
 | #615 | 5 scanner blockers | REQUEST CHANGES | Circuit breaker safety bypass, `__builtins__` regression, unreachable code, scope creep |
 | #608 | live smoke test | HOLD | Rebase required |
 | #597 | P0 fixes + USDCHF investigation | REQUEST CHANGES | Must split 4 workstreams, frontend regression, stale branch |
+
+**TOTALS:** 15 PRs reviewed | 1 merged (#703) | 1 merged during session (#704) | 13 open: 8 MERGE / 4 HOLD / 5 REQUEST CHANGES
 
 ---
 
