@@ -144,3 +144,14 @@ xai          |   2   |  2 | 100 |    0    |  0  | -
 - **Cost:** within ~$0.15 budget (4 deepseek-chat calls, 9.2 KB priming + 3 follow-ups).
 - **Chain runner notes:** prior partial run (`followup_forex_20260503T154733Z/`) was deleted before re-run (Option A); turn-1 elapsed dropped from ~33 s to identical because the briefing was already in the API replay cache. The runner's `--from-session` chained correctly across all 4 turns (same `session_id_db` 55a2a7d3).
 - **Companion fix:** [`tools/swarm/swarm_inspect.py`](../tools/swarm/swarm_inspect.py) now detects chain runs via `_chain_summary.json` and labels rows as `<engine>:turn_<N>` instead of treating each `turn_<N>_<name>.json` as a separate fake-engine. Verified on this run dir + regression-tested on `run_20260503T153438Z/`.
+
+## Swarm self-review (Run #4 — 2026-05-03T16:38:57Z UTC)
+
+- **Synthesis:** [`SWARM_SELF_REVIEW.md`](./SWARM_SELF_REVIEW.md)
+- **Run dir:** `swarm_runs/self_review_20260503T163857Z/`
+- **Preset:** `consensus-3` (deepseek, xai, kilo) + `--red-team` (claude opus)
+- **Engines OK:** 2 of 3 substantive (deepseek HEALTHY, xai HEALTHY, kilo ZERO/PARSE_FAILED). Red-team itself returned non-JSON (auto-flagged HIGH fabrication risk by its own wrapper).
+- **Cost:** $0.0653 actual vs $0.50 cap.
+- **Top 3 improvements (ranked):** (1) wire personas into engine calls [imp-A, M], (2) enrich `_calls.jsonl` audit trail with timing/retry/fingerprint/transport-status [imp-B, S], (3) build `tools/swarm/resolver.py` for confidence-weighted disagreement resolution [imp-C, L].
+- **Methodology bug surfaced:** the METHODOLOGY.md "auditable timestamped reasoning traces" claim is weaker than advertised — only 3/16 deepseek calls today carry a trace; `_calls.jsonl` lacks retry/fingerprint/transport-status. imp-B closes this.
+- **Cross-engine contradiction needing resolution:** voting weight source for the proposed auto-resolver — deepseek wants self-reported confidence, xai wants historical reliability from `_calls.jsonl`. Combine: `weight = self_conf * historical_ok_rate`.
