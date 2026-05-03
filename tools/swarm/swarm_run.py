@@ -67,7 +67,9 @@ def _now() -> str:
 
 def run_one(engine: str, prompt_file: Path, out_file: Path,
             *, pr: int | None, json_strict: bool, model: str | None,
-            session_id: str | None = None) -> dict:
+            session_id: str | None = None,
+            from_session: str | None = None,
+            persist_session: bool = False) -> dict:
     cmd = [sys.executable, str(WORKER),
            "--engine", engine,
            "--prompt-file", str(prompt_file),
@@ -80,6 +82,10 @@ def run_one(engine: str, prompt_file: Path, out_file: Path,
         cmd += ["--model", model]
     if session_id:
         cmd += ["--session-id", session_id]
+    if from_session:
+        cmd += ["--from-session", from_session]
+    if persist_session:
+        cmd += ["--persist-session"]
     t0 = time.time()
     try:
         proc = subprocess.run(cmd, capture_output=True, text=True,
@@ -108,6 +114,7 @@ def run_one(engine: str, prompt_file: Path, out_file: Path,
         "out_size": out_size,
         "stderr_tail": stderr_tail,
         "session_id": session_id or "",
+        "from_session": from_session or "",
     }
 
 
@@ -136,6 +143,36 @@ def _load_yaml_config(path: Path, *, ts: str) -> dict:
         ) from e
 
 
+def _parse_from_session_by_engine(spec: str | None) -> dict[str, str]:
+    """Parse 'eng1=sid1,eng2=sid2' into {eng1: sid1, eng2: sid2}.
+
+    Empty/None input returns {}. Whitespace tolerated. Bad pairs raise
+    SystemExit so the user gets an actionable message instead of a silent
+    no-resume.
+    """
+    if not spec:
+        return {}
+    out: dict[str, str] = {}
+    for pair in spec.split(","):
+        pair = pair.strip()
+        if not pair:
+            continue
+        if "=" not in pair:
+            raise SystemExit(
+                f"--from-session-by-engine: bad pair {pair!r} "
+                f"(expected ENGINE=SESSION_ID)"
+            )
+        eng, _, sid = pair.partition("=")
+        eng = eng.strip()
+        sid = sid.strip()
+        if not eng or not sid:
+            raise SystemExit(
+                f"--from-session-by-engine: empty engine or sid in {pair!r}"
+            )
+        out[eng] = sid
+    return out
+
+
 def _engines_from_yaml(cfg: dict) -> list[dict]:
     """Normalize cfg['engines'] into [{name, model?, json_strict?}, ...]."""
     raw = cfg.get("engines") or []
@@ -152,6 +189,8 @@ def _engines_from_yaml(cfg: dict) -> list[dict]:
                 entry["model"] = item["model"]
             if "json_strict" in item:
                 entry["json_strict"] = bool(item["json_strict"])
+            if item.get("from_session"):
+                entry["from_session"] = str(item["from_session"])
             out.append(entry)
         else:
             raise SystemExit(f"[swarm-run] bad engine entry type: {item!r}")
@@ -175,6 +214,11 @@ def main() -> int:
     ap.add_argument("--model", help="override model for all engines that accept --model")
     ap.add_argument("--persist-sessions", action="store_true",
                     help="record each engine run as a session in swarm_runs/_sessions.db")
+    ap.add_argument("--from-session-by-engine",
+                    help="resume specific engines from prior sessions. "
+                         "Format: ENGINE=SID[,ENGINE=SID...]. Engines not in "
+                         "the map start fresh. Resumed engines auto-set "
+                         "--persist-session so the chain can continue.")
     ap.add_argument("--list-engines", action="store_true",
                     help="print supported engine names and exit")
     # Force utf-8 stdout/stderr so unicode in help text + tracebacks doesn't
@@ -200,6 +244,8 @@ def main() -> int:
     out_dir: Path | None = args.out_dir
     prompt_file: Path | None = args.prompt_file
     max_parallel: int = args.max_parallel
+
+    from_session_map = _parse_from_session_by_engine(args.from_session_by_engine)
 
     if args.config:
         if not args.config.exists():
@@ -253,6 +299,22 @@ def main() -> int:
         print(f"unknown engines: {bad}; supported: {ALL_ENGINES}", file=sys.stderr)
         return 3
 
+    # Merge per-engine from_session from YAML into the CLI map. CLI wins on
+    # conflict so users can override a config file from the command line.
+    for em in engines_meta:
+        yaml_fs = em.get("from_session")
+        if yaml_fs and em["name"] not in from_session_map:
+            from_session_map[em["name"]] = yaml_fs
+
+    # Surface stale map entries that don't match any engine in the run.
+    unmatched = [e for e in from_session_map if e not in engines]
+    if unmatched:
+        print(
+            f"[swarm-run] warning: --from-session-by-engine entries for "
+            f"{unmatched} have no matching engine in this run; ignored.",
+            file=sys.stderr,
+        )
+
     if not out_dir:
         out_dir = REPO / "swarm_runs" / f"run_{ts}"
     out_dir.mkdir(parents=True, exist_ok=True)
@@ -276,6 +338,12 @@ def main() -> int:
         except Exception:
             prompt_text = ""
         for em in engines_meta:
+            # Skip pre-allocation for engines that are resuming a prior
+            # session — the worker will append turns to that session via
+            # --from-session, so creating a new one here would split the
+            # message log across two records.
+            if em["name"] in from_session_map:
+                continue
             sid = session_manager.new_session(
                 engine=em["name"],
                 prompt=prompt_text,
@@ -296,12 +364,18 @@ def main() -> int:
             eng = em["name"]
             per_model = em.get("model") or fleet_model
             per_strict = bool(em.get("json_strict")) or fleet_json_strict
+            per_from = from_session_map.get(eng)
+            # Resumed engines auto-persist so the chain can continue. Otherwise
+            # respect the fleet --persist-sessions flag for fresh runs.
+            per_persist = bool(per_from)
             future_map[ex.submit(
                 run_one, eng, prompt_file,
                 out_dir / f"{eng}.json",
                 pr=pr_number, json_strict=per_strict,
                 model=per_model,
                 session_id=sessions_by_engine.get(eng),
+                from_session=per_from,
+                persist_session=per_persist,
             )] = eng
         for fut in as_completed(future_map):
             r = fut.result()
@@ -373,6 +447,7 @@ def main() -> int:
         "json_strict": fleet_json_strict,
         "config": str(args.config) if args.config else "",
         "persist_sessions": bool(args.persist_sessions),
+        "from_session_by_engine": from_session_map,
         "results": results,
         "ok_count": sum(1 for r in results if r["rc"] == 0 and r["out_size"] >= 200),
         "total": len(results),

@@ -359,6 +359,42 @@ def _print_table(rows: list[dict[str, Any]], cols: list[str]) -> None:
 
 def _cmd_list(args: argparse.Namespace) -> int:
     rows = list_active(engine=args.engine, since_hours=args.since_hours)
+    if getattr(args, "json", False):
+        # Force utf-8 stdout to dodge cp1252 crashes on Windows when
+        # metadata contains non-ASCII chars.
+        try:
+            sys.stdout.reconfigure(encoding="utf-8")  # type: ignore[attr-defined]
+        except Exception:
+            pass
+        emit: list[dict[str, Any]] = []
+        for r in rows:
+            row = dict(r)
+            # Parse metadata_json from raw string into dict so callers can
+            # read out_file etc. without re-parsing.
+            raw_meta = row.get("metadata_json")
+            if isinstance(raw_meta, str) and raw_meta:
+                try:
+                    row["metadata_json"] = json.loads(raw_meta)
+                except (json.JSONDecodeError, TypeError):
+                    # Leave the raw string in place so callers can still see it.
+                    pass
+            elif raw_meta is None:
+                row["metadata_json"] = {}
+            emit.append({
+                "session_id": row.get("session_id"),
+                "engine": row.get("engine"),
+                "model": row.get("model"),
+                "status": row.get("status"),
+                "created_utc": row.get("created_utc"),
+                "last_used_utc": row.get("last_used_utc"),
+                "prompt_bytes": row.get("prompt_bytes"),
+                "prompt_sha256": row.get("prompt_sha256"),
+                "cli_session_id": row.get("cli_session_id"),
+                "metadata_json": row.get("metadata_json"),
+            })
+        json.dump(emit, sys.stdout, ensure_ascii=False, indent=2, default=str)
+        sys.stdout.write("\n")
+        return 0
     cols = ["session_id", "engine", "model", "status",
             "created_utc", "last_used_utc", "prompt_bytes"]
     _print_table(rows, cols)
@@ -393,6 +429,8 @@ def main(argv: list[str] | None = None) -> int:
     p_list = sub.add_parser("list", help="list active sessions")
     p_list.add_argument("--engine")
     p_list.add_argument("--since-hours", type=float, default=None)
+    p_list.add_argument("--json", action="store_true",
+                        help="emit JSON array (machine-readable; metadata_json parsed to dict)")
     p_list.set_defaults(func=_cmd_list)
 
     p_show = sub.add_parser("show", help="show session detail + messages")
@@ -406,7 +444,7 @@ def main(argv: list[str] | None = None) -> int:
     args = ap.parse_args(argv)
     if not args.cmd:
         # Default: list.
-        return _cmd_list(argparse.Namespace(engine=None, since_hours=None))
+        return _cmd_list(argparse.Namespace(engine=None, since_hours=None, json=False))
     return args.func(args)
 
 

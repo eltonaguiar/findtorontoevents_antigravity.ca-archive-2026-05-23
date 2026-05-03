@@ -75,12 +75,93 @@ def _strip_code_fences(s: str) -> str:
     return m.group(1).strip() if m else s
 
 
+# Smart-quote / typographic punctuation -> ASCII. The local `ollama` CLI on
+# Windows wraps text at terminal width even when piped, and some cloud models
+# emit U+2018/2019/201C/201D/2011 (non-breaking hyphen) which break json.loads.
+_SMART_PUNCT = {
+    "‘": "'",  # left single quote
+    "’": "'",  # right single quote / apostrophe
+    "‚": "'",  # single low-9 quote
+    "‛": "'",
+    "“": '"',  # left double quote
+    "”": '"',  # right double quote
+    "„": '"',  # double low-9 quote
+    "‟": '"',
+    "′": "'",  # prime
+    "″": '"',  # double prime
+    "‑": "-",  # non-breaking hyphen (ollama emits this)
+    "–": "-",  # en dash
+    "—": "-",  # em dash
+    "…": "...",  # ellipsis
+}
+
+
+def _normalize_smart_punct(s: str) -> str:
+    if not s:
+        return s
+    for src, dst in _SMART_PUNCT.items():
+        if src in s:
+            s = s.replace(src, dst)
+    return s
+
+
+def _try_parse_unwrapped(s: str) -> dict | None:
+    """Last-ditch fix for terminal line-wrap corruption: when an `ollama` /
+    similar CLI emits 80-col line wraps that landed inside a JSON string,
+    we get bare LFs (or duplicated wrap-words) inside string literals.
+    Strategy: walk the candidate string; while inside a JSON string ("..."),
+    rewrite raw \n/\r/\t to escaped form so json.loads accepts them.
+    """
+    if not s:
+        return None
+    out: list[str] = []
+    in_str = False
+    escape = False
+    for ch in s:
+        if escape:
+            out.append(ch)
+            escape = False
+            continue
+        if ch == "\\" and in_str:
+            out.append(ch)
+            escape = True
+            continue
+        if ch == '"':
+            in_str = not in_str
+            out.append(ch)
+            continue
+        if in_str and ch in ("\n", "\r", "\t"):
+            out.append({"\n": "\\n", "\r": "\\r", "\t": "\\t"}[ch])
+            continue
+        out.append(ch)
+    fixed = "".join(out)
+    try:
+        return json.loads(fixed)
+    except json.JSONDecodeError:
+        return None
+
+
 def _extract_json_object(s: str) -> dict | None:
     s = _strip_code_fences(s)
+    s = _normalize_smart_punct(s)
     try:
         return json.loads(s)
     except json.JSONDecodeError:
         pass
+    # Aggressive slice: first '{' to last '}'.
+    first = s.find("{")
+    last = s.rfind("}")
+    if first >= 0 and last > first:
+        slice_ = s[first : last + 1]
+        try:
+            return json.loads(slice_)
+        except json.JSONDecodeError:
+            pass
+        # Repair line-wrap corruption inside JSON strings.
+        repaired = _try_parse_unwrapped(slice_)
+        if repaired is not None:
+            return repaired
+    # Fallback: balanced-brace walker (handles concatenated outputs).
     depth = 0
     start = -1
     for i, ch in enumerate(s):
@@ -108,16 +189,70 @@ def _run(cmd: list[str], stdin_data: str | None = None, timeout: int = 600,
     return proc.returncode, proc.stdout, proc.stderr
 
 
+_CLI_RESOLVE_CACHE: dict[str, list[str]] = {}
+
+
+def _smoke_check(cmd: list[str], timeout: int = 8) -> bool:
+    """Run `<cmd> --version` (then `--help` as fallback) and return True
+    if the launch itself succeeded — i.e. CreateProcess found the file
+    and we got SOME output. We don't require rc=0 because some CLIs
+    (notably gemini under transient API errors) can return non-zero
+    even when the binary works; we only want to detect the
+    "system cannot find file" CreateProcess failure.
+    """
+    for probe in (["--version"], ["--help"]):
+        try:
+            r = subprocess.run(
+                cmd + probe, capture_output=True, text=True,
+                encoding="utf-8", errors="replace", timeout=timeout, shell=False,
+            )
+        except (FileNotFoundError, OSError):
+            return False
+        except subprocess.TimeoutExpired:
+            # Process launched but is hanging — treat as launch-OK.
+            return True
+        # CreateProcess succeeded if we got either stdout or recognizable stderr.
+        if r.stdout or r.stderr:
+            return True
+    return False
+
+
 def _resolve_cli(name: str) -> list[str]:
-    """Windows: prefer .cmd shim from %APPDATA%/npm; fall back to .ps1 then PATH."""
+    """Windows: prefer .cmd shim from %APPDATA%/npm; fall back to .ps1 then PATH.
+
+    Adds a smoke check the first time a name is resolved: if the .cmd
+    resolves but fails to launch (e.g., npm shim broken after an update),
+    we fall through to the .ps1 path via powershell. Result is cached
+    per-process to avoid re-probing on every call_*.
+    """
+    if name in _CLI_RESOLVE_CACHE:
+        return _CLI_RESOLVE_CACHE[name]
+
     npm_dir = Path(os.environ.get("APPDATA", "")) / "npm"
     cmd_path = npm_dir / f"{name}.cmd"
     ps1_path = npm_dir / f"{name}.ps1"
+    ps1_invocation = [
+        "powershell", "-NoProfile", "-ExecutionPolicy", "Bypass",
+        "-File", str(ps1_path),
+    ]
+
+    candidates: list[list[str]] = []
     if cmd_path.exists():
-        return [str(cmd_path)]
+        candidates.append([str(cmd_path)])
     if ps1_path.exists():
-        return ["powershell", "-NoProfile", "-ExecutionPolicy", "Bypass", "-File", str(ps1_path)]
-    return [name]
+        candidates.append(ps1_invocation)
+    candidates.append([name])  # fall back to PATH
+
+    for cand in candidates:
+        if _smoke_check(cand):
+            _CLI_RESOLVE_CACHE[name] = cand
+            return cand
+
+    # All probes failed; return the best-guess so the caller can surface
+    # a real error rather than silently swap to PATH.
+    fallback = candidates[0] if candidates else [name]
+    _CLI_RESOLVE_CACHE[name] = fallback
+    return fallback
 
 
 def call_claude(prompt: str, args: argparse.Namespace) -> tuple[str, str]:
