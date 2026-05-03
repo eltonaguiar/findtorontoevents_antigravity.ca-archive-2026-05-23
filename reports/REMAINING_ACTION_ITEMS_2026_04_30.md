@@ -843,12 +843,12 @@ items.
 | Order | ID | Title | Risk | Prereqs | Status |
 |------:|---|---|---|---|---|
 | **8** | **B16** | **Forward-only edge audit + per-strategy capacity report** | LOW | B12 ✓ | ✅ confirmed on main — `tools/forward_edge_audit.py` exists |
-| **9** | **B17** | **HC button audit + after-cost gating** | MED | B16 ✓ | 🔵 PR #665 open — feat/b17-hc-after-cost-gate-2026-05-02; awaiting human merge |
+| **9** | **B17** | **HC button audit + after-cost gating** | MED | B16 ✓ | ✅ merged #665 — 2026-05-02 23:08 UTC |
 | 10 | B1 | LONG-TERM TF dropdown alias | LOW | none | ✅ merged #556 — 2026-05-01 21:24 UTC |
-| 11 | B2 | Asset-Class × TF grid panel | LOW | none | 🔵 PR #669 open — feat/b2-ac-timeframe-grid-2026-05-02; awaiting human merge |
-| 12 | B11 | ETF source diversification | LOW | none | 🔵 PR #674 open — fix/b11-complete-2026-05-02; awaiting human merge |
+| 11 | B2 | Asset-Class × TF grid panel | LOW | none | ✅ merged #669 — 2026-05-02 23:08 UTC |
+| 12 | B11 | ETF source diversification | LOW | none | ✅ merged #674 — 2026-05-02 19:00 UTC |
 | 13 | B12 | Source-liveness watchdog | LOW | none | ✅ merged #581 — 2026-05-01 21:20 UTC |
-| 14 | B14 | Liquidity / slippage stress test | LOW | none | 🔵 PR #673 open — feat/b14-slippage-stress-2026-05-02; awaiting human merge |
+| 14 | B14 | Liquidity / slippage stress test | LOW | none | ✅ merged #673 — 2026-05-02 19:00 UTC |
 | 15 | B15 | Cross-asset correlation monitor | LOW | none | ✅ confirmed on main — `audit_trail/cross_asset_correlation.py` as opt-in sidecar |
 | 16 | B3 | Freshness empty_lanes ext | LOW | B2 in flight | ✅ merged #579 — 2026-05-01 21:22 UTC |
 | 17 | B4 | Cursor Phase 2 concept registry | MED | #548 ✓ | ✅ merged #566 — 2026-05-01 21:23 UTC |
@@ -861,13 +861,14 @@ items.
 | 24 | B5 | Cursor Phase 3 scoring | HIGH | B4 ✓ + 48h soak | ⏳ blocked on B4 soak (earliest: 2026-05-03 21:23 UTC) |
 | 25 | B6 | Cursor Phase 5 UI filters | LOW | B4 ✓ | ✅ confirmed on main — `f-concept` dropdown at `template.html:1105`, filter at :6692 |
 | 26 | B13 | Per-class HMM regime detection | HIGH | B12 ✓ + 7d soak | ⏳ blocked on B12 + 7d soak (earliest: 2026-05-08) |
-| 27 | B11 | ETF source diversification | LOW | none | 🔵 PR #674 open — fix/b11-complete-2026-05-02; awaiting human merge |
-| 28 | B14 | Liquidity / slippage stress test | LOW | none | 🔵 PR #673 open — feat/b14-slippage-stress-2026-05-02 (2026-05-02) |
+| 27 | B11 | ETF source diversification | LOW | none | ✅ merged #674 — 2026-05-02 19:00 UTC |
+| 28 | B14 | Liquidity / slippage stress test | LOW | none | ✅ merged #673 — 2026-05-02 19:00 UTC |
 | 29 | B15 | Cross-asset correlation monitor | LOW | none | ✅ confirmed on main — `audit_trail/cross_asset_correlation.py` as opt-in sidecar |
 | 30 | B25 | TradingAgents identical-metrics bug | MED | B24 ✓ | ✅ merged #593 — 2026-05-02 |
 | 31 | B26 | TradingAgents end-to-end smoke test | LOW | B24 + B25 ✓ | 🔵 PR #608 open — awaiting human merge |
 | 32 | B19 | Pair-level exception carve-out | MED | none | ✅ merged #620 — 2026-05-02 |
 | 33 | B20 | Wire penny_picks into JSON_PICK_SOURCES | LOW | none | ✅ confirmed on main — `penny_screener` entry in JSON_PICK_SOURCES at dashboard_generator.py:3952 |
+| 34 | B18 | Shadow-mode auto-promotion (zero-closed-history strategies) | MED | B16 ✓ | 🟢 ready — B16 ✅, not yet in §6; added 2026-05-03 03:21 UTC |
 
 The hourly loop now picks up B16 first. B16 produces the daily honest
 readout the operator wants and emits the per-pick fields B17 needs.
@@ -1018,6 +1019,18 @@ note.
   - **B15 (cross_asset_correlation.py)**: ✅ confirmed on main as opt-in sidecar.
 - **B11 investigation**: existing ETF emitters (`etf_sector_picks.json`, `leveraged_etf_decay_picks.json`, `non_crypto_agent/data/etf_picks.json`) are all stub/metadata files — zero actual picks. 0 ETF active picks in dashboard. The 86.8% kimi concentration figure is stale; B11 should first investigate why existing emitters produce 0 picks before adding more sources. Marking B11 as 🔬 needs-investigation.
 - **B14 (slippage stress test)**: ✅ actionable now — 1514 CRYPTO closed picks in `dashboard_data.json` with full `entry_price/take_profit/stop_loss/pnl_pct` fields. `tools/data/transaction_costs.json` exists from B16. PR #586 closed without merge. **B14 selected for this run.** Branch: `feat/b14-slippage-stress-2026-05-02`.
+
+**2026-05-03 loop iteration findings (run ~03:21 UTC):**
+- **V1**: ⏳ still pending — 0/33 active picks carry pick_type=long_term_value or id prefix ueps_. Bypass flag requires 14-day shadow; earliest enable 2026-05-15. No code action.
+- **V2**: ⏳ still pending — 0 EQUITY×POSITION closed picks. Self-resolves as POSITION picks close naturally.
+- **V3**: ✅ re-confirmed — TRADINGAGENTS_EMITTER_ENABLED: OFF + zero file writes.
+- **V4**: ✅ re-confirmed — penny-skyrocket-runner.yml + penny-stock-picks.yml both present.
+- **V5**: ✅ re-confirmed — `git log -- data/earnings/` auto-commit from 2026-05-02; criterion met.
+- **V6**: ✅ re-confirmed — 33/33 active picks carry concept_family.
+- **V7**: ✅ re-confirmed — 0 bond_credit_spread picks (signal-availability gap); non-fail criterion met.
+- **PR merges confirmed**: B17 ✅ merged #665 (2026-05-02 23:08); B2 ✅ merged #669 (2026-05-02 23:08); B11 ✅ merged #674 (2026-05-02 19:00); B14 ✅ merged #673 (2026-05-02 19:00).
+- **B5 soak**: B4 merged 2026-05-01 21:23 UTC → earliest B5 start = 2026-05-03 21:23 UTC (18h from now). B5 remains blocked this iteration.
+- **B18 added to queue (row 34)**: prereq B16 ✅. Not previously in §6. **B18 selected for this run.** Branch: `feat/b18-shadow-promote-2026-05-03`.
 
 ## 7. When to stop
 
