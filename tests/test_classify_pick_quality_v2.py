@@ -31,6 +31,14 @@ def _base_pick(**overrides):
         "timestamp": datetime.now(timezone.utc).isoformat(),
         "mode": "SWING",
         "rr_ratio": 2.0,
+        # PR #644 (2026-05-03 per-asset quality gate) added an explicit
+        # forward_validated=True requirement at the top of passes_smart_gate.
+        # Test fixtures must opt in or the smart-gate short-circuits to False.
+        "forward_validated": True,
+        "forward_trades": 30,
+        "forward_wr": 0.65,
+        "strat_fwd_trades": 30,
+        "strat_fwd_wr": 0.65,
     }
     pick.update(overrides)
     return pick
