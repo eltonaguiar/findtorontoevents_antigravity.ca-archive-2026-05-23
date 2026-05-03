@@ -26,7 +26,32 @@ sys.path.insert(0, str(ROOT))
 from audit_trail.pnl_ingest_sanity import apply_pnl_clamp_to_pick
 from alpha_engine.asset_class import normalize_asset_class
 
-MAX_HOLD_HOURS = 48  # Auto-expire picks older than 48h
+MAX_HOLD_HOURS = 48  # Default auto-expire (CRYPTO; unchanged)
+# 2026-05-03 (CLAUDE_DEBUGGING_GUIDE.MD Step 7): non-crypto markets resolve
+# slower than crypto. 24-48h was biased against forex/bonds (5-14 days to
+# resolve TP/SL). Per-class hold window prevents premature TIME_EXIT closes
+# from masking true win rate on slow markets while preserving crypto cadence.
+MAX_HOLD_HOURS_BY_CLASS = {
+    "CRYPTO": 48,
+    "EQUITY": 96,
+    "ETF": 96,
+    "COMMODITY": 96,
+    "FUTURES": 96,
+    "FOREX": 120,
+    "BOND": 120,
+}
+
+
+def _max_hold_hours_for(pick: dict) -> int:
+    """Return the per-asset-class TIME_EXIT window in hours."""
+    ac = str(pick.get("asset_class", "") or "").upper()
+    try:
+        ac = normalize_asset_class(ac) or ac
+    except Exception:
+        pass
+    return MAX_HOLD_HOURS_BY_CLASS.get(ac, MAX_HOLD_HOURS)
+
+
 RESOLVED_FILE = ROOT / "audit_trail" / "data" / "universal_resolved_picks.json"
 
 logging.basicConfig(
@@ -813,9 +838,10 @@ def main():
                 log.info("  %s %s %s %s pnl=%+.2f%%", reason, system_name, pick["symbol"], pick["direction"], pnl_pct)
                 continue
 
-            # Check for time expiry
+            # Check for time expiry (per-asset-class window — see MAX_HOLD_HOURS_BY_CLASS)
             pick_dt = _parse_timestamp(pick["timestamp"])
-            if pick_dt and (now - pick_dt).total_seconds() > MAX_HOLD_HOURS * 3600:
+            _max_hold = _max_hold_hours_for(pick)
+            if pick_dt and (now - pick_dt).total_seconds() > _max_hold * 3600:
                 # Time exit — compute PnL at current price
                 if pick["direction"] == "SHORT":
                     pnl = round((entry - current_price) / entry * 100, 2) if entry else 0

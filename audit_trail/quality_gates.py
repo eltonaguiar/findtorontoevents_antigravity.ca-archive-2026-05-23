@@ -4934,27 +4934,24 @@ def passes_smart_gate(pick: Dict[str, Any]) -> bool:
             )
             return False
     # Per-asset-class floors derived from chrono-split closed-pick analysis 2026-04-05
-    # (claude-noncrypto-drilldown cross-asset score-floor tuning lane)
-    if _ac == "EQUITY":
-        _min_score = SMART_PICKS_MIN_SCORE_EQUITY
-    elif _ac == "FOREX":
-        _min_score = SMART_PICKS_MIN_SCORE_FOREX
+    # (claude-noncrypto-drilldown cross-asset score-floor tuning lane).
+    #
+    # 2026-05-03 (CLAUDE_DEBUGGING_GUIDE.MD Part 6): route through
+    # get_effective_min_score() so STRATEGY_SCORE_OVERRIDES (proven non-crypto
+    # strategies that score 28-35 naturally) actually win out over class
+    # defaults. Previously the if/elif below ignored the registry, so e.g. a
+    # forex_rsi2_mean_reversion pick with override=30 was still gated at the
+    # class default of 40 — silent zero. Crypto is unaffected (no overrides
+    # registered for crypto strategies; falls through to SMART_PICKS_MIN_SCORE).
+    _strategy_for_floor = str(pick.get("strategy") or pick.get("strategy_name") or "")
+    _min_score = get_effective_min_score(_strategy_for_floor, _ac)
+    if _ac == "FOREX":
         # 2026-04-14: Forex edge comes from FwdWR≥50, not Score+Trust
         # (Score≥50+Trust≥3 HURTS forex: PF 0.46 on n=49 vs baseline PF 2.02)
         # FwdWR≥50 gives PF 1.62 on n=466, beats random. Apply as additional gate.
         _fwd_wr = _effective_forward_wr_ratio(pick) * 100.0
         if _fwd_wr > 0 and _fwd_wr < 50 and not _pair_exc_active:
             return False
-    elif _ac == "COMMODITY" or _ac == "COMMODITIES":
-        _min_score = SMART_PICKS_MIN_SCORE_COMMODITY
-    elif _ac == "BOND" or _ac == "BONDS":
-        _min_score = SMART_PICKS_MIN_SCORE_BOND
-    elif _ac == "FUTURES":
-        _min_score = SMART_PICKS_MIN_SCORE_FUTURES
-    elif _ac == "ETF" or _ac == "ETFS":
-        _min_score = SMART_PICKS_MIN_SCORE_ETF
-    else:
-        _min_score = SMART_PICKS_MIN_SCORE  # CRYPTO and unknown default
 
     # Forward-validated strategy bypass: if the strategy has strong forward
     # evidence, waive the min score gate.  Tightened from original 10/55% and

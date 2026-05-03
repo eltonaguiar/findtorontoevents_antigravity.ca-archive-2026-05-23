@@ -2971,6 +2971,25 @@ def compute_elite_score(
     breakdown["_strategy_concentration_risk"] = concentration_profile.get("strategy_concentration_risk", "NONE")
     breakdown["_strategy_concentration_multiplier"] = concentration_profile.get("strategy_concentration_multiplier", 1.0)
 
+    # =========================================================================
+    # Non-Crypto Score Boosters (2026-05-03 — CLAUDE_DEBUGGING_GUIDE.MD Part 6)
+    # Crypto picks get +0..+25 from MTF confluence + ensemble; non-crypto picks
+    # entered scoring with base score only and were structurally pinned 5-15
+    # points below crypto. Wire compute_non_crypto_boost so FOREX/COMMODITY/
+    # ETF/BOND/EQUITY get class-specific enrichment (session overlap, COT,
+    # momentum/regime, yield curve). Capped per asset class in MAX_BOOST.
+    # Crypto returns 0 boost — no regression to the dominant class.
+    # =========================================================================
+    try:
+        from alpha_engine.non_crypto_boosters import compute_non_crypto_boost
+        _nc_boost, _nc_breakdown = compute_non_crypto_boost(pick)
+        if _nc_boost:
+            final_score = max(0, min(100, final_score + int(_nc_boost)))
+            breakdown["non_crypto_boost"] = int(_nc_boost)
+            breakdown["_non_crypto_boost_detail"] = _nc_breakdown
+    except Exception as _nc_err:  # pragma: no cover — booster is best-effort
+        breakdown["_non_crypto_boost_error"] = str(_nc_err)
+
     # Grade thresholds on 0-100 normalized scale:
     # S (90+), A (75+), B (55+), C (40+), D (25+), F (<25)
     if final_score >= 90:
