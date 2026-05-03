@@ -138,6 +138,16 @@ Available personas live in
 asset-class specialists (`bond`, `commodity`, `crypto`, `equity`, `etf`,
 `forex`), plus `ml-validation-specialist` and `regime-specialist`.
 
+Kimi-dim-inspired personas (added 2026-05-03, derived from the Kimi
+Agent Swarm 12-dim prediction-edge audit — see `INDEX.md` for the dim
+mapping):
+`score-methodology-auditor` (dim02 — score correlation/monotonicity),
+`cross-verification-auditor` (cross_verification + insight — HIGH/MEDIUM/LOW
+claim classification),
+`risk-of-ruin-assessor` (dim06+07+08 — penny/meme/lottery Kelly + ruin),
+`rr-band-optimizer` (dim01 §8 + dim08 §1 — 1.5-2.0R sweet spot enforcement),
+`transaction-cost-modeler` (dim05 §1 + dim12 — net-of-cost PF re-derivation).
+
 YAML supports per-engine persona override — each engine in `engines:`
 can declare its own `persona:`. Resolution precedence:
 

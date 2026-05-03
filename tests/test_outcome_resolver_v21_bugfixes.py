@@ -243,6 +243,7 @@ def test_bug1d_timeout_returns_quickly_when_history_hangs(monkeypatch):
     assert elapsed < 2.5, f"timeout path blocked too long: {elapsed:.2f}s"
 
 
+
 # ─────────────────────────────────────────────────────────────────
 # Constants + version stamp
 # ─────────────────────────────────────────────────────────────────

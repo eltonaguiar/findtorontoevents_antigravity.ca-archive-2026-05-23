@@ -778,6 +778,9 @@ PERMANENTLY_KILLED_STRATEGIES = {
     "binance_smart_money",
     # Proven losers
     "hl_funding_fade",
+    # 2026-05-01: claude_gainer_st = 778/790 PROVEN picks, 26.5% WR, -355% total PnL
+    # Drives trust-tier inversion (PROVEN cohort 26.7% WR = worst tier)
+    "claude_gainer_st",
     "cta_tsmom_blend",
     "yahoo_analyst_consensus",
     "winner_pattern_precursor",
