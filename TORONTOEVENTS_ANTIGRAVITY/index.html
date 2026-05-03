@@ -4243,11 +4243,17 @@
   window.__removeNextMonthDateBadges__ = _removeNextMonthDateBadges;
 
   function _activateNextMonth(btn) {
-    // Deactivate React's date filter by simulating "All Dates" click so the
-    // React grid renders the full set; our applyFilters() then narrows it
-    // down to next-month-only.
-    var allBtn = _findReactChipByText('All Dates');
-    if (allBtn) allBtn.click();
+    // 2026-05-03 follow-up to PR #746: don't pre-click "All Dates" — that
+    // gives React a noisy 11k-event set that buries June behind earlier
+    // start-dates in the lazy-load tail. Click "This Month" first to anchor
+    // React to a tight set, then our applyFilters() rewrites This-Month to
+    // Next-Month via the __nextMonthFilterActive__ flag + window.__eventInNextMonth__
+    // gate (existing logic at index.html ~3640-3645). The PR #746 next-month
+    // badge cover (~4087) still masks React's intrinsic May label so user
+    // sees JUN. If recurring June events get buried by React's pagination
+    // here, follow up with synthetic-injection PR.
+    var thisMonthBtn = _findReactChipByText('This Month');
+    if (thisMonthBtn) thisMonthBtn.click();
     window.__nextMonthFilterActive__ = true;
     _setNextMonthChipClass(btn, true);
     // Let React finish its state update before we re-filter the DOM.
@@ -4405,14 +4411,19 @@
           return;
         }
 
-        // Mid-month flow: All Dates + Ongoing On + parsed-date override.
-        var allBtn = _findReactChipByText('All Dates');
-        if (allBtn) allBtn.click();
+        // 2026-05-03 follow-up to PR #746: drop the "All Dates + Ongoing On"
+        // cheat. That admitted ENDED 2025 events (e.g. 2025-05-23 zombies)
+        // because Ongoing=on inverts React's past filter. Click the NATIVE
+        // "This Month" chip so React filters to actual May-2026 events.
+        // The PR #746 gates (past-filter no-eventData fallback, TBD passthrough,
+        // loop-guard) still narrow the React-rendered set in applyFilters().
+        // Recurring-event burial (the original justification for the All-Dates
+        // trick) is now handled by the PR #378 prefer-future-recurring branch
+        // at lines 3471-3490 — measure on prod after deploy; if recurring
+        // events are buried, follow up with synthetic-injection PR.
+        var thisMonthBtn = _findReactChipByText('This Month');
+        if (thisMonthBtn) thisMonthBtn.click();
         window.__thisMonthOverrideActive__ = true;
-        setTimeout(function () {
-          var ongoing = _findOngoingHiddenBtn();
-          if (ongoing) ongoing.click();
-        }, 80);
         setTimeout(function () {
           _setThisMonthChipState(true);
           try { applyFilters(); applyThumbnails(); } catch (_) {}
