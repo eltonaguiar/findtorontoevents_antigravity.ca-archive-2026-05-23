@@ -13,7 +13,9 @@ else:
 
 # Robust print replacement -- guards against I/O errors from pipe closure,
 # subprocess termination, or redirected streams on all platforms.
-_orig_print = __builtins__.print if hasattr(__builtins__, "print") else print
+# __builtins__ is a module when this file is __main__, a dict when imported.
+import builtins as _bi
+_orig_print = _bi.print
 
 def print(*args, **kwargs):
     if "file" not in kwargs:
@@ -30,7 +32,7 @@ def print(*args, **kwargs):
         except (ValueError, OSError):
             pass
 
-__builtins__.print = print
+_bi.print = print
 
 import json
 import math

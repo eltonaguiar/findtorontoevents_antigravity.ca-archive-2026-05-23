@@ -1678,9 +1678,22 @@ def normalize_exit_reason(pick: Dict[str, Any]) -> str:
                 return "TP_HIT"
             if sl_dist < EPS and sl_dist < tp_dist:
                 return "SL_HIT"
-            # Neither — return the original raw label (WON/LOST/etc.)
-            # instead of defaulting to FORCE_CLOSED
-            return raw if raw not in ("", "UNKNOWN") else "FORCE_CLOSED"
+            # Neither TP nor SL was hit. Distinguish two sub-cases:
+            #   (a) TP/SL were not set (both <= 0) — trust the raw WON/LOST
+            #       label (per PR #606 — FOREX/COMMODITY picks where the
+            #       resolver couldn't compute price-distance because TP/SL
+            #       were missing).
+            #   (b) TP/SL were set but exit_price is far from both — this is
+            #       a force-close (copy-trader leader exit, scanner pruning,
+            #       mark-to-market reconciliation). Per docstring + the
+            #       _far_from_sl_becomes_force_closed / _far_from_tp_becomes_
+            #       force_closed regression tests.
+            #
+            # PR #606 collapsed both cases to "return raw"; this regressed
+            # case (b) and broke the FORCE_CLOSED tests. Fixed (PR #617).
+            if tp <= 0 and sl <= 0:
+                return raw if raw not in ("", "UNKNOWN") else "FORCE_CLOSED"
+            return "FORCE_CLOSED"
 
     return canonical
 
