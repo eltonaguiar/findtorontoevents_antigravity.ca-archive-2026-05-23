@@ -813,15 +813,16 @@ a:hover { text-decoration: underline; }
     <span style="color:#cbd5e1;font-size:0.95em;font-weight:600">Phenomenal performance across <strong style="color:#22c55e">ALL</strong> asset classes &mdash; sustainable, hedge-fund-grade.</span>
   </div>
   <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:6px 14px;font-size:0.82em;line-height:1.5;color:#bae6fd;margin-top:4px">
-    <span><strong style="color:#22c55e">EQUITY</strong> &mdash; Tier 2 franchise (PF 1.385). Scale.</span>
-    <span><strong style="color:#f59e0b">CRYPTO</strong> &mdash; PF 1.140 edge real, MDD 140% lethal. Vol-target.</span>
-    <span><strong style="color:#06b6d4">ETF</strong> &mdash; Tier 3 borderline (n&lt;100). Add sources.</span>
-    <span><strong style="color:#ef4444">FOREX/COMMODITY</strong> &mdash; Resolver bug blocks evaluation.</span>
-    <span><strong style="color:#999">BOND</strong> &mdash; n=17 insufficient.</span>
+    <span><strong style="color:#22c55e">EQUITY</strong> &mdash; T2 candidate (PF 1.41, WR 52.7%, n=421). Scale.</span>
+    <span><strong style="color:#f59e0b">CRYPTO</strong> &mdash; PF 1.25, WR 44.6%, n=8067 (clean). Sub-T2; cut <code>quan_engine</code> drag.</span>
+    <span><strong style="color:#06b6d4">ETF</strong> &mdash; PF 1.24, WR 55.2%, n=87. Borderline T3; n→100.</span>
+    <span><strong style="color:#22c55e">COMMODITY</strong> &mdash; PF 1.78, WR 46.9%, n=750 (post-resolver-v2). Meets T2 PF; lift WR.</span>
+    <span><strong style="color:#ef4444">FOREX</strong> &mdash; PF 0.27, WR 46.4%, n=1169 (post-resolver-v2). Sub-floor; investigate-before-kill.</span>
+    <span><strong style="color:#22c55e">BOND</strong> &mdash; PF 1.72, WR 55.6%, n=18. Meets T2 thresholds; n&lt;100 charter floor.</span>
     <span style="color:#a5b4fc">Roadmap: <a href="/updates/2026-04-28-per-asset-class-performance-summary.md" style="color:#a5b4fc;text-decoration:underline">Top-5 ROI actions</a></span>
   </div>
   <div style="font-size:0.74em;color:#94a3b8;margin-top:6px;border-top:1px solid rgba(148,163,184,0.2);padding-top:6px">
-    <strong>Tier definitions:</strong> T1 PF&gt;2/WR&gt;55/MDD&lt;10 (Renaissance). T2 PF&gt;1.5/WR&gt;50/MDD&lt;20 (Institutional). T3 PF&gt;1.2/WR&gt;48/MDD&lt;30 (Retail-OK). Today no class meets T2 on MDD; EQUITY closest. Block FOREX/COMMODITY verdicts until <code>alpha_engine/outcome_resolver.py</code> resolver-noise is fixed.
+    <strong>Tier definitions:</strong> T1 PF&gt;2/WR&gt;55/MDD&lt;10 (Renaissance). T2 PF&gt;1.5/WR&gt;50/MDD&lt;20 (Institutional). T3 PF&gt;1.2/WR&gt;48/MDD&lt;30 (Retail-OK). Source: <code>asset_class_health</code> in <code>audit_dashboard/data/dashboard_data.json</code> (post-resolver-v2 noise filter, generated 2026-05-03T00:06Z). Resolver fix shipped 2026-04-28; FOREX/COMMODITY numbers above are now genuine, not noise.
   </div>
 </div>
 
