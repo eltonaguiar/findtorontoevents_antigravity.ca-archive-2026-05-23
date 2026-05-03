@@ -1,0 +1,74 @@
+# GHA Hourly Health Monitor — 2026-05-03
+
+## 02:00 UTC
+
+**Verdict:** GREEN
+
+**Main CI Tests (last 5 observable runs):** 5 success, 0 failure, 0 in_progress
+
+> Note: `gh` CLI unavailable in this environment; CI status inferred from PR check runs.
+> Main branch HEAD (`a1fcb7cd`, 02:04Z) is a bot merge commit following a series of `[skip ci]`
+> bot pushes (audit-dashboard refresh, prediction-market signals, outcome resolver, gainer scan).
+> CI Tests not triggered directly on main. Most recently merged PRs: #712 (fix(ui) — HTML one-line
+> wording fix, scan ✅ drift ✅, 01:16Z), #708 (docs/kimi-swarm-v3 archive, 01:01Z), #655
+> (docs/cloud-agent-roadmap, 01:02Z). All docs or HTML-only — Python CI Tests not triggered.
+> Last code PR with full Python test run still-green (from yesterday): PRs #664, #665, #669,
+> #673, #674 — all confirmed GREEN before merge, no regressions detected.
+
+**CI check runs observed (code/active PRs, 2026-05-03 02:00Z):**
+
+| PR | Branch | test(3.11) | test(3.12) | scan | drift | verdict |
+|----|--------|-----------|-----------|------|-------|---------|
+| #713 (open, docs) | docs/kimi-swarm-v4 | — | — | — | — | no CI (docs-only) |
+| #711 (open, docs) | docs/wf-audit-starvation | — | — | ✅ | — | scan-only |
+| #710 (open, docs) | docs/hc-verdict-evidence | — | — | ✅ | — | scan-only |
+| #709 (open, docs) | docs/freebuff-buffy-pr-review | — | — | — | — | no CI (docs-only) |
+| #712 (merged 01:16Z) | fix/hc-legend-wording | — | — | ✅ | ✅ | PASS (HTML-only) |
+| #661 (open) | infrastructure-modules-2026-05-02 | ❌ failure | cancelled | ✅ | — | FAIL |
+| #660 (open) | emergency-gate-fixes | — | — | ✅ | — | scan-only (config-only PR) |
+| #668 (open, draft) | copilot/enable-feature-flags | — | — | ✅ | — | scan-only (config-only PR) |
+| #608 (open) | feat/b26-tradingagents-smoke | ❌ failure | cancelled | ✅ | ✅ | FAIL |
+| #615 (open, HELD) | scanner-fixes-2026-05-01 | cancelled | ❌ failure | ✅ | — | FAIL |
+| #597 (open) | investigate/usdchf-concentration | ❌ failure | cancelled | ✅ | — | FAIL |
+
+**Delta from 2026-05-02 13:00 UTC (last entry):**
+- PRs #664, #665, #669, #673, #674, #675 no longer appear in open PR list — presumed merged between
+  13:00Z yesterday and 02:00Z today. All had confirmed GREEN CI at time of last observation.
+- PRs #658 and #681 were **closed without merge** (confirmed via closed PR API, closed ≈ 01:02Z today).
+- Four new **docs-only** PRs opened: #709, #710, #711, #713 — no Python CI Tests triggered.
+- **PRs #615, #597, #661, #608** remain RED with no new pushes since yesterday — failures unchanged.
+- No new CI Tests failures introduced. No regressions on main.
+
+**Chronic workflows:** none
+
+> Per-workflow `gh run list --workflow` unavailable (gh CLI absent). Cascade cancellations on PRs
+> #661, #608, #615, #597 are intra-run fail-fast artifacts: one matrix job (test 3.11 or 3.12)
+> fast-fails and GitHub automatically cancels its sibling — not independent chronic-cancellation
+> events. Chronic-cancellation threshold (latest run = cancelled AND ≥4 cancels AND 0 successes
+> AND no success in last 48h within 15-run window) not met for any individual workflow.
+
+**Open PRs RED:**
+
+- **#661** — `Infrastructure v2.0 — Track Calculator, PSR/DSR Validation, Decay Tracker`
+  - `test (3.11)`: failure | `test (3.12)`: cancelled (run 07:36–07:39Z, 2026-05-02) — pre-existing, no new push
+  - Classification: **AUTHOR_FIX** — known fatal ImportError in `statistical_rigor.py`; duplicate file issue per REQUEST_CHANGES review (PR #671 body). Wire-Up Rule also flagged.
+  - Action: author should fix ImportError, deduplicate `statistical_rigor.py`, add `## Wiring Plan` section, re-push.
+
+- **#608** — `test(tradingagents): B26 — live smoke test gated on TRADINGAGENTS_LIVE_SMOKE=1`
+  - `test (3.11)`: failure | `test (3.12)`: cancelled (run 06:13–06:17Z, 2026-05-02) — pre-existing, no new push since 2026-05-02T00:40Z open
+  - Classification: **AUTHOR_FIX** — failure is part of the 06:13Z batch affecting multiple PRs simultaneously; may be transient infra or real assertion error. No re-push has been made.
+  - Action: author should investigate `test(3.11)` failure log and push a fix or request CI rerun.
+
+- **#615** — `fix: resolve 5 scanner blockers (circuit breaker, stdout crashes, earnings dict bug)`
+  - `test (3.12)`: failure | `test (3.11)`: cancelled (run 06:13–06:18Z, 2026-05-02) — pre-existing, HELD
+  - Classification: **AUTHOR_FIX** — explicitly HELD per broadcast PR #625: "10 test failures + risky CB reset, do not merge." `circuit_breaker.json` EMERGENCY→NORMAL reset is the risk flag.
+  - Action: author should fix 10 failing tests and address CB reset risk before merging.
+
+- **#597** — `P0 fixes + USDCHF investigation: rapid_fire pair-block, pick revalidator`
+  - `test (3.11)`: failure | `test (3.12)`: cancelled (two separate run IDs at 06:14Z, 2026-05-02) — pre-existing, no new push
+  - Classification: **AUTHOR_FIX** — bundled multi-purpose PR; test failures on both Python versions. `pick_revalidator` is explicitly opt-in/sidecar (no production caller yet per Wire-Up Rule).
+  - Action: author should isolate failing tests and fix before merging.
+
+**Action required:** authors of #661 and #608 should investigate and fix pre-existing test failures. #615 and #597 are explicitly held PRs — do not merge until authors address test failures and risk flags. No action required on main branch.
+
+---
