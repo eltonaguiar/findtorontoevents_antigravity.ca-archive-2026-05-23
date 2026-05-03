@@ -28,6 +28,15 @@ ENGINE_KEY_ENVS: dict[str, tuple[str, ...]] = {
     "xai": ("X_AI_KEY", "XAI_API_KEY", "X_AI", "GROK_SUPER"),
     "inception": ("INCEPTION_AI_KEY", "INCEPTION_API_KEY"),
     "ollama_cloud": ("OLLAMA_CLOUD_KEY",),  # informational only
+    "openrouter": ("OPENROUTER",),  # OpenAI-compat gateway, 200+ models
+    # Kimi CLI is OAuth-primary; KIMI_API_KEY / MOONSHOT_API_KEY are
+    # optional CI overrides. Empty key is a valid state for OAuth-bundled
+    # CLIs, so config_loader.main() will print MISS but the engine still works.
+    "kimi": ("KIMI_API_KEY", "MOONSHOT_API_KEY"),
+    # Codex CLI is OAuth-primary (ChatGPT login); OPENAI_API_KEY is an
+    # optional alternate-auth path. Empty key is a valid state for OAuth-only
+    # use; main() will print MISS but the engine still works via OAuth.
+    "codex": ("OPENAI_API_KEY",),
     "anthropic": ("ANTHROPIC_API_KEY",),
     "openai": ("OPENAI_API_KEY",),
     "gemini_api": ("GEMINI_API_KEY", "GOOGLE_API_KEY"),

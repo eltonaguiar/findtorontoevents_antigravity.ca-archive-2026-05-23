@@ -3,7 +3,7 @@
 (those are widely used by other peer agents and have been reverted by
 linters in the past — keep them stable; this module owns the swarm path).
 
-Supports: deepseek, cerebras, xai, inception, ollama_cloud.
+Supports: deepseek, cerebras, xai, inception, ollama_cloud, openrouter.
 
 Usage:
     python tools/swarm/api_consult.py --provider deepseek --prompt-file p.md
@@ -19,9 +19,10 @@ Env keys:
     X_AI_KEY / XAI_API_KEY / X_AI / GROK_SUPER
     INCEPTION_AI_KEY / INCEPTION_API_KEY
     OLLAMA_CLOUD_KEY (informational only — local `ollama` CLI does the call)
+    OPENROUTER (OpenAI-compat gateway, 200+ models from many vendors)
 
 Model overrides: DEEPSEEK_MODEL, CEREBRAS_MODEL, XAI_MODEL, INCEPTION_MODEL,
-                 OLLAMA_CLOUD_MODEL.
+                 OLLAMA_CLOUD_MODEL, OPENROUTER_MODEL.
 """
 from __future__ import annotations
 
@@ -57,6 +58,22 @@ PROVIDERS = {
         "max_tokens_field": "max_tokens",
         "max_tokens": 4000,
     },
+    # OpenRouter — OpenAI-compat HTTP gateway exposing 200+ models from many
+    # vendors. Model id format is `<provider>/<model>` (e.g.
+    # `openai/gpt-4o-mini`, `anthropic/claude-haiku-4.5`, `x-ai/grok-2`,
+    # `meta-llama/llama-3.3-70b-instruct:free`). Default model below picked
+    # for cheap+fast (gpt-4o-mini: $0.15/M in, $0.60/M out). Override via
+    # OPENROUTER_MODEL env or --model flag. Auth: `Authorization: Bearer
+    # <OPENROUTER>`. Etiquette headers (HTTP-Referer + X-Title) are added
+    # in call_openai_compat() below — used by OpenRouter for rate-limit
+    # attribution + leaderboard.
+    "openrouter": {
+        "url": "https://openrouter.ai/api/v1/chat/completions",
+        "model": "openai/gpt-4o-mini",
+        "key_envs": ("OPENROUTER",),
+        "max_tokens_field": "max_tokens",
+        "max_tokens": 4000,
+    },
 }
 
 # Per-provider sampling defaults. Each call_* function accepts an optional
@@ -73,6 +90,7 @@ SAMPLING_DEFAULTS: dict[str, dict] = {
     "inception":    {"temperature": 0.2, "max_tokens": 4000, "top_p": 1.0},
     "cerebras":     {"temperature": 0.2, "max_completion_tokens": 4000, "top_p": 1.0},
     "ollama_cloud": {"temperature": 0.2, "num_predict": 4000, "top_p": 1.0},
+    "openrouter":   {"temperature": 0.2, "max_tokens": 4000, "top_p": 1.0},
 }
 
 
@@ -139,14 +157,24 @@ def _resolve_key(envs: tuple[str, ...]) -> str | None:
     return None
 
 
-def _post(url: str, body: dict, key: str, timeout: int = 180) -> tuple[dict, int]:
+def _post(url: str, body: dict, key: str, timeout: int = 180,
+          extra_headers: dict | None = None) -> tuple[dict, int]:
     """POST a JSON body. Returns (parsed-response, http-status).
-    Raises urllib.error.HTTPError on non-2xx; caller can read e.code for status."""
+    Raises urllib.error.HTTPError on non-2xx; caller can read e.code for status.
+
+    `extra_headers` lets a provider attach non-auth headers (e.g. OpenRouter's
+    HTTP-Referer + X-Title etiquette headers used for rate-limit attribution
+    and leaderboard credit). Authorization + Content-Type always win on
+    collision."""
     data = json.dumps(body).encode("utf-8")
-    req = urllib.request.Request(
-        url, data=data,
-        headers={"Content-Type": "application/json", "Authorization": f"Bearer {key}"},
-    )
+    headers = {"Content-Type": "application/json", "Authorization": f"Bearer {key}"}
+    if extra_headers:
+        for hk, hv in extra_headers.items():
+            # Don't let extras clobber auth/content-type.
+            if hk.lower() in ("authorization", "content-type"):
+                continue
+            headers[hk] = hv
+    req = urllib.request.Request(url, data=data, headers=headers)
     with urllib.request.urlopen(req, timeout=timeout) as r:
         status = r.getcode() or 200
         return json.loads(r.read().decode("utf-8")), status
@@ -183,8 +211,19 @@ def call_openai_compat(provider: str, prompt: str, model_override: str | None,
         if k in s:
             body[k] = s[k]
     meta = _empty_meta()
+    # Provider-specific extra headers. OpenRouter requires (well, strongly
+    # encourages) HTTP-Referer + X-Title — used for per-app rate-limit
+    # attribution and the public leaderboard. They're harmless on other
+    # OpenAI-compat providers but we only send them for openrouter to avoid
+    # signaling a foreign origin to deepseek/xai/inception.
+    extra_headers: dict | None = None
+    if provider == "openrouter":
+        extra_headers = {
+            "HTTP-Referer": "https://github.com/eltonaguiar/findtorontoevents_antigravity.ca",
+            "X-Title": "findtorontoevents-swarm",
+        }
     try:
-        data, status = _post(cfg["url"], body, key)
+        data, status = _post(cfg["url"], body, key, extra_headers=extra_headers)
     except urllib.error.HTTPError as e:
         meta["transport_status"] = str(e.code)
         raise

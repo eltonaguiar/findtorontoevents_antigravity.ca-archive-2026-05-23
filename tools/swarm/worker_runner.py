@@ -5,8 +5,8 @@ Routes one prompt to a CLI/API engine, captures response, and writes
 result + raw sidecar. Logging/timing via swarm_log.CallTimer.
 
 Supported engines:
-  CLI:  claude, gemini, opencode, kilo, copilot
-  API:  deepseek, cerebras, xai, inception, ollama_cloud (driven via tools/swarm/api_consult.py)
+  CLI:  claude, gemini, opencode, kilo, copilot, agent (Cursor), kimi (Moonshot), openclaude, codex (OpenAI)
+  API:  deepseek, cerebras, xai, inception, ollama_cloud, openrouter (driven via tools/swarm/api_consult.py)
 
 Usage:
     python tools/swarm/worker_runner.py --engine claude --pr 123 \\
@@ -49,9 +49,88 @@ REPO = Path(__file__).resolve().parents[2]
 SWARM_DIR = REPO / "swarm_runs"
 API_CONSULT = REPO / "tools" / "swarm" / "api_consult.py"
 
-CLI_ENGINES = {"claude", "gemini", "opencode", "kilo", "copilot"}
+CLI_ENGINES = {"claude", "gemini", "opencode", "kilo", "copilot", "agent", "kimi", "openclaude", "codex"}
 PTY_ENGINES = {"freebuff"}
-API_ENGINES = {"deepseek", "cerebras", "xai", "inception", "ollama_cloud"}
+API_ENGINES = {"deepseek", "cerebras", "xai", "inception", "ollama_cloud", "openrouter"}
+
+# Cursor `agent` CLI ships outside %APPDATA%/npm — its installer drops a
+# .cmd shim under %LOCALAPPDATA%/cursor-agent/. _resolve_cli() only probes
+# %APPDATA%/npm + PATH, so we add an explicit override here so the
+# resolver picks the .cmd shim deterministically without requiring the
+# user to mutate their PATH. Order: env override > LOCALAPPDATA shim >
+# PATH ("cursor-agent" / "agent").
+def _resolve_cursor_agent() -> list[str]:
+    cached = _CLI_RESOLVE_CACHE.get("agent")
+    if cached:
+        return cached
+    explicit = os.environ.get("CURSOR_AGENT_CLI")
+    candidates: list[list[str]] = []
+    if explicit:
+        candidates.append([explicit])
+    local_app = Path(os.environ.get("LOCALAPPDATA", "")) / "cursor-agent"
+    cmd_shim = local_app / "cursor-agent.cmd"
+    if cmd_shim.exists():
+        candidates.append([str(cmd_shim)])
+    candidates.append(["cursor-agent"])  # PATH fallback
+    candidates.append(["agent"])           # legacy / *nix install
+    for cand in candidates:
+        if _smoke_check(cand):
+            _CLI_RESOLVE_CACHE["agent"] = cand
+            return cand
+    fallback = candidates[0] if candidates else ["cursor-agent"]
+    _CLI_RESOLVE_CACHE["agent"] = fallback
+    return fallback
+
+
+def _resolve_kimi_cli() -> list[str]:
+    """Resolve the Kimi CLI binary.
+
+    Kimi (Moonshot AI) ships as `kimi.exe` bundled with the VS Code extension
+    `moonshot-ai.kimi-code`, NOT in `%APPDATA%/npm`. Default install path:
+        %APPDATA%/Code/User/globalStorage/moonshot-ai.kimi-code/bin/kimi/kimi.exe
+    On macOS / Linux the bundled binary lives at
+        ~/.vscode/extensions/moonshot-ai.kimi-code-*/bin/kimi/kimi
+    Resolution order: explicit `KIMI_CLI` env override > VS Code extension
+    binary > PATH (`kimi` / `kimi-cli`).
+
+    Auth model: OAuth via `kimi login`; token stored under `~/.kimi/`.
+    No API key env var is required for headless `--print` runs.
+    """
+    cached = _CLI_RESOLVE_CACHE.get("kimi")
+    if cached:
+        return cached
+    explicit = os.environ.get("KIMI_CLI")
+    candidates: list[list[str]] = []
+    if explicit:
+        candidates.append([explicit])
+    # VS Code extension bundled binary (Windows).
+    appdata = Path(os.environ.get("APPDATA", ""))
+    vscode_bin = (
+        appdata / "Code" / "User" / "globalStorage"
+        / "moonshot-ai.kimi-code" / "bin" / "kimi" / "kimi.exe"
+    )
+    if vscode_bin.exists():
+        candidates.append([str(vscode_bin)])
+    # macOS / Linux: ~/.vscode/extensions/moonshot-ai.kimi-code-*/bin/kimi/kimi
+    home = Path(os.environ.get("USERPROFILE") or os.environ.get("HOME") or "")
+    if home:
+        ext_root = home / ".vscode" / "extensions"
+        if ext_root.exists():
+            for ext_dir in sorted(ext_root.glob("moonshot-ai.kimi-code-*")):
+                for binname in ("kimi", "kimi.exe"):
+                    cand = ext_dir / "bin" / "kimi" / binname
+                    if cand.exists():
+                        candidates.append([str(cand)])
+                        break
+    candidates.append(["kimi"])      # PATH fallback
+    candidates.append(["kimi-cli"])  # legacy alias
+    for cand in candidates:
+        if _smoke_check(cand):
+            _CLI_RESOLVE_CACHE["kimi"] = cand
+            return cand
+    fallback = candidates[0] if candidates else ["kimi"]
+    _CLI_RESOLVE_CACHE["kimi"] = fallback
+    return fallback
 
 
 def _now() -> str:
@@ -325,16 +404,18 @@ def _cli_meta(rc: int) -> dict:
 
 def call_claude(prompt: str, args: argparse.Namespace) -> tuple[str, str, dict]:
     base = _resolve_cli("claude")
-    # Windows cmd.exe caps total command line at ~8191 chars when going
-    # through a .cmd shim (npm-installed claude). For long prompts we MUST
-    # pipe via stdin or the shim fails instantly with "The command line is
-    # too long." (rc=1, 0 bytes out). 6000 chars leaves headroom for the
-    # allowedTools / disallowedTools flag list.
-    prompt_bytes = len(prompt.encode("utf-8", errors="replace"))
-    use_stdin = prompt_bytes > 6000
+    # Always pipe prompt via stdin. Previously, prompts <=6000 bytes went
+    # through `-p <prompt>` argv. PR-review prompts are 5-8 KB (5 KB raw +
+    # ~3 KB of allowedTools / disallowedTools flag list pushed argv past
+    # the cmd.exe 8191-char ceiling on some shim paths). Symptom: claude
+    # launched, returned ~32-59 raw bytes containing only its system
+    # banner ("Ready. Awaiting PR review task." or similar), then exited
+    # rc=0 with the per-task prompt silently dropped. Verified against
+    # 3/3 claude jobs in swarm_runs/PR_REVIEW_ABORTED.md (2026-05-03).
+    # Stdin pipe is supported by `claude -p` for any size and removes the
+    # threshold class of failure entirely. Net: we lose nothing (claude
+    # always respects stdin when -p has no argument) and gain reliability.
     cmd = base + ["-p"]
-    if not use_stdin:
-        cmd += [prompt]
     cmd += [
         "--model", args.model or "sonnet",
         "--output-format", "json",
@@ -347,7 +428,7 @@ def call_claude(prompt: str, args: argparse.Namespace) -> tuple[str, str, dict]:
         cmd += ["--resume", args.resume]
     cmd += ["--allowedTools", *READ_ONLY_ALLOWED,
             "--disallowedTools", *READ_ONLY_DISALLOWED]
-    rc, out, err = _run(cmd, stdin_data=prompt if use_stdin else None, timeout=900)
+    rc, out, err = _run(cmd, stdin_data=prompt, timeout=900)
     if rc != 0:
         sys.stderr.write(f"[claude rc={rc}] {err[-500:]}\n")
     sid = ""
@@ -415,6 +496,305 @@ def call_copilot(prompt: str, args: argparse.Namespace) -> tuple[str, str, dict]
     if rc != 0:
         sys.stderr.write(f"[copilot rc={rc}] {err[-500:]}\n")
     return out, "", _cli_meta(rc)
+
+
+def call_agent(prompt: str, args: argparse.Namespace) -> tuple[str, str, dict]:
+    """Drive Cursor `agent` CLI (cursor-agent).
+
+    Cursor agent is OAuth-authenticated (`cursor-agent login`) and exposes a
+    headless `-p / --print` flag. JSON envelope (`--output-format json`)
+    yields `{"type":"result","result":"...","session_id":"...","usage":{...}}`
+    -- nearly identical to claude's envelope, so we extract `.result` here
+    and stash `session_id` for resume support. `--trust` is required in
+    headless mode for any tool use; we pass `--force` (alias `--yolo`)
+    so the read-only allowlist semantics are deferred to the model rather
+    than inducing approval prompts that hang the headless run.
+
+    Stdin piping does NOT work for cursor-agent (verified 2026-05-03 on
+    2026.05.01-eea359f) -- the binary blocks waiting for a tty. We pass
+    the prompt as a single positional arg via subprocess.run (shell=False),
+    which preserves embedded newlines + UTF-8 in args.
+
+    LARGE-PROMPT FALLBACK: Windows CreateProcessW caps the command line at
+    ~32 KB. PR-review prompts can hit 40-50 KB once the diff + checks
+    output is interpolated. For prompts >24 KB we write the prompt to a
+    temp .md file under the system TEMP dir and pass a shorter prompt
+    that instructs cursor-agent to Read that file. Verified empirically:
+    on 2026-05-03 a 46 KB prompt for PR #676 review hit
+    `[WinError 206] The filename or extension is too long` from
+    CreateProcess; the fallback path avoids this entirely.
+    """
+    import tempfile
+    base = _resolve_cursor_agent()
+    cmd = base + ["-p", "--output-format", "json", "--force"]
+    if args.model:
+        cmd += ["--model", args.model]
+    if args.resume:
+        cmd += ["--resume", args.resume]
+    elif getattr(args, "session_id", None):
+        # cursor-agent has no --session-id flag; --resume is the closest
+        # equivalent for chained turns.
+        cmd += ["--resume", args.session_id]
+
+    # Conservative threshold: 24 KB leaves headroom for the resolver
+    # prefix + flag args + cursor-agent's own command-line padding before
+    # CreateProcessW's ~32k limit kicks in.
+    prompt_bytes = len(prompt.encode("utf-8", errors="replace"))
+    tmp_path: str | None = None
+    if prompt_bytes > 24_000:
+        tmp = tempfile.NamedTemporaryFile(
+            mode="w", suffix=".md", prefix="swarm_agent_prompt_",
+            encoding="utf-8", delete=False,
+        )
+        tmp.write(prompt)
+        tmp.flush()
+        tmp.close()
+        tmp_path = tmp.name
+        marker_prompt = (
+            f"The full task prompt is in the file at:\n\n  {tmp_path}\n\n"
+            f"Read that file with your Read tool, then perform the task "
+            f"described inside it. Respond per the instructions in the file."
+        )
+        cmd += [marker_prompt]
+    else:
+        # Positional prompt (last arg). cursor-agent treats trailing args
+        # as the prompt joined by spaces, but a single arg preserves
+        # whitespace.
+        cmd += [prompt]
+
+    try:
+        rc, out, err = _run(cmd, timeout=900)
+    finally:
+        if tmp_path:
+            try:
+                os.unlink(tmp_path)
+            except OSError:
+                pass
+
+    if rc != 0:
+        sys.stderr.write(f"[agent rc={rc}] {err[-500:]}\n")
+    sid = ""
+    text = out
+    try:
+        env = json.loads(out)
+        if isinstance(env, dict):
+            sid = env.get("session_id") or ""
+            text = env.get("result") or env.get("text") or out
+    except json.JSONDecodeError:
+        # Output may be plain text if user passes --output-format text via
+        # CURSOR_AGENT_FORMAT or older versions; keep raw.
+        text = out
+    return text, sid, _cli_meta(rc)
+
+
+def call_kimi(prompt: str, args: argparse.Namespace) -> tuple[str, str, dict]:
+    """Drive Kimi CLI (Moonshot AI).
+
+    Kimi is the Moonshot AI coding agent (`kimi.exe`, v1.23.0+). Auth is
+    OAuth via `kimi login`; token stored under `~/.kimi/`. No API key env
+    var is required.
+
+    Headless invocation: `--quiet` is an alias for
+    `--print --output-format text --final-message-only` and yields a clean
+    final assistant message with no banner / spinner / step output. We pass
+    `-p` (`--prompt`) with the prompt body, plus `--quiet` for clean stdout.
+    `--print` implies `--yolo`, so no approval prompts.
+
+    Stdin handling: kimi's `-p` flag accepts a positional TEXT value. For
+    long prompts (>800 B) we still pass via `-p` because `--input-format`
+    requires `--print` and reading from stdin needs `--input-format text`
+    AND a piped stdin. Empirically `-p <prompt>` works fine for prompts up
+    to the Windows 32K command-line ceiling — sufficient for swarm briefs.
+    """
+    base = _resolve_kimi_cli()
+    cmd = base + ["--quiet", "-p", prompt]
+    if args.model:
+        cmd += ["--model", args.model]
+    if args.session_id:
+        cmd += ["--session", args.session_id]
+    elif args.resume:
+        cmd += ["--continue"]
+    rc, out, err = _run(cmd, timeout=900)
+    if rc != 0:
+        sys.stderr.write(f"[kimi rc={rc}] {err[-500:]}\n")
+    # Kimi emits a clean final-message in --quiet mode (no JSON envelope).
+    # Session id is not surfaced in headless output; resume requires the
+    # caller to track the session id externally via `kimi -S <id>`. We pass
+    # an empty sid for now.
+    return out, "", _cli_meta(rc)
+
+
+def call_openclaude(prompt: str, args: argparse.Namespace) -> tuple[str, str, dict]:
+    """Drive openclaude CLI (`@gitlawb/openclaude`).
+
+    OpenClaude is a third-party fork of Claude Code with a `--provider` flag
+    that routes to OpenAI / Gemini / DeepSeek / Ollama / GitHub Models /
+    Bedrock / Vertex / Foundry in addition to Anthropic. It re-uses Claude's
+    `-p / --print` headless mode and JSON envelope, so the integration mirrors
+    `call_claude` shape but defaults `--provider openai` to give the swarm
+    actual model diversity (vs duplicating the native `claude` engine slot).
+
+    Auth: provider-dependent — reads OPENAI_API_KEY / GEMINI_API_KEY /
+    DEEPSEEK_API_KEY / ANTHROPIC_API_KEY / GH_TOKEN from env. Override the
+    provider per-run via `--model openai|gemini|deepseek|...` (passed through
+    as `--provider`). The optional `OPENCLAUDE_PROVIDER` env var sets a
+    default if `--model` is not provided.
+
+    Long-prompt handling: `-p <prompt>` is positional and tested up to ~6 KB
+    on Windows without truncation. Stdin piping is NOT used because openclaude
+    inherits Claude Code's stdin reservation for `--input-format stream-json`.
+
+    Trust caveat: third-party multi-provider router (`@gitlawb/openclaude` on
+    npm; source: github.com/Gitlawb/openclaude). Audit `package.json` before
+    upgrading. v0.7.0 (verified 2026-05-03) ships clean: no postinstall hook,
+    no install scripts on disk, single bundled `dist/cli.mjs`. Do not install
+    on production-secret hosts without re-audit.
+    """
+    base = _resolve_cli("openclaude")
+    # `--model` in swarm parlance = LLM model name; for openclaude we map it
+    # onto `--provider` because the CLI's own `--model` arg is the model
+    # within a provider (e.g. "gpt-4o", "deepseek-chat"). Provider precedence:
+    # explicit args.model > OPENCLAUDE_PROVIDER env > "openai" default.
+    provider = args.model or os.environ.get("OPENCLAUDE_PROVIDER") or "openai"
+    cmd = base + ["-p", prompt, "--provider", provider, "--output-format", "json"]
+    if args.resume:
+        cmd += ["--resume", args.resume]
+    elif getattr(args, "session_id", None):
+        cmd += ["--session-id", args.session_id]
+    rc, out, err = _run(cmd, timeout=900)
+    if rc != 0:
+        sys.stderr.write(f"[openclaude rc={rc}] {err[-500:]}\n")
+    sid = ""
+    text = out
+    try:
+        env = json.loads(out)
+        if isinstance(env, dict):
+            sid = env.get("session_id") or ""
+            text = env.get("result") or env.get("text") or out
+    except json.JSONDecodeError:
+        # Older builds or non-JSON providers return plain text; keep raw.
+        text = out
+    return text, sid, _cli_meta(rc)
+
+
+def call_codex(prompt: str, args: argparse.Namespace) -> tuple[str, str, dict]:
+    """Drive OpenAI `codex` CLI (`@openai/codex`).
+
+    Codex (OpenAI Codex CLI v0.128.0+) ships at `%APPDATA%/npm/codex.cmd`;
+    standard `_resolve_cli("codex")` finds it. Auth: OAuth via `codex login`
+    (ChatGPT-bundled) is the primary path -- no env var required. The
+    `OPENAI_API_KEY` env var is an OPTIONAL alternate auth that codex picks up
+    automatically when present, but the swarm does not require it; we leave
+    `ENGINE_REQUIRED_KEYS["codex"]` empty + pass-through OPENAI_API_KEY in the
+    isolated env so either auth model works.
+
+    Headless invocation: `codex exec` is the non-interactive subcommand.
+    Critical flags:
+      * `--skip-git-repo-check` -- otherwise codex aborts when launched in a
+        non-git workdir (matters for `swarm_runs/_codex_smoke/` paths).
+      * `--sandbox read-only` -- swarm contract is read-only by default;
+        codex's default sandbox is `workspace-write` which would let the model
+        edit files. Hard-coded to `read-only` here to mirror the read-only
+        allowlist semantics applied to claude / agent / kimi.
+      * `--json` -- emits JSONL events on stdout. We parse `agent_message`
+        items for the response text and `turn.completed.usage` for token
+        counts. Without `--json`, codex interleaves telemetry banners
+        (workdir/model/session id), tool-call traces, and the assistant
+        message in plain text -- requires fragile post-hoc cleanup. JSONL is
+        machine-stable.
+      * `-c approval_policy="never"` -- defensive belt-and-suspenders so the
+        agent never tries to escalate to interactive approval (which would
+        hang the headless subprocess).
+
+    Stdin: codex `exec` accepts stdin when prompt is `-` or absent. Passing
+    via stdin avoids Windows arg-quoting issues for long swarm briefs (5-8
+    KB). Verified 2026-05-03 on 0.128.0.
+
+    Session resume: codex has `exec resume` but the session id is not surfaced
+    in the JSONL event stream's first event reliably across versions; we
+    capture `thread_id` from `thread.started` events as the session id for
+    forward compatibility. Native `--resume` wiring is left for a follow-up
+    PR; right now the worker passes through `args.resume` unchanged so a
+    caller that knows the codex session id can re-launch.
+    """
+    base = _resolve_cli("codex")
+    cmd = base + [
+        "exec",
+        "--skip-git-repo-check",
+        "--sandbox", "read-only",
+        "--json",
+        "-c", 'approval_policy="never"',
+    ]
+    if args.model:
+        cmd += ["-m", args.model]
+    if args.resume:
+        # `codex exec resume <id>` is a subcommand-of-subcommand; we splice it
+        # in instead of as a flag.
+        cmd = base + ["exec", "resume", args.resume,
+                      "--skip-git-repo-check",
+                      "--sandbox", "read-only",
+                      "--json",
+                      "-c", 'approval_policy="never"']
+        if args.model:
+            cmd += ["-m", args.model]
+    # Pass prompt via stdin. codex reads from stdin when no positional PROMPT
+    # arg is present. Avoids 32K Windows command-line ceiling for long briefs.
+    rc, out, err = _run(cmd, stdin_data=prompt, timeout=900)
+    if rc != 0:
+        sys.stderr.write(f"[codex rc={rc}] {err[-500:]}\n")
+    sid = ""
+    text_parts: list[str] = []
+    tokens_in = 0
+    tokens_out = 0
+    model_fp = ""
+    # JSONL parser: each line is a discrete event.
+    #   {"type":"thread.started","thread_id":"<uuid>"}
+    #   {"type":"turn.started"}
+    #   {"type":"item.completed","item":{"id":"...","type":"agent_message","text":"..."}}
+    #   {"type":"item.completed","item":{"type":"command_execution",...}}  # ignore
+    #   {"type":"turn.completed","usage":{"input_tokens":N,"output_tokens":M,...}}
+    for line in (out or "").splitlines():
+        line = line.strip()
+        if not line or not line.startswith("{"):
+            continue
+        try:
+            ev = json.loads(line)
+        except json.JSONDecodeError:
+            continue
+        if not isinstance(ev, dict):
+            continue
+        et = ev.get("type", "")
+        if et == "thread.started":
+            sid = ev.get("thread_id") or sid
+        elif et == "item.completed":
+            item = ev.get("item") or {}
+            if isinstance(item, dict) and item.get("type") == "agent_message":
+                t = item.get("text") or ""
+                if isinstance(t, str) and t.strip():
+                    text_parts.append(t)
+        elif et == "turn.completed":
+            usage = ev.get("usage") or {}
+            if isinstance(usage, dict):
+                tokens_in = int(usage.get("input_tokens") or 0)
+                tokens_out = int(usage.get("output_tokens") or 0)
+        elif et == "session.configured":
+            # Some codex versions emit a session.configured event with the
+            # model fingerprint; capture if present.
+            model_fp = ev.get("model") or model_fp
+    text = "\n".join(text_parts).strip()
+    if not text:
+        # JSON parse failed or no agent_message events -- return raw stdout
+        # so the caller can still inspect it. Schema fallback in main()
+        # captures non-JSON output gracefully.
+        text = out
+    meta = _cli_meta(rc)
+    if model_fp:
+        meta["model_fingerprint"] = model_fp
+    if tokens_in:
+        meta["tokens_in"] = tokens_in
+    if tokens_out:
+        meta["tokens_out"] = tokens_out
+    return text, sid, meta
 
 
 def call_pty_engine(engine: str, prompt: str, args: argparse.Namespace) -> tuple[str, str, dict]:
@@ -518,6 +898,18 @@ def call_api_consultant(engine: str, prompt: str, args: argparse.Namespace) -> t
 
     cmd = _build_cmd()
     env = isolated_env(engine)
+    # Force UTF-8 for the api_consult.py child's stdin/stdout/stderr. On
+    # Windows, default sys.stdin.encoding is cp1252 with
+    # errors='surrogateescape' -- any UTF-8 multi-byte sequence (PR diffs
+    # routinely contain typographic punctuation, accented chars, table-
+    # drawing) gets read as lone surrogate halves (U+DC80-U+DCFF).
+    # json.dumps(ensure_ascii=True) then emits them as \uDCXX, which
+    # deepseek/xai reject with HTTP 400 "lone leading surrogate in hex
+    # escape". Forcing UTF-8 on the child process eliminates the class.
+    # Verified against PR #739 (5.7 KB rendered prompt with table-drawing
+    # chars) post-fix: 200 OK on both providers.
+    env.setdefault("PYTHONIOENCODING", "utf-8")
+    env.setdefault("PYTHONUTF8", "1")
 
     last_rc, last_out, last_err = 0, "", ""
     last_meta: dict = {}
@@ -712,6 +1104,14 @@ def main() -> int:
                 raw, sid, call_meta = call_opencode_or_kilo(eng, prompt, args)
             elif eng == "copilot":
                 raw, sid, call_meta = call_copilot(prompt, args)
+            elif eng == "agent":
+                raw, sid, call_meta = call_agent(prompt, args)
+            elif eng == "kimi":
+                raw, sid, call_meta = call_kimi(prompt, args)
+            elif eng == "openclaude":
+                raw, sid, call_meta = call_openclaude(prompt, args)
+            elif eng == "codex":
+                raw, sid, call_meta = call_codex(prompt, args)
             elif eng in PTY_ENGINES:
                 raw, sid, call_meta = call_pty_engine(eng, prompt, args)
             elif eng in API_ENGINES:

@@ -189,6 +189,37 @@ def _run_turn(*, engine: str, model: str | None, prompt_file: Path,
     }
 
 
+def _print_next_steps_footer(summary: dict, *, config_path: str = "") -> None:
+    """Print a terse 'NEXT STEPS' reminder after the chain summary.
+
+    Long-form details: tools/swarm/POST_RUN_OPTIONS.md.
+    """
+    out_dir = summary.get("out_dir", "<run_dir>")
+    ok = summary.get("ok_count", 0)
+    total = summary.get("total", 0)
+    chain_sid = summary.get("chain_session_id") or ""
+    engine = summary.get("engine") or "<engine>"
+    cfg_hint = config_path or "<yaml>"
+    print()
+    print(f"[swarm-followup] complete. turns ok={ok}/{total} dir={out_dir}")
+    if chain_sid:
+        print(f"[swarm-followup] chain session id: {chain_sid}")
+    print()
+    print("NEXT STEPS (see tools/swarm/POST_RUN_OPTIONS.md for details):")
+    print(f"  1. Inspect chain        python tools/swarm/swarm_inspect.py {out_dir}")
+    if chain_sid:
+        print(f"  2. Add another turn     python tools/swarm/worker_runner.py --engine {engine} --from-session {chain_sid} --prompt-file <next.md> --persist-session")
+    else:
+        print( "  2. Add another turn     python tools/swarm/worker_runner.py --engine <eng> --from-session <sid> --prompt-file <next.md> --persist-session")
+    print(f"  3. Branch into red-team python tools/swarm/swarm_run.py --config {cfg_hint} --red-team")
+    print( "  4. Cross-engine compare python tools/swarm/swarm_run.py --prompt-file <q.md> --preset consensus-3")
+    print( "  5. Switch persona       set persona: in YAML, or --persona <name> on a fan-out")
+    print( "  6. Resume specific dissent  swarm_run.py --from-session-by-engine eng=<sid>,...")
+    print()
+    print("Active sessions:  python tools/swarm/session_manager.py list")
+    print("Stats / drift:    python tools/swarm/swarm_stats.py")
+
+
 def main() -> int:
     # utf-8 stdout/stderr so help text + tracebacks don't crash on cp1252.
     try:
@@ -332,6 +363,14 @@ def main() -> int:
         json.dumps(summary, indent=2), encoding="utf-8")
     print(f"\n[swarm-followup] {summary['ok_count']}/{summary['total']} turns ok. "
           f"summary: {out_dir / '_chain_summary.json'}")
+
+    # Surface follow-up options. See tools/swarm/POST_RUN_OPTIONS.md.
+    try:
+        _print_next_steps_footer(summary, config_path=str(args.config))
+    except Exception as e:
+        print(f"[swarm-followup] WARN: footer print failed: "
+              f"{type(e).__name__}: {e}", file=sys.stderr)
+
     return 0 if summary["ok_count"] == summary["total"] and summary["total"] > 0 else 1
 
 

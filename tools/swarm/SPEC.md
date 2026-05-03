@@ -68,7 +68,7 @@ CLI signature (stable):
 
 ```
 python tools/swarm/worker_runner.py
-  --engine     <claude|gemini|opencode|kilo|copilot|deepseek|cerebras|xai|inception|ollama_cloud>
+  --engine     <claude|gemini|opencode|kilo|copilot|agent|kimi|openclaude|deepseek|cerebras|xai|inception|ollama_cloud|openrouter>
   --prompt-file <path/to/prompt.md>
   --out-file   <swarm_runs/.../pr_<n>.<engine>.json>
   [--pr        <int>]               # interpolated as {{PR_NUMBER}} in prompt
@@ -512,12 +512,17 @@ with [`worker_runner.py`](worker_runner.py)'s dispatch table and
 | `opencode` | CLI | OAuth | `opencode run [--model <m>]` (prompt via stdin) | Windows arg quoting drops content past first newline; stdin is mandatory. |
 | `kilo` | CLI | OAuth | `kilo run [--model <m>]` (prompt via stdin) | Same code path / same caveats as opencode. |
 | `copilot` | CLI | `gh auth` + `gh extension install github/gh-copilot` | `copilot -p <prompt>` | Wraps replies with `●`/`✗` tool-call markup; [`output_parsers.parse_copilot`](output_parsers.py) strips before JSON extraction. |
+| `agent` | CLI | Cursor OAuth (`cursor-agent login`); optional `CURSOR_API_KEY` | `cursor-agent -p --output-format json --force [--model <m>] [--resume <sid>] <prompt>` | Stdin pipe blocks waiting for tty (verified 2026-05-03); worker passes prompt as positional arg. Custom resolver checks `CURSOR_AGENT_CLI` env > `%LOCALAPPDATA%/cursor-agent/cursor-agent.cmd` > PATH. JSON envelope `.result` extracted via [`output_parsers.parse_agent_envelope`](output_parsers.py); `session_id` surfaced for resume. `--force` set so headless tool-use doesn't hang on approval prompts. |
+| `kimi` | CLI | Moonshot OAuth (`kimi login`; token under `~/.kimi/`); optional `KIMI_API_KEY` / `MOONSHOT_API_KEY` for CI | `kimi --quiet -p <prompt> [--model <m>] [--session <sid>] [--continue]` | Kimi CLI v1.23.0 (Moonshot AI). Custom resolver in [`worker_runner._resolve_kimi_cli`](worker_runner.py) checks `KIMI_CLI` env > `%APPDATA%/Code/User/globalStorage/moonshot-ai.kimi-code/bin/kimi/kimi.exe` (VS Code extension bundle) > `~/.vscode/extensions/moonshot-ai.kimi-code-*/bin/kimi/` > PATH. `--quiet` is an alias for `--print --output-format text --final-message-only`; `--print` implies `--yolo`, no approval prompts. Output is clean prose (no envelope, no parser needed). Session resume: `--session <id>` for explicit sid, `--continue` for last session in working dir. PONG smoke ~3-5s; 6.8 KB brief ~30s producing 10 KB JSON. |
+| `openclaude` | CLI | provider-dependent: `OPENAI_API_KEY` / `ANTHROPIC_API_KEY` / `DEEPSEEK_API_KEY` / `GEMINI_API_KEY` / `GH_TOKEN` (whichever provider `--provider` selects) | `openclaude -p <prompt> --provider <p> --output-format json [--resume <sid>] [--session-id <sid>]` | Third-party Claude Code fork (`@gitlawb/openclaude` v0.7.0; source: github.com/Gitlawb/openclaude) with multi-provider routing (OpenAI / Gemini / DeepSeek / Anthropic / GitHub Models / Bedrock / Vertex / Foundry / Ollama). Swarm `--model` arg is mapped onto openclaude's `--provider`; `OPENCLAUDE_PROVIDER` env sets the default (falls back to `openai`). JSON envelope `.result` / `.session_id` auto-extracted (same shape as native claude). **Trust caveat**: third-party package, audit `package.json` before each upgrade — v0.7.0 verified clean (no postinstall/preinstall hooks, no `scripts/` shipped, all standard Anthropic SDK + OSS deps). Cost estimate is APPROXIMATE — table uses gpt-4o-mini list price; routing to a pricier provider will under-estimate. PONG smoke ~5s; 6.9 KB brief ~36s (gpt-4o-mini default). |
+| `codex` | CLI | OpenAI ChatGPT OAuth (`codex login`); optional `OPENAI_API_KEY` for API-billed fallback; optional `CODEX_HOME` to redirect auth dir | `codex exec --skip-git-repo-check --sandbox read-only --json -c approval_policy="never" [-m <model>] [exec resume <sid>]` (prompt via stdin) | OpenAI Codex CLI v0.128.0+ (`@openai/codex`); shim at `%APPDATA%/npm/codex.cmd`. Worker parses JSONL events: `thread.started.thread_id` -> session id, `item.completed` items where `item.type=="agent_message"` -> response text (joined), `turn.completed.usage.{input,output}_tokens` -> meta. Sandbox hard-coded to `read-only`; approval policy hard-coded to `never` so headless runs never escalate to interactive prompts. Auto-runs filesystem probes by default (high input-token usage; 19K-930K observed for short-vs-brief prompts) — for minimal latency, prompt must explicitly forbid tool use. **KFM**: ChatGPT OAuth has a usage cap that surfaces as a JSONL `error` event + rc=1 — set `OPENAI_API_KEY` to fall back to API billing. See [`SWARM_DESIGN_NOTES.md`](SWARM_DESIGN_NOTES.md). PONG smoke ~30s; 6.9 KB brief ~5min producing 11 KB structured JSON. |
 | `freebuff` | PTY | OAuth | `python pty_driver.py --cli freebuff --mode {single|fileref}` (auto-selected on prompt size) | TUI input clamps at ~512–1024 B; > 800 B auto-switches to `fileref` (write to temp file, ask model to `Read`). Free-tier MiniMax may refuse `Read`; `chunked` is reserved manual fallback. See [`SWARM_DESIGN_NOTES.md`](SWARM_DESIGN_NOTES.md). |
 | `deepseek` | API | `DEEPSEEK_API` | `python api_consult.py --provider deepseek -` | OpenAI-compatible `/chat/completions`; default model `deepseek-chat`. |
 | `cerebras` | API | `CEREBRAS_API` | `python api_consult.py --provider cerebras -` | Uses `cerebras-cloud-sdk` Python client; `max_completion_tokens` not `max_tokens`. |
 | `xai` | API | `X_AI_KEY` (or `XAI_API_KEY` / `X_AI` / `GROK_SUPER`) | `python api_consult.py --provider xai -` | Default model `grok-3-latest`. |
 | `inception` | API | `INCEPTION_AI_KEY` | `python api_consult.py --provider inception -` | Use `mercury-2`; `mercury` is deprecated and 404s. |
 | `ollama_cloud` | API (local CLI shell-out) | `ollama signin` | `python api_consult.py --provider ollama_cloud -` → `ollama run gpt-oss:120b-cloud <prompt>` | `OLLAMA_CLOUD_KEY` env is an SSH push key, NOT a chat token. Adapter ignores HTTP and shells out to local CLI, then runs smart-quote / wrap-dup repair to make output JSON-parseable. |
+| `openrouter` | API | `OPENROUTER` (Bearer) | `python api_consult.py --provider openrouter -` | OpenAI-compat HTTP gateway exposing 200+ models from many vendors (`<provider>/<model>` ids: `openai/gpt-4o-mini`, `anthropic/claude-haiku-4.5`, `x-ai/grok-2`, `meta-llama/llama-3.3-70b-instruct:free`, ...). Default model: `openai/gpt-4o-mini` (cheap+fast). Override via `OPENROUTER_MODEL` env or `--model`. Adapter sends `HTTP-Referer` + `X-Title` etiquette headers (rate-limit attribution + leaderboard credit). **Cost-cap caveat**: [`swarm_run.COST_PER_1K_TOKENS["openrouter"]`](swarm_run.py) carries the gpt-4o-mini rate ($0.15/M in, $0.60/M out). When user overrides to a more expensive model (e.g. Claude Opus, GPT-5) the pre-dispatch cost estimate becomes APPROXIMATE — actual spend can be ~100x the estimate. For precise cost gating with a non-default model, raise `--cost-cap-usd` accordingly or wrap the run with a per-model rate override. |
 | `codebuff` | n/a | n/a | EXCLUDED | TUI-only and account out of credits. Removed from the engine list. |
 
 ## --from-session resume routing
@@ -916,7 +921,7 @@ on every run.
 
 ### Caveats (post 2026-05-03 self-review debug)
 
-1. **Long-prompt stdin path (FIXED)** — concat'd redteam prompts (engine envelopes + redteam.md) routinely exceed 8 KB. Pre-fix, `call_claude` passed the prompt via `-p <prompt>` which trips the cmd.exe 8191-char limit on Windows (claude.cmd shim → cmd.exe), causing a 0-byte / rc=1 fail at process launch. Fixed in `worker_runner.py::call_claude` by piping via stdin when `prompt_bytes > 6000`. See KFM-1 in `SWARM_DESIGN_NOTES.md` and `swarm_runs/_kilo_debug/SELF_REVIEW_DEBUG.md`.
+1. **Long-prompt stdin path (FIXED 2x)** — concat'd redteam prompts (engine envelopes + redteam.md) routinely exceed 8 KB. Original fix piped via stdin when `prompt_bytes > 6000`. Post-2026-05-03 PR-review forensics (`swarm_runs/PR_REVIEW_ABORTED.md`) showed prompts in the 5-8 KB band still failed: 3/3 claude PR-review jobs returned only the system banner ("Ready. Awaiting PR review task.", 32-59 raw bytes) with the per-task prompt silently dropped. Root cause: argv path with allowedTools/disallowedTools flag list pushed the 5 KB prompt past cmd.exe's effective ceiling on the `.cmd` shim path. Final fix: `call_claude` now ALWAYS pipes via stdin (the 6000-byte threshold was removed). See KFM-1 in `SWARM_DESIGN_NOTES.md` and the [PR-review pipeline (post-fix)](#pr-review-pipeline-post-fix) section below.
 
 2. **`--max-turns 12` is tight for redteam** — opus tries to verify each concern with `Bash(gh pr diff)` / `Bash(grep)` / `Read`. With ~5 concerns × 2-3 verification commands each, 12 turns gets exhausted (`error_max_turns`). The output IS valid JSON (claude's `-p --output-format json` envelope) so the worker_runner JSON extractor still saves it; but the *inner* fabrication-summary may be partial. Operator may want to bump `--max-turns 25` for redteam-heavy runs by editing `swarm_run.py:685-688`.
 
@@ -1017,3 +1022,121 @@ python tools/swarm/worker_runner.py \
 Cost per pair: ~$0.005. The persona-conditioned response should reference
 the kill rules, blocked patterns, or edge sources from the persona body
 that the no-persona baseline does not surface.
+
+## PR-review pipeline (post-fix)
+
+**Background.** On 2026-05-03 a forensic audit
+(`swarm_runs/PR_REVIEW_ABORTED.md`) found two compounding bugs that
+together produced a **100% fabrication rate** on a 9-PR / 3-engine
+review pass:
+
+1. **Bug #1 (API engines fabricate `gh` output).** The legacy
+   [`prompts/pr_review.md`](prompts/pr_review.md) instructed every
+   worker to run `gh pr view <N>` / `gh pr diff <N>` and grep the
+   checked-out source. API engines
+   (`deepseek` / `xai` / `cerebras` / `inception` / `ollama_cloud`) are
+   pure text-to-text — they have **no shell access** — so they
+   confabulated `gh` output from the PR title alone, marking
+   `fabrication_risk: LOW`. 7/7 API jobs invented file paths and
+   components that did not exist in the diff. Schema validation
+   passed (envelopes were JSON-shaped); content was made up.
+2. **Bug #2 (claude CLI delivered "system header only").**
+   `call_claude` previously argv-passed prompts <=6000 bytes and
+   piped via stdin only above the threshold. PR-review prompts land
+   in the 5-8 KB band; combined with the
+   `--allowedTools` / `--disallowedTools` flag list, the effective
+   command line crossed cmd.exe's ~8191-char ceiling on the `.cmd`
+   shim path. Symptom: claude launched, returned 32-59 raw bytes
+   containing only its banner ("Ready. Awaiting PR review task."),
+   then exited rc=0 with the per-task prompt silently dropped.
+   3/3 claude PR-review jobs in the abort run hit this.
+
+### Pipeline (after the fix)
+
+```
+swarm_dispatch.ps1
+  for each PR in $Prs:
+    1. python tools/swarm/_pr_capture.py <pr> --out-file pr_<n>_capture.json
+       (server-side gh: pr view --json + pr diff, truncated to 60 KB)
+    2. python tools/swarm/_pr_embed_helper.py
+         --template prompts/pr_review_inline.md
+         --capture pr_<n>_capture.json
+         --out pr_<n>_prompt.md
+       (substitutes {{PR_NUMBER}} + {{PR_CAPTURE}} via _pr_capture.embed_into_prompt)
+    3. for each engine in $Engines:
+         Start-Job python worker_runner.py
+           --prompt-file pr_<n>_prompt.md   <-- per-PR sidecar with diff already inlined
+           --engine <engine> --pr <n>
+```
+
+Every engine — CLI **or** API — receives the same fully-rendered
+prompt with the diff already embedded as a fenced ``` ```diff ``` block.
+No worker is asked to run a shell command. The new prompt template,
+[`prompts/pr_review_inline.md`](prompts/pr_review_inline.md), explicitly
+forbids inventing file paths and requires every claim to cite either
+the embedded diff (`path:LINE`), the embedded body, the file list, or
+the status-checks list — or be marked `severity: "question"`.
+
+The legacy [`prompts/pr_review.md`](prompts/pr_review.md) is preserved
+for backward-compat; pass `-NoInlineCapture` to `swarm_dispatch.ps1`
+plus `-PromptFile <legacy>` to revert. **Only safe for shell-capable
+CLI engines** (`claude` / `gemini` / `opencode` / `kilo` / `copilot`);
+do NOT combine with API engines.
+
+### Default behaviour change
+
+`swarm_dispatch.ps1` defaults updated:
+- `-PromptFile` default: `prompts/pr_review_inline.md` (was `pr_review.md`).
+- `-NoInlineCapture` switch added; default **off** = capture + embed always.
+
+`_summary.json` records the inline-capture state so post-mortems can
+distinguish runs:
+
+```json
+{
+  "inline_capture": true,
+  "capture_files": {"724": "swarm_runs/.../pr_724_capture.json"},
+  "per_pr_prompt_files": {"724": "swarm_runs/.../pr_724_prompt.md"},
+  "prompt_template": "tools/swarm/prompts/pr_review_inline.md"
+}
+```
+
+### Why API engines must never be told to run shell
+
+`api_consult.py` only knows `messages=[{"role": "user", "content": "..."}]`
+— it has no Bash/Read/Grep tool surface. When an API engine is given a
+prompt that says "run `gh pr view X`", the model will dutifully *narrate*
+running the command, then hallucinate plausible-looking output for it,
+because that is the lowest-loss continuation of the prompt. The output
+is **schema-valid** (the model knows the JSON shape), so
+`schema_validate.py` passes it; only manual content audit catches the
+fabrication. **Inline-embed every external artifact the worker needs.**
+
+### Always-stdin claude path
+
+[`worker_runner.call_claude`](worker_runner.py) now pipes the full
+prompt via stdin **unconditionally** (`stdin_data=prompt`); the prior
+`prompt_bytes > 6000` threshold was removed. There is no downside —
+`claude -p` reads from stdin when no positional arg is supplied — and
+the change closes the entire Windows command-line-length failure class
+in one place. Verified: a 5.7 KB PR-review prompt now produces a
+4-12 KB review envelope rather than 59 bytes of banner.
+
+### Verification
+
+```
+# 1. Compile-check the new helper + worker.
+python -m py_compile tools/swarm/_pr_capture.py tools/swarm/worker_runner.py
+
+# 2. Smoke the capture against a real merged PR.
+python tools/swarm/_pr_capture.py 739 --out-file /tmp/cap739.json
+# -> diff field non-empty, files list non-empty.
+
+# 3. PowerShell parse-check the dispatcher.
+[System.Management.Automation.Language.Parser]::ParseFile(
+    "tools/swarm/swarm_dispatch.ps1", [ref]$null, [ref]$null)
+
+# 4. Live cross-engine swarm against a merged PR.
+pwsh tools/swarm/swarm_dispatch.ps1 -Prs 739 -Engines deepseek,xai -PersistSessions
+# -> per-PR JSONs cite REAL paths from the diff, not invented React components.
+```
