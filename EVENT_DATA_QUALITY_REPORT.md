@@ -1,40 +1,22 @@
 # Event Data Quality Report
 
-**Generated:** 2026-05-02 05:29:14 
+**Generated:** 2026-05-02 13:12:49 
 
-**Total Events Analyzed:** 11016
+**Total Events Analyzed:** 11014
 
 ## Summary
 
 | Severity | Count |
 |----------|-------|
 | Critical | 0 |
-| High     | 2 |
-| Medium   | 2532 |
+| High     | 0 |
+| Medium   | 2528 |
 | Low      | 17 |
-| **Total Issues** | 2551 |
-
-## 🟠 High Priority Issues
-
-- **Duplicate Event (2 occurrences)**
-  - ID: `None`
-  - Details: Summerlicious 2026_2026-07-10T12:00:00Z_Various Restaurants, Toronto
-  - Occurrences:
-    - `93b2a3e90f44c47bb550e1805c9a77f0`: Summerlicious 2026
-    - `032cf2e71e547cf6330be52cdbbe1533`: Summerlicious 2026
-  - Line: None
-
-- **Duplicate Event (2 occurrences)**
-  - ID: `None`
-  - Details: Nuit Blanche Toronto 2026_2026-10-03T12:00:00Z_Various Locations, Toronto
-  - Occurrences:
-    - `69fa22fb3b35401c45ab2f1bbf4aec25`: Nuit Blanche Toronto 2026
-    - `c7a59e85b777b78b30b97e3eeef6755b`: Nuit Blanche Toronto 2026
-  - Line: None
+| **Total Issues** | 2545 |
 
 ## 🟡 Medium Priority Issues
 
-Total: 2532 issues. Showing first 50:
+Total: 2528 issues. Showing first 50:
 
 - **Empty Description**
   - ID: `08607b990beabca163bf325390df8cf1`
@@ -287,7 +269,7 @@ Total: 2532 issues. Showing first 50:
   - Line: 45
 
 
-*...and 2482 more medium priority issues*
+*...and 2478 more medium priority issues*
 
 ## 🟢 Low Priority Issues
 
@@ -392,7 +374,7 @@ Total: 17 issues. Showing first 50:
   - ID: `81720ab6bf693553f11d9d9115dece15`
   - Title: Toronto Zoo Halloween — Howloween 2026
   - Coordinates: 43.8176, -79.1847
-  - Line: 9977
+  - Line: 9976
 
 ## Recommendations
 

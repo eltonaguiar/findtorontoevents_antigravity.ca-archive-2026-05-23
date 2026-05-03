@@ -252,6 +252,15 @@ SMART_PICKS_MIN_SCORE_FUTURES = 45  # LOWERED 65->45 (2026-05-03): Phase 1 remed
 SMART_PICKS_MIN_SCORE_ETF = (
     40  # LOWERED 60->40 (2026-05-03): Phase 1 remediation — academic strategies need room, match original floor
 )
+ASSET_CLASS_SMART_THRESHOLDS = {
+    "CRYPTO": {"min_score": 65.0, "min_fwr": 0.62, "min_trades": 10},
+    "EQUITY": {"min_score": 40.0, "min_fwr": 0.50, "min_trades": 5},
+    "FOREX": {"min_score": 40.0, "min_fwr": 0.46, "min_trades": 3},
+    "COMMODITY": {"min_score": 40.0, "min_fwr": 0.50, "min_trades": 0},
+    "FUTURES": {"min_score": 45.0, "min_fwr": 0.50, "min_trades": 0},
+    "BOND": {"min_score": 35.0, "min_fwr": 0.50, "min_trades": 0},
+    "ETF": {"min_score": 40.0, "min_fwr": 0.50, "min_trades": 0},
+}
 SMART_PICKS_MIN_CONFIDENCE = 0.60  # Sweet spot: 0.60-0.70 = 61% WR per decile test
 # ML score gate is currently DISABLED — ml_score is not reliably populated upstream,
 # so enforcing a floor rejects large fractions of otherwise-valid picks.
@@ -320,6 +329,11 @@ def get_effective_min_score(strategy_name: str, asset_class: str) -> int:
 # Fail-safe: if file missing or malformed, returns empty dict — bonus silently not applied.
 PREFERRED_PAIR_BONUS = 10
 _PREFERRED_PAIRS_CACHE: Optional[Set[Tuple[str, str, str]]] = None
+
+
+def _normalize_asset_class(asset_class: Any) -> str:
+    ac = str(asset_class or "").upper().strip()
+    return {"COMMODITIES": "COMMODITY", "BONDS": "BOND", "ETFS": "ETF"}.get(ac, ac)
 
 
 def _load_preferred_pairs() -> Set[Tuple[str, str, str]]:
@@ -778,6 +792,9 @@ PERMANENTLY_KILLED_STRATEGIES = {
     "binance_smart_money",
     # Proven losers
     "hl_funding_fade",
+    # 2026-05-01: claude_gainer_st = 778/790 PROVEN picks, 26.5% WR, -355% total PnL
+    # Drives trust-tier inversion (PROVEN cohort 26.7% WR = worst tier)
+    "claude_gainer_st",
     "cta_tsmom_blend",
     "yahoo_analyst_consensus",
     "winner_pattern_precursor",
@@ -2363,8 +2380,8 @@ def _apply_score_penalties(pick: Dict[str, Any]) -> None:
     elif "enhanced_ml_a_xgboost" in _strat_low and _dir_up in ("LONG", "BUY"):
         _toxic = True
     if _toxic:
-        score -= 25
-        penalties.append(f"toxic_combo({_strat_low[:20]}/{_dir_up}):-25")
+        score -= 10
+        penalties.append(f"toxic_combo({_strat_low[:20]}/{_dir_up}):-10")
 
     # 2026-04-05: MASTERED PAIR boosts - strategy+symbol combos with 100% WR.
     # Per antigrav-independent-review: claude_gainer_st has mastered ARB/DOT/SOL/BNB/SUI/DOGE/ADA.
@@ -2606,8 +2623,8 @@ def _apply_score_penalties(pick: Dict[str, Any]) -> None:
         penalties.append(f"wf_{wf_verdict.lower()}:-20")
 
     if _has_direction_conflict(pick):
-        score -= 12
-        penalties.append("direction_conflict:-12")
+        score -= 8
+        penalties.append("direction_conflict:-8")
 
     # Only trust the kill flag when other live evidence also looks bad.
     if pick.get("_killed_strategy") and wf_verdict in {"FAILING", "REJECTED", "BROKEN"}:
@@ -2812,8 +2829,8 @@ def _apply_score_penalties(pick: Dict[str, Any]) -> None:
     #   LONG + trust 0-3 = 36.2% WR on 506 picks (biggest volume loser)
     direction = str(pick.get("direction", "") or "").upper()
     if direction in ("LONG", "BUY") and conf >= 0.90:
-        score -= 25
-        penalties.append(f"long_overconf_combo({conf:.2f}):-25")
+        score -= 15
+        penalties.append(f"long_overconf_combo({conf:.2f}):-15")
     elif direction in ("LONG", "BUY") and 0.60 <= conf < 0.70:
         if _equity_forward_proven_mitigates_conf_deadzone(pick):
             penalties.append(
@@ -3367,8 +3384,8 @@ def _apply_score_penalties(pick: Dict[str, Any]) -> None:
             score += 4
             penalties.append("thursday_edge:61.9%WR:+4")
         elif _dow == 6:  # Sunday — 14.2% WR on 281 trades (2026-04-03 data)
-            score -= 12
-            penalties.append("sunday_penalty:32.8%WR:-6")
+            score -= 3
+            penalties.append("sunday_penalty:32.8%WR:-3")
         elif (
             _dow == 4
         ):  # Friday — 41.3% WR on 387 trades (attribution_tracker 2026-04-04)
@@ -3589,6 +3606,31 @@ def _apply_score_penalties(pick: Dict[str, Any]) -> None:
         pick["score_cap_reason"] = _cal.score_cap_reason
         pick["wr_divergence_flag"] = bool(_cal.wr_divergence_flag)
         pick["calibration_conflict"] = bool(_cal.calibration_conflict)
+
+    # Reduce correlated over-stacking so one row is not annihilated by multiple
+    # confidence/direction toxic penalties that represent the same failure mode.
+    _correlated_markers = (
+        "long_overconf_combo",
+        "direction_conflict",
+        "confidence_trap",
+        "conf_overconfident",
+        "conf_extreme_overconfident",
+        "toxic_combo",
+    )
+    _correlated_total = 0.0
+    for _entry in penalties:
+        if not any(_entry.startswith(_m) for _m in _correlated_markers):
+            continue
+        _m = re.search(r":([+-]?\d+(?:\.\d+)?)$", _entry)
+        if not _m:
+            continue
+        _adj = _float(_m.group(1))
+        if _adj < 0:
+            _correlated_total += _adj
+    if _correlated_total < -25.0:
+        _rebate = round(-25.0 - _correlated_total, 1)
+        score += _rebate
+        penalties.append(f"correlated_penalty_cap:+{_rebate:.1f}")
 
     # Clamp to 0-120 (scores above 100 = SUPER_PICK — rare, high-conviction)
     score = max(0.0, min(120.0, score))
@@ -3989,6 +4031,9 @@ def passes_active_gate(pick: Dict[str, Any]) -> bool:
     symbol = str(pick.get("symbol", "") or "").strip()
     if not symbol:
         logger.debug("Pick rejected: no symbol")
+        return False
+    if is_corrupted_outcome_row(pick):
+        logger.debug("Pick rejected: known corrupted outcome row")
         return False
 
     # Must not be closed/resolved
@@ -4612,7 +4657,10 @@ def passes_active_gate(pick: Dict[str, Any]) -> bool:
         # Expected: ~30 active picks/week restored.
         "kimi_riseoftheclaw",
     }
-    if asset_class in ("FOREX", "EQUITY", "COMMODITY", "FUTURES", "ETF", "BOND"):
+    if (
+        asset_class in ("FOREX", "EQUITY", "COMMODITY", "FUTURES", "ETF", "BOND")
+        and os.environ.get("PER_ASSET_QUALITY_ACTIVE_PERMISSIVE", "1") == "0"
+    ):
         trust_score = _float(pick.get("trust_score", 0))
         if trust_score > 0 and trust_score < ACTIVE_NON_CRYPTO_MIN_TRUST_SCORE:
             logger.debug(
@@ -4640,7 +4688,10 @@ def passes_active_gate(pick: Dict[str, Any]) -> bool:
     # ── Non-Crypto Quality Gate ──
     # Non-crypto gets softer gates — let picks through but penalize via score.
     # The previous hard-reject at score<70 for unproven pairs was too aggressive.
-    if asset_class in ("FOREX", "EQUITY", "COMMODITY"):
+    if (
+        asset_class in ("FOREX", "EQUITY", "COMMODITY")
+        and os.environ.get("PER_ASSET_QUALITY_ACTIVE_PERMISSIVE", "1") == "0"
+    ):
         sym_track_wr = pick.get("sym_track_wr")
         sym_track_total = _int(pick.get("sym_track_total", 0))
         # Only hard-reject: proven catastrophic failure (WR < 20% on 10+ trades)
@@ -4655,7 +4706,10 @@ def passes_active_gate(pick: Dict[str, Any]) -> bool:
     # through score (sort order), not visibility. The previous 7-filter
     # hard-gate rejected 96% of picks (364 ÔåÆ 14), starving the dashboard.
     # Only hard-reject picks with proven catastrophic symbol-level failure.
-    if asset_class == "CRYPTO":
+    if (
+        asset_class == "CRYPTO"
+        and os.environ.get("PER_ASSET_QUALITY_ACTIVE_PERMISSIVE", "1") == "0"
+    ):
         sym_track_wr = _float(pick.get("sym_track_wr", 0))
         sym_track_total = _int(pick.get("sym_track_total", 0))
         # Only hard-reject: proven 0% WR on this specific strategy+symbol with enough data
@@ -4667,7 +4721,10 @@ def passes_active_gate(pick: Dict[str, Any]) -> bool:
     # pick is fresh or the score pipeline is noisy.
     edge_wr = _effective_forward_wr_ratio(pick)
     edge_trades = _effective_forward_trades(pick)
-    if asset_class == "CRYPTO":
+    if (
+        asset_class == "CRYPTO"
+        and os.environ.get("PER_ASSET_QUALITY_ACTIVE_PERMISSIVE", "1") == "0"
+    ):
         if (
             edge_trades >= ACTIVE_CRYPTO_MIN_FORWARD_TRADES
             and 0 < edge_wr < ACTIVE_CRYPTO_MIN_FORWARD_WR
@@ -4680,7 +4737,10 @@ def passes_active_gate(pick: Dict[str, Any]) -> bool:
                 ACTIVE_CRYPTO_MIN_FORWARD_WR * 100.0,
             )
             return False
-    elif asset_class in ("FOREX", "EQUITY", "COMMODITY", "FUTURES", "ETF", "BOND"):
+    elif (
+        asset_class in ("FOREX", "EQUITY", "COMMODITY", "FUTURES", "ETF", "BOND")
+        and os.environ.get("PER_ASSET_QUALITY_ACTIVE_PERMISSIVE", "1") == "0"
+    ):
         _nc_wr_floor = active_non_crypto_forward_wr_floor(asset_class)
         if (
             edge_trades >= ACTIVE_NON_CRYPTO_MIN_FORWARD_TRADES
@@ -4749,6 +4809,9 @@ def passes_active_gate(pick: Dict[str, Any]) -> bool:
                 f"Pick rejected: stale pick (age={age_hours:.1f}h, pnl={pnl:.2f}%)"
             )
             return False
+
+    if os.environ.get("PER_ASSET_QUALITY_ACTIVE_PERMISSIVE", "1") != "0":
+        return True
 
     # Score floor gate: score < 40 = 33.9% WR on 372 picks (TESTING_PROTOCOL ┬º13)
     # Score <= 0 is NOT "unscored" — it is a failed/bad score and must be rejected.
@@ -4920,7 +4983,13 @@ def passes_smart_gate(pick: Dict[str, Any]) -> bool:
     # Primary: score threshold (all quality signals already baked in)
     # EQUITY uses a lower threshold — score 30-50 = 66.7% WR PF 2.61 (different distribution from crypto)
     # FOREX uses a HIGHER threshold — MC sweep (n=367) shows 16% WR baseline, p=0.999 (catastrophic)
-    _ac = str(pick.get("asset_class", "CRYPTO")).upper()
+    _ac = _normalize_asset_class(pick.get("asset_class", "CRYPTO"))
+    _cfg = ASSET_CLASS_SMART_THRESHOLDS.get(
+        _ac, ASSET_CLASS_SMART_THRESHOLDS["CRYPTO"]
+    )
+    if not bool(pick.get("forward_validated")):
+        pick["_smart_reject_reasons"] = ["forward_validated=false"]
+        return False
 
     # 2026-04-14 edge convergence: LONG-only constraint for CRYPTO Smart Picks.
     # SHORT crypto PF 1.54 underperformed LONG crypto PF 1.91 baseline in 7d
@@ -4933,6 +5002,21 @@ def passes_smart_gate(pick: Dict[str, Any]) -> bool:
                 "Smart gate: CRYPTO SHORT rejected (SMART_PICKS_CRYPTO_LONG_ONLY)"
             )
             return False
+    # Per-asset-class min_trades / min_fwr floors (PR #644).
+    # Pulled from ASSET_CLASS_SMART_THRESHOLDS (`_cfg` resolved above). These
+    # are independent of the score-floor gate that follows; rejecting on
+    # under-traded or sub-WR forward evidence preempts the score path.
+    edge_wr = _effective_forward_wr_ratio(pick)
+    edge_trades = _effective_forward_trades(pick)
+    _asset_reasons: List[str] = []
+    if _cfg.get("min_trades", 0) > 0 and edge_trades < _cfg["min_trades"]:
+        _asset_reasons.append(f"forward_trades<{_cfg['min_trades']}")
+    if edge_wr > 0 and edge_wr < _cfg.get("min_fwr", 0):
+        _asset_reasons.append(f"forward_wr<{_cfg['min_fwr']}")
+    if _asset_reasons and not _pair_exc_active:
+        pick["_smart_reject_reasons"] = _asset_reasons
+        return False
+
     # Per-asset-class floors via get_effective_min_score() (Phase 3 wire-up
     # 2026-05-03). Consults STRATEGY_SCORE_OVERRIDES first (lower floors for
     # 16 proven non-crypto strategies that earn trust through track record,
@@ -4988,8 +5072,6 @@ def passes_smart_gate(pick: Dict[str, Any]) -> bool:
         return False
 
     conf = _float(pick.get("confidence", 0))
-    edge_wr = _effective_forward_wr_ratio(pick)
-    edge_trades = _effective_forward_trades(pick)
     _raw_trust_score = pick.get("trust_score")
     trust_score = _float(_raw_trust_score) if _raw_trust_score is not None else None
     trust_label = str(pick.get("trust_label", "") or "").upper()

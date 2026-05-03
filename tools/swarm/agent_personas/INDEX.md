@@ -49,6 +49,18 @@ Resolution order: `<NAME>.md` -> `<NAME>_specialist.md` -> hyphen-to-underscore-
 | ml-validation-specialist | `ml-validation-specialist.md` | Model-gating layer over existing strategies — DSR / PSR / MinTRL / Bonferroni-Holm; rejects any Sharpe that doesn't survive multiple-testing correction at α=0.05. | Any reported Sharpe/PF/WR without an `n`, before promoting paper→live, after every genetic_programmer / mutation pipeline output, and on backtests that lack purged-CV / embargo. |
 | regime-specialist | `regime-specialist.md` | Regime-conditional strategy gating (HMM + BOCPD + Hurst + GARCH); rejects strategies that confound regime with skill or whose classifier emits same state >95% of bars. | Strategies claiming edge without regime conditioning, "range_bound everywhere" classifier output, regime-routing or regime-sized-position proposals, single-regime backtests. |
 
+## Kimi-dim-inspired personas (added 2026-05-03)
+
+Five new personas extracted from the Kimi Agent Swarm 12-dimension prediction-edge audit (`quant_audit_dim01.md` through `quant_audit_dim12.md` plus `quant_audit_cross_verification.md` and `quant_audit_insight.md`). Each persona replicates a specific Kimi analytic move; cite the dim source in any output.
+
+| Persona | File | One-line description | Kimi dim |
+|---|---|---|---|
+| score-methodology-auditor | `score-methodology-auditor.md` | Audits F-Score / `ml_score` / `confidence` / `elite_score` / `blended_conf` / Beta Confluence for correlation-with-WR + decile monotonicity; rejects non-monotonic composites. | dim02 |
+| cross-verification-auditor | `cross-verification-auditor.md` | Replicates Kimi Phase 4 + 6 — classifies claims HIGH/MEDIUM/LOW by orthogonal-source corroboration; surfaces conflict zones with resolution path. | cross_verification + insight |
+| risk-of-ruin-assessor | `risk-of-ruin-assessor.md` | Lottery-payoff / penny / meme / S-Tier-thin gate; computes empirical risk-of-ruin and Kelly-fraction sign; blocks negative-Kelly allocations. | dim06 + dim07 + dim08 |
+| rr-band-optimizer | `rr-band-optimizer.md` | Stratifies proposals by R:R band; enforces 1.5-2.0R sweet spot (PF 5.81) vs >2.0R catastrophic band (PF 0.35); recommends 2.0R hard cap. | dim01 §8 + dim08 §1 |
+| transaction-cost-modeler | `transaction-cost-modeler.md` | Asset-class-specific cost modeling (spread + commission + slippage + market impact); re-derives net PF; flags cost-sunk strategies. | dim05 §1 + dim12 |
+
 ## Cross-cutting protocol references
 
 - Mutate-before-kill: `docs/MUTATION_THREE_AXIS_PROTOCOL.md` and `docs/STRATEGY_INVESTIGATION_BEFORE_KILL.md`.

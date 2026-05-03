@@ -19,6 +19,9 @@ name: Unified Audit Dashboard
       - 'audit_dashboard/blueprint_generator.py'
       - 'audit_dashboard/merge_ai_challenge_picks.py'
       - 'audit_trail/dashboard_generator.py'
+      - 'audit_trail/quality_gates.py'
+      - 'audit_trail/quality_monitor.py'
+      - 'audit_trail/check_asset_quality_gate.py'
       - 'audit_trail/universal_pick_resolver.py'
       - 'audit_trail/fetch_stock_prices.py'
       - 'cross_aggregation/timeframe_classifier.py'
@@ -361,6 +364,13 @@ jobs:
           python -m alpha_engine.score_booster || echo "Score booster warning (non-fatal)"
           python -m audit_trail.dashboard_generator
           python -m audit_dashboard.blueprint_generator
+
+      - name: Validate per-asset quality gates
+        env:
+          QUALITY_GATE_MODE: ${{ vars.QUALITY_GATE_MODE || 'warn' }}
+        run: |
+          python audit_trail/quality_monitor.py --check-per-asset --output-json audit_trail/data/asset_quality_monitor.json
+          python audit_trail/check_asset_quality_gate.py
 
       - name: Non-crypto pick class audit (counts + mirror diff)
         id: non_crypto_pick_audit
