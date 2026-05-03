@@ -105,3 +105,31 @@ xai          |   2   |  2 | 100 |    0    |  0  | -
 3. Move all swarm code into `tools/swarm/` exclusively to avoid cross-cutting reverts on `tools/consult_*.py` (those scripts are widely used by other peer agents — keep them stable; have `worker_runner.py` use direct urllib for swarm consults instead of piping through `consult_*.py`).
 4. Add `tools/swarm/` to a permission allowlist or pre-commit hook so peer cleanup scripts skip it.
 5. Kimi swarm is also building a parallel implementation (per user) — review their approach when ready and merge the better parts.
+
+## Refreshed asset-class consensus (Run #2 — 2026-05-03T15:37:30Z)
+
+- **Output:** [`CONSENSUS_v2.md`](CONSENSUS_v2.md)
+- **Run dir:** [`run_20260503T153438Z/`](run_20260503T153438Z/) (`_summary.json`)
+- **Engines invoked:** 7 (deepseek, xai, kilo, gemini, inception, ollama_cloud, cerebras)
+- **`ok_count` (per `_summary.json`):** 7/7 by rc; **5/7 by usable structured output** (q1+q2 schema present)
+  - Successful (full schema): `deepseek` (8.7 KB / 32.8 s), `xai` (5.8 KB / 26.4 s), `kilo` (9.7 KB / 100.6 s), `inception` (6.9 KB / 6.4 s), `cerebras` (8.9 KB / 4.6 s)
+  - Failed (parser fallback to PR-review schema): `gemini` (490 B; CLI launch error "system cannot find the file specified"), `ollama_cloud` (2.8 KB; raw text DOES contain valid q1/q2 but terminal-line-wrap corrupted JSON — see `ollama_cloud.json.raw.txt`, recoverable with manual cleanup if needed)
+- **swarm_stats flags this run only:** none of the 5 successful engines re-flagged as ZOMBIE_OUTPUT or LOW_OK_RATE (the existing flags in `swarm_stats.py` output reflect cumulative history from probe runs).
+- **Persisted sessions in `_sessions.db`** (chain with `--from-session-by-engine`):
+  - `deepseek=07729506-6cb0-4f9a-8d81-a43f39085d89`
+  - `xai=40502e7b-acd8-461c-b738-4e19419d26ac`
+  - `kilo=64ada602-dd53-4406-af69-b4c96e646d88`
+  - `inception=2fd83def-3003-488e-a1d5-46d448020aea`
+  - `cerebras=3b8857ab-f4be-412b-a538-848fbceb0308`
+  - `gemini=d2dc1f25-575b-4193-b341-b4ef6cad3963` (failed run; not useful for chaining)
+  - `ollama_cloud=8647295a-2a09-4951-b750-801961b44412` (raw recoverable; structured output failed)
+
+### Top three convergences (vs v1 DeepSeek+xAI)
+1. **FOREX rescue:** 4/5 engines explicitly recommend porting `cftc_cot_commercial_signal` from COMMODITY (PF 3.50, n=32) to FOREX. v1 had only generic "use COT data" — v2 names the live in-repo strategy as the answer.
+2. **CRYPTO benchmark:** Hyperliquid HLP is now 5/5 unanimous (was 2/2). External-replication target is now overwhelming.
+3. **EQUITY methodology:** 5/5 unanimous on multi-factor cross-sectional (value+momentum+quality) with AQR-family benchmark. Strongest of any class, safe enough to publish on `/audit` updates.
+
+### Top three disagreements
+1. **ETF direction (momentum vs mean-reversion):** 4/5 momentum, 1/5 mean-reversion. Opposite trades on same instruments. → A/B paper-trade for 60d.
+2. **BOND viability:** 3/5 propose yield-curve steepness arb; 2/5 say no defensible approach until n>=100. → Passive data-collection only.
+3. **30d FOREX dragger handling:** 2/5 say kill outright, 3/5 say mutate-then-kill. Internal `MUTATION_THREE_AXIS_PROTOCOL.md` already mandates mutate-first; v2 reinforces.
