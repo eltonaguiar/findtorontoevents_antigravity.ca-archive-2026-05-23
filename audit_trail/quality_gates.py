@@ -258,6 +258,58 @@ SMART_PICKS_MIN_CONFIDENCE = 0.60  # Sweet spot: 0.60-0.70 = 61% WR per decile t
 # Historical target was 0.60 (IC=+0.33 on decile test; <0.50 was the 22% WR kill zone).
 # Re-enable only after validating ml_score fill rate on live picks.
 # Canonical value is the single assignment further below (SMART_PICKS_MIN_ML_SCORE = 0.0).
+
+# =========================================================================
+# Strategy-specific score overrides (Phase 3: FOREX_COMMODITIES_BONDS.MD)
+# Proven strategies get lower floors — they earn trust through track record,
+# not score booster enrichment that doesn't exist for non-crypto yet.
+# =========================================================================
+STRATEGY_SCORE_OVERRIDES: dict[str, int] = {
+    # FOREX — proven strategies scoring 30-45
+    "forex_rsi2_mean_reversion": 30,
+    "myfxbook_retail_contrarian": 30,
+    "forex_bollinger_squeeze": 35,
+    "forex_session_momentum": 35,
+    # ETF — academically-backed rotation strategies
+    "etf_dual_momentum": 30,
+    "etf_sector_momentum": 30,
+    "etf_risk_on_off": 30,
+    "etf_trend_following": 35,
+    # BOND — conservative strategies, lower natural scores
+    "bond_yield_momentum": 28,
+    "bond_duration_rotation": 28,
+    "bond_mean_reversion": 30,
+    "bond_credit_spread": 30,
+    # COMMODITY — CTA and seasonal
+    "cta_golden_cross_200": 35,
+    "cot_positioning": 35,
+    "commodity_seasonal": 30,
+    # FUTURES
+    "futures_momentum": 35,
+    "futures_bb_mean_reversion": 35,
+}
+
+def get_effective_min_score(strategy_name: str, asset_class: str) -> int:
+    """Return the effective minimum score for a pick, considering strategy overrides.
+
+    Proven strategies with track records get lower floors.
+    Unproven strategies use the class default.
+    """
+    if strategy_name in STRATEGY_SCORE_OVERRIDES:
+        return STRATEGY_SCORE_OVERRIDES[strategy_name]
+    # Fall back to class defaults
+    _class_floors = {
+        "CRYPTO": SMART_PICKS_MIN_SCORE,
+        "FOREX": SMART_PICKS_MIN_SCORE_FOREX,
+        "COMMODITY": SMART_PICKS_MIN_SCORE_COMMODITY,
+        "FUTURES": SMART_PICKS_MIN_SCORE_FUTURES,
+        "BOND": SMART_PICKS_MIN_SCORE_BOND,
+        "ETF": SMART_PICKS_MIN_SCORE_ETF,
+        "EQUITY": SMART_PICKS_MIN_SCORE_EQUITY,
+    }
+    return _class_floors.get(asset_class.upper(), SMART_PICKS_MIN_SCORE)
+
+
 # Prior duplicate assignment removed 2026-04-19 per code review (Finding 2).
 
 # ── PREFERRED STRATEGY-SYMBOL PAIRS (HF-P0 ┬º2.4, 2026-04-05 claude-noncrypto-drilldown) ──
