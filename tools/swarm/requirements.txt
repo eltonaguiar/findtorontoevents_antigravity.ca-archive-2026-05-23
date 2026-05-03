@@ -1,0 +1,13 @@
+# tools/swarm — minimal Python deps.
+#
+# All runtime modules (worker_runner.py, swarm_log.py, swarm_stats.py,
+# schema_validate.py, api_consult.py) use only the stdlib by default.
+# Two optional packages unlock features:
+
+# Strict JSON-Schema validation in schema_validate.py.
+# Falls back to a hand-rolled validator if missing.
+jsonschema>=4.0
+
+# Required only if you use the `cerebras` engine (api_consult.py imports
+# cerebras.cloud.sdk lazily).
+cerebras-cloud-sdk>=1.0
