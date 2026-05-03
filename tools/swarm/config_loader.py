@@ -29,6 +29,7 @@ ENGINE_KEY_ENVS: dict[str, tuple[str, ...]] = {
     "inception": ("INCEPTION_AI_KEY", "INCEPTION_API_KEY"),
     "ollama_cloud": ("OLLAMA_CLOUD_KEY",),  # informational only
     "openrouter": ("OPENROUTER",),  # OpenAI-compat gateway, 200+ models
+    "nous": ("NOUS_API_KEY", "NOUS_PORTAL_KEY"),  # Nous Portal inference API (Hermes 4 family), OpenAI-compat
     # Kimi CLI is OAuth-primary; KIMI_API_KEY / MOONSHOT_API_KEY are
     # optional CI overrides. Empty key is a valid state for OAuth-bundled
     # CLIs, so config_loader.main() will print MISS but the engine still works.

@@ -51,7 +51,7 @@ API_CONSULT = REPO / "tools" / "swarm" / "api_consult.py"
 
 CLI_ENGINES = {"claude", "gemini", "opencode", "kilo", "copilot", "agent", "kimi", "openclaude", "codex"}
 PTY_ENGINES = {"freebuff"}
-API_ENGINES = {"deepseek", "cerebras", "xai", "inception", "ollama_cloud", "openrouter"}
+API_ENGINES = {"deepseek", "cerebras", "xai", "inception", "ollama_cloud", "openrouter", "nous"}
 
 # Cursor `agent` CLI ships outside %APPDATA%/npm — its installer drops a
 # .cmd shim under %LOCALAPPDATA%/cursor-agent/. _resolve_cli() only probes

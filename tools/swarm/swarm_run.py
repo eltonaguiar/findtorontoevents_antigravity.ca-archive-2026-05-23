@@ -59,6 +59,7 @@ ALL_ENGINES = (
     "openclaude", "codex",
     "freebuff",
     "deepseek", "cerebras", "xai", "inception", "ollama_cloud", "openrouter",
+    "nous",
 )
 
 # Named engine bundles. Selectable via --preset / YAML `preset:` and listed by
