@@ -329,7 +329,27 @@ def main() -> int:
                         encoding="utf-8", errors="replace"))
                     cli_sid = (obj.get("_swarm_meta") or {}).get("session_id") or ""
                     # Record assistant message body for later replay.
-                    body = obj.get("commentary_text") or obj.get("summary") or ""
+                    # Try common envelope keys (PR-review uses commentary_text;
+                    # generic QA uses answer; some agents return content/text).
+                    body = (
+                        obj.get("commentary_text")
+                        or obj.get("summary")
+                        or obj.get("answer")
+                        or obj.get("content")
+                        or obj.get("text")
+                        or ""
+                    )
+                    # If none of the structured keys present but the raw output
+                    # looks substantive, try the .raw.txt sidecar.
+                    if not body:
+                        raw_path = Path(str(r["out_file"]) + ".raw.txt")
+                        if raw_path.exists():
+                            try:
+                                body = raw_path.read_text(
+                                    encoding="utf-8", errors="replace"
+                                ).strip()[:4000]
+                            except Exception:
+                                pass
                     if body:
                         session_manager.record_message(
                             sid, "assistant", str(body),

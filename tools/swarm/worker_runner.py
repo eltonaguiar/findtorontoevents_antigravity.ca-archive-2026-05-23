@@ -34,6 +34,14 @@ from safety import (  # noqa: E402
     READ_ONLY_DISALLOWED,
 )
 from output_parsers import parse_engine_output  # noqa: E402
+from session_manager import (  # noqa: E402
+    get_session,
+    new_session as sm_new_session,
+    record_message,
+    render_md_context,
+    replay_messages,
+    update_session,
+)
 
 REPO = Path(__file__).resolve().parents[2]
 SWARM_DIR = REPO / "swarm_runs"
@@ -235,7 +243,64 @@ def main() -> int:
     ap.add_argument("--model")
     ap.add_argument("--json-strict", action="store_true",
                     help="prepend a JSON-only framing to prompts for engines that ignore in-prompt contracts (gemini)")
+    ap.add_argument("--from-session",
+                    help="resume from a swarm_runs/_sessions.db session id. "
+                         "Auto-routes to claude --resume (native), API replay, "
+                         "or MD-context fallback based on the session's engine.")
+    ap.add_argument("--persist-session", action="store_true",
+                    help="record this turn in swarm_runs/_sessions.db. "
+                         "Required for --from-session on follow-up calls.")
     args = ap.parse_args()
+
+    # Apply --from-session BEFORE _read_prompt so resume context becomes part
+    # of the rendered prompt (for fallback path) or claude-CLI args (native).
+    resumed_session_id: str | None = None
+    if args.from_session:
+        sess = get_session(args.from_session)
+        if not sess:
+            print(f"--from-session: unknown session id {args.from_session!r}",
+                  file=sys.stderr)
+            return 6
+        resumed_session_id = args.from_session
+        sess_engine = sess.get("engine") or ""
+        if args.engine == "claude" and sess.get("cli_session_id"):
+            # Native claude resume — pass through.
+            args.resume = args.resume or sess["cli_session_id"]
+        elif args.engine in API_ENGINES:
+            # JSONL replay: prepend conversation as a system+history preface.
+            history = replay_messages(args.from_session)
+            if history:
+                preface_lines = [
+                    "Prior conversation history (most recent last). "
+                    "DO NOT re-do work already covered. Resume from here.",
+                    "---",
+                ]
+                for m in history:
+                    role = m["role"].upper()
+                    preface_lines.append(f"[{role}]")
+                    preface_lines.append(m["content"])
+                    preface_lines.append("")
+                preface_lines.append("---")
+                preface_lines.append("New task follows.")
+                preface = "\n".join(preface_lines) + "\n\n"
+                # Inject by writing to a temp file we hand off via context_md.
+                tmp_ctx = SWARM_DIR / f"_session_{args.from_session[:8]}_ctx.md"
+                tmp_ctx.parent.mkdir(parents=True, exist_ok=True)
+                tmp_ctx.write_text(preface, encoding="utf-8")
+                args.context_md = str(tmp_ctx)
+        else:
+            # CLI engine without native resume — render compact MD context.
+            md_ctx = render_md_context(args.from_session, max_chars=4000)
+            if md_ctx.strip():
+                tmp_ctx = SWARM_DIR / f"_session_{args.from_session[:8]}_ctx.md"
+                tmp_ctx.parent.mkdir(parents=True, exist_ok=True)
+                tmp_ctx.write_text(md_ctx, encoding="utf-8")
+                args.context_md = str(tmp_ctx)
+        if sess_engine and sess_engine != args.engine:
+            sys.stderr.write(
+                f"--from-session: cross-engine resume "
+                f"({sess_engine!r} -> {args.engine!r}); using fallback path\n"
+            )
 
     prompt = _read_prompt(args)
     out_path = Path(args.out_file)
@@ -303,6 +368,39 @@ def main() -> int:
         obj["_swarm_meta"] = {"raw_path": str(raw_path), "engine": eng, "ts": _now(), "session_id": sid}
 
     out_path.write_text(json.dumps(obj, indent=2), encoding="utf-8")
+
+    # Persist session if requested. New session created if no resume; otherwise
+    # append turn to the resumed session.
+    if args.persist_session or resumed_session_id:
+        try:
+            target_sid = resumed_session_id
+            if not target_sid:
+                target_sid = sm_new_session(
+                    engine=eng, prompt=prompt, model=args.model or "",
+                    cli_session_id=sid or "",
+                    metadata={"out_file": str(out_path)},
+                )
+            record_message(target_sid, "user", prompt)
+            # Prefer cleaned raw text; fall back to JSON envelope summary.
+            assistant_body = raw.strip()
+            if not assistant_body:
+                assistant_body = (
+                    obj.get("commentary_text")
+                    or obj.get("summary")
+                    or obj.get("answer")
+                    or "(empty)"
+                )
+            record_message(
+                target_sid, "assistant", assistant_body,
+                output_bytes=len(assistant_body.encode("utf-8", errors="replace")),
+            )
+            update_session(target_sid, status="active",
+                           cli_session_id=sid or None)
+            obj.setdefault("_swarm_meta", {})["session_id_db"] = target_sid
+            out_path.write_text(json.dumps(obj, indent=2), encoding="utf-8")
+        except Exception as e:
+            sys.stderr.write(f"[session persist] {type(e).__name__}: {e}\n")
+
     print(str(out_path))
     return 0
 
