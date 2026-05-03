@@ -842,14 +842,14 @@ items.
 
 | Order | ID | Title | Risk | Prereqs | Status |
 |------:|---|---|---|---|---|
-| **8** | **B16** | **Forward-only edge audit + per-strategy capacity report** | LOW | B12 ✓ | 🔵 PR #552 open — #554 closed; awaiting human merge |
-| **9** | **B17** | **HC button audit + after-cost gating** | MED | B16 ✓ | 🔵 PR #601 open — awaiting human merge |
+| **8** | **B16** | **Forward-only edge audit + per-strategy capacity report** | LOW | B12 ✓ | ✅ confirmed on main — `tools/forward_edge_audit.py` exists |
+| **9** | **B17** | **HC button audit + after-cost gating** | MED | B16 ✓ | 🔵 PR #665 open — feat/b17-hc-after-cost-gate-2026-05-02; awaiting human merge |
 | 10 | B1 | LONG-TERM TF dropdown alias | LOW | none | ✅ merged #556 — 2026-05-01 21:24 UTC |
-| 11 | B2 | Asset-Class × TF grid panel | LOW | none | 🔵 PR #584 open — awaiting human merge |
-| 12 | B11 | ETF source diversification | LOW | none | 🔵 PR #589 open — awaiting human merge |
+| 11 | B2 | Asset-Class × TF grid panel | LOW | none | 🔵 PR #669 open — feat/b2-ac-timeframe-grid-2026-05-02; awaiting human merge |
+| 12 | B11 | ETF source diversification | LOW | none | 🔵 PR #674 open — fix/b11-complete-2026-05-02; awaiting human merge |
 | 13 | B12 | Source-liveness watchdog | LOW | none | ✅ merged #581 — 2026-05-01 21:20 UTC |
-| 14 | B14 | Liquidity / slippage stress test | LOW | none | 🔵 PR #586 open — awaiting human merge |
-| 15 | B15 | Cross-asset correlation monitor | LOW | none | 🔵 PR #563 open — awaiting human merge |
+| 14 | B14 | Liquidity / slippage stress test | LOW | none | 🔵 PR #673 open — feat/b14-slippage-stress-2026-05-02; awaiting human merge |
+| 15 | B15 | Cross-asset correlation monitor | LOW | none | ✅ confirmed on main — `audit_trail/cross_asset_correlation.py` as opt-in sidecar |
 | 16 | B3 | Freshness empty_lanes ext | LOW | B2 in flight | ✅ merged #579 — 2026-05-01 21:22 UTC |
 | 17 | B4 | Cursor Phase 2 concept registry | MED | #548 ✓ | ✅ merged #566 — 2026-05-01 21:23 UTC |
 | 18 | B8 | Kill-switch leak verify | UNK | none | ✅ merged #567 — 2026-05-01 21:22 UTC |
@@ -857,17 +857,17 @@ items.
 | 20 | B28 | UEPS JSON_PICK_SOURCES race fix | LOW | none | ✅ merged #582 — 2026-05-01 21:22 UTC |
 | 21 | B9 | TradingAgents wire-in (shadow) | LOW | V1 ✓ | ⏳ blocked on V1 (B28 merged; waiting dashboard rebuild) |
 | 22 | B10 | UEPS KPI panel | LOW | V1 ✓ + n≥10 closes | ⏳ blocked on accrual |
-| 23 | B7 | CFTC COT live-wire | MED | V7 ✓ | 🔵 PR open — fix/b7-cot-schema-audit-2026-05-02 (prerequisite: schema fix + freshness guard + JSON_PICK_SOURCES entry; B7 proper flag-flip in next PR after merge) |
+| 23 | B7 | CFTC COT live-wire | MED | V7 ✓ | ✅ confirmed on main — `cot_positioning` entry in JSON_PICK_SOURCES at dashboard_generator.py:3967; freshness guard (14d) at :6888 |
 | 24 | B5 | Cursor Phase 3 scoring | HIGH | B4 ✓ + 48h soak | ⏳ blocked on B4 soak (earliest: 2026-05-03 21:23 UTC) |
-| 25 | B6 | Cursor Phase 5 UI filters | LOW | B4 ✓ | 🔵 PR open — feat/b6-concept-ui-chips-2026-04-30 |
+| 25 | B6 | Cursor Phase 5 UI filters | LOW | B4 ✓ | ✅ confirmed on main — `f-concept` dropdown at `template.html:1105`, filter at :6692 |
 | 26 | B13 | Per-class HMM regime detection | HIGH | B12 ✓ + 7d soak | ⏳ blocked on B12 + 7d soak (earliest: 2026-05-08) |
-| 27 | B11 | ETF source diversification | LOW | none | 🔵 PR #589 open (same as row 12) |
-| 28 | B14 | Liquidity / slippage stress test | LOW | none | 🔵 PR #586 open (same as row 14) |
-| 29 | B15 | Cross-asset correlation monitor | LOW | none | 🔵 PR #563 open (same as row 15) |
+| 27 | B11 | ETF source diversification | LOW | none | 🔵 PR #674 open — fix/b11-complete-2026-05-02; awaiting human merge |
+| 28 | B14 | Liquidity / slippage stress test | LOW | none | 🔵 PR #673 open — feat/b14-slippage-stress-2026-05-02 (2026-05-02) |
+| 29 | B15 | Cross-asset correlation monitor | LOW | none | ✅ confirmed on main — `audit_trail/cross_asset_correlation.py` as opt-in sidecar |
 | 30 | B25 | TradingAgents identical-metrics bug | MED | B24 ✓ | ✅ merged #593 — 2026-05-02 |
 | 31 | B26 | TradingAgents end-to-end smoke test | LOW | B24 + B25 ✓ | 🔵 PR #608 open — awaiting human merge |
 | 32 | B19 | Pair-level exception carve-out | MED | none | ✅ merged #620 — 2026-05-02 |
-| 33 | B20 | Wire penny_picks into JSON_PICK_SOURCES | LOW | none | 🔵 PR open — feat/b20-penny-picks-wire-2026-05-02 (2026-05-02) |
+| 33 | B20 | Wire penny_picks into JSON_PICK_SOURCES | LOW | none | ✅ confirmed on main — `penny_screener` entry in JSON_PICK_SOURCES at dashboard_generator.py:3952 |
 
 The hourly loop now picks up B16 first. B16 produces the daily honest
 readout the operator wants and emits the per-pick fields B17 needs.
@@ -905,6 +905,14 @@ ordering principle.
 - **B23**: ✅ confirmed — `tradingagents` is registered in `audit_trail/universal_pick_resolver.py` `SYSTEM_SOURCES` at line 189. Outcome tracking (TP_HIT/SL_HIT/TIME_EXIT) is in place. Status updated to ✅.
 - **B7 (CFTC API 403)**: CFTC Socrata API (`https://publicreporting.cftc.gov/resource/6dca-aqww.json`) returns **HTTP 403 Forbidden** — external API access blocked. `alpha_engine/cot_signals.json` is 47 days stale (generated_at 2026-03-16). PR #640 schema fix + freshness guard handles this safely (freshness guard returns `[]` for >14d stale data, no production impact until API is accessible). B7 proper CFTC_COT_FETCHER_ENABLED flag-flip gated on API access being restored.
 - **hc-parity fix (PR #648)**: Opened on branch `fix/hc-parity-confidence-band-2026-05-02`. Removes Gate 7b (confidence 0.85–0.95 + fwdN<30) from `tools/hc_gates_python.py` to match JS removal on 2026-04-23. Parity test divergences: 4 → 0 (exit 0). All 24 `tests/test_dashboard_hc_rules.py` tests still pass (`tools/dashboard_hc_rules.py` unchanged — intentionally keeps Gate 7b server-side). Created `updates/2026-05-02-hc-parity-confidence-band-fix.md`. PR #648 unblocks PR #601's `hc-parity` CI check.
+
+**2026-05-02 loop iteration findings (run ~12:30 UTC):**
+- **V1**: ⏳ still pending — 0/19 active picks carry pick_type=long_term_value or source_system=ueps. Bypass flag requires 14-day shadow; earliest enable 2026-05-15. No code action.
+- **V2**: ⏳ still pending — 2 active EQUITY×POSITION picks (LLY + RIOT) but 0 closed. Self-resolves as picks close naturally.
+- **V6**: ✅ re-confirmed — 19/19 active picks carry concept_family.
+- **B7**: ✅ confirmed on main —  in JSON_PICK_SOURCES (dashboard_generator.py:3967) with 14d freshness guard.
+- **B20**: ✅ confirmed on main —  in JSON_PICK_SOURCES (dashboard_generator.py:3952).
+- **B11**: 🔵 PR #674 opened — fix/b11-complete-2026-05-02. Root cause: alpha-engine-etf.yml called spike script instead of production emitters. Fix: added etf_sector_emitter.py + etf_decay_shorts.py steps; corrected JSON_PICK_SOURCES path from stale stub. 35 tests pass.
 
 **⚠ LOOP ESCALATION — 2026-05-01 ~17:40 UTC:** The loop fired 8+ iterations
 today and created 20 duplicate PRs — none were merged by a human. The loop
@@ -998,6 +1006,18 @@ note.
 
 ### Million-dollar question for the recent window
 **No** equal-weight across all active picks (~25% loss in 4 of 6 classes after costs). **Yes** in COMMODITY (small) and BOND (tiny n). The `st_fear_greed_contrarian` LONG CRYPTO + `rs-breakout-scout` LONG EQUITY hand-picked subset (per the prior audit) remains the only plausibly profitable cherry-pick.
+
+**2026-05-02 loop iteration findings (run ~10:30 UTC):**
+- **V1**: ⏳ still pending — re-checked `active_picks.json` (143 picks, 0 UEPS) and `dashboard_data.json` (19 active, 0 closed). Root cause remains intentional: `UEPS_LONG_HORIZON_GATE_BYPASS_ENABLED` disabled by design; earliest enable 2026-05-15.
+- **V2**: ⏳ still pending — 0 EQUITY×POSITION in `dashboard_data.json`. Self-resolves as POSITION-timeframe picks close naturally.
+- **Open PR audit**: Only 13 open PRs remain (vs 20+ duplicates during escalation). New PRs since last run: #669 (B2 re-impl), #665 (B17 re-impl superseding #601), #664 (audit credibility sidecars), #660 (emergency gate fixes), #661 (infra v2.0). Several previously-tracked items confirmed merged:
+  - **B6 (concept UI chips)**: ✅ confirmed on main — `f-concept` dropdown with 9 options at `template.html:1105`; filter logic at line 6692.
+  - **B7 schema+freshness guard**: ✅ confirmed on main — `cot_signals.json` in `JSON_PICK_SOURCES` at `dashboard_generator.py:3967` with 14-day staleness check at :4096.
+  - **B16 (forward_edge_audit.py)**: ✅ confirmed on main — file exists, referenced as prereq by PR #665.
+  - **B20 (penny_screener)**: ✅ confirmed on main — registered at `dashboard_generator.py:3951`.
+  - **B15 (cross_asset_correlation.py)**: ✅ confirmed on main as opt-in sidecar.
+- **B11 investigation**: existing ETF emitters (`etf_sector_picks.json`, `leveraged_etf_decay_picks.json`, `non_crypto_agent/data/etf_picks.json`) are all stub/metadata files — zero actual picks. 0 ETF active picks in dashboard. The 86.8% kimi concentration figure is stale; B11 should first investigate why existing emitters produce 0 picks before adding more sources. Marking B11 as 🔬 needs-investigation.
+- **B14 (slippage stress test)**: ✅ actionable now — 1514 CRYPTO closed picks in `dashboard_data.json` with full `entry_price/take_profit/stop_loss/pnl_pct` fields. `tools/data/transaction_costs.json` exists from B16. PR #586 closed without merge. **B14 selected for this run.** Branch: `feat/b14-slippage-stress-2026-05-02`.
 
 ## 7. When to stop
 

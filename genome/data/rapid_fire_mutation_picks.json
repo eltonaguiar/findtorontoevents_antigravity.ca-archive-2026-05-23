@@ -1,6 +1,6 @@
 {
   "metadata": {
-    "timestamp": "2026-05-02T07:01:40.213733+00:00",
+    "timestamp": "2026-05-03T21:39:43.744760+00:00",
     "total_mutations": 5,
     "total_picks": 2,
     "mutations_triggered": 2,
@@ -11,54 +11,54 @@
   },
   "picks": [
     {
-      "strategy": "rapid_top10_only_mut",
-      "symbol": "XRPUSDT",
+      "strategy": "rapid_momentum_filter_mut",
+      "symbol": "NEARUSDT",
       "signal_type": "BUY",
       "direction": "BUY",
-      "entry_price": 1.3879,
-      "take_profit": 1.3989,
-      "stop_loss": 1.3797,
-      "confidence": 0.487,
+      "entry_price": 1.279,
+      "take_profit": 1.2942,
+      "stop_loss": 1.2676,
+      "confidence": 0.8,
       "risk_reward": 1.33,
-      "reason": "RapidFire top-10: BUY on XRPUSDT (top-10 mktcap), RSI=55.4 \u2014 liquid large-cap only",
-      "timestamp": "2026-05-02T07:01:40.204536+00:00",
+      "reason": "RapidFire MACD-confirmed: BUY, histogram=0.000929 (accelerating) \u2014 momentum confirmed",
+      "timestamp": "2026-05-03T21:39:43.728624+00:00",
       "category": "crypto",
       "source_system": "genome",
       "trust_tier": "SANDBOX",
       "trust_weight": 0.3,
       "parent_system": "rapid_fire",
-      "mutation_type": "top10_filter",
-      "rsi_14": 55.4,
-      "is_top10": true,
+      "mutation_type": "momentum_filter",
+      "macd_histogram": 0.00092928,
+      "histogram_accelerating": true,
       "timeframe": "1h"
     },
     {
       "strategy": "rapid_rsi_filter_mut",
-      "symbol": "XRPUSDT",
+      "symbol": "NEARUSDT",
       "signal_type": "BUY",
       "direction": "BUY",
-      "entry_price": 1.3879,
-      "take_profit": 1.3989,
-      "stop_loss": 1.3797,
-      "confidence": 0.4707,
+      "entry_price": 1.279,
+      "take_profit": 1.2942,
+      "stop_loss": 1.2676,
+      "confidence": 0.5209,
       "risk_reward": 1.33,
-      "reason": "RapidFire RSI-filtered: BUY, RSI=55.4 (<60 room to run) \u2014 not chasing extremes",
-      "timestamp": "2026-05-02T07:01:40.209577+00:00",
+      "reason": "RapidFire RSI-filtered: BUY, RSI=47.9 (<60 room to run) \u2014 not chasing extremes",
+      "timestamp": "2026-05-03T21:39:43.741938+00:00",
       "category": "crypto",
       "source_system": "genome",
       "trust_tier": "SANDBOX",
       "trust_weight": 0.3,
       "parent_system": "rapid_fire",
       "mutation_type": "rsi_filter",
-      "rsi_14": 55.4,
+      "rsi_14": 47.9,
       "timeframe": "1h"
     }
   ],
   "mutations_triggered": [
     {
-      "strategy": "rapid_top10_only_mut",
+      "strategy": "rapid_momentum_filter_mut",
       "parent": "rapid_fire",
-      "mutation": "top10_filter",
+      "mutation": "momentum_filter",
       "picks": 1
     },
     {
@@ -70,7 +70,7 @@
   ],
   "mutations_silent": [
     "rapid_trend_only_mut",
-    "rapid_momentum_filter_mut",
-    "rapid_volume_gate_mut"
+    "rapid_volume_gate_mut",
+    "rapid_top10_only_mut"
   ]
 }
