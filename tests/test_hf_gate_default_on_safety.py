@@ -58,9 +58,13 @@ def _pick(**overrides):
         "source_tier": "PROVEN",
         "ml_score": 0.72,
         "forward_trades": 30,
-        "forward_wr": 0.55,
+        "forward_wr": 0.65,
         "strat_fwd_trades": 30,
-        "strat_fwd_wr": 0.55,
+        "strat_fwd_wr": 0.65,
+        # PR #644 added explicit forward_validated requirement at the top of
+        # passes_smart_gate (rejects with `_smart_reject_reasons=["forward_validated=false"]`
+        # before the HF block can run). Test fixture must opt in.
+        "forward_validated": True,
     }
     p.update(overrides)
     return p

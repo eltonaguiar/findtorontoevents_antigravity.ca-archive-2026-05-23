@@ -38,6 +38,17 @@ from cross_aggregation.system_trust_registry import (
 )
 
 
+@pytest.fixture(autouse=True)
+def _enable_strict_non_crypto_score_floor(monkeypatch):
+    """PR #644 made the non-crypto raw-score floor opt-in via
+    PER_ASSET_QUALITY_ACTIVE_PERMISSIVE=0 (default "1" = permissive,
+    floor SKIPPED). These tests pin the kimi exempt-source carve-out
+    against the floor — they need strict mode to assert anything.
+    """
+    monkeypatch.setenv("PER_ASSET_QUALITY_ACTIVE_PERMISSIVE", "0")
+    yield
+
+
 # ────────────────────────────────────────────────────────────────────
 # Helpers
 # ────────────────────────────────────────────────────────────────────

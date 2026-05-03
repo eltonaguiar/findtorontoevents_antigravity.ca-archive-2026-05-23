@@ -47,9 +47,13 @@ def _pick(**overrides):
         # score floor regardless of penalty stacking, so these tests exercise
         # the HF wire-up rather than the active-gate score path.
         "forward_trades": 30,
-        "forward_wr": 0.55,
+        "forward_wr": 0.65,
         "strat_fwd_trades": 30,
-        "strat_fwd_wr": 0.55,
+        "strat_fwd_wr": 0.65,
+        # PR #644 added explicit forward_validated requirement at the top of
+        # passes_smart_gate. Without it, smart-gate short-circuits to False
+        # before the HF block (the wire-up under test here) can fire.
+        "forward_validated": True,
     }
     p.update(overrides)
     return p
