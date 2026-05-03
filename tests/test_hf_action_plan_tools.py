@@ -57,12 +57,24 @@ def test_hf_quality_gates_config_has_action_plan_thresholds() -> None:
     from alpha_engine.hf_quality_gate import load_hf_quality_gates
 
     cfg = load_hf_quality_gates()
-    assert cfg.get("min_elite_score") == 80
-    # min_risk_reward lowered from 2.5 to 0.8 per audit data
-    # (RR 1.0-1.5 = 56% WR vs RR 2.5+ = 25% WR)
-    assert float(cfg.get("min_risk_reward", 0)) >= 0.8
+    # v2 (PR #660, 2026-05-03) replaced elite_score-based gating with
+    # ml_score-based gating after elite_score showed -0.17 correlation
+    # with profitability. Per-asset score floors live in
+    # `per_asset_score_floors` instead of a single min_elite_score.
+    assert cfg.get("version") == 2
+    assert cfg.get("enabled") is True
+    assert float(cfg.get("min_ml_score", 0)) == 0.82
+    # min_risk_reward bumped 0.8 -> 1.25 (captures 85% of profitable
+    # sub-1.5 trades while blocking RR < 1.0 toxicity).
+    assert float(cfg.get("min_risk_reward", 0)) == 1.25
+    # max_risk_reward bumped 2.0 -> 3.0 to allow asymmetric setups.
+    assert float(cfg.get("max_risk_reward", 0)) == 3.0
     assert cfg.get("max_signal_age_hours") == 4
-    assert cfg.get("enabled") is False
+    # v2 introduces per-asset-class score floors; sanity-check the block.
+    floors = cfg.get("per_asset_score_floors") or {}
+    assert isinstance(floors, dict)
+    for cls in ("CRYPTO", "EQUITY", "FOREX", "COMMODITY", "BOND", "ETF", "FUTURES"):
+        assert cls in floors
 
 
 def test_walk_forward_validate_module_loads() -> None:

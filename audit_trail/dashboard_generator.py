@@ -121,6 +121,7 @@ try:
         _compute_cross_asset_confluence,
         normalize_exit_reason,
         is_corrupted_outcome_row,
+        ASSET_CLASS_SMART_THRESHOLDS,
         CRYPTO_MAX_AGE_HOURS,
         NON_CRYPTO_MAX_AGE_HOURS,
     )
@@ -134,6 +135,7 @@ except ImportError as _qge:
     _QUALITY_GATES_AVAILABLE = False
     CRYPTO_MAX_AGE_HOURS = 168
     NON_CRYPTO_MAX_AGE_HOURS = 240
+    ASSET_CLASS_SMART_THRESHOLDS = {}
     is_corrupted_outcome_row = lambda p: False  # type: ignore[assignment]
 
     def passes_active_gate(p):
@@ -5421,6 +5423,92 @@ _NC_ALIAS_MAP = {
 def _normalize_nc_asset(value) -> str:
     ac = str(value or "").upper().strip()
     return _NC_ALIAS_MAP.get(ac, ac)
+
+
+_PER_ASSET_CLASSES = ("CRYPTO", "EQUITY", "FOREX", "COMMODITY", "FUTURES", "BOND", "ETF")
+
+
+def _normalize_per_asset_class(value) -> str:
+    ac = str(value or "").upper().strip()
+    return {
+        "COMMODITIES": "COMMODITY",
+        "BONDS": "BOND",
+        "ETFS": "ETF",
+        "STOCK": "EQUITY",
+        "STOCKS": "EQUITY",
+    }.get(ac, ac)
+
+
+def _mean(values: list[float]) -> float:
+    return round(sum(values) / len(values), 3) if values else 0.0
+
+
+def _build_per_asset_quality_summary(
+    active_rows: list[dict], smart_rows: list[dict], generated_at: str
+) -> tuple[dict[str, list[dict]], dict[str, dict[str, object]]]:
+    smart_by_asset: dict[str, list[dict]] = {ac: [] for ac in _PER_ASSET_CLASSES}
+    active_by_asset: dict[str, list[dict]] = {ac: [] for ac in _PER_ASSET_CLASSES}
+    for row in active_rows or []:
+        ac = _normalize_per_asset_class(row.get("asset_class"))
+        if ac in active_by_asset:
+            active_by_asset[ac].append(row)
+    for row in smart_rows or []:
+        ac = _normalize_per_asset_class(row.get("asset_class"))
+        if ac in smart_by_asset:
+            smart_by_asset[ac].append(row)
+
+    summary: dict[str, dict[str, object]] = {}
+    for ac in _PER_ASSET_CLASSES:
+        class_active = active_by_asset[ac]
+        class_smart = smart_by_asset[ac]
+        score_vals = [
+            float(r.get("score"))
+            for r in class_active
+            if r.get("score") is not None and str(r.get("score")).strip() != ""
+        ]
+        fwr_vals: list[float] = []
+        for r in class_active:
+            raw = r.get("forward_wr", r.get("forward_win_rate"))
+            if raw is None or str(raw).strip() == "":
+                continue
+            try:
+                v = float(raw)
+                if v > 1.0:
+                    v = v / 100.0
+                fwr_vals.append(v)
+            except (TypeError, ValueError):
+                continue
+        cfg = ASSET_CLASS_SMART_THRESHOLDS.get(ac) or {}
+        min_score = float(cfg.get("min_score", 0.0))
+        min_fwr = float(cfg.get("min_fwr", 0.0))
+        min_trades = int(cfg.get("min_trades", 0))
+        avg_score = _mean(score_vals)
+        avg_fwr = _mean(fwr_vals)
+        active_count = len(class_active)
+        smart_count = len(class_smart)
+        threshold_pass = (
+            active_count == 0
+            or (
+                smart_count > 0
+                and avg_score >= min_score
+                and (avg_fwr == 0.0 or avg_fwr >= min_fwr)
+                and active_count >= min_trades
+            )
+        )
+        summary[ac] = {
+            "activeCount": active_count,
+            "smartCount": smart_count,
+            "avgScore": avg_score,
+            "forwardWR": avg_fwr,
+            "thresholdPass": bool(threshold_pass),
+            "lastUpdated": generated_at,
+            "thresholds": {
+                "minScore": min_score,
+                "minForwardWR": min_fwr,
+                "minTrades": min_trades,
+            },
+        }
+    return smart_by_asset, summary
 
 
 def nc_asset_category_for_pick(pick: dict) -> str | None:
@@ -14689,10 +14777,10 @@ def generate():
     # ── SMART PICKS: Calculate after all scoring is complete ──
     # Quality gates applied to final scored picks for premium tier
     smart_picks = []
+    smart_candidates = []
     try:
         if _QUALITY_GATES_AVAILABLE:
             active_picks = payload["picks"]["active"]
-            smart_candidates = []
             for pick in active_picks:
                 if not passes_smart_gate(pick):
                     continue
@@ -14727,6 +14815,16 @@ def generate():
             len(smart_picks),
             len(smart_picks) / max(len(payload["picks"]["active"]), 1) * 100,
         )
+    _smart_by_asset, _asset_summary = _build_per_asset_quality_summary(
+        payload["picks"]["active"],
+        smart_candidates,
+        payload.get("generated_at", now),
+    )
+    payload["smart_picks_by_asset"] = _smart_by_asset
+    payload["asset_class_summary"] = _asset_summary
+    # CamelCase mirrors for frontend/backward compatibility with alternate readers.
+    payload["smartPicksByAsset"] = _smart_by_asset
+    payload["assetClassSummary"] = _asset_summary
 
     # Verified-alpha cohort tag (server-side, matches _is_verified_alpha_pick) so QA/tools
     # can filter without treating payload["verified_alpha"] as a picks array.
