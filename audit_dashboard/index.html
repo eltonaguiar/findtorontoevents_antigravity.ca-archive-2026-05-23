@@ -937,6 +937,7 @@ a:hover { text-decoration: underline; }
 <div id="perf-alerts-container" class="perf-alerts"></div>
 <div id="perf-alerts-toggle" class="perf-alerts-toggle" style="display:none" onclick="togglePerfAlerts()"></div>
 <div class="summary-row" id="summary-cards"></div>
+<div id="asset-class-quality-strip" style="display:flex;flex-wrap:wrap;gap:8px;margin:8px 0 12px 0"></div>
 <div id="audit-integrity-warning"></div>
 <!-- 2026-04-12: Combined Crypto + Non-Crypto Performance section per user directive
      "You can then expand the Non-Crypto Performance to say Non-Crypto+Crypto
@@ -2181,7 +2182,7 @@ function showStrategyPopup(iconElem, strategyName) {
   popup.style.top = (rect.bottom + window.scrollY) + 'px';
   popup.style.left = (rect.left + window.scrollX) + 'px';
 }
-// Data too large to embed (15MB). Loading from data/dashboard_data.json instead.
+// Data too large to embed (16MB). Loading from data/dashboard_data.json instead.
 // External data/dashboard_data.json is loaded in init() via async fetch only.
 // Sync XHR was removed: it blocked the main thread for seconds on large JSON (mobile "page unresponsive").
 let D = window.DASHBOARD_DATA || {};
@@ -4157,6 +4158,57 @@ function _appendLivePnlCards(apiName) {
   }
 }
 
+function renderAssetClassQuality(hasFilters, activePicks, smartRows, f) {
+  const strip = el('asset-class-quality-strip');
+  if (!strip) return;
+  const summary = D.asset_class_summary || D.assetClassSummary || {};
+  const smartByAsset = D.smart_picks_by_asset || D.smartPicksByAsset || {};
+  const enforceMin = 10;
+  const classes = ['CRYPTO', 'EQUITY', 'FOREX', 'COMMODITY', 'FUTURES', 'BOND', 'ETF'];
+  const targetAsset = ((f || {}).asset || '').toUpperCase();
+  const visible = targetAsset ? classes.filter(a => a === targetAsset) : classes;
+  const activeFallback = {};
+  const smartFallback = {};
+  (activePicks || []).forEach(function(p) {
+    const ac = String((p && p.asset_class) || '').toUpperCase().replace('COMMODITIES', 'COMMODITY').replace('BONDS', 'BOND').replace('ETFS', 'ETF');
+    if (!activeFallback[ac]) activeFallback[ac] = 0;
+    activeFallback[ac] += 1;
+  });
+  (smartRows || []).forEach(function(p) {
+    const ac = String((p && p.asset_class) || '').toUpperCase().replace('COMMODITIES', 'COMMODITY').replace('BONDS', 'BOND').replace('ETFS', 'ETF');
+    if (!smartFallback[ac]) smartFallback[ac] = 0;
+    smartFallback[ac] += 1;
+  });
+  const html = visible.map(function(ac) {
+    const row = summary[ac] || {};
+    const activeCount = Number(row.activeCount != null ? row.activeCount : (activeFallback[ac] || 0));
+    const smartCount = Number(row.smartCount != null ? row.smartCount : (smartByAsset[ac] ? smartByAsset[ac].length : (smartFallback[ac] || 0)));
+    const avgScore = Number(row.avgScore != null ? row.avgScore : 0);
+    const forwardWR = Number(row.forwardWR != null ? row.forwardWR : 0);
+    const thresholdPass = !!row.thresholdPass;
+    const th = row.thresholds || {};
+    const minScore = Number(th.minScore != null ? th.minScore : 0);
+    const minFwr = Number(th.minForwardWR != null ? th.minForwardWR : 0);
+    const minTrades = Number(th.minTrades != null ? th.minTrades : 0);
+    const hardFail = activeCount >= enforceMin && smartCount === 0;
+    const classState = hardFail ? 'fail' : (thresholdPass ? 'pass' : (activeCount > 0 ? 'warn' : 'idle'));
+    const accent = classState === 'pass' ? '#22c55e' : (classState === 'warn' ? '#f59e0b' : (classState === 'fail' ? '#ef4444' : '#64748b'));
+    const bg = classState === 'pass' ? 'rgba(34,197,94,0.12)' : (classState === 'warn' ? 'rgba(245,158,11,0.12)' : (classState === 'fail' ? 'rgba(239,68,68,0.12)' : 'rgba(100,116,139,0.12)'));
+    const tip = 'Thresholds: score>=' + minScore.toFixed(0) + ', fwr>=' + minFwr.toFixed(2) + ', min_trades=' + minTrades +
+      '. Active=' + activeCount + ', Smart=' + smartCount + ', ForwardWR=' + forwardWR.toFixed(2) +
+      ', State=' + classState +
+      '. Updated ' + (row.lastUpdated || D.generated_at || 'unknown');
+    return '<div class=\"asset-quality-badge\" title=\"' + tip.replace(/\"/g, '&quot;') + '\" style=\"padding:6px 10px;border-radius:8px;border:1px solid ' + accent + ';background:' + bg + ';font-size:11px;line-height:1.4;min-width:220px\">' +
+      '<div style=\"display:flex;align-items:center;justify-content:space-between;gap:8px\">' +
+      '<strong style=\"color:' + accent + '\">' + ac + '</strong>' +
+      '<span style=\"color:#cbd5e1\">active ' + activeCount + ' | smart ' + smartCount + '</span>' +
+      '</div>' +
+      '<div style=\"color:#94a3b8\">avg score ' + avgScore.toFixed(1) + ' | fwr ' + forwardWR.toFixed(2) + '</div>' +
+      '</div>';
+  }).join('');
+  strip.innerHTML = html || '<div style=\"color:#64748b;font-size:11px\">No per-asset quality data available.</div>';
+}
+
 function _updateLiveIndicator() {
   let ind = document.getElementById('live-price-indicator');
   if (!ind) {
@@ -5076,6 +5128,7 @@ function renderSummary() {
       ${c.tip ? '<div class="card-tip">' + c.tip + '</div>' : ''}
     </div>`
   ).join('') + mercuryHtml;
+  renderAssetClassQuality(hasFilters, activePicks, smartRows, f);
   const summaryUniverse = Number(s.total_active_picks || 0);
   const severeCollapse = !hasFilters && loadedActiveUniverse >= 40 && (baseVisibleActivePicks.length <= 15 || baseVisibleActivePicks.length < Math.ceil(loadedActiveUniverse * 0.25));
   const mismatchParts = [];
