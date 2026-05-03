@@ -955,3 +955,66 @@ def test_b19_carve_out_bypasses_smart_score_rr_and_forex_fwdwr_floors(monkeypatc
 
     assert passes_smart_gate(pick) is True
     assert pick.get("exception_carve_out") is True
+
+
+def test_smart_gate_uses_strategy_score_overrides_for_proven_non_crypto():
+    """CLAUDE_DEBUGGING_GUIDE.MD Part 6: passes_smart_gate must consult STRATEGY_SCORE_OVERRIDES.
+
+    Pre-fix: the if/elif chain at the top of passes_smart_gate ignored
+    STRATEGY_SCORE_OVERRIDES entirely, so e.g. forex_rsi2_mean_reversion
+    (override=30) was silently gated at the FOREX class default of 40.
+    Post-fix: the helper get_effective_min_score is the single source of truth
+    for the per-pick floor, and passes_smart_gate calls it.
+    """
+    from audit_trail.quality_gates import get_effective_min_score
+    import audit_trail.quality_gates as qg
+
+    # Confirm registry override is honored in the helper itself
+    assert get_effective_min_score("forex_rsi2_mean_reversion", "FOREX") == 30
+    assert get_effective_min_score("bond_yield_momentum", "BOND") == 28
+    # Non-registered strategies still get the class default (FOREX=40)
+    assert get_effective_min_score("unknown_forex_strategy", "FOREX") == 40
+
+    # Verify passes_smart_gate sources its FOREX floor from get_effective_min_score
+    # by spying on the helper. We bypass passes_active_gate so the spy is reached
+    # regardless of upstream gates that aren't the focus of this test.
+    calls = []
+    real_helper = qg.get_effective_min_score
+    real_active = qg.passes_active_gate
+
+    def _spy(strategy_name, asset_class):
+        calls.append((strategy_name, asset_class))
+        return real_helper(strategy_name, asset_class)
+
+    qg.get_effective_min_score = _spy
+    qg.passes_active_gate = lambda _p: True
+    try:
+        forex_pick = {
+            "symbol": "EURUSD=X",
+            "direction": "LONG",
+            "asset_class": "FOREX",
+            "strategy": "forex_rsi2_mean_reversion",
+            "confidence": 0.55,
+            "elite_score": 32,
+            "score": 32,
+            "elite_grade": "C",
+            "entry_price": 1.085,
+            "take_profit": 1.090,
+            "stop_loss": 1.083,
+            "rr": 2.0,
+            "rr_ratio": 2.0,
+            "forward_wr_ratio": 0.55,
+            "forward_trades": 35,
+            "trust_score": 4,
+            "source_system": "alpha_engine",
+            "source": "forex_scanner",
+        }
+        qg.passes_smart_gate(forex_pick)
+    finally:
+        qg.get_effective_min_score = real_helper
+        qg.passes_active_gate = real_active
+
+    # Helper must have been called with the FOREX strategy name and asset class.
+    assert any(
+        s == "forex_rsi2_mean_reversion" and ac == "FOREX" for s, ac in calls
+    ), f"passes_smart_gate did not consult get_effective_min_score; calls={calls}"
