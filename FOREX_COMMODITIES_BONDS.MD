@@ -15,14 +15,25 @@
    - [2.2 COMMODITY / FUTURES](#22-commodity--futures)
    - [2.3 ETF](#23-etf)
    - [2.4 BOND](#24-bond)
-3. [Remediation Plan](#3-remediation-plan)
+3. [KPI Baseline & Targets](#3-kpi-baseline--targets)
+4. [Remediation Plan](#4-remediation-plan)
    - [Phase 1: Quick Wins (1–2 days)](#phase-1-quick-wins-12-days)
    - [Phase 2: Emitter Pipeline (1–2 weeks)](#phase-2-emitter-pipeline-12-weeks)
    - [Phase 3: Quality & Calibration (2–4 weeks)](#phase-3-quality--calibration-24-weeks)
    - [Phase 4: Risk & Monitoring (ongoing)](#phase-4-risk--monitoring-ongoing)
-4. [Implementation Details](#4-implementation-details)
-5. [Risk Considerations](#5-risk-considerations)
-6. [Appendix](#6-appendix)
+5. [Implementation Details](#5-implementation-details)
+6. [Data Quality & Pipeline](#6-data-quality--pipeline)
+7. [Feature Engineering](#7-feature-engineering)
+8. [Model Validation](#8-model-validation)
+9. [Execution & Slippage Model](#9-execution--slippage-model)
+10. [Risk Controls](#10-risk-controls)
+11. [Monitoring & Alerting](#11-monitoring--alerting)
+12. [Governance & Model-Risk Framework](#12-governance--model-risk-framework)
+13. [Infrastructure & CI/CD](#13-infrastructure--cicd)
+14. [Release-Gate Checklist](#14-release-gate-checklist)
+15. [Continuous Improvement Loop](#15-continuous-improvement-loop)
+16. [Risk Considerations](#16-risk-considerations)
+17. [Appendix](#17-appendix)
 
 ---
 
@@ -246,7 +257,48 @@ bond_data_fred.py  ──→ [FRED data] ──→ bond_strategies.py
 
 ---
 
-## 3. Remediation Plan
+## 3. KPI Baseline & Targets
+
+> **Purpose**: Concrete, measurable baseline for each asset class. All remediation items must move these numbers toward targets.
+
+### Current KPI Snapshot (2026-04-22, n≈3500 closed picks)
+
+| Class | Sharpe | Sortino | Max DD | WR | PF | Turnover/Week | Avg Slippage (bps) | Active Picks/Week |
+|-------|--------|---------|--------|-----|-----|---------------|-------------------|-------------------|
+| CRYPTO | ~0.8 | ~1.1 | -22% | 38% all / 68% last 50 | 0.9 all / 5.1 last 50 | High (~50+) | ~10 | Dominant |
+| FOREX | — | — | — | Moderate | — | Very low | ~2 | Low single digits |
+| COMMODITY | — | — | — | — | — | ~0 | ~5 | ~0 |
+| FUTURES | — | — | — | — | — | ~0 | ~3 | ~0 |
+| ETF | — | — | — | 41.7% (n=12, noise) | — | ~0 | ~1 | 0 |
+| BOND | — | — | — | — (n=12, noise) | — | ~0 | ~3 | 0 |
+| EQUITY | — | — | — | Present in closed | — | Low | ~2 | Low |
+
+> **Note**: Sharpe/Sortino/Max DD are not available for dead classes (no data). Post-remediation, these will become the primary tracking KPIs.
+
+### Target KPIs (Post-Remediation, 90-day horizon)
+
+| Class | Target Sharpe | Target Sortino | Max DD Tolerance | Target WR | Target PF | Min Picks/Week |
+|-------|--------------|----------------|------------------|-----------|-----------|----------------|
+| CRYPTO | ≥ 1.0 | ≥ 1.5 | -15% | ≥ 50% (rolling 50) | ≥ 1.5 | 30+ |
+| FOREX | ≥ 0.7 | ≥ 1.0 | -10% | ≥ 42% | ≥ 1.2 | 5+ |
+| COMMODITY | ≥ 0.5 | ≥ 0.7 | -12% | ≥ 38% | ≥ 1.1 | 3+ |
+| FUTURES | ≥ 0.5 | ≥ 0.7 | -12% | ≥ 38% | ≥ 1.1 | 2+ |
+| ETF | ≥ 0.6 | ≥ 0.9 | -8% | ≥ 45% | ≥ 1.3 | 3+ |
+| BOND | ≥ 0.4 | ≥ 0.6 | -5% | ≥ 40% | ≥ 1.1 | 2+ |
+| EQUITY | ≥ 0.6 | ≥ 0.9 | -12% | ≥ 45% | ≥ 1.2 | 5+ |
+
+### Measurement Protocol
+
+- **Sharpe/Sortino**: Computed on daily returns, annualized (252 trading days)
+- **Max DD**: Peak-to-trough on cumulative equity curve per class
+- **WR**: Win rate on resolved (closed) picks only — never on open picks
+- **PF**: Gross profit / Gross loss on resolved picks
+- **Turnover**: Count of new picks emitted per week (pre-gate)
+- **Slippage**: Measured as |fill_price - signal_price| / signal_price × 10,000
+
+---
+
+## 4. Remediation Plan
 
 ### Phase Overview
 
@@ -275,6 +327,7 @@ gantt
 ### Phase 1: Quick Wins (1–2 days)
 
 **Goal**: Remove silent-zero conditions. Get signals flowing to start collecting data.
+**Owner**: Lead Quant | **Reviewer**: Risk Team
 
 #### 1.1 — Lower Score Floors
 
@@ -360,6 +413,7 @@ def classify_symbol(symbol: str) -> str:
 ### Phase 2: Emitter Pipeline (1–2 weeks)
 
 **Goal**: Wire existing strategy code into the active pick pipeline.
+**Owner**: Platform Engineer | **Reviewer**: Lead Quant
 
 #### 2.1 — Create ETF Scanner Hook
 
@@ -509,6 +563,7 @@ VALID_DIRECTIONS = {"LONG", "SHORT"}  # NOT {"BUY", "SELL"}
 ### Phase 3: Quality & Calibration (2–4 weeks)
 
 **Goal**: Make non-crypto asset classes self-sustaining with proper scoring.
+**Owner**: Scoring Engineer | **Reviewer**: Lead Quant + Risk Team
 
 #### 3.1 — Extend Score Boosters to Non-Crypto
 
@@ -658,6 +713,7 @@ def validate_fred_data(series_id: str, data) -> ValidationResult:
 ### Phase 4: Risk & Monitoring (ongoing)
 
 **Goal**: Prevent regression. Surface health metrics.
+**Owner**: Risk Engineer | **Reviewer**: CTO / Head of Trading
 
 #### 4.1 — Banner Metrics Dashboard
 
@@ -744,24 +800,38 @@ def get_regime_adjusted_floor(base_floor: int, regime: str) -> int:
 
 ---
 
-## 4. Implementation Details
+## 5. Implementation Details
+
+### Naming Convention
+
+All scanners and config files follow a standard pattern for discoverability:
+
+```
+alpha_engine/
+  scanner_<asset>_<frequency>.py    # e.g., scanner_etf_daily.py, scanner_bond_daily.py
+  strategy_<asset>_<type>.py        # e.g., strategy_forex_mean_reversion.py
+  data_<asset>_<source>.py          # e.g., data_bond_fred.py
+config/
+  risk_<asset>.json                 # Per-class risk parameters
+  gates_<asset>.json                # Per-class gate thresholds
+```
 
 ### Priority Matrix
 
-| # | Item | Phase | Effort | Impact | Files |
-|---|------|-------|--------|--------|-------|
-| 1 | Lower score floors | 1 | 30 min | 🔴 Critical | `quality_gates.py` |
-| 2 | Fix symbol classification | 1 | 2 hrs | 🟡 High | Symbol registry |
-| 3 | Lower forward WR floors | 1 | 30 min | 🟡 High | `quality_gates.py` |
-| 4 | ETF scanner + cron | 2 | 1 day | 🔴 Critical | New `etf_scanner.py`, cron |
-| 5 | BOND scanner + cron | 2 | 1 day | 🔴 Critical | New `bond_scanner.py`, cron |
-| 6 | Direction standardization | 2 | 2 hrs | 🟡 High | All strategy files |
-| 7 | Non-crypto boosters | 3 | 1 week | 🟡 High | MTF/ensemble modules |
-| 8 | Strategy-specific gates | 3 | 2 days | 🟢 Medium | `quality_gates.py` |
-| 9 | Data validation module | 3 | 3 days | 🟢 Medium | New `data_validator.py` |
-| 10 | Risk service | 4 | 1 week | 🟢 Medium | New `risk_service.py` |
-| 11 | Dashboard metrics | 4 | 1 week | 🟢 Medium | Dashboard code |
-| 12 | Regime thresholds | 4 | 2 weeks | 🟢 Low | `quality_gates.py` |
+| # | Item | Phase | Effort | Impact | Owner | Reviewer | Files |
+|---|------|-------|--------|--------|-------|----------|-------|
+| 1 | Lower score floors | 1 | 30 min | 🔴 Critical | Lead Quant | Risk Team | `quality_gates.py` |
+| 2 | Fix symbol classification | 1 | 2 hrs | 🟡 High | Platform Eng | Lead Quant | Symbol registry |
+| 3 | Lower forward WR floors | 1 | 30 min | 🟡 High | Lead Quant | Risk Team | `quality_gates.py` |
+| 4 | ETF scanner + cron | 2 | 1 day | 🔴 Critical | Platform Eng | Lead Quant | New `scanner_etf_daily.py`, cron |
+| 5 | BOND scanner + cron | 2 | 1 day | 🔴 Critical | Platform Eng | Lead Quant | New `scanner_bond_daily.py`, cron |
+| 6 | Direction standardization | 2 | 2 hrs | 🟡 High | Platform Eng | QA | All strategy files |
+| 7 | Non-crypto boosters | 3 | 1 week | 🟡 High | Scoring Eng | Lead Quant | MTF/ensemble modules |
+| 8 | Strategy-specific gates | 3 | 2 days | 🟢 Medium | Scoring Eng | Risk Team | `quality_gates.py` |
+| 9 | Data validation module | 3 | 3 days | 🟢 Medium | Platform Eng | QA | New `data_validator.py` |
+| 10 | Risk service | 4 | 1 week | 🟢 Medium | Risk Eng | CTO | New `risk_service.py` |
+| 11 | Dashboard metrics | 4 | 1 week | 🟢 Medium | Frontend Eng | Lead Quant | Dashboard code |
+| 12 | Regime thresholds | 4 | 2 weeks | 🟢 Low | Scoring Eng | Risk Team | `quality_gates.py` |
 
 ### Dependency Graph
 
@@ -809,7 +879,559 @@ def apply_cost_model(gross_pnl_pct: float, asset_class: str) -> float:
 
 ---
 
-## 5. Risk Considerations
+## 6. Data Quality & Pipeline
+
+### Source-to-Sink Lineage
+
+```mermaid
+flowchart LR
+    subgraph sources [Data Sources]
+        A1[Binance API] --> B[Ingest Layer]
+        A2[Yahoo Finance] --> B
+        A3[FRED API] --> B
+        A4[COT Reports] --> B
+        A5[MyFxBook] --> B
+    end
+    subgraph processing [Processing]
+        B --> C[Data Validator]
+        C --> D[Feature Engine]
+        D --> E[Strategy Signals]
+    end
+    subgraph quality [Quality]
+        E --> F[Quality Gates]
+        F --> G[Scoring]
+        G --> H[Active Picks JSON]
+    end
+    subgraph surfaces [Surfaces]
+        H --> I[Dashboard]
+        H --> J[Discord Alerts]
+        H --> K[Paper Trading]
+    end
+```
+
+### Missing-Data Handling Policy
+
+| Asset Class | Missing Data Tolerance | Action on Gap | Max Gap Before Halt |
+|-------------|----------------------|---------------|---------------------|
+| CRYPTO | 0 bars (24/7 market) | Skip signal if stale > 2h | 4 hours |
+| FOREX | 1 bar (weekends ok) | Use last close for up to 3 bars | 3 days |
+| COMMODITY | 2 bars | Interpolate if < 3 bars missing | 5 days |
+| ETF | 1 bar (market hours) | Skip if market-hours gap > 2 bars | 3 days |
+| BOND | 2 bars | Use FRED cache (24h TTL) | 5 days |
+| EQUITY | 1 bar | Skip if > 1 bar missing | 3 days |
+
+### Data Latency Requirements
+
+| Data Type | Max Acceptable Latency | Source | Monitoring |
+|-----------|----------------------|--------|------------|
+| Crypto OHLCV | Real-time (< 5s) | Binance WebSocket | Latency p99 alert > 10s |
+| Forex OHLCV | < 1 min | Broker feed | Stale-data flag after 5 min |
+| FRED series | Daily (EOD) | FRED API (3-tier failover) | Cache TTL alert > 48h |
+| COT data | Weekly (3-day lag) | CFTC scrape | Freshness check on Mondays |
+| ETF OHLCV | < 1 min (market hours) | Yahoo Finance | Market-hours staleness alert |
+
+### Data Versioning
+
+- Use **DVC** (Data Version Control) for reproducible backtests
+- Tag each dataset snapshot with `YYYY-MM-DD` + SHA hash
+- Link backtest results to data snapshot ID in metadata
+
+---
+
+## 7. Feature Engineering
+
+### Feature Drift Detection
+
+**Trigger**: KL-divergence > 0.2 over a 7-day rolling window for any core feature.
+
+```python
+from scipy.stats import entropy
+import numpy as np
+
+def detect_feature_drift(
+    baseline_distribution: np.ndarray,
+    recent_distribution: np.ndarray,
+    threshold: float = 0.2
+) -> tuple[bool, float]:
+    """Detect feature distribution drift using KL-divergence.
+    
+    Args:
+        baseline_distribution: Historical feature distribution (binned)
+        recent_distribution: Recent 7-day feature distribution (binned)
+        threshold: Alert threshold for KL-divergence
+        
+    Returns:
+        (is_drifting, kl_divergence_value)
+    """
+    # Add smoothing to avoid log(0)
+    eps = 1e-10
+    p = baseline_distribution + eps
+    q = recent_distribution + eps
+    p = p / p.sum()
+    q = q / q.sum()
+    
+    kl_div = entropy(q, p)  # KL(P || Q)
+    return kl_div > threshold, kl_div
+```
+
+**Features to monitor per class**:
+
+| Class | Core Features | Drift Signal |
+|-------|--------------|--------------|
+| CRYPTO | RSI, funding rate, volume ratio, MTF alignment | Regime shift, liquidity change |
+| FOREX | RSI, carry differential, session volume, ATR | Central bank event, spread blowout |
+| COMMODITY | COT net position, seasonality score, roll yield | COT regime change, contango/backwardation flip |
+| ETF | 12m momentum, SMA200 distance, ADX | Sector rotation, risk-on/off flip |
+| BOND | Yield curve slope, credit spread, real yield | Curve inversion, credit stress |
+
+### Asset-Class-Specific Features
+
+**FOREX — Session-Aware Features**:
+```python
+def session_volume_profile(symbol: str, df: pd.DataFrame) -> dict:
+    """Compute volume and volatility by FX session (Asian/London/NY/Overlap)."""
+    sessions = {
+        "asian":    ("00:00", "08:00"),  # UTC
+        "london":   ("08:00", "16:00"),
+        "new_york": ("13:00", "21:00"),
+        "overlap":  ("13:00", "16:00"),  # London-NY overlap
+    }
+    # Returns: {session: {avg_volume, avg_range, signal_quality}}
+```
+
+**COMMODITY — COT-Aware Features**:
+```python
+def cot_sentiment_score(series_id: str) -> float:
+    """Score from -1 (extreme short) to +1 (extreme long) based on COT data.
+    
+    Uses net non-commercial positions as % of open interest.
+    Contrarian signal: extreme readings tend to reverse.
+    """
+    # Fetch latest CFTC COT report
+    # Compute: net_positions = long - short
+    # Normalize to [-1, 1] using 3-year z-score
+```
+
+### Correlation Heatmaps
+
+Generate per-class correlation heatmaps monthly to detect concentration risk:
+
+```python
+def generate_class_correlation_matrix(
+    picks: list[dict],
+    asset_class: str,
+    lookback_days: int = 30
+) -> pd.DataFrame:
+    """Compute pairwise return correlation for active picks in a class.
+    
+    Alert if any pair > 0.7 (high correlation = concentration risk).
+    """
+```
+
+---
+
+## 8. Model Validation
+
+### Validation Framework Per Asset Class
+
+| Validation Step | FOREX | COMMODITY | ETF | BOND | Target |
+|----------------|-------|-----------|-----|------|--------|
+| In-sample backtest | ✅ | ✅ | ✅ | ✅ | Sharpe > 1.0 |
+| Out-of-sample (30%) | ✅ | ✅ | ✅ | ✅ | Sharpe > 0.5, WR > 40% |
+| Walk-forward (rolling 6m) | ✅ | ✅ | ✅ | ✅ | Stable WR across windows |
+| Cross-validation (5-fold) | ✅ | ✅ | ✅ | ✅ | Low variance across folds |
+| Regime stress test | ✅ | ✅ | ✅ | ✅ | Positive PF in ≥ 2/4 regimes |
+| Monte Carlo (1000 sims) | ✅ | ✅ | ✅ | ✅ | 5th percentile PF > 0.8 |
+
+### Stress Testing Scenarios
+
+| Scenario | Period | Key Characteristics | Expected Behavior |
+|----------|--------|-------------------|-------------------|
+| 2008 GFC | 2008-09 to 2009-03 | VIX 80+, credit freeze, USD surge | BOND positive, others flatten |
+| 2020 COVID | 2020-02 to 2020-04 | VIX 60+, rapid equity crash, flight to safety | BOND/GLD positive, equity/forex negative |
+| 2022 Rate Hike | 2022-01 to 2022-10 | Aggressive Fed tightening, bond crash | BOND negative, commodity positive |
+| 2024 Carry Unwind | 2024-08 | JPY carry unwind, vol spike | FOREX negative (JPY pairs), VIX spike |
+
+### Walk-Forward Protocol
+
+```
+For each asset class:
+    For each 6-month rolling window (step = 1 month):
+        1. Train on window [t-12m, t-6m]
+        2. Test on window [t-6m, t]
+        3. Record: WR, PF, Sharpe, Max DD
+    Report: mean ± std of metrics across all windows
+    Pass criteria: mean Sharpe > 0.5, std < 0.3
+```
+
+---
+
+## 9. Execution & Slippage Model
+
+### Per-Class Cost Model
+
+| Asset Class | Slippage (bps) | Commission (bps) | Round-Trip Cost (bps) | Fill Model |
+|-------------|---------------|------------------|----------------------|------------|
+| CRYPTO | 10 | 10 | 40 | Market order, 1% depth |
+| FOREX | 2 | 0 (spread-based) | 4 | Limit order mid-spread |
+| COMMODITY | 5 | 2 | 14 | Market order, 2-tick slippage |
+| FUTURES | 3 | 1.5 | 9 | Market order, 1-tick slippage |
+| ETF | 1 | 0 (commission-free) | 2 | Limit order at mid |
+| BOND | 3 | 1 | 8 | Limit order, wider spread |
+| EQUITY | 2 | 0 (commission-free) | 4 | Limit order at mid |
+
+### Latency Monitoring
+
+| Metric | Target | Alert Threshold | Measurement |
+|--------|--------|----------------|-------------|
+| Signal-to-fill | < 100ms | > 500ms | Timestamp diff |
+| Data feed latency | < 5s | > 30s | Exchange timestamp vs receive |
+| Gate evaluation | < 50ms | > 200ms | Function timer |
+| JSON write | < 100ms | > 1s | File operation timer |
+
+### Realistic Fill Model
+
+```python
+def apply_fill_model(
+    signal_price: float,
+    direction: str,
+    asset_class: str,
+    quantity: float,
+    order_book_depth: float = None
+) -> float:
+    """Apply realistic fill model with slippage and market impact.
+    
+    Market impact = slippage_bps + size_impact(quantity / avg_daily_volume)
+    """
+    costs = COST_MODEL[asset_class]
+    base_slippage = costs["slippage_bps"] / 10000
+    
+    # Size impact: logarithmic (larger orders = more impact)
+    size_impact = 0.0001 * math.log1p(quantity / 1000) if quantity > 100 else 0
+    
+    total_slippage = base_slippage + size_impact
+    
+    if direction == "LONG":
+        return signal_price * (1 + total_slippage)  # Buy higher
+    else:
+        return signal_price * (1 - total_slippage)  # Sell lower
+```
+
+---
+
+## 10. Risk Controls
+
+### Per-Class Kill Switch
+
+```python
+KILL_SWITCH_THRESHOLDS = {
+    "CRYPTO":    {"daily_pnl": -0.05, "hourly_drawdown": -0.03},
+    "FOREX":     {"daily_pnl": -0.03, "hourly_drawdown": -0.02},
+    "COMMODITY": {"daily_pnl": -0.04, "hourly_drawdown": -0.025},
+    "FUTURES":   {"daily_pnl": -0.04, "hourly_drawdown": -0.025},
+    "ETF":       {"daily_pnl": -0.03, "hourly_drawdown": -0.02},
+    "BOND":      {"daily_pnl": -0.02, "hourly_drawdown": -0.015},
+    "EQUITY":    {"daily_pnl": -0.04, "hourly_drawdown": -0.025},
+}
+
+def check_kill_switch(asset_class: str, daily_pnl: float, hourly_dd: float) -> bool:
+    """Auto-halt if daily P&L or hourly drawdown exceeds threshold.
+    
+    Returns True if kill switch triggered (HALT all new picks for this class).
+    Resume only after manual review.
+    """
+    thresholds = KILL_SWITCH_THRESHOLDS[asset_class]
+    return daily_pnl < thresholds["daily_pnl"] or hourly_dd < thresholds["hourly_drawdown"]
+```
+
+### Dynamic VaR / CVaR Limits
+
+| Class | VaR (95%, 1-day) | CVaR (95%, 1-day) | Max Portfolio % |
+|-------|------------------|-------------------|-----------------|
+| CRYPTO | 3.0% | 5.0% | 40% |
+| FOREX | 1.0% | 1.5% | 25% |
+| COMMODITY | 1.5% | 2.5% | 15% |
+| FUTURES | 1.5% | 2.5% | 15% |
+| ETF | 1.0% | 1.5% | 20% |
+| BOND | 0.5% | 0.8% | 15% |
+| EQUITY | 1.5% | 2.5% | 25% |
+
+### Concentration Caps
+
+- **Per instrument**: Max 10% of portfolio in any single instrument
+- **Per sector**: Max 3 picks in same sector (existing `MAX_PICKS_PER_SECTOR = 3`)
+- **Per strategy**: Max 3 picks per strategy (existing `MAX_PICKS_PER_STRATEGY = 3`)
+- **Correlated exposure**: Max 40% in same asset class (existing `MAX_CORRELATED_EXPOSURE = 0.40`)
+
+---
+
+## 11. Monitoring & Alerting
+
+### Real-Time Dashboard (Grafana / Audit Dashboard)
+
+| Panel | Metric | Refresh | Alert |
+|-------|--------|---------|-------|
+| Pick Volume | Count per class, last 7d | 5 min | < 3 picks/class for 3+ days |
+| Gate Pass Rate | signals_passing / signals_generated | 1 hour | < 10% pass rate |
+| Score Distribution | Histogram per class | 1 hour | Median < floor - 10 |
+| WR (30d rolling) | Wins / Total, 30-day window | Daily | < 30% for any class |
+| PF (30d rolling) | Gross profit / Gross loss | Daily | < 1.0 for any class |
+| Regime Indicator | VIX, DXY, Yield curve state | 15 min | Display only |
+| Kill Switch Status | Per-class halt/active | Real-time | Visual indicator |
+| Data Freshness | Last update timestamp per source | 5 min | Stale > 48h |
+
+### KPI Drift Alerts
+
+```python
+ALERT_RULES = {
+    "sharpe_drift": {
+        "metric": "sharpe_30d",
+        "threshold": 0.3,  # Alert if Sharpe drops below 0.3
+        "window": "30d",
+        "action": "notify_risk_team",
+    },
+    "wr_drift": {
+        "metric": "win_rate_30d",
+        "threshold": 0.25,  # Alert if WR drops below 25%
+        "window": "30d",
+        "action": "auto_rollback_if_50picks",
+    },
+    "turnover_anomaly": {
+        "metric": "picks_per_week",
+        "threshold_low": 1,  # Alert if < 1 pick/week (dead class)
+        "threshold_high": 100,  # Alert if > 100 picks/week (flood)
+        "window": "7d",
+        "action": "notify_platform_team",
+    },
+}
+```
+
+### Model Performance Health Checks
+
+Run weekly (automated via cron):
+
+```bash
+# Weekly model health check
+python -m tools.model_health_check --all-classes --output reports/health_$(date +%Y%m%d).json
+```
+
+Checks:
+- Per-class WR, PF, Sharpe vs targets
+- Score distribution shift (KS-test vs baseline)
+- Feature drift (KL-divergence > 0.2 alert)
+- Data source freshness
+- Gate pass rate anomalies
+
+---
+
+## 12. Governance & Model-Risk Framework
+
+### SR 11-7 Compliance Mapping
+
+> SR 11-7 (Federal Reserve Supervisory Guidance on Model Risk Management) requires validation, monitoring, and audit of all models used in trading decisions.
+
+| SR 11-7 Control | Implementation | Owner | Frequency |
+|-----------------|----------------|-------|-----------|
+| **Model Identification** | Each strategy registered in `strategy_registry.json` with version, author, test results | Lead Quant | On creation |
+| **Conceptual Soundness** | Academic citations in strategy docstrings; backtest results attached | Strategy Author | On creation |
+| **Ongoing Monitoring** | Weekly health checks (Section 11); WR/PF/Sharpe vs targets | Risk Engineer | Weekly |
+| **Outcomes Analysis** | Walk-forward validation (Section 8); real vs predicted performance | Scoring Engineer | Monthly |
+| **Independence** | Reviewer must be different from author for gate changes | Risk Team | Per change |
+| **Documentation** | This document + `TESTING_PROTOCOL.MD` + per-strategy README | All | Ongoing |
+
+### Change-Log Table
+
+| Date | Author | Reviewer | File(s) | Change | Risk Rating |
+|------|--------|----------|---------|--------|-------------|
+| 2026-05-03 | Analysis | — | `FOREX_COMMODITIES_BONDS.MD` | Initial draft | N/A |
+| 2026-04-22 | — | — | `quality_gates.py` | Raised score floors to 60+ | High (caused dead classes) |
+| 2026-04-19 | — | — | `quality_gates.py` | Removed ETF hard ban | Low |
+
+### Code-Review Sign-Off Matrix
+
+| Change Type | Required Reviewers | Approval Count |
+|-------------|-------------------|----------------|
+| Score floor change | Lead Quant + Risk Team | 2 |
+| New strategy addition | Lead Quant + QA | 2 |
+| Gate logic change | Lead Quant + Risk Team + CTO | 3 |
+| Risk parameter change | Risk Team + CTO | 2 |
+| Scanner cron change | Platform Eng + Lead Quant | 2 |
+
+### Quarterly Audit Schedule
+
+| Quarter | Focus Area | Deliverable |
+|---------|-----------|-------------|
+| Q2 2026 | Phase 1+2 deployment, baseline collection | This plan + 30-day metrics report |
+| Q3 2026 | Phase 3 booster effectiveness | Score distribution analysis, WR improvement report |
+| Q4 2026 | Full system validation | Walk-forward results for all classes, stress test report |
+| Q1 2027 | Annual model review | SR 11-7 full compliance package |
+
+---
+
+## 13. Infrastructure & CI/CD
+
+### Docker-Based Reproducible Environment
+
+```dockerfile
+# Dockerfile.quant
+FROM python:3.11-slim
+WORKDIR /app
+COPY requirements.txt .
+RUN pip install --no-cache-dir -r requirements.txt
+COPY . .
+CMD ["python", "-m", "alpha_engine.production_scanner"]
+```
+
+```yaml
+# docker-compose.quant.yml
+version: "3.8"
+services:
+  scanner:
+    build:
+      context: .
+      dockerfile: Dockerfile.quant
+    environment:
+      - FRED_API_KEY=${FRED_API_KEY}
+      - BINANCE_API_KEY=${BINANCE_API_KEY}
+    volumes:
+      - ./alpha_engine/data:/app/alpha_engine/data
+      - ./logs:/app/logs
+    restart: unless-stopped
+```
+
+### GitHub Actions: Auto-Update This Document
+
+```yaml
+# .github/workflows/update-remediation-doc.yml
+name: Update Remediation Document
+
+on:
+  schedule:
+    - cron: '0 2 * * MON'   # Every Monday at 02:00 UTC
+  workflow_dispatch:          # Manual trigger
+
+jobs:
+  update-doc:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repo
+        uses: actions/checkout@v4
+        with:
+          token: ${{ secrets.GH_PAT }}
+
+      - name: Setup Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - name: Install dependencies
+        run: pip install -r requirements.txt
+
+      - name: Generate updated KPI data
+        run: |
+          python -m tools.generate_remediation_kpis \
+            --output /tmp/kpi_update.json
+
+      - name: Update document with fresh KPIs
+        run: |
+          python -m tools.update_remediation_doc \
+            --doc FOREX_COMMODITIES_BONDS.MD \
+            --kpi-data /tmp/kpi_update.json
+
+      - name: Commit & push
+        run: |
+          git config user.name "remediation-bot"
+          git config user.email "bot@findtorontoevents.ca"
+          git add FOREX_COMMODITIES_BONDS.MD
+          git diff --cached --quiet || \
+            git commit -m "Auto-update remediation KPIs [$(date +%Y-%m-%d)]"
+          git push
+```
+
+### Secrets Management
+
+| Secret | Storage | Rotation |
+|--------|---------|----------|
+| `GH_PAT` | GitHub Secrets | Every 90 days |
+| `FRED_API_KEY` | Environment variable | Annual |
+| `BINANCE_API_KEY` | Environment variable | Every 90 days |
+
+**Rule**: Never hard-code secrets. Use environment variables or GitHub Secrets exclusively.
+
+---
+
+## 14. Release-Gate Checklist
+
+Before any remediation change reaches production:
+
+- [ ] **Code review**: At least 2 approvals (per sign-off matrix, Section 12)
+- [ ] **Static analysis**: Ruff / mypy pass with no new errors
+- [ ] **Unit tests**: All existing tests pass + new tests for changed code
+- [ ] **Integration test**: Full pipeline smoke test (signal → gate → JSON → dashboard)
+- [ ] **Performance benchmark**: No regression in gate evaluation latency (< 200ms)
+- [ ] **Rollback plan**: Documented revert procedure for each change
+- [ ] **Data snapshot**: Backtest data tagged with SHA for reproducibility
+- [ ] **Documentation**: This document + relevant strategy README updated
+- [ ] **Paper trade**: 2-week paper period for new strategies (ETF/BOND)
+- [ ] **Kill switch verified**: Per-class halt tested and functional
+
+---
+
+## 15. Continuous Improvement Loop
+
+### Monthly Post-Mortem Protocol
+
+**When**: First Monday of each month, 30-minute meeting.
+
+**Agenda**:
+1. Review KPI dashboard (5 min) — are we hitting targets?
+2. Incident review (10 min) — any kill-switch triggers, data outages, gate failures?
+3. Strategy performance delta (10 min) — which strategies improved/declined?
+4. Action items (5 min) — feed into next sprint backlog
+
+**Output**: Updated `memory/YYYY-MM-DD.md` with lessons learned.
+
+### Automated Regression Pipeline
+
+```yaml
+# .github/workflows/remediation-regression.yml
+name: Remediation Regression Tests
+
+on:
+  pull_request:
+    paths:
+      - 'audit_trail/quality_gates.py'
+      - 'alpha_engine/config.py'
+      - 'alpha_engine/etf_strategies.py'
+      - 'alpha_engine/bond_strategies.py'
+
+jobs:
+  regression:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Run regression suite
+        run: |
+          python -m pytest tests/test_quality_gates.py -v
+          python -m pytest tests/test_etf_strategies.py -v
+          python -m pytest tests/test_bond_strategies.py -v
+          python -m pytest tests/test_scanner_integration.py -v
+      - name: Verify CRYPTO picks unaffected
+        run: |
+          python -m tools.verify_crypto_regression \
+            --baseline tests/fixtures/crypto_baseline.json
+```
+
+### Trader & Risk Team Feedback
+
+- **Channel**: Dedicated Discord channel `#remediation-feedback`
+- **Cadence**: Ad-hoc (any team member can flag issues)
+- **Escalation**: Risk team can trigger kill switch via Discord command
+- **Tracking**: All feedback logged as GitHub issues with `remediation` label
+
+---
+
+## 16. Risk Considerations
 
 ### What Could Go Wrong
 
@@ -838,7 +1460,7 @@ def apply_cost_model(gross_pnl_pct: float, asset_class: str) -> float:
 
 ---
 
-## 6. Appendix
+## 17. Appendix
 
 ### A. FRED Series for Bond Strategies
 
@@ -965,6 +1587,7 @@ def apply_cost_model(gross_pnl_pct: float, asset_class: str) -> float:
 | Date | Author | Change |
 |------|--------|--------|
 | 2026-05-03 | Analysis | Initial draft |
+| 2026-05-03 | Enhanced | Added: KPI baseline & targets, owner/reviewer columns, naming conventions, data quality & pipeline section, feature engineering (drift detection, session/COT-aware features), model validation framework (OOS, walk-forward, stress testing), execution & slippage model, risk controls (kill switch, VaR/CVaR, concentration caps), monitoring & alerting (Grafana dashboard, KPI drift alerts), governance & SR 11-7 model-risk framework, CI/CD automation (Docker, GitHub Actions), release-gate checklist, continuous improvement loop |
 
 ---
 
