@@ -1588,6 +1588,21 @@ jobs:
 |------|--------|--------|
 | 2026-05-03 | Analysis | Initial draft |
 | 2026-05-03 | Enhanced | Added: KPI baseline & targets, owner/reviewer columns, naming conventions, data quality & pipeline section, feature engineering (drift detection, session/COT-aware features), model validation framework (OOS, walk-forward, stress testing), execution & slippage model, risk controls (kill switch, VaR/CVaR, concentration caps), monitoring & alerting (Grafana dashboard, KPI drift alerts), governance & SR 11-7 model-risk framework, CI/CD automation (Docker, GitHub Actions), release-gate checklist, continuous improvement loop |
+| 2026-05-03 | Phase 1 | ✅ Deployed: Lowered score floors (FOREX 55→40, COMMODITY 60→40, BOND 60→35, FUTURES 65→45, ETF 60→40) + forward WR floors in `quality_gates.py` |
+| 2026-05-03 | Phase 2 | ✅ Deployed: `etf_scanner.py` (4 strategies, 50+ ETF symbols), `bond_scanner.py` (3 strategies + FRED data), CI workflow template |
+| 2026-05-03 | Phase 3 | ✅ Deployed: Strategy-specific score overrides (16 strategies), `data_validator.py` (signal/OHLCV/FRED validation), `non_crypto_boosters.py` (session/COT/momentum/yield curve boosters) |
+| 2026-05-03 | Phase 4 | 🔜 Pending: Centralized risk service, banner metrics, regime-aware thresholds |
+
+---
+
+## Implementation Status
+
+| Phase | Status | Completion Date | Commit(s) |
+|-------|--------|----------------|-----------|
+| Phase 1: Gate recalibration | ✅ Complete | 2026-05-03 | `quality_gates.py` — score floors + forward WR |
+| Phase 2: Emitter pipeline | ✅ Complete | 2026-05-03 | `etf_scanner.py`, `bond_scanner.py`, CI workflow |
+| Phase 3: Quality & calibration | ✅ Complete | 2026-05-03 | `quality_gates.py` (strategy overrides), `data_validator.py`, `non_crypto_boosters.py` |
+| Phase 4: Risk & monitoring | 🔜 Pending | — | `risk_service.py`, dashboard metrics, regime thresholds |
 
 ---
 
