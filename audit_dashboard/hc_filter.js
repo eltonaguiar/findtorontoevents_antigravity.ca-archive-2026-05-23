@@ -29,15 +29,24 @@ var HC_GATE_PARAMS_EMBEDDED = {
   trustScoreMinOther: 5,
   forwardTradesMin: 5,
   forwardWRMinPct: 55,
-  // 2026-04-23: Per-asset-class validated-edge FWD WR + Score floors (3500-pick analysis)
-  // 2026-04-23 UPDATE: Raised all floors to 70 per optimal threshold from whatif-analysis
-  forwardWRMinPctCrypto: 70,  // Raised from 40
-  forwardWRMinPctEquity: 70,  // Raised from 50
-  forwardWRMinPctForex: 70,  // Raised from 55
-  scoreFloorCrypto: 55,       // Raised from 45
-  scoreFloorEquity: 45,       // 2026-04-30: lowered 55->45 per reports/EDGE_ANALYSIS_2026_04_30.md (16->57 EQUITY HC picks, PF 4.05)
-  scoreFloorForex: 45,       // Raised from 40
-  forexRelaxedWRMinPct: 65, // Raised from 50
+  // 2026-05-01: FIXED impossible FWD WR floors per asset-class reality check.
+  // Old 70% floors blocked ALL FOREX (WR~30%), FUTURES (WR~6%), BOND (WR~47%).
+  // New floors based on achievable WR from 3,500-pick audit (2026-04-20).
+  forwardWRMinPctCrypto: 60,  // achievable ~60-65% (lowered from 70)
+  forwardWRMinPctEquity: 55,  // achievable ~55-60% (lowered from 70)
+  forwardWRMinPctForex: 45,  // achievable ~30-47%, relaxed from 70 -> 45
+  forwardWRMinPctCommodity: 50,  // achievable ~59% (new, was missing)
+  forwardWRMinPctFutures: 35,  // achievable ~6-20% (new, was missing)
+  forwardWRMinPctBond: 40,  // achievable ~47% (new, was missing)
+  forwardWRMinPctETF: 45,  // achievable ~51% (new, was missing)
+  scoreFloorCrypto: 55,       // unchanged
+  scoreFloorEquity: 50,       // lowered from 45 -> 50 to match config.py MIN_ELITE_SCORE_BY_CLASS
+  scoreFloorForex: 50,       // raised from 45 -> 50 to match config.py
+  scoreFloorCommodity: 50,  // new per-class floor (match config.py)
+  scoreFloorFutures: 40,    // new per-class floor
+  scoreFloorBond: 40,        // new per-class floor
+  scoreFloorETF: 50,         // new per-class floor
+  forexRelaxedWRMinPct: 40, // lowered from 65 -> 40 to match FOREX reality
   confidenceMax: 0.90,
   confidenceFwdTradesMax: 20,
   confidenceExtremeMax: 0.95,

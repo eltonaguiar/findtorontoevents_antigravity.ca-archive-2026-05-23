@@ -10,23 +10,29 @@ if os.environ.get("GITHUB_ACTIONS", "").lower() == "true":
     _log_file = None
 else:
     _log_file = open("scanner_lifecycle.log", "w", encoding="utf-8", buffering=1)
-    sys.stdout = _log_file
-    sys.stderr = _log_file
 
-# Robust print replacement (only when redirected)
-if _log_file is not None:
+# Robust print replacement -- guards against I/O errors from pipe closure,
+# subprocess termination, or redirected streams on all platforms.
+# __builtins__ is a module when this file is __main__, a dict when imported.
+import builtins as _bi
+_orig_print = _bi.print
 
-    def print(*args, **kwargs):
-        if "file" not in kwargs:
-            kwargs["file"] = _log_file
+def print(*args, **kwargs):
+    if "file" not in kwargs:
+        kwargs["file"] = sys.stdout
+    try:
+        _orig_print(*args, **kwargs)
+    except (ValueError, OSError):
+        pass
+    # Tee to log file if active
+    if _log_file is not None and "file" not in kwargs:
         try:
-            _orig_print(*args, **kwargs)
+            _orig_print(*args, file=_log_file)
             _log_file.flush()
         except (ValueError, OSError):
             pass
 
-    _orig_print = __builtins__.print if hasattr(__builtins__, "print") else print
-    __builtins__.print = print
+_bi.print = print
 
 import json
 import math
