@@ -44,7 +44,9 @@ def test_compute_elite_score_applies_non_crypto_boost_for_forex():
     }
     result = compute_elite_score(forex_pick)
     breakdown = result["elite_breakdown"]
-    # Boost may be 0 only at extreme low-quality conditions; FX session base is always >= 2
+    # Booster registers the key whenever the pick reaches a non-crypto branch,
+    # even if the resulting boost is 0 (e.g. exotic session); the wire-up
+    # contract is "key is recorded for non-crypto picks".
     assert "non_crypto_boost" in breakdown, "non_crypto_boost must be recorded for FOREX picks"
     assert breakdown["non_crypto_boost"] >= 0
 
@@ -65,7 +67,9 @@ def test_compute_elite_score_no_boost_for_crypto():
     }
     result = compute_elite_score(crypto_pick)
     breakdown = result["elite_breakdown"]
-    # Booster returns (0, _skipped_crypto) for CRYPTO; we don't add the key when boost is 0
-    assert breakdown.get("non_crypto_boost", 0) == 0, (
+    # compute_non_crypto_boost returns (0, {"_non_crypto_boost": "skipped_crypto"})
+    # for CRYPTO. The wire only adds the "non_crypto_boost" key when the boost
+    # is truthy, so the key must be absent for crypto.
+    assert "non_crypto_boost" not in breakdown, (
         "CRYPTO must not get a non_crypto_boost (it already has MTF + ensemble boosters)"
     )

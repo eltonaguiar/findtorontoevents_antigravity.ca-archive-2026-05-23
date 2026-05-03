@@ -2987,8 +2987,13 @@ def compute_elite_score(
             final_score = max(0, min(100, final_score + int(_nc_boost)))
             breakdown["non_crypto_boost"] = int(_nc_boost)
             breakdown["_non_crypto_boost_detail"] = _nc_breakdown
-    except Exception as _nc_err:  # pragma: no cover — booster is best-effort
-        breakdown["_non_crypto_boost_error"] = str(_nc_err)
+    except (ImportError, AttributeError, TypeError, ValueError) as _nc_err:
+        # Best-effort: if the booster module is missing or returns malformed
+        # output, leave the score untouched and surface the reason in the
+        # breakdown for downstream debugging. We deliberately catch only the
+        # narrow set of expected failure modes so unexpected exceptions still
+        # surface during testing.
+        breakdown["_non_crypto_boost_error"] = f"{type(_nc_err).__name__}: {_nc_err}"
 
     # Grade thresholds on 0-100 normalized scale:
     # S (90+), A (75+), B (55+), C (40+), D (25+), F (<25)
