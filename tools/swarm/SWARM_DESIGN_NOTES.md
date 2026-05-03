@@ -42,3 +42,21 @@ Callers do not need to set `--mode` — `worker_runner` picks. `chunked` is rese
 - Working capture (PONG, single mode): `swarm_runs/probe_excluded/freebuff_v2.raw.txt` (151 KB).
 - Failed capture (long brief, single mode pre-fix): `swarm_runs/probe_excluded/freebuff_brief.json.raw.txt` (167 B banner-only).
 - Reproducer prompts: `tools/swarm/_freebuff_test_ladder.py --run {1..4}`.
+
+## Known failure modes
+
+### KFM-1: claude CLI rc=1 "command line is too long" on Windows (FIXED 2026-05-03)
+
+- **Symptom**: `call_claude` returns 0 bytes in <1 s with rc=1; stderr contains `"The command line is too long."`.
+- **Cause**: `claude.cmd` (npm shim) routes through `cmd.exe` whose line-length cap is ~8191 chars. With `-p <prompt>` plus `--allowedTools` / `--disallowedTools` flag lists, prompts > ~6 KB blow the cap.
+- **Fix**: `worker_runner.py::call_claude` switches to stdin pipe when `prompt_bytes > 6000`. ≤ 30 LOC change.
+- **Reference**: `swarm_runs/_kilo_debug/SELF_REVIEW_DEBUG.md` (full repro + verification).
+- **Hit by**: red-team auto-invoke against `swarm_runs/self_review_20260503T163857Z/_redteam_prompt.md` (12,127 B) at 16:42 UTC; produced 0-byte output and `fabrication_risk:HIGH` fallback envelope.
+
+### KFM-2: kilo CLI rc=0 + 0 bytes (transient backend hiccup)
+
+- **Symptom**: `call_opencode_or_kilo` returns rc=0 with empty stdout after 100-300 s. Same prompt succeeds on retry.
+- **Cause**: Unknown — kilo backend appears to drop the response stream silently. Not a quota / auth / content-refusal issue (verified by retry-success).
+- **Mitigation**: `worker_runner` already flags `low_signal=true` when output < 50 B. Operator must re-dispatch.
+- **TODO** (low priority, ≤ 5 LOC): add a single rc=0+empty retry to `call_opencode_or_kilo` mirroring the `call_api_consultant` retry loop. Not implemented because kilo PONG legitimately returns 5 bytes — distinguishing transient-fail from terse-success requires more nuance than a simple length gate.
+- **Reference**: `_calls.jsonl:67` (2026-05-03T16:42:53Z); reproducer in `swarm_runs/_kilo_debug/SELF_REVIEW_DEBUG.md`.

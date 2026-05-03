@@ -58,6 +58,46 @@ def _now() -> str:
     return datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ")
 
 
+def _load_persona(name: str | None) -> str:
+    """Resolve `name` to a persona body and strip YAML frontmatter.
+
+    Resolution candidates (cross-platform via `pathlib.Path`):
+      1. `tools/swarm/agent_personas/<name>.md`
+      2. `tools/swarm/agent_personas/<name>_specialist.md`
+      3. `<name>` treated as an absolute or relative path.
+
+    Returns the trimmed body (frontmatter stripped). Raises FileNotFoundError
+    if no candidate resolves — so a typo in `--persona` fails loudly rather
+    than silently dropping the persona contract.
+    """
+    if not name:
+        return ""
+    base = Path(__file__).resolve().parent / "agent_personas"
+    # Personas advertise hyphenated names in YAML frontmatter (`name: crypto-specialist`)
+    # but ship as underscored files (`crypto_specialist.md`). Try both.
+    norm = name.replace("-", "_")
+    candidates = [
+        base / f"{name}.md",
+        base / f"{name}_specialist.md",
+        base / f"{norm}.md",
+        base / f"{norm}_specialist.md",
+        Path(name),  # absolute or relative fallback
+    ]
+    for p in candidates:
+        try:
+            if p.exists():
+                text = p.read_text(encoding="utf-8")
+                # Strip YAML frontmatter (3-dash delimiter only).
+                if text.startswith("---"):
+                    end = text.find("\n---", 3)
+                    if end >= 0:
+                        text = text[end + 4:]
+                return text.strip()
+        except OSError:
+            continue
+    raise FileNotFoundError(f"persona not found: {name}")
+
+
 def _read_prompt(args: argparse.Namespace) -> str:
     base = Path(args.prompt_file).read_text(encoding="utf-8")
     if args.pr is not None:
@@ -67,6 +107,14 @@ def _read_prompt(args: argparse.Namespace) -> str:
         base = (
             "Prior conversation context (read carefully, do NOT re-do work "
             "already covered):\n---\n" + ctx + "\n---\n\nNew task:\n" + base
+        )
+    persona_text = _load_persona(getattr(args, "persona", None))
+    if persona_text:
+        base = (
+            "## You are operating under this persona contract\n"
+            + persona_text
+            + "\n\n## Task\n"
+            + base
         )
     return base
 
@@ -257,10 +305,37 @@ def _resolve_cli(name: str) -> list[str]:
     return fallback
 
 
-def call_claude(prompt: str, args: argparse.Namespace) -> tuple[str, str]:
+def _cli_meta(rc: int) -> dict:
+    """Build a minimal imp-B meta dict for CLI engines. CLI engines don't
+    expose model fingerprints or token usage reliably; transport_status is
+    derived from subprocess rc."""
+    if rc == 0:
+        status = "ok"
+    elif rc == 4:
+        status = "timeout"
+    else:
+        status = f"rc={rc}"
+    return {
+        "model_fingerprint": "",
+        "tokens_in": 0,
+        "tokens_out": 0,
+        "transport_status": status,
+    }
+
+
+def call_claude(prompt: str, args: argparse.Namespace) -> tuple[str, str, dict]:
     base = _resolve_cli("claude")
-    cmd = base + [
-        "-p", prompt,
+    # Windows cmd.exe caps total command line at ~8191 chars when going
+    # through a .cmd shim (npm-installed claude). For long prompts we MUST
+    # pipe via stdin or the shim fails instantly with "The command line is
+    # too long." (rc=1, 0 bytes out). 6000 chars leaves headroom for the
+    # allowedTools / disallowedTools flag list.
+    prompt_bytes = len(prompt.encode("utf-8", errors="replace"))
+    use_stdin = prompt_bytes > 6000
+    cmd = base + ["-p"]
+    if not use_stdin:
+        cmd += [prompt]
+    cmd += [
         "--model", args.model or "sonnet",
         "--output-format", "json",
         "--max-turns", "12",
@@ -272,17 +347,18 @@ def call_claude(prompt: str, args: argparse.Namespace) -> tuple[str, str]:
         cmd += ["--resume", args.resume]
     cmd += ["--allowedTools", *READ_ONLY_ALLOWED,
             "--disallowedTools", *READ_ONLY_DISALLOWED]
-    rc, out, err = _run(cmd, timeout=900)
+    rc, out, err = _run(cmd, stdin_data=prompt if use_stdin else None, timeout=900)
     if rc != 0:
         sys.stderr.write(f"[claude rc={rc}] {err[-500:]}\n")
     sid = ""
+    text = out
     try:
         env = json.loads(out)
         sid = env.get("session_id") or env.get("session", "")
         text = env.get("result") or env.get("text") or out
     except json.JSONDecodeError:
         text = out
-    return text, sid
+    return text, sid, _cli_meta(rc)
 
 
 _GEMINI_JSON_PREFIX = (
@@ -296,7 +372,7 @@ _GEMINI_JSON_PREFIX = (
 )
 
 
-def call_gemini(prompt: str, args: argparse.Namespace) -> tuple[str, str]:
+def call_gemini(prompt: str, args: argparse.Namespace) -> tuple[str, str, dict]:
     """Drive Gemini CLI. Wrap prompt in JSON-only framing because Gemini
     ignores in-prompt JSON contracts when --output-format is unset.
     """
@@ -308,10 +384,10 @@ def call_gemini(prompt: str, args: argparse.Namespace) -> tuple[str, str]:
     rc, out, err = _run(cmd, timeout=900)
     if rc != 0:
         sys.stderr.write(f"[gemini rc={rc}] {err[-500:]}\n")
-    return out, ""
+    return out, "", _cli_meta(rc)
 
 
-def call_opencode_or_kilo(engine: str, prompt: str, args: argparse.Namespace) -> tuple[str, str]:
+def call_opencode_or_kilo(engine: str, prompt: str, args: argparse.Namespace) -> tuple[str, str, dict]:
     """Pipe prompt via stdin if possible; positional fallback. Windows arg
     quoting drops content past first newline on long prompts, so we feed
     via stdin and pass an empty-string trigger arg."""
@@ -323,19 +399,25 @@ def call_opencode_or_kilo(engine: str, prompt: str, args: argparse.Namespace) ->
     rc, out, err = _run(cmd, stdin_data=prompt, timeout=900)
     if rc != 0:
         sys.stderr.write(f"[{engine} rc={rc}] {err[-500:]}\n")
-    return out, ""
+    meta = _cli_meta(rc)
+    # If subprocess returned 0 but produced no output (the kilo silent-failure
+    # symptom from self-review run), record it as "closed-by-peer" so the
+    # audit trail distinguishes it from genuine `ok` rc=0 calls.
+    if rc == 0 and not out:
+        meta["transport_status"] = "closed-by-peer"
+    return out, "", meta
 
 
-def call_copilot(prompt: str, args: argparse.Namespace) -> tuple[str, str]:
+def call_copilot(prompt: str, args: argparse.Namespace) -> tuple[str, str, dict]:
     base = _resolve_cli("copilot")
     cmd = base + ["-p", prompt]
     rc, out, err = _run(cmd, timeout=900)
     if rc != 0:
         sys.stderr.write(f"[copilot rc={rc}] {err[-500:]}\n")
-    return out, ""
+    return out, "", _cli_meta(rc)
 
 
-def call_pty_engine(engine: str, prompt: str, args: argparse.Namespace) -> tuple[str, str]:
+def call_pty_engine(engine: str, prompt: str, args: argparse.Namespace) -> tuple[str, str, dict]:
     """Drive freebuff (or other TUI-only engines) via pty_driver.py.
 
     Auto-selects mode: prompts >800 bytes use --mode fileref (writes the
@@ -351,11 +433,16 @@ def call_pty_engine(engine: str, prompt: str, args: argparse.Namespace) -> tuple
     rc, out, err = _run(cmd, stdin_data=prompt, timeout=420)
     if rc != 0:
         sys.stderr.write(f"[{engine} pty mode={mode} rc={rc}] {err[-500:]}\n")
-    return out, ""
+    return out, "", _cli_meta(rc)
 
 
-def call_api_consultant(engine: str, prompt: str, args: argparse.Namespace) -> tuple[str, str]:
+def call_api_consultant(engine: str, prompt: str, args: argparse.Namespace) -> tuple[str, str, dict]:
     """Drive tools/swarm/api_consult.py with stdin prompt + isolated env.
+
+    Returns ``(output, sid, meta)``. The ``meta`` dict carries imp-B audit
+    fields (model_fingerprint, tokens_in, tokens_out, transport_status,
+    retry_count) read from a sidecar file written by ``api_consult.py``
+    via the ``--meta-file`` flag.
 
     Implements a retry loop:
       - retries = `args.retries` (default 1; 0 disables).
@@ -363,8 +450,8 @@ def call_api_consultant(engine: str, prompt: str, args: argparse.Namespace) -> t
       - linear 2s backoff between attempts (0s before attempt 1, 2s before 2,
         4s before 3, ...).
       - intermediate retry attempts are logged to swarm_runs/_calls.jsonl
-        via `log_call(extra={"retry_count": N, "retry_attempt": True})`;
-        the FINAL attempt is logged by the outer CallTimer in main().
+        via `log_call(retry_count=N, ...)`; the FINAL attempt is logged by
+        the outer CallTimer in main().
       - timeout (subprocess.TimeoutExpired) is NOT retried — re-raised so
         the outer handler in main() flags it as rc=4. Schema-validation
         failures happen downstream and are not retried here either.
@@ -386,9 +473,25 @@ def call_api_consultant(engine: str, prompt: str, args: argparse.Namespace) -> t
         yaml_retries if yaml_retries is not None else 1
     )
 
+    # Per-call sidecar meta-file. api_consult writes a JSON dict with imp-B
+    # audit fields; we read it back into the in-process dict the caller
+    # passes to CallTimer.set_meta().
+    meta_path = SWARM_DIR / f"_meta_{os.getpid()}_{engine}.json"
+    meta_path.parent.mkdir(parents=True, exist_ok=True)
+
+    def _read_meta() -> dict:
+        try:
+            if meta_path.exists():
+                d = json.loads(meta_path.read_text(encoding="utf-8"))
+                return d if isinstance(d, dict) else {}
+        except Exception:
+            pass
+        return {}
+
     # Build base command; only append sampling flags when a value is set.
     def _build_cmd() -> list[str]:
-        cmd = [sys.executable, str(API_CONSULT), "--provider", engine, "-"]
+        cmd = [sys.executable, str(API_CONSULT), "--provider", engine,
+               "--meta-file", str(meta_path), "-"]
         if args.model:
             cmd += ["--model", args.model]
         # Sampling precedence: CLI flag > YAML > unset (api_consult applies its
@@ -417,12 +520,19 @@ def call_api_consultant(engine: str, prompt: str, args: argparse.Namespace) -> t
     env = isolated_env(engine)
 
     last_rc, last_out, last_err = 0, "", ""
+    last_meta: dict = {}
     total_attempts = max(1, effective_retries + 1)
     prompt_bytes = len(prompt.encode("utf-8", errors="replace"))
     for attempt in range(total_attempts):
         if attempt > 0:
             # Linear backoff: 2s before attempt 1 (i.e. retry #1), 4s before #2.
             time.sleep(2 * attempt)
+        # Clear stale sidecar so we never inherit a previous attempt's meta.
+        try:
+            if meta_path.exists():
+                meta_path.unlink()
+        except Exception:
+            pass
         attempt_t0 = time.time()
         try:
             rc, out, err = _run(cmd, stdin_data=prompt, timeout=600, env=env)
@@ -431,6 +541,7 @@ def call_api_consultant(engine: str, prompt: str, args: argparse.Namespace) -> t
             # records rc=4 via CallTimer.set_rc(4).
             raise
         last_rc, last_out, last_err = rc, out, err
+        last_meta = _read_meta()
         out_bytes = len(out.encode("utf-8", errors="replace"))
         success = (rc == 0 and out_bytes >= 200)
 
@@ -448,8 +559,13 @@ def call_api_consultant(engine: str, prompt: str, args: argparse.Namespace) -> t
                     error=(err or "")[-300:] if rc != 0 else "",
                     run_dir="", out_file="",
                     model=args.model or "", pr=args.pr,
-                    extra={"retry_count": attempt, "retry_attempt": True,
-                           "retry_total": total_attempts},
+                    retry_count=attempt,
+                    model_fingerprint=last_meta.get("model_fingerprint", ""),
+                    tokens_in=last_meta.get("tokens_in", 0),
+                    tokens_out=last_meta.get("tokens_out", 0),
+                    transport_status=last_meta.get("transport_status", "")
+                    or (f"rc={rc}" if rc != 0 else "ok"),
+                    extra={"retry_attempt": True, "retry_total": total_attempts},
                 )
             except Exception:
                 pass
@@ -457,12 +573,27 @@ def call_api_consultant(engine: str, prompt: str, args: argparse.Namespace) -> t
         if rc != 0:
             sys.stderr.write(f"[{engine} attempt={attempt+1}/{total_attempts} rc={rc}] {err[-500:]}\n")
         if success:
-            return out, ""
+            # Tag retry_count = number of failed prior attempts for outer
+            # CallTimer.
+            last_meta["retry_count"] = attempt
+            try:
+                meta_path.unlink()
+            except Exception:
+                pass
+            return out, "", last_meta
         # Continue to next attempt unless we've exhausted retries.
 
     # All attempts exhausted — return the last attempt's output (caller's
     # downstream JSON-extract / fallback envelope handles bad output).
-    return last_out, ""
+    last_meta = last_meta or {}
+    last_meta.setdefault("transport_status",
+                         f"rc={last_rc}" if last_rc != 0 else "low_signal")
+    last_meta["retry_count"] = total_attempts - 1
+    try:
+        meta_path.unlink()
+    except Exception:
+        pass
+    return last_out, "", last_meta
 
 
 def main() -> int:
@@ -503,6 +634,11 @@ def main() -> int:
                     help="Optional path to the swarm YAML config; per-engine "
                          "`sampling:` and `retries:` are read for this engine "
                          "and applied unless overridden by explicit CLI flags.")
+    ap.add_argument("--persona", default=None,
+                    help="path or persona name from tools/swarm/agent_personas/. "
+                         "When set, the persona body (frontmatter stripped) is "
+                         "prepended to the task prompt as a system-style preamble. "
+                         "Resolution: <name>.md > <name>_specialist.md > path.")
     args = ap.parse_args()
 
     # Apply --from-session BEFORE _read_prompt so resume context becomes part
@@ -561,6 +697,7 @@ def main() -> int:
 
     eng = args.engine
     raw, sid = "", ""
+    call_meta: dict = {}
     with CallTimer(
         engine=eng, model=args.model or "", pr=args.pr,
         run_dir=str(out_path.parent), out_file=str(out_path),
@@ -568,17 +705,17 @@ def main() -> int:
     ) as timer:
         try:
             if eng == "claude":
-                raw, sid = call_claude(prompt, args)
+                raw, sid, call_meta = call_claude(prompt, args)
             elif eng == "gemini":
-                raw, sid = call_gemini(prompt, args)
+                raw, sid, call_meta = call_gemini(prompt, args)
             elif eng in ("opencode", "kilo"):
-                raw, sid = call_opencode_or_kilo(eng, prompt, args)
+                raw, sid, call_meta = call_opencode_or_kilo(eng, prompt, args)
             elif eng == "copilot":
-                raw, sid = call_copilot(prompt, args)
+                raw, sid, call_meta = call_copilot(prompt, args)
             elif eng in PTY_ENGINES:
-                raw, sid = call_pty_engine(eng, prompt, args)
+                raw, sid, call_meta = call_pty_engine(eng, prompt, args)
             elif eng in API_ENGINES:
-                raw, sid = call_api_consultant(eng, prompt, args)
+                raw, sid, call_meta = call_api_consultant(eng, prompt, args)
             else:
                 print(f"unknown engine: {eng}", file=sys.stderr)
                 timer.set_rc(2)
@@ -588,15 +725,20 @@ def main() -> int:
             print(f"[{eng}] timeout", file=sys.stderr)
             timer.set_rc(4)
             timer.set_error("timeout")
+            timer.set_transport_status("timeout")
             return 4
         except Exception as e:
             print(f"[{eng}] exception: {e}", file=sys.stderr)
             timer.set_rc(5)
             timer.set_error(str(e))
+            timer.set_transport_status("error")
             return 5
         # Clean engine-specific wrappers (Copilot tool-call markup, etc.)
         raw = parse_engine_output(eng, raw)
         timer.set_output(raw or "")
+        # Apply imp-B audit-trail fields onto the timer so log_call writes
+        # them at top level of the JSONL row.
+        timer.set_meta(call_meta)
         if not raw or len(raw.strip()) < 50:
             timer.set_error("output suspiciously short or empty")
 
@@ -612,13 +754,32 @@ def main() -> int:
             "strengths": [], "concerns": [],
             "commentary_text": raw[:2000] or "(empty)",
             "fabrication_risk": {"level": "HIGH", "notes": "non-JSON output, schema-invalid"},
-            "_swarm_meta": {"raw_path": str(raw_path), "engine": eng, "ts": _now()},
+            "_swarm_meta": {
+                "raw_path": str(raw_path), "engine": eng, "ts": _now(),
+                # imp-B audit fields — preserved on parse-fail too.
+                "model_fingerprint": call_meta.get("model_fingerprint", ""),
+                "tokens_in": call_meta.get("tokens_in", 0),
+                "tokens_out": call_meta.get("tokens_out", 0),
+                "transport_status": call_meta.get("transport_status", ""),
+                "retry_count": call_meta.get("retry_count", 0),
+            },
         }
     else:
         obj.setdefault("engine", eng)
         if args.pr is not None:
             obj.setdefault("pr", args.pr)
-        obj["_swarm_meta"] = {"raw_path": str(raw_path), "engine": eng, "ts": _now(), "session_id": sid}
+        obj["_swarm_meta"] = {
+            "raw_path": str(raw_path), "engine": eng, "ts": _now(),
+            "session_id": sid,
+            # imp-B audit-trail fields surfaced into the envelope so
+            # swarm_inspect.py can show tokens / model fingerprint without
+            # having to cross-reference _calls.jsonl.
+            "model_fingerprint": call_meta.get("model_fingerprint", ""),
+            "tokens_in": call_meta.get("tokens_in", 0),
+            "tokens_out": call_meta.get("tokens_out", 0),
+            "transport_status": call_meta.get("transport_status", ""),
+            "retry_count": call_meta.get("retry_count", 0),
+        }
 
     out_path.write_text(json.dumps(obj, indent=2), encoding="utf-8")
 

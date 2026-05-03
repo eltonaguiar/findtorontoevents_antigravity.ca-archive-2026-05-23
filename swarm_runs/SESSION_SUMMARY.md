@@ -155,3 +155,17 @@ xai          |   2   |  2 | 100 |    0    |  0  | -
 - **Top 3 improvements (ranked):** (1) wire personas into engine calls [imp-A, M], (2) enrich `_calls.jsonl` audit trail with timing/retry/fingerprint/transport-status [imp-B, S], (3) build `tools/swarm/resolver.py` for confidence-weighted disagreement resolution [imp-C, L].
 - **Methodology bug surfaced:** the METHODOLOGY.md "auditable timestamped reasoning traces" claim is weaker than advertised — only 3/16 deepseek calls today carry a trace; `_calls.jsonl` lacks retry/fingerprint/transport-status. imp-B closes this.
 - **Cross-engine contradiction needing resolution:** voting weight source for the proposed auto-resolver — deepseek wants self-reported confidence, xai wants historical reliability from `_calls.jsonl`. Combine: `weight = self_conf * historical_ok_rate`.
+
+## PR action plan (Run #5 — 2026-05-03T17:04Z)
+
+- **Run dir:** `swarm_runs/pr_review_20260503T170445Z/`
+- **Briefing:** `swarm_runs/_pr_review_brief.md`
+- **Engines:** claude, deepseek, xai (max-parallel=3, --persist-sessions)
+- **PRs targeted:** 724, 723, 676, 661, 660, 644, 615, 608, 597 (9 open)
+- **Status:** **ABORTED** — see `swarm_runs/PR_REVIEW_ABORTED.md`
+- **Cost:** $0.039 of $1.00 cap; killed mid-run after 10/27 jobs.
+- **Engines OK (automated):** swarm_inspect flagged 3/10 (Claude TINY,PARSE_FAILED).
+- **Engines OK (content audit):** **0/10** — all reviews fabricated. DeepSeek + XAI confabulated React/CSS/geolocation reviews for PRs that touch Python/audit_trail or markdown reports; Claude CLI returned only "Ready. Awaiting PR review task." (prompt didn't propagate).
+- **Methodology bug surfaced:** `tools/swarm/prompts/pr_review.md` instructs each worker to run `gh pr view`/`gh pr diff`, but API-only engines (DeepSeek, XAI, Cerebras, Inception, Ollama Cloud) cannot execute shell commands and will hallucinate the diff. Dispatch must capture diff server-side and embed it in the prompt before fan-out. CLI engines (Claude/Gemini/Kilo/OpenCode/Copilot) need the per-PR task to actually reach the agent loop — Claude transport in `worker_runner.py` is silently delivering only the system header in this run.
+- **No commands executed against GitHub.** No PRs merged, closed, commented, or reviewed.
+- **Manual triage candidates (title-only, NOT engine-validated):** PR #724 (FOREX rescue), #660 (P0 gate fixes), #597 (USDCHF/pair-block) — these three touch the goal-1 sub-floor class directly.

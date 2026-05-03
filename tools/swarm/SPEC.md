@@ -183,12 +183,44 @@ One JSON object per line. Append-only; thread-safe via module-level lock in
   "low_signal": false,
   "error": "",
   "run_dir": "swarm_runs/20260503T132558Z",
-  "out_file": "swarm_runs/20260503T132558Z/pr_669.deepseek.json"
+  "out_file": "swarm_runs/20260503T132558Z/pr_669.deepseek.json",
+  "retry_count": 0,
+  "model_fingerprint": "deepseek-chat-v3-0324",
+  "tokens_in": 1612,
+  "tokens_out": 423,
+  "transport_status": "200"
 }
 ```
 
 `ok = (returncode == 0 and output_bytes >= 50)`.
 `low_signal = (output_bytes < 50 or returncode != 0)`.
+
+### Audit-trail completeness fields (imp-B, post-2026-05-03)
+
+Each row now also carries:
+
+- **`retry_count`** — number of retries before this attempt landed (`0` on
+  first try). Surfaces "silent retry success" (original 504 + retry 200 used
+  to look like `ok=true`).
+- **`model_fingerprint`** — the model id echoed by the API (e.g. `data.model`
+  on OpenAI-compat responses; SDK `resp.model` on cerebras). Catches
+  **self-spoofing** — a router silently downgrading to a smaller model than
+  `--model` requested.
+- **`tokens_in`** / **`tokens_out`** — `prompt_tokens` / `completion_tokens`
+  from the API `usage` object. `0` when the engine doesn't expose it (CLI
+  engines, ollama_cloud). Catches **prompt-truncation hallucinations** — the
+  engine claims to have read 6 KB but `tokens_in=200` means the briefing hit
+  a context cap.
+- **`transport_status`** — HTTP status code as a string for API engines
+  (`"200"`, `"504"`); `"ok"`, `"timeout"`, `"closed-by-peer"`, or `"rc=<n>"`
+  for CLI engines. Distinguishes "engine refused" vs "engine answered but
+  transport dropped output" vs "engine timed out" — the kilo silent-failure
+  symptom from the 2026-05-03 self-review run is now classified, not
+  invisible.
+
+Backward compat: rows logged before imp-B omit these fields. Readers
+(`swarm_stats.py`, `swarm_inspect.py`) treat missing keys as `""` / `0` and
+suppress the new columns when no record carries them.
 
 `swarm_stats.py` aggregates by engine and raises flags described in
 [`README.md`](README.md#logging--stats).
@@ -881,3 +913,107 @@ Opt-in by default because **opus is the most expensive engine** in the rate
 table above (~$0.06–$0.10 per swarm even with a small prompt). Closes Subagent
 J audit flag #1 ("verify red-team is auto-invoked") without forcing the cost
 on every run.
+
+### Caveats (post 2026-05-03 self-review debug)
+
+1. **Long-prompt stdin path (FIXED)** — concat'd redteam prompts (engine envelopes + redteam.md) routinely exceed 8 KB. Pre-fix, `call_claude` passed the prompt via `-p <prompt>` which trips the cmd.exe 8191-char limit on Windows (claude.cmd shim → cmd.exe), causing a 0-byte / rc=1 fail at process launch. Fixed in `worker_runner.py::call_claude` by piping via stdin when `prompt_bytes > 6000`. See KFM-1 in `SWARM_DESIGN_NOTES.md` and `swarm_runs/_kilo_debug/SELF_REVIEW_DEBUG.md`.
+
+2. **`--max-turns 12` is tight for redteam** — opus tries to verify each concern with `Bash(gh pr diff)` / `Bash(grep)` / `Read`. With ~5 concerns × 2-3 verification commands each, 12 turns gets exhausted (`error_max_turns`). The output IS valid JSON (claude's `-p --output-format json` envelope) so the worker_runner JSON extractor still saves it; but the *inner* fabrication-summary may be partial. Operator may want to bump `--max-turns 25` for redteam-heavy runs by editing `swarm_run.py:685-688`.
+
+3. **`--json-strict` is a no-op for claude** — `call_claude` ignores the flag entirely (only `call_gemini` honors it via `_GEMINI_JSON_PREFIX`). The outer claude envelope is always JSON regardless, so this doesn't break the redteam fallback path; but the inner `result` field may contain prose / markdown rather than the strict JSON shape declared in `redteam.md`. To enforce, either inject the JSON-only preamble into the prompt before dispatch, OR post-process to parse `envelope.result` and rewrite `redteam.json` with the inner JSON. Not implemented (would exceed the 30-LOC budget for this fix).
+
+4. **`permission_denials` accumulate** — readonly sandbox rejects `Bash(python -c ...)` and similar. Redteam prompt steers claude toward `gh`/`grep`/`git`/`Read` — those are on the allowlist. If a redteam run produces a low-signal envelope, check `_swarm_meta` / raw output for `permission_denials`; consider broadening `READ_ONLY_ALLOWED` for the redteam invocation only.
+
+## Persona injection (`--persona`)
+
+Closes the orphan flagged in `swarm_runs/SWARM_SELF_REVIEW.md` imp-A
+(deepseek + xai both ranked this the highest-leverage swarm improvement).
+Persona files live under [`agent_personas/`](agent_personas/) and were
+authored long before any wire-up; this section documents how they reach
+the engine.
+
+### CLI flags
+
+`worker_runner.py`:
+
+```
+--persona <NAME>
+```
+
+`swarm_run.py`:
+
+```
+--persona <NAME>          # fleet default for all engines
+```
+
+`<NAME>` resolves to a persona body via the following candidates (first hit
+wins, cross-platform via `pathlib.Path`):
+
+1. `tools/swarm/agent_personas/<NAME>.md`
+2. `tools/swarm/agent_personas/<NAME>_specialist.md`
+3. `tools/swarm/agent_personas/<NAME-with-hyphens-replaced-by-underscores>.md`
+4. Same as #3 with the `_specialist` suffix appended.
+5. `<NAME>` treated as an absolute or relative path.
+
+Hyphen↔underscore normalization is necessary because personas advertise
+hyphenated names in their YAML frontmatter (`name: crypto-specialist`)
+but ship as underscored filenames (`crypto_specialist.md`).
+
+A typo raises `FileNotFoundError` and exits non-zero — silent fallthrough
+would defeat the purpose of declaring a persona contract.
+
+### YAML config
+
+```yaml
+persona: ml-validation-specialist     # fleet-wide default
+engines:
+  - name: deepseek
+    persona: regime-specialist        # per-engine override
+  - name: xai                         # inherits ml-validation-specialist
+```
+
+### Resolution precedence
+
+Per-engine YAML `persona:` > top-level YAML `persona:` > `--persona` CLI flag > none.
+
+CLI is the lowest priority because the YAML config is the documented,
+reviewable artifact for a swarm run; the CLI flag is a one-shot override
+useful for quick experiments.
+
+### Prompt shape
+
+When a persona resolves, `worker_runner._read_prompt` prepends:
+
+```
+## You are operating under this persona contract
+<persona body, frontmatter stripped>
+
+## Task
+<original prompt body>
+```
+
+Frontmatter strip is YAML 3-dash delimiter only. The persona body is
+trimmed (`.strip()`); no further redaction.
+
+### Verifying the wire-up
+
+Same prompt + 2 different personas should produce visibly different
+framing:
+
+```
+python tools/swarm/worker_runner.py \
+    --engine deepseek \
+    --prompt-file swarm_runs/_persona_smoke.md \
+    --out-file swarm_runs/_smoke_crypto.json \
+    --persona crypto-specialist
+
+python tools/swarm/worker_runner.py \
+    --engine deepseek \
+    --prompt-file swarm_runs/_persona_smoke.md \
+    --out-file swarm_runs/_smoke_forex.json \
+    --persona forex-specialist
+```
+
+Cost per pair: ~$0.005. The persona-conditioned response should reference
+the kill rules, blocked patterns, or edge sources from the persona body
+that the no-persona baseline does not surface.
