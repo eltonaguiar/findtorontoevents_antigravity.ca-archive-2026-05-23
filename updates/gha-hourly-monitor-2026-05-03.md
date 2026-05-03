@@ -182,3 +182,75 @@ trigger full CI Tests on next push; monitor next hour.
 **Action required:** none on main. Monitor PR #723 (code PR, no CI run observed yet) next hour. PRs #661/#608/#597 authors should fix tests; #615 remains HELD.
 
 ---
+
+## 05:00 UTC
+
+**Verdict:** GREEN
+
+**Main CI Tests (last 5 observable runs):** 5 success, 0 failure, 1 in_progress (PR #733)
+
+> Note: `gh` CLI unavailable; CI status inferred from GitHub MCP check-run API.
+> Main branch HEAD (`6451d116`, 05:21Z) is a Signal Tracker bot commit (`[skip ci]`).
+> Five PRs merged since 04:00 UTC: #729 (JPY filter, scan ✅, 05:08Z), #730 (hold windows +
+> workflow move, scan ✅, 05:08Z), #731 (tests/doc cherry-pick, 05:09Z), #732 (docs state, 05:21Z),
+> #725 (verify PR, scan ✅, 05:21Z). Code PRs #729 and #730 triggered `scan` only (Python CI Tests
+> workflow appears path-gated; `audit_trail/` + `alpha_engine/` changes in #730 did not trigger the
+> full test matrix — consistent with pattern observed at 02:00-04:00 UTC for merged code PRs that
+> lack `tests/` changes). No CI Tests failures observed on main. Verdict unchanged from 04:00 UTC.
+
+**New activity since 04:00 UTC:**
+
+| PR | Branch | test(3.11) | test(3.12) | scan | verdict |
+|----|--------|-----------|-----------|------|---------|
+| #729 (merged 05:08Z, code) | fix/jpy-corruption-filter-divergence | — | — | ✅ 04:51Z | scan-only |
+| #730 (merged 05:08Z, code) | feat/per-class-hold-windows-and-workflow-move | — | — | ✅ 04:58Z | scan-only |
+| #731 (merged 05:09Z, tests/doc) | feat/copilot-tests-doc-cherrypick | — | — | — | no check runs |
+| #732 (merged 05:21Z, docs) | docs/asset-class-rescue-state | — | — | — | no check runs |
+| #725 (merged 05:21Z, verify) | verify/audit-mobile-load-2026-05-03 | — | — | ✅ 04:00Z | scan-only |
+| #728 (open 04:49Z, template) | feat/b18-shadow-probation-template | — | — | ✅ 04:51Z | scan-only |
+| #733 (open 05:20Z, code) | feat/per-class-position-caps-sidecar | 🔄 in_progress | 🔄 in_progress | 🔄 in_progress | **PENDING** |
+
+PR #733 (`feat(per-class-caps): position cap + concurrent limit sidecar`) opened 05:20Z with
+`alpha_engine/per_class_position_caps.py` (152 lines) + 15 tests. CI matrix started 05:20:16Z,
+both `test (3.11)` and `test (3.12)` still in_progress. No failures observed yet; watch next hour.
+
+PR #723 (`feat/b18-shadow-promote-v2-2026-05-03`, code) — opened 03:36Z (~1h45m ago). Still shows
+0 check runs. This is a code PR touching `quality_gates.py`, `dashboard_generator.py`,
+`dashboard_hc_rules.py`, and 13 new tests. Absence of CI trigger is unusual for a code PR this old;
+likely the branch HEAD `2853dd10` was not picked up by the CI workflow trigger. Author should force-push
+or push a trivial commit to re-trigger.
+
+**Chronic workflows:** none
+
+> Per-workflow `gh run list --workflow` unavailable (gh CLI absent). Bot workflows (Signal Tracker,
+> DARWIN ENGINE, Breakout Arena scan, ANTIGRAVITY-CLAUDEOPUS, Picks Bot, low-score-tracker) all
+> commit with `[skip ci]` and do not trigger CI Tests — they are cron data-push bots, not test runners.
+> Cascade-cancel pattern on open PRs #597/#608/#615/#661 remains intra-run fail-fast artifacts (one
+> matrix job fails → GitHub auto-cancels sibling). Chronic-cancellation threshold (latest run
+> cancelled AND ≥4 cancels AND 0 successes AND no success in 48h, within 15-run window) not met.
+
+**Open PRs RED (all pre-existing, no new pushes since 04:00 UTC):**
+
+- **#661** — `Infrastructure v2.0 — Track Calculator, PSR/DSR, Decay Tracker`
+  - test(3.11) ❌ FAILURE, test(3.12) cancelled (07:36–07:39Z, 2026-05-02) — unchanged
+  - Classification: **AUTHOR_FIX** — ImportError in `statistical_rigor.py`; Wire-Up Rule gap; HOLD confirmed
+  - Action: fix ImportError, add `## Wiring Plan` section, re-push
+
+- **#615** — `fix: resolve 5 scanner blockers` (HELD per broadcast #625)
+  - test(3.12) ❌ FAILURE, test(3.11) cancelled (06:13–06:18Z, 2026-05-02) — unchanged, no new push
+  - Classification: **AUTHOR_FIX** — 10 failing tests + risky circuit_breaker.json EMERGENCY→NORMAL reset; do not merge
+  - Action: fix 10 failing tests and address CB reset risk before any merge consideration
+
+- **#608** — `test(tradingagents): B26 — live smoke test gated on TRADINGAGENTS_LIVE_SMOKE=1`
+  - test(3.11) ❌ FAILURE, test(3.12) cancelled (06:13–06:17Z, 2026-05-02) — unchanged, no re-push in ~29h
+  - Classification: **AUTHOR_FIX** — test failure from the 06:13Z batch; no action taken by author in >24h
+  - Action: investigate test(3.11) failure log, push fix or request CI rerun
+
+- **#597** — `P0 fixes + USDCHF investigation: rapid_fire pair-block, pick revalidator`
+  - test(3.11) ❌ FAILURE, test(3.12) cancelled (06:14Z, 2026-05-02) — unchanged, two separate run IDs
+  - Classification: **AUTHOR_FIX** — bundled multi-purpose PR; pick_revalidator sidecar has no Wire-Up yet
+  - Action: isolate failing tests and fix before merging; add Wire-Up plan for `pick_revalidator`
+
+**Action required:** none on main. Watch PR #733 CI Tests (in_progress); if they fail, reclassify next hour. Author of PR #723 should push a trivial commit to re-trigger absent CI. PRs #661/#608/#597 authors should fix tests; #615 remains HELD.
+
+---
