@@ -140,9 +140,24 @@ def call_claude(prompt: str, args: argparse.Namespace) -> tuple[str, str]:
     return text, sid
 
 
+_GEMINI_JSON_PREFIX = (
+    "STRICT MODE: respond with VALID JSON ONLY. "
+    "No prose, no markdown, no code fences, no explanation before or after. "
+    "First character of your response MUST be '{'. "
+    "Last character MUST be '}'. "
+    "If the user task does not specify a JSON shape, default to "
+    "{\"answer\": \"<your answer text>\"}. "
+    "Begin task:\n\n"
+)
+
+
 def call_gemini(prompt: str, args: argparse.Namespace) -> tuple[str, str]:
+    """Drive Gemini CLI. Wrap prompt in JSON-only framing because Gemini
+    ignores in-prompt JSON contracts when --output-format is unset.
+    """
     base = _resolve_cli("gemini")
-    cmd = base + ["-p", prompt, "--approval-mode", "plan"]
+    wrapped = _GEMINI_JSON_PREFIX + prompt if args.json_strict else prompt
+    cmd = base + ["-p", wrapped, "--approval-mode", "plan"]
     if args.model:
         cmd += ["-m", args.model]
     rc, out, err = _run(cmd, timeout=900)
@@ -210,6 +225,8 @@ def main() -> int:
     ap.add_argument("--resume")
     ap.add_argument("--context-md")
     ap.add_argument("--model")
+    ap.add_argument("--json-strict", action="store_true",
+                    help="prepend a JSON-only framing to prompts for engines that ignore in-prompt contracts (gemini)")
     args = ap.parse_args()
 
     prompt = _read_prompt(args)
