@@ -28,6 +28,12 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from swarm_log import CallTimer  # noqa: E402
+from safety import (  # noqa: E402
+    isolated_env,
+    READ_ONLY_ALLOWED,
+    READ_ONLY_DISALLOWED,
+)
+from output_parsers import parse_engine_output  # noqa: E402
 
 REPO = Path(__file__).resolve().parents[2]
 SWARM_DIR = REPO / "swarm_runs"
@@ -84,10 +90,12 @@ def _extract_json_object(s: str) -> dict | None:
     return None
 
 
-def _run(cmd: list[str], stdin_data: str | None = None, timeout: int = 600) -> tuple[int, str, str]:
+def _run(cmd: list[str], stdin_data: str | None = None, timeout: int = 600,
+         env: dict[str, str] | None = None) -> tuple[int, str, str]:
     proc = subprocess.run(
         cmd, input=stdin_data, capture_output=True, text=True,
         encoding="utf-8", errors="replace", timeout=timeout, shell=False,
+        env=env,
     )
     return proc.returncode, proc.stdout, proc.stderr
 
@@ -117,15 +125,8 @@ def call_claude(prompt: str, args: argparse.Namespace) -> tuple[str, str]:
         cmd += ["--session-id", args.session_id]
     if args.resume:
         cmd += ["--resume", args.resume]
-    cmd += [
-        "--allowedTools",
-        "Bash(gh pr view:*)", "Bash(gh pr diff:*)", "Bash(gh pr checks:*)",
-        "Bash(git diff:*)", "Bash(git log:*)", "Bash(grep:*)", "Bash(rg:*)",
-        "Read", "Grep", "Glob",
-        "--disallowedTools",
-        "Edit", "Bash(git push:*)", "Bash(gh pr merge:*)",
-        "Bash(gh pr comment:*)", "Bash(gh pr review:*)", "Bash(gh pr edit:*)",
-    ]
+    cmd += ["--allowedTools", *READ_ONLY_ALLOWED,
+            "--disallowedTools", *READ_ONLY_DISALLOWED]
     rc, out, err = _run(cmd, timeout=900)
     if rc != 0:
         sys.stderr.write(f"[claude rc={rc}] {err[-500:]}\n")
@@ -186,13 +187,14 @@ def call_pty_engine(engine: str, prompt: str, args: argparse.Namespace) -> tuple
 
 
 def call_api_consultant(engine: str, prompt: str, args: argparse.Namespace) -> tuple[str, str]:
-    """Drive tools/swarm/api_consult.py with stdin prompt."""
+    """Drive tools/swarm/api_consult.py with stdin prompt + isolated env."""
     if not API_CONSULT.exists():
         raise FileNotFoundError(f"missing {API_CONSULT}")
     cmd = [sys.executable, str(API_CONSULT), "--provider", engine, "-"]
     if args.model:
         cmd += ["--model", args.model]
-    rc, out, err = _run(cmd, stdin_data=prompt, timeout=600)
+    rc, out, err = _run(cmd, stdin_data=prompt, timeout=600,
+                        env=isolated_env(engine))
     if rc != 0:
         sys.stderr.write(f"[{engine} rc={rc}] {err[-500:]}\n")
     return out, ""
@@ -249,6 +251,8 @@ def main() -> int:
             timer.set_rc(5)
             timer.set_error(str(e))
             return 5
+        # Clean engine-specific wrappers (Copilot tool-call markup, etc.)
+        raw = parse_engine_output(eng, raw)
         timer.set_output(raw or "")
         if not raw or len(raw.strip()) < 50:
             timer.set_error("output suspiciously short or empty")
