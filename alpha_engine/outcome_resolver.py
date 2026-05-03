@@ -663,6 +663,24 @@ def resolve_single_pick(pick: dict, live_price: Optional[float] = None,
 
     See ``reports/action_B_resolver_2026_04_27.md`` for context.
     """
+    # 2026-05-03: Skip resolution for BLACKLISTED_STRATEGIES so they do not
+    # contaminate per-strategy/per-class PF/WR aggregates. Picks remain in
+    # storage but are tagged exit_reason=BLACKLISTED for downstream filtering.
+    # Twin to smart_picks_engine.py:score_pick blacklist gate. Per
+    # reports/HEDGE_FUND_PR_MERGE_AUDIT_2026_05_03.md section 5.
+    try:
+        from alpha_engine.config import BLACKLISTED_STRATEGIES as _BLACKLIST
+    except Exception:
+        _BLACKLIST = []
+    _strat = (pick.get("strategy") or "").strip().lower()
+    if _strat and _strat in {s.lower() for s in _BLACKLIST}:
+        out = dict(pick)
+        out["status"] = "CLOSED"
+        out["exit_reason"] = "BLACKLISTED"
+        out["pnl_pct"] = 0.0
+        out["_blacklist_reason"] = f"strategy={_strat} in BLACKLISTED_STRATEGIES"
+        return out
+
     entry = _safe_float(pick.get("entry_price"))
     exit_p = _safe_float(pick.get("exit_price"))
     direction = _infer_direction(pick)

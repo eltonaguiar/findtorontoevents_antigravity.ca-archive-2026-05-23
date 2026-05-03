@@ -752,6 +752,20 @@ def score_pick(pick, live_price, regime_data, now, fear_greed=0):
     if not _has_source_provenance(pick):
         return {"_filter": "missing_source"}
 
+    # 2026-05-03: Enforce BLACKLISTED_STRATEGIES from alpha_engine.config.
+    # Bug: 3,517 quan_engine_scalp picks bypassed the blacklist 2026-04-03 -> 04-25
+    # (sum PnL -600.3% / 32.7% WR) because the blacklist was only enforced in
+    # copy_trader_bridge.py, not at this pick-intake gate. Per
+    # reports/HEDGE_FUND_PR_MERGE_AUDIT_2026_05_03.md section 5.
+    try:
+        from alpha_engine.config import BLACKLISTED_STRATEGIES as _BLACKLIST
+    except Exception:
+        _BLACKLIST = []
+    _strat_for_blacklist = (pick.get("strategy") or "").strip().lower()
+    if _strat_for_blacklist and _strat_for_blacklist in {s.lower() for s in _BLACKLIST}:
+        log.info(f"Filtered {sym}: blacklisted strategy {_strat_for_blacklist}")
+        return {"_filter": "blacklisted_strategy"}
+
     # Score floor: CSV audit shows score < 20 = 37.1% WR vs 20+ = 97% WR
     if elite > 0 and elite < 20:  # Restored — score < 20 = 37.1% WR
         return {"_filter": "elite_below_20"}
