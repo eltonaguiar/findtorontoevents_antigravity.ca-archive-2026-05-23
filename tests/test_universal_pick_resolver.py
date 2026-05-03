@@ -70,3 +70,15 @@ def test_extract_pick_fields_populates_asset_class() -> None:
     }
     pick = universal_pick_resolver._extract_pick_fields(forex_raw, "stocks_forex_comp")
     assert pick["asset_class"] == "forex"
+
+
+def test_max_hold_hours_per_asset_class() -> None:
+    """CLAUDE_DEBUGGING_GUIDE.MD Step 7: forex/bond need longer windows."""
+    assert universal_pick_resolver._max_hold_hours_for({"asset_class": "CRYPTO"}) == 48
+    assert universal_pick_resolver._max_hold_hours_for({"asset_class": "FOREX"}) == 120
+    assert universal_pick_resolver._max_hold_hours_for({"asset_class": "BOND"}) == 120
+    assert universal_pick_resolver._max_hold_hours_for({"asset_class": "COMMODITY"}) == 96
+    assert universal_pick_resolver._max_hold_hours_for({"asset_class": "ETF"}) == 96
+    # Unknown / empty asset_class falls back to the legacy 48h default
+    assert universal_pick_resolver._max_hold_hours_for({"asset_class": "WEIRD"}) == 48
+    assert universal_pick_resolver._max_hold_hours_for({}) == universal_pick_resolver.MAX_HOLD_HOURS
