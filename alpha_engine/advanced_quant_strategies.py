@@ -146,13 +146,13 @@ def beta_neutral_arbitrage(data, context=None):
             if cb < 0.5 and mom10 > 0.02:
                 entry, tp, sl = _atr_tp_sl(close, high, low, tp_mult=2.5, sl_mult=1.5)
                 conf = min(0.66, 0.55 + (0.5 - cb) * 0.15)
-                signals.append(_make_pick(symbol, "BUY", entry, tp, sl, conf,
+                signals.append(_make_pick(symbol, "LONG", entry, tp, sl, conf,
                     "beta_neutral_arbitrage",
                     f"Low-beta BUY: beta={cb:.2f}, mom10d={mom10:.3f}"))
             elif cb > 1.8 and mom10 < -0.02:
                 entry, tp, sl = _atr_tp_sl_short(close, high, low, tp_mult=2.5, sl_mult=1.5)
                 conf = min(0.66, 0.55 + (cb - 1.8) * 0.1)
-                signals.append(_make_pick(symbol, "SELL", entry, tp, sl, conf,
+                signals.append(_make_pick(symbol, "SHORT", entry, tp, sl, conf,
                     "beta_neutral_arbitrage",
                     f"High-beta SELL: beta={cb:.2f}, mom10d={mom10:.3f}"))
         except Exception as e:
@@ -195,19 +195,19 @@ def volatility_arbitrage(data, context=None):
             if vr < 0.5 and cr < 60:
                 entry, tp, sl = _atr_tp_sl(close, high, low, tp_mult=3.0, sl_mult=1.5)
                 conf = min(0.65, 0.52 + (0.5 - vr) * 0.2)
-                signals.append(_make_pick(symbol, "BUY", entry, tp, sl, conf,
+                signals.append(_make_pick(symbol, "LONG", entry, tp, sl, conf,
                     "volatility_arbitrage",
                     f"Vol compression BUY: vr={vr:.2f}, RV5={rv5[-1]:.1%}, RV30={rv30[-1]:.1%}, RSI={cr:.0f}"))
             elif vr > 2.0 and cr > 70:
                 entry, tp, sl = _atr_tp_sl_short(close, high, low, tp_mult=2.5, sl_mult=1.5)
                 conf = min(0.65, 0.52 + (vr - 2.0) * 0.05)
-                signals.append(_make_pick(symbol, "SELL", entry, tp, sl, conf,
+                signals.append(_make_pick(symbol, "SHORT", entry, tp, sl, conf,
                     "volatility_arbitrage",
                     f"Vol spike SELL: vr={vr:.2f}, RSI={cr:.0f}"))
             elif vr > 2.0 and cr < 30:
                 entry, tp, sl = _atr_tp_sl(close, high, low, tp_mult=3.0, sl_mult=2.0)
                 conf = min(0.62, 0.50 + (vr - 2.0) * 0.04)
-                signals.append(_make_pick(symbol, "BUY", entry, tp, sl, conf,
+                signals.append(_make_pick(symbol, "LONG", entry, tp, sl, conf,
                     "volatility_arbitrage",
                     f"Vol panic BUY: vr={vr:.2f}, RSI={cr:.0f}"))
         except Exception as e:
@@ -272,19 +272,19 @@ def correlation_breakdown(data, context=None):
             if cd > 0.4 and cc < 0.3 and m5 > 0.01:
                 entry, tp, sl = _atr_tp_sl(close, high, low, tp_mult=2.5, sl_mult=1.5)
                 conf = min(0.62, 0.50 + cd * 0.15)
-                signals.append(_make_pick(symbol, "BUY", entry, tp, sl, conf,
+                signals.append(_make_pick(symbol, "LONG", entry, tp, sl, conf,
                     "correlation_breakdown",
                     f"Decorrelation BUY: corr={cc:.2f} (was {avg_c:.2f}), mom5d={m5:.3f}"))
             elif cd > 0.4 and cc < 0.3 and m5 < -0.01:
                 entry, tp, sl = _atr_tp_sl_short(close, high, low, tp_mult=2.5, sl_mult=1.5)
                 conf = min(0.60, 0.48 + cd * 0.12)
-                signals.append(_make_pick(symbol, "SELL", entry, tp, sl, conf,
+                signals.append(_make_pick(symbol, "SHORT", entry, tp, sl, conf,
                     "correlation_breakdown",
                     f"Decorrelation SELL: corr={cc:.2f} (was {avg_c:.2f}), mom5d={m5:.3f}"))
             elif cc > 0.85 and avg_c < 0.5 and m5 < -0.03:
                 entry, tp, sl = _atr_tp_sl(close, high, low, tp_mult=2.0, sl_mult=1.5)
                 conf = min(0.58, 0.48 + (cc - 0.85) * 0.5)
-                signals.append(_make_pick(symbol, "BUY", entry, tp, sl, conf,
+                signals.append(_make_pick(symbol, "LONG", entry, tp, sl, conf,
                     "correlation_breakdown",
                     f"Herding catch-up BUY: corr={cc:.2f} (was {avg_c:.2f}), mom5d={m5:.3f}"))
         except Exception as e:
@@ -366,19 +366,19 @@ def kernel_density_bands(data, context=None):
             if pct < 0.05 and cur < 0:
                 entry, tp, sl = _atr_tp_sl(close, high, low, tp_mult=2.5, sl_mult=1.5)
                 conf = min(0.66, 0.52 + (0.05 - pct) * 3.0)
-                signals.append(_make_pick(symbol, "BUY", entry, tp, sl, conf,
+                signals.append(_make_pick(symbol, "LONG", entry, tp, sl, conf,
                     "kernel_density_bands",
                     f"KDE tail BUY: pctile={pct:.1%}, density_ratio={rd:.2f}"))
             elif pct > 0.95 and cur > 0:
                 entry, tp, sl = _atr_tp_sl_short(close, high, low, tp_mult=2.5, sl_mult=1.5)
                 conf = min(0.66, 0.52 + (pct - 0.95) * 3.0)
-                signals.append(_make_pick(symbol, "SELL", entry, tp, sl, conf,
+                signals.append(_make_pick(symbol, "SHORT", entry, tp, sl, conf,
                     "kernel_density_bands",
                     f"KDE tail SELL: pctile={pct:.1%}, density_ratio={rd:.2f}"))
             elif rd < 0.3 and cur > 0.03 and 0.80 < pct < 0.95:
                 entry, tp, sl = _atr_tp_sl(close, high, low, tp_mult=3.0, sl_mult=2.0)
                 conf = min(0.60, 0.48 + (0.3 - rd) * 0.3)
-                signals.append(_make_pick(symbol, "BUY", entry, tp, sl, conf,
+                signals.append(_make_pick(symbol, "LONG", entry, tp, sl, conf,
                     "kernel_density_bands",
                     f"KDE new-mode BUY: low density ({rd:.2f}), return={cur:.3f}"))
         except Exception as e:
@@ -420,13 +420,13 @@ def poisson_event_trading(data, context=None):
                 if ld == "up":
                     entry, tp, sl = _atr_tp_sl_short(close, high, low, tp_mult=2.0, sl_mult=1.5)
                     conf = min(0.58, 0.48 + se * 0.03)
-                    signals.append(_make_pick(symbol, "SELL", entry, tp, sl, conf,
+                    signals.append(_make_pick(symbol, "SHORT", entry, tp, sl, conf,
                         "poisson_event_trading",
                         f"Event cluster SELL: {int(se)} events/5d (lambda={lam:.1f}), last=UP"))
                 elif ld == "down":
                     entry, tp, sl = _atr_tp_sl(close, high, low, tp_mult=2.5, sl_mult=1.5)
                     conf = min(0.58, 0.48 + se * 0.03)
-                    signals.append(_make_pick(symbol, "BUY", entry, tp, sl, conf,
+                    signals.append(_make_pick(symbol, "LONG", entry, tp, sl, conf,
                         "poisson_event_trading",
                         f"Event cluster BUY: {int(se)} events/5d (lambda={lam:.1f}), last=DOWN"))
             elif np.sum(events[-10:]) == 0 and lam > 0.5:
@@ -434,13 +434,13 @@ def poisson_event_trading(data, context=None):
                 if mm > 0.005:
                     entry, tp, sl = _atr_tp_sl(close, high, low, tp_mult=3.0, sl_mult=1.5)
                     conf = min(0.55, 0.45 + lam * 0.05)
-                    signals.append(_make_pick(symbol, "BUY", entry, tp, sl, conf,
+                    signals.append(_make_pick(symbol, "LONG", entry, tp, sl, conf,
                         "poisson_event_trading",
                         f"Event drought BUY: 0 events/10d (lambda={lam:.1f})"))
                 elif mm < -0.005:
                     entry, tp, sl = _atr_tp_sl_short(close, high, low, tp_mult=3.0, sl_mult=1.5)
                     conf = min(0.55, 0.45 + lam * 0.05)
-                    signals.append(_make_pick(symbol, "SELL", entry, tp, sl, conf,
+                    signals.append(_make_pick(symbol, "SHORT", entry, tp, sl, conf,
                         "poisson_event_trading",
                         f"Event drought SELL: 0 events/10d (lambda={lam:.1f})"))
         except Exception as e:

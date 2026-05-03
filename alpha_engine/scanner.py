@@ -715,6 +715,9 @@ GENERATOR_HARD_KILL: set = {
     "binance_smart_money",      # 45.8% WR, 44% copy volume picking illiquid alts, -0.21% PnL
     "winner_pattern_precursor", # 17.7% WR on 96 trades, -91.9% PnL (added 2026-03-26)
     "quan_engine_scalp",          # 0% WR, -794% total PnL zombie — killed 2026-04-22
+    "non_crypto_consensus",       # 0% WR in Forex/Commodity audit 2026-05-03
+    "cftc_cot_commercial_signal", # Negative edge on blacklisted symbols (CT=F, CL=F)
+    "hl_funding_fade",            # Consistently wrong on funding rate reversals
 }
 
 VERSION = "2.0"
@@ -1940,9 +1943,9 @@ def run_strategies(data: dict[str, pd.DataFrame], context: dict,
     def _normalize_signal_type(signal: dict) -> str:
         raw = str(signal.get("signal_type", signal.get("direction", ""))).upper()
         if raw in ("BUY", "LONG"):
-            return "BUY"
+            return "LONG"
         if raw in ("SELL", "SHORT"):
-            return "SELL"
+            return "SHORT"
         return ""
 
     if strategy_filter in ("all", "crypto"):

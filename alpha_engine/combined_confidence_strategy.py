@@ -296,7 +296,7 @@ def generate_combined_confidence_picks() -> list[dict]:
         if entry_price > 0 and abs(entry_price - sl) > 0:
             rr = abs(tp - entry_price) / abs(entry_price - sl)
 
-        signal_type = "BUY" if direction == "LONG" else "SELL"
+        signal_type = "LONG" if direction == "LONG" else "SHORT"
 
         result = {
             "id": f"cc_{symbol}_{direction[0]}_{now.strftime('%Y%m%d%H%M')}",

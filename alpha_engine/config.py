@@ -168,6 +168,8 @@ CATEGORY_RISK: dict[str, tuple[float, float, int]] = {
     # 1.875:1 R:R. See updates/2026-04-25-forex-tpsl-review.md.
     "stock":   (-0.06, 0.12, 10),
     "equity":  (-0.03, 0.05, 14),      # 3% SL, 5% TP, 14-day hold (earnings/catalysts need time)
+    "commodity": (-0.03, 0.06, 14),     # 3% SL, 6% TP, 14-day hold (commodity swing trades)
+    "bond":      (-0.005, 0.01, 21),    # 0.5% SL, 1% TP, 21-day hold (lower vol, needs time)
 }
 
 # Fast variant: 50% tighter TP/SL, 50% shorter hold times
@@ -179,6 +181,8 @@ CATEGORY_RISK_FAST: dict[str, tuple[float, float, int]] = {
     "forex":   (-0.008, 0.015, 5),     # 2026-04-25: WIDENED from -0.005/+0.0075 (see CATEGORY_RISK above)
     "stock":   (-0.03, 0.06, 5),
     "equity":  (-0.015, 0.025, 7),     # 1.5% SL, 2.5% TP, 7-day hold
+    "commodity": (-0.015, 0.03, 7),    # 1.5% SL, 3% TP, 7-day hold
+    "bond":      (-0.003, 0.006, 14),  # 0.3% SL, 0.6% TP, 14-day hold
 }
 
 # Fast mode: swap to tighter risk parameters when ALPHA_FAST_MODE=1
