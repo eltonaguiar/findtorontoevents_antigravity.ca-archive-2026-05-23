@@ -1,6 +1,6 @@
 # 🎛️ Optimization Report
 
-**Generated:** 2026-05-03T08:46:20.183581
+**Generated:** 2026-05-03T08:54:52.181303
 
 ## 📊 Overall Accuracy
 - **Total Signals:** 242
@@ -23,7 +23,7 @@
 
 ## 🔧 Recent Tweaks
 
-**2026-05-03T08:46:19**
+**2026-05-03T08:54:51**
 - TIMEFRAME_OPTIMIZATION: BTC-USD
   - Reason: Accuracy 63.2% below target, best at 4h
   - Change: default → 4h
