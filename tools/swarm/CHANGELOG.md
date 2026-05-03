@@ -7,6 +7,46 @@ Changelog](https://keepachangelog.com/en/1.1.0/) + commit SHA prefixes.
 
 Initial swarm shipment. Nine commits; chronological order below.
 
+### Fixed (Kimi-flagged S-effort wins, items 3-6)
+
+Per [`swarm_runs/KIMI_AUDIT_RESPONSE.md`](../../swarm_runs/KIMI_AUDIT_RESPONSE.md)
+action queue items 3-6.
+
+- **Item 3 — `swarm_inspect.py` recurses into per-engine subdir layout.**
+  `inspect_run()` now follows the existing flat-layout walk with a
+  one-level recursion into immediate subdirs that contain `pr_*.json`
+  files (e.g. `pr_review_<TS>/<engine>/pr_724.json`). Engine name is
+  derived from the parent directory unless the filename carries an
+  explicit dot-suffix (in which case the filename wins). Verified
+  against `swarm_runs/new_engine_audit_20260503T175428Z/<engine>/`
+  which now reports `engines=15 healthy=3 suspect=10` instead of zero.
+  Closes Kimi-missed-#2 (HIGH severity).
+- **Item 4 — ZOMBIE threshold uses schema-validity on top of byte count.**
+  New helper `swarm_log._envelope_has_substance(raw)` does an inline
+  JSON poke (no `schema_validate` import to avoid circular dep) and
+  checks for any of `concerns / strengths / commentary_text / answer /
+  summary / q1_per_class` populated above the substance threshold.
+  `CallTimer.set_output()` now stashes up to 8 KB of the raw response
+  on `_raw`; `__exit__` runs the substance check when the response
+  cleared the >=50-byte gate but failed substance, marks `low_signal`
+  True, and appends `empty_envelope` to `error` (without clobbering a
+  pre-existing transport error). Closes Kimi-missed-#3 (MEDIUM).
+- **Item 5 — `_pr_capture._ascii_safe` preserves emoji.** The original
+  strip-all-non-BMP logic existed to dodge a cp1252 encoding crash
+  downstream; that root cause is now fixed at the env layer
+  (`worker_runner.call_api_consultant` injects `PYTHONIOENCODING=utf-8`
+  + `PYTHONUTF8=1`). The sanitiser now drops only C0 control chars
+  (minus `\t \n \r`) and lone surrogates. Emoji urgency markers
+  (🟢/🔴/🚀/etc.) reach the engine intact, restoring PR-severity
+  signal in inline-diff prompts. Closes Kimi-missed-#5 (MEDIUM).
+- **Item 6 — `_calls.jsonl` rows now carry `"v": "1"` as the first
+  field.** New `SCHEMA_VERSION` constant in `swarm_log.py`. Future
+  field add/rename/remove bumps to v2/v3/etc.; missing `v` = pre-imp-B
+  legacy row. Reader contract + bump rules documented in
+  [`SPEC.md`](SPEC.md) §"Logging schema versioning". `swarm_stats.py`
+  is already missing-key-safe so legacy + v=1 rows interleave cleanly.
+  Closes architectural-undo-#3.
+
 ### Added (post-shipment)
 
 - Added: OpenAI `codex` CLI integration (`@openai/codex` v0.128.0+) as 9th
