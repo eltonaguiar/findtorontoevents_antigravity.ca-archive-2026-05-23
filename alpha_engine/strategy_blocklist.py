@@ -210,17 +210,27 @@ _PAPER_ONLY_STRATEGIES = frozenset({
     # 2026-04-19: PR #256 (copilot/add-integration-strategies) — 20 new
     # strategies across alpha_engine/{bond,etf,forex,futures}_strategies.py,
     # no v1.1 gate validation. Paper-flag per Cloud Agent's named list.
-    "bond_credit_spread", "bond_inflation_breakeven", "bond_high_yield_rotation",
-    "bond_term_premium", "bond_curve_steepener", "bond_vol_regime_mr",
+    # 2026-05-03: UNBLOCKED — bond strategies with FRED data integration.
+    # Phase 3 remediation. These use bond_data_fred.py for macro signals.
+    # Paper-trade first, graduate to live after 2 weeks of positive PF.
+    # "bond_credit_spread", "bond_inflation_breakeven", "bond_high_yield_rotation",
+    # "bond_term_premium", "bond_curve_steepener", "bond_vol_regime_mr",
     "silver_gold_ratio_breakout",
     "futures_rsi_divergence", "futures_overnight_gap", "futures_dollar_trend",
     "futures_equity_seasonality", "futures_macd_momentum", "futures_metals_momentum",
     "etf_volatility_target", "etf_small_cap_premium", "etf_gold_miners_ratio",
     "etf_equal_weight_rotation", "etf_emerging_market_momentum",
-    "stochastic_mean_reversion_forex", "forex_stochastic_mr",
-    "usd_index_trend_forex", "forex_usd_trend",
+    # 2026-05-03: UNBLOCKED — forex strategies with session-aware features.
+    # Phase 3 remediation. kimi_signal_tracking was the real poison (still blocked).
+    # These use RSI/stochastic/USD-index signals — fundamentally different from kimi.
+    # "stochastic_mean_reversion_forex", "forex_stochastic_mr",
+    # "usd_index_trend_forex", "forex_usd_trend",
     # 2026-04-19: PR #265 — commodity range-position reversion, no S2/S3/S4
     "commodity_range_position_reversion",
+    # 2026-05-03: BANNED — cta_commodity_momentum_term PF 0.02, 58% flat exits.
+    # Proven toxic per FOOLPROOF_ACTION_PLAN.docx and ROOT_CAUSE_ANALYSIS.
+    # Replace with triple-screen (momentum + term structure + volatility).
+    "cta_commodity_momentum_term",
     # 2026-04-19: PR #262 — 10 baby strategies, backtest-only evidence
     "mfi_extreme_reversion", "cmo_extreme_reversion",
     "keltner_fresh_break_reversion", "aroon_oscillator_reversal",
