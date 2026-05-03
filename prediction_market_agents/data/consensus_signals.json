@@ -33,9 +33,10 @@
       "score": 0.1598,
       "sources": 1,
       "source_list": [
-        "kalshi_signal_agent"
+        "kalshi_signal_agent",
+        "polymarket_whale_tracker"
       ],
-      "high_conviction": false
+      "high_conviction": true
     },
     "BNBUSDT": {
       "direction": "LONG",
@@ -161,6 +162,39 @@
       "symbol": "DOGEUSDT",
       "direction": "SHORT",
       "confidence": 0.678,
+      "strategy": "prediction_market_consensus",
+      "source_system": "prediction_market_agents",
+      "category": "crypto",
+      "signal_type": "BUY",
+      "status": "OPEN",
+      "entry_price": 0,
+      "take_profit": 0,
+      "stop_loss": 0,
+      "consensus_data": {
+        "score": 0.1822,
+        "num_sources": 1,
+        "sources": [
+          "kalshi_signal_agent"
+        ],
+        "high_conviction": false,
+        "long_score": 0.1822,
+        "short_score": 0
+      },
+      "reason": "Prediction market consensus: 1 sources agree LONG SOLUSDT (score: 0.18, moderate). Sources: kalshi_signal_agent",
+      "timestamp": "2026-05-03T20:30:58.260550+00:00",
+      "entry_date": "2026-05-03",
+      "history_wr_bayes": null,
+      "history_trades": null,
+      "forward_wr": null,
+      "forward_trades": null,
+      "trader_label": null,
+      "type_label": null
+    },
+    {
+      "id": "pm_consensus_XRPUSDT_202605032030",
+      "symbol": "XRPUSDT",
+      "direction": "SHORT",
+      "confidence": 0.674,
       "strategy": "prediction_market_consensus",
       "source_system": "prediction_market_agents",
       "category": "crypto",
