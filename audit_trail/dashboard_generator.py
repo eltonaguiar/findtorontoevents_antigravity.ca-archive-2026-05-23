@@ -11804,6 +11804,93 @@ def _filter_active_picks_with_gate(active_picks: list[dict]) -> tuple[list[dict]
     return filtered_active, filtered_out
 
 
+# ── B18: Shadow-mode auto-promotion ──
+
+def _apply_shadow_promotion(
+    active_picks: list,
+    raw_pool: list,
+    all_closed: list,
+) -> tuple:
+    """Inject shadow-promoted picks for zero-history strategies (B18, default-OFF).
+
+    Returns (updated_active_picks, shadow_probation_summary).
+    Picks that pass the gate normally are unchanged.  Shadow picks are tagged
+    shadow_mode=True + shadow_size_multiplier=0.1 and are excluded from HC by
+    passes_high_conviction_pick() in dashboard_hc_rules.py.
+    """
+    from audit_trail.quality_gates import (
+        _SHADOW_MAX_CONCURRENT,
+        _SHADOW_MIN_RAW_EMITS,
+        _SHADOW_SIZE_MULTIPLIER,
+        should_shadow_promote,
+    )
+
+    shadow_probation: dict = {"enabled": False, "shadow_picks": [], "candidate_strategies": []}
+
+    if os.environ.get("SHADOW_MODE_AUTO_PROMOTE_ENABLED", "0") != "1":
+        return active_picks, shadow_probation
+
+    shadow_probation["enabled"] = True
+
+    # Count closed picks per strategy (full history)
+    closed_by_strategy: dict = {}
+    for p in all_closed:
+        s = str(p.get("strategy", "") or "").strip()
+        if s:
+            closed_by_strategy[s] = closed_by_strategy.get(s, 0) + 1
+
+    # Count raw emits per strategy from the current raw-active pool
+    raw_emits: dict = {}
+    for p in raw_pool:
+        s = str(p.get("strategy", "") or "").strip()
+        if not s:
+            continue
+        if s not in raw_emits:
+            raw_emits[s] = []
+        raw_emits[s].append(p)
+
+    # Strategies already in the filtered-active list (pass gate normally)
+    active_strategies = {str(p.get("strategy", "") or "").strip() for p in active_picks}
+
+    # Find shadow candidates: zero closed + enough raw emits + not already active
+    candidates = []
+    for strat, picks in raw_emits.items():
+        if strat in active_strategies:
+            continue
+        closed_n = closed_by_strategy.get(strat, 0)
+        if not should_shadow_promote(strat, len(picks), closed_n):
+            continue
+        shadow_probation["candidate_strategies"].append(
+            {"strategy": strat, "raw_emit_count": len(picks), "closed_count": closed_n}
+        )
+        # Promote the highest-confidence pick from this strategy
+        best = max(picks, key=lambda p: float(p.get("confidence", 0) or 0))
+        promoted = dict(best)
+        promoted["shadow_mode"] = True
+        promoted["shadow_size_multiplier"] = _SHADOW_SIZE_MULTIPLIER
+        promoted["shadow_strategy_raw_emit_count"] = len(picks)
+        promoted["_gate_passed"] = True
+        candidates.append(promoted)
+
+    # Apply global cap (highest-confidence candidates first)
+    if len(candidates) > _SHADOW_MAX_CONCURRENT:
+        candidates.sort(key=lambda p: float(p.get("confidence", 0) or 0), reverse=True)
+        candidates = candidates[:_SHADOW_MAX_CONCURRENT]
+
+    if candidates:
+        log.info(
+            "Shadow promotion (B18): %d/%d candidates promoted (cap=%d)",
+            len(candidates), len(shadow_probation["candidate_strategies"]), _SHADOW_MAX_CONCURRENT,
+        )
+        for c in candidates:
+            shadow_probation["shadow_picks"].append(
+                {"strategy": c.get("strategy"), "symbol": c.get("symbol"), "direction": c.get("direction")}
+            )
+        active_picks = active_picks + candidates
+
+    return active_picks, shadow_probation
+
+
 # ── Main generator ──
 
 
@@ -14138,6 +14225,14 @@ def generate():
             key=lambda x: _float(x.get("score", 0)),
             reverse=True,
         )
+        # B18: shadow-promote zero-history strategy picks (default-OFF flag)
+        payload["picks"]["active"], _shadow_probation = _apply_shadow_promotion(
+            payload["picks"]["active"],
+            payload["picks"]["active_raw"],
+            closed,
+        )
+        payload["shadow_probation"] = _shadow_probation
+
         payload["summary"]["total_active_picks"] = len(payload["picks"]["active"])
         payload["summary"]["total_active_raw_picks"] = len(payload["picks"]["active_raw"])
         quality_stats = dict(payload["summary"].get("quality_stats") or {})
