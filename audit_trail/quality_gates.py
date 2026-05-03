@@ -231,8 +231,8 @@ SMART_PICKS_MIN_SCORE_EQUITY = (
 # - Proven strategies (forex_rsi2_mean_reversion, myfxbook_retail_contrarian) score 30-45
 #   but must now pass additional quality gates beyond score
 # - The FwdWR≥50 gate (added in PR #191) provides the real quality filtering for forex
-SMART_PICKS_MIN_SCORE_FOREX = 55
-SMART_PICKS_MIN_SCORE_COMMODITY = 60  # RAISED 40->60 (2026-04-21): Hedge fund commodity standards
+SMART_PICKS_MIN_SCORE_FOREX = 40  # LOWERED 55->40 (2026-05-03): Phase 1 remediation — proven strategies score 30-45, floor was unreachable without crypto boosters
+SMART_PICKS_MIN_SCORE_COMMODITY = 40  # LOWERED 60->40 (2026-05-03): Phase 1 remediation — achievable range 30-55, floor=60 was silent zero
 # Antigravity P2 diagnosis. Floor=60 was unreachable: commodity strategies
 # can't accumulate score booster enrichment (score_booster has crypto-only
 # guards in MTF + ensemble gates), so achievable score range is ~30-55.
@@ -241,16 +241,16 @@ SMART_PICKS_MIN_SCORE_COMMODITY = 60  # RAISED 40->60 (2026-04-21): Hedge fund c
 # BLOCKED_ASSET_STRATEGY_PAIRS, _is_valid_resolved_pick (commit 19b8eda365),
 # and hc_filter per-class WR/score floors at 40 (commit 8e97a8500d).
 SMART_PICKS_MIN_SCORE_BOND = (
-    60  # RAISED 40->60 (2026-04-21): Hedge fund bond standards
+    35  # LOWERED 60->35 (2026-05-03): Phase 1 remediation — lower vol = lower natural scores, WR floor already 0.35
 )
-SMART_PICKS_MIN_SCORE_FUTURES = 65  # RAISED 40->65 (2026-04-21): Hedge fund futures elite
+SMART_PICKS_MIN_SCORE_FUTURES = 45  # LOWERED 65->45 (2026-05-03): Phase 1 remediation — slightly above commodity for thinner market
 # Same reason as COMMODITY above. n=17 closed futures (was 5 in original
 # comment) but per-strategy WR shows futures_momentum is the winner getting
 # drowned by killed strategies (now blocked in commit 19b8eda365). With the
 # winner filter open + strategy_filter="all" + downstream defenses,
 # floor=40 lets futures_momentum candidates survive the smart picks gate.
 SMART_PICKS_MIN_SCORE_ETF = (
-    60  # RAISED 40->60 (2026-04-21): Hedge fund ETF standards
+    40  # LOWERED 60->40 (2026-05-03): Phase 1 remediation — academic strategies need room, match original floor
 )
 SMART_PICKS_MIN_CONFIDENCE = 0.60  # Sweet spot: 0.60-0.70 = 61% WR per decile test
 # ML score gate is currently DISABLED — ml_score is not reliably populated upstream,
@@ -971,9 +971,9 @@ def active_non_crypto_forward_wr_floor(asset_class: str) -> float:
         "EQUITY": 0.40,
         "ETF": 0.40,
         "BOND": 0.35,
-        "COMMODITY": ACTIVE_NON_CRYPTO_MIN_FORWARD_WR,
-        "FOREX": ACTIVE_NON_CRYPTO_MIN_FORWARD_WR,
-        "FUTURES": ACTIVE_NON_CRYPTO_MIN_FORWARD_WR,
+        "COMMODITY": 0.35,  # LOWERED 0.45->0.35 (2026-05-03): Cyclical, COT-lagged, lower vol
+        "FOREX": 0.38,  # LOWERED 0.45->0.38 (2026-05-03): Mean-reversion friendly, lower vol than crypto
+        "FUTURES": 0.35,  # LOWERED 0.45->0.35 (2026-05-03): Thinner market, same as commodity
     }
     return _floors.get(ac, ACTIVE_NON_CRYPTO_MIN_FORWARD_WR)
 
