@@ -1,71 +1,95 @@
 {
-  "checked_at": "2026-05-02T06:09:33.978216+00:00",
+  "checked_at": "2026-05-03T05:19:34.870000+00:00",
   "edge_picks_found": [],
-  "active_picks_scanned": 18,
-  "blocked_reasons": {
-    "confidence_danger_zone": [
-      "BTCUSDT (conf=0.95)",
-      "BNBUSDT (conf=0.949)",
-      "EURGBP=X (conf=0.85)"
-    ],
-    "blocked_source_battleground": [
-      "ETHUSDT"
-    ],
-    "no_fear_greed_on_tier_a_symbols": "BNBUSDT active but source=pm_kalshi_signals, not fear_greed strategy",
-    "no_claude_gainer_st_picks": true,
-    "no_dna_winner_short_picks": true
+  "picks_screened": {
+    "total_active": 22,
+    "tier_a_matches": 0,
+    "tier_b_matches": 0,
+    "exclusions_noted": [
+      {
+        "symbol": "AVAXUSDT",
+        "reason": "alpha_engine LONG (37% WR excluded)"
+      },
+      {
+        "symbol": "EURGBP=X",
+        "reason": "alpha_engine LONG (37% WR excluded)"
+      },
+      {
+        "symbol": "USDCAD=X",
+        "reason": "alpha_engine LONG (37% WR excluded)"
+      },
+      {
+        "symbol": "XRPUSDT",
+        "reason": "battleground source (35.7% WR, demoted)"
+      },
+      {
+        "symbol": "ETHUSDT",
+        "reason": "battleground source (35.7% WR, demoted)"
+      },
+      {
+        "symbol": "BTCUSDT",
+        "reason": "confidence=0.95 >= 0.90 danger zone"
+      },
+      {
+        "symbol": "LUNCUSDT",
+        "reason": "tsmom_strategy (n=1 closed, insufficient sample)"
+      },
+      {
+        "symbol": "ZECUSDT",
+        "reason": "tsmom_strategy (n=1 closed, insufficient sample)"
+      },
+      {
+        "symbol": "ORCAUSDT",
+        "reason": "tsmom_strategy (n=1 closed, insufficient sample)"
+      },
+      {
+        "symbol": "BIOUSDT",
+        "reason": "tsmom_strategy (n=1 closed, insufficient sample)"
+      }
+    ]
   },
   "data_freshness": {
     "okx_picks": {
-      "path": "copy_trader_intel/data/okx_picks.json",
-      "last_modified": "2026-05-02T06:09:15.139762+00:00",
-      "age_hours": 0.01,
+      "last_modified": "2026-05-03T05:19:06+00:00",
+      "age_seconds": 29,
       "stale": false
     },
     "bybit_picks": {
-      "path": "copy_trader_intel/data/bybit_picks.json",
-      "last_modified": "2026-05-02T06:09:15.131762+00:00",
-      "age_hours": 0.01,
+      "last_modified": "2026-05-03T05:19:06+00:00",
+      "age_seconds": 29,
       "stale": false
     },
     "bitget_picks": {
-      "path": "copy_trader_intel/data/bitget_picks.json",
-      "last_modified": "2026-04-25T06:31:32.710635+00:00",
-      "age_hours": 167.63,
+      "last_modified": "2026-05-02T07:06:52+00:00",
+      "age_seconds": 79963,
       "stale": true
     },
     "polymarket_picks": {
-      "path": "copy_trader_intel/data/polymarket_picks.json",
-      "last_modified": "2026-05-02T06:09:15.139762+00:00",
-      "age_hours": 0.01,
+      "last_modified": "2026-05-03T05:19:06+00:00",
+      "age_seconds": 29,
       "stale": false
     },
     "highscore_active_picks": {
-      "path": "copy_trader_intel/data/highscore_active_picks.json",
-      "last_modified": "2026-05-02T06:09:15.131762+00:00",
-      "age_hours": 0.01,
+      "last_modified": "2026-05-03T05:19:06+00:00",
+      "age_seconds": 29,
       "stale": false
     },
     "polymarket_signals": {
-      "path": "alpha_engine/data/polymarket_signals.json",
-      "last_modified": "2026-05-02T06:09:14.703762+00:00",
-      "age_hours": 0.01,
+      "last_modified": "2026-05-03T05:19:05+00:00",
+      "age_seconds": 30,
       "stale": false
     },
     "kalshi_signals": {
-      "path": "alpha_engine/data/kalshi_signals.json",
-      "last_modified": "2026-05-02T06:09:14.695762+00:00",
-      "age_hours": 0.01,
+      "last_modified": "2026-05-03T05:19:05+00:00",
+      "age_seconds": 30,
       "stale": false
     },
     "prediction_market_whales": {
-      "path": "alpha_engine/data/prediction_market_whales.json",
-      "last_modified": "2026-05-02T06:09:14.711762+00:00",
-      "age_hours": 0.01,
+      "last_modified": "2026-05-03T05:19:05+00:00",
+      "age_seconds": 30,
       "stale": false
     }
   },
-  "stale_file_count": 1,
   "recommendation": "WAIT",
-  "notes": "bitget_picks.json is 167h stale (last updated 2026-04-25). All other pipeline files fresh (<1min). No Tier A or Tier B edge picks found in 18 active picks."
+  "recommendation_reason": "No Tier A or Tier B edge picks in active set. bitget_picks stale (22h). All other feeds fresh."
 }

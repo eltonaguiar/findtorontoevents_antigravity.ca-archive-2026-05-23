@@ -351,6 +351,15 @@ jobs:
           # forward-observe real impact for 48h before a proper per-source
           # recalibration. See filter-chain investigation in session notes.
           PHASE1_CONF_GATE_ENABLED: shadow
+          # 2026-05-03: Enable JPY-aware corruption-filter divergence threshold
+          # (10x -> 50x for JPY pairs only). PR #729 shipped this filter behind
+          # opt-in env flag; enabling in prod activates the FOREX rescue path
+          # documented in reports/FOREX_RESCUE_CONSOLIDATED_2026_05_03.md.
+          # Filter location: audit_trail/dashboard_generator.py:4163-4267
+          # Goal: recover ~405/911 JPY-pair FOREX picks currently over-rejected,
+          # projected FOREX PF lift 0.27 -> ~1.15-1.25 (5x).
+          # Rollback: remove this env line; default behavior restores.
+          PNL_PCT_CORRUPT_DIVERGENCE_JPY_RELAX: '1'
         run: |
           python -m alpha_engine.score_booster || echo "Score booster warning (non-fatal)"
           python -m audit_trail.dashboard_generator
@@ -709,6 +718,15 @@ jobs:
               ftp_upload(ftp, "audit_dashboard/index.html", f"/{SITE_ROOT}/audit", "index.html", label)
               ftp_upload(ftp, "audit_dashboard/dashboard_enhancements.js", f"/{SITE_ROOT}/audit", "dashboard_enhancements.js", label)
               ftp_upload(ftp, "audit_dashboard/funds.html", f"/{SITE_ROOT}/audit", "funds.html", label)
+
+              # Apache config: gzip + cache-control. Without mod_deflate the
+              # 17-22 MB dashboard_data.json times out on mobile cellular and
+              # surfaces the misleading "No data loaded" empty state from
+              # template.html:16375.
+              try:
+                  ftp_upload(ftp, "audit_dashboard/.htaccess", f"/{SITE_ROOT}/audit", ".htaccess", label)
+              except Exception as e:
+                  print(f"  [{label}] .htaccess upload failed (non-fatal): {e}")
 
               # Data folder
               ensure_dir(ftp, "data")

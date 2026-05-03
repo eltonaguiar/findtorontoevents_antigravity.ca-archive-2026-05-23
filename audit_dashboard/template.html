@@ -813,17 +813,98 @@ a:hover { text-decoration: underline; }
     <span style="color:#cbd5e1;font-size:0.95em;font-weight:600">Phenomenal performance across <strong style="color:#22c55e">ALL</strong> asset classes &mdash; sustainable, hedge-fund-grade.</span>
   </div>
   <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:6px 14px;font-size:0.82em;line-height:1.5;color:#bae6fd;margin-top:4px">
-    <span><strong style="color:#22c55e">EQUITY</strong> &mdash; Tier 2 franchise (PF 1.385). Scale.</span>
-    <span><strong style="color:#f59e0b">CRYPTO</strong> &mdash; PF 1.140 edge real, MDD 140% lethal. Vol-target.</span>
-    <span><strong style="color:#06b6d4">ETF</strong> &mdash; Tier 3 borderline (n&lt;100). Add sources.</span>
-    <span><strong style="color:#ef4444">FOREX/COMMODITY</strong> &mdash; Resolver bug blocks evaluation.</span>
-    <span><strong style="color:#999">BOND</strong> &mdash; n=17 insufficient.</span>
+    <span><strong style="color:#22c55e">EQUITY</strong> &mdash; T2 candidate (PF 1.41, WR 52.7%, n=421). Scale.</span>
+    <span><strong style="color:#f59e0b">CRYPTO</strong> &mdash; PF 1.25, WR 44.6%, n=8067 (clean). Sub-T2; cut <code>quan_engine</code> drag.</span>
+    <span><strong style="color:#06b6d4">ETF</strong> &mdash; PF 1.24, WR 55.2%, n=87. Borderline T3; n→100.</span>
+    <span><strong style="color:#22c55e">COMMODITY</strong> &mdash; PF 1.78, WR 46.9%, n=750 (post-resolver-v2). Meets T2 PF; lift WR.</span>
+    <span><strong style="color:#ef4444">FOREX</strong> &mdash; PF 0.27, WR 46.4%, n=1169 (post-resolver-v2). Sub-floor; investigate-before-kill.</span>
+    <span><strong style="color:#22c55e">BOND</strong> &mdash; PF 1.72, WR 55.6%, n=18. Meets T2 thresholds; n&lt;100 charter floor.</span>
     <span style="color:#a5b4fc">Roadmap: <a href="/updates/2026-04-28-per-asset-class-performance-summary.md" style="color:#a5b4fc;text-decoration:underline">Top-5 ROI actions</a></span>
   </div>
   <div style="font-size:0.74em;color:#94a3b8;margin-top:6px;border-top:1px solid rgba(148,163,184,0.2);padding-top:6px">
-    <strong>Tier definitions:</strong> T1 PF&gt;2/WR&gt;55/MDD&lt;10 (Renaissance). T2 PF&gt;1.5/WR&gt;50/MDD&lt;20 (Institutional). T3 PF&gt;1.2/WR&gt;48/MDD&lt;30 (Retail-OK). Today no class meets T2 on MDD; EQUITY closest. Block FOREX/COMMODITY verdicts until <code>alpha_engine/outcome_resolver.py</code> resolver-noise is fixed.
+    <strong>Tier definitions:</strong> T1 PF&gt;2/WR&gt;55/MDD&lt;10 (Renaissance). T2 PF&gt;1.5/WR&gt;50/MDD&lt;20 (Institutional). T3 PF&gt;1.2/WR&gt;48/MDD&lt;30 (Retail-OK). Source: <code>asset_class_health</code> in <code>audit_dashboard/data/dashboard_data.json</code> (post-resolver-v2 noise filter, generated 2026-05-03T00:06Z). Resolver fix shipped 2026-04-28; FOREX/COMMODITY numbers above are now genuine, not noise.
   </div>
 </div>
+
+<!-- WALK-FORWARD BY ASSET CLASS — surfaces the by_class block written by
+     alpha_engine/walkforward_validator.walk_forward_by_class() (added in PR #654).
+     Renders one row per asset class with OOS metrics. Color-coded by oos_sharpe.
+     Renders "no data" gracefully if window.DASHBOARD_DATA.walkforward.by_class
+     is missing or empty (e.g., before the first per-class walk-forward run).
+     Source key: walkforward.by_class (top-level payload, NOT gated by kill-list). -->
+<div id="walkforward-by-class-card" style="max-width:1180px;margin:8px auto 12px;padding:14px 20px;background:linear-gradient(135deg,rgba(99,102,241,0.10),rgba(168,85,247,0.06));border:1px solid rgba(139,92,246,0.4);border-radius:12px;color:#e0e7ff">
+  <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:8px">
+    <span style="font-size:1.05em;font-weight:700;color:#a78bfa;letter-spacing:0.4px">&#x1F4CA; Per-asset-class walk-forward (OOS)</span>
+    <span style="color:#cbd5e1;font-size:0.88em">Out-of-sample metrics from <code style="color:#a5b4fc">walk_forward_by_class()</code> &mdash; Sharpe colored: green &gt; 0.5, yellow 0&ndash;0.5, red &lt; 0.</span>
+    <span id="walkforward-by-class-meta" style="margin-left:auto;font-size:0.78em;color:#94a3b8"></span>
+  </div>
+  <div id="walkforward-by-class-body" style="overflow-x:auto">
+    <div style="font-size:0.85em;color:#94a3b8;font-style:italic">Loading&hellip;</div>
+  </div>
+</div>
+<script>
+(function renderWalkforwardByClass(){
+  function pickColor(sharpe){
+    if (sharpe === null || sharpe === undefined || isNaN(sharpe)) return '#94a3b8';
+    if (sharpe > 0.5) return '#22c55e';
+    if (sharpe >= 0)  return '#f59e0b';
+    return '#ef4444';
+  }
+  function fmt(v, digits){
+    if (v === null || v === undefined || isNaN(v)) return '&mdash;';
+    return Number(v).toFixed(digits == null ? 1 : digits);
+  }
+  function render(){
+    var host = document.getElementById('walkforward-by-class-body');
+    var meta = document.getElementById('walkforward-by-class-meta');
+    if (!host) return;
+    var data = (window.DASHBOARD_DATA && window.DASHBOARD_DATA.walkforward) || {};
+    var by_class = (data && data.by_class) || {};
+    var classes = Object.keys(by_class);
+    if (!classes.length){
+      host.innerHTML = '<div style="font-size:0.85em;color:#94a3b8;font-style:italic">No per-asset-class walk-forward data yet. Will populate after the next <code>alpha_engine/walkforward_validator.py</code> run writes a <code>by_class</code> block (PR #654).</div>';
+      if (meta) meta.textContent = '';
+      return;
+    }
+    if (meta && data.generated_at) meta.textContent = 'updated ' + data.generated_at;
+    var rows = classes.sort().map(function(cls){
+      var r = by_class[cls] || {};
+      var sharpe = r.oos_sharpe;
+      var color = pickColor(sharpe);
+      return ''
+        + '<tr>'
+        + '<td style="padding:6px 10px;font-weight:600;color:#e0e7ff">' + cls + '</td>'
+        + '<td style="padding:6px 10px;text-align:right">' + fmt(r.folds, 0) + '</td>'
+        + '<td style="padding:6px 10px;text-align:right">' + fmt(r.oos_wr, 1) + '%</td>'
+        + '<td style="padding:6px 10px;text-align:right;color:' + color + ';font-weight:600">' + fmt(sharpe, 3) + '</td>'
+        + '<td style="padding:6px 10px;text-align:right">' + fmt(r.decay, 1) + '</td>'
+        + '<td style="padding:6px 10px;text-align:right">' + fmt(r.consistency, 1) + '%</td>'
+        + '<td style="padding:6px 10px;text-align:right">' + fmt(r.worst_fold_wr, 1) + '%</td>'
+        + '</tr>';
+    }).join('');
+    host.innerHTML = ''
+      + '<table style="width:100%;border-collapse:collapse;font-size:0.86em">'
+      +   '<thead><tr style="border-bottom:1px solid rgba(148,163,184,0.3);color:#94a3b8;text-align:left">'
+      +     '<th style="padding:6px 10px">Class</th>'
+      +     '<th style="padding:6px 10px;text-align:right">Folds</th>'
+      +     '<th style="padding:6px 10px;text-align:right">OOS WR</th>'
+      +     '<th style="padding:6px 10px;text-align:right">OOS Sharpe</th>'
+      +     '<th style="padding:6px 10px;text-align:right">Decay</th>'
+      +     '<th style="padding:6px 10px;text-align:right">Consistency</th>'
+      +     '<th style="padding:6px 10px;text-align:right">Worst-fold WR</th>'
+      +   '</tr></thead>'
+      +   '<tbody>' + rows + '</tbody>'
+      + '</table>';
+  }
+  if (document.readyState === 'loading'){
+    document.addEventListener('DOMContentLoaded', render);
+  } else {
+    render();
+  }
+  // Re-render once DASHBOARD_DATA arrives if it loads asynchronously.
+  document.addEventListener('dashboard-data-loaded', render);
+})();
+</script>
 
 <!-- TIER-2 PROVEN HERO CARDS — promotes 4 buried high-edge strategies from
      the alphabetical systems[] grid into a featured panel above the fold.
@@ -959,7 +1040,10 @@ a:hover { text-decoration: underline; }
             renderGuideBand();
           }
           // Re-render after external data loads (loadExternalDashboardDataIfFresher).
-          window.addEventListener('dashboard-data-loaded', renderGuideBand);
+          // Bug fix (2026-05-02): listener was on `window` but loadExternalData() dispatches the
+          // event on `document` (lines ~2588 and ~2613). Twin of the PR #670 fix on the
+          // walkforward-by-class card. Use `document` to match the dispatcher.
+          document.addEventListener('dashboard-data-loaded', renderGuideBand);
         })();
       </script>
 
@@ -1093,7 +1177,7 @@ a:hover { text-decoration: underline; }
   <strong style="color:#e2e8f0;font-size:13px">How the feeds stack up:</strong><br>
   <span style="color:#22d3ee">&#x25CF;</span> <strong style="color:#22d3ee">Verified Alpha</strong> &mdash; PROVEN trust tier from vetted source systems. Bimodal: sub-cohort quality varies; check per-strategy stats before sizing.<br>
   <span style="color:#f59e0b">&#x25CF;</span> <strong style="color:#f59e0b">Smart Picks</strong> &mdash; passes the strictest per-asset gates (min score, RR, forward WR, regime alignment). Tightest filter currently live.<br>
-  <span style="color:#22c55e">&#x25CF;</span> <strong style="color:#22c55e">High Conviction</strong> &mdash; small-sample edge-validation tier under reconstruction post-2026-04-20 trust-tier correction.<br>
+  <span style="color:#22c55e">&#x25CF;</span> <strong style="color:#22c55e">High Conviction</strong> &mdash; forward-validated tier: FWD WR &ge;55% (&ge;70% crypto/equity/forex), score &ge; asset floor, &ge;5 forward trades, trust tier clean. Applies hc_filter.js gates + per-asset S/A/B contract.<br>
   <span style="color:#94a3b8">&#x25CF;</span> <strong style="color:#94a3b8">Active Picks</strong> &mdash; all live picks that pass hygiene (dead-symbol guard, blocklist, status checks). Broadest feed.<br>
   <span style="color:#64748b;font-size:11px;display:block;margin-top:4px">Risk-adjusted metrics (Sharpe, max DD, net-of-cost PF, regime decomposition) pending &mdash; no headline point-estimate claims until they land. See <code>docs/REMAINING_ENHANCEMENT_PROPOSALS_V3_2026_04_20.md</code>.</span>
 </div>
@@ -2505,6 +2589,8 @@ async function loadExternalDashboardDataIfFresher() {
     if (!_embedded || !_embedded.generated_at || _ext.generated_at > _embedded.generated_at || _extActive > _embActive) {
       window.DASHBOARD_DATA = _ext;
       D = _ext;
+      // Notify late-mounted renderers (e.g., walkforward by_class card) that data is now available.
+      try { document.dispatchEvent(new Event('dashboard-data-loaded')); } catch(_) {}
         // Rebuild verified edge index with new closed-pick data
         if (typeof buildVerifiedEdgeIndex === "function") {
           try { buildVerifiedEdgeIndex(); } catch(e) { console.warn("[Audit] buildVerifiedEdgeIndex rebuild failed:", e); }
@@ -2528,6 +2614,8 @@ async function loadExternalDashboardDataIfFresher() {
     if (!D.picks.recent_closed) D.picks.recent_closed = [];
     if (!D.summary) D.summary = {};
     if (!D.summary.systems) D.summary.systems = {};
+  // Notify late-mounted renderers (e.g., walkforward by_class card) that data is now available.
+  try { document.dispatchEvent(new Event('dashboard-data-loaded')); } catch(_) {}
   return usedSiteJson;
 }
 
@@ -5495,11 +5583,16 @@ function renderNonCryptoPanel() {
       var unrealizedColor = unrealizedPnl >= 0 ? 'var(--green)' : 'var(--red)';
       var overallColor = overallPnl >= 0 ? 'var(--green)' : 'var(--red)';
 
-      // Compute profit factor
-      var grossWins = catClosed.reduce(function(s,p){ var pnl = getResolvedTradePnl(p); return pnl > 0 ? s + pnl : s; }, 0);
-      var grossLosses = Math.abs(catClosed.reduce(function(s,p){ var pnl = getResolvedTradePnl(p); return pnl < 0 ? s + pnl : s; }, 0));
-      var profitFactor = grossLosses > 0 ? (grossWins / grossLosses) : (grossWins > 0 ? 99.9 : 0);
-      var pfColor = profitFactor >= 1.5 ? 'var(--green)' : profitFactor >= 1.0 ? 'var(--yellow)' : 'var(--red)';
+      // Compute profit factor. Match W/L counter classification (FLAT_PNL_THRESHOLD = 0.01) so
+      // sub-1bp resolver dust doesn't get charged toward grossWins. Bug fix (2026-05-02): Futures
+      // tile rendered PF 99.90 with W/L/F = 0/0/2 because both NKD=F closes were 0.06bp / 0.04bp
+      // resolver dust — they fell below the 1bp threshold for `wins` but above the 0.0 threshold
+      // for `grossWins`, hitting the divide-by-zero sentinel.
+      var grossWins = catClosed.reduce(function(s,p){ var pnl = getResolvedTradePnl(p); return pnl > FLAT_PNL_THRESHOLD ? s + pnl : s; }, 0);
+      var grossLosses = Math.abs(catClosed.reduce(function(s,p){ var pnl = getResolvedTradePnl(p); return pnl < -FLAT_PNL_THRESHOLD ? s + pnl : s; }, 0));
+      var profitFactor = grossLosses > 0 ? (grossWins / grossLosses) : (grossWins > 0 ? Infinity : null);
+      var pfColor = profitFactor === null ? 'var(--text-dim)' : profitFactor === Infinity ? 'var(--green)' : profitFactor >= 1.5 ? 'var(--green)' : profitFactor >= 1.0 ? 'var(--yellow)' : 'var(--red)';
+      var pfDisplay = profitFactor === null ? '—' : profitFactor === Infinity ? '∞' : fmt(profitFactor, 2);
 
       // Find top strategy. Require min 5 closed trades so a 1W/0L lucky strategy
       // doesn't outrank a 50W/30L durable one. Falls back to most-traded if no
@@ -5538,7 +5631,7 @@ function renderNonCryptoPanel() {
       cardsHtml += '<div class="nc-row"><span class="nc-lbl">Closed</span><span class="nc-val">' + serverClosedCount + '</span></div>';
       cardsHtml += '<div class="nc-row"><span class="nc-lbl" title="Wins / Losses / Flat (breakeven) trades. A win is any trade with positive PnL. A loss is negative PnL. Flat means exactly 0% PnL." style="cursor:help;text-decoration:underline dotted">W / L / F</span><span class="nc-val">' + wins + ' / ' + losses + ' / ' + flat + '</span></div>';
       var _pfNote = serverClosedCount < 30 ? ' <span style="font-size:9px;color:var(--text-dim)" title="Small sample size — PF unreliable below n=30">(n=' + serverClosedCount + ')</span>' : '';
-      cardsHtml += '<div class="nc-row"><span class="nc-lbl" title="Profit Factor = Gross Wins / Gross Losses. n=' + serverClosedCount + ' closed trades. Above 1.0 = profitable. Above 1.5 = strong. PF on small samples (n<30) can be dominated by single outlier trades." style="cursor:help;text-decoration:underline dotted">Profit Factor</span><span class="nc-val" style="color:' + pfColor + '">' + fmt(profitFactor, 2) + _pfNote + '</span></div>';
+      cardsHtml += '<div class="nc-row"><span class="nc-lbl" title="Profit Factor = Gross Wins / Gross Losses. n=' + serverClosedCount + ' closed trades. Above 1.0 = profitable. Above 1.5 = strong. PF on small samples (n<30) can be dominated by single outlier trades. \'—\' = no resolved wins or losses (only flat picks)." style="cursor:help;text-decoration:underline dotted">Profit Factor</span><span class="nc-val" style="color:' + pfColor + '">' + pfDisplay + _pfNote + '</span></div>';
       cardsHtml += '<div class="nc-row"><span class="nc-lbl" title="Sum of per-trade % returns across all closed trades (not compounded portfolio return). Divide by n for avg per-trade edge." style="cursor:help;text-decoration:underline dotted">Realized PnL</span><span class="nc-val" style="color:' + pnlColor + '">' + pnlDisplay + '</span></div>';
       var avgPnl = resolved > 0 ? totalPnl / resolved : 0;
       var avgPnlColor = avgPnl >= 0.5 ? 'var(--green)' : avgPnl >= 0 ? 'var(--yellow)' : 'var(--red)';
@@ -5769,6 +5862,7 @@ function renderCryptoPanel() {
   var mode = _CRYPTO_SPLIT_MODE;
   if (mode === 'score') {
     categories = [
+      { key: '__ALL__',         label: 'All Tiers', sub: 'all crypto picks (S+A+B+C)', icon: '\u{1F310}', color: 'var(--cyan)',     borderColor: 'rgba(34,211,238,0.45)' },
       { key: 'S-Tier (70+)',    label: 'S-Tier',  sub: 'score 70+',  icon: '\u{1F3C6}', color: 'var(--green)',  borderColor: 'rgba(34,197,94,0.4)' },
       { key: 'A-Tier (55-70)',  label: 'A-Tier',  sub: 'score 55-70', icon: '\u{1F947}', color: 'var(--yellow)', borderColor: 'rgba(245,158,11,0.35)' },
       { key: 'B-Tier (40-55)',  label: 'B-Tier',  sub: 'score 40-55', icon: '\u{1F948}', color: 'var(--orange)', borderColor: 'rgba(251,146,60,0.3)' },
@@ -5805,8 +5899,9 @@ function renderCryptoPanel() {
   }
 
   // ───── Matcher per mode ─────
-  var topKeys = categories.filter(function(c) { return c.key !== '__OTHER__'; }).map(function(c) { return c.key; });
+  var topKeys = categories.filter(function(c) { return c.key !== '__OTHER__' && c.key !== '__ALL__'; }).map(function(c) { return c.key; });
   function matchCatCrypto(pick, catKey) {
+    if (catKey === '__ALL__') return true;        // All-Tiers: every crypto pick (score-mode aggregate tile)
     if (catKey === '__OTHER__') {
       if (mode === 'source') {
         var src = pick.source_system || '?';
@@ -5866,11 +5961,14 @@ function renderCryptoPanel() {
     var overallColor = overallPnl >= 0 ? 'var(--green)' : 'var(--red)';
     var unrealizedColor = unrealizedPnl >= 0 ? 'var(--green)' : 'var(--red)';
 
-    var grossWins = catClosed.reduce(function(s, p) { var pv = Number(p.pnl_pct || 0); return pv > 0 ? s + pv : s; }, 0);
-    var grossLosses = Math.abs(catClosed.reduce(function(s, p) { var pv = Number(p.pnl_pct || 0); return pv < 0 ? s + pv : s; }, 0));
-    var pf = grossLosses > 0 ? grossWins / grossLosses : (grossWins > 0 ? 99.9 : 0);
-    var pfColor = pf >= 1.5 ? 'var(--green)' : pf >= 1.0 ? 'var(--yellow)' : 'var(--red)';
-    var pfDisplay = grossLosses > 0 ? fmt(pf, 2) : (grossWins > 0 ? 'n/a (no losses)' : fmt(pf, 2));
+    // Match :5530 PF compute with FLAT_PNL_THRESHOLD (defined at :4390) so sub-1bp
+    // resolver dust doesn't trigger the divide-by-zero sentinel. Render '—' when there
+    // are no real wins or losses (only flat picks).
+    var grossWins = catClosed.reduce(function(s, p) { var pv = Number(p.pnl_pct || 0); return pv > FLAT_PNL_THRESHOLD ? s + pv : s; }, 0);
+    var grossLosses = Math.abs(catClosed.reduce(function(s, p) { var pv = Number(p.pnl_pct || 0); return pv < -FLAT_PNL_THRESHOLD ? s + pv : s; }, 0));
+    var pf = grossLosses > 0 ? grossWins / grossLosses : (grossWins > 0 ? Infinity : null);
+    var pfColor = pf === null ? 'var(--text-dim)' : pf === Infinity ? 'var(--green)' : pf >= 1.5 ? 'var(--green)' : pf >= 1.0 ? 'var(--yellow)' : 'var(--red)';
+    var pfDisplay = pf === null ? '—' : pf === Infinity ? '∞' : fmt(pf, 2);
 
     cardsHtml += '<div class="nc-card" style="border-color:' + cat.borderColor + '">';
     cardsHtml += '<div class="nc-header">';
@@ -7407,7 +7505,7 @@ function _picksTableInner(picks, cols) {
         const _rawScore = p.score != null ? p.score : (p.elite_score != null ? p.elite_score : p.ml_score);
         if (_rawScore == null) return '<td class="num" style="color:var(--text-dim)">\u2014</td>';
         const s = _rawScore ?? 0;
-        const b = p._scoreBreakdown || {};
+        const b = p.elite_breakdown || p._scoreBreakdown || {};
         const color = s > 100 ? '#f59e0b' : s >= 70 ? 'var(--green)' : s >= 45 ? 'var(--yellow)' : 'var(--red)';
         // v99: ADJUSTED GRADE THRESHOLDS - 98% F grades was meaningless
         // Old: 80=A, 70=B, 55=C, 40=D, <40=F - with punitive scoring, 98% got F
@@ -10334,6 +10432,76 @@ function renderOverview() {
       <th class="num col-tip" data-tip="Expectancy = expected PnL per trade = (WR\u00d7AvgWin) \u2212 (LR\u00d7AvgLoss). Positive = profitable over time.">Expect.</th>
     </tr></thead><tbody>${acRows}</tbody></table>
     </div>
+
+    ${(function() {
+      // B2: Asset-Class \u00D7 Timeframe coverage lane grid
+      const grid = D.performance?.asset_class_timeframe_grid;
+      // Fallback: compute client-side from active picks if payload key absent
+      const gridData = grid || (function() {
+        const active = D.picks?.active || [];
+        const TFS = ['SCALP','INTRADAY','SWING','POSITION'];
+        const ACS = ['CRYPTO','EQUITY','FOREX','COMMODITY','BOND','ETF','FUTURES'];
+        const cells = {}, tots = {}, empties = [];
+        let hasUnk = false;
+        active.forEach(p => {
+          const ac = (p.asset_class||'UNKNOWN').toUpperCase();
+          const tf = (p.trade_timeframe||'').toUpperCase().trim()||'UNKNOWN';
+          if (tf==='UNKNOWN') hasUnk = true;
+          const key = ac+'|'+tf;
+          if (!cells[key]) cells[key]={count:0,pick_ids:[]};
+          cells[key].count++;
+          if (p.id) cells[key].pick_ids.push(p.id);
+        });
+        const tfs = hasUnk ? [...TFS,'UNKNOWN'] : TFS;
+        const obsACs = [...new Set(active.map(p=>(p.asset_class||'UNKNOWN').toUpperCase()))];
+        const allACs = [...ACS, ...obsACs.filter(a=>!ACS.includes(a)&&a!=='UNKNOWN')];
+        allACs.forEach(ac => {
+          tots[ac]=0;
+          tfs.forEach(tf => { tots[ac]+=(cells[ac+'|'+tf]||{count:0}).count; if(!(cells[ac+'|'+tf])) empties.push({asset_class:ac,timeframe:tf}); });
+        });
+        return {classes:allACs, timeframes:tfs, cells, totals_by_class:tots, empty_lanes:empties};
+      })();
+      if (!gridData || !gridData.classes || !gridData.timeframes) return '';
+      const classes = gridData.classes;
+      const tfs = gridData.timeframes;
+      const cells = gridData.cells || {};
+      const tots = gridData.totals_by_class || {};
+      const emptyCount = (gridData.empty_lanes||[]).length;
+      const totalActive = classes.reduce((s,ac)=>s+(tots[ac]||0),0);
+      // Build header row
+      let hdr = '<th style="text-align:left;padding:4px 8px;font-size:11px;color:var(--text-dim)">Asset Class</th>';
+      tfs.forEach(tf => { hdr += '<th class="num" style="font-size:11px;color:var(--text-dim);padding:4px 6px">'+tf+'</th>'; });
+      hdr += '<th class="num" style="font-size:11px;color:var(--text-dim);padding:4px 6px;border-left:1px solid rgba(255,255,255,0.1)">Total</th>';
+      // Build data rows
+      let rows = '';
+      classes.forEach(ac => {
+        const rowTotal = tots[ac] || 0;
+        let tds = '';
+        tfs.forEach(tf => {
+          const key = ac+'|'+tf;
+          const entry = cells[key]||{count:0};
+          const cnt = entry.count||0;
+          if (cnt === 0) {
+            tds += '<td class="num" style="color:#f59e0b;font-size:11px" title="\u26A0 No active picks in '+ac+' \u00D7 '+tf+' lane">\u26A0 0</td>';
+          } else {
+            const tip = cnt + ' active ' + ac + ' ' + tf + ' pick' + (cnt!==1?'s':'');
+            tds += '<td class="num" style="color:var(--green);font-size:12px;font-weight:600" title="'+tip+'">'+
+              '<a href="#" class="drill-link" data-filter-key="f-asset" data-filter-val="'+ac+'" data-tab="active" style="color:var(--green);text-decoration:none" onclick="event.preventDefault();applyFilters({\'f-asset\':\''+ac+'\'});switchTab(\'active\')" title="'+tip+'">'+cnt+'</a></td>';
+          }
+        });
+        const rowClass = rowTotal > 0 ? 'var(--text-bright)' : 'var(--text-dim)';
+        rows += '<tr><td style="padding:3px 8px;font-size:12px;color:'+rowClass+';font-weight:'+(rowTotal>0?'600':'400')+'">'+acBadge(ac)+'</td>'+tds+'<td class="num" style="font-size:12px;font-weight:700;color:'+(rowTotal>0?'var(--cyan)':'var(--text-dim)')+';border-left:1px solid rgba(255,255,255,0.1)">'+rowTotal+'</td></tr>';
+      });
+      return '<div style="cursor:pointer;display:flex;align-items:center;gap:8px;margin:20px 0 8px" onclick="var t=document.getElementById(\'ov-ac-tf-body\');t.style.display=t.style.display===\'none\'?\'block\':\'none\';this.querySelector(\'.ov-arrow\').textContent=t.style.display===\'none\'?\'\u25B6\':\'\u25BC\'">' +
+        '<span class="ov-arrow" style="font-size:12px;color:var(--text-dim)">\u25BC</span>' +
+        '<h2 style="margin:0">Active Pick Coverage Lane Grid</h2>' +
+        '<span style="font-size:11px;color:var(--text-dim);font-weight:400;margin-left:4px">' + totalActive + ' active \u00B7 ' + emptyCount + ' empty lane' + (emptyCount!==1?'s':'') + '</span>' +
+        '</div>' +
+        '<div id="ov-ac-tf-body">' +
+        '<p style="color:var(--text-dim);font-size:12px;margin:0 0 8px">Active pick count per (asset class \u00D7 timeframe) cell. \u26A0 = empty lane \u2014 no active picks in that combination.</p>' +
+        '<div style="overflow-x:auto"><table class="data-table" style="min-width:400px"><thead><tr>' + hdr + '</tr></thead><tbody>' + rows + '</tbody></table></div>' +
+        '</div>';
+    })()}
 
     <div style="cursor:pointer;display:flex;align-items:center;gap:8px;margin:20px 0 8px" onclick="var t=document.getElementById('ov-leaderboard-body');t.style.display=t.style.display==='none'?'block':'none';this.querySelector('.ov-arrow').textContent=t.style.display==='none'?'\u25B6':'\u25BC'">
       <span class="ov-arrow" style="font-size:12px;color:var(--text-dim)">\u25BC</span>
@@ -14942,7 +15110,7 @@ function renderPerformance() {
     p.has_conflict = p.has_conflict ?? false;
     p.recent_pnl = p.recent_pnl ?? 0;
     p.recent_max_dd = p.recent_max_dd ?? 0;
-    const result = Number.isFinite(Number(p.score)) ? { score: Number(p.score), breakdown: p._scoreBreakdown || {} } : computeScore(p);
+    const result = Number.isFinite(Number(p.score)) ? { score: Number(p.score), breakdown: (p.elite_breakdown || p._scoreBreakdown || {}) } : computeScore(p);
     p._perfScore = result.score;
     p._perfScored = true;
   });
@@ -16643,7 +16811,7 @@ setTimeout(function() { if (typeof init === "function") init(); else console.war
         const t = new Date(p.timestamp).getTime();
         if (!isNaN(t)) p.age_hours = Math.max(0, (_now - t) / 3600000);
       }
-      const result = Number.isFinite(Number(p.score)) ? { score: Number(p.score), breakdown: p._scoreBreakdown || {} } : computeScore(p);
+      const result = Number.isFinite(Number(p.score)) ? { score: Number(p.score), breakdown: (p.elite_breakdown || p._scoreBreakdown || {}) } : computeScore(p);
       p._score = result.score;
     });
     // Take top N by score
@@ -16922,7 +17090,7 @@ setTimeout(function() { if (typeof init === "function") init(); else console.war
 
   // ?? Main analysis generator ??
   function generateAnalysis(p) {
-    const b = p._scoreBreakdown || {};
+    const b = p.elite_breakdown || p._scoreBreakdown || {};
     const score = p.score || 0;
     // v99: ADJUSTED GRADE THRESHOLDS - 98% F grades was meaningless
     const grade = score >= 70 ? 'A' : score >= 55 ? 'B' : score >= 40 ? 'C' : score >= 25 ? 'D' : 'F';

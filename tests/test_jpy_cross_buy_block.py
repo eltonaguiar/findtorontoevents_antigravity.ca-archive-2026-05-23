@@ -89,28 +89,72 @@ def test_audjpy_buy_blocked() -> None:
     assert passes_active_gate(pick) is False
 
 
-def test_usdjpy_buy_allowed() -> None:
-    """USDJPY=X is NOT in the kill set per panel (PF 9.50 — keep)."""
-    pick = _forex_pick(symbol="USDJPY=X", direction="BUY")
-    # Should NOT be rejected by the JPY-cross BUY rule (other gates may apply,
-    # but the BUY rule specifically must let USDJPY through).
-    # We verify by confirming the rule is not triggered when env-disabled
-    # produces the same result as not in set.
-    with_kill_off = os.environ.copy()
-    # Both with and without kill, USDJPY BUY behaves identically
-    assert passes_active_gate(pick) == passes_active_gate(pick.copy())
+def test_usdjpy_buy_allowed(monkeypatch) -> None:
+    """USDJPY=X is NOT in the kill set per panel (PF 9.50 — keep).
+
+    Verifies the JPY-cross BUY rule does not affect USDJPY by toggling
+    the JPY_CROSS_BUY_KILL_DISABLED flag and confirming the function
+    returns the same verdict either way (the kill rule is a no-op for USDJPY).
+
+    2026-05-02 fix: previous version asserted
+    `passes_active_gate(pick) == passes_active_gate(pick.copy())`
+    which failed nondeterministically when the time-of-day dead-zone
+    penalty (hours 6-12 UTC) interacted with the first call's mutation
+    of `pick._penalties` (the shallow copy shared the list reference).
+    """
+    # Authoritative invariant: USDJPY=X must not be in the JPY-cross ban set.
+    assert "USDJPY=X" not in JPY_CROSS_PAIRS, (
+        "USDJPY=X must be excluded from JPY-cross kill set per Phase 2-C panel"
+    )
+
+    # Behavioral check: toggle the env flag, confirm USDJPY verdict is invariant.
+    pick_default = _forex_pick(symbol="USDJPY=X", direction="BUY")
+    pick_disabled = _forex_pick(symbol="USDJPY=X", direction="BUY")
+
+    monkeypatch.delenv("JPY_CROSS_BUY_KILL_DISABLED", raising=False)
+    result_default = passes_active_gate(pick_default)
+
+    monkeypatch.setenv("JPY_CROSS_BUY_KILL_DISABLED", "1")
+    result_disabled = passes_active_gate(pick_disabled)
+
+    # Both paths must agree — the kill rule is a no-op for USDJPY.
+    assert result_default == result_disabled, (
+        f"USDJPY BUY verdict changed when JPY_CROSS_BUY_KILL_DISABLED toggled: "
+        f"default={result_default} disabled={result_disabled}. "
+        "USDJPY=X should be invariant to that flag."
+    )
 
 
-def test_cadjpy_long_allowed_when_jpy_buy_killed() -> None:
-    """LONG direction profitable per panel — must NOT be blocked by the BUY rule."""
+def test_cadjpy_long_blocked_by_jpy_buy_rule() -> None:
+    """LONG direction must be blocked — taxonomy fix 2026-05-02.
+
+    Original 2026-04-29 test asserted LONG should pass. That assertion was
+    tautologically true because the rule's `_jpy_dir == "BUY"` check never
+    fired against production picks (which arrive tagged direction="LONG"
+    after `_normalize_direction()` upstream). Live data 2026-05-02 confirmed
+    the bypass: 90 LONG JPY-cross picks landed in 7d with -40.8% sum PnL.
+    The rule's intent was to block long-side bets on JPY crosses; "LONG" is
+    the canonical long-side label, so it must be blocked along with raw "BUY".
+    """
     pick = _forex_pick(symbol="CADJPY=X", direction="LONG")
-    # Should pass gate (LONG not in BUY kill rule).
-    assert passes_active_gate(pick) is True
+    assert passes_active_gate(pick) is False
+
+
+def test_cadjpy_bullish_blocked_by_jpy_buy_rule() -> None:
+    """BULLISH direction (alias of LONG) must also be blocked."""
+    pick = _forex_pick(symbol="CADJPY=X", direction="BULLISH")
+    assert passes_active_gate(pick) is False
 
 
 def test_cadjpy_short_allowed_when_jpy_buy_killed() -> None:
     """SHORT direction profitable per panel — must NOT be blocked by the BUY rule."""
     pick = _forex_pick(symbol="CADJPY=X", direction="SHORT")
+    assert passes_active_gate(pick) is True
+
+
+def test_cadjpy_sell_allowed_when_jpy_buy_killed() -> None:
+    """SELL direction (alias of SHORT) — must NOT be blocked by the BUY rule."""
+    pick = _forex_pick(symbol="CADJPY=X", direction="SELL")
     assert passes_active_gate(pick) is True
 
 
@@ -142,16 +186,23 @@ def test_rollback_flag_zero_keeps_block_active(monkeypatch) -> None:
 
 
 def test_non_forex_jpy_symbol_not_blocked() -> None:
-    """The rule is FOREX-asset-class-scoped — a non-FOREX EURJPY=X is unaffected."""
-    pick = _forex_pick(symbol="EURJPY=X", direction="BUY", asset_class="EQUITY")
+    """The rule is FOREX-asset-class-scoped — a non-FOREX EURJPY=X is unaffected.
+
+    2026-05-03 fix: build two fresh picks (one per call) — `passes_active_gate`
+    mutates `pick._penalties` in-place (audit_trail/quality_gates.py:4106-4118),
+    so reusing the same dict across two calls picks up the first call's mutation.
+    Mirrors the pattern in test_usdjpy_buy_allowed at :99-104.
+    """
     # EQUITY EURJPY is not blocked by JPY rule (other gates may apply, but
     # the JPY-cross-BUY rule specifically should not be the cause).
     # We validate by toggling the env and confirming both branches behave
     # identically for asset_class != FOREX.
-    result_default = passes_active_gate(pick)
+    pick_default = _forex_pick(symbol="EURJPY=X", direction="BUY", asset_class="EQUITY")
+    pick_disabled = _forex_pick(symbol="EURJPY=X", direction="BUY", asset_class="EQUITY")
+    result_default = passes_active_gate(pick_default)
     os.environ["JPY_CROSS_BUY_KILL_DISABLED"] = "1"
     try:
-        result_disabled = passes_active_gate(pick)
+        result_disabled = passes_active_gate(pick_disabled)
     finally:
         del os.environ["JPY_CROSS_BUY_KILL_DISABLED"]
     assert result_default == result_disabled
