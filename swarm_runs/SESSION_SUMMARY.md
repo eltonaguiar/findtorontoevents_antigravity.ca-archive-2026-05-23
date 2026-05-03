@@ -5,21 +5,23 @@
 
 ## Engine "signs of life" — verified call log
 
-Source: [`swarm_runs/_calls.jsonl`](_calls.jsonl) (16 records). Briefing prompt: 6,826 bytes ([`briefing_asset_class_audit.md`](briefing_asset_class_audit.md)).
+Source: [`swarm_runs/_calls.jsonl`](_calls.jsonl) (21 records). Briefing prompt: 6,826 bytes ([`briefing_asset_class_audit.md`](briefing_asset_class_audit.md)).
 
 | Engine | Auth | Status | Best-run output | Latency | Notes |
 |---|---|---|---:|---:|---|
 | deepseek | `DEEPSEEK_API` | ✅ LIVE | 7,292 B (full structured JSON, all 6 classes) | 28.3 s | One-shot worked first try |
 | xai | `X_AI_KEY` | ✅ LIVE | 5,202 B (full structured JSON) | 24.8 s | Grok 3 latest |
 | gemini | OAuth (CLI) | ✅ LIVE | 3,785 B (free-text, did not honor JSON contract) | 34.6 s | Will need stricter prompt to enforce JSON |
-| opencode | OAuth (CLI) | ⚠️ PARTIAL | 1,215 B but only saw briefing's first line | 14.2 s | Windows PowerShell 8KB-arg quoting issue; needs stdin or `--prompt-file` adapter rewrite |
-| cerebras | `CEREBRAS_API` | ✅ LIVE (after utf-8 fix) | 4,172 B | 2.0 s | gpt-oss-120b. Patches reverted by linter; needs re-application via `worker_runner` direct-urllib path |
+| **kilo** | OAuth (CLI) | ✅ LIVE | **10,089 B (full structured JSON, all 6 classes)** | 73.3 s | Identifies as "Kilo-AI-Consultant-v2.6". Best-of-class for BOND (cross-currency basis arbitrage). Same-codepath as opencode (`run` subcommand) |
+| **copilot** | OAuth (CLI) | ✅ LIVE | **13,283 B** | 247.3 s | GitHub Copilot CLI. Output includes tool-call markers (`● Search`, `● Glob`) — needs parser to extract pure model text. Slowest engine. |
+| opencode | OAuth (CLI) | ⚠️ PARTIAL | 1,215 B but only saw briefing's first line | 14.2 s | Windows PowerShell 8KB-arg quoting issue; worker_runner now pipes via stdin |
+| cerebras | `CEREBRAS_API` | ✅ LIVE (after utf-8 fix) | 4,172 B | 2.0 s | gpt-oss-120b via Cerebras SDK |
 | inception | `INCEPTION_AI_KEY` | ✅ LIVE (after model + utf-8 fix) | 6,926 B | 6.6 s | `mercury` deprecated → use `mercury-2`. Confirmed from `/v1/models` endpoint |
 | ollama_cloud | local `ollama` CLI (signed in) | ✅ LIVE (after CLI-pivot + utf-8 fix) | 8,052 B | 23.6 s | `OLLAMA_CLOUD_KEY` env is an SSH ed25519 key (push auth), NOT a chat token. Adapter pivoted to `ollama run gpt-oss:120b-cloud <prompt>` |
-| freebuff | n/a | ❌ TUI ONLY | — | — | No `-p`/positional. Subagent verified. Skip. |
-| codebuff | OAuth | ❌ TUI ONLY + out of credits | — | — | Same lineage as freebuff. Subagent flagged. |
+| **freebuff** | n/a | 🟡 TUI — PTY captures banner | 105 KB raw screen, no model response (prompt aborted post-Enter) | — | DeepSeek+xAI both recommended ConPTY (80% confidence). Built `tools/swarm/pty_driver.py` via pywinpty. Banner+prompt-display works; sending prompt+CR triggered "operation aborted" — needs prompt-ready detection + slower send timing |
+| codebuff | OAuth | ❌ TUI ONLY + out of credits | — | — | Same lineage as freebuff. Account billing blocker even if PTY worked. |
 
-**Verdict:** 7/9 engines have proven signs of life on a non-trivial 6.8 KB prompt with real responses. 2/9 (freebuff/codebuff) confirmed TUI-only, excluded.
+**Verdict:** **9/11 engines have proven signs of life** on a non-trivial 6.8 KB prompt. freebuff has PTY infrastructure ready (banner verified) but needs prompt-timing tuning. codebuff blocked on account credits.
 
 ## What the working engines said about our /audit methodology
 
