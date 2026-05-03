@@ -371,6 +371,9 @@ def passes_high_conviction_pick(
     passed_registry: dict[str, str] | None = None,
 ) -> bool:
     """Same logic as passesHighConvictionPick() in audit_dashboard/hc_filter.js (v3)."""
+    # B18: shadow-mode picks are on probation — never HC-eligible
+    if pick and pick.get("shadow_mode"):
+        return False
     if evaluate_hc_gates_1_to_9(pick, passed_registry=passed_registry):
         return True
     return passes_stamped_tier_supplemental_path(pick, passed_registry=passed_registry)

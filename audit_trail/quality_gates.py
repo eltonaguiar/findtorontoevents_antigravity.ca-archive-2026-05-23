@@ -3879,6 +3879,36 @@ PROVEN_SYMBOL_BOOSTS: Dict[str, int] = {
 }
 
 
+def should_shadow_promote(
+    source_key: str,
+    strat_closed_n: int,
+    strat_raw_n: int,
+    current_shadow_count: int,
+    *,
+    min_raw: int = 10,
+    max_shadow: int = 5,
+) -> bool:
+    """Gate for B18 shadow-mode auto-promotion.
+
+    Returns True when a zero-closed-history strategy should have one pick
+    promoted to shadow active status (visible on /audit, tagged shadow_mode=True,
+    excluded from HC).  Pure function — caller supplies all state.
+
+    Default-OFF behind SHADOW_MODE_AUTO_PROMOTE_ENABLED=1.
+    """
+    if os.environ.get("SHADOW_MODE_AUTO_PROMOTE_ENABLED", "0") != "1":
+        return False
+    if not source_key:
+        return False
+    if strat_closed_n > 0:
+        return False  # Has closed history — normal gates apply
+    if strat_raw_n < min_raw:
+        return False  # Not enough emits to bother probating
+    if current_shadow_count >= max_shadow:
+        return False  # System-wide cap reached
+    return True
+
+
 def passes_active_gate(pick: Dict[str, Any]) -> bool:
     """
     Active Picks display gate (dashboard visibility).
@@ -3889,6 +3919,12 @@ def passes_active_gate(pick: Dict[str, Any]) -> bool:
     Non-crypto: stricter — blocked asset├ùstrategy/source pairs, trust_score < 4,
     and raw dashboard score < 55 unless audited history bypass applies.
     """
+    # B18: shadow-mode picks were already vetted by dashboard_generator before
+    # promotion — they have a valid symbol, non-empty strategy, and score > 0.
+    # Allow them through to preserve the shadow_mode tag on the final payload.
+    if pick.get("shadow_mode") and os.environ.get("SHADOW_MODE_AUTO_PROMOTE_ENABLED", "0") == "1":
+        return True
+
     # Auto-generate ID if missing
     pick_id = str(pick.get("id", "") or "").strip()
     if not pick_id or pick_id.lower() in ("", "none", "null", "nan"):

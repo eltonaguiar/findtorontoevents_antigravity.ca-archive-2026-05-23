@@ -13558,6 +13558,87 @@ def generate():
                 log.info("Direction conflict resolver: removed %d minority-direction picks", removed_by_conflict)
         except Exception as e:
             log.warning("Direction conflict resolver failed (non-fatal): %s", e)
+
+    # ── B18: Shadow-mode auto-promotion (SHADOW_MODE_AUTO_PROMOTE_ENABLED=1) ──
+    # Promotes ONE pick per zero-closed-history strategy that has ≥10 raw active
+    # emits, capped at 5 system-wide. These picks are tagged shadow_mode=True and
+    # excluded from HC. Default-OFF; operator must set the env flag to activate.
+    _shadow_probation: list = []
+    try:
+        import os as _os_b18
+        if _os_b18.environ.get("SHADOW_MODE_AUTO_PROMOTE_ENABLED", "0") == "1":
+            from audit_trail.quality_gates import should_shadow_promote as _should_shadow_promote
+
+            # Per-source closed count from resolved_closed (deduped ledger)
+            _b18_closed_n: dict = {}
+            for _cp in resolved_closed:
+                _key = str(_cp.get("source_system") or _cp.get("strategy") or "").lower()
+                if _key:
+                    _b18_closed_n[_key] = _b18_closed_n.get(_key, 0) + 1
+
+            # Per-source raw active count (all picks before gate filtering)
+            _b18_raw_n: dict = {}
+            for _rp in active:
+                _key = str(_rp.get("source_system") or _rp.get("strategy") or "").lower()
+                if _key:
+                    _b18_raw_n[_key] = _b18_raw_n.get(_key, 0) + 1
+
+            # IDs already in final_active_picks (avoid double-adding)
+            _b18_in_final = {id(p) for p in final_active_picks}
+
+            # Rank raw picks by score descending; only consider scoreable ones
+            def _b18_score(p):
+                for _f in ("elite_score", "ml_composite_score", "score"):
+                    v = p.get(_f)
+                    if v is not None:
+                        try:
+                            return float(v)
+                        except (TypeError, ValueError):
+                            pass
+                return 0.0
+
+            _b18_ranked = sorted(
+                [p for p in active if _is_pre_score_active_candidate(p) and _b18_score(p) > 0],
+                key=_b18_score,
+                reverse=True,
+            )
+
+            _b18_shadow_count = 0
+            _b18_strats_promoted: set = set()
+            for _rp in _b18_ranked:
+                if id(_rp) in _b18_in_final:
+                    continue
+                _src = str(_rp.get("source_system") or _rp.get("strategy") or "").lower()
+                if not _src or _src in _b18_strats_promoted:
+                    continue
+                if not _should_shadow_promote(
+                    _src,
+                    _b18_closed_n.get(_src, 0),
+                    _b18_raw_n.get(_src, 0),
+                    _b18_shadow_count,
+                ):
+                    continue
+                _shadow_pick = {
+                    **_rp,
+                    "shadow_mode": True,
+                    "shadow_mode_reason": (
+                        f"zero_closed_history; raw_n={_b18_raw_n.get(_src, 0)}"
+                    ),
+                }
+                final_active_picks.append(_shadow_pick)
+                _shadow_probation.append(_shadow_pick)
+                _b18_strats_promoted.add(_src)
+                _b18_shadow_count += 1
+
+            if _b18_shadow_count > 0:
+                log.info(
+                    "B18 shadow promotion: added %d pick(s) from %d strategy/source(s)",
+                    _b18_shadow_count,
+                    len(_b18_strats_promoted),
+                )
+    except Exception as _b18_err:
+        log.warning("B18 shadow promotion failed (non-fatal): %s", _b18_err)
+
     total_active_final = len(final_active_picks)
     verified_alpha_summary = _compute_verified_alpha_summary(
         final_active_picks,
@@ -13663,6 +13744,8 @@ def generate():
             # - Smart Picks: top quartile score, confidence sweet spot, R:R >= 1.5
             "active": final_active_picks,
             "recent_closed": [_slim_closed_pick(p) for p in recent_closed],
+            # B18: shadow-mode picks on probation (empty unless SHADOW_MODE_AUTO_PROMOTE_ENABLED=1)
+            "shadow_probation": _shadow_probation,
         },
         "portfolios": portfolios,
         "performance": {
