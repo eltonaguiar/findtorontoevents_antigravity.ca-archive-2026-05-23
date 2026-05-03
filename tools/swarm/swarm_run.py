@@ -55,9 +55,10 @@ REPO = Path(__file__).resolve().parents[2]
 WORKER = REPO / "tools" / "swarm" / "worker_runner.py"
 
 ALL_ENGINES = (
-    "claude", "gemini", "opencode", "kilo", "copilot",
+    "claude", "gemini", "opencode", "kilo", "copilot", "agent", "kimi",
+    "openclaude", "codex",
     "freebuff",
-    "deepseek", "cerebras", "xai", "inception", "ollama_cloud",
+    "deepseek", "cerebras", "xai", "inception", "ollama_cloud", "openrouter",
 )
 
 # Named engine bundles. Selectable via --preset / YAML `preset:` and listed by
@@ -83,11 +84,32 @@ COST_PER_1K_TOKENS: dict[str, dict[str, float]] = {
     "cerebras":     {"in": 0.0001,  "out": 0.0001},    # near-free tier
     "inception":    {"in": 0.001,   "out": 0.002},     # estimate
     "ollama_cloud": {"in": 0.0,     "out": 0.0},       # subscription
+    # OpenRouter — rates below are for the default model (openai/gpt-4o-mini:
+    # $0.15/M in, $0.60/M out). If user overrides via OPENROUTER_MODEL or
+    # --model, the cost estimate becomes APPROXIMATE — a Claude Opus call via
+    # openrouter is ~100x more expensive than the figure here. See SPEC.md
+    # cost-estimation caveat. Override the table per-run via a wrapper if you
+    # need precise cost gating with a non-default model.
+    "openrouter":   {"in": 0.00015, "out": 0.0006},    # gpt-4o-mini default
     "claude":       {"in": 0.003,   "out": 0.015},     # Sonnet
     "gemini":       {"in": 0.0,     "out": 0.0},       # OAuth-bundled
     "kilo":         {"in": 0.0,     "out": 0.0},
     "opencode":     {"in": 0.0,     "out": 0.0},
     "copilot":      {"in": 0.0,     "out": 0.0},
+    "agent":        {"in": 0.0,     "out": 0.0},  # Cursor subscription-bundled
+    "kimi":         {"in": 0.0,     "out": 0.0},  # Moonshot OAuth-bundled
+    # openclaude (@gitlawb/openclaude): cost depends on the provider it routes
+    # to (--provider openai/gemini/deepseek/...). Conservative estimate uses
+    # OpenAI gpt-4o-mini list price. Override per-run via --model openai|gemini
+    # |deepseek|... (mapped to --provider) or set OPENCLAUDE_PROVIDER env.
+    "openclaude":   {"in": 0.00015, "out": 0.0006},
+    # codex (OpenAI Codex CLI): when authenticated via `codex login` (ChatGPT
+    # OAuth), calls bill against the user's ChatGPT subscription -- $0
+    # incremental cost. When OPENAI_API_KEY is set, codex falls back to API
+    # billing (gpt-5.4 default). Treat as $0 here because the swarm's typical
+    # codex runs use OAuth; if API-key billing is in use, override the cost
+    # cap manually for that run.
+    "codex":        {"in": 0.0,     "out": 0.0},
     "freebuff":     {"in": 0.0,     "out": 0.0},
 }
 
@@ -287,6 +309,34 @@ def _engines_from_yaml(cfg: dict) -> list[dict]:
         else:
             raise SystemExit(f"[swarm-run] bad engine entry type: {item!r}")
     return out
+
+
+def _print_next_steps_footer(summary: dict, *, config_path: str = "") -> None:
+    """Print a terse 'NEXT STEPS' reminder after the run summary.
+
+    Reminds the operator of the standard follow-ups (inspect, red-team,
+    resume, multi-turn, persona, preset switch) without forcing them to
+    grep flags. Long-form details: tools/swarm/POST_RUN_OPTIONS.md.
+    """
+    out_dir = summary.get("out_dir", "<run_dir>")
+    ok = summary.get("ok_count", 0)
+    total = summary.get("total", 0)
+    cost = summary.get("cost_estimate_usd", 0.0)
+    cfg_hint = config_path or "<yaml>"
+    print()
+    print(f"[swarm-run] complete. ok={ok}/{total} cost~=${cost:.4f} dir={out_dir}")
+    print()
+    print("NEXT STEPS (see tools/swarm/POST_RUN_OPTIONS.md for details):")
+    print(f"  1. Inspect output       python tools/swarm/swarm_inspect.py {out_dir}")
+    print(f"  2. Re-run with red-team python tools/swarm/swarm_run.py --config {cfg_hint} --red-team")
+    print( "  3. Resume a dissenter   python tools/swarm/worker_runner.py --engine <eng> --from-session <sid> ...")
+    print( "  4. Multi-turn deep-dive python tools/swarm/swarm_followup.py --config tools/swarm/examples/<x>.yaml")
+    print( "  5. Switch persona       --persona <name>  (see agent_personas/INDEX.md)")
+    print( "  6. Stricter validation  --strictness strict  (default; see schema_validate.py)")
+    print( "  7. Try different preset python tools/swarm/swarm_run.py --preset deep-strict ...")
+    print()
+    print("Active sessions:  python tools/swarm/session_manager.py list")
+    print("Stats / drift:    python tools/swarm/swarm_stats.py")
 
 
 def main() -> int:
@@ -709,6 +759,19 @@ def main() -> int:
             except Exception as e:
                 print(f"[swarm-run] WARN: red-team dispatch failed: "
                       f"{type(e).__name__}: {e}", file=sys.stderr)
+
+    # ---- next-steps reminder ---------------------------------------------
+    # Surface follow-up options (red-team, resume, multi-turn, persona, etc.)
+    # so operators don't have to remember the flag list. Long-form details in
+    # tools/swarm/POST_RUN_OPTIONS.md.
+    try:
+        _print_next_steps_footer(
+            summary,
+            config_path=str(args.config) if args.config else "",
+        )
+    except Exception as e:  # never let a footer crash mask the real summary
+        print(f"[swarm-run] WARN: footer print failed: "
+              f"{type(e).__name__}: {e}", file=sys.stderr)
 
     return 0 if summary["ok_count"] > 0 else 1
 

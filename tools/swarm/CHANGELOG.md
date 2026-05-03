@@ -7,6 +7,143 @@ Changelog](https://keepachangelog.com/en/1.1.0/) + commit SHA prefixes.
 
 Initial swarm shipment. Nine commits; chronological order below.
 
+### Added (post-shipment)
+
+- Added: OpenAI `codex` CLI integration (`@openai/codex` v0.128.0+) as 9th
+  headless CLI engine.
+  - Update: [`worker_runner.py`](worker_runner.py) — `codex` in `CLI_ENGINES`;
+    new `call_codex()` uses `codex exec --skip-git-repo-check --sandbox
+    read-only --json -c approval_policy="never"` and parses JSONL events
+    (`thread.started.thread_id` -> session id; `item.completed` items where
+    `item.type=="agent_message"` -> response text; `turn.completed.usage`
+    -> token counts); dispatch branch in `main()`.
+  - Update: [`swarm_run.py`](swarm_run.py) — `codex` added to `ALL_ENGINES`
+    and `COST_PER_1K_TOKENS` (ChatGPT OAuth-bundled, $0).
+  - Update: [`safety.py`](safety.py) — `ENGINE_REQUIRED_KEYS["codex"] =
+    ("OPENAI_API_KEY", "CODEX_HOME")` (OAuth-primary; key vars are optional
+    CI overrides).
+  - Update: [`config_loader.py`](config_loader.py) — `ENGINE_KEY_ENVS["codex"] =
+    ("OPENAI_API_KEY",)`.
+  - Update: [`README.md`](README.md), [`SPEC.md`](SPEC.md),
+    [`SWARM_DESIGN_NOTES.md`](SWARM_DESIGN_NOTES.md) — engine matrix rows
+    + KFMs (ChatGPT usage cap; auto-runs tools by default, inflating
+    input-token usage 5-10x).
+  - New: [`fixtures/codex_brief_response.json`](fixtures/codex_brief_response.json)
+    — 11 KB structured-JSON brief response captured from the smoke ladder
+    as a regression-fixture for future codex output-shape changes.
+
+- Post-run options footer + [`POST_RUN_OPTIONS.md`](POST_RUN_OPTIONS.md)
+  master doc. Every dispatcher (`swarm_run.py`, `swarm_dispatch.ps1`,
+  `swarm_followup.py`) now prints a terse `NEXT STEPS` reminder to stdout
+  covering inspect, red-team, resume, multi-turn, persona, strictness,
+  preset switch. Long-form details (12 sections: inspect / contract /
+  iterations / persona / presets / cost / hooks / multi-cycle / PR /
+  GH-actions / patterns / when-not-to-rerun) live in `POST_RUN_OPTIONS.md`.
+  Slash commands `/swarm run` and `/swarm followup` also surface the
+  reminder.
+- **17:50** — `openclaude` (`@gitlawb/openclaude` v0.7.0, third-party Claude
+  Code fork with multi-provider routing) integrated as a headless CLI
+  engine. Key value: a single `--provider openai|gemini|deepseek|...` flag
+  routes to OpenAI / Gemini / DeepSeek / Anthropic / GitHub Models /
+  Bedrock / Vertex / Foundry / Ollama, giving the swarm provider diversity
+  beyond the OAuth-bundled CLI fleet without standing up another API
+  consultant.
+  - Update: [`worker_runner.py`](worker_runner.py) — `CLI_ENGINES` adds
+    `openclaude`; new `call_openclaude()` mirrors `call_claude` shape
+    (`-p <prompt> --output-format json`) with the swarm `--model` arg
+    re-mapped onto openclaude's `--provider` flag. Default provider is
+    `openai` (OPENAI_API_KEY); `OPENCLAUDE_PROVIDER` env overrides the
+    default; per-run `--model deepseek|gemini|...` overrides both.
+    Dispatch branch in `main()`.
+  - Update: [`swarm_run.py`](swarm_run.py) — `openclaude` added to
+    `ALL_ENGINES` and `COST_PER_1K_TOKENS` (gpt-4o-mini list price as
+    conservative default; cost estimate becomes APPROXIMATE if user routes
+    to a pricier provider — see openrouter caveat for the same shape).
+  - Update: [`safety.py`](safety.py) — `ENGINE_REQUIRED_KEYS["openclaude"]`
+    passes through the union of provider keys it may consult
+    (OPENAI_API_KEY, ANTHROPIC_API_KEY, DEEPSEEK_API_KEY/_API,
+    GEMINI_API_KEY, GOOGLE_API_KEY, GH_TOKEN, GITHUB_TOKEN,
+    OPENCLAUDE_PROVIDER).
+  - Trust caveat: third-party package, not Anthropic-published. v0.7.0
+    audited 2026-05-03: no postinstall/preinstall hooks in `package.json`,
+    no `scripts/` shipped on disk (only `bin/openclaude`, `dist/cli.mjs`,
+    `LICENSE`, `README.md`), all deps are standard Anthropic SDKs +
+    well-known OSS libs. Re-audit before each upgrade. Do not install on
+    production-secret hosts without re-verification.
+  - Smoke ladder (2026-05-03 17:47-17:49Z): PONG ok (rc=0, 4B raw),
+    brief.md 6.9KB ok (rc=0, 241B response, 36s), persona injection
+    technically wired (persona text reaches CLI; gpt-4o-mini gave a weak
+    answer — model-quality issue, not transport), 2-engine fanout 2/2 ok
+    (openclaude 36.4s + deepseek 4.2s).
+
+- **18:00** — Kimi CLI (Moonshot AI) integration as 7th headless CLI engine.
+  - Update: [`worker_runner.py`](worker_runner.py) — `CLI_ENGINES` adds
+    `kimi`; new `_resolve_kimi_cli()` (custom resolver: `KIMI_CLI` env >
+    VS Code extension bundle at
+    `%APPDATA%/Code/User/globalStorage/moonshot-ai.kimi-code/bin/kimi/kimi.exe`
+    > `~/.vscode/extensions/moonshot-ai.kimi-code-*/bin/kimi/` > PATH); new
+    `call_kimi()` (`--quiet -p <prompt>`; `--quiet` =
+    `--print --output-format text --final-message-only`; `--print` implies
+    `--yolo`); dispatch branch in `main()`. Output is clean prose (no
+    envelope, no parser needed). Session resume: `--session <id>` /
+    `--continue`.
+  - Update: [`swarm_run.py`](swarm_run.py) — `kimi` added to `ALL_ENGINES`
+    and `COST_PER_1K_TOKENS` (Moonshot OAuth-bundled, $0).
+  - Update: [`safety.py`](safety.py) — `ENGINE_REQUIRED_KEYS["kimi"] =
+    ("KIMI_API_KEY", "MOONSHOT_API_KEY", "KIMI_CLI")` (OAuth-primary; key
+    vars are optional CI overrides; `KIMI_CLI` is a binary-path override).
+  - Update: [`config_loader.py`](config_loader.py) —
+    `ENGINE_KEY_ENVS["kimi"] = ("KIMI_API_KEY", "MOONSHOT_API_KEY")` for
+    `/swarm engines` key inventory output.
+  - Update: [`README.md`](README.md), [`SPEC.md`](SPEC.md) — engine
+    matrix rows added; engine count bumped 9 → 11 (kimi + openrouter).
+  - Smoke: PONG ~3.5s, 6.8 KB asset-class brief in 30s producing 10.7 KB
+    JSON, persona injection (crypto-specialist) clearly shapes output,
+    fan-out `kimi,deepseek` 2/2 OK in 10.3s. Auth via `kimi login` (token
+    under `~/.kimi/`); `KIMI_API_KEY` already populated in env.
+
+- **17:55** — OpenRouter API engine (OpenAI-compat gateway, 200+ models).
+  - Update: [`api_consult.py`](api_consult.py) — `PROVIDERS["openrouter"]`
+    + `SAMPLING_DEFAULTS["openrouter"]`; `_post()` learned an
+    `extra_headers` kwarg; `call_openai_compat()` attaches OpenRouter's
+    `HTTP-Referer` + `X-Title` etiquette headers (rate-limit attribution
+    + leaderboard credit) for `provider == "openrouter"` only — other
+    OpenAI-compat providers see the same minimal header set as before.
+  - Update: [`safety.py`](safety.py) —
+    `ENGINE_REQUIRED_KEYS["openrouter"] = ("OPENROUTER", "OPENROUTER_MODEL")`.
+  - Update: [`config_loader.py`](config_loader.py) —
+    `ENGINE_KEY_ENVS["openrouter"] = ("OPENROUTER",)`.
+  - Update: [`worker_runner.py`](worker_runner.py) — `openrouter` added
+    to `API_ENGINES` so dispatch routes through `call_api_consultant`.
+  - Update: [`swarm_run.py`](swarm_run.py) — `openrouter` added to
+    `ALL_ENGINES` and `COST_PER_1K_TOKENS` (default-model rate;
+    APPROXIMATE for non-default model overrides — see SPEC caveat).
+  - Update: [`README.md`](README.md), [`SPEC.md`](SPEC.md) — engine
+    matrix rows added; cost-cap caveat documented.
+  - Default model: `openai/gpt-4o-mini` ($0.15/M in, $0.60/M out).
+    Override via `OPENROUTER_MODEL` env or `--model openai/gpt-4o-mini`
+    / `anthropic/claude-haiku-4.5` / `x-ai/grok-2` / etc.
+
+- **17:30** — Cursor `agent` CLI integration as 6th headless CLI engine.
+  - Update: [`worker_runner.py`](worker_runner.py) — `CLI_ENGINES` adds
+    `agent`; new `_resolve_cursor_agent()` (custom resolver because the
+    binary lives at `%LOCALAPPDATA%/cursor-agent/cursor-agent.cmd`, not
+    `%APPDATA%/npm`); new `call_agent()` (`-p --output-format json
+    --force`; positional prompt — stdin blocks on tty); dispatch branch
+    in `main()`.
+  - Update: [`swarm_run.py`](swarm_run.py) — `agent` added to
+    `ALL_ENGINES` and `COST_PER_1K_TOKENS` (subscription-bundled, $0).
+  - Update: [`safety.py`](safety.py) — `ENGINE_REQUIRED_KEYS["agent"] =
+    ("CURSOR_API_KEY", "CURSOR_AGENT_CLI")` (OAuth-primary; key vars are
+    optional CI overrides).
+  - Update: [`output_parsers.py`](output_parsers.py) — new
+    `parse_agent_envelope()` extracts `.result` from cursor-agent's JSON
+    envelope; wired into `parse_engine_output` dispatch as
+    belt-and-suspenders to `worker_runner.call_agent`'s upstream
+    extract.
+  - Update: [`README.md`](README.md), [`SPEC.md`](SPEC.md) — engine
+    matrix rows added.
+
 ### Added
 
 - **09:57 [`fb9ee89`](../../.git)** — Kimi-style local agent swarm + asset-class consultation.

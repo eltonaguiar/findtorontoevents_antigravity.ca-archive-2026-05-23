@@ -47,6 +47,11 @@ Today's commit log: [`CHANGELOG.md`](CHANGELOG.md).
 
 ## Quickstart
 
+> **After any run**, see [`POST_RUN_OPTIONS.md`](POST_RUN_OPTIONS.md) for
+> the full menu of follow-ups (red-team, resume a dissenter, multi-turn
+> deep-dive, persona switch, preset switch, cost cap, hooks). Every
+> dispatcher also prints a terse `NEXT STEPS` reminder to stdout.
+
 ### One-shot fan-out (slash command)
 
 ```
@@ -132,7 +137,7 @@ python tools/swarm/swarm_stats.py --since 2026-05-03 --json
 
 Verified live against a 6.8 KB briefing on 2026-05-03 (see
 [`swarm_runs/SESSION_SUMMARY.md`](../../swarm_runs/SESSION_SUMMARY.md)).
-**9 alive engines**, plus freebuff via PTY for short prompts.
+**13 alive engines** (kimi + openclaude + codex added 2026-05-03), plus freebuff via PTY for short prompts.
 
 | Engine | Auth | Headless | Status | Caveats |
 |---|---|---|---|---|
@@ -141,11 +146,16 @@ Verified live against a 6.8 KB briefing on 2026-05-03 (see
 | `opencode` | OAuth (CLI login) | partial | LIVE | Windows arg quoting truncates long prompts; worker pipes via stdin instead. |
 | `kilo` | OAuth (CLI login) | partial | LIVE | Same code path as opencode; same caveats. |
 | `copilot` | GitHub OAuth (`gh auth login` + `gh extension install github/gh-copilot`) | yes | LIVE | Wraps responses with tool-call markup; [`output_parsers.parse_copilot`](output_parsers.py) strips it. |
+| `agent` | Cursor OAuth (`cursor-agent login`) — optional `CURSOR_API_KEY` for CI | yes | LIVE | Cursor agent CLI; ships at `%LOCALAPPDATA%/cursor-agent/cursor-agent.cmd` (custom resolver in [`worker_runner._resolve_cursor_agent`](worker_runner.py)). Stdin pipe is broken — worker passes prompt as positional arg. JSON envelope `{type:result, result:..., session_id:...}`; `.result` is auto-extracted. `--force` (alias `--yolo`) is set so headless runs don't hang on tool-approval prompts. |
+| `kimi` | Moonshot OAuth (`kimi login`; token under `~/.kimi/`) — optional `KIMI_API_KEY` / `MOONSHOT_API_KEY` for CI | yes | LIVE | Kimi CLI v1.23.0 (Moonshot AI). Ships bundled with the VS Code extension `moonshot-ai.kimi-code` at `%APPDATA%/Code/User/globalStorage/moonshot-ai.kimi-code/bin/kimi/kimi.exe` (custom resolver in [`worker_runner._resolve_kimi_cli`](worker_runner.py); checks `KIMI_CLI` override > VS Code path > `~/.vscode/extensions/moonshot-ai.kimi-code-*/` > PATH). Invoked with `--quiet -p <prompt>`; `--quiet` = `--print --output-format text --final-message-only`. `--print` implies `--yolo`, no approval prompts. Output is clean prose (no envelope), no parser needed. |
+| `openclaude` | provider-dependent: `OPENAI_API_KEY` / `ANTHROPIC_API_KEY` / `DEEPSEEK_API_KEY` / `GEMINI_API_KEY` / `GH_TOKEN` (whichever provider `--provider` selects) | yes | LIVE | Third-party Claude Code fork (`@gitlawb/openclaude` v0.7.0; source: [github.com/Gitlawb/openclaude](https://github.com/Gitlawb/openclaude)) with a `--provider` flag that routes to OpenAI / Gemini / DeepSeek / Anthropic / GitHub Models / Bedrock / Vertex / Foundry / Ollama. The swarm `--model` arg is mapped onto openclaude's `--provider`; `OPENCLAUDE_PROVIDER` env sets the default (falls back to `openai`). Uses `-p <prompt> --output-format json` envelope; `.result` and `.session_id` are auto-extracted. **Trust caveat**: third-party package; v0.7.0 audited 2026-05-03 (no postinstall/preinstall hooks, no `scripts/` shipped on disk, all standard Anthropic SDK + OSS deps). Re-audit before each upgrade. Cost estimate is APPROXIMATE — table uses gpt-4o-mini list price; routing to a pricier provider will under-estimate. |
+| `codex` | OpenAI ChatGPT OAuth (`codex login`) — optional `OPENAI_API_KEY` for API-billed fallback | yes | LIVE | OpenAI Codex CLI (`@openai/codex` v0.128.0+); shim at `%APPDATA%/npm/codex.cmd`. Worker uses `codex exec --skip-git-repo-check --sandbox read-only --json -c approval_policy="never"` and parses JSONL events: `agent_message` items -> response text, `turn.completed.usage` -> token counts, `thread.started.thread_id` -> session id. Auto-runs filesystem probes by default (high input-token usage; observed 19K-930K in for short-vs-brief prompts); for minimal latency, prompt must explicitly forbid tool use. **KFM**: ChatGPT OAuth has a usage cap that surfaces as a JSONL `error` event + rc=1 — set `OPENAI_API_KEY` to fall back to API billing, or wait for the cap-reset timestamp in the error message. See [`SWARM_DESIGN_NOTES.md`](SWARM_DESIGN_NOTES.md) for both KFMs. |
 | `deepseek` | `DEEPSEEK_API` env | yes | LIVE | OpenAI-compatible. |
 | `cerebras` | `CEREBRAS_API` env | yes | LIVE | Needs `cerebras-cloud-sdk` pip pkg; uses `max_completion_tokens`. |
 | `xai` | `X_AI_KEY` env (or `XAI_API_KEY`/`X_AI`/`GROK_SUPER`) | yes | LIVE | Grok 3 latest. |
 | `inception` | `INCEPTION_AI_KEY` env | yes | LIVE | Use `mercury-2`; `mercury` is deprecated. |
 | `ollama_cloud` | local `ollama signin` for cloud-tagged models | yes | LIVE | `OLLAMA_CLOUD_KEY` env is an SSH push key — NOT a chat token; adapter shells out to `ollama run gpt-oss:120b-cloud <prompt>`. |
+| `openrouter` | `OPENROUTER` env (Bearer token) | yes | LIVE | OpenAI-compat HTTP gateway exposing 200+ models from many vendors. Default model: `openai/gpt-4o-mini` (cheap+fast). Override via `OPENROUTER_MODEL` env or `--model openai/gpt-4o-mini` / `anthropic/claude-haiku-4.5` / `x-ai/grok-2` / `meta-llama/llama-3.3-70b-instruct:free` etc. Sends `HTTP-Referer` + `X-Title` etiquette headers (rate-limit attribution + leaderboard). Cost-cap is APPROXIMATE for non-default models — see SPEC.md. |
 | `freebuff` | OAuth (CLI login) | TUI-only | PTY | PTY infrastructure works (24-char PONG verified); [`pty_driver.py`](pty_driver.py) auto-selects `--mode fileref` when prompt > 800 B. Free-tier MiniMax may refuse `Read`; falls through to `chunked` is manual. |
 | `codebuff` | n/a | n/a | EXCLUDED | Account out of credits, TUI-only. |
 

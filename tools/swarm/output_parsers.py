@@ -63,6 +63,32 @@ def parse_claude_envelope(raw: str) -> str:
     return raw
 
 
+def parse_agent_envelope(raw: str) -> str:
+    """If raw is the cursor-agent --output-format=json envelope, extract `.result`.
+
+    Envelope shape (verified 2026-05-03 on cursor-agent 2026.05.01-eea359f):
+        {"type":"result","subtype":"success","is_error":false,
+         "duration_ms":2334,"result":"<prose>","session_id":"<uuid>",
+         "request_id":"<uuid>","usage":{...}}
+
+    `worker_runner.call_agent` extracts `.result` upstream, so this is a
+    belt-and-suspenders fallback for the case where a future cursor-agent
+    version emits stream-json frames or the upstream extract is bypassed.
+    Falls back to raw if not a parseable JSON envelope.
+    """
+    import json
+    try:
+        env = json.loads(raw)
+    except (json.JSONDecodeError, ValueError):
+        return raw
+    if isinstance(env, dict):
+        for k in ("result", "text", "content", "message"):
+            v = env.get(k)
+            if isinstance(v, str) and v.strip():
+                return v
+    return raw
+
+
 def parse_engine_output(engine: str, raw: str) -> str:
     """Dispatch to the right parser for the given engine name."""
     if not raw:
@@ -71,6 +97,8 @@ def parse_engine_output(engine: str, raw: str) -> str:
         return parse_copilot(raw)
     if engine == "claude":
         return parse_claude_envelope(raw)
+    if engine == "agent":
+        return parse_agent_envelope(raw)
     return raw
 
 

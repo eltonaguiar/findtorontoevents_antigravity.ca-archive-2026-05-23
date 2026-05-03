@@ -39,7 +39,16 @@
     Skip red-team pass.
 
 .PARAMETER PromptFile
-    Override default prompt template. Default: tools/swarm/prompts/pr_review.md
+    Override default prompt template. Default: tools/swarm/prompts/pr_review_inline.md
+    (the inline-diff template; expects {{PR_CAPTURE}} + {{PR_NUMBER}} placeholders).
+    The legacy tools/swarm/prompts/pr_review.md is still available for
+    backward-compat but will only work for shell-capable CLI engines
+    (claude / gemini / opencode / kilo / copilot) that can run gh themselves.
+
+.PARAMETER NoInlineCapture
+    Disable server-side gh capture + inline embedding. Reverts to the
+    legacy "every worker runs gh" flow (only safe for CLI engines with
+    Bash tool access). Default: $false (capture + embed by default).
 
 .PARAMETER RunDir
     Override output dir. Default: swarm_runs/<UTC-timestamp>
@@ -69,11 +78,12 @@ param(
     [int]$MaxParallel = 4,
     [switch]$SkipMerge,
     [switch]$SkipRedteam,
-    [string]$PromptFile = "$PSScriptRoot/prompts/pr_review.md",
+    [string]$PromptFile = "$PSScriptRoot/prompts/pr_review_inline.md",
     [string]$RunDir,
     [hashtable]$FromSessionsByPr = @{},
     [switch]$PersistSessions = $true,
-    [switch]$AutoResume
+    [switch]$AutoResume,
+    [switch]$NoInlineCapture
 )
 
 $ErrorActionPreference = 'Stop'
@@ -91,6 +101,8 @@ New-Item -ItemType Directory -Path $RunDir -Force | Out-Null
 $workerScript = Join-Path $repoRoot 'tools/swarm/worker_runner.py'
 $validateScript = Join-Path $repoRoot 'tools/swarm/schema_validate.py'
 $sessionMgrScript = Join-Path $repoRoot 'tools/swarm/session_manager.py'
+$prCaptureScript = Join-Path $repoRoot 'tools/swarm/_pr_capture.py'
+$prEmbedHelper = Join-Path $repoRoot 'tools/swarm/_pr_embed_helper.py'
 $mergePrompt = Join-Path $repoRoot 'tools/swarm/prompts/merge_reviews.md'
 $redteamPrompt = Join-Path $repoRoot 'tools/swarm/prompts/redteam.md'
 
@@ -223,8 +235,46 @@ Write-Host "[swarm] run dir: $RunDir"
 Write-Host "[swarm] PRs: $($Prs -join ',')  engines: $($Engines -join ',')"
 Write-Host "[swarm] persist-sessions: $([bool]$PersistSessions)  resume-pairs: $((@($FromSessionsByPr.Keys) | Measure-Object).Count) PR(s)"
 
+# Per-PR artifact capture (server-side gh) + prompt embedding. Done once
+# per PR so every engine for that PR receives the same diff. API engines
+# (deepseek/xai/cerebras/inception/ollama_cloud) cannot run shell --
+# without this step they fabricate gh output from the title alone (see
+# swarm_runs/PR_REVIEW_ABORTED.md, 2026-05-03 forensics).
+#
+# Skip capture only if -NoInlineCapture is set (legacy "every worker runs
+# gh themselves" path -- safe only for shell-capable CLI engines).
+$capturePerPr = @{}    # int -> path to captured json
+$promptPerPr = @{}     # int -> path to per-PR rendered prompt sidecar
+if (-not $NoInlineCapture) {
+    Write-Host "[swarm] capturing PR artifacts server-side for $($Prs.Count) PR(s)..."
+    foreach ($pr in $Prs) {
+        $capPath = Join-Path $RunDir "pr_${pr}_capture.json"
+        & python $prCaptureScript $pr --out-file $capPath 2>&1 | Out-File -FilePath (Join-Path $RunDir "_pr_${pr}_capture.log") -Encoding utf8
+        if ($LASTEXITCODE -ne 0 -or -not (Test-Path $capPath)) {
+            Write-Warning "[swarm] PR #$pr capture failed (rc=$LASTEXITCODE); workers will see empty diff."
+            # Write a minimal stub so embed_into_prompt does not crash.
+            $stub = @{ pr = $pr; title = ""; body = ""; author = ""; base = ""; head = "";
+                       files = @(); mergeable = "UNKNOWN"; diff = ""; checks = @() } | ConvertTo-Json
+            Set-Content -Path $capPath -Value $stub -Encoding UTF8
+        }
+        $capturePerPr[$pr] = $capPath
+
+        $perPromptPath = Join-Path $RunDir "pr_${pr}_prompt.md"
+        & python $prEmbedHelper --template $PromptFile --capture $capPath --out $perPromptPath 2>&1 |
+            Out-File -FilePath (Join-Path $RunDir "_pr_${pr}_embed.log") -Encoding utf8 -Append
+        if ($LASTEXITCODE -ne 0 -or -not (Test-Path $perPromptPath)) {
+            Write-Warning "[swarm] PR #$pr embed failed (rc=$LASTEXITCODE); falling back to raw template."
+            Copy-Item -Path $PromptFile -Destination $perPromptPath -Force
+        }
+        $promptPerPr[$pr] = $perPromptPath
+    }
+}
+
 $plan = @()
 foreach ($pr in $Prs) {
+    # Per-PR effective prompt: inline-embedded sidecar when capture is on,
+    # otherwise the raw template.
+    $effectivePrompt = if ($promptPerPr.ContainsKey($pr)) { $promptPerPr[$pr] } else { $PromptFile }
     foreach ($eng in $Engines) {
         $outFile = Join-Path $RunDir "pr_${pr}.${eng}.json"
         $resumeSid = ''
@@ -239,6 +289,7 @@ foreach ($pr in $Prs) {
             Engine = $eng
             OutFile = $outFile
             FromSession = $resumeSid
+            PromptFile = $effectivePrompt
         }
     }
 }
@@ -270,7 +321,7 @@ foreach ($task in $plan) {
         if ($LASTEXITCODE -ne 0) {
             "[swarm-job] python exit $LASTEXITCODE for engine=$engine pr=$pr"
         }
-    } -ArgumentList $repoRoot, $workerScript, $task.Engine, $PromptFile, $task.OutFile, $task.Pr, $task.FromSession, [bool]$PersistSessions `
+    } -ArgumentList $repoRoot, $workerScript, $task.Engine, $task.PromptFile, $task.OutFile, $task.Pr, $task.FromSession, [bool]$PersistSessions `
       -Name "swarm-pr$($task.Pr)-$($task.Engine)"
     $jobs += $job
 }
@@ -302,6 +353,13 @@ foreach ($task in $plan) {
 }
 
 Write-Host "[swarm] validation: $($validResults.Count) ok / $($invalidResults.Count) invalid"
+# PowerShell ConvertTo-Json requires string keys for hashtable serialization;
+# coerce int PR keys -> strings so $capturePerPr / $promptPerPr survive.
+$captureFilesStr = @{}
+foreach ($k in $capturePerPr.Keys) { $captureFilesStr["$k"] = $capturePerPr[$k] }
+$perPrPromptStr = @{}
+foreach ($k in $promptPerPr.Keys) { $perPrPromptStr["$k"] = $promptPerPr[$k] }
+
 $summary = [pscustomobject]@{
     ts = $ts
     run_dir = $RunDir
@@ -312,6 +370,10 @@ $summary = [pscustomobject]@{
     plan = $plan
     persist_sessions = [bool]$PersistSessions
     auto_resume = [bool]$AutoResume
+    inline_capture = (-not [bool]$NoInlineCapture)
+    capture_files = $captureFilesStr
+    per_pr_prompt_files = $perPrPromptStr
+    prompt_template = $PromptFile
 }
 $summary | ConvertTo-Json -Depth 8 | Out-File -FilePath (Join-Path $RunDir '_summary.json') -Encoding utf8
 
@@ -376,3 +438,45 @@ if (-not $SkipRedteam -and (Test-Path $mergeOut)) {
 
 Write-Host "[swarm] done. Run dir: $RunDir"
 Write-Host "[swarm] To post comments: pwsh tools/swarm/comment_poster.ps1 -RunDir '$RunDir'"
+
+# ---- next-steps reminder ----------------------------------------------------
+# Surface follow-up options (resume, red-team, persona, etc.) so operators don't
+# have to remember the flag list. Long-form details:
+# tools/swarm/POST_RUN_OPTIONS.md.
+function Write-NextStepsFooter {
+    param(
+        [Parameter(Mandatory = $true)][string]$RunDir,
+        [Parameter(Mandatory = $true)][int]$ValidCount,
+        [Parameter(Mandatory = $true)][int]$InvalidCount,
+        [Parameter(Mandatory = $true)][int[]]$Prs,
+        [Parameter(Mandatory = $true)][string[]]$Engines
+    )
+    $total = $ValidCount + $InvalidCount
+    $prsCsv = ($Prs -join ',')
+    $engCsv = ($Engines -join ',')
+    Write-Host ""
+    Write-Host "[swarm-dispatch] complete. valid=$ValidCount/$total dir=$RunDir"
+    Write-Host ""
+    Write-Host "NEXT STEPS (see tools/swarm/POST_RUN_OPTIONS.md for details):"
+    Write-Host "  1. Inspect outputs      python tools/swarm/swarm_inspect.py $RunDir"
+    Write-Host "  2. Post comments        pwsh tools/swarm/comment_poster.ps1 -RunDir '$RunDir' -DryRun"
+    Write-Host "                          pwsh tools/swarm/comment_poster.ps1 -RunDir '$RunDir'"
+    Write-Host "  3. Auto-resume same PRs pwsh tools/swarm/swarm_dispatch.ps1 -Prs $prsCsv -Engines $engCsv -AutoResume"
+    Write-Host "  4. Resume one dissenter python tools/swarm/worker_runner.py --engine <eng> --from-session <sid> --prompt-file <followup.md> --persist-session"
+    Write-Host "  5. Red-team again       re-run with red-team prompt (omit -SkipRedteam) or invoke claude opus directly on final_merge_plan.json"
+    Write-Host "  6. Multi-turn deep-dive python tools/swarm/swarm_followup.py --config tools/swarm/examples/<x>.yaml"
+    Write-Host "  7. Switch engine bundle pwsh tools/swarm/swarm_dispatch.ps1 -Prs $prsCsv -Engines claude,kilo,deepseek"
+    Write-Host ""
+    Write-Host "Active sessions:  python tools/swarm/session_manager.py list"
+    Write-Host "Stats / drift:    python tools/swarm/swarm_stats.py"
+}
+
+try {
+    Write-NextStepsFooter -RunDir $RunDir `
+        -ValidCount ([int]$validResults.Count) `
+        -InvalidCount ([int]$invalidResults.Count) `
+        -Prs $Prs `
+        -Engines $Engines
+} catch {
+    Write-Warning "[swarm] footer print failed: $($_.Exception.Message)"
+}

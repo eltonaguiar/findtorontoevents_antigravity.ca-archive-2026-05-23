@@ -37,6 +37,12 @@ ENGINE_REQUIRED_KEYS: dict[str, tuple[str, ...]] = {
     "xai": ("X_AI_KEY", "XAI_API_KEY", "X_AI", "GROK_SUPER", "XAI_MODEL"),
     "inception": ("INCEPTION_AI_KEY", "INCEPTION_API_KEY", "INCEPTION_MODEL", "INCEPTION_API_URL"),
     "ollama_cloud": ("OLLAMA_CLOUD_KEY", "OLLAMA_CLOUD_MODEL", "OLLAMA_CLOUD_URL"),
+    # OpenRouter — OpenAI-compat HTTP gateway exposing 200+ models (vendor-
+    # prefixed model ids like `openai/gpt-4o-mini`, `anthropic/claude-haiku-4.5`).
+    # Single env key: OPENROUTER (Bearer token). OPENROUTER_MODEL is an
+    # optional model-id override; without it the default in api_consult.py's
+    # PROVIDERS table (`openai/gpt-4o-mini`) is used.
+    "openrouter": ("OPENROUTER", "OPENROUTER_MODEL"),
     # CLI engines authenticate via OAuth-stored tokens in their own config dirs;
     # they need USERPROFILE / APPDATA / LOCALAPPDATA passed through.
     "claude": (),
@@ -44,6 +50,28 @@ ENGINE_REQUIRED_KEYS: dict[str, tuple[str, ...]] = {
     "opencode": (),
     "kilo": (),
     "copilot": (),
+    # Cursor agent CLI: OAuth-stored session under %USERPROFILE%/.cursor;
+    # CURSOR_API_KEY is an optional override for headless / CI runs.
+    "agent": ("CURSOR_API_KEY", "CURSOR_AGENT_CLI"),
+    # Kimi CLI (Moonshot AI): OAuth via `kimi login` (token under ~/.kimi/);
+    # KIMI_API_KEY / MOONSHOT_API_KEY are optional API-key overrides for CI;
+    # KIMI_CLI lets the resolver find a non-default binary path.
+    "kimi": ("KIMI_API_KEY", "MOONSHOT_API_KEY", "KIMI_CLI"),
+    # openclaude (@gitlawb/openclaude): third-party Claude Code fork with a
+    # `--provider` flag routing to OpenAI / Gemini / DeepSeek / Anthropic /
+    # GitHub Models / Bedrock / Vertex / Foundry / Ollama. Pass through the
+    # union of provider keys it may consult; OPENCLAUDE_PROVIDER selects a
+    # default provider when the swarm `--model` arg is absent. Audit the
+    # package before each upgrade — see SWARM_DESIGN_NOTES.md trust section.
+    "openclaude": (
+        "OPENAI_API_KEY", "ANTHROPIC_API_KEY", "DEEPSEEK_API_KEY",
+        "DEEPSEEK_API", "GEMINI_API_KEY", "GOOGLE_API_KEY",
+        "GH_TOKEN", "GITHUB_TOKEN", "OPENCLAUDE_PROVIDER",
+    ),
+    # OpenAI Codex CLI: OAuth via `codex login` (ChatGPT-bundled, primary);
+    # OPENAI_API_KEY is an optional alternate auth path codex auto-detects.
+    # CODEX_HOME redirects the auth/config dir for CI multi-account isolation.
+    "codex": ("OPENAI_API_KEY", "CODEX_HOME"),
     "freebuff": (),
 }
 
