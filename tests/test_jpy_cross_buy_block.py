@@ -186,16 +186,23 @@ def test_rollback_flag_zero_keeps_block_active(monkeypatch) -> None:
 
 
 def test_non_forex_jpy_symbol_not_blocked() -> None:
-    """The rule is FOREX-asset-class-scoped — a non-FOREX EURJPY=X is unaffected."""
-    pick = _forex_pick(symbol="EURJPY=X", direction="BUY", asset_class="EQUITY")
+    """The rule is FOREX-asset-class-scoped — a non-FOREX EURJPY=X is unaffected.
+
+    2026-05-03 fix: build two fresh picks (one per call) — `passes_active_gate`
+    mutates `pick._penalties` in-place (audit_trail/quality_gates.py:4106-4118),
+    so reusing the same dict across two calls picks up the first call's mutation.
+    Mirrors the pattern in test_usdjpy_buy_allowed at :99-104.
+    """
     # EQUITY EURJPY is not blocked by JPY rule (other gates may apply, but
     # the JPY-cross-BUY rule specifically should not be the cause).
     # We validate by toggling the env and confirming both branches behave
     # identically for asset_class != FOREX.
-    result_default = passes_active_gate(pick)
+    pick_default = _forex_pick(symbol="EURJPY=X", direction="BUY", asset_class="EQUITY")
+    pick_disabled = _forex_pick(symbol="EURJPY=X", direction="BUY", asset_class="EQUITY")
+    result_default = passes_active_gate(pick_default)
     os.environ["JPY_CROSS_BUY_KILL_DISABLED"] = "1"
     try:
-        result_disabled = passes_active_gate(pick)
+        result_disabled = passes_active_gate(pick_disabled)
     finally:
         del os.environ["JPY_CROSS_BUY_KILL_DISABLED"]
     assert result_default == result_disabled
