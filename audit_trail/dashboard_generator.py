@@ -4257,7 +4257,17 @@ def _pnl_pct_looks_corrupt(pick: dict) -> bool:
     # backfill proves recovery > false-admission risk. Env opt-in allows
     # measurement without committing to default behavior change.
     sym = str(pick.get("symbol", "") or "").upper()
-    if "JPY" in sym and os.environ.get("PNL_PCT_CORRUPT_DIVERGENCE_JPY_RELAX", "0") == "1":
+    # 2026-05-03: scope the JPY-aware relax to FOREX asset_class only.
+    # Prior behavior fired on any symbol containing "JPY" (e.g. a hypothetical
+    # crypto pseudo-symbol), which would silently widen corruption tolerance
+    # outside the documented FOREX rescue scope. Tighten via asset_class
+    # check + the =X yfinance suffix as a belt-and-suspenders signal.
+    pick_ac = str(pick.get("asset_class", "") or pick.get("category", "") or "").upper()
+    is_forex_jpy = (
+        "JPY" in sym
+        and (pick_ac == "FOREX" or sym.endswith("=X"))
+    )
+    if is_forex_jpy and os.environ.get("PNL_PCT_CORRUPT_DIVERGENCE_JPY_RELAX", "0") == "1":
         try:
             jpy_threshold = float(
                 os.environ.get("PNL_PCT_CORRUPT_DIVERGENCE_JPY",
