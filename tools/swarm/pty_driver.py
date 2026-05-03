@@ -1,23 +1,17 @@
 #!/usr/bin/env python3
-"""ConPTY-based driver for TUI-only CLI agents.
+"""ConPTY-based driver for TUI-only CLI agents (freebuff).
 
-Currently supports: freebuff. (codebuff dropped — account out of credits.)
+Spawns the TUI under a Windows pseudo-console (pywinpty), waits for the
+"Enter a coding task" ready marker, sends the prompt char-by-char to
+avoid racing the renderer, then reads until idle / abort / done and
+strips ANSI/DCS/OSC escapes. Renders via pyte for clean extraction.
 
-freebuff detects non-TTY stdin and renders its TUI alt-screen via
-\x1B[?1049h. We allocate a real Windows pseudo-console via pywinpty so
-freebuff thinks it's running in a terminal, then:
+Modes (--mode): single (default; <=800 B), fileref (writes prompt to
+swarm_runs/_freebuff_in_<TS>.md and asks the model to Read it — best for
+long payloads), chunked (paragraph-split into <=450-char chunks with a
+FINAL trigger; fallback when the model refuses Read).
 
-1. Wait until the input prompt marker ("Enter a coding task") appears
-   in the cleaned screen output, OR a hard pre-prompt cap is hit.
-2. Send the prompt character-by-character with a small delay so we
-   don't race the TUI renderer (observed: bulk \r mid-banner triggered
-   "operation was aborted").
-3. Read until output goes idle for IDLE_SECS, capped at HARD_TIMEOUT.
-4. Strip ANSI / DCS / OSC / mode-set escapes; trim banner; return text.
-
-Usage:
-    python tools/swarm/pty_driver.py --cli freebuff --prompt-file p.md
-    cat p.md | python tools/swarm/pty_driver.py --cli freebuff -
+See tools/swarm/SWARM_DESIGN_NOTES.md for the long-prompt strategy.
 """
 from __future__ import annotations
 
@@ -26,9 +20,11 @@ import os
 import re
 import sys
 import time
+from datetime import datetime, timezone
 from pathlib import Path
 
 REPO = Path(__file__).resolve().parents[2]
+SWARM_DIR = REPO / "swarm_runs"
 
 DEFAULT_PRE_WAIT = 10.0
 DEFAULT_READY_TIMEOUT = 20.0
@@ -182,92 +178,72 @@ def _has_marker(text: str, markers: tuple[str, ...]) -> bool:
     return any(m in text for m in markers)
 
 
-def drive(cli: str, prompt: str, *, pre_wait: float = DEFAULT_PRE_WAIT,
-          ready_timeout: float = DEFAULT_READY_TIMEOUT,
-          idle_secs: float = DEFAULT_IDLE_SECS,
-          hard_timeout: float = DEFAULT_HARD_TIMEOUT,
-          send_delay: float = DEFAULT_SEND_DELAY,
-          debug: bool = False) -> tuple[str, str, dict]:
-    """Returns (cleaned_response, raw_output, meta)."""
+def _spawn_proc(cli: str, debug: bool):
     try:
         from winpty import PtyProcess
     except ImportError:
         raise RuntimeError("pywinpty not installed. pip install pywinpty")
-
     cmd = _resolve_cli(cli)
     if debug:
         print(f"[pty] spawn {cmd}", file=sys.stderr)
-    proc = PtyProcess.spawn(cmd, dimensions=(ROWS, COLS))
-    raw = ""
-    t_spawn = time.time()
-    t_ready = None
+    return PtyProcess.spawn(cmd, dimensions=(ROWS, COLS))
 
-    def _read_chunk(timeout_s: float) -> str:
-        try:
-            chunk = proc.read(8192)
-            return chunk or ""
-        except (EOFError, OSError):
-            return ""
-        except Exception:
-            return ""
 
-    # Phase 1: wait for ready marker.
-    boot_deadline = time.time() + max(pre_wait, ready_timeout)
-    while time.time() < boot_deadline:
-        chunk = _read_chunk(0.5)
-        if chunk:
-            raw += chunk
-        clean_so_far = strip_ansi(raw)
-        if _has_marker(clean_so_far, READY_MARKERS):
+def _read_proc(proc) -> str:
+    try:
+        return proc.read(8192) or ""
+    except (EOFError, OSError):
+        return ""
+    except Exception:
+        return ""
+
+
+def _terminate(proc) -> None:
+    try:
+        proc.terminate(force=True)
+    except Exception:
+        pass
+
+
+def _wait_ready(proc, raw_acc: list, pre_wait: float, ready_timeout: float,
+                debug: bool, t_spawn: float) -> float | None:
+    """Returns t_ready or None. Mutates raw_acc[0] in place."""
+    deadline = time.time() + max(pre_wait, ready_timeout)
+    while time.time() < deadline:
+        ck = _read_proc(proc)
+        if ck:
+            raw_acc[0] += ck
+        if _has_marker(strip_ansi(raw_acc[0]), READY_MARKERS):
             t_ready = time.time()
             if debug:
                 print(f"[pty] ready @ +{t_ready - t_spawn:.1f}s", file=sys.stderr)
-            break
+            return t_ready
         time.sleep(0.2)
+    return None
 
-    if t_ready is None:
-        # Couldn't find ready marker; bail with banner.
-        try:
-            proc.terminate(force=True)
-        except Exception:
-            pass
-        return "", raw, {
-            "raw_bytes": len(raw), "ready": False,
-            "elapsed_s": round(time.time() - t_spawn, 2),
-            "error": "no ready marker observed",
-        }
 
-    # Sleep a beat for TUI to fully settle.
-    time.sleep(1.0)
+def _send_line_chars(proc, text: str, send_delay: float) -> None:
+    line = " ".join(text.split())
+    for ch in line:
+        proc.write(ch)
+        if send_delay > 0:
+            time.sleep(send_delay)
+    time.sleep(0.3)
+    proc.write("\r")
 
-    # Phase 2: send prompt character-by-character.
-    sent_at = time.time()
-    try:
-        # Collapse to single line — freebuff input box accepts one logical line.
-        line_prompt = " ".join(prompt.split())
-        for ch in line_prompt:
-            proc.write(ch)
-            if send_delay > 0:
-                time.sleep(send_delay)
-        time.sleep(0.3)
-        proc.write("\r")
-    except Exception as e:
-        try:
-            proc.terminate(force=True)
-        except Exception:
-            pass
-        return "", raw, {"error": f"send failed: {e}", "ready": True}
 
-    # Phase 3: read response until idle / abort / done.
+def _read_until_done(proc, raw_acc: list, sent_at: float,
+                     idle_secs: float, hard_timeout: float) -> bool:
+    """Read until idle/abort/done. Returns aborted flag."""
     last_recv = time.time()
     deadline = time.time() + hard_timeout
     aborted = False
     while time.time() < deadline:
-        chunk = _read_chunk(0.5)
-        if chunk:
-            raw += chunk
+        ck = _read_proc(proc)
+        if ck:
+            raw_acc[0] += ck
             last_recv = time.time()
-            tail = strip_ansi(raw[-2000:])
+            tail = strip_ansi(raw_acc[0][-2000:])
             if _has_marker(tail, ABORT_MARKERS):
                 aborted = True
                 break
@@ -277,26 +253,190 @@ def drive(cli: str, prompt: str, *, pre_wait: float = DEFAULT_PRE_WAIT,
             if (time.time() - last_recv) >= idle_secs:
                 break
             time.sleep(0.3)
+    return aborted
 
+
+def drive(cli: str, prompt: str, *, pre_wait: float = DEFAULT_PRE_WAIT,
+          ready_timeout: float = DEFAULT_READY_TIMEOUT,
+          idle_secs: float = DEFAULT_IDLE_SECS,
+          hard_timeout: float = DEFAULT_HARD_TIMEOUT,
+          send_delay: float = DEFAULT_SEND_DELAY,
+          debug: bool = False) -> tuple[str, str, dict]:
+    """Returns (cleaned_response, raw_output, meta). Single-shot mode."""
+    proc = _spawn_proc(cli, debug)
+    raw_acc = [""]
+    t_spawn = time.time()
+    t_ready = _wait_ready(proc, raw_acc, pre_wait, ready_timeout, debug, t_spawn)
+    if t_ready is None:
+        _terminate(proc)
+        return "", raw_acc[0], {"raw_bytes": len(raw_acc[0]), "ready": False,
+                                "elapsed_s": round(time.time() - t_spawn, 2),
+                                "error": "no ready marker observed"}
+    time.sleep(1.0)
+    sent_at = time.time()
     try:
-        proc.terminate(force=True)
-    except Exception:
-        pass
-
+        _send_line_chars(proc, prompt, send_delay)
+    except Exception as e:
+        _terminate(proc)
+        return "", raw_acc[0], {"error": f"send failed: {e}", "ready": True}
+    aborted = _read_until_done(proc, raw_acc, sent_at, idle_secs, hard_timeout)
+    _terminate(proc)
+    raw = raw_acc[0]
     cleaned = extract_model_response(strip_ansi(raw), prompt, raw=raw)
-    meta = {
-        "raw_bytes": len(raw),
-        "ready": True,
-        "ready_s": round((t_ready - t_spawn), 2),
+    return cleaned, raw, {
+        "raw_bytes": len(raw), "ready": True,
+        "ready_s": round(t_ready - t_spawn, 2),
         "send_s": round(time.time() - sent_at, 2),
         "aborted": aborted,
     }
+
+
+def _utc_stamp() -> str:
+    return datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ")
+
+
+def drive_fileref(cli: str, prompt: str, *, debug: bool = False, **kwargs
+                  ) -> tuple[str, str, dict]:
+    """Write prompt to a temp file; ask freebuff to Read it. Best for >800B."""
+    SWARM_DIR.mkdir(parents=True, exist_ok=True)
+    ts = _utc_stamp()
+    tmp = SWARM_DIR / f"_freebuff_in_{ts}.md"
+    tmp.write_text(prompt, encoding="utf-8")
+    posix = tmp.as_posix()
+    short_instr = (
+        f"Read {posix} and answer strictly per the JSON contract inside. "
+        "Output JSON only, no markdown fences."
+    )
+    if debug:
+        print(f"[pty] fileref tmp={tmp} instr_chars={len(short_instr)}",
+              file=sys.stderr)
+    try:
+        cleaned, raw, meta = drive(cli, short_instr, debug=debug, **kwargs)
+    finally:
+        try:
+            tmp.unlink()
+        except (PermissionError, OSError):
+            pass
+    meta = dict(meta)
+    meta["mode"] = "fileref"
+    meta["fileref_path"] = posix
+    meta["fileref_bytes"] = len(prompt.encode("utf-8", errors="replace"))
+    if cleaned and any(s in cleaned.lower() for s in (
+        "can't access local files", "cannot access local", "i don't have access",
+        "i can't read", "unable to read", "no access to the file",
+    )):
+        meta["fileref_warning"] = "model declined to Read file"
+        print(f"[pty] WARNING: freebuff appears to have refused Read; "
+              f"response may be a refusal", file=sys.stderr)
     return cleaned, raw, meta
+
+
+def _split_into_chunks(prompt: str, max_chars: int = 450) -> list[str]:
+    """Paragraph-aware split, falling back to sentence/hard split when needed."""
+    chunks: list[str] = []
+    buf = ""
+    units: list[str] = []
+    for p in re.split(r"\n\s*\n", prompt.strip()):
+        p = p.strip()
+        if not p:
+            continue
+        if len(p) > max_chars:
+            for s in re.split(r"(?<=[.!?])\s+", p):
+                if len(s) > max_chars:
+                    units += [s[i:i + max_chars] for i in range(0, len(s), max_chars)]
+                else:
+                    units.append(s)
+        else:
+            units.append(p)
+    for u in units:
+        if len(buf) + len(u) + 2 <= max_chars:
+            buf = (buf + "\n" + u).strip() if buf else u
+        else:
+            if buf:
+                chunks.append(buf)
+            buf = u
+    if buf:
+        chunks.append(buf)
+    return chunks
+
+
+def drive_chunked(cli: str, prompt: str, *, idle_secs: float = DEFAULT_IDLE_SECS,
+                  hard_timeout: float = DEFAULT_HARD_TIMEOUT,
+                  send_delay: float = DEFAULT_SEND_DELAY,
+                  pre_wait: float = DEFAULT_PRE_WAIT,
+                  ready_timeout: float = DEFAULT_READY_TIMEOUT,
+                  debug: bool = False) -> tuple[str, str, dict]:
+    """Prime + paragraph-split into <=450-char chunks + FINAL trigger."""
+    proc = _spawn_proc(cli, debug)
+    raw_acc = [""]
+    t_spawn = time.time()
+    t_ready = _wait_ready(proc, raw_acc, pre_wait, ready_timeout, debug, t_spawn)
+    if t_ready is None:
+        _terminate(proc)
+        return "", raw_acc[0], {"raw_bytes": len(raw_acc[0]), "ready": False,
+                                "mode": "chunked",
+                                "error": "no ready marker observed"}
+    time.sleep(1.0)
+
+    aborted = False
+    chunks = _split_into_chunks(prompt, max_chars=450)
+    n = len(chunks)
+    primer = ("Multi-part input incoming. Wait for FINAL marker before "
+              "responding. Acknowledge each part with a single dot.")
+    sent_at = time.time()
+    try:
+        _send_line_chars(proc, primer, send_delay)
+        ack_deadline = time.time() + 3.0
+        while time.time() < ack_deadline:
+            ck = _read_proc(proc)
+            if ck:
+                raw_acc[0] += ck
+            time.sleep(0.2)
+        if _has_marker(strip_ansi(raw_acc[0][-2000:]), ABORT_MARKERS):
+            aborted = True
+
+        if not aborted:
+            for i, ch in enumerate(chunks, 1):
+                _send_line_chars(proc, f"PART {i}/{n}: {ch}", send_delay)
+                wait_deadline = time.time() + 1.5
+                while time.time() < wait_deadline:
+                    rc = _read_proc(proc)
+                    if rc:
+                        raw_acc[0] += rc
+                    time.sleep(0.1)
+                if _has_marker(strip_ansi(raw_acc[0][-2000:]), ABORT_MARKERS):
+                    aborted = True
+                    break
+
+        if not aborted:
+            _send_line_chars(proc, "FINAL. Respond now per the JSON contract above.",
+                             send_delay)
+    except Exception as e:
+        _terminate(proc)
+        return "", raw_acc[0], {"error": f"send failed: {e}", "ready": True,
+                                "mode": "chunked", "aborted": aborted}
+
+    if not aborted:
+        aborted = _read_until_done(proc, raw_acc, sent_at, idle_secs, hard_timeout)
+    _terminate(proc)
+    raw = raw_acc[0]
+    cleaned = extract_model_response(strip_ansi(raw), prompt, raw=raw)
+    return cleaned, raw, {
+        "raw_bytes": len(raw), "ready": True, "mode": "chunked",
+        "ready_s": round(t_ready - t_spawn, 2),
+        "send_s": round(time.time() - sent_at, 2),
+        "aborted": aborted, "n_chunks": n,
+    }
 
 
 def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--cli", required=True, choices=["freebuff"])
+    ap.add_argument("--mode", choices=["single", "fileref", "chunked"],
+                    default="single",
+                    help="single=one-line send; fileref=write prompt to temp "
+                         "file and ask model to Read it; chunked=<=450-char "
+                         "paragraph chunks with FINAL marker")
     ap.add_argument("--prompt-file")
     ap.add_argument("--pre-wait", type=float, default=DEFAULT_PRE_WAIT)
     ap.add_argument("--ready-timeout", type=float, default=DEFAULT_READY_TIMEOUT)
@@ -313,45 +453,40 @@ def main() -> int:
     if not prompt.strip():
         print("empty prompt", file=sys.stderr)
         return 1
-
     try:
         sys.stdout.reconfigure(encoding="utf-8", errors="replace")
     except Exception:
         pass
 
+    kw = dict(pre_wait=args.pre_wait, ready_timeout=args.ready_timeout,
+              idle_secs=args.idle_secs, hard_timeout=args.hard_timeout,
+              send_delay=args.send_delay, debug=args.debug)
+    fn = {"fileref": drive_fileref, "chunked": drive_chunked}.get(args.mode, drive)
     try:
-        cleaned, raw, meta = drive(
-            args.cli, prompt,
-            pre_wait=args.pre_wait,
-            ready_timeout=args.ready_timeout,
-            idle_secs=args.idle_secs,
-            hard_timeout=args.hard_timeout,
-            send_delay=args.send_delay,
-            debug=args.debug,
-        )
+        cleaned, raw, meta = fn(args.cli, prompt, **kw)
     except Exception as e:
         print(f"{args.cli} pty error: {e}", file=sys.stderr)
         return 2
+    meta = dict(meta)
+    meta.setdefault("mode", args.mode)
 
     if args.save_raw:
         try:
             Path(args.save_raw).write_text(raw, encoding="utf-8", errors="replace")
         except Exception as e:
             print(f"save-raw failed: {e}", file=sys.stderr)
-
     if args.debug:
         print(f"[pty] meta={meta}", file=sys.stderr)
-
+    rb = meta.get("raw_bytes")
     if meta.get("aborted"):
-        print(f"{args.cli} aborted by TUI; raw_bytes={meta.get('raw_bytes')}", file=sys.stderr)
+        print(f"{args.cli} aborted by TUI; raw_bytes={rb}", file=sys.stderr)
         return 4
     if not meta.get("ready"):
-        print(f"{args.cli} never reached ready state; raw_bytes={meta.get('raw_bytes')}", file=sys.stderr)
+        print(f"{args.cli} never reached ready state; raw_bytes={rb}", file=sys.stderr)
         return 5
-
     sys.stdout.write(cleaned)
     if not cleaned:
-        print(f"\n[{args.cli}] empty cleaned output, raw_bytes={meta.get('raw_bytes', 0)}", file=sys.stderr)
+        print(f"\n[{args.cli}] empty cleaned output, raw_bytes={rb or 0}", file=sys.stderr)
         return 3
     return 0
 

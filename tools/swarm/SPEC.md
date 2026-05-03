@@ -249,3 +249,88 @@ read-only.
 prints the synthesized body, prompts `y/N` per PR, writes the body to a
 temp file, calls `gh pr comment <pr> --body-file <tmp>`, and removes the
 temp file in `finally`. `-DryRun` skips the prompt and the post.
+
+## Session Manager
+
+[`session_manager.py`](session_manager.py) is an opt-in sqlite sidecar at
+`swarm_runs/_sessions.db` that persists a (session_id × engine × prompt ×
+message-log) record per worker invocation. It is **not** auto-enabled; pass
+`--persist-sessions` to [`swarm_run.py`](swarm_run.py) to turn it on.
+
+### Schema
+
+```sql
+CREATE TABLE sessions (
+  session_id TEXT PRIMARY KEY,
+  engine TEXT NOT NULL,
+  model TEXT,
+  created_utc TEXT NOT NULL,           -- "YYYY-MM-DDTHH:MM:SSZ"
+  last_used_utc TEXT NOT NULL,
+  prompt_bytes INTEGER,
+  prompt_sha256 TEXT,
+  cli_session_id TEXT,                 -- engine-native id if any (claude, etc.)
+  status TEXT,                         -- active | done | error | expired
+  metadata_json TEXT
+);
+CREATE TABLE messages (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  session_id TEXT NOT NULL REFERENCES sessions(session_id),
+  ts_utc TEXT NOT NULL,
+  role TEXT NOT NULL,                  -- user | assistant | system | tool
+  content TEXT NOT NULL,
+  output_bytes INTEGER DEFAULT 0,
+  latency_s REAL DEFAULT 0.0
+);
+CREATE INDEX idx_engine_status ON sessions(engine, status);
+CREATE INDEX idx_session_msgs   ON messages(session_id, id);
+```
+
+WAL is enabled (`PRAGMA journal_mode=WAL`) so concurrent fan-out workers can
+write without contention. Tables are created lazily on first call —
+`init_db()` is idempotent.
+
+### Three follow-up modes
+
+The session is the source-of-truth for the next turn. Three resume paths,
+in priority order:
+
+1. **Native CLI session id** — when an engine returns a real session
+   handle (today: `claude` via `--resume`, recorded under
+   `_swarm_meta.session_id` by [`worker_runner.py`](worker_runner.py) and
+   copied into `sessions.cli_session_id` post-run), pass it back via
+   `worker_runner --resume <cli_session_id>`. Cheapest, highest fidelity.
+
+2. **JSONL replay** (stateless API engines) — call
+   `replay_messages(session_id)` to get
+   `[{"role": "user|assistant", "content": "..."}, ...]` in chronological
+   order. Suitable as the `messages=[...]` argument to OpenAI-shaped APIs
+   (deepseek/cerebras/xai/inception). Use this for any engine without a
+   native session id.
+
+3. **MD-context fallback** — `render_md_context(session_id, max_chars=4000)`
+   compresses prior messages into a Markdown preamble (newest-first
+   budget-greedy with per-block soft cap). Pipe its output into a temp file
+   and pass `worker_runner --context-md <path>` for engines that have
+   neither session id nor `messages=` support (CLI engines without resume).
+
+### Ops CLI
+
+```
+python tools/swarm/session_manager.py list [--engine X] [--since-hours 24]
+python tools/swarm/session_manager.py show <session_id>
+python tools/swarm/session_manager.py expire [--hours 72]
+```
+
+`expire` flips `status='active' → 'expired'` for sessions whose
+`last_used_utc` is older than `--hours` (default 72). Run as a cron/janitor
+to keep the DB lean.
+
+### YAML config
+
+[`swarm_run.py`](swarm_run.py) accepts a `--config <path>.yaml` alternative
+to `--prompt-file`/`--engines`. Loaded via
+[`config_loader.load_config()`](config_loader.py) so `${VAR}` /
+`${VAR:-default}` substitution works; `${TS}` is also resolved to the
+current UTC stamp. Examples in
+[`examples/asset_class_audit.yaml`](examples/asset_class_audit.yaml) and
+[`examples/multi_model_qa.yaml`](examples/multi_model_qa.yaml).

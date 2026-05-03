@@ -11,3 +11,8 @@ jsonschema>=4.0
 # Required only if you use the `cerebras` engine (api_consult.py imports
 # cerebras.cloud.sdk lazily).
 cerebras-cloud-sdk>=1.0
+
+# YAML config support for swarm_run.py --config <path>.yaml. Read by
+# config_loader.load_config(); loader hard-fails with an actionable hint if
+# missing, so installs are only required when actually using YAML configs.
+pyyaml>=6.0

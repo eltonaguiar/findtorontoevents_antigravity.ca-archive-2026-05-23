@@ -191,13 +191,21 @@ def call_copilot(prompt: str, args: argparse.Namespace) -> tuple[str, str]:
 
 
 def call_pty_engine(engine: str, prompt: str, args: argparse.Namespace) -> tuple[str, str]:
-    """Drive freebuff (or other TUI-only engines) via pty_driver.py."""
+    """Drive freebuff (or other TUI-only engines) via pty_driver.py.
+
+    Auto-selects mode: prompts >800 bytes use --mode fileref (writes the
+    prompt to a temp file and instructs the TUI to Read it); otherwise
+    --mode single. The TUI input buffer empirically clamps at ~512-1024
+    chars, so single-shot fails on long briefs.
+    """
     pty_script = REPO / "tools" / "swarm" / "pty_driver.py"
-    cmd = [sys.executable, str(pty_script), "--cli", engine, "-",
-           "--hard-timeout", "300", "--idle-secs", "15"]
+    prompt_bytes = len(prompt.encode("utf-8", errors="replace"))
+    mode = "fileref" if prompt_bytes > 800 else "single"
+    cmd = [sys.executable, str(pty_script), "--cli", engine, "--mode", mode,
+           "-", "--hard-timeout", "300", "--idle-secs", "15"]
     rc, out, err = _run(cmd, stdin_data=prompt, timeout=420)
     if rc != 0:
-        sys.stderr.write(f"[{engine} pty rc={rc}] {err[-500:]}\n")
+        sys.stderr.write(f"[{engine} pty mode={mode} rc={rc}] {err[-500:]}\n")
     return out, ""
 
 

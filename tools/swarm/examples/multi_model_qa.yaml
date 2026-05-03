@@ -1,0 +1,20 @@
+# Minimal 3-engine ad-hoc QA fan-out.
+#
+# Drop your one-off prompt at swarm_runs/_adhoc_prompt.md (or change
+# prompt_file below) and run:
+#
+#   python tools/swarm/swarm_run.py --config tools/swarm/examples/multi_model_qa.yaml
+#
+# All three engines are stateless API providers — pairs cleanly with
+# --persist-sessions for follow-up turns via JSONL replay.
+
+name: multi_model_qa_${TS}
+prompt_file: swarm_runs/_adhoc_prompt.md
+out_dir: swarm_runs/qa_${TS}
+max_parallel: 3
+
+engines:
+  - name: deepseek
+    model: deepseek-chat
+  - name: xai
+  - name: cerebras
