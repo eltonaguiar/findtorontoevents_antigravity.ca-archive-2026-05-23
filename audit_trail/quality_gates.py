@@ -4276,9 +4276,27 @@ def passes_active_gate(pick: Dict[str, Any]) -> bool:
     # UEPS long-horizon (3y+) value picks bypass elite_grade D when flag ON;
     # elite_grade is calibrated for short-term momentum, not 3y value picks.
     # Grade F is still blocked unconditionally.
-    if _pick_grade == "F" or (
-        _pick_grade == "D" and not _ueps_long_horizon_bypass_active(pick)
-    ):
+    #
+    # 2026-05-03: BOND/ETF exemption — Phase 3 remediation.
+    # Bond strategies naturally score lower (no crypto boosters, lower vol).
+    # Elite_grade D/F was blocking TLT (ml_score 0.859), IEF (0.839), LQD (0.743)
+    # despite T2-quality metrics (PF 1.72, WR 50%). Exempting BOND and ETF
+    # classes from this gate until non-crypto scoring is fully calibrated.
+    # See ROOT_CAUSE_ANALYSIS_NON_CRYPTO.md Root Cause #6.
+    _ac_grade = (pick.get("asset_class") or pick.get("category") or "").upper().strip()
+    _is_bond_etf_exempt = _ac_grade in ("BOND", "ETF")
+    if _pick_grade == "F" and not _is_bond_etf_exempt:
+        logger.debug(
+            "Pick rejected: elite_grade=%s hard-blocked (%s %s)",
+            _pick_grade, symbol, pick.get("strategy", ""),
+        )
+        return False
+    elif _pick_grade == "F" and _is_bond_etf_exempt:
+        logger.debug(
+            "Pick exempt: elite_grade=%s bond/ETF exemption (%s %s)",
+            _pick_grade, symbol, pick.get("strategy", ""),
+        )
+    elif _pick_grade == "D" and not _ueps_long_horizon_bypass_active(pick) and not _is_bond_etf_exempt:
         logger.debug(
             "Pick rejected: elite_grade=%s hard-blocked (%s %s)",
             _pick_grade, symbol, pick.get("strategy", ""),
