@@ -3,8 +3,25 @@
     Fan-out swarm dispatcher: runs (PR x engine) review jobs in parallel,
     aggregates with merge-captain, optionally runs red-team pass.
 
+    TODO: AutoResume currently parses the human-readable table output of
+    `python tools/swarm/session_manager.py list`. If session_manager.py grows a
+    `list --json` mode, switch Resolve-SessionsForPRs to use it for robustness
+    (the table parser is tolerant of variable column widths but breaks if
+    column headers/order change).
+
 .EXAMPLE
     pwsh tools/swarm/swarm_dispatch.ps1 -Prs 669,676,665 -Engines claude,gemini,deepseek
+
+.EXAMPLE
+    # Resume an earlier review pass for the same PRs (manual session map).
+    pwsh tools/swarm/swarm_dispatch.ps1 -Prs 669,676 -Engines claude,deepseek `
+        -FromSessionsByPr @{ 669 = @{ deepseek = 'sid-abc'; claude = 'sid-xyz' };
+                             676 = @{ deepseek = 'sid-qrs' } }
+
+.EXAMPLE
+    # Auto-resume: scan _sessions.db for the most recent active session per
+    # (engine, PR) within the last 72h and reuse those.
+    pwsh tools/swarm/swarm_dispatch.ps1 -Prs 669,676 -Engines claude,deepseek -AutoResume
 
 .PARAMETER Prs
     Comma-separated PR numbers.
@@ -28,6 +45,21 @@
 .PARAMETER RunDir
     Override output dir. Default: swarm_runs/<UTC-timestamp>
 
+.PARAMETER FromSessionsByPr
+    Hashtable of per-(PR, engine) session ids to resume from. Shape:
+        @{ <pr-int> = @{ <engine-name> = '<session-id>'; ... }; ... }
+    Any (PR, engine) pair without an entry runs fresh. Mutually exclusive with -AutoResume.
+
+.PARAMETER PersistSessions
+    When set (default $true), append --persist-session to every worker invocation
+    so the round writes session rows to swarm_runs/_sessions.db. Pass
+    -PersistSessions:$false to skip persistence (e.g., cheap dry runs).
+
+.PARAMETER AutoResume
+    Scan swarm_runs/_sessions.db (via session_manager.py) for the most-recent
+    active session per (engine, PR) within the last 72h and use those as
+    -FromSessionsByPr. Mutually exclusive with explicit -FromSessionsByPr.
+
 .NOTES
     Workers are read-only. Comment posting is gated by comment_poster.ps1.
 #>
@@ -39,10 +71,18 @@ param(
     [switch]$SkipMerge,
     [switch]$SkipRedteam,
     [string]$PromptFile = "$PSScriptRoot/prompts/pr_review.md",
-    [string]$RunDir
+    [string]$RunDir,
+    [hashtable]$FromSessionsByPr = @{},
+    [switch]$PersistSessions = $true,
+    [switch]$AutoResume
 )
 
 $ErrorActionPreference = 'Stop'
+
+# Mutual-exclusivity guard: -AutoResume vs explicit -FromSessionsByPr.
+if ($AutoResume -and $FromSessionsByPr -and $FromSessionsByPr.Count -gt 0) {
+    throw "[swarm] -AutoResume and -FromSessionsByPr are mutually exclusive. Pick one."
+}
 
 $repoRoot = (Resolve-Path "$PSScriptRoot/../..").Path
 $ts = (Get-Date).ToUniversalTime().ToString('yyyyMMddTHHmmssZ')
@@ -51,17 +91,113 @@ New-Item -ItemType Directory -Path $RunDir -Force | Out-Null
 
 $workerScript = Join-Path $repoRoot 'tools/swarm/worker_runner.py'
 $validateScript = Join-Path $repoRoot 'tools/swarm/schema_validate.py'
+$sessionMgrScript = Join-Path $repoRoot 'tools/swarm/session_manager.py'
 $mergePrompt = Join-Path $repoRoot 'tools/swarm/prompts/merge_reviews.md'
 $redteamPrompt = Join-Path $repoRoot 'tools/swarm/prompts/redteam.md'
 
+function Resolve-SessionsForPRs {
+    <#
+    .SYNOPSIS
+        Scan _sessions.db (via session_manager.py list) for the most-recent
+        active session per (engine, PR) within the last 72h.
+    .OUTPUTS
+        Hashtable matching the shape of -FromSessionsByPr:
+            @{ <pr-int> = @{ <engine> = '<session-id>'; ... }; ... }
+    #>
+    param(
+        [Parameter(Mandatory = $true)][int[]]$Prs,
+        [Parameter(Mandatory = $true)][string[]]$Engines
+    )
+
+    $result = @{}
+    $listOutput = & python $sessionMgrScript list --since-hours 72 2>&1
+    if ($LASTEXITCODE -ne 0) {
+        Write-Warning "[swarm] session_manager.py list rc=$LASTEXITCODE; AutoResume yields empty map."
+        return $result
+    }
+
+    # Table format produced by session_manager._print_table:
+    #   session_id  engine  model  status  created_utc  last_used_utc  prompt_bytes
+    #   ----------  ------  -----  ------  -----------  -------------  ------------
+    #   <values...>
+    # Followed by "(no rows)" or "<N> active session(s)." footer.
+    $lines = @($listOutput | ForEach-Object { "$_" })
+    if ($lines.Count -lt 2) { return $result }
+
+    $headerIdx = -1
+    for ($i = 0; $i -lt $lines.Count; $i++) {
+        if ($lines[$i] -match '^\s*session_id\s+engine\b') { $headerIdx = $i; break }
+    }
+    if ($headerIdx -lt 0) { return $result }
+    if (($headerIdx + 2) -ge $lines.Count) { return $result }
+    # Skip header + separator row.
+    $dataLines = @()
+    for ($i = $headerIdx + 2; $i -lt $lines.Count; $i++) {
+        $ln = $lines[$i]
+        if ([string]::IsNullOrWhiteSpace($ln)) { break }
+        if ($ln -match 'active session') { break }
+        if ($ln -match '^\(no rows\)') { break }
+        $dataLines += $ln
+    }
+
+    # Each PR (engine -> sid) — list is already ORDER BY last_used_utc DESC,
+    # so the first hit per (engine, pr) wins.
+    foreach ($ln in $dataLines) {
+        # Whitespace-split: session_id engine model status created last_used prompt_bytes
+        $cols = ($ln -split '\s{2,}') | Where-Object { $_ -ne '' }
+        if ($cols.Count -lt 2) { continue }
+        $sid = $cols[0].Trim()
+        $eng = $cols[1].Trim()
+        if (-not ($Engines -contains $eng)) { continue }
+
+        # PR association: pull metadata_json via `show <sid>` and grep out_file path.
+        # The list table doesn't carry metadata, so we fetch detail per-row.
+        $showOut = & python $sessionMgrScript show $sid 2>&1
+        if ($LASTEXITCODE -ne 0) { continue }
+        $outFileMatch = ([regex]'pr_(\d+)\.[a-z_]+\.json').Match(($showOut -join "`n"))
+        if (-not $outFileMatch.Success) { continue }
+        $prNum = [int]$outFileMatch.Groups[1].Value
+        if (-not ($Prs -contains $prNum)) { continue }
+
+        if (-not $result.ContainsKey($prNum)) { $result[$prNum] = @{} }
+        if (-not $result[$prNum].ContainsKey($eng)) {
+            $result[$prNum][$eng] = $sid
+        }
+    }
+    return $result
+}
+
+if ($AutoResume) {
+    Write-Host "[swarm] -AutoResume scanning _sessions.db (last 72h) for $($Prs.Count) PR(s) x $($Engines.Count) engine(s)..."
+    $FromSessionsByPr = Resolve-SessionsForPRs -Prs $Prs -Engines $Engines
+    $resumePairCount = 0
+    foreach ($prKey in $FromSessionsByPr.Keys) {
+        $resumePairCount += @($FromSessionsByPr[$prKey].Keys).Count
+    }
+    Write-Host "[swarm] -AutoResume mapped $resumePairCount (PR, engine) resume pair(s)."
+}
+
 Write-Host "[swarm] run dir: $RunDir"
 Write-Host "[swarm] PRs: $($Prs -join ',')  engines: $($Engines -join ',')"
+Write-Host "[swarm] persist-sessions: $([bool]$PersistSessions)  resume-pairs: $((@($FromSessionsByPr.Keys) | Measure-Object).Count) PR(s)"
 
 $plan = @()
 foreach ($pr in $Prs) {
     foreach ($eng in $Engines) {
         $outFile = Join-Path $RunDir "pr_${pr}.${eng}.json"
-        $plan += [pscustomobject]@{ Pr = $pr; Engine = $eng; OutFile = $outFile }
+        $resumeSid = ''
+        if ($FromSessionsByPr.ContainsKey($pr)) {
+            $perPr = $FromSessionsByPr[$pr]
+            if ($perPr -is [hashtable] -and $perPr.ContainsKey($eng)) {
+                $resumeSid = [string]$perPr[$eng]
+            }
+        }
+        $plan += [pscustomobject]@{
+            Pr = $pr
+            Engine = $eng
+            OutFile = $outFile
+            FromSession = $resumeSid
+        }
     }
 }
 
@@ -73,17 +209,27 @@ foreach ($task in $plan) {
         Start-Sleep -Milliseconds 500
     }
     $job = Start-Job -ScriptBlock {
-        param($repoRoot, $worker, $engine, $promptFile, $outFile, $pr)
+        param($repoRoot, $worker, $engine, $promptFile, $outFile, $pr, $fromSession, $persistSession)
         Set-Location $repoRoot
-        & python $worker `
-            --engine $engine `
-            --prompt-file $promptFile `
-            --out-file $outFile `
-            --pr $pr 2>&1
+        $pyArgs = @(
+            $worker,
+            '--engine', $engine,
+            '--prompt-file', $promptFile,
+            '--out-file', $outFile,
+            '--pr', $pr
+        )
+        if ($fromSession) {
+            $pyArgs += @('--from-session', $fromSession)
+        }
+        if ($persistSession) {
+            $pyArgs += '--persist-session'
+        }
+        & python @pyArgs 2>&1
         if ($LASTEXITCODE -ne 0) {
             "[swarm-job] python exit $LASTEXITCODE for engine=$engine pr=$pr"
         }
-    } -ArgumentList $repoRoot, $workerScript, $task.Engine, $PromptFile, $task.OutFile, $task.Pr -Name "swarm-pr$($task.Pr)-$($task.Engine)"
+    } -ArgumentList $repoRoot, $workerScript, $task.Engine, $PromptFile, $task.OutFile, $task.Pr, $task.FromSession, [bool]$PersistSessions `
+      -Name "swarm-pr$($task.Pr)-$($task.Engine)"
     $jobs += $job
 }
 
@@ -122,6 +268,8 @@ $summary = [pscustomobject]@{
     valid_files = $validResults
     invalid_files = $invalidResults
     plan = $plan
+    persist_sessions = [bool]$PersistSessions
+    auto_resume = [bool]$AutoResume
 }
 $summary | ConvertTo-Json -Depth 8 | Out-File -FilePath (Join-Path $RunDir '_summary.json') -Encoding utf8
 
@@ -150,11 +298,15 @@ foreach ($f in $validResults) {
 
 $mergeOut = Join-Path $RunDir 'final_merge_plan.json'
 Write-Host "[swarm] running merge-captain (claude opus)..."
-& python $workerScript `
-    --engine claude `
-    --prompt-file $mergeInputPath `
-    --out-file $mergeOut `
-    --model opus 2>&1 | Out-File (Join-Path $RunDir '_merge.log') -Encoding utf8
+$mergeArgs = @(
+    $workerScript,
+    '--engine', 'claude',
+    '--prompt-file', $mergeInputPath,
+    '--out-file', $mergeOut,
+    '--model', 'opus'
+)
+if ($PersistSessions) { $mergeArgs += '--persist-session' }
+& python @mergeArgs 2>&1 | Out-File (Join-Path $RunDir '_merge.log') -Encoding utf8
 
 if (-not $SkipRedteam -and (Test-Path $mergeOut)) {
     $redteamInputPath = Join-Path $RunDir '_redteam_input.md'
@@ -169,11 +321,15 @@ if (-not $SkipRedteam -and (Test-Path $mergeOut)) {
 
     $redteamOut = Join-Path $RunDir 'redteam.json'
     Write-Host "[swarm] running fabrication-red-team (claude opus)..."
-    & python $workerScript `
-        --engine claude `
-        --prompt-file $redteamInputPath `
-        --out-file $redteamOut `
-        --model opus 2>&1 | Out-File (Join-Path $RunDir '_redteam.log') -Encoding utf8
+    $redteamArgs = @(
+        $workerScript,
+        '--engine', 'claude',
+        '--prompt-file', $redteamInputPath,
+        '--out-file', $redteamOut,
+        '--model', 'opus'
+    )
+    if ($PersistSessions) { $redteamArgs += '--persist-session' }
+    & python @redteamArgs 2>&1 | Out-File (Join-Path $RunDir '_redteam.log') -Encoding utf8
 }
 
 Write-Host "[swarm] done. Run dir: $RunDir"

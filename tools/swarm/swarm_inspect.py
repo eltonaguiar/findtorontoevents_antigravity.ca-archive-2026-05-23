@@ -1,0 +1,232 @@
+#!/usr/bin/env python3
+"""Inspect a swarm run directory: per-engine response size, status flags,
+preview of first/last chars. Fast-eyeballs whether engines returned real
+content vs stub/dummy/credit-exhausted/banner-only output.
+
+Heuristic flags applied to each engine response:
+  ZERO       : raw byte size == 0 (process produced no output at all)
+  TINY       : raw < 200 B (almost certainly garbage / banner-only)
+  SHORT      : raw < 1 KB (suspicious for substantive prompts)
+  HEALTHY    : raw >= 1 KB and parses as JSON if briefing was JSON-strict
+  CREDITS?   : raw contains "credits" / "quota" / "rate limit" / "billing"
+  AUTH?      : raw contains "401" / "403" / "unauthorized" / "forbidden"
+  TRUNCATED? : raw ends mid-word with no terminating brace/bracket
+  TUI_ONLY   : raw matches freebuff banner (only ASCII art + "Enter a coding task")
+
+Usage:
+    python tools/swarm/swarm_inspect.py <run_dir>
+    python tools/swarm/swarm_inspect.py --latest
+    python tools/swarm/swarm_inspect.py --latest --json
+"""
+from __future__ import annotations
+
+import argparse
+import json
+import re
+import sys
+from pathlib import Path
+
+REPO = Path(__file__).resolve().parents[2]
+SWARM_DIR = REPO / "swarm_runs"
+
+# Tight: only flag credit/quota when response looks like an ERROR message,
+# not when "credit" appears inside substantive JSON (e.g., "credit spread"
+# on a BOND strategy).
+CRED_RE = re.compile(
+    r"\b(out of credits?|insufficient credits?|no credits?|credit (?:limit|exhausted)|"
+    r"quota (?:exceeded|exhausted|reached)|"
+    r"rate[\s-]?limit(?:ed| reached| exceeded)|"
+    r"billing (?:issue|error|required)|"
+    r"insufficient (?:balance|funds))\b",
+    re.I,
+)
+AUTH_RE = re.compile(
+    r"\b(40[13]\b|unauthori[sz]ed|forbidden|invalid (?:api[\s_-]?key|token|credentials)|"
+    r"authentication (?:failed|required))\b",
+    re.I,
+)
+FREEBUFF_BANNER_RE = re.compile(
+    r"Enter a coding task|Free Coding Agent|Freebuff will run commands", re.I
+)
+
+
+def _flags(raw: str, json_obj: dict | None) -> list[str]:
+    flags: list[str] = []
+    n = len(raw)
+    if n == 0:
+        flags.append("ZERO")
+    elif n < 200:
+        flags.append("TINY")
+    elif n < 1024:
+        flags.append("SHORT")
+    else:
+        flags.append("HEALTHY")
+    if CRED_RE.search(raw):
+        flags.append("CREDITS?")
+    if AUTH_RE.search(raw):
+        flags.append("AUTH?")
+    # Truncation heuristic: ends mid-token without proper closure.
+    tail = raw.rstrip()[-3:] if raw.strip() else ""
+    if tail and tail[-1] not in ('}', ']', '"', '.', ')', '`', '\n'):
+        flags.append("TRUNCATED?")
+    if FREEBUFF_BANNER_RE.search(raw) and "• Thinking" not in raw:
+        flags.append("TUI_ONLY")
+    if json_obj and isinstance(json_obj, dict):
+        # Worker-runner stub envelope from un-parseable output.
+        if (json_obj.get("verdict") == "COMMENT_ONLY"
+                and json_obj.get("fabrication_risk", {}).get("level") == "HIGH"):
+            flags.append("PARSE_FAILED")
+    return flags
+
+
+def _preview(raw: str, n: int = 80) -> str:
+    if not raw:
+        return ""
+    s = raw.strip().replace("\n", " ").replace("\r", " ")
+    s = re.sub(r"\s+", " ", s)
+    return (s[:n] + "...") if len(s) > n else s
+
+
+def inspect_run(run_dir: Path) -> dict:
+    """Walk a swarm_runs/<TS>/ dir and return per-engine inspection report."""
+    if not run_dir.exists():
+        raise FileNotFoundError(f"{run_dir} does not exist")
+    engines: list[dict] = []
+    # Match engine.json (single fan-out) and pr_<N>.<engine>.json (PR dispatch).
+    for f in sorted(run_dir.iterdir()):
+        if f.suffix != ".json":
+            continue
+        if f.name.startswith("_"):
+            continue
+        if f.name in ("final_merge_plan.json", "redteam.json"):
+            continue
+        raw_path = f.with_suffix(f.suffix + ".raw.txt")
+        try:
+            envelope = json.loads(f.read_text(encoding="utf-8", errors="replace"))
+        except Exception:
+            envelope = None
+        try:
+            raw = raw_path.read_text(encoding="utf-8", errors="replace") if raw_path.exists() else ""
+        except Exception:
+            raw = ""
+        # Prefer filename-derived engine (what the worker invoked) over the
+        # envelope's engine field (which the model can spoof — e.g. cerebras
+        # responses sometimes claim engine="gpt-4o").
+        engine_name = f.stem.split(".")[-1]
+        if envelope and isinstance(envelope, dict) and not engine_name:
+            engine_name = envelope.get("engine") or ""
+        rec = {
+            "file": f.name,
+            "engine": engine_name,
+            "envelope_bytes": f.stat().st_size,
+            "raw_bytes": len(raw.encode("utf-8", errors="replace")),
+            "raw_path": str(raw_path) if raw_path.exists() else None,
+            "flags": _flags(raw, envelope),
+            "preview_head": _preview(raw, 100),
+            "preview_tail": _preview(raw[-200:], 80) if len(raw) > 200 else "",
+        }
+        engines.append(rec)
+
+    summary = {}
+    summary_path = run_dir / "_summary.json"
+    if summary_path.exists():
+        try:
+            summary = json.loads(summary_path.read_text(encoding="utf-8"))
+        except Exception:
+            summary = {}
+
+    # Status verdict per engine.
+    healthy = sum(1 for e in engines if "HEALTHY" in e["flags"])
+    suspect = sum(1 for e in engines
+                  if any(f in e["flags"] for f in ("ZERO", "TINY", "PARSE_FAILED",
+                                                  "CREDITS?", "AUTH?", "TUI_ONLY")))
+    return {
+        "run_dir": str(run_dir),
+        "engines": engines,
+        "engine_count": len(engines),
+        "healthy": healthy,
+        "suspect": suspect,
+        "summary": summary,
+    }
+
+
+def render_table(report: dict) -> str:
+    lines = [f"=== swarm_inspect: {report['run_dir']} ==="]
+    lines.append(f"engines={report['engine_count']}  healthy={report['healthy']}  suspect={report['suspect']}")
+    lines.append("")
+    headers = ["engine", "raw_B", "env_B", "flags", "preview"]
+    rows = [headers]
+    for e in report["engines"]:
+        rows.append([
+            e["engine"],
+            f"{e['raw_bytes']:>7}",
+            f"{e['envelope_bytes']:>5}",
+            ",".join(e["flags"]) or "-",
+            e["preview_head"][:60] + ("..." if len(e["preview_head"]) > 60 else ""),
+        ])
+    widths = [max(len(str(row[i])) for row in rows) for i in range(len(headers))]
+    for r_i, row in enumerate(rows):
+        line = " | ".join(str(c).ljust(widths[i]) for i, c in enumerate(row))
+        lines.append(line)
+        if r_i == 0:
+            lines.append("-+-".join("-" * w for w in widths))
+    if report["suspect"]:
+        lines.append("")
+        lines.append("⚠ Suspect engines (re-run individually with --debug):")
+        for e in report["engines"]:
+            sus = [f for f in e["flags"] if f in ("ZERO", "TINY", "PARSE_FAILED",
+                                                  "CREDITS?", "AUTH?", "TUI_ONLY", "TRUNCATED?")]
+            if sus:
+                lines.append(f"  - {e['engine']:<14} flags={','.join(sus)} raw={e['raw_path']}")
+    return "\n".join(lines)
+
+
+def find_latest_run() -> Path | None:
+    if not SWARM_DIR.exists():
+        return None
+    candidates = []
+    for p in SWARM_DIR.iterdir():
+        if p.is_dir() and p.name.startswith(("run_", "20")):
+            candidates.append(p)
+    if not candidates:
+        return None
+    return max(candidates, key=lambda p: p.stat().st_mtime)
+
+
+def main() -> int:
+    try:
+        sys.stdout.reconfigure(encoding="utf-8", errors="replace")
+        sys.stderr.reconfigure(encoding="utf-8", errors="replace")
+    except Exception:
+        pass
+    ap = argparse.ArgumentParser(description=__doc__)
+    ap.add_argument("run_dir", nargs="?")
+    ap.add_argument("--latest", action="store_true",
+                    help="auto-pick the most-recent swarm_runs/ subdir")
+    ap.add_argument("--json", action="store_true",
+                    help="emit JSON report instead of text table")
+    args = ap.parse_args()
+
+    if args.latest or not args.run_dir:
+        rd = find_latest_run()
+        if rd is None:
+            print("no run dirs found in swarm_runs/", file=sys.stderr)
+            return 1
+    else:
+        rd = Path(args.run_dir)
+
+    try:
+        report = inspect_run(rd)
+    except FileNotFoundError as e:
+        print(str(e), file=sys.stderr)
+        return 2
+
+    if args.json:
+        print(json.dumps(report, indent=2))
+    else:
+        print(render_table(report))
+    return 0 if report["suspect"] == 0 else 3
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

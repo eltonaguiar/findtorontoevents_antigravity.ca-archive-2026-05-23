@@ -334,3 +334,108 @@ to `--prompt-file`/`--engines`. Loaded via
 current UTC stamp. Examples in
 [`examples/asset_class_audit.yaml`](examples/asset_class_audit.yaml) and
 [`examples/multi_model_qa.yaml`](examples/multi_model_qa.yaml).
+
+## Resuming a fan-out (`--from-session-by-engine`)
+
+[`swarm_run.py`](swarm_run.py) supports resuming specific engines from a
+prior session while keeping the rest fresh. Two ways to drive it:
+
+1. **CLI flag** — comma-separated `ENGINE=SESSION_ID` pairs:
+
+   ```
+   python tools/swarm/swarm_run.py --prompt-file q2.md --engines deepseek,xai \
+       --from-session-by-engine deepseek=a3ca27a7-8aad-4e4b-a1cb-a45cf623bd63
+   # deepseek resumes; xai starts fresh.
+   ```
+
+2. **YAML field** per engine:
+
+   ```yaml
+   engines:
+     - name: deepseek
+       from_session: a3ca27a7-8aad-4e4b-a1cb-a45cf623bd63
+     - name: xai
+   ```
+
+Behaviour:
+
+- For each `(engine, session_id)` pair, the worker subprocess is invoked
+  with `--from-session <session_id>`, which auto-routes via the three
+  follow-up modes documented in *Session Manager* above (claude native
+  resume / API JSONL replay / MD-context fallback).
+- Resumed engines auto-set `--persist-session` so the chain can keep
+  growing on the same `session_id`. Fresh engines (not in the map) only
+  pre-allocate a new session if `--persist-sessions` is also passed.
+- The CLI map wins over the YAML field on conflict.
+- Stale map entries (engine not in the run) print a warning and are
+  ignored.
+- The resume map is recorded in `<out-dir>/_summary.json` under
+  `from_session_by_engine`.
+
+## Multi-turn followup ([`swarm_followup.py`](swarm_followup.py))
+
+Where [`swarm_run.py`](swarm_run.py) is a parallel **fan-out** (one prompt
+across N engines), [`swarm_followup.py`](swarm_followup.py) is a sequential
+**chain** (one engine, N turns, each building on the prior turn's session).
+Use it for priming -> analysis -> critique -> final flows where you want a
+single engine to refine its own work.
+
+### YAML shape
+
+```yaml
+name: forex-deep-dive
+engine: deepseek                  # single engine for the whole chain
+model: deepseek-chat              # optional
+out_dir: swarm_runs/followup_${TS}
+pr: 669                           # optional, applied to every turn
+json_strict: false                # optional fleet default
+turns:
+  - name: priming
+    prompt_file: prompts/forex_priming.md
+  - name: analysis
+    prompt: |
+      Now analyze the FOREX class against the data you just summarised.
+  - name: critique
+    prompt: |
+      Critique your own analysis. What's the weakest claim?
+  - name: final
+    prompt: |
+      Final JSON answer per the original contract.
+    capture_to: final.json     # optional — copies turn output to a stable name
+```
+
+A turn must specify exactly **one** of `prompt:` (inline) or
+`prompt_file:` (path). Inline prompts get written to a sidecar
+(`<out_dir>/_turn_<N>_<name>_prompt.md`) so the worker — which only reads
+`--prompt-file` — can consume them.
+
+### Session chaining
+
+Turn 1 starts a fresh session (worker auto-persists because the chain
+runner always passes `--persist-session`). After each turn, the runner
+reads the worker's output `_swarm_meta.session_id_db` and passes that as
+`--from-session` to the next turn. The shared session id surfaces in
+`<out_dir>/_chain_summary.json` as `chain_session_id`.
+
+If a turn fails to persist a session id (e.g. worker crashed), the chain
+stops with a clear stderr message rather than silently re-priming on a
+missing context.
+
+### Outputs
+
+Under `out_dir`:
+
+- `turn_<N>_<name>.json` + `turn_<N>_<name>.json.raw.txt` — per turn.
+- `_turn_<N>_<name>_prompt.md` — only for turns that used inline `prompt:`.
+- `<capture_to>` — optional alias copies (e.g. `final.json`).
+- `_chain_summary.json` — `{engine, model, out_dir, chain_session_id,
+  turns: [...], ok_count, total}`.
+
+### CLI
+
+```
+python tools/swarm/swarm_followup.py --config tools/swarm/examples/forex_deep_dive.yaml
+```
+
+See [`examples/forex_deep_dive.yaml`](examples/forex_deep_dive.yaml) for a
+real 4-turn chain that re-uses the asset-class audit briefing.
