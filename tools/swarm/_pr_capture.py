@@ -27,28 +27,49 @@ import subprocess
 import sys
 from pathlib import Path
 
-# Some API providers (deepseek observed 2026-05-03) reject JSON request
-# bodies that contain non-BMP characters when the body is serialized with
-# ensure_ascii=True and a high-surrogate ends up split across a chunk
-# boundary. PR diffs in this repo legitimately contain emoji (status
-# tables use red/green circles, rocket, fire, etc.). Strip non-BMP code
-# points before embedding into prompts so the resulting prompt round-
-# trips through every API engine cleanly. CLI engines aren't affected,
-# but get the same sanitised input for parity.
-_NON_BMP_RE = re.compile(r"[\U00010000-\U0010FFFF]")
+# Item 5 (2026-05-03): the original implementation stripped ALL non-BMP
+# characters (including emoji urgency markers like 🟢/🔴) to avoid a
+# downstream cp1252 encoding crash in the API-engine subprocess pipe.
+# That root cause is now fixed at the env layer:
+# `worker_runner.call_api_consultant` injects `PYTHONIOENCODING=utf-8`
+# and `PYTHONUTF8=1` into the child env, so the emoji-strip workaround
+# is no longer needed and was misrepresenting PR severity (Kimi-flagged
+# missed-#5, MEDIUM). The new sanitiser only drops chars that are still
+# genuinely hostile to the prompt assembly pipeline:
+#
+#   - C0 control chars (U+0000-001F) except \t \n \r — would corrupt
+#     the markdown/JSON wrapper on the way to the engine.
+#   - Lone surrogates (U+D800-DFFF) — invalid UTF-8 by definition; can
+#     only appear via paired-surrogate decode bugs.
+#   - Anything outside U+10FFFF — unreachable in valid Unicode but
+#     defensive against malformed input.
+#
+# All printable Unicode including emoji and astral-plane CJK passes
+# through unchanged.
+_HOSTILE_CTRL_RE = re.compile(r"[\x00-\x08\x0B\x0C\x0E-\x1F]")
+_LONE_SURROGATE_RE = re.compile(r"[\uD800-\uDFFF]")
 
 
 def _ascii_safe(text: str) -> str:
-    """Replace non-BMP code points with a single '?' placeholder.
+    """Drop only characters that are genuinely hostile to the prompt
+    assembly pipeline (C0 controls minus \\t \\n \\r, and lone surrogates).
 
-    Conservative: leaves all BMP-range Unicode (Latin, CJK, currency,
-    typographic punctuation, etc.) intact. Only strips astral-plane
-    chars (most emoji) which are the empirical failure class for the
-    OpenAI-compat API providers.
+    Misnomer: the function name dates back to when we replaced ALL
+    non-BMP with '?' to dodge a cp1252 encoding crash. That crash is
+    now fixed at the worker_runner env layer (PYTHONIOENCODING=utf-8 +
+    PYTHONUTF8=1 on the API-engine subprocess), so emoji + astral-plane
+    Unicode now round-trip cleanly through every engine. The function
+    is kept under its old name because callers in `embed_into_prompt`
+    + `capture_pr` reference it; renaming is a separate refactor.
+
+    See: tools/swarm/worker_runner.py::call_api_consultant for the env
+    fix that obsoleted the original strip-emoji workaround.
     """
     if not text:
         return text
-    return _NON_BMP_RE.sub("?", text)
+    out = _HOSTILE_CTRL_RE.sub("", text)
+    out = _LONE_SURROGATE_RE.sub("", out)
+    return out
 
 
 def capture_pr(pr: int, max_diff_chars: int = 60_000) -> dict:

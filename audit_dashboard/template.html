@@ -5809,6 +5809,7 @@ function renderCryptoPanel() {
   var mode = _CRYPTO_SPLIT_MODE;
   if (mode === 'score') {
     categories = [
+      { key: '__ALL__',         label: 'All Tiers', sub: 'all crypto picks (S+A+B+C)', icon: '\u{1F310}', color: 'var(--cyan)',     borderColor: 'rgba(34,211,238,0.45)' },
       { key: 'S-Tier (70+)',    label: 'S-Tier',  sub: 'score 70+',  icon: '\u{1F3C6}', color: 'var(--green)',  borderColor: 'rgba(34,197,94,0.4)' },
       { key: 'A-Tier (55-70)',  label: 'A-Tier',  sub: 'score 55-70', icon: '\u{1F947}', color: 'var(--yellow)', borderColor: 'rgba(245,158,11,0.35)' },
       { key: 'B-Tier (40-55)',  label: 'B-Tier',  sub: 'score 40-55', icon: '\u{1F948}', color: 'var(--orange)', borderColor: 'rgba(251,146,60,0.3)' },
@@ -5845,8 +5846,9 @@ function renderCryptoPanel() {
   }
 
   // ───── Matcher per mode ─────
-  var topKeys = categories.filter(function(c) { return c.key !== '__OTHER__'; }).map(function(c) { return c.key; });
+  var topKeys = categories.filter(function(c) { return c.key !== '__OTHER__' && c.key !== '__ALL__'; }).map(function(c) { return c.key; });
   function matchCatCrypto(pick, catKey) {
+    if (catKey === '__ALL__') return true;        // All-Tiers: every crypto pick (score-mode aggregate tile)
     if (catKey === '__OTHER__') {
       if (mode === 'source') {
         var src = pick.source_system || '?';

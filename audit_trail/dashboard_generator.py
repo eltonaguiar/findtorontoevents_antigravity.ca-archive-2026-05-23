@@ -432,7 +432,7 @@ def _summarize_big_movers(active: list[dict], closed: list[dict], threshold_pct:
             out.append(
                 {
                     "symbol": str(p.get("symbol") or ""),
-                    "asset_class": str(p.get("asset_class") or p.get("category") or "UNKNOWN").upper(),
+                    "asset_class": _coerce_asset_class(p),
                     "strategy": str(p.get("strategy") or p.get("source_system") or "unknown").lower(),
                     "system": str(p.get("source_system") or p.get("system") or "unknown").lower(),
                     "pnl_pct": round(float(pnl), 4),
@@ -3460,6 +3460,44 @@ def _derive_asset_class(
 
     # Default to equity only after all more-specific evidence failed.
     return "EQUITY"
+
+
+def _coerce_asset_class(p: dict) -> str:
+    """Final UNKNOWN-trap: re-derive when stamped value is empty / 'UNKNOWN' / 'NONE'.
+
+    Some upstream paths (regime_terminal, ad-hoc importers) set
+    asset_class='UNKNOWN' before _normalize_pick runs. This trap forces a
+    canonical re-derive via _derive_asset_class so 'stocks' category → EQUITY,
+    USDT-quoted symbols → CRYPTO, =X → FOREX, =F → COMMODITY/FUTURES, etc.
+
+    Per reports/DASHBOARD_3_ISSUES_2026_05_03.md §3.3 — additive, runs only
+    when the stamped value is unusable; otherwise returns the existing
+    upstream label unchanged.
+    """
+    if not isinstance(p, dict):
+        return "UNKNOWN"
+    raw_ac = str(p.get("asset_class") or "").strip().upper()
+    if raw_ac and raw_ac not in ("UNKNOWN", "NONE"):
+        return raw_ac
+    cat = str(p.get("category") or "").strip().upper()
+    if cat and cat != "UNKNOWN":
+        # Re-run through derivation with full pick context.
+        return _derive_asset_class(
+            symbol=p.get("symbol") or "",
+            raw=p,
+            source_system=str(p.get("source_system") or ""),
+            strategy=str(p.get("strategy") or ""),
+        )
+    # No category either — try symbol-only derivation as a last resort.
+    sym = str(p.get("symbol") or "").strip()
+    if sym:
+        return _derive_asset_class(
+            symbol=sym,
+            raw=p,
+            source_system=str(p.get("source_system") or ""),
+            strategy=str(p.get("strategy") or ""),
+        )
+    return "UNKNOWN"
 
 
 # ── JSON Pick Sources (skip mirrors/deploy copies) ──
