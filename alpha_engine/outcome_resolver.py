@@ -352,16 +352,45 @@ def _fetch_yfinance_ohlc_window(symbol: str,
             auto_adjust=False,
         )
 
+    _pool = None
+    future = None
     try:
-        with _cf.ThreadPoolExecutor(max_workers=1) as _pool:
-            future = _pool.submit(_fetch_history)
-            hist = future.result(timeout=YFINANCE_TIMEOUT_SECS)
+        _pool = _cf.ThreadPoolExecutor(max_workers=1)
+        future = _pool.submit(_fetch_history)
+        hist = future.result(timeout=YFINANCE_TIMEOUT_SECS)
     except _cf.TimeoutError:
+        if future is not None:
+            future.cancel()
+        if _pool is not None:
+            try:
+                _pool.shutdown(wait=False, cancel_futures=True)
+            except TypeError:
+                _pool.shutdown(wait=False)
         log.debug("yfinance history TIMED OUT (%ds) for %s", YFINANCE_TIMEOUT_SECS, symbol)
         return []
     except Exception as e:
+        if _pool is not None:
+            try:
+                _pool.shutdown(wait=False, cancel_futures=True)
+            except TypeError:
+                _pool.shutdown(wait=False)
         log.debug("yfinance history failed for %s: %s", symbol, e)
         return []
+    finally:
+        # Success path: clean blocking shutdown. Not-done path (BaseException
+        # like KeyboardInterrupt / SystemExit propagating through future.result)
+        # gets a non-blocking shutdown so the worker thread doesn't outlive the
+        # interpreter holding the yfinance HTTP socket.
+        if _pool is not None:
+            try:
+                if future is not None and future.done():
+                    _pool.shutdown(wait=True)
+                else:
+                    if future is not None:
+                        future.cancel()
+                    _pool.shutdown(wait=False, cancel_futures=True)
+            except Exception:
+                pass
 
     if hist is None or hist.empty:
         return []
@@ -634,6 +663,24 @@ def resolve_single_pick(pick: dict, live_price: Optional[float] = None,
 
     See ``reports/action_B_resolver_2026_04_27.md`` for context.
     """
+    # 2026-05-03: Skip resolution for BLACKLISTED_STRATEGIES so they do not
+    # contaminate per-strategy/per-class PF/WR aggregates. Picks remain in
+    # storage but are tagged exit_reason=BLACKLISTED for downstream filtering.
+    # Twin to smart_picks_engine.py:score_pick blacklist gate. Per
+    # reports/HEDGE_FUND_PR_MERGE_AUDIT_2026_05_03.md section 5.
+    try:
+        from alpha_engine.config import BLACKLISTED_STRATEGIES as _BLACKLIST
+    except Exception:
+        _BLACKLIST = []
+    _strat = (pick.get("strategy") or "").strip().lower()
+    if _strat and _strat in {s.lower() for s in _BLACKLIST}:
+        out = dict(pick)
+        out["status"] = "CLOSED"
+        out["exit_reason"] = "BLACKLISTED"
+        out["pnl_pct"] = 0.0
+        out["_blacklist_reason"] = f"strategy={_strat} in BLACKLISTED_STRATEGIES"
+        return out
+
     entry = _safe_float(pick.get("entry_price"))
     exit_p = _safe_float(pick.get("exit_price"))
     direction = _infer_direction(pick)

@@ -1,0 +1,27 @@
+# tools/swarm — minimal Python deps.
+#
+# All runtime modules use the stdlib by default. Optional packages
+# below unlock features; each has a graceful fallback or a clear
+# install hint when missing.
+
+# Strict JSON-Schema validation in schema_validate.py.
+# Falls back to a hand-rolled validator if missing.
+jsonschema>=4.0
+
+# Required only if you use the `cerebras` engine (api_consult.py imports
+# cerebras.cloud.sdk lazily; raises with a clear hint if missing).
+cerebras-cloud-sdk>=1.0
+
+# YAML config support for swarm_run.py / swarm_followup.py --config <path>.yaml.
+# Read by config_loader.load_config(); loader hard-fails with an actionable
+# install hint if missing, so installs are only required when actually using
+# YAML configs.
+pyyaml>=6.0
+
+# PTY driver dependencies for freebuff (Windows-only). Optional unless you
+# run the freebuff engine — pty_driver.py imports them lazily and emits a
+# clear install hint on ImportError.
+#   - pywinpty: ConPTY spawn (Windows pseudo-console).
+#   - pyte:     terminal screen renderer used to extract clean model output.
+pywinpty>=2.0; sys_platform == "win32"
+pyte>=0.8

@@ -64,6 +64,13 @@ jobs:
 
       - name: Run pytest smoke suite (live production endpoints)
         id: pytest
+        env:
+          # Opt-in gate: tests are skipped unless LIVE_SMOKE=1. This workflow
+          # (PR-touch + hourly cron + manual dispatch) is the canonical
+          # caller. Other PR CI does not set this and therefore does not
+          # block on live-prod regressions. See
+          # updates/2026-05-03-sports-smoke-cron-only.md.
+          LIVE_SMOKE: '1'
         run: |
           python3 -m pip install --quiet pytest
           python3 -m pytest tests/test_sports_endpoints_smoke.py -v --tb=short

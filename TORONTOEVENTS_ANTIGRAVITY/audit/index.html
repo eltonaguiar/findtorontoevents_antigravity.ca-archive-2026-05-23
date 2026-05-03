@@ -209,8 +209,8 @@
       <tr><td><strong>FindTorontoEvents.ca</strong></td><td class="num">4,422</td><td>&mdash;</td><td>&mdash;</td></tr>
       <tr><td>Eventbrite Toronto</td><td class="num">4,500&ndash;6,500</td><td>Partial overlap</td><td><span class="pill warn">Medium</span></td></tr>
       <tr><td>Meetup Toronto</td><td class="num">1,800&ndash;2,500</td><td>Some overlap</td><td><span class="pill warn">Medium</span></td></tr>
-      <tr><td>Toronto Public Library</td><td class="num">7,000&ndash;10,000/yr</td><td>0 (broken scraper)</td><td><span class="pill bad">Largest</span></td></tr>
-      <tr><td>Single in the City</td><td class="num">17 upcoming</td><td>0</td><td><span class="pill bad">Vertical</span></td></tr>
+      <tr><td>Toronto Public Library</td><td class="num">7,000&ndash;10,000/yr</td><td>6,356 &mdash; <strong>verified 2026-05-02</strong></td><td><span class="pill ok">Fixed</span></td></tr>
+      <tr><td>Single in the City</td><td class="num">17 upcoming</td><td>0 &mdash; scraper wired; site returns 403 (WAF/IP block)</td><td><span class="pill warn">Blocked upstream</span></td></tr>
       <tr><td>Flare Events</td><td class="num">6 upcoming</td><td>0</td><td><span class="pill bad">Vertical</span></td></tr>
       <tr><td>Toronto Dating Hub</td><td class="num">9 upcoming</td><td>0</td><td><span class="pill bad">Vertical</span></td></tr>
       <tr><td>Facebook Events</td><td class="num">2,000&ndash;5,000/yr</td><td>Minimal</td><td><span class="pill warn">Medium</span></td></tr>
@@ -271,8 +271,8 @@
       <tr><th>Priority</th><th>Action</th><th>Status</th></tr>
     </thead>
     <tbody>
-      <tr><td>1</td><td>TPL scraper rewrite (BiblioCommons gateway, ~7,200 events)</td><td><span class="pill ok">Shipped (2026-04-25)</span></td></tr>
-      <tr><td>2a</td><td>Single in the City scraper (Tribe REST API)</td><td><span class="pill ok">Shipped (2026-04-25)</span></td></tr>
+      <tr><td>1</td><td>TPL scraper rewrite (BiblioCommons gateway, ~7,200 events)</td><td><span class="pill ok">Verified in production (2026-05-02) &mdash; 6,356 events</span></td></tr>
+      <tr><td>2a</td><td>Single in the City scraper (Tribe REST API)</td><td><span class="pill warn">Scraper wired (2026-04-25); 0 events &mdash; singleinthecity.ca blocks server IP (403 host_not_allowed); needs proxy or alt source</span></td></tr>
       <tr><td>2b</td><td>Flare Events / Toronto Dating Hub scrapers</td><td><span class="pill warn">Deferred &mdash; needs JS rendering</span></td></tr>
       <tr><td>3</td><td>SQL silo decision (retire vs. reconnect)</td><td><span class="pill warn">Pending product call</span></td></tr>
       <tr><td>4</td><td>Eventbrite / Meetup official API connectors</td><td><span class="pill warn">Pending</span></td></tr>

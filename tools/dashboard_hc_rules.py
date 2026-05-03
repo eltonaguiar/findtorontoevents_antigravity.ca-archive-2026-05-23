@@ -371,6 +371,11 @@ def passes_high_conviction_pick(
     passed_registry: dict[str, str] | None = None,
 ) -> bool:
     """Same logic as passesHighConvictionPick() in audit_dashboard/hc_filter.js (v3)."""
+    # B18: shadow-probation picks are explicitly excluded from HC — they haven't
+    # earned a track record yet. Operator sees them on /audit but they don't
+    # pass the High-Conviction button filter.
+    if pick and pick.get("shadow_mode"):
+        return False
     if evaluate_hc_gates_1_to_9(pick, passed_registry=passed_registry):
         return True
     return passes_stamped_tier_supplemental_path(pick, passed_registry=passed_registry)
@@ -410,3 +415,28 @@ def passes_high_conviction_with_stamped_tier(
     if reasons:
         p["hf_conviction_reasons"] = list(reasons)
     return passes_high_conviction_pick(p)
+
+
+# ---------------------------------------------------------------------------
+# B17 (2026-05-02) — After-cost shadow HC gate (import from canonical source)
+# ---------------------------------------------------------------------------
+# Re-exported here so callers importing from dashboard_hc_rules don't need to
+# know about hc_gates_python.  Canonical implementation lives in hc_gates_python.
+try:
+    from tools.hc_gates_python import passes_hc_after_cost  # noqa: F401
+except ImportError:
+    import os as _os
+    from typing import Any as _Any, Dict as _Dict
+
+    def passes_hc_after_cost(pick: _Dict[str, _Any]) -> bool:  # type: ignore[misc]
+        """Fallback when hc_gates_python not importable."""
+        if _os.environ.get("HC_AFTER_COST_GATE_ENABLED", "0") != "1":
+            return True
+        net = pick.get("after_cost_net_per_trade")
+        lb = pick.get("wilson_lb_wr")
+        if net is None or lb is None:
+            return True
+        try:
+            return float(net) > 0 and float(lb) >= 50.0
+        except (TypeError, ValueError):
+            return True

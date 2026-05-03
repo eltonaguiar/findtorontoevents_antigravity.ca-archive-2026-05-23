@@ -150,6 +150,45 @@ def walk_forward_validate(
 
 
 # ---------------------------------------------------------------------------
+# 3b. Per-asset-class walk-forward (2026-05-02)
+#
+# MAJOR GOAL #1 surfaces per-class performance on /audit. Since
+# extract_strategy_trades() preserves asset_class on every trade, slice the
+# closed-pick set by class and run walk-forward on each slice independently.
+# Output is suitable to attach to dashboard_payload.json under a
+# walkforward.by_class key for the audit page.
+# ---------------------------------------------------------------------------
+
+def walk_forward_by_class(
+    payload: dict,
+    min_trades: int = 30,
+    train_size: int = 20,
+    test_size: int = 10,
+    step: int = 5,
+) -> dict:
+    """Run walk_forward_validate() per asset_class on the payload's closed
+    trades. Skips classes with fewer than min_trades clean (non-FLAT) trades.
+    """
+    closed = payload.get("picks", {}).get("recent_closed", []) if isinstance(payload, dict) else []
+    by_class: dict[str, list[dict]] = defaultdict(list)
+    for p in closed:
+        if not isinstance(p, dict):
+            continue
+        if p.get("_outcome") == "FLAT":
+            continue
+        cls = str(p.get("asset_class") or "CRYPTO").upper().strip() or "CRYPTO"
+        by_class[cls].append({
+            "pnl_pct": _float(p.get("pnl_pct")),
+            "timestamp": p.get("timestamp", ""),
+        })
+    return {
+        cls: walk_forward_validate(trades, train_size=train_size, test_size=test_size, step=step)
+        for cls, trades in by_class.items()
+        if len(trades) >= min_trades
+    }
+
+
+# ---------------------------------------------------------------------------
 # 4. Statistical tests
 # ---------------------------------------------------------------------------
 
@@ -379,6 +418,10 @@ def run_validation(min_trades: int = 10) -> dict:
         "marginal_count": sum(1 for r in results if r["verdict"] == "MARGINAL"),
         "failing_count": sum(1 for r in results if r["verdict"] == "FAILING"),
         "strategies": results,
+        # Per-asset-class walk-forward summary (MAJOR GOAL #1: institutional
+        # performance per asset class on /audit). May be empty for classes
+        # with fewer than 30 clean trades.
+        "by_class": walk_forward_by_class(payload),
     }
 
     # Save

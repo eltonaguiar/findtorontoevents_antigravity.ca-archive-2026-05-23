@@ -1,28 +1,20 @@
 # Event Data Quality Report
 
-**Generated:** 2026-04-24 22:37:19 
+**Generated:** 2026-05-02 05:29:14 
 
-**Total Events Analyzed:** 4380
+**Total Events Analyzed:** 11016
 
 ## Summary
 
 | Severity | Count |
 |----------|-------|
 | Critical | 0 |
-| High     | 3 |
-| Medium   | 2578 |
-| Low      | 16 |
-| **Total Issues** | 2597 |
+| High     | 2 |
+| Medium   | 2532 |
+| Low      | 17 |
+| **Total Issues** | 2551 |
 
 ## 🟠 High Priority Issues
-
-- **Duplicate Event (2 occurrences)**
-  - ID: `None`
-  - Details: Kipling industrial eats (Jane's Walk, 2.4 km)_2026-05-02T11:00:00Z_Kipling Station south parking lot
-  - Occurrences:
-    - `8a662b80b5ed2b590cea59131777fdf7`: Kipling industrial eats (Jane's Walk, 2.4 km)
-    - `8a662b80b5ed2b590cea59131777fdf7`: Kipling industrial eats (Jane's Walk, 2.4 km)
-  - Line: None
 
 - **Duplicate Event (2 occurrences)**
   - ID: `None`
@@ -42,13 +34,7 @@
 
 ## 🟡 Medium Priority Issues
 
-Total: 2578 issues. Showing first 50:
-
-- **Placeholder/SVG Image**
-  - ID: `5519bbe30db2731449d8d0c9adbfac0d`
-  - Title: Mead Making Workshop
-  - Image: data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20width='576'%20height='240'%20viewBo
-  - Line: 6
+Total: 2532 issues. Showing first 50:
 
 - **Empty Description**
   - ID: `08607b990beabca163bf325390df8cf1`
@@ -295,12 +281,17 @@ Total: 2578 issues. Showing first 50:
   - Title: OREO pop up
   - Line: 44
 
+- **Empty Description**
+  - ID: `0d9dcbf3e286d1c343c1a6281aa5eb6b`
+  - Title: FREE KFC
+  - Line: 45
 
-*...and 2528 more medium priority issues*
+
+*...and 2482 more medium priority issues*
 
 ## 🟢 Low Priority Issues
 
-Total: 16 issues. Showing first 50:
+Total: 17 issues. Showing first 50:
 
 - **Coordinates Outside Toronto GTA**
   - ID: `e503616b7e4ca9e02dc17ee1a96e1767`
@@ -362,40 +353,46 @@ Total: 16 issues. Showing first 50:
   - Line: 3115
 
 - **Coordinates Outside Toronto GTA**
+  - ID: `8b321e3ee317d8fa5053f85a3496460b`
+  - Title: Oakville Speed Dating (Ages 35-48)
+  - Coordinates: 43.4487921, -79.66470439999999
+  - Line: 3655
+
+- **Coordinates Outside Toronto GTA**
   - ID: `45b63bcf8a98a5367cb854628cb8c8b3`
   - Title: BAO April Open Studio+
   - Coordinates: 43.6869445, -79.762209
-  - Line: 3527
+  - Line: 3805
 
 - **Coordinates Outside Toronto GTA**
   - ID: `260579b81aac390d5c4ec1332dce9a2a`
   - Title: Mississauga Speed Dating (Age 40-50)
   - Coordinates: 43.5570868, -79.7119367
-  - Line: 3562
+  - Line: 3937
 
 - **Coordinates Outside Toronto GTA**
   - ID: `b95423541e73b574ce4a21cef3cfc4aa`
   - Title: Mississauga Mix & Clix Singles Party - FREE for la
   - Coordinates: 43.5570868, -79.7119367
-  - Line: 3905
+  - Line: 5689
 
 - **Coordinates Outside Toronto GTA**
   - ID: `1205072827949ff892bfb95bcdf7bb0f`
   - Title: Toronto Zoo Seasonal Opening — Splash Pad 2026
   - Coordinates: 43.8176, -79.1847
-  - Line: 3939
+  - Line: 5962
 
 - **Coordinates Outside Toronto GTA**
   - ID: `8677a17fa7a84164c0bef196fb05a9a2`
   - Title: Toronto Zoo Summer Camp 2026
   - Coordinates: 43.8176, -79.1847
-  - Line: 4152
+  - Line: 8483
 
 - **Coordinates Outside Toronto GTA**
   - ID: `81720ab6bf693553f11d9d9115dece15`
   - Title: Toronto Zoo Halloween — Howloween 2026
   - Coordinates: 43.8176, -79.1847
-  - Line: 4343
+  - Line: 9977
 
 ## Recommendations
 
