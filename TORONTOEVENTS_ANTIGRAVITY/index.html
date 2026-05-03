@@ -90,7 +90,13 @@
               var events = Array.isArray(parsed) ? parsed
                           : (parsed && Array.isArray(parsed.events) ? parsed.events : null);
               if (!events) throw new Error("Unexpected shape from " + src);
-              window.__RAW_EVENTS__ = events;
+               // Filter out past-dated events still tagged UPCOMING
+               var _today = new Date().toISOString().slice(0, 10);
+               events = events.filter(function(e) {
+                 var _ed = e.date || e.start_date || e.startDate || "";
+                 return !_ed || _ed >= _today;
+               });
+               window.__RAW_EVENTS__ = events;
               console.log("✅ [events-cache] Loaded " + events.length + " events from " + src);
               return txt;
             })

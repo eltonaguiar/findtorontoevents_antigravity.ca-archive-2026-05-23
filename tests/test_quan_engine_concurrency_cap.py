@@ -63,6 +63,9 @@ def _make_quan_pick(symbol: str, direction: str = "LONG", entry: float = 1.0,
     The ``seed`` field is just used to make confidence values vary across
     picks — the dedup key is (symbol, direction) so two raw picks for the
     same pair end up needing the concurrency cap to gate them.
+
+    Uses quan_engine_position (not quan_engine_scalp which is retired)
+    so picks survive the blocklist gate.
     """
     return {
         "symbol": symbol,
@@ -71,8 +74,8 @@ def _make_quan_pick(symbol: str, direction: str = "LONG", entry: float = 1.0,
         "take_profit": entry * 1.005,
         "stop_loss": entry * 0.993,
         "confidence": 0.65,
-        "strategies_agreed": ["quan_engine_scalp"],
-        "mode": "scalp",
+        "strategies_agreed": ["quan_engine_position"],
+        "mode": "position",
         "status": "ACTIVE",
         # entry_time intentionally omitted to test the backfill.
         "_seed": seed,
