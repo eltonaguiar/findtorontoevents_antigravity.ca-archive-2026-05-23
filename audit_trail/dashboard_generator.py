@@ -4166,7 +4166,16 @@ _MULTI_ASSET_BRIDGE_PREFIXES = ("multi_asset_", "cta_")
 # forex headline PF from 2.23 to 0.007.)
 _PNL_PCT_CORRUPT_MIN_REPORTED = 20.0   # only check rows where |reported| > 20%
 _PNL_PCT_CORRUPT_MAX_IMPLIED = 1.0     # implied move must be < 1% to flag
-_PNL_PCT_CORRUPT_DIVERGENCE = 10.0     # reported / implied ratio must exceed this
+_PNL_PCT_CORRUPT_DIVERGENCE = 10.0     # reported / implied ratio must exceed this (non-JPY)
+# 2026-05-03: JPY pairs trade at 2-decimal scale (USDJPY 150.25) vs 4-decimal
+# majors (EURUSD 1.0850). Legitimate 5-pip wins compute as +0.0316% implied;
+# some feeders report 0.5%-25% pnl_pct on the same outcome → 15-790x divergence
+# at the 10x threshold this filter rejected ~258 valid JPY wins, contributing
+# to the false FOREX PF 0.27 (verified 2026-05-03 deep-dive). The original
+# 2026-04-18 Codex corrupt rows had 9000x+ divergence on JPY pairs, so 50x
+# still catches genuine corruption while admitting valid wins.
+# Rollback: PNL_PCT_CORRUPT_DIVERGENCE_JPY env var override.
+_PNL_PCT_CORRUPT_DIVERGENCE_JPY = 50.0
 
 # Sane per-class price-move ceilings (per single closed trade).
 # Forex pairs and bond ETFs cannot move 50%+ in a swing window without the
@@ -4237,6 +4246,26 @@ def _pnl_pct_looks_corrupt(pick: dict) -> bool:
     # are exactly the corruption pattern we want to catch.
     if abs(implied) < 1e-6:
         return True
+    # JPY-aware divergence threshold (Phase 3 opt-in, 2026-05-03).
+    # Default: keeps original 10x threshold (no behavior change).
+    # Opt-in via PNL_PCT_CORRUPT_DIVERGENCE_JPY_RELAX=1 → use 50x for JPY pairs.
+    # Rationale: the FOREX rescue 2026-05-03 deep-dive proposed relaxing JPY
+    # divergence to admit legitimate JPY wins that pip-vs-percent feeder
+    # confusion makes look corrupt; smoke-testing showed divergence often
+    # exceeds 50x even on plausibly-legitimate cases (750x for USDJPY 5-pip
+    # win reported as 25%), so default is conservative until offline A/B
+    # backfill proves recovery > false-admission risk. Env opt-in allows
+    # measurement without committing to default behavior change.
+    sym = str(pick.get("symbol", "") or "").upper()
+    if "JPY" in sym and os.environ.get("PNL_PCT_CORRUPT_DIVERGENCE_JPY_RELAX", "0") == "1":
+        try:
+            jpy_threshold = float(
+                os.environ.get("PNL_PCT_CORRUPT_DIVERGENCE_JPY",
+                               _PNL_PCT_CORRUPT_DIVERGENCE_JPY)
+            )
+        except (TypeError, ValueError):
+            jpy_threshold = _PNL_PCT_CORRUPT_DIVERGENCE_JPY
+        return abs(reported / implied) >= jpy_threshold
     return abs(reported / implied) >= _PNL_PCT_CORRUPT_DIVERGENCE
 
 
