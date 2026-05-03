@@ -72,3 +72,113 @@
 **Action required:** authors of #661 and #608 should investigate and fix pre-existing test failures. #615 and #597 are explicitly held PRs — do not merge until authors address test failures and risk flags. No action required on main branch.
 
 ---
+
+## 03:00 UTC
+
+**Verdict:** GREEN
+
+**Main CI Tests (last 5 observable runs):** 5 success, 0 failure, 0 in_progress
+
+> Note: `gh` CLI unavailable; CI status inferred from GitHub MCP check-run API.
+> All 5 most recent commits on main (HEAD `cf30a173`, 03:23Z) are `[skip ci]` bot pushes:
+> Sustained Gainer scan (03:23Z), Breakout Arena scan (03:22Z), two merge commits (03:22Z),
+> and audit-dashboard payload refresh (03:22Z). No CI Tests workflow triggered on main.
+> Verdict unchanged from 02:00 UTC — main remains GREEN.
+
+**New activity since 02:00 UTC:**
+
+| PR | Branch | test(3.11) | test(3.12) | scan | verdict |
+|----|--------|-----------|-----------|------|---------|
+| #721 (opened 03:21Z, docs) | docs/peer-state-summary-2026-05-03 | — | — | ✅ 03:23Z | GREEN (docs-only) |
+| #720 (opened 03:18Z, code) | audit-credibility-supplements-2026-05-02 | 🔄 in_progress | 🔄 in_progress | ✅ 03:21Z | PENDING |
+
+PR #720 (`feat(crypto-panel): Overall tile + master plan`) — CI Tests run `25268619868` started at 03:18:46Z, both matrix jobs still in_progress as of report time (~03:30Z). Changes are template.html JS/HTML only; Python test results TBD. No failure observed yet.
+
+**Chronic workflows:** none (unchanged — cascade-cancel pattern on PRs #597/#608/#615/#661 are intra-run fail-fast siblings, not independent chronic-cancellation events)
+
+**Open PRs RED (all pre-existing, no new pushes since 02:00 UTC):**
+
+- **#661** — `Infrastructure v2.0` — test(3.11) ❌ FAILURE (07:36–07:39Z, 2026-05-02), test(3.12) cancelled
+  - Classification: **AUTHOR_FIX** — ImportError in `statistical_rigor.py`; Wire-Up Rule gap
+  - Action: fix ImportError, add Wiring Plan, re-push
+
+- **#615** — `fix: 5 scanner blockers` (HELD per #625) — test(3.12) ❌ FAILURE (06:13–06:18Z, 2026-05-02), test(3.11) cancelled
+  - Classification: **AUTHOR_FIX** — 10 failing tests + risky circuit_breaker.json reset; do not merge
+  - Action: fix 10 failing tests, address CB reset risk
+
+- **#608** — `test(tradingagents): B26 smoke` — test(3.11) ❌ FAILURE (06:13–06:17Z, 2026-05-02), test(3.12) cancelled
+  - Classification: **AUTHOR_FIX** — test failure on initial push; no re-push in ~21h
+  - Action: investigate test(3.11) failure log, fix or rerun
+
+- **#597** — `P0 fixes + USDCHF investigation` — test(3.11) ❌ FAILURE (06:14Z, 2026-05-02), test(3.12) cancelled (2 runs)
+  - Classification: **AUTHOR_FIX** — bundled PR with test failures on both Python versions; pick_revalidator is opt-in sidecar with no Wire-Up yet
+  - Action: isolate and fix failing tests before merging
+
+**Action required:** none on main. Watch PR #720 CI Tests (in_progress); if they fail, reclassify to RED next hour. PRs #661/#608/#597 authors should fix tests; #615 remains HELD.
+
+---
+
+## 04:00 UTC
+
+**Verdict:** GREEN
+
+**Main CI Tests (last 5 observable runs):** 5 success, 0 failure, 0 in_progress
+
+> Note: `gh` CLI unavailable; CI status inferred from GitHub MCP check-run API.
+> Main branch HEAD (`1ae9ba1d`, 04:04Z) is a bot merge commit following `[skip ci]` bot pushes
+> (audit-dashboard payload refresh 04:04Z, Gainer Capture 04:03Z, CI-improvement report 04:02Z,
+> Live Spike Trader 03:58Z, Dynamic universe 03:57Z). No CI Tests triggered on main HEAD.
+> Last code PR with full CI run: PR #719 (merged 03:19Z, `feat(gates+audit): B18 shadow-mode
+> auto-promotion`) — 4/4 checks GREEN: test(3.11) ✅, test(3.12) ✅, scan ✅, validate ✅.
+> Verdict unchanged from 03:00 UTC.
+
+**New activity since 03:00 UTC:**
+
+| PR | Branch | test(3.11) | test(3.12) | scan | verdict |
+|----|--------|-----------|-----------|------|---------|
+| #719 (merged 03:19Z, code) | feat/b18-shadow-promote-2026-05-03 | ✅ 02:55Z | ✅ 02:55Z | ✅ 02:52Z | GREEN ✅ |
+| #720 (open, code) | audit-credibility-supplements-2026-05-02 | ✅ 03:24Z | ✅ 03:24Z | ✅ 03:21Z | GREEN ✅ (was PENDING at 03:00Z) |
+| #721 (open, docs) | docs/peer-state-summary-2026-05-03 | — | — | ✅ 03:23Z | scan-only |
+| #722 (opened 03:27Z, docs) | audit/hourly-03z | — | — | — | no CI (docs-only) |
+| #723 (opened 03:36Z, code) | feat/b18-shadow-promote-v2-2026-05-03 | — | — | — | **NO CI YET** |
+| #724 (opened 03:40Z, docs/reports) | investigation/forex-crypto-deep-dives | — | — | ✅ 03:52Z | scan-only |
+| #725 (opened 03:58Z, docs) | verify/audit-mobile-load-2026-05-03 | — | — | ✅ 04:00Z | scan-only |
+
+PR #720 was PENDING at 03:00Z — now confirmed GREEN (test 3.11 ✅ 03:24Z, test 3.12 ✅ 03:24Z).
+
+PR #723 (`feat/b18-shadow-promote-v2-2026-05-03`) — NEW code PR opened 03:36Z with Python changes to
+`quality_gates.py`, `dashboard_generator.py`, `tools/dashboard_hc_rules.py`, and 13 new tests. Zero
+check runs visible as of 04:00Z. PR body reports 13/13 tests pass locally + py_compile OK. Expected to
+trigger full CI Tests on next push; monitor next hour.
+
+**Chronic workflows:** none
+
+> Per-workflow `gh run list --workflow` unavailable (gh CLI absent). No new cancellation patterns
+> observed in PR check-run data since 03:00Z. Cascade-cancel pattern on PRs #597/#608/#615/#661
+> are intra-run fail-fast siblings, not independent chronic-cancellation events.
+
+**Open PRs RED (all pre-existing, no new pushes since 03:00 UTC):**
+
+- **#661** — `Infrastructure v2.0 — Track Calculator, PSR/DSR Validation, Decay Tracker`
+  - test(3.11) ❌ FAILURE, test(3.12) cancelled (07:36–07:39Z, 2026-05-02) — unchanged
+  - Classification: **AUTHOR_FIX** — ImportError in `statistical_rigor.py`; Wire-Up Rule gap; HOLD confirmed
+  - Action: fix ImportError, add Wiring Plan, re-push
+
+- **#615** — `fix: resolve 5 scanner blockers` (HELD per broadcast #625)
+  - test(3.12) ❌ FAILURE, test(3.11) cancelled (06:13–06:18Z, 2026-05-02) — unchanged
+  - Classification: **AUTHOR_FIX** — 10 failing tests + risky circuit_breaker.json reset; do not merge
+  - Action: fix 10 failing tests, address CB reset risk
+
+- **#608** — `test(tradingagents): B26 smoke`
+  - test(3.11) ❌ FAILURE, test(3.12) cancelled (06:13–06:17Z, 2026-05-02) — unchanged, no re-push in ~22h
+  - Classification: **AUTHOR_FIX**
+  - Action: investigate test(3.11) failure, fix or request rerun
+
+- **#597** — `P0 fixes + USDCHF investigation`
+  - test(3.11) ❌ FAILURE, test(3.12) cancelled (06:14Z, 2026-05-02) — unchanged
+  - Classification: **AUTHOR_FIX** — bundled PR; pick_revalidator has no Wire-Up yet
+  - Action: isolate and fix failing tests before merging
+
+**Action required:** none on main. Monitor PR #723 (code PR, no CI run observed yet) next hour. PRs #661/#608/#597 authors should fix tests; #615 remains HELD.
+
+---
