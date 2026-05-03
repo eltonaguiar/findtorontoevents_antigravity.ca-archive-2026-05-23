@@ -156,7 +156,8 @@ def run_one(engine: str, prompt_file: Path, out_file: Path,
             *, pr: int | None, json_strict: bool, model: str | None,
             session_id: str | None = None,
             from_session: str | None = None,
-            persist_session: bool = False) -> dict:
+            persist_session: bool = False,
+            persona: str | None = None) -> dict:
     cmd = [sys.executable, str(WORKER),
            "--engine", engine,
            "--prompt-file", str(prompt_file),
@@ -173,6 +174,8 @@ def run_one(engine: str, prompt_file: Path, out_file: Path,
         cmd += ["--from-session", from_session]
     if persist_session:
         cmd += ["--persist-session"]
+    if persona:
+        cmd += ["--persona", persona]
     t0 = time.time()
     try:
         proc = subprocess.run(cmd, capture_output=True, text=True,
@@ -278,6 +281,8 @@ def _engines_from_yaml(cfg: dict) -> list[dict]:
                 entry["json_strict"] = bool(item["json_strict"])
             if item.get("from_session"):
                 entry["from_session"] = str(item["from_session"])
+            if item.get("persona"):
+                entry["persona"] = str(item["persona"])
             out.append(entry)
         else:
             raise SystemExit(f"[swarm-run] bad engine entry type: {item!r}")
@@ -322,6 +327,10 @@ def main() -> int:
                          "--persist-session so the chain can continue.")
     ap.add_argument("--list-engines", action="store_true",
                     help="print supported engine names and exit")
+    ap.add_argument("--persona", default=None,
+                    help="default persona for all engines (per-engine YAML "
+                         "`persona:` overrides). Name resolved by worker_runner: "
+                         "<name>.md > <name>_specialist.md > path.")
     # Force utf-8 stdout/stderr so unicode in help text + tracebacks doesn't
     # crash on Windows cp1252.
     try:
@@ -359,6 +368,7 @@ def main() -> int:
     pre_hook: str | None = args.pre_hook
     post_hook: str | None = args.post_hook
     red_team: bool = bool(args.red_team)
+    fleet_persona: str | None = args.persona
 
     from_session_map = _parse_from_session_by_engine(args.from_session_by_engine)
 
@@ -407,6 +417,11 @@ def main() -> int:
             post_hook = str(cfg["post_hook"])
         if not red_team and cfg.get("red_team"):
             red_team = bool(cfg["red_team"])
+        # Top-level YAML persona is the fleet default; per-engine YAML
+        # `persona:` (handled in _engines_from_yaml) overrides per engine.
+        # Precedence: per-engine YAML > top-level YAML > CLI flag.
+        if cfg.get("persona"):
+            fleet_persona = str(cfg["persona"])
     else:
         if not prompt_file or not (args.engines or preset_name):
             ap.error("--prompt-file plus --engines or --preset required "
@@ -535,6 +550,10 @@ def main() -> int:
             per_model = em.get("model") or fleet_model
             per_strict = bool(em.get("json_strict")) or fleet_json_strict
             per_from = from_session_map.get(eng)
+            # Persona precedence: per-engine YAML > top-level YAML > CLI flag.
+            # `fleet_persona` already collapses (top-level YAML > CLI flag)
+            # in the YAML-load block above; per-engine entry trumps it here.
+            per_persona = em.get("persona") or fleet_persona
             # Resumed engines auto-persist so the chain can continue. Otherwise
             # respect the fleet --persist-sessions flag for fresh runs.
             per_persist = bool(per_from)
@@ -546,6 +565,7 @@ def main() -> int:
                 session_id=sessions_by_engine.get(eng),
                 from_session=per_from,
                 persist_session=per_persist,
+                persona=per_persona,
             )] = eng
         for fut in as_completed(future_map):
             r = fut.result()

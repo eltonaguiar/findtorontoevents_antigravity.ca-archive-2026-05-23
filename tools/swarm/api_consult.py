@@ -139,18 +139,34 @@ def _resolve_key(envs: tuple[str, ...]) -> str | None:
     return None
 
 
-def _post(url: str, body: dict, key: str, timeout: int = 180) -> dict:
+def _post(url: str, body: dict, key: str, timeout: int = 180) -> tuple[dict, int]:
+    """POST a JSON body. Returns (parsed-response, http-status).
+    Raises urllib.error.HTTPError on non-2xx; caller can read e.code for status."""
     data = json.dumps(body).encode("utf-8")
     req = urllib.request.Request(
         url, data=data,
         headers={"Content-Type": "application/json", "Authorization": f"Bearer {key}"},
     )
     with urllib.request.urlopen(req, timeout=timeout) as r:
-        return json.loads(r.read().decode("utf-8"))
+        status = r.getcode() or 200
+        return json.loads(r.read().decode("utf-8")), status
+
+
+def _empty_meta() -> dict:
+    """Fresh meta dict — keys are the imp-B audit fields. Callers populate."""
+    return {
+        "model_fingerprint": "",
+        "tokens_in": 0,
+        "tokens_out": 0,
+        "transport_status": "ok",
+    }
 
 
 def call_openai_compat(provider: str, prompt: str, model_override: str | None,
-                       sampling: dict | None = None) -> str:
+                       sampling: dict | None = None) -> tuple[str, dict]:
+    """Returns (content, meta). Meta carries imp-B audit fields:
+    model_fingerprint (data.model echoed by API), tokens_in / tokens_out
+    (from data.usage), transport_status (HTTP code as string)."""
     cfg = PROVIDERS[provider]
     key = _resolve_key(cfg["key_envs"])
     if not key:
@@ -166,13 +182,31 @@ def call_openai_compat(provider: str, prompt: str, model_override: str | None,
               "presence_penalty", "frequency_penalty"):
         if k in s:
             body[k] = s[k]
-    data = _post(cfg["url"], body, key)
-    return data.get("choices", [{}])[0].get("message", {}).get("content", "") or ""
+    meta = _empty_meta()
+    try:
+        data, status = _post(cfg["url"], body, key)
+    except urllib.error.HTTPError as e:
+        meta["transport_status"] = str(e.code)
+        raise
+    meta["transport_status"] = str(status)
+    # `data.model` is the actual model id the provider used (catches self-spoof,
+    # e.g., a router silently routing to a smaller model than requested).
+    fp = data.get("model") or ""
+    if fp:
+        meta["model_fingerprint"] = str(fp)
+    usage = data.get("usage") or {}
+    # Standard OpenAI-compat keys; deepseek/xai/inception all comply.
+    meta["tokens_in"] = int(usage.get("prompt_tokens") or 0)
+    meta["tokens_out"] = int(usage.get("completion_tokens") or 0)
+    content = data.get("choices", [{}])[0].get("message", {}).get("content", "") or ""
+    return content, meta
 
 
 def call_cerebras(prompt: str, model_override: str | None,
-                  sampling: dict | None = None) -> str:
-    """Cerebras has its own SDK and accepts max_completion_tokens."""
+                  sampling: dict | None = None) -> tuple[str, dict]:
+    """Cerebras has its own SDK and accepts max_completion_tokens.
+    Returns (content, meta) — meta.model_fingerprint catches the case where
+    cerebras silently routes to a different model id than requested."""
     key = _resolve_key(("CEREBRAS_API", "CEREBRAS_API_KEY", "CERBRAS_FREE_ITHINK"))
     if not key:
         raise RuntimeError("cerebras: no key in env")
@@ -190,8 +224,29 @@ def call_cerebras(prompt: str, model_override: str | None,
     for k in ("temperature", "top_p", "max_completion_tokens"):
         if k in s:
             kwargs[k] = s[k]
+    meta = _empty_meta()
     resp = client.chat.completions.create(**kwargs)
-    return resp.choices[0].message.content or ""
+    # SDK exposes `model` and `usage` on the response object.
+    fp = getattr(resp, "model", "") or ""
+    if fp:
+        meta["model_fingerprint"] = str(fp)
+    usage = getattr(resp, "usage", None)
+    if usage is not None:
+        # cerebras sdk may expose attributes or .model_dump(); try both.
+        pt = getattr(usage, "prompt_tokens", None)
+        ct = getattr(usage, "completion_tokens", None)
+        if pt is None or ct is None:
+            try:
+                ud = usage.model_dump() if hasattr(usage, "model_dump") else dict(usage)
+                pt = pt if pt is not None else ud.get("prompt_tokens")
+                ct = ct if ct is not None else ud.get("completion_tokens")
+            except Exception:
+                pass
+        meta["tokens_in"] = int(pt or 0)
+        meta["tokens_out"] = int(ct or 0)
+    meta["transport_status"] = "ok"
+    content = resp.choices[0].message.content or ""
+    return content, meta
 
 
 # Smart punctuation -> ASCII. Local `ollama` CLI line-wraps + cloud models
@@ -316,7 +371,7 @@ def _ollama_repair_wrap_dup(s: str) -> str:
 
 
 def call_ollama_cloud(prompt: str, model_override: str | None,
-                      sampling: dict | None = None) -> str:
+                      sampling: dict | None = None) -> tuple[str, dict]:
     """Use local `ollama` CLI (it's signed-in for cloud-tagged models).
     OLLAMA_CLOUD_KEY env is an SSH push-key, NOT a chat token; do not use it for HTTP.
 
@@ -347,13 +402,19 @@ def call_ollama_cloud(prompt: str, model_override: str | None,
         child_env["OLLAMA_TOP_P"] = str(s["top_p"])
     if "num_predict" in s:
         child_env["OLLAMA_NUM_PREDICT"] = str(s["num_predict"])
+    meta = _empty_meta()
+    # ollama_cloud doesn't expose API model id reliably; record the requested
+    # name so reviewers can at least see which model was asked for.
+    meta["model_fingerprint"] = str(model)
     proc = subprocess.run(
         ["ollama", "run", model, prompt],
         capture_output=True, text=True, encoding="utf-8", errors="replace",
         timeout=400, shell=False, env=child_env,
     )
     if proc.returncode != 0:
+        meta["transport_status"] = f"rc={proc.returncode}"
         raise RuntimeError(f"ollama_cloud rc={proc.returncode}: {proc.stderr[-300:]}")
+    meta["transport_status"] = "ok"
     out = proc.stdout
     # Strip terminal escapes the CLI emits even when piped.
     import re
@@ -375,7 +436,7 @@ def call_ollama_cloud(prompt: str, model_override: str | None,
                 f"  head: {candidate[:200]!r}\n"
                 f"  tail: {candidate[-200:]!r}\n"
             )
-    return candidate
+    return candidate, meta
 
 
 SUPPORTED_PROVIDERS = sorted(set(PROVIDERS.keys()) | {"cerebras", "ollama_cloud"})
@@ -392,6 +453,12 @@ def main() -> int:
                     help="Override max tokens (auto-mapped to max_completion_tokens for cerebras / num_predict for ollama_cloud).")
     ap.add_argument("--top-p", type=float, default=None,
                     help="Override top_p (default 1.0 per-provider).")
+    ap.add_argument("--meta-file", default=None,
+                    help="If set, write the imp-B audit-meta JSON "
+                         "(model_fingerprint, tokens_in, tokens_out, "
+                         "transport_status) to this path. Used by "
+                         "worker_runner.call_api_consultant to pipe meta "
+                         "into CallTimer alongside the textual response.")
     ap.add_argument("prompt_path", nargs="?")
     args = ap.parse_args()
 
@@ -410,13 +477,14 @@ def main() -> int:
         sampling["top_p"] = args.top_p
     sampling_arg = sampling or None
 
+    meta = _empty_meta()
     try:
         if args.provider == "cerebras":
-            content = call_cerebras(prompt, args.model, sampling_arg)
+            content, meta = call_cerebras(prompt, args.model, sampling_arg)
         elif args.provider == "ollama_cloud":
-            content = call_ollama_cloud(prompt, args.model, sampling_arg)
+            content, meta = call_ollama_cloud(prompt, args.model, sampling_arg)
         else:
-            content = call_openai_compat(args.provider, prompt, args.model, sampling_arg)
+            content, meta = call_openai_compat(args.provider, prompt, args.model, sampling_arg)
     except urllib.error.HTTPError as e:
         body = ""
         try:
@@ -424,13 +492,37 @@ def main() -> int:
         except Exception:
             pass
         print(f"{args.provider} HTTP {e.code}: {body}", file=sys.stderr)
+        meta["transport_status"] = str(e.code)
+        if args.meta_file:
+            try:
+                Path(args.meta_file).write_text(json.dumps(meta), encoding="utf-8")
+            except Exception:
+                pass
         return 2
     except subprocess.TimeoutExpired:
         print(f"{args.provider} timeout", file=sys.stderr)
+        meta["transport_status"] = "timeout"
+        if args.meta_file:
+            try:
+                Path(args.meta_file).write_text(json.dumps(meta), encoding="utf-8")
+            except Exception:
+                pass
         return 4
     except Exception as e:
         print(f"{args.provider} error: {e}", file=sys.stderr)
+        meta["transport_status"] = meta.get("transport_status") or "error"
+        if args.meta_file:
+            try:
+                Path(args.meta_file).write_text(json.dumps(meta), encoding="utf-8")
+            except Exception:
+                pass
         return 3
+
+    if args.meta_file:
+        try:
+            Path(args.meta_file).write_text(json.dumps(meta), encoding="utf-8")
+        except Exception as e:
+            sys.stderr.write(f"[meta-file write] {type(e).__name__}: {e}\n")
 
     try:
         sys.stdout.reconfigure(encoding="utf-8", errors="replace")

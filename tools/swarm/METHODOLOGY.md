@@ -256,3 +256,56 @@ We retain three patterns Kimi lacks:
 
 The combined design is the merge plan written up in
 `swarm_runs/KIMI_VS_OURS_MERGE_PLAN.md`.
+
+---
+
+## 9. Audit trail completeness (post-imp-B)
+
+Until imp-B (landed 2026-05-03 from the swarm self-review action list),
+`_calls.jsonl` could prove a call **happened** but couldn't falsify subtle
+fabrications. The self-review surfaced the gap: 9/16 deepseek calls had no
+reasoning trace, and the audit trail had no way to distinguish "engine
+refused" from "engine timed out" from "engine answered but transport dropped
+the output" — the kilo 0-byte / 231 s symptom in
+`swarm_runs/self_review_20260503T163857Z/`.
+
+Five new fields now ride on every JSONL row (top-level, not buried in
+`extra`). Each closes a specific hallucination class:
+
+| Field | Closes | Falsification example |
+|-------|--------|------------------------|
+| `latency_s` (existing — verified per-call) | "fast / cheap" claims with no per-call breakdown | a "consensus-3 finished in 90 s" boast collapses if one engine took 80 s alone. |
+| `retry_count` | **silent retry success** | original 504 + retry 200 used to log as `ok=true` with no trace; now the row carries `retry_count=1`, so a reviewer can tell the engine answered on the second try (and ask why the first failed). |
+| `model_fingerprint` | **self-spoofing** | requesting `cerebras --model gpt-oss-120b` and getting `data.model = "gpt-3.5-router"` would have looked indistinguishable before; now the fingerprint mismatch is visible to `swarm_inspect`. |
+| `tokens_in` + `tokens_out` | **prompt-truncation hallucinations** | engine claims to have read a 6 KB briefing but `tokens_in=200` means it hit a context cap somewhere upstream; bogus "I reviewed the full diff" claims become falsifiable. |
+| `transport_status` | **silent transport failures** | the kilo 0 B / 231 s case from the self-review now logs `transport_status="closed-by-peer"` (rc=0 with no output) instead of looking like a healthy short reply. HTTP `504` from a provider also lands here verbatim instead of being collapsed into `rc!=0`. |
+
+Population matrix:
+
+| Engine class | `model_fingerprint` | `tokens_in` / `tokens_out` | `transport_status` |
+|---|---|---|---|
+| deepseek / xai / inception (OpenAI-compat) | `data.model` from response | `usage.prompt_tokens` / `usage.completion_tokens` | HTTP status as string (`"200"`, `"504"`) |
+| cerebras (SDK) | `resp.model` | `resp.usage.prompt_tokens/completion_tokens` | `"ok"` on success / exception class on fail |
+| ollama_cloud (CLI) | requested model name (TODO: pull real fingerprint when CLI exposes it) | `0` (CLI doesn't surface usage) | `"ok"` / `rc=<n>` |
+| claude / gemini / opencode / kilo / copilot (CLI) | `""` (CLI engines don't expose model id reliably) | `0` (no usage on CLI) | `"ok"` / `"timeout"` / `"closed-by-peer"` / `rc=<n>` |
+
+Backward compatibility: rows logged before imp-B omit the five fields.
+`swarm_stats.py` and `swarm_inspect.py` treat missing keys as `""` / `0` and
+**suppress the new columns** when no record carries them, so legacy run dirs
+render exactly as before.
+
+Implementation pointers:
+
+- [`swarm_log.py::CallTimer`](swarm_log.py) — adds `set_meta()` /
+  `set_retry_count()` / `set_model_fingerprint()` / `set_tokens()` /
+  `set_transport_status()`. Direct attribute assignment also works.
+- [`api_consult.py`](api_consult.py) — every `call_*` function returns
+  `(content, meta)`; `--meta-file <path>` writes the meta dict for
+  out-of-band capture by the worker subprocess wrapper.
+- [`worker_runner.py::call_api_consultant`](worker_runner.py) — reads the
+  meta sidecar and pipes it into the outer `CallTimer` via `set_meta()`.
+  CLI engines build their meta dict via the local `_cli_meta(rc)` helper.
+- [`swarm_stats.py`](swarm_stats.py) — new `tok_in` / `tok_out` / `model_fp`
+  columns rendered IFF at least one record carries the field.
+- [`swarm_inspect.py`](swarm_inspect.py) — new `tok_used` / `model_fp`
+  columns; pulls from `_swarm_meta` on the per-engine envelope.

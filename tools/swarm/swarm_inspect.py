@@ -169,6 +169,23 @@ def inspect_run(run_dir: Path) -> dict:
             "preview_head": _preview(raw, 100),
             "preview_tail": _preview(raw[-200:], 80) if len(raw) > 200 else "",
         }
+        # imp-B: surface audit-trail fields if the envelope carries them.
+        # Legacy envelopes lack `_swarm_meta` or its imp-B keys; default to ""/0
+        # so old runs don't crash (back-compat).
+        meta = (envelope or {}).get("_swarm_meta") or {} if isinstance(envelope, dict) else {}
+        ti = int(meta.get("tokens_in") or 0)
+        to = int(meta.get("tokens_out") or 0)
+        if ti or to:
+            rec["tokens_used"] = {"in": ti, "out": to, "total": ti + to}
+        fp = meta.get("model_fingerprint") or ""
+        if fp:
+            rec["model_fingerprint"] = fp
+        ts = meta.get("transport_status") or ""
+        if ts and ts != "ok":
+            rec["transport_status"] = ts
+        rc_n = int(meta.get("retry_count") or 0)
+        if rc_n:
+            rec["retry_count"] = rc_n
         engines.append(rec)
 
     summary = {}
@@ -217,16 +234,33 @@ def render_table(report: dict) -> str:
         lines.append(f"run_kind=fanout  engines={report['engine_count']}  "
                      f"healthy={report['healthy']}  suspect={report['suspect']}")
     lines.append("")
-    headers = ["engine", "raw_B", "env_B", "flags", "preview"]
+    # imp-B: only show tokens / model_fp columns when at least one engine
+    # carries the field — keeps legacy run dirs identical.
+    show_tokens = any("tokens_used" in e for e in report["engines"])
+    show_fp = any("model_fingerprint" in e for e in report["engines"])
+    headers = ["engine", "raw_B", "env_B"]
+    if show_tokens:
+        headers += ["tok_used"]
+    if show_fp:
+        headers += ["model_fp"]
+    headers += ["flags", "preview"]
     rows = [headers]
     for e in report["engines"]:
-        rows.append([
+        row = [
             e["engine"],
             f"{e['raw_bytes']:>7}",
             f"{e['envelope_bytes']:>5}",
+        ]
+        if show_tokens:
+            tu = e.get("tokens_used") or {}
+            row += [f"{tu.get('total', 0)}" if tu else "-"]
+        if show_fp:
+            row += [(e.get("model_fingerprint") or "-")[:24]]
+        row += [
             ",".join(e["flags"]) or "-",
             e["preview_head"][:60] + ("..." if len(e["preview_head"]) > 60 else ""),
-        ])
+        ]
+        rows.append(row)
     widths = [max(len(str(row[i])) for row in rows) for i in range(len(headers))]
     for r_i, row in enumerate(rows):
         line = " | ".join(str(c).ljust(widths[i]) for i, c in enumerate(row))
