@@ -612,3 +612,272 @@ The worker reads `session_id` separately and stores it in
 
 Other engines (gemini, opencode, kilo, freebuff, all API engines) pass
 through unchanged.
+
+## Schema strictness levels
+
+[`schema_validate.py`](schema_validate.py) supports three strictness levels
+selected via `--strictness {strict,lenient,off}` (CLI) or
+`strictness:` (top-level YAML field). Default is `strict`.
+
+| Level | Required fields | Enums | `concerns[*].evidence` (severity ∈ blocking/major) |
+|---|---|---|---|
+| `strict` (default) | enforced | enforced | **≥10 chars** |
+| `lenient`          | enforced | enforced | **≥1 char (non-empty)** |
+| `off`              | enforced | NOT enforced | NOT enforced |
+
+`minor` and `question` concerns may always have empty evidence at every
+level — consistent with the anti-hallucination contract in
+[`prompts/pr_review.md`](prompts/pr_review.md) (speculative claims must
+use `severity: "question"`).
+
+### The `if`/`then` minLength rule
+
+[`schema_review.json`](schema_review.json) ships a draft-07 conditional
+on `concerns[*]`:
+
+```json
+"if": {"properties": {"severity": {"enum": ["blocking", "major"]}}},
+"then": {"properties": {"evidence": {"minLength": 10}}}
+```
+
+This is the strict-only floor — a worker emitting `"evidence": ""` (or any
+short placeholder) on a blocking/major concern fails strict validation.
+For non-strict modes the validator strips `if`/`then`/`else` blocks via
+[`_strip_strict_only_constraints`](schema_validate.py) before handing the
+schema to `jsonschema`. The hand-rolled fallback path mirrors the same
+ladder by switching its evidence-floor between 10 (strict) and 1
+(lenient).
+
+`off` further strips `enum` constraints so schema-skeleton placeholders
+pass — useful for early-prototype engines whose verdict/confidence
+vocabularies haven't stabilised. It does NOT skip required-field
+validation; a payload missing `confidence`/`concerns`/`commentary_text`/
+`fabrication_risk` still fails at every level (see
+[`fixtures/bad.json`](fixtures/bad.json)).
+
+### Override sources
+
+```yaml
+# tools/swarm/examples/asset_class_audit.yaml
+strictness: strict   # strict | lenient | off
+```
+
+```bash
+# CLI override (wins over YAML)
+python tools/swarm/schema_validate.py path/to/output.json --strictness lenient
+```
+
+When both are set, the CLI flag wins. The default-without-config
+behaviour is `strict` — peers should opt **down** explicitly when an
+engine legitimately can't produce evidence in its domain.
+
+### Fixture matrix
+
+| Fixture | strict | lenient | off |
+|---|---|---|---|
+| [`fixtures/good.json`](fixtures/good.json) (full payload, evidence >10 chars) | pass | pass | pass |
+| [`fixtures/bad.json`](fixtures/bad.json) (missing required fields) | fail | fail | fail |
+| [`fixtures/lenient.json`](fixtures/lenient.json) (blocking concern, evidence=" ") | fail | pass | pass |
+
+
+
+## Per-engine sampling (`api_consult.py:SAMPLING_DEFAULTS`)
+
+Each API provider ships with a default sampling block keyed by provider
+name. Callers can override per-call via three precedence-ordered surfaces
+(highest to lowest): explicit CLI/Python `sampling=` arg → env var →
+`SAMPLING_DEFAULTS`.
+
+```python
+SAMPLING_DEFAULTS = {
+    "deepseek":     {"temperature": 0.2, "max_tokens": 4000, "top_p": 1.0},
+    "xai":          {"temperature": 0.2, "max_tokens": 4000, "top_p": 1.0},
+    "inception":    {"temperature": 0.2, "max_tokens": 4000, "top_p": 1.0},
+    "cerebras":     {"temperature": 0.2, "max_completion_tokens": 4000, "top_p": 1.0},
+    "ollama_cloud": {"temperature": 0.2, "num_predict": 4000, "top_p": 1.0},
+}
+```
+
+### Field-name quirks
+
+- `cerebras` accepts `max_completion_tokens`, NOT `max_tokens`. The
+  `--max-tokens` CLI flag is auto-mapped to the correct field name by
+  [`api_consult._resolve_sampling`](api_consult.py).
+- `ollama_cloud` accepts `num_predict` (the local CLI honours it via the
+  `OLLAMA_NUM_PREDICT` env var, set on the child process only). Same
+  alias-mapping applies for `--max-tokens`.
+- All other providers use the OpenAI-compatible `max_tokens`.
+
+### Override surfaces
+
+1. **CLI flags** on `api_consult.py`:
+   `--temperature <float>`, `--max-tokens <int>`, `--top-p <float>`.
+2. **Worker pass-through** on `worker_runner.py`: same three flags;
+   forwarded to the spawned `api_consult.py` process when set.
+3. **YAML per-engine** under `engines[].sampling:`:
+
+   ```yaml
+   engines:
+     - name: deepseek
+       sampling:
+         temperature: 0.1
+         max_tokens: 8000
+   ```
+
+   Read at worker-launch time via
+   [`_engine_overrides.load(yaml_path, engine_name)`](_engine_overrides.py)
+   and merged onto the api_consult command line as CLI flags. CLI flag wins
+   on conflict; YAML loses to explicit CLI but beats provider defaults.
+4. **Env vars** (lowest precedence; useful for one-off shell sessions):
+   `<PROVIDER>_TEMPERATURE`, `<PROVIDER>_MAX_TOKENS`, `<PROVIDER>_TOP_P`
+   (e.g. `DEEPSEEK_TEMPERATURE=0.1`). Read inside
+   [`api_consult._resolve_sampling`](api_consult.py); auto-mapped to
+   provider-correct field names.
+
+### YAML schema fields recognised by `_engine_overrides.py`
+
+```yaml
+engines:
+  - name: deepseek
+    model: deepseek-chat
+    sampling:               # optional dict; passed to api_consult
+      temperature: 0.1
+      max_tokens: 8000      # auto-mapped per provider
+      top_p: 0.95
+    retries: 2              # optional int; overrides --retries default
+```
+
+Allowed sampling keys: `temperature`, `max_tokens`, `max_completion_tokens`,
+`num_predict`, `top_p`, `presence_penalty`, `frequency_penalty`. Unknown
+keys are silently dropped by `_engine_overrides.load(...)`.
+
+**Note:** `swarm_run.py` (owned by Subagent N) does not yet wire the
+per-engine `sampling:` / `retries:` fields through to the worker
+subprocess. Until it does, callers can pass `--config-yaml <path>` to
+`worker_runner.py` directly to consult the YAML for overrides. Once
+`swarm_run.py` learns the new fields, it can either pass `--config-yaml`
+through or build the equivalent CLI flags itself.
+
+## Retry policy (`worker_runner.py --retries`)
+
+API-engine calls are wrapped in a retry loop inside
+[`worker_runner.call_api_consultant`](worker_runner.py). The loop is
+narrow on purpose — it covers the noisy "rate-limit / transient
+upstream / undersized response" failure modes that retries actually fix,
+and explicitly skips failure modes where retrying makes things worse.
+
+### Defaults
+
+- **Budget:** 1 retry on top of the initial attempt (so 2 attempts max).
+  Configurable via `--retries N` (0 disables retries).
+- **Trigger:** retry if `rc != 0` OR `len(output) < 200` bytes.
+- **Backoff:** linear 2 s × attempt index. First retry sleeps 2 s, second
+  sleeps 4 s, etc.
+
+### Skipped on
+
+- `subprocess.TimeoutExpired` — fast-fail. The loop re-raises so the
+  outer `main()` handler records `rc=4` via `CallTimer.set_rc(4)`.
+- Schema-validation failures — those happen downstream of the worker,
+  retrying the worker doesn't help.
+
+### Logging
+
+Every NON-final attempt is logged separately to `swarm_runs/_calls.jsonl`
+via `swarm_log.log_call(...)` with:
+
+```json
+{"retry_count": <attempt_idx>, "retry_attempt": true, "retry_total": <budget+1>}
+```
+
+The FINAL attempt (success or last fail) is logged by the outer
+`CallTimer` in `worker_runner.main()` as the canonical record for that
+worker invocation. Aggregators (`swarm_stats.py`) treat `retry_attempt:
+true` rows as auxiliary signals, not as additional invocations.
+
+### Precedence
+
+CLI flag → YAML `engines[].retries:` → 1 (default).
+
+If `--retries` is **explicitly set** on the CLI, it always wins. If it
+is omitted (`None` after argparse), the per-engine YAML value (if any)
+is used. If neither is set, the default of 1 applies.
+
+## Engine presets
+
+[`swarm_run.py`](swarm_run.py) ships a small library of named engine bundles
+selectable via `--preset NAME` or YAML `preset: NAME`. Resolves the same as a
+bare `--engines a,b,c` would. Mutually exclusive with `--engines`; explicit
+`engines:` in YAML wins over both.
+
+| Preset | Members | When to use |
+|---|---|---|
+| `consensus-3`  | `deepseek,xai,kilo`                              | Cross-vendor consensus at moderate cost (default for PR review). |
+| `fast-cheap`   | `cerebras,deepseek`                              | Quick gut-check; sub-cent per run. |
+| `deep-strict`  | `claude,kilo,deepseek`                           | Highest-fidelity engines + opus red-team. |
+| `all-paid-api` | `deepseek,xai,cerebras,inception,ollama_cloud`   | Maximum API breadth; skip CLI auth flows. |
+| `all-cli`      | `claude,gemini,kilo,opencode,copilot`            | Maximum CLI breadth; skip pay-per-token engines. |
+
+Discovery: `python tools/swarm/swarm_run.py --list-engines` prints both the
+engine inventory and the preset table. To add a new preset, edit
+`ENGINE_PRESETS` at the top of [`swarm_run.py`](swarm_run.py) and document it
+here. Keep the list short — presets are curated, not generated.
+
+## Cost cap
+
+Every run computes a pre-dispatch USD estimate from `COST_PER_1K_TOKENS` in
+[`swarm_run.py`](swarm_run.py) using `(prompt_chars / 4) / 1000 * in_rate +
+4000/1000 * out_rate` per engine. The total prints to stdout always
+(transparency); if it exceeds `--cost-cap-usd` the run aborts before any
+worker dispatches with a per-engine breakdown.
+
+Default cap: **$1.00**. Override per-run with `--cost-cap-usd 5.0` (CLI) or
+`cost_cap_usd: 5.0` (YAML). Set high (e.g. `100`) to effectively disable.
+
+Rate-table notes (USD per 1K tokens, 2026-05 list prices):
+
+| Engine | Input | Output |
+|---|---|---|
+| `deepseek`     | $0.00014 | $0.00028 |
+| `cerebras`     | $0.0001  | $0.0001  |
+| `inception`    | $0.001   | $0.002   |
+| `xai`          | $0.005   | $0.015   |
+| `claude`       | $0.003   | $0.015   |
+| `ollama_cloud` | $0      | $0      | (subscription) |
+| `gemini` / `kilo` / `opencode` / `copilot` / `freebuff` | $0 | $0 | (OAuth-bundled) |
+
+When a provider raises prices, update `COST_PER_1K_TOKENS` in tandem — the
+table does not auto-refresh.
+
+## Pre/post hooks
+
+`--pre-hook CMD` and `--post-hook CMD` (or YAML `pre_hook:` / `post_hook:`)
+take a shell command run via `subprocess.run(shell=True)`. Use them for
+guard-rails ("git status check before swarm runs") and post-processing
+("auto-run swarm_inspect.py and pipe to Slack").
+
+Env vars exposed to the child process:
+
+| Hook | Vars |
+|---|---|
+| pre  | `SWARM_OUT_DIR` |
+| post | `SWARM_OUT_DIR`, `SWARM_OK_COUNT`, `SWARM_TOTAL` |
+
+Hooks are advisory: a non-zero exit code logs a warning to stderr but does
+not fail the swarm. Hook timeout is 300s. Stdout/stderr from the hook is
+relayed verbatim. Do not pass untrusted input via these flags — they are
+shell-evaluated by design.
+
+## Red-team auto-invoke
+
+`--red-team` (or YAML `red_team: true`) appends a fabrication-red-team pass
+after all workers + post-hook. It concatenates every engine envelope into
+`<out_dir>/_redteam_input.json`, builds a prompt from
+[`prompts/redteam.md`](prompts/redteam.md) plus the merged plan, and dispatches
+`worker_runner --engine claude --model opus --json-strict` to produce
+`<out_dir>/redteam.json`.
+
+Opt-in by default because **opus is the most expensive engine** in the rate
+table above (~$0.06–$0.10 per swarm even with a small prompt). Closes Subagent
+J audit flag #1 ("verify red-team is auto-invoked") without forcing the cost
+on every run.

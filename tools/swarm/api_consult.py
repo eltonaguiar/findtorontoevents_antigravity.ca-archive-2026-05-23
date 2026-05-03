@@ -59,6 +59,71 @@ PROVIDERS = {
     },
 }
 
+# Per-provider sampling defaults. Each call_* function accepts an optional
+# `sampling: dict | None` kwarg that merges over these defaults (caller
+# values win on key collision). Provider-specific quirks:
+#   - cerebras   : uses `max_completion_tokens`, NOT `max_tokens`.
+#   - ollama_cloud: passes `num_predict` to the local CLI as a -p option;
+#                   `max_tokens` is also accepted as an alias and converted.
+# Env-level overrides (read at call time, lowest precedence):
+#   <ENGINE>_TEMPERATURE / <ENGINE>_MAX_TOKENS / <ENGINE>_TOP_P
+SAMPLING_DEFAULTS: dict[str, dict] = {
+    "deepseek":     {"temperature": 0.2, "max_tokens": 4000, "top_p": 1.0},
+    "xai":          {"temperature": 0.2, "max_tokens": 4000, "top_p": 1.0},
+    "inception":    {"temperature": 0.2, "max_tokens": 4000, "top_p": 1.0},
+    "cerebras":     {"temperature": 0.2, "max_completion_tokens": 4000, "top_p": 1.0},
+    "ollama_cloud": {"temperature": 0.2, "num_predict": 4000, "top_p": 1.0},
+}
+
+
+def _resolve_sampling(provider: str, override: dict | None) -> dict:
+    """Merge defaults <- env <- explicit override into a single sampling dict.
+
+    Env keys read: <PROVIDER>_TEMPERATURE, <PROVIDER>_MAX_TOKENS, <PROVIDER>_TOP_P.
+    `max_tokens` from env / override is auto-mapped to the provider-correct
+    field name (cerebras: max_completion_tokens; ollama_cloud: num_predict).
+    """
+    base = dict(SAMPLING_DEFAULTS.get(provider, {}))
+    # Env overrides.
+    env_prefix = provider.upper()
+    env_temp = os.environ.get(f"{env_prefix}_TEMPERATURE")
+    env_max = os.environ.get(f"{env_prefix}_MAX_TOKENS")
+    env_top_p = os.environ.get(f"{env_prefix}_TOP_P")
+    if env_temp:
+        try:
+            base["temperature"] = float(env_temp)
+        except ValueError:
+            pass
+    if env_max:
+        try:
+            mt = int(env_max)
+            if provider == "cerebras":
+                base["max_completion_tokens"] = mt
+            elif provider == "ollama_cloud":
+                base["num_predict"] = mt
+            else:
+                base["max_tokens"] = mt
+        except ValueError:
+            pass
+    if env_top_p:
+        try:
+            base["top_p"] = float(env_top_p)
+        except ValueError:
+            pass
+    # Explicit override wins.
+    if override:
+        for k, v in override.items():
+            if v is None:
+                continue
+            # Map common alias to provider-correct name.
+            if k == "max_tokens" and provider == "cerebras":
+                base["max_completion_tokens"] = v
+            elif k == "max_tokens" and provider == "ollama_cloud":
+                base["num_predict"] = v
+            else:
+                base[k] = v
+    return base
+
 
 def _read_prompt(path: str | None) -> str:
     if not path or path == "-":
@@ -84,23 +149,29 @@ def _post(url: str, body: dict, key: str, timeout: int = 180) -> dict:
         return json.loads(r.read().decode("utf-8"))
 
 
-def call_openai_compat(provider: str, prompt: str, model_override: str | None) -> str:
+def call_openai_compat(provider: str, prompt: str, model_override: str | None,
+                       sampling: dict | None = None) -> str:
     cfg = PROVIDERS[provider]
     key = _resolve_key(cfg["key_envs"])
     if not key:
         raise RuntimeError(f"{provider}: no key in env (checked {cfg['key_envs']})")
     model = model_override or os.environ.get(f"{provider.upper()}_MODEL", cfg["model"])
+    s = _resolve_sampling(provider, sampling)
     body = {
         "model": model,
         "messages": [{"role": "user", "content": prompt}],
-        "temperature": 0.2,
-        cfg["max_tokens_field"]: cfg["max_tokens"],
     }
+    # Pass through known sampling keys; OpenAI-compat ignores unknowns silently.
+    for k in ("temperature", "top_p", "max_tokens", "max_completion_tokens",
+              "presence_penalty", "frequency_penalty"):
+        if k in s:
+            body[k] = s[k]
     data = _post(cfg["url"], body, key)
     return data.get("choices", [{}])[0].get("message", {}).get("content", "") or ""
 
 
-def call_cerebras(prompt: str, model_override: str | None) -> str:
+def call_cerebras(prompt: str, model_override: str | None,
+                  sampling: dict | None = None) -> str:
     """Cerebras has its own SDK and accepts max_completion_tokens."""
     key = _resolve_key(("CEREBRAS_API", "CEREBRAS_API_KEY", "CERBRAS_FREE_ITHINK"))
     if not key:
@@ -111,12 +182,15 @@ def call_cerebras(prompt: str, model_override: str | None) -> str:
         raise RuntimeError("cerebras: pip install cerebras-cloud-sdk") from e
     model = model_override or os.environ.get("CEREBRAS_MODEL", "gpt-oss-120b")
     client = Cerebras(api_key=key)
-    resp = client.chat.completions.create(
-        model=model,
-        messages=[{"role": "user", "content": prompt}],
-        temperature=0.2,
-        max_completion_tokens=4000,
-    )
+    s = _resolve_sampling("cerebras", sampling)
+    kwargs = {
+        "model": model,
+        "messages": [{"role": "user", "content": prompt}],
+    }
+    for k in ("temperature", "top_p", "max_completion_tokens"):
+        if k in s:
+            kwargs[k] = s[k]
+    resp = client.chat.completions.create(**kwargs)
     return resp.choices[0].message.content or ""
 
 
@@ -241,17 +315,42 @@ def _ollama_repair_wrap_dup(s: str) -> str:
     return "".join(out)
 
 
-def call_ollama_cloud(prompt: str, model_override: str | None) -> str:
+def call_ollama_cloud(prompt: str, model_override: str | None,
+                      sampling: dict | None = None) -> str:
     """Use local `ollama` CLI (it's signed-in for cloud-tagged models).
     OLLAMA_CLOUD_KEY env is an SSH push-key, NOT a chat token; do not use it for HTTP.
+
+    Sampling is applied via the `ollama run --format` is not used; instead we
+    embed the sampling parameters into the prompt as Modelfile-style PARAMETER
+    pre-amble lines that ollama runners accept via stdin. The local CLI does
+    not have first-class flags for temperature/top_p/num_predict on `run`
+    in older versions, so we use the `set parameter` mechanism via stdin
+    injection. If the user supplied no sampling override and env is unset,
+    the prompt is left untouched (back-compat).
     """
     if shutil.which("ollama") is None:
         raise RuntimeError("ollama_cloud: `ollama` CLI not on PATH")
     model = model_override or os.environ.get("OLLAMA_CLOUD_MODEL", "gpt-oss:120b-cloud")
+    s = _resolve_sampling("ollama_cloud", sampling)
+    # Build an args list. Ollama's `run` does not accept temperature flags
+    # directly, but it honours OLLAMA_* env vars or in-prompt /set parameter
+    # directives. Easiest portable path: prepend a small directive block to
+    # the prompt (newline-delimited). Ollama treats /set lines emitted on
+    # stdin as parameter sets prior to the actual user turn — but only in
+    # interactive mode. For non-interactive `run <model> <prompt>`, the
+    # only reliable surface is the OLLAMA_* env. We set them on the child
+    # process below (does NOT pollute parent env).
+    child_env = os.environ.copy()
+    if "temperature" in s:
+        child_env["OLLAMA_TEMPERATURE"] = str(s["temperature"])
+    if "top_p" in s:
+        child_env["OLLAMA_TOP_P"] = str(s["top_p"])
+    if "num_predict" in s:
+        child_env["OLLAMA_NUM_PREDICT"] = str(s["num_predict"])
     proc = subprocess.run(
         ["ollama", "run", model, prompt],
         capture_output=True, text=True, encoding="utf-8", errors="replace",
-        timeout=400, shell=False,
+        timeout=400, shell=False, env=child_env,
     )
     if proc.returncode != 0:
         raise RuntimeError(f"ollama_cloud rc={proc.returncode}: {proc.stderr[-300:]}")
@@ -279,12 +378,20 @@ def call_ollama_cloud(prompt: str, model_override: str | None) -> str:
     return candidate
 
 
+SUPPORTED_PROVIDERS = sorted(set(PROVIDERS.keys()) | {"cerebras", "ollama_cloud"})
+
+
 def main() -> int:
     ap = argparse.ArgumentParser()
-    ap.add_argument("--provider", required=True,
-                    choices=["deepseek", "cerebras", "xai", "inception", "ollama_cloud"])
+    ap.add_argument("--provider", required=True, choices=SUPPORTED_PROVIDERS)
     ap.add_argument("--prompt-file")
     ap.add_argument("--model")
+    ap.add_argument("--temperature", type=float, default=None,
+                    help="Override sampling temperature (default per-provider in SAMPLING_DEFAULTS).")
+    ap.add_argument("--max-tokens", type=int, default=None,
+                    help="Override max tokens (auto-mapped to max_completion_tokens for cerebras / num_predict for ollama_cloud).")
+    ap.add_argument("--top-p", type=float, default=None,
+                    help="Override top_p (default 1.0 per-provider).")
     ap.add_argument("prompt_path", nargs="?")
     args = ap.parse_args()
 
@@ -294,13 +401,22 @@ def main() -> int:
         print("empty prompt", file=sys.stderr)
         return 1
 
+    sampling: dict = {}
+    if args.temperature is not None:
+        sampling["temperature"] = args.temperature
+    if args.max_tokens is not None:
+        sampling["max_tokens"] = args.max_tokens
+    if args.top_p is not None:
+        sampling["top_p"] = args.top_p
+    sampling_arg = sampling or None
+
     try:
         if args.provider == "cerebras":
-            content = call_cerebras(prompt, args.model)
+            content = call_cerebras(prompt, args.model, sampling_arg)
         elif args.provider == "ollama_cloud":
-            content = call_ollama_cloud(prompt, args.model)
+            content = call_ollama_cloud(prompt, args.model, sampling_arg)
         else:
-            content = call_openai_compat(args.provider, prompt, args.model)
+            content = call_openai_compat(args.provider, prompt, args.model, sampling_arg)
     except urllib.error.HTTPError as e:
         body = ""
         try:

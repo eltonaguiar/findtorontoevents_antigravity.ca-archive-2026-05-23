@@ -30,7 +30,9 @@
           "claim": {"type": "string", "minLength": 1},
           "evidence": {"type": "string"},
           "requested_fix": {"type": "string"}
-        }
+        },
+        "if": {"properties": {"severity": {"enum": ["blocking", "major"]}}},
+        "then": {"properties": {"evidence": {"minLength": 10}}}
       }
     },
     "commentary_text": {"type": "string", "minLength": 1},

@@ -23,11 +23,13 @@ import os
 import re
 import subprocess
 import sys
+import time
 from datetime import datetime, timezone
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from swarm_log import CallTimer  # noqa: E402
+from swarm_log import CallTimer, log_call  # noqa: E402
+import _engine_overrides  # noqa: E402
 from safety import (  # noqa: E402
     isolated_env,
     READ_ONLY_ALLOWED,
@@ -353,17 +355,114 @@ def call_pty_engine(engine: str, prompt: str, args: argparse.Namespace) -> tuple
 
 
 def call_api_consultant(engine: str, prompt: str, args: argparse.Namespace) -> tuple[str, str]:
-    """Drive tools/swarm/api_consult.py with stdin prompt + isolated env."""
+    """Drive tools/swarm/api_consult.py with stdin prompt + isolated env.
+
+    Implements a retry loop:
+      - retries = `args.retries` (default 1; 0 disables).
+      - retry on (rc != 0) OR (output bytes < 200).
+      - linear 2s backoff between attempts (0s before attempt 1, 2s before 2,
+        4s before 3, ...).
+      - intermediate retry attempts are logged to swarm_runs/_calls.jsonl
+        via `log_call(extra={"retry_count": N, "retry_attempt": True})`;
+        the FINAL attempt is logged by the outer CallTimer in main().
+      - timeout (subprocess.TimeoutExpired) is NOT retried — re-raised so
+        the outer handler in main() flags it as rc=4. Schema-validation
+        failures happen downstream and are not retried here either.
+
+    Per-engine sampling/retries from a YAML config (if `args.config_yaml`
+    is set) override the CLI defaults via `_engine_overrides.load(...)`.
+    """
     if not API_CONSULT.exists():
         raise FileNotFoundError(f"missing {API_CONSULT}")
-    cmd = [sys.executable, str(API_CONSULT), "--provider", engine, "-"]
-    if args.model:
-        cmd += ["--model", args.model]
-    rc, out, err = _run(cmd, stdin_data=prompt, timeout=600,
-                        env=isolated_env(engine))
-    if rc != 0:
-        sys.stderr.write(f"[{engine} rc={rc}] {err[-500:]}\n")
-    return out, ""
+
+    # Per-engine YAML override merge (yaml < CLI flag, since CLI is explicit).
+    overrides = _engine_overrides.load(getattr(args, "config_yaml", None), engine)
+    yaml_retries = overrides.get("retries")
+    yaml_sampling = overrides.get("sampling") or {}
+
+    # Effective retries: CLI wins if explicitly set, else yaml, else default 1.
+    cli_retries = getattr(args, "retries", None)
+    effective_retries = cli_retries if cli_retries is not None else (
+        yaml_retries if yaml_retries is not None else 1
+    )
+
+    # Build base command; only append sampling flags when a value is set.
+    def _build_cmd() -> list[str]:
+        cmd = [sys.executable, str(API_CONSULT), "--provider", engine, "-"]
+        if args.model:
+            cmd += ["--model", args.model]
+        # Sampling precedence: CLI flag > YAML > unset (api_consult applies its
+        # own defaults). Don't add unset flags so default behavior is unchanged.
+        temp = getattr(args, "temperature", None)
+        if temp is None:
+            temp = yaml_sampling.get("temperature")
+        if temp is not None:
+            cmd += ["--temperature", str(temp)]
+        max_tok = getattr(args, "max_tokens", None)
+        if max_tok is None:
+            # Accept either alias from the YAML.
+            max_tok = (yaml_sampling.get("max_tokens")
+                       or yaml_sampling.get("max_completion_tokens")
+                       or yaml_sampling.get("num_predict"))
+        if max_tok is not None:
+            cmd += ["--max-tokens", str(max_tok)]
+        top_p = getattr(args, "top_p", None)
+        if top_p is None:
+            top_p = yaml_sampling.get("top_p")
+        if top_p is not None:
+            cmd += ["--top-p", str(top_p)]
+        return cmd
+
+    cmd = _build_cmd()
+    env = isolated_env(engine)
+
+    last_rc, last_out, last_err = 0, "", ""
+    total_attempts = max(1, effective_retries + 1)
+    prompt_bytes = len(prompt.encode("utf-8", errors="replace"))
+    for attempt in range(total_attempts):
+        if attempt > 0:
+            # Linear backoff: 2s before attempt 1 (i.e. retry #1), 4s before #2.
+            time.sleep(2 * attempt)
+        attempt_t0 = time.time()
+        try:
+            rc, out, err = _run(cmd, stdin_data=prompt, timeout=600, env=env)
+        except subprocess.TimeoutExpired:
+            # Don't retry timeouts — re-raise so the outer handler in main()
+            # records rc=4 via CallTimer.set_rc(4).
+            raise
+        last_rc, last_out, last_err = rc, out, err
+        out_bytes = len(out.encode("utf-8", errors="replace"))
+        success = (rc == 0 and out_bytes >= 200)
+
+        # Log every NON-final attempt to _calls.jsonl with retry metadata.
+        # The final attempt is logged by the outer CallTimer in main(), so we
+        # explicitly skip it here to avoid double-counting.
+        is_final = (attempt == total_attempts - 1) or success
+        if not is_final:
+            try:
+                log_call(
+                    engine=engine, prompt_bytes=prompt_bytes,
+                    output_bytes=out_bytes,
+                    latency_s=time.time() - attempt_t0,
+                    returncode=rc,
+                    error=(err or "")[-300:] if rc != 0 else "",
+                    run_dir="", out_file="",
+                    model=args.model or "", pr=args.pr,
+                    extra={"retry_count": attempt, "retry_attempt": True,
+                           "retry_total": total_attempts},
+                )
+            except Exception:
+                pass
+
+        if rc != 0:
+            sys.stderr.write(f"[{engine} attempt={attempt+1}/{total_attempts} rc={rc}] {err[-500:]}\n")
+        if success:
+            return out, ""
+        # Continue to next attempt unless we've exhausted retries.
+
+    # All attempts exhausted — return the last attempt's output (caller's
+    # downstream JSON-extract / fallback envelope handles bad output).
+    return last_out, ""
 
 
 def main() -> int:
@@ -385,6 +484,25 @@ def main() -> int:
     ap.add_argument("--persist-session", action="store_true",
                     help="record this turn in swarm_runs/_sessions.db. "
                          "Required for --from-session on follow-up calls.")
+    # API engine retry + sampling overrides.
+    ap.add_argument("--retries", type=int, default=None,
+                    help="API-engine retry budget. Default 1 (one initial + "
+                         "one retry on rc!=0 OR output<200B). 0 disables. "
+                         "Linear 2s backoff. Skipped on timeout / schema-fail. "
+                         "If unset, falls back to per-engine YAML `retries:`, "
+                         "else 1.")
+    ap.add_argument("--temperature", type=float, default=None,
+                    help="Per-call sampling temperature override (API engines).")
+    ap.add_argument("--max-tokens", type=int, default=None,
+                    help="Per-call max-tokens override (API engines). "
+                         "Auto-mapped to max_completion_tokens (cerebras) / "
+                         "num_predict (ollama_cloud).")
+    ap.add_argument("--top-p", type=float, default=None,
+                    help="Per-call top_p override (API engines).")
+    ap.add_argument("--config-yaml", default=None,
+                    help="Optional path to the swarm YAML config; per-engine "
+                         "`sampling:` and `retries:` are read for this engine "
+                         "and applied unless overridden by explicit CLI flags.")
     args = ap.parse_args()
 
     # Apply --from-session BEFORE _read_prompt so resume context becomes part

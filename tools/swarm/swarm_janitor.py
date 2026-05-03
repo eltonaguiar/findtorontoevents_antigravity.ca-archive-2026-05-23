@@ -25,10 +25,16 @@ from __future__ import annotations
 import argparse
 import sqlite3
 import sys
+from datetime import datetime, timezone
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from session_manager import DB_PATH, expire_older_than  # noqa: E402
+
+# Tracked log file (committable). The DB itself is gitignored under
+# `swarm_runs/*` so we record janitor activity here so GHA workflows have
+# something to commit. See `.gitignore` exception `!swarm_runs/_janitor.log`.
+LOG_PATH = DB_PATH.parent / "_janitor.log"
 
 
 def _human_bytes(n: int) -> str:
@@ -96,10 +102,27 @@ def main(argv: list[str] | None = None) -> int:
     size_after = _db_size(db_path)
     reclaimed = max(0, size_before - size_after)
 
-    print(
+    msg = (
         f"Expired {n_expired} session(s) older than {args.hours:g}h. "
         f"Reclaimed {_human_bytes(reclaimed)}."
     )
+    print(msg)
+
+    # Append to the tracked log so GHA workflows have a committable artifact
+    # (the DB stays gitignored).
+    try:
+        log_path = LOG_PATH if not args.db else (
+            Path(args.db).parent / "_janitor.log")
+        log_path.parent.mkdir(parents=True, exist_ok=True)
+        ts = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+        with log_path.open("a", encoding="utf-8") as fh:
+            fh.write(f"{ts} hours={args.hours:g} expired={n_expired} "
+                     f"reclaimed={_human_bytes(reclaimed)} "
+                     f"vacuum={'yes' if args.vacuum else 'no'}\n")
+    except OSError as e:
+        print(f"[swarm_janitor] log write failed (non-fatal): {e}",
+              file=sys.stderr)
+
     return 0
 
 

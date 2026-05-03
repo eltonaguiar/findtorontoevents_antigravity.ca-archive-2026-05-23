@@ -168,7 +168,9 @@ where a single engine confidently overstated changes:
 
 - [`reports/PR_513_VERIFICATION_CORRECTIONS_2026_04_29.md`](../../reports/PR_513_VERIFICATION_CORRECTIONS_2026_04_29.md)
   — PR-review claims that did not match the actual diff; refuted by red-team
-  grep on the checked-out branch.
+  grep on the checked-out branch. Earlier swarm runs caught hallucinated React
+  components in PR #699 — see this verification report for the correction
+  methodology.
 - [`reports/PR_INTEGRATION_PLAN_2026_05_03_0540Z.md`](../../reports/PR_INTEGRATION_PLAN_2026_05_03_0540Z.md)
   — multi-engine synthesis with engine attributions; demonstrates merge-captain
   consolidation in production.
