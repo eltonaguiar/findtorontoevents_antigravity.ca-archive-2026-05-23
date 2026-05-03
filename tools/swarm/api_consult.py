@@ -3,7 +3,7 @@
 (those are widely used by other peer agents and have been reverted by
 linters in the past — keep them stable; this module owns the swarm path).
 
-Supports: deepseek, cerebras, xai, inception, ollama_cloud, openrouter.
+Supports: deepseek, cerebras, xai, inception, ollama_cloud, openrouter, nous.
 
 Usage:
     python tools/swarm/api_consult.py --provider deepseek --prompt-file p.md
@@ -74,6 +74,23 @@ PROVIDERS = {
         "max_tokens_field": "max_tokens",
         "max_tokens": 4000,
     },
+    # Nous Research Portal — OpenAI-compatible inference API hosting the
+    # Hermes 4 family (and a broader OpenRouter-routed catalog for portal
+    # subscribers). Base URL `https://inference-api.nousresearch.com/v1`
+    # confirmed via Firecrawl quickstart + metacpan Langertha::Engine
+    # binding (both cite the same URL with OpenAI-compat Bearer auth).
+    # Default model `Hermes-4-70B` (strong all-rounder, $0.05/M in /
+    # $0.20/M out, 128K ctx); upgrade to `Hermes-4-405B` ($0.09/$0.37)
+    # for deeper reasoning via NOUS_MODEL env or --model. Auth: `Authorization:
+    # Bearer <NOUS_API_KEY>` (also accepts NOUS_PORTAL_KEY alias). Get a key
+    # at https://portal.nousresearch.com/.
+    "nous": {
+        "url": "https://inference-api.nousresearch.com/v1/chat/completions",
+        "model": "Hermes-4-70B",
+        "key_envs": ("NOUS_API_KEY", "NOUS_PORTAL_KEY"),
+        "max_tokens_field": "max_tokens",
+        "max_tokens": 4000,
+    },
 }
 
 # Per-provider sampling defaults. Each call_* function accepts an optional
@@ -91,6 +108,7 @@ SAMPLING_DEFAULTS: dict[str, dict] = {
     "cerebras":     {"temperature": 0.2, "max_completion_tokens": 4000, "top_p": 1.0},
     "ollama_cloud": {"temperature": 0.2, "num_predict": 4000, "top_p": 1.0},
     "openrouter":   {"temperature": 0.2, "max_tokens": 4000, "top_p": 1.0},
+    "nous":         {"temperature": 0.2, "max_tokens": 4000, "top_p": 1.0},
 }
 
 
