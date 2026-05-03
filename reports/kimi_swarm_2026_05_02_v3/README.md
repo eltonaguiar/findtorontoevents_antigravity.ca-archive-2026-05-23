@@ -1,7 +1,9 @@
-# Kimi Swarm Output — 2026-05-02 (Bundle v3)
+# Kimi Swarm Output — 2026-05-02 (Bundle v3 + v4 increment)
 
-Source: user download `Kimi_Agent_Asset Performance PR Review (3)/`
+Source: user downloads `Kimi_Agent_Asset Performance PR Review (3)/` and `(4).zip`
 Archived: 2026-05-03
+
+**v4 increment:** added `HONEST_CORRECTION_HC_UI_2026_05_03.md` — Kimi's concession on the HC UI verdict after independent reproduction. All other 18 files in v4 are byte-identical to v3.
 
 Chain-of-custody archive of Kimi K2 swarm output. **Read-only — not wired into any production path.**
 
@@ -27,6 +29,7 @@ Chain-of-custody archive of Kimi K2 swarm output. **Read-only — not wired into
 | `pr_676_diff.txt` | PR #676 diff snapshot | new |
 | `pr_676_review.json` | PR #676 review | new |
 | `run_audit.py` | proposed audit script | **DIFFERS** from shipped `tools/run_audit.py` (PR #699) |
+| `HONEST_CORRECTION_HC_UI_2026_05_03.md` | v4 — Kimi concession on HC verdict | new — see PR #710, #712 |
 
 ## HIGH_CONVICTION_UI_SPEC.md — Verdict
 
