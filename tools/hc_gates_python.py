@@ -367,12 +367,16 @@ def evaluate_hc_gates_1to9(
     if cf > c_max and fwd_n < c_fwd:
         return False
 
-    if not forex_auto_relax:
-        cf_lo = float(params.get("confidenceLoBand") or 0.85)
-        cf_hi = float(params.get("confidenceHiBand") or 0.95)
-        cf_lo_fwd_min = int(params.get("confidenceLoBandFwdTradesMin") or 30)
-        if cf_lo <= cf <= cf_hi and fwd_n < cf_lo_fwd_min:
-            return False
+    # Gate 7b: REMOVED 2026-04-23 (matches hc_filter.js line 381).
+    # Prior evidence: PF 0.61 on n=126 picks, but larger analysis showed
+    # flat/non-predictive at 0.85–0.95 band. Now a tiebreaker, not rejection.
+    # Python parity fix (2026-05-02): comment this out to match JS behavior.
+    # if not forex_auto_relax:
+    #     cf_lo = float(params.get("confidenceLoBand") or 0.85)
+    #     cf_hi = float(params.get("confidenceHiBand") or 0.95)
+    #     cf_lo_fwd_min = int(params.get("confidenceLoBandFwdTradesMin") or 30)
+    #     if cf_lo <= cf <= cf_hi and fwd_n < cf_lo_fwd_min:
+    #         return False
 
     bear_list = params.get("bearRegimes") or []
     bull_list = params.get("bullRegimes") or []
@@ -450,3 +454,46 @@ def filter_high_conviction_ordered(picks: List[Dict[str, Any]]) -> List[Dict[str
             if sym:
                 registry[sym] = direction
     return out
+
+
+# ---------------------------------------------------------------------------
+# B17 (2026-05-02) — After-cost shadow HC gate
+# ---------------------------------------------------------------------------
+# Uses after_cost_net_per_trade + wilson_lb_wr stamped by dashboard_generator.py
+# from the B16 forward-edge-audit artifact (tools/forward_edge_audit.py).
+#
+# Default-OFF behind HC_AFTER_COST_GATE_ENABLED=1 env flag. When OFF: returns
+# True (passthrough) — no production behavior change. When ON: blocks picks
+# whose strategy is a KNOWN non-survivor (after_cost_net_per_trade ≤ 0 OR
+# wilson_lb_wr < 50). None fields (unknown strategy) always pass.
+#
+# Usage:
+#   if not passes_hc_after_cost(pick):
+#       skip  # during 14-day shadow run, log only
+# ---------------------------------------------------------------------------
+import os as _os
+
+
+def passes_hc_after_cost(pick: Dict[str, Any]) -> bool:
+    """Shadow after-cost HC gate.  Default-OFF (HC_AFTER_COST_GATE_ENABLED=1 to enable).
+
+    Returns True (pass) when:
+    - Flag is OFF (default)
+    - Fields are None (strategy not in B16 index — unknown, not blocked)
+    - after_cost_net_per_trade > 0 AND wilson_lb_wr >= 50.0
+    Returns False (block) only when:
+    - Flag is ON AND both fields are populated AND either criterion fails.
+    """
+    if _os.environ.get("HC_AFTER_COST_GATE_ENABLED", "0") != "1":
+        return True  # shadow flag OFF — passthrough
+
+    net = pick.get("after_cost_net_per_trade")
+    lb = pick.get("wilson_lb_wr")
+
+    if net is None or lb is None:
+        return True  # unknown strategy — don't filter
+
+    try:
+        return float(net) > 0 and float(lb) >= 50.0
+    except (TypeError, ValueError):
+        return True  # malformed fields — don't filter

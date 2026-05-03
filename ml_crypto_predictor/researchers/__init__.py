@@ -39,7 +39,15 @@ from .coordinator import ResearchCoordinator
 _optional_researchers = {}
 
 def _try_import(name, module_path):
-    """Safely import an optional researcher module."""
+    """Safely import an optional researcher module.
+
+    Catches ImportError/ModuleNotFoundError for missing optional deps,
+    and NameError for modules that use type annotations referring to
+    optional packages without ``from __future__ import annotations``
+    (e.g. ``-> nn.Module`` when torch is missing). Without the NameError
+    branch, a single torch-less environment kills the whole package
+    import, hiding all working personas.
+    """
     try:
         import importlib
         mod = importlib.import_module(module_path, package=__name__)
@@ -47,7 +55,7 @@ def _try_import(name, module_path):
         if cls:
             _optional_researchers[name] = cls
             globals()[name] = cls
-    except (ImportError, ModuleNotFoundError):
+    except (ImportError, ModuleNotFoundError, NameError):
         pass
 
 _try_import("SequenceModelResearcher", ".sequence_researcher")
@@ -67,6 +75,19 @@ _try_import("ValidationResearcher", ".validation_researcher")
 _try_import("AlternativeDataResearcher", ".alternative_data_researcher")
 _try_import("RobustnessResearcher", ".robustness_researcher")
 _try_import("GovernanceResearcher", ".governance_researcher")
+
+# Hedge-fund-grade uplift personas (added 2026-05-02, plan Themes A/B/C/D/E/F).
+# See updates/2026-05-02-hedge-fund-grade-uplift-foundation.md for the full
+# wiring plan and ml_crypto_predictor/researchers/meta_orchestrator_researcher.py
+# HANDOFF_MAP for the dynamic-spawn → fixed-persona contract.
+_try_import("VolTargetingResearcher", ".vol_targeting_researcher")
+_try_import("ReconciliationResearcher", ".reconciliation_researcher")
+_try_import("HMMRegimeResearcher", ".hmm_regime_researcher")
+_try_import("RiskParityResearcher", ".risk_parity_researcher")
+_try_import("FactorOverlayResearcher", ".factor_overlay_researcher")
+_try_import("MultipleTestingResearcher", ".multiple_testing_researcher")
+_try_import("MetaOrchestratorResearcher", ".meta_orchestrator_researcher")
+_try_import("TransactionCostResearcher", ".transaction_cost_researcher")
 
 __all__ = [
     "Researcher",

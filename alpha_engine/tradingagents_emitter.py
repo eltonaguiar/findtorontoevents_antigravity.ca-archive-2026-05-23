@@ -52,6 +52,7 @@ DEFAULT_OUTPUT = ROOT / "alpha_engine" / "data" / "tradingagents_picks.json"
 ENV_FLAG = "TRADINGAGENTS_EMITTER_ENABLED"
 ENV_PROVIDER = "TRADINGAGENTS_PROVIDER"
 ENV_MODEL = "TRADINGAGENTS_MODEL"
+ENV_DEBUG_RAW = "TRADINGAGENTS_DEBUG_RAW"
 
 DEFAULT_PROVIDER = os.environ.get(ENV_PROVIDER, "deepseek").lower()
 DEFAULT_MODEL = os.environ.get(ENV_MODEL) or None  # None = provider's default
@@ -91,7 +92,8 @@ Rules:
 - target_pct must be ≥ stop_pct × 1.5 (positive risk-reward).
 - For HOLD or SELL, set target_pct sign to match action (HOLD: 0).
 - confidence ≥ 0.65 indicates trade-worthy conviction; below that, prefer HOLD.
-- thesis and rationale MUST be ticker-specific real analysis, never template text."""
+- thesis and rationale MUST be ticker-specific real analysis, never template text.
+- confidence, target_pct, and stop_pct MUST reflect THIS ticker's specific risk profile. Do NOT use round defaults (e.g. 0.80, 10.0, 5.0). If your analysis produces the same numbers as a prior ticker, reconsider — identical metrics across different tickers indicate insufficient per-ticker analysis."""
 
 
 def _user_prompt(ticker: str, asset_class: str, today: str) -> str:
@@ -261,6 +263,8 @@ def call_tradingagents(ticker: str, asset_class: str, *, today: str | None = Non
         http_post=http_post,
     )
     text = _extract_content(raw)
+    if os.environ.get(ENV_DEBUG_RAW, "0").strip().lower() in ("1", "true"):
+        logger.debug("[tradingagents] raw LLM response for %s: %r", ticker, text[:600])
     decision = _parse_decision_json(text)
     if decision is None:
         raise DebateError(f"could not parse decision JSON for {ticker}: {text[:200]!r}")
@@ -356,6 +360,23 @@ def emit_picks(*, watchlist_path: Path | None = None, output_path: Path | None =
             skipped.append(ticker)
             continue
         picks.append(pick)
+
+    # Batch-level identical-metrics detection. If 2+ picks share the same
+    # (confidence, take_profit_pct, stop_loss_pct) tuple, the LLM likely echoed
+    # a default rather than analyzing each ticker independently.
+    if len(picks) >= 2:
+        from collections import Counter
+        metric_tuples = [
+            (round(p["confidence"], 2), round(p["take_profit_pct"], 1), round(p["stop_loss_pct"], 1))
+            for p in picks
+        ]
+        dupe_tuples = {t: n for t, n in Counter(metric_tuples).items() if n > 1}
+        if dupe_tuples:
+            logger.warning(
+                "[tradingagents] identical (conf, tp, sl) metrics across %d picks: %s — "
+                "LLM may not be differentiating tickers. Set %s=1 to log raw responses.",
+                sum(dupe_tuples.values()), dupe_tuples, ENV_DEBUG_RAW,
+            )
 
     payload = {
         "generated_at": ts_iso,

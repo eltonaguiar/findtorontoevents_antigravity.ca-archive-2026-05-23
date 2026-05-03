@@ -151,9 +151,34 @@ PNL_LOSS_THRESHOLD = -PNL_WIN_THRESHOLD_DEFAULT     # crypto-tight; legacy alias
 HTTP_TIMEOUT = 10
 RAPID_FIRE_MAX_HOLD_HOURS = 24
 
+# v2.1 (2026-05-02) — Retry cap for non-crypto picks that yfinance can't
+# resolve (delisted symbols, weekend runs, persistent feed gaps). Without
+# the cap, picks with `_resolve_retry_needed=True` and `exit_price==entry`
+# loop forever in is_unresolved → resolve_single_pick → BREAKEVEN fallback
+# → is_unresolved (perpetual re-processing, never WR-aggregated).
+#
+# After MAX_RESOLVE_RETRIES attempts, the pick is force-closed at entry
+# (status=FLAT to remain MySQL-compatible), exit_reason set to the
+# distinct "RESOLVE_FAILED_MAX_RETRIES" so downstream WR aggregators can
+# filter via exit_reason.startswith("RESOLVE_FAILED"), and the diagnostic
+# flag _resolve_max_retries_hit=True is set so is_unresolved skips it.
+#
+# Refs:
+#   * reports/PR_609_KIMI_DECOMPOSITION_2026_05_02.md (decomposition rationale)
+#   * reports/feedback/{deepseek,cerebras-qwen}-decomp.md (adversarial reviews)
+#   * Opus 4.7 Kimi-review session 2026-05-01T20:50Z (original 5-bug catalog)
+MAX_RESOLVE_RETRIES = 3
+
+# v2.1 (2026-05-02) — yfinance OHLC fetch timeout. Wrapping yf.Ticker.history()
+# in concurrent.futures.ThreadPoolExecutor with a hard timeout — Windows-safe
+# (signal.alarm is Unix-only). Without this, a hung yfinance call can stall
+# the entire resolver batch.
+YFINANCE_TIMEOUT_SECS = 15
+
 # v2 stamping — picks resolved by the v2 logic carry resolver_version="v2" so
 # downstream consumers can distinguish post-fix data without schema migration.
-RESOLVER_VERSION = "v2"
+# v2.1 increment for the bugfix bundle (retry cap + empty-list guard + yfinance timeout).
+RESOLVER_VERSION = "v2.1"
 
 # ---------------------------------------------------------------------------
 # Yahoo Finance symbols (forex, equity, commodity, bond)
@@ -312,17 +337,60 @@ def _fetch_yfinance_ohlc_window(symbol: str,
         if (end_dt - start_dt).days > lookback_days:
             start_dt = end_dt - timedelta(days=lookback_days)
 
-    try:
+    # v2.1 (2026-05-02): wrap yfinance call in concurrent.futures with a hard
+    # timeout so a hung HTTP connection doesn't stall the entire resolver
+    # batch. signal.alarm is Unix-only and would break on Windows; this is
+    # cross-platform. See reports/PR_609_KIMI_DECOMPOSITION_2026_05_02.md.
+    import concurrent.futures as _cf
+
+    def _fetch_history():
         ticker = yf.Ticker(symbol)
-        hist = ticker.history(
+        return ticker.history(
             start=start_dt.strftime("%Y-%m-%d"),
             end=(end_dt + __import__("datetime").timedelta(days=1)).strftime("%Y-%m-%d"),
             interval="1d",
             auto_adjust=False,
         )
+
+    _pool = None
+    future = None
+    try:
+        _pool = _cf.ThreadPoolExecutor(max_workers=1)
+        future = _pool.submit(_fetch_history)
+        hist = future.result(timeout=YFINANCE_TIMEOUT_SECS)
+    except _cf.TimeoutError:
+        if future is not None:
+            future.cancel()
+        if _pool is not None:
+            try:
+                _pool.shutdown(wait=False, cancel_futures=True)
+            except TypeError:
+                _pool.shutdown(wait=False)
+        log.debug("yfinance history TIMED OUT (%ds) for %s", YFINANCE_TIMEOUT_SECS, symbol)
+        return []
     except Exception as e:
+        if _pool is not None:
+            try:
+                _pool.shutdown(wait=False, cancel_futures=True)
+            except TypeError:
+                _pool.shutdown(wait=False)
         log.debug("yfinance history failed for %s: %s", symbol, e)
         return []
+    finally:
+        # Success path: clean blocking shutdown. Not-done path (BaseException
+        # like KeyboardInterrupt / SystemExit propagating through future.result)
+        # gets a non-blocking shutdown so the worker thread doesn't outlive the
+        # interpreter holding the yfinance HTTP socket.
+        if _pool is not None:
+            try:
+                if future is not None and future.done():
+                    _pool.shutdown(wait=True)
+                else:
+                    if future is not None:
+                        future.cancel()
+                    _pool.shutdown(wait=False, cancel_futures=True)
+            except Exception:
+                pass
 
     if hist is None or hist.empty:
         return []
@@ -469,6 +537,13 @@ def is_unresolved(pick: dict) -> bool:
     if not entry or entry <= 0:
         return False
 
+    # v2.1 (2026-05-02): picks that hit MAX_RESOLVE_RETRIES are FINAL.
+    # Without this guard, the BREAKEVEN fallback (exit_p == entry) would
+    # re-trigger the unresolved branch below in perpetuity. Force-closed
+    # picks have _resolve_max_retries_hit=True set in resolve_single_pick.
+    if pick.get("_resolve_max_retries_hit"):
+        return False
+
     # FIX: Closed picks with NO exit_price are ALWAYS unresolved, regardless of pnl_pct.
     # Previously missed: 393 forex/commodity copy-trader picks with
     # status=CLOSED, exit_price=None, pnl_pct=0.0 went undetected.
@@ -588,6 +663,24 @@ def resolve_single_pick(pick: dict, live_price: Optional[float] = None,
 
     See ``reports/action_B_resolver_2026_04_27.md`` for context.
     """
+    # 2026-05-03: Skip resolution for BLACKLISTED_STRATEGIES so they do not
+    # contaminate per-strategy/per-class PF/WR aggregates. Picks remain in
+    # storage but are tagged exit_reason=BLACKLISTED for downstream filtering.
+    # Twin to smart_picks_engine.py:score_pick blacklist gate. Per
+    # reports/HEDGE_FUND_PR_MERGE_AUDIT_2026_05_03.md section 5.
+    try:
+        from alpha_engine.config import BLACKLISTED_STRATEGIES as _BLACKLIST
+    except Exception:
+        _BLACKLIST = []
+    _strat = (pick.get("strategy") or "").strip().lower()
+    if _strat and _strat in {s.lower() for s in _BLACKLIST}:
+        out = dict(pick)
+        out["status"] = "CLOSED"
+        out["exit_reason"] = "BLACKLISTED"
+        out["pnl_pct"] = 0.0
+        out["_blacklist_reason"] = f"strategy={_strat} in BLACKLISTED_STRATEGIES"
+        return out
+
     entry = _safe_float(pick.get("entry_price"))
     exit_p = _safe_float(pick.get("exit_price"))
     direction = _infer_direction(pick)
@@ -605,30 +698,51 @@ def resolve_single_pick(pick: dict, live_price: Optional[float] = None,
         effective_exit = exit_p
         if not exit_reason:
             exit_reason = "EXIT_PRICE_RESOLVED"
-    elif is_non_crypto and ohlc_window:
+    elif is_non_crypto and ohlc_window is not None and len(ohlc_window) > 0:
         # v2 path — bar-replay TP/SL detection. Replaces the legacy "close at
         # live spot" branch which was the source of FOREX/COMMODITY 63%/67%
         # noise-share. See reports/action_B_resolver_2026_04_27.md §3.2.
+        # v2.1 (2026-05-02): explicit `is not None and len > 0` instead of
+        # truthiness check `and ohlc_window:` — empty list `[]` is falsy and
+        # used to fall through to the crypto live-spot branch below, defeating
+        # the v2 fix. See reports/PR_609_KIMI_DECOMPOSITION_2026_05_02.md.
         hit = _scan_ohlc_for_touch(ohlc_window, direction, tp, sl)
         if hit:
             effective_exit = float(hit["price"])
             exit_reason = hit["reason"]  # TP_HIT_REPLAY or SL_HIT_REPLAY
             pick["_replay_bar_date"] = hit.get("bar_date", "")
         else:
-            # Neither TP nor SL was touched in the window. Per the v2 design,
-            # do NOT close at live spot. Mark for later retry and return the
-            # pick unchanged (caller treats this as still_active).
-            pick["_resolve_retry_needed"] = True
+            # Neither TP nor SL was touched in the window.
+            # v2.1 (2026-05-02): increment retry counter here too (not only
+            # in the breakeven fallback below). Otherwise picks stuck on the
+            # no-touch path loop forever — Copilot review of Kimi's PR #609
+            # caught this. After MAX_RESOLVE_RETRIES, fall through to the
+            # breakeven block which will force-close at entry.
+            retry_count = int(pick.get("_resolve_retry_count", 0) or 0) + 1
+            pick["_resolve_retry_count"] = retry_count
+            if retry_count < MAX_RESOLVE_RETRIES:
+                pick["_resolve_retry_needed"] = True
+                pick["_resolver_v2_no_touch"] = True
+                return pick
+            # else: retries exhausted — fall through to effective_exit=None
+            # → breakeven block force-closes at entry with status=FLAT and
+            # exit_reason=RESOLVE_FAILED_MAX_RETRIES.
             pick["_resolver_v2_no_touch"] = True
+    elif is_non_crypto and (ohlc_window is None or len(ohlc_window) == 0):
+        # v2.1 (2026-05-02): empty/missing ohlc_window for non-crypto. Refuse
+        # to close at live spot — this was the legacy bug AND the bug that the
+        # truthiness check on line 608 was silently masking. Flag for retry
+        # by a caller that can supply OHLC. Includes the previous live_price
+        # path (which only fired when ohlc_window was None, never []).
+        # Increment retry counter; after MAX, fall through to breakeven force-close.
+        retry_count = int(pick.get("_resolve_retry_count", 0) or 0) + 1
+        pick["_resolve_retry_count"] = retry_count
+        if retry_count < MAX_RESOLVE_RETRIES:
+            pick["_resolve_retry_needed"] = True
+            pick["_resolver_v2_no_ohlc"] = True
             return pick
-    elif is_non_crypto and live_price and live_price > 0 and ohlc_window is None:
-        # v2: explicit non-crypto path with NO ohlc_window passed in. Refuse to
-        # close at live spot — this was the legacy bug. Flag for retry by a
-        # caller that can supply OHLC. (Crypto continues to use the live-price
-        # branch below.)
-        pick["_resolve_retry_needed"] = True
+        # else: retries exhausted — fall through to breakeven block.
         pick["_resolver_v2_no_ohlc"] = True
-        return pick
     elif live_price and live_price > 0:
         # Crypto-only legacy path (preserved). Use live price — pick is already
         # closed so this is a retroactive resolution. Crypto pairs trade 24x7
@@ -661,16 +775,49 @@ def resolve_single_pick(pick: dict, live_price: Optional[float] = None,
         # "missing exit_price" bug in the audit dashboard), persist a breakeven
         # exit using entry price with a distinct exit_reason so these picks
         # can be retried later AND are no longer data-integrity violations.
+        #
+        # v2.1 (2026-05-02): retry cap. The pre-v2.1 behavior set
+        # _resolve_retry_needed=True unconditionally, and is_unresolved
+        # returned True for picks where exit_p == entry — creating an
+        # infinite re-processing loop where the pick was never WR-aggregated.
+        # After MAX_RESOLVE_RETRIES attempts the pick is force-closed at
+        # entry with exit_reason="RESOLVE_FAILED_MAX_RETRIES" and the
+        # diagnostic flag _resolve_max_retries_hit=True so is_unresolved
+        # treats it as resolved. Downstream WR aggregators filter
+        # exit_reason.startswith("RESOLVE_FAILED") to exclude these from
+        # win-rate denominators. status remains "FLAT" for MySQL
+        # compatibility (mysql_client.py:674 maps FLAT -> CLOSED).
         status = str(pick.get("status", "")).upper()
         if status in ("CLOSED", "EXPIRED", "WON", "LOST") and entry > 0:
+            retry_count = int(pick.get("_resolve_retry_count", 0) or 0) + 1
+            pick["_resolve_retry_count"] = retry_count
             pick["exit_price"] = entry
             pick["pnl_pct"] = 0.0
-            if not pick.get("exit_reason") or pick.get("exit_reason") == "CLOSED":
-                pick["exit_reason"] = "RESOLVE_FAILED_BREAKEVEN"
             pick["direction"] = direction
             pick["resolved_at"] = datetime.now(timezone.utc).isoformat()
-            pick["resolved_by"] = "outcome_resolver_fallback"
-            pick["_resolve_retry_needed"] = True  # flag for later re-resolution
+
+            if retry_count >= MAX_RESOLVE_RETRIES:
+                # Cap reached — finalize as failed-resolution. Distinct
+                # exit_reason so downstream WR aggregators can exclude.
+                pick["status"] = "FLAT"
+                pick["exit_reason"] = "RESOLVE_FAILED_MAX_RETRIES"
+                pick["resolved_by"] = "outcome_resolver_max_retries"
+                pick["_resolve_max_retries_hit"] = True
+                # Clear the perpetual-retry flag so is_unresolved skips it.
+                pick.pop("_resolve_retry_needed", None)
+                logger = logging.getLogger("outcome_resolver")
+                logger.info(
+                    "Pick force-closed at MAX_RESOLVE_RETRIES=%d: %s %s",
+                    MAX_RESOLVE_RETRIES,
+                    pick.get("symbol", ""),
+                    pick.get("strategy", ""),
+                )
+            else:
+                # Below cap — retry on next pass. Preserve original behavior.
+                if not pick.get("exit_reason") or pick.get("exit_reason") == "CLOSED":
+                    pick["exit_reason"] = "RESOLVE_FAILED_BREAKEVEN"
+                pick["resolved_by"] = "outcome_resolver_fallback"
+                pick["_resolve_retry_needed"] = True  # flag for later re-resolution
         return pick
 
     pnl_pct = compute_pnl(entry, effective_exit, direction)
@@ -698,6 +845,7 @@ def resolve_single_pick(pick: dict, live_price: Optional[float] = None,
     pick["resolver_version"] = RESOLVER_VERSION  # "v2"
     if asset_class:
         pick["_resolved_asset_class"] = asset_class
+        pick["asset_class"] = asset_class
 
     # Fix B: record recent exit for re-entry cooldown.
     try:

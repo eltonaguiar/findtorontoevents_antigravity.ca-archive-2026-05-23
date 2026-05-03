@@ -769,7 +769,29 @@
     .os-sub-link .os-sub-text { flex: 1; }
     .os-sub-link .os-sub-arrow { color: #444; font-size: 0.7rem; transition: color 0.15s; }
     .os-sub-link:hover .os-sub-arrow { color: #888; }
-  
+
+    /* events-chip-tap-targets-2026-05-01: enforce a 48 px minimum touch
+     * area on mobile (Material baseline; covers iOS 44 pt and WCAG 2.2 SC
+     * 2.5.8 target size). Targets the imperatively-injected toggles
+     * (#tbd-toggle, #multiday-toggle, #thumbnail-toggle, #near-me-toggle,
+     * #next-month-chip) AND React's filter-chip class shape so the row
+     * stays consistent. Scoped to `(pointer: coarse)` so desktop pointer
+     * users keep the existing compact chip styling. */
+    @media (hover: none) and (pointer: coarse) {
+      #tbd-toggle,
+      #multiday-toggle,
+      #thumbnail-toggle,
+      #near-me-toggle,
+      #next-month-chip {
+        min-height: 48px;
+        min-width: 48px;
+      }
+      /* React's chip row uses .px-4.py-2.rounded-full.text-sm — narrow to
+       * those button instances so we don't bump unrelated rounded buttons. */
+      button.px-4.py-2.rounded-full.text-sm {
+        min-height: 48px;
+      }
+    }
   </style>
 
 </head>
@@ -1902,34 +1924,52 @@
   }
   
   // Run AFTER React hydration to avoid error #418 (hydration mismatch).
-  // Don't inject immediately — wait for hydration to complete first.
-  [500, 1000, 1500, 2000, 3000, 5000, 7000, 10000].forEach(delay => {
-    setTimeout(injectPromos, delay);
-  });
-  
-  // Watch for DOM changes (React hydration)
-  const observer = new MutationObserver(() => {
-    // Check if our container was removed
-    if (!document.getElementById('injected-promos')) {
-      injectPromos();
-    }
-  });
-  
-  if (document.body) {
-    observer.observe(document.body, { childList: true, subtree: true });
-  } else {
-    document.addEventListener('DOMContentLoaded', () => {
-      observer.observe(document.body, { childList: true, subtree: true });
+  // 2026-05-01: replaced the previous setTimeout([500,1000,...]) chain with
+  // window.__whenReactHydrated__ — the 500 ms first injection raced React's
+  // hydrateRoot() commit on slow networks and was a primary contributor to
+  // the persistent #418 errors observed in production. The witness pattern
+  // (defined in the chip-injector script block) waits until __RAW_EVENTS__
+  // is populated AND a non-skeleton glass-panel card has rendered.
+  function _bootStaticPromos() {
+    injectPromos();
+    // Watch for React rerenders that might wipe our injection.
+    var observer = new MutationObserver(function () {
+      if (!document.getElementById('injected-promos')) {
+        injectPromos();
+      }
     });
+    observer.observe(document.body, { childList: true, subtree: true });
   }
-  
-  // Also run on window load
-  window.addEventListener('load', () => {
-    setTimeout(injectPromos, 100);
-    setTimeout(injectPromos, 500);
-    setTimeout(injectPromos, 1000);
-    setTimeout(injectPromos, 2000);
-  });
+  function _runWhenHydrated(cb) {
+    if (typeof window.__whenReactHydrated__ === 'function') {
+      window.__whenReactHydrated__(cb);
+      return;
+    }
+
+    // Script ordering can vary: the helper is declared later in index.html.
+    // Wait briefly for it, then run a conservative load-settled fallback only
+    // if the helper never appears.
+    var started = Date.now();
+    (function waitForHelper() {
+      if (typeof window.__whenReactHydrated__ === 'function') {
+        window.__whenReactHydrated__(cb);
+        return;
+      }
+      if (Date.now() - started > 10000) {
+        if (document.readyState === 'complete') {
+          setTimeout(cb, 2000);
+        } else {
+          window.addEventListener('load', function () {
+            setTimeout(cb, 2000);
+          }, { once: true });
+        }
+        return;
+      }
+      setTimeout(waitForHelper, 50);
+    })();
+  }
+
+  _runWhenHydrated(_bootStaticPromos);
 })();
 </script>
 
@@ -3641,6 +3681,13 @@
     
     console.log('[FILTERS] Shown:', shownCount, 'Hidden:', hiddenCount);
 
+    // When Next Month is active, refresh the date badges on visible cards
+    // so newly-rendered React cards also show the next-month date instead
+    // of the misleading current-month displayed date.
+    if (window.__nextMonthFilterActive__ && window.__renderNextMonthDateBadges__) {
+      try { window.__renderNextMonthDateBadges__(); } catch (_) {}
+    }
+
     // ── This Month override loop guard ─────────────────────────────────────
     // The override clicks "All Dates" + "Show Ongoing" to surface recurring
     // events whose first __RAW_EVENTS__ entry is months in the past. That
@@ -3961,6 +4008,116 @@
     btn.className = base + ' ' + (active ? on : off);
   }
 
+  // Next-month date badge.
+  //
+  // Bug context (2026-05-01 user report): Next Month chip kept recurring
+  // events visible because the in-page filter found a next-month occurrence
+  // in __RAW_EVENTS__, but the React grid renders the card with the SOONEST
+  // displayed date — which is in the current month for weekly recurrences.
+  // User saw "MAY 2" labels under "Next Month" → confusing.
+  //
+  // Fix: when Next Month is active, find each visible card's earliest
+  // next-month occurrence in __RAW_EVENTS__ and overlay a visible badge
+  // showing the actual next-month date (e.g. "JUN 5"). Non-invasive — just
+  // an absolutely-positioned overlay; doesn't mutate React's tree.
+  var _NM_MONTH_ABBRS = ['JAN','FEB','MAR','APR','MAY','JUN','JUL','AUG','SEP','OCT','NOV','DEC'];
+  function _renderNextMonthDateBadges() {
+    if (!window.__nextMonthFilterActive__) return;
+    var now = new Date();
+    var nextY = now.getFullYear();
+    var nextM = now.getMonth() + 1;
+    if (nextM > 11) { nextM = 0; nextY++; }
+    var prefix = nextY + '-' + String(nextM + 1).padStart(2, '0');
+    var monthAbbr = _NM_MONTH_ABBRS[nextM];
+    var lastDayNext = new Date(nextY, nextM + 1, 0).getDate();
+    var endStr = prefix + '-' + String(lastDayNext).padStart(2, '0');
+    var startStr = prefix + '-01';
+
+    var raw = window.__RAW_EVENTS__ || [];
+    var cards = document.querySelectorAll(
+      '[class*="glass-panel"]:not(.animate-pulse), ' +
+      '[class*="event-card"], [class*="EventCard"]'
+    );
+    for (var i = 0; i < cards.length; i++) {
+      var card = cards[i];
+      if (card.classList.contains('event-card-hidden')) continue;
+      var group = card.closest && card.closest('.group');
+      if (group && group.style.display === 'none') continue;
+      var titleEl = card.querySelector('h2, h3, [class*="title"], [class*="Title"]');
+      var cardTitle = ((titleEl && titleEl.textContent) || '').trim().toLowerCase();
+      if (cardTitle.length < 4) continue;
+      var snippet = cardTitle.substring(0, 20);
+
+      // Find the EARLIEST __RAW_EVENTS__ entry for this title that lands in
+      // next month. Scan all matches; pick the one with the smallest YYYY-MM-DD.
+      var earliest = null;
+      var card_eStart = null, card_eEnd = null;
+      for (var j = 0; j < raw.length; j++) {
+        var e = raw[j];
+        var et = ((e && e.title) || '').toLowerCase();
+        if (!et) continue;
+        var matches = et === cardTitle ||
+                      (cardTitle.length >= 8 && et.includes(snippet)) ||
+                      (et.length >= 8 && cardTitle.includes(et.substring(0, 20)));
+        if (!matches) continue;
+        var ed = String((e && e.date) || '').substring(0, 10);
+        if (ed.length >= 10) {
+          // Candidate date is in next month if either ed itself is in window OR
+          // the [start,end] interval overlaps the window.
+          var rawEnd = e.end_date || e.endDate || ed;
+          var ee = String(rawEnd).substring(0, 10);
+          if (ee.length < 10 || !/^\d{4}-\d{2}-\d{2}/.test(ee)) ee = ed;
+          var inWindow = ed >= startStr && ed <= endStr;
+          var overlaps = ed <= endStr && ee >= startStr;
+          if (inWindow) {
+            if (!earliest || ed < earliest) earliest = ed;
+          } else if (overlaps && !earliest) {
+            // Multi-day event entered next-month window — show first day of
+            // next month as the effective start.
+            earliest = startStr;
+          }
+        }
+      }
+
+      if (!earliest) continue;
+
+      var day = parseInt(earliest.substring(8, 10), 10) || 1;
+      var badge = card.querySelector('.__nm_date_override');
+      if (!badge) {
+        badge = document.createElement('div');
+        badge.className = '__nm_date_override';
+        badge.style.cssText = [
+          'position:absolute',
+          'top:8px',
+          'left:8px',
+          'background:linear-gradient(135deg,var(--pk-600,#8b5cf6),var(--pk-500,#a78bfa))',
+          'color:white',
+          'padding:6px 10px',
+          'border-radius:8px',
+          'font-weight:700',
+          'font-size:13px',
+          'z-index:10',
+          'line-height:1.1',
+          'text-align:center',
+          'box-shadow:0 2px 8px rgba(0,0,0,0.4)',
+          'pointer-events:none',
+        ].join(';');
+        var pos = window.getComputedStyle(card).position;
+        if (pos === 'static') card.style.position = 'relative';
+        card.appendChild(badge);
+      }
+      badge.innerHTML = monthAbbr + '<br>' + day;
+    }
+  }
+  function _removeNextMonthDateBadges() {
+    var badges = document.querySelectorAll('.__nm_date_override');
+    for (var i = 0; i < badges.length; i++) badges[i].remove();
+  }
+  // Re-render badges any time applyFilters runs while Next Month is active —
+  // React lazy-loaded cards need them too.
+  window.__renderNextMonthDateBadges__ = _renderNextMonthDateBadges;
+  window.__removeNextMonthDateBadges__ = _removeNextMonthDateBadges;
+
   function _activateNextMonth(btn) {
     // Deactivate React's date filter by simulating "All Dates" click so the
     // React grid renders the full set; our applyFilters() then narrows it
@@ -3971,7 +4128,7 @@
     _setNextMonthChipClass(btn, true);
     // Let React finish its state update before we re-filter the DOM.
     setTimeout(function () {
-      try { applyFilters(); applyThumbnails(); } catch (e) {}
+      try { applyFilters(); applyThumbnails(); _renderNextMonthDateBadges(); } catch (e) {}
     }, 120);
   }
 
@@ -3979,6 +4136,7 @@
     if (!window.__nextMonthFilterActive__) return;
     window.__nextMonthFilterActive__ = false;
     _setNextMonthChipClass(btn, false);
+    _removeNextMonthDateBadges();
     setTimeout(function () {
       try { applyFilters(); applyThumbnails(); } catch (e) {}
     }, 120);
@@ -4259,12 +4417,65 @@
     }, true);
   }
 
-  // Start when DOM is ready
-  if (document.readyState === 'loading') {
-    document.addEventListener('DOMContentLoaded', init);
-  } else {
-    init();
+  // Defer init until React has hydrated.
+  // Background: until 2026-05-01, init() ran on DOMContentLoaded which fires
+  // BEFORE React's hydrateRoot() commits — our chip / filter-control DOM
+  // mutations then mismatched the React virtual tree and threw React #418
+  // (visible in the console as `Minified React error #418`). Static promo
+  // injection earlier in this file already setTimeout-chains for the same
+  // reason. Now centralised behind __whenReactHydrated__.
+  //
+  // Detection (from peer review 2026-05-01): pure timing heuristics
+  // (`load + 2 rAF + 2 s timeout`) miss the case where React's lazy chunks
+  // commit hydration AFTER `window.load`. Use a witness pattern instead:
+  // hydration is "complete enough" once __RAW_EVENTS__ is non-empty AND a
+  // non-skeleton glass-panel card has rendered with an <h2>. Same DOM
+  // witness the existing Playwright spec polls.
+  if (typeof window.__whenReactHydrated__ !== 'function') {
+    window.__reactHydrated__ = false;
+    window.__whenReactHydrated__ = function (cb) {
+      if (window.__reactHydrated__) { try { cb(); } catch (_) {} return; }
+      var fired = false;
+      function fire() {
+        if (fired) return;
+        fired = true;
+        window.__reactHydrated__ = true;
+        try { cb(); } catch (_) {}
+      }
+      function hydrated() {
+        var raw = window.__RAW_EVENTS__;
+        if (!Array.isArray(raw) || raw.length === 0) return false;
+        var card = document.querySelector(
+          '[class*="glass-panel"]:not(.animate-pulse) h2, ' +
+          '[class*="event-card"] h2, [class*="EventCard"] h2'
+        );
+        return !!(card && (card.textContent || '').trim().length > 0);
+      }
+      function poll() {
+        if (fired) return;
+        if (hydrated()) { fire(); return; }
+        requestAnimationFrame(poll);
+      }
+      function arm() {
+        // Probe immediately, then on each rAF until hydrated.
+        poll();
+        // Hard fallback so a stalled bundle / blocked chunk doesn't strand
+        // the chip injector forever. 5 s is conservative (peer review
+        // recommendation) — covers slow-3G React lazy-chunk loads.
+        setTimeout(fire, 5000);
+      }
+      if (document.readyState === 'complete') arm();
+      else window.addEventListener('load', arm, { once: true });
+    };
   }
+  window.__whenReactHydrated__(function () {
+    // After hydration, mirror the original DOMContentLoaded path:
+    if (document.readyState === 'loading') {
+      document.addEventListener('DOMContentLoaded', init);
+    } else {
+      init();
+    }
+  });
 })();
 </script>
 <!-- Sign-in modal: INJECTED by script so it survives React hydration (same as island). -->

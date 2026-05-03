@@ -821,3 +821,200 @@ def test_smart_gate_strict_on_falls_back_safely_when_helper_raises(monkeypatch) 
 
     pick = _smart_pick_crypto_long()
     assert passes_smart_gate(pick) is True
+
+
+# ── B19 Pair-level exception carve-out tests ──────────────────────────────
+
+
+def _atr_btcusdt_pick(**overrides):
+    """Minimal pick matching the initial registry entry (atr_percentile_gate BTCUSDT LONG).
+    Has R:R=0.91 (below SMART_PICKS_MIN_RR=1.5) so it fails smart gate without carve-out.
+    """
+    p = _base_pick(
+        strategy="atr_percentile_gate",
+        symbol="BTCUSDT",
+        asset_class="CRYPTO",
+        direction="LONG",
+        score=85,
+        trust_score=6,
+        trust_label="MODERATE",
+        trust_tier="WATCH",
+        confidence=0.78,
+        forward_trades=25,
+        forward_wr=0.688,
+        strat_fwd_trades=25,
+        strat_fwd_wr=0.688,
+        entry_price=60000.0,
+        take_profit=60546.0,
+        stop_loss=59406.0,
+        rr_ratio=0.91,
+        risk_reward=0.91,
+        mode="SWING",
+        wf_verdict="STRONG",
+        health_at_entry="healthy",
+        source_system="battleground",
+    )
+    p.update(overrides)
+    return p
+
+
+def test_b19_carve_out_disabled_by_default_smart_gate(monkeypatch) -> None:
+    """Without PAIR_EXCEPTION_CARVE_OUT_ENABLED=1, atr_percentile_gate BTCUSDT LONG
+    fails passes_smart_gate because R:R=0.91 < SMART_PICKS_MIN_RR=1.5."""
+    monkeypatch.delenv("PAIR_EXCEPTION_CARVE_OUT_ENABLED", raising=False)
+    pick = _atr_btcusdt_pick()
+    assert passes_smart_gate(pick) is False
+    assert pick.get("exception_carve_out") is None
+
+
+def test_b19_carve_out_enabled_passes_smart_gate(monkeypatch) -> None:
+    """With PAIR_EXCEPTION_CARVE_OUT_ENABLED=1, the registered pair bypasses
+    the R:R floor and passes passes_smart_gate."""
+    monkeypatch.setenv("PAIR_EXCEPTION_CARVE_OUT_ENABLED", "1")
+    pick = _atr_btcusdt_pick()
+    assert passes_smart_gate(pick) is True
+    assert pick.get("exception_carve_out") is True
+
+
+def test_b19_carve_out_enabled_passes_active_gate(monkeypatch) -> None:
+    """Carve-out can bypass active score floors for a registered pair."""
+    monkeypatch.setenv("PAIR_EXCEPTION_CARVE_OUT_ENABLED", "1")
+    pick = _atr_btcusdt_pick(score=5)
+    assert passes_active_gate(pick) is True
+    assert pick.get("exception_carve_out") is True
+
+
+def test_b19_non_registry_pair_unaffected(monkeypatch) -> None:
+    """A different symbol on the same strategy is NOT carved out."""
+    monkeypatch.setenv("PAIR_EXCEPTION_CARVE_OUT_ENABLED", "1")
+    pick = _atr_btcusdt_pick(symbol="ETHUSDT")
+    assert passes_smart_gate(pick) is False
+    assert pick.get("exception_carve_out") is None
+
+
+def test_b19_carve_out_does_not_bypass_scalp_mode(monkeypatch) -> None:
+    """Carve-out does NOT override SCALP mode (24.8% WR kill zone)."""
+    monkeypatch.setenv("PAIR_EXCEPTION_CARVE_OUT_ENABLED", "1")
+    pick = _atr_btcusdt_pick(mode="SCALP")
+    assert passes_smart_gate(pick) is False
+
+
+def test_b19_carve_out_does_not_bypass_banned_trust(monkeypatch) -> None:
+    """Carve-out does NOT bypass BANNED trust tier in passes_active_gate."""
+    monkeypatch.setenv("PAIR_EXCEPTION_CARVE_OUT_ENABLED", "1")
+    monkeypatch.delenv("TRUST_TIER_GATE_FORCE_CRYPTO_ENABLED", raising=False)
+    pick = _atr_btcusdt_pick(trust_tier="BANNED", trust_label="BANNED")
+    assert passes_active_gate(pick) is False
+
+
+def test_b19_carve_out_does_not_bypass_active_hard_blocks(monkeypatch) -> None:
+    """Carve-out must not bypass blocked asset×strategy/source hard blocks."""
+    monkeypatch.setenv("PAIR_EXCEPTION_CARVE_OUT_ENABLED", "1")
+    monkeypatch.setattr(qg, "should_pair_exception_pass", lambda _pick: True)
+    monkeypatch.setattr(qg, "_PAIR_EXCEPTIONS_AVAILABLE", True)
+    monkeypatch.setattr(
+        qg,
+        "BLOCKED_ASSET_STRATEGY_PAIRS",
+        set(qg.BLOCKED_ASSET_STRATEGY_PAIRS) | {("CRYPTO", "forced_blocked_strategy")},
+    )
+    pick = _base_pick(
+        asset_class="CRYPTO",
+        strategy="forced_blocked_strategy",
+        source_system="pm_whale_signals",
+        score=90,
+    )
+    assert passes_active_gate(pick) is False
+    assert pick.get("exception_carve_out") is None
+
+
+def test_b19_carve_out_bypasses_smart_score_rr_and_forex_fwdwr_floors(monkeypatch) -> None:
+    """Carve-out bypasses only the documented smart floors."""
+    monkeypatch.setenv("PAIR_EXCEPTION_CARVE_OUT_ENABLED", "1")
+    monkeypatch.setenv("HF_QUALITY_GATE_ENABLED", "0")
+    monkeypatch.setattr(qg, "_PAIR_EXCEPTIONS_AVAILABLE", True)
+    monkeypatch.setattr(qg, "should_pair_exception_pass", lambda _pick: True)
+    monkeypatch.setattr(qg, "passes_active_gate", lambda _pick: True)
+
+    pick = _base_pick(
+        asset_class="FOREX",
+        symbol="EURUSD=X",
+        direction="LONG",
+        score=5,
+        rr_ratio=0.8,
+        risk_reward=0.8,
+        forward_wr=0.30,
+        forward_trades=40,
+        strat_fwd_wr=0.30,
+        strat_fwd_trades=40,
+        trust_tier="WATCH",
+        trust_label="MODERATE",
+        strategy="forced_pair_exception_test",
+        source_system="pm_whale_signals",
+        confidence=0.80,
+    )
+
+    assert passes_smart_gate(pick) is True
+    assert pick.get("exception_carve_out") is True
+
+
+def test_smart_gate_uses_strategy_score_overrides_for_proven_non_crypto():
+    """CLAUDE_DEBUGGING_GUIDE.MD Part 6: passes_smart_gate must consult STRATEGY_SCORE_OVERRIDES.
+
+    Pre-fix: the if/elif chain at the top of passes_smart_gate ignored
+    STRATEGY_SCORE_OVERRIDES entirely, so e.g. forex_rsi2_mean_reversion
+    (override=30) was silently gated at the FOREX class default of 40.
+    Post-fix: the helper get_effective_min_score is the single source of truth
+    for the per-pick floor, and passes_smart_gate calls it.
+    """
+    from audit_trail.quality_gates import get_effective_min_score
+    import audit_trail.quality_gates as qg
+
+    # Confirm registry override is honored in the helper itself
+    assert get_effective_min_score("forex_rsi2_mean_reversion", "FOREX") == 30
+    assert get_effective_min_score("bond_yield_momentum", "BOND") == 28
+    # Non-registered strategies still get the class default (FOREX=40)
+    assert get_effective_min_score("unknown_forex_strategy", "FOREX") == 40
+
+    # Verify passes_smart_gate sources its FOREX floor from get_effective_min_score
+    # by spying on the helper. We bypass passes_active_gate so the spy is reached
+    # regardless of upstream gates that aren't the focus of this test.
+    calls = []
+    real_helper = qg.get_effective_min_score
+    real_active = qg.passes_active_gate
+
+    def _spy(strategy_name, asset_class):
+        calls.append((strategy_name, asset_class))
+        return real_helper(strategy_name, asset_class)
+
+    qg.get_effective_min_score = _spy
+    qg.passes_active_gate = lambda _p: True
+    try:
+        forex_pick = {
+            "symbol": "EURUSD=X",
+            "direction": "LONG",
+            "asset_class": "FOREX",
+            "strategy": "forex_rsi2_mean_reversion",
+            "confidence": 0.55,
+            "elite_score": 32,
+            "score": 32,
+            "elite_grade": "C",
+            "entry_price": 1.085,
+            "take_profit": 1.090,
+            "stop_loss": 1.083,
+            "rr": 2.0,
+            "rr_ratio": 2.0,
+            "forward_wr_ratio": 0.55,
+            "forward_trades": 35,
+            "trust_score": 4,
+            "source_system": "alpha_engine",
+            "source": "forex_scanner",
+        }
+        qg.passes_smart_gate(forex_pick)
+    finally:
+        qg.get_effective_min_score = real_helper
+        qg.passes_active_gate = real_active
+
+    # Helper must have been called with the FOREX strategy name and asset class.
+    assert any(
+        s == "forex_rsi2_mean_reversion" and ac == "FOREX" for s, ac in calls
+    ), f"passes_smart_gate did not consult get_effective_min_score; calls={calls}"

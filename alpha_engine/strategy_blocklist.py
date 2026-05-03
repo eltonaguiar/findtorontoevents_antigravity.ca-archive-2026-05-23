@@ -91,6 +91,18 @@ _RETIRED_STRATEGIES = frozenset({
     # canonical blocklist. 24 active picks were leaking through code paths
     # that only check is_blocked_strategy().
     "enhanced_ml_A_xgboost",
+    # 2026-05-02: cftc_cot_commercial_signal retired per 48h code review
+    # (updates/2026-05-02-48h-code-review.md Finding #4). PR #542 drill-down:
+    #   - 27/27 closed rows on COMMODITY_BLACKLIST symbols (CT=F, CL=F)
+    #   - 23/24 on single ticker (CT=F cotton)
+    #   - Wins clustered on one date (2026-04-28) at suspiciously similar %
+    #   - Post-PR #535 blacklist, 0% of emitted candidates reach active book
+    #   - Current active_raw: 3 picks, ALL on blacklisted symbols (CL=F, CT=F, ZW=F)
+    # Strategy is CFTC-specific (Commitments of Traders) — commodity-only by
+    # design. With its entire candidate universe blacklisted, it burns compute
+    # every cycle for zero reachable picks. Kill until rewired to HG=F/PL=F.
+    # Rollback: set CFTC_COT_KILL_DISABLED=1 to bypass.
+    "cftc_cot_commercial_signal",
 })
 
 # Composite (system, strategy) pairs that are toxic only in a specific combo.
@@ -198,17 +210,27 @@ _PAPER_ONLY_STRATEGIES = frozenset({
     # 2026-04-19: PR #256 (copilot/add-integration-strategies) — 20 new
     # strategies across alpha_engine/{bond,etf,forex,futures}_strategies.py,
     # no v1.1 gate validation. Paper-flag per Cloud Agent's named list.
-    "bond_credit_spread", "bond_inflation_breakeven", "bond_high_yield_rotation",
-    "bond_term_premium", "bond_curve_steepener", "bond_vol_regime_mr",
+    # 2026-05-03: UNBLOCKED — bond strategies with FRED data integration.
+    # Phase 3 remediation. These use bond_data_fred.py for macro signals.
+    # Paper-trade first, graduate to live after 2 weeks of positive PF.
+    # "bond_credit_spread", "bond_inflation_breakeven", "bond_high_yield_rotation",
+    # "bond_term_premium", "bond_curve_steepener", "bond_vol_regime_mr",
     "silver_gold_ratio_breakout",
     "futures_rsi_divergence", "futures_overnight_gap", "futures_dollar_trend",
     "futures_equity_seasonality", "futures_macd_momentum", "futures_metals_momentum",
     "etf_volatility_target", "etf_small_cap_premium", "etf_gold_miners_ratio",
     "etf_equal_weight_rotation", "etf_emerging_market_momentum",
-    "stochastic_mean_reversion_forex", "forex_stochastic_mr",
-    "usd_index_trend_forex", "forex_usd_trend",
+    # 2026-05-03: UNBLOCKED — forex strategies with session-aware features.
+    # Phase 3 remediation. kimi_signal_tracking was the real poison (still blocked).
+    # These use RSI/stochastic/USD-index signals — fundamentally different from kimi.
+    # "stochastic_mean_reversion_forex", "forex_stochastic_mr",
+    # "usd_index_trend_forex", "forex_usd_trend",
     # 2026-04-19: PR #265 — commodity range-position reversion, no S2/S3/S4
     "commodity_range_position_reversion",
+    # 2026-05-03: BANNED — cta_commodity_momentum_term PF 0.02, 58% flat exits.
+    # Proven toxic per FOOLPROOF_ACTION_PLAN.docx and ROOT_CAUSE_ANALYSIS.
+    # Replace with triple-screen (momentum + term structure + volatility).
+    "cta_commodity_momentum_term",
     # 2026-04-19: PR #262 — 10 baby strategies, backtest-only evidence
     "mfi_extreme_reversion", "cmo_extreme_reversion",
     "keltner_fresh_break_reversion", "aroon_oscillator_reversal",

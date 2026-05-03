@@ -2971,6 +2971,24 @@ def compute_elite_score(
     breakdown["_strategy_concentration_risk"] = concentration_profile.get("strategy_concentration_risk", "NONE")
     breakdown["_strategy_concentration_multiplier"] = concentration_profile.get("strategy_concentration_multiplier", 1.0)
 
+    # ── Phase 3 wire-up: non-crypto class-specific boosters (2026-05-03) ──
+    # alpha_engine.non_crypto_boosters.compute_non_crypto_boost adds
+    # session-aware FX, COT commodity sentiment, momentum ETF, yield-curve
+    # BOND, equity sector boosts. Returns 0 boost for CRYPTO/MEME picks (no-op).
+    # Wraps in try/except so any boost-module bug never breaks the scorer.
+    # Rollback: ENABLE_NON_CRYPTO_BOOSTERS=0 (default ON).
+    if os.environ.get("ENABLE_NON_CRYPTO_BOOSTERS", "1") != "0":
+        try:
+            from alpha_engine.non_crypto_boosters import compute_non_crypto_boost
+            _nc_boost, _nc_breakdown = compute_non_crypto_boost(pick)
+            if _nc_boost:
+                final_score += int(_nc_boost)
+                final_score = max(0, min(100, final_score))
+                breakdown["non_crypto_boost"] = int(_nc_boost)
+                breakdown["non_crypto_boost_breakdown"] = _nc_breakdown
+        except Exception as _nc_e:
+            breakdown["non_crypto_boost_error"] = str(_nc_e)[:80]
+
     # Grade thresholds on 0-100 normalized scale:
     # S (90+), A (75+), B (55+), C (40+), D (25+), F (<25)
     if final_score >= 90:

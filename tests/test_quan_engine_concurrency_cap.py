@@ -57,7 +57,7 @@ def _stage_quan_source(tmp_path: Path, picks: list[dict]) -> None:
 
 
 def _make_quan_pick(symbol: str, direction: str = "LONG", entry: float = 1.0,
-                    seed: str = "") -> dict:
+                     seed: str = "") -> dict:
     """Minimal raw quan_engine pick that survives the integrator's quality
     gates (CRYPTO USDT symbol, confidence >= 0.50, ACTIVE status).
     The ``seed`` field is just used to make confidence values vary across

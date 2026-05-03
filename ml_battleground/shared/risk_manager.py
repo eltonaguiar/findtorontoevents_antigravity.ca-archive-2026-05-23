@@ -143,3 +143,147 @@ def calculate_drawdown(equity_curve: list[float]) -> float:
     if peak <= 0:
         return 0.0
     return (peak - current) / peak
+
+
+# ---------------------------------------------------------------------------
+# Per-strategy drawdown guard + per-class risk-budget rebalancer (2026-05-02)
+#
+# Additive layer on top of the existing learning-phase-friendly globals
+# (MAX_DRAWDOWN=0.50, DRAWDOWN_HALT_PCT=0.40). Those stay loose so individual
+# ML systems can recover. The functions below provide tighter, surgical
+# guards that callers can opt into at the *strategy* and *asset-class* level
+# without affecting the system-wide trading gate.
+# ---------------------------------------------------------------------------
+
+PER_STRATEGY_DD_HALT = 0.15   # 15% peak-to-trough on a single strategy → mute
+PER_CLASS_DD_HALT    = 0.12   # 12% on an asset-class equity curve
+
+# Default static budget weights, used as a fallback when no Sharpe data
+# is available. Sums to 1.0.
+CLASS_TARGET_BUDGET: dict[str, float] = {
+    "CRYPTO":    0.25,
+    "EQUITY":    0.25,
+    "FOREX":     0.15,
+    "COMMODITY": 0.15,
+    "ETF":       0.10,
+    "FUTURES":   0.10,
+}
+MIN_CLASS_BUDGET = 0.05      # never starve a class entirely
+MAX_CLASS_BUDGET = 0.45      # never let one class dominate
+
+
+def _to_float(v) -> float:
+    try:
+        return float(v) if v is not None else 0.0
+    except (TypeError, ValueError):
+        return 0.0
+
+
+def strategy_drawdown(closed_picks: list, strategy: str) -> float:
+    """Peak-to-trough drawdown of a single strategy's compounded equity curve.
+
+    closed_picks: iterable of dicts with 'strategy', 'pnl_pct' (percent), and
+    optionally 'resolved_at' / 'closed_at' / 'timestamp' for ordering.
+
+    Returns a fraction in [0, 1] where 0 = no drawdown.
+    """
+    rows = [p for p in (closed_picks or [])
+            if isinstance(p, dict) and p.get("strategy") == strategy]
+    if len(rows) < 5:
+        return 0.0
+    rows.sort(key=lambda p: str(p.get("resolved_at") or p.get("closed_at") or p.get("timestamp") or ""))
+    pnls = [_to_float(p.get("pnl_pct")) for p in rows]
+
+    equity = 1.0
+    peak = 1.0
+    max_dd = 0.0
+    for x in pnls:
+        equity *= (1.0 + x / 100.0)
+        if equity > peak:
+            peak = equity
+        if peak > 0:
+            dd = (peak - equity) / peak
+            if dd > max_dd:
+                max_dd = dd
+    return float(max_dd)
+
+
+def is_strategy_muted(
+    strategy: str,
+    closed_picks: list,
+    threshold: float = PER_STRATEGY_DD_HALT,
+) -> tuple[bool, str]:
+    """Return (muted, reason). Strategy is muted when its peak-to-trough
+    drawdown exceeds the threshold. Caller is responsible for scoping
+    closed_picks to the desired lookback window (e.g. last 30 days).
+    """
+    dd = strategy_drawdown(closed_picks, strategy)
+    if dd >= threshold:
+        return True, f"{strategy} muted: dd={dd:.1%} >= {threshold:.0%}"
+    return False, "ok"
+
+
+def rebalance_by_sharpe(class_sharpes: dict) -> dict:
+    """Risk-parity-ish allocator over asset classes.
+
+    class_sharpes: {asset_class: oos_sharpe}. Negative or missing values are
+    floored to 0 (no allocation). Result is clipped to
+    [MIN_CLASS_BUDGET, MAX_CLASS_BUDGET] per class with excess from over-cap
+    classes redistributed to under-cap classes (iteratively, up to 5 passes).
+    Falls back to CLASS_TARGET_BUDGET if no class has positive Sharpe.
+    """
+    if not isinstance(class_sharpes, dict) or not class_sharpes:
+        return dict(CLASS_TARGET_BUDGET)
+
+    pos = {c: max(0.0, _to_float(s)) for c, s in class_sharpes.items()}
+    total = sum(pos.values())
+    if total <= 0:
+        return dict(CLASS_TARGET_BUDGET)
+
+    weights = {c: v / total for c, v in pos.items()}
+
+    # Iterative clip + redistribute. Five passes is plenty for any realistic
+    # number of classes; if the constraints are infeasible (e.g. 1 class with
+    # MAX_CLASS_BUDGET<1) we just return the best clipped approximation.
+    for _ in range(5):
+        clipped = {c: min(MAX_CLASS_BUDGET, max(MIN_CLASS_BUDGET, w))
+                   for c, w in weights.items()}
+        s = sum(clipped.values())
+        if abs(s - 1.0) < 1e-9:
+            return clipped
+        # Redistribute the excess/deficit to classes that are not at a cap.
+        diff = 1.0 - s
+        free = [c for c, w in clipped.items()
+                if (diff > 0 and w < MAX_CLASS_BUDGET - 1e-12)
+                or (diff < 0 and w > MIN_CLASS_BUDGET + 1e-12)]
+        if not free:
+            # Constraints infeasible — return the clipped values as-is so the
+            # cap is honoured even if weights don't sum to exactly 1.0.
+            return clipped
+        share = diff / len(free)
+        weights = dict(clipped)
+        for c in free:
+            weights[c] = clipped[c] + share
+
+    # Final pass: clip and accept whatever sum results.
+    return {c: min(MAX_CLASS_BUDGET, max(MIN_CLASS_BUDGET, w))
+            for c, w in weights.items()}
+
+
+def per_class_risk(
+    base_risk: float,
+    asset_class: str,
+    weights: dict,
+) -> float:
+    """Scale a base per-trade risk fraction by the class's current budget vs
+    an equal-weight baseline. Result is clipped to [0.25x, 2.0x] of base.
+    """
+    if not weights:
+        return base_risk
+    eq = 1.0 / max(1, len(weights))
+    w = _to_float(weights.get(asset_class, eq))
+    if w <= 0:
+        w = eq
+    scalar = max(0.25, min(2.0, w / eq))
+    return base_risk * scalar
+
