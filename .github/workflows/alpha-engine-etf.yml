@@ -38,13 +38,26 @@ jobs:
           python -m pip install --upgrade pip
           pip install yfinance pandas numpy
 
-      - name: Run ETF emitter
+      - name: Run ETF emitter (spike — backward compat)
         env:
           PYTHONPATH: ${{ github.workspace }}
         run: |
           python tools/etf_emitter_spike.py
           # Move draft to final location
           cp alpha_engine/data/active_picks_etf_draft.json alpha_engine/data/active_picks_etf.json
+
+      - name: Run ETF sector rotation emitter (production — etf_sector_picks.json)
+        env:
+          PYTHONPATH: ${{ github.workspace }}
+          ETF_SECTOR_EMITTER_ENABLED: "1"
+        run: |
+          python tools/etf_sector_emitter.py || echo "etf_sector_emitter exited non-zero (graceful fallback)"
+
+      - name: Run leveraged ETF decay emitter (production — etf_decay_picks.json)
+        env:
+          PYTHONPATH: ${{ github.workspace }}
+        run: |
+          python alpha_engine/strategies/etf_decay_shorts.py || echo "etf_decay_shorts exited non-zero (graceful fallback)"
 
       - name: Commit ETF picks
         env:
@@ -53,6 +66,8 @@ jobs:
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add alpha_engine/data/active_picks_etf.json
+          git add alpha_engine/data/etf_sector_picks.json || true
+          git add alpha_engine/data/etf_decay_picks.json || true
           if git diff --cached --quiet; then
             echo "No changes to commit"
             exit 0

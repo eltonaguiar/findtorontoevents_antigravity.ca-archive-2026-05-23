@@ -12,6 +12,9 @@ See reports/PR_609_KIMI_DECOMPOSITION_2026_05_02.md.
 from __future__ import annotations
 
 import importlib
+import sys
+import time
+import types
 
 import pytest
 
@@ -210,6 +213,34 @@ def test_bug1d_yfinance_timeout_constant_is_set():
     assert isinstance(r.YFINANCE_TIMEOUT_SECS, int)
     assert 5 <= r.YFINANCE_TIMEOUT_SECS <= 60, \
         f"Timeout {r.YFINANCE_TIMEOUT_SECS}s should be 5-60s; too short hits flaky, too long defeats the fix"
+
+
+def test_bug1d_timeout_returns_quickly_when_history_hangs(monkeypatch):
+    """A hung yfinance history call must return quickly after timeout.
+
+    Regression guard: if the timeout path blocks on executor shutdown, this
+    test takes ~sleep_seconds instead of ~timeout_seconds.
+    """
+    r = _reload_resolver()
+    monkeypatch.setattr(r, "YFINANCE_TIMEOUT_SECS", 1, raising=False)
+
+    class _FakeTicker:
+        def __init__(self, _symbol):
+            self._symbol = _symbol
+
+        def history(self, **_kwargs):
+            time.sleep(4)
+            return None
+
+    fake_yf = types.SimpleNamespace(Ticker=_FakeTicker)
+    monkeypatch.setitem(sys.modules, "yfinance", fake_yf)
+
+    started = time.monotonic()
+    bars = r._fetch_yfinance_ohlc_window("EURUSD=X", entry_dt=None, lookback_days=2)
+    elapsed = time.monotonic() - started
+
+    assert bars == []
+    assert elapsed < 2.5, f"timeout path blocked too long: {elapsed:.2f}s"
 
 
 # ─────────────────────────────────────────────────────────────────

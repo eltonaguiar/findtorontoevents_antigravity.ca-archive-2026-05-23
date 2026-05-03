@@ -225,6 +225,8 @@ _CLOSED_PICK_KEEP_FIELDS = {
     "ml_score", "hf_conviction_tier", "va_cohort_id",
     "sym_track_wr", "paper_trade", "entry_time",
     "is_smart_pick", "is_verified_alpha", "hc_tier",
+    # B17 (2026-05-02): after-cost reality fields from forward-edge-audit
+    "after_cost_net_per_trade", "wilson_lb_wr", "is_ac_survivor",
 }
 
 
@@ -430,7 +432,7 @@ def _summarize_big_movers(active: list[dict], closed: list[dict], threshold_pct:
             out.append(
                 {
                     "symbol": str(p.get("symbol") or ""),
-                    "asset_class": str(p.get("asset_class") or p.get("category") or "UNKNOWN").upper(),
+                    "asset_class": _coerce_asset_class(p),
                     "strategy": str(p.get("strategy") or p.get("source_system") or "unknown").lower(),
                     "system": str(p.get("source_system") or p.get("system") or "unknown").lower(),
                     "pnl_pct": round(float(pnl), 4),
@@ -3460,6 +3462,44 @@ def _derive_asset_class(
     return "EQUITY"
 
 
+def _coerce_asset_class(p: dict) -> str:
+    """Final UNKNOWN-trap: re-derive when stamped value is empty / 'UNKNOWN' / 'NONE'.
+
+    Some upstream paths (regime_terminal, ad-hoc importers) set
+    asset_class='UNKNOWN' before _normalize_pick runs. This trap forces a
+    canonical re-derive via _derive_asset_class so 'stocks' category → EQUITY,
+    USDT-quoted symbols → CRYPTO, =X → FOREX, =F → COMMODITY/FUTURES, etc.
+
+    Per reports/DASHBOARD_3_ISSUES_2026_05_03.md §3.3 — additive, runs only
+    when the stamped value is unusable; otherwise returns the existing
+    upstream label unchanged.
+    """
+    if not isinstance(p, dict):
+        return "UNKNOWN"
+    raw_ac = str(p.get("asset_class") or "").strip().upper()
+    if raw_ac and raw_ac not in ("UNKNOWN", "NONE"):
+        return raw_ac
+    cat = str(p.get("category") or "").strip().upper()
+    if cat and cat != "UNKNOWN":
+        # Re-run through derivation with full pick context.
+        return _derive_asset_class(
+            symbol=p.get("symbol") or "",
+            raw=p,
+            source_system=str(p.get("source_system") or ""),
+            strategy=str(p.get("strategy") or ""),
+        )
+    # No category either — try symbol-only derivation as a last resort.
+    sym = str(p.get("symbol") or "").strip()
+    if sym:
+        return _derive_asset_class(
+            symbol=sym,
+            raw=p,
+            source_system=str(p.get("source_system") or ""),
+            strategy=str(p.get("strategy") or ""),
+        )
+    return "UNKNOWN"
+
+
 # ── JSON Pick Sources (skip mirrors/deploy copies) ──
 
 JSON_PICK_SOURCES = [
@@ -3841,7 +3881,10 @@ JSON_PICK_SOURCES = [
     ("contrarian_consensus", "alpha_engine/data/contrarian_picks.json", None),
     ("inverse_mutations", "alpha_engine/data/inverse_picks.json", None),
     # Leveraged ETF decay-harvest SHORTs (backtest-validated per TESTING_PROTOCOL.MD)
-    ("leveraged_etf_decay", "alpha_engine/data/leveraged_etf_decay_picks.json", None),
+    # B11 fix (2026-05-02): path updated to etf_decay_picks.json — the actual output
+    # of alpha_engine/strategies/etf_decay_shorts.py. The legacy leveraged_etf_decay_picks.json
+    # was a manually-crafted stub; the script writes etf_decay_picks.json.
+    ("leveraged_etf_decay", "alpha_engine/data/etf_decay_picks.json", None),
     # ETF sector rotation — Faber TAA (SPDR XLK/XLF/XLE/XLV/IWM/TLT/HYG, 10-month SMA filter)
     # Opt-in sidecar (B11, 2026-05-01): 14-day shadow run before any gate promotion.
     # Emitter: tools/etf_sector_emitter.py. Workflow: alpha-engine-etf.yml.
@@ -4161,7 +4204,16 @@ _MULTI_ASSET_BRIDGE_PREFIXES = ("multi_asset_", "cta_")
 # forex headline PF from 2.23 to 0.007.)
 _PNL_PCT_CORRUPT_MIN_REPORTED = 20.0   # only check rows where |reported| > 20%
 _PNL_PCT_CORRUPT_MAX_IMPLIED = 1.0     # implied move must be < 1% to flag
-_PNL_PCT_CORRUPT_DIVERGENCE = 10.0     # reported / implied ratio must exceed this
+_PNL_PCT_CORRUPT_DIVERGENCE = 10.0     # reported / implied ratio must exceed this (non-JPY)
+# 2026-05-03: JPY pairs trade at 2-decimal scale (USDJPY 150.25) vs 4-decimal
+# majors (EURUSD 1.0850). Legitimate 5-pip wins compute as +0.0316% implied;
+# some feeders report 0.5%-25% pnl_pct on the same outcome → 15-790x divergence
+# at the 10x threshold this filter rejected ~258 valid JPY wins, contributing
+# to the false FOREX PF 0.27 (verified 2026-05-03 deep-dive). The original
+# 2026-04-18 Codex corrupt rows had 9000x+ divergence on JPY pairs, so 50x
+# still catches genuine corruption while admitting valid wins.
+# Rollback: PNL_PCT_CORRUPT_DIVERGENCE_JPY env var override.
+_PNL_PCT_CORRUPT_DIVERGENCE_JPY = 50.0
 
 # Sane per-class price-move ceilings (per single closed trade).
 # Forex pairs and bond ETFs cannot move 50%+ in a swing window without the
@@ -4232,6 +4284,36 @@ def _pnl_pct_looks_corrupt(pick: dict) -> bool:
     # are exactly the corruption pattern we want to catch.
     if abs(implied) < 1e-6:
         return True
+    # JPY-aware divergence threshold (Phase 3 opt-in, 2026-05-03).
+    # Default: keeps original 10x threshold (no behavior change).
+    # Opt-in via PNL_PCT_CORRUPT_DIVERGENCE_JPY_RELAX=1 → use 50x for JPY pairs.
+    # Rationale: the FOREX rescue 2026-05-03 deep-dive proposed relaxing JPY
+    # divergence to admit legitimate JPY wins that pip-vs-percent feeder
+    # confusion makes look corrupt; smoke-testing showed divergence often
+    # exceeds 50x even on plausibly-legitimate cases (750x for USDJPY 5-pip
+    # win reported as 25%), so default is conservative until offline A/B
+    # backfill proves recovery > false-admission risk. Env opt-in allows
+    # measurement without committing to default behavior change.
+    sym = str(pick.get("symbol", "") or "").upper()
+    # 2026-05-03: scope the JPY-aware relax to FOREX asset_class only.
+    # Prior behavior fired on any symbol containing "JPY" (e.g. a hypothetical
+    # crypto pseudo-symbol), which would silently widen corruption tolerance
+    # outside the documented FOREX rescue scope. Tighten via asset_class
+    # check + the =X yfinance suffix as a belt-and-suspenders signal.
+    pick_ac = str(pick.get("asset_class", "") or pick.get("category", "") or "").upper()
+    is_forex_jpy = (
+        "JPY" in sym
+        and (pick_ac == "FOREX" or sym.endswith("=X"))
+    )
+    if is_forex_jpy and os.environ.get("PNL_PCT_CORRUPT_DIVERGENCE_JPY_RELAX", "0") == "1":
+        try:
+            jpy_threshold = float(
+                os.environ.get("PNL_PCT_CORRUPT_DIVERGENCE_JPY",
+                               _PNL_PCT_CORRUPT_DIVERGENCE_JPY)
+            )
+        except (TypeError, ValueError):
+            jpy_threshold = _PNL_PCT_CORRUPT_DIVERGENCE_JPY
+        return abs(reported / implied) >= jpy_threshold
     return abs(reported / implied) >= _PNL_PCT_CORRUPT_DIVERGENCE
 
 
@@ -6132,6 +6214,116 @@ def assign_concept_fields(pick: dict) -> dict:
     return pick
 
 
+# ---------------------------------------------------------------------------
+# B17 — After-cost field stamping (2026-05-02)
+# ---------------------------------------------------------------------------
+# Reads the latest forward_edge_audit_*.json produced by tools/forward_edge_audit.py
+# (B16) and stamps three new fields on every pick:
+#   after_cost_net_per_trade  — mean after-cost PnL % per trade for the strategy
+#   wilson_lb_wr              — Wilson 95% lower bound on the strategy win rate
+#   is_ac_survivor            — bool: survives both after-cost > 0 AND wilson_lb >= 50%
+#
+# Fields are None when the strategy is absent from the index or the artifact is
+# >25 h stale (one dashboard-rebuild cycle). None = unknown (not the same as False
+# = non-survivor). Stamping never raises or blocks normalization.
+#
+# Shadow HC gate passes_hc_after_cost() in tools/hc_gates_python.py uses these
+# fields behind HC_AFTER_COST_GATE_ENABLED=1 env flag (default OFF).
+# ---------------------------------------------------------------------------
+_AC_STRATEGY_INDEX_CACHE: dict | None = None   # None = not loaded; {} = loaded, empty
+_AC_STRATEGY_INDEX_LOADED_AT: float = 0.0      # epoch time of last successful load
+_AC_STRATEGY_INDEX_MAX_AGE_S = 25 * 3600       # 25 hours
+
+
+def _load_ac_strategy_index() -> dict:
+    """Load (or return cached) the B16 forward-edge-audit strategy index.
+
+    Index keys: (strategy_lower, asset_class_upper) → row dict.
+    Fallback key: strategy_lower → first matching row (for picks without asset_class).
+    Returns an empty dict when no artifact is found or the latest is too stale.
+    """
+    global _AC_STRATEGY_INDEX_CACHE, _AC_STRATEGY_INDEX_LOADED_AT
+    import time as _time
+    now = _time.time()
+    if _AC_STRATEGY_INDEX_CACHE is not None and (now - _AC_STRATEGY_INDEX_LOADED_AT) < _AC_STRATEGY_INDEX_MAX_AGE_S:
+        return _AC_STRATEGY_INDEX_CACHE
+
+    import glob as _glob
+    import json as _json
+    import datetime as _datetime
+
+    artifacts = sorted(_glob.glob(
+        os.path.join(os.path.dirname(__file__), "..", "reports", "forward_edge_audit_*.json")
+    ))
+    if not artifacts:
+        _AC_STRATEGY_INDEX_CACHE = {}
+        _AC_STRATEGY_INDEX_LOADED_AT = now
+        return {}
+
+    latest = artifacts[-1]
+    try:
+        with open(latest, encoding="utf-8") as fh:
+            data = _json.load(fh)
+    except Exception:
+        _AC_STRATEGY_INDEX_CACHE = {}
+        _AC_STRATEGY_INDEX_LOADED_AT = now
+        return {}
+
+    # Staleness check against the artifact's own generated_at timestamp
+    gen_at_str = data.get("generated_at", "")
+    if gen_at_str:
+        try:
+            gen_dt = _datetime.datetime.fromisoformat(gen_at_str.replace("Z", "+00:00"))
+            age_s = (
+                _datetime.datetime.now(_datetime.timezone.utc) - gen_dt
+            ).total_seconds()
+            if age_s > _AC_STRATEGY_INDEX_MAX_AGE_S:
+                _AC_STRATEGY_INDEX_CACHE = {}
+                _AC_STRATEGY_INDEX_LOADED_AT = now
+                return {}
+        except Exception:
+            pass  # malformed timestamp — proceed with file-mtime check below
+
+    index: dict = {}
+    for row in data.get("strategies", []):
+        strat = str(row.get("strategy") or "").strip().lower()
+        ac = str(row.get("asset_class") or "").strip().upper()
+        if not strat:
+            continue
+        # Compound key: exact (strategy, asset_class) match
+        index[(strat, ac)] = row
+        # Fallback key: strategy only — keep first seen (highest-n entry usually first)
+        if strat not in index:
+            index[strat] = row
+
+    _AC_STRATEGY_INDEX_CACHE = index
+    _AC_STRATEGY_INDEX_LOADED_AT = now
+    return index
+
+
+def stamp_after_cost_fields(pick: dict, index: dict) -> None:
+    """Stamp after_cost_net_per_trade / wilson_lb_wr / is_ac_survivor (mutates in-place).
+
+    Looks up pick's strategy in the B16 forward-edge-audit index.
+    All three fields are set to None when the strategy is not found.
+    """
+    strat = str(pick.get("strategy") or pick.get("source_system") or "").strip().lower()
+    ac = str(pick.get("asset_class") or "").strip().upper()
+
+    row = index.get((strat, ac)) if (strat and ac) else None
+    if row is None and strat:
+        row = index.get(strat)
+
+    if row is not None:
+        pick["after_cost_net_per_trade"] = row.get("after_cost_mean_pnl_pct")
+        pick["wilson_lb_wr"] = row.get("wilson_lb_wr_pct")
+        pick["is_ac_survivor"] = bool(row.get("both_survive"))
+    else:
+        pick["after_cost_net_per_trade"] = None
+        pick["wilson_lb_wr"] = None
+        pick["is_ac_survivor"] = None
+
+
 def _normalize_pick(raw, source_system: str, status: str = "OPEN") -> dict:
     """Normalize a pick from any source into a common schema."""
     if not isinstance(raw, dict):
@@ -6806,6 +6998,16 @@ def _normalize_pick(raw, source_system: str, status: str = "OPEN") -> dict:
     # reverse_engineer). Pure derivation from existing fields — no new
     # data dependencies.
     assign_concept_fields(_pick)
+
+    # B17 (2026-05-02): stamp after-cost fields from B16 forward-edge-audit artifact.
+    # Default-ON (artifact lookup only — never breaks normalization if file absent).
+    _ac_idx = _load_ac_strategy_index()
+    if _ac_idx:
+        stamp_after_cost_fields(_pick, _ac_idx)
+    else:
+        _pick.setdefault("after_cost_net_per_trade", None)
+        _pick.setdefault("wilson_lb_wr", None)
+        _pick.setdefault("is_ac_survivor", None)
 
     # Net-of-cost PnL overlay (PR-A, 2026-05-02). Per the hedge-fund-uplift
     # roadmap (reports/HEDGE_FUND_UPLIFT_ROADMAP_2026_05_02.md) and the
@@ -11593,6 +11795,72 @@ def compute_non_crypto_performance(active: list, closed: list) -> dict:
     }
 
 
+# B2 (2026-05-02): Asset-Class × Timeframe coverage grid
+_AC_TF_GRID_ASSET_CLASSES = ["CRYPTO", "EQUITY", "FOREX", "COMMODITY", "BOND", "ETF", "FUTURES"]
+_AC_TF_GRID_TIMEFRAMES = ["SCALP", "INTRADAY", "SWING", "POSITION"]
+
+
+def _build_ac_timeframe_grid(active_picks: list) -> dict:
+    """Build a (asset_class × timeframe) count matrix from active picks.
+
+    Returns a dict with:
+      classes   — ordered list of asset class labels (fixed base + any extras observed)
+      timeframes — ordered list of timeframe labels (fixed order + "UNKNOWN" if needed)
+      cells      — dict mapping "CLASS|TF" to {"count": int, "pick_ids": [str, ...]}
+      totals_by_class — dict mapping class → total active count
+      empty_lanes — list of {"asset_class": str, "timeframe": str} for zero cells
+    """
+    from collections import defaultdict
+
+    cell_data: dict = defaultdict(lambda: {"count": 0, "pick_ids": []})
+    observed_classes: set = set()
+    has_unknown_tf = False
+
+    for pick in active_picks:
+        ac = (pick.get("asset_class") or "UNKNOWN").upper()
+        tf = (pick.get("trade_timeframe") or "").upper().strip() or "UNKNOWN"
+        observed_classes.add(ac)
+        if tf == "UNKNOWN":
+            has_unknown_tf = True
+        key = f"{ac}|{tf}"
+        cell_data[key]["count"] += 1
+        pid = pick.get("id") or pick.get("pick_id") or ""
+        if pid:
+            cell_data[key]["pick_ids"].append(str(pid))
+
+    # Build class list: fixed base first, then any extras observed
+    base_classes = _AC_TF_GRID_ASSET_CLASSES
+    extra_classes = sorted(observed_classes - set(base_classes) - {"UNKNOWN"})
+    all_classes = base_classes + extra_classes
+
+    timeframes = list(_AC_TF_GRID_TIMEFRAMES)
+    if has_unknown_tf:
+        timeframes.append("UNKNOWN")
+
+    cells: dict = {}
+    empty_lanes: list = []
+    totals_by_class: dict = {}
+
+    for ac in all_classes:
+        total = 0
+        for tf in timeframes:
+            key = f"{ac}|{tf}"
+            entry = cell_data.get(key, {"count": 0, "pick_ids": []})
+            cells[key] = {"count": entry["count"], "pick_ids": entry["pick_ids"]}
+            total += entry["count"]
+            if entry["count"] == 0:
+                empty_lanes.append({"asset_class": ac, "timeframe": tf})
+        totals_by_class[ac] = total
+
+    return {
+        "classes": all_classes,
+        "timeframes": timeframes,
+        "cells": cells,
+        "totals_by_class": totals_by_class,
+        "empty_lanes": empty_lanes,
+    }
+
+
 def _filter_active_picks_with_gate(active_picks: list[dict]) -> tuple[list[dict], int]:
     """Re-apply ``passes_active_gate`` to the current in-memory pick state.
 
@@ -11611,6 +11879,93 @@ def _filter_active_picks_with_gate(active_picks: list[dict]) -> tuple[list[dict]
             pick["_gate_passed"] = False
             filtered_out += 1
     return filtered_active, filtered_out
+
+
+# ── B18: Shadow-mode auto-promotion ──
+
+def _apply_shadow_promotion(
+    active_picks: list,
+    raw_pool: list,
+    all_closed: list,
+) -> tuple:
+    """Inject shadow-promoted picks for zero-history strategies (B18, default-OFF).
+
+    Returns (updated_active_picks, shadow_probation_summary).
+    Picks that pass the gate normally are unchanged.  Shadow picks are tagged
+    shadow_mode=True + shadow_size_multiplier=0.1 and are excluded from HC by
+    passes_high_conviction_pick() in dashboard_hc_rules.py.
+    """
+    from audit_trail.quality_gates import (
+        _SHADOW_MAX_CONCURRENT,
+        _SHADOW_MIN_RAW_EMITS,
+        _SHADOW_SIZE_MULTIPLIER,
+        should_shadow_promote,
+    )
+
+    shadow_probation: dict = {"enabled": False, "shadow_picks": [], "candidate_strategies": []}
+
+    if os.environ.get("SHADOW_MODE_AUTO_PROMOTE_ENABLED", "0") != "1":
+        return active_picks, shadow_probation
+
+    shadow_probation["enabled"] = True
+
+    # Count closed picks per strategy (full history)
+    closed_by_strategy: dict = {}
+    for p in all_closed:
+        s = str(p.get("strategy", "") or "").strip()
+        if s:
+            closed_by_strategy[s] = closed_by_strategy.get(s, 0) + 1
+
+    # Count raw emits per strategy from the current raw-active pool
+    raw_emits: dict = {}
+    for p in raw_pool:
+        s = str(p.get("strategy", "") or "").strip()
+        if not s:
+            continue
+        if s not in raw_emits:
+            raw_emits[s] = []
+        raw_emits[s].append(p)
+
+    # Strategies already in the filtered-active list (pass gate normally)
+    active_strategies = {str(p.get("strategy", "") or "").strip() for p in active_picks}
+
+    # Find shadow candidates: zero closed + enough raw emits + not already active
+    candidates = []
+    for strat, picks in raw_emits.items():
+        if strat in active_strategies:
+            continue
+        closed_n = closed_by_strategy.get(strat, 0)
+        if not should_shadow_promote(strat, len(picks), closed_n):
+            continue
+        shadow_probation["candidate_strategies"].append(
+            {"strategy": strat, "raw_emit_count": len(picks), "closed_count": closed_n}
+        )
+        # Promote the highest-confidence pick from this strategy
+        best = max(picks, key=lambda p: float(p.get("confidence", 0) or 0))
+        promoted = dict(best)
+        promoted["shadow_mode"] = True
+        promoted["shadow_size_multiplier"] = _SHADOW_SIZE_MULTIPLIER
+        promoted["shadow_strategy_raw_emit_count"] = len(picks)
+        promoted["_gate_passed"] = True
+        candidates.append(promoted)
+
+    # Apply global cap (highest-confidence candidates first)
+    if len(candidates) > _SHADOW_MAX_CONCURRENT:
+        candidates.sort(key=lambda p: float(p.get("confidence", 0) or 0), reverse=True)
+        candidates = candidates[:_SHADOW_MAX_CONCURRENT]
+
+    if candidates:
+        log.info(
+            "Shadow promotion (B18): %d/%d candidates promoted (cap=%d)",
+            len(candidates), len(shadow_probation["candidate_strategies"]), _SHADOW_MAX_CONCURRENT,
+        )
+        for c in candidates:
+            shadow_probation["shadow_picks"].append(
+                {"strategy": c.get("strategy"), "symbol": c.get("symbol"), "direction": c.get("direction")}
+            )
+        active_picks = active_picks + candidates
+
+    return active_picks, shadow_probation
 
 
 # ── Main generator ──
@@ -12580,6 +12935,11 @@ def generate():
 
     # ── Load walk-forward validation results for strategy enrichment ──
     _wf_lookup = {}
+    # Per-asset-class walk-forward block (PR #654 walk_forward_by_class()).
+    # Surfaced on /audit dashboard MAJOR GOAL banner card. Restored after
+    # accidental removal in PR #665 (see issue #696).
+    _wf_by_class: dict = {}
+    _wf_results_generated_at = None
     try:
         _wf_path = ROOT / "alpha_engine" / "data" / "walkforward_results.json"
         if _wf_path.exists():
@@ -12587,6 +12947,13 @@ def generate():
             for _wfs in _wf_data.get("strategies", []):
                 _wf_lookup[(_wfs.get("strategy") or "").lower()] = _wfs
             log.info("  Walk-forward results loaded: %d strategies", len(_wf_lookup))
+            # Pull by_class block (alpha_engine/walkforward_validator.py:424).
+            # Empty/missing → graceful no-op; template renders "no data".
+            _wf_by_class_raw = _wf_data.get("by_class") or {}
+            if isinstance(_wf_by_class_raw, dict):
+                _wf_by_class = _wf_by_class_raw
+            _wf_results_generated_at = _wf_data.get("generated_at")
+            log.info("  Walk-forward by_class: %d asset classes", len(_wf_by_class))
     except Exception as e:
         log.warning("  Walk-forward results failed (non-fatal): %s", e)
 
@@ -13466,10 +13833,21 @@ def generate():
             "by_asset_class": ac_breakdown,
             "hourly_24h": hourly_24h,
             "asset_class_health": asset_class_health,
+            "asset_class_timeframe_grid": _build_ac_timeframe_grid(final_active_picks),
         },
         "backtest_vs_forward": bt_vs_fwd,
         "hf_decay_watchlist": hf_decay_watchlist,
         "tier2_proven_strategies": tier2_proven_strategies,
+
+        # ── Walk-forward per-asset-class (PR #654; restored after #665 removal) ──
+        # Top-level payload key. Live consumers:
+        #   audit_dashboard/template.html:834-864 (MAJOR GOAL banner card)
+        #   battleground/app.js:2556 (different schema, graceful fallback)
+        # Issue #696 documents the regression history.
+        "walkforward": {
+            "by_class": _wf_by_class,
+            "generated_at": _wf_results_generated_at,
+        },
 
         # ── HF-Grade Statistical Toolbox ──
         "hf_stats": _hf_stats_summary(),
@@ -13670,7 +14048,11 @@ def generate():
                         if score >= 15
                         else "F"
                     )
-                    pick["_scoreBreakdown"] = result["elite_breakdown"]
+                    # _scoreBreakdown was a byte-identical duplicate of elite_breakdown
+                    # adding ~4.4 MB to dashboard_data.json (1267 B/pick * 3500 picks).
+                    # Removed 2026-05-03 to cut mobile load times. JS reads now prefer
+                    # elite_breakdown directly. The L14016 _fallback marker still ships
+                    # for picks that did not get a breakdown computed.
                     for meta_key in (
                         "strategy_top_symbol",
                         "strategy_top_symbol_pnl_pct",
@@ -13920,6 +14302,14 @@ def generate():
             key=lambda x: _float(x.get("score", 0)),
             reverse=True,
         )
+        # B18: shadow-promote zero-history strategy picks (default-OFF flag)
+        payload["picks"]["active"], _shadow_probation = _apply_shadow_promotion(
+            payload["picks"]["active"],
+            payload["picks"]["active_raw"],
+            closed,
+        )
+        payload["shadow_probation"] = _shadow_probation
+
         payload["summary"]["total_active_picks"] = len(payload["picks"]["active"])
         payload["summary"]["total_active_raw_picks"] = len(payload["picks"]["active_raw"])
         quality_stats = dict(payload["summary"].get("quality_stats") or {})
