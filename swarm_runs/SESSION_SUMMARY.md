@@ -42,6 +42,13 @@ Two independent AI consultants (DeepSeek + xAI) returned full structured JSON wi
 - 30-day: kill/mutate FOREX draggers (`forex_rsi2_mean_reversion`, `forex_carry_momentum`); cap any single strategy at <15% of asset-class volume; rebuild forward-edge audit with correct promotion-log timestamps.
 - Exit ramp: abandon FOREX after 90d if PF<1.0 on 200+ trades; abandon CRYPTO if class WR<40% after removing `quan_engine` + `unknown`.
 
+## Iterations after initial commit
+
+- **`fb9ee89` → `7f317d6`**: pty_driver via pywinpty + pyte renderer. Freebuff PONG smoke test ✓. Full briefing fails — TUI input buffer chokes on 6.8KB single-line.
+- **`7f317d6` → `8490352`**: Kimi merge #2 — `safety.py` (env isolation per engine, canonical READ_ONLY_ALLOWED/DISALLOWED, post_run_git_check, can_post role gate) + `output_parsers.py` (Copilot tool-call markup stripper: 4154 B clean from 13283 B raw; Claude envelope `.result` extractor). worker_runner wired both.
+- **Latest**: `swarm_run.py` cross-platform fan-out CLI (Python, no PowerShell needed). `--engines deepseek,xai,kilo,gemini,...` runs in parallel, writes per-engine JSON + `_summary.json`. `--list-engines` prints supported names. Smoke test 2/2 OK ({"answer":"PONG"} from deepseek + xai).
+- **Latest**: `--json-strict` flag on worker_runner — Gemini gets a JSON-only framing prepended ("First character MUST be '{'…") to dodge its tendency to ignore in-prompt JSON contracts.
+
 ## What was built (but partially deleted)
 
 ### Survived (in `swarm_runs/`)

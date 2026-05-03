@@ -1,0 +1,28 @@
+# Asset-class audit fan-out (Goal #1 — phenomenal /audit performance).
+#
+# Reads the prebuilt briefing at swarm_runs/briefing_asset_class_audit.md and
+# fans it across 7 API/CLI engines. ${TS} is substituted to a UTC stamp at run
+# time so each invocation lands in its own out_dir.
+#
+# Run:
+#   python tools/swarm/swarm_run.py --config tools/swarm/examples/asset_class_audit.yaml
+#
+# Add --persist-sessions to record each engine into swarm_runs/_sessions.db
+# for later follow-up turns.
+
+name: asset_class_audit_${TS}
+prompt_file: swarm_runs/briefing_asset_class_audit.md
+out_dir: swarm_runs/run_${TS}
+max_parallel: 4
+json_strict: false
+
+engines:
+  - name: deepseek
+    model: deepseek-chat
+  - name: xai
+  - name: kilo
+  - name: gemini
+    json_strict: true
+  - name: inception
+  - name: ollama_cloud
+  - name: cerebras

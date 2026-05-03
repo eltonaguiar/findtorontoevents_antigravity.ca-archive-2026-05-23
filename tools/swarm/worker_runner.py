@@ -28,12 +28,19 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from swarm_log import CallTimer  # noqa: E402
+from safety import (  # noqa: E402
+    isolated_env,
+    READ_ONLY_ALLOWED,
+    READ_ONLY_DISALLOWED,
+)
+from output_parsers import parse_engine_output  # noqa: E402
 
 REPO = Path(__file__).resolve().parents[2]
 SWARM_DIR = REPO / "swarm_runs"
 API_CONSULT = REPO / "tools" / "swarm" / "api_consult.py"
 
 CLI_ENGINES = {"claude", "gemini", "opencode", "kilo", "copilot"}
+PTY_ENGINES = {"freebuff"}
 API_ENGINES = {"deepseek", "cerebras", "xai", "inception", "ollama_cloud"}
 
 
@@ -83,10 +90,12 @@ def _extract_json_object(s: str) -> dict | None:
     return None
 
 
-def _run(cmd: list[str], stdin_data: str | None = None, timeout: int = 600) -> tuple[int, str, str]:
+def _run(cmd: list[str], stdin_data: str | None = None, timeout: int = 600,
+         env: dict[str, str] | None = None) -> tuple[int, str, str]:
     proc = subprocess.run(
         cmd, input=stdin_data, capture_output=True, text=True,
         encoding="utf-8", errors="replace", timeout=timeout, shell=False,
+        env=env,
     )
     return proc.returncode, proc.stdout, proc.stderr
 
@@ -116,15 +125,8 @@ def call_claude(prompt: str, args: argparse.Namespace) -> tuple[str, str]:
         cmd += ["--session-id", args.session_id]
     if args.resume:
         cmd += ["--resume", args.resume]
-    cmd += [
-        "--allowedTools",
-        "Bash(gh pr view:*)", "Bash(gh pr diff:*)", "Bash(gh pr checks:*)",
-        "Bash(git diff:*)", "Bash(git log:*)", "Bash(grep:*)", "Bash(rg:*)",
-        "Read", "Grep", "Glob",
-        "--disallowedTools",
-        "Edit", "Bash(git push:*)", "Bash(gh pr merge:*)",
-        "Bash(gh pr comment:*)", "Bash(gh pr review:*)", "Bash(gh pr edit:*)",
-    ]
+    cmd += ["--allowedTools", *READ_ONLY_ALLOWED,
+            "--disallowedTools", *READ_ONLY_DISALLOWED]
     rc, out, err = _run(cmd, timeout=900)
     if rc != 0:
         sys.stderr.write(f"[claude rc={rc}] {err[-500:]}\n")
@@ -138,9 +140,24 @@ def call_claude(prompt: str, args: argparse.Namespace) -> tuple[str, str]:
     return text, sid
 
 
+_GEMINI_JSON_PREFIX = (
+    "STRICT MODE: respond with VALID JSON ONLY. "
+    "No prose, no markdown, no code fences, no explanation before or after. "
+    "First character of your response MUST be '{'. "
+    "Last character MUST be '}'. "
+    "If the user task does not specify a JSON shape, default to "
+    "{\"answer\": \"<your answer text>\"}. "
+    "Begin task:\n\n"
+)
+
+
 def call_gemini(prompt: str, args: argparse.Namespace) -> tuple[str, str]:
+    """Drive Gemini CLI. Wrap prompt in JSON-only framing because Gemini
+    ignores in-prompt JSON contracts when --output-format is unset.
+    """
     base = _resolve_cli("gemini")
-    cmd = base + ["-p", prompt, "--approval-mode", "plan"]
+    wrapped = _GEMINI_JSON_PREFIX + prompt if args.json_strict else prompt
+    cmd = base + ["-p", wrapped, "--approval-mode", "plan"]
     if args.model:
         cmd += ["-m", args.model]
     rc, out, err = _run(cmd, timeout=900)
@@ -173,14 +190,34 @@ def call_copilot(prompt: str, args: argparse.Namespace) -> tuple[str, str]:
     return out, ""
 
 
+def call_pty_engine(engine: str, prompt: str, args: argparse.Namespace) -> tuple[str, str]:
+    """Drive freebuff (or other TUI-only engines) via pty_driver.py.
+
+    Auto-selects mode: prompts >800 bytes use --mode fileref (writes the
+    prompt to a temp file and instructs the TUI to Read it); otherwise
+    --mode single. The TUI input buffer empirically clamps at ~512-1024
+    chars, so single-shot fails on long briefs.
+    """
+    pty_script = REPO / "tools" / "swarm" / "pty_driver.py"
+    prompt_bytes = len(prompt.encode("utf-8", errors="replace"))
+    mode = "fileref" if prompt_bytes > 800 else "single"
+    cmd = [sys.executable, str(pty_script), "--cli", engine, "--mode", mode,
+           "-", "--hard-timeout", "300", "--idle-secs", "15"]
+    rc, out, err = _run(cmd, stdin_data=prompt, timeout=420)
+    if rc != 0:
+        sys.stderr.write(f"[{engine} pty mode={mode} rc={rc}] {err[-500:]}\n")
+    return out, ""
+
+
 def call_api_consultant(engine: str, prompt: str, args: argparse.Namespace) -> tuple[str, str]:
-    """Drive tools/swarm/api_consult.py with stdin prompt."""
+    """Drive tools/swarm/api_consult.py with stdin prompt + isolated env."""
     if not API_CONSULT.exists():
         raise FileNotFoundError(f"missing {API_CONSULT}")
     cmd = [sys.executable, str(API_CONSULT), "--provider", engine, "-"]
     if args.model:
         cmd += ["--model", args.model]
-    rc, out, err = _run(cmd, stdin_data=prompt, timeout=600)
+    rc, out, err = _run(cmd, stdin_data=prompt, timeout=600,
+                        env=isolated_env(engine))
     if rc != 0:
         sys.stderr.write(f"[{engine} rc={rc}] {err[-500:]}\n")
     return out, ""
@@ -196,6 +233,8 @@ def main() -> int:
     ap.add_argument("--resume")
     ap.add_argument("--context-md")
     ap.add_argument("--model")
+    ap.add_argument("--json-strict", action="store_true",
+                    help="prepend a JSON-only framing to prompts for engines that ignore in-prompt contracts (gemini)")
     args = ap.parse_args()
 
     prompt = _read_prompt(args)
@@ -218,6 +257,8 @@ def main() -> int:
                 raw, sid = call_opencode_or_kilo(eng, prompt, args)
             elif eng == "copilot":
                 raw, sid = call_copilot(prompt, args)
+            elif eng in PTY_ENGINES:
+                raw, sid = call_pty_engine(eng, prompt, args)
             elif eng in API_ENGINES:
                 raw, sid = call_api_consultant(eng, prompt, args)
             else:
@@ -235,6 +276,8 @@ def main() -> int:
             timer.set_rc(5)
             timer.set_error(str(e))
             return 5
+        # Clean engine-specific wrappers (Copilot tool-call markup, etc.)
+        raw = parse_engine_output(eng, raw)
         timer.set_output(raw or "")
         if not raw or len(raw.strip()) < 50:
             timer.set_error("output suspiciously short or empty")
