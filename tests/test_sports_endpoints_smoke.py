@@ -20,6 +20,7 @@ locally and in nightly smoke jobs while preventing CI from going red on
 infrastructure flake. See updates/2026-04-27-workflow-health-investigation.md.
 """
 import json
+import os
 import socket
 import urllib.error
 import urllib.request
@@ -29,6 +30,7 @@ import pytest
 BASE = "https://findtorontoevents.ca/live-monitor/api"
 TIMEOUT = 30
 _NETWORK_HOST = "findtorontoevents.ca"
+_LIVE_SMOKE = os.environ.get("LIVE_SMOKE") == "1"
 
 
 def _network_available() -> bool:
@@ -59,6 +61,12 @@ def _network_available() -> bool:
 
 pytestmark = [
     pytest.mark.network,
+    pytest.mark.skipif(
+        not _LIVE_SMOKE,
+        reason="live-prod smoke; opt-in via LIVE_SMOKE=1 (cron + manual). "
+               "These tests cascaded-blocked PRs #597/#608/#615/#661/#745 on 2026-05-03 "
+               "when production returned ok=false unrelated to branch changes.",
+    ),
     pytest.mark.skipif(
         not _network_available(),
         reason=f"DNS resolution to {_NETWORK_HOST} failed; skipping live smoke tests "

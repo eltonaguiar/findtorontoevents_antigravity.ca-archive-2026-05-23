@@ -90,7 +90,7 @@ def _isotonic_fit(x: list[float], y: list[float]) -> dict[str, list[float]]:
     only fit needs sklearn.
     """
     from sklearn.isotonic import IsotonicRegression  # local import: fit-only
-    cal = IsotonicRegression(out_of_bounds="clip", y_min=0.0, y_max=1.0)
+    cal = IsotonicRegression(out_of_bounds="clip", y_min=0.0, y_max=1.0, increasing="auto")
     cal.fit(x, y)
     # Build a uniform-grid lookup so apply is dependency-free.
     grid = [round(i * 0.01, 2) for i in range(0, 101)]

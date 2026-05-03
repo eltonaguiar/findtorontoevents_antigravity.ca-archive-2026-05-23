@@ -231,8 +231,8 @@ SMART_PICKS_MIN_SCORE_EQUITY = (
 # - Proven strategies (forex_rsi2_mean_reversion, myfxbook_retail_contrarian) score 30-45
 #   but must now pass additional quality gates beyond score
 # - The FwdWR≥50 gate (added in PR #191) provides the real quality filtering for forex
-SMART_PICKS_MIN_SCORE_FOREX = 55
-SMART_PICKS_MIN_SCORE_COMMODITY = 60  # RAISED 40->60 (2026-04-21): Hedge fund commodity standards
+SMART_PICKS_MIN_SCORE_FOREX = 40  # LOWERED 55->40 (2026-05-03): Phase 1 remediation — proven strategies score 30-45, floor was unreachable without crypto boosters
+SMART_PICKS_MIN_SCORE_COMMODITY = 40  # LOWERED 60->40 (2026-05-03): Phase 1 remediation — achievable range 30-55, floor=60 was silent zero
 # Antigravity P2 diagnosis. Floor=60 was unreachable: commodity strategies
 # can't accumulate score booster enrichment (score_booster has crypto-only
 # guards in MTF + ensemble gates), so achievable score range is ~30-55.
@@ -241,16 +241,16 @@ SMART_PICKS_MIN_SCORE_COMMODITY = 60  # RAISED 40->60 (2026-04-21): Hedge fund c
 # BLOCKED_ASSET_STRATEGY_PAIRS, _is_valid_resolved_pick (commit 19b8eda365),
 # and hc_filter per-class WR/score floors at 40 (commit 8e97a8500d).
 SMART_PICKS_MIN_SCORE_BOND = (
-    60  # RAISED 40->60 (2026-04-21): Hedge fund bond standards
+    35  # LOWERED 60->35 (2026-05-03): Phase 1 remediation — lower vol = lower natural scores, WR floor already 0.35
 )
-SMART_PICKS_MIN_SCORE_FUTURES = 65  # RAISED 40->65 (2026-04-21): Hedge fund futures elite
+SMART_PICKS_MIN_SCORE_FUTURES = 45  # LOWERED 65->45 (2026-05-03): Phase 1 remediation — slightly above commodity for thinner market
 # Same reason as COMMODITY above. n=17 closed futures (was 5 in original
 # comment) but per-strategy WR shows futures_momentum is the winner getting
 # drowned by killed strategies (now blocked in commit 19b8eda365). With the
 # winner filter open + strategy_filter="all" + downstream defenses,
 # floor=40 lets futures_momentum candidates survive the smart picks gate.
 SMART_PICKS_MIN_SCORE_ETF = (
-    60  # RAISED 40->60 (2026-04-21): Hedge fund ETF standards
+    40  # LOWERED 60->40 (2026-05-03): Phase 1 remediation — academic strategies need room, match original floor
 )
 SMART_PICKS_MIN_CONFIDENCE = 0.60  # Sweet spot: 0.60-0.70 = 61% WR per decile test
 # ML score gate is currently DISABLED — ml_score is not reliably populated upstream,
@@ -258,6 +258,58 @@ SMART_PICKS_MIN_CONFIDENCE = 0.60  # Sweet spot: 0.60-0.70 = 61% WR per decile t
 # Historical target was 0.60 (IC=+0.33 on decile test; <0.50 was the 22% WR kill zone).
 # Re-enable only after validating ml_score fill rate on live picks.
 # Canonical value is the single assignment further below (SMART_PICKS_MIN_ML_SCORE = 0.0).
+
+# =========================================================================
+# Strategy-specific score overrides (Phase 3: FOREX_COMMODITIES_BONDS.MD)
+# Proven strategies get lower floors — they earn trust through track record,
+# not score booster enrichment that doesn't exist for non-crypto yet.
+# =========================================================================
+STRATEGY_SCORE_OVERRIDES: dict[str, int] = {
+    # FOREX — proven strategies scoring 30-45
+    "forex_rsi2_mean_reversion": 30,
+    "myfxbook_retail_contrarian": 30,
+    "forex_bollinger_squeeze": 35,
+    "forex_session_momentum": 35,
+    # ETF — academically-backed rotation strategies
+    "etf_dual_momentum": 30,
+    "etf_sector_momentum": 30,
+    "etf_risk_on_off": 30,
+    "etf_trend_following": 35,
+    # BOND — conservative strategies, lower natural scores
+    "bond_yield_momentum": 28,
+    "bond_duration_rotation": 28,
+    "bond_mean_reversion": 30,
+    "bond_credit_spread": 30,
+    # COMMODITY — CTA and seasonal
+    "cta_golden_cross_200": 35,
+    "cot_positioning": 35,
+    "commodity_seasonal": 30,
+    # FUTURES
+    "futures_momentum": 35,
+    "futures_bb_mean_reversion": 35,
+}
+
+def get_effective_min_score(strategy_name: str, asset_class: str) -> int:
+    """Return the effective minimum score for a pick, considering strategy overrides.
+
+    Proven strategies with track records get lower floors.
+    Unproven strategies use the class default.
+    """
+    if strategy_name in STRATEGY_SCORE_OVERRIDES:
+        return STRATEGY_SCORE_OVERRIDES[strategy_name]
+    # Fall back to class defaults
+    _class_floors = {
+        "CRYPTO": SMART_PICKS_MIN_SCORE,
+        "FOREX": SMART_PICKS_MIN_SCORE_FOREX,
+        "COMMODITY": SMART_PICKS_MIN_SCORE_COMMODITY,
+        "FUTURES": SMART_PICKS_MIN_SCORE_FUTURES,
+        "BOND": SMART_PICKS_MIN_SCORE_BOND,
+        "ETF": SMART_PICKS_MIN_SCORE_ETF,
+        "EQUITY": SMART_PICKS_MIN_SCORE_EQUITY,
+    }
+    return _class_floors.get(asset_class.upper(), SMART_PICKS_MIN_SCORE)
+
+
 # Prior duplicate assignment removed 2026-04-19 per code review (Finding 2).
 
 # ── PREFERRED STRATEGY-SYMBOL PAIRS (HF-P0 ┬º2.4, 2026-04-05 claude-noncrypto-drilldown) ──
@@ -971,9 +1023,9 @@ def active_non_crypto_forward_wr_floor(asset_class: str) -> float:
         "EQUITY": 0.40,
         "ETF": 0.40,
         "BOND": 0.35,
-        "COMMODITY": ACTIVE_NON_CRYPTO_MIN_FORWARD_WR,
-        "FOREX": ACTIVE_NON_CRYPTO_MIN_FORWARD_WR,
-        "FUTURES": ACTIVE_NON_CRYPTO_MIN_FORWARD_WR,
+        "COMMODITY": 0.35,  # LOWERED 0.45->0.35 (2026-05-03): Cyclical, COT-lagged, lower vol
+        "FOREX": 0.38,  # LOWERED 0.45->0.38 (2026-05-03): Mean-reversion friendly, lower vol than crypto
+        "FUTURES": 0.35,  # LOWERED 0.45->0.35 (2026-05-03): Thinner market, same as commodity
     }
     return _floors.get(ac, ACTIVE_NON_CRYPTO_MIN_FORWARD_WR)
 
@@ -1383,6 +1435,15 @@ BLOCKED_STRATEGY_SYMBOL_PAIRS = {
     # Losers:
     ("claude_ml_moderate_mut", "IMXUSDT"),  # 1/7 WR (12%), -10.1% PnL — worst
     ("claude_ml_moderate_mut", "TIAUSDT"),  # 0/3 WR, -4.2% PnL
+    # 2026-05-02 mutation analysis (issue #691, tools/mutation_analysis.py):
+    # quan_engine bare strategy has 51pp WR spread by symbol. HYPEUSDT is the
+    # dominant drag: n=553, WR 41.6%, avg -0.22% per trade = ~-121% sum PnL.
+    # Symbol-allowlist mutation per CLAUDE.md MUTATION_THREE_AXIS_PROTOCOL —
+    # block only the worst symbol; XRPUSDT (51% WR) / TRXUSDT (49% WR) /
+    # BNBUSDT (46% WR) variants of the same strategy retain edge.
+    # Cross-AI consensus: Claude per-asset audit + Kimi #691 + Grok-4 review.
+    # Expected lift: CRYPTO 30d PF 1.33 -> ~1.40-1.45 (Grok estimate +0.15-0.20).
+    ("quan_engine", "HYPEUSDT"),
 }
 
 # Symbols with known data quality issues (token redenomination, bad price feeds)
@@ -1439,6 +1500,22 @@ BLOCKED_ASSET_STRATEGY_PAIRS = {
     # RIOT -11.80% in worst-30 review. Penny stock mean reversion is a
     # documented loser pattern (no edge — see updates/non_crypto policy).
     ("EQUITY", "penny_deep_oversold"),
+    # ── 2026-05-02 live-data kills (issues #686, #688, #689) ──
+    # forex_carry_momentum: PR #687 fixed the JPY-cross BUY rule bypass
+    # (was -23% sum on 49 JPY-cross LONGs in 7d), but the strategy's non-JPY
+    # component is also dead: n=8 NZDUSD=X picks, 0% WR, -4% sum (30d).
+    # Strategy has zero edge anywhere. Cross-AI consensus (Kimi #688 + Claude
+    # subagents + Grok-4 review of #687): kill outright. Gate-level block
+    # still allows historical attribution; mutations of the strategy can be
+    # researched separately per docs/MUTATION_THREE_AXIS_PROTOCOL.md.
+    ("FOREX", "forex_carry_momentum"),
+    # goldmine_6x_consensus EQUITY: extends the same goldmine consensus
+    # destruction pattern blocked on 1x/2x/3x/4x above. Live data 2026-05-02:
+    # n=16 closed picks over 30d, 0% WR, -55.41% sum PnL. The previous
+    # comment on goldmine_2x/3x/4x cited the same per-trade SL pattern; 6x
+    # is the highest-leverage variant of the same broken signal source.
+    # Cross-AI consensus (Kimi #689 + Claude subagent verification).
+    ("EQUITY", "goldmine_6x_consensus"),
 }
 
 
@@ -1526,6 +1603,42 @@ def _non_crypto_active_raw_score_bypass(pick: Dict[str, Any]) -> bool:
     if fwd_n < NC_RAW_SCORE_BYPASS_MIN_FORWARD_TRADES:
         return False
     if fwd_wr < NC_RAW_SCORE_BYPASS_MIN_FORWARD_WR:
+        return False
+    return True
+
+
+# ── B18: Shadow-mode auto-promotion constants (default-OFF) ──
+# Strategies with zero closed history but active emission are trapped in the
+# chicken-and-egg problem: the HC gate requires forward-WR to promote, but
+# forward-WR requires closed picks, which requires passing the gate.
+# Shadow promotion breaks the trap by allowing ONE pick per qualifying strategy
+# through as a labeled "shadow active" pick (visible on /audit, sized 10% of normal).
+# Operator flips SHADOW_MODE_AUTO_PROMOTE_ENABLED=1 to activate.
+_SHADOW_EMIT_WINDOW_DAYS = 14  # look-back window for raw-emit count
+_SHADOW_MIN_RAW_EMITS = 10     # minimum raw emits in window to qualify
+_SHADOW_MAX_CONCURRENT = 5     # global cap on simultaneous shadow picks
+_SHADOW_SIZE_MULTIPLIER = 0.1  # informational sizing hint (10% of normal)
+
+
+def should_shadow_promote(
+    strategy: str,
+    raw_emit_count: int,
+    closed_count: int,
+) -> bool:
+    """Return True when a zero-history strategy qualifies for shadow promotion.
+
+    Requires SHADOW_MODE_AUTO_PROMOTE_ENABLED=1 (default=0 → no behavior change).
+    A strategy qualifies when it has no closed-pick history yet is actively
+    emitting picks (≥10 in the current raw-active pool, used as a proxy for
+    the 14-day window since the raw pool is refreshed each cycle).
+    """
+    if os.environ.get("SHADOW_MODE_AUTO_PROMOTE_ENABLED", "0") != "1":
+        return False
+    if not strategy:
+        return False
+    if closed_count > 0:
+        return False  # strategy already has history; gate applies normally
+    if raw_emit_count < _SHADOW_MIN_RAW_EMITS:
         return False
     return True
 
@@ -3995,12 +4108,12 @@ def passes_active_gate(pick: Dict[str, Any]) -> bool:
     if (
         _jpy_ac == "FOREX"
         and symbol.upper() in JPY_CROSS_PAIRS
-        and _jpy_dir == "BUY"
+        and _jpy_dir in ("BUY", "LONG", "BULLISH")
         and os.environ.get("JPY_CROSS_BUY_KILL_DISABLED", "0") != "1"
     ):
         logger.debug(
-            "Pick rejected: jpy_cross_buy_killed (%s BUY) — Phase 2-C 6/7 panel",
-            symbol,
+            "Pick rejected: jpy_cross_buy_killed (%s %s) — Phase 2-C 6/7 panel",
+            symbol, _jpy_dir,
         )
         return False
 
@@ -4163,9 +4276,27 @@ def passes_active_gate(pick: Dict[str, Any]) -> bool:
     # UEPS long-horizon (3y+) value picks bypass elite_grade D when flag ON;
     # elite_grade is calibrated for short-term momentum, not 3y value picks.
     # Grade F is still blocked unconditionally.
-    if _pick_grade == "F" or (
-        _pick_grade == "D" and not _ueps_long_horizon_bypass_active(pick)
-    ):
+    #
+    # 2026-05-03: BOND/ETF exemption — Phase 3 remediation.
+    # Bond strategies naturally score lower (no crypto boosters, lower vol).
+    # Elite_grade D/F was blocking TLT (ml_score 0.859), IEF (0.839), LQD (0.743)
+    # despite T2-quality metrics (PF 1.72, WR 50%). Exempting BOND and ETF
+    # classes from this gate until non-crypto scoring is fully calibrated.
+    # See ROOT_CAUSE_ANALYSIS_NON_CRYPTO.md Root Cause #6.
+    _ac_grade = (pick.get("asset_class") or pick.get("category") or "").upper().strip()
+    _is_bond_etf_exempt = _ac_grade in ("BOND", "ETF")
+    if _pick_grade == "F" and not _is_bond_etf_exempt:
+        logger.debug(
+            "Pick rejected: elite_grade=%s hard-blocked (%s %s)",
+            _pick_grade, symbol, pick.get("strategy", ""),
+        )
+        return False
+    elif _pick_grade == "F" and _is_bond_etf_exempt:
+        logger.debug(
+            "Pick exempt: elite_grade=%s bond/ETF exemption (%s %s)",
+            _pick_grade, symbol, pick.get("strategy", ""),
+        )
+    elif _pick_grade == "D" and not _ueps_long_horizon_bypass_active(pick) and not _is_bond_etf_exempt:
         logger.debug(
             "Pick rejected: elite_grade=%s hard-blocked (%s %s)",
             _pick_grade, symbol, pick.get("strategy", ""),
@@ -4437,19 +4568,10 @@ def passes_active_gate(pick: Dict[str, Any]) -> bool:
     # Quality filtering now relies on normal score penalties + soft gates instead.
 
     # ── Pair-level exception carve-out (B19, 2026-05-02) ──
-    # When PAIR_EXCEPTION_CARVE_OUT_ENABLED=1, a registry of proven (strategy,
-    # symbol, direction) triples with verified pair-level edge (Wilson 95%
-    # lb ≥ 60%, n ≥ 20) can bypass the asset×strategy and asset×source blocks
-    # below. Catastrophic blocks above (BANNED trust, BLOCKED_SYMBOLS,
-    # is_strategy_blocked, SCALP-mode) are NOT bypassed.
+    # Carve-out scope is intentionally narrow: it can bypass score/forward-WR
+    # floors only. It must NOT bypass hard blocklists (asset×strategy/source,
+    # blocked symbols/systems, strategy kill switches, trust-tier catastrophics).
     _pair_exc_active = _PAIR_EXCEPTIONS_AVAILABLE and should_pair_exception_pass(pick)
-    if _pair_exc_active:
-        pick["exception_carve_out"] = True
-        logger.debug(
-            "Pair exception carve-out granted (active gate) for %s %s %s",
-            pick.get("strategy"), symbol, pick.get("direction"),
-        )
-        return True
 
     # Hard-block toxic asset×strategy / asset×source combinations (penalties alone are not enough)
     if (asset_class, strategy) in BLOCKED_ASSET_STRATEGY_PAIRS:
@@ -4506,6 +4628,7 @@ def passes_active_gate(pick: Dict[str, Any]) -> bool:
             if (
                 raw_active_score > 0
                 and raw_active_score < ACTIVE_DISPLAY_NON_CRYPTO_MIN_RAW_SCORE
+                and not _pair_exc_active
                 and not _non_crypto_active_raw_score_bypass(pick)
                 and not _ueps_long_horizon_bypass_active(pick)
             ):
@@ -4548,6 +4671,7 @@ def passes_active_gate(pick: Dict[str, Any]) -> bool:
         if (
             edge_trades >= ACTIVE_CRYPTO_MIN_FORWARD_TRADES
             and 0 < edge_wr < ACTIVE_CRYPTO_MIN_FORWARD_WR
+            and not _pair_exc_active
         ):
             logger.debug(
                 "Pick rejected: crypto forward WR %.1f%% on %d trades below %.1f%% floor",
@@ -4561,6 +4685,7 @@ def passes_active_gate(pick: Dict[str, Any]) -> bool:
         if (
             edge_trades >= ACTIVE_NON_CRYPTO_MIN_FORWARD_TRADES
             and 0 < edge_wr < _nc_wr_floor
+            and not _pair_exc_active
         ):
             logger.debug(
                 "Pick rejected: non-crypto forward WR %.1f%% on %d trades below %.1f%% floor (%s)",
@@ -4665,6 +4790,13 @@ def passes_active_gate(pick: Dict[str, Any]) -> bool:
     )
     if raw_active_score <= 0 and _is_pre_score_candidate:
         return True  # pre-score PM candidate — quality expressed via sort order, not visibility
+    if _pair_exc_active:
+        pick["exception_carve_out"] = True
+        logger.debug(
+            "Pair exception carve-out granted (active floors bypassed) for %s %s %s",
+            pick.get("strategy"), symbol, pick.get("direction"),
+        )
+        return True
     if raw_active_score <= 0:
         logger.debug(
             f"Pick rejected: score={raw_active_score:.1f} is null/zero/negative ({symbol})"
@@ -4715,12 +4847,12 @@ def passes_smart_gate(pick: Dict[str, Any]) -> bool:
     if (
         _jpy_smart_ac == "FOREX"
         and _jpy_smart_sym in JPY_CROSS_PAIRS
-        and _jpy_smart_dir == "BUY"
+        and _jpy_smart_dir in ("BUY", "LONG", "BULLISH")
         and os.environ.get("JPY_CROSS_BUY_KILL_DISABLED", "0") != "1"
     ):
         logger.debug(
-            "Smart gate: jpy_cross_buy_killed (%s BUY) — Phase 2-C 6/7 panel",
-            _jpy_smart_sym,
+            "Smart gate: jpy_cross_buy_killed (%s %s) — Phase 2-C 6/7 panel",
+            _jpy_smart_sym, _jpy_smart_dir,
         )
         return False
 
@@ -4777,6 +4909,14 @@ def passes_smart_gate(pick: Dict[str, Any]) -> bool:
             logger.debug("Smart gate: HIGH concentration risk for non-verified pick")
             return False
 
+    # ── Pair-level exception carve-out (B19, 2026-05-02) ──
+    # Narrow scope: bypass score floor + R:R floor + forward-WR floor only.
+    # Does NOT bypass provenance, concentration risk, SCALP/panic, trust-tier,
+    # or any hard blocks in passes_active_gate.
+    _pair_exc_active = _PAIR_EXCEPTIONS_AVAILABLE and should_pair_exception_pass(pick)
+    if _pair_exc_active:
+        pick["exception_carve_out"] = True
+
     # Primary: score threshold (all quality signals already baked in)
     # EQUITY uses a lower threshold — score 30-50 = 66.7% WR PF 2.61 (different distribution from crypto)
     # FOREX uses a HIGHER threshold — MC sweep (n=367) shows 16% WR baseline, p=0.999 (catastrophic)
@@ -4793,28 +4933,23 @@ def passes_smart_gate(pick: Dict[str, Any]) -> bool:
                 "Smart gate: CRYPTO SHORT rejected (SMART_PICKS_CRYPTO_LONG_ONLY)"
             )
             return False
-    # Per-asset-class floors derived from chrono-split closed-pick analysis 2026-04-05
-    # (claude-noncrypto-drilldown cross-asset score-floor tuning lane)
-    if _ac == "EQUITY":
-        _min_score = SMART_PICKS_MIN_SCORE_EQUITY
-    elif _ac == "FOREX":
-        _min_score = SMART_PICKS_MIN_SCORE_FOREX
+    # Per-asset-class floors via get_effective_min_score() (Phase 3 wire-up
+    # 2026-05-03). Consults STRATEGY_SCORE_OVERRIDES first (lower floors for
+    # 16 proven non-crypto strategies that earn trust through track record,
+    # not booster enrichment), falls back to per-class default.
+    # Rollback: STRATEGY_SCORE_OVERRIDES_DISABLED=1 forces class-only floor.
+    if os.environ.get("STRATEGY_SCORE_OVERRIDES_DISABLED", "0") == "1":
+        _strategy_name_for_floor = ""
+    else:
+        _strategy_name_for_floor = str(pick.get("strategy", "") or "").strip()
+    _min_score = get_effective_min_score(_strategy_name_for_floor, _ac or "CRYPTO")
+    if _ac == "FOREX":
         # 2026-04-14: Forex edge comes from FwdWR≥50, not Score+Trust
         # (Score≥50+Trust≥3 HURTS forex: PF 0.46 on n=49 vs baseline PF 2.02)
         # FwdWR≥50 gives PF 1.62 on n=466, beats random. Apply as additional gate.
         _fwd_wr = _effective_forward_wr_ratio(pick) * 100.0
-        if _fwd_wr > 0 and _fwd_wr < 50:
+        if _fwd_wr > 0 and _fwd_wr < 50 and not _pair_exc_active:
             return False
-    elif _ac == "COMMODITY" or _ac == "COMMODITIES":
-        _min_score = SMART_PICKS_MIN_SCORE_COMMODITY
-    elif _ac == "BOND" or _ac == "BONDS":
-        _min_score = SMART_PICKS_MIN_SCORE_BOND
-    elif _ac == "FUTURES":
-        _min_score = SMART_PICKS_MIN_SCORE_FUTURES
-    elif _ac == "ETF" or _ac == "ETFS":
-        _min_score = SMART_PICKS_MIN_SCORE_ETF
-    else:
-        _min_score = SMART_PICKS_MIN_SCORE  # CRYPTO and unknown default
 
     # Forward-validated strategy bypass: if the strategy has strong forward
     # evidence, waive the min score gate.  Tightened from original 10/55% and
@@ -4827,7 +4962,7 @@ def passes_smart_gate(pick: Dict[str, Any]) -> bool:
         (_bypass_edge_trades >= 50 and _bypass_edge_wr >= 0.50)
         or (_bypass_edge_trades >= 30 and _bypass_edge_wr >= 0.55)
     )
-    if score < _min_score and not _forward_bypass:
+    if score < _min_score and not _forward_bypass and not _pair_exc_active:
         return False
 
     # Golden criteria disqualifiers — picks that empirically lose
@@ -4842,22 +4977,8 @@ def passes_smart_gate(pick: Dict[str, Any]) -> bool:
     if health == "panic":
         return False
 
-    # ── Pair-level exception carve-out (B19, 2026-05-02) ──
-    # A registry entry with Wilson 95% lb ≥ 60% on n ≥ 20 pair-specific
-    # closed picks bypasses the R:R floor and score/WR floors below.
-    # Does NOT bypass: SCALP-mode, panic-health, trust-tier blocks,
-    # or catastrophic blocks enforced by passes_active_gate above.
-    # Default-OFF (PAIR_EXCEPTION_CARVE_OUT_ENABLED=1 to enable).
-    if _PAIR_EXCEPTIONS_AVAILABLE and should_pair_exception_pass(pick):
-        pick["exception_carve_out"] = True
-        logger.debug(
-            "Pair exception carve-out granted (smart gate) for %s %s %s",
-            pick.get("strategy"), pick.get("symbol"), pick.get("direction"),
-        )
-        return True
-
     rr = _trade_rr(pick)
-    if rr < SMART_PICKS_MIN_RR:
+    if rr < SMART_PICKS_MIN_RR and not _pair_exc_active:
         return False
 
     # R:R ceiling — data shows R:R >= 2.0 has lower hit rate (TP too far)
@@ -4955,11 +5076,16 @@ def passes_smart_gate(pick: Dict[str, Any]) -> bool:
         _float(pick.get("strategy_fwd_trades", 0)),
         _float(pick.get("forward_trades", 0)),
     )
-    if strat_fwd_wr > 0 and strat_fwd_wr < 0.35 and strat_fwd_trades >= 10:
+    if (
+        strat_fwd_wr > 0
+        and strat_fwd_wr < 0.35
+        and strat_fwd_trades >= 10
+        and not _pair_exc_active
+    ):
         return False
 
     # Consensus rows need real edge, not just many agreeing sources.
-    if _is_consensus_pick(pick) and edge_trades >= 10 and edge_wr < 0.45:
+    if _is_consensus_pick(pick) and edge_trades >= 10 and edge_wr < 0.45 and not _pair_exc_active:
         return False
 
     # Trust/high-conviction rework:
@@ -4968,7 +5094,7 @@ def passes_smart_gate(pick: Dict[str, Any]) -> bool:
     if not _is_verified_pm_or_copy_pick(pick):
         if edge_trades < 5:
             return False
-        if edge_wr < 0.45:
+        if edge_wr < 0.45 and not _pair_exc_active:
             return False
 
     _age_h = _float(pick.get("age_hours") or 0)
