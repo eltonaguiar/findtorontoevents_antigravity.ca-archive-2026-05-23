@@ -122,15 +122,50 @@ def inspect_run(run_dir: Path) -> dict:
     # are `_turn_<N>_<name>_prompt.md` — already covered by the `_*` skip,
     # but be explicit about excluding non-JSON anyway.
     engines: list[dict] = []
+
+    # Build a list of (json_path, engine_override_from_subdir) tuples that
+    # spans both run-shape variants:
+    #
+    #   1. Flat fan-out:  run_dir/<file>.json
+    #      Engine name derived from the last dot-segment of the stem.
+    #      (existing behavior — preserved verbatim.)
+    #
+    #   2. Per-engine subdir (item 3, 2026-05-03): run_dir/<engine>/<file>.json
+    #      Used by swarm_dispatch.ps1 PR-review pipeline. Engine name comes
+    #      from the immediate parent directory name; if the filename also
+    #      carries an explicit dot-suffix (e.g. `pr_724.deepseek.json`),
+    #      that wins so a stray copy under the wrong subdir doesn't relabel
+    #      itself.
+    #
+    # The chain detection (`_chain_summary.json`) only fires for shape #1.
+    candidates: list[tuple[Path, str]] = []
     for f in sorted(run_dir.iterdir()):
-        if not f.is_file():
-            continue
-        if f.suffix != ".json":
-            continue
-        if f.name.startswith("_"):
-            continue
-        if f.name in ("final_merge_plan.json", "redteam.json"):
-            continue
+        if f.is_file() and f.suffix == ".json" \
+                and not f.name.startswith("_") \
+                and f.name not in ("final_merge_plan.json", "redteam.json"):
+            candidates.append((f, ""))
+    if not is_chain:
+        # Recurse one level into immediate subdirs that look like
+        # per-engine output bins (i.e. contain at least one pr_*.json).
+        for sub in sorted(p for p in run_dir.iterdir() if p.is_dir()):
+            if sub.name.startswith("_"):
+                continue
+            try:
+                pr_jsons = [
+                    p for p in sub.iterdir()
+                    if p.is_file() and p.suffix == ".json"
+                    and p.name.startswith("pr_")
+                    and not p.name.startswith("_")
+                ]
+            except OSError:
+                continue
+            if not pr_jsons:
+                continue
+            engine_from_subdir = sub.name
+            for f in sorted(pr_jsons):
+                candidates.append((f, engine_from_subdir))
+
+    for f, subdir_engine in candidates:
         raw_path = f.with_suffix(f.suffix + ".raw.txt")
         try:
             envelope = json.loads(f.read_text(encoding="utf-8", errors="replace"))
@@ -155,7 +190,17 @@ def inspect_run(run_dir: Path) -> dict:
             # Fan-out: prefer filename-derived engine (what the worker
             # invoked) over the envelope's engine field (which the model can
             # spoof — e.g. cerebras responses sometimes claim engine="gpt-4o").
-            engine_name = f.stem.split(".")[-1]
+            stem_parts = f.stem.split(".")
+            # Per-engine subdir layout (item 3): if the filename has only
+            # one dot-segment (e.g. `pr_608.json` -> stem `pr_608`), the
+            # filename can't tell us the engine — fall back to the parent
+            # directory name. If the filename DOES carry an explicit dot-
+            # suffix (e.g. `pr_608.deepseek.json` -> stem `pr_608.deepseek`),
+            # we trust the filename even inside a subdir.
+            if subdir_engine and len(stem_parts) == 1:
+                engine_name = subdir_engine
+            else:
+                engine_name = stem_parts[-1]
             if envelope and isinstance(envelope, dict) and not engine_name:
                 engine_name = envelope.get("engine") or ""
 

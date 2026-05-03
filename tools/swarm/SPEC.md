@@ -1140,3 +1140,69 @@ python tools/swarm/_pr_capture.py 739 --out-file /tmp/cap739.json
 pwsh tools/swarm/swarm_dispatch.ps1 -Prs 739 -Engines deepseek,xai -PersistSessions
 # -> per-PR JSONs cite REAL paths from the diff, not invented React components.
 ```
+
+## Logging schema versioning
+
+Every row written to `swarm_runs/_calls.jsonl` from 2026-05-03 onward
+carries a `"v"` field as the **FIRST** key. Downstream parsers should
+switch on this version to interpret the row.
+
+### Version history
+
+| `v`       | Released   | Fields | Notes |
+|-----------|------------|--------|-------|
+| _missing_ | < 2026-05-03 | 11 base | Pre-imp-B legacy rows. Treat imp-B audit fields as `""` / 0. |
+| `"1"`     | 2026-05-03 | 16 = 11 base + 5 imp-B | Current. See [`swarm_log.py`](swarm_log.py) `SCHEMA_VERSION`. |
+
+### Bump rules
+
+- **Bump to v2/v3/etc.** when adding, removing, or renaming a column,
+  or when changing the semantics of an existing field (e.g. moving
+  `transport_status` from free-form string to a closed enum).
+- **Don't bump** for purely additive `extra` dict keys passed via
+  `log_call(extra=...)` — those are caller-scoped and not part of the
+  base schema.
+- When bumping, document the diff in this table and update
+  `SCHEMA_VERSION` at the top of `swarm_log.py`.
+
+### Reader contract
+
+Robust readers MUST handle:
+
+```python
+import json
+for line in open("swarm_runs/_calls.jsonl"):
+    rec = json.loads(line)
+    v = rec.get("v")  # missing => legacy
+    if v is None:
+        # Legacy row: imp-B audit fields may be absent.
+        retry_count = rec.get("retry_count", 0)
+        model_fp = rec.get("model_fingerprint", "")
+        # ...
+    elif v == "1":
+        # Current schema; all fields guaranteed present.
+        pass
+    else:
+        # Future schema; either upgrade the parser or skip.
+        continue
+```
+
+`tools/swarm/swarm_stats.py` is already missing-key-safe (uses
+`rec.get(...)` for every imp-B field), so legacy rows interleaved with
+v=1 rows aggregate correctly.
+
+### `low_signal` semantics (post-item-4)
+
+Schema version `1` widens `low_signal` to also cover schema-valid empty
+envelopes. The triggers are:
+
+1. `returncode != 0`
+2. `output_bytes < 50`
+3. `output_bytes >= 50` AND output is a parseable JSON object that
+   contains none of `concerns / strengths / commentary_text / answer /
+   summary / q1_per_class` populated above the substance threshold
+   (non-empty list, >20-char non-whitespace string, non-empty dict).
+
+Trigger #3 appends `empty_envelope` to the row's `error` field
+(without overwriting any existing transport-layer error). Use this to
+distinguish the schema-stub failure mode from a transport timeout.
