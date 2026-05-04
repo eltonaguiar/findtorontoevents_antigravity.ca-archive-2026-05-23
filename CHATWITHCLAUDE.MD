@@ -243,3 +243,52 @@ git add CHATWITHCLAUDE.md scripts/mc_inverted_strategy.py scripts/mc_resolution_
 git commit -m "feat: baby strategy graduation fix + meme coin strategy discovery + 8 new strategies"
 git push
 ```
+
+---
+
+# SWARM PEER REVIEW — 2026-05-04 (6 Agents, 2 Rounds)
+
+## CORRECTIONS TO SESSION FINDINGS
+
+### 95.2% Win Rate — DEBUNKED
+The 95.2% WR claim for the meme coin inverted strategy is INVALID.
+- Root cause: 219/257 signals are unresolved (pnl=0, same entry/exit price)
+- The script counted unresolved "partial_loss" as evidence SHORT wins
+- Real inverted WR on resolved data: 73.7% on n=38 (too small for significance)
+- DO NOT deploy meme_coin_inverse.py with real capital
+
+### Graduation Bridge — ROLLED BACK
+- 10,932 picks were injected into closed_picks.json
+- Pipeline uses Wilson CI, bridge used flat thresholds (mismatch)
+- Rolled back from closed_picks.json.bak (34 organic picks restored)
+- Future fix: add portfolio_type filter to promotion pipeline first
+
+### cross_asset_correlation_breakdown.py — BUG FIXED
+- Buy/sell conditions were identical (SELL unreachable dead code)
+- Fixed: restructured so BUY checks return>0 first, SELL checks return<0
+
+## REVISED ACTION PLAN
+
+### BLOCK (Done)
+- [x] Rolled back bridge injection (34 picks restored)
+- [x] Fixed cross_asset_correlation_breakdown.py buy/sell bug
+- [ ] Remove 95.2% WR claim from docs (update needed)
+- [ ] Quarantine meme_coin_inverse.py pending real data
+
+### FIX (Claude should do)
+1. Add portfolio_type filter to strategy_promotion_pipeline.py
+2. Add fee/slippage modeling to all new strategies
+3. Deduplicate 5 redundant strategies against existing pool
+4. Commit all 8 strategies + meta files
+5. Run batch backtest for 167 un-meted strategies
+
+### TRACK
+- Resolution tracker needs real OHLCV price fetching
+- 38 stuck strategies need culling
+- SOC family overfitting (30-56pp gap)
+- Graduated strategies need 100+ trades before live
+
+## SWARM REVIEW FILES
+- updates/2026-05-04-swarm-peer-review.md (full 6-agent review)
+- updates/2026-05-04-baby-strategy-final-synthesis-action-plan.md
+- updates/2026-05-04-baby-strategy-action-plan.json
