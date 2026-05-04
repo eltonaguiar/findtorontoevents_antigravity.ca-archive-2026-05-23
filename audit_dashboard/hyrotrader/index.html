@@ -628,14 +628,35 @@ footer { margin-top: 32px; padding-top: 20px; border-top: 1px solid var(--border
         var genDt = new Date(qb.generated_at);
         if (!isNaN(genDt.getTime())) {
           var ageMin = Math.round((Date.now() - genDt.getTime()) / 60000);
-          var ageLabel = ageMin < 60 ? (ageMin + ' min') : ((ageMin/60).toFixed(1) + ' h');
-          var color = ageMin < 75 ? 'var(--green)' : ageMin < 180 ? 'var(--amber)' : 'var(--red)';
-          var icon = ageMin < 75 ? '🟢' : ageMin < 180 ? '🟡' : '🔴';
+          // Tier-B #6 (2026-05-04): use day-units for >24h so users see
+          // "16 d old" not "23000 min old". Per audit hyperfocus swarm
+          // finding: bridge was 16-day-stale on Apr 18 with no clear UI cue.
+          var ageLabel;
+          if (ageMin < 60) ageLabel = ageMin + ' min';
+          else if (ageMin < 1440) ageLabel = (ageMin/60).toFixed(1) + ' h';
+          else ageLabel = (ageMin/1440).toFixed(1) + ' d';
+          // Tier-B #6: symbol-count check. Bridge with <5 symbols is almost
+          // certainly truncated (full set is 15). Treat as red regardless
+          // of age and surface a separate warning so the user knows the
+          // file is wrong, not just stale.
+          var symCount = qb.symbols ? Object.keys(qb.symbols).length : 0;
+          var truncated = symCount > 0 && symCount < 5;
+          var color, icon;
+          if (truncated) { color = 'var(--red)'; icon = '🔴'; }
+          else if (ageMin < 75) { color = 'var(--green)'; icon = '🟢'; }
+          else if (ageMin < 180) { color = 'var(--amber)'; icon = '🟡'; }
+          else { color = 'var(--red)'; icon = '🔴'; }
           pill.style.display = 'inline-block';
           pill.style.color = color;
           pill.style.borderColor = color;
-          pill.innerHTML = icon + ' Bridge data: ' + ageLabel + ' old';
-          if (note) note.style.display = ageMin >= 75 ? 'block' : 'none';
+          var pillText = icon + ' Bridge data: ' + ageLabel + ' old';
+          if (truncated) pillText += ' · only ' + symCount + ' symbol(s) (expected ~15)';
+          pill.innerHTML = pillText;
+          if (note) note.style.display = (ageMin >= 75 || truncated) ? 'block' : 'none';
+          if (note && truncated) {
+            note.innerHTML = '⚠️ <strong>Bridge is truncated</strong> — only ' + symCount +
+              ' symbol(s) present (expected ~15). Re-run <code>python tools/hyro_quan_bridge.py --symbols BTCUSDT ETHUSDT SOLUSDT AVAXUSDT XRPUSDT BNBUSDT DOGEUSDT LINKUSDT ADAUSDT DOTUSDT NEARUSDT SUIUSDT ARBUSDT APTUSDT PEPEUSDT --save</code>. Writer now refuses partial overwrites unless <code>--allow-symbol-regression</code> is passed.';
+          }
         }
       }
     } catch (e) {}
