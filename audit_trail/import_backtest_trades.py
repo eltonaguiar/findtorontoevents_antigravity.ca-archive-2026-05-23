@@ -40,9 +40,12 @@ log = logging.getLogger(__name__)
 
 DB_HOST = os.getenv("AUDIT_DB_HOST", "mysql.50webs.com")
 DB_PORT = int(os.getenv("AUDIT_DB_PORT", "3306"))
-DB_USER = os.getenv("AUDIT_DB_USER", "ejaguiar1_stocks")
-DB_PASS = os.getenv("AUDIT_DB_PASS", "stocks")
-DB_NAME = os.getenv("AUDIT_DB_NAME", "ejaguiar1_stocks")
+# This script writes to bt_backtest_trades / bt_backtest_runs only — point at
+# the backtests DB if BACKTESTS_DB_NAME is set (defaults to AUDIT_DB_NAME for
+# back-compat). See updates/2026-05-04-bt-backtest-trades-archive-plan.md.
+DB_USER = os.getenv("BACKTESTS_DB_USER", os.getenv("AUDIT_DB_USER", "ejaguiar1_stocks"))
+DB_PASS = os.getenv("BACKTESTS_DB_PASS", os.getenv("AUDIT_DB_PASS", "stocks"))
+DB_NAME = os.getenv("BACKTESTS_DB_NAME", os.getenv("AUDIT_DB_NAME", "ejaguiar1_stocks"))
 
 
 def _ensure_pymysql():
