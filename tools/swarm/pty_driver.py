@@ -32,6 +32,7 @@ DEFAULT_IDLE_SECS = 12.0
 DEFAULT_HARD_TIMEOUT = 240.0
 DEFAULT_SEND_DELAY = 0.02
 COLS, ROWS = 220, 80
+DEFAULT_WASM = Path.home() / ".config" / "manicode" / "tree-sitter.wasm"
 
 READY_MARKERS = (
     "Enter a coding task",
@@ -184,9 +185,14 @@ def _spawn_proc(cli: str, debug: bool):
     except ImportError:
         raise RuntimeError("pywinpty not installed. pip install pywinpty")
     cmd = _resolve_cli(cli)
+    env = os.environ.copy()
+    wasm_path = (env.get("CODEBUFF_TREE_SITTER_WASM_PATH") or "").strip()
+    # Ensure freebuff can always bootstrap tree-sitter in non-interactive swarm runs.
+    if (not wasm_path or not Path(wasm_path).exists()) and DEFAULT_WASM.exists():
+        env["CODEBUFF_TREE_SITTER_WASM_PATH"] = str(DEFAULT_WASM)
     if debug:
         print(f"[pty] spawn {cmd}", file=sys.stderr)
-    return PtyProcess.spawn(cmd, dimensions=(ROWS, COLS))
+    return PtyProcess.spawn(cmd, dimensions=(ROWS, COLS), env=env)
 
 
 def _read_proc(proc) -> str:
