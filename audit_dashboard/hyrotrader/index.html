@@ -628,14 +628,35 @@ footer { margin-top: 32px; padding-top: 20px; border-top: 1px solid var(--border
         var genDt = new Date(qb.generated_at);
         if (!isNaN(genDt.getTime())) {
           var ageMin = Math.round((Date.now() - genDt.getTime()) / 60000);
-          var ageLabel = ageMin < 60 ? (ageMin + ' min') : ((ageMin/60).toFixed(1) + ' h');
-          var color = ageMin < 75 ? 'var(--green)' : ageMin < 180 ? 'var(--amber)' : 'var(--red)';
-          var icon = ageMin < 75 ? '🟢' : ageMin < 180 ? '🟡' : '🔴';
+          // Tier-B #6 (2026-05-04): use day-units for >24h so users see
+          // "16 d old" not "23000 min old". Per audit hyperfocus swarm
+          // finding: bridge was 16-day-stale on Apr 18 with no clear UI cue.
+          var ageLabel;
+          if (ageMin < 60) ageLabel = ageMin + ' min';
+          else if (ageMin < 1440) ageLabel = (ageMin/60).toFixed(1) + ' h';
+          else ageLabel = (ageMin/1440).toFixed(1) + ' d';
+          // Tier-B #6: symbol-count check. Bridge with <5 symbols is almost
+          // certainly truncated (full set is 15). Treat as red regardless
+          // of age and surface a separate warning so the user knows the
+          // file is wrong, not just stale.
+          var symCount = qb.symbols ? Object.keys(qb.symbols).length : 0;
+          var truncated = symCount > 0 && symCount < 5;
+          var color, icon;
+          if (truncated) { color = 'var(--red)'; icon = '🔴'; }
+          else if (ageMin < 75) { color = 'var(--green)'; icon = '🟢'; }
+          else if (ageMin < 180) { color = 'var(--amber)'; icon = '🟡'; }
+          else { color = 'var(--red)'; icon = '🔴'; }
           pill.style.display = 'inline-block';
           pill.style.color = color;
           pill.style.borderColor = color;
-          pill.innerHTML = icon + ' Bridge data: ' + ageLabel + ' old';
-          if (note) note.style.display = ageMin >= 75 ? 'block' : 'none';
+          var pillText = icon + ' Bridge data: ' + ageLabel + ' old';
+          if (truncated) pillText += ' · only ' + symCount + ' symbol(s) (expected ~15)';
+          pill.innerHTML = pillText;
+          if (note) note.style.display = (ageMin >= 75 || truncated) ? 'block' : 'none';
+          if (note && truncated) {
+            note.innerHTML = '⚠️ <strong>Bridge is truncated</strong> — only ' + symCount +
+              ' symbol(s) present (expected ~15). Re-run <code>python tools/hyro_quan_bridge.py --symbols BTCUSDT ETHUSDT SOLUSDT AVAXUSDT XRPUSDT BNBUSDT DOGEUSDT LINKUSDT ADAUSDT DOTUSDT NEARUSDT SUIUSDT ARBUSDT APTUSDT PEPEUSDT --save</code>. Writer now refuses partial overwrites unless <code>--allow-symbol-regression</code> is passed.';
+          }
         }
       }
     } catch (e) {}
@@ -1140,7 +1161,39 @@ footer { margin-top: 32px; padding-top: 20px; border-top: 1px solid var(--border
       snapLines += "<div class=\"rule-row\"><span>Equity (now)</span><span>" + fmtNum(snap.equity_usdt) + "</span></div>";
       snapLines += "<div class=\"rule-row\"><span>Day start equity</span><span>" + fmtNum(snap.day_start_equity_usdt) + "</span></div>";
       snapLines += "<div class=\"rule-row\"><span>High-water (peak)</span><span>" + fmtNum(snap.high_water_equity_usdt) + "</span></div>";
-      snapLines += "<div class=\"rule-row\"><span>Trading days logged</span><span>" + fmtNum(snap.trading_days_logged) + "</span></div>";
+      // Tier-B #5 (2026-05-04): derive trading_days_logged from
+      // hyrotrader_journal.json::trades (count distinct UTC dates) instead
+      // of trusting the static snap.trading_days_logged. Surface a warning
+      // when the snapshot value disagrees with the derived count.
+      // Spec: reports/audit_unified_implementation_queue_2026_05_04.md
+      var derivedTradingDays = 0;
+      if (journal && Array.isArray(journal.trades) && journal.trades.length) {
+        var dateSet = {};
+        for (var iJ = 0; iJ < journal.trades.length; iJ++) {
+          var t = journal.trades[iJ];
+          var ts = t && (t.entry_time_utc || t.entry_time || t.timestamp_utc || t.timestamp);
+          if (ts) {
+            var dStr = String(ts).slice(0, 10); // YYYY-MM-DD
+            if (/^\d{4}-\d{2}-\d{2}$/.test(dStr)) dateSet[dStr] = 1;
+          }
+        }
+        derivedTradingDays = Object.keys(dateSet).length;
+      }
+      var snapTradingDays = (snap.trading_days_logged != null) ? snap.trading_days_logged : 0;
+      var tradingDaysCell = fmtNum(derivedTradingDays);
+      var tradingDaysHint = "";
+      if (derivedTradingDays !== snapTradingDays) {
+        // Snapshot/journal mismatch — call it out instead of silently picking one.
+        tradingDaysHint = " <span style=\"color:#fbbf24;font-size:0.78rem\" title=\"Snapshot reports " +
+          fmtNum(snapTradingDays) + " trading day(s) but the journal records " +
+          fmtNum(derivedTradingDays) + " distinct entry-date(s). Update hyrotrader_picks.json::account_snapshot.trading_days_logged or log trades into hyrotrader_journal.json.\">&#9888;</span>";
+      }
+      // If the snapshot reports realized PnL but the journal is empty, that
+      // is the canonical 'trading_days_logged=0 with -70.66 USDT PnL' bug.
+      if (derivedTradingDays === 0 && Math.abs(Number(snap.cumulative_pnl_usdt) || 0) > 0.01) {
+        tradingDaysHint += " <span style=\"color:#ef4444;font-size:0.72rem\">(journal empty but snap PnL is non-zero — log trades to reconcile)</span>";
+      }
+      snapLines += "<div class=\"rule-row\"><span>Trading days logged <span style=\"color:var(--dim);font-size:0.72rem\">(from journal)</span></span><span>" + tradingDaysCell + tradingDaysHint + "</span></div>";
       snapLines += "<div class=\"rule-row\"><span>Cum. PnL USDT</span><span>" + fmtNum(snap.cumulative_pnl_usdt) + "</span></div>";
       document.getElementById("account-snap").innerHTML = snapLines;
 

@@ -25,6 +25,7 @@ ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
 from audit_trail.pnl_ingest_sanity import apply_pnl_clamp_to_pick
 from alpha_engine.asset_class import normalize_asset_class
+from audit_trail.asset_classification import classify_asset
 
 MAX_HOLD_HOURS = 48  # Default auto-expire (CRYPTO; unchanged)
 # 2026-05-03 (CLAUDE_DEBUGGING_GUIDE.MD Step 7): non-crypto markets resolve
@@ -884,6 +885,21 @@ def main():
     # Cap resolved picks at 5000 (LRU)
     if len(all_resolved) > 5000:
         all_resolved = all_resolved[-5000:]
+
+    # Fix 2026-05-04: enrich all picks with asset_class if missing (92% were UNKNOWN)
+    def enrich_pick_with_asset_class(pick):
+        """Add asset_class to pick dict if missing."""
+        if isinstance(pick, dict):
+            if 'asset_class' not in pick or not pick.get('asset_class'):
+                symbol = pick.get('symbol', '')
+                try:
+                    asset_class = classify_asset(symbol)
+                    pick['asset_class'] = asset_class.value
+                except Exception:
+                    pick['asset_class'] = 'UNKNOWN'
+        return pick
+
+    all_resolved = [enrich_pick_with_asset_class(p) for p in all_resolved]
 
     RESOLVED_FILE.parent.mkdir(parents=True, exist_ok=True)
     RESOLVED_FILE.write_text(

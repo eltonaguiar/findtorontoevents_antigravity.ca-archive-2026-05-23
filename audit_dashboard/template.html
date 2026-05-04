@@ -795,6 +795,29 @@ a:hover { text-decoration: underline; }
 .toast.toast-out { animation: toastSlideOut 0.3s ease forwards; }
 @keyframes toastSlideIn { from { transform: translateX(120%); opacity: 0; } to { transform: translateX(0); opacity: 1; } }
 @keyframes toastSlideOut { from { transform: translateX(0); opacity: 1; } to { transform: translateX(120%); opacity: 0; } }
+/* === Score Explainability Tooltips (Tier-A #1, 2026-05-04) ===
+   Spec: reports/audit_unified_implementation_queue_2026_05_04.md
+   Resolves Kimi C12/E7-E9/I8: zero existing tooltips matching F-Score / Score / Composite / Tier. */
+.metric-tip { position: relative; display: inline-block; margin-left: 4px; cursor: help; color: #94a3b8; font-size: 11px; line-height: 1; vertical-align: middle; user-select: none; }
+.metric-tip:hover, .metric-tip:focus-visible { color: #a78bfa; outline: none; }
+.metric-tip::after {
+  content: attr(data-metric-tooltip);
+  position: absolute; left: 50%; bottom: calc(100% + 6px); transform: translateX(-50%);
+  background: rgba(15,23,42,0.98); color: #e0e7ff; border: 1px solid rgba(167,139,250,0.4);
+  border-radius: 6px; padding: 8px 10px; font-size: 11px; font-weight: 400; line-height: 1.4;
+  text-transform: none; letter-spacing: normal; text-align: left; white-space: normal;
+  width: 260px; max-width: 84vw; z-index: 11000;
+  box-shadow: 0 6px 18px rgba(0,0,0,0.5);
+  opacity: 0; pointer-events: none; transition: opacity 0.15s ease 0.1s;
+}
+.metric-tip:hover::after, .metric-tip:focus-visible::after { opacity: 1; }
+.metric-tip::before {
+  content: ''; position: absolute; left: 50%; bottom: calc(100% + 1px); transform: translateX(-50%);
+  border: 5px solid transparent; border-top-color: rgba(167,139,250,0.4);
+  opacity: 0; transition: opacity 0.15s ease 0.1s;
+}
+.metric-tip:hover::before, .metric-tip:focus-visible::before { opacity: 1; }
+@media (max-width: 640px) { .metric-tip::after { width: 220px; } }
 </style>
 </head>
 <body>
@@ -813,7 +836,7 @@ a:hover { text-decoration: underline; }
     <span style="color:#cbd5e1;font-size:0.95em;font-weight:600">Phenomenal performance across <strong style="color:#22c55e">ALL</strong> asset classes &mdash; sustainable, hedge-fund-grade.</span>
   </div>
   <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:6px 14px;font-size:0.82em;line-height:1.5;color:#bae6fd;margin-top:4px">
-    <span><strong style="color:#22c55e">EQUITY</strong> &mdash; T2 candidate (PF 1.41, WR 52.7%, n=421). Scale.</span>
+    <span><strong style="color:#22c55e">EQUITY</strong> &mdash; T2 candidate (PF 1.41, WR 52.7%, n=421). Scale.<span class="metric-tip" tabindex="0" role="img" aria-label="EQUITY capped vs raw PnL caveat" data-metric-tooltip="EQUITY system_clean_metrics shows raw PnL 363.32 vs capped (10% per-pick) PnL 35.71 — a 10x gap that means 1-2 outlier wins drive most of the headline edge. The numbers above use the capped basis. For sizing decisions, weigh the capped figure; do not assume raw PnL persists out-of-sample. Source: dashboard_data.json::system_clean_metrics.alpha_engine.">&#9432;</span></span>
     <span><strong style="color:#f59e0b">CRYPTO</strong> &mdash; PF 1.25, WR 44.6%, n=8067 (clean). Sub-T2; cut <code>quan_engine</code> drag.</span>
     <span><strong style="color:#06b6d4">ETF</strong> &mdash; PF 1.24, WR 55.2%, n=87. Borderline T3; n→100.</span>
     <span><strong style="color:#22c55e">COMMODITY</strong> &mdash; PF 1.78, WR 46.9%, n=750 (post-resolver-v2). Meets T2 PF; lift WR.</span>
@@ -823,6 +846,13 @@ a:hover { text-decoration: underline; }
   </div>
   <div style="font-size:0.74em;color:#94a3b8;margin-top:6px;border-top:1px solid rgba(148,163,184,0.2);padding-top:6px">
     <strong>Tier definitions:</strong> T1 PF&gt;2/WR&gt;55/MDD&lt;10 (Renaissance). T2 PF&gt;1.5/WR&gt;50/MDD&lt;20 (Institutional). T3 PF&gt;1.2/WR&gt;48/MDD&lt;30 (Retail-OK). Source: <code>asset_class_health</code> in <code>audit_dashboard/data/dashboard_data.json</code> (post-resolver-v2 noise filter, generated 2026-05-03T00:06Z). Resolver fix shipped 2026-04-28; FOREX/COMMODITY numbers above are now genuine, not noise.
+  </div>
+  <!-- PF contradiction disclosure (Tier-A #2, 2026-05-04) — resolves AHF-05 from
+       audit hyperfocus swarm: hf_stats vs asset_class_health show different PF
+       for the same asset class on the same page (CRYPTO 1.25 headline vs 0.89
+       hf_stats; COMMODITY 1.78 vs 1.09). Spec: reports/audit_unified_implementation_queue_2026_05_04.md -->
+  <div style="font-size:0.72em;color:#fbbf24;margin-top:6px;padding:6px 10px;background:rgba(251,191,36,0.08);border:1px solid rgba(251,191,36,0.3);border-radius:6px;line-height:1.45">
+    <strong style="color:#fbbf24">&#9888;&#65039; Two PF/WR figures may appear per class on this page.</strong> The card above pulls <code>asset_class_health</code> (full-history closed-trade aggregate, post-resolver-v2 noise filter). The lower-down <code>hf_stats.by_asset_class</code> panel uses a recent-subset window (typically last 60-90d closed picks). Recent figures often diverge from headline &mdash; CRYPTO recent PF 0.89 vs headline 1.25 (n=1650 vs n=8067), COMMODITY recent 1.09 vs 1.78. <strong>For deploy/sizing decisions, weigh the recent panel.</strong> For long-horizon strategy validation, weigh the headline. Source: <code>dashboard_data.json::hf_stats.by_asset_class</code>.
   </div>
 </div>
 
@@ -1382,7 +1412,7 @@ a:hover { text-decoration: underline; }
             <thead>
               <tr style="border-bottom:2px solid var(--border);text-align:left">
                 <th style="padding:6px 8px;color:var(--text-dim);font-size:10px;text-transform:uppercase">Rank</th>
-                <th style="padding:6px 8px;color:var(--text-dim);font-size:10px;text-transform:uppercase">Score</th>
+                <th style="padding:6px 8px;color:var(--text-dim);font-size:10px;text-transform:uppercase">Score<span class="metric-tip" tabindex="0" role="img" aria-label="Score definition" data-metric-tooltip="Composite predictor score 0-100. Higher values mean the predictor's ordering of picks correlated more strongly with realized win/loss outcomes (Spearman rho-derived). Score >=70 is institutional-grade; 50-70 is exploratory; below 50 is unreliable.">&#9432;</span></th>
                 <th style="padding:6px 8px;color:var(--text-dim);font-size:10px;text-transform:uppercase">Spearman rho</th>
                 <th style="padding:6px 8px;color:var(--text-dim);font-size:10px;text-transform:uppercase">Bottom 30% WR</th>
                 <th style="padding:6px 8px;color:var(--text-dim);font-size:10px;text-transform:uppercase">Top 30% WR</th>
@@ -9205,8 +9235,15 @@ function computeScore(p) {
   const _trustScore = p.trust_score ?? 5;
   // Overconfidence penalty: conf >= 0.90 = 22.2% WR (worst bucket)
   if (_confNorm >= 0.90) { adjustedTotal -= 20; breakdown.conf_overconfident = -20; }
-  // Sweet spot bonus: conf 0.75-0.79 = 87.4% WR (best bucket)
-  else if (_confNorm >= 0.75 && _confNorm < 0.80) { adjustedTotal += 18; breakdown.conf_sweet_spot = 18; }
+  // 2026-05-04: previous "+18 sweet spot for conf 0.75-0.79 = 87.4% WR" was
+  // a Perplexity Comet fabricated number. Live verification (n=93 in band):
+  // WR 38.7%, PF 0.69, avg PnL -0.04% — i.e. the LOSING side of the curve.
+  // 5/5 swarm engines agreed (avg confidence 0.91) with REMOVE. The verified
+  // edge cell with n>=100 is [0.80, 0.85) below.
+  // Source: reports/comet_claims_verification_2026_05_04.md +
+  // reports/fet_overlap_correction_2026_05_04.md + swarm_runs/fet_conf_review/.
+  // Verified edge: conf [0.80,0.85) = 62.5% WR, PF 5.83 (n=120) — kept at +12.
+  else if (_confNorm >= 0.80 && _confNorm < 0.85) { adjustedTotal += 12; breakdown.conf_080_085 = 12; }
   // LONG + overconfident combo: 19.5% WR — toxic
   if (isLongDir && _confNorm >= 0.90) { adjustedTotal -= 25; breakdown.long_highconf_combo = -25; }
   // LONG + dead zone combo: conf 0.60-0.69 = 31.3% WR on LONGs
@@ -9912,7 +9949,7 @@ function renderPicks() {
     consensusTierHtml += `</div>`;
     consensusTierHtml += `<table style="width:100%;border-collapse:collapse;font-size:12px">`;
     consensusTierHtml += `<thead><tr style="border-bottom:1px solid var(--border)">`;
-    consensusTierHtml += `<th style="text-align:left;padding:6px 8px;color:var(--text-dim);font-size:10px;text-transform:uppercase">Tier</th>`;
+    consensusTierHtml += `<th style="text-align:left;padding:6px 8px;color:var(--text-dim);font-size:10px;text-transform:uppercase">Tier<span class="metric-tip" tabindex="0" role="img" aria-label="Tier definition" data-metric-tooltip="Performance tier per docs/PERFORMANCE_CHARTER.md s2. T1=Renaissance: PF>2 / WR>55 / MDD<10 / n>=200. T2=Institutional: PF>1.5 / WR>50 / MDD<20 / n>=100. T3=Retail-OK: PF>1.2 / WR>48 / MDD<30. Strategies dropping below T2 at recompute show honest 'Building' or 'Below T3' badges, not stale T2 stamps.">&#9432;</span></th>`;
     consensusTierHtml += `<th style="text-align:left;padding:6px 8px;color:var(--text-dim);font-size:10px;text-transform:uppercase">Symbol</th>`;
     consensusTierHtml += `<th style="text-align:left;padding:6px 8px;color:var(--text-dim);font-size:10px;text-transform:uppercase">Direction</th>`;
     consensusTierHtml += `<th style="text-align:center;padding:6px 8px;color:var(--text-dim);font-size:10px;text-transform:uppercase">Systems</th>`;
@@ -11840,7 +11877,12 @@ function renderVerifiedAlpha() {
   html += '<div style="background:var(--card);border:1px solid var(--border);border-radius:10px;overflow:hidden">';
   html += '<table style="width:100%;border-collapse:collapse;font-size:12px">';
   html += '<thead><tr style="border-bottom:2px solid var(--border);text-align:left;color:var(--text-dim)">';
-  html += '<th style="padding:8px 10px">Symbol</th><th style="padding:8px 10px">Dir</th><th style="padding:8px 10px">Score</th><th style="padding:8px 10px">Trust</th><th style="padding:8px 10px">Source</th><th style="padding:8px 10px">Strategy</th><th style="padding:8px 10px">Audited WR</th><th style="padding:8px 10px">Live PnL</th><th style="padding:8px 10px">Entry</th><th style="padding:8px 10px">TP</th><th style="padding:8px 10px">SL</th><th style="padding:8px 10px">Picked (EST)</th></tr></thead><tbody>';
+  html += '<th style="padding:8px 10px">Symbol</th><th style="padding:8px 10px">Dir</th>' +
+    '<th style="padding:8px 10px">Score<span class="metric-tip" tabindex="0" role="img" aria-label="Dashboard Score definition" data-metric-tooltip="Dashboard Score 0-100. Composite of regime match (25%), quality (35%), freshness (15%), TP-upside (15%), HTF alignment (10%), plus Proven-Winner Boost (+8 to +15). Computed in browser from window.DASHBOARD_DATA. Score >=50 + Trust>=PROBATION is the HIGH CONVICTION baseline.">&#9432;</span></th>' +
+    '<th style="padding:8px 10px">Trust<span class="metric-tip" tabindex="0" role="img" aria-label="Trust score definition" data-metric-tooltip="Trust score 0-10 from permutation_stats. Tiers: ELITE >=8 (institutional), TRUSTED >=7 (high conviction), PROBATION 5-6 (watch), WATCH <5 (low confidence). Inputs: tier_weight + freshness bonus + strategy edge bonus + regime alignment.">&#9432;</span></th>' +
+    '<th style="padding:8px 10px">Source</th><th style="padding:8px 10px">Strategy</th>' +
+    '<th style="padding:8px 10px">Audited WR<span class="metric-tip" tabindex="0" role="img" aria-label="Audited WR definition" data-metric-tooltip="Audited Win Rate from closed-trade ledger (post-resolver-v2 noise filter, 5bp threshold for non-CRYPTO / 0.1bp for CRYPTO). Charter T2 floor is WR>50%; T1 (Renaissance) WR>55%. Differs from headline asset_class_health PF/WR which may include open mark-to-market.">&#9432;</span></th>' +
+    '<th style="padding:8px 10px">Live PnL</th><th style="padding:8px 10px">Entry</th><th style="padding:8px 10px">TP</th><th style="padding:8px 10px">SL</th><th style="padding:8px 10px">Picked (EST)</th></tr></thead><tbody>';
 
   rows.forEach(function(p, idx) {
     var trust = getTrustTier(p);

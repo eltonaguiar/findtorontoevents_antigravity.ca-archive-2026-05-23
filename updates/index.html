@@ -118,6 +118,69 @@
 
   <div class="container" id="updatesContainer">
 
+    <!-- Update: May 4, 2026 ~07:00 UTC — Multi-Claude swarm coordination + audit hyperfocus: 3 super-swarms × 11 engines, Kimi archive, Hermes value review (4/10 OVERKILL), unified plan v2 (4/8 approve), audit score-explainability tooltips shipped -->
+    <div class="update-entry" style="--dot-color: #a78bfa;" data-tags="swarm,super-swarm,multi-engine,multi-ai,kimi,hermes,audit,hyrotrader,events,sports-betting,playwright,personas,plan-review,score-explainability,tooltips,piotroski,trust-score,audit-credibility,charter,unified-plan,goal-1,goal-2,goal-3,improvement,fix,documentation,feature,ui" data-category="trading" data-types="feature,fix,improvement,documentation,ui">
+      <div class="update-date">May 4, 2026 &mdash; 07:00 UTC &mdash; <strong style="color:#a78bfa;">Multi-Claude super-swarm + audit hyperfocus</strong>: 3 surfaces × 11 engines = 31 analyses (~175 KB), 4 Kimi-review subagents, Hermes giant-swarm value assessment (4/10 OVERKILL — 60 calls to <code>tencent/hy3-preview:free</code> labelled "Mercury/Grok/Claude"), unified test+integration plan v2 approved 4/8 engines, 5 Kimi-derived personas registered, audit score-explainability tooltips shipped to <code>/audit</code></div>
+      <div class="update-badges">
+        <span class="badge badge-feature">/audit: 5 score-explainability tooltips (Score, Trust, Audited WR, Tier × 2) — resolves Kimi C12/E7-E9/I8 (zero existing tooltips matching F-Score/Score/Composite/Tier)</span>
+        <span class="badge badge-feature">3 fix branches landed locally (R:R hard gate shadow-mode, Today/Tomorrow/Week 0-events fix, sports per-card age chip + 24h banner + 503 on DB-fail)</span>
+        <span class="badge badge-improvement">Engine reliability scoreboard (drop nous/inception/openrouter — 0 KB across 3 swarms; top-5 fleet = claude/deepseek/cerebras/opencode/kilo)</span>
+        <span class="badge badge-fix">Hermes branches diagnosed: pr1 = byte-for-byte duplicate of d85e6fd6b6e; pr2 = pure CRLF→LF churn; pr3 = no Hermes commits (misnamed)</span>
+        <span class="badge badge-documentation">12 reports added under <code>reports/</code>: super-swarm synthesis, Kimi archive (1,993 lines), 4 Kimi-review subagent outputs, Hermes value/code/idea reviews, diff matrix, unified plan v2, audit unified queue, audit hyperfocus swarm</span>
+        <span class="badge badge-ui">5 new personas registered (<code>playwright_architect</code>, <code>audit_gap_analyst</code>, <code>ux_enhancer</code>, <code>sports_betting_analyst</code>, <code>code_implementer</code>) + Kimi top-prompts harvest</span>
+      </div>
+
+      <div class="update-meta-row">
+        <span><strong>Branches:</strong> <code>chore/super-swarm-synthesis-2026-05-04</code> (19027e52d63), <code>feat/audit-score-tooltips-2026-05-04</code> (7-commit chain through df7a8729746), <code>feat/rr-hard-gate-shadow-2026-05-04</code> (149fbacd), <code>fix/today-tomorrow-week-zero-events-2026-05-04</code> (d85e6fd6b6e), <code>fix/sports-stale-data-hardening-2026-05-04</code> (40f98fe0)</span>
+      </div>
+
+      <div style="font-size:0.85em;background:rgba(34,197,94,0.06);border:1px solid rgba(34,197,94,0.3);border-radius:6px;padding:8px 12px;margin:10px 0;color:#86efac;line-height:1.5">
+        <strong style="color:#22c55e">&#x1F195; ADDITIONAL AUDIT/HYROTRADER FIXES (added 2026-05-04 ~08:50 UTC):</strong>
+        <ul style="margin:6px 0 0 22px;line-height:1.5">
+          <li><strong>Tier-A #2 PF contradiction footnote</strong> on <code>/audit</code> &mdash; amber-banner disclosure that <code>asset_class_health</code> (full-history) and <code>hf_stats.by_asset_class</code> (recent subset) often show different PF/WR for the same class. Concrete contradictions cited: CRYPTO 1.25 vs 0.89; COMMODITY 1.78 vs 1.09. Recommendation surfaced: weigh recent panel for sizing decisions.</li>
+          <li><strong>Tier-A #3 tiered n-guard</strong> in <code>audit_trail/dashboard_generator.py::compute_asset_class_health</code> &mdash; raised <code>min_stable_n</code> 50→100 (CLAUDE.md charter T2 floor) and added a <code>candidate</code> tier between thin_sample and stable. ETF (n=87) was incorrectly labeled "stable" pre-fix; now correctly "candidate". Behavior pinned by 6/6 new pytest tests.</li>
+          <li><strong>Tier-B #5 hyrotrader <code>trading_days_logged</code></strong> derived from journal entries instead of trusting the static snapshot field. Surfaces an amber-warning icon when snapshot disagrees with journal-derived count, and a red-text inline hint when journal is empty but snapshot reports realized PnL (the canonical "0 trading days, -70.66 USDT" bug now visible).</li>
+          <li><strong>Tier-B #6 <code>hyro_quan_bridge.json</code> regression guard</strong> in <code>tools/hyro_quan_bridge.py</code> &mdash; writer refuses to overwrite an existing bridge with FEWER symbols than before unless <code>--allow-symbol-regression</code> is passed (root cause of the Apr 18 truncation-to-BTCUSDT incident). Hyrotrader page now shows red pill + truncation banner when symbol count &lt; 5, with the full 15-symbol regenerate command inline.</li>
+          <li><strong>EQUITY capped vs raw PnL caveat tooltip</strong> &mdash; surfaces the system_clean_metrics raw 363.32 vs capped 35.71 (10× gap) directly in the asset-class summary row.</li>
+        </ul>
+      </div>
+
+      <h3 style="color:#a78bfa;margin:14px 0 6px;font-size:1.05em">By domain — DONE today</h3>
+      <ul style="margin:0 0 12px 22px;line-height:1.6">
+        <li><strong style="color:#22c55e">/audit:</strong> Score / Trust / Audited WR / Tier tooltips (P1, ace637d7a96). HTML parser-validated; <code>audit_dashboard/template.html</code> +28 lines, additive only.</li>
+        <li><strong style="color:#22c55e">/audit (analysis):</strong> hyperfocus swarm + Kimi sec01-10 deep re-review surfaced cross-engine consensus on 8 P0 issues (hyrotrader trading_days=0, null pick prices, hyro_quan_bridge.json 16d stale + truncated to 1 symbol, total_pnl_pct=-99.99 vs sum_raw=+202.82 floor-clamp, 11/11 strategies in HIGH degradation alert).</li>
+        <li><strong style="color:#22c55e">findtorontoevents.ca/ events:</strong> Today/Tomorrow/This Week 0-events bug — fix on branch (d85e6fd6b6e), 22/22 inline JS validation pass, ready for PR open + FTP deploy.</li>
+        <li><strong style="color:#22c55e">/live-monitor/sports-betting.html:</strong> per-card age chip (green &lt;6h / amber 6-24h / red &gt;24h), banner threshold tightened 48h→24h, HTTP 503 on DB connection failure (covers sports_picks/bets/odds via shared <code>sports_db.php</code> helper). Branch (40f98fe0) ready.</li>
+        <li><strong style="color:#22c55e">/audit (algorithm):</strong> R:R [1.5, 2.0] hard gate shipped in shadow mode (149fbacd), 7/7 new tests green; default-OFF via <code>RR_HARD_GATE_ENABLED</code> env. Wire site: <code>alpha_engine/smart_picks_engine.py:842-855</code> in production curated-picks loop.</li>
+      </ul>
+
+      <h3 style="color:#fbbf24;margin:14px 0 6px;font-size:1.05em">By domain — PARTLY DONE (needs follow-up)</h3>
+      <ul style="margin:0 0 12px 22px;line-height:1.6">
+        <li><strong style="color:#fbbf24">/audit:</strong> hf_stats vs asset_class_health PF contradiction disclosure footnote — analysis complete (CRYPTO PF 1.25 full-history vs 0.89 recent, COMMODITY PF 1.78 vs 1.09); template edit pending.</li>
+        <li><strong style="color:#fbbf24">/audit/hyrotrader:</strong> needs <code>trading_days_logged</code> populated from journal, atomic-write fix for <code>hyro_quan_bridge.json</code>, prop-firm 5%/8% drawdown bands. All in Tier-B implementation queue.</li>
+        <li><strong style="color:#fbbf24">/audit (R:R):</strong> CRITICAL CONFLICT — Kimi C1 demands R:R [1.5, 2.0] floor (PF 5.81), but <code>audit_trail/quality_gates.py:2492-2511</code> 2026-04-01 "DATA CORRECTED" comment claims R:R is INVERTED. Re-audit via <code>tools/mutation_analysis.py</code> required before merging the R:R hard gate PR.</li>
+        <li><strong style="color:#fbbf24">/audit (active picks):</strong> 60/60 active picks have null <code>take_profit</code> per dashboard_data.json — hard blocker for the R:R hard gate (would zero-out picks). Pipeline-side fix needed.</li>
+        <li><strong style="color:#fbbf24">/live-monitor/sports-betting:</strong> root cause of 9-day staleness was expired <code>THE_ODDS_API_KEY</code> (operational, not code) — needs GitHub-secret rotation. AGCO compliance block (19+ gate, ConnexOntario helpline, self-exclusion) escalated from P1 to P0 by plan-review round-1.</li>
+      </ul>
+
+      <h3 style="color:#06b6d4;margin:14px 0 6px;font-size:1.05em">By domain — PLANNED (next push, P0 first)</h3>
+      <ul style="margin:0 0 12px 22px;line-height:1.6">
+        <li><strong style="color:#ef4444">P0 /audit (this week):</strong> tiered <code>n</code>-guard (<code>n&lt;10</code>=insufficient_data; 10≤n&lt;100=candidate; n≥100=stable), capped vs raw EQUITY PnL footnote (363.32 raw vs 35.71 capped @ 10% cap = 10× outlier-driven gap), KC=F concentration cap (147% of COMMODITY PnL).</li>
+        <li><strong style="color:#ef4444">P0 /audit/hyrotrader (this week):</strong> populate <code>trading_days_logged</code> from journal; fix <code>hyro_quan_bridge.json</code> atomic-write race (truncated to BTCUSDT only since 2026-04-18); populate entry/SL/TP on Hyrotrader picks.</li>
+        <li><strong style="color:#ef4444">P0 sports (regulatory):</strong> Ontario AGCO compliance block — 19+ age gate, ConnexOntario 1-866-531-2600 (24/7), self-exclusion link, reality-check messaging at 30-min intervals.</li>
+        <li><strong style="color:#fbbf24">P1 events:</strong> calendar export (.ics + Google Calendar URL); chip active-state stability (supplement Tailwind class with <code>data-active="true"</code> attr); Phase-1 gear-settings modal in shadow-mode UI (vanilla shim, localStorage-only) wired to existing 3 unwired gear buttons (<code>index.html:994, :1021, :1029</code>).</li>
+        <li><strong style="color:#06b6d4">P2 (next sprint):</strong> add <code>source</code> field to events pipeline (upstream scraper); Top-5 Toronto sources (Ticketmaster, Toronto Open Data, Bandsintown, BlogTO RSS, sports leagues); multi-testing correction (Bonferroni / BH-FDR); PCA orthogonalization for portfolio dedup; kill-switch primitives (2% daily / 5-consec / vol-95th-pct); fractional Kelly with confidence scaling; WCAG 2.2 SC 2.4.11/4.1.3/2.5.8.</li>
+      </ul>
+
+      <h3 style="color:#94a3b8;margin:14px 0 6px;font-size:1.05em">Lessons learned (ops)</h3>
+      <ul style="margin:0 0 12px 22px;line-height:1.6;font-size:0.94em">
+        <li><strong>Bash and PowerShell don't share Windows User env vars.</strong> Always source <code>tmp/super_swarm/.envkeys</code> (built from <code>[Environment]::GetEnvironmentVariable($k,'User')</code>) before swarm runs — without it 7/11 engines fail invisibly with <code>transport_status="ok"</code> + 0 KB raw.</li>
+        <li><strong>Drop nous + inception + openrouter</strong> from default fleet — 0 KB across all 3 surface swarms despite valid keys. Top-5 reliable fleet: claude (deepest, ~3 min), deepseek + cerebras (sub-30s, clean JSON), opencode + kilo.</li>
+        <li><strong>"60 models" labels can be fiction.</strong> Hermes's "20 Mercury + 20 Grok + 20 Claude models" was actually 60 calls to the same <code>tencent/hy3-preview:free</code>. Real cross-model consensus needs distinct architectures, not relabeled temperature variation.</li>
+        <li><strong>cerebras + ollama_cloud can't read external file paths in prompts</strong> — inline plan content for them. Round 1 had 2 file-read failures; round 2 with inlined content recovered both engines.</li>
+      </ul>
+    </div>
+
     <!-- Update: May 2, 2026 ~08:50 UTC — Hedge-fund-quality multi-AI cycle: 8 docs PRs merged, walkforward by_class card render-bug fixed, per-asset edge map, FOOLPROOF Bible designated -->
     <div class="update-entry" style="--dot-color: #22c55e;" data-tags="performance,asset-class,audit,hedge-fund,multi-ai,kimi,gemini,deepseek,cursor,copilot,grok,playwright,walkforward,by-class,high-conviction,smart-picks,verified-alpha,foolproof,bible,wire-up-rule,pr-merge,improvement,fix,documentation" data-category="trading" data-types="feature,fix,improvement,documentation">
       <div class="update-date">May 2, 2026 &mdash; 08:50 UTC &mdash; <strong style="color:#22c55e;">Hedge-fund-quality multi-AI cycle</strong>: 8 docs PRs merged, per-asset edge map verified live, walkforward render-bug fixed (#670), FOOLPROOF Bible designated</div>

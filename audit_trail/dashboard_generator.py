@@ -5124,9 +5124,24 @@ def compute_asset_class_health(ac_breakdown: dict) -> dict:
     """Min-N aware health labels per asset class for dashboard UI.
 
     Uses resolved win/loss counts from ``ac_breakdown`` (same basis as WR/PF).
+
+    Tiered n-guard (Tier-A #3, 2026-05-04 — per
+    reports/audit_unified_implementation_queue_2026_05_04.md):
+      n < 10                    -> insufficient_data (suppress all stats)
+      10 <= n < min_candidate_n -> thin_sample
+      min_candidate_n <= n < min_stable_n -> candidate (eligible to display
+                                              metrics, NOT eligible for
+                                              "stable"/deploy badge)
+      n >= min_stable_n         -> stable/watch/stressed by metrics
+
+    The min_stable_n threshold was raised 50 -> 100 to match CLAUDE.md
+    Tier-2 charter floor (n>=100). Previously ETF (n=87) and similar
+    borderline classes could be labeled "stable" without meeting the
+    charter floor; now they fall into "candidate" until n grows.
     """
-    min_stable_n = 50
     min_display_n = 10
+    min_candidate_n = 50
+    min_stable_n = 100  # CLAUDE.md charter T2 floor
     out: dict[str, dict] = {}
     for ac_raw, b in (ac_breakdown or {}).items():
         ac = str(ac_raw).upper()
@@ -5142,8 +5157,14 @@ def compute_asset_class_health(ac_breakdown: dict) -> dict:
             pf = None
         if n < min_display_n:
             status = "insufficient_data"
-        elif n < min_stable_n:
+        elif n < min_candidate_n:
             status = "thin_sample"
+        elif n < min_stable_n:
+            # Has enough trades to compute reasonably stable metrics but
+            # below the charter T2 deploy floor (n>=100). Surface as
+            # "candidate" so the dashboard knows not to render the stable
+            # badge or downstream sizing logic.
+            status = "candidate"
         elif wr < 38.0 or pnl < -80.0 or (pf is not None and pf < 0.82):
             status = "stressed"
         elif wr >= 45.0 and (pf is None or pf >= 1.0) and pnl >= 0:
@@ -5156,6 +5177,8 @@ def compute_asset_class_health(ac_breakdown: dict) -> dict:
             "win_rate": wr,
             "total_pnl_pct": round(pnl, 2),
             "profit_factor": pf,
+            "min_display_n": min_display_n,
+            "min_candidate_n": min_candidate_n,
             "min_stable_n": min_stable_n,
         }
     return out

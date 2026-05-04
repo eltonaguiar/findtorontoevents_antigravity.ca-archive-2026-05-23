@@ -682,29 +682,28 @@ function calcEntryScore(pick, _conflictSymbols) {
   if (entry && tp && sl) {
     const rr = Math.abs(tp - entry) / (Math.abs(entry - sl) || 1);
     pick._rr = rr;
-    // v92: Commission-aware R:R scoring.
-    // At 0.40% round-trip cost (IBKR crypto), R:R < 1.0 is a guaranteed loser.
-    // R:R 1.0–1.2 barely breaks even — score 0 to discourage chasing.
-    // R:R 1.2–1.5 acceptable — proportional score.
-    // R:R ≥ 1.5 good — full scale up to 100 at R:R = 2.5.
+    // Option D (2026-05-04): Diagnostic-only R:R logger.
+    // Perplexity Comet verified: R:R >= 1.5 filter UNDERPERFORMS baseline across ALL asset classes.
+    // Remove score penalties — just log what WOULD have been gated for 14-day analysis.
+    // Keep _rrGate labels for UI transparency.
     if (rr < 1.0) {
-      rrScore = 0;
-      rrGateWarning = `R:R ${rr.toFixed(2)} < 1.0 — negative expected value after commission`;
+      rrScore = 50; // neutral — was 0 (reject). Remove penalty per Option D.
+      rrGateWarning = `R:R ${rr.toFixed(2)} < 1.0 — WOULD REJECT (diagnostic only, not filtering)`;
       pick._rrGate = 'reject';
+      console.log(`[RR-DIAGNOSTIC] WOULD REJECT: rr=${rr.toFixed(2)}, symbol=${pick.symbol}, system=${pick.source_system}`);
     } else if (rr < 1.2) {
-      // Linear scale: R:R 1.0 → score 15, R:R 1.2 → score 18.
-      // Formula: 15 + (rr - 1.0) / 0.2 * 3  ≡  rr * 15 for rr ∈ [1.0, 1.2]
-      rrScore = Math.round(15 + (rr - 1.0) / 0.2 * 3);  // 15–18 — near-zero edge
-      rrGateWarning = `R:R ${rr.toFixed(2)} < 1.2 — marginal edge after 0.40% commission`;
+      rrScore = 50; // neutral — was 15-18. Remove marginal penalty per Option D.
+      rrGateWarning = `R:R ${rr.toFixed(2)} < 1.2 — WOULD MARGINAL (diagnostic only)`;
       pick._rrGate = 'marginal';
+      console.log(`[RR-DIAGNOSTIC] WOULD MARGINAL: rr=${rr.toFixed(2)}, symbol=${pick.symbol}, system=${pick.source_system}`);
     } else if (rr < 1.5) {
-      // Linear scale: R:R 1.2 → score 20, R:R 1.5 → score 50.
-      // Formula: 20 + (rr - 1.2) / 0.3 * 30
-      rrScore = Math.round(20 + (rr - 1.2) / 0.3 * 30); // 20–50 — acceptable
+      rrScore = 50; // neutral — was 20-50. Remove acceptable bonus per Option D.
       pick._rrGate = 'acceptable';
+      console.log(`[RR-DIAGNOSTIC] ACCEPTABLE: rr=${rr.toFixed(2)}, symbol=${pick.symbol}, system=${pick.source_system}`);
     } else {
-      rrScore = Math.min(100, Math.round(50 + (rr - 1.5) / 1.0 * 50)); // 50–100 at R:R 2.5
+      rrScore = 50; // neutral — was 50-100. Remove good bonus per Option D.
       pick._rrGate = 'good';
+      console.log(`[RR-DIAGNOSTIC] GOOD: rr=${rr.toFixed(2)}, symbol=${pick.symbol}, system=${pick.source_system}`);
     }
   }
   if (rrGateWarning) pick._rrGateWarning = rrGateWarning;

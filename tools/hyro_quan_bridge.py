@@ -321,6 +321,15 @@ def main() -> int:
     ap.add_argument("--days", type=int, default=45, help="Lookback days for 1h candles")
     ap.add_argument("--output", type=str, default=str(DEFAULT_OUT))
     ap.add_argument("--save", action="store_true", help="Write hyro_quan_bridge.json")
+    ap.add_argument(
+        "--allow-symbol-regression",
+        action="store_true",
+        help=(
+            "Allow overwriting an existing bridge with fewer symbols than "
+            "before. Default: refuse (prevents the 'bridge truncated to 1 "
+            "symbol' incident from 2026-04-18)."
+        ),
+    )
     ap.add_argument("-v", "--verbose", action="store_true")
     args = ap.parse_args()
 
@@ -416,6 +425,29 @@ def main() -> int:
     if args.save:
         out_path = Path(args.output)
         out_path.parent.mkdir(parents=True, exist_ok=True)
+        # Symbol-regression guard (Tier-B #6, 2026-05-04 — per
+        # reports/audit_unified_implementation_queue_2026_05_04.md).
+        # Refuse to overwrite an existing bridge with FEWER symbols than
+        # before unless --allow-symbol-regression is passed. This is the
+        # root cause of the 'bridge truncated to BTCUSDT only since Apr 18'
+        # incident: a partial run (e.g. `--symbols BTCUSDT`) silently
+        # replaced a full 15-symbol bridge.
+        new_symbol_count = len(payload.get("symbols", {}))
+        if out_path.exists() and not getattr(args, "allow_symbol_regression", False):
+            try:
+                with open(out_path, "r", encoding="utf-8") as _f:
+                    prev = json.load(_f)
+                prev_count = len(prev.get("symbols", {}))
+            except Exception:
+                prev_count = 0
+            if prev_count > 0 and new_symbol_count < prev_count:
+                print(
+                    f"REFUSED to overwrite {out_path}: would shrink symbols "
+                    f"{prev_count} -> {new_symbol_count}. Pass "
+                    f"--allow-symbol-regression to force.",
+                    file=sys.stderr,
+                )
+                return 2
         # Atomic write: serialize fully to a temp file then rename. Prevents
         # committing a truncated JSON if the CI job is cancelled mid-write
         # (root cause of prior corrupt hyro_quan_bridge.json incidents).
@@ -429,7 +461,7 @@ def main() -> int:
             except Exception:
                 pass
         tmp_path.replace(out_path)
-        print(f"Wrote {out_path}")
+        print(f"Wrote {out_path} ({new_symbol_count} symbols)")
 
     if args.verbose:
         print(json.dumps(payload, indent=2)[:6000])
