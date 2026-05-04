@@ -9237,6 +9237,8 @@ function computeScore(p) {
   if (_confNorm >= 0.90) { adjustedTotal -= 20; breakdown.conf_overconfident = -20; }
   // Sweet spot bonus: conf 0.75-0.79 = 87.4% WR (best bucket)
   else if (_confNorm >= 0.75 && _confNorm < 0.80) { adjustedTotal += 18; breakdown.conf_sweet_spot = 18; }
+  // Verified edge: conf [0.80,0.85) = 62.5% WR, PF 5.83 (n=120) — Perplexity Comet verified 2026-05-04
+  else if (_confNorm >= 0.80 && _confNorm < 0.85) { adjustedTotal += 12; breakdown.conf_080_085 = 12; }
   // LONG + overconfident combo: 19.5% WR — toxic
   if (isLongDir && _confNorm >= 0.90) { adjustedTotal -= 25; breakdown.long_highconf_combo = -25; }
   // LONG + dead zone combo: conf 0.60-0.69 = 31.3% WR on LONGs
