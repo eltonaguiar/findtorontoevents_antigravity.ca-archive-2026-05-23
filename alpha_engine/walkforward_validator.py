@@ -193,14 +193,17 @@ def walk_forward_by_class(
     """Run walk_forward_validate() per asset_class on the payload's closed
     trades. Skips classes with fewer than min_trades clean (non-FLAT) trades.
 
-    Per-class window sizing (2026-05-04): when class_config is None (default),
-    DEFAULT_CLASS_WF_CONFIG provides per-class min_trades/train/test/step that
-    produce stable Sharpe estimates on each class's typical n. The legacy
-    flat parameters (min_trades=30/20/10/5) remain as fallback for any class
-    not in the config — preserves backwards compatibility for callers that
-    pass an explicit class_config={} to disable per-class sizing.
+    Per-class window sizing (2026-05-04): pass
+    `class_config=DEFAULT_CLASS_WF_CONFIG` to use class-aware window sizes
+    (CRYPTO 500/200/100/50, FOREX/COMMODITY 200/100/50/25, etc.) which produce
+    stable Sharpe estimates on each class's typical n. With class_config=None
+    (default) the legacy flat params apply uniformly — preserves backward
+    compatibility for tests and callers that pass small synthetic fixtures.
+
+    Production caller in this module (line ~450) explicitly opts in via
+    DEFAULT_CLASS_WF_CONFIG below.
     """
-    cfg = DEFAULT_CLASS_WF_CONFIG if class_config is None else class_config
+    cfg = class_config if class_config is not None else {}
     closed = payload.get("picks", {}).get("recent_closed", []) if isinstance(payload, dict) else []
     by_class: dict[str, list[dict]] = defaultdict(list)
     for p in closed:
@@ -492,9 +495,12 @@ def run_validation(min_trades: int = 10) -> dict:
         "failing_count": sum(1 for r in results if r["verdict"] == "FAILING"),
         "strategies": results,
         # Per-asset-class walk-forward summary (MAJOR GOAL #1: institutional
-        # performance per asset class on /audit). May be empty for classes
-        # with fewer than 30 clean trades.
-        "by_class": walk_forward_by_class(payload),
+        # performance per asset class on /audit). Opt in to class-aware fold
+        # sizing (CRYPTO 500/200/100/50 etc.) so OOS Sharpe is statistically
+        # meaningful — see DEFAULT_CLASS_WF_CONFIG comment.
+        "by_class": walk_forward_by_class(
+            payload, class_config=DEFAULT_CLASS_WF_CONFIG,
+        ),
     }
 
     # Save
