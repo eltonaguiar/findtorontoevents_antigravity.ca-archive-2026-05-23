@@ -79,6 +79,29 @@ def test_max_hold_hours_per_asset_class() -> None:
     assert universal_pick_resolver._max_hold_hours_for({"asset_class": "BOND"}) == 120
     assert universal_pick_resolver._max_hold_hours_for({"asset_class": "COMMODITY"}) == 96
     assert universal_pick_resolver._max_hold_hours_for({"asset_class": "ETF"}) == 96
-    # Unknown / empty asset_class falls back to the legacy 48h default
-    assert universal_pick_resolver._max_hold_hours_for({"asset_class": "WEIRD"}) == 48
-    assert universal_pick_resolver._max_hold_hours_for({}) == universal_pick_resolver.MAX_HOLD_HOURS
+    # 2026-05-04 (post-fix at f696316aced): unknown asset_class now routes
+    # through normalize_asset_class which defaults to "equity" → 96h. The
+    # prior 48h legacy fallback only fired because normalize was being
+    # called with the wrong arg type and silently failing. Behaviour
+    # improvement, not regression. CI on main was failing prior to this
+    # update because the fix landed in main without updating this assertion.
+    assert universal_pick_resolver._max_hold_hours_for({"asset_class": "WEIRD"}) == 96
+    # Empty pick: normalize_asset_class still defaults to "equity" (96h).
+    assert universal_pick_resolver._max_hold_hours_for({}) == 96
+
+
+def test_max_hold_hours_normalizes_aliases() -> None:
+    """2026-05-04 regression: PR #745 passed a string to normalize_asset_class,
+    which expects a dict; AttributeError was silently swallowed. PR f696316aced
+    fixed the resolver but didn't add aliased-input tests. This pins the fix.
+    """
+    # Lowercase canonical name should resolve via normalize_asset_class.
+    assert universal_pick_resolver._max_hold_hours_for({"asset_class": "forex"}) == 120
+    assert universal_pick_resolver._max_hold_hours_for({"asset_class": "bond"}) == 120
+    # Symbol-driven detection: =X suffix → forex, =F → futures (96h).
+    assert universal_pick_resolver._max_hold_hours_for({"symbol": "EURUSD=X"}) == 120
+    assert universal_pick_resolver._max_hold_hours_for({"symbol": "CL=F"}) == 96
+    # 6-char forex pair detected without explicit asset_class.
+    assert universal_pick_resolver._max_hold_hours_for({"symbol": "EURUSD"}) == 120
+    # Stablecoin → crypto (48h).
+    assert universal_pick_resolver._max_hold_hours_for({"symbol": "BTCUSDT"}) == 48

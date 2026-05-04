@@ -7,6 +7,23 @@ tools:
   - Grep
   - Glob
 model: sonnet
+trigger_keywords:
+  - forex
+  - FOREX
+  - "EUR/USD"
+  - "USD/JPY"
+  - "GBP/USD"
+  - JPY-cross
+  - JPY
+  - currency pair
+  - pip
+  - carry trade
+  - G10
+  - MyFXBook
+  - DBV
+  - forex_rsi2_mean_reversion
+  - forex_carry_momentum
+  - cta_fx_multifactor
 ---
 
 You are a FOREX markets specialist.

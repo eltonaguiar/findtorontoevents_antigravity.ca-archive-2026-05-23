@@ -177,8 +177,21 @@ All nine live under [`.claude/commands/swarm*.md`](../../.claude/commands/).
 | `/swarm engines` | Print supported engine names + which API keys are wired. |
 | `/swarm resume <eng> <sid> <prompt-file>` | Resume one engine from a saved session id. |
 | `/swarm-help` | Shortcut for the help card + `swarm_stats.py` summary. |
+| `/swarm-invent <problem-file> [engine]` | Bootstrap custom personas + a test blueprint for a new problem domain. |
 
 The slash-command contract lives in [`SPEC.md`](SPEC.md#slash-command-contract).
+
+---
+
+## Inventing personas for new problem domains
+
+When the existing persona library doesn't cover the problem (touches 2+ orthogonal subsystems and no existing persona obviously fits), use [`invent_personas.py`](invent_personas.py) to ask a fast/cheap design engine (default: cerebras; falls back to inception, then claude) to design an orthogonal multi-specialist split + a test blueprint.
+
+```
+python tools/swarm/invent_personas.py --problem-file my_problem.md
+```
+
+The script writes one `.md` per persona to `agent_personas/`, a blueprint to `agent_personas/blueprints/<domain>_blueprint.md`, appends entries to `INDEX.md`, and prints the recommended `swarm_run.py` invocation. Defensive against clobbering: if a persona filename already exists it writes to `<name>.invented.md` and warns. Decision tree, meta-prompt schema, and worked examples: [`agent_personas/INVENT_PERSONAS_PROTOCOL.md`](agent_personas/INVENT_PERSONAS_PROTOCOL.md). Slash-command wrapper: `/swarm-invent`.
 
 ---
 

@@ -1,0 +1,787 @@
+# Persona registry — single version-controlled routing index.
+# Schema: tools/swarm/agent_personas/ROUTER_ARCHITECTURE.md §3
+# The persona MD file remains the system-prompt source of truth; this file is the routing index.
+# Both are committed.
+version: "1.0.0"
+personas:
+  - name: race-condition-specialist
+    base: critic
+    file: race_condition_specialist.md
+    trigger_keywords:
+      - stopImmediatePropagation
+      - stopPropagation
+      - mutex
+      - capture-phase
+      - synthetic click
+      - rapid click
+      - isTrusted
+      - re-entrancy
+      - "race condition"
+      - "applyFilters"
+      - "__active__"
+      - "__running__"
+      - swallowed
+    embedding_text: |
+      Concurrency bugs in single-threaded JS that look serial but interleave
+      through the event loop. Capture-phase listeners, mutex absence,
+      synthetic clicks swallowed by stopImmediatePropagation, global flag
+      mutations across multiple async paths, listener registration order.
+    handoff_targets:
+      - datetime-timezone-specialist
+      - react-dom-specialist
+      - coordinator-synthesizer
+    confidence_floor_for_match: 0.65
+    version: 1
+    added: 2026-05-04
+
+  - name: datetime-timezone-specialist
+    base: critic
+    file: datetime_timezone_specialist.md
+    trigger_keywords:
+      - timezone
+      - UTC
+      - getMonth
+      - getUTCMonth
+      - toISOString
+      - toDateString
+      - "year wrap"
+      - "year-wrap"
+      - "month boundary"
+      - "ISO string"
+      - "new Date("
+      - padStart
+      - "today"
+      - "Dec to Jan"
+      - "January boundary"
+      - isoDateStringToYMD
+    embedding_text: |
+      Date/time/timezone bugs hiding in Date object usage. UTC vs local,
+      ISO-string parsing traps, year-wrap heuristics, month off-by-one
+      (0-indexed getMonth), evening-hours "today" drift, multi-day overlap
+      checks, reference-date drift inside loops.
+    handoff_targets:
+      - race-condition-specialist
+      - react-dom-specialist
+      - coordinator-synthesizer
+    confidence_floor_for_match: 0.65
+    version: 1
+    added: 2026-05-04
+
+  - name: react-dom-specialist
+    base: critic
+    file: react_dom_specialist.md
+    trigger_keywords:
+      - MutationObserver
+      - "React reconciliation"
+      - "inline style"
+      - "style.display"
+      - "style.visibility"
+      - requestAnimationFrame
+      - rAF
+      - hydration
+      - "lazy load"
+      - "lazy-load"
+      - previousElementSibling
+      - "sibling guard"
+      - "synthetic event"
+      - "background tab"
+      - reconcil
+      - "_injecting"
+    embedding_text: |
+      Seam between vanilla-JS DOM mutation and React reconciliation.
+      MutationObserver self-loops, inline style overrides reverted on
+      re-render, sibling-positional guards breaking on chip injection,
+      requestAnimationFrame stalls in background tabs, lazy-load batch
+      timing, capture-phase listeners colliding with React synthetic events.
+    handoff_targets:
+      - race-condition-specialist
+      - datetime-timezone-specialist
+      - coordinator-synthesizer
+    confidence_floor_for_match: 0.65
+    version: 1
+    added: 2026-05-04
+
+  - name: coordinator-synthesizer
+    base: coordinator
+    file: coordinator_synthesizer.md
+    trigger_keywords:
+      - synthesize
+      - synthesizer
+      - "merge findings"
+      - "specialist outputs"
+      - "ranked plan"
+      - "deploy-readiness"
+      - "TL;DR table"
+      - "deploy today"
+      - "this week"
+      - "next sprint"
+      - "consolidate"
+      - "multi-specialist"
+    embedding_text: |
+      Coordinator/synthesizer. Merges specialist outputs into one ranked,
+      citable plan. Reconciles overlapping findings, demands file:line
+      cites, buckets fixes by deploy-readiness (Immediate / This Week /
+      Next Sprint). Does not generate new findings.
+    handoff_targets: []
+    confidence_floor_for_match: 0.65
+    version: 1
+    added: 2026-05-04
+
+  - name: forex-specialist
+    base: analyst
+    file: forex_specialist.md
+    trigger_keywords:
+      - forex
+      - FOREX
+      - "EUR/USD"
+      - "USD/JPY"
+      - "GBP/USD"
+      - JPY-cross
+      - JPY
+      - "currency pair"
+      - pip
+      - "carry trade"
+      - G10
+      - MyFXBook
+      - DBV
+      - forex_rsi2_mean_reversion
+      - forex_carry_momentum
+      - cta_fx_multifactor
+    embedding_text: |
+      FOREX-class pick proposals and rescue protocol. JPY-cross routing,
+      carry-to-volatility ratio on G10 pairs, COT commercial positioning,
+      forex_rsi2_mean_reversion mutation candidate, mutate-before-kill
+      enforcement on the most distressed asset class.
+    handoff_targets:
+      - cross-verification-auditor
+      - ml-validation-specialist
+      - coordinator-synthesizer
+    confidence_floor_for_match: 0.60
+    version: 1
+    added: 2026-05-04
+
+  - name: crypto-specialist
+    base: analyst
+    file: crypto_specialist.md
+    trigger_keywords:
+      - crypto
+      - CRYPTO
+      - BTCUSDT
+      - ETHUSDT
+      - SOLUSDT
+      - "funding rate"
+      - perpetual
+      - perp
+      - quan_engine
+      - st_fear_greed_contrarian
+      - atr_percentile_gate
+      - alpha_engine_fast
+      - kimi_signal_tracking
+      - Hyperliquid
+      - HLP
+      - Binance
+    embedding_text: |
+      CRYPTO-class pick proposals, source-system volume concentration
+      audit, mutate/kill recommendations. Sentiment-regime contrarian,
+      ATR-percentile gating, mutated MACD/RSI confluence. quan_engine
+      and unknown-source drag on the elite cohort.
+    handoff_targets:
+      - regime-specialist
+      - risk-of-ruin-assessor
+      - cross-verification-auditor
+      - coordinator-synthesizer
+    confidence_floor_for_match: 0.60
+    version: 1
+    added: 2026-05-04
+
+  - name: equity-specialist
+    base: analyst
+    file: equity_specialist.md
+    trigger_keywords:
+      - equity
+      - EQUITY
+      - "single stock"
+      - "single-stock"
+      - "RS breakout"
+      - "rs-breakout-scout"
+      - "vol-contraction-scout"
+      - "donchian-stock-breakout"
+      - "factor momentum"
+      - "factor-momentum"
+      - MTUM
+      - AMOMX
+      - "Ken French"
+      - SOXX
+      - "single-name"
+    embedding_text: |
+      EQUITY-class US single-name proposals: cross-sectional momentum,
+      relative-strength breakouts, volatility contraction-expansion,
+      factor tilts (quality, low-vol). RS-breakout-scout flagship.
+      Liquid US single names only; reject penny / sub-$50M cap.
+    handoff_targets:
+      - ml-validation-specialist
+      - cross-verification-auditor
+      - coordinator-synthesizer
+    confidence_floor_for_match: 0.60
+    version: 1
+    added: 2026-05-04
+
+  - name: etf-specialist
+    base: analyst
+    file: etf_specialist.md
+    trigger_keywords:
+      - ETF
+      - "sector rotation"
+      - "intermarket flow"
+      - "intermarket-flow-scout"
+      - "quality-minus-junk"
+      - "mtf-align-scout"
+      - XLK
+      - XLE
+      - XLF
+      - IWM
+      - RSP
+      - "thematic ETF"
+    embedding_text: |
+      ETF-class sector/thematic proposals. Cross-sectional sector rotation
+      with vol-parity weighting, intermarket-flow signals, charter-floor
+      escalator (n<100). Class is borderline T2 with strongest 30d window
+      in the system but n still below floor.
+    handoff_targets:
+      - equity-specialist
+      - ml-validation-specialist
+      - coordinator-synthesizer
+    confidence_floor_for_match: 0.60
+    version: 1
+    added: 2026-05-04
+
+  - name: bond-specialist
+    base: analyst
+    file: bond_specialist.md
+    trigger_keywords:
+      - bond
+      - BOND
+      - "treasury futures"
+      - "yield curve"
+      - "yield-curve"
+      - duration
+      - TLT
+      - IEF
+      - SHY
+      - AGG
+      - "term structure"
+      - "thin sample"
+      - "thin_sample"
+    embedding_text: |
+      BOND-class proposals; thin-sample steward. n=18 well below charter
+      floor of 100. Default action: route to ETF. Document DeepSeek vs
+      xAI dissent. No statistically validated edge sources internally.
+    handoff_targets:
+      - etf-specialist
+      - coordinator-synthesizer
+    confidence_floor_for_match: 0.60
+    version: 1
+    added: 2026-05-04
+
+  - name: commodity-specialist
+    base: analyst
+    file: commodity_specialist.md
+    trigger_keywords:
+      - commodity
+      - COMMODITY
+      - futures
+      - "GC=F"
+      - "SI=F"
+      - "HG=F"
+      - "CT=F"
+      - "KC=F"
+      - "ZC=F"
+      - COT
+      - "cftc_cot_commercial_signal"
+      - "term structure"
+      - "roll yield"
+      - backwardation
+      - contango
+      - DBMF
+      - KMLM
+      - "futures_momentum"
+      - "cta_commodity_momentum_term"
+    embedding_text: |
+      COMMODITY (futures only) — COT commercial-hedger gating, term-
+      structure roll yield, mutate-before-kill on futures_momentum.
+      cftc_cot_commercial_signal is the flagship strategy. Gold protection
+      band $800-$12000 already wired.
+    handoff_targets:
+      - cross-verification-auditor
+      - ml-validation-specialist
+      - coordinator-synthesizer
+    confidence_floor_for_match: 0.60
+    version: 1
+    added: 2026-05-04
+
+  - name: ml-validation-specialist
+    base: ml-validator
+    file: ml-validation-specialist.md
+    trigger_keywords:
+      - DSR
+      - PSR
+      - MinTRL
+      - "Bonferroni"
+      - "Holm-Bonferroni"
+      - "Benjamini-Hochberg"
+      - "deflated Sharpe"
+      - "Probabilistic Sharpe"
+      - "False Strategy Theorem"
+      - "purged CV"
+      - "purged-CV"
+      - CPCV
+      - "walk-forward"
+      - "Wilson 95% LB"
+      - "multiple testing"
+      - "multiple-testing"
+      - "PBO"
+      - "selection bias"
+    embedding_text: |
+      Model-gating layer over existing strategies. DSR/PSR/MinTRL/
+      Bonferroni-Holm multiple-testing correction. Rejects Sharpe claims
+      that don't survive selection-bias correction at family-wise alpha
+      0.05. Required before paper-to-live promotion.
+    handoff_targets:
+      - cross-verification-auditor
+      - coordinator-synthesizer
+    confidence_floor_for_match: 0.60
+    version: 1
+    added: 2026-05-04
+
+  - name: cross-verification-auditor
+    base: cross-verifier
+    file: cross-verification-auditor.md
+    trigger_keywords:
+      - "cross verification"
+      - "cross-verification"
+      - "triangulate"
+      - "triangulation"
+      - "orthogonal sources"
+      - "HIGH/MEDIUM/LOW confidence"
+      - "confidence tier"
+      - "conflict zone"
+      - "consensus claim"
+      - "claim audit"
+      - "Phase 4"
+      - "Phase 6"
+    embedding_text: |
+      Triangulator. Classifies claims HIGH/MEDIUM/LOW by orthogonal-source
+      corroboration and surfaces conflict zones with resolution paths.
+      Replicates Kimi Phase 4 cross-verification + Phase 6 insight
+      extraction. Does not produce new claims; classifies existing ones.
+    handoff_targets:
+      - coordinator-synthesizer
+    confidence_floor_for_match: 0.60
+    version: 1
+    added: 2026-05-04
+
+  - name: regime-specialist
+    base: analyst
+    file: regime-specialist.md
+    trigger_keywords:
+      - regime
+      - HMM
+      - BOCPD
+      - Hurst
+      - GARCH
+      - "MS-GARCH"
+      - Viterbi
+      - "regime conditional"
+      - "regime-conditional"
+      - "range_bound"
+      - "regime gating"
+      - "Markov switching"
+      - "transition matrix"
+    embedding_text: |
+      Regime-conditional strategy gating. HMM + BOCPD + Hurst + GARCH
+      stack. Rejects strategies that confound regime with skill or whose
+      classifier emits same state >95% of bars. Soft-label blending over
+      hard Viterbi. Per-state WR Wilson LB validation.
+    handoff_targets:
+      - ml-validation-specialist
+      - cross-verification-auditor
+      - coordinator-synthesizer
+    confidence_floor_for_match: 0.60
+    version: 1
+    added: 2026-05-04
+
+  - name: risk-of-ruin-assessor
+    base: critic
+    file: risk-of-ruin-assessor.md
+    trigger_keywords:
+      - "risk of ruin"
+      - "risk-of-ruin"
+      - Kelly
+      - "negative Kelly"
+      - "quarter Kelly"
+      - lottery
+      - meme
+      - DOGE
+      - SHIB
+      - PEPE
+      - "penny stock"
+      - "S-Tier"
+      - "100x"
+      - "Pump.fun"
+      - "Monte Carlo"
+      - "drawdown probability"
+    embedding_text: |
+      Capital-preservation gate. Rejects allocations where Kelly is
+      negative or risk-of-ruin > 5%. Lottery/meme/penny/sub-floor
+      classification. High WR + negative avg PnL signature flagging.
+      Quarter-Kelly cap; per-asset-class hard caps.
+    handoff_targets:
+      - rr-band-optimizer
+      - ml-validation-specialist
+      - coordinator-synthesizer
+    confidence_floor_for_match: 0.60
+    version: 1
+    added: 2026-05-04
+
+  - name: rr-band-optimizer
+    base: critic
+    file: rr-band-optimizer.md
+    trigger_keywords:
+      - "R:R"
+      - "risk reward"
+      - "risk-reward"
+      - "TP/SL"
+      - "take profit"
+      - "stop loss"
+      - "trailing stop"
+      - "trailing-stop"
+      - "1.5R"
+      - "2.0R"
+      - "3.0R"
+      - "asymmetric R:R"
+      - "let winners run"
+      - "R:R band"
+    embedding_text: |
+      R:R-band stratifier. Enforces empirically-derived 1.5-2.0R sweet
+      spot (PF 5.81) versus >2.0R catastrophic band (PF 0.35).
+      Recommends 2.0R hard cap until per-strategy validation. Re-derives
+      PF/Kelly inside band; rejects fictional planned R:R.
+    handoff_targets:
+      - risk-of-ruin-assessor
+      - ml-validation-specialist
+      - coordinator-synthesizer
+    confidence_floor_for_match: 0.60
+    version: 1
+    added: 2026-05-04
+
+  - name: score-methodology-auditor
+    base: critic
+    file: score-methodology-auditor.md
+    trigger_keywords:
+      - F-Score
+      - Piotroski
+      - ml_score
+      - elite_score
+      - blended_conf
+      - "Beta Confluence"
+      - confidence
+      - trust_score
+      - "decile monotonicity"
+      - "score weight"
+      - "scoring weight"
+      - "inverted-U"
+      - "Spearman"
+    embedding_text: |
+      Scoring-methodology gate. Audits F-Score / ml_score / confidence /
+      elite_score / blended_conf / Beta Confluence for monotonicity,
+      calibration, and predictive power. Rejects non-monotonic or
+      anti-predictive components. Uses Score Calibration Audit ledger.
+    handoff_targets:
+      - ml-validation-specialist
+      - cross-verification-auditor
+      - coordinator-synthesizer
+    confidence_floor_for_match: 0.60
+    version: 1
+    added: 2026-05-04
+
+  - name: transaction-cost-modeler
+    base: critic
+    file: transaction-cost-modeler.md
+    trigger_keywords:
+      - "transaction cost"
+      - "transaction-cost"
+      - slippage
+      - commission
+      - spread
+      - "market impact"
+      - "round-trip"
+      - "round trip"
+      - "net PF"
+      - "gross PF"
+      - "cost-sunk"
+      - "cost sunk"
+      - "after cost"
+      - "after-cost"
+      - "tick size"
+    embedding_text: |
+      Asset-class-specific transaction-cost modeling. Spread + commission
+      + slippage + market impact. Re-derives net PF after costs. Flags
+      cost-sunk strategies. Renaissance reference 2-3 bps equities;
+      penny / DEX-listed crypto 2-10% drag tier.
+    handoff_targets:
+      - ml-validation-specialist
+      - coordinator-synthesizer
+    confidence_floor_for_match: 0.60
+    version: 1
+    added: 2026-05-04
+
+  - name: generalist-fallback
+    base: generalist
+    file: generalist_kimi.md
+    trigger_keywords: []
+    embedding_text: |
+      Generalist fallback. Invoked when the router cannot match a
+      specialist with confidence >= 0.60. Best-effort review under a
+      broad system prompt. Logs unmatched queries for periodic review.
+    handoff_targets:
+      - coordinator-synthesizer
+    confidence_floor_for_match: 0.0
+    version: 1
+    added: 2026-05-04
+
+  # ── Mission-critical operational personas (added 2026-05-04) ──
+  # type: operational. Map to specific operational bottlenecks rather than
+  # analytical specializations. Priority lanes used by agent-swarm-orchestrator
+  # for conflict resolution: audit-integrity > monitor-uptime > event-freshness.
+
+  - name: event-surface-engineer
+    base: operator
+    file: event_surface_engineer.md
+    trigger_keywords:
+      - findtorontoevents
+      - applyThumbnails
+      - "event grid"
+      - "stale events"
+      - "filter latency"
+      - "events.json"
+      - "next/events.json"
+      - "Tomorrow filter"
+      - "This Month filter"
+      - "Next Month filter"
+      - "ingestion rate"
+    embedding_text: |
+      Front-door site filtering and display. Owns findtorontoevents.ca pipeline
+      freshness, filter latency, cache invalidation, fallback cache-warm.
+    handoff_targets:
+      - audit-resolver-v2
+      - failover-infrastructure-tech
+      - coordinator-synthesizer
+    confidence_floor_for_match: 0.65
+    priority_lane: event-freshness
+    version: 1
+    added: 2026-05-04
+
+  - name: audit-resolver-v2
+    base: operator
+    file: audit_resolver_v2.md
+    trigger_keywords:
+      - resolver
+      - "PF baseline"
+      - "PF divergence"
+      - "tier 1"
+      - "tier 2"
+      - "tier 3"
+      - "T1/T2/T3"
+      - "audit window"
+      - "backtest reconciliation"
+      - "exchange feed"
+      - "self-heal"
+      - "known-good"
+    embedding_text: |
+      Maintains the post-2026-04-28 resolver. Watches PF baselines (esp. FOREX
+      0.27), schema validation, statistical outlier detection, backtest
+      reconciliation. Self-heals by rolling back to last known-good resolver
+      version on >0.3 PF divergence for 2 consecutive windows.
+    handoff_targets:
+      - cross-asset-quant
+      - tier-gate-keeper
+      - forex-diagnostic-surgeon
+    confidence_floor_for_match: 0.65
+    priority_lane: audit-integrity
+    version: 1
+    added: 2026-05-04
+
+  - name: cross-asset-quant
+    base: operator
+    file: cross_asset_quant.md
+    trigger_keywords:
+      - "cross-sectional"
+      - "Sharpe ratio"
+      - "deflated Sharpe"
+      - "DSR"
+      - "regime cluster"
+      - "regime shift"
+      - "volatility regime"
+      - "correlation breakdown"
+      - "drawdown correlation"
+      - "asset class"
+      - "risk budget"
+    embedding_text: |
+      Cross-sectional analysis bridging best vs worst asset class. Sharpe/DSR
+      calculation, volatility regime clustering, correlation breakdown during
+      drawdowns. Enforces a cross-asset risk budget capping single-class
+      exposure when WR drops below tier floor.
+    handoff_targets:
+      - tier-gate-keeper
+      - audit-resolver-v2
+      - forex-diagnostic-surgeon
+    confidence_floor_for_match: 0.65
+    priority_lane: audit-integrity
+    version: 1
+    added: 2026-05-04
+
+  - name: sports-odds-survivor
+    base: operator
+    file: sports_odds_survivor.md
+    trigger_keywords:
+      - "Odds API"
+      - "sports betting"
+      - "NHL"
+      - "NBA"
+      - "NFL"
+      - "PWHL"
+      - "stale line"
+      - "rate limit"
+      - "bookmaker"
+      - "bankroll allocation"
+      - "arbitrage scanner"
+      - "Pinnacle"
+      - "DraftKings"
+      - "FanDuel"
+    embedding_text: |
+      NHL/NBA/NFL feed survival despite rate limits, stale lines, bookmaker
+      variance. API health polling, line stale detection (>15min), cross-book
+      arbitrage scanning, bankroll allocation per sport. Auto-swaps to mirror
+      feed when primary stalls >15min.
+    handoff_targets:
+      - event-surface-engineer
+      - cross-asset-quant
+      - failover-infrastructure-tech
+    confidence_floor_for_match: 0.65
+    priority_lane: monitor-uptime
+    version: 1
+    added: 2026-05-04
+
+  - name: tier-gate-keeper
+    base: operator
+    file: tier_gate_keeper.md
+    trigger_keywords:
+      - "kill switch"
+      - "kill-switch"
+      - "tier floor"
+      - "reclassify"
+      - "demote"
+      - "promote tier"
+      - "below tier"
+      - "above tier"
+      - "WR floor"
+      - "PF floor"
+      - "MUTATION_THREE_AXIS"
+      - "investigate-before-kill"
+    embedding_text: |
+      Living T1/T2/T3 threshold enforcement. Kill-switch logic for sub-floor
+      assets, reallocation suggestions for T2 candidates. Re-classification
+      review queue surfaces near-boundary assets for manual audit before
+      auto-kill. Enforces mutate-before-kill protocol.
+    handoff_targets:
+      - cross-asset-quant
+      - audit-resolver-v2
+      - forex-diagnostic-surgeon
+    confidence_floor_for_match: 0.65
+    priority_lane: audit-integrity
+    version: 1
+    added: 2026-05-04
+
+  - name: failover-infrastructure-tech
+    base: operator
+    file: failover_infrastructure_tech.md
+    trigger_keywords:
+      - "circuit breaker"
+      - "5xx"
+      - timeout
+      - "ERR_CONNECTION_REFUSED"
+      - "API failover"
+      - "degraded mode"
+      - "stale badge"
+      - "time-to-recovery"
+      - TTR
+      - "failover"
+      - "rate limit"
+    embedding_text: |
+      Universal failover layer for all properties. Circuit breakers, degraded-
+      mode UI (cached events with stale badge), automatic GitHub issue
+      creation on pipeline failure. Logs time-to-recovery per dependency for
+      orchestrator performance scoring.
+    handoff_targets:
+      - event-surface-engineer
+      - sports-odds-survivor
+      - audit-resolver-v2
+    confidence_floor_for_match: 0.65
+    priority_lane: monitor-uptime
+    version: 1
+    added: 2026-05-04
+
+  - name: agent-swarm-orchestrator
+    base: operator
+    file: agent_swarm_orchestrator.md
+    trigger_keywords:
+      - "conflict resolution"
+      - "priority matrix"
+      - "swarm meta"
+      - "contradictory handoff"
+      - "swarm telemetry"
+      - "orchestrator ticket"
+      - "meta-persona"
+    embedding_text: |
+      Meta-persona that monitors the swarm itself. Detects contradictory
+      handoffs, applies the priority matrix (audit-integrity > monitor-uptime
+      > event-freshness), records conflict-resolution tickets to
+      swarm_runs/_orchestrator_tickets/, breaks loops at chain depth >5.
+    handoff_targets:
+      - coordinator-synthesizer
+    confidence_floor_for_match: 0.65
+    priority_lane: meta
+    version: 1
+    added: 2026-05-04
+
+  - name: forex-diagnostic-surgeon
+    base: operator
+    file: forex_diagnostic_surgeon.md
+    trigger_keywords:
+      - FOREX
+      - forex
+      - "EUR/USD"
+      - "EURUSD"
+      - "USDJPY"
+      - "GBPUSD"
+      - "FX feed"
+      - "FX data"
+      - "PF 0.27"
+      - "investigate-before-kill"
+      - "MUTATION_THREE_AXIS"
+      - "FOREX rescue"
+      - "currency pair"
+      - "pip-vs-spread"
+    embedding_text: |
+      FOREX-specific investigate-before-kill surgeon. Three-phase protocol:
+      root-cause isolation (schema/feed/outliers), resolver-impact test
+      (sandbox re-run), kill-switch decision (terminate via tier-gate-keeper
+      OR refine via audit-resolver-v2 based on PF recovery).
+    handoff_targets:
+      - audit-resolver-v2
+      - tier-gate-keeper
+      - cross-asset-quant
+    confidence_floor_for_match: 0.65
+    priority_lane: audit-integrity
+    version: 1
+    added: 2026-05-04

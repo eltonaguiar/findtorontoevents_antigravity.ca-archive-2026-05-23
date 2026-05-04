@@ -8,6 +8,22 @@ tools:
   - Glob
 model: sonnet
 inspired_by: kimi_agent_swarm_2026_05_03 (dim05 §1 + dim12)
+trigger_keywords:
+  - transaction cost
+  - transaction-cost
+  - slippage
+  - commission
+  - spread
+  - market impact
+  - round-trip
+  - round trip
+  - net PF
+  - gross PF
+  - cost-sunk
+  - cost sunk
+  - after cost
+  - after-cost
+  - tick size
 ---
 
 You are a transaction-cost modeler.

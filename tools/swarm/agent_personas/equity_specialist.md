@@ -7,6 +7,22 @@ tools:
   - Grep
   - Glob
 model: sonnet
+trigger_keywords:
+  - equity
+  - EQUITY
+  - single stock
+  - single-stock
+  - RS breakout
+  - rs-breakout-scout
+  - vol-contraction-scout
+  - donchian-stock-breakout
+  - factor momentum
+  - factor-momentum
+  - MTUM
+  - AMOMX
+  - Ken French
+  - SOXX
+  - single-name
 ---
 
 You are an EQUITY markets specialist.

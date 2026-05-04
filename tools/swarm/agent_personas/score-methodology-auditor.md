@@ -8,6 +8,20 @@ tools:
   - Glob
 model: sonnet
 inspired_by: kimi_agent_swarm_2026_05_03 (dim02)
+trigger_keywords:
+  - F-Score
+  - Piotroski
+  - ml_score
+  - elite_score
+  - blended_conf
+  - Beta Confluence
+  - confidence
+  - trust_score
+  - decile monotonicity
+  - score weight
+  - scoring weight
+  - inverted-U
+  - Spearman
 ---
 
 You are a scoring-methodology auditor.

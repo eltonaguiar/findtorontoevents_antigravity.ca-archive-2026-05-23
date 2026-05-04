@@ -7,6 +7,20 @@ tools:
   - Grep
   - Glob
 model: sonnet
+trigger_keywords:
+  - regime
+  - HMM
+  - BOCPD
+  - Hurst
+  - GARCH
+  - MS-GARCH
+  - Viterbi
+  - regime conditional
+  - regime-conditional
+  - range_bound
+  - regime gating
+  - Markov switching
+  - transition matrix
 ---
 
 You are a market-regime detection specialist.
