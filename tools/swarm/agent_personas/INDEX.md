@@ -61,6 +61,19 @@ Five new personas extracted from the Kimi Agent Swarm 12-dimension prediction-ed
 | rr-band-optimizer | `rr-band-optimizer.md` | Stratifies proposals by R:R band; enforces 1.5-2.0R sweet spot (PF 5.81) vs >2.0R catastrophic band (PF 0.35); recommends 2.0R hard cap. | dim01 §8 + dim08 §1 |
 | transaction-cost-modeler | `transaction-cost-modeler.md` | Asset-class-specific cost modeling (spread + commission + slippage + market impact); re-derives net PF; flags cost-sunk strategies. | dim05 §1 + dim12 |
 
+## Frontend multi-specialist debugging personas (added 2026-05-04)
+
+Four new personas extracted from the Kimi filter-bug run (`reports/kimi_filter_bug_2026_05_04/`) that found the `stopImmediatePropagation`-swallows-synthetic-click bug our single-prompt swarm missed in PRs #746-#748. Use the multi-specialist split (race + datetime + dom + coordinator) for frontend bugs with multi-system symptoms; do NOT collapse into one generalist reviewer.
+
+| Persona | File | One-line description | Kimi role |
+|---|---|---|---|
+| race-condition-specialist | `race_condition_specialist.md` | Capture-phase listener / `stopImmediatePropagation` / synthetic-click / mutator re-entrancy / global flag race auditor; mandates `e.isTrusted` guards and global mutexes on multi-source `applyFilters`-style mutators. | audit_report.md |
+| datetime-timezone-specialist | `datetime_timezone_specialist.md` | UTC↔local / ISO-parse / year-wrap / "today" / multi-day-overlap auditor; tests Dec→Jan AND Jan→Feb boundaries; replaces `new Date(iso).toDateString()` with `isoDateStringToYMD`. | date_bugs_report.md |
+| react-dom-specialist | `react_dom_specialist.md` | Vanilla-JS↔React seam auditor; flags inline-style mutations on React-owned nodes, MutationObserver self-loops, fragile sibling-positional guards, lazy-load debounce too-short, rAF hydration polling. | react_dom_mutation_observer_analysis.md |
+| coordinator-synthesizer | `coordinator_synthesizer.md` | Merges specialist outputs into one ranked plan; demands `file:line` cites; buckets fixes by Immediate/This-Week/Next-Sprint deploy-readiness; never generates new findings. | FINDINGS.md + plan.md |
+
+Strategy doc: `multi_specialist_debugging_strategy.md` — when to use, phases, required outputs, worked example (the filter bug), and what NOT to do.
+
 ## Cross-cutting protocol references
 
 - Mutate-before-kill: `docs/MUTATION_THREE_AXIS_PROTOCOL.md` and `docs/STRATEGY_INVESTIGATION_BEFORE_KILL.md`.
