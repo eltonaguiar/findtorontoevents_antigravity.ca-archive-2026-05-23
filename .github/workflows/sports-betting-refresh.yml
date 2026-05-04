@@ -267,6 +267,23 @@ jobs:
         echo "=== NBA/NHL Fallback Odds (ESPN) ==="
         python3 live-monitor/nhl_nba_odds_fallback.py --inject-api --min-ev 2.5 || echo "Fallback skipped or inject endpoint not available"
 
+    - name: Multi-source odds fallback (Odds-API.io + DK + ESPN)
+      continue-on-error: true
+      env:
+        ODDS_API_IO_KEY:  ${{ secrets.ODDS_API_IO_KEY }}
+        ODDS_API_IO_KEY2: ${{ secrets.ODDS_API_IO_KEY2 }}
+      run: |
+        # Universal Tier-2 fallback. Round-robins ODDS_API_IO_KEY (DraftKings,FanDuel)
+        # and ODDS_API_IO_KEY2 (BetMGM,Caesars) to bypass the free-tier 2-bookmaker
+        # cap and give the analyzer 4 independent NA-book columns. Falls through
+        # to ESPN scoreboard + DraftKings unofficial v5 when keys absent.
+        # Skips silently if neither secret is set.
+        echo "=== Multi-source Odds Fallback ==="
+        python3 live-monitor/multi_source_odds_fallback.py \
+          --inject-api \
+          --sports nba,wnba,nhl,nfl,mlb,ncaab,ncaaf,mls,epl,ufc \
+          || echo "Multi-source fallback skipped"
+
     # --- Optional extra data-source scrapers ----------------------------------
     # All steps below are additive, gated on workflow_dispatch input OR the
     # 03:00 UTC cron slot only (to avoid hammering free APIs 5x/day). Each is
@@ -559,6 +576,39 @@ jobs:
         except: print('Parse error')
         " || echo "Credits: $RESULT"
 
+    - name: Pipeline freshness summary
+      if: always()
+      continue-on-error: true
+      run: |
+        TODAY=$(curl -s --max-time 15 "https://findtorontoevents.ca/live-monitor/api/sports_picks.php?action=today" || echo '{}')
+        ODDS_PROBE=$(curl -s --max-time 15 "https://findtorontoevents.ca/live-monitor/api/sports_odds.php?action=fetch&key=livetrader2026&budget_safe=1" || echo '{}')
+        echo "$TODAY" > /tmp/today.json
+        echo "$ODDS_PROBE" > /tmp/odds_probe.json
+        python3 - <<'PY' >> "$GITHUB_STEP_SUMMARY"
+        import json, datetime, os
+        today = json.load(open('/tmp/today.json')) if os.path.getsize('/tmp/today.json') else {}
+        probe = json.load(open('/tmp/odds_probe.json')) if os.path.getsize('/tmp/odds_probe.json') else {}
+        last = today.get('last_updated') or today.get('generated_at') or ''
+        n_picks = today.get('value_bet_count', 0) or 0
+        odds_err = (probe.get('error') or '').lower() if not probe.get('ok', False) else ''
+        odds_unauth = 'unauth' in odds_err or '401' in odds_err
+        age_d = None
+        if last:
+            try:
+                d = datetime.datetime.strptime(last[:10], '%Y-%m-%d')
+                age_d = (datetime.datetime.utcnow() - d).days
+            except Exception: pass
+        print("## Sports pipeline health")
+        print(f"- last_updated: `{last}`  (age={age_d}d)")
+        print(f"- value_bet_count today: **{n_picks}**")
+        print(f"- Odds API probe: `ok={probe.get('ok', False)} error={probe.get('error','')}`")
+        if odds_unauth:
+            print("")
+            print("> ::error:: **THE_ODDS_API_KEY unauthorized.** No upstream odds → no value bets → no daily picks. Owner must rotate the key in `live-monitor/api/db_config.php` on the 50webs FTP server.")
+        if age_d is not None and age_d >= 2:
+            print("")
+            print(f"> ::warning:: Picks have been stale for {age_d} days.")
+        PY
   custom-sports-update:
     runs-on: ${{ vars.ACTIONS_RUNNER_LABEL || 'ubuntu-latest' }}
     timeout-minutes: 5
