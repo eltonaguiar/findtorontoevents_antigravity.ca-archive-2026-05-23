@@ -90,12 +90,19 @@
               var events = Array.isArray(parsed) ? parsed
                           : (parsed && Array.isArray(parsed.events) ? parsed.events : null);
               if (!events) throw new Error("Unexpected shape from " + src);
-               // Filter out past-dated events still tagged UPCOMING
-               var _today = new Date().toISOString().slice(0, 10);
-               events = events.filter(function(e) {
-                 var _ed = e.date || e.start_date || e.startDate || "";
-                 return !_ed || _ed >= _today;
-               });
+               // 2026-05-04 hotfix (filter_bug_investigation_2026_05_03.md):
+               // PREVIOUSLY this dropped events whose start_date < today. That
+               // created an asymmetry — React's EventFeed renders the FULL
+               // unfiltered set, but __RAW_EVENTS__ was a subset, so cards
+               // for past-dated events (2025-05-23 zombies, multi-day past-
+               // start ongoing events like "& Juliet") had eventData=null at
+               // applyFilters() time. The past-filter at ~3562 then fell back
+               // to __parseCardDisplayedDate__, which can't tell "MAY 23"
+               // (2025) apart from "MAY 23" (2026) and assumes current year,
+               // letting zombies survive the gate. Including past events
+               // makes title-lookup succeed; the past-filter then sees
+               // eventData.end_date < today and hides them correctly. Multi-
+               // day ongoing events (start past, end >=today) also surface.
                window.__RAW_EVENTS__ = events;
               console.log("✅ [events-cache] Loaded " + events.length + " events from " + src);
               return txt;
