@@ -4237,7 +4237,14 @@
           if (_n.querySelector && _n.querySelector('.__nm_date_override')) continue;
           var _t = (_n.textContent || '').trim();
           if (!_t) continue;
-          if (/^([A-Z]{3})\s*\n?\s*(\d{1,2})\b/i.test(_t) && _t.length <= 30) {
+          // 2026-05-04 hardening (PR #751 swarm review consensus 4/5):
+          // tightened to a strict date-only regex. The previous gate
+          // (regex + length<=30) could false-positive on prose like
+          // "MAY 8 is the best day…". The new regex anchors on
+          // month-abbrev + day-number + optional (day-of-week / year /
+          // ", year") + end-of-string. Length<=30 retained as a
+          // defensive secondary cap.
+          if (/^[A-Z]{3}\s*\n?\s*\d{1,2}(\s+(?:[A-Z][a-z]+|\d{4}|,\s*\d{4}))?\s*$/i.test(_t) && _t.length <= 30) {
             if (!_n.hasAttribute('data-nm-orig-visibility')) {
               _n.setAttribute('data-nm-orig-visibility', _n.style.visibility || '');
             }
