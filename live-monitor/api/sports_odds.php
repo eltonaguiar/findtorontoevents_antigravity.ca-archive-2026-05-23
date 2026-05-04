@@ -9,9 +9,23 @@ require_once dirname(__FILE__) . '/odds_api_fetch.php';
 $action = isset($_GET['action']) ? $_GET['action'] : 'get';
 
 function sports_odds_key_ok($k) {
+    // Resolve admin key. 50webs shared hosting cannot set custom PHP env vars
+    // (getenv returns false), so we accept three sources, in order:
+    //   1. getenv('ADMIN_API_KEY')   — works in CI / self-hosted runners
+    //   2. db_config.php $ADMIN_API_KEY var if present
+    //   3. hardcoded constant below — matches the value baked into every
+    //      scraper (live-monitor/*_odds_scraper.py, multi_source_odds_fallback.py
+    //      and the sports-betting-refresh.yml workflow).
     $expected = getenv('ADMIN_API_KEY');
     if ($expected === false || $expected === '') {
-        return false; // Key not configured — deny all admin access
+        // db_config.php may define $ADMIN_API_KEY; pull it into local scope.
+        global $ADMIN_API_KEY;
+        if (isset($ADMIN_API_KEY) && $ADMIN_API_KEY !== '') {
+            $expected = $ADMIN_API_KEY;
+        }
+    }
+    if ($expected === false || $expected === '') {
+        $expected = 'livetrader2026'; // hardcoded fallback for 50webs shared host
     }
     return ($k === $expected);
 }
