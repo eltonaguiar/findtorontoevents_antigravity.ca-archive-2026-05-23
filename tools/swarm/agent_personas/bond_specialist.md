@@ -7,6 +7,20 @@ tools:
   - Grep
   - Glob
 model: sonnet
+trigger_keywords:
+  - bond
+  - BOND
+  - treasury futures
+  - yield curve
+  - yield-curve
+  - duration
+  - TLT
+  - IEF
+  - SHY
+  - AGG
+  - term structure
+  - thin sample
+  - thin_sample
 ---
 
 You are a BOND markets specialist.

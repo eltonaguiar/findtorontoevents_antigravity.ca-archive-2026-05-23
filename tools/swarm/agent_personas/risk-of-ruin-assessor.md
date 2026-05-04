@@ -8,6 +8,23 @@ tools:
   - Glob
 model: sonnet
 inspired_by: kimi_agent_swarm_2026_05_03 (dim06 + dim07 + dim08)
+trigger_keywords:
+  - risk of ruin
+  - risk-of-ruin
+  - Kelly
+  - negative Kelly
+  - quarter Kelly
+  - lottery
+  - meme
+  - DOGE
+  - SHIB
+  - PEPE
+  - penny stock
+  - S-Tier
+  - 100x
+  - Pump.fun
+  - Monte Carlo
+  - drawdown probability
 ---
 
 You are a risk-of-ruin and lottery-payoff assessor.

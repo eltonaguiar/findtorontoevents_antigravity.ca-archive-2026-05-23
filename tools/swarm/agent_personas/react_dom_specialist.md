@@ -8,6 +8,23 @@ tools:
   - Glob
 model: sonnet
 inspired_by: kimi_filter_bug_2026_05_04 (react_dom_mutation_observer_analysis.md)
+trigger_keywords:
+  - MutationObserver
+  - React reconciliation
+  - inline style
+  - style.display
+  - style.visibility
+  - requestAnimationFrame
+  - rAF
+  - hydration
+  - lazy load
+  - lazy-load
+  - previousElementSibling
+  - sibling guard
+  - synthetic event
+  - background tab
+  - reconcil
+  - _injecting
 ---
 
 You are a React DOM-integration specialist.

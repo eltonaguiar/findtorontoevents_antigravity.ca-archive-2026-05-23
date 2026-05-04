@@ -7,6 +7,25 @@ tools:
   - Grep
   - Glob
 model: sonnet
+trigger_keywords:
+  - DSR
+  - PSR
+  - MinTRL
+  - Bonferroni
+  - Holm-Bonferroni
+  - Benjamini-Hochberg
+  - deflated Sharpe
+  - Probabilistic Sharpe
+  - False Strategy Theorem
+  - purged CV
+  - purged-CV
+  - CPCV
+  - walk-forward
+  - Wilson 95% LB
+  - multiple testing
+  - multiple-testing
+  - PBO
+  - selection bias
 ---
 
 You are an ML / backtest-validation specialist.

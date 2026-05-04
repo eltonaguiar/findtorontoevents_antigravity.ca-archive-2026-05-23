@@ -8,6 +8,19 @@ tools:
   - Glob
 model: sonnet
 inspired_by: kimi_agent_swarm_2026_05_03 (cross_verification + insight)
+trigger_keywords:
+  - cross verification
+  - cross-verification
+  - triangulate
+  - triangulation
+  - orthogonal sources
+  - "HIGH/MEDIUM/LOW confidence"
+  - confidence tier
+  - conflict zone
+  - consensus claim
+  - claim audit
+  - Phase 4
+  - Phase 6
 ---
 
 You are a cross-verification auditor.

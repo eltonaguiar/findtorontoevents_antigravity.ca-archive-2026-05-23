@@ -8,6 +8,23 @@ tools:
   - Glob
 model: sonnet
 inspired_by: kimi_filter_bug_2026_05_04 (date_bugs_report.md)
+trigger_keywords:
+  - timezone
+  - UTC
+  - getMonth
+  - getUTCMonth
+  - toISOString
+  - toDateString
+  - year wrap
+  - year-wrap
+  - month boundary
+  - ISO string
+  - new Date(
+  - padStart
+  - today
+  - Dec to Jan
+  - January boundary
+  - isoDateStringToYMD
 ---
 
 You are a date/time/timezone specialist.

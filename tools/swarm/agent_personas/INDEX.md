@@ -74,6 +74,25 @@ Four new personas extracted from the Kimi filter-bug run (`reports/kimi_filter_b
 
 Strategy doc: `multi_specialist_debugging_strategy.md` — when to use, phases, required outputs, worked example (the filter bug), and what NOT to do.
 
+## Mission-critical operational personas (2026-05-04)
+
+Eight new `type: operational` personas materialized from the user spec + Mercury enhancements (`feat/mission-critical-personas-2026-05-04`). These differ from analytical specialists: they own a live operational surface (front-door site, resolver, sports monitor, failover layer, swarm itself) and emit structured-JSON handoff blocks per `ROUTER_ARCHITECTURE.md` §2. Do NOT collapse them into existing specialists — they cover seams between domains. NOTE: `_registry.yaml` updates for these are owned by the parallel Phase-1 router subagent and will be reconciled after that lands.
+
+| Persona | File | One-line description | Priority lane |
+|---|---|---|---|
+| event-surface-engineer | `event_surface_engineer.md` | Owns findtorontoevents.ca filtering / display / cache-warm fallback; front-door custodian for events.json freshness. | event-freshness |
+| audit-resolver-v2 | `audit_resolver_v2.md` | Maintains the 2026-04-28 resolver thresholds (CRYPTO 0.1bp / non-crypto 5bp); self-heal loop on PF divergence >0.3. | audit-integrity |
+| cross-asset-quant | `cross_asset_quant.md` | Cross-sectional analyst with cross-asset risk budget; gates Sharpe behind DSR for n<200. | audit-integrity |
+| sports-odds-survivor | `sports_odds_survivor.md` | Keeps NHL/NBA/NFL/UFC/OLG monitor alive on free APIs; auto-swaps to paid mirror when primary stalls >15min. | monitor-uptime |
+| tier-gate-keeper | `tier_gate_keeper.md` | Enforces T1/T2/T3 thresholds; mutate-before-kill gate; re-classification review queue for boundary cases. | audit-integrity |
+| failover-infrastructure-tech | `failover_infrastructure_tech.md` | Universal "what happens when X dies" layer; circuit breakers + degraded UI + TTR telemetry. | monitor-uptime |
+| agent-swarm-orchestrator | `agent_swarm_orchestrator.md` | Meta-persona: detects conflicting handoffs, enforces priority matrix (audit-integrity > monitor-uptime > event-freshness), writes conflict-resolution tickets. | audit-integrity |
+| forex-diagnostic-surgeon | `forex_diagnostic_surgeon.md` | Three-phase FOREX investigation (root-cause / resolver-impact / kill-decision) per investigate-before-kill + mutate-before-kill. | audit-integrity |
+
+Aspirational handoff targets that don't yet exist (tracked here for follow-up):
+- `data-validator-specialist` — referenced by `event-surface-engineer`; for now routes to `audit-resolver-v2` as nearest-neighbor.
+- `risk-quant-specialist` — referenced by `audit-resolver-v2`; for now routes to `cross-asset-quant`.
+
 ## Cross-cutting protocol references
 
 - Mutate-before-kill: `docs/MUTATION_THREE_AXIS_PROTOCOL.md` and `docs/STRATEGY_INVESTIGATION_BEFORE_KILL.md`.
