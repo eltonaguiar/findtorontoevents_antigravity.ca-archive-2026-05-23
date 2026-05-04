@@ -548,3 +548,240 @@ personas:
     confidence_floor_for_match: 0.0
     version: 1
     added: 2026-05-04
+
+  # ── Mission-critical operational personas (added 2026-05-04) ──
+  # type: operational. Map to specific operational bottlenecks rather than
+  # analytical specializations. Priority lanes used by agent-swarm-orchestrator
+  # for conflict resolution: audit-integrity > monitor-uptime > event-freshness.
+
+  - name: event-surface-engineer
+    base: operator
+    file: event_surface_engineer.md
+    trigger_keywords:
+      - findtorontoevents
+      - applyThumbnails
+      - "event grid"
+      - "stale events"
+      - "filter latency"
+      - "events.json"
+      - "next/events.json"
+      - "Tomorrow filter"
+      - "This Month filter"
+      - "Next Month filter"
+      - "ingestion rate"
+    embedding_text: |
+      Front-door site filtering and display. Owns findtorontoevents.ca pipeline
+      freshness, filter latency, cache invalidation, fallback cache-warm.
+    handoff_targets:
+      - audit-resolver-v2
+      - failover-infrastructure-tech
+      - coordinator-synthesizer
+    confidence_floor_for_match: 0.65
+    priority_lane: event-freshness
+    version: 1
+    added: 2026-05-04
+
+  - name: audit-resolver-v2
+    base: operator
+    file: audit_resolver_v2.md
+    trigger_keywords:
+      - resolver
+      - "PF baseline"
+      - "PF divergence"
+      - "tier 1"
+      - "tier 2"
+      - "tier 3"
+      - "T1/T2/T3"
+      - "audit window"
+      - "backtest reconciliation"
+      - "exchange feed"
+      - "self-heal"
+      - "known-good"
+    embedding_text: |
+      Maintains the post-2026-04-28 resolver. Watches PF baselines (esp. FOREX
+      0.27), schema validation, statistical outlier detection, backtest
+      reconciliation. Self-heals by rolling back to last known-good resolver
+      version on >0.3 PF divergence for 2 consecutive windows.
+    handoff_targets:
+      - cross-asset-quant
+      - tier-gate-keeper
+      - forex-diagnostic-surgeon
+    confidence_floor_for_match: 0.65
+    priority_lane: audit-integrity
+    version: 1
+    added: 2026-05-04
+
+  - name: cross-asset-quant
+    base: operator
+    file: cross_asset_quant.md
+    trigger_keywords:
+      - "cross-sectional"
+      - "Sharpe ratio"
+      - "deflated Sharpe"
+      - "DSR"
+      - "regime cluster"
+      - "regime shift"
+      - "volatility regime"
+      - "correlation breakdown"
+      - "drawdown correlation"
+      - "asset class"
+      - "risk budget"
+    embedding_text: |
+      Cross-sectional analysis bridging best vs worst asset class. Sharpe/DSR
+      calculation, volatility regime clustering, correlation breakdown during
+      drawdowns. Enforces a cross-asset risk budget capping single-class
+      exposure when WR drops below tier floor.
+    handoff_targets:
+      - tier-gate-keeper
+      - audit-resolver-v2
+      - forex-diagnostic-surgeon
+    confidence_floor_for_match: 0.65
+    priority_lane: audit-integrity
+    version: 1
+    added: 2026-05-04
+
+  - name: sports-odds-survivor
+    base: operator
+    file: sports_odds_survivor.md
+    trigger_keywords:
+      - "Odds API"
+      - "sports betting"
+      - "NHL"
+      - "NBA"
+      - "NFL"
+      - "PWHL"
+      - "stale line"
+      - "rate limit"
+      - "bookmaker"
+      - "bankroll allocation"
+      - "arbitrage scanner"
+      - "Pinnacle"
+      - "DraftKings"
+      - "FanDuel"
+    embedding_text: |
+      NHL/NBA/NFL feed survival despite rate limits, stale lines, bookmaker
+      variance. API health polling, line stale detection (>15min), cross-book
+      arbitrage scanning, bankroll allocation per sport. Auto-swaps to mirror
+      feed when primary stalls >15min.
+    handoff_targets:
+      - event-surface-engineer
+      - cross-asset-quant
+      - failover-infrastructure-tech
+    confidence_floor_for_match: 0.65
+    priority_lane: monitor-uptime
+    version: 1
+    added: 2026-05-04
+
+  - name: tier-gate-keeper
+    base: operator
+    file: tier_gate_keeper.md
+    trigger_keywords:
+      - "kill switch"
+      - "kill-switch"
+      - "tier floor"
+      - "reclassify"
+      - "demote"
+      - "promote tier"
+      - "below tier"
+      - "above tier"
+      - "WR floor"
+      - "PF floor"
+      - "MUTATION_THREE_AXIS"
+      - "investigate-before-kill"
+    embedding_text: |
+      Living T1/T2/T3 threshold enforcement. Kill-switch logic for sub-floor
+      assets, reallocation suggestions for T2 candidates. Re-classification
+      review queue surfaces near-boundary assets for manual audit before
+      auto-kill. Enforces mutate-before-kill protocol.
+    handoff_targets:
+      - cross-asset-quant
+      - audit-resolver-v2
+      - forex-diagnostic-surgeon
+    confidence_floor_for_match: 0.65
+    priority_lane: audit-integrity
+    version: 1
+    added: 2026-05-04
+
+  - name: failover-infrastructure-tech
+    base: operator
+    file: failover_infrastructure_tech.md
+    trigger_keywords:
+      - "circuit breaker"
+      - "5xx"
+      - timeout
+      - "ERR_CONNECTION_REFUSED"
+      - "API failover"
+      - "degraded mode"
+      - "stale badge"
+      - "time-to-recovery"
+      - TTR
+      - "failover"
+      - "rate limit"
+    embedding_text: |
+      Universal failover layer for all properties. Circuit breakers, degraded-
+      mode UI (cached events with stale badge), automatic GitHub issue
+      creation on pipeline failure. Logs time-to-recovery per dependency for
+      orchestrator performance scoring.
+    handoff_targets:
+      - event-surface-engineer
+      - sports-odds-survivor
+      - audit-resolver-v2
+    confidence_floor_for_match: 0.65
+    priority_lane: monitor-uptime
+    version: 1
+    added: 2026-05-04
+
+  - name: agent-swarm-orchestrator
+    base: operator
+    file: agent_swarm_orchestrator.md
+    trigger_keywords:
+      - "conflict resolution"
+      - "priority matrix"
+      - "swarm meta"
+      - "contradictory handoff"
+      - "swarm telemetry"
+      - "orchestrator ticket"
+      - "meta-persona"
+    embedding_text: |
+      Meta-persona that monitors the swarm itself. Detects contradictory
+      handoffs, applies the priority matrix (audit-integrity > monitor-uptime
+      > event-freshness), records conflict-resolution tickets to
+      swarm_runs/_orchestrator_tickets/, breaks loops at chain depth >5.
+    handoff_targets:
+      - coordinator-synthesizer
+    confidence_floor_for_match: 0.65
+    priority_lane: meta
+    version: 1
+    added: 2026-05-04
+
+  - name: forex-diagnostic-surgeon
+    base: operator
+    file: forex_diagnostic_surgeon.md
+    trigger_keywords:
+      - FOREX
+      - forex
+      - "EUR/USD"
+      - "EURUSD"
+      - "USDJPY"
+      - "GBPUSD"
+      - "FX feed"
+      - "FX data"
+      - "PF 0.27"
+      - "investigate-before-kill"
+      - "MUTATION_THREE_AXIS"
+      - "FOREX rescue"
+      - "currency pair"
+      - "pip-vs-spread"
+    embedding_text: |
+      FOREX-specific investigate-before-kill surgeon. Three-phase protocol:
+      root-cause isolation (schema/feed/outliers), resolver-impact test
+      (sandbox re-run), kill-switch decision (terminate via tier-gate-keeper
+      OR refine via audit-resolver-v2 based on PF recovery).
+    handoff_targets:
+      - audit-resolver-v2
+      - tier-gate-keeper
+      - cross-asset-quant
+    confidence_floor_for_match: 0.65
+    priority_lane: audit-integrity
+    version: 1
+    added: 2026-05-04
