@@ -1381,6 +1381,7 @@
 
 <script>
 var API_BASE = '/live-monitor/api/';
+var API_BASE_FALLBACK = 'https://torontoevent.net/live-monitor/api/';
 var currentSport = 'all';
 var bankrollChart = null;
 var clvTrendChart = null;
@@ -1510,11 +1511,50 @@ function fmtGameDate(gd, ct) {
 }
 function sportParam() { return currentSport !== 'all' ? '&sport=' + currentSport : ''; }
 
-function fetchJson(url, cb) {
+function _apiFallbackUrl(url) {
+    if (!url || url.indexOf(API_BASE) !== 0) return '';
+    return API_BASE_FALLBACK + url.substring(API_BASE.length);
+}
+
+function _shouldUseApiFallback(url, payload, statusCode) {
+    var fallbackUrl = _apiFallbackUrl(url);
+    if (!fallbackUrl || fallbackUrl === url) return false;
+    if (statusCode === 0 || statusCode >= 500) return true;
+    if (!payload || payload.ok !== false) return false;
+    var msg = payload.error ? ('' + payload.error).toLowerCase() : '';
+    return msg.indexOf('sports db connection failed') >= 0 ||
+        msg.indexOf('db connection failed') >= 0 ||
+        msg.indexOf('network error') >= 0 ||
+        msg.indexOf('parse error') >= 0;
+}
+
+function fetchJson(url, cb, opts) {
+    var _opts = opts || {};
+    var _isRetry = !!_opts.isFallbackRetry;
     var x = new XMLHttpRequest();
     x.open('GET', url);
-    x.onload = function() { try { cb(JSON.parse(x.responseText)); } catch(e) { cb({ok:false,error:'Parse error'}); } };
-    x.onerror = function() { cb({ok:false,error:'Network error'}); };
+    x.onload = function() {
+        var payload;
+        try {
+            payload = JSON.parse(x.responseText);
+        } catch(e) {
+            payload = {ok:false,error:'Parse error'};
+        }
+        if (!_isRetry && _shouldUseApiFallback(url, payload, x.status)) {
+            var fallbackUrl = _apiFallbackUrl(url);
+            return fetchJson(fallbackUrl, cb, {isFallbackRetry:true});
+        }
+        cb(payload);
+    };
+    x.onerror = function() {
+        if (!_isRetry) {
+            var fallbackUrl = _apiFallbackUrl(url);
+            if (fallbackUrl) {
+                return fetchJson(fallbackUrl, cb, {isFallbackRetry:true});
+            }
+        }
+        cb({ok:false,error:'Network error'});
+    };
     x.send();
 }
 
