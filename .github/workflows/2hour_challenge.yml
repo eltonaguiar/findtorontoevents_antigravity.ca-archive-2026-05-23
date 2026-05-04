@@ -3,6 +3,9 @@
 
 name: 2hour-challenge
 
+permissions:
+  contents: write
+
 on:
   workflow_dispatch:
   schedule:
@@ -13,12 +16,13 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@v6
         with:
-          fetch-depth: 0
+          fetch-depth: 1
+          token: ${{ secrets.GH_PAT || github.token }}
 
       - name: Setup Python
-        uses: actions/setup-python@v5
+        uses: actions/setup-python@v6
         with:
           python-version: '3.11'
 
@@ -39,12 +43,14 @@ jobs:
           python real_2hour_challenge.py
 
       - name: Commit results
+        env:
+          TOKEN_FOR_PUSH: ${{ secrets.GH_PAT || github.token }}
         run: |
           git config user.name "Hermes Agent"
           git config user.email "hermes@agent.com"
           git add audit_trail/data/2hour_challenge_results.json
-          git commit -m "Update 2-hour challenge results" || echo "No changes to commit"
-          git push
+          git commit -m "Update 2-hour challenge results [skip ci]" || echo "No changes to commit"
+          bash .github/scripts/safe_push.sh
 
       - name: Notify on completion
         if: always()
