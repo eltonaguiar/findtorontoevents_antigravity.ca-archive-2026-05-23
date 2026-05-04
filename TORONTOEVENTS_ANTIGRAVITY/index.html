@@ -2907,6 +2907,12 @@
   .event-card-hidden {
     display: none !important;
   }
+  /* 2026-05-04 P0 fix (swarm audit): React re-renders can clobber inline
+     style="display:none" on .group wrappers; use a class so React's
+     reconciler preserves it. */
+  .event-group-hidden {
+    display: none !important;
+  }
   /* Hide skeleton ghost cards once events have loaded */
   .events-loaded #events-grid .animate-pulse {
     display: none !important;
@@ -3421,10 +3427,21 @@
   
   // Apply all filters to event cards
   function applyFilters() {
+    // 2026-05-04 P0 fix (swarm audit): global re-entry mutex.
+    // 7+ async sources call applyFilters (mutation observer, chip clicks,
+    // setTimeout chains in _activate/_deactivate, lazy-load handler, this-
+    // month override re-run). Without a guard, overlapping passes corrupt
+    // shownCount/hiddenCount and the __thisMonthHideStreak__ accumulator.
+    // The setTimeout(applyFilters, 0) re-runs in tail logic (line ~3806)
+    // are macrotask-deferred so they fire after this call's `finally`
+    // releases the mutex — safe.
+    if (window.__applyFiltersRunning__) return;
+    window.__applyFiltersRunning__ = true;
+    try {
     // Recompute today's boundary at call time (handles page left open past midnight)
     __todayStart = (function() { var d = new Date(); d.setHours(0,0,0,0); return d; })();
     console.log('[FILTERS] Applying filters - showMultiDay:', showMultiDayEvents, 'location:', userLocation, 'maxDistance:', maxDistance);
-    
+
     const cards = document.querySelectorAll('[class*="glass-panel"]:not(.animate-pulse), [class*="event-card"], [class*="EventCard"]');
     let hiddenCount = 0;
     let shownCount = 0;
@@ -3737,16 +3754,18 @@
       // Apply visibility
       if (shouldShow) {
         card.classList.remove('event-card-hidden');
-            // Also show the parent grid wrapper to prevent ghost gaps
+            // Also show the parent grid wrapper to prevent ghost gaps.
+            // 2026-05-04 P0: use class instead of inline style — React's
+            // reconciler can wipe inline display:none on rerender.
             var gridItem = card.closest('.group');
-            if (gridItem) { gridItem.style.display = ''; }
+            if (gridItem) { gridItem.classList.remove('event-group-hidden'); }
             shownCount++;
             if (_isPurePeriodTM) purePeriodShownCount++;
       } else {
         card.classList.add('event-card-hidden');
-            // Also hide the parent grid wrapper to collapse ghost gaps
+            // Also hide the parent grid wrapper to collapse ghost gaps.
             var gridItem = card.closest('.group');
-            if (gridItem) { gridItem.style.display = 'none'; }
+            if (gridItem) { gridItem.classList.add('event-group-hidden'); }
             hiddenCount++;
       }
     });
@@ -3883,8 +3902,15 @@
     } catch (_e) {
       console.warn('[FILTERS] Counter sync error:', _e);
     }
+    } finally {
+      // 2026-05-04 P0 mutex release. Always runs — early returns inside
+      // the body land here, as do thrown exceptions. The setTimeout(0)
+      // self-reschedule at line ~3806 fires on the next macrotask, after
+      // this `finally` flips the flag back to false, so it proceeds.
+      window.__applyFiltersRunning__ = false;
+    }
   }
-  
+
   // Generate a stable colour from a string (for thumbnails)
   function stringToColor(str) {
     var hash = 0;
@@ -4383,6 +4409,12 @@
     if (window.__thisMonthOverrideWired__) return;
     window.__thisMonthOverrideWired__ = true;
     document.addEventListener('click', function (e) {
+      // 2026-05-04 P0 fix (swarm audit): only intercept REAL user clicks.
+      // _activateNextMonth and _setThisMonthChipState dispatch synthetic
+      // .click() calls; stopImmediatePropagation() below was swallowing
+      // those before React could see them, leaving filter state desynced
+      // (dual-active: our flag on, React chip still off).
+      if (!e.isTrusted) return;
       var btn = e.target && e.target.closest && e.target.closest('button');
       if (!btn) return;
       var label = (btn.textContent || '').trim();
