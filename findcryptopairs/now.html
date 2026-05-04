@@ -54,12 +54,12 @@
     </div>
 
     <div class="stats-bar">
-        <div class="stat-card"><div class="stat-label">Signals Now</div><div class="stat-value orange">2</div></div>
-        <div class="stat-card"><div class="stat-label">Total Tracked</div><div class="stat-value blue">39429</div></div>
+        <div class="stat-card"><div class="stat-label">Signals Now</div><div class="stat-value orange">0</div></div>
+        <div class="stat-card"><div class="stat-label">Total Tracked</div><div class="stat-value blue">39430</div></div>
         <div class="stat-card"><div class="stat-label">Win Rate (1.5:1)</div><div class="stat-value red">33.0%</div></div>
         <div class="stat-card"><div class="stat-label">Wins (1.5:1)</div><div class="stat-value green">1118</div></div>
         <div class="stat-card"><div class="stat-label">Losses</div><div class="stat-value red">2267</div></div>
-        <div class="stat-card"><div class="stat-label">Last Resolved</div><div class="stat-value blue">6</div></div>
+        <div class="stat-card"><div class="stat-label">Last Resolved</div><div class="stat-value blue">1</div></div>
     </div>
 
     <div class="tabs">
@@ -70,7 +70,7 @@
 
     <div class="tab-content active" id="tab-picks">
         <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;padding:8px 12px;background:#1a1a25;border-radius:8px;">
-            <span style="color:#ff6b35;font-weight:600;font-size:0.9rem;">Scanned: May 04, 2026 04:16 PM EST</span>
+            <span style="color:#ff6b35;font-weight:600;font-size:0.9rem;">Scanned: May 04, 2026 04:45 PM EST</span>
             <span id="staleness-badge" style="font-size:0.8rem;padding:3px 10px;border-radius:4px;font-weight:600;"></span>
         </div>
         <table>
@@ -78,27 +78,7 @@
                 <th>#</th><th>Symbol</th><th>Dir</th><th>Strategy</th><th>Entry</th>
                 <th>TP/SL (1.5:1)</th><th>TP/SL (2:1)</th><th>Confidence</th><th>Reason</th>
             </tr></thead>
-            <tbody><tr>
-            <td>1</td>
-            <td><span class="symbol">ZECUSDT</span></td>
-            <td><span class="badge badge-active">LONG</span></td>
-            <td>volume_spike_breakout</td>
-            <td>$421.2700</td>
-            <td><span style="color:#22c55e">+3.8%</span> / <span style="color:#ef4444">-2.5%</span></td>
-            <td><span style="color:#22c55e">+5.0%</span> / <span style="color:#ef4444">-2.5%</span></td>
-            <td><span class="badge badge-high">85%</span></td>
-            <td style="font-size:0.75rem;color:#aaa;max-width:300px">Volume spike 6.6x average. Price $421.2700 broke above $419.9900 (20-bar high).</td>
-        </tr><tr>
-            <td>2</td>
-            <td><span class="symbol">TONUSDT</span></td>
-            <td><span class="badge badge-active">LONG</span></td>
-            <td>volume_spike_breakout</td>
-            <td>$1.5280</td>
-            <td><span style="color:#22c55e">+3.8%</span> / <span style="color:#ef4444">-2.5%</span></td>
-            <td><span style="color:#22c55e">+5.0%</span> / <span style="color:#ef4444">-2.5%</span></td>
-            <td><span class="badge badge-high">72%</span></td>
-            <td style="font-size:0.75rem;color:#aaa;max-width:300px">Volume spike 2.3x average. Price $1.5280 broke above $1.5230 (20-bar high).</td>
-        </tr></tbody>
+            <tbody><tr><td colspan="9" style="text-align:center;color:#888;padding:30px;">No signals this scan. 8 strategies scanning 50 pairs every 15 min.</td></tr></tbody>
         </table>
     </div>
 
@@ -182,7 +162,7 @@
             <td class="pnl-neg">-21.46%</td>
         </tr><tr>
             <td>macd_rsi_confluence</td>
-            <td>1023</td>
+            <td>1024</td>
             <td>47</td>
             <td>103</td>
             <td class="pnl-neg">31.3%</td>
@@ -354,14 +334,14 @@
             <td><span style="color:#888">pending</span></td>
             <td><span class="badge badge-medium">PENDING</span></td>
             <td><span class="badge badge-medium">PENDING</span></td>
-        </tr><tr style="">
+        </tr><tr style="opacity:0.6">
             <td>May 04 03:45 PM EST</td>
             <td class="symbol">DOGEUSDT</td>
             <td>macd_rsi_confluence</td>
             <td>$0.1103</td>
-            <td><span style="color:#888">pending</span></td>
-            <td><span class="badge badge-medium">PENDING</span></td>
-            <td><span class="badge badge-medium">PENDING</span></td>
+            <td><span class="pnl-pos">+0.32%</span></td>
+            <td><span class="badge badge-low">EXPIRED</span></td>
+            <td><span class="badge badge-low">EXPIRED</span></td>
         </tr><tr style="opacity:0.6">
             <td>May 04 02:58 PM EST</td>
             <td class="symbol">APTUSDT</td>
@@ -695,7 +675,7 @@
     </div>
 
     <div class="last-updated">
-        Scan: May 04, 2026 04:16 PM EST | Run ID: ac827286 | Resolved: 6 picks |
+        Scan: May 04, 2026 04:45 PM EST | Run ID: b8481549 | Resolved: 1 picks |
         TP hit: 0 (1.5:1) / 0 (2:1)
     </div>
 </div>
@@ -710,7 +690,7 @@ document.querySelectorAll('.tab').forEach(tab => {
 });
 // Staleness detection — scan time is embedded as ISO for parsing
 (function() {
-    var scanUTC = new Date('2026-05-04T21:16:06Z');
+    var scanUTC = new Date('2026-05-04T21:45:41Z');
     function updateStaleness() {
         var now = new Date();
         var diffMin = Math.floor((now - scanUTC) / 60000);
