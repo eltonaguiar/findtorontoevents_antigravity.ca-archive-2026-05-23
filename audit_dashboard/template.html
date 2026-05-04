@@ -9235,9 +9235,14 @@ function computeScore(p) {
   const _trustScore = p.trust_score ?? 5;
   // Overconfidence penalty: conf >= 0.90 = 22.2% WR (worst bucket)
   if (_confNorm >= 0.90) { adjustedTotal -= 20; breakdown.conf_overconfident = -20; }
-  // Sweet spot bonus: conf 0.75-0.79 = 87.4% WR (best bucket)
-  else if (_confNorm >= 0.75 && _confNorm < 0.80) { adjustedTotal += 18; breakdown.conf_sweet_spot = 18; }
-  // Verified edge: conf [0.80,0.85) = 62.5% WR, PF 5.83 (n=120) — Perplexity Comet verified 2026-05-04
+  // 2026-05-04: previous "+18 sweet spot for conf 0.75-0.79 = 87.4% WR" was
+  // a Perplexity Comet fabricated number. Live verification (n=93 in band):
+  // WR 38.7%, PF 0.69, avg PnL -0.04% — i.e. the LOSING side of the curve.
+  // 5/5 swarm engines agreed (avg confidence 0.91) with REMOVE. The verified
+  // edge cell with n>=100 is [0.80, 0.85) below.
+  // Source: reports/comet_claims_verification_2026_05_04.md +
+  // reports/fet_overlap_correction_2026_05_04.md + swarm_runs/fet_conf_review/.
+  // Verified edge: conf [0.80,0.85) = 62.5% WR, PF 5.83 (n=120) — kept at +12.
   else if (_confNorm >= 0.80 && _confNorm < 0.85) { adjustedTotal += 12; breakdown.conf_080_085 = 12; }
   // LONG + overconfident combo: 19.5% WR — toxic
   if (isLongDir && _confNorm >= 0.90) { adjustedTotal -= 25; breakdown.long_highconf_combo = -25; }
