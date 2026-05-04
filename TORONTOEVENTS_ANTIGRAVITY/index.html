@@ -3613,14 +3613,46 @@
           // Month / All Dates) keep the active-today exception so legitimate
           // ongoing events surface within those longer ranges.
           var _discreteDayActive = false;
+          var _anyDateFilterActive = false;
           try {
             var _todayBtn = _findReactChipByText('🔥 Today');
             var _tmrwBtn = _findReactChipByText('Tomorrow');
+            var _wkBtn = _findReactChipByText('This Week');
+            var _tmBtn = _findReactChipByText('This Month');
             var _activeMarker = 'from-[var(--pk-600)]';
             if (_todayBtn && (_todayBtn.className || '').indexOf(_activeMarker) !== -1) _discreteDayActive = true;
             if (_tmrwBtn && (_tmrwBtn.className || '').indexOf(_activeMarker) !== -1) _discreteDayActive = true;
+            // 2026-05-04 v2: long-duration multi-day events (>31 days) are
+            // EXHIBITIONS / ATTRACTIONS, not "events happening this week".
+            // User intent on This Week / This Month / Next Month is discrete
+            // events occurring within the window — not 7-month-long gallery
+            // shows like "Building Black AMORPHIA" (Feb 1 → Aug 31).
+            if (_wkBtn && (_wkBtn.className || '').indexOf(_activeMarker) !== -1) _anyDateFilterActive = true;
+            if (_tmBtn && (_tmBtn.className || '').indexOf(_activeMarker) !== -1) _anyDateFilterActive = true;
+            if (window.__nextMonthFilterActive__) _anyDateFilterActive = true;
+            if (window.__thisMonthOverrideActive__) _anyDateFilterActive = true;
+            if (_discreteDayActive) _anyDateFilterActive = true;
           } catch (_) {}
+          // Compute event duration in days; long-duration = >31 days.
+          var _isLongDuration = false;
+          if (eventData && eventData.date) {
+            try {
+              var _startMs = Date.parse(String(eventData.date).substring(0, 10));
+              var _endRawDur = eventData.end_date || eventData.endDate || eventData.date;
+              var _endMs = Date.parse(String(_endRawDur).substring(0, 10));
+              if (!isNaN(_startMs) && !isNaN(_endMs)) {
+                var _durDays = (_endMs - _startMs) / 86400000;
+                if (_durDays > 31) _isLongDuration = true;
+              }
+            } catch (_) {}
+          }
           if (!_activeToday || _discreteDayActive) {
+            shouldShow = false;
+          }
+          // 2026-05-04 v2: under any active date-window filter, exhibition-
+          // duration multi-day events (>31 days) are hidden regardless of
+          // overlap. Reverts only with explicit Multi-Day toggle on.
+          if (_anyDateFilterActive && _isLongDuration) {
             shouldShow = false;
           }
 
@@ -3693,6 +3725,17 @@
           if (!_isExplicitTBD) shouldShow = false;
         } else if (_eStartPE < _todayStr && _eEndPE < _todayStr) {
           shouldShow = false;
+        }
+      }
+
+      // UX hard guard (2026-05-04 hotfix): if a card's visible date label is
+      // in the past, users read it as a filter failure ("Tomorrow shows MAR
+      // 30", "This Week shows JAN 1"). Enforce a strict no-past-label rule
+      // for the grid (except Next Month mode, which overlays its own badges).
+      if (shouldShow) {
+        if (!window.__nextMonthFilterActive__) {
+          var _dispUX = window.__parseCardDisplayedDate__ && window.__parseCardDisplayedDate__(card);
+          if (_dispUX && _dispUX < _todayStr) shouldShow = false;
         }
       }
 
