@@ -1817,6 +1817,36 @@
             data-ad-format="auto" data-ad-slot="1234567891" data-full-width-responsive="true"
             style="display:block"></ins></div>
       </div>
+      <!-- ============ TABULAR VIEW (added 2026-05-04) ============ -->
+      <section id="tabular-view-section" class="max-w-7xl mx-auto px-4 py-10">
+        <div class="flex flex-wrap items-center justify-between gap-3 mb-3">
+          <h2 class="text-xl font-bold text-white flex items-center gap-2">
+            <span>📊</span> Tabular View
+            <span id="tv-count" class="text-xs font-normal text-[var(--text-3)] ml-2"></span>
+          </h2>
+          <div class="flex items-center gap-2">
+            <button id="tv-toggle" type="button" class="px-3 py-1.5 rounded-lg bg-white/5 hover:bg-white/10 border border-white/10 text-sm text-white">Show table</button>
+            <button id="tv-export-csv" type="button" class="px-3 py-1.5 rounded-lg bg-emerald-600/80 hover:bg-emerald-500 text-white text-sm font-semibold hidden">⬇ Export Excel (CSV)</button>
+          </div>
+        </div>
+        <div id="tv-disclaimer" class="hidden mb-3 px-4 py-2 rounded-lg border border-amber-500/40 bg-amber-500/10 text-amber-200 text-sm">
+          ⚠️ Sorting and filtering applied to this Tabular View do not affect the main event grid above. Use the chips at the top to filter the main grid.
+        </div>
+        <div id="tv-container" class="hidden overflow-x-auto rounded-lg border border-white/10 bg-black/30">
+          <table id="tv-table" class="w-full text-xs text-left text-gray-200" style="border-collapse:collapse;">
+            <thead class="bg-white/5 text-gray-300 uppercase text-[11px]">
+              <tr id="tv-head-row"></tr>
+              <tr id="tv-filter-row" class="bg-black/40"></tr>
+            </thead>
+            <tbody id="tv-body"></tbody>
+          </table>
+          <div class="flex items-center justify-between p-3 border-t border-white/10">
+            <span id="tv-shown" class="text-xs text-[var(--text-3)]"></span>
+            <button id="tv-show-more" type="button" class="px-3 py-1.5 rounded-lg bg-indigo-600/80 hover:bg-indigo-500 text-white text-xs font-semibold hidden">Show more</button>
+          </div>
+        </div>
+      </section>
+      <!-- ============ END TABULAR VIEW ============ -->
       <script
         type="application/ld+json">{"@context":"https://schema.org","@type":"WebSite","name":"Find Toronto Events","url":"https://www.findtorontoevents.ca","potentialAction":{"@type":"SearchAction","target":"https://www.findtorontoevents.ca/?q={search_term_string}","query-input":"required name=search_term_string"},"description":"The ultimate calendar for Toronto dating events, social mixers, and things to do this weekend."}</script>
       <section class="max-w-7xl mx-auto px-6 py-12 border-t border-white/5 text-[var(--text-2)]">
@@ -3350,6 +3380,7 @@
       showMultiDayEvents = !showMultiDayEvents;
       multiDayBtn.classList.toggle('active', showMultiDayEvents);
       multiDayBtn.innerHTML = showMultiDayEvents ? '📅 Hide Multi-Day Events' : '📅 Show Multi-Day Events';
+      if (window._resetApplyFiltersGuard) window._resetApplyFiltersGuard();
       applyFilters();
     });
 
@@ -3357,6 +3388,7 @@
       showTBDEvents = !showTBDEvents;
       tbdBtn.classList.toggle('active', showTBDEvents);
       tbdBtn.innerHTML = showTBDEvents ? '✅ Showing TBD Events' : '🔲 Show TBD Events';
+      if (window._resetApplyFiltersGuard) window._resetApplyFiltersGuard();
       applyFilters();
     });
 
@@ -4091,13 +4123,52 @@
       // self-reschedule at line ~3806 fires on the next macrotask, after
       // this `finally` flips the flag back to false, so it proceeds.
       window.__applyFiltersRunning__ = false;
+
+      // 2026-05-04 P0 oscillation fix: PR #773's queue-drain re-fired
+      // applyFilters every time anything touched the DOM during a pass.
+      // Side-effects in the body (multi-day badge append, distance
+      // indicator append, counter span textContent rewrite, parent-grid
+      // class flip) feed MutationObservers (line ~4806 and ~5121) which
+      // race with chip-state evaluators (line ~3478) and produce a
+      // 195↔196 ping-pong that loops forever on first paint with no
+      // user input. Fix: track the last result fingerprints. If the
+      // current run matches the run-before-last (A/B/A/B alternation)
+      // OR matches the immediately prior run (no real change), skip
+      // the requeue. A genuine DOM change (React lazy-load adding
+      // cards, user clicks a chip) produces a NEW fingerprint and the
+      // queue resumes. Reset on chip click via _resetApplyFiltersGuard.
+      var _resultFp = shownCount + '/' + hiddenCount + '/' + cards.length;
+      window.__applyFiltersResultHistory__ = window.__applyFiltersResultHistory__ || [];
+      var _hist = window.__applyFiltersResultHistory__;
+      var _isPingPong = (_hist.length >= 2 && _hist[_hist.length - 2] === _resultFp);
+      var _isNoOp = (_hist.length >= 1 && _hist[_hist.length - 1] === _resultFp);
+      _hist.push(_resultFp);
+      if (_hist.length > 4) _hist.shift();
+
+      window.__applyFiltersRetryCount__ = (window.__applyFiltersRetryCount__ || 0);
+
       if (window.__applyFiltersQueued__) {
         window.__applyFiltersQueued__ = false;
-        // Drain exactly one queued pass after the running call releases.
-        setTimeout(function () { try { applyFilters(); } catch (_) {} }, 0);
+        if (_isPingPong || _isNoOp) {
+          console.log('[FILTERS] Skipping retry — fingerprint',
+                      _resultFp, _isPingPong ? '(ping-pong A/B/A)' : '(no-op vs prior pass)',
+                      '— total retries this load:', window.__applyFiltersRetryCount__);
+        } else {
+          window.__applyFiltersRetryCount__++;
+          // Drain exactly one queued pass after the running call releases.
+          setTimeout(function () { try { applyFilters(); } catch (_) {} }, 0);
+        }
       }
     }
   }
+
+  // 2026-05-04 P0: reset hook for chip-click handlers to clear the
+  // oscillation guard so a real user interaction always gets a fresh
+  // retry budget. Cheap and idempotent — call freely.
+  window._resetApplyFiltersGuard = function () {
+    window.__applyFiltersResultHistory__ = [];
+    window.__applyFiltersRetryCount__ = 0;
+  };
 
   // Generate a stable colour from a string (for thumbnails)
   function stringToColor(str) {
@@ -4836,6 +4907,9 @@
       if (!btn) return;
       // Skip our own filter control buttons (they already call applyFilters directly)
       if (btn.closest('#custom-filter-controls')) return;
+      // 2026-05-04 P0: real user input → reset oscillation guard so the
+      // queued retry budget is replenished for a genuinely new DOM state.
+      if (window._resetApplyFiltersGuard) window._resetApplyFiltersGuard();
       clearTimeout(window._categoryClickTimeout);
       clearTimeout(window._categoryClickTimeout2);
       window._categoryClickTimeout = setTimeout(function() {
@@ -6035,7 +6109,263 @@
   });
 })();
 
-  
+
+</script>
+<script>
+/* ===========================================================================
+   Tabular View enhancement (2026-05-04)
+   - Reuses window.__RAW_EVENTS__ (no refetch).
+   - Sortable + per-column filterable table with CSV export.
+   - Chunked rendering (200 rows / batch) for performance on ~6800 events.
+   =========================================================================== */
+(function(){
+  'use strict';
+  var COLS = [
+    { key: 'date',      label: 'Date',       get: function(e){ return _fmtDate(e); }, sort: function(e){ return _sortDate(e); } },
+    { key: 'time',      label: 'Time',       get: function(e){ return _fmtTime(e); }, sort: function(e){ return _fmtTime(e) || ''; } },
+    { key: 'title',     label: 'Title',      get: function(e){ return e.title || '—'; } },
+    { key: 'category',  label: 'Category',   get: function(e){ return _fmtCategory(e); } },
+    { key: 'location',  label: 'Location',   get: function(e){ return e.location || e.address || '—'; } },
+    { key: 'price',     label: 'Price',      get: function(e){ return _fmtPrice(e); } },
+    { key: 'provider',  label: 'Provider',   get: function(e){ return e.source || e.host || e.provider || '—'; } },
+    { key: 'multiday',  label: 'Multi-Day',  get: function(e){ return (e.is_multi_day || e.isMultiDay) ? '✓' : ''; } },
+    { key: 'ticket',    label: 'Ticket',     get: function(e){ return _fmtTicketHTML(e); }, isHTML: true, csv: function(e){ return e.ticket_url || e.ticketUrl || e.url || ''; }, noFilter: true, noSort: true }
+  ];
+  var BATCH = 200;
+  var state = { sortKey: 'date', sortDir: 'asc', filters: {}, shown: BATCH, filtered: [] };
+  var rawCache = null;
+
+  function _fmtDate(e){
+    var d = e.date || e.start_date || e.startDate || '';
+    if (!d) return '—';
+    // Strip time portion if ISO
+    var m = String(d).match(/^(\d{4}-\d{2}-\d{2})/);
+    return m ? m[1] : String(d);
+  }
+  function _sortDate(e){
+    var d = e.date || e.start_date || e.startDate || '';
+    return d ? String(d) : '￿';
+  }
+  function _fmtTime(e){
+    var d = e.date || e.start_date || e.startDate || '';
+    var m = String(d).match(/T(\d{2}:\d{2})/);
+    if (m) return m[1];
+    if (e.time) return String(e.time);
+    return '';
+  }
+  function _fmtCategory(e){
+    if (Array.isArray(e.categories) && e.categories.length) return e.categories.join(', ');
+    if (e.category) return String(e.category);
+    return '—';
+  }
+  function _fmtPrice(e){
+    if (e.is_free || e.isFree) return 'Free';
+    if (e.price) return String(e.price);
+    if (typeof e.price_amount === 'number' && e.price_amount > 0) return '$' + e.price_amount.toFixed(2);
+    return '—';
+  }
+  function _fmtTicketHTML(e){
+    var u = e.ticket_url || e.ticketUrl || e.url || '';
+    if (!u) return '<span class="text-gray-500">—</span>';
+    var safe = String(u).replace(/"/g, '&quot;');
+    return '<a href="' + safe + '" target="_blank" rel="noopener noreferrer" class="text-indigo-300 hover:text-indigo-100" title="' + safe + '">↗</a>';
+  }
+  function _esc(s){
+    return String(s == null ? '' : s)
+      .replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;')
+      .replace(/"/g,'&quot;');
+  }
+
+  function getEvents(){
+    if (rawCache) return rawCache;
+    var raw = (window.__RAW_EVENTS__ && Array.isArray(window.__RAW_EVENTS__)) ? window.__RAW_EVENTS__ : [];
+    rawCache = raw.slice();
+    return rawCache;
+  }
+
+  function applyFilterSort(){
+    var rows = getEvents();
+    var fkeys = Object.keys(state.filters).filter(function(k){ return state.filters[k]; });
+    if (fkeys.length){
+      rows = rows.filter(function(ev){
+        for (var i = 0; i < fkeys.length; i++){
+          var k = fkeys[i];
+          var col = COLS.filter(function(c){ return c.key === k; })[0];
+          if (!col) continue;
+          var raw = col.get(ev);
+          // Strip tags for HTML cells
+          var text = col.isHTML ? String(raw).replace(/<[^>]*>/g,'') : String(raw);
+          if (text.toLowerCase().indexOf(state.filters[k].toLowerCase()) === -1) return false;
+        }
+        return true;
+      });
+    }
+    var col = COLS.filter(function(c){ return c.key === state.sortKey; })[0];
+    if (col){
+      var keyFn = col.sort || col.get;
+      var dir = state.sortDir === 'asc' ? 1 : -1;
+      rows.sort(function(a, b){
+        var av = String(keyFn(a)).toLowerCase();
+        var bv = String(keyFn(b)).toLowerCase();
+        if (av < bv) return -1 * dir;
+        if (av > bv) return  1 * dir;
+        return 0;
+      });
+    }
+    state.filtered = rows;
+  }
+
+  function buildHead(){
+    var headRow = document.getElementById('tv-head-row');
+    var filtRow = document.getElementById('tv-filter-row');
+    if (!headRow || !filtRow) return;
+    headRow.innerHTML = '';
+    filtRow.innerHTML = '';
+    COLS.forEach(function(c){
+      var th = document.createElement('th');
+      th.className = 'px-3 py-2 whitespace-nowrap select-none';
+      var arrow = '';
+      if (state.sortKey === c.key) arrow = state.sortDir === 'asc' ? ' ▲' : ' ▼';
+      if (c.noSort){
+        th.textContent = c.label;
+      } else {
+        th.style.cursor = 'pointer';
+        th.innerHTML = _esc(c.label) + '<span class="text-indigo-400">' + arrow + '</span>';
+        th.addEventListener('click', function(){
+          if (state.sortKey === c.key) state.sortDir = state.sortDir === 'asc' ? 'desc' : 'asc';
+          else { state.sortKey = c.key; state.sortDir = 'asc'; }
+          state.shown = BATCH;
+          render();
+        });
+      }
+      headRow.appendChild(th);
+
+      var fth = document.createElement('th');
+      fth.className = 'px-2 py-1';
+      if (c.noFilter){
+        fth.innerHTML = '';
+      } else {
+        var inp = document.createElement('input');
+        inp.type = 'text';
+        inp.placeholder = 'filter…';
+        inp.value = state.filters[c.key] || '';
+        inp.className = 'w-full px-2 py-1 rounded bg-black/40 border border-white/10 text-xs text-white placeholder-gray-500 focus:border-indigo-400 focus:outline-none';
+        var t;
+        inp.addEventListener('input', function(e){
+          clearTimeout(t);
+          var v = e.target.value;
+          t = setTimeout(function(){
+            state.filters[c.key] = v;
+            state.shown = BATCH;
+            render(true);
+          }, 120);
+        });
+        fth.appendChild(inp);
+      }
+      filtRow.appendChild(fth);
+    });
+  }
+
+  function render(skipHeadRebuild){
+    applyFilterSort();
+    if (!skipHeadRebuild) buildHead();
+    var body = document.getElementById('tv-body');
+    if (!body) return;
+    var rows = state.filtered;
+    var slice = rows.slice(0, state.shown);
+    var html = '';
+    for (var i = 0; i < slice.length; i++){
+      var ev = slice[i];
+      html += '<tr class="border-t border-white/5 hover:bg-white/5">';
+      for (var j = 0; j < COLS.length; j++){
+        var c = COLS[j];
+        var v = c.get(ev);
+        html += '<td class="px-3 py-2 align-top">' + (c.isHTML ? v : _esc(v)) + '</td>';
+      }
+      html += '</tr>';
+    }
+    body.innerHTML = html;
+    var shownEl = document.getElementById('tv-shown');
+    if (shownEl) shownEl.textContent = 'Showing ' + slice.length + ' of ' + rows.length + ' events';
+    var more = document.getElementById('tv-show-more');
+    if (more) more.classList.toggle('hidden', slice.length >= rows.length);
+    var countEl = document.getElementById('tv-count');
+    if (countEl) countEl.textContent = '(' + rows.length + ' events)';
+  }
+
+  function exportCSV(){
+    var rows = state.filtered.length ? state.filtered : getEvents();
+    var lines = [];
+    lines.push(COLS.map(function(c){ return _csvField(c.label); }).join(','));
+    rows.forEach(function(ev){
+      var line = COLS.map(function(c){
+        var v = c.csv ? c.csv(ev) : (c.isHTML ? String(c.get(ev)).replace(/<[^>]*>/g,'') : c.get(ev));
+        return _csvField(v);
+      }).join(',');
+      lines.push(line);
+    });
+    var csv = '﻿' + lines.join('\r\n'); // BOM so Excel treats as UTF-8
+    var blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+    var url = URL.createObjectURL(blob);
+    var a = document.createElement('a');
+    var stamp = new Date().toISOString().slice(0,10);
+    a.href = url;
+    a.download = 'findtorontoevents_' + stamp + '.csv';
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    setTimeout(function(){ URL.revokeObjectURL(url); }, 1000);
+  }
+  function _csvField(v){
+    var s = String(v == null ? '' : v);
+    if (/[",\r\n]/.test(s)) s = '"' + s.replace(/"/g, '""') + '"';
+    return s;
+  }
+
+  function init(){
+    var toggle = document.getElementById('tv-toggle');
+    var container = document.getElementById('tv-container');
+    var disclaimer = document.getElementById('tv-disclaimer');
+    var exportBtn = document.getElementById('tv-export-csv');
+    var more = document.getElementById('tv-show-more');
+    if (!toggle || !container) return;
+
+    toggle.addEventListener('click', function(){
+      var hidden = container.classList.contains('hidden');
+      if (hidden){
+        container.classList.remove('hidden');
+        disclaimer.classList.remove('hidden');
+        exportBtn.classList.remove('hidden');
+        toggle.textContent = 'Hide table';
+        rawCache = null; // refresh from latest __RAW_EVENTS__
+        render();
+      } else {
+        container.classList.add('hidden');
+        disclaimer.classList.add('hidden');
+        exportBtn.classList.add('hidden');
+        toggle.textContent = 'Show table';
+      }
+    });
+    exportBtn.addEventListener('click', exportCSV);
+    more.addEventListener('click', function(){
+      state.shown += BATCH;
+      render(true);
+    });
+
+    // Pre-update count once events load (poll briefly)
+    var tries = 0;
+    var poll = setInterval(function(){
+      tries++;
+      var n = (window.__RAW_EVENTS__ && window.__RAW_EVENTS__.length) || 0;
+      var countEl = document.getElementById('tv-count');
+      if (countEl && n) countEl.textContent = '(' + n + ' events)';
+      if (n || tries > 40) clearInterval(poll);
+    }, 500);
+  }
+
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init);
+  else init();
+})();
 </script>
 </body>
 
