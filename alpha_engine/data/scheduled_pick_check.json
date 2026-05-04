@@ -1,52 +1,58 @@
 {
-  "checked_at": "2026-05-04T02:06:05Z",
+  "checked_at": "2026-05-04T03:15:06Z",
   "edge_picks_found": [],
-  "active_picks_scanned": 48,
+  "active_picks_scanned": 77,
   "data_freshness": {
     "copy_trader_intel/data/okx_picks.json": {
-      "last_modified": "2026-05-04T02:05:36Z",
-      "age_minutes": 0.5,
+      "last_modified": "2026-05-04T03:14:31Z",
+      "age_minutes": 0,
       "stale": false
     },
     "copy_trader_intel/data/bybit_picks.json": {
-      "last_modified": "2026-05-04T02:05:36Z",
-      "age_minutes": 0.5,
+      "last_modified": "2026-05-04T03:14:31Z",
+      "age_minutes": 0,
       "stale": false
     },
     "copy_trader_intel/data/bitget_picks.json": {
       "last_modified": "2026-05-02T07:06:52Z",
-      "age_minutes": 2579.2,
+      "age_minutes": 2648,
       "stale": true
     },
     "copy_trader_intel/data/polymarket_picks.json": {
-      "last_modified": "2026-05-04T02:05:36Z",
-      "age_minutes": 0.5,
+      "last_modified": "2026-05-04T03:14:31Z",
+      "age_minutes": 0,
       "stale": false
     },
     "copy_trader_intel/data/highscore_active_picks.json": {
-      "last_modified": "2026-05-04T02:05:36Z",
-      "age_minutes": 0.5,
+      "last_modified": "2026-05-04T03:14:31Z",
+      "age_minutes": 0,
       "stale": false
     },
     "alpha_engine/data/polymarket_signals.json": {
-      "last_modified": "2026-05-04T02:05:35Z",
-      "age_minutes": 0.5,
+      "last_modified": "2026-05-04T03:14:30Z",
+      "age_minutes": 0,
       "stale": false
     },
     "alpha_engine/data/kalshi_signals.json": {
-      "last_modified": "2026-05-04T02:05:35Z",
-      "age_minutes": 0.5,
+      "last_modified": "2026-05-04T03:14:30Z",
+      "age_minutes": 0,
       "stale": false
     },
     "alpha_engine/data/prediction_market_whales.json": {
-      "last_modified": "2026-05-04T02:05:35Z",
-      "age_minutes": 0.5,
+      "last_modified": "2026-05-04T03:14:30Z",
+      "age_minutes": 0,
       "stale": false
     }
   },
   "stale_files": [
     "copy_trader_intel/data/bitget_picks.json"
   ],
+  "notes": {
+    "tier_a_miss": "No fear_greed strategy picks in active set; none of LTCUSDT/BNBUSDT/TRXUSDT/XRPUSDT/DOTUSDT/LINKUSDT carry fear_greed strategy.",
+    "tier_b_gainer_miss": "claude_gainer_st not present as source_system in active picks.",
+    "tier_b_dna_miss": "dna_winner_picks present but sole pick (STXUSDT) is LONG not SHORT — does not qualify.",
+    "stale_note": "bitget_picks.json ~44h stale (unchanged from prior check); all other pipelines fresh."
+  },
   "recommendation": "WAIT",
-  "recommendation_reason": "No backtested-edge picks (Tier A fear_greed+symbol or Tier B claude_gainer_st/dna_winner) found among 48 active picks. bitget pipeline stale (~43h); all other sources fresh."
+  "recommendation_reason": "No backtested-edge picks (Tier A fear_greed+symbol or Tier B claude_gainer_st LONG / dna_winner SHORT) found among 77 active picks. bitget pipeline still stale (~44h); all other sources fresh."
 }
