@@ -56,7 +56,7 @@ if ($conn->connect_error) {
 $conn->set_charset('utf8');
 
 // Connect to meme/crypto DB for pump forensics + meme scanner data
-$meme_conn = new mysqli('mysql.50webs.com', 'ejaguiar1_memecoin', 'testing123', 'ejaguiar1_memecoin');
+$meme_conn = new mysqli('mysql.50webs.com', 'ejaguiar1_memecoin', getenv('MEMECOIN_DB_PASS') ?: '', 'ejaguiar1_memecoin');
 if ($meme_conn->connect_error) {
     $meme_conn = null; // graceful degradation
 }

@@ -722,7 +722,7 @@ function _gm_archive_meme($conn) {
     $inserted = 0;
 
     // Cross-DB connection to meme coin database
-    $mc = @new mysqli('mysql.50webs.com', 'ejaguiar1_memecoin', 'testing123', 'ejaguiar1_memecoin');
+    $mc = @new mysqli('mysql.50webs.com', 'ejaguiar1_memecoin', getenv('MEMECOIN_DB_PASS') ?: '', 'ejaguiar1_memecoin');
     if ($mc->connect_error) return array('inserted' => 0, 'error' => 'meme DB connect failed');
 
     $r = $mc->query("SELECT * FROM mc_winners ORDER BY created_at DESC LIMIT 100");
