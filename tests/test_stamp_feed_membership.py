@@ -44,6 +44,17 @@ def _base_pick(**overrides):
         "timestamp": datetime.now(timezone.utc).isoformat(),
         "mode": "SWING",
         "rr_ratio": 2.0,
+        # PR #644 (per-asset-class smart-gate) added a forward_validated=True
+        # requirement at the top of passes_smart_gate; fixtures must opt in
+        # or the smart-gate short-circuits to False. forward_wr/trades meet
+        # the per-class CRYPTO floor (min_fwr=0.62, min_trades=10) in
+        # ASSET_CLASS_SMART_THRESHOLDS. Mirrors the fixture sweep in
+        # tests/test_classify_pick_quality_v2.py post-#660/#644.
+        "forward_validated": True,
+        "forward_trades": 30,
+        "forward_wr": 0.65,
+        "strat_fwd_trades": 30,
+        "strat_fwd_wr": 0.65,
     }
     pick.update(overrides)
     return pick

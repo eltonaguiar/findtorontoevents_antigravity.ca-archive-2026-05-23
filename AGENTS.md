@@ -67,6 +67,15 @@ Capture what matters. Decisions, context, things to remember. Skip the secrets u
 - If you need your fix on main, create a **new branch** with only your changes, or ask the user to push for you.
 - When in doubt: **ask the user before pushing.**
 
+### 💀 NEVER Use Destructive Git Commands Without Asking
+
+- **NEVER run `git reset --hard`** without explicit user permission — this destroys uncommitted work
+- **NEVER run `git push --force` or `git push -f`** without asking — this rewrites history and can destroy other agents' work
+- **NEVER run `git clean -fd`** without asking — this deletes untracked files
+- **NEVER delete branches** (local or remote) without confirmation
+- **ALWAYS check `git status` and `git log` before any destructive operation**
+- **When in doubt: ASK FIRST. It's better to be slow than to destroy work.**
+
 ### 📝 Document Every Fix (MANDATORY)
 
 - **Every code fix you make MUST be documented in a `.MD` file.**

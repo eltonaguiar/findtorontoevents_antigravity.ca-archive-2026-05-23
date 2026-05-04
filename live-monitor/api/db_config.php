@@ -2,35 +2,72 @@
 error_reporting(0);
 ini_set('display_errors', '0');
 
+// Read a key from the adjacent .env file (gitignored, FTP-deployed).
+// 50webs shared hosting cannot set custom PHP env vars via .htaccess, so
+// getenv() always returns false for DB_SPORTS_PASSWORD / DB_STOCKS_PASSWORD.
+// The .env file is the authoritative credential store on the live server.
+// Format: KEY=value or KEY="value with spaces" — see .env.example.
+function _lm_read_env_file($key) {
+    $envFile = dirname(__FILE__) . '/.env';
+    if (!file_exists($envFile) || !is_readable($envFile)) return '';
+    $raw = file_get_contents($envFile);
+    if ($raw === false) return '';
+    foreach (preg_split('/\r?\n/', $raw) as $line) {
+        $line = trim($line);
+        if ($line === '' || $line[0] === '#' || strpos($line, '=') === false) continue;
+        $eq  = strpos($line, '=');
+        $k   = trim(substr($line, 0, $eq));
+        if ($k !== $key) continue;
+        $v   = trim(substr($line, $eq + 1));
+        $len = strlen($v);
+        if ($len >= 2 && (
+            ($v[0] === '"'  && $v[$len-1] === '"')  ||
+            ($v[0] === "'"  && $v[$len-1] === "'")
+        )) { $v = substr($v, 1, $len - 2); }
+        return $v;
+    }
+    return '';
+}
+
+// Resolve a credential: prefer getenv() (CI/staging), then .env file (prod 50webs), then $default.
+function _lm_cred($key, $default) {
+    $v = @getenv($key);
+    if ($v !== false && $v !== '') return $v;
+    if (isset($_ENV[$key]) && $_ENV[$key] !== '') return $_ENV[$key];
+    $fromFile = _lm_read_env_file($key);
+    if ($fromFile !== '') return $fromFile;
+    return $default;
+}
+
 $host = isset($_SERVER['HTTP_HOST']) ? $_SERVER['HTTP_HOST'] : '';
 if (strpos($host, 'findtorontoevents.ca') !== false || file_exists('/home/www/findtorontoevents.ca')) {
     $servername = 'mysql.50webs.com';
     $username   = 'ejaguiar1_stocks';
-    // Password must be set in the server environment — never commit credentials.
-    $password   = getenv('DB_STOCKS_PASSWORD') !== false ? getenv('DB_STOCKS_PASSWORD') : '';
+    $password   = _lm_cred('DB_STOCKS_PASSWORD', '');
     $dbname     = 'ejaguiar1_stocks';
 } else {
     $servername = 'localhost';
     $username   = 'admin';
-    $password   = getenv('DB_STOCKS_PASSWORD') !== false ? getenv('DB_STOCKS_PASSWORD') : 'DEPLOY_WILL_REPLACE_THIS';
+    $password   = _lm_cred('DB_STOCKS_PASSWORD', 'DEPLOY_WILL_REPLACE_THIS');
     $dbname     = 'ejaguiar1_stocks';
 }
 
 // API keys — always read from environment; never hardcode in source control.
-$FREECRYPTO_API_KEY    = getenv('FREECRYPTO_API_KEY') !== false ? getenv('FREECRYPTO_API_KEY') : '';
-$CURRENCYLAYER_API_KEY = getenv('CURRENCY_LAYER_API_KEY') !== false ? getenv('CURRENCY_LAYER_API_KEY') : '';
-$FINNHUB_API_KEY       = getenv('FINNHUB_API_KEY') !== false ? getenv('FINNHUB_API_KEY') : '';
+$FREECRYPTO_API_KEY    = _lm_cred('FREECRYPTO_API_KEY', '');
+$CURRENCYLAYER_API_KEY = _lm_cred('CURRENCY_LAYER_API_KEY', '');
+$FINNHUB_API_KEY       = _lm_cred('FINNHUB_API_KEY', '');
 
 if (strpos($host, 'findtorontoevents.ca') !== false || file_exists('/home/www/findtorontoevents.ca')) {
-    // Sports DB has its own MySQL user on 50webs (see goldmine_tracker.php — ejaguiar1_stocks may lack GRANT on this DB).
+    // Sports DB has its own MySQL user on 50webs (ejaguiar1_sportsbet).
+    // Password MUST be present in /live-monitor/api/.env on the server.
     $sports_servername = 'mysql.50webs.com';
     $sports_username   = 'ejaguiar1_sportsbet';
-    $sports_password   = getenv('DB_SPORTS_PASSWORD') !== false ? getenv('DB_SPORTS_PASSWORD') : '';
+    $sports_password   = _lm_cred('DB_SPORTS_PASSWORD', '');
     $sports_dbname     = 'ejaguiar1_sportsbet';
 } else {
     $sports_servername = 'localhost';
     $sports_username   = 'admin';
-    $sports_password   = getenv('DB_SPORTS_PASSWORD') !== false ? getenv('DB_SPORTS_PASSWORD') : 'DEPLOY_WILL_REPLACE_THIS';
+    $sports_password   = _lm_cred('DB_SPORTS_PASSWORD', 'DEPLOY_WILL_REPLACE_THIS');
     $sports_dbname     = 'ejaguiar1_sportsbet';
 }
 
