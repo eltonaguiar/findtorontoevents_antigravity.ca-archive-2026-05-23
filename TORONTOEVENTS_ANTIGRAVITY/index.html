@@ -3465,6 +3465,46 @@
     console.log('[FILTERS] Applying filters - showMultiDay:', showMultiDayEvents, 'location:', userLocation, 'maxDistance:', maxDistance);
 
     const cards = document.querySelectorAll('[class*="glass-panel"]:not(.animate-pulse), [class*="event-card"], [class*="EventCard"]');
+    var _activeMarkerChip = 'from-[var(--pk-600)]';
+    var _todayChipActive = false;
+    var _tomorrowChipActive = false;
+    var _thisWeekChipActive = false;
+    var _thisMonthChipActive = false;
+    try {
+      var _btnTodayChip = _findReactChipByText('🔥 Today');
+      var _btnTomorrowChip = _findReactChipByText('Tomorrow');
+      var _btnThisWeekChip = _findReactChipByText('This Week');
+      var _btnThisMonthChip = _findReactChipByText('This Month');
+      _todayChipActive = !!(_btnTodayChip && (_btnTodayChip.className || '').indexOf(_activeMarkerChip) !== -1);
+      _tomorrowChipActive = !!(_btnTomorrowChip && (_btnTomorrowChip.className || '').indexOf(_activeMarkerChip) !== -1);
+      _thisWeekChipActive = !!(_btnThisWeekChip && (_btnThisWeekChip.className || '').indexOf(_activeMarkerChip) !== -1);
+      _thisMonthChipActive = !!(_btnThisMonthChip && (_btnThisMonthChip.className || '').indexOf(_activeMarkerChip) !== -1);
+    } catch (_) {}
+    if (window.__tomorrowOverrideActive__) _tomorrowChipActive = true;
+    if (window.__thisWeekOverrideActive__) _thisWeekChipActive = true;
+    var _todayStrChip = [
+      __todayStart.getFullYear(),
+      String(__todayStart.getMonth() + 1).padStart(2, '0'),
+      String(__todayStart.getDate()).padStart(2, '0')
+    ].join('-');
+    var _tmrChip = new Date(__todayStart.getTime());
+    _tmrChip.setDate(_tmrChip.getDate() + 1);
+    var _tomorrowStrChip = [
+      _tmrChip.getFullYear(),
+      String(_tmrChip.getMonth() + 1).padStart(2, '0'),
+      String(_tmrChip.getDate()).padStart(2, '0')
+    ].join('-');
+    var _weekEndChip = new Date(__todayStart.getTime());
+    _weekEndChip.setDate(_weekEndChip.getDate() + 6);
+    var _weekEndStrChip = [
+      _weekEndChip.getFullYear(),
+      String(_weekEndChip.getMonth() + 1).padStart(2, '0'),
+      String(_weekEndChip.getDate()).padStart(2, '0')
+    ].join('-');
+    var _monthEndDayChip = new Date(__todayStart.getFullYear(), __todayStart.getMonth() + 1, 0).getDate();
+    var _monthEndStrChip = __todayStart.getFullYear() + '-' +
+      String(__todayStart.getMonth() + 1).padStart(2, '0') + '-' +
+      String(_monthEndDayChip).padStart(2, '0');
     let hiddenCount = 0;
     let shownCount = 0;
     // 2026-05-03 (loop-guard fix): track pure-period shows separately from
@@ -3482,7 +3522,10 @@
       
       if (!titleEl) return;
       
-      const title = titleEl.textContent || '';
+      const title = (titleEl.textContent || '')
+        .replace(/📅\s*Multi-Day/gi, '')
+        .replace(/\bTBD\b/gi, '')
+        .trim();
       const location = locationEl ? locationEl.textContent : '';
       
       // Try to find event in raw events data.
@@ -3728,15 +3771,24 @@
         }
       }
 
+      // Hard date-window enforcement for active React chips. This prevents
+      // long-running multi-day cards (JAN/FEB/MAR labels) from leaking into
+      // Tomorrow / This Week views.
+      if (shouldShow) {
+        var _dispChip = window.__parseCardDisplayedDate__ && window.__parseCardDisplayedDate__(card);
+        if (_todayChipActive && (!_dispChip || _dispChip !== _todayStrChip)) shouldShow = false;
+        else if (_tomorrowChipActive && (!_dispChip || _dispChip !== _tomorrowStrChip)) shouldShow = false;
+        else if (_thisWeekChipActive && (!_dispChip || _dispChip < _todayStrChip || _dispChip > _weekEndStrChip)) shouldShow = false;
+        else if (_thisMonthChipActive && (!_dispChip || _dispChip < _todayStrChip || _dispChip > _monthEndStrChip)) shouldShow = false;
+      }
+
       // UX hard guard (2026-05-04 hotfix): if a card's visible date label is
       // in the past, users read it as a filter failure ("Tomorrow shows MAR
       // 30", "This Week shows JAN 1"). Enforce a strict no-past-label rule
-      // for the grid (except Next Month mode, which overlays its own badges).
+      // for the grid.
       if (shouldShow) {
-        if (!window.__nextMonthFilterActive__) {
-          var _dispUX = window.__parseCardDisplayedDate__ && window.__parseCardDisplayedDate__(card);
-          if (_dispUX && _dispUX < _todayStr) shouldShow = false;
-        }
+        var _dispUX = window.__parseCardDisplayedDate__ && window.__parseCardDisplayedDate__(card);
+        if (_dispUX && _dispUX < _todayStr) shouldShow = false;
       }
 
       // Next Month filter (our own chip; React's chip row only goes up to
@@ -3864,6 +3916,42 @@
             hiddenCount++;
       }
     });
+
+    // 2026-05-04 emergency hard-stop: under active date-window chips, never
+    // allow a visible card whose displayed date label is before today.
+    // This post-pass runs after all other gates so recurring title matching
+    // cannot accidentally keep JAN/FEB/MAR labels visible in Tomorrow/This Week.
+    var _activeMarkerPost = 'from-[var(--pk-600)]';
+    var _btnTodayPost = _findReactChipByText('🔥 Today');
+    var _btnTomorrowPost = _findReactChipByText('Tomorrow');
+    var _btnThisWeekPost = _findReactChipByText('This Week');
+    var _btnThisMonthPost = _findReactChipByText('This Month');
+    var _strictDateWindowActive =
+      !!(_btnTodayPost && (_btnTodayPost.className || '').indexOf(_activeMarkerPost) !== -1) ||
+      !!(_btnTomorrowPost && (_btnTomorrowPost.className || '').indexOf(_activeMarkerPost) !== -1) ||
+      !!(_btnThisWeekPost && (_btnThisWeekPost.className || '').indexOf(_activeMarkerPost) !== -1) ||
+      !!(_btnThisMonthPost && (_btnThisMonthPost.className || '').indexOf(_activeMarkerPost) !== -1) ||
+      !!window.__thisMonthOverrideActive__ ||
+      !!window.__tomorrowOverrideActive__ ||
+      !!window.__thisWeekOverrideActive__;
+    if (_strictDateWindowActive) {
+      var _todayStrPost = [
+        __todayStart.getFullYear(),
+        String(__todayStart.getMonth() + 1).padStart(2, '0'),
+        String(__todayStart.getDate()).padStart(2, '0')
+      ].join('-');
+      cards.forEach(function(card) {
+        if (card.classList.contains('event-card-hidden')) return;
+        var _dispPost = window.__parseCardDisplayedDate__ && window.__parseCardDisplayedDate__(card);
+        if (_dispPost && _dispPost < _todayStrPost) {
+          card.classList.add('event-card-hidden');
+          var _g = card.closest('.group');
+          if (_g) _g.classList.add('event-group-hidden');
+          shownCount = Math.max(0, shownCount - 1);
+          hiddenCount++;
+        }
+      });
+    }
     
     console.log('[FILTERS] Shown:', shownCount, 'Hidden:', hiddenCount);
 
@@ -4459,6 +4547,8 @@
   // window.__parseCardDisplayedDate__ to read the YYYY-MM-DD off the
   // "APR 30" / "MAY 1" header at the top-left of each glass-panel card.
   window.__thisMonthOverrideActive__ = false;
+  window.__tomorrowOverrideActive__ = false;
+  window.__thisWeekOverrideActive__ = false;
 
   var _MONTH_ABBRS = ['JAN','FEB','MAR','APR','MAY','JUN','JUL','AUG','SEP','OCT','NOV','DEC'];
   window.__parseCardDisplayedDate__ = function (card) {
@@ -4488,6 +4578,18 @@
     var on = 'bg-gradient-to-r from-[var(--pk-600)] to-[var(--pk-500)] text-white shadow-lg';
     var off = 'bg-white/5 text-[var(--text-2)] hover:bg-white/10';
     thisMonthBtn.className = base + ' ' + (active ? on : off);
+  }
+
+  function _setDateChipVisual(activeLabel) {
+    var base = 'px-4 py-2 rounded-full font-semibold text-sm transition-all';
+    var on = 'bg-gradient-to-r from-[var(--pk-600)] to-[var(--pk-500)] text-white shadow-lg';
+    var off = 'bg-white/5 text-[var(--text-2)] hover:bg-white/10';
+    var names = ['All Dates', '🔥 Today', 'Tomorrow', 'This Week', 'This Month'];
+    for (var i = 0; i < names.length; i++) {
+      var b = _findReactChipByText(names[i]);
+      if (!b) continue;
+      b.className = base + ' ' + (names[i] === activeLabel ? on : off);
+    }
   }
 
   function _findOngoingHiddenBtn() {
@@ -4529,8 +4631,10 @@
       if (!btn) return;
       var label = (btn.textContent || '').trim();
 
-      if (label === 'This Month') {
+      if (/^This\s*Month$/i.test(label)) {
         e.preventDefault();
+        window.__tomorrowOverrideActive__ = false;
+        window.__thisWeekOverrideActive__ = false;
         // Let the trusted click continue through React's delegated listener.
         // We still run our override logic below for parity with existing flow.
 
@@ -4579,6 +4683,42 @@
           _setThisMonthChipState(true);
           try { applyFilters(); applyThumbnails(); } catch (_) {}
         }, 200);
+      } else if (/Tomorrow/i.test(label)) {
+        e.preventDefault();
+        window.__thisMonthOverrideActive__ = false;
+        window.__thisWeekOverrideActive__ = false;
+        window.__tomorrowOverrideActive__ = true;
+        _setThisMonthChipState(false);
+        if (window.__nextMonthFilterActive__) {
+          window.__nextMonthFilterActive__ = false;
+          var nm2 = document.getElementById('next-month-chip');
+          if (nm2) _setNextMonthChipClass(nm2, false);
+        }
+        var allBtnT = _findReactChipByText('All Dates');
+        if (allBtnT) allBtnT.click();
+        setTimeout(function () {
+          _setDateChipVisual('Tomorrow');
+          try { applyFilters(); applyThumbnails(); } catch (_) {}
+        }, 240);
+        return;
+      } else if (/This\s*Week/i.test(label)) {
+        e.preventDefault();
+        window.__thisMonthOverrideActive__ = false;
+        window.__tomorrowOverrideActive__ = false;
+        window.__thisWeekOverrideActive__ = true;
+        _setThisMonthChipState(false);
+        if (window.__nextMonthFilterActive__) {
+          window.__nextMonthFilterActive__ = false;
+          var nm3 = document.getElementById('next-month-chip');
+          if (nm3) _setNextMonthChipClass(nm3, false);
+        }
+        var allBtnW = _findReactChipByText('All Dates');
+        if (allBtnW) allBtnW.click();
+        setTimeout(function () {
+          _setDateChipVisual('This Week');
+          try { applyFilters(); applyThumbnails(); } catch (_) {}
+        }, 240);
+        return;
       } else if (
         window.__thisMonthOverrideActive__ &&
         ['All Dates', '🔥 Today', 'Tomorrow', 'This Week', 'Nearby'].indexOf(label) !== -1
@@ -4592,6 +4732,9 @@
       ) {
         window.__thisMonthOverrideActive__ = false;
         _setThisMonthChipState(false);
+      } else if (['All Dates', '🔥 Today', 'This Month', 'Nearby'].indexOf(label) !== -1) {
+        window.__tomorrowOverrideActive__ = false;
+        window.__thisWeekOverrideActive__ = false;
       }
     }, true);
   }
@@ -4679,7 +4822,7 @@
         window._filterTimeout = setTimeout(function() {
           safeApply();
           hideSkeletons && hideSkeletons();
-        }, 500);
+        }, 1200);
       }
     });
 
@@ -4694,6 +4837,7 @@
       // Skip our own filter control buttons (they already call applyFilters directly)
       if (btn.closest('#custom-filter-controls')) return;
       clearTimeout(window._categoryClickTimeout);
+      clearTimeout(window._categoryClickTimeout2);
       window._categoryClickTimeout = setTimeout(function() {
         // 800ms (was 400ms): React needs time to finish re-rendering the
         // filtered card list after a category/date click before we re-apply
@@ -4701,6 +4845,11 @@
         // counter-sync ran against a stale DOM.
         safeApply();
       }, 800);
+      // Second pass catches late lazy-load waves and chip state flips that
+      // happen after the first render commit.
+      window._categoryClickTimeout2 = setTimeout(function() {
+        safeApply();
+      }, 1800);
     }, true);
   }
 
