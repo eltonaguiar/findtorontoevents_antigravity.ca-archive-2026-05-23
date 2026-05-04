@@ -5,7 +5,17 @@ const isRemoteVerify =
 
 export default defineConfig({
   testDir: '.',
-  testIgnore: ['**/.kilo/**', '**/.pr41-review/**'],
+  testIgnore: [
+    '**/.kilo/**',
+    '**/.pr41-review/**',
+    '**/.worktrees/**',
+    '.worktrees/**',
+    '**/.claude/**',
+    '.claude/**',
+    '**/node_modules/**',
+    '**/.git/**',
+    '**/.pytest_cache/**',
+  ],
   testMatch: [
     /(?:^|\/)events-loading\.spec\.ts$/,
     /(?:^|\/)tests\/local_root_main_site\.spec\.ts$/,
@@ -100,6 +110,7 @@ export default defineConfig({
     /(?:^|\/)tests\/non_crypto_picks_postfix\.spec\.ts$/,
     /(?:^|\/)tests\/audit_page\.spec\.ts$/,
     /(?:^|\/)tests\/live_events_smoke\.spec\.ts$/,
+    /(?:^|\/)tests\/playwright\/test_event_date_filters\.spec\.ts$/,
   ],
   timeout: isRemoteVerify ? 90000 : 30000,
   retries: isRemoteVerify ? 1 : 0,
