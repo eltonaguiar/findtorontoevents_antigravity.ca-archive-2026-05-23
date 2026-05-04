@@ -116,7 +116,7 @@ AUDIT DASHBOARD: tracks all picks, monitors TP/SL resolution, computes performan
         <tr><td>Funding rate</td><td>Not included</td><td>Perpetual swap funding can be +/- 0.01-0.10% per 8h. Material for holds &gt;24h.</td></tr>
         <tr><td>PnL calculation</td><td>Entry vs TP/SL hit</td><td>Does NOT include fees. Actual returns ~0.20-0.40% worse than shown per trade.</td></tr>
         <tr><td>Price source</td><td>Binance spot API</td><td>Live prices fetched on page load. During outages, falls back to CoinGecko.</td></tr>
-        <tr><td>Avg hold time</td><td>8h (0.3 days)</td><td>Computed from current active picks. Historical may differ.</td></tr>
+        <tr><td>Avg hold time</td><td>9h (0.4 days)</td><td>Computed from current active picks. Historical may differ.</td></tr>
       </tbody></table>
 
       <h3>System Lifecycle</h3>
@@ -1132,6 +1132,19 @@ AUDIT DASHBOARD: tracks all picks, monitors TP/SL resolution, computes performan
         <th>BT WR</th><th>FWD WR</th><th>FWD Trades</th><th>FWD PF</th>
         <th>Conf</th><th>R:R</th><th>Avg PnL</th><th>Health</th>
       </tr></thead><tbody><tr>
+          <td><b>luxalgo_confluence</b></td>
+          <td class="num">5</td>
+          <td class="num">LONG:4, SHORT:1</td>
+          <td class="num" style="font-size:11px">ARB, BTC, JUP, STX, WIF</td>
+          <td class="num">43.9%</td>
+          <td class="num" style="color:#ef4444">45.4%</td>
+          <td class="num">1134</td>
+          <td class="num" style="color:#22c55e">1.21</td>
+          <td class="num">0.62</td>
+          <td class="num">1.7</td>
+          <td class="num" style="color:#22c55e">+1.32%</td>
+          <td class="num">healthy:5</td>
+        </tr><tr>
           <td><b>tsmom_volscaled</b></td>
           <td class="num">5</td>
           <td class="num">LONG:5</td>
@@ -1641,7 +1654,7 @@ AUDIT DASHBOARD: tracks all picks, monitors TP/SL resolution, computes performan
           <td style="font-size:11px">luxalgo_filters(1), mega_mutation(1)</td>
         </tr></tbody></table>
       <div class="verdict-box neutral">
-        <b>Volume Analysis:</b> The system generates 32 crypto picks over 7 days
+        <b>Volume Analysis:</b> The system generates 31 crypto picks over 7 days
         (avg 10/day).
         Volume is manageable but may miss opportunities if too conservative.
       </div>
