@@ -143,7 +143,7 @@ Not in `_NC_SCORE_EXEMPT_SOURCES` (PR #446 was not merged). No edit required. Fl
 
 ## PR
 
-PR opened for the PRUNE: see below (URL appended after push).
+PR #802 opened for the PRUNE: https://github.com/eltonaguiar/findtorontoevents_antigravity.ca/pull/802
 
 ---
 
