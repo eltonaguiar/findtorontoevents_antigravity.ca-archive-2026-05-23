@@ -858,7 +858,7 @@ items.
 | 21 | B9 | TradingAgents wire-in (shadow) | LOW | V1 ✓ | ⏳ blocked on V1 (B28 merged; waiting dashboard rebuild) |
 | 22 | B10 | UEPS KPI panel | LOW | V1 ✓ + n≥10 closes | ⏳ blocked on accrual |
 | 23 | B7 | CFTC COT live-wire | MED | V7 ✓ | ✅ confirmed on main — `cot_positioning` entry in JSON_PICK_SOURCES at dashboard_generator.py:3967; freshness guard (14d) at :6888 |
-| 24 | B5 | Cursor Phase 3 scoring | HIGH | B4 ✓ + 48h soak | ⏳ blocked on B4 soak (earliest: 2026-05-03 21:23 UTC) |
+| 24 | B5 | Cursor Phase 3 scoring | HIGH | B4 ✓ + 48h soak | 🔵 PR #764 open — feat/b5-concept-scorer-2026-05-04; awaiting human merge (2026-05-04) |
 | 25 | B6 | Cursor Phase 5 UI filters | LOW | B4 ✓ | ✅ confirmed on main — `f-concept` dropdown at `template.html:1105`, filter at :6692 |
 | 26 | B13 | Per-class HMM regime detection | HIGH | B12 ✓ + 7d soak | ⏳ blocked on B12 + 7d soak (earliest: 2026-05-08) |
 | 27 | B11 | ETF source diversification | LOW | none | 🔵 PR #674 open — fix/b11-complete-2026-05-02; awaiting human merge |
@@ -1018,6 +1018,23 @@ note.
   - **B15 (cross_asset_correlation.py)**: ✅ confirmed on main as opt-in sidecar.
 - **B11 investigation**: existing ETF emitters (`etf_sector_picks.json`, `leveraged_etf_decay_picks.json`, `non_crypto_agent/data/etf_picks.json`) are all stub/metadata files — zero actual picks. 0 ETF active picks in dashboard. The 86.8% kimi concentration figure is stale; B11 should first investigate why existing emitters produce 0 picks before adding more sources. Marking B11 as 🔬 needs-investigation.
 - **B14 (slippage stress test)**: ✅ actionable now — 1514 CRYPTO closed picks in `dashboard_data.json` with full `entry_price/take_profit/stop_loss/pnl_pct` fields. `tools/data/transaction_costs.json` exists from B16. PR #586 closed without merge. **B14 selected for this run.** Branch: `feat/b14-slippage-stress-2026-05-02`.
+
+**2026-05-04 loop iteration findings (this run):**
+- **V1**: ⏳ still pending — 0/60 active picks carry UEPS/long_term_value tags in `dashboard_data.json`. Root cause intentional: `UEPS_LONG_HORIZON_GATE_BYPASS_ENABLED` disabled by design; earliest enable 2026-05-15. No code action.
+- **V2**: ⏳ still pending — 0 EQUITY×POSITION closed picks. 2 active (LLY + RIOT). Self-resolves as picks close naturally.
+- **V3**: N/A re-verify — `alpha_engine/__init__.py` imports numpy (numpy not installed in this test env); last confirmed ✅ 2026-05-01.
+- **V4**: ✅ confirmed — `penny-skyrocket-runner.yml` + `penny-stock-picks.yml` both present in `.github/workflows/`.
+- **V5**: ✅ confirmed — `git log -- data/earnings/` returns auto-commit from 2026-05-04.
+- **V6**: ✅ confirmed — 60/60 active picks carry `concept_family`.
+- **V7**: ✅ confirmed — 0 bond_credit_spread picks = signal-availability gap; non-fail per criterion.
+- **B5 status**: ⏳ soak elapsed (B4 merged 2026-05-01; 48h ✅ by 2026-05-03 21:23 UTC). Another agent already opened PR #764 on `feat/b5-concept-scorer-2026-05-04` (27 tests). My local duplicate B5 implementation (19 tests, same approach) was discarded — NOT pushed. B5 row updated to 🔵 PR #764 open.
+- **B18 (shadow-mode auto-promotion)**: ✅ confirmed on main — `quality_gates.should_shadow_promote()` at quality_gates.py:1640; `_apply_shadow_promotion()` in dashboard_generator.py:11981; `shadow_mode` gate in dashboard_hc_rules.py:377. B18 row added to queue as ✅.
+- **Queue state**: All actionable items are either ✅, 🔵 awaiting human merge, or ⏳ blocked by design. No new 🟢 row consumed this iteration — queue is waiting for human merges (B5 #764, B17 #665, B2 #669, B14 #673, B26 #608). Loop continues next iteration; escalation threshold not yet reached.
+
+| Order | ID | Update |
+|------:|---|---|
+| 24 | B5 | 🔵 PR #764 open on `feat/b5-concept-scorer-2026-05-04` — awaiting human merge (soak ✅) |
+| 34 | B18 | ✅ confirmed on main — `should_shadow_promote` in quality_gates.py:1640 + `_apply_shadow_promotion` in dashboard_generator.py:11981 |
 
 ## 7. When to stop
 
