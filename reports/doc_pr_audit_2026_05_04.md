@@ -1,135 +1,134 @@
-# Documentation-PR Stall Audit — 2026-05-04
+# Doc-PR Merge State Audit — 2026-05-04
 
-**Audited:** 2026-05-04T01:00Z  
-**Scope:** All open PRs in `eltonaguiar/findtorontoevents_antigravity.ca`  
-**Definition of doc-PR:** all changed files are `*.md`, `docs/**`, `updates/**`, `reports/**`, `.planning/**`, OR the PR carries a `documentation` label.  
-**Definition of stalled:** open >72h with no commits or comments in the last 48h; OR has merge conflicts; OR has failing required checks not addressed in 48h; OR awaiting a review that was requested >5 days ago.
-
----
-
-## 1. Full Open-PR Inventory (4 open PRs)
-
-| # | Title | Doc-PR? | Why / Why Not |
-|---|---|:---:|---|
-| 754 | fix(sports): surface Odds API unauthorized + stale-picks banner | ❌ | Changes `.github/workflows/sports-betting-refresh.yml` + `live-monitor/sports-betting.html` |
-| 751 | fix: This Month / Next Month date filter bugs | ❌ | Mixed — `TORONTOEVENTS_ANTIGRAVITY/index.html` (code) + `updates/*.md` |
-| 745 | fix(resolver): wire MAX_HOLD_HOURS_BY_CLASS | ❌ | Changes `audit_trail/universal_pick_resolver.py` + `tests/test_universal_pick_resolver.py` |
-| 724 | investigation(forex+crypto): deep-dives + FOREX rescue plan + 5 new strategies | ✅ | All 6 files are `reports/*.md` + `FOREX_COMMODITIES_BONDS.MD` — zero code |
-
-**Doc-PRs found: 1 (PR #724 only)**
+**Snapshot time:** 2026-05-04T~06:00Z  
+**Auditor:** Claude Code (automated)  
+**Scope:** All open PRs + known doc-heavy PRs in flight as of 2026-05-03  
+**Goal alignment:** Goal #1 (audit dashboard / asset-class performance) doc-PRs flagged with ⭐
 
 ---
 
-## 2. Doc-PR Detail Table
+## Summary Table
 
-| Field | PR #724 |
-|---|---|
-| **Number** | 724 |
-| **Title** | investigation(forex+crypto): deep-dives + FOREX rescue plan + 5 new strategies |
-| **Branch** | `investigation/forex-crypto-deep-dives-2026-05-03` |
-| **Author** | eltonaguiar |
-| **Draft** | No |
-| **Age (days)** | ~0.9 d (created 2026-05-03T03:40Z) |
-| **Last activity (days ago)** | ~0.0 d (updatedAt 2026-05-04T00:42Z — < 2h ago) |
-| **Mergeable** | Not marked CONFLICTING |
-| **Review decision** | None (no human APPROVED / CHANGES_REQUESTED) |
-| **Check runs** | 1 run: `scan` = **success** |
-| **Labels** | None |
-| **Files changed** | 6 (all `.md`) |
+| PR# | Title (short) | Scope | Age | Last Update | CI | Stall? | Stall Reason | Suggested Action |
+|-----|--------------|-------|-----|-------------|-----|--------|-------------|------------------|
+| **#769** | feat(personas): ETF/Bond/Futures batch B | doc-PR | ~3h | 2026-05-04T04:55 | ✅ green | **No** | — | **Merge now** |
+| **#777** | fix(sports): EST day bucketing | code+doc | ~1h | 2026-05-04T05:11 | ❌ smoke+test(3.12) | Yes | CI failures | Fix CI; run deploy_sports_files.sh post-merge |
+| **#764** | feat(b5): concept-aware scoring shadow | code+doc | ~3h | 2026-05-04T04:55 | ❌ test(3.12) | Yes | CI fail + git 413 blocked key files | Fix CI; apply manual elite_scorer.py + quality_gates.py patch |
+| **#772** | feat(b9): adversarial debate → UEPS | code+doc | ~2h | 2026-05-04T04:55 | ❌ test(3.11) | Yes | CI fail + explicit human-hold in PR body | Fix CI; human review required before merge |
 
-### Files in PR #724
+### Historical PRs (from 2026-05-03 tracking list)
 
-| File | Type | Status |
-|---|---|---|
-| `FOREX_COMMODITIES_BONDS.MD` | Root-level MD | Added (651 lines) |
-| `reports/deep_dive_FOREX_2026_05_03.md` | reports/ | Added |
-| `reports/deep_dive_CRYPTO_quan_unknown_drag_2026_05_03.md` | reports/ | Added |
-| `reports/FOREX_RESCUE_CONSOLIDATED_2026_05_03.md` | reports/ | Added |
-| `reports/forex_corrupt_filter_analysis_2026_05_03.md` | reports/ | Added |
-| `reports/forex_new_strategies_2026_05_03.md` | reports/ | Added |
+| PR# | Title (short) | Scope | Outcome | Notes |
+|-----|--------------|-------|---------|-------|
+| #644 ⭐ | docs(audit): per-asset quality gate plan | doc-PR | ✅ MERGED 2026-05-03T22:00 | Goal #1 doc, landed |
+| #724 ⭐ | investigation(forex+crypto): deep-dives | doc-PR | ❌ CLOSED no-merge 2026-05-04T01:24 | 2 fabricated claims; consolidated doc superseded it |
+| #676 | data(events): quality follow-up | data-PR | ✅ MERGED 2026-05-03T21:52 | Goal #3 |
+| #608 | test(tradingagents): B26 smoke | code+doc | ✅ MERGED 2026-05-03T21:57 | |
+| #728 ⭐ | feat(b18): Shadow Probation template panel | code+doc | ✅ MERGED 2026-05-03T05:25 | Goal #1 UI gap closed |
+| #726 ⭐ | audit(hourly-04z): PF/WR refresh | doc-PR | ❌ CLOSED no-merge 2026-05-03T06:39 | Superseded; had issued "HOLD #660/#661" warning |
+| #660 ⚠️ | P0 Emergency Gate Fixes | code+doc | ✅ MERGED 2026-05-03T21:55 | **SEE FLAG BELOW** |
+| #661 ⚠️ | Infrastructure v2.0 — Track/PSR/Decay | code+doc | ✅ MERGED 2026-05-03T21:53 | **SEE FLAG BELOW** |
+| #615 | fix: scanner blockers (circuit breaker…) | code+doc | ✅ MERGED 2026-05-03T21:57 | |
+| #597 | P0 fixes + USDCHF investigation | code+doc | ✅ MERGED 2026-05-03T22:33 | |
+| #723 | feat(B18): shadow-mode auto-promotion v1 | code+doc | ❌ CLOSED no-merge 2026-05-03T20:27 | Superseded by #728 |
 
 ---
 
-## 3. Classification
+## Quick Wins — Mergeable Now
 
-| # | Title | age_days | last_activity_days | **Status** | Recommended Action |
-|---|---|---:|---:|---|---|
-| 724 | investigation(forex+crypto) deep-dives | 0.9 | 0.0 | **MERGEABLE_CLEAN** | Human owner review + peer ack, then merge |
+### #769 — feat(personas): ETF/Bond/Futures + cross-class operational personas (batch B)
 
-### Stalled criteria check for PR #724
-
-| Criterion | Result |
-|---|---|
-| Open >72h AND no activity in last 48h | ❌ No — only ~21h old, activity < 2h ago |
-| Merge conflicts | ❌ No — not flagged as CONFLICTING |
-| Failing required checks not addressed in 48h | ❌ No — `scan` = success, no other required checks |
-| Awaiting review requested >5 days ago | ❌ No — PR is <1 day old |
-
-**Result: PR #724 is NOT stalled by any strict criterion.**
-
-### Classification rationale
-
-PR #724 is classified **MERGEABLE_CLEAN** on mechanical criteria:
-- CI passes (scan: success)
-- No detected merge conflicts
-- No failing checks
-- Not a draft
-
-**Caveats before merging:**
-1. No human review approval exists yet — only a Codex bot `COMMENTED` review (submitted 2026-05-03T03:45Z, ~21h ago).
-2. PR body states: *"Peer ack required before any code PR ships."* This gate applies to the downstream code PRs that would implement the investigation findings, not to merging the investigation docs themselves. The doc files (deep-dives, rescue plan, strategy proposals) are safe to land without a code gate.
-3. **FOREX_RESCUE_CONSOLIDATED_2026_05_03.md** explicitly calls out that 2 claims in `deep_dive_FOREX_2026_05_03.md` were fabricated by an earlier agent and superseded. Both files are present in this PR so the record is self-consistent, but reviewers should be aware.
-4. The PR notes a pending mobile gzip verify (`trig_017S21udszbns7J99jjdZ7UT @ 03:45Z`) — unclear if completed.
+- **Files:** 22 new `.md` persona files in `tools/swarm/agent_personas/`, `INDEX.md` (+60 lines), `_registry.yaml` (+572 lines, 26→48 personas)
+- **CI:** ✅ `scan` PASS, `drift` PASS — no pytest-class checks triggered (pure doc/YAML)
+- **Reviews:** Codex bot `COMMENTED` (informational only, not a blocking `CHANGES_REQUESTED`)
+- **Age:** ~3h, not stale
+- **Mergeability:** Nothing blocking. Companion to batch A (crypto/equity/forex/commodity) which was already merged this session.
+- **Goal alignment:** Swarm persona library; supports Goal #1 deep-dive process (the audit gap swarm run `reports/audit_gap_major_swarm_2026_05_03.md` used earlier personas successfully).
+- **Action:** Merge directly.
 
 ---
 
-## 4. Summary Counts
+## Need Attention — Stalled with Specific Unblock
 
-| Category | Count |
-|---|---|
-| Total open PRs | 4 |
-| Doc-PRs (pure) | **1** |
-| Doc-PRs (mixed code + docs) | 1 (PR #751 excluded from this audit) |
-| MERGEABLE_CLEAN | 1 |
-| STALLED_NO_ACTIVITY | 0 |
-| STALLED_CONFLICT | 0 |
-| STALLED_FAILING_CHECKS | 0 |
-| STALLED_AWAITING_REVIEW | 0 |
-| DRAFT | 0 |
+### #777 — fix(sports): normalize EST day bucketing after midnight
+
+- **Stall reasons:**
+  1. CI `smoke` FAILURE
+  2. CI `test (3.12)` FAILURE
+  3. CI `test (3.11)` CANCELLED (downstream of 3.12 failure)
+- **Files changed:** `live-monitor/sports-betting.html` (EST `_toEST` rewrite + date-key comparison), `live-monitor/api/sports_picks.php` (EST fallback), `tests/sports_date_bucketing_regression.js` (new), `updates/2026-05-04-*.md` (2 doc files)
+- **Scope classification:** CODE-PR (primary code change) + 2 doc attachments
+- **Unblock action:**
+  1. Diagnose the `smoke` check failure — likely the Playwright Pick History API expectation (PR body already mentions 1 known pre-existing failure; confirm the new failures aren't from this PR's changes)
+  2. Fix any new test breakage in test(3.12)
+  3. After merge: **run `tools/deploy_sports_files.sh`** (CLAUDE.md mandate — two prior outages from skipping this)
+- **Priority:** Medium — sports Goal #2 fix but the page is usable without it (cosmetic date-label issue)
+
+### #764 — feat(b5): Cursor Phase 3 — concept-aware scoring in shadow mode
+
+- **Stall reasons:**
+  1. CI `test (3.12)` FAILURE
+  2. CI `test (3.11)` CANCELLED
+  3. **Critical gap:** PR body explicitly states git proxy HTTP 413 blocked pushing `alpha_engine/elite_scorer.py` and `audit_trail/quality_gates.py` hook additions. The branch is missing those files — the PR is architecturally incomplete.
+- **Files on branch:** `alpha_engine/concept_scorer.py` ✅, `tests/test_concept_scorer.py` ✅, `updates/2026-05-04-b5-concept-scorer.md` ✅, `reports/feedback/B5-*.md` ✅ — missing the actual wire-up hooks
+- **Scope:** CODE-PR (shadow scorer) + doc attachments. Not doc-primary.
+- **Unblock action:**
+  1. Fix CI test failures (likely caused by missing hook files breaking imports)
+  2. Apply the inline patch from the PR body to `elite_scorer.py:2744` (section 13 concept modifier) and `quality_gates.py` (EOF `concept_gate_shadow_audit` function)
+  3. Push those two files to the branch to complete the wire-up
+  4. Re-run CI
+- **Wire-Up Rule status:** Opt-in sidecar with documented wiring plan — compliant once the hook files land
+
+### #772 — feat(b9): wire adversarial debate shadow into UEPS emitter
+
+- **Stall reasons:**
+  1. CI `test (3.11)` FAILURE
+  2. CI `ueps-pytest` CANCELLED
+  3. CI `test (3.12)` CANCELLED
+  4. PR body contains explicit human gate: **"DO NOT ADMIN-MERGE — awaiting human review"**
+- **Files changed:** `tools/run_ueps_pickers.py` (adversarial call-site), `alpha_engine/adversarial_debate.py` (docstring update), `tests/test_ueps_adversarial_shadow.py` (5 new tests)
+- **Scope:** CODE-PR with opt-in shadow wiring. Default-OFF (`UEPS_ADVERSARIAL_ENABLED` unset = no-op).
+- **Unblock action:**
+  1. Diagnose test(3.11) failure — likely a dependency or import path issue
+  2. Fix and push
+  3. **Human must explicitly approve** before merge (PR author placed a hold)
+- **Note:** Wire-Up Rule is satisfied — `adversarial_debate` is now wired into `tools/run_ueps_pickers.run_screeners`.
 
 ---
 
-## 5. TOP-5 "Close or Unblock Now" List
+## Recommend Close
 
-Only 1 doc-PR exists. The list is ranked by urgency.
-
-### #1 — **PR #724** `investigation/forex-crypto-deep-dives-2026-05-03` — Unblock / Merge
-
-**Status:** MERGEABLE_CLEAN  
-**Age:** ~21h  
-**Why it needs attention:** This is the canonical investigation backing the FOREX rescue plan and CRYPTO drag re-attribution. Several downstream code PRs (corruption-filter fix, strategy wiring) are blocked on peer-ack of these docs. Every day these docs sit unmerged increases the chance of conflicting edits or a peer agent proposing the same fix independently.
-
-**Recommended actions (in order):**
-1. Owner reviews `reports/FOREX_RESCUE_CONSOLIDATED_2026_05_03.md` (authoritative doc) and `reports/forex_corrupt_filter_analysis_2026_05_03.md` (the corruption-filter root cause).
-2. Confirm mobile gzip verify is either done or not a merge blocker.
-3. Leave a GitHub review APPROVED or request changes within 24h.
-4. Merge once acked — no further CI concerns.
-
-*(No entries #2–#5: only one doc-PR is open as of this audit date.)*
+None of the currently open PRs warrant closing. The closed-without-merge historical PRs are already handled:
+- **#724** — correctly closed; investigation docs landed in consolidated `reports/FOREX_RESCUE_CONSOLIDATED_2026_05_03.md`
+- **#726** — correctly closed; hourly audit snapshot, superseded by subsequent work
+- **#723** — correctly closed; superseded by #728 (which shipped the UI panel)
 
 ---
 
-## 6. Non-Doc PRs Noted for Cross-Reference
+## ⚠️ Flag: #660 and #661 Merged Despite Prior HOLD
 
-These were excluded from the doc-PR audit but are mentioned because they interact with the doc-PR investigation findings:
+**Issue:** PR #726 (hourly audit, 2026-05-03T04Z) explicitly stated:
+> `#660 #661 — Plan v2.1 fabricated-stats family. Never merge.`
 
-| # | Title | Age | Status | Note |
-|---|---|---:|---|---|
-| 745 | fix(resolver): wire MAX_HOLD_HOURS_BY_CLASS | ~5h | `test (3.12)` FAILING | Code companion to FOREX investigation; 3.12 CI failure needs triage before merge |
-| 751 | fix: This Month / Next Month filter bugs | <1h | DRAFT, no checks yet | Mixed doc+code; marked draft, has APPROVED swarm review; operator action required to undraft |
-| 754 | fix(sports): surface Odds API diagnostic | <1h | scan+smoke PASS | Unrelated to doc-PRs; mechanically ready |
+Both PRs were subsequently merged on 2026-05-03T21:53–21:55 (~17h later).
+
+**What merged:**
+- **#660:** Replaced `elite_score` with `ml_score >= 0.82`, lowered R:R floor 0.8→1.25, abolished `WINNER_FILTER`, suspended Crypto C-Tier, `config/hf_quality_gates.json` v2
+- **#661:** `alpha_engine/track_calculator.py`, `alpha_engine/statistical_rigor.py`, `alpha_engine/decay_tracker.py` — institutional validation infrastructure
+
+**Risk:** The "fabricated-stats" concern in #726 was specifically about PRs from a "Plan v2.1" generation that contained unverified performance claims (+$1,901/month, +35% P&L, -0.17 elite_score correlation p=0.006). These numbers may not have been validated against live `dashboard_data.json`.
+
+**Recommended action:** Audit `config/hf_quality_gates.json` current state against pre-#660 baseline. Check whether the `ml_score >= 0.82` gate and `WINNER_FILTER` abolition are reflected in current `performance.asset_class_health` numbers (post-resolver-v2 snapshot from 2026-05-03T00:06Z). If the gates diverged performance, document in a `reports/post_660_661_gate_audit.md`.
 
 ---
 
-*Report generated by Claude Code audit agent on 2026-05-04.*  
-*Reproducer: spawn `doc-pr-audit` agent with instructions at top of this PR's body.*
+## Process Notes
+
+- **Data source:** GitHub API via MCP; all PR states verified directly
+- **Mergeability fields** (`mergeStateStatus`, `mergeable`): Not exposed by this API — CI conclusions used as proxy
+- **Open PR count:** 4 as of audit time (all created 2026-05-04; no PRs rotted from 2026-05-03 remain open)
+- **All 2026-05-03 doc-PRs resolved:** #644, #676, #608, #728 merged; #724, #726, #723 closed
+
+---
+
+*Report generated by Claude Code audit session, 2026-05-04. Source data: GitHub MCP pull_request_read + list_pull_requests.*
