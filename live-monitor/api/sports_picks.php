@@ -353,7 +353,12 @@ function sports_action_today($mysqli) {
         $dual_mode = 'stability';
     }
     $dr = $mysqli->query("SELECT MAX(pick_date) AS d FROM lm_sports_daily_picks");
-    $pickDate = date('Y-m-d');
+    
+    // Default to EST today
+    $estTz = new DateTimeZone('America/New_York');
+    $estNow = new DateTime('now', $estTz);
+    $pickDate = $estNow->format('Y-m-d');
+
     if ($dr && ($drow = $dr->fetch_assoc()) && $drow['d'] !== null && $drow['d'] !== '') {
         $pickDate = $drow['d'];
     }

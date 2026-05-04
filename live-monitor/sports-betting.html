@@ -1481,11 +1481,26 @@ function renderPmBadge(b) {
     return '<span class="badge" style="background:rgba(168,85,247,0.18);color:#c4b5fd;border:1px solid rgba(168,85,247,0.35)" title="' + title + '">PM &#10003; ' + pmConfPct + '%</span>';
 }
 function _toEST(d) {
-    return new Date(d.toLocaleString('en-US', {timeZone: 'America/New_York'}));
+    var dt = (d instanceof Date) ? d : new Date(d);
+    if (isNaN(dt.getTime())) return new Date();
+    try {
+        var parts = new Intl.DateTimeFormat('en-US', {
+            timeZone: 'America/New_York',
+            year: 'numeric', month: 'numeric', day: 'numeric',
+            hour: 'numeric', minute: 'numeric', second: 'numeric', hour12: false
+        }).formatToParts(dt);
+        var p = {};
+        for (var i = 0; i < parts.length; i++) { p[parts[i].type] = parts[i].value; }
+        var hr = parseInt(p.hour, 10); if (hr === 24) hr = 0;
+        return new Date(parseInt(p.year, 10), parseInt(p.month, 10) - 1, parseInt(p.day, 10), hr, parseInt(p.minute, 10), parseInt(p.second, 10));
+    } catch (e) {
+        // Fallback for very old browsers
+        return new Date(dt.toLocaleString('en-US', {timeZone: 'America/New_York'}));
+    }
 }
 function _estNow() { return _toEST(new Date()); }
 function _estDateStr(d) {
-    var e = (d instanceof Date) ? _toEST(d) : _toEST(new Date(d));
+    var e = _toEST(d);
     return e.getFullYear() + '-' + ('0'+(e.getMonth()+1)).slice(-2) + '-' + ('0'+e.getDate()).slice(-2);
 }
 function fmtTime(dt) {
