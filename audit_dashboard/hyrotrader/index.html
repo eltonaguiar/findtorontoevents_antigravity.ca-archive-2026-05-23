@@ -1140,7 +1140,39 @@ footer { margin-top: 32px; padding-top: 20px; border-top: 1px solid var(--border
       snapLines += "<div class=\"rule-row\"><span>Equity (now)</span><span>" + fmtNum(snap.equity_usdt) + "</span></div>";
       snapLines += "<div class=\"rule-row\"><span>Day start equity</span><span>" + fmtNum(snap.day_start_equity_usdt) + "</span></div>";
       snapLines += "<div class=\"rule-row\"><span>High-water (peak)</span><span>" + fmtNum(snap.high_water_equity_usdt) + "</span></div>";
-      snapLines += "<div class=\"rule-row\"><span>Trading days logged</span><span>" + fmtNum(snap.trading_days_logged) + "</span></div>";
+      // Tier-B #5 (2026-05-04): derive trading_days_logged from
+      // hyrotrader_journal.json::trades (count distinct UTC dates) instead
+      // of trusting the static snap.trading_days_logged. Surface a warning
+      // when the snapshot value disagrees with the derived count.
+      // Spec: reports/audit_unified_implementation_queue_2026_05_04.md
+      var derivedTradingDays = 0;
+      if (journal && Array.isArray(journal.trades) && journal.trades.length) {
+        var dateSet = {};
+        for (var iJ = 0; iJ < journal.trades.length; iJ++) {
+          var t = journal.trades[iJ];
+          var ts = t && (t.entry_time_utc || t.entry_time || t.timestamp_utc || t.timestamp);
+          if (ts) {
+            var dStr = String(ts).slice(0, 10); // YYYY-MM-DD
+            if (/^\d{4}-\d{2}-\d{2}$/.test(dStr)) dateSet[dStr] = 1;
+          }
+        }
+        derivedTradingDays = Object.keys(dateSet).length;
+      }
+      var snapTradingDays = (snap.trading_days_logged != null) ? snap.trading_days_logged : 0;
+      var tradingDaysCell = fmtNum(derivedTradingDays);
+      var tradingDaysHint = "";
+      if (derivedTradingDays !== snapTradingDays) {
+        // Snapshot/journal mismatch — call it out instead of silently picking one.
+        tradingDaysHint = " <span style=\"color:#fbbf24;font-size:0.78rem\" title=\"Snapshot reports " +
+          fmtNum(snapTradingDays) + " trading day(s) but the journal records " +
+          fmtNum(derivedTradingDays) + " distinct entry-date(s). Update hyrotrader_picks.json::account_snapshot.trading_days_logged or log trades into hyrotrader_journal.json.\">&#9888;</span>";
+      }
+      // If the snapshot reports realized PnL but the journal is empty, that
+      // is the canonical 'trading_days_logged=0 with -70.66 USDT PnL' bug.
+      if (derivedTradingDays === 0 && Math.abs(Number(snap.cumulative_pnl_usdt) || 0) > 0.01) {
+        tradingDaysHint += " <span style=\"color:#ef4444;font-size:0.72rem\">(journal empty but snap PnL is non-zero — log trades to reconcile)</span>";
+      }
+      snapLines += "<div class=\"rule-row\"><span>Trading days logged <span style=\"color:var(--dim);font-size:0.72rem\">(from journal)</span></span><span>" + tradingDaysCell + tradingDaysHint + "</span></div>";
       snapLines += "<div class=\"rule-row\"><span>Cum. PnL USDT</span><span>" + fmtNum(snap.cumulative_pnl_usdt) + "</span></div>";
       document.getElementById("account-snap").innerHTML = snapLines;
 
