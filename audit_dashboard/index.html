@@ -1841,19 +1841,7 @@ a:hover { text-decoration: underline; }
     </div>
   </div>
 
-  <!--
-    Mount point — populated server-side by audit_trail/dashboard_generator.py
-    at HTML build time, via audit_dashboard.ueps_section_renderer
-    .render_ueps_section() fed by alpha_engine/data/active_picks.json filtered
-    to pick_type in {long_term_value, swing}. The marker placeholder below
-    (UEPS_SECTION_HTML_PLACEHOLDER) is replaced server-side; the surrounding
-    "Building n=0/100" placeholder remains visible if the marker is not
-    substituted. The client-side IIFE further down ALSO fetches
-    audit_dashboard/data/ueps_picks.json as a refresh path; both layers
-    co-exist by design.
-    Note: do NOT nest `<\!-- ... -->` inside this block — HTML does not
-    support nested comments and the inner `-->` would close the outer.
-  -->
+  <!-- UEPS mount point (populated server-side by audit_trail/dashboard_generator.py via audit_dashboard.ueps_section_renderer.render_ueps_section, sourced from alpha_engine/data/active_picks.json filtered to pick_type in long_term_value/swing). Client IIFE below also fetches audit_dashboard/data/ueps_picks.json as a refresh layer. Do not embed comment delimiters in this block. -->
   <div id="ueps-section-mount">
     <div class="ueps-section" id="ueps-section" data-rendered-by="audit_dashboard.ueps_section_renderer"><h2 class="ueps-section-heading">US Equity Picks</h2><div class="ueps-tab-bar" role="tablist"><button class="ueps-tab active" data-tab="long-term" role="tab" aria-selected="true">Long-Term Value Holds</button><button class="ueps-tab" data-tab="swing" role="tab" aria-selected="false">Swing Plays</button><button class="ueps-tab" data-tab="closed" role="tab" aria-selected="false">Closed Holds</button></div><div class="ueps-tab-panel active" data-panel="long-term"><div class="ueps-empty-state"><p>Building track record for <strong>Long-Term Value Holds</strong>. No picks emitted yet - the screener has not yet produced n&ge;100 closed trades.</p><p>This tab will populate once the weekly/daily screener writes its first batch of picks. See <code>updates/long_term_value_project_2026-04-27/PROJECT.md</code> for status.</p></div></div><div class="ueps-tab-panel" data-panel="swing" hidden><div class="ueps-empty-state"><p>Building track record for <strong>Swing Plays</strong>. No picks emitted yet - the screener has not yet produced n&ge;100 closed trades.</p><p>This tab will populate once the weekly/daily screener writes its first batch of picks. See <code>updates/long_term_value_project_2026-04-27/PROJECT.md</code> for status.</p></div></div><div class="ueps-tab-panel" data-panel="closed" hidden><div class="ueps-empty-state"><p>Building track record for <strong>Closed Holds</strong>. No picks emitted yet - the screener has not yet produced n&ge;100 closed trades.</p><p>This tab will populate once the weekly/daily screener writes its first batch of picks. See <code>updates/long_term_value_project_2026-04-27/PROJECT.md</code> for status.</p></div></div></div>
     <div style="padding:30px;text-align:center;color:#94a3b8;background:rgba(15,23,42,0.4);border-radius:8px;">
