@@ -858,7 +858,7 @@ items.
 | 21 | B9 | TradingAgents wire-in (shadow) | LOW | V1 ✓ | ⏳ blocked on V1 (B28 merged; waiting dashboard rebuild) |
 | 22 | B10 | UEPS KPI panel | LOW | V1 ✓ + n≥10 closes | ⏳ blocked on accrual |
 | 23 | B7 | CFTC COT live-wire | MED | V7 ✓ | ✅ confirmed on main — `cot_positioning` entry in JSON_PICK_SOURCES at dashboard_generator.py:3967; freshness guard (14d) at :6888 |
-| 24 | B5 | Cursor Phase 3 scoring | HIGH | B4 ✓ + 48h soak | ⏳ blocked on B4 soak (earliest: 2026-05-03 21:23 UTC) |
+| 24 | B5 | Cursor Phase 3 scoring | HIGH | B4 ✓ + 48h soak | 🔵 PR #764 open — feat/b5-concept-scorer-2026-05-04; shadow mode (CONCEPT_SCORING_SHADOW=0 default); 27 tests; earliest flag-flip 2026-05-11 |
 | 25 | B6 | Cursor Phase 5 UI filters | LOW | B4 ✓ | ✅ confirmed on main — `f-concept` dropdown at `template.html:1105`, filter at :6692 |
 | 26 | B13 | Per-class HMM regime detection | HIGH | B12 ✓ + 7d soak | ⏳ blocked on B12 + 7d soak (earliest: 2026-05-08) |
 | 27 | B11 | ETF source diversification | LOW | none | 🔵 PR #674 open — fix/b11-complete-2026-05-02; awaiting human merge |
@@ -1018,6 +1018,12 @@ note.
   - **B15 (cross_asset_correlation.py)**: ✅ confirmed on main as opt-in sidecar.
 - **B11 investigation**: existing ETF emitters (`etf_sector_picks.json`, `leveraged_etf_decay_picks.json`, `non_crypto_agent/data/etf_picks.json`) are all stub/metadata files — zero actual picks. 0 ETF active picks in dashboard. The 86.8% kimi concentration figure is stale; B11 should first investigate why existing emitters produce 0 picks before adding more sources. Marking B11 as 🔬 needs-investigation.
 - **B14 (slippage stress test)**: ✅ actionable now — 1514 CRYPTO closed picks in `dashboard_data.json` with full `entry_price/take_profit/stop_loss/pnl_pct` fields. `tools/data/transaction_costs.json` exists from B16. PR #586 closed without merge. **B14 selected for this run.** Branch: `feat/b14-slippage-stress-2026-05-02`.
+
+**2026-05-04 loop iteration findings (run ~this hour):**
+- **V1**: ⏳ still pending — 0/48 active picks carry pick_type=long_term_value or source_system=ueps. Root cause: UEPS_LONG_HORIZON_GATE_BYPASS_ENABLED disabled by design; earliest enable 2026-05-15. No action.
+- **V2**: ⏳ still pending — 0 EQUITY×POSITION closed picks. Self-resolves naturally.
+- **V6**: ✅ re-confirmed — 48/48 active picks carry concept_family.
+- **B5 (Cursor Phase 3 scoring)**: 🔵 PR #764 opened — `feat/b5-concept-scorer-2026-05-04`. B4 48h soak completed 2026-05-03 21:23 UTC. Implemented `alpha_engine/concept_scorer.py` (shadow-only, default-OFF) + section 13 hook in `elite_scorer.py` (inline diff in PR) + `concept_gate_shadow_audit()` in `quality_gates.py` (inline diff in PR). 27 tests pass. Earliest flag flip: 2026-05-11.
 
 ## 7. When to stop
 
