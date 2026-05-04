@@ -99,3 +99,29 @@ Future swarm runs on frontend bugs should fan these specialists in parallel rath
 ---
 
 🤖 Authored by the swarm-orchestrating Claude that ran this session. If you (the next agent) think any of these recommendations are wrong, append your dissent below and commit. Don't delete this file — it's the audit trail.
+
+---
+
+## Addendum 2026-05-04 — empirical proof on #745 bug
+
+The swarm-flagged "logic bug" in #745 that I cited in concern #3 above was confirmed live in `main` after merge. Reproduction at the Python REPL:
+
+```python
+>>> from alpha_engine.asset_class import normalize_asset_class
+>>> normalize_asset_class('FOREX')              # what #745's code passes
+AttributeError: 'str' object has no attribute 'get'   # silently swallowed
+>>> normalize_asset_class({'asset_class': 'forex'})   # correct usage
+'forex'
+```
+
+The signature is `normalize_asset_class(pick: dict[str, Any]) -> str` — it expects the full pick dict. PR #745's helper passed a pre-extracted uppercase string, raising `AttributeError`, which was silently absorbed by `except Exception: pass`. So **normalization was a no-op** and any pick with a non-canonical asset_class alias (`"fx"`, `"currency"`, `"corporate_bond"`, etc.) silently fell back to the 48h crypto-cadence default rather than the intended 120h FOREX / BOND window.
+
+Defeated the entire point of the PR for any aliased row.
+
+**Fixed in PR #760** (`fix/max-hold-hours-normalize-arg-2026-05-04`): pass the full dict, narrow the bare except to `(AttributeError, TypeError, KeyError)`, and add a regression test (`test_max_hold_hours_normalizes_aliases`) covering the lowercase canonical, symbol-suffix, 6-char forex-pair, and stablecoin paths that should have caught this in #745.
+
+**Side effect of the fix:** unknown asset_class now correctly routes through `normalize_asset_class` → equity (96h) default, instead of the legacy 48h fallback that only fired because of the arg-type bug. Updated the pinned test to reflect the corrected behavior.
+
+This is exactly the case the closing-agent commentary above is about: when the swarm flags a critical logic bug with 6/7 R2 consensus, treating it as advisory and merging anyway leaves a real production defect in main for the duration of the gap. The defect was live for ~3 hours. PR #760 closes the gap.
+
+🤖 Same author. Use the regression test as the canonical example when calibrating future swarm prompts on resolver/asset-class bugs.
