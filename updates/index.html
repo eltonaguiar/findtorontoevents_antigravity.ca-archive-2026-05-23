@@ -131,7 +131,18 @@
       </div>
 
       <div class="update-meta-row">
-        <span><strong>Branches:</strong> <code>chore/super-swarm-synthesis-2026-05-04</code> (19027e52d63), <code>feat/audit-score-tooltips-2026-05-04</code> (ace637d7a96), <code>feat/rr-hard-gate-shadow-2026-05-04</code> (149fbacd), <code>fix/today-tomorrow-week-zero-events-2026-05-04</code> (d85e6fd6b6e), <code>fix/sports-stale-data-hardening-2026-05-04</code> (40f98fe0)</span>
+        <span><strong>Branches:</strong> <code>chore/super-swarm-synthesis-2026-05-04</code> (19027e52d63), <code>feat/audit-score-tooltips-2026-05-04</code> (7-commit chain through df7a8729746), <code>feat/rr-hard-gate-shadow-2026-05-04</code> (149fbacd), <code>fix/today-tomorrow-week-zero-events-2026-05-04</code> (d85e6fd6b6e), <code>fix/sports-stale-data-hardening-2026-05-04</code> (40f98fe0)</span>
+      </div>
+
+      <div style="font-size:0.85em;background:rgba(34,197,94,0.06);border:1px solid rgba(34,197,94,0.3);border-radius:6px;padding:8px 12px;margin:10px 0;color:#86efac;line-height:1.5">
+        <strong style="color:#22c55e">&#x1F195; ADDITIONAL AUDIT/HYROTRADER FIXES (added 2026-05-04 ~08:50 UTC):</strong>
+        <ul style="margin:6px 0 0 22px;line-height:1.5">
+          <li><strong>Tier-A #2 PF contradiction footnote</strong> on <code>/audit</code> &mdash; amber-banner disclosure that <code>asset_class_health</code> (full-history) and <code>hf_stats.by_asset_class</code> (recent subset) often show different PF/WR for the same class. Concrete contradictions cited: CRYPTO 1.25 vs 0.89; COMMODITY 1.78 vs 1.09. Recommendation surfaced: weigh recent panel for sizing decisions.</li>
+          <li><strong>Tier-A #3 tiered n-guard</strong> in <code>audit_trail/dashboard_generator.py::compute_asset_class_health</code> &mdash; raised <code>min_stable_n</code> 50→100 (CLAUDE.md charter T2 floor) and added a <code>candidate</code> tier between thin_sample and stable. ETF (n=87) was incorrectly labeled "stable" pre-fix; now correctly "candidate". Behavior pinned by 6/6 new pytest tests.</li>
+          <li><strong>Tier-B #5 hyrotrader <code>trading_days_logged</code></strong> derived from journal entries instead of trusting the static snapshot field. Surfaces an amber-warning icon when snapshot disagrees with journal-derived count, and a red-text inline hint when journal is empty but snapshot reports realized PnL (the canonical "0 trading days, -70.66 USDT" bug now visible).</li>
+          <li><strong>Tier-B #6 <code>hyro_quan_bridge.json</code> regression guard</strong> in <code>tools/hyro_quan_bridge.py</code> &mdash; writer refuses to overwrite an existing bridge with FEWER symbols than before unless <code>--allow-symbol-regression</code> is passed (root cause of the Apr 18 truncation-to-BTCUSDT incident). Hyrotrader page now shows red pill + truncation banner when symbol count &lt; 5, with the full 15-symbol regenerate command inline.</li>
+          <li><strong>EQUITY capped vs raw PnL caveat tooltip</strong> &mdash; surfaces the system_clean_metrics raw 363.32 vs capped 35.71 (10× gap) directly in the asset-class summary row.</li>
+        </ul>
       </div>
 
       <h3 style="color:#a78bfa;margin:14px 0 6px;font-size:1.05em">By domain — DONE today</h3>
