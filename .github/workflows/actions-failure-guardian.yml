@@ -1,56 +1,48 @@
-name: Actions Failure Guardian
+# This workflow monitors failed GitHub Actions and automatically retries them
+# It runs every 30 minutes to catch and recover from transient failures
+
+name: actions-failure-guardian
 
 on:
-  schedule:
-    - cron: '0 */4 * * *'     # Every 4h (was hourly  failures don't need hourly detection)
   workflow_dispatch:
-
-permissions:
-  actions: write
-  contents: read
+  schedule:
+    - cron: '*/30 * * * *'  # Every 30 minutes
 
 jobs:
-  guard:
-    runs-on: ${{ vars.ACTIONS_RUNNER_LABEL || 'ubuntu-latest' }}
-    timeout-minutes: 10
-
+  monitor-and-retry:
+    runs-on: ubuntu-latest
     steps:
-      - name: Checkout
-        uses: actions/checkout@v6
+      - name: Checkout repository
+        uses: actions/checkout@v4
 
       - name: Setup Python
-        uses: actions/setup-python@v6
+        uses: actions/setup-python@v5
         with:
-          update-environment: false
           python-version: '3.11'
 
-      - name: Install deps
+      - name: Install dependencies
         run: |
           python -m pip install --upgrade pip
           pip install requests
 
-      - name: Scan unresolved failures and trigger reruns
+      - name: Run failure guardian script
         env:
-          GITHUB_TOKEN: ${{ github.token }}
-          FAILURE_GUARD_BRANCH: main
-          FAILURE_GUARD_PAGES: "6"
-          FAILURE_GUARD_PER_PAGE: "100"
-          FAILURE_GUARD_MAX_AGE_HOURS: "72"
-          FAILURE_GUARD_WORKFLOW_STALE_HOURS: "168"
-          FAILURE_GUARD_WORKFLOW_PAGES: "6"
-          # Chronic cancel: latest=completed/cancelled, many cancels in window, no success in window, no green run in N hours (see actions_failure_guardian.py)
-          FAILURE_GUARD_CHRONIC_WINDOW: "15"
-          FAILURE_GUARD_CHRONIC_MIN_CANCELLED: "4"
-          FAILURE_GUARD_CHRONIC_MIN_RUNS: "5"
-          FAILURE_GUARD_CHRONIC_MIN_HOURS_NO_SUCCESS: "48"
-          DISCORD_WEBHOOK_URL: ${{ secrets.DISCORD_WEBHOOK_URL }}
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GITHUB_REPOSITORY: ${{ github.repository }}
         run: |
           python scripts/actions_failure_guardian.py
 
-      - name: Upload guardian report
-        uses: actions/upload-artifact@v4
-        with:
-          name: actions-failure-guardian-${{ github.run_number }}
-          path: reports/actions_failure_guardian.json
-          if-no-files-found: warn
+      - name: Commit updated status
+        run: |
+          git config user.name "Hermes Agent"
+          git config user.email "hermes@agent.com"
+          git add updates/failure_guardian_status.json
+          git add audit_trail/data/actions_failure_log.json
+          git commit -m "Update actions failure guardian status" || echo "No changes to commit"
+          git push
 
+      - name: Notify on critical failures
+        if: failure()
+        run: |
+          echo "CRITICAL: Actions failure guardian failed to run"
+          echo "Manual intervention required to investigate workflow failures"
