@@ -8,6 +8,10 @@ on:
     - cron: '0 14,20 * * *'  # 10am, 4pm EST
   workflow_dispatch:
 
+concurrency:
+  group: sports-prediction-market-sync
+  cancel-in-progress: false
+
 jobs:
   sync:
     runs-on: ${{ vars.ACTIONS_RUNNER_LABEL || 'ubuntu-latest' }}
