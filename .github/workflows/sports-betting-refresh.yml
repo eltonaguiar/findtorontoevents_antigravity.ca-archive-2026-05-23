@@ -284,6 +284,20 @@ jobs:
           --sports nba,wnba,nhl,nfl,mlb,ncaab,ncaaf,mls,epl,ufc \
           || echo "Multi-source fallback skipped"
 
+    # Schedule-coverage verification gate. No-key cross-check of pipeline events
+    # against TheSportsDB free schedule API (key=123, hardcoded + public). Acts
+    # as a SANITY GATE — does NOT inject rows. Reports drift to
+    # data/sports_schedule_gate_<UTC>.json. continue-on-error so a TSDB
+    # rate-limit / outage never blocks the auto-place / settle steps.
+    - name: TheSportsDB schedule-coverage gate (verification only)
+      continue-on-error: true
+      run: |
+        echo "=== TheSportsDB Schedule-Coverage Gate ==="
+        python3 live-monitor/thesportsdb_schedule_gate.py \
+          --report-only \
+          --sports nba,nhl,nfl,mlb,mls,epl,ncaab,ncaaf,ufc \
+          || echo "TheSportsDB schedule gate exited non-zero (info-only)"
+
     # --- Optional extra data-source scrapers ----------------------------------
     # All steps below are additive, gated on workflow_dispatch input OR the
     # 03:00 UTC cron slot only (to avoid hammering free APIs 5x/day). Each is
