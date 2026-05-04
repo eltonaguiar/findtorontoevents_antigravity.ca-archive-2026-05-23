@@ -167,7 +167,7 @@ deltas before writing code.
 
 | Order | ID | Title | Risk | Prereqs (must be ✅) | Status |
 |------:|---|---|---|---|---|
-| 1 | V1 | UEPS picks reach active_picks | n/a | B28 ✓ merged #582 | ⏳ pending dashboard rebuild — NOTE: B28 routes UEPS via JSON_PICK_SOURCES (dashboard_data.json not active_picks.json); V1 check command must query dashboard_data.json (2026-05-02) |
+| 1 | V1 | UEPS picks reach active_picks | n/a | B28 ✓ merged #582 | ✅ 2026-05-04 — 17/77 active picks carry source_system=ueps or id prefix ueps_ in dashboard_data.json; criterion met (≥1). Unblocks B9 + B10. |
 | 2 | V2 | Equity reclassify to POSITION | n/a | dashboard rebuild | ⏳ pending — 0 EQUITY×POSITION in dashboard_data.json active or closed (2026-05-02 re-verified) |
 | 3 | V3 | TradingAgents dry-run dormant | n/a | merge of #544 ✓ | ✅ 2026-05-01 — "TRADINGAGENTS_EMITTER_ENABLED: OFF" + zero file writes |
 | 4 | V4 | Penny skyrocket cron wired | n/a | merge of #546 ✓ | ✅ 2026-05-01 — penny-skyrocket-runner.yml + penny-stock-picks.yml both present |
@@ -179,7 +179,7 @@ deltas before writing code.
 | 10 | B3 | Freshness empty_lanes ext | LOW | B2 in flight | ✅ merged #579 — 2026-05-01 21:22 UTC |
 | 11 | B4 | Cursor Phase 2 concept registry | MED | #548 ✓ | ✅ merged #566 — 2026-05-01 21:23 UTC; unlocks B5 (after 48h soak) + B6 |
 | 12 | B8 | Kill-switch leak verify | UNK | none | ✅ merged #567 — 2026-05-01 21:22 UTC |
-| 13 | B9 | TradingAgents wire-in (shadow) | LOW | V1 ✓ | ⏳ blocked on V1 (B28 merged; waiting dashboard rebuild) |
+| 13 | B9 | TradingAgents wire-in (shadow) | LOW | V1 ✓ | 🟢 ready — V1 ✅ 2026-05-04; picked up this iteration |
 | 14 | B10 | UEPS KPI panel | LOW | V1 ✓ + n≥10 closes | ⏳ blocked on accrual |
 | 15 | B7 | CFTC COT live-wire | MED | V7 ✓ | 🔵 PR open — fix/b7-cot-schema-audit-2026-05-02 (2026-05-02) |
 | 16 | B5 | Cursor Phase 3 scoring | HIGH | B4 ✓ + 48h soak | ⏳ blocked on B4 + 48h soak (B4 merged 2026-05-01 21:23 UTC; earliest: 2026-05-03 21:23) |
@@ -855,10 +855,10 @@ items.
 | 18 | B8 | Kill-switch leak verify | UNK | none | ✅ merged #567 — 2026-05-01 21:22 UTC |
 | 19 | B24 | TradingAgents placeholder fix | LOW | none | ✅ merged #583 — 2026-05-01 21:20 UTC |
 | 20 | B28 | UEPS JSON_PICK_SOURCES race fix | LOW | none | ✅ merged #582 — 2026-05-01 21:22 UTC |
-| 21 | B9 | TradingAgents wire-in (shadow) | LOW | V1 ✓ | ⏳ blocked on V1 (B28 merged; waiting dashboard rebuild) |
+| 21 | B9 | TradingAgents wire-in (shadow) | LOW | V1 ✓ | 🟢 ready — V1 ✅ 2026-05-04; in-flight this iteration |
 | 22 | B10 | UEPS KPI panel | LOW | V1 ✓ + n≥10 closes | ⏳ blocked on accrual |
 | 23 | B7 | CFTC COT live-wire | MED | V7 ✓ | ✅ confirmed on main — `cot_positioning` entry in JSON_PICK_SOURCES at dashboard_generator.py:3967; freshness guard (14d) at :6888 |
-| 24 | B5 | Cursor Phase 3 scoring | HIGH | B4 ✓ + 48h soak | ⏳ blocked on B4 soak (earliest: 2026-05-03 21:23 UTC) |
+| 24 | B5 | Cursor Phase 3 scoring | HIGH | B4 ✓ + 48h soak | 🟢 soak elapsed 2026-05-03 21:23 UTC; next iteration after B9 lands |
 | 25 | B6 | Cursor Phase 5 UI filters | LOW | B4 ✓ | ✅ confirmed on main — `f-concept` dropdown at `template.html:1105`, filter at :6692 |
 | 26 | B13 | Per-class HMM regime detection | HIGH | B12 ✓ + 7d soak | ⏳ blocked on B12 + 7d soak (earliest: 2026-05-08) |
 | 27 | B11 | ETF source diversification | LOW | none | 🔵 PR #674 open — fix/b11-complete-2026-05-02; awaiting human merge |
@@ -1018,6 +1018,13 @@ note.
   - **B15 (cross_asset_correlation.py)**: ✅ confirmed on main as opt-in sidecar.
 - **B11 investigation**: existing ETF emitters (`etf_sector_picks.json`, `leveraged_etf_decay_picks.json`, `non_crypto_agent/data/etf_picks.json`) are all stub/metadata files — zero actual picks. 0 ETF active picks in dashboard. The 86.8% kimi concentration figure is stale; B11 should first investigate why existing emitters produce 0 picks before adding more sources. Marking B11 as 🔬 needs-investigation.
 - **B14 (slippage stress test)**: ✅ actionable now — 1514 CRYPTO closed picks in `dashboard_data.json` with full `entry_price/take_profit/stop_loss/pnl_pct` fields. `tools/data/transaction_costs.json` exists from B16. PR #586 closed without merge. **B14 selected for this run.** Branch: `feat/b14-slippage-stress-2026-05-02`.
+
+**2026-05-04 loop iteration findings:**
+- **V1**: ✅ CONFIRMED — re-checked `audit_dashboard/data/dashboard_data.json`: 17/77 active picks carry `source_system=ueps` or `id` prefix `ueps_`. Criterion met (≥1). This unblocks B9 + B10.
+- **V2**: ⏳ still pending — 0 EQUITY×POSITION closed picks. Self-resolves as picks close naturally. No intervention needed.
+- **V6**: ✅ re-confirmed — 77/77 active picks carry `concept_family`.
+- **B5 (Cursor Phase 3)**: soak complete — B4 merged 2026-05-01 21:23 UTC, 48h elapsed. B5 now 🟢 ready for next iteration after B9 lands.
+- **B9 selected for this run** — first 🟢 ready row in the queue (order 13/21). Branch: `feat/b9-adversarial-shadow-2026-05-04`. Feedback docs at `reports/feedback/B9-*.md`.
 
 ## 7. When to stop
 
