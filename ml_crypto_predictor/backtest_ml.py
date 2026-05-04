@@ -89,6 +89,16 @@ def backtest_pair(pair, df, model_path, scaler_path, tp, sl):
     return {'sharpe': round(sharpe, 2), 'n_trades': int(np.sum(predictions > 0.5))}
 
 def run_backtest():
+    # Optional W&B drift logging (no-op if WANDB_API_KEY unset). See
+    # tools/wandb_logger.py and Hermes UNUSED_TOOLS_VALUE_ADD.md item #3.
+    try:
+        from tools.wandb_logger import wb_init, wb_log, wb_finish
+    except Exception:
+        wb_init = wb_log = wb_finish = lambda *a, **k: False
+    wb_init(project="findtorontoevents-ml",
+            name="ml_crypto_predictor_backtest",
+            tags=["ml_crypto_predictor", "backtest"],
+            config={"commission": COMMISSION_RATE, "slippage": SLIPPAGE_RATE})
     conn = sqlite3.connect(DB_PATH)
     pairs = pd.read_sql("SELECT DISTINCT pair FROM klines", conn)['pair'].tolist()
     results = {}
@@ -101,6 +111,10 @@ def run_backtest():
         tp, sl = load_optimal_tp_sl(pair)
         pair_result = backtest_pair(pair, df, model_path, scaler_path, tp, sl)
         results[pair] = pair_result
+        wb_log({
+            f"{pair}/sharpe": pair_result.get("sharpe"),
+            f"{pair}/n_trades": pair_result.get("n_trades"),
+        })
     conn.close()
     # Generate picks
     picks = sorted(results.items(), key=lambda x: x[1]['sharpe'], reverse=True)[:5]
@@ -110,6 +124,15 @@ def run_backtest():
     print(output)
     with open(os.path.join(BACKTEST_DIR, 'latest.txt'), 'w') as f:
         f.write(output)
+    if results:
+        sharpes = [r["sharpe"] for r in results.values() if r.get("sharpe") is not None]
+        wb_log({
+            "summary/n_pairs": len(results),
+            "summary/mean_sharpe": (sum(sharpes) / len(sharpes)) if sharpes else 0,
+            "summary/max_sharpe": max(sharpes) if sharpes else 0,
+            "summary/min_sharpe": min(sharpes) if sharpes else 0,
+        })
+    wb_finish()
     print("Backtest complete. Results in backtest_results/latest.txt")
 
 if __name__ == '__main__':
