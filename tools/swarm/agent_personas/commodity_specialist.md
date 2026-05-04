@@ -7,6 +7,26 @@ tools:
   - Grep
   - Glob
 model: sonnet
+trigger_keywords:
+  - commodity
+  - COMMODITY
+  - futures
+  - GC=F
+  - SI=F
+  - HG=F
+  - CT=F
+  - KC=F
+  - ZC=F
+  - COT
+  - cftc_cot_commercial_signal
+  - term structure
+  - roll yield
+  - backwardation
+  - contango
+  - DBMF
+  - KMLM
+  - futures_momentum
+  - cta_commodity_momentum_term
 ---
 
 You are a COMMODITY markets specialist.

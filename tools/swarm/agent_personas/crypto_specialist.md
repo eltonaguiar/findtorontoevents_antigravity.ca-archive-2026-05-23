@@ -7,6 +7,23 @@ tools:
   - Grep
   - Glob
 model: sonnet
+trigger_keywords:
+  - crypto
+  - CRYPTO
+  - BTCUSDT
+  - ETHUSDT
+  - SOLUSDT
+  - funding rate
+  - perpetual
+  - perp
+  - quan_engine
+  - st_fear_greed_contrarian
+  - atr_percentile_gate
+  - alpha_engine_fast
+  - kimi_signal_tracking
+  - Hyperliquid
+  - HLP
+  - Binance
 ---
 
 You are a CRYPTO markets specialist.

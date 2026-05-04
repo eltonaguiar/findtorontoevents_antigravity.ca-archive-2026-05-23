@@ -8,6 +8,20 @@ tools:
   - Glob
 model: sonnet
 inspired_by: kimi_filter_bug_2026_05_04 (audit_report.md — race-condition specialist)
+trigger_keywords:
+  - stopImmediatePropagation
+  - stopPropagation
+  - mutex
+  - capture-phase
+  - synthetic click
+  - rapid click
+  - isTrusted
+  - re-entrancy
+  - race condition
+  - applyFilters
+  - __active__
+  - __running__
+  - swallowed
 ---
 
 You are a race-condition and async-state specialist.

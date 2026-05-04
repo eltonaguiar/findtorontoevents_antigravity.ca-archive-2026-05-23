@@ -8,6 +8,19 @@ tools:
   - Glob
 model: sonnet
 inspired_by: kimi_filter_bug_2026_05_04 (FINDINGS.md + plan.md)
+trigger_keywords:
+  - synthesize
+  - synthesizer
+  - merge findings
+  - specialist outputs
+  - ranked plan
+  - deploy-readiness
+  - TL;DR table
+  - deploy today
+  - this week
+  - next sprint
+  - consolidate
+  - multi-specialist
 ---
 
 You are a coordinator/synthesizer.

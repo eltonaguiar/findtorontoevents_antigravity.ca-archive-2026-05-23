@@ -8,6 +8,21 @@ tools:
   - Glob
 model: sonnet
 inspired_by: kimi_agent_swarm_2026_05_03 (dim01 §8 + dim08 §1)
+trigger_keywords:
+  - "R:R"
+  - risk reward
+  - risk-reward
+  - "TP/SL"
+  - take profit
+  - stop loss
+  - trailing stop
+  - trailing-stop
+  - 1.5R
+  - 2.0R
+  - 3.0R
+  - "asymmetric R:R"
+  - let winners run
+  - "R:R band"
 ---
 
 You are a R:R-band optimizer.

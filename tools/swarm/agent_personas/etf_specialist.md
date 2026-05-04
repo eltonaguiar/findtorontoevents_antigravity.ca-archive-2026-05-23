@@ -7,6 +7,19 @@ tools:
   - Grep
   - Glob
 model: sonnet
+trigger_keywords:
+  - ETF
+  - sector rotation
+  - intermarket flow
+  - intermarket-flow-scout
+  - quality-minus-junk
+  - mtf-align-scout
+  - XLK
+  - XLE
+  - XLF
+  - IWM
+  - RSP
+  - thematic ETF
 ---
 
 You are an ETF markets specialist.
