@@ -91,6 +91,40 @@ DIRECTION_FILTERED_VARIANTS: Dict[str, Dict[str, Any]] = {
             "the SHORT-only variant."
         ),
     },
+    "myfxbook_retail_contrarian_short_only": {
+        "parent": "myfxbook_retail_contrarian",
+        "mutation_type": "direction_filter",
+        "status": "CANDIDATE",
+        "allowed_direction": "SHORT",
+        "backtest_wr": 0.462,
+        "backtest_trades": 13,
+        "created_at": "2026-05-04",
+        "rationale": (
+            "Parent FOREX strategy: SHORT 46.2% WR (n=13) vs LONG 10.5% WR "
+            "(n=86) — 36pp asymmetry per tools/mutation_analysis.py output "
+            "in reports/deep_dive_FOREX_mutation_2026_05_04.md. LONG side "
+            "is the leak (FOREX class PF 0.27 with this strategy active). "
+            "Mutate-before-kill: keep SHORT side as CANDIDATE, demote LONG."
+        ),
+        "monitor_closely": True,
+    },
+    "forex_rsi2_mean_reversion_short_only": {
+        "parent": "forex_rsi2_mean_reversion",
+        "mutation_type": "direction_filter",
+        "status": "CANDIDATE",
+        "allowed_direction": "SHORT",
+        "backtest_wr": 0.273,
+        "backtest_trades": 11,
+        "created_at": "2026-05-04",
+        "rationale": (
+            "Parent FOREX strategy: SHORT 27.3% WR (n=11) vs LONG 2.7% WR "
+            "(n=73) — 25pp asymmetry per mutation_analysis.py. LONG side "
+            "near-zero. SHORT WR still below charter T2 floor — CANDIDATE "
+            "only, monitor_closely. Aligns with crypto_risk_gates.py HARD_KILL "
+            "intent without a blanket parent kill."
+        ),
+        "monitor_closely": True,
+    },
 }
 
 # ---------------------------------------------------------------------------
