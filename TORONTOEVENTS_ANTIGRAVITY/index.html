@@ -90,19 +90,38 @@
               var events = Array.isArray(parsed) ? parsed
                           : (parsed && Array.isArray(parsed.events) ? parsed.events : null);
               if (!events) throw new Error("Unexpected shape from " + src);
-               // 2026-05-04 hotfix (filter_bug_investigation_2026_05_03.md):
-               // PREVIOUSLY this dropped events whose start_date < today. That
-               // created an asymmetry — React's EventFeed renders the FULL
-               // unfiltered set, but __RAW_EVENTS__ was a subset, so cards
-               // for past-dated events (2025-05-23 zombies, multi-day past-
-               // start ongoing events like "& Juliet") had eventData=null at
-               // applyFilters() time. The past-filter at ~3562 then fell back
-               // to __parseCardDisplayedDate__, which can't tell "MAY 23"
-               // (2025) apart from "MAY 23" (2026) and assumes current year,
-               // letting zombies survive the gate. Including past events
-               // makes title-lookup succeed; the past-filter then sees
-               // eventData.end_date < today and hides them correctly. Multi-
-               // day ongoing events (start past, end >=today) also surface.
+               // PR #751 selective filter (start>=today OR end>=today)
+               // combined with main's PR #750 documentation. The filter
+               // form is more efficient than no-filter — it drops purely-
+               // past events (~4400 of 11290) so __RAW_EVENTS__ stays
+               // lean — while still keeping multi-day running shows
+               // (& Juliet, museums) by checking end_date too. Comment
+               // history below for context:
+               //
+               // Asymmetry-bug background (from PR #750): React's
+               // EventFeed renders the FULL unfiltered set. If
+               // __RAW_EVENTS__ were a strict-future-start-only subset
+               // (the PRE-PR-751 form: start>=today only), cards for
+               // past-dated events (2025-05-23 zombies, multi-day past-
+               // start ongoing events like "& Juliet") had eventData=
+               // null at applyFilters() time. The past-filter then fell
+               // back to __parseCardDisplayedDate__, which can't tell
+               // "MAY 23" (2025) apart from "MAY 23" (2026) and assumes
+               // current year, letting zombies survive the gate.
+               //
+               // PR #751 fix: keep the filter but include end_date so
+               // multi-day shows survive. Fix 2 below (~line 3727)
+               // handles year-ambiguous zombies whose end_date is also
+               // past — they ARE excluded here, so eventData=null,
+               // and Fix 2 sets shouldShow=false.
+               var _today = new Date().toISOString().slice(0, 10);
+               events = events.filter(function(e) {
+                 var _ed = String(e.date || e.start_date || e.startDate || '');
+                 if (!_ed) return true; // undated / TBD events — keep for TBD display
+                 var _end = String(e.end_date || e.endDate || _ed);
+                 // Keep if start is upcoming OR end is today-or-later (still running)
+                 return _ed.substring(0, 10) >= _today || _end.substring(0, 10) >= _today;
+               });
                window.__RAW_EVENTS__ = events;
               console.log("✅ [events-cache] Loaded " + events.length + " events from " + src);
               return txt;
@@ -3707,9 +3726,22 @@
           }
         }
         if (!_eStartTM) {
-          // Fallback: parse the displayed "MAY 1" header (single-day treatment).
-          var _disp = window.__parseCardDisplayedDate__ && window.__parseCardDisplayedDate__(card);
-          if (_disp) { _eStartTM = _disp; _eEndTM = _disp; }
+          if (!eventData && window.__RAW_EVENTS__) {
+            // __RAW_EVENTS__ is loaded but this card wasn't found in it — it is
+            // a past/zombie card whose start date fell before today's cutoff (e.g.
+            // a 2025-05-23 show still in the React feed). Displayed text like
+            // "MAY 23" is year-ambiguous: __parseCardDisplayedDate__ always
+            // assigns the current year for same-month cards, so a 2025-05-23
+            // zombie would appear as 2026-05-23 and pass the This Month window.
+            // Hide it instead of guessing; the card has no verified future date.
+            shouldShow = false;
+          } else {
+            // Fallback: parse the displayed "MAY 1" header (single-day treatment).
+            // Reached when eventData exists but its date field didn't parse, or
+            // when __RAW_EVENTS__ isn't loaded yet (pre-fetch race window).
+            var _disp = window.__parseCardDisplayedDate__ && window.__parseCardDisplayedDate__(card);
+            if (_disp) { _eStartTM = _disp; _eEndTM = _disp; }
+          }
         }
 
         if (!_eStartTM || !_eEndTM) {
@@ -4248,7 +4280,14 @@
           if (_n.querySelector && _n.querySelector('.__nm_date_override')) continue;
           var _t = (_n.textContent || '').trim();
           if (!_t) continue;
-          if (/^([A-Z]{3})\s*\n?\s*(\d{1,2})\b/i.test(_t) && _t.length <= 12) {
+          // 2026-05-04 hardening (PR #751 swarm review consensus 4/5):
+          // tightened to a strict date-only regex. The previous gate
+          // (regex + length<=30) could false-positive on prose like
+          // "MAY 8 is the best day…". The new regex anchors on
+          // month-abbrev + day-number + optional (day-of-week / year /
+          // ", year") + end-of-string. Length<=30 retained as a
+          // defensive secondary cap.
+          if (/^[A-Z]{3}\s*\n?\s*\d{1,2}(\s+(?:[A-Z][a-z]+|\d{4}|,\s*\d{4}))?\s*$/i.test(_t) && _t.length <= 30) {
             if (!_n.hasAttribute('data-nm-orig-visibility')) {
               _n.setAttribute('data-nm-orig-visibility', _n.style.visibility || '');
             }
