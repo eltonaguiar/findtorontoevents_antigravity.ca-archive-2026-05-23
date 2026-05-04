@@ -639,9 +639,21 @@ class Backfiller:
 
         host = os.environ.get("AUDIT_DB_HOST", "mysql.50webs.com")
         port = int(os.environ.get("AUDIT_DB_PORT", "3306"))
-        user = os.environ.get("AUDIT_DB_USER", "ejaguiar1_stocks")
-        passwd = os.environ.get("AUDIT_DB_PASS", "stocks")
-        db = os.environ.get("AUDIT_DB_NAME", "ejaguiar1_stocks")
+        # backfill writes bt_backtest_trades — route to BACKTESTS_DB_*
+        # (defaults to AUDIT_DB_* for back-compat). See
+        # updates/2026-05-04-bt-backtest-trades-archive-plan.md.
+        user = os.environ.get(
+            "BACKTESTS_DB_USER",
+            os.environ.get("AUDIT_DB_USER", "ejaguiar1_stocks"),
+        )
+        passwd = os.environ.get(
+            "BACKTESTS_DB_PASS",
+            os.environ.get("AUDIT_DB_PASS", "stocks"),
+        )
+        db = os.environ.get(
+            "BACKTESTS_DB_NAME",
+            os.environ.get("AUDIT_DB_NAME", "ejaguiar1_stocks"),
+        )
 
         try:
             conn = pymysql.connect(

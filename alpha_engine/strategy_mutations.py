@@ -46,6 +46,45 @@ SYMBOL_LOCKED_VARIANTS: Dict[str, Dict[str, Any]] = {
             "Lock to profitable symbols."
         ),
     },
+    "cot_positioning_CT_locked": {
+        "parent": "cot_positioning",
+        "mutation_type": "symbol_lock",
+        "status": "CANDIDATE",
+        "allowed_symbols": ["CT=F"],
+        "direction": "LONG",
+        "backtest_wr": 0.898,
+        "backtest_pf": 13.10,
+        "backtest_trades": 49,
+        "created_at": "2026-05-04",
+        "rationale": (
+            "Cotton (CT=F) carries the entire COT-positioning edge: 89.8% WR "
+            "across 49 trades, PF 13.10. Other commodity symbols dilute. "
+            "Lock to CT=F LONG. Source: 10-agent swarm closed-pick analysis "
+            "of asset_class==COMMODITY in alpha_engine/data/closed_picks.json "
+            "(2026-05-04). Single-cell concentration acknowledged — not a "
+            "diversified edge — but the cell is real and reproducible."
+        ),
+        "monitor_closely": True,
+    },
+    "cftc_cot_commercial_signal_CT_locked": {
+        "parent": "cftc_cot_commercial_signal",
+        "mutation_type": "symbol_lock",
+        "status": "CANDIDATE",
+        "allowed_symbols": ["CT=F"],
+        "direction": "LONG",
+        "backtest_wr": 0.875,
+        "backtest_pf": 10.39,
+        "backtest_trades": 40,
+        "created_at": "2026-05-04",
+        "rationale": (
+            "Sister-strategy of cot_positioning on the same CT=F edge: 87.5% "
+            "WR across 40 trades, PF 10.39. Same lock rationale and same "
+            "single-cell-concentration caveat. Two independent COT-family "
+            "strategies converging on the same instrument suggests the "
+            "underlying signal (cotton commercial positioning) is the edge."
+        ),
+        "monitor_closely": True,
+    },
 }
 
 # ---------------------------------------------------------------------------
@@ -74,6 +113,24 @@ DIRECTION_FILTERED_VARIANTS: Dict[str, Dict[str, Any]] = {
         "backtest_pnl": 4.85,
         "created_at": "2026-04-03",
         "rationale": "SHORT 83.3% WR vs LONG 0% WR. Clear direction edge.",
+    },
+    "ig_contrarian_sentiment_short_only": {
+        "parent": "ig_contrarian_sentiment",
+        "mutation_type": "direction_filter",
+        "status": "CANDIDATE",
+        "allowed_direction": "SHORT",
+        "backtest_wr": 0.571,
+        "backtest_trades": 42,
+        "created_at": "2026-05-04",
+        "rationale": (
+            "FOREX retail-sentiment contrarian: SHORT 57.1% WR (n=42) vs "
+            "LONG 19.8% WR (n=111) — 37.3pp asymmetry, the largest uncovered "
+            "FOREX direction-filter gap after PR #786. LONG side is the "
+            "primary leak. Source: 10-agent swarm closed-pick analysis of "
+            "asset_class==FOREX 2026-05-04. Mutate-before-kill: no parent "
+            "kill, just SHORT-only candidate."
+        ),
+        "monitor_closely": True,
     },
     "ml_crypto_predictor_short_only": {
         "parent": "ml_crypto_predictor",

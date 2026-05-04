@@ -44,6 +44,23 @@ DB_USER = os.getenv("AUDIT_DB_USER", "ejaguiar1_stocks")
 DB_PASS = os.getenv("AUDIT_DB_PASS", "stocks")
 DB_NAME = os.getenv("AUDIT_DB_NAME", "ejaguiar1_stocks")
 
+# Backtests-only DB target (2026-05-04, per
+# updates/2026-05-04-bt-backtest-trades-archive-plan.md). The bt_backtest_trades
+# table (1.27M rows / 1.4 GB data + 125 MB indexes verified live) is the
+# dominant size contributor to ejaguiar1_stocks. Splitting its writes to a
+# separate DB lets us shrink ejaguiar1_stocks without touching the live read
+# path (dashboard_generator.py reads trading_picks from ejaguiar1_stocks; it
+# does NOT read bt_backtest_trades — verified by grep).
+#
+# Defaults preserve current behavior: BACKTESTS_DB_NAME defaults to
+# ejaguiar1_stocks until the user provisions ejaguiar1_backtests + a user
+# with INSERT grants. Then set BACKTESTS_DB_NAME=ejaguiar1_backtests
+# (and BACKTESTS_DB_USER / BACKTESTS_DB_PASS if separate creds) in CI secrets
+# and the next workflow run writes to the new DB.
+BACKTESTS_DB_NAME = os.getenv("BACKTESTS_DB_NAME", DB_NAME)
+BACKTESTS_DB_USER = os.getenv("BACKTESTS_DB_USER", DB_USER)
+BACKTESTS_DB_PASS = os.getenv("BACKTESTS_DB_PASS", DB_PASS)
+
 MAX_RETRIES = 2
 RETRY_BASE_DELAY = 0.5  # seconds, doubles each retry
 CONNECT_TIMEOUT = 10
@@ -97,6 +114,31 @@ def _create_connection():
         write_timeout=10,
         charset="utf8mb4",
         autocommit=True,
+    )
+
+
+def get_backtests_connection():
+    """Create a new pymysql connection scoped to the backtests DB.
+
+    Use this for inserts into bt_backtest_trades / bt_backtest_runs only.
+    Other tables (at_*, alpha_*, trading_picks) stay on AUDIT_DB_NAME via
+    _create_connection(). See updates/2026-05-04-bt-backtest-trades-archive-plan.md.
+
+    Falls back to the audit DB target when BACKTESTS_DB_NAME is unset, so
+    existing deployments keep writing to ejaguiar1_stocks until env is flipped.
+    """
+    pymysql = _ensure_pymysql()
+    return pymysql.connect(
+        host=DB_HOST,
+        port=DB_PORT,
+        user=BACKTESTS_DB_USER,
+        password=BACKTESTS_DB_PASS,
+        database=BACKTESTS_DB_NAME,
+        connect_timeout=CONNECT_TIMEOUT,
+        read_timeout=20,  # backtest inserts are fatter; allow more headroom
+        write_timeout=20,
+        charset="utf8mb4",
+        autocommit=False,  # bulk insert path manages its own commits
     )
 
 
