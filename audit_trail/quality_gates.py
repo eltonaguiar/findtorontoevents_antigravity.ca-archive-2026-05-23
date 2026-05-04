@@ -4644,18 +4644,12 @@ def passes_active_gate(pick: Dict[str, Any]) -> bool:
         # pipeline (per claude-copytrader-merge investigation, docs/COPYTRADER_MERGE_BUG_20260405.md).
         "multi_asset_copytrader",
         "cta_replicator",
-        # 2026-04-29: kimi_riseoftheclaw is currently the best-edge cross-class
-        # generator (EQUITY 30d: WR 79%, PF 7.4, n=82, +304% sum) but its picks
-        # arrive with raw scores 0-20 — the score pipeline doesn't capture
-        # kimi's signal quality. The >=55 non-crypto floor was zeroing every
-        # kimi non-crypto active pick, dragging 6 of 7 dormant S-tier EQUITY
-        # strategies (donchian-stock-breakout, rs-breakout-scout,
-        # price-accel-scout, mtf-align-scout, whale-accum-scout,
-        # vol-contraction-scout — all 100% kimi-sourced) to zero active picks.
-        # Per Phase 2-B EQUITY panel (9/9 unanimous) +
-        # reports/kimi_riseoftheclaw_promotion_diagnosis_2026_04_29.md.
-        # Expected: ~30 active picks/week restored.
-        "kimi_riseoftheclaw",
+        # 2026-05-04: kimi_riseoftheclaw PRUNED from NC exemption.
+        # 7d forward check (2026-04-28..2026-05-04): n=45, WR=42.2% < 55% floor,
+        # PF=0.980 (sub-1), avg_pnl=-0.0380%. Noise share=0% (no resolver artifact).
+        # Exemption was added 2026-04-29 on 30d historic stats (WR 79%, PF 7.4, n=82)
+        # but forward window has decayed well below the 55% WR floor.
+        # See reports/nc_exemption_7d_forward_check_2026_05_04.md.
     }
     if (
         asset_class in ("FOREX", "EQUITY", "COMMODITY", "FUTURES", "ETF", "BOND")
