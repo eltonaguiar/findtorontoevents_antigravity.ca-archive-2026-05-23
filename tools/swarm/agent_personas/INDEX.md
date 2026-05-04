@@ -113,3 +113,63 @@ Blueprint: `blueprints/frontend-filter-bug_blueprint.md`.
 | overlay-ui-specialist | `overlay_ui_specialist.md` | Evaluates UI overlay implementation that stamps next‑month badges over React‑rendered dates. | invented |
 | filter-logic-specialist | `filter_logic_specialist.md` | Audits imperative filter guards in index.html for null‑eventData paths and date‑parsing fallbacks. | invented |
 | filter-bug-coordinator-synthesizer | `filter_bug_coordinator_synthesizer.md` | Aggregates specialist reports, resolves overlaps, and produces a prioritized findings document. | invented (coordinator) |
+
+## Asset-class operational personas (2026-05-04, batch A: crypto/equity/forex/commodity)
+
+Twenty new `type: asset-class` personas materialized from Mercury's 2026-05-04 brief, batch A (crypto + equity + forex + commodity). Five roles per class: `data-engineer`, `feature-engineer`, `quant-analyst`, `risk-manager`, `model-ops-engineer`. ETF / Bond / Futures + cross-class personas are owned by parallel batch B (below).
+
+| Persona | File | One-line description | Asset class / role |
+|---|---|---|---|
+| crypto-data-engineer | `crypto_data_engineer.md` | Feed consolidation across Binance/KuCoin/CoinGecko, dedup, gap-fill, timestamp alignment, real-time tick sanity. | crypto / data-engineer |
+| crypto-feature-engineer | `crypto_feature_engineer.md` | On-chain + sentiment + vol-adjusted features; primary KPI lift CRYPTO Sharpe -0.088 → >0. | crypto / feature-engineer |
+| crypto-quant-analyst | `crypto_quant_analyst.md` | Regime-aware backtests (high-vol vs low-vol), HPO, model-family bake-off (transformer vs GBM). | crypto / quant-analyst |
+| crypto-risk-manager | `crypto_risk_manager.md` | Worst-fold WR=0% elimination, position caps, ATR-based stops, quan_engine-drag curbs. | crypto / risk-manager |
+| crypto-model-ops-engineer | `crypto_model_ops_engineer.md` | Inference latency, drift monitoring (PSI/KS), automated retraining + A/B + rollback. | crypto / model-ops-engineer |
+| equity-data-engineer | `equity_data_engineer.md` | Corporate actions, fundamentals, HF prices, survivorship-bias resolution, exchange/timezone alignment. | equity / data-engineer |
+| equity-feature-engineer | `equity_feature_engineer.md` | Value/momentum/quality factors + sector exposure neutralization; preserves WR 57.9% (Sharpe 3.527 flagged for live verification). | equity / feature-engineer |
+| equity-quant-analyst | `equity_quant_analyst.md` | Walk-forward CV n=47, decay 0.2, ensemble methods to lift consistency >66%. | equity / quant-analyst |
+| equity-risk-manager | `equity_risk_manager.md` | Sector concentration, beta exposure, MDD <10% (T1 target). | equity / risk-manager |
+| equity-model-ops-engineer | `equity_model_ops_engineer.md` | Nightly retrain, model versioning, A/B on live traffic. | equity / model-ops-engineer |
+| forex-data-engineer | `forex_data_engineer.md` | Spot+forward aggregation, holiday handling, pip-vs-point convention reconciliation. | forex / data-engineer |
+| forex-feature-engineer | `forex_feature_engineer.md` | Rate diff, CPI/PMI, carry-to-vol, COT commercial; rescue PF 0.27. | forex / feature-engineer |
+| forex-quant-analyst | `forex_quant_analyst.md` | Diagnoses decay-0.1-Sharpe-(-1.406) paradox; LSTM test; mandatory handoff to forex-diagnostic-surgeon. | forex / quant-analyst |
+| forex-risk-manager | `forex_risk_manager.md` | Tight stops, position caps, prevent worst-fold WR=0%. | forex / risk-manager |
+| forex-model-ops-engineer | `forex_model_ops_engineer.md` | Real-time inference <10ms, drift monitoring, rollback playbook. | forex / model-ops-engineer |
+| commodity-data-engineer | `commodity_data_engineer.md` | Futures curves, inventory reports, roll-yield, contract-roll logic. | commodity / data-engineer |
+| commodity-feature-engineer | `commodity_feature_engineer.md` | Term-structure (contango/backwardation), seasonality, BCOM, COT positioning. | commodity / feature-engineer |
+| commodity-quant-analyst | `commodity_quant_analyst.md` | Investigates Sharpe -2.412 paradox vs PF 1.78; supply-shock vs demand regimes. | commodity / quant-analyst |
+| commodity-risk-manager | `commodity_risk_manager.md` | Roll-yield exposure, inventory shocks, fat-tail VaR caps. | commodity / risk-manager |
+| commodity-model-ops-engineer | `commodity_model_ops_engineer.md` | Automated roll-over, EIA/WASDE-window latency, drift / A/B / rollback. | commodity / model-ops-engineer |
+
+All batch-A personas default to `priority_lane: audit-integrity` and emit the structured-JSON handoff block per `ROUTER_ARCHITECTURE.md` §2. Forex personas route kill/iterate/reclassify decisions through `forex-diagnostic-surgeon` (mandatory).
+
+## Asset-class & cross-class operational personas (2026-05-04, batch B: etf/bond/futures + emerging + support)
+
+22 personas materializing per-asset-class operational roles for ETF/Bond/Futures plus emerging-asset and cross-class support functions. Subagent A covers the parallel Crypto/Equity/Forex/Commodity batch. Branch: `feat/asset-class-personas-B-2026-05-04`.
+
+| Persona | File | One-line description | Class / role |
+|---|---|---|---|
+| etf-data-engineer | `etf_data_engineer.md` | Index constituents, expense ratios, tracking-error data, corporate actions reconciliation. | etf / data-engineer |
+| etf-feature-engineer | `etf_feature_engineer.md` | Sector/industry tilts, style exposures, liquidity metrics. | etf / feature-engineer |
+| etf-quant-analyst | `etf_quant_analyst.md` | Tracking-error optimization, factor-tilt model; lift PF >1.24 toward T2. | etf / quant-analyst |
+| etf-risk-manager | `etf_risk_manager.md` | Liquidity + concentration risk, premium/discount stress. | etf / risk-manager |
+| etf-model-ops-engineer | `etf_model_ops_engineer.md` | Daily rebalance pipeline, version registry, rollback. | etf / model-ops-engineer |
+| bond-data-engineer | `bond_data_engineer.md` | Yield curves, credit spreads, day-count normalization. | bond / data-engineer |
+| bond-feature-engineer | `bond_feature_engineer.md` | Duration, convexity, FOMC/inflation surprise features. | bond / feature-engineer |
+| bond-quant-analyst | `bond_quant_analyst.md` | Validate PF 1.72 holds at scale; grow n=18 → 100. | bond / quant-analyst |
+| bond-risk-manager | `bond_risk_manager.md` | Rate + credit limits, curve-shock stress. | bond / risk-manager |
+| bond-model-ops-engineer | `bond_model_ops_engineer.md` | Daily curve-fitting, low-frequency drift monitoring. | bond / model-ops-engineer |
+| futures-data-engineer | `futures_data_engineer.md` | Symbol standardization, roll-over logic, expiry handling. | futures / data-engineer |
+| futures-feature-engineer | `futures_feature_engineer.md` | Roll-yield, basis, term-structure, seasonality, COT. | futures / feature-engineer |
+| futures-quant-analyst | `futures_quant_analyst.md` | Cross-asset futures (energy / metals / ags / financial). | futures / quant-analyst |
+| futures-risk-manager | `futures_risk_manager.md` | Margin, limit-up/down, delivery-month constraints. | futures / risk-manager |
+| futures-model-ops-engineer | `futures_model_ops_engineer.md` | Low-latency intraday inference, GLOBEX scheduling. | futures / model-ops-engineer |
+| asset-discovery-engineer | `asset_discovery_engineer.md` | Research new data sources, prototype pipelines, go/no-go memos. | emerging / discovery |
+| cross-asset-analyst | `cross_asset_analyst.md` | Correlation, diversification benefit, spillover effects. | cross / analyst |
+| model-explainability-engineer | `model_explainability_engineer.md` | SHAP/LIME insights for under-performing classes. | cross / explainability |
+| performance-debugger | `performance_debugger.md` | Walk-forward worst-fold triage; routes tickets to per-class quant. | cross / debugger |
+| data-quality-auditor | `data_quality_auditor.md` | Schema, outliers, point-in-time leakage tests across pipelines. | cross / auditor |
+| mlops-lead | `mlops_lead.md` | Cross-class registry, deploy standards, monitoring substrate. | cross / mlops-lead |
+| risk-governance-officer | `risk_governance_officer.md` | Enforces tier MDD floors (T1<10% / T2<20% / T3<30%) across classes. | cross / governance |
+
+Cross-class seam note: `mlops-lead` owns the substrate (registry, deploy standards, cross-class monitoring); per-class `*-model-ops-engineer` personas own pipeline execution within their class. Governance escalations chain through `risk-governance-officer` → `tier-gate-keeper` for any kill/demote action.

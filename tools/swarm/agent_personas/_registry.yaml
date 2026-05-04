@@ -785,3 +785,575 @@ personas:
     priority_lane: audit-integrity
     version: 1
     added: 2026-05-04
+
+  # ── Asset-class & cross-class operational personas (added 2026-05-04, batch B) ──
+  # ETF / Bond / Futures per-class roles + emerging-asset + cross-class support.
+  # Companion to subagent A's Crypto/Equity/Forex/Commodity batch.
+
+  - name: etf-data-engineer
+    base: operator
+    file: etf_data_engineer.md
+    trigger_keywords:
+      - "ETF constituents"
+      - "expense ratio"
+      - "tracking error"
+      - NAV
+      - AUM
+      - "corporate action"
+      - "holdings file"
+      - iNAV
+      - "SPY holdings"
+      - "IWM constituents"
+      - "ETF rebalance"
+    embedding_text: |
+      ETF data ingestion: index constituents, expense ratios, tracking-error
+      feeds, corporate actions reconciliation across underlyings, AUM/flow
+      telemetry, point-in-time integrity for issuer holdings files.
+    handoff_targets:
+      - etf-feature-engineer
+      - data-quality-auditor
+      - audit-resolver-v2
+    confidence_floor_for_match: 0.65
+    priority_lane: audit-integrity
+    version: 1
+    added: 2026-05-04
+
+  - name: etf-feature-engineer
+    base: operator
+    file: etf_feature_engineer.md
+    trigger_keywords:
+      - "sector tilt"
+      - "style exposure"
+      - "growth value"
+      - "factor loading"
+      - "ETF liquidity"
+      - "bid-ask spread"
+      - "volume profile"
+      - "flow signal"
+      - "intermarket flow"
+      - "thematic ETF"
+    embedding_text: |
+      ETF features: sector/industry tilts via look-through, Fama-French style
+      exposures, liquidity composite, intermarket-flow regime encoding,
+      feature-leakage tests, regularization for n=87 small-sample regime.
+    handoff_targets:
+      - etf-quant-analyst
+      - etf-risk-manager
+      - cross-asset-analyst
+    confidence_floor_for_match: 0.65
+    priority_lane: audit-integrity
+    version: 1
+    added: 2026-05-04
+
+  - name: etf-quant-analyst
+    base: operator
+    file: etf_quant_analyst.md
+    trigger_keywords:
+      - "ETF model"
+      - "tracking error optimization"
+      - "sector rotation model"
+      - "factor tilt"
+      - "vol parity"
+      - "ETF backtest"
+      - "charter floor"
+      - "n=87"
+    embedding_text: |
+      ETF cross-sectional model: sector rotation with vol-parity, tracking-
+      error budget, charter-floor escalator (n>=100), purged-CV with
+      DSR/PSR/MinTRL gating, lift PF 1.24 toward T2 (>=1.5).
+    handoff_targets:
+      - etf-risk-manager
+      - etf-model-ops-engineer
+      - ml-validation-specialist
+      - performance-debugger
+    confidence_floor_for_match: 0.65
+    priority_lane: audit-integrity
+    version: 1
+    added: 2026-05-04
+
+  - name: etf-risk-manager
+    base: operator
+    file: etf_risk_manager.md
+    trigger_keywords:
+      - "ETF liquidity risk"
+      - "concentration risk"
+      - "thematic ETF"
+      - "AP breakdown"
+      - "premium discount"
+      - "ETF gap"
+      - "flash crash"
+      - "thinly traded"
+    embedding_text: |
+      ETF-specific risk: liquidity tier (ADV-based), premium/discount
+      monitoring, AP-breakdown stress, concentration cap (20% per ETF),
+      thematic-ETF underlying-concentration risk, leveraged/inverse decay.
+    handoff_targets:
+      - etf-quant-analyst
+      - risk-governance-officer
+      - tier-gate-keeper
+    confidence_floor_for_match: 0.65
+    priority_lane: audit-integrity
+    version: 1
+    added: 2026-05-04
+
+  - name: etf-model-ops-engineer
+    base: operator
+    file: etf_model_ops_engineer.md
+    trigger_keywords:
+      - "ETF deployment"
+      - "rebalancing pipeline"
+      - "model registry"
+      - rollback
+      - "drift monitor"
+      - canary
+      - "ETF model version"
+    embedding_text: |
+      ETF model deployment: daily close-of-NYC rebalance, semver+SHA+dataset
+      hash registry, canary slot (5%), drift-triggered rollback at 2x backtest
+      95th-pctl tracking error.
+    handoff_targets:
+      - etf-quant-analyst
+      - mlops-lead
+      - failover-infrastructure-tech
+    confidence_floor_for_match: 0.65
+    priority_lane: audit-integrity
+    version: 1
+    added: 2026-05-04
+
+  - name: bond-data-engineer
+    base: operator
+    file: bond_data_engineer.md
+    trigger_keywords:
+      - "yield curve"
+      - "treasury curve"
+      - "credit spread"
+      - OAS
+      - "day-count convention"
+      - "ACT/360"
+      - "30/360"
+      - "bond price"
+      - TLT
+      - IEF
+      - FOMC
+      - "CPI release"
+    embedding_text: |
+      Bond data ingestion: UST par+zero curves, IG/HY OAS, TIPS breakevens,
+      day-count normalization, FOMC/CPI/NFP timestamping, on/off-the-run
+      auction-cycle awareness.
+    handoff_targets:
+      - bond-feature-engineer
+      - data-quality-auditor
+      - audit-resolver-v2
+    confidence_floor_for_match: 0.65
+    priority_lane: audit-integrity
+    version: 1
+    added: 2026-05-04
+
+  - name: bond-feature-engineer
+    base: operator
+    file: bond_feature_engineer.md
+    trigger_keywords:
+      - duration
+      - convexity
+      - DV01
+      - "key rate duration"
+      - "credit rating"
+      - "FOMC surprise"
+      - "inflation surprise"
+      - "curve slope"
+      - "2s10s"
+      - butterfly
+    embedding_text: |
+      Bond features: duration/DV01/KRD/convexity, curve PCA (level/slope/
+      curvature), credit-rating ordinals + transition probabilities, macro-
+      surprise features, rate-regime categorical.
+    handoff_targets:
+      - bond-quant-analyst
+      - bond-risk-manager
+      - cross-asset-analyst
+    confidence_floor_for_match: 0.65
+    priority_lane: audit-integrity
+    version: 1
+    added: 2026-05-04
+
+  - name: bond-quant-analyst
+    base: operator
+    file: bond_quant_analyst.md
+    trigger_keywords:
+      - "bond model"
+      - "thin sample"
+      - "bootstrap backtest"
+      - "n=18"
+      - "charter floor"
+      - "bond carry"
+      - "duration-timing"
+      - "curve trade"
+    embedding_text: |
+      BOND quant analyst: validate PF 1.72/WR 55.6% on n=18 via bootstrap;
+      universe-expansion plan (UST futures, IG/HY ETFs, TIPS); refuses tier
+      verdict until charter floor n>=100; reconciles DeepSeek/xAI dissent.
+    handoff_targets:
+      - bond-risk-manager
+      - bond-model-ops-engineer
+      - ml-validation-specialist
+      - performance-debugger
+    confidence_floor_for_match: 0.65
+    priority_lane: audit-integrity
+    version: 1
+    added: 2026-05-04
+
+  - name: bond-risk-manager
+    base: operator
+    file: bond_risk_manager.md
+    trigger_keywords:
+      - "duration risk"
+      - "credit risk"
+      - "rate shock"
+      - "curve steepener"
+      - "HY spread"
+      - "credit blowout"
+      - "liquidity dry up"
+      - "bond MDD"
+    embedding_text: |
+      Bond risk: DV01 + KRD caps, HY exposure cap, +50/+100/+200bp parallel
+      and steepener/flattener stress, event-vol blocks pre-FOMC/CPI for
+      high-DV01 trades.
+    handoff_targets:
+      - bond-quant-analyst
+      - risk-governance-officer
+      - tier-gate-keeper
+    confidence_floor_for_match: 0.65
+    priority_lane: audit-integrity
+    version: 1
+    added: 2026-05-04
+
+  - name: bond-model-ops-engineer
+    base: operator
+    file: bond_model_ops_engineer.md
+    trigger_keywords:
+      - "bond pipeline"
+      - "curve fitting"
+      - "Nelson-Siegel"
+      - Svensson
+      - "drift monitor"
+      - "model registry"
+      - "low frequency"
+    embedding_text: |
+      Bond model ops: daily Nelson-Siegel-Svensson fit, low-frequency drift
+      windows (21d/63d), rollback playbook tuned for n=18 regime where
+      unwinding is a meaningful fraction of the live cohort.
+    handoff_targets:
+      - bond-quant-analyst
+      - mlops-lead
+      - failover-infrastructure-tech
+    confidence_floor_for_match: 0.65
+    priority_lane: audit-integrity
+    version: 1
+    added: 2026-05-04
+
+  - name: futures-data-engineer
+    base: operator
+    file: futures_data_engineer.md
+    trigger_keywords:
+      - "futures contract"
+      - rollover
+      - expiry
+      - "continuous contract"
+      - "back-adjusted"
+      - "panama method"
+      - GLOBEX
+      - "CME symbol"
+      - "generic future"
+      - "front month"
+    embedding_text: |
+      Futures data: cross-exchange symbol standardization (CME/ICE/EUREX),
+      OI/volume crossover roll logic, Panama back-adjusted continuous series,
+      expiry/delivery handling, raw + continuous dual storage.
+    handoff_targets:
+      - futures-feature-engineer
+      - data-quality-auditor
+      - audit-resolver-v2
+    confidence_floor_for_match: 0.65
+    priority_lane: audit-integrity
+    version: 1
+    added: 2026-05-04
+
+  - name: futures-feature-engineer
+    base: operator
+    file: futures_feature_engineer.md
+    trigger_keywords:
+      - "roll yield"
+      - basis
+      - "term structure"
+      - contango
+      - backwardation
+      - seasonality
+      - COT
+      - "commercial positioning"
+      - "calendar spread"
+    embedding_text: |
+      Futures features: roll yield, term-structure curvature PCA, seasonality
+      with forward-look guard, CFTC COT positioning with publish-lag metadata,
+      calendar-spread features.
+    handoff_targets:
+      - futures-quant-analyst
+      - futures-risk-manager
+      - cross-asset-analyst
+    confidence_floor_for_match: 0.65
+    priority_lane: audit-integrity
+    version: 1
+    added: 2026-05-04
+
+  - name: futures-quant-analyst
+    base: operator
+    file: futures_quant_analyst.md
+    trigger_keywords:
+      - "futures momentum"
+      - "cta strategy"
+      - "term structure trade"
+      - DBMF
+      - KMLM
+      - "cross-asset futures"
+      - "calendar spread"
+      - "futures backtest"
+    embedding_text: |
+      Cross-asset futures CTA quant: COT + term-structure + momentum across
+      energy/metals/ags/financial families; DBMF/KMLM external benchmarks;
+      mutate-before-kill on underperforming sub-strategies.
+    handoff_targets:
+      - futures-risk-manager
+      - futures-model-ops-engineer
+      - ml-validation-specialist
+      - performance-debugger
+    confidence_floor_for_match: 0.65
+    priority_lane: audit-integrity
+    version: 1
+    added: 2026-05-04
+
+  - name: futures-risk-manager
+    base: operator
+    file: futures_risk_manager.md
+    trigger_keywords:
+      - "SPAN margin"
+      - "initial margin"
+      - "maintenance margin"
+      - "limit up"
+      - "limit down"
+      - "circuit breaker"
+      - notional
+      - vega
+      - "delivery month"
+    embedding_text: |
+      Futures risk: SPAN/initial-margin utilization cap, first-notice-day
+      block on physical-delivery, limit-up/down lock-day stress, exchange
+      margin-hike pre-emptive resize, per-family risk budget.
+    handoff_targets:
+      - futures-quant-analyst
+      - risk-governance-officer
+      - tier-gate-keeper
+    confidence_floor_for_match: 0.65
+    priority_lane: audit-integrity
+    version: 1
+    added: 2026-05-04
+
+  - name: futures-model-ops-engineer
+    base: operator
+    file: futures_model_ops_engineer.md
+    trigger_keywords:
+      - "low latency inference"
+      - "roll day deploy"
+      - "exchange timezone"
+      - "GLOBEX hours"
+      - "futures pipeline"
+      - "futures registry"
+    embedding_text: |
+      Futures model ops: 23/5 GLOBEX schedule, roll-day cutover hygiene
+      (continuous symbol re-points after settlement), per-family latency
+      budget, multi-exchange holiday calendar awareness.
+    handoff_targets:
+      - futures-quant-analyst
+      - mlops-lead
+      - failover-infrastructure-tech
+    confidence_floor_for_match: 0.65
+    priority_lane: audit-integrity
+    version: 1
+    added: 2026-05-04
+
+  - name: asset-discovery-engineer
+    base: researcher
+    file: asset_discovery_engineer.md
+    trigger_keywords:
+      - "new data source"
+      - DeFi
+      - "prediction market"
+      - Polymarket
+      - Hyperliquid
+      - "carbon credit"
+      - "tokenized RWA"
+      - "exotic derivative"
+      - "novel asset"
+      - "prototype pipeline"
+    embedding_text: |
+      Emerging asset discovery: surveys DeFi/prediction-markets/carbon/RWA,
+      MVP ingestion + 10-feature smoke backtest, go/no-go memo with data-
+      quality + liquidity + regulatory + edge scores.
+    handoff_targets:
+      - data-quality-auditor
+      - cross-asset-analyst
+      - tier-gate-keeper
+    confidence_floor_for_match: 0.60
+    priority_lane: audit-integrity
+    version: 1
+    added: 2026-05-04
+
+  - name: cross-asset-analyst
+    base: analyst
+    file: cross_asset_analyst.md
+    trigger_keywords:
+      - "cross asset correlation"
+      - diversification
+      - spillover
+      - "regime contagion"
+      - "risk budget"
+      - "portfolio mix"
+      - "class allocation"
+      - "correlation breakdown"
+    embedding_text: |
+      Cross-class correlation, diversification ratio, spillover/contagion
+      tracing, class-mix recommendations under existing per-class tier
+      verdicts; flags diversifiers that stop diversifying in stress.
+    handoff_targets:
+      - risk-governance-officer
+      - audit-resolver-v2
+      - cross-asset-quant
+      - tier-gate-keeper
+    confidence_floor_for_match: 0.60
+    priority_lane: audit-integrity
+    version: 1
+    added: 2026-05-04
+
+  - name: model-explainability-engineer
+    base: critic
+    file: model_explainability_engineer.md
+    trigger_keywords:
+      - SHAP
+      - LIME
+      - "feature importance"
+      - "partial dependence"
+      - explainability
+      - "feature contribution"
+      - "model debug"
+      - "sign flip"
+    embedding_text: |
+      SHAP/LIME/PDP attribution per class, sign-flip detection across regime
+      boundaries, cross-reference attribution with data quality so high-SHAP
+      leaky features don't masquerade as edge.
+    handoff_targets:
+      - performance-debugger
+      - data-quality-auditor
+      - cross-asset-analyst
+    confidence_floor_for_match: 0.60
+    priority_lane: audit-integrity
+    version: 1
+    added: 2026-05-04
+
+  - name: performance-debugger
+    base: critic
+    file: performance_debugger.md
+    trigger_keywords:
+      - "worst fold"
+      - "WR=0"
+      - "fold collapse"
+      - "walk-forward diagnostic"
+      - "performance debug"
+      - "degraded fold"
+      - "regime fold"
+      - "fold variance"
+    embedding_text: |
+      Walk-forward worst-fold triage across classes; classifies root cause
+      (data outage / regime shift / leakage closure / edge collapse); routes
+      tickets to per-class quant; tracks recurrence patterns.
+    handoff_targets:
+      - model-explainability-engineer
+      - data-quality-auditor
+      - audit-resolver-v2
+      - coordinator-synthesizer
+    confidence_floor_for_match: 0.60
+    priority_lane: audit-integrity
+    version: 1
+    added: 2026-05-04
+
+  - name: data-quality-auditor
+    base: critic
+    file: data_quality_auditor.md
+    trigger_keywords:
+      - "data quality"
+      - "missing value"
+      - outlier
+      - "schema drift"
+      - "point-in-time"
+      - "integrity check"
+      - "bad tick"
+      - "look-ahead"
+    embedding_text: |
+      Cross-pipeline DQ: schema validation, class-aware outlier thresholds,
+      strict point-in-time leakage tests, blocks downstream feature builds
+      when DQ score <0.95.
+    handoff_targets:
+      - audit-resolver-v2
+      - performance-debugger
+      - coordinator-synthesizer
+    confidence_floor_for_match: 0.60
+    priority_lane: audit-integrity
+    version: 1
+    added: 2026-05-04
+
+  - name: mlops-lead
+    base: operator
+    file: mlops_lead.md
+    trigger_keywords:
+      - "model registry"
+      - "CI/CD"
+      - canary
+      - "rollback policy"
+      - "deploy standard"
+      - "cross-class registry"
+      - "model monitoring"
+      - decay
+    embedding_text: |
+      Cross-class MLOps substrate: registry (semver+SHA+dataset hash), deploy
+      standards, cross-class drift/latency monitoring, decay-half-life policy
+      per class, immutability-of-tags enforcement.
+    handoff_targets:
+      - failover-infrastructure-tech
+      - risk-governance-officer
+      - coordinator-synthesizer
+    confidence_floor_for_match: 0.65
+    priority_lane: audit-integrity
+    version: 1
+    added: 2026-05-04
+
+  - name: risk-governance-officer
+    base: critic
+    file: risk_governance_officer.md
+    trigger_keywords:
+      - "MDD limit"
+      - "tier breach"
+      - governance
+      - "risk policy"
+      - "portfolio cap"
+      - "audit trail"
+      - escalation
+      - "cap waiver"
+    embedding_text: |
+      Tier-MDD enforcement (T1<10% / T2<20% / T3<30%) across all classes;
+      append-only audit trail, waiver SLA, monthly governance review,
+      coordinates with tier-gate-keeper on demote/kill decisions.
+    handoff_targets:
+      - tier-gate-keeper
+      - cross-asset-analyst
+      - agent-swarm-orchestrator
+    confidence_floor_for_match: 0.65
+    priority_lane: meta
+    version: 1
+    added: 2026-05-04
