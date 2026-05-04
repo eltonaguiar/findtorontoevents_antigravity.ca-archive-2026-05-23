@@ -519,6 +519,10 @@
         <div class="tab-panel active" id="tab-picks">
             <div class="loading" id="picks-loading">Loading today's picks...</div>
             <div id="picks-content" style="display:none;">
+                <div id="stale-banner" style="display:none;background:#3a1717;border:1px solid #c0392b;border-radius:var(--radius);padding:0.7rem 1rem;margin-bottom:0.8rem;color:#ffd9d9;font-size:0.85rem;">
+                    <strong style="color:#ff6b6b;">Stale picks:</strong>
+                    <span id="stale-banner-msg">Last refresh more than 48h ago. The Odds API key is unauthorized; new value bets cannot be generated until the key is rotated. Settled history is unaffected.</span>
+                </div>
                 <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:0.5rem;margin-bottom:0.8rem;">
                     <h3 class="section-title" style="margin:0;">Value Bets <span class="badge badge-green" id="vb-count">0</span></h3>
                     <div style="display:flex;gap:0.5rem;align-items:center;flex-wrap:wrap;font-size:0.75rem;">
@@ -2059,6 +2063,12 @@ function fetchPicks() {
         if (!d.ok) { document.getElementById('value-bets-grid').innerHTML = '<div class="empty-state"><p>Failed to load picks</p></div>'; return; }
         if (d.last_updated) document.getElementById('last-refresh').textContent = fmtTime(d.last_updated);
         if (d.generated_at) document.getElementById('last-refresh').textContent = d.generated_at.length > 10 ? fmtTime(d.generated_at) : d.generated_at;
+        try {
+            var _stamp = d.generated_at || d.last_updated || '';
+            var _ageH = _stamp ? (Date.now() - new Date(_stamp.length === 10 ? _stamp + 'T12:00:00Z' : _stamp).getTime()) / 3600000 : 0;
+            var _sb = document.getElementById('stale-banner');
+            if (_sb) _sb.style.display = (_ageH > 48) ? 'block' : 'none';
+        } catch(_e) {}
         var _vb_all = d.value_bets || [];
         var _vb_finished = 0;
         for (var _fi = 0; _fi < _vb_all.length; _fi++) { if (_vb_all[_fi].is_finished) _vb_finished++; }
