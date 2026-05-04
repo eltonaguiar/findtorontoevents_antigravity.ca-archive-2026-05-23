@@ -44,4 +44,14 @@ $MASSIVE_API_KEY  = getenv('MASSIVE_API_KEY') !== false ? getenv('MASSIVE_API_KE
 // callers below are added in PR 2/3 once budget is approved.
 $PREDICTION_HUNT_API_KEY = getenv('PREDICTION_HUNT_API_KEY') ? getenv('PREDICTION_HUNT_API_KEY') : '';
 $OPENWEATHER_API_KEY     = getenv('OPENWEATHER_API_KEY') ? getenv('OPENWEATHER_API_KEY') : '';
+
+// Server-only overrides for 50webs: PHP rarely sees DB_* env vars unless php.ini /
+// Apache SetEnv is configured. CI deploy scripts inline credentials into a
+// generated db_config.php; FTP deploys must NOT overwrite that file OR you must
+// upload db_secrets_50webs.php (see db_secrets_50webs.php.example). Never commit
+// the live secrets file.
+$_sb_sec = dirname(__FILE__) . '/db_secrets_50webs.php';
+if (file_exists($_sb_sec)) {
+    require_once $_sb_sec;
+}
 ?>
