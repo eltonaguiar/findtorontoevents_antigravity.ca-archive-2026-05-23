@@ -72,3 +72,44 @@ health.
 **Action required:** none — monitor PR #764 CI results when jobs complete (~03:15–03:20Z).
 
 ---
+
+## 05:00 UTC
+
+**Verdict:** DEGRADED
+
+**Main CI Tests (last 5):** UNKNOWN — `gh` CLI unavailable; GitHub MCP toolset has no workflow-run-list API. Best proxy: last code PR to run CI Tests on main was **#759** (test(3.11) ✅ test(3.12) ✅, merged 03:20Z). Subsequent merges (#771 audit-03Z at 04:25Z, #773 event-filter-patch at 03:47Z, #774 multiday-cap at 03:55Z, #775 rescue-chip-state at 04:22Z) are docs/HTML-only or carry `[skip ci]` and did not trigger CI Tests. No evidence of a main-branch CI Tests failure.
+
+> **Tooling note:** Same constraint as prior hours — `gh` CLI absent. Steps 1 and 2 use PR check-run data as best available proxy. Verdict is DEGRADED (not GREEN) due to two confirmed RED open PRs, not due to a detected main-branch failure.
+
+**Chronic workflows:** UNKNOWN — per-workflow run history unavailable without `gh` CLI.
+
+**Open PRs RED:**
+
+| PR | Title | CI Status | Classification |
+|----|-------|-----------|----------------|
+| **#772** | feat(b9): adversarial debate shadow (UEPS emitter) | test(3.11) ❌ FAILURE / test(3.12) cancelled / ueps-pytest cancelled / scan ✅ | **AUTHOR_FIX** |
+| **#764** | feat(b5): concept-aware scoring shadow mode | test(3.12) ❌ FAILURE / test(3.11) cancelled / scan ✅ | **AUTHOR_FIX** |
+
+**Other open PRs (not RED):**
+
+| PR | Title | CI Status |
+|----|-------|-----------|
+| #777 | fix(sports): normalize EST day bucketing after midnight | smoke ⏳ in_progress / scan ⏳ in_progress / deploy-guard ⊘ — PENDING |
+| #776 | audit: hourly audit 04Z | scan ✅ (docs-only, no CI Tests) — GREEN |
+| #769 | feat(personas): ETF/Bond/Futures personas batch B | scan ✅ drift ✅ (md-only, no CI Tests) — GREEN |
+
+**Failure run links:**
+- #772 test(3.11): https://github.com/eltonaguiar/findtorontoevents_antigravity.ca/actions/runs/25299742406/job/74164525488
+- #764 test(3.12): https://github.com/eltonaguiar/findtorontoevents_antigravity.ca/actions/runs/25299164868/job/74162949252
+
+**Delta vs 03:00 UTC:**
+- PR #772 (adversarial debate shadow) opened at 03:35Z — `test (3.11)` ❌ FAILURE confirmed, cascade-cancelled test(3.12) and ueps-pytest. AUTHOR_FIX required.
+- PR #764 (concept scorer) CI resolved: `test (3.12)` ❌ FAILURE (completed 03:16Z), `test (3.11)` cascade-cancelled. Still RED. AUTHOR_FIX required.
+- PR #777 (sports EST date bucketing) opened at 04:35Z — smoke + scan in_progress, no CI Tests check present (sports-smoke workflow only).
+- PRs merged since 03:00Z: #771 (audit 03Z, 04:25Z) and #775 (rescue chip-state, 04:22Z) — both docs/HTML, no CI Tests triggered.
+- Note: PR #772 also carries explicit **DO NOT ADMIN-MERGE** flag in body — awaiting human review regardless of CI status.
+
+**Action required:**
+- **#772 author:** inspect `test (3.11)` failure log and push a fix. Also requires explicit human review sign-off before merge.
+- **#764 author:** inspect `test (3.12)` failure log and push a fix before merge.
+- Monitor PR #777 CI completion (smoke/scan in_progress as of this report run).
