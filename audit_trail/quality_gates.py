@@ -938,24 +938,12 @@ EQUITY_BLOCKED_SYMBOLS = {"XLE", "CVX", "XOM"}  # 0W/4L combined, -18.8% PnL
 # profitable (LONG n=102 +5.66%, SHORT n=158 +3.74%). Kill BUY-direction
 # surgically; preserve LONG/SHORT.
 #
-# 2026-05-04 update — USDJPY=X added to kill set after fresh evidence:
-# Direct grep on alpha_engine/data/closed_picks.json (FOREX, n=554) shows
-# USDJPY=X LONG = 2.0% WR on n=98 trades, sum -0.50 PnL (catastrophic) vs
-# SHORT = 67.9% WR on n=53 trades, +0.08 PnL (profitable). The n=64 PF 9.50
-# historical justification for excluding USDJPY no longer reproduces; the
-# pair is now a clear LONG-only leak. Kill BUY/LONG/BULLISH only — SHORT
-# preserved.
-#
-# Combined JPY-cross LONG damage now-blocked: ~310 trades / blended ~1.5%
-# WR / -1.55 PnL across all 6 pairs.
-#
+# USDJPY=X excluded from kill set (panel: n=64 PF 9.50 — keep).
 # Default-on. Rollback: JPY_CROSS_BUY_KILL_DISABLED=1
-# See reports/HFPA_PHASE-2-findings-FOREX-2026-04-29.md (Phase 2-C panel)
-# and reports/deep_dive_FOREX_mutation_2026_05_04.md (mutation evidence).
+# See reports/HFPA_PHASE-2-findings-FOREX-2026-04-29.md
 JPY_CROSS_PAIRS = frozenset({
     "CADJPY=X", "EURJPY=X", "NZDJPY=X",
     "GBPJPY=X", "AUDJPY=X",
-    "USDJPY=X",  # 2026-05-04: added per fresh closed_picks.json evidence
 })
 
 # ─────────────────────────────────────────────────────────────────────
@@ -4158,10 +4146,7 @@ def passes_active_gate(pick: Dict[str, Any]) -> bool:
     #   NZDJPY=X BUY n=3  sum=-20.69%
     #   AUDJPY=X BUY n=1  sum=-3.65%
     # vs LONG (n=102 +5.66%) and SHORT (n=158 +3.74%) which are profitable.
-    # 2026-05-04 update — USDJPY=X added: closed_picks.json (n=554 FOREX) shows
-    # USDJPY=X LONG = 2.0% WR n=98 (-0.50 PnL); SHORT = 67.9% WR n=53 (+0.08 PnL).
-    # Old "n=64 PF 9.50" exclusion no longer reproduces. Kill BUY/LONG only —
-    # SHORT remains profitable and unblocked.
+    # USDJPY=X excluded (n=64 PF 9.50 historical — keep).
     # Default-on. Rollback: JPY_CROSS_BUY_KILL_DISABLED=1
     _jpy_ac = str(pick.get("asset_class", "") or "").upper()
     _jpy_dir = str(pick.get("direction", "") or "").upper()
