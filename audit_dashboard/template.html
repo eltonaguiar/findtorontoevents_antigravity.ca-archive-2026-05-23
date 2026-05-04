@@ -795,6 +795,29 @@ a:hover { text-decoration: underline; }
 .toast.toast-out { animation: toastSlideOut 0.3s ease forwards; }
 @keyframes toastSlideIn { from { transform: translateX(120%); opacity: 0; } to { transform: translateX(0); opacity: 1; } }
 @keyframes toastSlideOut { from { transform: translateX(0); opacity: 1; } to { transform: translateX(120%); opacity: 0; } }
+/* === Score Explainability Tooltips (Tier-A #1, 2026-05-04) ===
+   Spec: reports/audit_unified_implementation_queue_2026_05_04.md
+   Resolves Kimi C12/E7-E9/I8: zero existing tooltips matching F-Score / Score / Composite / Tier. */
+.metric-tip { position: relative; display: inline-block; margin-left: 4px; cursor: help; color: #94a3b8; font-size: 11px; line-height: 1; vertical-align: middle; user-select: none; }
+.metric-tip:hover, .metric-tip:focus-visible { color: #a78bfa; outline: none; }
+.metric-tip::after {
+  content: attr(data-metric-tooltip);
+  position: absolute; left: 50%; bottom: calc(100% + 6px); transform: translateX(-50%);
+  background: rgba(15,23,42,0.98); color: #e0e7ff; border: 1px solid rgba(167,139,250,0.4);
+  border-radius: 6px; padding: 8px 10px; font-size: 11px; font-weight: 400; line-height: 1.4;
+  text-transform: none; letter-spacing: normal; text-align: left; white-space: normal;
+  width: 260px; max-width: 84vw; z-index: 11000;
+  box-shadow: 0 6px 18px rgba(0,0,0,0.5);
+  opacity: 0; pointer-events: none; transition: opacity 0.15s ease 0.1s;
+}
+.metric-tip:hover::after, .metric-tip:focus-visible::after { opacity: 1; }
+.metric-tip::before {
+  content: ''; position: absolute; left: 50%; bottom: calc(100% + 1px); transform: translateX(-50%);
+  border: 5px solid transparent; border-top-color: rgba(167,139,250,0.4);
+  opacity: 0; transition: opacity 0.15s ease 0.1s;
+}
+.metric-tip:hover::before, .metric-tip:focus-visible::before { opacity: 1; }
+@media (max-width: 640px) { .metric-tip::after { width: 220px; } }
 </style>
 </head>
 <body>
@@ -1382,7 +1405,7 @@ a:hover { text-decoration: underline; }
             <thead>
               <tr style="border-bottom:2px solid var(--border);text-align:left">
                 <th style="padding:6px 8px;color:var(--text-dim);font-size:10px;text-transform:uppercase">Rank</th>
-                <th style="padding:6px 8px;color:var(--text-dim);font-size:10px;text-transform:uppercase">Score</th>
+                <th style="padding:6px 8px;color:var(--text-dim);font-size:10px;text-transform:uppercase">Score<span class="metric-tip" tabindex="0" role="img" aria-label="Score definition" data-metric-tooltip="Composite predictor score 0-100. Higher values mean the predictor's ordering of picks correlated more strongly with realized win/loss outcomes (Spearman rho-derived). Score >=70 is institutional-grade; 50-70 is exploratory; below 50 is unreliable.">&#9432;</span></th>
                 <th style="padding:6px 8px;color:var(--text-dim);font-size:10px;text-transform:uppercase">Spearman rho</th>
                 <th style="padding:6px 8px;color:var(--text-dim);font-size:10px;text-transform:uppercase">Bottom 30% WR</th>
                 <th style="padding:6px 8px;color:var(--text-dim);font-size:10px;text-transform:uppercase">Top 30% WR</th>
@@ -9912,7 +9935,7 @@ function renderPicks() {
     consensusTierHtml += `</div>`;
     consensusTierHtml += `<table style="width:100%;border-collapse:collapse;font-size:12px">`;
     consensusTierHtml += `<thead><tr style="border-bottom:1px solid var(--border)">`;
-    consensusTierHtml += `<th style="text-align:left;padding:6px 8px;color:var(--text-dim);font-size:10px;text-transform:uppercase">Tier</th>`;
+    consensusTierHtml += `<th style="text-align:left;padding:6px 8px;color:var(--text-dim);font-size:10px;text-transform:uppercase">Tier<span class="metric-tip" tabindex="0" role="img" aria-label="Tier definition" data-metric-tooltip="Performance tier per docs/PERFORMANCE_CHARTER.md s2. T1=Renaissance: PF>2 / WR>55 / MDD<10 / n>=200. T2=Institutional: PF>1.5 / WR>50 / MDD<20 / n>=100. T3=Retail-OK: PF>1.2 / WR>48 / MDD<30. Strategies dropping below T2 at recompute show honest 'Building' or 'Below T3' badges, not stale T2 stamps.">&#9432;</span></th>`;
     consensusTierHtml += `<th style="text-align:left;padding:6px 8px;color:var(--text-dim);font-size:10px;text-transform:uppercase">Symbol</th>`;
     consensusTierHtml += `<th style="text-align:left;padding:6px 8px;color:var(--text-dim);font-size:10px;text-transform:uppercase">Direction</th>`;
     consensusTierHtml += `<th style="text-align:center;padding:6px 8px;color:var(--text-dim);font-size:10px;text-transform:uppercase">Systems</th>`;
@@ -11840,7 +11863,12 @@ function renderVerifiedAlpha() {
   html += '<div style="background:var(--card);border:1px solid var(--border);border-radius:10px;overflow:hidden">';
   html += '<table style="width:100%;border-collapse:collapse;font-size:12px">';
   html += '<thead><tr style="border-bottom:2px solid var(--border);text-align:left;color:var(--text-dim)">';
-  html += '<th style="padding:8px 10px">Symbol</th><th style="padding:8px 10px">Dir</th><th style="padding:8px 10px">Score</th><th style="padding:8px 10px">Trust</th><th style="padding:8px 10px">Source</th><th style="padding:8px 10px">Strategy</th><th style="padding:8px 10px">Audited WR</th><th style="padding:8px 10px">Live PnL</th><th style="padding:8px 10px">Entry</th><th style="padding:8px 10px">TP</th><th style="padding:8px 10px">SL</th><th style="padding:8px 10px">Picked (EST)</th></tr></thead><tbody>';
+  html += '<th style="padding:8px 10px">Symbol</th><th style="padding:8px 10px">Dir</th>' +
+    '<th style="padding:8px 10px">Score<span class="metric-tip" tabindex="0" role="img" aria-label="Dashboard Score definition" data-metric-tooltip="Dashboard Score 0-100. Composite of regime match (25%), quality (35%), freshness (15%), TP-upside (15%), HTF alignment (10%), plus Proven-Winner Boost (+8 to +15). Computed in browser from window.DASHBOARD_DATA. Score >=50 + Trust>=PROBATION is the HIGH CONVICTION baseline.">&#9432;</span></th>' +
+    '<th style="padding:8px 10px">Trust<span class="metric-tip" tabindex="0" role="img" aria-label="Trust score definition" data-metric-tooltip="Trust score 0-10 from permutation_stats. Tiers: ELITE >=8 (institutional), TRUSTED >=7 (high conviction), PROBATION 5-6 (watch), WATCH <5 (low confidence). Inputs: tier_weight + freshness bonus + strategy edge bonus + regime alignment.">&#9432;</span></th>' +
+    '<th style="padding:8px 10px">Source</th><th style="padding:8px 10px">Strategy</th>' +
+    '<th style="padding:8px 10px">Audited WR<span class="metric-tip" tabindex="0" role="img" aria-label="Audited WR definition" data-metric-tooltip="Audited Win Rate from closed-trade ledger (post-resolver-v2 noise filter, 5bp threshold for non-CRYPTO / 0.1bp for CRYPTO). Charter T2 floor is WR>50%; T1 (Renaissance) WR>55%. Differs from headline asset_class_health PF/WR which may include open mark-to-market.">&#9432;</span></th>' +
+    '<th style="padding:8px 10px">Live PnL</th><th style="padding:8px 10px">Entry</th><th style="padding:8px 10px">TP</th><th style="padding:8px 10px">SL</th><th style="padding:8px 10px">Picked (EST)</th></tr></thead><tbody>';
 
   rows.forEach(function(p, idx) {
     var trust = getTrustTier(p);
