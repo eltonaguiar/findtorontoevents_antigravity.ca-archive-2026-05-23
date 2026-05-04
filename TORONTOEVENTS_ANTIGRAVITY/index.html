@@ -3600,7 +3600,24 @@
               _activeToday = true;
             }
           }
-          if (!_activeToday) {
+          // 2026-05-04 fix: when a DISCRETE-DAY React chip is active (Today or
+          // Tomorrow), the active-today exception must NOT fire — those filters
+          // mean "events that START on that specific day", not "anything
+          // ongoing during that day". Otherwise multi-day exhibitions running
+          // Jan 1 → Dec 31 (e.g. "Toronto History Museums Free Admission",
+          // "& Juliet") flood the Tomorrow grid because they technically
+          // overlap May 5. WINDOW filters (This Week / This Month / Next
+          // Month / All Dates) keep the active-today exception so legitimate
+          // ongoing events surface within those longer ranges.
+          var _discreteDayActive = false;
+          try {
+            var _todayBtn = _findReactChipByText('🔥 Today');
+            var _tmrwBtn = _findReactChipByText('Tomorrow');
+            var _activeMarker = 'from-[var(--pk-600)]';
+            if (_todayBtn && (_todayBtn.className || '').indexOf(_activeMarker) !== -1) _discreteDayActive = true;
+            if (_tmrwBtn && (_tmrwBtn.className || '').indexOf(_activeMarker) !== -1) _discreteDayActive = true;
+          } catch (_) {}
+          if (!_activeToday || _discreteDayActive) {
             shouldShow = false;
           }
 

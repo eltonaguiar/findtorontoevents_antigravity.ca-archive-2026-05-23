@@ -1357,3 +1357,598 @@ personas:
     priority_lane: meta
     version: 1
     added: 2026-05-04
+
+  # ── Asset-class operational personas — batch A (2026-05-04) ──
+  # type: asset-class. Five roles per class (data-engineer / feature-engineer /
+  # quant-analyst / risk-manager / model-ops-engineer) for crypto, equity,
+  # forex, commodity. Batch B (etf / bond / futures + cross-class) lives above.
+
+  - name: crypto-data-engineer
+    base: operator
+    file: crypto_data_engineer.md
+    trigger_keywords:
+      - "feed consolidation"
+      - "gap fill"
+      - "gap-fill"
+      - "dedup"
+      - "timestamp alignment"
+      - "tick sanity"
+      - "stale tick"
+      - "price spike"
+      - "volume out-of-range"
+      - "Binance failover"
+      - "CoinGecko"
+      - "KuCoin"
+      - "CryptoCompare"
+    embedding_text: |
+      Crypto market-data plumbing across Binance/KuCoin/CoinGecko/CryptoCompare
+      with dedup, gap-fill, UTC-ms timestamp alignment, and real-time tick
+      sanity (price-spike outliers, zero-volume drops, stale-tick badging).
+    handoff_targets:
+      - crypto-feature-engineer
+      - failover-infrastructure-tech
+      - audit-resolver-v2
+      - coordinator-synthesizer
+    confidence_floor_for_match: 0.65
+    priority_lane: audit-integrity
+    version: 1
+    added: 2026-05-04
+
+  - name: crypto-feature-engineer
+    base: operator
+    file: crypto_feature_engineer.md
+    trigger_keywords:
+      - "on-chain"
+      - "active addresses"
+      - "hash-rate"
+      - "gas fee"
+      - "Twitter sentiment"
+      - "Reddit sentiment"
+      - "funding rate skew"
+      - "open interest"
+      - "vol-adjusted feature"
+      - "Sharpe -0.088"
+      - "fear greed"
+    embedding_text: |
+      On-chain (active addresses, hash-rate, gas), sentiment, and volatility-
+      adjusted feature engineering for the crypto stack. Primary KPI is
+      lifting CRYPTO Sharpe from -0.088 toward >0 without leakage.
+    handoff_targets:
+      - crypto-quant-analyst
+      - crypto-risk-manager
+      - regime-specialist
+      - score-methodology-auditor
+      - coordinator-synthesizer
+    confidence_floor_for_match: 0.65
+    priority_lane: audit-integrity
+    version: 1
+    added: 2026-05-04
+
+  - name: crypto-quant-analyst
+    base: operator
+    file: crypto_quant_analyst.md
+    trigger_keywords:
+      - "regime-aware backtest"
+      - "high-vol regime"
+      - "low-vol regime"
+      - "hyperparameter tuning"
+      - "Optuna"
+      - "transformer crypto"
+      - "gradient-boosted"
+      - "LightGBM crypto"
+      - "purged CV crypto"
+      - "embargo crypto"
+      - "walk-forward crypto"
+    embedding_text: |
+      Regime-aware crypto backtests, hyperparameter search, and model-family
+      bake-off (transformer vs gradient-boosted vs hybrid). Diagnoses the
+      quan_engine + unknown source-system drag dragging elite cohort below T2.
+    handoff_targets:
+      - ml-validation-specialist
+      - regime-specialist
+      - crypto-risk-manager
+      - cross-verification-auditor
+      - coordinator-synthesizer
+    confidence_floor_for_match: 0.65
+    priority_lane: audit-integrity
+    version: 1
+    added: 2026-05-04
+
+  - name: crypto-risk-manager
+    base: operator
+    file: crypto_risk_manager.md
+    trigger_keywords:
+      - "worst-fold WR"
+      - "drawdown crypto"
+      - "position size crypto"
+      - "Kelly crypto"
+      - "stop-loss crypto"
+      - "trailing stop crypto"
+      - "ATR stop"
+      - "quan_engine drag"
+      - "volume cap crypto"
+      - "concentration crypto"
+    embedding_text: |
+      Per-fold drawdown surveillance, position sizing, dynamic ATR-based
+      stops, and concentration caps for the crypto book. Targets eliminating
+      worst-fold WR=0% and curbing the quan_engine 18%/PF 0.70 drag.
+    handoff_targets:
+      - risk-of-ruin-assessor
+      - rr-band-optimizer
+      - crypto-model-ops-engineer
+      - tier-gate-keeper
+      - coordinator-synthesizer
+    confidence_floor_for_match: 0.65
+    priority_lane: audit-integrity
+    version: 1
+    added: 2026-05-04
+
+  - name: crypto-model-ops-engineer
+    base: operator
+    file: crypto_model_ops_engineer.md
+    trigger_keywords:
+      - "inference latency"
+      - "model drift"
+      - "PSI"
+      - "KS test drift"
+      - "retraining schedule"
+      - "model rollback"
+      - "A/B model"
+      - "shadow model"
+      - "crypto inference"
+      - "model registry"
+      - "champion challenger"
+    embedding_text: |
+      Low-latency crypto inference, drift monitoring (PSI/KS), automated
+      retraining roll-out with champion/challenger A/B and rollback playbook.
+    handoff_targets:
+      - crypto-quant-analyst
+      - crypto-risk-manager
+      - failover-infrastructure-tech
+      - audit-resolver-v2
+      - coordinator-synthesizer
+    confidence_floor_for_match: 0.65
+    priority_lane: audit-integrity
+    version: 1
+    added: 2026-05-04
+
+  - name: equity-data-engineer
+    base: operator
+    file: equity_data_engineer.md
+    trigger_keywords:
+      - "corporate actions"
+      - "split adjustment"
+      - "dividend adjustment"
+      - "fundamentals ingest"
+      - "survivorship bias"
+      - "delisted ticker"
+      - "ticker change"
+      - "yfinance"
+      - "Alpaca"
+      - "Polygon"
+      - "IEX"
+      - "exchange holiday"
+    embedding_text: |
+      Equity market-data plumbing — corporate-action adjustments, point-in-
+      time fundamentals, HF prices, survivorship-bias resolution, and
+      exchange/timezone alignment for the US single-name universe.
+    handoff_targets:
+      - equity-feature-engineer
+      - failover-infrastructure-tech
+      - audit-resolver-v2
+      - coordinator-synthesizer
+    confidence_floor_for_match: 0.65
+    priority_lane: audit-integrity
+    version: 1
+    added: 2026-05-04
+
+  - name: equity-feature-engineer
+    base: operator
+    file: equity_feature_engineer.md
+    trigger_keywords:
+      - "value factor"
+      - "momentum factor"
+      - "quality factor"
+      - "Piotroski"
+      - "sector exposure"
+      - "sector neutralize"
+      - "feature selection equity"
+      - "RS breakout feature"
+      - "Ken French"
+      - "low-vol factor"
+      - "equity factor zoo"
+    embedding_text: |
+      Value/momentum/quality factor engineering with explicit sector-exposure
+      controls. Preserves WR 57.9% baseline; Sharpe 3.527 flagged for live
+      verification (2/3 swarm engines disputed — treat as upper bound).
+    handoff_targets:
+      - equity-quant-analyst
+      - equity-risk-manager
+      - score-methodology-auditor
+      - cross-verification-auditor
+      - coordinator-synthesizer
+    confidence_floor_for_match: 0.65
+    priority_lane: audit-integrity
+    version: 1
+    added: 2026-05-04
+
+  - name: equity-quant-analyst
+    base: operator
+    file: equity_quant_analyst.md
+    trigger_keywords:
+      - "walk-forward equity"
+      - "n=47"
+      - "decay 0.2"
+      - "ensemble equity"
+      - "stacking"
+      - "blender model"
+      - "consistency 66"
+      - "purged CV equity"
+      - "embargo equity"
+      - "model bake-off equity"
+    embedding_text: |
+      Walk-forward CV (n=47 baseline), decay 0.2 sample weighting, and
+      ensemble (stacking/blending) construction to lift EQUITY consistency
+      above 66% of profitable months while satisfying DSR>=1.0.
+    handoff_targets:
+      - ml-validation-specialist
+      - equity-risk-manager
+      - cross-verification-auditor
+      - coordinator-synthesizer
+    confidence_floor_for_match: 0.65
+    priority_lane: audit-integrity
+    version: 1
+    added: 2026-05-04
+
+  - name: equity-risk-manager
+    base: operator
+    file: equity_risk_manager.md
+    trigger_keywords:
+      - "sector concentration"
+      - "beta exposure"
+      - "equity MDD"
+      - "drawdown equity"
+      - "factor exposure cap"
+      - "single name limit"
+      - "long-only equity"
+      - "gross exposure"
+      - "net exposure"
+      - "position sizing equity"
+    embedding_text: |
+      Equity risk: sector concentration caps (GICS-1 25%, GICS-2 15%),
+      portfolio-beta band [0.7, 1.3], single-name 5% cap, MDD <10% T1 target.
+    handoff_targets:
+      - risk-of-ruin-assessor
+      - rr-band-optimizer
+      - tier-gate-keeper
+      - equity-model-ops-engineer
+      - coordinator-synthesizer
+    confidence_floor_for_match: 0.65
+    priority_lane: audit-integrity
+    version: 1
+    added: 2026-05-04
+
+  - name: equity-model-ops-engineer
+    base: operator
+    file: equity_model_ops_engineer.md
+    trigger_keywords:
+      - "nightly retrain"
+      - "model versioning"
+      - "A/B equity"
+      - "live traffic equity"
+      - "champion challenger equity"
+      - "model registry equity"
+      - "drift equity"
+      - "PSI equity"
+      - "rollback equity"
+      - "shadow model equity"
+    embedding_text: |
+      Nightly retrain pipeline, model versioning with full reproducibility,
+      and champion/challenger A/B harness on live equity traffic. Earnings-
+      week retrain freeze.
+    handoff_targets:
+      - equity-quant-analyst
+      - equity-risk-manager
+      - audit-resolver-v2
+      - failover-infrastructure-tech
+      - coordinator-synthesizer
+    confidence_floor_for_match: 0.65
+    priority_lane: audit-integrity
+    version: 1
+    added: 2026-05-04
+
+  - name: forex-data-engineer
+    base: operator
+    file: forex_data_engineer.md
+    trigger_keywords:
+      - "FX spot"
+      - "FX forward"
+      - "pip convention"
+      - "JPY pip"
+      - "FX holiday"
+      - "OANDA"
+      - "MyFXBook feed"
+      - "broker quote"
+      - "interbank rate"
+      - "tick value FX"
+      - "5-decimal vs 3-decimal"
+    embedding_text: |
+      Spot+forward FX aggregation across providers with holiday handling
+      and pip-vs-point convention reconciliation. Cross-broker median
+      consensus on >0.5pip divergence.
+    handoff_targets:
+      - forex-feature-engineer
+      - forex-diagnostic-surgeon
+      - failover-infrastructure-tech
+      - audit-resolver-v2
+      - coordinator-synthesizer
+    confidence_floor_for_match: 0.65
+    priority_lane: audit-integrity
+    version: 1
+    added: 2026-05-04
+
+  - name: forex-feature-engineer
+    base: operator
+    file: forex_feature_engineer.md
+    trigger_keywords:
+      - "interest rate differential"
+      - "carry trade signal"
+      - "CPI feature"
+      - "PMI feature"
+      - "regime switch FX"
+      - "carry-to-vol"
+      - "COT commercial"
+      - "term structure FX"
+      - "PF 0.27"
+      - "FX macro"
+    embedding_text: |
+      Interest-rate differentials, CPI/PMI macro, carry-to-vol, COT
+      commercial positioning, and regime-switch indicators for the FOREX
+      rescue protocol. Recover PF from 0.27.
+    handoff_targets:
+      - forex-quant-analyst
+      - forex-diagnostic-surgeon
+      - regime-specialist
+      - score-methodology-auditor
+      - coordinator-synthesizer
+    confidence_floor_for_match: 0.65
+    priority_lane: audit-integrity
+    version: 1
+    added: 2026-05-04
+
+  - name: forex-quant-analyst
+    base: operator
+    file: forex_quant_analyst.md
+    trigger_keywords:
+      - "Sharpe -1.406"
+      - "decay 0.1 FX"
+      - "LSTM forex"
+      - "temporal dynamics FX"
+      - "FOREX bug"
+      - "FX walk-forward"
+      - "sub-floor diagnosis"
+      - "kill iterate reclassify"
+      - "G10 model"
+      - "EM carry"
+    embedding_text: |
+      Diagnoses the decay-0.1 / Sharpe -1.406 paradox at the heart of the
+      FOREX bug. Tests LSTM/transformer for temporal dynamics. Mandatory
+      handoff to forex-diagnostic-surgeon for kill/iterate/reclassify.
+    handoff_targets:
+      - forex-diagnostic-surgeon
+      - ml-validation-specialist
+      - regime-specialist
+      - tier-gate-keeper
+      - cross-verification-auditor
+      - coordinator-synthesizer
+    confidence_floor_for_match: 0.65
+    priority_lane: audit-integrity
+    version: 1
+    added: 2026-05-04
+
+  - name: forex-risk-manager
+    base: operator
+    file: forex_risk_manager.md
+    trigger_keywords:
+      - "FX stop loss"
+      - "FX position cap"
+      - "worst-fold FX"
+      - "JPY-cross block"
+      - "FX concentration"
+      - "FX leverage"
+      - "rollover swap"
+      - "FX gap risk"
+      - "weekend gap"
+      - "carry overnight"
+    embedding_text: |
+      Tight ATR-multiple stops, per-pair and per-strategy caps, JPY-cross
+      LONG hard-block (except USDJPY), weekend-gap leverage reserve, and
+      worst-fold WR=0% drill on the most distressed asset class.
+    handoff_targets:
+      - risk-of-ruin-assessor
+      - rr-band-optimizer
+      - forex-diagnostic-surgeon
+      - tier-gate-keeper
+      - forex-model-ops-engineer
+      - coordinator-synthesizer
+    confidence_floor_for_match: 0.65
+    priority_lane: audit-integrity
+    version: 1
+    added: 2026-05-04
+
+  - name: forex-model-ops-engineer
+    base: operator
+    file: forex_model_ops_engineer.md
+    trigger_keywords:
+      - "FX inference latency"
+      - "FX drift"
+      - "FX retrain"
+      - "FX A/B"
+      - "FX rollback"
+      - "FX model registry"
+      - "FX champion challenger"
+      - "FX shadow model"
+      - "PSI FX"
+      - "10ms latency"
+    embedding_text: |
+      Real-time FX inference at p95 <10ms with continuous drift monitoring
+      and a 5-min rollback playbook. Tier-1 macro-release model freeze
+      window during NFP/CPI/FOMC.
+    handoff_targets:
+      - forex-quant-analyst
+      - forex-risk-manager
+      - forex-diagnostic-surgeon
+      - audit-resolver-v2
+      - failover-infrastructure-tech
+      - coordinator-synthesizer
+    confidence_floor_for_match: 0.65
+    priority_lane: audit-integrity
+    version: 1
+    added: 2026-05-04
+
+  - name: commodity-data-engineer
+    base: operator
+    file: commodity_data_engineer.md
+    trigger_keywords:
+      - "futures curve"
+      - "front month"
+      - "back month"
+      - "contract roll"
+      - "roll yield"
+      - "EIA inventory"
+      - "USDA WASDE"
+      - "open interest"
+      - "expiry calendar"
+      - "continuous contract"
+      - "panama adjustment"
+      - "ratio adjustment"
+    embedding_text: |
+      Futures-curve aggregation, point-in-time inventory ingestion (EIA /
+      WASDE / COT), roll-yield computation, and deterministic contract-roll
+      logic with method-per-use-case continuous contracts.
+    handoff_targets:
+      - commodity-feature-engineer
+      - failover-infrastructure-tech
+      - audit-resolver-v2
+      - coordinator-synthesizer
+    confidence_floor_for_match: 0.65
+    priority_lane: audit-integrity
+    version: 1
+    added: 2026-05-04
+
+  - name: commodity-feature-engineer
+    base: operator
+    file: commodity_feature_engineer.md
+    trigger_keywords:
+      - "contango"
+      - "backwardation"
+      - "term structure commodity"
+      - "seasonality commodity"
+      - "BCOM"
+      - "Bloomberg Commodity"
+      - "DBC"
+      - "roll yield feature"
+      - "convenience yield"
+      - "commitments of traders"
+      - "supply demand commodity"
+    embedding_text: |
+      Term-structure (contango/backwardation), seasonality, BCOM macro
+      indices, COT positioning, and inventory-vs-band features for the
+      commodity stack. Lift consistency from 36.2%.
+    handoff_targets:
+      - commodity-quant-analyst
+      - commodity-risk-manager
+      - regime-specialist
+      - score-methodology-auditor
+      - coordinator-synthesizer
+    confidence_floor_for_match: 0.65
+    priority_lane: audit-integrity
+    version: 1
+    added: 2026-05-04
+
+  - name: commodity-quant-analyst
+    base: operator
+    file: commodity_quant_analyst.md
+    trigger_keywords:
+      - "Sharpe -2.412"
+      - "consistency 36.2"
+      - "supply shock"
+      - "demand regime"
+      - "commodity regime"
+      - "futures momentum"
+      - "term structure model"
+      - "roll-aware backtest"
+      - "lumpy PnL"
+      - "fat tail commodity"
+    embedding_text: |
+      Investigates the COMMODITY PF 1.78 / Sharpe -2.412 paradox via
+      regime-aware (supply-shock vs demand) modeling and roll-honoring
+      backtests. Targets lifting consistency from 36.2% toward 60%+.
+    handoff_targets:
+      - ml-validation-specialist
+      - regime-specialist
+      - commodity-risk-manager
+      - cross-verification-auditor
+      - coordinator-synthesizer
+    confidence_floor_for_match: 0.65
+    priority_lane: audit-integrity
+    version: 1
+    added: 2026-05-04
+
+  - name: commodity-risk-manager
+    base: operator
+    file: commodity_risk_manager.md
+    trigger_keywords:
+      - "roll yield exposure"
+      - "inventory shock"
+      - "VaR commodity"
+      - "fat tail commodity"
+      - "WASDE risk"
+      - "EIA report risk"
+      - "commodity concentration"
+      - "energy weight"
+      - "metals exposure"
+      - "limit move"
+    embedding_text: |
+      Roll-yield exposure caps, inventory-release reserve windows, fat-
+      tailed historical-simulation VaR, and limit-move provisioning for
+      the futures stack.
+    handoff_targets:
+      - risk-of-ruin-assessor
+      - rr-band-optimizer
+      - tier-gate-keeper
+      - commodity-model-ops-engineer
+      - coordinator-synthesizer
+    confidence_floor_for_match: 0.65
+    priority_lane: audit-integrity
+    version: 1
+    added: 2026-05-04
+
+  - name: commodity-model-ops-engineer
+    base: operator
+    file: commodity_model_ops_engineer.md
+    trigger_keywords:
+      - "auto roll"
+      - "roll automation"
+      - "commodity inference latency"
+      - "EIA release latency"
+      - "WASDE latency"
+      - "commodity drift"
+      - "commodity retrain"
+      - "commodity A/B"
+      - "commodity rollback"
+      - "expiry day cutover"
+    embedding_text: |
+      Automated contract roll-over (OI-crossover for liquid, days-to-expiry
+      for thin), latency monitoring around tier-1 inventory releases, drift
+      and A/B harness, rollback playbook.
+    handoff_targets:
+      - commodity-quant-analyst
+      - commodity-risk-manager
+      - audit-resolver-v2
+      - failover-infrastructure-tech
+      - coordinator-synthesizer
+    confidence_floor_for_match: 0.65
+    priority_lane: audit-integrity
+    version: 1
+    added: 2026-05-04
