@@ -159,16 +159,48 @@ def walk_forward_validate(
 # walkforward.by_class key for the audit page.
 # ---------------------------------------------------------------------------
 
+# Per-class walk-forward window config (2026-05-04, swarm-derived).
+#
+# The previous defaults (min_trades=30, train=20, test=10, step=5) produced
+# fold-level Sharpe estimates with std up to 9.4 on classes like COMMODITY
+# (test=10 windows are too small — Sharpe estimator collapses). The mean of
+# noisy folds is uninformative when std >> |mean|, which is exactly what
+# produced the unverifiable -2.343 / -1.895 narrative numbers in
+# swarm_runs/MASTER_HEALTH_REPORT.md.
+#
+# Larger test windows reduce per-fold Sharpe std proportional to ~sqrt(n_test),
+# making the aggregated mean meaningful. Window sizes here are chosen so that
+# (a) the test n is large enough to produce a usable Sharpe estimate and
+# (b) the class has enough total trades to support the configured train+test+step.
+DEFAULT_CLASS_WF_CONFIG: dict[str, dict[str, int]] = {
+    "CRYPTO":    {"min_trades": 500, "train_size": 200, "test_size": 100, "step": 50},
+    "FOREX":     {"min_trades": 200, "train_size": 100, "test_size":  50, "step": 25},
+    "COMMODITY": {"min_trades": 200, "train_size": 100, "test_size":  50, "step": 25},
+    "EQUITY":    {"min_trades": 150, "train_size":  80, "test_size":  40, "step": 20},
+    "ETF":       {"min_trades":  60, "train_size":  40, "test_size":  20, "step": 10},
+    # BOND, FUTURES: skipped (n typically < min) — handled by min_trades guard.
+}
+
+
 def walk_forward_by_class(
     payload: dict,
     min_trades: int = 30,
     train_size: int = 20,
     test_size: int = 10,
     step: int = 5,
+    class_config: dict[str, dict[str, int]] | None = None,
 ) -> dict:
     """Run walk_forward_validate() per asset_class on the payload's closed
     trades. Skips classes with fewer than min_trades clean (non-FLAT) trades.
+
+    Per-class window sizing (2026-05-04): when class_config is None (default),
+    DEFAULT_CLASS_WF_CONFIG provides per-class min_trades/train/test/step that
+    produce stable Sharpe estimates on each class's typical n. The legacy
+    flat parameters (min_trades=30/20/10/5) remain as fallback for any class
+    not in the config — preserves backwards compatibility for callers that
+    pass an explicit class_config={} to disable per-class sizing.
     """
+    cfg = DEFAULT_CLASS_WF_CONFIG if class_config is None else class_config
     closed = payload.get("picks", {}).get("recent_closed", []) if isinstance(payload, dict) else []
     by_class: dict[str, list[dict]] = defaultdict(list)
     for p in closed:
@@ -181,11 +213,26 @@ def walk_forward_by_class(
             "pnl_pct": _float(p.get("pnl_pct")),
             "timestamp": p.get("timestamp", ""),
         })
-    out = {
-        cls: walk_forward_validate(trades, train_size=train_size, test_size=test_size, step=step)
-        for cls, trades in by_class.items()
-        if len(trades) >= min_trades
-    }
+    out: dict = {}
+    for cls, trades in by_class.items():
+        c = cfg.get(cls, {})
+        cls_min   = int(c.get("min_trades", min_trades))
+        cls_train = int(c.get("train_size", train_size))
+        cls_test  = int(c.get("test_size",  test_size))
+        cls_step  = int(c.get("step",       step))
+        if len(trades) < cls_min:
+            continue
+        result = walk_forward_validate(
+            trades, train_size=cls_train, test_size=cls_test, step=cls_step,
+        )
+        # Embed window provenance so /audit can show what produced the number.
+        if isinstance(result, dict):
+            result["window_config"] = {
+                "min_trades": cls_min, "train_size": cls_train,
+                "test_size": cls_test, "step": cls_step,
+                "n_trades": len(trades),
+            }
+        out[cls] = result
     # Optional W&B drift logging (no-op if WANDB_API_KEY unset). Lets ops
     # catch per-class OOS-Sharpe degradation in real time instead of a
     # quarterly swarm — see Hermes UNUSED_TOOLS_VALUE_ADD.md item #3.
