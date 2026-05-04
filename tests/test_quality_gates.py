@@ -34,9 +34,12 @@ def _base_pick(**overrides):
     return pick
 
 
-def test_active_gate_uses_final_score_not_stale_elite_score() -> None:
+def test_active_gate_uses_final_score_not_stale_elite_score(monkeypatch) -> None:
     # Copy-trader FOREX is NC score-exempt (bypasses raw-score floor) — use CRYPTO
     # with explicit low dashboard score so the crypto display floor applies (not elite).
+    # PR #644 made the per-asset active score floor opt-in via
+    # PER_ASSET_QUALITY_ACTIVE_PERMISSIVE=0 (default "1" = permissive bypass).
+    monkeypatch.setenv("PER_ASSET_QUALITY_ACTIVE_PERMISSIVE", "0")
     pick = _base_pick(
         source_system="alpha_engine",
         asset_class="CRYPTO",
@@ -95,7 +98,10 @@ def test_active_gate_keeps_verified_prediction_market_pick_tradeable() -> None:
     assert passes_active_gate(pick) is True
 
 
-def test_active_gate_blocks_large_sample_crypto_low_forward_wr() -> None:
+def test_active_gate_blocks_large_sample_crypto_low_forward_wr(monkeypatch) -> None:
+    # PR #644: large-sample forward-WR floor is opt-in via
+    # PER_ASSET_QUALITY_ACTIVE_PERMISSIVE=0 (default "1" = permissive bypass).
+    monkeypatch.setenv("PER_ASSET_QUALITY_ACTIVE_PERMISSIVE", "0")
     pick = _base_pick(
         source_system="super_signals",
         asset_class="CRYPTO",
@@ -111,8 +117,11 @@ def test_active_gate_blocks_large_sample_crypto_low_forward_wr() -> None:
     assert passes_active_gate(pick) is False
 
 
-def test_active_gate_blocks_large_sample_non_crypto_low_forward_wr() -> None:
+def test_active_gate_blocks_large_sample_non_crypto_low_forward_wr(monkeypatch) -> None:
     """EQUITY floor is 0.40 (see active_non_crypto_forward_wr_floor); stay below it."""
+    # PR #644: per-asset large-sample forward-WR floor is opt-in via
+    # PER_ASSET_QUALITY_ACTIVE_PERMISSIVE=0 (default "1" = permissive bypass).
+    monkeypatch.setenv("PER_ASSET_QUALITY_ACTIVE_PERMISSIVE", "0")
     pick = _base_pick(
         source_system="regime_terminal",
         asset_class="EQUITY",
@@ -268,12 +277,21 @@ def test_smart_score_prefers_audited_pm_consensus_over_raw_kalshi_signal() -> No
 
 
 def test_audited_pm_consensus_can_pass_score_floor_with_strong_history() -> None:
+    # PR #644: passes_smart_gate now short-circuits on forward_validated=False
+    # at the top. Mirror real audited PM picks which carry forward_validated=True
+    # plus strong forward sample (history_wr_bayes 0.94 / n=45 already represents
+    # this, but the explicit flag is required by the smart gate).
     pick = _base_pick(
         source_system="prediction_market_consensus",
         strategy="prediction_market_consensus",
         symbol="BTCUSDT",
         score=72,
         confidence=0.87,
+        forward_validated=True,
+        forward_wr=0.94,
+        forward_trades=45,
+        strat_fwd_wr=0.94,
+        strat_fwd_trades=45,
         history_wr_bayes=0.94,
         history_trades=45,
         source_count=2,
@@ -421,6 +439,8 @@ def _smart_pick_crypto_long():
         trust_label="TRUSTWORTHY",
         trust_tier="PROVEN",
         confidence=0.78,
+        # PR #644: smart gate now short-circuits on forward_validated=false.
+        forward_validated=True,
         forward_trades=25,
         forward_wr=0.62,
         strat_fwd_trades=25,
@@ -713,6 +733,8 @@ def test_smart_gate_forex_uses_forward_wr_alias_fields(monkeypatch) -> None:
         score=63,
         confidence=0.72,
         trust_score=6,
+        # PR #644: smart gate now requires forward_validated=True at top.
+        forward_validated=True,
         forward_wr=40,
         forward_trades=20,
         rr_ratio=2.0,
@@ -840,6 +862,10 @@ def _atr_btcusdt_pick(**overrides):
         trust_label="MODERATE",
         trust_tier="WATCH",
         confidence=0.78,
+        # PR #644: smart gate now short-circuits on forward_validated=false even
+        # for B19 pair-exception carve-out picks; the carve-out narrowly bypasses
+        # score / R:R / forward-WR floors but NOT the forward_validated guard.
+        forward_validated=True,
         forward_trades=25,
         forward_wr=0.688,
         strat_fwd_trades=25,
@@ -879,6 +905,10 @@ def test_b19_carve_out_enabled_passes_smart_gate(monkeypatch) -> None:
 def test_b19_carve_out_enabled_passes_active_gate(monkeypatch) -> None:
     """Carve-out can bypass active score floors for a registered pair."""
     monkeypatch.setenv("PAIR_EXCEPTION_CARVE_OUT_ENABLED", "1")
+    # PR #644: active raw-score floor is opt-in via PER_ASSET_QUALITY_ACTIVE_PERMISSIVE=0.
+    # The carve-out's exception_carve_out flag is only set on the pick when the
+    # strict-mode floor path is reached (line ~4856 of quality_gates.py).
+    monkeypatch.setenv("PER_ASSET_QUALITY_ACTIVE_PERMISSIVE", "0")
     pick = _atr_btcusdt_pick(score=5)
     assert passes_active_gate(pick) is True
     assert pick.get("exception_carve_out") is True
@@ -942,6 +972,10 @@ def test_b19_carve_out_bypasses_smart_score_rr_and_forex_fwdwr_floors(monkeypatc
         score=5,
         rr_ratio=0.8,
         risk_reward=0.8,
+        # PR #644: smart gate forward_validated short-circuit fires before the
+        # carve-out can grant a smart-gate pass — the carve-out narrowly bypasses
+        # score / R:R / forward-WR floors only.
+        forward_validated=True,
         forward_wr=0.30,
         forward_trades=40,
         strat_fwd_wr=0.30,
@@ -1003,8 +1037,14 @@ def test_smart_gate_uses_strategy_score_overrides_for_proven_non_crypto():
             "stop_loss": 1.083,
             "rr": 2.0,
             "rr_ratio": 2.0,
+            # PR #644: smart gate now short-circuits on forward_validated=false
+            # before reaching the score-floor path get_effective_min_score gates.
+            "forward_validated": True,
+            "forward_wr": 0.55,
             "forward_wr_ratio": 0.55,
             "forward_trades": 35,
+            "strat_fwd_wr": 0.55,
+            "strat_fwd_trades": 35,
             "trust_score": 4,
             "source_system": "alpha_engine",
             "source": "forex_scanner",

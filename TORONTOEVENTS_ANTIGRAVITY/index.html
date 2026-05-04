@@ -90,12 +90,19 @@
               var events = Array.isArray(parsed) ? parsed
                           : (parsed && Array.isArray(parsed.events) ? parsed.events : null);
               if (!events) throw new Error("Unexpected shape from " + src);
-               // Filter out past-dated events still tagged UPCOMING
-               var _today = new Date().toISOString().slice(0, 10);
-               events = events.filter(function(e) {
-                 var _ed = e.date || e.start_date || e.startDate || "";
-                 return !_ed || _ed >= _today;
-               });
+               // 2026-05-04 hotfix (filter_bug_investigation_2026_05_03.md):
+               // PREVIOUSLY this dropped events whose start_date < today. That
+               // created an asymmetry — React's EventFeed renders the FULL
+               // unfiltered set, but __RAW_EVENTS__ was a subset, so cards
+               // for past-dated events (2025-05-23 zombies, multi-day past-
+               // start ongoing events like "& Juliet") had eventData=null at
+               // applyFilters() time. The past-filter at ~3562 then fell back
+               // to __parseCardDisplayedDate__, which can't tell "MAY 23"
+               // (2025) apart from "MAY 23" (2026) and assumes current year,
+               // letting zombies survive the gate. Including past events
+               // makes title-lookup succeed; the past-filter then sees
+               // eventData.end_date < today and hides them correctly. Multi-
+               // day ongoing events (start past, end >=today) also surface.
                window.__RAW_EVENTS__ = events;
               console.log("✅ [events-cache] Loaded " + events.length + " events from " + src);
               return txt;
@@ -3421,6 +3428,13 @@
     const cards = document.querySelectorAll('[class*="glass-panel"]:not(.animate-pulse), [class*="event-card"], [class*="EventCard"]');
     let hiddenCount = 0;
     let shownCount = 0;
+    // 2026-05-03 (loop-guard fix): track pure-period shows separately from
+    // multi-day-overlap shows. The This Month override loop-guard at line ~3711
+    // resets the hide-streak when shownCount>0, but a single multi-day spillover
+    // (e.g. a Jan-start event whose end_date >= today) gives shownCount=1 and
+    // resets the streak even though no pure-May card was rendered. We want the
+    // streak to persist UNLESS a pure-period card was shown.
+    let purePeriodShownCount = 0;
     
     cards.forEach(function(card) {
       // Get event data from card
@@ -3485,8 +3499,23 @@
       
       let shouldShow = true;
 
+      // 2026-05-03 fix (filter_bug_investigation_2026_05_03.md, Fix D):
+      // Cards rendered with React's "DATE UNAVAILABLE — SHOWING ANYWAY" copy
+      // have no usable date. Under any period filter (This Month, Next Month,
+      // and React's Today/Tomorrow/This Week which we cannot detect from here
+      // but which already hide these via their own arithmetic) they MUST be
+      // hidden regardless of the showTBDEvents toggle — otherwise the user
+      // sees them surfacing as "this month" cards with no date.
+      var _cardTextLower_TBDP = (card.textContent || '').toLowerCase();
+      var _isFallbackUndated = _cardTextLower_TBDP.indexOf('date unavailable') !== -1 ||
+                               _cardTextLower_TBDP.indexOf('showing anyway') !== -1;
+      if (_isFallbackUndated && (window.__thisMonthOverrideActive__ ||
+                                 window.__nextMonthFilterActive__)) {
+        shouldShow = false;
+      }
+
       // TBD / Date Unavailable filter — hide events with no valid date by default
-      if (!showTBDEvents) {
+      if (shouldShow && !showTBDEvents) {
         var _isTBD = false;
         if (eventData) {
           if (!eventData.date) {
@@ -3497,7 +3526,8 @@
           }
         }
         var cardText = (card.textContent || '').toLowerCase();
-        if (cardText.includes('date unavailable') || cardText.includes('date tbd')) {
+        if (cardText.includes('date unavailable') || cardText.includes('date tbd') ||
+            cardText.includes('showing anyway')) {
           _isTBD = true;
         }
         if (_isTBD) {
@@ -3559,17 +3589,53 @@
       // May aren't dropped by the start-only check while they're still
       // active today. Previously hid every "& Juliet" / "Monet Immersive
       // Experience"-style long-running show on This Month + Today.
-      if (shouldShow && eventData && eventData.date) {
-        var _rawDate = String(eventData.date);
-        var _eventDateStr = _rawDate.length >= 10 ? _rawDate.substring(0, 10) : '';
-        var _endRaw = eventData.end_date || eventData.endDate || eventData.date;
-        var _eventEndStr = String(_endRaw).length >= 10 ? String(_endRaw).substring(0, 10) : _eventDateStr;
+      // 2026-05-03 fix (filter_bug_investigation_2026_05_03.md, Bug A):
+      // Previously the past-events filter was gated on `eventData && eventData.date`
+      // — when title-lookup against __RAW_EVENTS__ failed (drift between the 6909
+      // /next/events.json feed and the 11290 /events.json React feed), eventData
+      // was null and the past filter was SKIPPED. That admitted 2025-05-23 zombie
+      // cards and Jan/Feb 2026 cards under "This Month". Now we ALWAYS run the
+      // past filter; when eventData is unavailable we fall back to the parsed
+      // displayed date. If we still cannot determine a date and the card is not
+      // explicitly TBD-marked, treat it as past (better to drop a stale card than
+      // surface a year-old one).
+      if (shouldShow) {
         var _todayStr = [
           __todayStart.getFullYear(),
           String(__todayStart.getMonth() + 1).padStart(2, '0'),
           String(__todayStart.getDate()).padStart(2, '0')
         ].join('-');
-        if (_eventDateStr && _eventDateStr < _todayStr && _eventEndStr < _todayStr) {
+        var _YMD_RE_PE = /^\d{4}-\d{2}-\d{2}/;
+        var _eStartPE = null, _eEndPE = null;
+        if (eventData && eventData.date) {
+          var _rawDate = String(eventData.date);
+          if (_YMD_RE_PE.test(_rawDate)) {
+            _eStartPE = _rawDate.substring(0, 10);
+            var _endRaw = eventData.end_date || eventData.endDate || _rawDate;
+            _eEndPE = (typeof _endRaw === 'string' && _YMD_RE_PE.test(_endRaw))
+              ? String(_endRaw).substring(0, 10) : _eStartPE;
+          }
+        }
+        if (!_eStartPE) {
+          // Fallback: parse the visible "MAY 23" header. Note: the parser at
+          // line ~4192 wraps months earlier-than-today's-month forward to next
+          // year, which would mis-classify 2025-05-23 zombies as 2026-05-23.
+          // To be safe, only TRUST the parsed value to gate "past" — if the
+          // parsed value is >= today we still allow it through (a future
+          // mis-classification gets caught by period filters); if the parsed
+          // value is < today we drop it. If parser returns null and the card
+          // is not explicitly TBD-marked, drop it.
+          var _dispPE = window.__parseCardDisplayedDate__ &&
+                        window.__parseCardDisplayedDate__(card);
+          if (_dispPE) { _eStartPE = _dispPE; _eEndPE = _dispPE; }
+        }
+        if (!_eStartPE) {
+          var _cardTextPE = (card.textContent || '').toLowerCase();
+          var _isExplicitTBD = _cardTextPE.indexOf('date unavailable') !== -1 ||
+                               _cardTextPE.indexOf('date tbd') !== -1 ||
+                               _cardTextPE.indexOf('showing anyway') !== -1;
+          if (!_isExplicitTBD) shouldShow = false;
+        } else if (_eStartPE < _todayStr && _eEndPE < _todayStr) {
           shouldShow = false;
         }
       }
@@ -3585,6 +3651,7 @@
         shouldShow = !!(window.__eventInNextMonth__ && window.__eventInNextMonth__(eventData, card));
       }
 
+      var _isPurePeriodTM = false;
       // This Month override (user report 2026-04-30: React's "this-month"
       // filter buries today's events on later pages because recurring-event
       // cards render their FIRST occurrence date in the card label).
@@ -3634,6 +3701,10 @@
           // Window: [today, last-of-month]. Hide if [start,end] doesn't overlap.
           var _overlapsTM = _eStartTM <= _monthEndStr && _eEndTM >= _todayDayStr;
           if (!_overlapsTM) shouldShow = false;
+          // Pure-period = the event STARTS within [today, end-of-month].
+          // Multi-day spillovers (start before today, end >= today) are
+          // overlap-only and should not reset the loop-guard streak.
+          else if (_eStartTM >= _todayDayStr) _isPurePeriodTM = true;
         }
       }
 
@@ -3670,6 +3741,7 @@
             var gridItem = card.closest('.group');
             if (gridItem) { gridItem.style.display = ''; }
             shownCount++;
+            if (_isPurePeriodTM) purePeriodShownCount++;
       } else {
         card.classList.add('event-card-hidden');
             // Also hide the parent grid wrapper to collapse ghost gaps
@@ -3699,7 +3771,12 @@
     // is detected we disable the override so the visible cards (whatever
     // React renders next) at least appear.
     if (window.__thisMonthOverrideActive__) {
-      if (shownCount === 0 && hiddenCount > 0) {
+      // 2026-05-03 fix: only a PURE-period show (event starts in [today,
+      // end-of-month]) resets the streak. Multi-day overlap shows alone do
+      // not — otherwise a single Jan-start spillover keeps the streak from
+      // ever reaching the bail threshold while pure-May cards are still
+      // queued behind early-month ongoing events in React's lazy-load tail.
+      if (purePeriodShownCount === 0 && hiddenCount > 0) {
         window.__thisMonthHideStreak__ = (window.__thisMonthHideStreak__ || 0) + hiddenCount;
         // Threshold lowered from 300 → 50 (2026-05-01 follow-up): the original
         // value waited for React's lazy-loader to fetch 6+ batches before
@@ -3728,7 +3805,7 @@
           // recursing inside the current call.
           setTimeout(function () { try { applyFilters(); } catch (_) {} }, 0);
         }
-      } else if (shownCount > 0) {
+      } else if (purePeriodShownCount > 0) {
         window.__thisMonthHideStreak__ = 0;
       }
     } else if (window.__thisMonthHideStreak__) {
@@ -3970,19 +4047,28 @@
     // overlap check above misses the event when only a discrete later
     // occurrence (not a date range) lands in next month. Scan __RAW_EVENTS__
     // for any matching-title entry whose date falls in the window.
+    // 2026-05-03 fix (filter_bug_investigation_2026_05_03.md, Bug B):
+    // Previously this fallback used a weak title-prefix match (et.includes(20-
+    // char snippet) OR cardTitle.includes(et.substring(0,20))) that admitted
+    // cards on incidental prefix overlap, surfacing May events under "Next
+    // Month". Require either exact title equality OR a 20-char-prefix match
+    // when BOTH titles are long enough to make the prefix meaningfully unique
+    // (matches the _MIN_PARTIAL_MATCH_LEN=20 guard at applyFilters line ~3450).
     if (card && Array.isArray(window.__RAW_EVENTS__)) {
       var titleEl = card.querySelector('h2, h3, [class*="title"], [class*="Title"]');
       var cardTitle = ((titleEl && titleEl.textContent) || '').trim().toLowerCase();
+      var _MIN_PARTIAL_NM = 20;
       if (cardTitle.length >= 8) {
-        var snippet = cardTitle.substring(0, 20);
         var raw2 = window.__RAW_EVENTS__;
         for (var i = 0; i < raw2.length; i++) {
           var e = raw2[i];
           var et = ((e && e.title) || '').toLowerCase();
           if (!et) continue;
-          var matches = et === cardTitle ||
-                        et.includes(snippet) ||
-                        cardTitle.includes(et.substring(0, 20));
+          var matches = (et === cardTitle) ||
+                        (cardTitle.length >= _MIN_PARTIAL_NM &&
+                         et.indexOf(cardTitle.substring(0, _MIN_PARTIAL_NM)) !== -1) ||
+                        (et.length >= _MIN_PARTIAL_NM &&
+                         cardTitle.indexOf(et.substring(0, _MIN_PARTIAL_NM)) !== -1);
           if (!matches) continue;
           var ed = String((e && e.date) || '').substring(0, 10);
           if (ed.length >= 10 && ed >= startStr && ed <= endStr) return true;
@@ -4086,20 +4172,32 @@
       if (!badge) {
         badge = document.createElement('div');
         badge.className = '__nm_date_override';
+        // 2026-05-03 fix (filter_bug_investigation_2026_05_03.md, Bug B):
+        // Previously this badge sat at top:8px left:8px and did NOT cover
+        // React's intrinsic "MAY 12" date label, so users read the wrong
+        // month. Enlarge to a solid opaque tile and anchor flush to top-left
+        // (top:0;left:0) with a min size that covers React's date column on
+        // both desktop and mobile builds.
         badge.style.cssText = [
           'position:absolute',
-          'top:8px',
-          'left:8px',
-          'background:linear-gradient(135deg,var(--pk-600,#8b5cf6),var(--pk-500,#a78bfa))',
+          'top:0',
+          'left:0',
+          'min-width:64px',
+          'min-height:56px',
+          'background:linear-gradient(135deg,#7c3aed,#a78bfa)',
           'color:white',
-          'padding:6px 10px',
+          'padding:8px 12px',
           'border-radius:8px',
-          'font-weight:700',
-          'font-size:13px',
-          'z-index:10',
-          'line-height:1.1',
+          'font-weight:800',
+          'font-size:14px',
+          'z-index:25',
+          'line-height:1.15',
           'text-align:center',
-          'box-shadow:0 2px 8px rgba(0,0,0,0.4)',
+          'display:flex',
+          'flex-direction:column',
+          'align-items:center',
+          'justify-content:center',
+          'box-shadow:0 4px 14px rgba(0,0,0,0.55)',
           'pointer-events:none',
         ].join(';');
         var pos = window.getComputedStyle(card).position;
@@ -4107,11 +4205,44 @@
         card.appendChild(badge);
       }
       badge.innerHTML = monthAbbr + '<br>' + day;
+
+      // Best-effort: also hide React's intrinsic date label element so the
+      // user can't read the wrong month next to our badge. We mark the
+      // hidden node so _removeNextMonthDateBadges can restore it. We do NOT
+      // mutate React's tree (no textContent rewrite, no removal) — only
+      // toggle visibility, which React will not reconcile away.
+      try {
+        // Heuristic: React EventCard renders the date as the first element
+        // whose textContent starts with a 3-letter month abbreviation
+        // followed by a 1-2 digit day. Walk the card's leaf elements.
+        var _candidates = card.querySelectorAll('div, span, time, p');
+        for (var k = 0; k < _candidates.length; k++) {
+          var _n = _candidates[k];
+          if (_n === badge || badge.contains(_n)) continue;
+          if (_n.querySelector && _n.querySelector('.__nm_date_override')) continue;
+          var _t = (_n.textContent || '').trim();
+          if (!_t) continue;
+          if (/^([A-Z]{3})\s*\n?\s*(\d{1,2})\b/i.test(_t) && _t.length <= 12) {
+            if (!_n.hasAttribute('data-nm-orig-visibility')) {
+              _n.setAttribute('data-nm-orig-visibility', _n.style.visibility || '');
+            }
+            _n.style.visibility = 'hidden';
+            break;
+          }
+        }
+      } catch (_eDateHide) { /* cosmetic only */ }
     }
   }
   function _removeNextMonthDateBadges() {
     var badges = document.querySelectorAll('.__nm_date_override');
     for (var i = 0; i < badges.length; i++) badges[i].remove();
+    // Restore React date labels we hid in _renderNextMonthDateBadges.
+    var hidden = document.querySelectorAll('[data-nm-orig-visibility]');
+    for (var j = 0; j < hidden.length; j++) {
+      var _orig = hidden[j].getAttribute('data-nm-orig-visibility') || '';
+      hidden[j].style.visibility = _orig;
+      hidden[j].removeAttribute('data-nm-orig-visibility');
+    }
   }
   // Re-render badges any time applyFilters runs while Next Month is active —
   // React lazy-loaded cards need them too.
@@ -4119,9 +4250,17 @@
   window.__removeNextMonthDateBadges__ = _removeNextMonthDateBadges;
 
   function _activateNextMonth(btn) {
-    // Deactivate React's date filter by simulating "All Dates" click so the
-    // React grid renders the full set; our applyFilters() then narrows it
-    // down to next-month-only.
+    // 2026-05-04 hotfix to PR #747: clicking "This Month" was wrong — React's
+    // dateFilter=this-month filters to MAY events only, so applyFilters()
+    // can't surface JUNE events from a May-only DOM. Plus it visually misled
+    // users (This Month chip lit up when they clicked Next Month). Revert to
+    // clicking "All Dates" so React serves the full 11k set; our applyFilters
+    // narrows by next-month criteria. Crucially we do NOT click the Ongoing
+    // toggle — that was the source of the 2025-zombie leak fixed in PR #747
+    // for This Month. PR #747's This Month native-chip-click stays in place.
+    // Reset competing override flag so rapid chip-switching doesn't leave
+    // both filters partially active.
+    window.__thisMonthOverrideActive__ = false;
     var allBtn = _findReactChipByText('All Dates');
     if (allBtn) allBtn.click();
     window.__nextMonthFilterActive__ = true;
@@ -4281,14 +4420,19 @@
           return;
         }
 
-        // Mid-month flow: All Dates + Ongoing On + parsed-date override.
-        var allBtn = _findReactChipByText('All Dates');
-        if (allBtn) allBtn.click();
+        // 2026-05-03 follow-up to PR #746: drop the "All Dates + Ongoing On"
+        // cheat. That admitted ENDED 2025 events (e.g. 2025-05-23 zombies)
+        // because Ongoing=on inverts React's past filter. Click the NATIVE
+        // "This Month" chip so React filters to actual May-2026 events.
+        // The PR #746 gates (past-filter no-eventData fallback, TBD passthrough,
+        // loop-guard) still narrow the React-rendered set in applyFilters().
+        // Recurring-event burial (the original justification for the All-Dates
+        // trick) is now handled by the PR #378 prefer-future-recurring branch
+        // at lines 3471-3490 — measure on prod after deploy; if recurring
+        // events are buried, follow up with synthetic-injection PR.
+        var thisMonthBtn = _findReactChipByText('This Month');
+        if (thisMonthBtn) thisMonthBtn.click();
         window.__thisMonthOverrideActive__ = true;
-        setTimeout(function () {
-          var ongoing = _findOngoingHiddenBtn();
-          if (ongoing) ongoing.click();
-        }, 80);
         setTimeout(function () {
           _setThisMonthChipState(true);
           try { applyFilters(); applyThumbnails(); } catch (_) {}
