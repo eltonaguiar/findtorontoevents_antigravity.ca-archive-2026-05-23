@@ -284,6 +284,20 @@ jobs:
           --sports nba,wnba,nhl,nfl,mlb,ncaab,ncaaf,mls,epl,ufc \
           || echo "Multi-source fallback skipped"
 
+    - name: BALLDONTLIE schedule + odds fallback (Tier-3)
+      continue-on-error: true
+      env:
+        BALLDONTLIE_API_KEY: ${{ secrets.BALLDONTLIE_API_KEY }}
+      run: |
+        # Tier-3 standalone leg: BallDontLie v1 covers NBA/WNBA/NFL/MLB/NHL/MMA.
+        # Free tier emits schedule sanity rows only; paid tier emits real odds.
+        # Skips silently if BALLDONTLIE_API_KEY secret is unset or '-'.
+        echo "=== BALLDONTLIE Tier-3 Fallback ==="
+        python3 live-monitor/balldontlie_odds_fallback.py \
+          --inject-api \
+          --sports nba,wnba,nfl,mlb,nhl,mma \
+          || echo "BALLDONTLIE fallback skipped"
+
     # Schedule-coverage verification gate. No-key cross-check of pipeline events
     # against TheSportsDB free schedule API (key=123, hardcoded + public). Acts
     # as a SANITY GATE — does NOT inject rows. Reports drift to
