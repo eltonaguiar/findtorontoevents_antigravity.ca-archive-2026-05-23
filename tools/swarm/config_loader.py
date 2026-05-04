@@ -69,7 +69,12 @@ def load_dotenv(path: Path | None = None) -> dict[str, str]:
         val = val.strip().strip('"').strip("'")
         if not key:
             continue
-        if key not in os.environ:
+        # Treat whitespace-only existing values as unset so .env can override
+        # them. Empty/blank env vars are a common artifact of shell scripts
+        # that do `export X="$Y"` when $Y is unset. Pinned by
+        # tests/test_swarm_tooling.py::test_load_dotenv_overrides_empty_env.
+        existing = os.environ.get(key, "")
+        if not existing.strip():
             os.environ[key] = val
             applied[key] = val
     return applied

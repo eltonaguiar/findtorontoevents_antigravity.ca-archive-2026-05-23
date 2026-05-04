@@ -489,8 +489,18 @@ def call_opencode_or_kilo(engine: str, prompt: str, args: argparse.Namespace) ->
     return out, "", meta
 
 
+def _resolve_copilot_cli() -> list[str]:
+    """Thin wrapper around `_resolve_cli('copilot')` so tests can patch the
+    copilot-specific resolver in isolation without affecting other engines.
+
+    Kept stable for `tests/test_swarm_tooling.py::test_copilot_prompt_preserves_metacharacters`
+    which uses `mock.patch.object(worker_runner, '_resolve_copilot_cli', ...)`.
+    """
+    return _resolve_cli("copilot")
+
+
 def call_copilot(prompt: str, args: argparse.Namespace) -> tuple[str, str, dict]:
-    base = _resolve_cli("copilot")
+    base = _resolve_copilot_cli()
     cmd = base + ["-p", prompt]
     rc, out, err = _run(cmd, timeout=900)
     if rc != 0:
