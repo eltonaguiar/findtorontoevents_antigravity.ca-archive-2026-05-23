@@ -43,12 +43,20 @@ MAX_HOLD_HOURS_BY_CLASS = {
 
 
 def _max_hold_hours_for(pick: dict) -> int:
-    """Return the per-asset-class TIME_EXIT window in hours."""
-    ac = str(pick.get("asset_class", "") or "").upper()
+    """Return the per-asset-class TIME_EXIT window in hours.
+
+    Bug fix 2026-05-04 (post-#745, swarm 6/7 R2 verdict): normalize_asset_class
+    expects a pick dict, not a pre-extracted string. Passing the original `ac`
+    string raised AttributeError silently swallowed by `except Exception`, so
+    symbol-based classification (e.g. EURUSD=X with no `asset_class` field)
+    fell back to MAX_HOLD_HOURS=48 instead of FOREX=120.
+    """
+    raw = str(pick.get("asset_class", "") or "").upper()
     try:
-        ac = normalize_asset_class(ac) or ac
-    except Exception:
-        pass
+        normalized = normalize_asset_class(pick)
+        ac = (normalized or raw).upper()
+    except (AttributeError, TypeError):
+        ac = raw
     return MAX_HOLD_HOURS_BY_CLASS.get(ac, MAX_HOLD_HOURS)
 
 
