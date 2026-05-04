@@ -4243,17 +4243,19 @@
   window.__removeNextMonthDateBadges__ = _removeNextMonthDateBadges;
 
   function _activateNextMonth(btn) {
-    // 2026-05-03 follow-up to PR #746: don't pre-click "All Dates" — that
-    // gives React a noisy 11k-event set that buries June behind earlier
-    // start-dates in the lazy-load tail. Click "This Month" first to anchor
-    // React to a tight set, then our applyFilters() rewrites This-Month to
-    // Next-Month via the __nextMonthFilterActive__ flag + window.__eventInNextMonth__
-    // gate (existing logic at index.html ~3640-3645). The PR #746 next-month
-    // badge cover (~4087) still masks React's intrinsic May label so user
-    // sees JUN. If recurring June events get buried by React's pagination
-    // here, follow up with synthetic-injection PR.
-    var thisMonthBtn = _findReactChipByText('This Month');
-    if (thisMonthBtn) thisMonthBtn.click();
+    // 2026-05-04 hotfix to PR #747: clicking "This Month" was wrong — React's
+    // dateFilter=this-month filters to MAY events only, so applyFilters()
+    // can't surface JUNE events from a May-only DOM. Plus it visually misled
+    // users (This Month chip lit up when they clicked Next Month). Revert to
+    // clicking "All Dates" so React serves the full 11k set; our applyFilters
+    // narrows by next-month criteria. Crucially we do NOT click the Ongoing
+    // toggle — that was the source of the 2025-zombie leak fixed in PR #747
+    // for This Month. PR #747's This Month native-chip-click stays in place.
+    // Reset competing override flag so rapid chip-switching doesn't leave
+    // both filters partially active.
+    window.__thisMonthOverrideActive__ = false;
+    var allBtn = _findReactChipByText('All Dates');
+    if (allBtn) allBtn.click();
     window.__nextMonthFilterActive__ = true;
     _setNextMonthChipClass(btn, true);
     // Let React finish its state update before we re-filter the DOM.
