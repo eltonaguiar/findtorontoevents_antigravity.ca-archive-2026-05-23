@@ -14,6 +14,8 @@ if (isset($_SERVER['REQUEST_METHOD']) && $_SERVER['REQUEST_METHOD'] === 'OPTIONS
 
 require_once dirname(__FILE__) . '/db_config.php';
 
+// Use same variable names that db_config.php sets (sports_servername, etc.)
+// This fixes the "Sports DB connection failed" error on the live server
 $sports_server = isset($sports_servername) ? $sports_servername : 'localhost';
 $sports_user = isset($sports_username) ? $sports_username : 'root';
 $sports_pass = isset($sports_password) ? $sports_password : '';

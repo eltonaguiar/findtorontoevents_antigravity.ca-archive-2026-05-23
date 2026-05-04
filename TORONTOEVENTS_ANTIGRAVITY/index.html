@@ -90,13 +90,30 @@
               var events = Array.isArray(parsed) ? parsed
                           : (parsed && Array.isArray(parsed.events) ? parsed.events : null);
               if (!events) throw new Error("Unexpected shape from " + src);
-               // Keep events that are upcoming OR whose run-window extends into today
-               // (multi-day events whose start date is past but whose end_date is
-               // today or later). Purely-past events — both start AND effective end
-               // before today — are excluded to keep the lookup lean.
-               // NOTE: we intentionally still return the unfiltered 'txt' to React
-               // so it can render multi-day events whose start is in the past; our
-               // applyFilters() past/period gates then control visibility correctly.
+               // PR #751 selective filter (start>=today OR end>=today)
+               // combined with main's PR #750 documentation. The filter
+               // form is more efficient than no-filter — it drops purely-
+               // past events (~4400 of 11290) so __RAW_EVENTS__ stays
+               // lean — while still keeping multi-day running shows
+               // (& Juliet, museums) by checking end_date too. Comment
+               // history below for context:
+               //
+               // Asymmetry-bug background (from PR #750): React's
+               // EventFeed renders the FULL unfiltered set. If
+               // __RAW_EVENTS__ were a strict-future-start-only subset
+               // (the PRE-PR-751 form: start>=today only), cards for
+               // past-dated events (2025-05-23 zombies, multi-day past-
+               // start ongoing events like "& Juliet") had eventData=
+               // null at applyFilters() time. The past-filter then fell
+               // back to __parseCardDisplayedDate__, which can't tell
+               // "MAY 23" (2025) apart from "MAY 23" (2026) and assumes
+               // current year, letting zombies survive the gate.
+               //
+               // PR #751 fix: keep the filter but include end_date so
+               // multi-day shows survive. Fix 2 below (~line 3727)
+               // handles year-ambiguous zombies whose end_date is also
+               // past — they ARE excluded here, so eventData=null,
+               // and Fix 2 sets shouldShow=false.
                var _today = new Date().toISOString().slice(0, 10);
                events = events.filter(function(e) {
                  var _ed = String(e.date || e.start_date || e.startDate || '');
@@ -2909,6 +2926,12 @@
   .event-card-hidden {
     display: none !important;
   }
+  /* 2026-05-04 P0 fix (swarm audit): React re-renders can clobber inline
+     style="display:none" on .group wrappers; use a class so React's
+     reconciler preserves it. */
+  .event-group-hidden {
+    display: none !important;
+  }
   /* Hide skeleton ghost cards once events have loaded */
   .events-loaded #events-grid .animate-pulse {
     display: none !important;
@@ -3423,10 +3446,21 @@
   
   // Apply all filters to event cards
   function applyFilters() {
+    // 2026-05-04 P0 fix (swarm audit): global re-entry mutex.
+    // 7+ async sources call applyFilters (mutation observer, chip clicks,
+    // setTimeout chains in _activate/_deactivate, lazy-load handler, this-
+    // month override re-run). Without a guard, overlapping passes corrupt
+    // shownCount/hiddenCount and the __thisMonthHideStreak__ accumulator.
+    // The setTimeout(applyFilters, 0) re-runs in tail logic (line ~3806)
+    // are macrotask-deferred so they fire after this call's `finally`
+    // releases the mutex — safe.
+    if (window.__applyFiltersRunning__) return;
+    window.__applyFiltersRunning__ = true;
+    try {
     // Recompute today's boundary at call time (handles page left open past midnight)
     __todayStart = (function() { var d = new Date(); d.setHours(0,0,0,0); return d; })();
     console.log('[FILTERS] Applying filters - showMultiDay:', showMultiDayEvents, 'location:', userLocation, 'maxDistance:', maxDistance);
-    
+
     const cards = document.querySelectorAll('[class*="glass-panel"]:not(.animate-pulse), [class*="event-card"], [class*="EventCard"]');
     let hiddenCount = 0;
     let shownCount = 0;
@@ -3752,16 +3786,18 @@
       // Apply visibility
       if (shouldShow) {
         card.classList.remove('event-card-hidden');
-            // Also show the parent grid wrapper to prevent ghost gaps
+            // Also show the parent grid wrapper to prevent ghost gaps.
+            // 2026-05-04 P0: use class instead of inline style — React's
+            // reconciler can wipe inline display:none on rerender.
             var gridItem = card.closest('.group');
-            if (gridItem) { gridItem.style.display = ''; }
+            if (gridItem) { gridItem.classList.remove('event-group-hidden'); }
             shownCount++;
             if (_isPurePeriodTM) purePeriodShownCount++;
       } else {
         card.classList.add('event-card-hidden');
-            // Also hide the parent grid wrapper to collapse ghost gaps
+            // Also hide the parent grid wrapper to collapse ghost gaps.
             var gridItem = card.closest('.group');
-            if (gridItem) { gridItem.style.display = 'none'; }
+            if (gridItem) { gridItem.classList.add('event-group-hidden'); }
             hiddenCount++;
       }
     });
@@ -3898,8 +3934,15 @@
     } catch (_e) {
       console.warn('[FILTERS] Counter sync error:', _e);
     }
+    } finally {
+      // 2026-05-04 P0 mutex release. Always runs — early returns inside
+      // the body land here, as do thrown exceptions. The setTimeout(0)
+      // self-reschedule at line ~3806 fires on the next macrotask, after
+      // this `finally` flips the flag back to false, so it proceeds.
+      window.__applyFiltersRunning__ = false;
+    }
   }
-  
+
   // Generate a stable colour from a string (for thumbnails)
   function stringToColor(str) {
     var hash = 0;
@@ -4272,9 +4315,17 @@
   window.__removeNextMonthDateBadges__ = _removeNextMonthDateBadges;
 
   function _activateNextMonth(btn) {
-    // Deactivate React's date filter by simulating "All Dates" click so the
-    // React grid renders the full set; our applyFilters() then narrows it
-    // down to next-month-only.
+    // 2026-05-04 hotfix to PR #747: clicking "This Month" was wrong — React's
+    // dateFilter=this-month filters to MAY events only, so applyFilters()
+    // can't surface JUNE events from a May-only DOM. Plus it visually misled
+    // users (This Month chip lit up when they clicked Next Month). Revert to
+    // clicking "All Dates" so React serves the full 11k set; our applyFilters
+    // narrows by next-month criteria. Crucially we do NOT click the Ongoing
+    // toggle — that was the source of the 2025-zombie leak fixed in PR #747
+    // for This Month. PR #747's This Month native-chip-click stays in place.
+    // Reset competing override flag so rapid chip-switching doesn't leave
+    // both filters partially active.
+    window.__thisMonthOverrideActive__ = false;
     var allBtn = _findReactChipByText('All Dates');
     if (allBtn) allBtn.click();
     window.__nextMonthFilterActive__ = true;
@@ -4397,6 +4448,12 @@
     if (window.__thisMonthOverrideWired__) return;
     window.__thisMonthOverrideWired__ = true;
     document.addEventListener('click', function (e) {
+      // 2026-05-04 P0 fix (swarm audit): only intercept REAL user clicks.
+      // _activateNextMonth and _setThisMonthChipState dispatch synthetic
+      // .click() calls; stopImmediatePropagation() below was swallowing
+      // those before React could see them, leaving filter state desynced
+      // (dual-active: our flag on, React chip still off).
+      if (!e.isTrusted) return;
       var btn = e.target && e.target.closest && e.target.closest('button');
       if (!btn) return;
       var label = (btn.textContent || '').trim();
@@ -4434,14 +4491,19 @@
           return;
         }
 
-        // Mid-month flow: All Dates + Ongoing On + parsed-date override.
-        var allBtn = _findReactChipByText('All Dates');
-        if (allBtn) allBtn.click();
+        // 2026-05-03 follow-up to PR #746: drop the "All Dates + Ongoing On"
+        // cheat. That admitted ENDED 2025 events (e.g. 2025-05-23 zombies)
+        // because Ongoing=on inverts React's past filter. Click the NATIVE
+        // "This Month" chip so React filters to actual May-2026 events.
+        // The PR #746 gates (past-filter no-eventData fallback, TBD passthrough,
+        // loop-guard) still narrow the React-rendered set in applyFilters().
+        // Recurring-event burial (the original justification for the All-Dates
+        // trick) is now handled by the PR #378 prefer-future-recurring branch
+        // at lines 3471-3490 — measure on prod after deploy; if recurring
+        // events are buried, follow up with synthetic-injection PR.
+        var thisMonthBtn = _findReactChipByText('This Month');
+        if (thisMonthBtn) thisMonthBtn.click();
         window.__thisMonthOverrideActive__ = true;
-        setTimeout(function () {
-          var ongoing = _findOngoingHiddenBtn();
-          if (ongoing) ongoing.click();
-        }, 80);
         setTimeout(function () {
           _setThisMonthChipState(true);
           try { applyFilters(); applyThumbnails(); } catch (_) {}
