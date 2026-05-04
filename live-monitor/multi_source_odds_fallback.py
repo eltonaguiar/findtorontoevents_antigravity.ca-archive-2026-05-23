@@ -63,6 +63,25 @@ SPORT_REGISTRY = {
     "mls":   {"espn": "soccer/usa.1",        "dk": None,  "ioslug": "football",          "tok": "soccer_usa_mls"},
     "epl":   {"espn": "soccer/eng.1",        "dk": None,  "ioslug": "football",          "tok": "soccer_epl"},
     "ufc":   {"espn": "mma/ufc",             "dk": None,  "ioslug": "mixed-martial-arts","tok": "mma_mixed_martial_arts"},
+    "cfl":   {"espn": "football/cfl",        "dk": None,  "ioslug": "american-football","tok": "americanfootball_cfl"},
+    "ufl":   {"espn": None,                  "dk": None,  "ioslug": "american-football","tok": "americanfootball_ufl"},
+}
+
+# BallDontLie sport->(path_segment, version, schedule_resource, time_field, odds_path).
+# Schedule endpoints work on the FREE tier; /odds requires GOAT plan ($39.99/mo)
+# and 403s on free — adapter degrades to schedule-only rows when /odds fails.
+BDL_REGISTRY = {
+    "nba":   ("nba",   "v1", "games",   "datetime",   "v2/odds"),
+    "wnba":  ("wnba",  "v1", "games",   "datetime",   None),     # no odds endpoint
+    "nfl":   ("nfl",   "v1", "games",   "date",       "v1/odds"),
+    "mlb":   ("mlb",   "v1", "games",   "date",       "v1/odds"),
+    "nhl":   ("nhl",   "v1", "games",   "date",       "v1/odds"),
+    "ncaaf": ("ncaaf", "v1", "games",   "date",       "v1/odds"),
+    "ncaab": ("ncaab", "v1", "games",   "date",       "v1/odds"),
+    "epl":   ("epl",   "v2", "matches", "kickoff",    "v2/odds"),
+    "laliga":("laliga","v1", "matches", "kickoff",    "v1/odds"),
+    "mls":   ("mls",   "v1", "matches", "kickoff",    "v1/odds"),
+    "ufc":   ("mma",   "v1", "events",  "datetime",   "v1/odds"),
 }
 
 # League slug filter for Odds-API.io v3 events endpoint (per-sport upcoming filter).
@@ -77,7 +96,16 @@ ODDS_API_IO_LEAGUE = {
     "mls":   "usa-mls",
     "epl":   "england-premier-league",
     "ufc":   "international-ufc",
+    "cfl":   "canada-cfl",
+    "ufl":   "usa-ufl",
 }
+
+
+def is_nfl_offseason(today=None):
+    """NFL reg season runs Sep → early Feb. Preseason starts ~Aug 7. May-Jul is
+    a hard dead window with no events on most APIs."""
+    today = today or datetime.date.today()
+    return today.month in (3, 4, 5, 6, 7) or (today.month == 8 and today.day < 7)
 
 
 # ---------------------------------------------------------------------------
@@ -376,6 +404,97 @@ def _parse_io_event_odds(payload, sport_token, event_id, home, away, commence_ti
 
 
 # ---------------------------------------------------------------------------
+# Tier 3 — BallDontLie (free schedule + paid odds via BALLDONTLIE_API key)
+# ---------------------------------------------------------------------------
+
+def fetch_balldontlie(sport_short, days_ahead=7):
+    """Free tier: schedules only (5 req/min, no monthly cap).
+    Paid GOAT: real h2h/spreads/totals via /odds.
+    Adapter degrades cleanly: if /odds returns 403, only event-shape rows are
+    emitted with bookmaker=None (so a downstream adapter can join odds on
+    event_id without losing schedule sanity)."""
+    cfg = BDL_REGISTRY.get(sport_short)
+    if not cfg:
+        return []
+    key = (os.getenv("BALLDONTLIE_API") or "").strip()
+    if not key or key == "-":
+        return []
+    sport_path, version, sched_resource, time_field, odds_path = cfg
+    rows = []
+    today = datetime.date.today()
+    dates = [(today + datetime.timedelta(days=d)).isoformat() for d in range(days_ahead)]
+    qs = "&".join(f"dates[]={d}" for d in dates) if sport_short in ("nba", "wnba") else ""
+    sched_url = f"https://api.balldontlie.io/{sport_path}/{version}/{sched_resource}"
+    if qs:
+        sched_url += "?" + qs
+    sched = _http_get(sched_url, headers={"Authorization": key})
+    if not isinstance(sched, dict):
+        return []
+    games = sched.get("data") or []
+    sport_tok = SPORT_REGISTRY.get(sport_short, {}).get("tok") or sport_short
+    schedule_index = {}
+    for g in games:
+        gid = g.get("id")
+        if gid is None:
+            continue
+        # Schema differs per sport: NBA/WNBA → home_team{full_name}+visitor_team
+        # MLB/NHL/NFL → similar; soccer → home_team/away_team strings; MMA → fighter_a/fighter_b
+        home = (g.get("home_team") or g.get("fighter_a") or {})
+        away = (g.get("visitor_team") or g.get("away_team") or g.get("fighter_b") or {})
+        if isinstance(home, dict): home = home.get("full_name") or home.get("name") or ""
+        if isinstance(away, dict): away = away.get("full_name") or away.get("name") or ""
+        ct = g.get(time_field) or g.get("date") or ""
+        schedule_index[gid] = {"event_id": f"bdl_{sport_short}_{gid}", "home": home, "away": away, "ct": ct}
+    print(f"  balldontlie [{sport_short}] schedule: {len(schedule_index)} games", file=sys.stderr)
+    if not odds_path or not schedule_index:
+        return []
+    # Try /odds endpoint (paid plan only — 403 on free).
+    odds_url = f"https://api.balldontlie.io/{sport_path}/{odds_path}"
+    odds_resp = _http_get(odds_url, headers={"Authorization": key})
+    if not isinstance(odds_resp, dict):
+        return []  # /odds blocked or empty — schedule-only path stops here
+    for o in (odds_resp.get("data") or []):
+        gid = o.get("game_id") or o.get("event_id")
+        sched_row = schedule_index.get(gid)
+        if not sched_row:
+            continue
+        bk = o.get("vendor") or o.get("bookmaker") or "consensus_bdl"
+        bkey = bk.lower().replace(" ", "_")
+        base = {
+            "sport": sport_tok,
+            "event_id": sched_row["event_id"],
+            "home_team": sched_row["home"],
+            "away_team": sched_row["away"],
+            "commence_time": sched_row["ct"],
+            "bookmaker": bk,
+            "bookmaker_key": bkey,
+        }
+        ml_h = american_to_decimal(o.get("moneyline_home_odds"))
+        ml_a = american_to_decimal(o.get("moneyline_away_odds"))
+        if ml_h and ml_a:
+            rows.append({**base, "market": "h2h", "outcome_name": sched_row["home"],
+                         "outcome_price": ml_h, "outcome_point": None})
+            rows.append({**base, "market": "h2h", "outcome_name": sched_row["away"],
+                         "outcome_price": ml_a, "outcome_point": None})
+        sp_h_v = o.get("spread_home_value"); sp_h_o = american_to_decimal(o.get("spread_home_odds"))
+        sp_a_v = o.get("spread_away_value"); sp_a_o = american_to_decimal(o.get("spread_away_odds"))
+        if sp_h_v is not None and sp_h_o:
+            rows.append({**base, "market": "spreads", "outcome_name": sched_row["home"],
+                         "outcome_price": sp_h_o, "outcome_point": float(sp_h_v)})
+        if sp_a_v is not None and sp_a_o:
+            rows.append({**base, "market": "spreads", "outcome_name": sched_row["away"],
+                         "outcome_price": sp_a_o, "outcome_point": float(sp_a_v)})
+        tot_v = o.get("total_value"); tot_o = american_to_decimal(o.get("total_over_odds"))
+        tot_u = american_to_decimal(o.get("total_under_odds"))
+        if tot_v is not None and tot_o and tot_u:
+            rows.append({**base, "market": "totals", "outcome_name": "Over",
+                         "outcome_price": tot_o, "outcome_point": float(tot_v)})
+            rows.append({**base, "market": "totals", "outcome_name": "Under",
+                         "outcome_price": tot_u, "outcome_point": float(tot_v)})
+    return rows
+
+
+# ---------------------------------------------------------------------------
 # Inject
 # ---------------------------------------------------------------------------
 
@@ -393,13 +512,27 @@ def main(argv=None):
     ap.add_argument("--sports", default="nba,nhl,nfl,mlb,ncaab,ncaaf,mls,epl,ufc")
     ap.add_argument("--base-url", default=BASE_URL)
     ap.add_argument("--tier1-only", action="store_true",
-                    help="Skip Odds-API.io (Tier 2)")
+                    help="Skip Odds-API.io (Tier 2) and BallDontLie (Tier 3)")
+    ap.add_argument("--no-bdl", action="store_true",
+                    help="Skip BallDontLie even if BALLDONTLIE_API set")
     args = ap.parse_args(argv)
 
     targets = [s.strip() for s in args.sports.split(",") if s.strip()]
+
+    # NFL off-season swap: in May-Jul, replace `nfl` with `cfl` + `ufl` (real
+    # in-season substitutes). Reg-season NFL endpoints return zero events Mar-Aug,
+    # so the analyzer otherwise has nothing to chew on.
+    if "nfl" in targets and is_nfl_offseason():
+        targets = [t for t in targets if t != "nfl"]
+        for swap in ("cfl", "ufl"):
+            if swap not in targets and swap in SPORT_REGISTRY:
+                targets.append(swap)
+
     summary = {
         "ok": True,
         "started_at": datetime.datetime.now(datetime.timezone.utc).isoformat().replace("+00:00", "Z"),
+        "active_targets": targets,
+        "nfl_offseason_swap": is_nfl_offseason(),
         "sports": {},
         "total_rows": 0,
         "posted": 0,
@@ -413,10 +546,12 @@ def main(argv=None):
             continue
         rows_t1 = tier1_collect(short)
         rows_t2 = [] if args.tier1_only else fetch_odds_api_io(short)
-        rows = rows_t1 + rows_t2
+        rows_t3 = [] if (args.tier1_only or args.no_bdl) else fetch_balldontlie(short)
+        rows = rows_t1 + rows_t2 + rows_t3
         summary["sports"][short] = {
             "tier1_rows": len(rows_t1),
             "tier2_rows": len(rows_t2),
+            "tier3_rows": len(rows_t3),
             "total": len(rows),
         }
         summary["total_rows"] += len(rows)
