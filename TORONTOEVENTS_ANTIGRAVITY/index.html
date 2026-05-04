@@ -3350,6 +3350,7 @@
       showMultiDayEvents = !showMultiDayEvents;
       multiDayBtn.classList.toggle('active', showMultiDayEvents);
       multiDayBtn.innerHTML = showMultiDayEvents ? '📅 Hide Multi-Day Events' : '📅 Show Multi-Day Events';
+      if (window._resetApplyFiltersGuard) window._resetApplyFiltersGuard();
       applyFilters();
     });
 
@@ -3357,6 +3358,7 @@
       showTBDEvents = !showTBDEvents;
       tbdBtn.classList.toggle('active', showTBDEvents);
       tbdBtn.innerHTML = showTBDEvents ? '✅ Showing TBD Events' : '🔲 Show TBD Events';
+      if (window._resetApplyFiltersGuard) window._resetApplyFiltersGuard();
       applyFilters();
     });
 
@@ -4091,13 +4093,55 @@
       // self-reschedule at line ~3806 fires on the next macrotask, after
       // this `finally` flips the flag back to false, so it proceeds.
       window.__applyFiltersRunning__ = false;
+
+      // 2026-05-04 P0 oscillation fix: PR #773's queue-drain re-fired
+      // applyFilters every time anything touched the DOM during a pass.
+      // Side-effects in the body (multi-day badge append at ~3702,
+      // distance indicator append at ~3922, counter span textContent
+      // rewrite at ~4088, parent-grid class flip at ~3937/3944) feed
+      // MutationObservers (line ~4806 and ~5121) which race with chip-
+      // state evaluators (line ~3478) and produce a 195/196 ping-pong
+      // that loops forever on first paint with no user input. Fix:
+      // track the last result fingerprints. If the current run matches
+      // the run-before-last (A/B/A/B alternation) OR matches the
+      // immediately prior run (no real change), skip the requeue. A
+      // genuine DOM change (React lazy-load adding cards, user clicks
+      // a chip) produces a NEW fingerprint and the queue resumes.
+      // Reset on chip click via _resetApplyFiltersGuard.
+      var _resultFp;
+      try { _resultFp = shownCount + '/' + hiddenCount + '/' + cards.length; }
+      catch (_fpErr) { _resultFp = 'na'; }
+      window.__applyFiltersResultHistory__ = window.__applyFiltersResultHistory__ || [];
+      var _hist = window.__applyFiltersResultHistory__;
+      var _isPingPong = (_hist.length >= 2 && _hist[_hist.length - 2] === _resultFp);
+      var _isNoOp = (_hist.length >= 1 && _hist[_hist.length - 1] === _resultFp);
+      _hist.push(_resultFp);
+      if (_hist.length > 4) _hist.shift();
+
+      window.__applyFiltersRetryCount__ = (window.__applyFiltersRetryCount__ || 0);
+
       if (window.__applyFiltersQueued__) {
         window.__applyFiltersQueued__ = false;
-        // Drain exactly one queued pass after the running call releases.
-        setTimeout(function () { try { applyFilters(); } catch (_) {} }, 0);
+        if (_isPingPong || _isNoOp) {
+          console.log('[FILTERS] Skipping retry - fingerprint',
+                      _resultFp, _isPingPong ? '(ping-pong A/B/A)' : '(no-op vs prior pass)',
+                      '- total retries this load:', window.__applyFiltersRetryCount__);
+        } else {
+          window.__applyFiltersRetryCount__++;
+          // Drain exactly one queued pass after the running call releases.
+          setTimeout(function () { try { applyFilters(); } catch (_) {} }, 0);
+        }
       }
     }
   }
+
+  // 2026-05-04 P0: reset hook for chip-click handlers to clear the
+  // oscillation guard so a real user interaction always gets a fresh
+  // retry budget. Cheap and idempotent - call freely.
+  window._resetApplyFiltersGuard = function () {
+    window.__applyFiltersResultHistory__ = [];
+    window.__applyFiltersRetryCount__ = 0;
+  };
 
   // Generate a stable colour from a string (for thumbnails)
   function stringToColor(str) {
@@ -4836,6 +4880,9 @@
       if (!btn) return;
       // Skip our own filter control buttons (they already call applyFilters directly)
       if (btn.closest('#custom-filter-controls')) return;
+      // 2026-05-04 P0: real user input -> reset oscillation guard so the
+      // queued retry budget is replenished for a genuinely new DOM state.
+      if (window._resetApplyFiltersGuard) window._resetApplyFiltersGuard();
       clearTimeout(window._categoryClickTimeout);
       clearTimeout(window._categoryClickTimeout2);
       window._categoryClickTimeout = setTimeout(function() {
