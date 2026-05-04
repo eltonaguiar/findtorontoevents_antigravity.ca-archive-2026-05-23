@@ -90,11 +90,20 @@
               var events = Array.isArray(parsed) ? parsed
                           : (parsed && Array.isArray(parsed.events) ? parsed.events : null);
               if (!events) throw new Error("Unexpected shape from " + src);
-               // Filter out past-dated events still tagged UPCOMING
+               // Keep events that are upcoming OR whose run-window extends into today
+               // (multi-day events whose start date is past but whose end_date is
+               // today or later). Purely-past events — both start AND effective end
+               // before today — are excluded to keep the lookup lean.
+               // NOTE: we intentionally still return the unfiltered 'txt' to React
+               // so it can render multi-day events whose start is in the past; our
+               // applyFilters() past/period gates then control visibility correctly.
                var _today = new Date().toISOString().slice(0, 10);
                events = events.filter(function(e) {
-                 var _ed = e.date || e.start_date || e.startDate || "";
-                 return !_ed || _ed >= _today;
+                 var _ed = String(e.date || e.start_date || e.startDate || '');
+                 if (!_ed) return true; // undated / TBD events — keep for TBD display
+                 var _end = String(e.end_date || e.endDate || _ed);
+                 // Keep if start is upcoming OR end is today-or-later (still running)
+                 return _ed.substring(0, 10) >= _today || _end.substring(0, 10) >= _today;
                });
                window.__RAW_EVENTS__ = events;
               console.log("✅ [events-cache] Loaded " + events.length + " events from " + src);
@@ -3683,9 +3692,22 @@
           }
         }
         if (!_eStartTM) {
-          // Fallback: parse the displayed "MAY 1" header (single-day treatment).
-          var _disp = window.__parseCardDisplayedDate__ && window.__parseCardDisplayedDate__(card);
-          if (_disp) { _eStartTM = _disp; _eEndTM = _disp; }
+          if (!eventData && window.__RAW_EVENTS__) {
+            // __RAW_EVENTS__ is loaded but this card wasn't found in it — it is
+            // a past/zombie card whose start date fell before today's cutoff (e.g.
+            // a 2025-05-23 show still in the React feed). Displayed text like
+            // "MAY 23" is year-ambiguous: __parseCardDisplayedDate__ always
+            // assigns the current year for same-month cards, so a 2025-05-23
+            // zombie would appear as 2026-05-23 and pass the This Month window.
+            // Hide it instead of guessing; the card has no verified future date.
+            shouldShow = false;
+          } else {
+            // Fallback: parse the displayed "MAY 1" header (single-day treatment).
+            // Reached when eventData exists but its date field didn't parse, or
+            // when __RAW_EVENTS__ isn't loaded yet (pre-fetch race window).
+            var _disp = window.__parseCardDisplayedDate__ && window.__parseCardDisplayedDate__(card);
+            if (_disp) { _eStartTM = _disp; _eEndTM = _disp; }
+          }
         }
 
         if (!_eStartTM || !_eEndTM) {
@@ -4215,7 +4237,7 @@
           if (_n.querySelector && _n.querySelector('.__nm_date_override')) continue;
           var _t = (_n.textContent || '').trim();
           if (!_t) continue;
-          if (/^([A-Z]{3})\s*\n?\s*(\d{1,2})\b/i.test(_t) && _t.length <= 12) {
+          if (/^([A-Z]{3})\s*\n?\s*(\d{1,2})\b/i.test(_t) && _t.length <= 30) {
             if (!_n.hasAttribute('data-nm-orig-visibility')) {
               _n.setAttribute('data-nm-orig-visibility', _n.style.visibility || '');
             }
