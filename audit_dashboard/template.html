@@ -847,6 +847,13 @@ a:hover { text-decoration: underline; }
   <div style="font-size:0.74em;color:#94a3b8;margin-top:6px;border-top:1px solid rgba(148,163,184,0.2);padding-top:6px">
     <strong>Tier definitions:</strong> T1 PF&gt;2/WR&gt;55/MDD&lt;10 (Renaissance). T2 PF&gt;1.5/WR&gt;50/MDD&lt;20 (Institutional). T3 PF&gt;1.2/WR&gt;48/MDD&lt;30 (Retail-OK). Source: <code>asset_class_health</code> in <code>audit_dashboard/data/dashboard_data.json</code> (post-resolver-v2 noise filter, generated 2026-05-03T00:06Z). Resolver fix shipped 2026-04-28; FOREX/COMMODITY numbers above are now genuine, not noise.
   </div>
+  <!-- PF contradiction disclosure (Tier-A #2, 2026-05-04) — resolves AHF-05 from
+       audit hyperfocus swarm: hf_stats vs asset_class_health show different PF
+       for the same asset class on the same page (CRYPTO 1.25 headline vs 0.89
+       hf_stats; COMMODITY 1.78 vs 1.09). Spec: reports/audit_unified_implementation_queue_2026_05_04.md -->
+  <div style="font-size:0.72em;color:#fbbf24;margin-top:6px;padding:6px 10px;background:rgba(251,191,36,0.08);border:1px solid rgba(251,191,36,0.3);border-radius:6px;line-height:1.45">
+    <strong style="color:#fbbf24">&#9888;&#65039; Two PF/WR figures may appear per class on this page.</strong> The card above pulls <code>asset_class_health</code> (full-history closed-trade aggregate, post-resolver-v2 noise filter). The lower-down <code>hf_stats.by_asset_class</code> panel uses a recent-subset window (typically last 60-90d closed picks). Recent figures often diverge from headline &mdash; CRYPTO recent PF 0.89 vs headline 1.25 (n=1650 vs n=8067), COMMODITY recent 1.09 vs 1.78. <strong>For deploy/sizing decisions, weigh the recent panel.</strong> For long-horizon strategy validation, weigh the headline. Source: <code>dashboard_data.json::hf_stats.by_asset_class</code>.
+  </div>
 </div>
 
 <!-- WALK-FORWARD BY ASSET CLASS — surfaces the by_class block written by
