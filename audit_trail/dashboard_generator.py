@@ -5201,8 +5201,16 @@ def compute_asset_class_health(ac_breakdown: dict) -> dict:
             status = "stable"
         else:
             status = "watch"
+        sample_tier = {
+            "insufficient_data": "insufficient",
+            "thin_sample": "thin",
+            "candidate": "candidate",
+        }.get(status, "stable")
+        sizing_allowed = status in ("stable", "watch")
         out[ac] = {
             "status": status,
+            "sample_tier": sample_tier,
+            "sizing_allowed": sizing_allowed,
             "resolved_n": n,
             "win_rate": wr,
             "total_pnl_pct": round(pnl, 2),
