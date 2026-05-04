@@ -5120,6 +5120,36 @@ def _build_strategy_symbol_track_stats(closed_picks: list) -> dict:
     return stats
 
 
+def _build_smart_gate_failure_histogram(active_picks: list) -> dict:
+    """Per-(asset_class, first_failure_code) histogram for smart-gate funnel.
+
+    Emits {asset_class: {code: count, ..., "_passed": k, "_total": n}}.
+    Mirrors tools/audit_smart_gate_funnel.py shape but grouped by class so the
+    dashboard can explain smartCount=0 per class (PR #6, swarm 2026-05-04).
+    """
+    try:
+        import copy as _copy
+        from audit_trail.quality_gates import evaluate_smart_gate_funnel
+    except Exception:
+        return {}
+    out: dict = {}
+    for raw in active_picks or []:
+        ac = (raw.get("asset_class") or "UNKNOWN") if isinstance(raw, dict) else "UNKNOWN"
+        ac = str(ac).upper() or "UNKNOWN"
+        bucket = out.setdefault(ac, {"_passed": 0, "_total": 0})
+        bucket["_total"] += 1
+        try:
+            ok, reason = evaluate_smart_gate_funnel(_copy.deepcopy(raw))
+        except Exception:
+            ok, reason = False, "evaluator_error"
+        if ok:
+            bucket["_passed"] += 1
+            continue
+        code = reason or "unknown"
+        bucket[code] = bucket.get(code, 0) + 1
+    return out
+
+
 def compute_asset_class_health(ac_breakdown: dict) -> dict:
     """Min-N aware health labels per asset class for dashboard UI.
 
@@ -13945,6 +13975,7 @@ def generate():
             "hourly_24h": hourly_24h,
             "asset_class_health": asset_class_health,
             "asset_class_timeframe_grid": _build_ac_timeframe_grid(final_active_picks),
+            "smart_gate_failure_histogram": _build_smart_gate_failure_histogram(active),
         },
         "backtest_vs_forward": bt_vs_fwd,
         "hf_decay_watchlist": hf_decay_watchlist,
