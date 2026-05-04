@@ -686,7 +686,23 @@ def resolve_single_pick(pick: dict, live_price: Optional[float] = None,
     direction = _infer_direction(pick)
     tp = _safe_float(pick.get("take_profit", pick.get("targetPrice", 0)))
     sl = _safe_float(pick.get("stop_loss", pick.get("stopPrice", 0)))
-    asset_class = _resolve_asset_class(pick)
+    # Persist the resolved class back to the pick so downstream consumers
+    # (dashboard hf_stats.by_asset_class, per-class panels, strategy promotion
+    # gates, audit credibility footnotes) inherit the same value the resolver
+    # used internally for win-threshold gating. Gated by a null/empty/UNKNOWN
+    # check so we never clobber an upstream-tagged value. Root cause for the
+    # 92% null-asset_class gap on closed_picks.json — see
+    # reports/asset_class_tagger_investigation_2026_05_04.md.
+    _existing_ac = str(pick.get("asset_class") or "").upper().strip()
+    if _existing_ac in ("UNKNOWN", "NONE"):
+        # Force re-derivation by stripping the sentinel before the resolver
+        # reads it. _resolve_asset_class would otherwise echo "UNKNOWN" back.
+        _scrubbed = dict(pick); _scrubbed["asset_class"] = None
+        asset_class = _resolve_asset_class(_scrubbed)
+    else:
+        asset_class = _resolve_asset_class(pick)
+    if asset_class and (not _existing_ac or _existing_ac in ("UNKNOWN", "NONE")):
+        pick["asset_class"] = asset_class
     is_non_crypto = asset_class != "CRYPTO" and (asset_class != "" or _is_non_crypto(pick))
 
     # Determine the best exit price to use
@@ -952,7 +968,16 @@ def resolve_outcomes(closed_picks: list[dict], fetch_prices: bool = True,
             exit_p = _safe_float(pick.get("exit_price"))
             direction = _infer_direction(pick)
             preview_exit = live_price or exit_p
-            asset_class = _resolve_asset_class(pick)
+            # Mirror the persistence pattern from resolve_single_pick. See
+            # reports/asset_class_tagger_investigation_2026_05_04.md.
+            _existing_ac = str(pick.get("asset_class") or "").upper().strip()
+            if _existing_ac in ("UNKNOWN", "NONE"):
+                _scrubbed = dict(pick); _scrubbed["asset_class"] = None
+                asset_class = _resolve_asset_class(_scrubbed)
+            else:
+                asset_class = _resolve_asset_class(pick)
+            if asset_class and (not _existing_ac or _existing_ac in ("UNKNOWN", "NONE")):
+                pick["asset_class"] = asset_class
             if preview_exit and entry and abs(preview_exit - entry) / entry > 0.00001:
                 pnl = compute_pnl(entry, preview_exit, direction)
                 outcome = classify_outcome(pnl, asset_class=asset_class or None)
