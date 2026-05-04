@@ -3454,7 +3454,10 @@
     // The setTimeout(applyFilters, 0) re-runs in tail logic (line ~3806)
     // are macrotask-deferred so they fire after this call's `finally`
     // releases the mutex — safe.
-    if (window.__applyFiltersRunning__) return;
+    if (window.__applyFiltersRunning__) {
+      window.__applyFiltersQueued__ = true;
+      return;
+    }
     window.__applyFiltersRunning__ = true;
     try {
     // Recompute today's boundary at call time (handles page left open past midnight)
@@ -3610,14 +3613,46 @@
           // Month / All Dates) keep the active-today exception so legitimate
           // ongoing events surface within those longer ranges.
           var _discreteDayActive = false;
+          var _anyDateFilterActive = false;
           try {
             var _todayBtn = _findReactChipByText('🔥 Today');
             var _tmrwBtn = _findReactChipByText('Tomorrow');
+            var _wkBtn = _findReactChipByText('This Week');
+            var _tmBtn = _findReactChipByText('This Month');
             var _activeMarker = 'from-[var(--pk-600)]';
             if (_todayBtn && (_todayBtn.className || '').indexOf(_activeMarker) !== -1) _discreteDayActive = true;
             if (_tmrwBtn && (_tmrwBtn.className || '').indexOf(_activeMarker) !== -1) _discreteDayActive = true;
+            // 2026-05-04 v2: long-duration multi-day events (>31 days) are
+            // EXHIBITIONS / ATTRACTIONS, not "events happening this week".
+            // User intent on This Week / This Month / Next Month is discrete
+            // events occurring within the window — not 7-month-long gallery
+            // shows like "Building Black AMORPHIA" (Feb 1 → Aug 31).
+            if (_wkBtn && (_wkBtn.className || '').indexOf(_activeMarker) !== -1) _anyDateFilterActive = true;
+            if (_tmBtn && (_tmBtn.className || '').indexOf(_activeMarker) !== -1) _anyDateFilterActive = true;
+            if (window.__nextMonthFilterActive__) _anyDateFilterActive = true;
+            if (window.__thisMonthOverrideActive__) _anyDateFilterActive = true;
+            if (_discreteDayActive) _anyDateFilterActive = true;
           } catch (_) {}
+          // Compute event duration in days; long-duration = >31 days.
+          var _isLongDuration = false;
+          if (eventData && eventData.date) {
+            try {
+              var _startMs = Date.parse(String(eventData.date).substring(0, 10));
+              var _endRawDur = eventData.end_date || eventData.endDate || eventData.date;
+              var _endMs = Date.parse(String(_endRawDur).substring(0, 10));
+              if (!isNaN(_startMs) && !isNaN(_endMs)) {
+                var _durDays = (_endMs - _startMs) / 86400000;
+                if (_durDays > 31) _isLongDuration = true;
+              }
+            } catch (_) {}
+          }
           if (!_activeToday || _discreteDayActive) {
+            shouldShow = false;
+          }
+          // 2026-05-04 v2: under any active date-window filter, exhibition-
+          // duration multi-day events (>31 days) are hidden regardless of
+          // overlap. Reverts only with explicit Multi-Day toggle on.
+          if (_anyDateFilterActive && _isLongDuration) {
             shouldShow = false;
           }
 
@@ -3690,6 +3725,17 @@
           if (!_isExplicitTBD) shouldShow = false;
         } else if (_eStartPE < _todayStr && _eEndPE < _todayStr) {
           shouldShow = false;
+        }
+      }
+
+      // UX hard guard (2026-05-04 hotfix): if a card's visible date label is
+      // in the past, users read it as a filter failure ("Tomorrow shows MAR
+      // 30", "This Week shows JAN 1"). Enforce a strict no-past-label rule
+      // for the grid (except Next Month mode, which overlays its own badges).
+      if (shouldShow) {
+        if (!window.__nextMonthFilterActive__) {
+          var _dispUX = window.__parseCardDisplayedDate__ && window.__parseCardDisplayedDate__(card);
+          if (_dispUX && _dispUX < _todayStr) shouldShow = false;
         }
       }
 
@@ -3957,6 +4003,11 @@
       // self-reschedule at line ~3806 fires on the next macrotask, after
       // this `finally` flips the flag back to false, so it proceeds.
       window.__applyFiltersRunning__ = false;
+      if (window.__applyFiltersQueued__) {
+        window.__applyFiltersQueued__ = false;
+        // Drain exactly one queued pass after the running call releases.
+        setTimeout(function () { try { applyFilters(); } catch (_) {} }, 0);
+      }
     }
   }
 
@@ -4421,9 +4472,12 @@
     if (idx < 0) return null;
     var now = new Date();
     var year = now.getFullYear();
-    // Simple wrap-around: if the card month is before this month, assume
-    // next year (shouldn't happen often since past events are filtered).
-    if (idx < now.getMonth()) year += 1;
+    // Centered wrap-around window: treat month deltas beyond +/-6 as crossing
+    // the year boundary. Prevents DEC cards viewed in JAN from being pushed
+    // forward into next December while still mapping JAN in DEC to next year.
+    var monthDelta = idx - now.getMonth();
+    if (monthDelta < -6) year += 1;
+    else if (monthDelta > 6) year -= 1;
     return year + '-' + String(idx + 1).padStart(2, '0') + '-' + String(parseInt(m[2], 10)).padStart(2, '0');
   };
 
@@ -4477,8 +4531,8 @@
 
       if (label === 'This Month') {
         e.preventDefault();
-        e.stopPropagation();
-        e.stopImmediatePropagation();
+        // Let the trusted click continue through React's delegated listener.
+        // We still run our override logic below for parity with existing flow.
 
         // Turn off Next Month override if it was active.
         if (window.__nextMonthFilterActive__) {
@@ -4549,6 +4603,7 @@
     window.__nextMonthSiblingClickWired__ = true;
     var siblings = ['All Dates', '🔥 Today', 'Tomorrow', 'This Week', 'This Month', 'Nearby'];
     document.addEventListener('click', function (e) {
+      if (!e.isTrusted) return;
       if (!window.__nextMonthFilterActive__) return;
       var btn = e.target && e.target.closest && e.target.closest('button');
       if (!btn || btn.id === 'next-month-chip') return;
