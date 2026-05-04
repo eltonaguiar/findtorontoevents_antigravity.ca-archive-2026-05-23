@@ -298,6 +298,27 @@ jobs:
           --sports nba,wnba,nfl,mlb,nhl,mma \
           || echo "BALLDONTLIE fallback skipped"
 
+    - name: Highlightly schedule + odds fallback (Tier-3)
+      continue-on-error: true
+      env:
+        HIGHLIGHTLY_DOT_NET: ${{ secrets.HIGHLIGHTLY_DOT_NET }}
+      run: |
+        # Tier-3 standalone leg: highlightly.net (Sports API). Covers soccer,
+        # basketball, baseball, hockey, american-football, rugby, cricket and
+        # handball under <sport>.highlightly.net subdomains. Auth header is
+        # `x-rapidapi-key`. Free tier is 100 req/day, so the adapter HARD-caps
+        # at 80/run to preserve a retry buffer. Sports iterate in priority
+        # order (NBA -> NHL -> NFL -> MLB -> MLS -> EPL -> UFC -> Golf ->
+        # Tennis -> Cricket); the loop stops cleanly when the budget is
+        # exhausted. Skips silently if HIGHLIGHTLY_DOT_NET secret is unset
+        # or '-'.
+        echo "=== Highlightly Tier-3 Fallback ==="
+        python3 live-monitor/highlightly_odds_fallback.py \
+          --inject-api \
+          --sports nba,nhl,nfl,mlb,mls,epl,ufc,golf,tennis,cricket \
+          --max-requests 80 \
+          || echo "Highlightly fallback skipped"
+
     # --- Optional extra data-source scrapers ----------------------------------
     # All steps below are additive, gated on workflow_dispatch input OR the
     # 03:00 UTC cron slot only (to avoid hammering free APIs 5x/day). Each is
