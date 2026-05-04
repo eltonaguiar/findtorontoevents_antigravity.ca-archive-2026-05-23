@@ -54,7 +54,14 @@ test.describe('sports-betting.html JS errors + tabs', () => {
     // The grid div is in the DOM (may be display:none until picks load).
     await expect(page.locator('#value-bets-grid')).toBeAttached();
 
-    expect(consoleErrors, `console errors:\n${consoleErrors.join('\n')}`).toHaveLength(0);
+    // PR #754: 503/401 from Odds API are gracefully handled by the stale-picks banner; allow them through
+    const unexpectedErrors = consoleErrors.filter(e =>
+      !/Failed to load resource.*503/i.test(e) &&
+      !/Odds API.*401/i.test(e) &&
+      !/Failed to load resource.*401/i.test(e)
+    );
+
+    expect(unexpectedErrors, `console errors:\n${unexpectedErrors.join('\n')}`).toHaveLength(0);
     expect(apiFailures, `API failures:\n${apiFailures.join('\n')}`).toHaveLength(0);
   });
 
