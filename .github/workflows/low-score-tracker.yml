@@ -26,8 +26,11 @@ jobs:
       - name: Set up Python
         uses: actions/setup-python@v6
         with:
-          update-environment: false
           python-version: '3.11'
+          cache: 'pip'
+
+      - name: Install dependencies
+        run: python -m pip install numpy pandas requests
 
       - name: Run low-score tracker
         run: python -m alpha_engine.low_score_tracker
