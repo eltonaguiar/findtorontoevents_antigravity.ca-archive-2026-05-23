@@ -181,11 +181,37 @@ def walk_forward_by_class(
             "pnl_pct": _float(p.get("pnl_pct")),
             "timestamp": p.get("timestamp", ""),
         })
-    return {
+    out = {
         cls: walk_forward_validate(trades, train_size=train_size, test_size=test_size, step=step)
         for cls, trades in by_class.items()
         if len(trades) >= min_trades
     }
+    # Optional W&B drift logging (no-op if WANDB_API_KEY unset). Lets ops
+    # catch per-class OOS-Sharpe degradation in real time instead of a
+    # quarterly swarm — see Hermes UNUSED_TOOLS_VALUE_ADD.md item #3.
+    try:
+        from tools.wandb_logger import wb_init, wb_log, wb_finish
+        if wb_init(project="findtorontoevents-ml",
+                   name="walkforward_by_class",
+                   tags=["walkforward", "by_class"],
+                   config={"min_trades": min_trades, "train_size": train_size,
+                           "test_size": test_size, "step": step}):
+            for cls, m in out.items():
+                if not isinstance(m, dict) or m.get("oos_sharpe") is None:
+                    continue
+                wb_log({
+                    f"{cls}/oos_sharpe": m["oos_sharpe"],
+                    f"{cls}/oos_sharpe_std": m.get("oos_sharpe_std"),
+                    f"{cls}/oos_wr": m.get("oos_wr"),
+                    f"{cls}/decay": m.get("decay"),
+                    f"{cls}/consistency": m.get("consistency"),
+                    f"{cls}/folds": m.get("folds"),
+                    f"{cls}/worst_fold_wr": m.get("worst_fold_wr"),
+                })
+            wb_finish()
+    except Exception:
+        pass
+    return out
 
 
 # ---------------------------------------------------------------------------
