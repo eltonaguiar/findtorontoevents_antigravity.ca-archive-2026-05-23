@@ -6,12 +6,17 @@ unanimous P0 verdict in reports/findings_validation_synthesis_2026_04_29.md
 (Finding 8): 3,625 past-dated events still tagged status=UPCOMING were
 inflating the events grid as of 2026-04-29.
 
-The fix lives at the fetch-interceptor in index.html (Path A — frontend
-filter) so the React grid, applyThumbnails(), and _thumbLookupMap all
-consume only fresh events without mutating events.json.
-
-This test is a regression guard: if anyone deletes the filter or the
-sentinel comment, the page will silently re-inflate with stale events.
+ARCHITECTURE NOTE (2026-05-04 hotfix, reports/kimi_filter_bug_2026_05_04/):
+The original fix lived at the fetch-interceptor (Path A - frontend filter
+on the inbound events array). That filter created an asymmetry: React's
+EventFeed renders the FULL unfiltered set, but __RAW_EVENTS__ was a subset,
+so cards for past-dated events had eventData=null at applyFilters() time
+and silently survived the past-events gate via __parseCardDisplayedDate__
+year-ambiguous fallback. The 2026-05-04 hotfix moved the past-event drop
+into applyFilters() (line ~3595), where eventData is now reliably looked
+up against the full __RAW_EVENTS__ map. This test is a regression guard
+for the post-hotfix architecture: the past-events filter must live in
+applyFilters and run after the __RAW_EVENTS__ assignment.
 """
 from pathlib import Path
 
@@ -25,47 +30,66 @@ def _read_html() -> str:
 
 
 def test_staleness_filter_sentinel_comment_present():
-    """The filter must carry the sentinel comment so reviewers and
-    future audits can find it via grep."""
+    """The applyFilters past-events gate must carry a grep-friendly
+    sentinel so reviewers/audits can find it."""
     html = _read_html()
-    assert "Filter out past-dated events still tagged UPCOMING" in html, (
-        "Date-staleness filter sentinel comment missing from index.html. "
-        "See reports/findings_validation_synthesis_2026_04_29.md Finding 8."
+    assert "Past events filter" in html, (
+        "Past-events filter sentinel comment missing from index.html "
+        "applyFilters block. See "
+        "reports/kimi_filter_bug_2026_05_04/FINDINGS.md (Bug A)."
     )
 
 
 def test_staleness_filter_uses_today_iso_slice():
-    """Filter must compute today as YYYY-MM-DD and compare via slice(0, 10)."""
+    """Filter must compute today as YYYY-MM-DD and compare via the
+    canonical 10-char prefix slice. Post 2026-05-04 hotfix the filter
+    uses substring(0, 10) on event date strings against a __todayStart
+    Date object (more timezone-robust than the previous toISOString slice
+    which produced UTC-day, dropping local-evening events early)."""
     html = _read_html()
-    assert "new Date().toISOString().slice(0, 10)" in html, (
-        "Filter must compute today as ISO YYYY-MM-DD via "
-        "new Date().toISOString().slice(0, 10)."
+    assert "substring(0, 10)" in html, (
+        "Filter must compute YYYY-MM-DD via substring(0, 10) on event "
+        "date strings (post 2026-05-04 hotfix)."
+    )
+    assert "__todayStart" in html, (
+        "Filter must use __todayStart local-Date for today comparison "
+        "(timezone-correct, see filter_bug_investigation_2026_05_03.md)."
     )
 
 
 def test_staleness_filter_handles_multiple_date_fields():
-    """Filter must check date, start_date, and startDate to cover all
-    event payload variants seen in events.json."""
+    """Filter must check eventData.date and end_date/endDate to cover
+    multi-day events. Post 2026-05-04 hotfix the past-events gate runs
+    in applyFilters and reads eventData.* (looked up via __RAW_EVENTS__)
+    instead of the inbound event.* shape that the old fetch-interceptor
+    filter used."""
     html = _read_html()
-    # Looser check: the filter line references all three field names.
-    assert "e.date" in html, "filter must read e.date"
-    assert "e.start_date" in html, "filter must read e.start_date (snake_case)"
-    assert "e.startDate" in html, "filter must read e.startDate (camelCase)"
+    assert "eventData.date" in html, "filter must read eventData.date"
+    assert "eventData.end_date" in html, (
+        "filter must read eventData.end_date (snake_case) for multi-day events"
+    )
+    assert "eventData.endDate" in html, (
+        "filter must read eventData.endDate (camelCase) for multi-day events"
+    )
 
 
 def test_staleness_filter_runs_before_raw_events_assignment():
-    """The filter must execute BEFORE window.__RAW_EVENTS__ = events so
-    every consumer (applyThumbnails, _thumbLookupMap, React grid) sees
-    only fresh events."""
+    """Post 2026-05-04 hotfix: the past-events filter lives in
+    applyFilters (NOT the fetch-interceptor) and runs against eventData
+    looked up via the full __RAW_EVENTS__ map. The two components must
+    coexist in this order in the source file:
+      1. window.__RAW_EVENTS__ = events; (the assignment, near top)
+      2. The applyFilters past-events gate (which reads eventData)
+    so that by the time applyFilters runs, __RAW_EVENTS__ is populated
+    and eventData lookups succeed (Bug A in
+    reports/kimi_filter_bug_2026_05_04/FINDINGS.md)."""
     html = _read_html()
-    sentinel_idx = html.find("Filter out past-dated events still tagged UPCOMING")
-    assert sentinel_idx != -1, "sentinel comment missing"
-    # The first __RAW_EVENTS__ assignment after the sentinel must exist.
-    assign_idx = html.find("window.__RAW_EVENTS__ = events;", sentinel_idx)
-    assert assign_idx != -1, (
-        "could not find window.__RAW_EVENTS__ assignment after the filter"
+    assign_idx = html.find("window.__RAW_EVENTS__ = events;")
+    assert assign_idx != -1, "missing window.__RAW_EVENTS__ assignment"
+    sentinel_idx = html.find("Past events filter", assign_idx)
+    assert sentinel_idx != -1, (
+        "Past-events filter must appear after the __RAW_EVENTS__ assignment"
     )
-    # And the assignment must come AFTER the sentinel (i.e., filter runs first).
-    assert assign_idx > sentinel_idx, (
-        "filter must run before window.__RAW_EVENTS__ assignment"
+    assert sentinel_idx > assign_idx, (
+        "__RAW_EVENTS__ assignment must precede the applyFilters past-events gate"
     )

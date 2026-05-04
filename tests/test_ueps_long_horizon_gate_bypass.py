@@ -50,6 +50,12 @@ def _ueps_pick(**overrides):
 @pytest.fixture(autouse=True)
 def _restore_env(monkeypatch):
     monkeypatch.delenv("UEPS_LONG_HORIZON_GATE_BYPASS_ENABLED", raising=False)
+    # PR #644 (per-asset-class smart-gate) flipped non-crypto active-gate
+    # strictness to default-permissive (PER_ASSET_QUALITY_ACTIVE_PERMISSIVE=1).
+    # The strict checks the UEPS-bypass tests exercise (score<55 floor,
+    # BLOCKED_SYMBOLS active-gate, universal-40 floor) only fire when the
+    # operator opts into strict mode. Test the strict-mode behavior.
+    monkeypatch.setenv("PER_ASSET_QUALITY_ACTIVE_PERMISSIVE", "0")
     yield
 
 
