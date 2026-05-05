@@ -12117,6 +12117,74 @@ def _apply_shadow_promotion(
     return active_picks, shadow_probation
 
 
+def _apply_alert_shadow_demotion(active_picks, perf_alerts, shadow_probation):
+    """2026-05-05 (PR #3 of 6 from quant-performance-auditor agent run):
+    auto-demote strategies with HIGH STRATEGY_DEGRADATION alerts into the
+    existing shadow_probation pipeline. Default-OFF via
+    SHADOW_ALERT_DEMOTE_ENABLED=1.
+
+    Wires existing infrastructure: `perf_alerts` (computed at
+    `check_all_alerts(active, closed, systems)`) and `shadow_probation`
+    (built by `_apply_shadow_promotion`). No new module — pure wire-up.
+
+    Active picks whose `strategy` matches a degraded one are tagged
+    `shadow_mode=True` + `shadow_size_multiplier=0.1` so
+    `passes_high_conviction_pick()` excludes them from HC and downstream
+    sizing routes them at 10% size. The strategy is also appended to
+    `shadow_probation.candidate_strategies` with `kind="demoted"` so the
+    UI can surface degraded systems alongside zero-history candidates.
+
+    Returns the updated active picks list (same shape) and mutates
+    shadow_probation in place.
+    """
+    if os.environ.get("SHADOW_ALERT_DEMOTE_ENABLED", "0") != "1":
+        return active_picks
+
+    if not perf_alerts:
+        return active_picks
+
+    degraded = set()
+    for a in perf_alerts:
+        if (a.get("severity") or "").upper() != "HIGH":
+            continue
+        if (a.get("type") or "") != "STRATEGY_DEGRADATION":
+            continue
+        details = a.get("details") or {}
+        strat = (details.get("strategy") or "").strip()
+        if strat:
+            degraded.add(strat)
+            shadow_probation["candidate_strategies"].append({
+                "strategy": strat,
+                "kind": "demoted",
+                "rolling_wr": details.get("rolling_wr"),
+                "baseline_wr": details.get("baseline_wr"),
+                "n_recent": details.get("n_recent"),
+            })
+
+    if not degraded:
+        return active_picks
+
+    # Mutate matching active picks. Preserve order; do not drop any pick.
+    demoted_n = 0
+    for p in active_picks:
+        s = (p.get("strategy") or "").strip()
+        if s in degraded:
+            p["shadow_mode"] = True
+            p["shadow_size_multiplier"] = 0.1
+            p["_demotion_reason"] = "degradation_alert"
+            demoted_n += 1
+
+    if demoted_n:
+        log.info(
+            "Alert-shadow-demote: %d active picks demoted across %d strategy(ies): %s",
+            demoted_n, len(degraded), sorted(degraded),
+        )
+        shadow_probation["enabled"] = True
+        shadow_probation.setdefault("alert_demoted_strategies", []).extend(sorted(degraded))
+
+    return active_picks
+
+
 # ── Main generator ──
 
 
@@ -14457,6 +14525,14 @@ def generate():
             payload["picks"]["active"],
             payload["picks"]["active_raw"],
             closed,
+        )
+        # 2026-05-05 PR #3: alert-driven shadow demotion of degraded strategies.
+        # Default-OFF via SHADOW_ALERT_DEMOTE_ENABLED=1. Reads from already-computed
+        # `perf_alerts` (line ~12286) and mutates `_shadow_probation` in place.
+        payload["picks"]["active"] = _apply_alert_shadow_demotion(
+            payload["picks"]["active"],
+            perf_alerts,
+            _shadow_probation,
         )
         payload["shadow_probation"] = _shadow_probation
 
