@@ -5660,3 +5660,30 @@ def get_pick_rationale(pick: Dict[str, Any]) -> Dict[str, Any]:
     rationale["passed_all"] = all(checks.values())
 
     return rationale
+
+
+def concept_gate_shadow_audit(pick: Dict[str, Any]) -> Dict[str, Any]:
+    """Return concept-family metadata for gate explainability (B5 / Cursor Phase 3).
+
+    Read-only helper — does NOT change ``passes_active_gate`` behaviour.
+    When ``CONCEPT_SCORING_SHADOW=0`` (default), returns ``shadow_on=False``
+    and ``concept_pts=0`` so callers get a no-op result safely.
+    """
+    try:
+        from alpha_engine.concept_scorer import compute_concept_modifier
+        result = compute_concept_modifier(pick, strategy_perf=None)
+        return {
+            "concept_family": result.get("family", pick.get("concept_family") or "standard"),
+            "concept_pts": result.get("pts", 0),
+            "shadow_on": result.get("shadow_on", False),
+            "gated": result.get("gated", False),
+            "reason": result.get("reason", ""),
+        }
+    except Exception:
+        return {
+            "concept_family": pick.get("concept_family") or "standard",
+            "concept_pts": 0,
+            "shadow_on": False,
+            "gated": False,
+            "reason": "concept_scorer unavailable",
+        }
