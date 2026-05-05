@@ -53,13 +53,18 @@ DEFAULT_TIMEOUT = 300  # 5 minutes
 # Free-tier model pool (OpenRouter) — coordinator picks per role
 # NOTE: All OpenRouter :free suffix models are broken (HTTP 404/429).
 # These use paid-tier OPENROUTER_API_KEY (~$0.001/1K tokens) — all tested OK 2026-05-05.
+# MASSREVIEW 2026-05-05: Updated to confirmed-working free models.
+# Key sources:
+#   pollinations/default      → zero-key (no auth required)
+#   OPENROUTER_FREE_KEY       → hy3-preview, nemotron-3-nano, nemotron-3-super, minimax-m2.5
+#   GEMINI_FREE_KEY (Google AI Studio aistudio.google.com)
 FREE_MODELS = {
-    "coordinator":    "openai/gpt-4o-mini",
-    "researcher":     "google/gemini-2.5-flash",
-    "coder":          "deepseek/deepseek-chat",
-    "reviewer":       "openai/gpt-4o-mini",
-    "lightweight":    "deepseek/deepseek-chat",
-    "fallback":       "google/gemini-2.5-flash",
+    "coordinator":    "pollinations/default",          # zero-key, fast
+    "researcher":     "tencent/hy3-preview:free",      # via OPENROUTER_FREE_KEY
+    "coder":          "nvidia/nemotron-3-nano-30b-a3b:free",  # via OPENROUTER_FREE_KEY
+    "reviewer":       "nvidia/nemotron-3-super-120b-a12b:free",  # via OPENROUTER_FREE_KEY
+    "lightweight":    "minimax/minimax-m2.5:free",     # via OPENROUTER_FREE_KEY
+    "fallback":       "google/gemini-2.5-flash",       # via GEMINI_FREE_KEY or OPENROUTER_API_KEY
 }
 
 PAID_MODELS = {
@@ -118,11 +123,14 @@ LOCAL_MODELS = {
 # Failover chain for runtime model rotation (tried in order after primary fails)
 # NOTE: pollinations now 403 — FAILOVER uses paid-tier OPENROUTER_API_KEY.
 # Working models (tested 2026-05-05): deepseek-chat <0.2s, gpt-4o-mini 0.3s, gemini-2.5-flash 0.5s
+# MASSREVIEW 2026-05-05: FAILOVER_MODELS now uses confirmed-working free models.
+# Priority: pollinations (zero-key) → OPENROUTER_FREE_KEY models → paid options.
 FAILOVER_MODELS = [
-    "deepseek/deepseek-chat",    # 0: fastest, <0.2s
-    "openai/gpt-4o-mini",        # 1: fast + good quality
-    "google/gemini-2.5-flash",   # 2: alternative quality
-    "openai/gpt-4o",             # 3: highest quality fallback
+    "pollinations/default",                            # 0: zero-key, works without any API key
+    "tencent/hy3-preview:free",                       # 1: via OPENROUTER_FREE_KEY
+    "nvidia/nemotron-3-nano-30b-a3b:free",           # 2: via OPENROUTER_FREE_KEY
+    "google/gemini-2.5-flash",                        # 3: via GEMINI_FREE_KEY or OPENROUTER_API_KEY
+    "minimax/minimax-m2.5:free",                      # 4: via OPENROUTER_FREE_KEY (last resort)
 ]
 
 # Error patterns that trigger failover (checked case-insensitive against stderr)
@@ -825,13 +833,16 @@ def run_swarm_brainstorm_review(mode="direct", timeout=None, tier="free", task=N
     # NOTE: All OpenRouter :free models broken (HTTP 404/429) — pollinations also 403.
     # Use paid-tier OPENROUTER_API_KEY. Working models (tested 2026-05-05):
     # gpt-4o-mini (0.3s), gpt-4o (0.5s), gemini-2.5-flash (0.5s), deepseek-chat (0.1s)
+    # MASSREVIEW 2026-05-05: replaced all broken/discontinued free models with confirmed-working ones.
+    # Pollinations works with ZERO auth. The 4 OpenRouter-free models require OPENROUTER_FREE_KEY.
     brainstorm_models = [
-        "openai/gpt-4o-mini",
-        "deepseek/deepseek-chat",
-        "google/gemini-2.5-flash",
-        "openai/gpt-4o",
-        "anthropic/claude-3.5-haiku",
-        "mistralai/mistral-nemo-12b",
+        "pollinations/default",                      # ✅ zero-key, confirmed working
+        "tencent/hy3-preview:free",                 # ✅ via OPENROUTER_FREE_KEY
+        "nvidia/nemotron-3-nano-30b-a3b:free",     # ✅ via OPENROUTER_FREE_KEY
+        "nvidia/nemotron-3-super-120b-a12b:free",  # ✅ via OPENROUTER_FREE_KEY
+        "minimax/minimax-m2.5:free",                # ✅ via OPENROUTER_FREE_KEY
+        # Reserve slot for Gemini or OpenCode if user configures those keys
+        "google/gemini-2.5-flash",                  # ✅ requires GEMINI_FREE_KEY or OPENROUTER_API_KEY
     ]
     # Deduplicate if some models aren't available on current tier
     brainstorm_models = list(dict.fromkeys(brainstorm_models))
