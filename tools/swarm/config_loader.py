@@ -24,11 +24,11 @@ REPO = Path(__file__).resolve().parents[2]
 
 ENGINE_KEY_ENVS: dict[str, tuple[str, ...]] = {
     "deepseek": ("DEEPSEEK_API", "DEEPSEEK_API_KEY"),
-    "cerebras": ("CEREBRAS_API", "CEREBRAS_API_KEY", "CERBRAS_FREE_ITHINK"),
+    "cerebras": ("CEREBRAS_API_KEY_PAID", "CEREBRAS_API_KEY_FREE", "CEREBRAS_API", "CEREBRAS_API_KEY", "CERBRAS_FREE_ITHINK"),
     "xai": ("X_AI_KEY", "XAI_API_KEY", "X_AI", "GROK_SUPER"),
     "inception": ("INCEPTION_AI_KEY", "INCEPTION_API_KEY"),
     "ollama_cloud": ("OLLAMA_CLOUD_KEY",),  # informational only
-    "openrouter": ("OPENROUTER",),  # OpenAI-compat gateway, 200+ models
+    "openrouter": ("OPENROUTER_API_KEY", "OPENROUTER"),  # OpenAI-compat gateway, 200+ models
     "nous": ("NOUS_API_KEY", "NOUS_PORTAL_KEY"),  # Nous Portal inference API (Hermes 4 family), OpenAI-compat
     "groq": ("GROQ_KEY", "GROQ_API_KEY"),  # Groq LPU inference, OpenAI-compat, free tier available
     "huggingface": ("HUGGINGFACE_API", "HF_TOKEN", "HUGGINGFACE_API_KEY"),  # HF inference providers, OpenAI-compat, free tier

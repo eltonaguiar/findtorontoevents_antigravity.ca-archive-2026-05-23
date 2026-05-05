@@ -463,6 +463,9 @@ def call_gemini(prompt: str, args: argparse.Namespace) -> tuple[str, str, dict]:
     if args.model:
         cmd += ["-m", args.model]
     rc, out, err = _run(cmd, timeout=900)
+    if rc == 0 and not out.strip():
+        time.sleep(1)
+        rc, out, err = _run(cmd, timeout=900)
     if rc != 0:
         sys.stderr.write(f"[gemini rc={rc}] {err[-500:]}\n")
     return out, "", _cli_meta(rc)
@@ -478,13 +481,13 @@ def call_opencode_or_kilo(engine: str, prompt: str, args: argparse.Namespace) ->
     if args.model:
         cmd += ["--model", args.model]
     rc, out, err = _run(cmd, stdin_data=prompt, timeout=900)
+    if rc == 0 and not out.strip():
+        time.sleep(1)
+        rc, out, err = _run(cmd, stdin_data=prompt, timeout=900)
     if rc != 0:
         sys.stderr.write(f"[{engine} rc={rc}] {err[-500:]}\n")
     meta = _cli_meta(rc)
-    # If subprocess returned 0 but produced no output (the kilo silent-failure
-    # symptom from self-review run), record it as "closed-by-peer" so the
-    # audit trail distinguishes it from genuine `ok` rc=0 calls.
-    if rc == 0 and not out:
+    if rc == 0 and not out.strip():
         meta["transport_status"] = "closed-by-peer"
     return out, "", meta
 
@@ -503,6 +506,9 @@ def call_copilot(prompt: str, args: argparse.Namespace) -> tuple[str, str, dict]
     base = _resolve_copilot_cli()
     cmd = base + ["-p", prompt]
     rc, out, err = _run(cmd, timeout=900)
+    if rc == 0 and not out.strip():
+        time.sleep(1)
+        rc, out, err = _run(cmd, timeout=900)
     if rc != 0:
         sys.stderr.write(f"[copilot rc={rc}] {err[-500:]}\n")
     return out, "", _cli_meta(rc)
