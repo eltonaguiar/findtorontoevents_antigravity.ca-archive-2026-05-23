@@ -347,6 +347,24 @@ Each bug claim above should map to a concrete file:line. This MD is the planning
 - I did not verify whether single-model swarm mode is *the only* mode. Hermes's own admission says it's the recommended pattern for 60+ agents; smaller swarms may legitimately use multiple models.
 - The PAT leak fix proposal is conservative (always redact); a more nuanced version would only redact when commands cross security boundaries (network, log, file).
 
+## Upstream-fix-already-exists status (verified via `gh search code` against NousResearch/hermes-agent)
+
+After grep-verifying the upstream repo, **2 of the 3 critical bugs already have partial fixes** that the user's session couldn't reach:
+
+| Bug | Upstream status | Evidence | Why it still failed in user's session |
+|---|---|---|---|
+| **5 (PAT redaction)** | ✅ FIXED | `agent/redact.py` — `_PREFIX_PATTERNS` includes `sk-*`, `ghp_*`, plus `HERMES_REDACT_SECRETS=true` env-var toggle (snapshotted at import time so LLM-generated `export` can't disable it). Called via `redact_sensitive_text` in `hermes_cli/debug.py`. | Redaction only applies to "upload-bound text" (debug uploads, telemetry) — **not to shell command display** in `tools/code_execution_tool.py`. The PAT was inlined into a `curl` command and shown in chat output, bypassing the redact layer. **Fix needed: apply `redact_sensitive_text(force=True)` to terminal command display before rendering, not only to upload paths.** |
+| **2 (reasoning_content)** | ⚠️ PARTIAL | `agent/transports/chat_completions.py` — handles `reasoning_details` (OpenRouter unified format) and `reasoning_content` *inbound* preservation. `environments/agent_loop.py` — comment notes "Handles multiple provider formats: 1. message.reasoning_content field (some providers) 2. message.reasoning". | Code preserves the field on the way IN (fine) but does NOT strip it on the way OUT when targeting providers that don't accept it (Cerebras 8k models). **Fix needed: per-provider outbound message sanitizer before the API call.** |
+| **1 (WSL path translation)** | ⚠️ PARTIAL | `hermes_constants.py` — `_wsl_detected: bool | None = None` cached flag exists. `ui-tui/src/lib/clipboard.ts` — `if (env.WSL_INTEROP) { attempts.push({cmd: 'powershell.exe', ...}) }` for clipboard. | WSL detection exists but **path translation isn't wired through the file/terminal/browser tools**. Symptom: `read C:\foo` failed even though `_wsl_detected` would be `True`. **Fix needed: every path-accepting tool should call `normalize_path_for_wsl(p)` using the existing flag.** |
+
+**Verdict:** Hermes already started fixing the right things — architectural intent is correct. What's missing is **wiring the existing helpers into all the affected code paths**. Three targeted upstream PRs would close 3 of the 9 bugs:
+
+1. `Apply redact.py to shell-command display` — call `redact_sensitive_text` in `tools/code_execution_tool.py`'s display path
+2. `Strip reasoning_content per provider on outbound` — add capability registry + sanitizer in the adapter `chat_completion` entry
+3. `Apply WSL path normalization to all tools` — single helper called at the entry of `tools/file_operations.py`, `tools/code_execution_tool.py`, `tools/browser_tool.py`
+
+The remaining 6 bugs (3, 4, 6, 7, 8, 9) require new code, not just wiring.
+
 ## Post-fix validation steps
 
 After landing fixes for any of the 9 bugs above, run the following sequence to confirm the fix and watch for regressions.
