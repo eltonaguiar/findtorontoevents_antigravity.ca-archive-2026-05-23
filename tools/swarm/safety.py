@@ -80,10 +80,8 @@ ENGINE_REQUIRED_KEYS: dict[str, tuple[str, ...]] = {
         "DEEPSEEK_API", "GEMINI_API_KEY", "GOOGLE_API_KEY",
         "GH_TOKEN", "GITHUB_TOKEN", "OPENCLAUDE_PROVIDER",
     ),
-    # OpenAI Codex CLI: OAuth via `codex login` (ChatGPT-bundled, primary);
-    # OPENAI_API_KEY is an optional alternate auth path codex auto-detects.
-    # CODEX_HOME redirects the auth/config dir for CI multi-account isolation.
-    "codex": ("OPENAI_API_KEY", "CODEX_HOME"),
+    # Codex (OpenAI Codex CLI) — DISABLED 2026-05-05 per user request.
+    # "codex": ("OPENAI_API_KEY", "CODEX_HOME"),
     "freebuff": (),
 }
 

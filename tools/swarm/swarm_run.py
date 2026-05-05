@@ -56,7 +56,7 @@ WORKER = REPO / "tools" / "swarm" / "worker_runner.py"
 
 ALL_ENGINES = (
     "claude", "gemini", "opencode", "kilo", "copilot", "agent", "kimi",
-    "openclaude", "codex",
+    "openclaude",
     "freebuff",
     "deepseek", "cerebras", "xai", "inception", "ollama_cloud", "ollama_local", "openrouter",
     "nous", "groq", "huggingface", "gemini_api", "github_models", "pollinations",
@@ -71,7 +71,7 @@ ENGINE_PRESETS: dict[str, list[str]] = {
     "deep-strict":  ["claude", "kilo", "deepseek"],
     "all-paid-api": ["deepseek", "xai", "cerebras", "inception", "ollama_cloud", "groq", "huggingface"],
     "all-keyless-local": ["ollama_local"],
-    "all-cli":      ["claude", "gemini", "kilo", "opencode", "copilot"],
+    "all-cli":      ["claude", "gemini", "kilo", "opencode", "copilot", "agent"],
     "all-free-api": ["groq", "gemini_api", "github_models", "pollinations", "ollama_local"],
 }
 
@@ -112,13 +112,8 @@ COST_PER_1K_TOKENS: dict[str, dict[str, float]] = {
     # OpenAI gpt-4o-mini list price. Override per-run via --model openai|gemini
     # |deepseek|... (mapped to --provider) or set OPENCLAUDE_PROVIDER env.
     "openclaude":   {"in": 0.00015, "out": 0.0006},
-    # codex (OpenAI Codex CLI): when authenticated via `codex login` (ChatGPT
-    # OAuth), calls bill against the user's ChatGPT subscription -- $0
-    # incremental cost. When OPENAI_API_KEY is set, codex falls back to API
-    # billing (gpt-5.4 default). Treat as $0 here because the swarm's typical
-    # codex runs use OAuth; if API-key billing is in use, override the cost
-    # cap manually for that run.
-    "codex":        {"in": 0.0,     "out": 0.0},
+    # Codex (OpenAI Codex CLI) — DISABLED 2026-05-05 per user request.
+    # "codex":        {"in": 0.0,     "out": 0.0},
     "freebuff":     {"in": 0.0,     "out": 0.0},
 }
 

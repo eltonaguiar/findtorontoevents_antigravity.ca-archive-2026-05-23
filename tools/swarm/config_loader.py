@@ -39,7 +39,9 @@ ENGINE_KEY_ENVS: dict[str, tuple[str, ...]] = {
     # Codex CLI is OAuth-primary (ChatGPT login); OPENAI_API_KEY is an
     # optional alternate-auth path. Empty key is a valid state for OAuth-only
     # use; main() will print MISS but the engine still works via OAuth.
-    "opencode": ("OPENCODE_FREE_TIER",),  # OpenCode CLI (opencode.ai) — free tier key
+    # OpenCode CLI (opencode.ai) — free tier key.
+    # NOTE: opencode remains ENABLED; only Codex is disabled.
+    "opencode": ("OPENCODE_FREE_TIER",),
     "anthropic": ("ANTHROPIC_API_KEY",),
     "openai": ("OPENAI_API_KEY",),
     "gemini_api": ("GEMINI_API_KEY", "GOOGLE_API_KEY", "GEMINI_FREE_KEY"),  # Google AI Studio (aistudio.google.com) + developer console
