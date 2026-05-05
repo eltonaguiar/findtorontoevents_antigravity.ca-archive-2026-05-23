@@ -38,12 +38,20 @@ ENGINE_REQUIRED_KEYS: dict[str, tuple[str, ...]] = {
     "inception": ("INCEPTION_AI_KEY", "INCEPTION_API_KEY", "INCEPTION_MODEL", "INCEPTION_API_URL"),
     "ollama_cloud": ("OLLAMA_CLOUD_KEY", "OLLAMA_CLOUD_MODEL", "OLLAMA_CLOUD_URL"),
     "ollama_local": ("OLLAMA_LOCAL_MODEL", "OLLAMA_MODEL", "OLLAMA_HOST"),
-    # OpenRouter — OpenAI-compat HTTP gateway exposing 200+ models (vendor-
-    # prefixed model ids like `openai/gpt-4o-mini`, `anthropic/claude-haiku-4.5`).
-    # Single env key: OPENROUTER (Bearer token). OPENROUTER_MODEL is an
-    # optional model-id override; without it the default in api_consult.py's
-    # PROVIDERS table (`openai/gpt-4o-mini`) is used.
+    # OpenRouter — OpenAI-compat HTTP gateway exposing 200+ models.
     "openrouter": ("OPENROUTER", "OPENROUTER_MODEL"),
+    # Groq — LPU inference, free tier available. Key envs checked in priority order.
+    "groq": ("GROQ_KEY", "GROQ_API_KEY", "GROQ_MODEL"),
+    # HuggingFace router — Inference Providers gateway.
+    "huggingface": ("HUGGINGFACE_API", "HF_TOKEN", "HUGGINGFACE_API_KEY"),
+    # Nous Research Portal — Hermes 4 family inference.
+    "nous": ("NOUS_API_KEY", "NOUS_PORTAL_KEY", "NOUS_MODEL"),
+    # Google AI Studio (Gemini) — OpenAI-compatible endpoint.
+    "gemini_api": ("GEMINI_API_KEY", "GOOGLE_API_KEY", "GEMINI_MODEL"),
+    # GitHub Models — free inference for GitHub users.
+    "github_models": ("GITHUB_TOKEN", "GH_TOKEN"),
+    # Pollinations AI — genuinely zero-key; no env vars required.
+    "pollinations": (),
     # CLI engines authenticate via OAuth-stored tokens in their own config dirs;
     # they need USERPROFILE / APPDATA / LOCALAPPDATA passed through.
     "claude": (),

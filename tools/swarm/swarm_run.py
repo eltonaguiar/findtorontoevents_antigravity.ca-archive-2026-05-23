@@ -59,7 +59,7 @@ ALL_ENGINES = (
     "openclaude", "codex",
     "freebuff",
     "deepseek", "cerebras", "xai", "inception", "ollama_cloud", "ollama_local", "openrouter",
-    "nous",
+    "nous", "groq", "huggingface", "gemini_api", "github_models", "pollinations",
 )
 
 # Named engine bundles. Selectable via --preset / YAML `preset:` and listed by
@@ -69,9 +69,10 @@ ENGINE_PRESETS: dict[str, list[str]] = {
     "consensus-3":  ["deepseek", "xai", "kilo"],
     "fast-cheap":   ["cerebras", "deepseek"],
     "deep-strict":  ["claude", "kilo", "deepseek"],
-    "all-paid-api": ["deepseek", "xai", "cerebras", "inception", "ollama_cloud"],
+    "all-paid-api": ["deepseek", "xai", "cerebras", "inception", "ollama_cloud", "groq", "huggingface"],
     "all-keyless-local": ["ollama_local"],
     "all-cli":      ["claude", "gemini", "kilo", "opencode", "copilot"],
+    "all-free-api": ["groq", "gemini_api", "github_models", "pollinations", "ollama_local"],
 }
 
 # Approximate USD cost per 1K tokens by engine. Used for the pre-dispatch cost
@@ -94,6 +95,11 @@ COST_PER_1K_TOKENS: dict[str, dict[str, float]] = {
     # cost-estimation caveat. Override the table per-run via a wrapper if you
     # need precise cost gating with a non-default model.
     "openrouter":   {"in": 0.00015, "out": 0.0006},    # gpt-4o-mini default
+    "groq":         {"in": 0.00059, "out": 0.00079},   # llama-3.3-70b
+    "huggingface":  {"in": 0.0002,  "out": 0.0002},    # router estimate
+    "gemini_api":   {"in": 0.0,     "out": 0.0},       # Google AI Studio free tier
+    "github_models":{"in": 0.0,     "out": 0.0},       # free for GitHub users
+    "pollinations": {"in": 0.0,     "out": 0.0},       # genuinely free, no key
     "claude":       {"in": 0.003,   "out": 0.015},     # Sonnet
     "gemini":       {"in": 0.0,     "out": 0.0},       # OAuth-bundled
     "kilo":         {"in": 0.0,     "out": 0.0},
