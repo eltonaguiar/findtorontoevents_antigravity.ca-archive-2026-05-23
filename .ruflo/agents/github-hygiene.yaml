@@ -3,7 +3,7 @@
 type: github_hygiene
 version: "1.0.0"
 role: reviewer
-model: meta-llama/llama-3.3-70b-instruct:free
+model: nvidia/nemotron-3-super-120b-a12b:free  # NOTE: overrides FREE_MODELS — keep in sync with FAILOVER_MODELS
 goal: |
   GitHub hygiene check: use gh CLI to list open PRs, recent commits, failed Actions runs.
   Check for: (1) PRs older than 7 days, (2) failing workflows, (3) commits without tests,
