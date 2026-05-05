@@ -1,0 +1,570 @@
+#!/usr/bin/env python3
+"""
+Ruflo-style Swarm Orchestrator for findtorontoevents_antigravity.ca
+
+Adapts ruflo agent patterns (coder, reviewer, security-architect, tester, architect)
+to Hermes delegate_task with free-tier models. Runs continuous swarms for:
+- Audit strategy performance analysis
+- GitHub hygiene (commits, PRs, Actions)
+- New strategy ideation
+- Bug/security hunting
+
+Usage:
+    python3 .ruflo/orchestrator.py --swarm audit        # One-shot audit swarm
+    python3 .ruflo/orchestrator.py --swarm github       # One-shot github hygiene
+    python3 .ruflo/orchestrator.py --swarm strategy     # One-shot strategy ideation
+    python3 .ruflo/orchestrator.py --swarm bugs          # One-shot bug hunter
+    python3 .ruflo/orchestrator.py --continuous          # Run all, loop forever
+    python3 .ruflo/orchestrator.py --list-agents         # List registered agents
+
+WINDOWS BRIDGE (Codebuff → WSL):
+    wsl bash -c "cd /mnt/c/findtorontoevents_antigravity.ca && python3 .ruflo/orchestrator.py --swarm audit"
+"""
+
+import argparse
+import json
+import os
+import subprocess
+import sys
+import time
+import shutil
+import yaml
+from datetime import datetime, timezone
+from pathlib import Path
+
+# ──────────────────────────────────────────────────────────────────
+# CONFIGURATION
+# ──────────────────────────────────────────────────────────────────
+
+REPO_ROOT = "/mnt/c/findtorontoevents_antigravity.ca"
+INSIGHTS_DIR = f"{REPO_ROOT}/swarm_runs/ruflo-insights"
+AGENTS_DIR = f"{REPO_ROOT}/.ruflo/agents"
+
+# Hermes binary — full path required for non-interactive WSL shells
+HERMES_BIN = os.environ.get(
+    "HERMES_BIN",
+    shutil.which("hermes") or "/home/zerou/.local/bin/hermes"
+)
+
+# Default timeout per agent (seconds) — free models can be slow
+DEFAULT_TIMEOUT = 300  # 5 minutes
+
+# Free-tier model pool (OpenRouter) — coordinator picks per role
+FREE_MODELS = {
+    "coordinator":    "tencent/hy3-preview:free",
+    "researcher":     "google/gemini-pro-1.5-preview:free",
+    "coder":          "deepseek/deepseek-chat:free",
+    "reviewer":       "mistralai/mistral-7b-instruct:free",
+    "lightweight":    "mistralai/mistral-7b-instruct:free",
+    "fallback":       "tencent/hy3-preview:free",
+}
+
+# Agent definitions (also loadable from .ruflo/agents/*.yaml)
+AGENTS = {
+    "audit_researcher": {
+        "role": "researcher",
+        "model": FREE_MODELS["researcher"],
+        "goal": (
+            "Analyze the findtorontoevents.ca /audit dashboard data. "
+            "Read audit_trail/data/universal_resolved_picks.json, battleground/data/*, "
+            "and MySQL picks tables (via mysql_client.py or direct SQL). "
+            "Identify: (1) strategies with forward_wr < 0.55, (2) stale strategies (no picks in 7+ days), "
+            "(3) non-crypto elite score starvation, (4) anti-predictive weight leakage, "
+            "(5) retired strategies still emitting. Return ONLY JSON: {\"findings\": [...], \"top_actions\": [...]}"
+        ),
+    },
+    "audit_quant": {
+        "role": "coder",
+        "model": FREE_MODELS["coder"],
+        "goal": (
+            "Quantitative audit: check updates/universal_resolved_picks.json for WR by asset class. "
+            "Look for regime gate deployment status, transaction cost modeling, inverse trade backtests. "
+            "Check if forward resolution tracker is still broken (all forward_wr=0.5). "
+            "Return JSON with numeric evidence and recommended code fixes."
+        ),
+    },
+    "github_hygiene": {
+        "role": "reviewer",
+        "model": FREE_MODELS["reviewer"],
+        "goal": (
+            "GitHub hygiene check: use gh CLI to list open PRs, recent commits, failed Actions runs. "
+            "Check for: (1) PRs older than 7 days, (2) failing workflows, (3) commits without tests, "
+            "(4) workflow files in worktrees vs main .github/workflows mismatch. "
+            "Return JSON: {\"prs\": [...], \"failed_actions\": [...], \"recommendations\": [...]}"
+        ),
+    },
+    "bug_hunter": {
+        "role": "security-architect",
+        "model": FREE_MODELS["coordinator"],
+        "goal": (
+            "Hunt bugs in the codebase. Search for: (1) Python scripts with hardcoded paths, "
+            "(2) SQL injection risks in mysql_client.py, (3) race conditions in cron scripts, "
+            "(4) stale reference to antigravity_ca instead of antigravity.ca, "
+            "(5) strategies with elite_score > 90 but forward_wr = 0.5 (ghost elite), "
+            "(6) unclosed DB connections, (7) missing error handling. "
+            "Return JSON: {\"bugs\": [{\"file\", \"line\", \"severity\", \"fix\"}]}"
+        ),
+    },
+    "strategist": {
+        "role": "architect",
+        "model": FREE_MODELS["coordinator"],
+        "goal": (
+            "Strategy ideation: read updates/strong_strategy_per_asset_class_*.md, "
+            "battleground/data/chatgpt_combined_signals.json, and any what-if or near-pick docs. "
+            "Propose 3 new trading strategies with: name, asset class, expected edge, "
+            "implementation sketch, risk controls. Return JSON array."
+        ),
+    },
+}
+
+
+# ──────────────────────────────────────────────────────────────────
+# UTILITY FUNCTIONS
+# ──────────────────────────────────────────────────────────────────
+
+def now_iso():
+    return datetime.now(timezone.utc).isoformat()
+
+
+def sanitize_keys(text):
+    """Redact API keys, tokens, and secrets from output."""
+    import re
+    patterns = [
+        r'sk-[a-zA-Z0-9]{32,96}',
+        r'csk-[a-zA-Z0-9]{40,60}',
+        r'xai-[a-zA-Z0-9]{50,70}',
+        r'ghp_[a-zA-Z0-9]{36,}',
+        r'gho_[a-zA-Z0-9]{36,}',
+        r'ghu_[a-zA-Z0-9]{36,}',
+        r'ghs_[a-zA-Z0-9]{36,}',
+        r'ghr_[a-zA-Z0-9]{36,}',
+        r'Bearer\s+[a-zA-Z0-9\-_]{20,}',
+        r'key["\s:=]+[a-zA-Z0-9\-_]{32,}',
+    ]
+    for p in patterns:
+        text = re.sub(p, '[REDACTED]', text, flags=re.IGNORECASE)
+    return text
+
+
+def load_yaml_agents():
+    """Load additional agent definitions from .ruflo/agents/*.yaml files."""
+    agents_dir = Path(AGENTS_DIR)
+    if not agents_dir.is_dir():
+        return {}
+    loaded = {}
+    for yf in sorted(agents_dir.glob("*.yaml")):
+        try:
+            with open(yf, "r", encoding="utf-8") as f:
+                data = yaml.safe_load(f)
+            key = data.get("type", yf.stem)
+            loaded[key] = data
+        except Exception as e:
+            print(f"[ORCHESTRATOR] Warning: failed to load {yf}: {e}", file=sys.stderr)
+    return loaded
+
+
+# ──────────────────────────────────────────────────────────────────
+# HERMES INVOCATION
+# ──────────────────────────────────────────────────────────────────
+
+def verify_hermes():
+    """Check that hermes binary is callable."""
+    try:
+        result = subprocess.run(
+            [HERMES_BIN, "--version"],
+            capture_output=True, text=True, timeout=10
+        )
+        if result.returncode == 0:
+            version = result.stdout.strip() or result.stderr.strip()
+            print(f"[ORCHESTRATOR] Hermes: {version}")
+            return True
+    except Exception as e:
+        print(f"[ORCHESTRATOR] ERROR: Hermes not accessible at {HERMES_BIN}: {e}", file=sys.stderr)
+        return False
+    print(f"[ORCHESTRATOR] ERROR: Hermes returned non-zero exit code", file=sys.stderr)
+    return False
+
+
+def run_hermes_direct(agent_key, timeout=DEFAULT_TIMEOUT):
+    """
+    Run a hermes agent query directly (non-interactive, no tmux).
+    Uses: hermes chat -q "prompt" -Q --source tool --yolo
+    """
+    agent = AGENTS.get(agent_key)
+    if not agent:
+        print(f"[ORCHESTRATOR] Unknown agent: {agent_key}", file=sys.stderr)
+        return None
+
+    # Build the prompt
+    prompt_parts = [
+        f"You are a {agent['role']} agent in a ruflo-inspired swarm.",
+        f"Workspace: {REPO_ROOT}",
+        f"Only use paths under {REPO_ROOT}. Do NOT use /mnt/c/Windows/System32.",
+        f"Use model: {agent['model']}",
+        "Output JSON ONLY. No markdown wrappers, no explanations, no ```json.",
+        "Sanitize any API keys in your output (replace with [REDACTED]).",
+        "",
+        f"TASK: {agent['goal']}",
+    ]
+    prompt = "\n".join(prompt_parts)
+
+    cmd = [
+        HERMES_BIN, "chat",
+        "-q", prompt,
+        "-Q",              # quiet mode: no banner, spinner, tool previews
+        "--source", "tool", # mark as tool/integration session
+        "--yolo",           # auto-approve dangerous commands (trusted context)
+        "--ignore-user-config",  # use built-in defaults for isolation
+    ]
+
+    print(f"[ORCHESTRATOR] Running {agent_key} (direct, timeout={timeout}s)...")
+    try:
+        result = subprocess.run(
+            cmd,
+            capture_output=True,
+            text=True,
+            timeout=timeout,
+            cwd=REPO_ROOT,
+        )
+        output = result.stdout.strip()
+        if result.returncode != 0:
+            stderr = result.stderr.strip()
+            print(f"[ORCHESTRATOR] {agent_key} exited with code {result.returncode}", file=sys.stderr)
+            if stderr:
+                print(f"[ORCHESTRATOR] stderr: {stderr[:500]}", file=sys.stderr)
+        return sanitize_keys(output) if output else None
+    except subprocess.TimeoutExpired:
+        print(f"[ORCHESTRATOR] {agent_key} timed out after {timeout}s", file=sys.stderr)
+        return None
+    except Exception as e:
+        print(f"[ORCHESTRATOR] {agent_key} error: {e}", file=sys.stderr)
+        return None
+
+
+def run_hermes_tmux(agent_key, timeout=DEFAULT_TIMEOUT):
+    """
+    Fallback: Run hermes agent via tmux session (for cases where direct mode fails).
+    """
+    agent = AGENTS.get(agent_key)
+    if not agent:
+        print(f"[ORCHESTRATOR] Unknown agent: {agent_key}", file=sys.stderr)
+        return None
+
+    prompt = (
+        f"You are a {agent['role']} agent in a ruflo-inspired swarm.\n"
+        f"Workspace: {REPO_ROOT}\n"
+        f"Only use paths under {REPO_ROOT}. Do NOT use /mnt/c/Windows/System32.\n"
+        f"Use model: {agent['model']}\n"
+        f"Output JSON ONLY. No markdown wrappers, no explanations, no ```json.\n"
+        f"Sanitize any API keys in your output (replace with [REDACTED]).\n\n"
+        f"TASK: {agent['goal']}"
+    )
+
+    ts = now_iso().replace(":", "-")
+    session = f"ruflo_{agent_key}_{ts}"
+    safe_prompt = prompt.replace("'", "'\"'\"'")
+
+    # Build tmux command with hermes chat -q
+    cmd = (
+        f"{HERMES_BIN} chat -q '{safe_prompt}' -Q --source tool --yolo --ignore-user-config"
+    )
+    tmux_cmd = (
+        f"tmux new-session -d -s {session} -x 120 -y 40 "
+        f"'{cmd}'"
+    )
+
+    print(f"[ORCHESTRATOR] Spawning {agent_key} via tmux session {session}...")
+    try:
+        subprocess.run(tmux_cmd, shell=True, check=True, timeout=15)
+    except Exception as e:
+        print(f"[ORCHESTRATOR] Error creating tmux for {agent_key}: {e}", file=sys.stderr)
+        return None
+
+    # Wait and capture
+    print(f"[ORCHESTRATOR] Waiting {timeout}s for {agent_key} to complete...")
+    time.sleep(timeout)
+
+    try:
+        out = subprocess.run(
+            f"tmux capture-pane -t {session} -p -S -500",
+            shell=True, capture_output=True, text=True, timeout=15
+        )
+        text = sanitize_keys(out.stdout)
+    except Exception as e:
+        print(f"[ORCHESTRATOR] Error capturing tmux {session}: {e}", file=sys.stderr)
+        text = None
+    finally:
+        subprocess.run(f"tmux kill-session -t {session} 2>/dev/null", shell=True, timeout=5)
+
+    return text
+
+
+def run_agent(agent_key, mode="direct", timeout=None):
+    """Run a single agent and return its output."""
+    if timeout is None:
+        timeout = DEFAULT_TIMEOUT
+
+    if mode == "direct":
+        result = run_hermes_direct(agent_key, timeout=timeout)
+        if result is None and shutil.which("tmux"):
+            print(f"[ORCHESTRATOR] Direct mode failed, falling back to tmux...")
+            result = run_hermes_tmux(agent_key, timeout=timeout)
+        return result
+    else:
+        return run_hermes_tmux(agent_key, timeout=timeout)
+
+
+# ──────────────────────────────────────────────────────────────────
+# INSIGHT STORAGE
+# ──────────────────────────────────────────────────────────────────
+
+def save_insight(swarm_name, agent_key, output):
+    """Save agent output to a timestamped JSON file."""
+    os.makedirs(INSIGHTS_DIR, exist_ok=True)
+    ts = now_iso().replace(":", "-")
+    fname = f"{INSIGHTS_DIR}/{swarm_name}_{agent_key}_{ts}.json"
+    payload = {
+        "swarm": swarm_name,
+        "agent": agent_key,
+        "timestamp": now_iso(),
+        "output_format": "hermes_raw",
+        "output": output,
+    }
+    with open(fname, "w", encoding="utf-8") as f:
+        json.dump(payload, f, indent=2)
+    print(f"[ORCHESTRATOR] ✓ Saved insight → {fname}")
+    return fname
+
+
+def compile_insights():
+    """Compile all insights into a single COMPILED_latest.json."""
+    if not os.path.isdir(INSIGHTS_DIR):
+        print("[ORCHESTRATOR] No insights directory yet.")
+        return None
+    files = sorted(
+        [f for f in os.listdir(INSIGHTS_DIR) if f.endswith(".json") and f != "COMPILED_latest.json"]
+    )
+    compiled = []
+    for f in files[-50:]:  # last 50
+        path = os.path.join(INSIGHTS_DIR, f)
+        try:
+            with open(path, "r", encoding="utf-8") as fh:
+                data = json.load(fh)
+                compiled.append({"file": f, **data})
+        except Exception:
+            pass
+
+    summary_path = f"{INSIGHTS_DIR}/COMPILED_latest.json"
+    with open(summary_path, "w", encoding="utf-8") as f:
+        json.dump(compiled, f, indent=2)
+    print(f"[ORCHESTRATOR] ✓ Compiled {len(compiled)} insights → {summary_path}")
+    return summary_path
+
+
+# ──────────────────────────────────────────────────────────────────
+# SWARM ORCHESTRATION
+# ──────────────────────────────────────────────────────────────────
+
+def run_swarm_audit(mode="direct", timeout=None):
+    """Run the audit swarm: researcher + quant in parallel via tmux."""
+    print("\n" + "=" * 60)
+    print("  SWARM: AUDIT PERFORMANCE")
+    print("=" * 60)
+
+    agents_list = ["audit_researcher", "audit_quant"]
+
+    if mode == "direct" and shutil.which("tmux"):
+        # Use tmux for true parallelism
+        import threading
+        results = {}
+
+        def _run_tmux(key):
+            results[key] = run_hermes_tmux(key, timeout=timeout or DEFAULT_TIMEOUT)
+
+        threads = []
+        for key in agents_list:
+            t = threading.Thread(target=_run_tmux, args=(key,))
+            t.start()
+            threads.append(t)
+
+        for t in threads:
+            t.join()
+    else:
+        # Sequential direct mode
+        results = {}
+        for key in agents_list:
+            results[key] = run_agent(key, mode=mode, timeout=timeout)
+
+    for key in agents_list:
+        output = results.get(key)
+        if output:
+            save_insight("audit", key, output)
+        else:
+            print(f"[ORCHESTRATOR] ✗ {key} produced no output", file=sys.stderr)
+
+
+def run_swarm_github(mode="direct", timeout=None):
+    """Run the GitHub hygiene swarm."""
+    print("\n" + "=" * 60)
+    print("  SWARM: GITHUB HYGIENE")
+    print("=" * 60)
+
+    output = run_agent("github_hygiene", mode=mode, timeout=timeout)
+    if output:
+        save_insight("github", "github_hygiene", output)
+    else:
+        print("[ORCHESTRATOR] ✗ github_hygiene produced no output", file=sys.stderr)
+
+
+def run_swarm_strategy(mode="direct", timeout=None):
+    """Run the strategy ideation swarm."""
+    print("\n" + "=" * 60)
+    print("  SWARM: STRATEGY IDEATION")
+    print("=" * 60)
+
+    output = run_agent("strategist", mode=mode, timeout=timeout)
+    if output:
+        save_insight("strategy", "strategist", output)
+    else:
+        print("[ORCHESTRATOR] ✗ strategist produced no output", file=sys.stderr)
+
+
+def run_swarm_bugs(mode="direct", timeout=None):
+    """Run the bug hunter swarm."""
+    print("\n" + "=" * 60)
+    print("  SWARM: BUG HUNTER")
+    print("=" * 60)
+
+    output = run_agent("bug_hunter", mode=mode, timeout=timeout)
+    if output:
+        save_insight("bugs", "bug_hunter", output)
+    else:
+        print("[ORCHESTRATOR] ✗ bug_hunter produced no output", file=sys.stderr)
+
+
+def continuous_mode(cycle_minutes=30, mode="direct", timeout=None):
+    """Run all swarms in a continuous loop."""
+    print(f"[ORCHESTRATOR] Continuous mode: {cycle_minutes}min cycles. Ctrl+C to stop.")
+    cycle = 0
+    while True:
+        cycle += 1
+        print(f"\n{'=' * 60}")
+        print(f"  CYCLE {cycle} — {now_iso()}")
+        print(f"{'=' * 60}")
+
+        run_swarm_audit(mode=mode, timeout=timeout)
+        run_swarm_github(mode=mode, timeout=timeout)
+        run_swarm_strategy(mode=mode, timeout=timeout)
+        run_swarm_bugs(mode=mode, timeout=timeout)
+        compile_insights()
+
+        print(f"[ORCHESTRATOR] ✓ Cycle {cycle} complete. Sleeping {cycle_minutes}min...")
+        try:
+            time.sleep(cycle_minutes * 60)
+        except KeyboardInterrupt:
+            print("\n[ORCHESTRATOR] Interrupted. Compiling final insights...")
+            compile_insights()
+            break
+
+
+def list_agents():
+    """List all registered agents from built-in (which includes YAML-merged)."""
+    # AGENTS already has built-in + YAML-merged (done before calling this)
+    # Separate into built-in-only and YAML-merged for display
+    BUILT_IN_KEYS = {"audit_researcher", "audit_quant", "github_hygiene", "bug_hunter", "strategist"}
+    
+    builtin = {k: v for k, v in AGENTS.items() if k in BUILT_IN_KEYS}
+    merged = {k: v for k, v in AGENTS.items() if k not in BUILT_IN_KEYS}
+    
+    print(f"\n{'=' * 60}")
+    print(f"  REGISTERED AGENTS ({len(AGENTS)} total)")
+    print(f"{'=' * 60}")
+    print(f"\n  Built-in ({len(builtin)}):")
+    for key, agent in builtin.items():
+        print(f"    • {key:25s}  role={agent['role']:20s}  model={agent['model']}")
+    if merged:
+        print(f"\n  YAML-loaded ({len(merged)}):")
+        for key, agent in merged.items():
+            print(f"    • {key:25s}  role={agent['role']:20s}  model={agent['model']}")
+    print()
+
+
+# ──────────────────────────────────────────────────────────────────
+# MAIN
+# ──────────────────────────────────────────────────────────────────
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser(
+        description="Ruflo-style swarm orchestrator for Hermes Agent",
+        formatter_class=argparse.RawDescriptionHelpFormatter,
+        epilog="""
+Examples:
+  python3 .ruflo/orchestrator.py --swarm audit
+  python3 .ruflo/orchestrator.py --swarm audit --mode tmux
+  python3 .ruflo/orchestrator.py --continuous
+  python3 .ruflo/orchestrator.py --continuous --cycle-minutes 60
+  python3 .ruflo/orchestrator.py --list-agents
+
+Windows bridge (run from Codebuff / PowerShell):
+  wsl bash -c "cd /mnt/c/findtorontoevents_antigravity.ca && python3 .ruflo/orchestrator.py --swarm audit"
+"""
+    )
+    parser.add_argument("--swarm", choices=["audit", "github", "strategy", "bugs"],
+                        help="Run one swarm")
+    parser.add_argument("--continuous", action="store_true",
+                        help="Run all swarms continuously")
+    parser.add_argument("--cycle-minutes", type=int, default=30,
+                        help="Cycle interval in minutes (default: 30)")
+    parser.add_argument("--mode", choices=["direct", "tmux"], default="direct",
+                        help="Execution mode: direct (hermes chat -q) or tmux (default: direct)")
+    parser.add_argument("--timeout", type=int, default=None,
+                        help=f"Timeout per agent in seconds (default: {DEFAULT_TIMEOUT})")
+    parser.add_argument("--list-agents", action="store_true",
+                        help="List all registered agents")
+    parser.add_argument("--no-verify", action="store_true",
+                        help="Skip hermes binary verification")
+
+    args = parser.parse_args()
+
+    # Load YAML agents
+    yaml_agents = load_yaml_agents()
+    # Merge YAML-loaded agents (YAML takes priority for duplicate keys)
+    for k, v in yaml_agents.items():
+        if k not in AGENTS:
+            # Convert YAML format to internal format
+            AGENTS[k] = {
+                "role": v.get("role", "unknown"),
+                "model": v.get("model", FREE_MODELS["fallback"]),
+                "goal": v.get("goal", f"Execute {k} agent tasks from YAML config."),
+            }
+
+    if args.list_agents:
+        list_agents()
+        sys.exit(0)
+
+    # Verify hermes is callable
+    if not args.no_verify:
+        if not verify_hermes():
+            print("[ORCHESTRATOR] Cannot proceed without Hermes. Use --no-verify to skip.", file=sys.stderr)
+            sys.exit(1)
+
+    mode = args.mode
+    timeout = args.timeout
+
+    if args.swarm == "audit":
+        run_swarm_audit(mode=mode, timeout=timeout)
+        compile_insights()
+    elif args.swarm == "github":
+        run_swarm_github(mode=mode, timeout=timeout)
+        compile_insights()
+    elif args.swarm == "strategy":
+        run_swarm_strategy(mode=mode, timeout=timeout)
+        compile_insights()
+    elif args.swarm == "bugs":
+        run_swarm_bugs(mode=mode, timeout=timeout)
+        compile_insights()
+    elif args.continuous:
+        continuous_mode(args.cycle_minutes, mode=mode, timeout=timeout)
+    else:
+        parser.print_help()
+        sys.exit(1)
