@@ -277,6 +277,15 @@ def run_hermes_direct(agent_key, timeout=DEFAULT_TIMEOUT, max_failover_attempts=
             "--source", "tool", # mark as tool/integration session
             "--yolo",           # auto-approve dangerous commands (trusted context)
             "--ignore-user-config",  # use built-in defaults for isolation
+            "--model", current_model,  # 2026-05-05 fix: was prompt-text only,
+                                        # never reached the CLI. Caused all agents
+                                        # to use Hermes' configured default model
+                                        # regardless of YAML, producing
+                                        # 'HTTP 404: No endpoints found for .'
+                                        # when default was empty/broken. Evidence:
+                                        # swarm_runs/ruflo-insights/bugs_bug_hunter_*
+                                        # and github_github_hygiene_* (3 runs all
+                                        # 404'd with empty model in URL).
         ]
 
         try:
@@ -346,8 +355,11 @@ def run_hermes_tmux(agent_key, timeout=DEFAULT_TIMEOUT):
     safe_prompt = prompt.replace("'", "'\"'\"'")
 
     # Build tmux command with hermes chat -q
+    # 2026-05-05 fix: pass --model so the agent's YAML-configured model is honored.
+    # See run_hermes_direct() for the full bug context.
     cmd = (
-        f"{HERMES_BIN} chat -q '{safe_prompt}' -Q --source tool --yolo --ignore-user-config"
+        f"{HERMES_BIN} chat -q '{safe_prompt}' -Q --source tool --yolo "
+        f"--ignore-user-config --model '{agent['model']}'"
     )
     tmux_cmd = (
         f"tmux new-session -d -s {session} -x 120 -y 40 "
