@@ -115,7 +115,7 @@ LOCAL_MODELS = {
 
 # Failover chain for runtime model rotation (tried in order after primary fails)
 FAILOVER_MODELS = [
-    "google/gemini-2.0-flash-exp:free",   # 0: researcher tier
+    "openai/pollinations:text",             # 0: zero-key first responder
     "deepseek/deepseek-chat:free",          # 1: coder tier
     "meta-llama/llama-3.3-70b-instruct:free",   # 2: reviewer tier
     "tencent/hy3-preview:free",             # 3: coordinator/fallback tier
@@ -256,6 +256,17 @@ AGENTS = {
             "battleground/data/chatgpt_combined_signals.json, and any what-if or near-pick docs. "
             "Propose 3 new trading strategies with: name, asset class, expected edge, "
             "implementation sketch, risk controls. Return JSON array."
+        ),
+    },
+    "brainstorm_reviewer": {
+        "role": "reviewer",
+        "model": PAID_MODELS.get("cerebras", {}).get("model", "deepseek-chat"),
+        "goal": (
+            "You are the synthesizer in a brainstorm-then-review swarm. "
+            "You will receive outputs from multiple brainstorm models. "
+            "Critically review all candidates, identify consensus and disagreements, "
+            "rank by quality, and produce a final synthesis with citations. "
+            "Return ONLY JSON: {\"synthesis\": \"...\", \"ranking\": [...], \"agreements\": [...], \"disagreements\": [...]}"
         ),
     },
 }
@@ -775,6 +786,150 @@ def run_swarm_bugs(mode="direct", timeout=None, tier="free"):
         print("[ORCHESTRATOR] ✗ bug_hunter produced no output", file=sys.stderr)
 
 
+def run_swarm_brainstorm_review(mode="direct", timeout=None, tier="free", task=None):
+    """Run the brainstorm-then-review swarm.
+
+    Two-phase workflow:
+      Phase 1 (brainstorm)  — 6 fast/cheap models in parallel, each generates
+                              a raw candidate answer independently.
+                              Zero-key: uses pollinations + deepseek + hy3 (free tier).
+      Phase 2 (review)      — 1 strong reviewer (cerebras/deepseek/xai) synthesizes
+                              the 6 candidates into a final ranked answer with
+                              citations to support each claim.
+
+    Args:
+        task: Optional task description. If None, uses a sensible default that
+              references the repo context so brainstormers have something to work with.
+
+    This is the first-class brainstorm_review mode: distinct from single-agent
+    audit/strategy/bugs which use 1-2 agents. Brainstorm_review is inherently
+    multi-model and multi-phase.
+    """
+    if task is None:
+        task = (
+            "Analyze the findtorontoevents.ca codebase and trading system. "
+            "Focus on: (1) top 3 highest-priority bugs or code quality issues, "
+            "(2) strategies with the most room for improvement, "
+            "(3) any silent failures, data quality issues, or anti-patterns. "
+            "Use the workspace at C:/findtorontoevents_antigravity.ca as context. "
+            "Return specific file paths, line numbers, and actionable recommendations."
+        )
+    print("\n" + "=" * 60)
+    print("  SWARM: BRAINSTORM → REVIEW (multi-model synthesis)")
+    print("=" * 60)
+
+    brainstorm_models = [
+        "openai/pollinations:text",          # zero-key, free
+        "deepseek/deepseek-chat:free",       # free tier
+        "tencent/hy3-preview:free",          # free tier
+        "meta-llama/llama-3.3-70b-instruct:free",  # free tier
+        "google/gemini-2.0-flash-exp:free",  # free tier
+        "anthropic/claude-3-haiku:free",     # free tier
+    ]
+    # Deduplicate if some models aren't available on current tier
+    brainstorm_models = list(dict.fromkeys(brainstorm_models))
+
+    # Phase 1: parallel brainstorm
+    print(f"[ORCHESTRATOR] Phase 1 — Brainstorm: {len(brainstorm_models)} models in parallel")
+    brainstorm_outputs = []
+    for model in brainstorm_models:
+        prompt = (
+            "You are a brainstormer in a multi-model synthesis swarm.\n"
+            f"Your model tag: {model}\n"
+            f"Workspace: {REPO_ROOT}\n"
+            "Produce a concise, factual answer to the task below.\n"
+            "Include specific file paths, line numbers, or data points where relevant.\n"
+            "Do not hedge — state your answer directly.\n"
+            "If you lack information, say so explicitly.\n\n"
+            f"TASK: {task}"
+        )
+        # Run via api_consult directly for free-tier models (bypasses Hermes)
+        result = _run_brainstorm_model(model, prompt, timeout=(timeout or 120))
+        if result:
+            brainstorm_outputs.append({"model": model, "output": result})
+            print(f"[ORCHESTRATOR]   ✓ {model}: {len(result)} chars")
+        else:
+            print(f"[ORCHESTRATOR]   ✗ {model}: failed (skipped)")
+
+    if not brainstorm_outputs:
+        print("[ORCHESTRATOR] ✗ brainstorm phase produced no outputs — cannot proceed", file=sys.stderr)
+        return
+
+    print(f"[ORCHESTRATOR] Phase 1 complete: {len(brainstorm_outputs)}/{len(brainstorm_models)} models responded")
+
+    # Phase 2: review synthesis
+    print("\n[ORCHESTRATOR] Phase 2 — Review synthesis")
+    synthesis_prompt = (
+        f"You are the reviewer/synthesizer in a brainstorm-then-review swarm.\n"
+        f"{len(brainstorm_outputs)} brainstormers produced candidate answers below.\n"
+        "Your job: critically review all candidates, identify consensus and disagreements,\n"
+        "rank the answers by quality and confidence, and produce a final synthesis.\n"
+        "For each claim, cite which brainstorm model supported it.\n"
+        "If candidates contradict, note which is more credible and why.\n\n"
+        "BRAINSTORM RESULTS:\n"
+        + "\n\n".join(
+            f"--- {c['model']} ---\n{c['output']}" for c in brainstorm_outputs
+        )
+    )
+
+    # Phase 2: call reviewer directly via api_consult so we can pass synthesis_prompt
+    reviewer_provider = PAID_MODELS.get("cerebras", {}).get("model", "deepseek-chat")
+    # Use cerebras if available, else deepseek, else fall back to hermes via run_agent
+    reviewer_call = None
+    for provider_key in ["cerebras", "deepseek", "xai", "inception"]:
+        if provider_key in PAID_MODELS and check_paid_keys().get(provider_key):
+            reviewer_call = provider_key
+            break
+
+    if reviewer_call:
+        try:
+            import sys as _sys
+            _sys.path.insert(0, str(Path(__file__).parent.parent / "tools" / "swarm"))
+            from api_consult import call_openai_compat
+            model_name = PAID_MODELS[reviewer_call].get("model", "deepseek-chat")
+            content, _, _ = call_openai_compat(synthesis_prompt, provider=reviewer_call, model=model_name)
+            output = content
+        except Exception as e:
+            print(f"[ORCHESTRATOR] reviewer API failed ({e}), falling back to run_agent", file=sys.stderr)
+            output = None
+    else:
+        output = None
+
+    if output:
+        save_insight("brainstorm_review", "synthesis", output)
+        print(f"[ORCHESTRATOR] ✓ synthesis complete: {len(output)} chars")
+    else:
+        # Fallback: save raw brainstorm outputs as insight
+        combined = "\n\n".join(
+            f"=== {c['model']} ===\n{c['output']}" for c in brainstorm_outputs
+        )
+        save_insight("brainstorm_review", "raw_brainstorm", combined)
+        print("[ORCHESTRATOR] ⚠ reviewer failed — saved raw brainstorm only", file=sys.stderr)
+
+
+def _run_brainstorm_model(model_tag: str, prompt: str, timeout: int = 120) -> str | None:
+    """Run a single brainstorm model via api_consult (no Hermes needed)."""
+    try:
+        sys.path.insert(0, str(Path(__file__).parent.parent / "tools" / "swarm"))
+        from api_consult import call_openai_compat
+    except ImportError:
+        return None
+
+    # Parse provider:model from OpenRouter-style tag
+    parts = model_tag.split("/")
+    if len(parts) >= 2:
+        provider = parts[0].replace("openai", "openrouter").replace("anthropic", "openrouter")
+        model_name = parts[1]
+    else:
+        return None
+
+    try:
+        content, _, _ = call_openai_compat(prompt, provider=provider, model=model_name)
+        return content if content else None
+    except Exception:
+        return None
+
+
 def continuous_mode(cycle_minutes=30, mode="direct", timeout=None, tier="free"):
     """Run all swarms in a continuous loop."""
     print(f"[ORCHESTRATOR] Continuous mode: {cycle_minutes}min cycles. Ctrl+C to stop.")
@@ -842,7 +997,7 @@ Windows bridge (run from Codebuff / PowerShell):
   wsl bash -c "cd /mnt/c/findtorontoevents_antigravity.ca && python3 .ruflo/orchestrator.py --swarm audit"
 """
     )
-    parser.add_argument("--swarm", choices=["audit", "github", "strategy", "bugs", "all"],
+    parser.add_argument("--swarm", choices=["audit", "github", "strategy", "bugs", "brainstorm_review", "all"],
                         help="Run one swarm (or 'all' for one-shot all 4)")
     parser.add_argument("--continuous", action="store_true",
                         help="Run all swarms continuously")
@@ -860,6 +1015,8 @@ Windows bridge (run from Codebuff / PowerShell):
                         help="Model tier: free=Hermes free models, paid=direct API, hybrid=paid then free (default), local=keyless Ollama, auto=local then free")
     parser.add_argument("--no-verify", action="store_true",
                         help="Skip hermes binary verification")
+    parser.add_argument("--task", type=str, default=None,
+                        help="Task description for brainstorm_review swarm (required for that mode)")
 
     args = parser.parse_args()
 
@@ -928,6 +1085,11 @@ Windows bridge (run from Codebuff / PowerShell):
         run_swarm_github(mode=mode, timeout=timeout, tier=tier)
         run_swarm_strategy(mode=mode, timeout=timeout, tier=tier)
         run_swarm_bugs(mode=mode, timeout=timeout, tier=tier)
+        compile_insights()
+    elif args.swarm == "brainstorm_review":
+        if args.task is None:
+            print("[ORCHESTRATOR] Warning: no --task specified, using default. Pass --task \"...\" for best results.")
+        run_swarm_brainstorm_review(mode=mode, timeout=timeout, tier=tier, task=args.task)
         compile_insights()
     elif args.continuous:
         continuous_mode(args.cycle_minutes, mode=mode, timeout=timeout, tier=tier)
