@@ -68,9 +68,16 @@ REPO = Path(__file__).resolve().parents[2]
 WORKER = REPO / "tools" / "swarm" / "worker_runner.py"
 
 ALL_ENGINES = (
+    # CLI engines
     "claude", "gemini", "opencode", "kilo", "copilot",
+    "agent", "kimi", "openclaude", "codex",
+    # PTY engines
     "freebuff",
-    "deepseek", "cerebras", "xai", "inception", "ollama_cloud",
+    # API engines
+    "deepseek", "cerebras", "xai", "inception",
+    "ollama_cloud", "ollama_local", "openrouter",
+    "nous", "groq", "huggingface", "gemini_api",
+    "github_models", "pollinations",
 )
 
 
@@ -92,6 +99,11 @@ def _load_yaml_config(path: Path, *, ts: str) -> dict:
         raise SystemExit(
             f"[swarm-followup] cannot read YAML config {path}: {e}\n"
             f"             install pyyaml: pip install -r tools/swarm/requirements.txt"
+        ) from e
+    except KeyError as e:
+        raise SystemExit(
+            f"[swarm-followup] YAML config {path} references unresolved env var {e}.\n"
+            f"                 Add {e} to your environment or use ${{VAR:-default}} syntax."
         ) from e
 
 

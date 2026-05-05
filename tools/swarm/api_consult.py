@@ -298,7 +298,7 @@ def call_openai_compat(provider: str, prompt: str, model_override: str | None,
     except urllib.error.HTTPError as e:
         meta["transport_status"] = str(e.code)
         raise
-    meta["transport_status"] = str(status)
+    meta["transport_status"] = "ok" if status < 300 else str(status)
     # `data.model` is the actual model id the provider used (catches self-spoof,
     # e.g., a router silently routing to a smaller model than requested).
     fp = data.get("model") or ""

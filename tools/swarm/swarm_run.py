@@ -262,6 +262,13 @@ def _load_yaml_config(path: Path, *, ts: str) -> dict:
             f"[swarm-run] cannot read YAML config {path}: {e}\n"
             f"            install pyyaml: pip install -r tools/swarm/requirements.txt"
         ) from e
+    except KeyError as e:
+        # Unresolved ${VAR} placeholder — give an actionable message instead of
+        # a bare Python traceback.
+        raise SystemExit(
+            f"[swarm-run] YAML config {path} references unresolved env var {e}.\n"
+            f"            Add {e} to your environment or use ${{VAR:-default}} syntax."
+        ) from e
 
 
 def _parse_from_session_by_engine(spec: str | None) -> dict[str, str]:
@@ -672,6 +679,7 @@ def main() -> int:
         try:
             from tools.swarm import session_manager  # type: ignore
         except ImportError:
+            sys.path.insert(0, str(REPO))
             from tools.swarm import session_manager  # type: ignore
         for r in results:
             sid = r.get("session_id") or ""
