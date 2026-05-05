@@ -288,6 +288,24 @@ def _extract_json_object(s: str) -> dict | None:
             f"provider returned HTML, not JSON. Head: {stripped[:100]!r}\n"
         )
         return None
+    # Secondary: body-level HTML signals in first 500 chars of a string
+    # that starts with '<' but not a doc marker. Catches error pages
+    # (Cloudflare challenge, Nginx 502, 403) embedded in JSON contexts.
+    # Tuple at module level avoids recreation on every call (hot loop).
+    if stripped.startswith("<"):
+        chunk = stripped[:500].lower()
+        _HTML_SIGNALS = (
+            "cloudflare", "nginx", "502 bad gateway", "403 forbidden",
+            "access denied", "rate limit", "captcha", "attention required",
+            "connection refused", "service unavailable", "504 gateway",
+        )
+        if any(sig in chunk for sig in _HTML_SIGNALS):
+            sys.stderr.write(
+                f"[_extract_json_object] HTML-200 SILENT FAILURE: "
+                f"HTML body signals found in first 500 chars. "
+                f"Head: {stripped[:100]!r}\n"
+            )
+            return None
     try:
         return json.loads(s)
     except json.JSONDecodeError:
