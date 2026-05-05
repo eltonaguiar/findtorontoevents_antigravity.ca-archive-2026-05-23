@@ -127,21 +127,58 @@ COST_PER_1K_TOKENS: dict[str, dict[str, float]] = {
 ASSUMED_OUTPUT_TOKENS = 4000
 
 
-def estimate_cost_usd(engines: list[str], prompt_chars: int) -> tuple[float, list[dict]]:
+def estimate_cost_usd(engines: list[str], prompt_chars: int, context_limits: dict[str, int] | None = None) -> tuple[float, list[dict]]:
     """Estimate the total swarm cost in USD given engine list + prompt size.
 
     Returns (total_usd, per_engine_breakdown). Token approximation: chars/4.
-    Output tokens fixed at ASSUMED_OUTPUT_TOKENS per engine (worst case).
+    Output tokens capped by model context limits to avoid overestimation.
     """
     in_tokens = prompt_chars / 4.0
+
+    # Model-specific context limits (approximate, conservative estimates)
+    limits = context_limits or {
+        "cerebras": 8192,
+        "deepseek": 32768,
+        "xai": 128000,
+        "inception": 32768,
+        "ollama_cloud": 32768,
+        "ollama_local": 32768,
+        "openrouter": 128000,  # varies by model, conservative
+        "groq": 128000,
+        "huggingface": 32768,
+        "gemini_api": 32768,
+        "github_models": 32768,
+        "pollinations": 32768,
+        "claude": 200000,
+        "gemini": 32768,
+        "kilo": 128000,
+        "opencode": 128000,
+        "copilot": 128000,
+        "agent": 128000,
+        "kimi": 32768,
+        "openclaude": 128000,
+        "codex": 128000,
+        "freebuff": 32768,
+        "nous": 32768,
+    }
+
     breakdown: list[dict] = []
     total = 0.0
     for eng in engines:
         rates = COST_PER_1K_TOKENS.get(eng, {"in": 0.0, "out": 0.0})
-        cost = (in_tokens / 1000.0) * rates["in"] + (
-            ASSUMED_OUTPUT_TOKENS / 1000.0) * rates["out"]
+        limit = limits.get(eng, 32768)
+
+        # Cap output tokens to fit within context (with 1000 token buffer for safety)
+        safe_out_tokens = min(ASSUMED_OUTPUT_TOKENS, max(0, limit - in_tokens - 1000))
+
+        cost = (in_tokens / 1000.0) * rates["in"] + (safe_out_tokens / 1000.0) * rates["out"]
         total += cost
-        breakdown.append({"engine": eng, "cost_usd": round(cost, 5)})
+        breakdown.append({
+            "engine": eng,
+            "cost_usd": round(cost, 5),
+            "context_limit": limit,
+            "safe_output_tokens": safe_out_tokens
+        })
     return round(total, 4), breakdown
 
 
@@ -529,17 +566,22 @@ def main() -> int:
         sys.path.insert(0, str(REPO))
         from tools.swarm.config_loader import ENGINE_KEY_ENVS  # type: ignore
 
-    api_engines = {"deepseek", "cerebras", "xai", "inception", "ollama_cloud", "openrouter", "nous", "groq", "huggingface", "gemini_api", "github_models"}
+    # Derive the "needs a key" check from ENGINE_KEY_ENVS itself: a non-empty
+    # tuple == at least one key env required. This avoids drift with the
+    # hardcoded engine list that used to live here (and that already drifted —
+    # `pollinations` and `ollama_local` were correctly absent, but adding a
+    # new provider required two edits in lockstep). CLI engines (claude,
+    # gemini, opencode, ...) and OAuth-keyless engines (pollinations,
+    # ollama_cloud) have an empty tuple and pass through.
     skipped = []
     kept_meta = []
     for em in engines_meta:
         eng = em["name"]
-        if eng in api_engines:
-            envs = ENGINE_KEY_ENVS.get(eng, ())
-            if envs and not any(os.environ.get(k) for k in envs):
-                skipped.append(eng)
-                print(f"[swarm-run] SKIP {eng}: no API key in env (checked {envs})", file=sys.stderr)
-                continue
+        envs = ENGINE_KEY_ENVS.get(eng, ())
+        if envs and not any(os.environ.get(k) for k in envs):
+            skipped.append(eng)
+            print(f"[swarm-run] SKIP {eng}: no API key in env (checked {envs})", file=sys.stderr)
+            continue
         kept_meta.append(em)
     engines_meta = kept_meta
     engines = [e["name"] for e in engines_meta]

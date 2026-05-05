@@ -27,7 +27,10 @@ ENGINE_KEY_ENVS: dict[str, tuple[str, ...]] = {
     "cerebras": ("CEREBRAS_API_KEY_PAID", "CEREBRAS_API_KEY_FREE", "CEREBRAS_API", "CEREBRAS_API_KEY", "CERBRAS_FREE_ITHINK"),
     "xai": ("X_AI_KEY", "XAI_API_KEY", "X_AI", "GROK_SUPER"),
     "inception": ("INCEPTION_AI_KEY", "INCEPTION_API_KEY"),
-    "ollama_cloud": ("OLLAMA_CLOUD_KEY",),  # informational only
+    # Ollama cloud is authenticated by the local `ollama` CLI login. The
+    # OLLAMA_CLOUD_KEY env var is an SSH push key, not a chat token, so do not
+    # require it in swarm preflight checks.
+    "ollama_cloud": (),
     "openrouter": ("OPENROUTER_API_KEY", "OPENROUTER"),  # OpenAI-compat gateway, 200+ models
     "nous": ("NOUS_API_KEY", "NOUS_PORTAL_KEY"),  # Nous Portal inference API (Hermes 4 family), OpenAI-compat
     "groq": ("GROQ_KEY", "GROQ_API_KEY"),  # Groq LPU inference, OpenAI-compat, free tier available
@@ -123,22 +126,26 @@ def load_config(path: str | Path) -> dict:
     return interpolate(data)
 
 
-def resolve_engine_key(engine: str, *, raise_if_missing: bool = True) -> str | None:
+def resolve_engine_key(engine: str, *, raise_if_missing: bool = True,
+                       return_source: bool = False):
     """Return the first non-empty env value from ENGINE_KEY_ENVS[engine].
 
     Raises RuntimeError if missing and raise_if_missing (default).
+    If return_source=True, returns (value, env_name_used) instead of just value
+    so callers/CLIs can report which alias was actually used (not the first
+    one in the tuple — that was misleading when a fallback alias was set).
     """
     load_dotenv()
     envs = ENGINE_KEY_ENVS.get(engine, ())
     for name in envs:
         v = os.environ.get(name)
         if v:
-            return v
+            return (v, name) if return_source else v
     if raise_if_missing:
         raise RuntimeError(
             f"no key for engine '{engine}' in env (checked {envs or '(unknown engine)'})"
         )
-    return None
+    return (None, None) if return_source else None
 
 
 def main() -> int:
@@ -148,11 +155,12 @@ def main() -> int:
     print(f".env present: {(REPO / '.env').exists()}")
     print()
     for engine, envs in ENGINE_KEY_ENVS.items():
-        try:
-            key = resolve_engine_key(engine)
+        result = resolve_engine_key(engine, raise_if_missing=False, return_source=True)
+        key, src = result
+        if key:
             mask = f"{key[:5]}...{key[-3:]} (len={len(key)})"
-            print(f"  {engine:<14} OK   from $({envs[0]}) {mask}")
-        except RuntimeError:
+            print(f"  {engine:<14} OK   from ${src} {mask}")
+        else:
             print(f"  {engine:<14} MISS  checked {envs}")
     return 0
 

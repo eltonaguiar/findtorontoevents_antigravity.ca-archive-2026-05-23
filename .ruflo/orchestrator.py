@@ -28,6 +28,7 @@ import subprocess
 import sys
 import time
 import shutil
+import shlex
 import yaml
 from datetime import datetime, timezone
 from pathlib import Path
@@ -46,6 +47,10 @@ HERMES_BIN = os.environ.get(
     "HERMES_BIN",
     shutil.which("hermes") or "/home/zerou/.local/bin/hermes"
 )
+
+# RUFLO is meant to be read-only by default. Auto-approval can be useful for
+# controlled local experiments, but it should be an explicit opt-in.
+RUFLO_AUTO_APPROVE = os.environ.get("RUFLO_AUTO_APPROVE", "").lower() in ("1", "true", "yes")
 
 # Default timeout per agent (seconds) — free models can be slow
 DEFAULT_TIMEOUT = 300  # 5 minutes
@@ -135,6 +140,15 @@ FAILOVER_ERRORS = [
     "upstream error",
 ]
 
+EVIDENCE_RULES = (
+    "Evidence contract: inspect real repository files before making claims. "
+    "Every bug, PR, workflow, or strategy finding must include the exact path "
+    "you inspected and the line/symbol or command evidence used. If you cannot "
+    "access files, gh, or required tools, return JSON with "
+    "{\"unable_to_verify\": true, \"reason\": \"...\", \"findings\": []} "
+    "instead of inventing paths, line numbers, PRs, metrics, or fixes."
+)
+
 
 def should_failover(stderr_text, returncode):
     """Check if error suggests we should try failover model."""
@@ -151,14 +165,15 @@ def should_failover(stderr_text, returncode):
 
 
 def get_failover_model(primary_model, attempt=1):
-    """Get next model in failover chain. Attempt 0 = primary, 1+ = failover."""
-    if attempt == 0:
+    """Get next model in failover chain. Attempt 1 = first failover, 2 = second, etc."""
+    if attempt <= 0:
         return primary_model
     # Filter out primary to avoid retrying the same model
     candidates = [m for m in FAILOVER_MODELS if m != primary_model]
     if not candidates:
-        return FAILOVER_MODELS[-1]
-    idx = attempt - 1  # attempt 1 → candidates[0], attempt 2 → candidates[1], etc.
+        return FAILOVER_MODELS[0]  # Fallback to first in chain if no alternatives
+    # attempt 1 → candidates[0], attempt 2 → candidates[1], etc.
+    idx = attempt - 1
     if idx >= len(candidates):
         return candidates[-1]  # Clamp to last available
     return candidates[idx]
@@ -220,7 +235,8 @@ AGENTS = {
         "role": "coder",
         "model": FREE_MODELS["coder"],
         "goal": (
-            "Quantitative audit: check updates/universal_resolved_picks.json for WR by asset class. "
+            "Quantitative audit: check audit_trail/data/universal_resolved_picks.json "
+            "and audit_dashboard/data/dashboard_data.json for WR by asset class. "
             "Look for regime gate deployment status, transaction cost modeling, inverse trade backtests. "
             "Check if forward resolution tracker is still broken (all forward_wr=0.5). "
             "Return JSON with numeric evidence and recommended code fixes."
@@ -230,7 +246,7 @@ AGENTS = {
         "role": "reviewer",
         "model": FREE_MODELS["reviewer"],
         "goal": (
-            "GitHub hygiene check: use gh CLI to list open PRs, recent commits, failed Actions runs. "
+            "GitHub hygiene check: use gh CLI to list real open PRs, recent commits, failed Actions runs. "
             "Check for: (1) PRs older than 7 days, (2) failing workflows, (3) commits without tests, "
             "(4) workflow files in worktrees vs main .github/workflows mismatch. "
             "Return JSON: {\"prs\": [...], \"failed_actions\": [...], \"recommendations\": [...]}"
@@ -241,7 +257,7 @@ AGENTS = {
         "model": FREE_MODELS["coordinator"],
         "goal": (
             "Hunt bugs in the codebase. Search for: (1) Python scripts with hardcoded paths, "
-            "(2) SQL injection risks in mysql_client.py, (3) race conditions in cron scripts, "
+            "(2) SQL injection risks in audit_trail/mysql_client.py, (3) race conditions in cron scripts, "
             "(4) stale reference to antigravity_ca instead of antigravity.ca, "
             "(5) strategies with elite_score > 90 but forward_wr = 0.5 (ghost elite), "
             "(6) unclosed DB connections, (7) missing error handling. "
@@ -290,20 +306,45 @@ def sanitize_keys(text):
 
 
 def load_yaml_agents():
-    """Load additional agent definitions from .ruflo/agents/*.yaml files."""
+    """Load additional agent definitions from .ruflo/agents/*.yaml files with validation."""
     agents_dir = Path(AGENTS_DIR)
-    if not agents_dir.is_dir():
+    if not agents_dir.exists():
         return {}
-    loaded = {}
-    for yf in sorted(agents_dir.glob("*.yaml")):
+
+    loaded_agents = {}
+    for yaml_file in agents_dir.glob("*.yaml"):
         try:
-            with open(yf, "r", encoding="utf-8") as f:
+            with open(yaml_file, 'r', encoding='utf-8') as f:
                 data = yaml.safe_load(f)
-            key = data.get("type", yf.stem)
-            loaded[key] = data
+
+            # Validate that the file contains a dict
+            if not isinstance(data, dict):
+                print(f"[ORCHESTRATOR] WARN: {yaml_file} is not a dict, skipping", file=sys.stderr)
+                continue
+
+            # Process each agent in the YAML file
+            for agent_key, agent_config in data.items():
+                if not isinstance(agent_config, dict):
+                    print(f"[ORCHESTRATOR] WARN: Agent {agent_key} in {yaml_file} is not a dict, skipping", file=sys.stderr)
+                    continue
+
+                # Validate required fields
+                required_fields = ['role', 'goal']
+                missing = [f for f in required_fields if f not in agent_config]
+                if missing:
+                    print(f"[ORCHESTRATOR] WARN: Agent {agent_key} in {yaml_file} missing fields: {missing}, skipping", file=sys.stderr)
+                    continue
+
+                # Set defaults for optional fields
+                agent_config.setdefault('model', FREE_MODELS.get(agent_config['role'], FREE_MODELS['fallback']))
+
+                loaded_agents[agent_key] = agent_config
+                print(f"[ORCHESTRATOR] Loaded agent {agent_key} from {yaml_file}")
+
         except Exception as e:
-            print(f"[ORCHESTRATOR] Warning: failed to load {yf}: {e}", file=sys.stderr)
-    return loaded
+            print(f"[ORCHESTRATOR] Error loading {yaml_file}: {e}", file=sys.stderr)
+
+    return loaded_agents
 
 
 # ──────────────────────────────────────────────────────────────────
@@ -357,6 +398,7 @@ def run_hermes_direct(agent_key, timeout=DEFAULT_TIMEOUT, max_failover_attempts=
             f"Use model: {current_model}",
             "Output JSON ONLY. No markdown wrappers, no explanations, no ```json.",
             "Sanitize any API keys in your output (replace with [REDACTED]).",
+            EVIDENCE_RULES,
             "",
             f"TASK: {agent['goal']}",
         ]
@@ -367,7 +409,6 @@ def run_hermes_direct(agent_key, timeout=DEFAULT_TIMEOUT, max_failover_attempts=
             "-q", prompt,
             "-Q",              # quiet mode: no banner, spinner, tool previews
             "--source", "tool", # mark as tool/integration session
-            "--yolo",           # auto-approve dangerous commands (trusted context)
             "--ignore-user-config",  # use built-in defaults for isolation
             "--model", current_model,  # 2026-05-05 fix: was prompt-text only,
                                         # never reached the CLI. Caused all agents
@@ -379,6 +420,8 @@ def run_hermes_direct(agent_key, timeout=DEFAULT_TIMEOUT, max_failover_attempts=
                                         # and github_github_hygiene_* (3 runs all
                                         # 404'd with empty model in URL).
         ]
+        if RUFLO_AUTO_APPROVE:
+            cmd.append("--yolo")
 
         try:
             result = subprocess.run(
@@ -438,7 +481,8 @@ def run_hermes_tmux(agent_key, timeout=DEFAULT_TIMEOUT):
         f"Only use paths under {REPO_ROOT}. Do NOT use /mnt/c/Windows/System32.\n"
         f"Use model: {agent['model']}\n"
         f"Output JSON ONLY. No markdown wrappers, no explanations, no ```json.\n"
-        f"Sanitize any API keys in your output (replace with [REDACTED]).\n\n"
+        f"Sanitize any API keys in your output (replace with [REDACTED]).\n"
+        f"{EVIDENCE_RULES}\n\n"
         f"TASK: {agent['goal']}"
     )
 
@@ -450,9 +494,11 @@ def run_hermes_tmux(agent_key, timeout=DEFAULT_TIMEOUT):
     # 2026-05-05 fix: pass --model so the agent's YAML-configured model is honored.
     # See run_hermes_direct() for the full bug context.
     cmd = (
-        f"{HERMES_BIN} chat -q '{safe_prompt}' -Q --source tool --yolo "
-        f"--ignore-user-config --model '{agent['model']}'"
+        f"{shlex.quote(HERMES_BIN)} chat -q '{safe_prompt}' -Q --source tool "
+        f"--ignore-user-config --model {shlex.quote(agent['model'])}"
     )
+    if RUFLO_AUTO_APPROVE:
+        cmd += " --yolo"
     tmux_cmd = (
         f"tmux new-session -d -s {session} -x 120 -y 40 "
         f"'{cmd}'"
@@ -465,13 +511,27 @@ def run_hermes_tmux(agent_key, timeout=DEFAULT_TIMEOUT):
         print(f"[ORCHESTRATOR] Error creating tmux for {agent_key}: {e}", file=sys.stderr)
         return None
 
-    # Wait and capture
-    print(f"[ORCHESTRATOR] Waiting {timeout}s for {agent_key} to complete...")
-    time.sleep(timeout)
+    # Poll the tmux session every 5s and exit early when the pane process
+    # ends (hermes finished). Old code unconditionally slept the full timeout,
+    # adding minutes of dead-air to every run. Capture-pane history bumped
+    # from 500 to 10000 lines so multi-page agent outputs aren't silently
+    # truncated.
+    print(f"[ORCHESTRATOR] Waiting up to {timeout}s for {agent_key} to complete...")
+    poll_interval = 5
+    waited = 0
+    while waited < timeout:
+        time.sleep(poll_interval)
+        waited += poll_interval
+        chk = subprocess.run(
+            f"tmux has-session -t {session} 2>/dev/null",
+            shell=True, capture_output=True, timeout=5,
+        )
+        if chk.returncode != 0:
+            break  # session ended → agent finished
 
     try:
         out = subprocess.run(
-            f"tmux capture-pane -t {session} -p -S -500",
+            f"tmux capture-pane -t {session} -p -S -10000",
             shell=True, capture_output=True, text=True, timeout=15
         )
         text = sanitize_keys(out.stdout)
@@ -507,7 +567,8 @@ def run_paid_api(agent_key, timeout=DEFAULT_TIMEOUT):
         f"Workspace: {REPO_ROOT}\n"
         f"Only use paths under {REPO_ROOT}.\n"
         "Output JSON ONLY. No markdown wrappers, no explanations, no ```json.\n"
-        "Sanitize any API keys in your output (replace with [REDACTED]).\n\n"
+        "Sanitize any API keys in your output (replace with [REDACTED]).\n"
+        f"{EVIDENCE_RULES}\n\n"
         f"TASK: {agent['goal']}"
     )
 
@@ -559,7 +620,8 @@ def run_local_no_key(agent_key, timeout=DEFAULT_TIMEOUT):
         f"Workspace: {REPO_ROOT}\n"
         f"Only use paths under {REPO_ROOT}.\n"
         "Output JSON ONLY. No markdown wrappers, no explanations, no ```json.\n"
-        "Sanitize any API keys in your output (replace with [REDACTED]).\n\n"
+        "Sanitize any API keys in your output (replace with [REDACTED]).\n"
+        f"{EVIDENCE_RULES}\n\n"
         f"TASK: {agent['goal']}"
     )
     cmd = [
@@ -752,28 +814,35 @@ def run_swarm_bugs(mode="direct", timeout=None, tier="free"):
 
 
 def continuous_mode(cycle_minutes=30, mode="direct", timeout=None, tier="free"):
-    """Run all swarms in a continuous loop."""
+    """Run all swarms in a continuous loop with safety bounds."""
     print(f"[ORCHESTRATOR] Continuous mode: {cycle_minutes}min cycles. Ctrl+C to stop.")
-    cycle = 0
-    while True:
-        cycle += 1
-        print(f"\n{'=' * 60}")
-        print(f"  CYCLE {cycle} — {now_iso()}")
-        print(f"{'=' * 60}")
 
-        run_swarm_audit(mode=mode, timeout=timeout, tier=tier)
-        run_swarm_github(mode=mode, timeout=timeout, tier=tier)
-        run_swarm_strategy(mode=mode, timeout=timeout, tier=tier)
-        run_swarm_bugs(mode=mode, timeout=timeout, tier=tier)
+    max_cycles = 1000  # Safety limit to prevent infinite loops and integer overflow
+    cycle = 0
+
+    try:
+        while cycle < max_cycles:
+            cycle += 1
+            print(f"\n{'=' * 60}")
+            print(f"  CYCLE {cycle} — {now_iso()}")
+            print(f"{'=' * 60}")
+
+            run_swarm_audit(mode=mode, timeout=timeout, tier=tier)
+            run_swarm_github(mode=mode, timeout=timeout, tier=tier)
+            run_swarm_strategy(mode=mode, timeout=timeout, tier=tier)
+            run_swarm_bugs(mode=mode, timeout=timeout, tier=tier)
+            compile_insights()
+
+            print(f"[ORCHESTRATOR] ✓ Cycle {cycle} complete. Sleeping {cycle_minutes}min...")
+            time.sleep(cycle_minutes * 60)
+
+    except KeyboardInterrupt:
+        print("\n[ORCHESTRATOR] Interrupted. Compiling final insights...")
         compile_insights()
 
-        print(f"[ORCHESTRATOR] ✓ Cycle {cycle} complete. Sleeping {cycle_minutes}min...")
-        try:
-            time.sleep(cycle_minutes * 60)
-        except KeyboardInterrupt:
-            print("\n[ORCHESTRATOR] Interrupted. Compiling final insights...")
-            compile_insights()
-            break
+    if cycle >= max_cycles:
+        print(f"[ORCHESTRATOR] Reached maximum cycle limit ({max_cycles}). Stopping for safety.")
+        compile_insights()
 
 
 def list_agents():
@@ -839,15 +908,15 @@ Windows bridge (run from Codebuff / PowerShell):
 
     args = parser.parse_args()
 
-    # Load YAML agents
+    # Load YAML agents with validation
     yaml_agents = load_yaml_agents()
     # Merge YAML-loaded agents (YAML takes priority for duplicate keys)
     for k, v in yaml_agents.items():
         if k not in AGENTS:
-            # Convert YAML format to internal format
+            # Convert YAML format to internal format with validation
             AGENTS[k] = {
                 "role": v.get("role", "unknown"),
-                "model": v.get("model", FREE_MODELS["fallback"]),
+                "model": v.get("model", FREE_MODELS.get(v.get("role", "fallback"), FREE_MODELS["fallback"])),
                 "goal": v.get("goal", f"Execute {k} agent tasks from YAML config."),
             }
 
