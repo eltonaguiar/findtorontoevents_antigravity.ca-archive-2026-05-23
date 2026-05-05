@@ -36,9 +36,10 @@ from pathlib import Path
 # CONFIGURATION
 # ──────────────────────────────────────────────────────────────────
 
-REPO_ROOT = "/mnt/c/findtorontoevents_antigravity.ca"
+REPO_ROOT = str(Path(__file__).resolve().parent.parent)
 INSIGHTS_DIR = f"{REPO_ROOT}/swarm_runs/ruflo-insights"
 AGENTS_DIR = f"{REPO_ROOT}/.ruflo/agents"
+API_CONSULT = f"{REPO_ROOT}/tools/swarm/api_consult.py"
 
 # Hermes binary — full path required for non-interactive WSL shells
 HERMES_BIN = os.environ.get(
@@ -51,19 +52,60 @@ DEFAULT_TIMEOUT = 300  # 5 minutes
 
 # Free-tier model pool (OpenRouter) — coordinator picks per role
 FREE_MODELS = {
-    "coordinator":    "tencent/hy3-preview:free",
-    "researcher":     "google/gemini-pro-1.5-preview:free",
-    "coder":          "deepseek/deepseek-chat:free",
-    "reviewer":       "mistralai/mistral-7b-instruct:free",
-    "lightweight":    "mistralai/mistral-7b-instruct:free",
-    "fallback":       "tencent/hy3-preview:free",
+    "coordinator":    "meta-llama/llama-3.3-70b-instruct:free",
+    "researcher":     "google/gemini-2.0-flash-exp:free",
+    "coder":          "deepseek/deepseek-chat-v3.1:free",
+    "reviewer":       "meta-llama/llama-3.3-70b-instruct:free",
+    "lightweight":    "meta-llama/llama-3.2-3b-instruct:free",
+    "fallback":       "meta-llama/llama-3.3-70b-instruct:free",
+}
+
+PAID_MODELS = {
+    "cerebras": {
+        "model": "gpt-oss-120b",
+        "key_envs": ("CEREBRAS_API_KEY_PAID", "CEREBRAS_API_KEY_FREE", "CEREBRAS_API", "CEREBRAS_API_KEY", "CERBRAS_FREE_ITHINK"),
+    },
+    "deepseek": {
+        "model": "deepseek-chat",
+        "key_envs": ("DEEPSEEK_API", "DEEPSEEK_API_KEY"),
+    },
+    "xai": {
+        "model": "grok-3-latest",
+        "key_envs": ("X_AI_KEY", "XAI_API_KEY", "X_AI", "GROK_SUPER"),
+    },
+    "inception": {
+        "model": "mercury-2",
+        "key_envs": ("INCEPTION_AI_KEY", "INCEPTION_API_KEY"),
+    },
+    "openrouter": {
+        "model": "openai/gpt-4o-mini",
+        "key_envs": ("OPENROUTER_API_KEY", "OPENROUTER"),
+    },
+    "groq": {
+        "model": "llama-3.3-70b-versatile",
+        "key_envs": ("GROQ_KEY", "GROQ_API_KEY"),
+    },
+    "huggingface": {
+        "model": "meta-llama/Llama-3.3-70B-Instruct",
+        "key_envs": ("HUGGINGFACE_API", "HF_TOKEN"),
+    },
+}
+
+LOCAL_MODELS = {
+    "coordinator": "llama3.2:3b",
+    "researcher": "qwen2.5:7b",
+    "coder": "qwen2.5-coder:7b",
+    "reviewer": "llama3.1:8b",
+    "security-architect": "llama3.1:8b",
+    "architect": "qwen2.5:7b",
+    "fallback": "llama3.2:3b",
 }
 
 # Failover chain for runtime model rotation (tried in order after primary fails)
 FAILOVER_MODELS = [
-    "google/gemini-pro-1.5-preview:free",   # 0: researcher tier
+    "google/gemini-2.0-flash-exp:free",   # 0: researcher tier
     "deepseek/deepseek-chat:free",          # 1: coder tier
-    "mistralai/mistral-7b-instruct:free",   # 2: reviewer tier
+    "meta-llama/llama-3.3-70b-instruct:free",   # 2: reviewer tier
     "tencent/hy3-preview:free",             # 3: coordinator/fallback tier
 ]
 
@@ -108,6 +150,42 @@ def get_failover_model(primary_model, attempt=1):
     if idx >= len(candidates):
         return candidates[-1]  # Clamp to last available
     return candidates[idx]
+
+
+def _has_any_key(env_names):
+    return any(os.environ.get(name) for name in env_names)
+
+
+def _paid_provider_for_role(role):
+    role_map = {
+        "researcher": "cerebras",
+        "coder": "deepseek",
+        "reviewer": "inception",
+        "architect": "xai",
+        "security-architect": "xai",
+    }
+    return role_map.get(role, "openrouter")
+
+
+def check_paid_keys():
+    available = {}
+    for provider, cfg in PAID_MODELS.items():
+        for env_name in cfg["key_envs"]:
+            if os.environ.get(env_name):
+                available[provider] = {
+                    "model": cfg["model"],
+                    "key_env": env_name,
+                }
+                break
+    return available
+
+
+def print_key_status():
+    status = check_paid_keys()
+    if not status:
+        print("[ORCHESTRATOR] No paid API keys detected.")
+        return
+    print(json.dumps(status, indent=2))
 
 
 # Agent definitions (also loadable from .ruflo/agents/*.yaml)
@@ -392,10 +470,130 @@ def run_hermes_tmux(agent_key, timeout=DEFAULT_TIMEOUT):
     return text
 
 
-def run_agent(agent_key, mode="direct", timeout=None):
+def run_paid_api(agent_key, timeout=DEFAULT_TIMEOUT):
+    """Run one agent via direct provider APIs through api_consult.py."""
+    agent = AGENTS.get(agent_key)
+    if not agent:
+        print(f"[ORCHESTRATOR] Unknown agent: {agent_key}", file=sys.stderr)
+        return None
+    if not os.path.exists(API_CONSULT):
+        print(f"[ORCHESTRATOR] Missing API consultant: {API_CONSULT}", file=sys.stderr)
+        return None
+
+    provider = _paid_provider_for_role(agent.get("role", "fallback"))
+    cfg = PAID_MODELS.get(provider)
+    if not cfg:
+        return None
+    if not _has_any_key(cfg["key_envs"]):
+        print(f"[ORCHESTRATOR] No key available for paid provider {provider}", file=sys.stderr)
+        return None
+
+    prompt = (
+        f"You are a {agent['role']} agent in a ruflo-inspired swarm.\n"
+        f"Workspace: {REPO_ROOT}\n"
+        f"Only use paths under {REPO_ROOT}.\n"
+        "Output JSON ONLY. No markdown wrappers, no explanations, no ```json.\n"
+        "Sanitize any API keys in your output (replace with [REDACTED]).\n\n"
+        f"TASK: {agent['goal']}"
+    )
+
+    cmd = [
+        sys.executable,
+        API_CONSULT,
+        "--provider", provider,
+        "--model", cfg["model"],
+        "-",
+    ]
+    try:
+        result = subprocess.run(
+            cmd,
+            input=prompt,
+            capture_output=True,
+            text=True,
+            timeout=timeout,
+            cwd=REPO_ROOT,
+        )
+    except Exception as e:
+        print(f"[ORCHESTRATOR] paid tier error for {agent_key}: {e}", file=sys.stderr)
+        return None
+
+    if result.returncode != 0:
+        stderr = (result.stderr or "").strip()
+        print(f"[ORCHESTRATOR] paid tier failed for {agent_key}: {stderr[:350]}", file=sys.stderr)
+        return None
+    output = (result.stdout or "").strip()
+    return sanitize_keys(output) if output else None
+
+
+def run_local_no_key(agent_key, timeout=DEFAULT_TIMEOUT):
+    """Run one agent using local Ollama only (no API keys)."""
+    agent = AGENTS.get(agent_key)
+    if not agent:
+        print(f"[ORCHESTRATOR] Unknown agent: {agent_key}", file=sys.stderr)
+        return None
+    if shutil.which("ollama") is None:
+        print("[ORCHESTRATOR] local tier requested but `ollama` is not installed", file=sys.stderr)
+        return None
+    if not os.path.exists(API_CONSULT):
+        print(f"[ORCHESTRATOR] Missing API consultant: {API_CONSULT}", file=sys.stderr)
+        return None
+
+    role = agent.get("role", "fallback")
+    local_model = LOCAL_MODELS.get(role, LOCAL_MODELS["fallback"])
+    prompt = (
+        f"You are a {agent['role']} agent in a ruflo-inspired swarm.\n"
+        f"Workspace: {REPO_ROOT}\n"
+        f"Only use paths under {REPO_ROOT}.\n"
+        "Output JSON ONLY. No markdown wrappers, no explanations, no ```json.\n"
+        "Sanitize any API keys in your output (replace with [REDACTED]).\n\n"
+        f"TASK: {agent['goal']}"
+    )
+    cmd = [
+        sys.executable,
+        API_CONSULT,
+        "--provider", "ollama_local",
+        "--model", local_model,
+        "-",
+    ]
+    try:
+        result = subprocess.run(
+            cmd,
+            input=prompt,
+            capture_output=True,
+            text=True,
+            timeout=timeout,
+            cwd=REPO_ROOT,
+        )
+    except Exception as e:
+        print(f"[ORCHESTRATOR] local tier error for {agent_key}: {e}", file=sys.stderr)
+        return None
+
+    if result.returncode != 0:
+        stderr = (result.stderr or "").strip()
+        print(f"[ORCHESTRATOR] local tier failed for {agent_key}: {stderr[:350]}", file=sys.stderr)
+        return None
+    output = (result.stdout or "").strip()
+    return sanitize_keys(output) if output else None
+
+
+def run_agent(agent_key, mode="direct", timeout=None, tier="free"):
     """Run a single agent and return its output."""
     if timeout is None:
         timeout = DEFAULT_TIMEOUT
+
+    tier = (tier or "free").lower()
+    if tier == "local":
+        return run_local_no_key(agent_key, timeout=timeout)
+    if tier == "paid":
+        return run_paid_api(agent_key, timeout=timeout)
+    if tier == "hybrid":
+        paid = run_paid_api(agent_key, timeout=timeout)
+        if paid:
+            return paid
+    if tier == "auto":
+        local = run_local_no_key(agent_key, timeout=timeout)
+        if local:
+            return local
 
     if mode == "direct":
         result = run_hermes_direct(agent_key, timeout=timeout)
@@ -620,8 +818,8 @@ Windows bridge (run from Codebuff / PowerShell):
                         help="List all registered agents")
     parser.add_argument("--check-keys", action="store_true",
                         help="Show which paid API keys are available")
-    parser.add_argument("--tier", choices=["free", "paid", "hybrid"], default="free",
-                        help="Model tier: free=OpenRouter via Hermes, paid=direct API, hybrid=paid-first fallback (default: free)")
+    parser.add_argument("--tier", choices=["free", "paid", "hybrid", "local", "auto"], default="free",
+                        help="Model tier: free=Hermes free models, paid=direct API, hybrid=paid then free, local=keyless Ollama, auto=local then free")
     parser.add_argument("--no-verify", action="store_true",
                         help="Skip hermes binary verification")
 
@@ -647,10 +845,11 @@ Windows bridge (run from Codebuff / PowerShell):
         list_agents()
         sys.exit(0)
 
-    # Verify hermes is callable (only needed for free tier)
-    if not args.no_verify and args.tier == "free":
+    # Verify hermes is callable only when we may execute hermes.
+    hermes_needed = args.tier in ("free", "hybrid", "auto")
+    if not args.no_verify and hermes_needed:
         if not verify_hermes():
-            print("[ORCHESTRATOR] Cannot proceed without Hermes. Use --no-verify to skip or --tier paid/hybrid.", file=sys.stderr)
+            print("[ORCHESTRATOR] Cannot proceed without Hermes. Use --no-verify or choose --tier paid/local.", file=sys.stderr)
             sys.exit(1)
 
     mode = args.mode
