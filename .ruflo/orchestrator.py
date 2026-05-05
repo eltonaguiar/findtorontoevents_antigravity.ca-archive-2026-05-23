@@ -87,9 +87,9 @@ PAID_MODELS = {
     },
     "huggingface": {
         "model": "meta-llama/Llama-3.3-70B-Instruct",
-        "key_envs": ("HUGGINGFACE_API", "HF_TOKEN"),
+        "key_envs": ("HUGGINGFACE_API", "HF_TOKEN", "HUGGINGFACE_API_KEY"),
     },
-    "gemini": {
+    "gemini_api": {
         "model": "gemini-2.5-flash-preview-05-20",
         "key_envs": ("GEMINI_API_KEY", "GOOGLE_API_KEY"),
     },
