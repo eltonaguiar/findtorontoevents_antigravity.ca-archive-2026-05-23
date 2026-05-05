@@ -362,7 +362,7 @@ def run_all_checks(picks: List[Dict[str, Any]],
 # CSV / JSON pick loaders
 # ---------------------------------------------------------------------------
 def load_picks_json(path: str) -> List[Dict[str, Any]]:
-    with open(path, "r") as f:
+    with open(path, "r", encoding="utf-8") as f:
         data = json.load(f)
     if isinstance(data, dict):
         return data.get("picks", [])
@@ -370,7 +370,7 @@ def load_picks_json(path: str) -> List[Dict[str, Any]]:
 
 
 def load_picks_csv(path: str) -> List[Dict[str, Any]]:
-    with open(path, "r", newline="") as f:
+    with open(path, "r", newline="", encoding="utf-8") as f:
         reader = csv.DictReader(f)
         return list(reader)
 

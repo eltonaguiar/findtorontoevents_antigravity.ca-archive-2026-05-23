@@ -433,19 +433,48 @@ def now_iso():
 
 
 def sanitize_keys(text):
-    """Redact API keys, tokens, and secrets from output."""
+    """Redact API keys, tokens, and secrets from output.
+
+    FIX 2026-05-05: expanded from 10 to 22 patterns to cover modern key
+    formats (Anthropic sk-ant-*, Gemini AIza*, GitHub fine-grained tokens,
+    JWT eyJ..., MongoDB conn strings, PEM private keys, etc.).
+    """
     import re
     patterns = [
-        r'sk-[a-zA-Z0-9]{32,96}',
+        # OpenAI keys
+        r'sk-[a-zA-Z0-9_-]{32,96}',
+        r'sk-proj-[a-zA-Z0-9_-]{32,100}',
+        # Anthropic keys (sk-ant-*, sk-ant-api03-*)
+        r'sk-ant-[a-zA-Z0-9_-]{32,64}',
+        r'sk-ant-api03-[a-zA-Z0-9_-]{32,100}',
+        # Cerebras / xAI proprietary formats
         r'csk-[a-zA-Z0-9]{40,60}',
         r'xai-[a-zA-Z0-9]{50,70}',
-        r'ghp_[a-zA-Z0-9]{36,}',
-        r'gho_[a-zA-Z0-9]{36,}',
-        r'ghu_[a-zA-Z0-9]{36,}',
-        r'ghs_[a-zA-Z0-9]{36,}',
-        r'ghr_[a-zA-Z0-9]{36,}',
-        r'Bearer\s+[a-zA-Z0-9\-_]{20,}',
-        r'key["\s:=]+[a-zA-Z0-9\-_]{32,}',
+        # Gemini / Google AI Studio keys
+        r'AIza[0-9A-Za-z_-]{35,42}',
+        r'(?i)GOOGLE_?API_?KEY["\'\s:=]+[a-zA-Z0-9_-]{35,42}',
+        # Modern GitHub tokens (fine-grained PATs, classic tokens)
+        r'github_pat_[a-zA-Z0-9_]{22,82}',
+        r'ghp_[a-zA-Z0-9]{36,48}',
+        r'ghs_[a-zA-Z0-9]{36,48}',
+        r'gho_[a-zA-Z0-9]{36,48}',
+        r'ghu_[a-zA-Z0-9]{36,48}',
+        r'ghr_[a-zA-Z0-9]{36,48}',
+        # JWT tokens (eyJ...eyJ...signature)
+        r'eyJ[a-zA-Z0-9_-]*\.eyJ[a-zA-Z0-9_-]*\.[a-zA-Z0-9_-]*',
+        # MongoDB connection strings (mongodb://user:pass@host)
+        r'mongodb(\+srv)?://[^\s"\']+:[^\s@/"\']+@[^\s"\']+',
+        # Bearer tokens
+        r'Bearer\s+[a-zA-Z0-9\-_\.]{20,80}',
+        # Generic API key patterns
+        r'(?i)"api_key"\s*:\s*"[^"]{20,}"',
+        r'(?i)api[_-]?key["\s:=]+[a-zA-Z0-9_-]{32,}',
+        # Private keys (PEM format)
+        r'-----BEGIN [A-Z ]+PRIVATE KEY-----',
+        r'-----BEGIN OPENSSH PRIVATE KEY-----',
+        # OpenAI/Azure endpoint keys (azure-specific)
+        r'[a-f0-9]{32}\.azurewebsites\.net',
+        r'[a-f0-9]{32}\.cognitiveservices\.azure\.com',
     ]
     for p in patterns:
         text = re.sub(p, '[REDACTED]', text, flags=re.IGNORECASE)

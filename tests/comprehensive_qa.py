@@ -278,7 +278,7 @@ if FAIL > 0:
 
 # Save results
 out_path = ROOT / "tests/qa_results.json"
-with open(out_path, "w") as f:
+with open(out_path, "w", encoding="utf-8") as f:
     json.dump({
         "timestamp": datetime.now(timezone.utc).isoformat(),
         "summary": {"pass": PASS, "fail": FAIL, "warn": WARN},

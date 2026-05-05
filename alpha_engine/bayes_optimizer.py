@@ -44,7 +44,7 @@ def load_closed_picks(strategy: Optional[str] = None, symbol: Optional[str] = No
     if not CLOSED_PICKS_PATH.exists():
         return []
     
-    with open(CLOSED_PICKS_PATH, 'r') as f:
+    with open(CLOSED_PICKS_PATH, 'r', encoding='utf-8') as f:
         data = json.load(f)
     
     picks = data.get("picks", [])
@@ -256,7 +256,7 @@ def save_optimal_levels(levels: Dict[str, Any], path: Optional[Path] = None):
     
     # Load existing
     if path.exists():
-        with open(path, 'r') as f:
+        with open(path, 'r', encoding='utf-8') as f:
             existing = json.load(f)
     else:
         existing = {"optimized": []}
@@ -269,7 +269,7 @@ def save_optimal_levels(levels: Dict[str, Any], path: Optional[Path] = None):
     ]
     existing["optimized"].append(levels)
     
-    with open(path, 'w') as f:
+    with open(path, 'w', encoding='utf-8') as f:
         json.dump(existing, f, indent=2, default=str)
     
     print(f"Saved to {path}")
