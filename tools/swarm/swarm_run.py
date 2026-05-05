@@ -58,8 +58,8 @@ ALL_ENGINES = (
     "claude", "gemini", "opencode", "kilo", "copilot", "agent", "kimi",
     "openclaude", "codex",
     "freebuff",
-    "deepseek", "cerebras", "xai", "inception", "ollama_cloud", "openrouter",
-    "nous",
+    "deepseek", "cerebras", "xai", "inception", "ollama_cloud", "ollama_local", "openrouter",
+    "nous", "groq", "huggingface", "gemini_api", "github_models", "pollinations",
 )
 
 # Named engine bundles. Selectable via --preset / YAML `preset:` and listed by
@@ -69,8 +69,10 @@ ENGINE_PRESETS: dict[str, list[str]] = {
     "consensus-3":  ["deepseek", "xai", "kilo"],
     "fast-cheap":   ["cerebras", "deepseek"],
     "deep-strict":  ["claude", "kilo", "deepseek"],
-    "all-paid-api": ["deepseek", "xai", "cerebras", "inception", "ollama_cloud"],
+    "all-paid-api": ["deepseek", "xai", "cerebras", "inception", "ollama_cloud", "groq", "huggingface"],
+    "all-keyless-local": ["ollama_local"],
     "all-cli":      ["claude", "gemini", "kilo", "opencode", "copilot"],
+    "all-free-api": ["groq", "gemini_api", "github_models", "pollinations", "ollama_local"],
 }
 
 # Approximate USD cost per 1K tokens by engine. Used for the pre-dispatch cost
@@ -85,6 +87,7 @@ COST_PER_1K_TOKENS: dict[str, dict[str, float]] = {
     "cerebras":     {"in": 0.0001,  "out": 0.0001},    # near-free tier
     "inception":    {"in": 0.001,   "out": 0.002},     # estimate
     "ollama_cloud": {"in": 0.0,     "out": 0.0},       # subscription
+    "ollama_local": {"in": 0.0,     "out": 0.0},       # local daemon, no API key
     # OpenRouter — rates below are for the default model (openai/gpt-4o-mini:
     # $0.15/M in, $0.60/M out). If user overrides via OPENROUTER_MODEL or
     # --model, the cost estimate becomes APPROXIMATE — a Claude Opus call via
@@ -92,6 +95,11 @@ COST_PER_1K_TOKENS: dict[str, dict[str, float]] = {
     # cost-estimation caveat. Override the table per-run via a wrapper if you
     # need precise cost gating with a non-default model.
     "openrouter":   {"in": 0.00015, "out": 0.0006},    # gpt-4o-mini default
+    "groq":         {"in": 0.00059, "out": 0.00079},   # llama-3.3-70b
+    "huggingface":  {"in": 0.0002,  "out": 0.0002},    # router estimate
+    "gemini_api":   {"in": 0.0,     "out": 0.0},       # Google AI Studio free tier
+    "github_models":{"in": 0.0,     "out": 0.0},       # free for GitHub users
+    "pollinations": {"in": 0.0,     "out": 0.0},       # genuinely free, no key
     "claude":       {"in": 0.003,   "out": 0.015},     # Sonnet
     "gemini":       {"in": 0.0,     "out": 0.0},       # OAuth-bundled
     "kilo":         {"in": 0.0,     "out": 0.0},
@@ -508,6 +516,38 @@ def main() -> int:
     if bad:
         print(f"unknown engines: {bad}; supported: {ALL_ENGINES}", file=sys.stderr)
         return 3
+
+    # ---- pre-flight API key check (skip engines guaranteed to fail) ---------
+    # API engines need at least one key env var set. If none are present,
+    # skip the engine with a clear warning instead of burning time on a
+    # subprocess that will fail with "no key in env". Evidence:
+    # swarm_runs/_calls.jsonl 2026-05-05 shows deepseek/cerebras/xai/nous
+    # all failing with missing keys, wasting 2-10s per retry attempt.
+    try:
+        from tools.swarm.config_loader import ENGINE_KEY_ENVS  # type: ignore
+    except ImportError:
+        sys.path.insert(0, str(REPO))
+        from tools.swarm.config_loader import ENGINE_KEY_ENVS  # type: ignore
+
+    api_engines = {"deepseek", "cerebras", "xai", "inception", "ollama_cloud", "openrouter", "nous", "groq", "huggingface", "gemini_api", "github_models"}
+    skipped = []
+    kept_meta = []
+    for em in engines_meta:
+        eng = em["name"]
+        if eng in api_engines:
+            envs = ENGINE_KEY_ENVS.get(eng, ())
+            if envs and not any(os.environ.get(k) for k in envs):
+                skipped.append(eng)
+                print(f"[swarm-run] SKIP {eng}: no API key in env (checked {envs})", file=sys.stderr)
+                continue
+        kept_meta.append(em)
+    engines_meta = kept_meta
+    engines = [e["name"] for e in engines_meta]
+    if skipped:
+        print(f"[swarm-run] skipped {len(skipped)} engine(s) due to missing keys: {skipped}")
+    if not engines:
+        print("[swarm-run] all engines skipped; nothing to run.", file=sys.stderr)
+        return 5
 
     # Merge per-engine from_session from YAML into the CLI map. CLI wins on
     # conflict so users can override a config file from the command line.

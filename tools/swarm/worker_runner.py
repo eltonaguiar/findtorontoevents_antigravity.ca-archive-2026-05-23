@@ -5,8 +5,8 @@ Routes one prompt to a CLI/API engine, captures response, and writes
 result + raw sidecar. Logging/timing via swarm_log.CallTimer.
 
 Supported engines:
-  CLI:  claude, gemini, opencode, kilo, copilot, agent (Cursor), kimi (Moonshot), openclaude, codex (OpenAI)
-  API:  deepseek, cerebras, xai, inception, ollama_cloud, openrouter (driven via tools/swarm/api_consult.py)
+    CLI:  claude, gemini, opencode, kilo, copilot, agent (Cursor), kimi (Moonshot), openclaude, codex (OpenAI)
+    API:  deepseek, cerebras, xai, inception, ollama_cloud, ollama_local, openrouter (driven via tools/swarm/api_consult.py)
 
 Usage:
     python tools/swarm/worker_runner.py --engine claude --pr 123 \\
@@ -51,7 +51,7 @@ API_CONSULT = REPO / "tools" / "swarm" / "api_consult.py"
 
 CLI_ENGINES = {"claude", "gemini", "opencode", "kilo", "copilot", "agent", "kimi", "openclaude", "codex"}
 PTY_ENGINES = {"freebuff"}
-API_ENGINES = {"deepseek", "cerebras", "xai", "inception", "ollama_cloud", "openrouter", "nous"}
+API_ENGINES = {"deepseek", "cerebras", "xai", "inception", "ollama_cloud", "ollama_local", "openrouter", "nous", "groq", "huggingface", "gemini_api", "github_models", "pollinations"}
 
 # Cursor `agent` CLI ships outside %APPDATA%/npm — its installer drops a
 # .cmd shim under %LOCALAPPDATA%/cursor-agent/. _resolve_cli() only probes
@@ -463,6 +463,9 @@ def call_gemini(prompt: str, args: argparse.Namespace) -> tuple[str, str, dict]:
     if args.model:
         cmd += ["-m", args.model]
     rc, out, err = _run(cmd, timeout=900)
+    if rc == 0 and not out.strip():
+        time.sleep(1)
+        rc, out, err = _run(cmd, timeout=900)
     if rc != 0:
         sys.stderr.write(f"[gemini rc={rc}] {err[-500:]}\n")
     return out, "", _cli_meta(rc)
@@ -478,13 +481,13 @@ def call_opencode_or_kilo(engine: str, prompt: str, args: argparse.Namespace) ->
     if args.model:
         cmd += ["--model", args.model]
     rc, out, err = _run(cmd, stdin_data=prompt, timeout=900)
+    if rc == 0 and not out.strip():
+        time.sleep(1)
+        rc, out, err = _run(cmd, stdin_data=prompt, timeout=900)
     if rc != 0:
         sys.stderr.write(f"[{engine} rc={rc}] {err[-500:]}\n")
     meta = _cli_meta(rc)
-    # If subprocess returned 0 but produced no output (the kilo silent-failure
-    # symptom from self-review run), record it as "closed-by-peer" so the
-    # audit trail distinguishes it from genuine `ok` rc=0 calls.
-    if rc == 0 and not out:
+    if rc == 0 and not out.strip():
         meta["transport_status"] = "closed-by-peer"
     return out, "", meta
 
@@ -503,6 +506,9 @@ def call_copilot(prompt: str, args: argparse.Namespace) -> tuple[str, str, dict]
     base = _resolve_copilot_cli()
     cmd = base + ["-p", prompt]
     rc, out, err = _run(cmd, timeout=900)
+    if rc == 0 and not out.strip():
+        time.sleep(1)
+        rc, out, err = _run(cmd, timeout=900)
     if rc != 0:
         sys.stderr.write(f"[copilot rc={rc}] {err[-500:]}\n")
     return out, "", _cli_meta(rc)

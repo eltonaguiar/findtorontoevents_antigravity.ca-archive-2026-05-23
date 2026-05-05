@@ -1,0 +1,400 @@
+#!/usr/bin/env python3
+"""
+Ruflo Swarm Wizard — Interactive Tier & Model Selection Guide
+
+Helps the user choose the right model tier for their ruflo swarm.
+Shows pros/cons of each tier, available paid keys, and generates
+the correct orchestrator command.
+
+Usage:
+    python3 .ruflo/wizard.py              # Interactive mode
+    python3 .ruflo/wizard.py --quick       # Non-interactive: show status and suggest best tier
+    python3 .ruflo/wizard.py --tier paid   # Show paid tier config only
+"""
+
+import os
+import sys
+import json
+from pathlib import Path
+
+REPO_ROOT = str(Path(__file__).resolve().parent.parent)
+API_CONSULT = f"{REPO_ROOT}/tools/swarm/api_consult.py"
+
+# Paid model mapping (mirrors orchestrator.py PAID_MODELS)
+PAID_MODELS = {
+    "cerebras": {
+        "model": "gpt-oss-120b",
+        "key_envs": ("CEREBRAS_API", "CEREBRAS_API_KEY", "CERBRAS_FREE_ITHINK"),
+        "description": "Fast LLM inference — Cerebras hardware. Good for research/coding tasks.",
+        "cost": "Subscription tier — included with Cerebras account",
+        "speed": "⚡ Very fast (hardware-accelerated)",
+    },
+    "deepseek": {
+        "model": "deepseek-chat",
+        "key_envs": ("DEEPSEEK_API", "DEEPSEEK_API_KEY"),
+        "description": "Strong coding model — DeepSeek V3. Excellent for quantitative analysis.",
+        "cost": "~$0.27/M input, ~$1.10/M output",
+        "speed": "🚀 Fast",
+    },
+    "xai": {
+        "model": "grok-3-latest",
+        "key_envs": ("X_AI_KEY", "XAI_API_KEY", "X_AI", "GROK_SUPER"),
+        "description": "Grok-3 — strong reasoning. Good for architecture/strategy tasks.",
+        "cost": "XAI subscription credits",
+        "speed": "⚡ Fast",
+    },
+    "inception": {
+        "model": "mercury-2",
+        "key_envs": ("INCEPTION_AI_KEY", "INCEPTION_API_KEY"),
+        "description": "Mercury-2 — fast text model. Good for review/lightweight tasks.",
+        "cost": "Inception Labs pricing",
+        "speed": "💨 Very fast (diffusion-based)",
+    },
+    "openrouter": {
+        "model": "openai/gpt-4o-mini",
+        "key_envs": ("OPENROUTER",),
+        "description": "OpenRouter gateway — 200+ models. Flexible fallback provider.",
+        "cost": "Varies by model (gpt-4o-mini: $0.15/M in, $0.60/M out)",
+        "speed": "🚀 Fast",
+    },
+    "ollama_cloud": {
+        "model": "gpt-oss:120b-cloud",
+        "key_envs": ("OLLAMA_CLOUD_KEY",),
+        "description": "Local Ollama CLI with cloud models. SSH-key authenticated.",
+        "cost": "Ollama cloud subscription",
+        "speed": "🐢 Slower (local CLI pipe)",
+    },
+}
+
+FREE_MODELS = {
+    "coordinator": "tencent/hy3-preview:free",
+    "researcher": "google/gemini-pro-1.5-preview:free",
+    "coder": "deepseek/deepseek-chat:free",
+    "reviewer": "mistralai/mistral-7b-instruct:free",
+    "fallback": "tencent/hy3-preview:free",
+}
+
+AGENT_ASSIGNMENTS = {
+    "audit_researcher": "researcher",
+    "audit_quant": "coder",
+    "github_hygiene": "reviewer",
+    "bug_hunter": "coordinator",
+    "strategist": "architect",
+}
+
+
+def check_keys():
+    """Check which paid providers have keys available."""
+    available = {}
+    for name, cfg in PAID_MODELS.items():
+        keys_found = [e for e in cfg["key_envs"] if os.environ.get(e)]
+        if keys_found:
+            available[name] = {
+                **cfg,
+                "key_found": keys_found[0],
+            }
+    return available
+
+
+def print_header(title):
+    print(f"\n{'=' * 65}")
+    print(f"  {title}")
+    print(f"{'=' * 65}")
+
+
+def print_free_tier():
+    print_header("🆓 FREE TIER")
+    print()
+    print("  Models: OpenRouter free-tier via Hermes Agent")
+    print("  Cost:   $0.00 — completely free")
+    print("  Speed:  🐢 Slow (free models are rate-limited, shared capacity)")
+    print("  Quality: ⭐⭐ (base models, no advanced reasoning)")
+    print()
+    print("  Agent → Model mapping:")
+    for agent, role in AGENT_ASSIGNMENTS.items():
+        model = FREE_MODELS.get(role, FREE_MODELS["fallback"])
+        print(f"    {agent:25s} → {model}")
+    print()
+    print("  ✅ Pros:")
+    print("    • Zero cost — run as many swarms as you want")
+    print("    • No API keys needed — works out of the box")
+    print("    • Good for: background monitoring, non-urgent analysis")
+    print()
+    print("  ❌ Cons:")
+    print("    • Rate-limited — may hit 429 errors under heavy use")
+    print("    • Slower responses (free tier = shared capacity)")
+    print("    • Lower quality output (base models, limited context)")
+    print("    • Failover chain may exhaust all 3 attempts on busy days")
+    print()
+    print("  Command:")
+    print("    python3 .ruflo/orchestrator.py --swarm audit --tier free")
+    print("    /swarm-ruflo audit")
+
+
+def print_paid_tier(available_keys):
+    print_header("💰 PAID TIER")
+    print()
+    print("  Models: Direct API calls via tools/swarm/api_consult.py")
+    print("  Cost:   Varies by provider (see breakdown below)")
+    print("  Speed:  ⚡ Fast (dedicated capacity, no rate limits)")
+    print("  Quality: ⭐⭐⭐⭐ (frontier models with advanced reasoning)")
+    print()
+    print("  Agent → Provider mapping:")
+    for agent, role in AGENT_ASSIGNMENTS.items():
+        provider = get_paid_provider_for_role(role)
+        status = "✅" if provider in available_keys else "❌"
+        model = PAID_MODELS[provider]["model"] if provider in PAID_MODELS else "N/A"
+        print(f"    {status} {agent:25s} → {provider:15s} ({model})")
+    print()
+    print("  ✅ Pros:")
+    print("    • Faster — dedicated API capacity, no cold starts")
+    print("    • Higher quality — frontier models (Grok-3, DeepSeek V3, etc.)")
+    print("    • Reliable — no rate limiting on paid tiers")
+    print("    • Provider diversity — different strengths per task type")
+    print()
+    print("  ❌ Cons:")
+    print("    • Costs money — per-token pricing on most providers")
+    print("    • Requires API keys — setup needed per provider")
+    print("    • Key management — keys must be in environment variables")
+    print("    • Ollama Cloud uses local CLI pipe (slower, terminal artifacts)")
+    print()
+    if available_keys:
+        print(f"  🔑 Available providers ({len(available_keys)}):")
+        for name, cfg in available_keys.items():
+            print(f"    ✅ {name:15s}  model={cfg['model']:25s}  key={cfg['key_found']}")
+            print(f"       {cfg['description']}")
+            print(f"       Cost: {cfg['cost']} | Speed: {cfg['speed']}")
+    else:
+        print("  ⚠️  No paid API keys found!")
+        print("  Set any of these environment variables:")
+        for name, cfg in PAID_MODELS.items():
+            print(f"    {name:15s} → {', '.join(cfg['key_envs'])}")
+    print()
+    print("  Command:")
+    print("    python3 .ruflo/orchestrator.py --swarm audit --tier paid")
+    print("    /swarm-ruflo audit --tier paid")
+
+
+def print_hybrid_tier(available_keys):
+    print_header("🔄 HYBRID TIER (Recommended)")
+    print()
+    print("  Strategy: Try paid first, fall back to free on failure")
+    print("  Cost:   Pay only when paid models succeed")
+    print("  Speed:  ⚡ Fast when paid works, 🐢 slower on fallback")
+    print("  Quality: ⭐⭐⭐⭐ (paid quality when available, free baseline otherwise)")
+    print()
+    print("  How it works:")
+    print("    1. Try paid provider for each agent")
+    print("    2. If paid succeeds → use that output (better quality)")
+    print("    3. If paid fails (no key, rate limit, timeout) → fall back to free")
+    print("    4. Each agent decides independently (some paid, some free)")
+    print()
+    print("  ✅ Pros:")
+    print("    • Best of both worlds — paid quality when possible, free as safety net")
+    print("    • Graceful degradation — swarm always completes even if paid is down")
+    print("    • Cost-efficient — only pay for providers that have keys")
+    print()
+    print("  ❌ Cons:")
+    print("    • Slightly slower on fallback (must wait for paid timeout first)")
+    print("    • Mixed quality — some agents may run free, others paid")
+    print("    • Harder to predict cost (depends on which providers succeed)")
+    print()
+    print("  Command:")
+    print("    python3 .ruflo/orchestrator.py --swarm audit --tier hybrid")
+    print("    /swarm-ruflo audit --tier hybrid")
+
+
+def get_paid_provider_for_role(role):
+    """Map agent role to paid provider."""
+    role_map = {
+        "researcher": "cerebras",
+        "coder": "deepseek",
+        "reviewer": "inception",
+        "architect": "xai",
+        "security-architect": "xai",
+        "coordinator": "xai",
+        "lightweight": "cerebras",
+        "fallback": "openrouter",
+    }
+    return role_map.get(role, "openrouter")
+
+
+def generate_wsl_command(swarm, tier):
+    """Generate the WSL bridge command for Codebuff."""
+    return (
+        f"wsl bash -c \"cd /mnt/c/findtorontoevents_antigravity.ca && "
+        f"python3 .ruflo/orchestrator.py --swarm {swarm} --tier {tier}\""
+    )
+
+
+def interactive_mode():
+    """Interactive wizard flow."""
+    available_keys = check_keys()
+
+    print()
+    print("╔══════════════════════════════════════════════════════════════╗")
+    print("║        🦊 RUFLO SWARM WIZARD — Tier Selection Guide          ║")
+    print("╚══════════════════════════════════════════════════════════════╝")
+
+    # Show key status first
+    if available_keys:
+        print(f"\n  🔑 {len(available_keys)} paid provider(s) detected: {', '.join(available_keys.keys())}")
+    else:
+        print("\n  ⚠️  No paid API keys detected. Only FREE tier is available.")
+        print("  Set env vars to unlock PAID/HYBRID tiers (see below).")
+
+    print("\n  Available tiers:")
+    print("    1. FREE    — OpenRouter free models, zero cost")
+    if available_keys:
+        print("    2. PAID    — Direct API calls, faster/better, costs credits")
+        print("    3. HYBRID  — Paid first, free fallback (recommended)")
+
+    print("\n  Swarm types:")
+    print("    • audit     — Strategy performance analysis (2 agents)")
+    print("    • github    — Repo hygiene: PRs, Actions, commits")
+    print("    • strategy  — New trading strategy proposals")
+    print("    • bugs      — Bug & security vulnerability hunt")
+    print("    • all       — Run all 4 swarms")
+
+    # Ask for tier
+    if available_keys:
+        tier_options = ["free", "paid", "hybrid"]
+        print("\n  Which tier?")
+        print("    free   — $0, slower, good enough for background tasks")
+        print("    paid   — costs credits, faster, better quality")
+        print("    hybrid — best of both (recommended)")
+        tier = input("\n  Tier [free/paid/hybrid] (default: hybrid): ").strip().lower()
+        if tier not in tier_options:
+            tier = "hybrid"
+    else:
+        tier = "free"
+        print("\n  Tier: free (only option without paid keys)")
+
+    # Ask for swarm type
+    swarm_options = ["audit", "github", "strategy", "bugs", "all"]
+    swarm = input("\n  Swarm type [audit/github/strategy/bugs/all] (default: audit): ").strip().lower()
+    if swarm not in swarm_options:
+        swarm = "audit"
+
+    # Show detailed tier info
+    if tier == "free":
+        print_free_tier()
+    elif tier == "paid":
+        print_paid_tier(available_keys)
+    elif tier == "hybrid":
+        print_hybrid_tier(available_keys)
+
+    # Generate command
+    print_header("🚀 YOUR COMMAND")
+    print()
+    if swarm == "all":
+        if tier == "free":
+            print("  /swarm-ruflo continuous --tier free")
+        else:
+            print(f"  /swarm-ruflo continuous --tier {tier}")
+        print()
+        print("  Or from terminal:")
+        cmd = f"python3 .ruflo/orchestrator.py --continuous --tier {tier}"
+        print(f"    {cmd}")
+        print()
+        print("  From Codebuff (Windows → WSL):")
+        wsl_cmd = (
+            f"wsl bash -c \"cd /mnt/c/findtorontoevents_antigravity.ca && "
+            f"python3 .ruflo/orchestrator.py --continuous --tier {tier}\""
+        )
+        print(f"    {wsl_cmd}")
+    else:
+        slash = f"/swarm-ruflo {swarm}"
+        if tier != "free":
+            slash += f" --tier {tier}"
+        print(f"  {slash}")
+        print()
+        print("  Or from terminal:")
+        cmd = f"python3 .ruflo/orchestrator.py --swarm {swarm} --tier {tier}"
+        print(f"    {cmd}")
+        print()
+        print("  From Codebuff (Windows → WSL):")
+        wsl_cmd = generate_wsl_command(swarm, tier)
+        print(f"    {wsl_cmd}")
+
+    print()
+    print("  Insights will be saved to: swarm_runs/ruflo-insights/")
+    print("  Compiled summary:          swarm_runs/ruflo-insights/COMPILED_latest.json")
+    print()
+
+
+def quick_mode():
+    """Non-interactive: show status and suggest best tier."""
+    available_keys = check_keys()
+
+    print_header("RUFLO SWARM — QUICK STATUS")
+    print()
+
+    # Agent table
+    print("  Agents (5):")
+    for agent, role in AGENT_ASSIGNMENTS.items():
+        free_model = FREE_MODELS.get(role, FREE_MODELS["fallback"])
+        provider = get_paid_provider_for_role(role)
+        paid_ok = "✅" if provider in available_keys else "❌"
+        print(f"    {agent:25s}  free={free_model:40s}  paid={paid_ok} {provider}")
+
+    # Paid keys
+    print(f"\n  Paid keys: {len(available_keys)} available")
+    if available_keys:
+        for name, cfg in available_keys.items():
+            print(f"    ✅ {name:15s}  model={cfg['model']:25s}  key={cfg['key_found']}")
+    else:
+        print("    ❌ None — only FREE tier available")
+
+    # Recommendation
+    print()
+    if len(available_keys) >= 3:
+        print("  💡 RECOMMENDED: hybrid")
+        print("     Multiple paid keys available. Hybrid gives you paid quality")
+        print("     with free fallback for resilience.")
+        print(f"     /swarm-ruflo audit --tier hybrid")
+    elif len(available_keys) >= 1:
+        print("  💡 RECOMMENDED: hybrid")
+        print("     At least one paid key available. Hybrid will use it where possible")
+        print("     and fall back to free for other roles.")
+        print(f"     /swarm-ruflo audit --tier hybrid")
+    else:
+        print("  💡 RECOMMENDED: free")
+        print("     No paid keys detected. Free tier works out of the box.")
+        print("     Set env vars to unlock paid/hybrid tiers.")
+        print(f"     /swarm-ruflo audit")
+
+    print()
+    print("  Run the wizard for interactive selection:")
+    print("    python3 .ruflo/wizard.py")
+    print("    /swarm-ruflo wizard")
+    print()
+
+
+def show_tier_config(tier):
+    """Show detailed config for a specific tier."""
+    available_keys = check_keys()
+
+    if tier == "free":
+        print_free_tier()
+    elif tier == "paid":
+        print_paid_tier(available_keys)
+    elif tier == "hybrid":
+        print_hybrid_tier(available_keys)
+    else:
+        print(f"Unknown tier: {tier}. Use: free, paid, hybrid")
+
+
+if __name__ == "__main__":
+    import argparse
+    parser = argparse.ArgumentParser(description="Ruflo Swarm Wizard")
+    parser.add_argument("--quick", action="store_true", help="Quick status + recommendation")
+    parser.add_argument("--tier", choices=["free", "paid", "hybrid"], help="Show specific tier config")
+    args = parser.parse_args()
+
+    if args.quick:
+        quick_mode()
+    elif args.tier:
+        show_tier_config(args.tier)
+    else:
+        interactive_mode()
