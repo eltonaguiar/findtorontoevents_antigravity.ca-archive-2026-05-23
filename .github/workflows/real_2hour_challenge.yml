@@ -42,6 +42,8 @@ jobs:
         python real_2hour_challenge.py
         
     - name: Save Results
+      env:
+        TOKEN_FOR_PUSH: ${{ secrets.GH_PAT || github.token }}
       run: |
         git config --local user.email "challenge@trading.ai"
         git config --local user.name " Real Challenge Bot"
