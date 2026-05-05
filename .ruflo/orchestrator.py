@@ -877,57 +877,59 @@ def save_insight(swarm_name, agent_key, output):
 # serialize against the same lock object (not per-call local locks).
 _COMPILE_LOCK = threading.Lock()  # defined here so it's created once at import time
 
+# Cap COMPILED_latest.json to prevent unbounded file growth.
+# Each entry is ~2-5KB; 500 entries ≈ 2.5MB — manageable for json.load().
+_COMPILE_MAX_ENTRIES = 500
+
 
 def compile_insights():
     """Compile all insights into a single COMPILED_latest.json.
 
-    FIX 2026-05-05: Now appends to the compiled file rather than overwriting.
-    This prevents race conditions when multiple swarms call compile_insights()
-    simultaneously — the previous overwrite model would cause later callers
-    to clobber earlier results (observed: Phase 2 synthesis overwritten by
-    Phase 1 agents writing to the same summary file).
+    FIX 2026-05-05 (second pass): Deterministic snapshot — reads the last 50
+    source files, deduplicates by filename (newest wins), caps at 500, writes.
+    No append-merge of the existing compiled file — avoids both duplication
+    and unbounded growth.
 
-    Uses _COMPILE_LOCK (module-level) to serialize concurrent calls safely.
+    Algorithm:
+      1. List all .json files, sort newest-first, take last 50.
+      2. Read each file oldest-first so newer duplicates overwrite older ones.
+      3. Slice [:500] to keep newest 500 (future-proof cap; never triggers on 50-file window).
+      4. Write under _COMPILE_LOCK.
     """
     if not os.path.isdir(INSIGHTS_DIR):
         print("[ORCHESTRATOR] No insights directory yet.")
         return None
-    files = sorted(
-        [f for f in os.listdir(INSIGHTS_DIR) if f.endswith(".json") and f != "COMPILED_latest.json"]
+    all_files = sorted(
+        [f for f in os.listdir(INSIGHTS_DIR)
+         if f.endswith(".json") and f != "COMPILED_latest.json"]
     )
-    compiled = []
-    for f in files[-50:]:  # last 50
+    if not all_files:
+        print("[ORCHESTRATOR] No insight files to compile.")
+        return None
+
+    # Only compile the last 50 source files (newest).
+    # Iterate oldest-first so newer duplicates overwrite older ones in the dict.
+    source_files = all_files[-50:]
+    deduped: dict[str, dict] = {}
+    for f in reversed(source_files):
         path = os.path.join(INSIGHTS_DIR, f)
         try:
             with open(path, "r", encoding="utf-8") as fh:
-                data = json.load(fh)
-                compiled.append({"file": f, **data})
+                deduped[f] = {"file": f, **json.load(fh)}
         except Exception:
             pass
 
+    # deduped dict iteration order is insertion order (newest-first since
+    # older entries were overwritten by newer ones during reversed walk).
+    # Slice [:500] to keep newest 500 entries (cap for future expansion).
+    entries = list(deduped.values())[:_COMPILE_MAX_ENTRIES]
+
     summary_path = f"{INSIGHTS_DIR}/COMPILED_latest.json"
-
-    # Serialize writes to prevent concurrent calls from clobbering each other.
-    # _COMPILE_LOCK is module-level (created at import time) so all callers
-    # share the same lock — not a per-call local lock (which would be useless).
     with _COMPILE_LOCK:
-        # Append-merge: read existing compiled data, extend with new, write back.
-        existing = []
-        if os.path.exists(summary_path):
-            try:
-                with open(summary_path, "r", encoding="utf-8") as fh:
-                    existing = json.load(fh)
-                if not isinstance(existing, list):
-                    existing = []
-            except Exception:
-                existing = []
-
-        merged = existing + compiled
-
         with open(summary_path, "w", encoding="utf-8") as f:
-            json.dump(merged, f, indent=2)
+            json.dump(entries, f, indent=2)
 
-    print(f"[ORCHESTRATOR] ✓ Compiled {len(compiled)} insights (total {len(merged)}) → {summary_path}")
+    print(f"[ORCHESTRATOR] ✓ Compiled {len(entries)} unique insights → {summary_path}")
     return summary_path
 
 

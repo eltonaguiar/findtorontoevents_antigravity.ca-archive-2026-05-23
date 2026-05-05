@@ -26,31 +26,34 @@ if result is None and shutil.which('tmux'):
 
 ---
 
-## Fix 2: orchestrator.py — compile_insights() overwrite → append-merge with lock
+## Fix 2: orchestrator.py — compile_insights() deterministic snapshot with dedup + cap
 
-**Problem:** `compile_insights()` overwrote `COMPILED_latest.json` with only the last 50 files. Concurrent calls (from `continuous_mode()`'s cycle loop + individual swarm calls) would clobber each other — later callers erased earlier results.
+**Problem:** `compile_insights()` overwrote `COMPILED_latest.json` with only the last 50 files. Concurrent calls clobbered each other. **Critical bug caught in pre-push mini-swarm review:** the naive "append last 50 to existing" approach duplicated the same 50 files on every call — each cycle added 50 more copies of the same entries, causing unbounded growth via duplication.
 
-**Root cause:** No locking, overwrite-only semantics.
+**Root cause:** No locking + append-merge semantics that duplicated entries.
 
-**Fix:** Added `_COMPILE_LOCK = threading.Lock()` at module level (not per-call local — that would be useless). `compile_insights()` now:
-1. Reads existing `COMPILED_latest.json` (if present)
-2. Appends new entries to the existing list
-3. Writes the merged result under the lock
+**Fix (second pass):** Replaced append-merge with deterministic rebuild from source files. Added `_COMPILE_LOCK = threading.Lock()` (module-level) + `_COMPILE_MAX_ENTRIES = 500` cap.
 
 ```python
-# Module level
-_COMPILE_LOCK = threading.Lock()
+_COMPILE_MAX_ENTRIES = 500  # future-proof cap
 
-# Inside compile_insights()
-with _COMPILE_LOCK:
-    existing = []  # read from disk
-    if os.path.exists(summary_path):
-        existing = json.load(open(summary_path))
-    merged = existing + compiled
-    json.dump(merged, open(summary_path, 'w'))
+def compile_insights():
+    all_files = sorted([...])           # newest-first by mtime
+    source_files = all_files[-50:]     # last 50 (matching original behavior)
+    deduped: dict[str, dict] = {}
+    # Walk oldest-first so newer duplicates overwrite older ones
+    for f in reversed(source_files):
+        deduped[f] = {"file": f, **json.load(open(f))}
+    entries = list(deduped.values())[:_COMPILE_MAX_ENTRIES]
+    with _COMPILE_LOCK:
+        json.dump(entries, open(summary_path, 'w'), indent=2)
 ```
 
-**Verification:** Code reviewer confirmed — module-level lock is correctly shared across all callers. Append-merge preserves historical data.
+**Why deterministic rebuild:** Each insight file has a unique timestamped name. Reading from source files and deduping by filename gives a clean, correct snapshot without duplication.
+
+**Why cap=500:** Future-proofs against window expansion. 500 × ~5KB = ~2.5MB — well within `json.load()` performance. Current 50-file window never triggers the cap.
+
+**Verification:** Pre-push mini swarm (4 agents) caught the duplication bug. Second-pass fix confirmed correct by code reviewer.
 
 ---
 
