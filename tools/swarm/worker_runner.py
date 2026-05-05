@@ -456,6 +456,8 @@ _GEMINI_JSON_PREFIX = (
 def call_gemini(prompt: str, args: argparse.Namespace) -> tuple[str, str, dict]:
     """Drive Gemini CLI. Wrap prompt in JSON-only framing because Gemini
     ignores in-prompt JSON contracts when --output-format is unset.
+
+    2026-05-05 fix: retry once on rc=0 empty output (empty-envelope bug).
     """
     base = _resolve_cli("gemini")
     wrapped = _GEMINI_JSON_PREFIX + prompt if args.json_strict else prompt
@@ -463,6 +465,9 @@ def call_gemini(prompt: str, args: argparse.Namespace) -> tuple[str, str, dict]:
     if args.model:
         cmd += ["-m", args.model]
     rc, out, err = _run(cmd, timeout=900)
+    if rc == 0 and not out.strip():
+        time.sleep(1)
+        rc, out, err = _run(cmd, timeout=900)
     if rc != 0:
         sys.stderr.write(f"[gemini rc={rc}] {err[-500:]}\n")
     return out, "", _cli_meta(rc)
@@ -471,20 +476,25 @@ def call_gemini(prompt: str, args: argparse.Namespace) -> tuple[str, str, dict]:
 def call_opencode_or_kilo(engine: str, prompt: str, args: argparse.Namespace) -> tuple[str, str, dict]:
     """Pipe prompt via stdin if possible; positional fallback. Windows arg
     quoting drops content past first newline on long prompts, so we feed
-    via stdin and pass an empty-string trigger arg."""
+    via stdin and pass an empty-string trigger arg.
+
+    2026-05-05 fix: retry once on rc=0 empty output (empty-envelope bug).
+    Evidence: swarm_runs/_calls.jsonl shows kilo/opencode returning rc=0
+    with 0 bytes on 2026-05-04 (run_20260505T005402Z). A single retry
+    often recovers from transient CLI init races."""
     base = _resolve_cli(engine)
-    # Use stdin path to dodge Windows arg-length / quoting issues.
     cmd = base + ["run"]
     if args.model:
         cmd += ["--model", args.model]
     rc, out, err = _run(cmd, stdin_data=prompt, timeout=900)
+    # Retry once on empty-envelope (rc=0, no output) — transient CLI race.
+    if rc == 0 and not out.strip():
+        time.sleep(1)
+        rc, out, err = _run(cmd, stdin_data=prompt, timeout=900)
     if rc != 0:
         sys.stderr.write(f"[{engine} rc={rc}] {err[-500:]}\n")
     meta = _cli_meta(rc)
-    # If subprocess returned 0 but produced no output (the kilo silent-failure
-    # symptom from self-review run), record it as "closed-by-peer" so the
-    # audit trail distinguishes it from genuine `ok` rc=0 calls.
-    if rc == 0 and not out:
+    if rc == 0 and not out.strip():
         meta["transport_status"] = "closed-by-peer"
     return out, "", meta
 
@@ -503,6 +513,9 @@ def call_copilot(prompt: str, args: argparse.Namespace) -> tuple[str, str, dict]
     base = _resolve_copilot_cli()
     cmd = base + ["-p", prompt]
     rc, out, err = _run(cmd, timeout=900)
+    if rc == 0 and not out.strip():
+        time.sleep(1)
+        rc, out, err = _run(cmd, timeout=900)
     if rc != 0:
         sys.stderr.write(f"[copilot rc={rc}] {err[-500:]}\n")
     return out, "", _cli_meta(rc)
@@ -625,12 +638,11 @@ def call_kimi(prompt: str, args: argparse.Namespace) -> tuple[str, str, dict]:
     elif args.resume:
         cmd += ["--continue"]
     rc, out, err = _run(cmd, timeout=900)
+    if rc == 0 and not out.strip():
+        time.sleep(1)
+        rc, out, err = _run(cmd, timeout=900)
     if rc != 0:
         sys.stderr.write(f"[kimi rc={rc}] {err[-500:]}\n")
-    # Kimi emits a clean final-message in --quiet mode (no JSON envelope).
-    # Session id is not surfaced in headless output; resume requires the
-    # caller to track the session id externally via `kimi -S <id>`. We pass
-    # an empty sid for now.
     return out, "", _cli_meta(rc)
 
 
