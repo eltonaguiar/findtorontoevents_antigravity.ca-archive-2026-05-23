@@ -86,7 +86,7 @@ PAID_MODELS = {
         "speed": "🚀 Fast",
     },
     "ollama_cloud": {
-        "model": "gpt-oss:120b-cloud",
+        "model": "llama3.2:3b",
         "key_envs": ("OLLAMA_CLOUD_KEY",),
         "description": "Local Ollama CLI with cloud models. SSH-key authenticated.",
         "cost": "Ollama cloud subscription",
@@ -280,11 +280,12 @@ def interactive_mode():
         print("    3. HYBRID  — Paid first, free fallback (recommended)")
 
     print("\n  Swarm types:")
-    print("    • audit     — Strategy performance analysis (2 agents)")
-    print("    • github    — Repo hygiene: PRs, Actions, commits")
-    print("    • strategy  — New trading strategy proposals")
-    print("    • bugs      — Bug & security vulnerability hunt")
-    print("    • all       — Run all 4 swarms")
+    print("    • audit            — Strategy performance analysis (2 agents)")
+    print("    • github           — Repo hygiene: PRs, Actions, commits")
+    print("    • strategy         — New trading strategy proposals")
+    print("    • bugs             — Bug & security vulnerability hunt")
+    print("    • brainstorm_review — Multi-model synthesis: 6 fast → 1 reviewer")
+    print("    • all              — Run all 5 swarms")
 
     # Ask for tier
     if available_keys:
@@ -301,10 +302,21 @@ def interactive_mode():
         print("\n  Tier: free (only option without paid keys)")
 
     # Ask for swarm type
-    swarm_options = ["audit", "github", "strategy", "bugs", "all"]
-    swarm = input("\n  Swarm type [audit/github/strategy/bugs/all] (default: audit): ").strip().lower()
+    swarm_options = ["audit", "github", "strategy", "bugs", "brainstorm_review", "all"]
+    swarm = input("\n  Swarm type [audit/github/strategy/bugs/brainstorm_review/all] (default: audit): ").strip().lower()
     if swarm not in swarm_options:
         swarm = "audit"
+
+    # If brainstorm_review, ask for task description
+    task = None
+    if swarm == "brainstorm_review":
+        print()
+        task = input("  What should the brainstorm_review swarm analyze?\n  (press Enter for default: codebase analysis + top improvements)\n  > ").strip()
+        if not task:
+            task = None
+            print("  Using default task: codebase analysis + top improvements")
+        else:
+            print(f"  Task: {task[:80]}{'...' if len(task) > 80 else ''}")
 
     # Show detailed tier info
     if tier == "free":
@@ -348,6 +360,15 @@ def interactive_mode():
         print(f"    {wsl_cmd}")
 
     print()
+    if swarm == "brainstorm_review":
+        print("  📋 Brainstorm-review workflow:")
+        print("    Phase 1: 6 fast models (pollinations, deepseek, hy3, llama, gemini, claude-haiku)")
+        print("             → each produces an independent candidate answer")
+        print("    Phase 2: 1 strong reviewer (cerebras/deepseek/xai) synthesizes")
+        print("             → ranked answer with citations and confidence scores")
+        print("    All Phase 1 models require NO API keys (uses pollinations + free tier)")
+        print("    Phase 2 reviewer uses your paid keys if available, else free fallback")
+        print()
     print("  Insights will be saved to: swarm_runs/ruflo-insights/")
     print("  Compiled summary:          swarm_runs/ruflo-insights/COMPILED_latest.json")
     print()
@@ -427,4 +448,5 @@ if __name__ == "__main__":
     elif args.tier:
         show_tier_config(args.tier)
     else:
+        # Default: run wizard interactively
         interactive_mode()
