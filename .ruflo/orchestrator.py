@@ -89,6 +89,18 @@ PAID_MODELS = {
         "model": "meta-llama/Llama-3.3-70B-Instruct",
         "key_envs": ("HUGGINGFACE_API", "HF_TOKEN"),
     },
+    "gemini": {
+        "model": "gemini-2.5-flash-preview-05-20",
+        "key_envs": ("GEMINI_API_KEY", "GOOGLE_API_KEY"),
+    },
+    "github_models": {
+        "model": "gpt-4o-mini",
+        "key_envs": ("GITHUB_TOKEN", "GH_TOKEN"),
+    },
+    "pollinations": {
+        "model": "openai",
+        "key_envs": (),  # genuinely zero-key
+    },
 }
 
 LOCAL_MODELS = {
@@ -163,6 +175,8 @@ def _paid_provider_for_role(role):
         "reviewer": "inception",
         "architect": "xai",
         "security-architect": "xai",
+        "coordinator": "groq",
+        "lightweight": "huggingface",
     }
     return role_map.get(role, "openrouter")
 
@@ -484,7 +498,7 @@ def run_paid_api(agent_key, timeout=DEFAULT_TIMEOUT):
     cfg = PAID_MODELS.get(provider)
     if not cfg:
         return None
-    if not _has_any_key(cfg["key_envs"]):
+    if cfg["key_envs"] and not _has_any_key(cfg["key_envs"]):
         print(f"[ORCHESTRATOR] No key available for paid provider {provider}", file=sys.stderr)
         return None
 

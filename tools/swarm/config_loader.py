@@ -30,6 +30,8 @@ ENGINE_KEY_ENVS: dict[str, tuple[str, ...]] = {
     "ollama_cloud": ("OLLAMA_CLOUD_KEY",),  # informational only
     "openrouter": ("OPENROUTER",),  # OpenAI-compat gateway, 200+ models
     "nous": ("NOUS_API_KEY", "NOUS_PORTAL_KEY"),  # Nous Portal inference API (Hermes 4 family), OpenAI-compat
+    "groq": ("GROQ_KEY", "GROQ_API_KEY"),  # Groq LPU inference, OpenAI-compat, free tier available
+    "huggingface": ("HUGGINGFACE_API", "HF_TOKEN", "HUGGINGFACE_API_KEY"),  # HF inference providers, OpenAI-compat, free tier
     # Kimi CLI is OAuth-primary; KIMI_API_KEY / MOONSHOT_API_KEY are
     # optional CI overrides. Empty key is a valid state for OAuth-bundled
     # CLIs, so config_loader.main() will print MISS but the engine still works.
@@ -41,6 +43,8 @@ ENGINE_KEY_ENVS: dict[str, tuple[str, ...]] = {
     "anthropic": ("ANTHROPIC_API_KEY",),
     "openai": ("OPENAI_API_KEY",),
     "gemini_api": ("GEMINI_API_KEY", "GOOGLE_API_KEY"),
+    "github_models": ("GITHUB_TOKEN", "GH_TOKEN"),  # GitHub Models free inference
+    "pollinations": (),  # genuinely zero-key provider
 }
 
 _ENV_INTERPOLATE_RE = re.compile(

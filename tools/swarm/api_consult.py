@@ -93,6 +93,34 @@ PROVIDERS = {
         "max_tokens_field": "max_tokens",
         "max_tokens": 4000,
     },
+    # Google AI Studio (Gemini) — OpenAI-compatible endpoint. Free tier:
+    # Gemini 2.5 Flash at 10 RPM / 250 req/day. Auth: Bearer GEMINI_API_KEY.
+    "gemini": {
+        "url": "https://generativelanguage.googleapis.com/v1beta/openai/chat/completions",
+        "model": "gemini-2.5-flash-preview-05-20",
+        "key_envs": ("GEMINI_API_KEY", "GOOGLE_API_KEY"),
+        "max_tokens_field": "max_tokens",
+        "max_tokens": 4000,
+    },
+    # GitHub Models — OpenAI-compatible inference for GitHub users. Free tier
+    # available for authenticated GitHub users. Auth: Bearer GITHUB_TOKEN.
+    "github_models": {
+        "url": "https://models.inference.ai.azure.com/chat/completions",
+        "model": "gpt-4o-mini",
+        "key_envs": ("GITHUB_TOKEN", "GH_TOKEN"),
+        "max_tokens_field": "max_tokens",
+        "max_tokens": 4000,
+    },
+    # Pollinations AI — genuinely zero-key OpenAI-compatible endpoint.
+    # Routes to available open-source models without any authentication.
+    # Useful as a true last-resort fallback when all keys are exhausted.
+    "pollinations": {
+        "url": "https://text.pollinations.ai/openai/chat/completions",
+        "model": "openai",
+        "key_envs": (),  # no key required
+        "max_tokens_field": "max_tokens",
+        "max_tokens": 4000,
+    },
     "nous": {
         "url": "https://inference-api.nousresearch.com/v1/chat/completions",
         "model": "Hermes-4-70B",
@@ -120,6 +148,9 @@ SAMPLING_DEFAULTS: dict[str, dict] = {
     "openrouter":   {"temperature": 0.2, "max_tokens": 4000, "top_p": 1.0},
     "groq":         {"temperature": 0.2, "max_tokens": 4000, "top_p": 1.0},
     "huggingface":  {"temperature": 0.2, "max_tokens": 4000, "top_p": 1.0},
+    "gemini":       {"temperature": 0.2, "max_tokens": 4000, "top_p": 1.0},
+    "github_models":{"temperature": 0.2, "max_tokens": 4000, "top_p": 1.0},
+    "pollinations": {"temperature": 0.2, "max_tokens": 4000, "top_p": 1.0},
     "nous":         {"temperature": 0.2, "max_tokens": 4000, "top_p": 1.0},
 }
 
@@ -187,7 +218,7 @@ def _resolve_key(envs: tuple[str, ...]) -> str | None:
     return None
 
 
-def _post(url: str, body: dict, key: str, timeout: int = 180,
+def _post(url: str, body: dict, key: str | None = None, timeout: int = 180,
           extra_headers: dict | None = None) -> tuple[dict, int]:
     """POST a JSON body. Returns (parsed-response, http-status).
     Raises urllib.error.HTTPError on non-2xx; caller can read e.code for status.
@@ -195,9 +226,12 @@ def _post(url: str, body: dict, key: str, timeout: int = 180,
     `extra_headers` lets a provider attach non-auth headers (e.g. OpenRouter's
     HTTP-Referer + X-Title etiquette headers used for rate-limit attribution
     and leaderboard credit). Authorization + Content-Type always win on
-    collision."""
+    collision. If `key` is None, no Authorization header is sent (for
+    genuinely keyless providers like Pollinations)."""
     data = json.dumps(body).encode("utf-8")
-    headers = {"Content-Type": "application/json", "Authorization": f"Bearer {key}"}
+    headers: dict[str, str] = {"Content-Type": "application/json"}
+    if key:
+        headers["Authorization"] = f"Bearer {key}"
     if extra_headers:
         for hk, hv in extra_headers.items():
             # Don't let extras clobber auth/content-type.
@@ -227,7 +261,7 @@ def call_openai_compat(provider: str, prompt: str, model_override: str | None,
     (from data.usage), transport_status (HTTP code as string)."""
     cfg = PROVIDERS[provider]
     key = _resolve_key(cfg["key_envs"])
-    if not key:
+    if not key and cfg["key_envs"]:
         raise RuntimeError(f"{provider}: no key in env (checked {cfg['key_envs']})")
     model = model_override or os.environ.get(f"{provider.upper()}_MODEL", cfg["model"])
     s = _resolve_sampling(provider, sampling)
@@ -598,7 +632,7 @@ def call_ollama_local(prompt: str, model_override: str | None,
     return candidate, meta
 
 
-SUPPORTED_PROVIDERS = sorted(set(PROVIDERS.keys()) | {"cerebras", "ollama_cloud", "ollama_local"})
+SUPPORTED_PROVIDERS = sorted(set(PROVIDERS.keys()) | {"cerebras", "ollama_cloud", "ollama_local", "gemini", "github_models", "pollinations"})
 
 
 def main() -> int:
