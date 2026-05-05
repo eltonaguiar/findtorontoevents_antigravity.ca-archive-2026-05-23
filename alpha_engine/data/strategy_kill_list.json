@@ -1,0 +1,26 @@
+{
+  "auto_kill_strategies": [
+    "quan_engine",
+    "quan_engine_swing",
+    "quan_engine_consensus"
+  ],
+  "criteria": "WR < 30% on 20+ trades AND mutation attempted & failed",
+  "details": {
+    "quan_engine": {
+      "reason": "P2-CR-2 (2026-05-06): -24.0 PnL across high pick count. Silent drag on CRYPTO portfolio. Requires last 100 trades PF > 1.05 + positive OOS expectancy before requalification.",
+      "severity": "kill",
+      "source": "per-asset-class audit 2026-05-06"
+    },
+    "quan_engine_swing": {
+      "reason": "Same family as quan_engine. Kill until requalification gate clears.",
+      "severity": "kill",
+      "source": "per-asset-class audit 2026-05-06"
+    },
+    "quan_engine_consensus": {
+      "reason": "Same family as quan_engine. Kill until requalification gate clears.",
+      "severity": "kill",
+      "source": "per-asset-class audit 2026-05-06"
+    },
+    "note": "quan_engine_scalp and quan_engine_position are already blocked via core_whitelist.json. This file adds the remaining variants and the base 'quan_engine' entry."
+  }
+}
