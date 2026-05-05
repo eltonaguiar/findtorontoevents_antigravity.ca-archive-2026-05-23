@@ -517,6 +517,38 @@ def main() -> int:
         print(f"unknown engines: {bad}; supported: {ALL_ENGINES}", file=sys.stderr)
         return 3
 
+    # ---- pre-flight API key check (skip engines guaranteed to fail) ---------
+    # API engines need at least one key env var set. If none are present,
+    # skip the engine with a clear warning instead of burning time on a
+    # subprocess that will fail with "no key in env". Evidence:
+    # swarm_runs/_calls.jsonl 2026-05-05 shows deepseek/cerebras/xai/nous
+    # all failing with missing keys, wasting 2-10s per retry attempt.
+    try:
+        from tools.swarm.config_loader import ENGINE_KEY_ENVS  # type: ignore
+    except ImportError:
+        sys.path.insert(0, str(REPO))
+        from tools.swarm.config_loader import ENGINE_KEY_ENVS  # type: ignore
+
+    api_engines = {"deepseek", "cerebras", "xai", "inception", "ollama_cloud", "openrouter", "nous", "groq", "huggingface", "gemini_api", "github_models"}
+    skipped = []
+    kept_meta = []
+    for em in engines_meta:
+        eng = em["name"]
+        if eng in api_engines:
+            envs = ENGINE_KEY_ENVS.get(eng, ())
+            if envs and not any(os.environ.get(k) for k in envs):
+                skipped.append(eng)
+                print(f"[swarm-run] SKIP {eng}: no API key in env (checked {envs})", file=sys.stderr)
+                continue
+        kept_meta.append(em)
+    engines_meta = kept_meta
+    engines = [e["name"] for e in engines_meta]
+    if skipped:
+        print(f"[swarm-run] skipped {len(skipped)} engine(s) due to missing keys: {skipped}")
+    if not engines:
+        print("[swarm-run] all engines skipped; nothing to run.", file=sys.stderr)
+        return 5
+
     # Merge per-engine from_session from YAML into the CLI map. CLI wins on
     # conflict so users can override a config file from the command line.
     for em in engines_meta:
