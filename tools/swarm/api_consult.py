@@ -313,13 +313,13 @@ def _post(url: str, body: dict, key: str | None = None, timeout: int = 180,
                 # HTTP-level errors.
                 raw = r.read()
                 try:
-                    return json.loads(raw.decode("utf-8")), status
-                except json.JSONDecodeError as jde:
-                    preview = raw.decode("utf-8", errors="replace")[:200]
+                    return json.loads(raw), status
+                except json.JSONDecodeError as e:
+                    preview = raw.decode("utf-8", errors="replace")[:200].replace("\n", " ")
                     raise RuntimeError(
-                        f"json-decode-error @ line {jde.lineno} col {jde.colno}: "
-                        f"{jde.msg}. Preview: {preview!r}"
-                    )
+                        f"non-JSON response from {url} (status={status}): "
+                        f"line {e.lineno} col {e.colno} — preview: {preview!r}"
+                    ) from e
         except urllib.error.HTTPError as e:
             if e.code not in RETRYABLE or attempt == max_attempts - 1:
                 raise

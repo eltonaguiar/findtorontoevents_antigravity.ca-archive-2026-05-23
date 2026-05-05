@@ -94,7 +94,7 @@ def interpolate(value):
             if v is None:
                 if default is not None:
                     return default
-                raise KeyError(f"unresolved env var ${{{name}}}")
+                raise RuntimeError(f"unresolved env var ${{{name}}} (no default, set or unset it)")
             return v
         return _ENV_INTERPOLATE_RE.sub(_sub, value)
     if isinstance(value, dict):
