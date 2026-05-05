@@ -37,7 +37,23 @@ import sys
 from collections import defaultdict
 from datetime import datetime, timezone
 from pathlib import Path
-from typing import Optional
+from typing import Any, Optional
+
+
+def _float(v: Any, default: float = 0.0) -> float:
+    """Coerce arbitrary input to float; return default on failure or falsy."""
+    try:
+        return float(v) if v else default
+    except (ValueError, TypeError):
+        return default
+
+
+def _int(v: Any, default: int = 0) -> int:
+    """Coerce arbitrary input to int; return default on failure or falsy."""
+    try:
+        return int(v) if v else default
+    except (ValueError, TypeError):
+        return default
 
 _REPO = Path(__file__).resolve().parent.parent
 

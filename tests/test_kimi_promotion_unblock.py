@@ -99,45 +99,40 @@ def _build_pick(asset_class: str, source_system: str, score: float, **overrides)
 
 
 # ────────────────────────────────────────────────────────────────────
-# Fix 1: kimi_riseoftheclaw is in _NC_SCORE_EXEMPT_SOURCES
+# 2026-05-04 PRUNE: kimi_riseoftheclaw was REMOVED from _NC_SCORE_EXEMPT_SOURCES
+# (commit 7a09328 / d4830d3). 7d forward window 2026-04-28..2026-05-04:
+# n=45, WR=42.2% < 55% floor, PF=0.980, avg_pnl=-0.038%. Tests below now
+# pin the post-prune behaviour: kimi non-crypto picks below the 55 floor
+# are blocked exactly like any other source.
+# Reference: reports/nc_exemption_7d_forward_check_2026_05_04.md
 # ────────────────────────────────────────────────────────────────────
 
-def test_kimi_riseoftheclaw_is_score_exempt_source():
-    """`kimi_riseoftheclaw` must appear in the score-floor exempt set.
+def test_kimi_riseoftheclaw_is_NOT_score_exempt_source():
+    """`kimi_riseoftheclaw` must NOT appear in the non-crypto score-floor
+    exempt set after the 2026-05-04 prune.
 
-    This is the structural pin: any future refactor that drops the entry
-    must update this test, forcing a deliberate decision.
+    Structural pin: any re-add of the entry must be paired with a fresh
+    7d forward-WR check ≥ 55% (the original justification was a 30d
+    historic that decayed below floor in 7d forward).
     """
-    # The set is a local var inside passes_active_gate. We exercise it
-    # via behavioral tests below, but also reach into the source for a
-    # belt-and-suspenders structural check.
     import inspect
     src = inspect.getsource(qg.passes_active_gate)
     assert "_NC_SCORE_EXEMPT_SOURCES" in src
-    assert '"kimi_riseoftheclaw"' in src or "'kimi_riseoftheclaw'" in src
+    assert '"kimi_riseoftheclaw"' not in src and "'kimi_riseoftheclaw'" not in src, (
+        "kimi_riseoftheclaw must remain pruned from _NC_SCORE_EXEMPT_SOURCES "
+        "until a fresh 7d forward-WR check confirms >=55% (per 2026-05-04 prune)."
+    )
 
 
-def test_equity_kimi_pick_with_low_score_bypasses_55_floor():
-    """EQUITY kimi pick with score=30 must NOT be rejected by the
-    non-crypto raw-score floor (>=55).
-
-    Without the exempt-source addition this would fail at the
-    ACTIVE_DISPLAY_NON_CRYPTO_MIN_RAW_SCORE (55) gate. With the fix,
-    the floor is bypassed for kimi_riseoftheclaw. (The pick must still
-    survive other gates — we use score=30 so post-penalty score stays
-    above the >=40 final floor and `null_ml_solo_source` penalty.)
+def test_equity_kimi_pick_with_low_score_is_blocked_post_prune():
+    """EQUITY kimi pick with score=50 must be REJECTED by the non-crypto
+    raw-score floor (>=55) post-2026-05-04 prune. Same as any other source.
     """
-    # Pair this with a paired non-kimi pick at the same score+asset to
-    # prove the exemption is what's letting kimi through.
     kimi_pick = _build_pick("EQUITY", "kimi_riseoftheclaw", score=50)
     non_kimi_pick = _build_pick("EQUITY", "alpha_engine", score=50)
-    # kimi must pass the >=55 floor (which would otherwise block 50).
-    # non_kimi (alpha_engine) is NOT in the exempt set, so the >=55
-    # floor blocks it directly. Both picks have identical structure
-    # otherwise — the only difference is `source_system`.
-    assert passes_active_gate(kimi_pick) is True, (
-        "kimi_riseoftheclaw EQUITY pick with score=50 should pass — "
-        "exempt from the >=55 non-crypto raw-score floor."
+    assert passes_active_gate(kimi_pick) is False, (
+        "kimi_riseoftheclaw EQUITY pick with score=50 must be blocked by "
+        "the >=55 non-crypto raw-score floor (no longer exempt post-prune)."
     )
     assert passes_active_gate(non_kimi_pick) is False, (
         "Regression: non-exempt source EQUITY pick with score=50 must "
@@ -162,13 +157,13 @@ def test_equity_kimi_pick_high_score_passes():
     assert passes_active_gate(pick) is True
 
 
-def test_forex_kimi_pick_score_50_paired_with_non_kimi():
-    """FOREX kimi pick with score=50 passes the >=55 floor; non-kimi
-    same-score pick is blocked. Same proof structure as the EQUITY
-    pair."""
+def test_forex_kimi_pick_score_50_blocked_post_prune():
+    """FOREX kimi pick with score=50 is blocked by the >=55 floor
+    (post-2026-05-04 prune). Both kimi and non-kimi at the same score
+    fail identically — proving kimi has no special exemption anymore."""
     kimi_pick = _build_pick("FOREX", "kimi_riseoftheclaw", score=50)
     non_kimi_pick = _build_pick("FOREX", "alpha_engine", score=50)
-    assert passes_active_gate(kimi_pick) is True
+    assert passes_active_gate(kimi_pick) is False
     assert passes_active_gate(non_kimi_pick) is False
 
 
