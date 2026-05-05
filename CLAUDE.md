@@ -73,6 +73,10 @@ Breadth-only PRs ("module importable + tests pass, no callers") are closed with 
 
 Rationale: breadth-over-depth contributions — where peers claim "integration complete" because a module imports + tests pass — created a 20/21 orphan rate on the hedge-fund library integrations built 2026-04-21/22. None were improving live picks quality because none had production callers. This rule forces the last mile.
 
+## Hermes Agent local patches (read this if Hermes is misbehaving)
+
+If you see a Hermes Agent session leaking GitHub PATs in shell command previews, claiming a 60-agent swarm that's actually one model, or any other bug from the analysis at `updates/2026-05-05-hermes-agent-bug-analysis-claude-opus-4-7.md`: the fix is **local-only — do NOT file PRs against NousResearch/hermes-agent** (user directive 2026-05-05). Run `python3 tools/patch_local_hermes.py` to apply (idempotent, creates `.orig` backups). Re-run after every `hermes update` because `hermes update` does `git pull` and overwrites our patches. Full docs at `tools/HERMES_LOCAL_PATCHES.md`.
+
 ## Key Commands
 - **Strategy demotion:** Do not expand `BLOCKED_SOURCE_SYSTEMS` without **`docs/STRATEGY_INVESTIGATION_BEFORE_KILL.md`** and **`docs/MUTATION_THREE_AXIS_PROTOCOL.md`** (export closed CSV → `python tools/mutation_analysis.py`). See `TESTING_PROTOCOL.MD` §7.
 - **TradingView MCP / paper picks:** `docs/TRADINGVIEW_MCP_GUIDE.md` (tools, CDP, CLI). Mandatory TP/SL and account flows: `.claude/skills/tv-paper-trade/SKILL.md`.
