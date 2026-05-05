@@ -270,6 +270,15 @@ def _try_parse_unwrapped(s: str) -> dict | None:
         return None
 
 
+# Module-level constant: body-level HTML error signals. Defined once
+# at module load so _extract_json_object doesn't recreate it per call.
+_HTML_SIGNALS = (
+    "cloudflare", "nginx", "502 bad gateway", "403 forbidden",
+    "access denied", "rate limit", "captcha", "attention required",
+    "connection refused", "service unavailable", "504 gateway",
+)
+
+
 def _extract_json_object(s: str) -> dict | None:
     s = _strip_code_fences(s)
     s = _normalize_smart_punct(s)
@@ -291,14 +300,8 @@ def _extract_json_object(s: str) -> dict | None:
     # Secondary: body-level HTML signals in first 500 chars of a string
     # that starts with '<' but not a doc marker. Catches error pages
     # (Cloudflare challenge, Nginx 502, 403) embedded in JSON contexts.
-    # Tuple at module level avoids recreation on every call (hot loop).
     if stripped.startswith("<"):
         chunk = stripped[:500].lower()
-        _HTML_SIGNALS = (
-            "cloudflare", "nginx", "502 bad gateway", "403 forbidden",
-            "access denied", "rate limit", "captcha", "attention required",
-            "connection refused", "service unavailable", "504 gateway",
-        )
         if any(sig in chunk for sig in _HTML_SIGNALS):
             sys.stderr.write(
                 f"[_extract_json_object] HTML-200 SILENT FAILURE: "
