@@ -58,7 +58,7 @@ ALL_ENGINES = (
     "claude", "gemini", "opencode", "kilo", "copilot", "agent", "kimi",
     "openclaude", "codex",
     "freebuff",
-    "deepseek", "cerebras", "xai", "inception", "ollama_cloud", "openrouter",
+    "deepseek", "cerebras", "xai", "inception", "ollama_cloud", "ollama_local", "openrouter",
     "nous",
 )
 
@@ -70,6 +70,7 @@ ENGINE_PRESETS: dict[str, list[str]] = {
     "fast-cheap":   ["cerebras", "deepseek"],
     "deep-strict":  ["claude", "kilo", "deepseek"],
     "all-paid-api": ["deepseek", "xai", "cerebras", "inception", "ollama_cloud"],
+    "all-keyless-local": ["ollama_local"],
     "all-cli":      ["claude", "gemini", "kilo", "opencode", "copilot"],
 }
 
@@ -85,6 +86,7 @@ COST_PER_1K_TOKENS: dict[str, dict[str, float]] = {
     "cerebras":     {"in": 0.0001,  "out": 0.0001},    # near-free tier
     "inception":    {"in": 0.001,   "out": 0.002},     # estimate
     "ollama_cloud": {"in": 0.0,     "out": 0.0},       # subscription
+    "ollama_local": {"in": 0.0,     "out": 0.0},       # local daemon, no API key
     # OpenRouter — rates below are for the default model (openai/gpt-4o-mini:
     # $0.15/M in, $0.60/M out). If user overrides via OPENROUTER_MODEL or
     # --model, the cost estimate becomes APPROXIMATE — a Claude Opus call via

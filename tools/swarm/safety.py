@@ -37,6 +37,7 @@ ENGINE_REQUIRED_KEYS: dict[str, tuple[str, ...]] = {
     "xai": ("X_AI_KEY", "XAI_API_KEY", "X_AI", "GROK_SUPER", "XAI_MODEL"),
     "inception": ("INCEPTION_AI_KEY", "INCEPTION_API_KEY", "INCEPTION_MODEL", "INCEPTION_API_URL"),
     "ollama_cloud": ("OLLAMA_CLOUD_KEY", "OLLAMA_CLOUD_MODEL", "OLLAMA_CLOUD_URL"),
+    "ollama_local": ("OLLAMA_LOCAL_MODEL", "OLLAMA_MODEL", "OLLAMA_HOST"),
     # OpenRouter — OpenAI-compat HTTP gateway exposing 200+ models (vendor-
     # prefixed model ids like `openai/gpt-4o-mini`, `anthropic/claude-haiku-4.5`).
     # Single env key: OPENROUTER (Bearer token). OPENROUTER_MODEL is an
