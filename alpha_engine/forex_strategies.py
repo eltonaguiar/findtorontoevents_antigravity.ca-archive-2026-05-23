@@ -257,11 +257,11 @@ def asian_range_breakout(data: dict[str, pd.DataFrame]) -> list[dict]:
             if adx_val < 18:
                 continue  # Ranging market — breakout likely false
 
-            # Forex-appropriate TP: 1.5x ATR (not 2x), SL just below breakout level
-            tp_dist = min(1.5 * atr_val, current * 0.003)  # cap 0.3%
-            sl_dist = min(current - high_5d, current * 0.002)  # cap 0.2%
+            # Forex-appropriate TP/SL: 2.0x ATR caps at 0.8%/0.5% (2026-05-05)
+            tp_dist = min(1.5 * atr_val, current * 0.008)  # cap 0.8%
+            sl_dist = min(current - high_5d, current * 0.005)  # cap 0.5%
             tp = current + tp_dist
-            sl = high_5d - atr_val * 0.2  # slight buffer below breakout
+            sl = max(high_5d - atr_val * 0.2, current - sl_dist)  # use cap-aware SL
             rr = tp_dist / max(current - sl, 0.0001)
             if rr < 1.0:
                 continue
@@ -319,7 +319,7 @@ def orb_breakout(data: dict[str, pd.DataFrame]) -> list[dict]:  # noqa: C901
 
             # TP = 1.5x ORB range (forex-appropriate), SL = 0.5x ORB range back
             atr_val = float(atr(high, low, close).iloc[-1])
-            tp = current + min(orb_range * 1.5, atr_val * 1.5, current * 0.003)
+            tp = current + min(orb_range * 1.5, atr_val * 1.5, current * 0.008)  # cap 0.8% (2026-05-05)
             sl = orb_high - orb_range * 0.5
             rr = (tp - current) / max(current - sl, 0.0001)
             if rr < 1.0:
@@ -660,9 +660,9 @@ def london_session_breakout(data: dict[str, pd.DataFrame]) -> list[dict]:
         rsi_val = float(rsi(close, 14).iloc[-1])
 
         if current > asia_high * 1.0002 and trend_up and rsi_val < 72:
-            # Bullish London breakout
-            tp_dist = min(1.5 * atr_val, current * 0.003)  # cap 0.3%
-            sl_dist = min(0.8 * atr_val, current * 0.002)  # cap 0.2%
+            # Bullish London breakout (2026-05-05: caps widened to 0.8%/0.5%)
+            tp_dist = min(1.5 * atr_val, current * 0.008)  # cap 0.8%
+            sl_dist = min(0.8 * atr_val, current * 0.005)  # cap 0.5%
             tp = current + tp_dist
             sl = asia_high - sl_dist  # SL just below breakout level
             rr = tp_dist / max(current - sl, 0.0001)
@@ -692,9 +692,9 @@ def london_session_breakout(data: dict[str, pd.DataFrame]) -> list[dict]:
             })
 
         elif current < asia_low * 0.9998 and not trend_up and rsi_val > 28:
-            # Bearish London breakout
-            tp_dist = min(1.5 * atr_val, current * 0.003)  # cap 0.3%
-            sl_dist = min(0.8 * atr_val, current * 0.002)  # cap 0.2%
+            # Bearish London breakout (2026-05-05: caps widened to 0.8%/0.5%)
+            tp_dist = min(1.5 * atr_val, current * 0.008)  # cap 0.8%
+            sl_dist = min(0.8 * atr_val, current * 0.005)  # cap 0.5%
             tp = current - tp_dist
             sl = asia_low + sl_dist
             rr = tp_dist / max(sl - current, 0.0001)

@@ -536,11 +536,13 @@ def main():
         print("Weekend — forex markets closed. Skipping.")
         return
 
-    # Session filter: only generate picks during London/NY overlap (13-16 UTC)
-    # This is when forex liquidity + volatility peak — best signal quality
-    if not (13 <= now.hour < 16):
-        print(f"Outside London/NY overlap window (current: {now.hour}:00 UTC, required: 13-16 UTC). Skipping.")
-        print("Forex signals are highest quality during London/NY overlap.")
+    # Session filter: generate picks 07-16 UTC (Asian close + London + NY overlap)
+    # 2026-05-05 fix: widened from 13-16 to 07-16 UTC.
+    # Asian close 07:00 + London open 08:00 provide optimal entry signals.
+    # NY overlap (13-16) still within window for peak liquidity.
+    if not (7 <= now.hour < 16):
+        print(f"Outside active forex window (current: {now.hour}:00 UTC, required: 07-16 UTC). Skipping.")
+        print("Forex signals generated during Asian close through NY overlap (07-16 UTC).")
         return
 
     data = download_forex_data()
