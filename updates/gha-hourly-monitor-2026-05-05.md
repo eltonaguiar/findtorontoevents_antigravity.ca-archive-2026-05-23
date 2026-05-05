@@ -22,3 +22,30 @@
 Docs-only PRs #805, #806, #807, #808 show only `scan` check — all pass. No CI Tests runs triggered (expected for docs-only branches).
 
 **Action required:** Authors of #777, #772, #764 should rebase on current main to pick up PR #804 regression fixes. PR #777 has an additional `test(3.12)` real failure that may need investigation beyond the rebase. No operator action required on main.
+
+---
+
+## 03:00 UTC
+
+**Verdict:** GREEN
+
+**Main CI Tests (last 5):** All recent main commits carry `[skip ci]` (bot picks/scan/ML/conviction/signal workflows). Last code-change PRs merged were #808/#807/#806 (all docs-only, 2026-05-05T02:11Z) — scan=success on all three. No CI Tests failures on main. Main CI: **GREEN**.
+
+> Note: `gh` CLI unavailable; CI run history queried via GitHub MCP API. Per-workflow chronic-cancellation scan (Step 2) inferred from commit log — `gh run list --workflow` not available via MCP. Flagged **UNVERIFIED**.
+
+**Chronic workflows:** No chronic cancellations detected. Bot workflows continue committing normally to main in this window (pick monitor, meme scanner, ML tracker, conviction scan, signal recorder, System F, mega mutation tracker, audit-dashboard refresh, all healthy `[skip ci]` commits). Full 15-run per-workflow verification not possible without `gh` CLI.
+
+**Open PRs RED:**
+
+| PR | Title | Failing checks | Classification | Recommended action |
+|---|---|---|---|---|
+| #777 | fix/sports-midnight-date-bucketing | smoke ❌, test(3.12) ❌, test(3.11) cancelled | AUTHOR_FIX | Real test(3.12) failure; smoke=failure (known flaky pre-#645 but combined with test(3.12) needs investigation). Author to rebase + fix. |
+| #772 | feat/b9-adversarial-shadow | test(3.11) ❌, test(3.12) cancelled, ueps-pytest cancelled | AUTHOR_FIX | DO NOT ADMIN-MERGE flagged in PR body. Awaiting human review + rebase. |
+| #764 | feat/b5-concept-scorer | CI pending (branch pushed 02:47Z; 0 check runs) | PENDING | New push at 02:47Z with B5 Python 3.12 CI fix (queue commit 6e4e6ad). CI not yet triggered. Monitor next cycle. |
+| #798 | fix/memecoin-credential-env-var | smoke ❌ | IGNORE_FLAKE | No pytest (CI Tests) failure; smoke=failure is known sports-smoke flake pre-#645. Acceptable. |
+
+New open PR #809 (docs/audit hourly 02Z): scan=success ✅. Docs-only, no CI Tests needed.
+
+**Status vs previous hour (02:00 UTC):** No verdict change (GREEN→GREEN). PR #764 branch updated (02:47Z) — CI pending rather than failed. PRs #805–#808 (docs) merged cleanly. Open code-change PR failures unchanged.
+
+**Action required:** Author of #777 should investigate `test(3.12)` failure — real assertion/logic error, rebase alone may not resolve. Author of #772 should await human review (DO NOT ADMIN-MERGE). Monitor #764 next cycle for CI outcome on new push. No operator action required on main.
