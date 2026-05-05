@@ -58,10 +58,25 @@ def _sync_pick_open(picks_doc: dict, trade: dict) -> bool:
     for pick in picks_doc.get("picks", []):
         if pick.get("id") != trade.get("pick_id"):
             continue
+        # 2026-05-05 PR #5: SL/TP population gate. Refuse to mark a pick
+        # `status: "open"` if any of entry / SL / TP is None — protects the
+        # Hyrotrader prop-firm challenge (SL required within 5 min of entry)
+        # from phantom-active rows. `is None` (not `> 0`) so legit zero stops
+        # for market-making strategies still pass.
+        entry = trade.get("entry_price")
+        sl = trade.get("stop_loss")
+        tp = trade.get("take_profit")
+        if entry is None or sl is None or tp is None:
+            print(
+                f"WARN: hyro SL/TP gate: refusing 'open' write for pick_id={pick.get('id')!r} "
+                f"— entry={entry} sl={sl} tp={tp}; pick stays at status={pick.get('status')!r}",
+                file=sys.stderr,
+            )
+            return False
         pick["symbol_hint"] = trade.get("symbol") or pick.get("symbol_hint")
-        pick["entry_price"] = trade.get("entry_price")
-        pick["stop_loss"] = trade.get("stop_loss")
-        pick["take_profit"] = trade.get("take_profit")
+        pick["entry_price"] = entry
+        pick["stop_loss"] = sl
+        pick["take_profit"] = tp
         pick["status"] = "open"
         pick["opened_at"] = trade.get("entry_time")
         pick["closed_at"] = None
