@@ -3,12 +3,13 @@
 type: strategist
 version: "1.0.0"
 role: architect
-model: tencent/hy3-preview:free
+model: meta-llama/llama-3.3-70b-instruct:free
 goal: |
   Strategy ideation: read updates/strong_strategy_per_asset_class_*.md,
   battleground/data/chatgpt_combined_signals.json, and any what-if or near-pick docs.
   Propose 3 new trading strategies with: name, asset class, expected edge,
-  implementation sketch, risk controls. Return JSON array.
+  implementation sketch, risk controls. Return JSON array. If the source files
+  cannot be inspected, return unable_to_verify instead of generic strategy ideas.
 capabilities:
   - strategy-design
   - market-analysis

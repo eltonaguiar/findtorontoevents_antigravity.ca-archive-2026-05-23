@@ -334,7 +334,7 @@ def _call_cerebras_via_http(prompt: str, model_override: str | None,
         "https://api.cerebras.ai/v1/chat/completions",
         body, key,
     )
-    meta["transport_status"] = "ok"
+    meta["transport_status"] = str(status)
     fp = data.get("model") or ""
     if fp:
         meta["model_fingerprint"] = str(fp)
@@ -639,7 +639,11 @@ def call_ollama_local(prompt: str, model_override: str | None,
     return candidate, meta
 
 
-SUPPORTED_PROVIDERS = sorted(set(PROVIDERS.keys()) | {"cerebras", "ollama_cloud", "ollama_local", "gemini", "github_models", "pollinations"})
+PROVIDER_ALIASES = {
+    "gemini_api": "gemini",
+}
+
+SUPPORTED_PROVIDERS = sorted(set(PROVIDERS.keys()) | set(PROVIDER_ALIASES.keys()) | {"cerebras", "ollama_cloud", "ollama_local", "gemini", "github_models", "pollinations"})
 
 
 def main() -> int:
@@ -668,6 +672,8 @@ def main() -> int:
         print("empty prompt", file=sys.stderr)
         return 1
 
+    provider = PROVIDER_ALIASES.get(args.provider, args.provider)
+
     sampling: dict = {}
     if args.temperature is not None:
         sampling["temperature"] = args.temperature
@@ -679,21 +685,21 @@ def main() -> int:
 
     meta = _empty_meta()
     try:
-        if args.provider == "cerebras":
+        if provider == "cerebras":
             content, meta = call_cerebras(prompt, args.model, sampling_arg)
-        elif args.provider == "ollama_cloud":
+        elif provider == "ollama_cloud":
             content, meta = call_ollama_cloud(prompt, args.model, sampling_arg)
-        elif args.provider == "ollama_local":
+        elif provider == "ollama_local":
             content, meta = call_ollama_local(prompt, args.model, sampling_arg)
         else:
-            content, meta = call_openai_compat(args.provider, prompt, args.model, sampling_arg)
+            content, meta = call_openai_compat(provider, prompt, args.model, sampling_arg)
     except urllib.error.HTTPError as e:
         body = ""
         try:
             body = e.read().decode("utf-8", errors="replace")[:500]
         except Exception:
             pass
-        print(f"{args.provider} HTTP {e.code}: {body}", file=sys.stderr)
+        print(f"{provider} HTTP {e.code}: {body}", file=sys.stderr)
         meta["transport_status"] = str(e.code)
         if args.meta_file:
             try:
@@ -702,7 +708,7 @@ def main() -> int:
                 pass
         return 2
     except subprocess.TimeoutExpired:
-        print(f"{args.provider} timeout", file=sys.stderr)
+        print(f"{provider} timeout", file=sys.stderr)
         meta["transport_status"] = "timeout"
         if args.meta_file:
             try:
@@ -711,7 +717,7 @@ def main() -> int:
                 pass
         return 4
     except Exception as e:
-        print(f"{args.provider} error: {e}", file=sys.stderr)
+        print(f"{provider} error: {e}", file=sys.stderr)
         meta["transport_status"] = meta.get("transport_status") or "error"
         if args.meta_file:
             try:

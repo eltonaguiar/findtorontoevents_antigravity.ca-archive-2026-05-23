@@ -33,13 +33,16 @@ REPO = Path(__file__).resolve().parents[2]
 # these from the API/secret universe, plus PATH/HOME/USERPROFILE/APPDATA.
 ENGINE_REQUIRED_KEYS: dict[str, tuple[str, ...]] = {
     "deepseek": ("DEEPSEEK_API", "DEEPSEEK_API_KEY", "DEEPSEEK_MODEL"),
-    "cerebras": ("CEREBRAS_API", "CEREBRAS_API_KEY", "CERBRAS_FREE_ITHINK", "CEREBRAS_MODEL"),
+    "cerebras": (
+        "CEREBRAS_API_KEY_PAID", "CEREBRAS_API_KEY_FREE",
+        "CEREBRAS_API", "CEREBRAS_API_KEY", "CERBRAS_FREE_ITHINK", "CEREBRAS_MODEL",
+    ),
     "xai": ("X_AI_KEY", "XAI_API_KEY", "X_AI", "GROK_SUPER", "XAI_MODEL"),
     "inception": ("INCEPTION_AI_KEY", "INCEPTION_API_KEY", "INCEPTION_MODEL", "INCEPTION_API_URL"),
     "ollama_cloud": ("OLLAMA_CLOUD_KEY", "OLLAMA_CLOUD_MODEL", "OLLAMA_CLOUD_URL"),
     "ollama_local": ("OLLAMA_LOCAL_MODEL", "OLLAMA_MODEL", "OLLAMA_HOST"),
     # OpenRouter — OpenAI-compat HTTP gateway exposing 200+ models.
-    "openrouter": ("OPENROUTER", "OPENROUTER_MODEL"),
+    "openrouter": ("OPENROUTER_API_KEY", "OPENROUTER", "OPENROUTER_MODEL"),
     # Groq — LPU inference, free tier available. Key envs checked in priority order.
     "groq": ("GROQ_KEY", "GROQ_API_KEY", "GROQ_MODEL"),
     # HuggingFace router — Inference Providers gateway.

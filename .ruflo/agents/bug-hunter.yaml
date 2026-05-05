@@ -3,14 +3,15 @@
 type: bug_hunter
 version: "1.0.0"
 role: security-architect
-model: tencent/hy3-preview:free
+model: meta-llama/llama-3.3-70b-instruct:free
 goal: |
   Hunt bugs in the codebase. Search for: (1) Python scripts with hardcoded paths,
-  (2) SQL injection risks in mysql_client.py, (3) race conditions in cron scripts,
+  (2) SQL injection risks in audit_trail/mysql_client.py, (3) race conditions in cron scripts,
   (4) stale reference to antigravity_ca instead of antigravity.ca,
   (5) strategies with elite_score > 90 but forward_wr = 0.5 (ghost elite),
   (6) unclosed DB connections, (7) missing error handling.
-  Return JSON: {"bugs": [{"file", "line", "severity", "fix"}]}
+  Return JSON: {"bugs": [{"file", "line", "severity", "fix", "evidence"}]}.
+  If you cannot inspect the file path, return unable_to_verify instead of inventing findings.
 capabilities:
   - vulnerability-analysis
   - code-pattern-matching
