@@ -1240,6 +1240,16 @@ def main() -> int:
         except Exception as e:
             sys.stderr.write(f"[session persist] {type(e).__name__}: {e}\n")
 
+    # Clean up temporary session context files created for --from-session.
+    if args.from_session:
+        for suffix in ("_ctx.md",):
+            tmp_ctx = SWARM_DIR / f"_session_{args.from_session[:8]}{suffix}"
+            try:
+                if tmp_ctx.exists():
+                    tmp_ctx.unlink()
+            except OSError:
+                pass
+
     print(str(out_path))
     return 0
 
