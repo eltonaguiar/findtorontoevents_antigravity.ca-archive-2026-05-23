@@ -38,7 +38,7 @@ def check_forex():
                 if diff.total_seconds() > 86400: # 24h
                     stale = True
                     stale_hours = diff.total_seconds() / 3600
-            except:
+            except (ValueError, TypeError):
                 stale = "error"
         
         status_msg = f"  {symbol:12s} {strat:40s} score={score:2d} pnl={pnl:7.2f}%"

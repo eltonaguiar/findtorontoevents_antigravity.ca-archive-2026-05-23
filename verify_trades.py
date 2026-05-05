@@ -1,7 +1,22 @@
 #!/usr/bin/env python3
+"""Verify trade data from bundle_babies.db.
+Usage: python verify_trades.py [--db PATH]"""
+import argparse
 import sqlite3
+from pathlib import Path
 
-conn = sqlite3.connect('battleground/data/bundle_babies.db')
+def _resolve_db(path: str | None) -> str:
+    if path:
+        return path
+    # Auto-detect relative to script location
+    default = Path(__file__).resolve().parent.parent / "battleground" / "data" / "bundle_babies.db"
+    return str(default)
+
+parser = argparse.ArgumentParser(description="Verify trade data from bundle_babies.db")
+parser.add_argument("--db", default=None, help="Path to bundle_babies.db (default: battleground/data/bundle_babies.db)")
+args = parser.parse_args()
+
+conn = sqlite3.connect(_resolve_db(args.db))
 cursor = conn.cursor()
 
 print("="*70)

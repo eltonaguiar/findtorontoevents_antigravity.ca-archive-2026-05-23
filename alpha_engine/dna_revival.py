@@ -52,7 +52,7 @@ def fetch_fg_index():
         resp = requests.get("https://api.alternative.me/fng/", timeout=10)
         data = resp.json()
         return int(data['data'][0]['value'])
-    except:
+    except (requests.RequestException, ValueError, KeyError):
         return 50
 
 def fetch_binance_data(symbol):
@@ -69,7 +69,7 @@ def fetch_binance_data(symbol):
         df['low'] = df['low'].astype(float)
         df['vol'] = df['vol'].astype(float)
         return df
-    except Exception:
+    except (requests.RequestException, ValueError, KeyError, IndexError):
         return None
 
 def fetch_funding_rates():

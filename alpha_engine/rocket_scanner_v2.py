@@ -30,7 +30,7 @@ def api_call(path, params=None):
                 req = urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0"})
                 with urllib.request.urlopen(req, timeout=10) as resp:
                     return json.loads(resp.read().decode())
-            except:
+            except (urllib.error.URLError, OSError, json.JSONDecodeError):
                 time.sleep(0.3)
     return None
 
@@ -336,8 +336,8 @@ def main():
             consensus[s] = {"dir": p.get("direction"), "count": p.get("consensus_count", 0),
                            "traders": p.get("agreeing_traders", [])}
         print(f"[+] {len(consensus)} consensus picks loaded")
-    except Exception as e:
-        print(f"[!] Consensus load failed: {e}")
+    except (IOError, json.JSONDecodeError, KeyError) as exc:
+        print(f"[!] Consensus load failed: {exc}")
 
     # Get top symbols
     print("[*] Fetching top 100 USDT pairs...")
@@ -356,7 +356,7 @@ def main():
                 ch = float(t.get("priceChangePercent", 0))
                 if v > 1_000_000 and p > 0:
                     pairs.append({"symbol": s, "vol": v, "price": p, "chg24": ch})
-            except:
+            except (ValueError, KeyError):
                 pass
     pairs.sort(key=lambda x: x["vol"], reverse=True)
     pairs = pairs[:120]  # Scan more
