@@ -3,7 +3,7 @@
 (those are widely used by other peer agents and have been reverted by
 linters in the past — keep them stable; this module owns the swarm path).
 
-Supports: deepseek, cerebras, xai, inception, ollama_cloud, openrouter, nous.
+Supports: deepseek, cerebras, xai, inception, ollama_cloud, ollama_local, openrouter, nous.
 
 Usage:
     python tools/swarm/api_consult.py --provider deepseek --prompt-file p.md
@@ -19,10 +19,11 @@ Env keys:
     X_AI_KEY / XAI_API_KEY / X_AI / GROK_SUPER
     INCEPTION_AI_KEY / INCEPTION_API_KEY
     OLLAMA_CLOUD_KEY (informational only — local `ollama` CLI does the call)
+    OLLAMA_LOCAL_MODEL / OLLAMA_MODEL (optional; keyless local ollama)
     OPENROUTER (OpenAI-compat gateway, 200+ models from many vendors)
 
 Model overrides: DEEPSEEK_MODEL, CEREBRAS_MODEL, XAI_MODEL, INCEPTION_MODEL,
-                 OLLAMA_CLOUD_MODEL, OPENROUTER_MODEL.
+                 OLLAMA_CLOUD_MODEL, OLLAMA_LOCAL_MODEL, OPENROUTER_MODEL.
 """
 from __future__ import annotations
 
@@ -70,20 +71,28 @@ PROVIDERS = {
     "openrouter": {
         "url": "https://openrouter.ai/api/v1/chat/completions",
         "model": "openai/gpt-4o-mini",
-        "key_envs": ("OPENROUTER",),
+        "key_envs": ("OPENROUTER_API_KEY", "OPENROUTER"),
         "max_tokens_field": "max_tokens",
         "max_tokens": 4000,
     },
-    # Nous Research Portal — OpenAI-compatible inference API hosting the
-    # Hermes 4 family (and a broader OpenRouter-routed catalog for portal
-    # subscribers). Base URL `https://inference-api.nousresearch.com/v1`
-    # confirmed via Firecrawl quickstart + metacpan Langertha::Engine
-    # binding (both cite the same URL with OpenAI-compat Bearer auth).
-    # Default model `Hermes-4-70B` (strong all-rounder, $0.05/M in /
-    # $0.20/M out, 128K ctx); upgrade to `Hermes-4-405B` ($0.09/$0.37)
-    # for deeper reasoning via NOUS_MODEL env or --model. Auth: `Authorization:
-    # Bearer <NOUS_API_KEY>` (also accepts NOUS_PORTAL_KEY alias). Get a key
-    # at https://portal.nousresearch.com/.
+    # Groq — LPU-backed sub-second OpenAI-compat inference. Free tier hosts
+    # Llama-3.3-70B + Mixtral + DeepSeek-R1 distills. Auth: Bearer GROQ_KEY.
+    "groq": {
+        "url": "https://api.groq.com/openai/v1/chat/completions",
+        "model": "llama-3.3-70b-versatile",
+        "key_envs": ("GROQ_KEY", "GROQ_API_KEY"),
+        "max_tokens_field": "max_tokens",
+        "max_tokens": 4000,
+    },
+    # HuggingFace router — OpenAI-compat gateway over Inference Providers.
+    # Free tier rate-limited; useful as last-resort fallback. Auth: Bearer HUGGINGFACE_API.
+    "huggingface": {
+        "url": "https://router.huggingface.co/v1/chat/completions",
+        "model": "meta-llama/Llama-3.3-70B-Instruct",
+        "key_envs": ("HUGGINGFACE_API", "HF_TOKEN", "HUGGINGFACE_API_KEY"),
+        "max_tokens_field": "max_tokens",
+        "max_tokens": 4000,
+    },
     "nous": {
         "url": "https://inference-api.nousresearch.com/v1/chat/completions",
         "model": "Hermes-4-70B",
@@ -97,7 +106,7 @@ PROVIDERS = {
 # `sampling: dict | None` kwarg that merges over these defaults (caller
 # values win on key collision). Provider-specific quirks:
 #   - cerebras   : uses `max_completion_tokens`, NOT `max_tokens`.
-#   - ollama_cloud: passes `num_predict` to the local CLI as a -p option;
+#   - ollama_cloud / ollama_local: pass `num_predict` via OLLAMA_NUM_PREDICT;
 #                   `max_tokens` is also accepted as an alias and converted.
 # Env-level overrides (read at call time, lowest precedence):
 #   <ENGINE>_TEMPERATURE / <ENGINE>_MAX_TOKENS / <ENGINE>_TOP_P
@@ -107,7 +116,10 @@ SAMPLING_DEFAULTS: dict[str, dict] = {
     "inception":    {"temperature": 0.2, "max_tokens": 4000, "top_p": 1.0},
     "cerebras":     {"temperature": 0.2, "max_completion_tokens": 4000, "top_p": 1.0},
     "ollama_cloud": {"temperature": 0.2, "num_predict": 4000, "top_p": 1.0},
+    "ollama_local": {"temperature": 0.2, "num_predict": 2500, "top_p": 1.0},
     "openrouter":   {"temperature": 0.2, "max_tokens": 4000, "top_p": 1.0},
+    "groq":         {"temperature": 0.2, "max_tokens": 4000, "top_p": 1.0},
+    "huggingface":  {"temperature": 0.2, "max_tokens": 4000, "top_p": 1.0},
     "nous":         {"temperature": 0.2, "max_tokens": 4000, "top_p": 1.0},
 }
 
@@ -135,7 +147,7 @@ def _resolve_sampling(provider: str, override: dict | None) -> dict:
             mt = int(env_max)
             if provider == "cerebras":
                 base["max_completion_tokens"] = mt
-            elif provider == "ollama_cloud":
+            elif provider in ("ollama_cloud", "ollama_local"):
                 base["num_predict"] = mt
             else:
                 base["max_tokens"] = mt
@@ -154,7 +166,7 @@ def _resolve_sampling(provider: str, override: dict | None) -> dict:
             # Map common alias to provider-correct name.
             if k == "max_tokens" and provider == "cerebras":
                 base["max_completion_tokens"] = v
-            elif k == "max_tokens" and provider == "ollama_cloud":
+            elif k == "max_tokens" and provider in ("ollama_cloud", "ollama_local"):
                 base["num_predict"] = v
             else:
                 base[k] = v
@@ -297,7 +309,7 @@ def call_cerebras(prompt: str, model_override: str | None,
     """Cerebras has its own SDK and accepts max_completion_tokens.
     Returns (content, meta) — meta.model_fingerprint catches the case where
     cerebras silently routes to a different model id than requested."""
-    key = _resolve_key(("CEREBRAS_API", "CEREBRAS_API_KEY", "CERBRAS_FREE_ITHINK"))
+    key = _resolve_key(("CEREBRAS_API_KEY_PAID", "CEREBRAS_API_KEY_FREE", "CEREBRAS_API", "CEREBRAS_API_KEY", "CERBRAS_FREE_ITHINK"))
     if not key:
         raise RuntimeError("cerebras: no key in env")
     try:
@@ -537,7 +549,56 @@ def call_ollama_cloud(prompt: str, model_override: str | None,
     return candidate, meta
 
 
-SUPPORTED_PROVIDERS = sorted(set(PROVIDERS.keys()) | {"cerebras", "ollama_cloud"})
+def call_ollama_local(prompt: str, model_override: str | None,
+                      sampling: dict | None = None) -> tuple[str, dict]:
+    """Use local `ollama` daemon only (no API key required).
+
+    Defaults to small local models so the swarm can run keyless on developer
+    machines. Model resolution order:
+      1) --model
+      2) OLLAMA_LOCAL_MODEL
+      3) OLLAMA_MODEL
+      4) llama3.2:3b
+    """
+    if shutil.which("ollama") is None:
+        raise RuntimeError("ollama_local: `ollama` CLI not on PATH")
+    model = (
+        model_override
+        or os.environ.get("OLLAMA_LOCAL_MODEL")
+        or os.environ.get("OLLAMA_MODEL")
+        or "llama3.2:3b"
+    )
+    s = _resolve_sampling("ollama_local", sampling)
+    child_env = os.environ.copy()
+    if "temperature" in s:
+        child_env["OLLAMA_TEMPERATURE"] = str(s["temperature"])
+    if "top_p" in s:
+        child_env["OLLAMA_TOP_P"] = str(s["top_p"])
+    if "num_predict" in s:
+        child_env["OLLAMA_NUM_PREDICT"] = str(s["num_predict"])
+
+    meta = _empty_meta()
+    meta["model_fingerprint"] = str(model)
+    proc = subprocess.run(
+        ["ollama", "run", model, prompt],
+        capture_output=True, text=True, encoding="utf-8", errors="replace",
+        timeout=400, shell=False, env=child_env,
+    )
+    if proc.returncode != 0:
+        meta["transport_status"] = f"rc={proc.returncode}"
+        raise RuntimeError(f"ollama_local rc={proc.returncode}: {proc.stderr[-300:]}")
+    meta["transport_status"] = "ok"
+
+    import re
+    out = re.sub(r"\x1b\[[0-9?;]*[a-zA-Z]", "", proc.stdout)
+    out = re.sub(r"Thinking\.\.\..*?\.\.\.done thinking\.\s*", "", out, flags=re.DOTALL)
+    out = _ollama_normalize_smart_punct(out)
+    out = _ollama_repair_wrap_dup(out)
+    candidate = out.strip()
+    return candidate, meta
+
+
+SUPPORTED_PROVIDERS = sorted(set(PROVIDERS.keys()) | {"cerebras", "ollama_cloud", "ollama_local"})
 
 
 def main() -> int:
@@ -548,7 +609,7 @@ def main() -> int:
     ap.add_argument("--temperature", type=float, default=None,
                     help="Override sampling temperature (default per-provider in SAMPLING_DEFAULTS).")
     ap.add_argument("--max-tokens", type=int, default=None,
-                    help="Override max tokens (auto-mapped to max_completion_tokens for cerebras / num_predict for ollama_cloud).")
+                    help="Override max tokens (auto-mapped to max_completion_tokens for cerebras / num_predict for ollama providers).")
     ap.add_argument("--top-p", type=float, default=None,
                     help="Override top_p (default 1.0 per-provider).")
     ap.add_argument("--meta-file", default=None,
@@ -581,6 +642,8 @@ def main() -> int:
             content, meta = call_cerebras(prompt, args.model, sampling_arg)
         elif args.provider == "ollama_cloud":
             content, meta = call_ollama_cloud(prompt, args.model, sampling_arg)
+        elif args.provider == "ollama_local":
+            content, meta = call_ollama_local(prompt, args.model, sampling_arg)
         else:
             content, meta = call_openai_compat(args.provider, prompt, args.model, sampling_arg)
     except urllib.error.HTTPError as e:
