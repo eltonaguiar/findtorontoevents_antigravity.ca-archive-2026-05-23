@@ -4,13 +4,13 @@
 **Branch:** `copilot/check-swarm-code-implementation`  
 **Scope:** Full review of `tools/swarm/` and `.ruflo/` swarm infrastructure  
 **Review method:** Static source inspection of all Python files  
-**Files fixed:** `tools/swarm/config_loader.py`, `tools/swarm/api_consult.py`, `tools/swarm/worker_runner.py`, `.ruflo/orchestrator.py`
+**Files fixed:** `tools/swarm/config_loader.py`, `tools/swarm/api_consult.py`, `tools/swarm/worker_runner.py`, `tools/swarm/session_manager.py`, `.ruflo/orchestrator.py`
 
 ---
 
 ## Summary
 
-Five real bugs found and fixed across four files. Additionally, three open PRs (#828, #829, #830) are reviewed with merge recommendations.
+**8 bugs found and fixed across 5 files.** Three open PRs reviewed. The most critical bug — `get_connection()` undefined in `session_manager.py` — makes the entire session sidecar non-functional at runtime despite passing `py_compile`.
 
 ---
 
@@ -31,7 +31,39 @@ Five real bugs found and fixed across four files. Additionally, three open PRs (
 
 ## Bug Findings
 
-### BUG #1 — MEDIUM: Bare `KeyError` on unresolved env vars (`config_loader.py`)
+### BUG #1 — CRITICAL: `get_connection()` used throughout `session_manager.py` but never defined
+
+**File:** `tools/swarm/session_manager.py`  
+**Severity:** CRITICAL — runtime `NameError` on every call to any session function
+
+`get_connection` is called 9 times across every public function (`init_db`, `new_session`, `record_message`, `update_session`, `get_session`, `list_active`, `expire_older_than`, `replay_messages`) but was never defined. Only the raw `_connect()` connection factory was present. A prior fix (PR #824, commit `3330427`) correctly converted `init_db()` to context-manager style writing `with get_connection(db_path) as conn:`, but omitted defining `get_connection` itself. `py_compile` passes because Python doesn't check names at compile time; however, every runtime call raises `NameError: name 'get_connection' is not defined`, making the entire session sidecar non-functional.
+
+**Fix:** Added `get_connection()` as a `@contextlib.contextmanager` wrapping `_connect()` with guaranteed `conn.close()` in `finally`.
+
+---
+
+### BUG #2 — HIGH: `choices[]` IndexError on empty API response (`api_consult.py`)
+
+**File:** `tools/swarm/api_consult.py`  
+**Functions:** `call_openai_compat()` and `_call_cerebras_via_http()`  
+**Severity:** HIGH
+
+**Before (broken):**
+```python
+content = data.get("choices", [{}])[0].get(...)
+```
+
+**After (fixed):**
+```python
+choices = data.get("choices") or [{}]
+content = choices[0].get(...)
+```
+
+`data.get("choices", [{}])` only applies the default when the key is entirely absent. If the API returns `"choices": []` (content-filtered responses, partial responses) or `"choices": null`, it returns `[]` or `None` — and `[][0]` raises `IndexError`. The `or [{}]` idiom substitutes for any falsy value. Fixed in both `call_openai_compat()` and `_call_cerebras_via_http()`.
+
+---
+
+### BUG #3 — MEDIUM: Bare `KeyError` on unresolved env vars (`config_loader.py`)
 
 **File:** `tools/swarm/config_loader.py`  
 **Function:** `interpolate()` (line 97)  
@@ -52,7 +84,7 @@ raise RuntimeError(f"unresolved env var ${{{name}}} — set it in .env or the en
 
 ---
 
-### BUG #2 — HIGH: Bare `json.loads` in `_post()` crashes on HTML-200 responses (`api_consult.py`)
+### BUG #4 — HIGH: Bare `json.loads` in `_post()` crashes on HTML-200 responses (`api_consult.py`)
 
 **File:** `tools/swarm/api_consult.py`  
 **Function:** `_post()` (line ~251)  
@@ -85,7 +117,7 @@ When a CDN (Cloudflare, Nginx, AWS ALB) returns an HTML maintenance/WAF page wit
 
 ---
 
-### BUG #3 — MEDIUM: HTML-200 silently returns `None` without diagnostic (`worker_runner.py`)
+### BUG #5 — MEDIUM: HTML-200 silently returns `None` without diagnostic (`worker_runner.py`)
 
 **File:** `tools/swarm/worker_runner.py`  
 **Function:** `_extract_json_object()` (line ~273)  
@@ -136,7 +168,7 @@ When a provider's API returns an HTML WAF/gateway page with HTTP 200 (which rout
 
 ---
 
-### BUG #4 — MEDIUM: `tmux capture-pane -S -500` truncates long agent output (`.ruflo/orchestrator.py`)
+### BUG #6 — MEDIUM: `tmux capture-pane -S -500` truncates long agent output (`.ruflo/orchestrator.py`)
 
 **File:** `.ruflo/orchestrator.py`  
 **Function:** `run_hermes_tmux()` (line ~474)  
@@ -163,7 +195,7 @@ out = subprocess.run(
 
 ---
 
-### BUG #5 — MEDIUM: `time.sleep(timeout)` blocks full timeout before capture (`.ruflo/orchestrator.py`)
+### BUG #7 — MEDIUM: `time.sleep(timeout)` blocks full timeout before capture (`.ruflo/orchestrator.py`)
 
 **File:** `.ruflo/orchestrator.py`  
 **Function:** `run_hermes_tmux()` (line ~469)  
@@ -196,7 +228,7 @@ while elapsed < timeout:
 
 ---
 
-### BUG #6 — LOW: `--tier` default `"free"` causes HTTP 404 on OpenRouter (`.ruflo/orchestrator.py`)
+### BUG #8 — LOW: `--tier` default `"free"` causes HTTP 404 on OpenRouter (`.ruflo/orchestrator.py`)
 
 **File:** `.ruflo/orchestrator.py`  
 **CLI argument:** `--tier` (line ~835)  
@@ -284,7 +316,8 @@ The `swarm_runs/SELF_REVIEW_PENDING_AUDIT_2026_05_03.md` and `swarm_runs/NEW_ENG
 
 ## Verification
 
-All 4 modified files pass `python3 -m py_compile`:
+All 5 modified files pass `python3 -m py_compile`, and `get_connection` was verified importable at runtime:
+- ✅ `tools/swarm/session_manager.py` — `get_connection` import OK
 - ✅ `tools/swarm/config_loader.py`
 - ✅ `tools/swarm/api_consult.py`
 - ✅ `tools/swarm/worker_runner.py`

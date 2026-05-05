@@ -319,7 +319,8 @@ def call_openai_compat(provider: str, prompt: str, model_override: str | None,
     # Standard OpenAI-compat keys; deepseek/xai/inception all comply.
     meta["tokens_in"] = int(usage.get("prompt_tokens") or 0)
     meta["tokens_out"] = int(usage.get("completion_tokens") or 0)
-    content = data.get("choices", [{}])[0].get("message", {}).get("content", "") or ""
+    choices = data.get("choices") or [{}]
+    content = choices[0].get("message", {}).get("content", "") or ""
     return content, meta
 
 
@@ -352,7 +353,8 @@ def _call_cerebras_via_http(prompt: str, model_override: str | None,
     usage = data.get("usage") or {}
     meta["tokens_in"] = int(usage.get("prompt_tokens", 0) or 0)
     meta["tokens_out"] = int(usage.get("completion_tokens", 0) or 0)
-    content = (data.get("choices", [{}])[0].get("message", {}).get("content") or "")
+    choices = data.get("choices") or [{}]
+    content = (choices[0].get("message", {}).get("content") or "")
     return content, meta
 
 
