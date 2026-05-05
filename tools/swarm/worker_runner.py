@@ -60,9 +60,11 @@ API_ENGINES = {"deepseek", "cerebras", "xai", "inception", "ollama_cloud", "olla
 # user to mutate their PATH. Order: env override > LOCALAPPDATA shim >
 # PATH ("cursor-agent" / "agent").
 def _resolve_cursor_agent() -> list[str]:
-    cached = _CLI_RESOLVE_CACHE.get("agent")
-    if cached:
-        return cached
+    with _CACHE_LOCK:
+        cached = _CLI_RESOLVE_CACHE.get("agent")
+        if cached:
+            return cached
+
     explicit = os.environ.get("CURSOR_AGENT_CLI")
     candidates: list[list[str]] = []
     if explicit:
@@ -73,12 +75,16 @@ def _resolve_cursor_agent() -> list[str]:
         candidates.append([str(cmd_shim)])
     candidates.append(["cursor-agent"])  # PATH fallback
     candidates.append(["agent"])           # legacy / *nix install
+
     for cand in candidates:
         if _smoke_check(cand):
-            _CLI_RESOLVE_CACHE["agent"] = cand
+            with _CACHE_LOCK:
+                _CLI_RESOLVE_CACHE["agent"] = cand
             return cand
+
     fallback = candidates[0] if candidates else ["cursor-agent"]
-    _CLI_RESOLVE_CACHE["agent"] = fallback
+    with _CACHE_LOCK:
+        _CLI_RESOLVE_CACHE["agent"] = fallback
     return fallback
 
 
@@ -319,6 +325,7 @@ def _run(cmd: list[str], stdin_data: str | None = None, timeout: int = 600,
 
 
 _CLI_RESOLVE_CACHE: dict[str, list[str]] = {}
+_CACHE_LOCK = threading.Lock()
 
 
 def _smoke_check(cmd: list[str], timeout: int = 8) -> bool:

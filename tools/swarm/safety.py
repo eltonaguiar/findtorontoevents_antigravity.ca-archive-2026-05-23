@@ -33,13 +33,20 @@ REPO = Path(__file__).resolve().parents[2]
 # these from the API/secret universe, plus PATH/HOME/USERPROFILE/APPDATA.
 ENGINE_REQUIRED_KEYS: dict[str, tuple[str, ...]] = {
     "deepseek": ("DEEPSEEK_API", "DEEPSEEK_API_KEY", "DEEPSEEK_MODEL"),
-    "cerebras": ("CEREBRAS_API", "CEREBRAS_API_KEY", "CERBRAS_FREE_ITHINK", "CEREBRAS_MODEL"),
+    "cerebras": (
+        "CEREBRAS_API_KEY_PAID",
+        "CEREBRAS_API_KEY_FREE",
+        "CEREBRAS_API",
+        "CEREBRAS_API_KEY",
+        "CERBRAS_FREE_ITHINK",
+        "CEREBRAS_MODEL",
+    ),
     "xai": ("X_AI_KEY", "XAI_API_KEY", "X_AI", "GROK_SUPER", "XAI_MODEL"),
     "inception": ("INCEPTION_AI_KEY", "INCEPTION_API_KEY", "INCEPTION_MODEL", "INCEPTION_API_URL"),
     "ollama_cloud": ("OLLAMA_CLOUD_KEY", "OLLAMA_CLOUD_MODEL", "OLLAMA_CLOUD_URL"),
     "ollama_local": ("OLLAMA_LOCAL_MODEL", "OLLAMA_MODEL", "OLLAMA_HOST"),
     # OpenRouter — OpenAI-compat HTTP gateway exposing 200+ models.
-    "openrouter": ("OPENROUTER", "OPENROUTER_MODEL"),
+    "openrouter": ("OPENROUTER_API_KEY", "OPENROUTER", "OPENROUTER_MODEL"),
     # Groq — LPU inference, free tier available. Key envs checked in priority order.
     "groq": ("GROQ_KEY", "GROQ_API_KEY", "GROQ_MODEL"),
     # HuggingFace router — Inference Providers gateway.
@@ -147,17 +154,25 @@ READ_ONLY_ALLOWED: tuple[str, ...] = (
 
 
 def isolated_env(engine: str, extra: dict[str, str] | None = None) -> dict[str, str]:
-    """Return a minimal env for a worker subprocess.
+    """Return a minimal env for a worker subprocess with validation.
 
     Includes ALWAYS_KEEP + ENGINE_REQUIRED_KEYS[engine] from os.environ.
-    Drops every other secret. Add `extra` overrides last.
+    Drops every other secret. Validates required keys exist. Add `extra` overrides last.
     """
     env: dict[str, str] = {}
     needed = set(ALWAYS_KEEP) | set(ENGINE_REQUIRED_KEYS.get(engine, ()))
+
+    missing_keys = []
     for k in needed:
         v = os.environ.get(k)
         if v is not None:
             env[k] = v
+        elif k in ENGINE_REQUIRED_KEYS.get(engine, ()):
+            missing_keys.append(k)
+
+    if missing_keys:
+        raise ValueError(f"Engine '{engine}' requires missing environment keys: {missing_keys}")
+
     if extra:
         env.update(extra)
     return env

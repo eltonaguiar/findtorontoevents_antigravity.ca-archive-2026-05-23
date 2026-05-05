@@ -30,7 +30,9 @@ import hashlib
 import json
 import sqlite3
 import sys
+import threading
 import uuid
+from contextlib import contextmanager
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any
@@ -40,30 +42,56 @@ DB_PATH = REPO / "swarm_runs" / "_sessions.db"
 
 _UTC_FMT = "%Y-%m-%dT%H:%M:%SZ"
 
+# Connection pool for thread-safe SQLite access
+_connection_pool: dict[str, sqlite3.Connection] = {}
+_pool_lock = threading.Lock()
+
 
 def _now_utc() -> str:
     return datetime.now(timezone.utc).strftime(_UTC_FMT)
 
 
+@contextmanager
+def get_connection(db_path: Path | str | None = None):
+    """Thread-safe connection pool for SQLite."""
+    p = str(Path(db_path) if db_path else DB_PATH)
+
+    with _pool_lock:
+        if p not in _connection_pool:
+            conn = sqlite3.connect(p)
+            conn.row_factory = sqlite3.Row
+            try:
+                conn.execute("PRAGMA journal_mode=WAL")
+                conn.execute("PRAGMA synchronous=NORMAL")
+                conn.execute("PRAGMA busy_timeout=30000")  # 30 second timeout for locks
+            except sqlite3.DatabaseError:
+                pass  # Read-only or :memory:
+            _connection_pool[p] = conn
+
+    conn = _connection_pool[p]
+    try:
+        yield conn
+    finally:
+        pass  # Keep connection open for pool reuse
+
+
 def _connect(db_path: Path | str | None = None) -> sqlite3.Connection:
-    p = Path(db_path) if db_path else DB_PATH
-    p.parent.mkdir(parents=True, exist_ok=True)
-    conn = sqlite3.connect(str(p))
-    conn.row_factory = sqlite3.Row
-    return conn
+    """Legacy wrapper - prefer get_connection() context manager for new code."""
+    # For backward compatibility, return a connection from the pool
+    # Note: This breaks the context manager pattern, but maintains API compatibility
+    p = str(Path(db_path) if db_path else DB_PATH)
+    with _pool_lock:
+        if p not in _connection_pool:
+            # Initialize connection in pool
+            with get_connection(db_path):
+                pass
+        return _connection_pool[p]
 
 
 def init_db(db_path: Path | str | None = None) -> None:
-    """Create tables/indices on first call. Idempotent. Enables WAL."""
-    conn = _connect(db_path)
-    try:
-        # WAL is per-database; setting once persists. Fine to set every time.
-        try:
-            conn.execute("PRAGMA journal_mode=WAL")
-        except sqlite3.DatabaseError:
-            # Read-only mounts or :memory: → ignore.
-            pass
-        conn.execute("PRAGMA synchronous=NORMAL")
+    """Create tables/indices on first call. Idempotent. Enables WAL and connection pooling."""
+    with get_connection(db_path) as conn:
+        # WAL and pragmas are set in get_connection(), no need to repeat
         conn.execute("""
             CREATE TABLE IF NOT EXISTS sessions (
                 session_id TEXT PRIMARY KEY,
@@ -96,8 +124,6 @@ def init_db(db_path: Path | str | None = None) -> None:
             "CREATE INDEX IF NOT EXISTS idx_session_msgs ON messages(session_id, id)"
         )
         conn.commit()
-    finally:
-        conn.close()
 
 
 def new_session(
