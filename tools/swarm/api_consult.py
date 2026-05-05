@@ -259,6 +259,39 @@ def call_openai_compat(provider: str, prompt: str, model_override: str | None,
     return content, meta
 
 
+def _call_cerebras_via_http(prompt: str, model_override: str | None,
+                             sampling: dict | None, key: str) -> tuple[str, dict]:
+    """OpenAI-compat HTTP fallback for cerebras when the SDK isn't installed.
+
+    Reuses the same _post() helper used by openai_compat providers. Cerebras'
+    /v1/chat/completions endpoint accepts the OpenAI request shape, just with
+    `max_completion_tokens` instead of `max_tokens`.
+    """
+    model = model_override or os.environ.get("CEREBRAS_MODEL", "gpt-oss-120b")
+    s = _resolve_sampling("cerebras", sampling)
+    body = {
+        "model": model,
+        "messages": [{"role": "user", "content": prompt}],
+    }
+    for k in ("temperature", "top_p", "max_completion_tokens"):
+        if k in s:
+            body[k] = s[k]
+    meta = _empty_meta()
+    data, status = _post(
+        "https://api.cerebras.ai/v1/chat/completions",
+        body, key,
+    )
+    meta["transport_status"] = "ok"
+    fp = data.get("model") or ""
+    if fp:
+        meta["model_fingerprint"] = str(fp)
+    usage = data.get("usage") or {}
+    meta["tokens_in"] = int(usage.get("prompt_tokens", 0) or 0)
+    meta["tokens_out"] = int(usage.get("completion_tokens", 0) or 0)
+    content = (data.get("choices", [{}])[0].get("message", {}).get("content") or "")
+    return content, meta
+
+
 def call_cerebras(prompt: str, model_override: str | None,
                   sampling: dict | None = None) -> tuple[str, dict]:
     """Cerebras has its own SDK and accepts max_completion_tokens.
@@ -269,8 +302,16 @@ def call_cerebras(prompt: str, model_override: str | None,
         raise RuntimeError("cerebras: no key in env")
     try:
         from cerebras.cloud.sdk import Cerebras
-    except ImportError as e:
-        raise RuntimeError("cerebras: pip install cerebras-cloud-sdk") from e
+    except ImportError:
+        # 2026-05-05 fix: fall back to OpenAI-compat HTTP when SDK missing.
+        # Cerebras /v1/chat/completions is OpenAI-compatible; the SDK is a
+        # convenience wrapper, not a hard requirement. Without this fallback,
+        # every cerebras call fails with "pip install cerebras-cloud-sdk"
+        # even though the underlying API would work via plain HTTP.
+        # Evidence: swarm_runs/run_pr_swarm_compare/ +
+        # swarm_runs/run_actions_swarm_compare/ both show stderr_tail with the
+        # SDK-missing error, while deepseek (HTTP path) succeeded same run.
+        return _call_cerebras_via_http(prompt, model_override, sampling, key)
     model = model_override or os.environ.get("CEREBRAS_MODEL", "gpt-oss-120b")
     client = Cerebras(api_key=key)
     s = _resolve_sampling("cerebras", sampling)
