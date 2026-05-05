@@ -36,10 +36,15 @@ import subprocess
 import sys
 import time
 import urllib.error
+import urllib.parse
 import urllib.request
 from pathlib import Path
 
-PROVIDERS = {
+# NOTE: Do NOT import from _config_shared.py here — it has the wrong pollinations
+# URL (/openai instead of /v1/chat/completions) and missing model_param.
+# This module owns its own PROVIDERS dict with the correct config.
+
+PROVIDERS: dict[str, dict] = {
     "deepseek": {
         "url": "https://api.deepseek.com/chat/completions",
         "model": "deepseek-chat",
@@ -61,15 +66,6 @@ PROVIDERS = {
         "max_tokens_field": "max_tokens",
         "max_tokens": 4000,
     },
-    # OpenRouter — OpenAI-compat HTTP gateway exposing 200+ models from many
-    # vendors. Model id format is `<provider>/<model>` (e.g.
-    # `openai/gpt-4o-mini`, `anthropic/claude-haiku-4.5`, `x-ai/grok-2`,
-    # `meta-llama/llama-3.3-70b-instruct:free`). Default model below picked
-    # for cheap+fast (gpt-4o-mini: $0.15/M in, $0.60/M out). Override via
-    # OPENROUTER_MODEL env or --model flag. Auth: `Authorization: Bearer
-    # <OPENROUTER>`. Etiquette headers (HTTP-Referer + X-Title) are added
-    # in call_openai_compat() below — used by OpenRouter for rate-limit
-    # attribution + leaderboard.
     "openrouter": {
         "url": "https://openrouter.ai/api/v1/chat/completions",
         "model": "openai/gpt-4o-mini",
@@ -77,8 +73,6 @@ PROVIDERS = {
         "max_tokens_field": "max_tokens",
         "max_tokens": 4000,
     },
-    # Groq — LPU-backed sub-second OpenAI-compat inference. Free tier hosts
-    # Llama-3.3-70B + Mixtral + DeepSeek-R1 distills. Auth: Bearer GROQ_KEY.
     "groq": {
         "url": "https://api.groq.com/openai/v1/chat/completions",
         "model": "llama-3.3-70b-versatile",
@@ -86,8 +80,6 @@ PROVIDERS = {
         "max_tokens_field": "max_tokens",
         "max_tokens": 4000,
     },
-    # HuggingFace router — OpenAI-compat gateway over Inference Providers.
-    # Free tier rate-limited; useful as last-resort fallback. Auth: Bearer HUGGINGFACE_API.
     "huggingface": {
         "url": "https://router.huggingface.co/v1/chat/completions",
         "model": "meta-llama/Llama-3.3-70B-Instruct",
@@ -95,8 +87,6 @@ PROVIDERS = {
         "max_tokens_field": "max_tokens",
         "max_tokens": 4000,
     },
-    # Google AI Studio (Gemini) — OpenAI-compatible endpoint. Free tier:
-    # Gemini 2.5 Flash at 10 RPM / 250 req/day. Auth: Bearer GEMINI_API_KEY.
     "gemini": {
         "url": "https://generativelanguage.googleapis.com/v1beta/openai/chat/completions",
         "model": "gemini-2.5-flash-preview-05-20",
@@ -104,8 +94,6 @@ PROVIDERS = {
         "max_tokens_field": "max_tokens",
         "max_tokens": 4000,
     },
-    # GitHub Models — OpenAI-compatible inference for GitHub users. Free tier
-    # available for authenticated GitHub users. Auth: Bearer GITHUB_TOKEN.
     "github_models": {
         "url": "https://models.inference.ai.azure.com/chat/completions",
         "model": "gpt-4o-mini",
@@ -116,19 +104,16 @@ PROVIDERS = {
     # Pollinations AI — genuinely zero-key OpenAI-compatible endpoint.
     # Routes to available open-source models without any authentication.
     # Useful as a true last-resort fallback when all keys are exhausted.
+    # Model is passed as query param ?model=<name> (e.g. ?model=nvidia/nemotron-3-nano).
+    # The request body uses "model": "openai" (pollinations' internal routing token).
     "pollinations": {
-        "url": "https://text.pollinations.ai/openai/chat/completions",
+        "url": "https://text.pollinations.ai/v1/chat/completions",
         "model": "openai",
         "key_envs": (),  # no key required
         "max_tokens_field": "max_tokens",
         "max_tokens": 4000,
+        "model_param": "model",   # query param name for model override
     },
-    # Cerebras — OpenAI-compat endpoint at api.cerebras.ai. Uses
-    # `max_completion_tokens` (NOT `max_tokens`). The primary call path goes
-    # through call_cerebras() which tries the SDK first, then falls back to
-    # HTTP. We still list it here for callers that reach call_openai_compat()
-    # via PROVIDERS[name] lookup (e.g. future multi-provider dispatch).
-    # Key resolution covers all known cerebras env vars.
     "cerebras": {
         "url": "https://api.cerebras.ai/v1/chat/completions",
         "model": "gpt-oss-120b",
@@ -367,11 +352,23 @@ def call_openai_compat(provider: str, prompt: str, model_override: str | None,
     if not key and cfg["key_envs"]:
         raise RuntimeError(f"{provider}: no key in env (checked {cfg['key_envs']})")
     model = model_override or os.environ.get(f"{provider.upper()}_MODEL", cfg["model"])
+    # Pollinations: model goes as a query param, not in the body.
+    # Its body uses "model": "openai" (internal routing token).
+    model_qp_name = cfg.get("model_param")  # e.g. "model" for pollinations
     s = _resolve_sampling(provider, sampling)
+    # Build request body. Pollinations uses cfg["model"] ("openai" routing token)
+    # in the body; all other providers use the actual model name.
+    body_model = cfg["model"] if model_qp_name else model
     body = {
-        "model": model,
+        "model": body_model,
         "messages": [{"role": "user", "content": prompt}],
     }
+    # Build URL: append ?model=<name> for providers that use query-param routing.
+    base_url = cfg["url"]
+    if model_qp_name:
+        # URL-encode the model name to handle any special characters safely.
+        encoded_model = urllib.parse.quote(model, safe="")
+        base_url = f"{base_url}?{model_qp_name}={encoded_model}"
     # Pass through known sampling keys; OpenAI-compat ignores unknowns silently.
     for k in ("temperature", "top_p", "max_tokens", "max_completion_tokens",
               "presence_penalty", "frequency_penalty"):
@@ -390,7 +387,7 @@ def call_openai_compat(provider: str, prompt: str, model_override: str | None,
             "X-Title": "findtorontoevents-swarm",
         }
     try:
-        data, status = _post(cfg["url"], body, key, extra_headers=extra_headers)
+        data, status = _post(base_url, body, key, extra_headers=extra_headers)
     except urllib.error.HTTPError as e:
         meta["transport_status"] = str(e.code)
         raise

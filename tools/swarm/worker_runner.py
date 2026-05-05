@@ -5,8 +5,10 @@ Routes one prompt to a CLI/API engine, captures response, and writes
 result + raw sidecar. Logging/timing via swarm_log.CallTimer.
 
 Supported engines:
-    CLI:  claude, gemini, opencode, kilo, copilot, agent (Cursor), kimi (Moonshot), openclaude, codex (OpenAI)
+    CLI:  claude, gemini, opencode, kilo, copilot, agent (Cursor), kimi (Moonshot), openclaude
     API:  deepseek, cerebras, xai, inception, ollama_cloud, ollama_local, openrouter (driven via tools/swarm/api_consult.py)
+
+Excluded: codex (OpenAI Codex CLI — disabled 2026-05-05 per user request), freebuff (TUI-only), codebuff (TUI-only + out of credits).
 
 Usage:
     python tools/swarm/worker_runner.py --engine claude --pr 123 \\
@@ -49,7 +51,7 @@ REPO = Path(__file__).resolve().parents[2]
 SWARM_DIR = REPO / "swarm_runs"
 API_CONSULT = REPO / "tools" / "swarm" / "api_consult.py"
 
-CLI_ENGINES = {"claude", "gemini", "opencode", "kilo", "copilot", "agent", "kimi", "openclaude", "codex"}
+CLI_ENGINES = {"claude", "gemini", "opencode", "kilo", "copilot", "agent", "kimi", "openclaude"}
 PTY_ENGINES = {"freebuff"}
 API_ENGINES = {"deepseek", "cerebras", "xai", "inception", "ollama_cloud", "ollama_local", "openrouter", "nous", "groq", "huggingface", "gemini_api", "github_models", "pollinations"}
 
@@ -1171,8 +1173,7 @@ def main() -> int:
                 raw, sid, call_meta = call_kimi(prompt, args)
             elif eng == "openclaude":
                 raw, sid, call_meta = call_openclaude(prompt, args)
-            elif eng == "codex":
-                raw, sid, call_meta = call_codex(prompt, args)
+            # Codex disabled 2026-05-05 per user request.
             elif eng in PTY_ENGINES:
                 raw, sid, call_meta = call_pty_engine(eng, prompt, args)
             elif eng in API_ENGINES:
