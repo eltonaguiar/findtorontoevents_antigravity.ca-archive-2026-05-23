@@ -22,7 +22,6 @@ WINDOWS BRIDGE (Codebuff → WSL):
 """
 
 import argparse
-import copy
 import json
 import os
 import subprocess
@@ -304,8 +303,13 @@ def load_yaml_agents():
                 print(f"[ORCHESTRATOR] skip {yf.name}: root is not a dict (got {type(data).__name__})", file=sys.stderr)
                 continue
             if "role" not in data or "goal" not in data:
-                print(f"[ORCHESTRATOR] skip {yf.name}: missing required 'role' or 'goal' field", file=sys.stderr)
-                continue
+                # Warn but still load — merge loop fills in defaults from inline AGENTS.
+                # Only skip if key already exists in AGENTS (inline is sufficient).
+                key_missing = data.get("type", yf.stem)
+                if key_missing not in AGENTS:
+                    print(f"[ORCHESTRATOR] skip {yf.name}: missing 'role'/'goal' and no inline fallback for '{key_missing}'", file=sys.stderr)
+                    continue
+                print(f"[ORCHESTRATOR] warn {yf.name}: missing 'role'/'goal'; will use inline default", file=sys.stderr)
             key = data.get("type", yf.stem)
             loaded[key] = data
         except Exception as e:
@@ -863,9 +867,9 @@ Windows bridge (run from Codebuff / PowerShell):
     # Fix: YAML overrides inline (per-field merge so a YAML file that omits
     # `model` still inherits the inline default).
     yaml_agents = load_yaml_agents()
-    # deepcopy AGENTS before mutating so successive orchestrator invocations
-    # (e.g. re-running in continuous mode) don't accumulate stale definitions.
-    _base = copy.deepcopy(AGENTS)
+    # Shallow copy of AGENTS as base for merge — prevents mutation of the
+    # module-level AGENTS dict during successive YAML agent reloads.
+    _base = dict(AGENTS)
     for k, v in yaml_agents.items():
         existing = _base.get(k, {})
         AGENTS[k] = {
