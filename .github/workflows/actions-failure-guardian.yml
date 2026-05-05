@@ -36,9 +36,10 @@ jobs:
         run: |
           git config user.name "Hermes Agent"
           git config user.email "hermes@agent.com"
-          git add updates/failure_guardian_status.json
-          git add audit_trail/data/actions_failure_log.json
-          git commit -m "Update actions failure guardian status" || echo "No changes to commit"
+          # The guardian script writes to reports/actions_failure_guardian.json
+          git add reports/actions_failure_guardian.json
+          # Only commit if there are actual changes (script may produce no new output)
+          git commit -m "Update actions failure guardian status [skip ci]" || echo "No changes to commit"
           git push
 
       - name: Notify on critical failures
