@@ -25,8 +25,15 @@ jobs:
           python-version: '3.11'
           cache: 'pip'
 
+      # signal_recorder scripts pull alpha_engine.utils.storage indirectly,
+      # which needs pandas + pyarrow. Belt-and-suspenders numpy too in case
+      # decay_tracker is exercised at runtime (the PEP 562 lazy export from
+      # PR #801 keeps it off the import-time path).
+      # 2026-05-04 GHA failure history: ModuleNotFoundError numpy → pandas.
       - name: Install dependencies
-        run: pip install requests tradingview-ta
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install numpy pandas pyarrow requests tradingview-ta
 
       - name: Record all system signals
         run: PYTHONPATH=. python signal_recorder/system_scanner.py
