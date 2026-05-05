@@ -106,12 +106,19 @@ def run_screeners(
     logger.info("Built %d screener inputs (filtered from %d universe).",
                 len(inputs), len(universe))
 
+    # Prior-year fundamentals — needed for Piotroski tests 5-9 and Beneish M.
+    logger.info("Fetching prior-year fundamentals for Beneish M + full Piotroski…")
+    input_tickers = [inp.ticker for inp in inputs]
+    prior_map = fundamentals.fetch_batch_prior(input_tickers)
+    logger.info("Got prior-year records for %d/%d tickers.", len(prior_map), len(input_tickers))
+
     long_screener = ValueScreener(
         fundamentals_fetcher=fundamentals,
         earnings_fetcher=earnings,
         dividends_fetcher=dividends,
     )
-    long_picks = long_screener.screen_universe(inputs, top_n=top_n_long)
+    long_picks = long_screener.screen_universe(inputs, top_n=top_n_long,
+                                               prior_fundamentals_map=prior_map)
 
     # Shadow adversarial debate (B9) — stamps adversarial_score / adversarial_keep
     # fields on each long pick. Hard no-op when UEPS_ADVERSARIAL_ENABLED is unset.

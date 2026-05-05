@@ -52,7 +52,7 @@ PAID_MODELS = {
     },
     "openrouter": {
         "model": "openai/gpt-4o-mini",
-        "key_envs": ("OPENROUTER_API_KEY", "OPENROUTER"),
+        "key_envs": ("OPENROUTER_API_KEY", "OPENROUTER", "OPENROUTER_FREE_KEY"),
         "description": "OpenRouter gateway — 200+ models. Flexible fallback provider.",
         "cost": "Varies by model (gpt-4o-mini: $0.15/M in, $0.60/M out)",
         "speed": "🚀 Fast",
@@ -73,9 +73,9 @@ PAID_MODELS = {
     },
     "gemini_api": {
         "model": "gemini-2.5-flash-preview-05-20",
-        "key_envs": ("GEMINI_API_KEY", "GOOGLE_API_KEY"),
-        "description": "Google AI Studio OpenAI-compatible Gemini endpoint.",
-        "cost": "Free/paid tier depending on account",
+        "key_envs": ("GEMINI_API_KEY", "GOOGLE_API_KEY", "GEMINI_FREE_KEY"),
+        "description": "Google AI Studio (aistudio.google.com) OpenAI-compatible Gemini endpoint.",
+        "cost": "Free tier via aistudio.google.com / paid via console",
         "speed": "🚀 Fast",
     },
     "github_models": {
@@ -85,8 +85,15 @@ PAID_MODELS = {
         "cost": "Free tier for GitHub users",
         "speed": "🚀 Fast",
     },
+    "opencode": {
+        "model": "default",
+        "key_envs": ("OPENCODE_FREE_TIER",),
+        "description": "OpenCode CLI (opencode.ai) — free tier, shell-out pattern (npm install -g opencode).",
+        "cost": "Free tier",
+        "speed": "🚀 Fast (CLI pipe)",
+    },
     "ollama_cloud": {
-        "model": "gpt-oss:120b-cloud",
+        "model": "llama3.2:3b",
         "key_envs": ("OLLAMA_CLOUD_KEY",),
         "description": "Local Ollama CLI with cloud models. SSH-key authenticated.",
         "cost": "Ollama cloud subscription",
@@ -94,14 +101,16 @@ PAID_MODELS = {
     },
 }
 
+# MASSREVIEW 2026-05-05: Updated to confirmed-working free models.
+# Zero-key: pollinations/default | OPENROUTER_FREE_KEY: hy3, nemotron-nano, nemotron-super, minimax-m2.5
 FREE_MODELS = {
-    "coordinator": "meta-llama/llama-3.3-70b-instruct:free",
-    "researcher": "google/gemini-2.0-flash-exp:free",
-    "coder": "deepseek/deepseek-chat-v3.1:free",
-    "reviewer": "meta-llama/llama-3.3-70b-instruct:free",
-    "architect": "meta-llama/llama-3.3-70b-instruct:free",
-    "security-architect": "meta-llama/llama-3.3-70b-instruct:free",
-    "fallback": "meta-llama/llama-3.3-70b-instruct:free",
+    "coordinator": "pollinations/default",
+    "researcher": "tencent/hy3-preview:free",
+    "coder": "nvidia/nemotron-3-nano-30b-a3b:free",
+    "reviewer": "nvidia/nemotron-3-super-120b-a12b:free",
+    "architect": "minimax/minimax-m2.5:free",
+    "security-architect": "google/gemini-2.5-flash",
+    "fallback": "pollinations/default",
 }
 
 AGENT_ASSIGNMENTS = {
@@ -200,9 +209,51 @@ def print_paid_tier(available_keys):
         for name, cfg in PAID_MODELS.items():
             print(f"    {name:15s} → {', '.join(cfg['key_envs'])}")
     print()
+    print_key_setup_instructions()
+    print()
     print("  Command:")
     print("    python3 .ruflo/orchestrator.py --swarm audit --tier paid")
     print("    /swarm-ruflo audit --tier paid")
+
+
+def print_key_setup_instructions():
+    """Show how to get API keys for each provider."""
+    print_header("🔑 HOW TO GET API KEYS")
+    print()
+    print("  Add keys to your Windows Environment Variables (System Properties →")
+    print("  Environment Variables → User variables → New...) OR add to .env file.")
+    print()
+    instructions = [
+        ("CEREBRAS_API_KEY_PAID", "https://cerebras.ai",
+         "Sign up at cerebras.ai → API Keys → Create key. Use: csk-ptx8n..."),
+        ("OPENROUTER_FREE_KEY", "https://openrouter.ai/credits",
+         "OpenRouter dashboard → Credits → copy 'Free tier' key. sk-or-v1-42a0..."),
+        ("OPENROUTER_API_KEY", "https://openrouter.ai/settings",
+         "OpenRouter → API Keys → Create. Use sk-or-v1-c054..."),
+        ("GEMINI_FREE_KEY", "https://aistudio.google.com/app/apikey",
+         "Google AI Studio → Get API Key → Create. Free tier via aistudio.google.com"),
+        ("OPENCODE_FREE_TIER", "npm install -g opencode",
+         "OpenCode is a CLI tool (opencode.ai) — install via npm, auth via: opencode login"),
+        ("DEEPSEEK_API", "https://platform.deepseek.com/api_keys",
+         "DeepSeek platform → API Keys → Create. ~$0.27/1M input tokens"),
+        ("X_AI_KEY", "https://console.x.ai",
+         "X AI console → API Keys → Create. Grok-3 access via xai.com"),
+        ("INCEPTION_AI_KEY", "https://dashboard.inceptionlabs.ai",
+         "Inception Labs → API Keys → Create. Mercury-2 fast diffusion model"),
+        ("GROQ_KEY", "https://console.groq.com/keys",
+         "Groq console → API Keys → Create. Free tier available."),
+        ("HUGGINGFACE_API", "https://huggingface.co/settings/tokens",
+         "HuggingFace → Settings → Access Tokens → Create. HF Inference API"),
+        ("GITHUB_TOKEN", "gh auth login",
+         "Run: gh auth login → select GitHub.com → HTTPS → yes → login browser"),
+        ("GitHub Copilot", "gh extension install github/gh-copilot",
+         "Install: gh extension install github/gh-copilot → gh copilot --help")
+    ]
+    for env_var, url, instruction in instructions:
+        print(f"  {env_var}")
+        print(f"    URL: {url}")
+        print(f"    How: {instruction}")
+        print()
 
 
 def print_hybrid_tier(available_keys):
@@ -280,11 +331,12 @@ def interactive_mode():
         print("    3. HYBRID  — Paid first, free fallback (recommended)")
 
     print("\n  Swarm types:")
-    print("    • audit     — Strategy performance analysis (2 agents)")
-    print("    • github    — Repo hygiene: PRs, Actions, commits")
-    print("    • strategy  — New trading strategy proposals")
-    print("    • bugs      — Bug & security vulnerability hunt")
-    print("    • all       — Run all 4 swarms")
+    print("    • audit            — Strategy performance analysis (2 agents)")
+    print("    • github           — Repo hygiene: PRs, Actions, commits")
+    print("    • strategy         — New trading strategy proposals")
+    print("    • bugs             — Bug & security vulnerability hunt")
+    print("    • brainstorm_review — Multi-model synthesis: 6 fast → 1 reviewer")
+    print("    • all              — Run all 5 swarms")
 
     # Ask for tier
     if available_keys:
@@ -301,10 +353,21 @@ def interactive_mode():
         print("\n  Tier: free (only option without paid keys)")
 
     # Ask for swarm type
-    swarm_options = ["audit", "github", "strategy", "bugs", "all"]
-    swarm = input("\n  Swarm type [audit/github/strategy/bugs/all] (default: audit): ").strip().lower()
+    swarm_options = ["audit", "github", "strategy", "bugs", "brainstorm_review", "all"]
+    swarm = input("\n  Swarm type [audit/github/strategy/bugs/brainstorm_review/all] (default: audit): ").strip().lower()
     if swarm not in swarm_options:
         swarm = "audit"
+
+    # If brainstorm_review, ask for task description
+    task = None
+    if swarm == "brainstorm_review":
+        print()
+        task = input("  What should the brainstorm_review swarm analyze?\n  (press Enter for default: codebase analysis + top improvements)\n  > ").strip()
+        if not task:
+            task = None
+            print("  Using default task: codebase analysis + top improvements")
+        else:
+            print(f"  Task: {task[:80]}{'...' if len(task) > 80 else ''}")
 
     # Show detailed tier info
     if tier == "free":
@@ -348,6 +411,17 @@ def interactive_mode():
         print(f"    {wsl_cmd}")
 
     print()
+    if swarm == "brainstorm_review":
+        print("  Ὄb Brainstorm-review workflow:")
+        print("    Phase 1: 6 fast models run in parallel via ThreadPoolExecutor")
+        print("             pollinations (zero-key) + 4 via OPENROUTER_FREE_KEY +")
+        print("             gemini-2.5-flash (via GEMINI_FREE_KEY)")
+        print("    Phase 2: 1 strong reviewer (cerebras/deepseek/xai) synthesizes")
+        print("             → ranked answer with citations and confidence scores")
+        print("    Phase 1 pollinations/default needs NO API keys (works out of box)")
+        print("    Phase 1 OPENROUTER_FREE_KEY models need that key in env")
+        print("    Phase 2 reviewer uses paid keys if available, else free fallback")
+        print()
     print("  Insights will be saved to: swarm_runs/ruflo-insights/")
     print("  Compiled summary:          swarm_runs/ruflo-insights/COMPILED_latest.json")
     print()
@@ -427,4 +501,5 @@ if __name__ == "__main__":
     elif args.tier:
         show_tier_config(args.tier)
     else:
+        # Default: run wizard interactively
         interactive_mode()

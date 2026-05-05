@@ -26,6 +26,7 @@ CLI usage (ops):
 from __future__ import annotations
 
 import argparse
+import contextlib
 import hashlib
 import json
 import sqlite3
@@ -51,6 +52,22 @@ def _connect(db_path: Path | str | None = None) -> sqlite3.Connection:
     conn = sqlite3.connect(str(p))
     conn.row_factory = sqlite3.Row
     return conn
+
+
+@contextlib.contextmanager
+def get_connection(db_path: Path | str | None = None):
+    """Context manager: open a connection, yield it, close on exit.
+    All functions in this module call `with get_connection(...) as conn:`
+    rather than managing the connection lifecycle manually, ensuring
+    that every code path — success, exception, early return — closes the
+    connection. Without this, `sqlite3.ProgrammingError: closed` fires on
+    any second call within the same process.
+    """
+    conn = _connect(db_path)
+    try:
+        yield conn
+    finally:
+        conn.close()
 
 
 def init_db(db_path: Path | str | None = None) -> None:
