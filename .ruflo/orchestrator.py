@@ -458,25 +458,29 @@ def compile_insights():
 # SWARM ORCHESTRATION
 # ──────────────────────────────────────────────────────────────────
 
-def run_swarm_audit(mode="direct", timeout=None):
-    """Run the audit swarm: researcher + quant in parallel via tmux."""
+def run_swarm_audit(mode="direct", timeout=None, tier="free"):
+    """Run the audit swarm: researcher + quant in parallel."""
     print("\n" + "=" * 60)
     print("  SWARM: AUDIT PERFORMANCE")
     print("=" * 60)
 
     agents_list = ["audit_researcher", "audit_quant"]
 
-    if mode == "direct" and shutil.which("tmux"):
-        # Use tmux for true parallelism
+    # Parallel execution for free tier (tmux) or paid tier (threaded api_consult)
+    use_parallel = (mode == "direct" and shutil.which("tmux")) or tier in ("paid", "hybrid")
+    if use_parallel:
         import threading
         results = {}
+        results_lock = threading.Lock()
 
-        def _run_tmux(key):
-            results[key] = run_hermes_tmux(key, timeout=timeout or DEFAULT_TIMEOUT)
+        def _run_agent_wrapped(key):
+            output = run_agent(key, mode=mode, timeout=timeout, tier=tier)
+            with results_lock:
+                results[key] = output
 
         threads = []
         for key in agents_list:
-            t = threading.Thread(target=_run_tmux, args=(key,))
+            t = threading.Thread(target=_run_agent_wrapped, args=(key,))
             t.start()
             threads.append(t)
 
@@ -486,7 +490,7 @@ def run_swarm_audit(mode="direct", timeout=None):
         # Sequential direct mode
         results = {}
         for key in agents_list:
-            results[key] = run_agent(key, mode=mode, timeout=timeout)
+            results[key] = run_agent(key, mode=mode, timeout=timeout, tier=tier)
 
     for key in agents_list:
         output = results.get(key)
@@ -496,46 +500,46 @@ def run_swarm_audit(mode="direct", timeout=None):
             print(f"[ORCHESTRATOR] ✗ {key} produced no output", file=sys.stderr)
 
 
-def run_swarm_github(mode="direct", timeout=None):
+def run_swarm_github(mode="direct", timeout=None, tier="free"):
     """Run the GitHub hygiene swarm."""
     print("\n" + "=" * 60)
     print("  SWARM: GITHUB HYGIENE")
     print("=" * 60)
 
-    output = run_agent("github_hygiene", mode=mode, timeout=timeout)
+    output = run_agent("github_hygiene", mode=mode, timeout=timeout, tier=tier)
     if output:
         save_insight("github", "github_hygiene", output)
     else:
         print("[ORCHESTRATOR] ✗ github_hygiene produced no output", file=sys.stderr)
 
 
-def run_swarm_strategy(mode="direct", timeout=None):
+def run_swarm_strategy(mode="direct", timeout=None, tier="free"):
     """Run the strategy ideation swarm."""
     print("\n" + "=" * 60)
     print("  SWARM: STRATEGY IDEATION")
     print("=" * 60)
 
-    output = run_agent("strategist", mode=mode, timeout=timeout)
+    output = run_agent("strategist", mode=mode, timeout=timeout, tier=tier)
     if output:
         save_insight("strategy", "strategist", output)
     else:
         print("[ORCHESTRATOR] ✗ strategist produced no output", file=sys.stderr)
 
 
-def run_swarm_bugs(mode="direct", timeout=None):
+def run_swarm_bugs(mode="direct", timeout=None, tier="free"):
     """Run the bug hunter swarm."""
     print("\n" + "=" * 60)
     print("  SWARM: BUG HUNTER")
     print("=" * 60)
 
-    output = run_agent("bug_hunter", mode=mode, timeout=timeout)
+    output = run_agent("bug_hunter", mode=mode, timeout=timeout, tier=tier)
     if output:
         save_insight("bugs", "bug_hunter", output)
     else:
         print("[ORCHESTRATOR] ✗ bug_hunter produced no output", file=sys.stderr)
 
 
-def continuous_mode(cycle_minutes=30, mode="direct", timeout=None):
+def continuous_mode(cycle_minutes=30, mode="direct", timeout=None, tier="free"):
     """Run all swarms in a continuous loop."""
     print(f"[ORCHESTRATOR] Continuous mode: {cycle_minutes}min cycles. Ctrl+C to stop.")
     cycle = 0
@@ -545,10 +549,10 @@ def continuous_mode(cycle_minutes=30, mode="direct", timeout=None):
         print(f"  CYCLE {cycle} — {now_iso()}")
         print(f"{'=' * 60}")
 
-        run_swarm_audit(mode=mode, timeout=timeout)
-        run_swarm_github(mode=mode, timeout=timeout)
-        run_swarm_strategy(mode=mode, timeout=timeout)
-        run_swarm_bugs(mode=mode, timeout=timeout)
+        run_swarm_audit(mode=mode, timeout=timeout, tier=tier)
+        run_swarm_github(mode=mode, timeout=timeout, tier=tier)
+        run_swarm_strategy(mode=mode, timeout=timeout, tier=tier)
+        run_swarm_bugs(mode=mode, timeout=timeout, tier=tier)
         compile_insights()
 
         print(f"[ORCHESTRATOR] ✓ Cycle {cycle} complete. Sleeping {cycle_minutes}min...")
@@ -602,8 +606,8 @@ Windows bridge (run from Codebuff / PowerShell):
   wsl bash -c "cd /mnt/c/findtorontoevents_antigravity.ca && python3 .ruflo/orchestrator.py --swarm audit"
 """
     )
-    parser.add_argument("--swarm", choices=["audit", "github", "strategy", "bugs"],
-                        help="Run one swarm")
+    parser.add_argument("--swarm", choices=["audit", "github", "strategy", "bugs", "all"],
+                        help="Run one swarm (or 'all' for one-shot all 4)")
     parser.add_argument("--continuous", action="store_true",
                         help="Run all swarms continuously")
     parser.add_argument("--cycle-minutes", type=int, default=30,
@@ -614,6 +618,10 @@ Windows bridge (run from Codebuff / PowerShell):
                         help=f"Timeout per agent in seconds (default: {DEFAULT_TIMEOUT})")
     parser.add_argument("--list-agents", action="store_true",
                         help="List all registered agents")
+    parser.add_argument("--check-keys", action="store_true",
+                        help="Show which paid API keys are available")
+    parser.add_argument("--tier", choices=["free", "paid", "hybrid"], default="free",
+                        help="Model tier: free=OpenRouter via Hermes, paid=direct API, hybrid=paid-first fallback (default: free)")
     parser.add_argument("--no-verify", action="store_true",
                         help="Skip hermes binary verification")
 
@@ -631,33 +639,44 @@ Windows bridge (run from Codebuff / PowerShell):
                 "goal": v.get("goal", f"Execute {k} agent tasks from YAML config."),
             }
 
+    if args.check_keys:
+        print_key_status()
+        sys.exit(0)
+
     if args.list_agents:
         list_agents()
         sys.exit(0)
 
-    # Verify hermes is callable
-    if not args.no_verify:
+    # Verify hermes is callable (only needed for free tier)
+    if not args.no_verify and args.tier == "free":
         if not verify_hermes():
-            print("[ORCHESTRATOR] Cannot proceed without Hermes. Use --no-verify to skip.", file=sys.stderr)
+            print("[ORCHESTRATOR] Cannot proceed without Hermes. Use --no-verify to skip or --tier paid/hybrid.", file=sys.stderr)
             sys.exit(1)
 
     mode = args.mode
     timeout = args.timeout
+    tier = args.tier
 
     if args.swarm == "audit":
-        run_swarm_audit(mode=mode, timeout=timeout)
+        run_swarm_audit(mode=mode, timeout=timeout, tier=tier)
         compile_insights()
     elif args.swarm == "github":
-        run_swarm_github(mode=mode, timeout=timeout)
+        run_swarm_github(mode=mode, timeout=timeout, tier=tier)
         compile_insights()
     elif args.swarm == "strategy":
-        run_swarm_strategy(mode=mode, timeout=timeout)
+        run_swarm_strategy(mode=mode, timeout=timeout, tier=tier)
         compile_insights()
     elif args.swarm == "bugs":
-        run_swarm_bugs(mode=mode, timeout=timeout)
+        run_swarm_bugs(mode=mode, timeout=timeout, tier=tier)
+        compile_insights()
+    elif args.swarm == "all":
+        run_swarm_audit(mode=mode, timeout=timeout, tier=tier)
+        run_swarm_github(mode=mode, timeout=timeout, tier=tier)
+        run_swarm_strategy(mode=mode, timeout=timeout, tier=tier)
+        run_swarm_bugs(mode=mode, timeout=timeout, tier=tier)
         compile_insights()
     elif args.continuous:
-        continuous_mode(args.cycle_minutes, mode=mode, timeout=timeout)
+        continuous_mode(args.cycle_minutes, mode=mode, timeout=timeout, tier=tier)
     else:
         parser.print_help()
         sys.exit(1)
