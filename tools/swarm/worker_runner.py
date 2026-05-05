@@ -5,8 +5,8 @@ Routes one prompt to a CLI/API engine, captures response, and writes
 result + raw sidecar. Logging/timing via swarm_log.CallTimer.
 
 Supported engines:
-  CLI:  claude, gemini, opencode, kilo, copilot, agent (Cursor), kimi (Moonshot), openclaude, codex (OpenAI)
-  API:  deepseek, cerebras, xai, inception, ollama_cloud, openrouter (driven via tools/swarm/api_consult.py)
+    CLI:  claude, gemini, opencode, kilo, copilot, agent (Cursor), kimi (Moonshot), openclaude, codex (OpenAI)
+    API:  deepseek, cerebras, xai, inception, ollama_cloud, ollama_local, openrouter (driven via tools/swarm/api_consult.py)
 
 Usage:
     python tools/swarm/worker_runner.py --engine claude --pr 123 \\
@@ -51,7 +51,7 @@ API_CONSULT = REPO / "tools" / "swarm" / "api_consult.py"
 
 CLI_ENGINES = {"claude", "gemini", "opencode", "kilo", "copilot", "agent", "kimi", "openclaude", "codex"}
 PTY_ENGINES = {"freebuff"}
-API_ENGINES = {"deepseek", "cerebras", "xai", "inception", "ollama_cloud", "openrouter", "nous"}
+API_ENGINES = {"deepseek", "cerebras", "xai", "inception", "ollama_cloud", "ollama_local", "openrouter", "nous", "groq", "huggingface"}
 
 # Cursor `agent` CLI ships outside %APPDATA%/npm — its installer drops a
 # .cmd shim under %LOCALAPPDATA%/cursor-agent/. _resolve_cli() only probes

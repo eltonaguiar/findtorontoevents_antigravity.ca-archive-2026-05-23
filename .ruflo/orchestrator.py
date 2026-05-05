@@ -93,11 +93,11 @@ PAID_MODELS = {
 
 LOCAL_MODELS = {
     "coordinator": "llama3.2:3b",
-    "researcher": "qwen2.5:7b",
-    "coder": "qwen2.5-coder:7b",
-    "reviewer": "llama3.1:8b",
-    "security-architect": "llama3.1:8b",
-    "architect": "qwen2.5:7b",
+    "researcher": "llama3.2:3b",
+    "coder": "llama3.2:3b",
+    "reviewer": "llama3.2:3b",
+    "security-architect": "llama3.2:3b",
+    "architect": "llama3.2:3b",
     "fallback": "llama3.2:3b",
 }
 
