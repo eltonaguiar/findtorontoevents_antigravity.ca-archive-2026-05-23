@@ -185,7 +185,8 @@ def _execute_with_retry(sql: str, params: tuple = (), retries: int = MAX_RETRIES
         except Exception as e:
             if conn:
                 try:
-                    conn.close()
+                    _return_conn(conn)
+                    conn = None
                 except Exception:
                     pass
             if attempt < retries:
@@ -393,7 +394,8 @@ def is_healthy() -> bool:
     except Exception:
         if conn:
             try:
-                conn.close()
+                _return_conn(conn)
+                conn = None
             except Exception:
                 pass
         return False
@@ -498,7 +500,8 @@ def _consensus_pick_exists(symbol: str, direction: str, entry_price: float) -> b
         logger.warning("Dedup check failed (will allow INSERT): %s", e)
         if conn:
             try:
-                conn.close()  # consistent with is_healthy(), _execute_with_retry
+                _return_conn(conn)
+                conn = None
             except Exception:
                 pass
         return False
@@ -795,7 +798,8 @@ def mysql_fetch_closed_non_crypto(
         meta["error"] = str(e)[:500]
         if conn:
             try:
-                conn.close()
+                _return_conn(conn)
+                conn = None
             except Exception:
                 pass
         return [], meta
