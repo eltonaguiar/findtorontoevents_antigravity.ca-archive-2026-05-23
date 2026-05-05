@@ -229,7 +229,14 @@ def _post(url: str, body: dict, key: str | None = None, timeout: int = 180,
     collision. If `key` is None, no Authorization header is sent (for
     genuinely keyless providers like Pollinations)."""
     data = json.dumps(body).encode("utf-8")
-    headers: dict[str, str] = {"Content-Type": "application/json"}
+    headers: dict[str, str] = {
+        "Content-Type": "application/json",
+        # Default User-Agent to avoid Cloudflare WAF block (error 1010).
+        # The default Python-urllib/3.x UA is rejected by Cloudflare-protected
+        # APIs like Groq, causing HTTP 403 with all requests.
+        "User-Agent": "Mozilla/5.0 (compatible; findtorontoevents-swarm/1.0)",
+        "Accept": "application/json",
+    }
     if key:
         headers["Authorization"] = f"Bearer {key}"
     if extra_headers:
