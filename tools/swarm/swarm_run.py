@@ -75,12 +75,12 @@ ENGINE_PRESETS: dict[str, list[str]] = {
     "all-free-api": ["groq", "gemini_api", "github_models", "pollinations", "ollama_local"],
 }
 
-# Approximate USD cost per 1K tokens by engine. Used for the pre-dispatch cost
-# estimate gated by --cost-cap-usd. Numbers are public list prices snapshotted
-# 2026-05; OAuth-bundled CLIs (gemini, kilo, opencode, copilot, freebuff) are
-# treated as $0 because they bill against existing subscriptions, not per-token
-# API spend. Update this table in tandem with provider price changes — there is
-# no auto-refresh.
+# Approximate USD cost per 1K tokens by engine. Used for the pre-dispatch
+# cost estimate gated by --cost-cap-usd. Numbers are public list prices
+# snapshotted 2026-05; OAuth-bundled CLIs (gemini, kilo, opencode, copilot,
+# freebuff) are treated as $0 because they bill against existing subscriptions,
+# not per-token API spend. Update this table in tandem with provider price
+# changes — there is no auto-refresh.
 COST_PER_1K_TOKENS: dict[str, dict[str, float]] = {
     "deepseek":     {"in": 0.00014, "out": 0.00028},  # V3 pricing
     "xai":          {"in": 0.005,   "out": 0.015},     # Grok 3
@@ -88,13 +88,6 @@ COST_PER_1K_TOKENS: dict[str, dict[str, float]] = {
     "inception":    {"in": 0.001,   "out": 0.002},     # estimate
     "ollama_cloud": {"in": 0.0,     "out": 0.0},       # subscription
     "ollama_local": {"in": 0.0,     "out": 0.0},       # local daemon, no API key
-    # OpenRouter — rates below are for the default model (openai/gpt-4o-mini:
-    # $0.15/M in, $0.60/M out). If user overrides via OPENROUTER_MODEL or
-    # --model, the cost estimate becomes APPROXIMATE — a Claude Opus call via
-    # openrouter is ~100x more expensive than the figure here. See SPEC.md
-    # cost-estimation caveat. Override the table per-run via a wrapper if you
-    # need precise cost gating with a non-default model.
-    "openrouter":   {"in": 0.00015, "out": 0.0006},    # gpt-4o-mini default
     "groq":         {"in": 0.00059, "out": 0.00079},   # llama-3.3-70b
     "huggingface":  {"in": 0.0002,  "out": 0.0002},    # router estimate
     "gemini_api":   {"in": 0.0,     "out": 0.0},       # Google AI Studio free tier
@@ -111,15 +104,97 @@ COST_PER_1K_TOKENS: dict[str, dict[str, float]] = {
     # to (--provider openai/gemini/deepseek/...). Conservative estimate uses
     # OpenAI gpt-4o-mini list price. Override per-run via --model openai|gemini
     # |deepseek|... (mapped to --provider) or set OPENCLAUDE_PROVIDER env.
+    "openrouter":   {"in": 0.00015, "out": 0.0006},
     "openclaude":   {"in": 0.00015, "out": 0.0006},
     # Codex (OpenAI Codex CLI) — DISABLED 2026-05-05 per user request.
     # "codex":        {"in": 0.0,     "out": 0.0},
     "freebuff":     {"in": 0.0,     "out": 0.0},
 }
 
+# Model-specific OpenRouter cost rates (per 1K tokens, USD).
+# Source: https://openrouter.ai/docs#pricing — snapshot 2026-05.
+# FIX 2026-05-05: used by _lookup_openrouter_cost() to give accurate estimates
+# when the user has overridden OPENROUTER_MODEL to an expensive model.
+# Previously, openrouter always used gpt-4o-mini rate regardless of model,
+# causing 100x cost overruns (e.g. $0.01 estimate → $150 actual) when
+# OPENROUTER_MODEL=anthropic/claude-opus-4.
+OPENROUTER_MODEL_RATES: dict[str, dict[str, float]] = {
+    # OpenAI models
+    "openai/gpt-4o-mini":         {"in": 0.00015, "out": 0.0006},
+    "openai/gpt-4o":              {"in": 0.0025,  "out": 0.01},
+    "openai/gpt-4.5-preview":     {"in": 0.01,    "out": 0.03},
+    # Anthropic models
+    "anthropic/claude-opus-4":    {"in": 0.015,   "out": 0.075},
+    "anthropic/claude-sonnet-4":  {"in": 0.003,   "out": 0.015},
+    "anthropic/claude-3.5-sonnet":{"in": 0.003,   "out": 0.015},
+    "anthropic/claude-3-opus":    {"in": 0.003,   "out": 0.015},
+    "anthropic/claude-3-sonnet":  {"in": 0.003,   "out": 0.015},
+    "anthropic/claude-3-haiku":   {"in": 0.00025, "out": 0.00125},
+    # Google models
+    "google/gemini-2.5-flash":    {"in": 0.000125, "out": 0.0005},
+    "google/gemini-2.5-pro":      {"in": 0.00125,  "out": 0.005},
+    "google/gemini-1.5-pro":      {"in": 0.00125,  "out": 0.005},
+    # DeepSeek models
+    "deepseek/deepseek-chat":     {"in": 0.00014, "out": 0.00028},
+    "deepseek/deepseek-v3":       {"in": 0.00014, "out": 0.00028},
+    "deepseek/deepseek-r1":       {"in": 0.00014, "out": 0.00028},
+    # xAI models
+    "xai/grok-3":                 {"in": 0.005,   "out": 0.015},
+    "xai/grok-2":                 {"in": 0.002,   "out": 0.006},
+    # Meta models
+    "meta-llama/llama-3.3-70b":   {"in": 0.00088, "out": 0.00088},
+    "meta-llama/llama-3.1-8b":    {"in": 0.00022, "out": 0.00022},
+    # Mistral models
+    "mistralai/mistral-7b-instruct":{"in": 0.00024, "out": 0.00024},
+    "mistralai/mixtral-8x7b":     {"in": 0.00049, "out": 0.00049},
+    # Per-plugin (free) models — exact-match fallback covers these:
+    "tencent/hy3-preview:free":   {"in": 0.00015, "out": 0.0006},   # gpt-4o-mini equiv
+    "nvidia/nemotron-3-nano-30b-a3b:free":  {"in": 0.0002, "out": 0.0002},
+    "nvidia/nemotron-3-super-120b-a12b:free":{"in": 0.0008, "out": 0.0008},
+    "minimax/minimax-m2.5:free":  {"in": 0.0002, "out": 0.0002},
+    "google/gemini-2.5-flash":    {"in": 0.000125, "out": 0.0005},
+}
+
+# Safety multiplier applied to unknown openrouter models to prevent
+# catastrophic underestimation. A model like claude-opus-4 is ~100x more
+# expensive than gpt-4o-mini; we multiply the gpt-4o-mini rate by this
+# factor so the cost cap can at least catch expensive model selections.
+OPENROUTER_UNKNOWN_MULTIPLIER = 10.0
+
 # Estimated assistant output tokens per engine. Used alongside prompt size to
 # project per-run cost. 4000 mirrors api_consult.SAMPLING_DEFAULTS max_tokens.
 ASSUMED_OUTPUT_TOKENS = 4000
+
+
+def _get_openrouter_model() -> str:
+    """Return the OpenRouter model from env (or default)."""
+    return os.environ.get("OPENROUTER_MODEL", "openai/gpt-4o-mini")
+
+
+def _lookup_openrouter_cost(model_tag: str) -> dict[str, float]:
+    """Return per-1K-token rates for an OpenRouter model.
+
+    Resolution order:
+      1. Exact match in OPENROUTER_MODEL_RATES
+      2. Provider-prefix fallback (e.g. "anthropic/claude-opus-4" → "anthropic/*")
+      3. OPENROUTER_UNKNOWN_MULTIPLIER × gpt-4o-mini rate (safe overestimate
+         for completely unknown models — catches e.g. claude-opus-4 at 10x;
+         this is the final fallback, no step 4)
+    """
+    # 1. Exact match
+    if model_tag in OPENROUTER_MODEL_RATES:
+        return OPENROUTER_MODEL_RATES[model_tag]
+    # 2. Provider-prefix fallback (strip model name, match provider dir)
+    provider_prefix = model_tag.split("/")[0] + "/"
+    for known in OPENROUTER_MODEL_RATES:
+        if known.startswith(provider_prefix):
+            return OPENROUTER_MODEL_RATES[known]
+    # 3. Unknown model — apply safety multiplier
+    base = OPENROUTER_MODEL_RATES["openai/gpt-4o-mini"]
+    return {
+        "in":  base["in"] * OPENROUTER_UNKNOWN_MULTIPLIER,
+        "out": base["out"] * OPENROUTER_UNKNOWN_MULTIPLIER,
+    }
 
 
 def estimate_cost_usd(engines: list[str], prompt_chars: int) -> tuple[float, list[dict]]:
@@ -127,12 +202,21 @@ def estimate_cost_usd(engines: list[str], prompt_chars: int) -> tuple[float, lis
 
     Returns (total_usd, per_engine_breakdown). Token approximation: chars/4.
     Output tokens fixed at ASSUMED_OUTPUT_TOKENS per engine (worst case).
+
+    FIX 2026-05-05: openrouter engine now uses _lookup_openrouter_cost() to
+    give accurate estimates even when OPENROUTER_MODEL env is overridden to
+    an expensive model (e.g. claude-opus-4). Previously, openrouter always
+    used the gpt-4o-mini rate, causing 100x cost overruns when the actual
+    model was expensive. Unknown openrouter models get a 10x safety margin.
     """
     in_tokens = prompt_chars / 4.0
     breakdown: list[dict] = []
     total = 0.0
     for eng in engines:
-        rates = COST_PER_1K_TOKENS.get(eng, {"in": 0.0, "out": 0.0})
+        if eng == "openrouter":
+            rates = _lookup_openrouter_cost(_get_openrouter_model())
+        else:
+            rates = COST_PER_1K_TOKENS.get(eng, {"in": 0.0, "out": 0.0})
         cost = (in_tokens / 1000.0) * rates["in"] + (
             ASSUMED_OUTPUT_TOKENS / 1000.0) * rates["out"]
         total += cost

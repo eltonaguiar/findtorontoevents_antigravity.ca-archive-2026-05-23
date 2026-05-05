@@ -243,9 +243,24 @@ def _resolve_key(envs: tuple[str, ...]) -> str | None:
     return None
 
 
+# HTTP safety defaults (2026-05-05 fix per swarm review).
+# Per-request timeout prevents individual HTTP calls from hanging indefinitely.
+# Deadline enforcement ensures retries don't exceed an overall budget.
+DEFAULT_HTTP_TIMEOUT = 60      # seconds per individual request attempt
+DEFAULT_MAX_TOTAL_DURATION = 180  # seconds total across all retry attempts
+
+
 def _post(url: str, body: dict, key: str | None = None, timeout: int = 180,
-          extra_headers: dict | None = None) -> tuple[dict, int]:
+          extra_headers: dict | None = None,
+          *, _deadline: float | None = None) -> tuple[dict, int]:
     """POST a JSON body with exponential-backoff retry on 429 / 5xx.
+
+    FIX 2026-05-05: added `_deadline` parameter for overall call-budget
+    enforcement. If the cumulative retry time would exceed the deadline,
+    remaining attempts are skipped to prevent runaway total duration.
+    Previous code only enforced per-request timeout (300s subprocess),
+    not overall HTTP call budget — multiple retries could exceed intended
+    time limits. See DEFAULT_MAX_TOTAL_DURATION.
 
     Returns (parsed-response, http-status).
     Raises urllib.error.HTTPError on non-retryable errors (4xx except 429);
@@ -287,9 +302,24 @@ def _post(url: str, body: dict, key: str | None = None, timeout: int = 180,
     base_delay = 1.0  # seconds
     max_delay = 30.0  # seconds
 
+    # FIX 2026-05-05: enforce overall deadline to prevent runaway total duration.
+    # _deadline is set by the caller; default is DEFAULT_MAX_TOTAL_DURATION from
+    # when the first attempt starts. If cumulative retry time would exceed the
+    # deadline, we skip remaining attempts to stay within budget.
+    deadline = _deadline if _deadline else (time.time() + DEFAULT_MAX_TOTAL_DURATION)
+
     for attempt in range(max_attempts):
+        # Check if we still have time before attempting.
+        remaining = deadline - time.time()
+        if remaining <= 0:
+            raise TimeoutError(
+                f"_post to {url} exceeded overall deadline "
+                f"({DEFAULT_MAX_TOTAL_DURATION}s across all attempts)"
+            )
+        # Clamp per-request timeout to not exceed remaining budget (keep 5s buffer).
+        per_request_timeout = min(timeout, max(5, int(remaining * 0.8)))
         try:
-            with urllib.request.urlopen(req, timeout=timeout) as r:
+            with urllib.request.urlopen(req, timeout=per_request_timeout) as r:
                 status = r.getcode() or 200
                 # 2026-05-05 fix: wrap json.loads in try/except to catch
                 # malformed JSON (truncated, garbage, streaming partial).
