@@ -498,9 +498,9 @@ def _consensus_pick_exists(symbol: str, direction: str, entry_price: float) -> b
         logger.warning("Dedup check failed (will allow INSERT): %s", e)
         if conn:
             try:
-                _return_conn(conn)  # return to pool (close on Full is safe)
+                conn.close()  # consistent with is_healthy(), _execute_with_retry
             except Exception:
-                conn.close()  # fallback only if pool return itself fails
+                pass
         return False
 
 
@@ -697,6 +697,7 @@ def mysql_fetch_closed_non_crypto(
 ) -> tuple:
     """Returns (picks, meta) with meta.ok / meta.fetched / meta.error for dashboard UX."""
     meta: Dict[str, Any] = {"ok": False, "fetched": 0, "error": None}
+    conn = None  # init to None so except block's if conn: is safe if _get_conn raises
     try:
         conn = _get_conn()
         cur = conn.cursor()
@@ -715,7 +716,8 @@ def mysql_fetch_closed_non_crypto(
         cur.execute(sql, (max_age_days, limit))
         columns = [desc[0] for desc in cur.description]
         rows = cur.fetchall()
-        _return_conn(conn)
+        # NOTE: do NOT return conn here — rows still being processed.
+        # Conn returned only at the very end (after the row loop).
 
         picks = []
         _status_map = {
