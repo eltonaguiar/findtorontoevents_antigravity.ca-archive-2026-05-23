@@ -22,6 +22,7 @@ WINDOWS BRIDGE (Codebuff → WSL):
 """
 
 import argparse
+import copy
 import json
 import os
 import subprocess
@@ -299,6 +300,12 @@ def load_yaml_agents():
         try:
             with open(yf, "r", encoding="utf-8") as f:
                 data = yaml.safe_load(f)
+            if not isinstance(data, dict):
+                print(f"[ORCHESTRATOR] skip {yf.name}: root is not a dict (got {type(data).__name__})", file=sys.stderr)
+                continue
+            if "role" not in data or "goal" not in data:
+                print(f"[ORCHESTRATOR] skip {yf.name}: missing required 'role' or 'goal' field", file=sys.stderr)
+                continue
             key = data.get("type", yf.stem)
             loaded[key] = data
         except Exception as e:
@@ -856,8 +863,11 @@ Windows bridge (run from Codebuff / PowerShell):
     # Fix: YAML overrides inline (per-field merge so a YAML file that omits
     # `model` still inherits the inline default).
     yaml_agents = load_yaml_agents()
+    # deepcopy AGENTS before mutating so successive orchestrator invocations
+    # (e.g. re-running in continuous mode) don't accumulate stale definitions.
+    _base = copy.deepcopy(AGENTS)
     for k, v in yaml_agents.items():
-        existing = AGENTS.get(k, {})
+        existing = _base.get(k, {})
         AGENTS[k] = {
             "role": v.get("role", existing.get("role", "unknown")),
             "model": v.get("model", existing.get("model", FREE_MODELS["fallback"])),
