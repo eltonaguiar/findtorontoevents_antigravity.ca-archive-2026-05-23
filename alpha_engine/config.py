@@ -1621,6 +1621,7 @@ STRATEGY_FAMILIES: dict[str, str] = {
     # -----------------------------------------------------------------------
     "orb_breakout":                     "volatility",   # Opening range breakout
     "asian_range_breakout":             "volatility",   # Asian session range breakout
+    "ig_contrarian_sentiment":          "sentiment",   # IG retail client positioning contrarian
 
     # -----------------------------------------------------------------------
     # EQUITY_STRATEGIES -- core (equity_strategies.py)

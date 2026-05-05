@@ -286,7 +286,7 @@ def generate_artifact(rows: list, date_str: str, output_dir: Path) -> tuple:
 - **Wiring status:** OPT-IN SIDECAR — no production caller yet. Wiring plan: B17 will add `picks.forward_edge_audit` payload section to `dashboard_generator.py`.
 """
 
-    with open(md_path, "w") as f:
+    with open(md_path, "w", encoding="utf-8") as f:
         f.write(md_content)
 
     json_payload = {
@@ -304,7 +304,7 @@ def generate_artifact(rows: list, date_str: str, output_dir: Path) -> tuple:
             "zero_wr_count": len(warning_strategies),
         },
     }
-    with open(json_path, "w") as f:
+    with open(json_path, "w", encoding="utf-8") as f:
         json.dump(json_payload, f, indent=2)
 
     return md_path, json_path

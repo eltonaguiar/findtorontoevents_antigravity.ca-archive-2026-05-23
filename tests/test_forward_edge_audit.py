@@ -251,7 +251,7 @@ class TestGenerateArtifact:
                 self._sample_rows(), "2026-04-30", Path(tmpdir)
             )
             assert md_path.exists()
-            content = md_path.read_text()
+            content = md_path.read_text(encoding="utf-8")
             assert "Forward-Only Edge Audit" in content
             assert "test_strat" in content
             assert "CAVEAT" in content
@@ -262,7 +262,7 @@ class TestGenerateArtifact:
                 self._sample_rows(), "2026-04-30", Path(tmpdir)
             )
             assert json_path.exists()
-            data = json.loads(json_path.read_text())
+            data = json.loads(json_path.read_text(encoding="utf-8"))
             assert "generated_at" in data
             assert "strategies" in data
             assert data["summary"]["survivors_count"] == 1
@@ -271,7 +271,7 @@ class TestGenerateArtifact:
         with tempfile.TemporaryDirectory() as tmpdir:
             rows = self._sample_rows()
             md_path, _ = generate_artifact(rows, "2026-04-30", Path(tmpdir))
-            content = md_path.read_text()
+            content = md_path.read_text(encoding="utf-8")
             assert "After-Cost Survivors" in content
             assert "test_strat" in content
 
@@ -289,7 +289,7 @@ class TestGenerateArtifact:
                 }
             ]
             md_path, _ = generate_artifact(rows, "2026-04-30", Path(tmpdir))
-            content = md_path.read_text()
+            content = md_path.read_text(encoding="utf-8")
             assert "Zero-WR Strategies" in content
             assert "dead_strat" in content
 
@@ -298,9 +298,9 @@ class TestGenerateArtifact:
             md_path, json_path = generate_artifact(
                 self._sample_rows(), "2026-04-30", Path(tmpdir)
             )
-            content = md_path.read_text()
+            content = md_path.read_text(encoding="utf-8")
             assert "OPT-IN SIDECAR" in content
-            data = json.loads(json_path.read_text())
+            data = json.loads(json_path.read_text(encoding="utf-8"))
             assert "opt-in sidecar" in data["wiring_status"]
 
 
@@ -344,7 +344,7 @@ class TestIntegration:
             rows = compute_strategy_stats(picks, costs)
             md_path, json_path = generate_artifact(rows, "2026-04-30", Path(tmpdir))
             assert md_path.exists()
-            data = json.loads(json_path.read_text())
+            data = json.loads(json_path.read_text(encoding="utf-8"))
             assert "strategies" in data
             # At least some strategies should be found
             assert len(data["strategies"]) > 0
