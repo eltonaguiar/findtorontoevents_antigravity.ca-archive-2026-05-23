@@ -16,22 +16,29 @@
 4. **The critical failure:** when a pick closes, `forward_validator.py` calls `save_closed_picks()` but does NOT re-run `annotate_picks_with_forward_gate()` on remaining active picks to update their `forward_wr` from the newly-computed strategy stats.
 5. Also: `annotate_picks_with_forward_gate()` is called in `run_validation()` but AFTER `save_strategy_performance()` — so picks are saved with stale forward_wr values before the updated strategy stats are used to annotate them.
 
-**Fix Implementation:**
-```python
-# In forward_validator.py, after save_strategy_performance(perf) in run_validation():
-# Re-annotate ALL active picks with the FRESHLY computed strategy stats
-# BEFORE saving them (so forward_wr reflects the latest closed picks)
-# MOVE this block BEFORE save_active_picks() call
-if still_active and perf:
-    n_val = annotate_picks_with_forward_gate(still_active, perf)
-    enrich_picks_with_elite_score(still_active, DATA_DIR)  # refresh elite_score too
-# THEN save — picks now have correct forward_wr + updated elite_score
-save_active_picks(still_active)
-```
-**Expected Impact:** Active picks gain real forward_wr from actual closed trades. ML ranker's `strategy_forward_wr` feature (40% weight) becomes meaningful. ~153 strategies currently below 0.55 WR will be correctly ranked — low-WR strategies won't get high scores from Method C.
+**Fix Implementation (precise):**
+File: `alpha_engine/forward_validator.py`, function `run_validation()` at line ~1682.
 
-**Files to modify:**
-- `alpha_engine/forward_validator.py`: move `annotate_picks_with_forward_gate()` and `enrich_picks_with_elite_score()` BEFORE `save_active_picks()`, so picks are annotated with fresh strategy stats before persistence.
+Current order (BUG — picks saved before annotation):
+```
+line 1704: save_active_picks(still_active)   # ← saves STALE forward_wr
+...
+line 1720: save_strategy_performance(perf)
+line 1724: annotate_picks_with_forward_gate(still_active, perf)
+line 1727: enrich_picks_with_elite_score(still_active, DATA_DIR)
+line 1731: save_active_picks(still_active)   # ← now correct, but only if same process
+```
+
+Fix: Insert annotation BEFORE the first save. Add after `validate_picks()` returns (after line ~1702):
+```python
+# [FIX P0-A] Annotate with freshly computed stats BEFORE first save
+# This ensures forward_wr reflects the LATEST closed picks from this cycle
+if still_active and perf:
+    annotate_picks_with_forward_gate(still_active, perf)
+    enrich_picks_with_elite_score(still_active, DATA_DIR)
+```
+
+Then the first `save_active_picks(still_active)` at line 1704 will persist correctly-annotated picks. This fix does NOT remove the existing annotation at line 1724+1727 — the second pass is still valuable as a safety net for picks that were in `still_active` before `run_validation()` was called.
 
 ---
 
@@ -40,38 +47,49 @@ save_active_picks(still_active)
 
 **Root Cause:** `non_crypto_policy.py` and `elite_scorer.py` do NOT load `strategy_performance.json` data when computing non-crypto elite scores. The `compute_all_strategy_stats()` in `forward_validator.py` writes strategy performance there, but `elite_scorer.py` only uses it for the Wilson lower bound score — not for the forward_wr or regime components that dominate the Method C scoring.
 
-**Fix Implementation:**
-In `alpha_engine/elite_scorer.py` — in the Method C scoring path, add strategy_performance loading for non-crypto picks:
+**Fix Implementation (precise):**
+File: `alpha_engine/elite_scorer.py`, function `_get_strategy_forward_wr()` at line ~1428.
 
-```python
-# In _method_c_scoring() or equivalent, around line ~1540:
-# Load strategy_performance.json for non-crypto picks
-if category not in ('crypto', 'meme'):
-    try:
-        from alpha_engine.forward_validator import load_strategy_performance
-        strat_perf = load_strategy_performance()
-        # Use per-(source_system, strategy) row if available, else by-name
-        src = pick.get('source_system', '') or ''
-        row = strat_perf.get(strategy, {}).get('by_source_system', {}).get(src, {})
-        if not row:
-            row = strat_perf.get(strategy, {})
-        if row:
-            fwr = row.get('win_rate', 0.5)
-            forward_trades = row.get('closed_picks', 0)
-            # Override the stale default values
-            pick['forward_wr'] = fwr
-            pick['forward_trades'] = forward_trades
-    except Exception:
-        pass  # graceful fallback
+The function already accepts `strategy_perf: Optional[dict]` as a parameter and already prefers strategy_perf over pick-level data (if `sp_trades >= fw_trades`). **The problem is that `strategy_perf` is often `None` when called from `enrich_picks_with_elite_score()` for non-crypto picks** — the caller doesn't always pass it.
+
+Trace the call chain:
+```
+enrich_picks_with_elite_score() line 3030
+  → compute_method_c_score() line 1512
+    → _get_strategy_forward_wr(pick, strategy_perf=None)  # ← strategy_perf often None for non-crypto!
 ```
 
-Also: the `non_crypto_policy.py` has `min_forward_wr: 0.50` as default. This should use the actual per-strategy forward_wr from strategy_performance.json, not a hardcoded floor.
+`compute_method_c_score()` loads `strategy_perf` via `load_strategy_performance(data_dir)` but only within Method C. For non-crypto picks, the `_get_strategy_forward_wr` call path is:
 
-**Expected Impact:** Non-crypto picks gain correct forward_wr and strategy-quality signals. Expect 800+ non-crypto picks to jump from elite_score < 0.5 to meaningful scores (B/C grade). This directly improves forward WR for FOREX, COMMODITY, EQUITY asset classes.
+1. **Best fix** — In `compute_method_c_score()` (line ~1512), before calling `_get_strategy_forward_wr(pick, strategy_perf)`, inject per-asset-class forward_wr from strategy_performance for non-crypto:
+```python
+# [FIX P0-B] Inject real forward_wr for non-crypto from strategy_performance
+# This runs BEFORE _get_strategy_forward_wr, so it populates pick['forward_wr']
+# which _get_strategy_forward_wr will then use when strategy_perf has ≥ trades
+ac = pick.get('category', 'unknown')
+if ac not in ('crypto', 'meme') and strategy_perf:
+    strat_name = pick.get('strategy', '')
+    strat_row = strategy_perf.get(strat_name, {})
+    ac_stats = strat_row.get('by_asset_class', {}).get(ac, {})
+    if ac_stats.get('closed', 0) >= 3:
+        # Override stale 0.5 with real per-asset-class WR
+        pick['forward_wr'] = ac_stats.get('win_rate', pick.get('forward_wr', 0.5))
+        pick['forward_trades'] = ac_stats.get('closed', pick.get('forward_trades', 0))
+```
+Insert this block around line 1540 in `compute_method_c_score()`, before `fwr = _get_strategy_forward_wr(pick, strategy_perf)`.
 
-**Files to modify:**
-- `alpha_engine/elite_scorer.py`: add strategy_performance.json loading for non-crypto in Method C scoring
-- `alpha_engine/non_crypto_policy.py`: replace hardcoded `min_forward_wr: 0.50` with per-strategy value from strategy_performance
+2. **Also fix** `non_crypto_policy.py` — replace hardcoded `min_forward_wr: 0.50` with per-strategy lookup (line ~198, 216, 225, 323, 354):
+```python
+# Replace all min_forward_wr: 0.50 with dynamic lookup
+from alpha_engine.elite_scorer import load_strategy_performance
+try:
+    sp = load_strategy_performance()
+    strat_row = sp.get(strategy, {})
+    ac_row = strat_row.get('by_asset_class', {}).get(category, {})
+    min_fwr = ac_row.get('win_rate', 0.50) * 0.9  # 90% of strategy WR as minimum
+except:
+    min_fwr = 0.50
+```
 
 ---
 
@@ -466,6 +484,49 @@ REGIME_STRATEGY_MAP = {
 
 ### P3-C: OOS Forward WR Tracking Dashboard
 **Create:** `audit_dashboard/dashboard_enhancements.js` section showing per-strategy forward WR over time (rolling 30-day, 90-day, all-time). This gives real-time visibility into which strategies are actually making money forward, not just backtested.
+
+---
+
+## Swarm Implementation Guidance
+
+*Generated via brainstorm swarm analysis of the 8 action items.*
+
+### Optimal Implementation Order (Dependency Chain)
+
+```
+Phase 1 — Unstick the Foundation (do first, unlocks everything)
+  P0-A → P0-B
+  Reason: P0-B (non-crypto scoring) needs real forward_wr data. P0-B feeds
+  into P1-A (regime gate will use elite_score). P1-A feeds P1-B (cost model
+  uses TP/SL adapted by regime). P1-B feeds P1-C (inverse backtest needs
+  real PnL from cost-adjusted picks).
+
+Phase 2 — Deploy System Intelligence (high impact, moderate effort)
+  P1-A → P1-B
+
+Phase 3 — Measure and Scale (build measurement infrastructure)
+  P1-C → P2-B
+
+Phase 4 — Clean Up and Optimize
+  P2-A → P2-C
+```
+
+### Top 3 Highest-Leverage Items
+
+**#1: P0-A — Fix forward_wr update flow** (Complexity: Low, Impact: Highest)
+- Unsticks ML ranker's #1 feature (40% weight)
+- Enables ALL downstream items to use real data
+- Estimated 5-15% improvement in forward WR immediately
+
+**#2: P0-B — Load strategy_performance for non-crypto** (Complexity: Medium, Impact: High)
+- Fixes 1232 broken scores → real B/C grades
+- Directly improves FOREX, COMMODITY, EQUITY pick quality
+- Estimated 10-20% uplift in non-crypto forward WR
+
+**#3: P1-A — Deploy regime gate in production** (Complexity: Medium, Impact: High)
+- Prevents all-LONG-in-choppy crashes (the most destructive failure mode)
+- Enables regime-adaptive TP/SL that has been dead code for months
+- Estimated 8-12% improvement in realized PnL
 
 ---
 
