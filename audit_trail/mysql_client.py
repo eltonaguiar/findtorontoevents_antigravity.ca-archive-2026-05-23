@@ -492,14 +492,15 @@ def _consensus_pick_exists(symbol: str, direction: str, entry_price: float) -> b
         cur.execute(sql, (symbol, direction, entry_price))
         row = cur.fetchone()
         _return_conn(conn)
+        conn = None  # prevent double-close if any code runs after return
         return row is not None and row[0] > 0
     except Exception as e:
         logger.warning("Dedup check failed (will allow INSERT): %s", e)
         if conn:
             try:
-                conn.close()
+                _return_conn(conn)  # return to pool (close on Full is safe)
             except Exception:
-                pass
+                conn.close()  # fallback only if pool return itself fails
         return False
 
 
