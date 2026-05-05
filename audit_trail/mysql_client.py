@@ -383,12 +383,19 @@ def mark_consensus_discord_sent(
 
 def is_healthy() -> bool:
     """Quick health check — can we reach MySQL?"""
+    conn = None
     try:
         conn = _get_conn()
         conn.ping(reconnect=False)
         _return_conn(conn)
+        conn = None
         return True
     except Exception:
+        if conn:
+            try:
+                conn.close()
+            except Exception:
+                pass
         return False
 
 
@@ -777,10 +784,17 @@ def mysql_fetch_closed_non_crypto(
         logger.info(f"MySQL: fetched {len(picks)} closed non-crypto picks")
         meta["ok"] = True
         meta["fetched"] = len(picks)
+        _return_conn(conn)
+        conn = None
         return picks, meta
     except Exception as e:
         logger.warning(f"MySQL fetch_closed_non_crypto failed: {e}")
         meta["error"] = str(e)[:500]
+        if conn:
+            try:
+                conn.close()
+            except Exception:
+                pass
         return [], meta
 
 
