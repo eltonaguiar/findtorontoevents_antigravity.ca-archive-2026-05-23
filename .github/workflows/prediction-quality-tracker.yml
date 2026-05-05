@@ -29,6 +29,16 @@ jobs:
           update-environment: false
           python-version: '3.12'
 
+      # prediction_quality_tracker.py:600 imports alpha_engine.utils.storage
+      # which requires pandas + pyarrow (Parquet helpers). decay_tracker is
+      # now lazy via PEP 562 (PR #801) so numpy isn't strictly needed at
+      # import time, but it's pulled by the storage chain in practice.
+      # (2026-05-04 GHA failures: ModuleNotFoundError numpy then pandas.)
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install numpy pandas pyarrow requests
+
       - name: Run Prediction Quality Tracker
         env:
           PYTHONPATH: ${{ github.workspace }}
