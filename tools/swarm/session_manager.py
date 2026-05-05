@@ -55,13 +55,10 @@ def _connect(db_path: Path | str | None = None) -> sqlite3.Connection:
 
 def init_db(db_path: Path | str | None = None) -> None:
     """Create tables/indices on first call. Idempotent. Enables WAL."""
-    conn = _connect(db_path)
-    try:
-        # WAL is per-database; setting once persists. Fine to set every time.
+    with get_connection(db_path) as conn:
         try:
             conn.execute("PRAGMA journal_mode=WAL")
         except sqlite3.DatabaseError:
-            # Read-only mounts or :memory: → ignore.
             pass
         conn.execute("PRAGMA synchronous=NORMAL")
         conn.execute("""
@@ -96,8 +93,6 @@ def init_db(db_path: Path | str | None = None) -> None:
             "CREATE INDEX IF NOT EXISTS idx_session_msgs ON messages(session_id, id)"
         )
         conn.commit()
-    finally:
-        conn.close()
 
 
 def new_session(
@@ -120,8 +115,7 @@ def new_session(
         else ""
     )
     meta_json = json.dumps(metadata or {}, ensure_ascii=False)
-    conn = _connect(db_path)
-    try:
+    with get_connection(db_path) as conn:
         conn.execute(
             "INSERT INTO sessions "
             "(session_id, engine, model, created_utc, last_used_utc, "
@@ -139,8 +133,6 @@ def new_session(
                 (sid, now, "user", prompt, pbytes, 0.0),
             )
         conn.commit()
-    finally:
-        conn.close()
     return sid
 
 
@@ -156,8 +148,7 @@ def record_message(
     """Append a message and bump last_used_utc on the parent session."""
     init_db(db_path)
     now = _now_utc()
-    conn = _connect(db_path)
-    try:
+    with get_connection(db_path) as conn:
         conn.execute(
             "INSERT INTO messages "
             "(session_id, ts_utc, role, content, output_bytes, latency_s) "
@@ -169,8 +160,6 @@ def record_message(
             (now, session_id),
         )
         conn.commit()
-    finally:
-        conn.close()
 
 
 def update_session(
@@ -198,29 +187,23 @@ def update_session(
     sets.append("last_used_utc = ?")
     vals.append(_now_utc())
     vals.append(session_id)
-    conn = _connect(db_path)
-    try:
+    with get_connection(db_path) as conn:
         conn.execute(
             f"UPDATE sessions SET {', '.join(sets)} WHERE session_id = ?",
             vals,
         )
         conn.commit()
-    finally:
-        conn.close()
 
 
 def get_session(
     session_id: str, db_path: Path | str | None = None
 ) -> dict[str, Any] | None:
     init_db(db_path)
-    conn = _connect(db_path)
-    try:
+    with get_connection(db_path) as conn:
         row = conn.execute(
             "SELECT * FROM sessions WHERE session_id = ?", (session_id,)
         ).fetchone()
         return dict(row) if row else None
-    finally:
-        conn.close()
 
 
 def list_active(
@@ -246,12 +229,9 @@ def list_active(
         + " AND ".join(where)
         + " ORDER BY last_used_utc DESC"
     )
-    conn = _connect(db_path)
-    try:
+    with get_connection(db_path) as conn:
         rows = conn.execute(sql, params).fetchall()
         return [dict(r) for r in rows]
-    finally:
-        conn.close()
 
 
 def expire_older_than(
@@ -262,8 +242,7 @@ def expire_older_than(
     cutoff = (
         datetime.now(timezone.utc) - timedelta(hours=hours)
     ).strftime(_UTC_FMT)
-    conn = _connect(db_path)
-    try:
+    with get_connection(db_path) as conn:
         cur = conn.execute(
             "UPDATE sessions SET status = 'expired' "
             "WHERE status = 'active' AND last_used_utc < ?",
@@ -271,8 +250,6 @@ def expire_older_than(
         )
         conn.commit()
         return cur.rowcount or 0
-    finally:
-        conn.close()
 
 
 def replay_messages(
@@ -283,16 +260,13 @@ def replay_messages(
     Suitable for stuffing into an OpenAI-style `messages=[...]` payload.
     """
     init_db(db_path)
-    conn = _connect(db_path)
-    try:
+    with get_connection(db_path) as conn:
         rows = conn.execute(
             "SELECT role, content FROM messages "
             "WHERE session_id = ? ORDER BY id ASC",
             (session_id,),
         ).fetchall()
         return [{"role": r["role"], "content": r["content"]} for r in rows]
-    finally:
-        conn.close()
 
 
 def render_md_context(

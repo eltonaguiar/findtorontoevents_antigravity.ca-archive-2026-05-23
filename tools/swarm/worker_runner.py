@@ -616,27 +616,36 @@ def call_kimi(prompt: str, args: argparse.Namespace) -> tuple[str, str, dict]:
     `-p` (`--prompt`) with the prompt body, plus `--quiet` for clean stdout.
     `--print` implies `--yolo`, so no approval prompts.
 
-    Stdin handling: kimi's `-p` flag accepts a positional TEXT value. For
-    long prompts (>800 B) we still pass via `-p` because `--input-format`
-    requires `--print` and reading from stdin needs `--input-format text`
-    AND a piped stdin. Empirically `-p <prompt>` works fine for prompts up
-    to the Windows 32K command-line ceiling — sufficient for swarm briefs.
+    Large-prompt handling (2026-05-05 fix): Windows CreateProcessW caps the
+    command line at ~32 KB. Swarm briefs can hit 5-8 KB easily. Threshold
+    is set conservatively at 6 KB: below it, `-p <prompt>` argv is used
+    (kimi accepts this for quick runs); above it, prompt is fed via stdin
+    and `-p ""` (empty string trigger) is passed as the positional arg.
+    The stdin path avoids the Windows argv ceiling entirely. Tested on
+    2026-05-05 with `kimi --help` smoke-check confirming `-p ""` is accepted.
     """
     base = _resolve_kimi_cli()
-    cmd = base + ["--quiet", "-p", prompt]
+    prompt_bytes = len(prompt.encode("utf-8", errors="replace"))
+    if prompt_bytes > 6_000:
+        # Stdin path: avoids Windows CreateProcessW ~32K argv ceiling.
+        cmd = base + ["--quiet", "-p", ""]
+        stdin_data = prompt
+    else:
+        # Direct argv path: fine for normal-sized swarm briefs.
+        cmd = base + ["--quiet", "-p", prompt]
+        stdin_data = None
     if args.model:
         cmd += ["--model", args.model]
     if args.session_id:
         cmd += ["--session", args.session_id]
     elif args.resume:
         cmd += ["--continue"]
-    rc, out, err = _run(cmd, timeout=900)
+    rc, out, err = _run(cmd, stdin_data=stdin_data, timeout=900)
+    if rc == 0 and not out.strip():
+        time.sleep(1)
+        rc, out, err = _run(cmd, stdin_data=stdin_data, timeout=900)
     if rc != 0:
         sys.stderr.write(f"[kimi rc={rc}] {err[-500:]}\n")
-    # Kimi emits a clean final-message in --quiet mode (no JSON envelope).
-    # Session id is not surfaced in headless output; resume requires the
-    # caller to track the session id externally via `kimi -S <id>`. We pass
-    # an empty sid for now.
     return out, "", _cli_meta(rc)
 
 

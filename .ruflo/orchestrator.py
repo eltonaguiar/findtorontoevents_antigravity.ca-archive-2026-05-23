@@ -839,17 +839,31 @@ Windows bridge (run from Codebuff / PowerShell):
 
     args = parser.parse_args()
 
-    # Load YAML agents
+    # Load YAML agents.
+    #
+    # ROOT CAUSE FIX 2026-05-05: previous logic was `if k not in AGENTS`, which
+    # silently DROPPED every YAML agent whose `type:` matched an inline key
+    # (all 5 of them — bug_hunter, audit_researcher, audit_quant,
+    # github_hygiene, strategist). This contradicted the inline comment
+    # ("YAML takes priority") and meant the richer YAML goal text — which
+    # contains the explicit anti-hallucination contract ("If you cannot
+    # inspect the file path, return unable_to_verify instead of inventing
+    # findings") and the `evidence` field requirement — never reached the
+    # model. That silent drop produced the 71% false-positive rate observed
+    # on the bug_hunter run (5 of 7 reported bugs were hallucinated
+    # paths/lines).
+    #
+    # Fix: YAML overrides inline (per-field merge so a YAML file that omits
+    # `model` still inherits the inline default).
     yaml_agents = load_yaml_agents()
-    # Merge YAML-loaded agents (YAML takes priority for duplicate keys)
     for k, v in yaml_agents.items():
-        if k not in AGENTS:
-            # Convert YAML format to internal format
-            AGENTS[k] = {
-                "role": v.get("role", "unknown"),
-                "model": v.get("model", FREE_MODELS["fallback"]),
-                "goal": v.get("goal", f"Execute {k} agent tasks from YAML config."),
-            }
+        existing = AGENTS.get(k, {})
+        AGENTS[k] = {
+            "role": v.get("role", existing.get("role", "unknown")),
+            "model": v.get("model", existing.get("model", FREE_MODELS["fallback"])),
+            "goal": v.get("goal", existing.get("goal",
+                          f"Execute {k} agent tasks from YAML config.")),
+        }
 
     if args.check_keys:
         print_key_status()
