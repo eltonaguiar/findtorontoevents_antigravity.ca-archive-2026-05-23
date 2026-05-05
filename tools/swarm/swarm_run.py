@@ -526,12 +526,13 @@ def main() -> int:
 
     # api_engines: engines in ENGINE_KEY_ENVS that need a key to succeed.
     # Must exactly match keys present in config_loader.ENGINE_KEY_ENVS.
-    # BUG FIX (2026-05-05): added missing codex, kimi; removed github_models
+    # BUG FIX (2026-05-05): added missing kimi; removed github_models
     # (it's in api_engines but not in ENGINE_KEY_ENVS, so its .get() always
     # returned () and it always passed through — the opposite of intended).
+    # Codex disabled 2026-05-05 per user request.
     api_engines = {
         "deepseek", "cerebras", "xai", "inception", "ollama_cloud",
-        "openrouter", "nous", "groq", "huggingface", "kimi", "codex",
+        "openrouter", "nous", "groq", "huggingface", "kimi",
         "gemini_api", "github_models",
     }
     skipped = []

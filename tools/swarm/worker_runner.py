@@ -5,8 +5,10 @@ Routes one prompt to a CLI/API engine, captures response, and writes
 result + raw sidecar. Logging/timing via swarm_log.CallTimer.
 
 Supported engines:
-    CLI:  claude, gemini, opencode, kilo, copilot, agent (Cursor), kimi (Moonshot), openclaude, codex (OpenAI)
+    CLI:  claude, gemini, opencode, kilo, copilot, agent (Cursor), kimi (Moonshot), openclaude
     API:  deepseek, cerebras, xai, inception, ollama_cloud, ollama_local, openrouter (driven via tools/swarm/api_consult.py)
+
+Excluded: codex (OpenAI Codex CLI — disabled 2026-05-05 per user request), freebuff (TUI-only), codebuff (TUI-only + out of credits).
 
 Usage:
     python tools/swarm/worker_runner.py --engine claude --pr 123 \\
