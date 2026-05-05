@@ -384,7 +384,10 @@ def call_openai_compat(provider: str, prompt: str, model_override: str | None,
     # Build URL: append ?model=<name> for providers that use query-param routing.
     base_url = cfg["url"]
     if model_qp_name:
-        base_url = f"{base_url}?{model_qp_name}={model}"
+        # URL-encode the model name to handle any special characters safely.
+        from urllib.parse import quote
+        encoded_model = quote(model, safe="")
+        base_url = f"{base_url}?{model_qp_name}={encoded_model}"
     # Pass through known sampling keys; OpenAI-compat ignores unknowns silently.
     for k in ("temperature", "top_p", "max_tokens", "max_completion_tokens",
               "presence_penalty", "frequency_penalty"):
