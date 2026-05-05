@@ -71,6 +71,7 @@ POOL_SIZE = 3
 _pool: queue.Queue = queue.Queue(maxsize=POOL_SIZE)
 _pool_lock = threading.Lock()
 _pool_initialized = False
+_install_lock = threading.Lock()  # serialize concurrent pymysql auto-install
 
 
 def _ensure_pymysql():
@@ -84,18 +85,26 @@ def _ensure_pymysql():
         return pymysql
     except ImportError:
         pass
-    # Attempt auto-install
-    try:
-        import subprocess, sys
-        subprocess.check_call(
-            [sys.executable, "-m", "pip", "install", "pymysql"],
-            stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
-        )
-    except Exception as e:
-        raise ImportError(
-            "pymysql is not installed and auto-install failed. "
-            "Add 'pymysql' to the pip install step in the workflow."
-        ) from e
+    # Only one thread installs; others wait and retry import afterward.
+    with _install_lock:
+        # Re-check — another thread may have installed while we waited.
+        try:
+            import pymysql
+            return pymysql
+        except ImportError:
+            pass
+        # Attempt auto-install (only one thread reaches here).
+        try:
+            import subprocess, sys
+            subprocess.check_call(
+                [sys.executable, "-m", "pip", "install", "pymysql"],
+                stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+            )
+        except Exception as e:
+            raise ImportError(
+                "pymysql is not installed and auto-install failed. "
+                "Add 'pymysql' to the pip install step in the workflow."
+            ) from e
     import pymysql
     return pymysql
 
