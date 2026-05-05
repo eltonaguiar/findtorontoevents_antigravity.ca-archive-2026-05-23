@@ -61,6 +61,7 @@ from alpha_engine.value_screener_runner import (
     fetch_market_caps_via_yfinance,
     fetch_prices_via_yfinance,
 )
+from alpha_engine import adversarial_debate as _adv
 
 logger = logging.getLogger(__name__)
 
@@ -111,6 +112,17 @@ def run_screeners(
         dividends_fetcher=dividends,
     )
     long_picks = long_screener.screen_universe(inputs, top_n=top_n_long)
+
+    # Shadow adversarial debate (B9) — stamps adversarial_score / adversarial_keep
+    # fields on each long pick. Hard no-op when UEPS_ADVERSARIAL_ENABLED is unset.
+    # Gated at the module level; never filters picks, only annotates.
+    long_picks = _adv.apply_to_picks(long_picks)
+    if _adv.is_enabled():
+        keep_count = sum(1 for p in long_picks if p.get("adversarial_keep"))
+        logger.info(
+            "[adversarial] shadow: %d/%d long picks pass debate (margin≥%.2f)",
+            keep_count, len(long_picks), _adv.KEEP_MARGIN,
+        )
 
     short_screener = ShortSideScreener(fundamentals_fetcher=fundamentals)
     short_records = [(inp.ticker, inp.fundamentals, None) for inp in inputs]

@@ -4,12 +4,11 @@ Inspired by tauricresearch/tradingagents (Apache-2.0): two opposing LLMs
 produce independent theses for each pick, then a deterministic synthesizer
 emits an adversarial score = bull_conf - bear_conf clamped to [-1, +1].
 
-This module is **opt-in / sidecar** per the CLAUDE.md Wire-Up Rule. It is
-NOT wired into any production pick path. Default-off via env flag
-`UEPS_ADVERSARIAL_ENABLED=1`. The intended caller is the UEPS top-30 emitter
-in alpha_engine/long_term_pick_contract.py — wiring lands in a follow-up PR
-once a 30-close shadow run validates Sharpe-improvement on the
-Wilson-95% lower bound.
+This module is wired to `tools/run_ueps_pickers.run_screeners` (B9, 2026-05-04)
+as a 14-day shadow run. Default-off via env flag `UEPS_ADVERSARIAL_ENABLED=1`.
+Stamps `adversarial_score` / `adversarial_keep` on long picks — never filters,
+only annotates. Flip default-on after 30-close shadow validates Sharpe improvement
+on Wilson-95% lower bound.
 
 Provider-agnostic: every supported provider exposes an OpenAI-compatible
 `/chat/completions` endpoint, so we use stdlib urllib + JSON, no SDK deps.
