@@ -39,8 +39,7 @@ jobs:
           # The guardian script writes to reports/actions_failure_guardian.json
           git add reports/actions_failure_guardian.json
           # Only commit if there are actual changes (script may produce no new output)
-          git commit -m "Update actions failure guardian status [skip ci]" || echo "No changes to commit"
-          git push
+          git commit -m "Update actions failure guardian status [skip ci]" && git push || echo "No changes to push"
 
       - name: Notify on critical failures
         if: failure()
