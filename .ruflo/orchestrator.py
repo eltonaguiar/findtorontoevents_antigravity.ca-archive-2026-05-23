@@ -36,7 +36,9 @@ from pathlib import Path
 # CONFIGURATION
 # ──────────────────────────────────────────────────────────────────
 
-REPO_ROOT = "/mnt/c/findtorontoevents_antigravity.ca"
+# Auto-detect repo root from this file's location (was hardcoded to
+# /mnt/c/findtorontoevents_antigravity.ca, breaking portability/WSL paths).
+REPO_ROOT = str(Path(__file__).resolve().parent.parent)
 INSIGHTS_DIR = f"{REPO_ROOT}/swarm_runs/ruflo-insights"
 AGENTS_DIR = f"{REPO_ROOT}/.ruflo/agents"
 
@@ -470,9 +472,12 @@ def run_swarm_audit(mode="direct", timeout=None):
         # Use tmux for true parallelism
         import threading
         results = {}
+        results_lock = threading.Lock()
 
         def _run_tmux(key):
-            results[key] = run_hermes_tmux(key, timeout=timeout or DEFAULT_TIMEOUT)
+            output = run_hermes_tmux(key, timeout=timeout or DEFAULT_TIMEOUT)
+            with results_lock:
+                results[key] = output
 
         threads = []
         for key in agents_list:
