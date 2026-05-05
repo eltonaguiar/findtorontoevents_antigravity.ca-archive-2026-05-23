@@ -186,13 +186,27 @@ def build_screener_inputs(
     price_provider: PriceProvider,
     market_caps: dict[str, float | None],
 ) -> list[ScreenerInput]:
-    """Build per-ticker input objects for the value screener."""
+    """Build per-ticker input objects for the value screener.
+
+    Mirror-pair dedup: tickers sharing the same EDGAR CIK (e.g., GOOG + GOOGL)
+    represent the same underlying company.  Only the first ticker seen for a
+    given CIK is retained — secondary share classes are silently skipped so the
+    portfolio doesn't double-count a single company's fundamentals.
+    """
     inputs: list[ScreenerInput] = []
+    seen_ciks: set[str] = set()
     for t in tickers:
         record = fundamentals_fetcher.fetch(t)
         if not record.is_complete():
             logger.info("Skipping %s — incomplete fundamentals", t)
             continue
+
+        # Dedup by EDGAR CIK — skip secondary share classes of already-seen companies.
+        if record.cik:
+            if record.cik in seen_ciks:
+                logger.info("Skipping %s — CIK %s already in universe (mirror share class)", t, record.cik)
+                continue
+            seen_ciks.add(record.cik)
 
         price = price_provider(t)
         if price is None or price <= 0:
@@ -321,12 +335,20 @@ def run(
     )
     logger.info("Built %d screener inputs (filtered from %d universe).", len(inputs), len(universe))
 
+    # Fetch prior-year fundamentals so Piotroski tests 5-9 and Beneish M use
+    # real XBRL data instead of the placeholder −2.5.
+    logger.info("Fetching prior-year fundamentals for Beneish M + full Piotroski…")
+    input_tickers = [inp.ticker for inp in inputs]
+    prior_map = fundamentals_fetcher.fetch_batch_prior(input_tickers)
+    logger.info("Got prior-year records for %d/%d tickers.", len(prior_map), len(input_tickers))
+
     long_screener = ValueScreener(
         fundamentals_fetcher=fundamentals_fetcher,
         earnings_fetcher=earnings_fetcher,
         dividends_fetcher=dividends_fetcher,
     )
-    long_picks = long_screener.screen_universe(inputs, top_n=top_n_long)
+    long_picks = long_screener.screen_universe(inputs, top_n=top_n_long,
+                                               prior_fundamentals_map=prior_map)
 
     # SHORT side from same fundamentals
     short_screener = ShortSideScreener(fundamentals_fetcher=fundamentals_fetcher)

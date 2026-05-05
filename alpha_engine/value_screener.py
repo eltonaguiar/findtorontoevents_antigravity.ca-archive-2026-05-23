@@ -366,6 +366,29 @@ def _percentiles(values: list[float | None], higher_is_better: bool) -> list[flo
 
 
 # =============================================================================
+# Helpers
+# =============================================================================
+def _extract_dividend_record(dividends: Any) -> dict[str, Any]:
+    """Convert a DividendRecord dataclass or dict to a TypedDict-compatible dict.
+
+    DividendHistoryFetcher returns a dataclass; the pick contract expects a dict
+    with only the five TypedDict fields.  Passing the raw dataclass to
+    isinstance(…, dict) always fails and produces an empty dividend_record.
+    """
+    if dividends is None:
+        return {}
+    if isinstance(dividends, dict):
+        return dividends
+    # Dataclass — extract only the TypedDict contract fields, skip None values.
+    contract_fields = (
+        "annual_yield", "payout_ratio", "consecutive_growth_years",
+        "next_ex_div_date", "history_5y",
+    )
+    return {k: getattr(dividends, k) for k in contract_fields
+            if getattr(dividends, k, None) is not None}
+
+
+# =============================================================================
 # ValueScreener facade
 # =============================================================================
 class ValueScreener:
@@ -567,7 +590,7 @@ class ValueScreener:
                 earnings_history = list(getattr(si.earnings, "history", []) or [])
                 next_earnings_date = getattr(si.earnings, "next_earnings_date", None)
 
-            dividend_record = si.dividends if isinstance(si.dividends, dict) else {}
+            dividend_record = _extract_dividend_record(si.dividends)
             catalyst_dates = [next_earnings_date] if next_earnings_date else []
 
             pick = make_long_term_value_pick(
