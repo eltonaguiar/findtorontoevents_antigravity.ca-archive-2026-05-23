@@ -476,9 +476,22 @@ def run_hermes_tmux(agent_key, timeout=DEFAULT_TIMEOUT):
         print(f"[ORCHESTRATOR] Error creating tmux for {agent_key}: {e}", file=sys.stderr)
         return None
 
-    # Wait and capture
-    print(f"[ORCHESTRATOR] Waiting {timeout}s for {agent_key} to complete...")
-    time.sleep(timeout)
+    # Wait and capture — polling loop instead of a flat sleep so we can
+    # return early if the session exits before the full timeout.
+    print(f"[ORCHESTRATOR] Waiting up to {timeout}s for {agent_key} to complete...")
+    poll_interval = 5  # seconds between checks
+    elapsed = 0
+    while elapsed < timeout:
+        time.sleep(poll_interval)
+        elapsed += poll_interval
+        # Check if the tmux session still exists.
+        alive = subprocess.run(
+            f"tmux has-session -t {session} 2>/dev/null",
+            shell=True, timeout=5
+        )
+        if alive.returncode != 0:
+            print(f"[ORCHESTRATOR] {agent_key} finished after ~{elapsed}s")
+            break
 
     try:
         out = subprocess.run(
