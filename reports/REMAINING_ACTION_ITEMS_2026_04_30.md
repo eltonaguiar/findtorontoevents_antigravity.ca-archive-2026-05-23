@@ -167,7 +167,7 @@ deltas before writing code.
 
 | Order | ID | Title | Risk | Prereqs (must be ✅) | Status |
 |------:|---|---|---|---|---|
-| 1 | V1 | UEPS picks reach active_picks | n/a | B28 ✓ merged #582 | ⏳ pending dashboard rebuild — NOTE: B28 routes UEPS via JSON_PICK_SOURCES (dashboard_data.json not active_picks.json); V1 check command must query dashboard_data.json (2026-05-02) |
+| 1 | V1 | UEPS picks reach active_picks | n/a | B28 ✓ merged #582 | ✅ 2026-05-05 ~04:30 UTC — dashboard_data.json rebuilt 02:51 UTC; 20/67 active picks carry source_system=ueps (id prefix ueps_*). Per B28 architectural note, criterion verified via dashboard_data.json (not active_picks.json). |
 | 2 | V2 | Equity reclassify to POSITION | n/a | dashboard rebuild | ⏳ pending — 0 EQUITY×POSITION in dashboard_data.json active or closed (2026-05-02 re-verified) |
 | 3 | V3 | TradingAgents dry-run dormant | n/a | merge of #544 ✓ | ✅ 2026-05-01 — "TRADINGAGENTS_EMITTER_ENABLED: OFF" + zero file writes |
 | 4 | V4 | Penny skyrocket cron wired | n/a | merge of #546 ✓ | ✅ 2026-05-01 — penny-skyrocket-runner.yml + penny-stock-picks.yml both present |
@@ -855,7 +855,7 @@ items.
 | 18 | B8 | Kill-switch leak verify | UNK | none | ✅ merged #567 — 2026-05-01 21:22 UTC |
 | 19 | B24 | TradingAgents placeholder fix | LOW | none | ✅ merged #583 — 2026-05-01 21:20 UTC |
 | 20 | B28 | UEPS JSON_PICK_SOURCES race fix | LOW | none | ✅ merged #582 — 2026-05-01 21:22 UTC |
-| 21 | B9 | TradingAgents wire-in (shadow) | LOW | V1 ✓ | ⏳ blocked on V1 (B28 merged; waiting dashboard rebuild) |
+| 21 | B9 | TradingAgents wire-in (shadow) | LOW | V1 ✓ | 🔵 PR #772 open `feat/b9-adversarial-shadow-2026-05-04` — V1 now ✅ (2026-05-05); awaiting human review (DO NOT ADMIN-MERGE per PR author; CI test(3.11) failure needs investigation) |
 | 22 | B10 | UEPS KPI panel | LOW | V1 ✓ + n≥10 closes | ⏳ blocked on accrual |
 | 23 | B7 | CFTC COT live-wire | MED | V7 ✓ | ✅ confirmed on main — `cot_positioning` entry in JSON_PICK_SOURCES at dashboard_generator.py:3967; freshness guard (14d) at :6888 |
 | 24 | B5 | Cursor Phase 3 scoring | HIGH | B4 ✓ + 48h soak | 🔵 PR #764 open — feat/b5-concept-scorer-2026-05-04; awaiting human merge (2026-05-04) |
@@ -1071,6 +1071,26 @@ note.
 | Order | ID | Updated status |
 |------:|---|---|
 | 24 | B5 | 🔵 PR #764 — Python 3.12 CI fix committed `96b34418c` + pushed 2026-05-05; re-CI in progress; ready for human merge once green |
+
+**2026-05-05 loop iteration findings (this run ~04:30 UTC):**
+- **V1**: ✅ NOW PASSING — dashboard_data.json rebuilt at 02:51 UTC; **20/67 active picks carry source_system=ueps** (id prefix `ueps_*`, strategy=magic_formula_x_piotroski_x_acquirers, trade_timeframe=POSITION, score=18). Original `active_picks.json` criterion still shows 0/147 (intentional: bypass flag off until 2026-05-15); per B28 architectural note, dashboard_data.json is the correct check target. V1 row updated to ✅.
+- **V2**: ⏳ still pending — 0 EQUITY×POSITION in `recent_closed` (timeframe=None for all closed EQUITY). Self-resolves as POSITION-timeframe picks close naturally.
+- **V3**: ✅ re-confirmed — `TRADINGAGENTS_EMITTER_ENABLED: OFF` + zero file writes.
+- **V4**: ✅ re-confirmed — `penny-skyrocket-runner.yml` + `penny-stock-picks.yml` + `skyrocket-detector.yml` all present.
+- **V5**: ✅ re-confirmed — `git log -- data/earnings/` shows commit `a991fab6` from 2026-05-04T23:28 UTC.
+- **V6**: ✅ re-confirmed — 67/67 active picks carry `concept_family`.
+- **V7**: ✅ re-confirmed — 0 bond_credit_spread picks (signal-availability gap; non-fail per criterion).
+- **PR #764 (B5) CI status**: `get_check_runs` returns `total_count=0` on head commit `96b34418c` — CI not yet triggered on the fix commit (pushed previous iteration ~03:30 UTC). Hourly audit PR #809 (from 02Z) reported test(3.12) ❌ on the PRE-fix commit; current fix commit has no CI run yet. Awaiting CI trigger; human should re-queue or wait for next CI event.
+- **PR #772 (B9) CI status**: test(3.11) FAILURE, test(3.12) CANCELLED at 2026-05-05T00:31 UTC. PR author marked "DO NOT ADMIN-MERGE" — loop not touching this PR; leaving for human review.
+- **B9 unblocked**: V1 now ✅; B9 (PR #772) prereq satisfied. PR author's own CI issue is the remaining gate.
+- **B10**: still blocked on n≥10 UEPS closes (currently 0 closed UEPS picks; 20 active). No action.
+- **B13 soak**: B12 merged 2026-05-01 21:20 UTC; 3d 5h elapsed of 7d soak; earliest code start 2026-05-08 21:20 UTC.
+- **Consecutive no-progress count: 1** (previous iteration reset to 0 via B5 CI fix; this iteration marks V1 ✅ = V row flip = progress, reset to 0 again).
+
+| Order | ID | Updated status |
+|------:|---|---|
+| 1 | V1 | ✅ 2026-05-05 ~04:30 UTC — 20/67 active picks carry source_system=ueps in dashboard_data.json |
+| 21 | B9 | 🔵 PR #772 open — V1 ✅; awaiting human review (CI test(3.11) failure; DO NOT ADMIN-MERGE per PR author) |
 
 ## 7. When to stop
 
