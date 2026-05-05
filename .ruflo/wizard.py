@@ -88,9 +88,9 @@ PAID_MODELS = {
     "opencode": {
         "model": "default",
         "key_envs": ("OPENCODE_FREE_TIER",),
-        "description": "OpenCode CLI (opencode.ai) — free tier with API key auth.",
+        "description": "OpenCode CLI (opencode.ai) — free tier, shell-out pattern (npm install -g opencode).",
         "cost": "Free tier",
-        "speed": "🚀 Fast",
+        "speed": "🚀 Fast (CLI pipe)",
     },
     "ollama_cloud": {
         "model": "llama3.2:3b",
@@ -232,8 +232,8 @@ def print_key_setup_instructions():
          "OpenRouter → API Keys → Create. Use sk-or-v1-c054..."),
         ("GEMINI_FREE_KEY", "https://aistudio.google.com/app/apikey",
          "Google AI Studio → Get API Key → Create. Free tier via aistudio.google.com"),
-        ("OPENCODE_FREE_TIER", "https://opencode.ai/settings/api-keys",
-         "OpenCode dashboard → API Keys → Create free tier key. sk-0Ei6ip8..."),
+        ("OPENCODE_FREE_TIER", "npm install -g opencode",
+         "OpenCode is a CLI tool (opencode.ai) — install via npm, auth via: opencode login"),
         ("DEEPSEEK_API", "https://platform.deepseek.com/api_keys",
          "DeepSeek platform → API Keys → Create. ~$0.27/1M input tokens"),
         ("X_AI_KEY", "https://console.x.ai",
