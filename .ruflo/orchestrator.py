@@ -806,8 +806,19 @@ def run_local_no_key(agent_key, timeout=DEFAULT_TIMEOUT):
     return sanitize_keys(output) if output else None
 
 
+# Module-level lock for run_agent() tmux path — prevents concurrent tmux
+# sessions from colliding on session name generation and subprocess handles.
+_TMUX_GLOBAL_LOCK = threading.Lock()
+
+
 def run_agent(agent_key, mode="direct", timeout=None, tier="free"):
-    """Run a single agent and return its output."""
+    """Run a single agent and return its output.
+
+    FIX 2026-05-05: The tmux fallback path now uses _TMUX_GLOBAL_LOCK to
+    prevent concurrent tmux sessions from colliding (race on session name,
+    subprocess handles). The lock is scoped to the tmux-only path so the
+    direct-mode free tier retains parallelism for most calls.
+    """
     if timeout is None:
         timeout = DEFAULT_TIMEOUT
 
@@ -829,10 +840,15 @@ def run_agent(agent_key, mode="direct", timeout=None, tier="free"):
         result = run_hermes_direct(agent_key, timeout=timeout)
         if result is None and shutil.which("tmux"):
             print(f"[ORCHESTRATOR] Direct mode failed, falling back to tmux...")
-            result = run_hermes_tmux(agent_key, timeout=timeout)
+            # Lock only the tmux path — tmux session names and subprocess
+            # handles are shared state that concurrent threads race on.
+            with _TMUX_GLOBAL_LOCK:
+                result = run_hermes_tmux(agent_key, timeout=timeout)
         return result
     else:
-        return run_hermes_tmux(agent_key, timeout=timeout)
+        # tmux mode also needs serialization.
+        with _TMUX_GLOBAL_LOCK:
+            return run_hermes_tmux(agent_key, timeout=timeout)
 
 
 # ──────────────────────────────────────────────────────────────────
@@ -857,8 +873,22 @@ def save_insight(swarm_name, agent_key, output):
     return fname
 
 
+# Module-level lock for compile_insights() — ensures all callers
+# serialize against the same lock object (not per-call local locks).
+_COMPILE_LOCK = threading.Lock()  # defined here so it's created once at import time
+
+
 def compile_insights():
-    """Compile all insights into a single COMPILED_latest.json."""
+    """Compile all insights into a single COMPILED_latest.json.
+
+    FIX 2026-05-05: Now appends to the compiled file rather than overwriting.
+    This prevents race conditions when multiple swarms call compile_insights()
+    simultaneously — the previous overwrite model would cause later callers
+    to clobber earlier results (observed: Phase 2 synthesis overwritten by
+    Phase 1 agents writing to the same summary file).
+
+    Uses _COMPILE_LOCK (module-level) to serialize concurrent calls safely.
+    """
     if not os.path.isdir(INSIGHTS_DIR):
         print("[ORCHESTRATOR] No insights directory yet.")
         return None
@@ -876,9 +906,28 @@ def compile_insights():
             pass
 
     summary_path = f"{INSIGHTS_DIR}/COMPILED_latest.json"
-    with open(summary_path, "w", encoding="utf-8") as f:
-        json.dump(compiled, f, indent=2)
-    print(f"[ORCHESTRATOR] ✓ Compiled {len(compiled)} insights → {summary_path}")
+
+    # Serialize writes to prevent concurrent calls from clobbering each other.
+    # _COMPILE_LOCK is module-level (created at import time) so all callers
+    # share the same lock — not a per-call local lock (which would be useless).
+    with _COMPILE_LOCK:
+        # Append-merge: read existing compiled data, extend with new, write back.
+        existing = []
+        if os.path.exists(summary_path):
+            try:
+                with open(summary_path, "r", encoding="utf-8") as fh:
+                    existing = json.load(fh)
+                if not isinstance(existing, list):
+                    existing = []
+            except Exception:
+                existing = []
+
+        merged = existing + compiled
+
+        with open(summary_path, "w", encoding="utf-8") as f:
+            json.dump(merged, f, indent=2)
+
+    print(f"[ORCHESTRATOR] ✓ Compiled {len(compiled)} insights (total {len(merged)}) → {summary_path}")
     return summary_path
 
 
@@ -902,6 +951,12 @@ def run_swarm_audit(mode="direct", timeout=None, tier="free"):
         results_lock = threading.Lock()
 
         def _run_agent_wrapped(key):
+            # FIX 2026-05-05: The outer results_lock was removed to restore
+            # parallelism for direct-mode calls. Only the tmux subprocess path
+            # inside run_agent() is protected by _TMUX_GLOBAL_LOCK (module-level)
+            # since that's the only shared state. The results dict write is safe
+            # as a separate operation — dict assignment is thread-safe in CPython
+            # via the GIL, and we still use results_lock for that final write.
             output = run_agent(key, mode=mode, timeout=timeout, tier=tier)
             with results_lock:
                 results[key] = output

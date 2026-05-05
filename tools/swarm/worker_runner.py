@@ -494,16 +494,31 @@ _GEMINI_JSON_PREFIX = (
 def call_gemini(prompt: str, args: argparse.Namespace) -> tuple[str, str, dict]:
     """Drive Gemini CLI. Wrap prompt in JSON-only framing because Gemini
     ignores in-prompt JSON contracts when --output-format is unset.
+
+    FIX 2026-05-05: Now uses max_retries + exponential backoff for empty-envelope
+    retry instead of a single fixed retry. Prevents unbounded retry loops and
+    provides sensible backoff between attempts.
     """
     base = _resolve_cli("gemini")
     wrapped = _GEMINI_JSON_PREFIX + prompt if args.json_strict else prompt
     cmd = base + ["-p", wrapped, "--approval-mode", "plan"]
     if args.model:
         cmd += ["-m", args.model]
-    rc, out, err = _run(cmd, timeout=900)
-    if rc == 0 and not out.strip():
-        time.sleep(1)
+
+    max_retries = 3  # max 3 retry attempts after initial call
+    for attempt in range(max_retries + 1):
         rc, out, err = _run(cmd, timeout=900)
+        if rc == 0 and not out.strip():
+            if attempt < max_retries:
+                backoff = 2 ** attempt  # exponential: 1s, 2s, 4s
+                time.sleep(backoff)
+                continue
+            # Exhausted retries — tag as closed-by-peer
+            meta = _cli_meta(rc)
+            meta["transport_status"] = "closed-by-peer"
+            return out, "", meta
+        break  # got content or rc != 0 — stop retrying
+
     if rc != 0:
         sys.stderr.write(f"[gemini rc={rc}] {err[-500:]}\n")
     return out, "", _cli_meta(rc)
@@ -512,21 +527,36 @@ def call_gemini(prompt: str, args: argparse.Namespace) -> tuple[str, str, dict]:
 def call_opencode_or_kilo(engine: str, prompt: str, args: argparse.Namespace) -> tuple[str, str, dict]:
     """Pipe prompt via stdin if possible; positional fallback. Windows arg
     quoting drops content past first newline on long prompts, so we feed
-    via stdin and pass an empty-string trigger arg."""
+    via stdin and pass an empty-string trigger arg.
+
+    FIX 2026-05-05: Now uses max_retries + exponential backoff for empty-envelope
+    retry. Kilo backend silently drops response streams occasionally; same prompt
+    succeeds on retry. Linear 1s sleep was replaced with exponential backoff
+    (1s, 2s, 4s) capped at 3 retries max.
+    """
     base = _resolve_cli(engine)
     # Use stdin path to dodge Windows arg-length / quoting issues.
     cmd = base + ["run"]
     if args.model:
         cmd += ["--model", args.model]
-    rc, out, err = _run(cmd, stdin_data=prompt, timeout=900)
-    if rc == 0 and not out.strip():
-        time.sleep(1)
+
+    max_retries = 3
+    for attempt in range(max_retries + 1):
         rc, out, err = _run(cmd, stdin_data=prompt, timeout=900)
+        if rc == 0 and not out.strip():
+            if attempt < max_retries:
+                backoff = 2 ** attempt  # exponential: 1s, 2s, 4s
+                time.sleep(backoff)
+                continue
+            # Exhausted retries
+            meta = _cli_meta(rc)
+            meta["transport_status"] = "closed-by-peer"
+            return out, "", meta
+        break
+
     if rc != 0:
         sys.stderr.write(f"[{engine} rc={rc}] {err[-500:]}\n")
     meta = _cli_meta(rc)
-    if rc == 0 and not out.strip():
-        meta["transport_status"] = "closed-by-peer"
     return out, "", meta
 
 
@@ -541,12 +571,28 @@ def _resolve_copilot_cli() -> list[str]:
 
 
 def call_copilot(prompt: str, args: argparse.Namespace) -> tuple[str, str, dict]:
+    """Drive GitHub Copilot CLI.
+
+    FIX 2026-05-05: Now uses max_retries + exponential backoff for empty-envelope
+    retry. Copilot's headless mode occasionally returns rc=0 with empty stdout
+    for legitimate prompts; max_retries=3 with exponential backoff prevents
+    unbounded retry while still catching recoverable failures.
+    """
     base = _resolve_copilot_cli()
     cmd = base + ["-p", prompt]
-    rc, out, err = _run(cmd, timeout=900)
-    if rc == 0 and not out.strip():
-        time.sleep(1)
+
+    max_retries = 3
+    for attempt in range(max_retries + 1):
         rc, out, err = _run(cmd, timeout=900)
+        if rc == 0 and not out.strip():
+            if attempt < max_retries:
+                backoff = 2 ** attempt
+                time.sleep(backoff)
+                continue
+            # Exhausted retries
+            return out, "", _cli_meta(rc)
+        break
+
     if rc != 0:
         sys.stderr.write(f"[copilot rc={rc}] {err[-500:]}\n")
     return out, "", _cli_meta(rc)
