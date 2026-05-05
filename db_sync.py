@@ -59,7 +59,7 @@ SOURCE_DATABASES = [
     # (db_name,                      mysql_user,                      mysql_password)
     # Direct MySQL (remote access enabled on mysql.50webs.com):
     ("ejaguiar1_events",             "ejaguiar1_events",              "0nOj4g4RA%FD9P4c7iq)"),
-    ("ejaguiar1_memecoin",           "ejaguiar1_memecoin",            "testing123"),
+    ("ejaguiar1_memecoin",           "ejaguiar1_memecoin",            os.environ.get("MEMECOIN_DB_PASS", "")),
     ("ejaguiar1_stocks",             "ejaguiar1_stocks",              "stocks"),
     # PHP export fallback (remote MySQL blocked, server-side access only):
     ("ejaguiar1_sportsbet",          "ejaguiar1_sportsbet",           "eltonsportsbets"),

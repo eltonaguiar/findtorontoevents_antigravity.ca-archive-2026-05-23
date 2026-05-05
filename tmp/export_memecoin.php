@@ -1,6 +1,6 @@
 <?php
 $pdo = new PDO('mysql:host=localhost;dbname=ejaguiar1_memecoin;charset=utf8mb4',
-    'ejaguiar1_memecoin', 'testing123');
+    'ejaguiar1_memecoin', getenv('MEMECOIN_DB_PASS') ?: '');
 $pdo->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);
 
 $missing = array(
