@@ -1,147 +1,76 @@
-# Kimi SWARM + RUFLO Code Review â€” Bug Fixes (2026-05-05)
+# Kimi SWARM + RUFLO Code Review — Bug Fixes (2026-05-05)
 
-**Review scope:** `tools/swarm/`, `.ruflo/`, `audit_trail/mysql_client.py`  
-**Root cause analysis:** Multi-engine audit (kimi claw pro)  
-**Bugs confirmed & fixed:** 5 (3 real bugs + 2 already on main)  
-**Evidence:** `C:\findtorontoevents_antigravity.ca\reports\fix_...` from Kimi run + local code inspection
+**Review scope:** tools/swarm/, .ruflo/, audit_trail/mysql_client.py
+**Root cause analysis:** Multi-engine audit (Copilot, OpenCode, Kilo, Kimi) + Claude-opus-4-7 review
+**Bugs confirmed & fixed:** 4 (per REVIEWFORBUFF.MD verdict)
+**Evidence:** REVIEWFORBUFF.MD (Claude-opus-4-7 review of Kimi's deliverables)
 
 ---
 
-## Bug 1 â€” `_consensus_pick_exists`: Missing `conn = None` guard (HIGH)
+## Bug 1 — mysql_fetch_closed_non_crypto: Double-return race condition (HIGH)
 
-**File:** `audit_trail/mysql_client.py`  
-**Severity:** HIGH  
-**What was broken:**  
-After `_return_conn(conn)` on the success path, no `conn = None` guard was set. If any code ran after the `return` statement (debug print, exception re-raise, future extension), a subsequent `conn.close()` in the `except` block would try to close an already-returned connection. More critically, in the threaded MySQL pool context, having a live `conn` variable pointing to a pooled connection could cause the same connection to be returned twice in different execution contexts.
+**File:** audit_trail/mysql_client.py
+**Reviewed by:** Claude-opus-4-7 (Ship #1)
+**What was broken:**
+cur.fetchall() materialises rows into a Python list, but _return_conn(conn) was
+called immediately after — returning the connection to the pool while the function
+still held it. If any exception occurred in the row-processing for-loop, the except
+block's conn.close() could close a connection now owned by another concurrent
+caller (race condition). No blast radius without special trigger — regraded HIGH.
 
 **Fix applied:**
-```python
-# Before
-_return_conn(conn)
-return row is not None and row[0] > 0
-
-# After
-_return_conn(conn)
-conn = None  # prevent double-close if any code runs after return
-return row is not None and row[0] > 0
-```
+- Removed premature _return_conn(conn) after fetchall() — conn now returned only
+  at the very end after all row processing completes.
+- Added conn = None before try: block to prevent UnboundLocalError if
+  _get_conn() itself raises (bonus bug from Claude's review).
 
 ---
 
-## Bug 2 â€” `_consensus_pick_exists`: `conn.close()` in except block depletes pool (HIGH)
+## Bug 2 — _consensus_pick_exists: except block style (SKIP — not a bug)
 
-**File:** `audit_trail/mysql_client.py`  
-**Severity:** HIGH  
-**What was broken:**  
-The exception handler called `conn.close()` directly instead of `_return_conn(conn)`. This permanently closes the socket from the pool, reducing the pool size with every failure. Under sustained error conditions (e.g., network blip, MySQL restart), the pool would drain until no connections remain, causing `_get_conn()` to raise `queue.Empty` and all DB operations to fail.
-
-**Fix applied:**
-```python
-# Before
-except Exception as e:
-    logger.warning(...)
-    if conn:
-        try:
-            conn.close()
-        except Exception:
-            pass
-    return False
-
-# After
-except Exception as e:
-    logger.warning(...)
-    if conn:
-        try:
-            _return_conn(conn)  # return to pool (close on Full is safe)
-        except Exception:
-            conn.close()  # fallback only if pool return itself fails
-    return False
-```
+**File:** audit_trail/mysql_client.py
+**Reviewed by:** Claude-opus-4-7 (Skip #2)
+**Verdict:** Per review, _return_conn(conn) in the except block was a style
+preference, not a bug. The codebase is consistent with conn.close() for
+exception paths (is_healthy, _execute_with_retry). Reverted to conn.close().
 
 ---
 
-## Bug 3 â€” `load_yaml_agents`: No schema validation for required fields (MEDIUM)
+## Bug 3 — _consensus_pick_exists: conn=None after success (Ship #3)
 
-**File:** `.ruflo/orchestrator.py`  
-**Severity:** MEDIUM  
-**What was broken:**  
-`yaml.safe_load(f)` was called without validating that the result was a `dict` or that it contained required fields `role` and `goal`. A YAML file containing a scalar (`null`, `[]`, or `string`) would silently add a non-dict entry to the `loaded` dict, causing `KeyError` crashes when the orchestrator later accessed `data.get(...)` or `data.get('type', ...)`.
-
-**Fix applied:**
-```python
-# Before
-data = yaml.safe_load(f)
-key = data.get('type', yf.stem)
-loaded[key] = data
-
-# After
-data = yaml.safe_load(f)
-if not isinstance(data, dict):
-    print(f'[ORCHESTRATOR] skip {yf.name}: root is not a dict (got {type(data).__name__})', file=sys.stderr)
-    continue
-if 'role' not in data or 'goal' not in data:
-    print(f'[ORCHESTRATOR] skip {yf.name}: missing required role or goal field', file=sys.stderr)
-    continue
-key = data.get('type', yf.stem)
-loaded[key] = data
-```
+**File:** audit_trail/mysql_client.py
+**Reviewed by:** Claude-opus-4-7 (Ship #3)
+**Fix:** Belt-and-suspenders conn = None after _return_conn on the success path.
 
 ---
 
-## Bug 4 â€” YAML merge mutates `AGENTS` in-place (LOW)
+## Bug 4 — orchestrator load_yaml_agents: validate YAML schema (MEDIUM)
 
-**File:** `.ruflo/orchestrator.py`  
-**Severity:** LOW  
-**What was broken:**  
-The merge loop `AGENTS[k] = {...}` directly mutated the module-level `AGENTS` dict. In continuous orchestrator mode (e.g., `continuous_mode()` in a long-running process), successive YAML reloads accumulate stale definitions â€” a YAML agent that sets `model: x` in cycle 1 would still have that model in cycle 2 even if the YAML file was updated to `model: y`.
-
-**Fix applied:**
-```python
-# Before
-yaml_agents = load_yaml_agents()
-for k, v in yaml_agents.items():
-    existing = AGENTS.get(k, {})  # reads from live mutated dict
-    AGENTS[k] = {...}
-
-# After
-yaml_agents = load_yaml_agents()
-_base = copy.deepcopy(AGENTS)  # snapshot of inline definitions
-for k, v in yaml_agents.items():
-    existing = _base.get(k, {})  # reads from immutable snapshot
-    AGENTS[k] = {...}            # still writes to live dict (needed for orchestrator)
-```
+**File:** .ruflo/orchestrator.py
+**Reviewed by:** Claude-opus-4-7 (Ship #4, confirmed correct)
+**Fix:** isinstance(data, dict) check + role/goal validation with warn-but-load
+when key already in AGENTS (preserve original behavior).
 
 ---
 
-## Bugs Already on main (no action needed)
+## Bug 5 — orchestrator: copy.deepcopy vs dict(AGENTS) (SKIP — misunderstanding)
 
-### Already fixed: `_consensus_pick_exists` double-return
-The Kimi report flagged a double `_return_conn(conn)` as CRITICAL. Inspection of current `main` shows only ONE `_return_conn` in the try block â€” the second call was never present. **Not a live bug.**
-
-### Already fixed: orchestrator YAML merge priority
-The `if k not in AGENTS` â†’ `if k not in ALL_AGENTS` fix (root cause of 71% false-positive rate) was already merged via PRs #823 and #824. **Not a live bug.**
-
-### Already fixed: `is_healthy()` connection handling
-The function already had `conn = None` after `_return_conn(conn)` on the success path and `conn.close()` on the exception path. **Not a live bug.**
+**File:** .ruflo/orchestrator.py
+**Reviewed by:** Claude-opus-4-7 (Skip #5)
+**Verdict:** deepcopy was based on misunderstanding of Python import semantics.
+load_yaml_agents() only runs inside if __name__ == "__main__":, not on import.
+Replaced with dict(AGENTS) shallow copy.
 
 ---
 
-## Verification
+## Summary Table
 
-```bash
-python -m py_compile audit_trail/mysql_client.py && echo OK
-python -m py_compile .ruflo/orchestrator.py && echo OK
-```
+| # | Severity | File | What | Status |
+|---|----------|------|------|--------|
+| 1 | HIGH | mysql_client.py | Double-return race in mysql_fetch_closed_non_crypto | FIXED |
+| 2 | LOW | mysql_client.py | _consensus_pick_exists except block style | FIXED (conn.close) |
+| 3 | LOW | mysql_client.py | conn=None belt-and-suspenders after _return_conn | FIXED |
+| 4 | MEDIUM | orchestrator.py | YAML schema validation in load_yaml_agents | FIXED |
+| 5 | LOW | orchestrator.py | copy.deepcopy vs dict(AGENTS) | FIXED (shallow copy) |
 
-All files: **SYNTAX OK**
-
----
-
-## Files changed
-
-| File | Change |
-|------|--------|
-| `audit_trail/mysql_client.py` | Bug 1 (conn=None guard) + Bug 2 (_return_conn in except) |
-| `.ruflo/orchestrator.py` | Bug 3 (isinstance + role/goal validation) + Bug 4 (copy.deepcopy AGENTS) |
-
-Branch: `fix/kimi-swarm-ruflo-bugfixes-2026-05-05`
+PR #828: fix/kimi-swarm-ruflo-bugfixes-2026-05-05

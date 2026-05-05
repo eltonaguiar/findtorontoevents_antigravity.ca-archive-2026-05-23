@@ -245,7 +245,7 @@ AGENTS = {
             "(4) stale reference to antigravity_ca instead of antigravity.ca, "
             "(5) strategies with elite_score > 90 but forward_wr = 0.5 (ghost elite), "
             "(6) unclosed DB connections, (7) missing error handling. "
-            "Return JSON: {\"bugs\": [{\"file\", \"line\", \"severity\", \"fix\"}]}"
+            "Return JSON: {\"bugs\": [{\"file\": \"<path>\", \"line\": \"<num>\", \"severity\": \"<HIGH|MEDIUM|LOW>\", \"fix\": \"<description>\"}]}"
         ),
     },
     "strategist": {
