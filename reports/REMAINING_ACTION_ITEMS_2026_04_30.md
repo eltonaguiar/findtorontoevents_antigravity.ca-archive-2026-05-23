@@ -1058,6 +1058,20 @@ note.
 | 31 | B26 | ✅ merged #608 — 2026-05-03T21:57 UTC |
 | 21 | B9 | 🔵 PR #772 open `feat/b9-adversarial-shadow-2026-05-04` — another agent opened 2026-05-04 claiming V1 met; V1 not confirmed today (0/40 dashboard picks are UEPS); awaiting human review |
 
+**2026-05-05 loop iteration findings (this run ~03:30 UTC):**
+- **Action taken (PROGRESS — resets no-progress counter to 0):** Fixed Python 3.12 CI failure on PR #764 (B5 concept scorer).
+  - Root cause: `concept_gate_shadow_audit` was documented in the PR description as a manual hook addition to `audit_trail/quality_gates.py` (blocked from push by 413 git-proxy limit). On Python 3.12 `quality_gates.py` loads successfully (deps available), so the missing attribute raised `AttributeError` — not caught by the `except (ImportError, ModuleNotFoundError)` guard. On Python 3.11 CI the module fails to import → skip. Only 3.12 saw the failure.
+  - Fix: appended `concept_gate_shadow_audit()` function to `audit_trail/quality_gates.py` (27 lines, read-only helper, no prod-behaviour change).
+  - Verified: `python3.12 -m pytest tests/test_concept_scorer.py` → **27/27 passed** (was 26 passed, 1 failed).
+  - Committed as `96b34418c` on branch `feat/b5-concept-scorer-2026-05-04`, pushed successfully.
+  - PR #764 CI should now re-run and pass all 3 checks (test(3.11) + test(3.12) + scan).
+- **Consecutive no-progress count: RESET TO 0** (concrete progress: CI fix pushed, advancing B5 toward merge).
+- **B13 soak reminder**: B12 merged 2026-05-01 21:20 UTC; 7d soak → earliest 2026-05-08 21:20 UTC. Next iteration can begin B13 prep.
+
+| Order | ID | Updated status |
+|------:|---|---|
+| 24 | B5 | 🔵 PR #764 — Python 3.12 CI fix committed `96b34418c` + pushed 2026-05-05; re-CI in progress; ready for human merge once green |
+
 ## 7. When to stop
 
 The loop completes when:
