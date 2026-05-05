@@ -465,13 +465,29 @@ def run_hermes_tmux(agent_key, timeout=DEFAULT_TIMEOUT):
         print(f"[ORCHESTRATOR] Error creating tmux for {agent_key}: {e}", file=sys.stderr)
         return None
 
-    # Wait and capture
-    print(f"[ORCHESTRATOR] Waiting {timeout}s for {agent_key} to complete...")
-    time.sleep(timeout)
+    # Wait and capture — polling loop instead of a flat sleep so we can
+    # return early if the session exits before the full timeout.
+    print(f"[ORCHESTRATOR] Waiting up to {timeout}s for {agent_key} to complete...")
+    poll_interval = 5  # seconds between checks
+    elapsed = 0
+    while elapsed < timeout:
+        time.sleep(poll_interval)
+        elapsed += poll_interval
+        # Check if the tmux session still exists.
+        alive = subprocess.run(
+            f"tmux has-session -t {session} 2>/dev/null",
+            shell=True, timeout=5
+        )
+        if alive.returncode != 0:
+            # Session exited — agent finished (or crashed).
+            break
 
     try:
+        # -S 0 captures from the beginning of scrollback (full output).
+        # -S -500 (old default) only captures the last 500 lines; long
+        # agent responses were silently truncated.
         out = subprocess.run(
-            f"tmux capture-pane -t {session} -p -S -500",
+            f"tmux capture-pane -t {session} -p -S 0",
             shell=True, capture_output=True, text=True, timeout=15
         )
         text = sanitize_keys(out.stdout)
@@ -832,8 +848,8 @@ Windows bridge (run from Codebuff / PowerShell):
                         help="List all registered agents")
     parser.add_argument("--check-keys", action="store_true",
                         help="Show which paid API keys are available")
-    parser.add_argument("--tier", choices=["free", "paid", "hybrid", "local", "auto"], default="free",
-                        help="Model tier: free=Hermes free models, paid=direct API, hybrid=paid then free, local=keyless Ollama, auto=local then free")
+    parser.add_argument("--tier", choices=["free", "paid", "hybrid", "local", "auto"], default="hybrid",
+                        help="Model tier: free=Hermes free models, paid=direct API, hybrid=paid then free (default), local=keyless Ollama, auto=local then free")
     parser.add_argument("--no-verify", action="store_true",
                         help="Skip hermes binary verification")
 

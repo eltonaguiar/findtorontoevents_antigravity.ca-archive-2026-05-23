@@ -248,7 +248,18 @@ def _post(url: str, body: dict, key: str | None = None, timeout: int = 180,
     req = urllib.request.Request(url, data=data, headers=headers)
     with urllib.request.urlopen(req, timeout=timeout) as r:
         status = r.getcode() or 200
-        return json.loads(r.read().decode("utf-8")), status
+        raw = r.read().decode("utf-8")
+        try:
+            return json.loads(raw), status
+        except json.JSONDecodeError as exc:
+            # HTML-200: provider returned a maintenance/WAF/gateway page with
+            # HTTP 200. Raise a clear RuntimeError so callers can distinguish
+            # this from a real parse failure on valid API JSON.
+            preview = raw[:200].replace("\n", " ")
+            raise RuntimeError(
+                f"{url}: expected JSON but got non-JSON at HTTP {status} "
+                f"(line {exc.lineno}, col {exc.colno}): {preview!r}"
+            ) from exc
 
 
 def _empty_meta() -> dict:

@@ -53,6 +53,16 @@ CLI_ENGINES = {"claude", "gemini", "opencode", "kilo", "copilot", "agent", "kimi
 PTY_ENGINES = {"freebuff"}
 API_ENGINES = {"deepseek", "cerebras", "xai", "inception", "ollama_cloud", "ollama_local", "openrouter", "nous", "groq", "huggingface", "gemini_api", "github_models", "pollinations"}
 
+# Substrings that reliably indicate an HTML error page masquerading as JSON.
+# Layer 1 (doc-level): standard DOCTYPE/html headers.
+# Layer 2 (body-level): Cloudflare/Nginx/CDN gateway signals at HTTP 200.
+_HTML_SIGNALS_L1 = ("<!doctype", "<html", "<head", "<body")
+_HTML_SIGNALS_L2 = (
+    "cloudflare", "nginx", "apache", "502 bad gateway", "503 service",
+    "access denied", "captcha", "just a moment", "attention required",
+    "enable javascript", "checking your browser",
+)
+
 # Cursor `agent` CLI ships outside %APPDATA%/npm — its installer drops a
 # .cmd shim under %LOCALAPPDATA%/cursor-agent/. _resolve_cli() only probes
 # %APPDATA%/npm + PATH, so we add an explicit override here so the
@@ -272,6 +282,14 @@ def _try_parse_unwrapped(s: str) -> dict | None:
 
 def _extract_json_object(s: str) -> dict | None:
     s = _strip_code_fences(s)
+    # Layer-1 HTML detection: doctype / root element → definitely not JSON.
+    head = s[:200].lower().lstrip()
+    if any(head.startswith(sig) for sig in _HTML_SIGNALS_L1):
+        sys.stderr.write(
+            f"[worker] _extract_json_object: HTML page detected (L1 signal), "
+            f"skipping JSON parse. Preview: {s[:120]!r}\n"
+        )
+        return None
     s = _normalize_smart_punct(s)
     try:
         return json.loads(s)
@@ -286,6 +304,16 @@ def _extract_json_object(s: str) -> dict | None:
             return json.loads(slice_)
         except json.JSONDecodeError:
             pass
+        # Layer-2 HTML detection: Cloudflare/CDN gateway body signals.
+        # Fires after the first-pass fails so we don't discard valid JSON
+        # that happens to contain one of these words as a value.
+        lower_slice = slice_[:1000].lower()
+        if any(sig in lower_slice for sig in _HTML_SIGNALS_L2):
+            sys.stderr.write(
+                f"[worker] _extract_json_object: HTML gateway page detected (L2 signal), "
+                f"skipping JSON parse. Preview: {slice_[:120]!r}\n"
+            )
+            return None
         # Repair line-wrap corruption inside JSON strings.
         repaired = _try_parse_unwrapped(slice_)
         if repaired is not None:

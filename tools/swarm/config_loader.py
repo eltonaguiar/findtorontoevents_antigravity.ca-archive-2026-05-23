@@ -85,7 +85,11 @@ def load_dotenv(path: Path | None = None) -> dict[str, str]:
 
 
 def interpolate(value):
-    """Replace `${VAR}` / `${VAR:-default}` in strings (recurses into dict/list)."""
+    """Replace `${VAR}` / `${VAR:-default}` in strings (recurses into dict/list).
+
+    Raises RuntimeError (not bare KeyError) on unresolved vars so callers can
+    catch a typed exception rather than a generic dict-access failure.
+    """
     if isinstance(value, str):
         def _sub(m: re.Match) -> str:
             name = m.group("name")
@@ -94,7 +98,7 @@ def interpolate(value):
             if v is None:
                 if default is not None:
                     return default
-                raise KeyError(f"unresolved env var ${{{name}}}")
+                raise RuntimeError(f"unresolved env var ${{{name}}} — set it in .env or the environment")
             return v
         return _ENV_INTERPOLATE_RE.sub(_sub, value)
     if isinstance(value, dict):
@@ -107,7 +111,7 @@ def interpolate(value):
 def load_config(path: str | Path) -> dict:
     """Load JSON/YAML config, autoload .env, interpolate ${VAR}, return dict.
 
-    Hard-fails on unresolved vars unless caller catches KeyError.
+    Hard-fails on unresolved vars unless caller catches RuntimeError.
     """
     load_dotenv()
     p = Path(path)
