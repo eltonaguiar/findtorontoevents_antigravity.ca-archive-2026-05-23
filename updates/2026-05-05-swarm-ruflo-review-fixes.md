@@ -1,7 +1,7 @@
 ﻿# SWARM + RUFLO Review Fixes (tools/swarm, .ruflo, swarm_runs)
 
 Date: 2026-05-05
-Reviewer: GitHub Copilot (GPT-5.3-Codex)
+Reviewer: GPT-5.5
 
 ## Scope Reviewed
 
@@ -88,3 +88,22 @@ This would catch the exact class of drift fixed here before merge.
 ## PR Intent
 
 This PR is intentionally narrow: only concrete runtime bugs with direct execution impact were changed. No behavior-only refactors or formatting-only edits were included.
+
+## Follow-Up Review Addendum
+
+Additional review of `.ruflo`, `tools/swarm`, and `swarm_runs` found a second reliability class: RUFLO findings were being accepted even when the agent did not prove it had inspected the repo.
+
+Additional bugs fixed:
+
+1. RUFLO agent YAML contained the stronger evidence contract, but the orchestrator merge bug meant those YAML goals were ignored. The YAML files now contain explicit `unable_to_verify` instructions and evidence requirements, and the orchestrator branch fix makes YAML definitions authoritative.
+
+2. Several RUFLO goals referenced stale paths or generic module names. The inline fallback goals now match the YAML paths for `audit_trail/data/universal_resolved_picks.json`, `audit_dashboard/data/dashboard_data.json`, and `audit_trail/mysql_client.py`.
+
+3. The wizard drifted from runtime provider mappings. It now recognizes newer aliases such as `CEREBRAS_API_KEY_PAID`, `CEREBRAS_API_KEY_FREE`, `OPENROUTER_API_KEY`, Groq, HuggingFace, Gemini API, and GitHub Models, and aligns coordinator routing with the orchestrator.
+
+4. The Cerebras HTTP fallback in `tools/swarm/api_consult.py` now records the real HTTP status in `transport_status` rather than collapsing successful HTTP calls to `"ok"`.
+
+Evidence from `swarm_runs`:
+
+- `swarm_runs/ruflo-insights/COMPILED_latest.json` includes RUFLO outputs that fabricated placeholder PRs and stale paths.
+- `swarm_runs/ruflo-bugs-audit/_summary.json` shows a 3-engine second-opinion run (`groq`, `deepseek`, `kimi`) used to separate real issues from false positives.

@@ -210,7 +210,7 @@ AGENTS = {
         "goal": (
             "Analyze the findtorontoevents.ca /audit dashboard data. "
             "Read audit_trail/data/universal_resolved_picks.json, battleground/data/*, "
-            "and MySQL picks tables (via mysql_client.py or direct SQL). "
+            "and MySQL picks tables (via audit_trail/mysql_client.py or direct SQL). "
             "Identify: (1) strategies with forward_wr < 0.55, (2) stale strategies (no picks in 7+ days), "
             "(3) non-crypto elite score starvation, (4) anti-predictive weight leakage, "
             "(5) retired strategies still emitting. Return ONLY JSON: {\"findings\": [...], \"top_actions\": [...]}"
@@ -220,7 +220,8 @@ AGENTS = {
         "role": "coder",
         "model": FREE_MODELS["coder"],
         "goal": (
-            "Quantitative audit: check updates/universal_resolved_picks.json for WR by asset class. "
+            "Quantitative audit: check audit_trail/data/universal_resolved_picks.json "
+            "and audit_dashboard/data/dashboard_data.json for WR by asset class. "
             "Look for regime gate deployment status, transaction cost modeling, inverse trade backtests. "
             "Check if forward resolution tracker is still broken (all forward_wr=0.5). "
             "Return JSON with numeric evidence and recommended code fixes."
@@ -241,7 +242,7 @@ AGENTS = {
         "model": FREE_MODELS["coordinator"],
         "goal": (
             "Hunt bugs in the codebase. Search for: (1) Python scripts with hardcoded paths, "
-            "(2) SQL injection risks in mysql_client.py, (3) race conditions in cron scripts, "
+            "(2) SQL injection risks in audit_trail/mysql_client.py, (3) race conditions in cron scripts, "
             "(4) stale reference to antigravity_ca instead of antigravity.ca, "
             "(5) strategies with elite_score > 90 but forward_wr = 0.5 (ghost elite), "
             "(6) unclosed DB connections, (7) missing error handling. "
