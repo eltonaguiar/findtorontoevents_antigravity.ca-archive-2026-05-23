@@ -843,8 +843,8 @@ Windows bridge (run from Codebuff / PowerShell):
                         help="List all registered agents")
     parser.add_argument("--check-keys", action="store_true",
                         help="Show which paid API keys are available")
-    parser.add_argument("--tier", choices=["free", "paid", "hybrid", "local", "auto"], default="free",
-                        help="Model tier: free=Hermes free models, paid=direct API, hybrid=paid then free, local=keyless Ollama, auto=local then free")
+    parser.add_argument("--tier", choices=["free", "paid", "hybrid", "local", "auto"], default="hybrid",
+                        help="Model tier: free=Hermes free models, paid=direct API, hybrid=paid then free (default), local=keyless Ollama, auto=local then free")
     parser.add_argument("--no-verify", action="store_true",
                         help="Skip hermes binary verification")
 

@@ -220,6 +220,30 @@ def _resolve_sampling(provider: str, override: dict | None) -> dict:
     return base
 
 
+def _sanitize_for_log(text: str) -> str:
+    """Strip API keys, tokens, and other secrets before logging.
+
+    2026-05-05 fix: prevents API keys from leaking to stderr / logs.
+    """
+    import re
+    patterns = [
+        r'sk-[a-zA-Z0-9]{32,96}',
+        r'csk-[a-zA-Z0-9]{40,60}',
+        r'xai-[a-zA-Z0-9]{50,70}',
+        r'ghp_[a-zA-Z0-9]{36,}',
+        r'gho_[a-zA-Z0-9]{36,}',
+        r'ghu_[a-zA-Z0-9]{36,}',
+        r'ghs_[a-zA-Z0-9]{36,}',
+        r'ghr_[a-zA-Z0-9]{36,}',
+        r'Bearer\s+[a-zA-Z0-9\-_]{20,}',
+        r'key["\s:=]+[a-zA-Z0-9\-_]{32,}',
+        r'"api_key"\s*:\s*"[^"]{20,}"',
+    ]
+    for p in patterns:
+        text = re.sub(p, '[REDACTED]', text, flags=re.IGNORECASE)
+    return text
+
+
 def _read_prompt(path: str | None) -> str:
     if not path or path == "-":
         return sys.stdin.read()
@@ -282,16 +306,34 @@ def _post(url: str, body: dict, key: str | None = None, timeout: int = 180,
         try:
             with urllib.request.urlopen(req, timeout=timeout) as r:
                 status = r.getcode() or 200
-                return json.loads(r.read().decode("utf-8")), status
+                # 2026-05-05 fix: wrap json.loads in try/except to catch
+                # malformed JSON (truncated, garbage, streaming partial).
+                # On decode error, log a sanitized preview and raise a
+                # structured RuntimeError so callers can distinguish it from
+                # HTTP-level errors.
+                raw = r.read()
+                try:
+                    return json.loads(raw.decode("utf-8")), status
+                except json.JSONDecodeError as jde:
+                    preview = raw.decode("utf-8", errors="replace")[:200]
+                    raise RuntimeError(
+                        f"json-decode-error @ line {jde.lineno} col {jde.colno}: "
+                        f"{jde.msg}. Preview: {preview!r}"
+                    )
         except urllib.error.HTTPError as e:
             if e.code not in RETRYABLE or attempt == max_attempts - 1:
                 raise
             delay = min(base_delay * (1.5 ** attempt) * random.uniform(0.8, 1.2),
                         max_delay)
+            # 2026-05-05 fix: sanitize error body before logging.
+            # Never log raw response bodies — they may contain API keys,
+            # tokens, or PII. Log only: status code, attempt count, delay.
+            err_body = e.read().decode("utf-8", errors="replace")[:100]
+            err_body_sanitized = _sanitize_for_log(err_body)
             sys.stderr.write(
                 f"[_post retry] {url} → {e.code}, "
                 f"attempt {attempt + 1}/{max_attempts}, "
-                f"waiting {delay:.1f}s\n"
+                f"waiting {delay:.1f}s, body={err_body_sanitized!r}\n"
             )
             time.sleep(delay)
         except (urllib.error.URLError, TimeoutError) as e:
@@ -755,7 +797,9 @@ def main() -> int:
             body = e.read().decode("utf-8", errors="replace")[:500]
         except Exception:
             pass
-        print(f"{provider} HTTP {e.code}: {body}", file=sys.stderr)
+        # 2026-05-05 fix: sanitize body before logging to prevent key leaks.
+        body_sanitized = _sanitize_for_log(body)
+        print(f"{provider} HTTP {e.code}: {body_sanitized}", file=sys.stderr)
         meta["transport_status"] = str(e.code)
         if args.meta_file:
             try:

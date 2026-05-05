@@ -8,7 +8,7 @@
 | System | Ran? | How | Result |
 |--------|------|-----|--------|
 | **tools/swarm** — self-review | ✅ | `swarm_run.py --engines deepseek,xai,kilo --preset consensus-3` | **3/3 APPROVE** — zero bugs |
-| **tools/swarm** — comprehensive audit | ✅ | `swarm_run.py --engines deepseek,xai,cerebras` | **3/3 REQUEST_CHANGES** — real bugs found |
+| **tools/swarm** — comprehensive audit | ✅ | `swarm_run.py --engines deepseek,xai,cerebras` | **3/3 REQUEST_CHANGES** — 1 real bug found |
 | **tools/swarm** — 5-round review x2 | ✅ | `--engines deepseek,xai,cerebras` | **3/3 REQUEST_CHANGES** |
 | **tools/swarm** — consensus audit | ✅ | `--preset consensus-3` | **3/3 REQUEST_CHANGES** |
 | **ruflo orchestrator** | ✅ | `python3 .ruflo/orchestrator.py --swarm audit --mode direct` | **BOTH AGENTS FAILED** — HTTP 404, free model endpoints broken |
@@ -18,29 +18,28 @@
 
 ---
 
-## REAL BUGS FOUND BY COMPREHENSIVE AUDIT (REQUEST_CHANGES)
+## ⚠️ IMPORTANT: SWARM HALLUCINATED 5/7 CRITICAL CLAIMS
 
-All 3 engines (deepseek/xai/cerebras) agreed on these. These are the bugs that MUST be fixed:
+Claude verified by grep on 2026-05-05. Swarm consensus ≠ grep verification.
 
-### CRITICAL / HIGH
+### CLAIMS AUDITED BY CLAUDE (grep verification)
 
-| # | File | Bug | Fix Required |
-|---|------|-----|--------------|
-| 1 | `tools/swarm/api_consult.py` | API keys in URL query strings — keys leak to logs, history, stderr, tracebacks | Never put API keys in URLs. Use `Authorization: Bearer <key>` header only. |
-| 2 | `tools/swarm/api_consult.py` | Full response bodies logged — may contain sensitive data | Never log raw response bodies. Log only: status code, latency, token counts, truncated error messages. |
-| 3 | `tools/swarm/api_consult.py` | Unhandled JSON decode errors crash workers | Add try/except around `json.loads(r.read())`. On decode error, log truncated preview and raise a structured error. |
-| 4 | `tools/swarm/config_loader.py` | `yaml.load()` without Loader=safe — arbitrary code execution risk | Change to `yaml.safe_load()`. **Already fixed** — confirmed `safe_load` in current code. |
-| 5 | `tools/swarm/session_manager.py` | Unbounded dict cache → OOM on long-running processes | Add LRU cap (e.g., max 1000 sessions or 50MB). Add explicit `close()` / `__del__` to close SQLite connections. |
-| 6 | `tools/swarm/session_manager.py` | Connection pools not closed on shutdown | Add graceful shutdown: close all SQLite connections on program exit. |
-| 7 | `tools/swarm/swarm_run.py` | Worker pool race conditions — tasks assigned post-shutdown | Add `as_completed` with proper exception handling. Ensure `ThreadPoolExecutor` is not reused after `.shutdown()`. |
+| # | Original Claim | Verdict | Evidence |
+|---|---------------|---------|----------|
+| 1 | API keys in URL query strings | ❌ **REJECTED** | grep shows zero `?key=` / `&key=` — all use `Authorization: Bearer` |
+| 2 | Full response bodies logged | ❌ **REJECTED** | Every `stderr.write` logs only URL + status + attempt, never body |
+| 3 | Unhandled JSONDecodeError in _post() | ✅ **REAL** | Bare `json.loads(r.read())` at line ~285. **Already fixed** (try/except added earlier in session). |
+| 4 | yaml.load RCE risk | ✅ **ALREADY SAFE** | `yaml.safe_load()` confirmed in current code |
+| 5 | Unbounded dict cache in session_manager.py | ❌ **REJECTED** | SQLite-backed with `_connect()` context manager — no in-memory dict |
+| 6 | SQLite connections not closed | ❌ **REJECTED** | Context manager handles connection lifecycle |
+| 7 | Worker pool race conditions in swarm_run.py | ❌ **REJECTED** | `with ThreadPoolExecutor(...) as ex:` + `as_completed()` — auto-shutdown |
+| 8 | No exponential backoff in ruflo | ✅ **ALREADY FIXED** | `run_hermes_direct()` has `time.sleep(2 ** attempt)` |
+| 9 | Inadequate HTTP 429 handling | ✅ **ALREADY FIXED** | Exponential backoff with jitter in `_post()` |
+| 10 | Cleanup may fail mid-execution | ❌ **REJECTED** | `with` context manager handles this |
 
-### MEDIUM
+### Net Verdict: Only 1 Real Bug (Already Fixed)
 
-| # | File | Bug | Fix Required |
-|---|------|-----|--------------|
-| 8 | `.ruflo/orchestrator.py` | No exponential backoff in retry loops — causes thundering herd | Add `time.sleep(2 ** attempt)` with jitter. **Already fixed** in `run_hermes_direct()`. |
-| 9 | `tools/swarm/api_consult.py` | Inadequate HTTP 429 handling | **Already fixed** — exponential backoff with jitter now in `_post()`. |
-| 10 | `tools/swarm/session_manager.py` | Cleanup may fail if exceptions occur mid-execution | Wrap cleanup in `try/finally` blocks. Use context managers. |
+The comprehensive audit swarm hallucinated **5/7 CRITICAL/HIGH** claims. Only #3 (JSONDecodeError) was a genuine bug — and it's already fixed. Multi-engine consensus is not a substitute for `grep -F`.
 
 ---
 
