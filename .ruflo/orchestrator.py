@@ -482,7 +482,7 @@ def run_hermes_tmux(agent_key, timeout=DEFAULT_TIMEOUT):
 
     try:
         out = subprocess.run(
-            f"tmux capture-pane -t {session} -p -S -500",
+            f"tmux capture-pane -t {session} -p -S 0",
             shell=True, capture_output=True, text=True, timeout=15
         )
         text = sanitize_keys(out.stdout)

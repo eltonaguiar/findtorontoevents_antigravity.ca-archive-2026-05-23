@@ -273,6 +273,21 @@ def _try_parse_unwrapped(s: str) -> dict | None:
 def _extract_json_object(s: str) -> dict | None:
     s = _strip_code_fences(s)
     s = _normalize_smart_punct(s)
+    # 2026-05-05 fix: detect HTML-200 silent failure. When a provider
+    # (ollama gateway, Cloudflare, misconfigured API) returns HTTP 200
+    # with HTML body, all three parsing strategies return None and the
+    # swarm records ok_count=1 with garbage output. Detect early and
+    # return None with a clear stderr warning so the output is flagged
+    # rather than silently recorded as success.
+    stripped = s.lstrip()
+    # Primary: stripped string starts with an HTML document marker.
+    if (stripped.startswith("<!doctype") or stripped.startswith("<!DOCTYPE") or
+            stripped.startswith("<html") or stripped.startswith("<head>")):
+        sys.stderr.write(
+            f"[_extract_json_object] HTML-200 SILENT FAILURE: "
+            f"provider returned HTML, not JSON. Head: {stripped[:100]!r}\n"
+        )
+        return None
     try:
         return json.loads(s)
     except json.JSONDecodeError:
