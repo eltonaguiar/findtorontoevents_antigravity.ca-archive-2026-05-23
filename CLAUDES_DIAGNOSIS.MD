@@ -260,6 +260,82 @@ Things I am explicitly NOT recommending shipping (all hallucinated by prior
 swarm runs): API keys in URLs, response body logging, unbounded session dict,
 worker pool race, CEREBRAS env typo "fix".
 
+---
+
+## Update 3: live validation run (2026-05-05 ~17:10 UTC)
+
+Multiple agents shipped fixes to `main` between updates 2 and 3:
+`aa1f93e` (preflight sync), `45d29ec` (KeyError→RuntimeError + bytes preview),
+`5b0cab7` (HTML-200 detection), `64531c7` (tmux `-S 0`), `a7e2b80` (12-bug
+batch), `5510c0f` (session_manager `_connect`).
+
+### Validation swarm I ran just now
+
+`swarm_runs/validation_20260505T_claudeopus47/` — 3 engines verifying that 7
+specific fixes from updates 1+2 are actually present.
+
+| Engine | Verdict | Hallucination rate |
+|---|---|---|
+| **xai** | REJECT (1 false miss) | 14% — said `tmux -S 0` missing; it's at `.ruflo/orchestrator.py:485` |
+| **deepseek** | REJECT (all-7 false misses) | 100% — claimed all 7 fixes missing, output reads as if it never received the source |
+| **cerebras** | malformed (no `verdict` field) | N/A |
+
+Hand-verified ground truth: **all 7 fixes are present on main.**
+- `tools/swarm/api_consult.py:312` — JSON decode try/except ✅
+- `tools/swarm/worker_runner.py:34` — `_HTML_SIGNALS` module-level ✅
+- `tools/swarm/swarm_run.py:527` — preflight uses `ENGINE_KEY_ENVS` ✅
+- `tools/swarm/config_loader.py:121` — RuntimeError on unresolved `${VAR}` ✅
+- `.ruflo/orchestrator.py:485` — `tmux capture-pane -S 0` ✅ (xai missed)
+- `.ruflo/orchestrator.py:846` — `--tier default="hybrid"` ✅
+- `.ruflo/orchestrator.py:875+` — YAML overrides inline AGENTS ✅
+
+The swarm code is in the best shape it's been all session. **The remaining
+problem is RUFLO bug_hunter output quality**, not the plumbing.
+
+### RUFLO end-to-end run — `--swarm bugs --tier paid`
+
+Ran cleanly, no infrastructure errors. But the output is **100% hallucinated**:
+
+```json
+"file": "scripts/event_parser.py",      ← does not exist
+"file": "cron/daily_sync.py",            ← does not exist
+"file": "config/domain_settings.py",     ← does not exist
+"file": "strategies/elite_config.json",  ← does not exist
+```
+
+All 7 file paths the agent reported — verified non-existent in the repo.
+The `evidence:` field is filled with confabulated code quotes that also
+don't exist.
+
+**Why the YAML `unable_to_verify` directive didn't help:** in `--tier paid`
+the model is a stateless chat-completion call via
+`api_consult.py::call_openai_compat()`. It has **no file-reading tools**.
+The directive says "If you cannot inspect the file path, return
+`unable_to_verify`" — but the model interprets "inspect" as "reason about"
+and reasons from training-data priors (typical Python-project file names).
+It genuinely thinks it has access.
+
+This is a scope bug, not a prompt-grammar bug. RUFLO's bug_hunter is
+architecturally incapable of inspecting files in `--tier paid` mode, but
+the prompt is written as if it could. Either:
+- give it file-reading tools (heavy lift), or
+- inline the source it should review into the prompt (cheap, what
+  `tools/swarm/swarm_run.py` does for code-review prompts), or
+- harden the prompt to "you have NO file access; return
+  `unable_to_verify` for ANY file-based question."
+
+### Round-3 ship list (supersedes prior lists)
+
+1. **Fix RUFLO `bug_hunter` prompt** so it stops hallucinating bug claims.
+   Highest-impact item by far. Prompt-only change, no code refactor.
+2. **Add swarm-output sanity gate**: before recording `ok` in
+   `_calls.jsonl`, regex-extract any `file:` paths from the output and verify
+   at least one exists on disk. If 0/N exist, downgrade verdict to
+   `low_signal`. ~20 lines in `tools/swarm/swarm_run.py`.
+3. **Optional**: ship the `mysql_client.py` consistency pass currently
+   uncommitted (4 except sites switched from `conn.close()` to
+   `_return_conn(conn)`). Defensible; not urgent.
+
 ### Note on the manual commit / WSL git instructions
 
 You said terminal git commands were failing and asked me to run the WSL

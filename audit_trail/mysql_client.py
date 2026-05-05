@@ -71,6 +71,7 @@ POOL_SIZE = 3
 _pool: queue.Queue = queue.Queue(maxsize=POOL_SIZE)
 _pool_lock = threading.Lock()
 _pool_initialized = False
+_install_lock = threading.Lock()  # serialize concurrent pymysql auto-install
 
 
 def _ensure_pymysql():
@@ -84,18 +85,26 @@ def _ensure_pymysql():
         return pymysql
     except ImportError:
         pass
-    # Attempt auto-install
-    try:
-        import subprocess, sys
-        subprocess.check_call(
-            [sys.executable, "-m", "pip", "install", "pymysql"],
-            stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
-        )
-    except Exception as e:
-        raise ImportError(
-            "pymysql is not installed and auto-install failed. "
-            "Add 'pymysql' to the pip install step in the workflow."
-        ) from e
+    # Only one thread installs; others wait and retry import afterward.
+    with _install_lock:
+        # Re-check — another thread may have installed while we waited.
+        try:
+            import pymysql
+            return pymysql
+        except ImportError:
+            pass
+        # Attempt auto-install (only one thread reaches here).
+        try:
+            import subprocess, sys
+            subprocess.check_call(
+                [sys.executable, "-m", "pip", "install", "pymysql"],
+                stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+            )
+        except Exception as e:
+            raise ImportError(
+                "pymysql is not installed and auto-install failed. "
+                "Add 'pymysql' to the pip install step in the workflow."
+            ) from e
     import pymysql
     return pymysql
 
@@ -185,7 +194,8 @@ def _execute_with_retry(sql: str, params: tuple = (), retries: int = MAX_RETRIES
         except Exception as e:
             if conn:
                 try:
-                    conn.close()
+                    _return_conn(conn)
+                    conn = None
                 except Exception:
                     pass
             if attempt < retries:
@@ -393,7 +403,8 @@ def is_healthy() -> bool:
     except Exception:
         if conn:
             try:
-                conn.close()
+                _return_conn(conn)
+                conn = None
             except Exception:
                 pass
         return False
@@ -492,12 +503,14 @@ def _consensus_pick_exists(symbol: str, direction: str, entry_price: float) -> b
         cur.execute(sql, (symbol, direction, entry_price))
         row = cur.fetchone()
         _return_conn(conn)
+        conn = None  # prevent double-close if any code runs after return
         return row is not None and row[0] > 0
     except Exception as e:
         logger.warning("Dedup check failed (will allow INSERT): %s", e)
         if conn:
             try:
-                conn.close()
+                _return_conn(conn)
+                conn = None
             except Exception:
                 pass
         return False
@@ -696,6 +709,7 @@ def mysql_fetch_closed_non_crypto(
 ) -> tuple:
     """Returns (picks, meta) with meta.ok / meta.fetched / meta.error for dashboard UX."""
     meta: Dict[str, Any] = {"ok": False, "fetched": 0, "error": None}
+    conn = None  # init to None so except block's if conn: is safe if _get_conn raises
     try:
         conn = _get_conn()
         cur = conn.cursor()
@@ -714,7 +728,8 @@ def mysql_fetch_closed_non_crypto(
         cur.execute(sql, (max_age_days, limit))
         columns = [desc[0] for desc in cur.description]
         rows = cur.fetchall()
-        _return_conn(conn)
+        # NOTE: do NOT return conn here — rows still being processed.
+        # Conn returned only at the very end (after the row loop).
 
         picks = []
         _status_map = {
@@ -792,7 +807,8 @@ def mysql_fetch_closed_non_crypto(
         meta["error"] = str(e)[:500]
         if conn:
             try:
-                conn.close()
+                _return_conn(conn)
+                conn = None
             except Exception:
                 pass
         return [], meta

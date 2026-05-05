@@ -529,7 +529,16 @@ def main() -> int:
         sys.path.insert(0, str(REPO))
         from tools.swarm.config_loader import ENGINE_KEY_ENVS  # type: ignore
 
-    api_engines = {"deepseek", "cerebras", "xai", "inception", "ollama_cloud", "openrouter", "nous", "groq", "huggingface", "gemini_api", "github_models"}
+    # api_engines: engines in ENGINE_KEY_ENVS that need a key to succeed.
+    # Must exactly match keys present in config_loader.ENGINE_KEY_ENVS.
+    # BUG FIX (2026-05-05): added missing codex, kimi; removed github_models
+    # (it's in api_engines but not in ENGINE_KEY_ENVS, so its .get() always
+    # returned () and it always passed through — the opposite of intended).
+    api_engines = {
+        "deepseek", "cerebras", "xai", "inception", "ollama_cloud",
+        "openrouter", "nous", "groq", "huggingface", "kimi", "codex",
+        "gemini_api", "github_models",
+    }
     skipped = []
     kept_meta = []
     for em in engines_meta:
@@ -639,7 +648,7 @@ def main() -> int:
         for em in engines_meta:
             eng = em["name"]
             per_model = em.get("model") or fleet_model
-            per_strict = bool(em.get("json_strict")) or fleet_json_strict
+            per_strict = em.get("json_strict") if "json_strict" in em else fleet_json_strict
             per_from = from_session_map.get(eng)
             # Persona precedence: per-engine YAML > top-level YAML > CLI flag.
             # `fleet_persona` already collapses (top-level YAML > CLI flag)

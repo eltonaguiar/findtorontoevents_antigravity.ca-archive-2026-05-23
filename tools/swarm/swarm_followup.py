@@ -68,9 +68,11 @@ REPO = Path(__file__).resolve().parents[2]
 WORKER = REPO / "tools" / "swarm" / "worker_runner.py"
 
 ALL_ENGINES = (
-    "claude", "gemini", "opencode", "kilo", "copilot",
+    "claude", "gemini", "opencode", "kilo", "copilot", "agent", "kimi",
+    "openclaude", "codex",
     "freebuff",
-    "deepseek", "cerebras", "xai", "inception", "ollama_cloud",
+    "deepseek", "cerebras", "xai", "inception", "ollama_cloud", "ollama_local", "openrouter",
+    "nous", "groq", "huggingface", "gemini_api", "github_models", "pollinations",
 )
 
 

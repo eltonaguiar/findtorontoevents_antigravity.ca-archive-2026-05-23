@@ -245,7 +245,7 @@ AGENTS = {
             "(4) stale reference to antigravity_ca instead of antigravity.ca, "
             "(5) strategies with elite_score > 90 but forward_wr = 0.5 (ghost elite), "
             "(6) unclosed DB connections, (7) missing error handling. "
-            "Return JSON: {\"bugs\": [{\"file\", \"line\", \"severity\", \"fix\"}]}"
+            "Return JSON: {\"bugs\": [{\"file\": \"<path>\", \"line\": \"<num>\", \"severity\": \"<HIGH|MEDIUM|LOW>\", \"fix\": \"<description>\"}]}"
         ),
     },
     "strategist": {
@@ -299,6 +299,17 @@ def load_yaml_agents():
         try:
             with open(yf, "r", encoding="utf-8") as f:
                 data = yaml.safe_load(f)
+            if not isinstance(data, dict):
+                print(f"[ORCHESTRATOR] skip {yf.name}: root is not a dict (got {type(data).__name__})", file=sys.stderr)
+                continue
+            if "role" not in data or "goal" not in data:
+                # Warn but still load — merge loop fills in defaults from inline AGENTS.
+                # Only skip if key already exists in AGENTS (inline is sufficient).
+                key_missing = data.get("type", yf.stem)
+                if key_missing not in AGENTS:
+                    print(f"[ORCHESTRATOR] skip {yf.name}: missing 'role'/'goal' and no inline fallback for '{key_missing}'", file=sys.stderr)
+                    continue
+                print(f"[ORCHESTRATOR] warn {yf.name}: missing 'role'/'goal'; will use inline default", file=sys.stderr)
             key = data.get("type", yf.stem)
             loaded[key] = data
         except Exception as e:
@@ -471,7 +482,7 @@ def run_hermes_tmux(agent_key, timeout=DEFAULT_TIMEOUT):
 
     try:
         out = subprocess.run(
-            f"tmux capture-pane -t {session} -p -S -500",
+            f"tmux capture-pane -t {session} -p -S 0",
             shell=True, capture_output=True, text=True, timeout=15
         )
         text = sanitize_keys(out.stdout)
@@ -832,8 +843,8 @@ Windows bridge (run from Codebuff / PowerShell):
                         help="List all registered agents")
     parser.add_argument("--check-keys", action="store_true",
                         help="Show which paid API keys are available")
-    parser.add_argument("--tier", choices=["free", "paid", "hybrid", "local", "auto"], default="free",
-                        help="Model tier: free=Hermes free models, paid=direct API, hybrid=paid then free, local=keyless Ollama, auto=local then free")
+    parser.add_argument("--tier", choices=["free", "paid", "hybrid", "local", "auto"], default="hybrid",
+                        help="Model tier: free=Hermes free models, paid=direct API, hybrid=paid then free (default), local=keyless Ollama, auto=local then free")
     parser.add_argument("--no-verify", action="store_true",
                         help="Skip hermes binary verification")
 
@@ -856,8 +867,11 @@ Windows bridge (run from Codebuff / PowerShell):
     # Fix: YAML overrides inline (per-field merge so a YAML file that omits
     # `model` still inherits the inline default).
     yaml_agents = load_yaml_agents()
+    # Shallow copy of AGENTS as base for merge — prevents mutation of the
+    # module-level AGENTS dict during successive YAML agent reloads.
+    _base = dict(AGENTS)
     for k, v in yaml_agents.items():
-        existing = AGENTS.get(k, {})
+        existing = _base.get(k, {})
         AGENTS[k] = {
             "role": v.get("role", existing.get("role", "unknown")),
             "model": v.get("model", existing.get("model", FREE_MODELS["fallback"])),
