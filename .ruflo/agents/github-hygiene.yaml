@@ -3,12 +3,14 @@
 type: github_hygiene
 version: "1.0.0"
 role: reviewer
-model: mistralai/mistral-7b-instruct:free
+model: meta-llama/llama-3.3-70b-instruct:free
 goal: |
   GitHub hygiene check: use gh CLI to list open PRs, recent commits, failed Actions runs.
   Check for: (1) PRs older than 7 days, (2) failing workflows, (3) commits without tests,
   (4) workflow files in worktrees vs main .github/workflows mismatch.
-  Return JSON: {"prs": [...], "failed_actions": [...], "recommendations": [...]}
+  Return JSON: {"prs": [...], "failed_actions": [...], "recommendations": [...]}.
+  If gh CLI is missing or unauthenticated, return unable_to_verify with the command
+  error instead of placeholder PRs, users, repositories, or workflow runs.
 capabilities:
   - code-review
   - github-actions-analysis

@@ -24,7 +24,7 @@ API_CONSULT = f"{REPO_ROOT}/tools/swarm/api_consult.py"
 PAID_MODELS = {
     "cerebras": {
         "model": "gpt-oss-120b",
-        "key_envs": ("CEREBRAS_API", "CEREBRAS_API_KEY", "CERBRAS_FREE_ITHINK"),
+        "key_envs": ("CEREBRAS_API_KEY_PAID", "CEREBRAS_API_KEY_FREE", "CEREBRAS_API", "CEREBRAS_API_KEY", "CERBRAS_FREE_ITHINK"),
         "description": "Fast LLM inference — Cerebras hardware. Good for research/coding tasks.",
         "cost": "Subscription tier — included with Cerebras account",
         "speed": "⚡ Very fast (hardware-accelerated)",
@@ -52,9 +52,37 @@ PAID_MODELS = {
     },
     "openrouter": {
         "model": "openai/gpt-4o-mini",
-        "key_envs": ("OPENROUTER",),
+        "key_envs": ("OPENROUTER_API_KEY", "OPENROUTER"),
         "description": "OpenRouter gateway — 200+ models. Flexible fallback provider.",
         "cost": "Varies by model (gpt-4o-mini: $0.15/M in, $0.60/M out)",
+        "speed": "🚀 Fast",
+    },
+    "groq": {
+        "model": "llama-3.3-70b-versatile",
+        "key_envs": ("GROQ_KEY", "GROQ_API_KEY"),
+        "description": "Groq LPU inference. Good for coordinator/lightweight synthesis tasks.",
+        "cost": "Groq free/paid tier depending on account",
+        "speed": "⚡ Very fast",
+    },
+    "huggingface": {
+        "model": "meta-llama/Llama-3.3-70B-Instruct",
+        "key_envs": ("HUGGINGFACE_API", "HF_TOKEN", "HUGGINGFACE_API_KEY"),
+        "description": "HuggingFace router over inference providers.",
+        "cost": "Varies by provider; free tier available",
+        "speed": "🚀 Fast",
+    },
+    "gemini_api": {
+        "model": "gemini-2.5-flash-preview-05-20",
+        "key_envs": ("GEMINI_API_KEY", "GOOGLE_API_KEY"),
+        "description": "Google AI Studio OpenAI-compatible Gemini endpoint.",
+        "cost": "Free/paid tier depending on account",
+        "speed": "🚀 Fast",
+    },
+    "github_models": {
+        "model": "gpt-4o-mini",
+        "key_envs": ("GITHUB_TOKEN", "GH_TOKEN"),
+        "description": "GitHub Models authenticated with a GitHub token.",
+        "cost": "Free tier for GitHub users",
         "speed": "🚀 Fast",
     },
     "ollama_cloud": {
@@ -67,11 +95,13 @@ PAID_MODELS = {
 }
 
 FREE_MODELS = {
-    "coordinator": "tencent/hy3-preview:free",
-    "researcher": "google/gemini-pro-1.5-preview:free",
-    "coder": "deepseek/deepseek-chat:free",
-    "reviewer": "mistralai/mistral-7b-instruct:free",
-    "fallback": "tencent/hy3-preview:free",
+    "coordinator": "meta-llama/llama-3.3-70b-instruct:free",
+    "researcher": "google/gemini-2.0-flash-exp:free",
+    "coder": "deepseek/deepseek-chat-v3.1:free",
+    "reviewer": "meta-llama/llama-3.3-70b-instruct:free",
+    "architect": "meta-llama/llama-3.3-70b-instruct:free",
+    "security-architect": "meta-llama/llama-3.3-70b-instruct:free",
+    "fallback": "meta-llama/llama-3.3-70b-instruct:free",
 }
 
 AGENT_ASSIGNMENTS = {
@@ -212,8 +242,8 @@ def get_paid_provider_for_role(role):
         "reviewer": "inception",
         "architect": "xai",
         "security-architect": "xai",
-        "coordinator": "xai",
-        "lightweight": "cerebras",
+        "coordinator": "groq",
+        "lightweight": "huggingface",
         "fallback": "openrouter",
     }
     return role_map.get(role, "openrouter")
