@@ -120,6 +120,146 @@ LOCAL_MODELS = {
     "fallback": "llama3.2:3b",
 }
 
+# ──────────────────────────────────────────────────────────────────
+# MODEL CONTEXT SPECS — context limits, output limits, quality tiers
+# MASSREVIEW 2026-05-05: Added to prevent garbage data from tiny-context models.
+# context_chars ≈ context_tokens * 4 (average English chars per token).
+# output_max: safe output limit (leaves headroom below hard cap).
+# quality_score: 1-3, used to weight Phase 1 candidate selection.
+# ──────────────────────────────────────────────────────────────────
+MODEL_SPECS: dict[str, dict] = {
+    "pollinations/default": {
+        "context_tokens": 8192, "prompt_max_chars": 24000, "output_max": 2048,
+        "quality_score": 1, "context_warn_chars": 18000,
+        "note": "Small context — truncate workspace summaries aggressively",
+    },
+    "tencent/hy3-preview:free": {
+        "context_tokens": 32768, "prompt_max_chars": 90000, "output_max": 6000,
+        "quality_score": 2, "context_warn_chars": 72000,
+        "note": "Mid-size context — OK for moderate workspace context",
+    },
+    "nvidia/nemotron-3-nano-30b-a3b:free": {
+        "context_tokens": 8192, "prompt_max_chars": 24000, "output_max": 3000,
+        "quality_score": 1, "context_warn_chars": 18000,
+        "note": "Small context, nano model — keep workspace context minimal",
+    },
+    "nvidia/nemotron-3-super-120b-a12b:free": {
+        "context_tokens": 32768, "prompt_max_chars": 90000, "output_max": 6000,
+        "quality_score": 2, "context_warn_chars": 72000,
+        "note": "⚠️  UNVERIFIED: context window unconfirmed — conservative 32K estimate",
+    },
+    "minimax/minimax-m2.5:free": {
+        "context_tokens": 8192, "prompt_max_chars": 24000, "output_max": 3000,
+        "quality_score": 1, "context_warn_chars": 18000,
+        "note": "Small context — use concise workspace context",
+    },
+    "google/gemini-2.5-flash": {
+        "context_tokens": 128000, "prompt_max_chars": 400000, "output_max": 15000,
+        "quality_score": 3, "context_warn_chars": 320000,
+        "note": "Large context — can load substantial workspace context",
+    },
+    "cerebras/gpt-oss-120b": {
+        "context_tokens": 8192, "prompt_max_chars": 22000, "output_max": 4000,
+        "quality_score": 3, "context_warn_chars": 16000,
+        "note": "Moderate context — decent quality but limited window",
+    },
+    "deepseek/deepseek-chat": {
+        "context_tokens": 64000, "prompt_max_chars": 200000, "output_max": 8000,
+        "quality_score": 3, "context_warn_chars": 160000,
+        "note": "Large context — good for complex synthesis tasks",
+    },
+    "xai/grok-3-latest": {
+        "context_tokens": 131072, "prompt_max_chars": 400000, "output_max": 15000,
+        "quality_score": 3, "context_warn_chars": 320000,
+        "note": "Large context — can handle full workspace dumps",
+    },
+}
+
+
+def _get_model_spec(model_tag: str) -> dict:
+    """Get MODEL_SPECS for a model tag, with safe defaults for unknown models.
+
+    Unknown models get conservative defaults (8K context) to prevent
+    silent garbage from over-sized prompts hitting small-context models.
+    """
+    return MODEL_SPECS.get(model_tag, {
+        "context_tokens": 8192, "prompt_max_chars": 22000, "output_max": 2000,
+        "quality_score": 1, "context_warn_chars": 16000,
+        "note": "Unknown model — conservative defaults applied",
+    })
+
+
+def _safe_truncate_prompt(prompt: str, model_tag: str) -> tuple[str, str]:
+    """Truncate prompt to safe length for model context window.
+
+    Returns (truncated_prompt, warning). warning is '' if no truncation occurred.
+
+    Strategy:
+      - If prompt <= prompt_max_chars: return as-is
+      - If prompt > prompt_max_chars: truncate to prompt_max_chars
+        and preserve the task directive at the end (last 500 chars)
+      - Log warning for aggressive truncation (prompt > 2x prompt_max_chars)
+    """
+    spec = _get_model_spec(model_tag)
+    max_chars = spec["prompt_max_chars"]
+    warn_chars = spec["context_warn_chars"]
+    warning = ""
+
+    if len(prompt) <= max_chars:
+        if len(prompt) > warn_chars:
+            warning = f"prompt ({len(prompt)} chars) approaching context limit ({warn_chars}) for {model_tag}"
+        return prompt, warning
+
+    preserved_tail = prompt[-500:] if len(prompt) > 500 else prompt
+    truncated = prompt[: max(max_chars - 500, 500)] + "\n\n[...truncated for context limit... ]\n\n" + preserved_tail
+
+    if len(prompt) > max_chars * 2:
+        warning = (f"⚠️  PROMPT TRUNCATED: {len(prompt)} chars → {max_chars} chars "
+                   f"for {model_tag} (context={spec['context_tokens']} tokens). "
+                   f"Task directive preserved in last 500 chars. "
+                   f"Consider reducing workspace context for this model.")
+    else:
+        warning = f"prompt truncated: {len(prompt)} → {max_chars} chars for {model_tag}"
+
+    return truncated, warning
+
+
+def _validate_output_quality(output: str, model_tag: str) -> tuple[bool, str]:
+    """Validate that a model output is likely high-quality given its context limits.
+
+    Returns (is_valid, reason).
+    is_valid=True means output passes quality gate.
+    is_valid=False means output is likely garbage (truncated, garbled, too short).
+    """
+    spec = _get_model_spec(model_tag)
+
+    if not output or not output.strip():
+        return False, "empty output"
+
+    min_useful_chars = 50
+    if len(output.strip()) < min_useful_chars:
+        return False, f"output too short ({len(output.strip())} chars, min {min_useful_chars}) — likely truncated or garbled"
+
+    context_tokens = spec["context_tokens"]
+    length_multiplier = 1.5 if context_tokens <= 8192 else 2.5
+    if len(output) > spec["output_max"] * length_multiplier:
+        return False, (f"output length ({len(output)} chars) exceeds model safe limit "
+                       f"({spec['output_max']} * {length_multiplier}) for {model_tag} — may be truncated")
+
+    stripped = output.strip()
+    if stripped and stripped[-1] not in ".!?;:)":
+        last_words = stripped[-100:]
+        if any(indicator in last_words for indicator in ["...", "[truncat", "[omitted"]):
+            return False, "output appears truncated (incomplete phrase detected)"
+
+    words = stripped.split()
+    if len(words) >= 3:
+        unique_ratio = len(set(w.lower() for w in words)) / len(words)
+        if unique_ratio < 0.15 and len(words) > 10:
+            return False, "output appears to be repeated/garbage pattern"
+
+    return True, "ok"
+
 # Failover chain for runtime model rotation (tried in order after primary fails)
 # NOTE: pollinations now 403 — FAILOVER uses paid-tier OPENROUTER_API_KEY.
 # Working models (tested 2026-05-05): deepseek-chat <0.2s, gpt-4o-mini 0.3s, gemini-2.5-flash 0.5s
@@ -916,8 +1056,26 @@ def run_swarm_brainstorm_review(mode="direct", timeout=None, tier="free", task=N
             _sys.path.insert(0, str(Path(__file__).parent.parent / "tools" / "swarm"))
             from api_consult import call_openai_compat
             model_name = PAID_MODELS[reviewer_call].get("model", "deepseek-chat")
-            content, _, _ = call_openai_compat(synthesis_prompt, provider=reviewer_call, model=model_name)
-            output = content
+            reviewer_model_tag = f"{reviewer_call}/{model_name}"
+
+            # Apply context safety to synthesis prompt too
+            safe_synthesis, warn2 = _safe_truncate_prompt(synthesis_prompt, reviewer_model_tag)
+            if warn2:
+                print(f"[ORCHESTRATOR]   ⚠  reviewer ({reviewer_call}): {warn2}")
+
+            reviewer_spec = _get_model_spec(reviewer_model_tag)
+            synthesis_sampling = {"max_tokens": reviewer_spec["output_max"]}
+
+            content, _, _ = call_openai_compat(
+                safe_synthesis, provider=reviewer_call, model=model_name, sampling=synthesis_sampling,
+            )
+            if content:
+                is_valid, reason = _validate_output_quality(content, reviewer_model_tag)
+                output = content if is_valid else None
+                if not is_valid:
+                    print(f"[ORCHESTRATOR]   ⚠  reviewer quality gate: {reason} — using raw brainstorm", file=sys.stderr)
+            else:
+                output = None
         except Exception as e:
             print(f"[ORCHESTRATOR] reviewer API failed ({e}), falling back to run_agent", file=sys.stderr)
             output = None
@@ -937,7 +1095,10 @@ def run_swarm_brainstorm_review(mode="direct", timeout=None, tier="free", task=N
 
 
 def _run_brainstorm_model(model_tag: str, prompt: str, timeout: int = 120) -> str | None:
-    """Run a single brainstorm model via api_consult (no Hermes needed)."""
+    """Run a single brainstorm model via api_consult (no Hermes needed).
+
+    Applies context safety: prompt truncation + output quality validation.
+    """
     try:
         sys.path.insert(0, str(Path(__file__).parent.parent / "tools" / "swarm"))
         from api_consult import call_openai_compat
@@ -952,10 +1113,33 @@ def _run_brainstorm_model(model_tag: str, prompt: str, timeout: int = 120) -> st
     else:
         return None
 
+    # Apply context safety: truncate prompt if it exceeds model's context budget
+    safe_prompt, warn = _safe_truncate_prompt(prompt, model_tag)
+    if warn:
+        print(f"[ORCHESTRATOR]   ⚠  {model_tag}: {warn}")
+
+    spec = _get_model_spec(model_tag)
+    max_output = spec["output_max"]
+    # Pass max_tokens via sampling dict (call_openai_compat signature:
+    # (provider, prompt, model_override, sampling=None))
+    sampling = {"max_tokens": max_output}
+
     try:
-        content, _, _ = call_openai_compat(prompt, provider=provider, model=model_name)
-        return content if content else None
-    except Exception:
+        content, _, _ = call_openai_compat(
+            safe_prompt, provider=provider, model=model_name, sampling=sampling,
+        )
+        if not content:
+            return None
+
+        # Validate output quality before returning
+        is_valid, reason = _validate_output_quality(content, model_tag)
+        if not is_valid:
+            print(f"[ORCHESTRATOR]   ✗ {model_tag}: quality gate failed ({reason})")
+            return None
+
+        return content
+    except Exception as e:
+        print(f"[ORCHESTRATOR]   ✗ {model_tag}: API error ({e})")
         return None
 
 
