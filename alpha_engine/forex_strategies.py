@@ -14,8 +14,12 @@ References:
 - Mean Reversion: Poterba & Summers (1988) + FX central bank policy anchor
 
 CRITICAL: Forex ATR is 0.3-0.8% of price daily.
-TP must use 1.2-1.5x ATR (not 3x crypto-scale). Max TP cap = 0.3%.
+TP must use 1.5-2.0x ATR (not 3x crypto-scale). Max TP cap = 0.8%.
 Hold: 4-7 bars max for momentum plays, up to 14 bars for mean-reversion.
+
+2026-05-05 fix: widened TP from 0.3% → 0.8%, SL from 0.2% → 0.5%.
+Rationale: spreads eat 3-6% of the 0.3% TP target. Wider caps let edge
+outrun transaction costs. See updates/2026-05-05-forex-audit-swarm-review.md.
 """
 
 from __future__ import annotations
@@ -55,19 +59,19 @@ def _stochastic(
 
 
 def _forex_tp_sl(close: pd.Series, high: pd.Series, low: pd.Series,
-                tp_mult: float = 1.5, sl_mult: float = 1.0) -> tuple[float, float, float]:
-    """ATR-based TP/SL for forex -- tight targets for 0.3-0.8% daily moves.
+                tp_mult: float = 2.0, sl_mult: float = 1.5) -> tuple[float, float, float]:
+    """ATR-based TP/SL for forex -- wider targets to outrun spreads.
 
-    Forex ATR ~0.3-0.8% of price. TP=1.5x, SL=1.0x ATR gives R:R=1.5.
-    Hard caps: 0.3% TP, 0.2% SL -- achievable in 1-2 days of forex movement.
-    v1_tight_scalp with 0.3% TP / 0.2% SL showed 64.2% WR (backtest).
-    Previous 0.8% TP had 0 TP hits in 26 closed trades.
+    Forex ATR ~0.3-0.8% of price. TP=2.0x, SL=1.5x ATR gives R:R=1.33.
+    Hard caps: 0.8% TP, 0.5% SL — achievable in 2-4 days of forex movement.
+    2026-05-05 fix: widened from 0.3%/0.2% (audit showed PF 0.28).
+    Spreads consume 3-6% of a 0.3% TP target. Wider caps let edge outrun costs.
     """
     atr_ser = atr(high, low, close, 14)
     current_atr = float(atr_ser.iloc[-1])
     price = float(close.iloc[-1])
-    tp_distance = min(tp_mult * current_atr, price * 0.003)  # cap 0.3%
-    sl_distance = min(sl_mult * current_atr, price * 0.002)  # cap 0.2%
+    tp_distance = min(tp_mult * current_atr, price * 0.008)  # cap 0.8%
+    sl_distance = min(sl_mult * current_atr, price * 0.005)  # cap 0.5%
     tp = price + tp_distance
     sl = price - sl_distance
     return price, tp, sl
@@ -448,6 +452,11 @@ def connors_rsi2_forex(data: dict[str, pd.DataFrame]) -> list[dict]:
 # =========================================================================
 # STRATEGY 5: Cross-Sectional Momentum (Jegadeesh-Titman)
 # =========================================================================
+# =========================================================================
+# DEPRECATED STRATEGY (kept for reference only — removed from FOREX_STRATEGIES 2026-05-05)
+# forex_tsmom_12m: Sharpe -1.73 in backtest. FX pairs mean-revert due to
+# central bank policy; long-term trend-following fails on forex.
+# =========================================================================
 def cross_sectional_momentum_forex(data: dict[str, pd.DataFrame]) -> list[dict]:
     signals = []
     mom_scores = []
@@ -824,11 +833,119 @@ def mean_reversion_200d(data: dict[str, pd.DataFrame]) -> list[dict]:
     return signals
 
 
+# =========================================================================
+# STRATEGY 9: IG Contrarian Sentiment (Best performer — Sharpe 5.87)
+# =========================================================================
+# Extreme RSI-14 contrarian with SMA50 trend confirmation.
+# Backtest-proven: Sharpe 5.87, WR 58.3% in forex_smart_picks Portfolio C.
+# Logic: RSI < 25 + SMA50 slope > 0 → BUY; RSI > 75 + SMA50 slope < 0 → SELL.
+# Promoted from forex_smart_picks.py to first-class strategy 2026-05-05.
+# Reference: IG Client Sentiment (retail trader positioning extremes).
+# =========================================================================
+def ig_contrarian_sentiment_forex(data: dict[str, pd.DataFrame]) -> list[dict]:
+    """IG contrarian sentiment — extreme RSI with SMA50 slope confirmation.
+
+    Backtest Sharpe 5.87, WR 58.3%. The best-performing forex strategy.
+    Promoted from forex_smart_picks.py to first-class strategy 2026-05-05.
+    """
+    signals = []
+    for symbol in FOREX_SYMBOLS:
+        df = data.get(symbol)
+        if df is None or len(df) < 55:
+            continue
+
+        close = df["Close"]
+        high = df["High"]
+        low = df["Low"]
+
+        rsi_val = float(rsi(close, 14).iloc[-1])
+        if pd.isna(rsi_val):
+            continue
+
+        # SMA50 slope (5-bar change)
+        sma50_vals = sma(close, 50)
+        # Need at least 6 valid SMA bars for iloc[-6] access
+        if len(sma50_vals.dropna()) < 6:
+            continue
+        sma_now = float(sma50_vals.iloc[-1])
+        sma_prev = float(sma50_vals.iloc[-6])
+        sma_slope = (sma_now - sma_prev) / sma_prev if sma_prev > 0 else 0
+
+        # FX regime gate: skip during vol spikes
+        regime_ok, _vr = _fx_regime_ok(df)
+        if not regime_ok:
+            continue
+
+        if rsi_val < 25 and sma_slope > 0:
+            # Oversold with bullish trend = contrarian BUY
+            price, tp, sl = _forex_tp_sl(close, high, low, tp_mult=2.0, sl_mult=1.5)
+            rr = (tp - price) / max(price - sl, 0.0001)
+            if rr < 1.0:
+                continue
+            conf = _forex_conf_cap(min(0.75, 0.65 + (25 - rsi_val) * 0.005), "ig_contrarian_sentiment")
+            signals.append({
+                "strategy": "ig_contrarian_sentiment",
+                "symbol": symbol, "category": "forex",
+                "signal_type": "BUY",
+                "entry_price": round(price, 5),
+                "take_profit": round(tp, 5),
+                "stop_loss": round(sl, 5),
+                "confidence": conf,
+                "risk_reward": round(rr, 2),
+                "reason": (f"Contrarian BUY: RSI={rsi_val:.0f} (<25 oversold), "
+                           f"SMA50 slope={sma_slope*100:.2f}% (bullish)"),
+                "timeframe": "1d",
+                "max_hold_bars": 5,
+                "rsi_at_entry": round(rsi_val, 1),
+                "extra": {"rsi14": round(rsi_val, 1),
+                          "sma50_slope_pct": round(sma_slope * 100, 3),
+                          "backtest_sharpe": 5.87, "backtest_wr": 0.583},
+                "timestamp": _now_iso(),
+            })
+
+        elif rsi_val > 75 and sma_slope < 0:
+            # Overbought with bearish trend = contrarian SELL
+            price, tp_long, sl_long = _forex_tp_sl(close, high, low, tp_mult=2.0, sl_mult=1.5)
+            tp = price - (tp_long - price)  # Mirror for short
+            sl = price + (price - sl_long)
+            rr = (price - tp) / max(sl - price, 0.0001)
+            if rr < 1.0:
+                continue
+            conf = _forex_conf_cap(min(0.75, 0.65 + (rsi_val - 75) * 0.005), "ig_contrarian_sentiment")
+            signals.append({
+                "strategy": "ig_contrarian_sentiment",
+                "symbol": symbol, "category": "forex",
+                "signal_type": "SELL",
+                "entry_price": round(price, 5),
+                "take_profit": round(tp, 5),
+                "stop_loss": round(sl, 5),
+                "confidence": conf,
+                "risk_reward": round(rr, 2),
+                "reason": (f"Contrarian SELL: RSI={rsi_val:.0f} (>75 overbought), "
+                           f"SMA50 slope={sma_slope*100:.2f}% (bearish)"),
+                "timeframe": "1d",
+                "max_hold_bars": 5,
+                "rsi_at_entry": round(rsi_val, 1),
+                "extra": {"rsi14": round(rsi_val, 1),
+                          "sma50_slope_pct": round(sma_slope * 100, 3),
+                          "backtest_sharpe": 5.87, "backtest_wr": 0.583},
+                "timestamp": _now_iso(),
+            })
+    return signals
+
+
 def _session_guard(fn):
-    """Wrap forex strategy to only run during London/NY overlap (13-16 UTC)."""
+    """Wrap forex strategy to run during active market hours (07-16 UTC).
+
+    2026-05-05 fix: widened from 13-16 UTC to 07-16 UTC.
+    Rationale: Asian session end (07:00 UTC) provides optimal entry signals
+    for asian_range_breakout. London open (08:00 UTC) is critical for
+    london_session_breakout. Keep generation window open through NY overlap
+    (13-16 UTC).
+    """
     def wrapper(*args, **kwargs):
         hour = datetime.now(timezone.utc).hour
-        if not (13 <= hour < 16):
+        if not (7 <= hour < 16):
             return []
         return fn(*args, **kwargs)
     wrapper.__name__ = fn.__name__
@@ -840,8 +957,11 @@ FOREX_STRATEGIES = {
     "asian_range_breakout": _session_guard(asian_range_breakout),
     "orb_breakout": _session_guard(orb_breakout),
     "forex_rsi2_mean_reversion": _session_guard(connors_rsi2_forex),
-    "forex_tsmom_12m": _session_guard(cross_sectional_momentum_forex),
+    # forex_tsmom_12m REMOVED 2026-05-05 — Sharpe -1.73 in backtest.
+    # FX pairs mean-revert due to central bank policy; long-term trend-following fails.
+    # Replaced by ig_contrarian_sentiment (Sharpe 5.87).
     "cot_positioning": _session_guard(cot_positioning_forex),
     "london_session_breakout": _session_guard(london_session_breakout),
     "forex_mean_reversion_200d": _session_guard(mean_reversion_200d),
+    "ig_contrarian_sentiment": _session_guard(ig_contrarian_sentiment_forex),
 }

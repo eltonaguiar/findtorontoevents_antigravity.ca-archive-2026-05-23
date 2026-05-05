@@ -71,8 +71,12 @@ COMMODITY_CONFIDENCE_MIN = 0.70
 
 # ───────────────── FOREX rules ─────────────────
 # Symbols with realized PF below 0.50 on n >= 44 each.
+# 2026-05-05: EURUSD=X UN-BANNED — it is the world's most liquid pair
+# with tightest spreads. If strategies lose on EURUSD, the strategies
+# are broken, not the asset. Banning the best pair hides strategy flaws.
+# See updates/2026-05-05-forex-audit-swarm-review.md.
 FOREX_BANNED_SYMBOLS = frozenset({
-    "AUDUSD=X", "CADJPY=X", "EURJPY=X", "EURUSD=X",
+    "AUDUSD=X", "CADJPY=X", "EURJPY=X",
 })
 
 # FOREX-only strategy block. Strategy name is allowed on other ACs — e.g.

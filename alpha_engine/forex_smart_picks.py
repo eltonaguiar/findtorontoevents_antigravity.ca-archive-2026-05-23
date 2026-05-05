@@ -57,10 +57,10 @@ PAIRS = {
     "AUDJPY=X": {"name": "AUD/JPY", "carry_yield_diff": 5.25},
 }
 
-TP_MULT = 1.2
-SL_MULT = 1.0
-TP_CAP_PCT = 0.005  # 0.5% — tightened from 0.8% for better close rate (forex moves 0.3-0.8%/day)
-SL_CAP_PCT = 0.003  # 0.3% — tightened from 0.5% for better R:R ratio
+TP_MULT = 2.0
+SL_MULT = 1.5
+TP_CAP_PCT = 0.008  # 0.8% — widened 2026-05-05 (spreads eat 3-6% of tight caps)
+SL_CAP_PCT = 0.005  # 0.5% — widened 2026-05-05 for better R:R ratio
 MAX_HOLD_DAYS = 2  # 48h max hold — forex moves 0.3-0.8%/day; edge gone after 2 days
 
 DATA_DIR = Path(__file__).parent / "data"
@@ -247,8 +247,11 @@ def check_mean_reversion_200d(df: pd.DataFrame, symbol: str) -> tuple[str, float
     return None
 
 
+# DEPRECATED 2026-05-05: Removed from ALL_STRATEGIES — Sharpe -1.73.
+# FX pairs mean-revert due to central bank policy; trend-following fails.
+# Kept for historical reference only.
 def check_tsmom_12m(df: pd.DataFrame, symbol: str) -> tuple[str, float, str] | None:
-    """12-month time-series momentum."""
+    """12-month time-series momentum. DEPRECATED."""
     close = df["Close"]
     if len(close) < 252:
         return None
@@ -263,8 +266,11 @@ def check_tsmom_12m(df: pd.DataFrame, symbol: str) -> tuple[str, float, str] | N
     return None
 
 
+# DEPRECATED 2026-05-05: Removed from ALL_STRATEGIES — Sharpe -2.69.
+# CTA trend-following fails on FX (mean-reverting due to central banks).
+# Kept for historical reference only.
 def check_cta_tsmom_blend(df: pd.DataFrame, symbol: str) -> tuple[str, float, str] | None:
-    """CTA-style TSMOM 1/3/12 month blend."""
+    """CTA-style TSMOM 1/3/12 month blend. DEPRECATED."""
     close = df["Close"]
     if len(close) < 252:
         return None
@@ -305,8 +311,8 @@ ALL_STRATEGIES = {
     "carry_trade_momentum": check_carry_trade,
     "forex_rsi2_mean_reversion": check_rsi2_mean_reversion,
     "forex_mean_reversion_200d": check_mean_reversion_200d,
-    "forex_tsmom_12m": check_tsmom_12m,
-    "cta_tsmom_blend": check_cta_tsmom_blend,
+    # forex_tsmom_12m REMOVED 2026-05-05 — Sharpe -1.73 (FX reverts to mean)
+    # cta_tsmom_blend REMOVED 2026-05-05 — Sharpe -2.69 (trend-following fails on FX)
     "ig_contrarian_sentiment": check_ig_contrarian,
 }
 
