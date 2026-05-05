@@ -1480,23 +1480,45 @@ function renderPmBadge(b) {
     var title = ('Prediction market (' + src + ') confirms this side: ' + pmConfPct + '% confidence at $' + pmVolUsd.toLocaleString() + ' volume.' + boostStr + hintStr).replace(/"/g, '&quot;');
     return '<span class="badge" style="background:rgba(168,85,247,0.18);color:#c4b5fd;border:1px solid rgba(168,85,247,0.35)" title="' + title + '">PM &#10003; ' + pmConfPct + '%</span>';
 }
-function _toEST(d) {
-    return new Date(d.toLocaleString('en-US', {timeZone: 'America/New_York'}));
+function _hasExplicitTZ(str) {
+    return /(?:Z|[+\-]\d{2}:?\d{2})$/i.test((str || '').trim());
 }
-function _estNow() { return _toEST(new Date()); }
+function _toEST(d) {
+    var dt = (d instanceof Date) ? d : new Date(d);
+    if (isNaN(dt.getTime())) return null;
+    try {
+        var parts = new Intl.DateTimeFormat('en-US', {
+            timeZone: 'America/New_York',
+            year: 'numeric', month: 'numeric', day: 'numeric',
+            hour: 'numeric', minute: 'numeric', second: 'numeric', hour12: false
+        }).formatToParts(dt);
+        var p = {};
+        for (var i = 0; i < parts.length; i++) { p[parts[i].type] = parts[i].value; }
+        var hr = parseInt(p.hour, 10); if (hr === 24) hr = 0;
+        return new Date(parseInt(p.year, 10), parseInt(p.month, 10) - 1, parseInt(p.day, 10), hr, parseInt(p.minute, 10), parseInt(p.second, 10));
+    } catch (e) {
+        // Fallback for very old browsers
+        return new Date(dt.toLocaleString('en-US', {timeZone: 'America/New_York'}));
+    }
+}
+function _estNow() { return _toEST(new Date()) || new Date(); }
 function _estDateStr(d) {
-    var e = (d instanceof Date) ? _toEST(d) : _toEST(new Date(d));
+    var e = _toEST(d);
+    if (!e || isNaN(e.getTime())) return '';
     return e.getFullYear() + '-' + ('0'+(e.getMonth()+1)).slice(-2) + '-' + ('0'+e.getDate()).slice(-2);
 }
 function fmtTime(dt) {
     if (!dt) return '--';
-    var d = new Date(dt + (dt.indexOf('Z') < 0 && dt.indexOf('+') < 0 ? ' UTC' : ''));
+    var raw = String(dt);
+    var d = new Date(raw + (_hasExplicitTZ(raw) ? '' : ' UTC'));
+    if (isNaN(d.getTime())) return '--';
     return d.toLocaleDateString('en-US', {timeZone:'America/New_York',month:'short',day:'numeric'}) + ' ' + d.toLocaleTimeString('en-US', {timeZone:'America/New_York',hour:'numeric',minute:'2-digit'}) + ' ET';
 }
 function fmtGameDate(gd, ct) {
     var src = gd;
     if (!src && ct) {
-        var utc = new Date(ct + (ct.indexOf('Z') < 0 && ct.indexOf('+') < 0 ? ' UTC' : ''));
+        var ctRaw = String(ct);
+        var utc = new Date(ctRaw + (_hasExplicitTZ(ctRaw) ? '' : ' UTC'));
         src = _estDateStr(utc);
     }
     if (!src) return '--';
@@ -1507,10 +1529,14 @@ function fmtGameDate(gd, ct) {
     var today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
     var tomorrow = new Date(today); tomorrow.setDate(tomorrow.getDate() + 1);
     var yesterday = new Date(today); yesterday.setDate(yesterday.getDate() - 1);
+    var dKey = d.getFullYear() + '-' + ('0'+(d.getMonth()+1)).slice(-2) + '-' + ('0'+d.getDate()).slice(-2);
+    var todayKey = today.getFullYear() + '-' + ('0'+(today.getMonth()+1)).slice(-2) + '-' + ('0'+today.getDate()).slice(-2);
+    var tomorrowKey = tomorrow.getFullYear() + '-' + ('0'+(tomorrow.getMonth()+1)).slice(-2) + '-' + ('0'+tomorrow.getDate()).slice(-2);
+    var yesterdayKey = yesterday.getFullYear() + '-' + ('0'+(yesterday.getMonth()+1)).slice(-2) + '-' + ('0'+yesterday.getDate()).slice(-2);
     var label = d.toLocaleDateString('en-US', {weekday:'short', month:'short', day:'numeric'});
-    if (d.getTime() === today.getTime()) label = 'TODAY';
-    else if (d.getTime() === tomorrow.getTime()) label = 'TOMORROW';
-    else if (d.getTime() === yesterday.getTime()) label = 'YESTERDAY';
+    if (dKey === todayKey) label = 'TODAY';
+    else if (dKey === tomorrowKey) label = 'TOMORROW';
+    else if (dKey === yesterdayKey) label = 'YESTERDAY';
     return label;
 }
 function sportParam() { return currentSport !== 'all' ? '&sport=' + currentSport : ''; }
