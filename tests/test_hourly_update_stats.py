@@ -134,7 +134,7 @@ def test_staleness_fresh(tmp_path, monkeypatch):
     now = datetime.now(timezone.utc)
     # Write a marker 30 min ago
     marker.parent.mkdir(parents=True, exist_ok=True)
-    with open(marker, "w") as f:
+    with open(marker, "w", encoding="utf-8") as f:
         json.dump({"last_run": (now - timedelta(minutes=30)).isoformat()}, f)
     is_stale, age, msg = ghu.check_staleness(now=now)
     assert is_stale is False
@@ -148,7 +148,7 @@ def test_staleness_stale(tmp_path, monkeypatch):
     now = datetime.now(timezone.utc)
     # Write a marker 3 hours ago
     marker.parent.mkdir(parents=True, exist_ok=True)
-    with open(marker, "w") as f:
+    with open(marker, "w", encoding="utf-8") as f:
         json.dump({"last_run": (now - timedelta(hours=3)).isoformat()}, f)
     is_stale, age, msg = ghu.check_staleness(now=now)
     assert is_stale is True
@@ -170,7 +170,7 @@ def test_write_and_read_marker_round_trip(tmp_path, monkeypatch):
 def test_read_marker_corrupt_returns_none(tmp_path, monkeypatch):
     marker = tmp_path / "last_run.json"
     marker.parent.mkdir(parents=True, exist_ok=True)
-    with open(marker, "w") as f:
+    with open(marker, "w", encoding="utf-8") as f:
         f.write("not valid json")
     monkeypatch.setattr(ghu, "LAST_RUN_MARKER", str(marker))
     assert ghu.read_last_run_marker() is None

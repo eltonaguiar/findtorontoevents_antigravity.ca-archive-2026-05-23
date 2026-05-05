@@ -266,7 +266,7 @@ def _write_adjustments(data: dict) -> None:
     """Write trust_adjustments.json atomically."""
     DATA_DIR.mkdir(parents=True, exist_ok=True)
     tmp = TRUST_ADJ_PATH.with_suffix(".tmp")
-    with open(tmp, "w") as f:
+    with open(tmp, "w", encoding="utf-8") as f:
         json.dump(data, f, indent=2)
     tmp.replace(TRUST_ADJ_PATH)
 
