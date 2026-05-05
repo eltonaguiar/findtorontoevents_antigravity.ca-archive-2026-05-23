@@ -59,6 +59,57 @@ FREE_MODELS = {
     "fallback":       "tencent/hy3-preview:free",
 }
 
+# Failover chain for runtime model rotation (tried in order after primary fails)
+FAILOVER_MODELS = [
+    "google/gemini-pro-1.5-preview:free",   # 0: researcher tier
+    "deepseek/deepseek-chat:free",          # 1: coder tier
+    "mistralai/mistral-7b-instruct:free",   # 2: reviewer tier
+    "tencent/hy3-preview:free",             # 3: coordinator/fallback tier
+]
+
+# Error patterns that trigger failover (checked case-insensitive against stderr)
+FAILOVER_ERRORS = [
+    "429",
+    "rate limit",
+    "exhausted",
+    "timeout",
+    "connect",
+    "closed",
+    "service temporarily unavailable",
+    "provider error",
+    "no endpoints available",
+    "upstream error",
+]
+
+
+def should_failover(stderr_text, returncode):
+    """Check if error suggests we should try failover model."""
+    if stderr_text is None:
+        stderr_text = ""
+    stderr_lower = stderr_text.lower()
+    for err in FAILOVER_ERRORS:
+        if err.lower() in stderr_lower:
+            return True
+    # Non-zero exit with empty stderr usually means provider/network failure
+    if returncode != 0 and not stderr_lower:
+        return True
+    return False
+
+
+def get_failover_model(primary_model, attempt=1):
+    """Get next model in failover chain. Attempt 0 = primary, 1+ = failover."""
+    if attempt == 0:
+        return primary_model
+    # Filter out primary to avoid retrying the same model
+    candidates = [m for m in FAILOVER_MODELS if m != primary_model]
+    if not candidates:
+        return FAILOVER_MODELS[-1]
+    idx = attempt - 1  # attempt 1 → candidates[0], attempt 2 → candidates[1], etc.
+    if idx >= len(candidates):
+        return candidates[-1]  # Clamp to last available
+    return candidates[idx]
+
+
 # Agent definitions (also loadable from .ruflo/agents/*.yaml)
 AGENTS = {
     "audit_researcher": {
@@ -185,60 +236,90 @@ def verify_hermes():
     return False
 
 
-def run_hermes_direct(agent_key, timeout=DEFAULT_TIMEOUT):
+def run_hermes_direct(agent_key, timeout=DEFAULT_TIMEOUT, max_failover_attempts=3):
     """
     Run a hermes agent query directly (non-interactive, no tmux).
     Uses: hermes chat -q "prompt" -Q --source tool --yolo
+
+    Supports runtime model failover: on rate limits or provider errors,
+    rotates through FAILOVER_MODELS chain with exponential backoff.
     """
     agent = AGENTS.get(agent_key)
     if not agent:
         print(f"[ORCHESTRATOR] Unknown agent: {agent_key}", file=sys.stderr)
         return None
 
-    # Build the prompt
-    prompt_parts = [
-        f"You are a {agent['role']} agent in a ruflo-inspired swarm.",
-        f"Workspace: {REPO_ROOT}",
-        f"Only use paths under {REPO_ROOT}. Do NOT use /mnt/c/Windows/System32.",
-        f"Use model: {agent['model']}",
-        "Output JSON ONLY. No markdown wrappers, no explanations, no ```json.",
-        "Sanitize any API keys in your output (replace with [REDACTED]).",
-        "",
-        f"TASK: {agent['goal']}",
-    ]
-    prompt = "\n".join(prompt_parts)
+    primary_model = agent['model']
 
-    cmd = [
-        HERMES_BIN, "chat",
-        "-q", prompt,
-        "-Q",              # quiet mode: no banner, spinner, tool previews
-        "--source", "tool", # mark as tool/integration session
-        "--yolo",           # auto-approve dangerous commands (trusted context)
-        "--ignore-user-config",  # use built-in defaults for isolation
-    ]
+    for attempt in range(max_failover_attempts):
+        current_model = get_failover_model(primary_model, attempt)
+        model_label = f"primary ({primary_model})" if attempt == 0 else f"failover-{attempt} ({current_model})"
 
-    print(f"[ORCHESTRATOR] Running {agent_key} (direct, timeout={timeout}s)...")
-    try:
-        result = subprocess.run(
-            cmd,
-            capture_output=True,
-            text=True,
-            timeout=timeout,
-            cwd=REPO_ROOT,
-        )
-        output = result.stdout.strip()
-        if result.returncode != 0:
+        print(f"[ORCHESTRATOR] Running {agent_key} (attempt {attempt+1}/{max_failover_attempts}, {model_label}, timeout={timeout}s)...")
+
+        # Build the prompt with current model
+        prompt_parts = [
+            f"You are a {agent['role']} agent in a ruflo-inspired swarm.",
+            f"Workspace: {REPO_ROOT}",
+            f"Only use paths under {REPO_ROOT}. Do NOT use /mnt/c/Windows/System32.",
+            f"Use model: {current_model}",
+            "Output JSON ONLY. No markdown wrappers, no explanations, no ```json.",
+            "Sanitize any API keys in your output (replace with [REDACTED]).",
+            "",
+            f"TASK: {agent['goal']}",
+        ]
+        prompt = "\n".join(prompt_parts)
+
+        cmd = [
+            HERMES_BIN, "chat",
+            "-q", prompt,
+            "-Q",              # quiet mode: no banner, spinner, tool previews
+            "--source", "tool", # mark as tool/integration session
+            "--yolo",           # auto-approve dangerous commands (trusted context)
+            "--ignore-user-config",  # use built-in defaults for isolation
+        ]
+
+        try:
+            result = subprocess.run(
+                cmd,
+                capture_output=True,
+                text=True,
+                timeout=timeout,
+                cwd=REPO_ROOT,
+            )
+            output = result.stdout.strip()
             stderr = result.stderr.strip()
-            print(f"[ORCHESTRATOR] {agent_key} exited with code {result.returncode}", file=sys.stderr)
-            if stderr:
-                print(f"[ORCHESTRATOR] stderr: {stderr[:500]}", file=sys.stderr)
-        return sanitize_keys(output) if output else None
-    except subprocess.TimeoutExpired:
-        print(f"[ORCHESTRATOR] {agent_key} timed out after {timeout}s", file=sys.stderr)
-        return None
-    except Exception as e:
-        print(f"[ORCHESTRATOR] {agent_key} error: {e}", file=sys.stderr)
-        return None
+
+            # Check if recoverable error + more attempts remain → failover
+            if should_failover(stderr, result.returncode) and attempt < max_failover_attempts - 1:
+                trigger = stderr[:200] if stderr else f'returncode={result.returncode}'
+                print(f"[ORCHESTRATOR] Failover triggered: {trigger}", file=sys.stderr)
+                time.sleep(2 ** attempt)  # Exponential backoff: 1s, 2s, 4s
+                continue
+
+            if result.returncode != 0:
+                print(f"[ORCHESTRATOR] {agent_key} exited with code {result.returncode}", file=sys.stderr)
+                if stderr:
+                    print(f"[ORCHESTRATOR] stderr: {stderr[:500]}", file=sys.stderr)
+
+            # Success or non-recoverable error — return whatever we got
+            return sanitize_keys(output) if output else None
+
+        except subprocess.TimeoutExpired:
+            print(f"[ORCHESTRATOR] {agent_key} timed out after {timeout}s", file=sys.stderr)
+            if attempt < max_failover_attempts - 1:
+                print(f"[ORCHESTRATOR] Retrying with failover model...", file=sys.stderr)
+                time.sleep(2 ** attempt)
+                continue
+            return None
+        except Exception as e:
+            print(f"[ORCHESTRATOR] {agent_key} error: {e}", file=sys.stderr)
+            if attempt < max_failover_attempts - 1:
+                time.sleep(2 ** attempt)
+                continue
+
+    print(f"[ORCHESTRATOR] {agent_key}: All {max_failover_attempts} failover attempts exhausted.", file=sys.stderr)
+    return None
 
 
 def run_hermes_tmux(agent_key, timeout=DEFAULT_TIMEOUT):
