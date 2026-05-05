@@ -116,12 +116,15 @@ PROVIDERS = {
     # Pollinations AI — genuinely zero-key OpenAI-compatible endpoint.
     # Routes to available open-source models without any authentication.
     # Useful as a true last-resort fallback when all keys are exhausted.
+    # Model is passed as query param ?model=<name> (e.g. ?model=nvidia/nemotron-3-nano).
+    # The request body uses "model": "openai" (pollinations' internal routing token).
     "pollinations": {
-        "url": "https://text.pollinations.ai/openai/chat/completions",
+        "url": "https://text.pollinations.ai/v1/chat/completions",
         "model": "openai",
         "key_envs": (),  # no key required
         "max_tokens_field": "max_tokens",
         "max_tokens": 4000,
+        "model_param": "model",   # query param name for model override
     },
     # Cerebras — OpenAI-compat endpoint at api.cerebras.ai. Uses
     # `max_completion_tokens` (NOT `max_tokens`). The primary call path goes
@@ -367,11 +370,21 @@ def call_openai_compat(provider: str, prompt: str, model_override: str | None,
     if not key and cfg["key_envs"]:
         raise RuntimeError(f"{provider}: no key in env (checked {cfg['key_envs']})")
     model = model_override or os.environ.get(f"{provider.upper()}_MODEL", cfg["model"])
+    # Pollinations: model goes as a query param, not in the body.
+    # Its body uses "model": "openai" (internal routing token).
+    model_qp_name = cfg.get("model_param")  # e.g. "model" for pollinations
     s = _resolve_sampling(provider, sampling)
+    # Build request body. Pollinations uses cfg["model"] ("openai" routing token)
+    # in the body; all other providers use the actual model name.
+    body_model = cfg["model"] if model_qp_name else model
     body = {
-        "model": model,
+        "model": body_model,
         "messages": [{"role": "user", "content": prompt}],
     }
+    # Build URL: append ?model=<name> for providers that use query-param routing.
+    base_url = cfg["url"]
+    if model_qp_name:
+        base_url = f"{base_url}?{model_qp_name}={model}"
     # Pass through known sampling keys; OpenAI-compat ignores unknowns silently.
     for k in ("temperature", "top_p", "max_tokens", "max_completion_tokens",
               "presence_penalty", "frequency_penalty"):
@@ -390,7 +403,7 @@ def call_openai_compat(provider: str, prompt: str, model_override: str | None,
             "X-Title": "findtorontoevents-swarm",
         }
     try:
-        data, status = _post(cfg["url"], body, key, extra_headers=extra_headers)
+        data, status = _post(base_url, body, key, extra_headers=extra_headers)
     except urllib.error.HTTPError as e:
         meta["transport_status"] = str(e.code)
         raise

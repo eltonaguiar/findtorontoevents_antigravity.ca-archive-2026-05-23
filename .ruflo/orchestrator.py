@@ -1066,8 +1066,8 @@ def run_swarm_brainstorm_review(mode="direct", timeout=None, tier="free", task=N
             reviewer_spec = _get_model_spec(reviewer_model_tag)
             synthesis_sampling = {"max_tokens": reviewer_spec["output_max"]}
 
-            content, _, _ = call_openai_compat(
-                safe_synthesis, provider=reviewer_call, model=model_name, sampling=synthesis_sampling,
+            content, _meta = call_openai_compat(
+                reviewer_call, safe_synthesis, model_name, sampling=synthesis_sampling,
             )
             if content:
                 is_valid, reason = _validate_output_quality(content, reviewer_model_tag)
@@ -1108,8 +1108,19 @@ def _run_brainstorm_model(model_tag: str, prompt: str, timeout: int = 120) -> st
     # Parse provider:model from OpenRouter-style tag
     parts = model_tag.split("/")
     if len(parts) >= 2:
-        provider = parts[0].replace("openai", "openrouter").replace("anthropic", "openrouter")
+        provider_raw = parts[0].lower()
+        # Map known providers; anything else (nvidia, tencent, minimax, etc.)
+        # goes through openrouter which routes to the correct backend.
+        if provider_raw in ("deepseek", "xai", "inception", "cerebras", "groq",
+                             "openrouter", "huggingface", "gemini", "github_models",
+                             "pollinations", "nous", "ollama_cloud", "ollama_local"):
+            provider = provider_raw
+        else:
+            # Unknown provider — route through openrouter as the gateway
+            provider = "openrouter"
         model_name = parts[1]
+        # For openrouter, the model_name stays as-is (e.g. nvidia/nemotron-3-nano-30b-a3b:free)
+        # — openrouter's API accepts the full <vendor>/<model>:free format directly.
     else:
         return None
 
@@ -1125,8 +1136,8 @@ def _run_brainstorm_model(model_tag: str, prompt: str, timeout: int = 120) -> st
     sampling = {"max_tokens": max_output}
 
     try:
-        content, _, _ = call_openai_compat(
-            safe_prompt, provider=provider, model=model_name, sampling=sampling,
+        content, _meta = call_openai_compat(
+            provider, safe_prompt, model_name, sampling=sampling,
         )
         if not content:
             return None
