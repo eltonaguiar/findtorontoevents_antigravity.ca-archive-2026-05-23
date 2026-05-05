@@ -316,9 +316,9 @@ Memory: Phase 1 ephemeral, Phase 2 uses api_consult sessions
 | File | Purpose |
 |------|---------|
 | `.ruflo/orchestrator.py` | Main dispatcher — 5 agents, 5 tiers, failover, insight storage |
-| `.ruflo/wizard.py` | Interactive tier/model selector |
+| `.ruflo/wizard.py` | Interactive tier & model selector (main entry point for setup) |
 | `.ruflo/agents/*.yaml` | Agent definitions (loaded at runtime) |
-| `.ruflo/README.md` | User-facing docs |
+| (no `.ruflo/README.md` — use wizard.py for setup) |
 | `swarm_runs/ruflo-insights/` | Output directory |
 
 ### tools/swarm/
