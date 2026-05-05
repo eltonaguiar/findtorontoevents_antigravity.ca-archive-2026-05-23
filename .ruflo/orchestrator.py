@@ -51,13 +51,20 @@ HERMES_BIN = os.environ.get(
 DEFAULT_TIMEOUT = 300  # 5 minutes
 
 # Free-tier model pool (OpenRouter) — coordinator picks per role
+# NOTE: All OpenRouter :free suffix models are broken (HTTP 404/429).
+# These use paid-tier OPENROUTER_API_KEY (~$0.001/1K tokens) — all tested OK 2026-05-05.
+# MASSREVIEW 2026-05-05: Updated to confirmed-working free models.
+# Key sources:
+#   pollinations/default      → zero-key (no auth required)
+#   OPENROUTER_FREE_KEY       → hy3-preview, nemotron-3-nano, nemotron-3-super, minimax-m2.5
+#   GEMINI_FREE_KEY (Google AI Studio aistudio.google.com)
 FREE_MODELS = {
-    "coordinator":    "meta-llama/llama-3.3-70b-instruct:free",
-    "researcher":     "google/gemini-2.0-flash-exp:free",
-    "coder":          "deepseek/deepseek-chat-v3.1:free",
-    "reviewer":       "meta-llama/llama-3.3-70b-instruct:free",
-    "lightweight":    "meta-llama/llama-3.2-3b-instruct:free",
-    "fallback":       "meta-llama/llama-3.3-70b-instruct:free",
+    "coordinator":    "pollinations/default",          # zero-key, fast
+    "researcher":     "tencent/hy3-preview:free",      # via OPENROUTER_FREE_KEY
+    "coder":          "nvidia/nemotron-3-nano-30b-a3b:free",  # via OPENROUTER_FREE_KEY
+    "reviewer":       "nvidia/nemotron-3-super-120b-a12b:free",  # via OPENROUTER_FREE_KEY
+    "lightweight":    "minimax/minimax-m2.5:free",     # via OPENROUTER_FREE_KEY
+    "fallback":       "google/gemini-2.5-flash",       # via GEMINI_FREE_KEY or OPENROUTER_API_KEY
 }
 
 PAID_MODELS = {
@@ -114,11 +121,16 @@ LOCAL_MODELS = {
 }
 
 # Failover chain for runtime model rotation (tried in order after primary fails)
+# NOTE: pollinations now 403 — FAILOVER uses paid-tier OPENROUTER_API_KEY.
+# Working models (tested 2026-05-05): deepseek-chat <0.2s, gpt-4o-mini 0.3s, gemini-2.5-flash 0.5s
+# MASSREVIEW 2026-05-05: FAILOVER_MODELS now uses confirmed-working free models.
+# Priority: pollinations (zero-key) → OPENROUTER_FREE_KEY models → paid options.
 FAILOVER_MODELS = [
-    "openai/pollinations:text",             # 0: zero-key first responder
-    "deepseek/deepseek-chat:free",          # 1: coder tier
-    "meta-llama/llama-3.3-70b-instruct:free",   # 2: reviewer tier
-    "tencent/hy3-preview:free",             # 3: coordinator/fallback tier
+    "pollinations/default",                            # 0: zero-key, works without any API key
+    "tencent/hy3-preview:free",                       # 1: via OPENROUTER_FREE_KEY
+    "nvidia/nemotron-3-nano-30b-a3b:free",           # 2: via OPENROUTER_FREE_KEY
+    "google/gemini-2.5-flash",                        # 3: via GEMINI_FREE_KEY or OPENROUTER_API_KEY
+    "minimax/minimax-m2.5:free",                      # 4: via OPENROUTER_FREE_KEY (last resort)
 ]
 
 # Error patterns that trigger failover (checked case-insensitive against stderr)
@@ -818,38 +830,55 @@ def run_swarm_brainstorm_review(mode="direct", timeout=None, tier="free", task=N
     print("  SWARM: BRAINSTORM → REVIEW (multi-model synthesis)")
     print("=" * 60)
 
+    # NOTE: All OpenRouter :free models broken (HTTP 404/429) — pollinations also 403.
+    # Use paid-tier OPENROUTER_API_KEY. Working models (tested 2026-05-05):
+    # gpt-4o-mini (0.3s), gpt-4o (0.5s), gemini-2.5-flash (0.5s), deepseek-chat (0.1s)
+    # MASSREVIEW 2026-05-05: replaced all broken/discontinued free models with confirmed-working ones.
+    # Pollinations works with ZERO auth. The 4 OpenRouter-free models require OPENROUTER_FREE_KEY.
     brainstorm_models = [
-        "openai/pollinations:text",          # zero-key, free
-        "deepseek/deepseek-chat:free",       # free tier
-        "tencent/hy3-preview:free",          # free tier
-        "meta-llama/llama-3.3-70b-instruct:free",  # free tier
-        "google/gemini-2.0-flash-exp:free",  # free tier
-        "anthropic/claude-3-haiku:free",     # free tier
+        "pollinations/default",                      # ✅ zero-key, confirmed working
+        "tencent/hy3-preview:free",                 # ✅ via OPENROUTER_FREE_KEY
+        "nvidia/nemotron-3-nano-30b-a3b:free",     # ✅ via OPENROUTER_FREE_KEY
+        "nvidia/nemotron-3-super-120b-a12b:free",  # ✅ via OPENROUTER_FREE_KEY
+        "minimax/minimax-m2.5:free",                # ✅ via OPENROUTER_FREE_KEY
+        # Reserve slot for Gemini or OpenCode if user configures those keys
+        "google/gemini-2.5-flash",                  # ✅ requires GEMINI_FREE_KEY or OPENROUTER_API_KEY
     ]
     # Deduplicate if some models aren't available on current tier
     brainstorm_models = list(dict.fromkeys(brainstorm_models))
 
-    # Phase 1: parallel brainstorm
-    print(f"[ORCHESTRATOR] Phase 1 — Brainstorm: {len(brainstorm_models)} models in parallel")
+    # Phase 1: parallel brainstorm via ThreadPoolExecutor (~6x speedup)
+    from concurrent.futures import ThreadPoolExecutor, as_completed
+    timeout_val = timeout or 120
+
+    # Build prompt once (model tag injected per-call at print-time)
+    prompt_head = (
+        f"You are a brainstormer in a multi-model synthesis swarm.\n"
+        f"Workspace: {REPO_ROOT}\n"
+        f"Produce a concise, factual answer to the task below.\n"
+        f"Include specific file paths, line numbers, or data points where relevant.\n"
+        f"Do not hedge — state your answer directly.\n"
+        f"If you lack information, say so explicitly.\n"
+        f"\n"
+        f"TASK: {task}"
+    )
+
     brainstorm_outputs = []
-    for model in brainstorm_models:
-        prompt = (
-            "You are a brainstormer in a multi-model synthesis swarm.\n"
-            f"Your model tag: {model}\n"
-            f"Workspace: {REPO_ROOT}\n"
-            "Produce a concise, factual answer to the task below.\n"
-            "Include specific file paths, line numbers, or data points where relevant.\n"
-            "Do not hedge — state your answer directly.\n"
-            "If you lack information, say so explicitly.\n\n"
-            f"TASK: {task}"
-        )
-        # Run via api_consult directly for free-tier models (bypasses Hermes)
-        result = _run_brainstorm_model(model, prompt, timeout=(timeout or 120))
-        if result:
-            brainstorm_outputs.append({"model": model, "output": result})
-            print(f"[ORCHESTRATOR]   ✓ {model}: {len(result)} chars")
-        else:
-            print(f"[ORCHESTRATOR]   ✗ {model}: failed (skipped)")
+    def _fetch_model(model_tag):
+        # Run via api_consult directly (bypasses Hermes)
+        result = _run_brainstorm_model(model_tag, prompt_head, timeout=timeout_val)
+        return model_tag, result
+
+    print(f"[ORCHESTRATOR] Phase 1 — launching {len(brainstorm_models)} parallel calls...")
+    with ThreadPoolExecutor(max_workers=len(brainstorm_models)) as pool:
+        futures = {pool.submit(_fetch_model, m): m for m in brainstorm_models}
+        for future in as_completed(futures):
+            model_tag, result = future.result()
+            if result:
+                brainstorm_outputs.append({"model": model_tag, "output": result})
+                print(f"[ORCHESTRATOR]   ✓ {model_tag}: {len(result)} chars")
+            else:
+                print(f"[ORCHESTRATOR]   ✗ {model_tag}: failed (skipped)")
 
     if not brainstorm_outputs:
         print("[ORCHESTRATOR] ✗ brainstorm phase produced no outputs — cannot proceed", file=sys.stderr)

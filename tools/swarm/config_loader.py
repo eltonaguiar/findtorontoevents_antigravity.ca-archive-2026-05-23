@@ -28,7 +28,7 @@ ENGINE_KEY_ENVS: dict[str, tuple[str, ...]] = {
     "xai": ("X_AI_KEY", "XAI_API_KEY", "X_AI", "GROK_SUPER"),
     "inception": ("INCEPTION_AI_KEY", "INCEPTION_API_KEY"),
     "ollama_cloud": ("OLLAMA_CLOUD_KEY",),  # informational only
-    "openrouter": ("OPENROUTER_API_KEY", "OPENROUTER"),  # OpenAI-compat gateway, 200+ models
+    "openrouter": ("OPENROUTER_API_KEY", "OPENROUTER", "OPENROUTER_FREE_KEY"),  # OpenAI-compat gateway, 200+ models
     "nous": ("NOUS_API_KEY", "NOUS_PORTAL_KEY"),  # Nous Portal inference API (Hermes 4 family), OpenAI-compat
     "groq": ("GROQ_KEY", "GROQ_API_KEY"),  # Groq LPU inference, OpenAI-compat, free tier available
     "huggingface": ("HUGGINGFACE_API", "HF_TOKEN", "HUGGINGFACE_API_KEY"),  # HF inference providers, OpenAI-compat, free tier
@@ -39,10 +39,10 @@ ENGINE_KEY_ENVS: dict[str, tuple[str, ...]] = {
     # Codex CLI is OAuth-primary (ChatGPT login); OPENAI_API_KEY is an
     # optional alternate-auth path. Empty key is a valid state for OAuth-only
     # use; main() will print MISS but the engine still works via OAuth.
-    "codex": ("OPENAI_API_KEY",),
+    "opencode": ("OPENCODE_FREE_TIER",),  # OpenCode CLI (opencode.ai) — free tier key
     "anthropic": ("ANTHROPIC_API_KEY",),
     "openai": ("OPENAI_API_KEY",),
-    "gemini_api": ("GEMINI_API_KEY", "GOOGLE_API_KEY"),
+    "gemini_api": ("GEMINI_API_KEY", "GOOGLE_API_KEY", "GEMINI_FREE_KEY"),  # Google AI Studio (aistudio.google.com) + developer console
     "github_models": ("GITHUB_TOKEN", "GH_TOKEN"),  # GitHub Models free inference
     "pollinations": (),  # genuinely zero-key provider
 }
