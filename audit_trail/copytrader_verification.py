@@ -109,7 +109,7 @@ def _calculate_age_hours(timestamp: str | datetime) -> float:
         except ValueError:
             try:
                 ts = pd.to_datetime(timestamp)
-            except:
+            except (ValueError, TypeError):
                 return 999999  # Very old if unparseable
     else:
         ts = timestamp
