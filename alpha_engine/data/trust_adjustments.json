@@ -3,20 +3,20 @@
     "cot_positioning": {
       "boost": 0.15,
       "reason": "100% WR over last 10 trades",
-      "total_trades": 46,
+      "total_trades": 57,
       "wr_last10": 1.0,
       "wr_last20": 1.0,
       "profit_factor": 99.0,
-      "avg_pnl": 0.0339
+      "avg_pnl": 0.0359
     },
     "cftc_cot_commercial_signal": {
       "boost": 0.15,
       "reason": "100% WR over last 10 trades",
-      "total_trades": 34,
+      "total_trades": 45,
       "wr_last10": 1.0,
       "wr_last20": 1.0,
       "profit_factor": 99.0,
-      "avg_pnl": 0.0371
+      "avg_pnl": 0.0389
     },
     "combined_confidence": {
       "boost": 0.05,
@@ -28,31 +28,31 @@
       "avg_pnl": 0.0041
     },
     "cta_cross_asset_tsmom": {
-      "boost": 0.1,
-      "reason": "60% WR over last 10 trades",
-      "total_trades": 92,
-      "wr_last10": 0.6,
+      "boost": 0.15,
+      "reason": "80% WR over last 10 trades",
+      "total_trades": 120,
+      "wr_last10": 0.8,
       "wr_last20": 0.7,
-      "profit_factor": 2.0,
+      "profit_factor": 1.8,
       "avg_pnl": 0.0002
     },
     "myfxbook_retail_contrarian": {
       "boost": -0.15,
       "reason": "0% WR over last 10 trades",
-      "total_trades": 93,
+      "total_trades": 101,
       "wr_last10": 0.0,
       "wr_last20": 0.0,
       "profit_factor": 0.0,
-      "avg_pnl": -0.0044
+      "avg_pnl": -0.0045
     },
     "ig_contrarian_sentiment": {
       "boost": -0.15,
       "reason": "0% WR over last 10 trades",
-      "total_trades": 141,
+      "total_trades": 162,
       "wr_last10": 0.0,
       "wr_last20": 0.0,
       "profit_factor": 0.0,
-      "avg_pnl": -0.0009
+      "avg_pnl": -0.0014
     },
     "macd_crossover": {
       "boost": 0.15,
@@ -66,20 +66,20 @@
     "forex_rsi2_mean_reversion": {
       "boost": -0.15,
       "reason": "0% WR over last 10 trades",
-      "total_trades": 71,
+      "total_trades": 93,
       "wr_last10": 0.0,
       "wr_last20": 0.0,
       "profit_factor": 0.0,
-      "avg_pnl": -0.0042
+      "avg_pnl": -0.0044
     },
     "futures_momentum": {
       "boost": -0.15,
       "reason": "0% WR over last 10 trades",
-      "total_trades": 31,
+      "total_trades": 36,
       "wr_last10": 0.0,
       "wr_last20": 0.0,
       "profit_factor": 0.0,
-      "avg_pnl": -0.0296
+      "avg_pnl": -0.029
     },
     "stocks_rsi2_pullback": {
       "boost": 0.05,
@@ -91,13 +91,31 @@
       "avg_pnl": 0.0031
     },
     "forex_carry_momentum": {
+      "boost": -0.05,
+      "reason": "70% WR but PF=0.86 < 1.0, avg_pnl=-0.00% (losing money despite wins)",
+      "total_trades": 90,
+      "wr_last10": 0.7,
+      "wr_last20": 0.35,
+      "profit_factor": 0.86,
+      "avg_pnl": -0.0039
+    },
+    "fx_smart_carry_trade_momentum": {
       "boost": -0.15,
-      "reason": "0% WR over last 10 trades",
-      "total_trades": 78,
-      "wr_last10": 0.0,
-      "wr_last20": 0.0,
-      "profit_factor": 0.0,
-      "avg_pnl": -0.0049
+      "reason": "10% WR over last 10 trades",
+      "total_trades": 12,
+      "wr_last10": 0.1,
+      "wr_last20": 0.1667,
+      "profit_factor": 0.33,
+      "avg_pnl": -0.0017
+    },
+    "fx_smart_forex_rsi2_mean_reversion": {
+      "boost": 0.05,
+      "reason": "60% WR over last 5 trades",
+      "total_trades": 5,
+      "wr_last10": 0.6,
+      "wr_last20": 0.6,
+      "profit_factor": 2.5,
+      "avg_pnl": 0.0018
     },
     "ml_enhanced_BNBUSDT_15m_B_lightgbm": {
       "boost": 0.15,
@@ -320,23 +338,29 @@
     "cot_positioning": {
       "CT=F": {
         "boost": 0.08,
-        "reason": "88% WR (43 trades)"
+        "reason": "91% WR (54 trades)"
       }
     },
     "cftc_cot_commercial_signal": {
       "CT=F": {
         "boost": 0.08,
-        "reason": "85% WR (34 trades)"
+        "reason": "89% WR (45 trades)"
+      }
+    },
+    "cta_cross_asset_tsmom": {
+      "NG=F": {
+        "boost": -0.1,
+        "reason": "0% WR (10 trades)"
       }
     },
     "myfxbook_retail_contrarian": {
       "USDJPY=X": {
         "boost": -0.1,
-        "reason": "0% WR (31 trades)"
+        "reason": "0% WR (36 trades)"
       },
       "EURJPY=X": {
         "boost": -0.1,
-        "reason": "3% WR (32 trades)"
+        "reason": "3% WR (35 trades)"
       }
     },
     "ig_contrarian_sentiment": {
@@ -346,11 +370,11 @@
       },
       "AUDUSD=X": {
         "boost": 0.08,
-        "reason": "89% WR (9 trades)"
+        "reason": "80% WR (10 trades)"
       },
       "USDJPY=X": {
         "boost": -0.1,
-        "reason": "7% WR (30 trades)"
+        "reason": "5% WR (40 trades)"
       },
       "GBPJPY=X": {
         "boost": -0.1,
@@ -358,7 +382,7 @@
       },
       "EURJPY=X": {
         "boost": -0.1,
-        "reason": "0% WR (32 trades)"
+        "reason": "0% WR (42 trades)"
       },
       "USDCHF=X": {
         "boost": 0.08,
@@ -372,15 +396,15 @@
       },
       "USDJPY=X": {
         "boost": -0.1,
-        "reason": "8% WR (12 trades)"
+        "reason": "5% WR (21 trades)"
       },
       "EURJPY=X": {
         "boost": -0.1,
-        "reason": "3% WR (33 trades)"
+        "reason": "2% WR (43 trades)"
       },
       "GBPJPY=X": {
         "boost": -0.1,
-        "reason": "7% WR (14 trades)"
+        "reason": "6% WR (17 trades)"
       }
     },
     "futures_momentum": {
@@ -395,6 +419,10 @@
       "CT=F": {
         "boost": -0.1,
         "reason": "0% WR (14 trades)"
+      },
+      "GC=F": {
+        "boost": -0.1,
+        "reason": "0% WR (5 trades)"
       }
     },
     "stocks_rsi2_pullback": {
@@ -410,15 +438,11 @@
       },
       "GBPJPY=X": {
         "boost": -0.1,
-        "reason": "4% WR (26 trades)"
+        "reason": "3% WR (29 trades)"
       },
       "CADJPY=X": {
         "boost": -0.1,
-        "reason": "0% WR (13 trades)"
-      },
-      "NZDUSD=X": {
-        "boost": -0.1,
-        "reason": "0% WR (10 trades)"
+        "reason": "0% WR (15 trades)"
       }
     },
     "ml_enhanced_BNBUSDT_15m_B_lightgbm": {
@@ -531,10 +555,10 @@
     }
   },
   "meta": {
-    "total_closed_analyzed": 1267,
-    "strategies_analyzed": 153,
-    "strategies_boosted": 21,
-    "strategies_penalized": 14
+    "total_closed_analyzed": 1391,
+    "strategies_analyzed": 154,
+    "strategies_boosted": 22,
+    "strategies_penalized": 15
   },
-  "last_updated": "2026-05-04T12:55:41.965501+00:00"
+  "last_updated": "2026-05-05T01:09:50.977458+00:00"
 }
