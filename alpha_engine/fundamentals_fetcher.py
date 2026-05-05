@@ -174,6 +174,79 @@ class EdgarAdapter:
         return best_value, best_end
 
     @staticmethod
+    def _prior_value_for_tags(gaap: dict[str, Any], tags: list[str]) -> tuple[float | None, str]:
+        """Return the second-most-recent annual (FY) value for the first matching tag.
+
+        Used for Piotroski tests 5-9 and Beneish M-score which require prior-year comparisons.
+        Returns (None, "") when only one or zero FY entries exist.
+        """
+        for tag in tags:
+            tag_data = gaap.get(tag)
+            if not tag_data:
+                continue
+            units = tag_data.get("units", {})
+            for unit_key in ("USD", "shares", "USD/shares"):
+                items = units.get(unit_key)
+                if not items:
+                    continue
+                fy_items = sorted(
+                    [i for i in items
+                     if i.get("fp") == "FY" and i.get("end") and i.get("val") is not None],
+                    key=lambda x: x["end"],
+                    reverse=True,
+                )
+                if len(fy_items) >= 2:
+                    item = fy_items[1]
+                    return float(item["val"]), item["end"]
+                # Only one or zero FY entries — no prior available for this tag.
+                break
+            break
+        return None, ""
+
+    def fetch_prior(self, ticker: str) -> "FundamentalsRecord | None":
+        """Fetch prior fiscal year fundamentals (for Piotroski / Beneish M).
+
+        Re-uses the same companyfacts JSON endpoint; the EDGAR CDN response is
+        the same document as for `fetch()`, parsed a second time to extract the
+        second-most-recent FY values for each GAAP tag.
+        """
+        ticker_u = ticker.upper().strip()
+        cik_map = self._load_ticker_cik_map()
+        cik = cik_map.get(ticker_u)
+        if cik is None:
+            logger.debug("EDGAR no CIK for prior fetch: %s", ticker_u)
+            return None
+        url = EDGAR_COMPANYFACTS_URL.format(cik=cik)
+        try:
+            time.sleep(self.request_delay_s)
+            raw = self._http_get(url, self.user_agent)
+            data = json.loads(raw)
+        except (HTTPError, URLError, json.JSONDecodeError, OSError) as e:
+            logger.warning("EDGAR prior-year fetch failed for %s: %s", ticker_u, e)
+            return None
+        return self._parse_companyfacts_prior(ticker_u, str(cik), data)
+
+    def _parse_companyfacts_prior(
+        self, ticker: str, cik: str, data: dict[str, Any]
+    ) -> "FundamentalsRecord":
+        """Parse prior fiscal year values from an EDGAR companyfacts payload."""
+        record = FundamentalsRecord(
+            ticker=ticker, cik=cik,
+            fetched_at=datetime.now(timezone.utc).isoformat(),
+            source="edgar_prior",
+        )
+        gaap = data.get("facts", {}).get("us-gaap", {})
+        prior_period_end = ""
+        for canonical, tag_candidates in GAAP_TAG_MAP.items():
+            value, period_end = self._prior_value_for_tags(gaap, tag_candidates)
+            target = self._statement_for(canonical, record)
+            target[canonical] = value
+            if period_end > prior_period_end:
+                prior_period_end = period_end
+        record.period = self._period_label(prior_period_end) + "_prior"
+        return record
+
+    @staticmethod
     def _statement_for(canonical: str, record: FundamentalsRecord) -> dict[str, float | None]:
         income_keys = {"revenue", "net_income", "operating_income", "ebit",
                        "ebitda_proxy_da", "interest_expense", "income_tax_expense"}
@@ -243,8 +316,9 @@ class ParquetCache:
         self.cache_dir = Path(cache_dir)
         self.ttl_seconds = ttl_hours * 3600
 
-    def _path_for(self, ticker: str, period: str | None = None) -> Path:
-        return self.cache_dir / ticker.upper() / "latest.json"
+    def _path_for(self, ticker: str, prior: bool = False) -> Path:
+        filename = "prior.json" if prior else "latest.json"
+        return self.cache_dir / ticker.upper() / filename
 
     def get(self, ticker: str) -> FundamentalsRecord | None:
         path = self._path_for(ticker)
@@ -275,6 +349,36 @@ class ParquetCache:
             path.write_text(json.dumps(asdict(record), indent=2, default=str), encoding="utf-8")
         except OSError as e:
             logger.warning("Cache write failed for %s: %s", record.ticker, e)
+
+    def get_prior(self, ticker: str) -> FundamentalsRecord | None:
+        path = self._path_for(ticker, prior=True)
+        if not path.exists():
+            return None
+        try:
+            data = json.loads(path.read_text(encoding="utf-8"))
+        except (json.JSONDecodeError, OSError) as e:
+            logger.warning("Prior cache read failed for %s: %s", ticker, e)
+            return None
+        fetched_at = data.get("fetched_at", "")
+        if fetched_at:
+            try:
+                fetched_dt = datetime.fromisoformat(fetched_at)
+                age = (datetime.now(timezone.utc) - fetched_dt).total_seconds()
+                if age > self.ttl_seconds:
+                    return None
+            except ValueError:
+                pass
+        record = FundamentalsRecord(**data)
+        record.cache_hit = True
+        return record
+
+    def put_prior(self, record: FundamentalsRecord) -> None:
+        path = self._path_for(record.ticker, prior=True)
+        path.parent.mkdir(parents=True, exist_ok=True)
+        try:
+            path.write_text(json.dumps(asdict(record), indent=2, default=str), encoding="utf-8")
+        except OSError as e:
+            logger.warning("Prior cache write failed for %s: %s", record.ticker, e)
 
 
 def compute_ratios(record: FundamentalsRecord, market_cap: float | None = None,
@@ -376,6 +480,39 @@ class FundamentalsFetcher:
 
     def fetch_batch(self, tickers: list[str], *, force_refresh: bool = False) -> dict[str, FundamentalsRecord]:
         return {t: self.fetch(t, force_refresh=force_refresh) for t in tickers}
+
+    def fetch_prior(self, ticker: str, *, force_refresh: bool = False) -> FundamentalsRecord | None:
+        """Fetch prior fiscal year record for Piotroski tests 5-9 and Beneish M.
+
+        Returns None when EDGAR has only one FY entry for the ticker (e.g., recently listed).
+        yfinance does not provide prior-year structured data, so only EDGAR is tried.
+        """
+        ticker_u = ticker.upper().strip()
+        if not force_refresh:
+            cached = self.cache.get_prior(ticker_u)
+            if cached is not None:
+                return cached
+        record = self.edgar.fetch_prior(ticker_u)
+        if record is not None:
+            # Only cache when the record has at least one field — otherwise an empty
+            # prior record would mask a future successful fetch.
+            has_data = any(
+                bool(d) for d in (record.income_statement, record.balance_sheet, record.cash_flow)
+            )
+            if has_data:
+                self.cache.put_prior(record)
+        return record
+
+    def fetch_batch_prior(
+        self, tickers: list[str], *, force_refresh: bool = False
+    ) -> dict[str, FundamentalsRecord]:
+        """Return prior-year records for each ticker; missing tickers are omitted."""
+        result: dict[str, FundamentalsRecord] = {}
+        for t in tickers:
+            rec = self.fetch_prior(t, force_refresh=force_refresh)
+            if rec is not None:
+                result[t.upper().strip()] = rec
+        return result
 
 
 def _stdlib_http_get(url: str, user_agent: str) -> str:

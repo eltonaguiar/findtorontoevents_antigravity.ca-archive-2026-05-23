@@ -68,6 +68,14 @@ class _StubFundamentalsFetcher:
     def fetch(self, ticker: str, *, force_refresh: bool = False) -> FundamentalsRecord:
         return _stub_record(ticker, healthy=ticker in self.healthy_tickers)
 
+    def fetch_prior(self, ticker: str, *, force_refresh: bool = False) -> FundamentalsRecord | None:
+        return None
+
+    def fetch_batch_prior(
+        self, tickers: list[str], *, force_refresh: bool = False
+    ) -> dict[str, FundamentalsRecord]:
+        return {}
+
 
 def test_default_universe_is_nonempty():
     assert len(DEFAULT_UNIVERSE) >= 50
