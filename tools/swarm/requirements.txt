@@ -18,10 +18,5 @@ cerebras-cloud-sdk>=1.0
 # YAML configs.
 pyyaml>=6.0
 
-# PTY driver dependencies for freebuff (Windows-only). Optional unless you
-# run the freebuff engine — pty_driver.py imports them lazily and emits a
-# clear install hint on ImportError.
-#   - pywinpty: ConPTY spawn (Windows pseudo-console).
-#   - pyte:     terminal screen renderer used to extract clean model output.
-pywinpty>=2.0; sys_platform == "win32"
-pyte>=0.8
+# PTY driver dependencies (pywinpty / pyte) removed 2026-05-04 alongside the
+# freebuff engine. Restore here if a new TUI/PTY engine is added.
