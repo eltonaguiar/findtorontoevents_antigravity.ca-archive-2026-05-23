@@ -678,6 +678,29 @@ def load_active_picks() -> list[dict]:
     return []
 
 
+def _hygiene_fallback_filter(picks: list[dict]) -> list[dict]:
+    """Fallback filter when feed_hygiene is unavailable or crashes at runtime.
+
+    Mirrors production_scanner.py fallback logic for consistency:
+      - Guard 1/2: status check (OPEN/ACTIVE/NEW) + entry_price > 0
+      - Guard 2/2: strategy_name guard + created_at soft-fill
+
+    NOTE: Bypasses 6 of 9 hygiene gates (time-of-day, R:R ratio, confidence,
+    anonymous-strategy, schema soft-fill, look-ahead guard).
+    """
+    _now_fallback = _now_iso()
+    filtered = [
+        p for p in picks
+        if str(p.get("status", "OPEN")).upper() in ("OPEN", "ACTIVE", "NEW", "")
+        and float(p.get("entry_price", 0) or 0) > 0
+        and str(p.get("strategy_name", p.get("strategy", "")) or "").strip() != ""
+    ]
+    for p in filtered:
+        if not p.get("created_at"):
+            p["created_at"] = _now_fallback
+    return filtered
+
+
 def save_active_picks(picks: list[dict]):
     DATA_DIR.mkdir(parents=True, exist_ok=True)
 
@@ -690,6 +713,46 @@ def save_active_picks(picks: list[dict]):
         killed = before_count - len(picks)
         if killed:
             print(f"  [WHITELIST] Filtered {killed} picks from killed strategies before save")
+
+    # -- Feed hygiene: 9-step active-pick validation (canonical gate) --
+    # Runs after kill-list (order: kill-list -> feed_hygiene -> per-symbol cap -> portfolio cap).
+    # Defends against: zero-entry rows, resolved picks, anonymous strategy names,
+    # toxic time-of-day (UTC 12/19/21), toxic R:R >= 2.5, low confidence < 0.5,
+    # look-ahead timestamps, dead symbols, deterministic-loss patterns.
+    # This is the ONLY canonical write path for active_picks.json; hygiene here
+    # means all 3 callers (run_validation x2, run_generator) automatically get
+    # the same 9 gates with no per-call-site changes needed.
+    # Rollback env vars: TOXIC_HOURS_DISABLED / MAX_RR_DISABLED / CONFIDENCE_KILL_DISABLED
+    _pre_hygiene = len(picks)
+    try:
+        from feed_hygiene import sanitize_active_picks
+        picks = sanitize_active_picks(picks, "forward_validator_save")
+    except (ImportError, Exception) as _hygiene_err:
+        # Fallback when feed_hygiene is unavailable or crashes at runtime.
+        # Mirrors production_scanner.py fallback for consistency.
+        # Catches ImportError (module missing) and broad Exception (syntax,
+        # missing yfinance, etc.) so a broken feed_hygiene.py never blocks saves.
+        # Guard (1/2): status + entry_price check
+        # Guard (2/2): strategy_name guard + created_at soft-fill
+        # NOTE: bypasses 6 of 9 gates (time-of-day, R:R ratio, confidence,
+        # anonymous-strategy, schema soft-fill, look-ahead guard).
+        _is_import_err = isinstance(_hygiene_err, ImportError)
+        if not _is_import_err:
+            print(
+                f"  [HYGIENE] ERROR: feed_hygiene crashed: {_hygiene_err!r} -- "
+                f"falling back to inline filter (6 of 9 gates bypassed)."
+            )
+        else:
+            print(
+                "  [HYGIENE] WARNING: feed_hygiene unavailable in forward_validator save -- "
+                "used inline fallback. 6 of 9 gates bypassed: time-of-day, R:R ratio, "
+                "confidence, anonymous-strategy, schema soft-fill, look-ahead guard."
+            )
+        picks = _hygiene_fallback_filter(picks)
+    _hygiene_removed = _pre_hygiene - len(picks)
+    if _hygiene_removed:
+        print(f"  [HYGIENE] Removed {_hygiene_removed} dirty rows "
+              f"(toxic-rr/time-of-day/low-conf/anonymous/resolved) -- {len(picks)} clean picks remain")
 
     # -- Per-symbol caps & conflict resolution --
     # Max 2 picks per symbol. If LONG+SHORT conflict, keep the majority direction.
