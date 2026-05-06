@@ -233,6 +233,31 @@ try:
 except ImportError:
     _HAS_FAST_REGIME = False
 
+# P1-B: Regime flip detector -- macro regime with flip detection + 2-confirmation hysteresis.
+# Runs check_flip() at scan start; applies regime-aware quality gates to picks.
+try:
+    from regime_flip_detector import (
+        check_flip,
+        get_regime_confidence,
+        load_last_regime,
+        REGIME_CONFIDENCE,
+    )
+
+    _HAS_REGIME_FLIP = True
+except ImportError:
+    _HAS_REGIME_FLIP = False
+
+    def check_flip():
+        return False
+
+    def get_regime_confidence(regime=None):
+        return {"long_conf": 0.5, "short_conf": 0.5, "size_mult": 0.5}
+
+    def load_last_regime():
+        return None
+
+    REGIME_CONFIDENCE = {}
+
 # Risk Controls -- circuit breaker, daily loss limit, consecutive loss breaker
 try:
     from risk_controls import (
@@ -1832,6 +1857,26 @@ def fetch_market_context() -> dict:
         except Exception as e:
             print(f"  [FAST REGIME] Failed (non-fatal): {e}")
 
+    # P1-B: Macro regime check via regime_flip_detector -- 4+ API failover chain.
+    # check_flip() updates regime_report.json; returns True on confirmed flip.
+    macro_regime_str = regime  # fallback
+    macro_confidence = get_regime_confidence(regime)
+    macro_regime_flip = False
+    if _HAS_REGIME_FLIP:
+        try:
+            # check_flip() writes confirmed regime to regime_report.json (2-confirmation hysteresis).
+            # load_last_regime() reads it back. Only fallback to price-based regime
+            # when BOTH sources are unavailable (not just on first run).
+            macro_regime_flip = _HAS_REGIME_FLIP and check_flip()
+            _saved = load_last_regime()
+            if _saved:
+                macro_regime_str = _saved
+                macro_confidence = get_regime_confidence(_saved)
+            elif not macro_regime_flip:
+                macro_regime_str = regime  # genuine fallback when check_flip found no flip
+        except Exception as e:
+            print(f"  [REGIME FLIP] Failed (non-fatal): {e}")
+
     ctx = {
         "btc_price": btc["price"] if btc else None,
         "btc_24h_change": btc_change,
@@ -1841,6 +1886,11 @@ def fetch_market_context() -> dict:
         "market_regime": regime,
         "fast_regime": fast_regime_str,
         "fast_regime_data": fast_regime_data,
+        "macro_regime": macro_regime_str,
+        "macro_regime_flip": macro_regime_flip,
+        "macro_long_conf": macro_confidence["long_conf"],
+        "macro_short_conf": macro_confidence["short_conf"],
+        "macro_size_mult": macro_confidence["size_mult"],
         "top_funding": funding,
         "btc_dominance": dom,
         "cyclical": cyclical,
@@ -1849,7 +1899,10 @@ def fetch_market_context() -> dict:
         f"  BTC=${ctx['btc_price']}  ETH=${ctx['eth_price']}  "
         f"F&G={fg['value'] if fg else '?'}  Regime={regime}"
         f"  FastRegime={fast_regime_str or '?'}"
+        f"  MacroRegime={macro_regime_str or '?'}"
     )
+    if macro_regime_flip:
+        print(f"  [REGIME FLIP] *** {macro_regime_str} regime confirmed ***")
     print(
         f"  Cycle: {cyclical.get('halving_phase')}  "
         f"Season: {cyclical.get('monthly_bias')}  "
@@ -2455,6 +2508,15 @@ def apply_quality_gates(
     Returns (passed, rejected) tuple.
     Based on analysis of 788 forward-tested closed picks.
     closed_picks is used for data-driven forex gate (Gate 3).
+
+    P1-B: Picks carry macro_regime/macro_long_conf/macro_short_conf/macro_size_mult
+    from the regime_flip_detector integration. Gate 4b blocks regime-misaligned picks.
+    """
+    """Filter picks through data-driven quality gates.
+
+    Returns (passed, rejected) tuple.
+    Based on analysis of 788 forward-tested closed picks.
+    closed_picks is used for data-driven forex gate (Gate 3).
     """
     passed = []
     rejected = []
@@ -2628,6 +2690,17 @@ def apply_quality_gates(
                 )
             # When < min trades: PASS through so forex picks can accumulate data
 
+        # Gate 4b: P1-B LONG regime alignment -- block BUY/LONG picks misaligned with
+        # bearish or volatile macro regime. Aligned: BULLISH/LEANING_BULL/LOW_VOL_TRENDING.
+        # Misaligned: BEARISH or VOLATILE. Backward-compatible (no macro_regime = pass).
+        if pick.get("signal_type") in ("BUY", "LONG"):
+            _mr = pick.get("macro_regime")
+            if _mr in ("BEARISH", "VOLATILE"):
+                reject_reason = (
+                    f"LONG pick misaligned with {_mr} macro regime "
+                    f"(macro_regime={_mr}, needs BULLISH/LEANING_BULL/LOW_VOL_TRENDING)"
+                )
+
         # Gate 4: SHORT/SELL quality gate (Updated Mar 26 2026)
         # Blanket SHORT block replaced with tiered approach:
         #   Tier A — EXEMPT strategies (proven WR>=50% on 3+ trades, or contrarian by design):
@@ -2669,6 +2742,30 @@ def apply_quality_gates(
                         f"SHORT blocked: unproven strategy '{_strat_name}' "
                         f"ml_score={ml_score:.2f} < 0.80"
                     )
+
+        # Gate 4b: P1-B Regime alignment gate -- block picks against macro regime
+        # regime_flip_detector provides 8-class classification with directional confidence.
+        # Misaligned: LONG in BEARISH/VOLATILE, SHORT in BULLISH/LEANING_BULL.
+        # Exempt strategies (contrarian by design) bypass this gate.
+        elif (
+            not reject_reason
+            and pick.get("strategy", "") not in _SHORT_EXEMPT_STRATEGIES
+            and pick.get("strategy", "") not in _CONTRARIAN_SHORT_EXEMPT
+        ):
+            _macro = pick.get("macro_regime") or regime or ""
+            _macro_l = _macro.lower()
+            _direction = signal_type
+
+            if _direction in ("BUY", "LONG") and _macro_l in ("bearish", "volatile"):
+                reject_reason = (
+                    f"[REGIME MISALIGNED] LONG in {_macro_l} regime -- "
+                    f"macro_regime={_macro}, long_conf={pick.get('macro_long_conf', 0.5):.2f}"
+                )
+            elif _direction in ("SELL", "SHORT") and _macro_l in ("bullish", "leaning_bull"):
+                reject_reason = (
+                    f"[REGIME MISALIGNED] SHORT in {_macro_l} regime -- "
+                    f"macro_regime={_macro}, short_conf={pick.get('macro_short_conf', 0.5):.2f}"
+                )
 
         # Gate 5: Extreme volume spike (17.4% WR when vol_ratio > 5.0)
         elif vol_ratio > QUALITY_GATE_MAX_VOL_RATIO:
@@ -4969,6 +5066,21 @@ def main():
         print(f"  [CATALYST FILTER] non-fatal top-level: {_cf_top_err}")
 
     regime = market_ctx.get("market_regime", "neutral")
+
+    # P1-B: Attach macro regime from regime_flip_detector to every pick.
+    # Picks with macro_regime field will be checked in Gate 4b (regime alignment).
+    _macro_reg = market_ctx.get("macro_regime") or regime or "CHOPPY"
+    _macro_flip = market_ctx.get("macro_regime_flip", False)
+    _macro_lc = market_ctx.get("macro_long_conf", 0.5)
+    _macro_sc = market_ctx.get("macro_short_conf", 0.5)
+    _macro_sm = market_ctx.get("macro_size_mult", 0.5)
+    for _p in active:
+        _p["macro_regime"] = _macro_reg
+        _p["macro_regime_flip"] = _macro_flip
+        _p["macro_long_conf"] = _macro_lc
+        _p["macro_short_conf"] = _macro_sc
+        _p["macro_size_mult"] = _macro_sm
+
     active, rejected = apply_quality_gates(active, regime=regime, closed_picks=closed)
     print(f"  [QUALITY GATES] Passed: {len(active)}, Rejected: {len(rejected)}")
     for r in rejected:
