@@ -629,7 +629,7 @@ def passes_forward_gate(strategy_name: str, strategy_stats: dict,
     # Check FIRST so overfit_blocked fires before overfit_detected.
     if forward_wr > 0.80:
         if laplace_wr < 0.55:
-            return (False, "backtest_overfit_blocked", total, float(wr))
+            return (False, "overfit_blocked", total, float(wr))
     # 2. Overfit promotion gate: forward WR >70% and actual WR trails by >15pp
     if forward_wr > 0.70 and wr < (forward_wr - 0.15):
         return (False, "overfit_detected", total, float(wr))
