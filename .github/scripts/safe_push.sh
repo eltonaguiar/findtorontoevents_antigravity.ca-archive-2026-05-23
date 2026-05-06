@@ -42,6 +42,39 @@ if [ -z "$REMOTE_URL" ] && [ -n "$_TOKEN" ] && [ -n "${GITHUB_REPOSITORY:-}" ]; 
     echo "  (remote URL updated with push token)"
 fi
 
+# --- Token auth validation (fail-fast if token is invalid/expired) ---
+# Without this, an invalid token causes git push to hang indefinitely waiting for
+# auth instead of failing fast. Validates in ~15s max (curl --max-time).
+# Skipped when REMOTE_URL is provided (custom URL may use different credentials).
+_AUTH_TMP=$(mktemp 2>/dev/null || echo "/tmp/auth_check_$$.json")
+chmod 600 "$_AUTH_TMP" 2>/dev/null || true
+if [ -z "$REMOTE_URL" ] && [ -n "$_TOKEN" ] && [ -n "${GITHUB_REPOSITORY:-}" ]; then
+    _auth_check=$(curl -s --max-time 15 -o "$_AUTH_TMP" -w "%{http_code}" \
+        -H "Authorization: Bearer $_TOKEN" \
+        -H "Accept: application/vnd.github+json" \
+        "https://api.github.com/repos/${GITHUB_REPOSITORY}" 2>/dev/null || echo "000")
+    if [ "$_auth_check" != "200" ]; then
+        _err_msg=$(cat "$_AUTH_TMP" 2>/dev/null | python3 -c "
+import json, sys, os
+code=os.environ.get('_auth_check','?')
+try:
+    d=json.load(sys.stdin)
+    msg=d.get('message', d.get('error', 'unknown error'))
+    print(f'Token validation failed (HTTP {code}): {msg}')
+except:
+    print(f'Token validation failed (HTTP {code})')
+" 2>/dev/null || echo "Token validation failed (HTTP $_auth_check)")
+        echo "ERROR: $_err_msg"
+        echo "  → Check that GH_PAT secret is set and the token has 'repo' scope (full push access)."
+        echo "  → If using github.token directly, verify the workflow has 'permissions: contents: write'."
+        echo "  → A 401/403 means the token is invalid or expired. A 404 means the repo path is wrong."
+        rm -f "$_AUTH_TMP" 2>/dev/null || true
+        exit 1
+    fi
+    echo "  (token auth validated OK)"
+fi
+rm -f "$_AUTH_TMP" 2>/dev/null || true
+
 # Avoid submodule recursion (broken .gitmodules entries break pull in post-checkout too)
 git config pull.recurseSubmodules false 2>/dev/null || true
 git config fetch.recurseSubmodules false 2>/dev/null || true
