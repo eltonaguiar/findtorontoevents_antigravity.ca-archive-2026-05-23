@@ -30,6 +30,8 @@ jobs:
     steps:
     - name: Checkout
       uses: actions/checkout@v4
+      with:
+        fetch-depth: 1
 
     - name: Check active sports
       continue-on-error: true
@@ -666,6 +668,8 @@ jobs:
     steps:
     - name: Checkout
       uses: actions/checkout@v4
+      with:
+        fetch-depth: 1
     
     - name: Update custom sports picks (UFC/Tennis/Golf)
       continue-on-error: true
