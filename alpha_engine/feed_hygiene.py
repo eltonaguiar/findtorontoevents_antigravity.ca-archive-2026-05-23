@@ -23,6 +23,20 @@ except ImportError:  # pragma: no cover - defensive for standalone imports
     def is_blocked_pick(_pick):
         return False
 
+# FX Kill Switch: block toxic FOREX strategies at ingest
+# Rolls back if FX_KILL_SWITCH_DISABLED=1 (see alpha_engine/fx_kill_switch.py)
+try:
+    from alpha_engine.fx_kill_switch import is_forex_strategy, check_strategy_for_kill, log_kill_to_audit
+    _HAS_FX_KILL = True
+except ImportError:
+    _HAS_FX_KILL = False
+    def is_forex_strategy(_name):
+        return False
+    def check_strategy_for_kill(_name, _stats=None):
+        return False, "fx_kill_switch not available"
+    def log_kill_to_audit(_name, _reason):
+        pass
+
 logger = logging.getLogger(__name__)
 
 _CLOSED_STATUSES = frozenset({
@@ -160,6 +174,23 @@ def is_valid_active_pick(pick: dict) -> bool:
     #    (source_system, strategy) pairs — e.g. kimi_signal_tracking/default on FX)
     if is_blocked_pick(pick):
         return False
+
+    # 5a. FX Kill Switch — block toxic FOREX strategies at ingest.
+    # Checks known-toxic hard-blocks (7 strategies) and dynamic decay/PF/WR kills.
+    # Rollback: FX_KILL_SWITCH_DISABLED=1
+    if _HAS_FX_KILL:
+        strat = str(pick.get("strategy") or "").strip()
+        asset_class = str(pick.get("asset_class") or "").upper().strip()
+        symbol = str(pick.get("symbol") or "").upper().strip()
+        # Only check FOREX-class picks OR strategies with FX naming
+        if asset_class == "FOREX" or is_forex_strategy(strat):
+            should_kill, reason = check_strategy_for_kill(strat)
+            if should_kill:
+                logger.info(
+                    "[feed_hygiene] FX kill switch: blocking %s (%s) — %s",
+                    strat, symbol, reason,
+                )
+                return False
 
     # 6. Deterministic-loss guard (only if caller provides price history)
     recent = pick.get("price_history") or pick.get("recent_prices")

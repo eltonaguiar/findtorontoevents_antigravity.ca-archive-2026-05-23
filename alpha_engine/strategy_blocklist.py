@@ -28,6 +28,46 @@ Rollback flags:
 
 import os
 
+# -----------------------------------------------------------------------
+# FX Kill Switch — Dynamic FOREX strategy kill enforcement
+#
+# Strategies that pass fx_kill_switch.check_strategy_for_kill() (True,
+# reason) are dynamically added to the retired set here, so any code path
+# that calls is_blocked_strategy() or is_blocked_pick() respects the kill.
+# The 7 known-toxic hard-blocks live in fx_kill_switch._KNOWN_TOXIC_FOREX_STRATEGIES;
+# this section catches dynamically-detected FOREX decay/PF/WR kills.
+#
+# Rollback: FX_KILL_SWITCH_DISABLED=1 (see fx_kill_switch.py)
+# -----------------------------------------------------------------------
+try:
+    from alpha_engine import fx_kill_switch as _fx_ks
+    _FX_KILL_SWITCH = True
+except ImportError:
+    _FX_KILL_SWITCH = False
+
+
+def is_fx_killed_strategy(name: str) -> bool:
+    """Return True if the strategy is FOREX and failed FX kill rules.
+
+    Checks the known-toxic hard-block list first (always active), then
+    calls check_strategy_for_kill() for dynamic decay/PF/WR kills.
+
+    Args:
+        name: Strategy name (e.g. 'forex_rsi2_mean_reversion')
+
+    Returns:
+        True if FOREX strategy should be blocked
+    """
+    if not _FX_KILL_SWITCH:
+        return False
+    if not name:
+        return False
+    # Known toxic hard-blocks (always checked, no stats needed)
+    should_kill, _ = _fx_ks.check_strategy_for_kill(name)
+    return should_kill
+
+
+
 # 2026-04-18: retired after V3 playbook review (peer-review external AIs).
 # All three have n >= 1500 closed trades with sub-30% WR and cumulative losses.
 _RETIRED_STRATEGIES = frozenset({
@@ -285,14 +325,20 @@ _BLOCKED_STRATEGIES = _RETIRED_STRATEGIES | _PAPER_ONLY_STRATEGIES
 
 
 def is_blocked_strategy(name) -> bool:
-    """Return True if the strategy name is retired or paper-only (not allowed live)."""
+    """Return True if the strategy name is retired, paper-only, or FX-kill-switched."""
     if not name:
         return False
-    return str(name).strip() in _BLOCKED_STRATEGIES
+    s = str(name).strip()
+    if s in _BLOCKED_STRATEGIES:
+        return True
+    # FX Kill Switch: dynamic FOREX strategy kills
+    if is_fx_killed_strategy(s):
+        return True
+    return False
 
 
 def block_reason(name) -> str:
-    """Return why a strategy is blocked: 'retired', 'paper-only', or ''."""
+    """Return why a strategy is blocked: 'retired', 'paper-only', 'fx-kill', or ''."""
     if not name:
         return ""
     s = str(name).strip()
@@ -300,6 +346,8 @@ def block_reason(name) -> str:
         return "retired"
     if s in _PAPER_ONLY_STRATEGIES:
         return "paper-only"
+    if is_fx_killed_strategy(s):
+        return "fx-kill"
     return ""
 
 

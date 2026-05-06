@@ -206,3 +206,51 @@ python3 tools/swarm/api_consult.py --provider pollinations --prompt "test"
 **Full Report**: `swarm_runs/MASSFEEDBACK.MD`
 
 ---
+
+## FX Kill Switch Enforcer — MERGED TO MAIN (2026-05-08)
+
+**Commits on main:**
+- `ce4bb4699d2` — Core module (fx_kill_switch.py, strategy_blocklist.py, feed_hygiene.py integration)
+- `611f62639d5` — Strategy blocklist integration (is_fx_killed_strategy helper)
+- `b33f718dff7` — Test coverage (TestComputeDecay class, 5 new tests)
+
+**18/18 unit tests passing**
+
+### What was built
+
+`alpha_engine/fx_kill_switch.py` — Automatic detection and blocking of toxic FOREX strategies:
+
+1. **4 kill rules:**
+   - Zero WR on 15+ trades → hard-kill
+   - PF < 0.9 on 20+ trades → hard-kill
+   - Decay > 15pp (all-time vs 30-day WR) → hard-kill
+   - 7 known toxic strategies → hard-coded blocklist
+
+2. **`is_forex_strategy()`** — Word-boundary detection via frozenset splitting + 6-char currency pair matching (GBPJPY, EURUSD, USDJPY, etc.) to avoid false positives (usdt ≠ usd, beforex ≠ forex)
+
+3. **Integration:** `feed_hygiene.py` checks every FOREX pick at ingest; calls `is_forex_strategy()` and `check_strategy_for_kill()`
+
+4. **Tests:** `tests/test_fx_kill_switch.py` — 18 unittest tests covering:
+   - `is_forex_strategy()` (5 tests): word-boundary frozenset, 6-char pairs, edge cases
+   - `_compute_profit_factor()` (2 tests): no trades, inf returns
+   - `_compute_decay()` (5 tests): no trades, insufficient trades, no dates, positive decay, no decay
+   - `check_strategy_for_kill()` (4 tests): known toxic, zero WR, PF<0.9, decay>15pp
+   - Known toxic strategies (1 test): 7 strategies hard-coded
+
+### Rollback
+```bash
+export FX_KILL_SWITCH_DISABLED=1
+```
+
+### Integration points
+
+| File | What it does |
+|------|-------------|
+| `alpha_engine/feed_hygiene.py` | Step 5a in `is_valid_active_pick()`: checks `asset_class=='FOREX' or is_forex_strategy(strat)` → calls `check_strategy_for_kill()` |
+| `alpha_engine/strategy_blocklist.py` | `is_fx_killed_strategy()` helper, `is_blocked_strategy()` includes FX kills, `block_reason()` returns `'fx-kill'`, `pick_block_reason()` chains through `block_reason()` |
+| `alpha_engine/fx_kill_switch.py` | Core module with 4 kill rules + rollback support |
+
+### Known toxic strategies blocked (7 total)
+`myfxbook_retail_contrarian`, `forex_rsi2_mean_reversion`, `forex_stochastic_mr`, `forex_usd_trend`, `ema_aggressive_prop`, `stochastic_mean_reversion_forex`, `usd_index_trend_forex`
+
+---
