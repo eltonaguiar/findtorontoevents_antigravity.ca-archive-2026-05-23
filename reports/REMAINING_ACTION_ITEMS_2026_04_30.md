@@ -1106,6 +1106,24 @@ note.
 | 21 | B9 | ✅ merged #772 — 2026-05-05T12:11 UTC |
 | 24 | B5 | 🔵 PR #843 open `feat/b5-concept-scorer-2026-05-06` — 4 blockers from #764 fixed; 25/25 tests pass |
 
+**2026-05-06 loop iteration findings (~05:30 UTC):**
+- **V1**: ✅ remains confirmed — 16/74 active picks carry source_system=ueps in dashboard_data.json (UEPS bypass flag OFF until 2026-05-15 by design; V1 criterion passes via dashboard_data.json per B28 architectural note).
+- **V2**: ⏳ still pending — 0 EQUITY×POSITION closed picks. Self-resolves.
+- **V3**: ✅ re-confirmed — TRADINGAGENTS_EMITTER_ENABLED: OFF + zero file writes.
+- **V4**: ✅ re-confirmed — penny-skyrocket-runner.yml + penny-stock-picks.yml present.
+- **V5**: ✅ re-confirmed — auto-commit "Auto: Self-optimized trading cycle - 2026-05-06 00:42 UTC".
+- **V6**: ✅ re-confirmed — 74/74 active picks carry concept_family.
+- **V7**: ✅ re-confirmed — 0 bond_credit_spread picks (signal-availability gap; non-fail).
+- **B10**: still ⏳ — 0/0 UEPS closed picks; n≥10 closes required; blocked by design.
+- **B5 (PR #843)**: unchanged 🔵 open; awaiting human merge.
+- **B13 soak**: B12 merged 2026-05-01 21:20 UTC; 5d elapsed; earliest code start 2026-05-08 21:20 UTC (~2d remaining). Bucket-C gate: B5 must also merge first (one-in-flight rule §2.3).
+- **B13 prep complete**: Pre-implementation feedback doc written at `reports/feedback/B13-claude-sonnet-self-review-2026-05-06.md`. Hook point confirmed (quality_gates.py:4079, after `_crypto_short_gate_block_reason`). regime_report.json schema verified. Wire-Up Rule compliant. 12 test cases designed. Permissive stubs for non-CRYPTO classes recommended (only CRYPTO has confirmed regime-edge correlation). Ready to code on 2026-05-08 21:20 UTC + B5 merge.
+- **Consecutive no-progress count: 1** (no new code PRs this iteration; B13 prep is meaningful but not a merge).
+
+| Order | ID | Updated status |
+|------:|---|---|
+| 26 | B13 | ⏳ blocked — soak ends 2026-05-08 21:20 UTC + B5 must merge; prep doc at reports/feedback/B13-claude-sonnet-self-review-2026-05-06.md |
+
 ## 7. When to stop
 
 The loop completes when:
