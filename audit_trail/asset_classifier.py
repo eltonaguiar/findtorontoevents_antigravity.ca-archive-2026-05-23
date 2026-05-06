@@ -20,12 +20,40 @@ import json
 import re
 import sys
 import argparse
+import shutil
 from pathlib import Path
 from collections import Counter, defaultdict
 from datetime import datetime
 
-# ── Layer 1: Known symbol map (loaded from external JSON) ──────────────────
-KNOWN_SYMBOLS = {
+# ── Rules loader ────────────────────────────────────────────────────────────
+RULES_FILE = Path(__file__).parent / 'asset_classification_rules.json'
+
+
+def load_rules() -> dict[str, str]:
+    '''
+    Load known symbol map from asset_classification_rules.json.
+    Returns a dict of {symbol_upper: asset_class}.
+    Falls back to {} if the file is missing or invalid.
+    '''
+    if not RULES_FILE.exists():
+        return {}
+    try:
+        rules = json.loads(RULES_FILE.read_text(encoding='utf-8'))
+    except (json.JSONDecodeError, OSError):
+        return {}
+
+    merged = {}
+    for cls, symbols in rules.get('known_symbols', {}).items():
+        for sym in symbols:
+            # Normalize: strip spaces, slashes, dashes; upper-case
+            key = str(sym).replace('/', '').replace('-', '').replace(' ', '').upper()
+            if key:
+                merged[key] = cls
+    return merged
+
+
+# ── Layer 1: Known symbol map (base + JSON-loaded) ──────────────────────────
+_BASE_SYMBOLS = {
     # FOREX major/minor/exotic
     'EURUSD': 'FOREX', 'GBPUSD': 'FOREX', 'USDJPY': 'FOREX', 'USDCHF': 'FOREX',
     'AUDUSD': 'FOREX', 'NZDUSD': 'FOREX', 'USDCAD': 'FOREX', 'EURGBP': 'FOREX',
@@ -110,6 +138,9 @@ KNOWN_SYMBOLS = {
     'DOGE': 'CRYPTO', 'XRP': 'CRYPTO', 'ADA': 'CRYPTO', 'SOL': 'CRYPTO',
     'ETH': 'CRYPTO', 'BTC': 'CRYPTO', 'BNB': 'CRYPTO',
 }
+
+# Merge JSON rules on top of base; JSON rules take priority for duplicates
+KNOWN_SYMBOLS = dict(_BASE_SYMBOLS, **load_rules())
 
 # ── Layer 2: Suffix/pattern rules ──────────────────────────────────────────
 CRYPTO_SUFFIX_PATTERNS = [
@@ -341,8 +372,7 @@ def cmd_classify(args):
         applied = apply_classification(picks, dry_run=False)
         # Write back
         backup = path.with_suffix('.json.bak')
-        with open(backup, 'w', encoding='utf-8') as f:
-            json.dump(json.loads(path.read_text(encoding='utf-8')), f, indent=2)
+        shutil.copy2(path, backup)
         with open(path, 'w', encoding='utf-8') as f:
             json.dump(applied, f, indent=2)
         print(f'Done. Backup: {backup}')
