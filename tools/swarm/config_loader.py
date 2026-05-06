@@ -23,15 +23,17 @@ from pathlib import Path
 REPO = Path(__file__).resolve().parents[2]
 
 ENGINE_KEY_ENVS: dict[str, tuple[str, ...]] = {
-    "deepseek": ("DEEPSEEK_API", "DEEPSEEK_API_KEY"),
+    "deepseek": ("DEEPSEEK_API", "DEEPSEEK_API_KEY", "DEEPSEEK_API_KEY_PAID"),
+    # GitHub Copilot - X_GITHUB_COPILOT may be set in Windows User env.
+    "copilot": ("GITHUB_COPILOT_API_KEY", "X_GITHUB_COPILOT", "COPILOT_API_KEY", "COPILOT_API_TOKEN"),
     "cerebras": ("CEREBRAS_API_KEY_PAID", "CEREBRAS_API_KEY_FREE", "CEREBRAS_API", "CEREBRAS_API_KEY", "CERBRAS_FREE_ITHINK"),
-    "xai": ("X_AI_KEY", "XAI_API_KEY", "X_AI", "GROK_SUPER"),
-    "inception": ("INCEPTION_AI_KEY", "INCEPTION_API_KEY"),
+    "xai": ("X_AI_KEY", "XAI_API_KEY", "X_AI", "GROK_SUPER", "GROK_API_KEY", "GROK_API_KEY_PAID"),
+    "inception": ("INCEPTION_AI_KEY", "INCEPTION_API_KEY", "INCEPTION_API_KEY_PAID"),
     "ollama_cloud": ("OLLAMA_CLOUD_KEY",),  # informational only
-    "openrouter": ("OPENROUTER_API_KEY", "OPENROUTER", "OPENROUTER_FREE_KEY"),  # OpenAI-compat gateway, 200+ models
-    "nous": ("NOUS_API_KEY", "NOUS_PORTAL_KEY"),  # Nous Portal inference API (Hermes 4 family), OpenAI-compat
-    "groq": ("GROQ_KEY", "GROQ_API_KEY"),  # Groq LPU inference, OpenAI-compat, free tier available
-    "huggingface": ("HUGGINGFACE_API", "HF_TOKEN", "HUGGINGFACE_API_KEY"),  # HF inference providers, OpenAI-compat, free tier
+    "openrouter": ("OPENROUTER_API_KEY", "OPENROUTER", "OPENROUTER_FREE_KEY", "OPENROUTER_API_KEY_PAID", "OPENROUTER_API_KEY_ALT"),  # OpenAI-compat gateway, 200+ models
+    "nous": ("NOUS_API_KEY", "NOUS_PORTAL_KEY", "NOUS_API_KEY_PAID"),  # Nous Portal inference API (Hermes 4 family), OpenAI-compat
+    "groq": ("GROQ_KEY", "GROQ_API_KEY", "GROQ_API_KEY_PAID"),  # Groq LPU inference, OpenAI-compat, free tier available
+    "huggingface": ("HUGGINGFACE_API", "HF_TOKEN", "HUGGINGFACE_API_KEY", "HUGGINGFACE_API_KEY_PAID", "HUGGING_FACE_TOKEN"),  # HF inference providers, OpenAI-compat, free tier
     # Kimi CLI is OAuth-primary; KIMI_API_KEY / MOONSHOT_API_KEY are
     # optional CI overrides. Empty key is a valid state for OAuth-bundled
     # CLIs, so config_loader.main() will print MISS but the engine still works.
@@ -41,11 +43,11 @@ ENGINE_KEY_ENVS: dict[str, tuple[str, ...]] = {
     # use; main() will print MISS but the engine still works via OAuth.
     # OpenCode CLI (opencode.ai) — free tier key.
     # NOTE: opencode remains ENABLED; only Codex is disabled.
-    "opencode": ("OPENCODE_FREE_TIER",),
-    "anthropic": ("ANTHROPIC_API_KEY",),
-    "openai": ("OPENAI_API_KEY",),
-    "gemini_api": ("GEMINI_API_KEY", "GOOGLE_API_KEY", "GEMINI_FREE_KEY"),  # Google AI Studio (aistudio.google.com) + developer console
-    "github_models": ("GITHUB_TOKEN", "GH_TOKEN"),  # GitHub Models free inference
+    "opencode": ("OPENCODE_FREE_TIER", "OPENCODE_API_KEY"),
+    "anthropic": ("ANTHROPIC_API_KEY", "ANTHROPIC_API_KEY_PAID", "ANTR"),
+    "openai": ("OPENAI_API_KEY", "OPENAI_API_KEY_PAID"),
+    "gemini_api": ("GEMINI_API_KEY", "GOOGLE_API_KEY", "GEMINI_FREE_KEY", "GEMINI_API_KEY_PAID"),  # Google AI Studio (aistudio.google.com) + developer console
+    "github_models": ("GITHUB_TOKEN", "GH_TOKEN", "GITHUB_TOKEN_PAID"),  # GitHub Models free inference
     "pollinations": (),  # genuinely zero-key provider
 }
 

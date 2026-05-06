@@ -32,6 +32,12 @@ import yaml
 from datetime import datetime, timezone
 from pathlib import Path
 
+# Ensure stdout/stderr can handle Unicode on Windows (cp1252 → utf-8)
+if hasattr(sys.stdout, "reconfigure"):
+    sys.stdout.reconfigure(encoding="utf-8", errors="replace")
+if hasattr(sys.stderr, "reconfigure"):
+    sys.stderr.reconfigure(encoding="utf-8", errors="replace")
+
 # ──────────────────────────────────────────────────────────────────
 # CONFIGURATION
 # ──────────────────────────────────────────────────────────────────
