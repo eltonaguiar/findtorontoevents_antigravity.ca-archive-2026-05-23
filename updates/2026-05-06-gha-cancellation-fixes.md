@@ -34,6 +34,19 @@ The repo is large (~17k+ files). Full clones + `git fetch --unshallow` on every 
 
 Note: `meme-scanner.yml` and `fc-crypto-pro.yml` already had `fetch-depth: 1`. `antigravity-claudeopus.yml` and `meta-strategy.yml` already had `fetch-depth: 1`.
 
+### 3. `safe_push.sh` — Token Auth Validation (Fail-Fast)
+
+Added a curl-based token validation step before any git operations run. If the token is invalid/expired (HTTP 401/403), the script exits immediately with a clear error message instead of hanging indefinitely on git push.
+
+Key features:
+- `--max-time 15` on curl to prevent hanging if network is blocked
+- `mktemp` for secure temp file creation (600 permissions)
+- Skipped when custom `REMOTE_URL` is provided (different credentials)
+- Clear error messages pointing to `GH_PAT` setup instructions
+- Uses `os.environ.get('_auth_check')` to bridge shell→Python boundary
+
+Note: `GH_PAT` is NOT set as a repo secret — all workflows rely on `github.token` (built-in GHA token). This is correct; the validation confirms the `github.token` has `contents: write` permission.
+
 ## Verification
 
 - `safe_push.sh` bash syntax: **OK**
