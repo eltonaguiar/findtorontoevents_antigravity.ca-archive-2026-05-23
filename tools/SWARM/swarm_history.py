@@ -119,7 +119,12 @@ def _find_run(runs: list[dict], run_id: str) -> dict | None:
     matches = [r for r in runs
                if isinstance(r, dict) and 'run_id' in r
                and str(r['run_id']).startswith(run_id)]
-    return matches[0] if len(matches) == 1 else (None if not matches else matches[0])
+    if len(matches) == 1:
+        return matches[0]
+    elif not matches:
+        return None
+    else:
+        return matches[0]  # multiple matches → return first
 
 
 def _find_run_exact(runs: list[dict], run_id: str) -> dict | None:
