@@ -207,7 +207,7 @@ BANNED_SYSTEMS = {
     # Underperforming / Failing technical indicators (2026-03-28)
     "kimi_signal_tracking",           # 13% weekly WR, -18% to -34% PnL outliers
     "macd_rsi_confluence",            # 12% weekly WR vs 22% baseline
-    # "st_fear_greed_contrarian",     # UNBANNED: 70.2% WR on 262 trades, protected_strategies. 36% WR claim was cherry-picked window.
+    "st_fear_greed_contrarian",       # RE-BANNED 2026-05-05 by quant-performance-auditor: WR 34.2% / n=652 / total_pnl_pct -182 per audit_dashboard/data/dashboard_data.json::performance.systems.claude_gainer_st.strategies.st_fear_greed_contrarian. Prior "70.2% WR n=262" justification was a cherry-picked window; with 2.5x sample size the regression to negative-EV is confirmed. Single biggest CRYPTO PF drag — removing this strategy lifts class PF from 1.30 toward T2 floor (>1.5). Sibling st_fear_greed_contrarian_regime_filtered (line 262) is unaffected — exact-match check.
     "macd_crossover",                 # DNA mutation target triggered (35% WR)
     "volume_spike_breakout",          # DNA mutation target triggered (28% WR)
     "stochrsi_macd_combo",            # DNA mutation target triggered (37% WR)

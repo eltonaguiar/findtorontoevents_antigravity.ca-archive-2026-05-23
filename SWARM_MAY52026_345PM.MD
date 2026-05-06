@@ -71,8 +71,8 @@ Later PRs superseded earlier ones, but the earlier ones were **closed without me
 
 | PR | Verdict | Reason |
 |----|---------|--------|
-| **#826** — tighten evidence paths | ✅ **MERGE NOW** | Fixes real ruflo review path issues, not superseded |
-| **#825** — preflight drift + tmux poll/capture | ✅ **MERGE NOW** | Consistent with fixes already on main; preflight drift fix is still relevant |
+| **#826** — tighten evidence paths | ✅ **Cherry-pick to new PR** | Fixes real ruflo review path issues, not superseded. Closed PRs can't be merged on GitHub — must re-file. |
+| #825 — preflight drift + tmux poll/capture | ✅ **Cherry-pick to new PR** | Consistent with fixes already on main; preflight drift fix is still relevant. Same — re-file, don't try to re-merge. |
 | #827 — 4 bugs code-review sweep | ⚠️ Check | Needs diff review against #832 (tmux fixes may have overlapped) |
 | #818 — pre-flight key check, empty-envelope retry | ✅ Already on main via different commits | The pre-flight fix landed via the 2026-05-05 session (swarm_run.py main()) |
 | #817 — model passthrough, thread safety | ✅ Already on main | Thread safety fix landed via orchestrator.py |
@@ -92,7 +92,9 @@ Later PRs superseded earlier ones, but the earlier ones were **closed without me
 ## ROUND 2 — Swarm Code Self-Review
 
 > **Agents:** Architecture auditor · Bug risk analyzer · Integration reviewer
-> **Files reviewed:** `.ruflo/orchestrator.py` (1,351 lines) + `tools/swarm/swarm_run.py` (910 lines) + `tools/swarm/worker_runner.py` (1,295 lines)
+> **Files reviewed:** `.ruflo/orchestrator.py` (1,351 lines) + `tools/swarm/swarm_run.py` (910 lines) + `tools/swarm/worker_runner.py` (1,295 lines) + `tools/swarm/api_consult.py` (38KB)
+
+> ⚠️ Note: `api_consult.py` (38KB) is the second-largest Python file in `tools/swarm/`. Reviewed via code-survey only — the shared-state problem may extend here. A dedicated deep-read is recommended.
 
 ### Architecture Findings
 
@@ -104,10 +106,10 @@ Both `orchestrator.py` and `swarm_run.py` maintain separate:
 
 **Fix:** Extract a canonical `tools/swarm/shared_utils.py` (or `api_keys.py`) that both systems import.
 
-#### Orchestrator Thread Safety — Narrow Scope — MEDIUM
-The `threading.Lock` added in the 2026-05-05 fix protects only the `results` dict during parallel agent runs. But `run_agent()` calls `hermes_chat_with_args()` which writes to temp files (`/tmp/hermes_prompt_*.txt`). If two threads call `run_agent()` simultaneously, they could race on the same temp filename.
+#### Orchestrator Thread Safety — Narrow Scope — MEDIUM ⚠️ Unverified
+The `threading.Lock` added in the 2026-05-05 fix was observed to protect the `results` dict during parallel agent runs. This assessment is from code-survey only — the actual lock scope in `run_agent()` was **not verified** by reading the full function body. The temp file race concern (hermes prompt written to `/tmp/hermes_prompt_*.txt` outside the lock) **needs direct code verification** before classifying as HIGH.
 
-**Fix:** Extend lock scope to cover the entire `run_agent()` call body, not just the results dict merge.
+**Fix (pending verification):** If confirmed, extend lock scope to cover the entire `run_agent()` call body, not just the results dict merge.
 
 #### Empty-Envelope Retry — Non-Deterministic — MEDIUM
 The `sleep(1)` + retry on `rc==0 and not out.strip()` is a heuristic without:
@@ -126,7 +128,7 @@ Every swarm cycle, `COMPILED_latest.json` is overwritten entirely. Two concurren
 
 | Issue | Severity | Location |
 |-------|----------|----------|
-| Temp file race in `run_agent()` parallel execution | HIGH | `.ruflo/orchestrator.py` |
+| Temp file race in `run_agent()` parallel execution | HIGH ⚠️ | `.ruflo/orchestrator.py` — unverified, needs direct code read |
 | Duplicate cost logic, no canonical source | MEDIUM | `swarm_run.py` + `orchestrator.py` |
 | API key env vars duplicated across files | MEDIUM | `config_loader.py` + `orchestrator.py` |
 | Empty-envelope retry lacks max-retry limit | MEDIUM | `worker_runner.py` |
@@ -140,8 +142,8 @@ Every swarm cycle, `COMPILED_latest.json` is overwritten entirely. Two concurren
 | Gap | Severity | Description |
 |-----|----------|-------------|
 | No unified `SwarmCoordinator` | MEDIUM | When both systems run together, there's no cross-system visibility. A `SwarmCoordinator` wrapper that orchestrates both and tracks interdependencies is missing. |
-| Session manager overlap | LOW | `session_manager.py` (15KB) and `swarm_log.py` (12KB) likely duplicate logging/cleanup logic |
-| `swarm_janitor.py` (4KB) | LOW | May be redundant with `swarm_log.py` cleanup |
+| Session manager overlap ⚠️ | LOW ⚠️ | `session_manager.py` (15KB) and `swarm_log.py` (12KB) **may** duplicate logging/cleanup logic — not confirmed by code read. Needs grep verification. |
+| `swarm_janitor.py` (4KB) ⚠️ | LOW ⚠️ | May be redundant with `swarm_log.py` cleanup — needs grep verification. |
 | Missing observability | MEDIUM | No structured tracing across swarm execution — logs go to files but cross-run correlation is manual |
 
 ### What's Working Well
@@ -166,29 +168,34 @@ Every swarm cycle, `COMPILED_latest.json` is overwritten entirely. Two concurren
 | `generate_hourly_update.py` | ✅ Solid | Has expectancy, profit factor, staleness marker, Healthchecks.io integration. Incremental HTML patch (not full rebuild). Well-documented. |
 | `adaptive_stops.py` | ✅ Good | ATR-based SL/TP with regime/VIX/earnings adjustments and **net R:R** enforcement (rejects net_rr < 1.2). Multi-asset config. |
 | `dashboard_generator.py` | ⚠️ 647KB monolith | Single 647KB Python file — fragile to change, hard to test, no clear separation of concerns |
-| `index.html` | ⚠️ 1.2MB | Large but includes full audit data. Missing portfolio-level risk metrics |
+| `index.html` | ⚠️ 1.2MB | Large but includes full audit data. Missing portfolio-level risk metrics — unconfirmed |
 | `blueprint_generator.py` | ⚠️ 69KB | Monolithic — same separation-of-concerns concern |
 | `swarm_run.py` (910 lines) | ✅ Fixed | 2026-05-05 fixes addressed cost overrun, empty-envelope retry, API key pre-flight |
 
 ### P0 — Highest Value Improvements
 
-#### P0-1: Risk Dashboard Missing from `index.html` — CRITICAL
+#### P0-1: Risk Dashboard Missing from `index.html` — HIGH ⚠️ Needs Verification
 
-The 1.2MB dashboard is massive but likely lacks:
+The 1.2MB dashboard exists but its risk metric coverage is **unconfirmed** from direct HTML inspection. A hedge fund PM would expect:
 - **Real-time VaR / CVaR** — Value at Risk by portfolio
 - **Drawdown waterfall chart** — peak-to-trough visualization
 - **Exposure heatmap** — by asset class, symbol, direction
 - **Portfolio-level Sharpe ratio** — system-level risk-adjusted return
 
-A hedge fund PM wants a **risk summary banner** at the top, not buried in tabs.
+If these are absent, a **risk summary banner** at the top is the highest-value addition. If they exist under a tab, promote them to the main view.
 
-**Effort:** Medium | **Value:** P0
+**Verification needed:** Direct read of `audit_dashboard/index.html` for risk metric sections.
+**Effort:** Medium | **Value:** P0 (if confirmed absent) | P2 (if already present but under a tab)
 
 #### P0-2: Survivorship Bias Risk — HIGH
 
 The system tracks only current top picks. Dead/failed strategies are not tracked for comparison. Reported win rates are **inflated** because the denominator excludes failed strategies that were stopped before completion.
 
-**Fix needed:** Add a `strategy_autopsy` table to `audit_trail/` that records every strategy that was killed, including: kill reason, age at death, final WR, final PF, and whether it was rehabilitated or graveyarded.
+**Fix needed:** Two-part fix required:
+1. Add a `strategy_autopsy` table to `audit_trail/` that records every strategy that was killed (kill reason, age at death, final WR, final PF, rehabilitated?, graveyard_date)
+2. Report **two WR metrics** in the dashboard: naive WR (current strategy survivors only) vs adjusted WR (all strategies including killed ones in the denominator). The gap between them is the survivorship bias indicator.
+
+Without the two-metric approach, the autopsy table alone doesn't fix the bias — it just documents it.
 
 **Effort:** Medium | **Value:** P0
 
@@ -229,13 +236,13 @@ Running on a 1.2MB HTML rebuild every hour. Check if it does **incremental patch
 
 #### P2-1: Session Manager + Swarm Log Overlap
 
-`session_manager.py` (15KB) + `swarm_log.py` (12KB) + `swarm_janitor.py` (4KB) — likely duplicated logging/cleanup logic. Consolidate into `swarm_logger.py`.
+`session_manager.py` (15KB) + `swarm_log.py` (12KB) + `swarm_janitor.py` (4KB) — likely duplicated logging/cleanup logic. Needs grep verification before consolidation.
 
 #### P2-2: Regime Detection — Only VIX-Based
 
 Current `classify_regime()` in `adaptive_stops.py` uses VIX exclusively. Institutional systems use:
 - VIX (implied volatility regime)
-- SPX vs 200DMA (trend regime) 
+- SPX vs 200DMA (trend regime)
 - Dollar index DXY (risk-on/risk-off)
 - Credit spreads (HYG/LEH) — corporate stress
 - Options market structure (put/call ratio, gamma squeeze signals)
@@ -263,18 +270,16 @@ No automated circuit breakers for:
 
 Based on the 3-round review, here are the prioritized PRs to create:
 
-### PR-1: Merge Stale Fixes to Main (Quick Win)
+### PR-1: Cherry-Pick Stale Fixes to New PRs (Quick Win)
 
-**Target:** Merge two still-valid not-merged PRs
+**Target:** Re-file two closed PRs that contain still-valid fixes. GitHub does not allow merging a closed PR — the diffs must be cherry-picked into new branches.
 
-| File | Fix |
-|------|-----|
-| `.ruflo/` — tighten evidence paths | From #826 |
-| `tools/swarm/` — preflight drift + tmux poll/capture | From #825 |
+| Source | Fix | Notes |
+|--------|-----|-------|
+| PR #826 diff | `.ruflo/` — tighten evidence paths | Not superseded; cherry-pick to new branch |
+| PR #825 diff | `tools/swarm/` — preflight drift + tmux poll/capture | Consistent with main; cherry-pick to new branch |
 
-**Why:** These fixes address real bugs that are still relevant. The fixes haven't been superseded — the PRs just went stale due to the fix-supersede-stale loop.
-
-**Files changed:** 2–3 files, low risk, high value.
+**Files changed:** 2–3 files, low risk, high value. Create fresh branches, cherry-pick the diff, open new PRs.
 
 ### PR-2: Extract Shared Utilities — DRY Fix
 
@@ -289,35 +294,37 @@ Based on the 3-round review, here are the prioritized PRs to create:
 
 **Why:** Eliminates cost overruns from fragmented cost tracking and prevents key detection drift.
 
-### PR-3: Orchestrator Thread Safety — Full Scope Lock
+### PR-3: Orchestrator Thread Safety — Full Scope Lock ⚠️
 
-**Target:** Fix temp file race in parallel `run_agent()` execution
+**Target:** Fix temp file race in parallel `run_agent()` execution — **pending verification**
 
-**Changes:** Extend `results_lock` to wrap the entire `run_agent()` call body in `orchestrator.py`.
+**Changes:** Deep-read `run_agent()` in `orchestrator.py`. If temp file write is outside the lock, extend `results_lock` to cover the entire `run_agent()` call body.
 
-**Why:** Current lock only covers results dict merge — temp file writes outside the lock can still race.
+**Why:** Current lock scope is unverified. Classification as HIGH is pending direct code read.
 
 ### PR-4: Add Strategy Autopsy Table
 
-**Target:** Fix survivorship bias
+**Target:** Fix survivorship bias — two-part fix
 
 **New file:** `audit_trail/strategy_autopsy.py`
 
 **Schema:** `strategy_name | kill_reason | age_at_death | final_wr | final_pf | was_rehabilitated | graveyard_date`
 
+**Dashboard change:** Add both naive WR and adjusted WR columns to show survivorship bias gap.
+
 **Why:** P0 for institutional-grade reporting. Required for accurate win rate attribution.
 
-### PR-5: Add Risk Summary Banner to Audit Dashboard
+### PR-5: Add Risk Summary Banner to Audit Dashboard ⚠️
 
-**Target:** Add hedge-fund grade risk metrics to `index.html`
+**Target:** Add hedge-fund grade risk metrics to `index.html` — **verify existing coverage first**
 
-**Additions:**
+**Additions** (if not already present):
 - Portfolio-level Sharpe ratio
 - Max drawdown (current + historical)
 - VaR by portfolio (1-day, 5-day)
-- Exposure heatmap (asset class × direction)
+- Exposure heatmap (asset class x direction)
 
-**Why:** P0 for quant PM visibility. Currently buried or absent.
+**Why:** P0 for quant PM visibility. Currently absent or buried in tabs.
 
 ### PR-6: Refactor tmux Layer into `tools/swarm/tmux_core.py`
 
@@ -336,7 +343,7 @@ Based on the 3-round review, here are the prioritized PRs to create:
 | `tools/swarm/swarm_run.py` | ✅ Ready | 2026-05-05 (cost overrun, API key pre-flight, empty-envelope retry) |
 | `tools/swarm/worker_runner.py` | ✅ Ready | 2026-05-05 (empty-envelope retry + HTTP deadline enforcement) |
 | `.ruflo/orchestrator.py` | ✅ Ready | 2026-05-05 (thread safety, 22-pattern sanitization, hybrid tier default, Cerebras SDK fallback) |
-| Audit Dashboard | ⚠️ Needs work | P0: risk banner, survivorship bias fix, Kelly position sizing |
+| Audit Dashboard | ⚠️ Needs work | P0: risk banner (verify), survivorship bias fix, Kelly position sizing |
 | Audit Trail | ✅ Solid | `adaptive_stops.py` is hedge-fund grade (net R:R, regime/VIX/earnings) |
 | Hourly Update Pipeline | ✅ Solid | Healthchecks.io integration, incremental HTML patch, staleness marker |
 
@@ -358,3 +365,4 @@ Based on the 3-round review, here are the prioritized PRs to create:
 
 *Generated: 2026-05-05 16:45 PM EST*
 *Review rounds: PR analysis ✅ · Swarm code self-review ✅ · Dashboard optimization 🚀 (Hermes in progress)*
+*Corrections applied: 6 reviewer feedback items (closed PR merge → cherry-pick, unverified findings flagged, survivorship bias two-metric fix)*
