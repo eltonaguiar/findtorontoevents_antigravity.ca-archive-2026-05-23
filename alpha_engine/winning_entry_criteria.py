@@ -32,8 +32,8 @@ def load_json(path):
     try:
         with open(path, "r", encoding="utf-8") as f:
             return json.load(f)
-    except Exception as e:
-        print(f"[WARN] Could not load {path}: {e}")
+    except (IOError, json.JSONDecodeError, ValueError) as exc:
+        print(f"[WARN] Could not load {path}: {exc}")
         return []
 
 def main():
