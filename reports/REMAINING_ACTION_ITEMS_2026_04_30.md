@@ -1092,6 +1092,20 @@ note.
 | 1 | V1 | ✅ 2026-05-05 ~04:30 UTC — 20/67 active picks carry source_system=ueps in dashboard_data.json |
 | 21 | B9 | 🔵 PR #772 open — V1 ✅; awaiting human review (CI test(3.11) failure; DO NOT ADMIN-MERGE per PR author) |
 
+**2026-05-06 loop iteration findings (~02:30 UTC):**
+- **V3–V7**: ✅ all re-confirmed (emitter OFF, workflows present, earnings commit 2026-05-06, 46/46 concept_family, 0 bond picks = non-fail).
+- **V1**: remains ✅ (criterion met 2026-05-05; 0/46 now because UEPS bypass OFF by design until 2026-05-15).
+- **V2**: ⏳ still pending — 0 EQUITY×POSITION closed picks. Self-resolves.
+- **PR #772 (B9)**: ✅ CONFIRMED MERGED — merged by eltonaguiar 2026-05-05T12:11 UTC.
+- **PR #764 (B5)**: CLOSED without merge 2026-05-05T12:15 UTC. `concept_scorer.py` NOT on main despite close comment. Root cause: 4 review blockers unresolved. **Re-implemented on `feat/b5-concept-scorer-2026-05-06` — PR #843 opened**. All 4 blockers fixed; 25/25 tests pass; 212/212 existing pass.
+- **B13 soak**: B12 merged 2026-05-01 21:20 UTC; ~4.5d elapsed; earliest code start 2026-05-08 21:20 UTC (2 more days).
+- **Consecutive no-progress count: RESET TO 0** — B5 re-implementation is concrete code progress.
+
+| Order | ID | Updated status |
+|------:|---|---|
+| 21 | B9 | ✅ merged #772 — 2026-05-05T12:11 UTC |
+| 24 | B5 | 🔵 PR #843 open `feat/b5-concept-scorer-2026-05-06` — 4 blockers from #764 fixed; 25/25 tests pass |
+
 ## 7. When to stop
 
 The loop completes when:
