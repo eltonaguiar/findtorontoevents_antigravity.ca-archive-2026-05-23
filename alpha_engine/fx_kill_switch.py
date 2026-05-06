@@ -176,6 +176,7 @@ def _compute_decay(trades: List[Dict]) -> float:
 def is_forex_strategy(strategy_name: str) -> bool:
     """
     Detect if a strategy is FOREX-focused based on naming conventions.
+    Uses word-boundary detection to avoid false positives (usdt != usd).
     
     Args:
         strategy_name: Name of the strategy
@@ -183,13 +184,36 @@ def is_forex_strategy(strategy_name: str) -> bool:
     Returns:
         True if strategy appears to be FOREX-focused
     """
-    forex_indicators = [
-        'forex', 'fx_', '_fx', 'usd', 'eur', 'gbp', 'jpy', 
-        'aud', 'nzd', 'cad', 'chf', 'currency'
-    ]
+    # Exact matches (word boundaries only)
+    exact_indicators = frozenset({'forex', 'fx', 'currency'})
+    
+    # Currency pair codes (word-boundary only, e.g. _usd, usd_)
+    currency_codes = frozenset({
+        'usd', 'eur', 'gbp', 'jpy', 'aud', 'nzd', 'cad', 'chf'
+    })
+    
+    # 6-char currency pair combos (e.g. GBPJPY, EURUSD)
+    six_char_pairs = frozenset({
+        'eurusd', 'gbpusd', 'usdjpy', 'usdchf', 'audusd', 'usdcad', 'nzdusd',
+        'eurgbp', 'gbpjpy', 'eurjpy', 'eurchf', 'gbpchf', 'audjpy', 'usdcnh',
+    })
     
     name_lower = strategy_name.lower()
-    return any(ind in name_lower for ind in forex_indicators)
+    parts = frozenset(name_lower.replace('-', '_').split('_'))
+    
+    # Check exact indicators at word boundaries
+    if parts & exact_indicators:
+        return True
+    
+    # Check currency codes at word boundaries
+    if parts & currency_codes:
+        return True
+    
+    # Check 6-char currency pair combos (GBPJPY, EURUSD, etc.)
+    if any(pair in name_lower for pair in six_char_pairs):
+        return True
+    
+    return False
 
 
 def check_strategy_for_kill(
