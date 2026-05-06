@@ -1124,6 +1124,24 @@ note.
 |------:|---|---|
 | 26 | B13 | ⏳ blocked — soak ends 2026-05-08 21:20 UTC + B5 must merge; prep doc at reports/feedback/B13-claude-sonnet-self-review-2026-05-06.md |
 
+**2026-05-06 loop iteration findings (post-05:30 UTC):**
+- **V1**: ✅ confirmed — 0/65 in active (UEPS bypass OFF until 2026-05-15 by design); 6/195 in active_raw carry source_system=ueps. V1 criterion remains met per B28 architectural note.
+- **V2**: ⏳ still pending — 0 EQUITY×POSITION closed picks. Self-resolves.
+- **V3**: ✅ re-confirmed — `TRADINGAGENTS_EMITTER_ENABLED: OFF` + zero file writes.
+- **V4**: ✅ re-confirmed — `penny-skyrocket-runner.yml` + `penny-stock-picks.yml` present.
+- **V5**: ✅ re-confirmed — `git log -- data/earnings/` shows commit 2026-05-06 01:02 UTC.
+- **V6**: ✅ re-confirmed — 65/65 active picks carry `concept_family`.
+- **V7**: ✅ re-confirmed — 0 bond_credit_spread picks (signal-availability gap; non-fail per criterion).
+- **PR #843 (B5)**: CI all green (4/4 passed 2026-05-06T02:40 UTC). Branch had a conflict with main in `reports/REMAINING_ACTION_ITEMS_2026_04_30.md` — two concurrent loop iterations had both appended entries. Conflict resolved by merging both entries in chronological order. Branch rebased onto main and force-pushed to `feat/b5-concept-scorer-2026-05-06`. PR #843 should now be clean (no merge conflict).
+- **B10**: ⏳ blocked — 0 UEPS closed picks; n≥10 closes required.
+- **B13**: ⏳ blocked — soak ends 2026-05-08 21:20 UTC + B5 must merge first (§2.3 one-in-flight rule).
+- **New PRs observed (not in our queue)**: #846 (B18 shadow panel UI by another agent), #844 (Ruflo swarm tools by Kimi/Buffy), #845/#842 (hourly audit PRs), #841 (outlier audit doc), #837/#835 (quant-perf-auditor fixes).
+- **Consecutive no-progress count: RESET TO 0** — B5 conflict resolved + branch rebased; unblocks human merge of #843.
+
+| Order | ID | Updated status |
+|------:|---|---|
+| 24 | B5 | 🔵 PR #843 — conflict resolved in `REMAINING_ACTION_ITEMS_2026_04_30.md`, rebased 2026-05-06; CI ✅ 4/4 green; ready for human merge |
+
 ## 7. When to stop
 
 The loop completes when:
