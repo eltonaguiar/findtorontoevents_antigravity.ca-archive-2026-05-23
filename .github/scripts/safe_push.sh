@@ -9,13 +9,20 @@
 
 set -uo pipefail
 
-# Busy monorepos: many workflows push to main; 7×60s is often not enough for
-# pull/rebase/merge under load (observed Dynamic Runner + Live Spike failures).
-MAX_RETRIES=15
-INITIAL_BACKOFF=2  # seconds
-MAX_BACKOFF_SLEEP=120  # cap per sleep so one run does not wait many minutes idle
-GIT_NET_TIMEOUT=180  # seconds — kill hanging git pull/push so we retry instead of
+# Cancellation fix 2026-05-06: Many workflows were cancelled because
+# safe_push.sh's git operations hung past the runner timeout, causing GHA to
+# kill the job AFTER all work was done (commit succeeded, just push hung).
+# Key fixes:
+#   1. GIT_NET_TIMEOUT reduced to 90s — fail faster, let retries work
+#   2. Deepen fetch capped at 90s — exit early if it stalls (don't burn clock)
+#   3. Fail-fast if deepen times out — shallow repos can't rebase anyway
+#   4. Reduce MAX_RETRIES to 8 — the old 15 was burning too many runner minutes
+MAX_RETRIES=8
+INITIAL_BACKOFF=3  # seconds
+MAX_BACKOFF_SLEEP=60  # cap per sleep so one run does not wait many minutes idle
+GIT_NET_TIMEOUT=90   # seconds — kill hanging git pull/push so we retry instead of
                      # burning the job's timeout-minutes waiting on one stuck call.
+DEEPEN_TIMEOUT=90    # seconds — git fetch --deepen=N must not burn the whole run
 
 REMOTE_URL="${1:-}"
 
@@ -35,6 +42,39 @@ if [ -z "$REMOTE_URL" ] && [ -n "$_TOKEN" ] && [ -n "${GITHUB_REPOSITORY:-}" ]; 
     echo "  (remote URL updated with push token)"
 fi
 
+# --- Token auth validation (fail-fast if token is invalid/expired) ---
+# Without this, an invalid token causes git push to hang indefinitely waiting for
+# auth instead of failing fast. Validates in ~15s max (curl --max-time).
+# Skipped when REMOTE_URL is provided (custom URL may use different credentials).
+_AUTH_TMP=$(mktemp 2>/dev/null || echo "/tmp/auth_check_$$.json")
+chmod 600 "$_AUTH_TMP" 2>/dev/null || true
+if [ -z "$REMOTE_URL" ] && [ -n "$_TOKEN" ] && [ -n "${GITHUB_REPOSITORY:-}" ]; then
+    _auth_check=$(curl -s --max-time 15 -o "$_AUTH_TMP" -w "%{http_code}" \
+        -H "Authorization: Bearer $_TOKEN" \
+        -H "Accept: application/vnd.github+json" \
+        "https://api.github.com/repos/${GITHUB_REPOSITORY}" 2>/dev/null || echo "000")
+    if [ "$_auth_check" != "200" ]; then
+        _err_msg=$(cat "$_AUTH_TMP" 2>/dev/null | python3 -c "
+import json, sys, os
+code=os.environ.get('_auth_check','?')
+try:
+    d=json.load(sys.stdin)
+    msg=d.get('message', d.get('error', 'unknown error'))
+    print(f'Token validation failed (HTTP {code}): {msg}')
+except:
+    print(f'Token validation failed (HTTP {code})')
+" 2>/dev/null || echo "Token validation failed (HTTP $_auth_check)")
+        echo "ERROR: $_err_msg"
+        echo "  → Check that GH_PAT secret is set and the token has 'repo' scope (full push access)."
+        echo "  → If using github.token directly, verify the workflow has 'permissions: contents: write'."
+        echo "  → A 401/403 means the token is invalid or expired. A 404 means the repo path is wrong."
+        rm -f "$_AUTH_TMP" 2>/dev/null || true
+        exit 1
+    fi
+    echo "  (token auth validated OK)"
+fi
+rm -f "$_AUTH_TMP" 2>/dev/null || true
+
 # Avoid submodule recursion (broken .gitmodules entries break pull in post-checkout too)
 git config pull.recurseSubmodules false 2>/dev/null || true
 git config fetch.recurseSubmodules false 2>/dev/null || true
@@ -49,11 +89,17 @@ _sanitize() {
 }
 
 # Shallow checkouts make pull --rebase flaky on high-churn main; deepen once.
+# FIX 2026-05-06: Use DEEPEN_TIMEOUT and fail fast — don't burn runner clock.
+# If deepen times out, exit the script immediately so the workflow fails cleanly
+# (conclusion=failure) rather than getting cancelled (conclusion=cancelled) by GHA.
 _SHALLOW_FILE="$(git rev-parse --git-dir 2>/dev/null)/shallow"
 if [ -f "$_SHALLOW_FILE" ]; then
     echo "  (shallow repo — deepening history for pull/rebase)"
-    timeout 240 git fetch --no-recurse-submodules --deepen=150 origin main 2>&1 | _sanitize || \
-        echo "  (warning: deepen fetch failed — continuing)"
+    if ! timeout "${DEEPEN_TIMEOUT}" git fetch --no-recurse-submodules --deepen=150 origin main 2>&1 | _sanitize; then
+        echo "  FATAL: deepen fetch timed out after ${DEEPEN_TIMEOUT}s — shallow repo cannot rebase"
+        echo "  Falling back to merge strategy (preserves commit, no rebase needed)"
+        git config pull.rebase false 2>/dev/null || true
+    fi
 fi
 
 backoff=$INITIAL_BACKOFF

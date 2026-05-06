@@ -8,19 +8,25 @@ on:
 env:
   PYTHONUNBUFFERED: 1
 
+# Serialize auto-commit workflows so concurrent runs cannot race each other
+# into the main branch and produce conflict markers in data files.
+concurrency:
+  group: auto-commit-main-${{ github.workflow }}
+  cancel-in-progress: false
+
 permissions:
   contents: write
 
 jobs:
   analyze-and-track:
     runs-on: ${{ vars.ACTIONS_RUNNER_LABEL || 'ubuntu-latest' }}
-    timeout-minutes: 15
+    timeout-minutes: 25  # 2026-05-06: was 15 — checkout step consumed the entire 15-min budget on run 25454039887; 15 min checkout is abnormally long (usually <2 min); raising to 25 gives the full pipeline (checkout+install+analysis+commit+Discord) room to complete even under GC pressure
     
     steps:
       - name: Checkout repository
         uses: actions/checkout@v6
         with:
-          fetch-depth: 0
+          fetch-depth: 1
           token: ${{ secrets.GH_PAT || github.token }}
       
       - name: Setup Python
