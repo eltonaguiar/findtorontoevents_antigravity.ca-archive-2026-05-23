@@ -26,6 +26,7 @@ Rollback flags:
     on EQUITY. Default off (kill active). Added 2026-04-29.
 """
 
+import fnmatch
 import os
 
 # 2026-04-18: retired after V3 playbook review (peer-review external AIs).
@@ -91,6 +92,14 @@ _RETIRED_STRATEGIES = frozenset({
     # canonical blocklist. 24 active picks were leaking through code paths
     # that only check is_blocked_strategy().
     "enhanced_ml_A_xgboost",
+    "dna_rapid_fire_mutations",
+    # 2026-05-06: dna_rapid_fire_mutations retired per GitHub Copilot audit
+    # (DAILY_FINDINGS.MD, 177-trade 3-day dataset).
+    # Source system: n=13 closed picks, WR 23.1%, sum pnl_pct -3.7%,
+    # avg -0.28%/trade, PF 0.65 — below survivability threshold.
+    # All 13 picks 100% LONG. No mutation axis evidence available.
+    # Also blocked as source-level composite in _RETIRED_SYSTEM_STRATEGY_PAIRS.
+    # Rollback: remove this entry to re-enable.
     # 2026-05-02: cftc_cot_commercial_signal retired per 48h code review
     # (updates/2026-05-02-48h-code-review.md Finding #4). PR #542 drill-down:
     #   - 27/27 closed rows on COMMODITY_BLACKLIST symbols (CT=F, CL=F)
@@ -103,6 +112,79 @@ _RETIRED_STRATEGIES = frozenset({
     # every cycle for zero reachable picks. Kill until rewired to HG=F/PL=F.
     # Rollback: set CFTC_COT_KILL_DISABLED=1 to bypass.
     "cftc_cot_commercial_signal",
+    # 2026-05-07: FP-2 forensic post-mortem - ema_aggressive_prop.
+    # n=1326, 0% WR, PF~0.40. Prop-firm logic does not transfer to live trading.
+    # Over-optimized on 2023 ranging regime, breaks in trending markets.
+    # High frequency amplifies spread/slippage costs. Block immediately.
+    # Rollback: remove to re-enable (only after OOS walk-forward PFgt;1.0 verified).
+    "ema_aggressive_prop",
+    # 2026-05-06: ml_enhanced_JTOUSDT retired per Hermes swarm analysis
+    # (ACTION_PLAN_PERFORMANCE_RECOVERY.md, 5-agent investigation).
+    # 35 closed trades across all variants: WR 31.4%, -1.68% PnL total.
+    # Variant breakdown:
+    #   ml_enhanced_JTOUSDT_1d_B_lightgbm:   n=30, WR 36.7%, -1.44%
+    #   ml_enhanced_JTOUSDT_15m_D_ensemble:  n=2,  WR 0.0%,  -0.11%
+    #   ml_enhanced_JTOUSDT_1h_A_xgboost:    n=1,  WR 0.0%,  -0.03%
+    #   ml_enhanced_JTOUSDT_1h_B_lightgbm:   n=1,  WR 0.0%,  -0.05%
+    #   ml_enhanced_JTOUSDT_4h_D_ensemble:   n=1,  WR 0.0%,  -0.04%
+    # 1 active pick currently leaking: ml_enhanced_JTOUSDT/JTOUSDT/ACTIVE.
+    # JTOUSDT symbol is already in negative_knowledge_registry BLOCKED_SYMBOLS
+    # (feed hygiene catches it via symbol gate), but the strategy NAME was
+    # not in any blocklist — variants could emit via different symbols and
+    # bypass the symbol block. Strategy-level block closes that slip path.
+    # Rollback: remove this entry to re-enable.
+    "ml_enhanced_JTOUSDT",
+    # 2026-05-06: CANON-021 FX containment per P0 swarm audit research.
+    # myfxbook_retail_contrarian: retail-contrarian signal on FOREX.
+    # Analysis showed +29pp decay from all-time to rolling-30d WR.
+    # Retail crowd picks get crushed by institutional flow -- confirmed toxic.
+    # Rollback: remove to re-enable.
+    "myfxbook_retail_contrarian",
+    # 2026-05-06: CANON-021 FX containment per P0 swarm audit research.
+    # forex_rsi2_mean_reversion: RSI2 mean-reversion on FOREX.
+    # Analysis showed +35pp decay from all-time to rolling-30d WR.
+    # RSI2 works in ranging markets but fails in trending FOREX regimes.
+    # Rollback: remove to re-enable.
+    "forex_rsi2_mean_reversion",
+    # 2026-05-07: KIMI STRAT-005 — claude_gainer_st blocked per Antigravity_Action_Plan_v2 peer review.
+    # 778/790 PROVEN picks, 26.5% WR, -355% PnL, PF 0.52. Largest single value destroyer in the system.
+    # Trust tier derived from forward estimates (not realized PF) — fundamental design flaw.
+    # This strategy alone destroyed ~350% of notional capital across 790 trades.
+    # Rollback: remove to re-enable.
+    "claude_gainer_st",
+    # 2026-05-07: KIMI STRAT-002 — COMMODITY hard block per Antigravity_Action_Plan_v2.
+    # Live WR 22.9%, OOS Sharpe -1.940, three-tier decline (2.08 → 1.22 → 1.09).
+    # COT signal may be the only edge but requires OOS validation first.
+    # Demote to UNDER REVIEW status until walk-forward confirms positive Sharpe.
+    # Strategy-level block: ALL commodity strategies halted until OOS validation.
+    # Rollback: remove to re-enable commodity trading.
+    "cta_commodity_momentum_term",  # COT momentum, UNDER REVIEW
+    "gold_momentum",                  # COMMODITY collapse — WR 22.9%, OOS Sharpe -1.940
+    "silver_mean_reversion",          # COMMODITY collapse — demote to UNDER REVIEW
+    "commodity_momentum_*",           # KIMI STRAT-002: pattern block all commodity momentum
+    "cta_commodity_*",                # KIMI STRAT-002: pattern block all CTA commodity
+    # Known COMMODITY strategies from STRATEGY_FAMILIES in config.py
+    "commodity_range_position_reversion",  # already in _PAPER_ONLY but also here for defense
+    # 2026-05-07: KIMI STRAT-003 — FOREX hard block per Antigravity_Action_Plan_v2.
+    # PF 0.28 vs 1.12 live = 4x discrepancy (data catastrophe).
+    # 52% of FOREX trades unresolved ("forgotten"). 460 trades W/L/F: 183/242/460.
+    # No FOREX statistics are trustworthy until pnl_unit normalization + quarantine.
+    # Rollback: remove to re-enable FOREX (only after data normalization complete).
+    "stochastic_mean_reversion_forex",
+    "forex_stochastic_mr",
+    "usd_index_trend_forex",
+    "forex_usd_trend",
+    "*_forex",                 # QA FIX: also block strategies ENDING with _forex
+    # 2026-05-07: KIMI STRAT-006 — quan_engine SAFE block per Antigravity_Action_Plan_v2.
+    # NOT a force-merge. Do NOT block blindly. ML model retrain required after block.
+    # Safe procedure: (1) block via strategy blocklist; (2) re-open as new PR;
+    # (3) CI + staging validation; (4) 24h observation; (5) rollback plan ready.
+    # Pattern: quan_engine_ml_*, quan_engine_*, ml_quan_engine_*
+    # Rollback: remove to re-enable (only after full ML retrain + validation).
+    "quan_engine_ml_rank_v2",
+    "quan_engine_ml_rank_v1",
+    "quan_engine",
+    "ml_quan_engine",
 })
 
 # Composite (system, strategy) pairs that are toxic only in a specific combo.
@@ -127,6 +209,14 @@ _RETIRED_SYSTEM_STRATEGY_PAIRS = frozenset({
     # docs/AUDIT_ADDITIONAL_FIXES_2026_04_20.md Finding #2.
     ("copy_trader_intel", "copy_hl_lb_None"),
     ("alpha_engine", "copy_hl_lb_None"),
+    # 2026-05-06: hs_lb_None retired per DAILY_FINDINGS.MD (GitHub Copilot audit,
+    # 5000-pick analysis). CRYPTO copy-trader lineage: 33.2% WR, -74.84% cumulative
+    # PnL across ~600 closed picks. PF < 0.85 kill threshold. Same copy_trader_intel
+    # source as copy_hl_lb_None (already retired). Defense-in-depth so any code path
+    # that bypasses is_blocked_strategy(name) but passes is_blocked_pick(pick) gets
+    # caught. Hard-retire to match the established copy-trader lineage kill pattern.
+    ("copy_trader_intel", "hs_lb_None"),
+    ("alpha_engine", "hs_lb_None"),
     # 2026-04-29: rapid_fire x macd_rsi_confluence — surgical kill per
     # round 2 4-AI panel unanimous P0 (5/5 concurrence). This single
     # composite is the single largest contributor to BANNED-tier closures:
@@ -172,9 +262,15 @@ _RETIRED_SYSTEM_STRATEGY_PAIRS = frozenset({
     # signal itself is broken. Stage-5 hard block per protocol.
     # Investigation: reports/strategy_kill_goldmine_stocks_2026_04_29.md
     # Rollback: set env GOLDMINE_STOCKS_KILL_DISABLED=1 to bypass.
-    ("goldmine_stocks", "goldmine_5x_consensus"),
-    ("goldmine_stocks", "goldmine_6x_consensus"),
-    ("goldmine_stocks", "goldmine_7x_consensus"),
+    # 2026-05-06: source-level kill — dna_rapid_fire_mutations is toxic
+    # regardless of which strategy variant it emits. Catches cases where
+    # strategy name is something not individually retired.
+    ("dna_rapid_fire_mutations", "macd_crossover"),
+    ("dna_rapid_fire_mutations", "rsi_bounce"),
+    ("dna_rapid_fire_mutations", "stochrsi_macd_combo"),
+    ("dna_rapid_fire_mutations", "volume_spike_breakout"),
+    ("dna_rapid_fire_mutations", "macd_rsi_confluence"),
+    ("dna_rapid_fire_mutations", "default"),
 })
 
 # 2026-04-19: 6 strategies landed on main from 2 different Copilot PRs
@@ -285,21 +381,52 @@ _BLOCKED_STRATEGIES = _RETIRED_STRATEGIES | _PAPER_ONLY_STRATEGIES
 
 
 def is_blocked_strategy(name) -> bool:
-    """Return True if the strategy name is retired or paper-only (not allowed live)."""
+    """Return True if strategy name is retired or paper-only (not allowed live).
+
+    Supports exact match AND glob patterns (e.g. 'commodity_momentum_*' matches
+    'commodity_momentum_term', 'cta_commodity_*' matches 'cta_commodity_momentum_term').
+    """
     if not name:
         return False
-    return str(name).strip() in _BLOCKED_STRATEGIES
+    s = str(name).strip()
+    # Exact match first (fast path for most calls)
+    if s in _BLOCKED_STRATEGIES:
+        return True
+    # Glob/pattern match: check entries containing * against the strategy name
+    for entry in _BLOCKED_STRATEGIES:
+        if '*' in entry and fnmatch.fnmatch(s, entry):
+            return True
+    return False
 
 
 def block_reason(name) -> str:
-    """Return why a strategy is blocked: 'retired', 'paper-only', or ''."""
+    """Return why a strategy is blocked: 'retired', 'paper-only', or ''.
+
+    Supports exact match AND glob patterns (mirrors is_blocked_strategy()).
+    """
     if not name:
         return ""
     s = str(name).strip()
-    if s in _RETIRED_STRATEGIES:
-        return "retired"
+    # Exact match first — check BOTH sets regardless of order
+    # QA FIX: Priority for exact-match strategy names.
+    # Per the "safe procedure" notes in _PAPER_ONLY, strategies that need ML retrain
+    # (not hard retirement) should return "paper-only" so they can be re-opened after
+    # retraining. The _PAPER_ONLY block means "halt live emission pending validation"
+    # vs _RETIRED which means "never emit again without full re-investigation".
+    # Currently no exact-match strategy exists in BOTH sets (the glob patterns are separate).
+    # If a strategy is added to both sets, it will return "paper-only" first.
     if s in _PAPER_ONLY_STRATEGIES:
         return "paper-only"
+    if s in _RETIRED_STRATEGIES:
+        return "retired"
+    # Glob/pattern match
+    for entry in _BLOCKED_STRATEGIES:
+        if '*' in entry and fnmatch.fnmatch(s, entry):
+            # Determine which set the pattern came from
+            if entry in _RETIRED_STRATEGIES:
+                return "retired"
+            if entry in _PAPER_ONLY_STRATEGIES:
+                return "paper-only"
     return ""
 
 
@@ -391,3 +518,42 @@ def pick_block_reason(pick) -> str:
     if _pair_is_blocked(sys_name, strat):
         return "retired-composite"
     return ""
+
+
+# ---------------------------------------------------------------------------
+# FX Kill Switch Integration (P0: DAILY_IDEAS.MD IDEA-003)
+# ---------------------------------------------------------------------------
+# Provides a bridge from strategy_blocklist to fx_kill_switch for automatic
+# toxic FOREX strategy detection.
+
+def is_fx_killed_strategy(strategy_name: str) -> bool:
+    """
+    Check if a strategy has been auto-killed by FX Kill Switch rules.
+    
+    Args:
+        strategy_name: Name of the strategy to check
+    
+    Returns:
+        True if strategy should be blocked per FX kill rules
+    """
+    try:
+        from alpha_engine.fx_kill_switch import check_strategy_for_kill
+        should_kill, _ = check_strategy_for_kill(strategy_name)
+        return should_kill
+    except ImportError:
+        return False
+
+
+def refresh_fx_kills() -> list:
+    """
+    Refresh the FX kill list by scanning all strategies.
+    
+    Returns:
+        List of newly killed strategy names
+    """
+    try:
+        from alpha_engine.fx_kill_switch import get_killed_strategies, log_kill_to_audit
+        killed = get_killed_strategies()
+        return list(killed)
+    except ImportError:
+        return []

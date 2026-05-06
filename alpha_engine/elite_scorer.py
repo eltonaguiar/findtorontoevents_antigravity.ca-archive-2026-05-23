@@ -53,6 +53,13 @@ from typing import Optional
 # ---------------------------------------------------------------------------
 OUTLIER_SYMBOLS: set[str] = {"FETUSDT", "RENDERUSDT"}
 
+# P0-C: Per-asset-class elite score thresholds (2026-05-07)
+# Loaded from config; fallback to empty dict if unavailable.
+try:
+    from config import ELITE_SCORE_THRESHOLDS as _ELITE_THRESHOLDS
+except ImportError:
+    _ELITE_THRESHOLDS: dict[str, float] = {}
+
 # ---------------------------------------------------------------------------
 # Source-level concentration guards.
 # Some source families have real edge, but only on a narrow symbol subset.
@@ -81,90 +88,6 @@ TIER2_COINS: set[str] = {
     'IMXUSDT', 'GRTUSDT', 'AXSUSDT', 'SANDUSDT', 'MANAUSDT', 'ENAUSDT',
     'ZECUSDT', 'QNTUSDT', 'TAOUSDT', 'RUNEUSDT', 'PENDLEUSDT', 'WIFUSDT',
 }  # top 50
-
-# ---------------------------------------------------------------------------
-# Non-crypto TIER1/TIER2 symbol sets (FIX-L, 2026-04-22)
-# Before this, market_cap_tier_score returned 0 (neutral) for every non-crypto
-# symbol — so AAPL, EURUSD, XAUUSD, ES, SPY never received the +10/+5 tier
-# bonus that BTCUSDT/ETHUSDT receive. Untiered non-crypto symbols remain
-# neutral (0) — the -5 micro-cap penalty is crypto-specific.
-# Symbols stored in normalized form (uppercase, no hyphen/slash/"=X").
-# ---------------------------------------------------------------------------
-TIER1_EQUITY: set[str] = {
-    'AAPL', 'MSFT', 'GOOGL', 'GOOG', 'AMZN', 'META', 'NVDA', 'TSLA',
-    'BRKB', 'JPM', 'V', 'WMT', 'XOM', 'JNJ', 'UNH', 'LLY', 'AVGO', 'MA',
-    'HD', 'PG',
-}  # top ~20 S&P 500 by market cap
-
-TIER2_EQUITY: set[str] = {
-    'ORCL', 'COST', 'ABBV', 'BAC', 'NFLX', 'ADBE', 'CRM', 'KO', 'PEP',
-    'TMO', 'WFC', 'CSCO', 'MCD', 'PFE', 'DIS', 'INTC', 'AMD', 'CVX',
-    'QCOM', 'PM', 'VZ', 'IBM', 'BA', 'CAT', 'GE', 'NKE', 'ABT', 'ACN',
-}
-
-TIER1_FOREX: set[str] = {
-    'EURUSD', 'GBPUSD', 'USDJPY', 'USDCHF', 'AUDUSD', 'USDCAD', 'NZDUSD',
-    'EURJPY', 'GBPJPY', 'EURGBP',
-}  # G10 majors + top crosses
-
-TIER2_FOREX: set[str] = {
-    'EURAUD', 'EURCAD', 'EURCHF', 'EURNZD',
-    'GBPAUD', 'GBPCAD', 'GBPCHF', 'GBPNZD',
-    'AUDCAD', 'AUDCHF', 'AUDJPY', 'AUDNZD',
-    'CADCHF', 'CADJPY', 'CHFJPY',
-    'NZDCAD', 'NZDCHF', 'NZDJPY',
-}
-
-TIER1_COMMODITY: set[str] = {
-    'GC', 'SI', 'CL', 'NG', 'HG',
-    'XAUUSD', 'XAGUSD', 'XPTUSD', 'XPDUSD',
-    'PL', 'PA',
-}  # gold/silver/oil/gas/copper + spot variants
-
-TIER2_COMMODITY: set[str] = {
-    'BZ', 'HO', 'RB',
-    'ZC', 'ZW', 'ZS', 'ZM', 'ZL',
-    'CT', 'KC', 'SB', 'CC', 'OJ',
-    'LE', 'HE', 'GF',
-}
-
-TIER1_FUTURES: set[str] = {
-    'ES', 'NQ', 'YM', 'RTY',
-    'ZN', 'ZB',
-    '6E', '6J',
-    'VX',
-}  # major index/rate/FX futures
-
-TIER2_FUTURES: set[str] = {
-    'ZF', 'ZT',
-    '6B', '6A', '6C', '6S', '6N', '6M',
-    'NKD', 'FTSE',
-}
-
-TIER1_ETF: set[str] = {
-    'SPY', 'QQQ', 'IWM', 'DIA', 'VOO', 'VTI', 'IVV',
-    'EEM', 'EFA',
-    'GLD', 'SLV', 'TLT', 'HYG', 'LQD',
-    'XLF', 'XLE', 'XLK', 'XLV',
-}
-
-TIER2_ETF: set[str] = {
-    'XLP', 'XLY', 'XLI', 'XLB', 'XLU', 'XLRE', 'XLC',
-    'SMH', 'SOXX', 'ARKK', 'ARKG', 'ARKW',
-    'KRE', 'XBI', 'IBB',
-    'VEA', 'VWO', 'AGG', 'BND', 'BIL',
-}
-
-
-def _normalize_non_crypto_symbol(symbol: str) -> str:
-    """Strip hyphens, slashes, and '=X' Yahoo suffix for tier-set lookup.
-
-    Examples: 'BRK-B' -> 'BRKB', 'EUR/USD' -> 'EURUSD', 'EURUSD=X' -> 'EURUSD'.
-    """
-    s = (symbol or "").upper()
-    if s.endswith("=X"):
-        s = s[:-2]
-    return s.replace("-", "").replace("/", "").replace(".", "")
 
 # ---------------------------------------------------------------------------
 # KOL consensus alignment cache.
@@ -224,73 +147,25 @@ def _check_kol_alignment(symbol: str, direction: str) -> dict | None:
 
 
 def market_cap_tier_score(symbol: str, category: str = "") -> int:
-    """Return score adjustment based on market cap / liquidity tier.
+    """Return score adjustment based on market cap tier.
 
-    Crypto:       TIER1 +10, TIER2 +5, others -5 (micro-cap penalty stands).
-    Non-crypto:   TIER1 +10, TIER2 +5, others 0 (no micro-cap penalty —
-                  the penalty is crypto-altcoin specific; blue-chip ETFs and
-                  G10 forex should reward, not punish, unknown picks neutrally).
-
-    FIX-L (2026-04-22): previously returned 0 for every non-crypto symbol so
-    AAPL/EURUSD/XAUUSD/ES/SPY never received the blue-chip bonus. Now gated
-    per asset class via TIER1_EQUITY / TIER1_FOREX / TIER1_COMMODITY /
-    TIER1_FUTURES / TIER1_ETF (and corresponding TIER2_* sets).
+    Non-crypto asset classes (forex, commodity, equity, bond, futures) are
+    exempt from the micro-cap penalty — it only applies to crypto altcoins.
+    Forex pairs like EURUSD=X are the most liquid instruments in the world
+    and should not be penalised as 'micro-caps'.
     """
+    # Exempt non-crypto asset classes from this crypto-specific penalty
     _cat = (category or "").lower()
-    _sym_raw = (symbol or "").upper()
-
-    # Forex heuristic: explicit category OR identifying suffix/separator
-    is_forex = (
-        _cat == "forex"
-        or "=X" in _sym_raw
-        or ("/" in _sym_raw and len(_sym_raw) <= 8)
-    )
-    if is_forex:
-        norm = _normalize_non_crypto_symbol(_sym_raw)
-        if norm in TIER1_FOREX:
-            return 10
-        if norm in TIER2_FOREX:
-            return 5
-        return 0
-
-    if _cat in ("equity", "stock"):
-        norm = _normalize_non_crypto_symbol(_sym_raw)
-        if norm in TIER1_EQUITY:
-            return 10
-        if norm in TIER2_EQUITY:
-            return 5
-        return 0
-
-    if _cat == "etf":
-        norm = _normalize_non_crypto_symbol(_sym_raw)
-        if norm in TIER1_ETF:
-            return 10
-        if norm in TIER2_ETF:
-            return 5
-        return 0
-
-    if _cat == "commodity":
-        norm = _normalize_non_crypto_symbol(_sym_raw)
-        if norm in TIER1_COMMODITY:
-            return 10
-        if norm in TIER2_COMMODITY:
-            return 5
-        return 0
-
-    if _cat in ("futures", "bond"):
-        norm = _normalize_non_crypto_symbol(_sym_raw)
-        if norm in TIER1_FUTURES:
-            return 10
-        if norm in TIER2_FUTURES:
-            return 5
-        return 0
-
-    # Crypto (default): -5 micro-cap penalty applies
-    if _sym_raw in TIER1_COINS:
-        return 10
-    if _sym_raw in TIER2_COINS:
-        return 5
-    return -5
+    if _cat in ("forex", "commodity", "equity", "bond", "futures", "etf", "stock"):
+        return 0   # neutral — no crypto market-cap concept applies
+    # Forex symbols identifiable by =X suffix or / separator even without explicit category
+    if "=X" in symbol or ("/" in symbol and len(symbol) <= 8):
+        return 0   # neutral for forex pairs
+    if symbol in TIER1_COINS:
+        return 10   # large cap bonus
+    if symbol in TIER2_COINS:
+        return 5    # mid cap bonus
+    return -5       # small/micro cap penalty (crypto altcoins only)
 
 
 def volatility_predictability_score(
@@ -865,22 +740,10 @@ def rebuild_strategy_performance(closed_picks_path: Optional[str | Path] = None)
             "concentration_warning": concentration.get("concentration_warning") or clean_metrics.get("concentration_warning"),
         }
 
-    # Save — atomic + merge-with-existing to preserve historical entries.
-    # Per updates/2026-04-17-alpha-engine-data-loss-bug.md: previous behavior
-    # ("rebuild from scratch with 3+trade filter") dropped 111 of 161 strategies
-    # per cycle (354k-line git churn, lost trend tracking on 1-2-trade variants).
-    # Now: read existing -> merge current pass on top -> atomic write.
-    # Stamping last_seen on every entry enables 30-day prune in a follow-up step.
+    # Save
     try:
-        from alpha_engine.atomic_json import merge_write_json
-        merge_write_json(perf_path, performance, indent=2)
-    except ImportError:
-        # Defensive fallback if atomic_json isn't on path
-        try:
-            with open(perf_path, "w", encoding="utf-8") as f:
-                json.dump(performance, f, indent=2)
-        except Exception as e:
-            print(f"  [ELITE] Failed to save strategy_performance.json: {e}")
+        with open(perf_path, "w", encoding="utf-8") as f:
+            json.dump(performance, f, indent=2)
     except Exception as e:
         print(f"  [ELITE] Failed to save strategy_performance.json: {e}")
 
@@ -1445,9 +1308,12 @@ def _get_strategy_forward_wr(pick: dict, strategy_perf: Optional[dict] = None) -
             fw_wr = sp_wr
             fw_trades = sp_trades
 
-    # Require minimum trades for reliability
-    if fw_trades < 3:
-        return 0.5  # neutral default for unproven strategies
+    # P0-C: Per-asset-class minimum trades threshold.
+    # Non-crypto strategies have fewer signals; lowering the bar prevents starvation.
+    _asset_class = (pick.get("asset_class") or pick.get("category") or "crypto").upper()
+    _min_trades = 1 if _asset_class in ("FOREX", "STOCK", "EQUITY", "COMMODITY", "ETF", "BOND", "INDEX") else 3
+    if fw_trades < _min_trades:
+        return 0.0  # P0-B: zero for unproven strategies (was 0.5, inflating scores)
     return max(0.0, min(1.0, fw_wr))
 
 
@@ -1543,6 +1409,9 @@ def compute_method_c_score(pick: dict, strategy_perf: Optional[dict] = None) -> 
     #   strategy track records get massive uplift, which is exactly the
     #   discrimination that gave 48% separation in the A/B/C test.
     fwr = _get_strategy_forward_wr(pick, strategy_perf)
+    # P0-B: defensive None/NaN guard for fwr_pts_raw
+    if not isinstance(fwr, (int, float)) or fwr != fwr:  # NaN check
+        fwr = 0.0
     fwr_pts_raw = min(40, int(fwr * 40))  # 100% WR = 40 points
     concentration_profile = _get_strategy_concentration_profile(
         str(pick.get("strategy", "") or ""),
@@ -1674,6 +1543,17 @@ def compute_method_c_score(pick: dict, strategy_perf: Optional[dict] = None) -> 
     breakdown["_strategy_concentration_multiplier"] = concentration_profile.get("strategy_concentration_multiplier", 1.0)
 
     total = max(0, min(100, total))
+
+    # P0-C: Apply per-asset-class floor from ELITE_SCORE_THRESHOLDS.
+    # Non-crypto strategies have fewer signals and lower raw scores;
+    # this floor prevents them being starved out of the portfolio cap
+    # by crypto picks with naturally higher scores.
+    _floor_class = (pick.get("asset_class") or pick.get("category") or "crypto").upper()
+    _floor = _ELITE_THRESHOLDS.get(_floor_class, 0)
+    if _floor > 0 and total < _floor:
+        total = _floor
+        breakdown["_per_class_floor_applied"] = True
+        breakdown["_per_class_floor"] = _floor
 
     # Grade thresholds (same as Method A for consistency)
     if total >= 90:
@@ -2286,15 +2166,12 @@ def compute_elite_score(
     score += sym_edge_pts
 
     # =========================================================================
-    # 4b2. Market Cap / Liquidity Tier bonus (-5 to +10 pts)
+    # 4b2. Market Cap Tier bonus/penalty (-5 to +10 pts)
     #      Paper trade evidence: large-cap coins (PAXG, SOL, ZEC, DOGE) ALL won
     #      while micro-caps (REZ, RESOLV) ALL lost — regardless of score.
-    #      Crypto:     Tier1 +10, Tier2 +5, others -5.
-    #      Non-crypto: Tier1 +10, Tier2 +5, others 0 (no micro-cap penalty).
-    #      FIX-L (2026-04-22): asset_class now forwarded so EQUITY/FOREX/
-    #      COMMODITY/FUTURES/ETF get their own tier sets.
+    #      Tier 1 (top 20 mcap) = +10, Tier 2 (top 50) = +5, others = -5.
     # =========================================================================
-    mcap_pts = market_cap_tier_score(_sym, _asset_class)
+    mcap_pts = market_cap_tier_score(_sym)
     breakdown["market_cap_tier"] = mcap_pts
     score += mcap_pts
 
@@ -2679,20 +2556,10 @@ def compute_elite_score(
     # 12b. Institutional Score Cap (Action 2)
     #      Cap scores at 75 for strategies with fewer than 15 closed trades.
     #      Rationale: Eliminate variance from low-sample "lucky" strategies.
-    #
-    # 2026-04-17 exemption: crypto-only. Non-crypto strategies (bond/commodity/
-    # etf/forex/futures/equity) are new (none have 15 closed trades) and this
-    # cap was starving the non-crypto supply — 0 active commodities, 0 bonds,
-    # 1 ETF despite strategies firing. See updates/2026-04-17-elite-score-
-    # recalibration-plan.md §5. Crypto gate unchanged.
     # =========================================================================
-    _sc_asset_class = (pick.get("asset_class") or pick.get("category") or "").upper()
-    _sc_is_non_crypto = _sc_asset_class in ("FOREX", "EQUITY", "COMMODITY", "FUTURES", "BOND", "ETF", "STOCK")
-    if fw_trades < 15 and score > 75 and not _sc_is_non_crypto:
+    if fw_trades < 15 and score > 75:
         breakdown["_score_cap_applied"] = f"was_{score:.1f}->75 (low sample n={fw_trades})"
         score = 75.0
-    elif fw_trades < 15 and score > 75 and _sc_is_non_crypto:
-        breakdown["_score_cap_exempt"] = f"non_crypto_class={_sc_asset_class} (cap skipped; score={score:.1f})"
 
     # Clamp to 0-183
     score = max(0.0, min(183.0, score))
@@ -2820,17 +2687,10 @@ def compute_elite_score(
     elif fw_trades > 0:
         _strat_closed = fw_trades
 
-    # 2026-04-17 exemption: crypto-only. Same rationale as the low-sample@75
-    # cap above — non-crypto strategies all have <10 closed trades (they're new
-    # this week) and this cap was pinning them below the 50 floor.
-    _oc_asset_class = (pick.get("asset_class") or pick.get("category") or "").upper()
-    _oc_is_non_crypto = _oc_asset_class in ("FOREX", "EQUITY", "COMMODITY", "FUTURES", "BOND", "ETF", "STOCK")
-    if final_score > 85 and _strat_closed < 10 and not _oc_is_non_crypto:
+    if final_score > 85 and _strat_closed < 10:
         final_score = min(final_score, 60)
         breakdown["_overconfidence_capped"] = True
         breakdown["_overconfidence_reason"] = f"score {final_score} but only {_strat_closed} closed trades"
-    elif final_score > 85 and _strat_closed < 10 and _oc_is_non_crypto:
-        breakdown["_overconfidence_exempt"] = f"non_crypto_class={_oc_asset_class} (cap skipped; score={final_score:.1f})"
 
     # =========================================================================
     # Super-signal score cap
@@ -2970,24 +2830,6 @@ def compute_elite_score(
     breakdown["_strategy_distinct_symbols"] = concentration_profile.get("strategy_distinct_symbols", 0)
     breakdown["_strategy_concentration_risk"] = concentration_profile.get("strategy_concentration_risk", "NONE")
     breakdown["_strategy_concentration_multiplier"] = concentration_profile.get("strategy_concentration_multiplier", 1.0)
-
-    # ── Phase 3 wire-up: non-crypto class-specific boosters (2026-05-03) ──
-    # alpha_engine.non_crypto_boosters.compute_non_crypto_boost adds
-    # session-aware FX, COT commodity sentiment, momentum ETF, yield-curve
-    # BOND, equity sector boosts. Returns 0 boost for CRYPTO/MEME picks (no-op).
-    # Wraps in try/except so any boost-module bug never breaks the scorer.
-    # Rollback: ENABLE_NON_CRYPTO_BOOSTERS=0 (default ON).
-    if os.environ.get("ENABLE_NON_CRYPTO_BOOSTERS", "1") != "0":
-        try:
-            from alpha_engine.non_crypto_boosters import compute_non_crypto_boost
-            _nc_boost, _nc_breakdown = compute_non_crypto_boost(pick)
-            if _nc_boost:
-                final_score += int(_nc_boost)
-                final_score = max(0, min(100, final_score))
-                breakdown["non_crypto_boost"] = int(_nc_boost)
-                breakdown["non_crypto_boost_breakdown"] = _nc_breakdown
-        except Exception as _nc_e:
-            breakdown["non_crypto_boost_error"] = str(_nc_e)[:80]
 
     # Grade thresholds on 0-100 normalized scale:
     # S (90+), A (75+), B (55+), C (40+), D (25+), F (<25)

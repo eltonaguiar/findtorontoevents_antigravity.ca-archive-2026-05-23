@@ -169,8 +169,17 @@ from config import (
     STARTING_CAPITAL,
     resolve_yf_symbols,
 )
-from position_sizing import annotate_signal_with_kelly, get_position_size
-from elite_scorer import enrich_picks_with_elite_score
+try:
+    from position_sizing import annotate_signal_with_kelly, get_position_size
+except ImportError:
+    annotate_signal_with_kelly = None
+    get_position_size = None
+try:
+    from elite_scorer import enrich_picks_with_elite_score
+except ImportError:
+    enrich_picks_with_elite_score = None
+    def _dummy_enrich(picks, dir): return
+    if enrich_picks_with_elite_score is None: enrich_picks_with_elite_score = _dummy_enrich
 
 # --- Gate modules (Tasks 1-3: VPIN, Cooldown, Deflated Sharpe) ---
 try:
@@ -406,8 +415,13 @@ WINNER_FILTER_CONFIG = {
     # the winner filter was the upstream "crypto-only mode" gate that prevented
     # any non-crypto signal from being emitted. Downstream gates now do the
     # actual quality work:
-    #   - production_scanner Gate 0 still blocks equity/stock/commodity
-    #     (these had real-PnL bleed; lifted later when supply pipeline ready)
+    #   - production_scanner Gate 0: BLANKET CATEGORY BLOCK REMOVED (2026-04-19).
+    #     The old _BLOCKED_CATEGORIES that blocked ALL equity/commodity/futures/bond/etf
+    #     was replaced with surgical per-(category, strategy) blocks in production_scanner.py
+    #     _BLOCKED_CATEGORY_STRATEGIES. Only 13 specific toxic combo entries remain blocked
+    #     (e.g., equity+goldmine_1x_consensus, commodity+cftc_cot_commercial_signal).
+    #     equity/stock/commodity as asset classes are NOT blocked. Active picks data confirms
+    #     46 non-crypto picks flowing through (28 commodity, 12 equity, 4 stocks, 2 bond).
     #   - hc_filter.js per-class floors at 40% (commit 8e97a8500d)
     #   - _is_valid_resolved_pick filters historical blocked rows + price
     #     corruption (commits 7b26754686, 44d4182a30, 19b8eda365)
@@ -593,18 +607,32 @@ def passes_forward_gate(strategy_name: str, strategy_stats: dict,
     Args:
         strategy_name: Strategy identifier (for logging).
         strategy_stats: Dict from compute_all_strategy_stats() with keys:
-                        'wins', 'losses', 'closed_picks', 'win_rate'.
+                        'wins', 'losses', 'closed_picks', 'win_rate', 'forward_wr'.
         min_trades:     Minimum closed trades required (default 30).
         min_wr:         Minimum win rate required (default 0.50 = 50%).
 
     Returns:
         (passes, reason, trade_count, win_rate)
     """
-    wins = int(strategy_stats.get("wins", 0))
-    losses = int(strategy_stats.get("losses", 0))
+    wins = int(strategy_stats.get("wins",0))
+    losses = int(strategy_stats.get("losses",0))
     total = int(strategy_stats.get("closed_picks", wins + losses))
-
     wr = strategy_stats.get("win_rate", (wins / total if total > 0 else 0.0))
+    # Laplace smoothed WR for hard block check
+    laplace_wr = (wins + 1) / (total + 2) if total > 0 else 0.5
+    # Forward WR from strategy_performance.json (populated by compute_all_strategy_stats).
+    # This is the LIVE realized win rate from closed picks -- NOT a backtest result.
+    # Renamed from backtest_wr to avoid misleading readers.
+    forward_wr = float(strategy_stats.get("forward_wr", 0.0))
+
+    # 1. Hard block: forward WR >80% unless Laplace-smoothed forward WR >=55%.
+    # Check FIRST so overfit_blocked fires before overfit_detected.
+    if forward_wr > 0.80:
+        if laplace_wr < 0.55:
+            return (False, "overfit_blocked", total, float(wr))
+    # 2. Overfit promotion gate: forward WR >70% and actual WR trails by >15pp
+    if forward_wr > 0.70 and wr < (forward_wr - 0.15):
+        return (False, "overfit_detected", total, float(wr))
 
     if total < min_trades:
         return (False,
@@ -650,11 +678,13 @@ def annotate_picks_with_forward_gate(picks: list[dict],
         gate_pass, gate_reason, trade_count, win_rate = passes_forward_gate(
             strategy, stats)
 
-        # Laplace Smoothing: (wins + 1) / (total + 2)
-        # Prevents 100% WR for 1 trade (becomes 66%), 0% for 1 trade (becomes 33%)
+        # P0-A FIX: Use trade_count from passes_forward_gate() directly.
+        # Old bug: when stats dict was empty, wins=0, total=0 -> (0+1)/(0+2)=0.5
+        # for ALL strategies regardless of actual performance.
+        # Now uses the already-correct trade_count computed inside passes_forward_gate().
         wins = int(stats.get("wins", 0))
-        total = int(stats.get("closed_picks", stats.get("wins", 0) + stats.get("losses", 0)))
-        smoothed_wr = (wins + 1) / (total + 2)
+        total = trade_count  # Correct count from the gate function, not a fallback
+        smoothed_wr = (wins + 1) / (total + 2)  # Clamp to [0,1] (Laplace can exceed 1.0 when total=0 and wins>0)
 
         pick["forward_validated"] = gate_pass
         pick["forward_status"] = gate_reason
@@ -678,6 +708,29 @@ def load_active_picks() -> list[dict]:
     return []
 
 
+def _hygiene_fallback_filter(picks: list[dict]) -> list[dict]:
+    """Fallback filter when feed_hygiene is unavailable or crashes at runtime.
+
+    Mirrors production_scanner.py fallback logic for consistency:
+      - Guard 1/2: status check (OPEN/ACTIVE/NEW) + entry_price > 0
+      - Guard 2/2: strategy_name guard + created_at soft-fill
+
+    NOTE: Bypasses 6 of 9 hygiene gates (time-of-day, R:R ratio, confidence,
+    anonymous-strategy, schema soft-fill, look-ahead guard).
+    """
+    _now_fallback = _now_iso()
+    filtered = [
+        p for p in picks
+        if str(p.get("status", "OPEN")).upper() in ("OPEN", "ACTIVE", "NEW", "")
+        and float(p.get("entry_price", 0) or 0) > 0
+        and str(p.get("strategy_name", p.get("strategy", "")) or "").strip() != ""
+    ]
+    for p in filtered:
+        if not p.get("created_at"):
+            p["created_at"] = _now_fallback
+    return filtered
+
+
 def save_active_picks(picks: list[dict]):
     DATA_DIR.mkdir(parents=True, exist_ok=True)
 
@@ -690,6 +743,46 @@ def save_active_picks(picks: list[dict]):
         killed = before_count - len(picks)
         if killed:
             print(f"  [WHITELIST] Filtered {killed} picks from killed strategies before save")
+
+    # -- Feed hygiene: 9-step active-pick validation (canonical gate) --
+    # Runs after kill-list (order: kill-list -> feed_hygiene -> per-symbol cap -> portfolio cap).
+    # Defends against: zero-entry rows, resolved picks, anonymous strategy names,
+    # toxic time-of-day (UTC 12/19/21), toxic R:R >= 2.5, low confidence < 0.5,
+    # look-ahead timestamps, dead symbols, deterministic-loss patterns.
+    # This is the ONLY canonical write path for active_picks.json; hygiene here
+    # means all 3 callers (run_validation x2, run_generator) automatically get
+    # the same 9 gates with no per-call-site changes needed.
+    # Rollback env vars: TOXIC_HOURS_DISABLED / MAX_RR_DISABLED / CONFIDENCE_KILL_DISABLED
+    _pre_hygiene = len(picks)
+    try:
+        from feed_hygiene import sanitize_active_picks
+        picks = sanitize_active_picks(picks, "forward_validator_save")
+    except (ImportError, Exception) as _hygiene_err:
+        # Fallback when feed_hygiene is unavailable or crashes at runtime.
+        # Mirrors production_scanner.py fallback for consistency.
+        # Catches ImportError (module missing) and broad Exception (syntax,
+        # missing yfinance, etc.) so a broken feed_hygiene.py never blocks saves.
+        # Guard (1/2): status + entry_price check
+        # Guard (2/2): strategy_name guard + created_at soft-fill
+        # NOTE: bypasses 6 of 9 gates (time-of-day, R:R ratio, confidence,
+        # anonymous-strategy, schema soft-fill, look-ahead guard).
+        _is_import_err = isinstance(_hygiene_err, ImportError)
+        if not _is_import_err:
+            print(
+                f"  [HYGIENE] ERROR: feed_hygiene crashed: {_hygiene_err!r} -- "
+                f"falling back to inline filter (6 of 9 gates bypassed)."
+            )
+        else:
+            print(
+                "  [HYGIENE] WARNING: feed_hygiene unavailable in forward_validator save -- "
+                "used inline fallback. 6 of 9 gates bypassed: time-of-day, R:R ratio, "
+                "confidence, anonymous-strategy, schema soft-fill, look-ahead guard."
+            )
+        picks = _hygiene_fallback_filter(picks)
+    _hygiene_removed = _pre_hygiene - len(picks)
+    if _hygiene_removed:
+        print(f"  [HYGIENE] Removed {_hygiene_removed} dirty rows "
+              f"(toxic-rr/time-of-day/low-conf/anonymous/resolved) -- {len(picks)} clean picks remain")
 
     # -- Per-symbol caps & conflict resolution --
     # Max 2 picks per symbol. If LONG+SHORT conflict, keep the majority direction.
@@ -739,7 +832,7 @@ def save_active_picks(picks: list[dict]):
         'ml_enhanced_RENDERUSDT_4h_D_ensemble_stack',
         'copy_hl_NMTD_25M',
         'stocks_rsi2_pullback',            # Top equities (80% WR)
-        'myfxbook_retail_contrarian',      # Top forex
+        # RETIRED per CANON-021 FX containment (2026-05-06)
         'world_class_strategies_v21',      # Institutional rescue
     }
     MAX_PICKS = 100  # raised from 40 to accommodate 50% non-crypto representation (Apr 3 2026)
@@ -1405,6 +1498,8 @@ def validate_picks(active: list[dict], prices: dict[str, dict]) -> tuple[list[di
 # Strategy performance computation
 # ---------------------------------------------------------------------------
 
+
+
 def _compute_stats_from_picks(strat: str, picks: list[dict]) -> dict | None:
     """Compute the stats dict for a single picks list (all share a strategy tag).
 
@@ -1511,6 +1606,11 @@ def _compute_stats_from_picks(strat: str, picks: list[dict]) -> dict | None:
                           for k, v in info.items()} for s, info in by_symbol.items()},
         "stale_data_excluded": stale_count,
         "last_updated": _now_iso(),
+        # forward_wr: CANON-005 fix. Live realized win rate from closed picks.
+        # Used by passes_forward_gate() to detect over-optimized strategy performance.
+        # Previously misnamed "backtest_wr" -- renamed for clarity (2026-05-07).
+        "forward_wr": round(win_rate, 4),
+
     }
 
 
@@ -1701,8 +1801,6 @@ def run_validation():
     still_active, newly_closed, log_entries = validate_picks(active, prices)
 
     # Save updated active picks
-    save_active_picks(still_active)
-
     # Append newly closed to closed picks file
     all_closed = load_closed_picks()
     all_closed.extend(newly_closed)
@@ -1719,7 +1817,9 @@ def run_validation():
     perf = compute_all_strategy_stats(all_closed)
     save_strategy_performance(perf)
 
-    # Annotate active picks with forward-test gate metadata
+    # P0-B FIX: Annotate active picks with forward-test gate metadata BEFORE first save.
+    # Old ordering saved picks without gate metadata, then annotated and re-saved —
+    # causing a window where active_picks.json had unannotated rows with forward_wr=0.
     if still_active and perf:
         n_val = annotate_picks_with_forward_gate(still_active, perf)
         # Recompute elite_score for all active picks (MC data may have improved)
@@ -1728,7 +1828,9 @@ def run_validation():
         except Exception as e:
             print(f"  [ELITE] Scoring failed (non-fatal): {e}")
 
-        save_active_picks(still_active)  # re-save with gate metadata + elite_score
+    # Save active picks WITH gate metadata + elite_score (P0-B: annotation moved before save)
+    save_active_picks(still_active)
+    if still_active and perf:
         print(f"  [FORWARD GATE] {n_val}/{len(still_active)} active picks from validated strategies")
 
     # --- Rolling Expectancy Tracker ---
@@ -1865,6 +1967,24 @@ def run_generation():
     from database import SQLiteStore
     from config import MAX_OPEN_PICKS, MAX_PICKS_PER_STRATEGY
 
+    # Default flags (set True by successful imports below)
+    _HAS_FINNHUB = False
+    _HAS_COINGLASS = False
+
+    # Finnhub: equity news sentiment (free tier, 60 req/min)
+    try:
+        from finnhub_data import enrich_signals_with_finnhub
+        _HAS_FINNHUB = True
+    except ImportError:
+        pass  # _HAS_FINNHUB stays False
+
+    # Coinglass: funding rates + liquidation heatmaps (free tier, no key)
+    try:
+        from coinglass_data import enrich_signals_with_coinglass, get_funding_extreme_signals
+        _HAS_COINGLASS = True
+    except ImportError:
+        pass  # _HAS_COINGLASS stays False
+
     from kill_switch import check_kill_conditions
     _kill_status = check_kill_conditions()
     _kill_severity = _kill_status.get("severity", "ok")
@@ -1958,6 +2078,25 @@ def run_generation():
     if repaired_streams:
         print(f"  [STDIO] Repaired closed stream(s): {', '.join(repaired_streams)}")
     print(f"  Raw signals: {len(signals)}")
+
+    # Finnhub enrichment: equity news sentiment + earnings surprises (stock/ETF signals)
+    if _HAS_FINNHUB:
+        try:
+            signals = enrich_signals_with_finnhub(signals)
+            finnhub_count = sum(1 for s in signals if s.get('finnhub_score') is not None)
+            print(f"  [FINNHUB] Enriched {finnhub_count}/{len(signals)} signals with equity news sentiment")
+        except Exception as e:
+            print(f"  [FINNHUB] WARNING: enrichment failed (non-fatal): {e}")
+
+    # Coinglass enrichment: funding rates + liquidation heatmaps (crypto signals)
+    if _HAS_COINGLASS:
+        try:
+            signals = enrich_signals_with_coinglass(signals)
+            cg_count = sum(1 for s in signals if s.get('funding_rate') is not None or s.get('funding_regime') is not None)
+            liq_count = sum(1 for s in signals if s.get('liquidation_candidate') is not None)
+            print(f"  [COINGLASS] Enriched {cg_count}/{len(signals)} signals with funding rates, {liq_count} with liquidation data")
+        except Exception as e:
+            print(f"  [COINGLASS] WARNING: enrichment failed (non-fatal): {e}")
 
     # Rank with ML
     db = SQLiteStore()

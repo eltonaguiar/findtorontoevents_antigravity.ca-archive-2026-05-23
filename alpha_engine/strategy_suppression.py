@@ -6,38 +6,37 @@ from pathlib import Path
 from typing import Any
 
 
-_DATA_DIR = Path(__file__).resolve().parent / "data"
-_INSTITUTIONAL_KILL_LIST = Path(__file__).resolve().parent / "strategy_kill_list.json"
-_PRIMARY_WHITELIST = _DATA_DIR / "core_whitelist.json"
-_FALLBACK_WHITELIST = Path(__file__).resolve().parent.parent / "trading" / "data" / "core_whitelist.json"
-_WHITELIST_GROUPS = ("protected_strategies", "core_strategies", "incubator_strategies")
+_DATA_DIR = Path(__file__).resolve().parent / 'data'
+_INSTITUTIONAL_KILL_LIST = Path(__file__).resolve().parent / 'strategy_kill_list.json'
+_PRIMARY_WHITELIST = _DATA_DIR / 'core_whitelist.json'
+_FALLBACK_WHITELIST = Path(__file__).resolve().parent.parent / 'trading' / 'data' / 'core_whitelist.json'
+_WHITELIST_GROUPS = ('protected_strategies', 'core_strategies', 'incubator_strategies')
 
 
 def bare_strategy_name(name: str | None) -> str:
     if not isinstance(name, str):
-        return ""
+        return ''
     lowered = name.strip().lower()
-    if "::" in lowered:
-        return lowered.split("::", 1)[1]
+    if '::' in lowered:
+        return lowered.split('::', 1)[1]
     return lowered
 
 
 @lru_cache(maxsize=8)
 def load_kill_list(path_hint: str | None = None) -> set[str]:
-    """Load institutional and community kill lists.
-    
+    '''Load institutional and community kill lists.
+
     Checks institutional_kill_list.json first for hard suppressions,
     then pulls from core_whitelist.json for historical context.
-    """
+    '''
     kill_entries: set[str] = set()
 
     # 1. Load institutional hard kills (April 2026 Audit)
     if _INSTITUTIONAL_KILL_LIST.exists():
         try:
-            with open(_INSTITUTIONAL_KILL_LIST, "r", encoding="utf-8") as f:
+            with open(_INSTITUTIONAL_KILL_LIST, 'r', encoding='utf-8') as f:
                 hard_kills = json.load(f)
-                # Sync with institutional_kills or auto_kill_strategies key
-                for key in ("institutional_kills", "auto_kill_strategies"):
+                for key in ('institutional_kills', 'auto_kill_strategies'):
                     for entry in hard_kills.get(key, []):
                         if isinstance(entry, str) and entry.strip():
                             kill_entries.add(entry.strip().lower())
@@ -56,7 +55,7 @@ def load_kill_list(path_hint: str | None = None) -> set[str]:
             continue
         seen.add(wl_path)
         try:
-            with open(wl_path, "r", encoding="utf-8") as f:
+            with open(wl_path, 'r', encoding='utf-8') as f:
                 whitelist = json.load(f)
         except Exception:
             continue
@@ -69,9 +68,7 @@ def load_kill_list(path_hint: str | None = None) -> set[str]:
                 if isinstance(item, str) and item.strip()
             )
 
-        # 2. Existing whitelist-based kills (manual/historical)
-        # Note: Do NOT reset kill_entries here!
-        for raw in whitelist.get("kill_list", []):
+        for raw in whitelist.get('kill_list', []):
             if not isinstance(raw, str):
                 continue
             full = raw.strip().lower()
@@ -91,20 +88,20 @@ def suppression_keys_from_row(row: dict[str, Any] | None) -> set[str]:
         return set()
 
     strategy = (
-        row.get("strategy")
-        or row.get("strategy_name")
-        or row.get("algorithm")
-        or ""
+        row.get('strategy')
+        or row.get('strategy_name')
+        or row.get('algorithm')
+        or ''
     )
     bare = bare_strategy_name(strategy)
     if not bare:
         return set()
 
     keys = {bare}
-    for key in ("source_system", "source", "system", "source_subsystem"):
+    for key in ('source_system', 'source', 'system', 'source_subsystem'):
         raw_source = row.get(key)
         if isinstance(raw_source, str) and raw_source.strip():
-            keys.add(f"{raw_source.strip().lower()}::{bare}")
+            keys.add(f'{raw_source.strip().lower()}::{bare}')
     return keys
 
 
@@ -122,7 +119,7 @@ def is_strategy_killed(
     keys = {bare}
     for raw_source in (source_system, source_subsystem):
         if isinstance(raw_source, str) and raw_source.strip():
-            keys.add(f"{raw_source.strip().lower()}::{bare}")
+            keys.add(f'{raw_source.strip().lower()}::{bare}')
     return any(key in kill_list for key in keys)
 
 
