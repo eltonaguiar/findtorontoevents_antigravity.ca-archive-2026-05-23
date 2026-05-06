@@ -11,7 +11,6 @@ Heuristic flags applied to each engine response:
   CREDITS?   : raw contains "credits" / "quota" / "rate limit" / "billing"
   AUTH?      : raw contains "401" / "403" / "unauthorized" / "forbidden"
   TRUNCATED? : raw ends mid-word with no terminating brace/bracket
-  TUI_ONLY   : raw matches freebuff banner (only ASCII art + "Enter a coding task")
 
 Usage:
     python tools/swarm/swarm_inspect.py <run_dir>
@@ -45,11 +44,6 @@ AUTH_RE = re.compile(
     r"authentication (?:failed|required))\b",
     re.I,
 )
-FREEBUFF_BANNER_RE = re.compile(
-    r"Enter a coding task|Free Coding Agent|Freebuff will run commands", re.I
-)
-
-
 def _flags(raw: str, json_obj: dict | None) -> list[str]:
     flags: list[str] = []
     n = len(raw)
@@ -69,8 +63,6 @@ def _flags(raw: str, json_obj: dict | None) -> list[str]:
     tail = raw.rstrip()[-3:] if raw.strip() else ""
     if tail and tail[-1] not in ('}', ']', '"', '.', ')', '`', '\n'):
         flags.append("TRUNCATED?")
-    if FREEBUFF_BANNER_RE.search(raw) and "• Thinking" not in raw:
-        flags.append("TUI_ONLY")
     if json_obj and isinstance(json_obj, dict):
         # Worker-runner stub envelope from un-parseable output.
         if (json_obj.get("verdict") == "COMMENT_ONLY"

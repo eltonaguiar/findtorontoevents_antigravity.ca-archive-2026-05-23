@@ -19,9 +19,8 @@ tools/swarm/schema_review.json        REQUIRED  JSON-Schema for worker output
 tools/swarm/schema_validate.py        REQUIRED  schema gate
 tools/swarm/worker_runner.py          REQUIRED  engine adapter
 
-# TUI / PTY driver (freebuff)
-tools/swarm/_freebuff_test_ladder.py  OPTIONAL  empirical buffer probes
-tools/swarm/pty_driver.py             OPTIONAL  ConPTY/pyte driver (Windows-only today)
+# TUI / PTY driver — REMOVED 2026-05-04 alongside the freebuff engine.
+#   (was: _freebuff_test_ladder.py + pty_driver.py)
 
 # Cleaners + safety
 tools/swarm/output_parsers.py         REQUIRED  copilot tool-call stripper, claude envelope extractor
@@ -100,7 +99,7 @@ CLI engines authenticate via their own login flow (no env vars):
 - `opencode` / `kilo` — OAuth in CLI
 - `copilot` — `gh auth login` then `gh extension install github/gh-copilot`
 - `ollama` — `ollama signin` for cloud-tagged models
-- `freebuff` — OAuth in TUI (limited to short prompts; PTY driver auto-handles long)
+- ~~`freebuff`~~ — removed 2026-05-04 (PTY/TUI engine, low usage)
 
 Verify resolution:
 
@@ -166,10 +165,9 @@ Hardcoded project references that should be reviewed when porting:
    and `reports/HEDGE_FUND_AUDIT_REPORT_*.md`. Project-specific; drop
    or rewrite as a block.
 
-7. [`tools/swarm/pty_driver.py`](pty_driver.py:142): a single line skips
-   the freebuff "Directory" banner if it contains `findtorontoevents`.
-   Trivial — replace with your repo name or drop if you don't use
-   freebuff.
+7. ~~`tools/swarm/pty_driver.py`~~ — removed 2026-05-04 with the freebuff
+   engine. (Was: a single line skipped the freebuff "Directory" banner
+   if it contained `findtorontoevents`.)
 
 Generic / portable as-is:
 
@@ -177,7 +175,7 @@ Generic / portable as-is:
   [`swarm_run.py`](swarm_run.py), [`swarm_followup.py`](swarm_followup.py),
   [`swarm_dispatch.ps1`](swarm_dispatch.ps1),
   [`comment_poster.ps1`](comment_poster.ps1),
-  [`api_consult.py`](api_consult.py), [`pty_driver.py`](pty_driver.py)
+  [`api_consult.py`](api_consult.py)
   (with the one-line edit above), [`safety.py`](safety.py),
   [`session_manager.py`](session_manager.py),
   [`swarm_janitor.py`](swarm_janitor.py),
@@ -228,7 +226,6 @@ Generic / portable as-is:
    ```
    tools/swarm/prompts/pr_review.md       (line 3 + lines 14-18)
    tools/swarm/swarm.config.example.json  (repo_slug)
-   tools/swarm/pty_driver.py:142          (drop or rename "findtorontoevents")
    ```
 
 4. **Decide on the project-specific subagents
@@ -299,10 +296,8 @@ reviewers; the runtime is currently driven by CLI args + YAML.
   (`xargs -P` + `gh pr comment`) but not yet written. The Python
   drivers ([`swarm_run.py`](swarm_run.py),
   [`swarm_followup.py`](swarm_followup.py)) are cross-platform.
-- **PTY driver is Windows-only today.** [`pty_driver.py`](pty_driver.py)
-  uses `pywinpty` (ConPTY). A pty-fork POSIX backend is feasible but
-  not implemented. freebuff is the only engine that needs PTY; skip it
-  on macOS/Linux.
+- **PTY driver removed 2026-05-04.** Was Windows-only (`pywinpty`/ConPTY)
+  and only used by freebuff. Both deleted; no engine currently needs PTY.
 - **Windows-specific CLI resolution** in
   [`worker_runner._resolve_cli`](worker_runner.py)
   (`%APPDATA%/npm/<name>.cmd`). On macOS/Linux the fallback to bare
@@ -311,7 +306,7 @@ reviewers; the runtime is currently driven by CLI args + YAML.
   `Path(__file__).resolve().parents[2]`. If you nest `tools/swarm/`
   deeper, adjust `REPO = ...parents[N]` in `worker_runner.py`,
   `swarm_log.py`, `swarm_stats.py`, `schema_validate.py`,
-  `session_manager.py`, `pty_driver.py`, `swarm_run.py`,
+  `session_manager.py`, `swarm_run.py`,
   `swarm_followup.py`, `swarm_inspect.py`, `safety.py`,
   `config_loader.py`, `swarm_janitor.py`, `api_consult.py`.
 - **Project-specific subagents** described above.

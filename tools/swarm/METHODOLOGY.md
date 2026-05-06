@@ -186,12 +186,13 @@ Cross-engine corroboration is only meaningful if the engines are independent.
 The fleet covers four diversity axes:
 
 - **Vendor** — Anthropic (claude), Google (gemini), xAI (grok), DeepSeek,
-  Cerebras (gpt-oss-120b), Inception (mercury-2), Ollama Cloud, GitHub (copilot),
-  MiniMax via TUI (freebuff). Eight independent providers.
+  Cerebras (gpt-oss-120b), Inception (mercury-2), Ollama Cloud, GitHub (copilot).
+  Multiple independent providers. (MiniMax via TUI/freebuff was retired
+  2026-05-04.)
 - **Architecture** — dense transformer (claude, gpt-oss, copilot), MoE
   (deepseek-chat), diffusion (mercury-2).
 - **Auth** — API keys (deepseek, xai, inception, cerebras), OAuth in CLI config
-  (claude, gemini, copilot), TUI session (freebuff).
+  (claude, gemini, copilot).
 - **Reasoning depth** — deep (claude opus, kimi-k2-thinking), fast (haiku,
   gpt-oss-120b), code-edit specialist (mercury-2).
 
@@ -222,10 +223,8 @@ detectors of methodology-degradation.
 
 ## 7. Known limitations
 
-- **Free-tier engines** (MiniMax M2.7 via freebuff) may produce shorter
-  responses than paid tiers — flagged `SHORT` when <1 KB.
-- **TUI buffer limits** — ~800 B before `pty_driver.py` switches to
-  `--mode fileref` (prompt → temp file, model is asked to Read it).
+- **Free-tier engines** may produce shorter responses than paid tiers —
+  flagged `SHORT` when <1 KB.
 - **Gemini in-prompt JSON contract bypass** — mitigated by `--json-strict`
   framing wrapper in `worker_runner._GEMINI_JSON_PREFIX`.
 - **Copilot tool-call mixing** — mitigated by `output_parsers.parse_copilot()`.

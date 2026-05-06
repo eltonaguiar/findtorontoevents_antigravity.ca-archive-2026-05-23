@@ -516,7 +516,7 @@ with [`worker_runner.py`](worker_runner.py)'s dispatch table and
 | `kimi` | CLI | Moonshot OAuth (`kimi login`; token under `~/.kimi/`); optional `KIMI_API_KEY` / `MOONSHOT_API_KEY` for CI | `kimi --quiet -p <prompt> [--model <m>] [--session <sid>] [--continue]` | Kimi CLI v1.23.0 (Moonshot AI). Custom resolver in [`worker_runner._resolve_kimi_cli`](worker_runner.py) checks `KIMI_CLI` env > `%APPDATA%/Code/User/globalStorage/moonshot-ai.kimi-code/bin/kimi/kimi.exe` (VS Code extension bundle) > `~/.vscode/extensions/moonshot-ai.kimi-code-*/bin/kimi/` > PATH. `--quiet` is an alias for `--print --output-format text --final-message-only`; `--print` implies `--yolo`, no approval prompts. Output is clean prose (no envelope, no parser needed). Session resume: `--session <id>` for explicit sid, `--continue` for last session in working dir. PONG smoke ~3-5s; 6.8 KB brief ~30s producing 10 KB JSON. |
 | `openclaude` | CLI | provider-dependent: `OPENAI_API_KEY` / `ANTHROPIC_API_KEY` / `DEEPSEEK_API_KEY` / `GEMINI_API_KEY` / `GH_TOKEN` (whichever provider `--provider` selects) | `openclaude -p <prompt> --provider <p> --output-format json [--resume <sid>] [--session-id <sid>]` | Third-party Claude Code fork (`@gitlawb/openclaude` v0.7.0; source: github.com/Gitlawb/openclaude) with multi-provider routing (OpenAI / Gemini / DeepSeek / Anthropic / GitHub Models / Bedrock / Vertex / Foundry / Ollama). Swarm `--model` arg is mapped onto openclaude's `--provider`; `OPENCLAUDE_PROVIDER` env sets the default (falls back to `openai`). JSON envelope `.result` / `.session_id` auto-extracted (same shape as native claude). **Trust caveat**: third-party package, audit `package.json` before each upgrade — v0.7.0 verified clean (no postinstall/preinstall hooks, no `scripts/` shipped, all standard Anthropic SDK + OSS deps). Cost estimate is APPROXIMATE — table uses gpt-4o-mini list price; routing to a pricier provider will under-estimate. PONG smoke ~5s; 6.9 KB brief ~36s (gpt-4o-mini default). |
 | `codex` | CLI | OpenAI ChatGPT OAuth (`codex login`); optional `OPENAI_API_KEY` for API-billed fallback; optional `CODEX_HOME` to redirect auth dir | `codex exec --skip-git-repo-check --sandbox read-only --json -c approval_policy="never" [-m <model>] [exec resume <sid>]` (prompt via stdin) | OpenAI Codex CLI v0.128.0+ (`@openai/codex`); shim at `%APPDATA%/npm/codex.cmd`. Worker parses JSONL events: `thread.started.thread_id` -> session id, `item.completed` items where `item.type=="agent_message"` -> response text (joined), `turn.completed.usage.{input,output}_tokens` -> meta. Sandbox hard-coded to `read-only`; approval policy hard-coded to `never` so headless runs never escalate to interactive prompts. Auto-runs filesystem probes by default (high input-token usage; 19K-930K observed for short-vs-brief prompts) — for minimal latency, prompt must explicitly forbid tool use. **KFM**: ChatGPT OAuth has a usage cap that surfaces as a JSONL `error` event + rc=1 — set `OPENAI_API_KEY` to fall back to API billing. See [`SWARM_DESIGN_NOTES.md`](SWARM_DESIGN_NOTES.md). PONG smoke ~30s; 6.9 KB brief ~5min producing 11 KB structured JSON. |
-| `freebuff` | PTY | OAuth | `python pty_driver.py --cli freebuff --mode {single|fileref}` (auto-selected on prompt size) | TUI input clamps at ~512–1024 B; > 800 B auto-switches to `fileref` (write to temp file, ask model to `Read`). Free-tier MiniMax may refuse `Read`; `chunked` is reserved manual fallback. See [`SWARM_DESIGN_NOTES.md`](SWARM_DESIGN_NOTES.md). |
+| ~~`freebuff`~~ | PTY | OAuth | n/a | **REMOVED 2026-05-04** — TUI-only PTY engine, low usage. `pty_driver.py` and `_freebuff_test_ladder.py` deleted with this engine. See [`CHANGELOG.md`](CHANGELOG.md) and [`SWARM_DESIGN_NOTES.md`](SWARM_DESIGN_NOTES.md) (historical). |
 | `deepseek` | API | `DEEPSEEK_API` | `python api_consult.py --provider deepseek -` | OpenAI-compatible `/chat/completions`; default model `deepseek-chat`. |
 | `cerebras` | API | `CEREBRAS_API` | `python api_consult.py --provider cerebras -` | Uses `cerebras-cloud-sdk` Python client; `max_completion_tokens` not `max_tokens`. |
 | `xai` | API | `X_AI_KEY` (or `XAI_API_KEY` / `X_AI` / `GROK_SUPER`) | `python api_consult.py --provider xai -` | Default model `grok-3-latest`. |
@@ -544,7 +544,7 @@ the engine:
      claude              API_ENGINES       CLI_ENGINES
    (cli_session_id      (deepseek/cere    (gemini/opencode/
     present?)            xai/inception/    kilo/copilot/
-        |                ollama_cloud)     freebuff)
+        |                ollama_cloud)     )
         |                    |                 |
         v                    v                 v
   --resume <cli_sid>    JSONL replay:      MD-context fallback:
@@ -608,7 +608,6 @@ flags. Detection rules:
 | `ZERO` | `len(raw) == 0` | Process produced no output; rerun with `--debug`. |
 | `CREDITS?` | regex `out of credits / insufficient credits / quota exceeded / rate limit / billing required / insufficient balance` | Top up / switch provider. |
 | `AUTH?` | regex `40[13] / unauthori[sz]ed / forbidden / invalid api[\s_-]?key / authentication failed` | Re-login / re-issue key. |
-| `TUI_ONLY` | freebuff banner regex matches AND `• Thinking` not in raw | Long-prompt path failed; rerun with explicit `--mode chunked`. |
 | `PARSE_FAILED` | envelope has `verdict=COMMENT_ONLY` AND `fabrication_risk.level=HIGH` | Worker's stub fallback fired; raw output was non-JSON. |
 | `TRUNCATED?` | `raw.rstrip()[-1] not in '}])"`.\n)' ` | Response cut mid-token; check timeout / max-tokens. |
 
@@ -647,7 +646,7 @@ unwraps `.result` (falling back to `.text` / `.content` / `.message`).
 The worker reads `session_id` separately and stores it in
 `_swarm_meta.session_id` for the resume path.
 
-Other engines (gemini, opencode, kilo, freebuff, all API engines) pass
+Other engines (gemini, opencode, kilo, all API engines) pass
 through unchanged.
 
 ## Schema strictness levels
@@ -881,7 +880,7 @@ Rate-table notes (USD per 1K tokens, 2026-05 list prices):
 | `xai`          | $0.005   | $0.015   |
 | `claude`       | $0.003   | $0.015   |
 | `ollama_cloud` | $0      | $0      | (subscription) |
-| `gemini` / `kilo` / `opencode` / `copilot` / `freebuff` | $0 | $0 | (OAuth-bundled) |
+| `gemini` / `kilo` / `opencode` / `copilot` | $0 | $0 | (OAuth-bundled) |
 
 When a provider raises prices, update `COST_PER_1K_TOKENS` in tandem — the
 table does not auto-refresh.

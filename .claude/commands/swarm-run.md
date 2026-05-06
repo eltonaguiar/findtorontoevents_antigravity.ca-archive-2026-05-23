@@ -24,7 +24,6 @@ The inspector output is the user's signal:
 - **ZERO** = process produced no output.
 - **CREDITS?** = response looks like an "out of credits" / quota / billing error.
 - **AUTH?** = 401/403/unauthorized indicators.
-- **TUI_ONLY** = freebuff banner only, no model engagement.
 - **PARSE_FAILED** = worker fell back to stub envelope.
 - **TRUNCATED?** = response ends mid-token.
 

@@ -259,7 +259,11 @@ GitHub Models / Bedrock / Vertex / Foundry / Ollama routing without
 spinning up another `api_consult.py` provider entry. For Anthropic-routed
 runs, native `claude` is preferred (same auth path, no third-party hop).
 
-## Freebuff long-prompt strategy
+## Freebuff long-prompt strategy (HISTORICAL — engine removed 2026-05-04)
+
+> The freebuff PTY engine was removed on 2026-05-04 (TUI-only, low usage).
+> `pty_driver.py` and `_freebuff_test_ladder.py` were deleted with it. The
+> notes below are preserved as design-history for any future PTY engine.
 
 ### Finding: TUI input buffer clamps at ~512-1024 chars
 

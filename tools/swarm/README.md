@@ -137,7 +137,7 @@ python tools/swarm/swarm_stats.py --since 2026-05-03 --json
 
 Verified live against a 6.8 KB briefing on 2026-05-03 (see
 [`swarm_runs/SESSION_SUMMARY.md`](../../swarm_runs/SESSION_SUMMARY.md)).
-**13 alive engines** (kimi + openclaude + codex added 2026-05-03), plus freebuff via PTY for short prompts.
+**13 alive engines** (kimi + openclaude + codex added 2026-05-03). The PTY/TUI engine `freebuff` was removed 2026-05-04 (low usage).
 
 | Engine | Auth | Headless | Status | Caveats |
 |---|---|---|---|---|
@@ -157,7 +157,7 @@ Verified live against a 6.8 KB briefing on 2026-05-03 (see
 | `ollama_cloud` | local `ollama signin` for cloud-tagged models | yes | LIVE | `OLLAMA_CLOUD_KEY` env is an SSH push key — NOT a chat token; adapter shells out to `ollama run gpt-oss:120b-cloud <prompt>`. |
 | `openrouter` | `OPENROUTER` env (Bearer token) | yes | LIVE | OpenAI-compat HTTP gateway exposing 200+ models from many vendors. Default model: `openai/gpt-4o-mini` (cheap+fast). Override via `OPENROUTER_MODEL` env or `--model openai/gpt-4o-mini` / `anthropic/claude-haiku-4.5` / `x-ai/grok-2` / `meta-llama/llama-3.3-70b-instruct:free` etc. Sends `HTTP-Referer` + `X-Title` etiquette headers (rate-limit attribution + leaderboard). Cost-cap is APPROXIMATE for non-default models — see SPEC.md. |
 | `nous` | `NOUS_API_KEY` env (or `NOUS_PORTAL_KEY` alias; Bearer token) | yes | LIVE | Nous Research Portal (Hermes API); OpenAI-compat. Verified live 2026-05-03 (2.2s latency, 649B response). Base URL `https://inference-api.nousresearch.com/v1/chat/completions`; default model `Hermes-4-70B` ($0.05/M in / $0.20/M out, 128K ctx); override via `NOUS_MODEL` env or `--model Hermes-4-405B` for deeper reasoning ($0.09/$0.37). Get key at https://portal.nousresearch.com/. |
-| `freebuff` | OAuth (CLI login) | TUI-only | PTY | PTY infrastructure works (24-char PONG verified); [`pty_driver.py`](pty_driver.py) auto-selects `--mode fileref` when prompt > 800 B. Free-tier MiniMax may refuse `Read`; falls through to `chunked` is manual. |
+| ~~`freebuff`~~ | OAuth (CLI login) | TUI-only | REMOVED | Removed 2026-05-04 — PTY engine, TUI-only, low usage. `pty_driver.py` and `_freebuff_test_ladder.py` deleted with this engine. |
 | `codebuff` | n/a | n/a | EXCLUDED | Account out of credits, TUI-only. |
 
 ---
@@ -201,7 +201,7 @@ Authoritative listing: [`MANIFEST.txt`](MANIFEST.txt). Quick orientation:
 
 ```
 tools/swarm/
-  worker_runner.py     api_consult.py     pty_driver.py
+  worker_runner.py     api_consult.py
   swarm_run.py         swarm_followup.py  swarm_dispatch.ps1  comment_poster.ps1
   swarm_inspect.py     swarm_stats.py     swarm_log.py        swarm_janitor.py
   config_loader.py     output_parsers.py  safety.py           session_manager.py
@@ -250,7 +250,6 @@ each `*.json` + `*.json.raw.txt` pair and tags each engine with one of:
 | `ZERO` | raw size 0 |
 | `CREDITS?` | regex match for "out of credits" / "quota exceeded" / "rate limit" / "billing" |
 | `AUTH?` | match for "401" / "403" / "unauthorized" / "invalid api key" |
-| `TUI_ONLY` | freebuff banner only, no model engagement |
 | `PARSE_FAILED` | worker fell back to `verdict: COMMENT_ONLY` stub |
 | `TRUNCATED?` | response ends mid-token without proper closure |
 
@@ -259,9 +258,9 @@ auto-runs `swarm_inspect.py --latest` so dummy / empty / credit-exhausted
 output is visible without opening JSONs. The taxonomy is documented in
 [`SPEC.md`](SPEC.md#inspector-flag-taxonomy).
 
-Together they caught the Inception wrong-model bug, the Ollama_Cloud
-SSH-key-vs-chat-token bug, and freebuff's silent long-prompt truncation
-during the build session.
+Together they caught the Inception wrong-model bug and the Ollama_Cloud
+SSH-key-vs-chat-token bug during the build session. (Also caught freebuff's
+silent long-prompt truncation; that engine was removed 2026-05-04.)
 
 ---
 
@@ -319,8 +318,8 @@ Detailed docs: [`SPEC.md` → Session Manager](SPEC.md#session-manager).
 - [`CHANGELOG.md`](CHANGELOG.md) — per-day commit log for swarm-related
   changes.
 - [`SWARM_DESIGN_NOTES.md`](SWARM_DESIGN_NOTES.md) — internal notes
-  (freebuff long-prompt strategy: single / fileref / chunked modes,
-  empirical buffer-size findings).
+  (historical freebuff long-prompt strategy: single / fileref / chunked
+  modes, empirical buffer-size findings — engine removed 2026-05-04).
 - [`swarm.config.example.json`](swarm.config.example.json) — config
   template (engines / models / paths).
 - [`examples/`](examples/) — three working YAML configs (audit fan-out,

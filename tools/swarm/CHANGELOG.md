@@ -3,6 +3,28 @@
 Per-day commit log of swarm-related changes. Format: [Keep a
 Changelog](https://keepachangelog.com/en/1.1.0/) + commit SHA prefixes.
 
+## 2026-05-04
+
+### Removed
+
+- **Freebuff engine deleted** (TUI-only PTY engine, low usage):
+  - `tools/swarm/pty_driver.py` — `git rm`'d (was the ConPTY/pyte driver;
+    no other engine used it).
+  - `tools/swarm/_freebuff_test_ladder.py` — `git rm`'d.
+  - `worker_runner.py`: dropped `PTY_ENGINES` set, `call_pty_engine()`
+    function, dispatch branch, and docstring mentions.
+  - `swarm_run.py`: dropped from `ALL_ENGINES` and `COST_PER_1K_TOKENS`.
+  - `swarm_followup.py`: dropped from `ALL_ENGINES`.
+  - `swarm_inspect.py`: dropped `FREEBUFF_BANNER_RE` and the `TUI_ONLY` flag
+    (only ever fired for freebuff).
+  - `safety.py`: dropped env tuple entry.
+  - `swarm.config.example.json`: dropped `excluded_engines.freebuff`.
+  - `requirements.txt`: dropped `pywinpty>=2.0` and `pyte>=0.8` (the PTY
+    driver was their only consumer).
+  - Docs scrubbed: README.md, AGENTS_HOWTO.md, POST_RUN_OPTIONS.md, SPEC.md,
+    SWARM_DESIGN_NOTES.md, PORTING.md, METHODOLOGY.md, INTEGRATION_GUIDE.md,
+    MANIFEST.txt. Historical entries below are preserved verbatim.
+
 ## 2026-05-03
 
 Initial swarm shipment. Nine commits; chronological order below.

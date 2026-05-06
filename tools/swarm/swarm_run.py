@@ -57,7 +57,7 @@ WORKER = REPO / "tools" / "swarm" / "worker_runner.py"
 ALL_ENGINES = (
     "claude", "gemini", "opencode", "kilo", "copilot", "agent", "kimi",
     "openclaude",
-    "freebuff",
+    # freebuff (PTY engine) removed 2026-05-04.
     "deepseek", "cerebras", "xai", "inception", "ollama_cloud", "ollama_local", "openrouter",
     "nous", "groq", "huggingface", "gemini_api", "github_models", "pollinations",
 )
@@ -77,8 +77,8 @@ ENGINE_PRESETS: dict[str, list[str]] = {
 
 # Approximate USD cost per 1K tokens by engine. Used for the pre-dispatch
 # cost estimate gated by --cost-cap-usd. Numbers are public list prices
-# snapshotted 2026-05; OAuth-bundled CLIs (gemini, kilo, opencode, copilot,
-# freebuff) are treated as $0 because they bill against existing subscriptions,
+# snapshotted 2026-05; OAuth-bundled CLIs (gemini, kilo, opencode, copilot)
+# are treated as $0 because they bill against existing subscriptions,
 # not per-token API spend. Update this table in tandem with provider price
 # changes — there is no auto-refresh.
 COST_PER_1K_TOKENS: dict[str, dict[str, float]] = {
@@ -108,7 +108,7 @@ COST_PER_1K_TOKENS: dict[str, dict[str, float]] = {
     "openclaude":   {"in": 0.00015, "out": 0.0006},
     # Codex (OpenAI Codex CLI) — DISABLED 2026-05-05 per user request.
     # "codex":        {"in": 0.0,     "out": 0.0},
-    "freebuff":     {"in": 0.0,     "out": 0.0},
+    # freebuff (PTY engine) — REMOVED 2026-05-04.
 }
 
 # Model-specific OpenRouter cost rates (per 1K tokens, USD).
