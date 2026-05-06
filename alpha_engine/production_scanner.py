@@ -73,8 +73,33 @@ from config import (
     COINGECKO_BASE,
     FEAR_GREED_URL,
     CRYPTO_SYMBOLS,
+    DIRECTION_SPLIT_ENABLED,
+    DIRECTION_SPLIT_MATRIX,
+    DIRECTION_SPLIT_STATS,
+    CONFIDENCE_DEAD_ZONE_ENABLED,
+    CONFIDENCE_DEAD_ZONE_LOW,
+    CONFIDENCE_DEAD_ZONE_HIGH,
+    CONFIDENCE_DEAD_ZONE_ML_OVERRIDE,
 )
 from config import STRATEGY_TRACK_ALIASES
+
+# Mode router: SWING vs SCALP routing for crypto signals (GAPS_ANALYSIS_2026_05_08 #3)
+try:
+    from alpha_engine.mode_router import (
+        should_block_scalp,
+        suggest_mode,
+        MODE_ROUTER_ENABLED,
+        SCALP_HARD_BLOCK_SYMBOLS,
+        SCALP_SOFT_BLOCK_SYMBOLS,
+        SCALP_WR_DATA,
+    )
+    _HAS_MODE_ROUTER = True
+except ImportError:
+    should_block_scalp = None  # type: ignore[assignment]
+    suggest_mode = None  # type: ignore[assignment]
+    MODE_ROUTER_ENABLED = False
+    _HAS_MODE_ROUTER = False
+
 
 # Failover endpoints for Binance (HTTP 451 geo-block on US GitHub Actions)
 try:
@@ -2639,6 +2664,60 @@ def apply_quality_gates(
                 f"conf={gate_conf:.2f} < {QUALITY_GATE_MIN_CONFIDENCE:.2f} "
                 f"(below quality floor){conf_suffix}"
             )
+
+        # Gate 1b: Confidence dead-zone block (GAPS_ANALYSIS_2026_05_08 P0)
+        # 58% of trades land in 0.60-0.70 band with only 23.3% WR -- anti-predictive.
+        # Best band is 0.70-0.74 at 61% WR. High-ML-score picks bypass this gate.
+        elif (
+            CONFIDENCE_DEAD_ZONE_ENABLED
+            and CONFIDENCE_DEAD_ZONE_LOW <= gate_conf < CONFIDENCE_DEAD_ZONE_HIGH
+            and float(ml_score or 0) < CONFIDENCE_DEAD_ZONE_ML_OVERRIDE
+        ):
+            reject_reason = (
+                f"[CONFIDENCE DEAD ZONE] conf={gate_conf:.2f} in 0.60-0.70 anti-predictive band "
+                f"(best is 0.70-0.74 at 61% WR but 58% of trades lose in 0.60-0.70). "
+                f"ml_score={float(ml_score or 0):.2f} < {CONFIDENCE_DEAD_ZONE_ML_OVERRIDE} -- no override. "
+                f"Pass conf>=0.70 or ml_score>=0.70 to exit dead zone.{conf_suffix}"
+            )
+
+
+        # Gate 1c: Direction-split routing (GAPS_ANALYSIS_2026_05_08 — Angle #2)
+        # BLOCK the side of a strategy that has <40% WR over >=10 closed trades.
+        # PREFER the side with >60% WR; currently logged but not yet size-boosted.
+        elif DIRECTION_SPLIT_ENABLED:
+            strategy = pick.get('strategy', pick.get('strategy_name', ''))
+            ac = str(pick.get('asset_class') or pick.get('category') or 'CRYPTO').upper()
+            direction = str(pick.get('direction', '')).upper()
+            matrix = DIRECTION_SPLIT_MATRIX
+            entry = matrix.get(strategy, {}).get(ac, {})
+            block_side = entry.get('block', 'NONE')
+            prefer_side = entry.get('prefer', 'NONE')
+            if block_side and block_side != 'NONE' and direction == block_side:
+                stats = DIRECTION_SPLIT_STATS.get(strategy, {}).get(ac, {}).get(direction, {})
+                n = stats.get('n', 0)
+                wr = stats.get('wr', 0.0)
+                reject_reason = (
+                    f'[DIRECTION SPLIT] strategy={strategy} asset_class={ac} '
+                    f'direction={direction} blocked — WR={wr:.1%} over {n} trades (<40% threshold). '
+                    f'Pass opposite direction or ml_score>=0.70 to override.'
+                )
+            elif prefer_side and prefer_side != 'NONE':
+                pick['_direction_preferred'] = prefer_side
+                pick['_direction_split_prefer_wr'] = (
+                    DIRECTION_SPLIT_STATS.get(strategy, {}).get(ac, {}).get(prefer_side, {}).get('wr', 0.0)
+                )
+
+
+        # Gate 1d: Mode router — SWING bias for crypto, SCALP blocks (GAPS_ANALYSIS_2026_05_08 #3)
+        # SCALP mode: 27.5% WR, -425% total PnL, 81.5% of all trades. SWING: 38.5% WR, +68% PnL.
+        # Hard blocks: MATICUSDT(0%WR/1057tr), KASUSDT(36%WR/565tr), RENDERUSDT(33%WR/198tr).
+        # Soft blocks: 6 symbols with marginal SCALP WR (35-45%).
+        # ml_score>=0.75 bypasses all SCALP blocks (high-conviction override).
+        block_reason = should_block_scalp(pick) if should_block_scalp else None
+        if block_reason:
+            reject_reason = block_reason
+        elif pick.get('_direction_preferred') and pick.get('_mode_suggested'):
+            pass  # mode routing info already set by mode_router applied earlier
 
         # Gate 2: ML score floor (23.5% WR below 0.50)
         elif ml_score < QUALITY_GATE_MIN_ML_SCORE:

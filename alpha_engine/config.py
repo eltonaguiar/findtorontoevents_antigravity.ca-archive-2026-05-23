@@ -250,6 +250,90 @@ STRATEGY_MIN_CONFIDENCE: dict[str, float] = {
 }
 MIN_COPY_TRADER_PF = 1.5    # Was 10.01 — too strict, blocked 90% of sources (2026-05-01 fix)
 MIN_CLOSED_TRADES = 10     # Was 50 — too strict for newer sources (2026-05-01 fix)
+
+# ---------------------------------------------------------------------------
+# Confidence Dead-Zone Block (GAPS_ANALYSIS_2026_05_08 — P0 Profitability Fix)
+# Data: 58% of all trades land in 0.60-0.70 confidence band, producing
+# only 23.3% WR — ANTI-PREDICTIVE vs 61% WR in 0.70-0.74 band.
+# Implementation: Gate 1b in apply_quality_gates() rejects 0.60 <= conf < 0.70
+# unless ml_score >= 0.70 (high-confidence ML signal overrides dead-zone).
+# Can be disabled via CONFIDENCE_DEAD_ZONE_ENABLED=0.
+# ---------------------------------------------------------------------------
+CONFIDENCE_DEAD_ZONE_ENABLED = os.environ.get('CONFIDENCE_DEAD_ZONE_ENABLED', '1') == '1'
+CONFIDENCE_DEAD_ZONE_LOW  = 0.60  # inclusive lower bound
+CONFIDENCE_DEAD_ZONE_HIGH = 0.70  # exclusive upper bound
+CONFIDENCE_DEAD_ZONE_ML_OVERRIDE = 0.70  # ml_score >= this allows through dead-zone
+
+# -------------------------------------------------------------------------- # direction_split_matrix = {
+# Direction-Split Routing Matrix (GAPS_ANALYSIS_2026_05_08 — Angle #2)
+# Built from 12,801 combined picks (closed_picks.json + universal_resolved_picks.json)
+# Key thresholds: BLOCK if one side <40% WR with n>=10; PREFER for >20pp advantage.
+# Logic is: strategy -> (asset_class) -> {block: 'LONG'|'SHORT'|'NONE', prefer: 'LONG'|'SHORT'|'NONE'}
+# -------------------------------------------------------------------------- #
+DIRECTION_SPLIT_ENABLED = os.environ.get('DIRECTION_SPLIT_ENABLED', '1') == '1'
+DIRECTION_SPLIT_MIN_TRADES = 10   # minimum closed trades to trust a direction signal
+DIRECTION_SPLIT_BLOCK_THRESHOLD = 0.40   # block side if WR < 40% with min_trades
+DIRECTION_SPLIT_PREFER_THRESHOLD = 0.60   # boost side if WR > 60% with min_trades
+
+DIRECTION_SPLIT_MATRIX = {
+    # ── FOREX: LONG side consistently anti-predictive ──────────────────────
+    'forex_carry_momentum': {
+        'FOREX': {'block': 'LONG', 'prefer': 'NONE'},   # 7.3% WR / 124 trades
+    },
+    'forex_rsi2_mean_reversion': {
+        'FOREX': {'block': 'LONG', 'prefer': 'NONE'},   # 4.3% WR / 93 trades
+    },
+    'ig_contrarian_sentiment': {
+        'FOREX': {'block': 'LONG', 'prefer': 'SHORT'},  # LONG 16.9% WR/136tr vs SHORT 57.1% WR/42tr
+    },
+    'myfxbook_retail_contrarian': {
+        'FOREX': {'block': 'LONG', 'prefer': 'NONE'},   # 11.9% WR / 101 trades
+    },
+    'fx_smart_carry_trade_momentum': {
+        'FOREX': {'block': 'LONG', 'prefer': 'NONE'},   # 28.6% WR / 14 trades (< threshold but clear)
+    },
+    # ── COMMODITY: SHORT side dominant (COT commercial hedger logic) ────────
+    'cot_positioning': {
+        'COMMODITY': {'block': 'NONE', 'prefer': 'SHORT'},  # 92.8% WR / 69 trades
+    },
+    'cftc_cot_commercial_signal': {
+        'COMMODITY': {'block': 'NONE', 'prefer': 'SHORT'},  # 90.3% WR / 62 trades
+    },
+    'cta_cross_asset_tsmom': {
+        'COMMODITY': {'block': 'LONG', 'prefer': 'SHORT'},  # SHORT 45.0% WR/20tr vs LONG 0.0% WR/10tr
+        'FOREX':     {'block': 'LONG', 'prefer': 'SHORT'},  # SHORT 67.7% WR/62tr vs LONG 36.4% WR/55tr
+    },
+    # ── CRYPTO: Quan engine LONG is the proven underperformer ───────────────
+    'quan_engine_scalp': {
+        'CRYPTO': {'block': 'LONG', 'prefer': 'SHORT'},   # LONG 28.2% WR/4709tr vs SHORT 44.3% WR/584tr
+    },
+    'enhanced_ml_A_xgboost': {
+        'CRYPTO': {'block': 'LONG', 'prefer': 'NONE'},    # LONG only, 29.6% WR / 857 trades — clear block
+    },
+}
+
+# Per-strategy LONG vs SHORT win rate table (for Gate 1c to reference directly)
+# Format: strategy -> asset_class -> direction -> {wr, n}
+# Computed from closed_picks.json + universal_resolved_picks.json (n=12801 combined)
+DIRECTION_SPLIT_STATS = {
+    'cot_positioning':           {'COMMODITY': {'SHORT': {'wr': 0.928, 'n': 69}}},
+    'cftc_cot_commercial_signal':{'COMMODITY': {'SHORT': {'wr': 0.903, 'n': 62}}},
+    'cta_cross_asset_tsmom':     {
+        'COMMODITY': {'SHORT': {'wr': 0.450, 'n': 20}, 'LONG': {'wr': 0.000, 'n': 10}},
+        'FOREX':     {'SHORT': {'wr': 0.677, 'n': 62}, 'LONG': {'wr': 0.364, 'n': 55}},
+    },
+    'forex_carry_momentum':      {'FOREX': {'LONG': {'wr': 0.073, 'n': 124}}},
+    'forex_rsi2_mean_reversion': {'FOREX': {'LONG': {'wr': 0.043, 'n': 93}}},
+    'ig_contrarian_sentiment':   {
+        'FOREX': {'SHORT': {'wr': 0.571, 'n': 42}, 'LONG': {'wr': 0.169, 'n': 136}},
+    },
+    'myfxbook_retail_contrarian':{'FOREX': {'LONG': {'wr': 0.119, 'n': 101}}},
+    'quan_engine_scalp': {
+        'CRYPTO': {'SHORT': {'wr': 0.443, 'n': 584}, 'LONG': {'wr': 0.282, 'n': 4709}},
+    },
+    'enhanced_ml_A_xgboost':     {'CRYPTO': {'LONG': {'wr': 0.296, 'n': 857}}},
+    'fx_smart_carry_trade_momentum': {'FOREX': {'LONG': {'wr': 0.286, 'n': 14}}},
+}
 CRYPTO_SYMBOL_REGEX = r'^[A-Z0-9]+USDT$'
 
 # ---------------------------------------------------------------------------
