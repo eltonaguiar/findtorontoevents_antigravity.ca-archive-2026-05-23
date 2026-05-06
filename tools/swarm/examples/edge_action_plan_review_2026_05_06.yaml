@@ -1,0 +1,49 @@
+# Edge Action Plan peer-review fan-out — 2026-05-06.
+#
+# Reviews `updates/2026-05-06-edge-action-plan-and-peer-review.md` across
+# 3 paid-API engines with strict JSON schema. Pre-registered acceptance gate
+# in §8.1 of the action plan: ≥2/3 engines must agree on P0 ordering A→B→C.
+#
+# Run:
+#   python tools/swarm/swarm_run.py \
+#       --config tools/swarm/examples/edge_action_plan_review_2026_05_06.yaml
+#
+# Required env: DEEPSEEK_API_KEY, XAI_API_KEY, CEREBRAS_API_KEY.
+# Cost cap: $0.50 (well above expected ~$0.07 based on prior 3-engine runs).
+#
+# Output: swarm_runs/edge_action_plan_review_<TS>/
+#   - deepseek.json, xai.json, cerebras.json (one per engine, JSON-strict)
+#   - <engine>.json.raw.txt for raw text fallback
+#   - _summary.json with engines / ok-count / durations
+#
+# Synthesise into:
+#   reports/edge_action_plan_peer_review_synthesis_2026_05_06.md
+# per §8.3 of the action plan.
+
+name: edge_action_plan_review_${TS}
+prompt_file: tools/swarm/prompts/edge_action_plan_peer_review_2026_05_06.md
+out_dir: swarm_runs/edge_action_plan_review_${TS}
+max_parallel: 3
+json_strict: true
+strictness: strict
+cost_cap_usd: 0.50
+
+engines:
+  - name: deepseek
+    model: deepseek-chat
+    sampling:
+      temperature: 0.1
+      max_tokens: 4000
+    retries: 2
+
+  - name: xai
+    sampling:
+      temperature: 0.2
+      max_tokens: 4000
+    retries: 2
+
+  - name: cerebras
+    sampling:
+      temperature: 0.1
+      max_tokens: 4000
+    retries: 1
