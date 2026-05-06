@@ -607,7 +607,7 @@ def passes_forward_gate(strategy_name: str, strategy_stats: dict,
     Args:
         strategy_name: Strategy identifier (for logging).
         strategy_stats: Dict from compute_all_strategy_stats() with keys:
-                        'wins', 'losses', 'closed_picks', 'win_rate', 'backtest_wr'.
+                        'wins', 'losses', 'closed_picks', 'win_rate', 'forward_wr'.
         min_trades:     Minimum closed trades required (default 30).
         min_wr:         Minimum win rate required (default 0.50 = 50%).
 
@@ -620,16 +620,18 @@ def passes_forward_gate(strategy_name: str, strategy_stats: dict,
     wr = strategy_stats.get("win_rate", (wins / total if total > 0 else 0.0))
     # Laplace smoothed WR for hard block check
     laplace_wr = (wins + 1) / (total + 2) if total > 0 else 0.5
-    # Backtest WR from strategy_performance.json (populated by compute_all_strategy_stats)
-    backtest_wr = float(strategy_stats.get("backtest_wr", 0.0))
+    # Forward WR from strategy_performance.json (populated by compute_all_strategy_stats).
+    # This is the LIVE realized win rate from closed picks -- NOT a backtest result.
+    # Renamed from backtest_wr to avoid misleading readers.
+    forward_wr = float(strategy_stats.get("forward_wr", 0.0))
 
-    # 1. Hard block: backtest WR >80% unless Laplace-smoothed forward WR >=55%
-    # Check FIRST so backtest_overfit_blocked fires before overfit_detected.
-    if backtest_wr > 0.80:
+    # 1. Hard block: forward WR >80% unless Laplace-smoothed forward WR >=55%.
+    # Check FIRST so overfit_blocked fires before overfit_detected.
+    if forward_wr > 0.80:
         if laplace_wr < 0.55:
             return (False, "backtest_overfit_blocked", total, float(wr))
-    # 2. Overfit promotion gate: backtest WR >70% and forward WR trails by >15pp
-    if backtest_wr > 0.70 and wr < (backtest_wr - 0.15):
+    # 2. Overfit promotion gate: forward WR >70% and actual WR trails by >15pp
+    if forward_wr > 0.70 and wr < (forward_wr - 0.15):
         return (False, "overfit_detected", total, float(wr))
 
     if total < min_trades:
@@ -1604,9 +1606,10 @@ def _compute_stats_from_picks(strat: str, picks: list[dict]) -> dict | None:
                           for k, v in info.items()} for s, info in by_symbol.items()},
         "stale_data_excluded": stale_count,
         "last_updated": _now_iso(),
-        # backtest_wr: CANON-005 fix. NOTE: This is the LIVE FORWARD win rate from closed picks, NOT a backtest result.
-        # always reads backtest_wr=0.0 (default) and the overfit gate never triggers.
-        "backtest_wr": round(win_rate, 4),
+        # forward_wr: CANON-005 fix. Live realized win rate from closed picks.
+        # Used by passes_forward_gate() to detect over-optimized strategy performance.
+        # Previously misnamed "backtest_wr" -- renamed for clarity (2026-05-07).
+        "forward_wr": round(win_rate, 4),
 
     }
 
