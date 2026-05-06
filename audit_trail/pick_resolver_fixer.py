@@ -475,7 +475,7 @@ def batch_fix_forward_wr(
         if backup:
             backup_path = filepath.with_suffix(filepath.suffix + ".bak")
             try:
-                shutil_copy2(str(filepath), str(backup_path))
+                shutil.copy2(str(filepath), str(backup_path))
                 report["backup_file"] = str(backup_path.resolve())
                 logger.info("Backup created: %s", backup_path)
             except OSError as exc:
@@ -662,11 +662,6 @@ def _pct(numerator: int, denominator: int) -> float:
     """Return percentage, safe against division by zero."""
     return round((numerator / denominator) * 100, 2) if denominator else 0.0
 
-
-def shutil_copy2(src: str, dst: str) -> None:
-    """Minimal ``shutil.copy2`` reimplementation using stdlib only."""
-    import shutil as _shutil  # noqa: PLC0415
-    _shutil.copy2(src, dst)
 
 
 # ---------------------------------------------------------------------------
