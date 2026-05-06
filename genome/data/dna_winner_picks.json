@@ -1,16 +1,66 @@
 {
   "metadata": {
-    "timestamp": "2026-05-06T00:38:12.801085+00:00",
+    "timestamp": "2026-05-06T04:38:57.495035+00:00",
     "total_mutations": 18,
-    "total_picks": 0,
-    "mutations_triggered": 0,
-    "mutations_silent": 18,
+    "total_picks": 2,
+    "mutations_triggered": 1,
+    "mutations_silent": 17,
     "symbols_scanned": 26,
     "interval": "1h",
     "system": "dna_winner_mutations"
   },
-  "picks": [],
-  "mutations_triggered": [],
+  "picks": [
+    {
+      "strategy": "gainer_compression_relaxed_mut",
+      "symbol": "AVAXUSDT",
+      "signal_type": "BUY",
+      "entry_price": 9.51,
+      "take_profit": 9.6733,
+      "stop_loss": 9.412,
+      "confidence": 0.72,
+      "risk_reward": 1.67,
+      "reason": "Gainer compression: BB width=0.006 (<3%), RSI=63.3, vol=0.9x, 10-bar mom=1.17%",
+      "timestamp": "2026-05-06T04:38:57.381745+00:00",
+      "category": "crypto",
+      "trust_tier": "SANDBOX",
+      "trust_weight": 0.3,
+      "parent_system": "claude_gainer",
+      "mutation_type": "conservative",
+      "bb_width": 0.0056,
+      "rsi_14": 63.3,
+      "volume_ratio": 0.93,
+      "timeframe": "1h"
+    },
+    {
+      "strategy": "gainer_compression_relaxed_mut",
+      "symbol": "LINKUSDT",
+      "signal_type": "BUY",
+      "entry_price": 9.83,
+      "take_profit": 9.9944,
+      "stop_loss": 9.7313,
+      "confidence": 0.72,
+      "risk_reward": 1.67,
+      "reason": "Gainer compression: BB width=0.007 (<3%), RSI=64.4, vol=0.9x, 10-bar mom=1.34%",
+      "timestamp": "2026-05-06T04:38:57.386037+00:00",
+      "category": "crypto",
+      "trust_tier": "SANDBOX",
+      "trust_weight": 0.3,
+      "parent_system": "claude_gainer",
+      "mutation_type": "conservative",
+      "bb_width": 0.0066,
+      "rsi_14": 64.4,
+      "volume_ratio": 0.89,
+      "timeframe": "1h"
+    }
+  ],
+  "mutations_triggered": [
+    {
+      "strategy": "gainer_compression_relaxed_mut",
+      "parent": "claude_gainer",
+      "mutation": "conservative",
+      "picks": 2
+    }
+  ],
   "mutations_silent": [
     "claude_ml_conservative_mut",
     "claude_ml_moderate_mut",
@@ -19,7 +69,6 @@
     "kimi_flash_crash_relaxed_mut",
     "kimi_bollinger_aggressive_mut",
     "kimi_drought_adaptive_mut",
-    "gainer_compression_relaxed_mut",
     "gainer_obv_divergence_mut",
     "gainer_momentum_streak_mut",
     "battleground_ml_relaxed_mut",
