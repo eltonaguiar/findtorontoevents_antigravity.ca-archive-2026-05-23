@@ -321,12 +321,13 @@ def cmd_classify(args):
 
     print(f'\n=== Asset Classification Report ===')
     print(f"Total picks: {stats['total']}")
+    denom = stats['total'] or 1
     print(f'\nBefore classification:')
     for cls, cnt in sorted(stats['before'].items(), key=lambda x: -x[1]):
-        print(f"  {cls or 'MISSING':<12} {cnt:>6} ({cnt/stats['total']*100:.1f}%)")
+        print(f"  {cls or 'MISSING':<12} {cnt:>6} ({cnt/denom*100:.1f}%)")
     print(f'\nAfter classification:')
     for cls, cnt in sorted(stats['after'].items(), key=lambda x: -x[1]):
-        print(f"  {cls:<12} {cnt:>6} ({cnt/stats['total']*100:.1f}%)")
+        print(f"  {cls:<12} {cnt:>6} ({cnt/denom*100:.1f}%)")
     print(f"\nChanges: {stats['changes']}")
     print(f"UNKNOWN remaining: {stats['unknown_after']} ({stats['unknown_pct']}%)")
 
@@ -366,8 +367,9 @@ def cmd_stats(args):
 
     print(f'Total picks: {len(picks)}')
     counter = Counter(p.get('asset_class', '') or 'MISSING' for p in picks)
+    denom = len(picks) or 1
     for cls, cnt in sorted(counter.items(), key=lambda x: -x[1]):
-        print(f"  {cls or 'MISSING':<12} {cnt:>6} ({cnt/len(picks)*100:.1f}%)")
+        print(f"  {cls or 'MISSING':<12} {cnt:>6} ({cnt/denom*100:.1f}%)")
 
 
 def main():
