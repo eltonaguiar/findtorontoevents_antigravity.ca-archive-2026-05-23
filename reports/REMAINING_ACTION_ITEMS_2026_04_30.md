@@ -1104,7 +1104,7 @@ note.
 | Order | ID | Updated status |
 |------:|---|---|
 | 21 | B9 | ✅ merged #772 — 2026-05-05T12:11 UTC |
-| 24 | B5 | 🔵 PR #843 open `feat/b5-concept-scorer-2026-05-06` — 4 blockers from #764 fixed; 25/25 tests pass |
+| 24 | B5 | 🔵 PR #843 open `feat/b5-concept-scorer-2026-05-06` — CI ✅ ALL GREEN (test 3.11 + 3.12 + audit + scan passed 2026-05-06T02:40 UTC); ready for human merge |
 
 **2026-05-06 loop iteration findings (~05:30 UTC):**
 - **V1**: ✅ remains confirmed — 16/74 active picks carry source_system=ueps in dashboard_data.json (UEPS bypass flag OFF until 2026-05-15 by design; V1 criterion passes via dashboard_data.json per B28 architectural note).
