@@ -1,35 +1,156 @@
 [
   {
-    "symbol": "ETHUSDT",
+    "symbol": "BTCUSDT",
     "direction": "LONG",
     "confidence": 0.665,
-    "entry": 2360.47,
-    "tp": 2387.93,
-    "sl": 2343.99,
+    "entry": 66826.5,
+    "tp": 84062.935,
+    "sl": 79982.21,
     "source_systems": [
-      "battleground",
-      "genome",
+      "kimi",
+      "incubator_gainer",
       "incubator_fwd",
-      "quan_engine",
-      "kimi"
+      "ml_crypto_pred",
+      "kol_consensus",
+      "battleground",
+      "genome"
     ],
     "system_rolling_wrs": {
       "kimi": null,
       "battleground": null,
+      "ml_crypto_pred": null,
+      "incubator_fwd": null,
+      "genome": null,
+      "incubator_gainer": null,
+      "kol_consensus": null
+    },
+    "agreement_count": 6,
+    "agreement_count_raw": 6,
+    "total_systems": 12,
+    "consensus_tier": "SUPER",
+    "system_trust_tiers": {},
+    "generated_at": "2026-05-06T17:13:12Z",
+    "strategy": "Multi-Timeframe Trend Alignment",
+    "source_strategies": {
+      "kimi": "Multi-Timeframe Trend Alignment",
+      "battleground": "atr_percentile_gate",
+      "ml_crypto_pred": "enhanced_ml_A_xgboost",
+      "incubator_fwd": "ConsecutiveBodyRatioShiftStrategy",
+      "genome": "AuditEnsemble_LONG",
+      "incubator_gainer": "incubator_gainer",
+      "kol_consensus": "kol_consensus_1cat"
+    },
+    "confidence_breakdown": {
+      "base": 5600.0,
+      "wr_boost": 0,
+      "sharpe_boost": 0,
+      "trust_mult": 1.0,
+      "playbook": 1.0,
+      "consensus": 0.0,
+      "final": 66.5,
+      "wr_anchor": 0,
+      "wr_adjustment": -28.5,
+      "beta_total": 46.0,
+      "beta_pillars": {
+        "technical": 14.0,
+        "onchain": 8.0,
+        "sentiment": 4.0,
+        "risk_reward": 9.0,
+        "structure": 11.0
+      }
+    },
+    "beta_score": 46.0,
+    "beta_breakdown": {
+      "technical": 14.0,
+      "onchain": 8.0,
+      "sentiment": 4.0,
+      "risk_reward": 9.0,
+      "structure": 11.0
+    },
+    "beta_qualified": false,
+    "max_safe_leverage": 2,
+    "leverage_factors": {
+      "volatility": {
+        "score": 3,
+        "max": 5,
+        "detail": "ATR/entry=2.0%, moderate vol"
+      },
+      "correlation": {
+        "score": 5,
+        "max": 5,
+        "detail": "0 same-direction positions, low correlation"
+      },
+      "entry_quality": {
+        "score": 1,
+        "max": 5,
+        "detail": "Entry-to-SL=19.7%, very wide stop"
+      },
+      "regime": {
+        "score": 3,
+        "max": 5,
+        "detail": "F&G=46 (neutral)"
+      },
+      "rr_quality": {
+        "score": 1,
+        "max": 5,
+        "detail": "R:R=1.3:1, poor"
+      },
+      "beta_score": {
+        "score": 1,
+        "max": 5,
+        "detail": "beta=46, very weak confluence"
+      }
+    },
+    "leverage_warning": "Critical risk in: entry_quality, rr_quality, beta_score | HIGH RISK \u2014 not suitable for leveraged trading",
+    "regime_note": "LONG in bear market (conf 0.67 >= 0.60)",
+    "meta_features": {
+      "agreement_count": 6,
+      "confidence": 0.665,
+      "consensus_tier": 3,
+      "has_proven_system": 0,
+      "has_banned_system": 0,
+      "avg_system_wr": 0.0,
+      "direction_is_long": 1,
+      "symbol_is_major": 1,
+      "beta_score": 46.0
+    },
+    "meta_label": "APPROVED",
+    "meta_label_reason": "passed all meta-label checks"
+  },
+  {
+    "symbol": "ETHUSDT",
+    "direction": "LONG",
+    "confidence": 0.665,
+    "entry": 2357.9,
+    "tp": 2428.637,
+    "sl": 2310.742,
+    "source_systems": [
+      "kimi",
+      "incubator_fwd",
+      "ml_crypto_pred",
+      "quan_engine",
+      "battleground",
+      "genome"
+    ],
+    "system_rolling_wrs": {
+      "kimi": null,
+      "battleground": null,
+      "ml_crypto_pred": null,
       "incubator_fwd": null,
       "genome": null,
       "quan_engine": null
     },
-    "agreement_count": 4,
-    "agreement_count_raw": 4,
-    "total_systems": 7,
+    "agreement_count": 5,
+    "agreement_count_raw": 5,
+    "total_systems": 8,
     "consensus_tier": "STRONG",
     "system_trust_tiers": {},
-    "generated_at": "2026-05-06T16:17:24Z",
+    "generated_at": "2026-05-06T17:13:12Z",
     "strategy": "Multi-Timeframe Trend Alignment",
     "source_strategies": {
       "kimi": "Multi-Timeframe Trend Alignment",
       "battleground": "drawdown_recovery_rsi_eth",
+      "ml_crypto_pred": "enhanced_ml_A_xgboost",
       "incubator_fwd": "ConsecutiveBodyRatioShiftStrategy",
       "genome": "AuditEnsemble_LONG"
     },
@@ -61,12 +182,12 @@
       "structure": 11.0
     },
     "beta_qualified": false,
-    "max_safe_leverage": 10,
+    "max_safe_leverage": 5,
     "leverage_factors": {
       "volatility": {
-        "score": 5,
+        "score": 4,
         "max": 5,
-        "detail": "ATR/entry=0.6%, very low vol"
+        "detail": "ATR/entry=1.7%, low vol"
       },
       "correlation": {
         "score": 5,
@@ -74,9 +195,9 @@
         "detail": "0 same-direction positions, low correlation"
       },
       "entry_quality": {
-        "score": 5,
+        "score": 4,
         "max": 5,
-        "detail": "Entry-to-SL=0.7%, tight stop (near support)"
+        "detail": "Entry-to-SL=2.0%, good"
       },
       "regime": {
         "score": 3,
@@ -86,7 +207,116 @@
       "rr_quality": {
         "score": 2,
         "max": 5,
-        "detail": "R:R=1.7:1, marginal"
+        "detail": "R:R=1.5:1, marginal"
+      },
+      "beta_score": {
+        "score": 1,
+        "max": 5,
+        "detail": "beta=47, very weak confluence"
+      }
+    },
+    "leverage_warning": "Critical risk in: beta_score",
+    "regime_note": "LONG in bear market (conf 0.67 >= 0.60)",
+    "meta_features": {
+      "agreement_count": 5,
+      "confidence": 0.665,
+      "consensus_tier": 2,
+      "has_proven_system": 0,
+      "has_banned_system": 0,
+      "avg_system_wr": 0.0,
+      "direction_is_long": 1,
+      "symbol_is_major": 1,
+      "beta_score": 47.0
+    },
+    "meta_label": "APPROVED",
+    "meta_label_reason": "passed all meta-label checks"
+  },
+  {
+    "symbol": "XRPUSDT",
+    "direction": "LONG",
+    "confidence": 0.665,
+    "entry": 1.4295,
+    "tp": 1.472385,
+    "sl": 1.40091,
+    "source_systems": [
+      "incubator_gainer",
+      "ml_crypto_pred",
+      "battleground",
+      "claude_gainer_st"
+    ],
+    "system_rolling_wrs": {
+      "battleground": null,
+      "ml_crypto_pred": null,
+      "incubator_gainer": null,
+      "claude_gainer_st": null
+    },
+    "agreement_count": 4,
+    "agreement_count_raw": 4,
+    "total_systems": 4,
+    "consensus_tier": "STRONG",
+    "system_trust_tiers": {},
+    "generated_at": "2026-05-06T17:13:12Z",
+    "strategy": "st_rsi_momentum_confluence",
+    "source_strategies": {
+      "battleground": "drawdown_recovery_rsi_xrp",
+      "ml_crypto_pred": "enhanced_ml_A_xgboost",
+      "incubator_gainer": "incubator_gainer",
+      "claude_gainer_st": "st_rsi_momentum_confluence"
+    },
+    "confidence_breakdown": {
+      "base": 6969.0,
+      "wr_boost": 0,
+      "sharpe_boost": 0,
+      "trust_mult": 1.0,
+      "playbook": 1.0,
+      "consensus": 0.0,
+      "final": 66.5,
+      "wr_anchor": 0,
+      "wr_adjustment": -28.5,
+      "beta_total": 47.0,
+      "beta_pillars": {
+        "technical": 14.0,
+        "onchain": 8.0,
+        "sentiment": 4.0,
+        "risk_reward": 10.0,
+        "structure": 11.0
+      }
+    },
+    "beta_score": 47.0,
+    "beta_breakdown": {
+      "technical": 14.0,
+      "onchain": 8.0,
+      "sentiment": 4.0,
+      "risk_reward": 10.0,
+      "structure": 11.0
+    },
+    "beta_qualified": false,
+    "max_safe_leverage": 5,
+    "leverage_factors": {
+      "volatility": {
+        "score": 4,
+        "max": 5,
+        "detail": "ATR/entry=1.7%, low vol"
+      },
+      "correlation": {
+        "score": 5,
+        "max": 5,
+        "detail": "0 same-direction positions, low correlation"
+      },
+      "entry_quality": {
+        "score": 4,
+        "max": 5,
+        "detail": "Entry-to-SL=2.0%, good"
+      },
+      "regime": {
+        "score": 3,
+        "max": 5,
+        "detail": "F&G=46 (neutral)"
+      },
+      "rr_quality": {
+        "score": 2,
+        "max": 5,
+        "detail": "R:R=1.5:1, marginal"
       },
       "beta_score": {
         "score": 1,
@@ -111,42 +341,39 @@
     "meta_label_reason": "passed all meta-label checks"
   },
   {
-    "symbol": "BTCUSDT",
+    "symbol": "AVAXUSDT",
     "direction": "LONG",
     "confidence": 0.665,
-    "entry": 66826.5,
-    "tp": 82082.53,
-    "sl": 81328.69,
+    "entry": 9.636,
+    "tp": 9.92508,
+    "sl": 9.44328,
     "source_systems": [
-      "battleground",
-      "kol_consensus",
-      "genome",
-      "incubator_fwd",
-      "kimi"
+      "incubator_gainer",
+      "kimi",
+      "claude_gainer_st",
+      "ml_crypto_pred"
     ],
     "system_rolling_wrs": {
       "kimi": null,
-      "battleground": null,
-      "incubator_fwd": null,
-      "genome": null,
-      "kol_consensus": null
+      "ml_crypto_pred": null,
+      "incubator_gainer": null,
+      "claude_gainer_st": null
     },
-    "agreement_count": 4,
-    "agreement_count_raw": 4,
-    "total_systems": 10,
+    "agreement_count": 3,
+    "agreement_count_raw": 3,
+    "total_systems": 5,
     "consensus_tier": "STRONG",
     "system_trust_tiers": {},
-    "generated_at": "2026-05-06T16:17:24Z",
-    "strategy": "Multi-Timeframe Trend Alignment",
+    "generated_at": "2026-05-06T17:13:12Z",
+    "strategy": "EMA Ribbon Momentum Pullback",
     "source_strategies": {
-      "kimi": "Multi-Timeframe Trend Alignment",
-      "battleground": "atr_percentile_gate",
-      "incubator_fwd": "ConsecutiveBodyRatioShiftStrategy",
-      "genome": "AuditEnsemble_LONG",
-      "kol_consensus": "kol_consensus_1cat"
+      "kimi": "EMA Ribbon Momentum Pullback",
+      "ml_crypto_pred": "enhanced_ml_A_xgboost",
+      "incubator_gainer": "incubator_gainer",
+      "claude_gainer_st": "st_multi_day_momentum"
     },
     "confidence_breakdown": {
-      "base": 5600.0,
+      "base": 3500.0,
       "wr_boost": 0,
       "sharpe_boost": 0,
       "trust_mult": 1.0,
@@ -155,30 +382,30 @@
       "final": 66.5,
       "wr_anchor": 0,
       "wr_adjustment": -28.5,
-      "beta_total": 46.0,
+      "beta_total": 47.0,
       "beta_pillars": {
         "technical": 14.0,
         "onchain": 8.0,
         "sentiment": 4.0,
-        "risk_reward": 9.0,
+        "risk_reward": 10.0,
         "structure": 11.0
       }
     },
-    "beta_score": 46.0,
+    "beta_score": 47.0,
     "beta_breakdown": {
       "technical": 14.0,
       "onchain": 8.0,
       "sentiment": 4.0,
-      "risk_reward": 9.0,
+      "risk_reward": 10.0,
       "structure": 11.0
     },
     "beta_qualified": false,
     "max_safe_leverage": 5,
     "leverage_factors": {
       "volatility": {
-        "score": 5,
+        "score": 4,
         "max": 5,
-        "detail": "ATR/entry=0.4%, very low vol"
+        "detail": "ATR/entry=1.7%, low vol"
       },
       "correlation": {
         "score": 5,
@@ -186,9 +413,9 @@
         "detail": "0 same-direction positions, low correlation"
       },
       "entry_quality": {
-        "score": 1,
+        "score": 4,
         "max": 5,
-        "detail": "Entry-to-SL=21.7%, very wide stop"
+        "detail": "Entry-to-SL=2.0%, good"
       },
       "regime": {
         "score": 3,
@@ -196,60 +423,63 @@
         "detail": "F&G=46 (neutral)"
       },
       "rr_quality": {
-        "score": 1,
+        "score": 2,
         "max": 5,
-        "detail": "R:R=1.1:1, poor"
+        "detail": "R:R=1.5:1, marginal"
       },
       "beta_score": {
         "score": 1,
         "max": 5,
-        "detail": "beta=46, very weak confluence"
+        "detail": "beta=47, very weak confluence"
       }
     },
-    "leverage_warning": "Critical risk in: entry_quality, rr_quality, beta_score",
+    "leverage_warning": "Critical risk in: beta_score",
     "regime_note": "LONG in bear market (conf 0.67 >= 0.60)",
     "meta_features": {
-      "agreement_count": 4,
+      "agreement_count": 3,
       "confidence": 0.665,
       "consensus_tier": 2,
       "has_proven_system": 0,
       "has_banned_system": 0,
       "avg_system_wr": 0.0,
       "direction_is_long": 1,
-      "symbol_is_major": 1,
-      "beta_score": 46.0
+      "symbol_is_major": 0,
+      "beta_score": 47.0
     },
     "meta_label": "APPROVED",
     "meta_label_reason": "passed all meta-label checks"
   },
   {
-    "symbol": "UNIUSDT",
+    "symbol": "DOGEUSDT",
     "direction": "LONG",
     "confidence": 0.665,
-    "entry": 3.462,
-    "tp": 3.7040881468725155,
-    "sl": 3.3236639160728485,
+    "entry": 0.11329,
+    "tp": 0.1166887,
+    "sl": 0.1110242,
     "source_systems": [
       "claude_gainer_st",
-      "incubator_gainer"
+      "ml_crypto_pred",
+      "genome"
     ],
     "system_rolling_wrs": {
-      "incubator_gainer": null,
+      "ml_crypto_pred": null,
+      "genome": null,
       "claude_gainer_st": null
     },
-    "agreement_count": 2,
-    "agreement_count_raw": 2,
-    "total_systems": 3,
-    "consensus_tier": "MODERATE",
+    "agreement_count": 3,
+    "agreement_count_raw": 3,
+    "total_systems": 5,
+    "consensus_tier": "STRONG",
     "system_trust_tiers": {},
-    "generated_at": "2026-05-06T16:17:24Z",
-    "strategy": "st_multi_day_momentum",
+    "generated_at": "2026-05-06T17:13:12Z",
+    "strategy": "st_obv_support_divergence",
     "source_strategies": {
-      "incubator_gainer": "incubator_gainer",
-      "claude_gainer_st": "st_multi_day_momentum"
+      "ml_crypto_pred": "enhanced_ml_A_xgboost",
+      "genome": "AuditEnsemble_LONG",
+      "claude_gainer_st": "st_obv_support_divergence"
     },
     "confidence_breakdown": {
-      "base": 6962.0,
+      "base": 6767.0,
       "wr_boost": 0,
       "sharpe_boost": 0,
       "trust_mult": 1.0,
@@ -258,30 +488,30 @@
       "final": 66.5,
       "wr_anchor": 0,
       "wr_adjustment": -28.5,
-      "beta_total": 44.0,
+      "beta_total": 47.0,
       "beta_pillars": {
-        "technical": 12.0,
+        "technical": 14.0,
         "onchain": 8.0,
         "sentiment": 4.0,
         "risk_reward": 10.0,
-        "structure": 10.0
+        "structure": 11.0
       }
     },
-    "beta_score": 44.0,
+    "beta_score": 47.0,
     "beta_breakdown": {
-      "technical": 12.0,
+      "technical": 14.0,
       "onchain": 8.0,
       "sentiment": 4.0,
       "risk_reward": 10.0,
-      "structure": 10.0
+      "structure": 11.0
     },
     "beta_qualified": false,
     "max_safe_leverage": 5,
     "leverage_factors": {
       "volatility": {
-        "score": 2,
+        "score": 4,
         "max": 5,
-        "detail": "ATR/entry=3.7%, high vol"
+        "detail": "ATR/entry=1.7%, low vol"
       },
       "correlation": {
         "score": 5,
@@ -289,9 +519,9 @@
         "detail": "0 same-direction positions, low correlation"
       },
       "entry_quality": {
-        "score": 3,
+        "score": 4,
         "max": 5,
-        "detail": "Entry-to-SL=4.0%, moderate"
+        "detail": "Entry-to-SL=2.0%, good"
       },
       "regime": {
         "score": 3,
@@ -301,12 +531,220 @@
       "rr_quality": {
         "score": 2,
         "max": 5,
-        "detail": "R:R=1.7:1, marginal"
+        "detail": "R:R=1.5:1, marginal"
       },
       "beta_score": {
         "score": 1,
         "max": 5,
-        "detail": "beta=44, very weak confluence"
+        "detail": "beta=47, very weak confluence"
+      }
+    },
+    "leverage_warning": "Critical risk in: beta_score",
+    "regime_note": "LONG in bear market (conf 0.67 >= 0.60)",
+    "meta_features": {
+      "agreement_count": 3,
+      "confidence": 0.665,
+      "consensus_tier": 2,
+      "has_proven_system": 0,
+      "has_banned_system": 0,
+      "avg_system_wr": 0.0,
+      "direction_is_long": 1,
+      "symbol_is_major": 0,
+      "beta_score": 47.0
+    },
+    "meta_label": "APPROVED",
+    "meta_label_reason": "passed all meta-label checks"
+  },
+  {
+    "symbol": "ICPUSDT",
+    "direction": "LONG",
+    "confidence": 0.692,
+    "entry": 2.979,
+    "tp": 3.25792999,
+    "sl": 2.89406861,
+    "source_systems": [
+      "incubator_gainer",
+      "quan_engine"
+    ],
+    "system_rolling_wrs": {
+      "incubator_gainer": null,
+      "quan_engine": null
+    },
+    "agreement_count": 2,
+    "agreement_count_raw": 2,
+    "total_systems": 3,
+    "consensus_tier": "MODERATE",
+    "system_trust_tiers": {},
+    "generated_at": "2026-05-06T17:13:12Z",
+    "strategy": "incubator_gainer",
+    "source_strategies": {
+      "incubator_gainer": "incubator_gainer"
+    },
+    "confidence_breakdown": {
+      "base": 98.8,
+      "wr_boost": 0,
+      "sharpe_boost": 0,
+      "trust_mult": 1.0,
+      "playbook": 0.0,
+      "consensus": 0.0,
+      "final": 69.2,
+      "wr_anchor": 0,
+      "wr_adjustment": -29.6,
+      "beta_total": 51.3,
+      "beta_pillars": {
+        "technical": 12.3,
+        "onchain": 8.0,
+        "sentiment": 4.0,
+        "risk_reward": 17.0,
+        "structure": 10.0
+      }
+    },
+    "beta_score": 51.3,
+    "beta_breakdown": {
+      "technical": 12.3,
+      "onchain": 8.0,
+      "sentiment": 4.0,
+      "risk_reward": 17.0,
+      "structure": 10.0
+    },
+    "beta_qualified": false,
+    "max_safe_leverage": 10,
+    "leverage_factors": {
+      "volatility": {
+        "score": 2,
+        "max": 5,
+        "detail": "ATR/entry=4.1%, high vol"
+      },
+      "correlation": {
+        "score": 5,
+        "max": 5,
+        "detail": "0 same-direction positions, low correlation"
+      },
+      "entry_quality": {
+        "score": 4,
+        "max": 5,
+        "detail": "Entry-to-SL=2.9%, good"
+      },
+      "regime": {
+        "score": 3,
+        "max": 5,
+        "detail": "F&G=46 (neutral)"
+      },
+      "rr_quality": {
+        "score": 5,
+        "max": 5,
+        "detail": "R:R=3.3:1, excellent"
+      },
+      "beta_score": {
+        "score": 2,
+        "max": 5,
+        "detail": "beta=51, weak confluence"
+      }
+    },
+    "leverage_warning": "",
+    "regime_note": "LONG in bear market (conf 0.69 >= 0.60)",
+    "meta_features": {
+      "agreement_count": 2,
+      "confidence": 0.692,
+      "consensus_tier": 1,
+      "has_proven_system": 0,
+      "has_banned_system": 0,
+      "avg_system_wr": 0.0,
+      "direction_is_long": 1,
+      "symbol_is_major": 0,
+      "beta_score": 51.3
+    },
+    "meta_label": "APPROVED",
+    "meta_label_reason": "passed all meta-label checks"
+  },
+  {
+    "symbol": "BNBUSDT",
+    "direction": "LONG",
+    "confidence": 0.665,
+    "entry": 649.4,
+    "tp": 668.882,
+    "sl": 636.412,
+    "source_systems": [
+      "incubator_gainer",
+      "kimi",
+      "ml_crypto_pred"
+    ],
+    "system_rolling_wrs": {
+      "kimi": null,
+      "ml_crypto_pred": null,
+      "incubator_gainer": null
+    },
+    "agreement_count": 2,
+    "agreement_count_raw": 2,
+    "total_systems": 3,
+    "consensus_tier": "MODERATE",
+    "system_trust_tiers": {},
+    "generated_at": "2026-05-06T17:13:12Z",
+    "strategy": "Bollinger Band Squeeze Breakout",
+    "source_strategies": {
+      "kimi": "Bollinger Band Squeeze Breakout",
+      "ml_crypto_pred": "enhanced_ml_A_xgboost",
+      "incubator_gainer": "incubator_gainer"
+    },
+    "confidence_breakdown": {
+      "base": 3500.0,
+      "wr_boost": 0,
+      "sharpe_boost": 0,
+      "trust_mult": 1.0,
+      "playbook": 0.0,
+      "consensus": 0.0,
+      "final": 66.5,
+      "wr_anchor": 0,
+      "wr_adjustment": -28.5,
+      "beta_total": 45.0,
+      "beta_pillars": {
+        "technical": 12.0,
+        "onchain": 8.0,
+        "sentiment": 4.0,
+        "risk_reward": 10.0,
+        "structure": 11.0
+      }
+    },
+    "beta_score": 45.0,
+    "beta_breakdown": {
+      "technical": 12.0,
+      "onchain": 8.0,
+      "sentiment": 4.0,
+      "risk_reward": 10.0,
+      "structure": 11.0
+    },
+    "beta_qualified": false,
+    "max_safe_leverage": 5,
+    "leverage_factors": {
+      "volatility": {
+        "score": 4,
+        "max": 5,
+        "detail": "ATR/entry=1.7%, low vol"
+      },
+      "correlation": {
+        "score": 5,
+        "max": 5,
+        "detail": "0 same-direction positions, low correlation"
+      },
+      "entry_quality": {
+        "score": 4,
+        "max": 5,
+        "detail": "Entry-to-SL=2.0%, good"
+      },
+      "regime": {
+        "score": 3,
+        "max": 5,
+        "detail": "F&G=46 (neutral)"
+      },
+      "rr_quality": {
+        "score": 2,
+        "max": 5,
+        "detail": "R:R=1.5:1, marginal"
+      },
+      "beta_score": {
+        "score": 1,
+        "max": 5,
+        "detail": "beta=45, very weak confluence"
       }
     },
     "leverage_warning": "Critical risk in: beta_score",
@@ -319,8 +757,8 @@
       "has_banned_system": 0,
       "avg_system_wr": 0.0,
       "direction_is_long": 1,
-      "symbol_is_major": 0,
-      "beta_score": 44.0
+      "symbol_is_major": 1,
+      "beta_score": 45.0
     },
     "meta_label": "APPROVED",
     "meta_label_reason": "passed all meta-label checks"
