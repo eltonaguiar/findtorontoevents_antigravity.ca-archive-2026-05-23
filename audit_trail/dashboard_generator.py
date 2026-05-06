@@ -207,7 +207,7 @@ PAYLOAD_SIZE_WARN_KB = 4096  # Warn if payload exceeds 4MB
 _CLOSED_PICK_KEEP_FIELDS = {
     "symbol", "direction", "strategy", "entry_price", "exit_price", "close_price", "take_profit",
     "stop_loss", "pnl_pct", "net_pnl_pct", "score", "timestamp", "closed_at",
-    "exit_reason", "status", "source_system", "asset_class", "category", "confidence",
+    "exit_reason", "status", "source_system", "source", "asset_class", "category", "confidence",
     "trust_score", "trust_tier", "trade_timeframe", "timeframe", "id",
     "elite_score", "elite_grade", "grade", "forward_wr", "forward_trades",
     "strat_fwd_wr", "strat_fwd_pf", "strat_fwd_trades", "track_record",

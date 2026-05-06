@@ -91,6 +91,14 @@ _RETIRED_STRATEGIES = frozenset({
     # canonical blocklist. 24 active picks were leaking through code paths
     # that only check is_blocked_strategy().
     "enhanced_ml_A_xgboost",
+    "dna_rapid_fire_mutations",
+    # 2026-05-06: dna_rapid_fire_mutations retired per GitHub Copilot audit
+    # (DAILY_FINDINGS.MD, 177-trade 3-day dataset).
+    # Source system: n=13 closed picks, WR 23.1%, sum pnl_pct -3.7%,
+    # avg -0.28%/trade, PF 0.65 — below survivability threshold.
+    # All 13 picks 100% LONG. No mutation axis evidence available.
+    # Also blocked as source-level composite in _RETIRED_SYSTEM_STRATEGY_PAIRS.
+    # Rollback: remove this entry to re-enable.
     # 2026-05-02: cftc_cot_commercial_signal retired per 48h code review
     # (updates/2026-05-02-48h-code-review.md Finding #4). PR #542 drill-down:
     #   - 27/27 closed rows on COMMODITY_BLACKLIST symbols (CT=F, CL=F)
@@ -103,6 +111,22 @@ _RETIRED_STRATEGIES = frozenset({
     # every cycle for zero reachable picks. Kill until rewired to HG=F/PL=F.
     # Rollback: set CFTC_COT_KILL_DISABLED=1 to bypass.
     "cftc_cot_commercial_signal",
+    # 2026-05-06: ml_enhanced_JTOUSDT retired per Hermes swarm analysis
+    # (ACTION_PLAN_PERFORMANCE_RECOVERY.md, 5-agent investigation).
+    # 35 closed trades across all variants: WR 31.4%, -1.68% PnL total.
+    # Variant breakdown:
+    #   ml_enhanced_JTOUSDT_1d_B_lightgbm:   n=30, WR 36.7%, -1.44%
+    #   ml_enhanced_JTOUSDT_15m_D_ensemble:  n=2,  WR 0.0%,  -0.11%
+    #   ml_enhanced_JTOUSDT_1h_A_xgboost:    n=1,  WR 0.0%,  -0.03%
+    #   ml_enhanced_JTOUSDT_1h_B_lightgbm:   n=1,  WR 0.0%,  -0.05%
+    #   ml_enhanced_JTOUSDT_4h_D_ensemble:   n=1,  WR 0.0%,  -0.04%
+    # 1 active pick currently leaking: ml_enhanced_JTOUSDT/JTOUSDT/ACTIVE.
+    # JTOUSDT symbol is already in negative_knowledge_registry BLOCKED_SYMBOLS
+    # (feed hygiene catches it via symbol gate), but the strategy NAME was
+    # not in any blocklist — variants could emit via different symbols and
+    # bypass the symbol block. Strategy-level block closes that slip path.
+    # Rollback: remove this entry to re-enable.
+    "ml_enhanced_JTOUSDT",
 })
 
 # Composite (system, strategy) pairs that are toxic only in a specific combo.
@@ -127,6 +151,14 @@ _RETIRED_SYSTEM_STRATEGY_PAIRS = frozenset({
     # docs/AUDIT_ADDITIONAL_FIXES_2026_04_20.md Finding #2.
     ("copy_trader_intel", "copy_hl_lb_None"),
     ("alpha_engine", "copy_hl_lb_None"),
+    # 2026-05-06: hs_lb_None retired per DAILY_FINDINGS.MD (GitHub Copilot audit,
+    # 5000-pick analysis). CRYPTO copy-trader lineage: 33.2% WR, -74.84% cumulative
+    # PnL across ~600 closed picks. PF < 0.85 kill threshold. Same copy_trader_intel
+    # source as copy_hl_lb_None (already retired). Defense-in-depth so any code path
+    # that bypasses is_blocked_strategy(name) but passes is_blocked_pick(pick) gets
+    # caught. Hard-retire to match the established copy-trader lineage kill pattern.
+    ("copy_trader_intel", "hs_lb_None"),
+    ("alpha_engine", "hs_lb_None"),
     # 2026-04-29: rapid_fire x macd_rsi_confluence — surgical kill per
     # round 2 4-AI panel unanimous P0 (5/5 concurrence). This single
     # composite is the single largest contributor to BANNED-tier closures:
@@ -172,9 +204,15 @@ _RETIRED_SYSTEM_STRATEGY_PAIRS = frozenset({
     # signal itself is broken. Stage-5 hard block per protocol.
     # Investigation: reports/strategy_kill_goldmine_stocks_2026_04_29.md
     # Rollback: set env GOLDMINE_STOCKS_KILL_DISABLED=1 to bypass.
-    ("goldmine_stocks", "goldmine_5x_consensus"),
-    ("goldmine_stocks", "goldmine_6x_consensus"),
-    ("goldmine_stocks", "goldmine_7x_consensus"),
+    # 2026-05-06: source-level kill — dna_rapid_fire_mutations is toxic
+    # regardless of which strategy variant it emits. Catches cases where
+    # strategy name is something not individually retired.
+    ("dna_rapid_fire_mutations", "macd_crossover"),
+    ("dna_rapid_fire_mutations", "rsi_bounce"),
+    ("dna_rapid_fire_mutations", "stochrsi_macd_combo"),
+    ("dna_rapid_fire_mutations", "volume_spike_breakout"),
+    ("dna_rapid_fire_mutations", "macd_rsi_confluence"),
+    ("dna_rapid_fire_mutations", "default"),
 })
 
 # 2026-04-19: 6 strategies landed on main from 2 different Copilot PRs

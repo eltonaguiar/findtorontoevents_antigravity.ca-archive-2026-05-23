@@ -109,6 +109,11 @@ from forward_validator import (
     load_closed_picks,
     load_strategy_performance,
 )
+try:
+    from feed_hygiene import sanitize_active_picks
+    _HAS_FEED_HYGIENE = True
+except ImportError:
+    _HAS_FEED_HYGIENE = False
 
 # Universe manager -- dynamic symbol rotation (KIMI research: swap stale low-vol symbols)
 try:
@@ -5695,22 +5700,31 @@ def main():
             f"  [DASHBOARD ENRICH] Enriched {_enriched_count}/{len(active)} picks with Track/HTF/Strong/RSI/VOL fields"
         )
 
-    # 6n-HYGIENE. Active-feed hygiene — ONLY OPEN rows with real entry_price survive.
-    #   Removes: resolved/closed rows, zero-entry signal-only rows, stale zombies.
-    #   This is a permanent gate — dirty data must never reach the live dashboard.
+    # 6n-HYGIENE. Active-feed hygiene — replaces inline mini-filter with the
+    #   shared 9-step validation (entry_price, closed-status, anonymous-strategy,
+    #   time-of-day, R:R ratio, confidence, schema soft-fill, look-ahead guard,
+    #   deterministic-loss detector). Single canonical gate for the live feed.
     _pre_hygiene = len(active)
-    active = [
-        p
-        for p in active
-        if str(p.get("status", "OPEN")).upper() in ("OPEN", "ACTIVE", "NEW", "")
-        and float(p.get("entry_price", 0) or 0) > 0
-    ]
+    if _HAS_FEED_HYGIENE:
+        active = sanitize_active_picks(active, "production_scanner")
+    else:
+        # Fallback if feed_hygiene is unavailable (old deploy, broken import).
+        active = [
+            p
+            for p in active
+            if str(p.get("status", "OPEN")).upper() in ("OPEN", "ACTIVE", "NEW", "")
+            and float(p.get("entry_price", 0) or 0) > 0
+        ]
+        print(
+            "  [HYGIENE] WARNING: feed_hygiene unavailable -- used inline fallback filter. "
+            "6 of 9 gates bypassed: time-of-day, R:R ratio, confidence, anonymous-strategy, "
+            "schema soft-fill, look-ahead guard. Investigate and restore feed_hygiene."
+        )
     _removed = _pre_hygiene - len(active)
     if _removed:
         print(
             f"  [HYGIENE] Removed {_removed} dirty rows "
-            f"(resolved/zero-entry/signal-only) — {len(active)} clean picks remain"
-        )
+            f"(resolved/zero-entry/signal-only) — {len(active)} clean picks remain")
 
     # 6n. Write enriched active picks back to active_picks.json
     #     Runs AFTER kill list enforcement so killed picks don't persist on disk.
