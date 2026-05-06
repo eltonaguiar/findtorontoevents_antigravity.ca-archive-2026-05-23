@@ -1,10 +1,10 @@
 # 🎛️ Optimization Report
 
-**Generated:** 2026-05-06T10:55:44.543061
+**Generated:** 2026-05-06T11:01:34.309620
 
 ## 📊 Overall Accuracy
-- **Total Signals:** 260
-- **Accuracy:** 59.0%
+- **Total Signals:** 261
+- **Accuracy:** 58.6%
 - **Target:** 65.0%
 
 ## 📈 Accuracy by Asset Class
@@ -18,12 +18,12 @@
 
 ### Forex
 - ✅ **EUR-USD**: 66.7% (16 signals)
-- ❌ **GBP-USD**: 33.3% (13 signals)
+- ❌ **GBP-USD**: 30.8% (14 signals)
 - ❌ **USD-JPY**: 46.2% (13 signals)
 
 ## 🔧 Recent Tweaks
 
-**2026-05-06T10:55:43**
+**2026-05-06T11:01:33**
 - TIMEFRAME_OPTIMIZATION: BTC-USD
   - Reason: Accuracy 57.1% below target, best at 4h
   - Change: default → 4h
@@ -37,7 +37,7 @@
   - Reason: Accuracy 33.3% below minimum 55.0%
   - Change: enabled → disabled
 - SYMBOL_DISABLE: GBP-USD
-  - Reason: Accuracy 33.3% below minimum 55.0%
+  - Reason: Accuracy 30.8% below minimum 55.0%
   - Change: enabled → disabled
 - SYMBOL_DISABLE: USD-JPY
   - Reason: Accuracy 46.2% below minimum 55.0%
