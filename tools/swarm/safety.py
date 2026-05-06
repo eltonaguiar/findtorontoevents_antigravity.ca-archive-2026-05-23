@@ -32,36 +32,37 @@ REPO = Path(__file__).resolve().parents[2]
 # Engine name -> required env-var names. The worker subprocess sees ONLY
 # these from the API/secret universe, plus PATH/HOME/USERPROFILE/APPDATA.
 ENGINE_REQUIRED_KEYS: dict[str, tuple[str, ...]] = {
-    "deepseek": ("DEEPSEEK_API", "DEEPSEEK_API_KEY", "DEEPSEEK_MODEL"),
+    "deepseek": ("DEEPSEEK_API", "DEEPSEEK_API_KEY", "DEEPSEEK_API_KEY_PAID", "DEEPSEEK_MODEL"),
     "cerebras": (
         "CEREBRAS_API_KEY_PAID", "CEREBRAS_API_KEY_FREE",
-        "CEREBRAS_API", "CEREBRAS_API_KEY", "CERBRAS_FREE_ITHINK", "CEREBRAS_MODEL",
+        "CEREBRAS_API", "CEREBRAS_API_KEY", "CERBRAS_FREE_ITHINK",
+        "CEREBRAS_MODEL",
     ),
-    "xai": ("X_AI_KEY", "XAI_API_KEY", "X_AI", "GROK_SUPER", "XAI_MODEL"),
-    "inception": ("INCEPTION_AI_KEY", "INCEPTION_API_KEY", "INCEPTION_MODEL", "INCEPTION_API_URL"),
+    "xai": ("X_AI_KEY", "XAI_API_KEY", "X_AI", "GROK_SUPER", "GROK_API_KEY", "GROK_API_KEY_PAID", "XAI_MODEL"),
+    "inception": ("INCEPTION_AI_KEY", "INCEPTION_API_KEY", "INCEPTION_API_KEY_PAID", "INCEPTION_MODEL", "INCEPTION_API_URL"),
     "ollama_cloud": ("OLLAMA_CLOUD_KEY", "OLLAMA_CLOUD_MODEL", "OLLAMA_CLOUD_URL"),
     "ollama_local": ("OLLAMA_LOCAL_MODEL", "OLLAMA_MODEL", "OLLAMA_HOST"),
     # OpenRouter — OpenAI-compat HTTP gateway exposing 200+ models.
-    "openrouter": ("OPENROUTER_API_KEY", "OPENROUTER", "OPENROUTER_MODEL"),
+    "openrouter": ("OPENROUTER_API_KEY", "OPENROUTER", "OPENROUTER_API_KEY_PAID", "OPENROUTER_API_KEY_ALT", "OPENROUTER_MODEL"),
     # Groq — LPU inference, free tier available. Key envs checked in priority order.
-    "groq": ("GROQ_KEY", "GROQ_API_KEY", "GROQ_MODEL"),
+    "groq": ("GROQ_KEY", "GROQ_API_KEY", "GROQ_API_KEY_PAID", "GROQ_MODEL"),
     # HuggingFace router — Inference Providers gateway.
-    "huggingface": ("HUGGINGFACE_API", "HF_TOKEN", "HUGGINGFACE_API_KEY"),
+    "huggingface": ("HUGGINGFACE_API", "HF_TOKEN", "HUGGINGFACE_API_KEY", "HUGGINGFACE_API_KEY_PAID", "HUGGING_FACE_TOKEN"),
     # Nous Research Portal — Hermes 4 family inference.
-    "nous": ("NOUS_API_KEY", "NOUS_PORTAL_KEY", "NOUS_MODEL"),
+    "nous": ("NOUS_API_KEY", "NOUS_PORTAL_KEY", "NOUS_API_KEY_PAID", "NOUS_MODEL"),
     # Google AI Studio (Gemini) — OpenAI-compatible endpoint.
-    "gemini_api": ("GEMINI_API_KEY", "GOOGLE_API_KEY", "GEMINI_MODEL"),
+    "gemini_api": ("GEMINI_API_KEY", "GOOGLE_API_KEY", "GEMINI_API_KEY_PAID", "GEMINI_MODEL"),
     # GitHub Models — free inference for GitHub users.
-    "github_models": ("GITHUB_TOKEN", "GH_TOKEN"),
+    "github_models": ("GITHUB_TOKEN", "GH_TOKEN", "GITHUB_TOKEN_PAID"),
     # Pollinations AI — genuinely zero-key; no env vars required.
     "pollinations": (),
     # CLI engines authenticate via OAuth-stored tokens in their own config dirs;
     # they need USERPROFILE / APPDATA / LOCALAPPDATA passed through.
     "claude": (),
     "gemini": (),
-    "opencode": (),
+    "opencode": ("OPENCODE_API_KEY", "OPENCODE_FREE_TIER"),
     "kilo": (),
-    "copilot": (),
+    "copilot": ("GITHUB_COPILOT_API_KEY", "X_GITHUB_COPILOT", "COPILOT_API_KEY", "COPILOT_API_TOKEN"),
     # Cursor agent CLI: OAuth-stored session under %USERPROFILE%/.cursor;
     # CURSOR_API_KEY is an optional override for headless / CI runs.
     "agent": ("CURSOR_API_KEY", "CURSOR_AGENT_CLI"),
@@ -76,8 +77,8 @@ ENGINE_REQUIRED_KEYS: dict[str, tuple[str, ...]] = {
     # default provider when the swarm `--model` arg is absent. Audit the
     # package before each upgrade — see SWARM_DESIGN_NOTES.md trust section.
     "openclaude": (
-        "OPENAI_API_KEY", "ANTHROPIC_API_KEY", "DEEPSEEK_API_KEY",
-        "DEEPSEEK_API", "GEMINI_API_KEY", "GOOGLE_API_KEY",
+        "OPENAI_API_KEY", "ANTHROPIC_API_KEY", "ANTHROPIC_API_KEY_PAID", "ANTR",
+        "DEEPSEEK_API_KEY", "DEEPSEEK_API", "GEMINI_API_KEY", "GOOGLE_API_KEY",
         "GH_TOKEN", "GITHUB_TOKEN", "OPENCLAUDE_PROVIDER",
     ),
     # Codex (OpenAI Codex CLI) — DISABLED 2026-05-05 per user request.

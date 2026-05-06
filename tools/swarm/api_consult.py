@@ -55,7 +55,7 @@ PROVIDERS: dict[str, dict] = {
     "xai": {
         "url": "https://api.x.ai/v1/chat/completions",
         "model": "grok-3-latest",
-        "key_envs": ("X_AI_KEY", "XAI_API_KEY", "X_AI", "GROK_SUPER"),
+        "key_envs": ("X_AI_KEY", "XAI_API_KEY", "X_AI", "GROK_SUPER", "GROK_API_KEY", "GROK_API_KEY_PAID"),
         "max_tokens_field": "max_tokens",
         "max_tokens": 4000,
     },
@@ -69,35 +69,35 @@ PROVIDERS: dict[str, dict] = {
     "openrouter": {
         "url": "https://openrouter.ai/api/v1/chat/completions",
         "model": "openai/gpt-4o-mini",
-        "key_envs": ("OPENROUTER_API_KEY", "OPENROUTER"),
+        "key_envs": ("OPENROUTER_API_KEY", "OPENROUTER", "OPENROUTER_API_KEY_PAID", "OPENROUTER_API_KEY_ALT"),
         "max_tokens_field": "max_tokens",
         "max_tokens": 4000,
     },
     "groq": {
         "url": "https://api.groq.com/openai/v1/chat/completions",
         "model": "llama-3.3-70b-versatile",
-        "key_envs": ("GROQ_KEY", "GROQ_API_KEY"),
+        "key_envs": ("GROQ_KEY", "GROQ_API_KEY", "GROQ_API_KEY_PAID"),
         "max_tokens_field": "max_tokens",
         "max_tokens": 4000,
     },
     "huggingface": {
         "url": "https://router.huggingface.co/v1/chat/completions",
         "model": "meta-llama/Llama-3.3-70B-Instruct",
-        "key_envs": ("HUGGINGFACE_API", "HF_TOKEN", "HUGGINGFACE_API_KEY"),
+        "key_envs": ("HUGGINGFACE_API", "HF_TOKEN", "HUGGINGFACE_API_KEY", "HUGGINGFACE_API_KEY_PAID", "HUGGING_FACE_TOKEN"),
         "max_tokens_field": "max_tokens",
         "max_tokens": 4000,
     },
     "gemini": {
         "url": "https://generativelanguage.googleapis.com/v1beta/openai/chat/completions",
         "model": "gemini-2.5-flash-preview-05-20",
-        "key_envs": ("GEMINI_API_KEY", "GOOGLE_API_KEY"),
+        "key_envs": ("GEMINI_API_KEY", "GOOGLE_API_KEY", "GEMINI_API_KEY_PAID"),
         "max_tokens_field": "max_tokens",
         "max_tokens": 4000,
     },
     "github_models": {
         "url": "https://models.inference.ai.azure.com/chat/completions",
         "model": "gpt-4o-mini",
-        "key_envs": ("GITHUB_TOKEN", "GH_TOKEN"),
+        "key_envs": ("GITHUB_TOKEN", "GH_TOKEN", "GITHUB_TOKEN_PAID"),
         "max_tokens_field": "max_tokens",
         "max_tokens": 4000,
     },
@@ -125,7 +125,7 @@ PROVIDERS: dict[str, dict] = {
     "nous": {
         "url": "https://inference-api.nousresearch.com/v1/chat/completions",
         "model": "Hermes-4-70B",
-        "key_envs": ("NOUS_API_KEY", "NOUS_PORTAL_KEY"),
+        "key_envs": ("NOUS_API_KEY", "NOUS_PORTAL_KEY", "NOUS_API_KEY_PAID"),
         "max_tokens_field": "max_tokens",
         "max_tokens": 4000,
     },
@@ -475,7 +475,7 @@ def call_cerebras(prompt: str, model_override: str | None,
     """Cerebras has its own SDK and accepts max_completion_tokens.
     Returns (content, meta) — meta.model_fingerprint catches the case where
     cerebras silently routes to a different model id than requested."""
-    key = _resolve_key(("CEREBRAS_API_KEY_PAID", "CEREBRAS_API_KEY_FREE", "CEREBRAS_API", "CEREBRAS_API_KEY", "CERBRAS_FREE_ITHINK"))
+    key = _resolve_key(PROVIDERS["cerebras"]["key_envs"])
     if not key:
         raise RuntimeError("cerebras: no key in env")
     try:
