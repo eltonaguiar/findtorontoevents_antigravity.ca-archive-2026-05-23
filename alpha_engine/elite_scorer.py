@@ -2743,6 +2743,23 @@ def compute_elite_score(
     breakdown["uncertainty_adjustment"] = uncertainty_adj
 
     # =========================================================================
+    # 13. Concept-aware scoring modifier (shadow mode only)
+    #     CONCEPT_SCORING_SHADOW=0 by default → pts always 0, no prod impact.
+    #     Set CONCEPT_SCORING_SHADOW=1 only after ≥7 days of shadow evidence.
+    #     See alpha_engine/concept_scorer.py for family rules (B5 / Cursor Phase 3).
+    # =========================================================================
+    try:
+        from alpha_engine.concept_scorer import compute_concept_modifier
+        _concept_result = compute_concept_modifier(pick, strategy_perf)
+        _concept_pts = int(_concept_result.get("pts", 0))
+        score += _concept_pts
+        breakdown["concept_modifier"] = _concept_pts
+        if _concept_result.get("shadow_on"):
+            breakdown["_concept_modifier_detail"] = _concept_result
+    except Exception:
+        breakdown["concept_modifier"] = 0
+
+    # =========================================================================
     # Final score and grade
     # =========================================================================
     # Scoring v2 (backtested 2026-03-22 on 547 closed picks):

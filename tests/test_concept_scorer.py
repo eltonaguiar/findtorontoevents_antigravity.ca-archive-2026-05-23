@@ -1,4 +1,4 @@
-"""Tests for alpha_engine/concept_scorer.py (B5 -- Cursor Phase 3).
+"""Tests for alpha_engine/concept_scorer.py (B5 — Cursor Phase 3).
 
 All tests use ``unittest.mock.patch`` to override CONCEPT_SCORING_SHADOW so
 they do NOT rely on sys.modules poisoning.  Each patch is scoped to the
@@ -94,7 +94,7 @@ class TestShadowOnUngated:
 
 
 # ---------------------------------------------------------------------------
-# Shadow-ON gated families -- skyrocket
+# Shadow-ON gated families — skyrocket
 # ---------------------------------------------------------------------------
 
 class TestSkyrocketGate:
@@ -149,7 +149,7 @@ class TestSkyrocketGate:
 
 
 # ---------------------------------------------------------------------------
-# Shadow-ON gated families -- tradingagents
+# Shadow-ON gated families — tradingagents
 # ---------------------------------------------------------------------------
 
 class TestTradingAgentsGate:
@@ -192,7 +192,7 @@ class TestFwWrEdgeCases:
     """Guard against the 'fw_wr=0.0 treated same as None' regression."""
 
     def test_explicit_zero_wr_means_gate_not_met(self):
-        """fwd_wr=0.0 is a real value, not missing -- must fail the WR gate."""
+        """fwd_wr=0.0 is a real value, not missing — must fail the WR gate."""
         with patch.dict("os.environ", {"CONCEPT_SCORING_SHADOW": "1"}):
             mod = _reload_scorer()
             pick = {"concept_family": "skyrocket"}
@@ -249,7 +249,7 @@ class TestConceptGateShadowAudit:
             "direction": "LONG",
             "asset_class": "EQUITY",
         }
-        # Call audit helper -- must not raise or mutate pick
+        # Call audit helper — must not raise or mutate pick
         original_keys = set(pick.keys())
         _ = concept_gate_shadow_audit(pick)
         assert set(pick.keys()) == original_keys

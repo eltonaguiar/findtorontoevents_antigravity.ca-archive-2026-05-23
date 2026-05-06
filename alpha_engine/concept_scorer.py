@@ -79,7 +79,7 @@ def compute_concept_modifier(
     Args:
         pick: Normalised pick dict (must include ``concept_family``).
         strategy_perf: Optional mapping with ``n_closed`` (int) and
-            ``fwd_wr`` (float 0-1).  May be ``None`` -- gated families
+            ``fwd_wr`` (float 0–1).  May be ``None`` — gated families
             will be treated as evidence-insufficient.
 
     Returns:
@@ -120,8 +120,8 @@ def compute_concept_modifier(
                 "shadow_on": True,
                 "gated": False,
                 "reason": (
-                    f"{family}: +{pts} (n={n_closed}>={cfg['min_n']}, "
-                    f"wr={fwd_wr:.1%}>={cfg['min_wr']:.0%})"
+                    f"{family}: +{pts} (n={n_closed}≥{cfg['min_n']}, "
+                    f"wr={fwd_wr:.1%}≥{cfg['min_wr']:.0%})"
                 ),
             }
         else:

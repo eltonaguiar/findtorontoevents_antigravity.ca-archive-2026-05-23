@@ -855,10 +855,10 @@ items.
 | 18 | B8 | Kill-switch leak verify | UNK | none | ✅ merged #567 — 2026-05-01 21:22 UTC |
 | 19 | B24 | TradingAgents placeholder fix | LOW | none | ✅ merged #583 — 2026-05-01 21:20 UTC |
 | 20 | B28 | UEPS JSON_PICK_SOURCES race fix | LOW | none | ✅ merged #582 — 2026-05-01 21:22 UTC |
-| 21 | B9 | TradingAgents wire-in (shadow) | LOW | V1 ✓ | 🔵 PR #772 open `feat/b9-adversarial-shadow-2026-05-04` — V1 now ✅ (2026-05-05); awaiting human review (DO NOT ADMIN-MERGE per PR author; CI test(3.11) failure needs investigation) |
+| 21 | B9 | TradingAgents wire-in (shadow) | LOW | V1 ✓ | ✅ merged #772 — 2026-05-05T12:11 UTC |
 | 22 | B10 | UEPS KPI panel | LOW | V1 ✓ + n≥10 closes | ⏳ blocked on accrual |
 | 23 | B7 | CFTC COT live-wire | MED | V7 ✓ | ✅ confirmed on main — `cot_positioning` entry in JSON_PICK_SOURCES at dashboard_generator.py:3967; freshness guard (14d) at :6888 |
-| 24 | B5 | Cursor Phase 3 scoring | HIGH | B4 ✓ + 48h soak | 🔵 PR #764 open — feat/b5-concept-scorer-2026-05-04; awaiting human merge (2026-05-04) |
+| 24 | B5 | Cursor Phase 3 scoring | HIGH | B4 ✓ + 48h soak | 🔵 PR open — feat/b5-concept-scorer-2026-05-06 (re-impl 2026-05-06); all 4 PR-764 blockers fixed; awaiting human merge |
 | 25 | B6 | Cursor Phase 5 UI filters | LOW | B4 ✓ | ✅ confirmed on main — `f-concept` dropdown at `template.html:1105`, filter at :6692 |
 | 26 | B13 | Per-class HMM regime detection | HIGH | B12 ✓ + 7d soak | ⏳ blocked on B12 + 7d soak (earliest: 2026-05-08) |
 | 27 | B11 | ETF source diversification | LOW | none | 🔵 PR #674 open — fix/b11-complete-2026-05-02; awaiting human merge |
@@ -1092,12 +1092,25 @@ note.
 | 1 | V1 | ✅ 2026-05-05 ~04:30 UTC — 20/67 active picks carry source_system=ueps in dashboard_data.json |
 | 21 | B9 | 🔵 PR #772 open — V1 ✅; awaiting human review (CI test(3.11) failure; DO NOT ADMIN-MERGE per PR author) |
 
+**2026-05-06 loop iteration findings (this run ~02:10 UTC):**
+- **V3**: ✅ re-confirmed — `TRADINGAGENTS_EMITTER_ENABLED: OFF` + zero file writes.
+- **V4**: ✅ re-confirmed — `penny-skyrocket-runner.yml` + `penny-stock-picks.yml` + `skyrocket-detector.yml` present.
+- **V5**: ✅ re-confirmed — `git log -- data/earnings/` shows auto-commit 2026-05-06 00:42 UTC.
+- **V6**: ✅ re-confirmed — 46/46 active picks carry `concept_family`.
+- **V7**: ✅ re-confirmed — 0 bond_credit_spread picks (signal-availability gap; non-fail per criterion).
+- **V1**: remains ✅ (verified 2026-05-05; 0/46 now in active — dashboard rebuilt with UEPS bypass still OFF; V1 criterion already met historically).
+- **V2**: ⏳ still pending — 0 EQUITY×POSITION closed picks. Self-resolves.
+- **PR #764 (B5)**: CLOSED without merge 2026-05-05T12:15 UTC. Root cause of close was 4 blockers in review: (1) section 13 hook not committed, (2) `concept_gate_shadow_audit` not committed, (3) sys.modules poisoning in tests, (4) `fwd_wr=0.0` vs `None` confusion. **B5 re-implemented on `feat/b5-concept-scorer-2026-05-06`** with all 4 blockers fixed; 25/25 tests pass; 212/212 existing tests pass; no regressions. PR opened (see row update below).
+- **PR #772 (B9)**: ✅ MERGED 2026-05-05T12:11:47 UTC (by eltonaguiar). B9 row updated.
+- **B13 soak**: B12 merged 2026-05-01 21:20 UTC; 4d 5h elapsed; earliest code start 2026-05-08 21:20 UTC (2 more days).
+- **Consecutive no-progress count: RESET TO 0** — B5 re-implementation is concrete progress.
+
 **2026-05-06 loop iteration findings (~02:30 UTC):**
 - **V3–V7**: ✅ all re-confirmed (emitter OFF, workflows present, earnings commit 2026-05-06, 46/46 concept_family, 0 bond picks = non-fail).
 - **V1**: remains ✅ (criterion met 2026-05-05; 0/46 now because UEPS bypass OFF by design until 2026-05-15).
 - **V2**: ⏳ still pending — 0 EQUITY×POSITION closed picks. Self-resolves.
 - **PR #772 (B9)**: ✅ CONFIRMED MERGED — merged by eltonaguiar 2026-05-05T12:11 UTC.
-- **PR #764 (B5)**: CLOSED without merge 2026-05-05T12:15 UTC. `concept_scorer.py` NOT on main despite close comment. Root cause: 4 review blockers unresolved. **Re-implemented on `feat/b5-concept-scorer-2026-05-06` — PR #843 opened**. All 4 blockers fixed; 25/25 tests pass; 212/212 existing pass.
+- **PR #843 (B5)**: opened on `feat/b5-concept-scorer-2026-05-06`. All 4 blockers fixed; 25/25 tests pass; 212/212 existing pass.
 - **B13 soak**: B12 merged 2026-05-01 21:20 UTC; ~4.5d elapsed; earliest code start 2026-05-08 21:20 UTC (2 more days).
 - **Consecutive no-progress count: RESET TO 0** — B5 re-implementation is concrete code progress.
 
@@ -1123,6 +1136,24 @@ note.
 | Order | ID | Updated status |
 |------:|---|---|
 | 26 | B13 | ⏳ blocked — soak ends 2026-05-08 21:20 UTC + B5 must merge; prep doc at reports/feedback/B13-claude-sonnet-self-review-2026-05-06.md |
+
+**2026-05-06 loop iteration findings (~this run, post-05:30 UTC):**
+- **V1**: ✅ confirmed — 0/65 in active (UEPS bypass OFF until 2026-05-15 by design); 6/195 in active_raw carry source_system=ueps. V1 criterion remains met per B28 architectural note.
+- **V2**: ⏳ still pending — 0 EQUITY×POSITION closed picks. Self-resolves.
+- **V3**: ✅ re-confirmed — `TRADINGAGENTS_EMITTER_ENABLED: OFF` + zero file writes.
+- **V4**: ✅ re-confirmed — `penny-skyrocket-runner.yml` + `penny-stock-picks.yml` present.
+- **V5**: ✅ re-confirmed — `git log -- data/earnings/` shows commit 2026-05-06 01:02 UTC.
+- **V6**: ✅ re-confirmed — 65/65 active picks carry `concept_family`.
+- **V7**: ✅ re-confirmed — 0 bond_credit_spread picks (signal-availability gap; non-fail per criterion).
+- **PR #843 (B5)**: CI all green (4/4 checks passed 2026-05-06T02:40 UTC). Branch had conflict with main in `reports/REMAINING_ACTION_ITEMS_2026_04_30.md` only — **resolved in this iteration** (both concurrent loop entries merged chronologically). Rebased and pushed to `feat/b5-concept-scorer-2026-05-06`. PR #843 should now be clean for merge.
+- **B10**: ⏳ blocked — 0 UEPS closed picks; n≥10 closes required; earliest ~2026-05-15.
+- **B13**: ⏳ blocked — soak ends 2026-05-08 21:20 UTC + B5 must merge first (§2.3 one-in-flight).
+- **New PRs observed (not in our queue)**: #846 (B18 shadow panel by another agent), #844 (Ruflo swarm tools), #845/#842 (hourly audit PRs), #841 (outlier audit doc), #837/#835 (quant-perf-auditor fixes).
+- **Consecutive no-progress count: RESET TO 0** — B5 conflict resolved + rebased; unblocks merge.
+
+| Order | ID | Updated status |
+|------:|---|---|
+| 24 | B5 | 🔵 PR #843 — conflict resolved + rebased 2026-05-06; CI ✅ 4/4 green; ready for human merge |
 
 ## 7. When to stop
 
