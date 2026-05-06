@@ -68,3 +68,41 @@
 **Open PRs RED:** none
 
 **Action required:** none. Optional: rerun `scan` job on PR #835 before merge to confirm it was an isolated infra cancel.
+
+---
+
+## 04:00 UTC
+
+**Verdict:** GREEN
+
+**Main CI Tests (last 5):** N/A — `gh` CLI unavailable and no `GITHUB_TOKEN` in environment; direct workflow-run queries not possible. Verdict derived from PR-level check run data (indirect signal). All code-bearing PRs targeting main show passing CI Tests jobs. No failures detected since 03:00 UTC report.
+
+**Indirect main CI health (from PR checks — new data since 03:00 UTC):**
+| PR | Checks | Result | Completed |
+|---|---|---|---|
+| #846 feat/b18-shadow-probation-panel | scan=✅, drift=✅ | 2/2 green | 2026-05-06T03:38 |
+| #845 audit/hourly-03z | scan=✅ | 1/1 green | 2026-05-06T03:25 |
+| #843 feat/b5-concept-scorer | test(3.11)=✅ test(3.12)=✅ audit=✅ scan=✅ | 4/4 green | 2026-05-06T02:40 (carry from 03Z) |
+| #837 feat/gates-auto-shadow | test(3.11)=✅ test(3.12)=✅ audit=✅ scan=✅ | 4/4 green | 2026-05-05T20:51 (carry) |
+| #835 fix/crypto-suppress | test(3.11)=✅ test(3.12)=✅ audit=✅ scan=❌cancelled | 3✅/1cancel | 2026-05-05T20:38 (carry) |
+
+No new merges to main since 02:15 UTC (#839/#840/#836 were last batch).
+
+**Chronic workflows:** none — `gh` CLI unavailable; per-workflow query not possible. Based on 15+ check-run samples across open PRs: `scan` job shows 1 isolated cancellation (PR #835) with successes present in same run and on subsequent PRs (#837, #843, #845, #846). Does NOT meet CHRONIC threshold (≥4 cancels + 0 successes in 15 runs). All other observed job types (test 3.11, test 3.12, audit, drift) are 100% success.
+
+**Open PRs CI snapshot (9 open):**
+| PR | Title | CI Result | Classification |
+|---|---|---|---|
+| #846 | feat(b18): Shadow Probation panel on /audit | scan=✅ drift=✅ (2/2) | GREEN |
+| #845 | audit(hourly): 03Z report | scan=✅ (1/1) | GREEN (audit-doc PR) |
+| #844 | feat: ruflo/SWARM audit data quality tools | 0 check runs | SKIP — no CI triggered (doc/tool PR, no triggering commit yet) |
+| #843 | feat(b5): Cursor Phase 3 concept-aware scoring | 4/4 ✅ | GREEN |
+| #842 | audit(hourly): 02Z report | scan=✅ (1/1) | GREEN (audit-doc PR) |
+| #841 | docs(audit): per-class outlier audit | 0 check runs | SKIP — doc-only branch |
+| #838 | feat(hermes): swarm slash commands + review report | scan=✅ (1/1) | GREEN |
+| #837 | feat(gates): auto-shadow-probation on degradation | 4/4 ✅ | GREEN |
+| #835 | fix(crypto): suppress st_fear_greed_contrarian | 3✅ / scan=cancelled | RERUN scan before merge (optional; CI Tests proper passed) |
+
+**Open PRs RED:** none
+
+**Action required:** none. Carry-forward: rerun `scan` on PR #835 before merge is optional hygiene. No new failures since 03:00 UTC. Verdict unchanged GREEN.
