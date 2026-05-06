@@ -126,6 +126,26 @@ PNL_WIN_THRESHOLD_BY_CLASS = {
 PNL_WIN_THRESHOLD_DEFAULT = 0.00001  # crypto-tight default preserved for unknown classes
 
 
+# 2026-05-05: Source-system blocklist by asset class. Twin to BLACKLISTED_STRATEGIES
+# but at (class, system) granularity. See updates/index.html PR #2 of 6.
+SOURCE_SYSTEM_BLOCKLIST_BY_CLASS = {
+    "COMMODITY": frozenset({
+        # PF 0.31, n=46 per dashboard_data.json::performance.systems.forex_copy_trader.
+        # Bulk of the WR drag keeping COMMODITY 0.4pt below T2 (>50% WR floor).
+        "forex_copy_trader",
+    }),
+}
+
+
+def _is_source_system_blocked_for_class(asset_class, source_system) -> bool:
+    """True when (class, system) pair is in SOURCE_SYSTEM_BLOCKLIST_BY_CLASS.
+    Case-insensitive on class, case-sensitive on system."""
+    if not source_system:
+        return False
+    blocked = SOURCE_SYSTEM_BLOCKLIST_BY_CLASS.get(str(asset_class or "").upper())
+    return bool(blocked and source_system in blocked)
+
+
 def _win_threshold_for(asset_class) -> float:
     """Return the per-asset-class WIN PnL threshold.
 
@@ -679,6 +699,17 @@ def resolve_single_pick(pick: dict, live_price: Optional[float] = None,
         out["exit_reason"] = "BLACKLISTED"
         out["pnl_pct"] = 0.0
         out["_blacklist_reason"] = f"strategy={_strat} in BLACKLISTED_STRATEGIES"
+        return out
+
+    # 2026-05-05: (class, system) blocklist gate. Twin to the BLACKLIST gate above.
+    _src = pick.get("source_system") or ""
+    _cls_blk = _resolve_asset_class(pick) if _src else ""
+    if _src and _cls_blk and _is_source_system_blocked_for_class(_cls_blk, _src):
+        out = dict(pick)
+        out["status"] = "CLOSED"
+        out["exit_reason"] = "BLOCKED_SOURCE_FOR_CLASS"
+        out["pnl_pct"] = 0.0
+        out["_blacklist_reason"] = f"source_system={_src} blocked for class={_cls_blk}"
         return out
 
     entry = _safe_float(pick.get("entry_price"))

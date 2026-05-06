@@ -1,5 +1,20 @@
+#!/usr/bin/env python3
+"""Check predictors and predictions tables.
+Usage: python check_predictors.py [--db PATH]"""
+import argparse
 import sqlite3
-conn = sqlite3.connect('predictions/data/predictions.db')
+from pathlib import Path
+
+parser = argparse.ArgumentParser(description="Check predictors table")
+parser.add_argument("--db", default=None, help="Path to predictions.db (default: predictions/data/predictions.db)")
+args = parser.parse_args()
+
+if args.db:
+    db_path = args.db
+else:
+    db_path = str(Path(__file__).resolve().parent.parent / "predictions" / "data" / "predictions.db")
+
+conn = sqlite3.connect(db_path)
 cursor = conn.cursor()
 
 print('=== Predictors Table ===')

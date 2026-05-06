@@ -22,7 +22,7 @@ def inject():
         with open(ACTIVE_PICKS_PATH, "r") as f:
             try:
                 active = json.load(f)
-            except:
+            except (IOError, json.JSONDecodeError, ValueError):
                 active = []
     else:
         active = []
