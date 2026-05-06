@@ -296,6 +296,20 @@ try:
 except ImportError:
     _HAS_CB_AGGREGATOR = False
 
+# Finnhub: equity news sentiment + SEC filings + earnings surprises (free tier, 60 req/min)
+try:
+    from finnhub_data import enrich_signals_with_finnhub, get_news_sentiment, get_market_sentiment
+    _HAS_FINNHUB = True
+except ImportError:
+    _HAS_FINNHUB = False
+
+# Coinglass: funding rates + liquidation heatmaps + open interest (free tier, no key needed)
+try:
+    from coinglass_data import enrich_signals_with_coinglass, get_funding_rates, get_top_liquidations, get_funding_extreme_signals
+    _HAS_COINGLASS = True
+except ImportError:
+    _HAS_COINGLASS = False
+
 # Regime Router: composite regime detection + strategy-family sizing boost/penalty
 try:
     from whale_concentration_index import get_wci_boost

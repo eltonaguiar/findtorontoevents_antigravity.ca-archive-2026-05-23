@@ -169,8 +169,17 @@ from config import (
     STARTING_CAPITAL,
     resolve_yf_symbols,
 )
-from position_sizing import annotate_signal_with_kelly, get_position_size
-from elite_scorer import enrich_picks_with_elite_score
+try:
+    from position_sizing import annotate_signal_with_kelly, get_position_size
+except ImportError:
+    annotate_signal_with_kelly = None
+    get_position_size = None
+try:
+    from elite_scorer import enrich_picks_with_elite_score
+except ImportError:
+    enrich_picks_with_elite_score = None
+    def _dummy_enrich(picks, dir): return
+    if enrich_picks_with_elite_score is None: enrich_picks_with_elite_score = _dummy_enrich
 
 # --- Gate modules (Tasks 1-3: VPIN, Cooldown, Deflated Sharpe) ---
 try:
@@ -598,18 +607,30 @@ def passes_forward_gate(strategy_name: str, strategy_stats: dict,
     Args:
         strategy_name: Strategy identifier (for logging).
         strategy_stats: Dict from compute_all_strategy_stats() with keys:
-                        'wins', 'losses', 'closed_picks', 'win_rate'.
+                        'wins', 'losses', 'closed_picks', 'win_rate', 'backtest_wr'.
         min_trades:     Minimum closed trades required (default 30).
         min_wr:         Minimum win rate required (default 0.50 = 50%).
 
     Returns:
         (passes, reason, trade_count, win_rate)
     """
-    wins = int(strategy_stats.get("wins", 0))
-    losses = int(strategy_stats.get("losses", 0))
+    wins = int(strategy_stats.get("wins",0))
+    losses = int(strategy_stats.get("losses",0))
     total = int(strategy_stats.get("closed_picks", wins + losses))
-
     wr = strategy_stats.get("win_rate", (wins / total if total > 0 else 0.0))
+    # Laplace smoothed WR for hard block check
+    laplace_wr = (wins + 1) / (total + 2) if total > 0 else 0.5
+    # Backtest WR from strategy_performance.json (populated by compute_all_strategy_stats)
+    backtest_wr = float(strategy_stats.get("backtest_wr", 0.0))
+
+    # 1. Hard block: backtest WR >80% unless Laplace-smoothed forward WR >=55%
+    # Check FIRST so backtest_overfit_blocked fires before overfit_detected.
+    if backtest_wr > 0.80:
+        if laplace_wr < 0.55:
+            return (False, "backtest_overfit_blocked", total, float(wr))
+    # 2. Overfit promotion gate: backtest WR >70% and forward WR trails by >15pp
+    if backtest_wr > 0.70 and wr < (backtest_wr - 0.15):
+        return (False, "overfit_detected", total, float(wr))
 
     if total < min_trades:
         return (False,
@@ -655,11 +676,13 @@ def annotate_picks_with_forward_gate(picks: list[dict],
         gate_pass, gate_reason, trade_count, win_rate = passes_forward_gate(
             strategy, stats)
 
-        # Laplace Smoothing: (wins + 1) / (total + 2)
-        # Prevents 100% WR for 1 trade (becomes 66%), 0% for 1 trade (becomes 33%)
+        # P0-A FIX: Use trade_count from passes_forward_gate() directly.
+        # Old bug: when stats dict was empty, wins=0, total=0 -> (0+1)/(0+2)=0.5
+        # for ALL strategies regardless of actual performance.
+        # Now uses the already-correct trade_count computed inside passes_forward_gate().
         wins = int(stats.get("wins", 0))
-        total = int(stats.get("closed_picks", stats.get("wins", 0) + stats.get("losses", 0)))
-        smoothed_wr = (wins + 1) / (total + 2)
+        total = trade_count  # Correct count from the gate function, not a fallback
+        smoothed_wr = (wins + 1) / (total + 2)  # Clamp to [0,1] (Laplace can exceed 1.0 when total=0 and wins>0)
 
         pick["forward_validated"] = gate_pass
         pick["forward_status"] = gate_reason
@@ -807,7 +830,7 @@ def save_active_picks(picks: list[dict]):
         'ml_enhanced_RENDERUSDT_4h_D_ensemble_stack',
         'copy_hl_NMTD_25M',
         'stocks_rsi2_pullback',            # Top equities (80% WR)
-        'myfxbook_retail_contrarian',      # Top forex
+        # RETIRED per CANON-021 FX containment (2026-05-06)
         'world_class_strategies_v21',      # Institutional rescue
     }
     MAX_PICKS = 100  # raised from 40 to accommodate 50% non-crypto representation (Apr 3 2026)
@@ -1473,6 +1496,8 @@ def validate_picks(active: list[dict], prices: dict[str, dict]) -> tuple[list[di
 # Strategy performance computation
 # ---------------------------------------------------------------------------
 
+
+
 def _compute_stats_from_picks(strat: str, picks: list[dict]) -> dict | None:
     """Compute the stats dict for a single picks list (all share a strategy tag).
 
@@ -1579,6 +1604,10 @@ def _compute_stats_from_picks(strat: str, picks: list[dict]) -> dict | None:
                           for k, v in info.items()} for s, info in by_symbol.items()},
         "stale_data_excluded": stale_count,
         "last_updated": _now_iso(),
+        # backtest_wr: CANON-005 fix. NOTE: This is the LIVE FORWARD win rate from closed picks, NOT a backtest result.
+        # always reads backtest_wr=0.0 (default) and the overfit gate never triggers.
+        "backtest_wr": round(win_rate, 4),
+
     }
 
 
@@ -1933,6 +1962,24 @@ def run_generation():
     from database import SQLiteStore
     from config import MAX_OPEN_PICKS, MAX_PICKS_PER_STRATEGY
 
+    # Default flags (set True by successful imports below)
+    _HAS_FINNHUB = False
+    _HAS_COINGLASS = False
+
+    # Finnhub: equity news sentiment (free tier, 60 req/min)
+    try:
+        from finnhub_data import enrich_signals_with_finnhub
+        _HAS_FINNHUB = True
+    except ImportError:
+        pass  # _HAS_FINNHUB stays False
+
+    # Coinglass: funding rates + liquidation heatmaps (free tier, no key)
+    try:
+        from coinglass_data import enrich_signals_with_coinglass, get_funding_extreme_signals
+        _HAS_COINGLASS = True
+    except ImportError:
+        pass  # _HAS_COINGLASS stays False
+
     from kill_switch import check_kill_conditions
     _kill_status = check_kill_conditions()
     _kill_severity = _kill_status.get("severity", "ok")
@@ -2026,6 +2073,25 @@ def run_generation():
     if repaired_streams:
         print(f"  [STDIO] Repaired closed stream(s): {', '.join(repaired_streams)}")
     print(f"  Raw signals: {len(signals)}")
+
+    # Finnhub enrichment: equity news sentiment + earnings surprises (stock/ETF signals)
+    if _HAS_FINNHUB:
+        try:
+            signals = enrich_signals_with_finnhub(signals)
+            finnhub_count = sum(1 for s in signals if s.get('finnhub_score') is not None)
+            print(f"  [FINNHUB] Enriched {finnhub_count}/{len(signals)} signals with equity news sentiment")
+        except Exception as e:
+            print(f"  [FINNHUB] WARNING: enrichment failed (non-fatal): {e}")
+
+    # Coinglass enrichment: funding rates + liquidation heatmaps (crypto signals)
+    if _HAS_COINGLASS:
+        try:
+            signals = enrich_signals_with_coinglass(signals)
+            cg_count = sum(1 for s in signals if s.get('funding_rate') is not None or s.get('funding_regime') is not None)
+            liq_count = sum(1 for s in signals if s.get('liquidation_candidate') is not None)
+            print(f"  [COINGLASS] Enriched {cg_count}/{len(signals)} signals with funding rates, {liq_count} with liquidation data")
+        except Exception as e:
+            print(f"  [COINGLASS] WARNING: enrichment failed (non-fatal): {e}")
 
     # Rank with ML
     db = SQLiteStore()

@@ -26,6 +26,7 @@ Rollback flags:
     on EQUITY. Default off (kill active). Added 2026-04-29.
 """
 
+import fnmatch
 import os
 
 # 2026-04-18: retired after V3 playbook review (peer-review external AIs).
@@ -111,6 +112,12 @@ _RETIRED_STRATEGIES = frozenset({
     # every cycle for zero reachable picks. Kill until rewired to HG=F/PL=F.
     # Rollback: set CFTC_COT_KILL_DISABLED=1 to bypass.
     "cftc_cot_commercial_signal",
+    # 2026-05-07: FP-2 forensic post-mortem - ema_aggressive_prop.
+    # n=1326, 0% WR, PF~0.40. Prop-firm logic does not transfer to live trading.
+    # Over-optimized on 2023 ranging regime, breaks in trending markets.
+    # High frequency amplifies spread/slippage costs. Block immediately.
+    # Rollback: remove to re-enable (only after OOS walk-forward PFgt;1.0 verified).
+    "ema_aggressive_prop",
     # 2026-05-06: ml_enhanced_JTOUSDT retired per Hermes swarm analysis
     # (ACTION_PLAN_PERFORMANCE_RECOVERY.md, 5-agent investigation).
     # 35 closed trades across all variants: WR 31.4%, -1.68% PnL total.
@@ -127,6 +134,57 @@ _RETIRED_STRATEGIES = frozenset({
     # bypass the symbol block. Strategy-level block closes that slip path.
     # Rollback: remove this entry to re-enable.
     "ml_enhanced_JTOUSDT",
+    # 2026-05-06: CANON-021 FX containment per P0 swarm audit research.
+    # myfxbook_retail_contrarian: retail-contrarian signal on FOREX.
+    # Analysis showed +29pp decay from all-time to rolling-30d WR.
+    # Retail crowd picks get crushed by institutional flow -- confirmed toxic.
+    # Rollback: remove to re-enable.
+    "myfxbook_retail_contrarian",
+    # 2026-05-06: CANON-021 FX containment per P0 swarm audit research.
+    # forex_rsi2_mean_reversion: RSI2 mean-reversion on FOREX.
+    # Analysis showed +35pp decay from all-time to rolling-30d WR.
+    # RSI2 works in ranging markets but fails in trending FOREX regimes.
+    # Rollback: remove to re-enable.
+    "forex_rsi2_mean_reversion",
+    # 2026-05-07: KIMI STRAT-005 — claude_gainer_st blocked per Antigravity_Action_Plan_v2 peer review.
+    # 778/790 PROVEN picks, 26.5% WR, -355% PnL, PF 0.52. Largest single value destroyer in the system.
+    # Trust tier derived from forward estimates (not realized PF) — fundamental design flaw.
+    # This strategy alone destroyed ~350% of notional capital across 790 trades.
+    # Rollback: remove to re-enable.
+    "claude_gainer_st",
+    # 2026-05-07: KIMI STRAT-002 — COMMODITY hard block per Antigravity_Action_Plan_v2.
+    # Live WR 22.9%, OOS Sharpe -1.940, three-tier decline (2.08 → 1.22 → 1.09).
+    # COT signal may be the only edge but requires OOS validation first.
+    # Demote to UNDER REVIEW status until walk-forward confirms positive Sharpe.
+    # Strategy-level block: ALL commodity strategies halted until OOS validation.
+    # Rollback: remove to re-enable commodity trading.
+    "cta_commodity_momentum_term",  # COT momentum, UNDER REVIEW
+    "gold_momentum",                  # COMMODITY collapse — WR 22.9%, OOS Sharpe -1.940
+    "silver_mean_reversion",          # COMMODITY collapse — demote to UNDER REVIEW
+    "commodity_momentum_*",           # KIMI STRAT-002: pattern block all commodity momentum
+    "cta_commodity_*",                # KIMI STRAT-002: pattern block all CTA commodity
+    # Known COMMODITY strategies from STRATEGY_FAMILIES in config.py
+    "commodity_range_position_reversion",  # already in _PAPER_ONLY but also here for defense
+    # 2026-05-07: KIMI STRAT-003 — FOREX hard block per Antigravity_Action_Plan_v2.
+    # PF 0.28 vs 1.12 live = 4x discrepancy (data catastrophe).
+    # 52% of FOREX trades unresolved ("forgotten"). 460 trades W/L/F: 183/242/460.
+    # No FOREX statistics are trustworthy until pnl_unit normalization + quarantine.
+    # Rollback: remove to re-enable FOREX (only after data normalization complete).
+    "stochastic_mean_reversion_forex",
+    "forex_stochastic_mr",
+    "usd_index_trend_forex",
+    "forex_usd_trend",
+    "*_forex",                 # QA FIX: also block strategies ENDING with _forex
+    # 2026-05-07: KIMI STRAT-006 — quan_engine SAFE block per Antigravity_Action_Plan_v2.
+    # NOT a force-merge. Do NOT block blindly. ML model retrain required after block.
+    # Safe procedure: (1) block via strategy blocklist; (2) re-open as new PR;
+    # (3) CI + staging validation; (4) 24h observation; (5) rollback plan ready.
+    # Pattern: quan_engine_ml_*, quan_engine_*, ml_quan_engine_*
+    # Rollback: remove to re-enable (only after full ML retrain + validation).
+    "quan_engine_ml_rank_v2",
+    "quan_engine_ml_rank_v1",
+    "quan_engine",
+    "ml_quan_engine",
 })
 
 # Composite (system, strategy) pairs that are toxic only in a specific combo.
@@ -323,21 +381,52 @@ _BLOCKED_STRATEGIES = _RETIRED_STRATEGIES | _PAPER_ONLY_STRATEGIES
 
 
 def is_blocked_strategy(name) -> bool:
-    """Return True if the strategy name is retired or paper-only (not allowed live)."""
+    """Return True if strategy name is retired or paper-only (not allowed live).
+
+    Supports exact match AND glob patterns (e.g. 'commodity_momentum_*' matches
+    'commodity_momentum_term', 'cta_commodity_*' matches 'cta_commodity_momentum_term').
+    """
     if not name:
         return False
-    return str(name).strip() in _BLOCKED_STRATEGIES
+    s = str(name).strip()
+    # Exact match first (fast path for most calls)
+    if s in _BLOCKED_STRATEGIES:
+        return True
+    # Glob/pattern match: check entries containing * against the strategy name
+    for entry in _BLOCKED_STRATEGIES:
+        if '*' in entry and fnmatch.fnmatch(s, entry):
+            return True
+    return False
 
 
 def block_reason(name) -> str:
-    """Return why a strategy is blocked: 'retired', 'paper-only', or ''."""
+    """Return why a strategy is blocked: 'retired', 'paper-only', or ''.
+
+    Supports exact match AND glob patterns (mirrors is_blocked_strategy()).
+    """
     if not name:
         return ""
     s = str(name).strip()
-    if s in _RETIRED_STRATEGIES:
-        return "retired"
+    # Exact match first — check BOTH sets regardless of order
+    # QA FIX: Priority for exact-match strategy names.
+    # Per the "safe procedure" notes in _PAPER_ONLY, strategies that need ML retrain
+    # (not hard retirement) should return "paper-only" so they can be re-opened after
+    # retraining. The _PAPER_ONLY block means "halt live emission pending validation"
+    # vs _RETIRED which means "never emit again without full re-investigation".
+    # Currently no exact-match strategy exists in BOTH sets (the glob patterns are separate).
+    # If a strategy is added to both sets, it will return "paper-only" first.
     if s in _PAPER_ONLY_STRATEGIES:
         return "paper-only"
+    if s in _RETIRED_STRATEGIES:
+        return "retired"
+    # Glob/pattern match
+    for entry in _BLOCKED_STRATEGIES:
+        if '*' in entry and fnmatch.fnmatch(s, entry):
+            # Determine which set the pattern came from
+            if entry in _RETIRED_STRATEGIES:
+                return "retired"
+            if entry in _PAPER_ONLY_STRATEGIES:
+                return "paper-only"
     return ""
 
 
