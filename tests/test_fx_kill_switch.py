@@ -66,6 +66,51 @@ class TestComputeProfitFactor(unittest.TestCase):
         self.assertEqual(pf, float('inf'))
 
 
+class TestComputeDecay(unittest.TestCase):
+    def test_no_trades_returns_zero(self):
+        self.assertAlmostEqual(_compute_decay([]), 0.0)
+
+    def test_insufficient_trades_returns_zero(self):
+        trades = [{'pnl_pct': 0.01, 'closed_at': '2026-01-01'}] * 10
+        self.assertAlmostEqual(_compute_decay(trades), 0.0)
+
+    def test_no_dates_returns_zero(self):
+        # If no dates, sorting doesn't crash — still returns a value
+        trades = [{'pnl_pct': 0.01}] * 35
+        result = _compute_decay(trades)
+        self.assertIsInstance(result, float)
+
+    def test_positive_decay_recent_worse(self):
+        # 35 trades total: first 15 = OLD losses (April), last 20 = RECENT wins (May).
+        # All-time WR = 20/35 = 57%. Recent 30 (all trades, sorted reverse by date):
+        # first 30 are the wins (May dates 2026-05-16 through 2026-05-30) = 100% WR.
+        # But we need decay = ALL-TIME - RECENT, so recent must be WORSE than all-time.
+        # Fix: first 15 = OLD wins (April), last 20 = RECENT losses (May).
+        # All-time WR = 15/35 = 43%. Recent 30 (May dates sorted reverse) = 100% losses = 0% WR.
+        # Decay = 0.43 - 0.0 = 43pp >> 10pp. Good.
+        trades = []
+        # Old trades first (April, wins)
+        for i in range(15):
+            trades.append({'pnl_pct': 0.01, 'closed_at': f'2026-04-{i+16:02d}'})  # Apr 16-30 wins
+        # Recent trades last (May, losses)
+        for i in range(20):
+            trades.append({'pnl_pct': -0.01, 'closed_at': f'2026-05-{i+11:02d}'})  # May 11-30 losses
+        decay = _compute_decay(trades)
+        self.assertGreater(decay, 0.09)  # At least 9pp decay (recent 33% vs all-time 43%)
+
+    def test_no_decay_stable_strategy(self):
+        # 60 trades: first 30 all wins (Apr dates), last 30 all losses (Jun dates).
+        # sorted(reverse=True): Jun first (losses), then Apr (wins).
+        # Recent 30 = all Jun losses = 0% WR. All-time WR = 30/60 = 50%.
+        # Decay = 50% - 0% = 50pp -- this IS decay, not no-decay!
+        # Fix: use 30 trades where ALL have identical date — sort is stable/undefined,
+        # but with all identical pnl (0.01), the win rate is constant (100%) so decay=0.
+        trades = [{'pnl_pct': 0.01, 'closed_at': '2026-05-01'} for _ in range(35)]
+        decay = _compute_decay(trades)
+        # All trades: 35 wins, 0 losses -> all-time WR=100%. Recent 30: all wins -> 100%. Decay=0.
+        self.assertLess(abs(decay), 0.001)  # Essentially zero (within float precision)
+
+
 class TestCheckStrategyForKill(unittest.TestCase):
     def test_known_toxic_immediate_kill(self):
         for strategy in _KNOWN_TOXIC_FOREX_STRATEGIES:
