@@ -406,8 +406,13 @@ WINNER_FILTER_CONFIG = {
     # the winner filter was the upstream "crypto-only mode" gate that prevented
     # any non-crypto signal from being emitted. Downstream gates now do the
     # actual quality work:
-    #   - production_scanner Gate 0 still blocks equity/stock/commodity
-    #     (these had real-PnL bleed; lifted later when supply pipeline ready)
+    #   - production_scanner Gate 0: BLANKET CATEGORY BLOCK REMOVED (2026-04-19).
+    #     The old _BLOCKED_CATEGORIES that blocked ALL equity/commodity/futures/bond/etf
+    #     was replaced with surgical per-(category, strategy) blocks in production_scanner.py
+    #     _BLOCKED_CATEGORY_STRATEGIES. Only 13 specific toxic combo entries remain blocked
+    #     (e.g., equity+goldmine_1x_consensus, commodity+cftc_cot_commercial_signal).
+    #     equity/stock/commodity as asset classes are NOT blocked. Active picks data confirms
+    #     46 non-crypto picks flowing through (28 commodity, 12 equity, 4 stocks, 2 bond).
     #   - hc_filter.js per-class floors at 40% (commit 8e97a8500d)
     #   - _is_valid_resolved_pick filters historical blocked rows + price
     #     corruption (commits 7b26754686, 44d4182a30, 19b8eda365)
