@@ -80,6 +80,20 @@ except Exception:  # pragma: no cover - optional import
     _render_ueps_section = None
     _UEPS_RENDERER_AVAILABLE = False
 
+# Asset class matrix integration (per-asset-class win rate tracking)
+try:
+    import sys
+    sys.path.insert(0, str(ROOT / "alpha_engine"))
+    from asset_class_matrix import (
+        normalize_asset_class,
+        asset_class_from_symbol,
+    )
+    _ASSET_CLASS_MATRIX_AVAILABLE = True
+except ImportError:
+    _ASSET_CLASS_MATRIX_AVAILABLE = False
+    normalize_asset_class = None
+    asset_class_from_symbol = None
+
 # HF-grade statistical toolbox
 try:
     from tools.hf_stats import compute_metrics as _hf_compute_metrics
@@ -3265,6 +3279,11 @@ def _normalize_asset_class_hint(value) -> str | None:
 def _derive_asset_class(
     symbol: str, raw: dict | None = None, source_system: str = "", strategy: str = ""
 ) -> str:
+    """
+    Derive asset class from symbol and metadata.
+    Uses asset_class_matrix as canonical source when available.
+    Falls back to internal mapping when unavailable.
+    """
     raw = raw if isinstance(raw, dict) else {}
     raw_symbol = str(symbol or "").strip().upper()
     compact_symbol = _compact_symbol(symbol)
@@ -3278,6 +3297,25 @@ def _derive_asset_class(
         if stripped_symbol.endswith(suffix):
             stripped_symbol = stripped_symbol[: -len(suffix)]
             break
+
+    # USE ASSET_CLASS_MATRIX: New canonical source of truth
+    # This integrates per-asset-class scoring from asset_class_matrix.py
+    if _ASSET_CLASS_MATRIX_AVAILABLE and raw:
+        try:
+            asset_class = normalize_asset_class(raw)
+            if asset_class and asset_class != "UNKNOWN":
+                return asset_class
+        except Exception:
+            pass  # Fall through to fallback logic
+
+    # Fallback to symbol-based detection from asset_class_matrix
+    if _ASSET_CLASS_MATRIX_AVAILABLE:
+        try:
+            asset_class = asset_class_from_symbol(stripped_symbol)
+            if asset_class and asset_class != "UNKNOWN":
+                return asset_class
+        except Exception:
+            pass  # Fall through to internal logic
 
     # 1. Unambiguous crypto symbols trump wrong upstream category/asset_class (common JSON bug).
     def _symbol_strongly_crypto(stripped: str) -> bool:
