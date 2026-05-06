@@ -1154,6 +1154,7 @@ note.
 | Order | ID | Updated status |
 |------:|---|---|
 | 24 | B5 | 🔵 PR #843 — conflict resolved + rebased 2026-05-06; CI ✅ 4/4 green; ready for human merge |
+| 34 | B18 | 🔵 PR #846 open `feat/b18-shadow-probation-panel-2026-05-06` — adds Shadow Probation panel to template.html (core logic already on main); CI ✅ 2/2 green; approved by Buffy; author requested manual merge |
 
 ## 7. When to stop
 
