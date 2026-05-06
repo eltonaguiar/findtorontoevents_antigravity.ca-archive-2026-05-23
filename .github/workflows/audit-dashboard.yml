@@ -20,6 +20,7 @@ name: Unified Audit Dashboard
       - 'audit_dashboard/merge_ai_challenge_picks.py'
       - 'audit_trail/dashboard_generator.py'
       - 'audit_trail/quality_gates.py'
+      - 'audit_trail/backfill_forward_wr.py'
       - 'audit_trail/quality_monitor.py'
       - 'audit_trail/check_asset_quality_gate.py'
       - 'audit_trail/universal_pick_resolver.py'
@@ -336,6 +337,16 @@ jobs:
       - name: ML metrics summary (gatekeeper + audit consensus artifacts)
         if: always()
         run: python tools/ml_metrics_ci_summary.py
+        continue-on-error: true
+
+      - name: Backfill forward WR annotation on resolved picks
+        # 2026-05-08: Annotate universal_resolved_picks.json with Laplace-smoothed
+        # strategy win rates (forward_wr, strat_fwd_wr) from closed_picks.json.
+        # Must run before dashboard_generator so picks carry fresh WR annotations.
+        # This is a cheap read-only operation (~5s) that fixes the quality gates'
+        # ability to score active picks against their strategy's historical forward perf.
+        run: |
+          python audit_trail/backfill_forward_wr.py || echo "Forward WR backfill failed (non-fatal)"
         continue-on-error: true
 
       - name: Generate dashboard payload and build HTML

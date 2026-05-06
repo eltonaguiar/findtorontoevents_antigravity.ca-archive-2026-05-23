@@ -916,6 +916,19 @@ def resolve_single_pick(pick: dict, live_price: Optional[float] = None,
     if allocation > 0:
         pick["pnl_dollar"] = round(pnl_pct * allocation, 2)
 
+    # === Forward Resolution Tracker Fix (2026-05-06) ===
+    # Preserve forward_wr / forward_trades if the live pick carried them from forward_validator.
+    # This prevents the field from being dropped on resolution.
+    # Only fill from strategy fallback when the field is absent or the value is a clear default.
+    existing_wr = pick.get("forward_wr")
+    if existing_wr is None or existing_wr in (0, 0.5):
+        fallback_wr = pick.get("strat_fwd_wr") or 0.5
+        pick["forward_wr"] = fallback_wr
+        pick["_forward_wr_source"] = "resolver_preserved" if fallback_wr != 0.5 else "default"
+    else:
+        pick.setdefault("_forward_wr_source", "live_pick_carried")
+    pick.setdefault("forward_trades", pick.get("forward_trades") or 0)
+
     return pick
 
 
