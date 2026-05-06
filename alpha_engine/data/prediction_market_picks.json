@@ -1,27 +1,27 @@
 {
-  "updated_at": "2026-05-06T17:05:35.700036+00:00",
+  "updated_at": "2026-05-06T18:05:46.430224+00:00",
   "source": "prediction_market_consensus",
   "wallet_input": 2,
-  "polymarket_input": 7,
+  "polymarket_input": 8,
   "kalshi_input": 8,
-  "pick_count": 1,
+  "pick_count": 2,
   "picks": [
     {
-      "id": "pmconsensus_BTCUSDT_L_202605061705",
+      "id": "pmconsensus_BTCUSDT_L_202605061805",
       "strategy": "prediction_market_consensus",
       "symbol": "BTCUSDT",
       "category": "crypto",
       "signal_type": "BUY",
       "direction": "LONG",
-      "entry_price": 81586.04,
+      "entry_price": 81459.65,
       "entry_date": "2026-05-06",
-      "take_profit": 84849.4816,
-      "stop_loss": 79954.3192,
+      "take_profit": 84718.036,
+      "stop_loss": 79830.457,
       "confidence": 0.95,
       "ml_score": null,
       "status": "OPEN",
       "source_system": "prediction_market_consensus",
-      "created_at": "2026-05-06T17:05:35.699758+00:00",
+      "created_at": "2026-05-06T18:05:46.429905+00:00",
       "has_conflict": false,
       "type_label": "\ud83d\udd2e PM Consensus",
       "trader_label": "0x6E1d5040d0ac73709B0621F620d2a60b80d2D0F",
@@ -44,7 +44,7 @@
       ],
       "consensus_count": 4,
       "history_wr_bayes": 0.9373,
-      "history_trades": 97,
+      "history_trades": 99,
       "forward_wr": 1.0,
       "forward_trades": 43,
       "agreeing_sources": [
@@ -63,7 +63,7 @@
             "confidence": 0.95,
             "contributors": 2,
             "strategy": "copy_pm_pm_6e1d5040",
-            "reason": "Polymarket wallet 0x6E1d5040d0ac73709B0621F620d2a60b80d2D0F rank #17 is net LONG BTCUSDT across 97 open markets; 43 closed crypto decisions, adj WR 93.7% (raw 1"
+            "reason": "Polymarket wallet 0x6E1d5040d0ac73709B0621F620d2a60b80d2D0F rank #17 is net LONG BTCUSDT across 99 open markets; 43 closed crypto decisions, adj WR 93.7% (raw 1"
           },
           {
             "source_category": "polymarket_reverse",
@@ -82,6 +82,73 @@
         ]
       },
       "reason": "Prediction-market consensus: kalshi, polymarket_reverse, wallet_copy agree LONG BTCUSDT; lead wallet source=0x6E1d5040d0ac73709B0621F620d2a60b80d2D0F"
+    },
+    {
+      "id": "pmconsensus_SOLUSDT_L_202605061805",
+      "strategy": "prediction_market_consensus",
+      "symbol": "SOLUSDT",
+      "category": "crypto",
+      "signal_type": "BUY",
+      "direction": "LONG",
+      "entry_price": 88.79,
+      "entry_date": "2026-05-06",
+      "take_profit": 100.652344,
+      "stop_loss": 81.6868,
+      "confidence": 0.871,
+      "ml_score": null,
+      "status": "OPEN",
+      "source_system": "prediction_market_consensus",
+      "created_at": "2026-05-06T18:05:46.429905+00:00",
+      "has_conflict": false,
+      "type_label": "\ud83d\udd2e PM Consensus",
+      "trader_label": null,
+      "cross_source_agreement": true,
+      "sources": [
+        "kalshi",
+        "polymarket_reverse"
+      ],
+      "source_count": 2,
+      "source_systems": [
+        "kalshi",
+        "polymarket"
+      ],
+      "strategies": [
+        "kalshi_mtf_consensus",
+        "polymarket_prediction"
+      ],
+      "consensus_count": 2,
+      "history_wr_bayes": null,
+      "history_trades": null,
+      "forward_wr": null,
+      "forward_trades": null,
+      "agreeing_sources": [
+        "\ud83d\udd2e PM"
+      ],
+      "consensus_data": {
+        "winner_score": 1.096,
+        "loser_score": 0,
+        "long_score": 1.096,
+        "short_score": 0,
+        "source_category_count": 2,
+        "wallet_copy_present": false,
+        "source_details": [
+          {
+            "source_category": "polymarket_reverse",
+            "confidence": 0.882,
+            "contributors": 1,
+            "strategy": "polymarket_prediction",
+            "reason": ""
+          },
+          {
+            "source_category": "kalshi",
+            "confidence": 0.615,
+            "contributors": 1,
+            "strategy": "kalshi_mtf_consensus",
+            "reason": ""
+          }
+        ]
+      },
+      "reason": "Prediction-market consensus: kalshi, polymarket_reverse agree LONG SOLUSDT"
     }
   ]
 }
