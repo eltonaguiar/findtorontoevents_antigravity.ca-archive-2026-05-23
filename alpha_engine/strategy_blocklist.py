@@ -518,3 +518,42 @@ def pick_block_reason(pick) -> str:
     if _pair_is_blocked(sys_name, strat):
         return "retired-composite"
     return ""
+
+
+# ---------------------------------------------------------------------------
+# FX Kill Switch Integration (P0: DAILY_IDEAS.MD IDEA-003)
+# ---------------------------------------------------------------------------
+# Provides a bridge from strategy_blocklist to fx_kill_switch for automatic
+# toxic FOREX strategy detection.
+
+def is_fx_killed_strategy(strategy_name: str) -> bool:
+    """
+    Check if a strategy has been auto-killed by FX Kill Switch rules.
+    
+    Args:
+        strategy_name: Name of the strategy to check
+    
+    Returns:
+        True if strategy should be blocked per FX kill rules
+    """
+    try:
+        from alpha_engine.fx_kill_switch import check_strategy_for_kill
+        should_kill, _ = check_strategy_for_kill(strategy_name)
+        return should_kill
+    except ImportError:
+        return False
+
+
+def refresh_fx_kills() -> list:
+    """
+    Refresh the FX kill list by scanning all strategies.
+    
+    Returns:
+        List of newly killed strategy names
+    """
+    try:
+        from alpha_engine.fx_kill_switch import get_killed_strategies, log_kill_to_audit
+        killed = get_killed_strategies()
+        return list(killed)
+    except ImportError:
+        return []

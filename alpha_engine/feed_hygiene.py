@@ -11,6 +11,7 @@ Usage:
 """
 
 import logging
+import os
 from datetime import datetime, timezone
 from functools import wraps
 
@@ -22,6 +23,19 @@ except ImportError:  # pragma: no cover - defensive for standalone imports
 
     def is_blocked_pick(_pick):
         return False
+
+# FX Kill Switch integration (P0: DAILY_IDEAS.MD - IDEA-003)
+# Automatic detection and blocking of toxic FOREX strategies
+try:
+    from alpha_engine.fx_kill_switch import check_strategy_for_kill, is_forex_strategy
+except ImportError:
+    def check_strategy_for_kill(_name, _stats=None):
+        return False, "FX Kill Switch module not available"
+    
+    def is_forex_strategy(_name):
+        return False
+
+_FX_KILL_SWITCH_DISABLED = os.getenv("FX_KILL_SWITCH_DISABLED", "0") == "1"
 
 logger = logging.getLogger(__name__)
 
@@ -185,6 +199,20 @@ def is_valid_active_pick(pick: dict) -> bool:
     #    (source_system, strategy) pairs — e.g. kimi_signal_tracking/default on FX)
     if is_blocked_pick(pick):
         return False
+
+    # 5a. FX Kill Switch (P0: DAILY_IDEAS.MD IDEA-003)
+    # Auto-kills FOREX strategies with PF < 0.9, 0% WR on 15+ trades, or >15pp decay
+    if not _FX_KILL_SWITCH_DISABLED:
+        strat = str(pick.get("strategy") or "").strip()
+        sym = str(pick.get("symbol") or "").strip()
+        if strat and (is_forex_strategy(strat) or sym.endswith("=X")):
+            should_kill, reason = check_strategy_for_kill(strat)
+            if should_kill:
+                logger.warning(
+                    "[feed_hygiene] fx_kill_switch: blocked %s (%s) — %s",
+                    strat, sym, reason,
+                )
+                return False
 
     # 6. Deterministic-loss guard (only if caller provides price history)
     recent = pick.get("price_history") or pick.get("recent_prices")

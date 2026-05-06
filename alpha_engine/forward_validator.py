@@ -1801,8 +1801,6 @@ def run_validation():
     still_active, newly_closed, log_entries = validate_picks(active, prices)
 
     # Save updated active picks
-    save_active_picks(still_active)
-
     # Append newly closed to closed picks file
     all_closed = load_closed_picks()
     all_closed.extend(newly_closed)
@@ -1819,7 +1817,9 @@ def run_validation():
     perf = compute_all_strategy_stats(all_closed)
     save_strategy_performance(perf)
 
-    # Annotate active picks with forward-test gate metadata
+    # P0-B FIX: Annotate active picks with forward-test gate metadata BEFORE first save.
+    # Old ordering saved picks without gate metadata, then annotated and re-saved —
+    # causing a window where active_picks.json had unannotated rows with forward_wr=0.
     if still_active and perf:
         n_val = annotate_picks_with_forward_gate(still_active, perf)
         # Recompute elite_score for all active picks (MC data may have improved)
@@ -1828,7 +1828,9 @@ def run_validation():
         except Exception as e:
             print(f"  [ELITE] Scoring failed (non-fatal): {e}")
 
-        save_active_picks(still_active)  # re-save with gate metadata + elite_score
+    # Save active picks WITH gate metadata + elite_score (P0-B: annotation moved before save)
+    save_active_picks(still_active)
+    if still_active and perf:
         print(f"  [FORWARD GATE] {n_val}/{len(still_active)} active picks from validated strategies")
 
     # --- Rolling Expectancy Tracker ---
