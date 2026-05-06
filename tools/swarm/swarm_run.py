@@ -57,7 +57,8 @@ WORKER = REPO / "tools" / "swarm" / "worker_runner.py"
 ALL_ENGINES = (
     "claude", "gemini", "opencode", "kilo", "copilot", "agent", "kimi",
     "openclaude",
-    "freebuff",
+    # freebuff (TUI-only) — DISABLED 2026-05-06 per user request.
+    # "freebuff",
     "deepseek", "cerebras", "xai", "inception", "ollama_cloud", "ollama_local", "openrouter",
     "nous", "groq", "huggingface", "gemini_api", "github_models", "pollinations",
 )
@@ -108,7 +109,8 @@ COST_PER_1K_TOKENS: dict[str, dict[str, float]] = {
     "openclaude":   {"in": 0.00015, "out": 0.0006},
     # Codex (OpenAI Codex CLI) — DISABLED 2026-05-05 per user request.
     # "codex":        {"in": 0.0,     "out": 0.0},
-    "freebuff":     {"in": 0.0,     "out": 0.0},
+    # freebuff (TUI-only) — DISABLED 2026-05-06 per user request.
+    # "freebuff":     {"in": 0.0,     "out": 0.0},
 }
 
 # Model-specific OpenRouter cost rates (per 1K tokens, USD).

@@ -70,7 +70,8 @@ WORKER = REPO / "tools" / "swarm" / "worker_runner.py"
 ALL_ENGINES = (
     "claude", "gemini", "opencode", "kilo", "copilot", "agent", "kimi",
     "openclaude",
-    "freebuff",
+    # freebuff (TUI-only) — DISABLED 2026-05-06 per user request.
+    # "freebuff",
     "deepseek", "cerebras", "xai", "inception", "ollama_cloud", "ollama_local", "openrouter",
     "nous", "groq", "huggingface", "gemini_api", "github_models", "pollinations",
 )
