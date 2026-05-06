@@ -20,7 +20,7 @@ python tools/swarm/swarm_inspect.py swarm_runs/run_<TS>
 
 Per-engine flags from [`swarm_inspect.py`](swarm_inspect.py): `HEALTHY`
 (>=1KB, parses) / `SHORT` (<1KB) / `TINY` (<200B) / `ZERO` (no output) /
-`CREDITS?` / `AUTH?` (401/403) / `TUI_ONLY` (freebuff banner-only) /
+`CREDITS?` / `AUTH?` (401/403) /
 `PARSE_FAILED` (stub envelope) / `TRUNCATED?` (ends mid-token).
 
 Drill into raw bytes via `<engine>.json` + `<engine>.json.raw.txt`
@@ -275,7 +275,6 @@ Track in `tools/swarm/SPEC.md` deferred-imp list.
 | `ok_count < 50%` | `swarm_inspect --latest` -> diagnose flags -> re-run with different preset (often `all-paid-api`). |
 | All `HEALTHY` but disagreement | `--red-team`, then `--from-session-by-engine` on each dissenter with a targeted question. |
 | Single engine `ZOMBIE` | Re-run that engine alone with `--debug` + raw stderr capture. |
-| `TUI_ONLY` flag | freebuff buffer overflow — switch to fileref auto-mode (default >800 B). |
 | `AUTH?` flag | Check the env key for that engine; relogin OAuth (e.g. `claude /login`). |
 | `CREDITS?` flag | Check engine billing. Drop engine from preset until topped up. |
 | Cost-cap aborts (rc=4) | Lower preset or raise `--cost-cap-usd`, not blind re-run. |

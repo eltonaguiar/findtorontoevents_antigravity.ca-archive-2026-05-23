@@ -83,7 +83,7 @@ ENGINE_REQUIRED_KEYS: dict[str, tuple[str, ...]] = {
     ),
     # Codex (OpenAI Codex CLI) — DISABLED 2026-05-05 per user request.
     # "codex": ("OPENAI_API_KEY", "CODEX_HOME"),
-    "freebuff": (),
+    # freebuff (TUI-only PTY engine) — REMOVED 2026-05-04.
 }
 
 # Always-passed-through env vars (process basics + Windows paths).

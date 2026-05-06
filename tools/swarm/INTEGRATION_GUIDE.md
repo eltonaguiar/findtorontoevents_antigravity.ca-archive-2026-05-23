@@ -23,11 +23,11 @@ Three classes. Probe `<engine> --help`:
 |------|-----------|--------------|
 | **API** | HTTP, stateless | [`api_consult.py`](api_consult.py) — see `PROVIDERS` dict |
 | **CLI** | Headless flag (`-p`, `run`, etc.) | [`worker_runner.py`](worker_runner.py) — see `call_<name>()` |
-| **PTY** | TUI-only, alt-screen, ConPTY | [`pty_driver.py`](pty_driver.py) routed via `worker_runner.call_pty_engine` |
+| ~~**PTY**~~ | ~~TUI-only, alt-screen, ConPTY~~ | **REMOVED 2026-05-04** with the freebuff engine. (Was: `pty_driver.py` routed via `worker_runner.call_pty_engine`.) |
 
 Reference adapters: API → `api_consult.py::call_openai_compat`, `call_cerebras`,
 `call_ollama_cloud`. CLI → `worker_runner.py::call_claude`, `call_gemini`,
-`call_opencode_or_kilo`, `call_copilot`. PTY → `pty_driver.py::main` + `worker_runner.call_pty_engine` (freebuff).
+`call_opencode_or_kilo`, `call_copilot`. PTY support was removed 2026-05-04.
 
 ---
 
@@ -107,26 +107,17 @@ elif eng == "mycli":
 Reference: `call_opencode_or_kilo()` uses `stdin_data=prompt` to dodge Windows
 arg-length / quoting bugs (see §8).
 
-### 2C. PTY engine
+### 2C. PTY engine — REMOVED 2026-05-04
 
-Edit two files. Example uses `mytui`.
+The PTY/TUI engine class was retired with `freebuff` on 2026-05-04
+(`pty_driver.py`, `_freebuff_test_ladder.py`, `PTY_ENGINES`,
+`call_pty_engine`, and the `pywinpty`/`pyte` deps were all removed).
 
-**`pty_driver.py`** — extend `--cli` choices in `main()` and tune the marker
-constants:
-
-```python
-READY_MARKERS = (..., "mytui ready >")
-DONE_MARKERS  = (..., "[mytui done]")
-ABORT_MARKERS = (..., "mytui: error")
-_FOOTER_TOKENS = (..., "mytui")  # pyte-screen banner stripping
-```
-
-**`worker_runner.py`** — add to `PTY_ENGINES = {"freebuff", "mytui"}`.
-
-`call_pty_engine()` auto-routes any name in `PTY_ENGINES` through
-`pty_driver.py` with mode auto-selection (`fileref` for >800 B, `single`
-otherwise). Reference: `pty_driver.py::main` for the freebuff implementation
-(char-by-char send, pyte rendering for clean extraction).
+If a future TUI engine needs adding back, the historical pattern was:
+extend `--cli` choices in `pty_driver.py::main()`, tune `READY_MARKERS` /
+`DONE_MARKERS` / `ABORT_MARKERS` / `_FOOTER_TOKENS`, then add the engine
+name to `worker_runner.PTY_ENGINES`. See `git log --diff-filter=D --
+tools/swarm/pty_driver.py` for the deleted reference implementation.
 
 ---
 
@@ -234,7 +225,7 @@ Expect `_summary.json` with `ok_count >= 1`.
 |--------|-------|-----|
 | Multi-line prompt truncated past first newline | Windows `CreateProcess` arg-quoting | Use `stdin_data=prompt` in `_run()` (see `call_opencode_or_kilo`) |
 | `UnicodeDecodeError` / mojibake in response | Default cp1252 stdout on Windows | `sys.stdout.reconfigure(encoding="utf-8", errors="replace")` in adapter |
-| Stdin piping eats prompt, only banner returned | TUI uses alt-screen (`\x1B[?1049h`) | Switch to PTY class via `pty_driver.py` (ConPTY) |
+| Stdin piping eats prompt, only banner returned | TUI uses alt-screen (`\x1B[?1049h`) | PTY class was removed 2026-05-04; reintroduce a PTY driver if you need a TUI engine. |
 | `json.JSONDecodeError` on smart quotes | Cloud model emits U+2018/2019/201C/201D/2011 | Already normalised — see `worker_runner._SMART_PUNCT` and `_extract_json_object` |
 | Engine returns `engine: "gpt-4o"` regardless of caller | Model self-spoofs envelope fields | `swarm_inspect.py` derives engine from filename, not envelope (already correct) |
 | `--version` hangs forever | TUI binary | `_smoke_check` treats timeout as launch-OK; raise the timeout in `_resolve_cli` if needed |
@@ -252,8 +243,8 @@ Expect `_summary.json` with `ok_count >= 1`.
 | Headless CLI agent (npm shim) | `worker_runner.py::call_opencode_or_kilo` + `_resolve_cli` |
 | CLI with JSON envelope | `worker_runner.py::call_claude` + `output_parsers.parse_claude_envelope` |
 | CLI that emits tool-call markup | `output_parsers.py::parse_copilot` |
-| TUI / alt-screen | `pty_driver.py::main` + `worker_runner.call_pty_engine` |
+| TUI / alt-screen | (removed 2026-05-04 with freebuff — see git history) |
 | Engine that ignores in-prompt JSON | `worker_runner._GEMINI_JSON_PREFIX` (`--json-strict`) |
-| Long-prompt TUI workaround | `pty_driver.py` `--mode fileref` (>800 B → temp file) |
+| Long-prompt TUI workaround | (removed 2026-05-04 with freebuff) |
 
 Copy the most-similar `call_*()` and edit the binary path + flags.

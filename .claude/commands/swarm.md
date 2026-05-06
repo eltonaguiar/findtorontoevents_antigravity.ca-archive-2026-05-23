@@ -35,8 +35,8 @@ USAGE
 ENGINES                10 alive
   API:  deepseek, xai, cerebras, inception, ollama_cloud
   CLI:  claude, gemini, kilo, opencode, copilot
-  PTY:  freebuff (short prompts only)
   OFF:  codebuff (TUI + out of credits)
+  removed 2026-05-04: freebuff (PTY/TUI-only, low usage)
 
 KEY FILES
   tools/swarm/swarm_run.py             fan-out

@@ -107,7 +107,7 @@ python tools/swarm/api_consult.py --provider deepseek --prompt-file p.md
 - ✅ `agent` (Cursor agent — Composer)
 - ⚠️ `codex` (`codex` CLI v0.128.0 — quota until 2026-05-05)
 - ❌ `openclaude` (MCP schema crash; needs config fix)
-- ❌ `freebuff` (TUI login pending)
+- ~~`freebuff`~~ (PTY engine; **removed 2026-05-04** — TUI-only, low usage)
 
 `python tools/swarm/config_loader.py` shows current OK/MISS for env-keyed.
 

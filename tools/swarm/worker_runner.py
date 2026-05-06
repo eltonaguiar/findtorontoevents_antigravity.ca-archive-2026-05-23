@@ -8,14 +8,12 @@ Supported engines:
     CLI:  claude, gemini, opencode, kilo, copilot, agent (Cursor), kimi (Moonshot), openclaude
     API:  deepseek, cerebras, xai, inception, ollama_cloud, ollama_local, openrouter (driven via tools/swarm/api_consult.py)
 
-Excluded: codex (OpenAI Codex CLI — disabled 2026-05-05 per user request), freebuff (TUI-only), codebuff (TUI-only + out of credits).
+Excluded: codex (OpenAI Codex CLI — disabled 2026-05-05 per user request), freebuff (PTY engine — REMOVED 2026-05-04), codebuff (TUI-only + out of credits).
 
 Usage:
     python tools/swarm/worker_runner.py --engine claude --pr 123 \\
         --prompt-file tools/swarm/prompts/pr_review.md \\
         --out-file swarm_runs/<TS>/pr_123.claude.json [--model sonnet]
-
-Excluded: freebuff (TUI-only), codebuff (TUI-only + out of credits).
 """
 from __future__ import annotations
 
@@ -52,7 +50,8 @@ SWARM_DIR = REPO / "swarm_runs"
 API_CONSULT = REPO / "tools" / "swarm" / "api_consult.py"
 
 CLI_ENGINES = {"claude", "gemini", "opencode", "kilo", "copilot", "agent", "kimi", "openclaude"}
-PTY_ENGINES = {"freebuff"}
+# PTY_ENGINES set removed 2026-05-04 with freebuff. Restore if a new PTY/TUI
+# engine is added later — also restore call_pty_engine() and pty_driver.py.
 API_ENGINES = {"deepseek", "cerebras", "xai", "inception", "ollama_cloud", "ollama_local", "openrouter", "nous", "groq", "huggingface", "gemini_api", "github_models", "pollinations"}
 
 # Cursor `agent` CLI ships outside %APPDATA%/npm — its installer drops a
@@ -860,25 +859,6 @@ def call_codex(prompt: str, args: argparse.Namespace) -> tuple[str, str, dict]:
     return text, sid, meta
 
 
-def call_pty_engine(engine: str, prompt: str, args: argparse.Namespace) -> tuple[str, str, dict]:
-    """Drive freebuff (or other TUI-only engines) via pty_driver.py.
-
-    Auto-selects mode: prompts >800 bytes use --mode fileref (writes the
-    prompt to a temp file and instructs the TUI to Read it); otherwise
-    --mode single. The TUI input buffer empirically clamps at ~512-1024
-    chars, so single-shot fails on long briefs.
-    """
-    pty_script = REPO / "tools" / "swarm" / "pty_driver.py"
-    prompt_bytes = len(prompt.encode("utf-8", errors="replace"))
-    mode = "fileref" if prompt_bytes > 800 else "single"
-    cmd = [sys.executable, str(pty_script), "--cli", engine, "--mode", mode,
-           "-", "--hard-timeout", "300", "--idle-secs", "15"]
-    rc, out, err = _run(cmd, stdin_data=prompt, timeout=420)
-    if rc != 0:
-        sys.stderr.write(f"[{engine} pty mode={mode} rc={rc}] {err[-500:]}\n")
-    return out, "", _cli_meta(rc)
-
-
 def call_api_consultant(engine: str, prompt: str, args: argparse.Namespace) -> tuple[str, str, dict]:
     """Drive tools/swarm/api_consult.py with stdin prompt + isolated env.
 
@@ -1174,8 +1154,7 @@ def main() -> int:
             elif eng == "openclaude":
                 raw, sid, call_meta = call_openclaude(prompt, args)
             # Codex disabled 2026-05-05 per user request.
-            elif eng in PTY_ENGINES:
-                raw, sid, call_meta = call_pty_engine(eng, prompt, args)
+            # freebuff (PTY engine) removed 2026-05-04.
             elif eng in API_ENGINES:
                 raw, sid, call_meta = call_api_consultant(eng, prompt, args)
             else:
