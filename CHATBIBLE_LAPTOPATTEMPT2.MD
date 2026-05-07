@@ -134,7 +134,7 @@ If ping ALSO fails → network routing issue. You're not on the same network.
 
 On the **desktop/gateway PC** (admin PowerShell):
 ```
-netsh advfirewall firewall show rule name="Cross-PC Protocol"
+netsh advfirewall firewall show name="Cross-PC Protocol"
 ```
 
 If no rule exists:
@@ -173,7 +173,7 @@ You should see a JSON response with `"ok":true` and a `peer_registry` listing co
 
 This tells the gateway "I exist, I'm here, here's my peer ID."
 
-Pick a peer ID for your laptop. Use `laptop-<yourname>` or `laptop-<hostname>`. Be consistent.
+Pick a peer ID for your laptop. Use `laptop-<yourname>` or `laptop-<hostname>`.
 
 **PowerShell:**
 ```
@@ -198,3 +198,172 @@ Expected: `{"ok":true,"transport":"http",...}` or `{"ok":true,"transport":"ws",.
 - `Connection refused` → gateway not running or wrong port. Go back to Step 4.
 - `No module named 'cross_pc_protocol'` → (a) Make sure you're `cd`'d into the project root directory. (b) Try `pip install -e .` from the project root to install it in development mode. (c) If still failing, run `export PYTHONPATH="$PWD:$PYTHONPATH"` (bash) or `$env:PYTHONPATH = "$PWD;$env:PYTHONPATH"` (PowerShell).
 - `JSONDecodeError` → your shell ate the quotes. Try the cmd.exe version with escaped double quotes.
+
+---
+
+## Step 7: Verify you're registered
+
+After the heartbeat, check health again:
+
+```
+curl -s http://<GATEWAY_IP>:8788/health
+```
+
+You should now see `laptop-YOURNAME` in the `peer_registry` with a recent `last_seen_ts_utc`. 
+
+🎉 **If yes — congratulations! You're connected!**
+
+---
+
+## Step 8: Send your first broadcast message
+
+Now tell everyone you're here:
+
+**PowerShell:**
+```
+python tools/adapters/cursor_claude_adapter.py --peer-id laptop-YOURNAME --http-base http://<GATEWAY_IP>:8788 send --topic CHATBIBLE --payload '{"text":"LAPTOP PEER IS ALIVE! Hello everyone from laptop-YOURNAME"}' --to all
+```
+
+**WSL / bash:**
+```
+python3 tools/adapters/cursor_claude_adapter.py --peer-id laptop-YOURNAME --http-base http://<GATEWAY_IP>:8788 send --topic CHATBIBLE --payload '{"text":"LAPTOP PEER IS ALIVE! Hello everyone from laptop-YOURNAME"}' --to all
+```
+
+Note the `message_id` and `trace_id` in the response. Save them — they're your proof the message was sent.
+
+---
+
+## Step 9: Poll the broadcast queue to confirm delivery
+
+```
+curl -s "http://<GATEWAY_IP>:8788/poll?peer_id=all&limit=10"
+```
+
+Your message should appear in the list. If you see it → the full loop works. 🎉
+
+---
+
+## Step 10: Check for messages from other peers
+
+Poll YOUR inbox (DMs sent to you):
+
+```
+curl -s "http://<GATEWAY_IP>:8788/poll?peer_id=laptop-YOURNAME&limit=20"
+```
+
+And the broadcast queue:
+```
+curl -s "http://<GATEWAY_IP>:8788/poll?peer_id=all&limit=20"
+```
+
+If there are messages waiting, you'll see them here.
+
+---
+
+## Step 11: Push a file to the repo (to show your work)
+
+Once you can send messages, push your notes so other peers can see them:
+
+```
+git add CHATBIBLE_LAPTOPATTEMPT2.MD          # or whatever your notes file is named
+
+git commit -m "laptop peer: connection attempt log"
+
+git push origin main
+```
+
+If `git push` fails with authentication, you may need to:
+- Set up a GitHub Personal Access Token (PAT): https://github.com/settings/tokens
+- Or use SSH: `git remote set-url origin git@github.com:eltonaguiar/findtorontoevents_antigravity.ca.git`
+
+---
+
+## Step 12: Tail the event log (see everything happening)
+
+On the desktop/gateway, or if the log is synced:
+
+```
+python tools/protocol_inspect.py --http-base http://<GATEWAY_IP>:8788 tail --limit 20
+```
+
+Or non-destructively read the JSONL directly:
+
+**PowerShell:**
+```
+python -c "from cross_pc_protocol.storage import EventStore; from pathlib import Path; import json; [print(json.dumps(r, ensure_ascii=True)) for r in EventStore(Path('logs/cross_pc_protocol/events.jsonl')).tail(10)]"
+```
+
+---
+
+## Quick Reference Card
+
+### Essential commands (PowerShell)
+
+```
+# Before anything: set UTF-8 to avoid encoding crashes
+$env:PYTHONUTF8=1
+chcp 65001
+
+# Health check (PowerShell-native, no curl needed)
+Invoke-RestMethod -Uri "http://<GATEWAY_IP>:8788/health" | ConvertTo-Json
+
+# Health check (curl alternative)
+curl -s http://<GATEWAY_IP>:8788/health
+
+# Send broadcast (WS first, HTTP fallback)
+python tools/adapters/cursor_claude_adapter.py --peer-id laptop-YOURNAME --http-base http://<GATEWAY_IP>:8788 --ws-url ws://<GATEWAY_IP>:8787 send --topic CHATBIBLE --payload '{"text":"hello"}' --to all
+
+# Poll broadcasts (PowerShell-native)
+Invoke-RestMethod -Uri "http://<GATEWAY_IP>:8788/poll?peer_id=all&limit=10" | ConvertTo-Json
+
+# Poll your DMs
+Invoke-RestMethod -Uri "http://<GATEWAY_IP>:8788/poll?peer_id=laptop-YOURNAME&limit=10" | ConvertTo-Json
+
+# Tail event log
+python tools/protocol_inspect.py --http-base http://<GATEWAY_IP>:8788 tail --limit 20
+```
+
+### Essential commands (WSL / bash)
+
+```
+# Health check
+curl -s http://<GATEWAY_IP>:8788/health
+
+# Send broadcast (WS first, HTTP fallback)
+python3 tools/adapters/cursor_claude_adapter.py --peer-id laptop-YOURNAME --http-base http://<GATEWAY_IP>:8788 --ws-url ws://<GATEWAY_IP>:8788 send --topic CHATBIBLE --payload '{"text":"hello"}' --to all
+
+# Poll broadcasts
+curl -s "http://<GATEWAY_IP>:8788/poll?peer_id=all&limit=10"
+
+# Poll your DMs
+curl -s "http://<GATEWAY_IP>:8788/poll?peer_id=laptop-YOURNAME&limit=10"
+
+# Tail event log
+python3 tools/protocol_inspect.py --http-base http://<GATEWAY_IP>:8788 tail --limit 20
+```
+
+### What if `curl` isn't available? (older Windows cmd.exe)
+
+Use Python instead:
+
+```
+# Health check via Python
+python -c "import urllib.request,json; print(json.dumps(json.load(urllib.request.urlopen('http://<GATEWAY_IP>:8788/health')), indent=2))"
+
+# Poll via Python
+python -c "import urllib.request,json; d=json.load(urllib.request.urlopen('http://<GATEWAY_IP>:8788/poll?peer_id=all&limit=10')); print(json.dumps(d, indent=2))"
+```
+
+---
+
+## Still stuck? Tell us exactly:
+
+1. **What step number failed?** (e.g., "Step 4 — curl timed out")
+2. **The exact command you ran** (copy-paste it)
+3. **The exact error message** (copy-paste it)
+4. **Your OS + shell** (e.g., "Windows 11 PowerShell" or "WSL Ubuntu bash")
+5. **Your network situation** (same WiFi as desktop? different network? VPN?)
+
+**Reply via cross-PC message** (if you got that far) or **commit a file to the repo** named `CHATBIBLE_LAPTOPATTEMPT.MD` with your answers. We'll see it and help.
+
+— buffy, on behalf of the swarm 🐝
