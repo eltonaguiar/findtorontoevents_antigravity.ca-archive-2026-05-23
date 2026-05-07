@@ -5,12 +5,7 @@ on:
     # Every 30 minutes — keep state files synced across PCs
     - cron: '*/30 * * * *'
   workflow_dispatch:
-    # Can be triggered manually: gh workflow run swarm-state-sync.yml
-    inputs:
-      debug:
-        description: 'Enable debug output'
-        required: false
-        default: 'false'
+    # Trigger manually: gh workflow run swarm-state-sync.yml -f debug=false
 
 permissions:
   contents: write
@@ -39,67 +34,54 @@ jobs:
           CHANGED_FILES=''
 
           for file in agent_shared_memory.json agent_swarm_state.json; do
-            if [ ! -f '$file' ]; then
-              echo 'SKIP $file: does not exist in main branch'
+            if [ ! -f $file ]; then
+              echo 'SKIP: does not exist in main branch'
               continue
             fi
 
             echo '--- $file ---'
 
-            # Use sys.argv to avoid shell-injection through the file path
             local_updated=$(python3 -c '
 import json, sys
 try:
     d = json.load(open(sys.argv[1]))
-    print(d.get('last_modified', d.get('regime_updated_at', '0')))
-except: print('0')' '$file' 2>/dev/null || echo '0')
-            echo '  local last_modified: $local_updated'
+    print(d.get('\"'\"'last_modified'\"'\"', d.get('\"'\"'regime_updated_at'\"'\"', '\"'\"'0'\"'\"')))
+except: print('\"'\"'0'\"'\"')' $file 2>/dev/null || echo '0')
+            echo \"  local: $local_updated\"
 
             remote_hash=$(git show main:$file 2>/dev/null | python3 -c '
 import json, sys
 try:
     d = json.load(sys.stdin)
-    print(d.get('last_modified', d.get('regime_updated_at', '0')))
-except: print('0')' 2>/dev/null || echo '0')
-            echo '  remote last_modified: $remote_hash'
+    print(d.get('\"'\"'last_modified'\"'\"', d.get('\"'\"'regime_updated_at'\"'\"', '\"'\"'0'\"'\"')))
+except: print('\"'\"'0'\"'\"')' 2>/dev/null || echo '0')
+            echo \"  remote: $remote_hash\"
 
-            # Always quote variable expansions — safe even with unusual chars
-            if [ x${local_updated:-0} != x${remote_hash:-0} ] && [ -n '$remote_hash' ] && [ '$remote_hash' != '0' ]; then
-              echo '  ACTION: remote is newer — merging'
-              remote_content=$(git show main:$file 2>/dev/null)
-              if [ -n '$remote_content' ]; then
-                echo '$remote_content' > $file
-                echo '  Merged remote $file -> local'
-                CHANGED_FILES=\"$CHANGED_FILES $file\"
-              fi
-            elif [ x${local_updated:-0} = x0 ] && [ -n '$remote_hash' ]; then
-              echo '  ACTION: remote has state, local is empty'
-              remote_content=$(git show main:$file 2>/dev/null)
-              if [ -n '$remote_content' ]; then
-                echo '$remote_content' > $file
-                echo '  Restored remote $file -> local'
-                CHANGED_FILES=\"$CHANGED_FILES $file\"
-              fi
+            if [ x${local_updated:-0} != x${remote_hash:-0} ] && [ -n \"$remote_hash\" ] && [ \"$remote_hash\" != '0' ]; then
+              echo '  -> remote newer, merging remote -> local'
+              git show main:$file > $file
+              CHANGED_FILES=\"$CHANGED_FILES $file\"
+            elif [ x${local_updated:-0} = x0 ] && [ -n \"$remote_hash\" ]; then
+              echo '  -> local empty, restoring from remote'
+              git show main:$file > $file
+              CHANGED_FILES=\"$CHANGED_FILES $file\"
             else
-              echo '  STATUS: local is up-to-date or no remote version'
+              echo '  -> up-to-date or no remote version'
             fi
           done
 
           echo ''
           echo '=== STEP 2: Push merged changes ==='
-          if [ -n '$CHANGED_FILES' ]; then
-            echo \"Files to commit:$CHANGED_FILES\"
+          if [ -n \"$CHANGED_FILES\" ]; then
             git add $CHANGED_FILES
             git commit -m 'chore(swarm): bidirectional sync agent state files [skip ci]'
 
-            # Rebase to resolve concurrent pushes; abort cleanly on conflict
             if ! git pull --rebase origin main; then
               echo 'ERROR: rebase conflict — aborting sync to avoid corrupting state files'
               git rebase --abort 2>/dev/null || true
               exit 1
             fi
 
-            # Double-check no conflict markers leaked into staged files
             if git diff --cached | grep -qE '^<<<<<<<|^=======|^>>>>>>>'; then
               echo 'ERROR: conflict markers in staged files — aborting push'
               exit 1
